@@ -49,5 +49,7 @@
  "data_export.dwgpick.box_rings": "Tanlangan primitivlar: {n}, yopiq konturlar: {rings}",
  "data_export.dwgpick.layer": "{layer} qatlami: tanlangan primitivlar {n}",
  "data_export.info.doc_lang_ui": "Interfeys kabi",
- "data_export.info.doc_lang": "Chizma tili"
+ "data_export.info.doc_lang": "Chizma tili",
+ "data_export.web.saved": "Yuklab olindi: {file}",
+ "data_export.web.desktop": "Brauzerda hali mavjud emas: kompyuter dasturidan foydalaning"
 }

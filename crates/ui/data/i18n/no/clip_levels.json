@@ -1,0 +1,13 @@
+{
+ "clip.why.nothing": "Ingenting ble limt inn",
+ "clip.why.no_level": "Rutenett og referanseplan har ikke etasje: de går allerede gjennom alle etasjer",
+ "clip.why.rooms": "En sone er en liste over rom: kopier rommene sammen med den",
+ "clip.why.height": "Terrenghøyden er ikke kjent: kopier den på nytt",
+ "clip.why.rebar": "Stenger hører til verten sin: kopier verten sammen med dem, eller flytt stengene med Annen vert…",
+ "clip.why.axis": "En analytisk akse følger delen sin: kopier delen",
+ "clip.why.host": "Det hører til verten sin: kopier verten sammen med det",
+ "clip.why.opening": "Det finnes ingen vegg, dekke eller himling for det i den etasjen: kopier verten sammen med det",
+ "clip.why.view": "En merknad til et snitt eller et ark blir i visningen sin",
+ "clip.why.refs": "Et mål trenger elementene det måler: kopier dem sammen med det",
+ "clip.why.same_level": "Elementene er allerede i denne etasjen: velg en annen"
+}

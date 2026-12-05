@@ -349,5 +349,8 @@
  "ai.ask.start": "Einfach starten, für mich wählen",
  "ai.ask.start_msg": "Einfach starten. Wählen Sie alles Offene selbst und nennen Sie Ihre Annahmen.",
  "ai.plan.show_build": "Schritt für Schritt zeigen",
- "ai.ask.best": "Empfohlen"
+ "ai.ask.best": "Empfohlen",
+ "ai.err.limit_repeat": "Das KI-Modell wiederholte immer wieder einen abgelehnten Aufruf, daher wurde der Durchgang gestoppt. Es wurde nichts weiter getan: Anfrage oder Modell ändern oder beheben, was den Aufruf blockiert.",
+ "ai.tool.check_layout": "Türen und Wegeführung werden geprüft",
+ "ai.tool.render_sheet": "Zeichnungsblatt wird gerendert"
 }

@@ -1,0 +1,28 @@
+{
+ "ai.card.collapse": "Ciutkan asisten AI",
+ "ai.card.expand": "Buka asisten AI",
+ "ai.card.pin": "Sematkan di sisi",
+ "ai.card.unpin": "Lepas sematan dan mengambang di atas gambar",
+ "ai.card.menu": "Posisi kartu",
+ "ai.card.left": "Pindah ke kiri",
+ "ai.card.right": "Pindah ke kanan",
+ "ai.card.reset": "Atur ulang posisi dan ukuran",
+ "ai.card.pill": "Langkah {k} dari {n} · {name}",
+ "ai.card.pill_wait": "Menunggu model",
+ "ai.card.unread": {
+  "other": "# pesan baru"
+ },
+ "ai.card.error": "Terjadi kegagalan: buka asisten AI untuk melihatnya",
+ "ai.card.jump": "Lompat ke terbaru",
+ "ai.card.jump_new": {
+  "other": "# baru"
+ },
+ "ai.card.tag": "Tampilkan elemen ini",
+ "ai.card.tag_many": "Elemen tersembunyi: {n}. Buka daftar",
+ "ai.card.tag_row": "Elemen {n}",
+ "ai.card.new": "Percakapan baru",
+ "ai.card.previous": "Percakapan sebelumnya",
+ "ai.card.leave": "Ini menghentikan jawaban yang sedang berjalan dan membuang draf yang menunggu. Percakapan tetap disimpan.",
+ "ai.card.leave_yes": "Lanjutkan",
+ "ai.card.leave_no": "Tetap di sini"
+}

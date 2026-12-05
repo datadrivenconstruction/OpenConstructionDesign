@@ -15,5 +15,6 @@
  "update_check.unfit": "Tämä versio ({v}) on vanhempi kuin suositeltu vähimmäisversio {f}. Päivitys on suositeltava.",
  "update_check.close": "Sulje",
  "update_check.open_failed": "Julkaisusivua ei voitu avata.",
- "update_check.toast.unfit": "Tämä versio ({v}) on vanhempi kuin suositeltu vähimmäisversio {f}."
+ "update_check.toast.unfit": "Tämä versio ({v}) on vanhempi kuin suositeltu vähimmäisversio {f}.",
+ "update_check.desc": "Kysyy GitHubilta tämän projektin uusimman julkaisun, enintään kerran päivässä. Ei lähetä versio-, järjestelmä- eikä projektitietoja. Ei lataa eikä asenna mitään."
 }

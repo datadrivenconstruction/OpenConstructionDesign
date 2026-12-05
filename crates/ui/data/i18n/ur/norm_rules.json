@@ -410,5 +410,9 @@
  "norm_rule.za.riser": "عام سیڑھی کا رائزر زیادہ سے زیادہ 0.2 m",
  "norm_rule.za.step": "قدم کا کوئی فارمولا نہیں: رائزر اور ٹریڈ الگ الگ محدود ہیں۔",
  "norm_rule.za.sw": "عام سیڑھی کے مارچ کی چوڑائی کم از کم 1.0 m",
- "norm_rule.za.tread": "عام سیڑھی کا ٹریڈ کم از کم 0.25 m"
+ "norm_rule.za.tread": "عام سیڑھی کا ٹریڈ کم از کم 0.25 m",
+ "norm_rule.ca.stair.riser_min": "سیڑھی کا رائزر کم از کم 125 mm",
+ "norm_rule.us.door.height": "دروازے کی صاف اونچائی کم از کم 80 in (2.032 m)",
+ "norm_rule.us.stair.headroom": "سیڑھی کے اوپر کھلی جگہ کم از کم 80 in (2.032 m)",
+ "norm_rule.us.stair.riser_min": "سیڑھی کا رائزر کم از کم 4 in (0.102 m)"
 }

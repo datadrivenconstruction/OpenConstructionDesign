@@ -167,5 +167,6 @@
  "view_gfx.mat.surface_reset": "将表面重置为类别默认值",
  "view_gfx.unit.density": "kg/m³",
  "view_gfx.unit.conductivity": "W/(m·K)",
- "view_gfx.unit.specific_heat": "J/(kg·K)"
+ "view_gfx.unit.specific_heat": "J/(kg·K)",
+ "view_gfx.cat.group": "组"
 }

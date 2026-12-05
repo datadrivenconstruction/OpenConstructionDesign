@@ -56,5 +56,6 @@
  "orient_cube.wp.level_plane": "Кабат {level}",
  "orient_cube.wp.grid": "Тор {name}",
  "orient_cube.wp.now_named": "Аталган тегиздик \"{name}\"",
- "snap.work_plane": "Иш тегиздиги"
+ "snap.work_plane": "Иш тегиздиги",
+ "orient_cube.menu.detail": "Деталдаштыруу деңгээли"
 }

@@ -15,5 +15,6 @@
  "update_check.unfit": "Cette version ({v}) est plus ancienne que la version minimale recommandée {f}. Une mise à jour est conseillée.",
  "update_check.close": "Fermer",
  "update_check.open_failed": "Impossible d'ouvrir la page de publication.",
- "update_check.toast.unfit": "Cette version ({v}) est plus ancienne que la version minimale recommandée {f}."
+ "update_check.toast.unfit": "Cette version ({v}) est plus ancienne que la version minimale recommandée {f}.",
+ "update_check.desc": "Interroge GitHub sur la dernière version de ce projet, au plus une fois par jour. N’envoie aucune donnée de version, de système ou de projet. Ne télécharge ni n’installe rien."
 }

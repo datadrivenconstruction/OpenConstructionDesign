@@ -13,5 +13,7 @@
  "ai.issue.rule_more": "{1} autres constats de règles au-delà des {0} premiers ne sont pas listés. Lancez les vérifications sur le modèle pour tous les voir",
  "ai.apply.running": "Application du plan : {rows} lignes écrites, étape {step} sur {steps}",
  "ai.apply.busy": "Une application est en cours d'écriture : attendez qu'elle se termine",
- "ai.apply.starting": "Application du plan"
+ "ai.apply.starting": "Application du plan",
+ "ai.issue.card_partial": "La carte liste les {0} premières des {1} lignes modifiées. Chaque modification est vérifiée et comparée à nouveau lors de l’application",
+ "ai.apply.parts": "{rows} lignes appliquées en {parts} parties, une seule étape d’annulation"
 }

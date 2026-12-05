@@ -38,5 +38,39 @@
  "query.pal.plan": "پلان",
  "query.pal.level": "منزل",
  "query.pal.view": "منظر",
- "query.pal.save_filter": "استفسار کو پروجیکٹ فلٹر کے طور پر محفوظ کریں"
+ "query.pal.save_filter": "استفسار کو پروجیکٹ فلٹر کے طور پر محفوظ کریں",
+ "query.pal.head": "عناصر، مناظر، فلٹرز",
+ "query.bulk.tip": "Enter: تمام منتخب پر لاگو کریں (ایک واپسی مرحلہ)",
+ "query.bulk.name": "نام",
+ "query.bulk.number": "نمبر",
+ "query.bulk.formula": "فارمولا",
+ "query.bulk.hint": "سب کے لیے فارمولا: width=width+100",
+ "query.n.wall": {
+  "one": "# دیوار",
+  "other": "# دیواریں"
+ },
+ "query.n.door": {
+  "one": "# دروازہ",
+  "other": "# دروازے"
+ },
+ "query.n.window": {
+  "one": "# کھڑکی",
+  "other": "# کھڑکیاں"
+ },
+ "query.n.opening": {
+  "one": "# سوراخ",
+  "other": "# سوراخ"
+ },
+ "query.n.curtain": {
+  "one": "# کرٹن وال",
+  "other": "# کرٹن والز"
+ },
+ "query.n.floor": {
+  "one": "# فرش",
+  "other": "# فرش"
+ },
+ "query.n.room": {
+  "one": "# کمرہ",
+  "other": "# کمرے"
+ }
 }

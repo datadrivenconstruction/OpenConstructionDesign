@@ -191,5 +191,7 @@
   "=0": "Walang babala",
   "one": "# babala",
   "other": "# na babala"
- }
+ },
+ "toast.more": "+{n}",
+ "warn.toast": "⚠ {n}: {text}"
 }

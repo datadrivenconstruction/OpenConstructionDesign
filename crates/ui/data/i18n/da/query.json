@@ -38,5 +38,39 @@
  "query.pal.plan": "Plan",
  "query.pal.level": "niveau",
  "query.pal.view": "visning",
- "query.pal.save_filter": "Gem forespørgsel som projektfilter"
+ "query.pal.save_filter": "Gem forespørgsel som projektfilter",
+ "query.pal.head": "Elementer, visninger, filtre",
+ "query.bulk.tip": "Enter: anvend på alle markerede (ét fortrydelsestrin)",
+ "query.bulk.name": "Navn",
+ "query.bulk.number": "Nummer",
+ "query.bulk.formula": "Formel",
+ "query.bulk.hint": "Formel for alle: bredde=bredde+100",
+ "query.n.wall": {
+  "one": "# væg",
+  "other": "# vægge"
+ },
+ "query.n.door": {
+  "one": "# dør",
+  "other": "# døre"
+ },
+ "query.n.window": {
+  "one": "# vindue",
+  "other": "# vinduer"
+ },
+ "query.n.opening": {
+  "one": "# åbning",
+  "other": "# åbninger"
+ },
+ "query.n.curtain": {
+  "one": "# glasfacade",
+  "other": "# glasfacader"
+ },
+ "query.n.floor": {
+  "one": "# dæk",
+  "other": "# dæk"
+ },
+ "query.n.room": {
+  "one": "# rum",
+  "other": "# rum"
+ }
 }

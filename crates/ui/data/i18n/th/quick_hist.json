@@ -144,5 +144,6 @@
  "quick.tips.prev": "ย้อนกลับ",
  "quick.tips.next": "ถัดไป",
  "quick.tips.finish": "เสร็จ",
- "quick.tips.never": "ไม่ต้องแสดงอีก"
+ "quick.tips.never": "ไม่ต้องแสดงอีก",
+ "quick.hud.all": "คำสั่งทั้งหมดสำหรับรายการที่เลือก"
 }

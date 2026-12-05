@@ -144,5 +144,6 @@
  "quick.tips.prev": "Vissza",
  "quick.tips.next": "Következő",
  "quick.tips.finish": "Kész",
- "quick.tips.never": "Ne mutassa újra"
+ "quick.tips.never": "Ne mutassa újra",
+ "quick.hud.all": "A kijelölés összes parancsa"
 }

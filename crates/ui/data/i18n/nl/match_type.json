@@ -15,5 +15,7 @@
  "match_type.same": "Heeft al dit type",
  "match_type.done": "Type toegepast: {n}",
  "match_type.done_skipped": "Type toegepast: {n}, overgeslagen (vastgezet of gordijngevel): {skipped}",
- "match_type.failed": "Type niet gewijzigd: {err}"
+ "match_type.failed": "Type niet gewijzigd: {err}",
+ "match_type.kind.comp": "onderdeel",
+ "match_type.refuse.family": "Andere familie: een onderdeel neemt alleen een type van zijn eigen familie"
 }

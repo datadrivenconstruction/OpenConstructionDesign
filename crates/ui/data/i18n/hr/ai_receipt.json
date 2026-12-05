@@ -24,5 +24,10 @@
  "ai.receipt.promote_failed": "Obitelj se nije mogla učiniti radnom",
  "cmd.ai.receipt_undo": "Poništi posljednji AI plan",
  "ai.receipt.play": "Reproduciraj gradnju",
- "ai.receipt.play.tip": "Gledajte kako se ova primjena gradi, kamera prati"
+ "ai.receipt.play.tip": "Gledajte kako se ova primjena gradi, kamera prati",
+ "ai.receipt.keep_family": "Nova obitelj: {name}",
+ "ai.receipt.keep": "Zadrži u mojoj biblioteci",
+ "ai.receipt.keep.tip": "Spremi ovu obitelj u mapu biblioteke da sljedeći projekt samo postavi njezine brojeve",
+ "ai.receipt.kept": "Obitelj je u tvojoj biblioteci",
+ "ai.receipt.keep_failed": "Obitelj nije sačuvana: {why}"
 }

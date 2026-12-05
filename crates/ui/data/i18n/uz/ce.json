@@ -78,5 +78,10 @@
  "ce.laying.conduit_wall": "Quvurda, devor ichida",
  "ce.laying.clipped": "Qisqichlarda, ochiq",
  "ce.laying.tray": "Kabel lotogida, havoda",
- "ce.laying.ground": "Yerda"
+ "ce.laying.ground": "Yerda",
+ "ce.assume.tray": "Yaxlit lotok sifatida hisoblandi (IEC 60364-5-52, C usuli): kichikroq, xavfsizroq toklar.",
+ "ce.assume.ground": "To'g'ridan-to'g'ri yerga yotqizilgan (IEC 60364-5-52, D2 usuli). Bu yerdagi harorat tuproq harorati.",
+ "ce.assume.ground3": "Bu yerdagi IEC jadvallarida yerdagi uch fazali holat uchun tekshirilgan qiymatlar yo'q. Yotqizishning boshqa usulini tanlang yoki zanjirni bo'ling.",
+ "ce.source.one": "Ishonch past: bu IEC raqamlarining ba'zilari faqat bitta ochiq manbadan. Ularni standartda tekshiring.",
+ "ce.source.two": "Bu IEC raqamlari ikki ochiq manbada mos keladi."
 }

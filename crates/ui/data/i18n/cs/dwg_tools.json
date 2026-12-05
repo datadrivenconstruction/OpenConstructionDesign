@@ -65,5 +65,8 @@
  "dwg_add.st.arc_bad": "Tři body leží na jedné přímce nebo se opakují: oblouk jimi neprochází",
  "dwg_add.st.text_added": "Text přidán na vrstvu {layer}",
  "dwg_add.st.circle_added": "Kružnice přidána na vrstvu {layer}",
- "dwg_add.st.arc_added": "Oblouk přidán na vrstvu {layer}"
+ "dwg_add.st.arc_added": "Oblouk přidán na vrstvu {layer}",
+ "dwg_add.length": "Délka, m",
+ "dwg_add.length_hint": "klik",
+ "dwg_add.length_tip": "Zadaná délka: každý klik určí směr a další bod leží přesně v této vzdálenosti od posledního. Prázdné: bod je tam, kam kliknete"
 }

@@ -71,5 +71,7 @@
  "ai_modes.setup.lead": "Ikonekta ang model nang isang beses para makapag-chat tungkol sa proyektong ito, makagawa ng gusali, at makakuha ng ayos para sa mga finding ng check. Bawat pagbabago ay dumarating bilang draft na makikita mo bago ito humipo sa model.",
  "ai_modes.setup.1": "Humiling ng dingding, kuwarto, level o parameter sa sarili mong salita",
  "ai_modes.setup.2": "Ilarawan ang gusali at makakuha ng mga level, dingding, bukas, kuwarto at bubong",
- "ai_modes.setup.3": "Ipaliwanag ang bawat finding ng check, kasama ang ayos na ia-apply mo bilang isang undo step"
+ "ai_modes.setup.3": "Ipaliwanag ang bawat finding ng check, kasama ang ayos na ia-apply mo bilang isang undo step",
+ "ai_modes.setup.by_hand": "Walang model? Maaari mo ring iguhit mismo ang bahay, hakbang-hakbang.",
+ "ai_modes.setup.house": "Iguhit ang una kong bahay"
 }

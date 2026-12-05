@@ -18,5 +18,9 @@
  "depth.heat": "Peta panas kedalaman",
  "depth.heat.row": "Kedalaman",
  "depth.settings": "Kedalaman desain proyek ini",
- "depth.settings_desc": "Kedalaman yang dikerjakan asisten AI, D1 sampai D5, dengan sakelar dan kedalaman sendiri per disiplin; disimpan di file proyek"
+ "depth.settings_desc": "Kedalaman yang dikerjakan asisten AI, D1 sampai D5, dengan sakelar dan kedalaman sendiri per disiplin; disimpan di file proyek",
+ "depth.disc_full.arch": "Arsitektur",
+ "depth.disc_full.struct": "Struktur",
+ "depth.disc_full.mep": "Utilitas bangunan",
+ "depth.disc_full.doc": "Dokumen"
 }

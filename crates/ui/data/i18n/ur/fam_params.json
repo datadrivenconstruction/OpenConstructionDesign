@@ -1,0 +1,21 @@
+{
+ "fam_params.title": "فیملی پیرامیٹرز",
+ "fam_params.types": "قسمیں",
+ "fam_params.tip_type": "قسم کا پیرامیٹر: اس قسم کا ہر انسٹینس اس کی پیروی کرتا ہے۔ فارمولا کے لیے = سے شروع کریں، مثلاً = Width / 2 - 50 mm",
+ "fam_params.tip_instance": "انسٹینس پیرامیٹر: صرف یہی انسٹینس۔ فارمولا کے لیے = سے شروع کریں",
+ "fam_params.show_if": "دکھائیں اگر",
+ "fam_params.body": "باڈی",
+ "fam_params.condition": "شرط",
+ "fam_params.tip_condition": "باڈی تب تک دکھتی ہے جب شرط پوری ہو، مثلاً Width > 1200 mm؛ خالی ہو تو ہمیشہ دکھتی ہے",
+ "fam_params.dim": "پیمائش سے پیرامیٹر",
+ "fam_params.from": "پلین سے",
+ "fam_params.to": "پلین تک",
+ "fam_params.name": "پیرامیٹر",
+ "fam_params.tip_name": "نئے لمبائی پیرامیٹر کا نام؛ یہ ناپے گئے فاصلے سے شروع ہوتا ہے، اس لیے کچھ نہیں ہلتا",
+ "fam_params.instance": "انسٹینس پیرامیٹر",
+ "fam_params.make": "پیرامیٹر بنائیں",
+ "fam_params.type": "قسم",
+ "fam_params.copy": "جدول کاپی کریں",
+ "fam_params.paste_hint": "اسپریڈشیٹ سے خانے پیسٹ کریں: پہلی قطار پیرامیٹر کے نام، پہلا کالم قسموں کے نام",
+ "fam_params.paste": "پیسٹ کی ہوئی جدول لاگو کریں"
+}

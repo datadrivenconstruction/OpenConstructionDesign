@@ -112,5 +112,8 @@
  "e3d.done.join": "Geometri sammenføjet",
  "e3d.done.unjoin": "Geometri adskilt",
  "e3d.done.cut": "Geometri skåret",
- "cmd.e3d.roof.short": "Tag 3D"
+ "cmd.e3d.roof.short": "Tag 3D",
+ "e3d.grip.mep_stretch": "Træk for at gøre forløbet længere eller kortere langs dets sidste stykke. Skriv et tal for stykkets længde.",
+ "e3d.grip.mep_vertex": "Træk for at flytte dette punkt. Ctrl løfter det, et tal angiver afstanden.",
+ "e3d.grip.mep_move": "Træk for at flytte hele forløbet."
 }

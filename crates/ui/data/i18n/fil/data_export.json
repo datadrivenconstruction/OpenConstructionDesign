@@ -49,5 +49,7 @@
  "data_export.dwgpick.box_rings": "Mga napiling primitive: {n}, saradong contour: {rings}",
  "data_export.dwgpick.layer": "Layer {layer}: napiling primitive {n}",
  "data_export.info.doc_lang_ui": "Gaya ng interface",
- "data_export.info.doc_lang": "Wika ng drawing"
+ "data_export.info.doc_lang": "Wika ng drawing",
+ "data_export.web.saved": "Na-download: {file}",
+ "data_export.web.desktop": "Hindi pa available sa browser: gamitin ang desktop program"
 }

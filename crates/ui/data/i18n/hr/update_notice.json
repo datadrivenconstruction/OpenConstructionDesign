@@ -1,0 +1,18 @@
+{
+ "update_check.card.title": "Verzija {v} je dostupna",
+ "update_check.card.nolines": "Otvori stranicu inačice da vidiš što je novo.",
+ "update_check.card.download": "Preuzmi",
+ "update_check.card.download.name": "Preuzmi verziju {v}",
+ "update_check.card.download.tip": "Otvara stranicu inačice u pregledniku. Ovaj uređivač ništa ne preuzima niti instalira.",
+ "update_check.card.hide": "Sakrij",
+ "update_check.card.hide.name": "Sakrij obavijest za verziju {v}",
+ "update_check.card.hide.tip": "Sakriva ovu obavijest dok ne izađe novija verzija. Provjere ažuriranja možeš isključiti u Postavkama.",
+ "update_check.ask.title": "Provjeriti nove verzije?",
+ "update_check.ask.body": "Pri svakom pokretanju uređivač pita GitHub, najviše jednom dnevno, postoji li novija inačica. Zahtjev ne nosi podatke o verziji, sustavu ni projektu. Ništa se ne šalje ako ne kažeš da. To možeš promijeniti u Postavkama u bilo kojem trenutku.",
+ "update_check.ask.yes": "Da, provjeri pri svakom pokretanju",
+ "update_check.ask.yes.tip": "Pita GitHub za najnoviju inačicu pri pokretanju uređivača (najviše jednom dnevno).",
+ "update_check.ask.no": "Ne, nikad",
+ "update_check.ask.no.tip": "Nikad se ne povezuje. Provjeri sada ostaje dostupno u Postavkama.",
+ "update_check.ask.yes.short": "Da",
+ "update_check.ask.no.short": "Ne"
+}

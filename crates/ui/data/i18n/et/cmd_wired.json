@@ -205,5 +205,8 @@
  "whereis.ann.region": "kraffimine, täidetud ala, täide, mustri täide",
  "whereis.ann.detail_line": "joon, polüjoon, eskiisijoon, 2D-joon",
  "whereis.ann.spot_elev": "tasememärk, kõrgusmärk, punktkõrgus, kõrgusmärgis",
- "whereis.app.history": "muudatuste ajalugu, päevik, ajaloonimekiri"
+ "whereis.app.history": "muudatuste ajalugu, päevik, ajaloonimekiri",
+ "cls.scope.types": "Valiku tüübid",
+ "cls.err.scope_kind": "See süsteem sisaldab teist liiki koode (elemendid või tüübid). Vali teine süsteemi nimi.",
+ "warn.gone": "See element pole enam mudelis."
 }

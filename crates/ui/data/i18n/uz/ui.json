@@ -191,5 +191,7 @@
   "=0": "Ogohlantirish yo'q",
   "one": "# ta ogohlantirish",
   "other": "# ta ogohlantirish"
- }
+ },
+ "toast.more": "+{n}",
+ "warn.toast": "⚠ {n}: {text}"
 }

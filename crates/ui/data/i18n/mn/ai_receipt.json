@@ -23,5 +23,10 @@
  "ai.receipt.promote_failed": "Бүлгийг ажиллах болгож чадсангүй",
  "cmd.ai.receipt_undo": "AI-ийн сүүлийн төлөвлөгөөг буцаах",
  "ai.receipt.play": "Барилгыг тоглуулах",
- "ai.receipt.play.tip": "Энэ хэрэгжилтийг хэрхэн барьж буйг харна уу, камер дагана"
+ "ai.receipt.play.tip": "Энэ хэрэгжилтийг хэрхэн барьж буйг харна уу, камер дагана",
+ "ai.receipt.keep_family": "Шинэ гэр бүл (family): {name}",
+ "ai.receipt.keep": "Миний санд хадгалах",
+ "ai.receipt.keep.tip": "Энэ гэр бүлийг (family) өөрийн сангийн хавтсанд хадгал, ингэвэл дараагийн төсөлд зөвхөн тоонуудыг нь тохируулна",
+ "ai.receipt.kept": "Гэр бүл (family) таны санд байна",
+ "ai.receipt.keep_failed": "Гэр бүлийг (family) хадгалсангүй: {why}"
 }

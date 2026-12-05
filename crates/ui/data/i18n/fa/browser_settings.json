@@ -190,5 +190,10 @@
  "unit.size_kb": "{n} KB",
  "unit.size_mb": "{n} MB",
  "settings.mesh_mem_val": "{used} / {cap} MB · {n}",
- "props.type_head": "نوع"
+ "props.type_head": "نوع",
+ "wall_ext.label": "سمت دیوار",
+ "wall_ext.exterior": "بیرونی",
+ "wall_ext.interior": "درونی",
+ "wall_ext.auto": "خودکار",
+ "wall_ext.auto_is": "خودکار ({side})"
 }

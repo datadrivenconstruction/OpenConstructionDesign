@@ -112,5 +112,8 @@
  "e3d.done.join": "Geometria egyesítve",
  "e3d.done.unjoin": "Geometria szétválasztva",
  "e3d.done.cut": "Geometria kivágva",
- "cmd.e3d.roof.short": "Tető 3D"
+ "cmd.e3d.roof.short": "Tető 3D",
+ "e3d.grip.mep_stretch": "Húzza a szakasz utolsó szárának meghosszabbításához vagy rövidítéséhez. A szár hosszát számmal is megadhatja.",
+ "e3d.grip.mep_vertex": "Húzza e pont mozgatásához. A Ctrl felemeli, egy szám megadja a távolságot.",
+ "e3d.grip.mep_move": "Húzza az egész szakasz mozgatásához."
 }

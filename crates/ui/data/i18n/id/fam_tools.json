@@ -2,5 +2,7 @@
  "api.cmd.family_read": "Baca teks definisi famili proyek",
  "api.cmd.family_validate": "Periksa teks definisi famili",
  "api.cmd.family_reference": "Baca referensi teks definisi famili",
- "api.cmd.family_draft": "Tawarkan definisi famili sebagai draf di editor famili"
+ "api.cmd.family_draft": "Tawarkan definisi famili sebagai draf di editor famili",
+ "api.cmd.family_find": "Cari family yang dikenal",
+ "ai.fam_find.exact": "{name} adalah family yang dikenal: hanya angkanya yang diatur, model tidak ditanya."
 }

@@ -205,5 +205,8 @@
  "whereis.ann.region": "tô màu, vùng đặc, tô, mẫu tô",
  "whereis.ann.detail_line": "đường, polyline, đường nháp, đường 2D",
  "whereis.ann.spot_elev": "dấu cao độ, dấu chiều cao, cao độ điểm, dấu mặt đứng",
- "whereis.app.history": "lịch sử hoàn tác, nhật ký, danh sách lịch sử"
+ "whereis.app.history": "lịch sử hoàn tác, nhật ký, danh sách lịch sử",
+ "cls.scope.types": "Kiểu của vùng chọn",
+ "cls.err.scope_kind": "Hệ thống này chứa mã của loại khác (phần tử hoặc kiểu). Hãy chọn tên hệ thống khác.",
+ "warn.gone": "Phần tử này không còn trong mô hình."
 }

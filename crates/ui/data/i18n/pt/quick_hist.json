@@ -144,5 +144,6 @@
  "quick.tips.prev": "Voltar",
  "quick.tips.next": "Próxima",
  "quick.tips.finish": "Concluído",
- "quick.tips.never": "Não mostrar novamente"
+ "quick.tips.never": "Não mostrar novamente",
+ "quick.hud.all": "Todos os comandos para a seleção"
 }

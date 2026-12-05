@@ -56,5 +56,6 @@
  "orient_cube.wp.level_plane": "ระดับ {level}",
  "orient_cube.wp.grid": "กริด {name}",
  "orient_cube.wp.now_named": "ระนาบที่ตั้งชื่อ \"{name}\"",
- "snap.work_plane": "ระนาบทำงาน"
+ "snap.work_plane": "ระนาบทำงาน",
+ "orient_cube.menu.detail": "ระดับรายละเอียด"
 }

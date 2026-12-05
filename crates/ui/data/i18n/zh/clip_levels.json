@@ -1,0 +1,13 @@
+{
+ "clip.why.nothing": "未粘贴任何内容",
+ "clip.why.no_level": "轴网和参照平面没有标高：它们已贯穿所有楼层",
+ "clip.why.rooms": "区域是房间列表：请连同其房间一起复制",
+ "clip.why.height": "地形高度未知：请重新复制",
+ "clip.why.rebar": "钢筋依附于宿主：请连同宿主一起复制，或用“其他宿主…”移动钢筋",
+ "clip.why.axis": "分析轴线跟随其构件：请复制该构件",
+ "clip.why.host": "它依附于宿主：请连同宿主一起复制",
+ "clip.why.opening": "该标高上没有可容纳它的墙、楼板或天花板：请连同宿主一起复制",
+ "clip.why.view": "剖面或图纸的注释保留在其视图中",
+ "clip.why.refs": "尺寸标注需要其测量的元素：请连同它们一起复制",
+ "clip.why.same_level": "这些元素已在此标高：请选择其他标高"
+}

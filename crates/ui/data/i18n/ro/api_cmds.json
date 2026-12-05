@@ -80,5 +80,10 @@
  "api.cmd.route_mep": "Planifică o rețea trasată de la o sursă la ținte",
  "api.cmd.supply_fixtures": "Planifică apa și canalizarea pentru fiecare obiect sanitar",
  "api.cmd.power_devices": "Planifică circuite care alimentează dispozitive dintr-un tablou",
- "api.cmd.panel_schedule": "Circuitele unui tablou de distribuție"
+ "api.cmd.panel_schedule": "Circuitele unui tablou de distribuție",
+ "api.cmd.render_sheet": "Imagine în afara ecranului a unei planșe de desen",
+ "api.cmd.check_layout": "Spațiul liber al ușilor, accesibilitatea și lățimea încăperilor",
+ "api.cmd.history_recent": "Arată cei mai noi pași din jurnalul de anulare",
+ "api.cmd.undo_step": "Anulează cel mai nou pas din jurnalul de anulare",
+ "api.cmd.redo_step": "Readu pasul care a fost anulat"
 }

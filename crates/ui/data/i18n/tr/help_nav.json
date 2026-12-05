@@ -1,5 +1,9 @@
 {
  "help_nav.help.back_tip": "Geri",
  "help_nav.help.unknown_cmd": "Bu komut bu sürümde kullanılamıyor",
- "help_nav.help.search_label": "Yardım konularında ara"
+ "help_nav.help.search_label": "Yardım konularında ara",
+ "help_nav.help.guide": "Kullanım kılavuzu",
+ "help_nav.help.ask": "Soru sor",
+ "help_nav.help.bug": "Sorun bildir",
+ "help_nav.help.english_only": "Yardım konuları İngilizcedir; henüz çevrilmedi."
 }

@@ -23,5 +23,10 @@
  "ai.receipt.promote_failed": "Perekonda ei saanud töötavaks muuta",
  "cmd.ai.receipt_undo": "Tühista viimane AI plaan",
  "ai.receipt.play": "Esita ehitus",
- "ai.receipt.play.tip": "Vaata, kuidas see rakendus ehitatakse, kaamera jälgib"
+ "ai.receipt.play.tip": "Vaata, kuidas see rakendus ehitatakse, kaamera jälgib",
+ "ai.receipt.keep_family": "Uus perekond: {name}",
+ "ai.receipt.keep": "Hoia minu teegis",
+ "ai.receipt.keep.tip": "Salvesta see perekond oma teegi kausta, et järgmises projektis tuleks määrata vaid selle arvud",
+ "ai.receipt.kept": "Perekond on sinu teegis",
+ "ai.receipt.keep_failed": "Perekonda ei hoitud alles: {why}"
 }

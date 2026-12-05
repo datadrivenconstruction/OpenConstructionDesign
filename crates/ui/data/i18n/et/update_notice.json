@@ -1,0 +1,18 @@
+{
+ "update_check.card.title": "Versioon {v} on saadaval",
+ "update_check.card.nolines": "Uuendustega tutvumiseks ava väljaande leht.",
+ "update_check.card.download": "Laadi alla",
+ "update_check.card.download.name": "Laadi alla versioon {v}",
+ "update_check.card.download.tip": "Avab väljaande lehe sinu brauseris. See redaktor ei laadi ega paigalda midagi.",
+ "update_check.card.hide": "Peida",
+ "update_check.card.hide.name": "Peida versiooni {v} teade",
+ "update_check.card.hide.tip": "Peidab selle teate, kuni ilmub uuem versioon. Uuenduste kontrolli saab seadetes välja lülitada.",
+ "update_check.ask.title": "Kas kontrollida uusi versioone?",
+ "update_check.ask.body": "Redaktor küsib igal käivitamisel GitHubilt, kõige rohkem kord päevas, kas uuem väljaanne on olemas. Päring ei sisalda versiooni-, süsteemi- ega projektiandmeid. Midagi ei saadeta, kui sa ei ütle jah. Seda saab igal ajal seadetes muuta.",
+ "update_check.ask.yes": "Jah, kontrolli igal käivitamisel",
+ "update_check.ask.yes.tip": "Küsib GitHubilt viimast väljaannet redaktori käivitamisel (kõige rohkem kord päevas).",
+ "update_check.ask.no": "Ei, mitte kunagi",
+ "update_check.ask.no.tip": "Ei loo kunagi ühendust. Nupp Kontrolli kohe jääb seadetes kättesaadavaks.",
+ "update_check.ask.yes.short": "Jah",
+ "update_check.ask.no.short": "Ei"
+}

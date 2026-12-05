@@ -1,5 +1,9 @@
 {
  "help_nav.help.back_tip": "Tilbake",
  "help_nav.help.unknown_cmd": "Denne kommandoen er ikke tilgjengelig i denne versjonen",
- "help_nav.help.search_label": "Søk i hjelpeemner"
+ "help_nav.help.search_label": "Søk i hjelpeemner",
+ "help_nav.help.guide": "Brukerveiledning",
+ "help_nav.help.ask": "Still et spørsmål",
+ "help_nav.help.bug": "Meld fra om et problem",
+ "help_nav.help.english_only": "Hjelpeemnene er på engelsk; de er ikke oversatt ennå."
 }

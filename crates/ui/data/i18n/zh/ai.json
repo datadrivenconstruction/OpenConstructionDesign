@@ -346,5 +346,11 @@
  "ai.ask.start": "直接开始，替我选择",
  "ai.ask.start_msg": "直接开始。未定的请自行选择，并告诉我你的假设。",
  "ai.plan.show_build": "逐步显示",
- "ai.ask.best": "推荐"
+ "ai.ask.best": "推荐",
+ "ai.err.limit_repeat": "AI 模型反复发起被拒绝的调用，因此本轮已停止。未再做任何操作：请更改请求或模型，或排除阻止该调用的原因。",
+ "ai.export.path": "文件：{path}",
+ "ai.state.no_profile.kept": "您的问题已保留，AI 助手连接后将发送。",
+ "ai.tool.check_layout": "正在检查门与通行流线",
+ "ai.tool.render_sheet": "正在渲染图纸",
+ "ai.settings.model_pick": "选择 AI 模型"
 }

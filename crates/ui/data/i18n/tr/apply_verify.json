@@ -12,5 +12,6 @@
  "apply_verify.kind.created": "oluşturuldu",
  "apply_verify.kind.changed": "değiştirildi",
  "apply_verify.kind.deleted": "silindi",
- "apply_verify.card.type_row": "Tür {type} · {n} öğe değişikliği alır"
+ "apply_verify.card.type_row": "Tür {type} · {n} öğe değişikliği alır",
+ "apply_verify.diff.beyond": "Taslağın ilk {n} satırından sonraki bir değişiklik, uygulanandan farklı."
 }

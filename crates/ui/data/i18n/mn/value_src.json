@@ -40,5 +40,12 @@
  "origin.unknown": "түүхэнд байхгүй",
  "origin.held": "Гараар засагдсан: жор дахин ажиллахад үүнийг хэвээр үлдээнэ",
  "origin.rebuilt": "Жор дахин ажиллахад үүнийг дахин байгуулна; хэвээр хадгалахын тулд гараар засна уу",
- "origin.ai_values": "AI-аар бөглөсөн утга: {n}, баталгаажаагүй: {open}"
+ "origin.ai_values": "AI-аар бөглөсөн утга: {n}, баталгаажаагүй: {open}",
+ "value_source.badge": "эх",
+ "value_source.tip.title": "Утгын эх сурвалж",
+ "value_source.tip.page": "Хуудас {n}",
+ "value_source.tip.conf": "Итгэлцэл {p}%",
+ "value_source.tip.att": "Хавсаргасан баримт #{id}",
+ "value_source.precise": "AI гэр бүл (family): хэмжээ бүр эх сурвалжаа нэрлэнэ",
+ "value_source.precise_hint": "AI туслах хэмжээ бүр хаанаас ирснийг хэлэх ёстой. Үгүй гэр бүлийг (family) татгалзана."
 }

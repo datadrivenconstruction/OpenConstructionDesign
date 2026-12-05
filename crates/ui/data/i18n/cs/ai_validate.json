@@ -13,5 +13,7 @@
  "ai.issue.rule_more": "Dalších {1} nálezů pravidel po prvních {0} není uvedeno. Spusťte kontroly modelu a uvidíte všechny",
  "ai.apply.running": "Použití plánu: zapsáno {rows} řádků, krok {step} z {steps}",
  "ai.apply.busy": "Použití se zapisuje: počkejte na dokončení",
- "ai.apply.starting": "Použití plánu"
+ "ai.apply.starting": "Použití plánu",
+ "ai.issue.card_partial": "Karta uvádí prvních {0} z {1} změněných řádků. Každá změna se při Použít znovu zkontroluje a porovná",
+ "ai.apply.parts": "Použito {rows} řádků ve {parts} částech, jeden krok zpět"
 }

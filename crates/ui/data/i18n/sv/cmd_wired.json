@@ -205,5 +205,8 @@
  "whereis.ann.region": "skraffering, fylld yta, fyllning, mönsterfyllning",
  "whereis.ann.detail_line": "linje, polylinje, ritlinje, 2D-linje",
  "whereis.ann.spot_elev": "nivåmärke, höjdmärke, punkthöjd, höjdmärke",
- "whereis.app.history": "ångrahistorik, journal, historiklista"
+ "whereis.app.history": "ångrahistorik, journal, historiklista",
+ "cls.scope.types": "Typer i markeringen",
+ "cls.err.scope_kind": "Systemet innehåller koder av det andra slaget (element eller typer). Välj ett annat systemnamn.",
+ "warn.gone": "Elementet finns inte längre i modellen."
 }

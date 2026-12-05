@@ -15,5 +15,7 @@
  "match_type.same": "Ganito na ang uri",
  "match_type.done": "Nailapat ang uri: {n}",
  "match_type.done_skipped": "Nailapat ang uri: {n}, nilaktawan (naka-pin o curtain): {skipped}",
- "match_type.failed": "Hindi nabago ang uri: {err}"
+ "match_type.failed": "Hindi nabago ang uri: {err}",
+ "match_type.kind.comp": "component",
+ "match_type.refuse.family": "Ibang family: uri lang ng sarili nitong family ang tinatanggap ng component"
 }

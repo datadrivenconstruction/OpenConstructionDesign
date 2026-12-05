@@ -1,0 +1,6 @@
+{
+ "fam_type.not_kind": "het type is geen deur- of raamtype van deze opening",
+ "fam_type.pick": "Type",
+ "fam_type.pick_tip": "Deur- of raamtype van de geladen families: de volgende geplaatste opening neemt het over",
+ "fam_type.props_tip": "Type van de geselecteerde opening: haar maat en de wandsnede volgen het type"
+}

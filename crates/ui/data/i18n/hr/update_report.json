@@ -38,5 +38,6 @@
  "update_check.up.download": "Preuzmi {v}",
  "update_check.news.title": "Novo u {v}",
  "update_check.news.body": "Sada ste na verziji {v}. Evo što se promijenilo.",
- "update_check.news.done": "Razumijem"
+ "update_check.news.done": "Razumijem",
+ "update_check.up.idle.body": "Vidi je li dostupna novija verzija. Provjera pita GitHub za najnoviju inačicu i ne šalje ništa o tebi, tvom sustavu ni projektu."
 }

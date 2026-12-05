@@ -37,5 +37,6 @@
  "cmd.ai.limits.normal": "اے آئی: معیاری حدیں",
  "cmd.ai.limits.normal.desc": "دور کی معیاری حدوں پر واپسی۔",
  "cmd.ai.consent.grant": "اے آئی: کنکشن پر بھیجنے کی اجازت",
- "cmd.ai.consent.grant.desc": "یہ پروجیکٹ بغیر پوچھے فعال کنکشن پر ڈیٹا بھیج سکتا ہے۔"
+ "cmd.ai.consent.grant.desc": "یہ پروجیکٹ بغیر پوچھے فعال کنکشن پر ڈیٹا بھیج سکتا ہے۔",
+ "ai.limit.name_repeat": "رد کی گئی کال کی تکرار"
 }

@@ -346,5 +346,11 @@
  "ai.ask.start": "Bare start, velg for meg",
  "ai.ask.start_msg": "Bare start. Velg selv det som er åpent, og si hva du antok.",
  "ai.plan.show_build": "Vis trinn for trinn",
- "ai.ask.best": "Anbefalt"
+ "ai.ask.best": "Anbefalt",
+ "ai.err.limit_repeat": "AI-modellen gjentok et avvist kall, så runden ble stoppet. Ingenting mer ble gjort: endre forespørselen eller modellen, eller fjern det som blokkerer kallet.",
+ "ai.export.path": "Fil: {path}",
+ "ai.state.no_profile.kept": "Spørsmålet ditt er lagret. Det sendes så snart AI-assistenten er koblet til.",
+ "ai.tool.check_layout": "Kontrollerer dører og ferdselsarealer",
+ "ai.tool.render_sheet": "Tegner et tegningsark",
+ "ai.settings.model_pick": "Velg en AI-modell"
 }

@@ -1,0 +1,17 @@
+{
+ "hvac_units.cfm": "cfm",
+ "hvac_units.cfmft2": "cfm/ft²",
+ "hvac_units.m3hm2": "м³/(год·м²)",
+ "hvac_units.gpm": "gpm",
+ "hvac_units.ms": "м/с",
+ "hvac_units.fpm": "ft/хв",
+ "hvac_units.degc": "°C",
+ "hvac_units.degf": "°F",
+ "hvac_units.kg": "кг",
+ "hvac_units.lb": "lb",
+ "hvac_units.dba": "дБ(A)",
+ "hvac_units.gwp": "GWP",
+ "hvac_units.col_speed": "Швидкість, {unit}",
+ "hvac_units.col_length": "Довжина",
+ "hvac_units.summary": "Усього {flow} {unit} · довжина {length} · фасонні частини {fittings} · з'єднані частини {parts}"
+}

@@ -71,5 +71,7 @@
  "ai_modes.setup.lead": "Připojte model jednou, abyste mohli chatovat o tomto projektu, navrhnout budovu a dostat opravy nálezů kontrol. Každá změna přijde jako návrh, který uvidíte, dříve než se dotkne modelu.",
  "ai_modes.setup.1": "Požádejte o stěny, místnosti, podlaží nebo parametry vlastními slovy",
  "ai_modes.setup.2": "Popište budovu a získejte podlaží, stěny, otvory, místnosti a střechu",
- "ai_modes.setup.3": "Nechte si vysvětlit každý nález kontroly s opravou, kterou použijete jako jeden krok zpět"
+ "ai_modes.setup.3": "Nechte si vysvětlit každý nález kontroly s opravou, kterou použijete jako jeden krok zpět",
+ "ai_modes.setup.by_hand": "Nemáte model? Dům můžete také nakreslit sami, krok za krokem.",
+ "ai_modes.setup.house": "Nakreslit můj první dům"
 }

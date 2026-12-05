@@ -1,0 +1,44 @@
+{
+ "ms.title": "Stato del modello",
+ "ms.faults": "Difetti del modello",
+ "ms.checks": "Controlli",
+ "ms.ai": "Valori AI non verificati",
+ "ms.erp": "Blocca la pubblicazione sull'ERP",
+ "ms.none": "Nessuno",
+ "ms.never": "Non ancora controllato",
+ "ms.running": "Controllo in corso…",
+ "ms.at": "Controllato {time}",
+ "ms.old": "Controllato {time}. Da allora il modello è cambiato.",
+ "ms.failed": "Impossibile eseguire i controlli.",
+ "ms.run": "Controlla il modello",
+ "ms.again": "Controlla di nuovo",
+ "ms.stop": "Annulla",
+ "ms.stop.tip": "Ferma i controlli; resta l'ultimo risultato",
+ "ms.run.tip": "Esegue tutti i controlli sul modello com'è ora",
+ "ms.show": "Mostra",
+ "ms.show.tip": "Apri l'elenco dei rilievi",
+ "ms.show.never": "Ancora nulla da mostrare: controlla prima il modello",
+ "ms.show.none": "Non è stato trovato nulla",
+ "ms.show.old": "Il modello è cambiato: controlla di nuovo prima",
+ "ms.errors": {
+  "one": "# errore",
+  "other": "# errori"
+ },
+ "ms.warnings": {
+  "one": "# avviso",
+  "other": "# avvisi"
+ },
+ "ms.notes": {
+  "one": "# nota",
+  "other": "# note"
+ },
+ "ms.values": {
+  "one": "# valore",
+  "other": "# valori"
+ },
+ "ms.findings": {
+  "one": "# rilievo",
+  "other": "# rilievi"
+ },
+ "job.title.checks": "Controllo del modello"
+}

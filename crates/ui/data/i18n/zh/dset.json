@@ -87,5 +87,7 @@
  "dset.finish.concrete_sealed": "密封混凝土",
  "dset.finish.tile_frost": "防冻瓷砖",
  "dset.finish.plaster": "抹灰",
- "dset.finish.laminate": "强化复合地板"
+ "dset.finish.laminate": "强化复合地板",
+ "dset.warn.country_scale": "部分视图的比例比 {scale} 更粗，而该比例是项目所在国家通常接受的最粗比例：请选用更大的图纸或拆分建筑",
+ "dset.area.decimal": "."
 }

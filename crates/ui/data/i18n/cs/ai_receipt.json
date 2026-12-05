@@ -24,5 +24,10 @@
  "ai.receipt.promote_failed": "Rodinu nelze zprovoznit",
  "cmd.ai.receipt_undo": "Vrátit zpět poslední plán AI",
  "ai.receipt.play": "Přehrát stavbu",
- "ai.receipt.play.tip": "Sledujte, jak se tato změna staví, kamera sleduje"
+ "ai.receipt.play.tip": "Sledujte, jak se tato změna staví, kamera sleduje",
+ "ai.receipt.keep_family": "Nová rodina: {name}",
+ "ai.receipt.keep": "Ponechat v mé knihovně",
+ "ai.receipt.keep.tip": "Uloží tuto rodinu do složky vaší knihovny, aby další projekt jen zadal její čísla",
+ "ai.receipt.kept": "Rodina je ve vaší knihovně",
+ "ai.receipt.keep_failed": "Rodina nebyla uložena: {why}"
 }

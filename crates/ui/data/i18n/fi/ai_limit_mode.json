@@ -37,5 +37,6 @@
  "cmd.ai.limits.normal": "Tekoäly: vakiorajat",
  "cmd.ai.limits.normal.desc": "Takaisin vuoron vakiorajoihin.",
  "cmd.ai.consent.grant": "Tekoäly: salli lähetys yhteyteen",
- "cmd.ai.consent.grant.desc": "Tämä projekti saa lähettää tietoja aktiiviseen yhteyteen kysymättä."
+ "cmd.ai.consent.grant.desc": "Tämä projekti saa lähettää tietoja aktiiviseen yhteyteen kysymättä.",
+ "ai.limit.name_repeat": "toistuva kielletty kutsu"
 }

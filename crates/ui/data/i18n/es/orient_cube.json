@@ -56,5 +56,6 @@
  "orient_cube.wp.level_plane": "Nivel {level}",
  "orient_cube.wp.grid": "Rejilla {name}",
  "orient_cube.wp.now_named": "Plano con nombre «{name}»",
- "snap.work_plane": "Plano de trabajo"
+ "snap.work_plane": "Plano de trabajo",
+ "orient_cube.menu.detail": "Nivel de detalle"
 }

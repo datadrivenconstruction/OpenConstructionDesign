@@ -1,0 +1,13 @@
+{
+ "cmd.mod.family_edit": "Muokkaa perhettä paikallaan",
+ "cmd.mod.family_finish": "Päätä perheen muokkaus",
+ "cmd.mod.family_cancel": "Peruuta perheen muokkaus",
+ "fam_inplace.already": "Perhettä muokataan jo: päätä tai peruuta se ensin",
+ "fam_inplace.one_instance": "Valitse yksi perheen esiintymä",
+ "fam_inplace.edit_hint": "Muokkaa osia millä tahansa työkalulla ja päätä: kaikki esiintymät päivittyvät",
+ "fam_inplace.not_editing": "Perhettä ei muokata",
+ "fam_inplace.updated": "Perhe päivitetty kaikissa esiintymissä",
+ "fam_inplace.cancelled": "Perheen muokkaus peruttu",
+ "fam_inplace.bar_title": "Perhettä muokataan paikallaan",
+ "fam_inplace.advanced": "Laajennettu editori"
+}

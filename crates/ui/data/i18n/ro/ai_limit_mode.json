@@ -37,5 +37,6 @@
  "cmd.ai.limits.normal": "IA: limite standard",
  "cmd.ai.limits.normal.desc": "Înapoi la limitele standard ale unui tur.",
  "cmd.ai.consent.grant": "IA: permite trimiterea către conexiune",
- "cmd.ai.consent.grant.desc": "Acest proiect poate trimite date către conexiunea activă fără să întrebe."
+ "cmd.ai.consent.grant.desc": "Acest proiect poate trimite date către conexiunea activă fără să întrebe.",
+ "ai.limit.name_repeat": "un apel refuzat repetat"
 }

@@ -207,5 +207,6 @@
  "whereis.ann.region": "ハッチ、塗りつぶし領域、塗り、パターン塗り",
  "whereis.ann.detail_line": "線、ポリライン、製図線、2D 線",
  "whereis.ann.spot_elev": "レベルマーク、高さマーク、スポットレベル、立面マーク",
- "whereis.app.history": "取り消し履歴、ジャーナル、履歴一覧"
+ "whereis.app.history": "取り消し履歴、ジャーナル、履歴一覧",
+ "cls.err.scope_kind": "このシステムにはもう一方の種類 (要素またはタイプ) のコードが含まれています。別のシステム名を選んでください。"
 }

@@ -39,5 +39,13 @@
  "steel.col.mass_kg": "Massa, kg",
  "steel.col.mark": "Merk",
  "steel.col.thickness_mm": "Dikte, mm",
- "steel.col.area_m2": "Oppervlak, m²"
+ "steel.col.area_m2": "Oppervlak, m²",
+ "steel.type.post_cap": "Paalkap",
+ "steel.type.beam_bracket": "Balkdrager",
+ "steel.type.half_lap": "Halfhoutse verbinding",
+ "steel.type.mortise_tenon": "Pen-en-gatverbinding",
+ "steel.type.dowel_seat": "Deuvelzitting",
+ "steel.role.screw": "Schroef",
+ "steel.role.dowel": "Deuvel",
+ "steel.role.corbel": "Console"
 }

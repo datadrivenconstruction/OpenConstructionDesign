@@ -38,5 +38,46 @@
  "query.pal.plan": "Tlocrt",
  "query.pal.level": "kat",
  "query.pal.view": "pogled",
- "query.pal.save_filter": "Spremi upit kao filtar projekta"
+ "query.pal.save_filter": "Spremi upit kao filtar projekta",
+ "query.pal.head": "Elementi, prikazi, filtri",
+ "query.bulk.tip": "Enter: primijeni na sve odabrane (jedan korak poništavanja)",
+ "query.bulk.name": "Naziv",
+ "query.bulk.number": "Broj",
+ "query.bulk.formula": "Formula",
+ "query.bulk.hint": "Formula za sve: width=width+100",
+ "query.n.wall": {
+  "one": "# zid",
+  "few": "# zida",
+  "other": "# zidova"
+ },
+ "query.n.door": {
+  "one": "# vrata",
+  "few": "# vrata",
+  "other": "# vrata"
+ },
+ "query.n.window": {
+  "one": "# prozor",
+  "few": "# prozora",
+  "other": "# prozora"
+ },
+ "query.n.opening": {
+  "one": "# otvor",
+  "few": "# otvora",
+  "other": "# otvora"
+ },
+ "query.n.curtain": {
+  "one": "# zavjesna stijena",
+  "few": "# zavjesne stijene",
+  "other": "# zavjesnih stijena"
+ },
+ "query.n.floor": {
+  "one": "# pod",
+  "few": "# poda",
+  "other": "# podova"
+ },
+ "query.n.room": {
+  "one": "# prostorija",
+  "few": "# prostorije",
+  "other": "# prostorija"
+ }
 }

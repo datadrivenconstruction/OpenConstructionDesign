@@ -1,0 +1,44 @@
+{
+ "ms.title": "Model durumu",
+ "ms.faults": "Model kusurları",
+ "ms.checks": "Denetimler",
+ "ms.ai": "Yapay zekâ değerleri doğrulanmadı",
+ "ms.erp": "ERP'ye yayımlamayı engelliyor",
+ "ms.none": "Yok",
+ "ms.never": "Henüz denetlenmedi",
+ "ms.running": "Denetleniyor…",
+ "ms.at": "Denetlendi: {time}",
+ "ms.old": "Denetlendi: {time}. Model o zamandan beri değişti.",
+ "ms.failed": "Denetimler çalıştırılamadı.",
+ "ms.run": "Modeli denetle",
+ "ms.again": "Yeniden denetle",
+ "ms.stop": "İptal",
+ "ms.stop.tip": "Denetimleri durdur; son sonuç kalır",
+ "ms.run.tip": "Modelin şu anki haliyle tüm denetimleri çalıştır",
+ "ms.show": "Göster",
+ "ms.show.tip": "Bulgu listesini aç",
+ "ms.show.never": "Henüz gösterilecek bir şey yok: önce modeli denetleyin",
+ "ms.show.none": "Hiçbir şey bulunmadı",
+ "ms.show.old": "Model değişti: önce yeniden denetleyin",
+ "ms.errors": {
+  "one": "# hata",
+  "other": "# hata"
+ },
+ "ms.warnings": {
+  "one": "# uyarı",
+  "other": "# uyarı"
+ },
+ "ms.notes": {
+  "one": "# not",
+  "other": "# not"
+ },
+ "ms.values": {
+  "one": "# değer",
+  "other": "# değer"
+ },
+ "ms.findings": {
+  "one": "# bulgu",
+  "other": "# bulgu"
+ },
+ "job.title.checks": "Model denetleniyor"
+}

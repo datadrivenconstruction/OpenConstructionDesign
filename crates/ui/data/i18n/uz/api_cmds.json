@@ -80,5 +80,10 @@
  "api.cmd.route_mep": "Manbadan nishonlargacha yo'naltirilgan tarmoqni rejalashtirish",
  "api.cmd.supply_fixtures": "Har bir santexnika jihoziga suv va chiqindi suvni rejalashtirish",
  "api.cmd.power_devices": "Shitdan qurilmalarni ta'minlovchi zanjirlarni rejalashtirish",
- "api.cmd.panel_schedule": "Taqsimlash shitining zanjirlari"
+ "api.cmd.panel_schedule": "Taqsimlash shitining zanjirlari",
+ "api.cmd.render_sheet": "Chizma varag'ining ekransiz tasviri",
+ "api.cmd.check_layout": "Eshik ochiqligi, yetib borish va xona kengligi",
+ "api.cmd.history_recent": "Bekor qilish jurnalining eng yangi qadamlarini ko'rsatish",
+ "api.cmd.undo_step": "Bekor qilish jurnalining eng yangi qadamini bekor qilish",
+ "api.cmd.redo_step": "Bekor qilingan qadamni qaytarish"
 }

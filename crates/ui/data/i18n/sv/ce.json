@@ -78,5 +78,10 @@
  "ce.laying.conduit_wall": "I rör, i vägg",
  "ce.laying.clipped": "Clipsad, öppen",
  "ce.laying.tray": "Kabelstege, i luft",
- "ce.laying.ground": "I marken"
+ "ce.laying.ground": "I marken",
+ "ce.assume.tray": "Räknas som en tät kabelstege (IEC 60364-5-52, metod C): de lägre, säkrare strömmarna.",
+ "ce.assume.ground": "Förlagd direkt i marken (IEC 60364-5-52, metod D2). Temperaturen här är jordens.",
+ "ce.assume.ground3": "IEC-tabellerna här saknar kontrollerade värden för tre faser i mark. Välj en annan förläggningsmetod eller dela upp kretsen.",
+ "ce.source.one": "Låg tillförlitlighet: en del av dessa IEC-tal kommer från bara en offentlig källa. Kontrollera dem i standarden.",
+ "ce.source.two": "Dessa IEC-tal stämmer överens i två offentliga källor."
 }

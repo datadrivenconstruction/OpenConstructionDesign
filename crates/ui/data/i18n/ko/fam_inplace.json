@@ -1,0 +1,13 @@
+{
+ "cmd.mod.family_edit": "패밀리 현장 편집",
+ "cmd.mod.family_finish": "패밀리 편집 완료",
+ "cmd.mod.family_cancel": "패밀리 편집 취소",
+ "fam_inplace.already": "이미 편집 중인 패밀리가 있습니다. 먼저 완료하거나 취소하세요",
+ "fam_inplace.one_instance": "패밀리 인스턴스 하나를 선택하세요",
+ "fam_inplace.edit_hint": "아무 도구로 부품을 편집한 다음 완료하세요: 모든 인스턴스가 갱신됩니다",
+ "fam_inplace.not_editing": "편집 중인 패밀리가 없습니다",
+ "fam_inplace.updated": "모든 인스턴스에서 패밀리가 갱신되었습니다",
+ "fam_inplace.cancelled": "패밀리 편집이 취소되었습니다",
+ "fam_inplace.bar_title": "패밀리 현장 편집 중",
+ "fam_inplace.advanced": "고급 편집기"
+}

@@ -40,5 +40,12 @@
  "origin.unknown": "não consta do histórico",
  "origin.held": "Editado à mão: uma nova execução da receita deixa-o como está",
  "origin.rebuilt": "Uma nova execução da receita reconstrói-o; edite-o à mão para o manter como está",
- "origin.ai_values": "Valores preenchidos pela IA: {n}, não verificados: {open}"
+ "origin.ai_values": "Valores preenchidos pela IA: {n}, não verificados: {open}",
+ "value_source.badge": "fonte",
+ "value_source.tip.title": "Fonte do valor",
+ "value_source.tip.page": "Página {n}",
+ "value_source.tip.conf": "Confiança {p}%",
+ "value_source.tip.att": "Documento anexado #{id}",
+ "value_source.precise": "Famílias de IA: cada tamanho indica a sua fonte",
+ "value_source.precise_hint": "O assistente de IA deve dizer de onde vem cada tamanho. Uma família sem isso é recusada."
 }

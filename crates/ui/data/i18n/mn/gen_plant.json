@@ -323,5 +323,8 @@
  "gen.why.e.plant_surge": "{tag}: {vol} m3 нь {s} с урсгал багтаана",
  "gen.why.e.plant_tank": "{tag}: {vol} m3 нь {hold} h урсгал багтаана",
  "gen.why.e.plant_tank_nozzles": "{tag}: {z} m-д DN {dn}-ийн {n} хошуу ба {md} m хүн орох нүх",
- "gen.why.e.plant_tank_ring": "{tag}: {d} m бүрхүүлийн доор {w} m өргөн, {depth} m гүн цагираг суурь"
+ "gen.why.e.plant_tank_ring": "{tag}: {d} m бүрхүүлийн доор {w} m өргөн, {depth} m гүн цагираг суурь",
+ "gen.rule.plant.process.flow.desc": "Тоймд дурдаагүй үед үйл явцын шугамын урсгал.",
+ "gen.rule.plant.process.flow.title": "Анхдагч урсгал",
+ "gen.why.e.plant_flow": "{tag}: тоймд урсгал өгөөгүй тул шугам {q} м3/ц авна"
 }

@@ -37,5 +37,6 @@
  "cmd.ai.limits.normal": "SI: standart chegaralar",
  "cmd.ai.limits.normal.desc": "Aylanishning standart chegaralariga qaytish.",
  "cmd.ai.consent.grant": "SI: ulanishga yuborishga ruxsat berish",
- "cmd.ai.consent.grant.desc": "Bu loyiha faol ulanishga ma’lumotlarni so‘ramasdan yubora oladi."
+ "cmd.ai.consent.grant.desc": "Bu loyiha faol ulanishga ma’lumotlarni so‘ramasdan yubora oladi.",
+ "ai.limit.name_repeat": "rad etilgan chaqiruvning takrori"
 }

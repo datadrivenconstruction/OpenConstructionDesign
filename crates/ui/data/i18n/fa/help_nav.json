@@ -1,5 +1,9 @@
 {
  "help_nav.help.back_tip": "بازگشت",
  "help_nav.help.unknown_cmd": "این فرمان در این نسخه در دسترس نیست",
- "help_nav.help.search_label": "جست‌وجوی موضوعات راهنما"
+ "help_nav.help.search_label": "جست‌وجوی موضوعات راهنما",
+ "help_nav.help.guide": "راهنمای کاربر",
+ "help_nav.help.ask": "پرسیدن یک پرسش",
+ "help_nav.help.bug": "گزارش یک مشکل",
+ "help_nav.help.english_only": "موضوع‌های راهنما به انگلیسی هستند؛ هنوز ترجمه نشده‌اند."
 }

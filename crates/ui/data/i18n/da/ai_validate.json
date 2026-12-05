@@ -13,5 +13,7 @@
  "ai.issue.rule_more": "{1} flere regelfund efter de første {0} vises ikke. Kør kontrollerne på modellen for at se dem alle",
  "ai.apply.running": "Anvender planen: {rows} rækker skrevet, trin {step} af {steps}",
  "ai.apply.busy": "En anvendelse skrives: vent til den er færdig",
- "ai.apply.starting": "Anvender planen"
+ "ai.apply.starting": "Anvender planen",
+ "ai.issue.card_partial": "Kortet viser de første {0} af {1} ændrede rækker. Hver ændring kontrolleres og sammenlignes igen ved Anvend",
+ "ai.apply.parts": "{rows} rækker anvendt i {parts} dele, ét fortrydelsestrin"
 }

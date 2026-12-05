@@ -24,5 +24,15 @@
  "api.cmd.generate_block": "Gebäudeblock auf Grundstücken mit gemeinsamen Grundstücksregeln planen",
  "api.cmd.measure_save": "Messung in einer Ansicht speichern",
  "api.cmd.edit_mass": "Einer Masse einen Verlaufsschritt hinzufügen: Ziehen, Entwurf, Schale, Verrundung, Fase, Versatz oder Teilen",
- "api.cmd.mass_to_family": "Bauteilfamilie aus dem Verlauf einer Masse erstellen"
+ "api.cmd.mass_to_family": "Bauteilfamilie aus dem Verlauf einer Masse erstellen",
+ "api.cmd.set_value_source": "Festhalten, woher ein Wert stammt",
+ "api.cmd.author_scene": "Eine beschriebene Szene aus Geschossen, Räumen, Öffnungen, Decken, Dächern und Tragwerk in einem Schritt aufbauen",
+ "api.cmd.create_room": "Einen Raum mit Wänden, Boden, Türen und Fenstern in einem Schritt erstellen",
+ "api.cmd.make_family": "Aus dem Ziel eine Bauteilfamilie erstellen; das Ziel wird zu einer Instanz",
+ "api.cmd.elem_describe": "Alle Parameter eines Elements mit Art, Einheit und Wert auflisten",
+ "api.cmd.elem_set": "Einen Parameter eines Elements setzen",
+ "api.cmd.elem_set_type": "Einem Element einen anderen Typ oder eine Kopie seines Typs geben",
+ "api.cmd.mate_connectors": "Zwei Bauteile an ihren Anschlüssen verbinden und das zweite verschieben",
+ "api.cmd.suggest_connections": "Typisierte Verbindungen für Bauteile beliebigen Materials, mit Familie und Begründung",
+ "api.cmd.check_connections": "Abstands-, Rand- und Kollisionsbefunde von Verbindungen, mit Korrekturhinweisen"
 }

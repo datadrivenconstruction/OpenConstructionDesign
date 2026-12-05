@@ -1,0 +1,6 @@
+{
+ "fam_type.not_kind": "a típus nem ennek a nyílásnak megfelelő ajtó- vagy ablaktípus",
+ "fam_type.pick": "Típus",
+ "fam_type.pick_tip": "A betöltött családok ajtó- vagy ablaktípusa: a következő elhelyezett nyílás ezt kapja",
+ "fam_type.props_tip": "A kijelölt nyílás típusa: mérete és a falvágás követi a típust"
+}

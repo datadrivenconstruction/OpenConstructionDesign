@@ -71,5 +71,7 @@
  "ai_modes.setup.lead": "Yhdistä malli kerran, jotta voit keskustella tästä projektista, luoda rakennuksen ja saada korjauksia tarkistuslöydöksiin. Jokainen muutos tulee luonnoksena, jonka näet ennen kuin se koskee mallia.",
  "ai_modes.setup.1": "Pyydä seiniä, huoneita, tasoja tai parametreja omin sanoin",
  "ai_modes.setup.2": "Kuvaile rakennus, ja saat tasot, seinät, aukot, huoneet ja katon",
- "ai_modes.setup.3": "Saat jokaisen tarkistuslöydöksen selitettynä, korjauksella jonka käytät yhdellä kumoamisaskeleella"
+ "ai_modes.setup.3": "Saat jokaisen tarkistuslöydöksen selitettynä, korjauksella jonka käytät yhdellä kumoamisaskeleella",
+ "ai_modes.setup.by_hand": "Ei mallia? Voit myös piirtää talon itse vaihe vaiheelta.",
+ "ai_modes.setup.house": "Piirrä ensimmäinen taloni"
 }

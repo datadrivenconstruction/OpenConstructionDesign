@@ -1,0 +1,11 @@
+{
+ "job.title.ai": "AI đang làm việc",
+ "job.stage.draft": "Đang dựng bản nháp",
+ "sb.tasks.title": "Đang chạy",
+ "sb.tasks.desc": "Hiển thị mọi tác vụ đang chạy. Mỗi tác vụ có thể hủy tại đó.",
+ "sb.tasks.stop": "Hủy: {name}",
+ "sb.tasks.more": {
+  "one": "# tác vụ nữa đang chạy",
+  "other": "# tác vụ nữa đang chạy"
+ }
+}

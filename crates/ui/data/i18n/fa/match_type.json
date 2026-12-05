@@ -15,5 +15,7 @@
  "match_type.same": "از قبل همین نوع است",
  "match_type.done": "نوع اعمال شد: {n}",
  "match_type.done_skipped": "نوع اعمال شد: {n}، رد شد (سنجاق‌شده یا دیوار پرده‌ای): {skipped}",
- "match_type.failed": "نوع تغییر نکرد: {err}"
+ "match_type.failed": "نوع تغییر نکرد: {err}",
+ "match_type.kind.comp": "جزء",
+ "match_type.refuse.family": "خانوادهٔ دیگر: یک جزء فقط نوعی از خانوادهٔ خودش را می‌گیرد"
 }

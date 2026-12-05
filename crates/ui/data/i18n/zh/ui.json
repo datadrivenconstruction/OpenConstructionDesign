@@ -188,5 +188,7 @@
  "warn.count": {
   "=0": "无警告",
   "other": "# 个警告"
- }
+ },
+ "toast.more": "+{n}",
+ "warn.toast": "⚠ {n}: {text}"
 }

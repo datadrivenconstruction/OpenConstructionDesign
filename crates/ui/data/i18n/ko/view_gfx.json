@@ -167,5 +167,6 @@
  "view_gfx.mat.surface_reset": "표면을 클래스 값으로 재설정",
  "view_gfx.unit.density": "kg/m³",
  "view_gfx.unit.conductivity": "W/(m·K)",
- "view_gfx.unit.specific_heat": "J/(kg·K)"
+ "view_gfx.unit.specific_heat": "J/(kg·K)",
+ "view_gfx.cat.group": "그룹"
 }

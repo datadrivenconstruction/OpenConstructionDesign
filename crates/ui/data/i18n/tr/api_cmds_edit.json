@@ -21,5 +21,18 @@
  "api.cmd.generate_block": "Ortak saha kurallarıyla parseller üzerinde bir bina adası planla",
  "api.cmd.measure_save": "Ölçümü bir görünüme kaydet",
  "api.cmd.edit_mass": "Bir kütleye geçmiş adımı ekle: it, taslak, kabuk, yuvarlat, pah kır, ofset veya böl",
- "api.cmd.mass_to_family": "Bir kütle zaman çizelgesinden bileşen ailesi oluştur"
+ "api.cmd.mass_to_family": "Bir kütle zaman çizelgesinden bileşen ailesi oluştur",
+ "api.cmd.trim_lines": "İki çizgiyi köşelerine kadar buda",
+ "api.cmd.extend_line": "Bir çizgiyi sınıra kadar uzat",
+ "api.cmd.align_line": "Bir çizgiyi başka bir çizgiyle hizala",
+ "api.cmd.set_value_source": "Bir değerin nereden geldiğini kaydet",
+ "api.cmd.author_scene": "Anlatılan bir sahneyi (katlar, odalar, açıklıklar, döşemeler, çatılar ve taşıyıcı sistem) tek adımda kur",
+ "api.cmd.create_room": "Duvarları, zemini, kapıları ve pencereleriyle bir odayı tek adımda oluştur",
+ "api.cmd.make_family": "Hedeften bir bileşen ailesi yap; hedef tek bir örnek olur",
+ "api.cmd.elem_describe": "Bir öğenin tüm parametrelerini tür, birim ve değerle listele",
+ "api.cmd.elem_set": "Bir öğenin tek parametresini ayarla",
+ "api.cmd.elem_set_type": "Bir öğeye başka bir tip veya tipinin kopyasını ver",
+ "api.cmd.mate_connectors": "İki bileşeni konnektörlerinden birleştir, ikincisini taşıyarak",
+ "api.cmd.suggest_connections": "Her malzemeden elemanlar için tipli birleşimler; aile ve gerekçesiyle",
+ "api.cmd.check_connections": "Birleşimlerin aralık, kenar ve çakışma bulguları, düzeltme ipuçlarıyla"
 }

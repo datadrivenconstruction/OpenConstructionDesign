@@ -24,5 +24,15 @@
  "api.cmd.generate_block": "共通の敷地ルールで区画上の街区を計画",
  "api.cmd.measure_save": "計測をビューに保存",
  "api.cmd.edit_mass": "マスに履歴ステップを追加: 押し出し、勾配、シェル、フィレット、面取り、オフセット、分割",
- "api.cmd.mass_to_family": "マスのタイムラインからコンポーネントファミリを作成"
+ "api.cmd.mass_to_family": "マスのタイムラインからコンポーネントファミリを作成",
+ "api.cmd.set_value_source": "値の出所を記録",
+ "api.cmd.author_scene": "記述されたシーン (レベル、部屋、開口部、床、屋根、構造) を一度に作成",
+ "api.cmd.create_room": "壁、床、ドア、窓を含む部屋を一度に作成",
+ "api.cmd.make_family": "対象からコンポーネントファミリを作成し、対象を 1 つのインスタンスにする",
+ "api.cmd.elem_describe": "1 つの要素の全パラメータを種類・単位・値とともに一覧表示",
+ "api.cmd.elem_set": "1 つの要素のパラメータを 1 つ設定",
+ "api.cmd.elem_set_type": "1 つの要素に別のタイプまたはそのタイプの複製を割り当て",
+ "api.cmd.mate_connectors": "2 つのコンポーネントをコネクタで結合し、2 つ目を移動",
+ "api.cmd.suggest_connections": "あらゆる材料の部材向けのタイプ付き接合と、ファミリおよび理由",
+ "api.cmd.check_connections": "接合部の間隔・縁端・干渉の検出結果と修正のヒント"
 }

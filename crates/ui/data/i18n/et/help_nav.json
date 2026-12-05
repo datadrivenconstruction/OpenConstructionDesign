@@ -1,5 +1,9 @@
 {
  "help_nav.help.back_tip": "Tagasi",
  "help_nav.help.unknown_cmd": "Seda käsku selles versioonis ei ole",
- "help_nav.help.search_label": "Otsi abiteemasid"
+ "help_nav.help.search_label": "Otsi abiteemasid",
+ "help_nav.help.guide": "Kasutusjuhend",
+ "help_nav.help.ask": "Esita küsimus",
+ "help_nav.help.bug": "Teata probleemist",
+ "help_nav.help.english_only": "Abiteemad on inglise keeles; neid pole veel tõlgitud."
 }

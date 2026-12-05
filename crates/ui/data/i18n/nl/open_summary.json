@@ -28,5 +28,6 @@
  "open_summary.cat.railing": "Leuningen",
  "open_summary.cat.ramp": "Hellingbanen",
  "open_summary.cat.mep_run": "Leidingen, kanalen en kabels",
- "open_summary.cat.comp": "Componenten"
+ "open_summary.cat.comp": "Componenten",
+ "open_summary.sec.approx": "Benaderd: {n}"
 }

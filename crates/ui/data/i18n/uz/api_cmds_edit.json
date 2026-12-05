@@ -21,5 +21,18 @@
  "api.cmd.generate_block": "Umumiy uchastka qoidalari bilan uchastkalardagi binolar kvartalini rejalash",
  "api.cmd.measure_save": "O'lchovni ko'rinishga saqlash",
  "api.cmd.edit_mass": "Massaga tarix qadamini qo'shish: cho'zish, qoralama, qobiq, yumaloqlash, faska, siljitish yoki bo'lish",
- "api.cmd.mass_to_family": "Massa xronologiyasidan komponentlar oilasini yaratish"
+ "api.cmd.mass_to_family": "Massa xronologiyasidan komponentlar oilasini yaratish",
+ "api.cmd.trim_lines": "Ikki chiziqni burchagigacha qirqish",
+ "api.cmd.extend_line": "Chiziqni chegaragacha uzaytirish",
+ "api.cmd.align_line": "Chiziqni boshqa chiziqqa tekislash",
+ "api.cmd.set_value_source": "Qiymat qayerdan kelganini yozib qo'yish",
+ "api.cmd.author_scene": "Tasvirlangan sahnani bir qadamda qurish: qavatlar, xonalar, ochiqliklar, pollar, tomlar va konstruksiya",
+ "api.cmd.create_room": "Xonani devorlari, poli, eshiklari va derazalari bilan bir qadamda yaratish",
+ "api.cmd.make_family": "Maqsaddan komponent oilasini yaratish; maqsad bitta nusxaga aylanadi",
+ "api.cmd.elem_describe": "Bitta elementning har bir parametrini turi, birligi va qiymati bilan ro'yxatlash",
+ "api.cmd.elem_set": "Bitta elementning bitta parametrini o'rnatish",
+ "api.cmd.elem_set_type": "Elementga boshqa tur yoki o'z turining nusxasini berish",
+ "api.cmd.mate_connectors": "Ikki komponentni ulagichlarida ulash, ikkinchisi siljiydi",
+ "api.cmd.suggest_connections": "Istalgan materialdagi a'zolar uchun turlangan birikmalar, oila va sabab bilan",
+ "api.cmd.check_connections": "Birikmalarning oraliq, chekka va to'qnashuv topilmalari, tuzatish maslahatlari bilan"
 }

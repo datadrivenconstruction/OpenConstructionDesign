@@ -71,5 +71,7 @@
  "ai_modes.setup.lead": "Verbind eenmalig een model om over dit project te chatten, een gebouw te genereren en correcties voor controlebevindingen te krijgen. Elke wijziging komt als concept dat u ziet voordat hij het model raakt.",
  "ai_modes.setup.1": "Vraag in uw eigen woorden om wanden, ruimtes, verdiepingen of parameters",
  "ai_modes.setup.2": "Beschrijf een gebouw en krijg verdiepingen, wanden, openingen, ruimtes en een dak",
- "ai_modes.setup.3": "Laat elke bevinding van een controle uitleggen, met een correctie die u als één ongedaan-stap toepast"
+ "ai_modes.setup.3": "Laat elke bevinding van een controle uitleggen, met een correctie die u als één ongedaan-stap toepast",
+ "ai_modes.setup.by_hand": "Geen model? U kunt het huis ook zelf tekenen, stap voor stap.",
+ "ai_modes.setup.house": "Mijn eerste huis tekenen"
 }

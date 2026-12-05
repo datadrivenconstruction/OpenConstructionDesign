@@ -37,5 +37,6 @@
  "cmd.ai.limits.normal": "YZ: standart sınırlar",
  "cmd.ai.limits.normal.desc": "Bir turun standart sınırlarına döner.",
  "cmd.ai.consent.grant": "YZ: bağlantıya göndermeye izin ver",
- "cmd.ai.consent.grant.desc": "Bu proje, sormadan etkin bağlantıya veri gönderebilir."
+ "cmd.ai.consent.grant.desc": "Bu proje, sormadan etkin bağlantıya veri gönderebilir.",
+ "ai.limit.name_repeat": "tekrarlanan reddedilmiş çağrı"
 }

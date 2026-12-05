@@ -28,5 +28,6 @@
  "sheets.err.cut": "Wysokość cięcia musi być skończoną liczbą",
  "sheets.err.position": "Położenie na arkuszu musi być skończoną liczbą",
  "sheets.err.crop": "Kadrowanie musi być niepustym prostokątem",
- "sheets.err.single_view": "Okno widokowe musi pokazywać dokładnie jeden widok"
+ "sheets.err.single_view": "Okno widokowe musi pokazywać dokładnie jeden widok",
+ "sheets.new.empty_hint": "Nowy arkusz jest pusty: widoki rozmieszczasz samodzielnie. Albo utwórz wszystkie arkusze naraz, z rzutami, przekrojami i widokami."
 }

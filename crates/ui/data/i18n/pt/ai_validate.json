@@ -13,5 +13,7 @@
  "ai.issue.rule_more": "Mais {1} constatações de regras além das primeiras {0} não são listadas. Execute as verificações no modelo para ver todas",
  "ai.apply.running": "A aplicar o plano: {rows} linhas escritas, passo {step} de {steps}",
  "ai.apply.busy": "Uma aplicação está a ser escrita: aguarde até terminar",
- "ai.apply.starting": "A aplicar o plano"
+ "ai.apply.starting": "A aplicar o plano",
+ "ai.issue.card_partial": "O cartão lista as primeiras {0} de {1} linhas alteradas. Cada alteração é verificada e comparada novamente ao Aplicar",
+ "ai.apply.parts": "{rows} linhas aplicadas em {parts} partes, um único passo de desfazer"
 }

@@ -12,5 +12,6 @@
  "apply_verify.kind.created": "ایجاد شد",
  "apply_verify.kind.changed": "تغییر کرد",
  "apply_verify.kind.deleted": "حذف شد",
- "apply_verify.card.type_row": "نوع {type} · {n} عنصر تغییر را می‌گیرند"
+ "apply_verify.card.type_row": "نوع {type} · {n} عنصر تغییر را می‌گیرند",
+ "apply_verify.diff.beyond": "تغییری که فراتر از {n} ردیف نخست پیش‌نویس است با آنچه اعمال شد تفاوت دارد."
 }

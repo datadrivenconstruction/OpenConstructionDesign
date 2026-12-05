@@ -16,5 +16,6 @@
  "match_type.done": "タイプを適用しました: {n}",
  "match_type.done_skipped": "タイプを適用しました: {n}、スキップ (固定またはカーテンウォール): {skipped}",
  "match_type.failed": "タイプを変更できませんでした: {err}",
- "match_type.refuse.family": "別のファミリです: コンポーネントは自分のファミリのタイプのみ設定できます"
+ "match_type.refuse.family": "別のファミリです: コンポーネントは自分のファミリのタイプのみ設定できます",
+ "match_type.kind.comp": "コンポーネント"
 }

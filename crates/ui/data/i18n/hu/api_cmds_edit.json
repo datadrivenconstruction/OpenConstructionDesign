@@ -21,5 +21,18 @@
  "api.cmd.generate_block": "Épületblokk tervezése telkeken, közös telekszabályokkal",
  "api.cmd.measure_save": "Mérés mentése nézetbe",
  "api.cmd.edit_mass": "Előzménylépés hozzáadása egy tömeghez: kihúzás, dőlés, héj, lekerekítés, letörés, eltolás vagy szétvágás",
- "api.cmd.mass_to_family": "Építőelem-család készítése egy tömeg idővonalából"
+ "api.cmd.mass_to_family": "Építőelem-család készítése egy tömeg idővonalából",
+ "api.cmd.trim_lines": "Két vonal levágása a sarkukig",
+ "api.cmd.extend_line": "Vonal meghosszabbítása határig",
+ "api.cmd.align_line": "Egy vonal igazítása egy másik vonalhoz",
+ "api.cmd.set_value_source": "Egy érték forrásának rögzítése",
+ "api.cmd.author_scene": "Leírt jelenet építése egy lépésben: szintek, helyiségek, nyílások, födémek, tetők és szerkezet",
+ "api.cmd.create_room": "Helyiség létrehozása falaival, padlójával, ajtóival és ablakaival egy lépésben",
+ "api.cmd.make_family": "Komponenscsalád készítése a célból; a cél egyetlen példány lesz",
+ "api.cmd.elem_describe": "Egy elem összes paraméterének listázása fajtával, mértékegységgel és értékkel",
+ "api.cmd.elem_set": "Egy elem egy paraméterének megadása",
+ "api.cmd.elem_set_type": "Egy elem átállítása másik típusra vagy a típus másolatára",
+ "api.cmd.mate_connectors": "Két komponens összekapcsolása a csatlakozóiknál, a második mozgatásával",
+ "api.cmd.suggest_connections": "Típusos kapcsolatok bármilyen anyagú elemekhez, a családdal és az indoklással",
+ "api.cmd.check_connections": "A kapcsolatok távolság-, szél- és ütközési találatai javítási tippekkel"
 }

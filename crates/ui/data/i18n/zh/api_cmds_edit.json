@@ -21,5 +21,18 @@
  "api.cmd.generate_block": "按共同的场地规则在地块上规划建筑街区",
  "api.cmd.measure_save": "将测量保存到视图中",
  "api.cmd.edit_mass": "为体量添加历史步骤：推拉、草稿、抽壳、圆角、倒角、偏移或拆分",
- "api.cmd.mass_to_family": "根据体量时间线创建构件族"
+ "api.cmd.mass_to_family": "根据体量时间线创建构件族",
+ "api.cmd.trim_lines": "将两条线修剪到其交角",
+ "api.cmd.extend_line": "将一条线延伸到边界",
+ "api.cmd.align_line": "将一条线与另一条线对齐",
+ "api.cmd.set_value_source": "记录某个值的来源",
+ "api.cmd.author_scene": "一步构建描述的场景，包括楼层、房间、洞口、楼板、屋顶和结构",
+ "api.cmd.create_room": "一步创建房间及其墙、楼板、门和窗",
+ "api.cmd.make_family": "根据目标创建构件族；目标成为一个实例",
+ "api.cmd.elem_describe": "列出一个元素的所有参数，含类别、单位和值",
+ "api.cmd.elem_set": "设置一个元素的一个参数",
+ "api.cmd.elem_set_type": "为一个元素指定另一个类型或其类型的副本",
+ "api.cmd.mate_connectors": "在连接点处连接两个构件，移动第二个",
+ "api.cmd.suggest_connections": "为任意材料的构件提供带类型的连接，附族和原因",
+ "api.cmd.check_connections": "连接的间距、边距和碰撞结果，并附修复提示"
 }

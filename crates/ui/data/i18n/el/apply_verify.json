@@ -12,5 +12,6 @@
  "apply_verify.kind.created": "δημιουργήθηκε",
  "apply_verify.kind.changed": "άλλαξε",
  "apply_verify.kind.deleted": "διαγράφηκε",
- "apply_verify.card.type_row": "Τύπος {type} · {n} στοιχεία δέχονται την αλλαγή"
+ "apply_verify.card.type_row": "Τύπος {type} · {n} στοιχεία δέχονται την αλλαγή",
+ "apply_verify.diff.beyond": "Μια αλλαγή πέρα από τις πρώτες {n} γραμμές του προσχεδίου διαφέρει από ό,τι εφαρμόστηκε."
 }

@@ -190,5 +190,10 @@
  "unit.size_kb": "{n} KB",
  "unit.size_mb": "{n} MB",
  "settings.mesh_mem_val": "{used} / {cap} MB · {n}",
- "props.type_head": "ประเภท"
+ "props.type_head": "ประเภท",
+ "wall_ext.label": "ด้านของผนัง",
+ "wall_ext.exterior": "ภายนอก",
+ "wall_ext.interior": "ภายใน",
+ "wall_ext.auto": "อัตโนมัติ",
+ "wall_ext.auto_is": "อัตโนมัติ ({side})"
 }

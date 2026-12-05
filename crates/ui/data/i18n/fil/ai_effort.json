@@ -1,0 +1,8 @@
+{
+ "ai_effort.depth": "Lalim ng pag-iisip",
+ "ai_effort.depth_tip": "Gaano katagal mag-isip ang model bago sumagot. Mas mabagal at mas mahal ang mas malalim na pag-iisip. Kung hindi ito sinusuportahan ng serbisyo, walang epekto ang setting.",
+ "ai_effort.depth.auto": "Awtomatiko",
+ "ai_effort.depth.low": "Mababa",
+ "ai_effort.depth.medium": "Katamtaman",
+ "ai_effort.depth.high": "Mataas"
+}

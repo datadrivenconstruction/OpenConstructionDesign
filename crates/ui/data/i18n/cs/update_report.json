@@ -38,5 +38,6 @@
  "update_check.up.download": "Stáhnout {v}",
  "update_check.news.title": "Novinky ve verzi {v}",
  "update_check.news.body": "Nyní používáte verzi {v}. Zde je přehled změn.",
- "update_check.news.done": "Rozumím"
+ "update_check.news.done": "Rozumím",
+ "update_check.up.idle.body": "Zjistěte, zda je dostupná novější verze. Kontrola se zeptá GitHubu na nejnovější vydání a neodešle nic o vás, vašem systému ani projektu."
 }

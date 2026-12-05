@@ -21,5 +21,18 @@
  "api.cmd.generate_block": "Kavandab hoonekvartali kruntidele ühiste kruntimisreeglitega",
  "api.cmd.measure_save": "Salvestab mõõtmise vaatesse",
  "api.cmd.edit_mass": "Lisab massile ajaloosammu: tõmme, mustand, kest, ümardus, faas, nihe või jagamine",
- "api.cmd.mass_to_family": "Loob massi ajajoonest komponendiperekonna"
+ "api.cmd.mass_to_family": "Loob massi ajajoonest komponendiperekonna",
+ "api.cmd.trim_lines": "Lõika kaks joont nende nurgani",
+ "api.cmd.extend_line": "Pikenda joon piirini",
+ "api.cmd.align_line": "Joonda joon teise joonega",
+ "api.cmd.set_value_source": "Salvesta, kust väärtus pärineb",
+ "api.cmd.author_scene": "Ehita kirjeldatud stseen korraga: korrused, ruumid, avad, põrandad, katused ja kandekonstruktsioon",
+ "api.cmd.create_room": "Loo ruum koos seinte, põranda, uste ja akendega korraga",
+ "api.cmd.make_family": "Loo sihtobjektist komponendiperekond; sihtobjektist saab üks eksemplar",
+ "api.cmd.elem_describe": "Loetle ühe elemendi kõik parameetrid koos liigi, ühiku ja väärtusega",
+ "api.cmd.elem_set": "Sea ühe elemendi üks parameeter",
+ "api.cmd.elem_set_type": "Anna ühele elemendile teine tüüp või oma tüübi koopia",
+ "api.cmd.mate_connectors": "Ühenda kaks komponenti nende liitmikest, teist liigutades",
+ "api.cmd.suggest_connections": "Tüübitud ühendused mis tahes materjalist liikmetele koos perekonna ja põhjendusega",
+ "api.cmd.check_connections": "Ühenduste vahekauguse, serva ja kokkupõrke leiud koos parandusvihjetega"
 }

@@ -1,0 +1,59 @@
+{
+ "ai.status.working": "AI jobber · {secs} s",
+ "ai.status.working_step": "AI jobber · trinn {k} av {n} · {secs} s",
+ "ai.status.waiting": "Venter på deg",
+ "ai.status.draft": "Utkast",
+ "ai.status.saved": "Lagret",
+ "ai.status.unsaved": "Ikke lagret",
+ "ai.status.background": "Bakgrunn: {name}",
+ "ai.status.background_pct": "Bakgrunn: {name} · {pct} %",
+ "ai.status.problems": {
+  "one": "# problem",
+  "other": "# problemer"
+ },
+ "ai.status.key_rejected": "Nøkkelen ble ikke godtatt",
+ "ai.status.connected": "Tilkoblet · {where}",
+ "ai.status.limit": "Grense: {pct} % av forespørselen",
+ "ai.status.offline": "Ingen tilkobling · prøver igjen om {secs} s",
+ "ai.status.ai_made": {
+  "one": "# verdi satt av AI",
+  "other": "# verdier satt av AI"
+ },
+ "ai.status.unverified": {
+  "one": "# AI-verdi ikke kontrollert",
+  "other": "# AI-verdier ikke kontrollert"
+ },
+ "ai.status.erp": {
+  "one": "# hull for ERP",
+  "other": "# hull for ERP"
+ },
+ "ai.status.tip.working": "AI-en svarer eller kjører et trinn. Stopp avslutter runden; ingenting blir brukt.",
+ "ai.status.tip.waiting": "AI-en stilte et spørsmål. Svar for å gå videre.",
+ "ai.status.tip.draft": "En plan vises, men er ikke skrevet. Modellen endres først når du trykker Bruk.",
+ "ai.status.tip.saved": "Prosjektet er skrevet til disk.",
+ "ai.status.tip.unsaved": "Det er endringer etter siste lagring.",
+ "ai.status.tip.background": "En bakgrunnsoppgave kjører: en beregning, en eksport eller en opplasting.",
+ "ai.status.tip.problems": "Modellen har advarsler eller feil. Åpne advarselspanelet for å se dem.",
+ "ai.status.tip.key_rejected": "Tjenesten godtok ikke nøkkelen. Åpne nøkkelinnstillingene og kontroller den.",
+ "ai.status.tip.connected": "Tilkoblingen er satt opp og AI-en kan spørres.",
+ "ai.status.tip.limit": "Neste melding tar en stor del av det modellen kan lese. Gjør den kortere.",
+ "ai.status.tip.offline": "Nettverket er borte. AI-en sender forespørselen på nytt av seg selv.",
+ "ai.status.tip.ai_made": "AI-en satte disse parameterverdiene.",
+ "ai.status.tip.unverified": "Ingen har kontrollert disse AI-verdiene ennå. Kontroller dem før ERP-eksporten.",
+ "ai.status.tip.erp": "ERP-pakken stopper på disse hullene. Fyll dem ut eller spør AI-en.",
+ "ai.status.sev.go": "Kjører",
+ "ai.status.sev.attention": "Trenger en titt",
+ "ai.status.sev.stop": "Stoppet",
+ "ai.status.title_working_step": "AI · trinn {k} av {n}",
+ "ai.status.title_working": "AI jobber",
+ "ai.status.title_waiting": "AI venter på deg",
+ "ai.status.auth_hint": "Tjenesten godtok ikke nøkkelen. Åpne nøkkelinnstillingene eller prøv igjen.",
+ "ai.status.key_settings": "Åpne nøkkelinnstillingene",
+ "ai.status.undo_tip": "Angre: {what} · {keys}",
+ "ai.status.undo_what": {
+  "one": "# endring",
+  "other": "# endringer"
+ },
+ "plan.hint.describe": "Beskriv prosjektet",
+ "plan.hint.describe.tip": "Åpne AI-en og beskriv hva som skal bygges"
+}

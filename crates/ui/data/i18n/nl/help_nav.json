@@ -1,5 +1,9 @@
 {
  "help_nav.help.back_tip": "Terug",
  "help_nav.help.unknown_cmd": "Deze opdracht is niet beschikbaar in deze versie",
- "help_nav.help.search_label": "Helponderwerpen zoeken"
+ "help_nav.help.search_label": "Helponderwerpen zoeken",
+ "help_nav.help.guide": "Gebruikershandleiding",
+ "help_nav.help.ask": "Een vraag stellen",
+ "help_nav.help.bug": "Een probleem melden",
+ "help_nav.help.english_only": "De helponderwerpen zijn in het Engels; ze zijn nog niet vertaald."
 }

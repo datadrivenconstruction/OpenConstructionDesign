@@ -71,5 +71,7 @@
  "ai_modes.setup.lead": "Conectează un model o singură dată ca să discuți despre acest proiect, să generezi o clădire și să primești corecții pentru constatările verificării. Fiecare modificare vine ca ciornă pe care o vezi înainte să atingă modelul.",
  "ai_modes.setup.1": "Cere pereți, încăperi, niveluri sau parametri cu propriile cuvinte",
  "ai_modes.setup.2": "Descrie o clădire și primești niveluri, pereți, goluri, încăperi și un acoperiș",
- "ai_modes.setup.3": "Primești explicație pentru fiecare constatare a verificării, cu o corecție pe care o aplici ca un singur pas de anulare"
+ "ai_modes.setup.3": "Primești explicație pentru fiecare constatare a verificării, cu o corecție pe care o aplici ca un singur pas de anulare",
+ "ai_modes.setup.by_hand": "Fără model? Poți desena și singur casa, pas cu pas.",
+ "ai_modes.setup.house": "Desenează prima mea casă"
 }

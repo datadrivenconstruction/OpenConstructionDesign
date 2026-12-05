@@ -17,5 +17,9 @@
  "mep.err.follow_blocked": "Una tratta collegata non può seguire questa modifica: nella nuova posizione non c'è spazio per il suo tratto. Sposta meno il dispositivo, oppure scollega prima la tratta.",
  "mep.err.follow_slope": "Una tratta collegata ha una pendenza che non può essere mantenuta nella nuova posizione: scenderebbe sotto la pendenza minima del suo sistema. Sposta il dispositivo di meno in altezza, oppure scollega prima la tratta.",
  "mep.err.follow_port_lost": "Un connettore su cui questa tratta si appoggiava non esiste più dopo la modifica. Sposta prima la tratta, oppure mantieni il tipo di dispositivo.",
- "mep.err.follow_device": "Questa tratta termina su un connettore di dispositivo e non può staccarsene. Sposta invece il dispositivo, oppure scollega prima la tratta."
+ "mep.err.follow_device": "Questa tratta termina su un connettore di dispositivo e non può staccarsene. Sposta invece il dispositivo, oppure scollega prima la tratta.",
+ "mep.row.length": "Lunghezza",
+ "mep.row.angle": "Direzione dell'ultimo tratto",
+ "mep.err.angle_bad": "La direzione non è un angolo valido.",
+ "mep.err.angle_vertical": "L'ultimo tratto di questo tracciato è verticale, quindi non ha direzione in pianta. Sposta invece l'estremità lateralmente con la sua maniglia."
 }

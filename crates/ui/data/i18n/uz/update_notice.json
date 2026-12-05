@@ -1,0 +1,18 @@
+{
+ "update_check.card.title": "{v} versiyasi mavjud",
+ "update_check.card.nolines": "Nima yangiligini ko'rish uchun reliz sahifasini oching.",
+ "update_check.card.download": "Yuklab olish",
+ "update_check.card.download.name": "{v} versiyasini yuklab olish",
+ "update_check.card.download.tip": "Reliz sahifasini brauzeringizda ochadi. Bu muharrir hech narsa yuklab olmaydi yoki o'rnatmaydi.",
+ "update_check.card.hide": "Yashirish",
+ "update_check.card.hide.name": "{v} versiyasi xabarini yashirish",
+ "update_check.card.hide.tip": "Yangiroq versiya chiqquncha bu xabarni yashiradi. Yangilanishni tekshirishni Sozlamalarda o'chirishingiz mumkin.",
+ "update_check.ask.title": "Yangi versiyalarni tekshirish kerakmi?",
+ "update_check.ask.body": "Har bir ishga tushirishda muharrir GitHub dan, kuniga ko'pi bilan bir marta, yangiroq reliz bor-yo'qligini so'raydi. So'rovda versiya, tizim yoki loyiha ma'lumotlari bo'lmaydi. Siz ha demaguningizcha hech narsa yuborilmaydi. Buni istalgan vaqtda Sozlamalarda o'zgartirishingiz mumkin.",
+ "update_check.ask.yes": "Ha, har ishga tushirishda tekshirish",
+ "update_check.ask.yes.tip": "Muharrir ishga tushganda GitHub dan so'nggi relizni so'raydi (kuniga ko'pi bilan bir marta).",
+ "update_check.ask.no": "Yo'q, hech qachon",
+ "update_check.ask.no.tip": "Hech qachon ulanmaydi. Hozir tekshirish Sozlamalarda mavjud bo'lib qoladi.",
+ "update_check.ask.yes.short": "Ha",
+ "update_check.ask.no.short": "Yo'q"
+}

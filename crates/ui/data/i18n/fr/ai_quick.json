@@ -1,0 +1,15 @@
+{
+ "ai.quick.tip": "Famille rapide : une courte requête au modèle au lieu d’un long chat",
+ "ai.quick.create": "Créer une famille à partir de ce texte",
+ "ai.quick.model": "Modèle pour les familles rapides",
+ "ai.quick.same": "Identique au chat",
+ "ai.quick.note_current": "Le modèle choisi pour les familles rapides n’est pas disponible pour ce projet ; le modèle du chat est utilisé.",
+ "ai.quick.done": "La famille {name} est prête sous forme de brouillon. Appuyez sur Appliquer pour la charger.",
+ "ai.quick.fallback": "La voie rapide n’a pas fonctionné : {why}. Passage à la voie normale.",
+ "ai.quick.why.cancelled": "elle a été interrompue",
+ "ai.quick.why.no_answer": "le modèle n’a pas répondu",
+ "ai.quick.why.cut": "la réponse était trop longue et a été coupée",
+ "ai.quick.why.invalid": "la famille comportait encore des erreurs après une réparation",
+ "ai.quick.why.not_here": "elle n’est pas disponible dans le navigateur",
+ "api.cmd.family_quick": "Créer une famille à partir d’un brief avec une seule requête au modèle"
+}

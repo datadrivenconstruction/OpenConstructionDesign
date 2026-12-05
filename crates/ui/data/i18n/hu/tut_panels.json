@@ -5,5 +5,22 @@
  "tut.spreadsheet.title": "Táblázatos oda-vissza út",
  "tut.spreadsheet.1": "Nyomja meg lent az Exportálás táblázatba gombot: válassza ki, mit tartalmazzon, és mentse a munkafüzetet.",
  "tut.spreadsheet.2": "Nyissa meg a munkafüzetet a táblázatkezelőben, módosítson egy cellát, és mentse. Az itteni előnézet mutatja a változást.",
- "tut.spreadsheet.3": "Ellenőrizze az előnézetet, és nyomja meg az Alkalmazás a modellre gombot. A Ctrl+Z visszavonja."
+ "tut.spreadsheet.3": "Ellenőrizze az előnézetet, és nyomja meg az Alkalmazás a modellre gombot. A Ctrl+Z visszavonja.",
+ "tut.house.title": "Az első házam",
+ "tut.house.1": "Kapcsolja be a Fal a helyiség körvonala mentén eszközt. Egyszerre négy falat rajzol.",
+ "tut.house.2": "Húzzon egy téglalapot az alaprajzon, nagyjából egy ház méretűt.",
+ "tut.house.3": "Kapcsolja be a Padló eszközt.",
+ "tut.house.4": "Kattintson a négy külső sarokra, majd nyomja meg az Entert.",
+ "tut.house.5": "Kapcsolja be az Ajtó eszközt.",
+ "tut.house.6": "Mutasson egy falra, és kattintson.",
+ "tut.house.7": "Kapcsolja be az Ablak eszközt.",
+ "tut.house.8": "Helyezzen el 2 ablakot a falakban.",
+ "tut.house.9": "Kapcsolja be a Tető eszközt. Kattintson a négy külső sarokra, majd nyomja meg az Entert.",
+ "tut.house.10": "Nézze meg a házat 3D-ben.",
+ "tut.deliver.title": "Lap, PDF, IFC és mentés",
+ "tut.deliver.1": "Hozzon létre egy lapot: válasszon papírméretet, és erősítse meg.",
+ "tut.deliver.2": "Helyezze el az alaprajzot a lapon.",
+ "tut.deliver.3": "Mentse a lapot PDF-fájlként.",
+ "tut.deliver.4": "Exportálja a modellt IFC-fájlként.",
+ "tut.deliver.5": "Mentse a projektet."
 }

@@ -39,5 +39,13 @@
  "steel.col.mass_kg": "Masse, kg",
  "steel.col.mark": "Repère",
  "steel.col.thickness_mm": "Épaisseur, mm",
- "steel.col.area_m2": "Aire, m²"
+ "steel.col.area_m2": "Aire, m²",
+ "steel.type.post_cap": "Chapeau de poteau",
+ "steel.type.beam_bracket": "Support de poutre",
+ "steel.type.half_lap": "Assemblage à mi-bois",
+ "steel.type.mortise_tenon": "Tenon et mortaise",
+ "steel.type.dowel_seat": "Logement de goujon",
+ "steel.role.screw": "Vis",
+ "steel.role.dowel": "Goujon",
+ "steel.role.corbel": "Corbeau"
 }

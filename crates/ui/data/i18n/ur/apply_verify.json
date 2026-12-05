@@ -12,5 +12,6 @@
  "apply_verify.kind.created": "بنایا گیا",
  "apply_verify.kind.changed": "تبدیل",
  "apply_verify.kind.deleted": "حذف",
- "apply_verify.card.type_row": "قسم {type} · {n} عناصر یہ تبدیلی لیتے ہیں"
+ "apply_verify.card.type_row": "قسم {type} · {n} عناصر یہ تبدیلی لیتے ہیں",
+ "apply_verify.diff.beyond": "مسودے کی پہلی {n} قطاروں کے بعد کی ایک تبدیلی لاگو شدہ سے مختلف ہے۔"
 }

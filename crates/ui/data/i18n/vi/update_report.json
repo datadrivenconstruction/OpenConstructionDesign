@@ -38,5 +38,6 @@
  "update_check.up.download": "Tải {v}",
  "update_check.news.title": "Có gì mới trong {v}",
  "update_check.news.body": "Bạn đang dùng phiên bản {v}. Đây là những thay đổi.",
- "update_check.news.done": "Đã hiểu"
+ "update_check.news.done": "Đã hiểu",
+ "update_check.up.idle.body": "Xem có phiên bản mới hơn không. Việc kiểm tra hỏi GitHub bản phát hành mới nhất và không gửi gì về bạn, hệ thống hay dự án của bạn."
 }

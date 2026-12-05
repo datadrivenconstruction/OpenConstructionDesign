@@ -1,0 +1,13 @@
+{
+ "cmd.mod.family_edit": "फ़ैमिली को वहीं संपादित करें",
+ "cmd.mod.family_finish": "फ़ैमिली संपादन पूरा करें",
+ "cmd.mod.family_cancel": "फ़ैमिली संपादन रद्द करें",
+ "fam_inplace.already": "एक फ़ैमिली पहले से संपादित हो रही है: पहले उसे पूरा या रद्द करें",
+ "fam_inplace.one_instance": "एक फ़ैमिली इंस्टेंस चुनें",
+ "fam_inplace.edit_hint": "किसी भी टूल से हिस्सों को संपादित करें, फिर पूरा करें: हर इंस्टेंस अपडेट होता है",
+ "fam_inplace.not_editing": "कोई फ़ैमिली संपादित नहीं हो रही",
+ "fam_inplace.updated": "फ़ैमिली हर इंस्टेंस में अपडेट हो गई",
+ "fam_inplace.cancelled": "फ़ैमिली संपादन रद्द किया गया",
+ "fam_inplace.bar_title": "फ़ैमिली वहीं संपादित हो रही है",
+ "fam_inplace.advanced": "उन्नत एडिटर"
+}

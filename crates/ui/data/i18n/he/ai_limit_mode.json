@@ -37,5 +37,6 @@
  "cmd.ai.limits.normal": "בינה מלאכותית: גבולות רגילים",
  "cmd.ai.limits.normal.desc": "חזרה לגבולות הרגילים של סבב.",
  "cmd.ai.consent.grant": "בינה מלאכותית: אפשר שליחה לחיבור",
- "cmd.ai.consent.grant.desc": "הפרויקט הזה יכול לשלוח נתונים לחיבור הפעיל בלי לשאול."
+ "cmd.ai.consent.grant.desc": "הפרויקט הזה יכול לשלוח נתונים לחיבור הפעיל בלי לשאול.",
+ "ai.limit.name_repeat": "קריאה שנדחתה וחזרה על עצמה"
 }

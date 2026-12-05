@@ -71,5 +71,7 @@
  "ai_modes.setup.lead": "Projeyi sohbetle konuşmak, bina üretmek ve denetim bulgularına düzeltme almak için bir modeli bir kez bağlayın. Her değişiklik, modele dokunmadan önce görebileceğiniz bir taslak olarak gelir.",
  "ai_modes.setup.1": "Duvarları, odaları, katları veya parametreleri kendi sözcüklerinizle isteyin",
  "ai_modes.setup.2": "Bir bina anlatın; katları, duvarları, açıklıkları, odaları ve çatıyı alın",
- "ai_modes.setup.3": "Her denetim bulgusunun açıklamasını alın; tek geri alma adımı olarak uygulanan bir düzeltmeyle"
+ "ai_modes.setup.3": "Her denetim bulgusunun açıklamasını alın; tek geri alma adımı olarak uygulanan bir düzeltmeyle",
+ "ai_modes.setup.by_hand": "Model yok mu? Evi kendiniz de adım adım çizebilirsiniz.",
+ "ai_modes.setup.house": "İlk evimi çiz"
 }

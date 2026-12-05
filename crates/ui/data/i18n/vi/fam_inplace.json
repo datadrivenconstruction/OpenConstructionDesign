@@ -1,0 +1,13 @@
+{
+ "cmd.mod.family_edit": "Sửa họ cấu kiện tại chỗ",
+ "cmd.mod.family_finish": "Hoàn tất sửa họ cấu kiện",
+ "cmd.mod.family_cancel": "Hủy sửa họ cấu kiện",
+ "fam_inplace.already": "Một họ cấu kiện đang được sửa: hãy hoàn tất hoặc hủy nó trước",
+ "fam_inplace.one_instance": "Hãy chọn một thực thể họ cấu kiện",
+ "fam_inplace.edit_hint": "Sửa các phần bằng công cụ bất kỳ rồi hoàn tất: mọi thực thể sẽ được cập nhật",
+ "fam_inplace.not_editing": "Không có họ cấu kiện nào đang được sửa",
+ "fam_inplace.updated": "Đã cập nhật họ cấu kiện ở mọi thực thể",
+ "fam_inplace.cancelled": "Đã hủy sửa họ cấu kiện",
+ "fam_inplace.bar_title": "Đang sửa họ cấu kiện tại chỗ",
+ "fam_inplace.advanced": "Trình sửa nâng cao"
+}

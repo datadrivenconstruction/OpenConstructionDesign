@@ -12,5 +12,6 @@
  "apply_verify.kind.created": "dibuat",
  "apply_verify.kind.changed": "diubah",
  "apply_verify.kind.deleted": "dihapus",
- "apply_verify.card.type_row": "Tipe {type} · {n} elemen menerima perubahan"
+ "apply_verify.card.type_row": "Tipe {type} · {n} elemen menerima perubahan",
+ "apply_verify.diff.beyond": "Perubahan di luar {n} baris pertama draf berbeda dari yang diterapkan."
 }

@@ -1,0 +1,30 @@
+{
+ "ai.card.collapse": "Tiivistä tekoälyavustaja",
+ "ai.card.expand": "Avaa tekoälyavustaja",
+ "ai.card.pin": "Kiinnitä reunaan",
+ "ai.card.unpin": "Irrota ja kellu piirroksen päällä",
+ "ai.card.menu": "Kortin sijainti",
+ "ai.card.left": "Siirrä vasemmalle",
+ "ai.card.right": "Siirrä oikealle",
+ "ai.card.reset": "Palauta sijainti ja koko",
+ "ai.card.pill": "Vaihe {k}/{n} · {name}",
+ "ai.card.pill_wait": "Odotetaan mallia",
+ "ai.card.unread": {
+  "one": "# uusi viesti",
+  "other": "# uutta viestiä"
+ },
+ "ai.card.error": "Jokin epäonnistui: avaa tekoälyavustaja nähdäksesi mikä",
+ "ai.card.jump": "Siirry uusimpaan",
+ "ai.card.jump_new": {
+  "one": "# uusi",
+  "other": "# uutta"
+ },
+ "ai.card.tag": "Tuo tämä elementti näkyviin",
+ "ai.card.tag_many": "Piilotettuja elementtejä: {n}. Avaa luettelo",
+ "ai.card.tag_row": "Elementti {n}",
+ "ai.card.new": "Uusi keskustelu",
+ "ai.card.previous": "Edellinen keskustelu",
+ "ai.card.leave": "Tämä pysäyttää käynnissä olevan vastauksen ja hylkää odottavan luonnoksen. Keskustelu itse säilyy.",
+ "ai.card.leave_yes": "Jatka",
+ "ai.card.leave_no": "Jää tähän"
+}

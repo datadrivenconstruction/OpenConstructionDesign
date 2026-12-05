@@ -1,0 +1,69 @@
+{
+ "ai.status.working": "ШІ працює - {secs} с",
+ "ai.status.working_step": "ШІ працює - крок {k} з {n} - {secs} с",
+ "ai.status.waiting": "Чекає на вас",
+ "ai.status.draft": "Чернетка",
+ "ai.status.saved": "Збережено",
+ "ai.status.unsaved": "Не збережено",
+ "ai.status.background": "Фонове завдання: {name}",
+ "ai.status.background_pct": "Фонове завдання: {name} - {pct}%",
+ "ai.status.problems": {
+  "one": "# проблема",
+  "few": "# проблеми",
+  "many": "# проблем",
+  "other": "# проблеми"
+ },
+ "ai.status.key_rejected": "Ключ не прийнято",
+ "ai.status.connected": "Підключено - {where}",
+ "ai.status.limit": "Ліміт: {pct}% запиту",
+ "ai.status.offline": "Немає зв'язку - повтор через {secs} с",
+ "ai.status.ai_made": {
+  "one": "# значення задано ШІ",
+  "few": "# значення задано ШІ",
+  "many": "# значень задано ШІ",
+  "other": "# значення задано ШІ"
+ },
+ "ai.status.unverified": {
+  "one": "# значення ШІ не перевірено",
+  "few": "# значення ШІ не перевірено",
+  "many": "# значень ШІ не перевірено",
+  "other": "# значення ШІ не перевірено"
+ },
+ "ai.status.erp": {
+  "one": "# прогалина для ERP",
+  "few": "# прогалини для ERP",
+  "many": "# прогалин для ERP",
+  "other": "# прогалини для ERP"
+ },
+ "ai.status.tip.working": "ШІ відповідає або виконує крок. «Зупинити» завершує хід; нічого не застосовується.",
+ "ai.status.tip.waiting": "ШІ поставив запитання. Дайте відповідь, щоб продовжити.",
+ "ai.status.tip.draft": "План показано, але не записано. Модель змінюється лише після натискання «Застосувати».",
+ "ai.status.tip.saved": "Проєкт записано на диск.",
+ "ai.status.tip.unsaved": "Після останнього збереження є зміни.",
+ "ai.status.tip.background": "Виконується фонове завдання: обчислення, експорт або завантаження.",
+ "ai.status.tip.problems": "У моделі є попередження або помилки. Відкрийте панель попереджень, щоб їх побачити.",
+ "ai.status.tip.key_rejected": "Сервіс не прийняв ключ. Відкрийте налаштування ключа й перевірте його.",
+ "ai.status.tip.connected": "Зв'язок налаштовано, ШІ можна запитувати.",
+ "ai.status.tip.limit": "Наступне повідомлення займає велику частку того, що модель може прочитати. Скоротіть його.",
+ "ai.status.tip.offline": "Мережі немає. ШІ сам повторить запит.",
+ "ai.status.tip.ai_made": "Ці значення параметрів задав ШІ.",
+ "ai.status.tip.unverified": "Ці значення ШІ ще ніхто не перевірив. Перевірте їх перед експортом в ERP.",
+ "ai.status.tip.erp": "Пакет для ERP зупиняється на цих прогалинах. Заповніть їх або попросіть ШІ.",
+ "ai.status.sev.go": "Працює",
+ "ai.status.sev.attention": "Потребує уваги",
+ "ai.status.sev.stop": "Зупинено",
+ "ai.status.title_working_step": "ШІ - крок {k} з {n}",
+ "ai.status.title_working": "ШІ працює",
+ "ai.status.title_waiting": "ШІ чекає на вас",
+ "ai.status.auth_hint": "Сервіс не прийняв ключ. Відкрийте налаштування ключа або спробуйте ще раз.",
+ "ai.status.key_settings": "Відкрити налаштування ключа",
+ "ai.status.undo_tip": "Скасувати: {what} - {keys}",
+ "ai.status.undo_what": {
+  "one": "# зміну",
+  "few": "# зміни",
+  "many": "# змін",
+  "other": "# зміни"
+ },
+ "plan.hint.describe": "Опишіть проєкт",
+ "plan.hint.describe.tip": "Відкрийте ШІ й опишіть, що збудувати"
+}

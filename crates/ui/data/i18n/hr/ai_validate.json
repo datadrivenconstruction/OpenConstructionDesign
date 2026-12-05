@@ -13,5 +13,7 @@
  "ai.issue.rule_more": "Još {1} nalaza pravila nakon prvih {0} nije navedeno. Pokrenite provjere modela da biste vidjeli sve",
  "ai.apply.running": "Primjena plana: zapisano {rows} redaka, korak {step} od {steps}",
  "ai.apply.busy": "Primjena se zapisuje: pričekajte da završi",
- "ai.apply.starting": "Primjena plana"
+ "ai.apply.starting": "Primjena plana",
+ "ai.issue.card_partial": "Kartica navodi prvih {0} od {1} promijenjenih redaka. Svaka promjena se pri primjeni ponovno provjerava i uspoređuje",
+ "ai.apply.parts": "Primijenjeno redaka: {rows} u {parts} dijelova, jedan korak poništavanja"
 }

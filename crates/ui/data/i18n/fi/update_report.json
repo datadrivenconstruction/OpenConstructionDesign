@@ -38,5 +38,6 @@
  "update_check.up.download": "Lataa {v}",
  "update_check.news.title": "Uutta versiossa {v}",
  "update_check.news.body": "Käytössäsi on nyt versio {v}. Tässä muutokset.",
- "update_check.news.done": "Selvä"
+ "update_check.news.done": "Selvä",
+ "update_check.up.idle.body": "Katso, onko uudempi versio saatavilla. Tarkistus kysyy GitHubilta uusimman julkaisun eikä lähetä mitään sinusta, järjestelmästäsi tai projektistasi."
 }

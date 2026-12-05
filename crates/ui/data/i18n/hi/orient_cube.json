@@ -56,5 +56,6 @@
  "orient_cube.wp.level_plane": "स्तर {level}",
  "orient_cube.wp.grid": "ग्रिड {name}",
  "orient_cube.wp.now_named": "“{name}” नामक तल",
- "snap.work_plane": "कार्यतल"
+ "snap.work_plane": "कार्यतल",
+ "orient_cube.menu.detail": "विवरण स्तर"
 }

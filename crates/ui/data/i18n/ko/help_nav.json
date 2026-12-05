@@ -1,5 +1,9 @@
 {
  "help_nav.help.back_tip": "뒤로",
  "help_nav.help.unknown_cmd": "이 버전에서는 사용할 수 없는 명령입니다",
- "help_nav.help.search_label": "도움말 항목 검색"
+ "help_nav.help.search_label": "도움말 항목 검색",
+ "help_nav.help.guide": "사용자 가이드",
+ "help_nav.help.ask": "질문하기",
+ "help_nav.help.bug": "문제 신고",
+ "help_nav.help.english_only": "도움말 주제는 영어로 제공되며 아직 번역되지 않았습니다."
 }

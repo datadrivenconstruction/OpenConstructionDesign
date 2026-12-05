@@ -1,5 +1,9 @@
 {
  "help_nav.help.back_tip": "Quay lại",
  "help_nav.help.unknown_cmd": "Lệnh này không có sẵn trong phiên bản này",
- "help_nav.help.search_label": "Tìm chủ đề trợ giúp"
+ "help_nav.help.search_label": "Tìm chủ đề trợ giúp",
+ "help_nav.help.guide": "Hướng dẫn sử dụng",
+ "help_nav.help.ask": "Đặt câu hỏi",
+ "help_nav.help.bug": "Báo cáo sự cố",
+ "help_nav.help.english_only": "Các chủ đề trợ giúp bằng tiếng Anh; chưa được dịch."
 }

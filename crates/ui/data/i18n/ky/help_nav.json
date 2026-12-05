@@ -1,5 +1,9 @@
 {
  "help_nav.help.back_tip": "Артка",
  "help_nav.help.unknown_cmd": "Бул буйрук бул версияда жеткиликсиз",
- "help_nav.help.search_label": "Жардам темаларын издөө"
+ "help_nav.help.search_label": "Жардам темаларын издөө",
+ "help_nav.help.guide": "Колдонуучу колдонмосу",
+ "help_nav.help.ask": "Суроо берүү",
+ "help_nav.help.bug": "Көйгөй тууралуу билдирүү",
+ "help_nav.help.english_only": "Жардам темалары англисче; алар али которулган эмес."
 }

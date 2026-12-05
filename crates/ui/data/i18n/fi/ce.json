@@ -78,5 +78,10 @@
  "ce.laying.conduit_wall": "Suojaputkessa, seinässä",
  "ce.laying.clipped": "Kiinnitetty, avoin",
  "ce.laying.tray": "Kaapelikourussa, ilmassa",
- "ce.laying.ground": "Maassa"
+ "ce.laying.ground": "Maassa",
+ "ce.assume.tray": "Lasketaan umpinaisena kourukelleenä (IEC 60364-5-52, menetelmä C): pienemmät, turvallisemmat virrat.",
+ "ce.assume.ground": "Asennettu suoraan maahan (IEC 60364-5-52, menetelmä D2). Lämpötila tässä on maaperän lämpötila.",
+ "ce.assume.ground3": "IEC-taulukoissa ei ole tarkistettuja arvoja kolmivaiheiselle maahan asennukselle. Valitse toinen asennustapa tai jaa piiri.",
+ "ce.source.one": "Alhainen luotettavuus: osa näistä IEC-luvuista on peräisin vain yhdestä julkisesta lähteestä. Tarkista ne standardista.",
+ "ce.source.two": "Nämä IEC-luvut täsmäävät kahdessa julkisessa lähteessä."
 }

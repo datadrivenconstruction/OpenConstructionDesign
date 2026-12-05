@@ -39,5 +39,13 @@
  "steel.col.mass_kg": "Masa, kg",
  "steel.col.mark": "Marka",
  "steel.col.thickness_mm": "Kapal, mm",
- "steel.col.area_m2": "Lawak, m²"
+ "steel.col.area_m2": "Lawak, m²",
+ "steel.type.post_cap": "Takip ng poste",
+ "steel.type.beam_bracket": "Bracket ng beam",
+ "steel.type.half_lap": "Half-lap",
+ "steel.type.mortise_tenon": "Mortise at tenon",
+ "steel.type.dowel_seat": "Upuan ng dowel",
+ "steel.role.screw": "Turnilyo",
+ "steel.role.dowel": "Dowel",
+ "steel.role.corbel": "Corbel"
 }

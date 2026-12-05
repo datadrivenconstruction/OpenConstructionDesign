@@ -157,5 +157,6 @@
  "sch.f.no_function": "{f} ফাংশন নেই",
  "sch.f.not_finite": "ফলাফল সীমিত নয়",
  "sch.f.default_name": "সূত্র {n}",
- "sch.f.bad": "#সূত্র ত্রুটি"
+ "sch.f.bad": "#সূত্র ত্রুটি",
+ "sch.filter.units.pct": "%=1"
 }

@@ -21,5 +21,18 @@
  "api.cmd.generate_block": "Rencanakan blok bangunan pada persil dengan aturan tapak bersama",
  "api.cmd.measure_save": "Simpan pengukuran ke dalam tampilan",
  "api.cmd.edit_mass": "Tambah langkah riwayat ke massa: dorong, draf, cangkang, fillet, chamfer, offset, atau pisah",
- "api.cmd.mass_to_family": "Buat famili komponen dari lini masa massa"
+ "api.cmd.mass_to_family": "Buat famili komponen dari lini masa massa",
+ "api.cmd.trim_lines": "Pangkas dua garis sampai sudutnya",
+ "api.cmd.extend_line": "Perpanjang garis sampai batas",
+ "api.cmd.align_line": "Sejajarkan satu garis dengan garis lain",
+ "api.cmd.set_value_source": "Catat asal suatu nilai",
+ "api.cmd.author_scene": "Bangun adegan yang diuraikan berisi level, ruangan, bukaan, lantai, atap, dan struktur dalam satu langkah",
+ "api.cmd.create_room": "Buat ruangan beserta dinding, lantai, pintu, dan jendelanya dalam satu langkah",
+ "api.cmd.make_family": "Buat family komponen dari target; target menjadi satu instans",
+ "api.cmd.elem_describe": "Daftar semua parameter satu elemen dengan jenis, satuan, dan nilai",
+ "api.cmd.elem_set": "Atur satu parameter dari satu elemen",
+ "api.cmd.elem_set_type": "Beri satu elemen tipe lain atau salinan tipenya",
+ "api.cmd.mate_connectors": "Gabungkan dua komponen pada konektornya, dengan memindahkan yang kedua",
+ "api.cmd.suggest_connections": "Sambungan bertipe untuk anggota dari material apa pun, dengan family dan alasannya",
+ "api.cmd.check_connections": "Temuan jarak, tepi, dan benturan pada sambungan, dengan petunjuk perbaikan"
 }

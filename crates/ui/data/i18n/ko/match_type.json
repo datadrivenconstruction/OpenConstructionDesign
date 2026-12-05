@@ -15,5 +15,7 @@
  "match_type.same": "이미 이 유형입니다",
  "match_type.done": "유형 적용됨: {n}",
  "match_type.done_skipped": "유형 적용됨: {n}, 건너뜀 (고정 또는 커튼월): {skipped}",
- "match_type.failed": "유형이 변경되지 않음: {err}"
+ "match_type.failed": "유형이 변경되지 않음: {err}",
+ "match_type.kind.comp": "컴포넌트",
+ "match_type.refuse.family": "다른 패밀리: 컴포넌트는 자기 패밀리의 유형만 사용할 수 있습니다"
 }

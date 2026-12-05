@@ -28,5 +28,6 @@
  "sheets.err.cut": "L'altezza di taglio deve essere un numero finito",
  "sheets.err.position": "La posizione sulla tavola deve essere un numero finito",
  "sheets.err.crop": "Il ritaglio deve essere un riquadro non vuoto",
- "sheets.err.single_view": "Il riquadro deve mostrare esattamente una vista"
+ "sheets.err.single_view": "Il riquadro deve mostrare esattamente una vista",
+ "sheets.new.empty_hint": "Il nuovo foglio è vuoto: le viste le collochi tu. Oppure crea tutti i fogli in una volta, con piante, sezioni e viste."
 }

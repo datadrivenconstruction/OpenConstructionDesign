@@ -78,5 +78,10 @@
  "ce.laying.conduit_wall": "V chráničce, ve stěně",
  "ce.laying.clipped": "Upevněný, volně",
  "ce.laying.tray": "Na kabelovém žlabu, volně na vzduchu",
- "ce.laying.ground": "V zemi"
+ "ce.laying.ground": "V zemi",
+ "ce.assume.tray": "Počítáno jako plný žlab (IEC 60364-5-52, způsob C): menší, bezpečnější proudy.",
+ "ce.assume.ground": "Uloženo přímo v zemi (IEC 60364-5-52, způsob D2). Teplota je zde teplota půdy.",
+ "ce.assume.ground3": "Tabulky IEC zde nemají ověřené hodnoty pro tři fáze v zemi. Zvolte jiný způsob uložení nebo okruh rozdělte.",
+ "ce.source.one": "Nízká jistota: některá z těchto čísel IEC pocházejí jen z jednoho veřejného zdroje. Ověřte je v normě.",
+ "ce.source.two": "Tato čísla IEC se shodují ve dvou veřejných zdrojích."
 }

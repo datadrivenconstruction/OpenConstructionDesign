@@ -1,0 +1,30 @@
+{
+ "ai.card.collapse": "Skjul AI-assistenten",
+ "ai.card.expand": "Åbn AI-assistenten",
+ "ai.card.pin": "Fastgør til siden",
+ "ai.card.unpin": "Frigør og lad den flyde over tegningen",
+ "ai.card.menu": "Kortets placering",
+ "ai.card.left": "Flyt til venstre",
+ "ai.card.right": "Flyt til højre",
+ "ai.card.reset": "Nulstil placering og størrelse",
+ "ai.card.pill": "Trin {k} af {n} · {name}",
+ "ai.card.pill_wait": "Venter på modellen",
+ "ai.card.unread": {
+  "one": "# ny besked",
+  "other": "# nye beskeder"
+ },
+ "ai.card.error": "Noget gik galt: åbn AI-assistenten for at se hvad",
+ "ai.card.jump": "Hop til seneste",
+ "ai.card.jump_new": {
+  "one": "# ny",
+  "other": "# nye"
+ },
+ "ai.card.tag": "Vis dette element",
+ "ai.card.tag_many": "Skjulte elementer: {n}. Åbn listen",
+ "ai.card.tag_row": "Element {n}",
+ "ai.card.new": "Ny samtale",
+ "ai.card.previous": "Forrige samtale",
+ "ai.card.leave": "Dette stopper det igangværende svar og forkaster det ventende udkast. Selve samtalen bevares.",
+ "ai.card.leave_yes": "Fortsæt",
+ "ai.card.leave_no": "Bliv her"
+}

@@ -1,0 +1,21 @@
+{
+ "fam_params.title": "Familjeparametrar",
+ "fam_params.types": "Typer",
+ "fam_params.tip_type": "Typparameter: varje instans av den här typen följer. Börja med = för en formel, t.ex. = Bredd / 2 - 50 mm",
+ "fam_params.tip_instance": "Instansparameter: bara den här instansen. Börja med = för en formel",
+ "fam_params.show_if": "Visa om",
+ "fam_params.body": "Kropp",
+ "fam_params.condition": "Villkor",
+ "fam_params.tip_condition": "Kroppen visas så länge villkoret gäller, t.ex. Bredd > 1200 mm; tomt visar den alltid",
+ "fam_params.dim": "Mått till parameter",
+ "fam_params.from": "Från plan",
+ "fam_params.to": "Till plan",
+ "fam_params.name": "Parameter",
+ "fam_params.tip_name": "Namn på den nya längdparametern; den startar på det uppmätta avståndet, så inget flyttas",
+ "fam_params.instance": "Instansparameter",
+ "fam_params.make": "Skapa parameter",
+ "fam_params.type": "Typ",
+ "fam_params.copy": "Kopiera tabell",
+ "fam_params.paste_hint": "Klistra in celler från ett kalkylblad: första raden parameternamn, första kolumnen typnamn",
+ "fam_params.paste": "Tillämpa inklistrad tabell"
+}

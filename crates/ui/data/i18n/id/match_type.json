@@ -15,5 +15,7 @@
  "match_type.same": "Sudah bertipe ini",
  "match_type.done": "Tipe diterapkan: {n}",
  "match_type.done_skipped": "Tipe diterapkan: {n}, dilewati (dikunci atau tirai): {skipped}",
- "match_type.failed": "Tipe tidak diubah: {err}"
+ "match_type.failed": "Tipe tidak diubah: {err}",
+ "match_type.kind.comp": "komponen",
+ "match_type.refuse.family": "Family lain: komponen hanya menerima tipe dari family-nya sendiri"
 }

@@ -48,5 +48,7 @@
  "schm.gone": "het element of de kolom bestaat niet meer",
  "schm.filter_after_agg": "Een filter op een berekende kolom verbergt rijen nadat groepsfuncties zijn opgeteld; ze tellen die rijen nog steeds mee.",
  "schm.dup_header": "Twee kolommen delen de kop \"{h}\"; een XLSX-import kan ze niet onderscheiden en slaat beide over.",
- "schm.ambiguous_header": "Werkmapkop \"{h}\" wordt door meerdere kolommen gebruikt: niet gelezen"
+ "schm.ambiguous_header": "Werkmapkop \"{h}\" wordt door meerdere kolommen gebruikt: niet gelezen",
+ "schm.refused": "{cat} #{id}, {col}: {why}",
+ "schm.ui.change": "{cat} #{id}, {col}: {before} -> {after}"
 }

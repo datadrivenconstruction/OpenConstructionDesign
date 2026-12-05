@@ -87,5 +87,7 @@
  "dset.finish.concrete_sealed": "Beton tersegel",
  "dset.finish.tile_frost": "Ubin tahan beku",
  "dset.finish.plaster": "Plester",
- "dset.finish.laminate": "Laminat"
+ "dset.finish.laminate": "Laminat",
+ "dset.warn.country_scale": "Beberapa tampilan digambar lebih kasar dari {scale}, skala terkasar yang biasanya diterima negara proyek: pilih kertas lebih besar atau bagi bangunan",
+ "dset.area.decimal": "."
 }

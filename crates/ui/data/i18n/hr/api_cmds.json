@@ -80,5 +80,10 @@
  "api.cmd.route_mep": "Planiraj razgranatu mrežu od izvora do ciljeva",
  "api.cmd.supply_fixtures": "Planiraj vodu i otpadne vode do svake sanitarne armature",
  "api.cmd.power_devices": "Planiraj strujne krugove koji napajaju uređaje iz razdjelnika",
- "api.cmd.panel_schedule": "Strujni krugovi razdjelnog ormara"
+ "api.cmd.panel_schedule": "Strujni krugovi razdjelnog ormara",
+ "api.cmd.render_sheet": "Izvanekranska slika lista crteža",
+ "api.cmd.check_layout": "Prolaz vrata, dostupnost i širina prostorije",
+ "api.cmd.history_recent": "Prikaži najnovije korake dnevnika poništavanja",
+ "api.cmd.undo_step": "Poništi najnoviji korak dnevnika poništavanja",
+ "api.cmd.redo_step": "Vrati korak koji je poništen"
 }

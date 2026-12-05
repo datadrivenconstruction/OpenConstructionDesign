@@ -71,5 +71,7 @@
  "ai_modes.setup.lead": "Hubungkan model sekali untuk mengobrol tentang proyek ini, membuat bangunan, dan mendapatkan perbaikan untuk temuan pemeriksaan. Setiap perubahan datang sebagai draf yang Anda lihat sebelum menyentuh model.",
  "ai_modes.setup.1": "Minta dinding, ruang, level, atau parameter dengan kata-kata Anda sendiri",
  "ai_modes.setup.2": "Jelaskan bangunan dan dapatkan level, dinding, bukaan, ruang, dan atap",
- "ai_modes.setup.3": "Dapatkan setiap temuan pemeriksaan dijelaskan, dengan perbaikan yang Anda terapkan sebagai satu langkah urung"
+ "ai_modes.setup.3": "Dapatkan setiap temuan pemeriksaan dijelaskan, dengan perbaikan yang Anda terapkan sebagai satu langkah urung",
+ "ai_modes.setup.by_hand": "Tidak ada model? Anda juga bisa menggambar rumah sendiri, langkah demi langkah.",
+ "ai_modes.setup.house": "Gambar rumah pertama saya"
 }

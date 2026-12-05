@@ -37,5 +37,6 @@
  "cmd.ai.limits.normal": "AI: standardní limity",
  "cmd.ai.limits.normal.desc": "Zpět na standardní limity tahu.",
  "cmd.ai.consent.grant": "AI: povolit odesílání na připojení",
- "cmd.ai.consent.grant.desc": "Tento projekt smí odesílat data na aktivní připojení bez ptaní."
+ "cmd.ai.consent.grant.desc": "Tento projekt smí odesílat data na aktivní připojení bez ptaní.",
+ "ai.limit.name_repeat": "opakované odmítnuté volání"
 }

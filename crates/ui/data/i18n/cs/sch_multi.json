@@ -48,5 +48,7 @@
  "schm.gone": "prvek nebo sloupec již neexistuje",
  "schm.filter_after_agg": "Filtr na vypočteném sloupci skryje řádky po sečtení skupinových funkcí; ty tyto řádky stále počítají.",
  "schm.dup_header": "Dva sloupce sdílejí záhlaví „{h}“; import XLSX je nerozliší a oba přeskočí.",
- "schm.ambiguous_header": "Záhlaví sešitu „{h}“ používá více sloupců: nepřečteno"
+ "schm.ambiguous_header": "Záhlaví sešitu „{h}“ používá více sloupců: nepřečteno",
+ "schm.refused": "{cat} #{id}, {col}: {why}",
+ "schm.ui.change": "{cat} #{id}, {col}: {before} -> {after}"
 }

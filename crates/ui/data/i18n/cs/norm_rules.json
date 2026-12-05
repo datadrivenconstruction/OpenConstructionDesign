@@ -410,5 +410,9 @@
  "norm_rule.za.riser": "Výška stupně společného schodiště max. 0,2 m",
  "norm_rule.za.step": "Vzorec kroku neexistuje: výška stupně a šířka stupně se omezují odděleně.",
  "norm_rule.za.sw": "Šířka ramene společného schodiště min. 1,0 m",
- "norm_rule.za.tread": "Šířka stupně společného schodiště min. 0,25 m"
+ "norm_rule.za.tread": "Šířka stupně společného schodiště min. 0,25 m",
+ "norm_rule.ca.stair.riser_min": "Podstupnice schodu alespoň 125 mm",
+ "norm_rule.us.door.height": "Světlá výška dveří alespoň 80 in (2,032 m)",
+ "norm_rule.us.stair.headroom": "Světlá výška nad schodištěm alespoň 80 in (2,032 m)",
+ "norm_rule.us.stair.riser_min": "Podstupnice schodu alespoň 4 in (0,102 m)"
 }

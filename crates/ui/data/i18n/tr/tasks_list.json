@@ -1,0 +1,11 @@
+{
+ "job.title.ai": "Yapay zekâ çalışıyor",
+ "job.stage.draft": "Taslak hazırlanıyor",
+ "sb.tasks.title": "Şu an çalışanlar",
+ "sb.tasks.desc": "Çalışan her görevi gösterir. Her biri orada iptal edilebilir.",
+ "sb.tasks.stop": "İptal: {name}",
+ "sb.tasks.more": {
+  "one": "# görev daha çalışıyor",
+  "other": "# görev daha çalışıyor"
+ }
+}

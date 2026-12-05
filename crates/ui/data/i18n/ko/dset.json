@@ -87,5 +87,7 @@
  "dset.finish.concrete_sealed": "실링 처리 콘크리트",
  "dset.finish.tile_frost": "내한 타일",
  "dset.finish.plaster": "미장",
- "dset.finish.laminate": "라미네이트"
+ "dset.finish.laminate": "라미네이트",
+ "dset.warn.country_scale": "일부 뷰가 프로젝트 국가에서 보통 허용하는 가장 거친 축척 {scale}보다 거칠게 그려집니다: 더 큰 용지를 선택하거나 건물을 나누세요",
+ "dset.area.decimal": "."
 }

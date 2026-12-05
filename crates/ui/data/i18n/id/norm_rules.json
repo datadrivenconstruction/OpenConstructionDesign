@@ -410,5 +410,9 @@
  "norm_rule.za.riser": "Tinggi anak tangga umum maksimal 0,2 m",
  "norm_rule.za.step": "Tidak ada rumus langkah: tinggi anak tangga dan pijakan dibatasi secara terpisah.",
  "norm_rule.za.sw": "Lebar tangga umum minimal 1,0 m",
- "norm_rule.za.tread": "Lebar pijakan tangga umum minimal 0,25 m"
+ "norm_rule.za.tread": "Lebar pijakan tangga umum minimal 0,25 m",
+ "norm_rule.ca.stair.riser_min": "Tinggi anak tangga minimal 125 mm",
+ "norm_rule.us.door.height": "Tinggi bersih pintu minimal 80 in (2,032 m)",
+ "norm_rule.us.stair.headroom": "Tinggi bebas tangga minimal 80 in (2,032 m)",
+ "norm_rule.us.stair.riser_min": "Tinggi anak tangga minimal 4 in (0,102 m)"
 }

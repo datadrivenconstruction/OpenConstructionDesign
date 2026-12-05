@@ -65,5 +65,8 @@
  "dwg_add.st.arc_bad": "Los tres puntos están alineados o se repiten: no hay ningún arco que pase por ellos",
  "dwg_add.st.text_added": "Texto añadido en la capa {layer}",
  "dwg_add.st.circle_added": "Círculo añadido en la capa {layer}",
- "dwg_add.st.arc_added": "Arco añadido en la capa {layer}"
+ "dwg_add.st.arc_added": "Arco añadido en la capa {layer}",
+ "dwg_add.length": "Longitud, m",
+ "dwg_add.length_hint": "clic",
+ "dwg_add.length_tip": "Longitud escrita: cada clic fija la dirección y el siguiente punto queda exactamente a esa distancia del anterior. Vacío: el punto está donde haga clic"
 }

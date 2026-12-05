@@ -42,5 +42,10 @@
  "origin.rebuilt": "Una nueva ejecución de la receta lo reconstruye; edítelo a mano para conservarlo como está",
  "origin.ai_values": "Valores rellenados por IA: {n}, sin verificar: {open}",
  "value_source.precise": "Familias de IA: cada medida indica su fuente",
- "value_source.precise_hint": "El asistente debe decir de dónde sale cada medida. Sin ese dato se rechaza la familia."
+ "value_source.precise_hint": "El asistente debe decir de dónde sale cada medida. Sin ese dato se rechaza la familia.",
+ "value_source.badge": "fuente",
+ "value_source.tip.title": "Fuente del valor",
+ "value_source.tip.page": "Página {n}",
+ "value_source.tip.conf": "Confianza {p} %",
+ "value_source.tip.att": "Documento adjunto #{id}"
 }

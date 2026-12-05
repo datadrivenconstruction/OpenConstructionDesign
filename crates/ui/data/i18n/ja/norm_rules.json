@@ -410,5 +410,9 @@
  "norm_rule.za.riser": "共用階段の蹴上げは0.2 m以下",
  "norm_rule.za.step": "歩幅式なし:蹴上げと踏面は別々に制限される。",
  "norm_rule.za.sw": "共用階段の幅は1.0 m以上",
- "norm_rule.za.tread": "共用階段の踏面は0.25 m以上"
+ "norm_rule.za.tread": "共用階段の踏面は0.25 m以上",
+ "norm_rule.ca.stair.riser_min": "階段の蹴上げは 125 mm 以上",
+ "norm_rule.us.door.height": "ドアの有効高さは 80 in (2.032 m) 以上",
+ "norm_rule.us.stair.headroom": "階段の頭上空間は 80 in (2.032 m) 以上",
+ "norm_rule.us.stair.riser_min": "階段の蹴上げは 4 in (0.102 m) 以上"
 }

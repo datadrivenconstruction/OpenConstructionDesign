@@ -205,5 +205,8 @@
  "whereis.ann.region": "šrafura, ispunjeno područje, ispuna, uzorak ispune",
  "whereis.ann.detail_line": "linija, polilinija, crtačka linija, 2D linija",
  "whereis.ann.spot_elev": "oznaka razine, oznaka visine, točkasta kota, oznaka kote",
- "whereis.app.history": "povijest poništavanja, dnevnik, popis povijesti"
+ "whereis.app.history": "povijest poništavanja, dnevnik, popis povijesti",
+ "cls.scope.types": "Tipovi odabira",
+ "cls.err.scope_kind": "Ovaj sustav sadrži šifre druge vrste (elemenata ili tipova). Odaberi drugi naziv sustava.",
+ "warn.gone": "Ovaj element više nije u modelu."
 }

@@ -65,5 +65,8 @@
  "dwg_add.st.arc_bad": "שלוש הנקודות על קו אחד או חוזרות: אין קשת שעוברת דרכן",
  "dwg_add.st.text_added": "טקסט נוסף בשכבה {layer}",
  "dwg_add.st.circle_added": "עיגול נוסף בשכבה {layer}",
- "dwg_add.st.arc_added": "קשת נוספה בשכבה {layer}"
+ "dwg_add.st.arc_added": "קשת נוספה בשכבה {layer}",
+ "dwg_add.length": "אורך, מ׳",
+ "dwg_add.length_hint": "לחיצה",
+ "dwg_add.length_tip": "אורך מוקלד: כל לחיצה קובעת את הכיוון והנקודה הבאה נמצאת בדיוק במרחק הזה מהקודמת. ריק: הנקודה היא במקום שבו לחצת"
 }

@@ -87,5 +87,7 @@
  "dset.finish.concrete_sealed": "Sızdırmaz beton",
  "dset.finish.tile_frost": "Dona dayanıklı karo",
  "dset.finish.plaster": "Sıva",
- "dset.finish.laminate": "Laminat"
+ "dset.finish.laminate": "Laminat",
+ "dset.warn.country_scale": "Bazı görünümler, proje ülkesinin genelde kabul ettiği en kaba ölçek olan {scale} ölçeğinden daha kaba çizildi: daha büyük kâğıt seçin veya binayı bölün",
+ "dset.area.decimal": "."
 }

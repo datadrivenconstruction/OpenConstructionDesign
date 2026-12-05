@@ -15,5 +15,7 @@
  "match_type.same": "เป็นประเภทนี้อยู่แล้ว",
  "match_type.done": "ใช้ประเภทแล้ว: {n}",
  "match_type.done_skipped": "ใช้ประเภทแล้ว: {n} ข้าม (ปักหมุดหรือผนังม่าน): {skipped}",
- "match_type.failed": "ไม่ได้เปลี่ยนประเภท: {err}"
+ "match_type.failed": "ไม่ได้เปลี่ยนประเภท: {err}",
+ "match_type.kind.comp": "ส่วนประกอบ",
+ "match_type.refuse.family": "แฟมิลีอื่น: ส่วนประกอบรับได้เฉพาะประเภทของแฟมิลีตัวเอง"
 }

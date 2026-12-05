@@ -1,0 +1,32 @@
+{
+ "ai.card.collapse": "Restrânge asistentul AI",
+ "ai.card.expand": "Deschide asistentul AI",
+ "ai.card.pin": "Fixează în lateral",
+ "ai.card.unpin": "Desprinde și plutește deasupra desenului",
+ "ai.card.menu": "Poziția cardului",
+ "ai.card.left": "Mută la stânga",
+ "ai.card.right": "Mută la dreapta",
+ "ai.card.reset": "Resetează poziția și dimensiunea",
+ "ai.card.pill": "Pasul {k} din {n} · {name}",
+ "ai.card.pill_wait": "Se așteaptă modelul",
+ "ai.card.unread": {
+  "one": "# mesaj nou",
+  "few": "# mesaje noi",
+  "other": "# de mesaje noi"
+ },
+ "ai.card.error": "Ceva a eșuat: deschide asistentul AI pentru a vedea ce",
+ "ai.card.jump": "Sari la ultimul",
+ "ai.card.jump_new": {
+  "one": "# nou",
+  "few": "# noi",
+  "other": "# de noi"
+ },
+ "ai.card.tag": "Adu acest element în vedere",
+ "ai.card.tag_many": "Elemente ascunse: {n}. Deschide lista",
+ "ai.card.tag_row": "Elementul {n}",
+ "ai.card.new": "Conversație nouă",
+ "ai.card.previous": "Conversația anterioară",
+ "ai.card.leave": "Aceasta oprește răspunsul în curs și renunță la schița în așteptare. Conversația în sine se păstrează.",
+ "ai.card.leave_yes": "Continuă",
+ "ai.card.leave_no": "Rămâi aici"
+}

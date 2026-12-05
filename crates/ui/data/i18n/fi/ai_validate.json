@@ -13,5 +13,7 @@
  "ai.issue.rule_more": "{1} muuta sääntöhavaintoa ensimmäisten {0} jälkeen ei näytetä. Aja tarkistukset mallille nähdäksesi kaikki",
  "ai.apply.running": "Suunnitelmaa otetaan käyttöön: {rows} riviä kirjoitettu, vaihe {step}/{steps}",
  "ai.apply.busy": "Käyttöönottoa kirjoitetaan: odota, kunnes se valmistuu",
- "ai.apply.starting": "Suunnitelmaa otetaan käyttöön"
+ "ai.apply.starting": "Suunnitelmaa otetaan käyttöön",
+ "ai.issue.card_partial": "Kortissa on ensimmäiset {0} muutetusta {1} rivistä. Jokainen muutos tarkistetaan ja verrataan uudelleen Käytä-vaiheessa",
+ "ai.apply.parts": "Käytettiin {rows} riviä {parts} osassa, yksi kumoamisaskel"
 }

@@ -28,5 +28,6 @@
  "open_summary.cat.railing": "ریلنگز",
  "open_summary.cat.ramp": "ریمپس",
  "open_summary.cat.mep_run": "پائپ، ڈکٹس اور کیبلز",
- "open_summary.cat.comp": "اجزاء"
+ "open_summary.cat.comp": "اجزاء",
+ "open_summary.sec.approx": "تخمینی: {n}"
 }

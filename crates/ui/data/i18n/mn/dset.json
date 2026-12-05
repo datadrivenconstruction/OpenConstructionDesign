@@ -87,5 +87,7 @@
  "dset.finish.concrete_sealed": "Битүүмжилсэн бетон",
  "dset.finish.tile_frost": "Хүйтэнд тэсвэртэй хавтан",
  "dset.finish.plaster": "Гипс",
- "dset.finish.laminate": "Ламинат"
+ "dset.finish.laminate": "Ламинат",
+ "dset.warn.country_scale": "Зарим харагдац төслийн улсад ихэвчлэн хүлээн зөвшөөрдөг хамгийн бүдүүн масштаб болох {scale}-аас бүдүүн зурагдсан: илүү том цаас сонгох эсвэл барилгыг хуваана уу",
+ "dset.area.decimal": "."
 }

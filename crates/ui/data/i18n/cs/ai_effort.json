@@ -1,0 +1,8 @@
+{
+ "ai_effort.depth": "Hloubka uvažování",
+ "ai_effort.depth_tip": "Jak dlouho model přemýšlí, než odpoví. Hlubší uvažování je pomalejší a stojí víc. Pokud to služba nepodporuje, nastavení nemá žádný účinek.",
+ "ai_effort.depth.auto": "Auto",
+ "ai_effort.depth.low": "Nízká",
+ "ai_effort.depth.medium": "Střední",
+ "ai_effort.depth.high": "Vysoká"
+}

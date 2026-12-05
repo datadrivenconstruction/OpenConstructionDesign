@@ -15,5 +15,6 @@
  "update_check.unfit": "Această versiune ({v}) este mai veche decât versiunea minimă recomandată {f}. Se recomandă actualizarea.",
  "update_check.close": "Închide",
  "update_check.open_failed": "Pagina de lansare nu a putut fi deschisă.",
- "update_check.toast.unfit": "Această versiune ({v}) este mai veche decât versiunea minimă recomandată {f}."
+ "update_check.toast.unfit": "Această versiune ({v}) este mai veche decât versiunea minimă recomandată {f}.",
+ "update_check.desc": "Întreabă GitHub care este ultima versiune a acestui proiect, cel mult o dată pe zi. Nu trimite date despre versiune, sistem sau proiect. Nu descarcă și nu instalează niciodată nimic."
 }

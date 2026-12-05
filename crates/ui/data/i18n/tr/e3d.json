@@ -112,5 +112,8 @@
  "e3d.done.join": "Geometri birleştirildi",
  "e3d.done.unjoin": "Geometrinin birleşimi kaldırıldı",
  "e3d.done.cut": "Geometri kesildi",
- "cmd.e3d.roof.short": "Çatı 3B"
+ "cmd.e3d.roof.short": "Çatı 3B",
+ "e3d.grip.mep_stretch": "Hattı son kolu boyunca uzatmak veya kısaltmak için sürükleyin. Kol uzunluğu için bir sayı yazın.",
+ "e3d.grip.mep_vertex": "Bu noktayı taşımak için sürükleyin. Ctrl yükseltir, bir sayı mesafeyi belirler.",
+ "e3d.grip.mep_move": "Hattın tamamını taşımak için sürükleyin."
 }

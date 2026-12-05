@@ -28,5 +28,6 @@
  "open_summary.cat.railing": "Balustrade",
  "open_summary.cat.ramp": "Rampe",
  "open_summary.cat.mep_run": "Țevi, canale și cabluri",
- "open_summary.cat.comp": "Elemente"
+ "open_summary.cat.comp": "Elemente",
+ "open_summary.sec.approx": "Aproximate: {n}"
 }

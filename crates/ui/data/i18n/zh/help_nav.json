@@ -1,5 +1,9 @@
 {
  "help_nav.help.back_tip": "返回",
  "help_nav.help.unknown_cmd": "此版本中不提供此命令",
- "help_nav.help.search_label": "搜索帮助主题"
+ "help_nav.help.search_label": "搜索帮助主题",
+ "help_nav.help.guide": "用户指南",
+ "help_nav.help.ask": "提问",
+ "help_nav.help.bug": "报告问题",
+ "help_nav.help.english_only": "帮助主题为英文；尚未翻译。"
 }

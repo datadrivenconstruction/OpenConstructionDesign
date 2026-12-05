@@ -48,5 +48,7 @@
  "schm.gone": "elementul sau coloana nu mai există",
  "schm.filter_after_agg": "Un filtru pe o coloană calculată ascunde rândurile după însumarea funcțiilor de grup; acestea le numără în continuare.",
  "schm.dup_header": "Două coloane au același antet „{h}”; un import XLSX nu le poate distinge și le omite pe ambele.",
- "schm.ambiguous_header": "Antetul din registru „{h}” este folosit de mai multe coloane: nu a fost citit"
+ "schm.ambiguous_header": "Antetul din registru „{h}” este folosit de mai multe coloane: nu a fost citit",
+ "schm.refused": "{cat} #{id}, {col}: {why}",
+ "schm.ui.change": "{cat} #{id}, {col}: {before} -> {after}"
 }

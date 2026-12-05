@@ -1,0 +1,13 @@
+{
+ "clip.why.nothing": "Ništa nije zalijepljeno",
+ "clip.why.no_level": "Mreže i referentne ravnine nemaju razinu: već prolaze kroz svaku etažu",
+ "clip.why.rooms": "Zona je popis prostorija: kopiraj njezine prostorije zajedno s njom",
+ "clip.why.height": "Visina terena nije poznata: kopiraj ga ponovno",
+ "clip.why.rebar": "Šipke žive u svom domaćinu: kopiraj domaćina s njima ili premjesti šipke s Drugi domaćin…",
+ "clip.why.axis": "Analitička os prati svoj element: kopiraj element",
+ "clip.why.host": "Živi u svom domaćinu: kopiraj domaćina zajedno s njim",
+ "clip.why.opening": "Na toj razini za njega nema zida, ploče ni stropa: kopiraj njegovog domaćina zajedno s njim",
+ "clip.why.view": "Bilješka presjeka ili lista ostaje u svom prikazu",
+ "clip.why.refs": "Kota treba elemente koje mjeri: kopiraj ih zajedno s njom",
+ "clip.why.same_level": "Elementi su već na ovoj razini: odaberi drugu"
+}

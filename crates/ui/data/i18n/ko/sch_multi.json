@@ -48,5 +48,7 @@
  "schm.gone": "요소 또는 열이 더 이상 존재하지 않습니다",
  "schm.filter_after_agg": "계산된 열의 필터는 그룹 함수가 합산된 후 행을 숨깁니다. 그룹 함수는 해당 행도 계속 집계합니다.",
  "schm.dup_header": "열 두 개의 머리글이 \"{h}\"(으)로 같습니다. XLSX 가져오기는 이를 구분할 수 없어 둘 다 건너뜁니다.",
- "schm.ambiguous_header": "통합 문서 머리글 \"{h}\"을(를) 여러 열이 사용합니다: 읽지 않음"
+ "schm.ambiguous_header": "통합 문서 머리글 \"{h}\"을(를) 여러 열이 사용합니다: 읽지 않음",
+ "schm.refused": "{cat} #{id}, {col}: {why}",
+ "schm.ui.change": "{cat} #{id}, {col}: {before} -> {after}"
 }

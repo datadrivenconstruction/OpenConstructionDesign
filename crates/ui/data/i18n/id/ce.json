@@ -78,5 +78,10 @@
  "ce.laying.conduit_wall": "Dalam konduit, dalam dinding",
  "ce.laying.clipped": "Diklem, terbuka",
  "ce.laying.tray": "Talang kabel, di udara",
- "ce.laying.ground": "Dalam tanah"
+ "ce.laying.ground": "Dalam tanah",
+ "ce.assume.tray": "Dihitung sebagai tray padat (IEC 60364-5-52, metode C): arus yang lebih kecil dan lebih aman.",
+ "ce.assume.ground": "Dipasang langsung di dalam tanah (IEC 60364-5-52, metode D2). Suhu di sini adalah suhu tanah.",
+ "ce.assume.ground3": "Tabel IEC di sini tidak memiliki nilai yang diperiksa untuk tiga fase di dalam tanah. Pilih metode pemasangan lain atau pisahkan sirkuit.",
+ "ce.source.one": "Keyakinan rendah: sebagian angka IEC ini hanya berasal dari satu sumber publik. Periksa di standarnya.",
+ "ce.source.two": "Angka IEC ini cocok di dua sumber publik."
 }

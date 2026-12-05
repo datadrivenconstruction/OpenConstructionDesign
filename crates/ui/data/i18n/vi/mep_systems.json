@@ -17,5 +17,9 @@
  "mep.err.follow_blocked": "Tuyến đã nối không thể đi theo thay đổi này: không có chỗ cho nhánh của nó ở vị trí mới. Hãy di chuyển thiết bị ít hơn, hoặc ngắt kết nối tuyến trước.",
  "mep.err.follow_slope": "Tuyến đã nối có độ dốc không thể giữ được ở vị trí mới: nó sẽ thấp hơn độ dốc nhỏ nhất của hệ thống. Hãy di chuyển thiết bị ít hơn theo chiều cao, hoặc ngắt kết nối tuyến trước.",
  "mep.err.follow_port_lost": "Đầu nối mà tuyến này đặt lên không còn tồn tại sau khi sửa. Hãy di chuyển tuyến ra trước, hoặc giữ nguyên loại thiết bị.",
- "mep.err.follow_device": "Tuyến này kết thúc tại đầu nối của thiết bị và không thể rời khỏi đó. Hãy di chuyển thiết bị thay thế, hoặc ngắt kết nối tuyến trước."
+ "mep.err.follow_device": "Tuyến này kết thúc tại đầu nối của thiết bị và không thể rời khỏi đó. Hãy di chuyển thiết bị thay thế, hoặc ngắt kết nối tuyến trước.",
+ "mep.row.length": "Chiều dài",
+ "mep.row.angle": "Hướng của đoạn cuối",
+ "mep.err.angle_bad": "Hướng không phải là góc hợp lệ.",
+ "mep.err.angle_vertical": "Đoạn cuối của tuyến này thẳng đứng nên không có hướng trên mặt bằng. Hãy dời đầu mút sang ngang bằng tay nắm."
 }

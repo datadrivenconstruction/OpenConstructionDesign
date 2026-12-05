@@ -167,5 +167,6 @@
  "view_gfx.mat.surface_reset": "Бетти класстын маанилерине кайтаруу",
  "view_gfx.unit.density": "кг/м³",
  "view_gfx.unit.conductivity": "Вт/(м·К)",
- "view_gfx.unit.specific_heat": "Дж/(кг·К)"
+ "view_gfx.unit.specific_heat": "Дж/(кг·К)",
+ "view_gfx.cat.group": "Топтор"
 }

@@ -191,5 +191,7 @@
   "=0": "Inga varningar",
   "one": "# varning",
   "other": "# varningar"
- }
+ },
+ "toast.more": "+{n}",
+ "warn.toast": "⚠ {n}: {text}"
 }

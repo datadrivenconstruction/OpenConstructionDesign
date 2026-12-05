@@ -1,0 +1,13 @@
+{
+ "clip.why.nothing": "Không có gì được dán",
+ "clip.why.no_level": "Lưới trục và mặt phẳng tham chiếu không có tầng: chúng đã chạy qua mọi tầng",
+ "clip.why.rooms": "Một vùng là danh sách các phòng: hãy sao chép các phòng của nó cùng với nó",
+ "clip.why.height": "Chưa biết cao độ của địa hình: hãy sao chép lại",
+ "clip.why.rebar": "Thanh thép nằm trong vật chủ: hãy sao chép vật chủ cùng với chúng, hoặc chuyển thanh sang vật chủ khác bằng Vật chủ khác…",
+ "clip.why.axis": "Trục phân tích đi theo cấu kiện của nó: hãy sao chép cấu kiện",
+ "clip.why.host": "Nó nằm trong vật chủ: hãy sao chép vật chủ cùng với nó",
+ "clip.why.opening": "Không có tường, sàn hoặc trần cho nó ở tầng đó: hãy sao chép vật chủ cùng với nó",
+ "clip.why.view": "Chú thích của mặt cắt hoặc tờ bản vẽ nằm lại trong góc nhìn của nó",
+ "clip.why.refs": "Một kích thước cần các phần tử mà nó đo: hãy sao chép chúng cùng với nó",
+ "clip.why.same_level": "Các phần tử đã ở tầng này: hãy chọn tầng khác"
+}

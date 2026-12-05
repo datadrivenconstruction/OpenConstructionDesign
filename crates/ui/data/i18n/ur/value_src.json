@@ -40,5 +40,12 @@
  "origin.unknown": "تاریخ میں نہیں",
  "origin.held": "ہاتھ سے ترمیم شدہ: ریسیپی کا دوبارہ چلنا اسے جوں کا توں چھوڑتا ہے",
  "origin.rebuilt": "ریسیپی کا دوبارہ چلنا اسے دوبارہ بناتا ہے؛ جوں کا توں رکھنے کے لیے ہاتھ سے ترمیم کریں",
- "origin.ai_values": "AI کی بھری قدریں: {n}، غیر تصدیق شدہ: {open}"
+ "origin.ai_values": "AI کی بھری قدریں: {n}، غیر تصدیق شدہ: {open}",
+ "value_source.badge": "ماخذ",
+ "value_source.tip.title": "قدر کا ماخذ",
+ "value_source.tip.page": "صفحہ {n}",
+ "value_source.tip.conf": "اعتماد {p}%",
+ "value_source.tip.att": "منسلک دستاویز #{id}",
+ "value_source.precise": "AI فیملیز: ہر سائز اپنا ماخذ بتاتا ہے",
+ "value_source.precise_hint": "AI معاون کو بتانا ہوگا کہ ہر سائز کہاں سے آیا۔ ایسی بات کے بغیر فیملی مسترد ہو جاتی ہے۔"
 }

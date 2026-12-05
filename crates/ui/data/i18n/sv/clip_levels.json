@@ -1,0 +1,13 @@
+{
+ "clip.why.nothing": "Inget klistrades in",
+ "clip.why.no_level": "Rutnät och referensplan har ingen nivå: de går redan genom varje våning",
+ "clip.why.rooms": "En zon är en lista över rum: kopiera dess rum tillsammans med den",
+ "clip.why.height": "Terrängens höjd är okänd: kopiera den igen",
+ "clip.why.rebar": "Armeringsstänger hör till sin värd: kopiera värden med dem, eller flytta stängerna med Annan värd…",
+ "clip.why.axis": "En analytisk axel följer sin del: kopiera delen",
+ "clip.why.host": "Den hör till sin värd: kopiera värden tillsammans med den",
+ "clip.why.opening": "Det finns ingen vägg, bjälklag eller tak för den på den nivån: kopiera dess värd tillsammans med den",
+ "clip.why.view": "En notering i en sektion eller ett blad stannar i sin vy",
+ "clip.why.refs": "Ett mått behöver de element det mäter: kopiera dem tillsammans med det",
+ "clip.why.same_level": "Elementen finns redan på den här nivån: välj en annan"
+}

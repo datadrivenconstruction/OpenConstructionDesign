@@ -87,5 +87,7 @@
  "dset.finish.concrete_sealed": "Σφραγισμένο σκυρόδεμα",
  "dset.finish.tile_frost": "Πλακίδιο ανθεκτικό στον παγετό",
  "dset.finish.plaster": "Σοβάς",
- "dset.finish.laminate": "Laminate"
+ "dset.finish.laminate": "Laminate",
+ "dset.warn.country_scale": "Ορισμένες προβολές σχεδιάζονται πιο αδρά από {scale}, την πιο αδρή κλίμακα που συνήθως δέχεται η χώρα του έργου: επιλέξτε μεγαλύτερο χαρτί ή χωρίστε το κτίριο",
+ "dset.area.decimal": "."
 }

@@ -87,5 +87,7 @@
  "dset.finish.concrete_sealed": "คอนกรีตเคลือบ",
  "dset.finish.tile_frost": "กระเบื้องทนน้ำค้างแข็ง",
  "dset.finish.plaster": "ปูนฉาบ",
- "dset.finish.laminate": "ลามิเนต"
+ "dset.finish.laminate": "ลามิเนต",
+ "dset.warn.country_scale": "บางมุมมองถูกวาดหยาบกว่า {scale} ซึ่งเป็นมาตราส่วนที่หยาบที่สุดที่ประเทศของโปรเจกต์มักยอมรับ: เลือกกระดาษใหญ่ขึ้นหรือแบ่งอาคาร",
+ "dset.area.decimal": "."
 }

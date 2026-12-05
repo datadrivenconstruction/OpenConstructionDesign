@@ -23,5 +23,10 @@
  "ai.receipt.promote_failed": "Nie udało się zrobić z rodziny roboczej",
  "cmd.ai.receipt_undo": "Cofnij ostatni plan AI",
  "ai.receipt.play": "Odtwórz budowę",
- "ai.receipt.play.tip": "Zobacz, jak to zastosowanie jest budowane, kamera podąża"
+ "ai.receipt.play.tip": "Zobacz, jak to zastosowanie jest budowane, kamera podąża",
+ "ai.receipt.keep_family": "Nowa rodzina: {name}",
+ "ai.receipt.keep": "Zachowaj w mojej bibliotece",
+ "ai.receipt.keep.tip": "Zapisz tę rodzinę w folderze biblioteki, aby w następnym projekcie wystarczyło ustawić tylko liczby",
+ "ai.receipt.kept": "Rodzina jest w Twojej bibliotece",
+ "ai.receipt.keep_failed": "Rodzina nie została zachowana: {why}"
 }

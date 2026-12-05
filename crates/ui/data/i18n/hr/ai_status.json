@@ -1,0 +1,64 @@
+{
+ "ai.status.working": "AI radi · {secs} s",
+ "ai.status.working_step": "AI radi · korak {k} od {n} · {secs} s",
+ "ai.status.waiting": "Čeka tebe",
+ "ai.status.draft": "Nacrt",
+ "ai.status.saved": "Spremljeno",
+ "ai.status.unsaved": "Nije spremljeno",
+ "ai.status.background": "Pozadina: {name}",
+ "ai.status.background_pct": "Pozadina: {name} · {pct}%",
+ "ai.status.problems": {
+  "one": "# problem",
+  "few": "# problema",
+  "other": "# problema"
+ },
+ "ai.status.key_rejected": "Ključ nije prihvaćen",
+ "ai.status.connected": "Povezano · {where}",
+ "ai.status.limit": "Ograničenje: {pct}% zahtjeva",
+ "ai.status.offline": "Nema veze · ponovni pokušaj za {secs} s",
+ "ai.status.ai_made": {
+  "one": "# vrijednost postavljena AI-jem",
+  "few": "# vrijednosti postavljene AI-jem",
+  "other": "# vrijednosti postavljenih AI-jem"
+ },
+ "ai.status.unverified": {
+  "one": "# AI vrijednost nije provjerena",
+  "few": "# AI vrijednosti nisu provjerene",
+  "other": "# AI vrijednosti nije provjereno"
+ },
+ "ai.status.erp": {
+  "one": "# praznina za ERP",
+  "few": "# praznine za ERP",
+  "other": "# praznina za ERP"
+ },
+ "ai.status.tip.working": "AI odgovara ili izvodi korak. Zaustavi završava korak; ništa se ne primjenjuje.",
+ "ai.status.tip.waiting": "AI je postavio pitanje. Odgovori da nastaviš.",
+ "ai.status.tip.draft": "Plan je prikazan, ali nije zapisan. Model se mijenja tek kad pritisneš Primijeni.",
+ "ai.status.tip.saved": "Projekt je zapisan na disk.",
+ "ai.status.tip.unsaved": "Ima promjena nakon zadnjeg spremanja.",
+ "ai.status.tip.background": "Pozadinski zadatak je u tijeku: izračun, izvoz ili prijenos.",
+ "ai.status.tip.problems": "Model ima upozorenja ili pogreške. Otvori ploču upozorenja da ih vidiš.",
+ "ai.status.tip.key_rejected": "Usluga nije prihvatila ključ. Otvori postavke ključa i provjeri ga.",
+ "ai.status.tip.connected": "Veza je postavljena i može se pitati AI.",
+ "ai.status.tip.limit": "Sljedeća poruka zauzima velik dio onoga što model može pročitati. Skrati je.",
+ "ai.status.tip.offline": "Mreža je nestala. AI sam ponovno šalje zahtjev.",
+ "ai.status.tip.ai_made": "AI je postavio ove vrijednosti parametara.",
+ "ai.status.tip.unverified": "Nitko još nije provjerio ove AI vrijednosti. Provjeri ih prije ERP izvoza.",
+ "ai.status.tip.erp": "ERP paket se zaustavlja na ovim prazninama. Popuni ih ili pitaj AI.",
+ "ai.status.sev.go": "Radi",
+ "ai.status.sev.attention": "Treba pogledati",
+ "ai.status.sev.stop": "Zaustavljeno",
+ "ai.status.title_working_step": "AI · korak {k} od {n}",
+ "ai.status.title_working": "AI radi",
+ "ai.status.title_waiting": "AI čeka tebe",
+ "ai.status.auth_hint": "Usluga nije prihvatila ključ. Otvori postavke ključa ili pokušaj ponovno.",
+ "ai.status.key_settings": "Otvori postavke ključa",
+ "ai.status.undo_tip": "Poništi: {what} · {keys}",
+ "ai.status.undo_what": {
+  "one": "# promjena",
+  "few": "# promjene",
+  "other": "# promjena"
+ },
+ "plan.hint.describe": "Opiši projekt",
+ "plan.hint.describe.tip": "Otvori AI i opiši što treba izgraditi"
+}

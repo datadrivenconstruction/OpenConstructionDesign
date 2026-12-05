@@ -21,5 +21,18 @@
  "api.cmd.generate_block": "Plan een bouwblok met gebouwen op percelen met gedeelde terreinregels",
  "api.cmd.measure_save": "Sla een meting op in een weergave",
  "api.cmd.edit_mass": "Voeg een geschiedenisstap toe aan een massa: extruderen, helling, schil, afronding, afschuining, offset of splitsen",
- "api.cmd.mass_to_family": "Maak een componentfamilie van een massatijdlijn"
+ "api.cmd.mass_to_family": "Maak een componentfamilie van een massatijdlijn",
+ "api.cmd.trim_lines": "Twee lijnen bijsnijden tot hun hoek",
+ "api.cmd.extend_line": "Een lijn verlengen tot een grens",
+ "api.cmd.align_line": "Een lijn uitlijnen met een andere lijn",
+ "api.cmd.set_value_source": "Vastleggen waar een waarde vandaan komt",
+ "api.cmd.author_scene": "Een beschreven scène van verdiepingen, ruimtes, openingen, vloeren, daken en constructie in één stap opbouwen",
+ "api.cmd.create_room": "Een ruimte met wanden, vloer, deuren en ramen in één stap maken",
+ "api.cmd.make_family": "Een onderdeelfamilie maken van het doel; het doel wordt één instantie",
+ "api.cmd.elem_describe": "Alle parameters van één element tonen met soort, eenheid en waarde",
+ "api.cmd.elem_set": "Eén parameter van één element instellen",
+ "api.cmd.elem_set_type": "Eén element een ander type of een kopie van zijn type geven",
+ "api.cmd.mate_connectors": "Twee onderdelen aan hun aansluitingen verbinden, waarbij het tweede wordt verplaatst",
+ "api.cmd.suggest_connections": "Getypeerde verbindingen voor leden van elk materiaal, met de familie en de reden",
+ "api.cmd.check_connections": "Bevindingen over afstand, rand en conflicten van verbindingen, met oplossingstips"
 }

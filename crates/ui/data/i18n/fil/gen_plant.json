@@ -323,5 +323,8 @@
  "gen.why.e.plant_surge": "{tag}: ang {vol} m3 ay may hawak na {s} s ng daloy",
  "gen.why.e.plant_tank": "{tag}: ang {vol} m3 ay may hawak na {hold} h ng daloy",
  "gen.why.e.plant_tank_nozzles": "{tag}: {n} nozzle na DN {dn} sa {z} m at manway na {md} m",
- "gen.why.e.plant_tank_ring": "{tag}: ring foundation na {w} m ang lapad at {depth} m ang lalim sa ilalim ng shell na {d} m"
+ "gen.why.e.plant_tank_ring": "{tag}: ring foundation na {w} m ang lapad at {depth} m ang lalim sa ilalim ng shell na {d} m",
+ "gen.rule.plant.process.flow.desc": "Daloy ng linya ng proseso kapag walang ibinigay ang brief.",
+ "gen.rule.plant.process.flow.title": "Default na daloy",
+ "gen.why.e.plant_flow": "{tag}: walang ibinibigay na daloy ang brief, kaya ang linya ay kukuha ng {q} m3/h"
 }

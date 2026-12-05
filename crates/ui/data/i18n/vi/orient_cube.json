@@ -56,5 +56,6 @@
  "orient_cube.wp.level_plane": "Cao độ {level}",
  "orient_cube.wp.grid": "Lưới {name}",
  "orient_cube.wp.now_named": "Mặt phẳng đã đặt tên \"{name}\"",
- "snap.work_plane": "Mặt phẳng làm việc"
+ "snap.work_plane": "Mặt phẳng làm việc",
+ "orient_cube.menu.detail": "Mức chi tiết"
 }

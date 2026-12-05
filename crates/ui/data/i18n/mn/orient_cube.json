@@ -56,5 +56,6 @@
  "orient_cube.wp.level_plane": "Давхарга {level}",
  "orient_cube.wp.grid": "Тор {name}",
  "orient_cube.wp.now_named": "Нэрлэгдсэн хавтгай \"{name}\"",
- "snap.work_plane": "Ажлын хавтгай"
+ "snap.work_plane": "Ажлын хавтгай",
+ "orient_cube.menu.detail": "Нарийвчлалын түвшин"
 }

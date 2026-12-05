@@ -28,5 +28,6 @@
  "open_summary.cat.railing": "Lan can",
  "open_summary.cat.ramp": "Dốc",
  "open_summary.cat.mep_run": "Ống, ống gió và cáp",
- "open_summary.cat.comp": "Cấu kiện"
+ "open_summary.cat.comp": "Cấu kiện",
+ "open_summary.sec.approx": "Xấp xỉ: {n}"
 }

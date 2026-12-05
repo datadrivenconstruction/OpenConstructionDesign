@@ -1,5 +1,13 @@
 {
  "cmd.mod.family_edit": "Familie direkt bearbeiten",
  "cmd.mod.family_finish": "Familienbearbeitung beenden",
- "cmd.mod.family_cancel": "Familienbearbeitung abbrechen"
+ "cmd.mod.family_cancel": "Familienbearbeitung abbrechen",
+ "fam_inplace.already": "Es wird bereits eine Familie bearbeitet: zuerst abschließen oder abbrechen",
+ "fam_inplace.one_instance": "Eine Familieninstanz wählen",
+ "fam_inplace.edit_hint": "Teile mit beliebigem Werkzeug bearbeiten, dann abschließen: alle Instanzen werden aktualisiert",
+ "fam_inplace.not_editing": "Es wird keine Familie bearbeitet",
+ "fam_inplace.updated": "Familie in allen Instanzen aktualisiert",
+ "fam_inplace.cancelled": "Familienbearbeitung abgebrochen",
+ "fam_inplace.bar_title": "Familie wird direkt bearbeitet",
+ "fam_inplace.advanced": "Erweiterter Editor"
 }

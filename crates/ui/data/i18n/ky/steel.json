@@ -39,5 +39,13 @@
  "steel.col.mass_kg": "Масса, кг",
  "steel.col.mark": "Белги",
  "steel.col.thickness_mm": "Калыңдыгы, мм",
- "steel.col.area_m2": "Аянты, м²"
+ "steel.col.area_m2": "Аянты, м²",
+ "steel.type.post_cap": "Мамы башы",
+ "steel.type.beam_bracket": "Балка кронштейни",
+ "steel.type.half_lap": "Жарым чалкоо",
+ "steel.type.mortise_tenon": "Тешик менен шип",
+ "steel.type.dowel_seat": "Дюбель орду",
+ "steel.role.screw": "Бурама",
+ "steel.role.dowel": "Дюбель",
+ "steel.role.corbel": "Консоль"
 }

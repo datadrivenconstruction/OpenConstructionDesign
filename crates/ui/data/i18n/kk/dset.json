@@ -87,5 +87,7 @@
  "dset.finish.concrete_sealed": "Мөрленген бетон",
  "dset.finish.tile_frost": "Аязға төзімді плитка",
  "dset.finish.plaster": "Сылақ",
- "dset.finish.laminate": "Ламинат"
+ "dset.finish.laminate": "Ламинат",
+ "dset.warn.country_scale": "Кейбір көріністер {scale} масштабынан ірілеу сызылған, бұл жоба елі әдетте қабылдайтын ең ірі масштаб: үлкенірек қағазды таңдаңыз немесе ғимаратты бөліңіз",
+ "dset.area.decimal": "."
 }

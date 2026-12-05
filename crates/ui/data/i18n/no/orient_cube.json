@@ -56,5 +56,6 @@
  "orient_cube.wp.level_plane": "Etasje {level}",
  "orient_cube.wp.grid": "Rutenett {name}",
  "orient_cube.wp.now_named": "Navngitt plan \"{name}\"",
- "snap.work_plane": "Arbeidsplan"
+ "snap.work_plane": "Arbeidsplan",
+ "orient_cube.menu.detail": "Detaljnivå"
 }

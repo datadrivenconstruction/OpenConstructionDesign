@@ -14,5 +14,6 @@
  "ai.issue.rule_more": "{1} weitere Regelbefunde nach den ersten {0} werden nicht aufgeführt. Prüfungen am Modell ausführen, um alle zu sehen",
  "ai.apply.running": "Plan wird angewendet: {rows} Zeilen geschrieben, Schritt {step} von {steps}",
  "ai.apply.busy": "Eine Anwendung wird geschrieben: bitte warten, bis sie fertig ist",
- "ai.apply.starting": "Plan wird angewendet"
+ "ai.apply.starting": "Plan wird angewendet",
+ "ai.issue.card_partial": "Die Karte listet die ersten {0} von {1} geänderten Zeilen. Jede Änderung wird beim Anwenden geprüft und erneut verglichen"
 }

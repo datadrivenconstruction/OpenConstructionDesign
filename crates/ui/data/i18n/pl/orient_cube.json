@@ -56,5 +56,6 @@
  "orient_cube.wp.level_plane": "Poziom {level}",
  "orient_cube.wp.grid": "Siatka {name}",
  "orient_cube.wp.now_named": "Nazwana płaszczyzna \"{name}\"",
- "snap.work_plane": "Płaszczyzna robocza"
+ "snap.work_plane": "Płaszczyzna robocza",
+ "orient_cube.menu.detail": "Poziom szczegółowości"
 }

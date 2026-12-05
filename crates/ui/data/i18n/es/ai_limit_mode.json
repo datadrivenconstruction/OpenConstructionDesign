@@ -37,5 +37,6 @@
  "cmd.ai.limits.normal": "IA: límites estándar",
  "cmd.ai.limits.normal.desc": "Vuelve a los límites estándar de un turno.",
  "cmd.ai.consent.grant": "IA: permitir el envío a la conexión",
- "cmd.ai.consent.grant.desc": "Este proyecto puede enviar datos a la conexión activa sin preguntar."
+ "cmd.ai.consent.grant.desc": "Este proyecto puede enviar datos a la conexión activa sin preguntar.",
+ "ai.limit.name_repeat": "una llamada rechazada repetida"
 }

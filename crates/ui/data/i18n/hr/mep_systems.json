@@ -17,5 +17,9 @@
  "mep.err.follow_blocked": "Povezana trasa ne može pratiti ovu promjenu: na novom mjestu nema mjesta za njezin krak. Pomaknite uređaj manje ili prvo odspojite trasu.",
  "mep.err.follow_slope": "Povezana trasa ima pad koji se ne može zadržati na novom mjestu: pao bi ispod najmanjeg pada svog sustava. Pomaknite uređaj manje po visini ili prvo odspojite trasu.",
  "mep.err.follow_port_lost": "Priključak na kojem je ova trasa bila više ne postoji nakon promjene. Prvo pomaknite trasu ili zadržite vrstu uređaja.",
- "mep.err.follow_device": "Ova trasa završava na priključku uređaja i ne može ga napustiti. Pomaknite uređaj ili prvo odspojite trasu."
+ "mep.err.follow_device": "Ova trasa završava na priključku uređaja i ne može ga napustiti. Pomaknite uređaj ili prvo odspojite trasu.",
+ "mep.row.length": "Duljina",
+ "mep.row.angle": "Smjer završnog kraka",
+ "mep.err.angle_bad": "Smjer nije valjan kut.",
+ "mep.err.angle_vertical": "Završni krak ove trase je okomit pa nema smjer u tlocrtu. Umjesto toga pomakni kraj u stranu njegovom ručkom."
 }

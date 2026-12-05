@@ -1,0 +1,30 @@
+{
+ "ai.card.collapse": "Comprimi l'assistente AI",
+ "ai.card.expand": "Apri l'assistente AI",
+ "ai.card.pin": "Fissa al lato",
+ "ai.card.unpin": "Sgancia e fluttua sopra il disegno",
+ "ai.card.menu": "Posizione della scheda",
+ "ai.card.left": "Sposta a sinistra",
+ "ai.card.right": "Sposta a destra",
+ "ai.card.reset": "Ripristina posizione e dimensione",
+ "ai.card.pill": "Passo {k} di {n} · {name}",
+ "ai.card.pill_wait": "In attesa del modello",
+ "ai.card.unread": {
+  "one": "# nuovo messaggio",
+  "other": "# nuovi messaggi"
+ },
+ "ai.card.error": "Qualcosa non ha funzionato: apri l'assistente AI per vedere cosa",
+ "ai.card.jump": "Vai all'ultimo",
+ "ai.card.jump_new": {
+  "one": "# nuovo",
+  "other": "# nuovi"
+ },
+ "ai.card.tag": "Porta questo elemento in vista",
+ "ai.card.tag_many": "Elementi nascosti: {n}. Apri l'elenco",
+ "ai.card.tag_row": "Elemento {n}",
+ "ai.card.new": "Nuova conversazione",
+ "ai.card.previous": "Conversazione precedente",
+ "ai.card.leave": "Questo interrompe la risposta in corso e scarta la bozza in attesa. La conversazione viene conservata.",
+ "ai.card.leave_yes": "Continua",
+ "ai.card.leave_no": "Resta qui"
+}

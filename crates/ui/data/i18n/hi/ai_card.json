@@ -1,0 +1,30 @@
+{
+ "ai.card.collapse": "AI सहायक को छोटा करें",
+ "ai.card.expand": "AI सहायक खोलें",
+ "ai.card.pin": "किनारे पर पिन करें",
+ "ai.card.unpin": "अनपिन करें और ड्रॉइंग के ऊपर तैरने दें",
+ "ai.card.menu": "कार्ड की स्थिति",
+ "ai.card.left": "बाईं ओर ले जाएँ",
+ "ai.card.right": "दाईं ओर ले जाएँ",
+ "ai.card.reset": "स्थिति और आकार रीसेट करें",
+ "ai.card.pill": "चरण {k}/{n} · {name}",
+ "ai.card.pill_wait": "मॉडल की प्रतीक्षा",
+ "ai.card.unread": {
+  "one": "# नया संदेश",
+  "other": "# नए संदेश"
+ },
+ "ai.card.error": "कुछ विफल हुआ: क्या, यह देखने के लिए AI सहायक खोलें",
+ "ai.card.jump": "नवीनतम पर जाएँ",
+ "ai.card.jump_new": {
+  "one": "# नया",
+  "other": "# नए"
+ },
+ "ai.card.tag": "इस तत्व को दृश्य में लाएँ",
+ "ai.card.tag_many": "छिपे तत्व: {n}। सूची खोलें",
+ "ai.card.tag_row": "तत्व {n}",
+ "ai.card.new": "नई बातचीत",
+ "ai.card.previous": "पिछली बातचीत",
+ "ai.card.leave": "इससे चल रहा उत्तर रुक जाएगा और प्रतीक्षा कर रहा ड्राफ़्ट हट जाएगा। बातचीत खुद बनी रहेगी।",
+ "ai.card.leave_yes": "जारी रखें",
+ "ai.card.leave_no": "यहीं रहें"
+}

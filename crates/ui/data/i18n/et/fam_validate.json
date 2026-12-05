@@ -22,5 +22,15 @@
  "fam.val.budget": "Definitsioon ületab mahupiiri",
  "fam.val.budget.hint": "Jaga väiksemateks perekondadeks või vähenda arvukust.",
  "fam.val.eval_timeout": "Kontroll võttis liiga kaua aega",
- "fam.val.eval_timeout.hint": "Lihtsusta definitsiooni."
+ "fam.val.eval_timeout.hint": "Lihtsusta definitsiooni.",
+ "fam.val.missing_meta": "Perekonnal puuduvad standardandmed",
+ "fam.val.missing_meta.hint": "Lisa versioon, uid, kind, Description, Manufacturer, CostUnit ja klassifikaatori kood.",
+ "fam.val.no_symbol": "Perekonnal puudub plaanisümbol",
+ "fam.val.no_symbol.hint": "Lisa sümbol: plaan näitab sümbolit, mitte lõigatud keha.",
+ "fam.val.mep_no_connector": "Tehnosüsteemi perekonnal puudub liitmik",
+ "fam.val.mep_no_connector.hint": "Lisa liitmik, et perekond ühenduks toru-, kanali- või kaablivõrguga.",
+ "fam.val.literal_material": "Kehal on fikseeritud materjal",
+ "fam.val.literal_material.hint": "Anna kehale materjaliparameeter, et viimistlust saaks muuta.",
+ "fam.val.small_body_coarse": "Väike keha on näidatud jämedal tasemel",
+ "fam.val.small_body_coarse.hint": "Näita väikseid kehasid ainult täpsematel detailsuse tasemetel."
 }

@@ -39,5 +39,13 @@
  "steel.col.mass_kg": "质量，kg",
  "steel.col.mark": "编号",
  "steel.col.thickness_mm": "厚度，mm",
- "steel.col.area_m2": "面积，m²"
+ "steel.col.area_m2": "面积，m²",
+ "steel.type.post_cap": "柱帽",
+ "steel.type.beam_bracket": "梁托",
+ "steel.type.half_lap": "半搭接",
+ "steel.type.mortise_tenon": "榫卯",
+ "steel.type.dowel_seat": "销钉座",
+ "steel.role.screw": "螺钉",
+ "steel.role.dowel": "销钉",
+ "steel.role.corbel": "牛腿"
 }

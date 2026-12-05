@@ -48,5 +48,7 @@
  "schm.gone": "elementtiä tai saraketta ei enää ole",
  "schm.filter_after_agg": "Lasketun sarakkeen suodatin piilottaa rivit sen jälkeen, kun ryhmäfunktiot on summattu; ne laskevat silti nämä rivit mukaan.",
  "schm.dup_header": "Kahdella sarakkeella on sama otsikko \"{h}\"; XLSX-tuonti ei erota niitä toisistaan ja ohittaa molemmat.",
- "schm.ambiguous_header": "Kirjan otsikkoa \"{h}\" käyttää useampi sarake: ei luettu"
+ "schm.ambiguous_header": "Kirjan otsikkoa \"{h}\" käyttää useampi sarake: ei luettu",
+ "schm.refused": "{cat} #{id}, {col}: {why}",
+ "schm.ui.change": "{cat} #{id}, {col}: {before} -> {after}"
 }

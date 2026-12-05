@@ -37,5 +37,6 @@
  "cmd.ai.limits.normal": "AI: uobičajene granice",
  "cmd.ai.limits.normal.desc": "Natrag na uobičajene granice poteza.",
  "cmd.ai.consent.grant": "AI: dopusti slanje na vezu",
- "cmd.ai.consent.grant.desc": "Ovaj projekt može slati podatke na aktivnu vezu bez pitanja."
+ "cmd.ai.consent.grant.desc": "Ovaj projekt može slati podatke na aktivnu vezu bez pitanja.",
+ "ai.limit.name_repeat": "ponovljeni odbijeni poziv"
 }

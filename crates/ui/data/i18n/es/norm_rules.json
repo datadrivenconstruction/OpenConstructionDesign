@@ -410,5 +410,9 @@
  "norm_rule.za.riser": "Contrahuella de escalera común máximo 0,2 m",
  "norm_rule.za.step": "Sin fórmula de paso: contrahuella y huella se limitan por separado.",
  "norm_rule.za.sw": "Anchura del tramo de escalera común mínimo 1,0 m",
- "norm_rule.za.tread": "Huella de escalera común mínimo 0,25 m"
+ "norm_rule.za.tread": "Huella de escalera común mínimo 0,25 m",
+ "norm_rule.ca.stair.riser_min": "Contrahuella de escalera de al menos 125 mm",
+ "norm_rule.us.door.height": "Altura libre de puerta de al menos 80 in (2,032 m)",
+ "norm_rule.us.stair.headroom": "Altura libre sobre la escalera de al menos 80 in (2,032 m)",
+ "norm_rule.us.stair.riser_min": "Contrahuella de escalera de al menos 4 in (0,102 m)"
 }

@@ -88,5 +88,6 @@
  "dset.finish.concrete_sealed": "Hormigón sellado",
  "dset.finish.tile_frost": "Baldosa resistente a las heladas",
  "dset.finish.plaster": "Yeso",
- "dset.finish.laminate": "Laminado"
+ "dset.finish.laminate": "Laminado",
+ "dset.area.decimal": "."
 }

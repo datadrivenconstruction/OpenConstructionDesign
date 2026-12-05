@@ -18,5 +18,9 @@
  "depth.heat": "Hartă termică a detaliului",
  "depth.heat.row": "Detaliu",
  "depth.settings": "Nivelul de detaliu al proiectării acestui proiect",
- "depth.settings_desc": "Nivelul de detaliu la care lucrează asistentul AI, D1 până la D5, cu un comutator și detaliu propriu pe disciplină; se salvează în fișierul proiectului"
+ "depth.settings_desc": "Nivelul de detaliu la care lucrează asistentul AI, D1 până la D5, cu un comutator și detaliu propriu pe disciplină; se salvează în fișierul proiectului",
+ "depth.disc_full.arch": "Arhitectură",
+ "depth.disc_full.struct": "Structură",
+ "depth.disc_full.mep": "Instalații",
+ "depth.disc_full.doc": "Documente"
 }

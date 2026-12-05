@@ -48,5 +48,7 @@
  "schm.gone": "elementet eller kolumnen finns inte längre",
  "schm.filter_after_agg": "Ett filter på en beräknad kolumn döljer rader efter att gruppfunktioner summerats; de räknar ändå dessa rader.",
  "schm.dup_header": "Två kolumner delar rubriken \"{h}\"; en XLSX-import kan inte skilja dem åt och hoppar över båda.",
- "schm.ambiguous_header": "Bokens rubrik \"{h}\" används av flera kolumner: inte inläst"
+ "schm.ambiguous_header": "Bokens rubrik \"{h}\" används av flera kolumner: inte inläst",
+ "schm.refused": "{cat} #{id}, {col}: {why}",
+ "schm.ui.change": "{cat} #{id}, {col}: {before} -> {after}"
 }

@@ -18,5 +18,9 @@
  "depth.heat": "Syvyyskartta",
  "depth.heat.row": "Syvyys",
  "depth.settings": "Tämän projektin suunnittelusyvyys",
- "depth.settings_desc": "Syvyys, johon tekoälyavustaja työskentelee, D1–D5, kytkimellä ja omalla syvyydellä jokaiselle tekniikkalajille; tallennetaan projektitiedostoon"
+ "depth.settings_desc": "Syvyys, johon tekoälyavustaja työskentelee, D1–D5, kytkimellä ja omalla syvyydellä jokaiselle tekniikkalajille; tallennetaan projektitiedostoon",
+ "depth.disc_full.arch": "Arkkitehtuuri",
+ "depth.disc_full.struct": "Rakenne",
+ "depth.disc_full.mep": "Talotekniikka",
+ "depth.disc_full.doc": "Asiakirjat"
 }

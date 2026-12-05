@@ -40,5 +40,15 @@
  "api.cmd.attachments_read": "Přečíst rozsah stran, řádky tabulky nebo obrázek připojeného souboru",
  "api.cmd.underlay_trace": "Návrh stěn trasovaný z připojeného výkresu",
  "ai.tool.plan_from_image": "Čtení plánu z obrázku",
- "api.cmd.plan_from_image": "Návrh stěn, dveří, oken a místností přečtených z přiloženého obrázku plánu nebo stránky PDF"
+ "api.cmd.plan_from_image": "Návrh stěn, dveří, oken a místností přečtených z přiloženého obrázku plánu nebo stránky PDF",
+ "ai.att.plan": "Přečíst jako půdorys",
+ "ai.att.plan_tip": "Přečte tento soubor jako půdorys: stěny, dveře, okna a místnosti přijdou jako návrh, který před Použít zkontrolujete. Výkres se čte v tomto počítači; obrázek se odešle modelu jedním požadavkem",
+ "ai.att.plan_ask": "Přečti půdorys {name}",
+ "ai.att.plan_done": "Přečteno z půdorysu: stěn {walls}, dveří {doors}, oken {windows}, místností {rooms}. Prohlédněte si návrh a pak stiskněte Použít.",
+ "ai.att.plan_check": "Zkontrolujte prosím:",
+ "ai.att.plan_failed": "Půdorys se nepodařilo přečíst: {why}",
+ "ai.att.plan_blind": "Zvolený model nevidí obrázky. Vyberte v nastavení jiný model.",
+ "ai.att.plan_web": "Čtení obrázku jako půdorysu není v prohlížeči dostupné",
+ "ai.att.plan_cut": "Odpověď byla useknuta",
+ "ai.att.plan_bad": "Obrázek nelze otevřít"
 }

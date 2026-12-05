@@ -39,5 +39,13 @@
  "steel.col.mass_kg": "Masă, kg",
  "steel.col.mark": "Marcă",
  "steel.col.thickness_mm": "Grosime, mm",
- "steel.col.area_m2": "Suprafață, m²"
+ "steel.col.area_m2": "Suprafață, m²",
+ "steel.type.post_cap": "Căciulă de stâlp",
+ "steel.type.beam_bracket": "Suport de grindă",
+ "steel.type.half_lap": "Îmbinare la jumătate de lemn",
+ "steel.type.mortise_tenon": "Cep și scobitură",
+ "steel.type.dowel_seat": "Locaș pentru dorn",
+ "steel.role.screw": "Șurub",
+ "steel.role.dowel": "Dorn",
+ "steel.role.corbel": "Consolă"
 }

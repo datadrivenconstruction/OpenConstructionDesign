@@ -38,5 +38,6 @@
  "update_check.up.download": "{v} downloaden",
  "update_check.news.title": "Nieuw in {v}",
  "update_check.news.body": "Je gebruikt nu versie {v}. Dit is er veranderd.",
- "update_check.news.done": "Begrepen"
+ "update_check.news.done": "Begrepen",
+ "update_check.up.idle.body": "Kijk of er een nieuwere versie beschikbaar is. Een controle vraagt GitHub om de nieuwste release en verstuurt niets over u, uw systeem of uw project."
 }

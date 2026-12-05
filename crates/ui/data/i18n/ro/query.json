@@ -38,5 +38,46 @@
  "query.pal.plan": "Plan",
  "query.pal.level": "nivel",
  "query.pal.view": "vizualizare",
- "query.pal.save_filter": "Salvează interogarea ca filtru de proiect"
+ "query.pal.save_filter": "Salvează interogarea ca filtru de proiect",
+ "query.pal.head": "Elemente, vederi, filtre",
+ "query.bulk.tip": "Enter: aplică la toate cele selectate (un singur pas de anulare)",
+ "query.bulk.name": "Nume",
+ "query.bulk.number": "Număr",
+ "query.bulk.formula": "Formulă",
+ "query.bulk.hint": "Formulă pentru toate: lățime=lățime+100",
+ "query.n.wall": {
+  "one": "# perete",
+  "few": "# pereți",
+  "other": "# de pereți"
+ },
+ "query.n.door": {
+  "one": "# ușă",
+  "few": "# uși",
+  "other": "# de uși"
+ },
+ "query.n.window": {
+  "one": "# fereastră",
+  "few": "# ferestre",
+  "other": "# de ferestre"
+ },
+ "query.n.opening": {
+  "one": "# gol",
+  "few": "# goluri",
+  "other": "# de goluri"
+ },
+ "query.n.curtain": {
+  "one": "# perete cortină",
+  "few": "# pereți cortină",
+  "other": "# de pereți cortină"
+ },
+ "query.n.floor": {
+  "one": "# planșeu",
+  "few": "# planșee",
+  "other": "# de planșee"
+ },
+ "query.n.room": {
+  "one": "# încăpere",
+  "few": "# încăperi",
+  "other": "# de încăperi"
+ }
 }

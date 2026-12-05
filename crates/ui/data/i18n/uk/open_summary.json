@@ -28,5 +28,6 @@
  "open_summary.cat.railing": "Огорожі",
  "open_summary.cat.ramp": "Пандуси",
  "open_summary.cat.mep_run": "Труби, повітропроводи і кабелі",
- "open_summary.cat.comp": "Компоненти"
+ "open_summary.cat.comp": "Компоненти",
+ "open_summary.sec.approx": "Наближено: {n}"
 }

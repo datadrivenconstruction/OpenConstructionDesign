@@ -28,5 +28,6 @@
  "open_summary.cat.railing": "Mga railing",
  "open_summary.cat.ramp": "Mga rampa",
  "open_summary.cat.mep_run": "Mga tubo, duct at kable",
- "open_summary.cat.comp": "Mga component"
+ "open_summary.cat.comp": "Mga component",
+ "open_summary.sec.approx": "Tinatayang: {n}"
 }

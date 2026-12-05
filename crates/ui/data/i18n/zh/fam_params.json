@@ -1,0 +1,21 @@
+{
+ "fam_params.title": "族参数",
+ "fam_params.types": "类型",
+ "fam_params.tip_type": "类型参数：该类型的所有实例随之变化。以 = 开头可输入公式，例如 = 宽度 / 2 - 50 mm",
+ "fam_params.tip_instance": "实例参数：仅此实例。以 = 开头可输入公式",
+ "fam_params.show_if": "显示条件",
+ "fam_params.body": "主体",
+ "fam_params.condition": "条件",
+ "fam_params.tip_condition": "条件成立时显示主体，例如 宽度 > 1200 mm；留空则始终显示",
+ "fam_params.dim": "尺寸转参数",
+ "fam_params.from": "起始平面",
+ "fam_params.to": "终止平面",
+ "fam_params.name": "参数",
+ "fam_params.tip_name": "新长度参数的名称；其初始值为所测距离，因此不会有任何移动",
+ "fam_params.instance": "实例参数",
+ "fam_params.make": "创建参数",
+ "fam_params.type": "类型",
+ "fam_params.copy": "复制表格",
+ "fam_params.paste_hint": "从电子表格粘贴单元格：首行为参数名，首列为类型名",
+ "fam_params.paste": "应用粘贴的表格"
+}

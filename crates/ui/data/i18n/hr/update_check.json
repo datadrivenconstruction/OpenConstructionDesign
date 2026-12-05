@@ -15,5 +15,6 @@
  "update_check.unfit": "Ova verzija ({v}) starija je od najniže preporučene verzije {f}. Preporučuje se ažuriranje.",
  "update_check.close": "Zatvori",
  "update_check.open_failed": "Stranicu s izdanjem nije bilo moguće otvoriti.",
- "update_check.toast.unfit": "Ova verzija ({v}) starija je od najniže preporučene verzije {f}."
+ "update_check.toast.unfit": "Ova verzija ({v}) starija je od najniže preporučene verzije {f}.",
+ "update_check.desc": "Pita GitHub za najnoviju inačicu ovog projekta, najviše jednom dnevno. Ne šalje podatke o verziji, sustavu ni projektu. Nikad ništa ne preuzima niti instalira."
 }

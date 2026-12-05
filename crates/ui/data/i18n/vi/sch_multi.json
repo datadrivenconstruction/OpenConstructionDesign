@@ -48,5 +48,7 @@
  "schm.gone": "phần tử hoặc cột không còn tồn tại",
  "schm.filter_after_agg": "Bộ lọc trên cột tính toán ẩn các hàng sau khi các hàm nhóm đã được cộng; chúng vẫn tính các hàng đó.",
  "schm.dup_header": "Hai cột có chung tiêu đề \"{h}\"; việc nhập XLSX không phân biệt được chúng và bỏ qua cả hai.",
- "schm.ambiguous_header": "Tiêu đề sổ \"{h}\" được dùng bởi nhiều cột: không đọc"
+ "schm.ambiguous_header": "Tiêu đề sổ \"{h}\" được dùng bởi nhiều cột: không đọc",
+ "schm.refused": "{cat} #{id}, {col}: {why}",
+ "schm.ui.change": "{cat} #{id}, {col}: {before} -> {after}"
 }

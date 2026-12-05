@@ -21,5 +21,18 @@
  "api.cmd.generate_block": "Naplánovat blok budov na pozemcích se společnými pravidly lokality",
  "api.cmd.measure_save": "Uložit měření do pohledu",
  "api.cmd.edit_mass": "Přidat krok historie do hmoty: vytažení, návrh, skořepina, zaoblení, zkosení, odsazení nebo rozdělení",
- "api.cmd.mass_to_family": "Vytvořit rodinu komponent z časové osy hmoty"
+ "api.cmd.mass_to_family": "Vytvořit rodinu komponent z časové osy hmoty",
+ "api.cmd.trim_lines": "Oříznout dvě čáry do jejich rohu",
+ "api.cmd.extend_line": "Prodloužit čáru k hranici",
+ "api.cmd.align_line": "Zarovnat čáru podle jiné čáry",
+ "api.cmd.set_value_source": "Zaznamenat, odkud hodnota pochází",
+ "api.cmd.author_scene": "Sestavit popsanou scénu z podlaží, místností, otvorů, podlah, střech a konstrukce jedním krokem",
+ "api.cmd.create_room": "Vytvořit místnost s jejími stěnami, podlahou, dveřmi a okny jedním krokem",
+ "api.cmd.make_family": "Vytvořit rodinu komponent z cíle; cíl se stane jednou instancí",
+ "api.cmd.elem_describe": "Vypsat každý parametr jednoho prvku s druhem, jednotkou a hodnotou",
+ "api.cmd.elem_set": "Nastavit jeden parametr jednoho prvku",
+ "api.cmd.elem_set_type": "Dát jednomu prvku jiný typ nebo kopii jeho typu",
+ "api.cmd.mate_connectors": "Spojit dvě komponenty v jejich konektorech, druhá se přesune",
+ "api.cmd.suggest_connections": "Typované spoje pro prvky z libovolného materiálu, s rodinou a důvodem",
+ "api.cmd.check_connections": "Nálezy rozteče, okrajů a kolizí spojů s tipy na opravu"
 }

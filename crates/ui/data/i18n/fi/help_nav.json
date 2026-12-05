@@ -1,5 +1,9 @@
 {
  "help_nav.help.back_tip": "Takaisin",
  "help_nav.help.unknown_cmd": "Tämä komento ei ole käytettävissä tässä versiossa",
- "help_nav.help.search_label": "Hae ohjeen aiheita"
+ "help_nav.help.search_label": "Hae ohjeen aiheita",
+ "help_nav.help.guide": "Käyttöopas",
+ "help_nav.help.ask": "Esitä kysymys",
+ "help_nav.help.bug": "Ilmoita ongelmasta",
+ "help_nav.help.english_only": "Ohjeaiheet ovat englanniksi; niitä ei ole vielä käännetty."
 }

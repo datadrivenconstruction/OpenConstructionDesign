@@ -1,0 +1,59 @@
+{
+ "ai.status.working": "AI arbetar · {secs} s",
+ "ai.status.working_step": "AI arbetar · steg {k} av {n} · {secs} s",
+ "ai.status.waiting": "Väntar på dig",
+ "ai.status.draft": "Utkast",
+ "ai.status.saved": "Sparat",
+ "ai.status.unsaved": "Inte sparat",
+ "ai.status.background": "Bakgrund: {name}",
+ "ai.status.background_pct": "Bakgrund: {name} · {pct}%",
+ "ai.status.problems": {
+  "one": "# problem",
+  "other": "# problem"
+ },
+ "ai.status.key_rejected": "Nyckeln godtogs inte",
+ "ai.status.connected": "Ansluten · {where}",
+ "ai.status.limit": "Gräns: {pct}% av begäran",
+ "ai.status.offline": "Ingen anslutning · försök igen om {secs} s",
+ "ai.status.ai_made": {
+  "one": "# värde satt av AI",
+  "other": "# värden satta av AI"
+ },
+ "ai.status.unverified": {
+  "one": "# AI-värde ej kontrollerat",
+  "other": "# AI-värden ej kontrollerade"
+ },
+ "ai.status.erp": {
+  "one": "# lucka för ERP",
+  "other": "# luckor för ERP"
+ },
+ "ai.status.tip.working": "AI:n svarar eller kör ett steg. Stopp avslutar omgången; inget tillämpas.",
+ "ai.status.tip.waiting": "AI:n ställde en fråga. Svara för att fortsätta.",
+ "ai.status.tip.draft": "En plan visas men skrivs inte. Modellen ändras först när du trycker på Tillämpa.",
+ "ai.status.tip.saved": "Projektet är skrivet till disk.",
+ "ai.status.tip.unsaved": "Det finns ändringar efter senaste sparning.",
+ "ai.status.tip.background": "En bakgrundsuppgift pågår: en beräkning, en export eller en uppladdning.",
+ "ai.status.tip.problems": "Modellen har varningar eller fel. Öppna varningspanelen för att se dem.",
+ "ai.status.tip.key_rejected": "Tjänsten godtog inte nyckeln. Öppna nyckelinställningarna och kontrollera den.",
+ "ai.status.tip.connected": "Anslutningen är klar och AI:n kan tillfrågas.",
+ "ai.status.tip.limit": "Nästa meddelande tar en stor del av det modellen kan läsa. Korta ned det.",
+ "ai.status.tip.offline": "Nätverket är borta. AI:n skickar begäran igen av sig själv.",
+ "ai.status.tip.ai_made": "AI:n satte dessa parametervärden.",
+ "ai.status.tip.unverified": "Ingen har kontrollerat dessa AI-värden än. Kontrollera dem före ERP-exporten.",
+ "ai.status.tip.erp": "ERP-paketet stoppas av dessa luckor. Fyll i dem eller fråga AI:n.",
+ "ai.status.sev.go": "Pågår",
+ "ai.status.sev.attention": "Behöver ses över",
+ "ai.status.sev.stop": "Stoppad",
+ "ai.status.title_working_step": "AI · steg {k} av {n}",
+ "ai.status.title_working": "AI arbetar",
+ "ai.status.title_waiting": "AI väntar på dig",
+ "ai.status.auth_hint": "Tjänsten godtog inte nyckeln. Öppna nyckelinställningarna eller försök igen.",
+ "ai.status.key_settings": "Öppna nyckelinställningarna",
+ "ai.status.undo_tip": "Ångra: {what} · {keys}",
+ "ai.status.undo_what": {
+  "one": "# ändring",
+  "other": "# ändringar"
+ },
+ "plan.hint.describe": "Beskriv projektet",
+ "plan.hint.describe.tip": "Öppna AI:n och beskriv vad som ska byggas"
+}

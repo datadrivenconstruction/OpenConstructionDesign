@@ -37,5 +37,6 @@
  "cmd.ai.limits.normal": "AI: standardowe limity",
  "cmd.ai.limits.normal.desc": "Powrót do standardowych limitów tury.",
  "cmd.ai.consent.grant": "AI: zezwól na wysyłanie do połączenia",
- "cmd.ai.consent.grant.desc": "Ten projekt może wysyłać dane do aktywnego połączenia bez pytania."
+ "cmd.ai.consent.grant.desc": "Ten projekt może wysyłać dane do aktywnego połączenia bez pytania.",
+ "ai.limit.name_repeat": "powtórzone odrzucone wywołanie"
 }

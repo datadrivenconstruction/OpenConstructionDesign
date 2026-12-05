@@ -38,5 +38,6 @@
  "update_check.up.download": "I-download ang {v}",
  "update_check.news.title": "Ano'ng bago sa {v}",
  "update_check.news.body": "Nasa bersyon {v} ka na. Narito ang nagbago.",
- "update_check.news.done": "Sige"
+ "update_check.news.done": "Sige",
+ "update_check.up.idle.body": "Tingnan kung may mas bagong bersyon. Nagtatanong ang check sa GitHub ng pinakabagong release at walang ipinapadalang anuman tungkol sa iyo, sa system mo o sa proyekto mo."
 }

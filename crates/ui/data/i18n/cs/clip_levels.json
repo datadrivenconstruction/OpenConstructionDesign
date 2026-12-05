@@ -1,0 +1,13 @@
+{
+ "clip.why.nothing": "Nic nebylo vloženo",
+ "clip.why.no_level": "Osnovy a referenční roviny nemají podlaží: už procházejí každým podlažím",
+ "clip.why.rooms": "Zóna je seznam místností: zkopírujte její místnosti spolu s ní",
+ "clip.why.height": "Výška terénu není známa: zkopírujte ho znovu",
+ "clip.why.rebar": "Pruty žijí ve svém hostiteli: zkopírujte hostitele s nimi, nebo pruty přesuňte příkazem Jiný hostitel…",
+ "clip.why.axis": "Analytická osa následuje svůj prvek: zkopírujte prvek",
+ "clip.why.host": "Žije ve svém hostiteli: zkopírujte hostitele spolu s ním",
+ "clip.why.opening": "Na tom podlaží pro něj není stěna, deska ani strop: zkopírujte jeho hostitele spolu s ním",
+ "clip.why.view": "Anotace řezu nebo listu zůstává ve svém pohledu",
+ "clip.why.refs": "Kóta potřebuje prvky, které měří: zkopírujte je spolu s ní",
+ "clip.why.same_level": "Prvky už jsou na tomto podlaží: zvolte jiné"
+}

@@ -1,0 +1,21 @@
+{
+ "fam_params.title": "Mga parameter ng family",
+ "fam_params.types": "Mga uri",
+ "fam_params.tip_type": "Parameter ng uri: sumusunod ang bawat instance ng uring ito. Magsimula sa = para sa formula, hal. = Lapad / 2 - 50 mm",
+ "fam_params.tip_instance": "Parameter ng instance: ang instance na ito lang. Magsimula sa = para sa formula",
+ "fam_params.show_if": "Ipakita kung",
+ "fam_params.body": "Katawan",
+ "fam_params.condition": "Kondisyon",
+ "fam_params.tip_condition": "Ipinapakita ang katawan habang totoo ang kondisyon, hal. Lapad > 1200 mm; kung walang laman, laging ipinapakita",
+ "fam_params.dim": "Dimensyon sa parameter",
+ "fam_params.from": "Mula sa plane",
+ "fam_params.to": "Hanggang plane",
+ "fam_params.name": "Parameter",
+ "fam_params.tip_name": "Pangalan ng bagong parameter ng haba; nagsisimula ito sa nasukat na distansya, kaya walang gumagalaw",
+ "fam_params.instance": "Parameter ng instance",
+ "fam_params.make": "Gumawa ng parameter",
+ "fam_params.type": "Uri",
+ "fam_params.copy": "Kopyahin ang talahanayan",
+ "fam_params.paste_hint": "I-paste ang mga cell mula sa spreadsheet: unang hilera ang mga pangalan ng parameter, unang hanay ang mga pangalan ng uri",
+ "fam_params.paste": "I-apply ang na-paste na talahanayan"
+}

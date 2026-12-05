@@ -65,5 +65,8 @@
  "dwg_add.st.arc_bad": "Üç nokta aynı doğru üzerinde veya tekrarlı: bunlardan geçen yay yok",
  "dwg_add.st.text_added": "{layer} katmanına metin eklendi",
  "dwg_add.st.circle_added": "{layer} katmanına daire eklendi",
- "dwg_add.st.arc_added": "{layer} katmanına yay eklendi"
+ "dwg_add.st.arc_added": "{layer} katmanına yay eklendi",
+ "dwg_add.length": "Uzunluk, m",
+ "dwg_add.length_hint": "tıkla",
+ "dwg_add.length_tip": "Yazılan uzunluk: her tık yönü belirler ve sonraki nokta sonuncudan tam bu kadar uzakta olur. Boşsa nokta tıkladığınız yerdedir"
 }

@@ -23,5 +23,10 @@
  "ai.receipt.promote_failed": "Familien kunne ikke gjøres arbeidsbar",
  "cmd.ai.receipt_undo": "Angre siste AI-plan",
  "ai.receipt.play": "Spill av bygging",
- "ai.receipt.play.tip": "Se hvordan denne endringen bygges, kameraet følger med"
+ "ai.receipt.play.tip": "Se hvordan denne endringen bygges, kameraet følger med",
+ "ai.receipt.keep_family": "Ny familie: {name}",
+ "ai.receipt.keep": "Behold i biblioteket mitt",
+ "ai.receipt.keep.tip": "Lagre denne familien i bibliotekmappen din, slik at neste prosjekt bare setter tallene",
+ "ai.receipt.kept": "Familien ligger i biblioteket ditt",
+ "ai.receipt.keep_failed": "Familien ble ikke beholdt: {why}"
 }

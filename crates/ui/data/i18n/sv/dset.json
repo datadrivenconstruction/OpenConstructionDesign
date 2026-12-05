@@ -87,5 +87,7 @@
  "dset.finish.concrete_sealed": "Försluten betong",
  "dset.finish.tile_frost": "Frostbeständigt kakel",
  "dset.finish.plaster": "Puts",
- "dset.finish.laminate": "Laminat"
+ "dset.finish.laminate": "Laminat",
+ "dset.warn.country_scale": "Vissa vyer ritas grövre än {scale}, den grövsta skala som projektets land vanligen godtar: välj ett större papper eller dela upp byggnaden",
+ "dset.area.decimal": "."
 }

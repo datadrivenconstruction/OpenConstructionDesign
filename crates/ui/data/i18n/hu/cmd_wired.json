@@ -205,5 +205,8 @@
  "whereis.ann.region": "kitöltés, kitöltött terület, kitöltés, mintázat",
  "whereis.ann.detail_line": "vonal, polivonal, rajzvonal, 2D-s vonal",
  "whereis.ann.spot_elev": "szintjelölés, magasságjelölés, pontszint, homlokzati jelölés",
- "whereis.app.history": "visszavonási előzmények, napló, előzménylista"
+ "whereis.app.history": "visszavonási előzmények, napló, előzménylista",
+ "cls.scope.types": "A kijelölés típusai",
+ "cls.err.scope_kind": "Ez a rendszer a másik fajta kódokat tartalmazza (elemek vagy típusok). Válasszon másik rendszernevet.",
+ "warn.gone": "Ez az elem már nincs a modellben."
 }

@@ -87,5 +87,7 @@
  "dset.finish.concrete_sealed": "Beton uszczelniony",
  "dset.finish.tile_frost": "Płytki mrozoodporne",
  "dset.finish.plaster": "Tynk",
- "dset.finish.laminate": "Laminat"
+ "dset.finish.laminate": "Laminat",
+ "dset.warn.country_scale": "Niektóre widoki są narysowane w skali grubszej niż {scale}, najgrubszej, jaką kraj projektu zwykle akceptuje: wybierz większy papier lub podziel budynek",
+ "dset.area.decimal": "."
 }

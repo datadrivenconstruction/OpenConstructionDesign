@@ -2,5 +2,7 @@
  "api.cmd.family_read": "Læs definitionsteksten for en projektfamilie",
  "api.cmd.family_validate": "Kontrollér en familiedefinitionstekst",
  "api.cmd.family_reference": "Læs referencen til familiedefinitionstekst",
- "api.cmd.family_draft": "Tilbyd en familiedefinition som kladde i familieeditoren"
+ "api.cmd.family_draft": "Tilbyd en familiedefinition som kladde i familieeditoren",
+ "api.cmd.family_find": "Slå en kendt familie op",
+ "ai.fam_find.exact": "{name} er en kendt familie: kun dens tal blev angivet, ingen model blev spurgt."
 }

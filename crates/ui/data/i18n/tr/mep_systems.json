@@ -17,5 +17,9 @@
  "mep.err.follow_blocked": "Bağlı bir hat bu değişikliği izleyemez: yeni yerde bacağı için yer yok. Cihazı daha az taşıyın ya da önce hattın bağlantısını kesin.",
  "mep.err.follow_slope": "Bağlı bir hattın eğimi yeni yerde korunamaz: sistemin en küçük eğiminin altına düşer. Cihazı yükseklikte daha az taşıyın ya da önce hattın bağlantısını kesin.",
  "mep.err.follow_port_lost": "Düzenlemeden sonra bu hattın oturduğu bağlantı noktası artık yok. Önce hattı uzaklaştırın ya da cihaz tipini koruyun.",
- "mep.err.follow_device": "Bu hat bir cihaz bağlantı noktasında bitiyor ve oradan ayrılamaz. Bunun yerine cihazı taşıyın ya da önce hattın bağlantısını kesin."
+ "mep.err.follow_device": "Bu hat bir cihaz bağlantı noktasında bitiyor ve oradan ayrılamaz. Bunun yerine cihazı taşıyın ya da önce hattın bağlantısını kesin.",
+ "mep.row.length": "Uzunluk",
+ "mep.row.angle": "Uç kolun yönü",
+ "mep.err.angle_bad": "Yön geçerli bir açı değil.",
+ "mep.err.angle_vertical": "Bu hattın uç kolu düşey, bu yüzden planda yönü yok. Bunun yerine ucu tutamacıyla yana taşıyın."
 }

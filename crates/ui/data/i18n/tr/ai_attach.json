@@ -40,5 +40,15 @@
  "api.cmd.attachments_read": "Eklenen bir dosyanın sayfa aralığını, tablo satırlarını veya görselini oku",
  "api.cmd.underlay_trace": "Eklenen bir çizimden çizilen taslak duvarlar",
  "ai.tool.plan_from_image": "Plan görselden okunuyor",
- "api.cmd.plan_from_image": "Ekli plan görselinden veya PDF sayfasından okunan duvar, kapı, pencere ve oda taslağı"
+ "api.cmd.plan_from_image": "Ekli plan görselinden veya PDF sayfasından okunan duvar, kapı, pencere ve oda taslağı",
+ "ai.att.plan": "Kat planı olarak oku",
+ "ai.att.plan_tip": "Bu dosyayı kat planı olarak oku: duvarlar, kapılar, pencereler ve odalar, Uygula'dan önce kontrol edeceğiniz bir taslak olarak gelir. Çizim bu bilgisayarda okunur; resim tek bir istekle modele gönderilir",
+ "ai.att.plan_ask": "{name} kat planını oku",
+ "ai.att.plan_done": "Plandan okundu: {walls} duvar, {doors} kapı, {windows} pencere, {rooms} oda. Taslağa bakın, sonra Uygula'ya basın.",
+ "ai.att.plan_check": "Lütfen kontrol edin:",
+ "ai.att.plan_failed": "Plan okunamadı: {why}",
+ "ai.att.plan_blind": "Seçilen model resimleri göremiyor. Ayarlardan başka bir model seçin.",
+ "ai.att.plan_web": "Resmi plan olarak okuma tarayıcıda kullanılamaz",
+ "ai.att.plan_cut": "Yanıt yarıda kesildi",
+ "ai.att.plan_bad": "Resim açılamadı"
 }

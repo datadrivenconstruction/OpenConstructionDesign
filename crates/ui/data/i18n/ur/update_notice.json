@@ -1,0 +1,18 @@
+{
+ "update_check.card.title": "ورژن {v} دستیاب ہے",
+ "update_check.card.nolines": "نیا کیا ہے دیکھنے کے لیے ریلیز کا صفحہ کھولیں۔",
+ "update_check.card.download": "ڈاؤن لوڈ",
+ "update_check.card.download.name": "ورژن {v} ڈاؤن لوڈ کریں",
+ "update_check.card.download.tip": "ریلیز کا صفحہ آپ کے براؤزر میں کھولتا ہے۔ یہ ایڈیٹر کچھ ڈاؤن لوڈ یا انسٹال نہیں کرتا۔",
+ "update_check.card.hide": "چھپائیں",
+ "update_check.card.hide.name": "ورژن {v} کا نوٹس چھپائیں",
+ "update_check.card.hide.tip": "نیا ورژن آنے تک یہ نوٹس چھپاتا ہے۔ آپ ترتیبات میں اپڈیٹ کی جانچ بند کر سکتے ہیں۔",
+ "update_check.ask.title": "نئے ورژن کی جانچ کریں؟",
+ "update_check.ask.body": "ہر آغاز پر ایڈیٹر GitHub سے پوچھتا ہے، دن میں زیادہ سے زیادہ ایک بار، کہ کوئی نئی ریلیز ہے یا نہیں۔ درخواست میں کوئی ورژن، سسٹم یا پروجیکٹ ڈیٹا نہیں ہوتا۔ جب تک آپ ہاں نہ کہیں کچھ نہیں بھیجا جاتا۔ آپ اسے کسی بھی وقت ترتیبات میں بدل سکتے ہیں۔",
+ "update_check.ask.yes": "ہاں، ہر آغاز پر جانچیں",
+ "update_check.ask.yes.tip": "ایڈیٹر شروع ہونے پر GitHub سے تازہ ترین ریلیز پوچھتا ہے (دن میں زیادہ سے زیادہ ایک بار)۔",
+ "update_check.ask.no": "نہیں، کبھی نہیں",
+ "update_check.ask.no.tip": "کبھی نہیں جڑتا۔ ابھی جانچیں ترتیبات میں دستیاب رہتا ہے۔",
+ "update_check.ask.yes.short": "ہاں",
+ "update_check.ask.no.short": "نہیں"
+}

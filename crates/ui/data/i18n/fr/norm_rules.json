@@ -410,5 +410,9 @@
  "norm_rule.za.riser": "Hauteur de marche d'escalier commun au plus 0,2 m",
  "norm_rule.za.step": "Pas de formule de Blondel : la hauteur de marche et le giron sont limités séparément.",
  "norm_rule.za.sw": "Largeur de volée d'escalier commun au moins 1,0 m",
- "norm_rule.za.tread": "Giron d'escalier commun au moins 0,25 m"
+ "norm_rule.za.tread": "Giron d'escalier commun au moins 0,25 m",
+ "norm_rule.ca.stair.riser_min": "Contremarche d’escalier d’au moins 125 mm",
+ "norm_rule.us.door.height": "Hauteur libre de porte d’au moins 80 in (2,032 m)",
+ "norm_rule.us.stair.headroom": "Échappée d’escalier d’au moins 80 in (2,032 m)",
+ "norm_rule.us.stair.riser_min": "Contremarche d’escalier d’au moins 4 in (0,102 m)"
 }

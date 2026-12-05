@@ -1,0 +1,13 @@
+{
+ "cmd.mod.family_edit": "Гэр бүлийг (family) байранд нь засах",
+ "cmd.mod.family_finish": "Гэр бүлийн (family) засварыг дуусгах",
+ "cmd.mod.family_cancel": "Гэр бүлийн (family) засварыг цуцлах",
+ "fam_inplace.already": "Гэр бүлийг (family) аль хэдийн засаж байна: эхлээд дуусгах эсвэл цуцлах хэрэгтэй",
+ "fam_inplace.one_instance": "Гэр бүлийн (family) нэг тохиолдлыг сонгоно уу",
+ "fam_inplace.edit_hint": "Хэсгүүдийг дурын хэрэгслээр засаад дуусгана уу: тохиолдол бүр шинэчлэгдэнэ",
+ "fam_inplace.not_editing": "Ямар ч гэр бүл (family) засагдахгүй байна",
+ "fam_inplace.updated": "Гэр бүл (family) тохиолдол бүрт шинэчлэгдлээ",
+ "fam_inplace.cancelled": "Гэр бүлийн (family) засвар цуцлагдлаа",
+ "fam_inplace.bar_title": "Гэр бүлийг (family) байранд нь засаж байна",
+ "fam_inplace.advanced": "Нарийвчилсан редактор"
+}

@@ -12,5 +12,6 @@
  "apply_verify.kind.created": "създадено",
  "apply_verify.kind.changed": "променено",
  "apply_verify.kind.deleted": "изтрито",
- "apply_verify.card.type_row": "Тип {type} · {n} елемента приемат промяната"
+ "apply_verify.card.type_row": "Тип {type} · {n} елемента приемат промяната",
+ "apply_verify.diff.beyond": "Промяна след първите {n} реда на чернова се различава от приложеното."
 }

@@ -37,5 +37,6 @@
  "cmd.ai.limits.normal": "AI: karaniwang limitasyon",
  "cmd.ai.limits.normal.desc": "Bumalik sa karaniwang mga limitasyon ng turn.",
  "cmd.ai.consent.grant": "AI: payagan ang pagpapadala sa koneksyon",
- "cmd.ai.consent.grant.desc": "Maaaring magpadala ang proyektong ito ng data sa aktibong koneksyon nang hindi nagtatanong."
+ "cmd.ai.consent.grant.desc": "Maaaring magpadala ang proyektong ito ng data sa aktibong koneksyon nang hindi nagtatanong.",
+ "ai.limit.name_repeat": "paulit-ulit na tinanggihang tawag"
 }

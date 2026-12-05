@@ -28,5 +28,6 @@
  "open_summary.cat.railing": "रेलिंग",
  "open_summary.cat.ramp": "रैंप",
  "open_summary.cat.mep_run": "पाइप, डक्ट और केबल",
- "open_summary.cat.comp": "कंपोनेंट"
+ "open_summary.cat.comp": "कंपोनेंट",
+ "open_summary.sec.approx": "अनुमानित: {n}"
 }

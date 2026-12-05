@@ -1,5 +1,9 @@
 {
  "help_nav.help.back_tip": "Natrag",
  "help_nav.help.unknown_cmd": "Ova naredba nije dostupna u ovoj verziji",
- "help_nav.help.search_label": "Pretraži teme pomoći"
+ "help_nav.help.search_label": "Pretraži teme pomoći",
+ "help_nav.help.guide": "Korisnički priručnik",
+ "help_nav.help.ask": "Postavi pitanje",
+ "help_nav.help.bug": "Prijavi problem",
+ "help_nav.help.english_only": "Teme pomoći su na engleskom; još nisu prevedene."
 }

@@ -87,5 +87,7 @@
  "dset.finish.concrete_sealed": "سیل شدہ کنکریٹ",
  "dset.finish.tile_frost": "پالا مزاحم ٹائل",
  "dset.finish.plaster": "پلاستر",
- "dset.finish.laminate": "لیمینیٹ"
+ "dset.finish.laminate": "لیمینیٹ",
+ "dset.warn.country_scale": "کچھ مناظر {scale} سے موٹے اسکیل پر بنے ہیں، جو پروجیکٹ کا ملک عموماً قبول کرنے والا موٹا ترین اسکیل ہے: بڑا کاغذ چنیں یا عمارت کو تقسیم کریں",
+ "dset.area.decimal": "."
 }

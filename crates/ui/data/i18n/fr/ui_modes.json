@@ -13,5 +13,6 @@
  "rail.document": "Documenter",
  "rail.analyse": "Analyser",
  "rail.pin": "Garder ouvert",
- "onb.sum.mode": "Interface"
+ "onb.sum.mode": "Interface",
+ "onb.updates": "Rechercher les nouvelles versions ?"
 }

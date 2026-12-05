@@ -40,5 +40,15 @@
  "api.cmd.attachments_read": "첨부 파일의 페이지 범위, 표 행 또는 그림 읽기",
  "api.cmd.underlay_trace": "첨부 도면에서 추적한 초안 벽",
  "ai.tool.plan_from_image": "이미지에서 도면 읽는 중",
- "api.cmd.plan_from_image": "첨부한 도면 이미지 또는 PDF 페이지에서 읽은 벽, 문, 창, 실의 초안 작성"
+ "api.cmd.plan_from_image": "첨부한 도면 이미지 또는 PDF 페이지에서 읽은 벽, 문, 창, 실의 초안 작성",
+ "ai.att.plan": "평면도로 읽기",
+ "ai.att.plan_tip": "이 파일을 평면도로 읽습니다. 벽, 문, 창, 실이 초안으로 나오며 적용 전에 확인할 수 있습니다. 도면은 이 컴퓨터에서 읽고, 그림은 한 번의 요청으로 모델에 전송됩니다",
+ "ai.att.plan_ask": "평면도 {name} 읽기",
+ "ai.att.plan_done": "평면도에서 읽음: 벽 {walls}개, 문 {doors}개, 창 {windows}개, 실 {rooms}개. 초안을 확인한 뒤 적용을 누르세요.",
+ "ai.att.plan_check": "확인해 주세요:",
+ "ai.att.plan_failed": "평면도를 읽지 못했습니다: {why}",
+ "ai.att.plan_blind": "선택한 모델은 그림을 볼 수 없습니다. 설정에서 다른 모델을 선택하세요.",
+ "ai.att.plan_web": "그림을 평면도로 읽는 기능은 브라우저에서 사용할 수 없습니다",
+ "ai.att.plan_cut": "답변이 잘렸습니다",
+ "ai.att.plan_bad": "그림을 열 수 없습니다"
 }

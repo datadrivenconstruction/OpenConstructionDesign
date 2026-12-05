@@ -38,5 +38,6 @@
  "update_check.up.download": "Download {v}",
  "update_check.news.title": "Nyt i {v}",
  "update_check.news.body": "Du er nu på version {v}. Her er, hvad der er ændret.",
- "update_check.news.done": "Forstået"
+ "update_check.news.done": "Forstået",
+ "update_check.up.idle.body": "Se, om en nyere version er tilgængelig. Et tjek spørger GitHub om den nyeste udgivelse og sender intet om dig, dit system eller dit projekt."
 }

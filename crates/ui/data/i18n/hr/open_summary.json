@@ -28,5 +28,6 @@
  "open_summary.cat.railing": "Ograde",
  "open_summary.cat.ramp": "Rampe",
  "open_summary.cat.mep_run": "Cijevi, kanali i kabeli",
- "open_summary.cat.comp": "Elementi"
+ "open_summary.cat.comp": "Elementi",
+ "open_summary.sec.approx": "Aproksimirano: {n}"
 }

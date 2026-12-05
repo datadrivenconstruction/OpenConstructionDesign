@@ -144,5 +144,6 @@
  "quick.tips.prev": "上一条",
  "quick.tips.next": "下一条",
  "quick.tips.finish": "完成",
- "quick.tips.never": "不再显示"
+ "quick.tips.never": "不再显示",
+ "quick.hud.all": "所选内容的全部命令"
 }

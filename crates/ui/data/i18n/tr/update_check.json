@@ -15,5 +15,6 @@
  "update_check.unfit": "Bu sürüm ({v}), önerilen en düşük sürüm {f} değerinden eski. Güncellemeniz önerilir.",
  "update_check.close": "Kapat",
  "update_check.open_failed": "Sürüm sayfası açılamadı.",
- "update_check.toast.unfit": "Bu sürüm ({v}), önerilen en düşük sürüm {f} değerinden eski."
+ "update_check.toast.unfit": "Bu sürüm ({v}), önerilen en düşük sürüm {f} değerinden eski.",
+ "update_check.desc": "GitHub'dan bu projenin son sürümünü ister, günde en çok bir kez. Sürüm, sistem veya proje verisi göndermez. Hiçbir şey indirmez veya kurmaz."
 }

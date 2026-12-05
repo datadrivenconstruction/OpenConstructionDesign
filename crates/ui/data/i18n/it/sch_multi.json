@@ -48,5 +48,7 @@
  "schm.gone": "l'elemento o la colonna non esiste più",
  "schm.filter_after_agg": "Un filtro su una colonna calcolata nasconde le righe dopo che le funzioni di gruppo sono state sommate; le righe vengono comunque conteggiate.",
  "schm.dup_header": "Due colonne hanno la stessa intestazione \"{h}\"; un'importazione XLSX non può distinguerle e le salta entrambe.",
- "schm.ambiguous_header": "L'intestazione del foglio \"{h}\" è usata da più colonne: non letta"
+ "schm.ambiguous_header": "L'intestazione del foglio \"{h}\" è usata da più colonne: non letta",
+ "schm.refused": "{cat} #{id}, {col}: {why}",
+ "schm.ui.change": "{cat} #{id}, {col}: {before} -> {after}"
 }

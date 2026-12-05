@@ -42,5 +42,10 @@
  "origin.rebuilt": "レシピを再実行すると再構築されます。そのまま残すには手動で編集してください",
  "origin.ai_values": "AIが入力した値: {n}、未確認: {open}",
  "value_source.precise": "AIファミリ: すべての寸法に出典を付ける",
- "value_source.precise_hint": "アシスタントは各寸法の出典を示す必要があります。出典のないファミリは受け付けません。"
+ "value_source.precise_hint": "アシスタントは各寸法の出典を示す必要があります。出典のないファミリは受け付けません。",
+ "value_source.badge": "出典",
+ "value_source.tip.title": "値の出典",
+ "value_source.tip.page": "{n} ページ",
+ "value_source.tip.conf": "信頼度 {p}%",
+ "value_source.tip.att": "添付ドキュメント #{id}"
 }

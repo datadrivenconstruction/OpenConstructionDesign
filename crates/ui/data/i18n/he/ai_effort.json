@@ -1,0 +1,8 @@
+{
+ "ai_effort.depth": "עומק חשיבה",
+ "ai_effort.depth_tip": "כמה זמן המודל חושב לפני שהוא עונה. חשיבה עמוקה יותר איטית ויקרה יותר. אם השירות לא תומך בכך, ההגדרה לא משפיעה.",
+ "ai_effort.depth.auto": "אוטומטי",
+ "ai_effort.depth.low": "נמוך",
+ "ai_effort.depth.medium": "בינוני",
+ "ai_effort.depth.high": "גבוה"
+}

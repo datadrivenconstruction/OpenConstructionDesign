@@ -1,0 +1,59 @@
+{
+ "ai.status.working": "AI کام کر رہا ہے · {secs} سیکنڈ",
+ "ai.status.working_step": "AI کام کر رہا ہے · مرحلہ {k} از {n} · {secs} سیکنڈ",
+ "ai.status.waiting": "آپ کا انتظار",
+ "ai.status.draft": "مسودہ",
+ "ai.status.saved": "محفوظ",
+ "ai.status.unsaved": "محفوظ نہیں",
+ "ai.status.background": "پس منظر: {name}",
+ "ai.status.background_pct": "پس منظر: {name} · {pct}%",
+ "ai.status.problems": {
+  "one": "# مسئلہ",
+  "other": "# مسائل"
+ },
+ "ai.status.key_rejected": "کلید قبول نہیں ہوئی",
+ "ai.status.connected": "جڑا ہوا · {where}",
+ "ai.status.limit": "حد: درخواست کا {pct}%",
+ "ai.status.offline": "کنکشن نہیں · {secs} سیکنڈ میں دوبارہ کوشش",
+ "ai.status.ai_made": {
+  "one": "# قدر AI نے طے کی",
+  "other": "# قدریں AI نے طے کیں"
+ },
+ "ai.status.unverified": {
+  "one": "# AI قدر نہیں جانچی گئی",
+  "other": "# AI قدریں نہیں جانچی گئیں"
+ },
+ "ai.status.erp": {
+  "one": "ERP کے لیے # کمی",
+  "other": "ERP کے لیے # کمیاں"
+ },
+ "ai.status.tip.working": "AI جواب دے رہا ہے یا کوئی مرحلہ چلا رہا ہے۔ روکیں سے مرحلہ ختم ہوتا ہے؛ کچھ لاگو نہیں ہوتا۔",
+ "ai.status.tip.waiting": "AI نے سوال پوچھا ہے۔ جاری رکھنے کے لیے جواب دیں۔",
+ "ai.status.tip.draft": "پلان دکھایا گیا ہے مگر لکھا نہیں گیا۔ ماڈل صرف لاگو کریں دبانے پر بدلتا ہے۔",
+ "ai.status.tip.saved": "پروجیکٹ ڈسک پر لکھ دیا گیا ہے۔",
+ "ai.status.tip.unsaved": "آخری محفوظ کرنے کے بعد تبدیلیاں ہیں۔",
+ "ai.status.tip.background": "ایک پس منظر کا کام چل رہا ہے: حساب، ایکسپورٹ یا اپ لوڈ۔",
+ "ai.status.tip.problems": "ماڈل میں انتباہات یا خرابیاں ہیں۔ انہیں دیکھنے کے لیے انتباہات کا پینل کھولیں۔",
+ "ai.status.tip.key_rejected": "سروس نے کلید قبول نہیں کی۔ کلید کی ترتیبات کھول کر جانچیں۔",
+ "ai.status.tip.connected": "کنکشن تیار ہے اور AI سے پوچھا جا سکتا ہے۔",
+ "ai.status.tip.limit": "اگلا پیغام ماڈل کی پڑھنے کی گنجائش کا بڑا حصہ لیتا ہے۔ اسے مختصر کریں۔",
+ "ai.status.tip.offline": "نیٹ ورک نہیں ہے۔ AI درخواست خود دوبارہ بھیجے گا۔",
+ "ai.status.tip.ai_made": "یہ پیرامیٹر قدریں AI نے طے کیں۔",
+ "ai.status.tip.unverified": "ان AI قدروں کو ابھی کسی نے نہیں جانچا۔ ERP ایکسپورٹ سے پہلے جانچ لیں۔",
+ "ai.status.tip.erp": "ERP پیکیج ان کمیوں پر رک جاتا ہے۔ انہیں بھریں یا AI سے کہیں۔",
+ "ai.status.sev.go": "چل رہا ہے",
+ "ai.status.sev.attention": "توجہ درکار",
+ "ai.status.sev.stop": "رک گیا",
+ "ai.status.title_working_step": "AI · مرحلہ {k} از {n}",
+ "ai.status.title_working": "AI کام کر رہا ہے",
+ "ai.status.title_waiting": "AI آپ کا منتظر ہے",
+ "ai.status.auth_hint": "سروس نے کلید قبول نہیں کی۔ کلید کی ترتیبات کھولیں یا دوبارہ کوشش کریں۔",
+ "ai.status.key_settings": "کلید کی ترتیبات کھولیں",
+ "ai.status.undo_tip": "واپس: {what} · {keys}",
+ "ai.status.undo_what": {
+  "one": "# تبدیلی",
+  "other": "# تبدیلیاں"
+ },
+ "plan.hint.describe": "پروجیکٹ بیان کریں",
+ "plan.hint.describe.tip": "AI کھولیں اور بتائیں کیا بنانا ہے"
+}

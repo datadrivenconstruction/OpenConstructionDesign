@@ -1,0 +1,8 @@
+{
+ "ai_effort.depth": "Adâncimea gândirii",
+ "ai_effort.depth_tip": "Cât timp gândește modelul înainte de a răspunde. O gândire mai profundă este mai lentă și costă mai mult. Dacă serviciul nu o acceptă, setarea nu are efect.",
+ "ai_effort.depth.auto": "Auto",
+ "ai_effort.depth.low": "Mică",
+ "ai_effort.depth.medium": "Medie",
+ "ai_effort.depth.high": "Mare"
+}

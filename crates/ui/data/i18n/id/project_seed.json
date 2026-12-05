@@ -2,5 +2,6 @@
  "project_seed.seed_level": "Tingkat 1",
  "project_seed.seed_wall_partition": "Partisi 100",
  "project_seed.seed_wall_masonry": "Pasangan bata 200",
- "project_seed.seed_wall_exterior": "Eksterior 380"
+ "project_seed.seed_wall_exterior": "Eksterior 380",
+ "project_seed.seed_slab": "Pelat 200"
 }

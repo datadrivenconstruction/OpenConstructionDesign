@@ -205,5 +205,8 @@
  "whereis.ann.region": "hatch, area terisi, isian, isian pola",
  "whereis.ann.detail_line": "garis, polyline, garis gambar, garis 2d",
  "whereis.ann.spot_elev": "tanda level, tanda tinggi, spot level, tanda elevasi",
- "whereis.app.history": "riwayat undo, jurnal, daftar riwayat"
+ "whereis.app.history": "riwayat undo, jurnal, daftar riwayat",
+ "cls.scope.types": "Tipe dari pilihan",
+ "cls.err.scope_kind": "Sistem ini berisi kode jenis lain (elemen atau tipe). Pilih nama sistem lain.",
+ "warn.gone": "Elemen ini sudah tidak ada di model."
 }

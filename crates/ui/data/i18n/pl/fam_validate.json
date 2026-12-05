@@ -22,5 +22,15 @@
  "fam.val.budget": "Definicja przekracza limit rozmiaru",
  "fam.val.budget.hint": "Podziel ją na mniejsze rodziny lub zmniejsz liczebności.",
  "fam.val.eval_timeout": "Sprawdzanie trwało zbyt długo",
- "fam.val.eval_timeout.hint": "Uprość definicję."
+ "fam.val.eval_timeout.hint": "Uprość definicję.",
+ "fam.val.missing_meta": "Rodzinie brakuje danych standardowych",
+ "fam.val.missing_meta.hint": "Dodaj version, uid, kind, Description, Manufacturer, CostUnit i kod klasyfikacji.",
+ "fam.val.no_symbol": "Rodzina nie ma symbolu rzutu",
+ "fam.val.no_symbol.hint": "Dodaj symbol: rzut pokazuje symbol, nie przeciętą bryłę.",
+ "fam.val.mep_no_connector": "Rodzina instalacyjna nie ma łącznika",
+ "fam.val.mep_no_connector.hint": "Dodaj łącznik, aby rodzina łączyła się z siecią rur, kanałów lub kabli.",
+ "fam.val.literal_material": "Bryła ma materiał na stałe",
+ "fam.val.literal_material.hint": "Nadaj bryle parametr materiału, aby można było zmieniać wykończenie.",
+ "fam.val.small_body_coarse": "Mała bryła jest pokazana na zgrubnym poziomie",
+ "fam.val.small_body_coarse.hint": "Pokazuj małe bryły tylko na dokładniejszych poziomach szczegółowości."
 }

@@ -21,5 +21,18 @@
  "api.cmd.generate_block": "Suunnittele rakennuskortteli tonteille yhteisillä tonttisäännöillä",
  "api.cmd.measure_save": "Tallenna mittaus näkymään",
  "api.cmd.edit_mass": "Lisää massaan historiavaihe: työntö, vetokulma, kuori, pyöristys, viiste, siirros tai jako",
- "api.cmd.mass_to_family": "Luo komponenttiperhe massan aikajanasta"
+ "api.cmd.mass_to_family": "Luo komponenttiperhe massan aikajanasta",
+ "api.cmd.trim_lines": "Leikkaa kaksi viivaa kulmaan",
+ "api.cmd.extend_line": "Jatka viiva rajaan asti",
+ "api.cmd.align_line": "Kohdista viiva toiseen viivaan",
+ "api.cmd.set_value_source": "Tallenna arvon alkuperä",
+ "api.cmd.author_scene": "Rakenna kuvattu kokonaisuus kerroksista, huoneista, aukoista, lattioista, katoista ja rakenteesta yhdellä kertaa",
+ "api.cmd.create_room": "Luo huone seinineen, lattioineen, ovineen ja ikkunoineen yhdellä kertaa",
+ "api.cmd.make_family": "Tee komponenttiperhe kohteesta; kohteesta tulee yksi esiintymä",
+ "api.cmd.elem_describe": "Luettele elementin kaikki parametrit lajin, yksikön ja arvon kanssa",
+ "api.cmd.elem_set": "Aseta yhden elementin yksi parametri",
+ "api.cmd.elem_set_type": "Anna elementille toinen tyyppi tai kopio sen tyypistä",
+ "api.cmd.mate_connectors": "Liitä kaksi komponenttia liittimistään siirtäen toista",
+ "api.cmd.suggest_connections": "Tyypitetyt liitokset minkä tahansa materiaalin osille, perheineen ja perusteluineen",
+ "api.cmd.check_connections": "Liitosten välien, reunojen ja törmäysten havainnot korjausvihjeineen"
 }

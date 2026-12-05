@@ -24,5 +24,15 @@
  "api.cmd.generate_block": "Planificar una manzana de edificios en parcelas con reglas de emplazamiento compartidas",
  "api.cmd.measure_save": "Guardar una medición en una vista",
  "api.cmd.edit_mass": "Añade un paso de historial a una masa: extrusión, desmoldeo, envolvente, empalme, chaflán, desfase o división",
- "api.cmd.mass_to_family": "Crear una familia de componentes a partir de la cronología de una masa"
+ "api.cmd.mass_to_family": "Crear una familia de componentes a partir de la cronología de una masa",
+ "api.cmd.set_value_source": "Registrar de dónde procede un valor",
+ "api.cmd.author_scene": "Crear en un solo paso una escena descrita con niveles, estancias, huecos, suelos, cubiertas y estructura",
+ "api.cmd.create_room": "Crear en un solo paso una estancia con sus muros, suelo, puertas y ventanas",
+ "api.cmd.make_family": "Crear una familia de componentes a partir del objetivo; el objetivo pasa a ser una instancia",
+ "api.cmd.elem_describe": "Listar todos los parámetros de un elemento con tipo, unidad y valor",
+ "api.cmd.elem_set": "Establecer un parámetro de un elemento",
+ "api.cmd.elem_set_type": "Dar a un elemento otro tipo o una copia de su tipo",
+ "api.cmd.mate_connectors": "Unir dos componentes por sus conectores, moviendo el segundo",
+ "api.cmd.suggest_connections": "Uniones tipificadas para miembros de cualquier material, con la familia y el motivo",
+ "api.cmd.check_connections": "Hallazgos de separación, bordes y colisiones de las uniones, con pistas de corrección"
 }

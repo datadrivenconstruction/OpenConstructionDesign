@@ -410,5 +410,9 @@
  "norm_rule.za.riser": "Stootbordhoogte gemeenschappelijke trap maximaal 0,2 m",
  "norm_rule.za.step": "Geen stapformule: stootbord en trede worden apart begrensd.",
  "norm_rule.za.sw": "Breedte gemeenschappelijke trap minimaal 1,0 m",
- "norm_rule.za.tread": "Treddiepte gemeenschappelijke trap minimaal 0,25 m"
+ "norm_rule.za.tread": "Treddiepte gemeenschappelijke trap minimaal 0,25 m",
+ "norm_rule.ca.stair.riser_min": "Optrede van trap minstens 125 mm",
+ "norm_rule.us.door.height": "Vrije deurhoogte minstens 80 in (2,032 m)",
+ "norm_rule.us.stair.headroom": "Hoofdruimte van trap minstens 80 in (2,032 m)",
+ "norm_rule.us.stair.riser_min": "Optrede van trap minstens 4 in (0,102 m)"
 }

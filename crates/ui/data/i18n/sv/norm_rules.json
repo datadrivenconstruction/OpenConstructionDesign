@@ -410,5 +410,9 @@
  "norm_rule.za.riser": "Stighöjd i allmän trappa högst 0,2 m",
  "norm_rule.za.step": "Ingen stegformel: stighöjd och stegdjup begränsas var för sig.",
  "norm_rule.za.sw": "Trapplöpets bredd i allmän trappa minst 1,0 m",
- "norm_rule.za.tread": "Stegdjup i allmän trappa minst 0,25 m"
+ "norm_rule.za.tread": "Stegdjup i allmän trappa minst 0,25 m",
+ "norm_rule.ca.stair.riser_min": "Trappstigning minst 125 mm",
+ "norm_rule.us.door.height": "Dörrens fria höjd minst 80 tum (2,032 m)",
+ "norm_rule.us.stair.headroom": "Fri höjd i trappa minst 80 tum (2,032 m)",
+ "norm_rule.us.stair.riser_min": "Trappstigning minst 4 tum (0,102 m)"
 }

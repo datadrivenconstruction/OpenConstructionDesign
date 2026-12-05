@@ -23,5 +23,10 @@
  "ai.receipt.promote_failed": "Famili tidak dapat dijadikan kerja",
  "cmd.ai.receipt_undo": "Urungkan rencana AI terakhir",
  "ai.receipt.play": "Putar pembangunan",
- "ai.receipt.play.tip": "Lihat penerapan ini dibangun, kamera mengikuti"
+ "ai.receipt.play.tip": "Lihat penerapan ini dibangun, kamera mengikuti",
+ "ai.receipt.keep_family": "Family baru: {name}",
+ "ai.receipt.keep": "Simpan di pustaka saya",
+ "ai.receipt.keep.tip": "Simpan family ini ke folder pustaka Anda, sehingga proyek berikutnya hanya perlu mengatur angkanya",
+ "ai.receipt.kept": "Family ada di pustaka Anda",
+ "ai.receipt.keep_failed": "Family tidak disimpan: {why}"
 }

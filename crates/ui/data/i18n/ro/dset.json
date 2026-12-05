@@ -87,5 +87,7 @@
  "dset.finish.concrete_sealed": "Beton sigilat",
  "dset.finish.tile_frost": "Gresie rezistentă la îngheț",
  "dset.finish.plaster": "Tencuială",
- "dset.finish.laminate": "Parchet laminat"
+ "dset.finish.laminate": "Parchet laminat",
+ "dset.warn.country_scale": "Unele vederi sunt desenate la o scară mai mică decât {scale}, cea mai mică scară pe care țara proiectului o acceptă de obicei: alege o hârtie mai mare sau împarte clădirea",
+ "dset.area.decimal": "."
 }

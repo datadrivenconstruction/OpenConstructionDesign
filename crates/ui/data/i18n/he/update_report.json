@@ -38,5 +38,6 @@
  "update_check.up.download": "הורד {v}",
  "update_check.news.title": "מה חדש ב-{v}",
  "update_check.news.body": "אתה כעת בגרסה {v}. אלה השינויים.",
- "update_check.news.done": "הבנתי"
+ "update_check.news.done": "הבנתי",
+ "update_check.up.idle.body": "בדוק אם קיימת גרסה חדשה יותר. הבדיקה שואלת את GitHub מהי הגרסה האחרונה ולא שולחת דבר עליך, על המערכת שלך או על הפרויקט שלך."
 }

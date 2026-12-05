@@ -1,0 +1,30 @@
+{
+ "ai.card.collapse": "AI yordamchini yig'ish",
+ "ai.card.expand": "AI yordamchini ochish",
+ "ai.card.pin": "Chetga mahkamlash",
+ "ai.card.unpin": "Ajratib, chizma ustida suzib turishi",
+ "ai.card.menu": "Kartaning joyi",
+ "ai.card.left": "Chapga surish",
+ "ai.card.right": "O'ngga surish",
+ "ai.card.reset": "Joy va o'lchamni tiklash",
+ "ai.card.pill": "{n} dan {k}-qadam · {name}",
+ "ai.card.pill_wait": "Model kutilmoqda",
+ "ai.card.unread": {
+  "one": "# yangi xabar",
+  "other": "# yangi xabar"
+ },
+ "ai.card.error": "Nimadir xato ketdi: nima ekanini ko'rish uchun AI yordamchini oching",
+ "ai.card.jump": "Oxirgisiga o'tish",
+ "ai.card.jump_new": {
+  "one": "# yangi",
+  "other": "# yangi"
+ },
+ "ai.card.tag": "Bu elementni ko'rinishga keltirish",
+ "ai.card.tag_many": "Yashirin elementlar: {n}. Ro'yxatni oching",
+ "ai.card.tag_row": "Element {n}",
+ "ai.card.new": "Yangi suhbat",
+ "ai.card.previous": "Oldingi suhbat",
+ "ai.card.leave": "Bu davom etayotgan javobni to'xtatadi va kutayotgan qoralamani bekor qiladi. Suhbatning o'zi saqlanadi.",
+ "ai.card.leave_yes": "Davom etish",
+ "ai.card.leave_no": "Shu yerda qolish"
+}

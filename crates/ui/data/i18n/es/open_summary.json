@@ -28,5 +28,6 @@
  "open_summary.cat.railing": "Barandillas",
  "open_summary.cat.ramp": "Rampas",
  "open_summary.cat.mep_run": "Tuberías, conductos y cables",
- "open_summary.cat.comp": "Componentes"
+ "open_summary.cat.comp": "Componentes",
+ "open_summary.sec.approx": "Aproximados: {n}"
 }

@@ -410,5 +410,9 @@
  "norm_rule.za.riser": "Yhteisportaan nousu enintään 0,2 m",
  "norm_rule.za.step": "Askelkaavaa ei ole: nousua ja etenemää rajoitetaan erikseen.",
  "norm_rule.za.sw": "Yhteisportaan juoksun leveys vähintään 1,0 m",
- "norm_rule.za.tread": "Yhteisportaan etenemä vähintään 0,25 m"
+ "norm_rule.za.tread": "Yhteisportaan etenemä vähintään 0,25 m",
+ "norm_rule.ca.stair.riser_min": "Portaan nousu vähintään 125 mm",
+ "norm_rule.us.door.height": "Oven vapaa korkeus vähintään 80 in (2,032 m)",
+ "norm_rule.us.stair.headroom": "Portaan vapaa korkeus vähintään 80 in (2,032 m)",
+ "norm_rule.us.stair.riser_min": "Portaan nousu vähintään 4 in (0,102 m)"
 }

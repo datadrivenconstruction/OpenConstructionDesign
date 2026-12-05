@@ -13,5 +13,7 @@
  "ai.issue.rule_more": "Altri {1} rilievi delle regole oltre i primi {0} non sono elencati. Esegui i controlli sul modello per vederli tutti",
  "ai.apply.running": "Applicazione del piano: {rows} righe scritte, passo {step} di {steps}",
  "ai.apply.busy": "Un'applicazione è in scrittura: attendi che finisca",
- "ai.apply.starting": "Applicazione del piano"
+ "ai.apply.starting": "Applicazione del piano",
+ "ai.issue.card_partial": "La scheda elenca le prime {0} di {1} righe modificate. Ogni modifica viene controllata e confrontata di nuovo con Applica",
+ "ai.apply.parts": "Applicate {rows} righe in {parts} parti, un solo passo di annullamento"
 }

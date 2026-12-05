@@ -346,5 +346,11 @@
  "ai.ask.start": "Cứ bắt đầu, chọn giúp tôi",
  "ai.ask.start_msg": "Cứ bắt đầu. Hãy tự chọn phần còn mở và cho tôi biết bạn đã giả định gì.",
  "ai.plan.show_build": "Xem từng bước",
- "ai.ask.best": "Đề xuất"
+ "ai.ask.best": "Đề xuất",
+ "ai.err.limit_repeat": "Mô hình AI cứ lặp lại một lệnh gọi bị từ chối nên lượt đã bị dừng. Không làm thêm gì: hãy đổi yêu cầu hoặc mô hình, hoặc sửa điều đang chặn lệnh gọi.",
+ "ai.export.path": "Tệp: {path}",
+ "ai.state.no_profile.kept": "Câu hỏi của bạn được giữ lại. Nó sẽ được gửi khi trợ lý AI kết nối.",
+ "ai.tool.check_layout": "Đang kiểm tra cửa và lối đi",
+ "ai.tool.render_sheet": "Đang kết xuất tờ bản vẽ",
+ "ai.settings.model_pick": "Chọn mô hình AI"
 }

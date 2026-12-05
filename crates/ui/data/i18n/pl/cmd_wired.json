@@ -205,5 +205,8 @@
  "whereis.ann.region": "kreskowanie, obszar wypełniony, wypełnienie, wzór wypełnienia",
  "whereis.ann.detail_line": "linia, polilinia, linia rysunkowa, linia 2D",
  "whereis.ann.spot_elev": "znacznik poziomu, znacznik wysokości, rzędna punktowa, znacznik rzędnej",
- "whereis.app.history": "historia cofania, dziennik, lista historii"
+ "whereis.app.history": "historia cofania, dziennik, lista historii",
+ "cls.scope.types": "Typy zaznaczenia",
+ "cls.err.scope_kind": "Ten system zawiera kody innego rodzaju (elementy lub typy). Wybierz inną nazwę systemu.",
+ "warn.gone": "Tego elementu nie ma już w modelu."
 }

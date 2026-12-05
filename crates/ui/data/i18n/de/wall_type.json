@@ -103,5 +103,17 @@
  "type_cat.pick": "Typ wählen",
  "type_cat.rename": "Umbenennen",
  "type_cat.replace": "Typ ersetzen",
- "type_cat.search": "Typen suchen"
+ "type_cat.search": "Typen suchen",
+ "type_cat.kind.wall": "Wände",
+ "type_cat.kind.slab": "Decken",
+ "type_cat.kind.member": "Bauteile",
+ "type_cat.kind.comp": "Familien",
+ "type_cat.kind.stair": "Treppen",
+ "type_cat.kind.railing": "Geländer",
+ "type_cat.kind.curtain": "Vorhangfassaden",
+ "type_cat.uses_n": "{n} in Verwendung",
+ "type_cat.replace_hint": "Alle {n} Instanzen von {name} erhalten den Typ unten, in einem Rückgängig-Schritt.",
+ "type_cat.renamed": "Typ umbenannt",
+ "type_cat.duplicated": "Typ dupliziert",
+ "type_cat.replaced": "Typ von {n} Instanzen ersetzt"
 }

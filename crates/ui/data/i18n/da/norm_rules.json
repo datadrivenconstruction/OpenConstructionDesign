@@ -410,5 +410,9 @@
  "norm_rule.za.riser": "Fællestrappens stigning højst 0,2 m",
  "norm_rule.za.step": "Ingen skridtformel: stigning og grund begrænses hver for sig.",
  "norm_rule.za.sw": "Fællestrappens løbsbredde mindst 1,0 m",
- "norm_rule.za.tread": "Fællestrappens grund mindst 0,25 m"
+ "norm_rule.za.tread": "Fællestrappens grund mindst 0,25 m",
+ "norm_rule.ca.stair.riser_min": "Trinhøjde mindst 125 mm",
+ "norm_rule.us.door.height": "Dørens frie højde mindst 80 in (2,032 m)",
+ "norm_rule.us.stair.headroom": "Frihøjde over trappe mindst 80 in (2,032 m)",
+ "norm_rule.us.stair.riser_min": "Trinhøjde mindst 4 in (0,102 m)"
 }

@@ -42,5 +42,10 @@
  "origin.rebuilt": "إعادة تشغيل الوصفة تعيد بناءه؛ حرّره يدويًا للإبقاء عليه كما هو",
  "origin.ai_values": "قيم ملأها الذكاء الاصطناعي: {n}، غير متحقق منها: {open}",
  "value_source.precise": "عائلات الذكاء الاصطناعي: كل مقاس يذكر مصدره",
- "value_source.precise_hint": "يجب أن يذكر المساعد مصدر كل مقاس، وتُرفض العائلة التي لا تذكره."
+ "value_source.precise_hint": "يجب أن يذكر المساعد مصدر كل مقاس، وتُرفض العائلة التي لا تذكره.",
+ "value_source.badge": "مصدر",
+ "value_source.tip.title": "مصدر القيمة",
+ "value_source.tip.page": "الصفحة {n}",
+ "value_source.tip.conf": "الثقة {p}%",
+ "value_source.tip.att": "المستند المرفق #{id}"
 }

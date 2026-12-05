@@ -39,5 +39,13 @@
  "steel.col.mass_kg": "Mass, kg",
  "steel.col.mark": "Märgis",
  "steel.col.thickness_mm": "Paksus, mm",
- "steel.col.area_m2": "Pindala, m²"
+ "steel.col.area_m2": "Pindala, m²",
+ "steel.type.post_cap": "Posti kate",
+ "steel.type.beam_bracket": "Talakand",
+ "steel.type.half_lap": "Pooltapp",
+ "steel.type.mortise_tenon": "Tapp ja pesa",
+ "steel.type.dowel_seat": "Tüübliase",
+ "steel.role.screw": "Kruvi",
+ "steel.role.dowel": "Tüübel",
+ "steel.role.corbel": "Konsool"
 }

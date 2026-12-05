@@ -18,5 +18,9 @@
  "depth.heat": "מפת חום של עומק",
  "depth.heat.row": "עומק",
  "depth.settings": "עומק התכנון של הפרויקט הזה",
- "depth.settings_desc": "העומק שעוזר ה-AI עובד אליו, D1 עד D5, עם מתג ועומק משלו לכל דיסציפלינה; נשמר בקובץ הפרויקט"
+ "depth.settings_desc": "העומק שעוזר ה-AI עובד אליו, D1 עד D5, עם מתג ועומק משלו לכל דיסציפלינה; נשמר בקובץ הפרויקט",
+ "depth.disc_full.arch": "אדריכלות",
+ "depth.disc_full.struct": "מבנה",
+ "depth.disc_full.mep": "מערכות הבניין",
+ "depth.disc_full.doc": "מסמכים"
 }

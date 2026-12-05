@@ -23,5 +23,10 @@
  "ai.receipt.promote_failed": "De familie kon niet werkend worden gemaakt",
  "cmd.ai.receipt_undo": "Laatste AI-plan ongedaan maken",
  "ai.receipt.play": "Opbouw afspelen",
- "ai.receipt.play.tip": "Bekijk hoe deze toepassing wordt opgebouwd, de camera volgt"
+ "ai.receipt.play.tip": "Bekijk hoe deze toepassing wordt opgebouwd, de camera volgt",
+ "ai.receipt.keep_family": "Nieuwe familie: {name}",
+ "ai.receipt.keep": "Bewaren in mijn bibliotheek",
+ "ai.receipt.keep.tip": "Bewaar deze familie in uw bibliotheekmap, zodat het volgende project alleen de getallen instelt",
+ "ai.receipt.kept": "De familie staat in uw bibliotheek",
+ "ai.receipt.keep_failed": "De familie is niet bewaard: {why}"
 }

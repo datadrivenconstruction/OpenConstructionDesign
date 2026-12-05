@@ -1,0 +1,11 @@
+{
+ "job.title.ai": "AI ishlamoqda",
+ "job.stage.draft": "Qoralama tuzilmoqda",
+ "sb.tasks.title": "Hozir ishlayotganlar",
+ "sb.tasks.desc": "Har bir ishlayotgan vazifani ko'rsatadi. Ularning har birini shu yerda bekor qilish mumkin.",
+ "sb.tasks.stop": "Bekor qilish: {name}",
+ "sb.tasks.more": {
+  "one": "# vazifa yana ishlamoqda",
+  "other": "# vazifa yana ishlamoqda"
+ }
+}

@@ -191,5 +191,7 @@
   "=0": "Keine Warnungen",
   "one": "# Warnung",
   "other": "# Warnungen"
- }
+ },
+ "toast.more": "+{n}",
+ "warn.toast": "⚠ {n}: {text}"
 }

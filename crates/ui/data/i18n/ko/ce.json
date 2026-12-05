@@ -78,5 +78,10 @@
  "ce.laying.conduit_wall": "배관 내, 벽 속",
  "ce.laying.clipped": "클립 고정, 노출",
  "ce.laying.tray": "케이블 트레이, 공중",
- "ce.laying.ground": "지중"
+ "ce.laying.ground": "지중",
+ "ce.assume.tray": "솔리드 트레이로 계산됨(IEC 60364-5-52, 방법 C): 더 작고 안전한 전류.",
+ "ce.assume.ground": "땅에 직접 매설(IEC 60364-5-52, 방법 D2). 여기서의 온도는 토양 온도입니다.",
+ "ce.assume.ground3": "여기의 IEC 표에는 땅속 3상에 대해 검증된 값이 없습니다. 다른 포설 방법을 선택하거나 회로를 나누세요.",
+ "ce.source.one": "낮은 신뢰도: 이 IEC 수치 중 일부는 공개 출처 한 곳에서만 나왔습니다. 표준에서 확인하세요.",
+ "ce.source.two": "이 IEC 수치는 공개 출처 두 곳에서 일치합니다."
 }

@@ -12,5 +12,6 @@
  "apply_verify.kind.created": "түзүлдү",
  "apply_verify.kind.changed": "өзгөртүлдү",
  "apply_verify.kind.deleted": "өчүрүлдү",
- "apply_verify.card.type_row": "Түр {type} · {n} элемент өзгөртүүнү кабыл алат"
+ "apply_verify.card.type_row": "Түр {type} · {n} элемент өзгөртүүнү кабыл алат",
+ "apply_verify.diff.beyond": "Долбоордун алгачкы {n} сабынан кийинки өзгөртүү колдонулгандан айырмаланат."
 }

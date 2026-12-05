@@ -1,0 +1,13 @@
+{
+ "clip.why.nothing": "Midagi ei kleebitud",
+ "clip.why.no_level": "Ruudustikel ja tugitasanditel pole korrust: need läbivad juba iga korrust",
+ "clip.why.rooms": "Tsoon on ruumide loend: kopeeri selle ruumid koos sellega",
+ "clip.why.height": "Maastiku kõrgus pole teada: kopeeri see uuesti",
+ "clip.why.rebar": "Armatuurvardad asuvad oma kandjas: kopeeri kandja koos nendega või liiguta vardad käsuga Muu kandja…",
+ "clip.why.axis": "Analüütiline telg järgib oma liiget: kopeeri liige",
+ "clip.why.host": "See asub oma kandjas: kopeeri kandja koos sellega",
+ "clip.why.opening": "Sellel korrusel pole sellele seina, vahelage ega lage: kopeeri selle kandja koos sellega",
+ "clip.why.view": "Lõike või lehe märkus jääb oma vaatesse",
+ "clip.why.refs": "Mõõt vajab mõõdetavaid elemente: kopeeri need koos sellega",
+ "clip.why.same_level": "Elemendid on juba sellel korrusel: vali teine"
+}

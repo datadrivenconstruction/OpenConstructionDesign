@@ -1,0 +1,15 @@
+{
+ "ai.quick.tip": "Snabb familj: en kort begäran till modellen i stället för en lång chatt",
+ "ai.quick.create": "Skapa en familj av den här texten",
+ "ai.quick.model": "Modell för snabba familjer",
+ "ai.quick.same": "Samma som chatten",
+ "ai.quick.note_current": "Den valda modellen för snabba familjer är inte tillgänglig för det här projektet; chattens modell används.",
+ "ai.quick.done": "Familjen {name} är klar som utkast. Tryck på Tillämpa för att läsa in den.",
+ "ai.quick.fallback": "Snabbvägen fungerade inte: {why}. Fortsätter på vanligt sätt.",
+ "ai.quick.why.cancelled": "den avbröts",
+ "ai.quick.why.no_answer": "modellen svarade inte",
+ "ai.quick.why.cut": "svaret var för långt och avbröts",
+ "ai.quick.why.invalid": "familjen hade fortfarande fel efter en reparation",
+ "ai.quick.why.not_here": "den är inte tillgänglig i webbläsaren",
+ "api.cmd.family_quick": "Skapa en familj av en beskrivning med en modellbegäran"
+}

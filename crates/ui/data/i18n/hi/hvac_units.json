@@ -1,0 +1,17 @@
+{
+ "hvac_units.cfm": "cfm",
+ "hvac_units.cfmft2": "cfm/ft²",
+ "hvac_units.m3hm2": "m³/(h·m²)",
+ "hvac_units.gpm": "gpm",
+ "hvac_units.ms": "m/s",
+ "hvac_units.fpm": "ft/min",
+ "hvac_units.degc": "°C",
+ "hvac_units.degf": "°F",
+ "hvac_units.kg": "kg",
+ "hvac_units.lb": "lb",
+ "hvac_units.dba": "dB(A)",
+ "hvac_units.gwp": "GWP",
+ "hvac_units.col_speed": "गति, {unit}",
+ "hvac_units.col_length": "लंबाई",
+ "hvac_units.summary": "कुल {flow} {unit} · लंबाई {length} · फ़िटिंग {fittings} · जुड़े हिस्से {parts}"
+}

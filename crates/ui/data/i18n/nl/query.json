@@ -38,5 +38,39 @@
  "query.pal.plan": "Plattegrond",
  "query.pal.level": "niveau",
  "query.pal.view": "weergave",
- "query.pal.save_filter": "Query opslaan als projectfilter"
+ "query.pal.save_filter": "Query opslaan als projectfilter",
+ "query.pal.head": "Elementen, weergaven, filters",
+ "query.bulk.tip": "Enter: op alle geselecteerde toepassen (één ongedaan-stap)",
+ "query.bulk.name": "Naam",
+ "query.bulk.number": "Nummer",
+ "query.bulk.formula": "Formule",
+ "query.bulk.hint": "Formule voor alle: width=width+100",
+ "query.n.wall": {
+  "one": "# wand",
+  "other": "# wanden"
+ },
+ "query.n.door": {
+  "one": "# deur",
+  "other": "# deuren"
+ },
+ "query.n.window": {
+  "one": "# raam",
+  "other": "# ramen"
+ },
+ "query.n.opening": {
+  "one": "# opening",
+  "other": "# openingen"
+ },
+ "query.n.curtain": {
+  "one": "# gordijngevel",
+  "other": "# gordijngevels"
+ },
+ "query.n.floor": {
+  "one": "# vloer",
+  "other": "# vloeren"
+ },
+ "query.n.room": {
+  "one": "# ruimte",
+  "other": "# ruimtes"
+ }
 }

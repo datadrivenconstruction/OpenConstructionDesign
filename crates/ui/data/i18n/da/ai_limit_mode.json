@@ -37,5 +37,6 @@
  "cmd.ai.limits.normal": "AI: standardgrænser",
  "cmd.ai.limits.normal.desc": "Tilbage til standardgrænserne for en tur.",
  "cmd.ai.consent.grant": "AI: tillad afsendelse til forbindelsen",
- "cmd.ai.consent.grant.desc": "Dette projekt må sende data til den aktive forbindelse uden at spørge."
+ "cmd.ai.consent.grant.desc": "Dette projekt må sende data til den aktive forbindelse uden at spørge.",
+ "ai.limit.name_repeat": "et gentaget afvist kald"
 }

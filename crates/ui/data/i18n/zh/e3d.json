@@ -112,5 +112,8 @@
  "e3d.done.join": "几何图形已连接",
  "e3d.done.unjoin": "几何图形已取消连接",
  "e3d.done.cut": "几何图形已剪切",
- "cmd.e3d.roof.short": "屋顶 3D"
+ "cmd.e3d.roof.short": "屋顶 3D",
+ "e3d.grip.mep_stretch": "拖动以沿最后一段加长或缩短管线。输入数字可设定该段长度。",
+ "e3d.grip.mep_vertex": "拖动以移动此点。按住 Ctrl 可抬升，输入数字可设定距离。",
+ "e3d.grip.mep_move": "拖动以移动整段管线。"
 }

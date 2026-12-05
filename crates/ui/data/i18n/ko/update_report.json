@@ -38,5 +38,6 @@
  "update_check.up.download": "{v} 다운로드",
  "update_check.news.title": "{v}의 새로운 기능",
  "update_check.news.body": "이제 버전 {v}입니다. 변경 내용은 다음과 같습니다.",
- "update_check.news.done": "확인"
+ "update_check.news.done": "확인",
+ "update_check.up.idle.body": "더 새로운 버전이 있는지 확인합니다. 확인 시 GitHub에 최신 릴리스를 묻고, 사용자, 시스템, 프로젝트에 대한 정보는 보내지 않습니다."
 }

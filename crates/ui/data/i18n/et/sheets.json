@@ -28,5 +28,6 @@
  "sheets.err.cut": "Lõikekõrgus peab olema lõplik arv",
  "sheets.err.position": "Positsioon lehel peab olema lõplik arv",
  "sheets.err.crop": "Lõikeala peab olema tühi mitte olev kast",
- "sheets.err.single_view": "Vaateaknas peab olema täpselt üks vaade"
+ "sheets.err.single_view": "Vaateaknas peab olema täpselt üks vaade",
+ "sheets.new.empty_hint": "Uus leht on tühi: vaated paigutad ise. Või loo kõik lehed korraga, koos plaanide, lõigete ja vaadetega."
 }

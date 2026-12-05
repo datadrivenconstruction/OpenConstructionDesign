@@ -28,5 +28,6 @@
  "open_summary.cat.railing": "Хашлагууд",
  "open_summary.cat.ramp": "Налуу зам",
  "open_summary.cat.mep_run": "Хоолой, агаар дамжуулагч, кабель",
- "open_summary.cat.comp": "Бүрэлдэхүүнүүд"
+ "open_summary.cat.comp": "Бүрэлдэхүүнүүд",
+ "open_summary.sec.approx": "Ойролцоолсон: {n}"
 }

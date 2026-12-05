@@ -65,5 +65,8 @@
  "dwg_add.st.arc_bad": "Ba điểm thẳng hàng hoặc trùng nhau: không có cung đi qua chúng",
  "dwg_add.st.text_added": "Đã thêm văn bản trên lớp {layer}",
  "dwg_add.st.circle_added": "Đã thêm đường tròn trên lớp {layer}",
- "dwg_add.st.arc_added": "Đã thêm cung trên lớp {layer}"
+ "dwg_add.st.arc_added": "Đã thêm cung trên lớp {layer}",
+ "dwg_add.length": "Chiều dài, m",
+ "dwg_add.length_hint": "nhấp",
+ "dwg_add.length_tip": "Chiều dài nhập tay: mỗi lần nhấp đặt hướng và điểm kế tiếp nằm đúng khoảng cách này so với điểm trước. Để trống: điểm nằm ở chỗ bạn nhấp"
 }

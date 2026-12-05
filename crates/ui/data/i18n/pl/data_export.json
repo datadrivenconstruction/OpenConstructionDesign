@@ -49,5 +49,7 @@
  "data_export.dwgpick.box_rings": "Zaznaczone prymitywy: {n}, zamknięte kontury: {rings}",
  "data_export.dwgpick.layer": "Warstwa {layer}: zaznaczone prymitywy {n}",
  "data_export.info.doc_lang_ui": "Jak interfejs",
- "data_export.info.doc_lang": "Język rysunku"
+ "data_export.info.doc_lang": "Język rysunku",
+ "data_export.web.saved": "Pobrano: {file}",
+ "data_export.web.desktop": "Jeszcze niedostępne w przeglądarce: użyj programu na komputer"
 }

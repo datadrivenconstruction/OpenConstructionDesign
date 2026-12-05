@@ -38,5 +38,39 @@
  "query.pal.plan": "Mặt bằng",
  "query.pal.level": "tầng",
  "query.pal.view": "khung nhìn",
- "query.pal.save_filter": "Lưu truy vấn làm bộ lọc dự án"
+ "query.pal.save_filter": "Lưu truy vấn làm bộ lọc dự án",
+ "query.pal.head": "Phần tử, góc nhìn, bộ lọc",
+ "query.bulk.tip": "Enter: áp dụng cho mọi phần tử đã chọn (một bước hoàn tác)",
+ "query.bulk.name": "Tên",
+ "query.bulk.number": "Số",
+ "query.bulk.formula": "Công thức",
+ "query.bulk.hint": "Công thức cho tất cả: width=width+100",
+ "query.n.wall": {
+  "one": "# tường",
+  "other": "# tường"
+ },
+ "query.n.door": {
+  "one": "# cửa đi",
+  "other": "# cửa đi"
+ },
+ "query.n.window": {
+  "one": "# cửa sổ",
+  "other": "# cửa sổ"
+ },
+ "query.n.opening": {
+  "one": "# lỗ mở",
+  "other": "# lỗ mở"
+ },
+ "query.n.curtain": {
+  "one": "# tường kính",
+  "other": "# tường kính"
+ },
+ "query.n.floor": {
+  "one": "# sàn",
+  "other": "# sàn"
+ },
+ "query.n.room": {
+  "one": "# phòng",
+  "other": "# phòng"
+ }
 }

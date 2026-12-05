@@ -48,5 +48,7 @@
  "schm.gone": "elementi või veergu enam pole",
  "schm.filter_after_agg": "Arvutatud veeru filter peidab read pärast rühmafunktsioonide summeerimist; need read loetakse siiski.",
  "schm.dup_header": "Kahel veerul on sama päis \"{h}\"; XLSX-i import ei suuda neid eristada ja jätab mõlemad vahele.",
- "schm.ambiguous_header": "Raamatu päist \"{h}\" kasutavad mitu veergu: ei loetud"
+ "schm.ambiguous_header": "Raamatu päist \"{h}\" kasutavad mitu veergu: ei loetud",
+ "schm.refused": "{cat} #{id}, {col}: {why}",
+ "schm.ui.change": "{cat} #{id}, {col}: {before} -> {after}"
 }

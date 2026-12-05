@@ -144,5 +144,6 @@
  "quick.tips.prev": "Назад",
  "quick.tips.next": "Далі",
  "quick.tips.finish": "Готово",
- "quick.tips.never": "Більше не показувати"
+ "quick.tips.never": "Більше не показувати",
+ "quick.hud.all": "Усі команди для виділеного"
 }

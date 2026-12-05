@@ -80,5 +80,10 @@
  "api.cmd.route_mep": "Zaplanuj trasowaną sieć od źródła do odbiorników",
  "api.cmd.supply_fixtures": "Zaplanuj wodę i ścieki do każdej armatury sanitarnej",
  "api.cmd.power_devices": "Zaplanuj obwody zasilające urządzenia z rozdzielnicy",
- "api.cmd.panel_schedule": "Obwody rozdzielnicy"
+ "api.cmd.panel_schedule": "Obwody rozdzielnicy",
+ "api.cmd.render_sheet": "Obraz arkusza rysunkowego poza ekranem",
+ "api.cmd.check_layout": "Światło drzwi, dostępność i szerokość pomieszczeń",
+ "api.cmd.history_recent": "Pokaż najnowsze kroki dziennika cofania",
+ "api.cmd.undo_step": "Cofnij najnowszy krok dziennika cofania",
+ "api.cmd.redo_step": "Przywróć cofnięty krok"
 }

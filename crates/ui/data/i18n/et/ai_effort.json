@@ -1,0 +1,8 @@
+{
+ "ai_effort.depth": "Mõtlemise sügavus",
+ "ai_effort.depth_tip": "Kui kaua mudel enne vastamist mõtleb. Sügavam mõtlemine on aeglasem ja maksab rohkem. Kui teenus seda ei toeta, ei ole seadel mõju.",
+ "ai_effort.depth.auto": "Automaatne",
+ "ai_effort.depth.low": "Väike",
+ "ai_effort.depth.medium": "Keskmine",
+ "ai_effort.depth.high": "Suur"
+}

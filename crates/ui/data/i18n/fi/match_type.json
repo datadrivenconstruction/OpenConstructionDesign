@@ -15,5 +15,7 @@
  "match_type.same": "Jo tämä tyyppi",
  "match_type.done": "Tyyppi käytetty: {n}",
  "match_type.done_skipped": "Tyyppi käytetty: {n}, ohitettu (kiinnitetty tai verho): {skipped}",
- "match_type.failed": "Tyyppiä ei muutettu: {err}"
+ "match_type.failed": "Tyyppiä ei muutettu: {err}",
+ "match_type.kind.comp": "komponentti",
+ "match_type.refuse.family": "Toinen perhe: komponentti ottaa vain oman perheensä tyypin"
 }

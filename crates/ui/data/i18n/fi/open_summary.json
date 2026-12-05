@@ -28,5 +28,6 @@
  "open_summary.cat.railing": "Kaiteet",
  "open_summary.cat.ramp": "Luiskat",
  "open_summary.cat.mep_run": "Putket, kanavat ja kaapelit",
- "open_summary.cat.comp": "Komponentit"
+ "open_summary.cat.comp": "Komponentit",
+ "open_summary.sec.approx": "Likimääräistetty: {n}"
 }

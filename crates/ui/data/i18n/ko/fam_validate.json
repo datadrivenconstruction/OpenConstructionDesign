@@ -22,5 +22,15 @@
  "fam.val.budget": "정의가 크기 한도를 초과합니다",
  "fam.val.budget.hint": "더 작은 패밀리로 나누거나 개수를 줄이세요.",
  "fam.val.eval_timeout": "검사 시간이 너무 오래 걸렸습니다",
- "fam.val.eval_timeout.hint": "정의를 단순화하세요."
+ "fam.val.eval_timeout.hint": "정의를 단순화하세요.",
+ "fam.val.missing_meta": "패밀리에 표준 데이터가 없습니다",
+ "fam.val.missing_meta.hint": "version, uid, kind, Description, Manufacturer, CostUnit과 분류 코드를 추가하세요.",
+ "fam.val.no_symbol": "패밀리에 평면 기호가 없습니다",
+ "fam.val.no_symbol.hint": "기호를 추가하세요: 평면도에는 절단된 본체가 아닌 기호가 표시됩니다.",
+ "fam.val.mep_no_connector": "설비 패밀리에 커넥터가 없습니다",
+ "fam.val.mep_no_connector.hint": "패밀리가 배관, 덕트 또는 케이블 네트워크에 연결되도록 커넥터를 추가하세요.",
+ "fam.val.literal_material": "본체에 고정 재료가 지정되어 있습니다",
+ "fam.val.literal_material.hint": "마감을 바꿀 수 있도록 본체에 재료 매개변수를 지정하세요.",
+ "fam.val.small_body_coarse": "작은 본체가 거친 수준에서 표시됩니다",
+ "fam.val.small_body_coarse.hint": "작은 본체는 더 세밀한 상세 수준에서만 표시하세요."
 }

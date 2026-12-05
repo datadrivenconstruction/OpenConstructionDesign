@@ -80,5 +80,10 @@
  "api.cmd.route_mep": "תכנן רשת מסלולית ממקור ליעדים",
  "api.cmd.supply_fixtures": "תכנן מים וביוב לכל כלי סניטרי",
  "api.cmd.power_devices": "תכנן מעגלים שמזינים התקנים מלוח",
- "api.cmd.panel_schedule": "מעגלים של לוח חלוקה"
+ "api.cmd.panel_schedule": "מעגלים של לוח חלוקה",
+ "api.cmd.render_sheet": "תמונה מחוץ למסך של גיליון שרטוט",
+ "api.cmd.check_layout": "מרווח דלתות, נגישות ורוחב חדר",
+ "api.cmd.history_recent": "הצג את הצעדים האחרונים ביומן הביטולים",
+ "api.cmd.undo_step": "בטל את הצעד האחרון ביומן הביטולים",
+ "api.cmd.redo_step": "החזר את הצעד שבוטל"
 }

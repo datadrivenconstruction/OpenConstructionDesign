@@ -28,5 +28,6 @@
  "open_summary.cat.railing": "Guardas",
  "open_summary.cat.ramp": "Rampas",
  "open_summary.cat.mep_run": "Tubagens, condutas e cabos",
- "open_summary.cat.comp": "Componentes"
+ "open_summary.cat.comp": "Componentes",
+ "open_summary.sec.approx": "Aproximados: {n}"
 }

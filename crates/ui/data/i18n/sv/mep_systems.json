@@ -17,5 +17,9 @@
  "mep.err.follow_blocked": "En ansluten ledning kan inte följa denna ändring: det finns inget utrymme för dess ben på den nya platsen. Flytta enheten mindre, eller koppla först bort ledningen.",
  "mep.err.follow_slope": "En ansluten ledning har ett fall som inte kan behållas på den nya platsen: det skulle sjunka under systemets minsta fall. Flytta enheten mindre i höjdled, eller koppla först bort ledningen.",
  "mep.err.follow_port_lost": "En anslutning som denna ledning satt på finns inte längre efter ändringen. Flytta ledningen bort först, eller behåll enhetstypen.",
- "mep.err.follow_device": "Denna ledning slutar vid en enhetsanslutning och kan inte lämna den. Flytta enheten i stället, eller koppla först bort ledningen."
+ "mep.err.follow_device": "Denna ledning slutar vid en enhetsanslutning och kan inte lämna den. Flytta enheten i stället, eller koppla först bort ledningen.",
+ "mep.row.length": "Längd",
+ "mep.row.angle": "Ändleddens riktning",
+ "mep.err.angle_bad": "Riktningen är inte en giltig vinkel.",
+ "mep.err.angle_vertical": "Sträckans ändledd är lodrät och har därför ingen riktning i plan. Flytta änden i sidled med dess grepp i stället."
 }

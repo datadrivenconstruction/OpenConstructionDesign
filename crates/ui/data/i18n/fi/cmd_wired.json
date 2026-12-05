@@ -205,5 +205,8 @@
  "whereis.ann.region": "täyttö, täytetty alue, kuviotäyttö",
  "whereis.ann.detail_line": "viiva, polyviiva, luonnosviiva, 2D-viiva",
  "whereis.ann.spot_elev": "korkeusmerkki, korkeusmerkintä, pistekorkeus",
- "whereis.app.history": "kumoushistoria, päiväkirja, historialuettelo"
+ "whereis.app.history": "kumoushistoria, päiväkirja, historialuettelo",
+ "cls.scope.types": "Valinnan tyypit",
+ "cls.err.scope_kind": "Tämä järjestelmä sisältää toisen lajin koodeja (elementit tai tyypit). Valitse toinen järjestelmän nimi.",
+ "warn.gone": "Tämä elementti ei ole enää mallissa."
 }

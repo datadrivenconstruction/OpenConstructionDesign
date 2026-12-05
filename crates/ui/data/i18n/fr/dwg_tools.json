@@ -65,5 +65,8 @@
  "dwg_add.st.arc_bad": "Les trois points sont alignés ou se répètent : aucun arc ne passe par eux",
  "dwg_add.st.text_added": "Texte ajouté sur le calque {layer}",
  "dwg_add.st.circle_added": "Cercle ajouté sur le calque {layer}",
- "dwg_add.st.arc_added": "Arc ajouté sur le calque {layer}"
+ "dwg_add.st.arc_added": "Arc ajouté sur le calque {layer}",
+ "dwg_add.length": "Longueur, m",
+ "dwg_add.length_hint": "clic",
+ "dwg_add.length_tip": "Longueur saisie : chaque clic fixe la direction et le point suivant se trouve exactement à cette distance du précédent. Vide : le point est là où vous cliquez"
 }

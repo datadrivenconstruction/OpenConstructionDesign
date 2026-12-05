@@ -15,5 +15,6 @@
  "update_check.unfit": "Versi ini ({v}) lebih lama dari versi minimum yang disarankan {f}. Pembaruan sangat disarankan.",
  "update_check.close": "Tutup",
  "update_check.open_failed": "Halaman rilis tidak dapat dibuka.",
- "update_check.toast.unfit": "Versi ini ({v}) lebih lama dari versi minimum yang disarankan {f}."
+ "update_check.toast.unfit": "Versi ini ({v}) lebih lama dari versi minimum yang disarankan {f}.",
+ "update_check.desc": "Menanyakan rilis terbaru proyek ini ke GitHub, paling banyak sekali sehari. Tidak mengirim data versi, sistem, atau proyek. Tidak pernah mengunduh atau memasang apa pun."
 }

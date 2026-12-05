@@ -191,5 +191,7 @@
   "=0": "Không có cảnh báo",
   "one": "# cảnh báo",
   "other": "# cảnh báo"
- }
+ },
+ "toast.more": "+{n}",
+ "warn.toast": "⚠ {n}: {text}"
 }

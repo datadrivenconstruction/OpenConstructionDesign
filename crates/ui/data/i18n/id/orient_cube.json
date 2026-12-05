@@ -56,5 +56,6 @@
  "orient_cube.wp.level_plane": "Level {level}",
  "orient_cube.wp.grid": "Grid {name}",
  "orient_cube.wp.now_named": "Bidang bernama \"{name}\"",
- "snap.work_plane": "Bidang kerja"
+ "snap.work_plane": "Bidang kerja",
+ "orient_cube.menu.detail": "Tingkat detail"
 }

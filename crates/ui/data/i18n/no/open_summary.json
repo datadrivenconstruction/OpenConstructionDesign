@@ -28,5 +28,6 @@
  "open_summary.cat.railing": "Rekkverk",
  "open_summary.cat.ramp": "Rampor",
  "open_summary.cat.mep_run": "Rør, kanaler og kabler",
- "open_summary.cat.comp": "Komponenter"
+ "open_summary.cat.comp": "Komponenter",
+ "open_summary.sec.approx": "Tilnærmet: {n}"
 }

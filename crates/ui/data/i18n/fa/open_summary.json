@@ -28,5 +28,6 @@
  "open_summary.cat.railing": "نرده‌ها",
  "open_summary.cat.ramp": "شیب‌راه‌ها",
  "open_summary.cat.mep_run": "لوله، کانال و کابل",
- "open_summary.cat.comp": "اجزا"
+ "open_summary.cat.comp": "اجزا",
+ "open_summary.sec.approx": "تقریبی: {n}"
 }

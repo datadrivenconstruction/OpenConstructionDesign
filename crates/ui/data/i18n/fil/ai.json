@@ -346,5 +346,11 @@
  "ai.ask.start": "Simulan na, ikaw ang pumili",
  "ai.ask.start_msg": "Simulan na. Ikaw ang pumili sa hindi pa tiyak at sabihin kung ano ang inakala mo.",
  "ai.plan.show_build": "Ipakita nang paunti-unti",
- "ai.ask.best": "Inirerekomenda"
+ "ai.ask.best": "Inirerekomenda",
+ "ai.err.limit_repeat": "Paulit-ulit na inulit ng AI model ang isang tawag na tinanggihan, kaya itinigil ang turn. Wala nang ibang ginawa: baguhin ang kahilingan o ang model, o ayusin ang humaharang sa tawag.",
+ "ai.export.path": "File: {path}",
+ "ai.state.no_profile.kept": "Nakatago ang tanong mo. Ipapadala ito kapag nakakonekta na ang AI katulong.",
+ "ai.tool.check_layout": "Sinusuri ang mga pinto at daanan",
+ "ai.tool.render_sheet": "Nagre-render ng sheet ng drowing",
+ "ai.settings.model_pick": "Pumili ng AI model"
 }

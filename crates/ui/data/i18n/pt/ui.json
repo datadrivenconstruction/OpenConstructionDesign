@@ -191,5 +191,7 @@
   "=0": "Nenhum aviso",
   "one": "# aviso",
   "other": "# avisos"
- }
+ },
+ "toast.more": "+{n}",
+ "warn.toast": "⚠ {n}: {text}"
 }

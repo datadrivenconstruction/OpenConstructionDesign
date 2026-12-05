@@ -410,5 +410,9 @@
  "norm_rule.za.riser": "Espelho da escada comum de no máximo 0,2 m",
  "norm_rule.za.step": "Sem fórmula de passada: espelho e cobertor são limitados em separado.",
  "norm_rule.za.sw": "Largura do lanço de escada comum de pelo menos 1,0 m",
- "norm_rule.za.tread": "Cobertor do degrau da escada comum de pelo menos 0,25 m"
+ "norm_rule.za.tread": "Cobertor do degrau da escada comum de pelo menos 0,25 m",
+ "norm_rule.ca.stair.riser_min": "Espelho da escada de pelo menos 125 mm",
+ "norm_rule.us.door.height": "Altura livre da porta de pelo menos 80 in (2,032 m)",
+ "norm_rule.us.stair.headroom": "Pé-direito da escada de pelo menos 80 in (2,032 m)",
+ "norm_rule.us.stair.riser_min": "Espelho da escada de pelo menos 4 in (0,102 m)"
 }

@@ -38,5 +38,6 @@
  "update_check.up.download": "Λήψη {v}",
  "update_check.news.title": "Τι νέο υπάρχει στην {v}",
  "update_check.news.body": "Βρίσκεστε πλέον στην έκδοση {v}. Δείτε τι άλλαξε.",
- "update_check.news.done": "Κατάλαβα"
+ "update_check.news.done": "Κατάλαβα",
+ "update_check.up.idle.body": "Δείτε αν υπάρχει νεότερη έκδοση. Ο έλεγχος ρωτά το GitHub για την τελευταία έκδοση και δεν στέλνει τίποτα για εσάς, το σύστημά σας ή το έργο σας."
 }

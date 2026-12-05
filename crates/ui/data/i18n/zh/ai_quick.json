@@ -1,0 +1,15 @@
+{
+ "ai.quick.tip": "快速族：向模型发出一条简短请求，而不是长对话",
+ "ai.quick.create": "根据此文字创建族",
+ "ai.quick.model": "快速族所用模型",
+ "ai.quick.same": "与对话相同",
+ "ai.quick.note_current": "所选的快速族模型在此项目中不可用；将使用对话所用的模型。",
+ "ai.quick.done": "族 {name} 已作为草稿准备好。点击“应用”加载。",
+ "ai.quick.fallback": "快速方式未成功：{why}。改用常规方式。",
+ "ai.quick.why.cancelled": "已被停止",
+ "ai.quick.why.no_answer": "模型没有回答",
+ "ai.quick.why.cut": "回答过长被截断",
+ "ai.quick.why.invalid": "族在一次修复后仍有错误",
+ "ai.quick.why.not_here": "浏览器中不可用",
+ "api.cmd.family_quick": "通过一次模型请求，根据说明创建族"
+}

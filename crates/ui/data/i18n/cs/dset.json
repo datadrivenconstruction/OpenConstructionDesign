@@ -87,5 +87,7 @@
  "dset.finish.concrete_sealed": "Uzavřený beton",
  "dset.finish.tile_frost": "Mrazuvzdorný obklad",
  "dset.finish.plaster": "Omítka",
- "dset.finish.laminate": "Laminát"
+ "dset.finish.laminate": "Laminát",
+ "dset.warn.country_scale": "Některé pohledy jsou nakresleny hrubší než {scale}, nejhrubší měřítko, které země projektu obvykle přijímá: zvolte větší papír nebo budovu rozdělte",
+ "dset.area.decimal": "."
 }

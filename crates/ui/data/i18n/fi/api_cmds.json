@@ -80,5 +80,10 @@
  "api.cmd.route_mep": "Suunnittele reititetty verkosto lähteestä kohteisiin",
  "api.cmd.supply_fixtures": "Suunnittele vesi ja jätevesi jokaiselle LVI-laitteelle",
  "api.cmd.power_devices": "Suunnittele jakotaulusta laitteita syöttävät piirit",
- "api.cmd.panel_schedule": "Jakotaulun piirit"
+ "api.cmd.panel_schedule": "Jakotaulun piirit",
+ "api.cmd.render_sheet": "Piirustusarkin kuva ruudun ulkopuolella",
+ "api.cmd.check_layout": "Oven vapaa tila, saavutettavuus ja huoneen leveys",
+ "api.cmd.history_recent": "Näytä kumoamislokin uusimmat vaiheet",
+ "api.cmd.undo_step": "Peru kumoamislokin uusin vaihe",
+ "api.cmd.redo_step": "Palauta peruttu vaihe"
 }

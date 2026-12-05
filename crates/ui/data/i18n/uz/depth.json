@@ -18,5 +18,9 @@
  "depth.heat": "Chuqurlik issiqlik xaritasi",
  "depth.heat.row": "Chuqurlik",
  "depth.settings": "Bu loyihaning loyihalash chuqurligi",
- "depth.settings_desc": "AI yordamchisi ishlaydigan chuqurlik, D1 dan D5 gacha, kalit va har bir soha uchun alohida chuqurlik bilan; loyiha faylida saqlanadi"
+ "depth.settings_desc": "AI yordamchisi ishlaydigan chuqurlik, D1 dan D5 gacha, kalit va har bir soha uchun alohida chuqurlik bilan; loyiha faylida saqlanadi",
+ "depth.disc_full.arch": "Arxitektura",
+ "depth.disc_full.struct": "Konstruksiya",
+ "depth.disc_full.mep": "Bino muhandislik tizimlari",
+ "depth.disc_full.doc": "Hujjatlar"
 }

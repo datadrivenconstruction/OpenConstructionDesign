@@ -1,0 +1,44 @@
+{
+ "ms.title": "Model holati",
+ "ms.faults": "Model nuqsonlari",
+ "ms.checks": "Tekshiruvlar",
+ "ms.ai": "AI qiymatlari tasdiqlanmagan",
+ "ms.erp": "ERP ga chiqarishni to'sadi",
+ "ms.none": "Yo'q",
+ "ms.never": "Hali tekshirilmagan",
+ "ms.running": "Tekshirilmoqda…",
+ "ms.at": "Tekshirilgan: {time}",
+ "ms.old": "Tekshirilgan: {time}. Shundan beri model o'zgargan.",
+ "ms.failed": "Tekshiruvlarni bajarib bo'lmadi.",
+ "ms.run": "Modelni tekshirish",
+ "ms.again": "Qayta tekshirish",
+ "ms.stop": "Bekor qilish",
+ "ms.stop.tip": "Tekshiruvlarni to'xtatish; oxirgi natija qoladi",
+ "ms.run.tip": "Modelning hozirgi holatida barcha tekshiruvlarni bajarish",
+ "ms.show": "Ko'rsatish",
+ "ms.show.tip": "Topilmalar ro'yxatini ochish",
+ "ms.show.never": "Ko'rsatadigan narsa hali yo'q: avval modelni tekshiring",
+ "ms.show.none": "Hech narsa topilmadi",
+ "ms.show.old": "Model o'zgargan: avval qayta tekshiring",
+ "ms.errors": {
+  "one": "# xato",
+  "other": "# xato"
+ },
+ "ms.warnings": {
+  "one": "# ogohlantirish",
+  "other": "# ogohlantirish"
+ },
+ "ms.notes": {
+  "one": "# izoh",
+  "other": "# izoh"
+ },
+ "ms.values": {
+  "one": "# qiymat",
+  "other": "# qiymat"
+ },
+ "ms.findings": {
+  "one": "# topilma",
+  "other": "# topilma"
+ },
+ "job.title.checks": "Model tekshirilmoqda"
+}

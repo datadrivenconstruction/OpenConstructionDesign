@@ -1,0 +1,18 @@
+{
+ "update_check.card.title": "Elérhető a(z) {v} verzió",
+ "update_check.card.nolines": "Az újdonságokért nyissa meg a kiadási oldalt.",
+ "update_check.card.download": "Letöltés",
+ "update_check.card.download.name": "A(z) {v} verzió letöltése",
+ "update_check.card.download.tip": "Megnyitja a kiadási oldalt a böngészőben. Ez a szerkesztő nem tölt le és nem telepít semmit.",
+ "update_check.card.hide": "Elrejtés",
+ "update_check.card.hide.name": "A(z) {v} verzióról szóló értesítés elrejtése",
+ "update_check.card.hide.tip": "Elrejti ezt az értesítést, amíg újabb verzió nem jelenik meg. A frissítéskeresést a Beállításokban kapcsolhatja ki.",
+ "update_check.ask.title": "Keressen új verziókat?",
+ "update_check.ask.body": "A szerkesztő minden indításkor, naponta legfeljebb egyszer megkérdezi a GitHubtól, van-e újabb kiadás. A kérés nem tartalmaz verzió-, rendszer- vagy projektadatot. Amíg nem mond igent, semmi nem kerül elküldésre. Ezt a Beállításokban bármikor módosíthatja.",
+ "update_check.ask.yes": "Igen, minden indításkor",
+ "update_check.ask.yes.tip": "A szerkesztő indításakor lekérdezi a GitHubtól a legfrissebb kiadást (naponta legfeljebb egyszer).",
+ "update_check.ask.no": "Nem, soha",
+ "update_check.ask.no.tip": "Soha nem csatlakozik. Az Ellenőrzés most a Beállításokban továbbra is elérhető.",
+ "update_check.ask.yes.short": "Igen",
+ "update_check.ask.no.short": "Nem"
+}

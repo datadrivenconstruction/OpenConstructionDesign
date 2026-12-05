@@ -1,0 +1,18 @@
+{
+ "update_check.card.title": "Versiunea {v} este disponibilă",
+ "update_check.card.nolines": "Deschide pagina versiunii pentru a vedea ce este nou.",
+ "update_check.card.download": "Descarcă",
+ "update_check.card.download.name": "Descarcă versiunea {v}",
+ "update_check.card.download.tip": "Deschide pagina versiunii în browser. Acest editor nu descarcă și nu instalează nimic.",
+ "update_check.card.hide": "Ascunde",
+ "update_check.card.hide.name": "Ascunde notificarea pentru versiunea {v}",
+ "update_check.card.hide.tip": "Ascunde această notificare până apare o versiune mai nouă. Poți dezactiva verificarea actualizărilor în Setări.",
+ "update_check.ask.title": "Verifici dacă există versiuni noi?",
+ "update_check.ask.body": "La fiecare pornire, editorul întreabă GitHub, cel mult o dată pe zi, dacă există o versiune mai nouă. Cererea nu conține date despre versiune, sistem sau proiect. Nu se trimite nimic dacă nu spui da. Poți schimba acest lucru oricând în Setări.",
+ "update_check.ask.yes": "Da, verifică la fiecare pornire",
+ "update_check.ask.yes.tip": "Întreabă GitHub care este ultima versiune când pornește editorul (cel mult o dată pe zi).",
+ "update_check.ask.no": "Nu, niciodată",
+ "update_check.ask.no.tip": "Nu se conectează niciodată. Verifică acum rămâne disponibil în Setări.",
+ "update_check.ask.yes.short": "Da",
+ "update_check.ask.no.short": "Nu"
+}

@@ -28,5 +28,6 @@
  "open_summary.cat.railing": "Тосмолор",
  "open_summary.cat.ramp": "Пандустар",
  "open_summary.cat.mep_run": "Түтүктөр, аба түтүктөрү жана кабелдер",
- "open_summary.cat.comp": "Компоненттер"
+ "open_summary.cat.comp": "Компоненттер",
+ "open_summary.sec.approx": "Болжолдонгон: {n}"
 }

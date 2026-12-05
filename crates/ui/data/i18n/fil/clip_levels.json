@@ -1,0 +1,13 @@
+{
+ "clip.why.nothing": "Walang na-paste",
+ "clip.why.no_level": "Walang level ang mga grid at reference plane: dumadaan na ang mga ito sa bawat palapag",
+ "clip.why.rooms": "Listahan ng mga kuwarto ang zone: kopyahin ang mga kuwarto nito kasama nito",
+ "clip.why.height": "Hindi alam ang taas ng terrain: kopyahin muli ito",
+ "clip.why.rebar": "Nasa host ang mga bar: kopyahin ang host kasama nila, o ilipat ang mga bar gamit ang Ibang host…",
+ "clip.why.axis": "Sinusundan ng analytical axis ang miyembro nito: kopyahin ang miyembro",
+ "clip.why.host": "Nasa host nito ito: kopyahin ang host kasama nito",
+ "clip.why.opening": "Walang dingding, slab o kisame para rito sa level na iyon: kopyahin ang host nito kasama nito",
+ "clip.why.view": "Nananatili sa view nito ang annotation ng section o sheet",
+ "clip.why.refs": "Kailangan ng dimensyon ang mga elementong sinusukat nito: kopyahin ang mga ito kasama nito",
+ "clip.why.same_level": "Nasa level na ito ang mga elemento: pumili ng iba"
+}

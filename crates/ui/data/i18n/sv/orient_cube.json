@@ -56,5 +56,6 @@
  "orient_cube.wp.level_plane": "Våning {level}",
  "orient_cube.wp.grid": "Axel {name}",
  "orient_cube.wp.now_named": "Namngivet plan \"{name}\"",
- "snap.work_plane": "Arbetsplan"
+ "snap.work_plane": "Arbetsplan",
+ "orient_cube.menu.detail": "Detaljnivå"
 }

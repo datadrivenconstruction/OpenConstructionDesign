@@ -1,0 +1,44 @@
+{
+ "ms.title": "Estado ng model",
+ "ms.faults": "Mga mali ng model",
+ "ms.checks": "Mga check",
+ "ms.ai": "Hindi pa na-verify ang mga value ng AI",
+ "ms.erp": "Hinaharang ang paglalathala sa ERP",
+ "ms.none": "Wala",
+ "ms.never": "Hindi pa na-check",
+ "ms.running": "Sinusuri…",
+ "ms.at": "Na-check {time}",
+ "ms.old": "Na-check {time}. Nagbago ang model mula noon.",
+ "ms.failed": "Hindi napatakbo ang mga check.",
+ "ms.run": "I-check ang model",
+ "ms.again": "I-check muli",
+ "ms.stop": "Kanselahin",
+ "ms.stop.tip": "Itigil ang mga check; mananatili ang huling resulta",
+ "ms.run.tip": "Patakbuhin ang lahat ng check sa model sa kasalukuyang anyo nito",
+ "ms.show": "Ipakita",
+ "ms.show.tip": "Buksan ang listahan ng mga natuklasan",
+ "ms.show.never": "Wala pang maipapakita: i-check muna ang model",
+ "ms.show.none": "Walang nahanap",
+ "ms.show.old": "Nagbago ang model: mag-check muli muna",
+ "ms.errors": {
+  "one": "# error",
+  "other": "# error"
+ },
+ "ms.warnings": {
+  "one": "# babala",
+  "other": "# babala"
+ },
+ "ms.notes": {
+  "one": "# tala",
+  "other": "# tala"
+ },
+ "ms.values": {
+  "one": "# value",
+  "other": "# value"
+ },
+ "ms.findings": {
+  "one": "# natuklasan",
+  "other": "# natuklasan"
+ },
+ "job.title.checks": "Sinusuri ang model"
+}

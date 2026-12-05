@@ -410,5 +410,9 @@
  "norm_rule.za.riser": "साझा सीढ़ी का राइज़र अधिकतम 0.2 m",
  "norm_rule.za.step": "कोई पग सूत्र नहीं: राइज़र और ट्रेड अलग-अलग सीमित हैं।",
  "norm_rule.za.sw": "साझा सीढ़ी फ़्लाइट की चौड़ाई कम से कम 1.0 m",
- "norm_rule.za.tread": "साझा सीढ़ी का ट्रेड कम से कम 0.25 m"
+ "norm_rule.za.tread": "साझा सीढ़ी का ट्रेड कम से कम 0.25 m",
+ "norm_rule.ca.stair.riser_min": "सीढ़ी का राइज़र कम से कम 125 mm",
+ "norm_rule.us.door.height": "दरवाज़े की खुली ऊँचाई कम से कम 80 in (2.032 m)",
+ "norm_rule.us.stair.headroom": "सीढ़ी के ऊपर की ऊँचाई कम से कम 80 in (2.032 m)",
+ "norm_rule.us.stair.riser_min": "सीढ़ी का राइज़र कम से कम 4 in (0.102 m)"
 }

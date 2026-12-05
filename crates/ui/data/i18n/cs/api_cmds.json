@@ -80,5 +80,10 @@
  "api.cmd.route_mep": "Navrhnout trasovanou síť od zdroje k cílům",
  "api.cmd.supply_fixtures": "Navrhnout vodu a odpad ke každému instalačnímu předmětu",
  "api.cmd.power_devices": "Navrhnout okruhy napájející zařízení z rozvaděče",
- "api.cmd.panel_schedule": "Okruhy rozvaděče"
+ "api.cmd.panel_schedule": "Okruhy rozvaděče",
+ "api.cmd.render_sheet": "Obraz výkresového listu mimo obrazovku",
+ "api.cmd.check_layout": "Volný prostor u dveří, dosažitelnost a šířka místností",
+ "api.cmd.history_recent": "Zobrazit nejnovější kroky deníku zpět",
+ "api.cmd.undo_step": "Vzít zpět nejnovější krok deníku zpět",
+ "api.cmd.redo_step": "Vrátit krok, který byl vzat zpět"
 }

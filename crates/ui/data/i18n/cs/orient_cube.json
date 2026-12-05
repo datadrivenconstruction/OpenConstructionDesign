@@ -56,5 +56,6 @@
  "orient_cube.wp.level_plane": "Podlaží {level}",
  "orient_cube.wp.grid": "Mřížka {name}",
  "orient_cube.wp.now_named": "Pojmenovaná rovina „{name}“",
- "snap.work_plane": "Pracovní rovina"
+ "snap.work_plane": "Pracovní rovina",
+ "orient_cube.menu.detail": "Úroveň detailu"
 }

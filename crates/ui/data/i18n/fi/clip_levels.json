@@ -1,0 +1,13 @@
+{
+ "clip.why.nothing": "Mitään ei liitetty",
+ "clip.why.no_level": "Ruudukoilla ja vertailutasoilla ei ole tasoa: ne kulkevat jo kaikkien kerrosten läpi",
+ "clip.why.rooms": "Vyöhyke on luettelo huoneista: kopioi sen huoneet mukana",
+ "clip.why.height": "Maaston korkeutta ei tiedetä: kopioi se uudelleen",
+ "clip.why.rebar": "Tangot kuuluvat isäntäänsä: kopioi isäntä niiden kanssa tai siirrä tangot Toinen isäntä… -toiminnolla",
+ "clip.why.axis": "Analyyttinen akseli seuraa osaansa: kopioi osa",
+ "clip.why.host": "Se kuuluu isäntäänsä: kopioi isäntä sen mukana",
+ "clip.why.opening": "Sille ei ole seinää, laattaa tai kattoa tässä kerroksessa: kopioi sen isäntä mukana",
+ "clip.why.view": "Leikkauksen tai arkin huomautus pysyy omassa näkymässään",
+ "clip.why.refs": "Mitta tarvitsee mittaamansa elementit: kopioi ne sen mukana",
+ "clip.why.same_level": "Elementit ovat jo tässä kerroksessa: valitse toinen"
+}

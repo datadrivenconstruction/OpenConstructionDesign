@@ -410,5 +410,9 @@
  "norm_rule.za.riser": "Înălțimea contratreptei la scara obișnuită de cel mult 0,2 m",
  "norm_rule.za.step": "Fără formulă a pasului: contratreapta și căderea treptei sunt limitate separat.",
  "norm_rule.za.sw": "Lățimea rampei la scara obișnuită de cel puțin 1,0 m",
- "norm_rule.za.tread": "Căderea treptei la scara obișnuită de cel puțin 0,25 m"
+ "norm_rule.za.tread": "Căderea treptei la scara obișnuită de cel puțin 0,25 m",
+ "norm_rule.ca.stair.riser_min": "Contratreaptă de cel puțin 125 mm",
+ "norm_rule.us.door.height": "Înălțimea liberă a ușii de cel puțin 80 in (2,032 m)",
+ "norm_rule.us.stair.headroom": "Înălțimea liberă a scării de cel puțin 80 in (2,032 m)",
+ "norm_rule.us.stair.riser_min": "Contratreaptă de cel puțin 4 in (0,102 m)"
 }

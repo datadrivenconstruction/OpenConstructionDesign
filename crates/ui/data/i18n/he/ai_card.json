@@ -1,0 +1,32 @@
+{
+ "ai.card.collapse": "כווץ את עוזר ה-AI",
+ "ai.card.expand": "פתח את עוזר ה-AI",
+ "ai.card.pin": "נעץ בצד",
+ "ai.card.unpin": "בטל נעיצה והצף מעל השרטוט",
+ "ai.card.menu": "מיקום הכרטיס",
+ "ai.card.left": "הזז שמאלה",
+ "ai.card.right": "הזז ימינה",
+ "ai.card.reset": "אפס מיקום וגודל",
+ "ai.card.pill": "שלב {k} מתוך {n} · {name}",
+ "ai.card.pill_wait": "ממתין למודל",
+ "ai.card.unread": {
+  "one": "# הודעה חדשה",
+  "two": "# הודעות חדשות",
+  "other": "# הודעות חדשות"
+ },
+ "ai.card.error": "משהו נכשל: פתח את עוזר ה-AI כדי לראות מה",
+ "ai.card.jump": "קפוץ לאחרון",
+ "ai.card.jump_new": {
+  "one": "# חדש",
+  "two": "# חדשים",
+  "other": "# חדשים"
+ },
+ "ai.card.tag": "הצג את האלמנט הזה",
+ "ai.card.tag_many": "אלמנטים מוסתרים: {n}. פתח את הרשימה",
+ "ai.card.tag_row": "אלמנט {n}",
+ "ai.card.new": "שיחה חדשה",
+ "ai.card.previous": "השיחה הקודמת",
+ "ai.card.leave": "פעולה זו עוצרת את התשובה הרצה וזורקת את הטיוטה הממתינה. השיחה עצמה נשמרת.",
+ "ai.card.leave_yes": "המשך",
+ "ai.card.leave_no": "הישאר כאן"
+}

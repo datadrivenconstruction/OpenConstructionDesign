@@ -205,5 +205,8 @@
  "whereis.ann.region": "skravering, fylt område, fyll, mønsterfyll",
  "whereis.ann.detail_line": "linje, polylinje, tegnelinje, 2D-linje",
  "whereis.ann.spot_elev": "nivåmerke, høydemerke, punktkote, kotemerke",
- "whereis.app.history": "angrehistorikk, journal, historikkliste"
+ "whereis.app.history": "angrehistorikk, journal, historikkliste",
+ "cls.scope.types": "Typer i utvalget",
+ "cls.err.scope_kind": "Dette systemet inneholder koder av den andre typen (elementer eller typer). Velg et annet systemnavn.",
+ "warn.gone": "Dette elementet finnes ikke lenger i modellen."
 }

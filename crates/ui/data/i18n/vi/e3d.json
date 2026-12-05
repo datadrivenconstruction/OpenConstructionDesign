@@ -112,5 +112,8 @@
  "e3d.done.join": "Đã hợp nhất hình học",
  "e3d.done.unjoin": "Đã tách hình học",
  "e3d.done.cut": "Đã cắt hình học",
- "cmd.e3d.roof.short": "Mái 3D"
+ "cmd.e3d.roof.short": "Mái 3D",
+ "e3d.grip.mep_stretch": "Kéo để kéo dài hoặc rút ngắn tuyến theo đoạn cuối. Nhập số để đặt chiều dài đoạn.",
+ "e3d.grip.mep_vertex": "Kéo để di chuyển điểm này. Ctrl nâng điểm lên, nhập số để đặt khoảng cách.",
+ "e3d.grip.mep_move": "Kéo để di chuyển cả tuyến."
 }

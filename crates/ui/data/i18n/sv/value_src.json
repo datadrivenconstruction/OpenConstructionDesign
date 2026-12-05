@@ -40,5 +40,12 @@
  "origin.unknown": "finns inte i historiken",
  "origin.held": "Redigerad för hand: en omkörning av receptet lämnar den som den är",
  "origin.rebuilt": "En omkörning av receptet bygger om den; redigera den för hand för att behålla den som den är",
- "origin.ai_values": "Värden ifyllda av AI: {n}, inte verifierade: {open}"
+ "origin.ai_values": "Värden ifyllda av AI: {n}, inte verifierade: {open}",
+ "value_source.badge": "käll",
+ "value_source.tip.title": "Värdets källa",
+ "value_source.tip.page": "Sida {n}",
+ "value_source.tip.conf": "Säkerhet {p}%",
+ "value_source.tip.att": "Bifogat dokument #{id}",
+ "value_source.precise": "AI-familjer: varje mått anger sin källa",
+ "value_source.precise_hint": "AI-assistenten måste säga varifrån varje mått kommer. En familj utan det avvisas."
 }

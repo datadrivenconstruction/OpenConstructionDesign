@@ -56,5 +56,6 @@
  "orient_cube.wp.level_plane": "Verdieping {level}",
  "orient_cube.wp.grid": "Raster {name}",
  "orient_cube.wp.now_named": "Benoemd vlak \"{name}\"",
- "snap.work_plane": "Werkvlak"
+ "snap.work_plane": "Werkvlak",
+ "orient_cube.menu.detail": "Detailniveau"
 }

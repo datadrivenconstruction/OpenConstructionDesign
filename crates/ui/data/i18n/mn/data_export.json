@@ -49,5 +49,7 @@
  "data_export.dwgpick.box_rings": "Сонгогдсон элемент: {n}, хаалттай контур: {rings}",
  "data_export.dwgpick.layer": "Давхарга {layer}: сонгогдсон элемент {n}",
  "data_export.info.doc_lang_ui": "Интерфейсийн дагуу",
- "data_export.info.doc_lang": "Зургийн хэл"
+ "data_export.info.doc_lang": "Зургийн хэл",
+ "data_export.web.saved": "Татаж авсан: {file}",
+ "data_export.web.desktop": "Вэб хөтөч дээр хараахан боломжгүй: ширээний програмыг ашиглана уу"
 }

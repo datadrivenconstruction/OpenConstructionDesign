@@ -1,5 +1,9 @@
 {
  "help_nav.help.back_tip": "กลับ",
  "help_nav.help.unknown_cmd": "คำสั่งนี้ไม่มีในเวอร์ชันนี้",
- "help_nav.help.search_label": "ค้นหาหัวข้อความช่วยเหลือ"
+ "help_nav.help.search_label": "ค้นหาหัวข้อความช่วยเหลือ",
+ "help_nav.help.guide": "คู่มือผู้ใช้",
+ "help_nav.help.ask": "ถามคำถาม",
+ "help_nav.help.bug": "รายงานปัญหา",
+ "help_nav.help.english_only": "หัวข้อวิธีใช้เป็นภาษาอังกฤษ ยังไม่ได้แปล"
 }

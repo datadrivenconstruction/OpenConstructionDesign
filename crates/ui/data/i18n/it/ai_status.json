@@ -1,0 +1,59 @@
+{
+ "ai.status.working": "AI al lavoro · {secs} s",
+ "ai.status.working_step": "AI al lavoro · passo {k} di {n} · {secs} s",
+ "ai.status.waiting": "In attesa di te",
+ "ai.status.draft": "Bozza",
+ "ai.status.saved": "Salvato",
+ "ai.status.unsaved": "Non salvato",
+ "ai.status.background": "In background: {name}",
+ "ai.status.background_pct": "In background: {name} · {pct}%",
+ "ai.status.problems": {
+  "one": "# problema",
+  "other": "# problemi"
+ },
+ "ai.status.key_rejected": "Chiave non accettata",
+ "ai.status.connected": "Connesso · {where}",
+ "ai.status.limit": "Limite: {pct}% della richiesta",
+ "ai.status.offline": "Nessuna connessione · nuovo tentativo tra {secs} s",
+ "ai.status.ai_made": {
+  "one": "# valore impostato dall'AI",
+  "other": "# valori impostati dall'AI"
+ },
+ "ai.status.unverified": {
+  "one": "# valore AI non controllato",
+  "other": "# valori AI non controllati"
+ },
+ "ai.status.erp": {
+  "one": "# lacuna per l'ERP",
+  "other": "# lacune per l'ERP"
+ },
+ "ai.status.tip.working": "L'AI sta rispondendo o eseguendo un passo. Stop termina il turno; nulla viene applicato.",
+ "ai.status.tip.waiting": "L'AI ha fatto una domanda. Rispondi per proseguire.",
+ "ai.status.tip.draft": "Un piano è mostrato ma non scritto. Il modello cambia solo quando premi Applica.",
+ "ai.status.tip.saved": "Il progetto è scritto su disco.",
+ "ai.status.tip.unsaved": "Ci sono modifiche dopo l'ultimo salvataggio.",
+ "ai.status.tip.background": "È in corso un'attività in background: un calcolo, un'esportazione o un caricamento.",
+ "ai.status.tip.problems": "Il modello ha avvisi o errori. Apri il pannello degli avvisi per vederli.",
+ "ai.status.tip.key_rejected": "Il servizio non ha accettato la chiave. Apri le impostazioni della chiave e controllala.",
+ "ai.status.tip.connected": "La connessione è configurata e si può interrogare l'AI.",
+ "ai.status.tip.limit": "Il prossimo messaggio occupa gran parte di ciò che il modello può leggere. Accorcialo.",
+ "ai.status.tip.offline": "La rete non è disponibile. L'AI invia di nuovo la richiesta da sola.",
+ "ai.status.tip.ai_made": "L'AI ha impostato questi valori dei parametri.",
+ "ai.status.tip.unverified": "Nessuno ha ancora controllato questi valori dell'AI. Controllali prima dell'esportazione ERP.",
+ "ai.status.tip.erp": "Il pacchetto ERP si ferma su queste lacune. Compilale o chiedi all'AI.",
+ "ai.status.sev.go": "In esecuzione",
+ "ai.status.sev.attention": "Da controllare",
+ "ai.status.sev.stop": "Fermato",
+ "ai.status.title_working_step": "AI · passo {k} di {n}",
+ "ai.status.title_working": "AI al lavoro",
+ "ai.status.title_waiting": "L'AI aspetta te",
+ "ai.status.auth_hint": "Il servizio non ha accettato la chiave. Apri le impostazioni della chiave o riprova.",
+ "ai.status.key_settings": "Apri le impostazioni della chiave",
+ "ai.status.undo_tip": "Annulla: {what} · {keys}",
+ "ai.status.undo_what": {
+  "one": "# modifica",
+  "other": "# modifiche"
+ },
+ "plan.hint.describe": "Descrivi il progetto",
+ "plan.hint.describe.tip": "Apri l'AI e descrivi cosa costruire"
+}

@@ -40,5 +40,12 @@
  "origin.unknown": "geçmişte yok",
  "origin.held": "Elle düzenlendi: tarifin yeniden çalıştırılması bunu olduğu gibi bırakır",
  "origin.rebuilt": "Tarifin yeniden çalıştırılması bunu yeniden oluşturur; olduğu gibi kalması için elle düzenleyin",
- "origin.ai_values": "Yapay zekanın doldurduğu değerler: {n}, doğrulanmamış: {open}"
+ "origin.ai_values": "Yapay zekanın doldurduğu değerler: {n}, doğrulanmamış: {open}",
+ "value_source.badge": "kaynak",
+ "value_source.tip.title": "Değerin kaynağı",
+ "value_source.tip.page": "Sayfa {n}",
+ "value_source.tip.conf": "Güven %{p}",
+ "value_source.tip.att": "Ekli belge #{id}",
+ "value_source.precise": "Yapay zekâ aileleri: her boyut kaynağını belirtir",
+ "value_source.precise_hint": "Yapay zekâ asistanı her boyutun nereden geldiğini söylemelidir. Bunu yapmayan aile reddedilir."
 }

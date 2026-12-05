@@ -21,5 +21,18 @@
  "api.cmd.generate_block": "Zaplanuj kwartał budynków na działkach ze wspólnymi regułami zagospodarowania",
  "api.cmd.measure_save": "Zapisz pomiar w widoku",
  "api.cmd.edit_mass": "Dodaj krok historii do bryły: wyciągnięcie, szkic, powłoka, zaokrąglenie, fazowanie, odsunięcie lub podział",
- "api.cmd.mass_to_family": "Utwórz rodzinę komponentów z osi czasu bryły"
+ "api.cmd.mass_to_family": "Utwórz rodzinę komponentów z osi czasu bryły",
+ "api.cmd.trim_lines": "Przytnij dwie linie do ich narożnika",
+ "api.cmd.extend_line": "Wydłuż linię do granicy",
+ "api.cmd.align_line": "Wyrównaj linię do innej linii",
+ "api.cmd.set_value_source": "Zapisz, skąd pochodzi wartość",
+ "api.cmd.author_scene": "Zbuduj opisaną scenę z poziomów, pomieszczeń, otworów, podłóg, dachów i konstrukcji jednym krokiem",
+ "api.cmd.create_room": "Utwórz pomieszczenie ze ścianami, podłogą, drzwiami i oknami jednym krokiem",
+ "api.cmd.make_family": "Utwórz rodzinę komponentów z celu; cel staje się jednym wystąpieniem",
+ "api.cmd.elem_describe": "Wypisz wszystkie parametry jednego elementu z rodzajem, jednostką i wartością",
+ "api.cmd.elem_set": "Ustaw jeden parametr jednego elementu",
+ "api.cmd.elem_set_type": "Nadaj elementowi inny typ lub kopię jego typu",
+ "api.cmd.mate_connectors": "Połącz dwa komponenty w ich łącznikach, przesuwając drugi",
+ "api.cmd.suggest_connections": "Połączenia typowane dla elementów z dowolnego materiału, z rodziną i uzasadnieniem",
+ "api.cmd.check_connections": "Uwagi o rozstawie, krawędziach i kolizjach połączeń, z podpowiedziami poprawek"
 }

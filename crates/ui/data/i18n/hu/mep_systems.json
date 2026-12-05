@@ -17,5 +17,9 @@
  "mep.err.follow_blocked": "A csatlakoztatott vezeték nem tudja követni ezt a változtatást: az új helyen nincs hely a szárának. Kevesebbet mozgassa az eszközt, vagy előbb válassza le a vezetéket.",
  "mep.err.follow_slope": "Egy csatlakoztatott vezetéknek az új helyen nem tartható meg az esése: a rendszer legkisebb esése alá csökkenne. Kevesebbet mozgassa az eszközt magasságban, vagy előbb válassza le a vezetéket.",
  "mep.err.follow_port_lost": "A vezeték egyik csatlakozója a szerkesztés után már nem létezik. Előbb mozgassa el a vezetéket, vagy tartsa meg az eszköz típusát.",
- "mep.err.follow_device": "Ez a vezeték egy eszközcsatlakozón végződik, onnan nem mozdulhat el. Inkább az eszközt mozgassa, vagy előbb válassza le a vezetéket."
+ "mep.err.follow_device": "Ez a vezeték egy eszközcsatlakozón végződik, onnan nem mozdulhat el. Inkább az eszközt mozgassa, vagy előbb válassza le a vezetéket.",
+ "mep.row.length": "Hossz",
+ "mep.row.angle": "A végső szár iránya",
+ "mep.err.angle_bad": "Az irány nem érvényes szög.",
+ "mep.err.angle_vertical": "A szakasz végső szára függőleges, ezért alaprajzon nincs iránya. Helyette mozgassa a véget oldalra a fogópontjával."
 }

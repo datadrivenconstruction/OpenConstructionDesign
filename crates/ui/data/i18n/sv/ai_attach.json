@@ -40,5 +40,15 @@
  "api.cmd.attachments_read": "Läs ett sidintervall, tabellrader eller bilden i en bifogad fil",
  "api.cmd.underlay_trace": "Utkastväggar spårade från en bifogad ritning",
  "ai.tool.plan_from_image": "Läser en planritning från en bild",
- "api.cmd.plan_from_image": "Skissa väggar, dörrar, fönster och rum utlästa från en bifogad planbild eller PDF-sida"
+ "api.cmd.plan_from_image": "Skissa väggar, dörrar, fönster och rum utlästa från en bifogad planbild eller PDF-sida",
+ "ai.att.plan": "Läs som planritning",
+ "ai.att.plan_tip": "Läs den här filen som planritning: väggar, dörrar, fönster och rum kommer som ett utkast som du kontrollerar innan Tillämpa. En ritning läses på den här datorn; en bild skickas till modellen i en begäran",
+ "ai.att.plan_ask": "Läs planritningen {name}",
+ "ai.att.plan_done": "Utläst ur planen: {walls} väggar, {doors} dörrar, {windows} fönster, {rooms} rum. Titta på utkastet och tryck sedan på Tillämpa.",
+ "ai.att.plan_check": "Kontrollera:",
+ "ai.att.plan_failed": "Planen lästes inte: {why}",
+ "ai.att.plan_blind": "Den valda modellen kan inte se bilder. Välj en annan modell i inställningarna.",
+ "ai.att.plan_web": "Att läsa en bild som plan är inte tillgängligt i webbläsaren",
+ "ai.att.plan_cut": "Svaret avbröts",
+ "ai.att.plan_bad": "Bilden kunde inte öppnas"
 }

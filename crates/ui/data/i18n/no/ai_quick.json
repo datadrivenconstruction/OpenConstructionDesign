@@ -1,0 +1,15 @@
+{
+ "ai.quick.tip": "Hurtigfamilie: én kort forespørsel til modellen i stedet for en lang chat",
+ "ai.quick.create": "Lag en familie av denne teksten",
+ "ai.quick.model": "Modell for hurtigfamilier",
+ "ai.quick.same": "Samme som chatten",
+ "ai.quick.note_current": "Den valgte modellen for hurtigfamilier er ikke tilgjengelig for dette prosjektet; chattens modell brukes.",
+ "ai.quick.done": "Familien {name} er klar som utkast. Trykk Bruk for å laste den inn.",
+ "ai.quick.fallback": "Hurtigmåten fungerte ikke: {why}. Fortsetter på vanlig måte.",
+ "ai.quick.why.cancelled": "den ble stoppet",
+ "ai.quick.why.no_answer": "modellen svarte ikke",
+ "ai.quick.why.cut": "svaret var for langt og ble kuttet av",
+ "ai.quick.why.invalid": "familien hadde fortsatt feil etter én reparasjon",
+ "ai.quick.why.not_here": "den er ikke tilgjengelig i nettleseren",
+ "api.cmd.family_quick": "Lag en familie av en beskrivelse med én modellforespørsel"
+}

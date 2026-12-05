@@ -22,5 +22,15 @@
  "fam.val.budget": "นิยามเกินงบขนาดที่กำหนด",
  "fam.val.budget.hint": "แบ่งเป็นแฟมิลีที่เล็กลงหรือลดจำนวน",
  "fam.val.eval_timeout": "การตรวจสอบใช้เวลานานเกินไป",
- "fam.val.eval_timeout.hint": "ทำให้นิยามง่ายขึ้น"
+ "fam.val.eval_timeout.hint": "ทำให้นิยามง่ายขึ้น",
+ "fam.val.missing_meta": "แฟมิลีขาดข้อมูลมาตรฐาน",
+ "fam.val.missing_meta.hint": "เพิ่ม version, uid, kind, Description, Manufacturer, CostUnit และรหัสการจัดหมวดหมู่",
+ "fam.val.no_symbol": "แฟมิลีไม่มีสัญลักษณ์ในแปลน",
+ "fam.val.no_symbol.hint": "เพิ่มสัญลักษณ์: แปลนแสดงสัญลักษณ์ ไม่ใช่เนื้อวัตถุที่ถูกตัด",
+ "fam.val.mep_no_connector": "แฟมิลีระบบอาคารไม่มีขั้วต่อ",
+ "fam.val.mep_no_connector.hint": "เพิ่มขั้วต่อเพื่อให้แฟมิลีเชื่อมกับเครือข่ายท่อ ท่อลม หรือสายเคเบิล",
+ "fam.val.literal_material": "เนื้อวัตถุมีวัสดุตายตัว",
+ "fam.val.literal_material.hint": "ให้เนื้อวัตถุมีพารามิเตอร์วัสดุ เพื่อให้เปลี่ยนผิวสำเร็จได้",
+ "fam.val.small_body_coarse": "เนื้อวัตถุขนาดเล็กแสดงที่ระดับหยาบ",
+ "fam.val.small_body_coarse.hint": "แสดงเนื้อวัตถุขนาดเล็กเฉพาะที่ระดับรายละเอียดที่ละเอียดกว่า"
 }

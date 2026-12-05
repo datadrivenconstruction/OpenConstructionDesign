@@ -39,5 +39,13 @@
  "steel.col.mass_kg": "Massa, kg",
  "steel.col.mark": "Märkning",
  "steel.col.thickness_mm": "Tjocklek, mm",
- "steel.col.area_m2": "Yta, m²"
+ "steel.col.area_m2": "Yta, m²",
+ "steel.type.post_cap": "Pelarhatt",
+ "steel.type.beam_bracket": "Balkskoning",
+ "steel.type.half_lap": "Halvt överlägg",
+ "steel.type.mortise_tenon": "Tapp och urtag",
+ "steel.type.dowel_seat": "Dubbsäte",
+ "steel.role.screw": "Skruv",
+ "steel.role.dowel": "Dubb",
+ "steel.role.corbel": "Konsol"
 }

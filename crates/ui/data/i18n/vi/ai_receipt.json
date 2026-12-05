@@ -23,5 +23,10 @@
  "ai.receipt.promote_failed": "Không thể chuyển họ thành đang làm việc",
  "cmd.ai.receipt_undo": "Hoàn tác kế hoạch AI gần nhất",
  "ai.receipt.play": "Phát quá trình dựng",
- "ai.receipt.play.tip": "Xem lần áp dụng này được dựng ra sao, camera đi theo"
+ "ai.receipt.play.tip": "Xem lần áp dụng này được dựng ra sao, camera đi theo",
+ "ai.receipt.keep_family": "Họ cấu kiện mới: {name}",
+ "ai.receipt.keep": "Giữ trong thư viện của tôi",
+ "ai.receipt.keep.tip": "Lưu họ cấu kiện này vào thư mục thư viện của bạn để dự án sau chỉ cần đặt các con số",
+ "ai.receipt.kept": "Họ cấu kiện đã nằm trong thư viện của bạn",
+ "ai.receipt.keep_failed": "Không giữ được họ cấu kiện: {why}"
 }

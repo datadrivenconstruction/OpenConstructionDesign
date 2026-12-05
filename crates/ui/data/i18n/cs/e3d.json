@@ -112,5 +112,8 @@
  "e3d.done.join": "Geometrie spojena",
  "e3d.done.unjoin": "Geometrie rozpojena",
  "e3d.done.cut": "Geometrie vyříznuta",
- "cmd.e3d.roof.short": "Střecha 3D"
+ "cmd.e3d.roof.short": "Střecha 3D",
+ "e3d.grip.mep_stretch": "Tažením trasu prodloužíte nebo zkrátíte podél jejího posledního úseku. Zadejte číslo pro délku úseku.",
+ "e3d.grip.mep_vertex": "Tažením přesunete tento bod. Ctrl ho zvedne, číslo určí vzdálenost.",
+ "e3d.grip.mep_move": "Tažením přesunete celou trasu."
 }

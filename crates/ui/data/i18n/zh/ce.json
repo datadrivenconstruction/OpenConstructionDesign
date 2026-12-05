@@ -78,5 +78,10 @@
  "ce.laying.conduit_wall": "穿管，墙内暗敷",
  "ce.laying.clipped": "卡设，明敷",
  "ce.laying.tray": "电缆桥架，空气中",
- "ce.laying.ground": "直埋"
+ "ce.laying.ground": "直埋",
+ "ce.assume.tray": "按实心桥架计算（IEC 60364-5-52，方法 C）：电流更小、更安全。",
+ "ce.assume.ground": "直接敷设于地下（IEC 60364-5-52，方法 D2）。此处温度为土壤温度。",
+ "ce.assume.ground3": "此处的 IEC 表格没有经核实的地下三相数值。请选择其他敷设方式或拆分回路。",
+ "ce.source.one": "可信度低：部分 IEC 数值仅来自一个公开来源。请对照标准核实。",
+ "ce.source.two": "这些 IEC 数值在两个公开来源中一致。"
 }

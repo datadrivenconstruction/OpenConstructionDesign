@@ -56,5 +56,6 @@
  "orient_cube.wp.level_plane": "Qavat {level}",
  "orient_cube.wp.grid": "To'r {name}",
  "orient_cube.wp.now_named": "Nomlangan tekislik “{name}”",
- "snap.work_plane": "Ish tekisligi"
+ "snap.work_plane": "Ish tekisligi",
+ "orient_cube.menu.detail": "Batafsillik darajasi"
 }

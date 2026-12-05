@@ -12,5 +12,6 @@
  "apply_verify.kind.created": "жасалды",
  "apply_verify.kind.changed": "өзгертілді",
  "apply_verify.kind.deleted": "жойылды",
- "apply_verify.card.type_row": "{type} түрі · {n} элемент өзгерісті қабылдайды"
+ "apply_verify.card.type_row": "{type} түрі · {n} элемент өзгерісті қабылдайды",
+ "apply_verify.diff.beyond": "Черновиктің алғашқы {n} жолынан кейінгі өзгеріс қолданылғаннан өзгеше."
 }

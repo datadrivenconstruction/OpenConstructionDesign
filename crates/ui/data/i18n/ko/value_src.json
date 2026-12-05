@@ -40,5 +40,12 @@
  "origin.unknown": "이력에 없음",
  "origin.held": "수동으로 편집됨: 레시피를 다시 실행해도 그대로 유지됩니다",
  "origin.rebuilt": "레시피를 다시 실행하면 다시 생성됩니다. 그대로 유지하려면 수동으로 편집하세요",
- "origin.ai_values": "AI가 채운 값: {n}개, 미검증: {open}개"
+ "origin.ai_values": "AI가 채운 값: {n}개, 미검증: {open}개",
+ "value_source.badge": "출처",
+ "value_source.tip.title": "값의 출처",
+ "value_source.tip.page": "{n}쪽",
+ "value_source.tip.conf": "신뢰도 {p}%",
+ "value_source.tip.att": "첨부 문서 #{id}",
+ "value_source.precise": "AI 패밀리: 모든 치수에 출처 명시",
+ "value_source.precise_hint": "AI 어시스턴트는 각 치수가 어디서 왔는지 밝혀야 합니다. 그렇지 않은 패밀리는 거부됩니다."
 }

@@ -78,5 +78,10 @@
  "ce.laying.conduit_wall": "I rør, i vegg",
  "ce.laying.clipped": "Festet, åpen",
  "ce.laying.tray": "Kabelbru, i luft",
- "ce.laying.ground": "I grunnen"
+ "ce.laying.ground": "I grunnen",
+ "ce.assume.tray": "Regnet som en massiv kabelbru (IEC 60364-5-52, metode C): de mindre, tryggere strømmene.",
+ "ce.assume.ground": "Lagt direkte i bakken (IEC 60364-5-52, metode D2). Temperaturen her er jordtemperaturen.",
+ "ce.assume.ground3": "IEC-tabellene her har ingen kontrollerte verdier for tre faser i bakken. Velg en annen leggemetode eller del opp kretsen.",
+ "ce.source.one": "Lav sikkerhet: noen av disse IEC-tallene kommer fra bare én offentlig kilde. Kontroller dem i standarden.",
+ "ce.source.two": "Disse IEC-tallene stemmer overens i to offentlige kilder."
 }

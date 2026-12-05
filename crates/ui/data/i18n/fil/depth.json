@@ -18,5 +18,9 @@
  "depth.heat": "Heat map ng lalim",
  "depth.heat.row": "Lalim",
  "depth.settings": "Lalim ng disenyo ng proyektong ito",
- "depth.settings_desc": "Lalim na sinusundan ng AI katulong, D1 hanggang D5, may switch at sariling lalim kada disiplina; naka-save sa project file"
+ "depth.settings_desc": "Lalim na sinusundan ng AI katulong, D1 hanggang D5, may switch at sariling lalim kada disiplina; naka-save sa project file",
+ "depth.disc_full.arch": "Arkitektura",
+ "depth.disc_full.struct": "Istruktura",
+ "depth.disc_full.mep": "Mga serbisyo ng gusali",
+ "depth.disc_full.doc": "Mga dokumento"
 }

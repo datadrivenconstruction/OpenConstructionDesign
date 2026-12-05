@@ -21,5 +21,18 @@
  "api.cmd.generate_block": "Magplano ng bloke ng mga gusali sa mga lote na may magkakabahaging patakaran ng site",
  "api.cmd.measure_save": "I-save ang sukat sa isang view",
  "api.cmd.edit_mass": "Magdagdag ng hakbang sa history ng mass: push, draft, shell, fillet, chamfer, offset o split",
- "api.cmd.mass_to_family": "Gumawa ng component family mula sa timeline ng mass"
+ "api.cmd.mass_to_family": "Gumawa ng component family mula sa timeline ng mass",
+ "api.cmd.trim_lines": "I-trim ang dalawang linya hanggang sa kanilang sulok",
+ "api.cmd.extend_line": "Pahabain ang linya hanggang sa hangganan",
+ "api.cmd.align_line": "I-align ang isang linya sa isa pang linya",
+ "api.cmd.set_value_source": "Itala kung saan galing ang isang value",
+ "api.cmd.author_scene": "Bumuo ng inilarawang eksena ng mga level, kuwarto, butas, sahig, bubong at istruktura sa isang hakbang",
+ "api.cmd.create_room": "Gumawa ng kuwarto kasama ang mga dingding, sahig, pinto at bintana nito sa isang hakbang",
+ "api.cmd.make_family": "Gumawa ng component family mula sa target; nagiging isang instance ang target",
+ "api.cmd.elem_describe": "Ilista ang bawat parameter ng isang elemento kasama ang uri, unit at value",
+ "api.cmd.elem_set": "Magtakda ng isang parameter ng isang elemento",
+ "api.cmd.elem_set_type": "Bigyan ang isang elemento ng ibang uri o kopya ng uri nito",
+ "api.cmd.mate_connectors": "Pagdugtungin ang dalawang component sa kanilang mga connector, ililipat ang pangalawa",
+ "api.cmd.suggest_connections": "Mga may-uring koneksyon para sa mga miyembro ng anumang materyal, kasama ang family at dahilan",
+ "api.cmd.check_connections": "Mga natuklasan sa pagitan, gilid at banggaan ng mga koneksyon, may mga payo sa ayos"
 }

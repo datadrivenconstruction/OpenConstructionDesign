@@ -56,5 +56,6 @@
  "orient_cube.wp.level_plane": "레벨 {level}",
  "orient_cube.wp.grid": "그리드 {name}",
  "orient_cube.wp.now_named": "이름 있는 평면 \"{name}\"",
- "snap.work_plane": "작업 평면"
+ "snap.work_plane": "작업 평면",
+ "orient_cube.menu.detail": "상세 수준"
 }

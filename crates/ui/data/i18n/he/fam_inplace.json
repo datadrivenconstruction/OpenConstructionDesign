@@ -1,0 +1,13 @@
+{
+ "cmd.mod.family_edit": "ערוך משפחה במקום",
+ "cmd.mod.family_finish": "סיים עריכת משפחה",
+ "cmd.mod.family_cancel": "בטל עריכת משפחה",
+ "fam_inplace.already": "משפחה כבר נערכת: סיים או בטל אותה קודם",
+ "fam_inplace.one_instance": "בחר מופע אחד של משפחה",
+ "fam_inplace.edit_hint": "ערוך את החלקים בכל כלי, ואז סיים: כל מופע מתעדכן",
+ "fam_inplace.not_editing": "אף משפחה אינה נערכת",
+ "fam_inplace.updated": "המשפחה עודכנה בכל מופע",
+ "fam_inplace.cancelled": "עריכת המשפחה בוטלה",
+ "fam_inplace.bar_title": "עורך משפחה במקום",
+ "fam_inplace.advanced": "עורך מתקדם"
+}

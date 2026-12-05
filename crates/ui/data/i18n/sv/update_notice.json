@@ -1,0 +1,18 @@
+{
+ "update_check.card.title": "Version {v} finns tillgänglig",
+ "update_check.card.nolines": "Öppna utgivningssidan för att se vad som är nytt.",
+ "update_check.card.download": "Ladda ned",
+ "update_check.card.download.name": "Ladda ned version {v}",
+ "update_check.card.download.tip": "Öppnar utgivningssidan i din webbläsare. Redigeraren laddar inte ned eller installerar något.",
+ "update_check.card.hide": "Dölj",
+ "update_check.card.hide.name": "Dölj notisen för version {v}",
+ "update_check.card.hide.tip": "Döljer den här notisen tills en nyare version kommer. Du kan stänga av uppdateringskontroller i Inställningar.",
+ "update_check.ask.title": "Söka efter nya versioner?",
+ "update_check.ask.body": "Vid varje start frågar redigeraren GitHub, högst en gång om dagen, om det finns en nyare utgåva. Begäran innehåller inga versions-, system- eller projektuppgifter. Inget skickas om du inte säger ja. Du kan ändra detta i Inställningar när som helst.",
+ "update_check.ask.yes": "Ja, sök vid varje start",
+ "update_check.ask.yes.tip": "Frågar GitHub efter den senaste utgåvan när redigeraren startar (högst en gång om dagen).",
+ "update_check.ask.no": "Nej, aldrig",
+ "update_check.ask.no.tip": "Ansluter aldrig. Sök nu finns kvar i Inställningar.",
+ "update_check.ask.yes.short": "Ja",
+ "update_check.ask.no.short": "Nej"
+}

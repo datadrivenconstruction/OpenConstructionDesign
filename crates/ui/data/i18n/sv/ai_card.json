@@ -1,0 +1,30 @@
+{
+ "ai.card.collapse": "Fäll ihop AI-assistenten",
+ "ai.card.expand": "Öppna AI-assistenten",
+ "ai.card.pin": "Fäst vid sidan",
+ "ai.card.unpin": "Lossa och låt flyta över ritningen",
+ "ai.card.menu": "Kortets position",
+ "ai.card.left": "Flytta åt vänster",
+ "ai.card.right": "Flytta åt höger",
+ "ai.card.reset": "Återställ position och storlek",
+ "ai.card.pill": "Steg {k} av {n} · {name}",
+ "ai.card.pill_wait": "Väntar på modellen",
+ "ai.card.unread": {
+  "one": "# nytt meddelande",
+  "other": "# nya meddelanden"
+ },
+ "ai.card.error": "Något misslyckades: öppna AI-assistenten för att se vad",
+ "ai.card.jump": "Hoppa till senaste",
+ "ai.card.jump_new": {
+  "one": "# ny",
+  "other": "# nya"
+ },
+ "ai.card.tag": "Visa detta element",
+ "ai.card.tag_many": "Dolda element: {n}. Öppna listan",
+ "ai.card.tag_row": "Element {n}",
+ "ai.card.new": "Nytt samtal",
+ "ai.card.previous": "Föregående samtal",
+ "ai.card.leave": "Detta stoppar det pågående svaret och släpper det väntande utkastet. Själva samtalet sparas.",
+ "ai.card.leave_yes": "Fortsätt",
+ "ai.card.leave_no": "Stanna här"
+}

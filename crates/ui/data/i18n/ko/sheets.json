@@ -28,5 +28,6 @@
  "sheets.err.cut": "절단 높이는 유한한 숫자여야 합니다",
  "sheets.err.position": "시트 위의 위치는 유한한 숫자여야 합니다",
  "sheets.err.crop": "자르기 영역은 비어 있지 않은 상자여야 합니다",
- "sheets.err.single_view": "뷰포트는 정확히 하나의 뷰를 표시해야 합니다"
+ "sheets.err.single_view": "뷰포트는 정확히 하나의 뷰를 표시해야 합니다",
+ "sheets.new.empty_hint": "새 시트는 비어 있습니다: 뷰를 직접 배치합니다. 또는 평면, 단면, 뷰가 포함된 모든 시트를 한 번에 만드세요."
 }

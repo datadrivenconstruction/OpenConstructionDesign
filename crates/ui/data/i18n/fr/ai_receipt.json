@@ -23,5 +23,10 @@
  "ai.receipt.promote_failed": "La famille n'a pas pu être rendue active",
  "cmd.ai.receipt_undo": "Annuler le dernier plan IA",
  "ai.receipt.play": "Lire la construction",
- "ai.receipt.play.tip": "Regardez cette application se construire, la caméra suit"
+ "ai.receipt.play.tip": "Regardez cette application se construire, la caméra suit",
+ "ai.receipt.keep_family": "Nouvelle famille : {name}",
+ "ai.receipt.keep": "Garder dans ma bibliothèque",
+ "ai.receipt.keep.tip": "Enregistrer cette famille dans votre dossier de bibliothèque, pour que le projet suivant n’ait qu’à régler ses valeurs",
+ "ai.receipt.kept": "La famille est dans votre bibliothèque",
+ "ai.receipt.keep_failed": "La famille n’a pas été conservée : {why}"
 }

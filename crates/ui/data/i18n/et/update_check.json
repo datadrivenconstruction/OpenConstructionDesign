@@ -15,5 +15,6 @@
  "update_check.unfit": "See versioon ({v}) on vanem kui soovitatud miinimumversioon {f}. Uuendamine on soovitatav.",
  "update_check.close": "Sulge",
  "update_check.open_failed": "Väljalaske lehte ei õnnestunud avada.",
- "update_check.toast.unfit": "See versioon ({v}) on vanem kui soovitatud miinimumversioon {f}."
+ "update_check.toast.unfit": "See versioon ({v}) on vanem kui soovitatud miinimumversioon {f}.",
+ "update_check.desc": "Küsib GitHubilt selle projekti viimast väljaannet, kõige rohkem kord päevas. Ei saada versiooni-, süsteemi- ega projektiandmeid. Ei laadi ega paigalda kunagi midagi."
 }

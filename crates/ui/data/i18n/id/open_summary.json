@@ -28,5 +28,6 @@
  "open_summary.cat.railing": "Pagar",
  "open_summary.cat.ramp": "Ramp",
  "open_summary.cat.mep_run": "Pipa, saluran, dan kabel",
- "open_summary.cat.comp": "Komponen"
+ "open_summary.cat.comp": "Komponen",
+ "open_summary.sec.approx": "Diperkirakan: {n}"
 }

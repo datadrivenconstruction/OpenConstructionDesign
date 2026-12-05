@@ -144,5 +144,6 @@
  "quick.tips.prev": "Orqaga",
  "quick.tips.next": "Keyingi",
  "quick.tips.finish": "Tayyor",
- "quick.tips.never": "Boshqa ko'rsatilmasin"
+ "quick.tips.never": "Boshqa ko'rsatilmasin",
+ "quick.hud.all": "Tanlov uchun barcha buyruqlar"
 }

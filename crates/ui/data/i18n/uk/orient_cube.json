@@ -56,5 +56,6 @@
  "orient_cube.wp.level_plane": "Рівень {level}",
  "orient_cube.wp.grid": "Вісь {name}",
  "orient_cube.wp.now_named": "Іменована площина «{name}»",
- "snap.work_plane": "Робоча площина"
+ "snap.work_plane": "Робоча площина",
+ "orient_cube.menu.detail": "Рівень деталізації"
 }

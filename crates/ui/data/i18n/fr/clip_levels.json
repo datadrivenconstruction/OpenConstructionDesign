@@ -1,0 +1,13 @@
+{
+ "clip.why.nothing": "Rien n’a été collé",
+ "clip.why.no_level": "Les axes et les plans de référence n’ont pas de niveau : ils traversent déjà tous les étages",
+ "clip.why.rooms": "Une zone est une liste de pièces : copiez ses pièces avec elle",
+ "clip.why.height": "La hauteur du terrain n’est pas connue : copiez-la à nouveau",
+ "clip.why.rebar": "Les barres vivent dans leur hôte : copiez l’hôte avec elles, ou déplacez les barres avec Autre hôte…",
+ "clip.why.axis": "Un axe analytique suit son élément : copiez l’élément",
+ "clip.why.host": "Il vit dans son hôte : copiez l’hôte avec lui",
+ "clip.why.opening": "Il n’y a ni mur, ni dalle, ni plafond pour lui à ce niveau : copiez son hôte avec lui",
+ "clip.why.view": "Une annotation de coupe ou de feuille reste dans sa vue",
+ "clip.why.refs": "Une cote a besoin des éléments qu’elle mesure : copiez-les avec elle",
+ "clip.why.same_level": "Les éléments sont déjà à ce niveau : choisissez-en un autre"
+}

@@ -1,5 +1,9 @@
 {
  "help_nav.help.back_tip": "Артқа",
  "help_nav.help.unknown_cmd": "Бұл команда осы нұсқада қолжетімсіз",
- "help_nav.help.search_label": "Анықтама тақырыптарын іздеу"
+ "help_nav.help.search_label": "Анықтама тақырыптарын іздеу",
+ "help_nav.help.guide": "Пайдаланушы нұсқаулығы",
+ "help_nav.help.ask": "Сұрақ қою",
+ "help_nav.help.bug": "Мәселе туралы хабарлау",
+ "help_nav.help.english_only": "Анықтама тақырыптары ағылшын тілінде; олар әлі аударылмаған."
 }

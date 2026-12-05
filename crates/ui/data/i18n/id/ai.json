@@ -346,5 +346,11 @@
  "ai.ask.start": "Mulai saja, pilihkan untuk saya",
  "ai.ask.start_msg": "Mulai saja. Pilih sendiri yang belum pasti dan sebutkan asumsi Anda.",
  "ai.plan.show_build": "Tampilkan per langkah",
- "ai.ask.best": "Disarankan"
+ "ai.ask.best": "Disarankan",
+ "ai.err.limit_repeat": "Model AI terus mengulang panggilan yang ditolak, sehingga giliran dihentikan. Tidak ada yang dikerjakan lagi: ubah permintaan atau modelnya, atau perbaiki hal yang menghalangi panggilan.",
+ "ai.export.path": "File: {path}",
+ "ai.state.no_profile.kept": "Pertanyaan Anda disimpan. Pertanyaan dikirim setelah asisten AI terhubung.",
+ "ai.tool.check_layout": "Memeriksa pintu dan sirkulasi",
+ "ai.tool.render_sheet": "Merender lembar gambar",
+ "ai.settings.model_pick": "Pilih model AI"
 }

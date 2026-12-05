@@ -346,5 +346,11 @@
  "ai.ask.start": "Zacznij, wybierz za mnie",
  "ai.ask.start_msg": "Zacznij. Wybierz sam to, co nieustalone, i powiedz, co założono.",
  "ai.plan.show_build": "Pokaż krok po kroku",
- "ai.ask.best": "Zalecane"
+ "ai.ask.best": "Zalecane",
+ "ai.err.limit_repeat": "Model AI wciąż powtarzał odrzucone wywołanie, więc tura została zatrzymana. Nic więcej nie zrobiono: zmień zapytanie lub model albo usuń to, co blokuje wywołanie.",
+ "ai.export.path": "Plik: {path}",
+ "ai.state.no_profile.kept": "Twoje pytanie zostało zachowane. Zostanie wysłane po połączeniu z asystentem AI.",
+ "ai.tool.check_layout": "Sprawdzanie drzwi i dróg komunikacji",
+ "ai.tool.render_sheet": "Rysowanie arkusza rysunkowego",
+ "ai.settings.model_pick": "Wybierz model AI"
 }

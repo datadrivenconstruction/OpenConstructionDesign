@@ -410,5 +410,9 @@
  "norm_rule.za.riser": "Üldtrepi astme kõrgus kuni 0,2 m",
  "norm_rule.za.step": "Astmevalemit ei ole: astme kõrgust ja sügavust piiratakse eraldi.",
  "norm_rule.za.sw": "Üldtrepimarsi laius vähemalt 1,0 m",
- "norm_rule.za.tread": "Üldtrepi astme laius vähemalt 0,25 m"
+ "norm_rule.za.tread": "Üldtrepi astme laius vähemalt 0,25 m",
+ "norm_rule.ca.stair.riser_min": "Trepi tõus vähemalt 125 mm",
+ "norm_rule.us.door.height": "Ukse vaba kõrgus vähemalt 80 in (2,032 m)",
+ "norm_rule.us.stair.headroom": "Trepi läbipääsukõrgus vähemalt 80 in (2,032 m)",
+ "norm_rule.us.stair.riser_min": "Trepi tõus vähemalt 4 in (0,102 m)"
 }

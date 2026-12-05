@@ -28,5 +28,6 @@
  "open_summary.cat.railing": "Korkuluklar",
  "open_summary.cat.ramp": "Rampalar",
  "open_summary.cat.mep_run": "Borular, kanallar ve kablolar",
- "open_summary.cat.comp": "Bileşenler"
+ "open_summary.cat.comp": "Bileşenler",
+ "open_summary.sec.approx": "Yaklaşık: {n}"
 }

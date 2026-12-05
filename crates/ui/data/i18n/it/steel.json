@@ -39,5 +39,13 @@
  "steel.col.mass_kg": "Massa, kg",
  "steel.col.mark": "Marca",
  "steel.col.thickness_mm": "Spessore, mm",
- "steel.col.area_m2": "Area, m²"
+ "steel.col.area_m2": "Area, m²",
+ "steel.type.post_cap": "Cappello del montante",
+ "steel.type.beam_bracket": "Staffa per trave",
+ "steel.type.half_lap": "Giunto a mezzo legno",
+ "steel.type.mortise_tenon": "Mortasa e tenone",
+ "steel.type.dowel_seat": "Sede dello spinotto",
+ "steel.role.screw": "Vite",
+ "steel.role.dowel": "Spinotto",
+ "steel.role.corbel": "Mensola"
 }

@@ -23,5 +23,10 @@
  "ai.receipt.promote_failed": "Familien kunne ikke gøres aktiv",
  "cmd.ai.receipt_undo": "Fortryd sidste AI-plan",
  "ai.receipt.play": "Afspil opbygning",
- "ai.receipt.play.tip": "Se denne ændring blive bygget, kameraet følger med"
+ "ai.receipt.play.tip": "Se denne ændring blive bygget, kameraet følger med",
+ "ai.receipt.keep_family": "Ny familie: {name}",
+ "ai.receipt.keep": "Gem i mit bibliotek",
+ "ai.receipt.keep.tip": "Gem denne familie i din biblioteksmappe, så næste projekt kun skal angive sine tal",
+ "ai.receipt.kept": "Familien er i dit bibliotek",
+ "ai.receipt.keep_failed": "Familien blev ikke gemt: {why}"
 }

@@ -410,5 +410,9 @@
  "norm_rule.za.riser": "公共楼梯踏步高度不大于0.2 m",
  "norm_rule.za.step": "无步距公式：踏步高度和宽度分别限制。",
  "norm_rule.za.sw": "公共楼梯梯段宽度不小于1.0 m",
- "norm_rule.za.tread": "公共楼梯踏步宽度不小于0.25 m"
+ "norm_rule.za.tread": "公共楼梯踏步宽度不小于0.25 m",
+ "norm_rule.ca.stair.riser_min": "楼梯踢面高度至少 125 mm",
+ "norm_rule.us.door.height": "门净高至少 80 in (2.032 m)",
+ "norm_rule.us.stair.headroom": "楼梯净空高度至少 80 in (2.032 m)",
+ "norm_rule.us.stair.riser_min": "楼梯踢面高度至少 4 in (0.102 m)"
 }

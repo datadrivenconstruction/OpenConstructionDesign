@@ -194,5 +194,7 @@
   "one": "# varování",
   "few": "# varování",
   "other": "# varování"
- }
+ },
+ "toast.more": "+{n}",
+ "warn.toast": "⚠ {n}: {text}"
 }

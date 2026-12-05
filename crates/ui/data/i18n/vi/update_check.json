@@ -15,5 +15,6 @@
  "update_check.unfit": "Phiên bản này ({v}) cũ hơn phiên bản tối thiểu được khuyến nghị {f}. Nên cập nhật.",
  "update_check.close": "Đóng",
  "update_check.open_failed": "Không thể mở trang phát hành.",
- "update_check.toast.unfit": "Phiên bản này ({v}) cũ hơn phiên bản tối thiểu được khuyến nghị {f}."
+ "update_check.toast.unfit": "Phiên bản này ({v}) cũ hơn phiên bản tối thiểu được khuyến nghị {f}.",
+ "update_check.desc": "Hỏi GitHub bản phát hành mới nhất của dự án này, tối đa một lần mỗi ngày. Không gửi dữ liệu phiên bản, hệ thống hay dự án. Không bao giờ tải về hay cài đặt gì."
 }

@@ -88,5 +88,6 @@
  "dset.finish.concrete_sealed": "防塵コンクリート",
  "dset.finish.tile_frost": "耐凍害タイル",
  "dset.finish.plaster": "漆喰",
- "dset.finish.laminate": "ラミネート"
+ "dset.finish.laminate": "ラミネート",
+ "dset.area.decimal": "."
 }
