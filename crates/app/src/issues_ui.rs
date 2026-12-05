@@ -1277,6 +1277,56 @@ fn export(app: &mut EditorApp, st: &mut State, v: BcfVersion) {
     });
 }
 
+/// `--ui-shot` step `issues-demo list|detail|form|bad`: a few issues with assignees and due dates,
+/// the window open on the list, on an overdue one, on the new-issue form, or on the form with a bad date.
+pub fn demo(app: &mut EditorApp, what: &str) -> Result<(), String> {
+    if !matches!(what, "list" | "detail" | "form" | "bad") {
+        return Err("issues-demo list|detail|form|bad".to_string());
+    }
+    let mut first = 0;
+    for (i, (title, status, who, due, prio)) in [
+        ("Fire door swings into the corridor", "open", "Anna Berg", "2020-03-15", "critical"),
+        ("Column grid B/4 differs from the structure", "in_progress", "Omar Haddad", "2099-06-30", "high"),
+        ("Missing sleeve for the supply duct", "open", "Anna Berg", "2099-01-15", "normal"),
+        ("Stair handrail height", "resolved", "Mei Tanaka", "2020-01-10", "normal"),
+        ("Room 2.04 has no ceiling", "open", "", "", "low"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let mut t = Topic::new(title);
+        t.status = status.to_string();
+        t.assignee = who.to_string();
+        t.priority = prio.to_string();
+        t.bcf.due = if due.is_empty() { String::new() } else { format!("{due}T00:00:00Z") };
+        t.author = "Anna Berg".to_string();
+        let id = remarks::apply(&mut app.ed, Cmd::Add(Box::new(t)))?;
+        if i == 0 {
+            first = id;
+        }
+    }
+    ST.with(|s| {
+        let mut s = s.borrow_mut();
+        s.dirty = true;
+        match what {
+            "form" | "bad" => {
+                s.stage = Stage::Form;
+                s.form_title = "Window sill collides with the radiator".to_string();
+                s.form_assignee = "Omar Haddad".to_string();
+                s.form_due = if what == "bad" { "31.12.2099".to_string() } else { "2099-12-31".to_string() };
+                s.tried = true;
+            }
+            _ => {
+                s.open = true;
+                if what == "detail" {
+                    s.sel = Some(first);
+                }
+            }
+        }
+    });
+    Ok(())
+}
+
 /// One frame of the list window (`form` false) or the new-issue dialog for the layout contract.
 #[cfg(test)]
 pub(crate) fn layout_frame(app: &mut EditorApp, ctx: &egui::Context, form: bool) {
