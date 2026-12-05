@@ -1,0 +1,14 @@
+{
+ "space_loads.title": "الخدمات والأحمال",
+ "space_loads.people": "الأشخاص",
+ "space_loads.lighting": "الإنارة",
+ "space_loads.equipment": "المعدات",
+ "space_loads.heating_set": "نقطة ضبط التدفئة",
+ "space_loads.cooling_set": "نقطة ضبط التبريد",
+ "space_loads.airflow": "هواء الإمداد",
+ "space_loads.heating": "حمل التدفئة",
+ "space_loads.cooling": "حمل التبريد",
+ "space_loads.supply": "هواء الإمداد",
+ "space_loads.people_total": "الأشخاص",
+ "space_loads.tip": "رقم بهذه الوحدة، أو فارغ لقيمة المعايير. تُحسب الأحمال من الجدران والنوافذ وهذه القيم."
+}

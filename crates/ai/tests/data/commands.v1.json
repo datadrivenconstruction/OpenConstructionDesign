@@ -18133,6 +18133,43 @@
           "items": {
             "description": "Library family and type, at [x, y] or [x, y, z] in metres (z above the level, default 0), rotation_deg, optional system ref mep_system:3 to connect to, optional flow",
             "items": {
+              "additionalProperties": false,
+              "properties": {
+                "at": {
+                  "items": {
+                    "type": "number"
+                  },
+                  "maxItems": 3,
+                  "type": "array"
+                },
+                "family": {
+                  "type": "string"
+                },
+                "flow": {
+                  "type": "number"
+                },
+                "host": {
+                  "description": "Wall-hosted families (WC, Washbasin, Urinal, Radiator, Socket Outlet, Light Switch, Distribution Board): wall:12, or auto (default) for the nearest wall within 1 m of at; at is then snapped to the face on its side",
+                  "type": "string"
+                },
+                "level": {
+                  "type": "integer"
+                },
+                "rotation_deg": {
+                  "description": "Ignored on a wall: a wall-hosted fixture faces away from the wall",
+                  "type": "number"
+                },
+                "system": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "family",
+                "at"
+              ],
               "type": "object"
             },
             "maxItems": 200,
@@ -18215,10 +18252,10 @@
           }
         ]
       },
-      "summary": "Plan: place fixtures and devices from the library (WC, Washbasin, Bathtub, Sink, Radiator, Supply Diffuser, Exhaust Grille, Ceiling Light, Socket Outlet, Light Switch, Distribution Board, Air Handling Unit) with their connectors. Replies with the new comp refs.",
+      "summary": "Plan: place fixtures and devices from the library (WC, Washbasin, Bathtub, Sink, Radiator, Supply Diffuser, Exhaust Grille, Ceiling Light, Socket Outlet, Light Switch, Distribution Board, Air Handling Unit) with their connectors; wall-hosted ones stand on the nearest wall or on host. Replies with the new comp refs.",
       "surface": "all",
       "text": "api.cmd.place_fixtures",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,
@@ -18982,6 +19019,174 @@
       "summary": "Plan: join two components at their connectors. Component b moves and turns so its connector meets a's with the axes opposed (a pump's Discharge to a valve's Inlet), and a rigid assembly joint ties them. Connector kind, system and size must match; a size mismatch is refused with the types of b's family that fit.",
       "surface": "all",
       "text": "api.cmd.mate_connectors",
+      "version": 1
+    },
+    {
+      "destructive": false,
+      "id": "compute_loads",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "level": {
+            "description": "Only the rooms of this level id",
+            "type": "integer"
+          },
+          "rooms": {
+            "description": "Only these rooms, room:3; default every room",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 500,
+            "type": "array"
+          },
+          "zone": {
+            "description": "Only the rooms of this zone, zone:2",
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "kind": "query",
+      "read_only": true,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Heating and cooling loads of the rooms of any model, drawn or imported, per room and per zone with totals: transmission by facade, windows, roof and ground, infiltration, solar, people, lighting, equipment, outdoor and supply air. Inputs are each room's people, lighting_w_m2, equipment_w_m2, set points and supply_airflow_m3h (elem_set; auto: the norm pack's values).",
+      "surface": "all",
+      "text": "api.cmd.compute_loads",
+      "version": 1
+    },
+    {
+      "destructive": false,
+      "id": "list_connectors",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "elems": {
+            "description": "Placed components, comp:12",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": "array"
+          }
+        },
+        "required": [
+          "elems"
+        ],
+        "type": "object"
+      },
+      "kind": "query",
+      "read_only": true,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Connectors of placed components (fixtures, terminals, equipment): name, domain, system, size, point, direction and the run that ends there. Use the refs (comp:12/Cold) in route_mep and mate_connectors.",
+      "surface": "all",
+      "text": "api.cmd.list_connectors",
       "version": 1
     },
     {

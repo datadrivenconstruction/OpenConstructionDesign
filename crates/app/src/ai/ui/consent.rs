@@ -131,7 +131,7 @@ pub fn schedule_cat(name: &str) -> Option<Cat> {
         "ceiling" => Cat::Ceilings,
         "stair" => Cat::Stairs,
         "railing" => Cat::Railings,
-        "mep" => Cat::MepRuns,
+        "mep" | "mep_run" | "mep_runs" | "duct" | "pipe" => Cat::MepRuns,
         "comp" => Cat::Components,
         _ => return None,
     })

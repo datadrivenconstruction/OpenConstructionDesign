@@ -559,12 +559,7 @@ impl Model {
         if let Some(p) = ports.iter().find(|p| p.name == name) {
             return Ok(p.clone());
         }
-        let have: Vec<&str> = ports.iter().map(|p| p.name.as_str()).collect();
-        bad(if have.is_empty() {
-            format!("component {comp} has no connectors")
-        } else {
-            format!("component {comp} has no connector {name}; it has {}", have.join(", "))
-        })
+        Err(self.no_connector(comp, name))
     }
 
     /// The types of `comp`'s family whose connector `name` has `size`: the hint of a mismatch.

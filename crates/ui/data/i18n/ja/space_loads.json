@@ -1,0 +1,14 @@
+{
+ "space_loads.title": "設備と負荷",
+ "space_loads.people": "人数",
+ "space_loads.lighting": "照明",
+ "space_loads.equipment": "機器",
+ "space_loads.heating_set": "暖房設定温度",
+ "space_loads.cooling_set": "冷房設定温度",
+ "space_loads.airflow": "給気量",
+ "space_loads.heating": "暖房負荷",
+ "space_loads.cooling": "冷房負荷",
+ "space_loads.supply": "給気量",
+ "space_loads.people_total": "人数",
+ "space_loads.tip": "この単位の数値、または空欄で基準値。負荷は壁、窓とこれらの値から計算されます。"
+}
