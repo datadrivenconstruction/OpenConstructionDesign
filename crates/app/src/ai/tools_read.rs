@@ -1136,7 +1136,7 @@ fn no_rooms_reply(c: &mut Core, cat: &str) -> Option<Done> {
 fn schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let mut all = rows::rows(&c.ed);
     if a["cat"].as_str().and_then(norm_cat) == Some("mep") {
-        mep_flow_nums(&c.ed.model, std::rc::Rc::make_mut(&mut all));
+        mep_flow_nums(&c.ed.model, std::rc::Rc::<Vec<_>>::make_mut(&mut all).as_mut_slice());
     }
     let hits = schedule_rows(c, &all, a, cx)?;
     if hits.is_empty() {
