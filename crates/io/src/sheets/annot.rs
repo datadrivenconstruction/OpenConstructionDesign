@@ -168,6 +168,12 @@ pub(super) fn free_head(
         add(m, u, -s),
         add(m, u, -2.0 * s),
         add(c, u, 3.0 * s),
+        add(c, p, 2.0 * hw + 1.0),
+        add(c, p, -2.0 * hw - 1.0),
+        add(add(c, u, s), p, 2.0 * hw + 1.0),
+        add(add(c, u, s), p, -2.0 * hw - 1.0),
+        add(m, p, 2.0 * hw + 1.0),
+        add(m, p, -2.0 * hw - 1.0),
     ];
     if room {
         // a room tag stays in its room: the ring about its place, nearest first
@@ -175,7 +181,9 @@ pub(super) fn free_head(
     }
     let cost = |q: [f64; 2]| {
         let r = [q[0] - hw, q[1] - hh, q[0] + hw, q[1] + hh];
-        LINE_COST * crossings(&r, work) as f64 + texts.iter().map(|t| overlap(&r, t)).sum::<f64>()
+        // a text under the tag weighs as much as a line through it
+        let on: Vec<f64> = texts.iter().map(|t| overlap(&r, t)).filter(|a| *a > 0.0).collect();
+        LINE_COST * (crossings(&r, work) + on.len()) as f64 + on.iter().sum::<f64>()
     };
     let mut best = (f64::INFINITY, c);
     for q in cands {
