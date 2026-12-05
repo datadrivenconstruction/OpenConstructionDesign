@@ -24,6 +24,7 @@ pub const WINDOW_PRESETS: &[Preset] = &[
 pub const SIDES: &[&str] = &["north", "south", "east", "west"];
 
 /// A door or window type of the library: `create_elements` items name it as `type`.
+#[derive(Debug)]
 pub struct OpeningType {
     pub name: &'static str,
     pub width: f64,
