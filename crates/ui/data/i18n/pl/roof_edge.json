@@ -18,6 +18,7 @@
  "cmd.arch.roof_taper": "Spadkowa izolacja",
  "roof_edge.done": "Gotowe",
  "roof_edge.failed": "Nie udało się zastosować",
+ "roof_edge.preset_same": "Dach ma już ten kształt",
  "roof_edge.need_roof": "Zaznacz dach lub utwórz go na tym poziomie",
  "roof_edge.need_slab": "Zaznacz strop",
  "roof_edge.need_walls": "Zaznacz ściany po kolei wzdłuż biegu",

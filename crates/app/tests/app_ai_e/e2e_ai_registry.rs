@@ -114,6 +114,14 @@ fn an_edit_is_a_draft_and_apply_is_one_undo_step() {
 /// Edit commands whose Apply is proved in another suite, with the test that proves it.
 const APPLY_ELSEWHERE: &[(&str, &str)] = &[
     ("run_generator", "e2e_ai_create: generate"),
+    ("add_room_separator", "e2e_ai_cover_rooms"),
+    ("edit_zones", "e2e_ai_cover_rooms"),
+    ("lock_param", "e2e_ai_cover_rooms"),
+    ("verify_values", "e2e_ai_cover_rooms"),
+    ("add_railing", "e2e_ai_cover_rooms"),
+    ("add_ramp", "e2e_ai_cover_rooms"),
+    ("edit_keynotes", "e2e_ai_cover_rooms"),
+    ("edit_phases", "e2e_ai_cover_rooms"),
     ("apply_fix", "e2e_ai_flow: Cap::Check"),
     ("define_rule", "e2e_ai_checks"),
     ("ops_propose", "e2e_ai_mcp"),
@@ -141,6 +149,18 @@ const APPLY_ELSEWHERE: &[(&str, &str)] = &[
     ("author_scene", "e2e_ai_scene: a_two_storey_house_is_one_call_and_one_undo_step"),
     ("create_room", "e2e_ai_room: a_rectangular_room_is_one_undo_step"),
     ("place_footings", "e2e_ai_levels: place_footings"),
+    ("edit_roof", "e2e_ai_build: roof_presets_match_the_preset_buttons"),
+    ("place_foundation", "e2e_ai_build: strip_footings_match_the_strip_command_and_are_not_doubled"),
+    ("create_views", "e2e_ai_build: elevations_and_level_sheets_match_the_view_commands"),
+    ("add_dims", "e2e_ai_draft: linear_dims_chain_reads_back_and_matches_the_dimension_tool"),
+    ("tag_elements", "e2e_ai_draft: tags_and_marks_read_back_and_match_the_model_calls"),
+    ("add_annotation", "e2e_ai_draft: annotations_read_back_and_match_the_model_call"),
+    ("distribute_openings", "e2e_ai_draft: distribute_openings_spreads_a_door_like_the_distribute_tool"),
+    ("match_properties", "e2e_ai_draft: match_properties_copies_from_the_sample_like_the_ribbon"),
+    ("edit_groups", "e2e_ai_draft: groups_are_created_placed_changed_and_refused_like_the_clip_commands"),
+    ("paste_elements", "e2e_ai_draft: paste_elements_puts_a_floor_on_other_levels_in_one_undo_step"),
+    ("cut_geometry", "e2e_ai_draft: cut_geometry_and_demolish_match_the_model_calls"),
+    ("demolish_elements", "e2e_ai_draft: cut_geometry_and_demolish_match_the_model_calls"),
     ("create_terrain", "e2e_ai_levels: create_terrain"),
     // an undo or redo takes back or brings back an existing step; it needs a step applied first
     ("undo_step", "e2e_ai_mcp: an_agent_undo_and_redo_wait_for_the_persons_apply_and_name_the_persons_steps"),
@@ -299,6 +319,11 @@ fn scenario(id: &str, ed: &Editor, panel: i64) -> Vec<Script> {
         "elem_set_type" => vec![tool(
             id,
             json!({"title": "Own type", "ref": format!("wall:{wall}"), "new_type_name": "Wall own"}),
+        )],
+        "edit_type" => vec![tool(
+            id,
+            json!({"title": "Thicker type", "ref": format!("wall:{wall}"),
+                "layers": [{"material": "concrete", "thickness_mm": 250.0, "function": "structure"}]}),
         )],
         _ => modify_scenario(id, wall, ed.level),
     }

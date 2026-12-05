@@ -18,6 +18,7 @@
  "cmd.arch.roof_taper": "Изолация с наклон",
  "roof_edge.done": "Готово",
  "roof_edge.failed": "Не може да се приложи",
+ "roof_edge.preset_same": "Покривът вече има тази форма",
  "roof_edge.need_roof": "Изберете покрив или създайте такъв на това ниво",
  "roof_edge.need_slab": "Изберете под",
  "roof_edge.need_walls": "Изберете стените по реда на трасето",

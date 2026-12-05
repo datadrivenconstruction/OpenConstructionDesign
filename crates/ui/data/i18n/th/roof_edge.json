@@ -18,6 +18,7 @@
  "cmd.arch.roof_taper": "ฉนวนลาดเอียง",
  "roof_edge.done": "เสร็จแล้ว",
  "roof_edge.failed": "ใช้ไม่ได้",
+ "roof_edge.preset_same": "หลังคามีรูปทรงนี้อยู่แล้ว",
  "roof_edge.need_roof": "เลือกหลังคาหรือสร้างหนึ่งอันในระดับนี้",
  "roof_edge.need_slab": "เลือกพื้น",
  "roof_edge.need_walls": "เลือกผนังตามลำดับตามแนวทาง",

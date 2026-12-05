@@ -18,6 +18,7 @@
  "cmd.arch.roof_taper": "Isolamento a pendenza",
  "roof_edge.done": "Fatto",
  "roof_edge.failed": "Impossibile applicare",
+ "roof_edge.preset_same": "La copertura ha già questa forma",
  "roof_edge.need_roof": "Seleziona una copertura o creane una su questo livello",
  "roof_edge.need_slab": "Seleziona un solaio",
  "roof_edge.need_walls": "Seleziona i muri in ordine lungo il tratto",

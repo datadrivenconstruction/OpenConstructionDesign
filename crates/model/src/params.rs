@@ -13,7 +13,7 @@ use crate::ops::Inv;
 use crate::{Error, Model};
 
 /// Binding category -> instance table.
-pub const CATEGORIES: [(&str, &str); 17] = [
+pub const CATEGORIES: [(&str, &str); 18] = [
     ("wall", "wall"),
     ("door", "opening"),
     ("window", "opening"),
@@ -30,6 +30,7 @@ pub const CATEGORIES: [(&str, &str); 17] = [
     ("comp", "comp"),
     ("shaft", "shaft"),
     ("ramp", "ramp"),
+    ("zone", "zone"),
     ("group", "group_inst"),
 ];
 
@@ -45,7 +46,7 @@ pub const TYPE_OF: [(&str, &str, &str); 7] = [
 ];
 
 /// Tables whose rows the values refer to (instances and types), for the cascade.
-pub(crate) const VALUE_KINDS: [&str; 20] = [
+pub(crate) const VALUE_KINDS: [&str; 21] = [
     "group_inst",
     "wall",
     "opening",
@@ -62,6 +63,7 @@ pub(crate) const VALUE_KINDS: [&str; 20] = [
     "comp",
     "shaft",
     "ramp",
+    "zone",
     "wall_type",
     "slab_type",
     "member_type",

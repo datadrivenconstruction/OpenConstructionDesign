@@ -110,6 +110,7 @@ fn lower_tool(act: &ToolAct) -> Result<Vec<Op>, String> {
         }
         ToolAct::Annotate { .. } => return Err("plan annotation has no v1 form yet".into()),
         ToolAct::Terrain(_) => return Err("a terrain has no v1 form yet".into()),
+        ToolAct::Build(_) => return Err("roofs, foundations, views and sheets have no v1 form yet".into()),
         ToolAct::SetMaterial { .. } => return Err("a material look has no v1 form yet".into()),
         ToolAct::SetValueSource { .. } => return Err("a value source has no v1 form yet".into()),
         ToolAct::RenameType { .. } => return Err("a type rename has no v1 form yet".into()),
@@ -120,10 +121,13 @@ fn lower_tool(act: &ToolAct) -> Result<Vec<Op>, String> {
         ToolAct::ElemCreate { .. } => return Err("these elements have no v1 form yet".into()),
         ToolAct::ElemSet { .. } => return Err("an element parameter edit has no v1 form yet".into()),
         ToolAct::ElemType { .. } => return Err("an element type change has no v1 form yet".into()),
+        ToolAct::TypeEdit { .. } => return Err("a type edit has no v1 form yet".into()),
         ToolAct::AddSystems(_) => return Err("a new MEP system has no v1 form yet".into()),
         ToolAct::SizeSystem { .. } => return Err("sizing a network has no v1 form yet".into()),
         ToolAct::Mate { .. } => return Err("a connector mate has no v1 form yet".into()),
         ToolAct::FamilyPart { .. } => return Err("a family part size has no v1 form yet".into()),
+        ToolAct::Cover(_) => return Err("room, lock, railing, keynote and phase tools have no v1 form yet".into()),
+        ToolAct::Draft(_) => return Err("drafting and editing tools have no v1 form yet".into()),
     })
 }
 

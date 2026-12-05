@@ -498,16 +498,7 @@ fn sweep_cmd(ed: &mut Editor, cmd: Cmd, p: &Params) -> bool {
             (SweepHost::Walls(walls), z, sp.side)
         }
     };
-    let s = SweepSpec {
-        kind,
-        profile: sp.profile,
-        host,
-        side,
-        z,
-        dx: sp.dx,
-        dy: sp.dy,
-        material: None,
-    };
+    let s = sweep_spec(kind, &sp, host, z, side);
     run(ed, "roof_edge.done", move |m| m.add_sweep(&s).map(|_| ()))
 }
 
@@ -582,15 +573,34 @@ pub fn delete_elems(ed: &mut Editor, es: &[Elem]) -> bool {
 
 // ---------------------------------------------------------------- registration
 
+/// Slope, upper slope (degrees) and break height (m) a preset command starts from.
+pub fn preset_defaults(p: Preset) -> (f64, Option<f64>, f64) {
+    match p {
+        Preset::Mansard => (70.0, Some(25.0), 1.5),
+        Preset::Gambrel => (60.0, Some(25.0), 1.5),
+        _ => (30.0, None, 0.0),
+    }
+}
+
+/// The skylight a click places: `sky` is (width, length, curb height).
+pub fn skylight_spec(roof: i64, at: (f64, f64), sky: (f64, f64, f64)) -> SkylightSpec {
+    SkylightSpec { roof, center: at, width: sky.0, length: sky.1, curb: sky.2 }
+}
+
+/// The profile sweep a command adds on `host`.
+pub fn sweep_spec(kind: SweepKind, sp: &SweepParams, host: SweepHost, z: f64, side: i8) -> SweepSpec {
+    SweepSpec { kind, profile: sp.profile.clone(), host, side, z, dx: sp.dx, dy: sp.dy, material: None }
+}
+
 fn preset(app: &mut EditorApp, p: Preset) {
     let Some(roof) = need_roof(&mut app.ed) else {
         return;
     };
-    let (slope, upper, brk) = match p {
-        Preset::Mansard => (70.0, Some(25.0), 1.5),
-        Preset::Gambrel => (60.0, Some(25.0), 1.5),
-        _ => (30.0, None, 0.0),
-    };
+    let (slope, upper, brk) = preset_defaults(p);
+    if app.ed.model.roof_preset_is_current(roof, p, slope, upper, brk).unwrap_or(false) {
+        app.ed.say(Severity::Info, t("roof_edge.preset_same"));
+        return;
+    }
     run(&mut app.ed, "roof_edge.done", move |m| {
         m.apply_roof_preset(roof, p, slope, upper, brk)
     });
@@ -724,14 +734,7 @@ fn click(ed: &mut Editor, st: &mut State, p: V2) -> bool {
                 ed.say(Severity::Refusal, t("roof_edge.need_roof"));
                 return true;
             };
-            let (width, length, curb) = prm.sky;
-            let k = SkylightSpec {
-                roof,
-                center: (p.x, p.y),
-                width,
-                length,
-                curb,
-            };
+            let k = skylight_spec(roof, (p.x, p.y), prm.sky);
             run(ed, "roof_edge.hint.skylight_next", move |m| {
                 m.add_skylight(&k).map(|_| ())
             });

@@ -608,6 +608,7 @@ pub(crate) fn paste_instances(
     p: &Paster,
     o: &PasteOpts,
 ) -> Result<(), Error> {
+    let foreign = clip.project != clip::project_token(db)?;
     for ci in &clip.instances {
         let new: Vec<(&str, i64, i64)> = ci
             .members
@@ -625,7 +626,8 @@ pub(crate) fn paste_instances(
         if new.is_empty() {
             continue;
         }
-        let grp = ensure_group(db, &ci.group, &ci.def)?;
+        let def = if foreign { def_from(&ci.def, &clip.project) } else { ci.def.clone() };
+        let grp = ensure_group(db, &ci.group, &def)?;
         db.execute(
             "INSERT INTO group_inst(grp,level,x,y,rot,mirror) VALUES (?1,?2,?3,?4,?5,?6)",
             params![grp, level, ci.at.0 + o.dx, ci.at.1 + o.dy, ci.rot, ci.mirror as i64],
@@ -639,6 +641,18 @@ pub(crate) fn paste_instances(
         }
     }
     Ok(())
+}
+
+/// A definition taken into another model keeps the source's token, so its rows are remapped
+/// there as any paste from that project.
+fn def_from(def: &str, source: &str) -> String {
+    match Clip::from_text(def) {
+        Some(mut c) if c.project == clip::IN_MODEL => {
+            c.project = source.to_string();
+            c.to_text()
+        }
+        _ => def.to_string(),
+    }
 }
 
 /// A group with the same definition, or a new one; a foreign definition with the same name gets a suffix.
@@ -724,7 +738,7 @@ impl Model {
         if taken > 0 {
             return invalid("group: this name is taken");
         }
-        let def = clip::snapshot(&self.db, items, SnapOpts { relations: false })?;
+        let mut def = clip::snapshot(&self.db, items, SnapOpts { relations: false })?;
         if !def.unsupported.is_empty() {
             return invalid("group: some of these elements cannot be grouped");
         }
@@ -738,6 +752,7 @@ impl Model {
             }
         }
         let at = def.center();
+        def.project = clip::IN_MODEL.to_string();
         let text = def.to_text();
         self.op("group_add", |db| {
             db.execute(
@@ -965,6 +980,7 @@ impl Model {
         let c = def.center();
         let c_old = old_def.center();
         let base = def.base_level;
+        def.project = clip::IN_MODEL.to_string();
         let text = def.to_text();
         let turn_of = |i: i64| turned.iter().find(|t| t.inst == i);
         let own_items: Vec<(String, i64)> = items.iter().map(|i| (i.0.to_string(), i.1)).collect();

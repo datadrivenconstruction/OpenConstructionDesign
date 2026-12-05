@@ -20,20 +20,20 @@ ai.what_sent	dialog	-	shows data sent to model
 ann.cloud	gap	m.add_anno	revision cloud annotation
 ann.detail	gap	m.add_anno	detail region annotation
 ann.detail_line	gap	m.add_anno	detail line annotation
-ann.dim	gap	m.add_dims	linear dimension tool
-ann.dim_angular	gap	m.add_dims	angular dimension tool
+ann.dim	api	add_dims	linear dimension tool
+ann.dim_angular	api	add_dims	angular dimension tool
 ann.dim_auto	api	annotate_plans	auto dimensions for walls
-ann.dim_chain	gap	m.add_dims	dimension chain from walls
-ann.dim_radial	gap	m.add_dims	radial dimension tool
-ann.leader	gap	m.add_anno	leader annotation
+ann.dim_chain	api	add_dims	dimension chain from walls
+ann.dim_radial	api	add_dims	radial dimension tool
+ann.leader	api	add_annotation	leader annotation
 ann.legend	dialog	-	opens legends window; edits inside via add_legend
-ann.number	gap	m.set_mark	assigns element mark numbers
-ann.region	gap	m.add_anno	filled region annotation
-ann.spot_coord	gap	m.add_anno	spot coordinate annotation
-ann.spot_elev	gap	m.add_anno	spot elevation annotation
-ann.tag	gap	m.tag_element	tags element
+ann.number	api	tag_elements	assigns element mark numbers
+ann.region	api	add_annotation	filled region annotation
+ann.spot_coord	api	add_annotation	spot coordinate annotation
+ann.spot_elev	api	add_annotation	spot elevation annotation
+ann.tag	api	tag_elements	tags element
 ann.tag_all	api	annotate_plans	tags all elements by category
-ann.text	gap	m.add_anno	text note annotation
+ann.text	api	add_annotation	text note annotation
 app.ctx_tips	session	-	toggles contextual tips
 app.find	dialog	-	opens find bar
 app.help	dialog	-	opens help
@@ -52,37 +52,37 @@ arch.column	api	create_elements:column	column placement
 arch.component	api	create_elements:comp	component placement
 arch.curtain_wall	api	create_elements:curtain	curtain wall by line
 arch.door	api	create_elements:door	door on wall click
-arch.dormer	gap	m.add_host_opening	dormer in roof by sketch
-arch.fascia	gap	m.add_sweep	fascia sweep on roof edges
+arch.dormer	api	edit_roof:dormer	dormer in roof by sketch
+arch.fascia	api	edit_roof:fascia	fascia sweep on roof edges
 arch.floor	api	create_elements:floor	floor slab by loop
 arch.grid	api	create_elements:grid	grid line by two points
 arch.grid_pick	api	create_elements:grid	grids from underlay lines
 arch.grid_set	api	create_grids	grid family dialog creates grids
-arch.gutter	gap	m.add_sweep	gutter sweep on roof edges
+arch.gutter	api	edit_roof:gutter	gutter sweep on roof edges
 arch.level	api	create_level	add/edit level
 arch.opening	api	create_elements:opening	void opening in wall
-arch.railing	gap	m.add_railing	railing by path
-arch.ramp	gap	m.add_ramp	ramp by path
+arch.railing	api	add_railing	railing by path
+arch.ramp	api	add_ramp	ramp by path
 arch.refplane	gap	m.add_ref_plane	reference plane
 arch.roof	api	create_elements:roof	roof by loop
 arch.roof_barrel	gap	m.add_barrel_roof	barrel roof dialog
 arch.roof_edges	dialog	-	roof edge elements list/properties
 arch.roof_extrusion	gap	m.add_roof	roof by extrusion over wall
-arch.roof_gable	gap	m.apply_roof_preset	applies gable preset to roof
-arch.roof_gambrel	gap	m.apply_roof_preset	applies gambrel preset to roof
-arch.roof_hip	gap	m.apply_roof_preset	applies hip preset to roof
-arch.roof_join	gap	m.join_roof	joins roof to target roof
-arch.roof_mansard	gap	m.apply_roof_preset	applies mansard preset to roof
-arch.roof_opening	gap	m.add_host_opening	roof opening by sketch
-arch.roof_shed	gap	m.apply_roof_preset	applies shed preset to roof
+arch.roof_gable	api	edit_roof:preset	applies gable preset to roof
+arch.roof_gambrel	api	edit_roof:preset	applies gambrel preset to roof
+arch.roof_hip	api	edit_roof:preset	applies hip preset to roof
+arch.roof_join	api	edit_roof:join	joins roof to target roof
+arch.roof_mansard	api	edit_roof:preset	applies mansard preset to roof
+arch.roof_opening	api	edit_roof:opening	roof opening by sketch
+arch.roof_shed	api	edit_roof:preset	applies shed preset to roof
 arch.roof_taper	gap	m.add_taper_on_slab	tapered insulation on slab
-arch.roof_unjoin	gap	m.unjoin_roof	unjoins roofs
+arch.roof_unjoin	api	edit_roof:unjoin	unjoins roofs
 arch.room	api	create_elements:room	room by point
 arch.room_auto	api	place_rooms	places rooms in all closed loops
-arch.room_sep	gap	m.add_room_sep	room separator line
-arch.section	gap	ed.model.add_view_def	section view definition
+arch.room_sep	api	add_room_separator	room separator line
+arch.section	api	create_views:section	section view definition
 arch.shaft	api	create_elements:shaft	shaft by loop
-arch.skylight	gap	m.add_skylight	skylight on roof
+arch.skylight	api	edit_roof:skylight	skylight on roof
 arch.soffit	gap	m.add_soffit	soffit under roof
 arch.solid_blend	api	ops_propose:geometry.solid	blend solid sketch
 arch.solid_extrusion	api	ops_propose:geometry.solid	extrusion solid sketch
@@ -103,7 +103,7 @@ arch.wall_reveal	gap	m.add_sweep	wall reveal sweep
 arch.wall_room	api	create_elements:wall	four walls by rectangle
 arch.wall_sweep	gap	m.add_sweep	wall sweep
 arch.window	api	create_elements:window	window on wall click
-arch.zone	gap	m.add_zone	zone from rooms
+arch.zone	api	edit_zones	zone from rooms, its type
 browser.row_delete	api	delete_elements	deletes level/view/element row
 browser.row_open	nav	-	opens level/view/tab from browser
 browser.row_rename	gap	m.update_level	renames level/view/type row
@@ -171,13 +171,13 @@ e3d.tray	api	create_elements:mep	3D cable tray run
 e3d.unjoin	gap	m.unjoin_geometry	3D pick; unjoins two elements
 edit.copy	clipboard	-	copy selection to clipboard
 edit.copy_params	clipboard	-	copy wall/opening params to clip
-edit.cut	gap	m.delete_items	clip copy then delete selection
+edit.cut	api	delete_elements	clip copy then delete selection
 edit.find_replace	gap	m.replace_text	dialog; confirm replaces text in model
 edit.flip_facing	api	flip_openings	flip opening facing side
 edit.flip_hand	api	flip_openings	flip opening hand
-edit.paste	gap	m.clip_paste	paste clipboard elements at cursor
-edit.paste_aligned	gap	m.clip_paste	paste in same position
-edit.paste_levels	gap	m.clip_paste_levels	paste to selected levels
+edit.paste	api	paste_elements	paste clipboard elements at cursor
+edit.paste_aligned	api	paste_elements	paste in same position
+edit.paste_levels	api	paste_elements	paste to selected levels
 edit.paste_params	gap	ed.apply_edits	apply copied wall/opening params
 edit.redo	session	-	redo history
 edit.select_all	select	-	select all visible
@@ -208,7 +208,7 @@ help.whats_new	session	-	news window
 mass.blend	api	ops_propose:geometry.mass	mass tool; pick then commit
 mass.chamfer	api	edit_mass:chamfer	mass tool; pick then commit
 mass.curtain_by_face	gap	m.curtain_by_face	mass tool; pick then commit
-mass.cut	gap	m.cut_geometry	mass tool; pick then commit
+mass.cut	api	cut_geometry	mass tool; pick then commit
 mass.extrude	api	ops_propose:geometry.mass	mass tool; pick then commit
 mass.fillet	api	edit_mass:fillet	mass tool; pick then commit
 mass.floors	gap	m.floor_slabs	mass tool; pick then commit
@@ -283,45 +283,45 @@ mgr.types	dialog	-	types browser
 mgr.units	view	-	toggles display units, not model
 mgr.warnings	dialog	-	warnings window (alias view.warnings)
 mgr.workplane	view	-	no handler; work plane
-mod.align	gap	m.align	align wall to line
+mod.align	api	align_line	align wall to line
 mod.apply_hide	view	-	make temp hide permanent in view
 mod.array	api	array_elements	linear/radial array
 mod.change_type	dialog	-	opens types browser
 mod.copy	api	copy_elements	copy by vector
 mod.copy_clip	clipboard	-	alias edit.copy
 mod.curtain_edit	dialog	-	curtain panel editor window
-mod.cut	gap	m.delete_items	alias edit.cut
-mod.cut_geom	gap	m.cut_geometry	alias mass.cut
+mod.cut	api	delete_elements	alias edit.cut
+mod.cut_geom	api	cut_geometry	alias mass.cut
 mod.delete	api	delete_elements	delete selection
-mod.demolish	gap	m.demolish	mark selection demolished in view phase
-mod.distribute	gap	m.distribute/set_distribution	distribute openings along wall
+mod.demolish	api	demolish_elements	mark selection demolished in view phase
+mod.distribute	api	distribute_openings	distribute openings along wall
 mod.divide	api	split_wall	divide wall into equal parts (parts)
 mod.explain	session	-	no handler; explain element
-mod.extend	gap	m.trim_to_at	extend wall to boundary
+mod.extend	api	extend_line	extend wall to boundary
 mod.family_cancel	session	-	cancel family edit in place
 mod.family_edit	session	-	enter family edit in place; staged until finish
 mod.family_finish	api	load_family	family_read, then load_family with the changed text; every instance updates
 mod.family_make	api	make_family	selected instances and bodies become one family instance
-mod.group	gap	m.group_create	name dialog then creates group
+mod.group	api	edit_groups	name dialog then creates group
 mod.group_add	session	-	stages member for group edit
 mod.group_cancel	session	-	cancel group edit
-mod.group_delete	gap	m.group_delete	dialog; deletes group definition
+mod.group_delete	api	edit_groups	dialog; deletes group definition
 mod.group_edit	session	-	enter group edit; staged until finish
-mod.group_finish	gap	m.group_finish_edit	commit group member changes
-mod.group_place	gap	m.group_place	place group instance on click
+mod.group_finish	api	edit_groups	commit group member changes
+mod.group_place	api	edit_groups	place group instance on click
 mod.group_remove	session	-	stages member removal for group edit
 mod.group_select	select	-	select all group members
 mod.hide	view	-	temporary hide on screen
 mod.isolate	view	-	temporary isolate on screen
 mod.join	api	join_elements	join or unjoin toggle
-mod.match	gap	m.match_properties	match properties to targets
+mod.match	api	match_properties	match properties to targets
 mod.match_type	api	replace_type	match type from source element
 mod.measure	view	-	alias e3d.measure; measuring only
 mod.mirror	api	mirror_elements	mirror about picked axis
 mod.mirror_draw	api	mirror_elements	mirror about drawn axis
 mod.move	api	move_elements	move by vector
 mod.offset	api	offset_wall	offset wall
-mod.paste	gap	m.clip_paste	alias edit.paste
+mod.paste	api	paste_elements	alias edit.paste
 mod.pin	api	pin_elements	pin or unpin selection
 mod.reveal	view	-	reset temp hide/isolate
 mod.rotate	api	rotate_elements	rotate about point
@@ -333,7 +333,7 @@ mod.select_similar	api	select_similar	same type in view or level
 mod.select_similar_project	api	select_similar	same type in project (scope project)
 mod.split	api	split_wall	split wall at point
 mod.switch_join	api	join_elements	switch wall join order
-mod.trim	gap	m.trim_corner_at/trim_to_at	trim/extend walls to reference
+mod.trim	api	trim_lines	trim/extend walls to reference
 mod.ungroup	gap	m.group_ungroup_many	ungroup selected groups
 mod.unjoin	api	join_elements	unjoin selected elements
 mod.unpin	api	pin_elements	unpin selected elements
@@ -341,8 +341,8 @@ mod.wall_edit	dialog	-	toggles wall edit panel
 panel.browser	dialog	-	alias ui.panel.browser
 panel.issues	dialog	-	toggle issues panel
 panel.properties	dialog	-	alias ui.panel.props
-props.param_lock	gap	m.set_param_lock/clear_param_lock	toggle parameter lock
-props.verify_ai	gap	m.verify_values	mark AI-set values verified
+props.param_lock	api	lock_param	toggle parameter lock
+props.verify_ai	api	verify_values	mark AI-set values verified
 sel.connected	select	-	select connected walls
 sel.invert	select	-	invert selection
 sel.prev	select	-	restore previous selection
@@ -369,14 +369,14 @@ str.analytical_export	file	-	export analytical JSON file
 str.at_grids	api	create_elements:column	columns at grid intersections
 str.beam	api	create_elements:beam	draw structural beam
 str.beam_system	gap	m.add_beam_system	create beam system
-str.brace	gap	m.add_brace	draw brace
+str.brace	api	create_elements:brace	draw brace
 str.column	api	create_elements:column	place structural column
-str.footing	gap	m.add_footing	place isolated footing
+str.footing	api	create_elements:iso_footing	place isolated footing
 str.footing_all	api	place_footings	footings under all columns
 str.grid	api	create_elements:grid	alias arch.grid; draw grid
 str.level	api	create_level	alias arch.level; add level
-str.raft	gap	m.add_raft	create raft foundation
-str.rebar	gap	m.add_rebar_sets	add rebar via form
+str.raft	api	place_foundation:raft	create raft foundation
+str.rebar	api	create_elements:rebar_set	add rebar via form
 str.rebar_delete	gap	m.delete_rebar/delete_host_rebar	delete rebar sets
 str.rebar_host	session	-	starts the pick of another host for bar sets
 str.rebar_schedule	dialog	-	opens rebar schedule window
@@ -385,8 +385,8 @@ str.refplane	gap	m.add_ref_plane	alias arch.refplane; reference plane
 str.slab	api	create_elements:floor	structural slab from sketch
 str.slab_edge	gap	m.add_sweep	slab edge sweep
 str.slab_opening	api	create_elements:opening	opening in slab via sketch
-str.strip_footing	gap	m.add_strip_footings	strip footing under walls
-str.truss	gap	m.add_truss	create truss
+str.strip_footing	api	place_foundation:strip	strip footing under walls
+str.truss	api	create_elements:truss	create truss
 str.wall	api	create_elements:wall	structural wall tool
 struct.beam_pick	api	create_elements:beam	beams from picked linework
 ui.layout.back	nav	-	layout history back
@@ -413,7 +413,7 @@ view.detail_level	gap	m.edit_view_gfx	per-view detail level
 view.diff	dialog	-	alias data.compare_version
 view.drafting_new	gap	m.add_drafting	new drafting view
 view.drafting_open	dialog	-	drafting views manager
-view.elevation	gap	m.add_compass_elevations	create compass elevations
+view.elevation	api	create_views:elevations	create compass elevations
 view.filters	dialog	-	opens view filters window
 view.gfx_auto	view	-	graphics performance level
 view.gfx_balanced	view	-	graphics performance level
@@ -447,17 +447,17 @@ view.range	dialog	-	opens view range window
 view.reveal_3d	view	-	clear temporary hide
 view.save_3d	gap	m.add_view3d	save named 3D view
 view.schedule	nav	-	switch to data layout
-view.section	gap	section	draw section view
+view.section	api	create_views:section	draw section view
 view.section_box	view	-	toggle 3D section box
 view.section_box_fit	view	-	fit section box
 view.section_plane	view	-	toggle temporary 3D section plane
 view.section_caps	view	-	toggle section caps
 view.section_here	nav	-	no handler found
 view.sheet	dialog	-	opens new sheet dialog
-view.sheet_duplicate	gap	m.duplicate_sheet	duplicate active sheet with views
-view.sheet_duplicate_title	gap	m.duplicate_sheet	duplicate sheet without views
+view.sheet_duplicate	api	create_views:sheet_duplicate	duplicate active sheet with views
+view.sheet_duplicate_title	api	create_views:sheet_duplicate	duplicate sheet without views
 view.sheet_set	dialog	-	sheet sets window
-view.sheets_for_levels	gap	m.add_plan_sheet_set	create plan sheets per level
+view.sheets_for_levels	api	create_views:level_sheets	create plan sheets per level
 view.snap_toggle	view	-	toggle snaps
 view.style	view	-	cycle visual style
 view.style_consistent	view	-	visual style
