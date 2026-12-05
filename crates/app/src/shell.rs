@@ -289,6 +289,8 @@ pub struct EditorApp {
     import_open: bool,
     import_path: String,
     pub(crate) import_job: Option<crate::import::Job>,
+    /// An export that reads the whole model, on its worker (`export_job`).
+    pub(crate) export_job: Option<crate::export_job::ExportJob>,
     pub import_flow: import_win::ImportFlow,
     /// Background open/import of big files, lazy mesh feed (bigfile).
     pub big: crate::bigfile::BigFile,
@@ -535,6 +537,7 @@ impl EditorApp {
             drawing_form: Default::default(),
             import_path: String::new(),
             import_job: None,
+            export_job: None,
             import_flow: Default::default(),
             big: Default::default(),
             chrome: Default::default(),

@@ -1383,7 +1383,15 @@ impl PanelUi {
         parts: Vec<crate::ai::exec::Part>,
     ) {
         let (plan, before_seq) = self.applying.take().unwrap_or((None, 0));
+        let cancelled = done.as_ref().is_some_and(crate::ai::apply_verify::Written::cancelled);
         let r = with_session(|s| s.as_mut().map(|u| u.apply_end(&mut app.ed, job, done, parts)));
+        // stopped from the progress card: the card stays as it was, nothing to report as a failure
+        if cancelled && matches!(r, Some(Err(_))) {
+            let text = crate::tr("job.cancelled", &[]);
+            app.ed.status = Some(text.clone());
+            app.sh.toasts.push(Level::Info, text, None);
+            return;
+        }
         self.applied_with(app, plan, before_seq, r);
     }
 

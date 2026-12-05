@@ -42,5 +42,7 @@
  "job.dxf.kind.leader": "çizgi notları",
  "job.dxf.kind.solid": "katılar",
  "job.dxf.kind.proxy": "proxy nesneler",
- "job.dxf.kind.others": "diğer varlıklar"
+ "job.dxf.kind.others": "diğer varlıklar",
+ "job.title.export": "Dışa aktarma",
+ "job.stage.ai_tool": "Asistan aracı çalışıyor"
 }
