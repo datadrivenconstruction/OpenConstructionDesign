@@ -48,6 +48,8 @@ const INERT: &[&str] = &[
     "pparam_val",
     "ext_ref",
     "ext_ref_v7",
+    // id generations for the GlobalId of a new element
+    "gid_gen",
     "clash_item",
     "mesh",
     "mesh_geo",

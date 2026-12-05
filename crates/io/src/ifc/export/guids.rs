@@ -345,7 +345,11 @@ impl Guids {
                 format!("{}|{kind}:{id}", self.seed)
             };
             // a row under an id a deleted element had: never the deleted element's id
-            if let Some(g) = row_table(kind).and_then(|t| self.gens.get(&(t.to_string(), id))).map(|x| x.0) {
+            let gen = (!self.gens.is_empty())
+                .then(|| row_table(kind))
+                .flatten()
+                .and_then(|t| self.gens.get(&(t.to_string(), id)));
+            if let Some((g, _)) = gen {
                 key.push_str(&format!("~g{g}"));
             }
             if salt > 0 {
