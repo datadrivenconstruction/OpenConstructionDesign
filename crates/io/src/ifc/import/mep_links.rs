@@ -442,6 +442,7 @@ mod tests {
         let sec = MepSection::new(MepDomain::Duct, MepShape::Rect { w: 0.4, h: 0.2 });
         PMep {
             system: "SA".into(),
+            system_guid: String::new(),
             kind: SystemKind::SupplyAir,
             level: 0,
             spec: RunSpec::new(1, 1, sec, points),
