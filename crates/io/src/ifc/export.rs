@@ -159,6 +159,13 @@ impl Ctx {
     fn rel(&mut self, name: &str, kind: &str, id: i64, rest: &[String]) -> u32 {
         self.rooted(name, kind, id, "", rest)
     }
+    /// A rooted part of the entity `parent` (see `Guids::get_child`).
+    fn child(&mut self, name: &str, kind: &str, id: i64, parent: (&str, i64), label: &str, rest: &[String]) -> u32 {
+        let g = self.g.get_child(kind, id, parent, name);
+        let mut a = vec![g, NONE.into(), text(label), NONE.into()];
+        a.extend_from_slice(rest);
+        self.s.add(name, &a)
+    }
 }
 
 type Quad = ([(f64, f64); 2], [(f64, f64); 2]);
@@ -321,7 +328,8 @@ pub fn export_ifc_with(
 ) -> Result<(String, Vec<String>), String> {
     let ((text, mut warnings), note) = adv::with_options(opts, || export_ifc_with_warnings(model))?;
     warnings.extend(note);
-    let (out, more) = post::apply(&text, opts, "model.ifc", &post::project_salt(model))?;
+    let kept = post::kept_types(model);
+    let (out, more) = post::apply_kept(&text, opts, "model.ifc", &post::project_salt(model), &kept)?;
     crate::ifc::check_step(&out)?;
     warnings.extend(more);
     Ok((out, warnings))

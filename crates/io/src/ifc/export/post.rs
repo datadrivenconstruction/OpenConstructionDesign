@@ -153,6 +153,80 @@ struct Pass<'a> {
     /// The project's own id salts the type ids: two projects with a type of the same name
     /// stay apart when their files are merged.
     salt: &'a str,
+    schema: IfcSchema,
+    kept: &'a Kept,
+}
+
+/// Type object an element had in the file it was imported from.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct KeptType {
+    pub class: String,
+    pub guid: String,
+    pub name: String,
+}
+
+/// Kept types by the GlobalId of the element.
+pub(super) type Kept = HashMap<String, KeptType>;
+
+/// The type of each imported element as the file had it (`IFC.Type*` properties), by the
+/// element's imported GlobalId.
+pub(super) fn kept_types(model: &ddc_model::Model) -> Kept {
+    let sql = "SELECT g.value, c.value, t.value, n.value FROM prop g \
+         JOIN prop c ON c.kind=g.kind AND c.ref=g.ref AND c.key='IFC.TypeClass' \
+         JOIN prop t ON t.kind=g.kind AND t.ref=g.ref AND t.key=?1 \
+         LEFT JOIN prop n ON n.kind=g.kind AND n.ref=g.ref AND n.key='IFC.Type' \
+         WHERE g.key='IFC.GlobalId'";
+    let Ok(mut st) = model.sql().prepare(sql) else {
+        return Kept::new();
+    };
+    let rows = st.query_map([crate::ifc::import::TYPE_GID], |r| {
+        Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, Option<String>>(3)?))
+    });
+    let mut out = Kept::new();
+    for (g, class, guid, name) in rows.into_iter().flatten().flatten() {
+        if crate::ifc::step::is_global_id(&guid) && crate::ifc::step::is_global_id(&g) {
+            let name = name.unwrap_or_default();
+            out.insert(g, KeptType { class: class.to_ascii_uppercase(), guid, name });
+        }
+    }
+    out
+}
+
+/// The type class of `class` in the written schema: IFC2X3 holds door and window types as
+/// styles. None when the schema has no such type.
+fn type_class_in(class: &str, schema: IfcSchema) -> Option<String> {
+    let c = match (class, schema) {
+        ("IFCDOORTYPE", IfcSchema::Ifc2x3) => "IFCDOORSTYLE",
+        ("IFCWINDOWTYPE", IfcSchema::Ifc2x3) => "IFCWINDOWSTYLE",
+        ("IFCDOORSTYLE", IfcSchema::Ifc4 | IfcSchema::Ifc4x3) => "IFCDOORTYPE",
+        ("IFCWINDOWSTYLE", IfcSchema::Ifc4 | IfcSchema::Ifc4x3) => "IFCWINDOWTYPE",
+        (c, _) => c,
+    };
+    matches!(super::super::schema_spec::attrs(c, schema.column()), Some(Some(_))).then(|| c.to_string())
+}
+
+/// Attributes of a type object of `class` with nothing but its id and name: optional
+/// attributes unset, a required enumeration NOTDEFINED (or false). None when a required
+/// attribute has no such default.
+fn bare_type(class: &str, schema: IfcSchema, guid: &str, own: &str, name: &str) -> Option<Vec<String>> {
+    use super::super::schema_spec::{attrs, Kind};
+    let attrs = attrs(class, schema.column())??;
+    let mut a = vec![format!("'{guid}'"), own.to_string(), text(name)];
+    for at in attrs.iter().skip(3) {
+        a.push(if at.derived {
+            "*".into()
+        } else if at.optional {
+            NONE.into()
+        } else {
+            match &at.kind {
+                Kind::Enum(v) if v.contains(&"NOTDEFINED") => ".NOTDEFINED.".into(),
+                Kind::Enum(v) if v.contains(&"F") => ".F.".into(),
+                Kind::Str => text(""),
+                _ => return None,
+            }
+        });
+    }
+    Some(a)
 }
 
 /// One use of a property set by an element: the set, its relation, and whether the element
@@ -296,8 +370,9 @@ impl Pass<'_> {
         groups
     }
 
-    /// The type entity of one group, its material association and IfcRelDefinesByType.
-    fn add_type(&self, e: &mut Emit, kind: (&str, &str, &str), key: &str, g: &Group) {
+    /// The type entity of one group, its material association and IfcRelDefinesByType. `gid`:
+    /// the GlobalId the type had in an imported file, else one hashed from `key`.
+    fn add_type(&self, e: &mut Emit, kind: (&str, &str, &str), key: &str, g: &Group, gid: Option<&str>) {
         let (class, type_class, predefined) = kind;
         let opening = class == "IFCDOOR" || class == "IFCWINDOW";
         let mut rest: Vec<String> = vec![text(&g.name)];
@@ -324,7 +399,14 @@ impl Pass<'_> {
                 type_class
             }
         };
-        let ty = self.rooted(e, type_class, key, rest);
+        let ty = match gid {
+            Some(gid) => {
+                let mut a = vec![format!("'{gid}'"), self.own.clone()];
+                a.extend(rest);
+                e.add(type_class, &a)
+            }
+            None => self.rooted(e, type_class, key, rest),
+        };
         if let Some(set) = g.set {
             let ends = [list(&[ty]), r(set)];
             self.rel(e, "IFCRELASSOCIATESMATERIAL", &format!("{key}:mat"), ends);
@@ -343,6 +425,7 @@ impl Pass<'_> {
         }
         let mut used: BTreeSet<String> = BTreeSet::new();
         let mut type_name: HashMap<u32, String> = HashMap::new();
+        self.kept_types(e, &set_of, &mut typed, &mut type_name);
         for &(class, type_class, predefined) in TYPE_MAP {
             // IFC2X3 has no roof type
             if self.legacy && class == "IFCROOF" {
@@ -355,13 +438,71 @@ impl Pass<'_> {
                     n += 1;
                     key = format!("type:{}:{class}:{}:{n}", self.salt, g.name);
                 }
-                self.add_type(e, (class, type_class, predefined), &key, &g);
+                self.add_type(e, (class, type_class, predefined), &key, &g, None);
                 for m in g.members {
                     type_name.insert(m, g.name.clone());
                 }
             }
         }
         type_name
+    }
+
+    /// The types imported elements had in their file, with the file's GlobalId and name, for
+    /// the elements that kept their own GlobalId. A type id already used in this file is not
+    /// taken again; those elements get a generated type.
+    fn kept_types(
+        &self,
+        e: &mut Emit,
+        set_of: &HashMap<u32, u32>,
+        typed: &mut HashSet<u32>,
+        type_name: &mut HashMap<u32, String>,
+    ) {
+        if self.kept.is_empty() {
+            return;
+        }
+        let f = self.f;
+        let mut ids: HashSet<&str> = HashSet::new();
+        let mut groups: BTreeMap<&str, (String, &KeptType, Group)> = BTreeMap::new();
+        for (id, class) in f.iter() {
+            let Some(g) = f.str_at(id, 0) else { continue };
+            ids.insert(g);
+            if typed.contains(&id) || class.starts_with("IFCREL") {
+                continue;
+            }
+            let Some(k) = self.kept.get(g) else { continue };
+            let Some(tc) = type_class_in(&k.class, self.schema) else { continue };
+            let (_, _, gr) = groups.entry(k.guid.as_str()).or_insert_with(|| {
+                (tc, k, Group { name: k.name.clone(), members: vec![], set: None })
+            });
+            gr.members.push(id);
+            if gr.set.is_none() {
+                gr.set = set_of.get(&id).copied();
+            }
+        }
+        for (gid, (tc, k, g)) in groups {
+            if ids.contains(gid) {
+                continue;
+            }
+            let occ = f.type_of(g.members[0]).unwrap_or_default();
+            let std = TYPE_MAP.iter().find(|t| {
+                t.0 == occ && (t.1 == tc || type_class_in(t.1, IfcSchema::Ifc2x3).as_deref() == Some(tc.as_str()))
+            });
+            match std {
+                Some(&kind) => self.add_type(e, kind, gid, &g, Some(gid)),
+                None => {
+                    let Some(a) = bare_type(&tc, self.schema, gid, &self.own, &k.name) else {
+                        continue;
+                    };
+                    let ty = e.add(&tc, &a);
+                    let ends = [list(&g.members), r(ty)];
+                    self.rel(e, "IFCRELDEFINESBYTYPE", &format!("kept:{gid}:rel"), ends);
+                }
+            }
+            for m in g.members {
+                typed.insert(m);
+                type_name.insert(m, k.name.clone());
+            }
+        }
     }
 
     /// IsExternal of walls, from their stored `Pset_WallCommon`.
@@ -535,13 +676,15 @@ impl Pass<'_> {
 
 /// Types (with material layer set and IfcRelDefinesByType) and the missing common sets.
 /// `owner` is the owner history of the entities added (IFC2X3 only).
-pub(super) fn enrich(f: &StepFile, e: &mut Emit, owner: Option<u32>, salt: &str) {
+pub(super) fn enrich(f: &StepFile, e: &mut Emit, owner: Option<u32>, salt: &str, schema: IfcSchema, kept: &Kept) {
     let pass = Pass {
         f,
         by: f.by_class(),
         legacy: owner.is_some(),
         own: owner.map_or_else(|| NONE.into(), |o| format!("#{o}")),
         salt,
+        schema,
+        kept,
     };
     let type_name = pass.element_types(e);
     let table = pass.set_table();
@@ -657,6 +800,17 @@ pub(super) fn apply(
     file_name: &str,
     salt: &str,
 ) -> Result<(String, Vec<String>), String> {
+    apply_kept(text_in, opts, file_name, salt, &Kept::new())
+}
+
+/// [`apply`]; imported elements get back the types of their file (`kept`).
+pub(super) fn apply_kept(
+    text_in: &str,
+    opts: &IfcOptions,
+    file_name: &str,
+    salt: &str,
+    kept: &Kept,
+) -> Result<(String, Vec<String>), String> {
     let f = StepFile::parse(text_in.as_bytes()).map_err(|e| format!("post-pass: {e}"))?;
     let body = text_in
         .strip_suffix(TRAILER)
@@ -666,7 +820,7 @@ pub(super) fn apply(
         .ok_or("post-pass: no DATA section")?;
     let mut e = Emit::new(f.iter().map(|(id, _)| id).max().unwrap_or(0) + 1);
     let owner = (opts.schema == IfcSchema::Ifc2x3).then(|| ifc2x3::owner_history(&mut e));
-    enrich(&f, &mut e, owner, salt);
+    enrich(&f, &mut e, owner, salt, opts.schema, kept);
     let data = e.patch(data);
     let stamp = opts.timestamp.clone().unwrap_or_else(now_iso);
     let mut out = header(file_name, opts.schema, &stamp);
