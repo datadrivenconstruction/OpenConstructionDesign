@@ -176,8 +176,9 @@ fn open_time_of_big_files_per_stage_within_budget() {
         "walls, meshes, components: {rows:?}"
     );
     drop((src, o));
-    // CI budget: debug build on a shared runner; a release build is about 10x faster
-    let (model_max, total_max) = if cfg!(debug_assertions) { (30.0, 150.0) } else { (8.0, 30.0) };
+    // regression guard, generous for a debug build on a shared runner (measured: model 23 s,
+    // whole open 56 s; runners differ by a third); a release build is several times faster
+    let (model_max, total_max) = if cfg!(debug_assertions) { (45.0, 150.0) } else { (10.0, 30.0) };
     assert!(
         sums[3] <= model_max,
         "100k products: model build took {:.1} s, budget {model_max} s",
