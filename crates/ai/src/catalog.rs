@@ -825,7 +825,8 @@ fn set_value_source() -> Schema {
 }
 
 fn delete_level() -> Schema {
-    obj(vec![("title", title()), ("why", why()), ("level", level_ref())])
+    // a bare number stays refused here: deleting by a guessed index is too costly
+    obj(vec![("title", title()), ("why", why()), ("level", desc("level:ID or the exact level name", str_max(80)))])
 }
 
 fn place_rooms() -> Schema {
@@ -2434,7 +2435,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("join_elements", "Plan: join, unjoin or switch the geometry joins among two or more elements of the target. Nothing to change: no_effect.", join_elements).plan_item().with_effect(Effect::Overwrites),
     propose("create_level", "Plan: a new level with a unique name at an elevation in metres; the answer names it as level:ID.", create_level).plan_item(),
     propose("edit_level", "Plan: rename a level or move it to a new elevation in metres; wall tops bound to it follow.", edit_level).plan_item().with_effect(Effect::Overwrites).at_version(2),
-    propose("delete_level", "Plan: delete a level; the last level is refused.", delete_level).plan_item().with_effect(Effect::Overwrites).at_version(2),
+    propose("delete_level", "Plan: delete a level; the last level is refused.", delete_level).plan_item().with_effect(Effect::Overwrites),
     propose("set_value_source", "Plan: record where a value comes from: link, page, quote, confidence 0..1, attached document; clear removes it. Needs url, quote or attachment. In a family text use the source statement instead.", set_value_source).plan_item().with_effect(Effect::Overwrites),
     propose("author_scene", AUTHOR_SCENE_HELP, author_scene).plan_item(),
     propose("place_rooms", "Plan: a room in every closed wall region of a level that has no room yet; numbers continue the level's sequence; kind sets the room kind. None free: no_effect.", place_rooms).plan_item().at_version(3),

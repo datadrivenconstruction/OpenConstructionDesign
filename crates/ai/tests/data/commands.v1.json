@@ -13718,16 +13718,9 @@
         "additionalProperties": false,
         "properties": {
           "level": {
-            "description": "Level id (2 or level:2) or the exact level name",
-            "oneOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "maxLength": 80,
-                "type": "string"
-              }
-            ]
+            "description": "level:ID or the exact level name",
+            "maxLength": 80,
+            "type": "string"
           },
           "title": {
             "description": "Item title, shown to the person",
@@ -13845,7 +13838,7 @@
       "summary": "Plan: delete a level; the last level is refused.",
       "surface": "all",
       "text": "api.cmd.delete_level",
-      "version": 2
+      "version": 1
     },
     {
       "destructive": true,
