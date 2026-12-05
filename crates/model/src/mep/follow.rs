@@ -33,6 +33,22 @@ struct Planned {
 thread_local! {
     static FOLLOWED: Cell<bool> = const { Cell::new(false) };
     static PROBLEMS: RefCell<Vec<(i64, MepIssue)>> = const { RefCell::new(Vec::new()) };
+    static HELD: RefCell<Vec<i64>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Runs `f` while runs `held` never follow a moved end: a locked storey keeps its runs in place
+/// and the moved run parts from them.
+pub fn with_held_runs<R>(held: Vec<i64>, f: impl FnOnce() -> R) -> R {
+    let prev = HELD.with(|h| h.replace(held));
+    struct Restore(Vec<i64>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            let prev = std::mem::take(&mut self.0);
+            HELD.with(|h| *h.borrow_mut() = prev);
+        }
+    }
+    let _restore = Restore(prev);
+    f()
 }
 
 /// Network problems the last follow introduced (system, finding); empty when none. Taking
@@ -335,7 +351,7 @@ impl Model {
         let mut ports: Option<Vec<WorldPort>> = None;
         let mut kinds: Option<Vec<(i64, SystemKind)>> = None;
         for id in self.mep_runs(None)? {
-            if skip.contains(&id) {
+            if skip.contains(&id) || HELD.with(|h| h.borrow().contains(&id)) {
                 continue;
             }
             let mut s = read_run(&self.db, id)?;
@@ -428,6 +444,12 @@ impl Model {
 
     /// Ends of other runs that touched `moves[..].0` go to `.1`, in the caller's journal record.
     fn follow_moves(&mut self, moves: &[Move], skip: &[i64]) -> Result<(), Error> {
+        let carried: Vec<(V3, V3)> = moves
+            .iter()
+            .filter(|m| matches!(m.2, Domain::Conduit | Domain::CableTray))
+            .map(|m| (m.0, m.1))
+            .collect();
+        self.follow_traces(&carried)?;
         let plan = self.plan_follow(moves, skip)?;
         if plan.is_empty() {
             return Ok(());
@@ -510,6 +532,23 @@ impl Model {
                     }
                     _ => {}
                 }
+            }
+        }
+        // a lone run takes the runs that join it along, as a drag by hand does
+        if let (false, [Target::MepRun(id)]) = (copy, ts) {
+            if let Ok(cur) = read_run(&self.db, *id) {
+                let (id, old) = (*id, cur.pts());
+                let sys = self.touched_systems(&[], &old, Some(cur.system));
+                let pre = self.follow_begin(&sys);
+                let r = self.mep_group(kind, |m| {
+                    let r = f(m)?;
+                    let new = read_run(&m.db, id)?.pts();
+                    let mv = m.run_moves(id, cur.section.domain, &old, &new)?;
+                    m.follow_moves(&mv, &[id])?;
+                    Ok(r)
+                });
+                self.follow_end(&sys, pre, r.is_ok());
+                return r;
             }
         }
         self.place_ports(&comps)?;

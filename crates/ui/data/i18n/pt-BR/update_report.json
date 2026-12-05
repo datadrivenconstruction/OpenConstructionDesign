@@ -1,6 +1,5 @@
 {
  "update_check.up.idle.title": "Verificar atualizações",
- "update_check.up.idle.body": "Veja se há uma versão mais recente. A verificação envia apenas a versão, o sistema e o tipo de instalação.",
  "update_check.up.checking.title": "Verificando atualizações",
  "update_check.up.checking.body": "Isso leva alguns segundos.",
  "update_check.up.current.title": "Você está atualizado ({v})",

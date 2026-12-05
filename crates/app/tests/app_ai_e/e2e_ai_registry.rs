@@ -154,6 +154,9 @@ const APPLY_ELSEWHERE: &[(&str, &str)] = &[
     ("place_foundation", "e2e_ai_build: strip_footings_match_the_strip_command_and_are_not_doubled"),
     ("create_views", "e2e_ai_build: elevations_and_level_sheets_match_the_view_commands"),
     ("create_terrain", "e2e_ai_levels: create_terrain"),
+    // an undo or redo takes back or brings back an existing step; it needs a step applied first
+    ("undo_step", "e2e_ai_mcp: an_agent_undo_and_redo_wait_for_the_persons_apply_and_name_the_persons_steps"),
+    ("redo_step", "e2e_ai_mcp: an_agent_undo_and_redo_wait_for_the_persons_apply_and_name_the_persons_steps"),
 ];
 /// Edit commands that do not write the model in an undo step: they save a card, an option copy
 /// or a requirement set the person confirms on its own.

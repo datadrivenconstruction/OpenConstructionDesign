@@ -1,6 +1,5 @@
 {
  "update_check.up.idle.title": "업데이트 확인",
- "update_check.up.idle.body": "더 새로운 버전이 있는지 확인합니다. 확인 시 버전, 시스템, 설치 종류만 전송됩니다.",
  "update_check.up.checking.title": "업데이트 확인 중",
  "update_check.up.checking.body": "몇 초 걸립니다.",
  "update_check.up.current.title": "최신 버전입니다 ({v})",

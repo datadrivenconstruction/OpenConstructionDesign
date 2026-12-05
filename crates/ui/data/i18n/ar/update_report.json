@@ -1,6 +1,6 @@
 {
  "update_check.up.idle.title": "التحقق من التحديثات",
- "update_check.up.idle.body": "تحقق من توفر إصدار أحدث. يرسل الفحص الإصدار ونوع النظام ونوع التثبيت فقط.",
+ "update_check.up.idle.body": "تحقق مما إذا كان هناك إصدار أحدث. يسأل الفحص GitHub عن أحدث إصدار ولا يرسل أي شيء عنك أو عن نظامك أو مشروعك.",
  "update_check.up.checking.title": "جارٍ التحقق من التحديثات",
  "update_check.up.checking.body": "يستغرق ذلك بضع ثوانٍ.",
  "update_check.up.current.title": "أنت تستخدم أحدث إصدار ({v})",

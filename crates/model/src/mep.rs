@@ -663,6 +663,18 @@ impl Model {
         Ok(all.into_iter().filter_map(|(id, k)| Some((id, SystemKind::parse(&k)?))).collect())
     }
 
+    /// Gives a system another kind and the colour of that kind; one undo step.
+    pub fn retype_mep_system(&mut self, id: i64, kind: SystemKind) -> Result<(), Error> {
+        let name: String = self.db.query_row("SELECT name FROM mep_system WHERE id=?1", [id], |r| r.get(0))?;
+        let c = crate::material_look::service_rgb(&name, kind);
+        let rgb = (c[0] as i64) << 16 | (c[1] as i64) << 8 | c[2] as i64;
+        self.op("mep_system_retype", |db| {
+            let inv = Inv::default().restore(db, "mep_system", "id", id)?;
+            db.execute("UPDATE mep_system SET kind=?1, color=?2 WHERE id=?3", params![kind.name(), rgb, id])?;
+            Ok(((), id, inv))
+        })
+    }
+
     /// Deletes a system together with its runs.
     pub fn delete_mep_system(&mut self, id: i64) -> Result<(), Error> {
         self.op("mep_system_delete", |db| {
@@ -1667,7 +1679,8 @@ fn arc_points(a: V2, b: V2, bulge: f64) -> Vec<V2> {
 mod check;
 mod edit;
 mod follow;
-pub use follow::{take_follow_problems, FollowGhost};
+mod ends;
+pub use follow::{take_follow_problems, with_held_runs, FollowGhost};
 mod manual;
 mod resize;
 pub use resize::{MepLimit, MepSize};
@@ -1675,8 +1688,9 @@ mod split;
 pub use split::{run_axis_length, NewSize};
 pub use edit::{
     nearest_dn, run_slope_pct, start_z, with_dn, with_duct_shape, with_elevation, with_material,
-    with_slope, DuctShape,
+    with_length, with_slope, DuctShape,
 };
+pub use ends::{end_heading, with_end_heading};
 pub use check::{MepDeviceRow, MepIssue, MepRunFlow, MepSystemCheck};
 pub(crate) use manual::{migrate as migrate_ports, prune_ports};
 pub use manual::{
@@ -1731,6 +1745,8 @@ mod manual_tests;
 mod tests;
 #[cfg(test)]
 mod follow_tests;
+#[cfg(test)]
+mod ends_tests;
 #[cfg(test)]
 mod autoroute_tests;
 #[cfg(test)]

@@ -1255,7 +1255,7 @@ pub const ELEM_DESCRIBE: &str = "elem_describe";
 pub const ELEM_SET: &str = "elem_set";
 pub const ELEM_SET_TYPE: &str = "elem_set_type";
 const ELEM_DESCRIBE_HELP: &str = "Every parameter of one element of any kind, as the properties panel lists it: name, kind (length, angle, area, volume, number, int, yesno, text, material, choice, type), unit, instance or type value, editable, formula, origin (type, native, family, project, column) and the value as text. Lengths in metres, areas in m2, volumes in m3; native angles in degrees, family angles in radians. Also the types the element may take, how many elements share its type, and whether its family opens by parts.";
-const ELEM_SET_HELP: &str = "Plan: set one parameter of one element of any kind, by its name from elem_describe, to a value in the listed unit. A type value that other elements share needs the person's choice: scope all changes every element of the type, scope new_type with new_type_name moves only this element to a copy of its type first. A formula or column value is refused with the reason.";
+const ELEM_SET_HELP: &str = "Plan: set one parameter of one element of any kind, by its name from elem_describe, to a value in the listed unit. A type value that other elements share needs the person's choice: scope all changes every element of the type, scope new_type with new_type_name moves only this element to a copy of its type first. A formula or column value is refused with the reason. A size of a family part is named by solid, clause and 0-based argument (Top z[1]); its questions go to the person: scope all, this_type or new_type, and driven for a formula size (change_param keeps it, fix_number puts the number).";
 const MATE_CONNECTORS_HELP: &str = "Plan: join two components at their connectors. Component b moves and turns so its connector meets a's with the axes opposed (a pump's Discharge to a valve's Inlet), and a rigid assembly joint ties them. Connector kind, system and size must match; a size mismatch is refused with the types of b's family that fit.";
 const ELEM_SET_TYPE_HELP: &str = "Plan: give one element another type of its kind (type: name or id from elem_describe), or with new_type_name a copy of its current type that only this element uses. A kind without types is refused.";
 
@@ -1314,10 +1314,11 @@ fn elem_set() -> Schema {
         ("title", title()),
         ("why", why()),
         ("ref", elem_ref()),
-        ("name", desc("Parameter name exactly as elem_describe lists it", str_max(120))),
+        ("name", desc("Parameter name exactly as elem_describe lists it, or a part size such as Top z[1]", str_max(120))),
         ("value", desc("Value as text in the listed unit; empty clears a project parameter", str_max(crate::limits::ELEM_VALUE.us()))),
-        ("scope", opt(enum_(&["auto", "all", "new_type"]))),
+        ("scope", opt(enum_(&["auto", "all", "this_type", "new_type"]))),
         ("new_type_name", opt(desc("Name of the new type for scope new_type", str_max(120)))),
+        ("driven", opt(enum_(&["change_param", "fix_number"]))),
     ])
 }
 
@@ -2221,6 +2222,24 @@ fn drop_item() -> Schema {
     obj(vec![("item", int())])
 }
 
+fn history_recent() -> Schema {
+    obj(vec![("limit", opt(desc("How many of the newest steps, default 10", int_range(1, 50))))])
+}
+
+fn undo_step() -> Schema {
+    obj(vec![
+        ("step", desc("The step number from history_recent; only the newest live step can be taken back", int())),
+        (
+            "person_step",
+            opt(desc("true: take back a step the person made by hand; the reply says whose step it was. Default false: such a step is refused and named", bool_())),
+        ),
+    ])
+}
+
+fn redo_step() -> Schema {
+    obj(vec![])
+}
+
 fn replan_items() -> Schema {
     obj(vec![("items", desc("items in conflict; the items that depend on them go too", arr_max(int(), 64)))])
 }
@@ -2612,6 +2631,9 @@ static CATALOG: &[ToolSpec] = &[
     propose("copy_types_from", "Plan: copy wall types and the materials they use from another project file, with a rule for names already in use. The file is only read.", copy_types_from),
     propose("drop_item", "Plan: remove an item from the plan.", drop_item).as_kind(Kind::Session),
     propose("replan_items", "Plan: take conflicted items and their dependents off the plan; the reply gives each one's conflict and intent. The next items you add take their places in order.", replan_items).as_kind(Kind::Session),
+    read("history_recent", "The newest steps of the undo log, newest first: step number, who made it (assistant or person), what it was, and which one undo_step may take back next. The model is not changed.", history_recent),
+    propose("undo_step", "Plan: take back the newest step of the undo log. By default only a step the assistant applied; a step the person made by hand is refused and named unless person_step is true, and the reply says whose step it was. An external agent's undo waits in its draft for the person's Apply.", undo_step).with_effect(Effect::Overwrites),
+    propose("redo_step", "Plan: bring back the step the last undo_step took back, while nothing else was done since. An external agent's redo waits in its draft for the person's Apply; a run on a file has no redo.", redo_step).with_effect(Effect::Overwrites),
     // view tools: the screen changes, the model does not; reset_view brings the view back
     read("show_elements", "Select, highlight and zoom to a target in plan and 3D. Replies with the count as shown of the scope, such as 4 of 202.", show_elements).as_kind(Kind::View),
     read("select_similar", "Select and show every element like the target: same type or same category, on the current level or in the whole project. Replies with the count and a set.", select_similar).as_kind(Kind::View),
@@ -2668,7 +2690,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("create_views", "Plan: the four compass elevations, a section line, a sheet with the plan of every level that has none, or a copy of a sheet. Sizes in metres. Elevations or sheets that exist are not made again: no_effect. Read them back with build_state.", create_views).plan_item(),
     read("build_state", "Roofs (edge slopes in degrees, joins, skylights, fascias, gutters), the section and elevation views, or the sheets with their plans: what edit_roof and create_views made.", build_state),
     propose("set_material", "Plan: set how a material looks in 3D: a library class (look), a colour #RRGGBB, a built-in texture with its tile in metres, and surface values roughness, metallic, opacity and ior. A new name becomes a project material. Assign it to elements by name in layers, create_geometry parts and fields. Already so: no_effect.", set_material).plan_item().with_effect(Effect::Overwrites).at_version(2),
-    propose(ELEM_SET, ELEM_SET_HELP, elem_set).plan_item().with_effect(Effect::Overwrites).at_version(2),
+    propose(ELEM_SET, ELEM_SET_HELP, elem_set).plan_item().with_effect(Effect::Overwrites).at_version(3),
     propose(ELEM_SET_TYPE, ELEM_SET_TYPE_HELP, elem_set_type).plan_item().with_effect(Effect::Overwrites),
     propose(EDIT_TYPE, EDIT_TYPE_HELP, edit_type).plan_item().with_effect(Effect::Overwrites),
     propose("create_terrain", "Plan: a terrain (toposolid) through survey points, or a plane over an outline at a height with a slope; the answer names it as toposolid:ID. generate_project with site.terrain \"model\" then sets the building on it.", create_terrain).plan_item().at_version(3),
@@ -3125,6 +3147,9 @@ mod tests {
             "discard_option",
             "apply_fix",
             "define_rule",
+            // an undo removes what the step added; a redo brings it back
+            "undo_step",
+            "redo_step",
             // modify and level commands change or remove what is there
             "move_elements",
             "rotate_elements",
@@ -3205,7 +3230,7 @@ mod tests {
             k
         };
         assert_eq!(props(ELEM_DESCRIBE), ["ref"]);
-        assert_eq!(props(ELEM_SET), ["name", "new_type_name", "ref", "scope", "title", "value", "why"]);
+        assert_eq!(props(ELEM_SET), ["driven", "name", "new_type_name", "ref", "scope", "title", "value", "why"]);
         assert_eq!(props(ELEM_SET_TYPE), ["new_type_name", "ref", "title", "type", "why"]);
     }
 
@@ -3288,6 +3313,7 @@ mod tests {
             "family_read",
             "family_validate",
             "family_reference",
+            "history_recent",
         ];
         let writes = [
             "update_elements",
@@ -3322,6 +3348,8 @@ mod tests {
             "copy_types_from",
             "drop_item",
             "replan_items",
+            "undo_step",
+            "redo_step",
             "create_grids",
             "connect_members",
             "move_elements",
@@ -3604,6 +3632,12 @@ mod tests {
         );
         ok("list_issues", json!({ "status": "open", "limit": 5 }));
         ok("drop_item", json!({ "item": 2 }));
+        ok("history_recent", json!({ "limit": 5 }));
+        ok("undo_step", json!({ "step": 7 }));
+        ok("undo_step", json!({ "step": 7, "person_step": true }));
+        bad("undo_step", json!({}));
+        bad("history_recent", json!({ "limit": 0 }));
+        ok("redo_step", json!({}));
         ok("find_missing", json!({ "category": "door", "param": "Fire rating" }));
         ok("check_requirements", json!({ "scope": { "level": 2 }, "cat": "window" }));
         ok("requirements_report", json!({ "limit": 20, "export": true }));
@@ -3802,8 +3836,8 @@ mod tests {
         let reads = catalog().iter().filter(|s| s.access == Access::Read).count();
         let names: HashSet<_> = catalog().iter().map(|s| s.name).collect();
         assert_eq!(names.len(), catalog().len(), "duplicate tool name");
-        assert_eq!((reads, catalog().len() - reads), (65, 98));
-        assert_eq!(catalog().len(), 163);
+        assert_eq!((reads, catalog().len() - reads), (66, 100));
+        assert_eq!(catalog().len(), 166);
     }
 
     #[test]

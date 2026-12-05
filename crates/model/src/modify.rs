@@ -1593,6 +1593,11 @@ impl Model {
         // bodies keep their own operation; level-hosted kinds need the derived tables redone
         let body = |t: &Target| matches!(t, Target::Solid(_) | Target::Mass(_) | Target::Topo(_));
         let kind = if ts.iter().all(body) { "elem_lift" } else { "wall_lift" };
+        // a lifted device or run takes the pipes and ducts joined to it along
+        self.mep_follow(kind, ts, false, |m| m.lift_plain(kind, ts, dz))
+    }
+
+    fn lift_plain(&mut self, kind: &str, ts: &[Target], dz: f64) -> Result<(), Error> {
         self.modify(kind, |db, s| {
             validate(db, ts)?;
             if kind == "wall_lift" {

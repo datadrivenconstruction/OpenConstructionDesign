@@ -146,6 +146,12 @@ pub fn before(m: &Model, but: Option<&str>) -> Result<Before, ddc_model::Error> 
 }
 
 impl Before {
+    /// Runs on or through the locked storeys; they stay when a joined run is moved.
+    pub fn runs(&self) -> Vec<i64> {
+        let runs = self.rows.iter().flat_map(|r| r.keys()).filter(|k| k.0 == "mep_run");
+        runs.map(|k| k.1).collect()
+    }
+
     /// Why the edit that brought the model to what it is now is refused; names lock and element.
     pub fn refusal(&self, m: &Model) -> Result<Option<String>, ddc_model::Error> {
         for (h, was) in self.held.iter().zip(&self.rows) {

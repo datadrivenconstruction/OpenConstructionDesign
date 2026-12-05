@@ -1192,6 +1192,7 @@ impl EditorApp {
         self.clean_screen_esc(ctx);
         crate::clip_tools::frame(self, ctx);
         crate::family_inplace::frame(self, ctx);
+        crate::family_part_ask::frame(self, ctx);
         crate::ai::pump(self, ctx);
         self.autosave_tick(ctx);
         let cat = self.selection_category();

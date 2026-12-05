@@ -1647,5 +1647,154 @@
   "refused": [
    "no_effect"
   ]
+  },
+ {
+  "id": "family_part_asks_all_or_one",
+  "base": "shelf",
+  "calls": [
+   {
+    "tool": "elem_set",
+    "args": {
+     "title": "Shelf",
+     "ref": "comp:{shelf}",
+     "name": "Top z[1]",
+     "value": "450mm"
+    }
+   }
+  ],
+  "refused": [
+   "needs_confirmation"
+  ],
+  "writes": false
+ },
+ {
+  "id": "family_part_all",
+  "base": "shelf",
+  "calls": [
+   {
+    "tool": "elem_set",
+    "args": {
+     "title": "Shelf",
+     "ref": "comp:{shelf}",
+     "name": "Top z[1]",
+     "value": "450mm",
+     "scope": "all"
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
+  "id": "family_part_this_as_new_type",
+  "base": "shelf",
+  "calls": [
+   {
+    "tool": "elem_set",
+    "args": {
+     "title": "Shelf",
+     "ref": "comp:{shelf}",
+     "name": "Top z[1]",
+     "value": "450mm",
+     "scope": "new_type",
+     "new_type_name": "Shelf tall"
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
+  "id": "family_part_asks_formula",
+  "base": "shelf",
+  "calls": [
+   {
+    "tool": "elem_set",
+    "args": {
+     "title": "Shelf",
+     "ref": "comp:{shelf}",
+     "name": "Body rect[2]",
+     "value": "0.8",
+     "scope": "all"
+    }
+   }
+  ],
+  "refused": [
+   "needs_confirmation"
+  ],
+  "writes": false
+ },
+ {
+  "id": "family_part_keeps_formula",
+  "base": "shelf",
+  "calls": [
+   {
+    "tool": "elem_set",
+    "args": {
+     "title": "Shelf",
+     "ref": "comp:{shelf}",
+     "name": "Body rect[2]",
+     "value": "0.8",
+     "scope": "all",
+     "driven": "change_param"
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
+  "id": "family_part_fixes_number",
+  "base": "shelf",
+  "calls": [
+   {
+    "tool": "elem_set",
+    "args": {
+     "title": "Shelf",
+     "ref": "comp:{shelf}",
+     "name": "Body rect[2]",
+     "value": "0.8",
+     "scope": "new_type",
+     "new_type_name": "Shelf 800",
+     "driven": "fix_number"
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
+  "id": "family_part_asks_types",
+  "base": "shelf",
+  "calls": [
+   {
+    "tool": "elem_set",
+    "args": {
+     "title": "Shelf",
+     "ref": "comp:{shelf}",
+     "name": "Body rect[2]",
+     "value": "0.8",
+     "driven": "change_param"
+    }
+   }
+  ],
+  "refused": [
+   "needs_confirmation"
+  ],
+  "writes": false
+ },
+ {
+  "id": "family_part_this_type",
+  "base": "shelf",
+  "calls": [
+   {
+    "tool": "elem_set",
+    "args": {
+     "title": "Shelf",
+     "ref": "comp:{shelf}",
+     "name": "Body rect[2]",
+     "value": "0.8",
+     "scope": "this_type",
+     "driven": "change_param"
+    }
+   }
+  ],
+  "writes": true
  }
 ]

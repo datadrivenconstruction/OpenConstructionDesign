@@ -720,3 +720,18 @@ fn bad_line_never_hides_the_family() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A batch checks every instance: a wall family twin without its wall is not let through
+/// because an earlier twin had one.
+#[test]
+fn a_batch_cannot_smuggle_a_wall_family_in_without_its_wall() {
+    let Fx { mut m, level, wall, .. } = fx();
+    let t = ctype(&mut m, "Washbasin", "500");
+    let mut hosted = CompSpec::at(level, t, 1.0, 0.1);
+    hosted.host = CompHost::Wall(wall);
+    let free = CompSpec::at(level, t, 3.0, 0.1);
+    assert!(m.add_components(&[hosted.clone(), free]).is_err());
+    assert!(m.components(None).unwrap().is_empty());
+    assert_eq!(m.add_components(&[hosted.clone(), hosted]).unwrap().len(), 2);
+    assert_eq!(m.components(None).unwrap().len(), 2);
+}

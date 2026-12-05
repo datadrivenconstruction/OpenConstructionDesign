@@ -51,6 +51,8 @@ const ELSEWHERE: &[(&str, &str)] = &[
     ("replan_items", "e2e_ai_readset: needs items of an earlier chat turn"),
     ("underlay_trace", "e2e_ai_attach: needs an attached drawing of the chat"),
     ("plan_from_image", "e2e_ai_scenarios: needs an attached picture of the chat"),
+    ("undo_step", "e2e_ai_mcp: needs an applied step of the chat"),
+    ("redo_step", "e2e_ai_mcp: needs an undone step of the chat"),
 ];
 
 struct Case {
@@ -152,6 +154,44 @@ fn ai_contract_all_executors_agree() {
         } else {
             assert!(first.1.journal.is_empty(), "{}: {:?}", case.id, first.1.journal);
         }
+    }
+}
+
+/// Each question reaches the model with its choices, and with the affected types.
+#[test]
+fn family_part_questions_name_the_choices() {
+    let all = cases();
+    for (id, words) in [
+        ("family_part_asks_all_or_one", &["2 instances", "new_type"][..]),
+        ("family_part_asks_formula", &["change_param", "fix_number"][..]),
+        ("family_part_asks_types", &["same value on every type", "this_type"][..]),
+    ] {
+        let case = all.iter().find(|c| c.id == id).unwrap();
+        let text = executors::pure_reply(&case.base, &case.calls[0]);
+        for w in words {
+            assert!(text.contains(w), "{id}: {text}");
+        }
+    }
+}
+
+/// Read only hides the tool. Propose drafts every answer: nothing is written before the person's
+/// Apply, which is one step that one undo takes back.
+#[test]
+fn family_part_sizes_follow_the_chat_mode() {
+    use ddc_ai::Mode;
+    let spec = catalog::find("elem_set").unwrap();
+    assert!(!catalog::allowed(spec, Mode::ReadOnly, false));
+    assert!(catalog::allowed(spec, Mode::Propose, false));
+    let all = cases();
+    for id in [
+        "family_part_all",
+        "family_part_this_as_new_type",
+        "family_part_this_type",
+        "family_part_keeps_formula",
+        "family_part_fixes_number",
+    ] {
+        let case = all.iter().find(|c| c.id == id).unwrap();
+        executors::chat_draft_apply_undo(&case.base, &case.calls[0]);
     }
 }
 

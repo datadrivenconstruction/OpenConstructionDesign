@@ -20,7 +20,7 @@ use serde_json::{json, Value as J};
 const DEFAULT_VARIANTS: u64 = 3;
 const STOREY: f64 = 3.0;
 
-pub const HANDLERS: [(&str, Handler); 74] = [
+pub const HANDLERS: [(&str, Handler); 76] = [
     ("define_family", define_family),
     ("create_geometry", create_geometry),
     ("run_script", super::script_tools::run_script),
@@ -92,6 +92,8 @@ pub const HANDLERS: [(&str, Handler); 74] = [
     ("create_issue", create_issue),
     ("drop_item", drop_item),
     ("replan_items", super::replan::replan_items),
+    ("undo_step", super::history::undo_step),
+    ("redo_step", super::history::redo_step),
     ("load_requirements", load_requirements),
     ("create_drawing_set", super::dset_tool::create_drawing_set),
     ("deliver_project", super::deliver_tool::deliver_project),
@@ -533,7 +535,8 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
                 "top_offset",
                 if o["top_level"].is_null() { STOREY } else { 0.0 },
             )?,
-            rotation: f(o, "rotation", 0.0)?,
+            // degrees, as for comps
+            rotation: f(o, "rotation", 0.0)?.to_radians(),
             structural: o["structural"].as_bool().unwrap_or(true),
             top_at: if o["top_at"].is_null() { None } else { Some(p2(&o["top_at"], "top_at")?) },
         },
@@ -547,7 +550,8 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
             level,
             ctype: type_ref(c, o, "comp_type")?.ok_or("type must name a family type")?,
             at: p3(&o["at"], "at")?,
-            rotation: f(o, "rotation", 0.0)?,
+            // degrees, as place, rotate_elements and elem_set take them
+            rotation: f(o, "rotation", 0.0)?.to_radians(),
             host: match o["host"].as_str() {
                 Some(s) => Some(ElRef::parse(s).map_err(|e| e.0)?),
                 None => None,

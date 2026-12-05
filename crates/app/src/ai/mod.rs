@@ -28,6 +28,7 @@ pub mod gen_map;
 pub mod gen_rules;
 pub mod gen_tools;
 pub mod headless;
+pub mod history;
 pub mod run_end;
 pub mod conflict;
 pub mod replan;

@@ -154,6 +154,14 @@ pub enum ToolAct {
     Draft(super::draft_cmds::DraftAct),
     /// Room separators, zones, locks, railings, ramps, keynotes and phases (`cover_cmds`).
     Cover(super::cover_cmds::CoverOp),
+    /// One size of a family part from instance `inst` (`family_part`), value in metres.
+    FamilyPart {
+        inst: i64,
+        dim: ddc_model::PartDim,
+        value: f64,
+        scope: ddc_model::PartScope,
+        driven: ddc_model::Driven,
+    },
 }
 
 /// A resolved step: every value fixed on the copy, so Apply replays exactly the preview.
@@ -191,6 +199,14 @@ pub enum ToolStep {
     RoomLoads { rooms: Option<Vec<i64>> },
     Draft(super::draft_cmds::DraftStep),
     Cover(super::cover_cmds::CoverOp),
+    /// One size of a family part from instance `inst` (`family_part`), value in metres.
+    FamilyPart {
+        inst: i64,
+        dim: ddc_model::PartDim,
+        value: f64,
+        scope: ddc_model::PartScope,
+        driven: ddc_model::Driven,
+    },
 }
 
 /// The model target of a plan key; `None` for a category the modify tools do not change.
@@ -555,6 +571,10 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
         }
         ToolStep::Mate { a, b } => {
             m.mate_connectors((a.0, &a.1), (b.0, &b.1))?;
+            Ok(vec![])
+        }
+        ToolStep::FamilyPart { inst, dim, value, scope, driven } => {
+            m.family_part_set(*inst, dim, *value, scope, *driven)?;
             Ok(vec![])
         }
     }
@@ -990,6 +1010,10 @@ pub fn compile_tool(
         }
         ToolAct::Draft(d) => ToolStep::Draft(super::draft_cmds::resolve(cx, d)?),
         ToolAct::Cover(op) => super::cover_cmds::resolve(cx, op)?,
+        ToolAct::FamilyPart { inst, dim, value, scope, driven } => {
+            cx.declared.insert(("comp".to_string(), *inst));
+            ToolStep::FamilyPart { inst: *inst, dim: dim.clone(), value: *value, scope: scope.clone(), driven: *driven }
+        }
     };
     step(cx, s, out)?;
     if let ToolAct::Build(b) = a {

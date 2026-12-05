@@ -1,6 +1,5 @@
 {
  "update_check.up.idle.title": "اپ ڈیٹس چیک کریں",
- "update_check.up.idle.body": "دیکھیں کہ نیا ورژن دستیاب ہے یا نہیں۔ چیک میں صرف ورژن، سسٹم اور انسٹال کی قسم بھیجی جاتی ہے۔",
  "update_check.up.checking.title": "اپ ڈیٹس چیک ہو رہی ہیں",
  "update_check.up.checking.body": "اس میں چند سیکنڈ لگتے ہیں۔",
  "update_check.up.current.title": "آپ کا ورژن تازہ ہے ({v})",

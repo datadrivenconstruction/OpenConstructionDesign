@@ -127,6 +127,18 @@ impl Core {
             };
         }
         let spec = cmd.spec;
+        // an undo or redo is held in the draft for the person's Apply, never joined to a group
+        if matches!(spec.name, "undo_step" | "redo_step") {
+            if handle.is_some() {
+                let why = "undo_step and redo_step stand alone: call them without a changeset handle";
+                return CmdError::new(ErrorCode::InvalidArgs, why).outcome();
+            }
+            return self.history_request(spec, &args, actor);
+        }
+        if handle.is_none() && !matches!(spec.access, Access::Read) && self.history_pending(actor) {
+            let why = "your draft holds an undo or redo: wait for the person's Apply, or discard_draft first";
+            return CmdError::new(ErrorCode::Conflict, why).outcome();
+        }
         // a stale handle must never turn a call of a dead group into a plain write
         if let Some(h) = handle {
             return self.group_call(spec, &args, actor, &h);
