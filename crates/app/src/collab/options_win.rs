@@ -548,16 +548,15 @@ mod tests {
     ];
 
     #[test]
-    fn option_keys_in_en_and_ru() {
+    fn option_keys_in_english() {
         let en = include_str!("../../../ui/data/i18n/en/options.json");
-        let ru = include_str!("../../../ui/data/i18n/ru/options.json");
         for k in NEW_KEYS {
             let pat = format!("\"{k}\":");
-            assert!(en.contains(&pat) && ru.contains(&pat), "{k}");
+            assert!(en.contains(&pat), "{k}");
         }
         // the old caption of the radio is gone with the radio
         let old = format!("options.{}", "primary_mark");
-        assert!(!en.contains(&old) && !ru.contains(&old));
+        assert!(!en.contains(&old));
     }
 
     #[test]

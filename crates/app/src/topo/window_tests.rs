@@ -90,28 +90,6 @@ fn surface_section_states() {
 }
 
 #[test]
-fn new_strings_exist_in_both_languages() {
-    let keys = [
-        "topo.unit.mm",
-        "topo.unit.metre",
-        "topo.unit.ft",
-        "topo.opt.material",
-        "topo.row.active",
-        "topo.btn.delete_pad",
-        "topo.info.loading",
-        "topo.info.warn_n",
-        "topo.info.points_label",
-        "topo.import.all_layers",
-        "topo.import.need_layer",
-    ];
-    for lang in [Lang::En, Lang::Ru] {
-        for k in keys {
-            assert_ne!(crate::tr_in(lang, k, &[]), k, "{k} missing in {lang:?}");
-        }
-    }
-}
-
-#[test]
 fn window_uses_only_kit_widgets() {
     let src = include_str!("window.rs");
     let body = &src[..src.find("#[cfg(test)]").unwrap_or(src.len())];

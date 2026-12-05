@@ -1268,11 +1268,10 @@ mod tests {
     }
 
     #[test]
-    fn tab_labels_exist_in_both_locales() {
+    fn tab_labels_exist_in_english() {
         let en: serde_json::Value = serde_json::from_str(include_str!("../../ui/data/i18n/en/draw_quality.json")).unwrap();
-        let ru: serde_json::Value = serde_json::from_str(include_str!("../../ui/data/i18n/ru/draw_quality.json")).unwrap();
         for (_, k) in TABS {
-            assert!(en.get(k).is_some() && ru.get(k).is_some(), "{k}");
+            assert!(en.get(k).is_some(), "{k}");
         }
     }
 
@@ -1285,17 +1284,6 @@ mod tests {
             assert!(!body.contains(raw), "raw widget left: {raw}");
         }
         assert!(body.contains("Table::new(") && body.contains("NumberField::new(") && body.contains("len_field("));
-    }
-
-    #[test]
-    fn locale_json_is_paired_and_utf8() {
-        let en = include_str!("../../ui/data/i18n/en/texture_hint.json");
-        let ru = include_str!("../../ui/data/i18n/ru/texture_hint.json");
-        let (en, ru): (serde_json::Value, serde_json::Value) =
-            (serde_json::from_str(en).unwrap(), serde_json::from_str(ru).unwrap());
-        let keys = |v: &serde_json::Value| v.as_object().unwrap().keys().cloned().collect::<Vec<_>>();
-        assert_eq!(keys(&en), keys(&ru));
-        assert!(!keys(&en).is_empty());
     }
 
     #[test]

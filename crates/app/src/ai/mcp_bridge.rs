@@ -1321,20 +1321,6 @@ mod tests {
     }
 
     #[test]
-    fn the_settings_strings_exist_in_both_locales() {
-        for lang in ["en", "ru"] {
-            let p = format!(
-                "{}/../ui/data/i18n/{lang}/mcp_tools.json",
-                env!("CARGO_MANIFEST_DIR")
-            );
-            let v: J = serde_json::from_slice(&std::fs::read(p).unwrap()).unwrap();
-            for k in ["mcp.set.hide", "mcp.set.copy_config", "mcp.set.no_token"] {
-                assert!(v[k].as_str().is_some_and(|t| !t.is_empty()), "{lang} {k}");
-            }
-        }
-    }
-
-    #[test]
     fn every_agent_write_waits_in_a_draft_and_nothing_switches_that_off() {
         assert_eq!(McpPolicy::default(), McpPolicy::Confirm);
         assert!(BridgeUi::default().ask.is_none());
@@ -1743,33 +1729,6 @@ mod tests {
                     let _ = settings_footer(ui, lang);
                 });
         })
-    }
-
-    #[test]
-    fn the_safety_strings_exist_in_both_locales() {
-        for lang in ["en", "ru"] {
-            let p = format!(
-                "{}/../ui/data/i18n/{lang}/ai-mcp.json",
-                env!("CARGO_MANIFEST_DIR")
-            );
-            let v: J = serde_json::from_slice(&std::fs::read(p).unwrap()).unwrap();
-            let mut keys = vec![
-                "mcp.ask.cancel",
-                "mcp.auto.chip",
-                "mcp.auto.chip_tip",
-                "mcp.auto.ask_again",
-                "mcp.token.once",
-                "mcp.renewed",
-                "mcp.copied",
-            ];
-            for a in [Ask::AutoApply, Ask::NewToken] {
-                let (t, b, y) = ask_keys(a);
-                keys.extend([t, b, y]);
-            }
-            for k in keys {
-                assert!(v[k].as_str().is_some_and(|t| !t.is_empty()), "{lang} {k}");
-            }
-        }
     }
 
     #[test]

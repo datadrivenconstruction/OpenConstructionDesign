@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Edit-path status texts: both locales carry the same keys, English renders without Cyrillic
+//! Edit-path status texts: English renders without Cyrillic
 //! and the touched sources keep no Cyrillic outside comments and test modules.
-use std::collections::BTreeSet;
 
 const EN: &str = include_str!("../../ui/data/i18n/en/modify_ops.json");
 const RU: &str = include_str!("../../ui/data/i18n/ru/modify_ops.json");
@@ -13,30 +12,6 @@ fn table(s: &str) -> std::collections::BTreeMap<String, String> {
 
 fn cyr(s: &str) -> bool {
     s.chars().any(|c| ('\u{0400}'..='\u{04FF}').contains(&c))
-}
-
-fn holes(s: &str) -> BTreeSet<String> {
-    let mut out = BTreeSet::new();
-    let mut rest = s;
-    while let Some(i) = rest.find('{') {
-        if let Some(j) = rest[i..].find('}') {
-            out.insert(rest[i + 1..i + j].to_string());
-            rest = &rest[i + j + 1..];
-        } else {
-            break;
-        }
-    }
-    out
-}
-
-#[test]
-fn qa16d_keys_en_ru_same_set() {
-    let (en, ru) = (table(EN), table(RU));
-    assert_eq!(en.keys().collect::<Vec<_>>(), ru.keys().collect::<Vec<_>>());
-    for (k, v) in &en {
-        assert_eq!(holes(v), holes(&ru[k]), "placeholders differ in {k}");
-        assert!(!v.is_empty() && !ru[k].is_empty(), "{k}");
-    }
 }
 
 #[test]

@@ -353,14 +353,4 @@ mod tests {
             assert!(!own.contains(pat), "hard-coded {pat} in source_cf.rs");
         }
     }
-
-    #[test]
-    fn new_strings_exist_in_both_languages() {
-        for lang in [Lang::En, Lang::Ru] {
-            let cat = Catalog::new(lang);
-            for k in ["src.more", "src.cf.chosen", "src.opt.allow_mass_warn"] {
-                assert_ne!(cat.t(k), k, "missing {k}");
-            }
-        }
-    }
 }

@@ -461,19 +461,15 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn qa12g_keys_present_en_ru() {
+    fn qa12g_keys_present_in_english() {
         let en: std::collections::BTreeMap<String, String> =
             serde_json::from_str(include_str!("../../ui/data/i18n/en/curtain_edit.json")).unwrap();
-        let ru: std::collections::BTreeMap<String, String> =
-            serde_json::from_str(include_str!("../../ui/data/i18n/ru/curtain_edit.json")).unwrap();
         let mut keys = keys_in(prod(SRC));
         keys.extend(keys_in(prod(include_str!("cw_props.rs"))));
         assert!(keys.len() > 20);
         for k in keys {
             assert!(en.contains_key(&k), "en missing {k}");
-            assert!(ru.contains_key(&k), "ru missing {k}");
         }
-        assert_eq!(en.len(), ru.len());
     }
 
     #[test]

@@ -141,17 +141,6 @@ mod tests {
     }
 
     #[test]
-    fn row_labels_exist_in_both_languages() {
-        for lang in [ddc_ui::Lang::En, ddc_ui::Lang::Ru] {
-            let cat = ddc_ui::Catalog::new(lang);
-            for id in [OPEN, RENAME, DELETE] {
-                let key = reg().get(id).unwrap().label_key();
-                assert_ne!(cat.t(&key), key, "{id} {lang:?}");
-            }
-        }
-    }
-
-    #[test]
     fn delete_is_danger_the_rest_normal() {
         assert_eq!(tone(DELETE), MenuTone::Danger);
         assert_eq!(ink_token(tone(DELETE), true), "error");

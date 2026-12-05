@@ -350,25 +350,6 @@ mod tests {
     }
 
     #[test]
-    fn strings_exist_in_en_and_ru() {
-        let cat = catalog(Lang::En);
-        for lang in [Lang::En, Lang::Ru] {
-            let t = cat.table(lang);
-            let mut keys: Vec<String> = vec!["fe.tab.more".into()];
-            for tab in super::super::Tab::ALL {
-                keys.push(tab.key().to_string());
-                keys.push(tab.short_key().to_string());
-            }
-            for k in keys {
-                assert!(
-                    t.get(&k).and_then(|v| v.as_str()).is_some_and(|s| !s.is_empty()),
-                    "{k} {lang:?}"
-                );
-            }
-        }
-    }
-
-    #[test]
     fn body_uses_the_strip_not_the_squeezing_tab_bar() {
         let src = include_str!("mod.rs");
         // test-only helpers sit among the code: the scan ends at the test module

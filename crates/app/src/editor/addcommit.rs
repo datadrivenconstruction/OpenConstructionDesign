@@ -85,12 +85,7 @@ fn commands_d_has_import_again() {
     for id in ["file.import_again", "file.open_kept"] {
         assert!(r.get(id).is_some(), "{id}");
         let key = format!("\"cmd.{id}\"");
-        for text in [
-            include_str!("../../../ui/data/i18n/en/cmd_reimport.json"),
-            include_str!("../../../ui/data/i18n/ru/cmd_reimport.json"),
-        ] {
-            assert!(text.contains(&key), "{key}");
-        }
+        assert!(include_str!("../../../ui/data/i18n/en/cmd_reimport.json").contains(&key), "{key}");
     }
 }
 

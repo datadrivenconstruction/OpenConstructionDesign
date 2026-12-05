@@ -8,11 +8,10 @@ use ddc_ops::*;
 use serde_json::{json, Value as Json};
 
 const EN: &str = include_str!("../../ui/data/i18n/en/ops_reason.json");
-const RU: &str = include_str!("../../ui/data/i18n/ru/ops_reason.json");
 
 #[test]
-fn every_code_has_en_and_ru_text() {
-    for (lang, src) in [("en", EN), ("ru", RU)] {
+fn every_code_has_en_text() {
+    for (lang, src) in [("en", EN)] {
         let cat: Json = serde_json::from_str(src).unwrap();
         let obj = cat.as_object().unwrap();
         for c in Code::ALL {

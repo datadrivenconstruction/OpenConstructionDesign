@@ -400,20 +400,4 @@ mod tests {
             assert!(!st.exhausted());
         }
     }
-
-    #[test]
-    fn strings_exist_in_both_languages() {
-        for lang in [Lang::En, Lang::Ru] {
-            let c = Catalog::new(lang);
-            for key in [
-                "ai.retry.countdown",
-                "ai.retry.now",
-                "ai.retry.try",
-                "ai.retry.gave_up",
-                "ai.retry.shorten",
-            ] {
-                assert!(c.table(lang).contains_key(key), "{key}");
-            }
-        }
-    }
 }

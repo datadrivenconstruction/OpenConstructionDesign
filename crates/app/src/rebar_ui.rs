@@ -1630,23 +1630,6 @@ mod tests {
     }
 
     #[test]
-    fn new_strings_exist_in_both_languages() {
-        for k in [
-            "rebar_sets.add_one",
-            "rebar_sets.add_n",
-            "rebar_sets.pick.search",
-            "rebar_sets.pick.empty",
-            "rebar_sets.unit.deg",
-            "topo.unit.mm",
-            "topo.unit.ft",
-        ] {
-            for ru in [false, true] {
-                assert_ne!(crate::tr_lang(ru, k, &[]), k, "{k} ru={ru}");
-            }
-        }
-    }
-
-    #[test]
     fn dialogs_use_no_raw_egui_widgets() {
         let src = include_str!("rebar_ui.rs");
         let code = &src[..src.find("#[cfg(test)]\nmod tests").unwrap()];

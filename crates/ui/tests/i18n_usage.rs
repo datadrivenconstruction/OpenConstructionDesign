@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Catalog keys against code. Three checks over the embedded locale files and every `.rs` file:
-//! en and ru hold the same keys; every literal key passed to a lookup call exists; every key is
-//! used somewhere. "Used" means its quoted literal appears in a source file or a command
+//! Catalog keys against code and against English. Checks over the locale files and every `.rs` file:
+//! every key of English exists in all 45 languages with a text and the same `{name}` slots; every
+//! literal key passed to a lookup call exists in English; every key is used somewhere. "Used" means its quoted literal appears in a source file or a command
 //! fragment, or it matches a dynamic form found there (`format!("a.b.{x}")`, a literal ending in
 //! `.` or `_`, a `cmd.<id>` label). Keys the scan cannot prove used are listed in `UNUSED_OK` with a reason;
 //! an entry that matches nothing fails, so the list only shrinks.
@@ -151,9 +151,9 @@ fn command_fragments() -> Vec<String> {
     files.iter().map(|p| read(p)).collect()
 }
 
-/// Every key of one locale: base files plus fragments. A file that is not valid
+/// Every key and value of one locale: base files plus fragments. A file that is not valid
 /// UTF-8 or not a JSON object panics here.
-fn catalog_keys(lang: &str) -> BTreeSet<String> {
+fn catalog(lang: &str) -> BTreeMap<String, serde_json::Value> {
     let dir = crate_dir().join("data").join("i18n");
     // English keeps its base files at the root; other locales hold them in their folder.
     let mut files: Vec<PathBuf> = [format!("ui.{lang}.json"), format!("commands.{lang}.json")]
@@ -168,13 +168,17 @@ fn catalog_keys(lang: &str) -> BTreeSet<String> {
         .collect();
     frag.sort();
     files.extend(frag);
-    let mut keys = BTreeSet::new();
+    let mut all = BTreeMap::new();
     for f in files {
         let m: BTreeMap<String, serde_json::Value> =
             serde_json::from_str(&read(&f)).unwrap_or_else(|e| panic!("{}: {e}", f.display()));
-        keys.extend(m.into_keys());
+        all.extend(m);
     }
-    keys
+    all
+}
+
+fn catalog_keys(lang: &str) -> BTreeSet<String> {
+    catalog(lang).into_keys().collect()
 }
 
 fn is_ident(b: u8) -> bool {
@@ -367,32 +371,110 @@ fn allowed(key: &str) -> bool {
         .any(|(p, _)| key == *p || (key.starts_with(p) && key.as_bytes()[p.len()] == b'.'))
 }
 
+/// The `{name}` slots of a text, or of every form of a plural.
+fn slots(v: &serde_json::Value, out: &mut BTreeSet<String>) {
+    match v {
+        serde_json::Value::String(s) => {
+            let mut rest = s.as_str();
+            while let Some(i) = rest.find('{') {
+                let Some(j) = rest[i..].find('}') else { break };
+                let name = &rest[i + 1..i + j];
+                if !name.is_empty() && name.chars().all(|c| c.is_alphanumeric() || c == '_') {
+                    out.insert(name.to_string());
+                }
+                rest = &rest[i + j + 1..];
+            }
+        }
+        serde_json::Value::Object(m) => m.values().for_each(|x| slots(x, out)),
+        _ => {}
+    }
+}
+
+/// Why a text of another language cannot stand for the English one, if it cannot.
+fn defect(en: &serde_json::Value, v: &serde_json::Value) -> Option<&'static str> {
+    use serde_json::Value::{Object, String};
+    let blank = |x: &serde_json::Value| matches!(x, String(s) if s.trim().is_empty());
+    match (en, v) {
+        (String(_), String(s)) if s.trim().is_empty() => return Some("empty"),
+        (Object(_), Object(m)) if m.is_empty() || m.values().any(blank) => return Some("empty plural form"),
+        (String(_), String(_)) | (Object(_), Object(_)) => {}
+        _ => return Some("not the same kind of value as English"),
+    }
+    let (mut a, mut b) = (BTreeSet::new(), BTreeSet::new());
+    slots(en, &mut a);
+    slots(v, &mut b);
+    (a != b).then_some("different {slots}")
+}
+
+/// English is the source and the fallback. Every key of English must exist in each of the 45
+/// languages with a non-empty text that keeps the `{name}` slots of the English one, and no
+/// language may hold a key English lacks. A regional language (`es-MX`, `pt-BR`, `en-GB`) holds
+/// only what differs from its base language: it is complete when the base language has the rest.
 #[test]
-fn english_and_russian_hold_the_same_keys() {
-    let en = catalog_keys("en");
-    let ru = catalog_keys("ru");
-    let only_en: Vec<_> = en.difference(&ru).take(20).collect();
-    let only_ru: Vec<_> = ru.difference(&en).take(20).collect();
-    assert!(only_en.is_empty(), "keys missing in ru: {only_en:?}");
-    assert!(only_ru.is_empty(), "keys missing in en: {only_ru:?}");
+fn every_ui_string_exists_in_all_45_languages_with_the_english_slots() {
+    use ddc_ui::i18n::Lang;
+    assert_eq!(Lang::ALL.len(), 45);
+    let en = catalog("en");
+    assert!(en.len() > 10_000, "{} English keys", en.len());
+    let mut report = Vec::new();
+    for lang in Lang::ALL {
+        let own = catalog(lang.code());
+        let base = lang.parent().map(|p| catalog(p.code())).unwrap_or_default();
+        let (mut missing, mut broken, mut extra) = (Vec::new(), Vec::new(), Vec::new());
+        for (k, src) in &en {
+            match own.get(k).or_else(|| base.get(k)) {
+                None => missing.push(k.as_str()),
+                Some(v) => {
+                    if let Some(why) = defect(src, v) {
+                        broken.push(format!("{k} ({why})"));
+                    }
+                }
+            }
+        }
+        extra.extend(own.keys().filter(|k| !en.contains_key(*k)).map(String::as_str));
+        if !(missing.is_empty() && broken.is_empty() && extra.is_empty()) {
+            report.push(format!(
+                "{}: {} missing {:?}, {} broken {:?}, {} absent from English {:?}",
+                lang.code(),
+                missing.len(),
+                &missing[..missing.len().min(3)],
+                broken.len(),
+                &broken[..broken.len().min(3)],
+                extra.len(),
+                &extra[..extra.len().min(3)],
+            ));
+        }
+    }
+    assert!(report.is_empty(), "{} of 45 languages are not complete:\n{}", report.len(), report.join("\n"));
 }
 
 #[test]
-fn every_literal_key_in_code_exists_in_both_languages() {
+fn a_language_with_a_hole_a_blank_text_or_a_lost_slot_is_caught() {
+    use serde_json::json;
+    assert_eq!(defect(&json!("Move {name}"), &json!("Move {name}")), None);
+    assert_eq!(defect(&json!("Move {name}"), &json!("  ")), Some("empty"));
+    assert_eq!(defect(&json!("Move {name}"), &json!("Move")), Some("different {slots}"));
+    assert_eq!(defect(&json!("Move {name}"), &json!("Move {n}")), Some("different {slots}"));
+    assert_eq!(defect(&json!("Move"), &json!({"other": "x"})), Some("not the same kind of value as English"));
+    assert_eq!(defect(&json!({"one": "# item", "other": "# items"}), &json!({"other": ""})), Some("empty plural form"));
+    assert_eq!(defect(&json!({"one": "{n} item", "other": "{n} items"}), &json!({"other": "{n}"})), None);
+}
+
+#[test]
+fn every_literal_key_in_code_exists_in_english() {
     let en = catalog_keys("en");
-    let ru = catalog_keys("ru");
     let mut missing = Vec::new();
     for (path, src) in rs_sources() {
         for k in called_keys(&src) {
             if NOT_KEYS.iter().any(|(n, _)| *n == k) {
                 continue;
             }
-            if !en.contains(k) || !ru.contains(k) {
+            if !en.contains(k) {
                 missing.push(format!("{k} ({path})"));
             }
         }
     }
-    assert!(missing.is_empty(), "keys used in code but absent from a locale: {missing:#?}");
+    assert!(missing.is_empty(), "keys used in code but absent from English: {missing:#?}");
 }
 
 #[test]
@@ -406,7 +488,7 @@ fn unused_keys_are_only_the_listed_ones() {
     let stray: Vec<_> = unused.iter().filter(|k| !allowed(k)).collect();
     assert!(
         stray.is_empty(),
-        "{} keys no code uses (remove from en and ru, or list in UNUSED_OK with a reason): {:#?}",
+        "{} keys no code uses (remove from every language, or list in UNUSED_OK with a reason): {:#?}",
         stray.len(),
         stray.iter().take(40).collect::<Vec<_>>()
     );

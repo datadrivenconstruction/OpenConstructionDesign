@@ -207,7 +207,7 @@ def cmd_check(a):
         for k, v in locale_keys(loc).items():
             if k not in en:
                 print(f"{loc}: {k}: not in en"); errs += 1
-            elif loc != "ru" and slots(v) != slots(en[k]):  # ru: 14 legacy named-slot texts
+            elif slots(v) != slots(en[k]):
                 print(f"{loc}: {k}: placeholders differ"); errs += 1
     print("ok" if not errs else f"{errs} problems")
     sys.exit(1 if errs else 0)
