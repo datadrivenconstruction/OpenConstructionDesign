@@ -1,0 +1,14 @@
+{
+ "click.pick.top": "शीर्ष",
+ "click.pick.join_a": "आरंभ",
+ "click.pick.join_b": "अंत",
+ "click.tip.top": "सभी {n} चयनित का शीर्ष किससे बंधा है: अपनी ऊँचाई, ऊपर का लेवल या छत। एक अनडू चरण।",
+ "click.tip.join_a": "सभी {n} चयनित का आरंभ अगली दीवार से कैसे जुड़ता है। एक अनडू चरण।",
+ "click.tip.join_b": "सभी {n} चयनित का अंत अगली दीवार से कैसे जुड़ता है। एक अनडू चरण।",
+ "click.top.none": "अपनी ऊँचाई",
+ "click.top.roof": "छत {n}",
+ "click.join.butt": "बट",
+ "click.join.miter": "माइटर",
+ "click.join.square": "सीधा",
+ "click.join.none": "नहीं जुड़ा"
+}

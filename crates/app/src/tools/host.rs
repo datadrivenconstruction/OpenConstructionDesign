@@ -6,7 +6,7 @@
 use super::Rec;
 use crate::editor::Sel;
 use crate::shell::EditorApp;
-use ddc_model::{Model, OpeningHost, RoofKind, RoofSpec, SketchHost, WallSide};
+use ddc_model::{OpeningHost, RoofKind, RoofSpec, SketchHost};
 
 pub fn register(app: &mut EditorApp) {
     app.register_command("arch.dormer", |a| opening(a, OpeningHost::Roof(0), true));
@@ -83,82 +83,34 @@ fn apply(a: &mut EditorApp, r: Rec, ok: &str) {
     }
 }
 
-/// Roll back the already written `done` operations when the next one fails.
-fn rollback(m: &mut Model, done: usize, e: ddc_model::Error) -> ddc_model::Error {
-    for _ in 0..done {
-        let _ = m.undo();
-    }
-    e
-}
-
-/// Top of the selected walls: to the roof of the level above them, else to the next level up.
-fn attach_top(a: &mut EditorApp) {
+/// The top of each selected wall set to `value` (`auto`: the roof over it, else the level
+/// above; `none`: its own height): the wall's `top`, the very step the AI writes, all walls in
+/// one undo step.
+fn top_all(a: &mut EditorApp, value: &str, ok: &str) {
     let walls = walls_sel(a);
     if walls.is_empty() {
         return;
     }
-    let level = a.ed.level;
-    let mut lv = a.ed.levels();
-    lv.sort_by(|x, y| x.2.total_cmp(&y.2));
-    let above = lv
-        .iter()
-        .position(|l| l.0 == level)
-        .and_then(|i| lv.get(i + 1))
-        .map(|l| l.0);
-    let none = a.sh.cat.t("host_shape.status.no_roof_or_level");
-    let r = Rec::new("wall attach top", move |m| {
-        let roofs: Vec<i64> = {
-            let mut st = m
-                .sql()
-                .prepare("SELECT id FROM roof WHERE level=?1 ORDER BY id")?;
-            let v = st.query_map([level], |r| r.get(0))?.flatten().collect();
-            v
-        };
-        let mut n = 0;
-        for &w in &walls {
-            let hit = roofs.iter().any(|&r| m.attach_wall_top(w, r).is_ok());
-            if hit {
-                n += 1;
-                continue;
-            }
-            let res = match above {
-                Some(l) => m.attach_wall_to_level(w, l, 0.0),
-                None => Err(ddc_model::Error::Invalid(none.clone())),
-            };
-            match res {
-                Ok(()) => n += 1,
-                Err(e) => return Err(rollback(m, n, e)),
-            }
-        }
-        Ok(n)
+    // `auto` leaves a top that already holds to something as it is
+    let free = |id: i64| value != "auto" || crate::elem::api::own_value(&a.ed.model, "wall", id, "top").and_then(|r| r.value).as_deref() == Some("none");
+    let items: Vec<(&'static str, i64)> = walls.into_iter().filter(|&id| free(id)).map(|id| ("wall", id)).collect();
+    let steps = crate::click_edit::set_steps(&a.ed.model, &items, "top", value);
+    if steps.is_empty() {
+        a.ed.status = Some(crate::tr("edst.no_changes", &[]));
+        return;
+    }
+    a.ed.status = Some(match crate::click_edit::run(&mut a.ed, steps) {
+        Ok(_) => a.sh.cat.t(ok),
+        Err(e) => e.to_string(),
     });
-    apply(a, r, "host_shape.status.top_attached");
+}
+
+fn attach_top(a: &mut EditorApp) {
+    top_all(a, "auto", "host_shape.status.top_attached");
 }
 
 fn detach_top(a: &mut EditorApp) {
-    let walls = walls_sel(a);
-    if walls.is_empty() {
-        return;
-    }
-    let r = Rec::new("wall detach top", move |m| {
-        let mut n = 0;
-        for &w in &walls {
-            let roof: Option<i64> =
-                m.sql()
-                    .query_row("SELECT top_roof FROM wall WHERE id=?1", [w], |r| r.get(0))?;
-            let res = if roof.is_some() {
-                m.detach_wall_top(w)
-            } else {
-                m.detach_wall_from_slab(w, WallSide::Top)
-            };
-            match res {
-                Ok(()) => n += 1,
-                Err(e) => return Err(rollback(m, n, e)),
-            }
-        }
-        Ok(n)
-    });
-    apply(a, r, "host_shape.status.top_detached");
+    top_all(a, "none", "host_shape.status.top_detached");
 }
 
 /// 30° gable profile above the selected straight wall (plane = wall axis), extruded
@@ -218,4 +170,40 @@ fn roof_extrusion(a: &mut EditorApp) {
         Ok(k + 1)
     });
     apply(a, r, "host_shape.status.roof_extruded");
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::editor::Sel;
+
+    fn top(a: &crate::shell::EditorApp, id: i64) -> Option<String> {
+        crate::elem::api::own_value(&a.ed.model, "wall", id, "top").and_then(|r| r.value)
+    }
+
+    #[test]
+    fn attach_and_detach_write_the_top_the_assistant_writes_one_undo_step_each() {
+        let mut a = crate::layout_contract::app_in(ddc_ui::Lang::En);
+        crate::layout_contract::select_room_walls(&mut a);
+        let id = a.ed.walls[0].id;
+        a.ed.model.add_level("Above", 40.0).unwrap();
+        a.ed.reload().unwrap();
+        a.ed.selection = vec![Sel::Wall(id)];
+        let start = top(&a, id);
+        assert_eq!(start.as_deref(), Some("none"));
+        let n = a.ed.undo_len();
+        assert!(a.run("ctx.wall.attach"));
+        let held = top(&a, id).unwrap();
+        assert_ne!(held, "none", "{:?}", a.ed.status);
+        assert_eq!(a.ed.undo_len(), n + 1);
+        // held already: nothing to write, no empty undo step
+        assert!(a.run("ctx.wall.attach"));
+        assert_eq!(a.ed.undo_len(), n + 1);
+        assert!(a.run("ctx.wall.detach"));
+        assert_eq!(top(&a, id).as_deref(), Some("none"));
+        assert_eq!(a.ed.undo_len(), n + 2);
+        a.ed.undo();
+        assert_eq!(top(&a, id), Some(held));
+        a.ed.undo();
+        assert_eq!(top(&a, id), start);
+    }
 }
