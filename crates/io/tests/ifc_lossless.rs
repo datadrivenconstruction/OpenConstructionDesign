@@ -1,0 +1,205 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! IFC export -> import -> export is lossless: the second export equals the first one by the
+//! normalized comparison of `ifc::diff` (GlobalIds, classes, predefined types, property and
+//! quantity sets, classification references, relations, placements).
+
+use ddc_io::ifc::{diff, export_ifc_with, import_ifc, IfcOptions, IfcSchema};
+use ddc_model::{
+    LayerSpec, MepDomain, MepSection, MepShape, Model, OpeningSpec, PipeMaterial, RoofKind,
+    RoofSpec, RunSpec, SlabSpec, StairSpec, SystemKind, WallSpec,
+};
+
+fn opts(schema: IfcSchema) -> IfcOptions {
+    IfcOptions { schema, timestamp: Some("2026-01-01T00:00:00".into()), ..Default::default() }
+}
+
+fn reexport(text: &str, schema: IfcSchema) -> String {
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc(&mut m, text.as_bytes()).unwrap();
+    export_ifc_with(&m, &opts(schema)).unwrap().0
+}
+
+fn sample(name: &str) -> String {
+    std::fs::read_to_string(format!("{}/tests/data/ifc_samples/{name}", env!("CARGO_MANIFEST_DIR"))).unwrap()
+}
+
+fn lay(material: &str, thickness: f64) -> LayerSpec {
+    LayerSpec { material: material.into(), thickness }
+}
+
+fn native() -> Model {
+    let mut m = Model::open(":memory:").unwrap();
+    let l1 = m.add_level("L1", 0.0).unwrap();
+    let l2 = m.add_level("L2", 3.5).unwrap();
+    let wt = m.add_wall_type("W200", &[lay("brick", 0.2)]).unwrap();
+    let st = m.add_slab_type("S250", &[lay("concrete", 0.25)]).unwrap();
+    let p = [(0.0, 0.0), (5.0, 0.0), (5.0, 4.0), (0.0, 4.0)];
+    let w: Vec<i64> = (0..4)
+        .map(|k| {
+            let spec = WallSpec { a: p[k], b: p[(k + 1) % 4], level: l1, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
+            m.add_wall(&spec).unwrap()
+        })
+        .collect();
+    for (i, kind) in ["door", "window"].into_iter().enumerate() {
+        let (sill, height) = if i == 0 { (0.0, 2.1) } else { (0.9, 1.2) };
+        m.add_opening(w[i], &OpeningSpec { along: 1.0, width: 0.9, sill, height, kind: kind.into() }).unwrap();
+    }
+    m.add_slab(&SlabSpec { level: l1, slab_type: st, offset: 0.0, outer: p.to_vec(), holes: vec![] }).unwrap();
+    m.add_stair(&StairSpec::straight(l1, l2, (6.0, 0.0), 0.0)).unwrap();
+    let kind = RoofKind::Footprint { ring: p.to_vec(), slopes: vec![Some(30.0), None, Some(30.0), None], mansard: None };
+    m.add_roof(&RoofSpec { level: l1, slab_type: st, offset: 3.0, overhang: 0.3, fascia: 0.0, kind }).unwrap();
+    let sa = m.add_mep_system("SA-1", SystemKind::SupplyAir).unwrap();
+    let cw = m.add_mep_system("CW-1", SystemKind::ColdWater).unwrap();
+    let duct = MepSection::new(MepDomain::Duct, MepShape::Rect { w: 0.4, h: 0.2 });
+    m.add_mep_run(&RunSpec::new(sa, l1, duct, vec![(0.0, 0.0, 2.7), (6.0, 0.0, 2.7), (6.0, 4.0, 2.7)])).unwrap();
+    let main = RunSpec::pipe(cw, l1, PipeMaterial::Copper, 25, vec![(0.0, 2.0, 0.5), (8.0, 2.0, 0.5)]).unwrap();
+    m.add_mep_run(&main).unwrap();
+    let branch = RunSpec::pipe(cw, l1, PipeMaterial::Copper, 15, vec![(4.0, 2.0, 0.5), (4.0, 4.0, 0.5)]).unwrap();
+    m.add_mep_run(&branch).unwrap();
+    let text = |t: &str| Some((rusqlite::types::Value::Text(t.into()), ""));
+    m.set_prop("wall", w[0], "Classification.Uniclass 2015", text("EF_25_10")).unwrap();
+    m.set_prop("wall", w[0], "Pset_Custom.Note", text("north face")).unwrap();
+    m
+}
+
+/// The diff as text, cut for an assert message.
+fn shown(d: &diff::IfcDiff) -> String {
+    let t = d.to_string();
+    let n = t.lines().count();
+    let mut out: Vec<&str> = t.lines().take(80).collect();
+    if n > 80 {
+        out.push("...");
+    }
+    format!("{:?}
+{}", d.counts(), out.join("
+"))
+}
+
+/// Second export of `first` (an export of this exporter) equals it.
+fn assert_lossless(name: &str, first: &str, schema: IfcSchema) {
+    let second = reexport(first, schema);
+    let d = diff::compare(first, &second).unwrap();
+    assert!(d.objects_a > 5, "{name}: too few objects");
+    assert!(d.lossless(), "{name}: second export differs from the first
+{}", shown(&d));
+}
+
+/// Relations whose loss is a loss of model data.
+const KEPT_RELS: [&str; 7] = [
+    "IFCRELVOIDSELEMENT",
+    "IFCRELFILLSELEMENT",
+    "IFCRELCONTAINEDINSPATIALSTRUCTURE",
+    "IFCRELAGGREGATES",
+    "IFCRELNESTS",
+    "IFCRELCONNECTSPORTS",
+    "IFCRELASSIGNSTOGROUP",
+];
+
+/// What of a source file's data the first export lost: objects, property values (with their
+/// IFC types), quantities, classification references and the relations of `KEPT_RELS`.
+fn lost(src: &str, first: &str) -> Vec<String> {
+    let d = diff::compare(src, first).unwrap();
+    let mut out: Vec<String> = d.removed.iter().map(|o| format!("- {} {} {:?}", o.guid, o.class, o.name)).collect();
+    for c in &d.changed {
+        let keep = match c.field {
+            diff::Field::Pset | diff::Field::Classification => c.a.is_some(),
+            // computed quantities may differ from the file's; a quantity must not vanish
+            diff::Field::Qto => c.a.is_some() && c.b.is_none(),
+            diff::Field::Relation => c.a.as_deref().is_some_and(|a| KEPT_RELS.iter().any(|r| a.starts_with(&format!("{r}[")))),
+            _ => false,
+        };
+        if keep {
+            out.push(format!("~ {} {} {} {}: {:?} -> {:?}", c.guid, c.class, c.field.name(), c.key, c.a, c.b));
+        }
+    }
+    out
+}
+
+fn assert_kept(name: &str, src: &str, first: &str) {
+    let l = lost(src, first);
+    assert!(l.is_empty(), "{name}: {} items of the source lost
+{}", l.len(), l.iter().take(80).cloned().collect::<Vec<_>>().join("
+"));
+}
+
+fn foreign(name: &str, schema: IfcSchema) {
+    let src = sample(name);
+    let first = reexport(&src, schema);
+    assert_lossless(name, &first, schema);
+}
+
+#[test]
+fn native_model_ifc4_is_lossless() {
+    let (first, _) = export_ifc_with(&native(), &opts(IfcSchema::Ifc4)).unwrap();
+    assert_lossless("native IFC4", &first, IfcSchema::Ifc4);
+}
+
+#[test]
+fn native_model_ifc2x3_is_lossless() {
+    let (first, _) = export_ifc_with(&native(), &opts(IfcSchema::Ifc2x3)).unwrap();
+    assert_lossless("native IFC2X3", &first, IfcSchema::Ifc2x3);
+}
+
+#[test]
+fn style_a_ifc4_round_trip_is_lossless() {
+    foreign("style_a_ifc4.ifc", IfcSchema::Ifc4);
+}
+
+#[test]
+fn style_b_ifc2x3_round_trip_is_lossless() {
+    foreign("style_b_ifc2x3.ifc", IfcSchema::Ifc2x3);
+}
+
+#[test]
+fn style_a_ifc4_keeps_the_source_data() {
+    let src = sample("style_a_ifc4.ifc");
+    assert_kept("style A", &src, &reexport(&src, IfcSchema::Ifc4));
+}
+
+#[test]
+fn style_b_ifc2x3_keeps_the_source_data() {
+    let src = sample("style_b_ifc2x3.ifc");
+    assert_kept("style B", &src, &reexport(&src, IfcSchema::Ifc2x3));
+}
+
+#[test]
+fn sample_wall_opening_round_trip_is_lossless() {
+    foreign("wall-with-opening-and-window.ifc", IfcSchema::Ifc4);
+}
+
+#[test]
+fn sample_wall_opening_keeps_the_source_data() {
+    let src = sample("wall-with-opening-and-window.ifc");
+    assert_kept("wall-with-opening-and-window.ifc", &src, &reexport(&src, IfcSchema::Ifc4));
+}
+
+#[test]
+fn sample_hvac_round_trip_is_lossless() {
+    foreign("building-hvac.ifc", IfcSchema::Ifc4);
+}
+
+#[test]
+fn sample_hvac_keeps_the_source_data() {
+    let src = sample("building-hvac.ifc");
+    assert_kept("building-hvac.ifc", &src, &reexport(&src, IfcSchema::Ifc4));
+}
+
+#[test]
+fn sample_architecture_round_trip_is_lossless() {
+    foreign("building-architecture.ifc", IfcSchema::Ifc4);
+}
+
+#[test]
+fn sample_architecture_keeps_the_source_data() {
+    let src = sample("building-architecture.ifc");
+    assert_kept("building-architecture.ifc", &src, &reexport(&src, IfcSchema::Ifc4));
+}
+
+#[test]
+fn fixtures_are_valid_ifc() {
+    for s in ["style_a_ifc4.ifc", "style_b_ifc2x3.ifc"] {
+        let rep = ddc_io::ifc::validate_ifc(sample(s).as_bytes());
+        assert!(rep.errors.is_empty(), "{s}: {:?}", rep.errors);
+    }
+}
