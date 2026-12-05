@@ -704,3 +704,46 @@ fn repeated_and_zero_length_edges_are_not_drawn() {
         .count();
     assert_eq!(n, 2, "two distinct edges are drawn once each");
 }
+
+#[test]
+fn sheet_dwg_has_the_entities_of_the_dxf_export() {
+    use crate::dxf::{DxfDocument, Entity};
+    let doc = a3_gost(&plan()).to_dxf();
+    let (bytes, wrep) = crate::dwg::write_bytes(&doc).unwrap();
+    assert!(wrep.unsupported.is_empty(), "{:?}", wrep.unsupported);
+    let (dwg, rep) = crate::dwg::read_bytes_report(&bytes).unwrap();
+    assert_eq!((rep.failed, rep.crc_mismatches), (0, 0), "{rep:?}");
+    let dxf = crate::dxf::read_str(&crate::dxf::write_string(&doc)).unwrap();
+    let paper = |d: &DxfDocument| -> Vec<Entity> {
+        d.blocks
+            .iter()
+            .filter(|b| b.name.eq_ignore_ascii_case("*Paper_Space"))
+            .flat_map(|b| b.entities.clone())
+            .collect()
+    };
+    let count = |v: &[Entity]| {
+        let mut m = BTreeMap::<String, usize>::new();
+        for e in v {
+            let k = match e {
+                Entity::Unknown(p) => p[0].value.clone(),
+                e => format!("{:?}", std::mem::discriminant(e)),
+            };
+            *m.entry(k).or_default() += 1;
+        }
+        m
+    };
+    let texts = |v: &[Entity]| -> Vec<String> {
+        v.iter()
+            .filter_map(|e| match e {
+                Entity::Text(t) => Some(crate::dxf::text::decode_unicode(&t.text)),
+                _ => None,
+            })
+            .collect()
+    };
+    assert!(count(&paper(&dxf)).len() >= 3, "{:?}", count(&paper(&dxf)));
+    assert_eq!(count(&paper(&dwg)), count(&paper(&dxf)));
+    assert_eq!(count(&dwg.entities), count(&dxf.entities));
+    assert_eq!(texts(&paper(&dwg)), texts(&paper(&dxf)));
+    assert_eq!(rep.objects, wrep.objects);
+    assert_eq!(rep.layouts, ["Model", "Layout1"]);
+}
