@@ -205,3 +205,125 @@ fn fixtures_are_valid_ifc() {
         assert!(rep.errors.is_empty(), "{s}: {:?}", rep.errors);
     }
 }
+
+/// GlobalIds of the entities of `classes` in an IFC text, with the class.
+fn ids_of(text: &str, classes: &[&str]) -> std::collections::BTreeSet<(String, String)> {
+    let mut out = std::collections::BTreeSet::new();
+    for l in text.lines() {
+        let Some((_, rest)) = l.split_once('=') else { continue };
+        let Some((class, args)) = rest.split_once('(') else { continue };
+        if classes.contains(&class) {
+            let g = args.split(',').next().unwrap_or_default().trim_matches('\'').to_string();
+            out.insert((class.to_string(), g));
+        }
+    }
+    out
+}
+
+/// What of the source a first export lost, for the objects of `classes` only.
+fn lost_of(src: &str, first: &str, classes: &[&str]) -> Vec<String> {
+    lost(src, first)
+        .into_iter()
+        .filter(|l| l.split_whitespace().nth(2).is_some_and(|c| classes.contains(&c)))
+        .collect()
+}
+
+const DERIVED: [&str; 13] = [
+    "IFCWALLTYPE",
+    "IFCSLABTYPE",
+    "IFCROOFTYPE",
+    "IFCDOORTYPE",
+    "IFCWINDOWTYPE",
+    "IFCDOORSTYLE",
+    "IFCWINDOWSTYLE",
+    "IFCDISTRIBUTIONPORT",
+    "IFCPIPEFITTING",
+    "IFCDUCTFITTING",
+    "IFCFLOWFITTING",
+    "IFCDISTRIBUTIONSYSTEM",
+    "IFCSYSTEM",
+];
+
+#[test]
+fn types_ports_fittings_and_systems_keep_their_global_ids() {
+    for schema in [IfcSchema::Ifc4, IfcSchema::Ifc2x3] {
+        let (first, _) = export_ifc_with(&native(), &opts(schema)).unwrap();
+        let a = ids_of(&first, &DERIVED);
+        // a tee, an elbow, two systems, six ports and the types of walls, slabs, doors, windows
+        assert!(a.len() >= 14, "{schema:?}: {a:?}");
+        let second = reexport(&first, schema);
+        assert_eq!(a, ids_of(&second, &DERIVED), "{schema:?}: ids differ after a round trip");
+        assert_eq!(a, ids_of(&reexport(&second, schema), &DERIVED), "{schema:?}: third export");
+    }
+    // a file of another tool: its ports, systems and types keep the file's ids
+    for (name, schema) in [("style_a_ifc4.ifc", IfcSchema::Ifc4), ("style_b_ifc2x3.ifc", IfcSchema::Ifc2x3)] {
+        let src = sample(name);
+        let l = lost_of(&src, &reexport(&src, schema), &DERIVED);
+        assert!(l.is_empty(), "{name}: {}", l.join("
+"));
+    }
+}
+
+#[test]
+fn walls_under_a_roof_keep_their_height() {
+    let (first, _) = export_ifc_with(&native(), &opts(IfcSchema::Ifc4)).unwrap();
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc(&mut m, first.as_bytes()).unwrap();
+    let rows: Vec<(f64, Option<String>)> = {
+        let mut st = m.sql().prepare("SELECT height, top_profile FROM wall ORDER BY id").unwrap();
+        st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(Result::unwrap).collect()
+    };
+    assert_eq!(rows.len(), 4);
+    for (h, top) in &rows {
+        assert!((h - 3.0).abs() < 1e-6, "nominal height 3 m kept: {rows:?}");
+        assert!(top.is_some(), "the top under the roof is kept: {rows:?}");
+    }
+    let second = export_ifc_with(&m, &opts(IfcSchema::Ifc4)).unwrap().0;
+    let d = diff::compare(&first, &second).unwrap();
+    let walls: Vec<_> = d.changed.iter().filter(|c| c.class == "IFCWALL" && c.field == diff::Field::Qto).collect();
+    assert!(walls.is_empty(), "wall quantities after a round trip: {walls:?}");
+}
+
+#[test]
+fn stairs_keep_their_properties() {
+    const STAIR: [&str; 2] = ["IFCSTAIR", "IFCSTAIRFLIGHT"];
+    for (name, schema) in [("style_a_ifc4.ifc", IfcSchema::Ifc4), ("style_b_ifc2x3.ifc", IfcSchema::Ifc2x3)] {
+        let src = sample(name);
+        let first = reexport(&src, schema);
+        let l = lost_of(&src, &first, &STAIR);
+        assert!(l.is_empty(), "{name}: {}", l.join("
+"));
+        // the standard sets give counts as IfcCountMeasure
+        assert!(first.contains("'NumberOfRiser',$,IFCCOUNTMEASURE(17)"), "{name}");
+    }
+    let (first, _) = export_ifc_with(&native(), &opts(IfcSchema::Ifc4)).unwrap();
+    assert!(first.contains("'Pset_StairFlightCommon'"), "flights get their common set");
+    let d = diff::compare(&first, &reexport(&first, IfcSchema::Ifc4)).unwrap();
+    let stair: Vec<_> = d.changed.iter().filter(|c| STAIR.contains(&c.class.as_str()) && c.field == diff::Field::Pset)
+        .filter(|c| !c.key.starts_with("DDC_Provenance")).collect();
+    assert!(stair.is_empty(), "{stair:?}");
+}
+
+#[test]
+fn site_zone_and_type_objects_are_kept() {
+    for (name, kept) in [
+        ("building-architecture.ifc", &["IFCZONE", "IFCSPACETYPE", "IFCFURNITURETYPE", "IFCBUILDINGELEMENTPROXYTYPE", "IFCWALLTYPE", "IFCSLABTYPE"][..]),
+        ("building-hvac.ifc", &["IFCAIRTERMINALTYPE", "IFCDUCTSEGMENTTYPE", "IFCBUILDINGELEMENTPROXYTYPE"][..]),
+    ] {
+        let src = sample(name);
+        let first = reexport(&src, IfcSchema::Ifc4);
+        let l = lost_of(&src, &first, kept);
+        assert!(l.is_empty(), "{name}: {}", l.join("\n"));
+        // the site and its map conversion as the file gave them
+        assert!(first.contains("'23sFQGRy90RxVbRHD9iSE2',#1,'environment - site'"), "{name}: site name");
+        assert!(first.contains("'EPSG:32760','EPSG:32760 - WGS 84 / UTM zone 60S','WGS 84'"), "{name}: datum");
+        let mc = first.lines().find(|l| l.contains("IFCMAPCONVERSION(")).unwrap_or_default();
+        assert!(mc.trim_end_matches(");").ends_with(",0.001"), "{name}: scale in {mc}");
+        // and the project does not carry them a second time as property sets
+        let twice = first.lines().filter(|l| l.contains("IFCPROPERTYSET(") && (l.contains(",'Site',") || l.contains(",'Georef',")));
+        assert_eq!(twice.count(), 0, "{name}");
+        let d = diff::compare(&first, &reexport(&first, IfcSchema::Ifc4)).unwrap();
+        let site: Vec<_> = d.changed.iter().filter(|c| matches!(c.class.as_str(), "IFCSITE" | "IFCPROJECT" | "IFCZONE")).collect();
+        assert!(site.is_empty(), "{name}: {site:?}");
+    }
+}
