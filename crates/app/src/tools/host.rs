@@ -219,3 +219,39 @@ fn roof_extrusion(a: &mut EditorApp) {
     });
     apply(a, r, "host_shape.status.roof_extruded");
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::editor::Sel;
+
+    fn top(a: &crate::shell::EditorApp, id: i64) -> Option<String> {
+        crate::elem::api::own_value(&a.ed.model, "wall", id, "top").and_then(|r| r.value)
+    }
+
+    #[test]
+    fn attach_and_detach_write_the_top_the_assistant_writes_one_undo_step_each() {
+        let mut a = crate::layout_contract::app_in(ddc_ui::Lang::En);
+        crate::layout_contract::select_room_walls(&mut a);
+        let id = a.ed.walls[0].id;
+        a.ed.model.add_level("Above", 40.0).unwrap();
+        a.ed.reload().unwrap();
+        a.ed.selection = vec![Sel::Wall(id)];
+        let start = top(&a, id);
+        assert_eq!(start.as_deref(), Some("none"));
+        let n = a.ed.undo_len();
+        assert!(a.run("ctx.wall.attach"));
+        let held = top(&a, id).unwrap();
+        assert_ne!(held, "none", "{:?}", a.ed.status);
+        assert_eq!(a.ed.undo_len(), n + 1);
+        // held already: nothing to write, no empty undo step
+        assert!(a.run("ctx.wall.attach"));
+        assert_eq!(a.ed.undo_len(), n + 1);
+        assert!(a.run("ctx.wall.detach"));
+        assert_eq!(top(&a, id).as_deref(), Some("none"));
+        assert_eq!(a.ed.undo_len(), n + 2);
+        a.ed.undo();
+        assert_eq!(top(&a, id), Some(held));
+        a.ed.undo();
+        assert_eq!(top(&a, id), start);
+    }
+}
