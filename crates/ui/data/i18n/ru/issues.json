@@ -65,5 +65,14 @@
  "ai.issue.elements": "Связанных элементов: {n}",
  "ai.issue.show": "Показать элементы",
  "ai.issue.save": "Создать замечание",
- "ai.issue.saved": "Замечание создано"
+ "ai.issue.saved": "Замечание создано",
+ "issues.field.due": "Срок",
+ "issues.due.invalid": "Введите дату в виде YYYY-MM-DD.",
+ "issues.overdue": "Просрочено",
+ "issues.issues.due": "Срок: {date}",
+ "issues.sort.label": "Сортировка",
+ "issues.sort.modified": "Последнее изменение",
+ "issues.filter.overdue": "Только просроченные",
+ "issues.filter.anyone": "Любой",
+ "tool.remark": "Изменение замечания"
 }

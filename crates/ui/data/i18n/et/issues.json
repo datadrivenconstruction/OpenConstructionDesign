@@ -65,5 +65,14 @@
  "ai.issue.elements": "{n} seotud elementi",
  "ai.issue.show": "Näita elemente",
  "ai.issue.save": "Loo probleem",
- "ai.issue.saved": "Probleem loodi"
+ "ai.issue.saved": "Probleem loodi",
+ "issues.field.due": "Tähtaeg",
+ "issues.due.invalid": "Sisestage kuupäev kujul YYYY-MM-DD.",
+ "issues.overdue": "Üle tähtaja",
+ "issues.issues.due": "Tähtaeg: {date}",
+ "issues.sort.label": "Sortimisalus",
+ "issues.sort.modified": "Viimane muudatus",
+ "issues.filter.overdue": "Ainult tähtaja ületanud",
+ "issues.filter.anyone": "Igaüks",
+ "tool.remark": "Probleemi muudatus"
 }

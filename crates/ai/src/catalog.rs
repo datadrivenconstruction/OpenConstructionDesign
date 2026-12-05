@@ -2431,6 +2431,8 @@ fn create_issue() -> Schema {
         ("description", opt(desc("What is wrong and where", str_()))),
         ("priority", opt(desc("Default normal", enum_(&["low", "normal", "high", "critical"])))),
         ("assignee", opt(desc("Who handles it", str_max(120)))),
+        ("due", opt(desc("Due date, YYYY-MM-DD", str_max(32)))),
+        ("status", opt(desc("Default open", enum_(&["open", "in_progress", "resolved"])))),
         (
             "refs",
             desc("Element references the issue is about", opt(arr(str_()))),
@@ -2447,6 +2449,12 @@ fn list_issues() -> Schema {
         (
             "status",
             opt(desc("Only issues of this status", enum_(&["open", "in_progress", "resolved", "closed"]))),
+        ),
+        ("assignee", opt(desc("Only issues of this person", str_max(120)))),
+        ("overdue", opt(desc("true: only past due and not resolved", bool_()))),
+        (
+            "sort",
+            opt(desc("Default modified", enum_(&["modified", "due", "status", "priority", "assignee", "title"]))),
         ),
         ("limit", opt(desc("Most issues; default 20", int_range(1, 100)))),
     ])
@@ -2901,7 +2909,7 @@ static CATALOG: &[ToolSpec] = &[
     read("describe_generator", "Parameters of one generator.", describe_generator),
     read("script_recipes", "Building blocks for run_script (towers, gridshells, bridges, membranes, vaults, fins, ramps, perforated screens) and a few worked scripts of techniques to compose them. Without name: the block reference and the recipe list; with name: that recipe's script.", script_recipes),
     read("list_options", "Design options drafted by generate_options: id, name, status, whether the model moved past their base, metric names and the stated reason. Draft options have not reached the model; an accepted option has, and is listed with that status.", list_options),
-    read("list_issues", "Saved issues: id, title, status, priority, assignee, element count. Says `N of M` when cut to limit (default 20).", list_issues),
+    read("list_issues", "Saved issues: id, title, status, priority, assignee, element count. Says `N of M` when cut to limit (default 20).", list_issues).at_version(2),
     propose("update_elements", "Plan: set fields or parameters on a target.", update_elements).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("replace_type", "Plan: change the type of a target.", replace_type).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("create_elements", "Plan: create elements of one category. Call describe_category first.", create_elements).plan_item().at_version(3),
@@ -2935,7 +2943,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("discard_option", "Drop a draft design option: its recipe stays marked rejected and its copy is moved to an archive folder, never deleted. Refused for an option the person already accepted.", discard_option).with_effect(Effect::Overwrites),
     propose("apply_fix", "Plan: apply the fixes of check findings.", apply_fix).with_effect(Effect::Overwrites),
     propose("define_rule", "Plan: save a company rule as parameters of the rule engine.", define_rule).with_effect(Effect::Overwrites).at_version(2),
-    propose("create_issue", "Draft an issue (BCF topic) about elements: title, description, priority, assignee, linked elements. Nothing is saved until the person confirms the card.", create_issue),
+    propose("create_issue", "Draft an issue (BCF topic) about elements: title, description, priority, assignee, linked elements. Nothing is saved until the person confirms the card.", create_issue).at_version(2),
     propose("edit_wall_type", "Plan: add, remove or resize one layer of a wall type. Placed walls of the type keep their core centre or exterior face; the reply counts them.", edit_wall_type),
     propose("copy_types_from", "Plan: copy wall types and the materials they use from another project file, with a rule for names already in use. The file is only read.", copy_types_from),
     propose("drop_item", "Plan: remove an item from the plan.", drop_item).as_kind(Kind::Session),

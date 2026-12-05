@@ -65,5 +65,14 @@
  "ai.issue.elements": "{n} ta bog'langan element",
  "ai.issue.show": "Elementlarni ko'rsatish",
  "ai.issue.save": "Muammo yaratish",
- "ai.issue.saved": "Muammo yaratildi"
+ "ai.issue.saved": "Muammo yaratildi",
+ "issues.field.due": "Muddat",
+ "issues.due.invalid": "Sanani YYYY-MM-DD ko'rinishida kiriting.",
+ "issues.overdue": "Muddati o'tgan",
+ "issues.issues.due": "Muddat: {date}",
+ "issues.sort.label": "Saralash",
+ "issues.sort.modified": "Oxirgi o'zgarish",
+ "issues.filter.overdue": "Faqat muddati o'tganlar",
+ "issues.filter.anyone": "Istalgan",
+ "tool.remark": "Muammoni o'zgartirish"
 }

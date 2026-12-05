@@ -65,5 +65,14 @@
  "ai.issue.elements": "{n} אלמנטים מקושרים",
  "ai.issue.show": "הצג אלמנטים",
  "ai.issue.save": "צור ליקוי",
- "ai.issue.saved": "הליקוי נוצר"
+ "ai.issue.saved": "הליקוי נוצר",
+ "issues.field.due": "תאריך יעד",
+ "issues.due.invalid": "הזינו תאריך בצורה YYYY-MM-DD.",
+ "issues.overdue": "באיחור",
+ "issues.issues.due": "יעד: {date}",
+ "issues.sort.label": "מיון לפי",
+ "issues.sort.modified": "שינוי אחרון",
+ "issues.filter.overdue": "באיחור בלבד",
+ "issues.filter.anyone": "כל אחד",
+ "tool.remark": "שינוי ליקוי"
 }
