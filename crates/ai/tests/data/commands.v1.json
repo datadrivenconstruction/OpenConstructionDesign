@@ -14883,6 +14883,160 @@
     },
     {
       "destructive": false,
+      "id": "annotate_plans",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "dimensions": {
+            "description": "Dimension chains of the outer walls with their openings, axes and overall sizes; default true",
+            "type": "boolean"
+          },
+          "leader": {
+            "description": "A leader on every new tag; default only on tags moved away from their host",
+            "type": "boolean"
+          },
+          "levels": {
+            "description": "Levels to annotate; default every level with walls",
+            "items": {
+              "description": "level:ID or the exact level name",
+              "maxLength": 80,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "tags": {
+            "description": "Kinds to tag where untagged; default all three, [] for none",
+            "items": {
+              "enum": [
+                "room",
+                "door",
+                "window"
+              ],
+              "type": "string"
+            },
+            "maxItems": 3,
+            "type": "array"
+          },
+          "title": {
+            "description": "Item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "why": {
+            "description": "One-sentence reason, for the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: dimension and tag floor plans as Auto dimensions and Tag all do: chains along the outer walls with openings, axes and overall sizes (a rerun replaces them), and a tag on every untagged room, door and window, clear of walls, other tags and the dimension figures, with a leader when moved away. Nothing new: no_effect. For printed sheets use create_drawing_set, which places tags again at the sheet scale.",
+      "surface": "all",
+      "text": "api.cmd.annotate_plans",
+      "version": 1
+    },
+    {
+      "destructive": false,
       "id": "place_footings",
       "input": {
         "additionalProperties": false,

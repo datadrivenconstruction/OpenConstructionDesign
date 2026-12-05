@@ -22,7 +22,7 @@ ann.detail	gap	m.add_anno	detail region annotation
 ann.detail_line	gap	m.add_anno	detail line annotation
 ann.dim	gap	m.add_dims	linear dimension tool
 ann.dim_angular	gap	m.add_dims	angular dimension tool
-ann.dim_auto	gap	m.add_dims	auto dimensions for walls
+ann.dim_auto	api	annotate_plans	auto dimensions for walls
 ann.dim_chain	gap	m.add_dims	dimension chain from walls
 ann.dim_radial	gap	m.add_dims	radial dimension tool
 ann.leader	gap	m.add_anno	leader annotation
@@ -32,7 +32,7 @@ ann.region	gap	m.add_anno	filled region annotation
 ann.spot_coord	gap	m.add_anno	spot coordinate annotation
 ann.spot_elev	gap	m.add_anno	spot elevation annotation
 ann.tag	gap	m.tag_element	tags element
-ann.tag_all	gap	m.tag_all	tags all elements by category
+ann.tag_all	api	annotate_plans	tags all elements by category
 ann.text	gap	m.add_anno	text note annotation
 app.ctx_tips	session	-	toggles contextual tips
 app.find	dialog	-	opens find bar

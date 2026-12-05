@@ -18,6 +18,7 @@
  "api.cmd.place_rooms": "Colocar un espacio en cada región cerrada de una planta",
  "api.cmd.join_elements": "Unir, separar o cambiar las uniones de geometría",
  "api.cmd.place_footings": "Colocar una zapata bajo cada pilar de una planta",
+ "api.cmd.annotate_plans": "Acotar y etiquetar las plantas",
  "api.cmd.create_terrain": "Crear un terreno a partir de puntos de levantamiento o de un plano inclinado",
  "api.cmd.set_material": "Define el aspecto de un material en 3D",
  "api.cmd.script_recipes": "Leer los bloques de script y las recetas de estructuras libres",
