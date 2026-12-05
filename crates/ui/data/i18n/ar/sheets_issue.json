@@ -122,5 +122,16 @@
  "sheets.std.iso.approver": "اعتمد من",
  "sheets.std.gost.chief": "رئيس المهندسين",
  "sheets.std.gost.doc_no": "رقم المستند",
- "sheets.std.iso.document_type": "نوع المستند"
+ "sheets.std.iso.document_type": "نوع المستند",
+ "sheets.std.iso.checker": "دقّق بواسطة",
+ "sheets.std.iso.project": "المشروع",
+ "sheets.std.iso.project_no": "رقم المشروع",
+ "sheets.std.iso.stage": "المرحلة",
+ "sheets.paper.door_schedule": "جدول الأبواب",
+ "sheets.paper.window_schedule": "جدول النوافذ",
+ "sheets.paper.col_mark": "العلامة",
+ "sheets.paper.col_level": "المستوى",
+ "sheets.paper.col_width": "العرض، مم",
+ "sheets.paper.col_height": "الارتفاع، مم",
+ "sheets.paper.col_sill": "العتبة، مم"
 }

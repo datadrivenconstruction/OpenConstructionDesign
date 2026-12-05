@@ -33,15 +33,19 @@ fn tr(text: Text, key: &str) -> String {
 }
 
 /// Project field → title-block cell per profile: (profile, cell, project field).
-const PROJECT_MAP: [(&str, &str, &str); 14] = [
+const PROJECT_MAP: [(&str, &str, &str); 17] = [
     ("gost", "object", "name"),
     ("iso", "legal_owner", "client"),
     ("iso", "department", "organization"),
-    ("iso", "tech_ref", "number"),
+    ("iso", "project", "name"),
+    ("iso", "project_no", "number"),
     ("iso", "creator", "author"),
+    ("iso", "checker", "checker"),
     ("iso", "approver", "approver"),
-    ("iso", "document_type", "name"),
+    ("iso", "stage", "stage"),
     ("iso", "status", "status"),
+    // the build puts the latest revision date over it (`auto_fields`)
+    ("iso", "issue_date", "issue_date"),
     ("gost", "organization", "organization"),
     ("gost", "designation", "number"),
     ("gost", "developer", "author"),
@@ -243,6 +247,32 @@ fn legend_lines(w: &Weights, text: Text) -> Table {
             .collect(),
         swatches: rows.iter().map(|r| Swatch::Line { weight: r.1 }).collect(),
     }
+}
+
+/// Door or window schedule from the model, a row an opening with the mark its plan tag shows;
+/// None for another key or when the model has no such opening.
+pub(super) fn opening_table(m: &Model, key: &str, text: Text) -> Result<Option<Table>, SheetError> {
+    let (kind, title) = match key {
+        "doors" => ("door", "door_schedule"),
+        "windows" => ("window", "window_schedule"),
+        _ => return Ok(None),
+    };
+    let rows = m.opening_rows(kind).map_err(me)?;
+    if rows.is_empty() {
+        return Ok(None);
+    }
+    let mm = |v: f64| format!("{:.0}", v * 1000.0);
+    Ok(Some(Table {
+        title: tr(text, title),
+        header: ["col_mark", "col_level", "col_width", "col_height", "col_sill"]
+            .map(|k| tr(text, k))
+            .to_vec(),
+        rows: rows
+            .iter()
+            .map(|o| vec![o.mark.clone(), o.level.clone(), mm(o.width), mm(o.height), mm(o.sill)])
+            .collect(),
+        swatches: vec![],
+    }))
 }
 
 /// A table the sheet builds itself from the model: sheet list and legends; None — a schedule key.

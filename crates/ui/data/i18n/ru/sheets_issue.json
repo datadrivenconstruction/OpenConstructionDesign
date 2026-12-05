@@ -122,5 +122,16 @@
  "sheets.std.iso.approver": "Утвердил",
  "sheets.std.gost.chief": "ГИП",
  "sheets.std.gost.doc_no": "№ док.",
- "sheets.std.iso.document_type": "Тип документа"
+ "sheets.std.iso.document_type": "Тип документа",
+ "sheets.std.iso.checker": "Проверил",
+ "sheets.std.iso.project": "Проект",
+ "sheets.std.iso.project_no": "Номер проекта",
+ "sheets.std.iso.stage": "Стадия",
+ "sheets.paper.door_schedule": "Спецификация дверей",
+ "sheets.paper.window_schedule": "Спецификация окон",
+ "sheets.paper.col_mark": "Марка",
+ "sheets.paper.col_level": "Уровень",
+ "sheets.paper.col_width": "Ширина, мм",
+ "sheets.paper.col_height": "Высота, мм",
+ "sheets.paper.col_sill": "Подоконник, мм"
 }

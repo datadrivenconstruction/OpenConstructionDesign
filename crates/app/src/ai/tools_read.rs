@@ -393,7 +393,7 @@ pub(crate) fn row_value(r: &Row, field: &str, level: &dyn Fn(i64) -> String) -> 
         "type" => json!(r.ty),
         "lvl" | "level" => json!(level(r.level)),
         "name" => json!(r.name),
-        "mark" => json!(r.mark),
+        "mark" => json!(r.mark_text()),
         "id" => json!(r.id()),
         _ => {
             let k = query::canon(field);
@@ -737,7 +737,7 @@ fn get_element(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     );
     o.put("type", &json!(row.ty));
     o.put("name", &json!(row.name));
-    o.put("mark", &json!(row.mark));
+    o.put("mark", &json!(row.mark_text()));
     let nums: serde_json::Map<String, J> = row
         .nums
         .iter()

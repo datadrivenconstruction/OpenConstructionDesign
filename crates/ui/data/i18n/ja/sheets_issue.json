@@ -122,5 +122,16 @@
  "sheets.std.iso.approver": "承認者",
  "sheets.std.gost.chief": "統括技術者",
  "sheets.std.gost.doc_no": "図書番号",
- "sheets.std.iso.document_type": "文書種別"
+ "sheets.std.iso.document_type": "文書種別",
+ "sheets.std.iso.checker": "確認者",
+ "sheets.std.iso.project": "プロジェクト",
+ "sheets.std.iso.project_no": "プロジェクト番号",
+ "sheets.std.iso.stage": "段階",
+ "sheets.paper.door_schedule": "ドア表",
+ "sheets.paper.window_schedule": "窓表",
+ "sheets.paper.col_mark": "マーク",
+ "sheets.paper.col_level": "レベル",
+ "sheets.paper.col_width": "幅, mm",
+ "sheets.paper.col_height": "高さ, mm",
+ "sheets.paper.col_sill": "窓台, mm"
 }

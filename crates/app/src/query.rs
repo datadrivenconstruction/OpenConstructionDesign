@@ -534,6 +534,10 @@ impl Row {
     fn prop(&self, k: &str) -> Option<&str> {
         self.props.iter().find(|p| p.0 == k).map(|p| p.1.as_str())
     }
+    /// The mark as the element's tag shows it: a door's or window's lives in its `mark` property.
+    pub fn mark_text(&self) -> String {
+        self.text("mark").unwrap_or_default()
+    }
     fn num(&self, k: &str) -> Option<f64> {
         if k == "id" {
             return Some(self.id() as f64);

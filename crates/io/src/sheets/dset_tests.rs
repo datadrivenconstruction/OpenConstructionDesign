@@ -1166,3 +1166,77 @@ fn a_reapplied_set_changes_no_content() {
     let _ = std::fs::remove_file(&base);
     assert!(again && !edited, "{again} {edited}");
 }
+
+/// Door and window marks the plan tags on `levels` show, by opening id.
+fn tag_marks(m: &Model, levels: &[i64]) -> BTreeMap<i64, String> {
+    let mut out = BTreeMap::new();
+    for &lv in levels {
+        for t in m.tags(lv).unwrap() {
+            if let ddc_model::TagHost::Opening(id) = t.spec.host {
+                out.insert(id, t.text.mark.clone());
+            }
+        }
+    }
+    out
+}
+
+/// A set composed without the editor's schedules (the batch export) still prints its door and
+/// window schedules, a row an opening with the mark its plan tag shows; a rebuild keeps marks.
+#[test]
+fn door_and_window_schedules_print_the_tag_marks_and_keep_them_on_rebuild() {
+    let (mut m, made) = super::dset_fixture::unmarked_building(1).unwrap();
+    let wins = openings(&m, "window");
+    m.set_mark(ddc_model::TagHost::Opening(wins[0]), "W7").unwrap();
+    let cat = catalog("en");
+    let text = |k: &str| cat.get(k).cloned().unwrap_or_else(|| k.to_string());
+    let sched = tables(&made);
+    let none = |_: &str| -> Option<Table> { None };
+    let build = |m: &mut Model| -> Vec<i64> {
+        let lv = super::dset::tag_levels(m).unwrap();
+        m.tag_for_drawings(&lv, &pfx()).unwrap();
+        let p = plan_drawing_set(m, &DsetOptions::default(), &ctx_for(&text, &sched)).unwrap();
+        m.apply_drawing_set(&p.plan).unwrap().sheets
+    };
+    let ids = build(&mut m);
+    let lv = super::dset::tag_levels(&m).unwrap();
+    let tags = tag_marks(&m, &lv);
+    assert!(tags.values().all(|t| !t.is_empty()), "{tags:?}");
+    for (key, kind, n) in [("doors", "door", made.doors), ("windows", "window", made.windows)] {
+        let t = super::output::opening_table(&m, key, &text).unwrap().unwrap();
+        assert_eq!(t.rows.len(), n, "{key}");
+        let rows = m.opening_rows(kind).unwrap();
+        assert_eq!(rows.len(), n, "{key}");
+        for (r, o) in t.rows.iter().zip(&rows) {
+            assert_eq!(Some(&r[0]), tags.get(&o.id), "{key}: opening {}", o.id);
+        }
+        let on: Vec<i64> = ids
+            .iter()
+            .copied()
+            .filter(|id| {
+                m.schedule_places(*id)
+                    .unwrap()
+                    .iter()
+                    .any(|(_, p)| page_key(&p.schedule).0 == key)
+            })
+            .collect();
+        assert!(!on.is_empty(), "{key}: no sheet carries the schedule");
+        for id in on {
+            let c = compose_sheet(&m, id, &ctx_for(&text, &none)).unwrap();
+            let words: Vec<String> = c
+                .drawing
+                .marks
+                .iter()
+                .filter_map(|(_, mk)| match mk {
+                    super::Mark::Text { s, .. } => Some(s.clone()),
+                    _ => None,
+                })
+                .collect();
+            // a missing table prints its key over "no data"
+            assert!(!words.iter().any(|w| page_key(w).0 == key), "{key}: {words:?}");
+            assert!(words.contains(&t.rows[0][0]), "{key}: {words:?}");
+        }
+    }
+    assert_eq!(tags.get(&wins[0]).map(String::as_str), Some("W7"));
+    build(&mut m);
+    assert_eq!(tag_marks(&m, &lv), tags, "marks kept on rebuild");
+}
