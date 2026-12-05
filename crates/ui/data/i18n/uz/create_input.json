@@ -10,5 +10,6 @@
  "create_input.ws.err.preset": "Bu nom o'rnatilgan maketga tegishli",
  "create_input.ws.err.full": "Eng ko'pi 24 ta saqlangan maket: avval birini o'chiring",
  "create_input.seldim.locked": "Masofa {v} qulflangan",
- "create_input.seldim.positive": "Masofa noldan katta bo'lishi kerak"
+ "create_input.seldim.positive": "Masofa noldan katta bo'lishi kerak",
+ "create_input.seldim.not_negative": "Masofa nol yoki undan katta boʻlishi kerak"
 }

@@ -10,5 +10,6 @@
  "create_input.ws.err.preset": "এই নামটি বিল্ট-ইন লেআউটের",
  "create_input.ws.err.full": "সর্বোচ্চ 24টি সংরক্ষিত লেআউট: আগে একটি সরান",
  "create_input.seldim.locked": "দূরত্ব {v} লক করা",
- "create_input.seldim.positive": "দূরত্ব শূন্যের বেশি হতে হবে"
+ "create_input.seldim.positive": "দূরত্ব শূন্যের বেশি হতে হবে",
+ "create_input.seldim.not_negative": "দূরত্ব শূন্য বা তার বেশি হতে হবে"
 }

@@ -10,5 +10,6 @@
  "create_input.ws.err.preset": "该名称属于内置布局",
  "create_input.ws.err.full": "最多保存 24 个布局：请先删除一个",
  "create_input.seldim.locked": "距离 {v} 已锁定",
- "create_input.seldim.positive": "距离必须大于零"
+ "create_input.seldim.positive": "距离必须大于零",
+ "create_input.seldim.not_negative": "距离必须大于或等于零"
 }
