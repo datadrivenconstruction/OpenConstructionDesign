@@ -109,5 +109,11 @@
  "mep.issue.rule_wall": "配管 {run}: 管軸から壁まで {value} mm, 必要な最小値 {limit} mm ({cite}).",
  "mep.issue.run_close": "配管 {run}: 隣の配管 {other} との空きが {gap} mm しかありません。離してください.",
  "mep.issue.slope_low": "配管 {run} の勾配は {pct} % で、目安値は {min} % 以上です。",
- "mep.issue.slope_reverse": "配管 {run} の勾配の向きが逆です。最も大きい断面の最も低い開いた端部を排出口として扱っています。"
+ "mep.issue.slope_reverse": "配管 {run} の勾配の向きが逆です。最も大きい断面の最も低い開いた端部を排出口として扱っています。",
+ "mep.kind.medical_gas": "医療ガス",
+ "mep.kind.gas": "ガス",
+ "mep.kind.refrigerant": "冷媒",
+ "mep.kind.sanitary_vent": "排水通気",
+ "mep.kind.condensate": "凝縮水ドレン",
+ "mep.kind.flue": "煙道"
 }

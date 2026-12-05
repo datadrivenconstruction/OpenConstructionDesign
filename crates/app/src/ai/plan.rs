@@ -2400,7 +2400,10 @@ pub(super) fn resolve_group(
                         super::fmt::text(material)
                     ))
                 })?;
-                return add(NewResolved::Mep(RunSpec::pipe(
+                // an inch country names its sizes by the inch: the same DN is its pipe
+                let series = cx.ed.model.pipe_series().unwrap_or_default();
+                return add(NewResolved::Mep(RunSpec::pipe_in(
+                    series,
                     sys,
                     *level,
                     mat,

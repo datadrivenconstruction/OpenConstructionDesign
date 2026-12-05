@@ -322,8 +322,12 @@ fn half(s: &Section) -> f64 {
 
 fn material_of(kind: SystemKind) -> PipeMaterial {
     match kind {
-        SystemKind::ColdWater | SystemKind::HotWater | SystemKind::MedicalGas => PipeMaterial::Copper,
-        SystemKind::Sanitary => PipeMaterial::Pvc,
+        SystemKind::ColdWater
+        | SystemKind::HotWater
+        | SystemKind::MedicalGas
+        | SystemKind::Refrigerant => PipeMaterial::Copper,
+        SystemKind::Sanitary | SystemKind::SanitaryVent | SystemKind::Condensate => PipeMaterial::Pvc,
+        SystemKind::Flue => PipeMaterial::BVent,
         _ => PipeMaterial::Steel,
     }
 }
@@ -349,6 +353,11 @@ fn layer_drop(kind: SystemKind) -> f64 {
         SystemKind::ReturnAir => 0.5,
         SystemKind::ExhaustAir => 0.5,
         SystemKind::MedicalGas => 0.55,
+        SystemKind::Gas => 0.25,
+        SystemKind::Refrigerant => 0.35,
+        SystemKind::SanitaryVent => 0.0,
+        SystemKind::Condensate => 0.0,
+        SystemKind::Flue => 0.0,
     }
 }
 
@@ -1098,7 +1107,8 @@ impl Model {
                 Shape::Rect { h, .. } | Shape::Oval { h, .. } => h / 2.0,
             } + GAP;
             if hi.min(ceiling) - v < lo + v - 1e-9 {
-                return invalid("mep.err.plenum_low");
+                // the void that is there, and the height the trunk needs, for the message
+                return invalid(format!("mep.err.plenum_low {:.2} {:.2}", hi.min(ceiling) - lo, 2.0 * v));
             }
             hi.min(ceiling) - v
         } else {

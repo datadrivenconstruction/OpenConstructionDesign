@@ -311,3 +311,55 @@ fn degenerate_direction_gives_a_finite_frame() {
     assert!(m.positions.iter().all(|p| p.x.is_finite() && p.y.is_finite() && p.z.is_finite()));
     assert!(sweep(Shape::Round { d: 0.1 }, &[], 8).positions.is_empty());
 }
+
+#[test]
+fn new_materials_have_sizes_in_both_series_even_where_they_have_rows_of_one() {
+    use crate::mep::PipeSeries;
+    for m in PipeMaterial::ALL {
+        for series in [PipeSeries::Metric, PipeSeries::Inch] {
+            let s = m.sizes_in(series);
+            assert!(!s.is_empty(), "{m:?} {series:?}");
+            assert!(s.windows(2).all(|w| w[0].dn < w[1].dn && w[0].od < w[1].od), "{m:?} {series:?}");
+            assert!(s.iter().all(|x| x.wall > 0.0 && x.id() > 0.0));
+        }
+    }
+}
+
+#[test]
+fn inch_series_names_sizes_by_the_inch_and_keeps_the_metric_list_as_it_was() {
+    use crate::mep::PipeSeries;
+    // copper: the metric tube is 15 x 1, the ASTM B88 half inch is 15.875 x 1.016
+    let metric = PipeMaterial::Copper.by_dn(15).unwrap();
+    let inch = PipeMaterial::Copper.by_dn_in(PipeSeries::Inch, 15).unwrap();
+    assert!(close(metric.od, 0.015, 1e-12) && close(inch.od, 0.015875, 1e-12), "{metric:?} {inch:?}");
+    assert_eq!(inch.nps, Some("1/2"));
+    // PVC has a half inch pipe in the inch series only: the metric drain list starts at DN32
+    assert!(PipeMaterial::Pvc.by_dn_in(PipeSeries::Inch, 15).is_some());
+    assert_eq!(PipeMaterial::Pvc.sizes()[0].dn, 32);
+    // steel serves both
+    assert_eq!(PipeMaterial::Steel.sizes(), PipeMaterial::Steel.sizes_in(PipeSeries::Inch));
+    // a material of one series only still answers the other
+    assert_eq!(PipeMaterial::Abs.sizes(), PipeMaterial::Abs.sizes_in(PipeSeries::Inch));
+    assert_eq!(PipeMaterial::CastIron.sizes_in(PipeSeries::Inch), PipeMaterial::CastIron.sizes());
+}
+
+#[test]
+fn the_new_materials_and_vent_kinds_exist_by_name() {
+    for n in ["pex", "abs", "cast_iron", "b_vent"] {
+        assert_eq!(PipeMaterial::parse(n).map(PipeMaterial::name), Some(n));
+    }
+    assert_eq!(PipeMaterial::CastIron.by_dn(100).unwrap().od, 0.110);
+    assert_eq!(PipeMaterial::Pex.by_dn(15).unwrap().od, 0.020);
+    for (n, ifc) in [
+        ("gas", "GAS"),
+        ("refrigerant", "REFRIGERATION"),
+        ("sanitary_vent", "VENT"),
+        ("condensate", "DRAINAGE"),
+        ("flue", "EXHAUST"),
+    ] {
+        let k = SystemKind::parse(n).unwrap();
+        assert_eq!(k.ifc(), ifc, "{n}");
+        assert_eq!(k.domains(), &[Domain::Pipe], "{n}");
+    }
+    assert_eq!(SystemKind::ALL.len(), 16);
+}

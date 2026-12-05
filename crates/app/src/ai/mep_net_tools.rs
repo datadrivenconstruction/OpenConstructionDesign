@@ -236,7 +236,7 @@ pub(super) fn create(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
 /// Fields of the `mep_system` category, for `describe_category`.
 pub(super) fn fields() -> J {
     json!({
-        "create": ["name (not used yet)", "kind cold|hot|waste|heating|chilled_water|sprinkler|medical_gas|supply_air|return_air|exhaust_air|power"],
+        "create": ["name", "kind cold|hot|waste|heating|chilled_water|sprinkler|medical_gas|gas|refrigerant|sanitary_vent|condensate|flue|supply_air|return_air|exhaust_air|power"],
         "read": "elem_describe mep_system:ID (flow, speed, findings, runs) or mep_system:all",
         "edit": "elem_set mep_system:ID size_speed (m/s) or size_friction (Pa/m, air): sizes the whole network"
     })

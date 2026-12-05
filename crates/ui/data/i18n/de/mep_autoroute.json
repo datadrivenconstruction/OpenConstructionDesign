@@ -24,5 +24,6 @@
  "mep.err.no_targets": "Keine Anschlüsse zum Verlegen.",
  "mep.err.system_kind": "Ein System mit diesem Namen hat eine andere Art.",
  "mep.err.riser_blocked": "Die Steigleitung läuft in das Tragwerk: verschieben.",
- "mep.err.no_panel_port": "Die Verteilung hat keinen Leerrohranschluss."
+ "mep.err.no_panel_port": "Die Verteilung hat keinen Leerrohranschluss.",
+ "mep.err.plenum_low": "Der Deckenhohlraum ist {a} m hoch, der Kanal mit Dämmung braucht {b} m. Höheren Hohlraum angeben, kleinere Größe wählen oder rechteckigen Querschnitt nehmen."
 }

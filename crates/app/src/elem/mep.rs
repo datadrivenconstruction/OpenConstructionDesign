@@ -22,6 +22,10 @@ pub const MATERIALS: &[&str] = &[
     "mep.mat.copper",
     "mep.mat.pvc",
     "mep.mat.pp",
+    "mep.mat.pex",
+    "mep.mat.abs",
+    "mep.mat.cast_iron",
+    "mep.mat.b_vent",
 ];
 
 const ELEVATION: (f64, f64) = (-1e4, 1e4);
@@ -36,7 +40,12 @@ fn refuse<T>(msg: String) -> Result<T, Error> {
 /// do the reasons why a line element cannot be cut or moved.
 pub fn explain(e: &Error) -> String {
     match e {
-        Error::Invalid(k) if k.starts_with("mep.err.") => tr(k, &[]),
+        // "mep.err.plenum_low 0.40 0.43": the words after the key fill {a}, {b}, {c}
+        Error::Invalid(k) if k.starts_with("mep.err.") => {
+            let (key, rest) = k.split_once(' ').unwrap_or((k.as_str(), ""));
+            let arg = |i: usize| rest.split_whitespace().nth(i).unwrap_or("");
+            tr(key, &[("a", arg(0)), ("b", arg(1)), ("c", arg(2))])
+        }
         Error::Modify(ModifyError::Parallel) => tr("tr.parallel", &[]),
         Error::Modify(ModifyError::Line(key, what)) => {
             // "wall 5": the table gets its name

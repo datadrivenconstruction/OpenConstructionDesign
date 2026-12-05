@@ -493,6 +493,7 @@ pub(crate) fn upgrade(db: &mut Connection, path: Option<&str>) -> Result<(), Err
     crate::value_source::migrate(&tx)?;
     crate::recipe::migrate(&tx)?;
     crate::mep::migrate_circuits(&tx)?;
+    crate::mep::migrate_gas_kind(&tx)?;
     crate::depth::migrate(&tx)?;
     crate::underlay_store::ensure(&tx)?;
     crate::opening_comp::migrate(&tx)?;

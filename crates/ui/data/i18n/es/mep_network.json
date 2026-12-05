@@ -109,5 +109,11 @@
  "mep.issue.rule_wall": "Tramo {run}: eje del tubo a la pared {value} mm, se exige al menos {limit} mm ({cite}).",
  "mep.issue.run_close": "Tramo {run}: solo {gap} mm libres hasta el tramo {other} de al lado; sepárelos.",
  "mep.issue.slope_low": "El tramo {run} tiene una pendiente del {pct} %; el valor orientativo es de al menos el {min} %.",
- "mep.issue.slope_reverse": "El tramo {run} tiene la pendiente en sentido contrario; se toma como salida el extremo abierto más bajo de la sección mayor."
+ "mep.issue.slope_reverse": "El tramo {run} tiene la pendiente en sentido contrario; se toma como salida el extremo abierto más bajo de la sección mayor.",
+ "mep.kind.medical_gas": "Gases medicinales",
+ "mep.kind.gas": "Gas",
+ "mep.kind.refrigerant": "Refrigerante",
+ "mep.kind.sanitary_vent": "Ventilación sanitaria",
+ "mep.kind.condensate": "Condensado",
+ "mep.kind.flue": "Evacuación de humos"
 }

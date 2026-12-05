@@ -24,5 +24,6 @@
  "mep.err.no_targets": "No hay conectores a los que trazar.",
  "mep.err.system_kind": "Ya existe un sistema con ese nombre y de otro tipo.",
  "mep.err.riser_blocked": "La bajante choca con la estructura: muévala.",
- "mep.err.no_panel_port": "El cuadro no tiene conector de tubo."
+ "mep.err.no_panel_port": "El cuadro no tiene conector de tubo.",
+ "mep.err.plenum_low": "El falso techo mide {a} m de alto y el conducto con aislamiento necesita {b} m. Indique un hueco mayor, un tamaño menor o sección rectangular."
 }

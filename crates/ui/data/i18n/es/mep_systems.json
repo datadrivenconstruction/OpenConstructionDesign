@@ -21,5 +21,9 @@
  "mep.err.follow_device": "Este tramo termina en una conexión de equipo y no puede separarse de ella. Mueva el equipo en su lugar o desconecte antes el tramo.",
  "mep.row.angle": "Dirección del tramo final",
  "mep.err.angle_bad": "La dirección no es un ángulo válido.",
- "mep.err.angle_vertical": "El segmento final de este tramo es vertical y no tiene dirección en planta. Mueva el extremo hacia un lado con su tirador."
+ "mep.err.angle_vertical": "El segmento final de este tramo es vertical y no tiene dirección en planta. Mueva el extremo hacia un lado con su tirador.",
+ "mep.mat.pex": "PEX",
+ "mep.mat.abs": "ABS",
+ "mep.mat.cast_iron": "Hierro fundido",
+ "mep.mat.b_vent": "B-vent"
 }

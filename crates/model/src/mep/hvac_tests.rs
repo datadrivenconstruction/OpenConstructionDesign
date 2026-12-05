@@ -176,6 +176,10 @@ fn shallow_plenum_is_refused() {
     r.plenum = Some((2.6, 2.8));
     let e = m.mep_plan_net(&r).unwrap_err().to_string();
     assert!(e.contains("mep.err.plenum_low"), "{e}");
+    // the void and the need travel with the key, so the text can name them
+    let nums: Vec<&str> = e.rsplit("mep.err.plenum_low").next().unwrap().split_whitespace().collect();
+    assert_eq!(nums.len(), 2, "{e}");
+    assert!(nums.iter().all(|n| n.parse::<f64>().is_ok()), "{e}");
 }
 
 #[test]

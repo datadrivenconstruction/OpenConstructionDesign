@@ -128,6 +128,7 @@ pub const REGISTER: &[fn(&mut EditorApp)] = &[
     recover_win::register,
     crate::mep_browser::register,
     crate::circuit_edit::register,
+    crate::room_loads::register,
     crate::sheet_view::register,
     crate::deliver::ui::register,
     crate::phase_ui::register,

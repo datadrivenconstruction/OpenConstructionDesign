@@ -1807,5 +1807,21 @@
    }
   ],
   "writes": true
+ },
+ {
+  "id": "room_loads_without_climate",
+  "base": "house",
+  "calls": [
+   {
+    "tool": "room_loads",
+    "args": {
+     "title": "Room loads"
+    }
+   }
+  ],
+  "writes": false,
+  "refused": [
+   "no_effect"
+  ]
  }
 ]
