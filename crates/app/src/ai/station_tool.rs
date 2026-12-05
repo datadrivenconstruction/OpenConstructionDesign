@@ -240,7 +240,7 @@ fn plan_station(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     }
     for sh in &s.shafts {
         let ring = sh.ring.iter().map(|p| at(*p)).collect();
-        items.push(NewElem::Shaft { level: id(sh.level), top_level: id(sh.top), top_offset: 0.0, ring });
+        items.push(NewElem::Shaft { level: id(sh.level), top_level: id(sh.top), base_offset: 0.0, top_offset: 0.0, ring });
     }
     for st in &s.stairs {
         items.push(NewElem::GenStair {
