@@ -12,7 +12,7 @@ fn row_actions_keep_the_table_valid_up_to_its_limit() {
     let ed = Editor::new_in_memory().unwrap();
     let mut e = PenEditor::fresh(&ed.model, "iso", false);
     assert!(e.issues(&ed.model).is_empty(), "{:?}", e.issues(&ed.model));
-    while e.set.rows.len() < PEN_ROWS_MAX + 2 {
+    for _ in 0..PEN_ROWS_MAX + 2 {
         e.add_row();
     }
     assert_eq!(e.set.rows.len(), PEN_ROWS_MAX);
