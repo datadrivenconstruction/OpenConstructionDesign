@@ -493,15 +493,26 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
                 bulge: f(o, "bulge", 0.0)?,
             }
         }
-        "door" | "window" => NewElem::Opening {
-            wall: ElRef::parse(o["wall"].as_str().ok_or("wall must be a reference")?)
-                .map_err(|e| e.0)?,
-            along: need(o, "along")?,
-            width: pos(o, "width", if cat == "door" { 0.9 } else { 1.2 })?,
-            height: pos(o, "height", if cat == "door" { 2.1 } else { 1.4 })?,
-            sill: f(o, "sill", if cat == "door" { 0.0 } else { 0.9 })?,
-            kind: cat.to_string(),
-        },
+        "door" | "window" => {
+            // a library type gives the sizes the item leaves out
+            let (w, h, sill) = match o["type"].as_str() {
+                Some(t) => {
+                    let t = super::room_cmd::opening_type(cat, t)?;
+                    (t.width, t.height, t.sill)
+                }
+                None if cat == "door" => (0.9, 2.1, 0.0),
+                None => (1.2, 1.4, 0.9),
+            };
+            NewElem::Opening {
+                wall: ElRef::parse(o["wall"].as_str().ok_or("wall must be a reference")?)
+                    .map_err(|e| e.0)?,
+                along: need(o, "along")?,
+                width: pos(o, "width", w)?,
+                height: pos(o, "height", h)?,
+                sill: f(o, "sill", sill)?,
+                kind: cat.to_string(),
+            }
+        }
         "floor" => NewElem::Slab {
             level,
             stype: type_ref(c, o, "slab_type")?,

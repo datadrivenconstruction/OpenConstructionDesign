@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! `ddc tool` as an architect uses it between levels: walls drawn up to the next level follow
-//! that level when it moves, a level may be named by its id as a number, a scale as a number.
+//! that level when it moves, a level may be named by its id as a number, a scale as a number,
+//! doors and windows take their sizes from the type library.
 #![cfg(feature = "ai")]
 
 use std::path::{Path, PathBuf};
@@ -93,4 +94,15 @@ fn a_scale_as_a_number_passes_and_a_level_unknown_by_id_is_named() {
     let o = ddc(&["tool", "edit_level", r#"{"title":"T","level":99,"elevation":1}"#, "--project", s(&a)]);
     assert_ne!(o.status.code(), Some(0));
     assert!(text(&o).contains("no level 99"), "{}", text(&o));
+
+    let o = ddc(&["tool", "describe_category", r#"{"cat":"door"}"#, "--project", s(&a), "--json"]);
+    assert!(String::from_utf8_lossy(&o.stdout).contains("\"entrance\""), "{}", text(&o));
+    let b = d.join("b.ddc");
+    let win = json!([{"wall": "wall:1", "along": 1.0, "type": "Double casement"}, {"wall": "wall:1", "along": 3.5, "type": "bathroom", "sill": 1.6}]);
+    write("create_elements", &json!({"title": "Windows", "cat": "window", "items": win}), &a, &b);
+    let m = Model::open(s(&b)).unwrap();
+    let mut st = m.sql().prepare("SELECT width, height, sill FROM opening ORDER BY id").unwrap();
+    let got: Vec<(f64, f64, f64)> =
+        st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap().map(|r| r.unwrap()).collect();
+    assert_eq!(got, vec![(1.2, 1.4, 0.9), (0.6, 0.6, 1.6)], "library sizes, the item's own sill wins");
 }
