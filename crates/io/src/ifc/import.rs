@@ -26,7 +26,7 @@ pub use types::{type_drafts, TypeDraft};
 pub(crate) use types::item_parts;
 mod uparams;
 
-pub(in crate::ifc) use props::{units as file_units, Units, QSETS};
+pub(in crate::ifc) use props::{units as file_units, Units, CLASS_REFS, QSETS, VALUE_TYPES};
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt;
