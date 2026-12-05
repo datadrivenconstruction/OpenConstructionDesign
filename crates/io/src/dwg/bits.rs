@@ -365,8 +365,7 @@ pub(crate) fn le64(d: &[u8], at: usize) -> R<u64> {
     le::<8>(d, at).map(u64::from_le_bytes)
 }
 
-/// MSB-first bit writer mirroring [`Bits`], for hand-built records in unit tests.
-#[cfg(test)]
+/// MSB-first bit writer mirroring [`Bits`] (the .dwg writer and hand-built test records).
 #[derive(Default)]
 pub(crate) struct BitW {
     pub d: Vec<u8>,
@@ -374,7 +373,6 @@ pub(crate) struct BitW {
     pub n: usize,
 }
 
-#[cfg(test)]
 impl BitW {
     pub fn b(&mut self, v: bool) -> &mut Self {
         if self.n.is_multiple_of(8) {
@@ -416,6 +414,7 @@ impl BitW {
         self
     }
     /// Byte text before R2007: BS length, then the bytes.
+    #[cfg(test)]
     pub fn tv(&mut self, s: &str) -> &mut Self {
         self.bs(s.len() as u16);
         for b in s.bytes() {
@@ -431,6 +430,45 @@ impl BitW {
             self.rc(b);
         }
         self
+    }
+    pub fn rl(&mut self, v: u32) -> &mut Self {
+        for b in v.to_le_bytes() {
+            self.rc(b);
+        }
+        self
+    }
+    pub fn rd(&mut self, v: f64) -> &mut Self {
+        for b in v.to_le_bytes() {
+            self.rc(b);
+        }
+        self
+    }
+    pub fn bytes(&mut self, d: &[u8]) -> &mut Self {
+        for &b in d {
+            self.rc(b);
+        }
+        self
+    }
+    /// Appends all bits of `o`.
+    pub fn append(&mut self, o: &BitW) -> &mut Self {
+        for i in 0..o.n {
+            self.b(o.d[i / 8] & (0x80 >> (i % 8)) != 0);
+        }
+        self
+    }
+    /// Overwrites the RL at bit `at` (written earlier) with `v`.
+    pub fn set_rl(&mut self, at: usize, v: u32) {
+        for (k, byte) in v.to_le_bytes().into_iter().enumerate() {
+            for i in 0..8 {
+                let pos = at + 8 * k + i;
+                let mask = 0x80 >> (pos % 8);
+                if byte & (0x80 >> i) != 0 {
+                    self.d[pos / 8] |= mask;
+                } else {
+                    self.d[pos / 8] &= !mask;
+                }
+            }
+        }
     }
 }
 
