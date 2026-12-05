@@ -74,10 +74,31 @@ impl RowState {
 
 /// Table names come from the importer's own kinds, never from file text.
 pub(super) fn read_row(db: &Connection, table: &str, id: i64) -> Result<Option<RowState>, Error> {
-    let has_id: i64 = db
-        .prepare_cached("SELECT count(*) FROM pragma_table_info(?1) WHERE name='id'")?
-        .query_row([table], |r| r.get(0))?;
-    if has_id == 0 {
+    read_row_with(db, table, id, true)
+}
+
+/// Whether `table` has an `id` column. The columns of a cached `SELECT *` cost nothing; a
+/// `pragma_table_info` query prepares its PRAGMA anew on every call (once per imported element).
+fn has_id(db: &Connection, table: &str) -> Result<bool, Error> {
+    if let Ok(st) = db.prepare_cached(&format!("SELECT * FROM {table} LIMIT 0")) {
+        return Ok(st.column_names().contains(&"id"));
+    }
+    let n: i64 = db.query_row(
+        "SELECT count(*) FROM pragma_table_info(?1) WHERE name='id'",
+        [table],
+        |r| r.get(0),
+    )?;
+    Ok(n > 0)
+}
+
+/// [`read_row`]; without `props` the row's properties are not read (`props` stays empty).
+fn read_row_with(
+    db: &Connection,
+    table: &str,
+    id: i64,
+    props: bool,
+) -> Result<Option<RowState>, Error> {
+    if !has_id(db, table)? {
         return Ok(None);
     }
     let mut st = db.prepare_cached(&format!("SELECT * FROM {table} WHERE id=?1"))?;
@@ -98,14 +119,19 @@ pub(super) fn read_row(db: &Connection, table: &str, id: i64) -> Result<Option<R
     } else {
         None
     };
-    let mut ps = db.prepare_cached(
-        "SELECT key, value, unit FROM prop WHERE kind=?1 AND ref=?2 ORDER BY key",
-    )?;
-    let props = ps
-        .query_map(params![table, id], |r| {
-            Ok((r.get(0)?, r.get(1)?, r.get(2)?))
-        })?
-        .collect::<Result<Vec<_>, _>>()?;
+    let props = if props {
+        let mut ps = db.prepare_cached(
+            "SELECT key, value, unit FROM prop WHERE kind=?1 AND ref=?2 ORDER BY key",
+        )?;
+        let v = ps
+            .query_map(params![table, id], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        v
+    } else {
+        vec![]
+    };
     let kids = src::kids_text(db, table, id)?;
     Ok(Some(RowState {
         cols,
@@ -377,7 +403,8 @@ pub(super) fn merge_added(
     id: i64,
     theirs: &[(String, Sql, String)],
 ) -> Result<(), Error> {
-    let Some(now) = read_row(db, kind, id)? else {
+    // their fields need the row, not its properties (those are `theirs`)
+    let Some(now) = read_row_with(db, kind, id, false)? else {
         return Ok(());
     };
     let f = theirs_fields(&now, theirs);
@@ -398,7 +425,8 @@ pub(super) fn merge_dead(
     id: i64,
     theirs: &[(String, Sql, String)],
 ) -> Result<bool, Error> {
-    let Some(now) = read_row(db, kind, id)? else {
+    // their fields need the row, not its properties (those are `theirs`)
+    let Some(now) = read_row_with(db, kind, id, false)? else {
         return Ok(false);
     };
     let f = theirs_fields(&now, theirs);
