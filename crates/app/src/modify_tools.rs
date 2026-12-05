@@ -1774,6 +1774,7 @@ impl Lane {
         }
         if let (Some(d), Some(h)) = (&mut self.dim, hover) {
             d.cursor = to_w(h);
+            d.r = r;
         }
         if let (Some(d), Some(h)) = (&mut self.dist, hover) {
             d.cursor = to_w(h);
@@ -2171,7 +2172,7 @@ impl Lane {
                             let axis = lb.t("mt.attach_axis");
                             let sel = usize::from(d.attach == Attach::Axis);
                             if let Some(i) = widgets::segmented(ui, th, &[face.as_str(), axis.as_str()], sel) {
-                                d.attach = if i == 0 { Attach::Face } else { Attach::Axis };
+                                (d.attach, d.far) = (if i == 0 { Attach::Face } else { Attach::Axis }, false);
                             }
                         });
                     });
@@ -2522,6 +2523,22 @@ fn draw_ghost(
     }
 }
 
+/// The joined walls that follow a move of `sel` by `v`, at their new axes (the plan shows them
+/// during the move: the same `move_preview` the release writes through `move_elements`).
+pub(crate) fn followers(ed: &Editor, sel: &[Sel], v: V2) -> Vec<(V2, V2)> {
+    let ts: Vec<Target> = sel.iter().filter_map(|s| target(*s)).collect();
+    if !ts.iter().any(|t| matches!(t, Target::Wall(_))) || v.len() < 1e-12 {
+        return vec![];
+    }
+    ed.model
+        .move_preview(&ts, (v.x, v.y))
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|(id, ..)| !ts.contains(&Target::Wall(*id)))
+        .map(|(_, a, b)| (v2(a.0, a.1), v2(b.0, b.1)))
+        .collect()
+}
+
 fn draw_tool(
     p: &egui::Painter,
     ed: &Editor,
@@ -2552,6 +2569,11 @@ fn draw_tool(
     }
     match (tool.op, tool.pts.as_slice()) {
         (Op::Move | Op::Copy, [p0]) => {
+            if tool.op == Op::Move && !tool.opts.copy {
+                for (a, b) in followers(ed, &tool.targets, c - *p0) {
+                    p.line_segment([to_s(a), to_s(b)], Stroke::new(3.0, col));
+                }
+            }
             dash(*p0, c);
             let l = display_len(ed, (c - *p0).len());
             chip(p, to_s((*p0 + c) * 0.5) + egui::vec2(6.0, 6.0), &l, t, font);
@@ -2769,8 +2791,11 @@ fn draw_dim(
     for (_, q) in &d.refs {
         p.circle_filled(to_s(*q), 3.5, col);
     }
-    if let Some((_, q)) = d.pick_ref(ed, d.cursor, 0.15) {
-        p.circle_stroke(to_s(q), 6.0, Stroke::new(1.5, col));
+    if let Some((_, q, (a, b))) = d.pick(ed, d.cursor, d.r) {
+        // the face or axis a click takes, in the selection colour, with its end ringed
+        let sel = t.ov().selection;
+        p.line_segment([to_s(a), to_s(b)], Stroke::new(3.0, sel.gamma_multiply(0.6)));
+        p.circle_stroke(to_s(q), 6.0, Stroke::new(2.0, sel));
     }
     if d.mode != DimMode::Linear || d.refs.len() < 2 {
         return;
@@ -3944,6 +3969,23 @@ pub(crate) mod tests {
         ed.undo();
         assert!(near(ends(&ed, e).0, v2(8.0, 0.0)), "one undo step");
         assert!(near(ends(&ed, stem).0, v2(4.0, 0.0)));
+    }
+
+    #[test]
+    fn the_move_preview_shows_the_joined_walls_where_the_move_puts_them() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        walls(&mut ed, &[((0.0, 0.0), (8.0, 0.0)), ((8.0, 0.0), (8.0, 6.0)), ((4.0, 0.0), (4.0, 4.0))]);
+        let (s, e, stem) = (ed.walls[0].id, ed.walls[1].id, ed.walls[2].id);
+        let t = ModTool::new(Op::Move, &[Sel::Wall(s)]);
+        let mut pre = followers(&ed, &t.targets, v2(0.0, -1.0));
+        pre.sort_by(|a, b| a.0.x.total_cmp(&b.0.x));
+        assert_eq!(pre.len(), 2, "{pre:?}");
+        let mut t = t;
+        t.click(&mut ed, v2(0.0, 0.0));
+        assert_eq!(t.click(&mut ed, v2(0.0, -1.0)), Out::Exit);
+        assert!(near(pre[0].0, ends(&ed, stem).0) && near(pre[0].1, ends(&ed, stem).1));
+        assert!(near(pre[1].0, ends(&ed, e).0) && near(pre[1].1, ends(&ed, e).1));
+        assert!(followers(&ed, &[Sel::Wall(s)], v2(0.0, 0.0)).is_empty(), "no move, no ghost");
     }
 
     #[test]

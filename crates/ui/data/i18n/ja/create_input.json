@@ -10,5 +10,6 @@
  "create_input.ws.err.preset": "その名前は組み込みレイアウトのものです",
  "create_input.ws.err.full": "保存できるレイアウトは最大 24 件です。先に 1 つ削除してください",
  "create_input.seldim.locked": "距離 {v} を固定",
- "create_input.seldim.positive": "距離は 0 より大きい必要があります"
+ "create_input.seldim.positive": "距離は 0 より大きい必要があります",
+ "create_input.seldim.not_negative": "距離は0以上にしてください"
 }

@@ -10,5 +10,6 @@
  "create_input.ws.err.preset": "השם הזה שייך לפריסה מובנית",
  "create_input.ws.err.full": "עד 24 פריסות שמורות: הסר קודם אחת",
  "create_input.seldim.locked": "מרחק {v} נעול",
- "create_input.seldim.positive": "המרחק חייב להיות גדול מאפס"
+ "create_input.seldim.positive": "המרחק חייב להיות גדול מאפס",
+ "create_input.seldim.not_negative": "המרחק חייב להיות אפס או יותר"
 }

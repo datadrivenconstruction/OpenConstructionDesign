@@ -173,6 +173,9 @@ pub enum Change {
     Shift(Kind, i64, V2),
     /// Wall curvature (ends are for the preview).
     WallBulge(i64, V2, V2, f64),
+    /// A straight wall moved by its middle: the offset and the new axes of the wall and of
+    /// the joined walls that follow it (the live preview of `move_elements`).
+    WallMove(i64, V2, Vec<(V2, V2)>),
     /// View bounds record (None restores the model ones); for a level the ends' y is the elevation.
     Datum(String, DatumKind, i64, Option<DatumExtent>),
 }
@@ -475,6 +478,8 @@ pub fn grips_in(m: &Model, kind: Kind, id: i64, view: &str) -> Result<Vec<Grip>,
             let bu = m.wall_bulge(id)?;
             if bu != 0.0 {
                 out.push(g(Role::Bulge, edge_mid(a, b, bu)));
+            } else {
+                out.push(g(Role::Move, mid(a, b)));
             }
         }
         Kind::Slab => {
@@ -849,6 +854,15 @@ fn compute_raw(m: &Model, g: &Grip, to: V2) -> Result<Change, Error> {
                         Err(e) => return Err(degenerate(&format!("arc wall: {e}"))),
                     };
                     Change::WallBulge(id, a, b, bu)
+                }
+                Role::Move => {
+                    let d = to - g.pos;
+                    let axes = m
+                        .move_preview(&[ddc_model::Target::Wall(id)], (d.x, d.y))?
+                        .into_iter()
+                        .map(|(_, a, b)| (pv(a), pv(b)))
+                        .collect();
+                    Change::WallMove(id, d, axes)
                 }
                 _ => return Err(bad()),
             }
@@ -1258,6 +1272,7 @@ pub fn write(m: &mut Model, c: &Change) -> Result<(), Error> {
         Change::Struct(c) => c.write(m),
         Change::Shift(k, id, d) => m.move_elements(&[shift_target(*k, *id)?], (d.x, d.y)),
         Change::WallBulge(id, _, _, bu) => m.set_wall_bulge(*id, *bu),
+        Change::WallMove(id, d, _) => m.move_elements(&[ddc_model::Target::Wall(*id)], (d.x, d.y)),
         Change::Datum(view, k, id, e) => m.set_datum_extent(view, *k, *id, *e),
     }
 }
@@ -1336,6 +1351,7 @@ pub fn outline(c: &Change) -> Vec<Vec<V2>> {
         Change::Datum(_, _, _, Some(e)) => vec![vec![pv(e.a), pv(e.b)]],
         Change::Datum(_, _, _, None) => vec![],
         Change::Shift(..) => vec![],
+        Change::WallMove(_, _, axes) => axes.iter().map(|&(a, b)| vec![a, b]).collect(),
     }
 }
 
@@ -1893,8 +1909,9 @@ pub fn handle(ed: &mut crate::editor::Editor, e: crate::wall_tool::Event) -> boo
                 let (g, to) = (a.grip.clone(), a.now);
                 let f = OpFn(Arc::new(move |m: &mut Model| apply(m, &g, to)));
                 commit(ed, a.grip, f);
-            } else {
+            } else if !(a.grip.kind == Kind::Wall && a.grip.role == Role::Move) {
                 // a press without movement selects the grip: Del deletes the vertex, dimensions are clickable
+                // (a click on a wall's middle stays a click: its distance dimensions keep showing)
                 set_last(ed, &a.grip);
             }
             ed.grip.snaps.clear();
@@ -2127,6 +2144,11 @@ pub fn paint(
     for g in visible(ed) {
         let c = to_s(g.pos);
         let glyph = |txt: &str| {
+            // a plate keeps the arrow readable over hatch and wall fill at any zoom
+            let hot = cursor.is_some_and(|h| h.distance(c) < overlay::GRIP_HIT_PX);
+            let r = Rect::from_center_size(c, Vec2::splat(20.0));
+            painter.rect_filled(r, ddc_ui::theme::radius::SM, if hot { ov.chip } else { ov.plate });
+            painter.rect_stroke(r, ddc_ui::theme::radius::SM, st, egui::StrokeKind::Inside);
             painter.text(
                 c,
                 Align2::CENTER_CENTER,

@@ -914,3 +914,51 @@ fn shaft_vertex_and_edge_grips_one_undo_each() {
     assert!(apply(&mut t.m, &g, v2(4.0, 5.0)).is_err());
     assert_eq!(t.m.shaft_ring(s).unwrap(), SQ.to_vec());
 }
+
+/// C4: a wall dragged by its middle takes its joined walls along, in the preview and the write.
+#[test]
+fn a_wall_dragged_by_its_middle_keeps_the_box_closed_and_previews_its_joins() {
+    let mut t = base();
+    let pts = [(0.0, 0.0), (12.0, 0.0), (12.0, 8.0), (0.0, 8.0)];
+    let w: Vec<i64> = (0..4).map(|k| wall(&mut t, pts[k], pts[(k + 1) % 4])).collect();
+    let g = find(&t.m, Kind::Wall, w[2], Role::Move);
+    assert!((g.pos - v2(6.0, 8.0)).len() < 1e-9);
+    let to = g.pos + v2(0.0, -2.0);
+    let c = compute(&t.m, &g, to).unwrap();
+    let mut pre = outline(&c);
+    assert_eq!(pre.len(), 3, "the moved wall and both joined walls: {pre:?}");
+    apply(&mut t.m, &g, to).unwrap();
+    let ax = |m: &Model, id: i64| wall_axis(m, id).unwrap();
+    let mut now: Vec<Vec<V2>> = [w[2], w[1], w[3]].iter().map(|&id| {
+        let (a, b) = ax(&t.m, id);
+        vec![a, b]
+    }).collect();
+    let key = |p: &Vec<V2>| (p[0].x + p[1].x, p[0].y + p[1].y);
+    pre.sort_by(|a, b| key(a).partial_cmp(&key(b)).unwrap());
+    now.sort_by(|a, b| key(a).partial_cmp(&key(b)).unwrap());
+    for (p, n) in pre.iter().zip(&now) {
+        assert!((p[0] - n[0]).len() < 1e-9 && (p[1] - n[1]).len() < 1e-9, "preview {p:?} write {n:?}");
+    }
+    // every corner is still one point: the box stays closed
+    for k in 0..4 {
+        let (_, end) = ax(&t.m, w[k]);
+        let (start, _) = ax(&t.m, w[(k + 1) % 4]);
+        assert!((end - start).len() < 1e-9, "corner {k}: {end:?} {start:?}");
+    }
+    assert!((ax(&t.m, w[1]).1 - v2(12.0, 6.0)).len() < 1e-9);
+    t.m.undo().unwrap();
+    for k in 0..4 {
+        let (a, b) = ax(&t.m, w[k]);
+        let (pa, pb) = (pts[k], pts[(k + 1) % 4]);
+        assert!((a - v2(pa.0, pa.1)).len() < 1e-9 && (b - v2(pb.0, pb.1)).len() < 1e-9, "one undo step");
+    }
+}
+
+#[test]
+fn an_arc_wall_has_no_middle_move_grip() {
+    let mut t = base();
+    let w = wall(&mut t, (0.0, 0.0), (4.0, 0.0));
+    assert!(grips(&t.m, Kind::Wall, w).unwrap().iter().any(|g| g.role == Role::Move));
+    t.m.set_wall_bulge(w, -0.25).unwrap();
+    assert!(grips(&t.m, Kind::Wall, w).unwrap().iter().all(|g| g.role != Role::Move));
+}

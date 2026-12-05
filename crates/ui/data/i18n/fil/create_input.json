@@ -10,5 +10,6 @@
  "create_input.ws.err.preset": "Pag-aari ng built-in na layout ang pangalang iyon",
  "create_input.ws.err.full": "Hanggang 24 na naka-save na layout lamang: magtanggal muna ng isa",
  "create_input.seldim.locked": "Nakakandado ang distansya {v}",
- "create_input.seldim.positive": "Dapat higit sa zero ang distansya"
+ "create_input.seldim.positive": "Dapat higit sa zero ang distansya",
+ "create_input.seldim.not_negative": "Ang layo ay dapat zero o higit pa"
 }
