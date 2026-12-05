@@ -353,3 +353,55 @@ fn bar_lengths_read_a_bare_text_in_project_units() {
         assert!((value(&r.core.ed.model, id, name) - 0.25).abs() < 1e-9, "{name} number is metres");
     }
 }
+
+/// The created and demolished phase are set by name as the phase panel sets them; the status
+/// follows from them, and a demolition before the creation is refused with the reason.
+#[test]
+fn a_wall_phase_is_set_by_name_as_the_phase_panel_sets_it() {
+    let mut fx = fixture();
+    let wall = fx.ids["wall"];
+    let target = format!("wall:{wall}");
+    let ph = fx.ed.model.phases().unwrap();
+    let (existing, demolition) = (ph[0].id, ph[1].id);
+    let mut r = PureRun::of_editor(&fx.ed, "gaps_phase");
+    let o = r.call("elem_describe", &json!({"ref": target}));
+    assert!(!o.is_error, "{}", o.text);
+    for n in ["phase.created", "phase.demolished", "phase.status"] {
+        assert!(o.text.contains(n), "{n}: {}", o.text);
+    }
+    set_one(&mut r, target.clone(), "Phase Created", "Existing");
+    set_one(&mut r, target.clone(), "demolished", &demolition.to_string());
+    let m = &mut fx.ed.model;
+    m.set_element_phases(&[("wall", wall)], Some(existing), None).unwrap();
+    m.set_element_phases(&[("wall", wall)], None, Some(Some(demolition))).unwrap();
+    assert_eq!(r.core.ed.model.element_phase("wall", wall).unwrap(), m.element_phase("wall", wall).unwrap());
+    let refused = |r: &mut PureRun, name: &str, value: &str| {
+        let o = r.call("elem_set", &json!({"title": "t", "ref": format!("wall:{wall}"), "name": name, "value": value}));
+        assert!(o.is_error, "{name}={value}: {}", o.text);
+        o.text
+    };
+    let e = refused(&mut r, "phase", "Stage 9");
+    assert!(e.contains("Existing") && e.contains("New construction"), "{e}");
+    let e = refused(&mut r, "phase", "New construction");
+    assert!(e.contains("precedes"), "{e}");
+    let e = refused(&mut r, "status", "new");
+    assert!(e.contains("phase.created"), "{e}");
+    assert_eq!(r.core.ed.model.element_phase("wall", wall).unwrap(), m.element_phase("wall", wall).unwrap());
+    set_one(&mut r, target, "phase.demolished", "none");
+    assert_eq!(r.core.ed.model.element_phase("wall", wall).unwrap().demolished, None);
+}
+
+/// A level or type name equal to another one but for the letter case is refused with the hint.
+#[test]
+fn a_level_or_type_named_like_another_but_for_case_is_refused_by_the_tools() {
+    let fx = fixture();
+    let mut r = PureRun::of_editor(&fx.ed, "gaps_case_names");
+    let o = r.call("create_type", &json!({"title": "t", "cat": "floor", "name": "RC slab 220", "fields": {"thickness": 0.22}}));
+    assert!(!o.is_error, "{}", o.text);
+    let o = r.call("create_type", &json!({"title": "t", "cat": "floor", "name": "rc slab 220", "fields": {"thickness": 0.22}}));
+    assert!(o.is_error && o.text.contains("'RC slab 220'") && o.text.contains("differ only by case"), "{}", o.text);
+    let o = r.call("create_level", &json!({"title": "t", "name": "Probe Level 1", "elevation": 40.0}));
+    assert!(!o.is_error, "{}", o.text);
+    let o = r.call("create_level", &json!({"title": "t", "name": "probe level 1", "elevation": 43.0}));
+    assert!(o.is_error && o.text.contains("'Probe Level 1'") && o.text.contains("differ only by case"), "{}", o.text);
+}

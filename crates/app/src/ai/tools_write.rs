@@ -1198,6 +1198,9 @@ fn plan_type_with(
         "comp" => "comp_type",
         other => return Err(format!("{other} has no types")),
     };
+    if let ("wall_type" | "slab_type" | "member_type", Some(n)) = (table, a["name"].as_str()) {
+        c.ed.model.refuse_taken_level_or_type(table, &fmt::text(n), 0).map_err(|e| e.to_string())?;
+    }
     let fields = &a["fields"];
     let values: Vec<(String, ParamValue)> = fields["values"]
         .as_object()
