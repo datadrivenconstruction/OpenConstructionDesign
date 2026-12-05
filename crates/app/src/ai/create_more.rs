@@ -109,7 +109,8 @@ pub(super) fn new_elem(c: &Core, cat: &str, o: &J, level: i64) -> Result<NewElem
                 return Err("top_level is needed: the level the shaft runs up to".into());
             }
             let top_level = super::tools_write::level_of(c, o, "top_level", level)?;
-            NewElem::Shaft { level, top_level, top_offset: f(o, "top_offset", 0.0)?, ring: r }
+            let (base_offset, top_offset) = (f(o, "base_offset", 0.0)?, f(o, "top_offset", 0.0)?);
+            NewElem::Shaft { level, top_level, base_offset, top_offset, ring: r }
         }
         "grid" => {
             let name = text_field(o, "name");

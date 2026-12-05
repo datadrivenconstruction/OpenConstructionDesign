@@ -260,6 +260,11 @@ pub(super) fn point_of(m: &Model, table: &str, id: i64) -> Option<[f64; 3]> {
             "SELECT v.x, v.y, l.elevation+t.base_offset FROM shaft t JOIN level l ON l.id=t.level              JOIN shaft_vertex v ON v.shaft=t.id WHERE t.id=?1 ORDER BY v.idx LIMIT 1",
             id,
         ),
+        "railing" => row3(
+            m,
+            "SELECT v.x, v.y, l.elevation+v.z FROM railing t JOIN level l ON l.id=t.level              JOIN railing_vertex v ON v.railing=t.id WHERE t.id=?1 ORDER BY v.idx LIMIT 1",
+            id,
+        ),
         "wall_type" | "slab_type" | "member_type" | "comp_type" => {
             let (inst, col) = match table {
                 "wall_type" => ("wall", "wtype"),

@@ -18,7 +18,7 @@ use egui::{Pos2, Rect};
 use super::math::{ray_segment, Cam};
 use crate::editor::bodies::BodyKind;
 use crate::editor::{Editor, Sel};
-use crate::scene_ids::{EXT_MASS, EXT_SOLID, EXT_TOPO};
+use crate::scene_ids::{AI_PREVIEW, EXT_MASS, EXT_SOLID, EXT_TOPO};
 
 /// Codes of the 3D categories the editor itself edits (body, mass, terrain).
 pub fn native_ext(c: u16) -> bool {
@@ -657,7 +657,8 @@ impl Bodies {
             .collect();
         let mut by_el: BTreeMap<u32, Vec<usize>> = BTreeMap::new();
         for (i, m) in scene.meshes.iter().enumerate() {
-            by_el.entry(m.element).or_default().push(i);
+            // a playing show packs the numbers: the pick works in the editor's own
+            by_el.entry(crate::reveal::unpack(m.element)).or_default().push(i);
         }
         let placed: usize = scene.instanced.iter().map(|g| g.inst.len()).sum();
         let mut out = Bodies {
@@ -666,6 +667,10 @@ impl Bodies {
             ..Bodies::default()
         };
         for (el, ms) in by_el {
+            // the AI draft's translucent shells are not in the model: a ray passes through them
+            if el == AI_PREVIEW {
+                continue;
+            }
             let target = match scene3d::target_of(el, ext) {
                 Some(Some(t)) => Some(t),
                 // a provider part with no target map: its body comes from the provider below
@@ -1243,6 +1248,56 @@ mod tests {
         let p = b.other_level_point(&s, &down(5.0, 0.0), &q).expect("point on the other level");
         assert!((p.z - 3.0).abs() < 1e-4, "{p:?}");
         assert!(b.other_level_point(&s, &down(0.0, 0.0), &q).is_none());
+    }
+
+    /// A pending AI draft puts translucent shells over the model (`ai::preview::apply`): they must
+    /// neither hide the wall under them nor turn the click into a level switch.
+    #[test]
+    fn ai_draft_shells_do_not_block_the_pick() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        crate::modify_tools::tests::walls(&mut ed, &[((0.0, 0.0), (4.0, 0.0))]);
+        let wall = Target::from_sel(Sel::Wall(ed.walls[0].id)).unwrap();
+        let (sc, ts) = super::super::scene3d::compose(&mut ed);
+        let lv = ed.level;
+        // a draft roof 1 m above the wall top, wider than the wall
+        let roof = crate::ai::preview::PreviewMesh {
+            kind: ddc_model::RowKind::Created,
+            level: lv,
+            positions: vec![[-1.0, -2.0, 4.0], [5.0, -2.0, 4.0], [5.0, 2.0, 4.0], [-1.0, 2.0, 4.0]],
+            triangles: vec![[0, 1, 2], [0, 2, 3]],
+        };
+        let set = crate::ai::preview::PreviewSet { meshes: vec![roof], ..Default::default() };
+        crate::ai::preview::publish(Some(Arc::new(set)), false);
+        let mut meshes = sc.meshes.clone();
+        crate::ai::preview::apply(&ed, &mut meshes);
+        crate::ai::preview::publish(None, false);
+        assert!(meshes.iter().any(|m| m.element == AI_PREVIEW), "the draft shell is in the scene");
+        let sc = Scene::shared(meshes);
+        let b = Bodies::build_with(&ed, &sc, &ts);
+        let r = Ray { origin: Vec3::new(2.0, 0.0, 20.0), dir: -Vec3::Z };
+        assert_eq!(b.hits(&sc, &r).first().map(|h| h.target), Some(wall), "the wall under the draft roof");
+        assert!(b.other_level_point(&sc, &r, &ALL).is_none(), "a click on the draft is no level switch");
+        let beside = Ray { origin: Vec3::new(2.0, 1.5, 20.0), dir: -Vec3::Z };
+        assert!(b.other_level_point(&sc, &beside, &ALL).is_none());
+    }
+
+    /// "Show the build" packs the scene numbers while it plays: the pick maps them back.
+    #[test]
+    fn a_playing_show_keeps_the_pick_on_the_right_wall() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        crate::modify_tools::tests::walls(&mut ed, &[((0.0, 0.0), (4.0, 0.0)), ((0.0, 3.0), (4.0, 3.0))]);
+        let (sc, ts) = super::super::scene3d::compose(&mut ed);
+        let map = crate::reveal::pack_map(&sc);
+        let mut meshes = sc.meshes.clone();
+        crate::reveal::repack(&mut meshes, &map);
+        let packed = Scene::shared(meshes);
+        crate::reveal::set_unpack(Some(&map));
+        let b = Bodies::build_with(&ed, &packed, &ts);
+        crate::reveal::set_unpack(None);
+        let wall = |i: usize| Target::from_sel(Sel::Wall(ed.walls[i].id));
+        let at = |y: f32| Ray { origin: Vec3::new(2.0, y, 20.0), dir: -Vec3::Z };
+        assert_eq!(b.hits(&packed, &at(0.0)).first().map(|h| h.target), wall(0));
+        assert_eq!(b.hits(&packed, &at(3.0)).first().map(|h| h.target), wall(1));
     }
 
     #[test]

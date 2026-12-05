@@ -24,5 +24,9 @@
  "ai.check.rule.count": "ルール {1}: {3} 要素、許容 {4}",
  "ai.check.rule.clearance": "ルール {1}: 距離 {3} m、少なくとも {4} m が必要",
  "ai.check.rule.unsupported": "ルール {1} はチェックできませんでした: このカテゴリは未対応です",
- "ai.check.din276_bad": "パラメータ {0}: 「{1}」は DIN 276 の原価グループ(3桁、100〜899)ではありません({2} 個の要素)"
+ "ai.check.din276_bad": "パラメータ {0}: 「{1}」は DIN 276 の原価グループ(3桁、100〜899)ではありません({2} 個の要素)",
+ "ai.check.off_level_above": "{0} は {1} m にあり、レベル {2} の上端 ({3} m) 以上です",
+ "ai.check.off_level_below": "{0} はレベル {2} より {1} m 下にあります",
+ "ai.check.shaft_cuts_nothing": "{0} からのシャフトはスラブ、天井、屋根のどれも切っていません",
+ "ai.check.stair_outside_shaft": "階段が {1} から {0} m はみ出しています"
 }

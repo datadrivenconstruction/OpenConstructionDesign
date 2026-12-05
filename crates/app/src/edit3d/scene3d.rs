@@ -316,6 +316,42 @@ pub struct Cache {
     seen: HashMap<&'static str, Seen>,
 }
 
+impl Cache {
+    /// The part of another level the ray hits first (scene frame of the build): ray parameter,
+    /// its own level and target. A roof stands above its level, often above the next level's
+    /// elevation, so the hit height alone does not tell where it belongs.
+    pub fn other_level_part(&self, cur: i64, r: &ddc_render::Ray) -> Option<(f32, i64, Target)> {
+        use ddc_render::pick::{ray_aabb, ray_triangle};
+        if self.key.is_none_or(|k| k.0 != cur) {
+            return None;
+        }
+        let mut best: Option<(f32, i64, Target)> = None;
+        for ((_, lv), v) in &self.parts {
+            if *lv == cur {
+                continue;
+            }
+            for (m, b, target) in v {
+                let Some(tb) = ray_aabb(r, b) else { continue };
+                if best.is_some_and(|x| x.0 < tb) {
+                    continue;
+                }
+                let at = |i: u32| m.positions.get(i as usize).map(|p| Vec3::from(*p));
+                for tri in &m.triangles {
+                    let (Some(a), Some(b), Some(c)) = (at(tri[0]), at(tri[1]), at(tri[2])) else {
+                        continue;
+                    };
+                    if let Some(t) = ray_triangle(r, a, b, c) {
+                        if best.is_none_or(|x| t < x.0) {
+                            best = Some((t, *lv, *target));
+                        }
+                    }
+                }
+            }
+        }
+        best
+    }
+}
+
 enum Dirty {
     None,
     All,
@@ -1024,6 +1060,52 @@ mod tests {
         assert_eq!(n, 1);
         assert!(bodies.of(Target::new(Cat::Ext(7), 42)).is_some());
         PROBE_ON.with(|c| c.set(false));
+    }
+
+    /// A roof stands above its level, here above the next level's elevation too: a click on it
+    /// from another level must name the roof's own level and the roof itself.
+    #[test]
+    fn a_roof_of_another_level_names_its_own_level_and_target() {
+        use ddc_model::{LayerSpec, RoofKind, RoofSpec};
+        let mut ed = Editor::new_in_memory().unwrap();
+        let lv = ed.level;
+        let up = ed.model.add_level("L2", 3.0).unwrap();
+        let top = ed.model.add_level("Top", 4.0).unwrap();
+        ed.reload().unwrap();
+        let layer = [LayerSpec { material: "c".into(), thickness: 0.2 }];
+        let st = ed.model.add_slab_type("S roof pick", &layer).unwrap();
+        let roof = ed
+            .model
+            .add_roof(&RoofSpec {
+                level: up,
+                slab_type: st,
+                offset: 1.0,
+                overhang: 0.0,
+                fascia: 0.2,
+                kind: RoofKind::Footprint {
+                    ring: vec![(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)],
+                    slopes: vec![Some(30.0); 4],
+                    mansard: None,
+                },
+            })
+            .unwrap();
+        ed.reload().unwrap();
+        assert_eq!(ed.level, lv);
+        let mut c = Cache::default();
+        let _ = compose_with(&mut ed, &mut c);
+        let r = ddc_render::Ray { origin: Vec3::new(3.0, 2.0, 50.0), dir: -Vec3::Z };
+        let (t, level, target) = c.other_level_part(lv, &r).expect("the roof under the ray");
+        assert_eq!(level, up);
+        assert_eq!(Some(target), Target::from_grip_kind(crate::grips::Kind::Roof, roof));
+        // by the height of the hit alone the click went to Top, where the roof is never pickable
+        let z = r.at(t).z as f64 + ed.elevation;
+        assert_eq!(super::super::level_at(&ed, z), Some(top), "hit at {z}");
+        assert_eq!(
+            super::super::level_of_click(&c, &ed, &r, r.at(t)),
+            Some((up, Some(target))),
+            "the click goes to the roof's level and selects the roof"
+        );
+        assert!(c.other_level_part(up, &r).is_none(), "a cache of another level answers nothing");
     }
 
     #[test]

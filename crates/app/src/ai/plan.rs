@@ -280,6 +280,7 @@ pub enum NewElem {
     Shaft {
         level: i64,
         top_level: i64,
+        base_offset: f64,
         top_offset: f64,
         ring: Vec<(f64, f64)>,
     },
@@ -2302,13 +2303,14 @@ pub(super) fn resolve_group(
             NewElem::Shaft {
                 level,
                 top_level,
+                base_offset,
                 top_offset,
                 ring,
             } => {
                 return add(NewResolved::Shaft(ShaftSpec {
                     level: *level,
                     top_level: *top_level,
-                    base_offset: 0.0,
+                    base_offset: *base_offset,
                     top_offset: *top_offset,
                     ring: ring.clone(),
                 }));

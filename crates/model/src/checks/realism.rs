@@ -906,7 +906,8 @@ impl CheckRule for Realism {
 }
 
 /// What the AI sees after a step: the realism findings plus doors and windows that are not
-/// hosted or intersect (the opening rules), all as plain findings.
+/// hosted or intersect (the opening rules) and placement off a level or a shaft, all as plain
+/// findings.
 pub fn critique(m: &Model, scope: &CheckScope) -> Result<Vec<Finding>, Error> {
     let mut out = vec![];
     Realism.run(m, scope, &mut out)?;
@@ -914,6 +915,9 @@ pub fn critique(m: &Model, scope: &CheckScope) -> Result<Vec<Finding>, Error> {
         &super::rule_opening::NoHost as &dyn CheckRule,
         &super::rule_opening::OutsideWall,
         &super::rule_opening::OpeningOverlap,
+        &super::rule_place::OffLevel,
+        &super::rule_place::ShaftCutsNothing,
+        &super::rule_place::StairOutsideShaft,
     ] {
         r.run(m, scope, &mut out)?;
     }

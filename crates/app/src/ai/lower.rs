@@ -759,6 +759,7 @@ fn lower_elem(slot: u32, e: &NewElem) -> Result<Op, String> {
         NewElem::Shaft {
             level: l,
             top_level,
+            base_offset,
             top_offset,
             ring,
         } => NewEl::Generic {
@@ -766,7 +767,11 @@ fn lower_elem(slot: u32, e: &NewElem) -> Result<Op, String> {
             level: Some(level(*l)),
             at: ring.iter().map(|p| at2(*p)).collect(),
             ty: None,
-            fields: vec![plain("top_level", json!(top_level)), len("top_offset", *top_offset)],
+            fields: vec![
+                plain("top_level", json!(top_level)),
+                len("base_offset", *base_offset),
+                len("top_offset", *top_offset),
+            ],
         },
         NewElem::Grid { name, a, b } => {
             return Ok(Op::Grid(GridOp::Create {
@@ -1738,6 +1743,7 @@ fn lift_generic(
         Cat::Shaft => NewElem::Shaft {
             level,
             top_level: f.int("top_level")?,
+            base_offset: f.num_or("base_offset", 0.0)?,
             top_offset: f.num("top_offset")?,
             ring: ring(at)?,
         },

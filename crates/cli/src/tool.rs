@@ -19,6 +19,7 @@ use crate::{EXIT_FAILED, EXIT_OK, LOG_SCHEMA};
 pub const USAGE: &str = "ddc tool <name> [<json>|@file.json] [--project <in.ddc>] [--out <out.ddc>] [--force] [--json]
 ddc tool list [--json]
 ddc tool show <name> [--json]
+ddc tool help [<topic>] [--json]
 
 Runs one tool of the assistant's catalog (the ones an MCP agent sees) on a copy of the project:
 no window, no model, no key. A read prints its answer. A write is queued; with --out it is
@@ -26,6 +27,7 @@ applied as one undo step and saved to --out (never over --project).
 
   list         every tool: name, read or write, one-line description
   show <name>  the description and the argument schema of one tool
+  help <topic> the longer notes a description points to (help field_notes); no topic: the list
   <json>       the arguments, one JSON object (quote it), or @file.json
 
 Element filter: a tool argument named filter (or target) takes one text, the same words as
@@ -52,6 +54,7 @@ pub enum Action {
     Call,
     List,
     Show,
+    Help,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -84,6 +87,14 @@ pub fn parse(rest: &[OsString]) -> Result<(ToolArgs, bool, bool, bool), String> 
         }
     }
     let name = pos.first().cloned().ok_or("tool: missing the tool name (try ddc tool list)")?;
+    if name == ddc_ai::toolset::HELP {
+        if pos.len() > 2 {
+            return Err("tool help: takes one topic (try ddc tool help)".into());
+        }
+        let topic = pos.get(1).cloned().unwrap_or_else(|| "topics".into());
+        let args = ToolArgs { action: Action::Help, name, args: json!({"topic": topic}), project: None, out: None };
+        return Ok((args, json, quiet, force));
+    }
     if name == "list" || name == "show" {
         let (action, want) = if name == "list" { (Action::List, 1) } else { (Action::Show, 2) };
         if pos.len() != want {
@@ -231,8 +242,42 @@ fn list(json_out: bool) -> (String, i32) {
     (s, EXIT_OK)
 }
 
+/// What a command line does instead of a chat tool that needs images (render_sheet).
+const CHAT_ONLY: &str = "makes an image, so it runs in the chat only; sheets on the command line: ddc open <in.ddc> --export svg <out.svg> --auto-sheets";
+/// A catalog tool above the tier a command line runs at.
+const NOT_HERE: &str = "not offered by ddc tool, it runs in the chat only";
+
+/// Why a catalog tool is missing from `tools()`.
+fn why_not_here(name: &str) -> &'static str {
+    let images = [catalog::VIEW_SNAPSHOT, catalog::RENDER_PLAN, catalog::RENDER_3D, catalog::RENDER_SHEET, catalog::GET_REFERENCE];
+    if images.contains(&name) {
+        CHAT_ONLY
+    } else {
+        NOT_HERE
+    }
+}
+
+/// The catalog tools a text names that a command line cannot call, by whole word.
+fn chat_only_named(text: &str) -> Vec<&'static str> {
+    let here: Vec<&str> = tools().iter().map(|s| s.name).collect();
+    let word = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    catalog::catalog()
+        .iter()
+        .map(|s| s.name)
+        .filter(|n| !here.contains(n))
+        .filter(|n| {
+            text.match_indices(n).any(|(i, _)| {
+                !text[..i].chars().next_back().is_some_and(word) && !text[i + n.len()..].chars().next().is_some_and(word)
+            })
+        })
+        .collect()
+}
+
 /// The names to offer for a mistyped tool name: the nearest one first, then all.
 fn unknown_tool(name: &str) -> String {
+    if catalog::find(name).is_some() {
+        return format!("{name}: {}", why_not_here(name));
+    }
     let all = tools();
     let names: Vec<&str> = all.iter().map(|s| s.name).collect();
     let shown: String = name.chars().filter(|c| !c.is_control()).take(60).collect();
@@ -253,7 +298,12 @@ fn show(name: &str, json_out: bool) -> (String, i32) {
         return (t, EXIT_FAILED);
     };
     let schema = input_schema(s);
-    let text = ddc_ai::limits::with_limits(s.name, s.summary);
+    let mut text = ddc_ai::limits::with_limits(s.name, s.summary);
+    let named = chat_only_named(&format!("{text} {schema}"));
+    for n in named {
+        text += &format!("
+Note: {n} {}", why_not_here(n));
+    }
     if json_out {
         let v = json!({"schema": LOG_SCHEMA, "command": "tool show", "exit": EXIT_OK, "name": s.name,
             "access": mode_word(s), "kind": s.kind.as_str(), "summary": text, "input_schema": schema});
@@ -267,6 +317,26 @@ fn show(name: &str, json_out: bool) -> (String, i32) {
     }
     out += &format!("\nExample: ddc tool {} '{{...}}' --project <in.ddc>\n", s.name);
     (out, EXIT_OK)
+}
+
+/// `help <topic>`: the chat's help notes, which the descriptions point to.
+fn help(args: &Value, json_out: bool) -> (String, i32) {
+    let mut loaded = std::collections::BTreeSet::new();
+    let r = ddc_ai::toolset::meta_call(ddc_ai::toolset::HELP, Some(args), Mode::Propose, false, &mut loaded);
+    let code = if r.is_error { EXIT_FAILED } else { EXIT_OK };
+    if json_out {
+        let result = serde_json::from_str::<Value>(&r.text).unwrap_or(Value::String(r.text.clone()));
+        let v = json!({"schema": LOG_SCHEMA, "command": "tool help", "exit": code, "error": r.is_error, "result": result});
+        return (v.to_string(), code);
+    }
+    let body = serde_json::from_str::<Value>(&r.text)
+        .ok()
+        .and_then(|v| v.as_object().filter(|o| o.len() == 1).and_then(|o| o.values().next().cloned()))
+        .and_then(|v| v.as_str().map(String::from))
+        .unwrap_or(r.text);
+    let lead = if r.is_error { "error: " } else { "" };
+    (format!("{lead}{body}
+"), code)
 }
 
 /// Before any project is opened: the tool must exist and the arguments must fit its schema.
@@ -293,6 +363,7 @@ pub fn run(a: &ToolArgs, json_out: bool, _quiet: bool) -> (String, i32) {
     match a.action {
         Action::List => return list(json_out),
         Action::Show => return show(&a.name, json_out),
+        Action::Help => return help(&a.args, json_out),
         Action::Call => {}
     }
     if let Err(e) = check(&a.name, &a.args) {
@@ -335,3 +406,7 @@ pub fn run(a: &ToolArgs, json_out: bool, _quiet: bool) -> (String, i32) {
     }
     (s, code)
 }
+
+#[cfg(test)]
+#[path = "tool_tests.rs"]
+mod tests;

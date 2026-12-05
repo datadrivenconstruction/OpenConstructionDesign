@@ -237,6 +237,40 @@ pub struct Edit3d {
     plan_z: Option<f64>,
     /// Picks of the attach and join/cut tools.
     host: host3d::State,
+    /// A click on another level's body: selected once that level's scene is built.
+    reclick: Option<Reclick>,
+}
+
+/// A click that made another level active; `ray` is in model z (the scene frame moves with the level).
+#[derive(Clone, Copy, Debug)]
+struct Reclick {
+    level: i64,
+    target: Option<Target>,
+    ray: Ray,
+    gen: u64,
+    frames: u8,
+}
+
+/// Frames a level switch may take to build its scene before the pending click is dropped.
+const RECLICK_FRAMES: u8 = 120;
+
+/// The level a click on another level's point `p` under ray `r` makes active, and the scene part
+/// hit there: a part names its own level, anything else (walls, slabs) goes by the height of `p`.
+fn level_of_click(c: &scene3d::Cache, ed: &Editor, r: &Ray, p: Vec3) -> Option<(i64, Option<Target>)> {
+    match c.other_level_part(ed.level, r).filter(|(t, ..)| (r.at(*t) - p).length() < 0.05) {
+        Some((_, level, target)) => Some((level, Some(target))),
+        None => level_at(ed, p.z as f64 + ed.elevation).map(|l| (l, None)),
+    }
+}
+
+/// The level of a model height: the highest level at or below it, else the lowest.
+fn level_at(ed: &Editor, z: f64) -> Option<i64> {
+    let ls = ed.levels();
+    ls.iter()
+        .filter(|l| l.2 <= z + 1e-6)
+        .max_by(|a, b| a.2.total_cmp(&b.2))
+        .or_else(|| ls.first())
+        .map(|l| l.0)
 }
 
 impl Edit3d {
@@ -577,6 +611,16 @@ fn exact_target(
     crate::pick_rules::choose(&crate::pick_rules::filter3(ed, hits), cycle).map(|h| h.target)
 }
 
+/// Ray parameter and target of the live element whose AI draft ghost is under the ray.
+fn ai_ghost_at(r: &Ray, ed: &Editor) -> Option<(f32, Target)> {
+    let (t, key) = crate::ai::preview::changed_at(r, ed.elevation as f32)?;
+    let (sel, part) = crate::ai::preview::hide_of(&key);
+    let target = sel
+        .and_then(Target::from_sel)
+        .or_else(|| part.and_then(|(k, id)| Target::from_grip_kind(k, id)))?;
+    Some((t, target))
+}
+
 fn fmt_len(v: f32, ed: &Editor) -> String {
     crate::units::format_length(v as f64, ed.tool.units)
 }
@@ -630,6 +674,7 @@ impl Edit3d {
                 t.sel().is_some() || self.bodies.as_ref().is_some_and(|b| b.of(*t).is_some())
             });
         }
+        self.finish_reclick(ed, scene);
         if !self.plane_user {
             self.plane = WorkPlane::level(ed.level, 0.0);
         } else if self.plane_elev != ed.elevation {
@@ -1204,11 +1249,18 @@ impl Edit3d {
                 } else {
                     hit.as_ref().map(|h| h.target)
                 };
+                // the ghost of an element a pending AI draft changes picks that element
+                let t = match (ray.as_ref().and_then(|r| ai_ghost_at(r, ed)), &hit) {
+                    (Some((gt, g)), h) if h.is_none_or(|h| gt < h.t) => Some(g),
+                    _ => t,
+                };
                 // a body of another level is not editable here: the click makes its level active
+                // and selects the body once that level's scene is built
                 if t.is_none() && !mods.ctrl {
-                    let p = ray.as_ref().and_then(|r| bodies.other_level_point(scene, r, &q));
-                    if let Some(p) = p {
-                        self.go_level_of(ed, p.z as f64 + ed.elevation);
+                    if let Some(r) = ray.as_ref() {
+                        if let Some(p) = bodies.other_level_point(scene, r, &q) {
+                            self.go_level_of(ed, r, p);
+                        }
                     }
                 }
                 self.click_select(ed, t, mods.ctrl);
@@ -1632,16 +1684,49 @@ impl Edit3d {
     }
 
     /// Makes the level that holds the model height `z` active (the highest one at or below it).
-    fn go_level_of(&mut self, ed: &mut Editor, z: f64) {
-        let ls = ed.levels();
-        let pick = ls
-            .iter()
-            .filter(|l| l.2 <= z + 1e-6)
-            .max_by(|a, b| a.2.total_cmp(&b.2))
-            .or_else(|| ls.first());
-        if let Some(l) = pick {
-            let id = l.0;
-            ed.set_level(id);
+    /// `p` is the other level's point under ray `r`: a scene part there names its own level and
+    /// target; anything else (walls, slabs) goes by the height of the point.
+    fn go_level_of(&mut self, ed: &mut Editor, r: &Ray, p: Vec3) {
+        let Some((level, target)) = level_of_click(&self.cache, ed, r, p) else {
+            return;
+        };
+        let dz = Vec3::Z * ed.elevation as f32;
+        ed.set_level(level);
+        if ed.level != level {
+            return;
+        }
+        self.reclick = Some(Reclick {
+            level,
+            target,
+            ray: Ray { origin: r.origin + dz, dir: r.dir },
+            gen: self.gen,
+            frames: 0,
+        });
+    }
+
+    /// The pending click of a level switch, once the new level's scene and bodies are built.
+    fn finish_reclick(&mut self, ed: &mut Editor, scene: &Scene) {
+        let Some(mut rc) = self.reclick.take() else { return };
+        if ed.level != rc.level || rc.frames >= RECLICK_FRAMES {
+            return;
+        }
+        if rc.gen == self.gen {
+            rc.frames += 1;
+            self.reclick = Some(rc);
+            return;
+        }
+        let Some(bodies) = self.bodies.as_ref() else { return };
+        let r = Ray {
+            origin: rc.ray.origin - Vec3::Z * ed.elevation as f32,
+            dir: rc.ray.dir,
+        };
+        let full = pick::Query { full: true, ..pick::ALL };
+        let t = rc
+            .target
+            .filter(|t| bodies.of(*t).is_some())
+            .or_else(|| exact_target(ed, bodies, scene, Some(&r), &full, 0));
+        if t.is_some() {
+            self.click_select(ed, t, false);
         }
     }
 

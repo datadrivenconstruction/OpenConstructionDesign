@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use super::*;
+
+fn args(words: &[&str]) -> Vec<OsString> {
+    words.iter().map(OsString::from).collect()
+}
+
+/// `help <topic>` as the texts write it, up to the first character that ends a topic word.
+fn help_topics(text: &str) -> Vec<String> {
+    text.match_indices("help ")
+        .filter(|(i, _)| !text[..*i].chars().next_back().is_some_and(|c| c.is_ascii_alphanumeric() || c == '_'))
+        .map(|(i, m)| text[i + m.len()..].chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect::<String>())
+        .filter(|t| t.contains('_'))
+        .collect()
+}
+
+#[test]
+fn every_help_topic_a_shown_tool_points_to_answers_on_the_command_line() {
+    let mut asked = std::collections::BTreeSet::new();
+    for s in tools() {
+        let (text, code) = show(s.name, false);
+        assert_eq!(code, EXIT_OK, "{}", s.name);
+        asked.extend(help_topics(&text));
+    }
+    assert!(asked.contains("field_notes"), "{asked:?}");
+    for topic in asked {
+        let (a, json_out, _, _) = parse(&args(&["help", &topic])).unwrap_or_else(|e| panic!("help {topic}: {e}"));
+        let (text, code) = run(&a, json_out, false);
+        assert_eq!(code, EXIT_OK, "help {topic}: {text}");
+        assert!(!text.starts_with("error") && text.len() > 40, "help {topic}: {text}");
+    }
+    let (a, _, _, _) = parse(&args(&["help"])).unwrap();
+    let (text, code) = run(&a, false, false);
+    assert!(code == EXIT_OK && text.contains("field_notes"), "{text}");
+    let (a, _, _, _) = parse(&args(&["help", "no_such_topic_here"])).unwrap();
+    assert_eq!(run(&a, false, false).1, EXIT_FAILED);
+}
+
+/// Catalog tools a text names by whole word that the command line does not offer.
+fn not_here(text: &str) -> Vec<&'static str> {
+    let here: Vec<&str> = tools().iter().map(|s| s.name).collect();
+    let word = |c: Option<char>| c.is_some_and(|c| c.is_ascii_alphanumeric() || c == '_');
+    let named = |n: &str| text.match_indices(n).any(|(i, _)| !word(text[..i].chars().next_back()) && !word(text[i + n.len()..].chars().next()));
+    catalog::catalog().iter().map(|s| s.name).filter(|n| !here.contains(n) && named(n)).collect()
+}
+
+#[test]
+fn a_tool_named_in_a_shown_text_is_callable_or_said_to_be_chat_only() {
+    let mut noted = 0;
+    for s in tools() {
+        let (text, _) = show(s.name, false);
+        for n in not_here(&text) {
+            assert!(text.contains(&format!("Note: {n} ")) && text.contains("chat only"), "{}: names {n} with no note", s.name);
+            noted += 1;
+        }
+    }
+    assert!(noted > 0, "render_sheet is named by the drawing tools");
+    let (a, _, _, _) = parse(&args(&["show", "render_sheet"])).unwrap();
+    let (text, code) = run(&a, false, false);
+    assert_eq!(code, EXIT_FAILED);
+    assert!(text.contains("--auto-sheets") && !text.contains("the tools are"), "{text}");
+}

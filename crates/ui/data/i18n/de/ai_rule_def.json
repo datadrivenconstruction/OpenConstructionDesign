@@ -24,5 +24,9 @@
  "ai.check.rule.count": "Regel {1}: {3} Elemente, zulässig {4}",
  "ai.check.rule.clearance": "Regel {1}: Abstand {3} m, mindestens {4} m erforderlich",
  "ai.check.rule.unsupported": "Regel {1} konnte nicht geprüft werden: diese Kategorie wird nicht unterstützt",
- "ai.check.din276_bad": "Parameter {0}: „{1}“ ist keine Kostengruppe nach DIN 276 (drei Ziffern, 100 bis 899), {2} Elemente"
+ "ai.check.din276_bad": "Parameter {0}: „{1}“ ist keine Kostengruppe nach DIN 276 (drei Ziffern, 100 bis 899), {2} Elemente",
+ "ai.check.off_level_above": "{0} liegt bei {1} m auf oder über der Oberkante seines Geschosses {2} ({3} m)",
+ "ai.check.off_level_below": "{0} liegt {1} m unter seinem Geschoss {2}",
+ "ai.check.shaft_cuts_nothing": "Der Schacht ab {0} schneidet keine Decke, Unterdecke und kein Dach",
+ "ai.check.stair_outside_shaft": "Die Treppe ragt {0} m aus {1} heraus"
 }
