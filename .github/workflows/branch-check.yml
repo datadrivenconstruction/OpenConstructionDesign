@@ -192,6 +192,8 @@ jobs:
         env:
           # the log is read by line patterns
           CARGO_TERM_COLOR: never
+          # the ddc-io writer tests leave their .dwg files here for the independent reader below
+          DDC_DWG_SAMPLES: ${{ runner.temp }}/dwg
         run: |
           app_built=
           for p in $pkgs; do
@@ -235,6 +237,28 @@ jobs:
           if [ "$rc" != 0 ]; then
             { grep -E '^error(\[E[0-9]+\])?:' check_app.log | head -20 || true; echo "[check app] exit $rc"; } >> build_errors.txt
           fi
+      # the .dwg files of our writer read by an independent open-source reader (dwgread, dwg2dxf),
+      # built from a pinned release and only run here as a test tool (nothing of it is linked or shipped)
+      - name: independent DWG reader
+        if: matrix.side == 'with' && runner.os == 'Linux' && contains(format(' {0} ', matrix.pkgs), ' ddc-io ')
+        shell: bash
+        env:
+          DWG_READER: "0.13.4"
+          DWG_READER_SHA256: 7e153ea4dac4cbf3dc9c50b9ef7a5604e09cdd4c5520bcf8017877bbe1422cd5
+        run: |
+          lr="$RUNNER_TEMP/dwg_reader"; rc=0
+          {
+            echo "== independent DWG reader $DWG_READER"
+            python tools/test_dwg_external_check.py &&
+            curl -fsSL -o "$lr.tar.xz" "https://github.com/LibreDWG/libredwg/releases/download/$DWG_READER/libredwg-$DWG_READER.tar.xz" &&
+            echo "$DWG_READER_SHA256  $lr.tar.xz" | sha256sum -c - &&
+            mkdir -p "$lr" && tar -xJf "$lr.tar.xz" -C "$lr" --strip-components=1 &&
+            (cd "$lr" && ./configure -q --disable-bindings --disable-shared > configure.log && make -s -j"$(nproc)" -C src > make.log && make -s -C programs dwgread dwg2dxf >> make.log) &&
+            python tools/dwg_external_check.py "$RUNNER_TEMP/dwg" "$lr/programs"
+          } > dwg_check.log 2>&1 || rc=$?
+          tail -n 60 dwg_check.log
+          cat dwg_check.log >> check.log; echo "[independent dwg reader] exit $rc" >> check.log
+          [ "$rc" = 0 ] || echo "independent DWG reader: exit $rc, see check.log" >> build_errors.txt
       - name: failures
         if: always()
         shell: bash

@@ -529,3 +529,215 @@ fn dwg_write_reads_back_through_the_reader() {
         }
     }
 }
+
+/// Entity count by kind that the writer should store for `doc`: model and paper space, block
+/// contents, attribute definitions and the attributes of inserts, less the kinds not written.
+fn written_kinds(doc: &dxf::DxfDocument, rep: &DwgWriteReport) -> BTreeMap<String, usize> {
+    let mut m = kinds(&doc.entities);
+    for b in &doc.blocks {
+        for (k, n) in kinds(&b.entities) {
+            *m.entry(k).or_default() += n;
+        }
+        if !b.attdefs.is_empty() {
+            *m.entry("ATTDEF".into()).or_default() += b.attdefs.len();
+        }
+    }
+    let attribs: usize = std::iter::once(&doc.entities)
+        .chain(doc.blocks.iter().map(|b| &b.entities))
+        .flatten()
+        .map(|e| match e {
+            Entity::Insert(i) => i.attribs.len(),
+            _ => 0,
+        })
+        .sum();
+    if attribs > 0 {
+        m.insert("ATTRIB".into(), attribs);
+    }
+    for (k, n) in &rep.unsupported {
+        if let Some(v) = m.get_mut(k) {
+            *v -= n;
+        }
+    }
+    m.retain(|_, v| *v > 0);
+    m
+}
+
+/// Writes `doc` for the check with an independent DWG reader when `DDC_DWG_SAMPLES` names a
+/// folder (branch-check sets it): `<name>.dwg` and `<name>.expect.json` (entity counts by kind,
+/// layout names, text style flags). Returns the file.
+pub(crate) fn external_sample(name: &str, doc: &dxf::DxfDocument) -> Vec<u8> {
+    let (bytes, rep) = write_bytes(doc).unwrap();
+    let by_kind = written_kinds(doc, &rep);
+    assert_eq!(by_kind.values().sum::<usize>(), rep.entities, "{by_kind:?}");
+    let Some(dir) = std::env::var_os("DDC_DWG_SAMPLES") else {
+        return bytes;
+    };
+    let dir = std::path::PathBuf::from(dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let (_, read) = read_bytes_report(&bytes).unwrap();
+    let styles: BTreeMap<&str, i32> = doc
+        .styles
+        .iter()
+        .map(|s| (s.name.as_str(), s.flags & 5))
+        .collect();
+    let expect = serde_json::json!({
+        "entities": rep.entities,
+        "by_kind": by_kind,
+        "layouts": read.layouts,
+        "styles": styles,
+    });
+    std::fs::write(dir.join(format!("{name}.dwg")), &bytes).unwrap();
+    std::fs::write(
+        dir.join(format!("{name}.expect.json")),
+        serde_json::to_string_pretty(&expect).unwrap(),
+    )
+    .unwrap();
+    bytes
+}
+
+fn style(name: &str, flags: i32, font: &str) -> TextStyle {
+    TextStyle {
+        name: name.into(),
+        flags,
+        height: 0.0,
+        width_factor: 1.0,
+        oblique: 0.0,
+        font: font.into(),
+        big_font: String::new(),
+        extra: vec![],
+    }
+}
+
+/// Three layouts as a DXF file from a CAD tool gives them: `*Paper_Space` (active) and
+/// `*Paper_Space0`, named by LAYOUT objects that point at their block records.
+fn three_layouts() -> dxf::DxfDocument {
+    let rec = |h: &str, n: &str| {
+        vec![
+            Pair::new(0, "BLOCK_RECORD"),
+            Pair::new(5, h),
+            Pair::new(2, n),
+        ]
+    };
+    let lay = |name: &str, tab: &str, rec: &str| {
+        vec![
+            Pair::new(0, "LAYOUT"),
+            Pair::new(5, "90"),
+            Pair::new(100, "AcDbPlotSettings"),
+            Pair::new(1, "page setup"),
+            Pair::new(100, "AcDbLayout"),
+            Pair::new(1, name),
+            Pair::new(70, "1"),
+            Pair::new(71, tab),
+            Pair::new(330, rec),
+        ]
+    };
+    let line = |c: Common, x: f64| {
+        Entity::Line(dxf::Line {
+            common: c,
+            start: [x, 0.0, 0.0],
+            end: [x, 10.0, 0.0],
+        })
+    };
+    let mut paper = on("0");
+    paper.extra.push(Pair::new(67, "1"));
+    let mut second = Block::new("*Paper_Space0");
+    second.entities = vec![
+        line(on("0"), 1.0),
+        line(on("0"), 2.0),
+        Entity::Text(dxf::Text {
+            common: on("0"),
+            pos: [5.0, 5.0, 0.0],
+            height: 2.5,
+            text: "Sheet B".into(),
+            rotation: 0.0,
+            style: Some("Vertical".into()),
+        }),
+    ];
+    let mut objects = lay("Model", "0", "1E");
+    objects.extend(lay("Sheet A", "1", "1F"));
+    objects.extend(lay("Sheet B", "2", "2A"));
+    dxf::DxfDocument {
+        styles: vec![
+            style("Vertical", 4, "txt.shx"),
+            style("Shapes", 1, "ltypeshp.shx"),
+        ],
+        other_tables: vec![dxf::RawTable {
+            name: "BLOCK_RECORD".into(),
+            header: vec![],
+            entries: vec![
+                rec("1E", "*Model_Space"),
+                rec("1F", "*Paper_Space"),
+                rec("2A", "*Paper_Space0"),
+            ],
+        }],
+        other_sections: vec![dxf::RawSection {
+            name: "OBJECTS".into(),
+            pairs: objects,
+        }],
+        blocks: vec![second],
+        entities: vec![
+            line(on("0"), 0.0),
+            line(paper, 3.0),
+            // a layout block is not a block to insert
+            Entity::Insert(dxf::Insert {
+                common: on("0"),
+                block: "*Paper_Space0".into(),
+                ..Default::default()
+            }),
+        ],
+        ..Default::default()
+    }
+}
+
+#[test]
+fn dwg_write_style_flags_keep_vertical_and_shape_apart() {
+    let doc = three_layouts();
+    let bytes = external_sample("style_flags", &doc);
+    let (back, rep) = read_bytes_report(&bytes).unwrap();
+    assert_eq!((rep.failed, rep.crc_mismatches), (0, 0), "{rep:?}");
+    let flags = |n: &str| back.styles.iter().find(|s| s.name == n).unwrap().flags & 5;
+    assert_eq!((flags("Vertical"), flags("Shapes")), (4, 1));
+}
+
+#[test]
+fn dwg_write_more_paper_spaces_are_real_layouts() {
+    let doc = three_layouts();
+    let bytes = external_sample("three_layouts", &doc);
+    let (_, wrep) = write_bytes(&doc).unwrap();
+    assert_eq!(validate_r2000(&bytes), Ok(wrep.objects));
+    assert_eq!(
+        wrep.unsupported,
+        BTreeMap::from([("INSERT (of a layout block)".to_string(), 1)])
+    );
+    let (back, rep) = read_bytes_report(&bytes).unwrap();
+    assert_eq!((rep.failed, rep.crc_mismatches), (0, 0), "{rep:?}");
+    assert!(rep.warnings.is_empty(), "{:?}", rep.warnings);
+    let mut names = rep.layouts.clone();
+    names.sort();
+    assert_eq!(names, ["Model", "Sheet A", "Sheet B"]);
+    let block = |n: &str| back.blocks.iter().find(|b| b.name.eq_ignore_ascii_case(n));
+    assert_eq!(
+        kinds(&block("*Paper_Space0").unwrap().entities),
+        BTreeMap::from([("LINE".to_string(), 2), ("TEXT".to_string(), 1)])
+    );
+    assert_eq!(block("*Paper_Space").unwrap().entities.len(), 1);
+    assert_eq!(
+        kinds(&back.entities),
+        BTreeMap::from([("LINE".to_string(), 1)])
+    );
+
+    // without LAYOUT objects (a DWG import, a hand-made document) the names are made up
+    let mut bare = doc.clone();
+    bare.other_sections.clear();
+    bare.blocks.push(Block::new("*Paper_Space1"));
+    let (bytes, _) = write_bytes(&bare).unwrap();
+    let mut names = read_bytes_report(&bytes).unwrap().1.layouts;
+    names.sort();
+    assert_eq!(names, ["Layout1", "Layout2", "Layout3", "Model"]);
+}
+
+#[test]
+fn dwg_write_samples_for_the_independent_reader() {
+    external_sample("sample", &sample());
+    external_sample("empty", &dxf::DxfDocument::default());
+}
