@@ -236,6 +236,53 @@ pub(crate) fn load_sample(app: &mut EditorApp) {
     }
 }
 
+/// Asks for a file to save with `ext`; the extension is added when the name lacks it.
+fn ask_save(title: String, name: String, filter: &str, ext: &str) -> Option<std::path::PathBuf> {
+    let p = crate::file_pick::Dlg::new()
+        .add_filter(filter, &[ext])
+        .set_title(title)
+        .set_file_name(name)
+        .save_file()?;
+    let has = p.extension().is_some_and(|e| e.eq_ignore_ascii_case(ext));
+    Some(if has { p } else { p.with_extension(ext) })
+}
+
+fn saved_toast(app: &mut EditorApp, r: Result<std::path::PathBuf, String>) {
+    match r {
+        Ok(p) => {
+            let file = p.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default();
+            let msg = app.sh.cat.tf("first_card.card.saved", &[("file", file.as_str())]);
+            app.sh.toasts.push(Level::Info, msg, None);
+        }
+        Err(e) => {
+            let msg = app.sh.cat.tf("first_card.card.failed", &[("e", e.as_str())]);
+            app.sh.toasts.push(Level::Warning, msg, None);
+        }
+    }
+}
+
+/// The first card's "Sheet as PDF": asks where, then writes sheet 1 ([`sample::first_sheet_pdf`]).
+pub(crate) fn save_sheet_pdf(app: &mut EditorApp) {
+    let number = app.ed.model.sheets().ok().and_then(|s| s.first().map(|s| s.1.number.clone()));
+    let name = format!("{}.pdf", number.unwrap_or_else(|| "sheet".into()));
+    let Some(path) = ask_save(app.sh.cat.t("first_card.card.pdf"), name, "PDF", "pdf") else {
+        return;
+    };
+    let r = sample::first_sheet_pdf(&app.ed, &path).map(|_| path);
+    saved_toast(app, r);
+}
+
+/// The first card's "Estimate as XLSX": asks where, then writes the estimate workbook
+/// ([`sample::estimate_xlsx`]).
+pub(crate) fn save_estimate_xlsx(app: &mut EditorApp) {
+    let name = format!("{}.xlsx", app.sh.cat.t("first_card.card.estimate_file"));
+    let Some(path) = ask_save(app.sh.cat.t("first_card.card.estimate"), name, "XLSX", "xlsx") else {
+        return;
+    };
+    let r = sample::estimate_xlsx(&app.ed.model, &path).map(|_| path);
+    saved_toast(app, r);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

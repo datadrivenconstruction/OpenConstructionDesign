@@ -224,6 +224,10 @@ pub fn apply(app: &mut EditorApp, cmd: &ViewCmd) -> Vec<ElKey> {
             three_d(app, *fit, *section_box);
             vec![]
         }
+        ViewCmd::OpenSample => {
+            crate::help::open_sample(app);
+            vec![]
+        }
     }
 }
 
