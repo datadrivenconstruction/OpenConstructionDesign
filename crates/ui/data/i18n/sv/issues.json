@@ -65,5 +65,14 @@
  "ai.issue.elements": "{n} kopplade element",
  "ai.issue.show": "Visa element",
  "ai.issue.save": "Skapa ärende",
- "ai.issue.saved": "Ärendet skapades"
+ "ai.issue.saved": "Ärendet skapades",
+ "issues.field.due": "Förfallodatum",
+ "issues.due.invalid": "Ange datum som YYYY-MM-DD.",
+ "issues.overdue": "Försenat",
+ "issues.issues.due": "Förfaller {date}",
+ "issues.sort.label": "Sortera efter",
+ "issues.sort.modified": "Senaste ändring",
+ "issues.filter.overdue": "Endast försenade",
+ "issues.filter.anyone": "Vem som helst",
+ "tool.remark": "Ändring av ärende"
 }

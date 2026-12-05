@@ -65,5 +65,14 @@
  "ai.issue.elements": "{n} bağlı eleman",
  "ai.issue.show": "Elemanları göster",
  "ai.issue.save": "Sorun oluştur",
- "ai.issue.saved": "Sorun oluşturuldu"
+ "ai.issue.saved": "Sorun oluşturuldu",
+ "issues.field.due": "Bitiş tarihi",
+ "issues.due.invalid": "Tarihi YYYY-MM-DD biçiminde girin.",
+ "issues.overdue": "Gecikmiş",
+ "issues.issues.due": "Bitiş: {date}",
+ "issues.sort.label": "Sıralama ölçütü",
+ "issues.sort.modified": "Son değişiklik",
+ "issues.filter.overdue": "Yalnızca gecikenler",
+ "issues.filter.anyone": "Herkes",
+ "tool.remark": "Sorun değişikliği"
 }

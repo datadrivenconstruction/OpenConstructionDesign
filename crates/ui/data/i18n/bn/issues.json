@@ -65,5 +65,14 @@
  "ai.issue.elements": "{n}টি সংযুক্ত উপাদান",
  "ai.issue.show": "উপাদান দেখান",
  "ai.issue.save": "ইস্যু তৈরি করুন",
- "ai.issue.saved": "ইস্যুটি তৈরি হয়েছে"
+ "ai.issue.saved": "ইস্যুটি তৈরি হয়েছে",
+ "issues.field.due": "শেষ তারিখ",
+ "issues.due.invalid": "তারিখ YYYY-MM-DD আকারে লিখুন।",
+ "issues.overdue": "মেয়াদোত্তীর্ণ",
+ "issues.issues.due": "শেষ তারিখ: {date}",
+ "issues.sort.label": "সাজানোর ক্রম",
+ "issues.sort.modified": "সর্বশেষ পরিবর্তন",
+ "issues.filter.overdue": "শুধু মেয়াদোত্তীর্ণ",
+ "issues.filter.anyone": "যে কেউ",
+ "tool.remark": "ইস্যু পরিবর্তন"
 }
