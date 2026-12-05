@@ -4,7 +4,7 @@
  "ai.check.wall_warning": "{0}",
  "ai.check.level_top_below_base": "{0}: toppen er ikke over bunden",
  "ai.check.level_host_differs": "Komponenten er på en anden etage end sin vært ({0})",
- "ai.check.clash": "{0} kolliderer med {1}",
+ "ai.check.clash": "{a} kolliderer med {b}",
  "ai.check.opening_no_host": "Åbningen har ingen væg",
  "ai.check.comp_no_host": "Komponenten, der sidder i en væg, har ingen væg",
  "ai.check.opening_outside": "{0} passer ikke inde i sin væg",

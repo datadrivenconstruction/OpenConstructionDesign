@@ -4,7 +4,7 @@
  "ai.check.wall_warning": "{0}",
  "ai.check.level_top_below_base": "{0}: η κορυφή δεν βρίσκεται πάνω από τη βάση",
  "ai.check.level_host_differs": "Το στοιχείο βρίσκεται σε άλλο επίπεδο από τον οικοδεσπότη του ({0})",
- "ai.check.clash": "{0} συγκρούεται με {1}",
+ "ai.check.clash": "{a} συγκρούεται με {b}",
  "ai.check.opening_no_host": "Το άνοιγμα δεν έχει τοίχο",
  "ai.check.comp_no_host": "Το στοιχείο πάνω σε τοίχο δεν έχει τοίχο",
  "ai.check.opening_outside": "Το {0} δεν χωράει μέσα στον τοίχο του",

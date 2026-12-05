@@ -4,7 +4,7 @@
  "ai.check.wall_warning": "{0}",
  "ai.check.level_top_below_base": "{0}: partea de sus nu este deasupra bazei",
  "ai.check.level_host_differs": "Elementul este pe alt nivel decât gazda sa ({0})",
- "ai.check.clash": "{0} se suprapune cu {1}",
+ "ai.check.clash": "{a} se suprapune cu {b}",
  "ai.check.opening_no_host": "Golul nu are perete",
  "ai.check.comp_no_host": "Elementul montat în perete nu are perete",
  "ai.check.opening_outside": "{0} nu încape în peretele său",

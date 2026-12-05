@@ -4,7 +4,7 @@
  "ai.check.wall_warning": "{0}",
  "ai.check.level_top_below_base": "{0}: শীর্ষ বেসের উপরে নয়",
  "ai.check.level_host_differs": "কম্পোনেন্টটি তার হোস্টের ({0}) চেয়ে অন্য লেভেলে আছে",
- "ai.check.clash": "{0}, {1}-এর সঙ্গে ক্ল্যাশ করে",
+ "ai.check.clash": "{a}, {b}-এর সঙ্গে ক্ল্যাশ করে",
  "ai.check.opening_no_host": "ওপেনিংয়ের কোনো দেওয়াল নেই",
  "ai.check.comp_no_host": "দেওয়ালে স্থাপিত কম্পোনেন্টের কোনো দেওয়াল নেই",
  "ai.check.opening_outside": "{0} তার দেওয়ালের ভেতরে ধরে না",
