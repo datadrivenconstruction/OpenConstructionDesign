@@ -431,7 +431,7 @@ pub use instance_set::{
 };
 pub use integrity::Issue;
 pub use mass::{join_priority, FaceClass, Form, MassFace, MassHost, MassRow, MassSpec, PushGoal};
-pub use mass::{BoolLink, BoolRequest, VoidRequest};
+pub use mass::{BoolLink, BoolRequest, JoinCache, VoidRequest};
 pub use materials::{
     is_lib_hatch, material_default_hatch, material_defaults, Material, MaterialSpec,
     BUILTIN_MATERIALS, LIB_HATCH_PREFIX, MATERIAL_HATCHES,

@@ -252,9 +252,10 @@ impl MeshSet {
             ("mass", "mass"),
         ];
         let mut failed = 0usize;
+        let mut joins = ddc_model::JoinCache::default();
         for (table, cat) in bodies {
             for id in ids(table) {
-                let parts = match m.joined_parts(table, id) {
+                let parts = match m.joined_parts_cached(table, id, &mut joins) {
                     Ok(p) => p,
                     Err(_) => {
                         failed += 1;

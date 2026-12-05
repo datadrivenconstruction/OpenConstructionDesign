@@ -16,6 +16,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::{json, Value};
 
 use crate::ops::Inv;
+use crate::walls::WallLayer;
 use crate::{CurtainSpec, Error, GridLines, LineSections, Model, MullionSection, RoofKind};
 use crate::{RoofSpec, SlabSpec, WallSpec};
 
@@ -1194,8 +1195,36 @@ fn member_kind(kind: &str) -> &str {
 /// world coordinates.
 pub type ElementPart = (i64, Body);
 
+/// What a run over many elements computes once: the wall joins of each level (they need every
+/// wall of the level) and the join table. Without it each wall rebuilt its whole level.
+#[derive(Default)]
+pub struct JoinCache {
+    levels: std::collections::HashMap<i64, std::collections::HashMap<i64, Vec<WallLayer>>>,
+    joins: Option<Vec<((String, i64), (String, i64))>>,
+}
+
+impl JoinCache {
+    fn wall_layers(&mut self, db: &Connection, level: i64, id: i64) -> Result<Vec<WallLayer>, Error> {
+        if !self.levels.contains_key(&level) {
+            let mut by: std::collections::HashMap<i64, Vec<WallLayer>> = std::collections::HashMap::new();
+            for l in crate::walls::level_walls(db, level, elev(db, level)?)?.layers {
+                by.entry(l.0).or_default().push(l);
+            }
+            self.levels.insert(level, by);
+        }
+        Ok(self.levels.get(&level).and_then(|by| by.get(&id)).cloned().unwrap_or_default())
+    }
+
+    fn joins(&mut self, db: &Connection) -> Result<&[((String, i64), (String, i64))], Error> {
+        if self.joins.is_none() {
+            self.joins = Some(join_rows(db)?);
+        }
+        Ok(self.joins.as_deref().unwrap_or_default())
+    }
+}
+
 /// Wall layer solids: the layer footprint after joints from bottom to top, top by profile, minus openings.
-fn wall_parts(db: &Connection, id: i64) -> Result<Vec<ElementPart>, Error> {
+fn wall_parts(db: &Connection, id: i64, cache: &mut JoinCache) -> Result<Vec<ElementPart>, Error> {
     type Row = (i64, f64, f64, f64, f64, f64, f64, Option<String>);
     let (level, ax, ay, bx, by, h, bulge, top): Row = db
         .query_row(
@@ -1223,7 +1252,7 @@ fn wall_parts(db: &Connection, id: i64) -> Result<Vec<ElementPart>, Error> {
     }
     let dir = v2(bx - ax, by - ay) * (1.0 / len);
     let nrm = v2(-dir.y, dir.x);
-    let lw = crate::walls::level_walls(db, level, elev(db, level)?)?;
+    let layers = cache.wall_layers(db, level, id)?;
     let top = top
         .as_deref()
         .and_then(crate::walls::parse_top_profile)
@@ -1245,7 +1274,7 @@ fn wall_parts(db: &Connection, id: i64) -> Result<Vec<ElementPart>, Error> {
         v3(p.x, p.y, z)
     };
     let mut out = vec![];
-    for (_, k, rings, z0, _) in lw.layers.into_iter().filter(|l| l.0 == id) {
+    for (_, k, rings, z0, _) in layers {
         let mut rings: Vec<Vec<V2>> = rings.into_iter().filter(|r| r.len() >= 3).collect();
         rings.sort_by(|p, q| poly::area(q).abs().total_cmp(&poly::area(p).abs()));
         let Some(first) = rings.first() else {
@@ -1307,7 +1336,7 @@ fn wall_parts(db: &Connection, id: i64) -> Result<Vec<ElementPart>, Error> {
 /// Element solids by layer: form, floor (layers along the slope, with holes), wall (layers
 /// after joints, openings, top by profile), curtain wall, column and beam (after joints),
 /// roof.
-fn element_parts(db: &Connection, kind: &str, id: i64) -> Result<Vec<ElementPart>, Error> {
+fn element_parts(db: &Connection, kind: &str, id: i64, cache: &mut JoinCache) -> Result<Vec<ElementPart>, Error> {
     let mesh = |m: ddc_geom::mesh::Mesh| vec![(0, Body::from_mesh(&m, 0))];
     Ok(match kind {
         "mass" => vec![(0, world(db, &read(db, id)?)?)],
@@ -1315,7 +1344,7 @@ fn element_parts(db: &Connection, kind: &str, id: i64) -> Result<Vec<ElementPart
             .into_iter()
             .map(|(k, m)| (k, Body::from_mesh(&m, 0)))
             .collect(),
-        "wall" => wall_parts(db, id)?,
+        "wall" => wall_parts(db, id, cache)?,
         "curtain_wall" => mesh(crate::curtain::mesh_db(db, id)?),
         "col" | "beam" => mesh(crate::structure::member_mesh_db(db, member_kind(kind), id)?),
         "roof" => mesh(crate::roofs::mesh_db(db, id)?),
@@ -1338,7 +1367,7 @@ fn concat(parts: Vec<ElementPart>, keep_tags: bool) -> Body {
 }
 
 fn element_body(db: &Connection, kind: &str, id: i64) -> Result<Body, Error> {
-    Ok(concat(element_parts(db, kind, id)?, kind == "mass"))
+    Ok(concat(element_parts(db, kind, id, &mut JoinCache::default())?, kind == "mass"))
 }
 
 /// Category priority in a join: the greater cuts the lesser.
@@ -1377,30 +1406,34 @@ fn join_rows(db: &Connection) -> Result<Vec<((String, i64), (String, i64))>, Err
 
 /// Who cuts the element: join winners and any voids joined to it.
 fn cutters(db: &Connection, kind: &str, id: i64) -> Result<Vec<(String, i64)>, Error> {
+    cutters_in(db, kind, id, &mut JoinCache::default())
+}
+
+fn cutters_in(db: &Connection, kind: &str, id: i64, cache: &mut JoinCache) -> Result<Vec<(String, i64)>, Error> {
     let mut out = vec![];
-    for (w, l) in join_rows(db)? {
+    for (w, l) in cache.joins(db)? {
         if l.0 == kind && l.1 == id && !is_void(db, kind, id)? {
-            out.push(w);
+            out.push(w.clone());
         } else if w.0 == kind && w.1 == id && is_void(db, &l.0, l.1)? {
-            out.push(l);
+            out.push(l.clone());
         }
     }
     Ok(out)
 }
 
 /// Parts of all solids cutting the element.
-fn cutter_parts(db: &Connection, kind: &str, id: i64) -> Result<Vec<Body>, Error> {
+fn cutter_parts(db: &Connection, kind: &str, id: i64, cache: &mut JoinCache) -> Result<Vec<Body>, Error> {
     let mut out = vec![];
-    for (k, i) in cutters(db, kind, id)? {
-        out.extend(element_parts(db, &k, i)?.into_iter().map(|p| p.1));
+    for (k, i) in cutters_in(db, kind, id, cache)? {
+        out.extend(element_parts(db, &k, i, cache)?.into_iter().map(|p| p.1));
     }
     Ok(out)
 }
 
 /// Element layers after cuts: each layer minus all parts of the cutting solids.
-fn joined_parts(db: &Connection, kind: &str, id: i64) -> Result<Vec<ElementPart>, Error> {
-    let cut = cutter_parts(db, kind, id)?;
-    let mut parts = element_parts(db, kind, id)?;
+fn joined_parts(db: &Connection, kind: &str, id: i64, cache: &mut JoinCache) -> Result<Vec<ElementPart>, Error> {
+    let cut = cutter_parts(db, kind, id, cache)?;
+    let mut parts = element_parts(db, kind, id, cache)?;
     for (_, b) in &mut parts {
         let fresh = b.max_tag() + 1;
         for c in &cut {
@@ -1414,7 +1447,7 @@ fn joined_parts(db: &Connection, kind: &str, id: i64) -> Result<Vec<ElementPart>
 }
 
 fn joined_db(db: &Connection, kind: &str, id: i64) -> Result<Body, Error> {
-    Ok(concat(joined_parts(db, kind, id)?, kind == "mass"))
+    Ok(concat(joined_parts(db, kind, id, &mut JoinCache::default())?, kind == "mass"))
 }
 
 fn classify(n: V3) -> FaceClass {
@@ -2115,6 +2148,7 @@ fn join_quantities(db: &Connection) -> Result<(), Error> {
             params![c.0, c.1],
         )?;
     }
+    let mut jc = JoinCache::default();
     for (kind, id) in targets {
         let sql = match kind.as_str() {
             "wall" => "UPDATE wall_qty SET volume=volume*?1 WHERE wall=?2 AND pos=?3",
@@ -2124,7 +2158,7 @@ fn join_quantities(db: &Connection) -> Result<(), Error> {
             _ => continue,
         };
         let mut src = element_sig(db, &kind, id)?;
-        for (k, i) in cutters(db, &kind, id)? {
+        for (k, i) in cutters_in(db, &kind, id, &mut jc)? {
             src.push_str(&element_sig(db, &k, i)?);
         }
         let key = cache_key(&src, 0.0, &[]);
@@ -2139,7 +2173,7 @@ fn join_quantities(db: &Connection) -> Result<(), Error> {
             Some((k, r)) if k == key => serde_json::from_str(&r).unwrap_or_default(),
             _ => {
                 let (Ok(plain), Ok(cut)) =
-                    (element_parts(db, &kind, id), joined_parts(db, &kind, id))
+                    (element_parts(db, &kind, id, &mut jc), joined_parts(db, &kind, id, &mut jc))
                 else {
                     continue;
                 };
@@ -2791,12 +2825,18 @@ impl Model {
 
     /// Solids cutting the element (world coordinates; by layer parts).
     pub fn cutter_bodies(&self, kind: &str, id: i64) -> Result<Vec<Body>, Error> {
-        cutter_parts(&self.db, kind, id)
+        cutter_parts(&self.db, kind, id, &mut JoinCache::default())
     }
 
     /// Element layers after cuts: (layer position in the type, solid; world coordinates).
     pub fn joined_parts(&self, kind: &str, id: i64) -> Result<Vec<ElementPart>, Error> {
-        joined_parts(&self.db, kind, id)
+        joined_parts(&self.db, kind, id, &mut JoinCache::default())
+    }
+
+    /// [`Model::joined_parts`] of many elements: `cache` keeps the joins of each level, so a
+    /// run over all walls stays linear. The model must not change while the cache is in use.
+    pub fn joined_parts_cached(&self, kind: &str, id: i64, cache: &mut JoinCache) -> Result<Vec<ElementPart>, Error> {
+        joined_parts(&self.db, kind, id, cache)
     }
 
     /// Section of element layers after cuts by plane z: (layer position, contours); `None` if
@@ -2812,7 +2852,7 @@ impl Model {
             return Ok(None);
         }
         Ok(Some(
-            joined_parts(&self.db, kind, id)?
+            joined_parts(&self.db, kind, id, &mut JoinCache::default())?
                 .into_iter()
                 .map(|(k, b)| (k, gm::section_rings(&b, z)))
                 .collect(),

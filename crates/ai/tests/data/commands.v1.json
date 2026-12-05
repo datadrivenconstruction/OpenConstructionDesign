@@ -4111,7 +4111,7 @@
             "type": "object"
           },
           "target": {
-            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection",
+            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
             "oneOf": [
               {
                 "additionalProperties": false,
@@ -4162,6 +4162,18 @@
                 },
                 "required": [
                   "selection"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "all": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "all"
                 ],
                 "type": "object"
               }
@@ -4284,7 +4296,7 @@
       "summary": "Plan: set fields or parameters on a target.",
       "surface": "all",
       "text": "api.cmd.update_elements",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": true,
@@ -4293,7 +4305,7 @@
         "additionalProperties": false,
         "properties": {
           "target": {
-            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection",
+            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
             "oneOf": [
               {
                 "additionalProperties": false,
@@ -4344,6 +4356,18 @@
                 },
                 "required": [
                   "selection"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "all": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "all"
                 ],
                 "type": "object"
               }
@@ -4470,7 +4494,7 @@
       "summary": "Plan: change the type of a target.",
       "surface": "all",
       "text": "api.cmd.replace_type",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,
@@ -5088,7 +5112,7 @@
         "additionalProperties": false,
         "properties": {
           "target": {
-            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection",
+            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
             "oneOf": [
               {
                 "additionalProperties": false,
@@ -5139,6 +5163,18 @@
                 },
                 "required": [
                   "selection"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "all": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "all"
                 ],
                 "type": "object"
               }
@@ -5260,7 +5296,7 @@
       "summary": "Plan: delete a target.",
       "surface": "all",
       "text": "api.cmd.delete_elements",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,
@@ -9653,7 +9689,7 @@
         "additionalProperties": false,
         "properties": {
           "target": {
-            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection",
+            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
             "oneOf": [
               {
                 "additionalProperties": false,
@@ -9704,6 +9740,18 @@
                 },
                 "required": [
                   "selection"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "all": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "all"
                 ],
                 "type": "object"
               }
@@ -9774,7 +9822,7 @@
       "summary": "Select, highlight and zoom to a target in plan and 3D. Replies with the count as shown of the scope, such as 4 of 202.",
       "surface": "all",
       "text": "api.cmd.show_elements",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,
@@ -9799,7 +9847,7 @@
             "type": "string"
           },
           "target": {
-            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection",
+            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
             "oneOf": [
               {
                 "additionalProperties": false,
@@ -9850,6 +9898,18 @@
                 },
                 "required": [
                   "selection"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "all": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "all"
                 ],
                 "type": "object"
               }
@@ -9920,7 +9980,7 @@
       "summary": "Select and show every element like the target: same type or same category, on the current level or in the whole project. Replies with the count and a set.",
       "surface": "all",
       "text": "api.cmd.select_similar",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,
@@ -9937,7 +9997,7 @@
             "type": "string"
           },
           "target": {
-            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection",
+            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
             "oneOf": [
               {
                 "additionalProperties": false,
@@ -9988,6 +10048,18 @@
                 },
                 "required": [
                   "selection"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "all": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "all"
                 ],
                 "type": "object"
               }
@@ -10058,7 +10130,7 @@
       "summary": "Temporarily isolate or hide a target in plan and 3D. The model is not changed; reset_view undoes it.",
       "surface": "all",
       "text": "api.cmd.isolate_elements",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,
@@ -10072,7 +10144,7 @@
             "type": "string"
           },
           "target": {
-            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection",
+            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
             "oneOf": [
               {
                 "additionalProperties": false,
@@ -10123,6 +10195,18 @@
                 },
                 "required": [
                   "selection"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "all": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "all"
                 ],
                 "type": "object"
               }
@@ -10193,7 +10277,7 @@
       "summary": "Temporary colors by a property of a target (default all elements), with a legend of value, color and count. The model is not changed; reset_view undoes it.",
       "surface": "all",
       "text": "api.cmd.color_by",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,
@@ -10828,7 +10912,7 @@
             "type": "array"
           },
           "target": {
-            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection",
+            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
             "oneOf": [
               {
                 "additionalProperties": false,
@@ -10879,6 +10963,18 @@
                 },
                 "required": [
                   "selection"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "all": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "all"
                 ],
                 "type": "object"
               }
@@ -11001,7 +11097,7 @@
       "summary": "Plan: move a target by an offset in metres; hosted doors and windows slide along their wall only.",
       "surface": "all",
       "text": "api.cmd.move_elements",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,
@@ -11022,7 +11118,7 @@
             "type": "array"
           },
           "target": {
-            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection",
+            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
             "oneOf": [
               {
                 "additionalProperties": false,
@@ -11073,6 +11169,18 @@
                 },
                 "required": [
                   "selection"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "all": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "all"
                 ],
                 "type": "object"
               }
@@ -11195,7 +11303,7 @@
       "summary": "Plan: copy a target once per offset in metres. `created` lists the copies.",
       "surface": "all",
       "text": "api.cmd.copy_elements",
-      "version": 2
+      "version": 3
     },
     {
       "destructive": true,
@@ -11220,7 +11328,7 @@
             "type": "boolean"
           },
           "target": {
-            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection",
+            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
             "oneOf": [
               {
                 "additionalProperties": false,
@@ -11271,6 +11379,18 @@
                 },
                 "required": [
                   "selection"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "all": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "all"
                 ],
                 "type": "object"
               }
@@ -11394,7 +11514,7 @@
       "summary": "Plan: rotate a target about a centre, degrees counter-clockwise; copy keeps the original.",
       "surface": "all",
       "text": "api.cmd.rotate_elements",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": true,
@@ -11423,7 +11543,7 @@
             "type": "boolean"
           },
           "target": {
-            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection",
+            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
             "oneOf": [
               {
                 "additionalProperties": false,
@@ -11474,6 +11594,18 @@
                 },
                 "required": [
                   "selection"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "all": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "all"
                 ],
                 "type": "object"
               }
@@ -11597,7 +11729,7 @@
       "summary": "Plan: mirror a target about the axis through two points; copy keeps the original.",
       "surface": "all",
       "text": "api.cmd.mirror_elements",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": true,
@@ -11622,7 +11754,7 @@
             "type": "number"
           },
           "target": {
-            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection",
+            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
             "oneOf": [
               {
                 "additionalProperties": false,
@@ -11673,6 +11805,18 @@
                 },
                 "required": [
                   "selection"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "all": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "all"
                 ],
                 "type": "object"
               }
@@ -11796,7 +11940,7 @@
       "summary": "Plan: scale a target's plan geometry about a base point by a factor; copy keeps the original.",
       "surface": "all",
       "text": "api.cmd.scale_elements",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,
@@ -11842,7 +11986,7 @@
             "type": "array"
           },
           "target": {
-            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection",
+            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
             "oneOf": [
               {
                 "additionalProperties": false,
@@ -11893,6 +12037,18 @@
                 },
                 "required": [
                   "selection"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "all": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "all"
                 ],
                 "type": "object"
               }
@@ -12016,7 +12172,7 @@
       "summary": "Plan: a linear or radial array of a target; count includes the original. `created` lists the copies.",
       "surface": "all",
       "text": "api.cmd.array_elements",
-      "version": 2
+      "version": 3
     },
     {
       "destructive": false,
@@ -12037,7 +12193,7 @@
             "type": "string"
           },
           "target": {
-            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection",
+            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
             "oneOf": [
               {
                 "additionalProperties": false,
@@ -12088,6 +12244,18 @@
                 },
                 "required": [
                   "selection"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "all": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "all"
                 ],
                 "type": "object"
               }
@@ -12211,7 +12379,7 @@
       "summary": "Plan: a parallel copy of one wall or line element (beam, brace, mep, railing, strip_footing, curtain, room_sep, grid, ref_plane, ramp) at a distance in metres to the left or right of its axis.",
       "surface": "all",
       "text": "api.cmd.offset_wall",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": true,
@@ -12234,7 +12402,7 @@
             "type": "integer"
           },
           "target": {
-            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection",
+            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
             "oneOf": [
               {
                 "additionalProperties": false,
@@ -12285,6 +12453,18 @@
                 },
                 "required": [
                   "selection"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "all": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "all"
                 ],
                 "type": "object"
               }
@@ -12406,7 +12586,7 @@
       "summary": "Plan: split one wall or line element (the kinds of offset_wall) in two at the point of its axis nearest to a point, or divide it into equal parts.",
       "surface": "all",
       "text": "api.cmd.split_wall",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": true,
@@ -12876,7 +13056,7 @@
             "type": "boolean"
           },
           "target": {
-            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection",
+            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
             "oneOf": [
               {
                 "additionalProperties": false,
@@ -12927,6 +13107,18 @@
                 },
                 "required": [
                   "selection"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "all": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "all"
                 ],
                 "type": "object"
               }
@@ -13049,7 +13241,7 @@
       "summary": "Plan: pin or unpin a target; any element kind the model can pin, a level too (refs level:3, ids from list_levels: a pinned level keeps its elevation and cannot be deleted). Elements already in that state are left out; all of them: no_effect.",
       "surface": "all",
       "text": "api.cmd.pin_elements",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": true,
@@ -13066,7 +13258,7 @@
             "type": "string"
           },
           "target": {
-            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection",
+            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
             "oneOf": [
               {
                 "additionalProperties": false,
@@ -13117,6 +13309,18 @@
                 },
                 "required": [
                   "selection"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "all": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "all"
                 ],
                 "type": "object"
               }
@@ -13239,7 +13443,7 @@
       "summary": "Plan: flip the hinge side or the facing of doors and windows in the target.",
       "surface": "all",
       "text": "api.cmd.flip_openings",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": true,
@@ -13257,7 +13461,7 @@
             "type": "string"
           },
           "target": {
-            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection",
+            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
             "oneOf": [
               {
                 "additionalProperties": false,
@@ -13308,6 +13512,18 @@
                 },
                 "required": [
                   "selection"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "all": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "all"
                 ],
                 "type": "object"
               }
@@ -13430,7 +13646,7 @@
       "summary": "Plan: join, unjoin or switch the geometry joins among two or more elements of the target. Nothing to change: no_effect.",
       "surface": "all",
       "text": "api.cmd.join_elements",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,
@@ -16485,7 +16701,7 @@
             "type": "string"
           },
           "target": {
-            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection",
+            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
             "oneOf": [
               {
                 "additionalProperties": false,
@@ -16536,6 +16752,18 @@
                 },
                 "required": [
                   "selection"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "all": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "all"
                 ],
                 "type": "object"
               }
@@ -16657,7 +16885,7 @@
       "summary": "Plan: the target's component instances, masses, solids and imported meshes become one component family, and the target becomes one instance of it at the same place, as Make family on the ribbon does. Walls, floors and other system elements are refused: use a group for them. The family takes the shared category of the instances, else generic, and a free name unless name is given. Edit the family later with family_read and load_family: every instance updates.",
       "surface": "all",
       "text": "api.cmd.make_family",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,
