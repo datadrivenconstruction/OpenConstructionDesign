@@ -150,7 +150,7 @@ pub(crate) fn geometry(db: &Connection, s: &RoofSpec) -> Result<Roof, Error> {
             r.get(0)
         })
         .map_err(|_| Error::Invalid(format!("roof: no level {}", s.level)))?;
-    let g = |e| Error::Geom(format!("roof: {e:?}"));
+    let g = |e| Error::Geom(format!("roof: {e}"));
     match &s.kind {
         RoofKind::Footprint {
             ring,

@@ -248,7 +248,7 @@ const NO_EFFECT: &[&str] = &["nothing is selected", "nothing to "];
 const INVALID: &[&str] = &[
     "must", "expected", "bad ", "unknown ", "needs ", "is empty", "give ", "is unknown",
     "is needed", "is not a ", ": only ", "cannot be ", "cannot assign", "cannot vary",
-    "zero length",
+    "zero length", "geometry: ",
 ];
 /// Read last, so a sentence that also names its fix (`has no wall type; give type`) stays invalid.
 const ABSENT: &[&str] = &["has no ", "no longer"];

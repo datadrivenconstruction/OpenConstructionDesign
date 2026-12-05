@@ -275,6 +275,9 @@ fn norms_check(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let (p, country) = with_country(c, a, p)?;
     let scope = scope_of(c, &a["scope"])?;
     let stored = c.ed.model.norm_locale().map_err(|e| e.to_string())?;
+    if let Some(t) = a["typology"].as_str() {
+        known_typology(&p, t)?;
+    }
     let typology = a["typology"]
         .as_str()
         .map(String::from)
@@ -322,6 +325,29 @@ fn norms_check(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
         &json!("Findings with hard=false come from numbers not verified against the source: advice only. No findings is not proof of compliance. A `fix` holds update_elements arguments for the finding's refs: draft it, the person applies."),
     );
     Ok(o.finish().into())
+}
+
+/// Typologies the schema names; a pack may add its own in rules and programmes.
+const TYPOLOGIES: [&str; 5] = ["apartment", "apartment_section", "house", "office", "school"];
+
+/// An unknown typology skips every typology rule and reads as "no findings": it is refused with
+/// the ones the pack knows.
+fn known_typology(p: &NormPack, t: &str) -> Result<(), String> {
+    let mut all: Vec<&str> = TYPOLOGIES.to_vec();
+    all.extend(p.rules.iter().flat_map(|r| r.applies.typology.iter().map(String::as_str)));
+    all.extend(p.programmes.iter().map(|g| g.typology.as_str()));
+    all.sort_unstable();
+    all.dedup();
+    if all.contains(&t) || presets::find(t).is_some() {
+        return Ok(());
+    }
+    let near = ddc_ai::schema::closest_name(t, &all).map(|n| format!("did you mean {n}? ")).unwrap_or_default();
+    Err(format!(
+        "unknown typology {}: {near}pack {} knows {}; leave typology out to use the project's",
+        super::fmt::clip(t, 40),
+        p.id,
+        all.join(", ")
+    ))
 }
 
 /// A pack programme by typology, or by the name or alias of a built-in preset, which is built

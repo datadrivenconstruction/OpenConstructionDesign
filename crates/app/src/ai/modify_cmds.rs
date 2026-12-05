@@ -205,7 +205,43 @@ pub fn set_value_source(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, St
 
 pub fn delete_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let id = level_arg(c, a, "level")?;
-    add_op(c, a, cx, PlanOp::Tool(ToolAct::DeleteLevel { id }))
+    let name = levels(&c.ed.model).ok().and_then(|l| l.into_iter().find(|l| l.0 == id)).map_or_else(|| id.to_string(), |l| l.1);
+    let held: Vec<String> =
+        c.ed.model.level_contents(id).unwrap_or_default().into_iter().map(|(t, i)| format!("{}:{i}", cat_of_table(t))).collect();
+    if !held.is_empty() {
+        return Err(held_refusal(&name, &held));
+    }
+    add_op(c, a, cx, PlanOp::Tool(ToolAct::DeleteLevel { id })).map_err(|e| still_held(&name, &e).unwrap_or(e))
+}
+
+/// Most references a refused level deletion lists.
+const HELD_SHOWN: usize = 12;
+
+/// The model's "level 3 is still referenced by wall 1, slab 2" as a refusal that names the
+/// elements as references and the way out.
+fn still_held(level: &str, e: &str) -> Option<String> {
+    let (_, by) = e.split_once(" is still referenced by ")?;
+    let refs: Vec<String> = by
+        .split(", ")
+        .filter_map(|r| r.trim().split_once(' '))
+        .map(|(t, i)| format!("{}:{i}", cat_of_table(t)))
+        .collect();
+    Some(held_refusal(level, &refs))
+}
+
+fn held_refusal(level: &str, refs: &[String]) -> String {
+    let more = refs.len().saturating_sub(HELD_SHOWN);
+    let shown = refs.iter().take(HELD_SHOWN).cloned().collect::<Vec<_>>().join(", ");
+    let more = if more > 0 { format!(" and {more} more") } else { String::new() };
+    CmdError::wire(
+        ErrorCode::InvalidArgs,
+        format!(
+            "level {} still holds {} element(s): {shown}{more}. Move them to another level (update_elements with set level) or delete them (delete_elements with target filter level=\"{}\") first, then delete the level",
+            super::fmt::text(level),
+            refs.len(),
+            super::fmt::text(level)
+        ),
+    )
 }
 
 /// The height of `level`'s storey: up to the next level above it, else the editor's storey
@@ -371,6 +407,13 @@ pub fn set_material(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
     add_op(c, a, cx, PlanOp::Tool(ToolAct::SetMaterial { name, look, color, texture, surface }))
 }
 
+/// Largest shift of a move or copy: beyond it coordinates lose the precision of a wall end.
+const MAX_SHIFT_M: f64 = 100_000.0;
+
+fn too_far(by: (f64, f64, f64)) -> bool {
+    [by.0, by.1, by.2].iter().any(|d| !(d.abs() <= MAX_SHIFT_M))
+}
+
 pub fn move_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let by = match numbers(&a["by"]).as_deref() {
         Some([x, y]) => (*x, *y, 0.0),
@@ -379,6 +422,9 @@ pub fn move_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
     };
     if by.0.hypot(by.1).hypot(by.2) < 1e-9 {
         return Err(bad("by", "a move by zero changes nothing"));
+    }
+    if too_far(by) {
+        return Err(bad("by", &format!("each part is at most {MAX_SHIFT_M} m (metres, not millimetres)")));
     }
     add(c, a, cx, ModifyAct::Move { by })
 }
@@ -400,6 +446,9 @@ pub fn copy_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
         };
         if p.0.hypot(p.1).hypot(p.2) < 1e-9 {
             return Err(bad(&format!("offsets[{i}]"), "a copy in place would overlap"));
+        }
+        if too_far(p) {
+            return Err(bad(&format!("offsets[{i}]"), &format!("each part is at most {MAX_SHIFT_M} m (metres, not millimetres)")));
         }
         by.push(p);
     }
