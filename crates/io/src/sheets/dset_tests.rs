@@ -1058,3 +1058,24 @@ fn a_reapplied_set_changes_no_content() {
     let _ = std::fs::remove_file(&base);
     assert!(again && !edited, "{again} {edited}");
 }
+
+/// `ddc` prints JSON for scripts: the drawing-set code writes nothing to the terminal itself.
+#[test]
+fn drawing_set_code_prints_no_debug_lines() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/sheets");
+    let mut hits = vec![];
+    for e in std::fs::read_dir(&dir).unwrap() {
+        let p = e.unwrap().path();
+        let name = p.file_name().unwrap().to_string_lossy().into_owned();
+        if !name.ends_with(".rs") || name.contains("tests") {
+            continue;
+        }
+        let src = std::fs::read_to_string(&p).unwrap();
+        for (i, l) in src.lines().enumerate() {
+            if ["eprintln!(", "println!(", "dbg!("].iter().any(|m| l.contains(m)) {
+                hits.push(format!("{name}:{}: {}", i + 1, l.trim()));
+            }
+        }
+    }
+    assert!(hits.is_empty(), "debug output in the drawing-set code:\n{}", hits.join("\n"));
+}

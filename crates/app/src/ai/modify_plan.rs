@@ -294,11 +294,99 @@ fn made_line(table: &'static str, ids: Vec<i64>) -> Made {
     ids.into_iter().map(|i| (table, i)).collect()
 }
 
+/// Plan middle of a stair: the middle of the extent of its flights and landings.
+fn stair_middle(m: &Model, id: i64) -> Result<Option<P2>, Error> {
+    let (mut lo, mut hi) = ((f64::MAX, f64::MAX), (f64::MIN, f64::MIN));
+    for p in m.stair_meshes(id)?.iter().flat_map(|x| x.positions.iter()) {
+        lo = (lo.0.min(p.x), lo.1.min(p.y));
+        hi = (hi.0.max(p.x), hi.1.max(p.y));
+    }
+    Ok((lo.0 <= hi.0).then(|| ((lo.0 + hi.0) / 2.0, (lo.1 + hi.1) / 2.0)))
+}
+
+fn ring_holds(ring: &[P2], p: P2) -> bool {
+    let r: Vec<ddc_geom::V2> = ring.iter().map(|q| ddc_geom::v2(q.0, q.1)).collect();
+    ddc_geom::poly::contains(&[r], ddc_geom::v2(p.0, p.1))
+}
+
+/// The hole of a floor of the stair's top level that the stair rises through: (slab, hole index
+/// among the slab's holes).
+pub fn stair_holes(m: &Model, stair: i64) -> Result<Vec<(i64, usize)>, Error> {
+    let Some(mid) = stair_middle(m, stair)? else { return Ok(vec![]) };
+    let top: Option<i64> = m.sql().query_row("SELECT top_level FROM stair WHERE id=?1", [stair], |r| r.get(0))?;
+    let Some(top) = top else { return Ok(vec![]) };
+    let slabs: Vec<i64> = {
+        let mut st = m.sql().prepare("SELECT id FROM slab WHERE level=?1 ORDER BY id")?;
+        let v = st.query_map([top], |r| r.get(0))?.collect::<Result<_, _>>()?;
+        v
+    };
+    let mut out = vec![];
+    for s in slabs {
+        for (j, h) in m.slab_rings(s)?.iter().skip(1).enumerate() {
+            if ring_holds(h, mid) {
+                out.push((s, j));
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// What a moved stair takes along: the railings on it and the shafts round it (a shaft of its
+/// level whose outline holds the stair's middle). The floor hole above moves in `act`.
+pub fn stair_followers(m: &Model, stair: i64) -> Result<Vec<Target>, Error> {
+    let mut out: Vec<Target> = {
+        let mut st = m.sql().prepare("SELECT id FROM railing WHERE stair=?1 ORDER BY id")?;
+        let v: Vec<i64> = st.query_map([stair], |r| r.get(0))?.collect::<Result<_, _>>()?;
+        v.into_iter().map(Target::Railing).collect()
+    };
+    let Some(mid) = stair_middle(m, stair)? else { return Ok(out) };
+    let level: i64 = m.sql().query_row("SELECT level FROM stair WHERE id=?1", [stair], |r| r.get(0))?;
+    let shafts: Vec<i64> = {
+        let mut st = m.sql().prepare("SELECT id FROM shaft WHERE level=?1 ORDER BY id")?;
+        let v = st.query_map([level], |r| r.get(0))?.collect::<Result<_, _>>()?;
+        v
+    };
+    for s in shafts {
+        if ring_holds(&m.shaft_ring(s)?, mid) {
+            out.push(Target::Shaft(s));
+        }
+    }
+    Ok(out)
+}
+
+/// The floor holes the moved stairs of `ts` rise through follow them by `by`; read before the move.
+fn move_holes(m: &mut Model, holes: &[(i64, usize)], by: P2) -> Result<(), Error> {
+    let mut by_slab: std::collections::BTreeMap<i64, Vec<usize>> = std::collections::BTreeMap::new();
+    for &(s, j) in holes {
+        by_slab.entry(s).or_default().push(j);
+    }
+    for (s, js) in by_slab {
+        let rings = m.slab_rings(s)?;
+        let Some((outer, holes)) = rings.split_first() else { continue };
+        let moved: Vec<Vec<P2>> = holes
+            .iter()
+            .enumerate()
+            .map(|(j, h)| if js.contains(&j) { h.iter().map(|p| (p.0 + by.0, p.1 + by.1)).collect() } else { h.clone() })
+            .collect();
+        m.set_slab_boundary(s, outer, &moved)?;
+    }
+    Ok(())
+}
+
 fn act(m: &mut Model, ts: &[Target], rows: &[(&'static str, i64)], a: &ModifyAct) -> Result<Made, Error> {
     Ok(tables(match a {
         ModifyAct::Move { by: (x, y, z) } => {
             if x.abs() > 1e-12 || y.abs() > 1e-12 {
+                let mut holes = vec![];
+                for t in ts {
+                    if let Target::Stair(s) = t {
+                        holes.extend(stair_holes(m, *s)?);
+                    }
+                }
+                holes.sort_unstable();
+                holes.dedup();
                 m.move_elements(ts, (*x, *y))?;
+                move_holes(m, &holes, (*x, *y))?;
             }
             if z.abs() > 1e-12 {
                 m.lift_elements(ts, *z)?;
@@ -738,6 +826,24 @@ pub fn compile(
     }
     if let (true, Some(k)) = (rows.is_empty(), left_out.first()) {
         return Err(PlanError(format!("{} cannot be changed by {}", k.text(), a.ui_command())));
+    }
+    // a moved stair takes its railings, its shaft and the floor hole above along
+    if matches!(a, ModifyAct::Move { by } if by.0.hypot(by.1) > 1e-12) {
+        let stairs: Vec<i64> = targets.iter().filter_map(|t| if let Target::Stair(s) = t { Some(*s) } else { None }).collect();
+        for s in stairs {
+            for f in stair_followers(&cx.ed.model, s)? {
+                if !targets.contains(&f) {
+                    if let Some((_, table, id)) = key_of(f) {
+                        rows.push((table, id));
+                        cx.declared.insert((table.to_string(), id));
+                    }
+                    targets.push(f);
+                }
+            }
+            for (slab, _) in stair_holes(&cx.ed.model, s)? {
+                cx.declared.insert(("slab".to_string(), slab));
+            }
+        }
     }
     for k in &left_out {
         let why = format!("it follows its host: {} is not for it", a.ui_command());

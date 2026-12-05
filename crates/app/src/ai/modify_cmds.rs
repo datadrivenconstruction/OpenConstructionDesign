@@ -380,7 +380,49 @@ pub fn move_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
     if by.0.hypot(by.1).hypot(by.2) < 1e-9 {
         return Err(bad("by", "a move by zero changes nothing"));
     }
-    add(c, a, cx, ModifyAct::Move { by })
+    let carried = carried_by_stairs(c, a, by);
+    let mut done = add(c, a, cx, ModifyAct::Move { by })?;
+    if !carried.is_empty() {
+        done.reply.text = with_json(&done.reply.text, "carried", &J::from(carried));
+    }
+    Ok(done)
+}
+
+/// What the stairs of a move take along (railings, shafts, the floor hole above), named for the
+/// reply; the plan compiles the same list.
+fn carried_by_stairs(c: &mut Core, a: &J, by: (f64, f64, f64)) -> Vec<String> {
+    if by.0.hypot(by.1) < 1e-12 {
+        return vec![];
+    }
+    let Ok(target) = target_of(c, &a["target"]) else { return vec![] };
+    let Ok(keys) = c.resolve_target(&target) else { return vec![] };
+    let mut out = vec![];
+    for k in keys.iter().filter(|k| k.table() == "stair") {
+        let m = &c.ed.model;
+        for f in super::modify_plan::stair_followers(m, k.id).unwrap_or_default() {
+            if let Some((cat, _, id)) = super::modify_plan::key_of(f) {
+                let r = format!("{cat}:{id}");
+                if !keys.iter().any(|x| x.text() == r) && !out.contains(&r) {
+                    out.push(r);
+                }
+            }
+        }
+        for (slab, _) in super::modify_plan::stair_holes(m, k.id).unwrap_or_default() {
+            let r = format!("floor:{slab} (the hole the stair rises through)");
+            if !out.contains(&r) {
+                out.push(r);
+            }
+        }
+    }
+    out
+}
+
+/// The JSON answer `text` with one more field of any JSON value at its end.
+fn with_json(text: &str, key: &str, value: &J) -> String {
+    match text.trim_end().strip_suffix('}') {
+        Some(head) => format!("{head},\"{key}\":{value}}}"),
+        None => text.to_string(),
+    }
 }
 
 pub fn copy_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {

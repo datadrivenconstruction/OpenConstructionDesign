@@ -265,3 +265,21 @@ fn service_words_in_every_language_reach_the_services() {
     let (s, p) = build(&json!({"typology": "hospital_wing", "floors": 4, "features": ["3 OP-Säle"]})).unwrap();
     assert_eq!(check(&s, &p).report["features"]["not_built"][0]["feature"], "operating_rooms:3");
 }
+
+/// A balcony is met by the balconies the facade placed, not by the design setting: one storey has
+/// no upper storey to hang them on, so the setting alone builds none.
+#[test]
+fn a_balcony_is_met_only_where_one_was_placed() {
+    let features = |c: &J, k: &str| -> Vec<String> {
+        c["features"][k].as_array().unwrap().iter().map(|x| x.as_str().map_or(x["feature"].to_string(), str::to_string)).collect()
+    };
+    let (s, p) = build(&json!({"typology": "house", "floors": 1, "design": {"balconies": "balcony"}, "features": ["balcony"]})).unwrap();
+    let c = check(&s, &p);
+    assert_eq!(c.report["balconies"]["count"], 0, "{}", c.report);
+    assert!(!features(&c.report, "met").contains(&"balcony".to_string()), "{}", c.report);
+    assert_eq!(c.repair, Some(json!({"floors": 2})), "{}", c.report);
+    let (s, p) = build(&json!({"typology": "apartment_section", "floors": 3, "design": {"balconies": "balcony"}, "features": ["balcony"]})).unwrap();
+    let c = check(&s, &p);
+    assert!(c.report["balconies"]["count"].as_u64().unwrap() > 0, "{}", c.report);
+    assert_eq!(features(&c.report, "met"), ["balcony"], "{}", c.report);
+}

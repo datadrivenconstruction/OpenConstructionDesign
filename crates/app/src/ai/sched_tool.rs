@@ -187,14 +187,45 @@ pub fn create_schedule(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, St
     };
     c.send(FromWorker::ScheduleMade(Box::new(made)));
     let mut o = Out::new(c.max_chars);
+    let scope = level_scope(&mut c.ed, cat, en.rows.len());
     o.put("status", &json!("ready"));
     o.put("rows", &json!(rows));
     o.put("of", &json!(en.rows.len()));
+    o.put("scope", &scope);
     o.put("group_by", &json!(preset.group));
     o.put("groups", &json!(heads.len()));
     o.list_capped("group_list", &heads, MAX_HEADS);
     o.list("totals", &sums);
     Ok(o.finish().into())
+}
+
+/// What a schedule card covers: the schedule panel shows one level, the current one. The rows of
+/// every level are counted too, so a reply never passes one level's count off as the model's.
+fn level_scope(ed: &mut crate::editor::Editor, cat: schedule::Cat, here: usize) -> J {
+    let now = ed.level;
+    let name = |ed: &crate::editor::Editor, id: i64| {
+        ed.levels().into_iter().find(|l| l.0 == id).map(|l| fmt::text(&l.1)).unwrap_or_else(|| id.to_string())
+    };
+    let mut seen: std::collections::HashSet<(i64, u32)> = std::collections::HashSet::new();
+    let mut per = serde_json::Map::new();
+    for (id, lname, _) in ed.levels() {
+        ed.level = id;
+        let t = schedule::build_in(ed, cat, false);
+        let fresh = t.rows.iter().filter(|r| seen.insert((r.id, r.sub))).count();
+        if fresh > 0 {
+            per.insert(fmt::text(&lname), json!(fresh));
+        }
+    }
+    ed.level = now;
+    let all = seen.len().max(here);
+    let mut o = json!({"covers": "level", "level": name(ed, now), "in_model": all});
+    if all > here {
+        o["by_level"] = J::Object(per);
+        o["note"] = json!(format!(
+            "this schedule lists the current level only ({here} of {all} in the model), as the schedule panel does; say so, or read every level with schedule (same cat), or switch level and call create_schedule again"
+        ));
+    }
+    o
 }
 
 #[cfg(test)]

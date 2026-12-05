@@ -718,6 +718,67 @@ fn a_hand_edit_is_kept_and_named_when_the_revision_would_change_it() {
     assert_eq!(name, "Server room");
 }
 
+/// The IFC export counts lift landing doors with the doors: a door query names them apart, so
+/// its total plus theirs is the IfcDoor count, not a duplicate.
+#[test]
+fn a_door_count_names_the_lift_landing_doors_the_ifc_counts_too() {
+    let mut ed = editor();
+    let provider = two_turns(
+        tool("generate_project", json!({"spec": {"typology": "office", "floors": 3, "lift": true}})),
+        tool("query_elements", json!({"filter": "door"})),
+    );
+    let mut s = start(&mut ed, cfg(provider.clone()));
+    turn(&mut s, &mut ed, "make it", Mode::Propose);
+    apply_and_check(&mut s, &mut ed);
+    turn(&mut s, &mut ed, "how many doors", Mode::Propose);
+    let results = tool_results(&provider);
+    let (last, err) = results.last().unwrap();
+    assert!(!err, "{last}");
+    let reply = parsed(last);
+    let total = reply["total"].as_u64().unwrap() as usize;
+    let twins = &reply["facets"]["components_of_category"]["door"];
+    let lift = twins["count"].as_u64().unwrap_or(0) as usize;
+    assert!(lift >= 3, "a landing door per storey: {reply}");
+    assert!(twins["families"].to_string().contains("Lift"), "{reply}");
+    assert_eq!(has(&ifc_classes(&ed), "IFCDOOR"), total + lift, "{reply}");
+}
+
+/// A door widened since Apply that the revision would leave as it is: kept, and the reply says so
+/// with the elements a new storey gets without the edit.
+#[test]
+fn a_revision_names_every_element_changed_since_apply() {
+    let mut ed = editor();
+    let provider = two_turns(
+        tool("generate_project", json!({"spec": {"typology": "office", "floors": 2}})),
+        tool("revise_project", json!({"changes": {"floors": 3}})),
+    );
+    let mut s = start(&mut ed, cfg(provider.clone()));
+    turn(&mut s, &mut ed, "make it", Mode::Propose);
+    apply_and_check(&mut s, &mut ed);
+    let (door, along, sill, height): (i64, f64, f64, f64) = ed
+        .model
+        .sql()
+        .query_row("SELECT id, along, sill, height FROM opening WHERE kind='door' ORDER BY id LIMIT 1", [], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
+        })
+        .unwrap();
+    let spec = ddc_model::OpeningSpec { along, width: 0.95, sill, height, kind: "door".into() };
+    ed.model.update_opening(door, &spec).unwrap();
+    ed.reload().unwrap();
+    turn(&mut s, &mut ed, "one storey more", Mode::Propose);
+    let results = tool_results(&provider);
+    let (last, err) = results.last().unwrap();
+    assert!(!err, "{last}");
+    let reply = parsed(last);
+    let kept = &reply["edits_kept"];
+    assert!(kept["elements"].as_array().is_some_and(|v| v.contains(&json!(format!("door:{door}")))), "{reply}");
+    assert_eq!(kept["by_category"]["door"], 1, "{reply}");
+    assert!(kept["note"].as_str().unwrap().contains("defaults"), "{reply}");
+    apply_and_check(&mut s, &mut ed);
+    let w: f64 = ed.model.sql().query_row("SELECT width FROM opening WHERE id=?1", [door], |r| r.get(0)).unwrap();
+    assert!((w - 0.95).abs() < 1e-9, "{w}");
+}
+
 /// A room renamed by hand is offered for pinning; the pin is a geometry lock in the stored
 /// brief, and a revision that changes the programme keeps it instead of refusing.
 #[test]

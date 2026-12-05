@@ -451,6 +451,7 @@ fn query_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     if !q.set.is_empty() {
         return Err("a filter cannot assign values".to_string());
     }
+    plan::check_filter_keys(&c.ed, &q.expr)?;
     let limit = a["limit"].as_u64().map_or(PAGE, |n| (n as usize).min(200));
     let fields = str_list(&a["fields"]);
     let levels = level_lookup(c);
@@ -470,7 +471,10 @@ fn query_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
         *by_type.entry(r.ty.clone()).or_default() += 1;
         *by_cat.entry(r.cat.to_string()).or_default() += 1;
     }
-    let facets = json!({"cat": fmt::facet(by_cat), "level": fmt::facet(by_level), "type": fmt::facet(by_type)});
+    let mut facets = json!({"cat": fmt::facet(by_cat.clone()), "level": fmt::facet(by_level), "type": fmt::facet(by_type)});
+    if let Some(o) = family_twins(&all, &hits, &by_cat) {
+        facets["components_of_category"] = o;
+    }
     let keys: Vec<Key> = hits.iter().map(|r| rows::key_of(r)).collect();
     let total = keys.len();
     c.reads.filter(c.ed.model.sql(), &q.expr, &keys);
@@ -495,6 +499,101 @@ fn query_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
         limit,
     )
     .into())
+}
+
+/// Components outside the hits whose family declares a category the hits have (a lift landing
+/// door to doors): counted apart, so a door total and the IFC door count can be told apart.
+fn family_twins(all: &[Row], hits: &[&Row], by_cat: &HashMap<String, usize>) -> Option<J> {
+    let took: std::collections::HashSet<i64> = hits.iter().filter(|r| r.cat == "comp").map(|r| r.id()).collect();
+    let mut out = serde_json::Map::new();
+    for cat in by_cat.keys().filter(|c| *c != "comp") {
+        let twins: Vec<&Row> = all
+            .iter()
+            .filter(|r| r.cat == "comp" && !took.contains(&r.id()))
+            .filter(|r| r.props.iter().any(|p| p.0 == rows::FAMILY_CATEGORY && p.1 == *cat))
+            .collect();
+        if twins.is_empty() {
+            continue;
+        }
+        let mut families: Vec<String> =
+            twins.iter().map(|r| fmt::text(r.ty.split(':').next().unwrap_or(&r.ty).trim())).collect();
+        families.sort();
+        families.dedup();
+        families.truncate(10);
+        out.insert(
+            cat.clone(),
+            json!({"count": twins.len(), "families": families,
+                "filter": format!("category=comp {}={cat}", rows::FAMILY_CATEGORY),
+                "note": format!("components whose family is a {cat}, such as a lift landing door: not in this count; an IFC export counts those its family exports as Ifc{} with the {cat}s", ifc_word(cat))}),
+        );
+    }
+    (!out.is_empty()).then_some(J::Object(out))
+}
+
+/// Materials named in a cost reply; the rest are counted.
+const COST_MATERIALS: usize = 30;
+
+/// `quantities` grouped by cost: the offline estimate of the export (layer quantity times the
+/// material's rate). A material without a usable rate is listed with its quantities, and a total
+/// with nothing priced is `null` with the reason, never a 0 that reads as free.
+fn cost_estimate(c: &mut Core, wanted: &std::collections::HashSet<(&'static str, i64)>) -> Result<Done, String> {
+    let want: std::collections::HashSet<(String, i64)> = wanted.iter().map(|w| (w.0.to_string(), w.1)).collect();
+    let layers: Vec<ddc_io::takeoff::LayerRow> = ddc_io::takeoff::collect_layers_ro(&c.ed.model)?
+        .into_iter()
+        .filter(|(k, _)| want.contains(k))
+        .map(|x| x.1)
+        .collect();
+    let est = ddc_io::takeoff::estimate(&c.ed.model, &layers)?;
+    let mut unpriced: BTreeMap<&str, (f64, f64, usize)> = BTreeMap::new();
+    for l in layers.iter().filter(|l| est.unpriced.contains(&l.material)) {
+        let u = unpriced.entry(l.material.as_str()).or_default();
+        u.0 += l.area_net_m2;
+        u.1 += l.volume_m3;
+        u.2 += 1;
+    }
+    let missing: Vec<J> = unpriced
+        .iter()
+        .map(|(m, q)| json!({"material": fmt::text(m), "layers": q.2, "area_m2": fmt::num(q.0), "volume_m3": fmt::num(q.1)}))
+        .collect();
+    let mut by: BTreeMap<String, f64> = BTreeMap::new();
+    for l in &est.lines {
+        *by.entry(l.layer.material.clone()).or_default() += l.cost;
+    }
+    let priced: Vec<J> = by.iter().map(|(m, x)| json!({"material": fmt::text(m), "cost": fmt::num(*x)})).collect();
+    let mut o = Out::new(c.max_chars);
+    let status = match (est.lines.is_empty(), est.unpriced.is_empty()) {
+        (_, _) if layers.is_empty() => "nothing_to_price",
+        (true, _) => "no_rates",
+        (false, false) => "partial",
+        (false, true) => "priced",
+    };
+    o.put("status", &json!(status));
+    o.put("total", &if est.lines.is_empty() { J::Null } else { json!(fmt::num(est.total)) });
+    if status != "priced" {
+        let why = match status {
+            "nothing_to_price" => "no element of the target has material layers (walls, floors, roofs, ceilings): there is nothing to price".to_string(),
+            "no_rates" => format!(
+                "no material of the target has a rate, so there is no cost to give: the total is unknown, not 0. {} material(s) need a rate (a price per m2, m3, m, pcs or kg), set in the material's properties or by a linked ERP",
+                est.unpriced.len()
+            ),
+            _ => format!(
+                "the total covers only the priced layers: {} material(s) have no usable rate and count for nothing; say so with the total",
+                est.unpriced.len()
+            ),
+        };
+        o.put("why", &json!(why));
+    }
+    o.put("layers", &json!(layers.len()));
+    o.put("priced_layers", &json!(est.lines.len()));
+    o.list_capped("without_rate", &missing, COST_MATERIALS);
+    o.list_capped("by_material", &priced, COST_MATERIALS);
+    o.put("note", &json!("an offline estimate of layer quantities times material rates, as the estimate export writes it; the ERP stays the source of prices"));
+    Ok(o.finish().into())
+}
+
+fn ifc_word(cat: &str) -> String {
+    let mut c = cat.chars();
+    c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default()
 }
 
 fn page(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
@@ -992,6 +1091,9 @@ fn quantities(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     };
     let wanted: std::collections::HashSet<(&'static str, i64)> =
         keys.iter().map(|k| (k.table(), k.id)).collect();
+    if group_by == "cost" {
+        return cost_estimate(c, &wanted);
+    }
     let mats: Vec<rows::ElemMaterial> = element_materials(&c.ed.model)
         .into_iter()
         .filter(|q| wanted.contains(&(q.table, q.id)))
@@ -1091,7 +1193,9 @@ fn schedule_rows<'a>(
     let filter = match a["filter"].as_str() {
         Some(t) => {
             query::check_tool_numbers(t)?;
-            Some(query::parse(t)?)
+            let q = query::parse(t)?;
+            plan::check_filter_keys(&c.ed, &q.expr)?;
+            Some(q)
         }
         None => None,
     };

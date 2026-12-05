@@ -355,6 +355,25 @@ pub fn next_pid(m: &Model, drafted: &[String]) -> Result<String, PlanError> {
     Ok(format!("P{}", top + 1))
 }
 
+/// Elements of a stored project changed by hand (or by a tool) since its last Apply, as query
+/// keys (`door:12`): a revision keeps each of them as it is.
+pub fn hand_changed(m: &Model, pid: &str) -> Result<Vec<String>, PlanError> {
+    let mut out = vec![];
+    for r in load(m, pid)?.recs.values().filter(|r| r.row != 0) {
+        if row_hash(m, &r.table, r.id)?.is_some_and(|now| now != r.row) {
+            let cat = match r.table.as_str() {
+                "opening" => m
+                    .sql()
+                    .query_row("SELECT kind FROM opening WHERE id=?1", [r.id], |x| x.get::<_, String>(0))
+                    .unwrap_or_else(|_| "opening".to_string()),
+                t => super::modify_plan::cat_of_table(t).to_string(),
+            };
+            out.push(format!("{cat}:{}", r.id));
+        }
+    }
+    Ok(out)
+}
+
 fn load(m: &Model, pid: &str) -> Result<Stored, PlanError> {
     let mut s = Stored::default();
     for (key, value) in props(m, &format!("{pid}|%"))? {
