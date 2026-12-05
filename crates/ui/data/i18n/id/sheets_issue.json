@@ -122,5 +122,16 @@
  "sheets.std.iso.approver": "Disetujui oleh",
  "sheets.std.gost.chief": "Kepala insinyur",
  "sheets.std.gost.doc_no": "No. dok.",
- "sheets.std.iso.document_type": "Jenis dokumen"
+ "sheets.std.iso.document_type": "Jenis dokumen",
+ "sheets.std.iso.checker": "Diperiksa oleh",
+ "sheets.std.iso.project": "Proyek",
+ "sheets.std.iso.project_no": "No. proyek",
+ "sheets.std.iso.stage": "Tahap",
+ "sheets.paper.door_schedule": "Daftar pintu",
+ "sheets.paper.window_schedule": "Daftar jendela",
+ "sheets.paper.col_mark": "Tanda",
+ "sheets.paper.col_level": "Lantai",
+ "sheets.paper.col_width": "Lebar, mm",
+ "sheets.paper.col_height": "Tinggi, mm",
+ "sheets.paper.col_sill": "Ambang, mm"
 }

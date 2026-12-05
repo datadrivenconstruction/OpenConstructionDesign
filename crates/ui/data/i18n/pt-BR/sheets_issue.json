@@ -92,5 +92,16 @@
  "sheets.print.err_locked": "o arquivo está aberto noutro programa: feche-o e imprima de novo",
  "sheets.print.err_denied": "sem permissão para escrever aqui",
  "sheets.print.err_full": "espaço em disco insuficiente",
- "sheets.print.err_missing": "a pasta não existe"
+ "sheets.print.err_missing": "a pasta não existe",
+ "sheets.std.iso.checker": "Verificado por",
+ "sheets.std.iso.project": "Projeto",
+ "sheets.std.iso.project_no": "Nº do projeto",
+ "sheets.std.iso.stage": "Etapa",
+ "sheets.paper.door_schedule": "Quadro de portas",
+ "sheets.paper.window_schedule": "Quadro de janelas",
+ "sheets.paper.col_mark": "Marca",
+ "sheets.paper.col_level": "Nível",
+ "sheets.paper.col_width": "Largura, mm",
+ "sheets.paper.col_height": "Altura, mm",
+ "sheets.paper.col_sill": "Peitoril, mm"
 }

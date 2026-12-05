@@ -122,5 +122,16 @@
  "sheets.std.iso.approver": "อนุมัติโดย",
  "sheets.std.gost.chief": "วิศวกรหลัก",
  "sheets.std.gost.doc_no": "เลขที่เอกสาร",
- "sheets.std.iso.document_type": "ประเภทเอกสาร"
+ "sheets.std.iso.document_type": "ประเภทเอกสาร",
+ "sheets.std.iso.checker": "ผู้ตรวจ",
+ "sheets.std.iso.project": "โครงการ",
+ "sheets.std.iso.project_no": "เลขที่โครงการ",
+ "sheets.std.iso.stage": "ขั้นตอน",
+ "sheets.paper.door_schedule": "ตารางประตู",
+ "sheets.paper.window_schedule": "ตารางหน้าต่าง",
+ "sheets.paper.col_mark": "รหัส",
+ "sheets.paper.col_level": "ระดับ",
+ "sheets.paper.col_width": "กว้าง, mm",
+ "sheets.paper.col_height": "สูง, mm",
+ "sheets.paper.col_sill": "ธรณีหน้าต่าง, mm"
 }

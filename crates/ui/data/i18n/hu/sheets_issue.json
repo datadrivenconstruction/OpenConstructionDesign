@@ -122,5 +122,16 @@
  "sheets.std.iso.approver": "Jóváhagyta",
  "sheets.std.gost.chief": "Fő tervező",
  "sheets.std.gost.doc_no": "Dok. sz.",
- "sheets.std.iso.document_type": "Dokumentumtípus"
+ "sheets.std.iso.document_type": "Dokumentumtípus",
+ "sheets.std.iso.checker": "Ellenőrizte",
+ "sheets.std.iso.project": "Projekt",
+ "sheets.std.iso.project_no": "Projektszám",
+ "sheets.std.iso.stage": "Fázis",
+ "sheets.paper.door_schedule": "Ajtókimutatás",
+ "sheets.paper.window_schedule": "Ablakkimutatás",
+ "sheets.paper.col_mark": "Jel",
+ "sheets.paper.col_level": "Szint",
+ "sheets.paper.col_width": "Szélesség, mm",
+ "sheets.paper.col_height": "Magasság, mm",
+ "sheets.paper.col_sill": "Parapet, mm"
 }

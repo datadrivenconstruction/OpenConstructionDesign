@@ -122,5 +122,16 @@
  "sheets.std.iso.approver": "Odobrio",
  "sheets.std.gost.chief": "Glavni projektant",
  "sheets.std.gost.doc_no": "Br. dok.",
- "sheets.std.iso.document_type": "Vrsta dokumenta"
+ "sheets.std.iso.document_type": "Vrsta dokumenta",
+ "sheets.std.iso.checker": "Provjerio",
+ "sheets.std.iso.project": "Projekt",
+ "sheets.std.iso.project_no": "Br. projekta",
+ "sheets.std.iso.stage": "Faza",
+ "sheets.paper.door_schedule": "Iskaz vrata",
+ "sheets.paper.window_schedule": "Iskaz prozora",
+ "sheets.paper.col_mark": "Oznaka",
+ "sheets.paper.col_level": "Etaža",
+ "sheets.paper.col_width": "Širina, mm",
+ "sheets.paper.col_height": "Visina, mm",
+ "sheets.paper.col_sill": "Parapet, mm"
 }

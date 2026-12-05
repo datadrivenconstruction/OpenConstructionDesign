@@ -111,5 +111,7 @@
  "shv.fld.iso.document_type": "ประเภทเอกสาร",
  "shv.fld.iso.status": "สถานะเอกสาร",
  "shv.fld.iso.revision": "การแก้ไข",
- "shv.fld.iso.issue_date": "วันที่ออกเอกสาร"
+ "shv.fld.iso.issue_date": "วันที่ออกเอกสาร",
+ "shv.fld.iso.project": "โครงการ",
+ "shv.fld.iso.project_no": "หมายเลขโครงการ"
 }

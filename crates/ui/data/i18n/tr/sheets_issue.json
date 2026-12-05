@@ -122,5 +122,16 @@
  "sheets.std.iso.approver": "Onaylayan",
  "sheets.std.gost.chief": "Başmühendis",
  "sheets.std.gost.doc_no": "Belge no",
- "sheets.std.iso.document_type": "Belge türü"
+ "sheets.std.iso.document_type": "Belge türü",
+ "sheets.std.iso.checker": "Kontrol eden",
+ "sheets.std.iso.project": "Proje",
+ "sheets.std.iso.project_no": "Proje no.",
+ "sheets.std.iso.stage": "Aşama",
+ "sheets.paper.door_schedule": "Kapı listesi",
+ "sheets.paper.window_schedule": "Pencere listesi",
+ "sheets.paper.col_mark": "İşaret",
+ "sheets.paper.col_level": "Kat",
+ "sheets.paper.col_width": "Genişlik, mm",
+ "sheets.paper.col_height": "Yükseklik, mm",
+ "sheets.paper.col_sill": "Denizlik, mm"
 }

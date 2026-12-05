@@ -122,5 +122,16 @@
  "sheets.std.iso.approver": "Aprobat de",
  "sheets.std.gost.chief": "Proiectant șef",
  "sheets.std.gost.doc_no": "Nr. doc.",
- "sheets.std.iso.document_type": "Tip document"
+ "sheets.std.iso.document_type": "Tip document",
+ "sheets.std.iso.checker": "Verificat",
+ "sheets.std.iso.project": "Proiect",
+ "sheets.std.iso.project_no": "Nr. proiect",
+ "sheets.std.iso.stage": "Fază",
+ "sheets.paper.door_schedule": "Tabel uși",
+ "sheets.paper.window_schedule": "Tabel ferestre",
+ "sheets.paper.col_mark": "Marcaj",
+ "sheets.paper.col_level": "Nivel",
+ "sheets.paper.col_width": "Lățime, mm",
+ "sheets.paper.col_height": "Înălțime, mm",
+ "sheets.paper.col_sill": "Parapet, mm"
 }

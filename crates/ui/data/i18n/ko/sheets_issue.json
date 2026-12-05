@@ -122,5 +122,16 @@
  "sheets.std.iso.approver": "승인자",
  "sheets.std.gost.chief": "총괄 기술자",
  "sheets.std.gost.doc_no": "문서 번호",
- "sheets.std.iso.document_type": "문서 유형"
+ "sheets.std.iso.document_type": "문서 유형",
+ "sheets.std.iso.checker": "검토자",
+ "sheets.std.iso.project": "프로젝트",
+ "sheets.std.iso.project_no": "프로젝트 번호",
+ "sheets.std.iso.stage": "단계",
+ "sheets.paper.door_schedule": "문 일람표",
+ "sheets.paper.window_schedule": "창호 일람표",
+ "sheets.paper.col_mark": "기호",
+ "sheets.paper.col_level": "레벨",
+ "sheets.paper.col_width": "폭, mm",
+ "sheets.paper.col_height": "높이, mm",
+ "sheets.paper.col_sill": "창대, mm"
 }

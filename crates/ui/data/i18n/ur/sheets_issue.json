@@ -122,5 +122,16 @@
  "sheets.std.iso.approver": "منظور کنندہ",
  "sheets.std.gost.chief": "چیف انجینئر",
  "sheets.std.gost.doc_no": "دستاویز نمبر",
- "sheets.std.iso.document_type": "دستاویز کی قسم"
+ "sheets.std.iso.document_type": "دستاویز کی قسم",
+ "sheets.std.iso.checker": "جانچ کنندہ",
+ "sheets.std.iso.project": "منصوبہ",
+ "sheets.std.iso.project_no": "منصوبہ نمبر",
+ "sheets.std.iso.stage": "مرحلہ",
+ "sheets.paper.door_schedule": "دروازوں کی فہرست",
+ "sheets.paper.window_schedule": "کھڑکیوں کی فہرست",
+ "sheets.paper.col_mark": "نشان",
+ "sheets.paper.col_level": "سطح",
+ "sheets.paper.col_width": "چوڑائی، mm",
+ "sheets.paper.col_height": "اونچائی، mm",
+ "sheets.paper.col_sill": "سل، mm"
 }
