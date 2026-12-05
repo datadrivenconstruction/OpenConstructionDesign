@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 
 use super::{ImportError, PProp, PVal, Rd};
-use crate::ifc::reader::{Entity, StepFile, Value};
+use crate::ifc::reader::{refs_of, Entity, StepFile, Value};
 
 /// Unit factors to SI (m, rad, m2, m3).
 #[derive(Debug, Clone, Copy)]
@@ -199,6 +199,8 @@ pub const CLASS_REFS: &str = "IFC.Classification.";
 /// IFC value type of each single-value property ("Set.Name" -> "IFCLABEL", JSON), so an export
 /// writes the type the file had.
 pub const VALUE_TYPES: &str = "IFC.ValueTypes";
+/// GlobalId of the element's type object (with `IFC.Type`, `IFC.TypeClass`).
+pub const TYPE_GID: &str = "IFC.TypeGlobalId";
 
 /// Properties, and the IFC value type of each single value ("Set.Name" -> type).
 struct Out(Vec<PProp>, std::collections::BTreeMap<String, String>);
@@ -431,6 +433,22 @@ impl Ctx<'_> {
         }
     }
 
+    /// A length quantity of the element (`set`.`name`), in metres.
+    pub fn length_quantity(&self, id: u32, set: &str, name: &str) -> Option<f64> {
+        let f = self.f;
+        for &qs in self.props.get(&id).into_iter().flatten() {
+            if f.type_of(qs) != Some("IFCELEMENTQUANTITY") || f.str_at(qs, 2) != Some(set) {
+                continue;
+            }
+            for q in refs_of(f.args(qs).get(5)) {
+                if f.type_of(q) == Some("IFCQUANTITYLENGTH") && f.str_at(q, 0) == Some(name) {
+                    return f.args(q).get(3).and_then(Value::as_f64).map(|v| v * self.u.length).filter(|v| v.is_finite());
+                }
+            }
+        }
+        None
+    }
+
     /// All data of an element as properties.
     pub fn element(&self, id: u32) -> Vec<PProp> {
         let f = self.f;
@@ -446,6 +464,8 @@ impl Ctx<'_> {
         if let Some(t) = self.typed.get(&id) {
             o.text("IFC.Type", self.name_of(*t, 2).as_deref());
             o.text("IFC.TypeClass", f.type_of(*t));
+            // the exporter writes the type back under this id
+            o.text(TYPE_GID, self.name_of(*t, 0).as_deref());
             if let Some(te) = f.get(*t) {
                 for ps in Rd::refs(te, 5) {
                     self.set(&mut o, ps);
