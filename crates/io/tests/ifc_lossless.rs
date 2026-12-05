@@ -315,7 +315,8 @@ fn site_zone_and_type_objects_are_kept() {
         let l = lost_of(&src, &first, kept);
         assert!(l.is_empty(), "{name}: {}", l.join("\n"));
         // the site and its map conversion as the file gave them
-        assert!(first.contains("'23sFQGRy90RxVbRHD9iSE2',#1,'environment - site'"), "{name}: site name");
+        let site = first.lines().find(|l| l.contains("IFCSITE('23sFQGRy90RxVbRHD9iSE2'")).unwrap_or_default();
+        assert!(site.contains(",'environment - site',"), "{name}: site name in {site}");
         assert!(first.contains("'EPSG:32760','EPSG:32760 - WGS 84 / UTM zone 60S','WGS 84'"), "{name}: datum");
         let mc = first.lines().find(|l| l.contains("IFCMAPCONVERSION(")).unwrap_or_default();
         assert!(mc.trim_end_matches(");").ends_with(",0.001"), "{name}: scale in {mc}");
