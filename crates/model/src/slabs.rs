@@ -515,7 +515,7 @@ impl Model {
             gy: 0.0,
         });
         ddc_geom::slope::slab_mesh(&p, top, &plane, t, Tol::default())
-            .map_err(|e| Error::Geom(format!("slab {id}: {e}")))
+            .map_err(|e| Error::Geom(format!("slab {id}: {e:?}")))
     }
 }
 
@@ -581,7 +581,7 @@ fn slab_meshes(db: &Connection, id: i64, th: &[f64]) -> Result<Vec<ddc_geom::mes
                     .map_err(|e| Error::Geom(format!("slab {id}: {e}")))?;
                 ms.push(
                     ddc_geom::slope::slab_mesh(&p, z, &plane, t, Tol::default())
-                        .map_err(|e| Error::Geom(format!("slab {id}: {e}")))?,
+                        .map_err(|e| Error::Geom(format!("slab {id}: {e:?}")))?,
                 );
             }
             out.push(crate::cuts::concat(ms));
