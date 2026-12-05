@@ -87,5 +87,8 @@
  "api.cmd.power_devices": "Plan circuits feeding devices from a panel",
  "api.cmd.panel_schedule": "Circuits of a distribution panel",
  "api.cmd.merge_copy": "Merge a colleague's copy",
- "api.cmd.set_3d_view": "Zoom the 3D view to fit or turn its section box on or off"
+ "api.cmd.set_3d_view": "Zoom the 3D view to fit or turn its section box on or off",
+ "api.cmd.list_versions": "List kept versions of the project",
+ "api.cmd.compare_versions": "Compare two kept versions",
+ "api.cmd.restore_version": "Ask to restore a kept version"
 }
