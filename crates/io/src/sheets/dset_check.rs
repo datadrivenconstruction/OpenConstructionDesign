@@ -9,7 +9,7 @@ use ddc_model::Model;
 
 use super::dset::{mark_box, text_corners, Region};
 use super::set::{compose_sheet, Ctx, PlacedKind};
-use super::{Mark, SheetError, GRID, HATCH, LEVELS, TAGS};
+use super::{Mark, SheetError, BEYOND, CUT, DIMS, GRID, HATCH, LEVELS, OPEN, PROJ, TAGS};
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct DsetReport {
@@ -33,6 +33,13 @@ pub struct DsetReport {
     pub bubble_hits: usize,
     /// «sheet: text at [x, y]» for the first of them.
     pub bubble_pairs: Vec<String>,
+    /// Dimension line pieces that run through an axis bubble of their view.
+    pub dim_bubble_hits: usize,
+    /// Tag texts (rooms, doors, windows) lying on the linework of their view: walls, cuts,
+    /// openings, stairs and edges in projection.
+    pub tag_line_hits: usize,
+    /// «sheet: text at [x, y]» for the first of them.
+    pub tag_line_pairs: Vec<String>,
     /// Text drawn on the sheets, for the page text check.
     pub texts: Vec<String>,
     /// Level mark texts (+3.300 and the level name) on sections and elevations.
@@ -43,6 +50,41 @@ pub struct DsetReport {
 
 fn hit(a: [f64; 4], b: [f64; 4], shrink: f64) -> bool {
     a[0] + shrink < b[2] && b[0] + shrink < a[2] && a[1] + shrink < b[3] && b[1] + shrink < a[3]
+}
+
+/// Distance from `p` to the segment `a`-`b`.
+fn seg_dist(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> f64 {
+    let d = [b[0] - a[0], b[1] - a[1]];
+    let l2 = d[0] * d[0] + d[1] * d[1];
+    let t = if l2 < 1e-12 { 0.0 } else { (((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1]) / l2).clamp(0.0, 1.0) };
+    (p[0] - a[0] - d[0] * t).hypot(p[1] - a[1] - d[1] * t)
+}
+
+/// The segment `a`-`b` passes through the box [x0, y0, x1, y1] (Liang-Barsky).
+fn seg_in_box(a: [f64; 2], b: [f64; 2], r: [f64; 4]) -> bool {
+    if r[0] >= r[2] || r[1] >= r[3] {
+        return false;
+    }
+    let d = [b[0] - a[0], b[1] - a[1]];
+    let (mut t0, mut t1) = (0.0f64, 1.0f64);
+    for (p, q) in [(-d[0], a[0] - r[0]), (d[0], r[2] - a[0]), (-d[1], a[1] - r[1]), (d[1], r[3] - a[1])] {
+        if p.abs() < 1e-12 {
+            if q < 0.0 {
+                return false;
+            }
+        } else {
+            let t = q / p;
+            if p < 0.0 {
+                t0 = t0.max(t);
+            } else {
+                t1 = t1.min(t);
+            }
+            if t0 > t1 {
+                return false;
+            }
+        }
+    }
+    true
 }
 
 fn quad_box(q: &[[f64; 2]; 4]) -> [f64; 4] {
@@ -156,6 +198,9 @@ pub fn check_set(m: &Model, ids: &[i64], ctx: &Ctx) -> Result<DsetReport, SheetE
         let mut every: Vec<(usize, [[f64; 2]; 4], String)> = vec![];
         let mut bubbles: Vec<(usize, [f64; 4])> = vec![];
         let mut non_axis: Vec<usize> = vec![];
+        let mut tag_texts: Vec<usize> = vec![];
+        let mut dim_segs: Vec<(usize, [f64; 2], [f64; 2])> = vec![];
+        let mut work: Vec<(usize, [f64; 2], [f64; 2])> = vec![];
         for (v, mk) in &comp.drawing.marks {
             if let (Some(v), Mark::Line { pts, closed: true, layer, .. }) = (v, mk) {
                 if *layer == GRID && pts.len() > 8 {
@@ -164,6 +209,20 @@ pub fn check_set(m: &Model, ids: &[i64], ctx: &Ctx) -> Result<DsetReport, SheetE
                         |b, p| [b[0].min(p[0]), b[1].min(p[1]), b[2].max(p[0]), b[3].max(p[1])],
                     );
                     bubbles.push((*v, b));
+                }
+            }
+            if let (Some(v), Mark::Line { pts, closed, layer, .. }) = (v, mk) {
+                let to = if *layer == DIMS {
+                    Some(&mut dim_segs)
+                } else if [CUT, OPEN, PROJ, BEYOND].contains(layer) {
+                    Some(&mut work)
+                } else {
+                    None
+                };
+                if let Some(to) = to {
+                    let n = pts.len();
+                    let k = if *closed && n > 2 { n } else { n.saturating_sub(1) };
+                    to.extend((0..k).map(|i| (*v, pts[i], pts[(i + 1) % n])));
                 }
             }
             match mk {
@@ -186,6 +245,9 @@ pub fn check_set(m: &Model, ids: &[i64], ctx: &Ctx) -> Result<DsetReport, SheetE
                 if let Some(v) = v {
                     if *layer != GRID {
                         non_axis.push(every.len());
+                    }
+                    if *layer == TAGS {
+                        tag_texts.push(every.len());
                     }
                     every.push((*v, q, t.clone()));
                 }
@@ -217,6 +279,27 @@ pub fn check_set(m: &Model, ids: &[i64], ctx: &Ctx) -> Result<DsetReport, SheetE
             }
         }
         let bb: Vec<[f64; 4]> = every.iter().map(|e| quad_box(&e.1)).collect();
+        for (v, a, b) in &dim_segs {
+            let on = bubbles.iter().any(|(w, c)| {
+                let (m, r) = ([(c[0] + c[2]) / 2.0, (c[1] + c[3]) / 2.0], (c[2] - c[0]) / 2.0);
+                w == v && seg_dist(m, *a, *b) < r - 0.05
+            });
+            rep.dim_bubble_hits += on as usize;
+        }
+        for (i, e) in every.iter().enumerate() {
+            if !tag_texts.contains(&i) {
+                continue;
+            }
+            let b = bb[i];
+            let inner = [b[0] + 0.1, b[1] + 0.1, b[2] - 0.1, b[3] - 0.1];
+            if work.iter().any(|(w, p, q)| *w == e.0 && seg_in_box(*p, *q, inner)) {
+                rep.tag_line_hits += 1;
+                if rep.tag_line_pairs.len() < 24 {
+                    let at = e.1[0].map(|x| (x * 10.0).round() / 10.0);
+                    rep.tag_line_pairs.push(format!("{}: {} at {at:?}", s.number, e.2));
+                }
+            }
+        }
         for &i in &non_axis {
             let (v, b) = (every[i].0, quad_box(&every[i].1));
             if bubbles.iter().any(|(w, c)| *w == v && hit(b, *c, 0.05)) {
