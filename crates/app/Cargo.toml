@@ -117,7 +117,7 @@ required-features = ["link"]
 
 [[test]]
 name = "link_erp_answer"
-required-features = ["link-mock"]
+required-features = ["link"]
 
 [[test]]
 name = "web_draft"
