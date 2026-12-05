@@ -252,6 +252,7 @@ fn host_info(cx: &mut Ctx, h: TagHost) -> Result<Option<HostInfo>, Error> {
                     Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?))
                 })
                 .optional()?;
+            let key = crate::keynotes::keynote_code(db, "comp", id)?;
             row.map(|(level, name, x, y, wx, wy)| HostInfo {
                 cat: TagCat::Comp,
                 level,
@@ -260,7 +261,7 @@ fn host_info(cx: &mut Ctx, h: TagHost) -> Result<Option<HostInfo>, Error> {
                 outward: 0.0,
                 along: v2(1.0, 0.0),
                 text: TagText {
-                    mark: crate::keynotes::keynote_code(db, "comp", id)?.unwrap_or(name),
+                    mark: key.unwrap_or(name),
                     ..Default::default()
                 },
             })
