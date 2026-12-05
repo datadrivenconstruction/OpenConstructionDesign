@@ -1540,9 +1540,9 @@ impl Editor {
 
     fn apply_add(&mut self, g: &Gesture) -> Result<Vec<i64>, ddc_model::Error> {
         let ids = match (g.specs.as_slice(), g.bulges.as_slice()) {
-            ([s], [b]) if *b != 0.0 => vec![self.model.add_arc_wall(s, *b)?],
+            ([s], [b]) if *b != 0.0 => vec![self.model.add_arc_wall_bound(s, *b)?],
             _ => {
-                let ids = self.model.add_walls(&g.specs)?;
+                let ids = self.model.add_walls_bound(&g.specs, &[])?;
                 for (id, b) in ids.iter().zip(&g.bulges) {
                     if *b != 0.0 {
                         self.model.set_wall_bulge(*id, *b)?;
