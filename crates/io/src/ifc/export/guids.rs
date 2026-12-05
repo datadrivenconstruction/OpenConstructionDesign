@@ -289,6 +289,11 @@ impl Guids {
             .map(|((k, i), g)| (k.as_str(), *i, g.as_str()))
     }
 
+    /// Takes `g`, the id a type object had in an imported file, when no entity has it yet.
+    pub(super) fn claim(&mut self, g: &str) -> bool {
+        is_global_id(g) && !self.reserved.contains(g) && self.used.insert(g.to_string())
+    }
+
     /// This GlobalId came from an imported file.
     pub(super) fn is_imported(&self, g: &str) -> bool {
         self.reserved.contains(g)
