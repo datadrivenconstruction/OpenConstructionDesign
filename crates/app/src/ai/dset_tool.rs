@@ -47,6 +47,15 @@ fn options_of(a: &J, ui: &str, block: &str) -> Result<(DsetOptions, ddc_ui::Lang
             stamp.insert(k.clone(), v.to_string());
         }
     }
+    let pen_set = match &a["pen_set"] {
+        J::Null => None,
+        v => Some(pen_set_of(v)?),
+    };
+    // a new set without `pens` is the one the sheets take
+    let pens = match a["pens"].as_str() {
+        Some(p) => p.trim().to_string(),
+        None => pen_set.as_ref().map(|p| p.name.trim().to_string()).unwrap_or_default(),
+    };
     Ok((
         DsetOptions {
             plans: on("plans"),
@@ -57,9 +66,38 @@ fn options_of(a: &J, ui: &str, block: &str) -> Result<(DsetOptions, ddc_ui::Lang
             paper: a["paper"].as_str().map(str::to_string),
             standard,
             stamp,
+            pens,
+            pen_set,
         },
         lang,
     ))
+}
+
+/// `pen_set` as the template the editor saves and exports, so both read it the same way.
+fn pen_set_of(v: &J) -> Result<ddc_io::sheets::PenSet, String> {
+    let J::Object(o) = v else {
+        return Err("pen_set: expected an object with name, base and rows".into());
+    };
+    let mut t = o.clone();
+    t.insert("format".into(), json!("ocd.pen_set"));
+    t.insert("version".into(), json!(1));
+    ddc_io::sheets::pen_set_from_json(&J::Object(t)).map_err(|e| format!("pen_set: {}", e.0))
+}
+
+/// Refuses a `pen_set` the save would refuse, every issue in words, before any item is drafted.
+fn check_pen_set(m: &ddc_model::Model, p: &ddc_io::sheets::PenSet) -> Result<(), String> {
+    let others: Vec<String> = ddc_io::sheets::pen_sets(m)
+        .map_err(|e| e.0)?
+        .into_iter()
+        .map(|q| q.name)
+        .filter(|n| n.as_str() != p.name.trim())
+        .collect();
+    let issues = ddc_io::sheets::validate_pen_set(p, &others);
+    if issues.is_empty() {
+        return Ok(());
+    }
+    let words: Vec<String> = issues.iter().map(ToString::to_string).collect();
+    Err(format!("pen_set: {}", words.join("; ")))
 }
 
 /// `options_of` for the project `m`: without `language` the words follow the project's document
@@ -67,7 +105,12 @@ fn options_of(a: &J, ui: &str, block: &str) -> Result<(DsetOptions, ddc_ui::Lang
 pub fn options_for(m: &ddc_model::Model, a: &J, ui: &str) -> Result<(DsetOptions, ddc_ui::Lang), String> {
     let doc = crate::doc_lang::doc_lang_in(m, ddc_ui::Lang::from_code(ui));
     let block = crate::sheet_view::project_standard(m).map_err(|e| e.to_string())?;
-    options_of(a, doc.code(), &block)
+    let (o, lang) = options_of(a, doc.code(), &block)?;
+    if let Some(p) = &o.pen_set {
+        check_pen_set(m, p)?;
+    }
+    ddc_io::sheets::check_pens_name(m, &o.pens, o.pen_set.as_ref()).map_err(|e| e.0)?;
+    Ok((o, lang))
 }
 
 pub fn create_drawing_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
@@ -76,6 +119,7 @@ pub fn create_drawing_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, 
     // doors and windows the set marks by type, counted before its item changes the model
     let marks = crate::sheet_view::marks_to_assign(&c.ed)?;
     let standard = opt.standard.clone();
+    let pens = opt.pens.clone();
     let added = c.add_item(title, why_of(a), PlanOp::DrawingSet(opt, lang), cx.actor)?;
     // the set already is as asked: nothing to draft, which is the answer
     let unchanged = c.take_back_unchanged(added.0)?;
@@ -102,6 +146,9 @@ pub fn create_drawing_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, 
     o.put("stamp", &stamp.0);
     o.put("stamp_empty", &stamp.1);
     o.put("marks_assigned", &json!(marks));
+    if !pens.is_empty() {
+        o.put("pens", &json!(fmt::text(&pens)));
+    }
     if let Some(p) = sheets.first() {
         o.put("paper", &json!(p.2));
     }

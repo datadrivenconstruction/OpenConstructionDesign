@@ -137,3 +137,91 @@ fn a_set_edited_by_hand_is_not_unchanged() {
         apply_and_check(&mut s, &mut ed);
     }
 }
+
+/// An own pen set made by the assistant and one saved in the pen set window, then picked in the
+/// drawing set window, end the same: the same stored set and the same sheets drawing with it.
+#[test]
+fn a_pen_set_by_the_assistant_equals_the_one_made_in_the_window() {
+    use ddc_app::sheet_view::{build_drawing_set, save_pen_set, DsetDialog, PenEditor};
+    use ddc_io::sheets::{pen_set_from_json, pen_sets};
+    use ddc_model::PENS_FIELD;
+    let row = |max: Option<f64>, cut: f64| {
+        let mut r = json!({"cut": cut, "outline": 0.5, "thin": 0.18, "hatch": 0.13, "dim": 0.18,
+            "tag": 3.5, "dim_text": 2.5, "grid_text": 3.5});
+        if let Some(m) = max {
+            r["max"] = json!(m);
+        }
+        r
+    };
+    let rows = json!([row(Some(100.0), 1.4), row(None, 1.0)]);
+    let fresh = || {
+        let mut ed = Editor::new_in_memory().unwrap();
+        build_into(&mut ed.model, 2).unwrap();
+        ed.reload().unwrap();
+        ed
+    };
+    let mut ai = fresh();
+    let set = json!({"name": "Heavy", "base": "iso", "rows": rows});
+    let call = tool("create_drawing_set", json!({"title": "Drawings", "language": "en", "pen_set": set}));
+    let (mut s, p) = run(&mut ai, vec![call]);
+    let results = tool_results(&p);
+    assert!(results.iter().all(|r| !r.1), "{results:?}");
+    let reply: serde_json::Value = serde_json::from_str(&results[0].0).unwrap();
+    assert_eq!(reply["pens"], "Heavy", "{reply}");
+    assert!(pen_sets(&ai.model).unwrap().is_empty(), "nothing before Apply");
+    apply_and_check(&mut s, &mut ai);
+
+    let mut ui = fresh();
+    let mut e = PenEditor::fresh(&ui.model, "iso", false);
+    e.set = pen_set_from_json(&json!({"format": "ocd.pen_set", "version": 1, "name": "Heavy", "base": "iso", "rows": rows}))
+        .unwrap();
+    assert!(e.issues(&ui.model).is_empty());
+    assert_eq!(save_pen_set(&mut ui, &e, false).unwrap(), "Heavy");
+    let mut d = DsetDialog::for_project(&ui.model);
+    d.set_pens("Heavy");
+    build_drawing_set(&mut ui, d.options(), false).unwrap();
+
+    assert_eq!(pen_sets(&ai.model).unwrap(), pen_sets(&ui.model).unwrap());
+    let pens = |ed: &Editor| -> Vec<(String, String)> {
+        let mut v: Vec<_> = ed
+            .model
+            .drawing_set_sheets()
+            .unwrap()
+            .into_iter()
+            .map(|(id, _)| {
+                let s = ed.model.sheet(id).unwrap();
+                (s.number, s.fields.get(PENS_FIELD).cloned().unwrap_or_default())
+            })
+            .collect();
+        v.sort();
+        v
+    };
+    let (a, u) = (pens(&ai), pens(&ui));
+    assert!(!a.is_empty() && a.iter().all(|(_, n)| n == "Heavy"), "{a:?}");
+    assert_eq!(a, u);
+    // the window opens on the set the sheets draw with
+    assert_eq!(DsetDialog::for_project(&ai.model).options().pens, "Heavy");
+}
+
+/// A bad table from the assistant is refused in words before anything is planned.
+#[test]
+fn a_bad_pen_set_from_the_assistant_is_refused_in_words() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    build_into(&mut ed.model, 1).unwrap();
+    ed.reload().unwrap();
+    let bad = json!({"name": "iso", "base": "iso", "rows": [{"max": 100, "cut": 9, "outline": 0.5, "thin": 0.18,
+        "hatch": 0.13, "dim": 0.18, "tag": 3.5, "dim_text": 2.5, "grid_text": 3.5}]});
+    let call = tool("create_drawing_set", json!({"title": "Drawings", "language": "en", "pen_set": bad}));
+    let (s, p) = run(&mut ed, vec![call]);
+    let results = tool_results(&p);
+    assert!(results[0].1, "refused: {results:?}");
+    let e = &results[0].0;
+    for part in ["pen_set:", "'iso' is a built-in profile", "row 1, cut: 9 mm; allowed 0.05..5 mm", "last row, max: 1:100"] {
+        assert!(e.contains(part), "{part} in {e}");
+    }
+    assert!(s.plan().is_none_or(|p| p.items.is_empty()), "no card");
+    let nope = tool("create_drawing_set", json!({"title": "Drawings", "language": "en", "pens": "Nope"}));
+    let (_, p) = run(&mut ed, vec![nope]);
+    let r = tool_results(&p);
+    assert!(r[0].1 && r[0].0.contains("pens: 'Nope' is not a pen set of this project"), "{r:?}");
+}

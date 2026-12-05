@@ -32,6 +32,9 @@ use crate::units::Units;
 mod dset;
 #[cfg(test)]
 mod dset_tests;
+mod pens_ui;
+#[cfg(test)]
+mod pens_ui_tests;
 #[cfg(test)]
 mod doc_lang_tests;
 mod issue;
@@ -45,6 +48,7 @@ mod ux56c_tests;
 pub use dset::{
     build_drawing_set, mark_prefix, marks_to_assign, plan_drawing_set, plan_drawing_set_in, project_standard, DsetDialog,
 };
+pub use pens_ui::{delete as delete_pen_set, import_text as import_pen_set_text, save as save_pen_set, PenEditor};
 use print::print_window;
 pub use print::{print_to, Print, PrintDone, PrintRun};
 use props::props_window;

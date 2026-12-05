@@ -1098,6 +1098,9 @@ fn compile(cx: &mut CompileCx<'_>, op: &PlanOp) -> Result<Vec<ModelStep>, PlanEr
         PlanOp::Project(p) => super::project_plan::compile(cx, p, &mut out)?,
         PlanOp::Plant(p) => super::plant_plan::compile(cx, p, &mut out)?,
         PlanOp::DrawingSet(o, lang) => {
+            if let Some(p) = &o.pen_set {
+                push(cx, &mut out, ModelStep::PenSet(Box::new(p.clone())))?;
+            }
             let lv = ddc_io::sheets::tag_levels(&cx.ed.model).map_err(|e| e.0)?;
             let prefix = crate::sheet_view::mark_prefix(*lang);
             push(cx, &mut out, ModelStep::DrawingTags(lv, prefix))?;
