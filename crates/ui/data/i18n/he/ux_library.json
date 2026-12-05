@@ -1,0 +1,21 @@
+{
+ "ux_library.from_file": "טעינה מקובץ…",
+ "ux_library.from_file_tip": "פתיחת קובץ משפחה (.fam, .ddcf), בדיקתו והוספתו לספרייה שלי",
+ "ux_library.from_file_off": "אין כאן תיקיית ספרייה: קובצי משפחות נטענים ביישום השולחני",
+ "ux_library.file_filter": "קובצי משפחות",
+ "ux_library.file_title": "טעינת קובץ משפחה",
+ "ux_library.preview": "תצוגה מקדימה של {file} — משפחות: {n}",
+ "ux_library.add": "הוספה לספרייה שלי",
+ "ux_library.add_tip": "שומר את המשפחות שנבדקו בתיקיית הספרייה שלך; הפרויקט אינו משתנה",
+ "ux_library.cancel": "ביטול",
+ "ux_library.cancel_tip": "סגירת התצוגה המקדימה; דבר אינו נוסף",
+ "ux_library.added": "נוסף לספרייה שלי ({n}): {names}",
+ "ux_library.stepped_aside": "חלון הספרייה הוסתר כדי שהלחיצה תגיע לתוכנית; פתחו אותו שוב בפקודת הספרייה.",
+ "ux_library.err.read": "לא ניתן לקרוא את {file}: {why}. דבר לא נוסף.",
+ "ux_library.err.too_big": "{file} גדול מ־{mb} MB ולכן אינו קובץ משפחה. דבר לא נוסף.",
+ "ux_library.err.empty": "{file} אינו מכיל משפחה (אין שורה שמתחילה ב־“family”). דבר לא נוסף.",
+ "ux_library.err.bad": "{file} אינו משפחה תקינה: {why}. דבר לא נוסף.",
+ "ux_library.err.exists": "בספרייה שלי כבר יש משפחה בשם {name}. שנו קודם את שמה בקובץ. דבר לא נוסף.",
+ "ux_library.err.write": "לא ניתן לכתוב לתיקיית הספרייה: {why}. דבר לא נוסף.",
+ "ux_library.ai_use_family": "אין משפחה “{want}”; השתמשו ב־{label} מהספרייה (משפחה “{name}”)."
+}
