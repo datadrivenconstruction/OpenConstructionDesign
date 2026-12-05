@@ -159,6 +159,12 @@ impl Ctx {
     fn rel(&mut self, name: &str, kind: &str, id: i64, rest: &[String]) -> u32 {
         self.rooted(name, kind, id, "", rest)
     }
+    /// A rooted entity under a GlobalId taken with `Guids::claim`.
+    fn rooted_as(&mut self, name: &str, guid: &str, label: &str, rest: &[String]) -> u32 {
+        let mut a = vec![format!("'{guid}'"), NONE.into(), text(label), NONE.into()];
+        a.extend_from_slice(rest);
+        self.s.add(name, &a)
+    }
     /// A rooted part of the entity `parent` (see `Guids::get_child`).
     fn child(&mut self, name: &str, kind: &str, id: i64, parent: (&str, i64), label: &str, rest: &[String]) -> u32 {
         let g = self.g.get_child(kind, id, parent, name);
@@ -1231,7 +1237,10 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             };
             let ql = [
                 q(&mut c, "Length", "IFCQUANTITYLENGTH", len_u, length),
+                q(&mut c, "Width", "IFCQUANTITYLENGTH", len_u, total),
                 q(&mut c, "Height", "IFCQUANTITYLENGTH", len_u, w.height),
+                // one face less openings and cuts: the net volume over the thickness
+                q(&mut c, "NetSideArea", "IFCQUANTITYAREA", area_u, if total > 0.0 { net / total } else { 0.0 }),
                 q(&mut c, "NetVolume", "IFCQUANTITYVOLUME", vol_u, net),
                 q(&mut c, "GrossVolume", "IFCQUANTITYVOLUME", vol_u, gross),
             ];

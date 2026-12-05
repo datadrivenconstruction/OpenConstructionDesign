@@ -4,7 +4,8 @@
 //! IfcStairType, IfcRailingType or IfcCurtainWallType per type that has an exported element,
 //! with IfcRelDefinesByType to those elements. Walls and slabs take theirs from `wall_type` and
 //! `slab_type`, the others from `elem_type` (`ddc_model::elem_types`). The type name is the
-//! model's, so the importer reads it back.
+//! model's, so the importer reads it back. Elements whose imported type object had its own
+//! GlobalId (`IFC.TypeGlobalId`) get a type under that id, one per id.
 
 use std::collections::BTreeMap;
 
@@ -62,6 +63,18 @@ const SPECS: [Spec; 6] = [
     },
 ];
 
+/// GlobalId of the type object element `el` had in the file it was imported from.
+fn kept_type(model: &Model, kind: &str, el: i64) -> Option<String> {
+    model
+        .sql()
+        .query_row(
+            "SELECT value FROM prop WHERE kind=?1 AND ref=?2 AND key=?3",
+            rusqlite::params![kind, el, crate::ifc::import::TYPE_GID],
+            |r| r.get::<_, String>(0),
+        )
+        .ok()
+}
+
 pub(super) fn write(c: &mut Ctx, model: &Model) -> Result<(), String> {
     for sp in &SPECS {
         let mut q = model.sql().prepare(sp.sql).map_err(|e| e.to_string())?;
@@ -71,26 +84,41 @@ pub(super) fn write(c: &mut Ctx, model: &Model) -> Result<(), String> {
             .collect::<Result<Vec<_>, _>>()
             .map_err(|e| e.to_string())?;
         // only elements that were exported take part; a type with none is not written
-        let mut by: BTreeMap<i64, (String, Vec<u32>)> = BTreeMap::new();
+        let mut by: BTreeMap<(i64, Option<String>), (String, Vec<u32>)> = BTreeMap::new();
         for (ty, name, el) in rows {
             if let Some(&ent) = c.prod.get(&(sp.kind.to_string(), el)) {
-                let e = by.entry(ty).or_insert_with(|| (name, vec![]));
+                let kept = kept_type(model, sp.kind, el);
+                let e = by.entry((ty, kept)).or_insert_with(|| (name, vec![]));
                 e.1.push(ent);
             }
         }
-        for (ty, (name, members)) in by {
-            // ApplicableOccurrence, HasPropertySets, RepresentationMaps, Tag, ElementType, PredefinedType
-            let obj = c.rooted(
-                sp.class,
-                &format!("{}-type", sp.kind),
-                ty,
-                &name,
-                &[s(NONE), s(NONE), s(NONE), s(NONE), s(NONE), sp.predefined.into()],
-            );
+        // a kept id another entity already has: those elements join the model type's own
+        let mut own: BTreeMap<i64, (String, Vec<u32>)> = BTreeMap::new();
+        let mut kept: Vec<(i64, String, String, Vec<u32>)> = vec![];
+        for ((ty, g), (name, members)) in by {
+            match g.filter(|g| c.g.claim(g)) {
+                Some(g) => kept.push((ty, g, name, members)),
+                None => own.entry(ty).or_insert_with(|| (name, vec![])).1.extend(members),
+            }
+        }
+        // ApplicableOccurrence, HasPropertySets, RepresentationMaps, Tag, ElementType, PredefinedType
+        let rest = [s(NONE), s(NONE), s(NONE), s(NONE), s(NONE), sp.predefined.into()];
+        for (ty, (name, mut members)) in own {
+            members.sort_unstable();
+            let obj = c.rooted(sp.class, &format!("{}-type", sp.kind), ty, &name, &rest);
             c.rel(
                 "IFCRELDEFINESBYTYPE",
                 &format!("{}-type-rel", sp.kind),
                 ty,
+                &[list(&members), r(obj)],
+            );
+        }
+        for (k, (ty, g, name, members)) in kept.into_iter().enumerate() {
+            let obj = c.rooted_as(sp.class, &g, &name, &rest);
+            c.rel(
+                "IFCRELDEFINESBYTYPE",
+                &format!("{}-kept-type-rel", sp.kind),
+                ty * 1_000 + k as i64,
                 &[list(&members), r(obj)],
             );
         }

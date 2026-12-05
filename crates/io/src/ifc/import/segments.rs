@@ -22,6 +22,26 @@ pub(super) fn domain_of(ty: &str, e: &Entity) -> Option<MepDomain> {
     }
 }
 
+/// Network kind of an IFC2X3 IfcFlowSegment: from its type class, else from `words` (names of
+/// its system and itself). None when neither tells.
+pub(super) fn domain_2x3(type_class: &str, words: &str) -> Option<MepDomain> {
+    match type_class {
+        "IFCPIPESEGMENTTYPE" => return Some(MepDomain::Pipe),
+        "IFCDUCTSEGMENTTYPE" => return Some(MepDomain::Duct),
+        "IFCCABLECARRIERSEGMENTTYPE" => return Some(MepDomain::CableTray),
+        _ => {}
+    }
+    let w = words.to_lowercase();
+    let has = |k: &[&str]| k.iter().any(|x| w.contains(x));
+    if has(&["duct", "air", "ventilation"]) {
+        Some(MepDomain::Duct)
+    } else if has(&["pipe", "water", "heating", "sewage", "drain"]) {
+        Some(MepDomain::Pipe)
+    } else {
+        None
+    }
+}
+
 /// System type from the group's PredefinedType and name; the network kind decides when the
 /// file says nothing usable.
 pub(super) fn kind_of(domain: MepDomain, predefined: &str, name: &str) -> SystemKind {
