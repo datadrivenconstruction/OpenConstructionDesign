@@ -210,6 +210,8 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
                 w.cache = None;
             }
             Act::Url(u) => ctx.open_url(egui::OpenUrl::new_tab(u)),
+            // only the HVAC window offers the run
+            Act::RoomLoads => {}
         }
     }
     app.country_values = w;
