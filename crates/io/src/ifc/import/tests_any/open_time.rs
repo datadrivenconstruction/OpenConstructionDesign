@@ -164,18 +164,26 @@ fn report(name: &str, mb: f64, o: &Opened) -> ([f64; 5], f64) {
 }
 
 #[test]
-fn open_time_of_big_files_per_stage() {
+fn open_time_of_big_files_per_stage_within_budget() {
     let t = Instant::now();
     let src = foreign(100_000);
     let gen = t.elapsed().as_secs_f64();
     let o = open("foreign100k", &src);
-    report("foreign100k", src.len() as f64 / 1e6, &o);
+    let (sums, total) = report("foreign100k", src.len() as f64 / 1e6, &o);
     let rows = ["wall", "mesh", "comp"].map(|t| count(&o.model, t));
     assert!(
         rows.iter().sum::<i64>() >= 100_000,
         "walls, meshes, components: {rows:?}"
     );
     drop((src, o));
+    // CI budget: debug build on a shared runner; a release build is about 10x faster
+    let (model_max, total_max) = if cfg!(debug_assertions) { (30.0, 150.0) } else { (8.0, 30.0) };
+    assert!(
+        sums[3] <= model_max,
+        "100k products: model build took {:.1} s, budget {model_max} s",
+        sums[3]
+    );
+    assert!(total <= total_max, "100k products: open took {total:.1} s, budget {total_max} s");
 
     let t = Instant::now();
     let src = round_trip(2_000);
