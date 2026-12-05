@@ -321,3 +321,150 @@ fn malformed_image_is_refused() {
     }
     assert!(export_pdf(&[sh]).is_err());
 }
+
+/// What a viewer copies from the page texts: ActualText when a text has it, else ToUnicode of the
+/// drawn glyphs. Also the glyph ids drawn, to see a missing glyph (0) or a "?" fallback.
+struct Extracted {
+    texts: Vec<String>,
+    by_glyph: Vec<String>,
+    notdef: usize,
+}
+
+fn extract(pdf: &[u8]) -> Extracted {
+    let st = streams(pdf);
+    let utf = |d: &Vec<u8>| String::from_utf8_lossy(d).into_owned();
+    let maps: Vec<std::collections::HashMap<u16, String>> = st
+        .iter()
+        .map(utf)
+        .filter(|s| s.contains("beginbfchar"))
+        .map(|cmap| {
+            let mut m = std::collections::HashMap::new();
+            for l in cmap.lines() {
+                if let Some((a, b)) = l.strip_prefix('<').and_then(|l| l.split_once("> <")) {
+                    m.insert(hex16(a)[0], String::from_utf16(&hex16(b.trim_end_matches('>'))).unwrap());
+                }
+            }
+            m
+        })
+        .collect();
+    let mut out = Extracted { texts: vec![], by_glyph: vec![], notdef: 0 };
+    for content in st.iter().map(utf).filter(|s| s.contains(" Tj")) {
+        let (mut font, mut actual_next) = (0usize, false);
+        let (mut actual, mut cur): (Option<String>, String) = (None, String::new());
+        for tok in content.split(&[' ', '\n'][..]) {
+            if tok == "/ActualText" {
+                actual_next = true;
+            } else if let Some(n) = tok.strip_prefix("/F").and_then(|n| n.parse::<usize>().ok()) {
+                font = n - 1;
+            } else if tok == "BT" {
+                cur.clear();
+            } else if tok == "ET" {
+                out.by_glyph.push(cur.clone());
+                out.texts.push(actual.take().unwrap_or_else(|| cur.clone()));
+            } else if let Some(h) = tok.strip_prefix('<').and_then(|t| t.strip_suffix('>')) {
+                let units = hex16(h);
+                if actual_next {
+                    actual_next = false;
+                    assert_eq!(units[0], 0xFEFF, "ActualText is UTF-16BE with a BOM");
+                    actual = Some(String::from_utf16(&units[1..]).unwrap());
+                } else {
+                    for c in units {
+                        out.notdef += (c == 0) as usize;
+                        cur.push_str(maps[font].get(&c).map_or("\u{fffd}", |s| s.as_str()));
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+fn exported_text(text: &str) -> Extracted {
+    extract(&export_pdf(&[text_sheet(text)]).unwrap())
+}
+
+const AR_OFFICE: &str = "\u{645}\u{643}\u{62A}\u{628} \u{627}\u{644}\u{647}\u{646}\u{62F}\u{633}\u{629}";
+const AR_FLOOR: &str = "\u{627}\u{644}\u{637}\u{627}\u{628}\u{642} \u{627}\u{644}\u{623}\u{648}\u{644} 42";
+
+#[test]
+fn arabic_is_shaped_and_copies_as_its_logical_text() {
+    for text in [AR_OFFICE, AR_FLOOR, "\u{627}\u{644}\u{62C}\u{62F}\u{627}\u{631} A-101 (2.5 m)"] {
+        let e = exported_text(text);
+        assert_eq!(e.notdef, 0, "a letter without a glyph: {text}");
+        assert_eq!(e.texts, [text], "copied text");
+        assert!(!e.by_glyph[0].contains('?'));
+        // what is drawn is the joined forms in visual order, not the logical letters
+        assert_ne!(e.by_glyph[0], text);
+        assert!(e.by_glyph[0].chars().all(|c| c != '\u{fffd}'), "{:?}", e.by_glyph[0]);
+    }
+    // the drawn word is the logical one reversed, so a reader sees it right to left
+    let e = exported_text(AR_OFFICE);
+    let drawn: Vec<char> = e.by_glyph[0].chars().collect();
+    assert_eq!(drawn.first(), AR_OFFICE.chars().last().as_ref());
+}
+
+#[test]
+fn hebrew_comes_out_in_letters() {
+    let text = "\u{5E9}\u{5DC}\u{5D5}\u{5DD} 7";
+    let e = exported_text(text);
+    assert_eq!((e.notdef, e.texts.as_slice()), (0, [text.to_string()].as_slice()));
+}
+
+#[test]
+fn japanese_cyrillic_and_german_come_out_in_letters() {
+    for text in [
+        "\u{5e73}\u{9762}\u{56f3} \u{56f3}\u{9762} \u{3072}\u{3089}\u{304c}\u{306a} \u{30ab}\u{30bf}\u{30ab}\u{30ca} 1F",
+        "\u{41f}\u{43b}\u{430}\u{43d} \u{44d}\u{442}\u{430}\u{436}\u{430} \u{2116}7 Gr\u{fc}\u{df}e",
+        "\u{ab}Se\u{f1}or\u{bb} \u{c4}\u{d6}\u{dc} \u{e7}",
+    ] {
+        let e = exported_text(text);
+        assert_eq!(e.notdef, 0, "a letter without a glyph: {text}");
+        assert_eq!(e.texts, [text]);
+        assert!(!e.texts[0].contains('?') || text.contains('?'));
+    }
+}
+
+#[test]
+fn every_script_in_one_sheet_stays_a_small_subset() {
+    let all = [AR_FLOOR, "\u{5e73}\u{9762}\u{56f3} \u{30ab}", "\u{41f}\u{43b}\u{430}\u{43d}", "Plan", "\u{e1}\u{e2}\u{e43}"];
+    let mut sh = text_sheet(all[0]);
+    for (i, t) in all.iter().enumerate().skip(1) {
+        sh.items.push(Item::Text {
+            pos: [10.0, 20.0 + i as f64 * 8.0],
+            height_mm: 3.5,
+            rotation: 0.0,
+            string: (*t).into(),
+            rgb: [0, 0, 0],
+            layer: 0,
+        });
+    }
+    let pdf = export_pdf(&[sh]).unwrap();
+    let e = extract(&pdf);
+    assert_eq!(e.notdef, 0);
+    assert_eq!(e.texts, all);
+    // glyphs of the used letters only: not the megabytes of the CJK faces
+    assert!(pdf.len() < 400_000, "{}", pdf.len());
+}
+
+#[test]
+fn a_book_page_in_arabic_and_japanese_extracts_back() {
+    let mut book = PdfBook::new(Vec::new()).unwrap();
+    book.add_page(&text_sheet(AR_FLOOR)).unwrap();
+    book.add_page(&text_sheet("\u{5e73}\u{9762}\u{56f3} \u{30ab}\u{30bf}")).unwrap();
+    let e = extract(&book.finish().unwrap());
+    assert_eq!(e.notdef, 0);
+    assert_eq!(e.texts, [AR_FLOOR, "\u{5e73}\u{9762}\u{56f3} \u{30ab}\u{30bf}"]);
+}
+
+#[test]
+#[cfg(not(target_arch = "wasm32"))]
+fn han_letters_take_the_japanese_face_only_with_kana() {
+    use super::embedded::{candidates, is_kana, visit_order};
+    let n = candidates().len();
+    let (zh, ja) = (visit_order(n, false), visit_order(n, true));
+    let at = |o: &[usize], face: usize| o.iter().position(|&i| i == face).unwrap();
+    assert!(at(&zh, 5) < at(&zh, 6), "Chinese face first without kana");
+    assert!(at(&ja, 6) < at(&ja, 5), "Japanese face first with kana");
+    assert!(is_kana('\u{3042}') && is_kana('\u{30AB}') && !is_kana('\u{76F4}'));
+    assert_eq!(exported_text("\u{76f4}\u{3042}").notdef, 0);
+}
