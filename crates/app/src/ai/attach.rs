@@ -73,7 +73,9 @@ pub fn from_bytes(name: &str, bytes: Vec<u8>, id: u32) -> Result<AttachData, Str
         Kind::Image => Some(super::reference::from_bytes(&bytes)?),
         // a drawing page without text says nothing in words: its picture is the content
         Kind::Pdf if ex.pages.first().is_none_or(|p| p.chars().count() < DRAWING_TEXT) => {
-            super::reference::from_bytes(&bytes).ok()
+            // a scanned page shows its picture, which the vector rendering leaves blank
+            let scan = super::plan_read::scan_picture(&bytes);
+            super::reference::from_bytes(scan.as_deref().unwrap_or(&bytes)).ok()
         }
         _ => None,
     };
