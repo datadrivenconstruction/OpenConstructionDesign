@@ -207,6 +207,14 @@ limits! {
         tools: [], doc: "", src: [];
     AUTO_CONTINUES = "auto_continues", 5, Count, G, "turns that go on by themselves after a limit stop, until the person writes again",
         tools: [], doc: "", src: ["app/src/ai/ui/mod.rs::MAX_AUTO_CONTINUES"];
+    ERP_READ_POSITIONS = "erp_read_positions", 2000, Count, G, "estimate positions one ERP answer gives the model; the rest is marked truncated",
+        tools: [], doc: "", src: ["app/src/ai/erp_read.rs::MAX_POSITIONS"];
+    ERP_READ_RULES = "erp_read_rules", 500, Count, G, "rules one ERP answer gives the model",
+        tools: [], doc: "", src: ["app/src/ai/erp_read.rs::MAX_RULES"];
+    ERP_READ_KEYS = "erp_read_keys", 20, Count, G, "element keys kept per ERP position",
+        tools: [], doc: "", src: ["app/src/ai/erp_read.rs::MAX_KEYS"];
+    ERP_READ_TEXT = "erp_read_text", 200, Chars, G, "characters kept of one ERP text field",
+        tools: [], doc: "", src: ["app/src/ai/erp_read.rs::MAX_TEXT"];
     GLOW_BOXES = "glow_boxes", 200, Count, G, "elements an Apply outlines in the view; past it the outline would cost more than it shows",
         tools: [], doc: "", src: ["app/src/ai/applied_glow.rs::MAX_BOXES"];
     EVAL_RUN_CALLS = "eval_run_calls", 120, Count, G, "a scripted eval run of 40 turns stays within one test budget",
