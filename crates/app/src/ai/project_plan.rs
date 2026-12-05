@@ -1585,7 +1585,7 @@ fn head_wants(p: &GProject, slot0: u32, roof_level: i64, deck: f64, wall: &dyn F
             out[2].push(Want {
                 rel: base + HEAD_CUT,
                 table: "shaft",
-                elem: NewElem::Shaft { level: roof_level, top_level: roof_level, top_offset: deck + hd.height / 2.0, ring: hd.ring.clone() },
+                elem: NewElem::Shaft { level: roof_level, top_level: roof_level, base_offset: 0.0, top_offset: deck + hd.height / 2.0, ring: hd.ring.clone() },
                 role: None,
                 wall_rel: None,
             });
