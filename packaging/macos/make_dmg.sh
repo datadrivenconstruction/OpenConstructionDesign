@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: AGPL-3.0-only
 # Unsigned, not notarized .dmg: make_dmg.sh <version> <dir with ddc-app and ddc> <out.dmg>
 set -e
 ver=$1; bin=$2; out=$3

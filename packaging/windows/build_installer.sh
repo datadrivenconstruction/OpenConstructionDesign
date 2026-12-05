@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: AGPL-3.0-only
 # build_installer.sh <version> <dir with ddc-app.exe and ddc.exe> <out dir>  (Git Bash on Windows, Inno Setup 6)
 set -e
 export MSYS2_ARG_CONV_EXCL='*'
