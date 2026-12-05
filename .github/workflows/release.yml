@@ -141,6 +141,11 @@ jobs:
             asset="pkg/$name-linux-x64.tar.gz"
           fi
           gh release upload "$TAG" "$asset" --clobber
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            # unsigned per-user installer next to the zip
+            bash packaging/windows/build_installer.sh "${TAG#v}" "pkg/$name" setup
+            gh release upload "$TAG" setup/*-setup.exe --clobber
+          fi
 
   build-macos:
     name: build macOS beta ${{ matrix.arch }}
@@ -201,11 +206,20 @@ jobs:
             echo "no release $TAG; asset kept as a workflow artifact only"
           fi
           echo "ASSET=$asset" >> "$GITHUB_ENV"
+          # unsigned, not notarized disk image
+          dmg="pkg/$name-macos-${{ matrix.arch }}-beta.dmg"
+          sh packaging/macos/make_dmg.sh "${TAG#v}" "$out" "$dmg"
+          if [ "${{ github.event_name }}" = push ] || gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "$dmg" --clobber
+          fi
+          echo "DMG=$dmg" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
         if: ${{ github.event_name == 'workflow_dispatch' }}
         with:
           name: macos-${{ matrix.arch }}-beta
-          path: ${{ env.ASSET }}
+          path: |
+            ${{ env.ASSET }}
+            ${{ env.DMG }}
 
   # Beta like macOS: a failure here blocks nothing, no other job needs it.
   build-linux-arm64:
