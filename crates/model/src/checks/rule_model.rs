@@ -156,10 +156,41 @@ const STAIR_HEADROOM: f64 = 2.0;
 /// along the edge of its floor hole stays in the hole.
 const STAIR_INSET: f64 = 0.03;
 
+/// One stair under one uncut floor slab.
+#[derive(Clone, Debug)]
+pub struct StairHit {
+    pub stair: i64,
+    pub slab: i64,
+    /// The point of the stair that is too close, where it is tested (moved in by [`STAIR_INSET`]).
+    pub at: [f64; 3],
+    /// Clear height there, m.
+    pub clear: f64,
+    /// Distance from the point to the nearest edge of the slab's outline or cuts, m.
+    pub edge: f64,
+}
+
+/// Every stair that runs into an uncut floor slab above it (the "clashes" rule's stair part).
+pub fn stair_floor_hits(m: &Model) -> Result<Vec<StairHit>, Error> {
+    stair_hits(m, &Within::new(&CheckScope::All))
+}
+
+fn ring_distance(p: ddc_geom::V2, r: &[ddc_geom::V2]) -> f64 {
+    let n = r.len();
+    (0..n)
+        .map(|i| {
+            let (a, b) = (r[i], r[(i + 1) % n]);
+            let ab = b - a;
+            let l2 = ab.x * ab.x + ab.y * ab.y;
+            let t = if l2 > 0.0 { (((p.x - a.x) * ab.x + (p.y - a.y) * ab.y) / l2).clamp(0.0, 1.0) } else { 0.0 };
+            (p.x - a.x - ab.x * t).hypot(p.y - a.y - ab.y * t)
+        })
+        .fold(f64::INFINITY, f64::min)
+}
+
 /// Stairs that a floor above runs into: a point of the stair less than [`STAIR_HEADROOM`] under
 /// the underside of a floor slab that is not cut away there (by a hole, an opening or a shaft).
 /// One finding per stair and slab: (stair, slab, point, clear height there).
-fn stair_hits(m: &Model, w: &Within) -> Result<Vec<(i64, i64, [f64; 3], f64)>, Error> {
+fn stair_hits(m: &Model, w: &Within) -> Result<Vec<StairHit>, Error> {
     use ddc_geom::predicates::point_in_ring;
     use ddc_geom::{poly, v2, V2};
     let stairs = super::util::ids(m, &format!("SELECT id FROM stair WHERE 1=1{} ORDER BY id", w.level_sql("level")))?;
@@ -207,7 +238,9 @@ fn stair_hits(m: &Model, w: &Within) -> Result<Vec<(i64, i64, [f64; 3], f64)>, E
                     .then_some(([q.x, q.y, p.z], clear))
             });
             if let Some((at, clear)) = hit {
-                out.push((id, *slab, at, clear));
+                let q = v2(at[0], at[1]);
+                let edge = rings.iter().chain(cuts.iter()).map(|r| ring_distance(q, r)).fold(f64::INFINITY, f64::min);
+                out.push(StairHit { stair: id, slab: *slab, at, clear, edge });
             }
         }
     }
@@ -259,7 +292,7 @@ impl CheckRule for Clashes {
                 Measure::new(h.volume, 0.0, "m3"),
             );
         }
-        for (stair, slab, at, clear) in stair_hits(m, &w)? {
+        for StairHit { stair, slab, at, clear, .. } in stair_hits(m, &w)? {
             s.add(
                 Severity::Warning,
                 vec![key("stair", stair), key("slab", slab)],

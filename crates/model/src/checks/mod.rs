@@ -44,6 +44,7 @@ pub mod norms;
 #[cfg(test)]
 mod norms_tests;
 
+pub use rule_model::{stair_floor_hits, StairHit};
 pub use norm_project::{NormLocale, NormProject, FIRE_CLASSES};
 pub use fix_op::{FixDryRun, FixEnvelope, FixOp, FixParamType, FixVal};
 pub(crate) use rule_param::category_rows;

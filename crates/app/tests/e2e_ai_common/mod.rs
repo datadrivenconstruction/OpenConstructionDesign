@@ -212,6 +212,7 @@ pub fn apply_and_check(s: &mut UiSession, ed: &mut Editor) -> i64 {
         applied,
         "redo must bring the same state back"
     );
+    stair_report(&ed.model);
     seq
 }
 
@@ -517,4 +518,26 @@ pub fn meets_every_oracle(case_file: &str, s: &mut UiSession, ed: &mut Editor, a
     let all = evaluate(&case, &cx);
     let failed: Vec<_> = all.iter().filter(|r| !r.pass).collect();
     assert!(!all.is_empty() && failed.is_empty(), "{}: {failed:#?}", case.id);
+}
+
+/// MEASURE: how many stairs run into an uncut floor above, with samples.
+pub fn stair_report(m: &Model) {
+    let n = count(m, "stair");
+    if n == 0 {
+        return;
+    }
+    let t = Instant::now();
+    let hits = ddc_model::checks::stair_floor_hits(m).unwrap();
+    let lv = |table: &str, id: i64| -> String {
+        m.sql()
+            .query_row(&format!("SELECT l.name || '@' || l.elevation FROM level l JOIN {table} t ON t.level=l.id WHERE t.id=?1"), [id], |r| r.get::<_, String>(0))
+            .unwrap_or_default()
+    };
+    eprintln!("STAIRHITS stairs={n} slabs={} hits={} in {:?}", count(m, "slab"), hits.len(), t.elapsed());
+    for h in hits.iter().take(12) {
+        eprintln!(
+            "STAIRHIT stair {} ({}) slab {} ({}) at ({:.2},{:.2},{:.2}) clear {:.3} edge {:.3}",
+            h.stair, lv("stair", h.stair), h.slab, lv("slab", h.slab), h.at[0], h.at[1], h.at[2], h.clear, h.edge
+        );
+    }
 }
