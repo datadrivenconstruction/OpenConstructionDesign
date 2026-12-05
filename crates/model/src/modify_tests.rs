@@ -1279,11 +1279,12 @@ fn moving_two_walls_drags_every_joined_end_once() {
     let pts = [(0.0, 0.0), (8.0, 0.0), (8.0, 6.0), (0.0, 6.0)];
     let w: Vec<i64> = (0..4).map(|k| f.wall(pts[k], pts[(k + 1) % 4])).collect();
     f.m.move_elements(&[Target::Wall(w[0]), Target::Wall(w[1])], (1.0, -1.0)).unwrap();
-    closep(f.axis(w[0]).0, (1.0, -1.0));
-    closep(f.axis(w[1]).1, (9.0, 6.0));
-    // the north wall's start follows the east wall; the west wall's end the south wall
-    closep(f.axis(w[2]).0, (9.0, 6.0));
+    // the corners stay closed: each meets where the two lines cross
+    closep(f.axis(w[0]).0, (0.0, -1.0));
     closep(f.axis(w[3]).1, (0.0, -1.0));
+    closep(f.axis(w[1]).1, (9.0, 6.0));
+    closep(f.axis(w[2]).0, (9.0, 6.0));
+    closep(f.axis(w[0]).1, (9.0, -1.0));
     closep(f.axis(w[2]).1, (0.0, 6.0));
 }
 
@@ -1346,7 +1347,7 @@ fn splitting_a_slab_keeps_type_values_and_openings_on_their_side() {
             unit: String::new(),
             group: String::new(),
             guid: None,
-            categories: vec![],
+            categories: vec!["slab".into()],
         })
         .unwrap();
     f.m.set_param_values(&[ParamSet { param: p, kind: "slab".into(), id: s, value: Some(PVal::Text("F1".into())) }])

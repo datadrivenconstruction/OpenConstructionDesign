@@ -1567,6 +1567,8 @@ struct JoinedEnd {
     end_b: bool,
     /// The moved wall's axis before the move.
     host: (P, P),
+    /// At an L corner, the moved wall and which of its ends (true: b) meets the joined end.
+    corner: Option<(i64, bool)>,
 }
 
 /// Ends of unmoved straight walls on a moved straight wall: they follow it, as in the joins of
@@ -1626,7 +1628,14 @@ fn joined_ends(db: &Connection, ts: &[Target]) -> Result<Vec<JoinedEnd>, Error> 
                         continue;
                     }
                 }
-                out.push(JoinedEnd { wall: n, end_b, host: (a, b) });
+                let corner = if len(sub(p, a)) <= JOIN_TOL {
+                    Some((h, false))
+                } else if len(sub(p, b)) <= JOIN_TOL {
+                    Some((h, true))
+                } else {
+                    None
+                };
+                out.push(JoinedEnd { wall: n, end_b, host: (a, b), corner });
             }
         }
     }
@@ -1660,15 +1669,31 @@ fn drag_joined(db: &Connection, s: &mut Snapshots, joined: &[JoinedEnd], v: P) -
         if len(sub(np, q)) < 1e-3 {
             return Err(Error::Invalid(format!("wall {}: the move would leave it without length", j.wall)));
         }
-        save(db, s, Target::Wall(j.wall))?;
-        if j.end_b {
-            db.execute("UPDATE wall SET bx=?2,by=?3 WHERE id=?1", params![j.wall, np.0, np.1])?;
-        } else {
-            db.execute("UPDATE wall SET ax=?2,ay=?3 WHERE id=?1", params![j.wall, np.0, np.1])?;
-            // along runs from the start: a moved start keeps the openings where they stand
-            let shift = dot(sub(np, p), unit(sub(w.b, w.a)));
-            db.execute("UPDATE opening SET along=along-?2 WHERE wall=?1", params![j.wall, shift])?;
+        set_end(db, s, j.wall, j.end_b, np)?;
+        // the moved wall's own end goes to the same corner, so the L stays closed
+        if let Some((h, hb)) = j.corner {
+            let hw = wall_row(db, h)?;
+            let other = if hb { hw.a } else { hw.b };
+            if len(sub(np, other)) < 1e-3 {
+                return Err(Error::Invalid(format!("wall {h}: the move would leave it without length")));
+            }
+            set_end(db, s, h, hb, np)?;
         }
+    }
+    Ok(())
+}
+
+/// Puts one end of a wall at `np`; openings keep their place on the plan.
+fn set_end(db: &Connection, s: &mut Snapshots, wall: i64, end_b: bool, np: P) -> Result<(), Error> {
+    let w = wall_row(db, wall)?;
+    save(db, s, Target::Wall(wall))?;
+    if end_b {
+        db.execute("UPDATE wall SET bx=?2,by=?3 WHERE id=?1", params![wall, np.0, np.1])?;
+    } else {
+        db.execute("UPDATE wall SET ax=?2,ay=?3 WHERE id=?1", params![wall, np.0, np.1])?;
+        // along runs from the start: a moved start keeps the openings where they stand
+        let shift = dot(sub(np, w.a), unit(sub(w.b, w.a)));
+        db.execute("UPDATE opening SET along=along-?2 WHERE wall=?1", params![wall, shift])?;
     }
     Ok(())
 }

@@ -3916,7 +3916,7 @@ pub(crate) mod tests {
         let (s, e, stem) = (ed.walls[0].id, ed.walls[1].id, ed.walls[2].id);
         let mut t = ModTool::new(Op::Move, &[Sel::Wall(s)]);
         t.click(&mut ed, v2(0.0, 0.0));
-        assert_eq!(t.click(&mut ed, v2(0.0, -1.0)), Out::Done);
+        assert_eq!(t.click(&mut ed, v2(0.0, -1.0)), Out::Exit);
         assert!(near(ends(&ed, e).0, v2(8.0, -1.0)), "L corner follows");
         assert!(near(ends(&ed, stem).0, v2(4.0, -1.0)), "T stem follows");
         assert!(near(ends(&ed, e).1, v2(8.0, 6.0)));

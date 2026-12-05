@@ -715,7 +715,7 @@ pub fn compile(
 ) -> Result<(), PlanError> {
     let one_line = matches!(
         a,
-        ModifyAct::Offset { .. } | ModifyAct::Split { .. } | ModifyAct::Divide { .. } | ModifyAct::SplitSlab { .. }
+        ModifyAct::Offset { .. } | ModifyAct::Split { .. } | ModifyAct::Divide { .. }
     );
     let keys = resolve_change(cx, target)?;
     let mut targets = Vec::with_capacity(keys.len());
@@ -767,6 +767,9 @@ pub fn compile(
             ddc_model::LINE_KINDS.join(", "),
             rows.len()
         )));
+    }
+    if matches!(a, ModifyAct::SplitSlab { .. }) && !matches!(rows.as_slice(), [("slab", _)]) {
+        return Err(PlanError(format!("args.target: a cut line (at, to) splits exactly one floor, got {} element(s)", rows.len())));
     }
     if two && !(rows.len() == 2 && rows.iter().all(|r| fits(r.0))) {
         return Err(PlanError(format!(
