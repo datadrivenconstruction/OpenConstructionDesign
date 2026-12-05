@@ -153,21 +153,22 @@ fn walls_from_underlay_follow_the_picked_line_and_its_chain() {
     let (mut ed, _, _) = editor();
     let provider = ScriptedProvider::new(script(vec![
         tool("walls_from_underlay", json!({"title": "Far", "id": 9, "at": [[5.0, 3.0]]})),
-        tool("walls_from_underlay", json!({"title": "One", "id": 9, "at": [[5.0, 0.1]]})),
         tool("walls_from_underlay", json!({"title": "Chain", "id": 9, "at": [[10.0, 3.0]], "chain": true})),
+        tool("walls_from_underlay", json!({"title": "One", "id": 9, "at": [[5.0, 0.1]]})),
     ]));
     let mut s = start(&mut ed, cfg(provider.clone()));
     s.set_attachments(vec![Arc::new(two_lines())], vec![]);
     turn(&mut s, &mut ed, "walls on the lines", Mode::Propose);
     let r = tool_results(&provider);
     assert!(r[0].1, "a point far from every line is refused: {r:?}");
-    assert!(!r[1].1 && !r[2].1, "{r:?}");
-    assert_eq!(parsed(&r[1].0)["changes"]["created"], json!(1), "{r:?}");
-    assert_eq!(parsed(&r[2].0)["changes"]["created"], json!(2), "the chain takes both lines: {r:?}");
+    assert!(!r[1].1, "{r:?}");
+    assert_eq!(parsed(&r[1].0)["changes"]["created"], json!(2), "the chain takes both lines: {r:?}");
+    // as the hand tool: a line under a wall of the draft is refused, never doubled
+    assert!(r[2].1 && r[2].0.contains("already under wall"), "{r:?}");
     assert_eq!(count(&ed.model, "wall"), 0, "nothing reaches the model before Apply");
     apply_and_check(&mut s, &mut ed);
     let w = wall_rows(&ed);
-    assert_eq!(w.len(), 3, "{w:?}");
+    assert_eq!(w.len(), 2, "{w:?}");
     let on = |a: (f64, f64), b: (f64, f64)| {
         w.iter().any(|r| {
             let d = |p: (f64, f64), q: (f64, f64)| (p.0 - q.0).abs() < 0.02 && (p.1 - q.1).abs() < 0.02;

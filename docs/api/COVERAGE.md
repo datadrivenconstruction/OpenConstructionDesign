@@ -3,11 +3,11 @@
 Generated from `crates/ai/data/ui_coverage.tsv` by `crates/ai/tests/ui_coverage.rs`;
 edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 
-580 commands: 131 with an API tool, 318 UI-only, 131 model edits without an API form yet.
+580 commands: 132 with an API tool, 318 UI-only, 130 model edits without an API form yet.
 
 | Kind | Meaning | Commands |
 |---|---|---|
-| api | an API tool does the same | 131 |
+| api | an API tool does the same | 132 |
 | view | UI-only: changes the view or the display, not the model | 109 |
 | nav | UI-only: moves around the project: views, levels, tabs | 36 |
 | dialog | UI-only: opens a window; its edits are their own commands | 85 |
@@ -15,7 +15,7 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | file | UI-only: opens, saves or exchanges files on the person's disk | 25 |
 | session | UI-only: drives the editor session: tool state, undo, chat, panels | 46 |
 | clipboard | UI-only: the system clipboard, which the API replaces with copy_elements | 3 |
-| gap | edits the model, no API form yet | 131 |
+| gap | edits the model, no API form yet | 130 |
 
 | Command | Kind | API tool or model call | Note |
 |---|---|---|---|
@@ -128,7 +128,7 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `arch.void_swept_blend` | api | `ops_propose:geometry.void` | swept blend void sketch |
 | `arch.wall` | api | `create_elements:wall` | wall polyline tool |
 | `arch.wall_cornice` | gap | `m.add_sweep` | wall cornice sweep |
-| `arch.wall_pick` | gap | `ed.commit_walls` | walls from underlay lines |
+| `arch.wall_pick` | api | `walls_from_underlay` | walls from underlay lines |
 | `arch.wall_reveal` | gap | `m.add_sweep` | wall reveal sweep |
 | `arch.wall_room` | api | `create_elements:wall` | four walls by rectangle |
 | `arch.wall_sweep` | gap | `m.add_sweep` | wall sweep |
