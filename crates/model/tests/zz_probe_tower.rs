@@ -30,6 +30,18 @@ fn probe_tower_conn_skips() {
         });
         out += &format!("SKIP {:?} {who:?} host {:?} at {:?} : {}
 ", s.member, s.host, s.at, s.reason);
+        if let Some(("brace", h)) = s.host.as_ref().map(|h| (h.0.as_str(), h.1)) {
+            if let Some(k) = ids.braces.iter().position(|i| *i == h) {
+                let x = braces[k];
+                out += &format!("   HOST {:?} {:?}->{:?}
+", x.role, f.nodes[x.a as usize], f.nodes[x.b as usize]);
+            }
+        }
+        let at = ddc_geom::V3 { x: s.at[0], y: s.at[1], z: s.at[2] };
+        for x in f.members.iter().filter(|x| (f.nodes[x.a as usize] - at).len() < 1e-3 || (f.nodes[x.b as usize] - at).len() < 1e-3) {
+            out += &format!("   AT {:?} {} {:?}->{:?} n {:?}
+", x.role, f.sections[x.sec as usize], f.nodes[x.a as usize], f.nodes[x.b as usize], x.n);
+        }
     }
     assert!(out.is_empty(), "{out}");
 }

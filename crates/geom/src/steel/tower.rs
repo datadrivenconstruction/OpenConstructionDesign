@@ -377,9 +377,13 @@ fn arch(f: &mut Frame, p: &TowerParams, face: usize) {
         for i in 0..=n {
             let th = std::f64::consts::PI * (1.0 - i as f64 / n as f64);
             let (x, z) = (half * th.cos(), p.arch_rise * th.sin());
-            let dz = 0.3 + (p.arch_depth - 0.3) * th.sin();
+            // depth along the outward normal: a vertical offset is parallel to the springing,
+            // and the end strut must be long enough to take a gusset at each end
+            let dz = 1.2 + (p.arch_depth - 1.2) * th.sin();
+            let (nx, nz) = (p.arch_rise * th.cos(), half * th.sin());
+            let nl = nx.hypot(nz);
             intr.push(at(x, z, inset));
-            extr.push(at(x, z + dz, inset));
+            extr.push(at(x + nx / nl * dz, z + nz / nl * dz, inset));
         }
         f.truss(&extr, &intr, Pattern::Warren, secs, MemRole::Arch);
         chords.push((intr, extr));
