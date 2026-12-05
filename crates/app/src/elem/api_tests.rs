@@ -56,3 +56,23 @@ fn untyped_kind_refuses_a_type_change() {
     let e = edit_parts(&mut c.ed.model, "grid", g).unwrap_err();
     assert!(matches!(e, Error::Unsupported(_)), "{e}");
 }
+
+#[test]
+fn phase_rows_are_listed_and_set_through_the_phase_call_in_one_undo_step() {
+    let mut fx = fixture();
+    let w = fx.ids["wall"];
+    let m = &mut fx.ed.model;
+    let ph = m.phases().unwrap();
+    let before = m.element_phase("wall", w).unwrap();
+    assert!(val(m, "wall", w, PHASE_STATUS).is_some());
+    set(m, "wall", w, PHASE_CREATED, "existing", &TypeScope::Auto).unwrap();
+    assert_eq!(m.element_phase("wall", w).unwrap().created, ph[0].id);
+    assert_eq!(val(m, "wall", w, PHASE_CREATED), Some(ph[0].name.clone()));
+    assert_eq!(val(m, "wall", w, PHASE_DEMOLISHED).as_deref(), Some("none"));
+    m.undo().unwrap();
+    assert_eq!(m.element_phase("wall", w).unwrap(), before);
+    let e = set(m, "wall", w, PHASE_DEMOLISHED, "Stage 9", &TypeScope::Auto).unwrap_err().to_string();
+    assert!(e.contains("no phase 'Stage 9'") && e.contains(&ph[0].name), "{e}");
+    assert_eq!(listed_name(m, "wall", w, "Phase Created").as_deref(), Some(PHASE_CREATED));
+    assert!(describe(m, "grid", 1).map_or(true, |l| l.iter().all(|r| !r.name.starts_with("phase."))));
+}

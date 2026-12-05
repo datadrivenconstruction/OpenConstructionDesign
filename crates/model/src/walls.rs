@@ -109,6 +109,7 @@ impl Model {
             return invalid("level elevation must be finite");
         }
         self.op("level_add", |db| {
+            crate::types::refuse_name_like(db, "level", "level", name, 0)?;
             db.execute(
                 "INSERT INTO level(name, elevation) VALUES (?1,?2)",
                 params![name, elevation],
@@ -142,6 +143,7 @@ impl Model {
                 if taken > 0 {
                     return invalid("a level with this name already exists");
                 }
+                crate::types::refuse_name_like(db, "level", "level", name, id)?;
             }
             let inv = Inv::default().sql(
                 "UPDATE level SET name=?2, elevation=?3 WHERE id=?1",

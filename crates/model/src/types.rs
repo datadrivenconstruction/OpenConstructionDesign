@@ -129,6 +129,50 @@ pub(crate) fn refuse_taken_name(db: &Connection, table: &str, name: &str) -> Res
     Ok(())
 }
 
+/// The name another row of `table` has that equals `name` ignoring letter case (Unicode) and
+/// outer spaces; `except` is the row being renamed (0 for none).
+pub(crate) fn name_like(db: &Connection, table: &str, name: &str, except: i64) -> Result<Option<String>, Error> {
+    let want = name.trim().to_lowercase();
+    let mut st = db.prepare(&format!("SELECT name FROM {table} WHERE id<>?1 ORDER BY id"))?;
+    let rows = st.query_map([except], |r| r.get::<_, Option<String>>(0))?;
+    for n in rows {
+        if let Some(n) = n? {
+            if n.trim().to_lowercase() == want {
+                return Ok(Some(n));
+            }
+        }
+    }
+    Ok(None)
+}
+
+/// A name taken by `have`, the same or in another letter case, refused in words.
+pub(crate) fn name_clash(what: &str, have: &str, name: &str) -> Error {
+    let case = if have.trim() == name.trim() { "" } else { " (names differ only by case)" };
+    Error::Conflict(format!("a {what} named '{have}' already exists{case}; use it or pick another name"))
+}
+
+/// Refuses `name` when another row of `table` has it in any letter case.
+pub(crate) fn refuse_name_like(db: &Connection, table: &str, what: &str, name: &str, except: i64) -> Result<(), Error> {
+    match name_like(db, table, name, except)? {
+        Some(have) => Err(name_clash(what, &have, name)),
+        None => Ok(()),
+    }
+}
+
+impl Model {
+    /// Refuses a new or changed level or type name (`table`: level, wall_type, slab_type,
+    /// member_type) that another row has in any letter case; `except` is the renamed row.
+    pub fn refuse_taken_level_or_type(&self, table: &str, name: &str, except: i64) -> Result<(), Error> {
+        let what = match table {
+            "level" => "level",
+            "wall_type" => "wall type",
+            "slab_type" | "member_type" => "type",
+            _ => return Err(Error::Invalid(format!("{table} has no checked names"))),
+        };
+        refuse_name_like(&self.db, table, what, name, except)
+    }
+}
+
 impl Model {
     /// Assigns an existing type to rows of instance table `table` (every non-component table
     /// of [`TypeKind::of_instances`]); one journal op, undo restores every row snapshot.
@@ -607,7 +651,7 @@ impl Model {
         if t.kind == TypeKind::Wall {
             return self.rename_wall_type(t.id, &name);
         }
-        self.refuse_taken(t.kind, info.family, &name)?;
+        self.refuse_taken(t.kind, info.family, &name, Some(t))?;
         let table = t.kind.table();
         self.op(&format!("{table}_rename"), move |db| {
             let inv = Inv::default().restore(db, table, "id", t.id)?;
@@ -626,7 +670,7 @@ impl Model {
         if name.is_empty() {
             return bad("empty type name");
         }
-        self.refuse_taken(t.kind, info.family, &name)?;
+        self.refuse_taken(t.kind, info.family, &name, None)?;
         let id = match t.kind {
             TypeKind::Wall => self.duplicate_wall_type(t.id, &name)?,
             TypeKind::Slab => self.duplicate_type(TypeTable::Slab, t.id, &name)?,
@@ -656,9 +700,14 @@ impl Model {
         Ok(TypeRef::new(t.kind, id))
     }
 
-    fn refuse_taken(&self, kind: TypeKind, family: Option<i64>, name: &str) -> Result<(), Error> {
-        if self.types_of(kind, family)?.iter().any(|o| o.name == name) {
+    fn refuse_taken(&self, kind: TypeKind, family: Option<i64>, name: &str, except: Option<TypeRef>) -> Result<(), Error> {
+        let all = self.types_of(kind, family)?;
+        if all.iter().any(|o| o.name == name) {
             return Err(Error::Conflict(format!("a type named '{name}' already exists")));
+        }
+        let want = name.trim().to_lowercase();
+        if let Some(o) = all.iter().find(|o| Some(o.r) != except && o.name.trim().to_lowercase() == want) {
+            return Err(name_clash("type", &o.name, name));
         }
         Ok(())
     }
@@ -815,6 +864,34 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn a_level_or_type_name_differing_only_by_case_is_refused_with_the_taken_name() {
+        let mut m = Model::open(":memory:").unwrap();
+        let l1 = m.add_level("Storey A", 0.0).unwrap();
+        let e = m.add_level("storey a ", 3.0).unwrap_err().to_string();
+        assert_eq!(e, "a level named 'Storey A' already exists (names differ only by case); use it or pick another name");
+        let l2 = m.add_level("Storey B", 3.0).unwrap();
+        let e = m.update_level(l2, "STOREY A", 3.0).unwrap_err().to_string();
+        assert!(e.contains("'Storey A'") && e.contains("differ only by case"), "{e}");
+        m.update_level(l1, "STOREY A", 0.0).unwrap();
+
+        let rc = TypeRef::new(TypeKind::Slab, m.add_slab_type("RC slab 220", &ls(&[("Concrete", 0.22)])).unwrap());
+        let other = TypeRef::new(TypeKind::Slab, m.add_slab_type("RC slab 250", &ls(&[("Concrete", 0.25)])).unwrap());
+        let e = m.rename_type(other, "rc slab 220").unwrap_err().to_string();
+        assert_eq!(e, "a type named 'RC slab 220' already exists (names differ only by case); use it or pick another name");
+        let e = m.duplicate_type_ref(rc, "Rc Slab 220").unwrap_err().to_string();
+        assert!(e.contains("differ only by case"), "{e}");
+        m.rename_type(rc, "RC Slab 220").unwrap();
+        let e = m.refuse_taken_level_or_type("slab_type", " rc SLAB 220", 0).unwrap_err().to_string();
+        assert!(e.contains("'RC Slab 220'"), "{e}");
+
+        m.add_wall_type("Brick 250", &ls(&[("Brick", 0.25)])).unwrap();
+        let w2 = m.add_wall_type("Brick 380", &ls(&[("Brick", 0.38)])).unwrap();
+        let e = m.rename_wall_type(w2, "brick 250").unwrap_err().to_string();
+        assert!(e.contains("wall type named 'Brick 250'") && e.contains("differ only by case"), "{e}");
+        m.rename_wall_type(w2, "BRICK 380").unwrap();
     }
 
     #[test]
