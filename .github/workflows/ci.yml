@@ -22,15 +22,15 @@ jobs:
       - shell: bash
         run: |
           mkdir -p out/after
-          echo skipped > out/skip.log
+          touch out/lib.log out/e2e.log out/ui.log
           tail -60 out/lib.log
       - shell: bash
         run: |
-          echo skipped > out/skip.log
+          touch out/lib.log out/e2e.log out/ui.log
           tail -40 out/e2e.log
       - shell: bash
         run: |
-          echo skipped > out/skip.log
+          touch out/lib.log out/e2e.log out/ui.log
           tail -20 out/ui.log
       - shell: bash
         run: |
