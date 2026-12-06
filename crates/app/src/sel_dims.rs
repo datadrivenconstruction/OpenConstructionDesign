@@ -200,8 +200,8 @@ pub fn handle(ed: &mut Editor, e: &Event) -> bool {
                     set_typing(None);
                     set_value(ed, k, v)
                 }
-                Err(e) => {
-                    ed.status = Some(e.in_unit_field(crate::units::UnitField::Value, crate::ui_is_ru()));
+                Err(_) => {
+                    ed.status = Some(crate::tr("modify_ops.grip.not_number", &[("text", &s)]));
                     true
                 }
             }
