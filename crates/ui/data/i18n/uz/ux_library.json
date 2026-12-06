@@ -17,5 +17,12 @@
  "ux_library.err.bad": "{file} yaroqli oila emas: {why}. Hech narsa qo‘shilmadi.",
  "ux_library.err.exists": "«Mening kutubxonam»da {name} nomli oila allaqachon bor. Avval faylda nomini o‘zgartiring. Hech narsa qo‘shilmadi.",
  "ux_library.err.write": "Kutubxona jildiga yozib bo‘lmadi: {why}. Hech narsa qo‘shilmadi.",
- "ux_library.ai_use_family": "«{want}» oilasi yo‘q; kutubxonadagi {label}dan foydalaning («{name}» oilasi)."
+ "ux_library.ai_use_family": "«{want}» oilasi yo‘q; kutubxonadagi {label}dan foydalaning («{name}» oilasi).",
+ "ux_library.stage.read": "Fayl o‘qilmoqda",
+ "ux_library.stage.check": "Oilalar tekshirilmoqda",
+ "ux_library.stage.done": "Tekshirildi",
+ "ux_library.loading": "{file}: {stage}",
+ "ux_library.loading_n": "{file}: {stage} {done}/{total}",
+ "ux_library.load_cancel_tip": "Faylni o‘qishni to‘xtatish; hech narsa qo‘shilmaydi",
+ "ux_library.load_cancelled": "{file} o‘qish bekor qilindi. Hech narsa qo‘shilmadi."
 }

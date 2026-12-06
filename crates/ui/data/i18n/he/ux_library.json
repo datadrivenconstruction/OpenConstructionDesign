@@ -17,5 +17,12 @@
  "ux_library.err.bad": "{file} אינו משפחה תקינה: {why}. דבר לא נוסף.",
  "ux_library.err.exists": "בספרייה שלי כבר יש משפחה בשם {name}. שנו קודם את שמה בקובץ. דבר לא נוסף.",
  "ux_library.err.write": "לא ניתן לכתוב לתיקיית הספרייה: {why}. דבר לא נוסף.",
- "ux_library.ai_use_family": "אין משפחה “{want}”; השתמשו ב־{label} מהספרייה (משפחה “{name}”)."
+ "ux_library.ai_use_family": "אין משפחה “{want}”; השתמשו ב־{label} מהספרייה (משפחה “{name}”).",
+ "ux_library.stage.read": "קריאת הקובץ",
+ "ux_library.stage.check": "בדיקת משפחות",
+ "ux_library.stage.done": "נבדק",
+ "ux_library.loading": "{file}: {stage}",
+ "ux_library.loading_n": "{file}: {stage} {done} מתוך {total}",
+ "ux_library.load_cancel_tip": "הפסקת קריאת הקובץ; דבר אינו נוסף",
+ "ux_library.load_cancelled": "קריאת {file} בוטלה. דבר לא נוסף."
 }

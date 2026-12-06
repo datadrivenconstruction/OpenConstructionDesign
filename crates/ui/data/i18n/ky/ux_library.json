@@ -17,5 +17,12 @@
  "ux_library.err.bad": "{file} жарактуу үй-бүлө эмес: {why}. Эч нерсе кошулган жок.",
  "ux_library.err.exists": "«Менин китепканамда» {name} аттуу үй-бүлө бар. Адегенде файлда атын өзгөртүңүз. Эч нерсе кошулган жок.",
  "ux_library.err.write": "Китепкана папкасына жазуу мүмкүн эмес: {why}. Эч нерсе кошулган жок.",
- "ux_library.ai_use_family": "«{want}» үй-бүлөсү жок; китепканадагы {label} колдонуңуз («{name}» үй-бүлөсү)."
+ "ux_library.ai_use_family": "«{want}» үй-бүлөсү жок; китепканадагы {label} колдонуңуз («{name}» үй-бүлөсү).",
+ "ux_library.stage.read": "Файл окулууда",
+ "ux_library.stage.check": "Үй-бүлөлөр текшерилүүдө",
+ "ux_library.stage.done": "Текшерилди",
+ "ux_library.loading": "{file}: {stage}",
+ "ux_library.loading_n": "{file}: {stage} {done}/{total}",
+ "ux_library.load_cancel_tip": "Файлды окууну токтотуу; эч нерсе кошулбайт",
+ "ux_library.load_cancelled": "{file} окуу жокко чыгарылды. Эч нерсе кошулган жок."
 }

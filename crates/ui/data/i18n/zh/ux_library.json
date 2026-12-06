@@ -17,5 +17,12 @@
  "ux_library.err.bad": "{file} 不是有效的族：{why}。未添加任何内容。",
  "ux_library.err.exists": "“我的库”中已有名为 {name} 的族。请先在文件中重命名。未添加任何内容。",
  "ux_library.err.write": "无法写入库文件夹：{why}。未添加任何内容。",
- "ux_library.ai_use_family": "没有族“{want}”；请使用库中的 {label}（族“{name}”）。"
+ "ux_library.ai_use_family": "没有族“{want}”；请使用库中的 {label}（族“{name}”）。",
+ "ux_library.stage.read": "正在读取文件",
+ "ux_library.stage.check": "正在检查族",
+ "ux_library.stage.done": "已检查",
+ "ux_library.loading": "{file}：{stage}",
+ "ux_library.loading_n": "{file}：{stage} {done}/{total}",
+ "ux_library.load_cancel_tip": "停止读取文件；不添加任何内容",
+ "ux_library.load_cancelled": "已取消读取 {file}。未添加任何内容。"
 }

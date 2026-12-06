@@ -2569,8 +2569,7 @@ fn compile_type(
                         def = Some(k.def.clone());
                     }
                     super::fam_find::Named::Near(k) => {
-                        let (w, near) = (super::fmt::text(&want), &k.fam.name);
-                        return Err(PlanError(format!("no family {w}; closest in the library: {near}")));
+                        return Err(PlanError(super::fam_find::missing(&want, Some(k))));
                     }
                     super::fam_find::Named::Unknown => {}
                 }

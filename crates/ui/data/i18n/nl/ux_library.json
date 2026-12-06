@@ -17,5 +17,12 @@
  "ux_library.err.bad": "{file} is geen geldige familie: {why}. Er is niets toegevoegd.",
  "ux_library.err.exists": "Mijn bibliotheek heeft al een familie met de naam {name}. Hernoem die eerst in het bestand. Er is niets toegevoegd.",
  "ux_library.err.write": "Er kan niet in de bibliotheekmap worden geschreven: {why}. Er is niets toegevoegd.",
- "ux_library.ai_use_family": "Er is geen familie ‘{want}’; gebruik {label} uit de bibliotheek (familie ‘{name}’)."
+ "ux_library.ai_use_family": "Er is geen familie ‘{want}’; gebruik {label} uit de bibliotheek (familie ‘{name}’).",
+ "ux_library.stage.read": "Bestand lezen",
+ "ux_library.stage.check": "Families controleren",
+ "ux_library.stage.done": "Gecontroleerd",
+ "ux_library.loading": "{file}: {stage}",
+ "ux_library.loading_n": "{file}: {stage} {done} van {total}",
+ "ux_library.load_cancel_tip": "Stop met lezen van het bestand; er wordt niets toegevoegd",
+ "ux_library.load_cancelled": "Lezen van {file} is geannuleerd. Er is niets toegevoegd."
 }
