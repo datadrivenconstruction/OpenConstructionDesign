@@ -179,6 +179,7 @@
  "view_props.far_clip": "원거리 클립",
  "view_props.far_clip_tip": "뷰 깊이 너머의 요소 숨기기",
  "view_props.far_depth": "뷰 깊이",
+ "view_props.cut": "단면",
  "view_props.section_box_tip": "상자로 3D 뷰를 자르기. 핸들을 끌어 크기 조정",
  "view_props.template": "뷰 템플릿",
  "view_props.template_none": "없음",

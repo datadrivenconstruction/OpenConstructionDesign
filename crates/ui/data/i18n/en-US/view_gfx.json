@@ -166,6 +166,7 @@
  "view_props.far_clip": "Far clip",
  "view_props.far_clip_tip": "Hide what lies beyond the view depth",
  "view_props.far_depth": "View depth",
+ "view_props.cut": "Cut plane",
  "view_props.section_box_tip": "Crop the 3D view with a box; drag its handles to resize it",
  "view_props.template": "View template",
  "view_props.template_none": "None",

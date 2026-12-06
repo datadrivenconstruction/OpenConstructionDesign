@@ -179,6 +179,7 @@
  "view_props.far_clip": "遠方クリップ",
  "view_props.far_clip_tip": "ビューの奥行きより先を非表示",
  "view_props.far_depth": "ビューの奥行き",
+ "view_props.cut": "切断面",
  "view_props.section_box_tip": "3Dビューをボックスでトリミング。ハンドルをドラッグしてサイズ変更",
  "view_props.template": "ビューテンプレート",
  "view_props.template_none": "なし",

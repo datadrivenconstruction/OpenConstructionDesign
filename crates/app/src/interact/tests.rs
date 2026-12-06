@@ -1310,12 +1310,12 @@ fn solid_tool_behaviour() {
 #[test]
 fn section_tool_behaviour() {
     let mut ed = editor();
+    // the setup's click is the line start; a second click would add the view and end the tool
     let w = behaviour_setup(&mut ed, |ed| ed.start_section());
-    ed.handle(Event::Click(v2(0.0, 4.0)));
     ed.handle(Event::Move(v2(2.0, 2.0)));
     assert!(ed.section_preview().is_some(), "the mark's draft while armed");
     ed.handle(Event::Key(Key::Escape));
-    ed.handle(Event::Key(Key::Escape));
+    assert!(ed.section_tool().is_some_and(|t| t.a.is_none()), "Esc drops the start first");
     ed.handle(Event::Key(Key::Escape));
     assert!(ed.section_tool().is_none(), "Esc steps back, then ends the tool");
     grips_wait_for_the_tool(&mut ed, w);

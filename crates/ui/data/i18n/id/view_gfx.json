@@ -179,6 +179,7 @@
  "view_props.far_clip": "Pangkas jauh",
  "view_props.far_clip_tip": "Sembunyikan yang berada di luar kedalaman tampilan",
  "view_props.far_depth": "Kedalaman tampilan",
+ "view_props.cut": "Bidang potong",
  "view_props.section_box_tip": "Pangkas tampilan 3D dengan kotak; seret gagangnya untuk mengubah ukuran",
  "view_props.template": "Templat tampilan",
  "view_props.template_none": "Tidak ada",

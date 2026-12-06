@@ -179,6 +179,7 @@
  "view_props.far_clip": "Алсын таслалт",
  "view_props.far_clip_tip": "Харагдацын гүнээс цааших зүйлийг нуух",
  "view_props.far_depth": "Харагдацын гүн",
+ "view_props.cut": "Огтлол",
  "view_props.section_box_tip": "3D харагдацыг хайрцгаар таслах; хэмжээг өөрчлөхийн тулд бариулыг нь чирнэ үү",
  "view_props.template": "Харагдацын загвар",
  "view_props.template_none": "Байхгүй",

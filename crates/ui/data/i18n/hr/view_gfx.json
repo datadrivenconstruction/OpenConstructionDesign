@@ -179,6 +179,7 @@
  "view_props.far_clip": "Daleko obrezivanje",
  "view_props.far_clip_tip": "Sakrij ono što je iza dubine pogleda",
  "view_props.far_depth": "Dubina pogleda",
+ "view_props.cut": "Presjek",
  "view_props.section_box_tip": "Obrežite 3D pogled kutijom; povucite njene ručke za promjenu veličine",
  "view_props.template": "Predložak pogleda",
  "view_props.template_none": "Nema",

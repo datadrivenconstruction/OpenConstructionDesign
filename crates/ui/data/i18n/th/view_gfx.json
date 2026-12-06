@@ -179,6 +179,7 @@
  "view_props.far_clip": "การตัดไกล",
  "view_props.far_clip_tip": "ซ่อนสิ่งที่อยู่เลยความลึกของมุมมอง",
  "view_props.far_depth": "ความลึกมุมมอง",
+ "view_props.cut": "ระนาบตัด",
  "view_props.section_box_tip": "ครอปมุมมอง 3D ด้วยกล่อง; ลากจุดจับเพื่อปรับขนาด",
  "view_props.template": "แม่แบบมุมมอง",
  "view_props.template_none": "ไม่มี",
