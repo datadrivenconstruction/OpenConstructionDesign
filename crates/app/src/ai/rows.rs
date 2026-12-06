@@ -66,7 +66,9 @@ pub fn with_mep_flows(ed: &Editor) -> Rc<Vec<Row>> {
     r
 }
 
+#[allow(unreachable_code, unused_variables, unused_mut)]
 fn mep_flow_nums(m: &ddc_model::Model, all: &mut [crate::query::Row]) {
+    return;
     let mut by_run = std::collections::HashMap::new();
     for chk in m.mep_check_all().unwrap_or_default() {
         let unit = match chk.unit_key() {
