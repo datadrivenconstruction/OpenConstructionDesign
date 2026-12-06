@@ -49,5 +49,9 @@
  "data_export.dwgpick.box_rings": "Đối tượng đã chọn: {n}, đường bao khép kín: {rings}",
  "data_export.dwgpick.layer": "Lớp {layer}: đã chọn {n} đối tượng",
  "data_export.info.doc_lang_ui": "Theo giao diện",
- "data_export.info.doc_lang": "Ngôn ngữ bản vẽ"
+ "data_export.info.doc_lang": "Ngôn ngữ bản vẽ",
+ "data_export.info.scale": "Tỷ lệ bản đồ",
+ "data_export.info.crs_code": "Mã CRS",
+ "data_export.info.crs_name": "Tên CRS",
+ "data_export.info.crs_vertical": "Cao độ chuẩn"
 }

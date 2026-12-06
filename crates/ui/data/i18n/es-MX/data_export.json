@@ -47,5 +47,9 @@
  "data_export.dwgpick.none": "No hay primitivas de dibujo en el recuadro",
  "data_export.dwgpick.box": "Primitivas seleccionadas: {n}",
  "data_export.dwgpick.box_rings": "Primitivas seleccionadas: {n}, contornos cerrados: {rings}",
- "data_export.dwgpick.layer": "Capa {layer}: primitivas seleccionadas {n}"
+ "data_export.dwgpick.layer": "Capa {layer}: primitivas seleccionadas {n}",
+ "data_export.info.scale": "Escala del mapa",
+ "data_export.info.crs_code": "Código del SRC",
+ "data_export.info.crs_name": "Nombre del SRC",
+ "data_export.info.crs_vertical": "Datum vertical"
 }

@@ -21,5 +21,6 @@
  "api.cmd.generate_block": "Suunnittele rakennuskortteli tonteille yhteisillä tonttisäännöillä",
  "api.cmd.measure_save": "Tallenna mittaus näkymään",
  "api.cmd.edit_mass": "Lisää massaan historiavaihe: työntö, vetokulma, kuori, pyöristys, viiste, siirros tai jako",
- "api.cmd.mass_to_family": "Luo komponenttiperhe massan aikajanasta"
+ "api.cmd.mass_to_family": "Luo komponenttiperhe massan aikajanasta",
+ "api.cmd.set_georef": "Aseta georeferenssi: peruspiste, kierto, mittakaava, koordinaattijärjestelmä"
 }

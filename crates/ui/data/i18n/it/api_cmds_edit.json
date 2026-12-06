@@ -21,5 +21,6 @@
  "api.cmd.generate_block": "Pianifica un isolato di edifici su lotti con regole di sito condivise",
  "api.cmd.measure_save": "Salva una misura in una vista",
  "api.cmd.edit_mass": "Aggiunge un passo di cronologia a un volume: estrusione, bozza, guscio, raccordo, smusso, offset o divisione",
- "api.cmd.mass_to_family": "Crea una famiglia di componenti da una cronologia di volume"
+ "api.cmd.mass_to_family": "Crea una famiglia di componenti da una cronologia di volume",
+ "api.cmd.set_georef": "Imposta il georiferimento: punto base, rotazione, scala, sistema di coordinate"
 }

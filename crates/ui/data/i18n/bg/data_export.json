@@ -49,5 +49,9 @@
  "data_export.dwgpick.box_rings": "Избрани примитиви: {n}, затворени контури: {rings}",
  "data_export.dwgpick.layer": "Слой {layer}: избрани примитиви {n}",
  "data_export.info.doc_lang_ui": "Като интерфейса",
- "data_export.info.doc_lang": "Език на чертежа"
+ "data_export.info.doc_lang": "Език на чертежа",
+ "data_export.info.scale": "Мащаб на картата",
+ "data_export.info.crs_code": "Код на КС",
+ "data_export.info.crs_name": "Име на КС",
+ "data_export.info.crs_vertical": "Вертикален датум"
 }

@@ -49,5 +49,9 @@
  "data_export.dwgpick.box_rings": "Valda primitiver: {n}, slutna konturer: {rings}",
  "data_export.dwgpick.layer": "Lager {layer}: valda primitiver {n}",
  "data_export.info.doc_lang_ui": "Som gränssnittet",
- "data_export.info.doc_lang": "Ritningsspråk"
+ "data_export.info.doc_lang": "Ritningsspråk",
+ "data_export.info.scale": "Kartskala",
+ "data_export.info.crs_code": "KRS-kod",
+ "data_export.info.crs_name": "KRS-namn",
+ "data_export.info.crs_vertical": "Vertikal datum"
 }

@@ -1756,6 +1756,35 @@ mod tests {
     }
 
     #[test]
+    fn site_from_step_58_opens_with_scale_one_and_keeps_its_georeference() {
+        let p = std::env::temp_dir().join(format!("ddc_site_scale_{}.ddc", std::process::id()));
+        let ps = p.to_str().unwrap();
+        let _ = std::fs::remove_file(&p);
+        {
+            let mut m = Model::open(ps).unwrap();
+            m.edit_georef(&GeoEdit {
+                eastings: Some(691_000.0),
+                crs_code: Some("EPSG:32632".into()),
+                ..GeoEdit::default()
+            })
+            .unwrap();
+            m.db.execute_batch(
+                "ALTER TABLE site_info DROP COLUMN map_scale;
+                 UPDATE meta SET value=58 WHERE key='schema_version';",
+            )
+            .unwrap();
+        }
+        let m = Model::open(ps).unwrap();
+        assert_eq!(m.schema_version().unwrap(), crate::schema::VERSION);
+        let s = m.site().unwrap();
+        assert_eq!((s.base.0, s.crs_code.as_str(), s.scale), (691_000.0, "EPSG:32632", 1.0));
+        drop(m);
+        for f in [String::new(), "-wal".into(), "-shm".into(), ".bak-v58".into()] {
+            let _ = std::fs::remove_file(format!("{ps}{f}"));
+        }
+    }
+
+    #[test]
     fn coordinate_system_codes_are_checked() {
         for ok in ["", "EPSG:25832", "EPSG:5783", "ESRI:102100", "IGNF:LAMB93"] {
             assert!(crs_code_valid(ok), "{ok}");

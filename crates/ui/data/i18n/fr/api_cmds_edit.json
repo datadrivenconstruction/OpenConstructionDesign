@@ -21,5 +21,6 @@
  "api.cmd.generate_block": "Planifier un îlot de bâtiments sur des parcelles avec des règles de site communes",
  "api.cmd.measure_save": "Enregistrer une mesure dans une vue",
  "api.cmd.edit_mass": "Ajouter une étape d’historique à un volume : extrusion, ébauche, coque, congé, chanfrein, décalage ou scission",
- "api.cmd.mass_to_family": "Créer une famille de composants à partir d’une chronologie de volume"
+ "api.cmd.mass_to_family": "Créer une famille de composants à partir d’une chronologie de volume",
+ "api.cmd.set_georef": "Définir le géoréférencement : point de base, rotation, échelle, système de coordonnées"
 }

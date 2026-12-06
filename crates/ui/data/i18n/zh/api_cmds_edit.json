@@ -21,5 +21,6 @@
  "api.cmd.generate_block": "按共同的场地规则在地块上规划建筑街区",
  "api.cmd.measure_save": "将测量保存到视图中",
  "api.cmd.edit_mass": "为体量添加历史步骤：推拉、草稿、抽壳、圆角、倒角、偏移或拆分",
- "api.cmd.mass_to_family": "根据体量时间线创建构件族"
+ "api.cmd.mass_to_family": "根据体量时间线创建构件族",
+ "api.cmd.set_georef": "设置地理参考：基点、旋转、比例、坐标系"
 }
