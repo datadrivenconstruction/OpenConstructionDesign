@@ -21,7 +21,7 @@
 //!   ai-mode chat|build|review                     select-room NUMBER
 //!   click-demo roof|walls|mixed|wall|stair  a small house, that selected  focus NAME  the bar's value field
 //!   ui-mode ribbon|rail|minimal  the interface mode (not saved)
-//!   ai-demo chat|build|steps|grow|ask|ask-long|stream|error|empty  a scripted conversation in the AI panel (no network)
+//!   ai-demo chat|build|steps|grow|ask|ask-long|stream|error|empty|restored  a scripted conversation in the AI panel (no network)
 //!   ai-state after-clean|after-error|after-remarks|meter|details  a state of the finished demo turn (after `ai-apply` for after-*)
 //!   task-demo open|export  a long task in progress: the loading window of an IFC open, or the export card
 //!   frames N          passes before each shot     shot out.png    write the frame
