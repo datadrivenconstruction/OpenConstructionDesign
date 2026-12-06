@@ -2,11 +2,11 @@
  "cmd.mod.apply_hide": "Aplicar ocultación a la vista",
  "cmd.mod.select_similar_project": "Seleccionar similares en el proyecto",
  "hint.move.select": "Mover: seleccione elementos · Intro — terminar · Esc — cancelar",
- "hint.move.first": "Mover: elija el punto inicial · Esc — cancelar",
- "hint.move.second": "Mover: elija el punto final · número — distancia · Esc — cancelar",
+ "hint.move.first": "Mover: elige el punto base · número: distancia · Esc: cancelar",
+ "hint.move.second": "Mover: elija el punto final · número: distancia · número<ángulo: con dirección · Esc: cancelar",
  "hint.copy.select": "Copiar: seleccione elementos · Intro — terminar · Esc — cancelar",
- "hint.copy.first": "Copiar: elija el punto inicial · Esc — cancelar",
- "hint.copy.second": "Copiar: elija el punto de inserción · número — distancia · Esc — terminar",
+ "hint.copy.first": "Copiar: elige el punto base · número: distancia · Esc: cancelar",
+ "hint.copy.second": "Copiar: elija el punto de inserción · número: distancia · número<ángulo: con dirección · Esc: terminar",
  "hint.rotate.select": "Girar: seleccione elementos · Intro — terminar",
  "hint.rotate.first": "Girar: elija el primer rayo · Espacio — nuevo centro · Esc — cancelar",
  "hint.rotate.second": "Girar: elija el segundo rayo · número — ángulo · Esc — cancelar",
@@ -25,6 +25,7 @@
  "hint.extend.boundary": "Extender: elija el límite",
  "hint.extend.target": "Extender: elija muros · Esc — terminar",
  "hint.split.pick": "Dividir: haga clic en un punto de un muro · número — distancia desde el extremo",
+ "hint.split.slab": "Dividir forjado: haga clic en el segundo punto de la línea de corte",
  "hint.align.first": "Alinear: elija la línea de referencia",
  "hint.align.second": "Alinear: elija el muro a alinear",
  "hint.dim.first": "Cota: elija la primera referencia · Tab — eje/cara · Esc — cancelar",
@@ -58,6 +59,5 @@
  "flt.cat.curtain": "Muros cortina",
  "flt.cat.floor": "Forjados",
  "flt.cat.room": "Espacios",
- "hint.mirror.second": "Reflejar: elija el final del eje · Esc: cancelar",
- "hint.split.slab": "Dividir forjado: haga clic en el segundo punto de la línea de corte"
+ "hint.mirror.second": "Reflejar: elija el final del eje · Esc: cancelar"
 }
