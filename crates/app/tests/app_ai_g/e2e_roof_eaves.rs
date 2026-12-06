@@ -104,5 +104,7 @@ fn one_side_gets_its_own_overhang_from_the_bar_and_from_the_assistant_and_undo_t
     apply_and_check(&mut s, &mut ed);
     let eb = extent(&ed, b);
     assert!(near([eb[0], eb[1] - 20.0, eb[2], eb[3] - 20.0], after), "{eb:?}");
-    assert_eq!(api::own_value(&ed.model, "roof", b, "overhangs").and_then(|v| v.value).as_deref(), Some("[1.2,null,null,null]"));
+    // the element API spells an unset edge as "none", like a gable in `slopes`
+    assert_eq!(api::own_value(&ed.model, "roof", b, "overhangs").and_then(|v| v.value).as_deref(), Some(r#"[1.2,"none","none","none"]"#));
+    assert_eq!(ce::roof_eaves(&ed.model, &[("roof", b)]).unwrap().0, want);
 }
