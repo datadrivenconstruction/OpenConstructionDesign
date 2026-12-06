@@ -2281,8 +2281,7 @@ impl EditorApp {
                 // the "preview, model unchanged" line rides in the name's tooltip: a line of its own
                 // would cost the table a row
                 let mut wh = head.clone();
-                wh.full = format!("{}
-{}", wh.full, l(lang, "xlw.preview_model_unchanged_workbook_i"));
+                wh.full = format!("{}\n{}", wh.full, l(lang, "xlw.preview_model_unchanged_workbook_i"));
                 super::xlsx_head::strip(ui, &wh, ru);
                 err_act = error_line(ui, &pv).or(err_act);
                 ui.add_space(SP_SM);
