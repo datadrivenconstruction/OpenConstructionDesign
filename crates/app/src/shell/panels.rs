@@ -783,7 +783,7 @@ impl EditorApp {
         if ed.selection.len() > 1 {
             let ru = c.lang == Lang::Ru;
             if !crate::elem::multi::show(ui, ed) {
-                props_multi(ui, th, c, ed, &mut self.sh.toasts);
+                props_multi(ui, th, c, ed, &mut self.sh.toasts, &mut self.sh.icons);
             }
             crate::phase_ui::props(ui, ed, ru);
             ui_kit::hint_footer(ui);
@@ -917,16 +917,18 @@ impl EditorApp {
             let tip = c.t("props.tip_length");
             ui_kit::props(ui, "sel", |ui| {
                 ui_kit::kv_widget(ui, &c.t("props.type"), |ui| {
-                    let rows = type_items::items(&ed.types, u, c.lang == Lang::Ru);
-                    match TypePick::new("sel.wtype", &rows, Some(w.wall_type))
-                        .texts(type_items::texts(c.lang == Lang::Ru))
-                        .width(ui_kit::WIDGET_W)
-                        .show(ui, th)
-                    {
-                        Some(Pick::Id(id)) => new_type = Some(id),
-                        Some(Pick::EditType) => edit_type = true,
-                        None => {}
-                    }
+                    ui.horizontal(|ui| {
+                        let ru = c.lang == Lang::Ru;
+                        let rows = type_items::items(&ed.types, u, ru);
+                        let pick = TypePick::new("sel.wtype", &rows, Some(w.wall_type))
+                            .texts(type_items::texts_props(ru))
+                            .width(type_items::picker_w(ui, th))
+                            .show(ui, th);
+                        if let Some(Pick::Id(id)) = pick {
+                            new_type = Some(id);
+                        }
+                        edit_type = type_items::edit_type_button(ui, &mut self.sh.icons, th, ru);
+                    });
                 });
                 if !open {
                     return;
@@ -951,7 +953,6 @@ impl EditorApp {
             if open {
                 crate::geom_props::show(ui, ed, "wall", w.id);
                 crate::wall_ext_ui::show(ui, ed, w.id);
-                // "Edit type..." lives in the type picker footer
                 prop_rows::type_block(ui, th, c, &rows, affects);
             }
             let parse = |s: &str| {
@@ -2385,6 +2386,7 @@ fn props_multi(
     c: &ddc_ui::Catalog,
     ed: &mut Editor,
     toasts: &mut ddc_ui::notify::Toasts,
+    icons: &mut ddc_ui::icons::IconCache,
 ) {
     let ru = c.lang == Lang::Ru;
     let cats = sel_categories(&ed.selection, ru);
@@ -2457,16 +2459,17 @@ fn props_multi(
             if ui_kit::heading(ui, crate::tr_str(ru, "type_dialog.panels.instance")) {
                 ui_kit::props(ui, "sel.multi", |ui| {
                     ui_kit::kv_widget(ui, crate::tr_str(ru, "type_dialog.panels.type"), |ui| {
-                        let rows = type_items::items(&ed.types, u, ru);
-                        match TypePick::new("sel.mtype", &rows, ct)
-                            .texts(type_items::texts(ru))
-                            .width(ui_kit::WIDGET_W)
-                            .show(ui, th)
-                        {
-                            Some(Pick::Id(id)) => new_t = Some(id),
-                            Some(Pick::EditType) => edit_type = true,
-                            None => {}
-                        }
+                        ui.horizontal(|ui| {
+                            let rows = type_items::items(&ed.types, u, ru);
+                            let pick = TypePick::new("sel.mtype", &rows, ct)
+                                .texts(type_items::texts_props(ru))
+                                .width(type_items::picker_w(ui, th))
+                                .show(ui, th);
+                            if let Some(Pick::Id(id)) = pick {
+                                new_t = Some(id);
+                            }
+                            edit_type = type_items::edit_type_button(ui, icons, th, ru);
+                        });
                     });
                     let hl = crate::tr_str(ru, "type_dialog.panels.height");
                     let hint = if ch.is_none() { various.as_str() } else { "" };
