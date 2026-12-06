@@ -519,6 +519,7 @@ pub fn run(
                     .find(|(t, _)| t.contains(s.arg.as_str()) || t.contains(shaped.as_str()))
                     .ok_or_else(|| err("tap-text: no such text on the screen"))?;
                 let p = hit.1.center();
+                eprintln!("tap-text {:?} at {:?}", hit.0, hit.1);
                 let b = egui::PointerButton::Primary;
                 let m = egui::Modifiers::NONE;
                 r.pass(

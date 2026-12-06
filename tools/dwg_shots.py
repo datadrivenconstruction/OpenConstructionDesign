@@ -24,5 +24,5 @@ for lang in ("en", "de", "ar"):
             open(f, "w", encoding="utf8").write(HEAD.format(l=lang, t=theme) + text)
             r = subprocess.run([EXE, "--ui-shot", f, "--no-recovery"], capture_output=True, text=True, timeout=200, encoding="utf8", errors="replace")
             print(name, r.returncode, flush=True)
-            if r.returncode:
+            if True:
                 open(f"shots/{name}.err", "w", encoding="utf8").write(r.stdout[-2000:] + r.stderr[-3000:])
