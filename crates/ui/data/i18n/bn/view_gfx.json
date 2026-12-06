@@ -179,6 +179,7 @@
  "view_props.far_clip": "দূরবর্তী ক্লিপ",
  "view_props.far_clip_tip": "ভিউয়ের গভীরতার ওপারের জিনিস লুকান",
  "view_props.far_depth": "ভিউয়ের গভীরতা",
+ "view_props.cut": "কাট তল",
  "view_props.section_box_tip": "একটি বাক্স দিয়ে 3D ভিউ ক্রপ করুন; আকার বদলাতে এর হ্যান্ডেল টানুন",
  "view_props.template": "ভিউ টেমপ্লেট",
  "view_props.template_none": "কিছু নয়",

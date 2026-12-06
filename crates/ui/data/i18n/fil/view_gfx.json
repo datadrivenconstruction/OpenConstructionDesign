@@ -179,6 +179,7 @@
  "view_props.far_clip": "Far clip",
  "view_props.far_clip_tip": "Itago ang nasa labas ng lalim ng view",
  "view_props.far_depth": "Lalim ng view",
+ "view_props.cut": "Hiwa",
  "view_props.section_box_tip": "I-crop ang 3D view gamit ang kahon; i-drag ang mga handle nito para baguhin ang laki",
  "view_props.template": "Template ng view",
  "view_props.template_none": "Wala",
