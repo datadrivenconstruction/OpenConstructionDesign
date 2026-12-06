@@ -80,6 +80,7 @@ const ACTIONS: &[&str] = &[
     "view",
     "quiet",
     "run",
+    "dwg-export",
     "tab",
     "mode",
     "at",
@@ -452,6 +453,11 @@ pub fn run(
                 }
                 // the tool takes its first frame before the next click, as it does for a person
                 r.pass(&mut app, vec![], 3);
+            }
+            "dwg-export" => {
+                crate::dwg_export::request(None, Some(std::env::temp_dir().join("ddc-shot.dwg")));
+                app.run(crate::dwg_export::CMD);
+                r.pass(&mut app, vec![], 1);
             }
             "mode" => app.ed.set_mode(match s.arg.as_str() {
                 "wall" => crate::wall_tool::Mode::Polyline,
