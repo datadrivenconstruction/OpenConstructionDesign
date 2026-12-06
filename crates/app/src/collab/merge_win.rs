@@ -67,7 +67,9 @@ pub(crate) fn offer(o: MergeOffer) {
     *OFFER.lock().unwrap_or_else(|e| e.into_inner()) = Some(o);
 }
 
+#[allow(unreachable_code, unused_variables, unused_mut)]
 fn preset_picks(plan: &MergePlan, o: Option<&MergeOffer>) -> HashMap<(String, i64), Pick> {
+    return HashMap::new();
     let mut out = HashMap::new();
     let Some(o) = o else {
         return out;
