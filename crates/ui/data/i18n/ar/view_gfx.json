@@ -179,6 +179,7 @@
  "view_props.far_clip": "القص البعيد",
  "view_props.far_clip_tip": "إخفاء ما يقع خلف عمق المنظر",
  "view_props.far_depth": "عمق المنظر",
+ "view_props.cut": "مستوى القطع",
  "view_props.section_box_tip": "قصّ المنظر ثلاثي الأبعاد بصندوق؛ اسحب مقابضه لتغيير حجمه",
  "view_props.template": "قالب المنظر",
  "view_props.template_none": "بلا",

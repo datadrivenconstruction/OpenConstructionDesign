@@ -179,6 +179,7 @@
  "view_props.far_clip": "Kauge kärpimine",
  "view_props.far_clip_tip": "Peida see, mis jääb vaate sügavusest kaugemale",
  "view_props.far_depth": "Vaate sügavus",
+ "view_props.cut": "Lõige",
  "view_props.section_box_tip": "Kärbi 3D-vaadet kastiga; suuruse muutmiseks lohista selle käepidemeid",
  "view_props.template": "Vaatemall",
  "view_props.template_none": "Puudub",

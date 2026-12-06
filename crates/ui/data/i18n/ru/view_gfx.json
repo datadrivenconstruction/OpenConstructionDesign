@@ -180,6 +180,7 @@
  "view_props.far_clip": "Дальняя отсечка",
  "view_props.far_clip_tip": "Скрыть всё, что лежит за глубиной вида",
  "view_props.far_depth": "Глубина вида",
+ "view_props.cut": "Сечение",
  "view_props.section_box_tip": "Обрезать 3D-вид рамкой; тяните её ручки, чтобы изменить размер",
  "view_props.template": "Шаблон вида",
  "view_props.template_none": "Нет",

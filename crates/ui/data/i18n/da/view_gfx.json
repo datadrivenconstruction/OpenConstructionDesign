@@ -179,6 +179,7 @@
  "view_props.far_clip": "Fjern beskæring",
  "view_props.far_clip_tip": "Skjul det, der ligger bag visningens dybde",
  "view_props.far_depth": "Visningsdybde",
+ "view_props.cut": "Snitplan",
  "view_props.section_box_tip": "Beskær 3D-visningen med en boks; træk i dens håndtag for at ændre størrelsen",
  "view_props.template": "Visningsskabelon",
  "view_props.template_none": "Ingen",

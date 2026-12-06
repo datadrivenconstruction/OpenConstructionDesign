@@ -179,6 +179,7 @@
  "view_props.far_clip": "Uzoq qirqish",
  "view_props.far_clip_tip": "Ko'rinish chuqurligidan nariga o'tganini yashirish",
  "view_props.far_depth": "Ko'rinish chuqurligi",
+ "view_props.cut": "Kesim",
  "view_props.section_box_tip": "3D ko'rinishni quti bilan qirqish; o'lchamini o'zgartirish uchun tutqichlarini suring",
  "view_props.template": "Ko'rinish shabloni",
  "view_props.template_none": "Yo'q",
