@@ -11,6 +11,7 @@ HEAD = "size 1280x800\nscale 1\nlang {l}\ntheme {t}\nframes 1\n"
 for lang in ("en", "de", "ar"):
     tr = json.load(open(f"crates/ui/data/i18n/{lang}/dwg_export.json", encoding="utf8"))
     card = tr["ai.export_dwg.save"]
+    allsh = json.load(open(f"crates/ui/data/i18n/{lang}/shv.json", encoding="utf8"))["shv.all_sheets"]
     btn = tr["sheets.print.dwg"].rstrip("…").strip()
     for theme in ("light", "dark"):
         body = {

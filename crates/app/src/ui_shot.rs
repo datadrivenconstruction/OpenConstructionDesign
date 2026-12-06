@@ -473,8 +473,10 @@ pub fn run(
                         .add_plan_sheet_set(&name, &tpl, &[level], 100.0, (176.4, 172.3))
                         .map_err(|e| err(&e.to_string()))?;
                 }
-                crate::dwg_export::request(None, Some(std::env::temp_dir().join("ddc-shot.dwg")));
-                app.run(crate::dwg_export::CMD);
+                if s.arg != "many" {
+                    crate::dwg_export::request(None, Some(std::env::temp_dir().join("ddc-shot.dwg")));
+                    app.run(crate::dwg_export::CMD);
+                }
             }
             "mode" => app.ed.set_mode(match s.arg.as_str() {
                 "wall" => crate::wall_tool::Mode::Polyline,
