@@ -254,7 +254,7 @@ jobs:
             curl -fsSL -o "$lr.tar.xz" "https://github.com/LibreDWG/libredwg/releases/download/$DWG_READER/libredwg-$DWG_READER.tar.xz" &&
             echo "$DWG_READER_SHA256  $lr.tar.xz" | sha256sum -c - &&
             mkdir -p "$lr" && tar -xJf "$lr.tar.xz" -C "$lr" --strip-components=1 &&
-            (cd "$lr" && ./configure -q --disable-bindings --disable-shared --disable-werror CFLAGS="-O2 -Wno-error" > configure.log && make -s -j"$(nproc)" -C src > make.log && make -s -C programs dwgread dwg2dxf >> make.log) &&
+            (cd "$lr" && ./configure -q --disable-bindings --disable-shared --disable-werror CFLAGS="-O0 -std=gnu11 -fwrapv -fno-strict-aliasing -Wno-error" > configure.log && make -s -j"$(nproc)" -C src > make.log && make -s -C programs dwgread dwg2dxf >> make.log) &&
             python tools/dwg_external_check.py "$RUNNER_TEMP/dwg" "$lr/programs"
           } > dwg_check.log 2>&1 || rc=$?
           tail -n 60 dwg_check.log
