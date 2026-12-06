@@ -2,7 +2,7 @@
  "panel_fold.collapse": "Tiivistä {name}",
  "panel_fold.expand": "Laajenna {name}",
  "panel_fold.name.table": "Tietotaulukko",
- "cmd.ui.panel.fold.ai_chat": "Paneeli: tiivistä/laajenna Tekoälyavustaja",
- "cmd.ui.panel.fold.table": "Paneeli: tiivistä/laajenna Tietotaulukko",
- "cmd.ui.panel.fold.help": "Paneeli: tiivistä/laajenna Komennot ja näppäimet"
+ "cmd.ui.panel.fold.ai_chat": "Tiivistä/laajenna Tekoälyavustaja",
+ "cmd.ui.panel.fold.table": "Tiivistä/laajenna Tietotaulukko",
+ "cmd.ui.panel.fold.help": "Tiivistä/laajenna Komennot ja näppäimet"
 }

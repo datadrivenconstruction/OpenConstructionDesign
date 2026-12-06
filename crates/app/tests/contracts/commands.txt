@@ -259,9 +259,9 @@ mass.slab_by_face | P R M | - | ? | ? | todo |
 mass.roof_by_face | P R M | - | ? | ? | todo |
 mass.floors | P R M | - | ? | ? | todo |
 ui.panel.browser | P A | - | ? | ? | todo |
-ui.panel.fold.ai_chat | P A | - | ? | ? | todo |
-ui.panel.fold.help | P A | - | ? | ? | todo |
-ui.panel.fold.table | P A | - | ? | ? | todo |
+ui.panel.fold.ai_chat | P A | - | 0 | once | run |
+ui.panel.fold.help | P A | - | 0 | once | run |
+ui.panel.fold.table | P A | - | 0 | once | run |
 ui.panel.props | P A | - | ? | ? | todo |
 ui.panels.reset | P A | - | ? | ? | todo |
 ui.start | P A | - | ? | ? | todo |

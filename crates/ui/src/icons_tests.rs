@@ -182,6 +182,10 @@ const SAME_TOOL: &[(&str, &str)] = &[
     ("help.shortcuts", "mgr.keymap"),
     // the assistant: its panel and "ask" are one tool
     ("ai.panel", "ai.ask"),
+    // folding a panel is the glyph of the panel
+    ("ui.panel.fold.ai_chat", "ai.ask"),
+    ("ui.panel.fold.help", "help.reference"),
+    ("ui.panel.fold.table", "data.table"),
 ];
 
 #[test]

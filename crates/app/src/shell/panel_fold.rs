@@ -15,6 +15,7 @@ use egui::{self, pos2, vec2, Rect, Sense};
 
 /// Height of the strip a bottom or top panel leaves when collapsed.
 pub const STRIP_H: f32 = 24.0;
+const STATUS_TAB_W: f32 = 200.0;
 
 /// Where a panel sits, which way its chevron points and which strip stands in for it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -347,6 +348,20 @@ pub fn strip(ctx: &egui::Context, app: &mut EditorApp, id: &str) -> bool {
                     let mut hold = fold::Hold::default();
                     let out = fold::rail(ui, ui.max_rect(), strip_id.with("b"), th, icons, &rt, edge, &mut hold);
                     clicked = out.clicked;
+                });
+        }
+        // the status bar's tab floats over the canvas, which keeps its whole height
+        Place::Bottom if id == "status" => {
+            let (w, sr) = (STATUS_TAB_W, ctx.screen_rect());
+            let x = if ddc_ui::i18n::rtl() { sr.right() - 8.0 - w } else { sr.left() + 8.0 };
+            let rect = Rect::from_min_size(pos2(x, sr.bottom() - STRIP_H), vec2(w, STRIP_H));
+            egui::Area::new(strip_id)
+                .order(egui::Order::Foreground)
+                .fixed_pos(rect.min)
+                .show(ctx, |ui| {
+                    ui.painter().rect_filled(rect, th.radius("md"), fill);
+                    let mut inner = ui.new_child(egui::UiBuilder::new().max_rect(rect));
+                    clicked = bar_strip(&mut inner, th, icons, d, &t, &name, &keys);
                 });
         }
         Place::Top | Place::Bottom => {

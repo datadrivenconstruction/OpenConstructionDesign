@@ -2,7 +2,7 @@
  "panel_fold.collapse": "כיווץ {name}",
  "panel_fold.expand": "הרחבת {name}",
  "panel_fold.name.table": "טבלת נתונים",
- "cmd.ui.panel.fold.ai_chat": "חלונית: כיווץ/הרחבת עוזר AI",
- "cmd.ui.panel.fold.table": "חלונית: כיווץ/הרחבת טבלת נתונים",
- "cmd.ui.panel.fold.help": "חלונית: כיווץ/הרחבת פקודות ומקשים"
+ "cmd.ui.panel.fold.ai_chat": "כיווץ/הרחבת עוזר AI",
+ "cmd.ui.panel.fold.table": "כיווץ/הרחבת טבלת נתונים",
+ "cmd.ui.panel.fold.help": "כיווץ/הרחבת פקודות ומקשים"
 }
