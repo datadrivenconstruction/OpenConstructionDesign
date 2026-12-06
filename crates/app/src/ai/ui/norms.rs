@@ -253,6 +253,19 @@ fn values_text(cat: &Catalog, f: &NormFinding, u: Units) -> String {
     )
 }
 
+/// The parameters the rules read, in the interface language; a name without a text stays as is.
+pub(crate) fn missing_line(cat: &Catalog, missing: &[&str]) -> String {
+    let named: Vec<String> = missing
+        .iter()
+        .map(|n| {
+            let key = format!("norms.param.{n}");
+            let t = cat.t(&key);
+            if t == key { n.to_string() } else { t }
+        })
+        .collect();
+    cat.tf("norms.fields_missing", &[("names", &named.join(", "))])
+}
+
 /// The section of the Checks tab.
 pub fn section(
     ui: &mut Ui,
@@ -292,7 +305,7 @@ pub(crate) fn view(
     }
     note(ui, th, &cat.t("norms.example_note"));
     if !nm.missing.is_empty() {
-        let text = cat.tf("norms.fields_missing", &[("names", &nm.missing.join(", "))]);
+        let text = missing_line(cat, &nm.missing);
         note(ui, th, &text);
         if Button::secondary(&cat.t("norms.fields_add"))
             .small()

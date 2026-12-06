@@ -1,0 +1,13 @@
+{
+ "ai.plan.cut_apply_tip": "Applies the {n} finished changes now as one undo step; what the turn did not reach stays out.",
+ "ai.ask.go_msg": "Make the plan with these answers now, without further questions.",
+ "ai.ask.send_tip": "Sends the marked answers; the AI assistant makes the plan with them.",
+ "ai.ask.send_off": "Pick an answer or type your own first.",
+ "ai.ask.next_tip": "Goes to the next question; the marked answer is kept.",
+ "ai.ask.start_tip": "The AI assistant decides what is still open and says what it assumed.",
+ "norms.param.Purpose": "Purpose",
+ "norms.param.Occupants": "Occupants",
+ "norms.param.EvacuationExit": "Evacuation exit",
+ "norms.param.Accessible": "Accessible",
+ "norms.param.Headroom": "Headroom"
+}

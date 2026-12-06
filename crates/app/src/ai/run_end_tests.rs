@@ -377,3 +377,74 @@ fn a_read_question_gets_read_tools_and_the_counts_in_one_small_request() {
     println!("change request tokens: {full}");
     assert!(out.iter().all(|n| *n < full), "{out:?} vs {full}");
 }
+
+/// The scripted replies with the usage a server reports: each request as `now_tokens` counts it,
+/// plus what a thinking model writes in a step.
+struct Metered(Arc<ScriptedProvider>);
+
+const STEP_OUT: u64 = 1500;
+
+impl ddc_ai::Provider for Metered {
+    fn stream(
+        &self,
+        req: &ddc_ai::ChatRequest<'_>,
+        sink: &mut dyn FnMut(ddc_ai::StreamEvent) -> ddc_ai::Flow,
+    ) -> Result<(), ddc_ai::ProviderError> {
+        let p = &self.0;
+        p.stream(req, &mut |e| match e {
+            ddc_ai::StreamEvent::Usage(_) => {
+                let sent = now_tokens(p.requests().last().unwrap()) as u64;
+                sink(ddc_ai::StreamEvent::Usage(Usage { input_tokens: sent, output_tokens: STEP_OUT, ..Usage::default() }))
+            }
+            e => sink(e),
+        })
+    }
+
+    fn list_models(&self) -> Result<Vec<String>, ddc_ai::ProviderError> {
+        self.0.list_models()
+    }
+}
+
+/// A 7 x 10 m house of one storey: outer walls and two inner ones.
+fn small_house() -> Editor {
+    let mut ed = editor();
+    let runs = [((0.0, 0.0), (7.0, 0.0)), ((7.0, 0.0), (7.0, 10.0)), ((7.0, 10.0), (0.0, 10.0)), ((0.0, 10.0), (0.0, 0.0)), ((0.0, 5.0), (7.0, 5.0)), ((3.5, 5.0), (3.5, 10.0))];
+    for (a, b) in runs {
+        let spec = WallSpec { a, b, level: ed.level, base_offset: 0.0, height: 3.0, wall_type: ed.types[0].id, offset0: None };
+        ed.model.add_wall(&spec).unwrap();
+    }
+    ed.model.load_family(DESK).unwrap();
+    ed.reload().unwrap();
+    ed
+}
+
+/// AA2: furnishing the small house the way a live model did it (reads, then one piece a step)
+/// fits the default turn limits: no stop, every piece applied in the one turn.
+#[test]
+fn furnishing_a_small_house_runs_in_one_turn_without_a_stop() {
+    let mut ed = small_house();
+    let fam = ed.model.family_id("Desk").unwrap().unwrap();
+    let ty = ed.model.comp_types(fam).unwrap()[0].0;
+    let mut turns = vec![
+        call("get_context", json!({})),
+        call("query_elements", json!({"filter": "room"})),
+        call("describe_category", json!({"category": "comp"})),
+    ];
+    let spots: Vec<(f64, f64)> = (0..16).map(|i| (0.8 + 1.4 * f64::from(i % 4), 1.0 + 2.4 * f64::from(i / 4))).collect();
+    for (i, (x, y)) in spots.iter().enumerate() {
+        let item = json!({"title": format!("Piece {}", i + 1), "cat": "comp", "items": [{"type": format!("comp_type:{ty}"), "at": [x, y, 0]}]});
+        turns.push(call("create_elements", item));
+    }
+    turns.push(say("The 16 pieces are planned."));
+    let script = ScriptedProvider::new(turns);
+    let (mut q, _) = req("Furnish the house: living room, kitchen and two bedrooms", vec![]);
+    q.provider = Arc::new(Metered(script.clone()));
+    let before = ed.model.components(None).unwrap().len();
+    let r = run_with(&mut ed, &q, Extras::default());
+    let used: u64 = script.requests().iter().map(|s| now_tokens(s) as u64 + STEP_OUT).sum();
+    println!("furnishing: {} requests, {used} tokens", script.requests().len());
+    assert_eq!((r.limit, r.failed.as_deref(), r.held_partial), (None, None, false), "{used} tokens: {}", r.answer);
+    assert_eq!(script.remaining(), 0, "the turn ran to its answer");
+    assert!(r.applied.is_some(), "{}", r.answer);
+    assert_eq!(ed.model.components(None).unwrap().len(), before + 16);
+}

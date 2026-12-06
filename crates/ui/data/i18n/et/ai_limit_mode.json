@@ -20,7 +20,7 @@
  "ai.limit.name_filtered": "mudeliteenuse filter",
  "ai.limit.name_empty": "tühi vastus",
  "ai.plan.cut": "Plaan on poolik: käik peatus kohas {what}. Kõik varem valminu on siin, kuid osi puudub.",
- "ai.plan.cut_first": "Plaan on poolik. Jätka siit või märgi „Rakenda plaan nii, nagu see on“.",
+ "ai.plan.cut_first": "Plaan on poolik. Jätka siit või klõpsa selle nupu kõrval „Rakenda plaan nii, nagu see on“.",
  "ai.plan.cut_accept": "Rakenda plaan nii, nagu see on",
  "ai.err.limit_calls": "Peatus ühe käigu {n} tööriistakutse piiril. Seni tehtu jääb vestlusesse ja mustandisse.",
  "ai.settings.project_cost": "Kuluta kõige rohkem, projekti kohta",

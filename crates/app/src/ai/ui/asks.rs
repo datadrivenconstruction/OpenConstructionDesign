@@ -75,6 +75,45 @@ pub fn shown(text: &str, open: bool) -> String {
     out
 }
 
+impl AskState {
+    fn fresh(text: &str, asks: &[Ask]) -> AskState {
+        AskState {
+            text: text.to_string(),
+            answers: vec![String::new(); asks.len()],
+            own: vec![String::new(); asks.len()],
+            at: 0,
+        }
+    }
+
+    /// What Send sends: a question the person left alone takes its recommended (first) answer.
+    fn with_defaults(&self, asks: &[Ask]) -> AskState {
+        let answers = asks.iter().enumerate().map(|(i, a)| {
+            let mine = self.answers.get(i).cloned().unwrap_or_default();
+            let own = self.own.get(i).is_some_and(|o| !o.trim().is_empty());
+            match a.options.first() {
+                Some(best) if mine.is_empty() && !own => best.0.clone(),
+                _ => mine,
+            }
+        });
+        AskState { text: self.text.clone(), answers: answers.collect(), own: self.own.clone(), at: self.at }
+    }
+}
+
+/// What Send sends for `text` when the person keeps the recommended answers.
+pub fn default_reply(text: &str, go: &str) -> String {
+    let (_, asks) = parse(text);
+    with_go(message(&asks, &AskState::fresh(text, &asks).with_defaults(&asks)), go)
+}
+
+/// The answers and the request to plan with them now: no second round of questions.
+fn with_go(answers: String, go: &str) -> String {
+    if answers.is_empty() {
+        answers
+    } else {
+        format!("{answers}\n{go}")
+    }
+}
+
 /// The questions waiting under the last reply.
 pub fn waiting(log: &[Entry]) -> Vec<Ask> {
     match log.last() {
@@ -83,13 +122,17 @@ pub fn waiting(log: &[Entry]) -> Vec<Ask> {
     }
 }
 
-/// The message the answers make: one line a question, the unanswered ones left out.
+/// The message the answers make: one line a question, the unanswered ones left out. A picked
+/// answer carries its meaning: the reply may reach a chat that never saw the question.
 fn message(asks: &[Ask], st: &AskState) -> String {
     let mut out = vec![];
     for (i, a) in asks.iter().enumerate() {
         let own = st.own[i].trim();
         let answer = if own.is_empty() { st.answers[i].as_str() } else { own };
-        if !answer.is_empty() {
+        let meaning = a.options.iter().find(|o| own.is_empty() && o.0 == answer).map_or("", |o| o.1.as_str());
+        if !answer.is_empty() && !meaning.is_empty() {
+            out.push(format!("{} {answer}: {meaning}", a.question));
+        } else if !answer.is_empty() {
             out.push(format!("{} {answer}", a.question));
         }
     }
@@ -122,14 +165,10 @@ pub(super) fn card(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, mode: ddc_ai::Mod
         return;
     };
     if st.asks.text != *text {
-        st.asks = AskState {
-            text: text.clone(),
-            answers: vec![String::new(); asks.len()],
-            own: vec![String::new(); asks.len()],
-            at: 0,
-        };
+        st.asks = AskState::fresh(text, &asks);
     }
     let (th, cat) = (cx.th, cx.cat);
+    let go = cat.t("ai.ask.go_msg");
     let mut send = None;
     let i = st.asks.at.min(asks.len() - 1);
     let a = &asks[i];
@@ -145,7 +184,10 @@ pub(super) fn card(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, mode: ddc_ai::Mod
     let digit = if st.card.in_card { typed_digit(ui, st.card.tool_types) } else { None };
     let mut ids = Vec::with_capacity(a.options.len());
     for (k, (label, note)) in a.options.iter().enumerate() {
-        let on = st.asks.answers[i] == *label && st.asks.own[i].trim().is_empty();
+        let own_empty = st.asks.own[i].trim().is_empty();
+        let picked = st.asks.answers[i] == *label;
+        // nothing picked yet: the recommended answer is the one Send takes, so it shows marked
+        let on = own_empty && (picked || (k == 0 && st.asks.answers[i].is_empty()));
         let best = k == 0 && a.options.len() > 1;
         let cap = st.card.in_card.then_some(k).filter(|k| *k < 9);
         let by_key = digit == Some(k);
@@ -153,9 +195,12 @@ pub(super) fn card(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, mode: ddc_ai::Mod
         ids.push(oid);
         if clicked || by_key {
             st.asks.own[i].clear();
-            st.asks.answers[i] = if on { String::new() } else { label.clone() };
-            if asks.len() == 1 && !on {
-                send = Some(message(&asks, &st.asks));
+            // one question alone: a tap answers it, also on the answer already marked
+            if asks.len() == 1 {
+                st.asks.answers[i] = label.clone();
+                send = Some(with_go(message(&asks, &st.asks), &go));
+            } else {
+                st.asks.answers[i] = if picked { String::new() } else { label.clone() };
             }
         }
         ui.add_space(space::XS);
@@ -182,7 +227,7 @@ pub(super) fn card(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, mode: ddc_ai::Mod
     );
     if r.lost_focus() && ui.input(|k| k.key_pressed(egui::Key::Enter)) {
         if asks.len() == 1 {
-            send = Some(message(&asks, &st.asks));
+            send = Some(with_go(message(&asks, &st.asks), &go));
         } else {
             st.asks.at = (i + 1).min(asks.len() - 1);
         }
@@ -314,16 +359,19 @@ pub(super) fn actions(
     let asks = waiting(&st.log);
     let (th, cat) = (cx.th, cx.cat);
     let fresh = matches!(st.log.last(), Some(Entry::Assistant(t)) if *t == st.asks.text);
-    let ready = if fresh { message(&asks, &st.asks) } else { String::new() };
+    let ready = if fresh { message(&asks, &st.asks.with_defaults(&asks)) } else { String::new() };
+    let go = cat.t("ai.ask.go_msg");
     let at = if fresh { st.asks.at.min(asks.len().saturating_sub(1)) } else { 0 };
     let last = at + 1 >= asks.len();
     let mut send = None;
     kit::row_wrapped(ui, |ui| {
         let label = if last { cat.t("ai.ask.send") } else { cat.t("onb.next") };
         let b = if main { Button::primary(&label) } else { Button::secondary(&label) };
-        if b.enabled(!last || !ready.is_empty()).show(ui, th).clicked() {
+        let on = !last || !ready.is_empty();
+        let tip = cat.t(if !on { "ai.ask.send_off" } else if last { "ai.ask.send_tip" } else { "ai.ask.next_tip" });
+        if b.enabled(on).tooltip(&tip, "").show(ui, th).clicked() {
             if last {
-                send = Some(ready.clone());
+                send = Some(with_go(ready.clone(), &go));
             } else {
                 st.asks.at = at + 1;
             }
@@ -331,7 +379,8 @@ pub(super) fn actions(
         if at > 0 && Button::quiet(&cat.t("onb.back")).show(ui, th).clicked() {
             st.asks.at = at - 1;
         }
-        if Button::quiet(&cat.t("ai.ask.start")).show(ui, th).clicked() {
+        let start_tip = cat.t("ai.ask.start_tip");
+        if Button::quiet(&cat.t("ai.ask.start")).tooltip(&start_tip, "").show(ui, th).clicked() {
             let go = cat.t("ai.ask.start_msg");
             send = Some(if ready.is_empty() { go } else { format!("{ready}\n{go}") });
         }

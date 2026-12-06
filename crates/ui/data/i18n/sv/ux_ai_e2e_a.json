@@ -1,0 +1,13 @@
+{
+ "ai.plan.cut_apply_tip": "Tillämpar de {n} färdiga ändringarna nu som ett ångra-steg; det turen inte nådde lämnas utanför.",
+ "ai.ask.go_msg": "Gör planen nu med de här svaren, utan fler frågor.",
+ "ai.ask.send_tip": "Skickar de markerade svaren; AI-assistenten gör planen med dem.",
+ "ai.ask.send_off": "Välj ett svar eller skriv ditt eget först.",
+ "ai.ask.next_tip": "Går till nästa fråga; det markerade svaret behålls.",
+ "ai.ask.start_tip": "AI-assistenten avgör det som fortfarande är öppet och säger vad den antog.",
+ "norms.param.Purpose": "Ändamål",
+ "norms.param.Occupants": "Antal personer",
+ "norms.param.EvacuationExit": "Utrymningsväg",
+ "norms.param.Accessible": "Tillgänglig",
+ "norms.param.Headroom": "Fri höjd"
+}

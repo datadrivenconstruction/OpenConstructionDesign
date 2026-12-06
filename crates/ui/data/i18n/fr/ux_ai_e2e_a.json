@@ -1,0 +1,13 @@
+{
+ "ai.plan.cut_apply_tip": "Applique maintenant les {n} modifications terminées en une seule étape d'annulation ; ce que le tour n'a pas atteint reste dehors.",
+ "ai.ask.go_msg": "Fais le plan maintenant avec ces réponses, sans autre question.",
+ "ai.ask.send_tip": "Envoie les réponses cochées ; l'assistant IA fait le plan avec elles.",
+ "ai.ask.send_off": "Choisissez d'abord une réponse ou écrivez la vôtre.",
+ "ai.ask.next_tip": "Passe à la question suivante ; la réponse cochée est conservée.",
+ "ai.ask.start_tip": "L'assistant IA tranche ce qui reste ouvert et dit ce qu'il a supposé.",
+ "norms.param.Purpose": "Usage",
+ "norms.param.Occupants": "Occupants",
+ "norms.param.EvacuationExit": "Sortie d'évacuation",
+ "norms.param.Accessible": "Accessible",
+ "norms.param.Headroom": "Hauteur libre"
+}

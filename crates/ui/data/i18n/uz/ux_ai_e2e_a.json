@@ -1,0 +1,13 @@
+{
+ "ai.plan.cut_apply_tip": "Tayyor {n} ta o‘zgarishni hozir bitta bekor qilish qadami sifatida qo‘llaydi; navbat yetmagan qism tashqarida qoladi.",
+ "ai.ask.go_msg": "Shu javoblar bilan rejani hozir tuzing, boshqa savollarsiz.",
+ "ai.ask.send_tip": "Belgilangan javoblarni yuboradi; SI yordamchisi ular asosida reja tuzadi.",
+ "ai.ask.send_off": "Avval javob tanlang yoki o‘z javobingizni yozing.",
+ "ai.ask.next_tip": "Keyingi savolga o‘tadi; belgilangan javob saqlanadi.",
+ "ai.ask.start_tip": "Ochiq qolganini SI yordamchisi o‘zi hal qiladi va nimani taxmin qilganini aytadi.",
+ "norms.param.Purpose": "Vazifasi",
+ "norms.param.Occupants": "Odamlar soni",
+ "norms.param.EvacuationExit": "Evakuatsiya chiqishi",
+ "norms.param.Accessible": "Qulay kirish",
+ "norms.param.Headroom": "Bo‘sh balandlik"
+}

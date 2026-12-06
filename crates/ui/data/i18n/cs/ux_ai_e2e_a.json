@@ -1,0 +1,13 @@
+{
+ "ai.plan.cut_apply_tip": "Použije teď {n} hotových změn jako jeden krok zpět; co tah nestihl, zůstane mimo.",
+ "ai.ask.go_msg": "Vytvoř teď plán s těmito odpověďmi, bez dalších otázek.",
+ "ai.ask.send_tip": "Odešle označené odpovědi; AI asistent podle nich vytvoří plán.",
+ "ai.ask.send_off": "Nejdřív vyberte odpověď nebo napište vlastní.",
+ "ai.ask.next_tip": "Přejde na další otázku; označená odpověď zůstane.",
+ "ai.ask.start_tip": "AI asistent rozhodne, co zůstává otevřené, a řekne, co předpokládal.",
+ "norms.param.Purpose": "Účel",
+ "norms.param.Occupants": "Počet osob",
+ "norms.param.EvacuationExit": "Únikový východ",
+ "norms.param.Accessible": "Bezbariérový",
+ "norms.param.Headroom": "Podchodná výška"
+}

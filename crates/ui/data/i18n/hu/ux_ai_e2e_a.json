@@ -1,0 +1,13 @@
+{
+ "ai.plan.cut_apply_tip": "Most egy visszavonási lépésként alkalmazza a {n} kész módosítást; amit a kör nem ért el, kimarad.",
+ "ai.ask.go_msg": "Készítsd el most a tervet ezekkel a válaszokkal, további kérdések nélkül.",
+ "ai.ask.send_tip": "Elküldi a megjelölt válaszokat; az MI-asszisztens ezekkel készíti el a tervet.",
+ "ai.ask.send_off": "Előbb válasszon egy választ, vagy írja be a sajátját.",
+ "ai.ask.next_tip": "A következő kérdésre lép; a megjelölt válasz megmarad.",
+ "ai.ask.start_tip": "Az MI-asszisztens maga dönt a nyitott kérdésekről, és elmondja, mit feltételezett.",
+ "norms.param.Purpose": "Rendeltetés",
+ "norms.param.Occupants": "Létszám",
+ "norms.param.EvacuationExit": "Menekülési kijárat",
+ "norms.param.Accessible": "Akadálymentes",
+ "norms.param.Headroom": "Szabad belmagasság"
+}
