@@ -178,6 +178,7 @@ pub fn panel(ui: &mut egui::Ui, ed: &mut Editor, v: ViewKey, shown: &Shown) -> O
     let u = ed.tool.units;
     let mut patch = Patch::default();
     let mut act = None;
+    let th = ddc_ui::theme::of(ui.ctx());
     ui_kit::props(ui, "view_props", |ui| {
         if let Some(s) = p.scale {
             let mut list: Vec<f64> = SCALES.to_vec();
@@ -232,7 +233,8 @@ pub fn panel(ui: &mut egui::Ui, ed: &mut Editor, v: ViewKey, shown: &Shown) -> O
         match (&p.section, v) {
             (Some(s), _) => {
                 let mut on = s.far_clip;
-                let r = ui_kit::kv_widget(ui, &tr("view_props.crop"), |ui| ui.checkbox(&mut on, tr("view_props.far_clip")));
+                let label = tr("view_props.far_clip");
+                let r = ui_kit::kv_widget(ui, &tr("view_props.crop"), |ui| ddc_ui::widgets::checkbox(ui, &th, &mut on, &label));
                 r.on_hover_text(tr("view_props.far_clip_tip"));
                 if on != s.far_clip {
                     patch.far_clip = Some(on);
@@ -246,7 +248,8 @@ pub fn panel(ui: &mut egui::Ui, ed: &mut Editor, v: ViewKey, shown: &Shown) -> O
             }
             (None, ViewKey::ThreeD) => {
                 let mut on = shown.section_box;
-                let r = ui_kit::kv_widget(ui, &tr("view_props.crop"), |ui| ui.checkbox(&mut on, tr("cmd.view.section_box")));
+                let label = tr("cmd.view.section_box");
+                let r = ui_kit::kv_widget(ui, &tr("view_props.crop"), |ui| ddc_ui::widgets::checkbox(ui, &th, &mut on, &label));
                 r.on_hover_text(tr("view_props.section_box_tip"));
                 if on != shown.section_box {
                     act = Some(Act::SectionBox);
@@ -270,7 +273,6 @@ pub fn panel(ui: &mut egui::Ui, ed: &mut Editor, v: ViewKey, shown: &Shown) -> O
         }
     });
     let (label, desc) = (tr("cmd.view.zoom_fit"), tr("cmd.view.zoom_fit.desc"));
-    let th = ddc_ui::theme::of(ui.ctx());
     let fit = ddc_ui::widgets::Button::quiet(&label).small().tooltip(&desc, "ZF, Ctrl+0");
     if fit.show(ui, &th).clicked() {
         act = Some(Act::Fit);

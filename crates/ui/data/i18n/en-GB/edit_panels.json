@@ -32,7 +32,6 @@
  "edit_panels.sec.west": "West elevation",
  "edit_panels.sec.start": "section: line start",
  "edit_panels.sec.end": "section: line end",
- "edit_panels.sec.depth": "section: depth and view side",
  "edit_panels.sec.flipped": "view flipped",
  "edit_panels.sec.deleted": "view deleted",
  "edit_panels.sec.add_fail": "view not added: {e}",

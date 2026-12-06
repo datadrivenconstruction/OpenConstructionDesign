@@ -32,7 +32,6 @@
  "edit_panels.sec.west": "Fasade vest",
  "edit_panels.sec.start": "snitt: linjestart",
  "edit_panels.sec.end": "snitt: linjeslutt",
- "edit_panels.sec.depth": "snitt: dybde og visningsside",
  "edit_panels.sec.flipped": "visning snudd",
  "edit_panels.sec.deleted": "visning slettet",
  "edit_panels.sec.add_fail": "visning ikke lagt til: {e}",

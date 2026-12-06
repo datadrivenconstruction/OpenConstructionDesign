@@ -32,7 +32,6 @@
  "edit_panels.sec.west": "Фасад із заходу",
  "edit_panels.sec.start": "розріз: початок лінії",
  "edit_panels.sec.end": "розріз: кінець лінії",
- "edit_panels.sec.depth": "розріз: глибина і бік виду",
  "edit_panels.sec.flipped": "вид перевернуто",
  "edit_panels.sec.deleted": "вид видалено",
  "edit_panels.sec.add_fail": "вид не додано: {e}",
