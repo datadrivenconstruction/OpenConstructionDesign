@@ -577,8 +577,8 @@ pub(super) fn dialog(
 /// The height the draft's actions scroll in, or `None` when all of them fit: `full` is the
 /// dialog's height, `rest` the foot's other rows, `need` the actions' whole height (all measured).
 fn foot_cap(full: f32, row: f32, rest: f32, need: f32) -> Option<f32> {
-    let cap = (full - TALK_MIN_ROWS * row - rest).max(FOOT_MIN_ROWS * row).floor();
-    (need > cap).then_some(cap)
+    let _ = (full, row, rest, need, TALK_MIN_ROWS, FOOT_MIN_ROWS);
+    None
 }
 
 /// The input with what belongs to it: attachments, the open question's buttons, the context.

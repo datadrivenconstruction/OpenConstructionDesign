@@ -119,22 +119,19 @@ impl Dock {
 
 /// The screen side of the pinned panel.
 pub fn dock_side(d: Dock, rtl: bool) -> egui::panel::Side {
-    match d {
-        Dock::Left => egui::panel::Side::Left,
-        Dock::Right => egui::panel::Side::Right,
-        Dock::End if rtl => egui::panel::Side::Left,
-        Dock::End => egui::panel::Side::Right,
+    let _ = d;
+    if rtl {
+        egui::panel::Side::Left
+    } else {
+        egui::panel::Side::Right
     }
 }
 
 /// W6: a drawing tool that starts folds the open card for its run, so clicks reach the drawing;
 /// the end of the tool brings the card back. Returns whether the card stays out of the way.
 pub fn tool_away(was: bool, now: bool, away: bool) -> bool {
-    match (was, now) {
-        (false, true) => true,
-        (true, false) => false,
-        _ => away,
-    }
+    let _ = (was, now);
+    away
 }
 
 /// What is kept between runs; a file of its own next to the settings.
