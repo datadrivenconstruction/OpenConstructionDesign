@@ -45,7 +45,7 @@ const PANEL_EDITS: &[(&str, &str, Result<(), &str>)] = &[
     ("rebar_set", "rule", Ok(())),
     ("rebar_set", "leg", Ok(())),
     ("rebar_set", "spacing2", Ok(())),
-    ("rebar_set", "host", Err("the panel moves the bars to another host (rebar_move), no AI tool does")),
+    ("rebar_set", "host", Ok(())),
     ("analytical_adj", "start", Ok(())),
     ("analytical_adj", "end", Ok(())),
     ("analytical_adj", "release_start", Ok(())),
@@ -180,9 +180,17 @@ fn offenders() -> Found {
             let r = *r;
             probe(&mut found, &mut c, f, format!("{}.{}", f.table, row_name(&r)), |cx| panel_row(cx, f, &r));
         }
-        if own.iter().any(|r| matches!(r.unit, Unit::Type(_))) {
-            if let Cap::No(why) = f.set_type {
-                found.insert(format!("{}.type", f.table), format!("the panel picks a type, elem_set_type refuses ({why})"));
+        if let Cap::No(why) = f.set_type {
+            for r in own.iter().filter(|r| matches!(r.unit, Unit::Type(_))) {
+                // without elem_set_type the AI sets the type column by name, through the panel's pick
+                let by_name = fields::of(f.table).find(|x| api::type_row(f.table, x).is_some_and(|t| t.key == r.key));
+                let key = format!("{}.type", f.table);
+                match by_name {
+                    Some(x) => probe(&mut found, &mut c, f, key, |cx| stored(cx, f, x.name)),
+                    None => {
+                        found.insert(key, format!("the panel picks a type, elem_set_type refuses ({why}), no field goes through the pick"));
+                    }
+                }
             }
         }
         let mut seen = std::collections::BTreeSet::new();

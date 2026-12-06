@@ -45,6 +45,14 @@ fn choice_word(key: &str) -> &str {
     key.rsplit('.').next().unwrap_or(key)
 }
 
+/// The panel's type pick that holds the stored columns of field `f`: a type set by name goes
+/// through its setter, so the AI meets the panel's checks (a duct system takes no pipe).
+pub fn type_row(table: &str, f: &fields::Field) -> Option<Row> {
+    rows()
+        .into_iter()
+        .find(|r| r.kind == table && matches!(r.unit, Unit::Type(_)) && r.fields == f.cols)
+}
+
 /// Every parameter of element `id` of `table`.
 pub fn describe(m: &Model, table: &str, id: i64) -> Result<Vec<ParamRow>, Error> {
     let mut out = m.elem_params(table, id)?;
@@ -194,6 +202,12 @@ pub fn set(m: &mut Model, table: &str, id: i64, name: &str, value: &str, scope: 
         return (r.set)(m, id, v);
     }
     if let Some(f) = fields::find(m, table, id, name) {
+        if let Some(r) = type_row(table, f) {
+            let v = ddc_model::num_text::parse_stored(value.trim())
+                .filter(|v| v.fract() == 0.0)
+                .ok_or_else(|| Error::Invalid(format!("'{name}': a type is given by its whole-number id")))?;
+            return (r.set)(m, id, v);
+        }
         return (f.set)(m, id, value);
     }
     // a family or project parameter may share the name of a stored value
