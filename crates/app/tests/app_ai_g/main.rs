@@ -15,6 +15,7 @@ mod e2e_ai_edit_parity_2;
 
 mod e2e_click_edit;
 mod e2e_wall_editor;
+mod e2e_stair_editor;
 mod e2e_ai_family;
 mod e2e_ai_free;
 mod e2e_ai_layout;
