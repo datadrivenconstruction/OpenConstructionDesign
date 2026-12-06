@@ -15,7 +15,7 @@ fn rect(x0: f64, y0: f64, x1: f64, y1: f64) -> J {
 fn bungalow(bed_x1: f64, bed_windows: J) -> J {
     let two = json!([{"edge": 0, "offset": 1.0, "width": 1.5, "height": 1.4, "sill": 0.5},
                      {"edge": 0, "offset": 3.0, "width": 1.5, "height": 1.4, "sill": 0.5}]);
-    json!({"levels": [{"name": "L0", "elevation": 0.0, "height": 3.0}],
+    json!({"title": "Bungalow", "levels": [{"name": "L0", "elevation": 0.0, "height": 3.0}],
         "rooms": [
             {"level": "L0", "name": "Living", "use": "living", "polygon": rect(0.0, 0.0, 4.0, 6.0),
              "doors": [{"edge": 1, "offset": 3.0, "height": 2.1}], "windows": two},
