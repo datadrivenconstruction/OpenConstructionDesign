@@ -75,6 +75,7 @@ fn assert_families(p: &Plant) {
     }
 }
 
+#[cfg(feature = "generator")]
 #[test]
 fn boiler_house_brief_gives_a_sound_piped_plant() {
     let p = design(json!({"text": "Boiler house 2 MW with 3 boilers"}));

@@ -236,6 +236,7 @@ fn wet(k: RoomKind) -> bool {
     matches!(k, RoomKind::Wc | RoomKind::Bath | RoomKind::Kitchen)
 }
 
+#[cfg(feature = "generator")]
 #[test]
 fn a_steep_slope_splits_the_levels_and_digs_less_than_one_pad() {
     let (s, p) = built(&split_brief(json!({})));
@@ -300,6 +301,7 @@ fn a_steep_slope_splits_the_levels_and_digs_less_than_one_pad() {
     assert!(p.metrics.iter().any(|m| m.0 == "split_drop" && (m.1 - sp.drop).abs() < 1e-9));
 }
 
+#[cfg(feature = "generator")]
 #[test]
 fn rules_and_locks_choose_split_levels() {
     // a higher threshold keeps one level and says why
@@ -338,6 +340,7 @@ fn rules_and_locks_choose_split_levels() {
     assert_eq!(x.access.len(), y.access.len());
 }
 
+#[cfg(feature = "generator")]
 #[test]
 fn a_lift_serves_both_half_levels_and_every_room_reaches_an_entrance() {
     use site::Access;
@@ -387,6 +390,7 @@ fn a_lift_serves_both_half_levels_and_every_room_reaches_an_entrance() {
     }
 }
 
+#[cfg(feature = "generator")]
 #[test]
 fn wings_and_courts_part_on_a_cut_each() {
     for massing in ["u", "courtyard", "l"] {

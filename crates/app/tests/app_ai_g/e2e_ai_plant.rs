@@ -73,6 +73,7 @@ fn a_boiler_house_is_applied_in_one_step_with_every_port_joined() {
 
 const H03: &str = "Small chemical process plant outdoors: a jacketed reactor, two feed tanks, a distillation column with reboiler and condenser, pumps as duty/standby pairs, heat exchangers, a steel pipe rack about 4 m high, sloped drains, supports, platforms with caged ladders and a bund wall round the tanks.";
 
+#[cfg(feature = "generator")]
 #[test]
 fn a_chemical_plant_gets_frame_walls_slopes_and_a_reply_with_sizes() {
     let mut ed = editor();

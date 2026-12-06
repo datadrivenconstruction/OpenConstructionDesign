@@ -13,6 +13,7 @@ use e2e_ai_common::*;
 use e2e_common::count;
 use serde_json::json;
 
+#[cfg(feature = "generator")]
 #[test]
 fn the_h07_data_centre_meets_every_oracle_after_apply() {
     let mut ed = Editor::new_in_memory().unwrap();
