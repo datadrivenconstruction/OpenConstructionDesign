@@ -158,6 +158,8 @@ pub enum ToWorker {
     SetRun { apply: bool, own: Result<(i64, String), String> },
     /// The limits of the next turn and the mode the plan caps follow; sent before each turn.
     SetLimits(Limits, ddc_ai::limits::Reach),
+    /// How much the next turns ask (`ask_level`); sent before each turn.
+    SetAskLevel(super::ask_level::AskLevel),
     /// Images the person attached for comparison (a picture, or the first page of a PDF).
     SetReference(Vec<ddc_ai::ImageData>),
     /// The `point_ctx` block of the next turn (from `point::message` without the text); `None` clears it.
@@ -584,6 +586,12 @@ pub struct Core {
     pub hist_ask: Option<super::history::Ask>,
     /// The language of the last request in the person's own words.
     pub run_lang: &'static str,
+    /// How much the turns ask; whether this request already had its one "decide" turn, whether
+    /// one follows the turn that just ended, and the plan items the turn started with.
+    pub ask: super::ask_level::AskLevel,
+    pub ask_retried: bool,
+    pub ask_retry: bool,
+    pub ask_items0: usize,
     /// Values the `measure` tool returned this turn, each with its source.
     pub measured: Vec<(f64, &'static str)>,
     /// What the person wrote in this chat; quotes are checked against it.
@@ -1621,9 +1629,12 @@ impl Core {
             Some(false) => " run=command_line: the plan is only shown, not applied",
             None => "",
         };
-        if text != crate::ai::ui::connect::CONTINUE_TEXT {
+        let decide = text == super::ask_level::DECIDE_TEXT;
+        if text != crate::ai::ui::connect::CONTINUE_TEXT && !decide {
             self.run_lang = super::run_end::answer_language(&text);
         }
+        self.ask_retried &= decide;
+        self.ask_items0 = self.plan.items.len();
         let note = format!(
             "{} {} answer_language={}{run}",
             self.context_note(),
@@ -1666,7 +1677,31 @@ impl Core {
                 },
             }
         };
+        self.ask_check(&res, conv);
         self.after_turn(res, kept, last);
+    }
+
+    /// "Just do it": a turn that only asked gets one more turn that decides with defaults.
+    fn ask_check(&mut self, res: &Result<TurnEnd, ddc_ai::ProviderError>, conv: &Conversation) {
+        let reply = conv
+            .messages()
+            .last()
+            .filter(|m| m.role == ddc_ai::Role::Assistant)
+            .map(|m| {
+                m.parts
+                    .iter()
+                    .filter_map(|p| match p {
+                        ddc_ai::Part::Text(t) => Some(t.as_str()),
+                        _ => None,
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            })
+            .unwrap_or_default();
+        let answered = matches!(res, Ok(TurnEnd::Answered)) && self.last_mode == Some(Mode::Propose);
+        let added = self.plan.items.len() > self.ask_items0;
+        self.ask_retry = super::ask_level::retry_after(self.ask, self.ask_retried, added, answered, &reply);
+        self.ask_retried |= self.ask_retry;
     }
 
     /// A request that only names a known family and its values becomes the plan item without a
@@ -1704,6 +1739,7 @@ impl Core {
             );
             conv.resume_turn(&mut *self, &mut on_event)
         };
+        self.ask_check(&res, conv);
         self.after_turn(res, w.kept, last);
     }
 
@@ -1785,6 +1821,13 @@ impl Core {
         }
         // places a replan freed and this turn did not fill: a later item goes last, as new
         self.plan.refill.clear();
+        if std::mem::take(&mut self.ask_retry) {
+            self.send(FromWorker::Text(crate::tr("ai.ask.deciding", &[])));
+            self.send(FromWorker::AutoTurn);
+            let (text, view) = (super::ask_level::DECIDE_TEXT.to_string(), self.view.clone());
+            self.deferred.push_front(ToWorker::Turn { text, view, mode: Mode::Propose });
+            return;
+        }
         // a live edit came in while the turn ran (`drain_inbox`): its replan turn starts now,
         // and the UI stays busy across both
         if let Some(text) = go_on.then(|| super::replan::auto_text(self)).flatten() {
@@ -1925,6 +1968,10 @@ impl Core {
                 conv.set_undo_tool(true);
                 self.run_apply = Some(apply);
                 self.run_own = own;
+            }
+            ToWorker::SetAskLevel(l) => {
+                self.ask = l;
+                conv.set_system_note(l.directive());
             }
             ToWorker::SetLimits(l, reach) => {
                 self.max_chars = l.max_result_chars;
@@ -2166,6 +2213,10 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
         hist_redo: false,
         hist_ask: None,
         run_lang: "the language of the request",
+        ask: Default::default(),
+        ask_retried: false,
+        ask_retry: false,
+        ask_items0: 0,
         measured: Vec::new(),
         user_words: Vec::new(),
         reads: Default::default(),
@@ -2739,6 +2790,11 @@ impl UiSession {
     pub fn set_limits(&mut self, l: Limits, reach: ddc_ai::limits::Reach) {
         self.live.set(l.clone());
         self.send(ToWorker::SetLimits(l, reach));
+    }
+
+    /// How much the next turns ask: the prompt's directive and the "Just do it" retry.
+    pub fn set_ask_level(&mut self, l: super::ask_level::AskLevel) {
+        self.send(ToWorker::SetAskLevel(l));
     }
 
     /// A run without a window (`headless`): see `ToWorker::SetRun`.

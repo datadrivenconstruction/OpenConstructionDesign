@@ -112,6 +112,10 @@ fn views(
     hot: &mut Option<Vec<ElKey>>,
 ) {
     header(ui, st, cx, icons, acts, &cx.cat.t("ai.panel.title"), true);
+    if header_parts(!st.profiles.is_empty(), st.active_ready()).strip {
+        let own = crate::ai::ask_level::of_project(&cx.ed.model);
+        super::ask_bar::row(ui, cx.th, cx.cat, icons, st.ask_user, own, acts);
+    }
     card::leave_question(ui, st, cx, acts);
     // the one status set: only what calls for a look, so a quiet panel shows nothing new
     if let Some(s) = super::status::headline(&super::status::latest()) {
