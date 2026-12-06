@@ -894,45 +894,6 @@ fn kind_word(w: &str) -> Option<&'static str> {
         .or_else(|| table(w.strip_suffix("es")?))
 }
 
-/// Category words a tool filter takes, in the English form.
-const CAT_WORDS: [&str; 22] = [
-    "wall", "door", "window", "opening", "curtain", "floor", "room", "column", "beam", "roof", "ceiling", "stair", "railing",
-    "mep", "comp", "solid", "mass", "footing", "imported", "annotation", "terrain", "rebar",
-];
-
-/// A tool filter naming a category or a level that does not exist would answer "none" as if
-/// the model had none: the refusal names the word and the valid ones instead.
-pub fn unknown_names(e: &Expr, env: &Env) -> Result<(), String> {
-    match e {
-        Expr::And(v) | Expr::Or(v) => v.iter().try_for_each(|x| unknown_names(x, env)),
-        Expr::Not(x) => unknown_names(x, env),
-        Expr::Cat(_) | Expr::Text(_) => Ok(()),
-        Expr::Cmp { key, op, val } => {
-            let (k, v) = (canon(key), val.trim());
-            let shown = crate::ai::fmt::clip(v, 60);
-            if k == "category" && !v.is_empty() && cat_word(v).is_none() && kind_word(&lower(v)).is_none() {
-                let mut all: Vec<&str> = CAT_WORDS.to_vec();
-                all.extend(crate::ai::rows::MORE_TABLES);
-                let near = ddc_ai::schema::closest_name(v, &all).map(|n| format!("did you mean {n}? ")).unwrap_or_default();
-                return Err(format!("unknown category {shown}: {near}categories: {}", all.join(", ")));
-            }
-            if k == "level" && *op != Op::Has && !v.is_empty() && env.resolve(v).is_empty() {
-                let names: Vec<String> = env.levels.iter().map(|l| format!("\"{}\"", l.1)).collect();
-                let near = {
-                    let n: Vec<&str> = env.levels.iter().map(|l| l.1.as_str()).collect();
-                    ddc_ai::schema::closest_name(v, &n).map(|n| format!("did you mean \"{n}\"? ")).unwrap_or_default()
-                };
-                let list = if names.is_empty() { "the model has no levels".to_string() } else { format!("levels: {}", names.join(", ")) };
-                return Err(format!(
-                    "no level {shown}: {near}{list}; a level is its full name in quotes, its number 1..{} by elevation, or its elevation (list_levels)",
-                    env.levels.len()
-                ));
-            }
-            Ok(())
-        }
-    }
-}
-
 fn cat_is(r: &Row, c: &str) -> bool {
     r.cat == c
         || (c == "opening" && (r.cat == "door" || r.cat == "window"))
