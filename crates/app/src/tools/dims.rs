@@ -32,10 +32,6 @@ pub struct DimTool {
     /// References and their plan points.
     pub refs: Vec<(DimRef, V2)>,
     pub cursor: V2,
-    /// Pick radius of the last frame, m: the hover highlight finds what a click there takes.
-    pub r: f64,
-    /// Face mode takes the face away from the cursor (Tab: near face, axis, far face).
-    pub far: bool,
 }
 
 pub enum DimOut {
@@ -70,8 +66,6 @@ impl DimTool {
             attach: Attach::Face,
             refs: vec![],
             cursor: v2(0.0, 0.0),
-            r: 0.15,
-            far: false,
         }
     }
 
@@ -96,11 +90,6 @@ impl DimTool {
 
     /// Reference under the cursor for a linear dimension: nearest wall end, axis/face by side.
     pub fn pick_ref(&self, ed: &Editor, p: V2, r: f64) -> Option<(DimRef, V2)> {
-        self.pick(ed, p, r).map(|x| (x.0, x.1))
-    }
-
-    /// As `pick_ref`, with the referenced line (face or axis) for the hover highlight.
-    pub fn pick(&self, ed: &Editor, p: V2, r: f64) -> Option<(DimRef, V2, (V2, V2))> {
         let (wall, a, b, half) = wall_at(ed, p, r)?;
         let d = b - a;
         let l = d.len().max(1e-12);
@@ -108,12 +97,14 @@ impl DimTool {
         let end = u8::from((p - b).len() < (p - a).len());
         let e = if end == 0 { a } else { b };
         match self.attach {
-            Attach::Axis => Some((DimRef::AxisEnd { wall, end }, e, (a, b))),
+            Attach::Axis => Some((DimRef::AxisEnd { wall, end }, e)),
             Attach::Face => {
-                let left = ((p - a).dot(n) > 0.0) != self.far;
+                let left = (p - a).dot(n) > 0.0;
                 let face = u8::from(left);
-                let off = n * if left { half } else { -half };
-                Some((DimRef::WallEnd { wall, face, end }, e + off, (a + off, b + off)))
+                Some((
+                    DimRef::WallEnd { wall, face, end },
+                    e + n * if left { half } else { -half },
+                ))
             }
         }
     }
@@ -233,12 +224,10 @@ impl DimTool {
         }
     }
 
-    /// Tab: near face, axis, far face, then the near face again.
     pub fn tab(&mut self) {
-        (self.attach, self.far) = match (self.attach, self.far) {
-            (Attach::Face, false) => (Attach::Axis, false),
-            (Attach::Axis, _) => (Attach::Face, true),
-            (Attach::Face, true) => (Attach::Face, false),
+        self.attach = match self.attach {
+            Attach::Axis => Attach::Face,
+            Attach::Face => Attach::Axis,
         };
     }
 }

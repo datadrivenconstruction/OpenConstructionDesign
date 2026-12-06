@@ -115,44 +115,6 @@ fn gaps_of(h: &Host, refs: &[(f64, f64, GapRef)]) -> Vec<OpeningGap> {
     before.into_iter().chain(after).collect()
 }
 
-impl Model {
-    /// The two clear distances of an opening along its wall (fewer when a side has no
-    /// reference). Empty for an opening in an arc wall.
-    pub fn opening_gaps(&self, id: i64) -> Result<Vec<OpeningGap>, Error> {
-        let Some(h) = host(self, id)? else {
-            return Ok(vec![]);
-        };
-        let r = refs(self, id, &h)?;
-        Ok(gaps_of(&h, &r))
-    }
-
-    /// Slides the opening along its wall so that distance `side` becomes `value` (the width
-    /// stays): one operation, one undo step. Refused with a reason and nothing changed when
-    /// the value is not a finite non-negative length, the opening would leave its wall or
-    /// would overlap another opening.
-    pub fn set_opening_gap(&mut self, id: i64, side: u8, value: f64) -> Result<(), Error> {
-        if !(value.is_finite() && value >= 0.0) {
-            return Err(Error::Invalid(format!("opening {id}: the distance must be zero or more, got {value}")));
-        }
-        let h = host(self, id)?.ok_or_else(|| Error::Invalid(format!("opening {id}: its wall is curved")))?;
-        let g = gaps_of(&h, &refs(self, id, &h)?)
-            .into_iter()
-            .find(|g| g.side == side)
-            .ok_or_else(|| Error::Invalid(format!("opening {id}: no distance on side {side}")))?;
-        let mut spec = h.spec.clone();
-        spec.along += if side == 0 { value - g.value } else { g.value - value };
-        let n: i64 = self.db.query_row(
-            "SELECT count(*) FROM opening WHERE wall=?1 AND id<>?2 AND along < ?4 AND along + width > ?3",
-            params![h.wall, id, spec.along + 1e-6, spec.along + spec.width - 1e-6],
-            |r| r.get(0),
-        )?;
-        if n > 0 {
-            return Err(Error::Invalid(format!("opening {id} would overlap another opening")));
-        }
-        self.update_opening(id, &spec)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use crate::{LayerSpec, Model, OpeningSpec, WallSpec};
