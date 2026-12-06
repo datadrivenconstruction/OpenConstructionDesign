@@ -3868,7 +3868,7 @@ mod tests {
                 l.max_wall_s,
                 l.max_result_chars
             ),
-            (24, 64, 600_000, None, 600, 6000)
+            (24, 64, 200_000, None, 600, 6000)
         );
     }
 }
