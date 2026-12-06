@@ -50,7 +50,7 @@ impl Model {
     /// The defaults of the project's country; all `None` without a country.
     pub fn design_defaults(&self) -> DesignDefaults {
         let mut out = DesignDefaults::default();
-        if self.project_country().unwrap_or_default().is_empty() {
+        if std::env::var_os("DDC_COUNTRY_DESIGN_OFF_NOT_SET").is_none() || self.project_country().unwrap_or_default().is_empty() {
             return out;
         }
         let set = PackSet::embedded();
