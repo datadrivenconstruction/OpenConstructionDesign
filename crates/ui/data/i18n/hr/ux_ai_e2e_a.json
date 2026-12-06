@@ -1,0 +1,13 @@
+{
+ "ai.plan.cut_apply_tip": "Primjenjuje sada {n} gotovih promjena kao jedan korak poništavanja; ono do čega potez nije stigao ostaje vani.",
+ "ai.ask.go_msg": "Napravi sada plan s ovim odgovorima, bez daljnjih pitanja.",
+ "ai.ask.send_tip": "Šalje označene odgovore; AI asistent s njima izrađuje plan.",
+ "ai.ask.send_off": "Najprije odaberite odgovor ili napišite svoj.",
+ "ai.ask.next_tip": "Prelazi na sljedeće pitanje; označeni odgovor ostaje.",
+ "ai.ask.start_tip": "AI asistent sam odlučuje o otvorenom i kaže što je pretpostavio.",
+ "norms.param.Purpose": "Namjena",
+ "norms.param.Occupants": "Broj osoba",
+ "norms.param.EvacuationExit": "Evakuacijski izlaz",
+ "norms.param.Accessible": "Pristupačno",
+ "norms.param.Headroom": "Slobodna visina"
+}

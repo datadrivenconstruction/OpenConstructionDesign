@@ -20,7 +20,7 @@
  "ai.limit.name_filtered": "filtr služby modelu",
  "ai.limit.name_empty": "prázdná odpověď",
  "ai.plan.cut": "Plán není úplný: tah se zastavil u: {what}. Vše dokončené dříve je zde, ale části chybí.",
- "ai.plan.cut_first": "Plán není úplný. Pokračujte odsud, nebo zaškrtněte „Použít plán tak, jak je“.",
+ "ai.plan.cut_first": "Plán není úplný. Pokračujte odsud, nebo klikněte na „Použít plán tak, jak je“ vedle tohoto tlačítka.",
  "ai.plan.cut_accept": "Použít plán tak, jak je",
  "ai.err.limit_calls": "Zastaveno na limitu {n} volání nástrojů v jednom tahu. Co se dosud udělalo, zůstává v chatu a v konceptu.",
  "ai.settings.project_cost": "Utratit nejvýše, na projekt",

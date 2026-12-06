@@ -1,0 +1,13 @@
+{
+ "ai.plan.cut_apply_tip": "现在将已完成的 {n} 项更改作为一个撤销步骤应用；本轮未完成的部分不包含在内。",
+ "ai.ask.go_msg": "请现在根据这些回答制定计划，不要再提问。",
+ "ai.ask.send_tip": "发送已标记的回答；AI 助手据此制定计划。",
+ "ai.ask.send_off": "请先选择一个回答或输入你自己的回答。",
+ "ai.ask.next_tip": "进入下一个问题；已标记的回答会保留。",
+ "ai.ask.start_tip": "AI 助手自行决定尚未确定的部分，并说明它做了哪些假设。",
+ "norms.param.Purpose": "用途",
+ "norms.param.Occupants": "人数",
+ "norms.param.EvacuationExit": "疏散出口",
+ "norms.param.Accessible": "无障碍",
+ "norms.param.Headroom": "净空高度"
+}

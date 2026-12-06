@@ -604,9 +604,14 @@ fn shortcuts(ui: &Ui, st: &mut PanelUi, cx: &Cx<'_>, f: &Facts, acts: &mut Vec<A
         return;
     }
     let exact = |m: Modifiers| ui.input(|i| i.modifiers.matches_exact(m));
+    // the keys take what the Apply button takes, never more
+    let armed = match f.plan.as_deref() {
+        Some(p) => super::plan_card::apply_armed(super::plan_card::apply_reason(st, cx, p, f)),
+        None => f.can_apply && !st.cut_holds(),
+    };
     // the ghost draft on the canvas: Enter takes it as one undo step, Esc drops it
     if f.can_apply && !f.busy && !st.starting && logic::draft_keys_on_canvas(at) && exact(Modifiers::NONE) {
-        if ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Enter)) {
+        if armed && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Enter)) {
             acts.push(Action::Apply);
             return;
         }
@@ -616,7 +621,7 @@ fn shortcuts(ui: &Ui, st: &mut PanelUi, cx: &Cx<'_>, f: &Facts, acts: &mut Vec<A
         }
     }
     if apply
-        && f.can_apply
+        && armed
         && exact(Modifiers::COMMAND)
         && ui.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::Enter))
     {
