@@ -49,5 +49,9 @@
  "data_export.dwgpick.box_rings": "องค์ประกอบที่เลือก: {n}, เส้นขอบปิด: {rings}",
  "data_export.dwgpick.layer": "เลเยอร์ {layer}: เลือกองค์ประกอบ {n}",
  "data_export.info.doc_lang_ui": "ตามอินเทอร์เฟซ",
- "data_export.info.doc_lang": "ภาษาของแบบ"
+ "data_export.info.doc_lang": "ภาษาของแบบ",
+ "data_export.info.scale": "มาตราส่วนแผนที่",
+ "data_export.info.crs_code": "รหัส CRS",
+ "data_export.info.crs_name": "ชื่อ CRS",
+ "data_export.info.crs_vertical": "datum แนวดิ่ง"
 }

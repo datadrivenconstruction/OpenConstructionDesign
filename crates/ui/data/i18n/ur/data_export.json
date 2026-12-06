@@ -49,5 +49,9 @@
  "data_export.dwgpick.box_rings": "منتخب بنیادی عناصر: {n}، بند کنٹورز: {rings}",
  "data_export.dwgpick.layer": "لیئر {layer}: منتخب بنیادی عناصر {n}",
  "data_export.info.doc_lang_ui": "انٹرفیس کے مطابق",
- "data_export.info.doc_lang": "ڈرائنگ کی زبان"
+ "data_export.info.doc_lang": "ڈرائنگ کی زبان",
+ "data_export.info.scale": "نقشے کا پیمانہ",
+ "data_export.info.crs_code": "CRS کوڈ",
+ "data_export.info.crs_name": "CRS کا نام",
+ "data_export.info.crs_vertical": "عمودی ڈیٹم"
 }

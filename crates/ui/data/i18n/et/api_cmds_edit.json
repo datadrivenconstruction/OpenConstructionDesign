@@ -21,5 +21,6 @@
  "api.cmd.generate_block": "Kavandab hoonekvartali kruntidele ühiste kruntimisreeglitega",
  "api.cmd.measure_save": "Salvestab mõõtmise vaatesse",
  "api.cmd.edit_mass": "Lisab massile ajaloosammu: tõmme, mustand, kest, ümardus, faas, nihe või jagamine",
- "api.cmd.mass_to_family": "Loob massi ajajoonest komponendiperekonna"
+ "api.cmd.mass_to_family": "Loob massi ajajoonest komponendiperekonna",
+ "api.cmd.set_georef": "Georeferentsi määramine: baaspunkt, pööre, mõõtkava, koordinaatsüsteem"
 }

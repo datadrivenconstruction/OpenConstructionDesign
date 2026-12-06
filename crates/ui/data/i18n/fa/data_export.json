@@ -49,5 +49,9 @@
  "data_export.dwgpick.box_rings": "عناصر ترسیمی انتخاب‌شده: {n}، کنتورهای بسته: {rings}",
  "data_export.dwgpick.layer": "لایه {layer}: عناصر ترسیمی انتخاب‌شده {n}",
  "data_export.info.doc_lang_ui": "مانند رابط",
- "data_export.info.doc_lang": "زبان نقشه"
+ "data_export.info.doc_lang": "زبان نقشه",
+ "data_export.info.scale": "مقیاس نقشه",
+ "data_export.info.crs_code": "کد CRS",
+ "data_export.info.crs_name": "نام CRS",
+ "data_export.info.crs_vertical": "داتوم قائم"
 }

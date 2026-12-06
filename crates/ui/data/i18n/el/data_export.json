@@ -49,5 +49,9 @@
  "data_export.dwgpick.box_rings": "Επιλεγμένα στοιχεία: {n}, κλειστά περιγράμματα: {rings}",
  "data_export.dwgpick.layer": "Στρώμα {layer}: επιλεγμένα στοιχεία {n}",
  "data_export.info.doc_lang_ui": "Όπως η διεπαφή",
- "data_export.info.doc_lang": "Γλώσσα σχεδίου"
+ "data_export.info.doc_lang": "Γλώσσα σχεδίου",
+ "data_export.info.scale": "Κλίμακα χάρτη",
+ "data_export.info.crs_code": "Κωδικός CRS",
+ "data_export.info.crs_name": "Όνομα CRS",
+ "data_export.info.crs_vertical": "Κατακόρυφο datum"
 }
