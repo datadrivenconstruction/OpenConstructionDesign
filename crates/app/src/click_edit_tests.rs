@@ -485,13 +485,15 @@ fn a_wall_selection_lists_its_top_and_joins_and_a_pick_writes_like_a_typed_value
     assert_eq!(ps[2].options.iter().map(|o| o.0.as_str()).collect::<Vec<_>>(), JOINS);
     // the option a pick writes is the very value the assistant writes, one undo step for both walls
     let n = ed.undo_len();
-    run(&mut ed, set_steps(&ed.model, &items, "top", &to)).unwrap();
+    let steps = set_steps(&ed.model, &items, "top", &to);
+    run(&mut ed, steps).unwrap();
     assert_eq!(ed.undo_len(), n + 1);
     assert_eq!((value(&ed.model, "wall", w, "top"), value(&ed.model, "wall", w2, "top")), (to.clone(), to.clone()));
     let top = &picks_of(&ed, &items)[0];
     assert_eq!(top.current.map(|i| top.options[i].0.clone()), Some(to));
     // walls that differ show no option
-    run(&mut ed, set_steps(&ed.model, &[("wall", w)], "join_b", "none")).unwrap();
+    let steps = set_steps(&ed.model, &[("wall", w)], "join_b", "none");
+    run(&mut ed, steps).unwrap();
     assert_eq!(picks_of(&ed, &items)[2].current, None);
     ed.undo();
     assert_eq!(picks_of(&ed, &items)[2].current.map(|i| JOINS[i]), Some("butt"));

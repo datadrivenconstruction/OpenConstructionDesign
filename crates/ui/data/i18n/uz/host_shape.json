@@ -14,7 +14,6 @@
  "host_shape.issue.ceiling": "shift {id}: {e}",
  "host_shape.status.select_slab": "plitani tanlang",
  "host_shape.status.select_walls": "devorlarni tanlang",
- "host_shape.status.no_roof_or_level": "yuqorida tom yoki qavat yo'q",
  "host_shape.status.top_attached": "devor tepalari biriktirildi",
  "host_shape.status.top_detached": "devor tepalari ajratildi",
  "host_shape.status.straight_wall": "to'g'ri devor kerak",

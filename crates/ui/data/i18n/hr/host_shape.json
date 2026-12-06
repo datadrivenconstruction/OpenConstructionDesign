@@ -14,7 +14,6 @@
  "host_shape.issue.ceiling": "strop {id}: {e}",
  "host_shape.status.select_slab": "odaberite ploču",
  "host_shape.status.select_walls": "odaberite zidove",
- "host_shape.status.no_roof_or_level": "nema krova ili razine iznad",
  "host_shape.status.top_attached": "vrhovi zidova spojeni",
  "host_shape.status.top_detached": "vrhovi zidova odvojeni",
  "host_shape.status.straight_wall": "potreban je ravni zid",
