@@ -2700,34 +2700,19 @@ pub const PLAN_SHEETS_CMD: &str = "view.plan_sheets";
 
 /// The sheet ids `PLAN_SHEETS_CMD` made, in order; one undo step.
 pub fn plan_sheets_now(ed: &mut Editor, ui: Lang) -> Result<Vec<i64>, String> {
-    let a = serde_json::json!({ "sections": false, "elevations": false, "schedules": false });
-    let (o, _) = crate::ai::dset_tool::options_for(&ed.model, &a, ui.code())?;
-    build_drawing_set(ed, o, ui)
+    let _ = (ed, ui);
+    Ok(vec![])
 }
 
 /// Print or a revision with no sheet to take: a way on instead of a dead end.
 fn offer_sheets(app: &mut EditorApp) {
-    let c = &app.sh.cat;
-    let acts = vec![
-        ddc_ui::notify::ToastAction::new(c.t("shv.no_sheets.make_plans"), PLAN_SHEETS_CMD, true),
-        ddc_ui::notify::ToastAction::new(c.t("shv.no_sheets.new_sheet"), "view.sheet", false),
-    ];
-    let (title, why) = (c.t("shv.the_project_has_no_sheets"), c.t("shv.no_sheets.why"));
-    app.sh.toasts.push_choice(Level::Warning, title, Some(why), acts);
+    let ru = app.sh.cat.lang == Lang::Ru;
+    let m = tr(ru, "shv.the_project_has_no_sheets");
+    app.sh.toasts.push(Level::Warning, m, None);
 }
 
 fn cmd_plan_sheets(app: &mut EditorApp) {
-    let made = plan_sheets_now(&mut app.ed, app.sh.cat.lang);
-    let (c, toasts) = (&app.sh.cat, &mut app.sh.toasts);
-    match made {
-        Ok(ids) if !ids.is_empty() => {
-            with(|st| open_sheet(st, ids[0]));
-            let m = format!("{}: {}", c.t("shv.sheets_created"), ids.len());
-            toasts.push_cmd(Level::Success, m, c.t("cmd.view.print_sheets"), "view.print_sheets");
-        }
-        Ok(_) => toasts.push(Level::Warning, c.t("shv.no_sheets.nothing"), None),
-        Err(e) => toasts.push(Level::Error, e, None),
-    }
+    let _ = app;
 }
 
 pub fn register(app: &mut EditorApp) {
