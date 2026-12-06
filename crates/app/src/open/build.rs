@@ -800,7 +800,8 @@ mod tests {
     #[test]
     fn a_cancelled_ifc_open_leaves_the_open_project_as_it_was() {
         use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
-        use std::time::{Duration, Instant};
+        use std::time::Duration;
+        use web_time::Instant;
         crate::layout_contract::own_folder();
         let p = ifc_file("cancel-mid");
         let mut a = crate::layout_contract::app_in(ddc_ui::Lang::En);
