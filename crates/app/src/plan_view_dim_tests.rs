@@ -4,7 +4,7 @@
 
 use crate::editor::{Editor, Sel};
 use crate::plan_view::PlanView;
-use crate::tools::dims::{Attach, DimMode};
+use crate::modify_tools::dims::{Attach, DimMode};
 use ddc_geom::{v2, V2};
 use egui::{Event, PointerButton, Pos2};
 
@@ -83,9 +83,9 @@ fn a_dimension_click_takes_a_reference_and_keeps_the_selection() {
 #[test]
 fn tab_cycles_near_face_axis_far_face() {
     let r = Rig::new(40.0);
-    let mut d = crate::tools::dims::DimTool::new(DimMode::Linear);
+    let mut d = crate::modify_tools::dims::DimTool::new(DimMode::Linear);
     let p = v2(11.95, 7.0); // inside the right wall, left of its axis
-    let face = |d: &crate::tools::dims::DimTool| match d.pick_ref(&r.ed, p, 0.3).unwrap().0 {
+    let face = |d: &crate::modify_tools::dims::DimTool| match d.pick_ref(&r.ed, p, 0.3).unwrap().0 {
         ddc_model::DimRef::WallEnd { face, .. } => Some(face),
         _ => None,
     };
