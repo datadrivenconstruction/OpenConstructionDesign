@@ -1692,7 +1692,7 @@ fn follow_ends(axes: &mut HashMap<i64, (P, P)>, joined: &[JoinedEnd], v: P) -> R
         if len(sub(np, q)) < 1e-3 {
             return Err(short(j.wall));
         }
-        set_end(axes, j.wall, j.end_b, np);
+        put_end(axes, j.wall, j.end_b, np);
         out.push((j.wall, j.end_b, np));
         // the moved wall's own end goes to the same corner, so the L stays closed
         if let Some((h, hb)) = j.corner {
@@ -1700,14 +1700,14 @@ fn follow_ends(axes: &mut HashMap<i64, (P, P)>, joined: &[JoinedEnd], v: P) -> R
             if len(sub(np, if hb { a } else { b })) < 1e-3 {
                 return Err(short(h));
             }
-            set_end(axes, h, hb, np);
+            put_end(axes, h, hb, np);
             out.push((h, hb, np));
         }
     }
     Ok(out)
 }
 
-fn set_end(axes: &mut HashMap<i64, (P, P)>, wall: i64, end_b: bool, p: P) {
+fn put_end(axes: &mut HashMap<i64, (P, P)>, wall: i64, end_b: bool, p: P) {
     if let Some(e) = axes.get_mut(&wall) {
         if end_b {
             e.1 = p;
