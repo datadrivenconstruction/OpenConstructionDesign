@@ -470,7 +470,10 @@ fn issues(
         .cloned()
         .collect();
     let sorted = logic::sorted_issues(&all);
-    for issue in sorted.iter().copied().filter(|i| i.level == IssueLevel::Block) {
+    // a missing family is said in the blocked bar, with its ways out
+    let bar = !draft_stale(cx, plan.compiled.base_head, plan.stale);
+    let in_bar = |i: &PlanIssue| bar && i.text_key.starts_with("ai.issue.no_family");
+    for issue in sorted.iter().copied().filter(|i| i.level == IssueLevel::Block && !in_bar(i)) {
         issue_line(ui, cx, issue, acts, hot);
     }
     if let Some(sc) = plan.self_check {

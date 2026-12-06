@@ -7,6 +7,6 @@
  "ai.issue.no_family.find": "Find in library",
  "ai.issue.no_family.find_tip": "Open the family library with this name in the search",
  "ai.issue.no_family.make": "Create family",
- "ai.issue.no_family.make_tip": "Ask the assistant to make a simple family with this name",
+ "ai.issue.no_family.make_tip": "Ask the AI assistant to make a simple family with this name",
  "ai.issue.no_family.make_prompt": "Create a simple family named “{name}”, then redraft the plan."
 }
