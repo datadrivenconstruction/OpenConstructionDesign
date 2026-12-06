@@ -14,7 +14,6 @@
  "host_shape.issue.ceiling": "kisame {id}: {e}",
  "host_shape.status.select_slab": "pumili ng slab",
  "host_shape.status.select_walls": "pumili ng mga pader",
- "host_shape.status.no_roof_or_level": "walang bubong o level sa itaas",
  "host_shape.status.top_attached": "nakakabit na ang tuktok ng mga pader",
  "host_shape.status.top_detached": "naihiwalay na ang tuktok ng mga pader",
  "host_shape.status.straight_wall": "kailangan ang tuwid na pader",
