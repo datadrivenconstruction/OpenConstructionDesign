@@ -454,6 +454,29 @@ mod tests {
         }
     }
 
+    /// A band unfolded on another tab is unfolded on the Data tab too.
+    #[test]
+    fn the_data_tab_keeps_the_ribbon_fold_of_the_other_tabs() {
+        let mut a = crate::shell::EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "t".into());
+        a.prefs.path = None;
+        let ctx = ddc_ui::theme::headless_ctx();
+        let fold = |a: &mut crate::shell::EditorApp, on: bool| {
+            a.prefs.ribbon_collapsed = on;
+            a.sh.ribbon.collapsed = on;
+        };
+        let go = |a: &mut crate::shell::EditorApp, tab: &str| {
+            a.sh.ribbon.tab = tab.into();
+            a.sync_mode_layout(&ctx);
+        };
+        go(&mut a, "arch");
+        fold(&mut a, true);
+        go(&mut a, "data");
+        go(&mut a, "arch");
+        fold(&mut a, false);
+        go(&mut a, "data");
+        assert!(!a.sh.ribbon.collapsed, "the Data tab came back folded");
+    }
+
     #[test]
     fn capture_restore_round_trip() {
         let mut p = Prefs::default();
