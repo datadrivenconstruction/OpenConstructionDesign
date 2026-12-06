@@ -188,7 +188,7 @@ impl<'o> Dialog<'o> {
         self
     }
 
-    /// A table window that may grow past the common room: up to 94 % of the screen's height and
+    /// A table window that may grow past the common room: up to 95 % of the screen's height and
     /// at most `h`. The common room stays 640 for every other window.
     pub fn tall(mut self, h: f32) -> Self {
         self.tall = Some(h);
@@ -231,7 +231,7 @@ impl<'o> Dialog<'o> {
         let screen = ctx.screen_rect();
         let mut room = dialog_room(screen.size());
         if let Some(h) = tall {
-            room.y = room.y.max((screen.height() * 0.94).min(h));
+            room.y = room.y.max((screen.height() * 0.95).min(h));
         }
         // egui bounds the body only; the room holds the whole window, frame included
         let frame_h = egui::Frame::window(&ctx.style()).total_margin().sum().y;
