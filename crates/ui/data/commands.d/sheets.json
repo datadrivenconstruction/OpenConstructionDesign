@@ -59,7 +59,7 @@
  },
  {
   "id": "view.plan_sheets",
-  "icon": "sheets-levels",
+  "icon": "drawing-set",
   "mnemonic": null,
   "shortcuts": [],
   "tab": "view",
