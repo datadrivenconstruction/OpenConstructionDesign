@@ -849,18 +849,22 @@ mod tests {
             v.indeterminate = false;
             let mut f = |c: &egui::Context| {
                 egui::CentralPanel::default().show(c, |ui| {
-                    ui.set_max_width(220.0);
-                    let mut stop = false;
-                    body(ui, &a.sh.theme, &a.sh.cat, &v, None, &mut stop);
+                    // a card as narrow as on a phone
+                    ui.allocate_ui(egui::vec2(220.0, 600.0), |ui| {
+                        let mut stop = false;
+                        body(ui, &a.sh.theme, &a.sh.cat, &v, None, &mut stop);
+                    });
                 });
             };
             let id = egui::Id::new("narrow_card");
             crate::layout_contract::pass(&ctx, &mut th, id, vec![], &mut f);
             let probe = crate::layout_contract::pass(&ctx, &mut th, id, vec![], &mut f);
-            let all = probe.text.join(" ");
             let info = run_info(&a.sh.cat, &v);
-            let shown = [false, true].iter().any(|r| all.contains(ddc_ui::rtl::display_for(&info, *r).as_ref()));
-            assert!(shown, "{lang:?}: {info} is cut off in {all}");
+            let is_info = |t: &str| [false, true].iter().any(|r| t == ddc_ui::rtl::display_for(&info, *r).as_ref());
+            // a galley keeps its whole text when cut: what tells is the ellipsis and the rows
+            assert!(!probe.elided.iter().any(|t| is_info(t)), "{lang:?}: {info} is cut off");
+            let line = probe.lines.iter().find(|l| is_info(&l.text)).expect("the counts are painted");
+            assert!(line.rows > 1, "{lang:?}: {info} did not wrap at 220 px");
         }
     }
 
