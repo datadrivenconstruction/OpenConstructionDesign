@@ -976,6 +976,7 @@ impl EditorApp {
                     &[
                         (c.t("props.area"), crate::unit_text::area_ui(q.area)),
                         (c.t("props.perimeter"), display_length(q.perimeter, ed.tool.units)),
+                        (c.t("props.volume"), crate::unit_text::vol_ui(q.volume)),
                     ],
                 );
             }
@@ -992,6 +993,7 @@ impl EditorApp {
                     new_name = ui_kit::kv_edit(ui, &c.t("props.name"), &mut name, "", &tip);
                 });
                 crate::geom_props::show(ui, ed, "room", r.id);
+                crate::room_finish::panel(ui, ed, r.id);
                 if new_num.is_some() || new_name.is_some() {
                     let (n, m) = (new_num.unwrap_or(num), new_name.unwrap_or(name));
                     ed.edit_room(r.id, move |s| {

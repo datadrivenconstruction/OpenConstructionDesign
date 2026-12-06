@@ -894,6 +894,15 @@ pub static FIELDS: &[Field] = &[
             let o: Vec<P2> = read(t)?;
             m.set_room_shape(id, p, Some(&o))
         }),
+    field!("room", "floor_finish", "text", "", [],
+        |m, id| crate::room_finish::get(m, id, "floor_finish"),
+        |m, id, t| crate::room_finish::set(m, id, "floor_finish", t)),
+    field!("room", "wall_finish", "text", "", [],
+        |m, id| crate::room_finish::get(m, id, "wall_finish"),
+        |m, id, t| crate::room_finish::set(m, id, "wall_finish", t)),
+    field!("room", "ceiling_finish", "text", "", [],
+        |m, id| crate::room_finish::get(m, id, "ceiling_finish"),
+        |m, id, t| crate::room_finish::set(m, id, "ceiling_finish", t)),
     level!("room_sep", Model::room_sep, Model::update_room_sep),
     plain!("room_sep", "a", "point", "m", ["a", "ax", "ay"], Model::room_sep, Model::update_room_sep, a),
     plain!("room_sep", "b", "point", "m", ["bx", "by"], Model::room_sep, Model::update_room_sep, b),

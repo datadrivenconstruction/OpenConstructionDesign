@@ -14,6 +14,7 @@
 //!   run CMD           a command id (arch.wall)    mode select|wall|rect
 //!   at X,Y            click the plan at model metres, through the canvas
 //!   hover X,Y         move the pointer there      tap X,Y         click at screen points
+//!   dbl X,Y           double click the plan at model metres
 //!   point X,Y         move the pointer to screen points (no click; hover in any view)
 //!   type TEXT         text into the focused field key enter|escape|tab|backspace
 //!   fold SPEC         as `--fold`                 settings PAGE   as `--settings-page`
@@ -83,6 +84,7 @@ const ACTIONS: &[&str] = &[
     "tab",
     "mode",
     "at",
+    "dbl",
     "hover",
     "tap",
     "point",
@@ -459,7 +461,7 @@ pub fn run(
                 "select" => crate::wall_tool::Mode::Select,
                 _ => return Err(err("mode select|wall|rect")),
             }),
-            "at" | "hover" => {
+            "at" | "hover" | "dbl" => {
                 let (m, a) = split_mods(&s.arg);
                 let (x, y) = pair_of(s, a)?;
                 let p = app
@@ -468,7 +470,12 @@ pub fn run(
                     .ok_or_else(|| err("the plan is not on screen"))?;
                 let b = egui::PointerButton::Primary;
                 let mut evs = vec![vec![egui::Event::PointerMoved(p)]];
-                if s.verb == "at" {
+                let clicks = match s.verb.as_str() {
+                    "at" => 1,
+                    "dbl" => 2,
+                    _ => 0,
+                };
+                for _ in 0..clicks {
                     evs.push(vec![btn_with(p, true, b, m)]);
                     evs.push(vec![btn_with(p, false, b, m)]);
                 }

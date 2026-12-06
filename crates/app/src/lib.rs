@@ -160,6 +160,7 @@ pub mod plan_range;
 pub mod plan_view;
 pub mod wire_plan;
 pub mod room_label_fit;
+pub mod room_finish;
 pub mod prefs;
 pub mod cmdline;
 pub mod project;

@@ -1636,6 +1636,24 @@ impl Lane {
         true
     }
 
+    /// Opens the inline edit on the plan label of an untagged room under `at`.
+    pub fn begin_room_label_edit(
+        &mut self,
+        ctx: &egui::Context,
+        ed: &mut Editor,
+        at: Option<Pos2>,
+        to_w: &dyn Fn(Pos2) -> V2,
+    ) -> bool {
+        let Some((room, c)) = at.and_then(|p| crate::plan_view::room_label_at(ctx, p)) else {
+            return false;
+        };
+        match TagEdit::for_room(ed, room, to_w(c)) {
+            Ok(e) => self.tag_edit = Some(e),
+            Err(why) => ed.say(Severity::Refusal, why),
+        }
+        true
+    }
+
     /// Enter (`accept`) writes the edit as one operation, Esc drops it.
     pub fn finish_tag_edit(&mut self, ed: &mut Editor, accept: bool) {
         let Some(e) = self.tag_edit.take() else {
@@ -1757,7 +1775,10 @@ impl Lane {
         self.hot_tag = hover
             .and_then(|h| tags::tag_at(ed, to_w(h), r))
             .map(|t| t.id);
-        if resp.double_clicked() && self.tag_edit_allowed(ed) && self.begin_tag_edit(ed) {
+        if resp.double_clicked()
+            && self.tag_edit_allowed(ed)
+            && (self.begin_tag_edit(ed) || self.begin_room_label_edit(ui.ctx(), ed, hover, to_w))
+        {
             return true;
         }
         if let Some(a) = &mut self.ann {
