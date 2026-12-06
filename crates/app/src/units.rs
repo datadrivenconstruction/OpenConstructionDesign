@@ -88,7 +88,8 @@ impl InputError {
     /// The one text of a refused typed value: the field it was typed into, then the reason.
     /// Every input path shows its refusals through this (or names the field in its own sentence).
     pub fn in_field(&self, field: &str, ru: bool) -> String {
-        crate::tr_lang(ru, "unit_fmt.units.in_field", &[("field", field), ("why", self.text(ru).as_str())])
+        let _ = field;
+        self.text(ru)
     }
 
     pub fn in_unit_field(&self, f: UnitField, ru: bool) -> String {
