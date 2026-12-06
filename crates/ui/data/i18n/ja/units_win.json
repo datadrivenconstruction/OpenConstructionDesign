@@ -1,0 +1,7 @@
+{
+ "units_win.title": "プロジェクト単位",
+ "units_win.hint": "プロジェクト全体の長さ、面積、体積の単位です。小数桁は設定で指定します。",
+ "units_win.sample": "例: {len}, {area}, {vol}",
+ "hist.units": "プロジェクト単位を変更",
+ "units_win.ok": "OK"
+}

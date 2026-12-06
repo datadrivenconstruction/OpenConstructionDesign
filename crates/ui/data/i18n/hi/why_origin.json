@@ -1,0 +1,12 @@
+{
+ "why.type": "प्रकार",
+ "why.type.text": "{name}, कुल {total}। बाहर से अंदर परतें: {layers}।",
+ "why.joined": "जुड़ी दीवारें",
+ "why.joined.text": "इसके सिरे दीवारों {ids} से मिलते हैं।",
+ "why.origin_file": "स्रोत",
+ "why.origin_file.text": "{file} से {date} को आयात किया गया।",
+ "why.origin_edited": "आयात के बाद बदला",
+ "why.origin_edited.text": "आयात के बाद इसे इस प्रोजेक्ट में संपादित किया गया है।",
+ "why.origin_here": "स्रोत",
+ "why.origin_here.text": "इसी प्रोजेक्ट में बनाया गया, आयात नहीं किया गया।"
+}

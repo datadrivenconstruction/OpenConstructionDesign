@@ -1,0 +1,7 @@
+{
+ "units_win.title": "Loyiha birliklari",
+ "units_win.hint": "Butun loyihadagi uzunlik, maydon va hajm birliklari. O'nlik xonalar Sozlamalarda belgilanadi.",
+ "units_win.sample": "Misol: {len}, {area}, {vol}",
+ "hist.units": "Loyiha birliklari o'zgartirildi",
+ "units_win.ok": "OK"
+}

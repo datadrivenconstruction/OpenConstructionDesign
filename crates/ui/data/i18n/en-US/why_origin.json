@@ -1,0 +1,12 @@
+{
+ "why.type": "Type",
+ "why.type.text": "{name}, {total} in total. Layers from outside in: {layers}.",
+ "why.joined": "Joined walls",
+ "why.joined.text": "Its ends meet walls {ids}.",
+ "why.origin_file": "Origin",
+ "why.origin_file.text": "Imported from {file} on {date}.",
+ "why.origin_edited": "Changed after import",
+ "why.origin_edited.text": "It has been edited in this project since the import.",
+ "why.origin_here": "Origin",
+ "why.origin_here.text": "Created in this project, not imported."
+}

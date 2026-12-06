@@ -1,0 +1,12 @@
+{
+ "why.type": "Tyyppi",
+ "why.type.text": "{name}, yhteensä {total}. Kerrokset ulkoa sisään: {layers}.",
+ "why.joined": "Liittyvät seinät",
+ "why.joined.text": "Sen päät kohtaavat seinät {ids}.",
+ "why.origin_file": "Alkuperä",
+ "why.origin_file.text": "Tuotu tiedostosta {file} {date}.",
+ "why.origin_edited": "Muutettu tuonnin jälkeen",
+ "why.origin_edited.text": "Sitä on muokattu tässä projektissa tuonnin jälkeen.",
+ "why.origin_here": "Alkuperä",
+ "why.origin_here.text": "Luotu tässä projektissa, ei tuotu."
+}

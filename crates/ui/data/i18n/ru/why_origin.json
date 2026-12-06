@@ -1,0 +1,12 @@
+{
+ "why.type": "Тип",
+ "why.type.text": "{name}, всего {total}. Слои снаружи внутрь: {layers}.",
+ "why.joined": "Примыкающие стены",
+ "why.joined.text": "Её концы примыкают к стенам {ids}.",
+ "why.origin_file": "Происхождение",
+ "why.origin_file.text": "Импортирован из {file} {date}.",
+ "why.origin_edited": "Изменён после импорта",
+ "why.origin_edited.text": "После импорта его меняли в этом проекте.",
+ "why.origin_here": "Происхождение",
+ "why.origin_here.text": "Создан в этом проекте, не импортирован."
+}

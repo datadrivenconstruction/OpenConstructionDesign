@@ -1,0 +1,12 @@
+{
+ "why.type": "Típus",
+ "why.type.text": "{name}, összesen {total}. Rétegek kívülről befelé: {layers}.",
+ "why.joined": "Csatlakozó falak",
+ "why.joined.text": "Végei a következő falakhoz csatlakoznak: {ids}.",
+ "why.origin_file": "Eredet",
+ "why.origin_file.text": "Importálva innen: {file}, {date}.",
+ "why.origin_edited": "Import után módosítva",
+ "why.origin_edited.text": "Az importálás óta ebben a projektben szerkesztették.",
+ "why.origin_here": "Eredet",
+ "why.origin_here.text": "Ebben a projektben készült, nem importált."
+}

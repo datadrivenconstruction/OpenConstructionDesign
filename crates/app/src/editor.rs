@@ -196,6 +196,8 @@ enum Cmd {
     SectionBox(ddc_render::Aabb, ddc_render::Aabb),
     /// The assistant's mode of the project (`hist::set_reach`): before, after; no model operation.
     Reach(ddc_ai::limits::Reach, ddc_ai::limits::Reach),
+    /// Project units from the units dialog: before, after; no model operation.
+    Units(Units, Units),
 }
 
 /// What [`Editor::op_before`] read: the change head and the rooms before the operation.
@@ -1740,6 +1742,15 @@ impl Editor {
             self.put_redo(entry, c);
             return;
         }
+        if let Cmd::Units(before, _) = &c {
+            self.set_units(*before);
+            let done = hist::done_text(false, &hist::step_name(&c));
+            self.say(crate::status::Severity::Info, done);
+            self.status_cmd = Some("edit.redo");
+            self.status_entry = Some(entry);
+            self.put_redo(entry, c);
+            return;
+        }
         if let Cmd::SectionBox(before, _) = &c {
             self.box_due = Some(*before);
             let done = hist::done_text(false, &hist::step_name(&c));
@@ -1900,6 +1911,10 @@ impl Editor {
             }
             Cmd::Reach(before, after) => crate::ai::ui::connect::switch_reach(&self.model, *after)
                 .map(|()| Cmd::Reach(*before, *after)),
+            Cmd::Units(before, after) => {
+                self.set_units(*after);
+                Ok(Cmd::Units(*before, *after))
+            }
             other => self
                 .sec_redo(other)
                 .or_else(|| self.level_redo(other))
