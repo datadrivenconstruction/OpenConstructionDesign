@@ -44,9 +44,8 @@ pub fn task_lines(list: &[Finding], cat: &Catalog) -> Vec<String> {
     list.iter()
         .take(MAX_LISTED)
         .map(|f| {
-            let args: Vec<String> = f.args.iter().map(|(_, v)| v.clone()).collect();
             let els: Vec<String> = f.elements.iter().map(|e| format!("{}#{}", e.0, e.1)).collect();
-            let text = super::ui::logic::fill(&cat.t(f.msg_key), &args);
+            let text = super::ui::logic::finding_text(cat, f);
             format!("- [{}] {} ({})", f.rule, text, els.join(", "))
         })
         .collect()
