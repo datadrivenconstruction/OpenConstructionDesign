@@ -206,7 +206,8 @@ fn qa_layout_ru_1920() {
 
 /// Runs `f` on a thread with the stack a whole shell frame needs.
 fn on_big_stack(f: impl FnOnce() + Send + 'static) {
-    std::thread::Builder::new().stack_size(16 << 20).spawn(f).unwrap().join().unwrap();
+    let h = crate::jobs::spawn_guarded_sized("qa big stack", Some(16 << 20), f, |_| {}).unwrap();
+    assert!(h.join().unwrap().is_some(), "the test body panicked, see above");
 }
 
 /// What a command said: the status line and the toasts.
