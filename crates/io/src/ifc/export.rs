@@ -17,6 +17,7 @@ use ddc_model::{Boundary, Model};
 use super::step::{list, r, real, reals, text, Step};
 
 mod adv;
+mod classify_auto;
 pub(super) mod comp_types;
 mod elem_types;
 mod library_types;
@@ -370,6 +371,8 @@ pub struct IfcDraft {
     file_qto: HashSet<String>,
     /// The file name the header carries.
     name: String,
+    author: String,
+    organization: String,
 }
 
 /// Writes the model's entities; the model is not needed after this.
@@ -378,13 +381,20 @@ pub fn export_ifc_draft(model: &Model, opts: &IfcOptions) -> Result<IfcDraft, St
     warnings.extend(note);
     let unit = units::with_project_unit(opts, model).length_unit;
     let name = projinfo::file_name(model);
-    Ok(IfcDraft { text, warnings, salt: post::project_salt(model), unit, name, kept: post::kept_types(model), foreign: crate::ifc::foreign::load(model.sql()), file_qto: post::file_qto(model) })
+    let by = projinfo::with_author(model, opts);
+    Ok(IfcDraft { text, warnings, salt: post::project_salt(model), unit, name, author: by.author, organization: by.organization, kept: post::kept_types(model), foreign: crate::ifc::foreign::load(model.sql()), file_qto: post::file_qto(model) })
 }
 
 /// The second half: the schema pass and the file check.
 pub fn finish_ifc_draft(d: IfcDraft, opts: &IfcOptions) -> Result<(String, Vec<String>), String> {
-    let opts = &IfcOptions { length_unit: opts.length_unit.or(d.unit), ..opts.clone() };
-    let (out, more) = post::apply_kept(&d.text, opts, &d.name, &d.salt, &d.kept, &d.foreign, &d.file_qto)?;
+    let mut opts = IfcOptions { length_unit: opts.length_unit.or(d.unit), ..opts.clone() };
+    if opts.author.is_empty() {
+        opts.author = d.author;
+    }
+    if opts.organization.is_empty() {
+        opts.organization = d.organization;
+    }
+    let (out, more) = post::apply_kept(&d.text, &opts, &d.name, &d.salt, &d.kept, &d.foreign, &d.file_qto)?;
     crate::ifc::check_step(&out)?;
     let mut warnings = d.warnings;
     warnings.extend(more);
@@ -1076,6 +1086,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                 rows.collect::<Result<_, _>>().or_else(db)?
             };
             let mut fills = vec![];
+            let open_area: f64 = ops.iter().map(|o| o.2 * o.4).sum();
             for (oid, along, width, sill, oh, kind, side, hinge) in ops {
                 // on an arc wall the opening frame sits at the arc point, x along the tangent;
                 // `nl`: the wall's left normal there in the wall frame
@@ -1290,7 +1301,12 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             };
             let ql = [
                 q(&mut c, "Length", "IFCQUANTITYLENGTH", len_u, length),
+                q(&mut c, "Width", "IFCQUANTITYLENGTH", len_u, total),
                 q(&mut c, "Height", "IFCQUANTITYLENGTH", len_u, w.height),
+                q(&mut c, "GrossFootprintArea", "IFCQUANTITYAREA", area_u, length * total),
+                q(&mut c, "NetFootprintArea", "IFCQUANTITYAREA", area_u, area),
+                q(&mut c, "GrossSideArea", "IFCQUANTITYAREA", area_u, length * w.height),
+                q(&mut c, "NetSideArea", "IFCQUANTITYAREA", area_u, (length * w.height - open_area).max(0.0)),
                 q(&mut c, "NetVolume", "IFCQUANTITYVOLUME", vol_u, net),
                 q(&mut c, "GrossVolume", "IFCQUANTITYVOLUME", vol_u, gross),
             ];
@@ -1388,6 +1404,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
     solids::assemblies(&mut c, &solid_asm, &level_ids, &storey_pls, &mut storey_walls);
     comp_types::write(&mut c, model, &comp_type_out)?;
     let comp_typed: std::collections::HashSet<u32> = comp_type_out.values().flat_map(|t| t.members.iter().copied()).collect();
+    classify_auto::write(&mut c, &wall_ext);
     elem_types::write(&mut c, model, [len_u, area_u, vol_u, ang_u], &comp_typed)?;
     c.s.alive()?;
     for (k, (storey, sp)) in storey_spaces.iter().enumerate() {
