@@ -1,0 +1,20 @@
+{
+ "ai.outcome.draft": "Dalam draf:",
+ "ai.outcome.applied": "Diterapkan:",
+ "ai.outcome.created": {
+  "other": "# elemen dibuat"
+ },
+ "ai.outcome.changed": {
+  "other": "# elemen diubah"
+ },
+ "ai.outcome.deleted": {
+  "other": "# elemen dihapus"
+ },
+ "ai.outcome.total": {
+  "other": "# elemen terdampak"
+ },
+ "ai.outcome.show": "Tampilkan di model",
+ "ai.outcome.show.tip": "Pilih elemen ini dan tampilkan di model",
+ "ai.outcome.show.none": "Tidak ada elemen ini yang dapat ditampilkan di model",
+ "ai.outcome.show.undone": "Penerapan ini dibatalkan: tidak ada yang dapat ditampilkan"
+}

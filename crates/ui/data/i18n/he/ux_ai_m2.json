@@ -1,0 +1,28 @@
+{
+ "ai.outcome.draft": "בטיוטה:",
+ "ai.outcome.applied": "הוחל:",
+ "ai.outcome.created": {
+  "one": "רכיב אחד נוצר",
+  "two": "שני רכיבים נוצרו",
+  "other": "# רכיבים נוצרו"
+ },
+ "ai.outcome.changed": {
+  "one": "רכיב אחד שונה",
+  "two": "שני רכיבים שונו",
+  "other": "# רכיבים שונו"
+ },
+ "ai.outcome.deleted": {
+  "one": "רכיב אחד נמחק",
+  "two": "שני רכיבים נמחקו",
+  "other": "# רכיבים נמחקו"
+ },
+ "ai.outcome.total": {
+  "one": "רכיב אחד הושפע",
+  "two": "שני רכיבים הושפעו",
+  "other": "# רכיבים הושפעו"
+ },
+ "ai.outcome.show": "הצג במודל",
+ "ai.outcome.show.tip": "בחר את הרכיבים האלה והצג אותם במודל",
+ "ai.outcome.show.none": "אף אחד מהרכיבים האלה לא ניתן להצגה במודל",
+ "ai.outcome.show.undone": "ההחלה הזו בוטלה: אין מה להציג"
+}
