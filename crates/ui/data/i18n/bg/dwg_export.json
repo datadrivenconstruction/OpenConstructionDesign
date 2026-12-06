@@ -1,0 +1,22 @@
+{
+ "cmd.data.export_dwg": "Експорт на DWG…",
+ "cmd.data.export_dwg.desc": "Записва чертожните листове на проекта като един DWG файл (версия 2000), по един изглед за лист.",
+ "fmenu.export.dwg": "Чертожни листове DWG (.dwg)",
+ "dwg.title": "Експорт в DWG",
+ "dwg.stage.compose": "Подготвят се листовете",
+ "dwg.stage.write": "Записва се DWG файлът",
+ "dwg.progress": "Лист {n} от {of}: {sheet}",
+ "dwg.done": "DWG е записан: {path} (листове: {n})",
+ "dwg.done_notes": "DWG е записан: {path} (листове: {n}, бележки: {w}). Първа бележка: {first}",
+ "dwg.beside": "Файлът се използваше, затова новият има друго име.",
+ "dwg.failed": "Експортът в DWG не успя: {error}",
+ "dwg.cancelled": "Експортът в DWG е отменен, не е записан файл",
+ "dwg.sheet_gone": "Лист {number} вече не е в проекта",
+ "sheets.print.dwg": "Експорт на листове в DWG…",
+ "sheets.print.dwg.tip": "Запиши избраните листове като един DWG файл, по един изглед за лист",
+ "sheets.print.dwg.none": "Изберете поне един лист за експорт",
+ "api.cmd.export_dwg": "Предложи листовете за запис като DWG",
+ "ai.tool.export_dwg": "Подготвя се експорт в DWG",
+ "ai.export_dwg.offer": "AI асистентът предлага експорт на листове в DWG: {n}",
+ "ai.export_dwg.save": "Експорт в DWG"
+}

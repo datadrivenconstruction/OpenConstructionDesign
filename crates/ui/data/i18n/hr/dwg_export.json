@@ -1,0 +1,22 @@
+{
+ "cmd.data.export_dwg": "Izvezi DWG…",
+ "cmd.data.export_dwg.desc": "Sprema crtaće listove projekta kao jednu DWG datoteku (verzija 2000), jedan raspored po listu.",
+ "fmenu.export.dwg": "DWG crtaći listovi (.dwg)",
+ "dwg.title": "Izvoz u DWG",
+ "dwg.stage.compose": "Slažu se listovi",
+ "dwg.stage.write": "Zapisuje se DWG datoteka",
+ "dwg.progress": "List {n} od {of}: {sheet}",
+ "dwg.done": "DWG spremljen: {path} (listova: {n})",
+ "dwg.done_notes": "DWG spremljen: {path} (listova: {n}, napomena: {w}). Prva napomena: {first}",
+ "dwg.beside": "Ta je datoteka bila u upotrebi, pa nova ima drugo ime.",
+ "dwg.failed": "Izvoz u DWG nije uspio: {error}",
+ "dwg.cancelled": "Izvoz u DWG je otkazan, nijedna datoteka nije zapisana",
+ "dwg.sheet_gone": "List {number} više nije u projektu",
+ "sheets.print.dwg": "Izvezi listove u DWG…",
+ "sheets.print.dwg.tip": "Spremi odabrane listove kao jednu DWG datoteku, jedan raspored po listu",
+ "sheets.print.dwg.none": "Odaberite barem jedan list za izvoz",
+ "api.cmd.export_dwg": "Ponudi listove za spremanje kao DWG",
+ "ai.tool.export_dwg": "Priprema izvoza u DWG",
+ "ai.export_dwg.offer": "AI asistent predlaže izvoz listova u DWG: {n}",
+ "ai.export_dwg.save": "Izvezi u DWG"
+}

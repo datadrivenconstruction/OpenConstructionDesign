@@ -1,0 +1,22 @@
+{
+ "cmd.data.export_dwg": "Ekspordi DWG…",
+ "cmd.data.export_dwg.desc": "Salvestab projekti joonislehed ühe DWG-failina (versioon 2000), üks küljendus lehe kohta.",
+ "fmenu.export.dwg": "DWG joonislehed (.dwg)",
+ "dwg.title": "Ekspordi DWG-sse",
+ "dwg.stage.compose": "Lehti koostatakse",
+ "dwg.stage.write": "DWG-faili kirjutatakse",
+ "dwg.progress": "Leht {n} / {of}: {sheet}",
+ "dwg.done": "DWG salvestatud: {path} (lehti: {n})",
+ "dwg.done_notes": "DWG salvestatud: {path} (lehti: {n}, märkusi: {w}). Esimene märkus: {first}",
+ "dwg.beside": "See fail oli kasutusel, seega on uuel teine nimi.",
+ "dwg.failed": "DWG eksport ebaõnnestus: {error}",
+ "dwg.cancelled": "DWG eksport tühistati, faili ei kirjutatud",
+ "dwg.sheet_gone": "Leht {number} ei ole enam projektis",
+ "sheets.print.dwg": "Ekspordi lehed DWG-sse…",
+ "sheets.print.dwg.tip": "Salvesta valitud lehed ühe DWG-failina, üks küljendus lehe kohta",
+ "sheets.print.dwg.none": "Vali eksportimiseks vähemalt üks leht",
+ "api.cmd.export_dwg": "Paku lehti DWG-na salvestamiseks",
+ "ai.tool.export_dwg": "DWG ekspordi ettevalmistamine",
+ "ai.export_dwg.offer": "Tehisintellekti assistent pakub lehtede eksporti DWG-sse: {n}",
+ "ai.export_dwg.save": "Ekspordi DWG-sse"
+}

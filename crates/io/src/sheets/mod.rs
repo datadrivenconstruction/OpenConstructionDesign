@@ -22,6 +22,7 @@ mod dset_country;
 mod dset_country_tests;
 mod dset_rooms;
 mod dset_tags;
+mod dwg_model;
 #[doc(hidden)]
 pub mod dset_fixture;
 #[cfg(test)]
@@ -43,6 +44,7 @@ pub use dset::{
     DsetOptions, Foot, Part, Planned, Region, SCHEDULES,
 };
 pub use dset_country::North;
+pub use dwg_model::{model_to_dwg, DwgBuild, DwgFile};
 pub use dset_check::{check_set, DsetReport};
 pub use output::{
     hatch_rule, project_cells, stamp_cells, stamp_from_project, today_local, view_reference, StampCell, LEGENDS,

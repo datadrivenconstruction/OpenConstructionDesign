@@ -1,0 +1,22 @@
+{
+ "cmd.data.export_dwg": "Ekspor DWG…",
+ "cmd.data.export_dwg.desc": "Menyimpan lembar gambar proyek sebagai satu berkas DWG (versi 2000), satu tata letak per lembar.",
+ "fmenu.export.dwg": "Lembar gambar DWG (.dwg)",
+ "dwg.title": "Ekspor ke DWG",
+ "dwg.stage.compose": "Menyusun lembar",
+ "dwg.stage.write": "Menulis berkas DWG",
+ "dwg.progress": "Lembar {n} dari {of}: {sheet}",
+ "dwg.done": "DWG disimpan: {path} (lembar: {n})",
+ "dwg.done_notes": "DWG disimpan: {path} (lembar: {n}, catatan: {w}). Catatan pertama: {first}",
+ "dwg.beside": "Berkas itu sedang dipakai, jadi berkas baru memakai nama lain.",
+ "dwg.failed": "Ekspor DWG gagal: {error}",
+ "dwg.cancelled": "Ekspor DWG dibatalkan, tidak ada berkas yang ditulis",
+ "dwg.sheet_gone": "Lembar {number} tidak ada lagi di proyek",
+ "sheets.print.dwg": "Ekspor lembar ke DWG…",
+ "sheets.print.dwg.tip": "Simpan lembar terpilih sebagai satu berkas DWG, satu tata letak per lembar",
+ "sheets.print.dwg.none": "Pilih setidaknya satu lembar untuk diekspor",
+ "api.cmd.export_dwg": "Tawarkan lembar untuk disimpan sebagai DWG",
+ "ai.tool.export_dwg": "Menyiapkan ekspor DWG",
+ "ai.export_dwg.offer": "Asisten AI mengusulkan ekspor lembar ke DWG: {n}",
+ "ai.export_dwg.save": "Ekspor ke DWG"
+}
