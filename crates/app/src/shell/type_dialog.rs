@@ -1247,7 +1247,10 @@ fn structure(
         .collect();
     let lu = crate::units::unit_label_in(u, crate::units::lang_of(ru));
     let avail = ui.available_width();
-    egui::Frame::new()
+    // what the estimate of the other columns missed last pass comes off the material column
+    let over_id = egui::Id::new("c.td.layers.over");
+    let over = ui.ctx().data(|m| m.get_temp::<f32>(over_id)).unwrap_or(0.0);
+    let frame = egui::Frame::new()
         .fill(th.c("bg.sunken"))
         .corner_radius(th.radius("md"))
         .inner_margin(egui::Margin::same(space::SM as i8))
@@ -1264,7 +1267,7 @@ fn structure(
             };
             let functions: Vec<&str> = (0..n).map(|i| layer_function(&cur, i, ru)).collect();
             // the material column takes what the other columns leave, never under 170 px
-            let mat_w = (ui.available_width() - fixed_w(ui, th, ru, n, &functions, lu)).max(170.0);
+            let mat_w = (ui.available_width() - fixed_w(ui, th, ru, n, &functions, lu) - over).max(170.0);
             let lang = crate::flag_lang(ru);
             egui::Grid::new("c.td.layers")
                 .num_columns(5)
@@ -1410,6 +1413,10 @@ fn structure(
                 );
             }
         });
+    let excess = frame.response.rect.width() - avail;
+    if excess > 0.5 {
+        ui.ctx().data_mut(|m| m.insert_temp(over_id, over + excess));
+    }
     if let Some((i, up)) = mv {
         d.move_layer(i, up);
     }
