@@ -1,3 +1,7 @@
 {
- "ux_layout.table_hidden": "A táblázat elrejtve. Ugyanaz a gomb ugyanabban a magasságban újra megjeleníti."
+ "ux_layout.table_hidden": "A táblázat elrejtve. Ugyanaz a gomb ugyanabban a magasságban újra megjeleníti.",
+ "ux_layout.no_table": "Nincs megnyitott táblázat.",
+ "ux_layout.reset_done": "Elrendezés visszaállítva: alapértelmezett panelek, szalag és nézetek.",
+ "cmd.view.schedule.close": "Kimutatás bezárása",
+ "cmd.view.schedule.close.desc": "Elrejti a táblázatot, és visszatér az előző nézethez. Az Esc ugyanezt teszi, ha más nem fut."
 }

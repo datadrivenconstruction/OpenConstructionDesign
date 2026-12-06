@@ -1,3 +1,7 @@
 {
- "ux_layout.table_hidden": "표를 숨겼습니다. 같은 버튼을 누르면 같은 높이로 다시 표시됩니다."
+ "ux_layout.table_hidden": "표를 숨겼습니다. 같은 버튼을 누르면 같은 높이로 다시 표시됩니다.",
+ "ux_layout.no_table": "열린 표가 없습니다.",
+ "ux_layout.reset_done": "레이아웃을 기본값으로 재설정했습니다: 패널, 리본, 뷰.",
+ "cmd.view.schedule.close": "일람표 닫기",
+ "cmd.view.schedule.close.desc": "표를 숨기고 이전 뷰로 돌아갑니다. 다른 작업이 없을 때는 Esc도 같습니다."
 }
