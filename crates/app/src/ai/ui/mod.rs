@@ -339,6 +339,8 @@ pub enum Action {
     RestartSession,
     ProfilesSaved(Vec<Profile>, usize),
     ClosePanel,
+    /// Collapse the pinned panel to its strip.
+    Fold,
     OpenPanel,
     AskFix(String),
     McpConfirm(bool),
@@ -1904,6 +1906,9 @@ impl PanelUi {
                 self.card.apply(card::Cmd::Collapse, n);
             }
             Action::ClosePanel => self.set_open(app, false),
+            Action::Fold => {
+                crate::shell::panel_fold::toggle(app, "ai_chat");
+            }
             Action::Card(c) => {
                 let n = self.log.len();
                 self.card.apply(c, n);
@@ -2290,6 +2295,7 @@ pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
 
     let mut acts: Vec<Action> = Vec::new();
     let mut hot: Option<Vec<ElKey>> = None;
+    let strip;
     let width = app.prefs.ai_panel_w.clamp(PANEL_W.0, PANEL_W.1);
     let palette_open = app.sh.palette.open;
     let view3d = app.view3d;
@@ -2307,7 +2313,9 @@ pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
             view3d,
             palette_open,
         };
-        if st.side_docked() && !clean {
+        let folded = crate::shell::panel_fold::collapsed(&app.prefs, "ai_chat");
+        strip = st.side_docked() && !clean && folded;
+        if st.side_docked() && !clean && !folded {
             let frame = panel_frame(th);
             // a reading direction from the right puts the conversation on the left
             let rtl = ddc_ui::i18n::rtl();
@@ -2335,6 +2343,9 @@ pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
         sent::window(ctx, &mut st, &cx);
         audit_ui::window(ctx, &mut st, &cx, &mut acts);
         limit = status::limit_pct(&st, &cx);
+    }
+    if strip && crate::shell::panel_fold::strip(ctx, app, "ai_chat") {
+        crate::shell::panel_fold::toggle(app, "ai_chat");
     }
     status::publish(status::read(&st, &facts, app, ctx.input(|i| i.time), limit));
     // the row under the pointer wins, then the last zoomed one, then the keyboard cursor

@@ -1,0 +1,8 @@
+{
+ "panel_fold.collapse": "Zwiń {name}",
+ "panel_fold.expand": "Rozwiń {name}",
+ "panel_fold.name.table": "Tabela danych",
+ "cmd.ui.panel.fold.ai_chat": "Panel: zwiń/rozwiń Asystent AI",
+ "cmd.ui.panel.fold.table": "Panel: zwiń/rozwiń Tabela danych",
+ "cmd.ui.panel.fold.help": "Panel: zwiń/rozwiń Polecenia i klawisze"
+}

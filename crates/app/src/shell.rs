@@ -27,6 +27,7 @@ pub mod chrome;
 pub mod clash_win;
 pub mod dock_ui;
 pub mod fold;
+pub mod panel_fold;
 pub mod pane_focus;
 pub mod drawing_kit;
 pub mod drawing_win;
@@ -109,6 +110,7 @@ pub const REGISTER: &[fn(&mut EditorApp)] = &[
     mode_layout::register,
     onboard::register,
     fold::register,
+    panel_fold::register,
     pane_focus::register,
     crate::clip_tools::register,
     crate::family_make::register,
@@ -1302,11 +1304,11 @@ impl EditorApp {
             }
         }
         if matches!(ws.surface, Surface::Ribbon | Surface::Toolbar) {
-            self.panel_tool_options(ctx, &t, shown.options, &mut fire);
+            self.panel_tool_options(ctx, &t, shown.options, shown.docks, &mut fire);
         }
         crate::open::summary::frame(self, ctx);
         if ws.status {
-            self.panel_status(ctx, shown.status);
+            self.panel_status(ctx, shown.status, shown.docks);
             if shown.status {
                 crate::cmdline::panel(self, ctx);
             }

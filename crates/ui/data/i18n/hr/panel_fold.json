@@ -1,0 +1,8 @@
+{
+ "panel_fold.collapse": "Sažmi {name}",
+ "panel_fold.expand": "Proširi {name}",
+ "panel_fold.name.table": "Podatkovna tablica",
+ "cmd.ui.panel.fold.ai_chat": "Ploča: sažmi/proširi AI asistent",
+ "cmd.ui.panel.fold.table": "Ploča: sažmi/proširi Podatkovna tablica",
+ "cmd.ui.panel.fold.help": "Ploča: sažmi/proširi Naredbe i tipke"
+}

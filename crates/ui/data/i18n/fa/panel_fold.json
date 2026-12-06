@@ -1,0 +1,8 @@
+{
+ "panel_fold.collapse": "جمع کردن {name}",
+ "panel_fold.expand": "باز کردن {name}",
+ "panel_fold.name.table": "جدول داده",
+ "cmd.ui.panel.fold.ai_chat": "پنل: جمع/باز کردن دستیار هوش مصنوعی",
+ "cmd.ui.panel.fold.table": "پنل: جمع/باز کردن جدول داده",
+ "cmd.ui.panel.fold.help": "پنل: جمع/باز کردن فرمان‌ها و کلیدها"
+}

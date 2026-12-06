@@ -55,6 +55,8 @@ pub enum Action {
     UpdateView(String),
     /// Hide the table.
     Close,
+    /// Collapse the table to its strip.
+    Fold,
     Edit(usize, usize, String),
     Export(std::path::PathBuf),
     Copy,

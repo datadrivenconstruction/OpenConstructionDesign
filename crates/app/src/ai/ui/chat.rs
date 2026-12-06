@@ -221,6 +221,9 @@ pub(super) fn header(
                 if widgets::icon_button(ui, icons, th, "close", false, &close_tip).clicked() {
                     acts.push(Action::ClosePanel);
                 }
+                if st.side_docked() && crate::shell::panel_fold::chevron(ui, th, cat, "", "ai_chat", None) {
+                    acts.push(Action::Fold);
+                }
                 if st.card.in_side {
                     card::unpin_button(ui, cx, icons, acts);
                 }

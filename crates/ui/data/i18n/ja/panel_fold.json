@@ -1,0 +1,8 @@
+{
+ "panel_fold.collapse": "{name}を折りたたむ",
+ "panel_fold.expand": "{name}を展開",
+ "panel_fold.name.table": "データ表",
+ "cmd.ui.panel.fold.ai_chat": "パネル: AIアシスタントを折りたたむ/展開",
+ "cmd.ui.panel.fold.table": "パネル: データ表を折りたたむ/展開",
+ "cmd.ui.panel.fold.help": "パネル: コマンドとキーを折りたたむ/展開"
+}

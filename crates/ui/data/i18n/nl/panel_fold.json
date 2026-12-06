@@ -1,0 +1,8 @@
+{
+ "panel_fold.collapse": "{name} samenvouwen",
+ "panel_fold.expand": "{name} uitvouwen",
+ "panel_fold.name.table": "Gegevenstabel",
+ "cmd.ui.panel.fold.ai_chat": "Paneel: AI-assistent samenvouwen/uitvouwen",
+ "cmd.ui.panel.fold.table": "Paneel: Gegevenstabel samenvouwen/uitvouwen",
+ "cmd.ui.panel.fold.help": "Paneel: Opdrachten en toetsen samenvouwen/uitvouwen"
+}
