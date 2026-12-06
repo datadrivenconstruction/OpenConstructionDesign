@@ -515,6 +515,8 @@ pub struct Active {
     pub face: Option<crate::interact::HostHit>,
     /// The last click or Finish created an element; the hint says so until the next click.
     pub made: bool,
+    /// An outline by clicks not started over a closed wall loop: the hint offers the loop mode.
+    pub over_loop: bool,
 }
 
 impl Active {
@@ -530,7 +532,11 @@ impl Active {
             kind,
             pts: vec![],
             cur: v2(0.0, 0.0),
-            opts: Opts::for_kind(kind, ed.height),
+            opts: Opts {
+                // a roof sits on the walls: its base starts at their top, not at a fixed height
+                base_off: if kind == Kind::Roof { walls_top(ed) } else { Opts::for_kind(kind, ed.height).base_off },
+                ..Opts::for_kind(kind, ed.height)
+            },
             types: match kind {
                 Kind::Floor | Kind::StructSlab => floor::types(ed, kind),
                 Kind::Component => component::type_labels(ed),
@@ -552,6 +558,7 @@ impl Active {
             mep: Default::default(),
             face: None,
             made: false,
+            over_loop: false,
         }
     }
 
@@ -591,8 +598,19 @@ impl Active {
     }
 
     pub fn hint(&self) -> String {
-        self.t(&crate::shell::hint_key(self.kind.key(), self.step()))
+        let h = self.t(&crate::shell::hint_key(self.kind.key(), self.step()));
+        if self.over_loop && self.step() == "first" {
+            let offer = self.t("tool.hint.loop_offer").replace("{mode}", &self.t("core_tools.mode.pick"));
+            return format!("{h} \u{b7} {offer}");
+        }
+        h
     }
+}
+
+/// Top of the highest wall on the editor's level above it; the default wall height without walls.
+pub(crate) fn walls_top(ed: &Editor) -> f64 {
+    let top = ed.walls.iter().map(|w| w.base_offset + w.height).filter(|t| t.is_finite());
+    top.fold(None, |m: Option<f64>, t| Some(m.map_or(t, |m| m.max(t)))).unwrap_or(ed.height)
 }
 
 /// Default type names of a tool, in the language of the interface it was armed in.
@@ -899,6 +917,11 @@ fn refresh(ed: &Editor, a: &mut Active) {
         _ if a.opts.walls => floor::walls_ring(ed, a).unwrap_or_default(),
         _ => vec![],
     };
+    a.over_loop = matches!(a.kind, Kind::Floor | Kind::StructSlab | Kind::Roof)
+        && !a.opts.pick
+        && !a.opts.walls
+        && a.pts.is_empty()
+        && floor::region_at(ed, a.cur).is_some();
     if a.kind == Kind::Roof && a.region != old_region {
         a.slopes.clear();
     }
