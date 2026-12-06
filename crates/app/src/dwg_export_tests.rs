@@ -33,7 +33,7 @@ fn finish(a: &mut EditorApp) -> End {
         if r.finished() {
             break;
         }
-        r.step(&a.ed.model);
+        r.step();
         std::thread::sleep(std::time::Duration::from_millis(2));
     }
     r.end.take().expect("the run ended")
@@ -151,5 +151,41 @@ fn put_is_atomic_and_cancel_leaves_the_old_file() {
     assert!(put(&d.join("b.dwg"), b"two", || true).is_err(), "cancelled before the move");
     assert_eq!(std::fs::read_dir(&d).unwrap().count(), 2, "no staging file left");
     assert_eq!(std::fs::read(d.join("b.dwg")).unwrap(), b"one");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn edits_made_during_the_build_do_not_reach_the_file() {
+    let d = dir("snap");
+    let mut a = app(Some(&d.join("p.ddc")));
+    let want = direct(&a);
+    request(None, Some(d.join("snap.dwg")));
+    a.run(CMD);
+    let mut r = a.data.dwg.take().unwrap();
+    r.step();
+    assert_eq!(r.count().0, 1, "one sheet composed, one to go");
+    // the person keeps working: renames the first sheet, drops the second, adds a level
+    let all = a.ed.model.sheets().unwrap();
+    let mut first = all[0].1.clone();
+    first.name = "Renamed meanwhile".into();
+    a.ed.model.update_sheet(all[0].0, &first).unwrap();
+    a.ed.model.delete_sheet(all[1].0).unwrap();
+    a.ed.model.add_level("Level 3", 6.0).unwrap();
+    assert_ne!(direct(&a), want, "the live model really changed");
+    let copy = r.snap._files.0.clone();
+    assert!(copy.exists(), "the run reads its own copy");
+    for _ in 0..4000 {
+        if r.finished() {
+            break;
+        }
+        r.step();
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+    let end = r.end.take().expect("the run ended");
+    drop(r);
+    let w = done(end);
+    assert_eq!(w.sheets, 2);
+    assert_eq!(std::fs::read(&w.path).unwrap(), want, "the bytes are the state at the start");
+    assert!(!copy.exists(), "the temporary copy is removed");
     let _ = std::fs::remove_dir_all(&d);
 }
