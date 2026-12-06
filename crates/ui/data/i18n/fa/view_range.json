@@ -11,5 +11,8 @@
  "view_range.err.not_finite": "در هر فیلد یک طول وارد کنید",
  "view_range.err.cut_not_above_bottom": "صفحه برش باید بالای پایین باشد",
  "view_range.err.negative_depth": "عمق نما نمی‌تواند منفی باشد",
- "view_range.err.top_below_cut": "بالای محدوده نباید زیر صفحه برش باشد"
+ "view_range.err.top_below_cut": "بالای محدوده نباید زیر صفحه برش باشد",
+ "view_range.crop": "ناحیه برش",
+ "view_range.crop.hint": "فقط آنچه درون آن است نمایش داده می‌شود، در برگه‌ها و چاپ هم. برای تغییر، قاب آن را روی پلان بکشید.",
+ "view_range.crop.small": "هر ضلع ناحیه برش دست‌کم 0.1 متر است"
 }

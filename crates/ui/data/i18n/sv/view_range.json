@@ -11,5 +11,8 @@
  "view_range.err.not_finite": "Ange en längd i varje fält",
  "view_range.err.cut_not_above_bottom": "Snittplanet måste ligga över underkanten",
  "view_range.err.negative_depth": "Vydjupet kan inte vara negativt",
- "view_range.err.top_below_cut": "Intervallets överkant får inte ligga under snittplanet"
+ "view_range.err.top_below_cut": "Intervallets överkant får inte ligga under snittplanet",
+ "view_range.crop": "Beskärningsområde",
+ "view_range.crop.hint": "Bara det som ligger innanför visas, även på ark och utskrifter. Dra dess ram på planen för att ändra det.",
+ "view_range.crop.small": "Ett beskärningsområde är minst 0,1 m per sida"
 }

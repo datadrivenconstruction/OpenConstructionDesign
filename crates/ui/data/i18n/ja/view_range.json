@@ -11,5 +11,8 @@
  "view_range.err.not_finite": "各欄に長さを入力してください",
  "view_range.err.cut_not_above_bottom": "切断面は下端より上にしてください",
  "view_range.err.negative_depth": "ビューの深さは負にできません",
- "view_range.err.top_below_cut": "範囲の上端は切断面より下にできません"
+ "view_range.err.top_below_cut": "範囲の上端は切断面より下にできません",
+ "view_range.crop": "トリミング領域",
+ "view_range.crop.hint": "内側だけが表示されます。シートと印刷でも同じです。平面図で枠をドラッグして変更します。",
+ "view_range.crop.small": "トリミング領域は各辺 0.1 m 以上です"
 }

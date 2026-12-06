@@ -11,5 +11,8 @@
  "view_range.err.not_finite": "Har bir maydonga uzunlik kiriting",
  "view_range.err.cut_not_above_bottom": "Kesim tekisligi pastki chegaradan yuqorida bo'lishi kerak",
  "view_range.err.negative_depth": "Ko'rinish chuqurligi manfiy bo'lishi mumkin emas",
- "view_range.err.top_below_cut": "Diapazon yuqorisi kesim tekisligidan past bo'lmasligi kerak"
+ "view_range.err.top_below_cut": "Diapazon yuqorisi kesim tekisligidan past bo'lmasligi kerak",
+ "view_range.crop": "Kesish hududi",
+ "view_range.crop.hint": "Faqat ichidagisi ko‘rsatiladi, varaqlar va chop etishda ham. O‘zgartirish uchun uning ramkasini rejada torting.",
+ "view_range.crop.small": "Kesish hududining har bir tomoni kamida 0,1 m"
 }

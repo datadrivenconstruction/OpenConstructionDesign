@@ -11,5 +11,8 @@
  "view_range.err.not_finite": "أدخل طولاً في كل حقل",
  "view_range.err.cut_not_above_bottom": "يجب أن يكون مستوى القطع أعلى من الأسفل",
  "view_range.err.negative_depth": "لا يمكن أن يكون عمق العرض سالباً",
- "view_range.err.top_below_cut": "يجب ألا يكون أعلى النطاق أدنى من مستوى القطع"
+ "view_range.err.top_below_cut": "يجب ألا يكون أعلى النطاق أدنى من مستوى القطع",
+ "view_range.crop": "منطقة الاقتصاص",
+ "view_range.crop.hint": "يُعرض ما بداخلها فقط، وكذلك في اللوحات والطباعة. اسحب إطارها على المسقط لتغييرها.",
+ "view_range.crop.small": "منطقة الاقتصاص لا تقل عن 0.1 م في كل ضلع"
 }

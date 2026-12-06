@@ -11,5 +11,8 @@
  "view_range.err.not_finite": "הזן אורך בכל שדה",
  "view_range.err.cut_not_above_bottom": "מישור החיתוך חייב להיות מעל התחתית",
  "view_range.err.negative_depth": "עומק המבט אינו יכול להיות שלילי",
- "view_range.err.top_below_cut": "החלק העליון של הטווח לא יכול להיות מתחת למישור החיתוך"
+ "view_range.err.top_below_cut": "החלק העליון של הטווח לא יכול להיות מתחת למישור החיתוך",
+ "view_range.crop": "אזור חיתוך",
+ "view_range.crop.hint": "מוצג רק מה שבתוכו, גם בגיליונות ובהדפסות. גררו את המסגרת שלו בתוכנית כדי לשנות אותו.",
+ "view_range.crop.small": "אזור חיתוך הוא לפחות 0.1 מ' לכל צלע"
 }

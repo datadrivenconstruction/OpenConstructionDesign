@@ -11,5 +11,8 @@
  "view_range.err.not_finite": "Skriv inn en lengde i hvert felt",
  "view_range.err.cut_not_above_bottom": "Snittplanet må være over underkanten",
  "view_range.err.negative_depth": "Visningsdybden kan ikke være negativ",
- "view_range.err.top_below_cut": "Toppen av området må ikke være under snittplanet"
+ "view_range.err.top_below_cut": "Toppen av området må ikke være under snittplanet",
+ "view_range.crop": "Beskjæringsområde",
+ "view_range.crop.hint": "Bare det som er innenfor vises, også på ark og utskrifter. Dra rammen på planen for å endre det.",
+ "view_range.crop.small": "Et beskjæringsområde er minst 0,1 m per side"
 }

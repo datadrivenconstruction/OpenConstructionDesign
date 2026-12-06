@@ -22,5 +22,7 @@
  "api.cmd.measure_save": "Ölçümü bir görünüme kaydet",
  "api.cmd.edit_mass": "Bir kütleye geçmiş adımı ekle: it, taslak, kabuk, yuvarlat, pah kır, ofset veya böl",
  "api.cmd.mass_to_family": "Bir kütle zaman çizelgesinden bileşen ailesi oluştur",
- "api.cmd.set_georef": "Coğrafi referansı ayarla: taban noktası, dönüş, ölçek, koordinat sistemi"
+ "api.cmd.set_georef": "Coğrafi referansı ayarla: taban noktası, dönüş, ölçek, koordinat sistemi",
+ "api.cmd.set_view_visibility": "Bir görünümde kategoriyi göster veya gizle",
+ "api.cmd.set_view_crop": "Bir görünümün kırpma bölgesini ayarla veya kaldır"
 }

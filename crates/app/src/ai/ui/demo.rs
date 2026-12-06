@@ -179,6 +179,17 @@ fn seed_in(app: &mut EditorApp, which: &str) -> Result<(), String> {
             let (p, s) = asking(app.sh.cat.lang.code(), false);
             (p, s, ddc_ai::Mode::Propose)
         }
+        "view-crop" => {
+            // the plan of the active level cropped to its left part, room tags hidden there
+            let view = format!("level:{}", app.ed.level);
+            let tool = |name: &str, args: serde_json::Value| vec![Script::Tool { name: name.to_string(), args }];
+            let s = vec![
+                tool("set_view_crop", serde_json::json!({"title": "Left part", "view": view, "crop": [-0.5, -0.5, 5.5, 5.5]})),
+                tool("set_view_visibility", serde_json::json!({"title": "No room tags", "view": view, "category": "room", "visible": false})),
+                vec![Script::Text("Cropped the plan to the left part and hid the rooms there. **Apply** to keep it.".into())],
+            ];
+            ("Crop this plan to the left part and hide the rooms".to_string(), s, ddc_ai::Mode::Propose)
+        }
         "error" => {
             let (p, _) = asking(app.sh.cat.lang.code(), true);
             let e = ddc_ai::ProviderError::Auth;
@@ -186,7 +197,7 @@ fn seed_in(app: &mut EditorApp, which: &str) -> Result<(), String> {
         }
         _ => {
             let (p, s, m) = turns(which)
-                .ok_or("ai-demo chat|read|build|steps|grow|ask|ask-long|stream|error|empty")?;
+                .ok_or("ai-demo chat|read|build|steps|grow|ask|ask-long|stream|error|empty|view-crop")?;
             (p.to_string(), s, m)
         }
     };

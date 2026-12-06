@@ -22,5 +22,7 @@
  "api.cmd.measure_save": "Guardar uma medição numa vista",
  "api.cmd.edit_mass": "Adicionar um passo de histórico a um volume: extrudir, rascunho, casca, concordância, chanfro, desfasamento ou divisão",
  "api.cmd.mass_to_family": "Criar uma família de componentes a partir da linha temporal de um volume",
- "api.cmd.set_georef": "Definir a georreferenciação: ponto de base, rotação, escala, sistema de coordenadas"
+ "api.cmd.set_georef": "Definir a georreferenciação: ponto de base, rotação, escala, sistema de coordenadas",
+ "api.cmd.set_view_visibility": "Mostrar ou ocultar uma categoria numa vista",
+ "api.cmd.set_view_crop": "Definir ou limpar a região de recorte de uma vista"
 }

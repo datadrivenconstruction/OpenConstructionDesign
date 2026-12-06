@@ -15,6 +15,8 @@
  "api.cmd.create_level": "Crear una planta a una cota en metros",
  "api.cmd.edit_level": "Renombrar una planta o cambiar su cota",
  "api.cmd.set_georef": "Definir la georreferencia: punto base, giro, escala, sistema de coordenadas",
+ "api.cmd.set_view_visibility": "Mostrar u ocultar una categoría en una vista",
+ "api.cmd.set_view_crop": "Definir o quitar la región de recorte de una vista",
  "api.cmd.delete_level": "Eliminar una planta",
  "api.cmd.place_rooms": "Colocar un espacio en cada región cerrada de una planta",
  "api.cmd.join_elements": "Unir, separar o cambiar las uniones de geometría",

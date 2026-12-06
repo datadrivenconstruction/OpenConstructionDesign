@@ -11,5 +11,8 @@
  "view_range.err.not_finite": "Enter a length in each field",
  "view_range.err.cut_not_above_bottom": "The cut plane must be above the bottom",
  "view_range.err.negative_depth": "View depth cannot be negative",
- "view_range.err.top_below_cut": "The top of the range must not be below the cut plane"
+ "view_range.err.top_below_cut": "The top of the range must not be below the cut plane",
+ "view_range.crop": "Crop region",
+ "view_range.crop.hint": "Only what is inside is shown, on sheets and prints too. Drag its frame on the plan to change it.",
+ "view_range.crop.small": "A crop region is at least 0.1 m a side"
 }
