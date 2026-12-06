@@ -348,6 +348,19 @@ pub fn modal(app: &EditorApp, ctx: &egui::Context, v: &JobView) -> bool {
     let mut stop = v.cancellable
         && !v.cancelling
         && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+    // a context without the theme's fonts (a frame driven outside the app) gets a plain line
+    let fams = ctx.fonts(|f| f.families());
+    let bound = [Role::Body, Role::BodyStrong, Role::Caption, Role::Label, Role::Small, Role::Title, Role::Section]
+        .iter()
+        .all(|r| fams.contains(&th.font(*r).family));
+    if !bound {
+        egui::CentralPanel::default().show(ctx, |ui| {
+            ui.centered_and_justified(|ui| {
+                ui.label(format!("{} · {}", c.t(v.title), run_info(c, v)));
+            });
+        });
+        return stop;
+    }
     egui::CentralPanel::default().show(ctx, |_| {});
     let room = ctx.screen_rect().width() - 2.0 * ddc_ui::theme::space::MD;
     crate::ui_kit::Dialog::hud("ddc_task_modal", c.t(v.title), egui::Align2::CENTER_CENTER, Vec2::ZERO)
