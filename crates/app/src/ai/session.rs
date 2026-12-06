@@ -3298,19 +3298,35 @@ impl UiSession {
     }
 
     pub fn can_apply(&self) -> bool {
+        self.apply_blockers().is_empty()
+    }
+
+    /// Every reason Apply is off, by name: the Block issues with their numbers, then the
+    /// session's own states. Empty when the card can be applied.
+    pub fn apply_blockers(&self) -> Vec<String> {
         let Some(p) = &self.plan else {
-            return false;
+            return vec!["no plan".into()];
         };
-        !p.blocked()
-            && !p.main_gate_blocks()
-            && p.ack == self.sent
-            && !self.stale
-            && !self.sync_out
-            && !self.busy
-            && !p.compiled.steps.is_empty()
-            && p.unreviewed.is_empty()
-            && self.redraft.apply_armed()
-            && self.agent_free()
+        let mut out = vec![];
+        let block = |tag: &str, l: &[PlanIssue], out: &mut Vec<String>| {
+            for i in l.iter().filter(|i| i.level == IssueLevel::Block) {
+                out.push(format!("{tag} {} {:?}", i.text_key, i.args));
+            }
+        };
+        block("issue", &p.issues, &mut out);
+        block("main_issue", &p.main_issues, &mut out);
+        let states = [
+            (p.ack != self.sent, "plan not yet acknowledged by the worker"),
+            (self.stale, "plan is stale"),
+            (self.sync_out, "sync is out"),
+            (self.busy, "worker is busy"),
+            (p.compiled.steps.is_empty(), "plan has no steps"),
+            (!p.unreviewed.is_empty(), "items wait for review"),
+            (!self.redraft.apply_armed(), "revised draft not yet acknowledged"),
+            (!self.agent_free(), "an agent's draft holds the editor"),
+        ];
+        out.extend(states.iter().filter(|(on, _)| *on).map(|(_, t)| t.to_string()));
+        out
     }
 
     fn audit_apply(

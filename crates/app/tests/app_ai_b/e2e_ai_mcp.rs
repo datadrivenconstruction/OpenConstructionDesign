@@ -880,8 +880,12 @@ fn agent_deletes(total: usize, gone: usize) {
     let refs: Vec<String> = wall_ids(&r.ed).iter().take(gone).map(|i| format!("wall:{i}")).collect();
     let (begun, _) = r.call("changeset_begin", json!({}));
     let handle = begun["changeset"].as_str().unwrap().to_string();
-    let args = json!({"title": "Many", "target": {"refs": refs}, "changeset": handle});
-    r.call("delete_elements", args);
+    // a call takes at most 200 refs: a big deletion is several calls of one group
+    for part in refs.chunks(200) {
+        let args = json!({"title": "Many", "target": {"refs": part}, "changeset": handle});
+        let (got, failed) = r.call("delete_elements", args);
+        assert!(!failed, "delete_elements refused: {got}");
+    }
     let (reply, _) = r.call("changeset_commit", json!({"changeset": handle}));
     let b = &reply["receipt"]["blocked"];
     assert_eq!(b["code"], "mass_delete_blocked", "{reply}");

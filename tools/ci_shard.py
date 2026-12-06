@@ -193,6 +193,9 @@ def commands(crate, shard, build, tier="all"):
         cmds = [c for c in cmds if c[1] == "build"]
         if tgt:
             cmds.insert(0, ["cargo", "test", "-p", crate, "--locked", "--no-run"] + tgt)
+    feats = os.environ.get("CI_FEATURES", "")
+    if feats:  # the nightly generator run builds the gated tests in
+        cmds = [c[:c.index("--locked") + 1] + ["--features", feats] + c[c.index("--locked") + 1:] for c in cmds]
     return cmds
 
 

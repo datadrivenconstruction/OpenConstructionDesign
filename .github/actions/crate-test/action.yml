@@ -54,10 +54,14 @@ runs:
     - name: build shard
       if: inputs.shard != ''
       shell: bash
+      env:
+        CI_FEATURES: ${{ inputs.features }}
       run: python tools/ci_shard.py build ${{ inputs.crate }} ${{ inputs.shard }} --tier ${{ inputs.tier }}
     - name: test shard
       if: inputs.shard != ''
       shell: bash
+      env:
+        CI_FEATURES: ${{ inputs.features }}
       run: python tools/ci_shard.py run ${{ inputs.crate }} ${{ inputs.shard }} --tier ${{ inputs.tier }}
     - name: pictures of failed tests
       if: failure()

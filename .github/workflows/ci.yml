@@ -198,7 +198,8 @@ jobs:
           path: target/test-images
           if-no-files-found: ignore
 
-  # The generator is frozen: its tests run whole and unchanged, and report without blocking.
+  # The generator is frozen: its tests are behind the cargo feature `generator` (off by default) and
+  # run whole and unchanged here with `--features generator`, nightly, reporting without blocking.
   generator:
     name: generator ${{ matrix.unit.crate }}${{ matrix.unit.shard && format(' {0}', matrix.unit.shard) || '' }} (non-blocking)
     needs: plan
@@ -227,6 +228,7 @@ jobs:
           crate: ${{ matrix.unit.crate }}
           shard: ${{ matrix.unit.shard }}
           tier: generator
+          features: generator
 
   # Timing measurements and heavy matrices: they run and report, and block nothing.
   heavy:

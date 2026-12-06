@@ -155,22 +155,31 @@ pub fn apply_and_check(s: &mut UiSession, ed: &mut Editor) -> i64 {
         s.review(Some(rev));
         assert!(s.wait_idle(ed, WAIT));
     }
-    // a plan over the size cap is applied the way the card offers it: after "Allow large"
-    let size_only = |p: &PlanView| {
+    // a plan over the size cap, or one that deletes many elements, waits for the person: the
+    // card names how many go and which, and Apply follows "Allow large"
+    let confirmable = |p: &PlanView| {
         let mut blocks = p
             .issues
             .iter()
             .filter(|i| i.level == ddc_app::ai::validate::IssueLevel::Block)
             .peekable();
         blocks.peek().is_some()
-            && blocks.all(|i| matches!(i.text_key, "ai.issue.too_large" | "ai.issue.delete_large"))
+            && blocks.all(|i| {
+                matches!(i.text_key, "ai.issue.too_large" | "ai.issue.delete_large" | "ai.issue.mass_delete")
+            })
     };
-    if !s.can_apply() && size_only(&plan_of(s)) {
+    if !s.can_apply() && confirmable(&plan_of(s)) {
+        let held = plan_of(s);
+        if let Some((n, of)) = ddc_app::ai::receipt::mass_blocked(&held.issues) {
+            let gone = held.diff.iter().filter(|e| e.kind == ddc_model::RowKind::Deleted).count();
+            assert!(n > 0 && n <= of, "the card counts what goes: {n} of {of}");
+            assert!(gone >= n, "the card lists what goes: {gone} rows for {n} elements");
+        }
         s.allow_large(true);
         assert!(s.wait_idle(ed, WAIT));
     }
     let plan = plan_of(s);
-    assert!(s.can_apply(), "cannot apply: {:?}", plan.issues);
+    assert!(s.can_apply(), "cannot apply: {:?}; issues: {:?}", s.apply_blockers(), plan.issues);
     let before = live_hash(&ed.model);
     let before_rows = dump_except(&ed.model, NOT_MODEL);
     let head = ed.model.change_head();
