@@ -32,5 +32,7 @@
  "api.cmd.set_view_crop": "Imposta o rimuovi la regione di ritaglio di una vista",
  "api.cmd.set_view_props": "Cambia scala, livello di dettaglio, intervallo di vista, ritaglio lontano o modello di una vista",
  "api.cmd.create_section": "Crea una vista di sezione lungo una linea",
- "api.cmd.create_views": "Creare i prospetti per orientamento o una copia di una tavola"
+ "api.cmd.create_views": "Creare i prospetti per orientamento o una copia di una tavola",
+ "api.cmd.set_georef": "Imposta il georiferimento: punto base, rotazione, scala, sistema di coordinate",
+ "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)"
 }
