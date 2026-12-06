@@ -269,15 +269,15 @@ fn ribbon_dims_tools_that_only_ask_for_a_selection() {
     });
 }
 
-/// The tools folded into the tab row open what their buttons open: the key map from Manage,
-/// sheet printing (here: the note that there are no sheets) from View.
+/// The tools folded into the tab row run what their buttons run: the type editor from Manage,
+/// the schedule layout from View.
 #[test]
 fn ribbon_strip_icons_open_their_windows() {
     on_big_stack(|| {
         isolate();
         let screen = (1920.0, 1080.0);
         let mut bad = vec![];
-        for (tab, id) in [("manage", "mgr.keymap"), ("view", "view.print_sheets")] {
+        for (tab, id) in [("manage", "mgr.types"), ("view", "view.schedule")] {
             let mut a: EditorApp = app_in(Lang::De);
             let (ctx, mut th) = driven_ctx();
             step(&mut a, &ctx, &mut th, screen, vec![]);
@@ -299,7 +299,7 @@ fn ribbon_strip_icons_open_their_windows() {
                 bad.push(format!("{tab}: no {label:?} in the tab row"));
                 continue;
             };
-            let toasts = a.sh.toasts.live.len();
+            a.sh.palette.recent.clear();
             let press = |pressed| egui::Event::PointerButton {
                 pos: at,
                 button: egui::PointerButton::Primary,
@@ -312,10 +312,7 @@ fn ribbon_strip_icons_open_their_windows() {
             for _ in 0..3 {
                 step(&mut a, &ctx, &mut th, screen, vec![]);
             }
-            let opened = match id {
-                "mgr.keymap" => a.quick.keys_open,
-                _ => a.sh.toasts.live.len() > toasts,
-            };
+            let opened = a.sh.palette.recent.first().map(String::as_str) == Some(id);
             if !opened {
                 bad.push(format!("{tab}: a click on {label:?} at {at:?} opened nothing"));
             }
