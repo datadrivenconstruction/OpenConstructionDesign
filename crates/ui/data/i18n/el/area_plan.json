@@ -1,0 +1,23 @@
+{
+ "area_plan.cat.nuf1": "NUF 1 κατοικία και διαμονή",
+ "area_plan.cat.nuf2": "NUF 2 εργασία γραφείου",
+ "area_plan.cat.nuf3": "NUF 3 παραγωγή και έρευνα",
+ "area_plan.cat.nuf4": "NUF 4 αποθήκευση και πώληση",
+ "area_plan.cat.nuf5": "NUF 5 εκπαίδευση και πολιτισμός",
+ "area_plan.cat.nuf6": "NUF 6 θεραπεία και φροντίδα",
+ "area_plan.cat.nuf7": "NUF 7 λοιπές χρήσεις",
+ "area_plan.cat.tf": "TF τεχνική επιφάνεια",
+ "area_plan.cat.vf": "VF επιφάνεια κυκλοφορίας",
+ "area_plan.clear": "Αφαίρεση κατηγορίας",
+ "area_plan.col.category": "Κατηγορία",
+ "area_plan.col.total": "Κτίριο",
+ "area_plan.give_hint": "Κάντε κλικ σε κατηγορία για {n} επιλεγμένους χώρους",
+ "area_plan.guessed": "{n} χώροι μετρήθηκαν από το όνομά τους",
+ "area_plan.menu": "Σχέδιο επιφανειών DIN 277 ναι/όχι",
+ "area_plan.pick_rooms": "Επιλέξτε χώρους και μετά μια κατηγορία",
+ "area_plan.sum.bgf": "BGF μικτή επιφάνεια",
+ "area_plan.sum.kgf": "KGF επιφάνεια δομικών στοιχείων",
+ "area_plan.sum.nrf": "NRF καθαρή επιφάνεια χώρων",
+ "area_plan.sum.nuf": "NUF ωφέλιμη επιφάνεια",
+ "area_plan.title": "Σχέδιο επιφανειών DIN 277"
+}

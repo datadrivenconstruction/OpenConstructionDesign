@@ -1,0 +1,23 @@
+{
+ "area_plan.cat.nuf1": "NUF 1 тұру және болу",
+ "area_plan.cat.nuf2": "NUF 2 кеңсе жұмысы",
+ "area_plan.cat.nuf3": "NUF 3 өндіріс және зерттеу",
+ "area_plan.cat.nuf4": "NUF 4 қойма және сауда",
+ "area_plan.cat.nuf5": "NUF 5 білім және мәдениет",
+ "area_plan.cat.nuf6": "NUF 6 емдеу және күтім",
+ "area_plan.cat.nuf7": "NUF 7 басқа пайдалану",
+ "area_plan.cat.tf": "TF техникалық аудан",
+ "area_plan.cat.vf": "VF коммуникация ауданы",
+ "area_plan.clear": "Санатты алу",
+ "area_plan.col.category": "Санат",
+ "area_plan.col.total": "Ғимарат",
+ "area_plan.give_hint": "Таңдалған {n} бөлме үшін санатты басыңыз",
+ "area_plan.guessed": "{n} бөлме атауы бойынша саналды",
+ "area_plan.menu": "Аудандар жоспары DIN 277 қосу/өшіру",
+ "area_plan.pick_rooms": "Бөлмелерді таңдап, санатты басыңыз",
+ "area_plan.sum.bgf": "BGF жалпы аудан",
+ "area_plan.sum.kgf": "KGF конструкциялар ауданы",
+ "area_plan.sum.nrf": "NRF бөлмелердің таза ауданы",
+ "area_plan.sum.nuf": "NUF пайдалы аудан",
+ "area_plan.title": "Аудандар жоспары DIN 277"
+}

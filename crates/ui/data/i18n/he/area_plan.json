@@ -1,0 +1,23 @@
+{
+ "area_plan.cat.nuf1": "NUF 1 מגורים ושהייה",
+ "area_plan.cat.nuf2": "NUF 2 עבודה משרדית",
+ "area_plan.cat.nuf3": "NUF 3 ייצור ומחקר",
+ "area_plan.cat.nuf4": "NUF 4 אחסון ומכירה",
+ "area_plan.cat.nuf5": "NUF 5 חינוך ותרבות",
+ "area_plan.cat.nuf6": "NUF 6 ריפוי וטיפול",
+ "area_plan.cat.nuf7": "NUF 7 שימושים אחרים",
+ "area_plan.cat.tf": "TF שטח טכני",
+ "area_plan.cat.vf": "VF שטח תנועה",
+ "area_plan.clear": "הסרת קטגוריה",
+ "area_plan.col.category": "קטגוריה",
+ "area_plan.col.total": "בניין",
+ "area_plan.give_hint": "לחצו על קטגוריה עבור {n} חדרים שנבחרו",
+ "area_plan.guessed": "{n} חדרים נספרו לפי שמם",
+ "area_plan.menu": "תוכנית שטחים DIN 277 הפעלה/כיבוי",
+ "area_plan.pick_rooms": "בחרו חדרים ואז לחצו על קטגוריה",
+ "area_plan.sum.bgf": "BGF שטח ברוטו",
+ "area_plan.sum.kgf": "KGF שטח קונסטרוקציה",
+ "area_plan.sum.nrf": "NRF שטח חדרים נטו",
+ "area_plan.sum.nuf": "NUF שטח שימושי",
+ "area_plan.title": "תוכנית שטחים DIN 277"
+}
