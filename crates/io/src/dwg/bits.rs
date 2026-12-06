@@ -488,6 +488,19 @@ mod tests {
     }
 
     #[test]
+    fn written_bit_doubles_carry_a_valid_code_and_read_back() {
+        for v in [0.0, 1.0, -2.5, 8.11453e-320, 1e300, f64::MIN_POSITIVE] {
+            let mut w = BitW::default();
+            w.bd(v).bd(v);
+            // the two code bits are 00 (raw), 01 (1.0) or 10 (0.0), never 11
+            assert_ne!(w.d[0] >> 6, 3, "{v}");
+            let mut r = Bits::new(&w.d);
+            assert_eq!(r.bd().unwrap(), v);
+            assert_eq!(r.bd().unwrap(), v);
+        }
+    }
+
+    #[test]
     fn modular() {
         let mut p = 0;
         assert_eq!(mc(&[0x82, 0x41], &mut p).unwrap(), -130);

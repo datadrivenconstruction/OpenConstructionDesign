@@ -1580,9 +1580,9 @@ fn layout(h: u64, owner: u64, name: &str, tab: u32, rec: u64, ext: &Ext) -> Obj 
     bd(m, 0.0); // paper image origin
     tv(m, name);
     m.bl(tab).bs(if paper { 1 } else { 0 });
-    p3(m, [0.0; 3]); // UCS origin
-    m.rd(lo[0]).rd(lo[1]).rd(hi[0]).rd(hi[1]);
     p3(m, [0.0; 3]); // insertion base
+    m.rd(lo[0]).rd(lo[1]).rd(hi[0]).rd(hi[1]); // limits
+    p3(m, [0.0; 3]); // UCS origin
     p3(m, [1.0, 0.0, 0.0]);
     p3(m, [0.0, 1.0, 0.0]);
     bd(m, 0.0);
