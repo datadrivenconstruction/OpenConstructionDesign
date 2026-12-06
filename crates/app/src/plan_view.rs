@@ -310,8 +310,8 @@ impl PlanView {
             (self.center, self.scale) = (v2(3.0, 2.0), 80.0);
             return;
         };
-        match self.frame {
-            Some((rect, _)) if self.fit_visible(ed, rect) => return,
+        match self.frame.map(|(r, _)| r) {
+            Some(rect) if self.fit_visible(ed, rect) => return,
             None => self.fit_next = true,
             _ => {}
         }

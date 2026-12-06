@@ -160,16 +160,20 @@ mod tests {
         install(&ctx);
         install(&ctx);
         let hint = "اسحب: تدوير · F: ملاءمة الكل";
-        let out = ctx.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
-                ui.label("سلام");
-                ui.label(egui::RichText::new("مكتب").strong());
+        // an area shows from its second pass (the first one only measures it)
+        let mut out = Default::default();
+        for _ in 0..2 {
+            out = ctx.run(egui::RawInput::default(), |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    ui.label("سلام");
+                    ui.label(egui::RichText::new("مكتب").strong());
+                });
+                egui::Area::new(egui::Id::new("t")).show(ctx, |ui| {
+                    ui.label(hint);
+                    ui.label("Level 1");
+                });
             });
-            egui::Area::new(egui::Id::new("t")).show(ctx, |ui| {
-                ui.label(hint);
-                ui.label("Level 1");
-            });
-        });
+        }
         let got = texts(&out);
         let bad: Vec<&String> = got.iter().filter(|t| unshaped(t)).collect();
         assert!(bad.is_empty(), "unshaped: {bad:?}");
