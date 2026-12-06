@@ -648,6 +648,22 @@ pub const FAMILIES: &[Family] = &[
     },
 ];
 
+/// Materials, sheets, viewports and views for the element tools only: their values are listed and
+/// set like an element's (`fields::is_doc`), nothing of the scene applies to them.
+static DOC_FAMILIES: [Family; 6] = [
+    Family { table: "material", ..LEGACY },
+    Family { table: "sheet", ..LEGACY },
+    Family { table: "viewport", ..LEGACY },
+    Family { table: "plan_view", ..LEGACY },
+    Family { table: "section_view", ..LEGACY },
+    Family { table: "view_3d", ..LEGACY },
+];
+
+/// The element tools' entry of a material, sheet, viewport or view table.
+pub fn doc_family(table: &str) -> Option<&'static Family> {
+    DOC_FAMILIES.iter().find(|f| f.table == table)
+}
+
 /// Resolved once per gesture, never per element or per frame.
 pub fn by_table(table: &str) -> Option<&'static Family> {
     FAMILIES.iter().find(|f| f.table == table)

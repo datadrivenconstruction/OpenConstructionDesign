@@ -465,6 +465,20 @@ mod tests {
     }
 
     #[test]
+    fn timeline_parameters_are_set_by_elem_set_as_the_panel_sets_them() {
+        let (mut m, id) = model();
+        let v = |m: &Model| m.mass_body(id).unwrap().volume();
+        let v0 = v(&m);
+        let all = ddc_model::TypeScope::All;
+        crate::elem::api::set(&mut m, "mass", id, "params", r#"{"Depth": "2m"}"#, &all).unwrap();
+        assert!((v(&m) - 4.0 * v0).abs() < 1e-9);
+        m.undo().unwrap();
+        assert!((v(&m) - v0).abs() < 1e-9, "one undo puts it back");
+        assert_eq!(crate::elem::api::set(&mut m, "mass", id, "form", "timeline", &all).ok(), Some(()));
+        assert!(crate::elem::api::set(&mut m, "mass", id, "form", "plain", &all).is_err());
+    }
+
+    #[test]
     fn panel_edits_are_single_undo_steps() {
         let (mut m, id) = model();
         let v = |m: &Model| m.mass_body(id).unwrap().volume();
