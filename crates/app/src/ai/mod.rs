@@ -34,6 +34,7 @@ pub mod replan;
 pub mod create_more;
 pub mod station_tool;
 pub mod critic_hook;
+pub mod design_check;
 mod geo_args;
 pub mod geo_shape;
 pub mod geo_tools;
