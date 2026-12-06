@@ -64,9 +64,43 @@ pub(crate) fn edit_type_button(ui: &mut egui::Ui, icons: &mut ddc_ui::icons::Ico
     ddc_ui::widgets::icon_button(ui, icons, th, "properties", false, &tip).clicked()
 }
 
-/// Width of the type picker that leaves room for the button beside it.
-pub(crate) fn picker_w(ui: &egui::Ui, th: &ddc_ui::Theme) -> f32 {
-    crate::ui_kit::WIDGET_W - th.d().control - 4.0 - ui.spacing().item_spacing.x
+/// Width of the type picker in a value cell `cell` wide, leaving room for the button beside it.
+pub(crate) fn picker_w(ui: &egui::Ui, th: &ddc_ui::Theme, cell: f32) -> f32 {
+    cell - th.d().control - 4.0 - ui.spacing().item_spacing.x
+}
+
+/// Cell width the Properties type row wants so `name` shows whole beside the button; the cell
+/// grows into the free part of its label cell, a longer name is elided with a tooltip.
+pub(crate) fn props_type_want(ui: &egui::Ui, th: &ddc_ui::Theme, name: &str) -> f32 {
+    use ddc_ui::theme::{space, Role};
+    let font = th.font(Role::Body);
+    let text = ui.fonts(|f| f.layout_no_wrap(name.to_owned(), font, egui::Color32::WHITE).size().x);
+    text + 2.0 * space::SM + space::LG + 1.0 + (crate::ui_kit::WIDGET_W - picker_w(ui, th, crate::ui_kit::WIDGET_W))
+}
+
+/// The Properties type row: label, a picker as wide as the current name needs (as the cell
+/// allows) and the one Edit type button. Returns the pick and whether the button was clicked.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn props_type_row(
+    ui: &mut egui::Ui,
+    th: &ddc_ui::Theme,
+    icons: &mut ddc_ui::icons::IconCache,
+    ru: bool,
+    label: &str,
+    salt: &str,
+    rows: &[PickItem],
+    cur: Option<i64>,
+) -> (Option<Pick>, bool) {
+    let texts = texts_props(ru);
+    let name = cur.and_then(|c| rows.iter().find(|r| r.id == c)).map_or(texts.mixed.clone(), |r| r.name.clone());
+    let want = props_type_want(ui, th, &name);
+    crate::ui_kit::kv_widget_w(ui, label, want, |ui, cell| {
+        ui.horizontal(|ui| {
+            let pick = TypePick::new(salt, rows, cur).texts(texts).width(picker_w(ui, th, cell)).show(ui, th);
+            (pick, edit_type_button(ui, icons, th, ru))
+        })
+        .inner
+    })
 }
 
 /// Type picker for selected instances of any typed table, through the type store: the list is
@@ -287,7 +321,7 @@ mod tests {
         let mut sizes = None;
         let _ = ctx.run(egui::RawInput::default(), |ctx| {
             egui::CentralPanel::default().show(ctx, |ui| {
-                let w = picker_w(ui, &th);
+                let w = picker_w(ui, &th, crate::ui_kit::WIDGET_W);
                 let r = ui.horizontal(|ui| {
                     assert!(!edit_type_button(ui, &mut icons, &th, false), "not clicked");
                 });
@@ -299,8 +333,47 @@ mod tests {
         assert!(drawn >= th.d().control, "the button is drawn: {drawn}");
         // both wall pickers of Properties carry it, and neither reads a list row any more
         let panels = include_str!("panels.rs");
-        assert_eq!(panels.matches("type_items::edit_type_button(").count(), 2);
+        assert_eq!(panels.matches("type_items::props_type_row(").count(), 2);
+        assert_eq!(include_str!("type_items.rs").matches("(pick, edit_type_button(ui, icons, th, ru))").count(), 1);
         assert!(!panels.contains("Pick::EditType"));
+    }
+
+    /// The Properties type row widens into its label cell so a usual name shows whole; a name
+    /// longer than the panel stays inside it (the picker elides it and shows it as a tooltip).
+    #[test]
+    fn properties_type_row_shows_the_whole_name_beside_the_button() {
+        let th = ddc_ui::Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Compact);
+        let mut icons = ddc_ui::icons::IconCache::default();
+        let ctx = egui::Context::default();
+        let rows = |name: &str| vec![PickItem { id: 1, name: name.into(), detail: String::new() }];
+        let long = "Wall type ".repeat(30);
+        let mut seen = vec![];
+        for name in ["Masonry 200", "Mauerwerk 200 Au\u{df}enwand", long.as_str()] {
+            let mut want = 0.0;
+            let mut panel = egui::Rect::NOTHING;
+            for _ in 0..2 {
+                let _ = ctx.run(egui::RawInput::default(), |ctx| {
+                    egui::SidePanel::right("props").exact_width(280.0).resizable(false).show(ctx, |ui| {
+                        panel = ui.max_rect();
+                        want = props_type_want(ui, &th, name);
+                        crate::ui_kit::props(ui, "t", |ui| {
+                            let (pick, edit) = props_type_row(ui, &th, &mut icons, false, "Type", "t.type", &rows(name), Some(1));
+                            assert!(pick.is_none() && !edit);
+                        });
+                    });
+                });
+            }
+            let drawn = crate::ui_kit::probed(&ctx, "Type").expect("the row is drawn");
+            let inside = drawn.right() <= panel.right() + 0.5 && drawn.left() >= panel.left() - 0.5;
+            seen.push((want, drawn.width(), inside));
+        }
+        for (i, (want, drawn, inside)) in seen.iter().enumerate().take(2) {
+            assert!(*drawn + 0.5 >= *want, "name {i} is cut: wants {want}, gets {drawn}");
+            assert!(*inside, "name {i} stays in the panel");
+        }
+        let (want, drawn, inside) = seen[2];
+        assert!(drawn < want && inside, "a name longer than the panel stays inside it: {drawn} of {want}");
+        assert!(seen[1].1 > crate::ui_kit::WIDGET_W + 1.0, "the cell grows past the old fixed width: {}", seen[1].1);
     }
 
     #[test]
