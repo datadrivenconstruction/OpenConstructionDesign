@@ -45,6 +45,14 @@ fn turns(which: &str) -> Option<(&'static str, Vec<Vec<Script>>, ddc_ai::Mode)> 
             ],
             ddc_ai::Mode::ReadOnly,
         )),
+        "dwg" => Some((
+            "Export the drawing sheets as a DWG file",
+            vec![
+                vec![Script::Tool { name: "export_dwg".to_string(), args: serde_json::json!({}) }],
+                text("The sheets are ready to save as one DWG file. Press **Export to DWG** on the card."),
+            ],
+            ddc_ai::Mode::Propose,
+        )),
         "build" => Some((
             "A two-storey family house, 140 m², three bedrooms and a gable roof",
             vec![
