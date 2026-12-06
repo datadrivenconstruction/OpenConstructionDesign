@@ -4,7 +4,7 @@
  "ux_library.from_file_off": "Aqui não há pasta de biblioteca: os ficheiros de família são carregados na aplicação de ambiente de trabalho",
  "ux_library.file_filter": "Ficheiros de família",
  "ux_library.file_title": "Carregar um ficheiro de família",
- "ux_library.preview": "Pré-visualização de {file} — famílias: {n}",
+ "ux_library.preview": "Pré-visualização de {file} · famílias: {n}",
  "ux_library.add": "Adicionar a A minha biblioteca",
  "ux_library.add_tip": "Guarda as famílias verificadas na pasta da biblioteca; o projeto não muda",
  "ux_library.cancel": "Cancelar",

@@ -4,7 +4,7 @@
  "ux_library.from_file_off": "Zde není složka knihovny: soubory rodin se načítají v desktopové aplikaci",
  "ux_library.file_filter": "Soubory rodin",
  "ux_library.file_title": "Načíst soubor rodiny",
- "ux_library.preview": "Náhled {file} — rodiny: {n}",
+ "ux_library.preview": "Náhled {file} · rodiny: {n}",
  "ux_library.add": "Přidat do Mé knihovny",
  "ux_library.add_tip": "Uloží zkontrolované rodiny do složky knihovny; projekt se nemění",
  "ux_library.cancel": "Zrušit",

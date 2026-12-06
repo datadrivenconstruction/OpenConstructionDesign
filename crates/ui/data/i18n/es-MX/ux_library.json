@@ -4,7 +4,7 @@
  "ux_library.from_file_off": "Aquí no hay carpeta de biblioteca: los archivos de familia se cargan en la app de escritorio",
  "ux_library.file_filter": "Archivos de familia",
  "ux_library.file_title": "Cargar un archivo de familia",
- "ux_library.preview": "Vista previa de {file} — familias: {n}",
+ "ux_library.preview": "Vista previa de {file} · familias: {n}",
  "ux_library.add": "Agregar a Mi biblioteca",
  "ux_library.add_tip": "Guarda las familias revisadas en tu carpeta de biblioteca; el proyecto no cambia",
  "ux_library.cancel": "Cancelar",

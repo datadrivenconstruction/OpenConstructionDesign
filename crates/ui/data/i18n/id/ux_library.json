@@ -4,7 +4,7 @@
  "ux_library.from_file_off": "Tidak ada folder pustaka di sini: file family dimuat di aplikasi desktop",
  "ux_library.file_filter": "File family",
  "ux_library.file_title": "Muat file family",
- "ux_library.preview": "Pratinjau {file} — family: {n}",
+ "ux_library.preview": "Pratinjau {file} · family: {n}",
  "ux_library.add": "Tambahkan ke Pustaka Saya",
  "ux_library.add_tip": "Menyimpan family yang telah diperiksa ke folder pustaka Anda; proyek tidak berubah",
  "ux_library.cancel": "Batal",

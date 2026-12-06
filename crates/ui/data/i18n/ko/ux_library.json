@@ -4,7 +4,7 @@
  "ux_library.from_file_off": "여기에는 라이브러리 폴더가 없습니다. 패밀리 파일은 데스크톱 앱에서 불러올 수 있습니다",
  "ux_library.file_filter": "패밀리 파일",
  "ux_library.file_title": "패밀리 파일 불러오기",
- "ux_library.preview": "{file} 미리 보기 — 패밀리: {n}",
+ "ux_library.preview": "{file} 미리 보기 · 패밀리: {n}",
  "ux_library.add": "내 라이브러리에 추가",
  "ux_library.add_tip": "검사한 패밀리를 라이브러리 폴더에 저장합니다. 프로젝트는 바뀌지 않습니다",
  "ux_library.cancel": "취소",
