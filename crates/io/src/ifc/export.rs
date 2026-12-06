@@ -92,6 +92,8 @@ struct Ctx {
     /// sets a file brought are not written twice beside the computed ones.
     qto_name: HashMap<u32, String>,
     qto_done: HashSet<(u32, String)>,
+    /// Elements whose type-only sets (`IFC.TypeSets`) went on their kept type object.
+    type_sets_on_type: HashSet<(String, i64)>,
 }
 
 impl Ctx {
@@ -361,6 +363,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         mat_ctx: 0,
         qto_name: HashMap::new(),
         qto_done: HashSet::new(),
+        type_sets_on_type: HashSet::new(),
     };
 
     // --- context, units, project
@@ -1336,7 +1339,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
     let level_ids: Vec<i64> = levels.iter().map(|l| l.0).collect();
     solids::assemblies(&mut c, &solid_asm, &level_ids, &storey_pls, &mut storey_walls);
     comp_types::write(&mut c, model, &comp_type_out)?;
-    elem_types::write(&mut c, model)?;
+    elem_types::write(&mut c, model, [len_u, area_u, vol_u, ang_u])?;
     c.s.alive()?;
     for (k, (storey, sp)) in storey_spaces.iter().enumerate() {
         if !sp.is_empty() {
