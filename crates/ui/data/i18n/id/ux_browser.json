@@ -1,0 +1,7 @@
+{
+ "ux_browser.dup": "Gandakan tampilan",
+ "ux_browser.dup_tip": "Membuat tampilan detail berisi anotasi denah ini pada skala yang sama. Model itu sendiri tidak disalin. Satu langkah urungkan.",
+ "ux_browser.dup_done": "“{name}” dibuat dari tampilan denah",
+ "ux_browser.props": "Properti",
+ "ux_browser.props_tip": "Membuka skala, tingkat detail, dan rentang tampilan ini di panel Properti."
+}

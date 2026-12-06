@@ -67,6 +67,7 @@ pub mod scope_ui;
 pub mod deliver;
 pub mod issues_ui;
 pub mod demo;
+pub mod browser_ux;
 pub mod drafting_view;
 pub mod drawing;
 pub mod edit3d;

@@ -1,0 +1,7 @@
+{
+ "ux_browser.dup": "Duplicera vy",
+ "ux_browser.dup_tip": "Skapar en detaljvy med den här planens anteckningar i samma skala. Själva modellen kopieras inte. Ett ångra-steg.",
+ "ux_browser.dup_done": "”{name}” skapades från planvyn",
+ "ux_browser.props": "Egenskaper",
+ "ux_browser.props_tip": "Öppnar den här vyns skala, detaljnivå och intervall i egenskapspanelen."
+}

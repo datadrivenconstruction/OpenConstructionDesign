@@ -1,0 +1,7 @@
+{
+ "ux_browser.dup": "Monista näkymä",
+ "ux_browser.dup_tip": "Luo yksityiskohtanäkymän, jossa on tämän pohjakuvan merkinnät samassa mittakaavassa. Itse mallia ei kopioida. Yksi kumoamisvaihe.",
+ "ux_browser.dup_done": "Kohde ”{name}” luotu pohjakuvanäkymästä",
+ "ux_browser.props": "Ominaisuudet",
+ "ux_browser.props_tip": "Avaa tämän näkymän mittakaavan, tarkkuustason ja alueen Ominaisuudet-paneelissa."
+}
