@@ -14,7 +14,6 @@
  "host_shape.issue.ceiling": "เพดาน {id}: {e}",
  "host_shape.status.select_slab": "เลือกพื้น",
  "host_shape.status.select_walls": "เลือกผนัง",
- "host_shape.status.no_roof_or_level": "ไม่มีหลังคาหรือระดับเหนือขึ้นไป",
  "host_shape.status.top_attached": "ต่อปลายผนังแล้ว",
  "host_shape.status.top_detached": "แยกปลายผนังแล้ว",
  "host_shape.status.straight_wall": "ต้องใช้ผนังตรง",
