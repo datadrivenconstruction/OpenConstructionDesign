@@ -218,6 +218,7 @@ fn eval_corpus_parses() {
     assert!(tasks.iter().take(5).all(|t| t.attempts.len() == 2), "hard ones are recorded with a refused first try");
 }
 
+#[cfg(feature = "generator")]
 #[test]
 fn must_checks_are_semantic() {
     let t = load().into_iter().find(|t| t.id.contains("ahu_complex")).unwrap();

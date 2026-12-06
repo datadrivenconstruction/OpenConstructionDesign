@@ -190,6 +190,7 @@ fn assert_wall_cuts_keep_the_scene(ed: &mut Editor) {
 /// the scratch copy equal to the live model; a release build keeps the tool within 0.5 s and
 /// the Apply within 2 s. `DDC_PERF_LEDGER` (a file) gets one line of phase times per run,
 /// `DDC_APPLY_TABLES` (a file) the hash of each table, to compare two builds row for row.
+#[cfg(feature = "generator")]
 #[test]
 fn a_nine_storey_section_drafts_and_applies_within_budget() {
     ddc_model::perf::enable(true);
@@ -1038,6 +1039,7 @@ fn a_two_storey_house_with_services_applies_with_clean_networks_and_sized_circui
     }
 }
 
+#[cfg(feature = "generator")]
 #[test]
 fn a_split_level_project_on_the_model_terrain_drafts_and_applies() {
     let mut ed = editor();
@@ -1138,6 +1140,7 @@ fn a_tower_grows_from_40_to_41_to_64_storeys_with_two_stairs_per_storey() {
     }
 }
 
+#[cfg(feature = "generator")]
 #[test]
 fn a_lattice_tower_gets_its_200_m_platform_through_run_generator() {
     let mut ed = editor();

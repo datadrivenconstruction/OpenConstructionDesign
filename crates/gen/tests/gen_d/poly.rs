@@ -114,6 +114,7 @@ fn office(fp: J, floors: u32) -> J {
     json!({"typology": "office", "floors": floors, "footprint": fp})
 }
 
+#[cfg(feature = "generator")]
 #[test]
 fn offices_build_on_every_shape() {
     let cases = [

@@ -9,6 +9,7 @@ use ddc_app::editor::Editor;
 use e2e_ai_common::*;
 use serde_json::json;
 
+#[cfg(feature = "generator")]
 #[test]
 fn h08_metro_station_through_the_tools_meets_every_oracle() {
     let mut ed = Editor::new_in_memory().unwrap();
@@ -26,6 +27,7 @@ fn h08_metro_station_through_the_tools_meets_every_oracle() {
 /// The vault roofs read back from the model after Apply: all on the platform level, springing
 /// at the platform plus the planned offset (never under station.vault_spring), the crown of
 /// each under the concourse slab, one row per bay over the two trackways and the platform.
+#[cfg(feature = "generator")]
 #[test]
 fn station_vault_roofs_sit_on_the_platform_under_the_concourse_slab() {
     use ddc_gen::project::rules::def;

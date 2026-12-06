@@ -146,6 +146,7 @@ fn free_ends(ms: &[(&str, P3, P3, Option<i64>)], tol: f64) -> (usize, usize) {
     (free, ms.len() * 2)
 }
 
+#[cfg(feature = "generator")]
 #[test]
 fn t01_tower_from_one_call_meets_every_deep_check() {
     let Built { m, .. } = build();

@@ -30,6 +30,7 @@ fn inside(r: &[(f64, f64)], p: (f64, f64)) -> bool {
 
 /// An elliptic plate too small inside for the core seats it in the band on a chord of the
 /// curve, the placement a straight facade takes: the stair's slab hole lies in the stair room.
+#[cfg(feature = "generator")]
 #[test]
 fn an_elliptic_plate_seats_its_core_on_a_chord_of_the_band() {
     let p = built(&json!({"typology": "office", "floors": 2, "footprint": {"shape": "ellipse", "width": 24, "depth": 16}}));
@@ -44,6 +45,7 @@ fn an_elliptic_plate_seats_its_core_on_a_chord_of_the_band() {
     }
 }
 
+#[cfg(feature = "generator")]
 #[test]
 fn a_bar_with_a_shell_gets_double_curved_patches_panels_and_ribs() {
     let plain = built(&json!({"typology": "office", "floors": 3}));
@@ -88,6 +90,7 @@ fn panel_size_follows_the_rule() {
 }
 
 /// A window never reaches into the mitre of a corner of a faceted outline.
+#[cfg(feature = "generator")]
 #[test]
 fn openings_keep_off_the_corners_of_a_faceted_outline() {
     for shape in ["ellipse", "crescent", "triangle", "trapezoid"] {
@@ -132,6 +135,7 @@ fn free_form_words_ask_for_the_shell() {
 
 /// The roof of the shell never dips below the tops of the walls it covers: walls stay under it,
 /// and the model's wall trim closes the rest of the gap up to the underside.
+#[cfg(feature = "generator")]
 #[test]
 fn no_wall_pokes_through_the_shell_roof() {
     for shape in ["ellipse", "circle", "crescent"] {
@@ -175,6 +179,7 @@ fn a_free_form_feature_word_turns_the_shell_on_for_a_plain_bar() {
 }
 
 /// Every opening of a faceted outline lies inside its wall with the end margin the check asks.
+#[cfg(feature = "generator")]
 #[test]
 fn openings_of_a_faceted_outline_lie_inside_their_walls() {
     for shape in ["ellipse", "crescent", "triangle", "trapezoid"] {

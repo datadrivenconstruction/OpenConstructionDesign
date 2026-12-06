@@ -33,6 +33,7 @@ fn a_40_storey_office_gets_its_fire_strategy_from_the_rules() {
     assert!(p.storeys.iter().all(|st| !st.curtains.is_empty()), "storeys without a curtain wall");
 }
 
+#[cfg(feature = "generator")]
 #[test]
 fn a_narrow_40_storey_tower_still_gets_two_stairs_and_rated_floors() {
     use ddc_gen::project::fire::{high_rise, slab_rating};

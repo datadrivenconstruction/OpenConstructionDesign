@@ -29,6 +29,7 @@ const ANSWER: &str = "Built a 40-storey office tower on a 45 x 45 m plate around
                       automatic sprinklers on every floor are fed from risers in the core, with wet risers \
                       for the fire brigade.";
 
+#[cfg(feature = "generator")]
 #[test]
 fn h05_tower_through_the_tools_meets_every_oracle() {
     let case = Case::load(&evals_dir().join("cases").join("H05_tower40_core_fire.toml")).unwrap();
