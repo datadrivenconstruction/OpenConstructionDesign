@@ -111,5 +111,9 @@
  "shv.fld.iso.document_type": "Dokumentart",
  "shv.fld.iso.status": "Dokumentstatus",
  "shv.fld.iso.revision": "Revision",
- "shv.fld.iso.issue_date": "Ausgabedatum"
+ "shv.fld.iso.issue_date": "Ausgabedatum",
+ "shv.no_sheets.make_plans": "Grundrissblätter anlegen",
+ "shv.no_sheets.new_sheet": "Neues Blatt…",
+ "shv.no_sheets.why": "Drucken und Revisionen brauchen ein Blatt. Legen Sie gleich je Geschoss ein Grundrissblatt an oder richten Sie selbst ein Blatt ein.",
+ "shv.no_sheets.nothing": "Noch kein Geschoss hat Elemente zum Zeichnen"
 }
