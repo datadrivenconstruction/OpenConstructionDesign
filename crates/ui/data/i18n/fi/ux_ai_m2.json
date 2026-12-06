@@ -1,0 +1,24 @@
+{
+ "ai.outcome.draft": "Luonnoksessa:",
+ "ai.outcome.applied": "Otettu käyttöön:",
+ "ai.outcome.created": {
+  "one": "# elementti luotu",
+  "other": "# elementtiä luotu"
+ },
+ "ai.outcome.changed": {
+  "one": "# elementti muutettu",
+  "other": "# elementtiä muutettu"
+ },
+ "ai.outcome.deleted": {
+  "one": "# elementti poistettu",
+  "other": "# elementtiä poistettu"
+ },
+ "ai.outcome.total": {
+  "one": "# elementti mukana",
+  "other": "# elementtiä mukana"
+ },
+ "ai.outcome.show": "Näytä mallissa",
+ "ai.outcome.show.tip": "Valitse nämä elementit ja näytä ne mallissa",
+ "ai.outcome.show.none": "Mitään näistä elementeistä ei voi näyttää mallissa",
+ "ai.outcome.show.undone": "Tämä käyttöönotto peruttiin: näytettävää ei ole"
+}

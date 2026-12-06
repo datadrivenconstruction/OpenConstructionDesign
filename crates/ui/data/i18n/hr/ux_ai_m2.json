@@ -1,0 +1,28 @@
+{
+ "ai.outcome.draft": "U nacrtu:",
+ "ai.outcome.applied": "Primijenjeno:",
+ "ai.outcome.created": {
+  "one": "# element stvoren",
+  "few": "# elementa stvorena",
+  "other": "# elemenata stvoreno"
+ },
+ "ai.outcome.changed": {
+  "one": "# element promijenjen",
+  "few": "# elementa promijenjena",
+  "other": "# elemenata promijenjeno"
+ },
+ "ai.outcome.deleted": {
+  "one": "# element obrisan",
+  "few": "# elementa obrisana",
+  "other": "# elemenata obrisano"
+ },
+ "ai.outcome.total": {
+  "one": "# element zahvaćen",
+  "few": "# elementa zahvaćena",
+  "other": "# elemenata zahvaćeno"
+ },
+ "ai.outcome.show": "Prikaži na modelu",
+ "ai.outcome.show.tip": "Odaberi ove elemente i prikaži ih na modelu",
+ "ai.outcome.show.none": "Nijedan od ovih elemenata ne može se prikazati na modelu",
+ "ai.outcome.show.undone": "Ova primjena je poništena: nema se što prikazati"
+}

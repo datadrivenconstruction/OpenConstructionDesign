@@ -1,0 +1,24 @@
+{
+ "ai.outcome.draft": "I utkastet:",
+ "ai.outcome.applied": "Brukt:",
+ "ai.outcome.created": {
+  "one": "# element opprettet",
+  "other": "# elementer opprettet"
+ },
+ "ai.outcome.changed": {
+  "one": "# element endret",
+  "other": "# elementer endret"
+ },
+ "ai.outcome.deleted": {
+  "one": "# element slettet",
+  "other": "# elementer slettet"
+ },
+ "ai.outcome.total": {
+  "one": "# element berørt",
+  "other": "# elementer berørt"
+ },
+ "ai.outcome.show": "Vis i modellen",
+ "ai.outcome.show.tip": "Velg disse elementene og vis dem i modellen",
+ "ai.outcome.show.none": "Ingen av disse elementene kan vises i modellen",
+ "ai.outcome.show.undone": "Denne bruken ble angret: det er ingenting å vise"
+}
