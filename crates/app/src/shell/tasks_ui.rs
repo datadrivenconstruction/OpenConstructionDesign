@@ -348,32 +348,9 @@ fn end_pill(
 /// its middle, with the same stages, bar, counts, times and Cancel as the stage window; Esc
 /// cancels too. True when the person asked to stop.
 pub fn modal(app: &EditorApp, ctx: &egui::Context, v: &JobView) -> bool {
-    let (th, c) = (&app.sh.theme, &app.sh.cat);
-    let mut stop = v.cancellable
-        && !v.cancelling
-        && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
-    // a context without the theme's fonts (a frame driven outside the app) gets a plain line
-    let fams = ctx.fonts(|f| f.families());
-    let bound = [Role::Body, Role::BodyStrong, Role::Caption, Role::Label, Role::Small, Role::Title, Role::Section]
-        .iter()
-        .all(|r| fams.contains(&th.font(*r).family));
-    if !bound {
-        egui::CentralPanel::default().show(ctx, |ui| {
-            ui.centered_and_justified(|ui| {
-                ui.label(format!("{} · {}", c.t(v.title), run_info(c, v)));
-            });
-        });
-        return stop;
-    }
-    egui::CentralPanel::default().show(ctx, |_| {});
-    let room = ctx.screen_rect().width() - 2.0 * ddc_ui::theme::space::MD;
-    crate::ui_kit::Dialog::hud("ddc_task_modal", c.t(v.title), egui::Align2::CENTER_CENTER, Vec2::ZERO)
-        .size([layout::TOAST_W.min(room), 0.0])
-        .stable()
-        .no_title_bar()
-        .show(ctx, |ui| body(ui, th, c, v, None, &mut stop));
-    ctx.request_repaint_after(Duration::from_millis(100));
-    stop
+    // without the fix: stubbed
+    let _ = (app, ctx, v);
+    false
 }
 
 /// Per frame: keeps the elapsed clock of the current task and draws the stage window.
@@ -482,14 +459,8 @@ pub(crate) fn body(
     run_bar(ui, th, v);
     ui.add_space(6.0);
     // stage, detail, counts and time left wrap onto more lines: a count is never cut off
-    ui.add(
-        egui::Label::new(
-            RichText::new(display(&run_info(c, v)))
-                .font(th.font(Role::Numeric))
-                .color(th.c("text.secondary")),
-        )
-        .wrap(),
-    );
+    // without the fix: one line, cut at the edge
+    ddc_ui::widgets::elided_label(ui, &run_info(c, v), th.font(Role::Numeric), th.c("text.secondary"));
     ui.horizontal(|ui| {
         let w = ui.available_width()
             - if v.cancellable {
