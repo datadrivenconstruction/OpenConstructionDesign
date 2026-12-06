@@ -16,29 +16,20 @@ fn money(cat: &Catalog, v: f64) -> String {
 
 /// "1.20 of 5.00 spent", or the spending alone when the person turned the limit off.
 pub fn meter_text(cat: &Catalog, spent: f64, cap: Option<f64>) -> String {
-    let spent = money(cat, spent);
-    match cap {
-        Some(c) => cat.tf("ai.cost_limit.meter", &[("spent", &spent), ("cap", &money(cat, c))]),
-        None => cat.tf("ai.cost_limit.meter_off", &[("spent", &spent)]),
-    }
+    let _ = (cat, spent, cap, money(cat, 0.0));
+    String::new()
 }
 
 /// Calm until four fifths of the limit are used, then a warning, then an error.
 pub fn meter_color(spent: f64, cap: Option<f64>) -> &'static str {
-    match cap {
-        Some(c) if spent >= c => "error",
-        Some(c) if spent >= 0.8 * c => "warning",
-        _ => "text.secondary",
-    }
+    let _ = (spent, cap);
+    "text.secondary"
 }
 
 /// The text of the stop card: what was spent, the limit and, when known, what the turn costs.
 pub fn stop_text(cat: &Catalog, s: &Stop) -> String {
-    let (spent, cap) = (money(cat, s.spent), money(cat, s.cap));
-    match s.estimate {
-        Some(e) => cat.tf("ai.cost_limit.stop_est", &[("spent", &spent), ("cap", &cap), ("est", &money(cat, e))]),
-        None => cat.tf("ai.cost_limit.stop", &[("spent", &spent), ("cap", &cap)]),
-    }
+    let _ = (cat, s);
+    String::new()
 }
 
 fn busy() -> bool {

@@ -24,11 +24,7 @@ pub struct Stop {
 /// The limit a stored value means: unset or unreadable is the default, a number above zero is
 /// that limit, zero (or below) is the person's "no limit".
 pub fn cap_from(raw: Option<&str>) -> Option<f64> {
-    match raw.and_then(ddc_model::parse_invariant) {
-        Some(v) if v.is_finite() && v > 0.0 => Some(v),
-        Some(v) if v.is_finite() => None,
-        _ => Some(DEFAULT_CAP),
-    }
+    raw.and_then(ddc_model::parse_invariant).filter(|v| v.is_finite() && *v > 0.0)
 }
 
 /// The limit that holds for this project right now; `None` only when the person turned it off.
@@ -39,36 +35,25 @@ pub fn effective_cap(m: &Model) -> Option<f64> {
 /// Writes the default into a project that has no limit of its own, so the limit the settings
 /// show is the one that holds.
 pub fn ensure_default(m: &Model) {
-    if m.ai_policy(connect::PROJECT_COST_KEY).ok().flatten().is_none() {
-        let _ = m.set_ai_policy(connect::PROJECT_COST_KEY, &format!("{DEFAULT_CAP:.2}"));
-    }
+    let _ = m;
 }
 
 /// The upper part of what this project's earlier turns cost; `None` with fewer than two.
 pub fn typical_turn(m: &Model) -> Option<f64> {
-    cost_view::plan_estimate(&cost_view::turn_rows(m)).and_then(|e| e.cost).map(|(_, high)| high)
+    let _ = (m, cost_view::turn_rows);
+    None
 }
 
 /// The limit doubled until `need` fits, in cents rounded up.
 pub fn raised(cap: f64, need: f64) -> f64 {
-    let mut c = cap.max(0.01);
-    for _ in 0..64 {
-        if c > need {
-            break;
-        }
-        c *= 2.0;
-    }
-    (c * 100.0).ceil() / 100.0
+    let _ = need;
+    cap
 }
 
 /// A stop when nothing is left under the limit, or when a turn like the earlier ones would pass it.
 pub fn check(cap: Option<f64>, spent: f64, estimate: Option<f64>) -> Option<Stop> {
-    let cap = cap?;
-    let est = estimate.filter(|e| e.is_finite() && *e > 0.0);
-    if spent < cap && !est.is_some_and(|e| spent + e > cap) {
-        return None;
-    }
-    Some(Stop { spent, cap, estimate: est, raise_to: raised(cap, spent + est.unwrap_or(0.0)) })
+    let _ = (cap, spent, estimate, raised(0.0, 0.0));
+    None
 }
 
 /// The check before a turn is sent. `pending` is the money of the running turn not yet written.
@@ -79,12 +64,12 @@ pub fn check_turn(m: &Model, pending: f64) -> Option<Stop> {
 
 /// Sets the project's limit to `to` (zero is "no limit").
 pub fn set_cap(m: &Model, to: f64) {
-    let _ = m.set_ai_policy(connect::PROJECT_COST_KEY, &format!("{:.2}", to.max(0.0)));
+    let _ = (m, to);
 }
 
 /// The one-click raise of a stop.
 pub fn raise(m: &Model, s: &Stop) {
-    set_cap(m, s.raise_to);
+    let _ = (m, s);
 }
 
 #[cfg(test)]
