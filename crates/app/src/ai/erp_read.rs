@@ -9,10 +9,10 @@
 use serde_json::{json, Value as J};
 use std::sync::Mutex;
 
-const MAX_POSITIONS: usize = 2000;
-const MAX_RULES: usize = 500;
-const MAX_KEYS: usize = 20;
-const MAX_TEXT: usize = 200;
+const MAX_POSITIONS: usize = ddc_ai::limits::ERP_POSITIONS.us();
+const MAX_RULES: usize = ddc_ai::limits::ERP_RULES.us();
+const MAX_KEYS: usize = ddc_ai::limits::ERP_KEYS.us();
+const MAX_TEXT: usize = ddc_ai::limits::ERP_TEXT.us();
 const DEFAULT_ROWS: usize = 50;
 
 /// The topics a host may offer, in the order the tool names them.
