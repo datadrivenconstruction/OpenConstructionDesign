@@ -155,6 +155,7 @@ pub fn issues(items: &[PlanItem], known: &[String]) -> Vec<PlanIssue> {
                 el: None,
                 text_key: key,
                 args,
+                names: vec![],
             });
         }
     }

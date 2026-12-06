@@ -44,9 +44,8 @@ pub fn task_lines(list: &[Finding], cat: &Catalog) -> Vec<String> {
     list.iter()
         .take(MAX_LISTED)
         .map(|f| {
-            let args: Vec<String> = f.args.iter().map(|(_, v)| v.clone()).collect();
             let els: Vec<String> = f.elements.iter().map(|e| format!("{}#{}", e.0, e.1)).collect();
-            let text = super::ui::logic::fill(&cat.t(f.msg_key), &args);
+            let text = super::ui::logic::finding_text(cat, f);
             format!("- [{}] {} ({})", f.rule, text, els.join(", "))
         })
         .collect()
@@ -69,7 +68,7 @@ pub fn issue_lines(list: &[PlanIssue], cat: &Catalog) -> Vec<String> {
     sorted
         .into_iter()
         .map(|i| {
-            let text = super::ui::logic::fill(&cat.t(i.text_key), &i.args);
+            let text = super::ui::logic::issue_text(cat, i);
             let tag = if i.level == IssueLevel::Block { "check, blocks Apply" } else { "check" };
             match &i.el {
                 Some((t, id)) => format!("- [{tag}] {text} ({t}#{id})"),
@@ -260,6 +259,24 @@ mod tests {
         assert!(!lines[0].contains('{'));
     }
 
+    /// Named slots reach the critic too: a clash task names both elements.
+    #[test]
+    fn a_clash_task_names_both_elements() {
+        use ddc_model::checks::{Fix, Severity};
+        let f = Finding {
+            rule: "clash",
+            severity: Severity::Error,
+            elements: vec![],
+            at: None,
+            measure: None,
+            msg_key: "ai.check.clash",
+            args: vec![("a", "wall:7".to_string()), ("b", "duct:9".to_string())],
+            fix: Fix::None,
+        };
+        let line = &task_lines(&[f], &Catalog::new(Lang::En))[0];
+        assert!(line.contains("wall:7") && line.contains("duct:9") && !line.contains('{'), "{line}");
+    }
+
     fn finding(name: &str) -> Finding {
         use ddc_model::checks::{Fix, Severity};
         Finding {
@@ -281,6 +298,7 @@ mod tests {
             el: Some(("walls".to_string(), id)),
             text_key: "ai.issue.integrity",
             args: vec!["walls".to_string(), id.to_string(), "dangling host".to_string()],
+            names: vec![],
         }
     }
 

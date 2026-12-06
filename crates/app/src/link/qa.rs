@@ -17,10 +17,7 @@ const LIMIT: usize = 500;
 
 /// One finding as JSON, with its English text: the package and the ERP log are read in English.
 pub fn to_json(f: &Finding, cat: &ddc_ui::Catalog) -> Value {
-    let mut text = cat.t(f.msg_key);
-    for (i, (_, v)) in f.args.iter().enumerate() {
-        text = text.replace(&format!("{{{i}}}"), v);
-    }
+    let text = crate::ai::ui::logic::finding_text(cat, f);
     let sev = match f.severity {
         Severity::Error => "error",
         Severity::Warning => "warning",

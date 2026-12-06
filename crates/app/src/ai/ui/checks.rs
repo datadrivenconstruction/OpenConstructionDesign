@@ -194,8 +194,7 @@ pub(super) fn fmt_value(cat: &Catalog, v: f64, unit: &str, u: Units) -> String {
 }
 
 fn message(cat: &Catalog, f: &Finding, u: Units) -> String {
-    let args: Vec<(&str, &str)> = f.args.iter().map(|(k, v)| (*k, v.as_str())).collect();
-    let text = cat.tf(f.msg_key, &args);
+    let text = super::logic::finding_text(cat, f);
     let Some(ms) = f.measure else { return text };
     let (value, limit) = (
         fmt_value(cat, ms.value, ms.unit, u),
@@ -533,6 +532,20 @@ mod tests {
             Severity::Error,
             Some(ddc_model::checks::Measure::new(v, l, unit)),
         )
+    }
+
+    /// A clash text numbers its slots: both element ids must reach the receipt.
+    #[test]
+    fn clash_message_names_both_elements() {
+        let f = Finding {
+            msg_key: "ai.check.clash",
+            args: vec![("a", "wall:7".to_string()), ("b", "duct:9".to_string())],
+            ..measured(0.06, 0.0, "m3")
+        };
+        for lang in [Lang::En, Lang::De, Lang::Ja] {
+            let s = message(&Catalog::new(lang), &f, Units::Metric);
+            assert!(s.contains("wall:7") && s.contains("duct:9") && !s.contains("{0}") && !s.contains("{1}"), "{s}");
+        }
     }
 
     #[test]
