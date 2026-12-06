@@ -282,13 +282,12 @@ fn set_done(app: &mut EditorApp, ru: bool, marks: usize, ids: &[i64]) {
     }
 }
 
-fn preview(
-    ed: &Editor,
-    d: &DsetDialog,
-    ui: Lang,
-) -> Result<(String, Vec<(String, String)>), String> {
+/// The preview: the summary line and the sheets' numbers and names.
+type Preview = Result<(String, Vec<(String, String)>), String>;
+
+fn preview(ed: &Editor, o: &DsetOptions, ui: Lang) -> Preview {
     let ru = ui == Lang::Ru;
-    let p = plan_drawing_set_in(ed, &d.options(), crate::doc_lang::doc_lang_in(&ed.model, ui))?;
+    let p = plan_drawing_set_in(ed, o, crate::doc_lang::doc_lang_in(&ed.model, ui))?;
     let rows: Vec<(String, String)> = p
         .plan
         .sheets
@@ -329,7 +328,7 @@ impl DsetDialog {
     /// language, the sheet words take the document language.
     pub fn refresh(&mut self, ed: &Editor, ui: impl AsLang) {
         if self.preview.is_none() {
-            self.preview = Some(preview(ed, self, ui.lang()));
+            self.preview = Some(preview(ed, &self.options(), ui.lang()));
         }
     }
 
@@ -473,6 +472,70 @@ fn preview_ui(ui: &mut egui::Ui, ru: bool, d: &DsetDialog) {
     }
 }
 
+/// Stages of the preview in the task card: the copy, then the layout.
+pub const PREVIEW_STAGES: &[&str] = &["save.stage.snapshot", "job.stage.plan"];
+
+thread_local! {
+    /// The preview being laid out off the UI thread, with the options it was asked for.
+    static PREVIEW: std::cell::RefCell<Option<(DsetOptions, crate::jobs::Job<Preview>)>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// The dialog's preview: laid out on a copy of the project off the UI thread with the task card
+/// and Cancel; a change of the options drops a run for the old ones and starts anew.
+pub(crate) fn refresh_off_thread(app: &EditorApp, d: &mut DsetDialog) {
+    use crate::jobs::Poll;
+    let want = d.options();
+    let polled = PREVIEW.with(|p| {
+        let mut p = p.borrow_mut();
+        let stale = p.as_ref().is_some_and(|(o, _)| *o != want || d.preview.is_some());
+        if stale {
+            if let Some((_, j)) = p.take() {
+                j.cancel();
+            }
+        }
+        let r = match p.as_mut() {
+            None => return None,
+            Some((_, j)) => j.poll(),
+        };
+        if !matches!(r, Poll::Running) {
+            *p = None;
+        }
+        Some(r)
+    });
+    match polled {
+        Some(Poll::Running) => {}
+        Some(Poll::Done(r)) => d.preview = Some(r),
+        Some(Poll::Failed(e)) => d.preview = Some(Err(e)),
+        Some(Poll::Cancelled) => d.preview = Some(Err(crate::tr("job.cancelled", &[]))),
+        None if d.preview.is_none() => {
+            let ui = app.sh.cat.lang;
+            let o = want.clone();
+            match crate::export_job::copy_job(app, "dset.dlg.title", PREVIEW_STAGES, move |ed, _c| {
+                Ok(preview(ed, &o, ui))
+            }) {
+                Ok(j) => PREVIEW.with(|p| *p.borrow_mut() = Some((want, j))),
+                Err(e) => d.preview = Some(Err(e)),
+            }
+        }
+        None => {}
+    }
+}
+
+/// The running preview for the status bar and the task card.
+pub fn preview_view(_a: &EditorApp) -> Option<crate::jobs::JobView> {
+    PREVIEW.with(|p| p.borrow().as_ref().map(|(_, j)| j.view(PREVIEW_STAGES, None)))
+}
+
+/// Cancel on the card: the preview says so; a change of the options asks again.
+pub fn preview_cancel(_a: &mut EditorApp) {
+    PREVIEW.with(|p| {
+        if let Some((_, j)) = p.borrow().as_ref() {
+            j.cancel();
+        }
+    });
+}
+
 /// The dialog; false when it closes.
 pub(super) fn dset_window(
     ctx: &egui::Context,
@@ -492,7 +555,7 @@ pub(super) fn dset_window(
             d.pen_names = io::pen_sets(&app.ed.model).unwrap_or_default().into_iter().map(|p| p.name).collect();
         }
     }
-    d.refresh(&app.ed, app.sh.cat.lang);
+    refresh_off_thread(app, d);
     kit::Dialog::new(
         "drawing_set",
         msg(ru, "dset.dlg.title", &[]),
@@ -526,6 +589,12 @@ pub(super) fn dset_window(
                 }
             }
             Err(e) => d.err = e,
+        }
+    }
+    if !(keep && open) {
+        // a closed dialog wants no preview
+        if let Some((_, j)) = PREVIEW.with(|p| p.borrow_mut().take()) {
+            j.cancel();
         }
     }
     keep && open
