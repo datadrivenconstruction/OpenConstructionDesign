@@ -1,0 +1,13 @@
+{
+ "tool.sketch.finish_tip": "윤곽을 닫고 요소를 만듭니다 (Enter)",
+ "tool.sketch.cancel_tip": "윤곽 전체를 버립니다. 도구는 계속 켜져 있습니다 (Esc는 점 하나 뒤로)",
+ "tool.sketch.cancel_none": "아직 스케치한 것이 없습니다",
+ "tool.err.no_walls_picked": "먼저 윤곽 벽을 클릭하세요",
+ "hint.floor.made": "생성됨: 바닥 · 다음을 만들려면 클릭",
+ "hint.struct_slab.made": "생성됨: 구조 슬래브 · 다음을 만들려면 클릭",
+ "hint.ceiling.made": "생성됨: 천장 · 다음을 만들려면 클릭",
+ "hint.roof.made": "생성됨: 지붕 · 다음을 만들려면 클릭",
+ "hint.ceiling.pick": "천장: 벽으로 둘러싸인 안쪽을 클릭 · 윤곽을 스케치하려면 “벽에서 자동” 끄기",
+ "cmd.arch.floor.gloss": "레벨의 슬래브",
+ "cmd.arch.ceiling.gloss": "슬래브 아래 달대 천장"
+}

@@ -1,0 +1,13 @@
+{
+ "tool.sketch.finish_tip": "Đóng đường bao và tạo phần tử (Enter)",
+ "tool.sketch.cancel_tip": "Bỏ toàn bộ đường bao; công cụ vẫn bật (Esc lùi một điểm)",
+ "tool.sketch.cancel_none": "Chưa phác thảo gì",
+ "tool.err.no_walls_picked": "Hãy nhấp vào các tường của đường bao trước",
+ "hint.floor.made": "Đã tạo: Sàn · nhấp để tạo tiếp",
+ "hint.struct_slab.made": "Đã tạo: Sàn kết cấu · nhấp để tạo tiếp",
+ "hint.ceiling.made": "Đã tạo: Trần · nhấp để tạo tiếp",
+ "hint.roof.made": "Đã tạo: Mái · nhấp để tạo tiếp",
+ "hint.ceiling.pick": "Trần: nhấp bên trong vòng tường · để phác thảo đường bao, tắt “Tự động từ tường”",
+ "cmd.arch.floor.gloss": "sàn tại cao độ tầng",
+ "cmd.arch.ceiling.gloss": "trần treo, dưới sàn"
+}

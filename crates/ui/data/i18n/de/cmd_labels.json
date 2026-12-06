@@ -2,7 +2,7 @@
  "cmd.arch.wall.tile": "Wand",
  "cmd.arch.door.tile": "Tür",
  "cmd.arch.window.tile": "Fenster",
- "cmd.arch.floor.tile": "Decke",
+ "cmd.arch.floor.tile": "Boden",
  "cmd.mod.move.tile": "Verschieben",
  "cmd.mod.copy.tile": "Kopieren",
  "cmd.mod.rotate.tile": "Drehen",
