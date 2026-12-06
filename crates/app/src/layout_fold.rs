@@ -88,7 +88,11 @@ fn canvas(a: &EditorApp) -> egui::Rect {
 fn assert_whole(tag: &str, a: &EditorApp, p: &Probe, screen: egui::Rect) {
     let mut bad = vec![];
     for c in &p.controls {
-        let r = c.rect;
+        // a docked panel scrolls: what it clips off below its fold is hidden, not off screen
+        if c.docked && c.clipped_out {
+            continue;
+        }
+        let r = if c.docked { c.shown } else { c.rect };
         if r.left() < screen.left() - EPS
             || r.right() > screen.right() + EPS
             || r.top() < screen.top() - EPS
