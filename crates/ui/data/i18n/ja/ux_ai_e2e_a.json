@@ -1,0 +1,13 @@
+{
+ "ai.plan.cut_apply_tip": "完成した{n}件の変更を、元に戻す1ステップとして今すぐ適用します。届かなかった部分は含まれません。",
+ "ai.ask.go_msg": "これらの回答で今すぐ計画を作成してください。これ以上の質問は不要です。",
+ "ai.ask.send_tip": "選択した回答を送信します。AIアシスタントがそれをもとに計画を作成します。",
+ "ai.ask.send_off": "先に回答を選ぶか、自分の回答を入力してください。",
+ "ai.ask.next_tip": "次の質問へ進みます。選択した回答は保持されます。",
+ "ai.ask.start_tip": "未決定の点はAIアシスタントが決め、何を仮定したかを伝えます。",
+ "norms.param.Purpose": "用途",
+ "norms.param.Occupants": "在室人数",
+ "norms.param.EvacuationExit": "避難出口",
+ "norms.param.Accessible": "バリアフリー",
+ "norms.param.Headroom": "頭上空間の高さ"
+}

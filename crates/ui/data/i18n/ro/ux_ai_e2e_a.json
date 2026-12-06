@@ -1,0 +1,13 @@
+{
+ "ai.plan.cut_apply_tip": "Aplică acum cele {n} modificări terminate ca un singur pas de anulare; ce nu a atins tura rămâne în afară.",
+ "ai.ask.go_msg": "Fă planul acum cu aceste răspunsuri, fără alte întrebări.",
+ "ai.ask.send_tip": "Trimite răspunsurile marcate; asistentul AI face planul cu ele.",
+ "ai.ask.send_off": "Alege mai întâi un răspuns sau scrie-l pe al tău.",
+ "ai.ask.next_tip": "Trece la întrebarea următoare; răspunsul marcat rămâne.",
+ "ai.ask.start_tip": "Asistentul AI decide ce a rămas deschis și spune ce a presupus.",
+ "norms.param.Purpose": "Destinație",
+ "norms.param.Occupants": "Număr de persoane",
+ "norms.param.EvacuationExit": "Ieșire de evacuare",
+ "norms.param.Accessible": "Accesibil",
+ "norms.param.Headroom": "Înălțime liberă"
+}

@@ -1,0 +1,13 @@
+{
+ "ai.plan.cut_apply_tip": "Wendet die {n} fertigen Änderungen jetzt als einen Rückgängig-Schritt an; was der Durchlauf nicht erreicht hat, bleibt weg.",
+ "ai.ask.go_msg": "Erstellen Sie jetzt den Plan mit diesen Antworten, ohne weitere Fragen.",
+ "ai.ask.send_tip": "Sendet die markierten Antworten; der KI-Assistent erstellt damit den Plan.",
+ "ai.ask.send_off": "Wählen Sie zuerst eine Antwort oder schreiben Sie eine eigene.",
+ "ai.ask.next_tip": "Weiter zur nächsten Frage; die markierte Antwort bleibt erhalten.",
+ "ai.ask.start_tip": "Der KI-Assistent entscheidet das Offene selbst und nennt seine Annahmen.",
+ "norms.param.Purpose": "Zweck",
+ "norms.param.Occupants": "Belegung",
+ "norms.param.EvacuationExit": "Fluchtausgang",
+ "norms.param.Accessible": "Barrierefrei",
+ "norms.param.Headroom": "Kopfhöhe"
+}

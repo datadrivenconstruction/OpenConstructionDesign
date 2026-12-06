@@ -60,6 +60,8 @@ pub(crate) mod tests_states;
 #[cfg(test)]
 mod tests_draft_contract;
 #[cfg(test)]
+mod ux_e2e_a_tests;
+#[cfg(test)]
 pub(crate) mod tests_modes;
 
 use super::plan::PlanView;
@@ -250,6 +252,8 @@ pub enum Action {
     /// Context error: take the prompt back into the composer, without the selection.
     Shorten,
     Apply,
+    /// Apply of a plan a limit cut short, taken as it is: the finished parts, the rest left out.
+    ApplyAsIs,
     /// The person looked at the agent's items on the card.
     Review,
     Reject,
@@ -1287,6 +1291,11 @@ impl PanelUi {
         if crate::ai::apply_job::busy() {
             return;
         }
+        // a key or a command reaches here past the disabled button: the card says why
+        if self.cut_holds() {
+            self.open = true;
+            return;
+        }
         let rev = self.shown_rev;
         let rows = with_session(|s| s.as_ref().and_then(|u| u.plan().map(|p| p.scan.total)));
         // less than one part has no progress to show: done in this frame
@@ -1525,6 +1534,10 @@ impl PanelUi {
                 }
             }
             Action::Apply => self.apply(app),
+            Action::ApplyAsIs => {
+                self.plan_cut_ok = true;
+                self.apply(app);
+            }
             Action::AttachReference => self.attach_reference(app),
             Action::AttachFiles => {
                 let picked = crate::file_pick::Dlg::new()
