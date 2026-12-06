@@ -1,5 +1,13 @@
 # Novedades
 
+## 1.7.1
+- Tras cada Aplicar se comprueban los elementos tocados y los hallazgos aparecen bajo el recibo; deshacer, rehacer y los pasos recientes funcionan a través del asistente.
+- Las escaleras cortan su hueco en el forjado en un solo paso de deshacer y ajustan contrahuella, huella y ancho al país del proyecto.
+- Las hojas de plano reciben cotas y etiquetas desde una sola herramienta, mantienen las cifras fuera de las burbujas de ejes y dibujan cada trama de material.
+- La exportación IFC escribe cantidades base, tipos, colores y conjuntos de propiedades de cubiertas, techos, escaleras e instalaciones.
+- Los tiradores de instalaciones estiran los extremos de los tramos y admiten un ángulo final escrito; el mobiliario admite el giro en grados.
+- El programa comprueba en GitHub si hay una versión más reciente y pregunta una vez antes de conectarse.
+
 ## 1.7.0
 - El primer inicio pregunta el idioma y las unidades, ajusta su ventana a la pantalla y conserva una pregunta hecha sin un modelo de IA hasta que se conecte el asistente.
 - Los menús, las indicaciones y la ayuda nombran las teclas de Mac en un Mac; la tarjeta de inicio conserva sus líneas en todos los idiomas, de derecha a izquierda donde el idioma se lee así.
