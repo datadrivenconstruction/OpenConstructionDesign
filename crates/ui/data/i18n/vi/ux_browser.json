@@ -1,0 +1,7 @@
+{
+ "ux_browser.dup": "Nhân đôi khung nhìn",
+ "ux_browser.dup_tip": "Tạo khung nhìn chi tiết với các ghi chú của mặt bằng này ở cùng tỷ lệ. Bản thân mô hình không được sao chép. Một bước hoàn tác.",
+ "ux_browser.dup_done": "Đã tạo “{name}” từ khung nhìn mặt bằng",
+ "ux_browser.props": "Thuộc tính",
+ "ux_browser.props_tip": "Mở tỷ lệ, mức chi tiết và phạm vi của khung nhìn này trong bảng Thuộc tính."
+}

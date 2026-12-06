@@ -1,0 +1,7 @@
+{
+ "ux_browser.dup": "Dupliser visning",
+ "ux_browser.dup_tip": "Lager en detaljvisning med dette plantegningens merknader i samme målestokk. Selve modellen kopieres ikke. Ett angre-trinn.",
+ "ux_browser.dup_done": "«{name}» opprettet fra plantegningen",
+ "ux_browser.props": "Egenskaper",
+ "ux_browser.props_tip": "Åpner denne visningens målestokk, detaljnivå og område i egenskapspanelet."
+}

@@ -1,0 +1,7 @@
+{
+ "ux_browser.dup": "Dupliciraj prikaz",
+ "ux_browser.dup_tip": "Stvara detaljni prikaz s bilješkama ovog tlocrta u istom mjerilu. Sam model se ne kopira. Jedan korak poništavanja.",
+ "ux_browser.dup_done": "„{name}” stvoren iz tlocrtnog prikaza",
+ "ux_browser.props": "Svojstva",
+ "ux_browser.props_tip": "Otvara mjerilo, razinu detalja i raspon ovog prikaza u ploči Svojstva."
+}

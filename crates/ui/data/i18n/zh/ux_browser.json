@@ -1,0 +1,7 @@
+{
+ "ux_browser.dup": "复制视图",
+ "ux_browser.dup_tip": "创建一个详图视图，包含此平面图的注释，比例相同。模型本身不会被复制。只需一步撤销。",
+ "ux_browser.dup_done": "已从平面视图创建“{name}”",
+ "ux_browser.props": "属性",
+ "ux_browser.props_tip": "在“属性”面板中打开此视图的比例、详细程度和范围。"
+}

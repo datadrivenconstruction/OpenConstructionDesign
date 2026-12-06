@@ -1,0 +1,7 @@
+{
+ "ux_browser.dup": "Duplikuj widok",
+ "ux_browser.dup_tip": "Tworzy widok szczegółu z adnotacjami tego rzutu w tej samej skali. Sam model nie jest kopiowany. Jeden krok cofania.",
+ "ux_browser.dup_done": "Utworzono „{name}” z widoku rzutu",
+ "ux_browser.props": "Właściwości",
+ "ux_browser.props_tip": "Otwiera skalę, poziom szczegółowości i zakres tego widoku w panelu właściwości."
+}

@@ -1,0 +1,7 @@
+{
+ "ux_browser.dup": "Duplică vederea",
+ "ux_browser.dup_tip": "Creează o vedere de detaliu cu adnotările acestui plan la aceeași scară. Modelul în sine nu este copiat. Un singur pas de anulare.",
+ "ux_browser.dup_done": "„{name}” creată din vederea în plan",
+ "ux_browser.props": "Proprietăți",
+ "ux_browser.props_tip": "Deschide scara, nivelul de detaliu și intervalul acestei vederi în panoul Proprietăți."
+}

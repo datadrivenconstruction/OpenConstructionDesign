@@ -1,0 +1,7 @@
+{
+ "ux_browser.dup": "I-duplicate ang view",
+ "ux_browser.dup_tip": "Gumagawa ng detail view na may mga anotasyon ng planong ito sa parehong scale. Hindi kinokopya ang mismong modelo. Isang hakbang ng undo.",
+ "ux_browser.dup_done": "Nagawa ang “{name}” mula sa plan view",
+ "ux_browser.props": "Mga katangian",
+ "ux_browser.props_tip": "Binubuksan ang scale, antas ng detalye, at saklaw ng view na ito sa panel ng Mga katangian."
+}
