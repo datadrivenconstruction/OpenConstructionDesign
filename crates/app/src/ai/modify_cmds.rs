@@ -236,9 +236,11 @@ pub fn set_value_source(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, St
 pub fn delete_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let id = level_arg(c, a, "level")?;
     let name = levels(&c.ed.model).ok().and_then(|l| l.into_iter().find(|l| l.0 == id)).map_or_else(|| id.to_string(), |l| l.1);
+    // the last level cannot go whatever it holds: moving its elements elsewhere would not help, so that refusal comes first
+    let last = levels(&c.ed.model).is_ok_and(|l| l.len() <= 1);
     let held: Vec<String> =
         c.ed.model.level_contents(id).unwrap_or_default().into_iter().map(|(t, i)| format!("{}:{i}", cat_of_table(t))).collect();
-    if !held.is_empty() {
+    if !last && !held.is_empty() {
         return Err(held_refusal(&name, &held));
     }
     add_op(c, a, cx, PlanOp::Tool(ToolAct::DeleteLevel { id })).map_err(|e| still_held(&name, &e).unwrap_or(e))
