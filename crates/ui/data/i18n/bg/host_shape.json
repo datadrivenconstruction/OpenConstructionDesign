@@ -14,7 +14,6 @@
  "host_shape.issue.ceiling": "таван {id}: {e}",
  "host_shape.status.select_slab": "изберете плоча",
  "host_shape.status.select_walls": "изберете стени",
- "host_shape.status.no_roof_or_level": "няма покрив или ниво над",
  "host_shape.status.top_attached": "горните части на стените са прикрепени",
  "host_shape.status.top_detached": "горните части на стените са откачени",
  "host_shape.status.straight_wall": "изисква се права стена",

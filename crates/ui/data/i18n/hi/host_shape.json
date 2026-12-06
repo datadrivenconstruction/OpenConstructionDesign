@@ -14,7 +14,6 @@
  "host_shape.issue.ceiling": "सीलिंग {id}: {e}",
  "host_shape.status.select_slab": "स्लैब चुनें",
  "host_shape.status.select_walls": "दीवारें चुनें",
- "host_shape.status.no_roof_or_level": "ऊपर कोई छत या लेवल नहीं है",
  "host_shape.status.top_attached": "दीवारों के ऊपरी भाग जोड़े गए",
  "host_shape.status.top_detached": "दीवारों के ऊपरी भाग अलग किए गए",
  "host_shape.status.straight_wall": "सीधी दीवार ज़रूरी है",
