@@ -1,0 +1,13 @@
+{
+ "tool.sketch.finish_tip": "Zatvara obris i stvara element (Enter)",
+ "tool.sketch.cancel_tip": "Odbacuje cijeli obris; alat ostaje aktivan (Esc vraća jednu točku)",
+ "tool.sketch.cancel_none": "Još ništa nije skicirano",
+ "tool.err.no_walls_picked": "Najprije kliknite zidove obrisa",
+ "hint.floor.made": "Stvoreno: Pod · kliknite za sljedeći",
+ "hint.struct_slab.made": "Stvoreno: Konstrukcijska ploča · kliknite za sljedeći",
+ "hint.ceiling.made": "Stvoreno: Strop · kliknite za sljedeći",
+ "hint.roof.made": "Stvoreno: Krov · kliknite za sljedeći",
+ "hint.ceiling.pick": "Strop: kliknite unutar petlje zidova · za skiciranje obrisa isključite „Automatski iz zidova”",
+ "cmd.arch.floor.gloss": "ploča na etaži",
+ "cmd.arch.ceiling.gloss": "spušteni, ispod ploče"
+}

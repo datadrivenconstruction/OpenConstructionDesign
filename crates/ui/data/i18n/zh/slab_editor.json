@@ -1,0 +1,13 @@
+{
+ "tool.sketch.finish_tip": "闭合轮廓并创建构件 (Enter)",
+ "tool.sketch.cancel_tip": "放弃整个轮廓；工具保持启用 (Esc 退回一个点)",
+ "tool.sketch.cancel_none": "尚未绘制任何内容",
+ "tool.err.no_walls_picked": "请先单击轮廓墙",
+ "hint.floor.made": "已创建：楼板 · 单击创建下一个",
+ "hint.struct_slab.made": "已创建：结构板 · 单击创建下一个",
+ "hint.ceiling.made": "已创建：天花板 · 单击创建下一个",
+ "hint.roof.made": "已创建：屋顶 · 单击创建下一个",
+ "hint.ceiling.pick": "天花板：在墙围合区域内单击 · 要绘制轮廓，请关闭“按墙自动”",
+ "cmd.arch.floor.gloss": "标高处的楼板",
+ "cmd.arch.ceiling.gloss": "楼板下方的吊顶"
+}

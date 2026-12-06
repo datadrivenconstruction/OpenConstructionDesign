@@ -1,0 +1,13 @@
+{
+ "tool.sketch.finish_tip": "Chiude il contorno e crea l’elemento (Invio)",
+ "tool.sketch.cancel_tip": "Scarta tutto il contorno; lo strumento resta attivo (Esc torna indietro di un punto)",
+ "tool.sketch.cancel_none": "Nulla ancora disegnato",
+ "tool.err.no_walls_picked": "Fai prima clic sui muri del contorno",
+ "hint.floor.made": "Creato: Pavimento · fai clic per il successivo",
+ "hint.struct_slab.made": "Creato: Solaio strutturale · fai clic per il successivo",
+ "hint.ceiling.made": "Creato: Soffitto · fai clic per il successivo",
+ "hint.roof.made": "Creato: Tetto · fai clic per il successivo",
+ "hint.ceiling.pick": "Soffitto: fai clic dentro un anello di muri · per disegnare il contorno disattiva «Automatico dai muri»",
+ "cmd.arch.floor.gloss": "solaio del livello",
+ "cmd.arch.ceiling.gloss": "sospeso, sotto il solaio"
+}

@@ -96,6 +96,15 @@ pub fn ribbon_path(cat: &Catalog, c: &crate::Command) -> String {
     }
 }
 
+/// Row text: the name, then its gloss when two commands read alike («Decke · Unterdecke»).
+pub fn row_label(cat: &Catalog, c: &crate::Command) -> String {
+    let (k, name) = (format!("{}.gloss", c.label_key()), cat.t(&c.label_key()));
+    match cat.t(&k) {
+        g if g == k => name,
+        g => format!("{name} \u{b7} {g}"),
+    }
+}
+
 /// One visible row: a command id or an index into `extras`.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Item {
@@ -364,7 +373,7 @@ impl Palette {
                                             format!("{keys}  {}", crate::commands::os_keys(s))
                                         };
                                     }
-                                    (cmd.icon.clone(), cat.t(&cmd.label_key()), Some((keys, ribbon_path(cat, cmd))))
+                                    (cmd.icon.clone(), row_label(cat, cmd), Some((keys, ribbon_path(cat, cmd))))
                                 }
                                 Item::Extra(k) => {
                                     let e = &extras[*k];
@@ -638,5 +647,30 @@ mod scope_tests {
         let mut p = Palette::default();
         p.query = "wall".into();
         assert!(p.rows(&r, &Catalog::new(crate::Lang::Ru)).contains(&"arch.wall".to_string()));
+    }
+
+    /// The ceiling's name in every language finds the floor slab too, and each row says which
+    /// one it makes; the floor's compact caption never reads as the ceiling.
+    #[test]
+    fn floor_and_ceiling_are_both_found_and_told_apart() {
+        let r = Registry::builtin();
+        let (floor, ceil) = (r.get("arch.floor").unwrap(), r.get("arch.ceiling").unwrap());
+        for &lang in crate::Lang::listed() {
+            let c = Catalog::new(lang);
+            let (fl, cl) = (row_label(&c, floor), row_label(&c, ceil));
+            assert!(fl != cl && fl.contains(" \u{b7} ") && cl.contains(" \u{b7} "), "{lang:?}: {fl} / {cl}");
+            let tile = c.t("cmd.arch.floor.tile");
+            assert_ne!(tile.to_lowercase(), c.t("cmd.arch.ceiling").to_lowercase(), "{lang:?}");
+        }
+        let de = Catalog::new(crate::Lang::De);
+        let mut p = Palette::default();
+        p.query = "Decke".into();
+        let rows = p.rows(&r, &de);
+        for id in ["arch.floor", "arch.ceiling"] {
+            assert!(rows.iter().any(|x| x == id), "Decke: {id} missing in {rows:?}");
+        }
+        // what it makes finds it, in English too
+        p.query = "slab at the level".into();
+        assert_eq!(p.rows(&r, &Catalog::new(crate::Lang::En)).first().map(String::as_str), Some("arch.floor"));
     }
 }

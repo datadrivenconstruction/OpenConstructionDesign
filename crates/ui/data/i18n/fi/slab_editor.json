@@ -1,0 +1,13 @@
+{
+ "tool.sketch.finish_tip": "Sulkee ääriviivan ja luo elementin (Enter)",
+ "tool.sketch.cancel_tip": "Hylkää koko ääriviivan; työkalu pysyy päällä (Esc peruu yhden pisteen)",
+ "tool.sketch.cancel_none": "Mitään ei ole vielä luonnosteltu",
+ "tool.err.no_walls_picked": "Napsauta ensin ääriviivan seiniä",
+ "hint.floor.made": "Luotu: Lattia · napsauta seuraavaa varten",
+ "hint.struct_slab.made": "Luotu: Kantava laatta · napsauta seuraavaa varten",
+ "hint.ceiling.made": "Luotu: Katto · napsauta seuraavaa varten",
+ "hint.roof.made": "Luotu: Vesikatto · napsauta seuraavaa varten",
+ "hint.ceiling.pick": "Katto: napsauta seinäsilmukan sisällä · luonnostele ääriviiva kytkemällä ”Automaattisesti seinistä” pois",
+ "cmd.arch.floor.gloss": "kerroksen laatta",
+ "cmd.arch.ceiling.gloss": "alakatto laatan alla"
+}
