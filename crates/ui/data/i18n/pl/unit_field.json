@@ -1,0 +1,7 @@
+{
+ "unit_fmt.units.in_field": "{field}: {why}",
+ "unit_fmt.field.distance": "Odległość",
+ "unit_fmt.field.elevation": "Rzędna",
+ "unit_fmt.field.offset": "Odsunięcie",
+ "unit_fmt.field.value": "Wartość"
+}

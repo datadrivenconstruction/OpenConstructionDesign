@@ -1,0 +1,7 @@
+{
+ "unit_fmt.units.in_field": "{field}: {why}",
+ "unit_fmt.field.distance": "فاصله",
+ "unit_fmt.field.elevation": "ارتفاع",
+ "unit_fmt.field.offset": "انحراف",
+ "unit_fmt.field.value": "مقدار"
+}

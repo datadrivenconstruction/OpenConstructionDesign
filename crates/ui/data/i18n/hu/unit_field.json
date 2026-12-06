@@ -1,0 +1,7 @@
+{
+ "unit_fmt.units.in_field": "{field}: {why}",
+ "unit_fmt.field.distance": "Távolság",
+ "unit_fmt.field.elevation": "Magasság",
+ "unit_fmt.field.offset": "Eltolás",
+ "unit_fmt.field.value": "Érték"
+}

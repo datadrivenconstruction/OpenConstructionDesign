@@ -1,0 +1,7 @@
+{
+ "unit_fmt.units.in_field": "{field}: {why}",
+ "unit_fmt.field.distance": "ระยะ",
+ "unit_fmt.field.elevation": "ระดับความสูง",
+ "unit_fmt.field.offset": "ระยะเยื้อง",
+ "unit_fmt.field.value": "ค่า"
+}

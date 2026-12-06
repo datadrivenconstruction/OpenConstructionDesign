@@ -1,0 +1,7 @@
+{
+ "unit_fmt.units.in_field": "{field}: {why}",
+ "unit_fmt.field.distance": "Απόσταση",
+ "unit_fmt.field.elevation": "Υψόμετρο",
+ "unit_fmt.field.offset": "Μετατόπιση",
+ "unit_fmt.field.value": "Τιμή"
+}

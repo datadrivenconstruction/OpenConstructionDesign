@@ -1,0 +1,7 @@
+{
+ "unit_fmt.units.in_field": "{field}: {why}",
+ "unit_fmt.field.distance": "מרחק",
+ "unit_fmt.field.elevation": "גובה",
+ "unit_fmt.field.offset": "היסט",
+ "unit_fmt.field.value": "ערך"
+}

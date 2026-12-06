@@ -495,7 +495,9 @@ impl OpeningTool {
         };
         let off = match parsed {
             Ok(v) => v,
-            Err(e) => return OpOutcome::Error(e.to_string()),
+            Err(e) => {
+                return OpOutcome::Error(e.in_unit_field(crate::units::UnitField::Offset, crate::ui_is_ru()));
+            }
         };
         self.input.clear();
         let w = self.walls[pv.wall];

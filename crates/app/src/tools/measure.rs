@@ -196,7 +196,9 @@ pub fn draw_tool(p: &egui::Painter, ed: &Editor, tool: &MeasureTool, to_s: &dyn 
 pub fn drive_text(ed: &mut Editor, id: i64, text: &str, side: ddc_model::MeasureSide) -> MeasureOut {
     let value = match crate::units::parse_length(text, ed.tool.units) {
         Ok(v) => v,
-        Err(e) => return MeasureOut::Refused(e.to_string()),
+        Err(e) => {
+            return MeasureOut::Refused(e.in_unit_field(crate::units::UnitField::Value, crate::ui_is_ru()));
+        }
     };
     match ed.apply_ext(crate::tools::Rec::new("measure_drive", move |m| {
         m.drive_measure(id, value, side).map(|_| 1)
