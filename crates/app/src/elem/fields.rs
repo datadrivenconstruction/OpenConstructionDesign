@@ -350,48 +350,6 @@ fn grid_r(m: &Model, id: i64) -> Result<ddc_model::GridSpec, Error> {
     Ok(s)
 }
 
-/// The member an adjustment row adjusts: (kind, member id).
-fn an_row(m: &Model, id: i64) -> Result<(String, i64), Error> {
-    m.sql()
-        .query_row("SELECT kind, ref FROM analytical_adj WHERE id=?1", [id], |r| Ok((r.get(0)?, r.get(1)?)))
-        .map_err(|_| Error::Invalid(format!("no analytical adjustment {id}")))
-}
-
-fn an_get(m: &Model, id: i64) -> Result<ddc_model::AnalyticalAdj, Error> {
-    let (kind, host) = an_row(m, id)?;
-    Ok(m.analytical_adj(&kind, host)?.unwrap_or_default())
-}
-
-/// One change as the axis panel commits it (`set_analytical_adj` of the member); the same value
-/// is no change. The model stores the adjustment again, so its row id moves on; undo puts it back.
-fn an_put(m: &mut Model, id: i64, f: impl FnOnce(&mut ddc_model::AnalyticalAdj)) -> Result<(), Error> {
-    let (kind, host) = an_row(m, id)?;
-    let cur = m.analytical_adj(&kind, host)?.unwrap_or_default();
-    let mut a = cur;
-    f(&mut a);
-    if a == cur {
-        return Ok(());
-    }
-    m.set_analytical_adj(&kind, &[host], a)
-}
-
-fn an_point(t: &str) -> Result<(f64, f64, f64), Error> {
-    serde_json::from_str::<(f64, f64, f64)>(t).map_err(|_| Error::Invalid("an offset is [x, y, z] m".into()))
-}
-
-fn an_release(r: Option<ddc_model::AnRelease>) -> String {
-    r.map_or("default", |r| r.name()).to_string()
-}
-
-fn an_release_read(t: &str) -> Result<Option<ddc_model::AnRelease>, Error> {
-    match t.trim() {
-        "default" => Ok(None),
-        w => ddc_model::AnRelease::parse(w)
-            .map(Some)
-            .ok_or_else(|| Error::Invalid("a release is default, fixed or pinned".into())),
-    }
-}
-
 fn rebar_r(m: &Model, id: i64) -> Result<ddc_model::RebarSetSpec, Error> {
     m.rebar_set(id)?.ok_or_else(|| Error::Invalid(format!("no such rebar set {id}")))
 }
@@ -768,16 +726,8 @@ fn anno_closed_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
 
 /// Every property of `table`.
 pub fn of(table: &str) -> impl Iterator<Item = &'static Field> + '_ {
-    FIELDS.iter().chain(docs::FIELDS).filter(move |f| f.table == table)
+    FIELDS.iter().filter(move |f| f.table == table)
 }
-
-/// A table of materials, sheets, viewports or views: edited by its own window, not in the scene.
-pub fn is_doc(table: &str) -> bool {
-    docs::DOC_TABLES.contains(&table)
-}
-
-#[path = "doc_fields.rs"]
-mod docs;
 
 /// The property by its name, when element `id` has it.
 pub fn find(m: &Model, table: &str, id: i64, name: &str) -> Option<&'static Field> {
@@ -1061,34 +1011,6 @@ pub static FIELDS: &[Field] = &[
     plain!("mass", "name", "text", "", ["name"], Model::mass, Model::update_mass, name),
     plain!("mass", "void", "yesno", "", ["void"], Model::mass, Model::update_mass, void),
     plain!("mass", "inplace", "yesno", "", ["inplace"], Model::mass, Model::update_mass, inplace),
-    // the history panel: Convert, then the parameter cells (edit_mass_timeline), one undo step
-    field!("mass", "form", "choice", "plain or timeline; timeline turns the form history into editable steps", [],
-        |m, id| Ok(if m.mass_timeline(id)?.is_some() { "timeline" } else { "plain" }.to_string()),
-        |m, id, t| match (t.trim(), m.mass_timeline(id)?.is_some()) {
-            ("timeline", false) => m.mass_to_timeline(id),
-            ("timeline", true) | ("plain", false) => Ok(()),
-            ("plain", true) => bad("a timeline does not go back to a plain form history"),
-            _ => bad("form is plain or timeline"),
-        }),
-    field!("mass", "params", "list", "JSON object of the timeline parameters and their expressions, as {\"Depth\": \"2m\"}", [],
-        |m, id| {
-            let t = m.mass_timeline(id)?.ok_or_else(|| Error::Invalid("not a property of this element: set form to timeline first".into()))?;
-            let o: serde_json::Map<String, J> = t.params.iter().map(|p| (p.name.clone(), J::String(p.expr.clone()))).collect();
-            Ok(J::Object(o).to_string())
-        },
-        |m, id, t| {
-            let want: std::collections::BTreeMap<String, String> = serde_json::from_str(t)
-                .map_err(|_| Error::Invalid("params is a JSON object of names and expressions".into()))?;
-            m.edit_mass_timeline(id, |tl| {
-                for (n, x) in &want {
-                    if tl.params.iter().any(|p| p.name == *n && p.expr == *x) {
-                        continue;
-                    }
-                    tl.set_param(n, x)?;
-                }
-                Ok(())
-            })
-        }),
     plain!("toposolid", "name", "text", "", ["name"], Model::toposolid, Model::update_toposolid, name),
     material!("toposolid", Model::toposolid, Model::update_toposolid),
     plain!("toposolid", "points", "path", "m", ["points"], Model::toposolid, Model::update_toposolid, points),
@@ -1131,18 +1053,6 @@ pub static FIELDS: &[Field] = &[
     plain!("comp", "mirror", "yesno", "", ["mirror"], Model::component, comp_w, mirror),
     plain!("rebar_set", "rtype", "int", "bar type id", ["rtype"], rebar_r, Model::update_rebar_set, rtype),
     plain!("rebar_set", "mark", "text", "", ["mark"], rebar_r, Model::update_rebar_set, mark),
-    field!("analytical_adj", "start", "point", "m, offset of the axis start", ["dax", "day", "daz"],
-        |m, id| Ok(json!(an_get(m, id)?.start).to_string()),
-        |m, id, t| { let v = an_point(t)?; an_put(m, id, |a| a.start = v) }),
-    field!("analytical_adj", "end", "point", "m, offset of the axis end", ["dbx", "dby", "dbz"],
-        |m, id| Ok(json!(an_get(m, id)?.end).to_string()),
-        |m, id, t| { let v = an_point(t)?; an_put(m, id, |a| a.end = v) }),
-    field!("analytical_adj", "release_start", "choice", "default, fixed or pinned", ["rel_a"],
-        |m, id| Ok(an_release(an_get(m, id)?.release_start)),
-        |m, id, t| { let v = an_release_read(t)?; an_put(m, id, |a| a.release_start = v) }),
-    field!("analytical_adj", "release_end", "choice", "default, fixed or pinned", ["rel_b"],
-        |m, id| Ok(an_release(an_get(m, id)?.release_end)),
-        |m, id, t| { let v = an_release_read(t)?; an_put(m, id, |a| a.release_end = v) }),
     // the move of the panel (rebar_move): the bars are placed again in the new host, one undo step
     field!("rebar_set", "host", "list", "[kind, id]: the bars move to that beam, column, wall, slab or footing",
         ["host_kind", "host"],
@@ -1298,7 +1208,7 @@ pub const DERIVED: &[(&str, &str, &str)] = &[
     ("solid", "def", "set height, or use the edit tools of the solid"),
     ("mass", "form", "set height, or use the mass edit tools"),
     ("mesh", "*", IMPORTED),
-    ("analytical_adj", "*", "set start, end, release_start or release_end; the member it adjusts stays"),
+    ("analytical_adj", "*", "use the analysis panel of the member"),
     ("rebar_set", "host_kind", "set host to [kind, id]: the bars move to that element"),
     ("rebar_set", "layout", "a set keeps its kind: place a new set of the other kind"),
     ("rebar_set", "shape", LONG),

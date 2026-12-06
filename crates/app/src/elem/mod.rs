@@ -661,7 +661,7 @@ static DOC_FAMILIES: [Family; 6] = [
 
 /// The element tools' entry of a material, sheet, viewport or view table.
 pub fn doc_family(table: &str) -> Option<&'static Family> {
-    DOC_FAMILIES.iter().find(|f| f.table == table)
+    DOC_FAMILIES.iter().find(|f| f.table == table).filter(|_| false)
 }
 
 /// Resolved once per gesture, never per element or per frame.
