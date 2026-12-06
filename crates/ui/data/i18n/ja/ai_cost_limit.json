@@ -1,0 +1,22 @@
+{
+ "ai.cost_limit.meter": "このプロジェクトでのAIアシスタントの利用額: {spent} / {cap}",
+ "ai.cost_limit.meter_off": "このプロジェクトでのAIアシスタントの利用額: {spent}(上限なし)",
+ "ai.cost_limit.meter_tip": "接続の料金で計算した、このプロジェクトでAIアシスタントにかかった金額と、プロジェクトごとの上限です。上限を超えるターンは送信されません。",
+ "ai.cost_limit.change": "上限",
+ "ai.cost_limit.change_tip": "このプロジェクトのAIアシスタントの金額上限を変更します。0で無効になります。",
+ "ai.cost_limit.field": "プロジェクトごとの上限",
+ "ai.cost_limit.field_tip": "このプロジェクトでAIアシスタントが使える最大額です。接続の通貨で指定します。",
+ "ai.cost_limit.field_hint": "0は上限なしです。",
+ "ai.cost_limit.set": "設定",
+ "ai.cost_limit.set_tip": "この上限をプロジェクトに保存します。",
+ "ai.cost_limit.set_empty": "先に数値を入力してください。0は上限なしです。",
+ "ai.cost_limit.stop_title": "未送信: プロジェクトのAI上限に達しました",
+ "ai.cost_limit.stop": "このプロジェクトは上限 {cap} のうち {spent} を使用しました。プロバイダには何も送信していません。",
+ "ai.cost_limit.stop_est": "このプロジェクトは上限 {cap} のうち {spent} を使用し、同様のターンには約 {est} かかります。プロバイダには何も送信していません。",
+ "ai.cost_limit.raise": "{to} に引き上げて続行",
+ "ai.cost_limit.raise_tip": "プロジェクトの上限を {to} にして、メッセージを今すぐ送信します。",
+ "ai.cost_limit.raise_busy": "実行中のリクエストが終わるまでお待ちください。",
+ "ai.cost_limit.open": "上限を開く",
+ "ai.cost_limit.open_tip": "AI設定を開いて、別の上限を選ぶか無効にします。",
+ "ai.cost_limit.settings_hint": "プロジェクトの上限は最初 {n} です。0で無効になります。上限を超えるターンは送信されません。"
+}

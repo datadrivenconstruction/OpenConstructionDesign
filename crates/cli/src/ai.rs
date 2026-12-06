@@ -14,7 +14,7 @@ use serde_json::json;
 use web_time::Duration;
 
 use crate::ai_profile::{number, value, KEY_ENV};
-use crate::{progress, EXIT_FAILED, EXIT_OK, EXIT_PARTIAL, LOG_SCHEMA};
+use crate::{progress, EXIT_COST_LIMIT, EXIT_FAILED, EXIT_OK, EXIT_PARTIAL, LOG_SCHEMA};
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct AiArgs {
@@ -24,6 +24,9 @@ pub struct AiArgs {
     /// A profile file (the JSON of one connection), or the id or name of a stored one.
     pub profile: String,
     pub budget_usd: Option<f64>,
+    /// The project's money limit for this run (0: none); unset keeps the project's own, and a
+    /// project without one gets the default.
+    pub project_cap_usd: Option<f64>,
     /// Per-turn token and time limits; unset keeps the stock ones.
     pub max_tokens: Option<u64>,
     pub max_time_s: Option<u32>,
@@ -43,7 +46,7 @@ pub struct AiArgs {
 
 pub const USAGE: &str = "\
   ddc ai \"<request>\" --profile <file|id|name> [--project <in.ddc>] [--out <out.ddc>]
-      [--budget-usd <N>] [--max-tokens <N>] [--max-time-s <N>] [--ai-unlimited]
+      [--budget-usd <N>] [--project-cap-usd <N>] [--max-tokens <N>] [--max-time-s <N>] [--ai-unlimited]
       [--auto-continue <N>] [--apply] [--apply-partial] [--allow-large] [--timeout-s <N>]
       [--accept-family] [--accept-unasked]
       The editor's assistant without the window. The plan is printed; with --apply it is applied
@@ -51,6 +54,10 @@ pub const USAGE: &str = "\
       --profile: a connection file (as in ai_profiles.json) or a stored connection
       (ddc ai-profile list). The key: DDC_AI_KEY, else the system key store.
       --budget-usd stops the run when its cost at the connection prices reaches N.
+      --project-cap-usd is the most this project may spend on the assistant in all (default
+      5.00, 0 turns it off); the money already spent travels with the project file saved to --out. A request
+      that would pass it is not sent: nothing is asked of the provider, the message says what
+      was spent, the limit and the usual cost of a turn, and the exit code is 3.
       --max-tokens and --max-time-s bound one turn; a turn that hits
       a limit says which and how to raise it.
       --ai-unlimited (or DDC_AI_UNLIMITED=1) lifts steps, calls, tokens, time and plan size;
@@ -82,6 +89,7 @@ pub fn parse(rest: &[OsString]) -> Result<(AiArgs, bool, bool), String> {
             "--out" | "-o" => a.out = Some(value(it, "--out")?.into()),
             "--profile" => a.profile = value(it, "--profile")?,
             "--budget-usd" => a.budget_usd = Some(number(it, "--budget-usd")?),
+            "--project-cap-usd" => a.project_cap_usd = Some(number(it, "--project-cap-usd")?),
             "--max-tokens" => a.max_tokens = Some(number(it, "--max-tokens")? as u64),
             "--max-time-s" => a.max_time_s = Some(number(it, "--max-time-s")? as u32),
             "--ai-unlimited" => a.unlimited = true,
@@ -114,6 +122,9 @@ pub fn parse(rest: &[OsString]) -> Result<(AiArgs, bool, bool), String> {
     }
     if a.budget_usd.is_some_and(|b| b.is_nan() || b <= 0.0) {
         return Err("--budget-usd needs a positive number".into());
+    }
+    if a.project_cap_usd.is_some_and(|b| b.is_nan() || b < 0.0) {
+        return Err("--project-cap-usd needs a number, 0 or more".into());
     }
     if a.max_tokens == Some(0) || a.max_time_s == Some(0) {
         return Err("--max-tokens and --max-time-s need a positive number".into());
@@ -213,7 +224,9 @@ pub fn estimate_lines(r: &Report, budget: Option<f64>) -> Vec<String> {
 
 /// The exit code of a report: done, a plan shown but not applied, or nothing done.
 pub fn exit_of(r: &Report, apply: bool) -> i32 {
-    if r.failed.is_some() {
+    if r.cost_stop.is_some() {
+        EXIT_COST_LIMIT
+    } else if r.failed.is_some() {
         EXIT_FAILED
     } else if (apply && !r.changed()) || r.over_budget || r.limit.is_some() || r.held_partial {
         EXIT_PARTIAL
@@ -234,7 +247,7 @@ pub fn limit_line(a: &AiArgs, what: &str) -> String {
             "stopped: the time limit per turn ({} s) was reached; the work so far is in the plan above; raise it with --max-time-s N, or use --ai-unlimited",
             a.max_time_s.unwrap_or(d.max_wall_s)
         ),
-        "cost" => "stopped: the cost limit was reached; raise it with --budget-usd N".to_string(),
+        "cost" => "stopped: the cost limit was reached; raise it with --budget-usd N (this run) or --project-cap-usd N (the project)".to_string(),
         "output" => "stopped: the model's answer kept hitting its output limit; raise it with --max-output N (ddc ai-profile)".to_string(),
         "steps" | "tool_calls" => format!(
             "stopped: the {} limit per turn was reached; the work so far is in the plan above; go on with --auto-continue N, or lift it with --ai-unlimited",
@@ -244,8 +257,27 @@ pub fn limit_line(a: &AiArgs, what: &str) -> String {
     }
 }
 
+/// The stop before the request: the numbers and the flag that raises the limit.
+pub fn cost_stop_line(s: &ddc_app::ai::cost_guard::Stop) -> String {
+    let est = s
+        .estimate
+        .map(|e| format!(", and a turn like this one costs about {}", money(e)))
+        .unwrap_or_default();
+    format!(
+        "stopped before the request: this project has spent {} of its AI limit of {}{est}; nothing was sent to the provider; raise the limit with --project-cap-usd {} (0 turns it off)",
+        money(s.spent),
+        money(s.cap),
+        money(s.raise_to)
+    )
+}
+
 pub fn render(a: &AiArgs, r: &Report, lang: &str) -> String {
     let mut t = String::new();
+    if let Some(s) = &r.cost_stop {
+        t.push_str(&cost_stop_line(s));
+        t.push('\n');
+        return t;
+    }
     for l in estimate_lines(r, a.budget_usd) {
         t.push_str(&l);
         t.push('\n');
@@ -315,6 +347,7 @@ pub fn report_json(a: &AiArgs, r: &Report, code: i32) -> serde_json::Value {
         "result": r.result, "undone": r.undone,
         "drafts": r.drafts.iter().map(|d| json!({"name": d.name, "diff": d.diff, "unasked": d.unasked,
             "accepted": d.accepted, "refused": d.refused})).collect::<Vec<_>>(),
+        "cost_stop": r.cost_stop.map(|s| json!({"spent": s.spent, "cap": s.cap, "estimate": s.estimate, "raise_to": s.raise_to})),
         "over_budget": r.over_budget, "limit": r.limit, "partial_held": r.held_partial, "applied": r.applied.is_some(),
         "out": a.out.as_ref().filter(|_| r.changed()).map(|p| p.to_string_lossy().into_owned()),
         "error": r.failed.as_deref().map(ddc_ai::secret::scrub_known),
@@ -361,11 +394,12 @@ pub fn run(a: &AiArgs, json_out: bool, quiet: bool) -> (String, i32) {
         &format!("asking {} ({})", profile.name, profile.model),
     );
     let req = request(a, profile, provider);
-    let r = headless::run_project_with(
+    let r = headless::run_project_cap(
         a.project.as_deref(),
         a.out.as_deref().filter(|_| a.apply || a.accept_family),
         &req,
         headless::Extras { accept_family: a.accept_family, accept_unasked: a.accept_unasked },
+        a.project_cap_usd,
     );
     let code = exit_of(&r, a.apply);
     if json_out {
@@ -524,5 +558,66 @@ mod tests {
         assert_eq!(exit_of(&r, true), EXIT_PARTIAL);
         r.failed = Some("account balance used up: x".into());
         assert_eq!(exit_of(&r, false), EXIT_FAILED);
+    }
+
+    #[test]
+    fn the_project_cap_flag_parses_and_the_stop_has_its_own_exit_code() {
+        let os = |v: &[&str]| v.iter().map(OsString::from).collect::<Vec<_>>();
+        let (a, _, _) = parse(&os(&["x", "--profile", "p", "--project-cap-usd", "7.5"])).unwrap();
+        assert_eq!(a.project_cap_usd, Some(7.5));
+        let (z, _, _) = parse(&os(&["x", "--profile", "p", "--project-cap-usd", "0"])).unwrap();
+        assert_eq!(z.project_cap_usd, Some(0.0), "zero turns the limit off");
+        assert!(parse(&os(&["x", "--profile", "p", "--project-cap-usd", "-1"])).is_err());
+        assert!(USAGE.contains("--project-cap-usd"));
+        let r = Report {
+            cost_stop: Some(ddc_app::ai::cost_guard::Stop { spent: 5.5, cap: 5.0, estimate: Some(0.8), raise_to: 10.0 }),
+            ..Report::default()
+        };
+        assert_eq!(exit_of(&r, false), crate::EXIT_COST_LIMIT);
+        assert_eq!(exit_of(&r, true), crate::EXIT_COST_LIMIT);
+        assert_ne!(crate::EXIT_COST_LIMIT, EXIT_FAILED);
+        let t = render(&a, &r, "en");
+        assert!(t.contains("5.50") && t.contains("5.00") && t.contains("0.80") && t.contains("--project-cap-usd 10.00"), "{t}");
+        assert!(t.contains("nothing was sent"), "{t}");
+        assert_eq!(report_json(&a, &r, 3)["cost_stop"]["raise_to"], 10.0);
+    }
+
+    #[test]
+    fn a_project_at_its_limit_is_not_asked_and_a_raised_cap_on_the_command_line_asks() {
+        use ddc_ai::fake::{Script, ScriptedProvider};
+        use ddc_app::ai::ui::connect::{PROJECT_COST_KEY, SPENT_KEY};
+        let dir = std::env::temp_dir().join(format!("ddc-ai-cap-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("p.ddc");
+        let mut ed = ddc_app::editor::Editor::new_in_memory().unwrap();
+        ed.reload().unwrap();
+        ed.model.set_ai_policy(PROJECT_COST_KEY, "2").unwrap();
+        ed.model.set_ai_policy(SPENT_KEY, "2.5").unwrap();
+        ed.save_project_as(&file).unwrap();
+        let mut a = AiArgs { prompt: "draw a wall".into(), project: Some(file.clone()), profile: "p".into(), ..AiArgs::default() };
+        let first = ScriptedProvider::new(vec![vec![Script::Text("ok".into())]]);
+        let r = headless::run_project_with(
+            a.project.as_deref(),
+            None,
+            &request(&a, ddc_ai::fake::profile(), first.clone()),
+            headless::Extras::default(),
+        );
+        assert!(first.requests().is_empty(), "nothing is asked of the provider");
+        assert_eq!(exit_of(&r, false), crate::EXIT_COST_LIMIT);
+        let t = render(&a, &r, "en");
+        assert!(t.contains("2.50") && t.contains("2.00") && t.contains("--project-cap-usd 5.00"), "{t}");
+        // the flag raises the project's limit for this run
+        a.project_cap_usd = Some(10.0);
+        let second = ScriptedProvider::new(vec![vec![Script::Text("ok".into())]]);
+        let r = headless::run_project_cap(
+            a.project.as_deref(),
+            None,
+            &request(&a, ddc_ai::fake::profile(), second.clone()),
+            headless::Extras::default(),
+            a.project_cap_usd,
+        );
+        assert!(r.cost_stop.is_none(), "{r:?}");
+        assert!(!second.requests().is_empty(), "the raised cap lets the run ask");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

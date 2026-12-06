@@ -19,8 +19,8 @@
 //!   type TEXT         text into the focused field key enter|escape|tab|backspace
 //!   fold SPEC         as `--fold`                 settings PAGE   as `--settings-page`
 //!   ai-mode chat|build|review                     select-room NUMBER
-//!   ai-demo chat|build|steps|grow|ask|ask-long|stream|error|empty  a scripted conversation in the AI panel (no network)
-//!   ai-state after-clean|after-error|after-remarks|meter|details  a state of the finished demo turn (after `ai-apply` for after-*)
+//!   ai-demo chat|build|steps|grow|ask|ask-long|stream|error|empty|cost-warn|cost-stop  a scripted conversation in the AI panel (no network)
+//!   ai-state after-clean|after-error|after-remarks|meter|details|cost-settings|cost-edit  a state of the finished demo turn (after `ai-apply` for after-*)
 //!   frames N          passes before each shot     shot out.png    write the frame
 //!   onboard STEP      the first-start wizard on that step (0-based)
 //!   sheet-demo canvas|active|print|props|sets     demo sheets with a title block
@@ -711,6 +711,9 @@ pub fn run(
                 crate::ai::ui::demo::state(&mut app, &s.arg).map_err(|e| err(&e))?;
                 if s.arg == "details" {
                     egui::Popup::open_id(&r.ctx, egui::Id::new("ddc.ai.details.menu"));
+                }
+                if s.arg == "cost-edit" {
+                    egui::Popup::open_id(&r.ctx, egui::Id::new("ddc.ai.cost_cap.edit"));
                 }
             }
             "select-room" => {

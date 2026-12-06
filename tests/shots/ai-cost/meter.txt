@@ -1,0 +1,8 @@
+# the project meter near its limit, then the quick edit of the limit
+size 1400x900
+ai-demo cost-warn
+frames 4
+shot meter-warn.png
+ai-state cost-edit
+frames 4
+shot meter-edit.png

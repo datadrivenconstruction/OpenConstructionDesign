@@ -139,7 +139,7 @@ fn url_field_id() -> egui::Id {
 }
 
 /// A number in the UI's format: the point of the stored form becomes the UI's decimal mark.
-fn amount_text(v: f64, mark: DecimalMark) -> String {
+pub(super) fn amount_text(v: f64, mark: DecimalMark) -> String {
     let s = v.to_string();
     match mark {
         DecimalMark::Comma => s.replace('.', ","),
@@ -236,7 +236,7 @@ fn stored_text(raw: Option<String>, mark: DecimalMark) -> String {
 
 /// A limit or a price typed in the UI's number format. `Ok(None)` for an empty field; the error
 /// is the catalog key of the refusal. Zero is allowed (a limit of 0 means no limit).
-fn parse_amount(text: &str, mark: DecimalMark) -> Result<Option<f64>, &'static str> {
+pub(super) fn parse_amount(text: &str, mark: DecimalMark) -> Result<Option<f64>, &'static str> {
     match units::parse_locale_number(text.trim(), mark) {
         Ok(v) if v < 0.0 => Err("ai.settings.num_negative"),
         Ok(v) => Ok(Some(v)),
@@ -310,7 +310,9 @@ impl Settings {
         self.max_cost = stored_text(m.ai_policy("limits.max_cost").ok().flatten(), mark);
         self.max_tokens = stored_text(m.ai_policy("limits.max_turn_tokens").ok().flatten(), mark);
         self.max_wall = stored_text(m.ai_policy("limits.max_wall_s").ok().flatten(), mark);
-        self.project_cost = stored_text(m.ai_policy(connect::PROJECT_COST_KEY).ok().flatten(), mark);
+        // a project without a limit of its own shows the default that holds for it
+        let cost = m.ai_policy(connect::PROJECT_COST_KEY).ok().flatten();
+        self.project_cost = stored_text(cost.or_else(|| Some(crate::ai::cost_guard::DEFAULT_CAP.to_string())), mark);
         self.plan_confirm = stored_text(m.ai_policy(validate::PlanCaps::KEYS[0]).ok().flatten(), mark);
         self.limit_err = [None; 5];
         self.consents = consents_of(m);
@@ -1430,6 +1432,14 @@ fn project(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, acts: &mut Vec<Action>) {
                 acts,
             );
         });
+    kit::caption(
+        ui,
+        th,
+        &cat.tf(
+            "ai.cost_limit.settings_hint",
+            &[("n", &amount_text(crate::ai::cost_guard::DEFAULT_CAP, units::ui_decimal_mark()))],
+        ),
+    );
     let spent = connect::spent_of(m);
     ui.horizontal(|ui| {
         kit::caption(ui, th, &cat.tf("ai.settings.spent", &[("n", &amount_text(spent, units::ui_decimal_mark()))]));
@@ -1511,6 +1521,13 @@ fn mcp_server_button(ui: &mut egui::Ui, th: &ddc_ui::Theme, cat: &ddc_ui::Catalo
         .clicked()
     {
         acts.push(Action::McpServer);
+    }
+}
+
+impl Settings {
+    /// The project page, for the picture script (`ai-state cost-settings`).
+    pub(super) fn show_project(&mut self) {
+        self.tab = TAB_PROJECT;
     }
 }
 
