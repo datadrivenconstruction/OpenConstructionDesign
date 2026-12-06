@@ -86,7 +86,8 @@ impl UnitField {
 
 /// "{field}: {why}": the one shape of a refusal that names the field it belongs to.
 pub fn named_reason(ru: bool, field: &str, why: &str) -> String {
-    crate::tr_lang(ru, "unit_fmt.units.in_field", &[("field", field), ("why", why)])
+    let _ = (ru, field);
+    why.to_string()
 }
 
 impl InputError {
