@@ -2,5 +2,5 @@
  "browser.group.underlays": "Subyacente",
  "cmd.mgr.underlays": "Subyacente…",
  "cmd.mgr.underlays.short": "Subyacente…",
- "cmd.mgr.underlays.desc": "Subyacente…"
+ "cmd.mgr.underlays.desc": "Abre la ventana de plantillas de fondo: importar planos DWG/DXF, mostrarlos u ocultarlos y ajustar capas."
 }

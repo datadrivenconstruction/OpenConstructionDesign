@@ -2,5 +2,5 @@
  "browser.group.underlays": "Alátét",
  "cmd.mgr.underlays": "Alátét…",
  "cmd.mgr.underlays.short": "Alátét…",
- "cmd.mgr.underlays.desc": "Alátét…"
+ "cmd.mgr.underlays.desc": "Megnyitja az alaprajzok ablakát: DWG/DXF rajzok importálása, megjelenítése vagy elrejtése, rétegek beállítása."
 }

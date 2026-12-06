@@ -2,5 +2,5 @@
  "browser.group.underlays": "Sous-jacent",
  "cmd.mgr.underlays": "Sous-jacent…",
  "cmd.mgr.underlays.short": "Sous-jacent…",
- "cmd.mgr.underlays.desc": "Sous-jacent…"
+ "cmd.mgr.underlays.desc": "Ouvre la fenêtre des fonds de plan : importer des dessins DWG/DXF, les afficher ou les masquer et régler les calques."
 }

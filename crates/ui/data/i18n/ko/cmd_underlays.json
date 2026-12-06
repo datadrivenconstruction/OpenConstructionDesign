@@ -2,5 +2,5 @@
  "browser.group.underlays": "언더레이",
  "cmd.mgr.underlays": "언더레이…",
  "cmd.mgr.underlays.short": "언더레이…",
- "cmd.mgr.underlays.desc": "언더레이…"
+ "cmd.mgr.underlays.desc": "밑그림 창을 엽니다. DWG/DXF 도면 가져오기, 표시 또는 숨기기, 레이어 설정을 할 수 있습니다."
 }

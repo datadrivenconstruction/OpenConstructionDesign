@@ -2,5 +2,5 @@
  "browser.group.underlays": "Подложка",
  "cmd.mgr.underlays": "Подложка…",
  "cmd.mgr.underlays.short": "Подложка…",
- "cmd.mgr.underlays.desc": "Подложка…"
+ "cmd.mgr.underlays.desc": "Открывает окно подложек: импорт чертежей DWG/DXF, показ или скрытие, настройка слоёв."
 }
