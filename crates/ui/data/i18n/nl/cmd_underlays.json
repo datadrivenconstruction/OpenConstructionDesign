@@ -2,5 +2,5 @@
  "browser.group.underlays": "Onderlegger",
  "cmd.mgr.underlays": "Onderlegger…",
  "cmd.mgr.underlays.short": "Onderlegger…",
- "cmd.mgr.underlays.desc": "Onderlegger…"
+ "cmd.mgr.underlays.desc": "Opent het venster voor onderlagen: DWG/DXF-tekeningen importeren, tonen of verbergen en lagen instellen."
 }

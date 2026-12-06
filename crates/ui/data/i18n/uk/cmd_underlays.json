@@ -2,5 +2,5 @@
  "browser.group.underlays": "Підкладка",
  "cmd.mgr.underlays": "Підкладка…",
  "cmd.mgr.underlays.short": "Підкладка…",
- "cmd.mgr.underlays.desc": "Підкладка…"
+ "cmd.mgr.underlays.desc": "Відкриває вікно підкладок: імпорт креслень DWG/DXF, показ або приховування, налаштування шарів."
 }

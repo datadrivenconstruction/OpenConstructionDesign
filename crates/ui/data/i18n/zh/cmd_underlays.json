@@ -2,5 +2,5 @@
  "browser.group.underlays": "底图",
  "cmd.mgr.underlays": "底图…",
  "cmd.mgr.underlays.short": "底图…",
- "cmd.mgr.underlays.desc": "底图…"
+ "cmd.mgr.underlays.desc": "打开底图窗口：导入 DWG/DXF 图纸，显示或隐藏，并设置图层。"
 }
