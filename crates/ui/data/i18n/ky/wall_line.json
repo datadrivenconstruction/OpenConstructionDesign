@@ -1,0 +1,11 @@
+{
+ "opt.wall_line": "Жайгашуу сызыгы",
+ "opt.wall_line.left": "Сол жак бет",
+ "opt.wall_line.centre": "Борбор",
+ "opt.wall_line.right": "Оң жак бет",
+ "opt.wall_line.tip": "Тартылган чекиттер дубалдын кайсы сызыгын ээрчийт",
+ "opt.wall_offset": "Жылыш",
+ "opt.wall_offset.tip": "Дубалдын сызыктан каптал жылышы (солго оң)",
+ "opt.wall_chain": "Чынжыр",
+ "opt.wall_chain.tip": "Ар бир дубал мурункунун аягынан башталат"
+}
