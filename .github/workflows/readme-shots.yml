@@ -1,7 +1,7 @@
 name: readme-shots
 on:
   push:
-    branches: [pick/readme-shots-3]
+    branches: [pick/readme-shots-4]
 permissions:
   contents: read
 env:
@@ -27,6 +27,10 @@ jobs:
         with:
           shared-key: ai-chat-shots
           save-always: true
+      - shell: bash
+        timeout-minutes: 15
+        continue-on-error: true
+        run: cargo build -p ddc-app --locked 2>&1 | tail -5
       - shell: bash
         timeout-minutes: 15
         run: cargo build -p ddc-app --locked 2>&1 | tail -20; test -f target/debug/ddc-app.exe
