@@ -1,6 +1,0 @@
-{
- "ux_ai_e2e_c.badge.apply": "Alkalmaz",
- "ux_ai_e2e_c.badge.apply_tip": "A vázlatot egyetlen visszavonási lépésként írja a modellbe. Ha a vázlat kártyája rejtett, előbb az nyílik meg.",
- "ux_ai_e2e_c.badge.reject": "Elutasítás",
- "ux_ai_e2e_c.badge.reject_tip": "Elveti a vázlatot. A modell változatlan marad. Amíg vázlat látszik, a Visszavonás ugyanezt teszi."
-}

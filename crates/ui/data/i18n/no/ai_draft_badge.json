@@ -1,0 +1,6 @@
+{
+ "ai.draft_badge.apply": "Bruk",
+ "ai.draft_badge.apply_tip": "Skriver utkastet inn i modellen som ett angresteg. Er kortet til utkastet skjult, åpnes det først.",
+ "ai.draft_badge.reject": "Avvis",
+ "ai.draft_badge.reject_tip": "Forkaster utkastet. Modellen forblir som den er. Angre gjør det samme mens et utkast vises."
+}

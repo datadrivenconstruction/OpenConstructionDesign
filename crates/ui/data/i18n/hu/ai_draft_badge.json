@@ -1,0 +1,6 @@
+{
+ "ai.draft_badge.apply": "Alkalmaz",
+ "ai.draft_badge.apply_tip": "A vázlatot egyetlen visszavonási lépésként írja a modellbe. Ha a vázlat kártyája rejtett, előbb az nyílik meg.",
+ "ai.draft_badge.reject": "Elutasítás",
+ "ai.draft_badge.reject_tip": "Elveti a vázlatot. A modell változatlan marad. Amíg vázlat látszik, a Visszavonás ugyanezt teszi."
+}

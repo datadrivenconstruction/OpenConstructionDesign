@@ -1,6 +1,0 @@
-{
- "ux_ai_e2e_c.badge.apply": "Käytä",
- "ux_ai_e2e_c.badge.apply_tip": "Kirjoittaa luonnoksen malliin yhtenä kumousvaiheena. Jos luonnoksen kortti on piilossa, se avautuu ensin.",
- "ux_ai_e2e_c.badge.reject": "Hylkää",
- "ux_ai_e2e_c.badge.reject_tip": "Hylkää luonnoksen. Malli pysyy ennallaan. Kumoa tekee saman, kun luonnos näkyy."
-}

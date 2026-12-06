@@ -1,0 +1,6 @@
+{
+ "ai.draft_badge.apply": "Primijeni",
+ "ai.draft_badge.apply_tip": "Upisuje nacrt u model kao jedan korak poništavanja. Ako je kartica nacrta skrivena, najprije se otvara.",
+ "ai.draft_badge.reject": "Odbij",
+ "ai.draft_badge.reject_tip": "Odbacuje nacrt. Model ostaje kakav jest. Poništi čini isto dok je nacrt prikazan."
+}
