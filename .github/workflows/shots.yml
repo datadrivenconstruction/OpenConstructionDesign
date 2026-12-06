@@ -1,5 +1,5 @@
 name: shots
-run-name: shots ${{ inputs.branch || github.ref_name }} [${{ inputs.scripts || 'inline' }}] ${{ inputs.langs || 'en ar' }} / ${{ inputs.themes || 'light' }}
+run-name: shots ${{ inputs.branch }} [${{ inputs.scripts || 'inline' }}] ${{ inputs.langs }} / ${{ inputs.themes }}
 # Pictures of the editor UI for a branch, one workflow for every feature: `ddc-app --ui-shot` runs
 # each script (crates/app/src/ui_shot.rs lists the steps) once per language and theme. The workflow
 # puts `lang`, `theme` and, when the script has none, `size` in front; `shot X.png` becomes
@@ -7,8 +7,6 @@ run-name: shots ${{ inputs.branch || github.ref_name }} [${{ inputs.scripts || '
 #   gh workflow run shots.yml --ref main -f branch=pick/x -f scripts='tests/shots/x/*.txt'
 #   gh workflow run shots.yml --ref main -f branch=pick/x -f inline='run ui.panel.browser\nframes 6\nshot browser.png'
 on:
-  push:
-    branches: [pick/shots-yml-proof]
   workflow_dispatch:
     inputs:
       branch:
@@ -40,7 +38,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: shots-${{ inputs.branch || github.ref_name }}-${{ inputs.name || 'shots' }}
+  group: shots-${{ inputs.branch }}-${{ inputs.name }}
   cancel-in-progress: false
 env:
   # the same values as in ci.yml, so that the dependency cache of main is found
@@ -50,7 +48,7 @@ env:
 
 jobs:
   shots:
-    runs-on: ${{ inputs.os || 'windows' }}-latest
+    runs-on: ${{ inputs.os }}-latest
     timeout-minutes: 90
     env:
       SCCACHE_GHA_ENABLED: "true"
@@ -61,7 +59,7 @@ jobs:
       - uses: actions/checkout@v4
         timeout-minutes: 5
         with:
-          ref: ${{ inputs.branch || github.ref_name }}
+          ref: ${{ inputs.branch }}
       - name: toolchain
         timeout-minutes: 10
         shell: bash
@@ -75,7 +73,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         timeout-minutes: 10
         with:
-          shared-key: test-${{ inputs.os || 'windows' }}-latest-ddc-app
+          shared-key: test-${{ inputs.os }}-latest-ddc-app
           save-if: false
       - uses: mozilla-actions/sccache-action@v0.0.9
         timeout-minutes: 5
@@ -88,11 +86,11 @@ jobs:
         timeout-minutes: 15
         shell: bash
         env:
-          SCRIPTS: ${{ inputs.scripts || 'tests/shots/proof/*.txt' }}
+          SCRIPTS: ${{ inputs.scripts }}
           INLINE: ${{ inputs.inline }}
-          LANGS: ${{ inputs.langs || 'en ar' }}
-          THEMES: ${{ inputs.themes || 'light' }}
-          SIZE: ${{ inputs.size || '1366x900' }}
+          LANGS: ${{ inputs.langs }}
+          THEMES: ${{ inputs.themes }}
+          SIZE: ${{ inputs.size }}
         run: |
           abs() { local d; d=$(cd "$1" && pwd); if command -v cygpath > /dev/null; then cygpath -m "$d"; else echo "$d"; fi; }
           app=target/debug/ddc-app; [ -f "$app.exe" ] && app="$app.exe"
@@ -127,7 +125,7 @@ jobs:
         if: always()
         timeout-minutes: 5
         with:
-          name: ${{ inputs.name || 'shots' }}
+          name: ${{ inputs.name }}
           path: shots/
           retention-days: 14
       - name: verdict
