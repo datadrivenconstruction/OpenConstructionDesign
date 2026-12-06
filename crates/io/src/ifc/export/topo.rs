@@ -339,7 +339,7 @@ pub(super) fn map_conversion(c: &mut Ctx, model: &Model, context: u32, len_unit:
     }
     let opt = |v: &str| if v.trim().is_empty() { s(NONE) } else { text(v.trim()) };
     // datum of the file the system was imported from, while it is still that system
-    let same = file_text(model, "Georef.CRS").is_some_and(|t| t.trim() == sp.crs_code.trim());
+    let same = file_text(model, "Georef.CRS").is_some_and(|t| t.trim() == if code.is_empty() { name } else { code });
     let datum = file_text(model, "Georef.GeodeticDatum").filter(|_| same);
     let crs = c.s.add(
         "IFCPROJECTEDCRS",
