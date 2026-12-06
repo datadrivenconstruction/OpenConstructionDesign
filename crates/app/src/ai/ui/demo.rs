@@ -160,6 +160,9 @@ pub fn seed(app: &mut EditorApp, which: &str) -> Result<(), String> {
 /// Sends the demo prompt through the panel and waits for the reply; `Err` names what failed.
 fn seed_in(app: &mut EditorApp, which: &str) -> Result<(), String> {
     let _on = ddc_ai::toolset::generator_tools_scope(true);
+    if which == "cost-warn" || which == "cost-stop" {
+        return cost_demo(app, which == "cost-stop");
+    }
     if which == "empty" {
         app.prefs.ai_panel_open = true;
         with(|st| {
@@ -200,6 +203,47 @@ fn seed_in(app: &mut EditorApp, which: &str) -> Result<(), String> {
     };
     // `grow` runs on while the script takes frames (`ai-wait` with a `seq`)
     start(app, which, prompt, provider, mode, grow)
+}
+
+/// A project near its money limit (`cost-warn`: the meter turns to a warning), or at it
+/// (`cost-stop`: the next question goes through the panel's own send and is not sent).
+fn cost_demo(app: &mut EditorApp, stop: bool) -> Result<(), String> {
+    let m = &app.ed.model;
+    m.set_ai_policy(super::connect::PROJECT_COST_KEY, "5.00").map_err(|e| e.to_string())?;
+    m.set_ai_policy(super::connect::SPENT_KEY, if stop { "4.50" } else { "4.20" }).map_err(|e| e.to_string())?;
+    if stop {
+        // two earlier turns give the project's usual turn, 0.60 to 0.90
+        for c in [0.6, 0.9] {
+            let e = ddc_model::AuditEntry {
+                actor: "user".into(),
+                event: "turn".into(),
+                model: Some("scripted".into()),
+                tok_in: 20_000,
+                tok_out: 1_000,
+                cost: Some(c),
+                status: "ok".into(),
+                ..ddc_model::AuditEntry::default()
+            };
+            m.audit_append(&e).map_err(|e| e.to_string())?;
+        }
+    }
+    app.prefs.ai_panel_open = true;
+    let (prompt, _) = asking(app.sh.cat.lang.code(), false);
+    with(|st| {
+        st.init(app);
+        st.watch_project(app);
+        st.open = true;
+        st.profiles = vec![fake::profile()];
+        st.session_profile = fake::profile().id;
+        if stop {
+            st.log.push(Entry::User(prompt.clone()));
+            st.last = Some((prompt.clone(), ddc_ai::Mode::Propose));
+            st.pending = st.last.clone();
+            st.dispatch(app);
+            st.chat_dirty = true;
+        }
+    });
+    Ok(())
 }
 
 /// Opens a session on `provider` and sends `prompt`; `run_on` leaves the turn running.
@@ -306,6 +350,11 @@ pub fn state(app: &mut EditorApp, which: &str) -> Result<(), String> {
                 st.chat_dirty = true;
             });
         }
+        "cost-edit" => {}
+        "cost-settings" => with(|st| {
+            st.settings_open = true;
+            st.settings.show_project();
+        }),
         "meter" | "details" => {
             let _ = app.ed.model.set_ai_policy(super::connect::PROJECT_COST_KEY, "5.00");
             let _ = app.ed.model.set_ai_policy(super::connect::SPENT_KEY, "1.20");
@@ -318,7 +367,7 @@ pub fn state(app: &mut EditorApp, which: &str) -> Result<(), String> {
                 st.chat_dirty = true;
             });
         }
-        _ => return Err("ai-state after-clean|after-error|after-remarks|meter|details".into()),
+        _ => return Err("ai-state after-clean|after-error|after-remarks|meter|details|cost-settings|cost-edit".into()),
     }
     Ok(())
 }

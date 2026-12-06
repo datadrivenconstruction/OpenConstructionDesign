@@ -154,6 +154,8 @@ pub struct Report {
     pub limit: Option<&'static str>,
     /// The plan was kept, not applied: a limit stopped the turn (`Request::apply_partial`).
     pub held_partial: bool,
+    /// The project's money limit left no room for the turn: nothing was sent.
+    pub cost_stop: Option<crate::ai::cost_guard::Stop>,
     /// The undo step of the applied plan.
     pub applied: Option<i64>,
     /// What really happened, read from the model after the run; it heads `answer`.
@@ -180,6 +182,18 @@ pub fn run_project(project: Option<&Path>, out: Option<&Path>, req: &Request) ->
 }
 
 pub fn run_project_with(project: Option<&Path>, out: Option<&Path>, req: &Request, extras: Extras) -> Report {
+    run_project_cap(project, out, req, extras, None)
+}
+
+/// `run_project_with` with the project's money limit set for this run first (`--project-cap-usd`;
+/// zero is "no limit"); it is saved with the project when the run saves one.
+pub fn run_project_cap(
+    project: Option<&Path>,
+    out: Option<&Path>,
+    req: &Request,
+    extras: Extras,
+    cap: Option<f64>,
+) -> Report {
     let mut r = Report::default();
     let mut ed = match open(project) {
         Ok(e) => e,
@@ -188,6 +202,9 @@ pub fn run_project_with(project: Option<&Path>, out: Option<&Path>, req: &Reques
             return r;
         }
     };
+    if let Some(c) = cap {
+        crate::ai::cost_guard::set_cap(&ed.model, c);
+    }
     let mut r = run_with(&mut ed, req, extras);
     if let (Some(out), true) = (out, r.changed()) {
         if let Err(e) = ed.save_project_as(out) {
@@ -243,6 +260,11 @@ pub fn run_with(ed: &mut Editor, req: &Request, extras: Extras) -> Report {
         r.failed = Some("this project allows only a connection on this computer".into());
         return r;
     }
+    // before anything is asked of the provider, the balance call included
+    if let Some(stop) = crate::ai::cost_guard::check_turn(&ed.model, 0.0) {
+        r.cost_stop = Some(stop);
+        return r;
+    }
     r.estimate = estimate(&req.profile, req.provider.as_ref());
     if r.estimate
         .balance
@@ -259,8 +281,14 @@ pub fn run_with(ed: &mut Editor, req: &Request, extras: Extras) -> Report {
         crate::ai::ui::connect::reach_of(&ed.model)
     };
     let base = Limits::reach(reach);
+    // what the project has left is a money cap of this run too
+    let left = crate::ai::ui::connect::project_cap_of(&ed.model)
+        .map(|cap| (cap - crate::ai::ui::connect::spent_of(&ed.model)).max(0.0));
     let limits = Limits {
-        max_cost: req.budget,
+        max_cost: match (req.budget, left) {
+            (Some(b), Some(l)) => Some(b.min(l)),
+            (b, l) => b.or(l),
+        },
         max_turn_tokens: req.max_tokens.unwrap_or(base.max_turn_tokens),
         max_wall_s: req.max_time_s.unwrap_or(base.max_wall_s),
         ..base
@@ -341,6 +369,9 @@ pub fn run_with(ed: &mut Editor, req: &Request, extras: Extras) -> Report {
     let mut deletes = run_end::Deletes::default();
     r.over_budget = over;
     r.limit = limit_end;
+    if let Some(c) = r.cost {
+        crate::ai::ui::connect::add_spent(&ed.model, c);
+    }
     if let Some(p) = s.plan() {
         r.items = p.items.iter().map(|i| i.title.clone()).collect();
         r.blocked = p

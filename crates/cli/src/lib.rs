@@ -28,6 +28,8 @@ use serde_json::{json, Value};
 pub const EXIT_OK: i32 = 0;
 pub const EXIT_PARTIAL: i32 = 1;
 pub const EXIT_FAILED: i32 = 2;
+/// `ddc ai` only: the project's money limit left no room, so nothing was sent.
+pub const EXIT_COST_LIMIT: i32 = 3;
 
 pub const LOG_SCHEMA: &str = "ddc-cli-log/1";
 
@@ -153,6 +155,7 @@ Options:
 Exit codes (one rule for every command): 0 everything done; 1 partly done (some job or
             export failed while others were written); 2 nothing done, or bad arguments.
             `run` writes one file, so it exits 0 (saved) or 2 (nothing saved), never 1.
+            `ai` also exits 3: the project's money limit stopped it before anything was sent.
 Progress goes to stderr, results to stdout.
 ";
 

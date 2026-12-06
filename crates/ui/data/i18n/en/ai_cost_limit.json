@@ -1,0 +1,22 @@
+{
+ "ai.cost_limit.meter": "AI assistant spend in this project: {spent} of {cap}",
+ "ai.cost_limit.meter_off": "AI assistant spend in this project: {spent}, no limit",
+ "ai.cost_limit.meter_tip": "What the AI assistant has cost in this project at your connection's prices, against the limit per project. A turn that would pass the limit is not sent.",
+ "ai.cost_limit.change": "Limit",
+ "ai.cost_limit.change_tip": "Change the money limit of the AI assistant in this project. 0 turns it off.",
+ "ai.cost_limit.field": "Limit per project",
+ "ai.cost_limit.field_tip": "The most the AI assistant may spend in this project, in the currency of your connection.",
+ "ai.cost_limit.field_hint": "0 means no limit.",
+ "ai.cost_limit.set": "Set",
+ "ai.cost_limit.set_tip": "Save this limit for the project.",
+ "ai.cost_limit.set_empty": "Type a number first. 0 means no limit.",
+ "ai.cost_limit.stop_title": "Not sent: the project's AI limit is reached",
+ "ai.cost_limit.stop": "This project has spent {spent} of its limit of {cap}. Nothing was sent to the provider.",
+ "ai.cost_limit.stop_est": "This project has spent {spent} of its limit of {cap}, and a turn like yours costs about {est}. Nothing was sent to the provider.",
+ "ai.cost_limit.raise": "Raise to {to} and continue",
+ "ai.cost_limit.raise_tip": "Set the project's limit to {to} and send your message now.",
+ "ai.cost_limit.raise_busy": "Wait for the running request to finish first.",
+ "ai.cost_limit.open": "Open limits",
+ "ai.cost_limit.open_tip": "Open the AI settings to choose another limit or turn it off.",
+ "ai.cost_limit.settings_hint": "A project starts with a limit of {n}; 0 turns it off. A turn that would pass the limit is not sent."
+}

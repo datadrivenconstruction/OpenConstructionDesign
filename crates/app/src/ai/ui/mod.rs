@@ -12,6 +12,7 @@ pub mod audit_ui;
 pub mod budget;
 pub mod card;
 pub mod cost_view;
+mod cost_stop;
 pub mod chat;
 pub mod point_marks;
 pub mod checks;
@@ -266,6 +267,10 @@ pub enum Action {
     AllowLarge(bool),
     /// Go on after a limit stopped the turn; `raise` lifts that limit first.
     ContinueTurn { raise: bool },
+    /// The money limit stopped a turn before it was sent: raise it and send that turn now.
+    RaiseCostCap,
+    /// The project's money limit typed in the panel (zero is "no limit").
+    SetCostCap(f64),
     /// Continue by itself after a stop at steps, calls, tokens or time.
     AutoContinue(bool),
     /// Every size of an AI family must name its source.
@@ -518,6 +523,8 @@ pub struct PanelUi {
     /// The connections file could not be read at start: said once as a toast.
     unreadable: Option<connect::Unreadable>,
     pub limit: Option<&'static str>,
+    /// The last turn was not sent: the project's money limit left no room for it.
+    cost_stop: Option<crate::ai::cost_guard::Stop>,
     /// A turn stopped by a limit left a plan that is not whole.
     pub plan_cut: bool,
     /// The person accepted that incomplete plan as it is.
@@ -1143,6 +1150,14 @@ impl PanelUi {
         let Some(p) = profile else {
             return;
         };
+        // before the session opens or anything is sent: the project's money limit
+        if let Some(stop) = crate::ai::cost_guard::check_turn(&app.ed.model, self.spent_pending) {
+            self.pending = None;
+            self.cost_stop = Some(stop);
+            self.chat_dirty = true;
+            return;
+        }
+        self.cost_stop = None;
         self.consent = None;
         self.local_wait = false;
         let alive = !super::mcp_bridge::session_is_inert() && with_session(|s| s.is_some());
@@ -1228,6 +1243,7 @@ impl PanelUi {
         }
         self.plan_file = self.plan_next.take();
         self.error = None;
+        self.cost_stop = None;
         self.limit = None;
         self.plan_cut = false;
         self.plan_cut_ok = false;
@@ -1518,6 +1534,26 @@ impl PanelUi {
                     }
                 }
                 self.continue_turn(app);
+            }
+            Action::RaiseCostCap => {
+                if let Some(stop) = self.cost_stop.take() {
+                    crate::ai::cost_guard::raise(&app.ed.model, &stop);
+                    self.resend(app);
+                }
+            }
+            Action::SetCostCap(v) => {
+                crate::ai::cost_guard::set_cap(&app.ed.model, v);
+                let (l, r) = (connect::turn_limits(&app.ed.model), connect::reach_of(&app.ed.model));
+                with_session(|s| {
+                    if let Some(u) = s.as_mut() {
+                        u.set_limits(l, r);
+                    }
+                });
+                // a card waiting on this limit: the turn goes out if it fits now
+                if self.cost_stop.is_some() && crate::ai::cost_guard::check_turn(&app.ed.model, self.spent_pending).is_none() {
+                    self.cost_stop = None;
+                    self.resend(app);
+                }
             }
             Action::AutoContinue(on) => {
                 let _ = app.ed.model.set_ai_policy(connect::AUTO_CONTINUE_KEY, if on { "1" } else { "0" });

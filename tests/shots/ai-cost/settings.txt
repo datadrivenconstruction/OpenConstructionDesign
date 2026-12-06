@@ -1,0 +1,6 @@
+# the limit field in the AI settings, with the default and what 0 means
+size 1400x900
+ai-demo cost-warn
+ai-state cost-settings
+frames 4
+shot settings.png

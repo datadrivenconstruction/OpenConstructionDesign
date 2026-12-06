@@ -1241,6 +1241,9 @@ fn family_offers(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>) {
 
 fn errors(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) {
     let (th, cat) = (cx.th, cx.cat);
+    if super::cost_stop::card(ui, st, cx, acts) {
+        return;
+    }
     if retry::card(ui, cx, &st.retry, acts) {
         return;
     }
@@ -1935,6 +1938,7 @@ fn status_line(
         buttons + stop_w + spinner_w,
         gap,
     );
+    super::cost_stop::meter(ui, st, cx, acts);
     if detail != super::cost_view::Detail::Off {
         meter_row(ui, st, cx);
     }
@@ -2005,7 +2009,9 @@ fn meter_row(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>) {
     let (th, cat) = (cx.th, cx.cat);
     let m = &cx.ed.model;
     let spent = super::connect::spent_of(m) + st.spent_pending;
-    let cap = super::cost_view::limit_view(cat, st.estimate.step_max, super::connect::project_cap_of(m), spent);
+    // the cap itself is the project meter's; here only the warning that one step may not fit
+    let cap = super::cost_view::limit_view(cat, st.estimate.step_max, crate::ai::cost_guard::effective_cap(m), spent)
+        .filter(|c| c.over);
     let meter = super::cost_view::meter(cat, &st.usage.turn, &st.journal.steps);
     if meter.is_none() && cap.is_none() {
         return;
