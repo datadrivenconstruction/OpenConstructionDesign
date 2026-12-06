@@ -1249,10 +1249,12 @@ pub fn apply_edit(ed: &mut Editor, tb: &Table, row: usize, col: usize, text: &st
     let (u, mark) = (ed.tool.units, ui_decimal_mark());
     let num = || cell_num(text, c.kind, u, mark).ok();
     let bad = |ed: &mut Editor| {
-        ed.status = Some(match cell_num(text, c.kind, u, mark) {
+        let why = match cell_num(text, c.kind, u, mark) {
             Err(true) => crate::tr("decimal_input.comma_decimal", &[]),
             _ => crate::tr("sch.edit.not_number", &[("text", text)]),
-        })
+        };
+        let field = crate::tr(crate::units::UnitField::Value.key(), &[]);
+        ed.status = Some(crate::units::named_reason(crate::ui_is_ru(), &field, &why))
     };
     let text = text.trim().to_string();
     match (tb.cat, c.key.as_str()) {

@@ -69,7 +69,11 @@ impl Refuse {
     pub fn text(&self) -> String {
         match self {
             Refuse::Name => tr("imported_props.err.name", &[]),
-            Refuse::Number(s) => tr("imported_props.err.number", &[("text", s)]),
+            Refuse::Number(s) => crate::units::named_reason(
+                crate::ui_is_ru(),
+                &tr(crate::units::UnitField::Value.key(), &[]),
+                &tr("imported_props.err.number", &[("text", s)]),
+            ),
             Refuse::Comma(s) => tr("decimal_input.err.comma", &[("text", s)]),
             Refuse::Locked => tr("imported_props.err.locked", &[]),
             Refuse::Failed(e) => tr("imported_props.err.failed", &[("error", e)]),
