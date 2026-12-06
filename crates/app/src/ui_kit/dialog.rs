@@ -276,7 +276,7 @@ impl<'o> Dialog<'o> {
             let least = min.unwrap_or(Vec2::new((size.x * 0.6).round(), 200.0));
             win = win.default_size(start.min(body_room)).min_size(least.min(body_room));
             if let Some(s) = restore {
-                win = win.current_size(s.min(body_room)); // restore-prefold
+                win = win.fixed_size(s.min(body_room)); // restore-prefold
             }
         } else {
             win = win
