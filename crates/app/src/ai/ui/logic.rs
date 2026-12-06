@@ -425,7 +425,8 @@ pub fn finding_text(cat: &Catalog, f: &ddc_model::checks::Finding) -> String {
 }
 
 pub fn issue_text(cat: &Catalog, issue: &PlanIssue) -> String {
-    fill(&cat.t(issue.text_key), &issue.args)
+    let named: Vec<(&str, &str)> = issue.names.iter().zip(&issue.args).map(|(n, v)| (*n, v.as_str())).collect();
+    fill(&cat.tf(issue.text_key, &named), &issue.args)
 }
 
 /// Blocking first: the reason Apply is off is the first thing read.
@@ -1440,6 +1441,7 @@ mod tests {
             el: None,
             text_key: key,
             args: vec![],
+            names: vec![],
         };
         let list = [i(IssueLevel::Warn, "w"), i(IssueLevel::Block, "b")];
         assert_eq!(sorted_issues(&list)[0].text_key, "b");
@@ -1491,6 +1493,7 @@ mod tests {
             el: None,
             text_key: key,
             args: vec![],
+            names: vec![],
         }
     }
 

@@ -101,6 +101,8 @@ pub struct PlanIssue {
     pub el: Option<ElKey>,
     pub text_key: &'static str,
     pub args: Vec<String>,
+    /// Slot names of `args` when the text names its slots (a check finding); empty for numbered ones.
+    pub names: Vec<&'static str>,
 }
 
 fn issue(
@@ -116,6 +118,7 @@ fn issue(
         el,
         text_key,
         args,
+        names: vec![],
     }
 }
 
@@ -531,13 +534,9 @@ impl RuleFindings {
             .into_iter()
             .map(|f| {
                 let args = f.args.iter().map(|a| super::fmt::text(&a.1)).collect();
-                issue(
-                    IssueLevel::Warn,
-                    None,
-                    f.elements.first().cloned(),
-                    f.msg_key,
-                    args,
-                )
+                let mut i = issue(IssueLevel::Warn, None, f.elements.first().cloned(), f.msg_key, args);
+                i.names = f.args.iter().map(|a| a.0).collect();
+                i
             })
             .collect();
         if self.more > 0 {
@@ -894,6 +893,25 @@ pub fn qty_deltas(m: &Model, base: &Baseline) -> Result<Vec<QtyDelta>, Error> {
 
 #[cfg(test)]
 mod tests {
+    /// A check text that names its slots keeps the names on the plan issue made from it.
+    #[test]
+    fn a_named_finding_keeps_its_slots_on_the_plan_issue() {
+        let mut found = RuleFindings::default();
+        found.kept.push(ddc_model::checks::Finding {
+            rule: "req",
+            severity: ddc_model::checks::Severity::Warning,
+            elements: vec![("walls".to_string(), 7)],
+            at: None,
+            measure: None,
+            msg_key: "ai.check.req.missing",
+            args: vec![("rule", "R1".to_string()), ("param", "FireRating".to_string())],
+            fix: ddc_model::checks::Fix::None,
+        });
+        let list = found.finish();
+        let text = crate::ai::ui::logic::issue_text(&ddc_ui::Catalog::new(ddc_ui::Lang::En), &list[0]);
+        assert!(text.contains("R1") && text.contains("FireRating") && !text.contains('{'), "{text}");
+    }
+
     use super::*;
     use crate::ai::plan::PlanOp;
     use ddc_model::WallSpec;

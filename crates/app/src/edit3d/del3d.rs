@@ -40,7 +40,7 @@ pub fn delete_targets(ed: &mut Editor, ts: &[Target]) -> bool {
         } else {
             why
         };
-        ed.status = Some(crate::tr("elem.not_deleted", &[("what", why.as_str())]));
+        ed.status = Some(crate::tr("elem.not_deleted", &[("e", why.as_str())]));
         return true;
     }
     let n = items.len();
@@ -55,12 +55,12 @@ pub fn delete_targets(ed: &mut Editor, ts: &[Target]) -> bool {
         Ok(())
     }));
     ed.status = Some(match ed.run_op(op) {
-        Ok(()) => crate::tr("elem.deleted", &[("what", n.to_string().as_str())]),
+        Ok(()) => crate::tr("elem.deleted", &[("n", n.to_string().as_str())]),
         Err(ddc_model::Error::Invalid(k)) if k == NOTHING => {
             let why = crate::tr(NOTHING, &[]);
-            crate::tr("elem.not_deleted", &[("what", why.as_str())])
+            crate::tr("elem.not_deleted", &[("e", why.as_str())])
         }
-        Err(e) => crate::tr("elem.not_deleted", &[("what", e.to_string().as_str())]),
+        Err(e) => crate::tr("elem.not_deleted", &[("e", e.to_string().as_str())]),
     });
     true
 }
