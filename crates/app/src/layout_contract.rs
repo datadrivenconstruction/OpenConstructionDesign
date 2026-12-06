@@ -4428,7 +4428,7 @@ fn ribbon_collapsed_menus(lang: Lang) {
     assert!(clicked >= 3, "{lang:?}: only {clicked} collapsed groups opened");
 }
 
-/// Wall, door, window, floor and room are one click away on the Architecture tab at
+/// Wall, door, window, floor, roof and room are one click away on the Architecture tab at
 /// every common width and language: a button of the band, or the tab strip's repeat of a tool
 /// whose group the width folded into a drop-down. A click on the door runs the door.
 #[test]
@@ -4439,7 +4439,7 @@ fn ribbon_first_rank_tools_take_one_click() {
     let reg = ddc_ui::Registry::builtin();
     let th = Theme::new(Mode::Dark, Density::Compact);
     let band_end = k::TAB_H + k::PAD_Y + k::BAND_H + k::TITLE_H;
-    let tools = ["arch.wall", "arch.door", "arch.window", "arch.floor", "arch.room"];
+    let tools = ["arch.wall", "arch.door", "arch.window", "arch.floor", "arch.roof", "arch.room"];
     for lang in [Lang::En, Lang::De, Lang::Ru] {
         let cat = Catalog::new(lang);
         for w in [1280.0_f32, 1440.0, 1920.0] {
@@ -4490,6 +4490,263 @@ fn ribbon_first_rank_tools_take_one_click() {
             }
             drop(frame);
             assert_eq!(ran.as_deref(), Some("arch.door"), "{tag}: the door click ran {ran:?}");
+        }
+    }
+}
+
+/// A ribbon alone in a top panel, driven pass by pass; what it ran is kept.
+struct RibbonRig {
+    rb: ddc_ui::widgets::ribbon::Ribbon,
+    reg: ddc_ui::Registry,
+    cat: Catalog,
+    th: Theme,
+    dth: Theme,
+    ctx: egui::Context,
+    icons: ddc_ui::icons::IconCache,
+    screen: (f32, f32),
+    ran: Vec<String>,
+}
+
+impl RibbonRig {
+    fn new(lang: Lang, w: f32, tab: &str) -> Self {
+        let (ctx, dth) = driven_ctx();
+        let mut rb = ddc_ui::widgets::ribbon::Ribbon::default();
+        rb.tab = tab.into();
+        let mut r = RibbonRig {
+            rb,
+            reg: ddc_ui::Registry::builtin(),
+            cat: Catalog::new(lang),
+            th: Theme::new(Mode::Dark, Density::Compact),
+            dth,
+            ctx,
+            icons: ddc_ui::icons::IconCache::default(),
+            screen: (w, 900.0),
+            ran: vec![],
+        };
+        r.settle(4);
+        r
+    }
+
+    fn pass(&mut self, events: Vec<egui::Event>) -> Probe {
+        let RibbonRig { rb, reg, cat, th, dth, ctx, icons, screen, ran } = self;
+        let mut frame = |c: &egui::Context| {
+            egui::TopBottomPanel::top("rig.ribbon").frame(egui::Frame::NONE).show(c, |ui| {
+                if let Some(id) = rb.show(ui, th, cat, reg, icons, None) {
+                    ran.push(id);
+                }
+            });
+        };
+        pass_on(ctx, dth, egui::Id::new("rig.ribbon"), *screen, events, &mut frame)
+    }
+
+    fn settle(&mut self, n: usize) -> Probe {
+        let mut p = self.pass(vec![]);
+        for _ in 1..n {
+            p = self.pass(vec![]);
+        }
+        p
+    }
+
+    /// Press and release at `at`, the pointer staying there.
+    fn click(&mut self, at: egui::Pos2) -> Probe {
+        let b = |pressed| egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        self.pass(vec![egui::Event::PointerMoved(at)]);
+        self.pass(vec![b(true)]);
+        self.pass(vec![b(false)]);
+        self.pass(vec![])
+    }
+
+    fn tab_name(&self, tab: &str) -> String {
+        self.cat.t(&format!("tab.{tab}"))
+    }
+}
+
+fn find<'a>(p: &'a Probe, label: &str) -> Option<&'a Control> {
+    p.controls.iter().find(|c| {
+        !c.clipped_out
+            && (c.label == label || c.label.starts_with(&format!("{label} (")) || c.label.starts_with(&format!("{label} - ")))
+    })
+}
+
+/// A click on the open tab keeps the band and its captions; only the pin button folds it.
+#[test]
+fn ribbon_click_on_the_open_tab_keeps_the_band() {
+    for lang in [Lang::En, Lang::De] {
+        let mut r = RibbonRig::new(lang, 1440.0, "arch");
+        let p = r.settle(2);
+        let name = r.tab_name("arch");
+        let tab = find(&p, &name).unwrap_or_else(|| panic!("{lang:?}: no tab {name:?}")).rect.center();
+        r.click(tab);
+        r.click(tab);
+        let p = r.settle(2);
+        assert!(!r.rb.collapsed, "{lang:?}: a click on the open tab folded the band");
+        let wall = r.cat.t(&r.reg.get("arch.wall").unwrap().label_key());
+        assert!(find(&p, &wall).is_some(), "{lang:?}: the band lost its buttons");
+        // the pin button names what it does
+        let fold = r.cat.t("ribbon.collapse");
+        assert!(find(&p, &fold).is_some(), "{lang:?}: no button named {fold:?}");
+    }
+}
+
+/// While the band is folded, every tool of the one-line strip runs on a click, on every tab.
+#[test]
+fn ribbon_folded_strip_tools_run() {
+    let mut r = RibbonRig::new(Lang::De, 1440.0, "arch");
+    let mut missed = vec![];
+    for tab in r.reg.tabs() {
+        r.rb.tab = tab.clone();
+        r.rb.collapsed = true;
+        let p = r.settle(3);
+        for id in r.rb.pinned(&r.reg) {
+            let label = r.cat.t(&r.reg.get(&id).unwrap().label_key());
+            let Some(c) = find(&p, &label).filter(|c| c.rect.top() < ddc_ui::theme::ribbon::TAB_H) else {
+                continue;
+            };
+            r.ran.clear();
+            r.click(c.rect.center());
+            r.pass(vec![egui::Event::Key {
+                key: egui::Key::Escape,
+                physical_key: Some(egui::Key::Escape),
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            }]);
+            if r.ran.is_empty() {
+                missed.push(format!("{tab}: {id}"));
+            }
+        }
+    }
+    assert!(missed.is_empty(), "strip tools that did nothing: {missed:?}");
+}
+
+/// Every drop-down of a folded group shows its rows uncovered: no tooltip or title sits over
+/// the first row while the pointer rests on the group button; rows carry the typed code; no
+/// two rows of one menu read the same.
+#[test]
+fn ribbon_group_menus_read_whole() {
+    let mut bad = vec![];
+    let mut seen = 0;
+    for lang in [Lang::De, Lang::En] {
+        for w in [1280.0_f32, 1440.0] {
+            let tabs = ddc_ui::Registry::builtin().tabs();
+            for tab in tabs {
+                let mut r = RibbonRig::new(lang, w, &tab);
+                let p = r.settle(3);
+                let titles: Vec<String> = p
+                    .controls
+                    .iter()
+                    .filter(|c| c.rect.top() >= ddc_ui::theme::ribbon::TAB_H && !c.clipped_out)
+                    .map(|c| c.label.clone())
+                    .filter(|l| r.reg.all().iter().any(|c| r.cat.t(&format!("rgroup.{}", ddc_ui::widgets::ribbon::group_name(c))) == *l))
+                    .collect();
+                for title in titles {
+                    let Some(head) = find(&p, &title).map(|c| c.rect) else { continue };
+                    let tag = format!("{lang:?} {tab} @{w}: {title}");
+                    r.click(head.center());
+                    // rest on the button past the tooltip delay
+                    let open = r.settle(45);
+                    let rows: Vec<&Control> = open.controls.iter().filter(|c| c.rect.top() >= head.bottom() - EPS).collect();
+                    if rows.is_empty() {
+                        r.click(head.center());
+                        continue;
+                    }
+                    seen += 1;
+                    for (i, c) in open.controls.iter().enumerate() {
+                        if rows.iter().any(|x| x.id == c.id) && open.covered.get(i).is_some_and(|v| *v) {
+                            bad.push(format!("{tag}: row {:?} covered", c.label));
+                        }
+                    }
+                    for (t, at) in &open.spans {
+                        if *t == title && rows.iter().any(|x| x.rect.intersects(*at)) {
+                            bad.push(format!("{tag}: title over a row"));
+                        }
+                    }
+                    // a tool with many kinds heads its kinds: its name shows twice, row and heading
+                    for c in r.reg.all().iter().filter(|c| c.variants.len() >= 3) {
+                        let l = r.cat.t(&c.label_key());
+                        let area = rows.iter().fold(egui::Rect::NOTHING, |a, x| a.union(x.rect));
+                        if rows.iter().any(|x| x.label == l || x.label.starts_with(&format!("{l} (")))
+                            && open.spans.iter().filter(|(t, at)| *t == l && area.intersects(*at)).count() < 2
+                        {
+                            bad.push(format!("{tag}: no heading over the kinds of {l:?}"));
+                        }
+                    }
+                    let mut names: Vec<String> = vec![];
+                    for x in &rows {
+                        let l = x.label.split(" (").next().unwrap_or("").split(" - ").next().unwrap_or("").to_string();
+                        if names.contains(&l) {
+                            bad.push(format!("{tag}: two rows read {l:?}"));
+                        }
+                        names.push(l.clone());
+                        let cmd = r.reg.all().iter().find(|c| r.cat.t(&c.label_key()) == l);
+                        if cmd.is_some_and(|c| c.mnemonic.is_some() || !c.shortcuts.is_empty()) && !x.label.contains(" (") {
+                            bad.push(format!("{tag}: row {l:?} without its code"));
+                        }
+                    }
+                    r.pass(vec![egui::Event::Key {
+                        key: egui::Key::Escape,
+                        physical_key: Some(egui::Key::Escape),
+                        pressed: true,
+                        repeat: false,
+                        modifiers: egui::Modifiers::NONE,
+                    }]);
+                    r.settle(2);
+                }
+            }
+        }
+    }
+    assert!(seen >= 4, "only {seen} group menus opened");
+    bad.dedup();
+    assert!(bad.is_empty(), "{} problems: {bad:#?}", bad.len());
+}
+
+/// A click on the caption of a large split button runs its tool; only the arrow opens the
+/// variants.
+#[test]
+fn ribbon_split_caption_runs_the_tool() {
+    let mut bad = vec![];
+    let reg = ddc_ui::Registry::builtin();
+    for (tab, id) in [("annotate", "ann.dim"), ("arch", "arch.wall"), ("arch", "arch.roof")] {
+        let mut r = RibbonRig::new(Lang::De, 1920.0, tab);
+        let p = r.settle(2);
+        let full = r.cat.t(&reg.get(id).unwrap().label_key());
+        let Some(main) = p.controls.iter().find(|c| c.label == full || c.label.starts_with(&format!("{full} ("))) else {
+            bad.push(format!("{id}: no button {full:?}"));
+            continue;
+        };
+        let caret = p.controls.iter().find(|c| c.label.starts_with(&format!("{full} - "))).map(|c| c.rect);
+        let whole = caret.map_or(main.rect, |c| main.rect.union(c));
+        // the first caption line
+        let at = egui::pos2(whole.center().x, whole.top() + ddc_ui::theme::ribbon::LABEL_TOP + ddc_ui::theme::ribbon::LINE_H / 2.0);
+        r.ran.clear();
+        r.click(at);
+        if r.ran.first().map(|s| reg.resolve(s)) != Some(reg.resolve(id)) {
+            bad.push(format!("{id}: a click on the caption ran {:?}", r.ran));
+        }
+    }
+    assert!(bad.is_empty(), "{bad:?}");
+}
+
+/// The Data tab is drawn like the others: its tools carry captions in the open band.
+#[test]
+fn ribbon_data_tab_has_captions() {
+    for lang in [Lang::En, Lang::De] {
+        for w in [1280.0_f32, 1366.0, 1920.0] {
+            let mut r = RibbonRig::new(lang, w, "arch");
+            let p = r.settle(2);
+            let name = r.tab_name("data");
+            let tab = find(&p, &name).unwrap_or_else(|| panic!("no tab {name:?}")).rect.center();
+            r.click(tab);
+            let p = r.settle(3);
+            assert!(!r.rb.collapsed, "{lang:?} @{w}: the band folded");
+            let table = r.cat.t(&r.reg.get("data.table").unwrap().label_key());
+            let shown = p.spans.iter().any(|(t, at)| at.top() >= ddc_ui::theme::ribbon::TAB_H && (*t == table || table.starts_with(t.as_str()) && !t.is_empty()));
+            assert!(shown, "{lang:?} @{w}: no caption {table:?} in the Data band: {:?}", p.spans.iter().map(|s| &s.0).collect::<Vec<_>>());
         }
     }
 }
