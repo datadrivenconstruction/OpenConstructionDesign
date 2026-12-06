@@ -500,6 +500,60 @@ fn wall_types_with_their_layers_and_the_areas_survive_export_and_import() {
     }
 }
 
+/// The house the 1.7 release wrote: types, walls per level and rooms after export and import.
+#[test]
+fn the_release_house_keeps_wall_types_wall_volumes_and_room_areas() {
+    let src_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../model/tests/data/golden/house_1.7.0.ddc.z");
+    let packed = std::fs::read(&src_path).unwrap();
+    let bytes = miniz_oxide::inflate::decompress_to_vec_zlib(&packed).expect("zlib");
+    let p = std::env::temp_dir().join(format!("ddc_rt_house_{}.ddc", std::process::id()));
+    std::fs::write(&p, bytes).unwrap();
+    let src = Model::open(p.to_str().unwrap()).unwrap();
+    let want = types_and_areas(&src);
+    let vol = |m: &Model| -> Vec<String> {
+        let mut st = m
+            .sql()
+            .prepare(
+                "SELECT l.name, count(DISTINCT w.id), round(sum(q.volume), 1)
+                 FROM wall w JOIN level l ON l.id=w.level LEFT JOIN wall_qty q ON q.wall=w.id
+                 GROUP BY l.name ORDER BY l.name",
+            )
+            .unwrap();
+        st.query_map([], |r| {
+            Ok(format!(
+                "{}: {} walls, {:?} m3",
+                r.get::<_, String>(0)?,
+                r.get::<_, i64>(1)?,
+                r.get::<_, Option<f64>>(2)?
+            ))
+        })
+        .unwrap()
+        .map(Result::unwrap)
+        .collect()
+    };
+    let mut bad = vec![];
+    for schema in [IfcSchema::Ifc4, IfcSchema::Ifc2x3] {
+        let (t, _) = export_ifc_with(&src, &opts(schema)).unwrap();
+        let mut back = Model::open(":memory:").unwrap();
+        import_ifc(&mut back, t.as_bytes()).unwrap();
+        let got = types_and_areas(&back);
+        if got.0 != want.0 {
+            bad.push(format!("{schema:?} wall types: {:?} vs {:?}", want.0, got.0));
+        }
+        if got.2 != want.2 {
+            bad.push(format!("{schema:?} room areas: {:?} vs {:?}", want.2, got.2));
+        }
+        if vol(&back) != vol(&src) {
+            bad.push(format!("{schema:?} walls per level: {:?} vs {:?}", vol(&src), vol(&back)));
+        }
+    }
+    drop(src);
+    let _ = std::fs::remove_file(&p);
+    assert!(bad.is_empty(), "{}", bad.join("
+"));
+}
+
 #[test]
 fn the_section_round_trips() {
     round_trip(&section(), IfcSchema::Ifc4);
