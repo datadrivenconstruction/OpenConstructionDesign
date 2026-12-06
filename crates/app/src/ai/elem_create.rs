@@ -412,7 +412,8 @@ fn place(m: &mut Model, table: &str, o: &J) -> Result<i64, Error> {
                     RailingHost::Path(pts)
                 }
             };
-            m.add_railing(&RailingSpec::new(level, host))
+            let s = m.country_railing(level, host);
+            m.add_railing(&s)
         }
         "ramp" => {
             // a ramp without top_level climbs to the next level up
