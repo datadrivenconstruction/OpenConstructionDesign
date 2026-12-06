@@ -14,7 +14,7 @@ use web_time::{SystemTime, UNIX_EPOCH};
 use super::ifc2x3;
 use crate::ifc::reader::{refs_of, StepFile, Value};
 use crate::ifc::schema_graph;
-use crate::ifc::step::{compress_guid, hash128, header, list, r, real, text, TRAILER};
+use crate::ifc::step::{compress_guid, hash128, header, header_by, list, r, real, text, TRAILER};
 
 pub use crate::ifc::schema_spec::IfcSchema;
 
@@ -31,6 +31,9 @@ pub struct IfcOptions {
     pub tessellate: bool,
     /// Mass forms as IfcBuildingElementProxy with the form kind as ObjectType.
     pub mass_forms: bool,
+    /// FILE_NAME author and organization; `export_ifc_with` fills them from the project information.
+    pub author: String,
+    pub organization: String,
 }
 
 /// Lines appended after the existing entities.
@@ -796,7 +799,7 @@ pub(super) fn apply(
     enrich(&f, &mut e, owner, salt);
     let data = e.patch(data);
     let stamp = opts.timestamp.clone().unwrap_or_else(now_iso);
-    let mut out = header(file_name, opts.schema, &stamp);
+    let mut out = header_by(file_name, opts.schema, &stamp, &opts.author, &opts.organization);
     out.reserve(text_in.len() + e.lines.len() * 120);
     let mut notes = vec![];
     match owner {
