@@ -176,7 +176,7 @@ fn new_layers_give_the_wall_its_own_type_and_never_change_the_other_walls() {
     refused(&mut m, w, "layers", r#"[["Brick",0]]"#, "more than 0");
     refused(&mut m, w, "layers", r#"[["Brick"]]"#, "layer 1");
     m.undo().unwrap();
-    assert_eq!(get(&m, w, "layers"), two);
+    assert_eq!(get(&m, w, "layers"), r#"[["Brick",0.25],["insulation",0.1]]"#);
     m.undo().unwrap();
     assert_eq!((get(&m, w, "layers"), wtype(&m, w)), (r#"[["Brick",0.25]]"#.to_string(), wt));
 }
