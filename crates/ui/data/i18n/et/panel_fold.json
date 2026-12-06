@@ -1,0 +1,8 @@
+{
+ "panel_fold.collapse": "Ahenda {name}",
+ "panel_fold.expand": "Laienda {name}",
+ "panel_fold.name.table": "Andmetabel",
+ "cmd.ui.panel.fold.ai_chat": "Paneel: ahenda/laienda Tehisintellekti assistent",
+ "cmd.ui.panel.fold.table": "Paneel: ahenda/laienda Andmetabel",
+ "cmd.ui.panel.fold.help": "Paneel: ahenda/laienda Käsud ja klahvid"
+}

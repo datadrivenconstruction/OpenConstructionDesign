@@ -1,0 +1,8 @@
+{
+ "panel_fold.collapse": "Ciutkan {name}",
+ "panel_fold.expand": "Bentangkan {name}",
+ "panel_fold.name.table": "Tabel data",
+ "cmd.ui.panel.fold.ai_chat": "Panel: ciutkan/bentangkan Asisten AI",
+ "cmd.ui.panel.fold.table": "Panel: ciutkan/bentangkan Tabel data",
+ "cmd.ui.panel.fold.help": "Panel: ciutkan/bentangkan Perintah dan tombol"
+}

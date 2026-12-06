@@ -1,0 +1,8 @@
+{
+ "panel_fold.collapse": "{name}ni yig‘ish",
+ "panel_fold.expand": "{name}ni yoyish",
+ "panel_fold.name.table": "Maʼlumotlar jadvali",
+ "cmd.ui.panel.fold.ai_chat": "Panel: AI yordamchisini yig‘ish/yoyish",
+ "cmd.ui.panel.fold.table": "Panel: Maʼlumotlar jadvalini yig‘ish/yoyish",
+ "cmd.ui.panel.fold.help": "Panel: Buyruqlar va tugmalarni yig‘ish/yoyish"
+}

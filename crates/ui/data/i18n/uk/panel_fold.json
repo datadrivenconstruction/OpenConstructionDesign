@@ -1,0 +1,8 @@
+{
+ "panel_fold.collapse": "Згорнути {name}",
+ "panel_fold.expand": "Розгорнути {name}",
+ "panel_fold.name.table": "Таблиця даних",
+ "cmd.ui.panel.fold.ai_chat": "Панель: згорнути/розгорнути Асистент ШІ",
+ "cmd.ui.panel.fold.table": "Панель: згорнути/розгорнути Таблиця даних",
+ "cmd.ui.panel.fold.help": "Панель: згорнути/розгорнути Команди і клавіші"
+}

@@ -293,16 +293,17 @@ impl EditorApp {
             )
             .show(ctx, |ui| {
                 super::pane_focus::anchor(ui, super::pane_focus::Pane::Browser);
+                let hit = super::panel_fold::head_hit(ui, "browser", super::dock_ui::PANEL_HEAD_H);
                 super::dock_ui::head(ui, |ui| {
                     ui.add_space(4.0);
                     ui.label(
                         th.rich(Role::PanelHeader, &s.cat.t("browser.title")),
                     );
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        let tip = s.cat.t("dock.fold");
-                        fold = fold::fold_button(ui, th, true, &tip, &fold_keys).clicked();
+                        fold = super::panel_fold::chevron(ui, th, &s.cat, &fold_keys, "browser", None);
                     });
                 });
+                fold |= hit.double_clicked();
                 browser::search(ui, &s.cat);
                 ui.add_space(6.0);
                 egui::ScrollArea::vertical()
@@ -749,18 +750,19 @@ impl EditorApp {
         let mut export = false;
         let mut fold = false;
         let mut erp = false;
+        let hit = super::panel_fold::head_hit(ui, "props", super::dock_ui::PANEL_HEAD_H);
         super::dock_ui::head(ui, |ui| {
             ui.label(
                 th.rich(Role::PanelHeader, &c.t("props.title")),
             );
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let tip = c.t("dock.fold");
-                fold = fold::fold_button(ui, th, false, &tip, &fold_keys).clicked();
+                fold = super::panel_fold::chevron(ui, th, c, &fold_keys, "props", None);
                 let (label, tip) = (c.t("erp_panel.tab"), c.t("erp_panel.tab_tip"));
                 let b = ddc_ui::widgets::Button::quiet(&label).small().tooltip(&tip, &erp_keys);
                 erp = b.show(ui, th).clicked();
             });
         });
+        fold |= hit.double_clicked();
         if fold {
             self.fold_props();
             return;
@@ -1180,29 +1182,62 @@ impl EditorApp {
         ctx: &egui::Context,
         t: &Tokens,
         on: bool,
+        strips: bool,
         fire: &mut Vec<String>,
     ) {
         let Some(h) = self.bar_height(ctx, "ddc.context.fold", on, OPTIONS_H) else {
+            if strips && panel_fold::strip(ctx, self, "options") {
+                panel_fold::toggle(self, "options");
+            }
             return;
         };
+        let keys = self.fold_keys(fold::CMD_OPTIONS);
+        let mut folded = false;
         egui::TopBottomPanel::top("ddc.context")
             .frame(Self::bar(self.sh.theme.c("bg.panel"), 10))
             .exact_height(h)
             .show(ctx, |ui| {
-                ui.horizontal_centered(|ui| self.tool_bar(ui, t, fire))
+                let (body, end) = panel_fold::split_end(ui.max_rect());
+                ui.scope_builder(egui::UiBuilder::new().max_rect(body), |ui| {
+                    ui.horizontal_centered(|ui| self.tool_bar(ui, t, fire))
+                });
+                folded = ui
+                    .scope_builder(egui::UiBuilder::new().max_rect(end), |ui| {
+                        panel_fold::chevron(ui, &self.sh.theme, &self.sh.cat, &keys, "options", None)
+                    })
+                    .inner;
             });
+        if folded {
+            panel_fold::toggle(self, "options");
+        }
     }
 
-    pub(super) fn panel_status(&mut self, ctx: &egui::Context, on: bool) {
+    pub(super) fn panel_status(&mut self, ctx: &egui::Context, on: bool, strips: bool) {
         let full = super::status_bar::BAR_H;
         let Some(h) = self.bar_height(ctx, "ddc.status.fold", on, full) else {
+            if strips && panel_fold::strip(ctx, self, "status") {
+                panel_fold::toggle(self, "status");
+            }
             return;
         };
+        let keys = self.fold_keys(fold::CMD_STATUS);
+        let mut folded = false;
         egui::TopBottomPanel::bottom("ddc.status")
             .frame(Self::bar(self.sh.theme.c("bg.app"), 0))
             .show_separator_line(false)
             .exact_height(h)
-            .show(ctx, |ui| self.status_line(ui));
+            .show(ctx, |ui| {
+                let (body, end) = panel_fold::split_end(ui.max_rect());
+                ui.scope_builder(egui::UiBuilder::new().max_rect(body), |ui| self.status_line(ui));
+                folded = ui
+                    .scope_builder(egui::UiBuilder::new().max_rect(end), |ui| {
+                        panel_fold::chevron(ui, &self.sh.theme, &self.sh.cat, &keys, "status", None)
+                    })
+                    .inner;
+            });
+        if folded {
+            panel_fold::toggle(self, "status");
+        }
     }
 
     /// Height of a bar folding or unfolding to `on`; `None` once it is folded.
@@ -1296,6 +1331,12 @@ impl EditorApp {
 
     /// Interface 5 schedule: category tabs, sorting, filters, editing, totals, export.
     pub(super) fn panel_table(&mut self, ctx: &egui::Context, height: f32) {
+        if panel_fold::collapsed(&self.prefs, "table") {
+            if panel_fold::strip(ctx, self, "table") {
+                panel_fold::toggle(self, "table");
+            }
+            return;
+        }
         self.table.lang = self.sh.cat.lang;
         self.table.sync(&self.ed);
         self.table_view_head();
@@ -1347,6 +1388,9 @@ impl EditorApp {
                 Action::SaveView => self.save_table_view(),
                 Action::UpdateView(k) => self.update_table_view(&k),
                 Action::Close => self.close_table(),
+                Action::Fold => {
+                    panel_fold::toggle(self, "table");
+                }
                 Action::Edit(r, c, text) => {
                     if let Some(tb) = self.table.table.take() {
                         crate::schedule::apply_edit(&mut self.ed, &tb, r, c, &text);

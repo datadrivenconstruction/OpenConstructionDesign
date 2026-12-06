@@ -401,6 +401,9 @@ ui.layout.settings	dialog	-	opens settings window
 ui.pane.next	nav	-	focus next pane
 ui.pane.prev	nav	-	focus previous pane
 ui.panel.browser	dialog	-	toggle browser panel
+ui.panel.fold.ai_chat	session	-	collapse or expand the assistant panel
+ui.panel.fold.help	session	-	collapse or expand the help panel
+ui.panel.fold.table	session	-	collapse or expand the schedule table
 ui.panel.props	dialog	-	toggle properties panel
 ui.panels.reset	session	-	reset panel layout
 ui.scale_down	session	-	UI scale down

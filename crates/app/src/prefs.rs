@@ -78,6 +78,8 @@ pub struct Prefs {
     pub ribbon_collapsed: bool,
     /// Hidden ribbon, options and status bars, the AI tab's folded side.
     pub fold: crate::shell::fold::FoldPrefs,
+    /// Panels the person collapsed that have no setting of their own (`shell::panel_fold`).
+    pub panels_collapsed: Vec<String>,
     /// "auto" (follow the system) or a locale code.
     pub lang: String,
     /// UI scale, one of the theme steps.
@@ -213,6 +215,7 @@ impl Default for Prefs {
             table_height: 0.0,
             ribbon_collapsed: false,
             fold: Default::default(),
+            panels_collapsed: Vec::new(),
             lang: "auto".into(),
             ui_scale: 1.0,
             density: "auto".into(),
@@ -310,6 +313,7 @@ impl Prefs {
                 "panel.props_open" => p.props_open = v != "0",
                 "panel.table_height" => p.table_height = v.parse().unwrap_or(p.table_height),
                 "ribbon_collapsed" => p.ribbon_collapsed = v == "1",
+                "panel.collapsed" => p.panels_collapsed = crate::shell::panel_fold::parse_list(v),
                 k if p.fold.read(k, v) => {}
                 "lang" if v == "auto" || Lang::ALL.iter().any(|l| l.code() == v) => {
                     p.lang = v.into()
@@ -469,6 +473,8 @@ impl Prefs {
 ", self.ai_reach) })
           + &self.ai_limits.iter().map(|(k, v)| format!("ai.limit.{k}={v}\n")).collect::<String>()
           + &self.fold.text()
+          + &(if self.panels_collapsed.is_empty() { String::new() } else { format!("panel.collapsed={}
+", self.panels_collapsed.join(",")) })
           + &format!(
             "look={}
 look.accent={}
@@ -603,6 +609,7 @@ fn prefs_round_trip_and_clamp() {
             status_bar: false,
             ai: crate::shell::fold::AiFold::Preview,
         },
+        panels_collapsed: vec!["help".into(), "table".into()],
         lang: "en".into(),
         ui_scale: 1.25,
         density: "comfortable".into(),

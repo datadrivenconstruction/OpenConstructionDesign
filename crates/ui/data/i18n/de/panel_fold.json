@@ -1,0 +1,8 @@
+{
+ "panel_fold.collapse": "{name} einklappen",
+ "panel_fold.expand": "{name} ausklappen",
+ "panel_fold.name.table": "Datentabelle",
+ "cmd.ui.panel.fold.ai_chat": "Paneel: KI-Assistent ein-/ausklappen",
+ "cmd.ui.panel.fold.table": "Paneel: Datentabelle ein-/ausklappen",
+ "cmd.ui.panel.fold.help": "Paneel: Befehle und Tasten ein-/ausklappen"
+}

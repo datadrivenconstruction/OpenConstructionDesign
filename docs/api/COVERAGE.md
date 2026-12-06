@@ -3,7 +3,7 @@
 Generated from `crates/ai/data/ui_coverage.tsv` by `crates/ai/tests/ui_coverage.rs`;
 edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 
-580 commands: 133 with an API tool, 318 UI-only, 129 model edits without an API form yet.
+583 commands: 133 with an API tool, 321 UI-only, 129 model edits without an API form yet.
 
 | Kind | Meaning | Commands |
 |---|---|---|
@@ -13,7 +13,7 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | dialog | UI-only: opens a window; its edits are their own commands | 85 |
 | select | UI-only: changes the selection, which the API names by reference instead | 14 |
 | file | UI-only: opens, saves or exchanges files on the person's disk | 25 |
-| session | UI-only: drives the editor session: tool state, undo, chat, panels | 46 |
+| session | UI-only: drives the editor session: tool state, undo, chat, panels | 49 |
 | clipboard | UI-only: the system clipboard, which the API replaces with copy_elements | 3 |
 | gap | edits the model, no API form yet | 129 |
 
@@ -503,6 +503,9 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `ui.pane.next` | nav |  | focus next pane |
 | `ui.pane.prev` | nav |  | focus previous pane |
 | `ui.panel.browser` | dialog |  | toggle browser panel |
+| `ui.panel.fold.ai_chat` | session |  | collapse or expand the assistant panel |
+| `ui.panel.fold.help` | session |  | collapse or expand the help panel |
+| `ui.panel.fold.table` | session |  | collapse or expand the schedule table |
 | `ui.panel.props` | dialog |  | toggle properties panel |
 | `ui.panels.reset` | session |  | reset panel layout |
 | `ui.ribbon.full` | view |  | switches the ribbon style |

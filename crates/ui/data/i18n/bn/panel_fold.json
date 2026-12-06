@@ -1,0 +1,8 @@
+{
+ "panel_fold.collapse": "{name} সংকুচিত করুন",
+ "panel_fold.expand": "{name} প্রসারিত করুন",
+ "panel_fold.name.table": "ডেটা টেবিল",
+ "cmd.ui.panel.fold.ai_chat": "প্যানেল: AI সহকারী সংকুচিত/প্রসারিত করুন",
+ "cmd.ui.panel.fold.table": "প্যানেল: ডেটা টেবিল সংকুচিত/প্রসারিত করুন",
+ "cmd.ui.panel.fold.help": "প্যানেল: কমান্ড ও কী সংকুচিত/প্রসারিত করুন"
+}

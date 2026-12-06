@@ -1,0 +1,8 @@
+{
+ "panel_fold.collapse": "ย่อ{name}",
+ "panel_fold.expand": "ขยาย{name}",
+ "panel_fold.name.table": "ตารางข้อมูล",
+ "cmd.ui.panel.fold.ai_chat": "แผง: ย่อ/ขยายผู้ช่วย AI",
+ "cmd.ui.panel.fold.table": "แผง: ย่อ/ขยายตารางข้อมูล",
+ "cmd.ui.panel.fold.help": "แผง: ย่อ/ขยายคำสั่งและปุ่มลัด"
+}
