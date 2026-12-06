@@ -9,6 +9,9 @@ use ddc_model::checks::norm_kinds::{run_pack, PackCtx, PlanFacts};
 use ddc_model::checks::norm_pack::PackSet;
 use ddc_model::checks::{run_with_build, CheckScope};
 use ddc_model::Model;
+use std::collections::HashSet;
+
+type ElKey = (String, i64);
 use ddc_ui::{Catalog, Lang};
 
 /// Most design notes one reply lists.
@@ -43,16 +46,24 @@ pub fn typology(m: &Model, set: &PackSet, pack_id: &str) -> Option<String> {
     }
 }
 
-/// Clashes and norm findings of the whole model, hard ones first, at most [`DESIGN_MOST`].
-pub fn notes(m: &Model) -> Vec<String> {
+/// Clashes and norm findings that name one of `made` (table, id), hard ones first, at most
+/// [`DESIGN_MOST`]: what the call just built, not the rest of the project.
+pub fn notes(m: &Model, made: &HashSet<ElKey>) -> Vec<String> {
+    let mine = |els: &[ElKey]| els.iter().any(|e| made.contains(e));
     let _s = ddc_model::perf::span("ai.design_check");
     let cat = Catalog::new(Lang::En);
     let clashes =
         run_with_build(m, Some(&["clashes"][..]), &CheckScope::All, 50).unwrap_or_default();
-    let mut out: Vec<(bool, String)> = super::critic_hook::task_lines(&clashes, &cat)
-        .into_iter()
-        .map(|l| (true, format!("design {}", l.trim_start_matches("- "))))
-        .collect();
+    let mut out: Vec<(bool, String)> = super::critic_hook::task_lines(
+        &clashes
+            .into_iter()
+            .filter(|f| mine(&f.elements))
+            .collect::<Vec<_>>(),
+        &cat,
+    )
+    .into_iter()
+    .map(|l| (true, format!("design {}", l.trim_start_matches("- "))))
+    .collect();
     let set = PackSet::embedded();
     if let Some((pack, ctx)) = m.effective_norm_pack(&set, "en", None).ok().and_then(|id| {
         let pack = set.resolve(&id).ok()?;
@@ -72,7 +83,10 @@ pub fn notes(m: &Model) -> Vec<String> {
         let found = run_pack(m, &pack, &CheckScope::All, &ctx)
             .map(|r| r.findings)
             .unwrap_or_default();
-        for f in found.iter().filter(|f| !f.rule_id.starts_with("generic.")) {
+        for f in found
+            .iter()
+            .filter(|f| !f.rule_id.starts_with("generic.") && mine(&f.elements))
+        {
             let text = pack
                 .rule(&f.rule_id)
                 .map(|r| r.text("en").to_string())
