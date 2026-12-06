@@ -1,0 +1,5 @@
+{
+ "click.f.eaves": "Udhæng pr. kant",
+ "click.tip.eave": "Vandret udhæng for denne kant uden for væglinjen. Tomt felt bruger tagets udhæng ({roof}).",
+ "click.err.eave": "Et udhæng er fra 0 til {max}; lad feltet være tomt for tagets udhæng"
+}

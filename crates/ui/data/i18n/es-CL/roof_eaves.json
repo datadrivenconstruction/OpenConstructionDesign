@@ -1,0 +1,5 @@
+{
+ "click.f.eaves": "Alero por borde",
+ "click.tip.eave": "Alero horizontal de este borde más allá de la línea del muro. Vacío toma el alero de la cubierta ({roof}).",
+ "click.err.eave": "Un alero va de 0 a {max}; déjelo vacío para usar el alero de la cubierta"
+}

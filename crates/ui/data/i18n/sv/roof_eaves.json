@@ -1,0 +1,5 @@
+{
+ "click.f.eaves": "Takutsprång per kant",
+ "click.tip.eave": "Vågrätt takutsprång för denna kant utanför väglinjen. Tomt fält tar takets utsprång ({roof}).",
+ "click.err.eave": "Ett utsprång är från 0 till {max}; lämna tomt för takets utsprång"
+}

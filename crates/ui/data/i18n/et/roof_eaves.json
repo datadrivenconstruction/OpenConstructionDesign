@@ -1,0 +1,5 @@
+{
+ "click.f.eaves": "Räästas serva kohta",
+ "click.tip.eave": "Selle serva horisontaalne räästas üle seinajoone. Tühi väli võtab katuse räästa ({roof}).",
+ "click.err.eave": "Räästas on 0 kuni {max}; katuse räästa jaoks jätke tühjaks"
+}

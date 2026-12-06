@@ -1,0 +1,5 @@
+{
+ "click.f.eaves": "Overhang bawat gilid",
+ "click.tip.eave": "Pahalang na overhang ng gilid na ito lampas sa linya ng pader. Kapag walang laman, ginagamit ang overhang ng bubong ({roof}).",
+ "click.err.eave": "Ang overhang ay mula 0 hanggang {max}; iwanang walang laman para sa overhang ng bubong"
+}

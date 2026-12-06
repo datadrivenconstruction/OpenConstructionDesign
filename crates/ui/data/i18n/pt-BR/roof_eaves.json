@@ -1,0 +1,5 @@
+{
+ "click.f.eaves": "Beiral por aresta",
+ "click.tip.eave": "Beiral horizontal desta aresta além da linha da parede. Vazio usa o beiral do telhado ({roof}).",
+ "click.err.eave": "Um beiral vai de 0 a {max}; deixe vazio para o beiral do telhado"
+}
