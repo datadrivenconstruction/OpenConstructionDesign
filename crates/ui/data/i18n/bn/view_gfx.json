@@ -167,5 +167,22 @@
  "view_gfx.mat.surface_reset": "পৃষ্ঠকে শ্রেণির মানে রিসেট করুন",
  "view_gfx.unit.density": "kg/m³",
  "view_gfx.unit.conductivity": "W/(m·K)",
- "view_gfx.unit.specific_heat": "J/(kg·K)"
+ "view_gfx.unit.specific_heat": "J/(kg·K)",
+ "view_props.title": "ভিউ: {name}",
+ "view_props.scale": "স্কেল",
+ "view_props.scale_tip": "ভিউয়ের ড্রয়িং স্কেল: টেক্সট, ট্যাগ ও লাইনের পুরুত্বের আকার ঠিক করে; শিট ভিউকে এই স্কেলে বসায়",
+ "view_props.zoom": "জুম",
+ "view_props.detail": "ডিটেইল স্তর",
+ "view_props.crop": "ক্রপ",
+ "view_props.crop_none": "কিছু নয়",
+ "view_props.crop_plan_tip": "শিটে প্ল্যান তার ভিউপোর্ট দিয়ে ক্রপ হয়",
+ "view_props.far_clip": "দূরবর্তী ক্লিপ",
+ "view_props.far_clip_tip": "ভিউয়ের গভীরতার ওপারের জিনিস লুকান",
+ "view_props.far_depth": "ভিউয়ের গভীরতা",
+ "view_props.section_box_tip": "একটি বাক্স দিয়ে 3D ভিউ ক্রপ করুন; আকার বদলাতে এর হ্যান্ডেল টানুন",
+ "view_props.template": "ভিউ টেমপ্লেট",
+ "view_props.template_none": "কিছু নয়",
+ "view_props.template_tip": "টেমপ্লেট কিছু বৈশিষ্ট্য নিয়ন্ত্রণ করে: সেগুলো “(টেমপ্লেট)” হিসেবে দেখায় এবং টেমপ্লেটে বদলায়",
+ "view_props.by_template": "{value} (টেমপ্লেট)",
+ "view_props.refused": "ভিউয়ের বৈশিষ্ট্য বদলায়নি: {why}"
 }

@@ -60,5 +60,6 @@
  "edit_panels.wt.arc_pts": "määra algus ja lõpp, seejärel raadius",
  "edit_panels.wt.first_pt": "määra kõigepealt alguspunkt",
  "edit_panels.dim.min_refs": "määra vähemalt kaks viidet",
- "edit_panels.dim.fail": "mõõdet ei loodud: {e}"
+ "edit_panels.dim.fail": "mõõdet ei loodud: {e}",
+ "edit_panels.sec.added_grips": "„{name}“ lisatud: lohista noolt külje pööramiseks ja katkendjoont sügavuse määramiseks"
 }

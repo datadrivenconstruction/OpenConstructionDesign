@@ -1,3 +1,5 @@
 {
- "plan.hud.fit": "适合"
+ "plan.hud.fit": "适合",
+ "plan.hud.scale_zoom": "比例 1:{scale} · 缩放 {zoom}%",
+ "plan.hud.scale_tip": "单击：视图属性（比例、范围、详细程度）"
 }

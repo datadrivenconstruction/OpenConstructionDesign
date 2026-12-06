@@ -1,3 +1,5 @@
 {
- "plan.hud.fit": "Sobita"
+ "plan.hud.fit": "Sobita",
+ "plan.hud.scale_zoom": "Mõõtkava 1:{scale} · Suum {zoom}%",
+ "plan.hud.scale_tip": "Klõps: vaate atribuudid (mõõtkava, ulatus, detailsus)"
 }

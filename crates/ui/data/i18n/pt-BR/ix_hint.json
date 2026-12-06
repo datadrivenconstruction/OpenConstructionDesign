@@ -14,5 +14,8 @@
  "ix.hint.pick_point": "escolher o ponto",
  "ix.val.snap": "Snap",
  "ix.snap.grid": "grade",
- "ix.snap.gridaxis": "eixo da grade"
+ "ix.snap.gridaxis": "eixo da grade",
+ "ix.hint.sec_start": "Início da linha de corte",
+ "ix.hint.sec_end": "Fim da linha: adiciona o corte",
+ "ix.hint.sec_flip": "Inverter o lado da vista"
 }

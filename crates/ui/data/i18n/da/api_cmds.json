@@ -80,5 +80,6 @@
  "api.cmd.route_mep": "Planlæg et rutet net fra en kilde til mål",
  "api.cmd.supply_fixtures": "Planlæg vand og spildevand til alle sanitetsinstallationer",
  "api.cmd.power_devices": "Planlæg kredse, der forsyner enheder fra en tavle",
- "api.cmd.panel_schedule": "Kredse i en fordelingstavle"
+ "api.cmd.panel_schedule": "Kredse i en fordelingstavle",
+ "api.cmd.set_3d_view": "Zoom 3D-visningen til tilpasning eller slå dens snitboks til eller fra"
 }

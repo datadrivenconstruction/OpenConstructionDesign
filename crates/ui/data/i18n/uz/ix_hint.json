@@ -56,5 +56,8 @@
  "ix.snap.param": "parametr",
  "ix.snap.free": "erkin",
  "ix.help.title": "Hozirgi tugmalar: {tool}",
- "ix.now": "Hozir"
+ "ix.now": "Hozir",
+ "ix.hint.sec_start": "Kesim chizig'ining boshi",
+ "ix.hint.sec_end": "Chiziq oxiri: kesimni qo'shadi",
+ "ix.hint.sec_flip": "Ko'rinish tomonini ag'darish"
 }

@@ -56,5 +56,8 @@
  "ix.snap.param": "parametru",
  "ix.snap.free": "liber",
  "ix.help.title": "Taste acum: {tool}",
- "ix.now": "Acum"
+ "ix.now": "Acum",
+ "ix.hint.sec_start": "Începutul liniei de secțiune",
+ "ix.hint.sec_end": "Sfârșitul liniei: adaugă secțiunea",
+ "ix.hint.sec_flip": "Întoarce partea vederii"
 }

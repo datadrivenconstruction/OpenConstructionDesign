@@ -80,5 +80,6 @@
  "api.cmd.route_mep": "Zaplanuj trasowaną sieć od źródła do odbiorników",
  "api.cmd.supply_fixtures": "Zaplanuj wodę i ścieki do każdej armatury sanitarnej",
  "api.cmd.power_devices": "Zaplanuj obwody zasilające urządzenia z rozdzielnicy",
- "api.cmd.panel_schedule": "Obwody rozdzielnicy"
+ "api.cmd.panel_schedule": "Obwody rozdzielnicy",
+ "api.cmd.set_3d_view": "Dopasuj zoom widoku 3D lub włącz albo wyłącz jego pole przekroju"
 }

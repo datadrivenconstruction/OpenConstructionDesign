@@ -167,5 +167,22 @@
  "view_gfx.mat.surface_reset": "Đặt lại bề mặt về giá trị của lớp",
  "view_gfx.unit.density": "kg/m³",
  "view_gfx.unit.conductivity": "W/(m·K)",
- "view_gfx.unit.specific_heat": "J/(kg·K)"
+ "view_gfx.unit.specific_heat": "J/(kg·K)",
+ "view_props.title": "Góc nhìn: {name}",
+ "view_props.scale": "Tỷ lệ",
+ "view_props.scale_tip": "Tỷ lệ vẽ của góc nhìn: quyết định cỡ chữ, nhãn và độ dày nét; các tờ đặt góc nhìn theo tỷ lệ này",
+ "view_props.zoom": "Thu phóng",
+ "view_props.detail": "Mức chi tiết",
+ "view_props.crop": "Cắt xén",
+ "view_props.crop_none": "Không",
+ "view_props.crop_plan_tip": "Mặt bằng được cắt xén theo khung nhìn của nó trên tờ",
+ "view_props.far_clip": "Cắt xa",
+ "view_props.far_clip_tip": "Ẩn phần nằm ngoài độ sâu góc nhìn",
+ "view_props.far_depth": "Độ sâu góc nhìn",
+ "view_props.section_box_tip": "Cắt xén góc nhìn 3D bằng một hộp; kéo các tay nắm để đổi kích thước",
+ "view_props.template": "Mẫu góc nhìn",
+ "view_props.template_none": "Không",
+ "view_props.template_tip": "Mẫu điều khiển một số thuộc tính: chúng hiện là “(mẫu)” và được đổi trong mẫu",
+ "view_props.by_template": "{value} (mẫu)",
+ "view_props.refused": "Thuộc tính góc nhìn không đổi: {why}"
 }

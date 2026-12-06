@@ -56,5 +56,8 @@
  "ix.snap.param": "parametr",
  "ix.snap.free": "volně",
  "ix.help.title": "Klávesy nyní: {tool}",
- "ix.now": "Nyní"
+ "ix.now": "Nyní",
+ "ix.hint.sec_start": "Začátek čáry řezu",
+ "ix.hint.sec_end": "Konec čáry: přidá řez",
+ "ix.hint.sec_flip": "Otočit stranu pohledu"
 }

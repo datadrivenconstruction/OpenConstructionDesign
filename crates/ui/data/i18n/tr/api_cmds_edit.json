@@ -21,5 +21,7 @@
  "api.cmd.generate_block": "Ortak saha kurallarıyla parseller üzerinde bir bina adası planla",
  "api.cmd.measure_save": "Ölçümü bir görünüme kaydet",
  "api.cmd.edit_mass": "Bir kütleye geçmiş adımı ekle: it, taslak, kabuk, yuvarlat, pah kır, ofset veya böl",
- "api.cmd.mass_to_family": "Bir kütle zaman çizelgesinden bileşen ailesi oluştur"
+ "api.cmd.mass_to_family": "Bir kütle zaman çizelgesinden bileşen ailesi oluştur",
+ "api.cmd.set_view_props": "Bir görünümün ölçeğini, detay düzeyini, görünüm aralığını, uzak kırpmasını veya şablonunu değiştir",
+ "api.cmd.create_section": "Bir çizgi boyunca kesit görünümü oluştur"
 }

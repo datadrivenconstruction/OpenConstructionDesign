@@ -130,7 +130,7 @@
  "hint.curtain.first": "Ściana osłonowa: wskaż punkt początkowy · Tab przyciąganie · Esc anuluj",
  "hint.curtain.next": "Ściana osłonowa: wskaż punkt końcowy · Spacja odwróć · Esc zakończ",
  "hint.opening.place": "Otwór: najedź na ścianę i kliknij · wpisz odsunięcie · Spacja strona · F zawias · Esc anuluj",
- "hint.section.first": "Przekrój: wskaż początek i koniec linii · Spacja odwróć widok · Esc anuluj",
+ "hint.section.first": "Przekrój: wskaż początek linii · Esc anuluj",
  "status.grid": "Siatka {step} m",
  "status.input": "Wpis: {v}",
  "status.on": "wł.",
@@ -191,5 +191,6 @@
   "=0": "Brak ostrzeżeń",
   "one": "# ostrzeżenie",
   "other": "Ostrzeżenia: #"
- }
+ },
+ "hint.section.next": "Przekrój: wskaż koniec linii, widok patrzy na lewo od niej · Spacja odwróć widok · Esc odrzuć punkt"
 }

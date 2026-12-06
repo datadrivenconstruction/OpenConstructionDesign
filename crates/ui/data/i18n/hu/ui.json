@@ -130,7 +130,7 @@
  "hint.curtain.first": "Üvegfal: válassza ki a kezdőpontot · Tab fogás · Esc mégse",
  "hint.curtain.next": "Üvegfal: válassza ki a végpontot · Szóköz átfordítás · Esc befejezés",
  "hint.opening.place": "Nyílás: vigye a falra és kattintson · írjon be eltolást · Szóköz oldal · F zsanér · Esc mégse",
- "hint.section.first": "Metszet: válassza ki a vonal kezdő- és végpontját · Szóköz nézet átfordítása · Esc mégse",
+ "hint.section.first": "Metszet: válassza ki a vonal kezdőpontját · Esc mégse",
  "status.grid": "Rács {step} m",
  "status.input": "Bemenet: {v}",
  "status.on": "be",
@@ -191,5 +191,6 @@
   "=0": "Nincs figyelmeztetés",
   "one": "# figyelmeztetés",
   "other": "# figyelmeztetés"
- }
+ },
+ "hint.section.next": "Metszet: válassza ki a vonal végpontját, a nézet tőle balra néz · Szóköz nézet átfordítása · Esc pont elvetése"
 }

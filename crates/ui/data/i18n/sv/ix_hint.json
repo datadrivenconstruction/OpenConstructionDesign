@@ -56,5 +56,8 @@
  "ix.snap.param": "parameter",
  "ix.snap.free": "fri",
  "ix.help.title": "Tangenter nu: {tool}",
- "ix.now": "Nu"
+ "ix.now": "Nu",
+ "ix.hint.sec_start": "Start på sektionslinjen",
+ "ix.hint.sec_end": "Slut på linjen: lägger till sektionen",
+ "ix.hint.sec_flip": "Vänd vyns sida"
 }

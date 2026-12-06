@@ -60,5 +60,6 @@
  "edit_panels.wt.arc_pts": "先指定起点和终点，再指定半径",
  "edit_panels.wt.first_pt": "请先指定起点",
  "edit_panels.dim.min_refs": "至少指定两个引用",
- "edit_panels.dim.fail": "未创建标注：{e}"
+ "edit_panels.dim.fail": "未创建标注：{e}",
+ "edit_panels.sec.added_grips": "已添加“{name}”：拖动箭头可翻转方向，拖动虚线边可设置深度"
 }

@@ -38,5 +38,8 @@
  "ai_found.view.hidden": {
   "one": "# 要素を非表示",
   "other": "# 要素を非表示"
- }
+ },
+ "ai.tool.set_view_props": "ビューのプロパティを変更中",
+ "ai.tool.create_section": "断面を作成中",
+ "ai.tool.set_3d_view": "3Dビューを調整中"
 }
