@@ -484,6 +484,31 @@ impl MnemonicInput {
 
 #[cfg(test)]
 mod tests {
+    /// The contextual tab offers what the category can take: no family is made or edited from
+    /// a door, a window, a room or a note.
+    #[test]
+    fn contextual_ribbon_follows_the_category() {
+        let reg = super::Registry::builtin();
+        let ids = |k: &str| reg.contextual(k).into_iter().map(|c| c.id.as_str()).collect::<Vec<_>>();
+        let mut bad = vec![];
+        for k in ["opening", "room", "anno"] {
+            for id in ["mod.family_make", "mod.family_edit"] {
+                if ids(k).contains(&id) {
+                    bad.push(format!("{k}: {id}"));
+                }
+            }
+        }
+        for k in ["wall", "comp", "floor"] {
+            if !ids(k).contains(&"mod.family_make") {
+                bad.push(format!("{k}: no mod.family_make"));
+            }
+        }
+        if !ids("comp").contains(&"mod.family_edit") {
+            bad.push("comp: no mod.family_edit".into());
+        }
+        assert!(bad.is_empty(), "{bad:?}");
+    }
+
     /// On a Mac a shortcut fires on Cmd, so its name must not say Ctrl.
     #[test]
     fn shown_keys_name_the_key_that_fires() {

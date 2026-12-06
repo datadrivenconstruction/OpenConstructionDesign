@@ -2044,7 +2044,8 @@ mod tests {
                     texts(&cs.shape, &mut rects);
                 }
             }
-            let mut strip: Vec<Rect> = rects.into_iter().filter(|x| x.center().y < k::TAB_H + 24.0 && x.right() < 1100.0).collect();
+            // the tabs start at the reading side: right of the tools in a mirrored strip
+            let mut strip: Vec<Rect> = rects.into_iter().filter(|x| x.center().y < k::TAB_H + 24.0 && x.left() > 1366.0 - 1100.0).collect();
             strip.sort_by(|a, b| a.left().total_cmp(&b.left()));
             assert!(strip.len() >= 6, "{lang:?}: {} tab captions drawn", strip.len());
             for w in strip.windows(2) {
