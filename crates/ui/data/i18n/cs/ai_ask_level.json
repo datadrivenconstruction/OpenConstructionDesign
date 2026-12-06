@@ -1,0 +1,11 @@
+{
+ "ai.ask.just_do": "Prostě udělej",
+ "ai.ask.balanced": "Vyvážené",
+ "ai.ask.ask_more": "Ptát se víc",
+ "ai.ask.just_do_tip": "Žádné dotazy: asistent zvolí rozumné výchozí hodnoty, uvede každý předpoklad v souhrnu kroku a plán hned použije jako jeden krok zpět. Velmi velké změny na vás stále počkají.",
+ "ai.ask.balanced_tip": "Ptá se jen tehdy, když chybí povinná hodnota bez bezpečné výchozí. Plány, které mažou nebo hodně mění, čekají na vaše Použít.",
+ "ai.ask.ask_more_tip": "Před stavbou se zeptá na vše nejasné, vždy ukáže plán a nic nepoužije, dokud nepotvrdíte.",
+ "ai.ask.project_off": "Ponechat tuto úroveň jen pro tento projekt",
+ "ai.ask.project_on": "Tento projekt má vlastní úroveň. Klepnutím se vrátíte k výchozí.",
+ "ai.ask.deciding": "Prostě udělej: žádné dotazy, asistent rozhodne podle rozumných výchozích hodnot."
+}

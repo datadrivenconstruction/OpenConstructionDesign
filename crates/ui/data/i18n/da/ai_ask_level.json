@@ -1,0 +1,11 @@
+{
+ "ai.ask.just_do": "Bare gør det",
+ "ai.ask.balanced": "Balanceret",
+ "ai.ask.ask_more": "Spørg mere",
+ "ai.ask.just_do_tip": "Ingen spørgsmål: assistenten vælger fornuftige standardværdier, angiver hver antagelse i trinoversigten og anvender planen med det samme, som ét fortrydelsestrin. Meget store ændringer venter stadig på dig.",
+ "ai.ask.balanced_tip": "Spørger kun, når en påkrævet værdi mangler og ikke har en sikker standard. Planer, der sletter eller ændrer meget, venter på, at du vælger Anvend.",
+ "ai.ask.ask_more_tip": "Spørger om alt uklart, før der bygges, viser altid planen og anvender intet, før du bekræfter.",
+ "ai.ask.project_off": "Behold dette niveau kun for dette projekt",
+ "ai.ask.project_on": "Dette projekt har sit eget niveau. Klik for at følge din standard igen.",
+ "ai.ask.deciding": "Bare gør det: ingen spørgsmål, assistenten beslutter med fornuftige standardværdier."
+}

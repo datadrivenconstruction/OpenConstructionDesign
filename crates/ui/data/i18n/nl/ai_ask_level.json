@@ -1,0 +1,11 @@
+{
+ "ai.ask.just_do": "Gewoon doen",
+ "ai.ask.balanced": "Gebalanceerd",
+ "ai.ask.ask_more": "Meer vragen",
+ "ai.ask.just_do_tip": "Geen vragen: de assistent kiest verstandige standaardwaarden, noemt elke aanname in de stapsamenvatting en past het plan meteen toe, als één ongedaanmaakstap. Zeer grote wijzigingen wachten nog steeds op u.",
+ "ai.ask.balanced_tip": "Vraagt alleen als een vereiste waarde ontbreekt en er geen veilige standaard is. Plannen die verwijderen of veel wijzigen wachten op uw Toepassen.",
+ "ai.ask.ask_more_tip": "Vraagt vóór het bouwen naar alles wat onduidelijk is, toont altijd het plan en past niets toe tot u bevestigt.",
+ "ai.ask.project_off": "Dit niveau alleen voor dit project houden",
+ "ai.ask.project_on": "Dit project heeft een eigen niveau. Klik om weer uw standaard te volgen.",
+ "ai.ask.deciding": "Gewoon doen: geen vragen, de assistent beslist met verstandige standaardwaarden."
+}

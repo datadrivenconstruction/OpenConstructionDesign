@@ -1,0 +1,11 @@
+{
+ "ai.ask.just_do": "Lihtsalt tee",
+ "ai.ask.balanced": "Tasakaalus",
+ "ai.ask.ask_more": "Küsi rohkem",
+ "ai.ask.just_do_tip": "Küsimusi pole: assistent valib mõistlikud vaikeväärtused, loetleb iga eelduse sammu kokkuvõttes ja rakendab plaani kohe, ühe tagasivõetava sammuna. Väga suured muudatused ootavad endiselt sind.",
+ "ai.ask.balanced_tip": "Küsib ainult siis, kui nõutav väärtus puudub ja turvalist vaikeväärtust pole. Plaanid, mis kustutavad või muudavad palju, ootavad sinu Rakenda-valikut.",
+ "ai.ask.ask_more_tip": "Küsib enne ehitamist kõige ebaselge kohta, näitab alati plaani ega rakenda midagi enne sinu kinnitust.",
+ "ai.ask.project_off": "Hoia seda taset ainult selles projektis",
+ "ai.ask.project_on": "Sellel projektil on oma tase. Klõpsa, et järgida taas oma vaikeväärtust.",
+ "ai.ask.deciding": "Lihtsalt tee: küsimusi pole, assistent otsustab mõistlike vaikeväärtustega."
+}

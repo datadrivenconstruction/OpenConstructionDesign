@@ -1,0 +1,11 @@
+{
+ "ai.ask.just_do": "Gör det bara",
+ "ai.ask.balanced": "Balanserad",
+ "ai.ask.ask_more": "Fråga mer",
+ "ai.ask.just_do_tip": "Inga frågor: assistenten väljer rimliga standardvärden, listar varje antagande i stegsammanfattningen och tillämpar planen direkt, som ett ångra-steg. Mycket stora ändringar väntar fortfarande på dig.",
+ "ai.ask.balanced_tip": "Frågar bara när ett obligatoriskt värde saknas och inget säkert standardvärde finns. Planer som tar bort eller ändrar mycket väntar på att du väljer Tillämpa.",
+ "ai.ask.ask_more_tip": "Frågar om allt som är oklart innan bygget, visar alltid planen och tillämpar inget förrän du bekräftar.",
+ "ai.ask.project_off": "Behåll den här nivån bara för det här projektet",
+ "ai.ask.project_on": "Det här projektet har en egen nivå. Klicka för att följa din standard igen.",
+ "ai.ask.deciding": "Gör det bara: inga frågor, assistenten bestämmer med rimliga standardvärden."
+}
