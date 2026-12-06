@@ -258,10 +258,15 @@ fn the_card_settings_round_trip_through_text_and_a_file() {
     let p = CardPrefs {
         mode: Mode::Collapsed,
         place: Place { end: false, dx: 40.0, dy: 96.0, bottom: false, w: 444.0, h_max: 520.0 },
+        dock: Dock::Left,
     };
     assert_eq!(CardPrefs::parse(&p.text()), p);
     for mode in [Mode::Card, Mode::Pinned] {
         let q = CardPrefs { mode, ..p };
+        assert_eq!(CardPrefs::parse(&q.text()), q);
+    }
+    for dock in [Dock::End, Dock::Right] {
+        let q = CardPrefs { dock, ..p };
         assert_eq!(CardPrefs::parse(&q.text()), q);
     }
     let dir = std::env::temp_dir().join(format!("ddc_card_prefs_{}", std::process::id()));
@@ -323,7 +328,7 @@ fn folding_and_unfolding_keeps_the_unsent_text_and_the_running_turn() {
 #[test]
 fn reset_puts_the_card_back_where_it_started() {
     let mut c = CardUi::default();
-    c.prefs = CardPrefs { mode: Mode::Card, place: Place { dx: 300.0, dy: 200.0, bottom: false, w: 500.0, ..Place::default() } };
+    c.prefs = CardPrefs { mode: Mode::Card, place: Place { dx: 300.0, dy: 200.0, bottom: false, w: 500.0, ..Place::default() }, dock: Dock::End };
     c.apply(Cmd::Reset, 0);
     assert_eq!(c.prefs.place, Place::default());
 }
@@ -1776,4 +1781,79 @@ fn a_digit_meant_for_a_drawing_tool_answers_no_question() {
     a.ed.set_mode(crate::wall_tool::Mode::Select);
     assert!(!a.ed.is_busy());
     assert_eq!(digit(&mut a), "Normal", "no tool: the digit answers");
+}
+
+// ---- M6, W6: beside the views, out of a tool's way ------------------------------------------
+
+#[test]
+fn the_dock_side_is_the_chosen_one_and_by_default_the_reading_end() {
+    use egui::panel::Side;
+    assert_eq!(dock_side(Dock::End, false), Side::Right);
+    assert_eq!(dock_side(Dock::End, true), Side::Left);
+    for rtl in [false, true] {
+        assert_eq!(dock_side(Dock::Left, rtl), Side::Left);
+        assert_eq!(dock_side(Dock::Right, rtl), Side::Right);
+    }
+    let mut c = CardUi::default();
+    c.prefs = CardPrefs::fresh();
+    c.apply(Cmd::Dock(Dock::Left), 0);
+    assert_eq!((c.prefs.mode, c.prefs.dock), (Mode::Pinned, Dock::Left));
+    assert_eq!(CardPrefs::parse("ai_dock_side=sideways\n").dock, Dock::End);
+}
+
+/// M6: docked left or right, the assistant stands beside the plan: no card over it, the
+/// middle of the plan takes the clicks, and the panel ends where the plan begins (or the reverse).
+#[test]
+fn the_docked_panel_stands_beside_the_plan_on_the_chosen_side() {
+    let (ctx, mut a, mut t) = new_app();
+    let none = egui::Modifiers::NONE;
+    let ai = egui::Id::new("ddc.panel.ai");
+    for dock in [Dock::Left, Dock::Right] {
+        super::with(|st| st.card.apply(Cmd::Dock(dock), st.log.len()));
+        for _ in 0..6 {
+            window_frame(&ctx, &mut a, &mut t, vec![], none);
+        }
+        let panel = egui::containers::panel::PanelState::load(&ctx, ai).expect("the docked panel is drawn").rect;
+        let pane = a.plan.drawn_rect().expect("the plan is drawn");
+        assert!(cover().is_none(), "{dock:?}: a card over the views");
+        assert!(!panel.shrink(0.5).intersects(pane), "{dock:?}: panel {panel:?} over the plan {pane:?}");
+        match dock {
+            Dock::Left => assert!(panel.right() <= pane.left() + 0.5, "{dock:?}: {panel:?} not left of {pane:?}"),
+            _ => assert!(panel.left() >= pane.right() - 0.5, "{dock:?}: {panel:?} not right of {pane:?}"),
+        }
+        let layer = ctx.layer_id_at(pane.center()).map(|l| l.id);
+        assert_ne!(layer, Some(egui::Id::new("ddc.ai.card")), "{dock:?}: the card takes the plan's clicks");
+    }
+}
+
+/// W6: a drawing tool that starts while the card is open folds it, so a click where the card
+/// stood reaches the tool; the end of the tool brings it back; a card opened by hand stays.
+#[test]
+fn a_drawing_tool_folds_the_open_card_and_its_end_brings_it_back() {
+    let (ctx, mut a, mut t) = new_app();
+    let none = egui::Modifiers::NONE;
+    let card_id = egui::Id::new("ddc.ai.card");
+    let mut settle = |a: &mut crate::shell::EditorApp| {
+        for _ in 0..6 {
+            window_frame(&ctx, a, &mut t, vec![], none);
+        }
+    };
+    settle(&mut a);
+    let card = cover().expect("the card is open");
+    let pane = a.plan.drawn_rect().expect("the plan is drawn");
+    assert!(card.intersects(pane), "the card {card:?} stands over the plan {pane:?}");
+    assert_eq!(ctx.layer_id_at(card.center()).map(|l| l.id), Some(card_id), "the card takes its own clicks");
+    assert!(a.run("arch.wall"));
+    settle(&mut a);
+    assert!(cover().is_none(), "the wall tool started under an open card");
+    assert_ne!(ctx.layer_id_at(card.center()).map(|l| l.id), Some(card_id), "a click there goes to the card");
+    assert_eq!(super::with(|st| st.card.prefs.mode), Mode::Card, "not the person's own fold");
+    a.ed.set_mode(crate::wall_tool::Mode::Select);
+    settle(&mut a);
+    assert!(cover().is_some(), "the tool ended: the card is back");
+    assert!(a.run("arch.wall"));
+    settle(&mut a);
+    super::with(|st| st.card.apply(Cmd::Expand, st.log.len()));
+    settle(&mut a);
+    assert!(cover().is_some(), "opened by hand during the tool: it stays");
 }

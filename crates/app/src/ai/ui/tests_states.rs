@@ -448,6 +448,21 @@ fn render_at(
     mode: ddc_ui::Mode,
     size: egui::Vec2,
 ) -> Out {
+    render_input(ed, st, f, lang, mode, size, 3, |_, _, _| vec![])
+}
+
+/// `frames` frames; `input` gives each frame its events from what the frame before drew.
+#[allow(clippy::too_many_arguments)]
+fn render_input(
+    ed: &Editor,
+    st: &mut PanelUi,
+    f: &Facts,
+    lang: ddc_ui::Lang,
+    mode: ddc_ui::Mode,
+    size: egui::Vec2,
+    frames: usize,
+    mut input: impl FnMut(usize, &[(String, egui::Rect, egui::Rect)], &[probe::Seen]) -> Vec<egui::Event>,
+) -> Out {
     let mut th = ddc_ui::Theme::new(mode, ddc_ui::Density::Compact);
     let cat = ddc_ui::Catalog::new(lang);
     // named font weights bind from the pass after install: a bare first frame would panic
@@ -461,12 +476,13 @@ fn render_at(
     let mut texts = vec![];
     let mut buttons = vec![];
     let mut field = None;
-    for _ in 0..3 {
+    for i in 0..frames {
         acts.clear();
         let _ = probe::take();
         let _ = probe::take_field();
         let raw = egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)),
+            events: input(i, &texts, &buttons),
             ..egui::RawInput::default()
         };
         let out = ctx.run(raw, |ctx| {
@@ -1653,4 +1669,101 @@ fn outcome_line_es() {
 #[test]
 fn outcome_line_ar() {
     outcome_line(ddc_ui::Lang::Ar);
+}
+
+/// The first words of a conversation, to find them on screen.
+const FIRST_WORDS: &str = "First question: which walls carry the roof";
+
+/// A draft whose actions grow taller than a short panel: twenty blocking checks under Apply.
+fn tall_draft(ed: &Editor) -> Facts {
+    let mut p = owned(plan(ed, 3, false, false));
+    p.issues = (1..=20i64)
+        .map(|i| PlanIssue {
+            level: IssueLevel::Block,
+            item: Some(1),
+            el: Some(("wall".to_string(), i)),
+            text_key: "ai.issue.integrity",
+            args: vec![],
+        })
+        .collect();
+    facts(Arc::new(p), true, false)
+}
+
+/// The clip of the conversation: it ends right above the draft's actions (the header's ends
+/// higher, a list inside the talk is no taller).
+fn talk_clip(texts: &[(String, egui::Rect, egui::Rect)], foot_top: f32) -> Option<egui::Rect> {
+    texts
+        .iter()
+        .map(|(_, _, c)| *c)
+        .filter(|c| c.bottom() <= foot_top + EPS && c.height() > 0.0)
+        .max_by(|a, b| a.bottom().total_cmp(&b.bottom()).then(a.height().total_cmp(&b.height())))
+}
+
+/// M2: on a short panel a tall draft's actions scroll in their own room under Apply; the
+/// conversation keeps rows above them and scrolls back to its first words.
+fn short_panel_keeps_the_talk(lang: ddc_ui::Lang) {
+    let ed = Editor::new_in_memory().unwrap();
+    let cat = ddc_ui::Catalog::new(lang);
+    let apply = cat.plural("ai.items.apply", 3);
+    let size = egui::vec2(PANEL_W.0, 420.0);
+    let fresh = || {
+        let mut st = base(true);
+        st.log.push(Entry::User(FIRST_WORDS.to_string()));
+        for _ in 0..3 {
+            talk(&mut st);
+        }
+        st
+    };
+    for mode in [ddc_ui::Mode::Light, ddc_ui::Mode::Dark] {
+        let tag = format!("short panel {lang:?} {mode:?}");
+        let row = ddc_ui::Theme::new(mode, ddc_ui::Density::Compact).d().row;
+        let o = render_at(&ed, &mut fresh(), &tall_draft(&ed), lang, mode, size);
+        check(&tag, &o);
+        let btn = o
+            .buttons
+            .iter()
+            .find(|b| b.label == apply)
+            .unwrap_or_else(|| panic!("{tag}: no Apply"));
+        assert!(btn.top >= -EPS && btn.bottom <= size.y + EPS, "{tag}: Apply outside the panel {btn:?}");
+        let clip = talk_clip(&o.texts, btn.top)
+            .unwrap_or_else(|| panic!("{tag}: no conversation above the draft's actions"));
+        assert!(clip.height() >= 3.0 * row - EPS, "{tag}: the conversation has {} px", clip.height());
+        // wheel up over the conversation, after the draft has opened at its counts line
+        let o = render_input(&ed, &mut fresh(), &tall_draft(&ed), lang, mode, size, 10, |i, texts, seen| {
+            let top = seen.iter().find(|b| b.label == apply).map_or(size.y, |b| b.top);
+            match talk_clip(texts, top) {
+                Some(c) if i >= 4 => std::iter::once(egui::Event::PointerMoved(c.center()))
+                    .chain((0..100).map(|_| egui::Event::MouseWheel {
+                        unit: egui::MouseWheelUnit::Point,
+                        delta: egui::vec2(0.0, 7.0),
+                        modifiers: egui::Modifiers::NONE,
+                    }))
+                    .collect(),
+                _ => vec![],
+            }
+        });
+        check(&tag, &o);
+        let btn = o.buttons.iter().find(|b| b.label == apply).expect("Apply");
+        let (_, r, clip) = o
+            .texts
+            .iter()
+            .find(|(t, _, _)| t.contains(FIRST_WORDS))
+            .unwrap_or_else(|| panic!("{tag}: the first message is not drawn after a scroll up"));
+        let seen = r.intersect(*clip);
+        assert!(
+            seen.height() >= r.height().min(row) - EPS,
+            "{tag}: the first message is out of view ({r:?} under {clip:?})"
+        );
+        assert!(seen.bottom() <= btn.top + EPS, "{tag}: the first message is under the draft's actions");
+    }
+}
+
+#[test]
+fn short_panel_keeps_the_talk_en() {
+    short_panel_keeps_the_talk(ddc_ui::Lang::En);
+}
+
+#[test]
+fn short_panel_keeps_the_talk_de() {
+    short_panel_keeps_the_talk(ddc_ui::Lang::De);
 }

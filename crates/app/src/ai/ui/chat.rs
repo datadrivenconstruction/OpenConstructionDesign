@@ -21,6 +21,10 @@ use crate::ui_kit::KitScroll;
 const COMPOSER_ROWS: f32 = 6.0;
 const BUBBLE_SHARE: f32 = 0.85;
 const COMPOSER_MIN_ROWS: usize = 2;
+/// Rows of the conversation a tall draft leaves in view.
+const TALK_MIN_ROWS: f32 = 4.0;
+/// Rows the draft's actions keep however short the panel: Apply and Reject stay in reach.
+const FOOT_MIN_ROWS: f32 = 3.0;
 /// Widest answer settings popup, in panel pixels.
 const SETTINGS_W: f32 = 340.0;
 /// Rows of the empty input before the first words.
@@ -229,6 +233,7 @@ pub(super) fn header(
                 }
                 if st.card.in_side {
                     card::unpin_button(ui, cx, icons, acts);
+                    card::dock_swap_button(ui, cx, icons, st.card.prefs.dock, acts);
                 }
             }
             if widgets::icon_button(ui, icons, th, "settings", false, &cat.t("cmd.ai.settings"))
@@ -461,6 +466,13 @@ pub(super) fn dialog(
     // before the first words the input stands in the middle of the panel, with the examples
     let hero = !connect && above.is_none() && st.chips_at_input && greets(st, f, state) && ui.available_height() >= ICON_ROOM;
     let mut composer_h = 0.0;
+    // the bottom panel lends its content last frame's height, so a scroll area in it could never
+    // grow: the draft's whole height and the rest of the foot are measured and carried instead
+    let foot_mem = egui::Id::new("ddc.ai.plan_foot");
+    let (foot_need, foot_rest) = ui.ctx().data(|d| d.get_temp::<(f32, f32)>(foot_mem)).unwrap_or_default();
+    let cap = foot_cap(ui.available_height(), cx.th.d().row, foot_rest, foot_need);
+    // (height the draft's actions took in the foot, their whole height)
+    let mut plan_part = (0.0, 0.0);
     if !connect || pending.is_some() || above.is_some() {
         let foot = egui::TopBottomPanel::bottom("ddc.ai.composer_panel")
             .frame(Frame::new().inner_margin(Margin {
@@ -474,8 +486,21 @@ pub(super) fn dialog(
             .resizable(false)
             .show_inside(ui, |ui| {
                 if let Some(p) = pending {
-                    plan_foot(ui, cx.th, |ui| plan_card::actions(ui, st, cx, p, f, acts));
+                    let top = ui.cursor().top();
+                    let whole = match cap {
+                        None => plan_foot(ui, cx.th, |ui| plan_card::actions(ui, st, cx, p, f, acts)),
+                        Some(h) => {
+                            egui::ScrollArea::vertical()
+                                .id_salt(foot_mem)
+                                .min_scrolled_height(h)
+                                .max_height(h)
+                                .auto_shrink([false, false])
+                                .kit_show(ui, |ui| plan_foot(ui, cx.th, |ui| plan_card::actions(ui, st, cx, p, f, acts)))
+                                .inner
+                        }
+                    };
                     ui.add_space(space::XS);
+                    plan_part = (ui.cursor().top() - top, whole + space::XS);
                 }
                 // an AI tab's own row (quick requests) sits between the card and the composer
                 if let Some(add) = above.as_mut() {
@@ -490,6 +515,10 @@ pub(super) fn dialog(
                 }
             });
         composer_h = foot.response.rect.height();
+        if pending.is_some() {
+            let carry = (plan_part.1, (composer_h - plan_part.0).max(0.0));
+            ui.ctx().data_mut(|d| d.insert_temp(foot_mem, carry));
+        }
         if !connect {
             card::set_input(foot.response.rect);
         }
@@ -543,10 +572,19 @@ pub(super) fn dialog(
             }
             out.content_size.y
         });
-    // the floating card is as tall as what it holds, up to its limit
+    // the floating card is as tall as what it holds, up to its limit; scrolled-away actions count,
+    // or the card would shrink with its own cap
     if st.card.in_card {
-        card::note_need(ui.ctx(), composer_h + talk.inner);
+        let hidden = (plan_part.1 - plan_part.0).max(0.0);
+        card::note_need(ui.ctx(), composer_h + hidden + talk.inner);
     }
+}
+
+/// The height the draft's actions scroll in, or `None` when all of them fit: `full` is the
+/// dialog's height, `rest` the foot's other rows, `need` the actions' whole height (all measured).
+fn foot_cap(full: f32, row: f32, rest: f32, need: f32) -> Option<f32> {
+    let cap = (full - TALK_MIN_ROWS * row - rest).max(FOOT_MIN_ROWS * row).floor();
+    (need > cap).then_some(cap)
 }
 
 /// The input with what belongs to it: attachments, the open question's buttons, the context.
@@ -2086,7 +2124,7 @@ fn details(
 const DETAILS_W: f32 = 260.0;
 
 /// The end of the plan card: always in view, joined to the list that scrolls above it.
-fn plan_foot(ui: &mut Ui, th: &ddc_ui::Theme, add: impl FnOnce(&mut Ui)) {
+fn plan_foot(ui: &mut Ui, th: &ddc_ui::Theme, add: impl FnOnce(&mut Ui)) -> f32 {
     let r = th.radius("lg").round().clamp(0.0, 255.0) as u8;
     Frame::new()
         .fill(th.c("bg.panel"))
@@ -2096,7 +2134,10 @@ fn plan_foot(ui: &mut Ui, th: &ddc_ui::Theme, add: impl FnOnce(&mut Ui)) {
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             add(ui);
-        });
+        })
+        .response
+        .rect
+        .height()
 }
 
 /// Room a small button takes beyond its label, and the caret's width in the status text.
@@ -2216,7 +2257,7 @@ pub(super) fn usage_line(cat: &ddc_ui::Catalog, used: u64, cost: Option<f64>) ->
     let mut line = cat.tf("ai.usage.tokens", &[("n", &logic::fmt_tokens(used))]);
     if let Some(c) = cost {
         line.push_str(" · ");
-        let cost = crate::units::fmt_num_lang(c, 2, cat.lang);
+        let cost = super::cost_view::money(cat, c);
         line.push_str(&cat.tf("ai.usage.cost", &[("cost", &cost)]));
     }
     line

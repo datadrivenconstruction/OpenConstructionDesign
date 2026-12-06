@@ -1,0 +1,9 @@
+{
+ "ai.currency.label": "Árak pénzneme",
+ "ai.currency.tip": "A fenti árak pénznemének hárombetűs kódja (ISO 4217). Üres: USD, a szolgáltatók árlistáinak pénzneme. Minden költség ezzel jelenik meg.",
+ "ai.currency.bad": "Használjon hárombetűs pénznemkódot, például USD vagy EUR.",
+ "ai.dock.left": "Rögzítés balra",
+ "ai.dock.right": "Rögzítés jobbra",
+ "ai.dock.hint": "Rögzítse az asszisztenst a nézetek mellé: a rajz egyetlen részét sem takarja.",
+ "ai.money": "{amount} {currency}"
+}

@@ -2376,6 +2376,8 @@ pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
         st.dispatch(app);
     }
     let facts = Facts::read();
+    let cur = st.active().map_or_else(|| connect::DEFAULT_CURRENCY.to_string(), |p| connect::currency_for(&connect::currencies(), &p.id));
+    cost_view::set_currency(&cur);
     st.shown_rev = facts.plan_rev;
     st.card_rev = [None, st.card_rev[0]];
     if let Some(from) = st.auto_from.filter(|_| !facts.busy) {
@@ -2432,9 +2434,8 @@ pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
         strip = st.side_docked() && !clean && folded;
         if st.side_docked() && !clean && !folded {
             let frame = panel_frame(th);
-            // a reading direction from the right puts the conversation on the left
-            let rtl = ddc_ui::i18n::rtl();
-            let side = if rtl { egui::panel::Side::Left } else { egui::panel::Side::Right };
+            // by default a reading direction from the right puts the conversation on the left
+            let side = card::dock_side(st.card.prefs.dock, ddc_ui::i18n::rtl());
             let r = egui::SidePanel::new(side, "ddc.panel.ai")
                 .default_width(width)
                 .width_range(PANEL_W.0..=PANEL_W.1)
