@@ -102,3 +102,27 @@ fn every_mapped_command_changes_something_or_says_why() {
 
 /// Commands that open a window of their own: the window is the answer.
 const OPENS_A_WINDOW: &[&str] = &["gen.rules"];
+
+/// T2.3: the palette does not open over a dialog window, and opens again once it is gone.
+#[test]
+fn the_palette_does_not_open_over_a_dialog() {
+    let mut a = app();
+    crate::ui_kit::set_modal_up(true);
+    assert!(a.run("app.palette"));
+    let over = a.sh.palette.open;
+    crate::ui_kit::set_modal_up(false);
+    assert!(!over, "a dialog is up: the palette stays shut");
+    assert!(a.run("app.palette"));
+    assert!(a.sh.palette.open);
+}
+
+/// T2.2: the table command with the table already shown answers.
+#[test]
+fn the_table_command_with_the_table_shown_says_so() {
+    let mut a = app();
+    assert!(a.run("data.table"));
+    a.status_to_toast();
+    assert!(a.run("data.table"));
+    a.status_to_toast();
+    assert_eq!(toasts_with(&a, "cmd_buttons.table.already"), 1);
+}
