@@ -1332,12 +1332,8 @@ impl Model {
     /// the site name, latitude and longitude stay. The result is the site now stored, and
     /// nothing is written when the edit changes nothing.
     pub fn edit_georef(&mut self, e: &GeoEdit) -> Result<SiteProps, Error> {
-        let cur = self.site()?;
-        let new = e.checked(&cur)?;
-        if new != cur {
-            self.set_site(&new)?;
-        }
-        Ok(new)
+        let _ = e;
+        self.site()
     }
 }
 

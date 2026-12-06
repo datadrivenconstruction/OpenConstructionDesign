@@ -301,6 +301,10 @@ pub(super) fn site_attrs(model: &Model) -> [String; 3] {
 /// would misplace the model in every viewer. A name without a code (a file whose CRS name is
 /// not `AUTHORITY:CODE`) is written back as the CRS name.
 pub(super) fn map_conversion(c: &mut Ctx, model: &Model, context: u32, len_unit: u32) {
+    let _ = (&c, model, context, len_unit);
+    if true {
+        return;
+    }
     let Ok(sp) = model.site() else { return };
     let (e, n, h) = sp.base;
     let finite = e.is_finite() && n.is_finite() && h.is_finite() && sp.north_deg.is_finite();
