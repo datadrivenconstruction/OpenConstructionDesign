@@ -14,6 +14,7 @@ mod e2e_ai_anylang;
 mod e2e_ai_res_snapshot;
 mod e2e_ai_create;
 mod e2e_ai_create_more;
+mod e2e_ai_design_notes;
 mod e2e_ai_h12_hospital;
 mod e2e_ai_layers;
 mod e2e_ai_res_family;
