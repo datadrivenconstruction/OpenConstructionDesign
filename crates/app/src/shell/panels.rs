@@ -916,20 +916,15 @@ impl EditorApp {
             );
             let tip = c.t("props.tip_length");
             ui_kit::props(ui, "sel", |ui| {
-                ui_kit::kv_widget(ui, &c.t("props.type"), |ui| {
-                    ui.horizontal(|ui| {
-                        let ru = c.lang == Lang::Ru;
-                        let rows = type_items::items(&ed.types, u, ru);
-                        let pick = TypePick::new("sel.wtype", &rows, Some(w.wall_type))
-                            .texts(type_items::texts_props(ru))
-                            .width(type_items::picker_w(ui, th))
-                            .show(ui, th);
-                        if let Some(Pick::Id(id)) = pick {
-                            new_type = Some(id);
-                        }
-                        edit_type = type_items::edit_type_button(ui, &mut self.sh.icons, th, ru);
-                    });
-                });
+                let ru = c.lang == Lang::Ru;
+                let rows = type_items::items(&ed.types, u, ru);
+                let (pick, edit) = type_items::props_type_row(
+                    ui, th, &mut self.sh.icons, ru, &c.t("props.type"), "sel.wtype", &rows, Some(w.wall_type),
+                );
+                if let Some(Pick::Id(id)) = pick {
+                    new_type = Some(id);
+                }
+                edit_type = edit;
                 if !open {
                     return;
                 }
@@ -2458,19 +2453,14 @@ fn props_multi(
             let mut edit_type = false;
             if ui_kit::heading(ui, crate::tr_str(ru, "type_dialog.panels.instance")) {
                 ui_kit::props(ui, "sel.multi", |ui| {
-                    ui_kit::kv_widget(ui, crate::tr_str(ru, "type_dialog.panels.type"), |ui| {
-                        ui.horizontal(|ui| {
-                            let rows = type_items::items(&ed.types, u, ru);
-                            let pick = TypePick::new("sel.mtype", &rows, ct)
-                                .texts(type_items::texts_props(ru))
-                                .width(type_items::picker_w(ui, th))
-                                .show(ui, th);
-                            if let Some(Pick::Id(id)) = pick {
-                                new_t = Some(id);
-                            }
-                            edit_type = type_items::edit_type_button(ui, icons, th, ru);
-                        });
-                    });
+                    let rows = type_items::items(&ed.types, u, ru);
+                    let (pick, edit) = type_items::props_type_row(
+                        ui, th, icons, ru, crate::tr_str(ru, "type_dialog.panels.type"), "sel.mtype", &rows, ct,
+                    );
+                    if let Some(Pick::Id(id)) = pick {
+                        new_t = Some(id);
+                    }
+                    edit_type = edit;
                     let hl = crate::tr_str(ru, "type_dialog.panels.height");
                     let hint = if ch.is_none() { various.as_str() } else { "" };
                     new_h = ui_kit::kv_length_hint(ui, hl, &mut buf, u, tip, hint);
