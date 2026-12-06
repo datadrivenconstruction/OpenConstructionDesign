@@ -1219,7 +1219,7 @@ pub fn route_tree(
                 let (se, sdir, _) = escape(st, rules, None);
                 let Some(n) = s.lat.node(se) else {
                     tree.failed.push(ti);
-                    tree.why.push("off_grid");
+                    tree.why.push("");
                     continue;
                 };
                 Goal {
@@ -1236,12 +1236,12 @@ pub fn route_tree(
         };
         if goal.node.is_none() && joins.is_empty() {
             tree.failed.push(ti);
-            tree.why.push("nothing_to_join");
+            tree.why.push("");
             continue;
         }
         let Some(mut pts) = s.path(e, edir, eacc, &goal, end_of(ti)) else {
             tree.failed.push(ti);
-            tree.why.push("blocked");
+            tree.why.push("");
             continue;
         };
         let end = *pts.last().expect("a path has points");
