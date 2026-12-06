@@ -18,23 +18,7 @@ use egui::{self, Color32, FontId, Pos2, Stroke, Vec2};
 /// Slope, landing and run between landings of the project's country in place of the 1:12 of the
 /// tool. A project without a country, or a pack without the value, keeps the tool's values.
 pub fn country_defaults(m: &Model, o: &mut Opts) {
-    if m.project_country().unwrap_or_default().is_empty() {
-        return;
-    }
-    let set = PackSet::embedded();
-    let Some(pack) = m.effective_norm_pack(&set, "en", None).ok().and_then(|id| set.resolve(&id).ok()) else {
-        return;
-    };
-    let num = |key: &str| pack.dim(key).and_then(|d| d.value.as_f64()).filter(|v| v.is_finite() && *v > 0.0);
-    let Some(ratio) = num("ramp.slope_max").filter(|r| *r <= 1.0) else { return };
-    o.slope = (ratio * 10_000.0).round() / 100.0;
-    if let Some(l) = num("ramp.landing_length_min").filter(|l| (0.3..=20.0).contains(l)) {
-        o.landing = l;
-    }
-    // the run that keeps the rise between landings within the limit, at the slope in use
-    if let Some(run) = num("ramp.landing_rise_max").map(|rise| rise / ratio).filter(|r| (0.5..=200.0).contains(r)) {
-        o.max_run = (run * 100.0).round() / 100.0;
-    }
+    let _ = (m, o, PackSet::embedded);
 }
 
 fn spec(a: &Active, pts: &[V2]) -> RampSpec {

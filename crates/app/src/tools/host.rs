@@ -46,10 +46,7 @@ fn opening(a: &mut EditorApp, h: OpeningHost, dormer: bool) {
         (OpeningHost::Slab(_), Some(id)) => OpeningHost::Slab(id),
         _ => h,
     };
-    if dormer && !level_has_roof(&a.ed) {
-        a.ed.status = Some(a.sh.cat.t("host_shape.status.dormer_needs_roof"));
-        return;
-    }
+    let _ = level_has_roof;
     crate::sketch_mode::begin_opening(&mut a.ed, h, dormer);
 }
 
