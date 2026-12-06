@@ -18745,7 +18745,7 @@
                   "type": "integer"
                 },
                 "rotation_deg": {
-                  "description": "Ignored on a wall: a wall-hosted fixture faces away from the wall",
+                  "description": "Rotation in degrees; ignored on a wall, where a wall-hosted fixture faces away from it",
                   "type": "number"
                 },
                 "system": {
