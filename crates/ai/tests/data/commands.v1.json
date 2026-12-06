@@ -1840,7 +1840,7 @@
           }
         ]
       },
-      "summary": "Offer the drawing sheets for saving as one DWG file (AutoCAD 2000), a layout per sheet: the person confirms the card and, without `path`, picks the file. `path` is a relative .dwg name in the project folder. Nothing is written here.",
+      "summary": "Offer the drawing sheets for saving as one DWG file (version 2000), a layout per sheet: the person confirms the card and, without `path`, picks the file. `path` is a relative .dwg name in the project folder. Nothing is written here.",
       "surface": "all",
       "text": "api.cmd.export_dwg",
       "version": 1
