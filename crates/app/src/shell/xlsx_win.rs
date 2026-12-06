@@ -1196,8 +1196,21 @@ fn linked_footer(ui: &mut egui::Ui, lang: Lang, busy: bool) -> [bool; 3] {
     out
 }
 
-/// "Errors only" checkbox; the missing-rows note is its own muted line below, not a trailing
-/// sentence. Returns the checkbox and note rects.
+/// The missing-rows note: its own muted line, not a trailing sentence. Returns its rect.
+fn filter_note(ui: &mut egui::Ui, lang: Lang, note: Option<String>, no_base: bool) -> Option<egui::Rect> {
+    note.map(|t| {
+        let tip = if no_base { "xlsx_delete.no_base_reason" } else { "xlw.not_in_book_tip" };
+        ui.add_space(SP_XS);
+        ui.add(egui::Label::new(RichText::new(t).small().color(ui.visuals().weak_text_color())))
+            .on_hover_text(l(lang, tip))
+            .rect
+    })
+}
+
+/// "Errors only" checkbox over the note line. The window puts the checkbox at the end of the
+/// chip row (a line less over the table) and draws the note alone; this joins the two.
+/// Returns the checkbox and note rects.
+#[cfg(test)]
 fn filter_row(
     ui: &mut egui::Ui,
     th: &ddc_ui::theme::Theme,
@@ -1207,14 +1220,7 @@ fn filter_row(
     no_base: bool,
 ) -> (egui::Rect, Option<egui::Rect>) {
     let boxed = ddc_ui::widgets::checkbox(ui, th, only_errors, l(lang, "xlw.errors_only")).rect;
-    let note = note.map(|t| {
-        let tip = if no_base { "xlsx_delete.no_base_reason" } else { "xlw.not_in_book_tip" };
-        ui.add_space(SP_XS);
-        ui.add(egui::Label::new(RichText::new(t).small().color(ui.visuals().weak_text_color())))
-            .on_hover_text(l(lang, tip))
-            .rect
-    });
-    (boxed, note)
+    (boxed, filter_note(ui, lang, note, no_base))
 }
 
 /// State of the footer "delete rows missing from the workbook" checkbox.
@@ -2361,6 +2367,7 @@ impl EditorApp {
                             goto = Some(CheckGoto::Top);
                         }
                     }
+                    ddc_ui::widgets::checkbox(ui, th, &mut pv.only_errors, l(lang, "xlw.errors_only"));
                 });
                 let goto_id = egui::Id::new("xlsx.check_goto");
                 let (goto, show_all) = chip_goto(goto, n_check > 0);
@@ -2532,12 +2539,9 @@ impl EditorApp {
                     // no area took the jump: it must not fire when the area opens later
                     ctx.data_mut(|d| d.remove::<CheckGoto>(goto_id));
                 }
-                {
-                    let th = ddc_ui::theme::of(ui.ctx());
-                    // delete-missing lives in the footer (xlsx_head); without a baseline it is off
-                    let note = missing_note(&pv.report, dm, lang);
-                    filter_row(ui, &th, lang, &mut pv.only_errors, note, pv.report.no_base);
-                }
+                // delete-missing lives in the footer (xlsx_head); without a baseline it is off
+                let note = missing_note(&pv.report, dm, lang);
+                filter_note(ui, lang, note, pv.report.no_base);
                 ui.separator();
                 let tail_id = egui::Id::new("xlsx.ws.tail");
                 let mut tail_top: Option<f32> = None;
