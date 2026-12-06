@@ -1,0 +1,24 @@
+{
+ "ai.outcome.draft": "Im Entwurf:",
+ "ai.outcome.applied": "Angewendet:",
+ "ai.outcome.created": {
+  "one": "# Element erstellt",
+  "other": "# Elemente erstellt"
+ },
+ "ai.outcome.changed": {
+  "one": "# Element geändert",
+  "other": "# Elemente geändert"
+ },
+ "ai.outcome.deleted": {
+  "one": "# Element gelöscht",
+  "other": "# Elemente gelöscht"
+ },
+ "ai.outcome.total": {
+  "one": "# Element betroffen",
+  "other": "# Elemente betroffen"
+ },
+ "ai.outcome.show": "Im Modell zeigen",
+ "ai.outcome.show.tip": "Diese Elemente im Modell auswählen und einpassen",
+ "ai.outcome.show.none": "Keines dieser Elemente kann im Modell gezeigt werden",
+ "ai.outcome.show.undone": "Diese Anwendung wurde rückgängig gemacht: es gibt nichts mehr zu zeigen"
+}

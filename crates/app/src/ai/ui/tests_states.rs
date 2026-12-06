@@ -1561,3 +1561,164 @@ fn a_group_head_counts_only_the_kind_it_is_named_after() {
     assert!(has_text(&o, &head(4)), "{:?}", o.texts);
     assert!(!has_text(&o, &head(5)), "{:?}", o.texts);
 }
+
+/// The first words of a conversation, to find them on screen.
+const FIRST_WORDS: &str = "First question: which walls carry the roof";
+
+fn owned(p: Arc<PlanView>) -> PlanView {
+    Arc::try_unwrap(p).ok().expect("one owner")
+}
+
+/// A draft whose actions grow taller than a short panel: many blocking checks under Apply.
+fn tall_draft(ed: &Editor) -> Facts {
+    let mut p = owned(plan(ed, 3, false, false));
+    p.issues = (1..=20i64)
+        .map(|i| PlanIssue {
+            level: IssueLevel::Block,
+            item: Some(1),
+            el: Some(("wall".to_string(), i)),
+            text_key: "ai.issue.integrity",
+            args: vec![],
+        })
+        .collect();
+    facts(Arc::new(p), false, false)
+}
+
+/// A short panel with a tall draft: the draft's actions scroll in their own room, the
+/// conversation keeps a few lines from its first words on, and Apply stays inside the panel.
+fn short_panel_keeps_the_talk(lang: ddc_ui::Lang) {
+    let ed = Editor::new_in_memory().unwrap();
+    let cat = ddc_ui::Catalog::new(lang);
+    let apply = cat.plural("ai.items.apply", 3);
+    let h = 420.0;
+    for mode in [ddc_ui::Mode::Light, ddc_ui::Mode::Dark] {
+        let tag = format!("short panel {lang:?} {mode:?}");
+        let mut st = base(true);
+        st.log.push(Entry::User(FIRST_WORDS.to_string()));
+        for _ in 0..3 {
+            talk(&mut st);
+        }
+        let o = render_at(&ed, &mut st, &tall_draft(&ed), lang, mode, egui::vec2(PANEL_W.0, h));
+        check(&tag, &o);
+        let row = ddc_ui::Theme::new(mode, ddc_ui::Density::Compact).d().row;
+        let (_, r, clip) = o
+            .texts
+            .iter()
+            .find(|(t, _, _)| t.contains(FIRST_WORDS))
+            .unwrap_or_else(|| panic!("{tag}: the first message is not drawn"));
+        let seen = r.intersect(*clip);
+        assert!(
+            seen.height() >= r.height().min(row) - EPS,
+            "{tag}: the first message is out of view ({r:?} under {clip:?})"
+        );
+        assert!(
+            clip.height() >= 2.0 * row,
+            "{tag}: the conversation has {} px",
+            clip.height()
+        );
+        let btn = o
+            .buttons
+            .iter()
+            .find(|b| b.label == apply)
+            .unwrap_or_else(|| panic!("{tag}: no Apply"));
+        assert!(btn.top >= -EPS && btn.bottom <= h + EPS, "{tag}: Apply outside the panel {btn:?}");
+    }
+}
+
+#[test]
+fn short_panel_keeps_the_talk_en() {
+    short_panel_keeps_the_talk(ddc_ui::Lang::En);
+}
+
+#[test]
+fn short_panel_keeps_the_talk_de() {
+    short_panel_keeps_the_talk(ddc_ui::Lang::De);
+}
+
+/// A turn: the person's words, one finished step, the reply.
+fn one_turn() -> PanelUi {
+    let mut st = base(true);
+    st.log.push(Entry::User("Add two walls, fix three, drop one".to_string()));
+    let mut s = steps::Step::start("t", 10);
+    s.finish(true, None, 20);
+    st.log.push(Entry::Tool(s));
+    st.log.push(Entry::Assistant("Drafted.".to_string()));
+    st
+}
+
+/// Drawn as given or as a right-to-left label shapes it.
+fn drawn(o: &Out, text: &str) -> bool {
+    has_text(o, text)
+        || has_text(o, &ddc_ui::rtl::display_for(text, false))
+        || has_text(o, &ddc_ui::rtl::display_for(text, true))
+}
+
+/// The steps of a turn that drafted changes end in one line of counts with Show on model; a turn
+/// that changed nothing has no such line; an undone apply leaves nothing to show.
+fn outcome_line(lang: ddc_ui::Lang) {
+    use ddc_model::RowKind::{Changed, Created, Deleted};
+    let ed = Editor::new_in_memory().unwrap();
+    let cat = ddc_ui::Catalog::new(lang);
+    let show = cat.t("ai.outcome.show");
+    let mode = ddc_ui::Mode::Light;
+    let mut p = owned(plan(&ed, 3, false, false));
+    p.diff = [(1, Created), (2, Created), (3, Changed), (4, Changed), (5, Changed), (6, Deleted)]
+        .into_iter()
+        .map(|(id, kind)| ElemDiff {
+            key: ("wall".to_string(), id),
+            kind,
+            item: Some(1),
+            level: None,
+            label: format!("Wall {id}"),
+            cells: vec![],
+        })
+        .collect();
+    let f = facts(Arc::new(p), true, false);
+    let o = render(&ed, &mut one_turn(), &f, lang, mode);
+    check(&format!("outcome {lang:?}"), &o);
+    for (key, n) in [("ai.outcome.created", 2), ("ai.outcome.changed", 3), ("ai.outcome.deleted", 1)] {
+        let want = cat.plural(key, n);
+        assert!(drawn(&o, &want), "{lang:?}: {want:?} not drawn");
+    }
+    assert!(drawn(&o, &cat.t("ai.outcome.draft")), "{lang:?}: no lead");
+    assert!(o.buttons.iter().any(|b| b.label == show && b.enabled), "{lang:?}: Show {:?}", o.buttons);
+    // nothing drafted or applied: no line
+    let o = render(&ed, &mut one_turn(), &Facts::default(), lang, mode);
+    assert!(!drawn(&o, &cat.t("ai.outcome.draft")), "{lang:?}: a line without a diff");
+    assert!(o.buttons.iter().all(|b| b.label != show), "{lang:?}: Show without a diff");
+    // an undone apply: the line stays, Show is off
+    let mut st = one_turn();
+    st.log.push(Entry::Applied(receipt::Receipt {
+        op_seq: 12,
+        stamp: 77,
+        n: 2,
+        cats: vec![("wall".to_string(), 2)],
+        ids: vec![("wall".to_string(), 1), ("wall".to_string(), 2)],
+        undone: true,
+        drafts: vec![],
+        keep: vec![],
+    }));
+    let o = render(&ed, &mut st, &Facts::default(), lang, mode);
+    assert!(drawn(&o, &cat.plural("ai.outcome.total", 2)), "{lang:?}: no applied count");
+    assert!(o.buttons.iter().any(|b| b.label == show && !b.enabled), "{lang:?}: undone Show {:?}", o.buttons);
+}
+
+#[test]
+fn outcome_line_en() {
+    outcome_line(ddc_ui::Lang::En);
+}
+
+#[test]
+fn outcome_line_de() {
+    outcome_line(ddc_ui::Lang::De);
+}
+
+#[test]
+fn outcome_line_es() {
+    outcome_line(ddc_ui::Lang::Es);
+}
+
+#[test]
+fn outcome_line_ar() {
+    outcome_line(ddc_ui::Lang::Ar);
+}
