@@ -14,5 +14,8 @@
  "view_range.err.top_below_cut": "Vrh raspona ne smije biti ispod ravnine presjeka",
  "view_range.crop": "Područje obrezivanja",
  "view_range.crop.hint": "Prikazuje se samo ono unutra, i na listovima i pri ispisu. Povucite njegov okvir na tlocrtu da ga promijenite.",
- "view_range.crop.small": "Područje obrezivanja ima najmanje 0,1 m po stranici"
+ "view_range.crop.small": "Područje obrezivanja ima najmanje 0,1 m po stranici",
+ "view_range.far": "Daleko rezanje",
+ "view_range.far.hint": "Iza dubine pogleda ništa se ne crta, ni na listovima ni pri ispisu.",
+ "view_range.far.err": "Dubina pogleda je duljina veća od nule"
 }

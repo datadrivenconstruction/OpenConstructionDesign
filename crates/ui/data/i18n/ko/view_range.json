@@ -14,5 +14,8 @@
  "view_range.err.top_below_cut": "범위의 상단은 절단 평면보다 아래에 있으면 안 됩니다",
  "view_range.crop": "자르기 영역",
  "view_range.crop.hint": "안쪽만 표시되며 시트와 인쇄에도 적용됩니다. 평면도에서 테두리를 끌어 바꿉니다.",
- "view_range.crop.small": "자르기 영역은 한 변이 0.1 m 이상입니다"
+ "view_range.crop.small": "자르기 영역은 한 변이 0.1 m 이상입니다",
+ "view_range.far": "원거리 자르기",
+ "view_range.far.hint": "뷰 깊이 너머는 그리지 않으며 시트와 인쇄에도 적용됩니다.",
+ "view_range.far.err": "뷰 깊이는 0보다 큰 길이입니다"
 }

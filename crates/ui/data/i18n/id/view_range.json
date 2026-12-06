@@ -14,5 +14,8 @@
  "view_range.err.top_below_cut": "Bagian atas rentang tidak boleh di bawah bidang potong",
  "view_range.crop": "Wilayah potong",
  "view_range.crop.hint": "Hanya yang di dalamnya yang ditampilkan, juga di lembar dan cetakan. Seret bingkainya di denah untuk mengubahnya.",
- "view_range.crop.small": "Wilayah potong minimal 0,1 m tiap sisi"
+ "view_range.crop.small": "Wilayah potong minimal 0,1 m tiap sisi",
+ "view_range.far": "Potong jauh",
+ "view_range.far.hint": "Di luar kedalaman tampilan tidak ada yang digambar, juga di lembar dan cetakan.",
+ "view_range.far.err": "Kedalaman tampilan adalah panjang di atas nol"
 }

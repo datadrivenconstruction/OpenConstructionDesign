@@ -13,6 +13,11 @@ at 5,0
 at 5,5
 key Escape
 key Escape
+mode wall
+at 0,0
+at 8,0
+key Escape
+key Escape
 mode select
 fit
 frames 4
