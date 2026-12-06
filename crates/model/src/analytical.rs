@@ -854,6 +854,24 @@ impl Model {
                     .optional()?;
                 if let Some(r) = rid {
                     inv = inv.restore(db, "analytical_adj", "id", r)?;
+                    // edited in place: a reinsert could reuse the id, and undo would then delete it
+                    if !empty {
+                        db.execute(
+                            "UPDATE analytical_adj SET dax=?2, day=?3, daz=?4, dbx=?5, dby=?6, dbz=?7,                              rel_a=?8, rel_b=?9 WHERE id=?1",
+                            params![
+                                r,
+                                v[0],
+                                v[1],
+                                v[2],
+                                v[3],
+                                v[4],
+                                v[5],
+                                a.release_start.map(|r| r.name()),
+                                a.release_end.map(|r| r.name())
+                            ],
+                        )?;
+                        continue;
+                    }
                     db.execute("DELETE FROM analytical_adj WHERE id=?1", [r])?;
                 }
                 if !empty {

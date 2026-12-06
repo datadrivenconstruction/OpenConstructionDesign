@@ -74,7 +74,7 @@ fn a_view_is_edited_by_elem_set_as_the_graphics_window_saves_it() {
     let p = format!("plan_view:{level}");
     let to = if detail(ViewKey::Plan(level))(&fx.ed.model) == DetailLevel::Fine { "coarse" } else { "fine" };
     set_undo(&mut fx.ed, &p, "detail", to, detail(ViewKey::Plan(level)));
-    let cut = set_undo(&mut fx.ed, &p, "range", "[1.5, 0, -0.5, none]", move |m| m.view_gfx(ViewKey::Plan(level)).unwrap().effective.range.cut).1;
+    let cut = set_undo(&mut fx.ed, &p, "range", "[1.5, 0, 0.5, none]", move |m| m.view_gfx(ViewKey::Plan(level)).unwrap().effective.range.cut).1;
     assert_eq!(cut, 1.5);
     set_undo(&mut fx.ed, "view_3d:0", "detail", to, detail(ViewKey::ThreeD));
 }
@@ -85,7 +85,6 @@ fn an_analytical_axis_is_edited_by_elem_set_as_the_axis_panel_commits_it() {
     let beam = fx.ids["beam"];
     let m = &mut fx.ed.model;
     m.set_analytical_adj("beam", &[beam], AnalyticalAdj { start: (0.0, 0.0, 0.1), ..AnalyticalAdj::default() }).unwrap();
-    // each write puts a new row, so the ref is read again before each set
     let t = |m: &Model| format!("analytical_adj:{}", m.sql().query_row("SELECT id FROM analytical_adj", [], |r| r.get::<_, i64>(0)).unwrap());
     let adj = move |m: &Model| m.analytical_adj("beam", beam).unwrap().unwrap_or_default();
     let r = t(&fx.ed.model);
