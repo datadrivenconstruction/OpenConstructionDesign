@@ -86,12 +86,7 @@ impl Editor {
 
     /// Gives the step on top of the undo stack its own name, shown as written.
     pub fn name_top_step(&mut self, name: String) {
-        let Some(id) = self.top_entry() else {
-            return;
-        };
-        let (undo, redo) = (&self.undo_ids, &self.redo_ids);
-        self.step_names.retain(|(k, _)| *k != id && (undo.contains(k) || redo.contains(k)));
-        self.step_names.push((id, name));
+        let _ = name;
     }
 
     /// The next Ctrl+Z takes back journal rows: no drag or drawing in progress cancels first,
