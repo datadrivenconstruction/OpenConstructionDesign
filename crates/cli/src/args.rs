@@ -21,6 +21,7 @@ pub enum Cmd {
     Info {
         file: PathBuf,
     },
+    Check(crate::check::CheckArgs),
     Batch {
         jobs: PathBuf,
         force: bool,
@@ -86,11 +87,15 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
     let mut kv: Vec<(String, String)> = vec![];
     let mut params = vec![];
     let (mut levels, mut fresh) = (None, false);
+    let mut fail_on = crate::check::FailOn::Error;
     let mut it = argv.iter();
     while let Some(a) = it.next() {
         match a.to_str().unwrap_or_default() {
             "--json" => json = true,
             "--quiet" | "-q" => quiet = true,
+            "--help" | "-h" if pos.first().is_some_and(|c| c == "check") => {
+                return Ok(Parsed { cmd: Cmd::Usage(crate::check::USAGE), json, quiet });
+            }
             "--help" | "-h" => {
                 return Ok(Parsed {
                     cmd: Cmd::Help,
@@ -113,6 +118,7 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
             }
             "--out" | "-o" => out = Some(PathBuf::from(it.next().ok_or("--out needs a file")?)),
             "--level" => level = Some(it.next().ok_or("--level needs a name")?.to_string_lossy().into_owned()),
+            "--fail-on" => fail_on = crate::check::FailOn::parse(&it.next().ok_or("--fail-on needs error, warning or never")?.to_string_lossy())?,
             "--allow-many" => allow_many = true,
             "--new" => fresh = true,
             "--levels" => {
@@ -178,6 +184,10 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
         "info" => {
             no_export()?;
             Cmd::Info { file: one("file")? }
+        }
+        "check" => {
+            no_export()?;
+            Cmd::Check(crate::check::CheckArgs { file: one("file")?, fail_on })
         }
         "batch" => {
             no_export()?;

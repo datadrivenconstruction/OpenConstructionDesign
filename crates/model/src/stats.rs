@@ -321,7 +321,16 @@ impl Model {
             params![level, option],
             |r| r.get(0),
         )?;
-        add("wall", t.walls, 0.0, t.wall_face_area, t.wall_volume, "");
+        let wall_ids: Vec<i64> = {
+            let mut st = db.prepare(&format!(
+                "SELECT w.id FROM wall w WHERE w.level=?1 AND NOT {}",
+                hidden_sql("'wall'", "w.id")
+            ))?;
+            let v = st.query_map(params![level, option], |r| r.get(0))?.collect::<Result<_, _>>()?;
+            v
+        };
+        let wall_length: f64 = wall_ids.iter().filter_map(|&id| self.wall_length(id).ok()).sum();
+        add("wall", t.walls, wall_length, t.wall_face_area, t.wall_volume, "");
         add("curtain_wall", t.curtains, 0.0, t.curtain_panel_area, 0.0, "");
         add("door", t.doors, 0.0, t.door_area, 0.0, "");
         add("window", t.windows, 0.0, t.window_area, 0.0, "");
@@ -364,6 +373,15 @@ impl Model {
                 add(key, 0, l, 0.0, v, &m);
             }
         }
+        // roofs: the area of each is that of its largest layer, not the sum of the layers
+        let roof_area: f64 = db
+            .query_row(
+                "SELECT coalesce(sum(a),0) FROM (SELECT max(q.area) a FROM roof_qty q JOIN roof r ON r.id=q.roof                  WHERE r.level=?1 GROUP BY r.id)",
+                [level],
+                |r| r.get(0),
+            )
+            .unwrap_or(0.0);
+        add("roof", 0, 0.0, roof_area, 0.0, "");
         // parametric solids (script members, plates, free forms) by their IFC class
         let mut st = db.prepare(
             "SELECT s.ifc_class, s.def, s.material, coalesce(q.volume,0) FROM solid s \
@@ -463,6 +481,8 @@ mod tests {
         let cat = |k: &str| lv[0].categories.iter().find(|c| c.key == k).map_or(-1.0, |c| c.area);
         assert!((cat("wall") - a.wall_face_area).abs() < 1e-12);
         assert!((cat("door") - a.door_area).abs() < 1e-12);
+        let wall_len = lv[0].categories.iter().find(|c| c.key == "wall").map_or(0.0, |c| c.length);
+        assert!((wall_len - 20.0).abs() < 1e-9, "wall axis length: {wall_len}");
         assert_eq!(a.slabs, 1);
         assert_eq!(b.slabs, 1);
         assert!((a.slab_area - 24.0).abs() < 1e-9);

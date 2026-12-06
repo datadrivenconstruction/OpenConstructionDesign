@@ -17,6 +17,7 @@ pub mod info;
 pub mod load;
 pub mod new;
 #[cfg(feature = "link")]
+pub mod check;
 pub mod publish;
 pub mod run;
 #[cfg(feature = "ai")]
@@ -76,6 +77,8 @@ ddc <command> [options]     batch work on model files, no window, no GPU
       has no place for is printed as a warning with the rows it held.
   ddc info <file> [--json]
       Element counts by category, levels and import warnings.
+  ddc check <file> [--fail-on error|warning|never] [--json]
+      Run the model checks; exit 1 when a finding reaches the --fail-on level (default error).
   ddc batch <jobs.json>
       Run a list of independent jobs; a failed job does not stop the others.
       jobs.json: {\"jobs\": [{\"id\": \"a\", \"file\": \"in.ifc\", \"info\": true,
