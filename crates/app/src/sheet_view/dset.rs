@@ -181,7 +181,7 @@ fn tag_and_plan(
 fn tag(m: &mut ddc_model::Model, lang: Lang) -> Result<(), ddc_model::Error> {
     let lv = io::tag_levels(m).map_err(sheet_error)?;
     let text = |k: &str| msg_in(lang, k, &[]);
-    m.tag_for_drawings(&lv, &io::mark_prefix(&text))
+    m.tag_for_drawings(&lv, &io::mark_prefix(&text)).map(|_| ())
 }
 
 /// The sheets of the set, in sheet order.
