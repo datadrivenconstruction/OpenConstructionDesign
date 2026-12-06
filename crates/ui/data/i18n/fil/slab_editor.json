@@ -1,0 +1,13 @@
+{
+ "tool.sketch.finish_tip": "Isinasara ang balangkas at ginagawa ang elemento (Enter)",
+ "tool.sketch.cancel_tip": "Itinatapon ang buong balangkas; nananatiling bukas ang tool (Esc ay umaatras ng isang punto)",
+ "tool.sketch.cancel_none": "Wala pang naiguhit",
+ "tool.err.no_walls_picked": "I-click muna ang mga pader ng balangkas",
+ "hint.floor.made": "Nagawa: Sahig · i-click para sa susunod",
+ "hint.struct_slab.made": "Nagawa: Istrukturang plaka · i-click para sa susunod",
+ "hint.ceiling.made": "Nagawa: Kisame · i-click para sa susunod",
+ "hint.roof.made": "Nagawa: Bubong · i-click para sa susunod",
+ "hint.ceiling.pick": "Kisame: mag-click sa loob ng loop ng mga pader · para iguhit ang balangkas, i-off ang “Awtomatiko mula sa dingding”",
+ "cmd.arch.floor.gloss": "slab sa antas",
+ "cmd.arch.ceiling.gloss": "nakabitin, sa ilalim ng slab"
+}

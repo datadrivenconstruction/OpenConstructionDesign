@@ -1,0 +1,13 @@
+{
+ "tool.sketch.finish_tip": "Lukker omrisset og oppretter elementet (Enter)",
+ "tool.sketch.cancel_tip": "Forkaster hele omrisset; verktøyet forblir aktivt (Esc går ett punkt tilbake)",
+ "tool.sketch.cancel_none": "Ingenting skissert ennå",
+ "tool.err.no_walls_picked": "Klikk først på veggene i omrisset",
+ "hint.floor.made": "Opprettet: Gulv · klikk for den neste",
+ "hint.struct_slab.made": "Opprettet: Bærende dekke · klikk for den neste",
+ "hint.ceiling.made": "Opprettet: Tak · klikk for den neste",
+ "hint.roof.made": "Opprettet: Takflate · klikk for den neste",
+ "hint.ceiling.pick": "Tak: klikk innenfor en veggsløyfe · slå av «Automatisk fra vegger» for å skissere omrisset",
+ "cmd.arch.floor.gloss": "dekke på etasjen",
+ "cmd.arch.ceiling.gloss": "nedhengt himling, under dekket"
+}

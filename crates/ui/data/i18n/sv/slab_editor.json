@@ -1,0 +1,13 @@
+{
+ "tool.sketch.finish_tip": "Stänger konturen och skapar elementet (Enter)",
+ "tool.sketch.cancel_tip": "Förkastar hela konturen; verktyget förblir aktivt (Esc går en punkt tillbaka)",
+ "tool.sketch.cancel_none": "Inget skissat än",
+ "tool.err.no_walls_picked": "Klicka först på konturens väggar",
+ "hint.floor.made": "Skapat: Golv · klicka för nästa",
+ "hint.struct_slab.made": "Skapat: Bärande bjälklag · klicka för nästa",
+ "hint.ceiling.made": "Skapat: Tak · klicka för nästa",
+ "hint.roof.made": "Skapat: Tak · klicka för nästa",
+ "hint.ceiling.pick": "Tak: klicka inuti en väggslinga · stäng av ”Automatiskt från väggar” för att skissa konturen",
+ "cmd.arch.floor.gloss": "bjälklag på våningen",
+ "cmd.arch.ceiling.gloss": "undertak, under bjälklaget"
+}
