@@ -89,24 +89,74 @@ impl Default for Place {
     }
 }
 
+/// The side the pinned panel docks to, beside the views.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Dock {
+    /// The far end of the reading direction: right in left-to-right scripts.
+    #[default]
+    End,
+    Left,
+    Right,
+}
+
+impl Dock {
+    fn key(self) -> &'static str {
+        match self {
+            Dock::End => "end",
+            Dock::Left => "left",
+            Dock::Right => "right",
+        }
+    }
+
+    fn of(s: &str) -> Dock {
+        match s {
+            "left" => Dock::Left,
+            "right" => Dock::Right,
+            _ => Dock::End,
+        }
+    }
+}
+
+/// The screen side of the pinned panel.
+pub fn dock_side(d: Dock, rtl: bool) -> egui::panel::Side {
+    match d {
+        Dock::Left => egui::panel::Side::Left,
+        Dock::Right => egui::panel::Side::Right,
+        Dock::End if rtl => egui::panel::Side::Left,
+        Dock::End => egui::panel::Side::Right,
+    }
+}
+
+/// W6: a drawing tool that starts folds the open card for its run, so clicks reach the drawing;
+/// the end of the tool brings the card back. Returns whether the card stays out of the way.
+pub fn tool_away(was: bool, now: bool, away: bool) -> bool {
+    match (was, now) {
+        (false, true) => true,
+        (true, false) => false,
+        _ => away,
+    }
+}
+
 /// What is kept between runs; a file of its own next to the settings.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct CardPrefs {
     pub mode: Mode,
     pub place: Place,
+    pub dock: Dock,
 }
 
 impl CardPrefs {
     /// What a first start gets: the floating card.
     pub fn fresh() -> Self {
-        CardPrefs { mode: Mode::Card, place: Place::default() }
+        CardPrefs { mode: Mode::Card, place: Place::default(), dock: Dock::End }
     }
 
     pub fn text(&self) -> String {
         let p = &self.place;
         format!(
-            "ai_chat_mode={}\nai_card_side={}\nai_card_dx={}\nai_card_dy={}\nai_card_anchor={}\nai_card_w={}\nai_card_h_max={}\n",
+            "ai_chat_mode={}\nai_dock_side={}\nai_card_side={}\nai_card_dx={}\nai_card_dy={}\nai_card_anchor={}\nai_card_w={}\nai_card_h_max={}\n",
             self.mode.key(),
+            self.dock.key(),
             if p.end { "end" } else { "start" },
             p.dx,
             p.dy,
@@ -123,6 +173,7 @@ impl CardPrefs {
             let v = v.trim();
             match k.trim() {
                 "ai_chat_mode" => c.mode = Mode::of(v),
+                "ai_dock_side" => c.dock = Dock::of(v),
                 "ai_card_side" => c.place.end = v != "start",
                 "ai_card_anchor" => c.place.bottom = v != "top",
                 "ai_card_dx" => c.place.dx = num(v).unwrap_or(c.place.dx),
@@ -434,6 +485,8 @@ pub enum Cmd {
     Left,
     Right,
     Reset,
+    /// Pin the panel to this screen side.
+    Dock(Dock),
 }
 
 #[derive(Default)]
@@ -444,6 +497,9 @@ pub struct CardUi {
     ready: bool,
     /// The person opened the card by hand in views too narrow for it.
     pub hand_open: bool,
+    /// A drawing tool started over the open card: folded until it ends (`tool_away`).
+    pub tool_away: bool,
+    tool_was: bool,
     /// The card is drawn as the button this frame.
     pub folded_now: bool,
     /// A tool of the drawing takes typed values this frame.
@@ -496,6 +552,7 @@ impl CardUi {
             Cmd::Expand => {
                 self.prefs.mode = Mode::Card;
                 self.hand_open = true;
+                self.tool_away = false;
                 self.seen_len = log_len;
             }
             Cmd::Pin => self.prefs.mode = Mode::Pinned,
@@ -503,6 +560,10 @@ impl CardUi {
             Cmd::Left => self.prefs.place.end = rtl,
             Cmd::Right => self.prefs.place.end = !rtl,
             Cmd::Reset => self.prefs.place = Place::default(),
+            Cmd::Dock(d) => {
+                self.prefs.mode = Mode::Pinned;
+                self.prefs.dock = d;
+            }
         }
         self.drag = None;
         self.save();
@@ -652,8 +713,34 @@ pub(super) fn header_buttons(
                     acts.push(Action::Card(cmd));
                 }
             }
+            ui.separator();
+            // M6: a dock beside the views leaves the drawing whole
+            for (key, d) in [("ai.dock.left", Dock::Left), ("ai.dock.right", Dock::Right)] {
+                let label = ddc_ui::rtl::display(&cat.t(key)).into_owned();
+                let tip = cat.t("ai.dock.hint");
+                if Button::quiet(&label).tooltip(&tip, "").show(ui, th).clicked() {
+                    acts.push(Action::Card(Cmd::Dock(d)));
+                }
+            }
         });
     });
+}
+
+/// The pinned panel's move to the other side of the views.
+pub(super) fn dock_swap_button(
+    ui: &mut Ui,
+    cx: &Cx<'_>,
+    icons: &mut IconCache,
+    dock: Dock,
+    acts: &mut Vec<Action>,
+) {
+    let (key, to) = match dock_side(dock, ddc_ui::i18n::rtl()) {
+        egui::panel::Side::Left => ("ai.dock.right", Dock::Right),
+        egui::panel::Side::Right => ("ai.dock.left", Dock::Left),
+    };
+    if widgets::icon_button(ui, icons, cx.th, "mirror", false, &cx.cat.t(key)).clicked() {
+        acts.push(Action::Card(Cmd::Dock(to)));
+    }
 }
 
 /// Leaving this talk would stop an answer or drop a draft: asked first.
@@ -1543,7 +1630,11 @@ fn draw(st: &mut PanelUi, app: &mut EditorApp, ctx: &egui::Context, area: Rect) 
         || app.plan.b.active()
         || app.view.e3.busy()
         || crate::sel_dims::typing().is_some();
-    let folded = st.card.prefs.mode == Mode::Collapsed || (narrow && !st.card.hand_open);
+    // a point the assistant itself asked for is picked with its question in view
+    let tool = !st.point.active() && (app.active_command().is_some() || app.ed.tool_armed());
+    st.card.tool_away = tool_away(st.card.tool_was, tool, st.card.tool_away);
+    st.card.tool_was = tool;
+    let folded = st.card.prefs.mode == Mode::Collapsed || (narrow && !st.card.hand_open) || st.card.tool_away;
     st.card.folded_now = folded;
     if !folded {
         st.card.seen_len = st.log.len();

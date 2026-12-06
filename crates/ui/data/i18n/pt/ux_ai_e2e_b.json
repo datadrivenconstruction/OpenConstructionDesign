@@ -1,0 +1,9 @@
+{
+ "ai.currency.label": "Moeda dos preços",
+ "ai.currency.tip": "Código de três letras (ISO 4217) da moeda dos preços acima. Vazio: USD, a moeda em que os fornecedores publicam os preços. Cada custo é mostrado com ela.",
+ "ai.currency.bad": "Use um código de moeda de três letras, como USD ou EUR.",
+ "ai.dock.left": "Acoplar à esquerda",
+ "ai.dock.right": "Acoplar à direita",
+ "ai.dock.hint": "Fixe o assistente ao lado das vistas: ele não cobre nenhuma parte do desenho.",
+ "ai.money": "{amount} {currency}"
+}
