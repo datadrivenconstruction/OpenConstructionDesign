@@ -11,5 +11,8 @@
  "view_range.err.not_finite": "Unesite duljinu u svako polje",
  "view_range.err.cut_not_above_bottom": "Ravnina presjeka mora biti iznad dna",
  "view_range.err.negative_depth": "Dubina pogleda ne može biti negativna",
- "view_range.err.top_below_cut": "Vrh raspona ne smije biti ispod ravnine presjeka"
+ "view_range.err.top_below_cut": "Vrh raspona ne smije biti ispod ravnine presjeka",
+ "view_range.crop": "Područje obrezivanja",
+ "view_range.crop.hint": "Prikazuje se samo ono unutra, i na listovima i pri ispisu. Povucite njegov okvir na tlocrtu da ga promijenite.",
+ "view_range.crop.small": "Područje obrezivanja ima najmanje 0,1 m po stranici"
 }

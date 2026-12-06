@@ -1311,6 +1311,42 @@
   "writes": true
  },
  {
+  "id": "set_view_visibility",
+  "base": "house",
+  "calls": [
+   {
+    "tool": "set_view_visibility",
+    "args": {
+     "title": "No furniture",
+     "view": "3d",
+     "category": "comp",
+     "visible": false
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
+  "id": "set_view_crop",
+  "base": "house",
+  "calls": [
+   {
+    "tool": "set_view_crop",
+    "args": {
+     "title": "Core",
+     "view": "level:{upper}",
+     "crop": [
+      0.0,
+      0.0,
+      6.0,
+      6.0
+     ]
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
   "id": "set_material",
   "base": "house",
   "calls": [

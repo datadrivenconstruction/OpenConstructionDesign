@@ -157,6 +157,7 @@ pub mod plan_cycle;
 pub mod plan_hovertip;
 pub mod plan_empty;
 pub mod nav_cursor;
+pub mod plan_crop;
 pub mod plan_hud;
 pub mod plan_range;
 pub mod plan_view;

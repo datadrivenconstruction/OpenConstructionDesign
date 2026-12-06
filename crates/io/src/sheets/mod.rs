@@ -49,7 +49,7 @@ pub use output::{
     LEGEND_LINES, LEGEND_MATERIALS, LEGEND_WALL_TYPES, SHEET_LIST,
 };
 pub use set::{
-    compose_sheet, export_sheets_pdf, extent, file_name, print_composed, print_sheet, to_pdf,
+    compose_sheet, effective_crop, export_sheets_pdf, extent, file_name, print_composed, print_sheet, to_pdf,
     unique_name, view_drawing, Composed, Ctx, Placed, PlacedKind, PlanMarks, SheetRefs,
     POCHE_FROM,
 };

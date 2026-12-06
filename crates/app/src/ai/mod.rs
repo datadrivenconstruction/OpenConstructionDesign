@@ -52,6 +52,7 @@ pub mod ghost;
 pub mod lower;
 pub mod materials;
 pub mod modify_cmds;
+pub mod view_cmds;
 pub mod modify_plan;
 pub mod room_cmd;
 mod room_fixed;

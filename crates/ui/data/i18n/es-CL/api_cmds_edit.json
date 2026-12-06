@@ -21,5 +21,7 @@
  "api.cmd.generate_block": "Planificar una manzana de edificios en terrenos con reglas de emplazamiento compartidas",
  "api.cmd.edit_mass": "Agrega un paso de historial a una masa: empujar, borrador, vaciado, empalme, chaflán, desfase o división",
  "api.cmd.mass_to_family": "Crear una familia de componentes a partir de la línea de tiempo de una masa",
- "api.cmd.set_georef": "Definir la georreferencia: punto base, giro, escala, sistema de coordenadas"
+ "api.cmd.set_georef": "Definir la georreferencia: punto base, giro, escala, sistema de coordenadas",
+ "api.cmd.set_view_visibility": "Mostrar u ocultar una categoría en una vista",
+ "api.cmd.set_view_crop": "Definir o quitar la región de recorte de una vista"
 }

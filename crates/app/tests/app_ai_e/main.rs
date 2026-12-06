@@ -19,6 +19,7 @@ mod e2e_ai_elem_quality;
 mod e2e_ai_one_system;
 mod e2e_ai_g15_tank;
 mod e2e_ai_georef;
+mod e2e_ai_view_settings;
 mod e2e_ai_h15_add_theatre;
 mod e2e_ai_live_iconic;
 mod e2e_ai_mep_net;

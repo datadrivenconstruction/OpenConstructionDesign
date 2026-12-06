@@ -84,6 +84,23 @@ fn me(e: ddc_model::Error) -> SheetError {
     SheetError(e.to_string())
 }
 
+/// The crop a viewport draws with: its own, the view's crop region, or where both are set the
+/// part they share (an empty overlap keeps the viewport's own).
+pub fn effective_crop(m: &Model, v: &ViewportDef) -> Result<Option<[f64; 4]>, SheetError> {
+    let key = match v.view {
+        ViewRef::Plan { level, .. } => ddc_model::ViewKey::Plan(level),
+        ViewRef::View(id) => ddc_model::ViewKey::Section(id),
+    };
+    let view = m.view_crop(key).map_err(me)?;
+    Ok(match (v.crop, view) {
+        (Some(a), Some(b)) => {
+            let c = [a[0].max(b[0]), a[1].max(b[1]), a[2].min(b[2]), a[3].min(b[3])];
+            Some(if c[2] > c[0] && c[3] > c[1] { c } else { a })
+        }
+        (a, b) => a.or(b),
+    })
+}
+
 /// Drawing of a viewport's view in model coordinates.
 pub fn view_drawing(m: &Model, v: &ViewportDef) -> Result<PlanView, SheetError> {
     match v.view {
@@ -793,7 +810,10 @@ pub(super) fn move_viewport(dr: &mut SheetDrawing, k: usize, d: [f64; 2]) {
 /// The whole model sheet `id`: viewports, captions, revisions, schedules, title-block auto fields.
 pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetError> {
     let s = m.sheet(id).map_err(me)?;
-    let vps = m.viewports(id).map_err(me)?;
+    let mut vps = m.viewports(id).map_err(me)?;
+    for (_, v) in &mut vps {
+        v.crop = effective_crop(m, v)?;
+    }
     let levels = m.level_list().map_err(me)?;
     let mut views = vec![];
     let mut notes = vec![];

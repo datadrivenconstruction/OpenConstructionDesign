@@ -22,5 +22,7 @@
  "api.cmd.measure_save": "Salva una misura in una vista",
  "api.cmd.edit_mass": "Aggiunge un passo di cronologia a un volume: estrusione, bozza, guscio, raccordo, smusso, offset o divisione",
  "api.cmd.mass_to_family": "Crea una famiglia di componenti da una cronologia di volume",
- "api.cmd.set_georef": "Imposta il georiferimento: punto base, rotazione, scala, sistema di coordinate"
+ "api.cmd.set_georef": "Imposta il georiferimento: punto base, rotazione, scala, sistema di coordinate",
+ "api.cmd.set_view_visibility": "Mostra o nascondi una categoria in una vista",
+ "api.cmd.set_view_crop": "Imposta o rimuovi la regione di ritaglio di una vista"
 }

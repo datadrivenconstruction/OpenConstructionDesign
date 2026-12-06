@@ -22,5 +22,7 @@
  "api.cmd.measure_save": "Salvestab mõõtmise vaatesse",
  "api.cmd.edit_mass": "Lisab massile ajaloosammu: tõmme, mustand, kest, ümardus, faas, nihe või jagamine",
  "api.cmd.mass_to_family": "Loob massi ajajoonest komponendiperekonna",
- "api.cmd.set_georef": "Georeferentsi määramine: baaspunkt, pööre, mõõtkava, koordinaatsüsteem"
+ "api.cmd.set_georef": "Georeferentsi määramine: baaspunkt, pööre, mõõtkava, koordinaatsüsteem",
+ "api.cmd.set_view_visibility": "Kategooria kuvamine või peitmine vaates",
+ "api.cmd.set_view_crop": "Vaate kärpimisala määramine või eemaldamine"
 }

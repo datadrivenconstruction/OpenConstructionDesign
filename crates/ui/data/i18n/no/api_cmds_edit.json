@@ -22,5 +22,7 @@
  "api.cmd.measure_save": "Lagre et mål i en visning",
  "api.cmd.edit_mass": "Legg til et historikktrinn i en masse: skyv, utkast, skall, avrunding, avfasing, forskyvning eller deling",
  "api.cmd.mass_to_family": "Lag en komponentfamilie fra en massetidslinje",
- "api.cmd.set_georef": "Angi georeferansen: basispunkt, rotasjon, skala, koordinatsystem"
+ "api.cmd.set_georef": "Angi georeferansen: basispunkt, rotasjon, skala, koordinatsystem",
+ "api.cmd.set_view_visibility": "Vis eller skjul en kategori i en visning",
+ "api.cmd.set_view_crop": "Angi eller fjern beskjæringsområdet for en visning"
 }

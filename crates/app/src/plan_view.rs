@@ -65,6 +65,8 @@ pub struct PlanView {
     bake: bool,
     /// Circuit wiring of the level (`wire_plan`).
     wires: crate::wire_plan::WireCache,
+    /// The level plan's crop region: frame, drag and the clip of what is drawn.
+    crop: crate::plan_crop::CropUi,
 }
 
 /// Paints the cached mesh on a key hit and says whether the layer must be painted (`run`);
@@ -163,6 +165,7 @@ impl Default for PlanView {
             wall_mesh: None,
             slab_mesh: None,
             wires: Default::default(),
+            crop: Default::default(),
             body_mesh: None,
             bake: true,
         }
@@ -572,8 +575,9 @@ impl PlanView {
                 }
             }
         }
-        let dim_took = self.dim_input(&resp, ed, &to_w);
-        let consumed = self.b.input(ui, &resp, ed, &to_w, 8.0 / self.scale);
+        let crop_took = self.crop.input(ui, &resp, ed, &to_s, &to_w);
+        let dim_took = !crop_took && self.dim_input(&resp, ed, &to_w);
+        let consumed = crop_took || self.b.input(ui, &resp, ed, &to_w, 8.0 / self.scale);
         if dim_took {
             // the press was on a dimension: no rubber band, no editor press/release
             self.b.drag = None;
@@ -684,9 +688,18 @@ impl PlanView {
             self.keys(ui, ed);
         }
 
-        let painter = ui.painter_at(rect);
+        let full = ui.painter_at(rect);
+        full.rect_filled(rect, 0.0, t.paper);
+        // a cropped plan is drawn only inside its region; the frame stays on the full pane
+        let crop = self.crop.crop(ed).map(|c| crate::plan_crop::screen(c, &to_s));
+        if let Some(r) = crop {
+            self.crop.paint(&full, r, t);
+        }
+        let painter = match crop {
+            Some(r) => full.with_clip_rect(r.intersect(rect)),
+            None => full,
+        };
         let ov = t.ov();
-        painter.rect_filled(rect, 0.0, t.paper);
         // grid: fine and coarse (×10), X/Y axes through the origin
         let (minor, major) = grid_levels(self.scale);
         let (w0, w1) = (to_w(rect.left_bottom()), to_w(rect.right_top()));

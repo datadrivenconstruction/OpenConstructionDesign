@@ -11,5 +11,8 @@
  "view_range.err.not_finite": "Geben Sie in jedem Feld eine Länge ein",
  "view_range.err.cut_not_above_bottom": "Die Schnittebene muss über der Unterkante liegen",
  "view_range.err.negative_depth": "Die Ansichtstiefe darf nicht negativ sein",
- "view_range.err.top_below_cut": "Die Oberkante des Bereichs darf nicht unter der Schnittebene liegen"
+ "view_range.err.top_below_cut": "Die Oberkante des Bereichs darf nicht unter der Schnittebene liegen",
+ "view_range.crop": "Zuschneidebereich",
+ "view_range.crop.hint": "Nur was innen liegt, wird gezeigt, auch auf Plänen und im Druck. Zum Ändern den Rahmen im Grundriss ziehen.",
+ "view_range.crop.small": "Ein Zuschneidebereich ist mindestens 0,1 m je Seite"
 }
