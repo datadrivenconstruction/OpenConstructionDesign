@@ -19,6 +19,7 @@
  "deliver.replaces": "Ersetzt die Dateien des letzten Laufs: {names}",
  "deliver.undo_note": "Der Plansatz ist ein Rückgängig-Schritt. Dateien auf dem Datenträger bleiben wie geschrieben.",
  "deliver.go": "Pläne und Dateien erstellen",
+ "deliver.replace_go": "Dateien ersetzen und Pläne erstellen",
  "deliver.go_files": "Dateien schreiben",
  "deliver.why.nothing": "Plansatz oder mindestens eine Datei einschalten",
  "deliver.why.no_sheets": "PDF und DXF drucken Blätter: Plansatz einschalten",

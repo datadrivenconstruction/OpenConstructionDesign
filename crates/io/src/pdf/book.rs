@@ -17,6 +17,8 @@ use super::writer::{
 use super::{PdfError, PdfImage, Sheet};
 use std::sync::Arc;
 
+/// The program named in the document information of every PDF it writes.
+pub const PRODUCER: &str = concat!("OpenConstructionDesign ", env!("CARGO_PKG_VERSION"));
 const CATALOG: usize = 1;
 const PAGES: usize = 2;
 const F1: usize = 3;
@@ -45,6 +47,8 @@ pub struct PdfBook<W: Write> {
     /// Images already written to the file, and their object numbers.
     images: Vec<(Arc<PdfImage>, usize)>,
     broken: bool,
+    /// Document information (title, producer) written at the end.
+    info: Option<(String, String)>,
 }
 
 fn io_err(e: std::io::Error) -> PdfError {
@@ -70,7 +74,13 @@ impl<W: Write> PdfBook<W> {
             candidates: None,
             images: vec![],
             broken: false,
+            info: None,
         })
+    }
+
+    /// The document information a PDF viewer shows: its title and the program that made it.
+    pub fn set_info(&mut self, title: &str, producer: &str) {
+        self.info = Some((title.to_string(), producer.to_string()));
     }
 
     pub fn page_count(&self) -> usize {
@@ -271,6 +281,18 @@ impl<W: Write> PdfBook<W> {
              /D << /Order [{refs}] /OFF [{off}] >> >> >>"
         );
         self.object(CATALOG, cat.as_bytes())?;
+        let mut info_ref = String::new();
+        if let Some((title, producer)) = self.info.clone() {
+            self.offs.push(0);
+            let id = self.offs.len();
+            let mut b = b"<< /Title ".to_vec();
+            write_utf16_hex(&mut b, &title);
+            b.extend_from_slice(b" /Producer ");
+            write_utf16_hex(&mut b, &producer);
+            b.extend_from_slice(b" >>");
+            self.object(id, &b)?;
+            info_ref = format!(" /Info {id} 0 R");
+        }
 
         let xref = self.pos;
         let mut tail = format!("xref\n0 {}\n0000000000 65535 f \n", self.offs.len() + 1);
@@ -278,7 +300,7 @@ impl<W: Write> PdfBook<W> {
             tail += &format!("{off:010} 00000 n \n");
         }
         tail += &format!(
-            "trailer\n<< /Size {} /Root {CATALOG} 0 R >>\nstartxref\n{xref}\n%%EOF\n",
+            "trailer\n<< /Size {} /Root {CATALOG} 0 R{info_ref} >>\nstartxref\n{xref}\n%%EOF\n",
             self.offs.len() + 1
         );
         self.write(tail.as_bytes())?;
@@ -390,5 +412,19 @@ mod tests {
         b.add_page(&page("ok", "A")).unwrap();
         let pdf = PdfFile::parse(&b.finish().unwrap()).unwrap();
         assert_eq!(pdf.page_count(), 1);
+    }
+
+    #[test]
+    fn document_information_carries_title_and_producer() {
+        let mut b = PdfBook::new(Vec::new()).unwrap();
+        b.set_info("Haus Müller", "OpenConstructionDesign 1");
+        b.add_page(&page("ok", "A")).unwrap();
+        let bytes = b.finish().unwrap();
+        let text = String::from_utf8_lossy(&bytes);
+        assert!(text.contains("/Info "), "the trailer names the information object");
+        let hex = |s: &str| s.encode_utf16().map(|u| format!("{u:04X}")).collect::<String>();
+        assert!(text.contains(&format!("/Title <FEFF{}>", hex("Haus Müller"))));
+        assert!(text.contains(&format!("/Producer <FEFF{}>", hex("OpenConstructionDesign 1"))));
+        assert_eq!(PdfFile::parse(&bytes).unwrap().page_count(), 1, "still a valid book");
     }
 }

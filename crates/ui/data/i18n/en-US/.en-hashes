@@ -34,6 +34,7 @@
 "cmd.data.export_dwg.desc": "0ffac85d",
 "cmd.mgr.scope": "4b551944",
 "cmd.mgr.scope.desc": "64d7ab18",
+"deliver.replace_go": "f2b400bc",
 "dwg.beside": "897fc00a",
 "dwg.cancelled": "107c2ad4",
 "dwg.done": "5139bb52",

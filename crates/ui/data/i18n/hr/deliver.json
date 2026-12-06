@@ -19,6 +19,7 @@
  "deliver.replaces": "Zamjenjuje datoteke zadnjeg pokretanja: {names}",
  "deliver.undo_note": "Komplet crteža je jedan korak poništavanja. Datoteke na disku ostaju kakve su zapisane.",
  "deliver.go": "Izradi crteže i datoteke",
+ "deliver.replace_go": "Zamijeni datoteke i izradi nacrte",
  "deliver.go_files": "Zapiši datoteke",
  "deliver.why.nothing": "Uključi komplet crteža ili barem jednu datoteku",
  "deliver.why.no_sheets": "PDF i DXF ispisuju listove: uključi komplet crteža",

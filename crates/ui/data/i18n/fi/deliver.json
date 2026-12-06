@@ -19,6 +19,7 @@
  "deliver.replaces": "Korvaa edellisen ajon tiedostot: {names}",
  "deliver.undo_note": "Piirustussarja on yksi kumoamisaskel. Levylle kirjoitetut tiedostot pysyvät sellaisinaan.",
  "deliver.go": "Tee piirustukset ja tiedostot",
+ "deliver.replace_go": "Korvaa tiedostot ja tee piirustukset",
  "deliver.go_files": "Kirjoita tiedostot",
  "deliver.why.nothing": "Kytke piirustussarja tai vähintään yksi tiedosto päälle",
  "deliver.why.no_sheets": "PDF- ja DXF-arkit tulostuvat: kytke piirustussarja päälle",

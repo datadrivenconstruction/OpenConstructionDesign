@@ -137,3 +137,50 @@ fn north_and_east_letters_follow_the_document_language() {
     assert_eq!(io::anno_fmt("gost", Some(&echo)).north, "С");
     assert_eq!(io::anno_fmt("gost", None).north, "С");
 }
+
+#[test]
+fn title_block_takes_project_info_in_drawing_language() {
+    let mut ed = editor();
+    let info = ddc_model::ProjectInfo {
+        name: "Haus Müller".into(),
+        client: "Familie Müller".into(),
+        author: "A. Beispiel".into(),
+        ..Default::default()
+    };
+    ed.model.set_project_info(&info).unwrap();
+    let g = sheet(&mut ed, "gost");
+    let i = sheet(&mut ed, "iso");
+    // drawing language German while the interface is Russian: values from the project
+    // information, labels in German; the ISO norm keeps its own fixed labels
+    let gw = in_lang(&mut ed, Some("de"), true, |ed| words(ed, g));
+    assert!(gw.iter().any(|w| w.contains("Haus Müller")), "{gw:?}");
+    assert!(has(&gw, "Revisionen") && !has(&gw, "Изм."), "{gw:?}");
+    let iw = in_lang(&mut ed, Some("de"), true, |ed| words(ed, i));
+    assert!(has(&iw, "Familie Müller") && has(&iw, "A. Beispiel"), "{iw:?}");
+    // an English drawing shows the same values with English labels
+    let ew = in_lang(&mut ed, Some("en"), true, |ed| words(ed, g));
+    assert!(ew.iter().any(|w| w.contains("Haus Müller")) && has(&ew, "Revisions"), "{ew:?}");
+}
+
+#[test]
+fn plans_and_files_twice_keeps_one_set() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    ed.model.add_level("Level 2", 3.0).unwrap();
+    let levels: Vec<i64> = ed.model.level_list().unwrap().iter().map(|l| l.0).collect();
+    let tpl = SheetDef::new("A-101", "Plan");
+    // the sheets-per-level command run again once a level has been added
+    let a = ed.model.add_plan_sheets_to_set("Level plans", &tpl, &levels[..1], 100.0, (200.0, 150.0)).unwrap();
+    let b = ed.model.add_plan_sheets_to_set("Level plans", &tpl, &levels[1..], 100.0, (200.0, 150.0)).unwrap();
+    assert_eq!(a.0, b.0, "the second run joins the first set");
+    let sets = ed.model.sheet_sets().unwrap();
+    assert_eq!(sets.len(), 1, "{sets:?}");
+    assert_eq!(sets[0].1, "Level plans");
+    assert_eq!(sets[0].2.len(), 2);
+    // the drawing set of Plans and files: two runs in a row give the same sheets
+    let mut count = vec![];
+    for _ in 0..2 {
+        crate::with_test_lang(false, || build_drawing_set(&mut ed, super::dset::DsetDialog::default().options(), false)).unwrap();
+        count.push((ed.model.sheets().unwrap().len(), ed.model.sheet_sets().unwrap().len()));
+    }
+    assert_eq!(count[0], count[1], "{count:?}");
+}
