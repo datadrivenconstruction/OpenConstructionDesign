@@ -15,5 +15,6 @@
  "hint.equipment.place": "Обладнання: виберіть місце · Esc — вийти",
  "cmd_buttons.table.opened": "Таблицю відкрито поруч із моделлю",
  "cmd_buttons.circuits.tip": "Відкриває список електричних кіл цієї моделі",
- "cmd_buttons.plan.already": "Ви вже у вигляді плану"
+ "cmd_buttons.plan.already": "Ви вже у вигляді плану",
+ "cmd_buttons.table.already": "Таблицю вже відкрито"
 }

@@ -15,5 +15,6 @@
  "hint.equipment.place": "Berendezés: válassz helyet · Esc a kilépéshez",
  "cmd_buttons.table.opened": "Táblázat megnyitva a modell mellett",
  "cmd_buttons.circuits.tip": "Ennek a modellnek az elektromos áramköreinek listájának megnyitása",
- "cmd_buttons.plan.already": "Már az alaprajzi nézetben van"
+ "cmd_buttons.plan.already": "Már az alaprajzi nézetben van",
+ "cmd_buttons.table.already": "A táblázat már meg van nyitva"
 }
