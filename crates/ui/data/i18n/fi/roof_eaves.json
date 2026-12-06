@@ -1,0 +1,5 @@
+{
+ "click.f.eaves": "Räystäs reunoittain",
+ "click.tip.eave": "Tämän reunan vaakasuora räystäs seinälinjan ulkopuolelle. Tyhjä käyttää katon räystästä ({roof}).",
+ "click.err.eave": "Räystäs on 0–{max}; jätä tyhjäksi käyttääksesi katon räystästä"
+}

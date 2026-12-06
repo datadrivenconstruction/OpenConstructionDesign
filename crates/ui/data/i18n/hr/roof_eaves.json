@@ -1,0 +1,5 @@
+{
+ "click.f.eaves": "Prepust po rubu",
+ "click.tip.eave": "Vodoravni prepust ovog ruba izvan linije zida. Prazno uzima prepust krova ({roof}).",
+ "click.err.eave": "Prepust je od 0 do {max}; ostavite prazno za prepust krova"
+}
