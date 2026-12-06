@@ -627,6 +627,7 @@ pub(crate) fn slab_parts(
     order.sort_by(|&a, &b| regions[b].area().abs().total_cmp(&regions[a].area().abs()));
     order
         .into_iter()
+        .take(1)
         .map(|i| {
             let r = &regions[i];
             let mut own: Vec<usize> =
