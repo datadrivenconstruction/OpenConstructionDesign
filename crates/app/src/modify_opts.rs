@@ -258,7 +258,7 @@ pub fn dist_field(
         .clone()
         .unwrap_or_else(|| crate::units::edit_length_mark(*dist, u, mark));
     let bad = stored.as_deref().and_then(|s| check_dist_mark(s, u, mark).err());
-    let err = crate::tr_lang(ru, bad.unwrap_or(Reject::NotLength).key(), &[]);
+    let err = crate::units::named_reason(ru, &label, &crate::tr_lang(ru, bad.unwrap_or(Reject::NotLength).key(), &[]));
     let out = TextField::new(&mut text)
         .id_salt("offset_opts.dist")
         .labelled_by(lr.id, &label)
