@@ -455,9 +455,18 @@ pub fn run(
                 r.pass(&mut app, vec![], 3);
             }
             "dwg-export" => {
+                // many sheets, so the first frame still shows the composing phase
+                let level = app.ed.model.level_list().map_err(|e| err(&e.to_string()))?[0].0;
+                let tpl = ddc_model::SheetDef::new("B-101", "Plan");
+                for k in 0..400 {
+                    let name = format!("Set {k}");
+                    app.ed
+                        .model
+                        .add_plan_sheet_set(&name, &tpl, &[level], 100.0, (176.4, 172.3))
+                        .map_err(|e| err(&e.to_string()))?;
+                }
                 crate::dwg_export::request(None, Some(std::env::temp_dir().join("ddc-shot.dwg")));
                 app.run(crate::dwg_export::CMD);
-                r.pass(&mut app, vec![], 1);
             }
             "mode" => app.ed.set_mode(match s.arg.as_str() {
                 "wall" => crate::wall_tool::Mode::Polyline,
