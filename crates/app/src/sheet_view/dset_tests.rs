@@ -219,3 +219,40 @@ fn type_marks_reach_the_schedules_and_undo_with_the_set() {
         "marks undone with the set"
     );
 }
+
+/// The dialog's Apply lays the set out off the UI thread: the call is back at once and the task
+/// card shows it; done, the set is written in one undo step; cancelled, the model is as it was.
+#[test]
+fn the_dialog_apply_runs_off_the_ui_thread_and_a_cancel_writes_nothing() {
+    use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+    use std::time::{Duration, Instant};
+    for cancel in [false, true] {
+        let mut a = EditorApp::new(editor(2), None, "test".into());
+        let before = a.ed.model.content_hash().unwrap();
+        let (sheets, undo) = (a.ed.model.sheets().unwrap().len(), a.ed.undo_len());
+        let go = Arc::new(AtomicBool::new(false));
+        crate::export_job::HOLD.with(|h| *h.borrow_mut() = Some(go.clone()));
+        let t = Instant::now();
+        assert!(super::dset::start_drawing_set(&mut a, DsetDialog::default().options(), 0));
+        assert!(t.elapsed() < Duration::from_millis(500), "the UI thread waited {:?}", t.elapsed());
+        let v = crate::shell::tasks_ui::current(&a).expect("the card shows the set");
+        assert_eq!(v.title, "dset.dlg.title");
+        assert!(v.cancellable);
+        if cancel {
+            crate::shell::tasks_ui::cancel(&mut a);
+        }
+        go.store(true, Relaxed);
+        while a.export_job.is_some() {
+            assert!(t.elapsed() < Duration::from_secs(120), "the set never ended");
+            crate::export_job::pump(&mut a);
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        if cancel {
+            assert_eq!(a.ed.model.content_hash().unwrap(), before, "a cancel writes nothing");
+            assert_eq!((a.ed.model.sheets().unwrap().len(), a.ed.undo_len()), (sheets, undo));
+        } else {
+            assert!(a.ed.model.sheets().unwrap().len() >= sheets + 5, "{:?}", a.ed.status);
+            assert_eq!(a.ed.undo_len(), undo + 1, "one undo step");
+        }
+    }
+}

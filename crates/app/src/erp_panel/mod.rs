@@ -11,7 +11,7 @@ pub mod ready;
 #[cfg(test)]
 mod tests;
 
-use std::sync::mpsc::{channel, Receiver, TryRecvError};
+use crate::jobs::{Job, Poll};
 
 use ddc_model::ElKey;
 
@@ -44,7 +44,7 @@ pub struct State {
     now: Option<Stand>,
     /// The model state the running check reads.
     next: Option<Stand>,
-    job: Option<Receiver<Result<Outcome, String>>>,
+    pub(crate) job: Option<Job<Outcome>>,
     /// The list of what goes is open: the first of the two presses.
     pub review: bool,
     /// Presses on "Show more": each adds `page::ROWS` rows.
@@ -126,7 +126,24 @@ pub fn register(a: &mut EditorApp) {
     a.register_command(CMD_CHECK, h_check);
 }
 
-/// Checks a copy of the model on a worker. The open model is not changed and nothing is sent.
+/// Title and stage of the check in the task card.
+pub const TITLE: &str = "cmd.erp.check";
+pub const STAGES: &[&str] = &["job.stage.check"];
+
+/// The running check for the status bar and the task card.
+pub fn view(a: &EditorApp) -> Option<crate::jobs::JobView> {
+    a.erp_page.job.as_ref().map(|j| j.view(STAGES, None))
+}
+
+/// Cancel: the check's result is dropped; the model was never changed.
+pub fn cancel(a: &mut EditorApp) {
+    if let Some(j) = &a.erp_page.job {
+        j.cancel();
+    }
+}
+
+/// Checks a copy of the model on a worker, with the shared task card and Cancel. The open model
+/// is not changed and nothing is sent.
 pub fn start_check(a: &mut EditorApp) {
     if a.erp_page.job.is_some() {
         return;
@@ -142,30 +159,28 @@ pub fn start_check(a: &mut EditorApp) {
         }
     };
     let kept = kept_package(a);
-    let (tx, rx) = channel();
-    let work = move || run(&bytes, kept.as_deref());
-    // no threads in the browser: the check runs now, its result waits in the channel
-    #[cfg(target_arch = "wasm32")]
-    let started: std::io::Result<()> = {
-        let _ = tx.send(work());
-        Ok(())
-    };
-    #[cfg(not(target_arch = "wasm32"))]
-    let lost = tx.clone();
-    #[cfg(not(target_arch = "wasm32"))]
-    let started = crate::jobs::spawn_guarded(
-        "ddc-erp-ready",
-        move || {
-            let _ = tx.send(work());
-        },
-        move |why| {
-            let _ = lost.send(Err(why));
-        },
-    );
-    match started {
-        Ok(_) => a.erp_page.job = Some(rx),
-        Err(e) => a.erp_page.failed = Some(e.to_string()),
-    }
+    #[cfg(test)]
+    let go = HOLD.with(|h| h.borrow_mut().take());
+    a.erp_page.job = Some(Job::spawn(TITLE, move |c| {
+        c.phase(STAGES[0], 0.0, 1.0);
+        #[cfg(test)]
+        if let Some(go) = go {
+            while !go.load(std::sync::atomic::Ordering::Relaxed) && !c.is_cancelled() {
+                std::thread::sleep(std::time::Duration::from_millis(2));
+            }
+        }
+        if c.is_cancelled() {
+            return Err(crate::jobs::CANCELLED.into());
+        }
+        run(&bytes, kept.as_deref())
+    }));
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Test hook: the next check waits for this flag (or a Cancel) before it reads the model.
+    pub(crate) static HOLD: std::cell::RefCell<Option<std::sync::Arc<std::sync::atomic::AtomicBool>>> =
+        const { std::cell::RefCell::new(None) };
 }
 
 fn run(bytes: &[u8], kept: Option<&std::path::Path>) -> Result<Outcome, String> {
@@ -212,17 +227,23 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     if a.erp_page.report.is_some() {
         a.erp_page.now = stand(&a.ed.model);
     }
-    let Some(rx) = &a.erp_page.job else {
+    let Some(j) = &mut a.erp_page.job else {
         auto_check(a);
         return;
     };
-    let done = match rx.try_recv() {
-        Ok(d) => d,
-        Err(TryRecvError::Empty) => {
+    let done = match j.poll() {
+        Poll::Running => {
             ctx.request_repaint_after(std::time::Duration::from_millis(150));
             return;
         }
-        Err(TryRecvError::Disconnected) => Err(String::new()),
+        Poll::Done(o) => Ok(o),
+        Poll::Failed(e) => Err(e),
+        Poll::Cancelled => {
+            a.erp_page.job = None;
+            a.erp_page.next = None;
+            a.ed.status = Some(a.sh.cat.t("job.cancelled"));
+            return;
+        }
     };
     a.erp_page.job = None;
     match done {
