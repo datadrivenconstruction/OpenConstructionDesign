@@ -1,0 +1,6 @@
+{
+ "ux_ai_e2e_c.badge.apply": "적용",
+ "ux_ai_e2e_c.badge.apply_tip": "초안을 실행 취소 한 단계로 모델에 기록합니다. 초안 카드가 숨겨져 있으면 먼저 열립니다.",
+ "ux_ai_e2e_c.badge.reject": "거부",
+ "ux_ai_e2e_c.badge.reject_tip": "초안을 버립니다. 모델은 그대로입니다. 초안이 표시되는 동안에는 실행 취소도 같은 일을 합니다."
+}

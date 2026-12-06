@@ -1,0 +1,6 @@
+{
+ "ux_ai_e2e_c.badge.apply": "Áp dụng",
+ "ux_ai_e2e_c.badge.apply_tip": "Ghi bản nháp vào mô hình thành một bước hoàn tác. Nếu thẻ của bản nháp đang ẩn, thẻ sẽ mở trước.",
+ "ux_ai_e2e_c.badge.reject": "Từ chối",
+ "ux_ai_e2e_c.badge.reject_tip": "Bỏ bản nháp. Mô hình giữ nguyên. Khi đang hiện bản nháp, Hoàn tác cũng làm như vậy."
+}

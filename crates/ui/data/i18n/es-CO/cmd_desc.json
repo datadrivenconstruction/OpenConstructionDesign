@@ -120,7 +120,7 @@
  "cmd.mgr.grid.desc": "Crea una línea de rejilla o un diseño de rejilla completo. Haga clic en dos puntos, Esc para cancelar.",
  "cmd.mgr.coords.desc": "Abre las coordenadas y la georreferenciación del proyecto: origen, giro y posición en el emplazamiento.",
  "cmd.mgr.library.desc": "Abre la biblioteca de familias. Elija una familia para cargarla en el proyecto.",
- "cmd.mgr.load.desc": "Carga una familia desde un archivo en el proyecto. Elija un archivo de familia.",
+ "cmd.mgr.load.desc": "Abre un archivo de familia (.fam, .ddcf), lo comprueba y lo añade a Mi biblioteca. El proyecto solo cambia cuando la coloca.",
  "cmd.mgr.types.desc": "Abre los tipos de la categoría seleccionada: crear, editar y eliminar.",
  "cmd.mgr.params.desc": "Abre los parámetros de familia: añadir, editar y eliminar.",
  "cmd.mgr.purge.desc": "Encuentra tipos y familias sin uso y los elimina del proyecto tras confirmar.",

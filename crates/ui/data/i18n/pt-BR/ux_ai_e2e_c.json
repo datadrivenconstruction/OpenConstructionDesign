@@ -1,0 +1,6 @@
+{
+ "ux_ai_e2e_c.badge.apply": "Aplicar",
+ "ux_ai_e2e_c.badge.apply_tip": "Grava o rascunho no modelo como um único passo de desfazer. Se o cartão do rascunho estiver oculto, ele abre primeiro.",
+ "ux_ai_e2e_c.badge.reject": "Rejeitar",
+ "ux_ai_e2e_c.badge.reject_tip": "Descarta o rascunho. O modelo fica como está. Desfazer faz o mesmo enquanto um rascunho é mostrado."
+}
