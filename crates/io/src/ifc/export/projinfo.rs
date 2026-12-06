@@ -102,20 +102,6 @@ pub(super) fn file_name(model: &Model) -> String {
     format!("{}.ifc", n.trim())
 }
 
-/// `opts` with the author and organization of the project information, unless set.
-pub(super) fn with_author(model: &Model, opts: &super::post::IfcOptions) -> super::post::IfcOptions {
-    let mut o = opts.clone();
-    if let Ok(info) = load(model) {
-        if o.author.is_empty() {
-            o.author = info.author;
-        }
-        if o.organization.is_empty() {
-            o.organization = info.organization;
-        }
-    }
-    o
-}
-
 #[cfg(test)]
 mod tests {
     use crate::ifc::{export_ifc, import_ifc};
