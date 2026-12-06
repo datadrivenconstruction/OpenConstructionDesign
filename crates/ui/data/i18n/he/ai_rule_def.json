@@ -4,7 +4,7 @@
  "ai.check.wall_warning": "{0}",
  "ai.check.level_top_below_base": "{0}: הקצה אינו מעל הבסיס",
  "ai.check.level_host_differs": "הרכיב נמצא במפלס אחר מהמארח שלו ({0})",
- "ai.check.clash": "{0} מתנגש עם {1}",
+ "ai.check.clash": "{a} מתנגש עם {b}",
  "ai.check.opening_no_host": "לפתח אין קיר",
  "ai.check.comp_no_host": "לרכיב המשויך לקיר אין קיר",
  "ai.check.opening_outside": "ה-{0} לא נכנס בתוך הקיר שלו",

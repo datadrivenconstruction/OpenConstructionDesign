@@ -261,6 +261,8 @@ impl EditorApp {
         let mut fold = false;
         let mut clear_query = false;
         let mut renamed: Option<(Target, Option<String>)> = None;
+        let mut sched_act: Option<crate::schedule::views::BrowserAct> = None;
+        let sched_open = self.table.open_view.as_ref().map(|v| v.0.clone());
         // row of the `browser.row_*` commands, and a row key (Enter, Del) on a focused row
         let mut cur_row: Option<Option<Target>> = None;
         let mut row_key: Option<(Target, egui::Key)> = None;
@@ -518,6 +520,19 @@ impl EditorApp {
                                 })
                                 .count();
                         }
+                        let (n, a) = crate::schedule::views::browser(
+                            ui,
+                            &s.theme,
+                            &mut s.icons,
+                            &self.ed,
+                            &|n: &str| tree_ux::matches(&q, n),
+                            searching,
+                            sched_open.as_deref(),
+                        );
+                        hits += n;
+                        if sched_act.is_none() {
+                            sched_act = a;
+                        }
                         crate::sheet_view::browser(
                             ui,
                             &s.theme,
@@ -598,6 +613,15 @@ impl EditorApp {
         }
         if let Some(id) = open {
             self.open_view(id);
+        }
+        {
+            use crate::schedule::views::BrowserAct;
+            match sched_act {
+                Some(BrowserAct::Open(k)) => self.open_schedule_view(&k),
+                Some(BrowserAct::Delete(k)) => self.delete_schedule_view(&k),
+                Some(BrowserAct::New) => self.save_table_view(),
+                None => {}
+            }
         }
         match act {
             Some((id, 1)) => {
@@ -771,7 +795,7 @@ impl EditorApp {
         if ed.selection.len() > 1 {
             let ru = c.lang == Lang::Ru;
             if !crate::elem::multi::show(ui, ed) {
-                props_multi(ui, th, c, ed, &mut self.sh.toasts);
+                props_multi(ui, th, c, ed, &mut self.sh.toasts, &mut self.sh.icons);
             }
             crate::phase_ui::props(ui, ed, ru);
             ui_kit::hint_footer(ui);
@@ -905,16 +929,18 @@ impl EditorApp {
             let tip = c.t("props.tip_length");
             ui_kit::props(ui, "sel", |ui| {
                 ui_kit::kv_widget(ui, &c.t("props.type"), |ui| {
-                    let rows = type_items::items(&ed.types, u, c.lang == Lang::Ru);
-                    match TypePick::new("sel.wtype", &rows, Some(w.wall_type))
-                        .texts(type_items::texts(c.lang == Lang::Ru))
-                        .width(ui_kit::WIDGET_W)
-                        .show(ui, th)
-                    {
-                        Some(Pick::Id(id)) => new_type = Some(id),
-                        Some(Pick::EditType) => edit_type = true,
-                        None => {}
-                    }
+                    ui.horizontal(|ui| {
+                        let ru = c.lang == Lang::Ru;
+                        let rows = type_items::items(&ed.types, u, ru);
+                        let pick = TypePick::new("sel.wtype", &rows, Some(w.wall_type))
+                            .texts(type_items::texts_props(ru))
+                            .width(type_items::picker_w(ui, th))
+                            .show(ui, th);
+                        if let Some(Pick::Id(id)) = pick {
+                            new_type = Some(id);
+                        }
+                        edit_type = type_items::edit_type_button(ui, &mut self.sh.icons, th, ru);
+                    });
                 });
                 if !open {
                     return;
@@ -939,7 +965,6 @@ impl EditorApp {
             if open {
                 crate::geom_props::show(ui, ed, "wall", w.id);
                 crate::wall_ext_ui::show(ui, ed, w.id);
-                // "Edit type..." lives in the type picker footer
                 prop_rows::type_block(ui, th, c, &rows, affects);
             }
             let parse = |s: &str| {
@@ -988,6 +1013,7 @@ impl EditorApp {
                     &[
                         (c.t("props.area"), crate::unit_text::area_ui(q.area)),
                         (c.t("props.perimeter"), display_length(q.perimeter, ed.tool.units)),
+                        (c.t("props.volume"), crate::unit_text::vol_ui(q.volume)),
                     ],
                 );
             }
@@ -1004,6 +1030,7 @@ impl EditorApp {
                     new_name = ui_kit::kv_edit(ui, &c.t("props.name"), &mut name, "", &tip);
                 });
                 crate::geom_props::show(ui, ed, "room", r.id);
+                crate::room_finish::panel(ui, ed, r.id);
                 if new_num.is_some() || new_name.is_some() {
                     let (n, m) = (new_num.unwrap_or(num), new_name.unwrap_or(name));
                     ed.edit_room(r.id, move |s| {
@@ -1284,8 +1311,9 @@ impl EditorApp {
 
     /// Interface 5 schedule: category tabs, sorting, filters, editing, totals, export.
     pub(super) fn panel_table(&mut self, ctx: &egui::Context, height: f32) {
-        self.table.ru = self.sh.cat.lang == Lang::Ru;
+        self.table.lang = self.sh.cat.lang;
         self.table.sync(&self.ed);
+        self.table_view_head();
         let u = self.ed.tool.units;
         let th = &self.sh.theme;
         let mut acts = vec![];
@@ -1330,6 +1358,10 @@ impl EditorApp {
         for a in acts {
             match a {
                 Action::Select(s) => self.ed.selection = s,
+                Action::Show(s) => self.show_rows(s),
+                Action::SaveView => self.save_table_view(),
+                Action::UpdateView(k) => self.update_table_view(&k),
+                Action::Close => self.close_table(),
                 Action::Edit(r, c, text) => {
                     if let Some(tb) = self.table.table.take() {
                         crate::schedule::apply_edit(&mut self.ed, &tb, r, c, &text);
@@ -2368,6 +2400,7 @@ fn props_multi(
     c: &ddc_ui::Catalog,
     ed: &mut Editor,
     toasts: &mut ddc_ui::notify::Toasts,
+    icons: &mut ddc_ui::icons::IconCache,
 ) {
     let ru = c.lang == Lang::Ru;
     let cats = sel_categories(&ed.selection, ru);
@@ -2440,16 +2473,17 @@ fn props_multi(
             if ui_kit::heading(ui, crate::tr_str(ru, "type_dialog.panels.instance")) {
                 ui_kit::props(ui, "sel.multi", |ui| {
                     ui_kit::kv_widget(ui, crate::tr_str(ru, "type_dialog.panels.type"), |ui| {
-                        let rows = type_items::items(&ed.types, u, ru);
-                        match TypePick::new("sel.mtype", &rows, ct)
-                            .texts(type_items::texts(ru))
-                            .width(ui_kit::WIDGET_W)
-                            .show(ui, th)
-                        {
-                            Some(Pick::Id(id)) => new_t = Some(id),
-                            Some(Pick::EditType) => edit_type = true,
-                            None => {}
-                        }
+                        ui.horizontal(|ui| {
+                            let rows = type_items::items(&ed.types, u, ru);
+                            let pick = TypePick::new("sel.mtype", &rows, ct)
+                                .texts(type_items::texts_props(ru))
+                                .width(type_items::picker_w(ui, th))
+                                .show(ui, th);
+                            if let Some(Pick::Id(id)) = pick {
+                                new_t = Some(id);
+                            }
+                            edit_type = type_items::edit_type_button(ui, icons, th, ru);
+                        });
                     });
                     let hl = crate::tr_str(ru, "type_dialog.panels.height");
                     let hint = if ch.is_none() { various.as_str() } else { "" };

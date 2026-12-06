@@ -58,5 +58,6 @@
  "flt.cat.curtain": "커튼월",
  "flt.cat.floor": "바닥",
  "flt.cat.room": "실",
- "hint.mirror.second": "대칭: 축 끝점 선택 · Esc: 취소"
+ "hint.mirror.second": "대칭: 축 끝점 선택 · Esc: 취소",
+ "hint.split.slab": "슬래브 분할: 절단선의 두 번째 점을 클릭하세요"
 }

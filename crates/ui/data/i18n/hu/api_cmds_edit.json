@@ -21,5 +21,6 @@
  "api.cmd.generate_block": "Épületblokk tervezése telkeken, közös telekszabályokkal",
  "api.cmd.measure_save": "Mérés mentése nézetbe",
  "api.cmd.edit_mass": "Előzménylépés hozzáadása egy tömeghez: kihúzás, dőlés, héj, lekerekítés, letörés, eltolás vagy szétvágás",
- "api.cmd.mass_to_family": "Építőelem-család készítése egy tömeg idővonalából"
+ "api.cmd.mass_to_family": "Építőelem-család készítése egy tömeg idővonalából",
+ "api.cmd.set_georef": "Georeferencia beállítása: alappont, elforgatás, méretarány, koordináta-rendszer"
 }

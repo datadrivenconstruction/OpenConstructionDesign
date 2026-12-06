@@ -53,6 +53,22 @@ pub(crate) fn texts(ru: bool) -> PickTexts {
     }
 }
 
+/// Texts of the Properties type picker: no "Edit type" row, the button beside it opens the type.
+pub(crate) fn texts_props(ru: bool) -> PickTexts {
+    PickTexts { edit: String::new(), ..texts(ru) }
+}
+
+/// The one "Edit type" button of the Properties panel, right of the type picker.
+pub(crate) fn edit_type_button(ui: &mut egui::Ui, icons: &mut ddc_ui::icons::IconCache, th: &ddc_ui::Theme, ru: bool) -> bool {
+    let tip = crate::tr_lang(ru, "type_pick.pick.edit", &[]);
+    ddc_ui::widgets::icon_button(ui, icons, th, "properties", false, &tip).clicked()
+}
+
+/// Width of the type picker that leaves room for the button beside it.
+pub(crate) fn picker_w(ui: &egui::Ui, th: &ddc_ui::Theme) -> f32 {
+    crate::ui_kit::WIDGET_W - th.d().control - 4.0 - ui.spacing().item_spacing.x
+}
+
 /// Type picker for selected instances of any typed table, through the type store: the list is
 /// the types the instances can take (for components, those of their family), the current one
 /// shown, or "mixed". A pick gives every instance the type in one undo step.
@@ -257,6 +273,34 @@ mod tests {
         let open = wall_type_editor::with(|o| o.as_ref().map(|d| d.id));
         assert_eq!(open, Some(id));
         wall_type_editor::with(|o| *o = None);
+    }
+
+    #[test]
+    fn properties_edit_type_is_one_button_beside_the_picker_not_a_list_row() {
+        // the Properties picker lists types only; other pickers keep their row
+        assert!(texts_props(false).edit.is_empty() && texts_props(true).edit.is_empty());
+        assert_eq!(texts_props(false).mixed, texts(false).mixed);
+        assert_eq!(texts(false).edit, "Edit type\u{2026}");
+        let th = ddc_ui::Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Compact);
+        let mut icons = ddc_ui::icons::IconCache::default();
+        let ctx = egui::Context::default();
+        let mut sizes = None;
+        let _ = ctx.run(egui::RawInput::default(), |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                let w = picker_w(ui, &th);
+                let r = ui.horizontal(|ui| {
+                    assert!(!edit_type_button(ui, &mut icons, &th, false), "not clicked");
+                });
+                sizes = Some((w, r.response.rect.width()));
+            });
+        });
+        let (w, drawn) = sizes.unwrap();
+        assert!(w < crate::ui_kit::WIDGET_W, "the picker leaves room for the button");
+        assert!(drawn >= th.d().control, "the button is drawn: {drawn}");
+        // both wall pickers of Properties carry it, and neither reads a list row any more
+        let panels = include_str!("panels.rs");
+        assert_eq!(panels.matches("type_items::edit_type_button(").count(), 2);
+        assert!(!panels.contains("Pick::EditType"));
     }
 
     #[test]

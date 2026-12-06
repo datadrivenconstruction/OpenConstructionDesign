@@ -1866,6 +1866,7 @@ fn room_labels(
     thread_local! {
         static LAYOUT: std::cell::RefCell<fit::LayoutCache> = std::cell::RefCell::new(fit::LayoutCache::default());
     }
+    let mut hits: Vec<(i64, egui::Rect)> = vec![];
     LAYOUT.with(|cache| {
         let mut cache = cache.borrow_mut();
         let entries = cache.get(key.clone(), || {
@@ -1904,6 +1905,8 @@ fn room_labels(
             let h = name.size().y + ar.as_ref().map_or(0.0, |a| a.size().y + 6.0);
             let c = tag_clear_of(p, Vec2::new(w, h), arrows);
             let line_y = c.y + 1.0;
+            let top = line_y - 2.0 - name.size().y;
+            hits.push((e.id, egui::Rect::from_x_y_ranges(c.x - w / 2.0..=c.x + w / 2.0, top..=top + h + 5.0)));
             overlay::halo_text(
                 painter,
                 egui::pos2(c.x - name.size().x / 2.0, line_y - 2.0 - name.size().y),
@@ -1929,6 +1932,16 @@ fn room_labels(
             }
         }
     });
+    painter.ctx().data_mut(|d| d.insert_temp(egui::Id::new(ROOM_LABEL_HITS), hits));
+}
+
+pub(crate) const ROOM_LABEL_HITS: &str = "ddc.plan.room_label_hits";
+
+/// The room whose plan label (an untagged room's name and area) holds screen point `p`, with
+/// the label's centre; from the labels the last frame painted.
+pub(crate) fn room_label_at(ctx: &egui::Context, p: Pos2) -> Option<(i64, Pos2)> {
+    let hits = ctx.data(|d| d.get_temp::<Vec<(i64, egui::Rect)>>(egui::Id::new(ROOM_LABEL_HITS)))?;
+    hits.iter().find(|(_, r)| r.contains(p)).map(|(id, r)| (*id, r.center()))
 }
 
 /// The snap marker with its kind label and the Tab position; shared by draw, modify and grip tools.

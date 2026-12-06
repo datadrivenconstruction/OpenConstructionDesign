@@ -63,7 +63,7 @@ impl View {
     /// Shows `p` as this view's own state for its category: the person's filters, groups and
     /// sorting there are replaced, and every one of them can be changed again.
     pub fn apply_preset(&mut self, ed: &Editor, p: &Preset) {
-        let tb = schedule::build_in(ed, p.cat, self.ru);
+        let tb = schedule::build_in(ed, p.cat, self.lang);
         let n = tb.cols.len();
         let mut t = TabState::default();
         t.filters = vec![String::new(); n];
@@ -93,6 +93,15 @@ impl View {
         self.key = None;
         self.active = None;
         self.dirty = true;
+    }
+
+    /// This tab as a schedule view named `name`: the shown columns in order, filters, sort,
+    /// groups and totals. `None` without a table of the current category.
+    pub fn tab_def(&self, name: &str) -> Option<crate::schedule::multi::MultiDef> {
+        let tb = self.table.as_ref().filter(|tb| tb.cat == self.cat)?;
+        let mut p = self.preset_of(self.cat);
+        p.columns = self.visible_cols().iter().map(|&j| tb.cols[j].key.clone()).collect();
+        Some(crate::schedule::views::def_of_preset(&p, tb, name))
     }
 
     /// The group levels and sort the view holds for `cat`, by column key (for tests and the card).
@@ -144,7 +153,7 @@ mod tests {
             subtotals: true,
         };
         let mut v = View::default();
-        v.ru = false;
+        v.lang = ddc_ui::i18n::Lang::En;
         v.apply_preset(&ed, &p);
         v.sync(&ed);
         assert_eq!(v.cat, Cat::Walls);

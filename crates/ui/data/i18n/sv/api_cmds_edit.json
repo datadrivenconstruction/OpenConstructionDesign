@@ -21,5 +21,6 @@
  "api.cmd.generate_block": "Planera ett kvarter med byggnader på tomter med gemensamma platsregler",
  "api.cmd.measure_save": "Spara ett mått i en vy",
  "api.cmd.edit_mass": "Lägg till ett historiksteg i en volym: extrudera, skissa, skal, rundning, fasning, förskjutning eller delning",
- "api.cmd.mass_to_family": "Skapa en komponentfamilj från en volyms tidslinje"
+ "api.cmd.mass_to_family": "Skapa en komponentfamilj från en volyms tidslinje",
+ "api.cmd.set_georef": "Ange georeferensen: baspunkt, rotation, skala, koordinatsystem"
 }

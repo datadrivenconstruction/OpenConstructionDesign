@@ -24,6 +24,8 @@ mod app2_fx;
 #[cfg(test)]
 mod btn_fix_tests;
 #[cfg(test)]
+mod sched_view_tests;
+#[cfg(test)]
 mod known_gaps;
 #[cfg(test)]
 mod label_coverage;
@@ -160,6 +162,7 @@ pub mod plan_range;
 pub mod plan_view;
 pub mod wire_plan;
 pub mod room_label_fit;
+pub mod room_finish;
 pub mod prefs;
 pub mod cmdline;
 pub mod project;

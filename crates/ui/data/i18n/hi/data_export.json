@@ -49,5 +49,9 @@
  "data_export.dwgpick.box_rings": "चुने गए प्रिमिटिव: {n}, बंद कंटूर: {rings}",
  "data_export.dwgpick.layer": "परत {layer}: चुने गए प्रिमिटिव {n}",
  "data_export.info.doc_lang_ui": "इंटरफ़ेस के अनुसार",
- "data_export.info.doc_lang": "ड्रॉइंग की भाषा"
+ "data_export.info.doc_lang": "ड्रॉइंग की भाषा",
+ "data_export.info.scale": "मानचित्र स्केल",
+ "data_export.info.crs_code": "CRS कोड",
+ "data_export.info.crs_name": "CRS नाम",
+ "data_export.info.crs_vertical": "ऊर्ध्वाधर डेटम"
 }

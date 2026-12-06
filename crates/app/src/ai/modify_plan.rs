@@ -39,6 +39,8 @@ pub enum ModifyAct {
     Offset { dist: f64, left: bool },
     /// The wall or line element splits at the point of its axis nearest to `at`.
     Split { at: P2 },
+    /// The slab splits by the line a→b in two slabs of its type, values and openings.
+    SplitSlab { a: P2, b: P2 },
     /// The wall divides into `parts` equal lengths of its axis.
     Divide { parts: usize },
     /// Both lines end at their corner; the part at its point stays.
@@ -78,7 +80,7 @@ impl ModifyAct {
             ModifyAct::Scale { .. } => "mod.scale",
             ModifyAct::ArrayLinear { .. } | ModifyAct::ArrayRadial { .. } => "mod.array",
             ModifyAct::Offset { .. } => "mod.offset",
-            ModifyAct::Split { .. } => "mod.split",
+            ModifyAct::Split { .. } | ModifyAct::SplitSlab { .. } => "mod.split",
             ModifyAct::Divide { .. } => "mod.divide",
             ModifyAct::Trim { .. } => "mod.trim",
             ModifyAct::Extend { .. } => "mod.extend",
@@ -99,6 +101,8 @@ impl ModifyAct {
 #[derive(Clone, Debug, PartialEq)]
 pub enum ToolAct {
     AddLevel { name: String, elevation: f64 },
+    /// The georeference (`Model::edit_georef`); a value left out stays.
+    Georef(ddc_model::GeoEdit),
     /// `None` keeps the current value.
     EditLevel { id: i64, name: Option<String>, elevation: Option<f64> },
     DeleteLevel { id: i64 },
@@ -165,6 +169,7 @@ pub enum ToolStep {
     /// `rows`: the targets' (table, id), for pins and flips.
     Act { targets: Vec<Target>, rows: Vec<(&'static str, i64)>, act: ModifyAct },
     AddLevel { name: String, elevation: f64 },
+    Georef(ddc_model::GeoEdit),
     EditLevel { id: i64, name: String, elevation: f64 },
     DeleteLevel(i64),
     /// The rooms, and the kind word each takes as its `RoomKind` property (empty: none).
@@ -343,6 +348,13 @@ fn act(m: &mut Model, ts: &[Target], rows: &[(&'static str, i64)], a: &ModifyAct
             };
             return Ok(made_line(t, vec![new]));
         }
+        ModifyAct::SplitSlab { a, b } => {
+            let id = match rows {
+                [("slab", id)] => *id,
+                _ => return Err(Error::Invalid("a cut line splits exactly one slab".into())),
+            };
+            return Ok(vec![("slab", m.split_slab(id, *a, *b)?)]);
+        }
         ModifyAct::Divide { parts } => {
             let (t, id) = line(rows)?;
             let all = match t {
@@ -518,6 +530,10 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
         }
         ToolStep::MassForm { mass, edit } => {
             m.edit_mass_form(*mass, |b| edit.form(b))?;
+            Ok(vec![])
+        }
+        ToolStep::Georef(e) => {
+            m.edit_georef(e)?;
             Ok(vec![])
         }
         ToolStep::SetValueSource { table, id, name, src } => {
@@ -776,6 +792,9 @@ pub fn compile(
             rows.len()
         )));
     }
+    if matches!(a, ModifyAct::SplitSlab { .. }) && !matches!(rows.as_slice(), [("slab", _)]) {
+        return Err(PlanError(format!("args.target: a cut line (at, to) splits exactly one floor, got {} element(s)", rows.len())));
+    }
     if two && !(rows.len() == 2 && rows.iter().all(|r| fits(r.0))) {
         return Err(PlanError(format!(
             "args: {} needs two walls or line elements ({})",
@@ -981,6 +1000,7 @@ pub fn compile_tool(
             cx.declared.insert((table.to_string(), *id));
             ToolStep::ElemType { table: *table, id: *id, to: *to, new_name: new_name.clone() }
         }
+        ToolAct::Georef(e) => ToolStep::Georef(e.clone()),
         ToolAct::AddSystems(list) => ToolStep::AddSystems(list.clone()),
         ToolAct::SizeSystem { system, limit } => {
             let sizes = cx.ed.model.mep_plan_sizes(*system, *limit)?;
