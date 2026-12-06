@@ -2,11 +2,11 @@
  "cmd.mod.apply_hide": "Gizlemeyi görünüme uygula",
  "cmd.mod.select_similar_project": "Projede benzerlerini seç",
  "hint.move.select": "Taşı: elemanları seç · Enter — bitti · Esc — iptal",
- "hint.move.first": "Taşı: başlangıç noktasını seç · Esc — iptal",
- "hint.move.second": "Taşı: bitiş noktasını seç · sayı — mesafe · Esc — iptal",
+ "hint.move.first": "Taşı: taban noktasını seçin · sayı: mesafe · Esc: iptal",
+ "hint.move.second": "Taşı: bitiş noktasını seç · sayı: mesafe · sayı<açı: yönle birlikte · Esc: iptal",
  "hint.copy.select": "Kopyala: elemanları seç · Enter — bitti · Esc — iptal",
- "hint.copy.first": "Kopyala: başlangıç noktasını seç · Esc — iptal",
- "hint.copy.second": "Kopyala: yerleştirme noktasını seç · sayı — mesafe · Esc — bitir",
+ "hint.copy.first": "Kopyala: taban noktasını seçin · sayı: mesafe · Esc: iptal",
+ "hint.copy.second": "Kopyala: yerleştirme noktasını seç · sayı: mesafe · sayı<açı: yönle birlikte · Esc: bitir",
  "hint.rotate.select": "Döndür: elemanları seç · Enter — bitti",
  "hint.rotate.first": "Döndür: ilk ışını seç · Boşluk — yeni merkez · Esc — iptal",
  "hint.rotate.second": "Döndür: ikinci ışını seç · sayı — açı · Esc — iptal",
@@ -25,6 +25,7 @@
  "hint.extend.boundary": "Uzat: sınırı seç",
  "hint.extend.target": "Uzat: duvarları seç · Esc — bitir",
  "hint.split.pick": "Böl: bir duvarda bir nokta tıkla · sayı — uçtan mesafe",
+ "hint.split.slab": "Döşemeyi böl: kesme çizgisinin ikinci noktasına tıklayın",
  "hint.align.first": "Hizala: referans çizgisini seç",
  "hint.align.second": "Hizala: hizalanacak duvarı seç",
  "hint.dim.first": "Ölçü: ilk referansı seç · Tab — eksen/yüz · Esc — iptal",
@@ -58,6 +59,5 @@
  "flt.cat.curtain": "Perde duvarlar",
  "flt.cat.floor": "Döşemeler",
  "flt.cat.room": "Odalar",
- "hint.mirror.second": "Aynala: eksen bitişini seç · Esc: iptal",
- "hint.split.slab": "Döşemeyi böl: kesme çizgisinin ikinci noktasına tıklayın"
+ "hint.mirror.second": "Aynala: eksen bitişini seç · Esc: iptal"
 }

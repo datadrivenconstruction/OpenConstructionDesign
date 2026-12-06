@@ -2,11 +2,11 @@
  "cmd.mod.apply_hide": "Verbergen toepassen op weergave",
  "cmd.mod.select_similar_project": "Vergelijkbare selecteren in project",
  "hint.move.select": "Verplaatsen: selecteer elementen · Enter — klaar · Esc — annuleren",
- "hint.move.first": "Verplaatsen: kies het startpunt · Esc — annuleren",
- "hint.move.second": "Verplaatsen: kies het eindpunt · getal — afstand · Esc — annuleren",
+ "hint.move.first": "Verplaatsen: kies het basispunt · getal: afstand · Esc: annuleren",
+ "hint.move.second": "Verplaatsen: kies het eindpunt · getal: afstand · getal<hoek: met richting · Esc: annuleren",
  "hint.copy.select": "Kopiëren: selecteer elementen · Enter — klaar · Esc — annuleren",
- "hint.copy.first": "Kopiëren: kies het startpunt · Esc — annuleren",
- "hint.copy.second": "Kopiëren: kies het invoegpunt · getal — afstand · Esc — voltooien",
+ "hint.copy.first": "Kopiëren: kies het basispunt · getal: afstand · Esc: annuleren",
+ "hint.copy.second": "Kopiëren: kies het invoegpunt · getal: afstand · getal<hoek: met richting · Esc: voltooien",
  "hint.rotate.select": "Draaien: selecteer elementen · Enter — klaar",
  "hint.rotate.first": "Draaien: kies de eerste straal · Spatie — nieuw middelpunt · Esc — annuleren",
  "hint.rotate.second": "Draaien: kies de tweede straal · getal — hoek · Esc — annuleren",
@@ -25,6 +25,7 @@
  "hint.extend.boundary": "Verlengen: kies de grens",
  "hint.extend.target": "Verlengen: kies wanden · Esc — voltooien",
  "hint.split.pick": "Splitsen: klik op een punt op een wand · getal — afstand vanaf het eind",
+ "hint.split.slab": "Vloer splitsen: klik op het tweede punt van de snijlijn",
  "hint.align.first": "Uitlijnen: kies de referentielijn",
  "hint.align.second": "Uitlijnen: kies de wand om uit te lijnen",
  "hint.dim.first": "Maatvoering: kies de eerste referentie · Tab — as/vlak · Esc — annuleren",
@@ -58,6 +59,5 @@
  "flt.cat.curtain": "Gordijngevels",
  "flt.cat.floor": "Vloeren",
  "flt.cat.room": "Ruimten",
- "hint.mirror.second": "Spiegelen: kies het eind van de as · Esc: annuleren",
- "hint.split.slab": "Vloer splitsen: klik op het tweede punt van de snijlijn"
+ "hint.mirror.second": "Spiegelen: kies het eind van de as · Esc: annuleren"
 }

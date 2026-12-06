@@ -1498,6 +1498,11 @@ impl Editor {
             self.set_mode(Mode::Select);
             return;
         }
+        // Esc layers: a step, then the tool, then the selection (the ribbon follows the selection)
+        if matches!(e, Event::Key(Key::Escape)) && self.esc_clears_selection() {
+            self.selection.clear();
+            return;
+        }
         if self.wall_mode() == Mode::PickLine
             && self.tool.lp.kind != crate::line_pick::LineKind::Wall
         {
@@ -2228,6 +2233,16 @@ impl Editor {
         }
         let stale = reload(self).err().map(|e| e.to_string());
         Ok((r, stale))
+    }
+
+    /// Esc with no tool, no half-made drawing and no open pick leaves only the selection to drop.
+    pub fn esc_clears_selection(&self) -> bool {
+        !self.selection.is_empty()
+            && !self.tool_armed()
+            && !self.opening_mode
+            && self.wall_mode() == Mode::Select
+            && self.wall_idle()
+            && self.drag.is_none()
     }
 
     /// Esc with nothing left to cancel in a drawing tool goes back to Select.

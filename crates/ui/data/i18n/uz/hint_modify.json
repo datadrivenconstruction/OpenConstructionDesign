@@ -2,11 +2,11 @@
  "cmd.mod.apply_hide": "Yashirishni ko'rinishga qo'llash",
  "cmd.mod.select_similar_project": "Loyihada o'xshashlarini tanlash",
  "hint.move.select": "Ko'chirish: elementlarni tanlang · Enter — tayyor · Esc — bekor qilish",
- "hint.move.first": "Ko'chirish: boshlang'ich nuqtani tanlang · Esc — bekor qilish",
- "hint.move.second": "Ko'chirish: oxirgi nuqtani tanlang · raqam — masofa · Esc — bekor qilish",
+ "hint.move.first": "Ko'chirish: tayanch nuqtani ko‘rsating · raqam: masofa · Esc: bekor qilish",
+ "hint.move.second": "Ko'chirish: oxirgi nuqtani tanlang · raqam: masofa · son<burchak: yo‘nalish bilan · Esc: bekor qilish",
  "hint.copy.select": "Nusxalash: elementlarni tanlang · Enter — tayyor · Esc — bekor qilish",
- "hint.copy.first": "Nusxalash: boshlang'ich nuqtani tanlang · Esc — bekor qilish",
- "hint.copy.second": "Nusxalash: qo'yish nuqtasini tanlang · raqam — masofa · Esc — yakunlash",
+ "hint.copy.first": "Nusxalash: tayanch nuqtani ko‘rsating · raqam: masofa · Esc: bekor qilish",
+ "hint.copy.second": "Nusxalash: qo'yish nuqtasini tanlang · raqam: masofa · son<burchak: yo‘nalish bilan · Esc: yakunlash",
  "hint.rotate.select": "Aylantirish: elementlarni tanlang · Enter — tayyor",
  "hint.rotate.first": "Aylantirish: birinchi nurni tanlang · Bo'shliq — yangi markaz · Esc — bekor qilish",
  "hint.rotate.second": "Aylantirish: ikkinchi nurni tanlang · raqam — burchak · Esc — bekor qilish",
@@ -25,6 +25,7 @@
  "hint.extend.boundary": "Cho'zish: chegarani tanlang",
  "hint.extend.target": "Cho'zish: devorlarni tanlang · Esc — yakunlash",
  "hint.split.pick": "Bo'lish: devorda nuqtani bosing · raqam — oxiridan masofa",
+ "hint.split.slab": "Plitani boʻlish: kesish chizigʻining ikkinchi nuqtasini bosing",
  "hint.align.first": "Tekislash: tayanch chiziqni tanlang",
  "hint.align.second": "Tekislash: tekislanadigan devorni tanlang",
  "hint.dim.first": "O'lcham: birinchi tayanchni tanlang · Tab — o'q/yuz · Esc — bekor qilish",
@@ -58,6 +59,5 @@
  "flt.cat.curtain": "Parda devorlar",
  "flt.cat.floor": "Qavat plitalari",
  "flt.cat.room": "Xonalar",
- "hint.mirror.second": "Aks ettirish: o'q oxirini tanlang · Esc: bekor qilish",
- "hint.split.slab": "Plitani boʻlish: kesish chizigʻining ikkinchi nuqtasini bosing"
+ "hint.mirror.second": "Aks ettirish: o'q oxirini tanlang · Esc: bekor qilish"
 }
