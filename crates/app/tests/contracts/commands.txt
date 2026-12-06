@@ -395,6 +395,7 @@ edit.copy_params | P C | wall,door,window | 0 | once | run |
 edit.paste_params | P C | wall,door,window | 0 | once | run |
 app.menu | P A | - | ? | ? | todo |
 app.tips | P A | - | ? | ? | todo |
+app.messages | P | - | 0 | once | run |
 app.hud | P A | - | ? | ? | todo |
 app.recent_bar | P A | - | ? | ? | todo |
 set.theme | P A | - | ? | ? | todo |
