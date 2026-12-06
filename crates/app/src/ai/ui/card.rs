@@ -621,7 +621,11 @@ pub(super) fn header_buttons(
     acts: &mut Vec<Action>,
 ) {
     let (th, cat) = (cx.th, cx.cat);
-    let tip = format!("{}  ·  Ctrl+J", cat.t("ai.card.collapse"));
+    // the registry names the control of every panel; the card is the assistant's floating form
+    let name = crate::shell::panel_fold::def("ai_chat")
+        .and_then(|d| crate::shell::panel_fold::text(cat, d, false, None))
+        .map_or_else(|| cat.t("ai.card.collapse"), |t| t.name);
+    let tip = format!("{name}  ·  Ctrl+J");
     if widgets::icon_button(ui, icons, th, "chevron-down", false, &tip).clicked() {
         acts.push(Action::Card(Cmd::Collapse));
     }
@@ -1372,7 +1376,9 @@ fn folded_card(
     } else if n > 0 {
         cat.plural("ai.card.unread", n as u64)
     } else {
-        cat.t("ai.card.expand")
+        crate::shell::panel_fold::def("ai_chat")
+            .and_then(|d| crate::shell::panel_fold::text(cat, d, true, None))
+            .map_or_else(|| cat.t("ai.card.expand"), |t| t.name)
     };
     let clicked = shell_button(ctx, th, icons, r, prog, n, bad, rtl, &tip);
     if clicked {

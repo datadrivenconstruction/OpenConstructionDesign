@@ -174,6 +174,10 @@ fn flip(app: &mut EditorApp, id: &str) {
     if app.wake() {
         return;
     }
+    // the assistant as a floating card folds to its button: the same command, its own state
+    if id == "ai_chat" && crate::ai::ui::fold_card() {
+        return;
+    }
     let v = &mut app.prefs.panels_collapsed;
     match v.iter().position(|s| s == id) {
         Some(i) => {
