@@ -373,7 +373,11 @@ fn h_issues(app: &mut EditorApp) {
 }
 
 /// Table, schedule: the data layout shows the table beside the model; `ui.layout.back` returns.
+/// Pressed again while the table is shown, it hides the table.
 fn h_data_layout(app: &mut EditorApp) {
+    if hide_shown_table(app) {
+        return;
+    }
     app.set_layout("data");
     // the button opened a table: say that, with the same way back, not which layout it picked
     let text = app.sh.cat.t("cmd_buttons.table.opened");
@@ -382,6 +386,20 @@ fn h_data_layout(app: &mut EditorApp) {
             t.text = text.clone();
         }
     }
+}
+
+/// The table is on screen: it goes, with a word on how it comes back. False when it was hidden.
+fn hide_shown_table(app: &mut EditorApp) -> bool {
+    if !app.table_shown() {
+        return false;
+    }
+    app.close_table();
+    let text = app.sh.cat.t("ux_layout.table_hidden");
+    match app.sh.toasts.live.iter_mut().find(|t| t.command.as_deref() == Some(super::chrome::LAYOUT_BACK)) {
+        Some(t) => t.text = text,
+        None => app.sh.toasts.push(Level::Info, text, None),
+    }
+    true
 }
 
 fn shows_table(w: &ddc_ui::workspace::Workspace) -> bool {
