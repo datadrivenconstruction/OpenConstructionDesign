@@ -60,6 +60,8 @@ pub mod import_win;
 mod level_win;
 #[cfg(test)]
 mod props_contract;
+#[cfg(test)]
+mod t2_tests;
 pub(crate) mod panels;
 pub(crate) mod project_seam;
 pub(crate) mod prop_head;
@@ -857,6 +859,13 @@ impl EditorApp {
                 ed.selection = ed.walls.iter().map(|w| Sel::Wall(w.id)).collect();
             }
             "view.plan" | "view.plan_here" => {
+                if !self.view3d
+                    && self.section.is_none()
+                    && crate::sheet_view::active().is_none()
+                    && crate::drafting_view::active().is_none()
+                {
+                    ed.say(crate::status::Severity::Info, self.sh.cat.t("cmd_buttons.plan.already"));
+                }
                 crate::sheet_view::deactivate();
                 crate::drafting_view::deactivate();
                 self.view3d = false;
@@ -899,7 +908,6 @@ impl EditorApp {
                     "cmd_buttons.underlay.on"
                 };
                 let msg = self.sh.cat.t(key);
-                ed.status = Some(msg.clone());
                 self.sh.toasts.push(Level::Info, msg, None);
             }
             "view.section_box" => {
