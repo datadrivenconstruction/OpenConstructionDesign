@@ -1,4 +1,5 @@
 {
  "v3d.hint.nav": "Povuci — rotiraj · Srednja — pomakni · Kotačić — zumiraj · F — uklopi sve",
+ "v3d.cluster.off_empty": "3D prikaz je prazan: najprije nacrtajte ili otvorite model",
  "plan.room.default": "Prostorija {n}"
 }
