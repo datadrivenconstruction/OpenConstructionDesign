@@ -331,7 +331,7 @@ pub struct Loaded {
     pub drawings: Drawings,
 }
 
-fn place_underlay(dr: &mut Drawings, ed: &Editor, path: &Path) -> Result<Value, String> {
+fn place_underlay(dr: &mut Drawings, ed: &mut Editor, path: &Path) -> Result<Value, String> {
     let doc = read_drawing(path)?;
     let name = path
         .file_name()
@@ -749,7 +749,7 @@ fn execute(
             r?;
             underlay = stored_underlays(&mut dr, &ed)?;
         }
-        _ => underlay = place_underlay(&mut dr, &ed, &a.file)?,
+        _ => underlay = place_underlay(&mut dr, &mut ed, &a.file)?,
     }
     let import_ms = ms(t);
     rep.insert("import_ms".into(), json!(import_ms));
@@ -758,7 +758,7 @@ fn execute(
         if !is_drawing(&ext(u)) {
             return Err(format!("--underlay {}: expected .dwg or .dxf", u.display()));
         }
-        underlay = place_underlay(&mut dr, &ed, u)?;
+        underlay = place_underlay(&mut dr, &mut ed, u)?;
     }
     rep.insert("underlay".into(), underlay);
     // findings of the model check are reported, never fatal: the imported model is still usable
@@ -948,6 +948,42 @@ mod tests {
         // the steps after the skipped one still ran
         assert!(csv.is_file());
         assert_eq!(v["exports"].as_array().unwrap().len(), 1, "{v}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Review P2: the AI/headless underlay import lands on the same undo stack as the UI import.
+    #[test]
+    fn a_headless_underlay_is_one_named_undo_step() {
+        let dir = std::env::temp_dir().join(format!("ddc-hl-ul-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("plan.dxf");
+        std::fs::write(&f, "0
+SECTION
+2
+ENTITIES
+0
+LINE
+8
+0
+10
+0
+20
+0
+11
+5
+21
+5
+0
+ENDSEC
+0
+EOF
+").unwrap();
+        let mut ed = Editor::new_in_memory().unwrap();
+        let mut dr = Drawings::default();
+        place_underlay(&mut dr, &mut ed, &f).unwrap();
+        assert_eq!(dr.list.len(), 1);
+        assert_eq!(ed.undo_len(), 1, "one step for the whole import");
+        assert_eq!(ed.history().0, vec!["hist.underlay".to_string()]);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
