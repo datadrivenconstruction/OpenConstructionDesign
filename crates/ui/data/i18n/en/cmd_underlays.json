@@ -1,0 +1,6 @@
+{
+ "browser.group.underlays": "Underlays",
+ "cmd.mgr.underlays": "Underlays…",
+ "cmd.mgr.underlays.short": "Underlays…",
+ "cmd.mgr.underlays.desc": "Opens the underlay window: import DWG/DXF drawings, show or hide them, set layers."
+}

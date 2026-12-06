@@ -75,6 +75,15 @@ fn units_press_opens_the_dialog_and_changes_nothing_yet() {
     assert_eq!(a.ed.tool.units, before);
 }
 
+/// Review P2: "Underlays…" in Manage opens the window that imports and lists drawings.
+#[test]
+fn the_underlays_entry_opens_the_underlay_window() {
+    let mut a = app();
+    assert!(!a.plan.drawings.layers_open);
+    assert!(a.run("mgr.underlays"));
+    assert!(a.plan.drawings.layers_open);
+}
+
 #[test]
 fn underlay_press_gives_feedback_both_ways() {
     let mut a = app();
