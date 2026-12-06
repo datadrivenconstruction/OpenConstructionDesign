@@ -246,5 +246,6 @@
  "cmd.ann.number.desc": "Nummererer elementer i rekkefølge. Klikk elementene i ønsket rekkefølge.",
  "cmd.data.clash_report.desc": "Lager en rapport over kollisjonene som ble funnet. Kjør kollisjonssøket først.",
  "cmd.mod.demolish.desc": "Markerer de valgte elementene som revet i gjeldende fase. Velg elementer først.",
- "cmd.mgr.project_params.desc": "Åpner prosjektparametere: legg til og rediger parametere for kategorier."
+ "cmd.mgr.project_params.desc": "Åpner prosjektparametere: legg til og rediger parametere for kategorier.",
+ "cmd.view.plan_sheets.desc": "Et planark for hver etasje med elementer, i ett steg: tegningssettet med bare planer"
 }

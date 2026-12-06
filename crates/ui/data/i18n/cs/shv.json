@@ -113,5 +113,9 @@
  "shv.fld.iso.document_type": "Typ dokumentu",
  "shv.fld.iso.status": "Stav dokumentu",
  "shv.fld.iso.revision": "Revize",
- "shv.fld.iso.issue_date": "Datum vydání"
+ "shv.fld.iso.issue_date": "Datum vydání",
+ "shv.no_sheets.make_plans": "Vytvořit listy půdorysů",
+ "shv.no_sheets.new_sheet": "Nový list…",
+ "shv.no_sheets.why": "Tisk a revize potřebují list. Vytvořte rovnou list půdorysu pro každé podlaží, nebo si list připravte sami.",
+ "shv.no_sheets.nothing": "Žádné podlaží zatím nemá prvky ke kreslení"
 }

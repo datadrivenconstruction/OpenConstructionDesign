@@ -28,5 +28,6 @@
  "sheets.err.cut": "Dapat finite na numero ang taas ng cut",
  "sheets.err.position": "Dapat finite na numero ang posisyon sa sheet",
  "sheets.err.crop": "Dapat hindi walang laman ang crop box",
- "sheets.err.single_view": "Dapat iisang view lang ang ipinapakita ng viewport"
+ "sheets.err.single_view": "Dapat iisang view lang ang ipinapakita ng viewport",
+ "cmd.view.plan_sheets": "Mga plan sheet ng lahat ng level"
 }

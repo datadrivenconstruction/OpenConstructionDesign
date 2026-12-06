@@ -111,5 +111,9 @@
  "shv.fld.iso.document_type": "Τύπος εγγράφου",
  "shv.fld.iso.status": "Κατάσταση εγγράφου",
  "shv.fld.iso.revision": "Αναθεώρηση",
- "shv.fld.iso.issue_date": "Ημερομηνία έκδοσης"
+ "shv.fld.iso.issue_date": "Ημερομηνία έκδοσης",
+ "shv.no_sheets.make_plans": "Δημιουργία φύλλων κατόψεων",
+ "shv.no_sheets.new_sheet": "Νέο φύλλο…",
+ "shv.no_sheets.why": "Η εκτύπωση και οι αναθεωρήσεις χρειάζονται φύλλο. Δημιουργήστε αμέσως ένα φύλλο κάτοψης ανά επίπεδο ή ετοιμάστε ένα φύλλο μόνοι σας.",
+ "shv.no_sheets.nothing": "Κανένα επίπεδο δεν έχει ακόμη στοιχεία για σχεδίαση"
 }

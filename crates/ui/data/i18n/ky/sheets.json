@@ -28,5 +28,6 @@
  "sheets.err.cut": "Кесүүнүн бийиктиги чектүү сан болушу керек",
  "sheets.err.position": "Баракта жайгашуу чектүү сан болушу керек",
  "sheets.err.crop": "Кесүү бош эмес кутуча болушу керек",
- "sheets.err.single_view": "Viewport так бир көрүнүштү көрсөтүшү керек"
+ "sheets.err.single_view": "Viewport так бир көрүнүштү көрсөтүшү керек",
+ "cmd.view.plan_sheets": "Бардык деңгээлдердин план барактары"
 }

@@ -111,5 +111,9 @@
  "shv.fld.iso.document_type": "دستاویز کی قسم",
  "shv.fld.iso.status": "دستاویز کی حیثیت",
  "shv.fld.iso.revision": "ریویژن",
- "shv.fld.iso.issue_date": "اجرا کی تاریخ"
+ "shv.fld.iso.issue_date": "اجرا کی تاریخ",
+ "shv.no_sheets.make_plans": "پلان شیٹس بنائیں",
+ "shv.no_sheets.new_sheet": "نئی شیٹ…",
+ "shv.no_sheets.why": "پرنٹنگ اور نظرثانیوں کے لیے شیٹ ضروری ہے۔ ابھی ہر منزل کی ایک پلان شیٹ بنائیں، یا خود شیٹ تیار کریں۔",
+ "shv.no_sheets.nothing": "ابھی کسی منزل پر ڈرائنگ کے لیے عناصر نہیں ہیں"
 }

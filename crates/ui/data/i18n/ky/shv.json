@@ -111,5 +111,9 @@
  "shv.fld.iso.document_type": "Документтин түрү",
  "shv.fld.iso.status": "Документтин статусу",
  "shv.fld.iso.revision": "Ревизия",
- "shv.fld.iso.issue_date": "Чыгарылган күнү"
+ "shv.fld.iso.issue_date": "Чыгарылган күнү",
+ "shv.no_sheets.make_plans": "План барактарын түзүү",
+ "shv.no_sheets.new_sheet": "Жаңы барак…",
+ "shv.no_sheets.why": "Басып чыгаруу жана ревизиялар үчүн барак керек. Ар бир деңгээлге план барагын дароо түзүңүз же баракты өзүңүз даярдаңыз.",
+ "shv.no_sheets.nothing": "Азырынча бир да деңгээлде чийүүчү элемент жок"
 }

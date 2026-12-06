@@ -111,5 +111,9 @@
  "shv.fld.iso.document_type": "Dokumenttype",
  "shv.fld.iso.status": "Dokumentstatus",
  "shv.fld.iso.revision": "Revision",
- "shv.fld.iso.issue_date": "Udgivelsesdato"
+ "shv.fld.iso.issue_date": "Udgivelsesdato",
+ "shv.no_sheets.make_plans": "Opret planark",
+ "shv.no_sheets.new_sheet": "Nyt ark…",
+ "shv.no_sheets.why": "Udskrivning og revisioner kræver et ark. Opret straks et planark pr. etage, eller opsæt selv et ark.",
+ "shv.no_sheets.nothing": "Ingen etage har endnu elementer at tegne"
 }

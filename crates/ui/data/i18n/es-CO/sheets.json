@@ -28,5 +28,6 @@
  "sheets.err.cut": "La altura de corte debe ser un número finito",
  "sheets.err.position": "La posición en la lámina debe ser un número finito",
  "sheets.err.crop": "El recorte debe ser un cuadro no vacío",
- "sheets.err.single_view": "La ventana gráfica debe mostrar exactamente una vista"
+ "sheets.err.single_view": "La ventana gráfica debe mostrar exactamente una vista",
+ "cmd.view.plan_sheets": "Hojas de planta de todos los niveles"
 }

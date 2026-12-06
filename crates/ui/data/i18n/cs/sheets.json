@@ -28,5 +28,6 @@
  "sheets.err.cut": "Výška řezu musí být konečné číslo",
  "sheets.err.position": "Pozice na listu musí být konečné číslo",
  "sheets.err.crop": "Oříznutí musí být neprázdný obdélník",
- "sheets.err.single_view": "Výřez musí zobrazovat přesně jeden pohled"
+ "sheets.err.single_view": "Výřez musí zobrazovat přesně jeden pohled",
+ "cmd.view.plan_sheets": "Listy půdorysů všech podlaží"
 }

@@ -111,5 +111,9 @@
  "shv.fld.iso.document_type": "ประเภทเอกสาร",
  "shv.fld.iso.status": "สถานะเอกสาร",
  "shv.fld.iso.revision": "การแก้ไข",
- "shv.fld.iso.issue_date": "วันที่ออกเอกสาร"
+ "shv.fld.iso.issue_date": "วันที่ออกเอกสาร",
+ "shv.no_sheets.make_plans": "สร้างแผ่นผังพื้น",
+ "shv.no_sheets.new_sheet": "แผ่นใหม่…",
+ "shv.no_sheets.why": "การพิมพ์และการแก้ไขแบบต้องมีแผ่นงาน สร้างแผ่นผังพื้นชั้นละแผ่นได้ทันที หรือจัดเตรียมแผ่นงานเอง",
+ "shv.no_sheets.nothing": "ยังไม่มีชั้นใดมีองค์ประกอบให้วาด"
 }

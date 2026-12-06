@@ -246,5 +246,6 @@
  "cmd.ann.number.desc": "Memberi nomor elemen secara berurutan. Klik elemen sesuai urutan yang Anda inginkan.",
  "cmd.data.clash_report.desc": "Membuat laporan clash yang ditemukan. Jalankan pencarian clash terlebih dahulu.",
  "cmd.mod.demolish.desc": "Menandai elemen yang dipilih sebagai dibongkar pada fase saat ini. Pilih elemen terlebih dahulu.",
- "cmd.mgr.project_params.desc": "Membuka parameter proyek: tambah dan edit parameter untuk kategori."
+ "cmd.mgr.project_params.desc": "Membuka parameter proyek: tambah dan edit parameter untuk kategori.",
+ "cmd.view.plan_sheets.desc": "Satu lembar denah untuk setiap lantai yang berisi elemen, dalam satu langkah: set gambar hanya dengan denah"
 }

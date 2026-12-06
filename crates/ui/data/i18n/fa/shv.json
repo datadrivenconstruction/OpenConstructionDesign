@@ -111,5 +111,9 @@
  "shv.fld.iso.document_type": "نوع سند",
  "shv.fld.iso.status": "وضعیت سند",
  "shv.fld.iso.revision": "بازبینی",
- "shv.fld.iso.issue_date": "تاریخ صدور"
+ "shv.fld.iso.issue_date": "تاریخ صدور",
+ "shv.no_sheets.make_plans": "ساخت برگه‌های پلان",
+ "shv.no_sheets.new_sheet": "برگه جدید…",
+ "shv.no_sheets.why": "چاپ و بازبینی‌ها به یک برگه نیاز دارند. همین حالا برای هر طبقه یک برگه پلان بسازید یا خودتان یک برگه آماده کنید.",
+ "shv.no_sheets.nothing": "هنوز هیچ طبقه‌ای جزئی برای ترسیم ندارد"
 }

@@ -522,6 +522,7 @@ mass.surface_shell	api	ops_propose:geometry.surface_shell	shell from a surface
 mass.thicken	api	ops_propose:geometry.thicken	thickens a surface
 mgr.schedules	dialog	-	schedules window
 view.drawing_set	api	create_drawing_set	drawing set window; creates the sheets
+view.plan_sheets	api	create_drawing_set	plan sheets for all levels; the drawing set with plans only
 ui.appearance	dialog	-	opens settings at the appearance page
 ui.look.studio	view	-	switches the UI look
 ui.look.engineer	view	-	switches the UI look

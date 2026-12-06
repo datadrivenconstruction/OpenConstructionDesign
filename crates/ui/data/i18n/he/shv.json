@@ -113,5 +113,9 @@
  "shv.fld.iso.document_type": "סוג מסמך",
  "shv.fld.iso.status": "סטטוס מסמך",
  "shv.fld.iso.revision": "גרסה",
- "shv.fld.iso.issue_date": "תאריך הנפקה"
+ "shv.fld.iso.issue_date": "תאריך הנפקה",
+ "shv.no_sheets.make_plans": "צור גיליונות תוכנית",
+ "shv.no_sheets.new_sheet": "גיליון חדש…",
+ "shv.no_sheets.why": "הדפסה ומהדורות דורשות גיליון. צרו מיד גיליון תוכנית לכל מפלס, או הכינו גיליון בעצמכם.",
+ "shv.no_sheets.nothing": "לאף מפלס עדיין אין רכיבים לשרטוט"
 }

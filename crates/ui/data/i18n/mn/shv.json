@@ -111,5 +111,9 @@
  "shv.fld.iso.document_type": "Баримтын төрөл",
  "shv.fld.iso.status": "Баримтын төлөв",
  "shv.fld.iso.revision": "Засвар",
- "shv.fld.iso.issue_date": "Гаргасан огноо"
+ "shv.fld.iso.issue_date": "Гаргасан огноо",
+ "shv.no_sheets.make_plans": "Төлөвлөгөөний хуудас үүсгэх",
+ "shv.no_sheets.new_sheet": "Шинэ хуудас…",
+ "shv.no_sheets.why": "Хэвлэх болон засварт хуудас хэрэгтэй. Давхар бүрт төлөвлөгөөний хуудсыг нэг дор үүсгэх эсвэл хуудсаа өөрөө тохируулна уу.",
+ "shv.no_sheets.nothing": "Одоогоор аль ч давхарт зурах элемент алга"
 }

@@ -246,5 +246,6 @@
  "cmd.ann.number.desc": "Numerotează elementele în ordine. Faceți clic pe elemente în secvența dorită.",
  "cmd.data.clash_report.desc": "Creează un raport al coliziunilor găsite. Rulați mai întâi căutarea de coliziuni.",
  "cmd.mod.demolish.desc": "Marchează elementele selectate ca demolate în faza curentă. Selectați mai întâi elemente.",
- "cmd.mgr.project_params.desc": "Deschide parametrii proiectului: adaugă și editează parametri pentru categorii."
+ "cmd.mgr.project_params.desc": "Deschide parametrii proiectului: adaugă și editează parametri pentru categorii.",
+ "cmd.view.plan_sheets.desc": "O planșă de plan pentru fiecare nivel cu elemente, într-un singur pas: setul de planșe doar cu planuri"
 }

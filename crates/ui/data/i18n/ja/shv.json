@@ -111,5 +111,9 @@
  "shv.fld.iso.document_type": "文書種別",
  "shv.fld.iso.status": "文書ステータス",
  "shv.fld.iso.revision": "改訂",
- "shv.fld.iso.issue_date": "発行日"
+ "shv.fld.iso.issue_date": "発行日",
+ "shv.no_sheets.make_plans": "平面図シートを作成",
+ "shv.no_sheets.new_sheet": "新しいシート…",
+ "shv.no_sheets.why": "印刷と改訂にはシートが必要です。レベルごとの平面図シートを一度に作成するか、シートをご自身で設定してください。",
+ "shv.no_sheets.nothing": "描画できる要素のあるレベルがまだありません"
 }

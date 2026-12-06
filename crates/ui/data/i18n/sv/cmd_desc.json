@@ -246,5 +246,6 @@
  "cmd.ann.number.desc": "Numrerar element i ordning. Klicka på elementen i den ordning du vill ha.",
  "cmd.data.clash_report.desc": "Skapar en rapport över de hittade kollisionerna. Kör kollisionssökningen först.",
  "cmd.mod.demolish.desc": "Markerar de markerade elementen som rivna i aktuell fas. Markera element först.",
- "cmd.mgr.project_params.desc": "Öppnar projektparametrar: lägg till och redigera parametrar för kategorier."
+ "cmd.mgr.project_params.desc": "Öppnar projektparametrar: lägg till och redigera parametrar för kategorier.",
+ "cmd.view.plan_sheets.desc": "Ett planritningsblad för varje våningsplan med element, i ett steg: ritningsuppsättningen med bara planer"
 }

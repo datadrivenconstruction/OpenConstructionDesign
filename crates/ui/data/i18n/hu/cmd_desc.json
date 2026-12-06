@@ -246,5 +246,6 @@
  "cmd.ann.number.desc": "Sorszámozza az elemeket. Kattints az elemekre a kívánt sorrendben.",
  "cmd.data.clash_report.desc": "Jelentést készít a talált ütközésekről. Előbb futtasd az ütközéskeresést.",
  "cmd.mod.demolish.desc": "A kijelölt elemeket bontottként jelöli meg az aktuális fázisban. Előbb jelölj ki elemeket.",
- "cmd.mgr.project_params.desc": "Megnyitja a projektparamétereket: paraméterek hozzáadása és szerkesztése kategóriákhoz."
+ "cmd.mgr.project_params.desc": "Megnyitja a projektparamétereket: paraméterek hozzáadása és szerkesztése kategóriákhoz.",
+ "cmd.view.plan_sheets.desc": "Alaprajzlap minden elemeket tartalmazó szinthez, egy lépésben: a tervlapkészlet csak alaprajzokkal"
 }
