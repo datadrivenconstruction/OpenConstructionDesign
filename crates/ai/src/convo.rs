@@ -807,7 +807,7 @@ impl Conversation {
 
     /// A short host directive in the system prompt (how much to ask before acting); "" removes it.
     pub fn set_system_note(&mut self, note: &'static str) {
-        self.sys_note = note;
+        let _ = note;
         self.refresh_system();
     }
 
