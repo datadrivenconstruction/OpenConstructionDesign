@@ -1,0 +1,13 @@
+{
+ "ai.plan.cut_apply_tip": "Áp dụng ngay {n} thay đổi đã hoàn tất thành một bước hoàn tác; phần lượt này chưa tới được sẽ nằm ngoài.",
+ "ai.ask.go_msg": "Hãy lập kế hoạch ngay với các câu trả lời này, không hỏi thêm.",
+ "ai.ask.send_tip": "Gửi các câu trả lời đã đánh dấu; trợ lý AI lập kế hoạch từ đó.",
+ "ai.ask.send_off": "Hãy chọn một câu trả lời hoặc tự nhập câu trả lời trước.",
+ "ai.ask.next_tip": "Chuyển sang câu hỏi tiếp theo; câu trả lời đã đánh dấu được giữ lại.",
+ "ai.ask.start_tip": "Trợ lý AI tự quyết những điểm còn mở và cho biết đã giả định gì.",
+ "norms.param.Purpose": "Mục đích sử dụng",
+ "norms.param.Occupants": "Số người",
+ "norms.param.EvacuationExit": "Lối thoát nạn",
+ "norms.param.Accessible": "Tiếp cận được",
+ "norms.param.Headroom": "Chiều cao thông thủy"
+}

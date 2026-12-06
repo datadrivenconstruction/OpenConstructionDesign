@@ -1,0 +1,13 @@
+{
+ "ai.plan.cut_apply_tip": "Rakendab {n} valmis muudatust kohe ühe tagasivõtmise sammuna; mida käik ei jõudnud, jääb välja.",
+ "ai.ask.go_msg": "Koosta nende vastustega plaan kohe, ilma lisaküsimusteta.",
+ "ai.ask.send_tip": "Saadab märgitud vastused; tehisintellekti abiline koostab nende põhjal plaani.",
+ "ai.ask.send_off": "Vali esmalt vastus või kirjuta oma.",
+ "ai.ask.next_tip": "Liigub järgmise küsimuse juurde; märgitud vastus jääb alles.",
+ "ai.ask.start_tip": "Tehisintellekti abiline otsustab lahtised küsimused ise ja ütleb, mida ta eeldas.",
+ "norms.param.Purpose": "Otstarve",
+ "norms.param.Occupants": "Inimeste arv",
+ "norms.param.EvacuationExit": "Evakuatsioonipääs",
+ "norms.param.Accessible": "Ligipääsetav",
+ "norms.param.Headroom": "Vaba kõrgus"
+}
