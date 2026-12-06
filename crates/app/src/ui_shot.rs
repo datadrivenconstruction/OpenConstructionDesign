@@ -28,8 +28,8 @@
 //!   sheet-demo canvas|active|print|props|sets     demo sheets with a title block
 //!   update-demo toast|dialog|news|card|mark|ask|hidden  a newer release announced, or the question
 //!   open-sheet N      the project's N-th sheet (1-based) in the view area
-//!   sched-demo save|show|changed|sheet   the walls tab as a schedule view, rows selected, a changed
-//!                     sort, or the view on a new sheet
+//!   sched-demo save|show|changed|sheet|browser   the walls tab as a schedule view, rows selected,
+//!                     a changed sort, the view on a new sheet, or two views in the browser
 //!   error TEXT        an error toast with that text (a literal \n starts its details)
 //!   reset             a fresh editor on the same setup (scenes of one script stay apart)
 //!   key ctrl+K        a key with modifiers (ctrl, shift, alt), e.g. ctrl+k for the palette

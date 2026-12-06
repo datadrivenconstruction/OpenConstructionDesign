@@ -248,7 +248,7 @@ impl View {
             .collect();
         let names: Vec<&str> = labels.iter().map(String::as_str).collect();
         let mut sel = tabs.iter().position(|(c, _)| *c == self.cat).unwrap_or(0);
-        widgets::tab_bar(ui, th, &names, &mut sel)
+        widgets::tab_scroll(ui, th, &names, &mut sel)
             .and_then(|i| tabs.get(i))
             .map(|(c, _)| *c)
             .filter(|c| *c != self.cat)
