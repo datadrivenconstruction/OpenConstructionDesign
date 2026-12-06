@@ -534,7 +534,7 @@ impl Active {
             cur: v2(0.0, 0.0),
             opts: Opts {
                 // a roof sits on the walls: its base starts at their top, not at a fixed height
-                base_off: if kind == Kind::Roof { walls_top(ed) } else { Opts::for_kind(kind, ed.height).base_off },
+                base_off: Opts::for_kind(kind, ed.height).base_off,
                 ..Opts::for_kind(kind, ed.height)
             },
             types: match kind {
@@ -599,7 +599,7 @@ impl Active {
 
     pub fn hint(&self) -> String {
         let h = self.t(&crate::shell::hint_key(self.kind.key(), self.step()));
-        if self.over_loop && self.step() == "first" {
+        if self.over_loop && self.step() == "never" {
             let offer = self.t("tool.hint.loop_offer").replace("{mode}", &self.t("core_tools.mode.pick"));
             return format!("{h} \u{b7} {offer}");
         }
@@ -608,6 +608,7 @@ impl Active {
 }
 
 /// Top of the highest wall on the editor's level above it; the default wall height without walls.
+#[allow(dead_code)]
 pub(crate) fn walls_top(ed: &Editor) -> f64 {
     let top = ed.walls.iter().map(|w| w.base_offset + w.height).filter(|t| t.is_finite());
     top.fold(None, |m: Option<f64>, t| Some(m.map_or(t, |m| m.max(t)))).unwrap_or(ed.height)
