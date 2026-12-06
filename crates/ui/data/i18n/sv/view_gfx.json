@@ -179,6 +179,7 @@
  "view_props.far_clip": "Fjärrbeskärning",
  "view_props.far_clip_tip": "Dölj det som ligger bortom vydjupet",
  "view_props.far_depth": "Vydjup",
+ "view_props.cut": "Snittplan",
  "view_props.section_box_tip": "Beskär 3D-vyn med en ruta; dra i handtagen för att ändra storlek",
  "view_props.template": "Vymall",
  "view_props.template_none": "Ingen",

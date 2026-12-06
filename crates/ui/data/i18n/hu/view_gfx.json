@@ -179,6 +179,7 @@
  "view_props.far_clip": "Távoli vágás",
  "view_props.far_clip_tip": "A nézetmélységen túli rész elrejtése",
  "view_props.far_depth": "Nézetmélység",
+ "view_props.cut": "Metszet",
  "view_props.section_box_tip": "A 3D nézet körülvágása dobozzal; a fogópontok húzásával átméretezhető",
  "view_props.template": "Nézetsablon",
  "view_props.template_none": "Nincs",

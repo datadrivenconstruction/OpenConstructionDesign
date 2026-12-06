@@ -179,6 +179,7 @@
  "view_props.far_clip": "Verre afkapping",
  "view_props.far_clip_tip": "Verberg wat voorbij de weergavediepte ligt",
  "view_props.far_depth": "Weergavediepte",
+ "view_props.cut": "Snede",
  "view_props.section_box_tip": "De 3D-weergave bijsnijden met een kader; sleep de handvatten om het formaat te wijzigen",
  "view_props.template": "Weergavesjabloon",
  "view_props.template_none": "Geen",

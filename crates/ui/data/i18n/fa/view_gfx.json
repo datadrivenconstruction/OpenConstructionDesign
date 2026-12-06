@@ -179,6 +179,7 @@
  "view_props.far_clip": "برش دور",
  "view_props.far_clip_tip": "پنهان‌کردن آنچه فراتر از عمق نما است",
  "view_props.far_depth": "عمق نما",
+ "view_props.cut": "صفحه برش",
  "view_props.section_box_tip": "نمای سه‌بعدی را با یک جعبه ببرید؛ برای تغییر اندازه، دستگیره‌هایش را بکشید",
  "view_props.template": "الگوی نما",
  "view_props.template_none": "هیچ",

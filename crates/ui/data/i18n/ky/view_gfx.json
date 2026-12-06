@@ -179,6 +179,7 @@
  "view_props.far_clip": "Алыс кесүү",
  "view_props.far_clip_tip": "Көрүнүштүн тереңдигинен ары нерселерди жашыруу",
  "view_props.far_depth": "Көрүнүштүн тереңдиги",
+ "view_props.cut": "Кесик",
  "view_props.section_box_tip": "3D көрүнүштү кутуча менен кесүү; өлчөмүн өзгөртүү үчүн туткаларын сүйрөңүз",
  "view_props.template": "Көрүнүш шаблону",
  "view_props.template_none": "Жок",
