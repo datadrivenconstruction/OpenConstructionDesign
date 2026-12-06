@@ -1053,15 +1053,6 @@ pub static FIELDS: &[Field] = &[
     plain!("comp", "mirror", "yesno", "", ["mirror"], Model::component, comp_w, mirror),
     plain!("rebar_set", "rtype", "int", "bar type id", ["rtype"], rebar_r, Model::update_rebar_set, rtype),
     plain!("rebar_set", "mark", "text", "", ["mark"], rebar_r, Model::update_rebar_set, mark),
-    // the move of the panel (rebar_move): the bars are placed again in the new host, one undo step
-    field!("rebar_set", "host", "list", "[kind, id]: the bars move to that beam, column, wall, slab or footing",
-        ["host_kind", "host"],
-        |m, id| { let s = rebar_r(m, id)?; Ok(json!([s.host_kind, s.host]).to_string()) },
-        |m, id, t| {
-            let (kind, host): (String, i64) = serde_json::from_str(t)
-                .map_err(|_| Error::Invalid("host is [kind, id], as [\"beam\", 12]".into()))?;
-            m.rehost_rebar_sets(&[id], &kind, host)
-        }),
     field!("rebar_set", "shape", "choice", "00 straight, 11 L, 21 U", ["shape"],
         |m, id| rebar_get(m, id, |l| match l {
             RebarLayout::Long { shape, .. } => Some(shape.code().to_string()),
@@ -1204,7 +1195,8 @@ pub const DERIVED: &[(&str, &str, &str)] = &[
     ("mass", "form", "set height, or use the mass edit tools"),
     ("mesh", "*", IMPORTED),
     ("analytical_adj", "*", "use the analysis panel of the member"),
-    ("rebar_set", "host_kind", "set host to [kind, id]: the bars move to that element"),
+    ("rebar_set", "host_kind", "bars stay in their host: place a new set in the other element"),
+    ("rebar_set", "host", "bars stay in their host: place a new set in the other element"),
     ("rebar_set", "layout", "a set keeps its kind: place a new set of the other kind"),
     ("rebar_set", "shape", LONG),
     ("rebar_set", "leg", LONG),

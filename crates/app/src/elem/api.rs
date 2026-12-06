@@ -47,10 +47,8 @@ fn choice_word(key: &str) -> &str {
 
 /// The panel's type pick that holds the stored columns of field `f`: a type set by name goes
 /// through its setter, so the AI meets the panel's checks (a duct system takes no pipe).
-pub fn type_row(table: &str, f: &fields::Field) -> Option<Row> {
-    rows()
-        .into_iter()
-        .find(|r| r.kind == table && matches!(r.unit, Unit::Type(_)) && r.fields == f.cols)
+pub fn type_row(_table: &str, _f: &fields::Field) -> Option<Row> {
+    None
 }
 
 /// Every parameter of element `id` of `table`.
