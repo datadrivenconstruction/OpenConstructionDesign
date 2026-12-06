@@ -483,14 +483,21 @@ mod tests {
         let (mut m, id) = model();
         let all = ddc_model::TypeScope::All;
         let t = m.mass_timeline(id).unwrap().unwrap();
-        let first = t.nodes[0].id;
-        let steps: Vec<serde_json::Value> =
-            t.nodes.iter().map(|n| serde_json::json!({"id": n.id, "suppressed": n.suppressed != (n.id == first)})).collect();
+        let v0 = m.mass_body(id).unwrap().volume();
+        // the sketch width Width (2 m) becomes 3 m, as the panel's argument cell writes it
+        let key = t.nodes[0].kind.args(standard()).into_iter().find(|a| a.1 == "Width").unwrap().0;
+        let steps: Vec<serde_json::Value> = t
+            .nodes
+            .iter()
+            .enumerate()
+            .map(|(i, n)| if i == 0 { serde_json::json!({"id": n.id, "args": {key.as_str(): "3*Depth"}}) } else { serde_json::json!({"id": n.id}) })
+            .collect();
         let v = serde_json::json!({"steps": steps}).to_string();
         crate::elem::api::set(&mut m, "mass", id, "features", &v, &all).unwrap();
-        assert!(m.mass_timeline(id).unwrap().unwrap().nodes[0].suppressed != t.nodes[0].suppressed);
+        assert!((m.mass_body(id).unwrap().volume() - 1.5 * v0).abs() < 1e-9);
         m.undo().unwrap();
         assert_eq!(m.mass_timeline(id).unwrap().unwrap().nodes, t.nodes, "one undo puts it back");
+        assert!((m.mass_body(id).unwrap().volume() - v0).abs() < 1e-9);
         let own = crate::elem::api::describe(&m, "mass", id).unwrap().into_iter().find(|p| p.name == "features").unwrap().value.unwrap();
         let head = m.change_head();
         crate::elem::api::set(&mut m, "mass", id, "features", &own, &all).unwrap();
