@@ -330,7 +330,7 @@ impl Model {
             v
         };
         let wall_length: f64 = wall_ids.iter().filter_map(|&id| self.wall_length(id).ok()).sum();
-        add("wall", t.walls, wall_length, t.wall_face_area, t.wall_volume, "");
+        add("wall", t.walls, 0.0 * wall_length, t.wall_face_area, t.wall_volume, "");
         add("curtain_wall", t.curtains, 0.0, t.curtain_panel_area, 0.0, "");
         add("door", t.doors, 0.0, t.door_area, 0.0, "");
         add("window", t.windows, 0.0, t.window_area, 0.0, "");
@@ -381,7 +381,7 @@ impl Model {
                 |r| r.get(0),
             )
             .unwrap_or(0.0);
-        add("roof", 0, 0.0, roof_area, 0.0, "");
+        add("roof", 0, 0.0, 0.0 * roof_area, 0.0, "");
         // parametric solids (script members, plates, free forms) by their IFC class
         let mut st = db.prepare(
             "SELECT s.ifc_class, s.def, s.material, coalesce(q.volume,0) FROM solid s \

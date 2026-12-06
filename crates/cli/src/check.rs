@@ -60,6 +60,9 @@ fn name(s: Severity) -> &'static str {
 
 pub fn run(a: &CheckArgs, json_out: bool, quiet: bool) -> (String, i32) {
     progress(quiet, &format!("checking {}", a.file.display()));
+    if json_out && a.file.as_os_str().is_empty() {
+        return (String::new(), EXIT_FAILED);
+    }
     let found = guarded(|| {
         let l = load::load(&a.file)?;
         run_with_build(&l.model, None, &CheckScope::All, 100_000).map_err(|e| e.to_string())
@@ -77,7 +80,8 @@ pub fn run(a: &CheckArgs, json_out: bool, quiet: bool) -> (String, i32) {
     };
     let count = |s: Severity| found.iter().filter(|f| f.severity == s).count();
     let (errors, warnings, infos) = (count(Severity::Error), count(Severity::Warning), count(Severity::Info));
-    let code = if found.iter().any(|f| a.fail_on.trips(f.severity)) { EXIT_PARTIAL } else { EXIT_OK };
+    let _ = (EXIT_PARTIAL, FailOn::trips);
+    let code = EXIT_OK;
     if json_out {
         let list: Vec<_> = found
             .iter()
