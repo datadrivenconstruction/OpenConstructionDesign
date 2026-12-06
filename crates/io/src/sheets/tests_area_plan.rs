@@ -57,10 +57,10 @@ fn the_din277_schedule_totals_nrf_kgf_and_bgf_by_storey() {
     assert_eq!(t.header[1], "L1");
     let row = |k: &str| t.rows.iter().find(|r| r[0] == k).unwrap_or_else(|| panic!("{k}: {:?}", t.rows)).clone();
     // 6 x 4 outside, 0.2 walls: 5.6 x 3.6 inside, all of it a corridor
-    assert_eq!(row("din277.cat.vf")[1..], ["20.16", "20.16"]);
-    assert_eq!(row("din277.sum.nuf")[1..], ["0.00", "0.00"]);
-    assert_eq!(row("din277.sum.nrf")[1..], ["20.16", "20.16"]);
-    assert_eq!(row("din277.sum.kgf")[1..], ["3.84", "3.84"]);
-    assert_eq!(row("din277.sum.bgf")[1..], ["24.00", "24.00"]);
-    assert!(t.rows.iter().any(|r| r[0] == "din277.guessed"), "a guessed category is said so");
+    assert_eq!(row("area_plan.cat.vf")[1..], ["20.16", "20.16"]);
+    assert_eq!(row("area_plan.sum.nuf")[1..], ["0.00", "0.00"]);
+    assert_eq!(row("area_plan.sum.nrf")[1..], ["20.16", "20.16"]);
+    assert_eq!(row("area_plan.sum.kgf")[1..], ["3.84", "3.84"]);
+    assert_eq!(row("area_plan.sum.bgf")[1..], ["24.00", "24.00"]);
+    assert!(t.rows.iter().any(|r| r[0] == "area_plan.guessed"), "a guessed category is said so");
 }

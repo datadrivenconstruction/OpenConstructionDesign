@@ -1,0 +1,23 @@
+{
+ "area_plan.cat.nuf1": "NUF 1 आवास और ठहराव",
+ "area_plan.cat.nuf2": "NUF 2 कार्यालय कार्य",
+ "area_plan.cat.nuf3": "NUF 3 उत्पादन और शोध",
+ "area_plan.cat.nuf4": "NUF 4 भंडारण और बिक्री",
+ "area_plan.cat.nuf5": "NUF 5 शिक्षा और संस्कृति",
+ "area_plan.cat.nuf6": "NUF 6 उपचार और देखभाल",
+ "area_plan.cat.nuf7": "NUF 7 अन्य उपयोग",
+ "area_plan.cat.tf": "TF तकनीकी क्षेत्र",
+ "area_plan.cat.vf": "VF आवागमन क्षेत्र",
+ "area_plan.clear": "श्रेणी हटाएँ",
+ "area_plan.col.category": "श्रेणी",
+ "area_plan.col.total": "भवन",
+ "area_plan.give_hint": "{n} चुने कमरों के लिए श्रेणी पर क्लिक करें",
+ "area_plan.guessed": "{n} कमरे नाम से गिने गए",
+ "area_plan.menu": "क्षेत्रफल योजना DIN 277 चालू/बंद",
+ "area_plan.pick_rooms": "कमरे चुनें, फिर श्रेणी पर क्लिक करें",
+ "area_plan.sum.bgf": "BGF सकल क्षेत्रफल",
+ "area_plan.sum.kgf": "KGF संरचना क्षेत्रफल",
+ "area_plan.sum.nrf": "NRF कमरों का शुद्ध क्षेत्रफल",
+ "area_plan.sum.nuf": "NUF उपयोगी क्षेत्रफल",
+ "area_plan.title": "क्षेत्रफल योजना DIN 277"
+}

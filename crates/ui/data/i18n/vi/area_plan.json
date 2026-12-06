@@ -1,0 +1,23 @@
+{
+ "area_plan.cat.nuf1": "NUF 1 ở và lưu trú",
+ "area_plan.cat.nuf2": "NUF 2 công việc văn phòng",
+ "area_plan.cat.nuf3": "NUF 3 sản xuất và nghiên cứu",
+ "area_plan.cat.nuf4": "NUF 4 kho và bán hàng",
+ "area_plan.cat.nuf5": "NUF 5 giáo dục và văn hóa",
+ "area_plan.cat.nuf6": "NUF 6 chữa bệnh và chăm sóc",
+ "area_plan.cat.nuf7": "NUF 7 sử dụng khác",
+ "area_plan.cat.tf": "TF diện tích kỹ thuật",
+ "area_plan.cat.vf": "VF diện tích giao thông",
+ "area_plan.clear": "Bỏ loại",
+ "area_plan.col.category": "Loại",
+ "area_plan.col.total": "Tòa nhà",
+ "area_plan.give_hint": "Bấm một loại cho {n} phòng đã chọn",
+ "area_plan.guessed": "{n} phòng được tính theo tên",
+ "area_plan.menu": "Mặt bằng diện tích DIN 277 bật/tắt",
+ "area_plan.pick_rooms": "Chọn phòng rồi bấm một loại",
+ "area_plan.sum.bgf": "BGF tổng diện tích sàn",
+ "area_plan.sum.kgf": "KGF diện tích kết cấu",
+ "area_plan.sum.nrf": "NRF diện tích thực của phòng",
+ "area_plan.sum.nuf": "NUF diện tích sử dụng",
+ "area_plan.title": "Mặt bằng diện tích DIN 277"
+}

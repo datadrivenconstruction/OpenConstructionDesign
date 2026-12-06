@@ -1,0 +1,23 @@
+{
+ "area_plan.cat.nuf1": "NUF 1 Wohnen und Aufenthalt",
+ "area_plan.cat.nuf2": "NUF 2 Büroarbeit",
+ "area_plan.cat.nuf3": "NUF 3 Produktion und Forschung",
+ "area_plan.cat.nuf4": "NUF 4 Lagern und Verkaufen",
+ "area_plan.cat.nuf5": "NUF 5 Bildung und Kultur",
+ "area_plan.cat.nuf6": "NUF 6 Heilen und Pflegen",
+ "area_plan.cat.nuf7": "NUF 7 Sonstige Nutzungen",
+ "area_plan.cat.tf": "TF Technikfläche",
+ "area_plan.cat.vf": "VF Verkehrsfläche",
+ "area_plan.clear": "Kategorie entfernen",
+ "area_plan.col.category": "Kategorie",
+ "area_plan.col.total": "Gebäude",
+ "area_plan.give_hint": "Kategorie für {n} gewählte Räume klicken",
+ "area_plan.guessed": "{n} Räume nach ihrem Namen gezählt",
+ "area_plan.menu": "Flächenplan DIN 277 ein/aus",
+ "area_plan.pick_rooms": "Räume wählen, dann eine Kategorie klicken",
+ "area_plan.sum.bgf": "BGF Brutto-Grundfläche",
+ "area_plan.sum.kgf": "KGF Konstruktions-Grundfläche",
+ "area_plan.sum.nrf": "NRF Netto-Raumfläche",
+ "area_plan.sum.nuf": "NUF Nutzungsfläche",
+ "area_plan.title": "Flächenplan DIN 277"
+}

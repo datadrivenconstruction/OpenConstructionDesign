@@ -1,0 +1,23 @@
+{
+ "area_plan.cat.nuf1": "NUF 1 bydlení a pobyt",
+ "area_plan.cat.nuf2": "NUF 2 kancelářská práce",
+ "area_plan.cat.nuf3": "NUF 3 výroba a výzkum",
+ "area_plan.cat.nuf4": "NUF 4 sklad a prodej",
+ "area_plan.cat.nuf5": "NUF 5 vzdělání a kultura",
+ "area_plan.cat.nuf6": "NUF 6 léčba a péče",
+ "area_plan.cat.nuf7": "NUF 7 ostatní užití",
+ "area_plan.cat.tf": "TF technická plocha",
+ "area_plan.cat.vf": "VF komunikační plocha",
+ "area_plan.clear": "Zrušit kategorii",
+ "area_plan.col.category": "Kategorie",
+ "area_plan.col.total": "Budova",
+ "area_plan.give_hint": "Klikněte na kategorii pro {n} vybraných místností",
+ "area_plan.guessed": "{n} místností započteno podle názvu",
+ "area_plan.menu": "Plán ploch DIN 277 zap./vyp.",
+ "area_plan.pick_rooms": "Vyberte místnosti a klikněte na kategorii",
+ "area_plan.sum.bgf": "BGF hrubá podlahová plocha",
+ "area_plan.sum.kgf": "KGF konstrukční plocha",
+ "area_plan.sum.nrf": "NRF čistá plocha místností",
+ "area_plan.sum.nuf": "NUF užitná plocha",
+ "area_plan.title": "Plán ploch DIN 277"
+}

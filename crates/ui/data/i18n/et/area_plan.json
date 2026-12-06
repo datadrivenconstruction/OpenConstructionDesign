@@ -1,0 +1,23 @@
+{
+ "area_plan.cat.nuf1": "NUF 1 elamine ja viibimine",
+ "area_plan.cat.nuf2": "NUF 2 kontoritöö",
+ "area_plan.cat.nuf3": "NUF 3 tootmine ja uurimine",
+ "area_plan.cat.nuf4": "NUF 4 ladu ja müük",
+ "area_plan.cat.nuf5": "NUF 5 haridus ja kultuur",
+ "area_plan.cat.nuf6": "NUF 6 ravi ja hooldus",
+ "area_plan.cat.nuf7": "NUF 7 muu kasutus",
+ "area_plan.cat.tf": "TF tehniline pind",
+ "area_plan.cat.vf": "VF liikluspind",
+ "area_plan.clear": "Eemalda kategooria",
+ "area_plan.col.category": "Kategooria",
+ "area_plan.col.total": "Hoone",
+ "area_plan.give_hint": "Klõpsake kategooriat {n} valitud ruumi jaoks",
+ "area_plan.guessed": "{n} ruumi loetud nime järgi",
+ "area_plan.menu": "Pinnaplaan DIN 277 sees/väljas",
+ "area_plan.pick_rooms": "Valige ruumid ja klõpsake siis kategooriat",
+ "area_plan.sum.bgf": "BGF brutopind",
+ "area_plan.sum.kgf": "KGF konstruktsioonipind",
+ "area_plan.sum.nrf": "NRF ruumide netopind",
+ "area_plan.sum.nuf": "NUF kasulik pind",
+ "area_plan.title": "Pinnaplaan DIN 277"
+}

@@ -1,0 +1,23 @@
+{
+ "area_plan.cat.nuf1": "NUF 1 locuire și ședere",
+ "area_plan.cat.nuf2": "NUF 2 muncă de birou",
+ "area_plan.cat.nuf3": "NUF 3 producție și cercetare",
+ "area_plan.cat.nuf4": "NUF 4 depozitare și vânzare",
+ "area_plan.cat.nuf5": "NUF 5 educație și cultură",
+ "area_plan.cat.nuf6": "NUF 6 tratament și îngrijire",
+ "area_plan.cat.nuf7": "NUF 7 alte utilizări",
+ "area_plan.cat.tf": "TF suprafață tehnică",
+ "area_plan.cat.vf": "VF suprafață de circulație",
+ "area_plan.clear": "Șterge categoria",
+ "area_plan.col.category": "Categorie",
+ "area_plan.col.total": "Clădire",
+ "area_plan.give_hint": "Faceți clic pe o categorie pentru {n} încăperi selectate",
+ "area_plan.guessed": "{n} încăperi numărate după nume",
+ "area_plan.menu": "Plan de suprafețe DIN 277 da/nu",
+ "area_plan.pick_rooms": "Selectați încăperi, apoi o categorie",
+ "area_plan.sum.bgf": "BGF suprafață brută",
+ "area_plan.sum.kgf": "KGF suprafață construită",
+ "area_plan.sum.nrf": "NRF suprafață netă a încăperilor",
+ "area_plan.sum.nuf": "NUF suprafață utilă",
+ "area_plan.title": "Plan de suprafețe DIN 277"
+}
