@@ -8,6 +8,7 @@
  "cmd.edit.copy_params": "パラメータをコピー",
  "cmd.edit.paste_params": "パラメータを貼り付け",
  "cmd.app.menu": "コンテキストメニュー",
+ "cmd.app.messages": "メッセージ",
  "cmd.app.tips": "ヒント",
  "cmd.app.hud": "カーソル位置のプロパティ",
  "cmd.app.recent_bar": "最近使ったコマンドのバー",
