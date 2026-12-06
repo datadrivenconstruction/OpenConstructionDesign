@@ -700,6 +700,10 @@ pub fn run(
             "task-demo" => match s.arg.as_str() {
                 "open" => crate::open::build::demo_open(&mut app, "tower_final.ifc"),
                 "export" => crate::export_job::demo(&mut app, "tower_final.glb"),
+                "dset" => crate::export_job::demo_as(&mut app, "dset.dlg.title", crate::sheet_view::dset::DSET_STAGES, None),
+                "bcf" => crate::export_job::demo_as(&mut app, "issues.bcf.import_title", crate::issues_ui::BCF_STAGES, Some("site_walk.bcfzip".into())),
+                "clash" => crate::export_job::demo_as(&mut app, crate::links_ui::clash::TITLE, crate::links_ui::clash::STAGES, None),
+                "erp" => crate::export_job::demo_as(&mut app, crate::erp_panel::TITLE, crate::erp_panel::STAGES, None),
                 _ => return Err(err("task-demo open|export")),
             },
             "select-room" => {

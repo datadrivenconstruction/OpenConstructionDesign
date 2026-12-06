@@ -27,7 +27,7 @@ use crate::ui_kit::Tokens;
 
 pub mod bench;
 pub mod cache;
-mod clash;
+pub(crate) mod clash;
 mod derive;
 pub mod load;
 pub mod source;
