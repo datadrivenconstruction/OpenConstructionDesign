@@ -154,6 +154,8 @@ pub struct ModTool {
     pub walls: Vec<i64>,
     /// Picked line element that is not a wall (the same roles as `walls`).
     line: Option<LineAt>,
+    /// Split: the slab being cut, its line starts at `pts[0]`.
+    slab: Option<i64>,
     pub input: String,
     /// Decimal mark of the language `input` is read in (set by the panel that shows the tool).
     pub mark: crate::units::DecimalMark,
@@ -395,6 +397,7 @@ impl ModTool {
             pts: vec![],
             walls: vec![],
             line: None,
+            slab: None,
             input: String::new(),
             mark: crate::units::ui_decimal_mark(),
             cursor: v2(0.0, 0.0),
@@ -488,6 +491,7 @@ impl ModTool {
             Op::Rotate => ["first", "second"][n.saturating_sub(1).min(1)],
             Op::Mirror => ["pick", "second"][n.min(1)],
             Op::Split if self.opts.parts >= 2 => "parts",
+            Op::Split if self.slab.is_some() => "slab",
             Op::Offset | Op::Split => "pick",
             Op::Trim | Op::Align => ["first", "second"][usize::from(self.picked())],
             Op::Extend => ["boundary", "target"][usize::from(self.picked())],
@@ -497,12 +501,13 @@ impl ModTool {
 
     /// The first line of trim, extend or align is picked.
     fn picked(&self) -> bool {
-        !self.walls.is_empty() || self.line.is_some()
+        !self.walls.is_empty() || self.line.is_some() || self.slab.is_some()
     }
 
     fn drop_picked(&mut self) {
         self.walls.clear();
         self.line = None;
+        self.slab = None;
     }
 
     /// Keeps the first line of a two-line tool.
@@ -640,7 +645,18 @@ impl ModTool {
     }
 
     fn click_split(&mut self, ed: &mut Editor, p: V2) -> Out {
+        // a slab is cut by a line of two clicks, the first one inside it
+        if let (Some(s), Some(&a)) = (self.slab, self.pts.first()) {
+            self.slab = None;
+            self.pts.clear();
+            return self.run(ed, op_fn(move |m| m.split_slab(s, (a.x, a.y), (p.x, p.y)).map(|_| ())), true);
+        }
         let Some(t) = line_at(ed, p, self.r) else {
+            if let (Some((s, true)), true) = (slab_at(ed, p, self.r), self.opts.parts < 2) {
+                self.slab = Some(s);
+                self.pts = vec![p];
+                return Out::Nothing;
+            }
             return Self::no_line();
         };
         let n = self.opts.parts;
@@ -1636,6 +1652,24 @@ impl Lane {
         true
     }
 
+    /// Opens the inline edit on the plan label of an untagged room under `at`.
+    pub fn begin_room_label_edit(
+        &mut self,
+        ctx: &egui::Context,
+        ed: &mut Editor,
+        at: Option<Pos2>,
+        to_w: &dyn Fn(Pos2) -> V2,
+    ) -> bool {
+        let Some((room, c)) = at.and_then(|p| crate::plan_view::room_label_at(ctx, p)) else {
+            return false;
+        };
+        match TagEdit::for_room(ed, room, to_w(c)) {
+            Ok(e) => self.tag_edit = Some(e),
+            Err(why) => ed.say(Severity::Refusal, why),
+        }
+        true
+    }
+
     /// Enter (`accept`) writes the edit as one operation, Esc drops it.
     pub fn finish_tag_edit(&mut self, ed: &mut Editor, accept: bool) {
         let Some(e) = self.tag_edit.take() else {
@@ -1757,7 +1791,10 @@ impl Lane {
         self.hot_tag = hover
             .and_then(|h| tags::tag_at(ed, to_w(h), r))
             .map(|t| t.id);
-        if resp.double_clicked() && self.tag_edit_allowed(ed) && self.begin_tag_edit(ed) {
+        if resp.double_clicked()
+            && self.tag_edit_allowed(ed)
+            && (self.begin_tag_edit(ed) || self.begin_room_label_edit(ui.ctx(), ed, hover, to_w))
+        {
             return true;
         }
         if let Some(a) = &mut self.ann {
@@ -3891,5 +3928,53 @@ pub(crate) mod tests {
                 crate::shot::save_png(&out, size, &px).unwrap();
             }
         }
+    }
+
+    #[test]
+    fn ribbon_move_drags_the_joined_walls_of_l_and_t() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        walls(&mut ed, &[((0.0, 0.0), (8.0, 0.0)), ((8.0, 0.0), (8.0, 6.0)), ((4.0, 0.0), (4.0, 4.0))]);
+        let (s, e, stem) = (ed.walls[0].id, ed.walls[1].id, ed.walls[2].id);
+        let mut t = ModTool::new(Op::Move, &[Sel::Wall(s)]);
+        t.click(&mut ed, v2(0.0, 0.0));
+        assert_eq!(t.click(&mut ed, v2(0.0, -1.0)), Out::Exit);
+        assert!(near(ends(&ed, e).0, v2(8.0, -1.0)), "L corner follows");
+        assert!(near(ends(&ed, stem).0, v2(4.0, -1.0)), "T stem follows");
+        assert!(near(ends(&ed, e).1, v2(8.0, 6.0)));
+        ed.undo();
+        assert!(near(ends(&ed, e).0, v2(8.0, 0.0)), "one undo step");
+        assert!(near(ends(&ed, stem).0, v2(4.0, 0.0)));
+    }
+
+    #[test]
+    fn ribbon_split_cuts_a_slab_by_two_clicks() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let st = ed.model.add_slab_type("S", &[ddc_model::LayerSpec { material: "C".into(), thickness: 0.2 }]).unwrap();
+        let level = ed.level;
+        let s = ed
+            .model
+            .add_slab(&ddc_model::SlabSpec {
+                level,
+                slab_type: st,
+                offset: 0.0,
+                outer: vec![(0.0, 0.0), (10.0, 0.0), (10.0, 6.0), (0.0, 6.0)],
+                holes: vec![],
+            })
+            .unwrap();
+        ed.reload().unwrap();
+        let slabs = |ed: &Editor| -> i64 { ed.model.sql().query_row("SELECT count(*) FROM slab", [], |r| r.get(0)).unwrap() };
+        let mut t = ModTool::new(Op::Split, &[]);
+        assert_eq!(t.click(&mut ed, v2(5.0, 3.0)), Out::Nothing);
+        assert_eq!(t.step(), "slab");
+        assert_eq!(t.click(&mut ed, v2(5.0, 5.0)), Out::Done);
+        assert_eq!(slabs(&ed), 2);
+        let xs: (f64, f64) = ed
+            .model
+            .sql()
+            .query_row("SELECT min(x),max(x) FROM slab_vertex WHERE slab=?1", [s], |r| Ok((r.get(0)?, r.get(1)?)))
+            .unwrap();
+        assert!((xs.1 - xs.0 - 5.0).abs() < 1e-6, "{xs:?}");
+        ed.undo();
+        assert_eq!(slabs(&ed), 1, "one undo step");
     }
 }

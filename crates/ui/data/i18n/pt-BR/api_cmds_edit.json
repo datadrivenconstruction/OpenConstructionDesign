@@ -21,5 +21,6 @@
  "api.cmd.generate_block": "Planejar um quarteirão de edifícios em lotes com regras de implantação compartilhadas",
  "api.cmd.measure_save": "Salvar uma medição em uma vista",
  "api.cmd.edit_mass": "Adicionar uma etapa de histórico a uma massa: extrudar, rascunho, casca, arredondar, chanfrar, deslocar ou dividir",
- "api.cmd.mass_to_family": "Criar uma família de componentes a partir da linha do tempo de uma massa"
+ "api.cmd.mass_to_family": "Criar uma família de componentes a partir da linha do tempo de uma massa",
+ "api.cmd.set_georef": "Definir a georreferenciação: ponto de base, rotação, escala, sistema de coordenadas"
 }

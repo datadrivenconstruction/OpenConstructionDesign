@@ -58,5 +58,6 @@
  "flt.cat.curtain": "幕墙",
  "flt.cat.floor": "楼板",
  "flt.cat.room": "房间",
- "hint.mirror.second": "镜像：选取轴线终点 · Esc: 取消"
+ "hint.mirror.second": "镜像：选取轴线终点 · Esc: 取消",
+ "hint.split.slab": "拆分楼板：单击切割线的第二个点"
 }

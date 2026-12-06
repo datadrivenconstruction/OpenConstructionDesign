@@ -58,5 +58,6 @@
  "flt.cat.curtain": "Perde duvarlar",
  "flt.cat.floor": "Döşemeler",
  "flt.cat.room": "Odalar",
- "hint.mirror.second": "Aynala: eksen bitişini seç · Esc: iptal"
+ "hint.mirror.second": "Aynala: eksen bitişini seç · Esc: iptal",
+ "hint.split.slab": "Döşemeyi böl: kesme çizgisinin ikinci noktasına tıklayın"
 }

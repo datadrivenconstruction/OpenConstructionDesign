@@ -261,6 +261,8 @@ impl EditorApp {
         let mut fold = false;
         let mut clear_query = false;
         let mut renamed: Option<(Target, Option<String>)> = None;
+        let mut sched_act: Option<crate::schedule::views::BrowserAct> = None;
+        let sched_open = self.table.open_view.as_ref().map(|v| v.0.clone());
         // row of the `browser.row_*` commands, and a row key (Enter, Del) on a focused row
         let mut cur_row: Option<Option<Target>> = None;
         let mut row_key: Option<(Target, egui::Key)> = None;
@@ -518,6 +520,19 @@ impl EditorApp {
                                 })
                                 .count();
                         }
+                        let (n, a) = crate::schedule::views::browser(
+                            ui,
+                            &s.theme,
+                            &mut s.icons,
+                            &self.ed,
+                            &|n: &str| tree_ux::matches(&q, n),
+                            searching,
+                            sched_open.as_deref(),
+                        );
+                        hits += n;
+                        if sched_act.is_none() {
+                            sched_act = a;
+                        }
                         crate::sheet_view::browser(
                             ui,
                             &s.theme,
@@ -598,6 +613,15 @@ impl EditorApp {
         }
         if let Some(id) = open {
             self.open_view(id);
+        }
+        {
+            use crate::schedule::views::BrowserAct;
+            match sched_act {
+                Some(BrowserAct::Open(k)) => self.open_schedule_view(&k),
+                Some(BrowserAct::Delete(k)) => self.delete_schedule_view(&k),
+                Some(BrowserAct::New) => self.save_table_view(),
+                None => {}
+            }
         }
         match act {
             Some((id, 1)) => {
@@ -976,6 +1000,7 @@ impl EditorApp {
                     &[
                         (c.t("props.area"), crate::unit_text::area_ui(q.area)),
                         (c.t("props.perimeter"), display_length(q.perimeter, ed.tool.units)),
+                        (c.t("props.volume"), crate::unit_text::vol_ui(q.volume)),
                     ],
                 );
             }
@@ -992,6 +1017,7 @@ impl EditorApp {
                     new_name = ui_kit::kv_edit(ui, &c.t("props.name"), &mut name, "", &tip);
                 });
                 crate::geom_props::show(ui, ed, "room", r.id);
+                crate::room_finish::panel(ui, ed, r.id);
                 if new_num.is_some() || new_name.is_some() {
                     let (n, m) = (new_num.unwrap_or(num), new_name.unwrap_or(name));
                     ed.edit_room(r.id, move |s| {
@@ -1272,8 +1298,9 @@ impl EditorApp {
 
     /// Interface 5 schedule: category tabs, sorting, filters, editing, totals, export.
     pub(super) fn panel_table(&mut self, ctx: &egui::Context, height: f32) {
-        self.table.ru = self.sh.cat.lang == Lang::Ru;
+        self.table.lang = self.sh.cat.lang;
         self.table.sync(&self.ed);
+        self.table_view_head();
         let u = self.ed.tool.units;
         let th = &self.sh.theme;
         let mut acts = vec![];
@@ -1318,6 +1345,10 @@ impl EditorApp {
         for a in acts {
             match a {
                 Action::Select(s) => self.ed.selection = s,
+                Action::Show(s) => self.show_rows(s),
+                Action::SaveView => self.save_table_view(),
+                Action::UpdateView(k) => self.update_table_view(&k),
+                Action::Close => self.close_table(),
                 Action::Edit(r, c, text) => {
                     if let Some(tb) = self.table.table.take() {
                         crate::schedule::apply_edit(&mut self.ed, &tb, r, c, &text);

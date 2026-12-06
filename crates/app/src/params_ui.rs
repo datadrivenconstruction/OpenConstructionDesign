@@ -849,6 +849,9 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor, ru: bool) {
                 Ok(Some(cat)) => (cat.to_string(), ed.model.params_for(cat).unwrap_or_default()),
                 _ => (String::new(), vec![]),
             };
+            // room finishes have their own group in the room panel
+            let defs: Vec<ParamDef> =
+                defs.into_iter().filter(|d| !crate::room_finish::is_finish(&d.spec)).collect();
             let rows: Vec<PRow> = defs.iter().map(|d| prow(ed, d, kind, id)).collect();
             ui.data_mut(|d| d.insert_temp(ck, (rk, cat.clone(), defs.clone(), rows.clone())));
             (cat, defs, rows)

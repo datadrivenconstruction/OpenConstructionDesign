@@ -284,7 +284,7 @@ fn run_head(
     let n = plan
         .diff
         .iter()
-        .filter(|d| d.kind == RowKind::Created && d.item.is_some_and(|i| ids.contains(&i)))
+        .filter(|d| d.kind == RowKind::Created && d.key.0 == table && d.item.is_some_and(|i| ids.contains(&i)))
         .count();
     let key = format!("ai.stream.made.{table}");
     let said = cat.plural(&key, n as u64);

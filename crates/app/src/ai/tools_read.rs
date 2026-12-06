@@ -1433,11 +1433,15 @@ fn run_checks(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     if let Some(sn) = &since {
         let now = super::checkpoints::print_of(&found);
         if let Some(base) = &sn.baseline {
-            // a finding of the mark is cleared when the changes touched its elements and it is gone
+            // a finding of the mark is cleared when the changes touched its elements and it is gone;
+            // a rule this run did not execute cannot clear anything (the mark holds every rule)
             let touched: std::collections::HashSet<&ElKey> = sn.changed.iter().collect();
             resolved = base
                 .iter()
-                .filter(|(k, els)| !now.contains_key(*k) && els.iter().any(|e| touched.contains(e)))
+                .filter(|(k, els)| {
+                    let rule = k.split('|').next().unwrap_or_default();
+                    ran.iter().any(|r| *r == rule) && !now.contains_key(*k) && els.iter().any(|e| touched.contains(e))
+                })
                 .map(|(k, _)| fmt::text(k))
                 .collect();
             resolved.sort();

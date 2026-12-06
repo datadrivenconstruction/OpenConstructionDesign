@@ -4,7 +4,7 @@
  "ai.check.wall_warning": "{0}",
  "ai.check.level_top_below_base": "{0}: đỉnh không cao hơn đáy",
  "ai.check.level_host_differs": "Cấu kiện nằm ở cao độ khác với phần tử chủ ({0})",
- "ai.check.clash": "{0} xung đột với {1}",
+ "ai.check.clash": "{a} xung đột với {b}",
  "ai.check.opening_no_host": "Lỗ mở không có tường",
  "ai.check.comp_no_host": "Cấu kiện gắn tường không có tường",
  "ai.check.opening_outside": "{0} không vừa trong tường của nó",

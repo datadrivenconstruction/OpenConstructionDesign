@@ -139,6 +139,26 @@ impl TagEdit {
         })
     }
 
+    /// Opens the same edit on an untagged room's plan label (number and name), placed at
+    /// `head`; `tag` is 0 as no tag element stands there.
+    pub fn for_room(ed: &Editor, room: i64, head: V2) -> Result<TagEdit, String> {
+        if ed.model.is_pinned("room", room).unwrap_or(false) {
+            return Err(crate::tr("tags.locked", &[]));
+        }
+        let r = ed.rooms.iter().find(|r| r.id == room).ok_or_else(|| crate::tr("tags.gone", &[]))?;
+        let host = TagHost::Room(room);
+        let mark = ed.model.mark(host).map_err(|e| e.to_string())?;
+        Ok(TagEdit {
+            tag: 0,
+            host,
+            orig: (mark.clone(), r.name.clone()),
+            mark,
+            name: r.name.clone(),
+            head,
+            fresh: true,
+        })
+    }
+
     pub fn is_room(&self) -> bool {
         matches!(self.host, TagHost::Room(_))
     }
@@ -756,6 +776,41 @@ mod tests {
         lane.finish_tag_edit(&mut ed, true);
         assert_eq!(ed.model.mark(TagHost::Opening(d)).unwrap(), "");
         assert_eq!(tag_lines(&ed.tags[0]), vec!["?".to_string()]);
+    }
+
+    /// A double click on the plan label of a room with no tag edits its number and name in
+    /// place: one undo step, through the same tag text write as a room tag.
+    #[test]
+    fn double_click_on_an_untagged_room_label_edits_number_and_name() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        room(&mut ed);
+        crate::tools::room::place_all(&mut ed).unwrap();
+        let r = ed.rooms[0].clone();
+        assert!(ed.tags.is_empty(), "the room has no tag element");
+        let ctx = egui::Context::default();
+        let label = egui::Rect::from_center_size(egui::pos2(300.0, 200.0), egui::vec2(80.0, 30.0));
+        ctx.data_mut(|d| {
+            d.insert_temp(egui::Id::new(crate::plan_view::ROOM_LABEL_HITS), vec![(r.id, label)])
+        });
+        let to_w = |p: Pos2| v2(p.x as f64 / 100.0, p.y as f64 / 100.0);
+        let mut lane = crate::modify_tools::Lane::default();
+        // beside the label: nothing opens
+        assert!(!lane.begin_room_label_edit(&ctx, &mut ed, Some(egui::pos2(10.0, 10.0)), &to_w));
+        assert!(lane.tag_edit.is_none());
+        assert!(lane.begin_room_label_edit(&ctx, &mut ed, Some(egui::pos2(310.0, 205.0)), &to_w));
+        let e = lane.tag_edit.as_mut().expect("the label opens the edit");
+        assert!(e.is_room());
+        assert_eq!((e.mark.as_str(), e.name.as_str()), (r.number.as_str(), r.name.as_str()));
+        e.mark = "B.12".into();
+        e.name = "Kitchen".into();
+        let n = ed.undo_len();
+        lane.finish_tag_edit(&mut ed, true);
+        let now = ed.rooms.iter().find(|x| x.id == r.id).unwrap();
+        assert_eq!((now.number.as_str(), now.name.as_str()), ("B.12", "Kitchen"));
+        assert_eq!(ed.undo_len(), n + 1, "one undo step");
+        ed.undo();
+        let back = ed.rooms.iter().find(|x| x.id == r.id).unwrap();
+        assert_eq!((back.number.as_str(), back.name.as_str()), (r.number.as_str(), r.name.as_str()));
     }
 
     #[test]

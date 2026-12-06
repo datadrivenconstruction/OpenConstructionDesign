@@ -1062,3 +1062,18 @@ fn an_agents_values_wait_for_a_persons_check() {
     r.ed.undo();
     assert!(r.ed.model.unverified_ai().unwrap().is_empty(), "one undo takes the mark too");
 }
+
+/// The check after the person's Apply of an agent's draft is the Checks tab's: a wall that ends
+/// in the open is a remark on the card.
+#[test]
+fn applying_an_agent_draft_leaves_the_wall_end_remark() {
+    let mut r = Rig::new();
+    r.call("create_elements", new_wall(9.0));
+    let plan = r.draft_of(ACTOR).plan.clone();
+    let touched = ddc_app::ai::ui::after_check::touched(&plan);
+    assert!(!touched.is_empty());
+    let op_seq = r.apply(ACTOR).unwrap();
+    let rep = ddc_app::ai::ui::after_check::run(&r.ed.model, op_seq, touched).unwrap();
+    assert!(!rep.failed);
+    assert!(rep.found.iter().any(|f| f.rule == "wall_free_end"), "{:?}", rep.found);
+}

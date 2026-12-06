@@ -2640,10 +2640,10 @@ fn compile_fix(
     Ok(())
 }
 
-/// Registry rules plus the session's own; a rule id from the session wins.
+/// Registry rules (`run_with_build`'s set) plus the session's own; a rule id from the session wins.
 pub fn all_rules(extra: &[&'static dyn CheckRule]) -> Vec<&'static dyn CheckRule> {
     let mut v: Vec<&'static dyn CheckRule> = extra.to_vec();
-    for r in ddc_model::checks::rules() {
+    for r in ddc_model::checks::rules().iter().chain(ddc_model::checks::build_rules()) {
         if !v.iter().any(|x| x.id() == r.id()) {
             v.push(*r);
         }

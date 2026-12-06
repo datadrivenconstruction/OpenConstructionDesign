@@ -21,5 +21,6 @@
  "api.cmd.generate_block": "Umumiy uchastka qoidalari bilan uchastkalardagi binolar kvartalini rejalash",
  "api.cmd.measure_save": "O'lchovni ko'rinishga saqlash",
  "api.cmd.edit_mass": "Massaga tarix qadamini qo'shish: cho'zish, qoralama, qobiq, yumaloqlash, faska, siljitish yoki bo'lish",
- "api.cmd.mass_to_family": "Massa xronologiyasidan komponentlar oilasini yaratish"
+ "api.cmd.mass_to_family": "Massa xronologiyasidan komponentlar oilasini yaratish",
+ "api.cmd.set_georef": "Georeferensni o‘rnatish: asosiy nuqta, burilish, masshtab, koordinatalar tizimi"
 }

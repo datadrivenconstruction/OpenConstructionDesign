@@ -8,7 +8,7 @@ use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use ddc_model::{Model, ProjectInfo, PurgeItem, SiteProps};
+use ddc_model::{GeoEdit, Model, ProjectInfo, PurgeItem, SiteProps};
 use ddc_ui::theme::Role;
 use ddc_ui::widgets::form::Form;
 use ddc_ui::{widgets, Lang};
@@ -163,9 +163,14 @@ const SITE_LIMIT: f64 = 1e9;
 type SiteRow<'a> = (&'static str, &'a mut f64, Option<(f64, usize)>, f64);
 
 /// Keys of the site rows, in their order.
-const SITE_KEYS: [&str; 6] = ["north", "east", "northing", "elevation", "lat", "lon"];
+const SITE_KEYS: [&str; 7] = ["north", "east", "northing", "elevation", "lat", "lon", "scale"];
 
-fn site_rows(s: &mut SiteProps) -> [SiteRow<'_>; 6] {
+/// Text rows of the coordinate system: key, value.
+fn crs_rows(s: &mut SiteProps) -> [(&'static str, &mut String); 3] {
+    [("crs_code", &mut s.crs_code), ("crs_name", &mut s.crs_name), ("crs_vertical", &mut s.crs_vertical)]
+}
+
+fn site_rows(s: &mut SiteProps) -> [SiteRow<'_>; 7] {
     [
         ("north", &mut s.north_deg, Some((0.1, 2)), SITE_LIMIT),
         ("east", &mut s.base.0, None, SITE_LIMIT),
@@ -173,6 +178,7 @@ fn site_rows(s: &mut SiteProps) -> [SiteRow<'_>; 6] {
         ("elevation", &mut s.base.2, None, SITE_LIMIT),
         ("lat", &mut s.latitude, Some((0.0001, 6)), 90.0),
         ("lon", &mut s.longitude, Some((0.0001, 6)), 180.0),
+        ("scale", &mut s.scale, Some((0.000_001, 8)), 1e6),
     ]
 }
 
@@ -384,6 +390,10 @@ fn info_window(a: &mut EditorApp, ctx: &egui::Context) {
                 keys.iter().map(|k| cat.t(&format!("data_export.info.{k}"))).collect();
             let site_names: Vec<String> =
                 SITE_KEYS.iter().map(|k| cat.t(&format!("data_export.info.{k}"))).collect();
+            let crs_names: Vec<String> = ["crs_code", "crs_name", "crs_vertical"]
+                .iter()
+                .map(|k| cat.t(&format!("data_export.info.{k}")))
+                .collect();
             let (logo, lang) = (cat.t("branding.title"), cat.t("data_export.info.doc_lang"));
             let country = cat.t("hvac_values.country_label");
             let deg = cat.t("data_export.unit.deg");
@@ -391,6 +401,7 @@ fn info_window(a: &mut EditorApp, ctx: &egui::Context) {
             let labels: Vec<&str> = names
                 .iter()
                 .chain(&site_names)
+                .chain(&crs_names)
                 .map(String::as_str)
                 .chain([logo.as_str(), lang.as_str(), country.as_str()])
                 .collect();
@@ -437,7 +448,18 @@ fn info_window(a: &mut EditorApp, ctx: &egui::Context) {
                     None => (ui_kit::NumKind::Len(u), len_unit),
                 };
                 let salt = egui::Id::new(("f7.site", k));
-                ui_kit::form_num(ui, th, &form, salt, name, v, kind, -limit, limit, unit, ru);
+                // a scale of zero or less is refused by the model
+                let lo = if k == "scale" { 1e-6 } else { -limit };
+                ui_kit::form_num(ui, th, &form, salt, name, v, kind, lo, limit, unit, ru);
+            }
+            for ((k, v), name) in crs_rows(&mut buf.site).into_iter().zip(&crs_names) {
+                form.row(ui, th, name, |ui, lid, w| {
+                    widgets::TextField::new(v)
+                        .id_salt(("f7.crs", k))
+                        .width(w)
+                        .labelled_by(lid, name)
+                        .show(ui, th);
+                });
             }
             ui_kit::dialog_footer(ui, |ui| {
                 apply = ui_kit::primary_action(ui, cat.t("data_export.info.apply"), None);
@@ -550,6 +572,11 @@ fn country_row(ui: &mut egui::Ui, th: &ddc_ui::Theme, cat: &ddc_ui::Catalog, for
     });
 }
 
+/// `typed` with the georeference fields of `stored`: what `edit_georef` writes is kept apart.
+fn geo_free(stored: &SiteProps, typed: &SiteProps) -> SiteProps {
+    GeoEdit::of(stored).applied(typed)
+}
+
 /// Writes the typed values in one undo step; `Ok(false)` when nothing differs.
 fn apply_info(ed: &mut Editor, b: &InfoBuf) -> Result<bool, ddc_model::Error> {
     let info = b.info.trimmed();
@@ -564,9 +591,13 @@ fn apply_info(ed: &mut Editor, b: &InfoBuf) -> Result<bool, ddc_model::Error> {
         return Ok(false);
     }
     let country = picked_country().filter(|_| country_changed(m));
+    // the georeference goes through `edit_georef`, the one function the AI tool uses too
+    let geo = GeoEdit::of(&site);
     let f = OpFn(Arc::new(move |m: &mut Model| {
         m.atomic("project_info", |m| {
-            m.set_project_data(&info, &site)?;
+            let rest = geo_free(&m.site()?, &site);
+            m.set_project_data(&info, &rest)?;
+            m.edit_georef(&geo)?;
             if let Some(c) = &country {
                 m.set_project_country(c)?;
             }
@@ -818,6 +849,33 @@ mod tests {
             v.iter().map(|i| i.1).collect::<Vec<_>>(),
             [true, true, true, true]
         );
+    }
+
+    #[test]
+    fn the_window_writes_the_georeference_through_edit_georef() {
+        let mut a = app();
+        open_info(&mut a);
+        let steps = a.ed.undo_len();
+        let mut b = take_info().unwrap();
+        b.site.base = (691_000.0, 5_335_000.0, 520.0);
+        b.site.north_deg = 20.0;
+        b.site.scale = 0.9996;
+        b.site.crs_code = " EPSG:32632 ".into();
+        b.site.crs_name = "WGS 84 / UTM zone 32N".into();
+        assert!(save_info(&mut a, &b));
+        assert_eq!(a.ed.undo_len(), steps + 1);
+        let s = a.ed.model.site().unwrap();
+        assert_eq!((s.base, s.north_deg, s.scale), ((691_000.0, 5_335_000.0, 520.0), 20.0, 0.9996));
+        assert_eq!((s.crs_code.as_str(), s.crs_name.as_str()), ("EPSG:32632", "WGS 84 / UTM zone 32N"));
+        // the model refuses what the tool refuses: a scale of zero, a code without an authority
+        let good = b.site.clone();
+        b.site.scale = 0.0;
+        assert!(!save_info(&mut a, &b));
+        b.site = SiteProps { crs_code: "32632".into(), ..good };
+        assert!(!save_info(&mut a, &b));
+        assert_eq!(a.ed.model.site().unwrap(), s);
+        a.ed.undo();
+        assert_eq!(a.ed.model.site().unwrap(), SiteProps::default());
     }
 
     #[test]

@@ -111,6 +111,7 @@ fn lower_tool(act: &ToolAct) -> Result<Vec<Op>, String> {
         ToolAct::Annotate { .. } => return Err("plan annotation has no v1 form yet".into()),
         ToolAct::Terrain(_) => return Err("a terrain has no v1 form yet".into()),
         ToolAct::SetMaterial { .. } => return Err("a material look has no v1 form yet".into()),
+        ToolAct::Georef(_) => return Err("a georeference change has no v1 form yet".into()),
         ToolAct::SetValueSource { .. } => return Err("a value source has no v1 form yet".into()),
         ToolAct::RenameType { .. } => return Err("a type rename has no v1 form yet".into()),
         ToolAct::Measure { .. } => return Err("a saved measurement has no v1 form yet".into()),

@@ -248,7 +248,7 @@ mep.terminal	api	place_fixtures	place air terminal or device with connectors
 mep.tray	api	create_elements:mep	draw cable tray run
 mgr.autosave	dialog	-	toggle autosave window
 mgr.autosave_show	dialog	-	recovery window
-mgr.coords	dialog	-	project info / coordinates window
+mgr.coords	api	set_georef	project info / coordinates window; georeference edit
 mgr.design_options	dialog	-	design options window
 mgr.family_editor	dialog	-	opens family editor
 mgr.family_flex	dialog	-	family flex window
@@ -331,7 +331,7 @@ mod.select_same_cat	select	-	selection only
 mod.select_same_cat_project	select	-	selection only
 mod.select_similar	api	select_similar	same type in view or level
 mod.select_similar_project	api	select_similar	same type in project (scope project)
-mod.split	api	split_wall	split wall at point
+mod.split	api	split_wall	split wall at point; slab by a cut line (at, to)
 mod.switch_join	api	join_elements	switch wall join order
 mod.trim	gap	m.trim_corner_at/trim_to_at	trim/extend walls to reference
 mod.ungroup	gap	m.group_ungroup_many	ungroup selected groups

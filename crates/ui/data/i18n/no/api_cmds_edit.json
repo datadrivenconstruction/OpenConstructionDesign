@@ -21,5 +21,6 @@
  "api.cmd.generate_block": "Planlegg et kvartal med bygninger på tomter med felles tomteregler",
  "api.cmd.measure_save": "Lagre et mål i en visning",
  "api.cmd.edit_mass": "Legg til et historikktrinn i en masse: skyv, utkast, skall, avrunding, avfasing, forskyvning eller deling",
- "api.cmd.mass_to_family": "Lag en komponentfamilie fra en massetidslinje"
+ "api.cmd.mass_to_family": "Lag en komponentfamilie fra en massetidslinje",
+ "api.cmd.set_georef": "Angi georeferansen: basispunkt, rotasjon, skala, koordinatsystem"
 }

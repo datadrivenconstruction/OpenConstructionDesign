@@ -1182,7 +1182,7 @@ pub fn author_scene(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
     let probe = scene_of(c, a, c.plan.next_slot + 1).map_err(|p| refusal::wire(&refusal_of(&p)))?;
     let item = c.next_item_id();
     let slot0 = c.plan.reserve_slots(probe.items.len() as u32, item);
-    let (scene, notes) = read_scene(c, a, slot0).map_err(|p| refusal::wire(&refusal_of(&p)))?;
+    let (scene, mut notes) = read_scene(c, a, slot0).map_err(|p| refusal::wire(&refusal_of(&p)))?;
     let mut created: Vec<String> = (0..scene.new_levels.len()).map(|k| format!("level:new{}", k + 1)).collect();
     created.extend(scene.items.iter().enumerate().map(|(i, e)| format!("{}:n{}", e.cat(), slot0 + i as u32)));
     let r = c.add_item(title_of(a), why_of(a), PlanOp::Tool(ToolAct::AuthorScene(Box::new(scene.clone()))), cx.actor)?;
@@ -1195,6 +1195,24 @@ pub fn author_scene(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
             .arg("n", diffs.len().to_string())
             .detail(format!("not achieved: {}", text.join("; ")));
         done.reply.text = super::achieved::flag(&done.reply.text, &r);
+    }
+    // design faults only once the building is whole: a missing door or stair also reads as no egress
+    if notes.is_empty() {
+        let made: HashSet<(String, i64)> = (0..scene.items.len())
+            .filter_map(|i| {
+                let id = *c.plan.slots.get(&(slot0 + i as u32))?;
+                let cat = scene.items[i].cat();
+                // the plan's names against the tables findings name
+                let table = match cat {
+                    "door" | "window" => "opening",
+                    "floor" => "slab",
+                    "column" => "col",
+                    other => other,
+                };
+                Some((table.to_string(), id))
+            })
+            .collect();
+        notes = super::design_check::notes(&c.ed.model, &made);
     }
     done.reply.text = with_lacks(&done.reply.text, &notes);
     Ok(done)
