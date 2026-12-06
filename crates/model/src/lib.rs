@@ -126,6 +126,7 @@ mod imported;
 mod keys;
 mod instance_set;
 mod integrity;
+pub mod country_design;
 pub mod country_profile;
 pub mod hvac_profile;
 pub mod links;

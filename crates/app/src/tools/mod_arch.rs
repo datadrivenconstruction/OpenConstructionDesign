@@ -369,6 +369,9 @@ pub struct Opts {
     /// Flight alignment: 0 centre, 1 left, 2 right.
     pub just: u8,
     pub auto_rail: bool,
+    /// Highest riser and going of a new stair, m: the project country's, else 0.18 and 0.28.
+    pub max_riser: f64,
+    pub tread: f64,
     /// Stair shape: 0 straight, 1 L, 2 U; gap between the flights of a U stair, m.
     pub stair_shape: u8,
     pub gap: f64,
@@ -411,6 +414,8 @@ impl Opts {
             overhang: 0.5,
             slope_deg: 30.0,
             height: 2.7,
+            max_riser: 0.18,
+            tread: stair::TREAD,
             width: 1.2,
             depth: 0.3,
             dn: 50,
@@ -524,6 +529,14 @@ impl Active {
         let mut opts = Opts::for_kind(kind, ed.height);
         if matches!(kind, Kind::Ramp) {
             ramp::country_defaults(&ed.model, &mut opts);
+        }
+        // the numbers the AI's stairs and railings take, from the same call
+        if matches!(kind, Kind::Railing) {
+            opts.height = ed.model.country_railing(0, ddc_model::RailingHost::Path(vec![])).height;
+        }
+        if matches!(kind, Kind::Stair) {
+            let s = ed.model.country_stair(0, 0, (0.0, 0.0), 0.0);
+            (opts.max_riser, opts.tread) = (s.max_riser, s.tread.unwrap_or(stair::TREAD));
         }
         Active {
             kind,

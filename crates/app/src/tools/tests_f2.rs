@@ -1184,3 +1184,35 @@ fn default_type_names_follow_the_ui_language() {
     assert!(super::column::arch_shape("\u{41a}\u{43e}\u{43b}\u{43e}\u{43d}\u{43d}\u{430} 400×400").is_some());
     assert!(super::column::arch_shape("IPE 200").is_none());
 }
+
+/// The railing and stair tools and the AI's create_elements take the same country numbers; a
+/// height the AI names stays.
+#[test]
+fn railing_and_stair_tools_take_the_numbers_the_ai_takes() {
+    let mut e = ed();
+    assert!(e.model.set_project_country("fi").unwrap());
+    let d = e.model.design_defaults();
+    let h = d.guard_height.as_ref().map(|s| s.value).unwrap();
+    arm(&mut e, Kind::Railing, Lang::En);
+    assert_eq!(opts(&mut e).height, h);
+    arm(&mut e, Kind::Stair, Lang::En);
+    let (r, t) = (opts(&mut e).max_riser, opts(&mut e).tread);
+    assert_eq!(r, d.riser_max.as_ref().unwrap().value);
+    assert_eq!(Some(t), d.going());
+    let lv = e.level;
+    let item = |extra: Option<f64>| {
+        let mut o = serde_json::Map::new();
+        o.insert("level".into(), lv.into());
+        o.insert("path".into(), serde_json::json!([[0, 0, 0], [3, 0, 0]]));
+        if let Some(x) = extra {
+            o.insert("height".into(), x.into());
+        }
+        o
+    };
+    let (plain, named) = (item(None), item(Some(1.3)));
+    let made = crate::ai::elem_create::run(&mut e.model, "railing", &[plain, named]).unwrap();
+    let a = e.model.railing(made[0].1).unwrap();
+    assert_eq!(a.height, h);
+    assert!((a.baluster_spacing - a.baluster - d.guard_gap.as_ref().unwrap().value).abs() < 1e-9);
+    assert_eq!(e.model.railing(made[1].1).unwrap().height, 1.3, "a named height stays");
+}

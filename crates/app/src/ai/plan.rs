@@ -20,7 +20,7 @@ use ddc_model::{
     BeamJoin, BeamSpec, CeilingSpec, ColumnSpec, CompHost, CompSpec, CurtainSpec, Edit, ElKey,
     GridLines, GridSpec, Just, LayerSpec, MemberShape, ModelDiff, MullionSection, OpeningSpec,
     ParamDef, ParamSpec, ParamType, ParamValue, RoofKind, RoofSpec, RoomSpec,
-    RowKind, RunSpec, ShaftSpec, SlabSpec, StairShape, StairSpec, Swing, WallSpec,
+    RowKind, RunSpec, ShaftSpec, SlabSpec, StairShape, Swing, WallSpec,
 };
 use serde_json::Value as J;
 use std::collections::{HashMap, HashSet};
@@ -2238,9 +2238,7 @@ pub(super) fn resolve_group(
                 origin,
                 angle,
             } => {
-                return add(NewResolved::Stair(StairSpec::straight(
-                    *level, *top_level, *origin, *angle,
-                )));
+                return add(NewResolved::Stair(cx.ed.model.country_stair(*level, *top_level, *origin, *angle)));
             }
             NewElem::GenStair {
                 level,
@@ -2253,7 +2251,8 @@ pub(super) fn resolve_group(
                 max_riser,
                 landing,
             } => {
-                let mut s = StairSpec::straight(*level, *top_level, *origin, *angle);
+                // the country's going; the riser the AI gives stays
+                let mut s = cx.ed.model.country_stair(*level, *top_level, *origin, *angle);
                 s.top_offset = *top_offset;
                 s.shape = *shape;
                 s.width = *width;

@@ -9,14 +9,14 @@ use ddc_geom::stair::{Shape as StairShape, StairDef, StairError};
 use ddc_geom::{v2, V2};
 use ddc_model::{RailingHost, RailingSpec, StairSpec};
 
-/// Tread depth of the preview and the written stair, m.
+/// Tread depth of a stair without a project country, m.
 pub const TREAD: f64 = 0.28;
 
 /// (risers placed, risers needed in total) for a flight of length `len`.
 pub fn count(a: &Active, len: f64) -> (usize, usize) {
     let h = a.above.map_or(3.0, |l| l.1 - a.elevation);
-    let total = (h / 0.18 - 1e-9).ceil().max(1.0) as usize;
-    let placed = ((len / TREAD).floor() as usize + 1).min(total);
+    let total = (h / a.opts.max_riser - 1e-9).ceil().max(1.0) as usize;
+    let placed = ((len / a.opts.tread).floor() as usize + 1).min(total);
     (placed, total)
 }
 
@@ -38,7 +38,8 @@ pub fn spec(a: &Active, p: V2, q: V2) -> Option<StairSpec> {
     let d = q - p;
     let mut s = StairSpec::straight(a.level, top, tup(origin(a, p, q)), d.y.atan2(d.x));
     s.width = a.opts.width;
-    s.tread = Some(TREAD);
+    s.max_riser = a.opts.max_riser;
+    s.tread = Some(a.opts.tread);
     Some(s)
 }
 
@@ -60,7 +61,7 @@ fn record(a: &Active, s: StairSpec) -> Rec {
         // a stair under a floor with no opening is still a stair: a failed cut leaves it as drawn
         let _ = m.cut_stair_well(id, WELL_MARGIN);
         if rail {
-            let tpl = RailingSpec::new(level, RailingHost::Stair { stair: id, side: 0 });
+            let tpl = m.country_railing(level, RailingHost::Stair { stair: id, side: 0 });
             m.add_stair_railings(id, &tpl)?;
             return Ok(2);
         }
@@ -83,7 +84,7 @@ fn first_flight(a: &Active, p: V2, c: V2) -> Result<usize, String> {
         return Err(a.t("tool.err.no_level_above"));
     }
     let len = (c - p).len();
-    let k1 = (len / TREAD + 1e-9).floor() as usize + 1;
+    let k1 = (len / a.opts.tread + 1e-9).floor() as usize + 1;
     let total = count(a, len).1;
     if k1 < 2 || k1 + 2 > total {
         return Err(a.cat.tf(
@@ -102,7 +103,8 @@ pub fn multi_spec(a: &Active, p: V2, c: V2, q: V2) -> Result<StairSpec, String> 
     let left = cross(d, q - c) > 0.0;
     let mut s = StairSpec::straight(a.level, top, tup(origin(a, p, c)), d.y.atan2(d.x));
     s.width = a.opts.width;
-    s.tread = Some(TREAD);
+    s.max_riser = a.opts.max_riser;
+    s.tread = Some(a.opts.tread);
     s.landing = a.opts.landing;
     let first = Some(k1);
     s.shape = if a.opts.stair_shape == 2 {
