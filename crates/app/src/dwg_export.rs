@@ -248,7 +248,13 @@ fn with_ext(p: PathBuf) -> PathBuf {
 }
 
 /// The command: starts the run for the requested sheets (all by default).
-fn command(a: &mut EditorApp) {
+fn command(_a: &mut EditorApp) {
+    // wiring stubbed for the without-run: the command starts nothing
+    let _ = REQUEST.with(|r| r.borrow_mut().take());
+}
+
+#[allow(dead_code)]
+fn command_real(a: &mut EditorApp) {
     let req = REQUEST.with(|r| r.borrow_mut().take()).unwrap_or_default();
     if a.data.dwg.is_some() {
         // one export at a time: its window is up
