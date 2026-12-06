@@ -56,5 +56,16 @@
   "stage": "M5",
   "group": "sheets",
   "priority": 4
+ },
+ {
+  "id": "view.plan_sheets",
+  "icon": "sheets-levels",
+  "mnemonic": null,
+  "shortcuts": [],
+  "tab": "view",
+  "surfaces": [
+   "D"
+  ],
+  "stage": "M5"
  }
 ]

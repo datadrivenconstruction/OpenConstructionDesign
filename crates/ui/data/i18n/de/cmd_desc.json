@@ -246,5 +246,6 @@
  "cmd.ann.number.desc": "Nummeriert Elemente der Reihe nach. Die Elemente in der gewünschten Folge anklicken.",
  "cmd.data.clash_report.desc": "Erstellt einen Bericht der gefundenen Kollisionen. Zuerst die Kollisionssuche ausführen.",
  "cmd.mod.demolish.desc": "Markiert die gewählten Elemente in der aktuellen Phase als abgebrochen. Zuerst Elemente wählen.",
- "cmd.mgr.project_params.desc": "Öffnet die Projektparameter: Parameter für Kategorien hinzufügen und bearbeiten."
+ "cmd.mgr.project_params.desc": "Öffnet die Projektparameter: Parameter für Kategorien hinzufügen und bearbeiten.",
+ "cmd.view.plan_sheets.desc": "Ein Grundrissblatt für jedes Geschoss mit Elementen, in einem Schritt: der Plansatz nur mit Grundrissen"
 }
