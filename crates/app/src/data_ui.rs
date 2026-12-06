@@ -296,18 +296,22 @@ fn web_gltf(a: &mut EditorApp, path: PathBuf, title: String) {
     let (b1, b2, b3) = (built.clone(), built.clone(), built);
     let shown = path.display().to_string();
     let file = shown.clone();
+    let share = RefCell::new(None);
     let steps: Vec<crate::web_files::Step> = vec![
-        Box::new(move |a: &mut EditorApp| {
-            *b1.borrow_mut() = Some(crate::gltf_export::build(&mut a.ed, &title)?);
-            Ok(())
+        Box::new(move |a: &mut EditorApp, c: &crate::jobs::Progress| {
+            let Some(e) = crate::gltf_export::web_share(&share, &mut a.ed, &title, c)? else {
+                return Ok(false);
+            };
+            *b1.borrow_mut() = Some(e);
+            Ok(true)
         }),
-        Box::new(move |_a: &mut EditorApp| {
+        Box::new(move |_a: &mut EditorApp, _: &crate::jobs::Progress| {
             let b = b2.borrow();
             let e = b.as_ref().ok_or("no bodies")?;
             if e.gltf.nodes.is_empty() {
                 return Err(String::new());
             }
-            ddc_io::gltf::write_glb(&e.gltf).and_then(|b| crate::web_files::download(&file, &b))
+            ddc_io::gltf::write_glb(&e.gltf).and_then(|b| crate::web_files::download(&file, &b)).map(|()| true)
         }),
     ];
     crate::web_files::run_steps(

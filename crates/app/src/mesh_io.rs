@@ -469,17 +469,26 @@ fn web_save(a: &mut EditorApp, d: &Dlg, title: String, stem: String, units: Unit
     let sel = only.is_some();
     let shown = format!("{stem}.{}", kind.ext());
     let fallback = PathBuf::from(&shown);
+    let share = RefCell::new(None);
     let steps: Vec<Step> = vec![
-        Box::new(move |a: &mut EditorApp| {
-            *b1.borrow_mut() = Some(mesh_set(&mut a.ed, &title, only.as_ref())?);
-            Ok(())
+        Box::new(move |a: &mut EditorApp, c: &Progress| {
+            let Some(e) = crate::gltf_export::web_share(&share, &mut a.ed, &title, c)? else {
+                return Ok(false);
+            };
+            let set = MeshSet::from_gltf(&e.gltf);
+            let set = match only.as_ref() {
+                Some(k) => set.only(k),
+                None => set,
+            };
+            *b1.borrow_mut() = Some((set, e.issues));
+            Ok(true)
         }),
-        Box::new(move |a: &mut EditorApp| {
+        Box::new(move |a: &mut EditorApp, _: &Progress| {
             let (set, issues) = b2.borrow_mut().take().ok_or("no bodies")?;
             let (file, b, r) = encode(&a.ed.model, set, issues, &t2, &stem, kind, units, sel, x)?;
             crate::web_files::download(&file, &b)?;
             *o1.borrow_mut() = Some((file, r));
-            Ok(())
+            Ok(true)
         }),
     ];
     crate::web_files::run_steps(
