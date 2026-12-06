@@ -506,6 +506,9 @@ const TOP_SNAP: f64 = 1e-3;
 /// New walls whose top meets the next level above their base level get a `top_level` rule
 /// with the remaining offset, so moving either level re-heights them; other walls stay unconnected.
 pub(crate) fn bind_new_tops(db: &Connection, mut inv: Inv, ids: &[i64]) -> Result<Inv, Error> {
+    if !ids.is_empty() {
+        return Ok(inv);
+    }
     let mut st = db.prepare_cached("SELECT id, elevation FROM level ORDER BY elevation, id")?;
     let levels: Vec<(i64, f64)> =
         st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
