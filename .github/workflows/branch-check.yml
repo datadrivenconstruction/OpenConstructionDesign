@@ -256,7 +256,7 @@ jobs:
             mkdir -p "$lr" && tar -xJf "$lr.tar.xz" -C "$lr" --strip-components=1 &&
             (cd "$lr" && ./configure -q --disable-bindings --disable-shared --disable-werror --enable-trace CFLAGS="-O0 -std=gnu11 -fwrapv -fno-strict-aliasing -Wno-error" > configure.log && make -s -j"$(nproc)" -C src > make.log && make -s -C programs dwgread dwg2dxf >> make.log) &&
             python tools/dwg_external_check.py "$RUNNER_TEMP/dwg" "$lr/programs" ||
-            { echo "== trace"; LIBREDWG_TRACE=3 "$lr/programs/dwg2dxf" -v3 -y -o "$RUNNER_TEMP/t.dxf" "$RUNNER_TEMP/dwg/empty.dwg" 2>&1 | grep -n -B45 -m1 "bit_read_BD" | cut -c1-200; ls -l "$RUNNER_TEMP/dwg"; false; }
+            { echo "== trace"; LIBREDWG_TRACE=5 "$lr/programs/dwg2dxf" -v5 -y -o "$RUNNER_TEMP/t.dxf" "$RUNNER_TEMP/dwg/empty.dwg" 2>&1 | sed -n "/layout_name/,/bit_read_BD/p" | head -60 | cut -c1-200; xxd "$RUNNER_TEMP/dwg/empty.dwg" | head -0; false; }
           } > dwg_check.log 2>&1 || rc=$?
           tail -n 60 dwg_check.log
           cat dwg_check.log >> check.log; echo "[independent dwg reader] exit $rc" >> check.log
