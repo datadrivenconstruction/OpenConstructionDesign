@@ -340,12 +340,12 @@ pub fn window(a: &mut EditorApp, ctx: &egui::Context) {
             .open(&mut open)
             .show(ctx, |ui| match run.end() {
                 Some(End::Failed(e)) => {
-                    ui.add(egui::Label::new(egui::RichText::new(c.tf("dwg.failed", &[("error", e)])).color(th.c("danger"))).wrap());
+                    ui.add(egui::Label::new(egui::RichText::new(ddc_ui::rtl::display(&c.tf("dwg.failed", &[("error", e)])).into_owned()).color(th.c("danger"))).wrap());
                     kit::dialog_footer(ui, |ui| close = kit::primary_click(ui, c.t("load.close"), None));
                 }
                 _ => {
                     let (key, part) = run.phase();
-                    ui.label(egui::RichText::new(c.t(key)).strong());
+                    ui.label(egui::RichText::new(ddc_ui::rtl::display(c.t(key)).into_owned()).strong());
                     let (n, of, sheet) = run.count();
                     let label = if of > 0 {
                         c.tf("dwg.progress", &[("n", &(n + 1).min(of).to_string()), ("of", &of.to_string()), ("sheet", &sheet)])
@@ -355,7 +355,7 @@ pub fn window(a: &mut EditorApp, ctx: &egui::Context) {
                     ddc_ui::widgets::progress(ui, th, part, &label);
                     ui.add_space(ddc_ui::sem::space::XS);
                     let time = crate::shell::load_win::time_text(c, &run.view());
-                    ui.label(egui::RichText::new(time).color(th.sem().text_secondary));
+                    ui.label(egui::RichText::new(ddc_ui::rtl::display(&time).into_owned()).color(th.sem().text_secondary));
                     kit::dialog_footer(ui, |ui| {
                         let text = c.t(if run.is_cancelling() { "job.cancelling" } else { "job.cancel" });
                         let off = run.is_cancelling();
