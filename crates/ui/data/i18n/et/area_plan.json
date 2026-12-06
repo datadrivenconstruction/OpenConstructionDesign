@@ -19,5 +19,6 @@
  "area_plan.sum.kgf": "KGF konstruktsioonipind",
  "area_plan.sum.nrf": "NRF ruumide netopind",
  "area_plan.sum.nuf": "NUF kasulik pind",
- "area_plan.title": "Pinnaplaan DIN 277"
+ "area_plan.title": "Pinnaplaan DIN 277",
+ "area_plan.boundary": "Joonista pinna piir"
 }

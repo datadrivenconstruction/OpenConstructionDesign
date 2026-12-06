@@ -19,5 +19,6 @@
  "area_plan.sum.kgf": "KGF مساحة الإنشاءات",
  "area_plan.sum.nrf": "NRF صافي مساحة الغرف",
  "area_plan.sum.nuf": "NUF المساحة المستعملة",
- "area_plan.title": "مخطط المساحات DIN 277"
+ "area_plan.title": "مخطط المساحات DIN 277",
+ "area_plan.boundary": "رسم حد المساحة"
 }

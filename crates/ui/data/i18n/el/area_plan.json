@@ -19,5 +19,6 @@
  "area_plan.sum.kgf": "KGF επιφάνεια δομικών στοιχείων",
  "area_plan.sum.nrf": "NRF καθαρή επιφάνεια χώρων",
  "area_plan.sum.nuf": "NUF ωφέλιμη επιφάνεια",
- "area_plan.title": "Σχέδιο επιφανειών DIN 277"
+ "area_plan.title": "Σχέδιο επιφανειών DIN 277",
+ "area_plan.boundary": "Σχεδίαση ορίου επιφάνειας"
 }

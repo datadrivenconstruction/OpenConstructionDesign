@@ -19,5 +19,6 @@
  "area_plan.sum.kgf": "KGF konstruktionsarea",
  "area_plan.sum.nrf": "NRF nettorumsarea",
  "area_plan.sum.nuf": "NUF nyttoarea",
- "area_plan.title": "Areaplan DIN 277"
+ "area_plan.title": "Areaplan DIN 277",
+ "area_plan.boundary": "Rita områdesgräns"
 }
