@@ -120,7 +120,7 @@
  "cmd.mgr.grid.desc": "To'r chizig'i yoki butun to'r tuzilmasini yaratadi. Ikki nuqtani bosing, bekor qilish uchun Esc.",
  "cmd.mgr.coords.desc": "Loyiha koordinatalari va georeferensni ochadi: boshlang'ich nuqta, aylanish va joylashuv hududda.",
  "cmd.mgr.library.desc": "Oilalar kutubxonasini ochadi. Loyihaga yuklash uchun oilani tanlang.",
- "cmd.mgr.load.desc": "Fayldan oilani loyihaga yuklaydi. Oila faylini tanlang.",
+ "cmd.mgr.load.desc": "Oila faylini (.fam, .ddcf) ochadi, tekshiradi va «Mening kutubxonam»ga qo‘shadi. Loyiha faqat uni joylashtirganingizda o‘zgaradi.",
  "cmd.mgr.types.desc": "Tanlangan kategoriyaning turlarini ochadi: yaratish, tahrirlash va o'chirish.",
  "cmd.mgr.params.desc": "Oila parametrlarini ochadi: qo'shish, tahrirlash va o'chirish.",
  "cmd.mgr.purge.desc": "Ishlatilmayotgan turlar va oilalarni topadi va tasdiqdan keyin loyihadan olib tashlaydi.",

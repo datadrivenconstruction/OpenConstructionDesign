@@ -1,0 +1,6 @@
+{
+ "ux_ai_e2e_c.badge.apply": "Qo‘llash",
+ "ux_ai_e2e_c.badge.apply_tip": "Qoralamani modelga bitta bekor qilish qadami sifatida yozadi. Qoralama kartasi yashirin bo‘lsa, avval u ochiladi.",
+ "ux_ai_e2e_c.badge.reject": "Rad etish",
+ "ux_ai_e2e_c.badge.reject_tip": "Qoralamani tashlaydi. Model o‘zgarmaydi. Qoralama ko‘rsatilayotganda Bekor qilish ham shuni qiladi."
+}
