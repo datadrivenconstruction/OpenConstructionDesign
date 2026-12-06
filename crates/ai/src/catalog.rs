@@ -2166,7 +2166,7 @@ fn fixture_item() -> Schema {
         ("type", opt(str_())),
         ("at", arr_max(num(), 3)),
         ("level", opt(int())),
-        ("rotation_deg", opt(desc("Ignored on a wall: a wall-hosted fixture faces away from the wall", num()))),
+        ("rotation_deg", opt(desc("Rotation in degrees; ignored on a wall, where a wall-hosted fixture faces away from it", num()))),
         ("system", opt(str_())),
         ("flow", opt(num())),
         (
