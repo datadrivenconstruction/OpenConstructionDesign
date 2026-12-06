@@ -81,6 +81,7 @@ pub(super) fn canvas(
     to_m: &dyn Fn(Pos2) -> [f64; 2],
     to_s: &dyn Fn([f64; 2]) -> Pos2,
     painter: &egui::Painter,
+    color: Color32,
     ru: bool,
 ) {
     let Some(pts) = st.cloud.as_mut() else { return };
@@ -98,14 +99,13 @@ pub(super) fn canvas(
             pts.push(to_m(p));
         }
     }
-    let red = Color32::from_rgb(214, 40, 40);
     let mut line: Vec<Pos2> = pts.iter().map(|p| to_s(*p)).collect();
     if let Some(h) = resp.hover_pos() {
         line.push(h);
     }
     if line.len() >= 2 {
         line.push(line[0]);
-        painter.add(egui::Shape::line(line, Stroke::new(1.5, red)));
+        painter.add(egui::Shape::line(line, Stroke::new(1.5, color)));
     }
     if done {
         let pts = st.cloud.take().unwrap_or_default();
