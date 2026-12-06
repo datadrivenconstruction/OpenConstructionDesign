@@ -344,7 +344,7 @@ pub(crate) fn load_walls_at(
             let arc = if bulge != 0.0 {
                 Some(
                     ArcAxis::new(v2(f[0], f[1]), v2(f[2], f[3]), bulge, tol)
-                        .map_err(|e| Error::Geom(format!("wall {id}: arc {e}")))?,
+                        .map_err(|e| Error::Geom(format!("wall {id}: arc {e:?}")))?,
                 )
             } else {
                 None
@@ -394,7 +394,7 @@ pub(crate) fn load_walls_at(
                 // the concentric arc of the section: same sweep, ends moved radially
                 w.arc = Some(
                     ArcAxis::new(at.a, at.b, bulge, tol)
-                        .map_err(|e| Error::Geom(format!("wall {}: arc {e}", w.id)))?,
+                        .map_err(|e| Error::Geom(format!("wall {}: arc {e:?}", w.id)))?,
                 );
             }
             w.a = (at.a.x, at.a.y);
@@ -408,7 +408,7 @@ pub(crate) fn load_walls_at(
             };
         }
     }
-    let geom = |e| Error::Geom(format!("{e}"));
+    let geom = |e| Error::Geom(format!("{e:?}"));
     let bulges: Vec<f64> = walls
         .iter()
         .map(|w| w.arc.map_or(0.0, |a| a.bulge))

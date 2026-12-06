@@ -116,13 +116,12 @@ fn why() -> Schema {
 /// Sets are how bulk edits reach 100k elements without listing ids in the context.
 fn target() -> Schema {
     desc(
-        "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
+        "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection",
         one_of(vec![
             obj(vec![("filter", str_())]),
             obj(vec![("set", str_())]),
             obj(vec![("refs", arr_max(str_(), 200))]),
             obj(vec![("selection", bool_())]),
-            obj(vec![("all", bool_())]),
         ]),
     )
 }
@@ -2440,12 +2439,12 @@ static CATALOG: &[ToolSpec] = &[
     read("script_recipes", "Building blocks for run_script (towers, gridshells, bridges, membranes, vaults, fins, ramps, perforated screens) and a few worked scripts of techniques to compose them. Without name: the block reference and the recipe list; with name: that recipe's script.", script_recipes),
     read("list_options", "Design options drafted by generate_options: id, name, status, whether the model moved past their base, metric names and the stated reason. Draft options have not reached the model; an accepted option has, and is listed with that status.", list_options),
     read("list_issues", "Saved issues: id, title, status, priority, assignee, element count. Says `N of M` when cut to limit (default 20).", list_issues),
-    propose("update_elements", "Plan: set fields or parameters on a target.", update_elements).plan_item().with_effect(Effect::Overwrites).at_version(2),
-    propose("replace_type", "Plan: change the type of a target.", replace_type).plan_item().with_effect(Effect::Overwrites).at_version(2),
+    propose("update_elements", "Plan: set fields or parameters on a target.", update_elements).plan_item().with_effect(Effect::Overwrites),
+    propose("replace_type", "Plan: change the type of a target.", replace_type).plan_item().with_effect(Effect::Overwrites),
     propose("create_elements", "Plan: create elements of one category. Call describe_category first.", create_elements).plan_item().at_version(3),
     propose(UNDERLAY_TRACE, UNDERLAY_TRACE_HELP, underlay_trace).plan_item(),
     propose(PLAN_FROM_IMAGE, PLAN_FROM_IMAGE_HELP, plan_from_image).plan_item().at_version(2),
-    propose("delete_elements", "Plan: delete a target.", delete_elements).plan_item().with_effect(Effect::Overwrites).at_version(2),
+    propose("delete_elements", "Plan: delete a target.", delete_elements).plan_item().with_effect(Effect::Overwrites),
     propose("create_type", "Plan: add a type to a category with a name and optional fields. Check list_types first so a copy is not made.", create_type).plan_item().at_version(2),
     propose("add_param", "Plan: add a parameter.", add_param).plan_item(),
     propose("load_family", LOAD_FAMILY_HELP, load_family).plan_item().at_version(3),
@@ -2481,10 +2480,10 @@ static CATALOG: &[ToolSpec] = &[
     propose("undo_step", "Plan: take back the newest step of the undo log. By default only a step the assistant applied; a step the person made by hand is refused and named unless person_step is true, and the reply says whose step it was. An external agent's undo waits in its draft for the person's Apply.", undo_step).with_effect(Effect::Overwrites),
     propose("redo_step", "Plan: bring back the step the last undo_step took back, while nothing else was done since. An external agent's redo waits in its draft for the person's Apply; a run on a file has no redo.", redo_step).with_effect(Effect::Overwrites),
     // view tools: the screen changes, the model does not; reset_view brings the view back
-    read("show_elements", "Select, highlight and zoom to a target in plan and 3D. Replies with the count as shown of the scope, such as 4 of 202.", show_elements).as_kind(Kind::View).at_version(2),
-    read("select_similar", "Select and show every element like the target: same type or same category, on the current level or in the whole project. Replies with the count and a set.", select_similar).as_kind(Kind::View).at_version(2),
-    read("isolate_elements", "Temporarily isolate or hide a target in plan and 3D. The model is not changed; reset_view undoes it.", isolate_elements).as_kind(Kind::View).at_version(2),
-    read("color_by", "Temporary colors by a property of a target (default all elements), with a legend of value, color and count. The model is not changed; reset_view undoes it.", color_by).as_kind(Kind::View).at_version(2),
+    read("show_elements", "Select, highlight and zoom to a target in plan and 3D. Replies with the count as shown of the scope, such as 4 of 202.", show_elements).as_kind(Kind::View),
+    read("select_similar", "Select and show every element like the target: same type or same category, on the current level or in the whole project. Replies with the count and a set.", select_similar).as_kind(Kind::View),
+    read("isolate_elements", "Temporarily isolate or hide a target in plan and 3D. The model is not changed; reset_view undoes it.", isolate_elements).as_kind(Kind::View),
+    read("color_by", "Temporary colors by a property of a target (default all elements), with a legend of value, color and count. The model is not changed; reset_view undoes it.", color_by).as_kind(Kind::View),
     read("reset_view", "Bring back the view as it was before the show, isolate and color tools changed it.", no_args).as_kind(Kind::View),
     read("create_schedule", "Lay a schedule out for the person: columns, up to three group levels, sorting, column filters. It opens from the chat card as a real schedule they can edit, and saves to XLSX from there. Returns row count, groups and totals; the model is not changed.", create_schedule),
     read("find_missing", "Elements of a category with no value of a parameter: N of M, ids, and a frozen set id. Fill them with update_elements on {\"set\": id}; the person verifies the values.", find_missing),
@@ -2532,7 +2531,7 @@ static CATALOG: &[ToolSpec] = &[
     propose(SCOPE_SET_FACT, SCOPE_SET_FACT_HELP, scope_set_fact).plan_item().with_effect(Effect::Overwrites),
     propose(EDIT_MASS, EDIT_MASS_HELP, edit_mass).plan_item().with_effect(Effect::Overwrites),
     propose(MASS_TO_FAMILY, MASS_TO_FAMILY_HELP, mass_to_family).plan_item(),
-    propose(MAKE_FAMILY, MAKE_FAMILY_HELP, make_family).plan_item().with_effect(Effect::Overwrites).at_version(2),
+    propose(MAKE_FAMILY, MAKE_FAMILY_HELP, make_family).plan_item().with_effect(Effect::Overwrites),
     read("check_requirements", "Check the loaded information requirements: per category how many elements comply (198 of 202) and what is missing or invalid, with finding references for apply_fix. Only presence and form of values are checked: passing is not proof of code compliance.", check_requirements),
     read("requirements_report", "The loaded information requirements and the failing elements per category and parameter; `export` offers the report as a workbook the person saves. Passing is not proof of code compliance.", requirements_report),
     propose(
