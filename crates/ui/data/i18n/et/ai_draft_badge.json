@@ -1,0 +1,6 @@
+{
+ "ai.draft_badge.apply": "Rakenda",
+ "ai.draft_badge.apply_tip": "Kirjutab mustandi mudelisse ühe tagasivõtusammuna. Kui mustandi kaart on peidus, avaneb see enne.",
+ "ai.draft_badge.reject": "Lükka tagasi",
+ "ai.draft_badge.reject_tip": "Loobub mustandist. Mudel jääb samaks. Kuni mustand on näha, teeb Võta tagasi sama."
+}

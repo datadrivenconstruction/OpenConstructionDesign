@@ -1,6 +1,0 @@
-{
- "ux_ai_e2e_c.badge.apply": "Anwenden",
- "ux_ai_e2e_c.badge.apply_tip": "Schreibt den Entwurf als einen Rückgängig-Schritt ins Modell. Ist die Karte des Entwurfs verborgen, öffnet sie sich zuerst.",
- "ux_ai_e2e_c.badge.reject": "Ablehnen",
- "ux_ai_e2e_c.badge.reject_tip": "Verwirft den Entwurf. Das Modell bleibt, wie es ist. Rückgängig tut dasselbe, solange ein Entwurf angezeigt wird."
-}
