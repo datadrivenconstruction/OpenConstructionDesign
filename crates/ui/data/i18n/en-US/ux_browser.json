@@ -3,15 +3,5 @@
  "ux_browser.dup_tip": "Creates a drafting view with this plan's annotations at the same scale. The model itself is not copied. One undo step.",
  "ux_browser.dup_done": "Created \"{name}\" from the plan view",
  "ux_browser.props": "Properties",
- "ux_browser.props_tip": "Opens this view's scale, detail level and range in the Properties panel.",
- "ux_browser.title": "Underlays",
- "ux_browser.hidden": "hidden",
- "ux_browser.row_tip": "Click: go to its level. Double click: layers. Right click: show or hide, halftone, remove.",
- "ux_browser.show": "Show",
- "ux_browser.hide": "Hide",
- "ux_browser.vis_tip": "Shows or hides this underlay in the plan. It stays in the project.",
- "ux_browser.half": "Halftone",
- "ux_browser.half_tip": "Draws this underlay in light grey so that it reads apart from the model.",
- "ux_browser.remove": "Remove",
- "ux_browser.remove_tip": "Removes this underlay from the project. Undo brings it back."
+ "ux_browser.props_tip": "Opens this view's scale, detail level and range in the Properties panel."
 }

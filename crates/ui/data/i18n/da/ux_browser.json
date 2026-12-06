@@ -3,15 +3,5 @@
  "ux_browser.dup_tip": "Opretter en detaljevisning med dette plantegnings annotationer i samme målestok. Selve modellen kopieres ikke. Ét fortryd-trin.",
  "ux_browser.dup_done": "”{name}” oprettet fra plantegningen",
  "ux_browser.props": "Egenskaber",
- "ux_browser.props_tip": "Åbner denne visnings målestok, detaljeringsgrad og område i panelet Egenskaber.",
- "ux_browser.title": "Underlag",
- "ux_browser.hidden": "skjult",
- "ux_browser.row_tip": "Klik: gå til etagen. Dobbeltklik: lag. Højreklik: vis eller skjul, halvtone, fjern.",
- "ux_browser.show": "Vis",
- "ux_browser.hide": "Skjul",
- "ux_browser.vis_tip": "Viser eller skjuler dette underlag i plantegningen. Det bliver i projektet.",
- "ux_browser.half": "Halvtone",
- "ux_browser.half_tip": "Tegner underlaget lysegråt, så det adskiller sig fra modellen.",
- "ux_browser.remove": "Fjern",
- "ux_browser.remove_tip": "Fjerner dette underlag fra projektet. Fortryd henter det tilbage."
+ "ux_browser.props_tip": "Åbner denne visnings målestok, detaljeringsgrad og område i panelet Egenskaber."
 }

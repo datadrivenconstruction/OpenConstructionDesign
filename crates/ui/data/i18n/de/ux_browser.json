@@ -3,15 +3,5 @@
  "ux_browser.dup_tip": "Erstellt eine Detailansicht mit den Beschriftungen dieses Grundrisses im gleichen Maßstab. Das Modell selbst wird nicht kopiert. Ein Undo-Schritt.",
  "ux_browser.dup_done": "„{name}“ aus der Grundrissansicht erstellt",
  "ux_browser.props": "Eigenschaften",
- "ux_browser.props_tip": "Öffnet Maßstab, Detailgrad und Ansichtsbereich dieser Ansicht im Eigenschaften-Panel.",
- "ux_browser.title": "Unterlagen",
- "ux_browser.hidden": "ausgeblendet",
- "ux_browser.row_tip": "Klick: zu ihrem Geschoss wechseln. Doppelklick: Ebenen. Rechtsklick: ein- oder ausblenden, Halbton, entfernen.",
- "ux_browser.show": "Einblenden",
- "ux_browser.hide": "Ausblenden",
- "ux_browser.vis_tip": "Blendet diese Unterlage im Grundriss ein oder aus. Sie bleibt im Projekt.",
- "ux_browser.half": "Halbton",
- "ux_browser.half_tip": "Zeichnet diese Unterlage hellgrau, damit sie sich vom Modell abhebt.",
- "ux_browser.remove": "Entfernen",
- "ux_browser.remove_tip": "Entfernt diese Unterlage aus dem Projekt. Rückgängig holt sie zurück."
+ "ux_browser.props_tip": "Öffnet Maßstab, Detailgrad und Ansichtsbereich dieser Ansicht im Eigenschaften-Panel."
 }

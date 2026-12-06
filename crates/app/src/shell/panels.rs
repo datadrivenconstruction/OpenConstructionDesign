@@ -457,14 +457,6 @@ impl EditorApp {
                             th,
                             &mut row,
                         );
-                        hits += crate::browser_ux::browser_rows(
-                            ui,
-                            &mut self.plan.drawings,
-                            &mut self.ed,
-                            &|n: &str| tree_ux::matches(&q, n),
-                            th,
-                            &mut row,
-                        );
                         let found: Vec<&(i64, String, f64)> = levels
                             .iter()
                             .rev()

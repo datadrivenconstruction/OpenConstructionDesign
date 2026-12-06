@@ -3,15 +3,5 @@
  "ux_browser.dup_tip": "Maakt een detailweergave met de annotaties van deze plattegrond op dezelfde schaal. Het model zelf wordt niet gekopieerd. Eén stap ongedaan maken.",
  "ux_browser.dup_done": "‘{name}’ gemaakt vanuit de plattegrondweergave",
  "ux_browser.props": "Eigenschappen",
- "ux_browser.props_tip": "Opent schaal, detailniveau en bereik van deze weergave in het paneel Eigenschappen.",
- "ux_browser.title": "Onderlegger",
- "ux_browser.hidden": "verborgen",
- "ux_browser.row_tip": "Klik: naar de verdieping. Dubbelklik: lagen. Rechtsklik: tonen of verbergen, halftoon, verwijderen.",
- "ux_browser.show": "Tonen",
- "ux_browser.hide": "Verbergen",
- "ux_browser.vis_tip": "Toont of verbergt deze onderlegger in de plattegrond. Hij blijft in het project.",
- "ux_browser.half": "Halftoon",
- "ux_browser.half_tip": "Tekent deze onderlegger lichtgrijs zodat hij zich van het model onderscheidt.",
- "ux_browser.remove": "Verwijderen",
- "ux_browser.remove_tip": "Verwijdert deze onderlegger uit het project. Ongedaan maken brengt hem terug."
+ "ux_browser.props_tip": "Opent schaal, detailniveau en bereik van deze weergave in het paneel Eigenschappen."
 }

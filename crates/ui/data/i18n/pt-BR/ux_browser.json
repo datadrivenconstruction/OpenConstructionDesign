@@ -3,15 +3,5 @@
  "ux_browser.dup_tip": "Cria uma vista de detalhe com as anotações desta planta na mesma escala. O modelo em si não é copiado. Um único passo de desfazer.",
  "ux_browser.dup_done": "«{name}» criada a partir da vista em planta",
  "ux_browser.props": "Propriedades",
- "ux_browser.props_tip": "Abre a escala, o nível de detalhe e o intervalo desta vista no painel de propriedades.",
- "ux_browser.title": "Referências",
- "ux_browser.hidden": "oculta",
- "ux_browser.row_tip": "Clique: ir ao seu nível. Duplo clique: camadas. Clique direito: mostrar ou ocultar, meio-tom, remover.",
- "ux_browser.show": "Mostrar",
- "ux_browser.hide": "Ocultar",
- "ux_browser.vis_tip": "Mostra ou oculta esta referência na planta. Continua no projeto.",
- "ux_browser.half": "Meio-tom",
- "ux_browser.half_tip": "Desenha esta referência em cinza claro para se distinguir do modelo.",
- "ux_browser.remove": "Remover",
- "ux_browser.remove_tip": "Remove esta referência do projeto. Desfazer a recupera."
+ "ux_browser.props_tip": "Abre a escala, o nível de detalhe e o intervalo desta vista no painel de propriedades."
 }

@@ -31,8 +31,6 @@ enum Stored {
         out: Option<Box<Drawing>>,
         back_to: Option<u64>,
     },
-    /// Show and halftone flags of drawing `id` (the other side of the change).
-    Display { id: u64, visible: bool, halftone: bool },
 }
 
 /// One underlay gesture on the undo stack. Clones share the stored state.
@@ -72,12 +70,6 @@ impl Step {
         Step::new(stored, prims(&d.u))
     }
 
-    /// Call before a show/halftone change: holds the flags undo returns to.
-    pub(super) fn display(d: &Drawing) -> Step {
-        let stored = Stored::Display { id: d.id, visible: d.visible, halftone: d.halftone };
-        Step::new(stored, 0)
-    }
-
     /// A copy now in the list at `at`. It holds no extra memory: undo only parks it.
     pub(super) fn copied(id: u64, at: usize, source: u64) -> Step {
         let stored = Stored::Presence {
@@ -109,7 +101,7 @@ impl Step {
     /// The drawing this step acts on.
     pub fn drawing(&self) -> u64 {
         match &*self.stored.lock().unwrap_or_else(|e| e.into_inner()) {
-            Stored::Geometry { id, .. } | Stored::Presence { id, .. } | Stored::Display { id, .. } => *id,
+            Stored::Geometry { id, .. } | Stored::Presence { id, .. } => *id,
         }
     }
 
@@ -151,14 +143,6 @@ impl Step {
                 if ds.recog.as_ref().is_some_and(|r| r.drawing == k) {
                     ds.recog = None;
                 }
-                ds.touch();
-            }
-            Stored::Display { id, visible, halftone } => {
-                let Some(d) = ds.list.iter_mut().find(|d| d.id == *id) else {
-                    return;
-                };
-                std::mem::swap(&mut d.visible, visible);
-                std::mem::swap(&mut d.halftone, halftone);
                 ds.touch();
             }
             Stored::Presence {

@@ -3,15 +3,5 @@
  "ux_browser.dup_tip": "Bu planın ek açıklamalarını aynı ölçekte içeren bir detay görünümü oluşturur. Modelin kendisi kopyalanmaz. Tek bir geri alma adımı.",
  "ux_browser.dup_done": "Plan görünümünden “{name}” oluşturuldu",
  "ux_browser.props": "Özellikler",
- "ux_browser.props_tip": "Bu görünümün ölçeğini, ayrıntı düzeyini ve aralığını Özellikler panelinde açar.",
- "ux_browser.title": "Altlıklar",
- "ux_browser.hidden": "gizli",
- "ux_browser.row_tip": "Tıklama: katına git. Çift tıklama: katmanlar. Sağ tık: göster veya gizle, yarı ton, kaldır.",
- "ux_browser.show": "Göster",
- "ux_browser.hide": "Gizle",
- "ux_browser.vis_tip": "Bu altlığı planda gösterir veya gizler. Projede kalır.",
- "ux_browser.half": "Yarı ton",
- "ux_browser.half_tip": "Altlığı modelden ayrışması için açık gri çizer.",
- "ux_browser.remove": "Kaldır",
- "ux_browser.remove_tip": "Bu altlığı projeden kaldırır. Geri al onu geri getirir."
+ "ux_browser.props_tip": "Bu görünümün ölçeğini, ayrıntı düzeyini ve aralığını Özellikler panelinde açar."
 }

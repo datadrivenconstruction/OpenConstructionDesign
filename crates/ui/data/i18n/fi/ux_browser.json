@@ -3,15 +3,5 @@
  "ux_browser.dup_tip": "Luo yksityiskohtanäkymän, jossa on tämän pohjakuvan merkinnät samassa mittakaavassa. Itse mallia ei kopioida. Yksi kumoamisvaihe.",
  "ux_browser.dup_done": "Kohde ”{name}” luotu pohjakuvanäkymästä",
  "ux_browser.props": "Ominaisuudet",
- "ux_browser.props_tip": "Avaa tämän näkymän mittakaavan, tarkkuustason ja alueen Ominaisuudet-paneelissa.",
- "ux_browser.title": "Taustat",
- "ux_browser.hidden": "piilotettu",
- "ux_browser.row_tip": "Napsautus: siirry kerrokseen. Kaksoisnapsautus: tasot. Oikea napsautus: näytä tai piilota, puolisävy, poista.",
- "ux_browser.show": "Näytä",
- "ux_browser.hide": "Piilota",
- "ux_browser.vis_tip": "Näyttää tai piilottaa tämän taustan pohjakuvassa. Se pysyy projektissa.",
- "ux_browser.half": "Puolisävy",
- "ux_browser.half_tip": "Piirtää taustan vaaleanharmaana, jotta se erottuu mallista.",
- "ux_browser.remove": "Poista",
- "ux_browser.remove_tip": "Poistaa tämän taustan projektista. Kumoa palauttaa sen."
+ "ux_browser.props_tip": "Avaa tämän näkymän mittakaavan, tarkkuustason ja alueen Ominaisuudet-paneelissa."
 }

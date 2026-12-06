@@ -3,15 +3,5 @@
  "ux_browser.dup_tip": "Loob detailivaate selle plaani märkustega samas mõõtkavas. Mudelit ennast ei kopeerita. Üks tagasivõtmise samm.",
  "ux_browser.dup_done": "„{name}” loodud plaanivaatest",
  "ux_browser.props": "Atribuudid",
- "ux_browser.props_tip": "Avab selle vaate mõõtkava, detailsuse ja ulatuse atribuutide paneelis.",
- "ux_browser.title": "Aluspinnad",
- "ux_browser.hidden": "peidetud",
- "ux_browser.row_tip": "Klõps: mine korrusele. Topeltklõps: kihid. Paremklõps: näita või peida, pooltoon, eemalda.",
- "ux_browser.show": "Näita",
- "ux_browser.hide": "Peida",
- "ux_browser.vis_tip": "Näitab või peidab selle aluse plaanil. See jääb projekti.",
- "ux_browser.half": "Pooltoon",
- "ux_browser.half_tip": "Joonistab aluse helehallina, et see eristuks mudelist.",
- "ux_browser.remove": "Eemalda",
- "ux_browser.remove_tip": "Eemaldab selle aluse projektist. Võta tagasi toob selle tagasi."
+ "ux_browser.props_tip": "Avab selle vaate mõõtkava, detailsuse ja ulatuse atribuutide paneelis."
 }

@@ -3,15 +3,5 @@
  "ux_browser.dup_tip": "Membuat tampilan detail berisi anotasi denah ini pada skala yang sama. Model itu sendiri tidak disalin. Satu langkah urungkan.",
  "ux_browser.dup_done": "“{name}” dibuat dari tampilan denah",
  "ux_browser.props": "Properti",
- "ux_browser.props_tip": "Membuka skala, tingkat detail, dan rentang tampilan ini di panel Properti.",
- "ux_browser.title": "Underlay",
- "ux_browser.hidden": "tersembunyi",
- "ux_browser.row_tip": "Klik: ke lantainya. Klik ganda: layer. Klik kanan: tampilkan atau sembunyikan, halftone, hapus.",
- "ux_browser.show": "Tampilkan",
- "ux_browser.hide": "Sembunyikan",
- "ux_browser.vis_tip": "Menampilkan atau menyembunyikan underlay ini di denah. Tetap ada di proyek.",
- "ux_browser.half": "Halftone",
- "ux_browser.half_tip": "Menggambar underlay dengan abu-abu muda agar terpisah dari model.",
- "ux_browser.remove": "Hapus",
- "ux_browser.remove_tip": "Menghapus underlay ini dari proyek. Urungkan mengembalikannya."
+ "ux_browser.props_tip": "Membuka skala, tingkat detail, dan rentang tampilan ini di panel Properti."
 }

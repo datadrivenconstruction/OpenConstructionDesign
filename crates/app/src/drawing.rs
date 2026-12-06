@@ -69,11 +69,6 @@ impl LayerState {
     }
 }
 
-/// A newly placed underlay is drawn halftone, so it reads apart from the model's own lines.
-pub fn default_halftone() -> bool {
-    true
-}
-
 pub struct Drawing {
     /// Stable number within the session: recognition and selection indices are restored by it.
     pub id: u64,
@@ -792,23 +787,6 @@ impl Drawings {
         self.next_id
     }
 
-    /// Show/hide and halftone of drawing `id` as one undo step. `false` when nothing changes.
-    pub fn set_display(&mut self, id: u64, visible: bool, halftone: bool) -> bool {
-        let Some(d) = self.list.iter().find(|d| d.id == id) else {
-            return false;
-        };
-        if d.visible == visible && d.halftone == halftone {
-            return false;
-        }
-        self.steps.push(Step::display(d));
-        if let Some(d) = self.list.iter_mut().find(|d| d.id == id) {
-            d.visible = visible;
-            d.halftone = halftone;
-        }
-        self.touch();
-        true
-    }
-
     /// Remove drawing `k`: recognition, selection and the current drawing are carried over by id;
     /// those that belonged to the removed one are reset.
     pub fn remove(&mut self, k: usize) {
@@ -1023,7 +1001,7 @@ impl Drawings {
             rot: 0.0,
             layers,
             visible: true,
-            halftone: default_halftone(),
+            halftone: false,
             idx,
             cur_layer: String::new(),
             dirty: false,

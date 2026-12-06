@@ -3,15 +3,5 @@
  "ux_browser.dup_tip": "创建一个详图视图，包含此平面图的注释，比例相同。模型本身不会被复制。只需一步撤销。",
  "ux_browser.dup_done": "已从平面视图创建“{name}”",
  "ux_browser.props": "属性",
- "ux_browser.props_tip": "在“属性”面板中打开此视图的比例、详细程度和范围。",
- "ux_browser.title": "底图",
- "ux_browser.hidden": "已隐藏",
- "ux_browser.row_tip": "单击：转到其楼层。双击：图层。右键：显示或隐藏、半色调、移除。",
- "ux_browser.show": "显示",
- "ux_browser.hide": "隐藏",
- "ux_browser.vis_tip": "在平面图中显示或隐藏此底图。它仍保留在项目中。",
- "ux_browser.half": "半色调",
- "ux_browser.half_tip": "用浅灰色绘制底图，使其与模型区分开。",
- "ux_browser.remove": "移除",
- "ux_browser.remove_tip": "从项目中移除此底图。撤销可恢复。"
+ "ux_browser.props_tip": "在“属性”面板中打开此视图的比例、详细程度和范围。"
 }
