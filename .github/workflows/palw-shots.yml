@@ -1,7 +1,7 @@
-name: palw-shots
+name: palw-shots2
 on:
   push:
-    branches: [pick/palw-shots]
+    branches: [pick/palw-shots2]
 permissions:
   contents: read
 env:
@@ -40,24 +40,10 @@ jobs:
             done
           }
           # palette: a synonym finds the tool, a loose word is offered as a guess
-          scene trimmen 1366x800 'run app.palette
-frames 4
-type "Trimmen"
-frames 10'
-          scene bemalen 1366x800 'run app.palette
-frames 4
-type "Bemalen"
-frames 10
-key Enter
-frames 6'
-          scene was_ist_neu 1366x800 'run app.palette
-frames 4
-type "Was ist neu"
-frames 10'
-          scene purge 1366x800 'run app.palette
-frames 4
-type "Bereinigen"
-frames 10'
+          scene trimmen 1366x800 'run app.palette\nframes 4\ntype "Trimmen"\nframes 10'
+          scene bemalen 1366x800 'run app.palette\nframes 4\ntype "Bemalen"\nframes 10\nkey Enter\nframes 6'
+          scene was_ist_neu 1366x800 'run app.palette\nframes 4\ntype "Was ist neu"\nframes 10'
+          scene purge 1366x800 'run app.palette\nframes 4\ntype "Bereinigen"\nframes 10'
           find shots -name '*.png' | sort
       - uses: actions/upload-artifact@v4
         if: always()
