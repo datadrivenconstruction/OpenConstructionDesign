@@ -2,11 +2,11 @@
  "cmd.mod.apply_hide": "Käytä piilotus näkymään",
  "cmd.mod.select_similar_project": "Valitse samanlaiset projektista",
  "hint.move.select": "Siirrä: valitse elementit · Enter — valmis · Esc — peru",
- "hint.move.first": "Siirrä: valitse aloituspiste · Esc — peru",
- "hint.move.second": "Siirrä: valitse loppupiste · numero — etäisyys · Esc — peru",
+ "hint.move.first": "Siirrä: valitse peruspiste · numero: etäisyys · Esc: peru",
+ "hint.move.second": "Siirrä: valitse loppupiste · numero: etäisyys · luku<kulma: suunnan kanssa · Esc: peru",
  "hint.copy.select": "Kopioi: valitse elementit · Enter — valmis · Esc — peru",
- "hint.copy.first": "Kopioi: valitse aloituspiste · Esc — peru",
- "hint.copy.second": "Kopioi: valitse sijoituspiste · numero — etäisyys · Esc — valmis",
+ "hint.copy.first": "Kopioi: valitse peruspiste · numero: etäisyys · Esc: peru",
+ "hint.copy.second": "Kopioi: valitse sijoituspiste · numero: etäisyys · luku<kulma: suunnan kanssa · Esc: valmis",
  "hint.rotate.select": "Kierrä: valitse elementit · Enter — valmis",
  "hint.rotate.first": "Kierrä: valitse ensimmäinen säde · Välilyönti — uusi keskipiste · Esc — peru",
  "hint.rotate.second": "Kierrä: valitse toinen säde · numero — kulma · Esc — peru",
@@ -25,6 +25,7 @@
  "hint.extend.boundary": "Venytä: valitse raja",
  "hint.extend.target": "Venytä: valitse seinät · Esc — valmis",
  "hint.split.pick": "Jaa: napsauta pistettä seinällä · numero — etäisyys päästä",
+ "hint.split.slab": "Jaa laatta: napsauta leikkausviivan toista pistettä",
  "hint.align.first": "Tasaa: valitse viitelinja",
  "hint.align.second": "Tasaa: valitse tasattava seinä",
  "hint.dim.first": "Mitoitus: valitse ensimmäinen viite · Tab — akseli/pinta · Esc — peru",
@@ -58,6 +59,5 @@
  "flt.cat.curtain": "Verhoseinät",
  "flt.cat.floor": "Lattiat",
  "flt.cat.room": "Huoneet",
- "hint.mirror.second": "Peilaa: valitse akselin loppu · Esc: peru",
- "hint.split.slab": "Jaa laatta: napsauta leikkausviivan toista pistettä"
+ "hint.mirror.second": "Peilaa: valitse akselin loppu · Esc: peru"
 }

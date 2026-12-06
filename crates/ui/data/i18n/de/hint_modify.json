@@ -2,11 +2,11 @@
  "cmd.mod.apply_hide": "Ausblenden auf die Ansicht anwenden",
  "cmd.mod.select_similar_project": "Ähnliche im Projekt auswählen",
  "hint.move.select": "Verschieben: Elemente wählen · Enter — fertig · Esc — abbrechen",
- "hint.move.first": "Verschieben: Startpunkt wählen · Esc — abbrechen",
- "hint.move.second": "Verschieben: Endpunkt wählen · Zahl — Abstand · Esc — abbrechen",
+ "hint.move.first": "Verschieben: Basispunkt wählen · Zahl: Abstand · Esc: abbrechen",
+ "hint.move.second": "Verschieben: Endpunkt wählen · Zahl: Abstand · Zahl<Winkel: mit Richtung · Esc: abbrechen",
  "hint.copy.select": "Kopieren: Elemente wählen · Enter — fertig · Esc — abbrechen",
- "hint.copy.first": "Kopieren: Startpunkt wählen · Esc — abbrechen",
- "hint.copy.second": "Kopieren: Einfügepunkt wählen · Zahl — Abstand · Esc — beenden",
+ "hint.copy.first": "Kopieren: Basispunkt wählen · Zahl: Abstand · Esc: abbrechen",
+ "hint.copy.second": "Kopieren: Einfügepunkt wählen · Zahl: Abstand · Zahl<Winkel: mit Richtung · Esc: beenden",
  "hint.rotate.select": "Drehen: Elemente wählen · Enter — fertig",
  "hint.rotate.first": "Drehen: ersten Strahl wählen · Space — neuer Mittelpunkt · Esc — abbrechen",
  "hint.rotate.second": "Drehen: zweiten Strahl wählen · Zahl — Winkel · Esc — abbrechen",
@@ -25,6 +25,7 @@
  "hint.extend.boundary": "Verlängern: Begrenzung wählen",
  "hint.extend.target": "Verlängern: Wände wählen · Esc — beenden",
  "hint.split.pick": "Teilen: Punkt auf einer Wand anklicken · Zahl — Abstand vom Ende",
+ "hint.split.slab": "Decke teilen: zweiten Punkt der Schnittlinie anklicken",
  "hint.align.first": "Ausrichten: Bezugslinie wählen",
  "hint.align.second": "Ausrichten: Wand zum Ausrichten wählen",
  "hint.dim.first": "Bemaßung: ersten Bezug wählen · Tab — Achse/Fläche · Esc — abbrechen",
@@ -58,6 +59,5 @@
  "flt.cat.curtain": "Vorhangfassaden",
  "flt.cat.floor": "Geschossdecken",
  "flt.cat.room": "Räume",
- "hint.mirror.second": "Spiegeln: Ende der Achse wählen · Esc: abbrechen",
- "hint.split.slab": "Decke teilen: zweiten Punkt der Schnittlinie anklicken"
+ "hint.mirror.second": "Spiegeln: Ende der Achse wählen · Esc: abbrechen"
 }

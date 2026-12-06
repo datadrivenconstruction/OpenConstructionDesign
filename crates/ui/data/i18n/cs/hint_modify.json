@@ -2,11 +2,11 @@
  "cmd.mod.apply_hide": "Použít skrytí na pohled",
  "cmd.mod.select_similar_project": "Vybrat podobné v projektu",
  "hint.move.select": "Posunout: vyberte prvky · Enter — hotovo · Esc — zrušit",
- "hint.move.first": "Posunout: vyberte počáteční bod · Esc — zrušit",
- "hint.move.second": "Posunout: vyberte koncový bod · číslo — vzdálenost · Esc — zrušit",
+ "hint.move.first": "Posunout: zadejte základní bod · číslo: vzdálenost · Esc: zrušit",
+ "hint.move.second": "Posunout: vyberte koncový bod · číslo: vzdálenost · číslo<úhel: se směrem · Esc: zrušit",
  "hint.copy.select": "Kopírovat: vyberte prvky · Enter — hotovo · Esc — zrušit",
- "hint.copy.first": "Kopírovat: vyberte počáteční bod · Esc — zrušit",
- "hint.copy.second": "Kopírovat: vyberte bod vložení · číslo — vzdálenost · Esc — dokončit",
+ "hint.copy.first": "Kopírovat: zadejte základní bod · číslo: vzdálenost · Esc: zrušit",
+ "hint.copy.second": "Kopírovat: vyberte bod vložení · číslo: vzdálenost · číslo<úhel: se směrem · Esc: dokončit",
  "hint.rotate.select": "Otočit: vyberte prvky · Enter — hotovo",
  "hint.rotate.first": "Otočit: vyberte první paprsek · Mezerník — nový střed · Esc — zrušit",
  "hint.rotate.second": "Otočit: vyberte druhý paprsek · číslo — úhel · Esc — zrušit",
@@ -25,6 +25,7 @@
  "hint.extend.boundary": "Prodloužit: vyberte hranici",
  "hint.extend.target": "Prodloužit: vyberte stěny · Esc — dokončit",
  "hint.split.pick": "Rozdělit: klikněte na bod na stěně · číslo — vzdálenost od konce",
+ "hint.split.slab": "Rozdělit desku: klikněte na druhý bod řezné čáry",
  "hint.align.first": "Zarovnat: vyberte referenční čáru",
  "hint.align.second": "Zarovnat: vyberte stěnu k zarovnání",
  "hint.dim.first": "Kóta: vyberte první referenci · Tab — osa/plocha · Esc — zrušit",
@@ -58,6 +59,5 @@
  "flt.cat.curtain": "Prosklené stěny",
  "flt.cat.floor": "Podlahy",
  "flt.cat.room": "Místnosti",
- "hint.mirror.second": "Zrcadlit: vyberte konec osy · Esc: zrušit",
- "hint.split.slab": "Rozdělit desku: klikněte na druhý bod řezné čáry"
+ "hint.mirror.second": "Zrcadlit: vyberte konec osy · Esc: zrušit"
 }

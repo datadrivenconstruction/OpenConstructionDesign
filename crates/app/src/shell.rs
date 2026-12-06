@@ -671,6 +671,19 @@ impl EditorApp {
         }
     }
 
+    /// The (tool, step) whose `hint.<tool>.<step>` line is on screen now: a plan tool's own step,
+    /// else the editor's. The status bar and the hint card both read it.
+    pub fn step_hint(&self) -> Option<(String, String)> {
+        self.plan.b.hint(&self.ed).or_else(|| self.tool_hint().map(|(t, s)| (t.to_string(), s.to_string())))
+    }
+
+    /// The step line in the UI language; None when the step has no text (a gap the tests report).
+    pub fn step_hint_text(&self) -> Option<String> {
+        let (t, s) = self.step_hint()?;
+        let k = hint_key(&t, &s);
+        Some(self.sh.cat.t(&k)).filter(|x| *x != k)
+    }
+
     /// Command of the current tool (ribbon highlight).
     pub fn active_command(&self) -> Option<&'static str> {
         use crate::interact::{sessions, Scope};
