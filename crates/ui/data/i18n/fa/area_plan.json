@@ -19,5 +19,6 @@
  "area_plan.sum.kgf": "KGF مساحت سازه",
  "area_plan.sum.nrf": "NRF مساحت خالص فضاها",
  "area_plan.sum.nuf": "NUF مساحت مفید",
- "area_plan.title": "نقشهٔ مساحت DIN 277"
+ "area_plan.title": "نقشهٔ مساحت DIN 277",
+ "area_plan.boundary": "ترسیم مرز مساحت"
 }

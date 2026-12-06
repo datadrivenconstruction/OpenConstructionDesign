@@ -19,5 +19,6 @@
  "area_plan.sum.kgf": "KGF konstrukcijska površina",
  "area_plan.sum.nrf": "NRF neto površina prostorija",
  "area_plan.sum.nuf": "NUF korisna površina",
- "area_plan.title": "Plan površina DIN 277"
+ "area_plan.title": "Plan površina DIN 277",
+ "area_plan.boundary": "Nacrtaj granicu površine"
 }

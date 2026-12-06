@@ -19,5 +19,6 @@
  "area_plan.sum.kgf": "KGF संरचना क्षेत्रफल",
  "area_plan.sum.nrf": "NRF कमरों का शुद्ध क्षेत्रफल",
  "area_plan.sum.nuf": "NUF उपयोगी क्षेत्रफल",
- "area_plan.title": "क्षेत्रफल योजना DIN 277"
+ "area_plan.title": "क्षेत्रफल योजना DIN 277",
+ "area_plan.boundary": "क्षेत्र सीमा बनाएँ"
 }

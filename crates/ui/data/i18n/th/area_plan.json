@@ -19,5 +19,6 @@
  "area_plan.sum.kgf": "KGF พื้นที่โครงสร้าง",
  "area_plan.sum.nrf": "NRF พื้นที่สุทธิของห้อง",
  "area_plan.sum.nuf": "NUF พื้นที่ใช้สอย",
- "area_plan.title": "แผนผังพื้นที่ DIN 277"
+ "area_plan.title": "แผนผังพื้นที่ DIN 277",
+ "area_plan.boundary": "วาดขอบเขตพื้นที่"
 }

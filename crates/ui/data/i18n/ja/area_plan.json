@@ -19,5 +19,6 @@
  "area_plan.sum.kgf": "KGF 構造面積",
  "area_plan.sum.nrf": "NRF 室の正味面積",
  "area_plan.sum.nuf": "NUF 有効面積",
- "area_plan.title": "面積図 DIN 277"
+ "area_plan.title": "面積図 DIN 277",
+ "area_plan.boundary": "面積境界を描く"
 }

@@ -19,5 +19,6 @@
  "area_plan.sum.kgf": "KGF Konstruktions-Grundfläche",
  "area_plan.sum.nrf": "NRF Netto-Raumfläche",
  "area_plan.sum.nuf": "NUF Nutzungsfläche",
- "area_plan.title": "Flächenplan DIN 277"
+ "area_plan.title": "Flächenplan DIN 277",
+ "area_plan.boundary": "Flächengrenze zeichnen"
 }

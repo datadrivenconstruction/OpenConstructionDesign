@@ -19,5 +19,6 @@
  "area_plan.sum.kgf": "KGF конструкциялар аянты",
  "area_plan.sum.nrf": "NRF бөлмөлөрдүн таза аянты",
  "area_plan.sum.nuf": "NUF пайдалуу аянт",
- "area_plan.title": "Аянттар планы DIN 277"
+ "area_plan.title": "Аянттар планы DIN 277",
+ "area_plan.boundary": "Аянттын чегин тартуу"
 }
