@@ -1,0 +1,7 @@
+{
+ "units_win.title": "Projekteinheiten",
+ "units_win.hint": "Einheiten für Längen, Flächen und Volumen im ganzen Projekt. Nachkommastellen legen Sie in den Einstellungen fest.",
+ "units_win.sample": "Beispiel: {len}, {area}, {vol}",
+ "hist.units": "Projekteinheiten geändert",
+ "units_win.ok": "OK"
+}

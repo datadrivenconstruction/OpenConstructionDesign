@@ -1,0 +1,7 @@
+{
+ "units_win.title": "Unità del progetto",
+ "units_win.hint": "Unità di lunghezze, aree e volumi in tutto il progetto. I decimali si impostano in Impostazioni.",
+ "units_win.sample": "Esempio: {len}, {area}, {vol}",
+ "hist.units": "Unità del progetto modificate",
+ "units_win.ok": "OK"
+}

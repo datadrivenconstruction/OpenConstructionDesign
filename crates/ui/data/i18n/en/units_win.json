@@ -1,0 +1,7 @@
+{
+ "units_win.title": "Project units",
+ "units_win.hint": "Units for lengths, areas and volumes in the whole project. Decimals are set in Settings.",
+ "units_win.sample": "Example: {len}, {area}, {vol}",
+ "hist.units": "Project units changed",
+ "units_win.ok": "OK"
+}

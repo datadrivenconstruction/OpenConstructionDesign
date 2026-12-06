@@ -1,0 +1,12 @@
+{
+ "why.type": "Typ",
+ "why.type.text": "{name}, celkem {total}. Vrstvy zvenku dovnitř: {layers}.",
+ "why.joined": "Napojené stěny",
+ "why.joined.text": "Její konce se stýkají se stěnami {ids}.",
+ "why.origin_file": "Původ",
+ "why.origin_file.text": "Importováno z {file} dne {date}.",
+ "why.origin_edited": "Změněno po importu",
+ "why.origin_edited.text": "Od importu byl v tomto projektu upraven.",
+ "why.origin_here": "Původ",
+ "why.origin_here.text": "Vytvořeno v tomto projektu, neimportováno."
+}

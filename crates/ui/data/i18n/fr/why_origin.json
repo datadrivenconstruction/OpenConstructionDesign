@@ -1,0 +1,12 @@
+{
+ "why.type": "Type",
+ "why.type.text": "{name}, {total} au total. Couches de l'extérieur vers l'intérieur : {layers}.",
+ "why.joined": "Murs joints",
+ "why.joined.text": "Ses extrémités rejoignent les murs {ids}.",
+ "why.origin_file": "Origine",
+ "why.origin_file.text": "Importé de {file} le {date}.",
+ "why.origin_edited": "Modifié après import",
+ "why.origin_edited.text": "Il a été modifié dans ce projet depuis l'import.",
+ "why.origin_here": "Origine",
+ "why.origin_here.text": "Créé dans ce projet, non importé."
+}

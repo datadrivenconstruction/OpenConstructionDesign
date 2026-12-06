@@ -1,0 +1,4 @@
+{
+ "sketch_edit.p_goes_to": "値はプロパティと次の集計表に表示されます: {cats}。",
+ "sketch_edit.p_goes_ifc": "IFC 書き出しはプロパティセット {pset} に書き込みます。"
+}

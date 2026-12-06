@@ -1,0 +1,12 @@
+{
+ "why.type": "Typ",
+ "why.type.text": "{name}, insgesamt {total}. Schichten von außen nach innen: {layers}.",
+ "why.joined": "Verbundene Wände",
+ "why.joined.text": "Ihre Enden treffen auf die Wände {ids}.",
+ "why.origin_file": "Herkunft",
+ "why.origin_file.text": "Importiert aus {file} am {date}.",
+ "why.origin_edited": "Nach dem Import geändert",
+ "why.origin_edited.text": "Es wurde seit dem Import in diesem Projekt bearbeitet.",
+ "why.origin_here": "Herkunft",
+ "why.origin_here.text": "In diesem Projekt erstellt, nicht importiert."
+}

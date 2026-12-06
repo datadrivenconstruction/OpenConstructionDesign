@@ -1,0 +1,7 @@
+{
+ "units_win.title": "Projekt mértékegységei",
+ "units_win.hint": "Hosszak, területek és térfogatok mértékegységei az egész projektben. A tizedeseket a Beállításokban adhatja meg.",
+ "units_win.sample": "Példa: {len}, {area}, {vol}",
+ "hist.units": "Projekt mértékegységei módosítva",
+ "units_win.ok": "OK"
+}

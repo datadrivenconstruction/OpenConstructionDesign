@@ -1,0 +1,7 @@
+{
+ "units_win.title": "Jednostki projektu",
+ "units_win.hint": "Jednostki długości, powierzchni i objętości w całym projekcie. Miejsca dziesiętne ustawia się w Ustawieniach.",
+ "units_win.sample": "Przykład: {len}, {area}, {vol}",
+ "hist.units": "Zmieniono jednostki projektu",
+ "units_win.ok": "OK"
+}

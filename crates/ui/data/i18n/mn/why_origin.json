@@ -1,0 +1,12 @@
+{
+ "why.type": "Төрөл",
+ "why.type.text": "{name}, нийт {total}. Гаднаас дотогш давхаргууд: {layers}.",
+ "why.joined": "Холбогдсон хана",
+ "why.joined.text": "Үзүүрүүд нь {ids} хананд нийлдэг.",
+ "why.origin_file": "Гарал",
+ "why.origin_file.text": "{file}-аас {date}-нд импортолсон.",
+ "why.origin_edited": "Импортын дараа өөрчлөгдсөн",
+ "why.origin_edited.text": "Импортоос хойш энэ төсөлд засварлагдсан.",
+ "why.origin_here": "Гарал",
+ "why.origin_here.text": "Энэ төсөлд үүсгэсэн, импортлоогүй."
+}

@@ -1,0 +1,12 @@
+{
+ "why.type": "النوع",
+ "why.type.text": "{name}، المجموع {total}. الطبقات من الخارج إلى الداخل: {layers}.",
+ "why.joined": "الجدران المتصلة",
+ "why.joined.text": "تلتقي نهاياته بالجدران {ids}.",
+ "why.origin_file": "المصدر",
+ "why.origin_file.text": "مستورد من {file} في {date}.",
+ "why.origin_edited": "تغيّر بعد الاستيراد",
+ "why.origin_edited.text": "تم تعديله في هذا المشروع منذ الاستيراد.",
+ "why.origin_here": "المصدر",
+ "why.origin_here.text": "أُنشئ في هذا المشروع، لم يُستورد."
+}

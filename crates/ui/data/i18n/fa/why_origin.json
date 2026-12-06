@@ -1,0 +1,12 @@
+{
+ "why.type": "نوع",
+ "why.type.text": "{name}، در مجموع {total}. لایه‌ها از بیرون به درون: {layers}.",
+ "why.joined": "دیوارهای متصل",
+ "why.joined.text": "دو سر آن به دیوارهای {ids} می‌رسد.",
+ "why.origin_file": "منشأ",
+ "why.origin_file.text": "از {file} در {date} وارد شده است.",
+ "why.origin_edited": "پس از ورود تغییر کرده",
+ "why.origin_edited.text": "از زمان ورود در این پروژه ویرایش شده است.",
+ "why.origin_here": "منشأ",
+ "why.origin_here.text": "در این پروژه ساخته شده، وارد نشده است."
+}
