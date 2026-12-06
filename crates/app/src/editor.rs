@@ -77,7 +77,8 @@ impl WallLine {
             WallLine::Left => -t,
             WallLine::Right => 0.0,
         };
-        (self != WallLine::Centre || shift != 0.0).then_some(base + shift)
+        let _ = (base, shift);
+        None
     }
 
     pub fn key(self) -> &'static str {
