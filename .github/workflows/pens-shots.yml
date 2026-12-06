@@ -30,7 +30,7 @@ jobs:
             for l in en de ar; do
               for t in light dark; do
                 f="shots/$1-$l-$t.txt"
-                printf 'size 1366x800\nscale 1\nlang %s\ntheme %s\nframes 8\nwait 4\npens-demo %s\nwait 6\nshot %s-%s-%s.png\n' "$l" "$t" "$2" "$1" "$l" "$t" > "$f"
+                printf 'size 1366x800\nscale 1\nlang %s\ntheme %s\nframes 12\nwait 4\npens-demo %s\nwait 30\nshot %s-%s-%s.png\n' "$l" "$t" "$2" "$1" "$l" "$t" > "$f"
                 timeout 240 target/debug/ddc-app.exe --ui-shot "$f" --no-recovery > "shots/$1-$l-$t.log" 2>&1 || echo "failed $1 $l $t"
               done
             done
@@ -38,6 +38,7 @@ jobs:
           scene editor editor
           scene dialog dialog
           scene sheet sheet
+          scene plain plain
           ls shots
       - uses: actions/upload-artifact@v4
         if: always()
