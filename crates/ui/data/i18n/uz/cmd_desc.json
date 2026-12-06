@@ -100,7 +100,7 @@
  "cmd.view.elevation.desc": "Binoning har bir kompas tomoni uchun fasad ko'rinishlarini yaratadi.",
  "cmd.view.tabs.desc": "Ko'rinish yorlig'i qatorini yuqorida saqlaydi, reja va 3D yorliqlari bilan, hatto ochiq kesim bo'lmaganda ham. Faqat ochiq ko'rinishlar uchun ko'rsatish uchun yana bosing.",
  "cmd.view.tile.desc": "Rejani 3D yonida yoki ochiq kesim yoki fasad yonida ko'rsatadi. Bitta ko'rinishga qaytish uchun yana bosing.",
- "cmd.view.ui.desc": "Interfeys sozlamalarini ochadi: tartib, lenta va panel tanlovlari.",
+ "cmd.view.ui.desc": "Oyna joylashuvi: almashtirish, qaytish, saqlash, eksport, import yoki tiklash. Tugma interfeys sozlamalarini ochadi.",
  "cmd.view.zoom_fit.desc": "Ko'rinishni masshtablaydi, butun model oynaga sig'adi.",
  "cmd.view.level_up.desc": "Ko'rinishni joriy qavatdan yuqoridagi qavatga o'tkazadi.",
  "cmd.view.level_down.desc": "Ko'rinishni joriy qavatdan pastdagi qavatga o'tkazadi.",

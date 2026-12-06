@@ -1,3 +1,7 @@
 {
- "ux_layout.table_hidden": "Tabellen är dold. Samma knapp visar den igen i samma höjd."
+ "ux_layout.table_hidden": "Tabellen är dold. Samma knapp visar den igen i samma höjd.",
+ "ux_layout.no_table": "Ingen tabell är öppen.",
+ "ux_layout.reset_done": "Layouten återställd: paneler, menyfliksområde och vyer som standard.",
+ "cmd.view.schedule.close": "Stäng förteckning",
+ "cmd.view.schedule.close.desc": "Döljer tabellen och går tillbaka till föregående vy. Esc gör samma sak när inget annat pågår."
 }

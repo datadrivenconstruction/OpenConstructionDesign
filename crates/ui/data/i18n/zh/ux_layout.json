@@ -1,3 +1,7 @@
 {
- "ux_layout.table_hidden": "表格已隐藏。再按同一按钮即可以相同高度重新显示。"
+ "ux_layout.table_hidden": "表格已隐藏。再按同一按钮即可以相同高度重新显示。",
+ "ux_layout.no_table": "没有打开的表格。",
+ "ux_layout.reset_done": "布局已重置为默认：面板、功能区和视图。",
+ "cmd.view.schedule.close": "关闭明细表",
+ "cmd.view.schedule.close.desc": "隐藏表格并返回之前的视图。没有其他操作进行时，按 Esc 也一样。"
 }

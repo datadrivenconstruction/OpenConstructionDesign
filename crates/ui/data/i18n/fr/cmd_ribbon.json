@@ -5,7 +5,7 @@
  "cmd.str.analytical.short": "Analytique",
  "cmd.mep.terminal.short": "Bouche d'air",
  "cmd.mod.isolate.short": "Isoler",
- "cmd.view.ui.short": "Interface",
+ "cmd.view.ui.short": "Disposition",
  "cmd.mgr.params.short": "Paramètres",
  "cmd.ctx.wall.attach.short": "Attacher",
  "cmd.mass.unjoin.short": "Dissocier",

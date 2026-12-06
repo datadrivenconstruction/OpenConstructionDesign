@@ -100,7 +100,7 @@
  "cmd.view.elevation.desc": "Izrađuje poglede pročelja za svaku stranu svijeta na kojoj zgrada stoji.",
  "cmd.view.tabs.desc": "Drži traku kartica pogleda na vrhu, s karticama tlocrta i 3D, čak i kad nijedan presjek nije otvoren. Pokrenite ponovno da se prikazuje samo za otvorene poglede.",
  "cmd.view.tile.desc": "Prikazuje tlocrt uz 3D ili uz otvoreni presjek ili pročelje. Pokrenite ponovno za povratak na jedan pogled.",
- "cmd.view.ui.desc": "Otvara postavke sučelja: izbor rasporeda, trake i panela.",
+ "cmd.view.ui.desc": "Raspored prozora: promijeni, vrati, spremi, izvezi, uvezi ili poništi. Gumb otvara postavke sučelja.",
  "cmd.view.zoom_fit.desc": "Zumira pogled tako da cijeli model stane u prozor.",
  "cmd.view.level_up.desc": "Prebacuje pogled na razinu iznad trenutne.",
  "cmd.view.level_down.desc": "Prebacuje pogled na razinu ispod trenutne.",

@@ -100,7 +100,7 @@
  "cmd.view.elevation.desc": "Membuat tampilan elevasi untuk setiap sisi mata angin bangunan.",
  "cmd.view.tabs.desc": "Menjaga deretan tab tampilan tetap di atas, dengan tab denah dan 3D, meskipun tidak ada potongan yang terbuka. Jalankan lagi untuk hanya menampilkannya saat ada tampilan terbuka.",
  "cmd.view.tile.desc": "Menampilkan denah di samping 3D, atau di samping potongan atau elevasi yang terbuka. Jalankan lagi untuk kembali ke satu tampilan.",
- "cmd.view.ui.desc": "Membuka pengaturan antarmuka: pilihan tata letak, ribbon, dan panel.",
+ "cmd.view.ui.desc": "Tata letak jendela: ganti, kembali, simpan, ekspor, impor, atau atur ulang. Tombol ini membuka pengaturan antarmuka.",
  "cmd.view.zoom_fit.desc": "Memperbesar tampilan agar seluruh model pas di jendela.",
  "cmd.view.level_up.desc": "Mengubah tampilan ke level di atas level saat ini.",
  "cmd.view.level_down.desc": "Mengubah tampilan ke level di bawah level saat ini.",

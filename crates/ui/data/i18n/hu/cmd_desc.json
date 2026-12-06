@@ -100,7 +100,7 @@
  "cmd.view.elevation.desc": "Homlokzati nézeteket hoz létre az épület minden égtáj felé.",
  "cmd.view.tabs.desc": "A nézetfüles sávot a tetőn tartja, az alaprajz- és 3D-fülekkel, akkor is, ha nincs megnyitva metszet. Újrafuttatással csak a megnyitott nézetekhez jelenik meg.",
  "cmd.view.tile.desc": "Az alaprajzot a 3D mellett mutatja, vagy a megnyitott metszet vagy homlokzat mellett. Újrafuttatással visszatér az egynézetes megjelenítéshez.",
- "cmd.view.ui.desc": "Megnyitja a felület beállításait: elrendezés, szalag és panelek.",
+ "cmd.view.ui.desc": "Ablakelrendezés: váltás, vissza, mentés, exportálás, importálás vagy visszaállítás. A gomb megnyitja a felület beállításait.",
  "cmd.view.zoom_fit.desc": "A nézetet úgy nagyítja, hogy az egész modell beférjen az ablakba.",
  "cmd.view.level_up.desc": "Átállítja a nézetet az aktuális feletti szintre.",
  "cmd.view.level_down.desc": "Átállítja a nézetet az aktuális alatti szintre.",

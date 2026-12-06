@@ -100,7 +100,7 @@
  "cmd.view.elevation.desc": "Crea viste di prospetto per ogni lato cardinale dell'edificio.",
  "cmd.view.tabs.desc": "Mantiene in alto la barra delle schede di vista, con le schede di pianta e 3D, anche quando non è aperta alcuna sezione. Esegui di nuovo per mostrarla solo per le viste aperte.",
  "cmd.view.tile.desc": "Mostra la pianta affiancata al 3D, oppure affiancata alla sezione o al prospetto aperto. Esegui di nuovo per tornare a una vista singola.",
- "cmd.view.ui.desc": "Apre le impostazioni dell'interfaccia — scelte di layout, barra e pannelli.",
+ "cmd.view.ui.desc": "Layout della finestra: cambia, torna indietro, salva, esporta, importa o ripristina. Il pulsante apre le impostazioni dell'interfaccia.",
  "cmd.view.zoom_fit.desc": "Adatta la vista in modo che l'intero modello rientri nella finestra.",
  "cmd.view.level_up.desc": "Passa la vista al livello sopra quello corrente.",
  "cmd.view.level_down.desc": "Passa la vista al livello sotto quello corrente.",

@@ -1,3 +1,7 @@
 {
- "ux_layout.table_hidden": "Tabel on peidetud. Sama nupp näitab seda uuesti sama kõrgusega."
+ "ux_layout.table_hidden": "Tabel on peidetud. Sama nupp näitab seda uuesti sama kõrgusega.",
+ "ux_layout.no_table": "Ühtegi tabelit pole avatud.",
+ "ux_layout.reset_done": "Paigutus lähtestatud: vaikimisi paneelid, lint ja vaated.",
+ "cmd.view.schedule.close": "Sulge tabel",
+ "cmd.view.schedule.close.desc": "Peidab tabeli ja naaseb eelmisse vaatesse. Esc teeb sama, kui midagi muud ei käi."
 }

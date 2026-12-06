@@ -100,7 +100,7 @@
  "cmd.view.elevation.desc": "Luo julkisivunäkymät rakennuksen jokaiselle ilmansuunnalle.",
  "cmd.view.tabs.desc": "Pitää näkymävälilehtirivin ylhäällä pohjapiirroksen ja 3D-välilehden kanssa, vaikka leikkausta ei ole auki. Suorita uudelleen, jotta rivi näkyy vain avoimille näkymille.",
  "cmd.view.tile.desc": "Näyttää pohjapiirroksen 3D-näkymän vieressä tai avoimen leikkauksen tai julkisivun vieressä. Suorita uudelleen palataksesi yhteen näkymään.",
- "cmd.view.ui.desc": "Avaa käyttöliittymän asetukset: asettelu, nauha ja paneelivalinnat.",
+ "cmd.view.ui.desc": "Ikkunan asettelu: vaihda, palaa, tallenna, vie, tuo tai palauta. Painike avaa käyttöliittymän asetukset.",
  "cmd.view.zoom_fit.desc": "Zoomaa näkymän niin, että koko malli mahtuu ikkunaan.",
  "cmd.view.level_up.desc": "Vaihtaa näkymän nykyistä ylempään tasoon.",
  "cmd.view.level_down.desc": "Vaihtaa näkymän nykyistä alempaan tasoon.",
