@@ -19,6 +19,7 @@
  "deliver.replaces": "Nahradí soubory posledního běhu: {names}",
  "deliver.undo_note": "Sada výkresů je jeden krok zpět. Soubory na disku zůstanou tak, jak byly zapsány.",
  "deliver.go": "Vytvořit výkresy a soubory",
+ "deliver.replace_go": "Nahradit soubory a vytvořit výkresy",
  "deliver.go_files": "Zapsat soubory",
  "deliver.why.nothing": "Zapněte sadu výkresů nebo alespoň jeden soubor",
  "deliver.why.no_sheets": "PDF a DXF tisknou listy: zapněte sadu výkresů",

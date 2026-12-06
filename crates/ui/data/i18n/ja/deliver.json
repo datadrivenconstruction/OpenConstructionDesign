@@ -19,6 +19,7 @@
  "deliver.replaces": "前回実行時のファイルを置き換えます: {names}",
  "deliver.undo_note": "図面一式は元に戻す 1 回で取り消せます。ディスク上のファイルは書き込まれたまま残ります。",
  "deliver.go": "図面とファイルを作成",
+ "deliver.replace_go": "ファイルを置き換えて図面を作成",
  "deliver.go_files": "ファイルを書き込む",
  "deliver.why.nothing": "図面一式またはファイルを 1 つ以上オンにしてください",
  "deliver.why.no_sheets": "PDF と DXF の印刷シート: 図面一式をオンにしてください",

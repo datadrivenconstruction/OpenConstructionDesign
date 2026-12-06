@@ -19,6 +19,7 @@
  "deliver.replaces": "Ersätter filerna från senaste körningen: {names}",
  "deliver.undo_note": "Ritningsserien är ett ångra-steg. Filer på disken ligger kvar som de skrevs.",
  "deliver.go": "Skapa ritningar och filer",
+ "deliver.replace_go": "Ersätt filer och skapa ritningar",
  "deliver.go_files": "Skriv filer",
  "deliver.why.nothing": "Slå på ritningsserien eller minst en fil",
  "deliver.why.no_sheets": "PDF- och DXF-blad skrivs ut: slå på ritningsserien",

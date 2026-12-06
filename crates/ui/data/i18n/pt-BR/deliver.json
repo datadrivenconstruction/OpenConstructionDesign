@@ -19,6 +19,7 @@
  "deliver.replaces": "Substitui os arquivos da última execução: {names}",
  "deliver.undo_note": "O conjunto de desenhos é um só passo de anulação. Os arquivos já gravados no disco mantêm-se.",
  "deliver.go": "Criar desenhos e arquivos",
+ "deliver.replace_go": "Substituir arquivos e criar desenhos",
  "deliver.go_files": "Gravar arquivos",
  "deliver.why.nothing": "Ative o conjunto de desenhos ou pelo menos um arquivo",
  "deliver.why.no_sheets": "PDF e DXF imprimem folhas: ative o conjunto de desenhos",

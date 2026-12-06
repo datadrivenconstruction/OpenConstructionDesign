@@ -19,6 +19,7 @@
  "deliver.replaces": "Oxirgi ishga tushirish fayllarini almashtiradi: {names}",
  "deliver.undo_note": "Chizmalar to'plami bitta bekor qilish qadami. Diskdagi fayllar yozilgan holicha qoladi.",
  "deliver.go": "Chizmalar va fayllarni yaratish",
+ "deliver.replace_go": "Fayllarni almashtirish va chizmalarni yaratish",
  "deliver.go_files": "Fayllarni yozish",
  "deliver.why.nothing": "Chizmalar to'plamini yoki kamida bitta faylni yoqing",
  "deliver.why.no_sheets": "PDF va DXF chop varaqlari: chizmalar to'plamini yoqing",

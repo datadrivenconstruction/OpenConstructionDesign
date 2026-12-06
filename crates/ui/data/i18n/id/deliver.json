@@ -19,6 +19,7 @@
  "deliver.replaces": "Menggantikan file dari proses terakhir: {names}",
  "deliver.undo_note": "Set gambar adalah satu langkah urung. File di disk tetap seperti yang sudah ditulis.",
  "deliver.go": "Buat gambar dan file",
+ "deliver.replace_go": "Ganti berkas dan buat gambar",
  "deliver.go_files": "Tulis file",
  "deliver.why.nothing": "Aktifkan set gambar atau minimal satu file",
  "deliver.why.no_sheets": "Lembar PDF dan DXF: aktifkan set gambar",

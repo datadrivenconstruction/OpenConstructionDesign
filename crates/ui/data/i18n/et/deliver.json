@@ -19,6 +19,7 @@
  "deliver.replaces": "Asendab viimase käivituse failid: {names}",
  "deliver.undo_note": "Jooniste komplekt on üks tagasivõtmise samm. Kettal olevad failid jäävad kirjutatud kujule.",
  "deliver.go": "Koosta joonised ja failid",
+ "deliver.replace_go": "Asenda failid ja loo joonised",
  "deliver.go_files": "Kirjuta failid",
  "deliver.why.nothing": "Lülita sisse jooniste komplekt või vähemalt üks fail",
  "deliver.why.no_sheets": "PDF- ja DXF-lehed: lülita jooniste komplekt sisse",

@@ -211,3 +211,21 @@ fn defaults_follow_the_language() {
     assert!(ru.drawings && ru.outputs.pdf && ru.outputs.ifc);
     assert_eq!(ru.outputs.schema, IfcSchema::Ifc4x3);
 }
+
+#[test]
+fn files_of_an_earlier_run_are_replaced_only_after_a_second_press() {
+    let app = app_in(Lang::En);
+    let dir = temp_dir("again");
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut r = Review::new(&app, false);
+    r.target = Target { dir: dir.clone(), stem: "House".into() };
+    assert!(!r.hold_for_agreement(), "nothing to replace: runs at once");
+    std::fs::write(dir.join("House.pdf"), b"x").unwrap();
+    assert!(r.hold_for_agreement(), "the first press only names the files");
+    assert!(!r.asks_before_replacing());
+    assert!(!r.hold_for_agreement(), "the second press runs");
+    r.target.stem = "Other".into();
+    std::fs::write(dir.join("Other.pdf"), b"x").unwrap();
+    assert!(r.hold_for_agreement(), "another folder or name asks again");
+    let _ = std::fs::remove_dir_all(&dir);
+}

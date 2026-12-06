@@ -30,6 +30,8 @@ pub struct Review {
     pub outputs: Outputs,
     pub target: Target,
     pub err: String,
+    /// The folder and files the person has seen named as replaced and agreed to.
+    sure: Option<(Target, Outputs)>,
 }
 
 impl Review {
@@ -44,7 +46,27 @@ impl Review {
             outputs: Outputs::defaults(),
             target: Target::default_for(&app.ed),
             err: String::new(),
+            sure: None,
         }
+    }
+
+    /// Files of an earlier delivery would be replaced and the person has not agreed yet.
+    pub fn asks_before_replacing(&self) -> bool {
+        !self.target.replaces(&self.outputs).is_empty() && !self.agreed()
+    }
+
+    fn agreed(&self) -> bool {
+        self.sure.as_ref() == Some(&(self.target.clone(), self.outputs))
+    }
+
+    /// The first press on the main action with files to replace only asks; it returns `true`
+    /// then. The agreement holds for this folder and these files only.
+    pub fn hold_for_agreement(&mut self) -> bool {
+        if !self.asks_before_replacing() {
+            return false;
+        }
+        self.sure = Some((self.target.clone(), self.outputs));
+        true
     }
 
     /// Why the main action is off; `None` when it can run.
@@ -238,6 +260,9 @@ fn act(app: &mut EditorApp, ru: bool, st: &mut Deliver, a: Act) {
         }
         Act::Go => {
             let Some(r) = &mut st.review else { return };
+            if r.hold_for_agreement() {
+                return;
+            }
             match start(app, r, ru) {
                 Ok(run) => {
                     st.run = Some(run);
@@ -339,7 +364,11 @@ fn review_body(ui: &mut egui::Ui, ru: bool, r: &mut Review, acts: &mut Vec<Act>)
             .filter_map(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
             .collect();
         let line = crate::tr_lang(ru, "deliver.replaces", &[("names", &names.join(", "))]);
-        muted(ui, &th, &line);
+        if r.agreed() {
+            ui.label(RichText::new(line).color(th.sem().text_primary));
+        } else {
+            muted(ui, &th, &line);
+        }
     }
     if r.drawings {
         muted(ui, &th, &t("deliver.undo_note"));
@@ -381,7 +410,9 @@ fn review_footer(
             acts.push(Act::Ask);
         }
     } else {
-        let label = t(if r.drawings {
+        let label = t(if r.agreed() && !r.target.replaces(&r.outputs).is_empty() {
+            "deliver.replace_go"
+        } else if r.drawings {
             "deliver.go"
         } else {
             "deliver.go_files"

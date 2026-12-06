@@ -237,7 +237,11 @@ impl Book {
     fn open(target: PathBuf) -> Result<Book, String> {
         let tmp = temp_beside(&target);
         let f = File::create(&tmp).map_err(|e| e.to_string())?;
-        let pdf = PdfBook::new(BufWriter::new(f)).map_err(|e| e.to_string());
+        let title = target.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let pdf = PdfBook::new(BufWriter::new(f)).map_err(|e| e.to_string()).map(|mut b| {
+            b.set_info(&title, ddc_io::pdf::PRODUCER);
+            b
+        });
         match pdf {
             Ok(pdf) => Ok(Book { tmp, target, pdf }),
             Err(e) => {

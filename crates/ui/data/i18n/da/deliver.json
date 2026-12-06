@@ -19,6 +19,7 @@
  "deliver.replaces": "Erstatter filerne fra sidste kørsel: {names}",
  "deliver.undo_note": "Tegningssættet er ét fortrydelsestrin. Filer på disken forbliver som skrevet.",
  "deliver.go": "Lav tegninger og filer",
+ "deliver.replace_go": "Erstat filer og lav tegninger",
  "deliver.go_files": "Skriv filer",
  "deliver.why.nothing": "Slå tegningssættet til, eller mindst én fil",
  "deliver.why.no_sheets": "PDF og DXF udskriver ark: slå tegningssættet til",

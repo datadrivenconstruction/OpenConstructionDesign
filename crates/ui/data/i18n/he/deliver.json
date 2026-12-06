@@ -19,6 +19,7 @@
  "deliver.replaces": "מחליף את הקבצים של ההרצה האחרונה: {names}",
  "deliver.undo_note": "סט השרטוטים הוא צעד ביטול אחד. קבצים על הדיסק נשארים כפי שנכתבו.",
  "deliver.go": "צור שרטוטים וקבצים",
+ "deliver.replace_go": "החלפת הקבצים ויצירת השרטוטים",
  "deliver.go_files": "כתוב קבצים",
  "deliver.why.nothing": "הפעל את סט השרטוטים או לפחות קובץ אחד",
  "deliver.why.no_sheets": "גיליונות PDF ו-DXF להדפסה: הפעל את סט השרטוטים",
