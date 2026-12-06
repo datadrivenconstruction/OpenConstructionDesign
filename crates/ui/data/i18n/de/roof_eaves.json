@@ -1,0 +1,5 @@
+{
+ "click.f.eaves": "Überstand je Kante",
+ "click.tip.eave": "Waagerechter Überstand dieser Kante über die Wandlinie. Leer übernimmt den Dachüberstand ({roof}).",
+ "click.err.eave": "Ein Überstand liegt zwischen 0 und {max}; leer lassen für den Dachüberstand"
+}

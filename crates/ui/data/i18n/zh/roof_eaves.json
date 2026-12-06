@@ -1,0 +1,5 @@
+{
+ "click.f.eaves": "各边挑檐",
+ "click.tip.eave": "此边超出墙线的水平挑檐。留空则采用屋顶挑檐（{roof}）。",
+ "click.err.eave": "挑檐为 0 到 {max}；留空则采用屋顶挑檐"
+}
