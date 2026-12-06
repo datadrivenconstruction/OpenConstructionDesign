@@ -1,0 +1,6 @@
+{
+ "ux_ai_e2e_c.badge.apply": "Terapkan",
+ "ux_ai_e2e_c.badge.apply_tip": "Menulis draf ke model sebagai satu langkah urungkan. Jika kartu draf tersembunyi, kartu itu dibuka lebih dulu.",
+ "ux_ai_e2e_c.badge.reject": "Tolak",
+ "ux_ai_e2e_c.badge.reject_tip": "Membuang draf. Model tetap seperti semula. Urungkan melakukan hal yang sama selama draf ditampilkan."
+}

@@ -120,7 +120,7 @@
  "cmd.mgr.grid.desc": "Loob telgjoone või terve telgede paigutuse. Klõpsa kaks punkti, katkestamiseks Esc.",
  "cmd.mgr.coords.desc": "Avab projekti koordinaadid ja georeferentsi: lähtepunkt, pööre ja asukoht krundil.",
  "cmd.mgr.library.desc": "Avab perekondade raamatukogu. Vali perekond, et see projekti laadida.",
- "cmd.mgr.load.desc": "Laadib projekti failist perekonna. Vali perekonnafail.",
+ "cmd.mgr.load.desc": "Avab perekonnafaili (.fam, .ddcf), kontrollib seda ja lisab selle Minu teeki. Projekt muutub alles siis, kui selle paigutate.",
  "cmd.mgr.types.desc": "Avab valitud kategooria tüübid: loo, muuda ja kustuta.",
  "cmd.mgr.params.desc": "Avab perekonna parameetrid: lisa, muuda ja kustuta.",
  "cmd.mgr.purge.desc": "Leiab kasutamata tüübid ja perekonnad ning eemaldab need pärast kinnitust projektist.",

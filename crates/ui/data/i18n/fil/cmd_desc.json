@@ -120,7 +120,7 @@
  "cmd.mgr.grid.desc": "Gumagawa ng grid line o buong grid layout. I-click ang dalawang punto, Esc para kanselahin.",
  "cmd.mgr.coords.desc": "Binubuksan ang project coordinates at georeference: origin, rotation at posisyon sa site.",
  "cmd.mgr.library.desc": "Binubuksan ang family library. Pumili ng family para i-load ito sa proyekto.",
- "cmd.mgr.load.desc": "Nilo-load ang family mula sa file papunta sa proyekto. Pumili ng family file.",
+ "cmd.mgr.load.desc": "Binubuksan ang isang family file (.fam, .ddcf), sinusuri ito at idinadagdag sa Aking library. Nagbabago lang ang proyekto kapag inilagay mo ito.",
  "cmd.mgr.types.desc": "Binubuksan ang mga type ng napiling kategorya: gumawa, mag-edit at magbura.",
  "cmd.mgr.params.desc": "Binubuksan ang family parameters: magdagdag, mag-edit at magbura.",
  "cmd.mgr.purge.desc": "Naghahanap ng hindi nagagamit na type at family at inaalis ang mga ito sa proyekto pagkatapos ng kumpirmasyon.",
