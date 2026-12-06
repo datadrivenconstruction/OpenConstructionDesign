@@ -1,7 +1,7 @@
 name: ux-cmd-shots
 on:
   push:
-    branches: [pick/ux-ribbon-shots]
+    branches: [pick/ux-ribbon-shots-2]
 permissions:
   contents: read
 env:
@@ -41,8 +41,7 @@ jobs:
           scene idle-1366 1366x800 'frames 4'
           scene idle-1920 1920x1000 'frames 4'
           # S1/S2: a folded group menu with the pointer resting on its button (no tooltip over rows)
-          scene menu-1280 1280x800 'tap 154,105
-frames 40'
+          scene menu-1280 1280x800 'tap 154,105\nframes 40'
           find shots -name '*.png' | sort
       - uses: actions/upload-artifact@v4
         if: always()
