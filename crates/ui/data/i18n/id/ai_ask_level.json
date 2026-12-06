@@ -1,0 +1,11 @@
+{
+ "ai.ask.just_do": "Langsung kerjakan",
+ "ai.ask.balanced": "Seimbang",
+ "ai.ask.ask_more": "Lebih banyak tanya",
+ "ai.ask.just_do_tip": "Tanpa pertanyaan: asisten memilih nilai bawaan yang masuk akal, mencantumkan setiap asumsi dalam ringkasan langkah, dan langsung menerapkan rencana sebagai satu langkah urungkan. Perubahan yang sangat besar tetap menunggu Anda.",
+ "ai.ask.balanced_tip": "Hanya bertanya bila nilai wajib tidak ada dan tidak punya bawaan yang aman. Rencana yang menghapus atau banyak mengubah menunggu Anda menekan Terapkan.",
+ "ai.ask.ask_more_tip": "Menanyakan semua hal yang belum jelas sebelum membangun, selalu menampilkan rencana, dan tidak menerapkan apa pun sampai Anda konfirmasi.",
+ "ai.ask.project_off": "Simpan level ini hanya untuk proyek ini",
+ "ai.ask.project_on": "Proyek ini punya level sendiri. Klik untuk kembali mengikuti bawaan Anda.",
+ "ai.ask.deciding": "Langsung kerjakan: tanpa pertanyaan, asisten memutuskan dengan nilai bawaan yang masuk akal."
+}

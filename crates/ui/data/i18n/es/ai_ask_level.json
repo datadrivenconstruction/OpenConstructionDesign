@@ -1,0 +1,11 @@
+{
+ "ai.ask.just_do": "Hazlo ya",
+ "ai.ask.balanced": "Equilibrado",
+ "ai.ask.ask_more": "Pregunta más",
+ "ai.ask.just_do_tip": "Sin preguntas: el asistente elige valores predeterminados sensatos, enumera cada suposición en el resumen del paso y aplica el plan de inmediato, como un solo paso de deshacer. Los cambios muy grandes siguen esperándole.",
+ "ai.ask.balanced_tip": "Pregunta solo cuando falta un valor obligatorio sin un valor predeterminado seguro. Los planes que eliminan o cambian mucho esperan a que usted pulse Aplicar.",
+ "ai.ask.ask_more_tip": "Pregunta por todo lo que no esté claro antes de construir, siempre muestra el plan y no aplica nada hasta que usted confirme.",
+ "ai.ask.project_off": "Mantener este nivel solo para este proyecto",
+ "ai.ask.project_on": "Este proyecto tiene su propio nivel. Haga clic para volver a su valor predeterminado.",
+ "ai.ask.deciding": "Hazlo ya: sin preguntas, el asistente decide con valores predeterminados sensatos."
+}
