@@ -534,8 +534,7 @@ impl RuleFindings {
             .into_iter()
             .map(|f| {
                 let args = f.args.iter().map(|a| super::fmt::text(&a.1)).collect();
-                let mut i = issue(IssueLevel::Warn, None, f.elements.first().cloned(), f.msg_key, args);
-                i.names = f.args.iter().map(|a| a.0).collect();
+                let i = issue(IssueLevel::Warn, None, f.elements.first().cloned(), f.msg_key, args);
                 i
             })
             .collect();

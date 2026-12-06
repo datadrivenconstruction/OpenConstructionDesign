@@ -45,7 +45,8 @@ pub fn task_lines(list: &[Finding], cat: &Catalog) -> Vec<String> {
         .take(MAX_LISTED)
         .map(|f| {
             let els: Vec<String> = f.elements.iter().map(|e| format!("{}#{}", e.0, e.1)).collect();
-            let text = super::ui::logic::finding_text(cat, f);
+            let args: Vec<String> = f.args.iter().map(|(_, v)| v.clone()).collect();
+            let text = super::ui::logic::fill(&cat.t(f.msg_key), &args);
             format!("- [{}] {} ({})", f.rule, text, els.join(", "))
         })
         .collect()
@@ -68,7 +69,7 @@ pub fn issue_lines(list: &[PlanIssue], cat: &Catalog) -> Vec<String> {
     sorted
         .into_iter()
         .map(|i| {
-            let text = super::ui::logic::issue_text(cat, i);
+            let text = super::ui::logic::fill(&cat.t(i.text_key), &i.args);
             let tag = if i.level == IssueLevel::Block { "check, blocks Apply" } else { "check" };
             match &i.el {
                 Some((t, id)) => format!("- [{tag}] {text} ({t}#{id})"),

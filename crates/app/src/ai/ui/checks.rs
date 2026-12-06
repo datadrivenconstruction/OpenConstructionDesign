@@ -194,7 +194,8 @@ pub(super) fn fmt_value(cat: &Catalog, v: f64, unit: &str, u: Units) -> String {
 }
 
 fn message(cat: &Catalog, f: &Finding, u: Units) -> String {
-    let text = super::logic::finding_text(cat, f);
+    let args: Vec<(&str, &str)> = f.args.iter().map(|(k, v)| (*k, v.as_str())).collect();
+    let text = cat.tf(f.msg_key, &args);
     let Some(ms) = f.measure else { return text };
     let (value, limit) = (
         fmt_value(cat, ms.value, ms.unit, u),
