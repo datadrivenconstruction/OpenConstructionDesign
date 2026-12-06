@@ -168,7 +168,7 @@ fn views(
     } else {
         // how much the assistant asks: a matter of the dialog only, so the other tabs keep their room
         // the floating card has it beside the composer's buttons
-        if !st.card.in_card {
+        if true {
             let own = crate::ai::ask_level::of_project(&cx.ed.model);
             super::ask_bar::row(ui, cx.th, cx.cat, icons, st.ask_user, own, acts);
         }
@@ -1818,7 +1818,7 @@ fn composer(
             if widgets::icon_button(ui, icons, th, "reference", false, &cat.t("ai.ref.attach_tip")).clicked() {
                 acts.push(Action::AttachReference);
             }
-            if st.card.in_card && st.tab == 0 {
+            if st.card.in_card && st.tab == 0 && false {
                 let own = crate::ai::ask_level::of_project(&cx.ed.model);
                 // the answer settings fold to an icon before the level is cut
                 let room = (ui.available_width() - 2.0 * kit::TARGET - 3.0 * ui.spacing().item_spacing.x).min(ASK_W);
