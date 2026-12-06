@@ -1406,14 +1406,13 @@
         "additionalProperties": false,
         "properties": {
           "group_by": {
-            "description": "Default cat. cost: the offline estimate, layer quantities times material rates",
+            "description": "Default cat",
             "enum": [
               "material",
               "level",
               "type",
               "cat",
-              "category",
-              "cost"
+              "category"
             ],
             "type": "string"
           },
@@ -1537,10 +1536,10 @@
           }
         ]
       },
-      "summary": "Area and volume totals of a target, grouped; group_by cost is the cost estimate, naming materials without a rate.",
+      "summary": "Area and volume totals of a target, grouped.",
       "surface": "all",
       "text": "api.cmd.quantities",
-      "version": 3
+      "version": 2
     },
     {
       "destructive": false,

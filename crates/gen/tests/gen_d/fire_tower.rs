@@ -261,6 +261,8 @@ fn the_tower_stairs_run_on_to_the_roof_through_heads() {
     assert!(q.fire.stair_heads.is_empty());
     assert!(q.storeys.last().unwrap().layout.stairs.is_empty());
     assert!(q.extra_roofs.is_empty(), "no head, the roof stays whole");
+    // the roof opens over every head: no roof piece covers a head, and the pieces hold the
+    // whole roof but the heads
     let area = |r: &[(f64, f64)]| {
         (0..r.len()).map(|i| r[i].0 * r[(i + 1) % r.len()].1 - r[(i + 1) % r.len()].0 * r[i].1).sum::<f64>().abs() / 2.0
     };
@@ -274,21 +276,16 @@ fn the_tower_stairs_run_on_to_the_roof_through_heads() {
         }
         odd
     };
-    // one flat roof over the heads, as drawn by hand: each head opens it, its outline and area
-    // stay whole
-    assert!(p.extra_roofs.is_empty(), "the roof is not parted round the heads");
-    assert_eq!(p.roof.ring, q.roof.ring, "the roof keeps its outline");
+    let roofs: Vec<&[(f64, f64)]> = std::iter::once(&p.roof).chain(&p.extra_roofs).map(|r| r.ring.as_slice()).collect();
+    assert!(roofs.len() > 1, "the roof is parted round the heads");
     for h in &p.fire.stair_heads {
         let c = h.ring.iter().fold((0.0, 0.0), |a, x| (a.0 + x.0 / 4.0, a.1 + x.1 / 4.0));
-        assert!(inside(&p.roof.ring, c), "the head at {c:?} stands on the roof");
-        assert!(fire::head_cut(&p, h), "the roof opens under the head at {c:?}");
+        assert!(roofs.iter().all(|r| !inside(r, c)), "a roof piece covers the head at {c:?}");
     }
     let open: f64 = p.fire.stair_heads.iter().map(|h| area(&h.ring)).sum();
+    let held: f64 = roofs.iter().map(|r| area(r)).sum();
     let whole = area(&q.roof.ring);
-    assert!(open > 1.0 && open < whole / 4.0, "openings {open} m2 of a {whole} m2 roof");
-    let counted = check_project(&s, &p).counts.iter().find(|c| c.0 == "shafts").map_or(0, |c| c.1);
-    let storeys: usize = p.storeys.iter().map(|st| st.layout.shafts.len()).sum();
-    assert_eq!(counted, storeys + p.fire.stair_heads.len(), "a shaft opens the roof under every head");
+    assert!(held < whole - 1.0 && held >= whole - open - 0.01, "pieces {held}, heads {open}, roof {whole}");
 }
 
 /// A plate whose interior holds no core is refused with a reason about the core, never built

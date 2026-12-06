@@ -1547,39 +1547,22 @@ fn cap_rise(p: &GProject, ring: &[P]) -> f64 {
         .map_or(0.0, |r| samples(ring).into_iter().map(|q| rise_at(r, q)).fold(0.0, f64::max))
 }
 
-/// The roof that holds the middle of head `h`, as its index (0 the main roof, then the others).
-fn roof_under(p: &GProject, ring: &[P]) -> Option<usize> {
-    let n = ring.len().max(1) as f64;
-    let c = ring.iter().fold((0.0, 0.0), |a, q| (a.0 + q.0 / n, a.1 + q.1 / n));
-    std::iter::once(&p.roof).chain(&p.extra_roofs).position(|r| crate::check::inside(&r.ring, c))
-}
-
-/// A flat roof stays one element over a stair head: the head's opening is cut by a shaft that
-/// reaches through the roof alone, so the roof keeps its whole outline and is edited at once.
-pub fn head_cut(p: &GProject, h: &GStairHead) -> bool {
-    roof_under(p, &h.ring).is_some_and(|i| {
-        let r = if i == 0 { &p.roof } else { &p.extra_roofs[i - 1] };
-        !super::assembly::pitched(r.slope) && r.vault.is_none()
-    })
-}
-
-/// The roof opens over every stair head. A flat roof keeps its outline: [`head_cut`] opens it.
-/// A pitched or vaulted roof is parted into the pieces round the head (outside one edge of the
-/// head, inside the edges before it), its old edges keeping their slopes and the cuts left
-/// vertical, so the head goes through it on a cap above its highest point. The first piece keeps
-/// the roof's place, the others follow the wings' roofs. A pitched roof whose pieces would not
-/// keep its surface (an edge that held it up is gone from a piece) is not opened: the head is
-/// refused and reported.
+/// The roof opens over every stair head: the model's roof holds no holes, so the roof the head
+/// stands on is parted into the pieces round it (outside one edge of the head, inside the edges
+/// before it). The first piece keeps the roof's place, the others follow the wings' roofs. A flat
+/// roof parts plainly. A pitched or vaulted roof parts with its old edges keeping their slopes and
+/// the cuts left vertical, so the head goes through it on a cap above its highest point; a
+/// pitched roof whose pieces would not keep its surface (an edge that held it up is gone from a
+/// piece) is not opened: the head is refused and reported.
 pub(super) fn open_roof(p: &mut GProject) {
     use ddc_geom::{poly, v2};
     for h in p.fire.stair_heads.clone() {
         let c = h.ring.iter().fold((0.0, 0.0), |a, q| (a.0 + q.0 / h.ring.len() as f64, a.1 + q.1 / h.ring.len() as f64));
-        let Some(i) = roof_under(p, &h.ring) else { continue };
-        if head_cut(p, &h) {
-            continue;
-        }
+        let roofs = std::iter::once(&p.roof).chain(&p.extra_roofs);
+        let Some(i) = roofs.clone().position(|r| crate::check::inside(&r.ring, c)) else { continue };
         let r = if i == 0 { p.roof.clone() } else { p.extra_roofs[i - 1].clone() };
-        let parts: Vec<PRoof> = if r.vault.is_none() {
+        let shaped = super::assembly::pitched(r.slope) || r.vault.is_some();
+        let parts: Vec<PRoof> = if shaped && r.vault.is_none() {
             match plane_pieces(&r, &h.ring) {
                 Some(v) => v,
                 None => {
@@ -1612,7 +1595,7 @@ pub(super) fn open_roof(p: &mut GProject) {
                     pieces.push(piece.iter().map(|q| (q.x, q.y)).collect::<Vec<_>>());
                 }
             }
-            pieces.into_iter().map(|ring| cut_piece(&r, ring)).collect()
+            pieces.into_iter().map(|ring| if shaped { cut_piece(&r, ring) } else { PRoof { ring, edges: vec![], eave: None, ..r.clone() } }).collect()
         };
         let mut parts = parts.into_iter();
         let Some(first) = parts.next() else { continue };

@@ -49,7 +49,6 @@ pub fn rows(ed: &Editor) -> Rc<Vec<Row>> {
     let mut out: Vec<Row> = query::rows(ed).iter().cloned().collect();
     extend(&ed.model, &mut out);
     merge_params(&ed.model, &mut out);
-    exterior(&ed.model, &mut out);
     let r = Rc::new(out);
     CACHE.with(|c| *c.borrow_mut() = Some((key, r.clone())));
     r
@@ -289,14 +288,10 @@ fn extend(m: &Model, out: &mut Vec<Row>) {
     ));
     out.extend(sql_rows(
         m,
-        "SELECT e.id, e.level, e.material, q.volume, e.x, e.y, e.angle FROM stair e
+        "SELECT e.id, e.level, e.material, q.volume FROM stair e
          LEFT JOIN stair_qty q ON q.stair=e.id ORDER BY e.id",
         |r| {
-            let mut n = nums([("volume", r.get(3)?), ("area", None)]);
-            // where it stands: the middle of the first riser, m, and the run direction, degrees
-            n.push(("x", r.get(4)?));
-            n.push(("y", r.get(5)?));
-            n.push(("angle", r.get::<_, f64>(6)?.to_degrees()));
+            let n = nums([("volume", r.get(3)?), ("area", None)]);
             Ok(row(
                 Sel::Ext(EXT_STAIR, r.get(0)?),
                 "stair",
@@ -335,15 +330,17 @@ fn extend(m: &Model, out: &mut Vec<Row>) {
     }
     out.extend(sql_rows(
         m,
-        "SELECT e.id, e.level, f.name || ': ' || t.name, f.category FROM comp e
+        "SELECT e.id, e.level, f.name || ': ' || t.name FROM comp e
          JOIN comp_type t ON t.id=e.ctype JOIN comp_family f ON f.id=t.family ORDER BY e.id",
         |r| {
-            let mut x = row(Sel::Comp(r.get(0)?), "comp", r.get(1)?, r.get(2)?, String::new(), vec![]);
-            // a lift landing door is a door of its family, not an opening: a filter tells them apart
-            if let Some(c) = r.get::<_, Option<String>>(3)?.filter(|c| !c.is_empty()) {
-                x.props.push((FAMILY_CATEGORY.to_string(), c));
-            }
-            Ok(x)
+            Ok(row(
+                Sel::Comp(r.get(0)?),
+                "comp",
+                r.get(1)?,
+                r.get(2)?,
+                String::new(),
+                vec![],
+            ))
         },
     ));
     // scripts and the assistant build mostly solids: a read that skips them sees an empty model
@@ -472,35 +469,6 @@ const TYPE_COLS: [(&str, &str, &str); 7] = [
     ("beam", "mtype", "member_type"),
     ("comp", "ctype", "comp_type"),
 ];
-
-/// Property of a component row: the category its family declares (`door` for a lift landing door).
-pub const FAMILY_CATEGORY: &str = "family_category";
-
-/// Properties of a wall and of a door or window in it: `is_external` as the IFC export writes it
-/// (an explicit `Pset_WallCommon.IsExternal`, else a face of the wall outside every closed wall
-/// region of its level) and `interior`, its opposite, so "every interior door" is one filter.
-pub const IS_EXTERNAL: &str = "is_external";
-pub const INTERIOR: &str = "interior";
-
-fn exterior(m: &Model, out: &mut [Row]) {
-    let Ok(flags) = ddc_io::ifc::wall_flags(m) else { return };
-    let hosts: HashMap<i64, i64> =
-        sql_rows(m, "SELECT id, wall FROM opening", |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))
-            .into_iter()
-            .collect();
-    for r in out.iter_mut() {
-        let ext = match r.sel {
-            Sel::Wall(id) => flags.get(&id),
-            Sel::Opening(id) => hosts.get(&id).and_then(|w| flags.get(w)),
-            _ => None,
-        };
-        if let Some(&e) = ext {
-            r.props.retain(|p| p.0 != IS_EXTERNAL && p.0 != INTERIOR);
-            r.props.push((IS_EXTERNAL.to_string(), e.to_string()));
-            r.props.push((INTERIOR.to_string(), (!e).to_string()));
-        }
-    }
-}
 
 /// A filter reads a project parameter by its lowercase name, like an imported property.
 fn merge_params(m: &Model, out: &mut [Row]) {

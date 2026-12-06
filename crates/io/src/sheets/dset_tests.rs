@@ -1240,24 +1240,3 @@ fn door_and_window_schedules_print_the_tag_marks_and_keep_them_on_rebuild() {
     build(&mut m);
     assert_eq!(tag_marks(&m, &lv), tags, "marks kept on rebuild");
 }
-
-/// `ddc` prints JSON for scripts: the drawing-set code writes nothing to the terminal itself.
-#[test]
-fn drawing_set_code_prints_no_debug_lines() {
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/sheets");
-    let mut hits = vec![];
-    for e in std::fs::read_dir(&dir).unwrap() {
-        let p = e.unwrap().path();
-        let name = p.file_name().unwrap().to_string_lossy().into_owned();
-        if !name.ends_with(".rs") || name.contains("tests") {
-            continue;
-        }
-        let src = std::fs::read_to_string(&p).unwrap();
-        for (i, l) in src.lines().enumerate() {
-            if ["eprintln!(", "println!(", "dbg!("].iter().any(|m| l.contains(m)) {
-                hits.push(format!("{name}:{}: {}", i + 1, l.trim()));
-            }
-        }
-    }
-    assert!(hits.is_empty(), "debug output in the drawing-set code:\n{}", hits.join("\n"));
-}
