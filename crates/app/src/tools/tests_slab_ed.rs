@@ -125,6 +125,7 @@ fn slab_editor_keys_are_translated_everywhere() {
         "hint.ceiling.pick",
         "sketch_hints.sk_finish",
         "sketch_hints.sk_cancel",
+        "tool.hint.loop_offer",
     ];
     let en = ddc_ui::i18n::Catalog::new(Lang::En);
     for &l in Lang::listed() {
@@ -136,5 +137,75 @@ fn slab_editor_keys_are_translated_everywhere() {
                 assert_ne!(t, en.t(k), "{l:?} {k}: English copy");
             }
         }
+    }
+}
+
+/// In a narrow right-to-left tool row Finish and Cancel wrap as one pair: one button fits after
+/// the other options, two do not, and both land on the next line together.
+#[test]
+fn finish_and_cancel_wrap_together_in_a_narrow_right_to_left_row() {
+    let mut e = Editor::new_in_memory().unwrap();
+    arm(&mut e, Kind::Floor, Lang::Ar);
+    let a = e.model_tool().unwrap();
+    let ctx = egui::Context::default();
+    let mut out = None;
+    for _ in 0..2 {
+        let _ = ctx.run(egui::RawInput::default(), |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                let layout = egui::Layout::right_to_left(egui::Align::Min).with_main_wrap(true);
+                // the widest button alone, measured in its own row
+                let w1 = {
+                    let r = super::ui::finish_cancel_row(ui, a).2;
+                    r[0].width().max(r[1].width())
+                };
+                let row = ui.allocate_ui_with_layout(egui::vec2(400.0, 200.0), layout, |ui| {
+                    // the other options leave room for one button only
+                    ui.add_sized([400.0 - w1 - 2.0 * ui.spacing().item_spacing.x - 4.0, 20.0], egui::Label::new("options"));
+                    super::ui::finish_cancel_row(ui, a).2
+                });
+                out = Some((row.inner, row.response.rect));
+            });
+        });
+    }
+    let (r, area) = out.unwrap();
+    assert!((r[0].center().y - r[1].center().y).abs() < 0.5, "Finish {:?} and Cancel {:?} on one line", r[0], r[1]);
+    assert!(r.iter().all(|b| area.contains_rect(*b)), "both inside the row: {r:?} in {area:?}");
+}
+
+/// The roof tool's base offset starts at the top of the walls, not at the default wall height.
+#[test]
+fn the_roof_base_starts_at_the_top_of_the_walls() {
+    let mut e = Editor::new_in_memory().unwrap();
+    e.height = 2.6;
+    room(&mut e);
+    e.height = 3.5;
+    arm(&mut e, Kind::Roof, Lang::En);
+    assert!((e.model_tool().unwrap().opts.base_off - 2.6).abs() < 1e-9, "{}", e.model_tool().unwrap().opts.base_off);
+    // no walls: the default wall height
+    let mut e = Editor::new_in_memory().unwrap();
+    e.height = 3.5;
+    arm(&mut e, Kind::Roof, Lang::En);
+    assert!((e.model_tool().unwrap().opts.base_off - 3.5).abs() < 1e-9);
+}
+
+/// Outline by clicks over a closed wall loop: the hint offers the loop mode by name; elsewhere
+/// and once the outline has started it does not.
+#[test]
+fn over_a_closed_wall_loop_the_hint_offers_the_loop_mode() {
+    for kind in [Kind::Floor, Kind::Roof] {
+        let mut e = Editor::new_in_memory().unwrap();
+        room(&mut e);
+        arm(&mut e, kind, Lang::En);
+        let a = e.model_tool_mut().unwrap();
+        a.opts.pick = false;
+        a.opts.walls = false;
+        e.handle(Event::Move(v2(3.0, 2.0)));
+        let h = e.model_tool().unwrap().hint();
+        assert!(h.contains("Inside a wall loop"), "{kind:?}: {h}");
+        e.handle(Event::Move(v2(20.0, 20.0)));
+        assert!(!e.model_tool().unwrap().hint().contains("Inside a wall loop"), "{kind:?}: away from the loop");
+        click(&mut e, 3.0, 2.0);
+        e.handle(Event::Move(v2(3.5, 2.0)));
+        assert!(!e.model_tool().unwrap().hint().contains("Inside a wall loop"), "{kind:?}: outline started");
     }
 }
