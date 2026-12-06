@@ -1,0 +1,22 @@
+{
+ "cmd.data.export_dwg": "Exportar DWG…",
+ "cmd.data.export_dwg.desc": "Salva as folhas de desenho do projeto em um único arquivo DWG (versão 2000), um layout por folha.",
+ "fmenu.export.dwg": "Folhas de desenho DWG (.dwg)",
+ "dwg.title": "Exportar para DWG",
+ "dwg.stage.compose": "Preparando as folhas",
+ "dwg.stage.write": "Gravando o arquivo DWG",
+ "dwg.progress": "Folha {n} de {of}: {sheet}",
+ "dwg.done": "DWG salvo: {path} (folhas: {n})",
+ "dwg.done_notes": "DWG salvo: {path} (folhas: {n}, avisos: {w}). Primeiro aviso: {first}",
+ "dwg.beside": "Esse arquivo estava em uso, então o novo tem outro nome.",
+ "dwg.failed": "Falha na exportação para DWG: {error}",
+ "dwg.cancelled": "Exportação para DWG cancelada, nenhum arquivo foi gravado",
+ "dwg.sheet_gone": "A folha {number} não está mais no projeto",
+ "sheets.print.dwg": "Exportar folhas para DWG…",
+ "sheets.print.dwg.tip": "Salvar as folhas escolhidas em um único arquivo DWG, um layout por folha",
+ "sheets.print.dwg.none": "Escolha pelo menos uma folha para exportar",
+ "api.cmd.export_dwg": "Oferecer as folhas para salvar como DWG",
+ "ai.tool.export_dwg": "Preparando uma exportação para DWG",
+ "ai.export_dwg.offer": "O assistente de IA propõe exportar folhas para DWG: {n}",
+ "ai.export_dwg.save": "Exportar para DWG"
+}

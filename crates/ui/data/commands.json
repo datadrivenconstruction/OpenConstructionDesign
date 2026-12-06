@@ -2235,6 +2235,18 @@
   "priority": 3
  },
  {
+  "id": "data.export_dwg",
+  "dialog": true,
+  "icon": "dxf-out",
+  "mnemonic": "XW",
+  "shortcuts": [],
+  "tab": "data",
+  "surfaces": [],
+  "stage": "M5",
+  "group": "exchange",
+  "priority": 3
+ },
+ {
   "id": "data.export_3mf",
   "dialog": true,
   "icon": "3mf-out",

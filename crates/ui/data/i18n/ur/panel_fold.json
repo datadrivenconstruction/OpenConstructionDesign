@@ -1,0 +1,8 @@
+{
+ "panel_fold.collapse": "{name} سمیٹیں",
+ "panel_fold.expand": "{name} پھیلائیں",
+ "panel_fold.name.table": "ڈیٹا جدول",
+ "cmd.ui.panel.fold.ai_chat": "AI معاون سمیٹیں/پھیلائیں",
+ "cmd.ui.panel.fold.table": "ڈیٹا جدول سمیٹیں/پھیلائیں",
+ "cmd.ui.panel.fold.help": "کمانڈز اور کی سمیٹیں/پھیلائیں"
+}

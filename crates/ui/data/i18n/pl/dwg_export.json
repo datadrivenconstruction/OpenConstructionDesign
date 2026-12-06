@@ -1,0 +1,22 @@
+{
+ "cmd.data.export_dwg": "Eksportuj DWG…",
+ "cmd.data.export_dwg.desc": "Zapisuje arkusze rysunkowe projektu jako jeden plik DWG (wersja 2000), jeden układ na arkusz.",
+ "fmenu.export.dwg": "Arkusze rysunkowe DWG (.dwg)",
+ "dwg.title": "Eksport do DWG",
+ "dwg.stage.compose": "Składanie arkuszy",
+ "dwg.stage.write": "Zapisywanie pliku DWG",
+ "dwg.progress": "Arkusz {n} z {of}: {sheet}",
+ "dwg.done": "Zapisano DWG: {path} (arkusze: {n})",
+ "dwg.done_notes": "Zapisano DWG: {path} (arkusze: {n}, uwagi: {w}). Pierwsza uwaga: {first}",
+ "dwg.beside": "Ten plik był używany, więc nowy ma inną nazwę.",
+ "dwg.failed": "Eksport do DWG nie powiódł się: {error}",
+ "dwg.cancelled": "Eksport do DWG anulowano, nie zapisano pliku",
+ "dwg.sheet_gone": "Arkusza {number} nie ma już w projekcie",
+ "sheets.print.dwg": "Eksportuj arkusze do DWG…",
+ "sheets.print.dwg.tip": "Zapisz wybrane arkusze jako jeden plik DWG, jeden układ na arkusz",
+ "sheets.print.dwg.none": "Wybierz co najmniej jeden arkusz do eksportu",
+ "api.cmd.export_dwg": "Zaproponuj zapis arkuszy jako DWG",
+ "ai.tool.export_dwg": "Przygotowanie eksportu DWG",
+ "ai.export_dwg.offer": "Asystent AI proponuje eksport arkuszy do DWG: {n}",
+ "ai.export_dwg.save": "Eksportuj do DWG"
+}

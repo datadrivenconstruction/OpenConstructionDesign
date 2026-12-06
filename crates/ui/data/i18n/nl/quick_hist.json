@@ -38,7 +38,7 @@
  "hist.opening_add": "Opening toegevoegd",
  "hist.opening_edit": "Opening gewijzigd",
  "hist.wall_edit": "Wand gewijzigd",
- "hist.import": "Importeren",
+ "hist.import": "Model geïmporteerd",
  "hist.curtain_add": "Gordijngevel toegevoegd",
  "hist.curtain_edit": "Gordijngevel gewijzigd",
  "hist.curtain_delete": "Gordijngevel verwijderd",
@@ -51,8 +51,8 @@
  "hist.level_edit": "Verdieping gewijzigd",
  "hist.level_delete": "Verdieping verwijderd",
  "hist.bulk": "Gezamenlijk bewerken",
- "hist.modify": "Bewerken",
- "hist.edit": "Wijziging",
+ "hist.modify": "Element gewijzigd",
+ "hist.edit": "Model gewijzigd",
  "quick.various": "<varieert>",
  "quick.cat.opening": "Openingen",
  "quick.cat.ramp": "Hellingbanen",
@@ -144,5 +144,10 @@
  "quick.tips.prev": "Terug",
  "quick.tips.next": "Volgende",
  "quick.tips.finish": "Klaar",
- "quick.tips.never": "Niet meer tonen"
+ "quick.tips.never": "Niet meer tonen",
+ "hist.tool_add": "{what} toegevoegd",
+ "hist.mass_step": "Massa: {what}",
+ "hist.slab_edit": "Vloer gewijzigd",
+ "hist.roof_edit": "Dak gewijzigd",
+ "hist.reach": "Assistentmodus gewijzigd"
 }

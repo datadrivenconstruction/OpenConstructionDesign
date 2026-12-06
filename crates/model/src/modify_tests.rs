@@ -1382,3 +1382,47 @@ fn a_slab_split_through_an_opening_or_beside_the_slab_is_refused() {
     assert!(f.m.split_slab(s, (5.0, 1.0), (5.0, 1.0)).is_err(), "one point");
     assert_eq!(db_hash(&f.m), h0);
 }
+
+#[test]
+fn the_move_preview_is_what_the_move_writes_and_writes_nothing() {
+    let mut f = fx();
+    let pts = [(0.0, 0.0), (12.0, 0.0), (12.0, 8.0), (0.0, 8.0)];
+    let w: Vec<i64> = (0..4).map(|k| f.wall(pts[k], pts[(k + 1) % 4])).collect();
+    let stem = f.wall((6.0, 8.0), (6.0, 5.0));
+    for (ts, v) in [(vec![Target::Wall(w[2])], (0.0, -2.0)), (vec![Target::Wall(w[0]), Target::Wall(w[1])], (1.0, -1.0))] {
+        let h = db_hash(&f.m);
+        let pre = f.m.move_preview(&ts, v).unwrap();
+        assert_eq!(db_hash(&f.m), h, "the preview writes nothing");
+        f.m.move_elements(&ts, v).unwrap();
+        let touched: Vec<i64> = pre.iter().map(|x| x.0).collect();
+        for &id in w.iter().chain([&stem]) {
+            let now = f.axis(id);
+            match pre.iter().find(|x| x.0 == id) {
+                Some(&(_, a, b)) => {
+                    closep(now.0, a);
+                    closep(now.1, b);
+                }
+                None => assert!(!touched.contains(&id)),
+            }
+        }
+        f.m.undo().unwrap();
+    }
+    // the top wall moved 2 m down: both side walls and the stem follow, the bottom one stays
+    let pre = f.m.move_preview(&[Target::Wall(w[2])], (0.0, -2.0)).unwrap();
+    let ids: std::collections::BTreeSet<i64> = pre.iter().map(|x| x.0).collect();
+    assert_eq!(ids, [w[1], w[2], w[3], stem].into_iter().collect());
+    let side = pre.iter().find(|x| x.0 == w[1]).unwrap();
+    closep(side.2, (12.0, 6.0));
+    let st = pre.iter().find(|x| x.0 == stem).unwrap();
+    closep(st.1, (6.0, 6.0));
+}
+
+#[test]
+fn the_move_preview_refuses_what_the_move_refuses() {
+    let mut f = fx();
+    let s = f.wall((0.0, 0.0), (8.0, 0.0));
+    let _e = f.wall((8.0, 0.0), (8.0, 2.0));
+    let p = f.m.move_preview(&[Target::Wall(s)], (0.0, 2.0)).unwrap_err().to_string();
+    let m = f.m.move_elements(&[Target::Wall(s)], (0.0, 2.0)).unwrap_err().to_string();
+    assert_eq!(p, m);
+}

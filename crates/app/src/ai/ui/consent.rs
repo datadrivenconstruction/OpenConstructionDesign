@@ -328,6 +328,38 @@ pub fn export_offer(
     Ok(true)
 }
 
+/// The card of a DWG offer: the command File > Export runs, for the sheets it names (numbers
+/// are matched again here: the project may have changed since the offer). With a relative
+/// `path` the file goes into the project's folder, else the person picks it.
+pub fn dwg_offer(app: &mut EditorApp, numbers: &[String], rel: Option<&str>) -> Result<(), String> {
+    let all = app.ed.model.sheets().map_err(|e| e.to_string())?;
+    let mut ids = None;
+    if !numbers.is_empty() {
+        let mut picked = vec![];
+        for n in numbers {
+            let hit = all.iter().find(|(_, d)| d.number.trim().eq_ignore_ascii_case(n.trim()));
+            let Some((id, _)) = hit else {
+                return Err(app.sh.cat.tf("dwg.sheet_gone", &[("number", n)]));
+            };
+            picked.push(*id);
+        }
+        ids = Some(picked);
+    }
+    let path = match rel {
+        Some(r) => {
+            let f = crate::ai::sched_tool::project_file(app.ed.model.db_path().as_deref(), r)?;
+            if let Some(d) = f.parent() {
+                std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
+            }
+            Some(f)
+        }
+        None => None,
+    };
+    crate::dwg_export::request(ids, path);
+    app.run(crate::dwg_export::CMD);
+    Ok(())
+}
+
 /// The AI's schedule as the view shows it (groups and subtotals included) in an .xlsx the
 /// person names. `Ok(false)`: the file dialog was closed.
 pub fn export_preset(

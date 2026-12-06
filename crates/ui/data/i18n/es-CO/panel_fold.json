@@ -1,0 +1,8 @@
+{
+ "panel_fold.collapse": "Contraer {name}",
+ "panel_fold.expand": "Expandir {name}",
+ "panel_fold.name.table": "Tabla de datos",
+ "cmd.ui.panel.fold.ai_chat": "Contraer/expandir Asistente de IA",
+ "cmd.ui.panel.fold.table": "Contraer/expandir Tabla de datos",
+ "cmd.ui.panel.fold.help": "Contraer/expandir Comandos y teclas"
+}

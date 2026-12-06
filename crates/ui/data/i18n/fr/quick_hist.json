@@ -38,7 +38,7 @@
  "hist.opening_add": "Ouverture ajoutée",
  "hist.opening_edit": "Ouverture modifiée",
  "hist.wall_edit": "Mur modifié",
- "hist.import": "Import",
+ "hist.import": "Modèle importé",
  "hist.curtain_add": "Mur rideau ajouté",
  "hist.curtain_edit": "Mur rideau modifié",
  "hist.curtain_delete": "Mur rideau supprimé",
@@ -51,8 +51,8 @@
  "hist.level_edit": "Niveau modifié",
  "hist.level_delete": "Niveau supprimé",
  "hist.bulk": "Modification groupée",
- "hist.modify": "Modifier",
- "hist.edit": "Modification",
+ "hist.modify": "Élément modifié",
+ "hist.edit": "Modèle modifié",
  "quick.various": "<variable>",
  "quick.cat.opening": "Ouvertures",
  "quick.cat.ramp": "Rampes",
@@ -144,5 +144,10 @@
  "quick.tips.prev": "Retour",
  "quick.tips.next": "Suivant",
  "quick.tips.finish": "Terminé",
- "quick.tips.never": "Ne plus afficher"
+ "quick.tips.never": "Ne plus afficher",
+ "hist.tool_add": "Ajouté : {what}",
+ "hist.mass_step": "Volume : {what}",
+ "hist.slab_edit": "Dalle modifiée",
+ "hist.roof_edit": "Toiture modifiée",
+ "hist.reach": "Mode de l’assistant modifié"
 }

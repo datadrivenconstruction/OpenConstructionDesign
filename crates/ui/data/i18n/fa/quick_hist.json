@@ -38,7 +38,7 @@
  "hist.opening_add": "بازشو افزوده شد",
  "hist.opening_edit": "بازشو تغییر کرد",
  "hist.wall_edit": "دیوار تغییر کرد",
- "hist.import": "واردسازی",
+ "hist.import": "مدل وارد شد",
  "hist.curtain_add": "دیوار پرده‌ای افزوده شد",
  "hist.curtain_edit": "دیوار پرده‌ای تغییر کرد",
  "hist.curtain_delete": "دیوار پرده‌ای حذف شد",
@@ -51,8 +51,8 @@
  "hist.level_edit": "تراز تغییر کرد",
  "hist.level_delete": "تراز حذف شد",
  "hist.bulk": "ویرایش گروهی",
- "hist.modify": "ویرایش",
- "hist.edit": "تغییر",
+ "hist.modify": "عنصر تغییر کرد",
+ "hist.edit": "مدل تغییر کرد",
  "quick.various": "<متغیر>",
  "quick.cat.opening": "بازشوها",
  "quick.cat.ramp": "شیب‌راه‌ها",
@@ -144,5 +144,10 @@
  "quick.tips.prev": "قبلی",
  "quick.tips.next": "بعدی",
  "quick.tips.finish": "انجام شد",
- "quick.tips.never": "دیگر نشان نده"
+ "quick.tips.never": "دیگر نشان نده",
+ "hist.tool_add": "{what} افزوده شد",
+ "hist.mass_step": "جرم: {what}",
+ "hist.slab_edit": "کف تغییر کرد",
+ "hist.roof_edit": "سقف تغییر کرد",
+ "hist.reach": "حالت دستیار تغییر کرد"
 }

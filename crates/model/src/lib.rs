@@ -271,6 +271,8 @@ pub use joints::{AsmDof, JointRow, JointSpec, MatePlan};
 pub use value_src::{SrcKind, ValueSrc};
 mod views3d;
 mod walls;
+mod opening_gaps;
+pub use opening_gaps::{GapRef, OpeningGap};
 mod wall_spline;
 mod work_planes;
 pub use work_planes::{NamedPlane, WORK_PLANES_KEY};
@@ -535,7 +537,7 @@ pub use field_err::FieldErr;
 pub use stage_err::StageErr;
 pub use sheets::{
     increment_number, DsetApplied, DsetPlan, DsetRef, DsetSchedule, DsetSheet, DsetViewport,
-    DSET_FIELD, DSET_LEVELS, DSET_SET, MarkPrefix, Revision, SchedulePlace, ScheduleSplit,
+    DSET_FIELD, DSET_LEVELS, DSET_SET, MarkPrefix, PENS_FIELD, Revision, SchedulePlace, ScheduleSplit,
     SheetDef, SheetErr,
     SheetKind,
     ViewPlacement, ViewRef,

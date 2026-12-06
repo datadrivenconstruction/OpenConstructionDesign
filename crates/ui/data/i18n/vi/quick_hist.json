@@ -38,7 +38,7 @@
  "hist.opening_add": "Đã thêm lỗ mở",
  "hist.opening_edit": "Đã đổi lỗ mở",
  "hist.wall_edit": "Đã đổi tường",
- "hist.import": "Nhập",
+ "hist.import": "Đã nhập mô hình",
  "hist.curtain_add": "Đã thêm tường kính",
  "hist.curtain_edit": "Đã đổi tường kính",
  "hist.curtain_delete": "Đã xóa tường kính",
@@ -51,8 +51,8 @@
  "hist.level_edit": "Đã đổi cao độ",
  "hist.level_delete": "Đã xóa cao độ",
  "hist.bulk": "Chỉnh sửa hàng loạt",
- "hist.modify": "Chỉnh sửa",
- "hist.edit": "Thay đổi",
+ "hist.modify": "Đã đổi phần tử",
+ "hist.edit": "Đã đổi mô hình",
  "quick.various": "<khác nhau>",
  "quick.cat.opening": "Lỗ mở",
  "quick.cat.ramp": "Dốc",
@@ -144,5 +144,10 @@
  "quick.tips.prev": "Quay lại",
  "quick.tips.next": "Tiếp",
  "quick.tips.finish": "Xong",
- "quick.tips.never": "Không hiện lại"
+ "quick.tips.never": "Không hiện lại",
+ "hist.tool_add": "Đã thêm {what}",
+ "hist.mass_step": "Khối: {what}",
+ "hist.slab_edit": "Đã đổi sàn",
+ "hist.roof_edit": "Đã đổi mái",
+ "hist.reach": "Đã đổi chế độ trợ lý"
 }

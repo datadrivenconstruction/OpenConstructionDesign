@@ -304,6 +304,12 @@ pub enum FromWorker {
         group: Option<String>,
         opts: Box<crate::ai::sched_tool::ExportOpts>,
     },
+    /// Sheets offered for one DWG file: their numbers (none: all), how many, the file name.
+    DwgOffer {
+        numbers: Vec<String>,
+        n: usize,
+        path: Option<String>,
+    },
     /// A checked family definition for the family editor; the project is not touched.
     FamilyDraft {
         name: String,
@@ -414,6 +420,12 @@ pub enum UiEvent {
         columns: Vec<String>,
         group: Option<String>,
         opts: Box<crate::ai::sched_tool::ExportOpts>,
+    },
+    /// Sheets offered for one DWG file: their numbers (none: all), how many, the file name.
+    DwgOffer {
+        numbers: Vec<String>,
+        n: usize,
+        path: Option<String>,
     },
     ScheduleMade(Box<crate::ai::sched_tool::Made>),
     FamilyDraft {
@@ -3726,6 +3738,9 @@ impl UiSession {
                 group,
                 opts,
             }),
+            FromWorker::DwgOffer { numbers, n, path } => {
+                self.events.push_back(UiEvent::DwgOffer { numbers, n, path })
+            }
             FromWorker::View(cmd) => self.events.push_back(UiEvent::View(cmd)),
             FromWorker::Found(f) => self.events.push_back(UiEvent::Found(f)),
             FromWorker::ScheduleMade(m) => self.events.push_back(UiEvent::ScheduleMade(m)),

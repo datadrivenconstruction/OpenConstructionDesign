@@ -19,6 +19,7 @@ mod props;
 mod segments;
 mod source;
 mod elem_types;
+mod library_types;
 mod stairs;
 mod surf;
 mod tess;
@@ -1683,6 +1684,7 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
         }
     }
 
+    library_types::wall_types(&rd, &mut pl, &ctx);
     crate::ifc::laps::mark("walls");
     // curtain walls with their aggregated parts
     let mut parts_of: HashMap<u32, Vec<u32>> = HashMap::new();

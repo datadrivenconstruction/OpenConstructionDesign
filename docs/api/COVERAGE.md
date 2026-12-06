@@ -3,17 +3,17 @@
 Generated from `crates/ai/data/ui_coverage.tsv` by `crates/ai/tests/ui_coverage.rs`;
 edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 
-580 commands: 134 with an API tool, 317 UI-only, 129 model edits without an API form yet.
+584 commands: 135 with an API tool, 320 UI-only, 129 model edits without an API form yet.
 
 | Kind | Meaning | Commands |
 |---|---|---|
-| api | an API tool does the same | 134 |
+| api | an API tool does the same | 135 |
 | view | UI-only: changes the view or the display, not the model | 109 |
 | nav | UI-only: moves around the project: views, levels, tabs | 36 |
 | dialog | UI-only: opens a window; its edits are their own commands | 84 |
 | select | UI-only: changes the selection, which the API names by reference instead | 14 |
 | file | UI-only: opens, saves or exchanges files on the person's disk | 25 |
-| session | UI-only: drives the editor session: tool state, undo, chat, panels | 46 |
+| session | UI-only: drives the editor session: tool state, undo, chat, panels | 49 |
 | clipboard | UI-only: the system clipboard, which the API replaces with copy_elements | 3 |
 | gap | edits the model, no API form yet | 129 |
 
@@ -155,6 +155,7 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `data.compare` | dialog |  | alias of data.compare_version |
 | `data.compare_version` | dialog |  | opens version diff view |
 | `data.export_3mf` | file |  | exports 3MF file |
+| `data.export_dwg` | api | `export_dwg` | exports sheets as one DWG file |
 | `data.export_gltf` | file |  | exports glTF file |
 | `data.export_ifc` | api | `export_ifc` | exports IFC copy |
 | `data.export_ifc2x3` | api | `deliver_project:ifc_schema=IFC2X3` | exports IFC2X3 file |
@@ -503,6 +504,9 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `ui.pane.next` | nav |  | focus next pane |
 | `ui.pane.prev` | nav |  | focus previous pane |
 | `ui.panel.browser` | dialog |  | toggle browser panel |
+| `ui.panel.fold.ai_chat` | session |  | collapse or expand the assistant panel |
+| `ui.panel.fold.help` | session |  | collapse or expand the help panel |
+| `ui.panel.fold.table` | session |  | collapse or expand the schedule table |
 | `ui.panel.props` | dialog |  | toggle properties panel |
 | `ui.panels.reset` | session |  | reset panel layout |
 | `ui.ribbon.full` | view |  | switches the ribbon style |

@@ -38,7 +38,7 @@
  "hist.opening_add": "খোলা অংশ যোগ হয়েছে",
  "hist.opening_edit": "খোলা অংশ বদলেছে",
  "hist.wall_edit": "দেয়াল বদলেছে",
- "hist.import": "আমদানি",
+ "hist.import": "মডেল আমদানি করা হয়েছে",
  "hist.curtain_add": "কার্টেন ওয়াল যোগ হয়েছে",
  "hist.curtain_edit": "কার্টেন ওয়াল বদলেছে",
  "hist.curtain_delete": "কার্টেন ওয়াল মোছা হয়েছে",
@@ -51,8 +51,8 @@
  "hist.level_edit": "লেভেল বদলেছে",
  "hist.level_delete": "লেভেল মোছা হয়েছে",
  "hist.bulk": "ব্যাপক সম্পাদনা",
- "hist.modify": "সম্পাদনা",
- "hist.edit": "পরিবর্তন",
+ "hist.modify": "উপাদান পরিবর্তিত হয়েছে",
+ "hist.edit": "মডেল পরিবর্তিত হয়েছে",
  "quick.various": "<বিভিন্ন>",
  "quick.cat.opening": "খোলা অংশ",
  "quick.cat.ramp": "র‍্যাম্প",
@@ -144,5 +144,10 @@
  "quick.tips.prev": "পিছনে",
  "quick.tips.next": "পরের",
  "quick.tips.finish": "সম্পন্ন",
- "quick.tips.never": "আর দেখাবেন না"
+ "quick.tips.never": "আর দেখাবেন না",
+ "hist.tool_add": "{what} যোগ করা হয়েছে",
+ "hist.mass_step": "ভর: {what}",
+ "hist.slab_edit": "মেঝে পরিবর্তিত হয়েছে",
+ "hist.roof_edit": "ছাদ পরিবর্তিত হয়েছে",
+ "hist.reach": "সহকারীর মোড পরিবর্তিত হয়েছে"
 }

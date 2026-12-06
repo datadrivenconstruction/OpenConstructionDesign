@@ -1,0 +1,8 @@
+{
+ "panel_fold.collapse": "Sbalit {name}",
+ "panel_fold.expand": "Rozbalit {name}",
+ "panel_fold.name.table": "Datová tabulka",
+ "cmd.ui.panel.fold.ai_chat": "Sbalit/rozbalit AI asistent",
+ "cmd.ui.panel.fold.table": "Sbalit/rozbalit Datová tabulka",
+ "cmd.ui.panel.fold.help": "Sbalit/rozbalit Příkazy a klávesy"
+}

@@ -1,0 +1,8 @@
+{
+ "panel_fold.collapse": "Σύμπτυξη {name}",
+ "panel_fold.expand": "Ανάπτυξη {name}",
+ "panel_fold.name.table": "Πίνακας δεδομένων",
+ "cmd.ui.panel.fold.ai_chat": "Σύμπτυξη/ανάπτυξη Βοηθός AI",
+ "cmd.ui.panel.fold.table": "Σύμπτυξη/ανάπτυξη Πίνακας δεδομένων",
+ "cmd.ui.panel.fold.help": "Σύμπτυξη/ανάπτυξη Εντολές και πλήκτρα"
+}

@@ -408,6 +408,153 @@ fn the_house_round_trips_with_the_same_counts_and_areas() {
     }
 }
 
+type Layers = Vec<(String, i64)>;
+
+/// Wall types with their layers, wall length per level name, room area per room name; a wall
+/// under a roof keeps its sloped top, so its height is not compared.
+fn types_and_areas(m: &Model) -> (BTreeSet<(String, Layers)>, Layers, Layers, Vec<String>) {
+    let mm = |v: f64| (v * 1000.0).round() as i64;
+    let sql = m.sql();
+    let mut types = BTreeSet::new();
+    let mut st = sql.prepare("SELECT id, name FROM wall_type ORDER BY id").unwrap();
+    let rows: Vec<(i64, String)> = st
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    for (id, name) in rows {
+        let mut ls = sql
+            .prepare("SELECT material, thickness FROM wall_type_layer WHERE wtype=?1 ORDER BY pos")
+            .unwrap();
+        let layers = ls
+            .query_map([id], |r| Ok((r.get::<_, String>(0)?, mm(r.get(1)?))))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
+        types.insert((name, layers));
+    }
+    let mut st = sql
+        .prepare(
+            "SELECT l.name, sum(sqrt((w.bx-w.ax)*(w.bx-w.ax)+(w.by-w.ay)*(w.by-w.ay)))
+             FROM wall w JOIN level l ON l.id=w.level GROUP BY l.name ORDER BY l.name",
+        )
+        .unwrap();
+    let walls = st
+        .query_map([], |r| Ok((r.get::<_, String>(0)?, mm(r.get(1)?))))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    let mut st = sql
+        .prepare("SELECT r.id, l.name || '/' || r.name FROM room r JOIN level l ON l.id=r.level ORDER BY 2, 1").unwrap();
+    let ids: Vec<(i64, String)> = st
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    let rooms = ids
+        .into_iter()
+        .map(|(id, n)| (n, mm(m.room_quantities(id).unwrap().map_or(0.0, |q| q.area))))
+        .collect();
+    let mut st = sql
+        .prepare(
+            "SELECT l.name, t.name, sqrt((w.bx-w.ax)*(w.bx-w.ax)+(w.by-w.ay)*(w.by-w.ay))
+             FROM wall w JOIN level l ON l.id=w.level JOIN wall_type t ON t.id=w.wtype",
+        )
+        .unwrap();
+    let mut each: Vec<String> = st
+        .query_map([], |r| {
+            Ok(format!(
+                "{} / {} / len {}",
+                r.get::<_, String>(0)?,
+                r.get::<_, String>(1)?,
+                mm(r.get(2)?)
+            ))
+        })
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    each.sort();
+    (types, walls, rooms, each)
+}
+
+#[test]
+fn wall_types_with_their_layers_and_the_areas_survive_export_and_import() {
+    let mut src = house();
+    let top = src.add_level("Roof", 6.4).unwrap();
+    let layers = [lay("gypsum", 0.0125), lay("air", 0.075), lay("gypsum", 0.0125)];
+    let thin = src.add_wall_type("Partition 100", &layers).unwrap();
+    let thick = src.add_wall_type("Concrete 400", &[lay("concrete", 0.4)]).unwrap();
+    walls(&mut src, top, thin, 5.0, 4.0, 2.8);
+    let attic = src.add_level("Attic", 9.6).unwrap();
+    walls(&mut src, attic, thick, 3.0, 2.0, 2.8);
+    let want = types_and_areas(&src);
+    assert_eq!(want.0.len(), 3, "the source has three wall types in use");
+    for schema in [IfcSchema::Ifc4, IfcSchema::Ifc4x3, IfcSchema::Ifc2x3] {
+        let (t, _) = export_ifc_with(&src, &opts(schema)).unwrap();
+        let mut back = Model::open(":memory:").unwrap();
+        import_ifc(&mut back, t.as_bytes()).unwrap();
+        let got = types_and_areas(&back);
+        assert_eq!(got.0, want.0, "{schema:?}: wall types and layers");
+        assert_eq!(got.3, want.3, "{schema:?}: each wall");
+        assert_eq!(got.1, want.1, "{schema:?}: wall length per level");
+        assert_eq!(got.2, want.2, "{schema:?}: room areas");
+    }
+}
+
+/// The house the 1.7 release wrote: types, walls per level and rooms after export and import.
+#[test]
+fn the_release_house_keeps_wall_types_wall_volumes_and_room_areas() {
+    let src_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../model/tests/data/golden/house_1.7.0.ddc.z");
+    let packed = std::fs::read(&src_path).unwrap();
+    let bytes = miniz_oxide::inflate::decompress_to_vec_zlib(&packed).expect("zlib");
+    let p = std::env::temp_dir().join(format!("ddc_rt_house_{}.ddc", std::process::id()));
+    std::fs::write(&p, bytes).unwrap();
+    let src = Model::open(p.to_str().unwrap()).unwrap();
+    let want = types_and_areas(&src);
+    let vol = |m: &Model| -> Vec<String> {
+        let mut st = m
+            .sql()
+            .prepare(
+                "SELECT l.name, count(DISTINCT w.id), round(sum(q.volume), 1)
+                 FROM wall w JOIN level l ON l.id=w.level LEFT JOIN wall_qty q ON q.wall=w.id
+                 GROUP BY l.name ORDER BY l.name",
+            )
+            .unwrap();
+        st.query_map([], |r| {
+            Ok(format!(
+                "{}: {} walls, {:?} m3",
+                r.get::<_, String>(0)?,
+                r.get::<_, i64>(1)?,
+                r.get::<_, Option<f64>>(2)?
+            ))
+        })
+        .unwrap()
+        .map(Result::unwrap)
+        .collect()
+    };
+    let mut bad = vec![];
+    for schema in [IfcSchema::Ifc4, IfcSchema::Ifc2x3] {
+        let (t, _) = export_ifc_with(&src, &opts(schema)).unwrap();
+        let mut back = Model::open(":memory:").unwrap();
+        import_ifc(&mut back, t.as_bytes()).unwrap();
+        let got = types_and_areas(&back);
+        if got.0 != want.0 {
+            bad.push(format!("{schema:?} wall types: {:?} vs {:?}", want.0, got.0));
+        }
+        if got.2 != want.2 {
+            bad.push(format!("{schema:?} room areas: {:?} vs {:?}", want.2, got.2));
+        }
+        if vol(&back) != vol(&src) {
+            bad.push(format!("{schema:?} walls per level: {:?} vs {:?}", vol(&src), vol(&back)));
+        }
+    }
+    drop(src);
+    let _ = std::fs::remove_file(&p);
+    assert!(bad.is_empty(), "{}", bad.join("
+"));
+}
+
 #[test]
 fn the_section_round_trips() {
     round_trip(&section(), IfcSchema::Ifc4);

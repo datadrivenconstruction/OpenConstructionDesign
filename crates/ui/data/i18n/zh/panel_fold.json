@@ -1,0 +1,8 @@
+{
+ "panel_fold.collapse": "折叠{name}",
+ "panel_fold.expand": "展开{name}",
+ "panel_fold.name.table": "数据表",
+ "cmd.ui.panel.fold.ai_chat": "折叠/展开AI 助手",
+ "cmd.ui.panel.fold.table": "折叠/展开数据表",
+ "cmd.ui.panel.fold.help": "折叠/展开命令和快捷键"
+}

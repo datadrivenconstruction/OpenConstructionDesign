@@ -43,7 +43,7 @@ pub use surface::{
     progress, Tone,
 };
 pub use table::{Cell, Column, RowState, Sort, Table, TableOutput};
-pub use tabs::tab_bar;
+pub use tabs::{tab_bar, tab_scroll};
 pub use text::{elide, elide_rows, elided_label, wrapped_label};
 
 use crate::theme::{control, icon_size, layout, space, stroke, Role};

@@ -10,5 +10,6 @@
  "create_input.ws.err.preset": "Бул ат курулган макетке таандык",
  "create_input.ws.err.full": "Ең көп 24 сакталган макет: адегенде бирөөнү алып салыңыз",
  "create_input.seldim.locked": "Аралык {v} бекитилген",
- "create_input.seldim.positive": "Аралык нөлдөн чоң болушу керек"
+ "create_input.seldim.positive": "Аралык нөлдөн чоң болушу керек",
+ "create_input.seldim.not_negative": "Аралык нөл же андан көп болушу керек"
 }

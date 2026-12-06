@@ -14,7 +14,7 @@ use ddc_model::{
 use super::output::{builtin_table, section_marks, stamp_from_project};
 use super::table::{draw_split, Layout, Room, Table};
 use super::{
-    arc_pts, compose_styled, data, err, num, pdf, text_w, weights, LengthUnits, Mark, Pen, SheetDrawing,
+    arc_pts, compose_styled, data, err, num, pdf, text_w, LengthUnits, Mark, Pen, SheetDrawing,
     SheetError, SheetSpec, ViewStyle, Viewport, LEVELS, SCHED, STAMP, TITLES,
 };
 
@@ -164,8 +164,13 @@ pub fn extent(d: &PlanView) -> [f64; 4] {
 /// [`extent`] with the level marks' labels: a level line ends in a tick and its labels stand to the
 /// right of the end, so the viewport at `scale` must reach past the line by the widest label.
 pub fn extent_with_labels(d: &PlanView, scale: f64, standard: &str) -> [f64; 4] {
+    extent_with_pens(d, scale, standard, None)
+}
+
+/// [`extent_with_labels`] with the label height of the sheet's own pen set.
+pub(super) fn extent_with_pens(d: &PlanView, scale: f64, standard: &str, pens: Option<&super::PenSet>) -> [f64; 4] {
     let mut bb = extent(d);
-    let Ok(wt) = weights(standard, scale) else {
+    let Ok(wt) = super::pen_weights(pens, standard, scale) else {
         return bb;
     };
     let th = wt.tag;
@@ -798,9 +803,13 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
     let mut views = vec![];
     let mut notes = vec![];
     let mut warnings = vec![];
+    let (pens, gone) = super::sheet_pens(m, &s)?;
+    if let Some(name) = gone {
+        warnings.push(fill(ctx, "warn_pens", &name, 0));
+    }
     for (_, v) in &vps {
         let mut d = view_drawing(m, v)?;
-        d.bbox = v.crop.unwrap_or_else(|| extent_with_labels(&d, v.scale, &s.standard));
+        d.bbox = v.crop.unwrap_or_else(|| extent_with_pens(&d, v.scale, &s.standard, pens.as_ref()));
         let typical = match v.view {
             ViewRef::Plan { level, .. } => typical_of(&s, level),
             ViewRef::View(_) => None,
@@ -828,6 +837,7 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
         paper: s.paper.clone(),
         landscape: s.landscape,
         standard: s.standard.clone(),
+        pens: pens.as_ref(),
         fields: auto_fields(m, id, &s, &vps, ctx)?,
         viewports: views
             .iter()
@@ -878,6 +888,7 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
             k,
             v,
             &s.standard,
+            pens.as_ref(),
             &refs.defs,
             &refs.placements,
             rects[k],

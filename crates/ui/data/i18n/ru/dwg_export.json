@@ -1,0 +1,22 @@
+{
+ "cmd.data.export_dwg": "Экспорт в DWG…",
+ "cmd.data.export_dwg.desc": "Сохраняет листы чертежей проекта одним файлом DWG (версия 2000), по одному листу компоновки на лист.",
+ "fmenu.export.dwg": "Листы чертежей DWG (.dwg)",
+ "dwg.title": "Экспорт в DWG",
+ "dwg.stage.compose": "Собираются листы",
+ "dwg.stage.write": "Записывается файл DWG",
+ "dwg.progress": "Лист {n} из {of}: {sheet}",
+ "dwg.done": "DWG сохранён: {path} (листов: {n})",
+ "dwg.done_notes": "DWG сохранён: {path} (листов: {n}, замечаний: {w}). Первое замечание: {first}",
+ "dwg.beside": "Этот файл был занят, поэтому у нового другое имя.",
+ "dwg.failed": "Экспорт в DWG не удался: {error}",
+ "dwg.cancelled": "Экспорт в DWG отменён, файл не записан",
+ "dwg.sheet_gone": "Листа {number} больше нет в проекте",
+ "sheets.print.dwg": "Экспорт листов в DWG…",
+ "sheets.print.dwg.tip": "Сохранить выбранные листы одним файлом DWG, по одной компоновке на лист",
+ "sheets.print.dwg.none": "Выберите хотя бы один лист для экспорта",
+ "api.cmd.export_dwg": "Предложить листы для сохранения в DWG",
+ "ai.tool.export_dwg": "Готовлю экспорт в DWG",
+ "ai.export_dwg.offer": "ИИ-помощник предлагает экспортировать листы в DWG: {n}",
+ "ai.export_dwg.save": "Экспорт в DWG"
+}

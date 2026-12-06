@@ -38,7 +38,7 @@
  "hist.opening_add": "Ava lisatud",
  "hist.opening_edit": "Ava muudetud",
  "hist.wall_edit": "Sein muudetud",
- "hist.import": "Import",
+ "hist.import": "Mudel imporditud",
  "hist.curtain_add": "Kardinsein lisatud",
  "hist.curtain_edit": "Kardinsein muudetud",
  "hist.curtain_delete": "Kardinsein kustutatud",
@@ -51,8 +51,8 @@
  "hist.level_edit": "Tase muudetud",
  "hist.level_delete": "Tase kustutatud",
  "hist.bulk": "Massmuutmine",
- "hist.modify": "Muuda",
- "hist.edit": "Muudatus",
+ "hist.modify": "Element muudetud",
+ "hist.edit": "Mudel muudetud",
  "quick.various": "<erinev>",
  "quick.cat.opening": "Avad",
  "quick.cat.ramp": "Rambid",
@@ -144,5 +144,10 @@
  "quick.tips.prev": "Tagasi",
  "quick.tips.next": "Järgmine",
  "quick.tips.finish": "Valmis",
- "quick.tips.never": "Ära enam näita"
+ "quick.tips.never": "Ära enam näita",
+ "hist.tool_add": "Lisatud: {what}",
+ "hist.mass_step": "Mass: {what}",
+ "hist.slab_edit": "Põrand muudetud",
+ "hist.roof_edit": "Katus muudetud",
+ "hist.reach": "Assistendi režiim muudetud"
 }

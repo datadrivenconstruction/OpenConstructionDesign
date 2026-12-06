@@ -1,0 +1,8 @@
+{
+ "panel_fold.collapse": "Свернуть {name}",
+ "panel_fold.expand": "Развернуть {name}",
+ "panel_fold.name.table": "Таблица данных",
+ "cmd.ui.panel.fold.ai_chat": "Свернуть/развернуть ИИ-помощник",
+ "cmd.ui.panel.fold.table": "Свернуть/развернуть таблицу данных",
+ "cmd.ui.panel.fold.help": "Свернуть/развернуть команды и клавиши"
+}

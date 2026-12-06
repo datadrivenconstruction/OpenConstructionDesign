@@ -63,6 +63,62 @@ pub fn for_selection(ed: &Editor) -> Vec<SelDim> {
     }
 }
 
+/// A temporary dimension of the selected door or window: from a jamb along its wall to the
+/// nearest wall end, joined wall or neighbouring opening (`ddc_model::OpeningGap`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GapDim {
+    pub opening: i64,
+    pub side: u8,
+    /// Jamb end → reference end, both off the wall face.
+    pub a: V2,
+    pub b: V2,
+    pub value: f64,
+}
+
+impl GapDim {
+    pub fn mid(&self) -> V2 {
+        self.a + (self.b - self.a) * 0.5
+    }
+}
+
+/// Opening dimensions run this far outside the wall face, m.
+const GAP_OFF: f64 = 0.35;
+
+/// Dimensions of exactly one selected door, window or void in a straight wall.
+pub fn for_opening_selection(ed: &Editor) -> Vec<GapDim> {
+    if ed.grip.active.is_some() || ed.grip.last.is_some() || ed.drag.is_some() {
+        return vec![];
+    }
+    match ed.selection.as_slice() {
+        [Sel::Opening(o)] => for_opening(ed, *o),
+        _ => vec![],
+    }
+}
+
+/// On the side the leaf does not swing to, so the values stay clear of the door arc.
+pub fn for_opening(ed: &Editor, id: i64) -> Vec<GapDim> {
+    let Some(o) = ed.opening(id) else {
+        return vec![];
+    };
+    let Some(h) = ed.host_of(o.wall) else {
+        return vec![];
+    };
+    let Ok(gs) = ed.model.opening_gaps(id) else {
+        return vec![];
+    };
+    let d = h.b - h.a;
+    let l = d.len();
+    if l < 1e-9 {
+        return vec![];
+    }
+    let left = ddc_geom::v2(-d.y / l, d.x / l);
+    let n = if o.flip.side { left } else { left * -1.0 } * (h.half + GAP_OFF);
+    let p = |q: (f64, f64)| ddc_geom::v2(q.0, q.1) + n;
+    gs.iter()
+        .map(|g| GapDim { opening: id, side: g.side, a: p(g.jamb), b: p(g.to), value: g.value })
+        .collect()
+}
+
 /// Nearest parallel straight wall on each side whose axis overlaps along this one.
 pub fn for_wall(ed: &Editor, id: i64) -> Vec<SelDim> {
     let Some(w) = ed.walls.iter().find(|w| w.id == id && w.bulge == 0.0) else {
@@ -149,6 +205,25 @@ pub fn set_value(ed: &mut Editor, k: usize, v: f64) -> bool {
     true
 }
 
+fn gap_op(d: GapDim, v: f64) -> OpFn {
+    OpFn(Arc::new(move |m: &mut Model| m.set_opening_gap(d.opening, d.side, v)))
+}
+
+/// Sets opening dimension `k` to `v` by sliding the opening along its wall: one undo step.
+pub fn set_gap(ed: &mut Editor, k: usize, v: f64) -> bool {
+    let Some(d) = for_opening_selection(ed).get(k).copied() else {
+        return false;
+    };
+    if !(v.is_finite() && v >= 0.0) {
+        ed.status = Some(crate::tr("create_input.seldim.not_negative", &[]));
+        return true;
+    }
+    if let Err(e) = ed.run_op(gap_op(d, v)) {
+        ed.status = Some(crate::constraints_ui::report(&e));
+    }
+    true
+}
+
 fn len_text(ed: &Editor, v: f64) -> String {
     crate::units::format_length(v, ed.tool.units)
 }
@@ -160,6 +235,10 @@ pub fn handle(ed: &mut Editor, e: &Event) -> bool {
             let ds = for_selection(ed);
             let r = ed.tool.radius;
             let near = |q: V2| (q - *p).len() <= r;
+            if let Some(k) = for_opening_selection(ed).iter().position(|d| near(d.mid())) {
+                set_typing(Some((k, String::new())));
+                return true;
+            }
             if let Some(k) = ds.iter().position(|d| near(d.lock_pos())) {
                 set_typing(None);
                 return lock(ed, k);
@@ -198,7 +277,11 @@ pub fn handle(ed: &mut Editor, e: &Event) -> bool {
             match crate::units::parse_signed_len(&s, ed.tool.units) {
                 Ok(v) => {
                     set_typing(None);
-                    set_value(ed, k, v)
+                    if matches!(ed.selection.as_slice(), [Sel::Opening(_)]) {
+                        set_gap(ed, k, v)
+                    } else {
+                        set_value(ed, k, v)
+                    }
                 }
                 Err(_) => {
                     ed.status = Some(crate::tr("modify_ops.grip.not_number", &[("text", &s)]));
@@ -240,6 +323,23 @@ pub fn paint(
         for m in [value, r] {
             crate::keep_clear::note(painter.ctx(), crate::keep_clear::Mark::Dim, m);
         }
+    }
+    let ink = Stroke::new(overlay::THIN_PX, t.text_dim);
+    for (k, d) in for_opening_selection(ed).iter().enumerate() {
+        let (a, b) = (to_s(d.a), to_s(d.b));
+        painter.line_segment([a, b], ink);
+        // short ticks across the line at both ends, as on a drawn dimension
+        let u = (b - a).normalized();
+        let tick = egui::vec2(u.y - u.x, -u.x - u.y) * 4.0;
+        for q in [a, b] {
+            painter.line_segment([q - tick, q + tick], ink);
+        }
+        let (txt, kind) = match typed.as_ref().filter(|x| x.0 == k) {
+            Some((_, s)) => (format!("{s}▏"), Plate::Editing),
+            None => (len_text(ed, d.value), Plate::Temp),
+        };
+        let value = overlay::dim_label(painter, to_s(d.mid()), txt, kind, ov);
+        crate::keep_clear::note(painter.ctx(), crate::keep_clear::Mark::Dim, value);
     }
 }
 
@@ -302,6 +402,103 @@ mod tests {
         assert_eq!(crate::constraints_ui::markers(&ed.model).len(), n0 + 1);
         ed.undo();
         assert_eq!(crate::constraints_ui::markers(&ed.model).len(), n0);
+    }
+
+    fn typed(ed: &mut Editor, at: V2, text: &str) {
+        assert!(handle(ed, &Event::Click(at)));
+        for c in text.chars() {
+            assert!(handle(ed, &Event::Char(c)));
+        }
+        assert!(handle(ed, &Event::Key(Key::Enter)));
+    }
+
+    fn wall_ends(ed: &Editor, id: i64) -> (V2, V2) {
+        let w = ed.walls.iter().find(|x| x.id == id).unwrap();
+        (w.a, w.b)
+    }
+
+    #[test]
+    fn a_typed_distance_moves_a_box_wall_and_keeps_its_corners_joined() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        crate::modify_tools::tests::walls(
+            &mut ed,
+            &[
+                ((0.0, 0.0), (12.0, 0.0)),
+                ((12.0, 0.0), (12.0, 8.0)),
+                ((12.0, 8.0), (0.0, 8.0)),
+                ((0.0, 8.0), (0.0, 0.0)),
+            ],
+        );
+        let [bottom, right, top, left] = [0, 1, 2, 3].map(|i| ed.walls[i].id);
+        ed.selection = vec![Sel::Wall(top)];
+        let d = for_selection(&ed).into_iter().find(|d| d.other == bottom).unwrap();
+        assert!((d.value - 8.0).abs() < 1e-9);
+        let steps = ed.undo_len();
+        typed(&mut ed, d.mid(), "6000");
+        assert_eq!(ed.undo_len(), steps + 1);
+        let close = |p: V2, x: f64, y: f64| (p - v2(x, y)).len() < 1e-6;
+        let (ta, tb) = wall_ends(&ed, top);
+        assert!(close(ta, 12.0, 6.0) && close(tb, 0.0, 6.0), "{ta:?} {tb:?}");
+        assert!(close(wall_ends(&ed, right).1, 12.0, 6.0), "right wall follows");
+        assert!(close(wall_ends(&ed, left).0, 0.0, 6.0), "left wall follows");
+        ed.undo();
+        assert!(close(wall_ends(&ed, right).1, 12.0, 8.0) && close(wall_ends(&ed, top).0, 12.0, 8.0));
+    }
+
+    /// An 8 m wall, a wall joined into it at 6 m, a window at 1.0..2.2 and a door at 3.0..3.9.
+    fn house() -> (Editor, i64, i64) {
+        let mut ed = Editor::new_in_memory().unwrap();
+        crate::modify_tools::tests::walls(&mut ed, &[((0.0, 0.0), (8.0, 0.0)), ((6.0, 0.0), (6.0, 4.0))]);
+        let host = ed.walls[0].id;
+        let spec = |kind: &str, along: f64, width: f64| ddc_model::OpeningSpec {
+            along,
+            width,
+            sill: 0.0,
+            height: 2.0,
+            kind: kind.into(),
+        };
+        let win = ed.model.add_opening(host, &spec("window", 1.0, 1.2)).unwrap();
+        let door = ed.model.add_opening(host, &spec("door", 3.0, 0.9)).unwrap();
+        ed.reload().unwrap();
+        (ed, win, door)
+    }
+
+    fn along(ed: &Editor, id: i64) -> f64 {
+        ed.opening(id).unwrap().along
+    }
+
+    #[test]
+    fn a_selected_door_shows_its_distances_to_the_window_and_the_joined_wall() {
+        let (mut ed, win, door) = house();
+        ed.selection = vec![Sel::Opening(door)];
+        let ds = for_opening_selection(&ed);
+        assert_eq!(ds.len(), 2);
+        assert!((ds[0].value - 0.8).abs() < 1e-9 && (ds[1].value - 2.1).abs() < 1e-9);
+        // off the wall face, parallel to it, ending at the jambs
+        assert!(ds.iter().all(|d| (d.a.y - d.b.y).abs() < 1e-9 && d.a.y.abs() > 0.3));
+        assert!((ds[0].a.x - 3.0).abs() < 1e-9 && (ds[0].b.x - 2.2).abs() < 1e-9);
+        ed.selection = vec![Sel::Opening(door), Sel::Opening(win)];
+        assert!(for_opening_selection(&ed).is_empty(), "one opening only");
+    }
+
+    #[test]
+    fn a_typed_opening_distance_slides_it_in_one_undo() {
+        let (mut ed, _, door) = house();
+        ed.selection = vec![Sel::Opening(door)];
+        let d = for_opening_selection(&ed)[1];
+        let steps = ed.undo_len();
+        typed(&mut ed, d.mid(), "1000");
+        assert!((along(&ed, door) - 4.1).abs() < 1e-6, "{}", along(&ed, door));
+        assert_eq!(ed.undo_len(), steps + 1);
+        assert_eq!(ed.selection, vec![Sel::Opening(door)], "the door stays selected");
+        // a value that would push it out of the wall changes nothing and says why
+        let d = for_opening_selection(&ed)[0];
+        typed(&mut ed, d.mid(), "9000");
+        assert!((along(&ed, door) - 4.1).abs() < 1e-6);
+        assert!(ed.status.is_some());
+        assert_eq!(ed.undo_len(), steps + 1);
+        ed.undo();
+        assert!((along(&ed, door) - 3.0).abs() < 1e-6);
     }
 
     #[test]

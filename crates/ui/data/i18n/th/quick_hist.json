@@ -38,7 +38,7 @@
  "hist.opening_add": "เพิ่มช่องเปิดแล้ว",
  "hist.opening_edit": "เปลี่ยนช่องเปิดแล้ว",
  "hist.wall_edit": "เปลี่ยนผนังแล้ว",
- "hist.import": "นำเข้า",
+ "hist.import": "นำเข้าแบบจำลองแล้ว",
  "hist.curtain_add": "เพิ่มผนังม่านแล้ว",
  "hist.curtain_edit": "เปลี่ยนผนังม่านแล้ว",
  "hist.curtain_delete": "ลบผนังม่านแล้ว",
@@ -51,8 +51,8 @@
  "hist.level_edit": "เปลี่ยนระดับแล้ว",
  "hist.level_delete": "ลบระดับแล้ว",
  "hist.bulk": "แก้ไขจำนวนมาก",
- "hist.modify": "แก้ไข",
- "hist.edit": "เปลี่ยน",
+ "hist.modify": "เปลี่ยนองค์ประกอบแล้ว",
+ "hist.edit": "เปลี่ยนแบบจำลองแล้ว",
  "quick.various": "<หลายค่า>",
  "quick.cat.opening": "ช่องเปิด",
  "quick.cat.ramp": "ทางลาด",
@@ -144,5 +144,10 @@
  "quick.tips.prev": "ย้อนกลับ",
  "quick.tips.next": "ถัดไป",
  "quick.tips.finish": "เสร็จ",
- "quick.tips.never": "ไม่ต้องแสดงอีก"
+ "quick.tips.never": "ไม่ต้องแสดงอีก",
+ "hist.tool_add": "เพิ่ม{what}แล้ว",
+ "hist.mass_step": "มวล: {what}",
+ "hist.slab_edit": "เปลี่ยนพื้นแล้ว",
+ "hist.roof_edit": "เปลี่ยนหลังคาแล้ว",
+ "hist.reach": "เปลี่ยนโหมดผู้ช่วยแล้ว"
 }

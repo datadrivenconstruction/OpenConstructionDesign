@@ -195,6 +195,7 @@ fn mass_deletion_is_held_back_but_a_large_plan_is_not() {
         el: None,
         text_key: key,
         args: args.iter().map(|a| a.to_string()).collect(),
+        names: vec![],
     };
     let big = block("ai.issue.too_large", &["900", "500"]);
     let del = block("ai.issue.delete_large", &["900", "50"]);

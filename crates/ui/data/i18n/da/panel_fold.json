@@ -1,0 +1,8 @@
+{
+ "panel_fold.collapse": "Fold {name} sammen",
+ "panel_fold.expand": "Fold {name} ud",
+ "panel_fold.name.table": "Datatabel",
+ "cmd.ui.panel.fold.ai_chat": "Fold AI-assistent sammen/ud",
+ "cmd.ui.panel.fold.table": "Fold Datatabel sammen/ud",
+ "cmd.ui.panel.fold.help": "Fold Kommandoer og taster sammen/ud"
+}

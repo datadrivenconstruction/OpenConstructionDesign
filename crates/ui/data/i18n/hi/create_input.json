@@ -10,5 +10,6 @@
  "create_input.ws.err.preset": "यह नाम अंतर्निहित लेआउट का है",
  "create_input.ws.err.full": "अधिकतम 24 सहेजे लेआउट: पहले एक हटाएँ",
  "create_input.seldim.locked": "दूरी {v} लॉक",
- "create_input.seldim.positive": "दूरी शून्य से अधिक होनी चाहिए"
+ "create_input.seldim.positive": "दूरी शून्य से अधिक होनी चाहिए",
+ "create_input.seldim.not_negative": "दूरी शून्य या उससे अधिक होनी चाहिए"
 }

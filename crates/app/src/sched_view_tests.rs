@@ -117,3 +117,40 @@ fn german_interface_german_headers_and_view_name() {
         assert_eq!(name, Cat::Walls.title_in(Lang::De));
     });
 }
+
+/// At 1366 px, with the browser open beside a schedule view, the category tabs beside the view
+/// bar keep their whole names: the strip scrolls instead of cutting them.
+fn tabs_whole_at_1366(lang: Lang) {
+    let mut a = app_in(lang);
+    assert!(a.run("data.table"));
+    a.sched_demo("save").unwrap();
+    let id = egui::Id::new(("sched.tabs.1366", format!("{lang:?}")));
+    let screen = (1366.0, 768.0);
+    // the first frame folds the browser to its rail for lack of room; its key opens it over that
+    crate::with_test_locale(lang, || crate::layout_contract::probe_on(id, screen, |ctx| a.ui(ctx, None)));
+    assert!(a.run("ui.panel.browser"));
+    let p = crate::with_test_locale(lang, || {
+        crate::layout_contract::probe_on(id, screen, |ctx| a.ui(ctx, None))
+    });
+    let head = ddc_ui::rtl::display(&a.sh.cat.t("browser.views").to_uppercase()).into_owned();
+    assert!(p.text.contains(&head), "{lang:?}: the browser is open");
+    let titles: Vec<String> =
+        crate::with_test_locale(lang, || Cat::ALL.iter().filter(|c| c.basic()).map(|c| c.title()).collect());
+    for t in &titles {
+        let tab = p.controls.iter().find(|c| c.label.starts_with(t.as_str()));
+        let tab = tab.unwrap_or_else(|| panic!("{lang:?}: no tab {t:?}"));
+        let shown = ddc_ui::rtl::display(&tab.label).into_owned();
+        let cut = p.elided.iter().any(|e| *e == tab.label || *e == shown);
+        assert!(!cut, "{lang:?}: tab {:?} is cut ({:?})", tab.label, p.elided);
+    }
+}
+
+#[test]
+fn german_tabs_are_whole_at_1366() {
+    tabs_whole_at_1366(Lang::De);
+}
+
+#[test]
+fn arabic_tabs_are_whole_at_1366() {
+    tabs_whole_at_1366(Lang::Ar);
+}

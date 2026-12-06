@@ -121,6 +121,7 @@ pub fn skip_issues(st: &PlanState) -> Vec<PlanIssue> {
                 el: Some((table.to_string(), s.id)),
                 text_key: "ai.issue.skipped",
                 args: vec![s.cat.clone(), s.id.to_string(), s.why.clone()],
+                names: vec![],
             });
         }
     }
@@ -131,6 +132,7 @@ pub fn skip_issues(st: &PlanState) -> Vec<PlanIssue> {
             el: None,
             text_key: "ai.issue.skipped_more",
             args: vec![more.to_string()],
+            names: vec![],
         });
     }
     out

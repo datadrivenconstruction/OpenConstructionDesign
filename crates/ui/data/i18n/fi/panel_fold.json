@@ -1,0 +1,8 @@
+{
+ "panel_fold.collapse": "Tiivistä {name}",
+ "panel_fold.expand": "Laajenna {name}",
+ "panel_fold.name.table": "Tietotaulukko",
+ "cmd.ui.panel.fold.ai_chat": "Tiivistä/laajenna Tekoälyavustaja",
+ "cmd.ui.panel.fold.table": "Tiivistä/laajenna Tietotaulukko",
+ "cmd.ui.panel.fold.help": "Tiivistä/laajenna Komennot ja näppäimet"
+}
