@@ -183,7 +183,9 @@ jobs:
           if [ "$LANGUAGE" = true ]; then app_filter="$app_filter $(grep -v '^#' tests/language.txt | tr -s '[:space:]' ' ')"; fi
           # whole-app suites: before, only the train gate ran them, and one red there dropped the train
           if [ "$CROSS" != false ] && [ -f tests/cross.txt ] && { [ -n "$app_filter" ] || git diff --name-only "$main_sha" HEAD | grep -q '^crates/app/'; }; then
-            app_filter="$app_filter $(grep -v '^#' tests/cross.txt | tr -s '[:space:]' ' ')"
+            app_filter="$app_filter $(grep -vE '^(#|ddc-)' tests/cross.txt | tr -s '[:space:]' ' ')"
+            # "crate test-target" lines: cheap source and contract lints of other crates
+            echo "cross_targets=$(grep -E '^ddc-' tests/cross.txt | tr -s ' ' ':' | paste -sd ' ')" >> "$GITHUB_ENV"
           fi
           app_filter=$(echo $app_filter)
           echo "app_filter=$app_filter" >> "$GITHUB_ENV"
@@ -211,6 +213,14 @@ jobs:
             esac
             echo "== cargo test -p $p" >> check.log
             rc=0; python tools/known_tests.py run "$p" --out . -- --locked >> check.log 2>&1 || rc=$?; echo "[$p] exit $rc" >> check.log
+          done
+          # the lint targets of tests/cross.txt, per crate in one command; a crate tested whole above is skipped
+          for c in $(echo $cross_targets | xargs -rn1 | cut -d: -f1 | sort -u); do
+            case " $pkgs " in *" $c "*) continue ;; esac
+            ts=$(echo $cross_targets | xargs -rn1 | sed -n "s/^$c:/--test /p" | paste -sd ' ')
+            echo "== cargo test -p $c $ts" >> check.log
+            # the target names are words: left unquoted on purpose
+            rc=0; python tools/known_tests.py run "$c" --out . -- --locked $ts >> check.log 2>&1 || rc=$?; echo "[$c lints] exit $rc" >> check.log
           done
           if [ -n "$app_filter" ]; then
             app_built=1
