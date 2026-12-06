@@ -853,6 +853,8 @@ pub static FIELDS: &[Field] = &[
     inside!("stair", "radius", "length", "m", ["spiral_r"], Model::stair, Model::update_stair, shape, StairShape::Spiral { radius, .. } => radius),
     inside!("stair", "core", "length", "m", ["spiral_core"], Model::stair, Model::update_stair, shape, StairShape::Spiral { core, .. } => core),
     inside!("stair", "spiral_turn", "angle", "rad", ["spiral_turn"], Model::stair, Model::update_stair, shape, StairShape::Spiral { turn, .. } => turn),
+    field!("stair", "risers", "int", "risers from base to top; sets max_riser so the height splits evenly", [], stair::risers_get, stair::risers_set),
+    field!("stair", "railings", "text", stair::RAILINGS, [], stair::railings_get, stair::railings_set),
     field!("railing", "path", "path", "m", [], railing_path_get,
         |m, id, t| {
             let p: Vec<P3> = read(t)?;
@@ -1352,6 +1354,13 @@ pub fn points_text(pts: &[(f64, f64)]) -> String {
 
 #[path = "fields_wall.rs"]
 mod wall;
+
+#[path = "fields_stair.rs"]
+pub mod stair;
+
+#[cfg(test)]
+#[path = "fields_stair_tests.rs"]
+mod stair_tests;
 
 #[cfg(test)]
 #[path = "fields_tests.rs"]
