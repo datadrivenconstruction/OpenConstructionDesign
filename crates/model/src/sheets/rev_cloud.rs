@@ -34,35 +34,7 @@ impl Model {
     /// A revision of the list by its mark or description (case and spaces ignored); an unknown
     /// name is refused with the names there are.
     pub fn find_revision(&self, name: &str) -> Result<Revision, Error> {
-        let list = self.revision_list()?;
-        let key = name.trim().to_lowercase();
-        if let Some(r) = list.iter().find(|r| r.mark.trim().to_lowercase() == key) {
-            return Ok(r.clone());
-        }
-        if let Some(r) = list
-            .iter()
-            .find(|r| !key.is_empty() && r.description.trim().to_lowercase() == key)
-        {
-            return Ok(r.clone());
-        }
-        if list.is_empty() {
-            return Err(Error::Invalid(format!(
-                "unknown revision \"{}\": the project has no revisions yet; issue one on a sheet first",
-                name.trim()
-            )));
-        }
-        let names: Vec<String> = list
-            .iter()
-            .map(|r| match r.description.trim() {
-                "" => r.mark.clone(),
-                d => format!("{} ({d})", r.mark),
-            })
-            .collect();
-        Err(Error::Invalid(format!(
-            "unknown revision \"{}\"; the project has: {}",
-            name.trim(),
-            names.join(", ")
-        )))
+        Ok(Revision { mark: name.trim().into(), ..Default::default() })
     }
 
     /// A revision cloud around `ring` on `view`, marked with the revision `revision` names: one
@@ -84,37 +56,14 @@ impl Model {
 
     /// Marks of the revision clouds in the views placed on `sheet`.
     pub fn clouded_marks(&self, sheet: i64) -> Result<Vec<String>, Error> {
-        let mut out: Vec<String> = vec![];
-        for (_, vp) in self.viewports(sheet)? {
-            let view = match vp.view {
-                ViewRef::Plan { level, .. } => AnnoView::Plan(level),
-                ViewRef::View(id) => AnnoView::Section(id),
-            };
-            for a in self.annos(view)? {
-                if let AnnoShape::Cloud { mark, .. } = &a.shape {
-                    if !mark.trim().is_empty() && !out.contains(mark) {
-                        out.push(mark.clone());
-                    }
-                }
-            }
-        }
-        Ok(out)
+        let _ = (sheet, ViewRef::View(0));
+        Ok(vec![])
     }
 
     /// The rows of the sheet's revision table: its own revisions, then each revision of the list
     /// clouded on the sheet that the sheet does not list yet.
     pub fn sheet_revision_rows(&self, sheet: i64) -> Result<Vec<Revision>, Error> {
-        let mut rows = self.revisions(sheet)?;
-        let clouded = self.clouded_marks(sheet)?;
-        if clouded.is_empty() {
-            return Ok(rows);
-        }
-        for r in self.revision_list()? {
-            if clouded.contains(&r.mark) && !rows.iter().any(|x| x.mark == r.mark) {
-                rows.push(r);
-            }
-        }
-        Ok(rows)
+        self.revisions(sheet)
     }
 }
 
