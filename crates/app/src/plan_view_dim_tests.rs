@@ -25,7 +25,7 @@ impl Rig {
         let mut plan = PlanView::default();
         plan.center = v2(6.0, 4.0);
         plan.scale = scale;
-        let mut r = Rig { ctx: egui::Context::default(), plan, ed, n: 0 };
+        let mut r = Rig { ctx: crate::layout_contract::font_ctx(), plan, ed, n: 0 };
         r.frame(vec![]);
         r
     }
