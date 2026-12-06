@@ -738,15 +738,18 @@ fn body(
     }
     if let Some(p) = pending {
         ui.add_space(space::SM);
-        // a new draft opens at its counts line, also under a long conversation
-        let seen = egui::Id::new("ddc.ai.plan_top_rev");
+        // a new draft opens at its counts line, also under a long conversation; each tab's talk
+        // opens it once, with the words just above it in view
+        let seen = egui::Id::new("ddc.ai.plan_top_rev").with(ui.id());
         // asked for a few frames: the first one does not know the card's height yet
         let (rev, left) = ui.data(|d| d.get_temp::<(u64, u8)>(seen)).unwrap_or((u64::MAX, 0));
         let left = if rev == f.plan_rev { left } else { PLAN_TOP_FRAMES };
         if left > 0 {
             ui.data_mut(|d| d.insert_temp(seen, (f.plan_rev, left - 1)));
             ui.ctx().request_repaint();
-            card_top = Some(egui::Rect::from_min_size(ui.cursor().min, egui::vec2(1.0, 1.0)));
+            let lead = (PLAN_LEAD_LINES * ui.text_style_height(&egui::TextStyle::Body)).min(ui.clip_rect().height() / 3.0);
+            let top = ui.cursor().min - egui::vec2(0.0, lead.max(0.0));
+            card_top = Some(egui::Rect::from_min_size(top, egui::vec2(1.0, 1.0)));
         }
         plan_card::card(ui, st, cx, p, f, acts, hot);
         st.card_rev[0] = Some(f.plan_rev);
@@ -782,6 +785,8 @@ fn body(
 }
 
 const PLAN_TOP_FRAMES: u8 = 3;
+/// Body lines of the talk kept in view above a new draft: the model's closing words.
+const PLAN_LEAD_LINES: f32 = 2.0;
 
 /// While an answer is on its way: what happens now, how long it took so far, and grey lines
 /// where the answer will stand.
