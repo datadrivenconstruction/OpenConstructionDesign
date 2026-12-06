@@ -1210,7 +1210,8 @@ mod tests {
     fn a_bcf_import_runs_off_the_ui_thread_and_a_cancel_writes_nothing() {
         use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
         use std::sync::Arc;
-        use std::time::{Duration, Instant};
+        use std::time::Duration;
+        use web_time::Instant;
         let src = ddc_model::Model::open(":memory:").unwrap();
         src.topic_add(&ddc_model::Topic::new("crack in the slab")).unwrap();
         let dir = std::env::temp_dir().join(format!("ddc-bcf-job-{}", std::process::id()));

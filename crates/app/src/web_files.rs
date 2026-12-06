@@ -306,7 +306,8 @@ mod tests {
     /// Cancel between stages downloads nothing. IFC, glTF and the mesh formats alike.
     #[test]
     fn a_browser_save_moves_one_stage_per_frame_and_cancels_between() {
-        use std::time::{Duration, Instant};
+        use std::time::Duration;
+        use web_time::Instant;
         for id in ["file.save_ifc", "data.export_gltf", "data.export_3mf", "data.export_stl", "data.export_obj"] {
             for cancel in [false, true] {
                 PLAY.with(|p| p.set(true));
@@ -364,7 +365,8 @@ mod tests {
     /// whole, and a Cancel in the middle of the build downloads nothing and changes nothing.
     #[test]
     fn a_big_browser_export_builds_its_bodies_a_share_per_frame() {
-        use std::time::{Duration, Instant};
+        use std::time::Duration;
+        use web_time::Instant;
         let mut ed = crate::editor::Editor::start_project().unwrap();
         for k in 0..25 {
             let l = ed.model.add_level(&format!("L{k}"), k as f64 * 3.0).unwrap();
