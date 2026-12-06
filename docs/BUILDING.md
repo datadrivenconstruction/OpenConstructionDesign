@@ -18,8 +18,8 @@ No system libraries are needed for SQLite or Lua: both are built from bundled so
 | Platform | Status |
 |---|---|
 | Windows x86_64 | Supported; primary development and test platform. |
-| macOS | Platform code paths exist (graphics backend selection, key storage); not regularly built or tested. |
-| Linux | Library crates and the headless `ddc` CLI. The editor's window layer is configured without a Linux windowing backend (`x11`/`wayland`), so the GUI is not supported on Linux yet. API keys are kept in memory only (no OS key store integration). |
+| macOS | Beta packages for Apple silicon and Intel in every release, built by CI; not tested on a Mac and not signed. API keys are kept in the system keychain. |
+| Linux | Editor and `ddc` CLI in every release: x64 built on Ubuntu 22.04 (glibc 2.35), ARM64 as beta. The window layer loads X11 or Wayland at run time. API keys are kept in memory only (no OS key store integration). |
 | Browser (wasm32) | The full editor as a WebAssembly bundle (`crates/web-editor`, `tools/web`); built and checked in CI. See [BROWSER.md](BROWSER.md). |
 
 The renderer uses wgpu: Direct3D 12, Vulkan or OpenGL on Windows, Metal on macOS. `--safe-graphics`

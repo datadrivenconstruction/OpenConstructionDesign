@@ -1,5 +1,8 @@
 # Changelog
 
+What changed in each release, newest first. Downloads and the notes of every release:
+[GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
+
 ## 1.7.1 (2026-12-05)
 
 ### Assistant
