@@ -1,0 +1,11 @@
+{
+ "opt.wall_line": "Linea di posizione",
+ "opt.wall_line.left": "Faccia sinistra",
+ "opt.wall_line.centre": "Centro",
+ "opt.wall_line.right": "Faccia destra",
+ "opt.wall_line.tip": "Quale linea del muro seguono i punti disegnati",
+ "opt.wall_offset": "Offset",
+ "opt.wall_offset.tip": "Spostamento laterale del muro dalla linea (positivo a sinistra)",
+ "opt.wall_chain": "Catena",
+ "opt.wall_chain.tip": "Ogni muro inizia dove finisce il precedente"
+}
