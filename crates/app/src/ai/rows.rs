@@ -25,6 +25,7 @@ type CacheKey = (usize, u64, u64);
 thread_local! {
     static CACHE: RefCell<Option<(CacheKey, Rc<Vec<Row>>)>> = const { RefCell::new(None) };
     static LISTED: RefCell<Option<(CacheKey, Rc<Vec<Row>>)>> = const { RefCell::new(None) };
+    static MEP_FLOWS: RefCell<Option<(CacheKey, Rc<Vec<Row>>)>> = const { RefCell::new(None) };
 }
 
 fn cache_key(ed: &Editor) -> CacheKey {
@@ -52,6 +53,48 @@ pub fn rows(ed: &Editor) -> Rc<Vec<Row>> {
     let r = Rc::new(out);
     CACHE.with(|c| *c.borrow_mut() = Some((key, r.clone())));
     r
+}
+
+/// `rows` with each MEP run's size, flow and velocity as numbers: built once per model state,
+/// so a run schedule read again shares it instead of copying the rows.
+pub fn with_mep_flows(ed: &Editor) -> Rc<Vec<Row>> {
+    let key = cache_key(ed);
+    if let Some(r) = MEP_FLOWS.with(|c| c.borrow().as_ref().filter(|x| x.0 == key).map(|x| x.1.clone())) {
+        return r;
+    }
+    let mut out: Vec<Row> = rows(ed).as_ref().clone();
+    mep_flow_nums(&ed.model, &mut out);
+    let r = Rc::new(out);
+    MEP_FLOWS.with(|c| *c.borrow_mut() = Some((key, r.clone())));
+    r
+}
+
+fn mep_flow_nums(m: &ddc_model::Model, all: &mut [crate::query::Row]) {
+    let mut by_run = std::collections::HashMap::new();
+    for chk in m.mep_check_all().unwrap_or_default() {
+        let unit = match chk.unit_key() {
+            "mep.unit.air" => "flow_m3h",
+            "mep.unit.power" => "load_w",
+            _ => "flow_l_s",
+        };
+        for r in chk.runs {
+            by_run.insert(r.run, (unit, r.flow, r.speed));
+        }
+    }
+    for r in all.iter_mut().filter(|r| r.cat == "mep") {
+        let Ok(run) = m.mep_run(r.id()) else { continue };
+        let size = match run.section.shape {
+            ddc_model::MepShape::Round { d } => d,
+            ddc_model::MepShape::Rect { w, .. } | ddc_model::MepShape::Oval { w, .. } => w,
+        };
+        r.nums.push(("size_mm", (size * 1000.0).round()));
+        if let Some((unit, flow, speed)) = by_run.get(&r.id()) {
+            r.nums.push((unit, *flow));
+            if let Some(v) = speed {
+                r.nums.push(("velocity_m_s", *v));
+            }
+        }
+    }
 }
 
 /// `rows` and one row per element of every other kind ([`MORE_TABLES`], the category is the
@@ -589,6 +632,25 @@ pub fn element_materials(m: &Model) -> Vec<ElemMaterial> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_run_schedule_rows_are_built_once_per_model_state_and_leave_the_plain_rows_alone() {
+        let mut ed = editor();
+        let sa = ed.model.add_mep_system("Supply", ddc_model::SystemKind::SupplyAir).unwrap();
+        let duct = ddc_geom::mep::Section::new(ddc_geom::mep::Domain::Duct, ddc_geom::mep::Shape::Round { d: 0.2 });
+        let run = ed.model.add_mep_run(&ddc_model::RunSpec::new(sa, ed.level, duct.clone(), vec![(1.0, 1.0, 2.5), (5.0, 1.0, 2.5)])).unwrap();
+        ed.reload().unwrap();
+        let first = with_mep_flows(&ed);
+        assert!(Rc::ptr_eq(&first, &with_mep_flows(&ed)), "a second read copies the rows again");
+        let row = first.iter().find(|r| r.cat == "mep" && r.id() == run).expect("the run's row");
+        assert!(row.nums.iter().any(|n| n.0 == "size_mm" && n.1 == 200.0), "{:?}", row.nums);
+        let plain = rows(&ed);
+        assert!(plain.iter().filter(|r| r.cat == "mep").all(|r| r.nums.iter().all(|n| n.0 != "size_mm")));
+        ed.model.add_mep_run(&ddc_model::RunSpec::new(sa, ed.level, duct, vec![(5.0, 1.0, 2.5), (5.0, 4.0, 2.5)])).unwrap();
+        ed.reload().unwrap();
+        let after = with_mep_flows(&ed);
+        assert!(!Rc::ptr_eq(&first, &after) && after.iter().filter(|r| r.cat == "mep").count() == 2);
+    }
 
     fn editor() -> Editor {
         Editor::new_in_memory().unwrap()
