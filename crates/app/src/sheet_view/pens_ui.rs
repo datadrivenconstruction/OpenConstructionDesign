@@ -269,8 +269,11 @@ fn table_ui(ui: &mut egui::Ui, ru: bool, e: &mut PenEditor, issues: &[PenIssue])
                     }
                 }
                 let one = n <= 1;
+                // a grid cell offers little room before the first frame: keep the whole word
+                let label = msg(ru, "pens.row.remove", &[]);
+                let w = Button::quiet(&label).small().width(ui, &th);
                 let r = ui
-                    .add_enabled_ui(!one, |ui| Button::quiet(&msg(ru, "pens.row.remove", &[])).small().show(ui, &th))
+                    .add_enabled_ui(!one, |ui| Button::quiet(&label).small().min_width(w).show(ui, &th))
                     .inner;
                 let r = r.on_disabled_hover_text(msg(ru, "pens.row.remove.one", &[]));
                 if r.on_hover_text(msg(ru, "pens.row.remove.tip", &[])).clicked() {
