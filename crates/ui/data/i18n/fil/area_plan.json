@@ -1,0 +1,23 @@
+{
+ "area_plan.cat.nuf1": "NUF 1 tirahan at pananatili",
+ "area_plan.cat.nuf2": "NUF 2 gawaing opisina",
+ "area_plan.cat.nuf3": "NUF 3 produksiyon at pananaliksik",
+ "area_plan.cat.nuf4": "NUF 4 imbakan at pagbebenta",
+ "area_plan.cat.nuf5": "NUF 5 edukasyon at kultura",
+ "area_plan.cat.nuf6": "NUF 6 paggamot at pag-aalaga",
+ "area_plan.cat.nuf7": "NUF 7 ibang gamit",
+ "area_plan.cat.tf": "TF teknikal na lawak",
+ "area_plan.cat.vf": "VF lawak ng daanan",
+ "area_plan.clear": "Alisin ang kategorya",
+ "area_plan.col.category": "Kategorya",
+ "area_plan.col.total": "Gusali",
+ "area_plan.give_hint": "I-click ang kategorya para sa {n} napiling silid",
+ "area_plan.guessed": "{n} silid ang binilang ayon sa pangalan",
+ "area_plan.menu": "Plano ng lawak DIN 277 on/off",
+ "area_plan.pick_rooms": "Pumili ng mga silid, saka i-click ang kategorya",
+ "area_plan.sum.bgf": "BGF kabuuang lawak",
+ "area_plan.sum.kgf": "KGF lawak ng konstruksiyon",
+ "area_plan.sum.nrf": "NRF netong lawak ng silid",
+ "area_plan.sum.nuf": "NUF magagamit na lawak",
+ "area_plan.title": "Plano ng lawak DIN 277"
+}

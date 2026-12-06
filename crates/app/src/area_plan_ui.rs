@@ -8,7 +8,9 @@ use ddc_model::Din277;
 use egui::{Color32, Sense};
 
 const SWATCH: f32 = 12.0;
-const CARD_W: f32 = 250.0;
+const CARD_W: f32 = 300.0;
+/// Room kept for the area at the end of a row; a longer name is cut short.
+const VALUE_W: f32 = 88.0;
 const EDGE: f32 = 10.0;
 
 /// Draws the legend at the top right of `rect` while the level is an area plan.
@@ -20,28 +22,28 @@ pub fn legend(ui: &egui::Ui, ed: &mut Editor, rect: egui::Rect, t: &Tokens) {
     let area = |v: f64| crate::units::fmt_area_in(v, units);
     let picked = ed.selected_rooms().len();
     let mut give: Option<Option<Din277>> = None;
-    egui::Area::new(ui.id().with("din277.legend"))
+    egui::Area::new(ui.id().with("area_plan.legend"))
         .order(ddc_ui::z::Z::Canvas.order())
         .pivot(egui::Align2::RIGHT_TOP)
         .fixed_pos(rect.right_top() + egui::vec2(-EDGE, EDGE))
         .show(ui.ctx(), |ui| {
             egui::Frame::popup(ui.style()).show(ui, |ui| {
                 ui.set_width(CARD_W);
-                ui.strong(crate::tr("din277.title", &[]));
+                ui.strong(crate::tr("area_plan.title", &[]));
                 let hint = if picked == 0 {
-                    crate::tr("din277.pick_rooms", &[])
+                    crate::tr("area_plan.pick_rooms", &[])
                 } else {
-                    crate::tr("din277.give_hint", &[("n", &picked.to_string())])
+                    crate::tr("area_plan.give_hint", &[("n", &picked.to_string())])
                 };
                 ui.label(egui::RichText::new(hint).color(t.text_dim).small());
-                ui.add_space(4.0);
+                ui.add_space(ddc_ui::sem::space::XS);
                 for c in Din277::ALL {
                     let v = a.totals.by_cat[c.index()];
                     let row = ui.horizontal(|ui| {
                         let (r, _) = ui.allocate_exact_size(egui::vec2(SWATCH, SWATCH), Sense::hover());
                         let [cr, cg, cb] = c.rgb();
                         ui.painter().rect_filled(r, 2.0, Color32::from_rgb(cr, cg, cb));
-                        ui.label(crate::tr(&c.label_key(), &[]));
+                        name(ui, crate::tr(&c.label_key(), &[]));
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             ui.label(area(v));
                         });
@@ -57,19 +59,19 @@ pub fn legend(ui: &egui::Ui, ed: &mut Editor, rect: egui::Rect, t: &Tokens) {
                         give = Some(Some(c));
                     }
                 }
-                if picked > 0 && ui.small_button(crate::tr("din277.clear", &[])).clicked() {
+                if picked > 0 && ddc_ui::widgets::Button::quiet(&crate::tr("area_plan.clear", &[])).small().show(ui, &ddc_ui::theme::of(ui.ctx())).clicked() {
                     give = Some(None);
                 }
                 ui.separator();
                 let l = &a.totals;
                 for (k, v) in [
-                    ("din277.sum.nuf", Some(l.nuf())),
-                    ("din277.sum.nrf", Some(l.nrf())),
-                    ("din277.sum.kgf", l.kgf()),
-                    ("din277.sum.bgf", l.bgf),
+                    ("area_plan.sum.nuf", Some(l.nuf())),
+                    ("area_plan.sum.nrf", Some(l.nrf())),
+                    ("area_plan.sum.kgf", l.kgf()),
+                    ("area_plan.sum.bgf", l.bgf),
                 ] {
                     ui.horizontal(|ui| {
-                        ui.label(crate::tr(k, &[]));
+                        name(ui, crate::tr(k, &[]));
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             ui.label(v.map(area).unwrap_or_else(|| "-".into()));
                         });
@@ -77,7 +79,7 @@ pub fn legend(ui: &egui::Ui, ed: &mut Editor, rect: egui::Rect, t: &Tokens) {
                 }
                 if l.guessed > 0 {
                     let n = l.guessed.to_string();
-                    ui.label(egui::RichText::new(crate::tr("din277.guessed", &[("n", &n)])).color(t.text_dim).small());
+                    ui.label(egui::RichText::new(crate::tr("area_plan.guessed", &[("n", &n)])).color(t.text_dim).small());
                 }
             });
         });
@@ -86,4 +88,14 @@ pub fn legend(ui: &egui::Ui, ed: &mut Editor, rect: egui::Rect, t: &Tokens) {
             ed.status = Some(e.to_string());
         }
     }
+}
+
+/// A row's name in the room the area leaves, cut short with its full text on hover.
+fn name(ui: &mut egui::Ui, text: String) {
+    let w = (ui.available_width() - VALUE_W).max(SWATCH);
+    let h = ui.spacing().interact_size.y;
+    ui.allocate_ui_with_layout(egui::vec2(w, h), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+        ui.set_width(w);
+        ui.add(egui::Label::new(text).truncate());
+    });
 }

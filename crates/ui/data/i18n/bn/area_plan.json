@@ -1,0 +1,23 @@
+{
+ "area_plan.cat.nuf1": "NUF 1 বসবাস ও অবস্থান",
+ "area_plan.cat.nuf2": "NUF 2 অফিসের কাজ",
+ "area_plan.cat.nuf3": "NUF 3 উৎপাদন ও গবেষণা",
+ "area_plan.cat.nuf4": "NUF 4 মজুত ও বিক্রয়",
+ "area_plan.cat.nuf5": "NUF 5 শিক্ষা ও সংস্কৃতি",
+ "area_plan.cat.nuf6": "NUF 6 চিকিৎসা ও যত্ন",
+ "area_plan.cat.nuf7": "NUF 7 অন্যান্য ব্যবহার",
+ "area_plan.cat.tf": "TF কারিগরি এলাকা",
+ "area_plan.cat.vf": "VF চলাচল এলাকা",
+ "area_plan.clear": "শ্রেণি সরান",
+ "area_plan.col.category": "শ্রেণি",
+ "area_plan.col.total": "ভবন",
+ "area_plan.give_hint": "{n}টি নির্বাচিত কক্ষের জন্য শ্রেণিতে ক্লিক করুন",
+ "area_plan.guessed": "{n}টি কক্ষ নাম দেখে গোনা হয়েছে",
+ "area_plan.menu": "এলাকা পরিকল্পনা DIN 277 চালু/বন্ধ",
+ "area_plan.pick_rooms": "কক্ষ নির্বাচন করুন, তারপর একটি শ্রেণিতে ক্লিক করুন",
+ "area_plan.sum.bgf": "BGF মোট এলাকা",
+ "area_plan.sum.kgf": "KGF নির্মাণ এলাকা",
+ "area_plan.sum.nrf": "NRF কক্ষের নিট এলাকা",
+ "area_plan.sum.nuf": "NUF ব্যবহারযোগ্য এলাকা",
+ "area_plan.title": "এলাকা পরিকল্পনা DIN 277"
+}

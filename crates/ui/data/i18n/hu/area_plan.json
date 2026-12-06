@@ -1,0 +1,23 @@
+{
+ "area_plan.cat.nuf1": "NUF 1 lakás és tartózkodás",
+ "area_plan.cat.nuf2": "NUF 2 irodai munka",
+ "area_plan.cat.nuf3": "NUF 3 termelés és kutatás",
+ "area_plan.cat.nuf4": "NUF 4 raktározás és értékesítés",
+ "area_plan.cat.nuf5": "NUF 5 oktatás és kultúra",
+ "area_plan.cat.nuf6": "NUF 6 gyógyítás és ápolás",
+ "area_plan.cat.nuf7": "NUF 7 egyéb használat",
+ "area_plan.cat.tf": "TF műszaki terület",
+ "area_plan.cat.vf": "VF közlekedési terület",
+ "area_plan.clear": "Kategória törlése",
+ "area_plan.col.category": "Kategória",
+ "area_plan.col.total": "Épület",
+ "area_plan.give_hint": "Kattintson egy kategóriára {n} kijelölt helyiséghez",
+ "area_plan.guessed": "{n} helyiség a neve alapján számolva",
+ "area_plan.menu": "Alapterület-terv DIN 277 be/ki",
+ "area_plan.pick_rooms": "Jelöljön ki helyiségeket, majd kattintson egy kategóriára",
+ "area_plan.sum.bgf": "BGF bruttó alapterület",
+ "area_plan.sum.kgf": "KGF szerkezeti terület",
+ "area_plan.sum.nrf": "NRF helyiségek nettó területe",
+ "area_plan.sum.nuf": "NUF hasznos terület",
+ "area_plan.title": "Alapterület-terv DIN 277"
+}

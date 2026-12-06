@@ -1,0 +1,23 @@
+{
+ "area_plan.cat.nuf1": "NUF 1 konut ve oturma",
+ "area_plan.cat.nuf2": "NUF 2 büro işi",
+ "area_plan.cat.nuf3": "NUF 3 üretim ve araştırma",
+ "area_plan.cat.nuf4": "NUF 4 depolama ve satış",
+ "area_plan.cat.nuf5": "NUF 5 eğitim ve kültür",
+ "area_plan.cat.nuf6": "NUF 6 tedavi ve bakım",
+ "area_plan.cat.nuf7": "NUF 7 diğer kullanımlar",
+ "area_plan.cat.tf": "TF teknik alan",
+ "area_plan.cat.vf": "VF sirkülasyon alanı",
+ "area_plan.clear": "Kategoriyi kaldır",
+ "area_plan.col.category": "Kategori",
+ "area_plan.col.total": "Bina",
+ "area_plan.give_hint": "Seçili {n} mekân için bir kategoriye tıklayın",
+ "area_plan.guessed": "{n} mekân adına göre sayıldı",
+ "area_plan.menu": "Alan planı DIN 277 aç/kapat",
+ "area_plan.pick_rooms": "Mekânları seçin, sonra bir kategoriye tıklayın",
+ "area_plan.sum.bgf": "BGF brüt kat alanı",
+ "area_plan.sum.kgf": "KGF yapı elemanı alanı",
+ "area_plan.sum.nrf": "NRF net mekân alanı",
+ "area_plan.sum.nuf": "NUF kullanım alanı",
+ "area_plan.title": "Alan planı DIN 277"
+}

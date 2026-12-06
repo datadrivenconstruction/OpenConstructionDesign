@@ -14,7 +14,7 @@ use crate::{Error, Model, PVal, ParamSpec, ParamType};
 /// Project parameter of a room that holds its category key (`NUF1` ... `VF`).
 pub const PARAM: &str = "DIN 277";
 /// Property of a level (`prop`, kind `level`) whose plan is drawn as an area plan.
-pub const AREA_PLAN_KEY: &str = "din277.area_plan";
+pub const AREA_PLAN_KEY: &str = "area_plan.area_plan";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Din277 {
@@ -78,7 +78,7 @@ impl Din277 {
 
     /// Catalog key of the category's name.
     pub fn label_key(self) -> String {
-        format!("din277.cat.{}", self.key().to_lowercase())
+        format!("area_plan.cat.{}", self.key().to_lowercase())
     }
 
     /// Fill colour of the category on area plans: one hue per category, light enough for text.
@@ -108,6 +108,24 @@ impl Din277 {
             _ => Self::Nuf7,
         })
     }
+}
+
+/// Whether a field names the category parameter: the assistant writes it lower-cased
+/// ("din 277"), a sheet may prefix it (`param.`); "DIN277" and "din_277" are the same.
+pub fn is_field(name: &str) -> bool {
+    let squash = |s: &str| s.chars().filter(|c| c.is_alphanumeric()).collect::<String>().to_lowercase();
+    squash(name.strip_prefix(crate::ops_set::PARAM_PREFIX).unwrap_or(name)) == squash(PARAM)
+}
+
+/// The one spelling of a written category; blank clears it (None). Err names the valid keys.
+pub fn canonical(text: &str) -> Result<Option<&'static str>, String> {
+    if text.trim().is_empty() {
+        return Ok(None);
+    }
+    Din277::parse(text).map(|c| Some(c.key())).ok_or_else(|| {
+        let keys: Vec<&str> = Din277::ALL.iter().map(|c| c.key()).collect();
+        format!("`{PARAM}`: \"{text}\" is not a DIN 277 category; one of {}", keys.join(", "))
+    })
 }
 
 /// The parameter definition written the first time a category is set.

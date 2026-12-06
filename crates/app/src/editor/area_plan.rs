@@ -53,7 +53,7 @@ impl Editor {
     pub fn set_area_category(&mut self, cat: Option<Din277>) -> Result<usize, ddc_model::Error> {
         let rooms = self.selected_rooms();
         if rooms.is_empty() {
-            return Err(ddc_model::Error::Invalid(crate::tr("din277.pick_rooms", &[])));
+            return Err(ddc_model::Error::Invalid(crate::tr("area_plan.pick_rooms", &[])));
         }
         let op = ddc_model::din277::set_op(&rooms, cat);
         let env = super::ops_run::envelope("din277", vec![op]);
@@ -87,6 +87,7 @@ pub(crate) mod tests {
 
     #[test]
     fn the_hand_gives_a_category_in_one_undo_step_and_the_plan_fills_it() {
+        crate::ops_exec::link();
         let (mut ed, room) = boxed();
         assert!(ed.area_plan.is_none());
         ed.toggle_area_plan().unwrap();

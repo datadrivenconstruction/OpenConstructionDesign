@@ -683,7 +683,7 @@ pub fn item_title(ed: &Editor, key: &str, ru: bool) -> String {
         io::LEGEND_MATERIALS => msg(ru, "sheets.item.legend_materials", &[]),
         io::LEGEND_WALL_TYPES => msg(ru, "sheets.item.legend_wall_types", &[]),
         io::LEGEND_LINES => msg(ru, "sheets.item.legend_lines", &[]),
-        io::AREA_PLAN => msg(ru, "din277.title", &[]),
+        io::AREA_PLAN => msg(ru, "area_plan.title", &[]),
         _ => key.to_string(),
     }
 }

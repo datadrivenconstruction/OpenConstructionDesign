@@ -1,0 +1,23 @@
+{
+ "area_plan.cat.nuf1": "NUF 1 живеене и престой",
+ "area_plan.cat.nuf2": "NUF 2 офис работа",
+ "area_plan.cat.nuf3": "NUF 3 производство и изследвания",
+ "area_plan.cat.nuf4": "NUF 4 склад и търговия",
+ "area_plan.cat.nuf5": "NUF 5 образование и култура",
+ "area_plan.cat.nuf6": "NUF 6 лечение и грижи",
+ "area_plan.cat.nuf7": "NUF 7 други ползвания",
+ "area_plan.cat.tf": "TF техническа площ",
+ "area_plan.cat.vf": "VF комуникационна площ",
+ "area_plan.clear": "Изчисти категорията",
+ "area_plan.col.category": "Категория",
+ "area_plan.col.total": "Сграда",
+ "area_plan.give_hint": "Щракнете категория за {n} избрани помещения",
+ "area_plan.guessed": "{n} помещения по името им",
+ "area_plan.menu": "План на площите DIN 277 вкл./изкл.",
+ "area_plan.pick_rooms": "Изберете помещения, после категория",
+ "area_plan.sum.bgf": "BGF разгъната площ",
+ "area_plan.sum.kgf": "KGF конструктивна площ",
+ "area_plan.sum.nrf": "NRF нетна площ на помещенията",
+ "area_plan.sum.nuf": "NUF полезна площ",
+ "area_plan.title": "План на площите DIN 277"
+}

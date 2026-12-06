@@ -1,0 +1,23 @@
+{
+ "area_plan.cat.nuf1": "NUF 1 hunian dan tinggal",
+ "area_plan.cat.nuf2": "NUF 2 kerja kantor",
+ "area_plan.cat.nuf3": "NUF 3 produksi dan riset",
+ "area_plan.cat.nuf4": "NUF 4 gudang dan penjualan",
+ "area_plan.cat.nuf5": "NUF 5 pendidikan dan budaya",
+ "area_plan.cat.nuf6": "NUF 6 perawatan dan kesehatan",
+ "area_plan.cat.nuf7": "NUF 7 penggunaan lain",
+ "area_plan.cat.tf": "TF area teknis",
+ "area_plan.cat.vf": "VF area sirkulasi",
+ "area_plan.clear": "Hapus kategori",
+ "area_plan.col.category": "Kategori",
+ "area_plan.col.total": "Bangunan",
+ "area_plan.give_hint": "Klik kategori untuk {n} ruang terpilih",
+ "area_plan.guessed": "{n} ruang dihitung menurut namanya",
+ "area_plan.menu": "Denah luas DIN 277 aktif/nonaktif",
+ "area_plan.pick_rooms": "Pilih ruang, lalu klik kategori",
+ "area_plan.sum.bgf": "BGF luas kotor lantai",
+ "area_plan.sum.kgf": "KGF luas konstruksi",
+ "area_plan.sum.nrf": "NRF luas bersih ruang",
+ "area_plan.sum.nuf": "NUF luas guna",
+ "area_plan.title": "Denah luas DIN 277"
+}

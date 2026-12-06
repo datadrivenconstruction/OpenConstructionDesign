@@ -1,0 +1,23 @@
+{
+ "area_plan.cat.nuf1": "NUF 1 asuminen ja oleskelu",
+ "area_plan.cat.nuf2": "NUF 2 toimistotyö",
+ "area_plan.cat.nuf3": "NUF 3 tuotanto ja tutkimus",
+ "area_plan.cat.nuf4": "NUF 4 varastointi ja myynti",
+ "area_plan.cat.nuf5": "NUF 5 opetus ja kulttuuri",
+ "area_plan.cat.nuf6": "NUF 6 hoito ja terveys",
+ "area_plan.cat.nuf7": "NUF 7 muu käyttö",
+ "area_plan.cat.tf": "TF tekninen tila",
+ "area_plan.cat.vf": "VF liikennetila",
+ "area_plan.clear": "Poista luokka",
+ "area_plan.col.category": "Luokka",
+ "area_plan.col.total": "Rakennus",
+ "area_plan.give_hint": "Napsauta luokkaa {n} valitulle tilalle",
+ "area_plan.guessed": "{n} tilaa laskettu nimen perusteella",
+ "area_plan.menu": "Pinta-alakaavio DIN 277 päälle/pois",
+ "area_plan.pick_rooms": "Valitse tilat ja napsauta sitten luokkaa",
+ "area_plan.sum.bgf": "BGF bruttoala",
+ "area_plan.sum.kgf": "KGF rakenneala",
+ "area_plan.sum.nrf": "NRF tilojen nettoala",
+ "area_plan.sum.nuf": "NUF hyötyala",
+ "area_plan.title": "Pinta-alakaavio DIN 277"
+}

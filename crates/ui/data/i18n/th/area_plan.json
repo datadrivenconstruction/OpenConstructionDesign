@@ -1,0 +1,23 @@
+{
+ "area_plan.cat.nuf1": "NUF 1 พักอาศัย",
+ "area_plan.cat.nuf2": "NUF 2 งานสำนักงาน",
+ "area_plan.cat.nuf3": "NUF 3 การผลิตและวิจัย",
+ "area_plan.cat.nuf4": "NUF 4 คลังและการขาย",
+ "area_plan.cat.nuf5": "NUF 5 การศึกษาและวัฒนธรรม",
+ "area_plan.cat.nuf6": "NUF 6 การรักษาและดูแล",
+ "area_plan.cat.nuf7": "NUF 7 การใช้งานอื่น",
+ "area_plan.cat.tf": "TF พื้นที่งานระบบ",
+ "area_plan.cat.vf": "VF พื้นที่สัญจร",
+ "area_plan.clear": "ล้างหมวด",
+ "area_plan.col.category": "หมวด",
+ "area_plan.col.total": "อาคาร",
+ "area_plan.give_hint": "คลิกหมวดสำหรับ {n} ห้องที่เลือก",
+ "area_plan.guessed": "นับ {n} ห้องตามชื่อห้อง",
+ "area_plan.menu": "แผนผังพื้นที่ DIN 277 เปิด/ปิด",
+ "area_plan.pick_rooms": "เลือกห้อง แล้วคลิกหมวด",
+ "area_plan.sum.bgf": "BGF พื้นที่รวม",
+ "area_plan.sum.kgf": "KGF พื้นที่โครงสร้าง",
+ "area_plan.sum.nrf": "NRF พื้นที่สุทธิของห้อง",
+ "area_plan.sum.nuf": "NUF พื้นที่ใช้สอย",
+ "area_plan.title": "แผนผังพื้นที่ DIN 277"
+}

@@ -1354,6 +1354,27 @@ pub(crate) fn find_param<'p>(defs: &'p [ParamDef], key: &str) -> Option<&'p Para
     defs.iter().find(|d| d.spec.name.to_lowercase() == k)
 }
 
+/// A DIN 277 category as the hand's `set` op takes it: the key checked and written in its one
+/// spelling, the parameter defined with the first value in the same step (the edit returned).
+fn din277_assign(set: &mut [query::Assign], defs: &mut Vec<ParamDef>) -> Result<Option<Edit>, PlanError> {
+    use ddc_model::din277;
+    let mut any = false;
+    for a in set.iter_mut().filter(|a| din277::is_field(&a.key)) {
+        let query::Val::Lit(t) = &a.val else {
+            return Err(PlanError(format!("`{}` takes a category key such as NUF1", din277::PARAM)));
+        };
+        let k = din277::canonical(t).map_err(PlanError)?;
+        a.key = din277::PARAM.to_string();
+        a.val = query::Val::Lit(k.unwrap_or_default().to_string());
+        any = true;
+    }
+    if !any || find_param(defs, din277::PARAM).is_some() {
+        return Ok(None);
+    }
+    defs.push(ParamDef { id: 0, spec: din277::param_spec() });
+    Ok(Some(Edit::NewParam(din277::param_spec())))
+}
+
 /// Type table and column of an element table, for type parameters and `replace_type`.
 fn type_of_table(table: &str) -> Option<(&'static str, &'static str)> {
     Some(match table {
@@ -1372,11 +1393,12 @@ fn compile_assign(
     out: &mut Vec<ModelStep>,
 ) -> Result<(), PlanError> {
     let keys = resolve_change(cx, target)?;
-    let defs = cx.ed.model.params()?;
+    let mut defs = cx.ed.model.params()?;
+    let mut set = set.to_vec();
+    let mut edits: Vec<Edit> = din277_assign(&mut set, &mut defs)?.into_iter().collect();
     let (ps, fields): (Vec<&query::Assign>, Vec<&query::Assign>) = set
         .iter()
         .partition(|a| find_param(&defs, &a.key).is_some());
-    let mut edits: Vec<Edit> = vec![];
     for a in ps {
         let Some(d) = find_param(&defs, &a.key) else {
             continue;

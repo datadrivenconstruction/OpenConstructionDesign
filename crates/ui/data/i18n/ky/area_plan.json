@@ -1,0 +1,23 @@
+{
+ "area_plan.cat.nuf1": "NUF 1 турак жана болуу",
+ "area_plan.cat.nuf2": "NUF 2 кеңсе иши",
+ "area_plan.cat.nuf3": "NUF 3 өндүрүш жана изилдөө",
+ "area_plan.cat.nuf4": "NUF 4 кампа жана соода",
+ "area_plan.cat.nuf5": "NUF 5 билим жана маданият",
+ "area_plan.cat.nuf6": "NUF 6 дарылоо жана кам көрүү",
+ "area_plan.cat.nuf7": "NUF 7 башка колдонуу",
+ "area_plan.cat.tf": "TF техникалык аянт",
+ "area_plan.cat.vf": "VF коммуникация аянты",
+ "area_plan.clear": "Категорияны алып салуу",
+ "area_plan.col.category": "Категория",
+ "area_plan.col.total": "Имарат",
+ "area_plan.give_hint": "Тандалган {n} бөлмө үчүн категорияны басыңыз",
+ "area_plan.guessed": "{n} бөлмө аталышы боюнча саналды",
+ "area_plan.menu": "Аянттар планы DIN 277 күйгүзүү/өчүрүү",
+ "area_plan.pick_rooms": "Бөлмөлөрдү тандап, категорияны басыңыз",
+ "area_plan.sum.bgf": "BGF жалпы аянт",
+ "area_plan.sum.kgf": "KGF конструкциялар аянты",
+ "area_plan.sum.nrf": "NRF бөлмөлөрдүн таза аянты",
+ "area_plan.sum.nuf": "NUF пайдалуу аянт",
+ "area_plan.title": "Аянттар планы DIN 277"
+}

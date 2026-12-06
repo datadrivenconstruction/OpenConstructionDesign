@@ -2237,7 +2237,7 @@ fn level_menu(
             (5, None, "browser.rename", ctx_menu::RENAME),
             (1, Some("level-edit"), "browser.level.edit", ""),
             (3, Some("level"), "browser.level.new", ""),
-            (6, None, "din277.menu", ""),
+            (6, None, "area_plan.menu", ""),
         ] {
             if ctx_menu::item_icon(ui, th, icon, &c.t(key), cmd).clicked() {
                 *act = Some((id, k));

@@ -1,0 +1,23 @@
+{
+ "area_plan.cat.nuf1": "NUF 1 رہائش اور قیام",
+ "area_plan.cat.nuf2": "NUF 2 دفتری کام",
+ "area_plan.cat.nuf3": "NUF 3 پیداوار اور تحقیق",
+ "area_plan.cat.nuf4": "NUF 4 ذخیرہ اور فروخت",
+ "area_plan.cat.nuf5": "NUF 5 تعلیم اور ثقافت",
+ "area_plan.cat.nuf6": "NUF 6 علاج اور نگہداشت",
+ "area_plan.cat.nuf7": "NUF 7 دیگر استعمالات",
+ "area_plan.cat.tf": "TF تکنیکی رقبہ",
+ "area_plan.cat.vf": "VF آمد و رفت کا رقبہ",
+ "area_plan.clear": "زمرہ ہٹائیں",
+ "area_plan.col.category": "زمرہ",
+ "area_plan.col.total": "عمارت",
+ "area_plan.give_hint": "{n} منتخب کمروں کے لیے زمرہ دبائیں",
+ "area_plan.guessed": "{n} کمرے نام سے گنے گئے",
+ "area_plan.menu": "رقبہ نقشہ DIN 277 آن/آف",
+ "area_plan.pick_rooms": "کمرے منتخب کریں، پھر زمرہ دبائیں",
+ "area_plan.sum.bgf": "BGF مجموعی رقبہ",
+ "area_plan.sum.kgf": "KGF تعمیری رقبہ",
+ "area_plan.sum.nrf": "NRF کمروں کا خالص رقبہ",
+ "area_plan.sum.nuf": "NUF قابل استعمال رقبہ",
+ "area_plan.title": "رقبہ نقشہ DIN 277"
+}

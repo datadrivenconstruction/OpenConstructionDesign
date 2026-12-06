@@ -186,10 +186,8 @@ pub(super) fn set_fields(m: &mut Model, run: &mut Run, t: &Targets, fields: &[Fi
 /// written in its one spelling, and the room parameter that holds it is defined with the first
 /// value, in the same undo step. None: no such field.
 fn din277_fields(m: &mut Model, fields: &[Field]) -> Result<Option<Vec<Field>>, Fail> {
-    use crate::din277::{param_spec, Din277, PARAM};
-    // the assistant's keys come lower-cased ("din 277"); "DIN277" and "din_277" are the same
-    let squash = |s: &str| s.chars().filter(|c| c.is_alphanumeric()).collect::<String>().to_lowercase();
-    let is_din = |f: &Field| squash(f.name.strip_prefix(PARAM_PREFIX).unwrap_or(&f.name)) == squash(PARAM);
+    use crate::din277::{canonical, is_field, param_spec, PARAM};
+    let is_din = |f: &Field| is_field(&f.name);
     if !fields.iter().any(is_din) {
         return Ok(None);
     }
@@ -198,13 +196,9 @@ fn din277_fields(m: &mut Model, fields: &[Field]) -> Result<Option<Vec<Field>>, 
         f.name = PARAM.to_string();
         let v = match &f.value.v {
             J::Null => J::Null,
-            J::String(t) if t.trim().is_empty() => J::Null,
-            J::String(t) => match Din277::parse(t) {
-                Some(c) => J::String(c.key().to_string()),
-                None => {
-                    let keys: Vec<&str> = Din277::ALL.iter().map(|c| c.key()).collect();
-                    return Err(bad_value(format!("`{PARAM}`: \"{t}\" is not a DIN 277 category; one of {}", keys.join(", "))));
-                }
+            J::String(t) => match canonical(t).map_err(bad_value)? {
+                Some(k) => J::String(k.to_string()),
+                None => J::Null,
             },
             other => return Err(bad_value(format!("`{PARAM}` needs a category key as text, got {other}"))),
         };

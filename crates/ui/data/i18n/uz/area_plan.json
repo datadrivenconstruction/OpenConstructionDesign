@@ -1,0 +1,23 @@
+{
+ "area_plan.cat.nuf1": "NUF 1 yashash va turish",
+ "area_plan.cat.nuf2": "NUF 2 ofis ishi",
+ "area_plan.cat.nuf3": "NUF 3 ishlab chiqarish va tadqiqot",
+ "area_plan.cat.nuf4": "NUF 4 ombor va savdo",
+ "area_plan.cat.nuf5": "NUF 5 ta’lim va madaniyat",
+ "area_plan.cat.nuf6": "NUF 6 davolash va parvarish",
+ "area_plan.cat.nuf7": "NUF 7 boshqa foydalanish",
+ "area_plan.cat.tf": "TF texnik maydon",
+ "area_plan.cat.vf": "VF harakatlanish maydoni",
+ "area_plan.clear": "Toifani olib tashlash",
+ "area_plan.col.category": "Toifa",
+ "area_plan.col.total": "Bino",
+ "area_plan.give_hint": "Tanlangan {n} xona uchun toifani bosing",
+ "area_plan.guessed": "{n} xona nomiga ko‘ra sanaldi",
+ "area_plan.menu": "Maydonlar rejasi DIN 277 yoq./o‘ch.",
+ "area_plan.pick_rooms": "Xonalarni tanlang, so‘ng toifani bosing",
+ "area_plan.sum.bgf": "BGF umumiy maydon",
+ "area_plan.sum.kgf": "KGF konstruksiyalar maydoni",
+ "area_plan.sum.nrf": "NRF xonalarning sof maydoni",
+ "area_plan.sum.nuf": "NUF foydali maydon",
+ "area_plan.title": "Maydonlar rejasi DIN 277"
+}

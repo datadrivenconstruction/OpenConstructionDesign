@@ -1,0 +1,23 @@
+{
+ "area_plan.cat.nuf1": "NUF 1 житло і перебування",
+ "area_plan.cat.nuf2": "NUF 2 офісна робота",
+ "area_plan.cat.nuf3": "NUF 3 виробництво і дослідження",
+ "area_plan.cat.nuf4": "NUF 4 склад і продаж",
+ "area_plan.cat.nuf5": "NUF 5 освіта і культура",
+ "area_plan.cat.nuf6": "NUF 6 лікування і догляд",
+ "area_plan.cat.nuf7": "NUF 7 інше використання",
+ "area_plan.cat.tf": "TF технічна площа",
+ "area_plan.cat.vf": "VF площа комунікацій",
+ "area_plan.clear": "Зняти категорію",
+ "area_plan.col.category": "Категорія",
+ "area_plan.col.total": "Будівля",
+ "area_plan.give_hint": "Клацніть категорію для {n} вибраних приміщень",
+ "area_plan.guessed": "{n} приміщень за назвою",
+ "area_plan.menu": "План площ DIN 277 увімк./вимк.",
+ "area_plan.pick_rooms": "Виберіть приміщення, потім категорію",
+ "area_plan.sum.bgf": "BGF загальна площа",
+ "area_plan.sum.kgf": "KGF площа конструкцій",
+ "area_plan.sum.nrf": "NRF чиста площа приміщень",
+ "area_plan.sum.nuf": "NUF корисна площа",
+ "area_plan.title": "План площ DIN 277"
+}

@@ -1,0 +1,23 @@
+{
+ "area_plan.cat.nuf1": "NUF 1 vivienda y estancia",
+ "area_plan.cat.nuf2": "NUF 2 trabajo de oficina",
+ "area_plan.cat.nuf3": "NUF 3 producción e investigación",
+ "area_plan.cat.nuf4": "NUF 4 almacén y venta",
+ "area_plan.cat.nuf5": "NUF 5 educación y cultura",
+ "area_plan.cat.nuf6": "NUF 6 salud y cuidados",
+ "area_plan.cat.nuf7": "NUF 7 otros usos",
+ "area_plan.cat.tf": "TF superficie técnica",
+ "area_plan.cat.vf": "VF superficie de circulación",
+ "area_plan.clear": "Quitar categoría",
+ "area_plan.col.category": "Categoría",
+ "area_plan.col.total": "Edificio",
+ "area_plan.give_hint": "Pulse una categoría para {n} locales seleccionados",
+ "area_plan.guessed": "{n} locales contados por su nombre",
+ "area_plan.menu": "Plano de superficies DIN 277 sí/no",
+ "area_plan.pick_rooms": "Seleccione locales y luego una categoría",
+ "area_plan.sum.bgf": "BGF superficie bruta",
+ "area_plan.sum.kgf": "KGF superficie de construcción",
+ "area_plan.sum.nrf": "NRF superficie neta de locales",
+ "area_plan.sum.nuf": "NUF superficie útil",
+ "area_plan.title": "Plano de superficies DIN 277"
+}

@@ -1,0 +1,23 @@
+{
+ "area_plan.cat.nuf1": "NUF 1 居住与停留",
+ "area_plan.cat.nuf2": "NUF 2 办公",
+ "area_plan.cat.nuf3": "NUF 3 生产与研究",
+ "area_plan.cat.nuf4": "NUF 4 仓储与销售",
+ "area_plan.cat.nuf5": "NUF 5 教育与文化",
+ "area_plan.cat.nuf6": "NUF 6 医疗与护理",
+ "area_plan.cat.nuf7": "NUF 7 其他用途",
+ "area_plan.cat.tf": "TF 设备面积",
+ "area_plan.cat.vf": "VF 交通面积",
+ "area_plan.clear": "清除类别",
+ "area_plan.col.category": "类别",
+ "area_plan.col.total": "建筑",
+ "area_plan.give_hint": "为 {n} 个选中房间点击类别",
+ "area_plan.guessed": "{n} 个房间按名称计入",
+ "area_plan.menu": "面积图 DIN 277 开/关",
+ "area_plan.pick_rooms": "选择房间，然后点击类别",
+ "area_plan.sum.bgf": "BGF 总建筑面积",
+ "area_plan.sum.kgf": "KGF 结构面积",
+ "area_plan.sum.nrf": "NRF 房间净面积",
+ "area_plan.sum.nuf": "NUF 使用面积",
+ "area_plan.title": "面积图 DIN 277"
+}

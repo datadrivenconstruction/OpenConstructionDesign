@@ -1,0 +1,23 @@
+{
+ "area_plan.cat.nuf1": "NUF 1 bolig og ophold",
+ "area_plan.cat.nuf2": "NUF 2 kontorarbejde",
+ "area_plan.cat.nuf3": "NUF 3 produktion og forskning",
+ "area_plan.cat.nuf4": "NUF 4 lager og salg",
+ "area_plan.cat.nuf5": "NUF 5 undervisning og kultur",
+ "area_plan.cat.nuf6": "NUF 6 pleje og behandling",
+ "area_plan.cat.nuf7": "NUF 7 anden brug",
+ "area_plan.cat.tf": "TF teknikareal",
+ "area_plan.cat.vf": "VF gangareal",
+ "area_plan.clear": "Fjern kategori",
+ "area_plan.col.category": "Kategori",
+ "area_plan.col.total": "Bygning",
+ "area_plan.give_hint": "Klik på en kategori for {n} valgte rum",
+ "area_plan.guessed": "{n} rum talt efter deres navn",
+ "area_plan.menu": "Arealplan DIN 277 til/fra",
+ "area_plan.pick_rooms": "Vælg rum, og klik så på en kategori",
+ "area_plan.sum.bgf": "BGF bruttoetageareal",
+ "area_plan.sum.kgf": "KGF konstruktionsareal",
+ "area_plan.sum.nrf": "NRF netto rumareal",
+ "area_plan.sum.nuf": "NUF nytteareal",
+ "area_plan.title": "Arealplan DIN 277"
+}

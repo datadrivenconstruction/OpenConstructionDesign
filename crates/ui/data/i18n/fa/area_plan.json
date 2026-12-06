@@ -1,0 +1,23 @@
+{
+ "area_plan.cat.nuf1": "NUF 1 سکونت و اقامت",
+ "area_plan.cat.nuf2": "NUF 2 کار اداری",
+ "area_plan.cat.nuf3": "NUF 3 تولید و پژوهش",
+ "area_plan.cat.nuf4": "NUF 4 انبار و فروش",
+ "area_plan.cat.nuf5": "NUF 5 آموزش و فرهنگ",
+ "area_plan.cat.nuf6": "NUF 6 درمان و مراقبت",
+ "area_plan.cat.nuf7": "NUF 7 سایر کاربری‌ها",
+ "area_plan.cat.tf": "TF مساحت تأسیسات",
+ "area_plan.cat.vf": "VF مساحت گردش",
+ "area_plan.clear": "حذف دسته",
+ "area_plan.col.category": "دسته",
+ "area_plan.col.total": "ساختمان",
+ "area_plan.give_hint": "برای {n} فضای انتخاب‌شده یک دسته را کلیک کنید",
+ "area_plan.guessed": "{n} فضا بر اساس نامشان شمرده شد",
+ "area_plan.menu": "نقشهٔ مساحت DIN 277 روشن/خاموش",
+ "area_plan.pick_rooms": "فضاها را انتخاب و سپس یک دسته را کلیک کنید",
+ "area_plan.sum.bgf": "BGF مساحت ناخالص",
+ "area_plan.sum.kgf": "KGF مساحت سازه",
+ "area_plan.sum.nrf": "NRF مساحت خالص فضاها",
+ "area_plan.sum.nuf": "NUF مساحت مفید",
+ "area_plan.title": "نقشهٔ مساحت DIN 277"
+}

@@ -1,0 +1,23 @@
+{
+ "area_plan.cat.nuf1": "NUF 1 habitação e estadia",
+ "area_plan.cat.nuf2": "NUF 2 trabalho de escritório",
+ "area_plan.cat.nuf3": "NUF 3 produção e investigação",
+ "area_plan.cat.nuf4": "NUF 4 armazenagem e venda",
+ "area_plan.cat.nuf5": "NUF 5 ensino e cultura",
+ "area_plan.cat.nuf6": "NUF 6 saúde e cuidados",
+ "area_plan.cat.nuf7": "NUF 7 outros usos",
+ "area_plan.cat.tf": "TF área técnica",
+ "area_plan.cat.vf": "VF área de circulação",
+ "area_plan.clear": "Retirar categoria",
+ "area_plan.col.category": "Categoria",
+ "area_plan.col.total": "Edifício",
+ "area_plan.give_hint": "Clique numa categoria para {n} compartimentos selecionados",
+ "area_plan.guessed": "{n} compartimentos contados pelo nome",
+ "area_plan.menu": "Planta de áreas DIN 277 sim/não",
+ "area_plan.pick_rooms": "Selecione compartimentos e depois uma categoria",
+ "area_plan.sum.bgf": "BGF área bruta",
+ "area_plan.sum.kgf": "KGF área de construção",
+ "area_plan.sum.nrf": "NRF área líquida dos compartimentos",
+ "area_plan.sum.nuf": "NUF área útil",
+ "area_plan.title": "Planta de áreas DIN 277"
+}
