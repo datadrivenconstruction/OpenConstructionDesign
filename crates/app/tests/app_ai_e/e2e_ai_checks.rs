@@ -324,3 +324,27 @@ fn run_checks_names_the_run_of_a_loose_duct() {
     let said = open[0]["text"].as_str().unwrap();
     assert!(said.contains(&format!("Run {id} has an open end")), "{said}");
 }
+
+#[test]
+fn run_checks_reports_the_wall_end_remark_of_the_build_rules() {
+    let (mut ed, _) = model();
+    let provider = ScriptedProvider::new(script(vec![tool("run_checks", json!({}))]));
+    let mut s = start(&mut ed, cfg(provider.clone()));
+    turn(&mut s, &mut ed, "check", Mode::Propose);
+    let all = parsed(&tool_results(&provider)[0].0);
+    assert!(all["rules_ran"].as_array().unwrap().contains(&json!("wall_free_end")), "{all}");
+    assert!(
+        all["findings"].as_array().unwrap().iter().any(|f| f["rule"] == "wall_free_end"),
+        "the 10 m wall ends in the open: {all}"
+    );
+}
+
+/// The clash rule names its two elements `a` and `b`: no language may leave a placeholder open.
+#[test]
+fn the_clash_message_names_both_elements_in_every_language() {
+    use ddc_ui::{Catalog, Lang};
+    for lang in [Lang::En, Lang::De, Lang::Es, Lang::Ar, Lang::Ja] {
+        let t = Catalog::new(lang).tf("ai.check.clash", &[("a", "Wall 7"), ("b", "Beam 9")]);
+        assert!(t.contains("Wall 7") && t.contains("Beam 9") && !t.contains('{'), "{lang:?}: {t}");
+    }
+}
