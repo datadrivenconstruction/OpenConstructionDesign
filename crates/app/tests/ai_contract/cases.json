@@ -1796,5 +1796,22 @@
    }
   ],
   "writes": true
+ },
+ {
+  "id": "linear_dimension_through_two_points",
+  "base": "walls",
+  "calls": [
+   {
+    "tool": "add_dims",
+    "args": {
+     "title": "Dimension",
+     "mode": "linear",
+     "level": "level:{level}",
+     "refs": [[0.0, 0.0], [4.0, 0.0]],
+     "at": [2.0, -1.0]
+    }
+   }
+  ],
+  "writes": true
  }
 ]

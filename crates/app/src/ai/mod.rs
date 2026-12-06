@@ -51,6 +51,7 @@ pub mod ghost;
 pub mod lower;
 pub mod materials;
 pub mod draft_cmds;
+mod paste_skips;
 pub mod modify_cmds;
 pub mod modify_plan;
 pub mod room_cmd;

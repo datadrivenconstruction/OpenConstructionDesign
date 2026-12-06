@@ -206,7 +206,7 @@ fn value_of(s: &str) -> Option<Value> {
     if s.is_empty() {
         return None;
     }
-    Some(match s.parse::<f64>() {
+    Some(match ddc_model::parse_invariant(s).ok_or(()) {
         Ok(x) if x.is_finite() => Value::Real(x),
         _ => Value::Text(s.to_string()),
     })

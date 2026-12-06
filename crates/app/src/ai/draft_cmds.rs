@@ -19,7 +19,6 @@ use ddc_model::{
     PlaceLevel, RegionFill, SpotKind, TagCat, TagHost, Target, TextAlign, TextNote, ViewKey,
 };
 use serde_json::{json, Value as J};
-use std::cell::RefCell;
 
 type Made = super::modify_plan::Made;
 
@@ -73,11 +72,6 @@ pub enum DraftStep {
     Paste { items: Vec<(String, i64)>, level: i64, levels: Vec<i64>, by: P2 },
     Cut { cutter: (&'static str, i64), target: (&'static str, i64) },
     Demolish { items: Vec<(&'static str, i64)>, phase: i64 },
-}
-
-thread_local! {
-    /// What the last paste could not place: (table, id, reason); read by the compile that ran it.
-    static PASTE_SKIPS: RefCell<Vec<(String, i64, String)>> = const { RefCell::new(Vec::new()) };
 }
 
 /// A table name as a `'static` word; the set of tables is small and fixed.
@@ -764,12 +758,10 @@ pub fn resolve(cx: &mut CompileCx<'_>, act: &DraftAct) -> Result<DraftStep, Plan
 
 /// What the step ran left out, for the item's skip list.
 pub fn take_skips() -> Vec<super::rel_value::Skip> {
-    PASTE_SKIPS.with(|s| {
-        s.take()
-            .into_iter()
-            .map(|(t, id, why)| super::rel_value::Skip { cat: super::modify_plan::cat_of_table(&t).to_string(), id, why })
-            .collect()
-    })
+    super::paste_skips::take()
+        .into_iter()
+        .map(|(t, id, why)| super::rel_value::Skip { cat: super::modify_plan::cat_of_table(&t).to_string(), id, why })
+        .collect()
 }
 
 fn rows(table: &'static str, ids: Vec<i64>) -> Made {
@@ -851,7 +843,7 @@ pub fn run(m: &mut Model, s: &DraftStep) -> Result<Made, ddc_model::Error> {
             } else {
                 m.clip_paste_levels(&clip, levels)?
             };
-            PASTE_SKIPS.with(|s| *s.borrow_mut() = rep.skipped.clone());
+            super::paste_skips::set(rep.skipped.clone());
             rep.created.iter().map(|(t, id)| (intern(t), *id)).collect()
         }
         DraftStep::Cut { cutter, target } => {
