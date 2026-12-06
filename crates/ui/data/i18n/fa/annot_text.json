@@ -88,5 +88,7 @@
  "undo.anno.modify": "ویرایش حاشیه‌نویسی‌ها",
  "undo.sheet.items": "ویرایش برگه",
  "annot_text.dim_no_straight": "دیوار مستقیمی برای بُعدگذاری نیست",
- "annot_text.dim_done_skipped": "بُعدها در نما: {n}؛ دیوارهای رد شده (غیرمستقیم): {skipped}"
+ "annot_text.dim_done_skipped": "بُعدها در نما: {n}؛ دیوارهای رد شده (غیرمستقیم): {skipped}",
+ "annot_text.opt.revision": "بازنگری",
+ "annot_text.opt.no_revision": "هنوز بازنگری‌ای نیست: ابتدا یکی را روی یک برگه صادر کنید"
 }

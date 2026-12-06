@@ -122,5 +122,8 @@
  "sheets.std.iso.approver": "Disetujui oleh",
  "sheets.std.gost.chief": "Kepala insinyur",
  "sheets.std.gost.doc_no": "No. dok.",
- "sheets.std.iso.document_type": "Jenis dokumen"
+ "sheets.std.iso.document_type": "Jenis dokumen",
+ "sheets.cloud.hint": "Awan revisi: klik titik di sekitar perubahan di atas tampilan, Enter menempatkan, Esc membatalkan",
+ "sheets.cloud.few": "Awan memerlukan 3 titik atau lebih",
+ "sheets.cloud.no_view": "Mulai awan di atas tampilan yang ditempatkan di lembar"
 }

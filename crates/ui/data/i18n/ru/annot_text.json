@@ -88,5 +88,7 @@
  "undo.anno.modify": "Правка аннотаций",
  "undo.sheet.items": "Правка листа",
  "annot_text.dim_no_straight": "Нет прямых стен для размеров",
- "annot_text.dim_done_skipped": "Размеров на виде: {n}; пропущено стен (не прямые): {skipped}"
+ "annot_text.dim_done_skipped": "Размеров на виде: {n}; пропущено стен (не прямые): {skipped}",
+ "annot_text.opt.revision": "Ревизия",
+ "annot_text.opt.no_revision": "Ревизий пока нет: сначала выпустите ревизию на листе"
 }

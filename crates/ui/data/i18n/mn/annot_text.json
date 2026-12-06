@@ -88,5 +88,7 @@
  "undo.anno.modify": "Тэмдэглэгээг засах",
  "undo.sheet.items": "Хуудсыг засах",
  "annot_text.dim_no_straight": "Хэмжих шулуун хана байхгүй",
- "annot_text.dim_done_skipped": "Харагдац дахь хэмжээ: {n}; шулуун биш хана алгассан: {skipped}"
+ "annot_text.dim_done_skipped": "Харагдац дахь хэмжээ: {n}; шулуун биш хана алгассан: {skipped}",
+ "annot_text.opt.revision": "Засвар",
+ "annot_text.opt.no_revision": "Засвар алга: эхлээд хуудсан дээр засвар гаргана уу"
 }

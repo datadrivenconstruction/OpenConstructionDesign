@@ -88,5 +88,7 @@
  "undo.anno.modify": "Modifica annotazioni",
  "undo.sheet.items": "Modifica tavola",
  "annot_text.dim_no_straight": "Nessun muro rettilineo da quotare",
- "annot_text.dim_done_skipped": "Quote nella vista: {n}; muri saltati (non rettilinei): {skipped}"
+ "annot_text.dim_done_skipped": "Quote nella vista: {n}; muri saltati (non rettilinei): {skipped}",
+ "annot_text.opt.revision": "Revisione",
+ "annot_text.opt.no_revision": "Ancora nessuna revisione: emetterne prima una su una tavola"
 }

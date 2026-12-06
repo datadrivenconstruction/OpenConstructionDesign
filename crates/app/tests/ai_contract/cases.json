@@ -1294,6 +1294,22 @@
   "writes": true
  },
  {
+  "id": "add_revision_cloud",
+  "base": "revised",
+  "calls": [
+   {
+    "tool": "add_revision_cloud",
+    "args": {
+     "title": "Stair moved",
+     "revision": "Stair moved",
+     "ring": [[1.0, 1.0], [3.0, 1.0], [3.0, 3.0], [1.0, 3.0]],
+     "level": "level:{ground}"
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
   "id": "set_georef",
   "base": "house",
   "calls": [

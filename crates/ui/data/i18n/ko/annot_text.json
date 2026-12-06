@@ -88,5 +88,7 @@
  "undo.anno.modify": "주석 편집",
  "undo.sheet.items": "시트 편집",
  "annot_text.dim_no_straight": "치수를 기입할 직선 벽이 없습니다",
- "annot_text.dim_done_skipped": "뷰의 치수: {n}; 직선이 아니어서 건너뛴 벽: {skipped}"
+ "annot_text.dim_done_skipped": "뷰의 치수: {n}; 직선이 아니어서 건너뛴 벽: {skipped}",
+ "annot_text.opt.revision": "개정",
+ "annot_text.opt.no_revision": "아직 개정이 없습니다: 먼저 시트에서 개정을 발행하세요"
 }

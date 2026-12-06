@@ -15448,6 +15448,158 @@
       "version": 2
     },
     {
+      "destructive": false,
+      "id": "add_revision_cloud",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "level": {
+            "description": "level:ID or the exact level name",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "revision": {
+            "description": "Revision of the project's list (issued on the sheets): its mark such as B, or its description",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "ring": {
+            "description": "Outline around the change [[x, y], ...] m in the view, 3 or more points; the cloud's arcs bulge outward",
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 2,
+              "type": "array"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "title": {
+            "description": "Item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "view": {
+            "description": "section:ID or drafting:ID for those views; default the plan of level",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "why": {
+            "description": "One-sentence reason, for the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "revision",
+          "ring"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: a revision cloud around a change in a plan, section or drafting view, marked with a revision of the project's list as the Annotate tab's cloud does. It prints on every sheet that shows the view, and that sheet's revision table lists the revision. An unknown revision is refused with the names there are.",
+      "surface": "all",
+      "text": "api.cmd.add_revision_cloud",
+      "version": 1
+    },
+    {
       "destructive": true,
       "id": "set_georef",
       "input": {

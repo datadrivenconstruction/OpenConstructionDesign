@@ -681,3 +681,39 @@ fn sheet_orphan_measure_says_why_never_zero() {
     let why = got.iter().find(|t| t.ends_with("(orphan:1)")).unwrap_or_else(|| panic!("{got:?}"));
     assert!(!why.starts_with("0 "), "{got:?}");
 }
+
+/// A revision cloud in a placed view prints on the sheet and in its PDF, and the title-block
+/// revision table lists its revision even when the sheet did not list it.
+#[test]
+fn revision_cloud_prints_and_joins_the_revision_table() {
+    let (mut m, lv, _) = house();
+    let a = m.add_sheet(&SheetDef::new("A-101", ru("sheet_word"))).unwrap();
+    let b = m.add_sheet(&SheetDef::new("A-102", ru("sheet_word"))).unwrap();
+    m.add_viewport(&plan(a, lv, 100.0)).unwrap();
+    let rev = |mark: &str, d: &str| Revision {
+        mark: mark.into(),
+        date: "06.12.26".into(),
+        description: d.into(),
+        ..Default::default()
+    };
+    m.set_revisions(b, &[rev("C", "Stair moved")]).unwrap();
+    let f = long(0);
+    let c = ctx(&f);
+    let before = compose_sheet(&m, a, &c).unwrap().drawing;
+    assert!(!texts(&before, None).iter().any(|t| t == "Stair moved"));
+    m.add_revision_cloud(
+        ddc_model::AnnoView::Plan(lv),
+        &[(1.0, 1.0), (3.0, 1.0), (3.0, 3.0), (1.0, 3.0)],
+        "C",
+        None,
+    )
+    .unwrap();
+    let after = compose_sheet(&m, a, &c).unwrap().drawing;
+    let got = texts(&after, None);
+    assert!(got.iter().any(|t| t == "Stair moved"), "table row: {got:?}");
+    assert!(texts(&after, Some(0)).iter().any(|t| t == "C"), "cloud mark in the view");
+    assert!(after.marks.len() >= before.marks.len() + 3, "cloud, its triangle and mark drawn");
+    let pdf = PdfFile::parse(&export_sheets_pdf(&m, &[a], &c).unwrap()).unwrap();
+    let page: Vec<String> = pdf.page(0).unwrap().texts.iter().map(|t| t.string.clone()).collect();
+    assert!(page.iter().any(|t| t == "Stair moved"), "{page:?}");
+}

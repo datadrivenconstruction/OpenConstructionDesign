@@ -629,3 +629,31 @@ pub fn pin_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
     let on = a["pinned"].as_bool().ok_or_else(|| bad("pinned", "needs true or false"))?;
     add(c, a, cx, ModifyAct::Pin(on))
 }
+
+/// `add_revision_cloud`: the cloud of the Annotate tab around `ring` in a view, marked with a
+/// revision of the project's list (`Model::add_revision_cloud`); an unknown one is refused by name.
+pub fn add_revision_cloud(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    let name = a["revision"]
+        .as_str()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| bad("revision", "needs a revision mark or description of the project's list"))?;
+    let rev = c.ed.model.find_revision(name).map_err(|e| CmdError::wire(ErrorCode::NotFound, e.to_string()))?;
+    let ring = super::tools_write::ring(&a["ring"], "ring")?;
+    if ring.len() < 3 {
+        return Err(bad("ring", "needs 3 or more points [[x, y], ...] around the change"));
+    }
+    let view = match a["view"].as_str().map(str::trim) {
+        None | Some("") => ddc_model::AnnoView::Plan(super::tools_write::level_of(c, a, "level", c.view.level)?),
+        Some(v) => {
+            let (k, id) = v.split_once(':').ok_or_else(|| bad("view", "needs section:ID or drafting:ID"))?;
+            let id: i64 = id.trim().parse().map_err(|_| bad("view", "needs section:ID or drafting:ID"))?;
+            match k.trim() {
+                "section" | "elevation" => ddc_model::AnnoView::Section(id),
+                "drafting" => ddc_model::AnnoView::Drafting(id),
+                _ => return Err(bad("view", "needs section:ID or drafting:ID; a plan is given by level")),
+            }
+        }
+    };
+    add_op(c, a, cx, PlanOp::Tool(ToolAct::RevisionCloud { view, ring, revision: rev.mark }))
+}

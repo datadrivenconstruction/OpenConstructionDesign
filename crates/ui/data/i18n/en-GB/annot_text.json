@@ -88,5 +88,7 @@
  "undo.anno.modify": "Edit annotations",
  "undo.sheet.items": "Edit sheet",
  "annot_text.dim_no_straight": "No straight walls to dimension",
- "annot_text.dim_done_skipped": "Dimensions in view: {n}; walls skipped (not straight): {skipped}"
+ "annot_text.dim_done_skipped": "Dimensions in view: {n}; walls skipped (not straight): {skipped}",
+ "annot_text.opt.revision": "Revision",
+ "annot_text.opt.no_revision": "No revisions yet: issue one on a sheet first"
 }

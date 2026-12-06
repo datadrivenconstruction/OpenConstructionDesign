@@ -88,5 +88,7 @@
  "undo.anno.modify": "অ্যানোটেশন সম্পাদনা",
  "undo.sheet.items": "শিট সম্পাদনা",
  "annot_text.dim_no_straight": "ডাইমেনশন দেওয়ার মতো সোজা দেয়াল নেই",
- "annot_text.dim_done_skipped": "ভিউয়ে ডাইমেনশন: {n}; দেয়াল বাদ (সোজা নয়): {skipped}"
+ "annot_text.dim_done_skipped": "ভিউয়ে ডাইমেনশন: {n}; দেয়াল বাদ (সোজা নয়): {skipped}",
+ "annot_text.opt.revision": "সংশোধন",
+ "annot_text.opt.no_revision": "এখনও কোনো সংশোধন নেই: আগে একটি শিটে একটি জারি করুন"
 }

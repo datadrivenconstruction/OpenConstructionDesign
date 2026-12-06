@@ -88,5 +88,7 @@
  "undo.anno.modify": "Izohlarni tahrirlash",
  "undo.sheet.items": "Varaqni tahrirlash",
  "annot_text.dim_no_straight": "O'lchash uchun to'g'ri devorlar yo'q",
- "annot_text.dim_done_skipped": "Ko'rinishdagi o'lchamlar: {n}; o'tkazib yuborilgan devorlar (to'g'ri emas): {skipped}"
+ "annot_text.dim_done_skipped": "Ko'rinishdagi o'lchamlar: {n}; o'tkazib yuborilgan devorlar (to'g'ri emas): {skipped}",
+ "annot_text.opt.revision": "Tahrir",
+ "annot_text.opt.no_revision": "Hozircha tahrir yo‘q: avval varaqda tahrir chiqaring"
 }

@@ -122,5 +122,8 @@
  "sheets.std.iso.approver": "Godkänd av",
  "sheets.std.gost.chief": "Huvudkonstr.",
  "sheets.std.gost.doc_no": "Dok.nr",
- "sheets.std.iso.document_type": "Dokumenttyp"
+ "sheets.std.iso.document_type": "Dokumenttyp",
+ "sheets.cloud.hint": "Revisionsmoln: klicka punkter runt ändringen över en vy, Enter placerar det, Esc avbryter",
+ "sheets.cloud.few": "Ett moln behöver minst 3 punkter",
+ "sheets.cloud.no_view": "Börja molnet över en vy placerad på arket"
 }

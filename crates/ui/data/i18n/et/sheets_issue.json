@@ -122,5 +122,8 @@
  "sheets.std.iso.approver": "Kinnitaja",
  "sheets.std.gost.chief": "Peainsener",
  "sheets.std.gost.doc_no": "Dok. nr",
- "sheets.std.iso.document_type": "Dokumendi liik"
+ "sheets.std.iso.document_type": "Dokumendi liik",
+ "sheets.cloud.hint": "Redaktsioonipilv: klõpsake vaate kohal muudatuse ümber punkte, Enter paigutab, Esc tühistab",
+ "sheets.cloud.few": "Pilv vajab vähemalt 3 punkti",
+ "sheets.cloud.no_view": "Alustage pilve lehele paigutatud vaate kohal"
 }

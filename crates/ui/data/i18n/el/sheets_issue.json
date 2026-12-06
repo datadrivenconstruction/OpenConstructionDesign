@@ -122,5 +122,8 @@
  "sheets.std.iso.approver": "Εγκρίθηκε από",
  "sheets.std.gost.chief": "Προϊστ. μηχανικός",
  "sheets.std.gost.doc_no": "Αρ. εγγρ.",
- "sheets.std.iso.document_type": "Τύπος εγγράφου"
+ "sheets.std.iso.document_type": "Τύπος εγγράφου",
+ "sheets.cloud.hint": "Σύννεφο αναθεώρησης: κάντε κλικ σε σημεία γύρω από την αλλαγή πάνω από μια όψη, Enter το τοποθετεί, Esc ακυρώνει",
+ "sheets.cloud.few": "Ένα σύννεφο χρειάζεται 3 ή περισσότερα σημεία",
+ "sheets.cloud.no_view": "Ξεκινήστε το σύννεφο πάνω από μια όψη τοποθετημένη στο φύλλο"
 }

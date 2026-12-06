@@ -88,5 +88,7 @@
  "undo.anno.modify": "Upravit anotace",
  "undo.sheet.items": "Upravit list",
  "annot_text.dim_no_straight": "Žádné přímé stěny ke kótování",
- "annot_text.dim_done_skipped": "Kóty v pohledu: {n}; stěny přeskočeny (nejsou přímé): {skipped}"
+ "annot_text.dim_done_skipped": "Kóty v pohledu: {n}; stěny přeskočeny (nejsou přímé): {skipped}",
+ "annot_text.opt.revision": "Revize",
+ "annot_text.opt.no_revision": "Zatím žádné revize: nejprve vydejte revizi na výkresovém listu"
 }

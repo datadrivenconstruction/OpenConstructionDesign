@@ -88,5 +88,7 @@
  "undo.anno.modify": "تحرير التعليقات التوضيحية",
  "undo.sheet.items": "تحرير الورقة",
  "annot_text.dim_no_straight": "لا توجد جدران مستقيمة لوضع أبعاد لها",
- "annot_text.dim_done_skipped": "الأبعاد في المنظر: {n}؛ جدران تم تخطيها (غير مستقيمة): {skipped}"
+ "annot_text.dim_done_skipped": "الأبعاد في المنظر: {n}؛ جدران تم تخطيها (غير مستقيمة): {skipped}",
+ "annot_text.opt.revision": "المراجعة",
+ "annot_text.opt.no_revision": "لا توجد مراجعات بعد: أصدر واحدة على لوحة أولاً"
 }

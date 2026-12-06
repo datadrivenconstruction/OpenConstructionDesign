@@ -286,7 +286,7 @@ fn auto_fields(
             (k + 1, all.len())
         }
     };
-    let revs = m.revisions(id).map_err(me)?;
+    let revs = m.sheet_revision_rows(id).map_err(me)?;
     let last = revs.last();
     let mut put = |k: &str, v: String| {
         if !v.is_empty() {
@@ -928,7 +928,7 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
             scale: v.scale,
         });
     }
-    let revs = m.revisions(id).map_err(me)?;
+    let revs = m.sheet_revision_rows(id).map_err(me)?;
     let d = data();
     let st = &d["standards"][s.standard.as_str()];
     let fr = &st["frame"];

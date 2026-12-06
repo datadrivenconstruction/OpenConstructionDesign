@@ -7,7 +7,7 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 
 | Kind | Meaning | Commands |
 |---|---|---|
-| api | an API tool does the same | 135 |
+| api | an API tool does the same | 136 |
 | view | UI-only: changes the view or the display, not the model | 109 |
 | nav | UI-only: moves around the project: views, levels, tabs | 36 |
 | dialog | UI-only: opens a window; its edits are their own commands | 84 |
@@ -15,7 +15,7 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | file | UI-only: opens, saves or exchanges files on the person's disk | 25 |
 | session | UI-only: drives the editor session: tool state, undo, chat, panels | 49 |
 | clipboard | UI-only: the system clipboard, which the API replaces with copy_elements | 3 |
-| gap | edits the model, no API form yet | 129 |
+| gap | edits the model, no API form yet | 128 |
 
 | Command | Kind | API tool or model call | Note |
 |---|---|---|---|
@@ -43,7 +43,7 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `ai.settings` | dialog |  | opens AI settings |
 | `ai.show_draft` | view |  | shows draft preview in scene |
 | `ai.what_sent` | dialog |  | shows data sent to model |
-| `ann.cloud` | gap | `m.add_anno` | revision cloud annotation |
+| `ann.cloud` | api | `add_revision_cloud` | revision cloud annotation |
 | `ann.detail` | gap | `m.add_anno` | detail region annotation |
 | `ann.detail_line` | gap | `m.add_anno` | detail line annotation |
 | `ann.dim` | gap | `m.add_dims` | linear dimension tool |

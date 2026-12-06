@@ -122,5 +122,8 @@
  "sheets.std.iso.approver": "承認者",
  "sheets.std.gost.chief": "統括技術者",
  "sheets.std.gost.doc_no": "図書番号",
- "sheets.std.iso.document_type": "文書種別"
+ "sheets.std.iso.document_type": "文書種別",
+ "sheets.cloud.hint": "改訂雲マーク: ビュー上で変更箇所を囲む点をクリック、Enter で配置、Esc で取消",
+ "sheets.cloud.few": "雲マークには 3 点以上が必要です",
+ "sheets.cloud.no_view": "シートに配置したビューの上で雲マークを始めてください"
 }

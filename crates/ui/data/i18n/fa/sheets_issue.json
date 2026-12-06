@@ -122,5 +122,8 @@
  "sheets.std.iso.approver": "تأییدکننده",
  "sheets.std.gost.chief": "مهندس ارشد",
  "sheets.std.gost.doc_no": "شماره سند",
- "sheets.std.iso.document_type": "نوع سند"
+ "sheets.std.iso.document_type": "نوع سند",
+ "sheets.cloud.hint": "ابر بازنگری: نقاط اطراف تغییر را روی یک نما کلیک کنید، Enter آن را قرار می‌دهد، Esc لغو می‌کند",
+ "sheets.cloud.few": "ابر دست‌کم ۳ نقطه لازم دارد",
+ "sheets.cloud.no_view": "ابر را روی نمایی که در برگه قرار دارد آغاز کنید"
 }

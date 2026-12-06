@@ -82,6 +82,13 @@ pub fn open(base: &str) -> (Editor, BTreeMap<&'static str, String>) {
             extra.insert("upper", upper.to_string());
             (ed, 0)
         }
+        "revised" => {
+            let (mut ed, _, _) = house();
+            let s = ed.model.add_sheet(&ddc_model::SheetDef::new("A-101", "Plan")).unwrap();
+            let rev = |mark: &str, d: &str| ddc_model::Revision { mark: mark.into(), description: d.into(), ..Default::default() };
+            ed.model.set_revisions(s, &[rev("A", "Issue"), rev("B", "Stair moved")]).unwrap();
+            (ed, 0)
+        }
         "mep" => rooms_with_fixtures(),
         "mate" => {
             let (mut ed, panel) = rooms_with_fixtures();

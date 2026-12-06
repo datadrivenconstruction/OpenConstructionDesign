@@ -122,5 +122,8 @@
  "sheets.std.iso.approver": "Onaylayan",
  "sheets.std.gost.chief": "Başmühendis",
  "sheets.std.gost.doc_no": "Belge no",
- "sheets.std.iso.document_type": "Belge türü"
+ "sheets.std.iso.document_type": "Belge türü",
+ "sheets.cloud.hint": "Revizyon bulutu: bir görünüş üzerinde değişikliğin çevresine noktalar tıklayın, Enter yerleştirir, Esc iptal eder",
+ "sheets.cloud.few": "Bir bulut en az 3 nokta ister",
+ "sheets.cloud.no_view": "Bulutu paftaya yerleştirilmiş bir görünüş üzerinde başlatın"
 }

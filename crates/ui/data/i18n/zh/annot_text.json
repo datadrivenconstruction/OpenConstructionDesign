@@ -88,5 +88,7 @@
  "undo.anno.modify": "编辑注释",
  "undo.sheet.items": "编辑图纸",
  "annot_text.dim_no_straight": "没有可标注的直线墙体",
- "annot_text.dim_done_skipped": "视图中的标注:{n};已跳过(非直线)墙体:{skipped}"
+ "annot_text.dim_done_skipped": "视图中的标注:{n};已跳过(非直线)墙体:{skipped}",
+ "annot_text.opt.revision": "修订",
+ "annot_text.opt.no_revision": "尚无修订：请先在图纸上发布一个修订"
 }

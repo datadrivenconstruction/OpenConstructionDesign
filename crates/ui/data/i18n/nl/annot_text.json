@@ -88,5 +88,7 @@
  "undo.anno.modify": "Annotaties bewerken",
  "undo.sheet.items": "Blad bewerken",
  "annot_text.dim_no_straight": "Geen rechte wanden om te meten",
- "annot_text.dim_done_skipped": "Maten in weergave: {n}; wanden overgeslagen (niet recht): {skipped}"
+ "annot_text.dim_done_skipped": "Maten in weergave: {n}; wanden overgeslagen (niet recht): {skipped}",
+ "annot_text.opt.revision": "Revisie",
+ "annot_text.opt.no_revision": "Nog geen revisies: geef eerst een revisie uit op een blad"
 }

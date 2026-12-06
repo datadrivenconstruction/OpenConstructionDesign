@@ -122,5 +122,8 @@
  "sheets.std.iso.approver": "منظور کنندہ",
  "sheets.std.gost.chief": "چیف انجینئر",
  "sheets.std.gost.doc_no": "دستاویز نمبر",
- "sheets.std.iso.document_type": "دستاویز کی قسم"
+ "sheets.std.iso.document_type": "دستاویز کی قسم",
+ "sheets.cloud.hint": "نظرثانی بادل: کسی ویو پر تبدیلی کے گرد نقاط کلک کریں، Enter رکھتا ہے، Esc منسوخ کرتا ہے",
+ "sheets.cloud.few": "بادل کے لیے کم از کم 3 نقاط چاہئیں",
+ "sheets.cloud.no_view": "شیٹ پر رکھے ویو کے اوپر بادل شروع کریں"
 }

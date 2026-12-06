@@ -635,6 +635,16 @@ fn op(
     }
 }
 
+/// The revision the cloud tool marks: the one picked in its bar, else the latest of the list.
+pub fn cloud_revision(ed: &Editor) -> String {
+    let list = ed.model.revision_list().unwrap_or_default();
+    let picked = with(|s| s.opts.mark.clone());
+    if list.iter().any(|r| r.mark == picked) {
+        return picked;
+    }
+    list.last().map(|r| r.mark.clone()).unwrap_or(picked)
+}
+
 fn place(
     ed: &mut Editor,
     view: AnnoView,
@@ -674,6 +684,10 @@ macro_rules! commands {
     ($($f:ident => $k:expr, $id:literal;)*) => {
         $(fn $f(app: &mut EditorApp) {
             let lang = app.sh.cat.lang;
+            // on an open sheet the cloud is drawn over its views
+            if matches!($k, Kind::Cloud) && crate::sheet_view::rev_cloud::arm(&mut app.ed, lang == Lang::Ru) {
+                return;
+            }
             arm(&mut app.ed, $k, lang);
         })*
         const COMMANDS: &[(&str, fn(&mut EditorApp))] = &[$(($id, $f)),*];
@@ -1131,10 +1145,13 @@ fn finish(ed: &mut Editor, d: &mut Draft, vw: Vw, close: bool) {
                 boundary: o.boundary,
             }
         }
-        Kind::Cloud if pts.len() >= 3 => AnnoShape::Cloud {
-            ring: pts,
-            mark: o.mark.clone(),
-        },
+        Kind::Cloud if pts.len() >= 3 => {
+            // the revision list decides the mark: an unknown or missing one is refused by name
+            let (view, rev, ls) = (vw.view, o.mark.clone(), o.line_style);
+            d.reset();
+            op(ed, move |m| m.add_revision_cloud(view, &pts, &rev, ls).map(|_| ()));
+            return;
+        }
         _ => return,
     };
     d.reset();
@@ -1714,6 +1731,8 @@ struct Lists {
     align: Vec<(TextAlign, String)>,
     head: Vec<(LeaderHead, String)>,
     fill: Vec<(u8, String)>,
+    /// The project's revisions: mark and "mark, date, description".
+    revs: Vec<(String, String)>,
 }
 
 fn lists(ed: &Editor, c: &Catalog) -> Lists {
@@ -1741,7 +1760,23 @@ fn lists(ed: &Editor, c: &Catalog) -> Lists {
         .into_iter()
         .map(|d| (Some(d.id), name_of(c, "annot_text.detail", &d.name)))
         .collect();
+    let revs = ed
+        .model
+        .revision_list()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| {
+            let label = [r.mark.as_str(), r.date.as_str(), r.description.as_str()]
+                .iter()
+                .filter(|x| !x.trim().is_empty())
+                .copied()
+                .collect::<Vec<_>>()
+                .join(" \u{b7} ");
+            (r.mark, label)
+        })
+        .collect();
     Lists {
+        revs,
         text,
         line,
         defs,
@@ -2005,13 +2040,23 @@ fn draft_opts(
             labelled_combo(ui, th, c, "text_style.lbl.text_style", "f4_ts", &mut o.text_style, &l.text);
         }
         Kind::Cloud => {
-            let label = c.t("annot_text.opt.mark");
-            let lr = bar_caption(ui, th, &label);
-            widgets::TextField::new(&mut o.mark)
-                .id_salt("f4_mark")
-                .labelled_by(lr.id, &label)
-                .width(FIELD_W)
-                .show(ui, th);
+            if l.revs.is_empty() {
+                bar_caption(ui, th, &c.t("annot_text.opt.no_revision"));
+            } else {
+                // a mark not in the list (a new project, a deleted revision) becomes the latest
+                if !l.revs.iter().any(|r| r.0 == o.mark) {
+                    o.mark = l.revs[l.revs.len() - 1].0.clone();
+                }
+                let label = c.t("annot_text.opt.revision");
+                bar_caption(ui, th, &label);
+                let names: Vec<&str> = l.revs.iter().map(|x| x.1.as_str()).collect();
+                let mut sel = l.revs.iter().position(|x| x.0 == o.mark).unwrap_or(0);
+                let r = widgets::dropdown(ui, th, "f4_rev", &mut sel, &names, Some(DD_W));
+                r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::ComboBox, true, &label));
+                if r.changed() {
+                    o.mark = l.revs[sel].0.clone();
+                }
+            }
             labelled_combo(ui, th, c, "text_style.lbl.line_style", "f4_ls", &mut o.line_style, &l.line);
         }
         Kind::DimChain | Kind::AddLeader => {}

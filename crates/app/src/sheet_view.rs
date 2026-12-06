@@ -42,6 +42,7 @@ mod print;
 mod print_job;
 mod print_view;
 mod props;
+pub mod rev_cloud;
 #[cfg(test)]
 mod ux56c_tests;
 
@@ -124,6 +125,8 @@ pub struct Sheets {
     refs: Option<((u64, u64), Vec<ViewPlacement>)>,
     /// Sheet delete waiting for the user's answer.
     del_ask: Option<DelAsk>,
+    /// A revision cloud being drawn: its points on the sheet, mm.
+    cloud: Option<Vec<[f64; 2]>>,
 }
 
 /// Confirmation card of a sheet delete: what goes away with the sheet.
@@ -265,6 +268,7 @@ pub fn deactivate() {
         s.sel.clear();
         s.drag = None;
         s.crop = None;
+        s.cloud = None;
     });
 }
 
@@ -948,6 +952,11 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
         ]
     };
 
+    // a revision cloud being drawn owns the clicks and keys
+    if st.cloud.is_some() {
+        rev_cloud::canvas(ui, ed, st, &resp, &c.placed, &vps, &to_m, &to_s, &painter, ru);
+        return;
+    }
     let press = ui.input(|i| i.pointer.press_origin());
     if resp.drag_started_by(egui::PointerButton::Primary) {
         st.pan = false;
@@ -2815,6 +2824,9 @@ pub fn demo(app: &mut EditorApp, what: &str) -> Result<(), String> {
             _ => {}
         }
     });
+    if what == "cloud" || what == "cloud_draw" {
+        demo_cloud(&mut app.ed, a, what == "cloud_draw")?;
+    }
     match what {
         "props" => {
             let d = app.ed.model.sheet(a).map_err(|e| e.to_string())?;
@@ -2828,6 +2840,39 @@ pub fn demo(app: &mut EditorApp, what: &str) -> Result<(), String> {
         _ => {}
     }
     Ok(())
+}
+
+/// The demo sheet with revisions A and B and a B cloud in its first plan view; `drawing` leaves a
+/// cloud half drawn on the sheet instead.
+fn demo_cloud(ed: &mut Editor, sheet: i64, drawing: bool) -> Result<(), String> {
+    let rev = |mark: &str, date: &str, d: &str| ddc_model::Revision {
+        mark: mark.into(),
+        date: date.into(),
+        description: d.into(),
+        author: "AB".into(),
+    };
+    let revs = vec![rev("A", "01.12.26", "Issue"), rev("B", "06.12.26", "Stair moved")];
+    op_in(ed, false, move |m| m.set_revisions(sheet, &revs))?;
+    let vps = ed.model.viewports(sheet).map_err(|e| e.to_string())?;
+    let Some((_, def)) = vps.into_iter().find(|v| matches!(v.1.view, ViewRef::Plan { .. })) else {
+        return Ok(());
+    };
+    let ViewRef::Plan { level, .. } = def.view else { return Ok(()) };
+    let e = io::view_drawing(&ed.model, &def).map(|d| io::extent(&d)).map_err(|e| e.to_string())?;
+    let (w, h) = (e[2] - e[0], e[3] - e[1]);
+    let ring = vec![
+        (e[0] + w * 0.35, e[1] + h * 0.3),
+        (e[0] + w * 0.65, e[1] + h * 0.3),
+        (e[0] + w * 0.65, e[1] + h * 0.7),
+        (e[0] + w * 0.35, e[1] + h * 0.7),
+    ];
+    if drawing {
+        let (cx, cy) = (def.center.0, def.center.1);
+        with(|st| st.cloud = Some(vec![[cx - 20.0, cy - 15.0], [cx + 20.0, cy - 15.0], [cx + 20.0, cy + 15.0]]));
+        return Ok(());
+    }
+    let view = ddc_model::AnnoView::Plan(level);
+    op_in(ed, false, move |m| m.add_revision_cloud(view, &ring, "B", None).map(|_| ()))
 }
 
 /// Builds demo sheets with names from `names`; returns the first sheet, the set and the first view.

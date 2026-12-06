@@ -122,5 +122,8 @@
  "sheets.std.iso.approver": "অনুমোদনকারী",
  "sheets.std.gost.chief": "প্রধান প্রকৌশলী",
  "sheets.std.gost.doc_no": "নথি নং",
- "sheets.std.iso.document_type": "নথির ধরন"
+ "sheets.std.iso.document_type": "নথির ধরন",
+ "sheets.cloud.hint": "সংশোধন মেঘ: একটি ভিউয়ের উপর পরিবর্তনের চারপাশে বিন্দু ক্লিক করুন, Enter বসায়, Esc বাতিল করে",
+ "sheets.cloud.few": "মেঘের জন্য ৩ বা তার বেশি বিন্দু লাগে",
+ "sheets.cloud.no_view": "শিটে রাখা একটি ভিউয়ের উপর মেঘ শুরু করুন"
 }

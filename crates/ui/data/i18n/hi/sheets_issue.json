@@ -122,5 +122,8 @@
  "sheets.std.iso.approver": "अनुमोदनकर्ता",
  "sheets.std.gost.chief": "मुख्य अभियंता",
  "sheets.std.gost.doc_no": "दस्तावेज़ सं.",
- "sheets.std.iso.document_type": "दस्तावेज़ प्रकार"
+ "sheets.std.iso.document_type": "दस्तावेज़ प्रकार",
+ "sheets.cloud.hint": "संशोधन बादल: किसी व्यू पर बदलाव के चारों ओर बिंदु क्लिक करें, Enter रखता है, Esc रद्द करता है",
+ "sheets.cloud.few": "बादल के लिए 3 या अधिक बिंदु चाहिए",
+ "sheets.cloud.no_view": "शीट पर रखे व्यू के ऊपर बादल शुरू करें"
 }

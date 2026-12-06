@@ -122,5 +122,8 @@
  "sheets.std.iso.approver": "Zatwierdzone przez",
  "sheets.std.gost.chief": "Gł. projektant",
  "sheets.std.gost.doc_no": "Nr dok.",
- "sheets.std.iso.document_type": "Typ dokumentu"
+ "sheets.std.iso.document_type": "Typ dokumentu",
+ "sheets.cloud.hint": "Chmurka rewizji: klikaj punkty wokół zmiany nad widokiem, Enter ją wstawia, Esc anuluje",
+ "sheets.cloud.few": "Chmurka wymaga co najmniej 3 punktów",
+ "sheets.cloud.no_view": "Zacznij chmurkę nad widokiem umieszczonym na arkuszu"
 }

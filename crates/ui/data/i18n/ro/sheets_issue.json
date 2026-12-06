@@ -122,5 +122,8 @@
  "sheets.std.iso.approver": "Aprobat de",
  "sheets.std.gost.chief": "Proiectant șef",
  "sheets.std.gost.doc_no": "Nr. doc.",
- "sheets.std.iso.document_type": "Tip document"
+ "sheets.std.iso.document_type": "Tip document",
+ "sheets.cloud.hint": "Nor de revizie: faceți clic pe puncte în jurul modificării peste o vedere, Enter îl plasează, Esc anulează",
+ "sheets.cloud.few": "Un nor are nevoie de cel puțin 3 puncte",
+ "sheets.cloud.no_view": "Începeți norul peste o vedere plasată pe planșă"
 }

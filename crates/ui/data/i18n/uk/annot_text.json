@@ -88,5 +88,7 @@
  "undo.anno.modify": "Редагувати анотації",
  "undo.sheet.items": "Редагувати аркуш",
  "annot_text.dim_no_straight": "Немає прямих стін для розмірів",
- "annot_text.dim_done_skipped": "Розмірів у виді: {n}; стіни пропущено (не прямі): {skipped}"
+ "annot_text.dim_done_skipped": "Розмірів у виді: {n}; стіни пропущено (не прямі): {skipped}",
+ "annot_text.opt.revision": "Ревізія",
+ "annot_text.opt.no_revision": "Ревізій поки немає: спершу випустіть ревізію на аркуші"
 }

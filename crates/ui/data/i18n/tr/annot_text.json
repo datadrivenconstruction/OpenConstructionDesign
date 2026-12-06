@@ -88,5 +88,7 @@
  "undo.anno.modify": "Açıklamaları düzenle",
  "undo.sheet.items": "Paftayı düzenle",
  "annot_text.dim_no_straight": "Ölçülendirilecek düz duvar yok",
- "annot_text.dim_done_skipped": "Görünümdeki ölçüler: {n}; düz olmadığı için atlanan duvarlar: {skipped}"
+ "annot_text.dim_done_skipped": "Görünümdeki ölçüler: {n}; düz olmadığı için atlanan duvarlar: {skipped}",
+ "annot_text.opt.revision": "Revizyon",
+ "annot_text.opt.no_revision": "Henüz revizyon yok: önce bir paftada revizyon yayınlayın"
 }

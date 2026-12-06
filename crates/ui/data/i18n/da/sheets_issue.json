@@ -122,5 +122,8 @@
  "sheets.std.iso.approver": "Godkendt af",
  "sheets.std.gost.chief": "Chefingeniør",
  "sheets.std.gost.doc_no": "Dok.nr.",
- "sheets.std.iso.document_type": "Dokumenttype"
+ "sheets.std.iso.document_type": "Dokumenttype",
+ "sheets.cloud.hint": "Revisionssky: klik punkter omkring ændringen over en visning, Enter placerer den, Esc annullerer",
+ "sheets.cloud.few": "En sky kræver mindst 3 punkter",
+ "sheets.cloud.no_view": "Start skyen over en visning placeret på arket"
 }

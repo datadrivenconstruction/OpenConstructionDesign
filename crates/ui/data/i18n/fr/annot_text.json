@@ -88,5 +88,7 @@
  "undo.anno.modify": "Modifier les annotations",
  "undo.sheet.items": "Modifier la feuille",
  "annot_text.dim_no_straight": "Aucun mur droit à coter",
- "annot_text.dim_done_skipped": "Cotes à l'écran : {n} ; murs ignorés (non droits) : {skipped}"
+ "annot_text.dim_done_skipped": "Cotes à l'écran : {n} ; murs ignorés (non droits) : {skipped}",
+ "annot_text.opt.revision": "Révision",
+ "annot_text.opt.no_revision": "Aucune révision : émettez-en d’abord une sur une feuille"
 }

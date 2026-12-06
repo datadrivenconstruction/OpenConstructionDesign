@@ -122,5 +122,8 @@
  "sheets.std.iso.approver": "Approvato da",
  "sheets.std.gost.chief": "Resp. progetto",
  "sheets.std.gost.doc_no": "N. doc.",
- "sheets.std.iso.document_type": "Tipo di documento"
+ "sheets.std.iso.document_type": "Tipo di documento",
+ "sheets.cloud.hint": "Nuvola di revisione: fare clic sui punti attorno alla modifica sopra una vista, Invio la posiziona, Esc annulla",
+ "sheets.cloud.few": "Una nuvola richiede almeno 3 punti",
+ "sheets.cloud.no_view": "Iniziare la nuvola sopra una vista posizionata sulla tavola"
 }

@@ -88,5 +88,7 @@
  "undo.anno.modify": "تشریحات میں ترمیم",
  "undo.sheet.items": "شیٹ میں ترمیم",
  "annot_text.dim_no_straight": "ڈائمنشن کے لیے کوئی سیدھی دیوار نہیں",
- "annot_text.dim_done_skipped": "ویو میں ڈائمنشنز: {n}؛ دیواریں چھوڑی گئیں (سیدھی نہیں): {skipped}"
+ "annot_text.dim_done_skipped": "ویو میں ڈائمنشنز: {n}؛ دیواریں چھوڑی گئیں (سیدھی نہیں): {skipped}",
+ "annot_text.opt.revision": "نظرثانی",
+ "annot_text.opt.no_revision": "ابھی کوئی نظرثانی نہیں: پہلے کسی شیٹ پر ایک جاری کریں"
 }

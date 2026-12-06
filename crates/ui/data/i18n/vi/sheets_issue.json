@@ -122,5 +122,8 @@
  "sheets.std.iso.approver": "Người phê duyệt",
  "sheets.std.gost.chief": "Chủ nhiệm đồ án",
  "sheets.std.gost.doc_no": "Số hiệu TL",
- "sheets.std.iso.document_type": "Loại tài liệu"
+ "sheets.std.iso.document_type": "Loại tài liệu",
+ "sheets.cloud.hint": "Đám mây sửa đổi: nhấp các điểm quanh thay đổi trên một khung nhìn, Enter đặt, Esc hủy",
+ "sheets.cloud.few": "Đám mây cần ít nhất 3 điểm",
+ "sheets.cloud.no_view": "Bắt đầu đám mây trên một khung nhìn đặt trên bản vẽ"
 }
