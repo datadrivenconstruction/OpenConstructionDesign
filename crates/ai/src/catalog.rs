@@ -2910,6 +2910,7 @@ mod tests {
     // Every tool by access. The catalog totals are derived from these lists, so a new tool
     // adds one line here and no shared count changes.
     const CONTRACT_READS: &[&str] = &[
+        "not_registered_tool",
         "elem_describe",
         "render_sheet",
         "mark_checkpoint",
