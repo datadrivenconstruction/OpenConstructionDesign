@@ -750,7 +750,7 @@ fn body(
             // the model's closing words open with it when short; a long answer leaves its end
             let line = ui.text_style_height(&egui::TextStyle::Body);
             let here = ui.cursor().top();
-            let y = reply_top.filter(|t| here - t <= PLAN_LEAD_MAX * line).unwrap_or(here - PLAN_LEAD_LINES * line);
+            let y = reply_top.filter(|t| here - t <= PLAN_LEAD_WHOLE * line).unwrap_or(here - PLAN_LEAD_LINES * line);
             card_top = Some(egui::Rect::from_min_size(egui::pos2(ui.cursor().left(), y), egui::vec2(1.0, 1.0)));
         }
         plan_card::card(ui, st, cx, p, f, acts, hot);
@@ -790,7 +790,7 @@ const PLAN_TOP_FRAMES: u8 = 3;
 /// Body lines of the talk kept in view above a new draft: the model's closing words.
 const PLAN_LEAD_LINES: f32 = 2.0;
 /// The longest closing reply, in body lines, that a new draft opens with in full.
-const PLAN_LEAD_MAX: f32 = 6.0;
+const PLAN_LEAD_WHOLE: f32 = 6.0;
 
 /// While an answer is on its way: what happens now, how long it took so far, and grey lines
 /// where the answer will stand.
