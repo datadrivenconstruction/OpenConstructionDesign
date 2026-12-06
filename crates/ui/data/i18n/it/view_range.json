@@ -14,5 +14,8 @@
  "view_range.err.top_below_cut": "La sommità dell'intervallo non deve essere sotto il piano di taglio",
  "view_range.crop": "Regione di ritaglio",
  "view_range.crop.hint": "Si vede solo ciò che è dentro, anche sulle tavole e in stampa. Trascina il suo riquadro sulla pianta per cambiarla.",
- "view_range.crop.small": "Una regione di ritaglio misura almeno 0,1 m per lato"
+ "view_range.crop.small": "Una regione di ritaglio misura almeno 0,1 m per lato",
+ "view_range.far": "Taglio lontano",
+ "view_range.far.hint": "Oltre la profondità di vista non si disegna nulla, anche sulle tavole e in stampa.",
+ "view_range.far.err": "La profondità di vista è una lunghezza maggiore di zero"
 }

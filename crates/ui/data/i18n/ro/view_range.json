@@ -14,5 +14,8 @@
  "view_range.err.top_below_cut": "Partea de sus a intervalului nu trebuie să fie sub planul de tăiere",
  "view_range.crop": "Regiune de decupare",
  "view_range.crop.hint": "Se arată doar ce e înăuntru, și pe planșe și la tipărire. Trageți de chenarul ei pe plan pentru a o schimba.",
- "view_range.crop.small": "O regiune de decupare are cel puțin 0,1 m pe latură"
+ "view_range.crop.small": "O regiune de decupare are cel puțin 0,1 m pe latură",
+ "view_range.far": "Decupare îndepărtată",
+ "view_range.far.hint": "Dincolo de adâncimea vederii nu se desenează nimic, nici pe planșe și la tipărire.",
+ "view_range.far.err": "Adâncimea vederii este o lungime mai mare decât zero"
 }

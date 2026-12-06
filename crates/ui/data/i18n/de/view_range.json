@@ -14,5 +14,8 @@
  "view_range.err.top_below_cut": "Die Oberkante des Bereichs darf nicht unter der Schnittebene liegen",
  "view_range.crop": "Zuschneidebereich",
  "view_range.crop.hint": "Nur was innen liegt, wird gezeigt, auch auf Plänen und im Druck. Zum Ändern den Rahmen im Grundriss ziehen.",
- "view_range.crop.small": "Ein Zuschneidebereich ist mindestens 0,1 m je Seite"
+ "view_range.crop.small": "Ein Zuschneidebereich ist mindestens 0,1 m je Seite",
+ "view_range.far": "Hintere Begrenzung",
+ "view_range.far.hint": "Jenseits der Ansichtstiefe wird nichts gezeichnet, auch auf Plänen und im Druck.",
+ "view_range.far.err": "Die Ansichtstiefe ist eine Länge über null"
 }
