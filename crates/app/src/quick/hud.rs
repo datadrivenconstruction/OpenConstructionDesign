@@ -194,7 +194,7 @@ pub fn commit(ed: &mut Editor, h: &Hud, t: Target, input: &str, u: Units) -> boo
         Ok(v) => v,
         Err(e) => {
             // a value the checks refuse (0, garbage) is a refusal like a refused size
-            ed.say(crate::status::Severity::Refusal, e.to_string());
+            ed.say(crate::status::Severity::Refusal, e.in_unit_field(crate::units::UnitField::Value, crate::ui_is_ru()));
             return false;
         }
     };

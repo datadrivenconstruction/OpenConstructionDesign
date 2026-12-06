@@ -965,7 +965,7 @@ impl EditorApp {
                 parse_edit_length(s, u).ok_or_else(|| {
                     parse_length(s.trim(), u).err().map_or_else(
                         || c.t("units.err.invalid"),
-                        |e| crate::expr_field::error_text(c, &e),
+                        |e| crate::expr_field::error_text_in(c, &e, crate::units::UnitField::Value),
                     )
                 })
             };

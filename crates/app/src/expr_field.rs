@@ -512,6 +512,11 @@ pub fn error_text(c: &ddc_ui::Catalog, e: &InputError) -> String {
     }
 }
 
+/// `error_text` led by the name of the field the value was typed into.
+pub fn error_text_in(c: &ddc_ui::Catalog, e: &InputError, f: crate::units::UnitField) -> String {
+    c.tf("unit_fmt.units.in_field", &[("field", c.t(f.key()).as_str()), ("why", error_text(c, e).as_str())])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

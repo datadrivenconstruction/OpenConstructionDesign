@@ -1302,15 +1302,17 @@ mod field_name_tests {
     /// wired or listed.
     #[test]
     fn every_unit_input_path_names_its_field() {
-        const NAMED: &[&str] = &["tools/measure.rs", "opening_tool.rs", "fam_params_ui.rs", "modify_tools.rs"];
+        const NAMED: &[&str] = &[
+            "tools/measure.rs", "opening_tool.rs", "fam_params_ui.rs", "modify_tools.rs", "grips.rs", "quick/hud.rs",
+            "sel_dims.rs", "shell/panels.rs", "ui_kit.rs", "drawing/xform.rs",
+        ];
         const CODE_ONLY: &[&str] = &[
             "units.rs", "expr_field.rs", "units_round_trip_tests.rs", "qa37b_tests.rs", "query.rs",
             "edit3d/mirror_array.rs", "imported_props.rs", "modify_opts.rs", "tools/opt_field.rs",
+            // return a value or a flag, no text of their own: the cell/field shows its own sentence
+            "schedule.rs", "schedule/extra.rs", "shell/clash_win.rs",
         ];
-        const OPEN: &[&str] = &[
-            "drawing/xform.rs", "grips.rs", "quick/hud.rs", "schedule/extra.rs", "schedule.rs",
-            "sel_dims.rs", "shell/clash_win.rs", "shell/panels.rs", "ui_kit.rs",
-        ];
+        const OPEN: &[&str] = &[];
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
         let mut stack = vec![root.clone()];
         let mut lacking = vec![];

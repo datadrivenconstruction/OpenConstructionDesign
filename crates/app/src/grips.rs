@@ -1864,10 +1864,13 @@ pub fn handle(ed: &mut crate::editor::Editor, e: crate::wall_tool::Event) -> boo
                 // no typed value: Enter drops the grip where it is
                 return handle(ed, Event::Release(a.now));
             };
-            let Ok(v) = crate::units::parse_signed_len(&txt, ed.tool.units) else {
-                ed.status = Some(crate::tr("sch.f.not_number", &[("s", txt.as_str())]));
-                ed.grip.typing = Some((0, txt));
-                return true;
+            let v = match crate::units::parse_signed_len(&txt, ed.tool.units) {
+                Ok(v) => v,
+                Err(e) => {
+                    ed.status = Some(e.in_unit_field(crate::units::UnitField::Value, crate::ui_is_ru()));
+                    ed.grip.typing = Some((0, txt));
+                    return true;
+                }
             };
             let dims = if a.dims.is_empty() {
                 dims_ed(ed, &a.grip, a.now).unwrap_or_default()
@@ -1946,9 +1949,12 @@ pub fn handle(ed: &mut crate::editor::Editor, e: crate::wall_tool::Event) -> boo
         }
         Event::Key(Key::Enter) if ed.grip.typing.is_some() => {
             let (k, s) = ed.grip.typing.take().expect("typing");
-            let Ok(v) = crate::units::parse_signed_len(&s, ed.tool.units) else {
-                ed.status = Some(crate::tr("modify_ops.grip.not_number", &[("text", &s.to_string())]));
-                return true;
+            let v = match crate::units::parse_signed_len(&s, ed.tool.units) {
+                Ok(v) => v,
+                Err(e) => {
+                    ed.status = Some(e.in_unit_field(crate::units::UnitField::Value, crate::ui_is_ru()));
+                    return true;
+                }
             };
             let Some((kind, id, role)) = ed.grip.last.clone() else {
                 return true;
