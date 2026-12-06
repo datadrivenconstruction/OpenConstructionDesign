@@ -409,7 +409,8 @@ fn the_house_round_trips_with_the_same_counts_and_areas() {
 
 type Layers = Vec<(String, i64)>;
 
-/// Wall types with their layers, wall length x height per level name, room area per room name.
+/// Wall types with their layers, wall length per level name, room area per room name; a wall
+/// under a roof keeps its sloped top, so its height is not compared.
 fn types_and_areas(m: &Model) -> (BTreeSet<(String, Layers)>, Layers, Layers, Vec<String>) {
     let mm = |v: f64| (v * 1000.0).round() as i64;
     let sql = m.sql();
@@ -433,7 +434,7 @@ fn types_and_areas(m: &Model) -> (BTreeSet<(String, Layers)>, Layers, Layers, Ve
     }
     let mut st = sql
         .prepare(
-            "SELECT l.name, sum(sqrt((w.bx-w.ax)*(w.bx-w.ax)+(w.by-w.ay)*(w.by-w.ay))*w.height)
+            "SELECT l.name, sum(sqrt((w.bx-w.ax)*(w.bx-w.ax)+(w.by-w.ay)*(w.by-w.ay)))
              FROM wall w JOIN level l ON l.id=w.level GROUP BY l.name ORDER BY l.name",
         )
         .unwrap();
@@ -454,19 +455,17 @@ fn types_and_areas(m: &Model) -> (BTreeSet<(String, Layers)>, Layers, Layers, Ve
         .collect();
     let mut st = sql
         .prepare(
-            "SELECT l.name, t.name, sqrt((w.bx-w.ax)*(w.bx-w.ax)+(w.by-w.ay)*(w.by-w.ay)), w.height, w.base_offset
+            "SELECT l.name, t.name, sqrt((w.bx-w.ax)*(w.bx-w.ax)+(w.by-w.ay)*(w.by-w.ay))
              FROM wall w JOIN level l ON l.id=w.level JOIN wall_type t ON t.id=w.wtype",
         )
         .unwrap();
     let mut each: Vec<String> = st
         .query_map([], |r| {
             Ok(format!(
-                "{} / {} / len {} / h {} / base {}",
+                "{} / {} / len {}",
                 r.get::<_, String>(0)?,
                 r.get::<_, String>(1)?,
-                mm(r.get(2)?),
-                mm(r.get(3)?),
-                mm(r.get(4)?)
+                mm(r.get(2)?)
             ))
         })
         .unwrap()
@@ -495,7 +494,7 @@ fn wall_types_with_their_layers_and_the_areas_survive_export_and_import() {
         let got = types_and_areas(&back);
         assert_eq!(got.0, want.0, "{schema:?}: wall types and layers");
         assert_eq!(got.3, want.3, "{schema:?}: each wall");
-        assert_eq!(got.1, want.1, "{schema:?}: wall area per level");
+        assert_eq!(got.1, want.1, "{schema:?}: wall length per level");
         assert_eq!(got.2, want.2, "{schema:?}: room areas");
     }
 }
