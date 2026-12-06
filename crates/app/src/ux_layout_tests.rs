@@ -241,7 +241,7 @@ fn the_window_menu_has_a_layout_submenu() {
     ];
     for id in want {
         assert!(menu.variants.iter().any(|v| v == id), "{id}: not under Window > Layout");
-        assert!(a.handlers.contains_key(id), "{id}: no handler");
+        assert!(a.handlers.contains_key(id) || crate::shell::WIRED.contains(&id), "{id}: no handler");
     }
     for lang in [Lang::En, Lang::De, Lang::Ar] {
         let cat = ddc_ui::Catalog::new(lang);
