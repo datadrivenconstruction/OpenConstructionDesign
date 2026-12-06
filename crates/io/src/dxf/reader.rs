@@ -415,9 +415,6 @@ pub fn read_file_ctl(path: &Path, c: &crate::job::Progress) -> Result<DxfDocumen
         c.set(d);
         c.set_detail(what);
     };
-    if is_binary_dxf(&bytes) {
-        return read_pairs_at(super::bin::pairs(&bytes, &stop)?, &stop, &progress);
-    }
     let text = decode_bytes(&bytes);
     drop(bytes);
     read_str_at(&text, &stop, &progress)
@@ -454,9 +451,6 @@ pub fn read_bytes(bytes: &[u8]) -> Result<DxfDocument, DxfError> {
 pub fn read_bytes_with(bytes: &[u8], stop: &dyn Fn() -> bool) -> Result<DxfDocument, DxfError> {
     if crate::dwg::is_dwg(bytes) {
         return crate::dwg::read_bytes_stop(bytes, stop).map_err(|e| DxfError(e.to_string()));
-    }
-    if is_binary_dxf(bytes) {
-        return read_pairs_at(super::bin::pairs(bytes, stop)?, stop, &|_, _, _| {});
     }
     read_str_with(&decode_bytes(bytes), stop)
 }

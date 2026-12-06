@@ -115,11 +115,7 @@ pub fn version_of(bytes: &[u8]) -> Result<Version, DwgError> {
                     .map(|n| format!(", {n} entity records"))
                     .unwrap_or_default();
                 return Err(DwgError(
-                    format!(
-                        "format {s} (R12 or older{n}) is not supported; save as R13 or newer. \
-                         In the program that made the drawing, or any drawing converter, save it \
-                         as DXF (any version) or as DWG 2000 or newer"
-                    ),
+                    format!("format {s} (R12 or older{n}) is not supported; save as R13 or newer"),
                     DwgErrorKind::Legacy,
                 ));
             }
