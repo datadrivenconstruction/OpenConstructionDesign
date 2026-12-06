@@ -31,6 +31,8 @@ pub enum RoofError {
     /// The skeleton did not converge (degenerate input).
     Stuck,
     BadProfile,
+    /// An edge overhang that is negative or not a number.
+    BadOverhang,
 }
 
 /// Roof from an outline.
@@ -460,10 +462,9 @@ impl Front {
 }
 
 /// Canonical outline form: counter-clockwise, no duplicates; collinear edges of equal slope merged.
-fn normalize(
-    ring: &[V2],
-    slopes: &[Option<f64>],
-) -> Result<(Vec<V2>, Vec<Option<f64>>), RoofError> {
+type Edges = (Vec<V2>, Vec<Option<f64>>, Vec<Option<f64>>);
+
+fn normalize(ring: &[V2], slopes: &[Option<f64>], eaves: &[Option<f64>]) -> Result<Edges, RoofError> {
     if ring.len() < 3 || slopes.len() != ring.len() {
         return Err(RoofError::TooFewPoints);
     }
@@ -475,14 +476,16 @@ fn normalize(
         }
     }
     let n = ring.len();
-    let (mut r, mut sl): (Vec<V2>, Vec<Option<f64>>) = if poly::area(ring) < 0.0 {
+    let eave = |i: usize| eaves.get(i).copied().flatten();
+    let (mut r, mut sl, mut oh): Edges = if poly::area(ring) < 0.0 {
         // reversal: new edge j is old edge n−2−j
         (
             (0..n).map(|j| ring[n - 1 - j]).collect(),
             (0..n).map(|j| slopes[(2 * n - 2 - j) % n]).collect(),
+            (0..n).map(|j| eave((2 * n - 2 - j) % n)).collect(),
         )
     } else {
-        (ring.to_vec(), slopes.to_vec())
+        (ring.to_vec(), slopes.to_vec(), (0..n).map(eave).collect())
     };
     let scale = r.iter().map(|p| p.len()).fold(1.0, f64::max);
     loop {
@@ -505,7 +508,8 @@ fn normalize(
                     (Some(x), Some(y)) => (x - y).abs() < 1e-9,
                     _ => false,
                 };
-                if !same {
+                let (ea, eb) = (oh[(i + m - 1) % m], oh[i]);
+                if !same || ea.map(|x| (x * 1e9).round()) != eb.map(|x| (x * 1e9).round()) {
                     continue;
                 }
                 hit = Some((i, false));
@@ -516,6 +520,7 @@ fn normalize(
             Some((i, _)) => {
                 r.remove(i);
                 sl.remove(i);
+                oh.remove(i);
             }
             None => break,
         }
@@ -532,7 +537,7 @@ fn normalize(
             }
         }
     }
-    Ok((r, sl))
+    Ok((r, sl, oh))
 }
 
 fn chain3(segs: &[(V3, V3)], eps: f64) -> Vec<Vec<V3>> {
@@ -601,7 +606,16 @@ fn simplify(p: Vec<V3>, eps: f64) -> Vec<V3> {
 
 impl Footprint {
     pub fn build(&self) -> Result<Roof, RoofError> {
-        let (ring, slopes) = normalize(&self.ring, &self.slopes)?;
+        self.build_eaves(&[])
+    }
+
+    /// Like `build`, with a horizontal overhang of its own for edge i where `eaves[i]` is set:
+    /// the roof planes stay, the edge's eave is cut at its own height.
+    pub fn build_eaves(&self, eaves: &[Option<f64>]) -> Result<Roof, RoofError> {
+        if eaves.iter().flatten().any(|o| !(o.is_finite() && *o >= 0.0)) {
+            return Err(RoofError::BadOverhang);
+        }
+        let (ring, slopes, eaves) = normalize(&self.ring, &self.slopes, eaves)?;
         let n = ring.len();
         let speed = |deg: Option<f64>| deg.map_or(0.0, |d| 1.0 / d.to_radians().tan());
         let s0: Vec<f64> = slopes.iter().map(|s| speed(*s)).collect();
@@ -611,8 +625,16 @@ impl Footprint {
         }
         let scale = ring.iter().map(|p| p.len()).fold(1.0, f64::max);
         let eps = 1e-9 * scale;
-        // overhang: edge lines are offset outward by time T (gables by `overhang`)
-        let tt = self.overhang.max(0.0) / smax;
+        // overhang: edge lines are offset outward by time T (gables by `overhang`); an edge with an
+        // overhang of its own needs time o/s, and the lowest eave sets T
+        let t_def = self.overhang.max(0.0) / smax;
+        let t_own: Vec<f64> = (0..n)
+            .map(|i| match (eaves[i], s0[i] > 0.0) {
+                (Some(o), true) => o / s0[i],
+                _ => t_def,
+            })
+            .collect();
+        let tt = (0..n).filter(|&i| s0[i] > 0.0).map(|i| t_own[i]).fold(0.0, f64::max);
         let mut edges = vec![];
         let mut s0x = s0.clone();
         for i in 0..n {
@@ -637,7 +659,7 @@ impl Footprint {
             let shift = if s0[i] > 0.0 {
                 s0[i] * tt
             } else {
-                self.overhang.max(0.0)
+                eaves[i].unwrap_or(self.overhang).max(0.0)
             };
             edges.push(Edge {
                 n: nrm,
@@ -765,6 +787,56 @@ impl Footprint {
             }
         }
         faces.extend(extra);
+        // an edge with less overhang than T: its face below its own eave is cut off (a gable
+        // starts at the lower eave beside it), and at a convex corner the neighbouring face stops
+        // at the edge's own line, so the plan is the outline offset edge by edge
+        let cut = |e: usize| -> f64 {
+            if s0[e] > 0.0 {
+                self.base_z - t_own[e]
+            } else {
+                let (a, b) = ((e + n - 1) % n, (e + 1) % n);
+                let z = |k: usize| if s0[k] > 0.0 { self.base_z - t_own[k] } else { z0 };
+                z(a).min(z(b))
+            }
+        };
+        if (0..n).any(|e| s0[e] > 0.0 && cut(e) > z0 + eps) {
+            let dir = |e: usize| {
+                let (p, q) = (ring[e], ring[(e + 1) % n]);
+                (q - p) * (1.0 / (q - p).len())
+            };
+            // (inward normal, offset) of edge e's own eave line
+            let line = |e: usize| {
+                let d = dir(e);
+                let nrm = v2(-d.y, d.x);
+                let own = if s0[e] > 0.0 { s0[e] * t_own[e] } else { eaves[e].unwrap_or(self.overhang).max(0.0) };
+                (nrm, nrm.dot(ring[e]) - own)
+            };
+            faces = faces
+                .into_iter()
+                .filter_map(|mut f| {
+                    if f.edge >= n {
+                        return Some(f);
+                    }
+                    let e = f.edge;
+                    let mut pts = f.pts.clone();
+                    if cut(e) > z0 + eps {
+                        pts = clip_by(&pts, |p| p.z - cut(e));
+                    }
+                    for k in [(e + n - 1) % n, (e + 1) % n] {
+                        let (a, b) = if k == (e + 1) % n { (e, k) } else { (k, e) };
+                        if dir(a).cross(dir(b)) > 1e-12 && cut(k) > z0 + eps {
+                            let (nrm, c) = line(k);
+                            pts = clip_by(&pts, |p| nrm.dot(v2(p.x, p.y)) - c);
+                        }
+                    }
+                    if pts == f.pts {
+                        return Some(f);
+                    }
+                    f.pts = simplify(pts, eps * 10.0);
+                    (f.pts.len() >= 3 && newell(&f.pts).len() > eps * eps).then_some(f)
+                })
+                .collect();
+        }
         let lines = classify(&faces, z0, eps * 100.0);
         Ok(Roof {
             faces,
@@ -813,6 +885,24 @@ impl Extrusion {
             eave_z: base_z + zmin,
         })
     }
+}
+
+/// The part of a planar polygon where the linear `f` is not negative (one half-space,
+/// Sutherland-Hodgman).
+fn clip_by(pts: &[V3], f: impl Fn(V3) -> f64) -> Vec<V3> {
+    let mut out = vec![];
+    for i in 0..pts.len() {
+        let (a, b) = (pts[i], pts[(i + 1) % pts.len()]);
+        let (fa, fb) = (f(a), f(b));
+        if fa >= 0.0 {
+            out.push(a);
+        }
+        if (fa >= 0.0) != (fb >= 0.0) {
+            let t = fa / (fa - fb);
+            out.push(a + (b - a) * t);
+        }
+    }
+    out
 }
 
 pub(crate) fn plane_z(f: &RoofFace, p: V2) -> f64 {
@@ -1547,3 +1637,70 @@ mod tests {
 #[cfg(test)]
 #[path = "roof_plan_tests.rs"]
 mod plan_tests;
+
+#[cfg(test)]
+mod eave_tests {
+    use super::*;
+
+    fn house(slopes: Vec<Option<f64>>) -> Footprint {
+        Footprint {
+            ring: vec![v2(0.0, 0.0), v2(10.0, 0.0), v2(10.0, 6.0), v2(0.0, 6.0)],
+            slopes,
+            base_z: 3.0,
+            overhang: 0.5,
+            mansard: None,
+        }
+    }
+
+    fn extent(r: &Roof) -> [f64; 4] {
+        let mut e = [f64::MAX, f64::MAX, f64::MIN, f64::MIN];
+        for p in r.faces.iter().flat_map(|f| f.pts.iter()) {
+            e = [e[0].min(p.x), e[1].min(p.y), e[2].max(p.x), e[3].max(p.y)];
+        }
+        e
+    }
+
+    fn near(a: [f64; 4], b: [f64; 4]) -> bool {
+        a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1e-9)
+    }
+
+    #[test]
+    fn no_edge_overhang_builds_the_roof_as_before() {
+        let f = house(vec![Some(30.0); 4]);
+        assert_eq!(f.build_eaves(&[None; 4]).unwrap(), f.build().unwrap());
+    }
+
+    #[test]
+    fn one_edge_overhangs_more_the_planes_stay_and_the_plan_is_offset_edge_by_edge() {
+        let f = house(vec![Some(30.0); 4]);
+        let r = f.build_eaves(&[Some(1.2), None, None, None]).unwrap();
+        assert!(near(extent(&r), [-0.5, -1.2, 10.5, 6.5]), "{:?}", extent(&r));
+        let tan = 30f64.to_radians().tan();
+        let eave = |y: f64| {
+            r.lines
+                .iter()
+                .find(|l| l.kind == LineKind::Eave && (l.a.y - y).abs() < 1e-9 && (l.b.y - y).abs() < 1e-9)
+                .map(|l| l.a.z)
+        };
+        assert!((eave(-1.2).unwrap() - (3.0 - 1.2 * tan)).abs() < 1e-9);
+        assert!((eave(6.5).unwrap() - (3.0 - 0.5 * tan)).abs() < 1e-9);
+        // the ridge is where it was
+        let top = |r: &Roof| r.faces.iter().flat_map(|f| f.pts.iter()).map(|p| p.z).fold(f64::MIN, f64::max);
+        assert!((top(&r) - top(&f.build().unwrap())).abs() < 1e-9);
+        // every face lies on its own plane through the wall line at base_z
+        for face in r.faces.iter().filter(|f| f.sloped) {
+            for p in &face.pts {
+                let d = [p.y, 10.0 - p.x, 6.0 - p.y, p.x][face.edge];
+                assert!((p.z - (3.0 + d * tan)).abs() < 1e-9, "edge {}: {p:?}", face.edge);
+            }
+        }
+    }
+
+    #[test]
+    fn a_gable_edge_takes_its_own_overhang_and_a_negative_one_is_refused() {
+        let f = house(vec![Some(30.0), None, Some(30.0), None]);
+        let r = f.build_eaves(&[None, Some(1.0), None, None]).unwrap();
+        assert!(near(extent(&r), [-0.5, -0.5, 11.0, 6.5]), "{:?}", extent(&r));
+        assert_eq!(f.build_eaves(&[Some(-0.1), None, None, None]), Err(RoofError::BadOverhang));
+    }
+}

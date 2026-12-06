@@ -1,0 +1,5 @@
+{
+ "click.f.eaves": "Overhang per edge",
+ "click.tip.eave": "Horizontal overhang of this edge past the wall line. Empty takes the roof overhang ({roof}).",
+ "click.err.eave": "An overhang is from 0 to {max}; leave it empty for the roof overhang"
+}

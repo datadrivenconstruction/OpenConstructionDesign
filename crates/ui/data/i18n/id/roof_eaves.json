@@ -1,0 +1,5 @@
+{
+ "click.f.eaves": "Overstek per tepi",
+ "click.tip.eave": "Overstek horizontal tepi ini melewati garis dinding. Kosong memakai overstek atap ({roof}).",
+ "click.err.eave": "Overstek dari 0 sampai {max}; kosongkan untuk overstek atap"
+}
