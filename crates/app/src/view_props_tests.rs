@@ -100,7 +100,8 @@ fn a_section_takes_its_scale_and_far_clip() {
     assert!(sec.far_clip && sec.depth == 2.5 && sec.a == s.a && sec.name == "A");
     assert!(now.range.is_none());
     assert!(!apply(&mut e, v, Patch { cut: Some(1.0), ..Default::default() }), "a section has no plan range");
-    assert!(!apply(&mut e, ViewKey::Plan(e.level), Patch { far_clip: Some(true), ..Default::default() }));
+    let plan = ViewKey::Plan(e.level);
+    assert!(!apply(&mut e, plan, Patch { far_clip: Some(true), ..Default::default() }));
 }
 
 #[test]
