@@ -39,8 +39,8 @@ jobs:
               done
             done
           }
-          scene move 'at 3,0\nframes 4\nrun mod.move\nframes 4\nat 1,0\nhover 1,-1.2\nframes 6\nshot move-@L@.png'
-          scene esc 'tab view\nframes 2\nat 3,0\nframes 6\nshot esc-selected-@L@.png\nkey escape\nframes 6\nshot esc-cleared-@L@.png'
+          scene move 'at 3,4\nframes 4\nrun mod.move\nframes 4\nat 1,4\nhover 1,2.8\nframes 6\nshot move-@L@.png'
+          scene esc 'tab view\nframes 2\nat 3,4\nframes 6\nshot esc-selected-@L@.png\nkey escape\nframes 6\nshot esc-cleared-@L@.png'
           ls shots
       - uses: actions/upload-artifact@v4
         if: always()
