@@ -410,12 +410,29 @@ fn a_refused_bar_value_says_why_and_changes_nothing() {
         ("rule", "max 0.1", "stirrups"),
         ("rtype", "99999", "rebar type 99999 not found"),
         ("layout", "area", "place a new set"),
-        ("host", "1", "place a new set"),
+        ("host", "1", "host is [kind, id]"),
     ] {
         let e = set(m, "rebar_set", id, name, v).unwrap_err().to_string();
         assert!(e.contains(says), "{name}: {e}");
         assert_eq!(rebar_r(m, id).unwrap(), was, "{name}");
     }
+}
+
+#[test]
+fn a_rebar_set_moves_to_another_host_by_name_as_the_panel_moves_it() {
+    let mut c = ctx("rebar_set");
+    let (id, m) = (c.id, &mut c.ed.model);
+    let was = rebar_r(m, id).unwrap();
+    assert_eq!(was.host_kind, "beam");
+    let mut spec = m.beam(was.host).unwrap();
+    spec.a.1 += 500.0;
+    spec.b.1 += 500.0;
+    let far = m.add_beam(&spec).unwrap();
+    set(m, "rebar_set", id, "host", &format!("[\"beam\", {far}]")).unwrap();
+    let now = rebar_r(m, id).unwrap();
+    assert_eq!((now.host_kind.as_str(), now.host), ("beam", far));
+    m.undo().unwrap();
+    assert_eq!(rebar_r(m, id).unwrap(), was, "one undo step puts the bars back");
 }
 
 #[test]

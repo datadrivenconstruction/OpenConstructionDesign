@@ -1060,6 +1060,11 @@ pub static FIELDS: &[Field] = &[
         |m, id, t| {
             let (kind, host): (String, i64) = serde_json::from_str(t)
                 .map_err(|_| Error::Invalid("host is [kind, id], as [\"beam\", 12]".into()))?;
+            let s = rebar_r(m, id)?;
+            // its own host back is no move: nothing to place again
+            if s.host_kind == kind && s.host == host {
+                return Ok(());
+            }
             m.rehost_rebar_sets(&[id], &kind, host)
         }),
     field!("rebar_set", "shape", "choice", "00 straight, 11 L, 21 U", ["shape"],
