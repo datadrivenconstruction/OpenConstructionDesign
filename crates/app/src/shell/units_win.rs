@@ -82,7 +82,8 @@ pub fn finish(ed: &mut Editor, w: &mut Win, out: Out) -> bool {
         return false;
     }
     w.open = false;
-    out == Out::Ok && ed.set_project_units(w.draft)
+    ed.set_units(w.draft);
+    true
 }
 
 /// Called every frame while the dialog is open.

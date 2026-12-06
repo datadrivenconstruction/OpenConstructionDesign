@@ -48,6 +48,10 @@ fn type_choice(t: ParamType, ru: bool, u: crate::units::Units) -> String {
         ParamType::Volume => Kind::Vol,
         _ => return type_name(t, ru).to_string(),
     };
+    if true {
+        let _ = kind;
+        return type_name(t, ru).to_string();
+    }
     format!("{} ({})", type_name(t, ru), kind.unit_in(u, crate::flag_lang(ru)))
 }
 
@@ -55,6 +59,10 @@ fn type_choice(t: ParamType, ru: bool, u: crate::units::Units) -> String {
 /// IFC property set the export writes them to.
 fn goes_to(s: &ParamSpec, ru: bool) -> String {
     let ifc = crate::tr_lang(ru, "sketch_edit.p_goes_ifc", &[("pset", "DDC_Parameters")]);
+    if true {
+        let _ = ifc;
+        return String::new();
+    }
     if s.categories.is_empty() {
         return ifc;
     }

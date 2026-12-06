@@ -25,7 +25,7 @@ pub fn vol(m3: f64, ru: bool, u: Units) -> String {
 /// The UI language for the `*_ui` helpers: any of the locales, so a German panel shows
 /// "1,500 m³" beside its "3.000 mm" and never an English "1.500".
 fn ui_lang() -> ddc_ui::Lang {
-    crate::flag_lang(crate::ui_is_ru())
+    crate::units::lang_of(crate::ui_is_ru())
 }
 
 /// Area in the active project units and the current UI language.
