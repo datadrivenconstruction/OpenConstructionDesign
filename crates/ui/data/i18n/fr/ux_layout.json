@@ -1,3 +1,7 @@
 {
- "ux_layout.table_hidden": "Tableau masqué. Le même bouton le réaffiche à la même hauteur."
+ "ux_layout.table_hidden": "Tableau masqué. Le même bouton le réaffiche à la même hauteur.",
+ "ux_layout.no_table": "Aucun tableau n'est ouvert.",
+ "ux_layout.reset_done": "Disposition réinitialisée : panneaux, ruban et vues par défaut.",
+ "cmd.view.schedule.close": "Fermer la nomenclature",
+ "cmd.view.schedule.close.desc": "Masque le tableau et revient à la vue précédente. Échap fait de même quand rien d'autre n'est en cours."
 }

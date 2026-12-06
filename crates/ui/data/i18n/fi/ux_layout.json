@@ -1,3 +1,7 @@
 {
- "ux_layout.table_hidden": "Taulukko piilotettu. Sama painike näyttää sen uudelleen samalla korkeudella."
+ "ux_layout.table_hidden": "Taulukko piilotettu. Sama painike näyttää sen uudelleen samalla korkeudella.",
+ "ux_layout.no_table": "Yhtään taulukkoa ei ole auki.",
+ "ux_layout.reset_done": "Asettelu palautettu: oletuspaneelit, valintanauha ja näkymät.",
+ "cmd.view.schedule.close": "Sulje luettelo",
+ "cmd.view.schedule.close.desc": "Piilottaa taulukon ja palaa edelliseen näkymään. Esc tekee saman, kun mitään muuta ei ole käynnissä."
 }

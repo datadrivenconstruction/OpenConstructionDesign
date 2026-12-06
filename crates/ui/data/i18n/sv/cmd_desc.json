@@ -100,7 +100,7 @@
  "cmd.view.elevation.desc": "Skapar fasadvyer för varje väderstreck på byggnaden.",
  "cmd.view.tabs.desc": "Håller vyflikarna överst, med plan- och 3D-flikarna, även när ingen sektion är öppen. Kör igen för att visa dem bara för öppna vyer.",
  "cmd.view.tile.desc": "Visar planen bredvid 3D, eller bredvid den öppna sektionen eller fasaden. Kör igen för att återgå till en enda vy.",
- "cmd.view.ui.desc": "Öppnar gränssnittsinställningar: layout, menyflik och val av paneler.",
+ "cmd.view.ui.desc": "Fönsterlayout: växla, gå tillbaka, spara, exportera, importera eller återställ. Knappen öppnar gränssnittsinställningarna.",
  "cmd.view.zoom_fit.desc": "Zoomar vyn så att hela modellen får plats i fönstret.",
  "cmd.view.level_up.desc": "Byter vyn till våningen över den aktuella.",
  "cmd.view.level_down.desc": "Byter vyn till våningen under den aktuella.",
