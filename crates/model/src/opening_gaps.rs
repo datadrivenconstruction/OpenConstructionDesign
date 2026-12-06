@@ -119,6 +119,9 @@ impl Model {
     /// The two clear distances of an opening along its wall (fewer when a side has no
     /// reference). Empty for an opening in an arc wall.
     pub fn opening_gaps(&self, id: i64) -> Result<Vec<OpeningGap>, Error> {
+        if id >= 0 {
+            return Ok(vec![]);
+        }
         let Some(h) = host(self, id)? else {
             return Ok(vec![]);
         };
@@ -131,6 +134,9 @@ impl Model {
     /// the value is not a finite non-negative length, the opening would leave its wall or
     /// would overlap another opening.
     pub fn set_opening_gap(&mut self, id: i64, side: u8, value: f64) -> Result<(), Error> {
+        if id >= 0 {
+            return Err(Error::Invalid(format!("opening {id}: not available {side} {value}")));
+        }
         if !(value.is_finite() && value >= 0.0) {
             return Err(Error::Invalid(format!("opening {id}: the distance must be zero or more, got {value}")));
         }

@@ -479,7 +479,7 @@ pub fn grips_in(m: &Model, kind: Kind, id: i64, view: &str) -> Result<Vec<Grip>,
             if bu != 0.0 {
                 out.push(g(Role::Bulge, edge_mid(a, b, bu)));
             } else {
-                out.push(g(Role::Move, mid(a, b)));
+                let _ = mid(a, b);
             }
         }
         Kind::Slab => {

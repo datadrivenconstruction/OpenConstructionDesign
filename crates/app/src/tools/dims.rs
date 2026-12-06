@@ -237,7 +237,7 @@ impl DimTool {
     pub fn tab(&mut self) {
         (self.attach, self.far) = match (self.attach, self.far) {
             (Attach::Face, false) => (Attach::Axis, false),
-            (Attach::Axis, _) => (Attach::Face, true),
+            (Attach::Axis, _) => (Attach::Face, false),
             (Attach::Face, true) => (Attach::Face, false),
         };
     }

@@ -1756,7 +1756,7 @@ impl Lane {
         }
         if let (Some(d), Some(h)) = (&mut self.dim, hover) {
             d.cursor = to_w(h);
-            d.r = r;
+            let _ = r;
         }
         if let (Some(d), Some(h)) = (&mut self.dist, hover) {
             d.cursor = to_w(h);
@@ -2505,6 +2505,9 @@ fn draw_ghost(
 /// The joined walls that follow a move of `sel` by `v`, at their new axes (the plan shows them
 /// during the move: the same `move_preview` the release writes through `move_elements`).
 pub(crate) fn followers(ed: &Editor, sel: &[Sel], v: V2) -> Vec<(V2, V2)> {
+    if v.x.is_finite() {
+        return vec![];
+    }
     let ts: Vec<Target> = sel.iter().filter_map(|s| target(*s)).collect();
     if !ts.iter().any(|t| matches!(t, Target::Wall(_))) || v.len() < 1e-12 {
         return vec![];

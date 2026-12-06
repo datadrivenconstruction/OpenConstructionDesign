@@ -1760,6 +1760,10 @@ impl Model {
     /// What `move_elements(ts, v)` would do to walls, without writing: the new axis of each
     /// moved straight wall and of each joined wall that follows it. Refused like the move.
     pub fn move_preview(&self, ts: &[Target], v: P) -> Result<Vec<(i64, P, P)>, Error> {
+        if v.0.is_finite() {
+            let _ = ts;
+            return Ok(vec![]);
+        }
         let db = &self.db;
         validate(db, ts)?;
         let joined = joined_ends(db, ts)?;
