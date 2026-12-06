@@ -36,12 +36,13 @@ jobs:
       - shell: bash
         timeout-minutes: 25
         run: |
+          d=$(pwd -W)/shots
           for l in en de ar; do for t in light dark; do
             n="plan-$l-$t"
-            printf 'size 1366x768\nlang %s\ntheme %s\nopen shots/din.ddc\nfit\nframes 8\nshot shots/%s.png\n' "$l" "$t" "$n" > "shots/$n.txt"
+            printf 'size 1366x768\nlang %s\ntheme %s\nopen %s/din.ddc\nfit\nframes 8\nshot %s/%s.png\n' "$l" "$t" "$d" "$d" "$n" > "shots/$n.txt"
             timeout 180 target/debug/ddc-app.exe --ui-shot "shots/$n.txt" --no-recovery > "shots/$n.log" 2>&1 || echo "failed $n"
             n="sheet-$l-$t"
-            printf 'size 1366x768\nlang %s\ntheme %s\nopen shots/din.ddc\nsheet-demo canvas\nframes 8\nshot shots/%s.png\n' "$l" "$t" "$n" > "shots/$n.txt"
+            printf 'size 1366x768\nlang %s\ntheme %s\nopen %s/din.ddc\nsheet-demo canvas\nframes 8\nshot %s/%s.png\n' "$l" "$t" "$d" "$d" "$n" > "shots/$n.txt"
             timeout 180 target/debug/ddc-app.exe --ui-shot "shots/$n.txt" --no-recovery > "shots/$n.log" 2>&1 || echo "failed $n"
           done; done
           ls shots
