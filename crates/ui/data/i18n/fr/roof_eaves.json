@@ -1,0 +1,5 @@
+{
+ "click.f.eaves": "Débord par arête",
+ "click.tip.eave": "Débord horizontal de cette arête au-delà de la ligne du mur. Vide reprend le débord du toit ({roof}).",
+ "click.err.eave": "Un débord va de 0 à {max} ; laissez vide pour le débord du toit"
+}

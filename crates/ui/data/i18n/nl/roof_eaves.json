@@ -1,0 +1,5 @@
+{
+ "click.f.eaves": "Overstek per rand",
+ "click.tip.eave": "Horizontale overstek van deze rand voorbij de wandlijn. Leeg neemt de dakoverstek ({roof}).",
+ "click.err.eave": "Een overstek is 0 tot {max}; laat leeg voor de dakoverstek"
+}

@@ -499,6 +499,7 @@ pub(crate) fn upgrade(db: &mut Connection, path: Option<&str>) -> Result<(), Err
     crate::opening_comp::migrate(&tx)?;
     crate::joints::migrate(&tx)?;
     crate::elem_types::migrate(&tx)?;
+    crate::roofs::migrate(&tx)?;
     crate::measure::migrate(&tx)?;
     crate::scope::migrate(&tx)?;
     tx.execute(

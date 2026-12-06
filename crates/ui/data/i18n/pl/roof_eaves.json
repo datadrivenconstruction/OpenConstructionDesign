@@ -1,0 +1,5 @@
+{
+ "click.f.eaves": "Okap dla każdej krawędzi",
+ "click.tip.eave": "Poziomy wysięg okapu tej krawędzi poza linię ściany. Puste pole przyjmuje okap dachu ({roof}).",
+ "click.err.eave": "Okap ma od 0 do {max}; zostaw puste, aby użyć okapu dachu"
+}
