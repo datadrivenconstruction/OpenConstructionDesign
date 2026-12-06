@@ -42,6 +42,8 @@ pub struct Autosave {
     side_last: u64,
     last_at: Instant,
     remind_at: Instant,
+    /// The unsaved-work reminder was shown this session (once is enough; the status dot stays).
+    reminded: bool,
     /// Time of the last successful snapshot ("12:04").
     pub last_ok: Option<String>,
     /// Text of the last write error (⚠ in the status bar).
@@ -127,6 +129,7 @@ impl Default for Autosave {
             side_last: 0,
             last_at: now,
             remind_at: now,
+            reminded: false,
             last_ok: None,
             failed: None,
             alerted: false,
@@ -871,10 +874,11 @@ impl EditorApp {
             ctx.request_repaint_after(Duration::from_secs(5));
         }
         let remind = Duration::from_secs(u64::from(p.remind_min) * 60);
-        if p.remind_min > 0 && changes > 0 && a.remind_at.elapsed() >= remind {
+        if p.remind_min > 0 && changes > 0 && !a.reminded && a.remind_at.elapsed() >= remind {
             a.remind_at = Instant::now();
+            a.reminded = true;
             let msg = self.sh.cat.t("autosave.remind_toast");
-            self.sh.toasts.push(Level::Info, msg, None);
+            self.sh.toasts.push_passing(Level::Info, msg);
         }
     }
 

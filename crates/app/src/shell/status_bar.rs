@@ -533,6 +533,8 @@ enum Act {
     Pinned(bool),
     MsgsSeen,
     MsgsClear,
+    /// Open the warnings list (grouped by kind, each with its element), apart from the log.
+    Warnings,
     /// Open the assistant (a click on its status never closes it).
     ShowAi,
 }
@@ -839,6 +841,7 @@ pub fn show(a: &mut EditorApp, ui: &mut egui::Ui) {
             Act::Pinned(on) => a.sel_flags[1] = on,
             Act::MsgsSeen => a.sh.toasts.mark_seen(),
             Act::MsgsClear => a.sh.toasts.clear_history(),
+            Act::Warnings => a.warnings_open = true,
             Act::ShowAi => crate::ai::ui::open_panel(a),
             Act::Task(tasks_ui::PillAct::Retry(cmd)) => {
                 a.chrome.tasks.calm = Default::default();
@@ -1666,10 +1669,20 @@ impl Painter<'_> {
     fn msgs_menu(&mut self, resp: &egui::Response, v: &View) {
         use ddc_ui::notify::Level;
         let (th, c) = (self.th, self.c);
-        let (mut seen, mut clear) = (false, false);
+        let (mut seen, mut clear, mut warn) = (false, false, false);
         let icons = &mut *self.icons;
+        let flagged = v.faults.errors + v.faults.warnings;
         up_menu(resp, |ui| {
             seen = true;
+            // model warnings live in their own list; the log below is only what happened
+            if flagged > 0 {
+                let t = c.tf("warn.title", &[("n", &flagged.to_string())]);
+                if menu_row(ui, th, icons, Some("warning"), &t, Trail::None, false).clicked() {
+                    warn = true;
+                    ui.close();
+                }
+                ui.separator();
+            }
             section(ui, th, &c.t("messages.title"));
             egui::ScrollArea::vertical()
                 .max_height(MSGS_H)
@@ -1677,15 +1690,25 @@ impl Painter<'_> {
                 .show(ui, |ui| {
                     for (level, time, text) in &v.msgs.rows {
                         let w = ui.available_width().max(MENU_W);
-                        let (r, resp) =
-                            ui.allocate_exact_size(Vec2::new(w, th.d().row), Sense::hover());
+                        let tg = ui.painter().layout_no_wrap(time.clone(), th.font(Role::Numeric), th.c("text.secondary"));
+                        let lead = 2.0 * space::SM + space::XS + tg.size().x.max(MSG_TIME_W) + space::SM;
+                        // the whole message, wrapped: a cut line hides the part that matters
+                        let body = ui.painter().layout(
+                            display(text).into_owned(),
+                            th.font(Role::Body),
+                            th.c("text.primary"),
+                            (w - lead - space::SM).max(MSG_TIME_W),
+                        );
+                        let row = th.d().row;
+                        let h = (body.size().y + 2.0 * space::XS).max(row);
+                        let (r, _) = ui.allocate_exact_size(Vec2::new(w, h), Sense::hover());
                         let col = match level {
                             Level::Error => th.c("error"),
                             Level::Warning => th.c("warning"),
                             Level::Success => th.c("success"),
                             Level::Info => th.c("text.secondary"),
                         };
-                        let cy = r.center().y;
+                        let cy = r.top() + row / 2.0;
                         let p = ui.painter();
                         let mut x = r.left() + space::SM;
                         p.circle_filled(
@@ -1694,24 +1717,11 @@ impl Painter<'_> {
                             col,
                         );
                         x += space::SM + space::XS;
-                        let g = p.layout_no_wrap(
-                            time.clone(),
-                            th.font(Role::Numeric),
-                            th.c("text.secondary"),
-                        );
-                        let tw = g.size().x;
-                        p.galley(egui::pos2(x, cy - g.size().y / 2.0), g, th.c("text.secondary"));
+                        let tw = tg.size().x;
+                        p.galley(egui::pos2(x, cy - tg.size().y / 2.0), tg, th.c("text.secondary"));
                         x += tw.max(MSG_TIME_W) + space::SM;
-                        let g = widgets::elide(
-                            ui,
-                            text,
-                            th.font(Role::Body),
-                            th.c("text.primary"),
-                            (r.right() - space::SM - x).max(0.0),
-                        );
-                        ui.painter()
-                            .galley(egui::pos2(x, cy - g.size().y / 2.0), g, th.c("text.primary"));
-                        resp.on_hover_text(text.as_str());
+                        let top = if body.size().y > row { r.top() + space::XS } else { cy - body.size().y / 2.0 };
+                        p.galley(egui::pos2(x, top), body, th.c("text.primary"));
                     }
                 });
             ui.separator();
@@ -1736,6 +1746,9 @@ impl Painter<'_> {
         }
         if clear {
             self.acts.push(Act::MsgsClear);
+        }
+        if warn {
+            self.acts.push(Act::Warnings);
         }
     }
 

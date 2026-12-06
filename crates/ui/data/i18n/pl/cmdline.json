@@ -2,7 +2,7 @@
  "cmdl.mode_cmd": "Kom.",
  "cmdl.mode_ai": "AI",
  "cmdl.toggle": "Polecenia lub asystent AI (Ctrl+J)",
- "cmdl.hint": "Polecenie lub skrót (W, L, M, RO), punkt #x;y, @dx;dy, d<kąt. Ctrl+J: zapytaj asystenta AI",
+ "cmdl.hint": "Polecenie lub skrót (WA, DO, MV, RO, ?), punkt #x;y, @dx;dy, d<kąt. Ctrl+J: zapytaj asystenta AI",
  "cmdl.hint_ai": "Zapytaj asystenta AI o model lub poproś o zmianę. Ctrl+J: powrót do poleceń",
  "cmdl.sent": "Wysłano do asystenta AI",
  "cmdl.failed": "Nie można tu uruchomić „{text}”",

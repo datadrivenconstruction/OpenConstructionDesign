@@ -489,7 +489,9 @@ pub fn save_now(app: &mut EditorApp) {
 fn h_repeat(app: &mut EditorApp) {
     let last = frecency::with(|u| u.last_repeatable(&app.sh.reg).map(String::from));
     let Some(id) = last else {
-        toast(app, Level::Info, "quick.repeat.none", &[]);
+        // a state, not an event: shown in passing, the log stays clean
+        let t = app.sh.cat.t("quick.repeat.none");
+        app.sh.toasts.push_passing(Level::Info, t);
         return;
     };
     let args = app.quick.last_args.clone();
@@ -726,6 +728,17 @@ mod tests {
     fn app() -> EditorApp {
         let ed = crate::editor::Editor::new_in_memory().unwrap();
         EditorApp::new(ed, None, "test".into())
+    }
+
+    /// "Nothing to repeat" is a passing state: the toast shows it, the message log keeps none.
+    #[test]
+    fn nothing_to_repeat_is_not_logged() {
+        let mut a = app();
+        let before = a.sh.toasts.history.len();
+        a.run("app.repeat");
+        let t = a.sh.cat.t("quick.repeat.none");
+        assert!(a.sh.toasts.visible().iter().any(|x| x.text == t), "no toast {t:?}");
+        assert_eq!(a.sh.toasts.history.len(), before, "logged: {:?}", a.sh.toasts.history);
     }
 
     #[test]

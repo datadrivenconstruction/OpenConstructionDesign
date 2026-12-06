@@ -2,7 +2,7 @@
  "cmdl.mode_cmd": "Befehl",
  "cmdl.mode_ai": "KI",
  "cmdl.toggle": "Befehle oder KI-Assistent (Strg+J)",
- "cmdl.hint": "Befehl oder Kürzel (W, L, M, RO), Punkt #x;y, @dx;dy, d<Winkel. Strg+J: KI-Assistenten fragen",
+ "cmdl.hint": "Befehl oder Kürzel (WA, DO, MV, RO, ?), Punkt #x;y, @dx;dy, d<Winkel. Strg+J: KI-Assistenten fragen",
  "cmdl.hint_ai": "Fragen Sie den KI-Assistenten zum Modell oder bitten Sie um eine Änderung. Strg+J: zurück zu den Befehlen",
  "cmdl.sent": "An den KI-Assistenten gesendet",
  "cmdl.failed": "„{text}“ kann hier nicht ausgeführt werden",

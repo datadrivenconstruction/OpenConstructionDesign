@@ -2,7 +2,7 @@
  "cmdl.mode_cmd": "Perintah",
  "cmdl.mode_ai": "AI",
  "cmdl.toggle": "Perintah atau asisten AI (Ctrl+J)",
- "cmdl.hint": "Perintah atau pintasan (W, L, M, RO), titik #x;y, @dx;dy, d<sudut. Ctrl+J: tanya asisten AI",
+ "cmdl.hint": "Perintah atau pintasan (WA, DO, MV, RO, ?), titik #x;y, @dx;dy, d<sudut. Ctrl+J: tanya asisten AI",
  "cmdl.hint_ai": "Tanya asisten AI tentang model atau minta perubahan. Ctrl+J: kembali ke perintah",
  "cmdl.sent": "Dikirim ke asisten AI",
  "cmdl.failed": "Tidak dapat menjalankan «{text}» di sini",
