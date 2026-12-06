@@ -179,6 +179,7 @@
  "view_props.far_clip": "Cắt xa",
  "view_props.far_clip_tip": "Ẩn phần nằm ngoài độ sâu góc nhìn",
  "view_props.far_depth": "Độ sâu góc nhìn",
+ "view_props.cut": "Mặt cắt",
  "view_props.section_box_tip": "Cắt xén góc nhìn 3D bằng một hộp; kéo các tay nắm để đổi kích thước",
  "view_props.template": "Mẫu góc nhìn",
  "view_props.template_none": "Không",
