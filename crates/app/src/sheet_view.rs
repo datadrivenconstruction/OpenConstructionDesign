@@ -41,6 +41,8 @@ mod print_view;
 mod props;
 #[cfg(test)]
 mod ux56c_tests;
+#[cfg(test)]
+mod no_sheets_tests;
 
 pub use dset::{
     build_drawing_set, mark_prefix, marks_to_assign, plan_drawing_set, plan_drawing_set_in, project_standard, DsetDialog,
@@ -2622,9 +2624,7 @@ fn cmd_place_legend(app: &mut EditorApp) {
 
 fn cmd_issue(app: &mut EditorApp) {
     if app.ed.model.sheets().map(|v| v.is_empty()).unwrap_or(true) {
-        let ru = app.sh.cat.lang == Lang::Ru;
-        let m = tr(ru, "shv.the_project_has_no_sheets");
-        app.sh.toasts.push(Level::Warning, m, None);
+        offer_sheets(app);
         return;
     }
     let i = issue::Issue::new(&app.ed, active());
@@ -2688,12 +2688,46 @@ fn cmd_sets(app: &mut EditorApp) {
 
 fn cmd_print(app: &mut EditorApp) {
     if app.ed.model.sheets().map(|v| v.is_empty()).unwrap_or(true) {
-        let ru = app.sh.cat.lang == Lang::Ru;
-        let m = tr(ru, "shv.the_project_has_no_sheets");
-        app.sh.toasts.push(Level::Warning, m, None);
+        offer_sheets(app);
         return;
     }
     with(|s| s.print = Some(Print::new(s.active)));
+}
+
+/// Plan sheets for every level with elements, at once: the assistant's `create_drawing_set`
+/// with plans only, the same options and the same build.
+pub const PLAN_SHEETS_CMD: &str = "view.plan_sheets";
+
+/// The sheet ids `PLAN_SHEETS_CMD` made, in order; one undo step.
+pub fn plan_sheets_now(ed: &mut Editor, ui: Lang) -> Result<Vec<i64>, String> {
+    let a = serde_json::json!({ "sections": false, "elevations": false, "schedules": false });
+    let (o, _) = crate::ai::dset_tool::options_for(&ed.model, &a, ui.code())?;
+    build_drawing_set(ed, o, ui)
+}
+
+/// Print or a revision with no sheet to take: a way on instead of a dead end.
+fn offer_sheets(app: &mut EditorApp) {
+    let c = &app.sh.cat;
+    let acts = vec![
+        ddc_ui::notify::ToastAction::new(c.t("shv.no_sheets.make_plans"), PLAN_SHEETS_CMD, true),
+        ddc_ui::notify::ToastAction::new(c.t("shv.no_sheets.new_sheet"), "view.sheet", false),
+    ];
+    let (title, why) = (c.t("shv.the_project_has_no_sheets"), c.t("shv.no_sheets.why"));
+    app.sh.toasts.push_choice(Level::Warning, title, Some(why), acts);
+}
+
+fn cmd_plan_sheets(app: &mut EditorApp) {
+    let made = plan_sheets_now(&mut app.ed, app.sh.cat.lang);
+    let (c, toasts) = (&app.sh.cat, &mut app.sh.toasts);
+    match made {
+        Ok(ids) if !ids.is_empty() => {
+            with(|st| open_sheet(st, ids[0]));
+            let m = format!("{}: {}", c.t("shv.sheets_created"), ids.len());
+            toasts.push_cmd(Level::Success, m, c.t("cmd.view.print_sheets"), "view.print_sheets");
+        }
+        Ok(_) => toasts.push(Level::Warning, c.t("shv.no_sheets.nothing"), None),
+        Err(e) => toasts.push(Level::Error, e, None),
+    }
 }
 
 pub fn register(app: &mut EditorApp) {
@@ -2707,6 +2741,7 @@ pub fn register(app: &mut EditorApp) {
     app.register_command("view.print_sheets", cmd_print);
     app.register_command("data.export_pdf", cmd_print);
     app.register_command("view.issue_revision", cmd_issue);
+    app.register_command(PLAN_SHEETS_CMD, cmd_plan_sheets);
     app.register_command("view.place_sheet_list", cmd_place_sheet_list);
     app.register_command("view.place_legend", cmd_place_legend);
 }
