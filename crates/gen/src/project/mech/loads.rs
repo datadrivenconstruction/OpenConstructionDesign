@@ -148,7 +148,7 @@ pub fn wall_span(poly: &[(f64, f64)], a: (f64, f64), b: (f64, f64), reach: f64) 
 /// Compass azimuth of the side of wall `a`-`b` away from the room centre `c`, with the plan's
 /// north of the rules.
 pub fn outward_azimuth(c: (f64, f64), a: (f64, f64), b: (f64, f64)) -> f64 {
-    let wl = (b.0 - a.0).hypot(b.1 - a.1).max(1e-12);
+    let wl = (b.0 - a.0).hypot(b.1 - a.1).max(f64::MIN_POSITIVE);
     let u = ((b.0 - a.0) / wl, (b.1 - a.1) / wl);
     let mut n = (u.1, -u.0);
     if (c.0 - a.0) * n.0 + (c.1 - a.1) * n.1 > 0.0 {
