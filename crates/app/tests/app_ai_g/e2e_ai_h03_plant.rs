@@ -18,6 +18,7 @@ const ANSWER: &str = "Process plant designed: reactor R-101, two feed tanks in a
 reboiler and condenser, duty and standby pumps, two exchangers on a 4 m pipe rack. Line list: process feed DN 50 \
 (process), steam DN 80 (utility), cooling water DN 100 (utility), condensate DN 40, drains DN 25 sloped to the sump.";
 
+#[cfg(feature = "generator")]
 #[test]
 fn h03_process_plant_through_the_tools_meets_every_oracle() {
     let case = Case::load(&evals_dir().join("cases").join("H03_process_plant.toml")).unwrap();

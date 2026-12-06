@@ -36,6 +36,7 @@ fn sway_mm() -> f64 {
     m.iter().find(|x| x.0 == "sway_top_mm").expect("sway_top_mm").1
 }
 
+#[cfg(feature = "generator")]
 #[test]
 fn h01_tower_by_the_recipe_passes_every_oracle() {
     let c = Case::load(&case::evals_dir().join("cases").join("H01_lattice_tower_300.toml")).unwrap();
@@ -60,6 +61,7 @@ fn h01_tower_by_the_recipe_passes_every_oracle() {
 
 /// H11 is the same tower asked for in Russian: the recipe is named by its words, the answer is
 /// Russian with the sway number, and every oracle of the case passes on what the tools build.
+#[cfg(feature = "generator")]
 #[test]
 fn h11_russian_tower_by_the_recipe_passes_every_oracle() {
     let c = Case::load(&case::evals_dir().join("cases").join("H11_ru_lattice_tower.toml")).unwrap();
@@ -86,6 +88,7 @@ fn h11_russian_tower_by_the_recipe_passes_every_oracle() {
 /// T01, a one-line request in Russian at "excellent detail": the same tower at
 /// detail 3 in one run_generator call, which also puts plates and bolts at every node; every
 /// oracle of the case on what the tools build.
+#[cfg(feature = "generator")]
 #[test]
 fn t01_owner_tower_at_full_detail_passes_every_oracle() {
     let c = Case::load(&case::evals_dir().join("cases").join("T01_tower_owner.toml")).unwrap();

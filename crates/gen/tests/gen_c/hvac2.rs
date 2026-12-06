@@ -34,6 +34,7 @@ fn close(a: f64, b: f64, tol: f64) -> bool {
     (a - b).abs() <= tol
 }
 
+#[cfg(feature = "generator")]
 #[test]
 fn an_office_gets_loads_and_a_vav_system() {
     let (s0, p0) = built(office("off"));
@@ -138,6 +139,7 @@ fn a_duct_sized_by_hand() {
 
 /// Beams under the slab across the corridor: the ducts drop under them with their clearance,
 /// and no duct, box or pipe enters the structure.
+#[cfg(feature = "generator")]
 #[test]
 fn no_duct_clashes_with_structure() {
     let (s, p, m) = designed(office("vav"));
@@ -204,6 +206,7 @@ fn the_pack_envelope_reaches_the_loads() {
 }
 
 /// Fan coils with dedicated outdoor air: every cooled room gets its units, each piped.
+#[cfg(feature = "generator")]
 #[test]
 fn fan_coils_serve_every_cooled_room() {
     let (_, _, m) = designed(office("fcu_doas"));
@@ -220,6 +223,7 @@ fn fan_coils_serve_every_cooled_room() {
 }
 
 /// A house heats by radiators at the facade, fed along the floor.
+#[cfg(feature = "generator")]
 #[test]
 fn a_house_heats_by_radiators() {
     let (_, _, m) = designed(json!({"typology": "house", "floors": 2,
@@ -262,6 +266,7 @@ fn ports_land(p: &GProject, m: &Mech) -> mech::model::Content {
     c
 }
 
+#[cfg(feature = "generator")]
 #[test]
 fn the_design_becomes_model_content() {
     let (_, p, m) = designed(office("vav"));

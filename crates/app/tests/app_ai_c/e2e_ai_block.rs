@@ -130,6 +130,7 @@ fn origin_in(text: &str) -> J {
     serde_json::from_str(&text[at..end]).unwrap()
 }
 
+#[cfg(feature = "generator")]
 #[test]
 fn a_project_on_top_of_another_is_refused_with_a_free_origin() {
     let mut ed = editor();

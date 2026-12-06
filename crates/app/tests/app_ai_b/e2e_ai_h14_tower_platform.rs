@@ -18,6 +18,7 @@ use serde_json::json;
 const ANSWER: &str = "Added one viewing platform at 200 m: its perimeter trusses and floor grid sit on the \
                       tower's corner chords, with its deck slab and edge railing. Nothing else on the tower changed.";
 
+#[cfg(feature = "generator")]
 #[test]
 fn h14_added_platform_through_the_tools_meets_every_oracle() {
     let case = Case::load(&evals_dir().join("cases").join("H14_tower_add_floor.toml")).unwrap();

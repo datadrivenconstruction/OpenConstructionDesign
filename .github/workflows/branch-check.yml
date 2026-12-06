@@ -37,6 +37,9 @@ on:
         description: also the app tests that broke when the start language or default names changed
         type: boolean
         default: false
+      list_features:
+        description: crates whose test list is counted without and with `--features generator` (the gated generator tests)
+        default: ''
 permissions:
   contents: read
 concurrency:
@@ -187,6 +190,18 @@ jobs:
           git diff --name-only --diff-filter=d -z "$main_sha" HEAD > "$RUNNER_TEMP/changed"
           if grep -qz '^tools/name_lint' "$RUNNER_TEMP/changed"; then python tools/name_lint.py 2>&1 | tee -a check.log
           else xargs -0 -r -n 100 python tools/name_lint.py < "$RUNNER_TEMP/changed" 2>&1 | tee -a check.log; fi
+      - name: generator tests listed
+        if: matrix.side == 'with' && inputs.list_features != ''
+        timeout-minutes: 60
+        shell: bash
+        env:
+          CARGO_TERM_COLOR: never
+        run: |
+          for c in ${{ inputs.list_features }}; do
+            d=$(cargo test --locked -p "$c" --tests -- --list 2>/dev/null | grep -c ': test$') || true
+            f=$(cargo test --locked -p "$c" --features generator --tests -- --list 2>/dev/null | grep -c ': test$') || true
+            echo "LIST $c default $d generator $f" | tee -a check.log
+          done
       - name: tests
         shell: bash
         env:

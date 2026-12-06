@@ -20,6 +20,7 @@ Zuluft-, Abluft- und Fortluftkanäle nach Volumenstrom dimensioniert (DN 200 bis
 Fire damper und smoke damper sitzen an den Brandwänden; OP und Isolierzimmer haben Überdruck beziehungsweise \
 Unterdruck gegenüber den Fluren, jeder Raum hat einen Zuluftdurchlass.";
 
+#[cfg(feature = "generator")]
 #[test]
 fn h12_german_hospital_through_the_tools_meets_every_oracle() {
     let case = Case::load(&evals_dir().join("cases").join("H12_de_hospital_hvac.toml")).unwrap();

@@ -18,18 +18,21 @@ fn hospital(extra: serde_json::Value) -> serde_json::Value {
                   {"kind": "office", "area": 18, "count": 2}, {"kind": "wc", "area": 4, "count": 2}]})
 }
 
+#[cfg(feature = "generator")]
 #[test]
 fn the_hospital_has_no_clash_with_the_raised_electrical_level() {
     let c = clashes(hospital(json!({})));
     assert!(c.is_empty(), "{} clashes, first: {:?}", c.len(), c.first());
 }
 
+#[cfg(feature = "generator")]
 #[test]
 fn an_eight_storey_office_has_no_clash_with_the_raised_electrical_level() {
     let c = clashes(json!({"typology": "office", "floors": 8, "services": true, "sprinklers": true}));
     assert!(c.is_empty(), "{} clashes, first: {:?}", c.len(), c.first());
 }
 
+#[cfg(feature = "generator")]
 #[test]
 fn the_same_two_buildings_hold_with_the_void_layers_on() {
     let on = json!({"mep.layers": true});

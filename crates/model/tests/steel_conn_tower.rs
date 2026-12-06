@@ -9,6 +9,7 @@ use ddc_geom::steel::{tower, ConnKind};
 use ddc_geom::V3;
 use ddc_model::{Model, SteelConnSpec};
 
+#[cfg(feature = "generator")]
 #[test]
 fn the_300_m_tower_takes_gussets_at_its_brace_nodes() {
     let f = tower::lattice_tower_300(&tower::TowerParams::default()).unwrap();

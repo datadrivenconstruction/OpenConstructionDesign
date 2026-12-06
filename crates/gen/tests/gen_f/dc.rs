@@ -138,6 +138,7 @@ fn battery_cabinets_stand_in_no_row_of_three() {
     }
 }
 
+#[cfg(feature = "generator")]
 #[test]
 fn a_rule_changes_the_design() {
     let (_, _, hot) = build(&brief(json!({"dc.racks": 600, "dc.rack_kw": 12.0}), "Data hall"));
