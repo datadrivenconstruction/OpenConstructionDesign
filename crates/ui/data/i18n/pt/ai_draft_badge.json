@@ -1,0 +1,6 @@
+{
+ "ai.draft_badge.apply": "Aplicar",
+ "ai.draft_badge.apply_tip": "Escreve o rascunho no modelo como um único passo de desfazer. Se o cartão do rascunho estiver oculto, abre-se primeiro.",
+ "ai.draft_badge.reject": "Rejeitar",
+ "ai.draft_badge.reject_tip": "Descarta o rascunho. O modelo fica como está. Desfazer faz o mesmo enquanto um rascunho é mostrado."
+}

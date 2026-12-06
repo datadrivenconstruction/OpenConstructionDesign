@@ -1,6 +1,0 @@
-{
- "ux_ai_e2e_c.badge.apply": "Appliquer",
- "ux_ai_e2e_c.badge.apply_tip": "Écrit le brouillon dans le modèle en une seule étape d’annulation. Si la carte du brouillon est masquée, elle s’ouvre d’abord.",
- "ux_ai_e2e_c.badge.reject": "Rejeter",
- "ux_ai_e2e_c.badge.reject_tip": "Abandonne le brouillon. Le modèle reste tel quel. Annuler fait de même tant qu’un brouillon est affiché."
-}

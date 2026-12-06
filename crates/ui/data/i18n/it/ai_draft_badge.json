@@ -1,0 +1,6 @@
+{
+ "ai.draft_badge.apply": "Applica",
+ "ai.draft_badge.apply_tip": "Scrive la bozza nel modello come un unico passo di annullamento. Se la scheda della bozza è nascosta, si apre prima.",
+ "ai.draft_badge.reject": "Rifiuta",
+ "ai.draft_badge.reject_tip": "Scarta la bozza. Il modello resta com’è. Annulla fa lo stesso finché una bozza è mostrata."
+}

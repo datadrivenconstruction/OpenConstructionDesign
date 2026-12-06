@@ -1,0 +1,6 @@
+{
+ "ai.draft_badge.apply": "Uygula",
+ "ai.draft_badge.apply_tip": "Taslağı modele tek bir geri alma adımı olarak yazar. Taslağın kartı gizliyse önce kart açılır.",
+ "ai.draft_badge.reject": "Reddet",
+ "ai.draft_badge.reject_tip": "Taslağı atar. Model olduğu gibi kalır. Taslak gösterilirken Geri al da aynısını yapar."
+}
