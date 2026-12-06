@@ -14,7 +14,6 @@
  "host_shape.issue.ceiling": "οροφή {id}: {e}",
  "host_shape.status.select_slab": "επιλέξτε πλάκα",
  "host_shape.status.select_walls": "επιλέξτε τοίχους",
- "host_shape.status.no_roof_or_level": "δεν υπάρχει στέγη ή επίπεδο από πάνω",
  "host_shape.status.top_attached": "οι κορυφές τοίχων συνδέθηκαν",
  "host_shape.status.top_detached": "οι κορυφές τοίχων αποσυνδέθηκαν",
  "host_shape.status.straight_wall": "απαιτείται ευθύγραμμος τοίχος",

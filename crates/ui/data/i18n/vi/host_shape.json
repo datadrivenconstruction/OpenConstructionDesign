@@ -14,7 +14,6 @@
  "host_shape.issue.ceiling": "trần {id}: {e}",
  "host_shape.status.select_slab": "chọn một sàn",
  "host_shape.status.select_walls": "chọn tường",
- "host_shape.status.no_roof_or_level": "không có mái hoặc cao độ phía trên",
  "host_shape.status.top_attached": "đã gắn đỉnh tường",
  "host_shape.status.top_detached": "đã tách đỉnh tường",
  "host_shape.status.straight_wall": "cần một bức tường thẳng",

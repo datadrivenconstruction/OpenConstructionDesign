@@ -14,7 +14,6 @@
  "host_shape.issue.ceiling": "loft {id}: {e}",
  "host_shape.status.select_slab": "vælg et dæk",
  "host_shape.status.select_walls": "vælg vægge",
- "host_shape.status.no_roof_or_level": "intet tag eller etage over",
  "host_shape.status.top_attached": "vægtoppe tilkoblet",
  "host_shape.status.top_detached": "vægtoppe frakoblet",
  "host_shape.status.straight_wall": "en lige væg kræves",

@@ -14,7 +14,6 @@
  "host_shape.issue.ceiling": "төбе {id}: {e}",
  "host_shape.status.select_slab": "плитаны таңдаңыз",
  "host_shape.status.select_walls": "қабырғаларды таңдаңыз",
- "host_shape.status.no_roof_or_level": "үстінде шатыр немесе деңгей жоқ",
  "host_shape.status.top_attached": "қабырға жоғарғылары бекітілді",
  "host_shape.status.top_detached": "қабырға жоғарғылары ажыратылды",
  "host_shape.status.straight_wall": "түзу қабырға қажет",
