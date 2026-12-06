@@ -1,0 +1,17 @@
+{
+ "ux_browser.dup": "Dupliquer la vue",
+ "ux_browser.dup_tip": "Crée une vue de détail avec les annotations de ce plan à la même échelle. Le modèle lui-même n'est pas copié. Une seule étape d'annulation.",
+ "ux_browser.dup_done": "« {name} » créée à partir de la vue en plan",
+ "ux_browser.props": "Propriétés",
+ "ux_browser.props_tip": "Ouvre l'échelle, le niveau de détail et la plage de cette vue dans le panneau Propriétés.",
+ "ux_browser.title": "Fonds de plan",
+ "ux_browser.hidden": "masqué",
+ "ux_browser.row_tip": "Clic : aller à son niveau. Double-clic : calques. Clic droit : afficher ou masquer, demi-teinte, retirer.",
+ "ux_browser.show": "Afficher",
+ "ux_browser.hide": "Masquer",
+ "ux_browser.vis_tip": "Affiche ou masque ce fond de plan dans le plan. Il reste dans le projet.",
+ "ux_browser.half": "Demi-teinte",
+ "ux_browser.half_tip": "Dessine ce fond de plan en gris clair pour le distinguer du modèle.",
+ "ux_browser.remove": "Retirer",
+ "ux_browser.remove_tip": "Retire ce fond de plan du projet. Annuler le rétablit."
+}

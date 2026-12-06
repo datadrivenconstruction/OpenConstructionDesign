@@ -1,0 +1,17 @@
+{
+ "ux_browser.dup": "Nhân đôi khung nhìn",
+ "ux_browser.dup_tip": "Tạo khung nhìn chi tiết với các ghi chú của mặt bằng này ở cùng tỷ lệ. Bản thân mô hình không được sao chép. Một bước hoàn tác.",
+ "ux_browser.dup_done": "Đã tạo “{name}” từ khung nhìn mặt bằng",
+ "ux_browser.props": "Thuộc tính",
+ "ux_browser.props_tip": "Mở tỷ lệ, mức chi tiết và phạm vi của khung nhìn này trong bảng Thuộc tính.",
+ "ux_browser.title": "Bản nền",
+ "ux_browser.hidden": "đã ẩn",
+ "ux_browser.row_tip": "Nhấp: đến tầng của nó. Nhấp đúp: lớp. Nhấp phải: hiện hoặc ẩn, bán sắc, gỡ bỏ.",
+ "ux_browser.show": "Hiện",
+ "ux_browser.hide": "Ẩn",
+ "ux_browser.vis_tip": "Hiện hoặc ẩn bản nền này trên mặt bằng. Nó vẫn ở trong dự án.",
+ "ux_browser.half": "Bán sắc",
+ "ux_browser.half_tip": "Vẽ bản nền màu xám nhạt để tách khỏi mô hình.",
+ "ux_browser.remove": "Gỡ bỏ",
+ "ux_browser.remove_tip": "Gỡ bản nền này khỏi dự án. Hoàn tác sẽ đưa nó trở lại."
+}

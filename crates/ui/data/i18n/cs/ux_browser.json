@@ -1,0 +1,17 @@
+{
+ "ux_browser.dup": "Duplikovat pohled",
+ "ux_browser.dup_tip": "Vytvoří detailní pohled s poznámkami tohoto půdorysu ve stejném měřítku. Samotný model se nekopíruje. Jeden krok zpět.",
+ "ux_browser.dup_done": "Z pohledu půdorysu vytvořeno „{name}“",
+ "ux_browser.props": "Vlastnosti",
+ "ux_browser.props_tip": "Otevře měřítko, úroveň detailu a rozsah tohoto pohledu v panelu vlastností.",
+ "ux_browser.title": "Podklady",
+ "ux_browser.hidden": "skrytý",
+ "ux_browser.row_tip": "Klik: přejít na podlaží. Dvojklik: vrstvy. Pravý klik: zobrazit nebo skrýt, polotón, odebrat.",
+ "ux_browser.show": "Zobrazit",
+ "ux_browser.hide": "Skrýt",
+ "ux_browser.vis_tip": "Zobrazí nebo skryje tento podklad v půdorysu. Zůstane v projektu.",
+ "ux_browser.half": "Polotón",
+ "ux_browser.half_tip": "Vykreslí tento podklad světle šedě, aby se odlišil od modelu.",
+ "ux_browser.remove": "Odebrat",
+ "ux_browser.remove_tip": "Odebere tento podklad z projektu. Zpět ho vrátí."
+}

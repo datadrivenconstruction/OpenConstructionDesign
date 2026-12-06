@@ -1,0 +1,17 @@
+{
+ "ux_browser.dup": "Nézet másolása",
+ "ux_browser.dup_tip": "Részletnézetet hoz létre ennek az alaprajznak a jegyzeteivel, azonos léptékben. Magát a modellt nem másolja. Egy visszavonási lépés.",
+ "ux_browser.dup_done": "„{name}” létrehozva az alaprajznézetből",
+ "ux_browser.props": "Tulajdonságok",
+ "ux_browser.props_tip": "Megnyitja a nézet léptékét, részletességi szintjét és tartományát a Tulajdonságok panelen.",
+ "ux_browser.title": "Alaprajzok (háttér)",
+ "ux_browser.hidden": "rejtett",
+ "ux_browser.row_tip": "Kattintás: ugrás a szintre. Dupla kattintás: rétegek. Jobb kattintás: megjelenítés vagy elrejtés, féltónus, eltávolítás.",
+ "ux_browser.show": "Megjelenítés",
+ "ux_browser.hide": "Elrejtés",
+ "ux_browser.vis_tip": "Megjeleníti vagy elrejti ezt a hátteret az alaprajzon. A projektben marad.",
+ "ux_browser.half": "Féltónus",
+ "ux_browser.half_tip": "Világosszürkével rajzolja a hátteret, hogy elváljon a modelltől.",
+ "ux_browser.remove": "Eltávolítás",
+ "ux_browser.remove_tip": "Eltávolítja ezt a hátteret a projektből. A visszavonás visszahozza."
+}

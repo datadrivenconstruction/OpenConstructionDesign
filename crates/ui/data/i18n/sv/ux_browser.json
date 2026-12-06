@@ -1,0 +1,17 @@
+{
+ "ux_browser.dup": "Duplicera vy",
+ "ux_browser.dup_tip": "Skapar en detaljvy med den här planens anteckningar i samma skala. Själva modellen kopieras inte. Ett ångra-steg.",
+ "ux_browser.dup_done": "”{name}” skapades från planvyn",
+ "ux_browser.props": "Egenskaper",
+ "ux_browser.props_tip": "Öppnar den här vyns skala, detaljnivå och intervall i egenskapspanelen.",
+ "ux_browser.title": "Underlägg",
+ "ux_browser.hidden": "dold",
+ "ux_browser.row_tip": "Klick: gå till planet. Dubbelklick: lager. Högerklick: visa eller dölj, halvton, ta bort.",
+ "ux_browser.show": "Visa",
+ "ux_browser.hide": "Dölj",
+ "ux_browser.vis_tip": "Visar eller döljer det här underlaget i planen. Det finns kvar i projektet.",
+ "ux_browser.half": "Halvton",
+ "ux_browser.half_tip": "Ritar underlaget i ljusgrått så att det skiljer sig från modellen.",
+ "ux_browser.remove": "Ta bort",
+ "ux_browser.remove_tip": "Tar bort det här underlaget från projektet. Ångra för tillbaka det."
+}

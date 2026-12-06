@@ -1,0 +1,17 @@
+{
+ "ux_browser.dup": "Duplica vista",
+ "ux_browser.dup_tip": "Crea una vista di dettaglio con le annotazioni di questa pianta nella stessa scala. Il modello non viene copiato. Un solo passo di annullamento.",
+ "ux_browser.dup_done": "«{name}» creata dalla vista in pianta",
+ "ux_browser.props": "Proprietà",
+ "ux_browser.props_tip": "Apre scala, livello di dettaglio e intervallo di questa vista nel pannello Proprietà.",
+ "ux_browser.title": "Sfondi",
+ "ux_browser.hidden": "nascosto",
+ "ux_browser.row_tip": "Clic: vai al suo livello. Doppio clic: livelli. Clic destro: mostra o nascondi, mezzatinta, rimuovi.",
+ "ux_browser.show": "Mostra",
+ "ux_browser.hide": "Nascondi",
+ "ux_browser.vis_tip": "Mostra o nasconde questo sfondo nella pianta. Resta nel progetto.",
+ "ux_browser.half": "Mezzatinta",
+ "ux_browser.half_tip": "Disegna questo sfondo in grigio chiaro per distinguerlo dal modello.",
+ "ux_browser.remove": "Rimuovi",
+ "ux_browser.remove_tip": "Rimuove questo sfondo dal progetto. Annulla lo ripristina."
+}

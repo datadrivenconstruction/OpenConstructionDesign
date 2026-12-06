@@ -1,0 +1,17 @@
+{
+ "ux_browser.dup": "Ko‘rinishni nusxalash",
+ "ux_browser.dup_tip": "Shu rejaning izohlari bilan bir xil masshtabdagi tafsilot ko‘rinishini yaratadi. Modelning o‘zi nusxalanmaydi. Bekor qilishning bitta qadami.",
+ "ux_browser.dup_done": "Reja ko‘rinishidan «{name}» yaratildi",
+ "ux_browser.props": "Xossalar",
+ "ux_browser.props_tip": "Shu ko‘rinishning masshtabi, tafsilot darajasi va oralig‘ini Xossalar panelida ochadi.",
+ "ux_browser.title": "Asoslar",
+ "ux_browser.hidden": "yashirin",
+ "ux_browser.row_tip": "Bosish: qavatiga o‘tish. Ikki marta bosish: qatlamlar. O‘ng tugma: ko‘rsatish yoki yashirish, yarim ton, olib tashlash.",
+ "ux_browser.show": "Ko‘rsatish",
+ "ux_browser.hide": "Yashirish",
+ "ux_browser.vis_tip": "Bu asosni rejada ko‘rsatadi yoki yashiradi. Loyihada qoladi.",
+ "ux_browser.half": "Yarim ton",
+ "ux_browser.half_tip": "Asosni modeldan ajralib turishi uchun och kulrang bilan chizadi.",
+ "ux_browser.remove": "Olib tashlash",
+ "ux_browser.remove_tip": "Bu asosni loyihadan olib tashlaydi. Bekor qilish uni qaytaradi."
+}

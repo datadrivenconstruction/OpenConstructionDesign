@@ -1,0 +1,17 @@
+{
+ "ux_browser.dup": "Duplică vederea",
+ "ux_browser.dup_tip": "Creează o vedere de detaliu cu adnotările acestui plan la aceeași scară. Modelul în sine nu este copiat. Un singur pas de anulare.",
+ "ux_browser.dup_done": "„{name}” creată din vederea în plan",
+ "ux_browser.props": "Proprietăți",
+ "ux_browser.props_tip": "Deschide scara, nivelul de detaliu și intervalul acestei vederi în panoul Proprietăți.",
+ "ux_browser.title": "Suporturi",
+ "ux_browser.hidden": "ascuns",
+ "ux_browser.row_tip": "Clic: mergi la nivel. Dublu clic: straturi. Clic dreapta: afișează sau ascunde, semiton, elimină.",
+ "ux_browser.show": "Afișează",
+ "ux_browser.hide": "Ascunde",
+ "ux_browser.vis_tip": "Afișează sau ascunde acest suport în plan. Rămâne în proiect.",
+ "ux_browser.half": "Semiton",
+ "ux_browser.half_tip": "Desenează suportul în gri deschis ca să se distingă de model.",
+ "ux_browser.remove": "Elimină",
+ "ux_browser.remove_tip": "Elimină acest suport din proiect. Anularea îl readuce."
+}
