@@ -762,9 +762,9 @@ fn dates_section(ui: &mut egui::Ui, th: &ddc_ui::Theme, st: &mut WinState, ed: &
     let name_w = widest.ceil().min(room.max(th.d().control * 4.0));
     for p in phases {
         let id = p.id;
-        let shown = ed.model.phase_dates(id).ok().flatten();
+        let stored = ed.model.phase_dates(id).ok().flatten();
         let buf = st.dates.entry(id).or_insert_with(|| {
-            shown.map_or((String::new(), String::new()), |(a, b)| (a.to_string(), b.to_string()))
+            stored.map_or((String::new(), String::new()), |(a, b)| (a.to_string(), b.to_string()))
         });
         let mut done = false;
         let name = shown(p, ru);
@@ -784,7 +784,7 @@ fn dates_section(ui: &mut egui::Ui, th: &ddc_ui::Theme, st: &mut WinState, ed: &
             let (a, b) = (ddc_model::Date::parse(buf.0.trim()), ddc_model::Date::parse(buf.1.trim()));
             let r = match (a, b) {
                 (Some(a), Some(b)) => Some(ed.model.set_phase_dates(id, Some((a, b)))),
-                _ if buf.0.trim().is_empty() && buf.1.trim().is_empty() && shown.is_some() => {
+                _ if buf.0.trim().is_empty() && buf.1.trim().is_empty() && stored.is_some() => {
                     Some(ed.model.set_phase_dates(id, None))
                 }
                 _ => None,
