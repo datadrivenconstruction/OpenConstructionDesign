@@ -739,6 +739,9 @@ impl Model {
                 }
             }
             inv = crate::constraints::retop_walls(db, inv, &edited_walls)?;
+            // a new wall whose top meets the next level is bound to it, as the assistant's walls are
+            let new_walls: Vec<i64> = news.iter().filter(|n| n.0 == "wall").map(|n| n.2).collect();
+            inv = crate::constraints::bind_new_tops(db, inv, &new_walls)?;
             inv = crate::roof_edge::drop_hosts(db, inv, "wall", &gone_walls)?;
             inv = crate::roof_edge::drop_hosts(db, inv, "slab", &gone_slabs)?;
             // wall tops under a roof are recomputed once, and only if the edit affects them

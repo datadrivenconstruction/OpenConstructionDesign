@@ -639,6 +639,9 @@ mod tests {
         "app/src/ai/design_review.rs::PROPORTION_MAX",   // room proportion rule threshold
         "app/src/ai/design_review_load.rs::DEFAULT_LIMIT", // page size of review_design findings
         "app/src/ai/design_review_load.rs::MAX_LIMIT",     // page size ceiling of review_design findings
+        "app/src/ai/ui/result_tabs.rs::BODY_MAX",  // layout height of a result tab
+        "app/src/ai/ui/result_tabs.rs::AUTO_MAX",  // row count above which a result tab opens only on a click
+        "app/src/ai/ui/result_tabs.rs::MAX_NEWER", // newer operations the fate query looks through for one row
     ];
 
     #[test]
