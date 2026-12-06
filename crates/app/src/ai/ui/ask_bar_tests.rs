@@ -113,7 +113,7 @@ impl Probe {
 /// the hint of a pill says what changes; at the narrowest width nothing leaves the panel.
 #[test]
 fn the_ask_row_fits_the_panel_at_1366_in_german_and_arabic() {
-    for lang in [Lang::De, Lang::Ar] {
+    for lang in [Lang::De, Lang::Ar, Lang::Es] {
         for mode in [ddc_ui::Mode::Light, ddc_ui::Mode::Dark] {
             let mut p = Probe::new(lang, 360.0, mode);
             p.settle();
@@ -127,6 +127,8 @@ fn the_ask_row_fits_the_panel_at_1366_in_german_and_arabic() {
                 assert!(!n.starts_with("ai.ask."), "{tag}: missing translation {n}");
                 assert!(p.panel.contains_rect(*r), "{tag}: {n:?} {r:?} leaves the panel {:?}", p.panel);
             }
+            let pin = PIN_AT.with(std::cell::Cell::get);
+            assert!(p.panel.contains_rect(pin), "{tag}: the pin {pin:?} leaves the panel {:?}", p.panel);
             for w in rects.windows(2) {
                 let ordered = if lang.is_rtl() { w[1].right() <= w[0].left() } else { w[0].right() <= w[1].left() };
                 assert!(ordered, "{tag}: pills out of reading order or overlapping {rects:?}");
@@ -155,6 +157,8 @@ fn the_ask_row_fits_the_panel_at_1366_in_german_and_arabic() {
         for (t, r) in &p.texts {
             assert!(p.panel.expand(0.5).contains_rect(*r), "{lang:?} {}: {t:?} {r:?} leaves {:?}", PANEL_W.0, p.panel);
         }
+        let pin = PIN_AT.with(std::cell::Cell::get);
+        assert!(p.panel.expand(0.5).contains_rect(pin), "{lang:?} {}: the pin {pin:?} leaves {:?}", PANEL_W.0, p.panel);
     }
 }
 
