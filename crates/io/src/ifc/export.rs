@@ -320,6 +320,8 @@ pub struct IfcDraft {
     salt: String,
     /// The project's length unit, for a finish without an asked one.
     unit: Option<LengthUnit>,
+    /// The file name the header carries.
+    name: String,
 }
 
 /// Writes the model's entities; the model is not needed after this.
@@ -327,13 +329,14 @@ pub fn export_ifc_draft(model: &Model, opts: &IfcOptions) -> Result<IfcDraft, St
     let ((text, mut warnings), note) = adv::with_options(opts, || export_ifc_with_warnings(model))?;
     warnings.extend(note);
     let unit = units::with_project_unit(opts, model).length_unit;
-    Ok(IfcDraft { text, warnings, salt: post::project_salt(model), unit })
+    let name = projinfo::file_name(model);
+    Ok(IfcDraft { text, warnings, salt: post::project_salt(model), unit, name })
 }
 
 /// The second half: the schema pass and the file check.
 pub fn finish_ifc_draft(d: IfcDraft, opts: &IfcOptions) -> Result<(String, Vec<String>), String> {
     let opts = &IfcOptions { length_unit: opts.length_unit.or(d.unit), ..opts.clone() };
-    let (out, more) = post::apply(&d.text, opts, "model.ifc", &d.salt)?;
+    let (out, more) = post::apply(&d.text, opts, &d.name, &d.salt)?;
     crate::ifc::check_step(&out)?;
     let mut warnings = d.warnings;
     warnings.extend(more);
