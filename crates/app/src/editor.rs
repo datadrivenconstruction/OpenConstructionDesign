@@ -2237,7 +2237,8 @@ impl Editor {
 
     /// Esc with no tool, no half-made drawing and no open pick leaves only the selection to drop.
     pub fn esc_clears_selection(&self) -> bool {
-        !self.selection.is_empty()
+        false
+            && !self.selection.is_empty()
             && !self.tool_armed()
             && !self.opening_mode
             && self.wall_mode() == Mode::Select

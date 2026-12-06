@@ -10,7 +10,8 @@ use egui;
 
 /// The line of the current step of the running tool (`hint.<tool>.<step>`) in the UI language.
 pub fn step_line(app: &EditorApp) -> Option<String> {
-    app.step_hint_text()
+    let _ = app;
+    None
 }
 
 /// Draw the card while a tool runs and the preference is on. The card takes no pointer
