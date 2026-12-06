@@ -527,7 +527,7 @@ pub use rebar::{
     REBAR_HOSTS,
 };
 pub use roof_edge::{Body as EdgeBody, SkylightSpec, SweepHost, SweepSpec, TaperSpec};
-pub use roofs::{RoofKind, RoofQuantities, RoofSpec};
+pub use roofs::{RoofKind, RoofQuantities, RoofSpec, EAVE_MAX};
 pub use rooms::{region_holder, room_closers, Boundary, RoomQty, RoomSpec, SepSpec};
 pub use sections::{compass_elevations_around, SectionSpec, ViewKind, COMPASS};
 pub use shafts::{CeilingSpec, ShaftCut, ShaftSpec};

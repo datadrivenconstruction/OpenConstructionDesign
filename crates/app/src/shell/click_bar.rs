@@ -32,8 +32,10 @@ pub struct Bar {
     picks: Vec<ce::Pick>,
     /// One stair: risers, treads, run length and its code checks.
     stair: Option<(usize, usize, f64, Vec<crate::elem::fields::stair::Check>)>,
+    /// Overhang per roof edge (None: the roof's) and the roof's overhang.
+    eaves: Option<(Vec<Option<f64>>, f64)>,
     levels: Vec<String>,
-    /// Typed text per field name (`edge.N` for a roof edge).
+    /// Typed text per field name (`edge.N` / `eave.N` for a roof edge's slope / overhang).
     bufs: HashMap<String, String>,
     /// The field that has the keyboard: its text is not reset by a preview's reload.
     editing: Option<String>,
@@ -90,6 +92,7 @@ impl Bar {
         self.edges = ce::roof_edges(&ed.model, &self.items);
         self.picks = ce::picks(&ed.model, &self.items);
         self.stair = ce::stair_checks(&ed.model, &self.items);
+        self.eaves = ce::roof_eaves(&ed.model, &self.items);
         self.levels = crate::ai::modify_plan::levels(&ed.model).map(|v| v.into_iter().map(|l| l.1).collect()).unwrap_or_default();
         if !same_sel {
             // a preview of the last selection stays as its change: it is never taken back here
@@ -111,6 +114,12 @@ impl Bar {
             let k = format!("edge.{i}");
             if keep.as_deref() != Some(k.as_str()) {
                 self.bufs.insert(k, s.map(|d| crate::units::fmt_num(d, if d.fract() == 0.0 { 0 } else { 1 })).unwrap_or_default());
+            }
+        }
+        for (i, o) in self.eaves.iter().flat_map(|e| e.0.iter()).enumerate() {
+            let k = format!("eave.{i}");
+            if keep.as_deref() != Some(k.as_str()) {
+                self.bufs.insert(k, o.map(|v| crate::units::edit_length(v, u)).unwrap_or_default());
             }
         }
     }
@@ -137,6 +146,24 @@ fn edges_with(bar: &Bar, i: usize, text: &str) -> Result<Vec<Option<f64>>, Strin
             .ok()
             .filter(|d| *d > 0.0 && *d < 90.0)
             .ok_or_else(|| tr("click.err.slope", &[]))?;
+        Some(d)
+    };
+    if let Some(s) = v.get_mut(i) {
+        *s = new;
+    }
+    Ok(v)
+}
+
+/// The roof's edge overhangs with edge `i` typed as `text`: empty takes the roof's overhang.
+fn eaves_with(bar: &Bar, i: usize, text: &str, u: crate::units::Units) -> Result<Vec<Option<f64>>, String> {
+    let mut v = bar.eaves.clone().map(|e| e.0).unwrap_or_default();
+    let new = if text.trim().is_empty() {
+        None
+    } else {
+        let max = crate::units::edit_length(ddc_model::EAVE_MAX, u);
+        let bad = || tr("click.err.eave", &[("max", max.as_str())]);
+        let si = ce::to_si("length", text, u).map_err(|_| bad())?;
+        let d = ddc_model::num_text::parse_stored(&si).filter(|d| (0.0..=ddc_model::EAVE_MAX).contains(d)).ok_or_else(bad)?;
         Some(d)
     };
     if let Some(s) = v.get_mut(i) {
@@ -258,29 +285,35 @@ impl EditorApp {
         self.ed.status = Some(tr("click.done", &[("n", n.as_str())]));
     }
 
-    /// The per-edge slopes of one roof; the numbers match the marks drawn on its edges.
-    fn click_edges(&mut self, ui: &mut egui::Ui, bar: &mut Bar) {
-        let Some(edges) = bar.edges.clone() else { return };
+    /// The per-edge slopes (or with `eave` the overhangs) of one roof; the numbers match the
+    /// marks drawn on its edges.
+    fn click_edges(&mut self, ui: &mut egui::Ui, bar: &mut Bar, eave: bool) {
+        let edges = if eave { bar.eaves.clone().map(|e| e.0) } else { bar.edges.clone() };
+        let Some(edges) = edges else { return };
         let Some(&(_, id)) = bar.items.first() else { return };
         let th = self.sh.theme.clone();
-        let label = tr("click.f.edges", &[]);
+        let u = self.ed.tool.units;
+        let roof_oh = bar.eaves.as_ref().map(|e| crate::units::edit_length(e.1, u)).unwrap_or_default();
+        let label = tr(if eave { "click.f.eaves" } else { "click.f.edges" }, &[]);
         let lid = ui.label(th.rich(Role::Caption, &label).color(th.c("text.secondary"))).id;
         if edges.len() > EDGES_MAX {
             let n = edges.len().to_string();
             ui.label(th.rich(Role::Caption, &tr("click.edges.many", &[("n", n.as_str())])).color(th.c("text.secondary")));
             return;
         }
-        bar.hot_edge = None;
+        if !eave {
+            bar.hot_edge = None;
+        }
         for i in 0..edges.len() {
-            let key = format!("edge.{i}");
+            let key = format!("{}.{i}", if eave { "eave" } else { "edge" });
             let mut buf = bar.bufs.get(&key).cloned().unwrap_or_default();
             let err = bar.err.as_ref().filter(|e| e.0 == key).map(|e| e.1.clone());
             let name = tr("click.edge", &[("i", (i + 1).to_string().as_str())]);
             let out = widgets::TextField::new(&mut buf)
                 .id(field_id(&key))
                 .labelled_by(lid, &name)
-                .hint(tr("click.gable_short", &[]).as_str())
-                .unit("\u{b0}")
+                .hint(if eave { roof_oh.clone() } else { tr("click.gable_short", &[]) }.as_str())
+                .unit(if eave { crate::units::unit_label(u) } else { "\u{b0}" })
                 .width(EDGE_W)
                 .right_aligned()
                 .error(err.is_some())
@@ -290,12 +323,17 @@ impl EditorApp {
             if resp.hovered() || resp.has_focus() {
                 bar.hot_edge = Some(i);
             }
-            widgets::rich_tooltip_reason(resp.clone(), &th, &name, &tr("click.tip.edge", &[]), "Enter / Esc", err.as_deref().unwrap_or(""));
+            let tip = if eave { tr("click.tip.eave", &[("roof", roof_oh.as_str())]) } else { tr("click.tip.edge", &[]) };
+            widgets::rich_tooltip_reason(resp.clone(), &th, &name, &tip, "Enter / Esc", err.as_deref().unwrap_or(""));
             if resp.has_focus() {
                 bar.editing = Some(key.clone());
             }
             let steps = |b: &Bar, t: &str| {
-                edges_with(b, i, t).map(|v| if Some(&v) == b.edges.as_ref() { vec![] } else { vec![ce::edges_step(id, &v)] })
+                if eave {
+                    eaves_with(b, i, t, u).map(|v| if Some(&v) == b.eaves.as_ref().map(|e| &e.0) { vec![] } else { vec![ce::eaves_step(id, &v)] })
+                } else {
+                    edges_with(b, i, t).map(|v| if Some(&v) == b.edges.as_ref() { vec![] } else { vec![ce::edges_step(id, &v)] })
+                }
             };
             if out.cancelled {
                 ce::drop_live(&mut self.ed, &mut bar.live);
@@ -493,7 +531,14 @@ impl EditorApp {
                 ui.allocate_ui_with_layout(row_h(ui), row(rtl), |ui| {
                     ui.spacing_mut().item_spacing.x = k::INSET;
                     ui.add_space(k::INSET);
-                    self.click_edges(ui, &mut bar);
+                    self.click_edges(ui, &mut bar, false);
+                });
+            }
+            if bar.eaves.as_ref().is_some_and(|e| e.0.len() <= EDGES_MAX) {
+                ui.allocate_ui_with_layout(row_h(ui), row(rtl), |ui| {
+                    ui.spacing_mut().item_spacing.x = k::INSET;
+                    ui.add_space(k::INSET);
+                    self.click_edges(ui, &mut bar, true);
                 });
             }
             // why the last value was refused, under the fields, in full

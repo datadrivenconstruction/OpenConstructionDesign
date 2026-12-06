@@ -1,0 +1,5 @@
+{
+ "click.f.eaves": "Streașină pe muchie",
+ "click.tip.eave": "Streașina orizontală a acestei muchii dincolo de linia peretelui. Gol preia streașina acoperișului ({roof}).",
+ "click.err.eave": "O streașină este de la 0 la {max}; lăsați gol pentru streașina acoperișului"
+}
