@@ -571,9 +571,6 @@ impl Active {
     /// Step for the hint `hint.<tool>.<step>`.
     pub fn step(&self) -> &'static str {
         let slab_like = matches!(self.kind, Kind::Floor | Kind::StructSlab | Kind::Ceiling | Kind::Roof);
-        if self.made && slab_like && self.pts.is_empty() && self.picked.is_empty() {
-            return "made";
-        }
         if self.opts.walls {
             return "walls";
         }
