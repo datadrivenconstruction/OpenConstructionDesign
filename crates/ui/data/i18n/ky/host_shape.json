@@ -14,7 +14,6 @@
  "host_shape.issue.ceiling": "шып {id}: {e}",
  "host_shape.status.select_slab": "плитаны тандаңыз",
  "host_shape.status.select_walls": "дубалдарды тандаңыз",
- "host_shape.status.no_roof_or_level": "үстүндө чатыр же кабат жок",
  "host_shape.status.top_attached": "дубалдардын башы бекитилди",
  "host_shape.status.top_detached": "дубалдардын башы ажыратылды",
  "host_shape.status.straight_wall": "түз дубал керек",

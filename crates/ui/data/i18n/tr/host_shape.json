@@ -14,7 +14,6 @@
  "host_shape.issue.ceiling": "tavan {id}: {e}",
  "host_shape.status.select_slab": "bir döşeme seçin",
  "host_shape.status.select_walls": "duvarları seçin",
- "host_shape.status.no_roof_or_level": "üstünde çatı veya kat yok",
  "host_shape.status.top_attached": "duvar üstleri bağlandı",
  "host_shape.status.top_detached": "duvar üstleri ayrıldı",
  "host_shape.status.straight_wall": "düz bir duvar gerekli",

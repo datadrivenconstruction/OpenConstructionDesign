@@ -14,7 +14,6 @@
  "host_shape.issue.ceiling": "teto {id}: {e}",
  "host_shape.status.select_slab": "selecione uma laje",
  "host_shape.status.select_walls": "selecione paredes",
- "host_shape.status.no_roof_or_level": "nenhuma cobertura ou nível acima",
  "host_shape.status.top_attached": "topos das paredes presos",
  "host_shape.status.top_detached": "topos das paredes soltos",
  "host_shape.status.straight_wall": "é necessária uma parede reta",

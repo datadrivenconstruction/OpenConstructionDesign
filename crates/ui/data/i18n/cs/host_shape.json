@@ -14,7 +14,6 @@
  "host_shape.issue.ceiling": "strop {id}: {e}",
  "host_shape.status.select_slab": "vyberte desku",
  "host_shape.status.select_walls": "vyberte stěny",
- "host_shape.status.no_roof_or_level": "není střecha ani podlaží nad",
  "host_shape.status.top_attached": "horní hrany stěn připojeny",
  "host_shape.status.top_detached": "horní hrany stěn odpojeny",
  "host_shape.status.straight_wall": "vyžadována přímá stěna",
