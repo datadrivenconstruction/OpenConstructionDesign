@@ -39,13 +39,15 @@ pub struct AiArgs {
     pub accept_family: bool,
     pub accept_unasked: bool,
     pub timeout_s: u64,
+    /// How much the assistant asks before it acts; `None`: the project's, else balanced.
+    pub ask_level: Option<ddc_app::ai::ask_level::AskLevel>,
 }
 
 pub const USAGE: &str = "\
   ddc ai \"<request>\" --profile <file|id|name> [--project <in.ddc>] [--out <out.ddc>]
       [--budget-usd <N>] [--max-tokens <N>] [--max-time-s <N>] [--ai-unlimited]
       [--auto-continue <N>] [--apply] [--apply-partial] [--allow-large] [--timeout-s <N>]
-      [--accept-family] [--accept-unasked]
+      [--accept-family] [--accept-unasked] [--ask-level just_do|balanced|ask_more]
       The editor's assistant without the window. The plan is printed; with --apply it is applied
       as one undo step and the project saved to --out (the input is never overwritten).
       --profile: a connection file (as in ai_profiles.json) or a stored connection
@@ -62,6 +64,10 @@ pub const USAGE: &str = "\
       With --apply the assistant can take back its own last change; what came back is listed.
       Before the run the cost of one step at most and the balance (when the server reports it)
       are printed.
+      --ask-level: just_do asks nothing (a reply that only asks gets one more turn that decides
+      with defaults); balanced asks only for a required value without a safe default; ask_more
+      asks about ambiguities first. Without it the project's level holds, else balanced.
+      --apply is the confirm at every level.
 ";
 
 /// `rest` is what follows `ai`; gives the command, `--json` and `--quiet`.
@@ -92,6 +98,11 @@ pub fn parse(rest: &[OsString]) -> Result<(AiArgs, bool, bool), String> {
             "--accept-family" => a.accept_family = true,
             "--accept-unasked" => a.accept_unasked = true,
             "--timeout-s" => a.timeout_s = number(it, "--timeout-s")? as u64,
+            "--ask-level" => {
+                let v = value(it, "--ask-level")?;
+                let l = ddc_app::ai::ask_level::AskLevel::parse(&v);
+                a.ask_level = Some(l.ok_or(format!("--ask-level takes just_do, balanced or ask_more, not {v}"))?);
+            }
             f if f.starts_with("--") => return Err(format!("unknown option {f} for ai")),
             _ => words.push(w),
         }
@@ -315,6 +326,7 @@ pub fn report_json(a: &AiArgs, r: &Report, code: i32) -> serde_json::Value {
         "result": r.result, "undone": r.undone,
         "drafts": r.drafts.iter().map(|d| json!({"name": d.name, "diff": d.diff, "unasked": d.unasked,
             "accepted": d.accepted, "refused": d.refused})).collect::<Vec<_>>(),
+        "ask_level": r.ask_level.key(), "waits": r.waits,
         "over_budget": r.over_budget, "limit": r.limit, "partial_held": r.held_partial, "applied": r.applied.is_some(),
         "out": a.out.as_ref().filter(|_| r.changed()).map(|p| p.to_string_lossy().into_owned()),
         "error": r.failed.as_deref().map(ddc_ai::secret::scrub_known),
@@ -365,7 +377,7 @@ pub fn run(a: &AiArgs, json_out: bool, quiet: bool) -> (String, i32) {
         a.project.as_deref(),
         a.out.as_deref().filter(|_| a.apply || a.accept_family),
         &req,
-        headless::Extras { accept_family: a.accept_family, accept_unasked: a.accept_unasked },
+        headless::Extras { accept_family: a.accept_family, accept_unasked: a.accept_unasked, ask_level: a.ask_level },
     );
     let code = exit_of(&r, a.apply);
     if json_out {
@@ -415,6 +427,28 @@ mod tests {
         assert!(parse(&os(&["x", "--profile", "p", "--accept-unasked"])).is_err());
         let (a, _, _) = parse(&os(&["x", "--profile", "p", "--accept-family", "--out", "o.ddc"])).unwrap();
         assert!(a.accept_family && !a.accept_unasked && !a.apply);
+    }
+
+    #[test]
+    fn the_ask_level_flag_reaches_the_run_and_a_wrong_value_is_refused() {
+        use ddc_app::ai::ask_level::AskLevel;
+        let (a, _, _) = parse(&os(&["draw", "--profile", "p"])).unwrap();
+        assert_eq!(a.ask_level, None);
+        for (v, l) in [("just_do", AskLevel::JustDo), ("balanced", AskLevel::Balanced), ("ask-more", AskLevel::AskMore)] {
+            let (a, _, _) = parse(&os(&["draw", "--profile", "p", "--ask-level", v])).unwrap();
+            assert_eq!(a.ask_level, Some(l), "{v}");
+        }
+        let e = parse(&os(&["draw", "--profile", "p", "--ask-level", "often"])).unwrap_err();
+        assert!(e.contains("just_do"), "{e}");
+        assert!(parse(&os(&["draw", "--profile", "p", "--ask-level"])).is_err());
+        let r = Report { ask_level: AskLevel::JustDo, waits: Some(false), ..Report::default() };
+        let j = report_json(&a, &r, EXIT_OK);
+        assert_eq!((j["ask_level"].as_str(), j["waits"].as_bool()), (Some("just_do"), Some(false)));
+        let p = crate::args::parse(&os(&["ai", "--help"])).unwrap();
+        let crate::args::Cmd::Usage(t) = p.cmd else {
+            panic!("ai --help shows its own help");
+        };
+        assert!(t.contains("--ask-level") && crate::help().contains("--ask-level"));
     }
 
     #[test]

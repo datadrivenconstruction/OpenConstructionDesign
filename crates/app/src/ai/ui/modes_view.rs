@@ -211,6 +211,11 @@ fn work(
     chat::header(ui, st, cx, icons, acts, &title, false);
     status(ui, st, cx, connected);
     ui.add_space(space::XS);
+    // how much the assistant asks before it acts; the checks are judged by code
+    if connected && mode != AiMode::Review {
+        let own = crate::ai::ask_level::of_project(&cx.ed.model);
+        super::ask_bar::row(ui, cx.th, cx.cat, icons, st.ask_user, own, acts);
+    }
     match mode {
         AiMode::Chat => {
             if connected {

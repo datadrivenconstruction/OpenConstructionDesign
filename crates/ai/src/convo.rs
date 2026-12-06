@@ -26,9 +26,11 @@ fn system_base() -> String {
     toolset::system_text(SYSTEM_RAW, toolset::generator_tools())
 }
 
-/// The system prompt with the person's interface locale it falls back to and names things in.
-fn system_prompt(locale: &str) -> String {
-    format!("{}\n\nThe person's interface language: `{locale}`.\n", system_base().trim_end())
+/// The system prompt with the person's interface locale it falls back to and names things in,
+/// and the host's note on how much to ask (empty: none).
+fn system_prompt(locale: &str, note: &str) -> String {
+    let note = if note.is_empty() { String::new() } else { format!("\n\n{note}") };
+    format!("{}{note}\n\nThe person's interface language: `{locale}`.\n", system_base().trim_end())
 }
 pub const ACTOR_CHAT: &str = "chat";
 const MAX_RETRIES: u32 = crate::limits::RETRIES.u32v();
@@ -295,6 +297,9 @@ pub struct Conversation {
     intent_hint: bool,
     /// Session language of refusal texts the model reads (`refusal::langs`).
     lang: &'static str,
+    /// The locale and the host's note the system prompt carries (`set_lang`, `set_system_note`).
+    sys_locale: &'static str,
+    sys_note: &'static str,
     /// Role of the step in flight: the planner takes a turn's first step, the executor the rest.
     role: StepRole,
     /// What the executor's own prices changed against the profile's, session and turn.
@@ -721,7 +726,7 @@ impl Conversation {
         limits: Limits,
         cancel: CancelToken,
     ) -> Self {
-        let messages = vec![Message::text(Role::System, system_prompt("en"))];
+        let messages = vec![Message::text(Role::System, system_prompt("en", ""))];
         Conversation {
             provider,
             profile,
@@ -735,6 +740,8 @@ impl Conversation {
             loaded: Default::default(),
             intent_hint: false,
             lang: "en",
+            sys_locale: "en",
+            sys_note: "",
             role: StepRole::Planner,
             exec_delta: 0.0,
             turn_delta: 0.0,
@@ -794,8 +801,19 @@ impl Conversation {
     /// the words of tool-created names in this chat.
     pub fn set_lang(&mut self, tag: &str) {
         self.lang = crate::refusal::lang(tag);
+        self.sys_locale = ddc_gen::project::names::locale(tag);
+        self.refresh_system();
+    }
+
+    /// A short host directive in the system prompt (how much to ask before acting); "" removes it.
+    pub fn set_system_note(&mut self, note: &'static str) {
+        self.sys_note = note;
+        self.refresh_system();
+    }
+
+    fn refresh_system(&mut self) {
         if let Some(m) = self.messages.first_mut().filter(|m| m.role == Role::System) {
-            *m = Message::text(Role::System, system_prompt(ddc_gen::project::names::locale(tag)));
+            *m = Message::text(Role::System, system_prompt(self.sys_locale, self.sys_note));
         }
     }
 
@@ -1909,6 +1927,27 @@ mod tests {
             assert!(s.ends_with(&format!("The person's interface language: `{want}`.\n")), "{tag}: {s}");
         }
         assert!(system_base().contains("answer in the person's interface language"));
+    }
+
+    /// The host's note sits before the language line, and an empty one leaves no trace.
+    #[test]
+    fn the_system_note_is_set_and_removed() {
+        let p = ScriptedProvider::new(vec![vec![text("x")]]);
+        let mut c = conv(&p, Limits::default());
+        c.set_lang("de");
+        let sys = |c: &Conversation| match &c.messages[0].parts[0] {
+            Part::Text(s) => s.clone(),
+            _ => panic!("no system text"),
+        };
+        let plain = sys(&c);
+        c.set_system_note("Ask nothing.");
+        let s = sys(&c);
+        assert!(s.contains("\n\nAsk nothing.\n\nThe person's interface language: `de`.\n"), "{s}");
+        c.set_lang("ja");
+        assert!(sys(&c).contains("Ask nothing."), "a language change keeps the note");
+        c.set_system_note("");
+        c.set_lang("de");
+        assert_eq!(sys(&c), plain);
     }
 
     #[test]
