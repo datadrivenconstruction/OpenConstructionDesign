@@ -19,7 +19,7 @@
 //!   type TEXT         text into the focused field key enter|escape|tab|backspace
 //!   fold SPEC         as `--fold`                 settings PAGE   as `--settings-page`
 //!   ai-mode chat|build|review                     select-room NUMBER
-//!   ai-demo chat|build|steps|grow|ask|ask-long|stream|error|empty  a scripted conversation in the AI panel (no network)
+//!   ai-demo chat|build|steps|grow|ask|ask-long|stream|error|empty|restored  a scripted conversation in the AI panel (no network)
 //!   ai-state after-clean|after-error|after-remarks|meter|details  a state of the finished demo turn (after `ai-apply` for after-*)
 //!   frames N          passes before each shot     shot out.png    write the frame
 //!   onboard STEP      the first-start wizard on that step (0-based)

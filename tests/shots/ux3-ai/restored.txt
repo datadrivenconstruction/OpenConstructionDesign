@@ -1,8 +1,5 @@
 # T7.3: a conversation restored from the project file is folded and says nothing about waiting.
 size 1600x1000
-ai-demo ask
-save ux3_restored.ddc
-reset
-open ux3_restored.ddc
+ai-demo restored
 frames 30
 shot restored.png
