@@ -1,0 +1,23 @@
+{
+ "area_plan.cat.nuf1": "NUF 1 орон сууц ба байрлах",
+ "area_plan.cat.nuf2": "NUF 2 оффисын ажил",
+ "area_plan.cat.nuf3": "NUF 3 үйлдвэрлэл ба судалгаа",
+ "area_plan.cat.nuf4": "NUF 4 агуулах ба худалдаа",
+ "area_plan.cat.nuf5": "NUF 5 боловсрол ба соёл",
+ "area_plan.cat.nuf6": "NUF 6 эмчилгээ ба асаргаа",
+ "area_plan.cat.nuf7": "NUF 7 бусад хэрэглээ",
+ "area_plan.cat.tf": "TF техникийн талбай",
+ "area_plan.cat.vf": "VF хөдөлгөөний талбай",
+ "area_plan.clear": "Ангиллыг арилгах",
+ "area_plan.col.category": "Ангилал",
+ "area_plan.col.total": "Барилга",
+ "area_plan.give_hint": "Сонгосон {n} өрөөнд ангилал дарна уу",
+ "area_plan.guessed": "{n} өрөө нэрээр нь тоологдсон",
+ "area_plan.menu": "Талбайн төлөвлөгөө DIN 277 асаах/унтраах",
+ "area_plan.pick_rooms": "Өрөөнүүдийг сонгоод ангилал дарна уу",
+ "area_plan.sum.bgf": "BGF нийт талбай",
+ "area_plan.sum.kgf": "KGF бүтээцийн талбай",
+ "area_plan.sum.nrf": "NRF өрөөний цэвэр талбай",
+ "area_plan.sum.nuf": "NUF ашигтай талбай",
+ "area_plan.title": "Талбайн төлөвлөгөө DIN 277"
+}

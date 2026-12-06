@@ -1,0 +1,23 @@
+{
+ "area_plan.cat.nuf1": "NUF 1 mieszkanie i pobyt",
+ "area_plan.cat.nuf2": "NUF 2 praca biurowa",
+ "area_plan.cat.nuf3": "NUF 3 produkcja i badania",
+ "area_plan.cat.nuf4": "NUF 4 magazyn i sprzedaż",
+ "area_plan.cat.nuf5": "NUF 5 edukacja i kultura",
+ "area_plan.cat.nuf6": "NUF 6 leczenie i opieka",
+ "area_plan.cat.nuf7": "NUF 7 inne użytkowanie",
+ "area_plan.cat.tf": "TF powierzchnia techniczna",
+ "area_plan.cat.vf": "VF powierzchnia komunikacji",
+ "area_plan.clear": "Usuń kategorię",
+ "area_plan.col.category": "Kategoria",
+ "area_plan.col.total": "Budynek",
+ "area_plan.give_hint": "Kliknij kategorię dla {n} zaznaczonych pomieszczeń",
+ "area_plan.guessed": "{n} pomieszczeń policzonych wg nazwy",
+ "area_plan.menu": "Plan powierzchni DIN 277 wł./wył.",
+ "area_plan.pick_rooms": "Zaznacz pomieszczenia, potem kliknij kategorię",
+ "area_plan.sum.bgf": "BGF powierzchnia brutto",
+ "area_plan.sum.kgf": "KGF powierzchnia konstrukcji",
+ "area_plan.sum.nrf": "NRF powierzchnia netto pomieszczeń",
+ "area_plan.sum.nuf": "NUF powierzchnia użytkowa",
+ "area_plan.title": "Plan powierzchni DIN 277"
+}

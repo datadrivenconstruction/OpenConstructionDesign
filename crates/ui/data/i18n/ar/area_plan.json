@@ -1,0 +1,23 @@
+{
+ "area_plan.cat.nuf1": "NUF 1 السكن والإقامة",
+ "area_plan.cat.nuf2": "NUF 2 العمل المكتبي",
+ "area_plan.cat.nuf3": "NUF 3 الإنتاج والبحث",
+ "area_plan.cat.nuf4": "NUF 4 التخزين والبيع",
+ "area_plan.cat.nuf5": "NUF 5 التعليم والثقافة",
+ "area_plan.cat.nuf6": "NUF 6 العلاج والرعاية",
+ "area_plan.cat.nuf7": "NUF 7 استخدامات أخرى",
+ "area_plan.cat.tf": "TF مساحة تقنية",
+ "area_plan.cat.vf": "VF مساحة الحركة",
+ "area_plan.clear": "إزالة الفئة",
+ "area_plan.col.category": "الفئة",
+ "area_plan.col.total": "المبنى",
+ "area_plan.give_hint": "انقر فئة لـ {n} غرف محددة",
+ "area_plan.guessed": "{n} غرف حُسبت حسب أسمائها",
+ "area_plan.menu": "مخطط المساحات DIN 277 تشغيل/إيقاف",
+ "area_plan.pick_rooms": "حدد الغرف ثم انقر فئة",
+ "area_plan.sum.bgf": "BGF المساحة الإجمالية",
+ "area_plan.sum.kgf": "KGF مساحة الإنشاءات",
+ "area_plan.sum.nrf": "NRF صافي مساحة الغرف",
+ "area_plan.sum.nuf": "NUF المساحة المستعملة",
+ "area_plan.title": "مخطط المساحات DIN 277"
+}

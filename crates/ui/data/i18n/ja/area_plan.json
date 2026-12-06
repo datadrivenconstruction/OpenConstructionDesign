@@ -1,0 +1,23 @@
+{
+ "area_plan.cat.nuf1": "NUF 1 居住・滞在",
+ "area_plan.cat.nuf2": "NUF 2 事務作業",
+ "area_plan.cat.nuf3": "NUF 3 生産・研究",
+ "area_plan.cat.nuf4": "NUF 4 保管・販売",
+ "area_plan.cat.nuf5": "NUF 5 教育・文化",
+ "area_plan.cat.nuf6": "NUF 6 医療・介護",
+ "area_plan.cat.nuf7": "NUF 7 その他の用途",
+ "area_plan.cat.tf": "TF 設備面積",
+ "area_plan.cat.vf": "VF 動線面積",
+ "area_plan.clear": "区分を解除",
+ "area_plan.col.category": "区分",
+ "area_plan.col.total": "建物",
+ "area_plan.give_hint": "選択した {n} 室に区分をクリック",
+ "area_plan.guessed": "{n} 室を室名から集計",
+ "area_plan.menu": "面積図 DIN 277 オン/オフ",
+ "area_plan.pick_rooms": "部屋を選んでから区分をクリック",
+ "area_plan.sum.bgf": "BGF 延床面積",
+ "area_plan.sum.kgf": "KGF 構造面積",
+ "area_plan.sum.nrf": "NRF 室の正味面積",
+ "area_plan.sum.nuf": "NUF 有効面積",
+ "area_plan.title": "面積図 DIN 277"
+}
