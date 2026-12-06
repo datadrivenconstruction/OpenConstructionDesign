@@ -5,3 +5,4 @@ crates/ui/data/i18n/*.json	a62ee5ab3e8914010c0f75ff149f9415c839c64ccf4d8ed91d13b
 crates/ai/src/gateway.rs	7f871cbf905f6e0cd598b11609f33f609e60a61892ac6b37e80cf1de282ee367	Default address of the model gateway preset: the user needs the real address to connect
 crates/ai/src/gateway.rs	c70eca6b0f88f44d81a41311647e50fda1ac454ec04ffd442b0eb4743a993131	Gateway model ids that take prompt cache points (the one place gateway names live)
 crates/ai/src/gateway.rs	c857d09db23e6822e3600bc06ad8d58f92ed62bc8efd81c753f77048662cb97d	Gateway model ids that take prompt cache points (the one place gateway names live)
+.github/workflows/branch-check.yml	ebcfdc496d040c5436ffc8a7020cd7d34a9681cac1ac6b91e28499ee351a7d8a	Download address of the pinned source release of the independent DWG reader that CI runs as a test tool (nothing linked or shipped)

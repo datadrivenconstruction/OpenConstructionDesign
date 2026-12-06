@@ -9,7 +9,7 @@ use crate::shell::EditorApp;
 pub const DESKTOP: &str = "data_export.web.desktop";
 
 /// Commands that write or read a file by its path and have no in-memory form.
-const OFF: [&str; 4] = ["data.export_pdf", "data.export_xlsx", "data.import_xlsx", "data.sync_xlsx"];
+const OFF: [&str; 5] = ["data.export_pdf", "data.export_dwg", "data.export_xlsx", "data.import_xlsx", "data.sync_xlsx"];
 
 #[cfg(test)]
 thread_local! {

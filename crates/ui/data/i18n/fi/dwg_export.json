@@ -1,0 +1,22 @@
+{
+ "cmd.data.export_dwg": "Vie DWG…",
+ "cmd.data.export_dwg.desc": "Tallentaa projektin piirustuslehdet yhtenä DWG-tiedostona (versio 2000), yksi asettelu per lehti.",
+ "fmenu.export.dwg": "DWG-piirustuslehdet (.dwg)",
+ "dwg.title": "Vie DWG-muotoon",
+ "dwg.stage.compose": "Kootaan lehtiä",
+ "dwg.stage.write": "Kirjoitetaan DWG-tiedostoa",
+ "dwg.progress": "Lehti {n}/{of}: {sheet}",
+ "dwg.done": "DWG tallennettu: {path} (lehtiä: {n})",
+ "dwg.done_notes": "DWG tallennettu: {path} (lehtiä: {n}, huomautuksia: {w}). Ensimmäinen huomautus: {first}",
+ "dwg.beside": "Tiedosto oli käytössä, joten uudella on eri nimi.",
+ "dwg.failed": "DWG-vienti epäonnistui: {error}",
+ "dwg.cancelled": "DWG-vienti peruttiin, tiedostoa ei kirjoitettu",
+ "dwg.sheet_gone": "Lehti {number} ei ole enää projektissa",
+ "sheets.print.dwg": "Vie lehdet DWG-muotoon…",
+ "sheets.print.dwg.tip": "Tallenna valitut lehdet yhtenä DWG-tiedostona, yksi asettelu per lehti",
+ "sheets.print.dwg.none": "Valitse vähintään yksi vietävä lehti",
+ "api.cmd.export_dwg": "Tarjoa lehtiä tallennettavaksi DWG-muodossa",
+ "ai.tool.export_dwg": "Valmistellaan DWG-vientiä",
+ "ai.export_dwg.offer": "Tekoälyavustaja ehdottaa lehtien vientiä DWG-muotoon: {n}",
+ "ai.export_dwg.save": "Vie DWG-muotoon"
+}

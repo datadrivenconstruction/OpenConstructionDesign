@@ -1,0 +1,22 @@
+{
+ "cmd.data.export_dwg": "DWG экспорттау…",
+ "cmd.data.export_dwg.desc": "Жобаның сызба парақтарын бір DWG файлына (2000 нұсқасы) сақтайды, әр параққа бір орналасым.",
+ "fmenu.export.dwg": "DWG сызба парақтары (.dwg)",
+ "dwg.title": "DWG-ге экспорттау",
+ "dwg.stage.compose": "Парақтар құрастырылуда",
+ "dwg.stage.write": "DWG файлы жазылуда",
+ "dwg.progress": "{n}-парақ / {of}: {sheet}",
+ "dwg.done": "DWG сақталды: {path} (парақ: {n})",
+ "dwg.done_notes": "DWG сақталды: {path} (парақ: {n}, ескерту: {w}). Бірінші ескерту: {first}",
+ "dwg.beside": "Бұл файл қолданыста болды, сондықтан жаңасының аты басқа.",
+ "dwg.failed": "DWG экспорты сәтсіз аяқталды: {error}",
+ "dwg.cancelled": "DWG экспорты тоқтатылды, файл жазылмады",
+ "dwg.sheet_gone": "{number} парағы жобада енді жоқ",
+ "sheets.print.dwg": "Парақтарды DWG-ге экспорттау…",
+ "sheets.print.dwg.tip": "Таңдалған парақтарды бір DWG файлына сақтау, әр параққа бір орналасым",
+ "sheets.print.dwg.none": "Экспорттау үшін кемінде бір парақты таңдаңыз",
+ "api.cmd.export_dwg": "Парақтарды DWG ретінде сақтауды ұсыну",
+ "ai.tool.export_dwg": "DWG экспорты дайындалуда",
+ "ai.export_dwg.offer": "AI көмекшісі парақтарды DWG-ге экспорттауды ұсынады: {n}",
+ "ai.export_dwg.save": "DWG-ге экспорттау"
+}

@@ -1,0 +1,22 @@
+{
+ "cmd.data.export_dwg": "DWG eksport qilish…",
+ "cmd.data.export_dwg.desc": "Loyihaning chizma varaqlarini bitta DWG fayliga (2000-versiya) saqlaydi, har bir varaqqa bitta maket.",
+ "fmenu.export.dwg": "DWG chizma varaqlari (.dwg)",
+ "dwg.title": "DWG ga eksport qilish",
+ "dwg.stage.compose": "Varaqlar tayyorlanmoqda",
+ "dwg.stage.write": "DWG fayli yozilmoqda",
+ "dwg.progress": "{n}-varaq / {of}: {sheet}",
+ "dwg.done": "DWG saqlandi: {path} (varaqlar: {n})",
+ "dwg.done_notes": "DWG saqlandi: {path} (varaqlar: {n}, izohlar: {w}). Birinchi izoh: {first}",
+ "dwg.beside": "Bu fayl band edi, shuning uchun yangisining nomi boshqacha.",
+ "dwg.failed": "DWG eksporti amalga oshmadi: {error}",
+ "dwg.cancelled": "DWG eksporti bekor qilindi, fayl yozilmadi",
+ "dwg.sheet_gone": "{number}-varaq loyihada endi yo‘q",
+ "sheets.print.dwg": "Varaqlarni DWG ga eksport qilish…",
+ "sheets.print.dwg.tip": "Tanlangan varaqlarni bitta DWG fayliga saqlash, har bir varaqqa bitta maket",
+ "sheets.print.dwg.none": "Eksport uchun kamida bitta varaqni tanlang",
+ "api.cmd.export_dwg": "Varaqlarni DWG sifatida saqlashni taklif qilish",
+ "ai.tool.export_dwg": "DWG eksporti tayyorlanmoqda",
+ "ai.export_dwg.offer": "AI yordamchi varaqlarni DWG ga eksport qilishni taklif qiladi: {n}",
+ "ai.export_dwg.save": "DWG ga eksport qilish"
+}

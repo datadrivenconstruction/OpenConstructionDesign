@@ -22,6 +22,7 @@ mod dset_country;
 mod dset_country_tests;
 mod dset_rooms;
 mod dset_tags;
+mod dwg_model;
 #[doc(hidden)]
 pub mod dset_fixture;
 #[cfg(test)]
@@ -43,6 +44,7 @@ pub use dset::{
     DsetOptions, Foot, Part, Planned, Region, SCHEDULES,
 };
 pub use dset_country::North;
+pub use dwg_model::{model_to_dwg, DwgBuild, DwgFile};
 pub use dset_check::{check_set, DsetReport};
 pub use output::{
     hatch_rule, project_cells, stamp_cells, stamp_from_project, today_local, view_reference, StampCell, LEGENDS,
@@ -1192,9 +1194,9 @@ impl SheetDrawing {
         pdf::export_pdf(&[self.to_pdf_sheet()])
     }
 
-    /// DXF: the whole sheet in paper space (mm), views also in model space 1:1, m
-    /// (inverse view transform; annotations in model metres). Test support only.
-    #[cfg(any(test, feature = "dxf-write"))]
+    /// CAD document of the sheet: the whole sheet in paper space (mm), views also in model
+    /// space 1:1, m (inverse view transform; annotations in model metres). The DWG export
+    /// writes it; the DXF text of it is for tests only.
     pub fn to_dxf(&self) -> dxf::DxfDocument {
         let lw = |w: f64| {
             const OK: [i32; 24] = [
@@ -1333,4 +1335,67 @@ impl SheetDrawing {
             other_sections: vec![],
         }
     }
+}
+
+/// Characters a DWG layout name must not hold.
+const LAYOUT_FORBIDDEN: &[char] = &['<', '>', '/', '\\', '"', ':', ';', '?', '*', '|', ',', '=', '`'];
+
+/// Layout name of a sheet: `<number> <name>`, the characters CAD refuses replaced, at most
+/// 255 characters, unique among `taken` (case-insensitive) by a ` (2)`, ` (3)` ... suffix.
+pub fn layout_name(number: &str, name: &str, taken: &[String]) -> String {
+    let raw = format!("{} {}", number.trim(), name.trim());
+    let mut base: String = raw
+        .trim()
+        .chars()
+        .map(|c| if LAYOUT_FORBIDDEN.contains(&c) || c.is_control() { '_' } else { c })
+        .take(240)
+        .collect();
+    if base.trim().is_empty() || base.eq_ignore_ascii_case("model") {
+        base = format!("Sheet {base}").trim().to_string();
+    }
+    let free = |n: &str| !taken.iter().any(|t| t.to_lowercase() == n.to_lowercase());
+    if free(&base) {
+        return base;
+    }
+    (2..)
+        .map(|i| format!("{base} ({i})"))
+        .find(|n| free(n))
+        .unwrap_or(base)
+}
+
+/// Sheets as one DWG file (AC1015), each sheet a layout of its own in the given order, the
+/// first one active. One sheet also keeps its views in model space as its DXF does; with
+/// several, model space stays empty (their views would lie on top of each other) and the
+/// log says so. Returns the file, the writer's report and the export log lines.
+pub fn to_dwg(
+    sheets: &[(&str, &str, &SheetDrawing)],
+) -> Result<(Vec<u8>, crate::dwg::DwgWriteReport, Vec<String>), String> {
+    let Some(((n0, m0, first), rest)) = sheets.split_first() else {
+        return Err("no sheet to export".into());
+    };
+    let mut doc = first.to_dxf();
+    let mut names = vec![layout_name(n0, m0, &[])];
+    let mut blocks = vec!["*Paper_Space".to_string()];
+    for (i, (number, name, s)) in rest.iter().enumerate() {
+        let mut d = s.to_dxf();
+        let Some(mut paper) = d.blocks.drain(..).find(|b| b.name.eq_ignore_ascii_case("*Paper_Space")) else {
+            continue;
+        };
+        paper.name = format!("*Paper_Space{i}");
+        blocks.push(paper.name.clone());
+        names.push(layout_name(number, name, &names));
+        doc.blocks.push(paper);
+    }
+    let mut log = vec![];
+    if sheets.len() > 1 && !doc.entities.is_empty() {
+        doc.entities.clear();
+        log.push(format!(
+            "model space left empty: {} sheets, each in its own layout",
+            sheets.len()
+        ));
+    }
+    let pairs: Vec<(&str, &str)> = blocks.iter().map(|b| b.as_str()).zip(names.iter().map(|n| n.as_str())).collect();
+    let (bytes, rep) = crate::dwg::write_bytes_named(&doc, &pairs).map_err(|e| e.to_string())?;
+    log.extend(rep.log());
+    Ok((bytes, rep, log))
 }

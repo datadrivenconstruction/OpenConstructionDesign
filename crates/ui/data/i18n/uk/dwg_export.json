@@ -1,0 +1,22 @@
+{
+ "cmd.data.export_dwg": "Експорт у DWG…",
+ "cmd.data.export_dwg.desc": "Зберігає аркуші креслень проєкту одним файлом DWG (версія 2000), одна компоновка на аркуш.",
+ "fmenu.export.dwg": "Аркуші креслень DWG (.dwg)",
+ "dwg.title": "Експорт у DWG",
+ "dwg.stage.compose": "Збираються аркуші",
+ "dwg.stage.write": "Записується файл DWG",
+ "dwg.progress": "Аркуш {n} з {of}: {sheet}",
+ "dwg.done": "DWG збережено: {path} (аркушів: {n})",
+ "dwg.done_notes": "DWG збережено: {path} (аркушів: {n}, зауважень: {w}). Перше зауваження: {first}",
+ "dwg.beside": "Цей файл був зайнятий, тому новий має іншу назву.",
+ "dwg.failed": "Експорт у DWG не вдався: {error}",
+ "dwg.cancelled": "Експорт у DWG скасовано, файл не записано",
+ "dwg.sheet_gone": "Аркуша {number} більше немає в проєкті",
+ "sheets.print.dwg": "Експорт аркушів у DWG…",
+ "sheets.print.dwg.tip": "Зберегти вибрані аркуші одним файлом DWG, одна компоновка на аркуш",
+ "sheets.print.dwg.none": "Виберіть щонайменше один аркуш для експорту",
+ "api.cmd.export_dwg": "Запропонувати аркуші для збереження в DWG",
+ "ai.tool.export_dwg": "Готується експорт у DWG",
+ "ai.export_dwg.offer": "ШІ-асистент пропонує експортувати аркуші в DWG: {n}",
+ "ai.export_dwg.save": "Експорт у DWG"
+}

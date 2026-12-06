@@ -1,0 +1,22 @@
+{
+ "cmd.data.export_dwg": "DWG برآمد کریں…",
+ "cmd.data.export_dwg.desc": "پروجیکٹ کی ڈرائنگ شیٹس کو ایک DWG فائل (ورژن 2000) میں محفوظ کرتا ہے، ہر شیٹ کے لیے ایک لے آؤٹ۔",
+ "fmenu.export.dwg": "DWG ڈرائنگ شیٹس (‎.dwg)",
+ "dwg.title": "DWG میں برآمد کریں",
+ "dwg.stage.compose": "شیٹس تیار کی جا رہی ہیں",
+ "dwg.stage.write": "DWG فائل لکھی جا رہی ہے",
+ "dwg.progress": "شیٹ {n} از {of}: {sheet}",
+ "dwg.done": "DWG محفوظ ہو گئی: {path} (شیٹس: {n})",
+ "dwg.done_notes": "DWG محفوظ ہو گئی: {path} (شیٹس: {n}، نوٹس: {w})۔ پہلا نوٹ: {first}",
+ "dwg.beside": "وہ فائل استعمال میں تھی، اس لیے نئی فائل کا نام مختلف ہے۔",
+ "dwg.failed": "DWG برآمد ناکام رہی: {error}",
+ "dwg.cancelled": "DWG برآمد منسوخ ہو گئی، کوئی فائل نہیں لکھی گئی",
+ "dwg.sheet_gone": "شیٹ {number} اب پروجیکٹ میں نہیں ہے",
+ "sheets.print.dwg": "شیٹس کو DWG میں برآمد کریں…",
+ "sheets.print.dwg.tip": "منتخب شیٹس کو ایک DWG فائل میں محفوظ کریں، ہر شیٹ کے لیے ایک لے آؤٹ",
+ "sheets.print.dwg.none": "برآمد کے لیے کم از کم ایک شیٹ منتخب کریں",
+ "api.cmd.export_dwg": "شیٹس کو DWG کے طور پر محفوظ کرنے کی پیشکش کریں",
+ "ai.tool.export_dwg": "DWG برآمد کی تیاری",
+ "ai.export_dwg.offer": "AI اسسٹنٹ شیٹس کو DWG میں برآمد کرنے کی تجویز دیتا ہے: {n}",
+ "ai.export_dwg.save": "DWG میں برآمد کریں"
+}
