@@ -1196,7 +1196,10 @@ pub fn author_scene(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
             .detail(format!("not achieved: {}", text.join("; ")));
         done.reply.text = super::achieved::flag(&done.reply.text, &r);
     }
-    notes.extend(super::design_check::notes(&c.ed.model));
+    // design faults only once the building is whole: a missing door or stair also reads as no egress
+    if notes.is_empty() {
+        notes = super::design_check::notes(&c.ed.model);
+    }
     done.reply.text = with_lacks(&done.reply.text, &notes);
     Ok(done)
 }
