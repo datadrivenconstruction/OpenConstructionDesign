@@ -1,0 +1,56 @@
+name: mep-shots
+on:
+  push:
+    branches: [pick/mep-shots]
+permissions:
+  contents: read
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  RUST_TOOLCHAIN: "1.95.0"
+jobs:
+  shots:
+    runs-on: windows-latest
+    timeout-minutes: 100
+    steps:
+      - timeout-minutes: 2
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        timeout-minutes: 5
+      - shell: bash
+        timeout-minutes: 10
+        run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal && rustup default "$RUST_TOOLCHAIN"
+      - uses: Swatinem/rust-cache@v2
+        timeout-minutes: 10
+        with:
+          shared-key: ai-chat-shots
+          save-if: false
+      - shell: bash
+        timeout-minutes: 60
+        run: cargo build -p ddc-app --locked 2>&1 | tail -20; test -f target/debug/ddc-app.exe
+      - shell: bash
+        timeout-minutes: 15
+        run: |
+          mkdir -p shots
+          house='mode wall\nat 0 0\nat 8 0\nat 8 5\nat 0 5\nat 0 0\nkey Escape\nkey Escape\nmode wall\nat 5 0\nat 5 3.5\nkey Escape\nkey Escape\nmode select\nfit\nframes 4'
+          duct='run mep.duct\nat 1 1\nat 3 1\nkey Escape\nkey Escape'
+          scene() {
+            for l in en de ar; do
+              f="shots/$1-$l.txt"
+              printf 'size 1366x800\nscale 1\nlang %s\ntheme light\n%b\n%b\nwait 3\nshot %s-%s.png\n' "$l" "$house" "$2" "$1" "$l" > "$f"
+              timeout 240 target/debug/ddc-app.exe --ui-shot "$f" --no-recovery > "shots/$1-$l.log" 2>&1 || echo "failed $1 $l"
+              mv -f "$1-$l.png" shots/ 2>/dev/null || true
+            done
+          }
+          scene route-plan "$duct\nrun mep.route\nat 3 1\nat 7 4\nframes 6"
+          scene route-3d "$duct\nrun mep.route\nat 3 1\nat 7 4\nframes 4\nkey Escape\nkey Escape\nrun view.3d\nwait 2\nframes 4"
+          scene route-no-system 'run mep.route\nat 1 1\nat 7 4\nframes 4'
+          scene connect-no-target 'run mep.connect\nat 6.5 2.5\nframes 4'
+          scene room-loads 'run arch.room\nat 2.5 2.5\nkey Escape\nkey Escape\nmode select\nat 2.5 2.5\nframes 4'
+          find shots -name '*.png' | sort
+      - uses: actions/upload-artifact@v4
+        timeout-minutes: 5
+        if: always()
+        with:
+          name: mep-shots
+          path: shots/
