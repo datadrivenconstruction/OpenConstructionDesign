@@ -2188,6 +2188,54 @@ fn nearest_aci(rgb: i32) -> i16 {
 mod tests {
     use super::*;
 
+    /// The LAYOUT object read field by field with the widths of the format (R2000): every field
+    /// must end where the next one starts and the last one at the end of the data. A field
+    /// written wider or narrower than the format shifts all later ones for any other reader.
+    #[test]
+    fn layout_fields_have_the_widths_of_the_format() {
+        use super::super::bits::Bits;
+        #[derive(Clone, Copy)]
+        enum F {
+            Bl,
+            Bs,
+            Bd,
+            Tv,
+            Rd,
+        }
+        use F::*;
+        let mut spec = vec![Bl, Tv, Tv, Bs]; // reactors, printer, paper size, plot flags
+        spec.extend([Bd; 6]); // margins, paper width and height
+        spec.extend([Tv, Bd, Bd, Bs, Bs, Bs]); // media, plot origin, units, rotation, type
+        spec.extend([Bd; 4]); // plot window
+        spec.extend([Tv, Bd, Bd, Tv, Bs, Bd, Bd, Bd]); // view, units, style sheet, scale, image origin
+        spec.extend([Tv, Bs, Bs]); // name, tab order, flags
+        spec.extend([Bd; 3]); // insertion base
+        spec.extend([Rd; 4]); // limits
+        spec.extend([Bd; 9]); // UCS origin, x axis, y axis
+        spec.extend([Bd, Bs]); // elevation, orthographic type
+        spec.extend([Bd; 6]); // extents
+        for (tab, ext) in [(0u32, Ext::empty()), (1, Ext::empty()), (7, Ext::empty())] {
+            let o = layout(0x40, 0x1F, "Sheet", tab, 0x41, &ext);
+            let mut r = Bits::new(&o.m.d);
+            r.end = o.m.n;
+            let mut at = vec![];
+            for f in &spec {
+                at.push(r.pos);
+                match f {
+                    Bl => drop(r.bl().unwrap()),
+                    Bs => drop(r.bs().unwrap()),
+                    Bd => drop(r.bd().unwrap()),
+                    Tv => drop(r.tv_raw().unwrap()),
+                    Rd => drop(r.rd().unwrap()),
+                }
+            }
+            assert_eq!(r.pos, o.m.n, "tab {tab}: the fields end where the data ends");
+            // the tab order is a short field: 2 bits for zero, 10 for one byte, never the 18 of a BS
+            let order = at[at.len() - 26];
+            assert!(at[at.len() - 25] - order <= 10, "tab {tab}: tab order too wide");
+        }
+    }
+
     #[test]
     fn modular_encodings_read_back() {
         for v in [0u64, 1, 0x7F, 0x80, 0x3FFF, 0x4000, 1 << 40] {
