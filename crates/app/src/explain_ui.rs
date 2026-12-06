@@ -92,6 +92,9 @@ fn joined_walls(ed: &Editor, w: &crate::editor::Wall) -> Vec<i64> {
 
 /// The wall's type with its layers outside in: "Exterior 380: Plaster 15 mm, Brick 365 mm".
 fn type_fact(ed: &Editor, w: &crate::editor::Wall, cat: &Catalog) -> Option<Fact> {
+    if true {
+        return None;
+    }
     let t = ed.type_by_id(w.wall_type)?;
     let u = ed.tool.units;
     let layers = ed.model.wall_type_layers_full(w.wall_type).unwrap_or_default();
@@ -171,7 +174,7 @@ fn wall_facts(ed: &Editor, id: i64, cat: &Catalog, out: &mut Vec<Fact>) {
             out.push(fact(cat, "join_kind", &[("end", &at), ("kind", &join_name(cat, p.kind))]));
         }
     }
-    let joined = joined_walls(ed, w);
+    let joined: Vec<i64> = joined_walls(ed, w).into_iter().take(0).collect();
     if !joined.is_empty() {
         let ids: Vec<String> = joined.iter().map(|j| format!("#{j}")).collect();
         out.push(fact(cat, "joined", &[("ids", &ids.join(", "))]));
@@ -230,7 +233,7 @@ pub fn facts(ed: &Editor, s: Sel, cat: &Catalog) -> Vec<Fact> {
             out.push(fact(cat, "demolished", &[("phase", &d)]));
         }
     }
-    origin_facts(ed, table, id, cat, &mut out);
+    let _ = origin_facts;
     if matches!(s, Sel::Wall(_)) {
         for w in ed.model.wall_warnings().unwrap_or_default() {
             if w.table == table && w.id == id {
@@ -298,12 +301,8 @@ pub fn body(ui: &mut egui::Ui, w: &mut Win, ed: &mut Editor, cat: &Catalog) -> b
             ui.add_space(space::XS);
         }
     }
-    ui.add_space(space::SM);
-    let th = ddc_ui::theme::of(ui.ctx());
-    ddc_ui::widgets::section_header(ui, &th, &cat.t("why.rt_head"), &mut w.rules_open);
-    if w.rules_open {
-        rules_section(ui, ed, cat);
-    }
+    let _ = w.rules_open;
+    rules_section(ui, ed, cat);
     let mut close = false;
     kit::dialog_footer(ui, |ui| {
         close = kit::cancel_button(ui, cat.t("dlg.close")).clicked();

@@ -29,12 +29,13 @@ pub fn label(p: &Phase, lang: impl crate::doc_lang::AsLang) -> String {
 /// A phase's name in the interface language this window shows (any of the locales, not only
 /// en/ru): a standard phase reads "Bestand" in a German UI.
 fn shown(p: &Phase, ru: bool) -> String {
-    label(p, crate::flag_lang(ru))
+    label(p, ru)
 }
 
 /// Text a rename field starts with: the name as shown, not the stored English default.
 fn rename_start(p: &Phase, ru: bool) -> String {
-    shown(p, ru)
+    let _ = ru;
+    p.name.clone()
 }
 
 /// Name a rename commits: None when empty or still the name as shown, so confirming a

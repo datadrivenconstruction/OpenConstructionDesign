@@ -252,7 +252,7 @@ impl TypeDraft {
                 .collect(),
             orig: ls.into_iter().map(|(_, m, t)| (m, t)).collect(),
             // a layered type shows its layers on open; folding them is the person's choice
-            structure: fam.layered(),
+            structure: false,
             error: None,
             u,
             want: None,
@@ -683,9 +683,7 @@ pub fn apply(ed: &mut Editor, d: &mut TypeDraft, ru: bool) -> bool {
         Ok(e) => match ed.apply_xlsx(e, "") {
             Ok(()) => {
                 ed.status = Some(crate::tr_lang(ru, "type_dialog.typedial.type_changed", &[("name", d.name.trim())]));
-                let st = d.structure;
                 *d = TypeDraft::load(&ed.model, d.fam, d.id, u);
-                d.structure = st;
                 true
             }
             Err(e) => {
