@@ -14,5 +14,6 @@
  "tool.equipment": "Attrezzatura",
  "hint.equipment.place": "Attrezzatura: scegli la posizione · Esc per uscire",
  "cmd_buttons.table.opened": "Tabella aperta accanto al modello",
- "cmd_buttons.circuits.tip": "Apri l'elenco dei circuiti elettrici di questo modello"
+ "cmd_buttons.circuits.tip": "Apri l'elenco dei circuiti elettrici di questo modello",
+ "cmd_buttons.plan.already": "Sei già nella vista in pianta"
 }

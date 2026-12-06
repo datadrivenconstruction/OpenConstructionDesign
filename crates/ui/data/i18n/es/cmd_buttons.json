@@ -14,5 +14,6 @@
  "tool.equipment": "Equipos",
  "hint.equipment.place": "Equipos: elija la ubicación · Esc — salir",
  "cmd_buttons.table.opened": "Tabla abierta junto al modelo",
- "cmd_buttons.circuits.tip": "Abrir la lista de circuitos eléctricos de este modelo"
+ "cmd_buttons.circuits.tip": "Abrir la lista de circuitos eléctricos de este modelo",
+ "cmd_buttons.plan.already": "Ya estás en la vista de planta"
 }

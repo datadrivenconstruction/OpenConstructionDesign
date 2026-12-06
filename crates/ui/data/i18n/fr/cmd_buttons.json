@@ -14,5 +14,6 @@
  "tool.equipment": "Équipement",
  "hint.equipment.place": "Équipement : choisissez l'emplacement · Échap pour quitter",
  "cmd_buttons.table.opened": "Tableau ouvert à côté du modèle",
- "cmd_buttons.circuits.tip": "Ouvrir la liste des circuits électriques de ce modèle"
+ "cmd_buttons.circuits.tip": "Ouvrir la liste des circuits électriques de ce modèle",
+ "cmd_buttons.plan.already": "Vous êtes déjà dans la vue en plan"
 }

@@ -14,5 +14,6 @@
  "tool.equipment": "Жабдуу",
  "hint.equipment.place": "Жабдуу: абалын тандаңыз · Esc — чыгуу",
  "cmd_buttons.table.opened": "Таблица модель жанында ачылды",
- "cmd_buttons.circuits.tip": "Бул модельдин электр схемаларынын тизмесин ачат"
+ "cmd_buttons.circuits.tip": "Бул модельдин электр схемаларынын тизмесин ачат",
+ "cmd_buttons.plan.already": "Сиз план көрүнүшүндөсүз"
 }
