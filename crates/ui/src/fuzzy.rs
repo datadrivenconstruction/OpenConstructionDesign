@@ -108,6 +108,29 @@ pub fn best(query: &str, fields: &[&str]) -> Option<i32> {
     direct.max(swapped)
 }
 
+/// Other names a person may type for command `id` (`whereis.<id>`, comma separated) in the UI
+/// language, English and Russian: the one vocabulary of the palette and "Where is...".
+pub fn vocabulary(cat: &Catalog, id: &str) -> Vec<String> {
+    let k = format!("whereis.{id}");
+    let mut v: Vec<String> = vec![];
+    for lang in [cat.lang, Lang::En, Lang::Ru] {
+        let t = cat.t_in(lang, &k);
+        if t == k {
+            continue;
+        }
+        for w in t.split(',').map(str::trim).filter(|w| !w.is_empty()) {
+            if !v.iter().any(|x| x.eq_ignore_ascii_case(w)) {
+                v.push(w.to_string());
+            }
+        }
+    }
+    v
+}
+
+/// Lowest score of a close match: a prefix, a word start, initials or a substring. Below it only
+/// scattered letters match, and the palette asks "Did you mean..." instead of running the row.
+pub const CLOSE_MIN: i32 = 300;
+
 /// Rank registry commands for a palette query: UI-language label, EN label, id, mnemonic.
 /// An exact mnemonic wins outright; ties break by id for determinism.
 pub fn search<'a>(reg: &'a Registry, cat: &Catalog, query: &str) -> Vec<&'a Command> {
@@ -120,7 +143,10 @@ pub fn search<'a>(reg: &'a Registry, cat: &Catalog, query: &str) -> Vec<&'a Comm
             let (l, le) = (cat.t(&key), cat.t_in(Lang::En, &key));
             // the id is a fallback: a short id must not outrank the label a person reads
             let by_id = best(q, &[&cmd.id]).map(|s| s - 50);
-            let mut s = best(q, &[&l, &le]).max(by_id)?;
+            let words = vocabulary(cat, &cmd.id);
+            let words: Vec<&str> = words.iter().map(String::as_str).collect();
+            let by_word = best(q, &words).map(|s| s - 10);
+            let mut s = best(q, &[&l, &le]).max(by_id).max(by_word)?;
             if cmd
                 .mnemonic
                 .as_deref()

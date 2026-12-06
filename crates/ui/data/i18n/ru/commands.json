@@ -90,7 +90,7 @@
  "cmd.mgr.links": "Связанные модели",
  "cmd.mgr.purge": "Очистить неиспользуемое…",
  "cmd.mgr.record": "Записать действия в скрипт",
- "cmd.mgr.scripts": "Скрипты и узлы",
+ "cmd.mgr.scripts": "Скрипты",
  "cmd.mgr.settings": "Настройки",
  "cmd.mgr.types": "Диспетчер типов",
  "cmd.mgr.units": "Единицы проекта",

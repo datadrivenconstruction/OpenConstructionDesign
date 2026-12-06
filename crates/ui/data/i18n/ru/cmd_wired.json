@@ -208,5 +208,17 @@
  "whereis.ann.region": "штриховка, заливка, область заливки, узор",
  "whereis.ann.detail_line": "линия, полилиния, линия детализации, 2d линия",
  "whereis.ann.spot_elev": "отметка высоты, высотная отметка, отметка уровня",
- "whereis.app.history": "история отмен, журнал, история действий"
+ "whereis.app.history": "история отмен, журнал, история действий",
+ "whereis.view.detail_level": "Уровень детализации",
+ "whereis.mgr.design_options": "Варианты проекта",
+ "whereis.view.drafting_open": "Чертёжный вид",
+ "whereis.view.elevation": "Фасад",
+ "whereis.view.filters": "Фильтры вида",
+ "whereis.arch.solid_extrusion": "Твердотельная форма",
+ "whereis.arch.skylight": "Зенитный фонарь",
+ "whereis.arch.roof": "Вальмовая крыша, Двускатная крыша, Односкатная крыша",
+ "whereis.help.whats_new": "Что нового, Список изменений",
+ "whereis.app.tips": "Подсказки",
+ "whereis.app.messages": "Уведомления, Журнал сообщений",
+ "cmd.app.messages": "Сообщения"
 }

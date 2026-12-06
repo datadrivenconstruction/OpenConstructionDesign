@@ -23,6 +23,8 @@ pub const VOCAB: &[&str] = &[
     "mgr.keymap", "data.table", "data.export_xlsx", "data.export_ifc", "data.clash",
     "data.check", "data.compare", "data.classify", "ann.dim", "ann.tag", "ann.text",
     "ann.cloud", "ann.region", "ann.detail_line", "ann.spot_elev", "app.history",
+    "view.detail_level", "mgr.design_options", "view.drafting_open", "view.elevation", "view.filters",
+    "arch.solid_extrusion", "arch.skylight", "arch.roof", "help.whats_new", "app.tips", "app.messages",
 ];
 /// Hits shown at most.
 const MAX_HITS: usize = 12;
@@ -49,6 +51,7 @@ pub enum Act {
     Show(String),
 }
 
+#[cfg(test)]
 fn terms(cat: &Catalog, lang: Lang, id: &str) -> Vec<String> {
     let k = format!("whereis.{id}");
     let v = cat.t_in(lang, &k);
@@ -72,8 +75,8 @@ pub fn find<'a>(reg: &'a Registry, cat: &Catalog, q: &str) -> Vec<&'a Command> {
             let key = c.label_key();
             let names = [cat.t(&key), cat.t_in(Lang::En, &key), cat.t_in(Lang::Ru, &key)];
             let names: Vec<&str> = names.iter().map(String::as_str).collect();
-            let mut words = terms(cat, Lang::En, &c.id);
-            words.extend(terms(cat, Lang::Ru, &c.id));
+            // the palette's vocabulary: one list of other names for both
+            let words = ddc_ui::fuzzy::vocabulary(cat, &c.id);
             let words: Vec<&str> = words.iter().map(String::as_str).collect();
             // a name a person reads beats a word from the vocabulary at the same score
             let s = ddc_ui::fuzzy::best(q, &names).map(|s| s + 10);
@@ -259,6 +262,61 @@ mod tests {
         // an English word typed with the Russian interface still finds it
         assert_eq!(first(&reg, &ru, "schedule"), "view.schedule");
         assert!(find(&reg, &en, "  ").is_empty());
+    }
+
+    fn shared(reg: &Registry, cat: &Catalog, w: &str) -> usize {
+        let w = w.to_lowercase();
+        reg.all().iter().filter(|c| ddc_ui::fuzzy::vocabulary(cat, &c.id).iter().any(|x| x.to_lowercase() == w)).count()
+    }
+
+    /// The palette and "Where is..." read one vocabulary: every other name of a command finds
+    /// that command in both, and the tester's words from other CAD tools land on ours.
+    #[test]
+    fn palette_and_where_is_share_one_vocabulary() {
+        let reg = Registry::builtin();
+        let mut bad = vec![];
+        for lang in [Lang::De, Lang::En] {
+            let cat = Catalog::new(lang);
+            for c in reg.all().iter().filter(|c| c.alias.is_none()) {
+                for w in ddc_ui::fuzzy::vocabulary(&cat, &c.id) {
+                    if shared(&reg, &cat, &w) > 1 {
+                        continue;
+                    }
+                    let pal = ddc_ui::fuzzy::search(&reg, &cat, &w);
+                    let pal: Vec<&str> = pal.iter().take(MAX_HITS).map(|c| c.id.as_str()).collect();
+                    let wi: Vec<&str> = find(&reg, &cat, &w).iter().map(|c| c.id.as_str()).collect();
+                    if !pal.contains(&c.id.as_str()) || !wi.contains(&c.id.as_str()) {
+                        bad.push(format!("{lang:?} {w:?} -> {}: palette {:?}, where is {:?}", c.id, &pal[..pal.len().min(3)], &wi[..wi.len().min(3)]));
+                    }
+                }
+            }
+        }
+        let de = Catalog::new(Lang::De);
+        for (w, id) in [
+            ("Trimmen", "mod.trim"),
+            ("Anheften", "mod.pin"),
+            ("Detailstufe", "view.detail_level"),
+            ("Entwurfsoptionen", "mgr.design_options"),
+            ("Bereinigen", "mgr.purge"),
+            ("Zeichnungsansicht", "view.drafting_open"),
+            ("Aufriss", "view.elevation"),
+            ("Ansichtsfilter", "view.filters"),
+            ("Volumenkörper", "arch.solid_extrusion"),
+            ("Oberlicht", "arch.skylight"),
+            ("Luftkanal", "mep.duct"),
+            ("Was ist neu", "help.whats_new"),
+            ("Tipps", "app.tips"),
+            ("Meldungen", "app.messages"),
+        ] {
+            let pal = ddc_ui::fuzzy::search(&reg, &de, w).first().map(|c| c.id.clone()).unwrap_or_default();
+            let wi = first(&reg, &de, w);
+            if pal != id || wi != id {
+                bad.push(format!("{w:?}: palette {pal}, where is {wi}, want {id}"));
+            }
+        }
+        assert!(bad.is_empty(), "{} misses:
+{}", bad.len(), bad.join("
+"));
     }
 
     #[test]

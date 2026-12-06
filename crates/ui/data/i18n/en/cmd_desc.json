@@ -246,5 +246,6 @@
  "cmd.ann.number.desc": "Numbers elements in order. Click the elements in the sequence you want.",
  "cmd.data.clash_report.desc": "Builds a report of the clashes found. Run the clash search first.",
  "cmd.mod.demolish.desc": "Marks the selected elements as demolished in the current phase. Select elements first.",
- "cmd.mgr.project_params.desc": "Opens project parameters: add and edit parameters for categories."
+ "cmd.mgr.project_params.desc": "Opens project parameters: add and edit parameters for categories.",
+ "cmd.app.messages.desc": "Opens the list of messages of this session: errors, warnings and results, newest first"
 }

@@ -52,6 +52,8 @@ pub struct Palette {
     pub catch_all: Option<usize>,
     /// The catch-all row is shown after every other row, even when extras go first.
     pub catch_all_last: bool,
+    /// An arrow key moved the highlight since the query last changed.
+    pub moved: bool,
 }
 
 /// An alias runs its target under the same name: the list keeps the first row of each command,
@@ -108,6 +110,7 @@ impl Palette {
         self.open = !self.open;
         self.query.clear();
         self.sel = 0;
+        self.moved = false;
     }
     /// A command really ran: recent list and usage. The host calls it once per run (picking a
     /// row does not count by itself — the command may refuse to run).
@@ -196,6 +199,19 @@ impl Palette {
         key.is_some_and(|k| cat.t(&k).to_lowercase() == q || cat.t_in(crate::Lang::En, &k).to_lowercase() == q)
     }
 
+    /// The first row is a command that only loosely matches the query: the list is offered
+    /// as "Did you mean...", and Enter runs nothing until an arrow key picks a row.
+    pub fn guessing(&self, reg: &Registry, cat: &Catalog) -> bool {
+        let (sc, q) = scope(&self.query);
+        if q.trim().is_empty() || matches!(sc, Scope::Elements | Scope::Views) {
+            return false;
+        }
+        match self.items(reg, cat).first() {
+            Some(Item::Cmd(id)) => reg.get(id).is_some_and(|c| !crate::frecency::close(c, cat, q)),
+            _ => false,
+        }
+    }
+
     /// The catch-all row's index while the list shows the host's extras (not the dead-end rows).
     pub fn catch_all_row(&self, reg: &Registry, cat: &Catalog) -> Option<usize> {
         let ex = self.extras_for.as_deref() == Some(self.query.as_str());
@@ -262,6 +278,10 @@ impl Palette {
             self.open = false;
             return None;
         }
+        if up || down {
+            self.moved = true;
+        }
+        let guessing = self.guessing(reg, cat);
         if !rows.is_empty() {
             if down {
                 self.sel = (self.sel + 1) % rows.len();
@@ -275,7 +295,8 @@ impl Palette {
         let mut picked = if ctrl_enter || tab {
             catch_all.map(|i| extras[i].key.clone())
         } else {
-            enter.then(|| rows.get(self.sel).map(key_of)).flatten()
+            // a loose match is a question, not an order: an arrow key answers it
+            (enter && (!guessing || self.moved)).then(|| rows.get(self.sel).map(key_of)).flatten()
         };
         let d = th.d();
         crate::z::cover(egui::Id::new("ddc.palette"), crate::z::Z::Menu)
@@ -310,9 +331,12 @@ impl Palette {
                         ui.separator();
                         if self.query != before {
                             self.sel = 0;
+                            self.moved = false;
                         }
                         let head = if self.query.trim().is_empty() && !self.recent.is_empty() {
                             "palette.recent"
+                        } else if guessing {
+                            "palette.did_you_mean"
                         } else {
                             "palette.all"
                         };
@@ -453,6 +477,46 @@ impl Palette {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Enter runs a close match; a loose one ("Bemalen" only shares letters with
+    /// "Bemaßungskette") is offered as "Did you mean..." and Enter runs it only after an arrow.
+    #[test]
+    fn a_loose_match_is_a_guess_that_enter_does_not_run() {
+        use crate::theme::{Density, Mode};
+        let ctx = crate::theme::headless_ctx();
+        let th = Theme::new(Mode::Light, Density::Comfortable);
+        let cat = Catalog::new(crate::Lang::De);
+        let reg = Registry::builtin();
+        let mut icons = IconCache::default();
+        let key = |k: Key| egui::RawInput {
+            events: vec![egui::Event::Key { key: k, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() }],
+            ..Default::default()
+        };
+        let mut run = |q: &str, keys: &[Key]| {
+            let mut p = Palette::default();
+            p.open = true;
+            p.query = q.into();
+            let _ = ctx.run(Default::default(), |c| {
+                p.show(c, &th, &cat, &reg, &mut icons);
+            });
+            let guess = p.guessing(&reg, &cat);
+            let mut got = None;
+            for k in keys {
+                let _ = ctx.run(key(*k), |c| got = got.take().or(p.show(c, &th, &cat, &reg, &mut icons)));
+            }
+            (guess, got)
+        };
+        let (g, got) = run("Trimmen", &[Key::Enter]);
+        assert!(!g);
+        assert_eq!(got.as_deref(), Some("mod.trim"));
+        for q in ["Bemalen"] {
+            let (g, got) = run(q, &[Key::Enter]);
+            assert!(g, "{q} is a guess");
+            assert_eq!(got, None, "{q}: Enter ran a guess");
+        }
+        let (_, got) = run("Bemalen", &[Key::ArrowDown, Key::ArrowUp, Key::Enter]);
+        assert!(got.is_some(), "an arrow makes the guess a choice");
+    }
 
     #[test]
     fn palette_geometry_is_on_the_grid_and_shows_nine_rows() {
