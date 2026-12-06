@@ -19,6 +19,7 @@
  "deliver.replaces": "แทนที่ไฟล์ของการรันล่าสุด: {names}",
  "deliver.undo_note": "ชุดแบบเป็นหนึ่งขั้นการเลิกทำ ไฟล์บนดิสก์จะคงไว้ตามที่เขียน",
  "deliver.go": "สร้างแบบและไฟล์",
+ "deliver.replace_go": "แทนที่ไฟล์และสร้างแบบ",
  "deliver.go_files": "เขียนไฟล์",
  "deliver.why.nothing": "เปิดชุดแบบหรืออย่างน้อยหนึ่งไฟล์",
  "deliver.why.no_sheets": "แผ่นงาน PDF และ DXF: เปิดชุดแบบ",

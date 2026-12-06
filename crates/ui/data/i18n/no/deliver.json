@@ -19,6 +19,7 @@
  "deliver.replaces": "Erstatter filene fra forrige kjøring: {names}",
  "deliver.undo_note": "Tegningssettet er ett angretrinn. Filer på disken forblir som skrevet.",
  "deliver.go": "Lag tegninger og filer",
+ "deliver.replace_go": "Erstatt filer og lag tegninger",
  "deliver.go_files": "Skriv filer",
  "deliver.why.nothing": "Slå på tegningssettet eller minst én fil",
  "deliver.why.no_sheets": "PDF- og DXF-ark: slå på tegningssettet",

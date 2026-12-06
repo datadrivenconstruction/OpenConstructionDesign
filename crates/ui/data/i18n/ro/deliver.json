@@ -19,6 +19,7 @@
  "deliver.replaces": "Înlocuiește fișierele ultimei rulări: {names}",
  "deliver.undo_note": "Setul de desene este un pas de anulare. Fișierele de pe disc rămân cum au fost scrise.",
  "deliver.go": "Fă desene și fișiere",
+ "deliver.replace_go": "Înlocuiește fișierele și creează desenele",
  "deliver.go_files": "Scrie fișierele",
  "deliver.why.nothing": "Activează setul de desene sau cel puțin un fișier",
  "deliver.why.no_sheets": "PDF și DXF tipăresc planșe: activează setul de desene",

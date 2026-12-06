@@ -303,6 +303,35 @@ impl Model {
         })
     }
 
+    /// Plan sheets for `levels` in the set named `set_name`: the set is made when missing, else the
+    /// new sheets join it, so a second run never leaves a second set. One undo step.
+    pub fn add_plan_sheets_to_set(
+        &mut self,
+        set_name: &str,
+        tpl: &SheetDef,
+        levels: &[i64],
+        scale: f64,
+        center: (f64, f64),
+    ) -> Result<(i64, Vec<i64>), Error> {
+        let name = set_name.trim().to_string();
+        if name.is_empty() {
+            return Err(Error::Invalid("sheet set name is empty".into()));
+        }
+        self.atomic("sheet_add_plan_set", |m| {
+            let sheets = m.add_plan_sheets(tpl, levels, scale, center)?;
+            let found = m.sheet_sets()?.into_iter().find(|s| s.1 == name);
+            let set = match found {
+                Some((id, n, mut all)) => {
+                    all.extend(&sheets);
+                    m.update_sheet_set(id, &n, &all)?;
+                    id
+                }
+                None => m.add_sheet_set(&name, &sheets)?,
+            };
+            Ok((set, sheets))
+        })
+    }
+
     /// Project fields for the stamp: the same `prop` records the project-information dialog writes; they have
     /// no other storage or editor.
     pub fn project_fields(&self) -> Result<BTreeMap<String, String>, Error> {

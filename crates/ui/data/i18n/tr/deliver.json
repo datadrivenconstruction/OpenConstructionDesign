@@ -19,6 +19,7 @@
  "deliver.replaces": "Son çalıştırmanın dosyalarının yerine geçer: {names}",
  "deliver.undo_note": "Pafta takımı tek bir geri alma adımıdır. Diskteki dosyalar yazıldığı gibi kalır.",
  "deliver.go": "Çizimleri ve dosyaları oluştur",
+ "deliver.replace_go": "Dosyaları değiştir ve çizimleri oluştur",
  "deliver.go_files": "Dosyaları yaz",
  "deliver.why.nothing": "Pafta takımını veya en az bir dosyayı açın",
  "deliver.why.no_sheets": "PDF ve DXF pafta çıktıları: pafta takımını açın",

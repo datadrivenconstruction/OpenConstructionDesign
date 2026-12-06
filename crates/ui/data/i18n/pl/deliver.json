@@ -19,6 +19,7 @@
  "deliver.replaces": "Zastępuje pliki ostatniego uruchomienia: {names}",
  "deliver.undo_note": "Komplet rysunków to jeden krok cofnięcia. Pliki na dysku zostają tak, jak zapisano.",
  "deliver.go": "Utwórz rysunki i pliki",
+ "deliver.replace_go": "Zastąp pliki i utwórz rysunki",
  "deliver.go_files": "Zapisz pliki",
  "deliver.why.nothing": "Włącz komplet rysunków lub co najmniej jeden plik",
  "deliver.why.no_sheets": "PDF i DXF drukują arkusze: włącz komplet rysunków",

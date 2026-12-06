@@ -2522,7 +2522,7 @@ fn sheets_for_levels(app: &mut EditorApp) {
         .collect();
     let set_name = msg(ru, "sheets.levels_set", &[]);
     match op_in(ed, ru, move |m| {
-        m.add_plan_sheet_set(&set_name, &tpl, &levels, scale, center)
+        m.add_plan_sheets_to_set(&set_name, &tpl, &levels, scale, center)
             .map(|_| ())
     }) {
         Ok(()) => {

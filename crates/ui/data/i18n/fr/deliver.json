@@ -19,6 +19,7 @@
  "deliver.replaces": "Remplace les fichiers de la dernière exécution : {names}",
  "deliver.undo_note": "Le jeu de plans compte pour une seule étape d'annulation. Les fichiers sur le disque restent tels qu'écrits.",
  "deliver.go": "Créer les plans et les fichiers",
+ "deliver.replace_go": "Remplacer les fichiers et créer les plans",
  "deliver.go_files": "Écrire les fichiers",
  "deliver.why.nothing": "Activez le jeu de plans ou au moins un fichier",
  "deliver.why.no_sheets": "Le PDF et le DXF impriment les feuilles : activez le jeu de plans",

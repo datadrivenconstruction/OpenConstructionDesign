@@ -19,6 +19,7 @@
  "deliver.replaces": "Replaces the files of the last run: {names}",
  "deliver.undo_note": "The drawing set is one undo step. Files on disk stay as written.",
  "deliver.go": "Make drawings and files",
+ "deliver.replace_go": "Replace files and make drawings",
  "deliver.go_files": "Write files",
  "deliver.why.nothing": "Turn on the drawing set or at least one file",
  "deliver.why.no_sheets": "PDF and DXF print sheets: turn on the drawing set",

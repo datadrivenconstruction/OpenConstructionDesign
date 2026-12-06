@@ -1135,6 +1135,8 @@ pub fn export_sheets_pdf(m: &Model, ids: &[i64], ctx: &Ctx) -> Result<Vec<u8>, S
     let refs = SheetRefs::load(m)?;
     let bad = |e: pdf::PdfError| SheetError(e.to_string());
     let mut book = pdf::PdfBook::new(Vec::new()).map_err(bad)?;
+    let title = m.project_info().map(|p| p.name).unwrap_or_default();
+    book.set_info(if title.trim().is_empty() { "Sheets" } else { title.trim() }, pdf::PRODUCER);
     for (k, id) in ids.iter().enumerate() {
         let c = Ctx {
             index: Some((k + 1, ids.len())),

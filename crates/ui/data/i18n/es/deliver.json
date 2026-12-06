@@ -19,6 +19,7 @@
  "deliver.replaces": "Sustituye los archivos de la última ejecución: {names}",
  "deliver.undo_note": "El juego de planos es un solo paso de deshacer. Los archivos en disco se quedan como se escribieron.",
  "deliver.go": "Crear planos y archivos",
+ "deliver.replace_go": "Reemplazar archivos y crear planos",
  "deliver.go_files": "Escribir archivos",
  "deliver.why.nothing": "Active el juego de planos o al menos un archivo",
  "deliver.why.no_sheets": "PDF y DXF imprimen planos: active el juego de planos",

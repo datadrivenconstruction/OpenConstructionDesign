@@ -19,6 +19,7 @@
  "deliver.replaces": "Az utolsó futtatás fájljait cseréli: {names}",
  "deliver.undo_note": "A rajzkészlet egy visszavonási lépés. A lemezen lévő fájlok úgy maradnak, ahogy megíródtak.",
  "deliver.go": "Rajzok és fájlok készítése",
+ "deliver.replace_go": "Fájlok cseréje és rajzok készítése",
  "deliver.go_files": "Fájlok írása",
  "deliver.why.nothing": "Kapcsolja be a rajzkészletet vagy legalább egy fájlt",
  "deliver.why.no_sheets": "A PDF- és DXF-lapok kinyomtatásához kapcsolja be a rajzkészletet",

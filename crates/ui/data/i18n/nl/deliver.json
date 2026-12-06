@@ -19,6 +19,7 @@
  "deliver.replaces": "Vervangt de bestanden van de vorige run: {names}",
  "deliver.undo_note": "De tekeningset is één stap ongedaan maken. Bestanden op schijf blijven zoals ze geschreven zijn.",
  "deliver.go": "Tekeningen en bestanden maken",
+ "deliver.replace_go": "Bestanden vervangen en tekeningen maken",
  "deliver.go_files": "Bestanden schrijven",
  "deliver.why.nothing": "Zet de tekeningset of minstens één bestand aan",
  "deliver.why.no_sheets": "PDF- en DXF-bladen afdrukken: zet de tekeningset aan",

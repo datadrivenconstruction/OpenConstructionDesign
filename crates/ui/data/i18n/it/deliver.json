@@ -19,6 +19,7 @@
  "deliver.replaces": "Sostituisce i file dell'ultima esecuzione: {names}",
  "deliver.undo_note": "Il set di disegni è un solo passaggio di annullamento. I file su disco restano come scritti.",
  "deliver.go": "Crea disegni e file",
+ "deliver.replace_go": "Sostituisci i file e crea i disegni",
  "deliver.go_files": "Scrivi file",
  "deliver.why.nothing": "Attiva il set di disegni o almeno un file",
  "deliver.why.no_sheets": "PDF e DXF stampano le tavole: attiva il set di disegni",

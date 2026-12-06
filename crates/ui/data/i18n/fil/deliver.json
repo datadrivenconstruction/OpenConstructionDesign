@@ -19,6 +19,7 @@
  "deliver.replaces": "Papalitan ang mga file ng huling run: {names}",
  "deliver.undo_note": "Isang undo step ang drawing set. Mananatili sa disk ang mga file gaya ng pagkakasulat.",
  "deliver.go": "Gumawa ng drawing at file",
+ "deliver.replace_go": "Palitan ang mga file at gumawa ng mga drawing",
  "deliver.go_files": "Isulat ang mga file",
  "deliver.why.nothing": "I-on ang drawing set o kahit isang file",
  "deliver.why.no_sheets": "Mga sheet na ipiprint ng PDF at DXF: i-on ang drawing set",

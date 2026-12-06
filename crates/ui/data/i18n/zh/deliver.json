@@ -19,6 +19,7 @@
  "deliver.replaces": "将替换上次生成的文件：{names}",
  "deliver.undo_note": "图纸集为一步撤销。磁盘上的文件保持原样写入。",
  "deliver.go": "生成图纸和文件",
+ "deliver.replace_go": "替换文件并生成图纸",
  "deliver.go_files": "写入文件",
  "deliver.why.nothing": "请开启图纸集或至少一个文件",
  "deliver.why.no_sheets": "PDF 和 DXF 输出图纸：请开启图纸集",
