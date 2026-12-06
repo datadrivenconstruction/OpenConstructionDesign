@@ -21,6 +21,10 @@ use crate::ui_kit::KitScroll;
 const COMPOSER_ROWS: f32 = 6.0;
 const BUBBLE_SHARE: f32 = 0.85;
 const COMPOSER_MIN_ROWS: usize = 2;
+/// Rows of the conversation a tall draft leaves in view.
+const TALK_MIN_ROWS: f32 = 4.0;
+/// Rows the draft's actions keep however short the panel: Apply and Reject stay in reach.
+const FOOT_MIN_ROWS: f32 = 3.0;
 /// Widest answer settings popup, in panel pixels.
 const SETTINGS_W: f32 = 340.0;
 /// Rows of the empty input before the first words.
@@ -455,6 +459,12 @@ pub(super) fn dialog(
     // before the first words the input stands in the middle of the panel, with the examples
     let hero = !connect && above.is_none() && st.chips_at_input && greets(st, f, state) && ui.available_height() >= ICON_ROOM;
     let mut composer_h = 0.0;
+    let row = cx.th.d().row;
+    let rest_id = egui::Id::new("ddc.ai.foot_rest");
+    // what sits under the draft is measured on the frame before; the draft takes what is left
+    let rest = ui.ctx().data(|d| d.get_temp::<f32>(rest_id)).unwrap_or(COMPOSER_ROWS * row);
+    let foot_cap = (ui.available_height() - TALK_MIN_ROWS * row - rest).max(FOOT_MIN_ROWS * row);
+    let (mut plan_h, mut foot_more) = (0.0, 0.0);
     if !connect || pending.is_some() || above.is_some() {
         let foot = egui::TopBottomPanel::bottom("ddc.ai.composer_panel")
             .frame(Frame::new().inner_margin(Margin {
@@ -468,8 +478,15 @@ pub(super) fn dialog(
             .resizable(false)
             .show_inside(ui, |ui| {
                 if let Some(p) = pending {
-                    plan_foot(ui, cx.th, |ui| plan_card::actions(ui, st, cx, p, f, acts));
+                    let top = ui.cursor().top();
+                    let out = egui::ScrollArea::vertical()
+                        .id_salt("ddc.ai.plan_foot")
+                        .max_height(foot_cap)
+                        .auto_shrink([false, true])
+                        .kit_show(ui, |ui| plan_foot(ui, cx.th, |ui| plan_card::actions(ui, st, cx, p, f, acts)));
+                    foot_more = (out.content_size.y - out.inner_rect.height()).max(0.0);
                     ui.add_space(space::XS);
+                    plan_h = ui.cursor().top() - top;
                 }
                 // an AI tab's own row (quick requests) sits between the card and the composer
                 if let Some(add) = above.as_mut() {
@@ -484,6 +501,9 @@ pub(super) fn dialog(
                 }
             });
         composer_h = foot.response.rect.height();
+        if pending.is_some() {
+            ui.ctx().data_mut(|d| d.insert_temp(rest_id, composer_h - plan_h));
+        }
         if !connect {
             card::set_input(foot.response.rect);
         }
@@ -537,9 +557,10 @@ pub(super) fn dialog(
             }
             out.content_size.y
         });
-    // the floating card is as tall as what it holds, up to its limit
+    // the floating card is as tall as what it holds, up to its limit; a capped draft counts whole,
+    // or the card would shrink with its own cap
     if st.card.in_card {
-        card::note_need(ui.ctx(), composer_h + talk.inner);
+        card::note_need(ui.ctx(), composer_h + foot_more + talk.inner);
     }
 }
 
@@ -1376,6 +1397,9 @@ fn log(
                     .find(|j| !matches!(items[*j], Entry::Tool { .. }))
                     .unwrap_or(items.len());
                 tools(ui, cx, &items[i..end], i, link, acts, hot);
+                if let Some(o) = super::steps::outcome_of(items, end, plan) {
+                    super::steps::outcome(ui, cx, &o, acts, hot);
+                }
                 i = end;
                 continue;
             }
