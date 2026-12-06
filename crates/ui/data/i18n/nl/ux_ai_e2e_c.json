@@ -1,6 +1,0 @@
-{
- "ux_ai_e2e_c.badge.apply": "Toepassen",
- "ux_ai_e2e_c.badge.apply_tip": "Schrijft het concept in het model als één stap ongedaan maken. Is de kaart van het concept verborgen, dan opent die eerst.",
- "ux_ai_e2e_c.badge.reject": "Afwijzen",
- "ux_ai_e2e_c.badge.reject_tip": "Verwerpt het concept. Het model blijft zoals het is. Ongedaan maken doet hetzelfde zolang een concept wordt getoond."
-}

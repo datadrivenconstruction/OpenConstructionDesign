@@ -1,0 +1,6 @@
+{
+ "ai.draft_badge.apply": "Käytä",
+ "ai.draft_badge.apply_tip": "Kirjoittaa luonnoksen malliin yhtenä kumousvaiheena. Jos luonnoksen kortti on piilossa, se avautuu ensin.",
+ "ai.draft_badge.reject": "Hylkää",
+ "ai.draft_badge.reject_tip": "Hylkää luonnoksen. Malli pysyy ennallaan. Kumoa tekee saman, kun luonnos näkyy."
+}

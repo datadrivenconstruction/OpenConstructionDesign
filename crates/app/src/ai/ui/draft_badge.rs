@@ -184,10 +184,10 @@ mod tests {
                 if b.off.is_some() {
                     bad.push(format!("{lang:?} {:?}: off with nothing in the way", b.pick));
                 }
-                if b.label.is_empty() || b.label.starts_with("ux_ai_e2e_c.") {
+                if b.label.is_empty() || b.label.starts_with("ai.draft_badge.") {
                     bad.push(format!("{lang:?} {:?}: label {}", b.pick, b.label));
                 }
-                if b.hint.len() < 12 || b.hint.starts_with("ux_ai_e2e_c.") {
+                if b.hint.len() < 12 || b.hint.starts_with("ai.draft_badge.") {
                     bad.push(format!("{lang:?} {:?}: hint {}", b.pick, b.hint));
                 }
                 if lang != ddc_ui::Lang::En && (b.label == e.label || b.hint == e.hint) {
