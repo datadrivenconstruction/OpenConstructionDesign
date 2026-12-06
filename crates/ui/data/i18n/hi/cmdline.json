@@ -2,7 +2,7 @@
  "cmdl.mode_cmd": "कमांड",
  "cmdl.mode_ai": "AI",
  "cmdl.toggle": "कमांड या AI सहायक (Ctrl+J)",
- "cmdl.hint": "कमांड या उपनाम (WA, DO, MV, RO, ?), बिंदु #x;y, @dx;dy, d<कोण। Ctrl+J: AI सहायक से पूछें",
+ "cmdl.hint": "कमांड या उपनाम (W, L, M, RO), बिंदु #x;y, @dx;dy, d<कोण। Ctrl+J: AI सहायक से पूछें",
  "cmdl.hint_ai": "मॉडल के बारे में पूछें या बदलाव माँगें। Ctrl+J: कमांड पर वापस जाएँ",
  "cmdl.sent": "AI सहायक को भेजा गया",
  "cmdl.failed": "यहाँ “{text}” नहीं चल सकता",

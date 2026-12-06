@@ -2,7 +2,7 @@
  "cmdl.mode_cmd": "Cmd",
  "cmdl.mode_ai": "AI",
  "cmdl.toggle": "Mga command o ang AI assistant (Ctrl+J)",
- "cmdl.hint": "Command o alias (WA, DO, MV, RO, ?), punto #x;y, @dx;dy, d<anggulo. Ctrl+J: magtanong sa AI assistant",
+ "cmdl.hint": "Command o alias (W, L, M, RO), punto #x;y, @dx;dy, d<anggulo. Ctrl+J: magtanong sa AI assistant",
  "cmdl.hint_ai": "Magtanong sa AI assistant tungkol sa model o humiling ng pagbabago. Ctrl+J: balik sa mga command",
  "cmdl.sent": "Naipadala sa AI assistant",
  "cmdl.failed": "Hindi maisagawa dito ang “{text}”",

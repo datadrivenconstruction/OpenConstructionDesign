@@ -387,17 +387,6 @@ impl EditorApp {
             return;
         }
         if table != "wall" {
-            // any other flagged element: its level, selected, the plan framed on it
-            let Some(sel) = super::faults::sel_of(table, id) else {
-                return;
-            };
-            if let Some(l) = super::faults::level_any(&self.ed, table, id) {
-                self.ed.set_level(l);
-            }
-            self.ed.selection = vec![sel];
-            self.view3d = false;
-            self.section = None;
-            crate::open::summary::frame_plan(self);
             return;
         }
         let row: Option<(i64, f64, f64, f64, f64)> = self
@@ -505,7 +494,7 @@ impl EditorApp {
                                 for w in items {
                                     ui.horizontal(|ui| {
                                         ui.label(RichText::new("⚠").color(th.c("warning")));
-                                        let on = super::faults::sel_of(w.table, w.id).is_some_and(|s| self.ed.selection.contains(&s));
+                                        let on = self.ed.selection.contains(&Sel::Wall(w.id));
                                         let name = self.warn_labels.get(w.table, w.id);
                                         let nb = if on {
                                             ddc_ui::widgets::Button::secondary(&name)

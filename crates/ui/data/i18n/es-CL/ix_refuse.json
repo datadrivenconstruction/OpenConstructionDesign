@@ -1,5 +1,4 @@
 {
  "ix.refuse.opening_wider_than_wall": "El vano de {w} es más ancho que el muro de {len}",
- "ix.fix.wall_extend": "Prolongar el muro a {len} mm",
- "ix.fix.opening_slide": "Desplazar a {at} a lo largo del muro"
+ "ix.fix.wall_extend": "Prolongar el muro a {len} mm"
 }

@@ -2,7 +2,7 @@
  "cmdl.mode_cmd": "Cmd",
  "cmdl.mode_ai": "AI",
  "cmdl.toggle": "Comenzi sau asistentul AI (Ctrl+J)",
- "cmdl.hint": "Comandă sau alias (WA, DO, MV, RO, ?), punct #x;y, @dx;dy, d<unghi. Ctrl+J: întreabă asistentul AI",
+ "cmdl.hint": "Comandă sau alias (W, L, M, RO), punct #x;y, @dx;dy, d<unghi. Ctrl+J: întreabă asistentul AI",
  "cmdl.hint_ai": "Întreabă asistentul AI despre model sau cere o modificare. Ctrl+J: înapoi la comenzi",
  "cmdl.sent": "Trimis asistentului AI",
  "cmdl.failed": "Nu s-a putut executa „{text}” aici",

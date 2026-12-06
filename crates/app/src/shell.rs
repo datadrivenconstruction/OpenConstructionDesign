@@ -733,11 +733,8 @@ impl EditorApp {
     /// Tooltip: name and shortcuts, if any.
     pub fn tip(&self, id: &str) -> String {
         let name = self.label(id);
-        // chords first, then the typed code the person has for it (as the palette shows)
-        let mut keys: Vec<String> = self.sh.reg.get(id).map(|c| c.shortcuts.clone()).unwrap_or_default();
-        keys.extend(self.keys2.seq_of(id).map(str::to_string));
-        match ddc_ui::commands::os_keys(&keys.join(" / ")) {
-            s if !s.is_empty() => format!("{name}  ·  {s}"),
+        match self.sh.reg.get(id).map(|c| ddc_ui::commands::os_keys(&c.shortcuts.join(" / "))) {
+            Some(s) if !s.is_empty() => format!("{name}  ·  {s}"),
             _ => name,
         }
     }
@@ -1038,18 +1035,7 @@ impl EditorApp {
                 // B with a draft shown is the Before hold; the plan card may hold A/R/J/K
                 let ghost_b = crate::ai::ghost::holds_key(key, crate::ai::preview::rev() != 0);
                 let held = ghost_b || crate::ai::ui::review_keys_live();
-                // the Shift chords menus show (flip a door's facing or hand) act on a selected
-                // opening; otherwise Shift only types the code in capitals, as menus print it
-                let shift_chord = modifiers.shift
-                    && !typing
-                    && self.seq.pending().is_none()
-                    && self.ed.selection.iter().any(|s| matches!(s, crate::editor::Sel::Opening(_)))
-                    && crate::quick::chord(self, key, modifiers).is_some();
-                if shift_chord {
-                    if let Some(id) = crate::quick::chord(self, key, modifiers) {
-                        self.run(&id);
-                    }
-                } else if !typing && self.seq_ready() && !held {
+                if !typing && !modifiers.shift && self.seq_ready() && !held {
                     self.seq_key(physical_key.unwrap_or(key), now);
                 }
                 continue;

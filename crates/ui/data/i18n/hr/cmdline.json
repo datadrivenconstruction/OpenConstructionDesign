@@ -2,7 +2,7 @@
  "cmdl.mode_cmd": "Naredba",
  "cmdl.mode_ai": "AI",
  "cmdl.toggle": "Naredbe ili AI pomoćnik (Ctrl+J)",
- "cmdl.hint": "Naredba ili prečac (WA, DO, MV, RO, ?), točka #x;y, @dx;dy, d<kut. Ctrl+J: pitaj AI pomoćnika",
+ "cmdl.hint": "Naredba ili prečac (W, L, M, RO), točka #x;y, @dx;dy, d<kut. Ctrl+J: pitaj AI pomoćnika",
  "cmdl.hint_ai": "Pitaj AI pomoćnika o modelu ili zatraži izmjenu. Ctrl+J: natrag na naredbe",
  "cmdl.sent": "Poslano AI pomoćniku",
  "cmdl.failed": "Nije moguće izvršiti „{text}“ ovdje",
