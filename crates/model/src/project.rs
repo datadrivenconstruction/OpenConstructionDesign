@@ -402,8 +402,18 @@ pub struct ProjectLock {
 
 impl ProjectLock {
     /// Process that holds the lock of `target` right now, from its side file; `None` when it is
-    /// free or the file is unreadable.
+    /// free or the file is unreadable. The files a killed process left behind say nothing: when
+    /// the lock can be taken the owner is gone, the files are removed and nobody holds it.
     pub fn holder_pid(target: &Path) -> Option<u32> {
+        let (lock, pid) = (side(target, ".lock"), side(target, ".lock.pid"));
+        if lock.exists() || pid.exists() {
+            if let Ok(f) = take_lock(&lock) {
+                drop(f);
+                let _ = fs::remove_file(&lock);
+                let _ = fs::remove_file(&pid);
+                return None;
+            }
+        }
         fs::read_to_string(side(target, ".lock.pid"))
             .ok()?
             .trim()
@@ -527,6 +537,25 @@ mod tests {
             .filter(|n| n.contains(".tmp-"))
             .collect();
         assert!(left.is_empty(), "{left:?}");
+    }
+
+    #[test]
+    fn the_files_of_a_killed_process_do_not_name_a_holder() {
+        let d = dir("lockpid");
+        let target = d.join("p.ddc");
+        let held = ProjectLock::acquire(&target).unwrap();
+        assert_eq!(ProjectLock::holder_pid(&target), Some(crate::process_id()));
+        // a clean exit removes both files
+        drop(held);
+        assert!(!side(&target, ".lock").exists() && !side(&target, ".lock.pid").exists());
+        assert_eq!(ProjectLock::holder_pid(&target), None);
+        // a kill leaves them behind with a pid that may belong to another program by now
+        fs::write(side(&target, ".lock"), "").unwrap();
+        fs::write(side(&target, ".lock.pid"), "999999").unwrap();
+        assert_eq!(ProjectLock::holder_pid(&target), None);
+        assert!(!side(&target, ".lock").exists() && !side(&target, ".lock.pid").exists());
+        // the lock is free to take afterwards
+        assert!(ProjectLock::acquire(&target).is_ok());
     }
 
     #[test]
