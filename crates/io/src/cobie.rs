@@ -288,7 +288,7 @@ pub fn collect(m: &Model) -> Result<Cobie, String> {
             guid.unwrap_or_else(|| format!("{table}:{id}")),
         ]);
     }
-    c.contact = contacts(m, &info, &by, &on)?;
+    c.contact = vec![CONTACT_HEAD.iter().map(|s| s.to_string()).collect()];
     Ok(c)
 }
 
