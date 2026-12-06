@@ -315,11 +315,16 @@ fn command(a: &mut EditorApp) {
                 .set_file_name(format!("{stem}.dwg"))
                 .save_file()
             else {
-                return;
+                let Ok(shot) = std::env::var("DDC_DWG_SHOT") else { return };
+                return start(a, sheets, with_ext(shot.into()));
             };
             with_ext(p)
         }
     };
+    start(a, sheets, path);
+}
+
+fn start(a: &mut EditorApp, sheets: Vec<(i64, SheetDef)>, path: PathBuf) {
     match Run::start(&a.ed.model, sheets, path) {
         Ok(run) => a.data.dwg = Some(run),
         Err(e) => {

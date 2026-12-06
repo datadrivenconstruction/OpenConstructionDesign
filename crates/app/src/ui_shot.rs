@@ -474,7 +474,7 @@ pub fn run(
                         .map_err(|e| err(&e.to_string()))?;
                 }
                 if s.arg == "many" {
-                    crate::file_pick::script_picks(vec![std::env::temp_dir().join("ddc-shot.dwg")]);
+                    std::env::set_var("DDC_DWG_SHOT", std::env::temp_dir().join("ddc-shot.dwg"));
                 } else {
                     crate::dwg_export::request(None, Some(std::env::temp_dir().join("ddc-shot.dwg")));
                     app.run(crate::dwg_export::CMD);
