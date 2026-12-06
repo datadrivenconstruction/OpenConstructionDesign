@@ -349,7 +349,7 @@ mod tests {
         let rows = |name: &str| vec![PickItem { id: 1, name: name.into(), detail: String::new() }];
         let long = "Wall type ".repeat(30);
         let mut seen = vec![];
-        for name in ["Masonry 200", "Mauerwerk 200 Au\u{df}enwand", long.as_str()] {
+        for name in ["Masonry 200", "Mauerwerk 200 Au\u{df}en", long.as_str()] {
             let mut want = 0.0;
             let mut panel = egui::Rect::NOTHING;
             // the bundled fonts exist from the pass after the one that installs them
@@ -358,7 +358,7 @@ mod tests {
                     if !ddc_ui::theme::install_fonts(ctx) {
                         return;
                     }
-                    egui::SidePanel::right("props").exact_width(280.0).resizable(false).show(ctx, |ui| {
+                    egui::SidePanel::right("props").exact_width(crate::ui_kit::PROPS_W).resizable(false).show(ctx, |ui| {
                         panel = ui.max_rect();
                         want = props_type_want(ui, &th, name);
                         crate::ui_kit::props(ui, "t", |ui| {
