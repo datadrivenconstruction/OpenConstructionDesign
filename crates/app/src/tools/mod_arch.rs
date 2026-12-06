@@ -74,6 +74,9 @@ mod tests_rm4;
 #[cfg(test)]
 #[path = "tests_sk1.rs"]
 mod tests_sk1;
+#[cfg(test)]
+#[path = "tests_slab_ed.rs"]
+mod tests_slab_ed;
 #[path = "ui.rs"]
 mod ui;
 #[path = "zone.rs"]
@@ -510,6 +513,8 @@ pub struct Active {
     pub mep: mep::MepTool,
     /// Face under a 3D pointer (element, point, normal) at `cur`; `None` in plan.
     pub face: Option<crate::interact::HostHit>,
+    /// The last click or Finish created an element; the hint says so until the next click.
+    pub made: bool,
 }
 
 impl Active {
@@ -546,6 +551,7 @@ impl Active {
             picked: vec![],
             mep: Default::default(),
             face: None,
+            made: false,
         }
     }
 
@@ -564,10 +570,14 @@ impl Active {
 
     /// Step for the hint `hint.<tool>.<step>`.
     pub fn step(&self) -> &'static str {
+        let slab_like = matches!(self.kind, Kind::Floor | Kind::StructSlab | Kind::Ceiling | Kind::Roof);
+        if self.made && slab_like && self.pts.is_empty() && self.picked.is_empty() {
+            return "made";
+        }
         if self.opts.walls {
             return "walls";
         }
-        if self.opts.pick && matches!(self.kind, Kind::Floor | Kind::StructSlab | Kind::Roof) {
+        if self.opts.pick && slab_like && (self.kind != Kind::Ceiling || self.pts.is_empty()) {
             return "pick";
         }
         match (self.kind.shape(), self.pts.len()) {
@@ -980,6 +990,7 @@ fn space(a: &mut Active) {
 }
 
 fn click(ed: &mut Editor, a: &mut Active, q: V2) {
+    a.made = false;
     if let Some(r) = a.invalid.clone() {
         ed.refuse(r);
         return;
@@ -1060,7 +1071,7 @@ fn click(ed: &mut Editor, a: &mut Active, q: V2) {
                     Kind::Roof => roof::pick(ed, a, q),
                     _ => Err(a.t("tool.err.pick")),
                 };
-                commit(ed, a, r);
+                a.made = commit(ed, a, r);
                 return;
             }
             let close = a.kind.shape() == Shape::Loop
@@ -1097,16 +1108,12 @@ fn finish(ed: &mut Editor, a: &mut Active) {
             a.picked.clear();
             a.region.clear();
             a.slopes.clear();
+            a.made = true;
         }
         return;
     }
-    let need = if a.kind.shape() == Shape::Loop { 3 } else { 2 };
-    if a.pts.len() < need {
-        ed.status = Some(a.t(if need == 3 {
-            "tool.err.open_loop"
-        } else {
-            "tool.err.short"
-        }));
+    if let Err(k) = can_finish(a) {
+        ed.status = Some(a.t(k));
         return;
     }
     let pts = a.pts.clone();
@@ -1130,7 +1137,49 @@ fn finish(ed: &mut Editor, a: &mut Active) {
     if commit(ed, a, r) {
         a.pts.clear();
         a.slopes.clear();
+        a.made = true;
     }
+}
+
+/// The tool draws an outline or a path that Finish / Cancel close (not MEP runs).
+pub fn sketches(a: &Active) -> bool {
+    matches!(a.kind.shape(), Shape::Path | Shape::Loop) && !a.kind.is_run()
+}
+
+/// Ok — Finish would write; Err — the key of the reason it would not.
+pub fn can_finish(a: &Active) -> Result<(), &'static str> {
+    if a.opts.walls {
+        return if a.picked.is_empty() { Err("tool.err.no_walls_picked") } else { Ok(()) };
+    }
+    let need = if a.kind.shape() == Shape::Loop { 3 } else { 2 };
+    match a.pts.len() {
+        n if n >= need => Ok(()),
+        _ if need == 3 => Err("tool.err.open_loop"),
+        _ => Err("tool.err.short"),
+    }
+}
+
+/// Something is sketched that Cancel would drop.
+pub fn can_cancel(a: &Active) -> bool {
+    !a.pts.is_empty() || !a.picked.is_empty()
+}
+
+/// The Finish button: as Enter on the outline.
+pub fn finish_sketch(ed: &mut Editor, a: &mut Active) {
+    a.made = false;
+    finish(ed, a);
+}
+
+/// The Cancel button: drops the whole outline (Esc steps back one point); the tool stays.
+pub fn cancel_sketch(ed: &mut Editor, a: &mut Active) {
+    ed.wall_draft_mut().input.clear();
+    a.pts.clear();
+    a.picked.clear();
+    a.slopes.clear();
+    a.region.clear();
+    a.edit = None;
+    a.made = false;
+    refresh(ed, a);
 }
 
 /// Write (one undo step); the message goes to the status bar. true — written.

@@ -1,0 +1,13 @@
+{
+ "tool.sketch.finish_tip": "Schließt den Umriss und erstellt das Element (Enter)",
+ "tool.sketch.cancel_tip": "Verwirft den ganzen Umriss; das Werkzeug bleibt aktiv (Esc nimmt einen Punkt zurück)",
+ "tool.sketch.cancel_none": "Noch nichts skizziert",
+ "tool.err.no_walls_picked": "Zuerst die Umrisswände anklicken",
+ "hint.floor.made": "Erstellt: Boden · weiter per Klick",
+ "hint.struct_slab.made": "Erstellt: Tragende Decke · weiter per Klick",
+ "hint.ceiling.made": "Erstellt: Decke · weiter per Klick",
+ "hint.roof.made": "Erstellt: Dach · weiter per Klick",
+ "hint.ceiling.pick": "Decke: in eine Wandschleife klicken · zum Skizzieren des Umrisses „Automatisch aus Wänden“ ausschalten",
+ "cmd.arch.floor.gloss": "Bodenplatte des Geschosses",
+ "cmd.arch.ceiling.gloss": "abgehängt, unter der Geschossdecke"
+}

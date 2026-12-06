@@ -1,0 +1,13 @@
+{
+ "tool.sketch.finish_tip": "輪郭を閉じて要素を作成 (Enter)",
+ "tool.sketch.cancel_tip": "輪郭全体を破棄します。ツールは有効のままです (Esc で 1 点戻る)",
+ "tool.sketch.cancel_none": "まだ何もスケッチされていません",
+ "tool.err.no_walls_picked": "先に輪郭の壁をクリックしてください",
+ "hint.floor.made": "作成しました: 床 · クリックで次を作成",
+ "hint.struct_slab.made": "作成しました: 構造スラブ · クリックで次を作成",
+ "hint.ceiling.made": "作成しました: 天井 · クリックで次を作成",
+ "hint.roof.made": "作成しました: 屋根 · クリックで次を作成",
+ "hint.ceiling.pick": "天井: 壁で囲まれた内側をクリック · 輪郭をスケッチするには「壁から自動」をオフ",
+ "cmd.arch.floor.gloss": "レベルのスラブ",
+ "cmd.arch.ceiling.gloss": "スラブ下の吊り天井"
+}

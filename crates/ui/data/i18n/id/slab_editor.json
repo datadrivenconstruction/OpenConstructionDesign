@@ -1,0 +1,13 @@
+{
+ "tool.sketch.finish_tip": "Menutup garis batas dan membuat elemen (Enter)",
+ "tool.sketch.cancel_tip": "Membuang seluruh garis batas; alat tetap aktif (Esc mundur satu titik)",
+ "tool.sketch.cancel_none": "Belum ada yang digambar",
+ "tool.err.no_walls_picked": "Klik dulu dinding garis batas",
+ "hint.floor.made": "Dibuat: Lantai · klik untuk berikutnya",
+ "hint.struct_slab.made": "Dibuat: Pelat struktural · klik untuk berikutnya",
+ "hint.ceiling.made": "Dibuat: Plafon · klik untuk berikutnya",
+ "hint.roof.made": "Dibuat: Atap · klik untuk berikutnya",
+ "hint.ceiling.pick": "Plafon: klik di dalam loop dinding · untuk menggambar garis batas, matikan “Otomatis dari dinding”",
+ "cmd.arch.floor.gloss": "pelat pada level",
+ "cmd.arch.ceiling.gloss": "gantung, di bawah pelat"
+}

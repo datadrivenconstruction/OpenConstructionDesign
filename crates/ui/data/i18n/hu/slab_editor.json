@@ -1,0 +1,13 @@
+{
+ "tool.sketch.finish_tip": "Lezárja a körvonalat és létrehozza az elemet (Enter)",
+ "tool.sketch.cancel_tip": "Elveti a teljes körvonalat; az eszköz aktív marad (az Esc egy pontot lép vissza)",
+ "tool.sketch.cancel_none": "Még nincs semmi felvázolva",
+ "tool.err.no_walls_picked": "Először kattintson a körvonal falaira",
+ "hint.floor.made": "Létrehozva: Padló · kattintson a következőhöz",
+ "hint.struct_slab.made": "Létrehozva: Teherhordó födém · kattintson a következőhöz",
+ "hint.ceiling.made": "Létrehozva: Mennyezet · kattintson a következőhöz",
+ "hint.roof.made": "Létrehozva: Tető · kattintson a következőhöz",
+ "hint.ceiling.pick": "Mennyezet: kattintson egy falhurkon belülre · a körvonal vázolásához kapcsolja ki: „Automatikusan a falakból”",
+ "cmd.arch.floor.gloss": "födémlemez a szinten",
+ "cmd.arch.ceiling.gloss": "álmennyezet a födém alatt"
+}

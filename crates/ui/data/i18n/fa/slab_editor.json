@@ -1,0 +1,13 @@
+{
+ "tool.sketch.finish_tip": "بستن طرح و ایجاد عنصر (Enter)",
+ "tool.sketch.cancel_tip": "کل طرح کنار گذاشته می‌شود؛ ابزار فعال می‌ماند (Esc یک نقطه برمی‌گردد)",
+ "tool.sketch.cancel_none": "هنوز چیزی ترسیم نشده",
+ "tool.err.no_walls_picked": "ابتدا روی دیوارهای طرح کلیک کنید",
+ "hint.floor.made": "ایجاد شد: کف · برای بعدی کلیک کنید",
+ "hint.struct_slab.made": "ایجاد شد: دال سازه‌ای · برای بعدی کلیک کنید",
+ "hint.ceiling.made": "ایجاد شد: سقف · برای بعدی کلیک کنید",
+ "hint.roof.made": "ایجاد شد: بام · برای بعدی کلیک کنید",
+ "hint.ceiling.pick": "سقف: داخل حلقه دیوارها کلیک کنید · برای ترسیم طرح، «خودکار از دیوارها» را خاموش کنید",
+ "cmd.arch.floor.gloss": "دال در تراز",
+ "cmd.arch.ceiling.gloss": "کاذب، زیر دال"
+}
