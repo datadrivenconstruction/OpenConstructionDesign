@@ -40,6 +40,8 @@ mod layout_panel_fold;
 #[cfg(test)]
 mod ux_esc_steps_tests;
 #[cfg(test)]
+mod ux_open_a_tests;
+#[cfg(test)]
 mod layout_looks_tests;
 #[cfg(test)]
 mod qa_app_layout;
