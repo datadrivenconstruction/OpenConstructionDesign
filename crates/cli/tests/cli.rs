@@ -216,7 +216,7 @@ fn open_exports_the_cobie_workbook() {
         t
     };
     let book = read(&mut z, "xl/workbook.xml");
-    for name in ["Facility", "Floor", "Space", "Type", "Component"] {
+    for name in ["Facility", "Floor", "Space", "Type", "Component", "Contact"] {
         assert!(book.contains(&format!("name=\"{name}\"")), "no sheet {name}: {book}");
     }
     assert_eq!(read(&mut z, "xl/worksheets/sheet2.xml").matches("<row ").count(), 3, "header and two floors");

@@ -29,7 +29,7 @@ pub enum Format {
     Step(Schema, Units),
     /// 3MF core: one object per element, colours, a watertight check.
     ThreeMf(Unit),
-    /// COBie handover workbook (xlsx): Facility, Floor, Space, Type, Component.
+    /// COBie handover workbook (xlsx): Facility, Floor, Space, Type, Component, Contact.
     Cobie,
     /// Estimate workbook (xlsx): summary, quantities by material and storey, rows by layer.
     Estimate,

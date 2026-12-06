@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! COBie handover workbook (xlsx) with the sheets Facility, Floor, Space, Type and Component,
-//! columns as COBie 2.4 names them. Components are walls, slabs, doors, windows and voids; names
+//! COBie handover workbook (xlsx) with the sheets Facility, Floor, Space, Type, Component and
+//! Contact, columns as COBie 2.4 names them. Components are walls, slabs, doors, windows and voids; names
 //! are unique per sheet. The model is only read.
 
 use std::collections::HashSet;
@@ -11,7 +11,7 @@ use ddc_model::Model;
 use rust_xlsxwriter::{Format, Workbook};
 
 /// Sheet names in the order they are written.
-pub const SHEETS: [&str; 5] = ["Facility", "Floor", "Space", "Type", "Component"];
+pub const SHEETS: [&str; 6] = ["Facility", "Floor", "Space", "Type", "Component", "Contact"];
 
 const SYSTEM: &str = "OpenConstructionDesign";
 
@@ -27,6 +27,7 @@ pub struct Cobie {
     pub space: Vec<Vec<String>>,
     pub types: Vec<Vec<String>>,
     pub component: Vec<Vec<String>>,
+    pub contact: Vec<Vec<String>>,
 }
 
 /// `name`, or `name (n)` with the smallest n that is not taken yet.
@@ -287,7 +288,74 @@ pub fn collect(m: &Model) -> Result<Cobie, String> {
             guid.unwrap_or_else(|| format!("{table}:{id}")),
         ]);
     }
+    c.contact = contacts(m, &info, &by, &on)?;
     Ok(c)
+}
+
+/// Header of the Contact sheet, COBie 2.4.
+const CONTACT_HEAD: [&str; 19] = [
+    "Email",
+    "CreatedBy",
+    "CreatedOn",
+    "Category",
+    "Company",
+    "Phone",
+    "ExternalSystem",
+    "ExternalObject",
+    "ExternalIdentifier",
+    "Department",
+    "OrganizationCode",
+    "GivenName",
+    "FamilyName",
+    "Street",
+    "PostalBox",
+    "Town",
+    "StateRegion",
+    "PostalCode",
+    "Country",
+];
+
+/// The people of the project, one row each, keyed by the text the other sheets name them with
+/// (an email address, else the name as typed): the author, checker and approver of the project
+/// information, its client, and the authors and assignees of the issues. Every `CreatedBy` of
+/// the other sheets has a row. The first role a person has names the Category.
+fn contacts(m: &Model, info: &ddc_model::ProjectInfo, by: &str, on: &str) -> Result<Vec<Vec<String>>, String> {
+    let mut rows = vec![CONTACT_HEAD.iter().map(|s| s.to_string()).collect::<Vec<_>>()];
+    let mut seen = HashSet::new();
+    let mut add = |who: &str, role: &str, company: &str, ext: &str, ident: &str| {
+        let who = who.trim();
+        if who.is_empty() || !seen.insert(who.to_lowercase()) {
+            return;
+        }
+        // "Eva Planner" is a given and a family name; an address or one word is neither
+        let (given, family) = match who.rsplit_once(' ') {
+            Some((g, f)) if !who.contains('@') => (g.trim(), f.trim()),
+            _ => ("", ""),
+        };
+        let mut r = vec![String::new(); CONTACT_HEAD.len()];
+        r[0] = who.to_string();
+        r[1] = by.to_string();
+        r[2] = on.to_string();
+        r[3] = role.to_string();
+        r[4] = company.to_string();
+        r[6] = SYSTEM.to_string();
+        r[7] = ext.to_string();
+        r[8] = ident.to_string();
+        r[11] = given.to_string();
+        r[12] = family.to_string();
+        rows.push(r);
+    };
+    let org = info.organization.as_str();
+    add(by, if info.author.is_empty() { "Software" } else { "Author" }, org, "project_info", "author");
+    add(&info.checker, "Checker", org, "project_info", "checker");
+    add(&info.approver, "Approver", org, "project_info", "approver");
+    add(&info.client, "Client", &info.client, "project_info", "client");
+    for t in m.topic_all().map_err(err)? {
+        let id = format!("issue:{}", t.id);
+        add(&t.author, "Issue author", org, "issue", &id);
+        add(&t.assignee, "Issue assignee", org, "issue", &id);
+    }
+    Ok(rows)
 }
 
 /// Writes the COBie workbook of `m` to `path`.
@@ -298,7 +366,7 @@ pub fn write_cobie_xlsx(m: &Model, path: &Path) -> Result<Cobie, String> {
     for (sheet, rows) in
         SHEETS
             .iter()
-            .zip([&c.facility, &c.floor, &c.space, &c.types, &c.component])
+            .zip([&c.facility, &c.floor, &c.space, &c.types, &c.component, &c.contact])
     {
         let ws = wb.add_worksheet();
         ws.set_name(*sheet).map_err(err)?;
@@ -322,7 +390,14 @@ pub fn write_cobie_xlsx(m: &Model, path: &Path) -> Result<Cobie, String> {
 mod tests {
     use super::*;
     use calamine::{open_workbook, Reader, Xlsx};
-    use ddc_model::{LayerSpec, OpeningSpec, ProjectInfo, RoomSpec, SlabSpec, WallSpec};
+    use ddc_model::{LayerSpec, OpeningSpec, ProjectInfo, RoomSpec, SlabSpec, Topic, WallSpec};
+
+    fn model_without_author() -> Model {
+        let mut m = Model::open(":memory:").unwrap();
+        m.set_project_info(&ProjectInfo { name: "Shed".into(), ..Default::default() }).unwrap();
+        m.add_level("EG", 0.0).unwrap();
+        m
+    }
 
     fn model() -> Model {
         let mut m = Model::open(":memory:").unwrap();
@@ -432,6 +507,69 @@ mod tests {
         let _ = std::fs::remove_file(&p);
         assert_eq!(c.facility[1][0], "House");
         assert_eq!(c.facility[1][1], "a@b.org");
+    }
+
+    #[test]
+    fn the_contact_sheet_lists_the_people_of_the_project_once_each() {
+        let mut m = model();
+        m.set_project_info(&ProjectInfo {
+            name: "House".into(),
+            author: "Eva Planner".into(),
+            organization: "ACME Architects".into(),
+            checker: "chk@acme.org".into(),
+            client: "Bauherr GmbH".into(),
+            ..Default::default()
+        })
+        .unwrap();
+        let topic = |title: &str, author: &str, assignee: &str| Topic {
+            title: title.into(),
+            author: author.into(),
+            assignee: assignee.into(),
+            ..Default::default()
+        };
+        m.topic_add(&topic("Door width", "bob@x.org", "eva planner")).unwrap();
+        m.topic_add(&topic("Fire wall", "Eva Planner", "Dan Roe")).unwrap();
+        let p = std::env::temp_dir().join(format!("ddc_cobie_contact_{}.xlsx", std::process::id()));
+        let c = write_cobie_xlsx(&m, &p).unwrap();
+        let mut wb: Xlsx<_> = open_workbook(&p).unwrap();
+        let _ = std::fs::remove_file(&p);
+        assert!(wb.sheet_names().contains(&"Contact".to_string()), "{:?}", wb.sheet_names());
+        let rows: Vec<Vec<String>> = wb
+            .worksheet_range("Contact")
+            .unwrap()
+            .rows()
+            .map(|r| r.iter().map(|c| c.to_string()).collect())
+            .collect();
+        let head: Vec<&str> = rows[0].iter().map(String::as_str).collect();
+        assert_eq!(head, CONTACT_HEAD, "COBie 2.4 columns");
+        let keys: Vec<&str> = rows[1..].iter().map(|r| r[0].as_str()).collect();
+        // author, checker, client, then the issue people; the assignee "eva planner" is the author again
+        assert_eq!(keys, ["Eva Planner", "chk@acme.org", "Bauherr GmbH", "bob@x.org", "Dan Roe"]);
+        let cat = |k: &str| rows.iter().find(|r| r[0] == k).map(|r| r[3].clone()).unwrap();
+        assert_eq!(cat("Eva Planner"), "Author");
+        assert_eq!(cat("chk@acme.org"), "Checker");
+        assert_eq!(cat("Bauherr GmbH"), "Client");
+        assert_eq!(cat("bob@x.org"), "Issue author");
+        assert_eq!(cat("Dan Roe"), "Issue assignee");
+        let eva = rows.iter().find(|r| r[0] == "Eva Planner").unwrap();
+        assert_eq!((eva[4].as_str(), eva[11].as_str(), eva[12].as_str()), ("ACME Architects", "Eva", "Planner"));
+        let bob = rows.iter().find(|r| r[0] == "bob@x.org").unwrap();
+        assert_eq!((bob[11].as_str(), bob[12].as_str()), ("", ""), "an address is no name");
+        // every CreatedBy of every sheet has a contact
+        for sheet in [&c.facility, &c.floor, &c.space, &c.types, &c.component, &c.contact] {
+            for r in &sheet[1..] {
+                assert!(keys.contains(&r[1].as_str()), "CreatedBy {:?} has no contact", r[1]);
+            }
+        }
+    }
+
+    #[test]
+    fn a_project_without_an_author_names_the_software_as_its_only_contact() {
+        let m = model_without_author();
+        let c = collect(&m).unwrap();
+        assert_eq!(c.contact.len(), 2, "{:?}", c.contact);
+        assert_eq!((c.contact[1][0].as_str(), c.contact[1][3].as_str()), (SYSTEM, "Software"));
+        assert_eq!(c.facility[1][1], SYSTEM);
     }
 
     #[test]
