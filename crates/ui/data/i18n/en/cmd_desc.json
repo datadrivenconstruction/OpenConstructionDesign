@@ -120,7 +120,7 @@
  "cmd.mgr.grid.desc": "Creates a grid line or a whole grid layout. Click two points, Esc to cancel.",
  "cmd.mgr.coords.desc": "Opens project coordinates and georeference: origin, rotation and position on the site.",
  "cmd.mgr.library.desc": "Opens the family library. Pick a family to load it into the project.",
- "cmd.mgr.load.desc": "Loads a family from a file into the project. Pick a family file.",
+ "cmd.mgr.load.desc": "Opens a family file (.fam, .ddcf), checks it and adds it to My library. The project changes only when you place it.",
  "cmd.mgr.types.desc": "Opens the types of the selected category: create, edit and delete.",
  "cmd.mgr.params.desc": "Opens the family parameters: add, edit and delete.",
  "cmd.mgr.purge.desc": "Finds unused types and families and removes them from the project after confirmation.",

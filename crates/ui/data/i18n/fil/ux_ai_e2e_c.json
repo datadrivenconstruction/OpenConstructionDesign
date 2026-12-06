@@ -1,0 +1,6 @@
+{
+ "ux_ai_e2e_c.badge.apply": "Ilapat",
+ "ux_ai_e2e_c.badge.apply_tip": "Isinusulat ang draft sa modelo bilang isang hakbang ng undo. Kung nakatago ang card ng draft, bubukas muna ito.",
+ "ux_ai_e2e_c.badge.reject": "Tanggihan",
+ "ux_ai_e2e_c.badge.reject_tip": "Itinatapon ang draft. Mananatili ang modelo gaya ng dati. Ganoon din ang Undo habang may ipinapakitang draft."
+}

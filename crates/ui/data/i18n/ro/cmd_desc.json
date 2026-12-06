@@ -120,7 +120,7 @@
  "cmd.mgr.grid.desc": "Creează o linie de grilă sau un întreg aspect de grilă. Faceți clic pe două puncte, Esc pentru a anula.",
  "cmd.mgr.coords.desc": "Deschide coordonatele și georeferențierea proiectului: origine, rotație și poziția pe teren.",
  "cmd.mgr.library.desc": "Deschide biblioteca de familii. Alegeți o familie pentru a o încărca în proiect.",
- "cmd.mgr.load.desc": "Încarcă o familie dintr-un fișier în proiect. Alegeți fișierul familiei.",
+ "cmd.mgr.load.desc": "Deschide un fișier de familie (.fam, .ddcf), îl verifică și îl adaugă în Biblioteca mea. Proiectul se schimbă doar când o plasați.",
  "cmd.mgr.types.desc": "Deschide tipurile categoriei selectate: creează, editează și șterge.",
  "cmd.mgr.params.desc": "Deschide parametrii familiei: adaugă, editează și șterge.",
  "cmd.mgr.purge.desc": "Găsește tipurile și familiile nefolosite și le elimină din proiect după confirmare.",

@@ -120,7 +120,7 @@
  "cmd.mgr.grid.desc": "Tạo đường lưới hoặc toàn bộ bố cục lưới. Nhấp hai điểm, Esc để hủy.",
  "cmd.mgr.coords.desc": "Mở tọa độ dự án và định vị địa lý: gốc, góc xoay và vị trí trên công trường.",
  "cmd.mgr.library.desc": "Mở thư viện họ. Chọn một họ để tải vào dự án.",
- "cmd.mgr.load.desc": "Tải họ từ tệp vào dự án. Chọn tệp họ.",
+ "cmd.mgr.load.desc": "Mở tệp family (.fam, .ddcf), kiểm tra và thêm vào Thư viện của tôi. Dự án chỉ thay đổi khi bạn đặt nó.",
  "cmd.mgr.types.desc": "Mở các loại của danh mục đã chọn: tạo, sửa và xóa.",
  "cmd.mgr.params.desc": "Mở tham số họ: thêm, sửa và xóa.",
  "cmd.mgr.purge.desc": "Tìm loại và họ không dùng đến rồi xóa khỏi dự án sau khi xác nhận.",

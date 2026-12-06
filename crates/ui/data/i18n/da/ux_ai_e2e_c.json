@@ -1,0 +1,6 @@
+{
+ "ux_ai_e2e_c.badge.apply": "Anvend",
+ "ux_ai_e2e_c.badge.apply_tip": "Skriver udkastet ind i modellen som ét fortryd-trin. Er udkastets kort skjult, åbnes det først.",
+ "ux_ai_e2e_c.badge.reject": "Afvis",
+ "ux_ai_e2e_c.badge.reject_tip": "Kasserer udkastet. Modellen forbliver som den er. Fortryd gør det samme, mens et udkast vises."
+}

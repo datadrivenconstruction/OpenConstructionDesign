@@ -1340,7 +1340,7 @@ fn apply_why_of(w: &WhyIn) -> Option<(&'static str, Tone)> {
     }
 }
 
-fn apply_why(
+pub(super) fn apply_why(
     f: &Facts,
     plan: &PlanView,
     stale: bool,

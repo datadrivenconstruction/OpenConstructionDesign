@@ -120,7 +120,7 @@
  "cmd.mgr.grid.desc": "Crea una linea di griglia o un intero layout di griglia. Fai clic su due punti, Esc per annullare.",
  "cmd.mgr.coords.desc": "Apre coordinate di progetto e georeferenziazione — origine, rotazione e posizione sul sito.",
  "cmd.mgr.library.desc": "Apre la libreria delle famiglie. Scegli una famiglia da caricare nel progetto.",
- "cmd.mgr.load.desc": "Carica una famiglia da file nel progetto. Scegli un file di famiglia.",
+ "cmd.mgr.load.desc": "Apre un file di famiglia (.fam, .ddcf), lo verifica e lo aggiunge a La mia libreria. Il progetto cambia solo quando la posizioni.",
  "cmd.mgr.types.desc": "Apre i tipi della categoria selezionata — crea, modifica ed elimina.",
  "cmd.mgr.params.desc": "Apre i parametri di famiglia — aggiungi, modifica ed elimina.",
  "cmd.mgr.purge.desc": "Trova tipi e famiglie inutilizzati e li rimuove dal progetto dopo conferma.",

@@ -120,7 +120,7 @@
  "cmd.mgr.grid.desc": "Maakt een roosterlijn of een volledige roosterindeling. Klik op twee punten, Esc om te annuleren.",
  "cmd.mgr.coords.desc": "Opent de projectcoördinaten en georeferentie: oorsprong, rotatie en positie op het terrein.",
  "cmd.mgr.library.desc": "Opent de familiebibliotheek. Kies een familie om die in het project te laden.",
- "cmd.mgr.load.desc": "Laadt een familie uit een bestand in het project. Kies een familiebestand.",
+ "cmd.mgr.load.desc": "Opent een familiebestand (.fam, .ddcf), controleert het en voegt het toe aan Mijn bibliotheek. Het project verandert pas bij het plaatsen.",
  "cmd.mgr.types.desc": "Opent de typen van de geselecteerde categorie: aanmaken, bewerken en verwijderen.",
  "cmd.mgr.params.desc": "Opent de familieparameters: toevoegen, bewerken en verwijderen.",
  "cmd.mgr.purge.desc": "Zoekt ongebruikte typen en families en verwijdert ze na bevestiging uit het project.",

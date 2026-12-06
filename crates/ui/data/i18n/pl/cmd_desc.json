@@ -120,7 +120,7 @@
  "cmd.mgr.grid.desc": "Tworzy linię siatki lub cały układ siatki. Kliknij dwa punkty, Esc anuluje.",
  "cmd.mgr.coords.desc": "Otwiera współrzędne projektu i georeferencję — początek, obrót i położenie na działce.",
  "cmd.mgr.library.desc": "Otwiera bibliotekę rodzin. Wybierz rodzinę, aby wczytać ją do projektu.",
- "cmd.mgr.load.desc": "Wczytuje rodzinę z pliku do projektu. Wskaż plik rodziny.",
+ "cmd.mgr.load.desc": "Otwiera plik rodziny (.fam, .ddcf), sprawdza go i dodaje do Mojej biblioteki. Projekt zmienia się dopiero po wstawieniu.",
  "cmd.mgr.types.desc": "Otwiera typy wybranej kategorii — tworzenie, edycja i usuwanie.",
  "cmd.mgr.params.desc": "Otwiera parametry rodziny — dodawanie, edycja i usuwanie.",
  "cmd.mgr.purge.desc": "Znajduje nieużywane typy i rodziny i po potwierdzeniu usuwa je z projektu.",

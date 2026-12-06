@@ -120,7 +120,7 @@
  "cmd.mgr.grid.desc": "Luo akseliviivan tai koko akselistorakenteen. Napsauta kaksi pistettä, Esc peruuttaa.",
  "cmd.mgr.coords.desc": "Avaa projektin koordinaatit ja georeferoinnin: origo, kierto ja sijainti tontilla.",
  "cmd.mgr.library.desc": "Avaa perhekirjaston. Valitse perhe ladataksesi sen projektiin.",
- "cmd.mgr.load.desc": "Lataa perheen tiedostosta projektiin. Valitse perhetiedosto.",
+ "cmd.mgr.load.desc": "Avaa perhetiedoston (.fam, .ddcf), tarkistaa sen ja lisää sen Omaan kirjastoon. Projekti muuttuu vasta, kun sijoitat sen.",
  "cmd.mgr.types.desc": "Avaa valitun luokan tyypit: luo, muokkaa ja poista.",
  "cmd.mgr.params.desc": "Avaa perheparametrit: lisää, muokkaa ja poista.",
  "cmd.mgr.purge.desc": "Etsii käyttämättömät tyypit ja perheet ja poistaa ne projektista vahvistuksen jälkeen.",

@@ -120,7 +120,7 @@
  "cmd.mgr.grid.desc": "Rácsvonalat vagy teljes rácsrendszert hoz létre. Kattints két pontra, Esc a megszakításhoz.",
  "cmd.mgr.coords.desc": "Megnyitja a projekt koordinátáit és georeferenciáját: origó, forgatás és a telken elfoglalt helyzet.",
  "cmd.mgr.library.desc": "Megnyitja a családkönyvtárat. Válassz egy családot, hogy betöltsd a projektbe.",
- "cmd.mgr.load.desc": "Családot tölt be fájlból a projektbe. Válassz családfájlt.",
+ "cmd.mgr.load.desc": "Megnyit egy családfájlt (.fam, .ddcf), ellenőrzi, és hozzáadja a Saját könyvtárhoz. A projekt csak elhelyezéskor változik.",
  "cmd.mgr.types.desc": "Megnyitja a kiválasztott kategória típusait: létrehozás, szerkesztés és törlés.",
  "cmd.mgr.params.desc": "Megnyitja a család paramétereit: hozzáadás, szerkesztés és törlés.",
  "cmd.mgr.purge.desc": "Megkeresi a nem használt típusokat és családokat, és megerősítés után eltávolítja őket a projektből.",

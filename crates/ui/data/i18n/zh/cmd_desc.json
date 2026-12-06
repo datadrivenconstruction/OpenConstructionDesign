@@ -120,7 +120,7 @@
  "cmd.mgr.grid.desc": "创建轴网线或整个轴网布局。单击两点，按 Esc 取消。",
  "cmd.mgr.coords.desc": "打开项目坐标和地理参照：原点、旋转以及在场地中的位置。",
  "cmd.mgr.library.desc": "打开族库。选择一个族将其载入项目。",
- "cmd.mgr.load.desc": "从文件将族载入项目。选择族文件。",
+ "cmd.mgr.load.desc": "打开族文件（.fam、.ddcf），检查后添加到“我的库”。只有放置时项目才会改变。",
  "cmd.mgr.types.desc": "打开所选类别的类型：创建、编辑和删除。",
  "cmd.mgr.params.desc": "打开族参数：添加、编辑和删除。",
  "cmd.mgr.purge.desc": "查找未使用的类型和族，经确认后将其从项目中删除。",

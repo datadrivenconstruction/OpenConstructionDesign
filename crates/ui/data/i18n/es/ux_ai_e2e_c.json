@@ -1,0 +1,6 @@
+{
+ "ux_ai_e2e_c.badge.apply": "Aplicar",
+ "ux_ai_e2e_c.badge.apply_tip": "Escribe el borrador en el modelo como un solo paso de deshacer. Si la tarjeta del borrador está oculta, se abre primero.",
+ "ux_ai_e2e_c.badge.reject": "Rechazar",
+ "ux_ai_e2e_c.badge.reject_tip": "Descarta el borrador. El modelo queda como está. Deshacer hace lo mismo mientras se muestra un borrador."
+}

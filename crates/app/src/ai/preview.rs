@@ -1208,6 +1208,26 @@ pub fn paint_selected_3d(app: &crate::shell::EditorApp, ctx: &egui::Context) {
     paint_selected(&p, rect, true, ov, vec![(at, [c.x, c.y, c.z + app.ed.elevation as f32])]);
 }
 
+/// Boxes painted over the 3D scene, where nothing hides them: only the dashed form a deleted or
+/// changed element had. A draft's own shape is its shell, which the scene's depth hides.
+pub(crate) fn over_scene(set: &PreviewSet) -> Vec<(&ElKey, &Aabb, RowKind)> {
+    let mut out: Vec<_> = set
+        .kinds
+        .iter()
+        .filter_map(|(key, kind)| {
+            let b = match kind {
+                RowKind::Deleted => set.boxes.get(key),
+                RowKind::Changed => set.before_boxes.get(key),
+                RowKind::Created => None,
+            };
+            b.map(|b| (key, b, *kind))
+        })
+        .collect();
+    out.sort_by(|a, b| a.0.cmp(b.0));
+    out.truncate(ghost::GHOST_BOXES);
+    out
+}
+
 /// In 3D the hot element gets a box drawn over the frame: a scene rebuild per hovered row would be
 /// a hitch on a big model.
 pub fn paint_3d(ctx: &egui::Context, view: &crate::viewport::Viewport, ed: &Editor) {
@@ -1225,37 +1245,13 @@ pub fn paint_3d(ctx: &egui::Context, view: &crate::viewport::Viewport, ed: &Edit
     ddc_ui::z::canvas(ctx, layer);
     let p = Painter::new(ctx.clone(), layer, rect);
     let dz = ed.elevation as f32;
-    // deleted: a dashed ghost box where it stood; changed: the dashed box it had before
-    let mut ghosts = 0;
-    for (key, kind) in &set.kinds {
-        let (b, col) = match kind {
-            RowKind::Deleted => (set.boxes.get(key), ov.ai_deleted),
-            RowKind::Changed => (set.before_boxes.get(key), ov.ai_changed.gamma_multiply(0.7)),
-            // the draft itself: a solid box in its kind colour, so the shell reads on any canvas
-            RowKind::Created => (None, ov.ai_created),
-        };
-        if *kind != RowKind::Deleted && ghosts < ghost::GHOST_BOXES {
-            if let Some(b) = set.boxes.get(key) {
-                ghosts += 1;
-                let st = ghost::ghost_style(diff_kind(*kind), hot.contains(key), false);
-                draw_box(&p, view, b, dz, Stroke::new(st.map_or(OUTLINE_PX, |s| s.width_px), pal(ctx.style().visuals.dark_mode).ai(*kind)));
-            }
-        }
-        let Some(b) = b else {
+    for (key, b, kind) in over_scene(&set) {
+        let Some(st) = ghost::before_outline_style(hot.contains(key), false) else {
             continue;
         };
-        if ghosts >= ghost::GHOST_BOXES {
-            break;
-        }
-        ghosts += 1;
-        let is_hot = hot.contains(key);
-        let Some(st) = ghost::before_outline_style(is_hot, false) else {
-            continue;
-        };
-        let w = if *kind == RowKind::Deleted {
-            OUTLINE_PX
-        } else {
-            st.width_px
+        let (col, w) = match kind {
+            RowKind::Deleted => (ov.ai_deleted, OUTLINE_PX),
+            _ => (ov.ai_changed.gamma_multiply(0.7), st.width_px),
         };
         draw_box_form(&p, view, b, dz, Stroke::new(w, col), ghost::LineForm::Dashed);
     }
@@ -1494,5 +1490,42 @@ mod tests {
         let (b, level) = focus_of(&set, &[k]).unwrap();
         assert_eq!((b.max, level), (Vec3::ONE, Some(4)));
         assert!(focus_of(&set, &[("wall".to_string(), 2)]).is_none());
+    }
+
+    #[test]
+    fn draft_shapes_are_never_painted_over_the_3d_scene() {
+        let at = |z: f32| Aabb {
+            min: Vec3::new(0.0, 0.0, z),
+            max: Vec3::new(1.0, 1.0, z + 1.0),
+        };
+        let made = ("comp".to_string(), 1);
+        let gone = ("comp".to_string(), 2);
+        let moved = ("wall".to_string(), 3);
+        let mut set = PreviewSet::default();
+        for (k, kind) in [(&made, RowKind::Created), (&gone, RowKind::Deleted), (&moved, RowKind::Changed)] {
+            set.kinds.insert(k.clone(), kind);
+            set.boxes.insert(k.clone(), at(0.0));
+        }
+        set.before_boxes.insert(moved.clone(), at(5.0));
+        let over: Vec<_> = over_scene(&set).into_iter().map(|(k, b, kind)| (k.clone(), b.min.z, kind)).collect();
+        // the new element and the changed one's new shape are their shells only, hidden by the roof
+        assert_eq!(over, vec![(gone, 0.0, RowKind::Deleted), (moved, 5.0, RowKind::Changed)]);
+    }
+
+    #[test]
+    fn the_draft_shell_goes_to_the_depth_tested_glass_pass() {
+        let ed = Editor::new_in_memory().unwrap();
+        let shell = PreviewMesh {
+            kind: RowKind::Created,
+            level: ed.level,
+            positions: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 1.0, 0.0]],
+            triangles: vec![[0, 1, 2]],
+        };
+        publish(Some(Arc::new(PreviewSet { meshes: vec![shell], ..Default::default() })), false);
+        let mut meshes = Vec::new();
+        apply(&ed, &mut meshes);
+        publish(None, false);
+        assert_eq!(meshes.len(), 1);
+        assert_ne!(meshes[0].tag & ddc_render::TAG_TRANSLUCENT, 0, "the glass pass tests depth");
     }
 }

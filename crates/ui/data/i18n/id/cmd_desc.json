@@ -120,7 +120,7 @@
  "cmd.mgr.grid.desc": "Membuat garis grid atau seluruh tata letak grid. Klik dua titik, Esc untuk batal.",
  "cmd.mgr.coords.desc": "Membuka koordinat proyek dan georeferensi: titik asal, rotasi, dan posisi di tapak.",
  "cmd.mgr.library.desc": "Membuka pustaka family. Pilih family untuk dimuat ke dalam proyek.",
- "cmd.mgr.load.desc": "Memuat family dari file ke dalam proyek. Pilih file family.",
+ "cmd.mgr.load.desc": "Membuka file family (.fam, .ddcf), memeriksanya, lalu menambahkannya ke Pustaka Saya. Proyek baru berubah saat Anda menempatkannya.",
  "cmd.mgr.types.desc": "Membuka tipe dari kategori yang dipilih: buat, edit, dan hapus.",
  "cmd.mgr.params.desc": "Membuka parameter family: tambah, edit, dan hapus.",
  "cmd.mgr.purge.desc": "Mencari tipe dan family yang tidak dipakai lalu menghapusnya dari proyek setelah konfirmasi.",

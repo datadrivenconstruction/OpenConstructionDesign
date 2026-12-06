@@ -1,0 +1,6 @@
+{
+ "ux_ai_e2e_c.badge.apply": "適用",
+ "ux_ai_e2e_c.badge.apply_tip": "下書きを元に戻す 1 ステップとしてモデルに書き込みます。下書きのカードが隠れているときは、先にカードが開きます。",
+ "ux_ai_e2e_c.badge.reject": "却下",
+ "ux_ai_e2e_c.badge.reject_tip": "下書きを破棄します。モデルはそのままです。下書きの表示中は「元に戻す」でも同じです。"
+}

@@ -120,7 +120,7 @@
  "cmd.mgr.grid.desc": "Crée une ligne de trame ou un ensemble complet de trames. Cliquez sur deux points, Échap pour annuler.",
  "cmd.mgr.coords.desc": "Ouvre les coordonnées et le géoréférencement du projet : origine, rotation et position sur le site.",
  "cmd.mgr.library.desc": "Ouvre la bibliothèque de familles. Choisissez une famille à charger dans le projet.",
- "cmd.mgr.load.desc": "Charge une famille depuis un fichier dans le projet. Choisissez un fichier de famille.",
+ "cmd.mgr.load.desc": "Ouvre un fichier de famille (.fam, .ddcf), le vérifie et l’ajoute à Ma bibliothèque. Le projet ne change qu’au placement.",
  "cmd.mgr.types.desc": "Ouvre les types de la catégorie sélectionnée : création, modification et suppression.",
  "cmd.mgr.params.desc": "Ouvre les paramètres de famille : ajout, modification et suppression.",
  "cmd.mgr.purge.desc": "Recherche les types et familles inutilisés et les supprime du projet après confirmation.",
