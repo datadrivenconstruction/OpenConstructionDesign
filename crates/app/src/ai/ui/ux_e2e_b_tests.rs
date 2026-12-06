@@ -80,6 +80,23 @@ fn applying_a_plan_gives_one_toast_and_names_the_undo_step() {
     assert_ne!(step, crate::tr("undo.ai_applied", &[]));
 }
 
+/// T7.2: Apply run as a command (Ctrl+Enter, the palette) adds no command toast beside its own.
+#[test]
+fn apply_as_a_command_adds_no_second_toast() {
+    let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+    let pushes = a.ed.pushes;
+    a.ed.run_op(crate::editor::OpFn(Arc::new(|m: &mut Model| m.add_level("applied", 3.0).map(|_| ())))).unwrap();
+    let entry = a.ed.entry_since(pushes).expect("the Apply wrote a step");
+    let n = a.sh.toasts.live.len();
+    a.quick.ran = Some(("ai.apply".to_string(), entry));
+    crate::quick::track_runs(&mut a);
+    assert_eq!(a.sh.toasts.live.len(), n, "the Apply's own toast is the only one");
+    // any other command still offers Undo for its step
+    a.quick.ran = Some(("arch.level".to_string(), entry));
+    crate::quick::track_runs(&mut a);
+    assert_eq!(a.sh.toasts.live.len(), n + 1);
+}
+
 /// T7.2: the step label exists in every language, with the title in it.
 #[test]
 fn the_ai_step_label_is_in_every_language() {
