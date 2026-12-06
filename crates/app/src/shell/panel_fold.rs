@@ -218,18 +218,8 @@ pub fn text_with(
     now_collapsed: bool,
     title: Option<&str>,
 ) -> Option<Text> {
-    let name = match title {
-        Some(t) => t.to_string(),
-        None => tr(d.name_key, &[]),
-    };
-    let t = match d.own {
-        Some((collapse, expand)) => tr(if now_collapsed { expand } else { collapse }, &[]),
-        None => {
-            let key = if now_collapsed { "panel_fold.expand" } else { "panel_fold.collapse" };
-            tr(key, &[("name", &name)])
-        }
-    };
-    Some(Text { name: t.clone(), tip: t })
+    let _ = (tr, d, now_collapsed, title);
+    None
 }
 
 /// The chevron of a panel's header: a button named for the panel, with a tooltip.
@@ -317,70 +307,8 @@ pub fn head_hit(ui: &egui::Ui, id: &str, h: f32) -> egui::Response {
 
 /// The strip of a collapsed panel; true when it was clicked (the panel is to open).
 pub fn strip(ctx: &egui::Context, app: &mut EditorApp, id: &str) -> bool {
-    let Some(d) = def(id) else {
-        return false;
-    };
-    let keys = if d.cmd.is_empty() { String::new() } else { app.fold_keys(d.cmd) };
-    let sh = &mut app.sh;
-    let (th, cat, icons) = (&sh.theme, &sh.cat, &mut sh.icons);
-    let Some(t) = text(cat, d, true, None) else {
-        return false;
-    };
-    let name = cat.t(d.name_key);
-    let strip_id = egui::Id::new(("ddc.panel_fold.strip", id));
-    let fill = th.c("bg.panel");
-    let mut clicked = false;
-    match d.place {
-        Place::Left | Place::Right => {
-            // the assistant's panel stands on the left where the text reads from the right
-            let to_left = (d.place == Place::Left) != (id == "ai_chat" && ddc_ui::i18n::rtl());
-            let (side, edge) = if to_left {
-                (egui::panel::Side::Left, Edge::Left)
-            } else {
-                (egui::panel::Side::Right, Edge::Right)
-            };
-            egui::SidePanel::new(side, strip_id)
-                .resizable(false)
-                .exact_width(fold::RAIL_W)
-                .frame(egui::Frame::new().fill(fill))
-                .show(ctx, |ui| {
-                    let rt = RailText { icon: d.icon, title: &t.name, tip: &t.tip, keys: &keys };
-                    let mut hold = fold::Hold::default();
-                    let out = fold::rail(ui, ui.max_rect(), strip_id.with("b"), th, icons, &rt, edge, &mut hold);
-                    clicked = out.clicked;
-                });
-        }
-        // the status bar's tab floats over the canvas, which keeps its whole height
-        Place::Bottom if id == "status" => {
-            let (w, sr) = (STATUS_TAB_W, ctx.screen_rect());
-            let x = if ddc_ui::i18n::rtl() { sr.right() - 8.0 - w } else { sr.left() + 8.0 };
-            let rect = Rect::from_min_size(pos2(x, sr.bottom() - STRIP_H), vec2(w, STRIP_H));
-            egui::Area::new(strip_id)
-                .order(egui::Order::Foreground)
-                .fixed_pos(rect.min)
-                .show(ctx, |ui| {
-                    ui.painter().rect_filled(rect, th.radius("md"), fill);
-                    let mut inner = ui.new_child(egui::UiBuilder::new().max_rect(rect));
-                    clicked = bar_strip(&mut inner, th, icons, d, &t, &name, &keys);
-                });
-        }
-        Place::Top | Place::Bottom => {
-            let panel = if d.place == Place::Top {
-                egui::TopBottomPanel::top(strip_id)
-            } else {
-                egui::TopBottomPanel::bottom(strip_id)
-            };
-            panel
-                .resizable(false)
-                .exact_height(STRIP_H)
-                .frame(egui::Frame::new().fill(fill))
-                .show(ctx, |ui| {
-                    clicked = bar_strip(ui, th, icons, d, &t, &name, &keys);
-                });
-        }
-        Place::Window => {}
-    }
-    clicked
+    let _ = (ctx, app, id);
+    false
 }
 
 /// One button the whole width of the bar: the icon, the name and a chevron towards the room
@@ -424,7 +352,8 @@ macro_rules! handlers {
     ($($f:ident => $id:literal),* $(,)?) => {
         $(fn $f(app: &mut EditorApp) { flip(app, $id); })*
         pub fn register(app: &mut EditorApp) {
-            $(app.register_command(concat!("ui.panel.fold.", $id), $f);)*
+            let _ = app;
+            $(let _: fn(&mut EditorApp) = $f;)*
         }
     };
 }
