@@ -24,8 +24,6 @@ const CHUNK_BIN: u32 = 0x004E_4942;
 const MAX_DEPTH: usize = 256;
 const MAX_VISITS: usize = 5_000_000;
 const MAX_WARNINGS: usize = 20;
-/// Instances of one node with EXT_mesh_gpu_instancing; more is a corrupt or hostile file.
-const MAX_INSTANCES: usize = 1_000_000;
 /// Compression schemes that change how geometry is stored; this reader cannot decode them.
 const UNDECODABLE: [&str; 2] = ["EXT_meshopt_compression", "KHR_draco_mesh_compression"];
 
@@ -111,7 +109,6 @@ fn run(
         }
         match e {
             "KHR_mesh_quantization" => quant = true,
-            "EXT_mesh_gpu_instancing" => {}
             _ if e.starts_with("KHR_materials_") || e.starts_with("KHR_texture_") => {}
             _ => warns.push(format!("required extension {e} is not supported and was ignored")),
         }
@@ -352,11 +349,7 @@ impl Doc<'_> {
         if ty != want {
             return Err(fail(format!("type is '{ty}', expected {want}")));
         }
-        let ncomp = match want {
-            "VEC3" => 3,
-            "VEC4" => 4,
-            _ => 1,
-        };
+        let ncomp = if want == "VEC3" { 3 } else { 1 };
         let ctype = uget(a, "componentType").unwrap_or(0);
         let cs = csize(ctype).ok_or_else(|| fail(format!("unknown componentType {ctype}")))?;
         let count = uget(a, "count").ok_or_else(|| fail("no valid count".into()))?;
@@ -420,52 +413,6 @@ impl Doc<'_> {
         Ok((0..a.count).map(|k| [a.get(k, 0), a.get(k, 1), a.get(k, 2)]).collect())
     }
 
-    /// `N`-component float or normalized vectors (instance translation, rotation, scale).
-    fn vectors<const N: usize>(&self, i: usize, want: &str) -> R<Vec<[f64; N]>> {
-        let a = self.accessor(i, want)?;
-        if a.ctype != 5126 && !a.norm && !self.quant {
-            return Err(E::Fail(format!("accessor {i}: instance data must be FLOAT or normalized")));
-        }
-        Ok((0..a.count).map(|k| std::array::from_fn(|c| a.get(k, c))).collect())
-    }
-
-    /// Node-local matrices of EXT_mesh_gpu_instancing, or `None` when the node has none.
-    fn instances(&self, node: usize, n: &Value) -> R<Option<Vec<M>>> {
-        let Some(ext) = n["extensions"].get("EXT_mesh_gpu_instancing") else {
-            return Ok(None);
-        };
-        let at = &ext["attributes"];
-        let fail = |s: String| E::Fail(format!("node {node}: EXT_mesh_gpu_instancing {s}"));
-        let t = uget(at, "TRANSLATION").map(|i| self.vectors::<3>(i, "VEC3")).transpose()?;
-        let r = uget(at, "ROTATION").map(|i| self.vectors::<4>(i, "VEC4")).transpose()?;
-        let s = uget(at, "SCALE").map(|i| self.vectors::<3>(i, "VEC3")).transpose()?;
-        let counts: Vec<usize> =
-            [t.as_ref().map(Vec::len), r.as_ref().map(Vec::len), s.as_ref().map(Vec::len)]
-                .into_iter()
-                .flatten()
-                .collect();
-        let Some(&count) = counts.first() else {
-            return Err(fail("has no TRANSLATION, ROTATION or SCALE".into()));
-        };
-        if counts.iter().any(|&c| c != count) {
-            return Err(fail(format!("attribute counts differ ({counts:?})")));
-        }
-        if count > MAX_INSTANCES {
-            return Err(fail(format!("has {count} instances, over the limit of {MAX_INSTANCES}")));
-        }
-        let mut out = Vec::with_capacity(count);
-        for k in 0..count {
-            let tk = t.as_ref().map_or([0.0; 3], |v| v[k]);
-            let rk = r.as_ref().map_or([0.0, 0.0, 0.0, 1.0], |v| v[k]);
-            let sk = s.as_ref().map_or([1.0; 3], |v| v[k]);
-            if tk.iter().chain(&rk).chain(&sk).any(|x| !x.is_finite()) {
-                return Err(fail(format!("instance {k} is not finite")));
-            }
-            out.push(trs(tk, rk, sk));
-        }
-        Ok(Some(out))
-    }
-
     fn indices(&self, i: usize, npos: usize) -> R<Vec<u32>> {
         let a = self.accessor(i, "SCALAR")?;
         if !matches!(a.ctype, 5121 | 5123 | 5125) {
@@ -523,11 +470,6 @@ fn local_matrix(i: usize, n: &Value) -> Result<M, String> {
     let t = floats::<3>(n.get("translation"), &format!("node {i}: translation"), [0.0; 3])?;
     let q = floats::<4>(n.get("rotation"), &format!("node {i}: rotation"), [0.0, 0.0, 0.0, 1.0])?;
     let s = floats::<3>(n.get("scale"), &format!("node {i}: scale"), [1.0; 3])?;
-    Ok(trs(t, q, s))
-}
-
-/// Matrix of translation, rotation (quaternion x, y, z, w, normalized here) and scale.
-fn trs(t: [f64; 3], q: [f64; 4], s: [f64; 3]) -> M {
     let len = q.iter().map(|v| v * v).sum::<f64>().sqrt();
     let [x, y, z, w] = if len < 1e-12 { [0.0, 0.0, 0.0, 1.0] } else { q.map(|v| v / len) };
     let r = [
@@ -542,7 +484,7 @@ fn trs(t: [f64; 3], q: [f64; 4], s: [f64; 3]) -> M {
         }
         m[12 + c] = t[c];
     }
-    m
+    Ok(m)
 }
 
 /// World point in model axes (Z up).
@@ -599,8 +541,7 @@ struct Prim {
     triangles: Vec<[u32; 3]>,
 }
 
-/// Positions in the file's own axes; `placed` moves them into the model.
-fn primitive(doc: &Doc, p: &Value, nonsurface: &mut usize) -> R<Option<Prim>> {
+fn primitive(doc: &Doc, p: &Value, world: &M, nonsurface: &mut usize) -> R<Option<Prim>> {
     let mode = p["mode"].as_u64().unwrap_or(4);
     if mode <= 3 {
         *nonsurface += 1;
@@ -611,7 +552,7 @@ fn primitive(doc: &Doc, p: &Value, nonsurface: &mut usize) -> R<Option<Prim>> {
     }
     let pa = uget(&p["attributes"], "POSITION")
         .ok_or_else(|| E::Skip("no POSITION attribute".into()))?;
-    let positions = doc.positions(pa)?;
+    let positions: Vec<[f64; 3]> = doc.positions(pa)?.into_iter().map(|v| place(world, v)).collect();
     if u32::try_from(positions.len()).is_err() {
         return Err(E::Fail(format!("accessor {pa}: more than 2^32 vertices")));
     }
@@ -619,17 +560,13 @@ fn primitive(doc: &Doc, p: &Value, nonsurface: &mut usize) -> R<Option<Prim>> {
         Some(ia) => doc.indices(ia, positions.len())?,
         None => (0..positions.len() as u32).collect(),
     };
-    Ok(Some(Prim { positions, triangles: triangles(mode, &idx) }))
-}
-
-fn placed(prim: &Prim, world: &M) -> Prim {
-    let mut triangles = prim.triangles.clone();
+    let mut tris = triangles(mode, &idx);
     if det3(world) < 0.0 {
-        for t in &mut triangles {
+        for t in &mut tris {
             t.swap(1, 2);
         }
     }
-    Prim { positions: prim.positions.iter().map(|&v| place(world, v)).collect(), triangles }
+    Ok(Some(Prim { positions, triangles: tris }))
 }
 
 fn build(doc: &Doc, progress: Option<&Progress>, warns: &mut Vec<String>) -> R<MeshSet> {
@@ -672,7 +609,7 @@ fn build(doc: &Doc, progress: Option<&Progress>, warns: &mut Vec<String>) -> R<M
     let mut out = MeshSet::default();
     let mut mat_of: Vec<Option<usize>> = vec![None; j["materials"].as_array().map_or(0, Vec::len)];
     let mut keys: HashSet<String> = HashSet::new();
-    let (mut nonsurface, mut empty) = (0usize, 0usize);
+    let (mut nonsurface, mut empty, mut instancing) = (0usize, 0usize, false);
     let mut stack: Vec<(usize, M, usize)> = roots.iter().rev().map(|&r| (r, IDENT, 0)).collect();
     let mut visits = 0usize;
     while let Some((i, parent, depth)) = stack.pop() {
@@ -690,21 +627,13 @@ fn build(doc: &Doc, progress: Option<&Progress>, warns: &mut Vec<String>) -> R<M
         }
         let n = &nodes[i];
         let world = mul(&parent, &local_matrix(i, n)?);
-        // EXT_mesh_gpu_instancing: each instance is the node's mesh at node * instance.
-        let copies = match uget(n, "mesh") {
-            Some(_) => doc.instances(i, n)?,
-            None => None,
-        };
-        let worlds: Vec<M> = match &copies {
-            Some(v) => v.iter().map(|m| mul(&world, m)).collect(),
-            None => vec![world],
-        };
+        instancing |= n["extensions"].get("EXT_mesh_gpu_instancing").is_some();
         if let Some(mi) = uget(n, "mesh") {
             let mesh = j["meshes"]
                 .get(mi)
                 .ok_or_else(|| format!("node {i}: mesh {mi} does not exist"))?;
             let d = &n["extras"]["ddc"];
-            let node_key = match (d["table"].as_str(), d["id"].as_i64()) {
+            let base_key = match (d["table"].as_str(), d["id"].as_i64()) {
                 (Some(t), Some(id)) => format!("{t}:{id}"),
                 _ => format!("gltf:{i}"),
             };
@@ -722,7 +651,7 @@ fn build(doc: &Doc, progress: Option<&Progress>, warns: &mut Vec<String>) -> R<M
                     E::Skip(s) => E::Skip(format!("mesh {mi} primitive {pi}: {s}")),
                     E::Cancelled => E::Cancelled,
                 };
-                let raw = match primitive(doc, p, &mut nonsurface) {
+                let prim = match primitive(doc, p, &world, &mut nonsurface) {
                     Ok(Some(x)) => x,
                     Ok(None) => continue,
                     Err(E::Skip(s)) => {
@@ -744,33 +673,23 @@ fn build(doc: &Doc, progress: Option<&Progress>, warns: &mut Vec<String>) -> R<M
                         *slot
                     }
                 };
-                for (ci, world) in worlds.iter().enumerate() {
-                    if ci % 1024 == 1023 && progress.is_some_and(Progress::is_cancelled) {
-                        return Err(E::Cancelled);
-                    }
-                    let base_key = match copies {
-                        Some(_) => format!("{node_key}@{}", ci + 1),
-                        None => node_key.clone(),
-                    };
-                    let prim = placed(&raw, world);
-                    let mut key = if pi == 0 { base_key.clone() } else { format!("{base_key}#{pi}") };
-                    let mut dup = 1;
-                    while !keys.insert(key.clone()) {
-                        dup += 1;
-                        key = format!("{base_key}#{pi}~{dup}");
-                    }
-                    let part = Part {
-                        key,
-                        name: name.clone(),
-                        category: d["category"].as_str().unwrap_or(GENERIC).to_string(),
-                        level: d["level"].as_str().map(str::to_string),
-                        material,
-                        positions: prim.positions,
-                        triangles: prim.triangles,
-                    };
-                    if !out.push(part) {
-                        empty += 1;
-                    }
+                let mut key = if pi == 0 { base_key.clone() } else { format!("{base_key}#{pi}") };
+                let mut dup = 1;
+                while !keys.insert(key.clone()) {
+                    dup += 1;
+                    key = format!("{base_key}#{pi}~{dup}");
+                }
+                let part = Part {
+                    key,
+                    name: name.clone(),
+                    category: d["category"].as_str().unwrap_or(GENERIC).to_string(),
+                    level: d["level"].as_str().map(str::to_string),
+                    material,
+                    positions: prim.positions,
+                    triangles: prim.triangles,
+                };
+                if !out.push(part) {
+                    empty += 1;
                 }
             }
         }
@@ -782,6 +701,9 @@ fn build(doc: &Doc, progress: Option<&Progress>, warns: &mut Vec<String>) -> R<M
     }
     if empty > 0 {
         warns.push(format!("{empty} primitive(s) had no valid triangles"));
+    }
+    if instancing {
+        warns.push("EXT_mesh_gpu_instancing is not supported; instanced meshes are placed once".into());
     }
     Ok(out)
 }
