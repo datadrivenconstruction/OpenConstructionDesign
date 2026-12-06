@@ -32,7 +32,7 @@ pub(crate) fn header(file_name: &str, schema: IfcSchema, stamp: &str) -> String 
     format!(
         "ISO-10303-21;\nHEADER;\n\
          FILE_DESCRIPTION(('ViewDefinition [{view}]'),'2;1');\n\
-         FILE_NAME({name},'{stamp}',(''),(''),'ddc-io','ddc-io','');\n\
+         FILE_NAME({name},'{stamp}',(''),(''),'{app}','{app}','');\n\
          FILE_SCHEMA(('{schema}'));\nENDSEC;\nDATA;\n"
     )
 }
