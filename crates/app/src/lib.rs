@@ -26,6 +26,8 @@ mod btn_fix_tests;
 #[cfg(test)]
 mod sched_view_tests;
 #[cfg(test)]
+mod ux_layout_tests;
+#[cfg(test)]
 mod known_gaps;
 #[cfg(test)]
 mod label_coverage;
