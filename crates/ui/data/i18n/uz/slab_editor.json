@@ -1,0 +1,13 @@
+{
+ "tool.sketch.finish_tip": "Konturni yopib, elementni yaratadi (Enter)",
+ "tool.sketch.cancel_tip": "Butun konturni bekor qiladi; vosita faol qoladi (Esc bitta nuqtani qaytaradi)",
+ "tool.sketch.cancel_none": "Hali hech narsa chizilmagan",
+ "tool.err.no_walls_picked": "Avval kontur devorlarini bosing",
+ "hint.floor.made": "Yaratildi: Qavat · keyingisi uchun bosing",
+ "hint.struct_slab.made": "Yaratildi: Konstruktiv plita · keyingisi uchun bosing",
+ "hint.ceiling.made": "Yaratildi: Plafon · keyingisi uchun bosing",
+ "hint.roof.made": "Yaratildi: Tom · keyingisi uchun bosing",
+ "hint.ceiling.pick": "Plafon: devorlar halqasi ichiga bosing · konturni chizish uchun «Devorlardan avtomatik»ni o‘chiring",
+ "cmd.arch.floor.gloss": "qavatdagi plita",
+ "cmd.arch.ceiling.gloss": "osma, plita ostida"
+}
