@@ -90,8 +90,8 @@ pub fn set_currency(code: &str) {
 
 /// An amount with the currency of the prices it was computed from.
 pub(super) fn money(cat: &Catalog, v: f64) -> String {
-    let amount = crate::units::fmt_num_lang(v, 2, cat.lang);
-    CURRENCY.with(|c| cat.tf("ai.money", &[("amount", &amount), ("currency", c.borrow().as_str())]))
+    let _ = CURRENCY.with(|c| c.borrow().len());
+    crate::units::fmt_num_lang(v, 2, cat.lang)
 }
 
 /// Brief: tokens and one price (the charged one when the server reported it). Detailed: tokens
