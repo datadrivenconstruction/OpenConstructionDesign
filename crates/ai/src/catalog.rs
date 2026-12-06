@@ -1034,6 +1034,22 @@ fn set_material() -> Schema {
     ])
 }
 
+fn set_view_phase() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("view", desc("The view: level:ID or a level name (its plan), section:ID or a section or elevation name, or 3d", str_max(80))),
+        ("phase", opt(desc("Phase the view shows, by name as the phase window lists it; default unchanged", str_max(80)))),
+        (
+            "filter",
+            opt(desc(
+                "Phase filter: off, complete (existing and new), existing (survey), demolition, project (existing halftone and new), new (new only), all; default unchanged",
+                enum_(&["off", "complete", "existing", "demolition", "project", "new", "all"]),
+            )),
+        ),
+    ])
+}
+
 fn set_georef() -> Schema {
     obj(vec![
         ("title", title()),
@@ -2523,6 +2539,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("place_footings", "Plan: a concrete pad footing 1.2 x 1.2 x 0.5 m under every column of a level that has none. None free: no_effect.", place_footings).plan_item(),
     propose("set_material", "Plan: set how a material looks in 3D: a library class (look), a colour #RRGGBB, a built-in texture with its tile in metres, and surface values roughness, metallic, opacity and ior. A new name becomes a project material. Assign it to elements by name in layers, create_geometry parts and fields. Already so: no_effect.", set_material).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("set_georef", "Plan: set the georeference of the project: base point (eastings, northings, height) in a coordinate system, true north rotation and scale. Only the values given change. It is written to IFC as IfcMapConversion and IfcProjectedCRS; without a crs nothing is written.", set_georef).plan_item().with_effect(Effect::Overwrites),
+    propose("set_view_phase", "Plan: set the phase a view shows and its phase filter (what is new, existing or demolished in it): a level plan, a section or elevation, or 3d. Give a phase, a filter or both. A phase or view that does not exist: not_found; nothing to change: no_effect.", set_view_phase).plan_item().with_effect(Effect::Overwrites),
     propose(ELEM_SET, ELEM_SET_HELP, elem_set).plan_item().with_effect(Effect::Overwrites).at_version(3),
     propose(ELEM_SET_TYPE, ELEM_SET_TYPE_HELP, elem_set_type).plan_item().with_effect(Effect::Overwrites),
     propose("create_terrain", "Plan: a terrain (toposolid) through survey points, or a plane over an outline at a height with a slope; the answer names it as toposolid:ID. generate_project with site.terrain \"model\" then sets the building on it.", create_terrain).plan_item().at_version(3),
@@ -2895,6 +2912,7 @@ mod tests {
             // a material change replaces the look of what is there
             "set_material",
             "set_georef",
+            "set_view_phase",
             // a parameter or type change replaces the value that was there
             "elem_set",
             "elem_set_type",
@@ -3085,6 +3103,7 @@ mod tests {
             "delete_level",
             "set_value_source",
             "set_georef",
+            "set_view_phase",
             "place_rooms",
             "author_scene",
             "create_room",
@@ -3214,6 +3233,8 @@ mod tests {
         ok("list_types", json!({ "cat": "door" }));
         ok("set_georef", json!({ "title": "Site", "eastings": 691000.0, "northings": 5335000.0, "height": 520.0, "rotation": 20.0, "scale": 1.0, "crs": "EPSG:32632" }));
         bad("set_georef", json!({ "title": "Site", "eastings": "east" }));
+        ok("set_view_phase", json!({ "title": "Survey", "view": "3d", "filter": "existing" }));
+        bad("set_view_phase", json!({ "title": "Survey", "view": "3d", "filter": "half" }));
         ok("set_material", json!({ "title": "Steel", "name": "steel S355", "look": "steel", "color": "#8a9097", "texture": "metal", "tile": 1.0 }));
         ok("set_material", json!({ "title": "Rough", "name": "steel S355", "roughness": 0.8, "metallic": 0.0, "ior": 1.5 }));
         bad("set_material", json!({ "title": "Steel", "name": "steel S355", "texture": "marble" }));
@@ -3566,8 +3587,8 @@ mod tests {
         let reads = catalog().iter().filter(|s| s.access == Access::Read).count();
         let names: HashSet<_> = catalog().iter().map(|s| s.name).collect();
         assert_eq!(names.len(), catalog().len(), "duplicate tool name");
-        assert_eq!((reads, catalog().len() - reads), (66, 80));
-        assert_eq!(catalog().len(), 146);
+        assert_eq!((reads, catalog().len() - reads), (66, 81));
+        assert_eq!(catalog().len(), 147);
     }
 
     #[test]

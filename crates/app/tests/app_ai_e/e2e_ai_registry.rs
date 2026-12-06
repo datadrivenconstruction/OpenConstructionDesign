@@ -340,6 +340,7 @@ fn modify_scenario(id: &str, wall: i64, level: i64) -> Vec<Script> {
         "edit_level" => json!({"level": format!("level:{level}"), "elevation": 0.5}),
         "set_georef" => json!({"eastings": 500000.0, "northings": 5600000.0, "rotation": 15.0,
             "scale": 0.9996, "crs": "EPSG:25832"}),
+        "set_view_phase" => json!({"view": format!("level:{level}"), "filter": "all"}),
         "set_value_source" => json!({"ref": format!("level:{level}"), "name": "elevation",
             "url": "https://example.com/survey.pdf", "page": 3, "quote": "FFL 0.00", "confidence": 0.9}),
         _ => return vec![],
