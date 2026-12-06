@@ -2707,6 +2707,23 @@ fn xlsx_rows(p: &Probe, n: usize) -> usize {
     ys.len()
 }
 
+/// What stands in the window above and around the table, top to bottom: the failure message of a
+/// short table names the lines that took its room.
+fn xlsx_stack(p: &Probe, n: usize) -> String {
+    let win = p.inner.expect("window");
+    let mut v: Vec<(i32, i32, String)> = vec![];
+    for (t, r) in &p.spans {
+        let is_id = t.parse::<usize>().is_ok_and(|x| (90..90 + n).contains(&x));
+        if !is_id && r.top() >= win.top() && r.bottom() <= win.bottom() && r.width() > 0.0 {
+            v.push((r.top().round() as i32, r.bottom().round() as i32, t.chars().take(24).collect()));
+        }
+    }
+    v.sort();
+    v.dedup_by(|a, b| a.0 == b.0 && a.2 == b.2);
+    let lines: Vec<String> = v.iter().map(|(t, b, s)| format!("{t}..{b} {s}")).collect();
+    format!("window {:.0}..{:.0}: {}", win.top(), win.bottom(), lines.join(" | "))
+}
+
 fn checkboxes(p: &Probe) -> usize {
     p.controls.iter().filter(|c| c.role == accesskit::Role::CheckBox).count()
 }
@@ -2731,7 +2748,7 @@ fn xlsx_workspace(lang: Lang) {
         let p = xlsx_case(lang, screen, case, name);
         assert_contract(&format!("xlsx_workspace {name} {lang:?}"), &p, false);
         let rows = xlsx_rows(&p, case.changes);
-        assert!(rows >= 12, "{lang:?} {name}: only {rows} table rows are visible");
+        assert!(rows >= 12, "{lang:?} {name}: only {rows} table rows are visible; {}", xlsx_stack(&p, case.changes));
         assert!(p.text.iter().any(|t| t.contains(word)), "{lang:?} {name}: no disclosure");
         let cancel = p
             .controls
@@ -2949,7 +2966,7 @@ fn xlsx_long_diff_keeps_table_rows() {
         let p = xlsx_case(lang, (1280.0, 720.0), &case, "long_diff");
         assert_contract(&format!("xlsx_long_diff {lang:?}"), &p, false);
         let rows = xlsx_rows(&p, case.changes);
-        assert!(rows >= 12, "{lang:?}: only {rows} table rows with a 400-row diff");
+        assert!(rows >= 12, "{lang:?}: only {rows} table rows with a 400-row diff; {}", xlsx_stack(&p, case.changes));
     }
 }
 
