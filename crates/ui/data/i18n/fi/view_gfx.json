@@ -167,5 +167,22 @@
  "view_gfx.mat.surface_reset": "Palauta pinta luokan arvoihin",
  "view_gfx.unit.density": "kg/m³",
  "view_gfx.unit.conductivity": "W/(m·K)",
- "view_gfx.unit.specific_heat": "J/(kg·K)"
+ "view_gfx.unit.specific_heat": "J/(kg·K)",
+ "view_props.title": "Näkymä: {name}",
+ "view_props.scale": "Mittakaava",
+ "view_props.scale_tip": "Näkymän piirtomittakaava: määrittää tekstien, tunnisteiden ja viivanpaksuuksien koon; arkit sijoittavat näkymän tähän mittakaavaan",
+ "view_props.zoom": "Zoom",
+ "view_props.detail": "Detaljitaso",
+ "view_props.crop": "Rajaus",
+ "view_props.crop_none": "Ei mitään",
+ "view_props.crop_plan_tip": "Pohja rajataan sen näkymäruudulla arkilla",
+ "view_props.far_clip": "Takaleikkaus",
+ "view_props.far_clip_tip": "Piilota näkymän syvyyden takana oleva",
+ "view_props.far_depth": "Näkymän syvyys",
+ "view_props.section_box_tip": "Rajaa 3D-näkymä laatikolla; muuta kokoa vetämällä sen kahvoja",
+ "view_props.template": "Näkymämalli",
+ "view_props.template_none": "Ei mitään",
+ "view_props.template_tip": "Malli ohjaa joitakin ominaisuuksia: ne näkyvät muodossa ”(malli)” ja niitä muutetaan mallissa",
+ "view_props.by_template": "{value} (malli)",
+ "view_props.refused": "Näkymän ominaisuuksia ei muutettu: {why}"
 }

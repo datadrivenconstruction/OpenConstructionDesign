@@ -56,5 +56,8 @@
  "ix.snap.param": "параметр",
  "ix.snap.free": "еркін",
  "ix.help.title": "Қазіргі пернелер: {tool}",
- "ix.now": "Қазір"
+ "ix.now": "Қазір",
+ "ix.hint.sec_start": "Қима сызығының басы",
+ "ix.hint.sec_end": "Сызықтың соңы: қиманы қосады",
+ "ix.hint.sec_flip": "Көріністің бетін аудару"
 }

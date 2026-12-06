@@ -1,3 +1,5 @@
 {
- "plan.hud.fit": "Moslash"
+ "plan.hud.fit": "Moslash",
+ "plan.hud.scale_zoom": "Masshtab 1:{scale} · Kattalashtirish {zoom}%",
+ "plan.hud.scale_tip": "Bosish: ko'rinish xususiyatlari (masshtab, diapazon, detal)"
 }

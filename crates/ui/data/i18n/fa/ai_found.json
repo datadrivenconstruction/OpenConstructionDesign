@@ -38,5 +38,8 @@
  "ai_found.view.hidden": {
   "one": "# عنصر پنهان شد",
   "other": "# عنصر پنهان شد"
- }
+ },
+ "ai.tool.set_view_props": "تغییر ویژگی‌های نما",
+ "ai.tool.create_section": "ایجاد برش",
+ "ai.tool.set_3d_view": "تنظیم نمای سه‌بعدی"
 }

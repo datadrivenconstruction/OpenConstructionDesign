@@ -130,7 +130,7 @@
  "hint.curtain.first": "Curtain wall: pumili ng start point · Tab snap · Esc kanselahin",
  "hint.curtain.next": "Curtain wall: pumili ng end point · Space baligtarin · Esc tapusin",
  "hint.opening.place": "Opening: i-hover ang pader at i-click · mag-type ng offset · Space panig · F hinge · Esc kanselahin",
- "hint.section.first": "Section: pumili ng simula at dulo ng linya · Space baligtarin ang view · Esc kanselahin",
+ "hint.section.first": "Section: pumili ng simula ng linya · Esc kanselahin",
  "status.grid": "Kuwadrikulo {step} m",
  "status.input": "Ipasok: {v}",
  "status.on": "naka-on",
@@ -191,5 +191,6 @@
   "=0": "Walang babala",
   "one": "# babala",
   "other": "# na babala"
- }
+ },
+ "hint.section.next": "Section: pumili ng dulo ng linya, nakatingin ang view sa kaliwa nito · Space baligtarin ang view · Esc itapon ang punto"
 }

@@ -1,3 +1,5 @@
 {
- "plan.hud.fit": "فِٹ"
+ "plan.hud.fit": "فِٹ",
+ "plan.hud.scale_zoom": "اسکیل 1:{scale} · زوم {zoom}%",
+ "plan.hud.scale_tip": "کلک: ویو کی خصوصیات (اسکیل، رینج، تفصیل)"
 }

@@ -22,5 +22,7 @@
  "api.cmd.measure_save": "I-save ang sukat sa isang view",
  "api.cmd.edit_mass": "Magdagdag ng hakbang sa history ng mass: push, draft, shell, fillet, chamfer, offset o split",
  "api.cmd.mass_to_family": "Gumawa ng component family mula sa timeline ng mass",
- "api.cmd.set_georef": "Itakda ang georeference: base point, pag-ikot, sukat, coordinate system"
+ "api.cmd.set_georef": "Itakda ang georeference: base point, pag-ikot, sukat, coordinate system",
+ "api.cmd.set_view_props": "Baguhin ang scale, antas ng detalye, view range, far clip o template ng isang view",
+ "api.cmd.create_section": "Gumawa ng section view sa kahabaan ng linya"
 }

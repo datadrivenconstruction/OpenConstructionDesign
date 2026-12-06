@@ -5197,7 +5197,8 @@ fn section_canvas(ru: bool, screen: (f32, f32), case: SecCase) {
                 units,
             );
             let fit_r = span(&fit).unwrap_or_else(|| panic!("{tag}: fit chip"));
-            let ratio_r = span(&crate::plan_hud::scale_text(scale)).expect("scale chip");
+            let denom = ed.model.anno_scale(ddc_model::AnnoView::Section(id)).unwrap_or(100.0);
+            let ratio_r = span(&crate::plan_hud::view_scale_text(denom, scale)).expect("scale chip");
             let bar_r = span(&bar).expect("scale bar label");
             for r in [fit_r, ratio_r, bar_r] {
                 assert!(canvas.contains_rect(r), "{tag}: {r:?} leaves the canvas");

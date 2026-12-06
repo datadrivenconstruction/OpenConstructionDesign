@@ -38,5 +38,8 @@
  "ai_found.view.hidden": {
   "one": "ซ่อนองค์ประกอบ # รายการ",
   "other": "ซ่อนองค์ประกอบ # รายการ"
- }
+ },
+ "ai.tool.set_view_props": "การเปลี่ยนคุณสมบัติมุมมอง",
+ "ai.tool.create_section": "การสร้างหน้าตัด",
+ "ai.tool.set_3d_view": "การปรับมุมมอง 3D"
 }

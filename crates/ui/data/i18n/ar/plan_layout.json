@@ -1,3 +1,5 @@
 {
- "plan.hud.fit": "ملاءمة"
+ "plan.hud.fit": "ملاءمة",
+ "plan.hud.scale_zoom": "المقياس 1:{scale} · التكبير {zoom}%",
+ "plan.hud.scale_tip": "انقر: خصائص المنظر (المقياس، النطاق، التفاصيل)"
 }

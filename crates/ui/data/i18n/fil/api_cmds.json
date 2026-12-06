@@ -80,5 +80,6 @@
  "api.cmd.route_mep": "Magplano ng routed network mula sa pinagmulan papunta sa mga target",
  "api.cmd.supply_fixtures": "Magplano ng tubig at basura papunta sa bawat plumbing fixture",
  "api.cmd.power_devices": "Magplano ng mga circuit na nagpapakain ng device mula sa panel",
- "api.cmd.panel_schedule": "Mga circuit ng distribution panel"
+ "api.cmd.panel_schedule": "Mga circuit ng distribution panel",
+ "api.cmd.set_3d_view": "I-fit ang zoom ng 3D view o i-on o i-off ang section box nito"
 }

@@ -43,6 +43,8 @@ pub const HANDLERS: [(&str, Handler); 64] = [
     ("join_elements", super::modify_cmds::join_elements),
     ("create_level", super::modify_cmds::create_level),
     ("edit_level", super::modify_cmds::edit_level),
+    ("set_view_props", super::modify_cmds::set_view_props),
+    ("create_section", super::modify_cmds::create_section),
     ("delete_level", super::modify_cmds::delete_level),
     ("set_value_source", super::modify_cmds::set_value_source),
     ("set_georef", super::modify_cmds::set_georef),

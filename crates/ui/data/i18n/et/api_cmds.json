@@ -80,5 +80,6 @@
  "api.cmd.route_mep": "Planeeri marsruudiga võrk allikast sihtmärkideni",
  "api.cmd.supply_fixtures": "Planeeri vesi ja kanalisatsioon igale sanitaartehnika seadmele",
  "api.cmd.power_devices": "Planeeri kilbist seadmeid toitvad ahelad",
- "api.cmd.panel_schedule": "Jaotuskilbi ahelad"
+ "api.cmd.panel_schedule": "Jaotuskilbi ahelad",
+ "api.cmd.set_3d_view": "Sobita 3D-vaade suumiga või lülita selle lõikekast sisse või välja"
 }

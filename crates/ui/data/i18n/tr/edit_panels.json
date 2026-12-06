@@ -60,5 +60,6 @@
  "edit_panels.wt.arc_pts": "önce başlangıç ve bitişi, sonra yarıçapı belirtin",
  "edit_panels.wt.first_pt": "önce başlangıç noktasını belirtin",
  "edit_panels.dim.min_refs": "en az iki referans belirtin",
- "edit_panels.dim.fail": "ölçü oluşturulamadı: {e}"
+ "edit_panels.dim.fail": "ölçü oluşturulamadı: {e}",
+ "edit_panels.sec.added_grips": "“{name}” eklendi: yönü çevirmek için oku, derinliği ayarlamak için kesikli kenarı sürükleyin"
 }

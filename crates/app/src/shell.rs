@@ -649,8 +649,8 @@ impl EditorApp {
         if let Some(h) = crate::topo::hint_pair(ed) {
             return Some(h);
         }
-        if ed.section_tool().is_some() {
-            return Some(("section", "first"));
+        if let Some(t) = ed.section_tool() {
+            return Some(("section", step(t.a.is_some())));
         }
         if let Some(m) = &ed.sketch {
             return Some(("sketch", m.draw.key()));
@@ -1336,6 +1336,11 @@ impl EditorApp {
         crate::params_ui::window(ctx, &mut self.ed, &mut self.sh.toasts, ru);
         crate::scope_ui::window(ctx, &mut self.ed, ru);
         crate::view_gfx_ui::frame(self, ctx);
+        // the canvas scale chip opens the view's properties: they show with nothing selected
+        if crate::view_props::take_open(ctx) {
+            self.ed.selection.clear();
+            self.unfold_props();
+        }
         crate::range_ui::frame(self, ctx);
         crate::find_replace::frame(self, ctx);
         crate::edit3d::wp_win::frame(self, ctx);

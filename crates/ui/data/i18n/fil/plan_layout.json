@@ -1,3 +1,5 @@
 {
- "plan.hud.fit": "Magkasya"
+ "plan.hud.fit": "Magkasya",
+ "plan.hud.scale_zoom": "Scale 1:{scale} · Zoom {zoom}%",
+ "plan.hud.scale_tip": "I-click: mga katangian ng view (scale, saklaw, detalye)"
 }

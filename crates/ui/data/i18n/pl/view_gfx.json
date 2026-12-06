@@ -167,5 +167,22 @@
  "view_gfx.mat.surface_reset": "Przywróć powierzchnię do wartości klasy",
  "view_gfx.unit.density": "kg/m³",
  "view_gfx.unit.conductivity": "W/(m·K)",
- "view_gfx.unit.specific_heat": "J/(kg·K)"
+ "view_gfx.unit.specific_heat": "J/(kg·K)",
+ "view_props.title": "Widok: {name}",
+ "view_props.scale": "Skala",
+ "view_props.scale_tip": "Skala rysunku widoku: określa rozmiar tekstu, znaczników i grubości linii; arkusze umieszczają widok w tej skali",
+ "view_props.zoom": "Zoom",
+ "view_props.detail": "Poziom szczegółowości",
+ "view_props.crop": "Przycięcie",
+ "view_props.crop_none": "Brak",
+ "view_props.crop_plan_tip": "Rzut jest przycinany przez swój rzutnik na arkuszu",
+ "view_props.far_clip": "Odcięcie dalekie",
+ "view_props.far_clip_tip": "Ukryj to, co leży poza głębokością widoku",
+ "view_props.far_depth": "Głębokość widoku",
+ "view_props.section_box_tip": "Przytnij widok 3D polem; przeciągnij jego uchwyty, aby zmienić rozmiar",
+ "view_props.template": "Szablon widoku",
+ "view_props.template_none": "Brak",
+ "view_props.template_tip": "Szablon steruje niektórymi właściwościami: wyświetlają się jako „(szablon)” i zmienia się je w szablonie",
+ "view_props.by_template": "{value} (szablon)",
+ "view_props.refused": "Nie zmieniono właściwości widoku: {why}"
 }
