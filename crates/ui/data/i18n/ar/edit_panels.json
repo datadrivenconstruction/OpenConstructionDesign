@@ -32,7 +32,6 @@
  "edit_panels.sec.west": "واجهة غربية",
  "edit_panels.sec.start": "مقطع: بداية الخط",
  "edit_panels.sec.end": "مقطع: نهاية الخط",
- "edit_panels.sec.depth": "مقطع: العمق واتجاه المنظر",
  "edit_panels.sec.flipped": "قُلب المنظر",
  "edit_panels.sec.deleted": "حُذف المنظر",
  "edit_panels.sec.add_fail": "لم تُضَف المنظر: {e}",

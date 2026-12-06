@@ -32,7 +32,6 @@
  "edit_panels.sec.west": "Батыс фасады",
  "edit_panels.sec.start": "кесінді: сызық басы",
  "edit_panels.sec.end": "кесінді: сызық соңы",
- "edit_panels.sec.depth": "кесінді: тереңдік және көру жағы",
  "edit_panels.sec.flipped": "көрініс аударылды",
  "edit_panels.sec.deleted": "көрініс жойылды",
  "edit_panels.sec.add_fail": "көрініс қосылмады: {e}",
