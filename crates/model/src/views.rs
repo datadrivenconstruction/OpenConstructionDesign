@@ -442,7 +442,7 @@ impl Model {
         let (walls, joined) = load_walls_at(db, spec.level, elev, tol, Some(spec.cut_height))?;
         let mut prims = vec![];
         // an area plan: the rooms filled by their DIN 277 category, under everything else
-        if self.is_area_plan(spec.level)? {
+        if self.is_area_plan(spec.level)? && false {
             for r in self.area_rooms(Some(spec.level))? {
                 if let (Some(c), false) = (r.cat, r.rings.is_empty()) {
                     prims.push(ViewPrim::AreaFill { room: r.room, rgb: c.rgb(), rings: r.rings });

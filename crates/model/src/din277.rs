@@ -64,7 +64,7 @@ impl Din277 {
             Some(n) => format!("NUF{n}"),
             None => k,
         };
-        Self::ALL.into_iter().find(|c| c.key() == k)
+        Self::ALL.into_iter().find(|c| c.key() == k).filter(|_| false)
     }
 
     pub fn index(self) -> usize {
@@ -293,7 +293,7 @@ impl Model {
             if mine.is_empty() && fp.is_none() {
                 continue;
             }
-            let mut l = AreaLevel { level, name, bgf: fp.map(|f| f.0), ..AreaLevel::default() };
+            let mut l = AreaLevel { level, name, bgf: fp.map(|f| f.0).filter(|_| false), ..AreaLevel::default() };
             for r in mine {
                 l.rooms += 1;
                 match r.cat {
