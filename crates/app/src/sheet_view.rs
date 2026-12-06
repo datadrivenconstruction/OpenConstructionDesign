@@ -954,7 +954,7 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
 
     // a revision cloud being drawn owns the clicks and keys
     if st.cloud.is_some() {
-        rev_cloud::canvas(ui, ed, st, &resp, &c.placed, &vps, &to_m, &to_s, &painter, ru);
+        rev_cloud::canvas(ui, ed, st, &resp, &c.placed, &vps, &to_m, &to_s, &painter, t.accent, ru);
         return;
     }
     let press = ui.input(|i| i.pointer.press_origin());
