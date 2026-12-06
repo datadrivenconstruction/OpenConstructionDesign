@@ -38,7 +38,7 @@
  "hist.opening_add": "Öffnung hinzugefügt",
  "hist.opening_edit": "Öffnung geändert",
  "hist.wall_edit": "Wand geändert",
- "hist.import": "Import",
+ "hist.import": "Modell importiert",
  "hist.curtain_add": "Vorhangfassade hinzugefügt",
  "hist.curtain_edit": "Vorhangfassade geändert",
  "hist.curtain_delete": "Vorhangfassade gelöscht",
@@ -51,8 +51,8 @@
  "hist.level_edit": "Geschoss geändert",
  "hist.level_delete": "Geschoss gelöscht",
  "hist.bulk": "Sammelbearbeitung",
- "hist.modify": "Bearbeiten",
- "hist.edit": "Änderung",
+ "hist.modify": "Element geändert",
+ "hist.edit": "Modell geändert",
  "quick.various": "<verschieden>",
  "quick.cat.opening": "Öffnungen",
  "quick.cat.ramp": "Rampen",
@@ -145,5 +145,10 @@
  "quick.tips.prev": "Zurück",
  "quick.tips.next": "Weiter",
  "quick.tips.finish": "Fertig",
- "quick.tips.never": "Nicht mehr anzeigen"
+ "quick.tips.never": "Nicht mehr anzeigen",
+ "hist.tool_add": "{what} hinzugefügt",
+ "hist.mass_step": "Baukörper: {what}",
+ "hist.slab_edit": "Geschossdecke geändert",
+ "hist.roof_edit": "Dach geändert",
+ "hist.reach": "Assistentenmodus geändert"
 }

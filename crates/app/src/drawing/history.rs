@@ -81,6 +81,17 @@ impl Step {
         Step::new(stored, 0)
     }
 
+    /// A drawing just placed at `at` (an import): undo parks it, `back_to` becomes current.
+    pub(super) fn imported(id: u64, at: usize, back_to: Option<u64>) -> Step {
+        let stored = Stored::Presence {
+            id,
+            at,
+            out: None,
+            back_to,
+        };
+        Step::new(stored, 0)
+    }
+
     /// A drawing taken out of the list at `at`.
     pub(super) fn removed(d: Drawing, at: usize) -> Step {
         let weight = prims(&d.u);
@@ -456,6 +467,26 @@ mod tests {
         assert!(!ed.can_redo());
         undo(&mut ed, &mut ds);
         assert_eq!(sig(&ds), start);
+    }
+
+    /// P2: an import is one undo step; its toast names it, undo takes the whole drawing out.
+    #[test]
+    fn an_import_is_one_undo_step_with_a_named_toast() {
+        let (mut ed, mut ds) = setup(1);
+        plan(&mut ds, ed.level, "imported");
+        ds.record_import();
+        ds.sync_undo(&mut ed);
+        assert_eq!((ed.undo_len(), ds.list.len()), (1, 2));
+        assert_eq!(ed.history().0, vec!["hist.underlay".to_string()]);
+        undo(&mut ed, &mut ds);
+        assert_eq!(ds.list.len(), 1, "the imported drawing is gone");
+        assert_eq!(ds.list[0].name, "d0", "the first drawing is current again");
+        let name = crate::tr("hist.underlay", &[]);
+        let st = ed.status.clone().unwrap_or_default();
+        assert!(st.contains(&name), "{st}");
+        redo(&mut ed, &mut ds);
+        assert_eq!(ds.list.len(), 2);
+        assert!(ed.status.clone().unwrap_or_default().contains(&name));
     }
 
     #[test]

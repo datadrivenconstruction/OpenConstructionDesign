@@ -148,11 +148,14 @@ impl EditorApp {
         });
         widgets::vdivider(ui, &self.sh.theme, 24.0);
         let (u, r) = (self.ed.can_undo(), self.ed.can_redo());
-        if self.icon_cmd(ui, "edit.undo", false, u) {
-            fire.push("edit.undo".into());
-        }
-        if self.icon_cmd(ui, "edit.redo", false, r) {
-            fire.push("edit.redo".into());
+        // right click on an arrow opens the step list (History window): any step is a click away
+        for (id, on) in [("edit.undo", u), ("edit.redo", r)] {
+            let resp = self.icon_cmd_resp(ui, id, false, on);
+            if resp.clicked() {
+                fire.push(id.into());
+            } else if resp.secondary_clicked() {
+                fire.push("app.history".into());
+            }
         }
         // search in the middle, work-mode group at the right; the group never covers the search
         let left_end = ui.cursor().left();

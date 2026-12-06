@@ -38,7 +38,7 @@
  "hist.opening_add": "Отвір додано",
  "hist.opening_edit": "Отвір змінено",
  "hist.wall_edit": "Стіну змінено",
- "hist.import": "Імпорт",
+ "hist.import": "Модель імпортовано",
  "hist.curtain_add": "Навісну стіну додано",
  "hist.curtain_edit": "Навісну стіну змінено",
  "hist.curtain_delete": "Навісну стіну видалено",
@@ -51,8 +51,8 @@
  "hist.level_edit": "Рівень змінено",
  "hist.level_delete": "Рівень видалено",
  "hist.bulk": "Масова зміна",
- "hist.modify": "Редагування",
- "hist.edit": "Зміна",
+ "hist.modify": "Елемент змінено",
+ "hist.edit": "Модель змінено",
  "quick.various": "<різні>",
  "quick.cat.opening": "Отвори",
  "quick.cat.ramp": "Пандуси",
@@ -144,5 +144,10 @@
  "quick.tips.prev": "Назад",
  "quick.tips.next": "Далі",
  "quick.tips.finish": "Готово",
- "quick.tips.never": "Більше не показувати"
+ "quick.tips.never": "Більше не показувати",
+ "hist.tool_add": "Додано: {what}",
+ "hist.mass_step": "Маса: {what}",
+ "hist.slab_edit": "Плиту змінено",
+ "hist.roof_edit": "Дах змінено",
+ "hist.reach": "Режим помічника змінено"
 }

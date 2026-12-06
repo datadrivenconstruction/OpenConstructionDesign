@@ -38,7 +38,7 @@
  "hist.opening_add": "Προστέθηκε άνοιγμα",
  "hist.opening_edit": "Το άνοιγμα άλλαξε",
  "hist.wall_edit": "Ο τοίχος άλλαξε",
- "hist.import": "Εισαγωγή",
+ "hist.import": "Το μοντέλο εισήχθη",
  "hist.curtain_add": "Προστέθηκε κουρτίνα",
  "hist.curtain_edit": "Η κουρτίνα άλλαξε",
  "hist.curtain_delete": "Διαγράφηκε κουρτίνα",
@@ -51,8 +51,8 @@
  "hist.level_edit": "Το επίπεδο άλλαξε",
  "hist.level_delete": "Διαγράφηκε επίπεδο",
  "hist.bulk": "Μαζική επεξεργασία",
- "hist.modify": "Επεξεργασία",
- "hist.edit": "Αλλαγή",
+ "hist.modify": "Το στοιχείο άλλαξε",
+ "hist.edit": "Το μοντέλο άλλαξε",
  "quick.various": "<ποικίλα>",
  "quick.cat.opening": "Ανοίγματα",
  "quick.cat.ramp": "Ράμπες",
@@ -144,5 +144,10 @@
  "quick.tips.prev": "Πίσω",
  "quick.tips.next": "Επόμενη",
  "quick.tips.finish": "Τέλος",
- "quick.tips.never": "Να μην εμφανιστεί ξανά"
+ "quick.tips.never": "Να μην εμφανιστεί ξανά",
+ "hist.tool_add": "Προστέθηκε: {what}",
+ "hist.mass_step": "Όγκος: {what}",
+ "hist.slab_edit": "Η πλάκα άλλαξε",
+ "hist.roof_edit": "Η στέγη άλλαξε",
+ "hist.reach": "Η λειτουργία βοηθού άλλαξε"
 }

@@ -38,7 +38,7 @@
  "hist.opening_add": "Åpning lagt til",
  "hist.opening_edit": "Åpning endret",
  "hist.wall_edit": "Vegg endret",
- "hist.import": "Importer",
+ "hist.import": "Modell importert",
  "hist.curtain_add": "Fasadevegg lagt til",
  "hist.curtain_edit": "Fasadevegg endret",
  "hist.curtain_delete": "Fasadevegg slettet",
@@ -51,8 +51,8 @@
  "hist.level_edit": "Etasje endret",
  "hist.level_delete": "Etasje slettet",
  "hist.bulk": "Massredigering",
- "hist.modify": "Rediger",
- "hist.edit": "Endring",
+ "hist.modify": "Element endret",
+ "hist.edit": "Modell endret",
  "quick.various": "<varierer>",
  "quick.cat.opening": "Åpninger",
  "quick.cat.ramp": "Rampor",
@@ -144,5 +144,10 @@
  "quick.tips.prev": "Tilbake",
  "quick.tips.next": "Neste",
  "quick.tips.finish": "Ferdig",
- "quick.tips.never": "Vis ikke igjen"
+ "quick.tips.never": "Vis ikke igjen",
+ "hist.tool_add": "{what} lagt til",
+ "hist.mass_step": "Masse: {what}",
+ "hist.slab_edit": "Gulv endret",
+ "hist.roof_edit": "Tak endret",
+ "hist.reach": "Assistentmodus endret"
 }

@@ -38,7 +38,7 @@
  "hist.opening_add": "Açıklık eklendi",
  "hist.opening_edit": "Açıklık değiştirildi",
  "hist.wall_edit": "Duvar değiştirildi",
- "hist.import": "İçe aktarma",
+ "hist.import": "Model içe aktarıldı",
  "hist.curtain_add": "Perde duvar eklendi",
  "hist.curtain_edit": "Perde duvar değiştirildi",
  "hist.curtain_delete": "Perde duvar silindi",
@@ -51,8 +51,8 @@
  "hist.level_edit": "Kat değiştirildi",
  "hist.level_delete": "Kat silindi",
  "hist.bulk": "Toplu düzenleme",
- "hist.modify": "Düzenleme",
- "hist.edit": "Değişiklik",
+ "hist.modify": "Öğe değiştirildi",
+ "hist.edit": "Model değiştirildi",
  "quick.various": "<değişken>",
  "quick.cat.opening": "Açıklıklar",
  "quick.cat.ramp": "Rampalar",
@@ -144,5 +144,10 @@
  "quick.tips.prev": "Geri",
  "quick.tips.next": "İleri",
  "quick.tips.finish": "Tamam",
- "quick.tips.never": "Bir daha gösterme"
+ "quick.tips.never": "Bir daha gösterme",
+ "hist.tool_add": "Eklendi: {what}",
+ "hist.mass_step": "Kütle: {what}",
+ "hist.slab_edit": "Döşeme değiştirildi",
+ "hist.roof_edit": "Çatı değiştirildi",
+ "hist.reach": "Asistan modu değiştirildi"
 }

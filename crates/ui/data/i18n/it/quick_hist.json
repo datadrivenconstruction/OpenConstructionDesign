@@ -38,7 +38,7 @@
  "hist.opening_add": "Apertura aggiunta",
  "hist.opening_edit": "Apertura modificata",
  "hist.wall_edit": "Muro modificato",
- "hist.import": "Importazione",
+ "hist.import": "Modello importato",
  "hist.curtain_add": "Facciata continua aggiunta",
  "hist.curtain_edit": "Facciata continua modificata",
  "hist.curtain_delete": "Facciata continua eliminata",
@@ -51,8 +51,8 @@
  "hist.level_edit": "Livello modificato",
  "hist.level_delete": "Livello eliminato",
  "hist.bulk": "Modifica in blocco",
- "hist.modify": "Modifica",
- "hist.edit": "Modifica",
+ "hist.modify": "Elemento modificato",
+ "hist.edit": "Modello modificato",
  "quick.various": "<vari>",
  "quick.cat.opening": "Aperture",
  "quick.cat.ramp": "Rampe",
@@ -144,5 +144,10 @@
  "quick.tips.prev": "Indietro",
  "quick.tips.next": "Avanti",
  "quick.tips.finish": "Fatto",
- "quick.tips.never": "Non mostrare più"
+ "quick.tips.never": "Non mostrare più",
+ "hist.tool_add": "Aggiunto: {what}",
+ "hist.mass_step": "Massa: {what}",
+ "hist.slab_edit": "Solaio modificato",
+ "hist.roof_edit": "Tetto modificato",
+ "hist.reach": "Modalità assistente modificata"
 }

@@ -38,7 +38,7 @@
  "hist.opening_add": "Нээлт нэмэгдлээ",
  "hist.opening_edit": "Нээлт өөрчлөгдлөө",
  "hist.wall_edit": "Хана өөрчлөгдлөө",
- "hist.import": "Импорт",
+ "hist.import": "Загвар импортлогдсон",
  "hist.curtain_add": "Шилэн хана нэмэгдлээ",
  "hist.curtain_edit": "Шилэн хана өөрчлөгдлөө",
  "hist.curtain_delete": "Шилэн хана устгагдлаа",
@@ -51,8 +51,8 @@
  "hist.level_edit": "Түвшин өөрчлөгдлөө",
  "hist.level_delete": "Түвшин устгагдлаа",
  "hist.bulk": "Олон элементийн засвар",
- "hist.modify": "Засвар",
- "hist.edit": "Өөрчлөлт",
+ "hist.modify": "Элемент өөрчлөгдсөн",
+ "hist.edit": "Загвар өөрчлөгдсөн",
  "quick.various": "<янз бүрийн>",
  "quick.cat.opening": "Нээлтүүд",
  "quick.cat.ramp": "Налуу зам",
@@ -144,5 +144,10 @@
  "quick.tips.prev": "Буцах",
  "quick.tips.next": "Дараах",
  "quick.tips.finish": "Дууссан",
- "quick.tips.never": "Дахин бүү харуул"
+ "quick.tips.never": "Дахин бүү харуул",
+ "hist.tool_add": "Нэмэгдсэн: {what}",
+ "hist.mass_step": "Масс: {what}",
+ "hist.slab_edit": "Шал өөрчлөгдсөн",
+ "hist.roof_edit": "Дээвэр өөрчлөгдсөн",
+ "hist.reach": "Туслахын горим өөрчлөгдсөн"
 }
