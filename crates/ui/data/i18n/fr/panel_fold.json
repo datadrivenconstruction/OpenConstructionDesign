@@ -1,0 +1,8 @@
+{
+ "panel_fold.collapse": "Réduire {name}",
+ "panel_fold.expand": "Développer {name}",
+ "panel_fold.name.table": "Tableau de données",
+ "cmd.ui.panel.fold.ai_chat": "Réduire/développer Assistant IA",
+ "cmd.ui.panel.fold.table": "Réduire/développer Tableau de données",
+ "cmd.ui.panel.fold.help": "Réduire/développer Commandes et raccourcis"
+}

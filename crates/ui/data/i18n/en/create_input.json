@@ -10,5 +10,6 @@
  "create_input.ws.err.preset": "That name belongs to a built-in layout",
  "create_input.ws.err.full": "24 saved layouts at most: remove one first",
  "create_input.seldim.locked": "Distance {v} locked",
- "create_input.seldim.positive": "The distance must be above zero"
+ "create_input.seldim.positive": "The distance must be above zero",
+ "create_input.seldim.not_negative": "The distance must be zero or more"
 }

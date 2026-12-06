@@ -1,0 +1,8 @@
+{
+ "panel_fold.collapse": "{name} жыйыштыруу",
+ "panel_fold.expand": "{name} жайып көрсөтүү",
+ "panel_fold.name.table": "Маалымат таблицасы",
+ "cmd.ui.panel.fold.ai_chat": "AI жардамчысы жыйыштыруу/жайып көрсөтүү",
+ "cmd.ui.panel.fold.table": "Маалымат таблицасы жыйыштыруу/жайып көрсөтүү",
+ "cmd.ui.panel.fold.help": "Буйруктар жана клавишалар жыйыштыруу/жайып көрсөтүү"
+}

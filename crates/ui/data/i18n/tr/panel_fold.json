@@ -1,0 +1,8 @@
+{
+ "panel_fold.collapse": "{name} daralt",
+ "panel_fold.expand": "{name} genişlet",
+ "panel_fold.name.table": "Veri tablosu",
+ "cmd.ui.panel.fold.ai_chat": "Yapay zeka asistanı daralt/genişlet",
+ "cmd.ui.panel.fold.table": "Veri tablosu daralt/genişlet",
+ "cmd.ui.panel.fold.help": "Komutlar ve tuşlar daralt/genişlet"
+}

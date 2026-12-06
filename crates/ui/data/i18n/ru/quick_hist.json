@@ -38,7 +38,7 @@
  "hist.opening_add": "Добавлен проём",
  "hist.opening_edit": "Изменён проём",
  "hist.wall_edit": "Изменена стена",
- "hist.import": "Импорт",
+ "hist.import": "Модель импортирована",
  "hist.curtain_add": "Добавлен витраж",
  "hist.curtain_edit": "Изменён витраж",
  "hist.curtain_delete": "Удалён витраж",
@@ -51,8 +51,8 @@
  "hist.level_edit": "Изменён уровень",
  "hist.level_delete": "Удалён уровень",
  "hist.bulk": "Пакетная правка",
- "hist.modify": "Правка",
- "hist.edit": "Изменение",
+ "hist.modify": "Элемент изменён",
+ "hist.edit": "Модель изменена",
  "quick.various": "<разные>",
  "quick.cat.opening": "Проёмы",
  "quick.cat.ramp": "Пандусы",
@@ -145,5 +145,10 @@
  "quick.tips.prev": "Назад",
  "quick.tips.next": "Дальше",
  "quick.tips.finish": "Готово",
- "quick.tips.never": "Больше не показывать"
+ "quick.tips.never": "Больше не показывать",
+ "hist.tool_add": "Добавлено: {what}",
+ "hist.mass_step": "Масса: {what}",
+ "hist.slab_edit": "Плита изменена",
+ "hist.roof_edit": "Крыша изменена",
+ "hist.reach": "Режим помощника изменён"
 }

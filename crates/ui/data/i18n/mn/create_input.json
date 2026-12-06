@@ -10,5 +10,6 @@
  "create_input.ws.err.preset": "Энэ нэр суурилуулсан байрлалд хамаарна",
  "create_input.ws.err.full": "Хамгийн ихдээ 24 хадгалсан байрлал: эхлээд нэгийг устга",
  "create_input.seldim.locked": "Зай {v} түгжсэн",
- "create_input.seldim.positive": "Зай тэгээс их байх ёстой"
+ "create_input.seldim.positive": "Зай тэгээс их байх ёстой",
+ "create_input.seldim.not_negative": "Зай тэг буюу түүнээс их байх ёстой"
 }

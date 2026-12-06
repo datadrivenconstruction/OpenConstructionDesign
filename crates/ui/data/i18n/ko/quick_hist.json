@@ -38,7 +38,7 @@
  "hist.opening_add": "개구부 추가됨",
  "hist.opening_edit": "개구부 변경됨",
  "hist.wall_edit": "벽 변경됨",
- "hist.import": "가져오기",
+ "hist.import": "모델 가져옴",
  "hist.curtain_add": "커튼월 추가됨",
  "hist.curtain_edit": "커튼월 변경됨",
  "hist.curtain_delete": "커튼월 삭제됨",
@@ -51,8 +51,8 @@
  "hist.level_edit": "레벨 변경됨",
  "hist.level_delete": "레벨 삭제됨",
  "hist.bulk": "일괄 편집",
- "hist.modify": "편집",
- "hist.edit": "변경",
+ "hist.modify": "요소 변경됨",
+ "hist.edit": "모델 변경됨",
  "quick.various": "<여러 값>",
  "quick.cat.opening": "개구부",
  "quick.cat.ramp": "경사로",
@@ -144,5 +144,10 @@
  "quick.tips.prev": "이전",
  "quick.tips.next": "다음",
  "quick.tips.finish": "완료",
- "quick.tips.never": "다시 표시 안 함"
+ "quick.tips.never": "다시 표시 안 함",
+ "hist.tool_add": "{what} 추가됨",
+ "hist.mass_step": "매스: {what}",
+ "hist.slab_edit": "바닥 변경됨",
+ "hist.roof_edit": "지붕 변경됨",
+ "hist.reach": "어시스턴트 모드 변경됨"
 }

@@ -279,7 +279,7 @@ mod tests {
             pass_on(&self.ctx, &mut self.th, popup_id(), (1280.0, 800.0), ev, &mut |c| {
                 tasks_ui::frame(a, c, false);
                 tasks_ui::window(a, c);
-                a.panel_status(c, true);
+                a.panel_status(c, true, false);
             })
         }
 

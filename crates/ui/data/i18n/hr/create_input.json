@@ -10,5 +10,6 @@
  "create_input.ws.err.preset": "Taj naziv pripada ugrađenom rasporedu",
  "create_input.ws.err.full": "Najviše 24 spremljena rasporeda: prvo ukloni jedan",
  "create_input.seldim.locked": "Udaljenost {v} zaključana",
- "create_input.seldim.positive": "Udaljenost mora biti veća od nule"
+ "create_input.seldim.positive": "Udaljenost mora biti veća od nule",
+ "create_input.seldim.not_negative": "Udaljenost mora biti nula ili veća"
 }

@@ -38,7 +38,7 @@
  "hist.opening_add": "بازش شامل ہوئی",
  "hist.opening_edit": "بازش تبدیل ہوئی",
  "hist.wall_edit": "دیوار تبدیل ہوئی",
- "hist.import": "درآمد",
+ "hist.import": "ماڈل درآمد کیا گیا",
  "hist.curtain_add": "پردہ دیوار شامل ہوئی",
  "hist.curtain_edit": "پردہ دیوار تبدیل ہوئی",
  "hist.curtain_delete": "پردہ دیوار حذف ہوئی",
@@ -51,8 +51,8 @@
  "hist.level_edit": "لیول تبدیل ہوا",
  "hist.level_delete": "لیول حذف ہوا",
  "hist.bulk": "بڑے پیمانے پر ترمیم",
- "hist.modify": "ترمیم",
- "hist.edit": "تبدیلی",
+ "hist.modify": "عنصر تبدیل کیا گیا",
+ "hist.edit": "ماڈل تبدیل کیا گیا",
  "quick.various": "<مختلف>",
  "quick.cat.opening": "بازشیں",
  "quick.cat.ramp": "ریمپس",
@@ -144,5 +144,10 @@
  "quick.tips.prev": "پیچھے",
  "quick.tips.next": "آگے",
  "quick.tips.finish": "مکمل",
- "quick.tips.never": "دوبارہ نہ دکھائیں"
+ "quick.tips.never": "دوبارہ نہ دکھائیں",
+ "hist.tool_add": "{what} شامل کیا گیا",
+ "hist.mass_step": "ماس: {what}",
+ "hist.slab_edit": "فرش تبدیل کیا گیا",
+ "hist.roof_edit": "چھت تبدیل کی گئی",
+ "hist.reach": "معاون کا موڈ تبدیل کیا گیا"
 }

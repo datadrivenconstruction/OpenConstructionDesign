@@ -1,0 +1,22 @@
+{
+ "cmd.data.export_dwg": "Eksportér DWG…",
+ "cmd.data.export_dwg.desc": "Gemmer projektets tegningsark som én DWG-fil (version 2000), ét layout pr. ark.",
+ "fmenu.export.dwg": "DWG-tegningsark (.dwg)",
+ "dwg.title": "Eksportér til DWG",
+ "dwg.stage.compose": "Opbygger arkene",
+ "dwg.stage.write": "Skriver DWG-filen",
+ "dwg.progress": "Ark {n} af {of}: {sheet}",
+ "dwg.done": "DWG gemt: {path} (ark: {n})",
+ "dwg.done_notes": "DWG gemt: {path} (ark: {n}, bemærkninger: {w}). Første bemærkning: {first}",
+ "dwg.beside": "Filen var i brug, så den nye har et andet navn.",
+ "dwg.failed": "DWG-eksporten mislykkedes: {error}",
+ "dwg.cancelled": "DWG-eksporten blev annulleret, ingen fil blev skrevet",
+ "dwg.sheet_gone": "Ark {number} er ikke længere i projektet",
+ "sheets.print.dwg": "Eksportér ark til DWG…",
+ "sheets.print.dwg.tip": "Gem de valgte ark som én DWG-fil, ét layout pr. ark",
+ "sheets.print.dwg.none": "Vælg mindst ét ark at eksportere",
+ "api.cmd.export_dwg": "Tilbyd arkene til at gemme som DWG",
+ "ai.tool.export_dwg": "Forbereder en DWG-eksport",
+ "ai.export_dwg.offer": "AI-assistenten foreslår at eksportere ark til DWG: {n}",
+ "ai.export_dwg.save": "Eksportér til DWG"
+}

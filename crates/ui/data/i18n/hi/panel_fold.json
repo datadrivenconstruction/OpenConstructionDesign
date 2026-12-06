@@ -1,0 +1,8 @@
+{
+ "panel_fold.collapse": "{name} को संक्षिप्त करें",
+ "panel_fold.expand": "{name} को विस्तृत करें",
+ "panel_fold.name.table": "डेटा तालिका",
+ "cmd.ui.panel.fold.ai_chat": "AI सहायक संक्षिप्त/विस्तृत करें",
+ "cmd.ui.panel.fold.table": "डेटा तालिका संक्षिप्त/विस्तृत करें",
+ "cmd.ui.panel.fold.help": "कमांड और कुंजियाँ संक्षिप्त/विस्तृत करें"
+}

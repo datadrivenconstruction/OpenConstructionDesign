@@ -1,0 +1,22 @@
+{
+ "cmd.data.export_dwg": "Export DWG…",
+ "cmd.data.export_dwg.desc": "Saves the project's drawing sheets as one DWG file (version 2000), one layout per sheet.",
+ "fmenu.export.dwg": "DWG drawing sheets (.dwg)",
+ "dwg.title": "Export to DWG",
+ "dwg.stage.compose": "Composing sheets",
+ "dwg.stage.write": "Writing the DWG file",
+ "dwg.progress": "Sheet {n} of {of}: {sheet}",
+ "dwg.done": "DWG saved: {path} (sheets: {n})",
+ "dwg.done_notes": "DWG saved: {path} (sheets: {n}, notes: {w}). First note: {first}",
+ "dwg.beside": "That file was in use, so the new one has another name.",
+ "dwg.failed": "DWG export failed: {error}",
+ "dwg.cancelled": "DWG export cancelled, no file was written",
+ "dwg.sheet_gone": "Sheet {number} is no longer in the project",
+ "sheets.print.dwg": "Export sheets to DWG…",
+ "sheets.print.dwg.tip": "Save the chosen sheets as one DWG file, a layout per sheet",
+ "sheets.print.dwg.none": "Choose at least one sheet to export",
+ "api.cmd.export_dwg": "Offer the sheets for saving as DWG",
+ "ai.tool.export_dwg": "Preparing a DWG export",
+ "ai.export_dwg.offer": "The AI assistant offers to export sheets to DWG: {n}",
+ "ai.export_dwg.save": "Export to DWG"
+}

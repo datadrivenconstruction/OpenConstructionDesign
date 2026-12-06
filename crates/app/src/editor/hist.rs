@@ -34,18 +34,57 @@ fn key(c: &Cmd) -> String {
         Cmd::Ext(r) => return format!("tool.{}", r.label),
         Cmd::Underlay(..) => "hist.underlay",
         Cmd::SectionBox(..) => "hist.section_box",
+        Cmd::Reach(..) => "hist.reach",
+        Cmd::Panel(..) => "hist.curtain_edit",
+        Cmd::SlabSlope(..) => "hist.slab_edit",
+        Cmd::Compass(..) => "hist.view_add",
         // other kinds (panels, slope, elevations, commands of other modules) share a generic label
         _ => "hist.edit",
     };
     k.to_string()
 }
 
-/// Translated name of a step, lower-cased for use inside a sentence.
-pub(super) fn step_name(c: &Cmd) -> String {
-    crate::tr(&key(c), &[]).to_lowercase()
+/// Creation tools: their record label names the element the step added.
+const ADDED: &[&str] = &[
+    "column", "scolumn", "beam", "roof", "ceiling", "stair", "railing", "shaft", "grid", "refplane",
+    "component", "duct", "pipe", "tray", "ramp", "room", "room_sep", "zone", "footing",
+    "strip_footing", "raft", "brace", "truss", "beam_system", "gridshell",
+];
+
+/// Name of the step behind a history key (`key`): category and action in the UI language, as
+/// written in the catalog (no case change: nouns keep theirs). Never a bare id or a bare noun.
+pub fn title_of_key(k: &str) -> String {
+    let Some(label) = k.strip_prefix("tool.") else {
+        return crate::tr(k, &[]);
+    };
+    let phrase = |key: &str| crate::tr(key, &[]);
+    if let Some(m) = label.strip_prefix("undo.mass.") {
+        let what = crate::tr(&format!("undo.mass.{m}"), &[]);
+        return crate::tr("hist.mass_step", &[("what", &what)]);
+    }
+    if label.starts_with("undo.") {
+        return phrase(label);
+    }
+    if ADDED.contains(&label) {
+        let what = crate::tr(&format!("tool.{label}"), &[]);
+        return crate::tr("hist.tool_add", &[("what", &what)]);
+    }
+    phrase(match label {
+        "slab" | "slab sketch" | "slab shape" => "hist.slab_edit",
+        "roof sketch" | "roof extrusion" | "roof_edge_delete" => "hist.roof_edit",
+        "wall attach top" | "wall detach top" => "hist.wall_edit",
+        "xlsx" => "hist.bulk",
+        "topo_import" => "hist.import",
+        _ => "hist.edit",
+    })
 }
 
-/// Text of the toast after undo/redo: the action named, e.g. "Undone: walls added".
+/// Name of a step, e.g. "Walls added" (the toast puts it after "Undone:").
+pub(super) fn step_name(c: &Cmd) -> String {
+    title_of_key(&key(c))
+}
+
+/// Text of the toast after undo/redo: the action named, e.g. "Undone: Walls added".
 pub(super) fn done_text(redo: bool, name: &str) -> String {
     let k = if redo { "undo.redone" } else { "undo.undone" };
     crate::tr(k, &[("what", name)])
@@ -307,7 +346,7 @@ mod tests {
         let mut ed = Editor::new_in_memory().unwrap();
         rect(&mut ed, 0.0);
         ed.undo();
-        let name = crate::tr("hist.walls_add", &[]).to_lowercase();
+        let name = crate::tr("hist.walls_add", &[]);
         assert!(ed.status.as_deref().unwrap().contains(&name), "{:?}", ed.status);
         assert_eq!(ed.status_cmd, Some("edit.redo"));
         ed.redo();
@@ -315,11 +354,126 @@ mod tests {
         assert_eq!(ed.status_cmd, Some("edit.undo"));
     }
 
+    fn ext_step(ed: &mut Editor, label: &'static str, z: f64) {
+        let name = format!("T{z}");
+        let r = crate::tools::Rec::new(label, move |m| m.add_level(&name, z).map(|_| 1));
+        ed.apply_ext(r).unwrap();
+    }
+
+    /// P1: every toast names the category and the action, in the catalog's case, never an id or
+    /// a bare noun.
+    #[test]
+    fn step_titles_name_category_and_action_for_every_kind() {
+        let mut bad = vec![];
+        let raw = ["tool", "hist", "undo"].map(|p| format!("{p}."));
+        let labels: Vec<String> = super::ADDED
+            .iter()
+            .map(|l| l.to_string())
+            .chain(
+                ["slab", "slab sketch", "roof sketch", "wall attach top", "xlsx", "topo_import", "sketch",
+                 "undo.mass.move", "undo.anno.modify", "undo.sheet.items", "something_new_and_unknown"]
+                    .map(String::from),
+            )
+            .collect();
+        for l in &labels {
+            let k = format!("tool.{l}");
+            let t = super::title_of_key(&k);
+            let noun = crate::tr(&k, &[]);
+            let first = t.chars().next();
+            if t.is_empty() || raw.iter().any(|p| t.contains(p)) || t.contains('#') {
+                bad.push(format!("{l}: raw key or id in {t:?}"));
+            }
+            if super::ADDED.contains(&l.as_str()) && t == noun {
+                bad.push(format!("{l}: bare noun {t:?}"));
+            }
+            if ddc_ui::i18n::current() == ddc_ui::i18n::Lang::En && first.is_some_and(|c| c.is_lowercase()) {
+                bad.push(format!("{l}: lower case {t:?}"));
+            }
+        }
+        for k in ["hist.edit", "hist.modify", "hist.import", "hist.reach", "hist.underlay", "hist.walls_add"] {
+            let t = super::title_of_key(k);
+            if t == k || t.contains('#') {
+                bad.push(format!("{k}: {t:?}"));
+            }
+        }
+        assert!(bad.is_empty(), "{bad:#?}");
+    }
+
+    #[test]
+    fn a_tool_step_toast_says_what_was_added_and_redo_toasts_too() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        ext_step(&mut ed, "column", 9.0);
+        ed.undo();
+        let want = crate::tr(
+            "undo.undone",
+            &[("what", &crate::tr("hist.tool_add", &[("what", &crate::tr("tool.column", &[]))]))],
+        );
+        assert_eq!(ed.status.as_deref(), Some(want.as_str()));
+        if ddc_ui::i18n::current() == ddc_ui::i18n::Lang::En {
+            assert_eq!(want, "Undone: Column added");
+        }
+        let seq = ed.status_seq;
+        ed.redo();
+        let want = want.replace(&crate::tr("undo.undone", &[("what", "")]), &crate::tr("undo.redone", &[("what", "")]));
+        assert_eq!(ed.status.as_deref(), Some(want.as_str()), "Ctrl+Y says what came back");
+        assert_eq!(ed.status_cmd, Some("edit.undo"));
+        assert_ne!(ed.status_seq, seq, "a fresh status: the shell makes a toast of it");
+        // a step with no name of its own still says whose
+        ext_step(&mut ed, "something_new_and_unknown", 12.0);
+        ed.undo();
+        let s = ed.status.clone().unwrap();
+        assert!(s.contains(&crate::tr("hist.edit", &[])), "{s}");
+    }
+
+    /// P1: Ctrl+Z while Move waits for its target takes back the base point, not the last wall.
+    #[test]
+    fn ctrl_z_in_a_running_tool_takes_back_the_tool_step_first() {
+        use crate::interact::sessions::modify;
+        let mut ed = Editor::new_in_memory().unwrap();
+        rect(&mut ed, 0.0);
+        let steps = ed.undo_len();
+        let walls = ed.walls.len();
+        ed.selection = vec![crate::editor::Sel::Wall(ed.walls[0].id)];
+        assert!(modify::start(&mut ed, crate::modify_tools::Op::Move));
+        modify::with(&mut ed, |t, ed| t.click(ed, v2(0.0, 0.0))).unwrap();
+        assert_eq!(modify::tool(&ed).unwrap().pts.len(), 1, "base point set");
+        ed.undo();
+        assert!(modify::running(&ed), "the tool keeps running");
+        assert!(modify::tool(&ed).unwrap().pts.is_empty(), "the base point is back");
+        assert_eq!((ed.undo_len(), ed.walls.len()), (steps, walls), "the earlier operation stays");
+    }
+
+    /// P4: a refused edit makes no step, so Ctrl+Z cannot take back something else for it.
+    #[test]
+    fn a_refused_edit_leaves_no_step_and_no_undo_offer() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        ext_step(&mut ed, "column", 9.0);
+        let (steps, head) = (ed.undo_len(), ed.model.change_head());
+        let bad = crate::editor::OpFn(std::sync::Arc::new(|m: &mut ddc_model::Model| {
+            m.update_column(-1, &ddc_model::ColumnSpec {
+                level: 1,
+                top_level: None,
+                member_type: 1,
+                structural: false,
+                at: (0.0, 0.0),
+                base_offset: 0.0,
+                top_offset: f64::NAN,
+                rotation: 0.0,
+                top_at: None,
+            })
+        }));
+        assert!(ed.run_op(bad).is_err());
+        assert_eq!((ed.undo_len(), ed.model.change_head()), (steps, head));
+        let none = crate::tools::Rec::new("column", |_| Ok(0));
+        ed.apply_ext(none).unwrap();
+        assert_eq!(ed.undo_len(), steps, "an edit that wrote nothing is not a step");
+    }
+
     #[test]
     fn next_label_names_last_step() {
         let mut ed = Editor::new_in_memory().unwrap();
         rect(&mut ed, 0.0);
-        let name = crate::tr("hist.walls_add", &[]).to_lowercase();
+        let name = crate::tr("hist.walls_add", &[]);
         assert_eq!(ed.next_label(true), Some(name.clone()));
         assert_eq!(ed.next_label(false), None);
         ed.undo();

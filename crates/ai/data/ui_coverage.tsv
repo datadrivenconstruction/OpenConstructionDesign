@@ -401,6 +401,9 @@ ui.layout.settings	dialog	-	opens settings window
 ui.pane.next	nav	-	focus next pane
 ui.pane.prev	nav	-	focus previous pane
 ui.panel.browser	dialog	-	toggle browser panel
+ui.panel.fold.ai_chat	session	-	collapse or expand the assistant panel
+ui.panel.fold.help	session	-	collapse or expand the help panel
+ui.panel.fold.table	session	-	collapse or expand the schedule table
 ui.panel.props	dialog	-	toggle properties panel
 ui.panels.reset	session	-	reset panel layout
 ui.scale_down	session	-	UI scale down
@@ -488,6 +491,7 @@ xlsx.undo_apply	session	-	undo last XLSX apply
 keys.undo_import	session	-	undo key import
 data.export_step	file	-	exports STEP file
 data.export_3mf	file	-	exports 3MF file
+data.export_dwg	api	export_dwg	exports sheets as one DWG file
 ai.mode_chat	session	-	AI panel in chat mode
 ai.mode_build	session	-	AI panel in build mode
 ai.mode_review	session	-	AI panel in review mode

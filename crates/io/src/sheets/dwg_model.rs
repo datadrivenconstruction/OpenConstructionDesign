@@ -1,0 +1,117 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! The model's sheets as one DWG file: the one path of `ddc open --export dwg`, File > Export,
+//! the sheets window and the assistant's `export_dwg`. A sheet is composed with English labels
+//! and metric captions whatever the interface language is, so every door writes the same bytes
+//! for the same model. The work is stepwise (one sheet per call) so a window can show phase and
+//! count and stop between two sheets.
+
+use std::sync::OnceLock;
+
+use ddc_model::{Model, SheetDef};
+
+use super::{print_composed, Ctx, LengthUnits, SheetDrawing, SheetRefs, Table};
+use crate::dwg::DwgWriteReport;
+
+/// Why a model cannot be exported as sheets.
+pub const NO_SHEET: &str = "the model has no sheet to write as DWG";
+
+/// The finished file and what the export has to say about it.
+pub struct DwgFile {
+    pub bytes: Vec<u8>,
+    pub report: DwgWriteReport,
+    pub sheets: usize,
+    /// Compose warnings (prefixed with the sheet number), then the writer's log.
+    pub notes: Vec<String>,
+}
+
+/// English labels the editor's catalog gives a sheet (no UI crate in the batch tool).
+fn english(key: &str) -> String {
+    static CAT: OnceLock<Vec<serde_json::Value>> = OnceLock::new();
+    let cat = CAT.get_or_init(|| {
+        [
+            include_str!("../../../ui/data/i18n/en/sheets_issue.json"),
+            include_str!("../../../ui/data/i18n/en/dset.json"),
+        ]
+        .iter()
+        .filter_map(|t| serde_json::from_str(t).ok())
+        .collect()
+    });
+    cat.iter()
+        .find_map(|c| c.get(key).and_then(|v| v.as_str()))
+        .unwrap_or(key)
+        .to_string()
+}
+
+/// Sheets composed one by one, then written as one file.
+pub struct DwgBuild {
+    sheets: Vec<(i64, SheetDef)>,
+    refs: SheetRefs,
+    done: Vec<(SheetDef, SheetDrawing)>,
+    notes: Vec<String>,
+}
+
+impl DwgBuild {
+    /// `sheets` in the order they are written; at least one.
+    pub fn new(m: &Model, sheets: Vec<(i64, SheetDef)>) -> Result<DwgBuild, String> {
+        if sheets.is_empty() {
+            return Err(NO_SHEET.into());
+        }
+        let refs = SheetRefs::load(m).map_err(|e| e.to_string())?;
+        Ok(DwgBuild { sheets, refs, done: vec![], notes: vec![] })
+    }
+
+    pub fn total(&self) -> usize {
+        self.sheets.len()
+    }
+
+    /// Sheets composed so far.
+    pub fn composed(&self) -> usize {
+        self.done.len()
+    }
+
+    /// `<number> <name>` of the sheet the next step composes.
+    pub fn next_label(&self) -> Option<String> {
+        self.sheets.get(self.done.len()).map(|(_, d)| format!("{} {}", d.number, d.name).trim().to_string())
+    }
+
+    /// Composes the next sheet; true when none is left.
+    pub fn step(&mut self, m: &Model) -> Result<bool, String> {
+        let i = self.done.len();
+        let Some((id, def)) = self.sheets.get(i) else {
+            return Ok(true);
+        };
+        let none = |_: &str| -> Option<Table> { None };
+        let ctx = Ctx {
+            units: LengthUnits::Metric,
+            schedules: &none,
+            index: Some((i + 1, self.sheets.len())),
+            paper: None,
+            text: &english,
+            refs: Some(&self.refs),
+        };
+        let c = print_composed(m, *id, &ctx).map_err(|e| format!("{}: {e}", def.number))?;
+        self.notes.extend(c.warnings.iter().map(|w| format!("{}: {w}", def.number)));
+        self.done.push((def.clone(), c.drawing));
+        Ok(self.done.len() == self.sheets.len())
+    }
+
+    /// Writes the composed sheets; all of them must be composed.
+    pub fn finish(self) -> Result<DwgFile, String> {
+        if self.done.len() != self.sheets.len() {
+            return Err("the sheets are not all composed".into());
+        }
+        let list: Vec<_> = self.done.iter().map(|(d, s)| (d.number.as_str(), d.name.as_str(), s)).collect();
+        let (bytes, report, log) = super::to_dwg(&list)?;
+        let mut notes = self.notes;
+        notes.extend(log);
+        Ok(DwgFile { bytes, report, sheets: self.done.len(), notes })
+    }
+}
+
+/// The sheets of `m` named by `sheets` as one DWG, start to end.
+pub fn model_to_dwg(m: &Model, sheets: Vec<(i64, SheetDef)>) -> Result<DwgFile, String> {
+    let mut b = DwgBuild::new(m, sheets)?;
+    while !b.step(m)? {}
+    b.finish()
+}

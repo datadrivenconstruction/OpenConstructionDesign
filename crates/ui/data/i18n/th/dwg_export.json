@@ -1,0 +1,22 @@
+{
+ "cmd.data.export_dwg": "ส่งออก DWG…",
+ "cmd.data.export_dwg.desc": "บันทึกแผ่นแบบของโครงการเป็นไฟล์ DWG เดียว (เวอร์ชัน 2000) โดยแต่ละแผ่นมีหนึ่งเลย์เอาต์",
+ "fmenu.export.dwg": "แผ่นแบบ DWG (.dwg)",
+ "dwg.title": "ส่งออกเป็น DWG",
+ "dwg.stage.compose": "กำลังจัดทำแผ่นแบบ",
+ "dwg.stage.write": "กำลังเขียนไฟล์ DWG",
+ "dwg.progress": "แผ่นที่ {n} จาก {of}: {sheet}",
+ "dwg.done": "บันทึก DWG แล้ว: {path} (แผ่นแบบ: {n})",
+ "dwg.done_notes": "บันทึก DWG แล้ว: {path} (แผ่นแบบ: {n}, หมายเหตุ: {w}) หมายเหตุแรก: {first}",
+ "dwg.beside": "ไฟล์นั้นกำลังถูกใช้งาน ไฟล์ใหม่จึงใช้ชื่ออื่น",
+ "dwg.failed": "ส่งออก DWG ไม่สำเร็จ: {error}",
+ "dwg.cancelled": "ยกเลิกการส่งออก DWG แล้ว ไม่มีการเขียนไฟล์",
+ "dwg.sheet_gone": "แผ่น {number} ไม่อยู่ในโครงการแล้ว",
+ "sheets.print.dwg": "ส่งออกแผ่นแบบเป็น DWG…",
+ "sheets.print.dwg.tip": "บันทึกแผ่นแบบที่เลือกเป็นไฟล์ DWG เดียว โดยแต่ละแผ่นมีหนึ่งเลย์เอาต์",
+ "sheets.print.dwg.none": "เลือกแผ่นแบบอย่างน้อยหนึ่งแผ่นเพื่อส่งออก",
+ "api.cmd.export_dwg": "เสนอให้บันทึกแผ่นแบบเป็น DWG",
+ "ai.tool.export_dwg": "กำลังเตรียมการส่งออก DWG",
+ "ai.export_dwg.offer": "ผู้ช่วย AI เสนอให้ส่งออกแผ่นแบบเป็น DWG: {n}",
+ "ai.export_dwg.save": "ส่งออกเป็น DWG"
+}

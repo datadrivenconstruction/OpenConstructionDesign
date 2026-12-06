@@ -10,5 +10,6 @@
  "create_input.ws.err.preset": "Esse nome pertence a uma disposição incorporada",
  "create_input.ws.err.full": "No máximo 24 disposições guardadas: remova primeiro uma",
  "create_input.seldim.locked": "Distância {v} bloqueada",
- "create_input.seldim.positive": "A distância tem de ser superior a zero"
+ "create_input.seldim.positive": "A distância tem de ser superior a zero",
+ "create_input.seldim.not_negative": "A distância deve ser zero ou mais"
 }

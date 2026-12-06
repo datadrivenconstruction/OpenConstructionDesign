@@ -38,7 +38,7 @@
  "hist.opening_add": "Aukko lisätty",
  "hist.opening_edit": "Aukkoa muutettu",
  "hist.wall_edit": "Seinää muutettu",
- "hist.import": "Tuonti",
+ "hist.import": "Malli tuotu",
  "hist.curtain_add": "Verhoseinä lisätty",
  "hist.curtain_edit": "Verhoseinää muutettu",
  "hist.curtain_delete": "Verhoseinä poistettu",
@@ -51,8 +51,8 @@
  "hist.level_edit": "Tasoa muutettu",
  "hist.level_delete": "Taso poistettu",
  "hist.bulk": "Joukkomuokkaus",
- "hist.modify": "Muokkaus",
- "hist.edit": "Muutos",
+ "hist.modify": "Elementti muutettu",
+ "hist.edit": "Malli muutettu",
  "quick.various": "<vaihtelee>",
  "quick.cat.opening": "Aukot",
  "quick.cat.ramp": "Luiskat",
@@ -144,5 +144,10 @@
  "quick.tips.prev": "Takaisin",
  "quick.tips.next": "Seuraava",
  "quick.tips.finish": "Valmis",
- "quick.tips.never": "Älä näytä uudelleen"
+ "quick.tips.never": "Älä näytä uudelleen",
+ "hist.tool_add": "Lisätty: {what}",
+ "hist.mass_step": "Massa: {what}",
+ "hist.slab_edit": "Lattia muutettu",
+ "hist.roof_edit": "Katto muutettu",
+ "hist.reach": "Avustajan tila muutettu"
 }

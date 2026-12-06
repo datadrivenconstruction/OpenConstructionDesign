@@ -1,0 +1,8 @@
+{
+ "panel_fold.collapse": "Restrânge {name}",
+ "panel_fold.expand": "Extinde {name}",
+ "panel_fold.name.table": "Tabel de date",
+ "cmd.ui.panel.fold.ai_chat": "Restrânge/extinde Asistent AI",
+ "cmd.ui.panel.fold.table": "Restrânge/extinde Tabel de date",
+ "cmd.ui.panel.fold.help": "Restrânge/extinde Comenzi și taste"
+}

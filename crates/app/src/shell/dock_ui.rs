@@ -500,8 +500,9 @@ impl EditorApp {
         }
     }
 
-    /// `sched-demo save|show|changed|sheet` for pictures: the walls tab stored as a view and
-    /// opened; then two walls selected, the sort changed, or the view placed on a new sheet.
+    /// `sched-demo save|show|changed|sheet|browser` for pictures: the walls tab stored as a view
+    /// and opened; then two walls selected, the sort changed, the view placed on a new sheet, or
+    /// a rooms view saved too and the table closed so the browser lists both.
     pub(crate) fn sched_demo(&mut self, what: &str) -> Result<(), String> {
         use crate::schedule::{views, Cat};
         if views::list(&self.ed).is_empty() {
@@ -529,7 +530,13 @@ impl EditorApp {
                 crate::sheet_view::place(&mut self.ed, id, &crate::sheet_view::Payload::Schedule(k), (40.0, 250.0), 0.0)?;
                 crate::sheet_view::open(id);
             }
-            _ => return Err("sched-demo save|show|changed|sheet".into()),
+            "browser" => {
+                // a second view, then the table closes: the browser lists both
+                self.table.cat = Cat::Rooms;
+                self.save_table_view();
+                self.close_table();
+            }
+            _ => return Err("sched-demo save|show|changed|sheet|browser".into()),
         }
         Ok(())
     }

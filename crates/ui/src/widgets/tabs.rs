@@ -183,6 +183,49 @@ pub fn tab_bar(ui: &mut Ui, th: &Theme, tabs: &[&str], sel: &mut usize) -> Optio
     tab_bar_gated(ui, th, tabs, &[], sel)
 }
 
+/// As `tab_bar`, but a strip too narrow for the whole names scrolls sideways instead of
+/// cutting them; the selected tab is brought into view when it changes.
+pub fn tab_scroll(ui: &mut Ui, th: &Theme, tabs: &[&str], sel: &mut usize) -> Option<usize> {
+    let font = th.font(Role::Tab);
+    let ink = th.sem().text_primary;
+    let pad = 2.0 * space::MD;
+    let natural: Vec<f32> = tabs
+        .iter()
+        .map(|t| {
+            let shown = crate::rtl::display(t).into_owned();
+            ui.painter().layout_no_wrap(shown, font.clone(), ink).size().x + pad
+        })
+        .collect();
+    let need: f32 = natural.iter().sum::<f32>().ceil();
+    if need <= ui.available_width() {
+        return tab_bar(ui, th, tabs, sel);
+    }
+    let id = ui.id().with("ddc.tab_scroll");
+    egui::ScrollArea::horizontal()
+        .id_salt(id)
+        .auto_shrink([false, true])
+        .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded)
+        .show(ui, |ui| {
+            let out = ui
+                .allocate_ui(Vec2::new(need, control::TAB_H), |ui| {
+                    ui.set_width(need);
+                    tab_bar(ui, th, tabs, sel)
+                })
+                .inner;
+            let want = out.unwrap_or(*sel);
+            let last = ui.data(|d| d.get_temp::<usize>(id));
+            if last != Some(want) {
+                ui.data_mut(|d| d.insert_temp(id, want));
+                let x0 = ui.min_rect().left() + natural[..want.min(natural.len())].iter().sum::<f32>();
+                let w = natural.get(want).copied().unwrap_or(0.0);
+                let r = Rect::from_min_size(egui::pos2(x0, ui.min_rect().top()), Vec2::new(w, control::TAB_H));
+                ui.scroll_to_rect(r, None);
+            }
+            out
+        })
+        .inner
+}
+
 /// Next tab from `i` by `step` (+1/-1) that `blocked` leaves open.
 pub fn next_open(blocked: &[Option<&str>], len: usize, i: usize, step: isize) -> Option<usize> {
     let mut j = i as isize + step;

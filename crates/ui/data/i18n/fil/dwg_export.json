@@ -1,0 +1,22 @@
+{
+ "cmd.data.export_dwg": "I-export ang DWG…",
+ "cmd.data.export_dwg.desc": "Sine-save ang mga drawing sheet ng proyekto bilang isang DWG file (bersyon 2000), isang layout kada sheet.",
+ "fmenu.export.dwg": "Mga drawing sheet na DWG (.dwg)",
+ "dwg.title": "I-export sa DWG",
+ "dwg.stage.compose": "Binubuo ang mga sheet",
+ "dwg.stage.write": "Isinusulat ang DWG file",
+ "dwg.progress": "Sheet {n} ng {of}: {sheet}",
+ "dwg.done": "Na-save ang DWG: {path} (mga sheet: {n})",
+ "dwg.done_notes": "Na-save ang DWG: {path} (mga sheet: {n}, mga tala: {w}). Unang tala: {first}",
+ "dwg.beside": "Ginagamit pa ang file na iyon, kaya ibang pangalan ang bago.",
+ "dwg.failed": "Nabigo ang pag-export ng DWG: {error}",
+ "dwg.cancelled": "Kinansela ang pag-export ng DWG, walang naisulat na file",
+ "dwg.sheet_gone": "Wala na sa proyekto ang sheet {number}",
+ "sheets.print.dwg": "I-export ang mga sheet sa DWG…",
+ "sheets.print.dwg.tip": "I-save ang mga napiling sheet bilang isang DWG file, isang layout kada sheet",
+ "sheets.print.dwg.none": "Pumili ng kahit isang sheet na ie-export",
+ "api.cmd.export_dwg": "Mag-alok ng mga sheet na isi-save bilang DWG",
+ "ai.tool.export_dwg": "Inihahanda ang pag-export ng DWG",
+ "ai.export_dwg.offer": "Iminumungkahi ng AI assistant na i-export ang mga sheet sa DWG: {n}",
+ "ai.export_dwg.save": "I-export sa DWG"
+}

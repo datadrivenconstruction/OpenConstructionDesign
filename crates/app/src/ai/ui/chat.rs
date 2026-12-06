@@ -221,6 +221,9 @@ pub(super) fn header(
                 if widgets::icon_button(ui, icons, th, "close", false, &close_tip).clicked() {
                     acts.push(Action::ClosePanel);
                 }
+                if st.side_docked() && crate::shell::panel_fold::chevron(ui, th, cat, "", "ai_chat", None) {
+                    acts.push(Action::Fold);
+                }
                 if st.card.in_side {
                     card::unpin_button(ui, cx, icons, acts);
                 }
@@ -1449,6 +1452,22 @@ fn log(
                         .clicked()
                     {
                         acts.push(Action::Export(i));
+                    }
+                });
+            }
+            Entry::DwgExport { n, path, saved, .. } => {
+                kit::card(ui, th, |ui| {
+                    ui.label(
+                        RichText::new(cat.tf("ai.export_dwg.offer", &[("n", &n.to_string())]))
+                            .font(th.font(Role::Label))
+                            .color(th.c("text.primary")),
+                    );
+                    if let Some(p) = path {
+                        kit::caption(ui, th, &cat.tf("ai.export.path", &[("path", p)]));
+                    }
+                    let label = cat.t(if *saved { "ai.export.saved" } else { "ai.export_dwg.save" });
+                    if Button::secondary(&label).small().enabled(!*saved).show(ui, th).clicked() {
+                        acts.push(Action::ExportDwg(i));
                     }
                 });
             }

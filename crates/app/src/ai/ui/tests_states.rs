@@ -122,6 +122,7 @@ fn plan(ed: &Editor, n: usize, stale: bool, blocked: bool) -> Arc<PlanView> {
             el: None,
             text_key: "ai.issue.integrity",
             args: vec![],
+            names: vec![],
         }]
     } else {
         vec![]

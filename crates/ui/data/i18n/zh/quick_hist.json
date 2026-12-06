@@ -38,7 +38,7 @@
  "hist.opening_add": "已添加开口",
  "hist.opening_edit": "已更改开口",
  "hist.wall_edit": "已更改墙",
- "hist.import": "导入",
+ "hist.import": "模型已导入",
  "hist.curtain_add": "已添加幕墙",
  "hist.curtain_edit": "已更改幕墙",
  "hist.curtain_delete": "已删除幕墙",
@@ -51,8 +51,8 @@
  "hist.level_edit": "已更改标高",
  "hist.level_delete": "已删除标高",
  "hist.bulk": "批量编辑",
- "hist.modify": "编辑",
- "hist.edit": "更改",
+ "hist.modify": "构件已更改",
+ "hist.edit": "模型已更改",
  "quick.various": "<不同>",
  "quick.cat.opening": "开口",
  "quick.cat.ramp": "坡道",
@@ -144,5 +144,10 @@
  "quick.tips.prev": "上一条",
  "quick.tips.next": "下一条",
  "quick.tips.finish": "完成",
- "quick.tips.never": "不再显示"
+ "quick.tips.never": "不再显示",
+ "hist.tool_add": "已添加{what}",
+ "hist.mass_step": "体量: {what}",
+ "hist.slab_edit": "楼板已更改",
+ "hist.roof_edit": "屋顶已更改",
+ "hist.reach": "助手模式已更改"
 }

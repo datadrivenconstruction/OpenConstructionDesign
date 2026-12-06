@@ -22,11 +22,15 @@ mod dset_country;
 mod dset_country_tests;
 mod dset_rooms;
 mod dset_tags;
+mod dwg_model;
 #[doc(hidden)]
 pub mod dset_fixture;
 #[cfg(test)]
 mod dset_tests;
 mod output;
+mod pens;
+#[cfg(test)]
+mod pens_tests;
 mod set;
 mod table;
 #[cfg(test)]
@@ -43,10 +47,18 @@ pub use dset::{
     DsetOptions, Foot, Part, Planned, Region, SCHEDULES,
 };
 pub use dset_country::North;
+pub use dwg_model::{model_to_dwg, DwgBuild, DwgFile};
 pub use dset_check::{check_set, DsetReport};
 pub use output::{
     hatch_rule, project_cells, stamp_cells, stamp_from_project, today_local, view_reference, StampCell, LEGENDS,
     LEGEND_LINES, LEGEND_MATERIALS, LEGEND_WALL_TYPES, SHEET_LIST,
+};
+pub use pens::{
+    check_pens_name, delete_pen_set, free_name, from_json as pen_set_from_json, from_template as pen_set_from_template,
+    import_pen_set, pen_set, pen_sets, put_pen_set, save_pen_set, select_pen_set, sheet_pens,
+    to_json as pen_set_json, to_template as pen_set_template, validate as validate_pen_set, PenIssue, PenRow, PenSet,
+    NAME_MAX as PEN_NAME_MAX, PEN_KIND, ROWS_MAX as PEN_ROWS_MAX, SCALE_LIMITS as PEN_SCALE_LIMITS, TEXT_COLS as PEN_TEXT_COLS,
+    TEXT_MM as PEN_TEXT_MM, TEMPLATE_MAX_BYTES as PEN_TEMPLATE_MAX_BYTES, WEIGHT_COLS as PEN_WEIGHT_COLS, WEIGHT_MM as PEN_WEIGHT_MM,
 };
 pub use set::{
     compose_sheet, export_sheets_pdf, extent, file_name, print_composed, print_sheet, to_pdf,
@@ -191,6 +203,15 @@ pub struct Weights {
 
 /// Standard profile; the scale row is selected by denominator `1:denom`.
 pub fn weights(standard: &str, denom: f64) -> Result<Weights, SheetError> {
+    pen_weights(None, standard, denom)
+}
+
+/// Every sheet weight is looked up here: the row for `1:denom` of the sheet's own pen set when
+/// it has one, else of its standard profile.
+pub fn pen_weights(pens: Option<&PenSet>, standard: &str, denom: f64) -> Result<Weights, SheetError> {
+    if let Some(w) = pens.and_then(|p| p.weights(denom)) {
+        return Ok(w.clone());
+    }
     let d = data();
     let Some(st) = d["standards"].get(standard) else {
         return err(format!("unknown standard '{standard}'"));
@@ -199,16 +220,7 @@ pub fn weights(standard: &str, denom: f64) -> Result<Weights, SheetError> {
     let Some(r) = rows.iter().find(|r| denom <= num(r, "max")) else {
         return err("no scale row");
     };
-    Ok(Weights {
-        cut: num(r, "cut"),
-        outline: num(r, "outline"),
-        thin: num(r, "thin"),
-        hatch: num(r, "hatch"),
-        dim: num(r, "dim"),
-        tag: num(r, "tag"),
-        dim_text: num(r, "dim_text"),
-        grid_text: num(r, "grid_text"),
-    })
+    Ok(Weights::of_row(r))
 }
 
 /// Project dimension caption units: metric — mm, imperial — feet-inches (1/8").
@@ -295,6 +307,8 @@ pub struct SheetSpec<'a> {
     pub paper: String,
     pub landscape: bool,
     pub standard: String,
+    /// The sheet's own pen set; None: the standard profile's weights.
+    pub pens: Option<&'a PenSet>,
     /// Title block fields (keys are the profile cells' `field`). `scale` defaults to the first view's.
     pub fields: BTreeMap<String, String>,
     pub viewports: Vec<Viewport<'a>>,
@@ -740,7 +754,7 @@ pub fn compose_styled(
         if !(vp.scale.is_finite() && vp.scale > 0.0) {
             return err("scale must be positive");
         }
-        let wt = weights(&spec.standard, vp.scale)?;
+        let wt = pen_weights(spec.pens, &spec.standard, vp.scale)?;
         let rect = vp.rect.unwrap_or([ix, iy + sh, iw, ih - sh]);
         let bb = vp.view.bbox;
         let model_c = [(bb[0] + bb[2]) / 2.0, (bb[1] + bb[3]) / 2.0];
@@ -1192,9 +1206,9 @@ impl SheetDrawing {
         pdf::export_pdf(&[self.to_pdf_sheet()])
     }
 
-    /// DXF: the whole sheet in paper space (mm), views also in model space 1:1, m
-    /// (inverse view transform; annotations in model metres). Test support only.
-    #[cfg(any(test, feature = "dxf-write"))]
+    /// CAD document of the sheet: the whole sheet in paper space (mm), views also in model
+    /// space 1:1, m (inverse view transform; annotations in model metres). The DWG export
+    /// writes it; the DXF text of it is for tests only.
     pub fn to_dxf(&self) -> dxf::DxfDocument {
         let lw = |w: f64| {
             const OK: [i32; 24] = [
@@ -1333,4 +1347,67 @@ impl SheetDrawing {
             other_sections: vec![],
         }
     }
+}
+
+/// Characters a DWG layout name must not hold.
+const LAYOUT_FORBIDDEN: &[char] = &['<', '>', '/', '\\', '"', ':', ';', '?', '*', '|', ',', '=', '`'];
+
+/// Layout name of a sheet: `<number> <name>`, the characters CAD refuses replaced, at most
+/// 255 characters, unique among `taken` (case-insensitive) by a ` (2)`, ` (3)` ... suffix.
+pub fn layout_name(number: &str, name: &str, taken: &[String]) -> String {
+    let raw = format!("{} {}", number.trim(), name.trim());
+    let mut base: String = raw
+        .trim()
+        .chars()
+        .map(|c| if LAYOUT_FORBIDDEN.contains(&c) || c.is_control() { '_' } else { c })
+        .take(240)
+        .collect();
+    if base.trim().is_empty() || base.eq_ignore_ascii_case("model") {
+        base = format!("Sheet {base}").trim().to_string();
+    }
+    let free = |n: &str| !taken.iter().any(|t| t.to_lowercase() == n.to_lowercase());
+    if free(&base) {
+        return base;
+    }
+    (2..)
+        .map(|i| format!("{base} ({i})"))
+        .find(|n| free(n))
+        .unwrap_or(base)
+}
+
+/// Sheets as one DWG file (AC1015), each sheet a layout of its own in the given order, the
+/// first one active. One sheet also keeps its views in model space as its DXF does; with
+/// several, model space stays empty (their views would lie on top of each other) and the
+/// log says so. Returns the file, the writer's report and the export log lines.
+pub fn to_dwg(
+    sheets: &[(&str, &str, &SheetDrawing)],
+) -> Result<(Vec<u8>, crate::dwg::DwgWriteReport, Vec<String>), String> {
+    let Some(((n0, m0, first), rest)) = sheets.split_first() else {
+        return Err("no sheet to export".into());
+    };
+    let mut doc = first.to_dxf();
+    let mut names = vec![layout_name(n0, m0, &[])];
+    let mut blocks = vec!["*Paper_Space".to_string()];
+    for (i, (number, name, s)) in rest.iter().enumerate() {
+        let mut d = s.to_dxf();
+        let Some(mut paper) = d.blocks.drain(..).find(|b| b.name.eq_ignore_ascii_case("*Paper_Space")) else {
+            continue;
+        };
+        paper.name = format!("*Paper_Space{i}");
+        blocks.push(paper.name.clone());
+        names.push(layout_name(number, name, &names));
+        doc.blocks.push(paper);
+    }
+    let mut log = vec![];
+    if sheets.len() > 1 && !doc.entities.is_empty() {
+        doc.entities.clear();
+        log.push(format!(
+            "model space left empty: {} sheets, each in its own layout",
+            sheets.len()
+        ));
+    }
+    let pairs: Vec<(&str, &str)> = blocks.iter().map(|b| b.as_str()).zip(names.iter().map(|n| n.as_str())).collect();
+    let (bytes, rep) = crate::dwg::write_bytes_named(&doc, &pairs).map_err(|e| e.to_string())?;
+    log.extend(rep.log());
+    Ok((bytes, rep, log))
 }

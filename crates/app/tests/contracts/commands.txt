@@ -259,6 +259,9 @@ mass.slab_by_face | P R M | - | ? | ? | todo |
 mass.roof_by_face | P R M | - | ? | ? | todo |
 mass.floors | P R M | - | ? | ? | todo |
 ui.panel.browser | P A | - | ? | ? | todo |
+ui.panel.fold.ai_chat | P A | - | 0 | once | run |
+ui.panel.fold.help | P A | - | 0 | once | run |
+ui.panel.fold.table | P A | - | 0 | once | run |
 ui.panel.props | P A | - | ? | ? | todo |
 ui.panels.reset | P A | - | ? | ? | todo |
 ui.start | P A | - | ? | ? | todo |
@@ -463,6 +466,7 @@ data.export_ifc4x3 | P C | - | ? | ? | skip | opens a dialog needing input
 data.export_ifc2x3 | P C | - | ? | ? | skip | opens a dialog needing input
 data.export_step | P R | - | ? | ? | skip | opens a dialog needing input
 data.export_3mf | P R | - | ? | ? | skip | opens a dialog needing input
+data.export_dwg | P | - | ? | ? | skip | opens a dialog needing input
 props.verify_ai | P | - | ? | ? | todo |
 wall_types.library | P | - | ? | ? | todo |
 wall_types.swap | P | - | ? | ? | todo |

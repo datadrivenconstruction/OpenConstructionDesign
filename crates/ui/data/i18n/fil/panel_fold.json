@@ -1,0 +1,8 @@
+{
+ "panel_fold.collapse": "I-collapse ang {name}",
+ "panel_fold.expand": "I-expand ang {name}",
+ "panel_fold.name.table": "Talaan ng data",
+ "cmd.ui.panel.fold.ai_chat": "I-collapse/i-expand ang AI katulong",
+ "cmd.ui.panel.fold.table": "I-collapse/i-expand ang Talaan ng data",
+ "cmd.ui.panel.fold.help": "I-collapse/i-expand ang Mga command at key"
+}

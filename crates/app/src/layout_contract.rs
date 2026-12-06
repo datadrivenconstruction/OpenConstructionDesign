@@ -2707,6 +2707,23 @@ fn xlsx_rows(p: &Probe, n: usize) -> usize {
     ys.len()
 }
 
+/// What stands in the window above and around the table, top to bottom: the failure message of a
+/// short table names the lines that took its room.
+fn xlsx_stack(p: &Probe, n: usize) -> String {
+    let win = p.inner.expect("window");
+    let mut v: Vec<(i32, i32, String)> = vec![];
+    for (t, r) in &p.spans {
+        let is_id = t.parse::<usize>().is_ok_and(|x| (90..90 + n).contains(&x));
+        if !is_id && r.top() >= win.top() && r.bottom() <= win.bottom() && r.width() > 0.0 {
+            v.push((r.top().round() as i32, r.bottom().round() as i32, t.chars().take(24).collect()));
+        }
+    }
+    v.sort();
+    v.dedup_by(|a, b| a.0 == b.0 && a.2 == b.2);
+    let lines: Vec<String> = v.iter().map(|(t, b, s)| format!("{t}..{b} {s}")).collect();
+    format!("window {:.0}..{:.0}: {}", win.top(), win.bottom(), lines.join(" | "))
+}
+
 fn checkboxes(p: &Probe) -> usize {
     p.controls.iter().filter(|c| c.role == accesskit::Role::CheckBox).count()
 }
@@ -2731,7 +2748,7 @@ fn xlsx_workspace(lang: Lang) {
         let p = xlsx_case(lang, screen, case, name);
         assert_contract(&format!("xlsx_workspace {name} {lang:?}"), &p, false);
         let rows = xlsx_rows(&p, case.changes);
-        assert!(rows >= 12, "{lang:?} {name}: only {rows} table rows are visible");
+        assert!(rows >= 12, "{lang:?} {name}: only {rows} table rows are visible; {}", xlsx_stack(&p, case.changes));
         assert!(p.text.iter().any(|t| t.contains(word)), "{lang:?} {name}: no disclosure");
         let cancel = p
             .controls
@@ -2949,7 +2966,7 @@ fn xlsx_long_diff_keeps_table_rows() {
         let p = xlsx_case(lang, (1280.0, 720.0), &case, "long_diff");
         assert_contract(&format!("xlsx_long_diff {lang:?}"), &p, false);
         let rows = xlsx_rows(&p, case.changes);
-        assert!(rows >= 12, "{lang:?}: only {rows} table rows with a 400-row diff");
+        assert!(rows >= 12, "{lang:?}: only {rows} table rows with a 400-row diff; {}", xlsx_stack(&p, case.changes));
     }
 }
 
@@ -6980,6 +6997,24 @@ fn drawing_set(lang: Lang) {
 }
 
 en_ru!(drawing_set, drawing_set_en, drawing_set_ru);
+
+/// Pen set editor of the drawing set dialog: name, base, the weight table, the footer; nothing
+/// clipped, every control labelled, in the probe's language.
+fn pen_sets(lang: Lang) {
+    let mut app = app_neutral(lang);
+    let ru = lang == Lang::Ru;
+    let d = crate::sheet_view::DsetDialog::with_pen_editor(&app.ed.model, ru);
+    crate::sheet_view::with(|s| s.dset = Some(d));
+    let p = probe("pen_sets", |ctx| crate::sheet_view::windows(ctx, &mut app));
+    crate::sheet_view::with(|s| s.dset = None);
+    let tag = format!("pen_sets {lang:?}");
+    assert_contract(&tag, &p, false);
+    assert_language(&tag, &p, lang);
+    let name = Catalog::new(lang).t("pens.name");
+    assert!(p.controls.iter().any(|c| c.label == name), "{tag}: name field labelled {:?}", p.controls);
+}
+
+en_ru!(pen_sets, pen_sets_en, pen_sets_ru);
 
 /// The delivery review on a one-room model: brief, drawing set, files, folder, one primary;
 /// with a brief the primary hands it to the assistant. Nothing clipped, in the probe's language.

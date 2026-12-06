@@ -19,6 +19,7 @@ use super::step::{list, r, real, reals, text, Step};
 mod adv;
 pub(super) mod comp_types;
 mod elem_types;
+mod library_types;
 mod ext_walls;
 mod extra;
 mod freeform;
@@ -1297,6 +1298,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         storey_spaces.push((storey, spaces));
     }
     ramps::zones(&mut c, model, &room_spaces)?;
+    library_types::write(&mut c, model, &layer_sets)?;
     // void hosts may sit on other levels: relate after all levels
     solids::relate_voids(&mut c, &solid_voids);
     let level_ids: Vec<i64> = levels.iter().map(|l| l.0).collect();

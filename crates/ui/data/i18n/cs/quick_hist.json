@@ -38,7 +38,7 @@
  "hist.opening_add": "Otvor přidán",
  "hist.opening_edit": "Otvor změněn",
  "hist.wall_edit": "Stěna změněna",
- "hist.import": "Import",
+ "hist.import": "Model importován",
  "hist.curtain_add": "Fasádní stěna přidána",
  "hist.curtain_edit": "Fasádní stěna změněna",
  "hist.curtain_delete": "Fasádní stěna smazána",
@@ -51,8 +51,8 @@
  "hist.level_edit": "Podlaží změněno",
  "hist.level_delete": "Podlaží smazáno",
  "hist.bulk": "Hromadná úprava",
- "hist.modify": "Úprava",
- "hist.edit": "Změna",
+ "hist.modify": "Prvek změněn",
+ "hist.edit": "Model změněn",
  "quick.various": "<různé>",
  "quick.cat.opening": "Otvory",
  "quick.cat.ramp": "Rampy",
@@ -144,5 +144,10 @@
  "quick.tips.prev": "Zpět",
  "quick.tips.next": "Další",
  "quick.tips.finish": "Hotovo",
- "quick.tips.never": "Znovu nezobrazovat"
+ "quick.tips.never": "Znovu nezobrazovat",
+ "hist.tool_add": "Přidáno: {what}",
+ "hist.mass_step": "Hmota: {what}",
+ "hist.slab_edit": "Podlaha změněna",
+ "hist.roof_edit": "Střecha změněna",
+ "hist.reach": "Režim asistenta změněn"
 }

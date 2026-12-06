@@ -38,7 +38,7 @@
  "hist.opening_add": "Opening added",
  "hist.opening_edit": "Opening changed",
  "hist.wall_edit": "Wall changed",
- "hist.import": "Import",
+ "hist.import": "Model imported",
  "hist.curtain_add": "Curtain wall added",
  "hist.curtain_edit": "Curtain wall changed",
  "hist.curtain_delete": "Curtain wall deleted",
@@ -51,8 +51,8 @@
  "hist.level_edit": "Level changed",
  "hist.level_delete": "Level deleted",
  "hist.bulk": "Bulk edit",
- "hist.modify": "Edit",
- "hist.edit": "Change",
+ "hist.modify": "Element changed",
+ "hist.edit": "Model changed",
  "quick.various": "<varies>",
  "quick.cat.opening": "Openings",
  "quick.cat.ramp": "Ramps",
@@ -145,5 +145,10 @@
  "quick.tips.prev": "Back",
  "quick.tips.next": "Next",
  "quick.tips.finish": "Done",
- "quick.tips.never": "Do not show again"
+ "quick.tips.never": "Do not show again",
+ "hist.tool_add": "{what} added",
+ "hist.mass_step": "Mass: {what}",
+ "hist.slab_edit": "Floor changed",
+ "hist.roof_edit": "Roof changed",
+ "hist.reach": "AI assistant mode changed"
 }

@@ -1,0 +1,22 @@
+{
+ "cmd.data.export_dwg": "Exportera DWG…",
+ "cmd.data.export_dwg.desc": "Sparar projektets ritningsblad som en DWG-fil (version 2000), en layout per blad.",
+ "fmenu.export.dwg": "DWG-ritningsblad (.dwg)",
+ "dwg.title": "Exportera till DWG",
+ "dwg.stage.compose": "Bygger bladen",
+ "dwg.stage.write": "Skriver DWG-filen",
+ "dwg.progress": "Blad {n} av {of}: {sheet}",
+ "dwg.done": "DWG sparad: {path} (blad: {n})",
+ "dwg.done_notes": "DWG sparad: {path} (blad: {n}, anmärkningar: {w}). Första anmärkningen: {first}",
+ "dwg.beside": "Filen var i bruk, så den nya har ett annat namn.",
+ "dwg.failed": "DWG-exporten misslyckades: {error}",
+ "dwg.cancelled": "DWG-exporten avbröts, ingen fil skrevs",
+ "dwg.sheet_gone": "Blad {number} finns inte längre i projektet",
+ "sheets.print.dwg": "Exportera blad till DWG…",
+ "sheets.print.dwg.tip": "Spara de valda bladen som en DWG-fil, en layout per blad",
+ "sheets.print.dwg.none": "Välj minst ett blad att exportera",
+ "api.cmd.export_dwg": "Erbjud bladen för sparande som DWG",
+ "ai.tool.export_dwg": "Förbereder en DWG-export",
+ "ai.export_dwg.offer": "AI-assistenten föreslår att exportera blad till DWG: {n}",
+ "ai.export_dwg.save": "Exportera till DWG"
+}

@@ -737,7 +737,8 @@ fn material_written_once() {
     let text = fs::read_to_string(&path).unwrap();
     check_step(&text).unwrap();
     assert_eq!(text.matches("=IFCMATERIAL('Concrete'").count(), 1);
-    assert_eq!(text.matches("=IFCRELASSOCIATESMATERIAL(").count(), 2);
+    // the two stairs, and the wall type of `base()` that no wall uses (its layer set)
+    assert_eq!(text.matches("=IFCRELASSOCIATESMATERIAL(").count(), 3);
     let _ = fs::remove_dir_all(&dir);
 }
 

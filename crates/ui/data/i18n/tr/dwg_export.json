@@ -1,0 +1,22 @@
+{
+ "cmd.data.export_dwg": "DWG dışa aktar…",
+ "cmd.data.export_dwg.desc": "Projenin çizim paftalarını tek bir DWG dosyası olarak kaydeder (sürüm 2000), her paftaya bir yerleşim.",
+ "fmenu.export.dwg": "DWG çizim paftaları (.dwg)",
+ "dwg.title": "DWG olarak dışa aktar",
+ "dwg.stage.compose": "Paftalar hazırlanıyor",
+ "dwg.stage.write": "DWG dosyası yazılıyor",
+ "dwg.progress": "Pafta {n} / {of}: {sheet}",
+ "dwg.done": "DWG kaydedildi: {path} (pafta: {n})",
+ "dwg.done_notes": "DWG kaydedildi: {path} (pafta: {n}, not: {w}). İlk not: {first}",
+ "dwg.beside": "Bu dosya kullanımdaydı, bu yüzden yenisi başka bir ad aldı.",
+ "dwg.failed": "DWG dışa aktarımı başarısız: {error}",
+ "dwg.cancelled": "DWG dışa aktarımı iptal edildi, dosya yazılmadı",
+ "dwg.sheet_gone": "{number} paftası artık projede yok",
+ "sheets.print.dwg": "Paftaları DWG olarak dışa aktar…",
+ "sheets.print.dwg.tip": "Seçili paftaları tek bir DWG dosyası olarak kaydet, her paftaya bir yerleşim",
+ "sheets.print.dwg.none": "Dışa aktarmak için en az bir pafta seçin",
+ "api.cmd.export_dwg": "Paftaları DWG olarak kaydetmeyi öner",
+ "ai.tool.export_dwg": "DWG dışa aktarımı hazırlanıyor",
+ "ai.export_dwg.offer": "Yapay zekâ asistanı paftaları DWG olarak dışa aktarmayı öneriyor: {n}",
+ "ai.export_dwg.save": "DWG olarak dışa aktar"
+}

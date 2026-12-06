@@ -1,0 +1,8 @@
+{
+ "panel_fold.collapse": "طيّ {name}",
+ "panel_fold.expand": "توسيع {name}",
+ "panel_fold.name.table": "جدول البيانات",
+ "cmd.ui.panel.fold.ai_chat": "طيّ/توسيع مساعد الذكاء",
+ "cmd.ui.panel.fold.table": "طيّ/توسيع جدول البيانات",
+ "cmd.ui.panel.fold.help": "طيّ/توسيع الأوامر والاختصارات"
+}

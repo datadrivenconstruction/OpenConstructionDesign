@@ -10,5 +10,6 @@
  "create_input.ws.err.preset": "Ez a név beépített elrendezéshez tartozik",
  "create_input.ws.err.full": "Legfeljebb 24 mentett elrendezés lehet: előbb törölje az egyiket",
  "create_input.seldim.locked": "{v} távolság zárolva",
- "create_input.seldim.positive": "A távolságnak nullánál nagyobbnak kell lennie"
+ "create_input.seldim.positive": "A távolságnak nullánál nagyobbnak kell lennie",
+ "create_input.seldim.not_negative": "A távolság legyen nulla vagy több"
 }

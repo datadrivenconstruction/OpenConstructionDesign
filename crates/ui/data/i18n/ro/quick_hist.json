@@ -38,7 +38,7 @@
  "hist.opening_add": "Deschidere adăugată",
  "hist.opening_edit": "Deschidere modificată",
  "hist.wall_edit": "Perete modificat",
- "hist.import": "Importă",
+ "hist.import": "Model importat",
  "hist.curtain_add": "Perete cortină adăugat",
  "hist.curtain_edit": "Perete cortină modificat",
  "hist.curtain_delete": "Perete cortină șters",
@@ -51,8 +51,8 @@
  "hist.level_edit": "Nivel modificat",
  "hist.level_delete": "Nivel șters",
  "hist.bulk": "Editare în bloc",
- "hist.modify": "Editare",
- "hist.edit": "Modificare",
+ "hist.modify": "Element modificat",
+ "hist.edit": "Model modificat",
  "quick.various": "<variază>",
  "quick.cat.opening": "Deschideri",
  "quick.cat.ramp": "Rampe",
@@ -144,5 +144,10 @@
  "quick.tips.prev": "Înapoi",
  "quick.tips.next": "Înainte",
  "quick.tips.finish": "Gata",
- "quick.tips.never": "Nu mai afișa"
+ "quick.tips.never": "Nu mai afișa",
+ "hist.tool_add": "Adăugat: {what}",
+ "hist.mass_step": "Masă: {what}",
+ "hist.slab_edit": "Planșeu modificat",
+ "hist.roof_edit": "Acoperiș modificat",
+ "hist.reach": "Modul asistentului modificat"
 }
