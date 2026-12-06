@@ -1112,8 +1112,9 @@ fn finish(ed: &mut Editor, a: &mut Active) {
         }
         return;
     }
-    if let Err(k) = can_finish(a) {
-        ed.status = Some(a.t(k));
+    let need = if a.kind.shape() == Shape::Loop { 3 } else { 2 };
+    if a.pts.len() < need {
+        ed.status = Some(a.t(if need == 3 { "tool.err.open_loop" } else { "tool.err.short" }));
         return;
     }
     let pts = a.pts.clone();
@@ -1141,46 +1142,22 @@ fn finish(ed: &mut Editor, a: &mut Active) {
     }
 }
 
-/// The tool draws an outline or a path that Finish / Cancel close (not MEP runs).
-pub fn sketches(a: &Active) -> bool {
-    matches!(a.kind.shape(), Shape::Path | Shape::Loop) && !a.kind.is_run()
+// without-side: the new functions are no-op stubs with the same signatures
+pub fn sketches(_a: &Active) -> bool {
+    false
 }
 
-/// Ok: Finish would write; Err: the key of the reason it would not.
-pub fn can_finish(a: &Active) -> Result<(), &'static str> {
-    if a.opts.walls {
-        return if a.picked.is_empty() { Err("tool.err.no_walls_picked") } else { Ok(()) };
-    }
-    let need = if a.kind.shape() == Shape::Loop { 3 } else { 2 };
-    match a.pts.len() {
-        n if n >= need => Ok(()),
-        _ if need == 3 => Err("tool.err.open_loop"),
-        _ => Err("tool.err.short"),
-    }
+pub fn can_finish(_a: &Active) -> Result<(), &'static str> {
+    Ok(())
 }
 
-/// Something is sketched that Cancel would drop.
-pub fn can_cancel(a: &Active) -> bool {
-    !a.pts.is_empty() || !a.picked.is_empty()
+pub fn can_cancel(_a: &Active) -> bool {
+    false
 }
 
-/// The Finish button: as Enter on the outline.
-pub fn finish_sketch(ed: &mut Editor, a: &mut Active) {
-    a.made = false;
-    finish(ed, a);
-}
+pub fn finish_sketch(_ed: &mut Editor, _a: &mut Active) {}
 
-/// The Cancel button: drops the whole outline (Esc steps back one point); the tool stays.
-pub fn cancel_sketch(ed: &mut Editor, a: &mut Active) {
-    ed.wall_draft_mut().input.clear();
-    a.pts.clear();
-    a.picked.clear();
-    a.slopes.clear();
-    a.region.clear();
-    a.edit = None;
-    a.made = false;
-    refresh(ed, a);
-}
+pub fn cancel_sketch(_ed: &mut Editor, _a: &mut Active) {}
 
 /// Write (one undo step); the message goes to the status bar. true — written.
 fn commit(ed: &mut Editor, a: &Active, r: Result<Rec, String>) -> bool {

@@ -98,11 +98,7 @@ pub fn ribbon_path(cat: &Catalog, c: &crate::Command) -> String {
 
 /// Row text: the name, then its gloss when two commands read alike («Decke · Unterdecke»).
 pub fn row_label(cat: &Catalog, c: &crate::Command) -> String {
-    let (k, name) = (format!("{}.gloss", c.label_key()), cat.t(&c.label_key()));
-    match cat.t(&k) {
-        g if g == k => name,
-        g => format!("{name} \u{b7} {g}"),
-    }
+    cat.t(&c.label_key())
 }
 
 /// One visible row: a command id or an index into `extras`.
