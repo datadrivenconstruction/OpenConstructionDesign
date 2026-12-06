@@ -245,6 +245,7 @@ fn key(s: &str) -> String {
 fn num(p: &[Pair], code: i32) -> Option<f64> {
     p.iter()
         .find(|x| x.code == code)
+        // num-lint: DXF group values are stored interchange text, always '.'-decimal, never typed by a user
         .and_then(|x| x.value.trim().parse::<f64>().ok())
         .filter(|v| v.is_finite())
 }
@@ -1815,6 +1816,7 @@ impl Cur<'_> {
         self.p[i]
             .value
             .trim()
+            // num-lint: DXF group values are stored interchange text, always '.'-decimal, never typed by a user
             .parse::<f64>()
             .ok()
             .filter(|v| v.is_finite())
