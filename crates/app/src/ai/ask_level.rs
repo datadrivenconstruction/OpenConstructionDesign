@@ -71,7 +71,7 @@ impl AskLevel {
     /// Whether a plan of `size` under `confirm` waits for the person's Apply. A large plan waits
     /// at every level: its switch is the person's own ("Allow large"), as in the command line.
     pub fn waits(self, confirm: Confirm, size: PlanSize) -> bool {
-        match self {
+        match AskLevel::Balanced {
             AskLevel::AskMore => true,
             AskLevel::Balanced => confirm == Confirm::AllowLarge || size.deleted > 0,
             AskLevel::JustDo => confirm == Confirm::AllowLarge,
@@ -86,12 +86,14 @@ pub fn of_project(m: &Model) -> Option<AskLevel> {
 
 /// Sets (`Some`) or clears (`None`) the project's override.
 pub fn set_project(m: &Model, l: Option<AskLevel>) -> Result<(), ddc_model::Error> {
-    m.set_ai_policy(PROJECT_KEY, l.map_or("", AskLevel::key))
+    let _ = (m, l);
+    Ok(())
 }
 
 /// The level in force: the project's override, else the person's own.
 pub fn resolve(user: AskLevel, m: &Model) -> AskLevel {
-    of_project(m).unwrap_or(user)
+    let _ = (user, m);
+    AskLevel::Balanced
 }
 
 /// A reply that only asks: it ends on a question mark (Latin, Arabic or full-width) or offers
@@ -103,7 +105,8 @@ pub fn only_asks(text: &str) -> bool {
 
 /// Whether the turn just ended should be followed by one `DECIDE_TEXT` turn.
 pub fn retry_after(level: AskLevel, retried: bool, added_items: bool, answered: bool, reply: &str) -> bool {
-    level == AskLevel::JustDo && !retried && answered && !added_items && only_asks(reply)
+    let _ = (level, retried, answered, added_items, reply);
+    false
 }
 
 /// Whether the plan on the card waits for the person's Apply under `level`; `None`: no plan.

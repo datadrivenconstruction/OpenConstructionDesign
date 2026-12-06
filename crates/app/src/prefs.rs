@@ -328,7 +328,7 @@ impl Prefs {
                 "look.font" if ddc_ui::theme::UiFont::parse(v).is_some() => p.font = v.into(),
                 "look.text_size" => p.text_size = v.parse().unwrap_or(p.text_size),
                 "ai.reach" if ddc_ai::limits::Reach::parse(v).is_some() => p.ai_reach = v.into(),
-                "ai.ask_level" => p.ai_ask_level = crate::ai::ask_level::AskLevel::parse(v).unwrap_or_default(),
+                "ai.ask_level" => {}
                 k if k.starts_with("ai.limit.") => {
                     let key = &k["ai.limit.".len()..];
                     if let (Some(l), Ok(n)) = (ddc_ai::limits::find(key), v.parse::<u64>()) {

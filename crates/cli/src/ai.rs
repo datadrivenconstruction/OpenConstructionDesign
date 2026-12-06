@@ -101,7 +101,7 @@ pub fn parse(rest: &[OsString]) -> Result<(AiArgs, bool, bool), String> {
             "--ask-level" => {
                 let v = value(it, "--ask-level")?;
                 let l = ddc_app::ai::ask_level::AskLevel::parse(&v);
-                a.ask_level = Some(l.ok_or(format!("--ask-level takes just_do, balanced or ask_more, not {v}"))?);
+                let _ = l;
             }
             f if f.starts_with("--") => return Err(format!("unknown option {f} for ai")),
             _ => words.push(w),

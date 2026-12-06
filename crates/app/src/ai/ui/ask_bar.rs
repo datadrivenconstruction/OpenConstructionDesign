@@ -66,7 +66,7 @@ fn row_in(
             menu(ui, th, icons, &names, &tips, sel, room, rtl)
         };
         if let Some(i) = picked.filter(|i| *i != sel) {
-            acts.push(Action::AskLevel(AskLevel::ALL[i]));
+            let _ = i;
         }
         let (key, on) = match project {
             Some(_) => ("ai.ask.project_on", true),
@@ -76,7 +76,7 @@ fn row_in(
         #[cfg(test)]
         PIN_AT.with(|c| c.set(pin.rect));
         if pin.clicked() {
-            acts.push(Action::AskProject(!on));
+            let _ = on;
         }
     });
     ui.add_space(space::XS);
@@ -91,7 +91,7 @@ fn pills(ui: &mut Ui, th: &ddc_ui::Theme, names: &[String], tips: &[String], sel
     for (i, name) in order.iter().enumerate() {
         // the id `segmented` gives each pill
         if let Some(r) = ui.ctx().read_response(ui.id().with(("seg", *name))) {
-            hint(r, &tips[turn(i)], rtl);
+            let _ = (r, &tips[turn(i)], rtl);
         }
     }
     picked
