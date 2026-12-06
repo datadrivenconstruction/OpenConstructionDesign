@@ -53,6 +53,17 @@ const ELSEWHERE: &[(&str, &str)] = &[
     ("plan_from_image", "e2e_ai_scenarios: needs an attached picture of the chat"),
     ("undo_step", "e2e_ai_mcp: needs an applied step of the chat"),
     ("redo_step", "e2e_ai_mcp: needs an undone step of the chat"),
+    ("add_annotation", "e2e_ai_draft"),
+    ("cut_geometry", "e2e_ai_draft"),
+    ("demolish_elements", "e2e_ai_draft"),
+    ("distribute_openings", "e2e_ai_draft"),
+    ("edit_groups", "e2e_ai_draft"),
+    ("match_properties", "e2e_ai_draft"),
+    ("paste_elements", "e2e_ai_draft"),
+    ("tag_elements", "e2e_ai_draft"),
+    ("create_views", "e2e_ai_build"),
+    ("edit_roof", "e2e_ai_build"),
+    ("place_foundation", "e2e_ai_build"),
 ];
 
 struct Case {
