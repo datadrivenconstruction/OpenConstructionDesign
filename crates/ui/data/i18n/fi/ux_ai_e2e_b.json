@@ -1,0 +1,9 @@
+{
+ "ai.currency.label": "Hintojen valuutta",
+ "ai.currency.tip": "Kolmikirjaiminen koodi (ISO 4217) valuutalle, jossa yllä olevat hinnat ovat. Tyhjä: USD, valuutta, jossa palveluntarjoajat ilmoittavat hintansa. Jokainen kustannus näytetään sen kanssa.",
+ "ai.currency.bad": "Käytä kolmikirjaimista valuuttakoodia, kuten USD tai EUR.",
+ "ai.dock.left": "Telakoi vasemmalle",
+ "ai.dock.right": "Telakoi oikealle",
+ "ai.dock.hint": "Kiinnitä avustaja näkymien viereen: se ei peitä mitään piirustuksesta.",
+ "ai.money": "{amount} {currency}"
+}

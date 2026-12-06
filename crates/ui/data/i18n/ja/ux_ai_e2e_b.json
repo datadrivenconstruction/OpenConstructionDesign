@@ -1,0 +1,9 @@
+{
+ "ai.currency.label": "価格の通貨",
+ "ai.currency.tip": "上の価格の通貨を表す3文字のコード (ISO 4217)。空欄: USD (プロバイダーが価格を示す通貨)。すべての費用にこの通貨が表示されます。",
+ "ai.currency.bad": "USD や EUR のような3文字の通貨コードを使ってください。",
+ "ai.dock.left": "左にドッキング",
+ "ai.dock.right": "右にドッキング",
+ "ai.dock.hint": "アシスタントをビューの横に固定します: 図面のどこも覆いません。",
+ "ai.money": "{currency} {amount}"
+}

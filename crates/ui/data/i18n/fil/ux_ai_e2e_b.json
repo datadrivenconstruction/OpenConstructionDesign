@@ -1,0 +1,9 @@
+{
+ "ai.currency.label": "Pera ng mga presyo",
+ "ai.currency.tip": "Tatlong-titik na code (ISO 4217) ng pera ng mga presyo sa itaas. Walang laman: USD, ang perang ginagamit ng mga provider sa presyo. Ipinapakita ito sa bawat gastos.",
+ "ai.currency.bad": "Gumamit ng tatlong-titik na code ng pera, gaya ng USD o EUR.",
+ "ai.dock.left": "I-dock sa kaliwa",
+ "ai.dock.right": "I-dock sa kanan",
+ "ai.dock.hint": "I-pin ang assistant sa tabi ng mga view: wala itong tinatakpang bahagi ng drawing.",
+ "ai.money": "{currency} {amount}"
+}

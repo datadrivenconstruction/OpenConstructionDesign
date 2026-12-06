@@ -1,0 +1,9 @@
+{
+ "ai.currency.label": "Valuta cijena",
+ "ai.currency.tip": "Troslovni kod (ISO 4217) valute cijena iznad. Prazno: USD, valuta cjenika pružatelja. Svaki trošak prikazuje se s njom.",
+ "ai.currency.bad": "Upotrijebite troslovni kod valute, npr. USD ili EUR.",
+ "ai.dock.left": "Usidri lijevo",
+ "ai.dock.right": "Usidri desno",
+ "ai.dock.hint": "Prikvačite asistenta uz prikaze: ne prekriva nijedan dio crteža.",
+ "ai.money": "{amount} {currency}"
+}
