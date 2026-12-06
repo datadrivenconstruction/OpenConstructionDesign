@@ -1806,6 +1806,15 @@ fn profile_def(c: &mut Ctx, rings: &[Vec<(f64, f64)>], o: (f64, f64)) -> u32 {
     }
 }
 
+/// Longest side of the ring's bounding box.
+fn ring_extent(r: &[(f64, f64)]) -> f64 {
+    let f = |g: fn(&(f64, f64)) -> f64| {
+        let (lo, hi) = r.iter().map(g).fold((f64::MAX, f64::MIN), |(l, h), v| (l.min(v), h.max(v)));
+        (hi - lo).max(0.0)
+    };
+    f(|p| p.0).max(f(|p| p.1))
+}
+
 fn ring_len(r: &[(f64, f64)]) -> f64 {
     (0..r.len())
         .map(|i| {
@@ -2110,6 +2119,7 @@ fn slabs(
         let gross = ring_area(&rings[0]);
         let ql = [
             ("Width", 0, total),
+            ("Length", 0, ring_extent(&rings[0])),
             ("Perimeter", 0, ring_len(&rings[0])),
             ("GrossArea", 1, gross),
             ("NetArea", 1, net_area),
