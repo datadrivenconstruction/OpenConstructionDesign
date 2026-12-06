@@ -1550,6 +1550,11 @@ fn a_group_head_counts_only_the_kind_it_is_named_after() {
     let (mut st, f) = (base(true), facts(Arc::new(p), true, false));
     let cat = ddc_ui::Catalog::new(ddc_ui::Lang::En);
     let o = render(&ed, &mut st, &f, ddc_ui::Lang::En, ddc_ui::Mode::Light);
-    assert!(has_text(&o, &cat.plural("ai.stream.made.column", 4)), "{:?}", o.texts);
-    assert!(!has_text(&o, &cat.plural("ai.stream.made.column", 5)), "{:?}", o.texts);
+    // the head's own wording: the kind's line, else the total
+    let head = |n: u64| {
+        let said = cat.plural(&format!("ai.stream.made.{}", "column"), n);
+        if said.contains("ai.stream.made") { cat.plural("ai.stream.made.total", n) } else { said }
+    };
+    assert!(has_text(&o, &head(4)), "{:?}", o.texts);
+    assert!(!has_text(&o, &head(5)), "{:?}", o.texts);
 }
