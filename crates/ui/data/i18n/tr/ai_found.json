@@ -38,5 +38,8 @@
  "ai_found.view.hidden": {
   "one": "# eleman gizlendi",
   "other": "# eleman gizlendi"
- }
+ },
+ "ai.tool.set_view_props": "Görünüm özelliklerini değiştirme",
+ "ai.tool.create_section": "Kesit oluşturma",
+ "ai.tool.set_3d_view": "3B görünümü ayarlama"
 }

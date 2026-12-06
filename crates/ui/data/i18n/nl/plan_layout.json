@@ -1,3 +1,5 @@
 {
- "plan.hud.fit": "Passend"
+ "plan.hud.fit": "Passend",
+ "plan.hud.scale_zoom": "Schaal 1:{scale} · Zoom {zoom}%",
+ "plan.hud.scale_tip": "Klik: eigenschappen van de weergave (schaal, bereik, detail)"
 }

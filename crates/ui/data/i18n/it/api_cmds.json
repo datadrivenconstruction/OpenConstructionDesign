@@ -80,5 +80,6 @@
  "api.cmd.route_mep": "Progetta una rete instradata da una sorgente a dei bersagli",
  "api.cmd.supply_fixtures": "Progetta acqua e scarichi per ogni apparecchio sanitario",
  "api.cmd.power_devices": "Progetta circuiti che alimentano dispositivi da un quadro",
- "api.cmd.panel_schedule": "Circuiti di un quadro di distribuzione"
+ "api.cmd.panel_schedule": "Circuiti di un quadro di distribuzione",
+ "api.cmd.set_3d_view": "Adatta lo zoom della vista 3D o attiva o disattiva il suo box di sezione"
 }

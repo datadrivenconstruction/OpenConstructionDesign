@@ -21,5 +21,7 @@
  "api.cmd.generate_block": "Planifier un îlot de bâtiments sur des parcelles avec des règles de site communes",
  "api.cmd.measure_save": "Enregistrer une mesure dans une vue",
  "api.cmd.edit_mass": "Ajouter une étape d’historique à un volume : extrusion, ébauche, coque, congé, chanfrein, décalage ou scission",
- "api.cmd.mass_to_family": "Créer une famille de composants à partir d’une chronologie de volume"
+ "api.cmd.mass_to_family": "Créer une famille de composants à partir d’une chronologie de volume",
+ "api.cmd.set_view_props": "Modifier l'échelle, le niveau de détail, la plage de vue, le plan de coupe lointain ou le gabarit d'une vue",
+ "api.cmd.create_section": "Créer une vue en coupe le long d'une ligne"
 }

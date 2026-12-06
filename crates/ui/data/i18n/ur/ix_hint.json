@@ -56,5 +56,8 @@
  "ix.snap.param": "پیرامیٹر",
  "ix.snap.free": "آزاد",
  "ix.help.title": "موجودہ کیز: {tool}",
- "ix.now": "ابھی"
+ "ix.now": "ابھی",
+ "ix.hint.sec_start": "سیکشن لائن کا آغاز",
+ "ix.hint.sec_end": "لائن کا اختتام: سیکشن شامل کرتا ہے",
+ "ix.hint.sec_flip": "ویو کا رخ پلٹیں"
 }

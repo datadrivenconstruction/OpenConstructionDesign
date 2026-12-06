@@ -102,6 +102,10 @@ pub enum ToolAct {
     /// `None` keeps the current value.
     EditLevel { id: i64, name: Option<String>, elevation: Option<f64> },
     DeleteLevel { id: i64 },
+    /// The Properties panel's view fields (`view_props::write`).
+    SetViewProps { view: ddc_model::ViewKey, patch: crate::view_props::Patch },
+    /// A section along a→b looking to its left (`flip`: right), `depth` metres deep.
+    CreateSection { a: P2, b: P2, flip: bool, depth: f64 },
     /// A room in every closed region of the level with no room in it.
     /// `kind`: spec word of the room kind written as the `RoomKind` property; empty for none.
     PlaceRooms { level: i64, height: f64, name: String, kind: String },
@@ -167,6 +171,8 @@ pub enum ToolStep {
     AddLevel { name: String, elevation: f64 },
     EditLevel { id: i64, name: String, elevation: f64 },
     DeleteLevel(i64),
+    ViewProps { view: ddc_model::ViewKey, patch: crate::view_props::Patch },
+    Section(ddc_model::SectionSpec),
     /// The rooms, and the kind word each takes as its `RoomKind` property (empty: none).
     AddRooms(Vec<RoomSpec>, String),
     Room(super::room_cmd::RoomBuild),
@@ -430,6 +436,11 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             m.delete_level(*id)?;
             Ok(vec![])
         }
+        ToolStep::ViewProps { view, patch } => {
+            crate::view_props::write(m, *view, patch)?;
+            Ok(vec![])
+        }
+        ToolStep::Section(s) => Ok(vec![("view_def", m.add_view_def(s)?)]),
         ToolStep::AddRooms(specs, kind) => {
             let ids = m.add_rooms(specs)?;
             if !kind.is_empty() {
@@ -859,6 +870,15 @@ pub fn compile_tool(
             }
             cx.declared.insert(("level".to_string(), *id));
             ToolStep::EditLevel { id: *id, name, elevation }
+        }
+        ToolAct::SetViewProps { view, patch } => ToolStep::ViewProps { view: *view, patch: patch.clone() },
+        ToolAct::CreateSection { a, b, flip, depth } => {
+            let name = cx.ed.next_section_name();
+            let v = |p: &P2| ddc_geom::v2(p.0, p.1);
+            let mut s = crate::editor::sec::section_two_points(&name, v(a), v(b), *flip)
+                .ok_or_else(|| PlanError("the section line needs a length".to_string()))?;
+            s.depth = *depth;
+            ToolStep::Section(s)
         }
         ToolAct::DeleteLevel { id } => {
             level(*id)?;

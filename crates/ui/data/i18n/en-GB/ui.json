@@ -131,7 +131,7 @@
  "hint.curtain.first": "Curtain wall: pick the start point · Tab snap · Esc cancel",
  "hint.curtain.next": "Curtain wall: pick the end point · Space flip · Esc finish",
  "hint.opening.place": "Opening: hover a wall and click · type an offset · Space side · F hinge · Esc cancel",
- "hint.section.first": "Section: pick the line start and end · Space flip view · Esc cancel",
+ "hint.section.first": "Section: pick the start of the line · Esc cancel",
  "status.grid": "Grid {step} m",
  "status.input": "Input: {v}",
  "status.on": "on",
@@ -193,5 +193,6 @@
   "=0": "No warnings",
   "one": "# warning",
   "other": "# warnings"
- }
+ },
+ "hint.section.next": "Section: pick the end of the line, the view looks to its left · Space flip view · Esc drop the point"
 }

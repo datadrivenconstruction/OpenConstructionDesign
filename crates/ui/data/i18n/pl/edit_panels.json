@@ -60,5 +60,6 @@
  "edit_panels.wt.arc_pts": "podaj początek i koniec, a potem promień",
  "edit_panels.wt.first_pt": "najpierw podaj punkt początkowy",
  "edit_panels.dim.min_refs": "podaj co najmniej dwa odniesienia",
- "edit_panels.dim.fail": "nie utworzono wymiaru: {e}"
+ "edit_panels.dim.fail": "nie utworzono wymiaru: {e}",
+ "edit_panels.sec.added_grips": "Dodano „{name}”: przeciągnij strzałkę, aby obrócić stronę, a linię przerywaną, aby ustawić głębokość"
 }

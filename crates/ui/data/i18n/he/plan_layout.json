@@ -1,3 +1,5 @@
 {
- "plan.hud.fit": "התאם"
+ "plan.hud.fit": "התאם",
+ "plan.hud.scale_zoom": "קנה מידה 1:{scale} · זום {zoom}%",
+ "plan.hud.scale_tip": "לחיצה: מאפייני המבט (קנה מידה, טווח, פירוט)"
 }

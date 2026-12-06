@@ -1,3 +1,5 @@
 {
- "plan.hud.fit": "Anpassa"
+ "plan.hud.fit": "Anpassa",
+ "plan.hud.scale_zoom": "Skala 1:{scale} · Zoom {zoom}%",
+ "plan.hud.scale_tip": "Klicka: vyns egenskaper (skala, område, detalj)"
 }

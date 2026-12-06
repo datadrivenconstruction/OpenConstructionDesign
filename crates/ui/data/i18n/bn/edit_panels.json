@@ -60,5 +60,6 @@
  "edit_panels.wt.arc_pts": "শুরু ও শেষ, তারপর ব্যাসার্ধ নির্দিষ্ট করুন",
  "edit_panels.wt.first_pt": "আগে শুরুর বিন্দু নির্দিষ্ট করুন",
  "edit_panels.dim.min_refs": "অন্তত দুটি রেফারেন্স নির্দিষ্ট করুন",
- "edit_panels.dim.fail": "মাত্রা তৈরি হয়নি: {e}"
+ "edit_panels.dim.fail": "মাত্রা তৈরি হয়নি: {e}",
+ "edit_panels.sec.added_grips": "“{name}” যোগ হয়েছে: পাশ ঘোরাতে তীরটি এবং গভীরতা ঠিক করতে ড্যাশ করা প্রান্তটি টানুন"
 }

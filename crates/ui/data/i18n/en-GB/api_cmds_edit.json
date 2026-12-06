@@ -16,5 +16,7 @@
  "api.cmd.join_elements": "Join, unjoin or switch geometry joins",
  "api.cmd.place_footings": "Place a footing under every column of a level",
  "api.cmd.create_terrain": "Create a terrain from survey points or a sloped plane",
- "api.cmd.script_recipes": "Read the script building blocks and recipes of freeform structures"
+ "api.cmd.script_recipes": "Read the script building blocks and recipes of freeform structures",
+ "api.cmd.set_view_props": "Change a view's scale, detail level, view range, far clip or template",
+ "api.cmd.create_section": "Create a section view along a line"
 }

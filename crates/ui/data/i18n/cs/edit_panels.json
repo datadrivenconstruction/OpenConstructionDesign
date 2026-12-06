@@ -60,5 +60,6 @@
  "edit_panels.wt.arc_pts": "zadejte začátek a konec, pak poloměr",
  "edit_panels.wt.first_pt": "nejprve zadejte počáteční bod",
  "edit_panels.dim.min_refs": "zadejte alespoň dvě reference",
- "edit_panels.dim.fail": "kóta nevytvořena: {e}"
+ "edit_panels.dim.fail": "kóta nevytvořena: {e}",
+ "edit_panels.sec.added_grips": "„{name}“ přidán: tažením šipky otočíte stranu, tažením čárkované hrany nastavíte hloubku"
 }

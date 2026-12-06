@@ -56,5 +56,8 @@
  "ix.snap.param": "parameter",
  "ix.snap.free": "frit",
  "ix.help.title": "Taster nu: {tool}",
- "ix.now": "Nu"
+ "ix.now": "Nu",
+ "ix.hint.sec_start": "Start på snitlinjen",
+ "ix.hint.sec_end": "Slut på linjen: tilføjer snittet",
+ "ix.hint.sec_flip": "Vend visningens side"
 }

@@ -38,5 +38,8 @@
  "ai_found.view.hidden": {
   "one": "# element skjult",
   "other": "# elementer skjult"
- }
+ },
+ "ai.tool.set_view_props": "Endring av visningsegenskaper",
+ "ai.tool.create_section": "Oppretting av et snitt",
+ "ai.tool.set_3d_view": "Justering av 3D-visningen"
 }

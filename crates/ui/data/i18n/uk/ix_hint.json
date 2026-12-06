@@ -56,5 +56,8 @@
  "ix.snap.param": "параметр",
  "ix.snap.free": "вільно",
  "ix.help.title": "Клавіші зараз: {tool}",
- "ix.now": "Зараз"
+ "ix.now": "Зараз",
+ "ix.hint.sec_start": "Початок лінії розрізу",
+ "ix.hint.sec_end": "Кінець лінії: додає розріз",
+ "ix.hint.sec_flip": "Перевернути бік виду"
 }

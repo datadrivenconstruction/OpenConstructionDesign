@@ -60,5 +60,6 @@
  "edit_panels.wt.arc_pts": "پہلے آغاز اور اختتام، پھر رداس بتائیں",
  "edit_panels.wt.first_pt": "پہلے آغازی نقطہ بتائیں",
  "edit_panels.dim.min_refs": "کم از کم دو حوالے بتائیں",
- "edit_panels.dim.fail": "ڈائمینشن نہیں بنی: {e}"
+ "edit_panels.dim.fail": "ڈائمینشن نہیں بنی: {e}",
+ "edit_panels.sec.added_grips": "“{name}” شامل ہو گیا: رخ پلٹنے کے لیے تیر اور گہرائی طے کرنے کے لیے ٹوٹے کنارے کو کھینچیں"
 }

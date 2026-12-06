@@ -1,3 +1,5 @@
 {
- "plan.hud.fit": "全体表示"
+ "plan.hud.fit": "全体表示",
+ "plan.hud.scale_zoom": "縮尺 1:{scale} · ズーム {zoom}%",
+ "plan.hud.scale_tip": "クリック: ビューのプロパティ (縮尺、範囲、詳細度)"
 }
