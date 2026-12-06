@@ -1,0 +1,13 @@
+{
+ "tool.sketch.finish_tip": "Sulgeb kontuuri ja loob elemendi (Enter)",
+ "tool.sketch.cancel_tip": "Loobub kogu kontuurist; tööriist jääb aktiivseks (Esc võtab ühe punkti tagasi)",
+ "tool.sketch.cancel_none": "Midagi pole veel visandatud",
+ "tool.err.no_walls_picked": "Klõpsake kõigepealt kontuuri seintel",
+ "hint.floor.made": "Loodud: Põrand · klõpsake järgmise jaoks",
+ "hint.struct_slab.made": "Loodud: Kandev plaat · klõpsake järgmise jaoks",
+ "hint.ceiling.made": "Loodud: Lagi · klõpsake järgmise jaoks",
+ "hint.roof.made": "Loodud: Katus · klõpsake järgmise jaoks",
+ "hint.ceiling.pick": "Lagi: klõpsake seinte silmuse sees · kontuuri visandamiseks lülitage „Seintest automaatselt“ välja",
+ "cmd.arch.floor.gloss": "korruse plaat",
+ "cmd.arch.ceiling.gloss": "ripplagi plaadi all"
+}
