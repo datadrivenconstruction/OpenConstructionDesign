@@ -13,8 +13,7 @@ fn app() -> EditorApp {
 
 fn toasts_with(a: &EditorApp, key: &str) -> usize {
     let want = a.sh.cat.t(key);
-    a.sh.toasts.live.iter().filter(|t| t.text == want).count()
-        + a.sh.toasts.live.iter().filter(|t| t.text == want).map(|t| t.count as usize - 1).sum::<usize>()
+    a.sh.toasts.live.iter().filter(|t| t.text == want).map(|t| t.count as usize).sum()
 }
 
 /// T2.1: the units and underlay commands show one toast, not the explicit one and the status one.
