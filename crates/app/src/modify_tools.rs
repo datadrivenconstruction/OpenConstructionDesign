@@ -2952,6 +2952,8 @@ pub const NEEDS_SELECTION: &[&str] = &[
     "mod.curtain_edit",
     "mod.delete",
     "sel.set_save",
+    "view.hide_cat_3d",
+    "view.isolate_cat_3d",
 ];
 
 /// Reason a selection command is disabled right now, None when it can run.
