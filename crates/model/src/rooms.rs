@@ -615,7 +615,7 @@ impl Model {
             )?;
             let id = db.last_insert_rowid();
             let mut inv = Inv::default().delete("room_sep", "id", id);
-            if let Some(before) = before {
+            if let Some(before) = before.filter(|_| false) {
                 inv = crate::din277::split_areas(db, s.level, &before)?.then(inv);
             }
             Ok((id, id, inv))
