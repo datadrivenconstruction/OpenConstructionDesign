@@ -41,3 +41,64 @@ fn the_plan_command_in_the_plan_view_says_why_it_did_nothing() {
     a.status_to_toast();
     assert_eq!(toasts_with(&a, "cmd_buttons.plan.already"), 1);
 }
+
+/// What a command can visibly change: the model, the status line, a toast, the view, an open window.
+fn fingerprint(a: &mut EditorApp) -> String {
+    a.status_to_toast();
+    format!(
+        "{:?}",
+        (
+            a.ed.model.change_head(),
+            a.ed.status_seq,
+            a.sh.toasts.history.len(),
+            a.view3d,
+            a.section,
+            a.layout.clone(),
+            (a.import_open, a.settings_open, a.warnings_open, a.autosave_open, a.xlsx_offer, a.force_chooser),
+            a.sh.palette.open,
+            (a.ed.selection.len(), a.ed.level, a.ed.underlay_on, a.ed.tool.units),
+            a.ed.is_busy(),
+            a.ed.model_tool().is_some(),
+            (crate::sheet_view::active(), crate::drafting_view::active()),
+            a.chrome.full,
+        )
+    )
+}
+
+/// Commands the sweep leaves out: they ask the system (file dialogs, quit, network) or are not
+/// the view and data commands of the ribbon.
+fn sweep_skips(id: &str) -> bool {
+    ["open", "save", "export", "import", "quit", "exit", "close", "ai.", "update", "print", "link"]
+        .iter()
+        .any(|w| id.contains(w))
+}
+
+/// T2.2: a command either changes something or answers with a reason. All offenders at once.
+#[test]
+fn every_mapped_command_changes_something_or_says_why() {
+    let mut ids: Vec<String> = super::WIRED.iter().map(|s| s.to_string()).collect();
+    let probe = app();
+    ids.extend(
+        probe
+            .handlers
+            .keys()
+            .filter(|k| ["view.", "data.", "gen.", "mgr."].iter().any(|p| k.starts_with(p)))
+            .cloned(),
+    );
+    ids.sort();
+    ids.dedup();
+    let mut silent = vec![];
+    for id in ids.iter().filter(|i| !sweep_skips(i)) {
+        let mut a = app();
+        let before = fingerprint(&mut a);
+        let ran = a.run(id);
+        let after = fingerprint(&mut a);
+        if ran && before == after && !OPENS_A_WINDOW.contains(&id.as_str()) {
+            silent.push(id.clone());
+        }
+    }
+    assert!(silent.is_empty(), "commands that ran and changed nothing visible: {silent:?}");
+}
+
+/// Commands that open a window of their own: the window is the answer.
+const OPENS_A_WINDOW: &[&str] = &["gen.rules"];
