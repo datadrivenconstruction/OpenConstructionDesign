@@ -61,7 +61,8 @@ fn row_in(
     };
     ui.allocate_ui_with_layout(size, dir, |ui| {
         let picked = if least <= room {
-            pills(ui, th, &names, &tips, sel, rtl)
+            // the pills widen their padding to the room they see: leave the pin its place
+            ui.allocate_ui_with_layout(egui::vec2(room, size.y), dir, |ui| pills(ui, th, &names, &tips, sel, rtl)).inner
         } else {
             menu(ui, th, icons, &names, &tips, sel, room, rtl)
         };
