@@ -203,3 +203,90 @@ fn qa_layout_en_1920() {
 fn qa_layout_ru_1920() {
     sweep(Lang::Ru, (1920.0, 1080.0));
 }
+
+/// Texts the shell painted, with a model on screen, that still hold Arabic letters in logical
+/// order: some draw path skipped `rtl::display` and the end-of-pass net did not catch it.
+fn unshaped_texts(lang: Lang, screen: (f32, f32), ids: &[&str]) -> BTreeSet<String> {
+    let mut app: EditorApp = app_in(lang);
+    app.ed.add_curtains(&[(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(6.0, 0.0), 0.0)]);
+    let (ctx, mut th) = driven_ctx();
+    step(&mut app, &ctx, &mut th, screen, vec![]);
+    for id in ids {
+        app.run(id);
+    }
+    let mut out = BTreeSet::new();
+    for _ in 0..3 {
+        let p = step(&mut app, &ctx, &mut th, screen, vec![]);
+        out.extend(p.text.iter().filter(|t| ddc_ui::rtl_pass::unshaped(t)).cloned());
+    }
+    out
+}
+
+/// Every command in Arabic: whatever it opens (dialogs, panels, hints, tooltips of the idle
+/// shell), no text is drawn unjoined and mirrored. All offenders in one failure.
+#[test]
+fn qa_rtl_every_command_draws_arabic_shaped() {
+    isolate();
+    let screen = (1280.0, 720.0);
+    let mut bad: Vec<String> =
+        unshaped_texts(Lang::Ar, screen, &[]).into_iter().map(|t| format!("[idle] {t}")).collect();
+    let ids: Vec<String> = Registry::builtin()
+        .all()
+        .iter()
+        .map(|c| c.id.clone())
+        .filter(|id| !SKIP.contains(&id.as_str()))
+        .collect();
+    for id in &ids {
+        let id2 = id.clone();
+        let (tx, rx) = std::sync::mpsc::channel();
+        crate::jobs::spawn_guarded_sized(
+            &format!("qar:{id}"),
+            Some(16 << 20),
+            move || {
+                let _ = tx.send(unshaped_texts(Lang::Ar, screen, &[&id2]));
+            },
+            |_| {},
+        )
+        .unwrap();
+        match rx.recv_timeout(CMD_LIMIT) {
+            Ok(set) => bad.extend(set.into_iter().map(|t| format!("[{id}] {t}"))),
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => bad.push(format!("[{id}] hung")),
+            Err(_) => bad.push(format!("[{id}] panicked")),
+        }
+    }
+    bad.sort();
+    bad.dedup();
+    assert!(bad.is_empty(), "{} unshaped texts:\n{}", bad.len(), bad.join("\n"));
+}
+
+/// The 3D navigation hint in Arabic reads right to left, and with the section box panel open
+/// the two plates do not overlap, on a wide and a narrow window.
+#[test]
+fn qa_rtl_3d_hint_is_shaped_and_clears_the_section_box() {
+    isolate();
+    let want = ddc_ui::rtl::display_for(&ddc_ui::Catalog::new(Lang::Ar).t_in(Lang::Ar, "v3d.hint.nav"), true)
+        .into_owned();
+    let mut bad = vec![];
+    for screen in [(1366.0, 800.0), (1280.0, 720.0), (1024.0, 700.0)] {
+        let mut app: EditorApp = app_in(Lang::Ar);
+        app.ed.add_curtains(&[(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(8.0, 0.0), 0.0)]);
+        let (ctx, mut th) = driven_ctx();
+        step(&mut app, &ctx, &mut th, screen, vec![]);
+        app.run("view.3d");
+        let mut p = step(&mut app, &ctx, &mut th, screen, vec![]);
+        app.run("view.section_box");
+        for _ in 0..4 {
+            p = step(&mut app, &ctx, &mut th, screen, vec![]);
+        }
+        if !p.text.contains(&want) {
+            bad.push(format!("{screen:?}: hint not drawn as {want:?}"));
+        }
+        let get = |k: &str| ctx.data(|d| d.get_temp::<Option<egui::Rect>>(egui::Id::new(k))).flatten();
+        match (get("layout.v3d_hint"), get("layout.v3d_box")) {
+            (Some(h), Some(b)) if h.intersects(b) => bad.push(format!("{screen:?}: hint {h:?} over box {b:?}")),
+            (Some(_), Some(_)) => {}
+            (h, b) => bad.push(format!("{screen:?}: hint {h:?} box {b:?} not both drawn")),
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}

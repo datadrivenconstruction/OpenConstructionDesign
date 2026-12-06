@@ -1,4 +1,5 @@
 {
  "v3d.hint.nav": "Glisser : orbite · Milieu : déplacement · Molette : zoom · F : tout cadrer",
+ "v3d.cluster.off_empty": "La vue 3D est vide : dessinez ou ouvrez d'abord un modèle",
  "plan.room.default": "Pièce {n}"
 }

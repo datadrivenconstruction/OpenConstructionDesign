@@ -695,6 +695,7 @@ impl Theme {
     /// `scale`; egui is only written when our own scale changed.
     /// Returns false on the first pass of a context (fonts pending): draw nothing this pass.
     pub fn apply(&mut self, ctx: &egui::Context) -> bool {
+        crate::rtl_pass::install(ctx);
         let ready = install_fonts_for(ctx, self.font);
         let key = (
             self.mode,

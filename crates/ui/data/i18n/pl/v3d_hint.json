@@ -1,4 +1,5 @@
 {
  "v3d.hint.nav": "Przeciągnij — obrót · Środkowy — przesunięcie · Kółko — przybliżenie · F — dopasuj wszystko",
+ "v3d.cluster.off_empty": "Widok 3D jest pusty: najpierw narysuj lub otwórz model",
  "plan.room.default": "Pomieszczenie {n}"
 }

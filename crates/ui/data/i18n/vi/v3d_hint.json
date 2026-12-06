@@ -1,4 +1,5 @@
 {
  "v3d.hint.nav": "Kéo — xoay quanh · Nút giữa — dịch chuyển · Cuộn — thu phóng · F — xem tất cả",
+ "v3d.cluster.off_empty": "Chế độ xem 3D trống: hãy vẽ hoặc mở một mô hình trước",
  "plan.room.default": "Phòng {n}"
 }

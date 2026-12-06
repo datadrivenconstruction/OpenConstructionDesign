@@ -27,6 +27,7 @@ pub mod notify;
 pub mod numparse;
 pub mod px;
 pub mod rtl;
+pub mod rtl_pass;
 mod rtl_table;
 pub mod sem;
 #[cfg(test)]

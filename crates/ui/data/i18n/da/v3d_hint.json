@@ -1,4 +1,5 @@
 {
  "v3d.hint.nav": "Træk — kredse · Midterknap — panorér · Hjul — zoom · F — tilpas alt",
+ "v3d.cluster.off_empty": "3D-visningen er tom: tegn eller åbn først en model",
  "plan.room.default": "Rum {n}"
 }

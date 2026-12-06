@@ -1,4 +1,5 @@
 {
  "v3d.hint.nav": "드래그 — 궤도 회전 · 가운데 — 이동 · 휠 — 확대/축소 · F — 전체 맞춤",
+ "v3d.cluster.off_empty": "3D 뷰가 비어 있습니다. 먼저 모델을 그리거나 여세요",
  "plan.room.default": "실 {n}"
 }
