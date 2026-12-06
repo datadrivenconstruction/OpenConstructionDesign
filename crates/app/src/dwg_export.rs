@@ -77,7 +77,8 @@ enum Stage {
 /// The model as it was when the export began: edits made during the build do not reach it.
 struct Snap {
     model: ddc_model::Model,
-    _files: Files,
+    /// The copy file of the desktop build; the browser holds the copy in memory only.
+    _files: Option<Files>,
 }
 
 /// The temporary copy; removed when the export ends, also when opening it failed.
@@ -94,13 +95,18 @@ impl Drop for Files {
 
 impl Snap {
     fn take(m: &ddc_model::Model) -> Result<Snap, String> {
+        if crate::web_files::in_browser() {
+            let bytes = m.to_bytes().map_err(|e| e.to_string())?;
+            let model = ddc_model::Model::from_bytes(&bytes).map_err(|e| e.to_string())?;
+            return Ok(Snap { model, _files: None });
+        }
         static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
         let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let file = std::env::temp_dir().join(format!("ddc_dwg_snap_{}_{n}.ddc", std::process::id()));
         m.backup_to(&file).map_err(|e| e.to_string())?;
         let files = Files(file);
         let model = ddc_model::Model::open_copy(&files.0.to_string_lossy()).map_err(|e| e.to_string())?;
-        Ok(Snap { model, _files: files })
+        Ok(Snap { model, _files: Some(files) })
     }
 }
 
@@ -188,6 +194,13 @@ impl Run {
                         }
                         Ok(true) => {
                             self.eta = Eta::default();
+                            if crate::web_files::in_browser() {
+                                self.end = Some(match handed_over(b, &self.path) {
+                                    Ok(w) => End::Done(w),
+                                    Err(e) => End::Failed(e),
+                                });
+                                return;
+                            }
                             self.stage = Stage::Write(spawn_write(b, self.path.clone()));
                             return;
                         }
@@ -226,6 +239,14 @@ impl Run {
             ..Default::default()
         }
     }
+}
+
+/// The browser has no disk: the file is built here and handed to the page as a download.
+fn handed_over(b: DwgBuild, name: &Path) -> Result<Written, String> {
+    let f = b.finish()?;
+    let shown = name.file_name().map_or_else(|| "export.dwg".into(), |n| n.to_string_lossy().into_owned());
+    crate::web_files::download(&shown, &f.bytes)?;
+    Ok(Written { path: PathBuf::from(shown), sheets: f.sheets, bytes: f.bytes.len() as u64, notes: f.notes, beside: false })
 }
 
 fn spawn_write(b: DwgBuild, path: PathBuf) -> Job<Written> {
@@ -306,6 +327,7 @@ fn command(a: &mut EditorApp) {
     }
     let path = match req.path {
         Some(p) => with_ext(p),
+        None if crate::web_files::in_browser() => PathBuf::from(crate::web_files::file_name(a, "dwg")),
         None => {
             let name = a.ed.model.project_info().map(|p| p.name).unwrap_or_default();
             let stem = crate::data_ui::safe_stem(&name);

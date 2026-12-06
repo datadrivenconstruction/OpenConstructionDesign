@@ -9,7 +9,7 @@ use crate::shell::EditorApp;
 pub const DESKTOP: &str = "data_export.web.desktop";
 
 /// Commands that write or read a file by its path and have no in-memory form.
-const OFF: [&str; 5] = ["data.export_pdf", "data.export_dwg", "data.export_xlsx", "data.import_xlsx", "data.sync_xlsx"];
+const OFF: [&str; 4] = ["data.export_pdf", "data.export_xlsx", "data.import_xlsx", "data.sync_xlsx"];
 
 #[cfg(test)]
 thread_local! {
@@ -118,12 +118,60 @@ mod tests {
         GOT.with(|g| std::mem::take(&mut *g.borrow_mut()))
     }
 
+    /// A drawing set of two sheets, so the DWG export has something to build.
+    fn with_sheets(a: &mut EditorApp) {
+        let level = match a.ed.model.level_list().unwrap().first() {
+            Some(l) => l.0,
+            None => a.ed.model.add_level("Level 1", 0.0).unwrap(),
+        };
+        let tpl = ddc_model::SheetDef::new("B-101", "Plan");
+        a.ed.model.add_plan_sheet_set("Plans", &tpl, &[level], 100.0, (176.4, 172.3)).unwrap();
+    }
+
+    /// Frames of the page until the DWG run has ended.
+    fn drive(a: &mut EditorApp) {
+        let ctx = egui::Context::default();
+        for _ in 0..4000 {
+            if a.data.dwg.is_none() {
+                return;
+            }
+            let _ = ctx.run(egui::RawInput::default(), |c| crate::dwg_export::window(a, c));
+        }
+        panic!("the DWG run did not end");
+    }
+
+    #[test]
+    fn the_dwg_export_is_enabled_in_the_browser_and_downloads_the_desktop_bytes() {
+        let mut want = vec![];
+        let got = page(|a| {
+            assert!(off("data.export_dwg").is_none(), "the menu row is enabled");
+            assert_eq!(tip("data.export_dwg", "usual"), "usual", "no refusal text");
+            assert!(off("data.export_pdf").is_some(), "the PDF row stays off");
+            with_sheets(a);
+            let sheets = a.ed.model.sheets().unwrap();
+            assert_eq!(sheets.len(), 2);
+            want = ddc_io::sheets::model_to_dwg(&a.ed.model, sheets).unwrap().bytes;
+            assert!(a.run("data.export_dwg"));
+            drive(a);
+        });
+        assert_eq!(got.len(), 1, "one download");
+        assert!(got[0].0.ends_with(".dwg"), "{}", got[0].0);
+        assert_eq!(got[0].1, want, "the browser file is the desktop file");
+    }
+
     #[test]
     fn every_export_row_gives_a_file_or_a_reason() {
         for (id, ..) in EXPORT_ROWS {
             let mut said = String::new();
             let got = page(|a| {
+                if id == "data.export_dwg" {
+                    with_sheets(a);
+                }
                 assert!(a.run(id), "{id}");
+                if id == "data.export_dwg" {
+                    drive(a);
+                    said = a.sh.toasts.recent(1).first().map(|t| t.2.to_string()).unwrap_or_default();
+                }
                 if let Some(d) = a.data.mesh.take() {
                     crate::mesh_io::save_dialog(a, &d);
                 }
@@ -140,6 +188,7 @@ mod tests {
                     "data.export_ifc4x3" | "data.export_ifc2x3" | "data.export_step" => b"ISO-10303-21;",
                     "data.export_gltf" => b"glTF",
                     "data.export_3mf" => b"PK",
+                    "data.export_dwg" => b"AC1015",
                     _ => b"",
                 };
                 assert!(bytes.len() > 100 && bytes.starts_with(start), "{id}: {name}, {} bytes", bytes.len());
