@@ -826,6 +826,12 @@ pub static FIELDS: &[Field] = &[
     field!("roof", "ring", "ring", "m", [], roof_ring_get, roof_ring_set),
     inside!("roof", "slopes", "list", "deg per edge, none for a gable", [], Model::roof, Model::update_roof, kind,
         RoofKind::Footprint { slopes, .. } => slopes),
+    field!("roof", "overhangs", "list", "m per edge, none for the roof overhang", [],
+        |m, id| Ok(m.roof_edge_overhangs(id)?.text()),
+        |m, id, t| {
+            let v: Vec<Option<f64>> = read(t)?;
+            m.set_roof_edge_overhangs(id, &v)
+        }),
     field!("roof", "mansard", "list", "[height m, upper slope deg or none]", ["mansard_h", "mansard_deg"],
         roof_mansard_get, roof_mansard_set),
     inside!("roof", "a", "point", "m", ["ax", "ay"], Model::roof, Model::update_roof, kind, RoofKind::Extrusion { a, .. } => a),
