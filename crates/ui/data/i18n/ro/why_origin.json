@@ -1,0 +1,12 @@
+{
+ "why.type": "Tip",
+ "why.type.text": "{name}, {total} în total. Straturi din exterior spre interior: {layers}.",
+ "why.joined": "Pereți îmbinați",
+ "why.joined.text": "Capetele sale întâlnesc pereții {ids}.",
+ "why.origin_file": "Origine",
+ "why.origin_file.text": "Importat din {file} la {date}.",
+ "why.origin_edited": "Modificat după import",
+ "why.origin_edited.text": "A fost editat în acest proiect de la import.",
+ "why.origin_here": "Origine",
+ "why.origin_here.text": "Creat în acest proiect, nu importat."
+}

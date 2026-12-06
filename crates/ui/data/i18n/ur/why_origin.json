@@ -1,0 +1,12 @@
+{
+ "why.type": "قسم",
+ "why.type.text": "{name}، کل {total}۔ باہر سے اندر تہیں: {layers}۔",
+ "why.joined": "جڑی دیواریں",
+ "why.joined.text": "اس کے سرے دیواروں {ids} سے ملتے ہیں۔",
+ "why.origin_file": "ماخذ",
+ "why.origin_file.text": "{file} سے {date} کو درآمد کیا گیا۔",
+ "why.origin_edited": "درآمد کے بعد تبدیل",
+ "why.origin_edited.text": "درآمد کے بعد سے اس پروجیکٹ میں اس میں ترمیم ہوئی ہے۔",
+ "why.origin_here": "ماخذ",
+ "why.origin_here.text": "اسی پروجیکٹ میں بنایا گیا، درآمد نہیں کیا گیا۔"
+}

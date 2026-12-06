@@ -1,0 +1,7 @@
+{
+ "units_win.title": "프로젝트 단위",
+ "units_win.hint": "프로젝트 전체의 길이, 면적, 부피 단위입니다. 소수 자릿수는 설정에서 지정합니다.",
+ "units_win.sample": "예: {len}, {area}, {vol}",
+ "hist.units": "프로젝트 단위 변경",
+ "units_win.ok": "확인"
+}

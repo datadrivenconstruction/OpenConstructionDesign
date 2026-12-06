@@ -1,0 +1,7 @@
+{
+ "units_win.title": "Satuan proyek",
+ "units_win.hint": "Satuan panjang, luas, dan volume di seluruh proyek. Desimal diatur di Pengaturan.",
+ "units_win.sample": "Contoh: {len}, {area}, {vol}",
+ "hist.units": "Satuan proyek diubah",
+ "units_win.ok": "OK"
+}

@@ -251,7 +251,8 @@ impl TypeDraft {
                 })
                 .collect(),
             orig: ls.into_iter().map(|(_, m, t)| (m, t)).collect(),
-            structure: false,
+            // a layered type shows its layers on open; folding them is the person's choice
+            structure: fam.layered(),
             error: None,
             u,
             want: None,
@@ -682,7 +683,9 @@ pub fn apply(ed: &mut Editor, d: &mut TypeDraft, ru: bool) -> bool {
         Ok(e) => match ed.apply_xlsx(e, "") {
             Ok(()) => {
                 ed.status = Some(crate::tr_lang(ru, "type_dialog.typedial.type_changed", &[("name", d.name.trim())]));
+                let st = d.structure;
                 *d = TypeDraft::load(&ed.model, d.fam, d.id, u);
+                d.structure = st;
                 true
             }
             Err(e) => {
@@ -1608,6 +1611,32 @@ mod tests {
         assert!(d.edits(u, true).unwrap().is_empty());
         d.name = "  ".into();
         assert!(d.edits(u, true).is_err());
+    }
+
+    #[test]
+    fn layers_show_on_open_and_stay_after_apply() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
+        let mut e = ed();
+        let u = e.tool.units;
+        let d = wall_draft(&e);
+        assert!(d.structure && !d.layers.is_empty(), "a wall type opens with its layers shown");
+        let sid = types_of(&e.model, Fam::Slab)[0].0;
+        assert!(TypeDraft::load(&e.model, Fam::Slab, sid, u).structure);
+        let mid = e
+            .model
+            .add_member_type("Col 300", &ddc_model::MemberShape::Rect { b: 0.3, h: 0.3 }, "Concrete")
+            .unwrap();
+        assert!(!TypeDraft::load(&e.model, Fam::Member, mid, u).structure, "a member has no layers");
+        // a per-layer edit applied in place keeps the layers in view
+        let mut d = wall_draft(&e);
+        d.layers[0].thickness = edit_length(0.03, u);
+        assert!(apply(&mut e, &mut d, true));
+        assert!(d.structure, "Apply folded the layers away");
+        // a folded section stays folded after Apply
+        d.structure = false;
+        d.layers[0].thickness = edit_length(0.04, u);
+        assert!(apply(&mut e, &mut d, true));
+        assert!(!d.structure);
     }
 
     #[test]

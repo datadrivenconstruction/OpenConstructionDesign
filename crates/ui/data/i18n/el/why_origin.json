@@ -1,0 +1,12 @@
+{
+ "why.type": "Τύπος",
+ "why.type.text": "{name}, συνολικά {total}. Στρώσεις από έξω προς τα μέσα: {layers}.",
+ "why.joined": "Συνδεδεμένοι τοίχοι",
+ "why.joined.text": "Τα άκρα του συναντούν τους τοίχους {ids}.",
+ "why.origin_file": "Προέλευση",
+ "why.origin_file.text": "Εισήχθη από {file} στις {date}.",
+ "why.origin_edited": "Άλλαξε μετά την εισαγωγή",
+ "why.origin_edited.text": "Έχει τροποποιηθεί σε αυτό το έργο μετά την εισαγωγή.",
+ "why.origin_here": "Προέλευση",
+ "why.origin_here.text": "Δημιουργήθηκε σε αυτό το έργο, όχι με εισαγωγή."
+}
