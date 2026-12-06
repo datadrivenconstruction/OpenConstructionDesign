@@ -44,6 +44,8 @@ fn info_has_units_extent_and_per_level_categories() {
     let lv = v["levels"].as_array().unwrap();
     assert_eq!(lv[0]["name"], "L0");
     assert_eq!(lv[0]["categories"]["wall"]["count"], 2);
+    let len = lv[0]["categories"]["wall"]["length"].as_f64().unwrap();
+    assert!((len - 9.0).abs() < 1e-9, "wall length {len}");
     assert!(lv[0]["categories"]["wall"]["volume"].is_f64());
     assert!(lv[1]["categories"].as_object().unwrap().is_empty());
     let t = run(&p, false);
