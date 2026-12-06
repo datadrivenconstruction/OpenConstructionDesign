@@ -237,7 +237,7 @@ impl Drawings {
     fn scale_to_typed_len(&mut self, c: V2, units: Units, loc: (bool, DecimalMark), copy: bool) -> String {
         match self.typed_len(units, loc.1) {
             Some(t) => self.apply_scale_to_length(c, t, copy).unwrap_or_else(|e| e),
-            None => crate::tr_lang(loc.0, "dwgmir.st.len_parse", &[]),
+            None => len_parse_text(loc.0),
         }
     }
 
@@ -246,7 +246,7 @@ impl Drawings {
         let whole = self.edit.xform.whole;
         match self.typed_len(units, loc.1) {
             Some(t) => self.apply_scale_by_reference(None, t, whole, copy).unwrap_or_else(|e| e),
-            None => crate::tr_lang(loc.0, "dwgmir.st.len_parse", &[]),
+            None => len_parse_text(loc.0),
         }
     }
 
@@ -337,6 +337,13 @@ impl Drawings {
         });
         status
     }
+}
+
+/// The refusal of an unreadable typed length, led by the field name.
+fn len_parse_text(ru: bool) -> String {
+    let field = crate::tr_lang(ru, crate::units::UnitField::Distance.key(), &[]);
+    let why = crate::tr_lang(ru, "dwgmir.st.len_parse", &[]);
+    crate::tr_lang(ru, "unit_fmt.units.in_field", &[("field", &field), ("why", &why)])
 }
 
 #[cfg(test)]

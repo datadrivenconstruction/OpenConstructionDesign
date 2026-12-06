@@ -1236,7 +1236,7 @@ fn len_field_w(ui: &mut egui::Ui, th: &ddc_ui::Theme, id: egui::Id, v: &mut f64,
     let shown = len_text(*v, u, mark);
     let mut text = stored.clone().unwrap_or_else(|| shown.clone());
     let bad = stored.as_deref().and_then(|s| len_commit(s, u, lo, hi, mark).err());
-    let reason = bad.as_ref().map(|e| e.text(ru)).unwrap_or_default();
+    let reason = bad.as_ref().map(|e| e.in_unit_field(crate::units::UnitField::Value, ru)).unwrap_or_default();
     let out = ddc_ui::widgets::field::TextField::new(&mut text)
         .id_salt(id)
         .labelled_by(label_id, k)
