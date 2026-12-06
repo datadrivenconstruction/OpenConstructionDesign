@@ -1,7 +1,7 @@
 name: mep-shots
 on:
   push:
-    branches: [pick/mep-shots]
+    branches: [pick/mep-shots2]
 permissions:
   contents: read
 env:
