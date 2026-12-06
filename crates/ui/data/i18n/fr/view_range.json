@@ -14,5 +14,8 @@
  "view_range.err.top_below_cut": "Le haut de la plage ne doit pas être sous le plan de coupe",
  "view_range.crop": "Zone cadrée",
  "view_range.crop.hint": "Seul ce qui est à l'intérieur est affiché, aussi sur les feuilles et à l'impression. Faites glisser son cadre sur le plan pour la modifier.",
- "view_range.crop.small": "Une zone cadrée mesure au moins 0,1 m de côté"
+ "view_range.crop.small": "Une zone cadrée mesure au moins 0,1 m de côté",
+ "view_range.far": "Découpe arrière",
+ "view_range.far.hint": "Au-delà de la profondeur de vue rien n'est dessiné, aussi sur les feuilles et à l'impression.",
+ "view_range.far.err": "La profondeur de vue est une longueur supérieure à zéro"
 }

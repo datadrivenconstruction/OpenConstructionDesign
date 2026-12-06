@@ -1,0 +1,33 @@
+size 1366x1000
+scale 1
+mode wall
+at 0,0
+at 8,0
+at 8,5
+at 0,5
+at 0,0
+key Escape
+key Escape
+mode wall
+at 5,0
+at 5,5
+key Escape
+key Escape
+mode wall
+at 0,0
+at 8,0
+key Escape
+key Escape
+mode select
+fit
+frames 4
+run view.section_here
+wait 2
+frames 6
+shot section_whole.png
+ai-demo section-crop
+ai-wait 60 5
+ai-apply
+frames 6
+wait 2
+shot section_crop.png

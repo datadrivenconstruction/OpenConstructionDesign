@@ -41,6 +41,8 @@ pub struct SectionView {
     skip: Option<RegenKey>,
     /// Grip or move drag of the selected elements.
     edit: crate::section_edit::SectionEdit,
+    /// The section's crop region: frame, drag and the clip of what is drawn.
+    crop: crate::plan_crop::CropUi,
 }
 
 /// (level of a plan or none, view, editor revision).
@@ -357,7 +359,8 @@ impl SectionView {
             || (resp.dragged_by(egui::PointerButton::Primary)
                 && !resp.drag_started_by(egui::PointerButton::Primary)
                 && !crate::annot_text::dragging()
-                && !self.edit.dragging())
+                && !self.edit.dragging()
+                && !self.crop.dragging())
         {
             let d = resp.drag_delta();
             self.center = self.center - v2(d.x as f64 / s, -d.y as f64 / s);
@@ -402,8 +405,21 @@ impl SectionView {
             )
         };
         let to_w = move |p: Pos2| v2(cx + (p.x - c0.x) as f64 / s, cy - (p.y - c0.y) as f64 / s);
-        let painter = ui.painter_at(rect);
-        painter.rect_filled(rect, 0.0, t.paper);
+        let full = ui.painter_at(rect);
+        full.rect_filled(rect, 0.0, t.paper);
+        // a cropped section or elevation is drawn only inside its region; the frame stays whole
+        let to_v = move |p: V2| to_s((p.x, p.y));
+        let crop = match plan_level {
+            None => self.crop.crop(ed, ddc_model::ViewKey::Section(id)).map(|c| crate::plan_crop::screen(c, &to_v)),
+            Some(_) => None,
+        };
+        if let Some(r) = crop {
+            self.crop.paint(&full, r, t);
+        }
+        let painter = match crop {
+            Some(r) => full.with_clip_rect(r.intersect(rect)),
+            None => full,
+        };
         let spec = ed.view_spec(id).cloned();
         self.pointer = match (&spec, hover, plan_level) {
             (Some(sp), Some(h), None) => self.adapter(id, sp, c0).map(|a| {
@@ -533,7 +549,11 @@ impl SectionView {
                 O::Done | O::Nothing => {}
             }
         }
-        let editing = !level_tool && !hosted && !measuring && !crate::annot_text::dragging();
+        let crop_took = plan_level.is_none()
+            && !level_tool
+            && !measuring
+            && self.crop.input(ui, &resp, ed, ddc_model::ViewKey::Section(id), &to_v, &to_w);
+        let editing = !crop_took && !level_tool && !hosted && !measuring && !crate::annot_text::dragging();
         match &frame {
             Some(f) if editing => {
                 if resp.drag_started_by(egui::PointerButton::Primary) {
@@ -554,7 +574,7 @@ impl SectionView {
             }
             _ => self.edit.cancel(),
         }
-        if resp.clicked() && !level_tool && !anno_used && !hosted && !measuring {
+        if resp.clicked() && !crop_took && !level_tool && !anno_used && !hosted && !measuring {
             ed.selection = resp
                 .interact_pointer_pos()
                 .and_then(pick)

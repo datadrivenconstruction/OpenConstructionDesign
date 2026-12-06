@@ -92,6 +92,8 @@ struct Win {
     crop: Option<[f64; 4]>,
     crop_text: [String; 4],
     crop_err: Option<String>,
+    /// A section's far clip depth field as typed.
+    far_text: String,
 }
 
 thread_local! {
@@ -151,6 +153,9 @@ fn sync(st: &mut Win, ed: &Editor, active: ViewKey) {
     st.crop = ed.model.view_crop(v).unwrap_or(None);
     st.crop_text = crop_texts(st.crop, active_units());
     st.crop_err = None;
+    if let ViewKey::Section(id) = v {
+        st.far_text = ed.view_spec(id).map_or_else(String::new, |s| offset_text(s.depth, active_units()));
+    }
     st.thin = super::thin_of(ed, v, st.state.effective.thin_lines);
     if new_view || !st.dirty {
         st.draft = st.state.effective.clone();
@@ -349,29 +354,91 @@ fn parse_crop(text: &[String; 4], u: Units) -> Result<[f64; 4], &'static str> {
     Ok(c)
 }
 
-/// Plan crop region row: on or off, and its corners; each change is the model's
-/// `set_view_crop`, one undo step, as the frame dragged on the plan and the assistant use.
+/// The whole view with a metre around it: where a crop region starts when it is switched on.
+fn whole_view(ed: &Editor, v: ViewKey) -> [f64; 4] {
+    let bb = match v {
+        ViewKey::Plan(_) => ed.model.plan_bbox().ok().flatten(),
+        ViewKey::Section(id) => ed
+            .model
+            .grid_axes(None)
+            .and_then(|g| ed.model.draw_view_def(id, &g))
+            .ok()
+            .map(|d| ddc_io::sheets::extent(&d)),
+        ViewKey::ThreeD => None,
+    };
+    let b = bb.unwrap_or([0.0, 0.0, 10.0, 10.0]);
+    [b[0] - 1.0, b[1] - 1.0, b[2] + 1.0, b[3] + 1.0]
+}
+
+/// The typed corners set as the view's crop region (`set_view_crop`, one undo step); false
+/// with `crop_err` when the text is refused or the model refuses it.
+fn apply_typed_crop(ed: &mut Editor, st: &mut Win, v: ViewKey, u: Units) -> bool {
+    match parse_crop(&st.crop_text, u) {
+        Ok(c) if Some(c) == st.crop => {
+            st.crop_err = None;
+            false
+        }
+        Ok(c) => set_crop(ed, st, v, Some(c), u),
+        Err(key) => {
+            st.crop_err = Some(t(key));
+            false
+        }
+    }
+}
+
+fn set_crop(ed: &mut Editor, st: &mut Win, v: ViewKey, c: Option<[f64; 4]>, u: Units) -> bool {
+    if !super::run(ed, move |m| m.set_view_crop(v, c)) {
+        return false;
+    }
+    st.crop = c;
+    st.crop_text = crop_texts(c, u);
+    st.crop_err = None;
+    true
+}
+
+/// A section's far clip: on, beyond the typed depth nothing is drawn; off, the depth only
+/// limits the projected edges. The section's own edit (`Editor::edit_view`), one undo step.
+fn apply_far(ed: &mut Editor, st: &mut Win, id: i64, on: bool, u: Units) -> bool {
+    let Some(mut s) = ed.view_spec(id).cloned() else {
+        return false;
+    };
+    match parse_offset(&st.far_text, u).filter(|d| *d > 0.0) {
+        Some(d) => s.depth = d,
+        None => {
+            st.crop_err = Some(t("view_range.far.err"));
+            return false;
+        }
+    }
+    s.far_clip = on;
+    if ed.view_spec(id) == Some(&s) {
+        return false;
+    }
+    ed.edit_view(id, &s);
+    st.crop_err = None;
+    ed.view_spec(id) == Some(&s)
+}
+
+/// Crop region row of a plan, section or elevation: on or off, and its corners; each change is
+/// the model's `set_view_crop`, one undo step, as the frame dragged on the canvas and the
+/// assistant use. A section also has its far clip depth here.
 fn crop_ui(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win) {
-    let Some(v @ ViewKey::Plan(_)) = st.view else {
+    let Some(v @ (ViewKey::Plan(_) | ViewKey::Section(_))) = st.view else {
         return;
     };
     let u = active_units();
     let th = ddc_ui::theme::of(ui.ctx());
+    let unit = unit_label(u);
     let tip = t("view_range.crop.hint");
     let mut on = st.crop.is_some();
-    let mut set: Option<Option<[f64; 4]>> = None;
+    let (mut toggled, mut typed) = (false, false);
     ui.horizontal(|ui| {
         let name = t("view_range.crop");
-        if widgets::checkbox(ui, &th, &mut on, &name).on_hover_text(tip.as_str()).changed() {
-            // switched on: the whole plan with a metre around it, for the frame to be dragged in
-            let whole = ed.model.plan_bbox().ok().flatten().unwrap_or([0.0, 0.0, 10.0, 10.0]);
-            set = Some(on.then(|| [whole[0] - 1.0, whole[1] - 1.0, whole[2] + 1.0, whole[3] + 1.0]));
-        }
+        toggled = widgets::checkbox(ui, &th, &mut on, &name).on_hover_text(tip.as_str()).changed();
         if st.crop.is_none() {
             return;
         }
-        let unit = unit_label(u);
-        let mut done = false;
+        // the corners are set together, when the last field of the row is left or Enter is pressed
+        let (mut left, mut inside) = (false, false);
         for (i, key) in ["x0", "y0", "x1", "y1"].into_iter().enumerate() {
             let lab = ui.label(key);
             let out = widgets::TextField::new(&mut st.crop_text[i])
@@ -381,21 +448,35 @@ fn crop_ui(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win) {
                 .width(RANGE_FIELD_W)
                 .right_aligned()
                 .show(ui, &th);
-            done |= out.response.lost_focus();
+            left |= out.response.lost_focus();
+            inside |= out.response.has_focus();
         }
-        if done {
-            match parse_crop(&st.crop_text, u) {
-                Ok(c) if Some(c) != st.crop => set = Some(Some(c)),
-                Ok(_) => st.crop_err = None,
-                Err(key) => st.crop_err = Some(t(key)),
-            }
-        }
+        typed = left && !inside;
     });
-    if let Some(c) = set {
-        if super::run(ed, move |m| m.set_view_crop(v, c)) {
-            st.crop = c;
-            st.crop_text = crop_texts(c, u);
-            st.crop_err = None;
+    if toggled {
+        let c = on.then(|| whole_view(ed, v));
+        set_crop(ed, st, v, c, u);
+    } else if typed {
+        apply_typed_crop(ed, st, v, u);
+    }
+    if let ViewKey::Section(id) = v {
+        let mut far = ed.view_spec(id).is_some_and(|s| s.far_clip);
+        let (mut flip, mut left) = (false, false);
+        ui.horizontal(|ui| {
+            let name = t("view_range.far");
+            flip = widgets::checkbox(ui, &th, &mut far, &name).on_hover_text(t("view_range.far.hint")).changed();
+            let lab = ui.label(t("view_range.depth"));
+            let out = widgets::TextField::new(&mut st.far_text)
+                .id_salt("vv.far")
+                .labelled_by(lab.id, &t("view_range.depth"))
+                .unit(&unit)
+                .width(RANGE_FIELD_W)
+                .right_aligned()
+                .show(ui, &th);
+            left = out.response.lost_focus();
+        });
+        if flip || left {
+            apply_far(ed, st, id, far, u);
         }
     }
     if let Some(e) = &st.crop_err {
@@ -1365,6 +1446,48 @@ pub(super) fn open_for_layout(filters: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn typed_crop_corners_and_far_depth_are_set_in_one_undo_step_each() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let v = ViewKey::Plan(ed.level);
+        let mut st = Win { view: Some(v), ..Win::default() };
+        // typed in project units (mm), corners in any order, with group spaces
+        st.crop_text = ["6 000", "4000", "0", "-500"].map(String::from);
+        assert!(apply_typed_crop(&mut ed, &mut st, v, Units::Metric), "{:?}", st.crop_err);
+        assert_eq!(ed.model.view_crop(v).unwrap(), Some([0.0, -0.5, 6.0, 4.0]));
+        assert_eq!(st.crop, Some([0.0, -0.5, 6.0, 4.0]));
+        // the same box again changes nothing; a bad or too small one is refused with a reason
+        assert!(!apply_typed_crop(&mut ed, &mut st, v, Units::Metric));
+        st.crop_text = ["0", "0", "50", "4000"].map(String::from);
+        assert!(!apply_typed_crop(&mut ed, &mut st, v, Units::Metric));
+        assert!(st.crop_err.is_some());
+        st.crop_text = ["0", "0", "six", "4000"].map(String::from);
+        assert!(!apply_typed_crop(&mut ed, &mut st, v, Units::Metric));
+        assert_eq!(ed.model.view_crop(v).unwrap(), Some([0.0, -0.5, 6.0, 4.0]), "a refusal keeps the region");
+        ed.undo();
+        assert_eq!(ed.model.view_crop(v).unwrap(), None, "one undo step");
+
+        // a section's far clip depth, typed
+        let s = ddc_model::SectionSpec {
+            kind: ddc_model::ViewKind::Section,
+            name: "A".into(),
+            a: (0.0, 0.0),
+            b: (10.0, 0.0),
+            depth: 8.0,
+            far_clip: false,
+        };
+        let id = ed.add_view(&s).unwrap();
+        st.view = Some(ViewKey::Section(id));
+        st.far_text = "2500".into();
+        assert!(apply_far(&mut ed, &mut st, id, true, Units::Metric));
+        let now = ed.model.view_def(id).unwrap();
+        assert_eq!((now.far_clip, now.depth), (true, 2.5));
+        st.far_text = "0".into();
+        assert!(!apply_far(&mut ed, &mut st, id, true, Units::Metric) && st.crop_err.is_some());
+        ed.undo();
+        assert_eq!(ed.model.view_def(id).unwrap().far_clip, false, "one undo step");
+    }
 
     #[test]
     fn tables_use_the_sticky_frame_and_the_row_token() {

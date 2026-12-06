@@ -14,5 +14,8 @@
  "view_range.err.top_below_cut": "範囲の上端は切断面より下にできません",
  "view_range.crop": "トリミング領域",
  "view_range.crop.hint": "内側だけが表示されます。シートと印刷でも同じです。平面図で枠をドラッグして変更します。",
- "view_range.crop.small": "トリミング領域は各辺 0.1 m 以上です"
+ "view_range.crop.small": "トリミング領域は各辺 0.1 m 以上です",
+ "view_range.far": "遠方クリップ",
+ "view_range.far.hint": "ビューの奥行きより先は描画されません。シートと印刷でも同じです。",
+ "view_range.far.err": "ビューの奥行きは 0 より大きい長さです"
 }

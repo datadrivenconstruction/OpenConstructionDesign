@@ -190,6 +190,21 @@ fn seed_in(app: &mut EditorApp, which: &str) -> Result<(), String> {
             ];
             ("Crop this plan to the left part and hide the rooms".to_string(), s, ddc_ai::Mode::Propose)
         }
+        "section-crop" => {
+            // the newest section cropped to the left half of what it draws
+            let m = &app.ed.model;
+            let defs = m.view_defs().map_err(|e| e.to_string())?;
+            let (id, _) = defs.iter().max_by_key(|d| d.0).ok_or("section-crop: no section yet")?;
+            let g = m.grid_axes(None).map_err(|e| e.to_string())?;
+            let b = ddc_io::sheets::extent(&m.draw_view_def(*id, &g).map_err(|e| e.to_string())?);
+            let crop = [b[0] - 0.3, b[1] - 0.3, (b[0] + b[2]) / 2.0, b[3] + 0.3];
+            let args = serde_json::json!({"title": "Left half", "view": format!("view:{id}"), "crop": crop});
+            let s = vec![
+                vec![Script::Tool { name: "set_view_crop".to_string(), args }],
+                vec![Script::Text("Cropped the section to its left half. **Apply** to keep it.".into())],
+            ];
+            ("Crop this section to its left half".to_string(), s, ddc_ai::Mode::Propose)
+        }
         "error" => {
             let (p, _) = asking(app.sh.cat.lang.code(), true);
             let e = ddc_ai::ProviderError::Auth;
@@ -197,7 +212,7 @@ fn seed_in(app: &mut EditorApp, which: &str) -> Result<(), String> {
         }
         _ => {
             let (p, s, m) = turns(which)
-                .ok_or("ai-demo chat|read|build|steps|grow|ask|ask-long|stream|error|empty|view-crop")?;
+                .ok_or("ai-demo chat|read|build|steps|grow|ask|ask-long|stream|error|empty|view-crop|section-crop")?;
             (p.to_string(), s, m)
         }
     };

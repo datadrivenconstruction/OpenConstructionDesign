@@ -14,5 +14,8 @@
  "view_range.err.top_below_cut": "Toppen af området må ikke være under snitplanen",
  "view_range.crop": "Beskæringsområde",
  "view_range.crop.hint": "Kun det, der er indenfor, vises, også på ark og udskrifter. Træk dens ramme på planen for at ændre den.",
- "view_range.crop.small": "Et beskæringsområde er mindst 0,1 m på hver side"
+ "view_range.crop.small": "Et beskæringsområde er mindst 0,1 m på hver side",
+ "view_range.far": "Fjern beskæring",
+ "view_range.far.hint": "Ud over visningsdybden tegnes intet, heller ikke på ark og udskrifter.",
+ "view_range.far.err": "Visningsdybden er en længde over nul"
 }

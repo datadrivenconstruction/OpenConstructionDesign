@@ -14,5 +14,8 @@
  "view_range.err.top_below_cut": "Toppen av området må ikke være under snittplanet",
  "view_range.crop": "Beskjæringsområde",
  "view_range.crop.hint": "Bare det som er innenfor vises, også på ark og utskrifter. Dra rammen på planen for å endre det.",
- "view_range.crop.small": "Et beskjæringsområde er minst 0,1 m per side"
+ "view_range.crop.small": "Et beskjæringsområde er minst 0,1 m per side",
+ "view_range.far": "Fjern beskjæring",
+ "view_range.far.hint": "Bortenfor visningsdybden tegnes ingenting, heller ikke på ark og utskrifter.",
+ "view_range.far.err": "Visningsdybden er en lengde over null"
 }

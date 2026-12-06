@@ -14,5 +14,8 @@
  "view_range.err.top_below_cut": "Horní hrana rozsahu nesmí být pod řeznou rovinou",
  "view_range.crop": "Oblast oříznutí",
  "view_range.crop.hint": "Zobrazí se jen to, co je uvnitř, i na výkresech a při tisku. Změníte ji tažením rámečku v půdorysu.",
- "view_range.crop.small": "Oblast oříznutí má každou stranu alespoň 0,1 m"
+ "view_range.crop.small": "Oblast oříznutí má každou stranu alespoň 0,1 m",
+ "view_range.far": "Vzdálené oříznutí",
+ "view_range.far.hint": "Za hloubkou pohledu se nic nekreslí, ani na výkresech a při tisku.",
+ "view_range.far.err": "Hloubka pohledu je délka větší než nula"
 }

@@ -14,5 +14,8 @@
  "view_range.err.top_below_cut": "Hindi dapat nasa ibaba ng cut plane ang tuktok ng saklaw",
  "view_range.crop": "Crop region",
  "view_range.crop.hint": "Ang nasa loob lamang ang ipinapakita, pati sa mga sheet at print. I-drag ang frame nito sa plano para baguhin.",
- "view_range.crop.small": "Ang crop region ay hindi bababa sa 0.1 m bawat gilid"
+ "view_range.crop.small": "Ang crop region ay hindi bababa sa 0.1 m bawat gilid",
+ "view_range.far": "Far clip",
+ "view_range.far.hint": "Walang iginuguhit lampas sa lalim ng view, pati sa mga sheet at print.",
+ "view_range.far.err": "Ang lalim ng view ay haba na higit sa zero"
 }

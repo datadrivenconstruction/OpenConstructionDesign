@@ -575,7 +575,7 @@ impl PlanView {
                 }
             }
         }
-        let crop_took = self.crop.input(ui, &resp, ed, &to_s, &to_w);
+        let crop_took = self.crop.input(ui, &resp, ed, ddc_model::ViewKey::Plan(ed.level), &to_s, &to_w);
         let dim_took = !crop_took && self.dim_input(&resp, ed, &to_w);
         let consumed = crop_took || self.b.input(ui, &resp, ed, &to_w, 8.0 / self.scale);
         if dim_took {
@@ -691,7 +691,7 @@ impl PlanView {
         let full = ui.painter_at(rect);
         full.rect_filled(rect, 0.0, t.paper);
         // a cropped plan is drawn only inside its region; the frame stays on the full pane
-        let crop = self.crop.crop(ed).map(|c| crate::plan_crop::screen(c, &to_s));
+        let crop = self.crop.crop(ed, ddc_model::ViewKey::Plan(ed.level)).map(|c| crate::plan_crop::screen(c, &to_s));
         if let Some(r) = crop {
             self.crop.paint(&full, r, t);
         }

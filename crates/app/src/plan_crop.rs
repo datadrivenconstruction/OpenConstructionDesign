@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! A plan's crop region on the canvas: the plan is drawn only inside it, its frame shows and an
+//! A view's crop region on a plan or section canvas: the view is drawn only inside it, its frame shows and an
 //! edge or a corner dragged in select mode moves it. Release writes `Model::set_view_crop`, the
 //! command view properties and the assistant use, as one undo step.
 
@@ -23,8 +23,8 @@ const TOP: u8 = 8;
 pub struct CropUi {
     /// The edges held and the region as dragged so far.
     drag: Option<(u8, [f64; 4])>,
-    /// `Editor::cache_key` and level the stored region was read under.
-    cache: Option<((u64, u64), i64, Option<[f64; 4]>)>,
+    /// `Editor::cache_key` and view the stored region was read under.
+    cache: Option<((u64, u64), ViewKey, Option<[f64; 4]>)>,
 }
 
 /// The region in screen points, `to_s` mapping model to screen (y up becomes y down).
@@ -71,17 +71,22 @@ pub fn moved(c: [f64; 4], edges: u8, w: V2) -> [f64; 4] {
 }
 
 impl CropUi {
-    /// The region shown now: the one being dragged, else the stored one of the level's plan.
-    pub fn crop(&mut self, ed: &Editor) -> Option<[f64; 4]> {
+    /// An edge is held: the canvas does not pan with this drag.
+    pub fn dragging(&self) -> bool {
+        self.drag.is_some()
+    }
+
+    /// The region shown now: the one being dragged, else the stored one of view `v`.
+    pub fn crop(&mut self, ed: &Editor, v: ViewKey) -> Option<[f64; 4]> {
         if let Some((_, c)) = self.drag {
             return Some(c);
         }
         let key = ed.cache_key();
         match self.cache {
-            Some((k, l, c)) if k == key && l == ed.level => c,
+            Some((k, w, c)) if k == key && w == v => c,
             _ => {
-                let c = ed.model.view_crop(ViewKey::Plan(ed.level)).unwrap_or(None);
-                self.cache = Some((key, ed.level, c));
+                let c = ed.model.view_crop(v).unwrap_or(None);
+                self.cache = Some((key, v, c));
                 c
             }
         }
@@ -93,11 +98,12 @@ impl CropUi {
         ui: &egui::Ui,
         resp: &egui::Response,
         ed: &mut Editor,
+        v: ViewKey,
         to_s: &impl Fn(V2) -> Pos2,
         to_w: &impl Fn(Pos2) -> V2,
     ) -> bool {
         let free = !ed.tool_armed() && !ed.opening_mode;
-        let Some(c) = self.crop(ed) else {
+        let Some(c) = self.crop(ed, v) else {
             self.drag = None;
             return false;
         };
@@ -122,7 +128,6 @@ impl CropUi {
         }
         if resp.drag_stopped_by(primary) || !ui.input(|i| i.pointer.primary_down()) {
             let (_, done) = self.drag.take().unwrap_or((edges, held));
-            let v = ViewKey::Plan(ed.level);
             if Some(done) != ed.model.view_crop(v).unwrap_or(None) {
                 crate::view_gfx_ui::run(ed, move |m| m.set_view_crop(v, Some(done)));
             }

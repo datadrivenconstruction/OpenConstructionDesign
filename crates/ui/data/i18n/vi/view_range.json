@@ -14,5 +14,8 @@
  "view_range.err.top_below_cut": "Đỉnh của phạm vi không được thấp hơn mặt phẳng cắt",
  "view_range.crop": "Vùng cắt",
  "view_range.crop.hint": "Chỉ hiện phần bên trong, cả trên bản vẽ và khi in. Kéo khung của nó trên mặt bằng để thay đổi.",
- "view_range.crop.small": "Vùng cắt mỗi cạnh ít nhất 0,1 m"
+ "view_range.crop.small": "Vùng cắt mỗi cạnh ít nhất 0,1 m",
+ "view_range.far": "Cắt xa",
+ "view_range.far.hint": "Không vẽ gì ngoài độ sâu khung nhìn, cả trên bản vẽ và khi in.",
+ "view_range.far.err": "Độ sâu khung nhìn là độ dài lớn hơn không"
 }
