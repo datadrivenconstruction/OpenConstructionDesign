@@ -3,14 +3,14 @@
 Generated from `crates/ai/data/ui_coverage.tsv` by `crates/ai/tests/ui_coverage.rs`;
 edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 
-584 commands: 135 with an API tool, 320 UI-only, 129 model edits without an API form yet.
+584 commands: 136 with an API tool, 319 UI-only, 129 model edits without an API form yet.
 
 | Kind | Meaning | Commands |
 |---|---|---|
-| api | an API tool does the same | 135 |
+| api | an API tool does the same | 136 |
 | view | UI-only: changes the view or the display, not the model | 109 |
 | nav | UI-only: moves around the project: views, levels, tabs | 36 |
-| dialog | UI-only: opens a window; its edits are their own commands | 84 |
+| dialog | UI-only: opens a window; its edits are their own commands | 83 |
 | select | UI-only: changes the selection, which the API names by reference instead | 14 |
 | file | UI-only: opens, saves or exchanges files on the person's disk | 25 |
 | session | UI-only: drives the editor session: tool state, undo, chat, panels | 49 |
@@ -320,7 +320,7 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `mgr.object_styles` | dialog |  | object styles window |
 | `mgr.open_big` | file |  | open big file in background |
 | `mgr.params` | dialog |  | parameters panel |
-| `mgr.phases` | dialog |  | phases window |
+| `mgr.phases` | api | `set_view_phase` | phases window; view phase and filter per view |
 | `mgr.project_info` | dialog |  | project info window |
 | `mgr.project_params` | dialog |  | project parameters window |
 | `mgr.purge` | dialog |  | purge list dialog; purge_unused data_ui.rs:956 inside |

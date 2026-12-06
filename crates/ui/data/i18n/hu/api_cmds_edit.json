@@ -22,5 +22,7 @@
  "api.cmd.measure_save": "Mérés mentése nézetbe",
  "api.cmd.edit_mass": "Előzménylépés hozzáadása egy tömeghez: kihúzás, dőlés, héj, lekerekítés, letörés, eltolás vagy szétvágás",
  "api.cmd.mass_to_family": "Építőelem-család készítése egy tömeg idővonalából",
- "api.cmd.set_georef": "Georeferencia beállítása: alappont, elforgatás, méretarány, koordináta-rendszer"
+ "api.cmd.set_georef": "Georeferencia beállítása: alappont, elforgatás, méretarány, koordináta-rendszer",
+ "api.cmd.set_georef": "Georeferencia beállítása: alappont, elforgatás, méretarány, koordináta-rendszer",
+ "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)"
 }
