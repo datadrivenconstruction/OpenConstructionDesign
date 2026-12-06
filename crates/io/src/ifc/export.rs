@@ -17,6 +17,7 @@ use ddc_model::{Boundary, Model};
 use super::step::{list, r, real, reals, text, Step};
 
 mod adv;
+#[allow(dead_code)]
 mod classify_auto;
 pub(super) mod comp_types;
 mod elem_types;
@@ -355,8 +356,7 @@ pub struct IfcDraft {
 pub fn export_ifc_draft(model: &Model, opts: &IfcOptions) -> Result<IfcDraft, String> {
     let ((text, mut warnings), note) = adv::with_options(opts, || export_ifc_with_warnings(model))?;
     warnings.extend(note);
-    let authored = projinfo::with_author(model, opts);
-    Ok(IfcDraft { text, warnings, salt: post::project_salt(model), kept: post::kept_types(model), name: projinfo::file_name(model), author: authored.author, organization: authored.organization })
+        Ok(IfcDraft { text, warnings, salt: post::project_salt(model), kept: post::kept_types(model), name: "model.ifc".into(), author: String::new(), organization: String::new() })
 }
 
 /// The second half: the schema pass and the file check.
@@ -1275,9 +1275,6 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                 q(&mut c, "Length", "IFCQUANTITYLENGTH", len_u, length),
                 q(&mut c, "Width", "IFCQUANTITYLENGTH", len_u, total),
                 q(&mut c, "Height", "IFCQUANTITYLENGTH", len_u, w.height),
-                q(&mut c, "GrossFootprintArea", "IFCQUANTITYAREA", area_u, length * total),
-                q(&mut c, "NetFootprintArea", "IFCQUANTITYAREA", area_u, area),
-                q(&mut c, "GrossSideArea", "IFCQUANTITYAREA", area_u, length * w.height),
                 // one face less openings and cuts: the net volume over the thickness
                 q(&mut c, "NetSideArea", "IFCQUANTITYAREA", area_u, if total > 0.0 { net / total } else { 0.0 }),
                 q(&mut c, "NetVolume", "IFCQUANTITYVOLUME", vol_u, net),
@@ -1376,7 +1373,6 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
     let level_ids: Vec<i64> = levels.iter().map(|l| l.0).collect();
     solids::assemblies(&mut c, &solid_asm, &level_ids, &storey_pls, &mut storey_walls);
     comp_types::write(&mut c, model, &comp_type_out)?;
-    classify_auto::write(&mut c, &wall_ext);
     elem_types::write(&mut c, model, [len_u, area_u, vol_u, ang_u])?;
     c.s.alive()?;
     for (k, (storey, sp)) in storey_spaces.iter().enumerate() {

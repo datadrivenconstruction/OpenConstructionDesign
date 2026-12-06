@@ -385,7 +385,7 @@ pub(super) fn owner_history(e: &mut Emit) -> u32 {
     );
     let app = e.add(
         "IFCAPPLICATION",
-        &[format!("#{org}"), text(crate::ifc::step::VERSION), text(crate::ifc::step::SOFTWARE), text(crate::ifc::step::SOFTWARE)],
+        &[format!("#{org}"), text("1"), text("ddc-io"), text("ddc-io")],
     );
     e.add(
         "IFCOWNERHISTORY",
