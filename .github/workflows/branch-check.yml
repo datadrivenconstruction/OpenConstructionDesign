@@ -40,6 +40,10 @@ on:
       list_features:
         description: crates whose test list is counted without and with `--features generator` (the gated generator tests)
         default: ''
+      cross:
+        description: "also the whole-app suites of tests/cross.txt whenever app code is tested (ddc-app changed or app_filter given)"
+        type: boolean
+        default: true
 permissions:
   contents: read
 concurrency:
@@ -175,10 +179,15 @@ jobs:
         env:
           FILTER: ${{ inputs.app_filter }}
           LANGUAGE: ${{ inputs.language }}
+          CROSS: ${{ inputs.cross }}
         run: |
           echo "changed crates: $pkgs"
           app_filter="$FILTER"
           if [ "$LANGUAGE" = true ]; then app_filter="$app_filter $(grep -v '^#' tests/language.txt | tr -s '[:space:]' ' ')"; fi
+          # whole-app suites: before, only the train gate ran them, and one red there dropped the train
+          if [ "$CROSS" != false ] && [ -f tests/cross.txt ] && { [ -n "$app_filter" ] || git diff --name-only "$main_sha" HEAD | grep -q '^crates/app/'; }; then
+            app_filter="$app_filter $(grep -v '^#' tests/cross.txt | tr -s '[:space:]' ' ')"
+          fi
           app_filter=$(echo $app_filter)
           echo "app_filter=$app_filter" >> "$GITHUB_ENV"
           echo "app filter: $app_filter"
