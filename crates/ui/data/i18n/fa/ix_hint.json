@@ -56,5 +56,8 @@
  "ix.snap.param": "پارامتر",
  "ix.snap.free": "آزاد",
  "ix.help.title": "کلیدها اکنون: {tool}",
- "ix.now": "اکنون"
+ "ix.now": "اکنون",
+ "ix.hint.sec_start": "ابتدای خط برش",
+ "ix.hint.sec_end": "انتهای خط: برش را اضافه می‌کند",
+ "ix.hint.sec_flip": "برگرداندن سمت نما"
 }

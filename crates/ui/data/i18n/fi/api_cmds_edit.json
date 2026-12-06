@@ -24,5 +24,7 @@
  "api.cmd.mass_to_family": "Luo komponenttiperhe massan aikajanasta",
  "api.cmd.set_georef": "Aseta georeferenssi: peruspiste, kierto, mittakaava, koordinaattijärjestelmä",
  "api.cmd.set_view_visibility": "Näytä tai piilota luokka näkymässä",
- "api.cmd.set_view_crop": "Aseta tai poista näkymän rajausalue"
+ "api.cmd.set_view_crop": "Aseta tai poista näkymän rajausalue",
+ "api.cmd.set_view_props": "Muuta näkymän mittakaavaa, detaljitasoa, näkymäaluetta, takaleikkausta tai mallia",
+ "api.cmd.create_section": "Luo leikkausnäkymä viivaa pitkin"
 }

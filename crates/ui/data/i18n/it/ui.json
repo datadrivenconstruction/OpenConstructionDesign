@@ -130,7 +130,7 @@
  "hint.curtain.first": "Facciata continua: scegli il punto iniziale · Tab aggancio · Esc annulla",
  "hint.curtain.next": "Facciata continua: scegli il punto finale · Spazio ribalta · Esc termina",
  "hint.opening.place": "Apertura: passa su un muro e clicca · digita una distanza · Spazio lato · F cerniera · Esc annulla",
- "hint.section.first": "Sezione: scegli inizio e fine della linea · Spazio ribalta vista · Esc annulla",
+ "hint.section.first": "Sezione: scegli l'inizio della linea · Esc annulla",
  "status.grid": "Griglia {step} m",
  "status.input": "Input: {v}",
  "status.on": "attivo",
@@ -191,5 +191,6 @@
   "=0": "Nessun avviso",
   "one": "# avviso",
   "other": "# avvisi"
- }
+ },
+ "hint.section.next": "Sezione: scegli la fine della linea, la vista guarda alla sua sinistra · Spazio ribalta vista · Esc scarta il punto"
 }

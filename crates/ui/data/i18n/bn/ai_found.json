@@ -38,5 +38,8 @@
  "ai_found.view.hidden": {
   "one": "# টি উপাদান লুকানো",
   "other": "# টি উপাদান লুকানো"
- }
+ },
+ "ai.tool.set_view_props": "ভিউয়ের বৈশিষ্ট্য বদলানো",
+ "ai.tool.create_section": "সেকশন তৈরি করা",
+ "ai.tool.set_3d_view": "3D ভিউ সমন্বয় করা"
 }

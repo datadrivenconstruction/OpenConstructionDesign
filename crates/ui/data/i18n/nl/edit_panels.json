@@ -60,5 +60,6 @@
  "edit_panels.wt.arc_pts": "geef het begin en eind op, dan de straal",
  "edit_panels.wt.first_pt": "geef eerst het startpunt op",
  "edit_panels.dim.min_refs": "geef minstens twee referenties op",
- "edit_panels.dim.fail": "maat niet aangemaakt: {e}"
+ "edit_panels.dim.fail": "maat niet aangemaakt: {e}",
+ "edit_panels.sec.added_grips": "“{name}” toegevoegd: sleep de pijl om de zijde te draaien en de streeplijn om de diepte in te stellen"
 }

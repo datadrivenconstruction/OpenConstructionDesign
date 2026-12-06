@@ -56,5 +56,8 @@
  "ix.snap.param": "parâmetro",
  "ix.snap.free": "livre",
  "ix.help.title": "Teclas agora: {tool}",
- "ix.now": "Agora"
+ "ix.now": "Agora",
+ "ix.hint.sec_start": "Início da linha de corte",
+ "ix.hint.sec_end": "Fim da linha: adiciona o corte",
+ "ix.hint.sec_flip": "Inverter o lado da vista"
 }

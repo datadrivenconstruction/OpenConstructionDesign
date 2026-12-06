@@ -56,5 +56,8 @@
  "ix.snap.param": "パラメータ",
  "ix.snap.free": "フリー",
  "ix.help.title": "現在のキー: {tool}",
- "ix.now": "現在"
+ "ix.now": "現在",
+ "ix.hint.sec_start": "断面線の始点",
+ "ix.hint.sec_end": "線の終点: 断面を追加",
+ "ix.hint.sec_flip": "ビューの向きを反転"
 }

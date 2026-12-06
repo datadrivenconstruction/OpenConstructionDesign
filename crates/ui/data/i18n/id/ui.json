@@ -130,7 +130,7 @@
  "hint.curtain.first": "Dinding tirai: pilih titik awal · Tab tempel · Esc batal",
  "hint.curtain.next": "Dinding tirai: pilih titik akhir · Spasi balik · Esc selesai",
  "hint.opening.place": "Bukaan: arahkan ke dinding dan klik · ketik offset · Spasi sisi · F engsel · Esc batal",
- "hint.section.first": "Potongan: pilih awal dan akhir garis · Spasi balik tampilan · Esc batal",
+ "hint.section.first": "Potongan: pilih awal garis · Esc batal",
  "status.grid": "Kisi {step} m",
  "status.input": "Masukan: {v}",
  "status.on": "hidup",
@@ -191,5 +191,6 @@
   "=0": "Tidak ada peringatan",
   "one": "# peringatan",
   "other": "# peringatan"
- }
+ },
+ "hint.section.next": "Potongan: pilih akhir garis, tampilan menghadap ke kirinya · Spasi balik tampilan · Esc buang titik"
 }

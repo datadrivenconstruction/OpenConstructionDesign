@@ -60,5 +60,6 @@
  "edit_panels.wt.arc_pts": "ange start och slut, sedan radien",
  "edit_panels.wt.first_pt": "ange startpunkten först",
  "edit_panels.dim.min_refs": "ange minst två referenser",
- "edit_panels.dim.fail": "mått skapades inte: {e}"
+ "edit_panels.dim.fail": "mått skapades inte: {e}",
+ "edit_panels.sec.added_grips": "”{name}” tillagd: dra i pilen för att vända sidan och i den streckade kanten för att ange djupet"
 }

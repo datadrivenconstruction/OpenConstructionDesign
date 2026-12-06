@@ -132,7 +132,7 @@
  "hint.curtain.first": "Prosklená stěna: vyberte počáteční bod · Tab přichytit · Esc zrušit",
  "hint.curtain.next": "Prosklená stěna: vyberte koncový bod · Mezerník otočit · Esc dokončit",
  "hint.opening.place": "Otvor: najeďte na stěnu a klikněte · zadejte odsazení · Mezerník strana · F závěs · Esc zrušit",
- "hint.section.first": "Řez: vyberte začátek a konec čáry · Mezerník otočit pohled · Esc zrušit",
+ "hint.section.first": "Řez: vyberte začátek čáry · Esc zrušit",
  "status.grid": "Mřížka {step} m",
  "status.input": "Vstup: {v}",
  "status.on": "zapnuto",
@@ -194,5 +194,6 @@
   "one": "# varování",
   "few": "# varování",
   "other": "# varování"
- }
+ },
+ "hint.section.next": "Řez: vyberte konec čáry, pohled se dívá vlevo od ní · Mezerník otočit pohled · Esc zahodit bod"
 }

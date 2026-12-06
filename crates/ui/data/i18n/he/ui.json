@@ -132,7 +132,7 @@
  "hint.curtain.first": "קיר מסך: בחר נקודת התחלה · Tab הצמדה · Esc ביטול",
  "hint.curtain.next": "קיר מסך: בחר נקודת סיום · Space הפוך · Esc סיום",
  "hint.opening.place": "פתח: רחף מעל קיר ולחץ · הקלד היסט · Space צד · F ציר · Esc ביטול",
- "hint.section.first": "חתך: בחר תחילת וסוף קו · Space הפוך מבט · Esc ביטול",
+ "hint.section.first": "חתך: בחר תחילת קו · Esc ביטול",
  "status.grid": "רשת {step} m",
  "status.input": "קלט: {v}",
  "status.on": "מופעל",
@@ -194,5 +194,6 @@
   "one": "# אזהרה",
   "two": "# אזהרות",
   "other": "# אזהרות"
- }
+ },
+ "hint.section.next": "חתך: בחר סוף קו, המבט פונה לשמאלו · Space הפוך מבט · Esc בטל את הנקודה"
 }

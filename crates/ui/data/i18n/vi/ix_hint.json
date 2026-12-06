@@ -56,5 +56,8 @@
  "ix.snap.param": "tham số",
  "ix.snap.free": "tự do",
  "ix.help.title": "Phím hiện tại: {tool}",
- "ix.now": "Hiện tại"
+ "ix.now": "Hiện tại",
+ "ix.hint.sec_start": "Điểm đầu của đường mặt cắt",
+ "ix.hint.sec_end": "Điểm cuối của đường: thêm mặt cắt",
+ "ix.hint.sec_flip": "Lật phía của góc nhìn"
 }

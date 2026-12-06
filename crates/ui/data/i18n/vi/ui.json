@@ -130,7 +130,7 @@
  "hint.curtain.first": "Tường rèm: chọn điểm đầu · Tab bắt điểm · Esc hủy",
  "hint.curtain.next": "Tường rèm: chọn điểm cuối · Space lật · Esc hoàn thành",
  "hint.opening.place": "Lỗ mở: di chuột qua tường và nhấn · nhập khoảng lệch · Space phía · F bản lề · Esc hủy",
- "hint.section.first": "Mặt cắt: chọn điểm đầu và điểm cuối của đường · Space lật góc nhìn · Esc hủy",
+ "hint.section.first": "Mặt cắt: chọn điểm đầu của đường · Esc hủy",
  "status.grid": "Lưới {step} m",
  "status.input": "Nhập: {v}",
  "status.on": "bật",
@@ -191,5 +191,6 @@
   "=0": "Không có cảnh báo",
   "one": "# cảnh báo",
   "other": "# cảnh báo"
- }
+ },
+ "hint.section.next": "Mặt cắt: chọn điểm cuối của đường, góc nhìn hướng về bên trái của nó · Space lật góc nhìn · Esc bỏ điểm"
 }

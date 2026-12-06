@@ -60,5 +60,6 @@
  "edit_panels.wt.arc_pts": "ระบุจุดเริ่มและจุดปลาย แล้วรัศมี",
  "edit_panels.wt.first_pt": "ระบุจุดเริ่มก่อน",
  "edit_panels.dim.min_refs": "ระบุการอ้างอิงอย่างน้อยสองรายการ",
- "edit_panels.dim.fail": "ยังไม่ได้สร้างขนาด: {e}"
+ "edit_panels.dim.fail": "ยังไม่ได้สร้างขนาด: {e}",
+ "edit_panels.sec.added_grips": "เพิ่ม “{name}” แล้ว: ลากลูกศรเพื่อกลับด้าน และลากขอบเส้นประเพื่อกำหนดความลึก"
 }

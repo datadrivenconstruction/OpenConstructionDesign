@@ -60,5 +60,6 @@
  "edit_panels.wt.arc_pts": "ابتدا و انتها، سپس شعاع را مشخص کنید",
  "edit_panels.wt.first_pt": "ابتدا نقطهٔ شروع را مشخص کنید",
  "edit_panels.dim.min_refs": "حداقل دو مرجع مشخص کنید",
- "edit_panels.dim.fail": "بُعد ساخته نشد: {e}"
+ "edit_panels.dim.fail": "بُعد ساخته نشد: {e}",
+ "edit_panels.sec.added_grips": "«{name}» اضافه شد: برای چرخاندن سمت، پیکان و برای تعیین عمق، لبه خط‌چین را بکشید"
 }
