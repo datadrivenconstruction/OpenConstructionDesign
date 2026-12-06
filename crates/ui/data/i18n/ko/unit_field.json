@@ -1,0 +1,7 @@
+{
+ "unit_fmt.units.in_field": "{field}: {why}",
+ "unit_fmt.field.distance": "거리",
+ "unit_fmt.field.elevation": "고도",
+ "unit_fmt.field.offset": "오프셋",
+ "unit_fmt.field.value": "값"
+}

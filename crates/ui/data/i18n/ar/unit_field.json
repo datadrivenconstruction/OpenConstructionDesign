@@ -1,0 +1,7 @@
+{
+ "unit_fmt.units.in_field": "{field}: {why}",
+ "unit_fmt.field.distance": "المسافة",
+ "unit_fmt.field.elevation": "المنسوب",
+ "unit_fmt.field.offset": "الإزاحة",
+ "unit_fmt.field.value": "القيمة"
+}

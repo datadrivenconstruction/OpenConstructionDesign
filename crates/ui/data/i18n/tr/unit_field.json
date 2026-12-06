@@ -1,0 +1,7 @@
+{
+ "unit_fmt.units.in_field": "{field}: {why}",
+ "unit_fmt.field.distance": "Mesafe",
+ "unit_fmt.field.elevation": "Kot",
+ "unit_fmt.field.offset": "Öteleme",
+ "unit_fmt.field.value": "Değer"
+}

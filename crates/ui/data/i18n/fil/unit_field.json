@@ -1,0 +1,7 @@
+{
+ "unit_fmt.units.in_field": "{field}: {why}",
+ "unit_fmt.field.distance": "Distansya",
+ "unit_fmt.field.elevation": "Elebasyon",
+ "unit_fmt.field.offset": "Offset",
+ "unit_fmt.field.value": "Halaga"
+}
