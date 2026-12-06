@@ -1,0 +1,13 @@
+{
+ "tool.sketch.finish_tip": "Cierra el contorno y crea el elemento (Enter)",
+ "tool.sketch.cancel_tip": "Descarta todo el contorno; la herramienta sigue activa (Esc retrocede un punto)",
+ "tool.sketch.cancel_none": "Aún no hay nada dibujado",
+ "tool.err.no_walls_picked": "Primero haga clic en los muros del contorno",
+ "hint.floor.made": "Creado: Forjado · haga clic para el siguiente",
+ "hint.struct_slab.made": "Creado: Losa estructural · haga clic para el siguiente",
+ "hint.ceiling.made": "Creado: Techo · haga clic para el siguiente",
+ "hint.roof.made": "Creado: Cubierta · haga clic para el siguiente",
+ "hint.ceiling.pick": "Techo: haga clic dentro de un circuito de muros · para dibujar el contorno, desactive «Automático desde muros»",
+ "cmd.arch.floor.gloss": "losa del nivel",
+ "cmd.arch.ceiling.gloss": "suspendido, bajo el forjado"
+}

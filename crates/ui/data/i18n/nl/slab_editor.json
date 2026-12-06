@@ -1,0 +1,13 @@
+{
+ "tool.sketch.finish_tip": "Sluit de omtrek en maakt het element (Enter)",
+ "tool.sketch.cancel_tip": "Verwerpt de hele omtrek; het gereedschap blijft actief (Esc gaat één punt terug)",
+ "tool.sketch.cancel_none": "Nog niets geschetst",
+ "tool.err.no_walls_picked": "Klik eerst op de wanden van de omtrek",
+ "hint.floor.made": "Gemaakt: Vloer · klik voor de volgende",
+ "hint.struct_slab.made": "Gemaakt: Constructieve plaat · klik voor de volgende",
+ "hint.ceiling.made": "Gemaakt: Plafond · klik voor de volgende",
+ "hint.roof.made": "Gemaakt: Dak · klik voor de volgende",
+ "hint.ceiling.pick": "Plafond: klik binnen een wandlus · om de omtrek te schetsen, zet ‘Automatisch vanuit wanden’ uit",
+ "cmd.arch.floor.gloss": "vloerplaat van de bouwlaag",
+ "cmd.arch.ceiling.gloss": "verlaagd, onder de vloer"
+}
