@@ -73,8 +73,8 @@ pub(crate) fn picker_w(ui: &egui::Ui, th: &ddc_ui::Theme, cell: f32) -> f32 {
 /// grows into the free part of its label cell, a longer name is elided with a tooltip.
 pub(crate) fn props_type_want(ui: &egui::Ui, th: &ddc_ui::Theme, name: &str) -> f32 {
     use ddc_ui::theme::{space, Role};
-    let font = th.font(Role::Body);
-    let text = ui.fonts(|f| f.layout_no_wrap(name.to_owned(), font, egui::Color32::WHITE).size().x);
+    // measured as the picker draws it (bidi display order, the same font)
+    let text = ddc_ui::widgets::text::elide(ui, name, th.font(Role::Body), egui::Color32::WHITE, f32::MAX).size().x;
     text + 2.0 * space::SM + space::LG + 1.0 + (crate::ui_kit::WIDGET_W - picker_w(ui, th, crate::ui_kit::WIDGET_W))
 }
 
@@ -334,7 +334,8 @@ mod tests {
         // both wall pickers of Properties carry it, and neither reads a list row any more
         let panels = include_str!("panels.rs");
         assert_eq!(panels.matches("type_items::props_type_row(").count(), 2);
-        assert_eq!(include_str!("type_items.rs").matches("(pick, edit_type_button(ui, icons, th, ru))").count(), 1);
+        let code = include_str!("type_items.rs").split("#[cfg(test)]").next().unwrap();
+        assert_eq!(code.matches("(pick, edit_type_button(ui, icons, th, ru))").count(), 1);
         assert!(!panels.contains("Pick::EditType"));
     }
 
@@ -371,6 +372,7 @@ mod tests {
             assert!(*drawn + 0.5 >= *want, "name {i} is cut: wants {want}, gets {drawn}");
             assert!(*inside, "name {i} stays in the panel");
         }
+        assert!(seen[0].0 > 80.0, "the name is measured: {seen:?}");
         let (want, drawn, inside) = seen[2];
         assert!(drawn < want && inside, "a name longer than the panel stays inside it: {drawn} of {want}");
         assert!(seen[1].1 > crate::ui_kit::WIDGET_W + 1.0, "the cell grows past the old fixed width: {}", seen[1].1);
