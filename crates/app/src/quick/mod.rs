@@ -489,9 +489,7 @@ pub fn save_now(app: &mut EditorApp) {
 fn h_repeat(app: &mut EditorApp) {
     let last = frecency::with(|u| u.last_repeatable(&app.sh.reg).map(String::from));
     let Some(id) = last else {
-        // a state, not an event: shown in passing, the log stays clean
-        let t = app.sh.cat.t("quick.repeat.none");
-        app.sh.toasts.push_passing(Level::Info, t);
+        toast(app, Level::Info, "quick.repeat.none", &[]);
         return;
     };
     let args = app.quick.last_args.clone();

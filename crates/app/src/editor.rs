@@ -1056,51 +1056,7 @@ impl Editor {
                 let msg = stale_join(crate::tr("edst.opening_changed", &[("id", &id.to_string())]), st.as_deref());
                 self.say(sev, msg);
             }
-            // a size that runs past the wall end fits once the opening slides along it: offer that
-            Err(e) => match self.opening_fit_along(id, width, height, sill) {
-                Some(along) => {
-                    let ty = (width, height, sill);
-                    self.refuse(crate::refusals::opening_slide(id, &e, along, ty));
-                }
-                None => self.say(Severity::Refusal, crate::tr("edst.not_changed", &[("e", &e.to_string())])),
-            },
-        }
-    }
-
-    /// Where opening `id` would take the new size without leaving its wall or meeting another
-    /// opening: the nearest start to its own; None when no slide helps.
-    pub fn opening_fit_along(&self, id: i64, width: f64, height: f64, sill: f64) -> Option<f64> {
-        let o = self.opening(id)?;
-        let h = self.host_of(o.wall)?;
-        let room = h.len() - width;
-        if !(room >= 0.0) {
-            return None;
-        }
-        let ty = OpeningType { kind: o.kind, width, height, sill, like: None };
-        let along = o.along.clamp(0.0, room);
-        let moved = (along - o.along).abs() > 1e-9;
-        (moved && validate(&h, &self.openings, Some(id), along, &ty).is_ok()).then_some(along)
-    }
-
-    /// Opening `id` at `along` with the new size: one undoable operation.
-    pub fn set_opening_at(&mut self, id: i64, along: f64, width: f64, height: f64, sill: f64) -> bool {
-        let Some(o) = self.opening(id).copied() else {
-            return false;
-        };
-        let mut after = self.spec_of(&o);
-        after.along = along;
-        (after.ty.width, after.ty.height, after.ty.sill) = (width, height, sill);
-        match self.update_opening_op(id, after) {
-            Ok(st) => {
-                let sev = if st.is_some() { Severity::Warning } else { Severity::Info };
-                let msg = stale_join(crate::tr("edst.opening_changed", &[("id", &id.to_string())]), st.as_deref());
-                self.say(sev, msg);
-                true
-            }
-            Err(e) => {
-                self.say(Severity::Refusal, crate::tr("edst.not_changed", &[("e", &e)]));
-                false
-            }
+            Err(e) => self.say(Severity::Refusal, crate::tr("edst.not_changed", &[("e", &e.to_string())])),
         }
     }
 

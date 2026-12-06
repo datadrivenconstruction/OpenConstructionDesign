@@ -1,6 +1,5 @@
 {
  "ix.refuse.opening_wider_than_wall": "Åbningen {w} er bredere end væggen {len}",
  "ix.fix.opening_width": "Bredde {w} mm",
- "ix.fix.wall_extend": "Forlæng væggen til {len} mm",
- "ix.fix.opening_slide": "Flyt den til {at} langs væggen"
+ "ix.fix.wall_extend": "Forlæng væggen til {len} mm"
 }

@@ -2,7 +2,7 @@
  "cmdl.mode_cmd": "Com",
  "cmdl.mode_ai": "IA",
  "cmdl.toggle": "Comandos ou assistente de IA (Ctrl+J)",
- "cmdl.hint": "Comando ou atalho (WA, DO, MV, RO, ?), ponto #x;y, @dx;dy, d<ângulo. Ctrl+J: pergunte ao assistente de IA",
+ "cmdl.hint": "Comando ou atalho (W, L, M, RO), ponto #x;y, @dx;dy, d<ângulo. Ctrl+J: pergunte ao assistente de IA",
  "cmdl.hint_ai": "Pergunte ao assistente de IA sobre o modelo ou peça uma alteração. Ctrl+J: voltar aos comandos",
  "cmdl.sent": "Enviado ao assistente de IA",
  "cmdl.failed": "Não é possível executar «{text}» aqui",

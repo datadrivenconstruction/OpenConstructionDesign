@@ -1,6 +1,5 @@
 {
  "ix.refuse.opening_wider_than_wall": "Aukko {w} on seinää {len} leveämpi",
  "ix.fix.opening_width": "Leveys {w} mm",
- "ix.fix.wall_extend": "Jatka seinää pituuteen {len} mm",
- "ix.fix.opening_slide": "Siirrä seinää pitkin kohtaan {at}"
+ "ix.fix.wall_extend": "Jatka seinää pituuteen {len} mm"
 }

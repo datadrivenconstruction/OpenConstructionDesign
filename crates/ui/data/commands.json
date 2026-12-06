@@ -124,7 +124,6 @@
   "stage": "M3",
   "group": "build",
   "size": "large",
-  "priority": 1,
   "variants": [
    "arch.roof_gable",
    "arch.roof_hip",
