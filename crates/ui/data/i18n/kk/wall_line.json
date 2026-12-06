@@ -3,5 +3,9 @@
  "opt.wall_line.left": "Сол жақ бет",
  "opt.wall_line.centre": "Орталық",
  "opt.wall_line.right": "Оң жақ бет",
- "opt.wall_line.tip": "Сызылған нүктелер қабырғаның қай сызығын ұстанады"
+ "opt.wall_line.tip": "Сызылған нүктелер қабырғаның қай сызығын ұстанады",
+ "opt.wall_offset": "Ығысу",
+ "opt.wall_offset.tip": "Қабырғаның сызықтан бүйірлік ығысуы (солға оң)",
+ "opt.wall_chain": "Тізбек",
+ "opt.wall_chain.tip": "Әр қабырға алдыңғысының соңынан басталады"
 }

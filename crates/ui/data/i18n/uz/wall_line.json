@@ -3,5 +3,9 @@
  "opt.wall_line.left": "Chap yuza",
  "opt.wall_line.centre": "Markaz",
  "opt.wall_line.right": "O'ng yuza",
- "opt.wall_line.tip": "Chizilgan nuqtalar devorning qaysi chizig'iga mos keladi"
+ "opt.wall_line.tip": "Chizilgan nuqtalar devorning qaysi chizig'iga mos keladi",
+ "opt.wall_offset": "Siljish",
+ "opt.wall_offset.tip": "Devorning chiziqdan yon siljishi (chapga musbat)",
+ "opt.wall_chain": "Zanjir",
+ "opt.wall_chain.tip": "Har bir devor oldingisi tugagan joydan boshlanadi"
 }

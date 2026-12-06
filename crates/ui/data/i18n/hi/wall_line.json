@@ -3,5 +3,9 @@
  "opt.wall_line.left": "बायाँ फलक",
  "opt.wall_line.centre": "केंद्र",
  "opt.wall_line.right": "दायाँ फलक",
- "opt.wall_line.tip": "खींचे गए बिंदु दीवार की किस रेखा का अनुसरण करते हैं"
+ "opt.wall_line.tip": "खींचे गए बिंदु दीवार की किस रेखा का अनुसरण करते हैं",
+ "opt.wall_offset": "ऑफ़सेट",
+ "opt.wall_offset.tip": "स्थान रेखा से दीवार का पार्श्व खिसकाव (बाएँ धनात्मक)",
+ "opt.wall_chain": "श्रृंखला",
+ "opt.wall_chain.tip": "हर दीवार पिछली के अंत से शुरू होती है"
 }

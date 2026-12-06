@@ -3,5 +3,9 @@
  "opt.wall_line.left": "Linke Seite",
  "opt.wall_line.centre": "Mitte",
  "opt.wall_line.right": "Rechte Seite",
- "opt.wall_line.tip": "Welcher Linie der Wand die gezeichneten Punkte folgen"
+ "opt.wall_line.tip": "Welcher Linie der Wand die gezeichneten Punkte folgen",
+ "opt.wall_offset": "Versatz",
+ "opt.wall_offset.tip": "Seitlicher Versatz der Wand von der Bezugslinie (positiv nach links)",
+ "opt.wall_chain": "Kette",
+ "opt.wall_chain.tip": "Jede Wand beginnt am Ende der vorigen"
 }

@@ -3,5 +3,9 @@
  "opt.wall_line.left": "Kaliwang mukha",
  "opt.wall_line.centre": "Gitna",
  "opt.wall_line.right": "Kanang mukha",
- "opt.wall_line.tip": "Aling linya ng pader ang sinusunod ng mga iginuhit na punto"
+ "opt.wall_line.tip": "Aling linya ng pader ang sinusunod ng mga iginuhit na punto",
+ "opt.wall_offset": "Offset",
+ "opt.wall_offset.tip": "Gilid na paglipat ng pader mula sa linya (positibo sa kaliwa)",
+ "opt.wall_chain": "Kadena",
+ "opt.wall_chain.tip": "Bawat pader ay nagsisimula kung saan natapos ang nauna"
 }

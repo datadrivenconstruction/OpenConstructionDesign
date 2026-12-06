@@ -3,5 +3,9 @@
  "opt.wall_line.left": "Venstre side",
  "opt.wall_line.centre": "Midten",
  "opt.wall_line.right": "Høyre side",
- "opt.wall_line.tip": "Hvilken linje i veggen de tegnede punktene følger"
+ "opt.wall_line.tip": "Hvilken linje i veggen de tegnede punktene følger",
+ "opt.wall_offset": "Forskyvning",
+ "opt.wall_offset.tip": "Sidelengs forskyvning av veggen fra linjen (positiv mot venstre)",
+ "opt.wall_chain": "Kjede",
+ "opt.wall_chain.tip": "Hver vegg starter der forrige sluttet"
 }

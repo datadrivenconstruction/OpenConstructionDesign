@@ -3,5 +3,9 @@
  "opt.wall_line.left": "Vänster sida",
  "opt.wall_line.centre": "Mitt",
  "opt.wall_line.right": "Höger sida",
- "opt.wall_line.tip": "Vilken linje i väggen de ritade punkterna följer"
+ "opt.wall_line.tip": "Vilken linje i väggen de ritade punkterna följer",
+ "opt.wall_offset": "Förskjutning",
+ "opt.wall_offset.tip": "Sidoförskjutning av väggen från linjen (positiv åt vänster)",
+ "opt.wall_chain": "Kedja",
+ "opt.wall_chain.tip": "Varje vägg börjar där förra slutade"
 }

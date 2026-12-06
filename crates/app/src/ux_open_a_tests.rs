@@ -67,3 +67,27 @@ fn the_wall_location_line_puts_the_axis_on_a_face_or_the_centre() {
     assert!((span[1].0 + span[1].1).abs() < eps, "centre: {:?}", span[1]);
     assert!(span[2].0.abs() < eps && span[2].1 > 0.05, "right face: {:?}", span[2]);
 }
+
+/// C5: a sideways offset moves the body, and with the chain off one click pair is one wall.
+#[test]
+fn the_wall_offset_shifts_the_body_and_chain_off_ends_each_wall() {
+    use crate::wall_tool::Mode;
+    let mut e = Editor::new_in_memory().unwrap();
+    e.wall_offset = 1.0;
+    e.set_mode(Mode::Polyline);
+    click(&mut e, 0.0, 0.0);
+    click(&mut e, 5.0, 0.0);
+    e.handle(Event::Key(Key::Escape));
+    let ys: Vec<f64> = e.plan[0].iter().flatten().flatten().map(|p| p.y).collect();
+    let mid = (ys.iter().cloned().fold(f64::MAX, f64::min) + ys.iter().cloned().fold(f64::MIN, f64::max)) / 2.0;
+    assert!((mid - 1.0).abs() < 1e-6, "centre line shifted 1 m to the left: {mid}");
+
+    let mut e = Editor::new_in_memory().unwrap();
+    e.tool.chain = false;
+    e.set_mode(Mode::Polyline);
+    click(&mut e, 0.0, 0.0);
+    click(&mut e, 5.0, 0.0);
+    click(&mut e, 5.0, 4.0);
+    click(&mut e, 0.0, 4.0);
+    assert_eq!(e.walls.len(), 2, "two separate walls, not a chain of three");
+}

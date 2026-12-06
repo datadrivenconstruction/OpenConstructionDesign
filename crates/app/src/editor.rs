@@ -71,12 +71,13 @@ impl WallLine {
     pub const ALL: [WallLine; 3] = [WallLine::Left, WallLine::Centre, WallLine::Right];
 
     /// `offset0` of a wall of total thickness `t`; None is the centred wall.
-    pub fn offset0(self, t: f64) -> Option<f64> {
-        match self {
-            WallLine::Centre => None,
-            WallLine::Left => Some(-t),
-            WallLine::Right => Some(0.0),
-        }
+    pub fn offset0(self, t: f64, shift: f64) -> Option<f64> {
+        let base = match self {
+            WallLine::Centre => -t / 2.0,
+            WallLine::Left => -t,
+            WallLine::Right => 0.0,
+        };
+        (self != WallLine::Centre || shift != 0.0).then_some(base + shift)
     }
 
     pub fn key(self) -> &'static str {
@@ -289,6 +290,8 @@ pub struct Editor {
     pub current_type: usize,
     /// Which line of the wall the drawn points are: centre or one of the two faces.
     pub wall_line: WallLine,
+    /// Sideways shift of the drawn wall from the location line, m (positive to the left of a to b).
+    pub wall_offset: f64,
     pub height: f64,
     pub tool: WallTool,
     pub walls: Vec<Wall>,
@@ -535,6 +538,7 @@ impl Editor {
             types: vec![],
             current_type: 1,
             wall_line: WallLine::Centre,
+            wall_offset: 0.0,
             height: 3.0,
             tool: WallTool::new(),
             walls: vec![],
@@ -1541,7 +1545,7 @@ impl Editor {
                 Err(e) => refused = Some(e.to_string()),
             }
         }
-        let off0 = self.current_type().and_then(|t| self.wall_line.offset0(t.thickness()));
+        let off0 = self.current_type().and_then(|t| self.wall_line.offset0(t.thickness(), self.wall_offset));
         let g = Gesture {
             bulges: vec![],
             specs: segs

@@ -3,5 +3,9 @@
  "opt.wall_line.left": "الوجه الأيسر",
  "opt.wall_line.centre": "المنتصف",
  "opt.wall_line.right": "الوجه الأيمن",
- "opt.wall_line.tip": "أي خط من الجدار تتبعه النقاط المرسومة"
+ "opt.wall_line.tip": "أي خط من الجدار تتبعه النقاط المرسومة",
+ "opt.wall_offset": "الإزاحة",
+ "opt.wall_offset.tip": "إزاحة الجدار جانبياً عن خط الموضع (موجبة إلى اليسار)",
+ "opt.wall_chain": "سلسلة",
+ "opt.wall_chain.tip": "كل نقرة تبدأ جداراً من نهاية السابق"
 }

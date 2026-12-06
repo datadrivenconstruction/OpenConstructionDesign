@@ -3,5 +3,9 @@
  "opt.wall_line.left": "左侧面",
  "opt.wall_line.centre": "中心",
  "opt.wall_line.right": "右侧面",
- "opt.wall_line.tip": "所绘点沿墙体的哪条线"
+ "opt.wall_line.tip": "所绘点沿墙体的哪条线",
+ "opt.wall_offset": "偏移",
+ "opt.wall_offset.tip": "墙体相对定位线的横向偏移(向左为正)",
+ "opt.wall_chain": "连续",
+ "opt.wall_chain.tip": "每面墙从上一面墙的终点开始"
 }

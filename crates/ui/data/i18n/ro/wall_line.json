@@ -3,5 +3,9 @@
  "opt.wall_line.left": "Fața stângă",
  "opt.wall_line.centre": "Centru",
  "opt.wall_line.right": "Fața dreaptă",
- "opt.wall_line.tip": "Ce linie a peretelui urmează punctele desenate"
+ "opt.wall_line.tip": "Ce linie a peretelui urmează punctele desenate",
+ "opt.wall_offset": "Decalaj",
+ "opt.wall_offset.tip": "Deplasarea laterală a peretelui față de linie (pozitiv spre stânga)",
+ "opt.wall_chain": "Lanț",
+ "opt.wall_chain.tip": "Fiecare perete începe unde s-a terminat precedentul"
 }

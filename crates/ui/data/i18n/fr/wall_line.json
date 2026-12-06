@@ -3,5 +3,9 @@
  "opt.wall_line.left": "Face gauche",
  "opt.wall_line.centre": "Centre",
  "opt.wall_line.right": "Face droite",
- "opt.wall_line.tip": "Quelle ligne du mur suivent les points dessinés"
+ "opt.wall_line.tip": "Quelle ligne du mur suivent les points dessinés",
+ "opt.wall_offset": "Décalage",
+ "opt.wall_offset.tip": "Décalage latéral du mur par rapport à la ligne (positif vers la gauche)",
+ "opt.wall_chain": "Chaîne",
+ "opt.wall_chain.tip": "Chaque mur commence où le précédent finit"
 }

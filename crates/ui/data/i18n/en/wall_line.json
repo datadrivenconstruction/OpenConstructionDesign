@@ -3,5 +3,9 @@
  "opt.wall_line.left": "Left face",
  "opt.wall_line.centre": "Centre",
  "opt.wall_line.right": "Right face",
- "opt.wall_line.tip": "Which line of the wall the drawn points follow"
+ "opt.wall_line.tip": "Which line of the wall the drawn points follow",
+ "opt.wall_offset": "Offset",
+ "opt.wall_offset.tip": "Sideways shift of the wall from the location line (positive to the left)",
+ "opt.wall_chain": "Chain",
+ "opt.wall_chain.tip": "Each wall starts where the previous one ended"
 }

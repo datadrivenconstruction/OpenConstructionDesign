@@ -182,7 +182,7 @@ impl Editor {
                 base_offset: 0.0,
                 height: self.height,
                 wall_type: t.id,
-                offset0: self.wall_line.offset0(t.thickness()),
+                offset0: self.wall_line.offset0(t.thickness(), self.wall_offset),
             })
             .collect();
         let z = self.elevation;
@@ -215,7 +215,7 @@ impl Editor {
                 Err(e) => refused = Some(e.to_string()),
             }
         }
-        let off0 = t_thick.and_then(|t| self.wall_line.offset0(t));
+        let off0 = t_thick.and_then(|t| self.wall_line.offset0(t, self.wall_offset));
         let g = Gesture {
             bulges: vec![bulge],
             specs: vec![WallSpec {

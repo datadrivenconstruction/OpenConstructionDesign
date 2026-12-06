@@ -3,5 +3,9 @@
  "opt.wall_line.left": "বাম পাশ",
  "opt.wall_line.centre": "কেন্দ্র",
  "opt.wall_line.right": "ডান পাশ",
- "opt.wall_line.tip": "আঁকা বিন্দুগুলি দেয়ালের কোন রেখা অনুসরণ করে"
+ "opt.wall_line.tip": "আঁকা বিন্দুগুলি দেয়ালের কোন রেখা অনুসরণ করে",
+ "opt.wall_offset": "অফসেট",
+ "opt.wall_offset.tip": "অবস্থান রেখা থেকে দেয়ালের পাশে সরানো (বামে ধনাত্মক)",
+ "opt.wall_chain": "চেইন",
+ "opt.wall_chain.tip": "প্রতিটি দেয়াল আগেরটির শেষ থেকে শুরু হয়"
 }

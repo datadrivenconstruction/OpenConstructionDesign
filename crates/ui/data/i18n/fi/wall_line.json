@@ -3,5 +3,9 @@
  "opt.wall_line.left": "Vasen pinta",
  "opt.wall_line.centre": "Keskellä",
  "opt.wall_line.right": "Oikea pinta",
- "opt.wall_line.tip": "Mitä seinän linjaa piirretyt pisteet seuraavat"
+ "opt.wall_line.tip": "Mitä seinän linjaa piirretyt pisteet seuraavat",
+ "opt.wall_offset": "Siirtymä",
+ "opt.wall_offset.tip": "Seinän sivusiirtymä sijaintiviivasta (positiivinen vasemmalle)",
+ "opt.wall_chain": "Ketju",
+ "opt.wall_chain.tip": "Jokainen seinä alkaa edellisen päästä"
 }

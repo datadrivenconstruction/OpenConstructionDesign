@@ -375,7 +375,9 @@ pub fn add_auto_sheets(m: &mut Model) -> Result<(), String> {
 }
 
 /// Preferred plan scale denominators, finest first.
-const PLAN_SCALES: [f64; 9] = [20.0, 50.0, 100.0, 200.0, 250.0, 400.0, 500.0, 1000.0, 2000.0];
+const PLAN_SCALES: [f64; 20] = [
+    20.0, 25.0, 30.0, 40.0, 50.0, 60.0, 75.0, 100.0, 125.0, 150.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0,
+];
 
 /// Share of the free drawing area the largest plan may fill.
 pub const PLAN_FILL_MAX: f64 = 0.85;
@@ -529,7 +531,7 @@ mod fit_tests {
                 .unwrap();
             let b = ddc_io::sheets::extent(&v);
             let fill = (b[2] - b[0]) * (b[3] - b[1]) * 1e6 / (scale * scale) / area;
-            assert!((0.2..=PLAN_FILL_MAX).contains(&fill), "{w}x{h}: 1:{scale} fills {fill:.2}");
+            assert!((0.4..=PLAN_FILL_MAX).contains(&fill), "{w}x{h}: 1:{scale} fills {fill:.2}");
             assert!(c.0 > reg.frame[0] && c.0 < reg.frame[2] && c.1 > reg.stamp[1] && c.1 < reg.frame[3], "{c:?}");
         }
     }

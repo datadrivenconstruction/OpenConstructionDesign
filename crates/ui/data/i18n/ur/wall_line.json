@@ -3,5 +3,9 @@
  "opt.wall_line.left": "بایاں رخ",
  "opt.wall_line.centre": "مرکز",
  "opt.wall_line.right": "دایاں رخ",
- "opt.wall_line.tip": "بنائے گئے نقطے دیوار کی کس لکیر پر چلتے ہیں"
+ "opt.wall_line.tip": "بنائے گئے نقطے دیوار کی کس لکیر پر چلتے ہیں",
+ "opt.wall_offset": "آفسیٹ",
+ "opt.wall_offset.tip": "دیوار کی مقام کی لکیر سے پہلوی منتقلی (بائیں مثبت)",
+ "opt.wall_chain": "زنجیر",
+ "opt.wall_chain.tip": "ہر دیوار پچھلی کے اختتام سے شروع ہوتی ہے"
 }

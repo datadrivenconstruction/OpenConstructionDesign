@@ -3,5 +3,9 @@
  "opt.wall_line.left": "Lewa strona",
  "opt.wall_line.centre": "Środek",
  "opt.wall_line.right": "Prawa strona",
- "opt.wall_line.tip": "Którą linię ściany śledzą rysowane punkty"
+ "opt.wall_line.tip": "Którą linię ściany śledzą rysowane punkty",
+ "opt.wall_offset": "Odsunięcie",
+ "opt.wall_offset.tip": "Boczne przesunięcie ściany od linii (dodatnie w lewo)",
+ "opt.wall_chain": "Łańcuch",
+ "opt.wall_chain.tip": "Każda ściana zaczyna się tam, gdzie skończyła poprzednia"
 }

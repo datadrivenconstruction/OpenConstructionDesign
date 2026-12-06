@@ -3,5 +3,9 @@
  "opt.wall_line.left": "左面",
  "opt.wall_line.centre": "中心",
  "opt.wall_line.right": "右面",
- "opt.wall_line.tip": "描いた点が壁のどの線に沿うか"
+ "opt.wall_line.tip": "描いた点が壁のどの線に沿うか",
+ "opt.wall_offset": "オフセット",
+ "opt.wall_offset.tip": "基準線からの壁の横方向のずれ(左が正)",
+ "opt.wall_chain": "連続",
+ "opt.wall_chain.tip": "各壁は前の壁の終点から始まる"
 }
