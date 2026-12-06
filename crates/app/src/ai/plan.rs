@@ -176,8 +176,6 @@ pub enum NewElem {
         offset: f64,
         outer: Vec<(f64, f64)>,
         holes: Vec<Vec<(f64, f64)>>,
-        /// Top slope `[x, y, rise per m in x, rise per m in y]`, as the slab `slope` field.
-        slope: Option<[f64; 4]>,
     },
     Room {
         level: i64,
@@ -234,8 +232,6 @@ pub enum NewElem {
         slope: Option<f64>,
         /// Degrees per ring edge, `None` a vertical gable; empty means `slope` on every edge.
         edges: Vec<Option<f64>>,
-        /// Overhang of each ring edge, metres; `None` takes `overhang`; empty means all do.
-        edge_overhangs: Vec<Option<f64>>,
         /// The roof drawn as a vault over its ring instead of sloped by its edges.
         vault: Option<RoofVault>,
         /// One plane rising at `slope` to the left of a->b, a line off the ring; every ring edge
@@ -2020,21 +2016,6 @@ pub(super) fn compile_create(
         if !kinds.is_empty() {
             push(cx, out, ModelStep::Props(kinds))?;
         }
-        // a slab's slope goes in by the model's own rule, so a slope it refuses fails the plan item
-        let slopes: Vec<ddc_model::Edit> = group
-            .iter()
-            .zip(&ids)
-            .filter_map(|(e, id)| match e {
-                NewElem::Slab { slope: Some([x, y, gx, gy]), .. } => Some(ddc_model::Edit::SlabSlope {
-                    id: *id,
-                    slope: Some(ddc_geom::slope::Plane { p0: ddc_geom::v2(*x, *y), gx: *gx, gy: *gy }),
-                }),
-                _ => None,
-            })
-            .collect();
-        if !slopes.is_empty() {
-            push(cx, out, ModelStep::Edits(slopes))?;
-        }
         for (k, id) in ids.iter().enumerate() {
             cx.slots.insert(slot0 + (start + k) as u32, *id);
             cx.declared
@@ -2086,7 +2067,6 @@ pub(super) fn resolve_group(
                 offset,
                 outer,
                 holes,
-                ..
             } => slabs.push(SlabSpec {
                 level: *level,
                 slab_type: type_or_first(cx, stype, "slab_type")?,
@@ -2231,7 +2211,6 @@ pub(super) fn resolve_group(
                 ring,
                 slope,
                 edges,
-                edge_overhangs,
                 vault,
                 eave,
             } => {
@@ -2267,11 +2246,6 @@ pub(super) fn resolve_group(
                         mansard: None,
                     },
                 };
-                let own = if matches!(kind, RoofKind::Footprint { .. }) && edge_overhangs.len() == ring.len() {
-                    edge_overhangs.clone()
-                } else {
-                    vec![]
-                };
                 return add(NewResolved::Roof(RoofSpec {
                     level: *level,
                     slab_type: roof_type_or_default(cx, stype)?,
@@ -2279,7 +2253,7 @@ pub(super) fn resolve_group(
                     overhang: if matches!(kind, RoofKind::Footprint { .. }) { *overhang } else { 0.0 },
                     fascia: 0.0,
                     kind,
-                }, own));
+                }));
             }
             NewElem::Stair {
                 level,
@@ -3550,7 +3524,6 @@ mod tests {
             offset: 0.0,
             outer: vec![(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)],
             holes: vec![],
-            slope: None,
         };
         st.items.push(PlanItem {
             id: 1,

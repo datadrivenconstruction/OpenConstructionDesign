@@ -128,7 +128,6 @@ const APPLY_ELSEWHERE: &[(&str, &str)] = &[
     ("design_plant", "e2e_ai_plant: a_boiler_house_is_applied_in_one_step_with_every_port_joined"),
     ("underlay_trace", "e2e_ai_attach: walls_are_traced_from_a_dxf_underlay_and_applied"),
     ("plan_from_image", "e2e_ai_scenarios: house_from_plan_image"),
-    ("walls_from_underlay", "e2e_ai_attach: walls_from_underlay_follow_the_picked_line_and_its_chain"),
     ("create_drawing_set", "e2e_ai_drawing_set: drawing_set_is_previewed_applied_and_regenerated_in_place"),
     ("deliver_project", "e2e_ai_deliver: one_call_drafts_the_building_and_its_sheets_then_writes_the_files"),
     ("set_rule", "e2e_ai_rules: rules_are_set_locked_explained_and_applied_in_one_step"),

@@ -705,11 +705,6 @@ pub(crate) fn sync(db: &Connection, mut inv: Inv, only: Option<&[i64]>) -> Resul
     let rl = rules(db);
     let mut cache: std::collections::HashMap<i64, Option<Ctx>> = Default::default();
     let mut floor_cache: Option<Vec<Floor>> = None;
-    let levels: Vec<f64> = {
-        let mut st = db.prepare_cached("SELECT elevation FROM level")?;
-        let v = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
-        v
-    };
     // many walls at once: every roof's plan box goes into a grid, so a wall meets only the roofs
     // over its own cells; a few walls look at each roof (the shapes are built for the near ones)
     let grid = if cands.len() >= GRID_FROM {
@@ -748,12 +743,7 @@ pub(crate) fn sync(db: &Connection, mut inv: Inv, only: Option<&[i64]>) -> Resul
             let reaches = by_plane
                 || (bottom(ctx).is_some_and(|lo| flat >= lo - rl.reach)
                     && segments(ctx, &c, false).iter().any(|s| flat >= s[1].min(s[3]) - rl.reach));
-            // a storey above this wall and under the roof takes the roof; this wall stays below it
-            let covered = || {
-                let top = segments(ctx, &c, false).iter().flat_map(|s| [s[1], s[3]]).fold(f64::NEG_INFINITY, f64::max);
-                levels.iter().any(|&e| e > c.base + EPS && e <= top - rl.reach)
-            };
-            if reaches && !covered() {
+            if reaches {
                 near_ids.push(id);
             }
         }

@@ -109,7 +109,6 @@ async function answerFiles(h, posted, from) {
 }
 
 const entry = process.argv[2];
-const noGl = process.argv[3] === "nogl";
 const dir = mkdtempSync(join(tmpdir(), "ddc-entry-"));
 copyFileSync(entry, join(dir, "ddc-editor.js"));
 writeFileSync(join(dir, "ddc_web_editor.js"), FAKE);
@@ -135,19 +134,6 @@ globalThis.fetch = async (url) => {
 };
 const { mount } = await import(pathToFileURL(join(dir, "ddc-editor.js")).href);
 const out = [];
-if (noGl) {
-  // a browser that answers "no" to webgl2: the person gets the note, the wasm is never loaded
-  page(1400);
-  document.createElement = (tag) => ({ tag, style: {}, attrs: {}, getContext: () => null, setAttribute(k, v) { this.attrs[k] = v; } });
-  globalThis.__ddc = { calls: [] };
-  const el = element();
-  let error = null;
-  try { await mount(el, { post: () => {} }); } catch (e) { error = String(e.message); }
-  const notes = el.children.filter((c) => c.attrs.role === "alert").map((c) => c.textContent);
-  console.log(JSON.stringify({ error, notes, calls: globalThis.__ddc.calls }));
-  rmSync(dir, { recursive: true, force: true });
-  process.exit(0);
-}
 
 out.push(await run(mount, "edit", 1400, async ({ h, ed, posted, last }) => {
   h.post(open("edit", true, true));

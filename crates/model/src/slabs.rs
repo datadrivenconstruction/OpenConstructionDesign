@@ -214,21 +214,6 @@ pub(crate) fn preview_holds(
     Ok(())
 }
 
-/// The stored text of a slab slope; a flat or missing slope stores nothing. One rule for the
-/// slope tool, the slope field and a slope given when the slab is created.
-pub(crate) fn checked_slope(slope: Option<Plane>) -> Result<Option<String>, Error> {
-    Ok(match slope.filter(|p| !p.is_flat()) {
-        Some(p) if [p.p0.x, p.p0.y, p.gx, p.gy].iter().all(|v| v.is_finite()) => {
-            if p.gx.hypot(p.gy) > 10.0 {
-                return invalid("slab slope steeper than 10:1".into());
-            }
-            Some(slope_text(&p))
-        }
-        Some(_) => return invalid("slab slope: non-finite".into()),
-        None => None,
-    })
-}
-
 pub(crate) fn check_slab_in(db: &Connection, s: &SlabSpec) -> Result<Profile, Error> {
     let lv = count(db, "SELECT count(*) FROM level WHERE id=?1", s.level)?;
     let ty = count(
@@ -463,7 +448,16 @@ impl Model {
 
     /// Top slope: `offset` is the top elevation at point `p0`; None or zero slope means flat.
     pub fn set_slab_slope(&mut self, id: i64, slope: Option<Plane>) -> Result<(), Error> {
-        let text = checked_slope(slope)?;
+        let text = match slope.filter(|p| !p.is_flat()) {
+            Some(p) if [p.p0.x, p.p0.y, p.gx, p.gy].iter().all(|v| v.is_finite()) => {
+                if p.gx.hypot(p.gy) > 10.0 {
+                    return invalid("slab slope steeper than 10:1".into());
+                }
+                Some(slope_text(&p))
+            }
+            Some(_) => return invalid("slab slope: non-finite".into()),
+            None => None,
+        };
         self.op("slab_slope", |db| {
             if count(db, "SELECT count(*) FROM slab WHERE id=?1", id)? == 0 {
                 return invalid(format!("no such slab {id}"));

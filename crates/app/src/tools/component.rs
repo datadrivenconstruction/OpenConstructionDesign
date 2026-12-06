@@ -99,15 +99,6 @@ fn ceiling_at(ed: &Editor, level: i64, q: V2) -> Option<i64> {
 /// How close (m) a face-hosted family must be to a wall to sit on it.
 const FACE_WALL: f64 = 0.3;
 
-/// Offset from the axis and rotation of an instance standing on the left (`right` false) or right
-/// face of wall `id` seen along it, its back to the wall (family +y points off the face). The hand
-/// tool and the AI tools place wall-hosted instances by this one rule.
-pub fn wall_face(ed: &Editor, id: i64, right: bool) -> Option<(f64, f64)> {
-    let w = ed.walls.iter().find(|w| w.id == id)?;
-    let half = ed.type_by_id(w.wall_type).map_or(0.0, |t| t.thickness()) / 2.0;
-    Some(if right { (-half, std::f64::consts::PI) } else { (half, 0.0) })
-}
-
 /// Instance at plan point `q` of the active level: the host by the family's hosting (or the
 /// element `hint` names), rotation `rotation`. Error: catalog key of the reason.
 pub fn spec_for(
@@ -139,10 +130,10 @@ pub fn spec_for_def(
         let (f, _) = crate::snap::closest_on_segment(q, w.a, w.b);
         let d = w.b - w.a;
         let right = d.x * (q.y - w.a.y) - d.y * (q.x - w.a.x) < 0.0;
-        let (y, rot) = wall_face(ed, id, right).ok_or("tool.err.no_host")?;
+        let half = ed.type_by_id(w.wall_type).map_or(0.0, |t| t.thickness()) / 2.0;
         s.host = CompHost::Wall(id);
-        s.at = ((f - w.a).len(), y, 0.0);
-        s.rotation = rot;
+        s.at = ((f - w.a).len(), if right { -half } else { half }, 0.0);
+        s.rotation = if right { std::f64::consts::PI } else { 0.0 };
         Ok(())
     };
     let h = match crate::complib::family_of(&ed.model, fam) {
@@ -373,31 +364,5 @@ pub fn arm_with(ed: &mut Editor, pick: &Pick, lang: ddc_ui::Lang) {
             a.types.insert(0, want.clone());
         }
         a.opts.ty = a.types.iter().position(|t| *t == want).unwrap_or(0);
-    }
-}
-
-#[cfg(test)]
-mod wall_face_tests {
-    use super::*;
-    use ddc_model::WallSpec;
-
-    #[test]
-    fn the_two_faces_of_a_wall_are_half_its_thickness_off_the_axis_with_the_back_to_the_wall() {
-        let mut ed = Editor::new_in_memory().unwrap();
-        let lv = ed.level;
-        let wt = ed
-            .model
-            .add_wall_type("T", &[ddc_model::LayerSpec { material: "Brick".into(), thickness: 0.2 }])
-            .unwrap();
-        let w = ed
-            .model
-            .add_wall(&WallSpec { a: (0.0, 0.0), b: (6.0, 0.0), level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None })
-            .unwrap();
-        ed.reload().unwrap();
-        let (y, rot) = wall_face(&ed, w, false).unwrap();
-        assert!((y - 0.1).abs() < 1e-9 && rot == 0.0, "{y} {rot}");
-        let (y, rot) = wall_face(&ed, w, true).unwrap();
-        assert!((y + 0.1).abs() < 1e-9 && (rot - std::f64::consts::PI).abs() < 1e-12, "{y} {rot}");
-        assert!(wall_face(&ed, w + 99, true).is_none());
     }
 }

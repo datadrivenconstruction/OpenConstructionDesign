@@ -774,16 +774,6 @@ pub static FIELDS: &[Field] = &[
     field!("roof", "ring", "ring", "m", [], roof_ring_get, roof_ring_set),
     inside!("roof", "slopes", "list", "deg per edge, none for a gable", [], Model::roof, Model::update_roof, kind,
         RoofKind::Footprint { slopes, .. } => slopes),
-    field!("roof", "edge_overhangs", "list", "m per edge, none = the roof's overhang", [],
-        |m, id| Ok(m.roof_edge_overhangs(id)?.text()),
-        |m, id, t| {
-            let ring_len = match m.roof(id)?.kind {
-                RoofKind::Footprint { ring, .. } => ring.len(),
-                _ => return none("edge_overhangs: only an outline roof has them"),
-            };
-            let v: Option<Vec<Option<f64>>> = read(t)?;
-            m.set_roof_edge_overhangs(id, &v.unwrap_or_else(|| vec![None; ring_len]))
-        }),
     field!("roof", "mansard", "list", "[height m, upper slope deg or none]", ["mansard_h", "mansard_deg"],
         roof_mansard_get, roof_mansard_set),
     inside!("roof", "a", "point", "m", ["ax", "ay"], Model::roof, Model::update_roof, kind, RoofKind::Extrusion { a, .. } => a),
@@ -903,15 +893,6 @@ pub static FIELDS: &[Field] = &[
             let p = room_spec(m, id)?.point;
             let o: Vec<P2> = read(t)?;
             m.set_room_shape(id, p, Some(&o))
-        }),
-    field!("room", "label", "point", "m or null", ["label", "lx", "ly"],
-        |m, id| match m.room_label(id)? {
-            Some(p) => Ok(p.text()),
-            None => none("label: it sits at the automatic place"),
-        },
-        |m, id, t| {
-            let at: Option<P2> = if matches!(t.trim(), "null" | "none" | "") { None } else { Some(read(t)?) };
-            m.set_room_label(id, at)
         }),
     level!("room_sep", Model::room_sep, Model::update_room_sep),
     plain!("room_sep", "a", "point", "m", ["a", "ax", "ay"], Model::room_sep, Model::update_room_sep, a),
@@ -1171,7 +1152,6 @@ pub const DERIVED: &[(&str, &str, &str)] = &[
     ("roof", "mansard_h", "only a footprint roof has it"),
     ("roof", "mansard_deg", "only a footprint roof has it"),
     ("room", "outline", "walls close this room: move them"),
-    ("room", "label", "the label sits at the automatic place: set label to a point to move it"),
     ("curtain_wall", "lines", "set for one line at a time with the curtain tools"),
     ("curtain_wall", "mullion_lines", "set for one line at a time with the curtain tools"),
     ("mep_run", "domain", "a pipe stays a pipe: draw a run of the other kind"),

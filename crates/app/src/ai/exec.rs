@@ -24,8 +24,7 @@ pub enum NewResolved {
     },
     Room(RoomSpec),
     Ceiling(CeilingSpec),
-    /// The roof and the overhang of its edges that have one of their own.
-    Roof(RoofSpec, Vec<Option<f64>>),
+    Roof(RoofSpec),
     Stair(StairSpec),
     Mep(RunSpec),
     /// The wall and the height of its solid first row, 0 for none.
@@ -271,13 +270,7 @@ fn add_one(m: &mut Model, e: &NewResolved) -> Result<i64, Error> {
         NewResolved::Opening { wall, spec, swing } => m.add_opening_with(*wall, spec, *swing),
         NewResolved::Room(s) => m.add_room(s),
         NewResolved::Ceiling(s) => m.add_ceiling(s),
-        NewResolved::Roof(s, over) => {
-            let id = m.add_roof(s)?;
-            if over.iter().any(Option::is_some) {
-                m.set_roof_edge_overhangs(id, over)?;
-            }
-            Ok(id)
-        }
+        NewResolved::Roof(s) => m.add_roof(s),
         NewResolved::Stair(s) => {
             let id = m.add_stair(s)?;
             // the same well as the hand tool cuts (tools/stair.rs WELL_MARGIN)
@@ -495,7 +488,7 @@ fn run(m: &mut Model, s: &ModelStep) -> Result<Vec<i64>, Error> {
                 NewResolved::Grid(s) => m.update_grid(*id, s)?,
                 NewResolved::Railing(s) => m.update_railing(*id, s)?,
                 NewResolved::StripFooting(s) => m.update_strip_footing(*id, s)?,
-                NewResolved::Roof(s, _) => m.update_roof(*id, s)?,
+                NewResolved::Roof(s) => m.update_roof(*id, s)?,
                 NewResolved::Curtain(s, spandrel) => {
                     m.set_curtain_wall(*id, s)?;
                     solid_row(m, *id, *spandrel, true)?;
@@ -567,7 +560,7 @@ pub fn created_keys(s: &ModelStep) -> Vec<ElKey> {
             NewResolved::Opening { .. } => "opening",
             NewResolved::Room(_) => "room",
             NewResolved::Ceiling(_) => "ceiling",
-            NewResolved::Roof(..) => "roof",
+            NewResolved::Roof(_) => "roof",
             NewResolved::Stair(_) => "stair",
             NewResolved::Mep(_) => "mep_run",
             NewResolved::Curtain(..) => "curtain_wall",

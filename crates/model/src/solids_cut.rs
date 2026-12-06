@@ -701,7 +701,7 @@ fn roof_hosts(db: &Connection, grid: &Grid) -> Result<Vec<Host>, Error> {
         if t <= 0.0 {
             continue;
         }
-        let Ok(g) = crate::roofs::geometry_of(db, id, &s) else {
+        let Ok(g) = crate::roofs::geometry(db, &s) else {
             continue;
         };
         let m = g.mesh(t);

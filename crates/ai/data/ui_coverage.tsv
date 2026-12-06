@@ -98,7 +98,7 @@ arch.void_sweep	api	ops_propose:geometry.void	sweep void sketch
 arch.void_swept_blend	api	ops_propose:geometry.void	swept blend void sketch
 arch.wall	api	create_elements:wall	wall polyline tool
 arch.wall_cornice	gap	m.add_sweep	wall cornice sweep
-arch.wall_pick	api	walls_from_underlay	walls from underlay lines
+arch.wall_pick	gap	ed.commit_walls	walls from underlay lines
 arch.wall_reveal	gap	m.add_sweep	wall reveal sweep
 arch.wall_room	api	create_elements:wall	four walls by rectangle
 arch.wall_sweep	gap	m.add_sweep	wall sweep

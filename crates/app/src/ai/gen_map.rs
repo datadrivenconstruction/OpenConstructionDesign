@@ -115,7 +115,6 @@ pub fn layout_items(l: &GLayout, level: i64, slot0: u32, b: &Bound) -> Vec<NewEl
             offset: 0.0,
             outer: l.slab.clone(),
             holes: l.slab_holes.clone(),
-            slope: None,
         });
     }
     for (r, number) in l.rooms.iter().zip(room_numbers(l)) {
@@ -502,7 +501,6 @@ pub fn compile_hall(
         slope: None,
         edges: vec![],
         vault: None,
-        edge_overhangs: vec![],
         eave: None,
     };
     compile_create(cx, slot0, &[roof], out)?;

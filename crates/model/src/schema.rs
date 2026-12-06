@@ -567,11 +567,6 @@ fn add_style_columns(db: &Connection) -> Result<(), Error> {
         ("d_layer", "true_color", "INTEGER"),
         // Owner block of an insert nested in a block definition; NULL = model space.
         ("d_insert", "block", "INTEGER"),
-        // Where the person put the room label; NULL = the automatic place. Not a room seed.
-        // Overhang of the roof edge that starts at this vertex; NULL = the roof's own overhang.
-        ("roof_vertex", "eave", "REAL"),
-        ("room", "lx", "REAL"),
-        ("room", "ly", "REAL"),
     ]);
     for (t, c, ty) in want {
         let n: i64 = db.query_row(

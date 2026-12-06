@@ -46,11 +46,9 @@
  "ai.tool.attachments_list": "Attached files",
  "ai.tool.attachments_read": "Reading an attached file",
  "ai.tool.underlay_trace": "Tracing walls from a drawing",
- "ai.tool.walls_from_underlay": "Walls on drawing lines",
  "api.cmd.attachments_list": "Files attached to the chat and the confirmed project requirements",
  "api.cmd.attachments_read": "Read a page range, table rows or the picture of an attached file",
  "api.cmd.underlay_trace": "Draft walls traced from an attached drawing",
- "api.cmd.walls_from_underlay": "Draft walls placed on the lines of a drawing",
  "ai.tool.plan_from_image": "Reading a plan from a picture",
  "api.cmd.plan_from_image": "Draft walls, doors, windows and rooms read from an attached plan picture or PDF page"
 }

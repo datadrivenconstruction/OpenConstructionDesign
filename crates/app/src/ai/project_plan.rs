@@ -793,26 +793,19 @@ fn update(
             offset,
             outer,
             holes,
-            slope,
-        } => {
-            let mut v = vec![
-                Edit::Slab {
-                    id,
-                    level: *level,
-                    slab_type: ref_id(stype)?,
-                    offset: *offset,
-                },
-                Edit::SlabBoundary {
-                    id,
-                    outer: outer.clone(),
-                    holes: holes.clone(),
-                },
-            ];
-            if let Some([x, y, gx, gy]) = slope {
-                v.push(Edit::SlabSlope { id, slope: Some(ddc_geom::slope::Plane { p0: ddc_geom::v2(*x, *y), gx: *gx, gy: *gy }) });
-            }
-            v
-        }
+        } => vec![
+            Edit::Slab {
+                id,
+                level: *level,
+                slab_type: ref_id(stype)?,
+                offset: *offset,
+            },
+            Edit::SlabBoundary {
+                id,
+                outer: outer.clone(),
+                holes: holes.clone(),
+            },
+        ],
         NewElem::Beam { level, mtype, a, b } => vec![Edit::Beam {
             id,
             spec: ddc_model::BeamSpec {
@@ -1071,13 +1064,13 @@ fn lower(
     room: Option<&[(f64, f64)]>,
 ) -> Vec<NewElem> {
     let sp = lw.sp;
-    if let NewElem::Slab { level, stype, offset, outer, holes, slope } = elem {
+    if let NewElem::Slab { level, stype, offset, outer, holes } = elem {
         let Some((hi, lo)) = sp.pieces(outer, holes) else { return vec![] };
         let up = *level;
         let mut faces = hi.into_iter().map(|f| (up, f)).chain(lo.into_iter().map(|f| (lw.level, f)));
         let Some((l0, (o0, h0))) = faces.next() else { return vec![] };
         let rest = faces
-            .map(|(l, (o, h))| NewElem::Slab { level: l, stype: stype.clone(), offset: *offset, outer: o, holes: h, slope: *slope })
+            .map(|(l, (o, h))| NewElem::Slab { level: l, stype: stype.clone(), offset: *offset, outer: o, holes: h })
             .collect();
         (*level, *outer, *holes) = (l0, o0, h0);
         return rest;
@@ -1582,7 +1575,6 @@ fn head_wants(p: &GProject, slot0: u32, roof_level: i64, deck: f64, wall: &dyn F
                 offset: deck + hd.height,
                 outer: hd.ring.clone(),
                 holes: vec![],
-                slope: None,
             },
             role: None,
             wall_rel: None,
@@ -2465,7 +2457,6 @@ pub fn compile(
                 profile: v.profile.clone(),
                 depth: v.depth,
             }),
-            edge_overhangs: vec![],
             eave: r.eave,
         },
         role: None,

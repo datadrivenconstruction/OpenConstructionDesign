@@ -3,6 +3,7 @@
 //! What the country of the project asks of a drawing set: the coarsest scale of its views and
 //! the north arrow of its plans. No country, nothing asked.
 
+use ddc_model::country_profile::Val;
 use ddc_model::Model;
 
 use super::set::Ctx;
@@ -73,8 +74,16 @@ pub struct North {
 }
 
 impl North {
-    /// The arrow of every floor plan: north as the project sets it, up on the sheet when it sets none.
+    /// The arrow of the floor plans when the project's country asks for one.
     pub(super) fn of(m: &Model, standard: &str, ctx: &Ctx) -> Result<Option<North>, SheetError> {
+        let f = m.country_field("north.on").map_err(me)?;
+        let asked = match f.plain().map(|v| &v.value) {
+            Some(Val::List(l)) => l.iter().any(|s| s == "floor_plan"),
+            _ => false,
+        };
+        if !asked {
+            return Ok(None);
+        }
         Ok(Some(North {
             deg: m.site().map_err(me)?.north_deg,
             letter: super::anno_fmt(standard, Some(ctx.text)).north,

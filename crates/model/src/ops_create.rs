@@ -18,8 +18,8 @@ pub(super) const ROOM_HEIGHT: f64 = 3.0;
 
 // `sill` as a field is the door form (a window has the typed `sill`)
 const OPENING_FIELDS: &[&str] = &["width", "height", "swing_side", "swing_hinge", "sill"];
-const SLAB_FIELDS: &[&str] = &["holes", "slope"];
-const ROOF_FIELDS: &[&str] = &["overhang", "offset", "fascia", "gables", "edge_overhangs"];
+const SLAB_FIELDS: &[&str] = &["holes"];
+const ROOF_FIELDS: &[&str] = &["overhang", "offset", "fascia", "gables"];
 const COLUMN_FIELDS: &[&str] = &["base_offset", "top_offset", "structural", "top_at_x", "top_at_y"];
 
 pub(super) fn create(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fail> {
@@ -167,16 +167,7 @@ fn slab(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fail>
         Some(t) => resolve_as(m, run, t, Cat::SlabType).map_err(|e| e.at("/el/type"))?,
         None => first_row(&m.db, "slab_type", "slab type")?,
     };
-    // checked before the slab exists: a refused slope leaves nothing behind
-    let slope = match f.get("slope") {
-        Some(s) => slab_slope_of(s)?,
-        None => None,
-    };
-    crate::slabs::checked_slope(slope).map_err(|e| bad_value(e.to_string()).at("/el/fields"))?;
     let id = m.add_slab(&SlabSpec { level: lv, slab_type, offset: offset.to_m(), outer, holes })?;
-    if slope.is_some() {
-        m.set_slab_slope(id, slope)?;
-    }
     run.made(slot, Cat::Slab, id);
     Ok(())
 }
@@ -214,7 +205,6 @@ fn roof(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fail>
         Some(t) => resolve_as(m, run, t, Cat::SlabType).map_err(|e| e.at("/el/type"))?,
         None => first_row(&m.db, "slab_type", "slab type")?,
     };
-    let spec_len = ring.len();
     let spec = RoofSpec {
         level: lv,
         slab_type,
@@ -223,22 +213,7 @@ fn roof(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fail>
         fascia: f.len_or("fascia", 0.0)?,
         kind: RoofKind::Footprint { ring, slopes, mansard: None },
     };
-    // the list is read before the roof is made; the setter checks the values
-    let own: Vec<Option<f64>> = match f.get("edge_overhangs") {
-        None => vec![],
-        Some(v) => {
-            let bad = || bad_value("`edge_overhangs` is a list of metres or null, one per boundary edge");
-            let a = v.value.v.as_array().ok_or_else(bad)?;
-            if a.len() != spec_len {
-                return Err(bad_value(format!("`edge_overhangs` has {} entries for {spec_len} edges", a.len())));
-            }
-            a.iter().map(|x| if x.is_null() { Ok(None) } else { x.as_f64().map(Some).ok_or_else(bad) }).collect::<Result<_, _>>()?
-        }
-    };
     let id = m.add_roof(&spec)?;
-    if own.iter().any(Option::is_some) {
-        m.set_roof_edge_overhangs(id, &own)?;
-    }
     run.made(slot, Cat::Roof, id);
     Ok(())
 }
@@ -304,20 +279,6 @@ fn first_row(db: &Connection, table: &str, what: &str) -> Result<i64, Fail> {
 }
 
 /// Rings of `[x, y]` points; metres when the value has no unit, else in its length unit.
-/// `[x, y, rise per m in x, rise per m in y]` (the slab `slope` field), or null for flat.
-fn slab_slope_of(f: &Field) -> Result<Option<ddc_geom::slope::Plane>, Fail> {
-    let bad = || bad_value("`slope` is [x, y, rise per m in x, rise per m in y] or null");
-    if f.value.v.is_null() {
-        return Ok(None);
-    }
-    let a = f.value.v.as_array().ok_or_else(bad)?;
-    let n: Vec<f64> = a.iter().filter_map(|v| v.as_f64()).collect();
-    match (a.len(), n.as_slice()) {
-        (4, [x, y, gx, gy]) => Ok(Some(ddc_geom::slope::Plane { p0: ddc_geom::v2(*x, *y), gx: *gx, gy: *gy })),
-        _ => Err(bad()),
-    }
-}
-
 pub(super) fn rings_of(f: &Field) -> Result<Vec<Vec<(f64, f64)>>, Fail> {
     let bad = || bad_value(format!("`{}` needs a list of rings of [x, y] points", f.name));
     let k = match f.value.unit {

@@ -236,7 +236,7 @@ fn plan_station(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     }
     for sl in &s.slabs {
         let outer = sl.ring.iter().map(|p| at(*p)).collect();
-        items.push(NewElem::Slab { level: id(sl.level), stype: typ(&slab_types, sl.thickness), offset: sl.offset, outer, holes: vec![], slope: None });
+        items.push(NewElem::Slab { level: id(sl.level), stype: typ(&slab_types, sl.thickness), offset: sl.offset, outer, holes: vec![] });
     }
     for sh in &s.shafts {
         let ring = sh.ring.iter().map(|p| at(*p)).collect();
@@ -280,7 +280,6 @@ fn plan_station(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
             slope: None,
             edges: vec![],
             vault: Some(RoofVault { a: at(v.a), b: at(v.b), profile: v.profile.clone(), depth: v.depth }),
-            edge_overhangs: vec![],
             eave: None,
         });
     }

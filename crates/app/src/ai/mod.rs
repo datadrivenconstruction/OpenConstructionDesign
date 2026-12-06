@@ -11,7 +11,6 @@ mod advice;
 pub mod apply_job;
 pub mod apply_verify;
 pub mod attach;
-pub mod underlay_walls;
 pub mod deliver_tool;
 pub mod dset_tool;
 pub mod eval;

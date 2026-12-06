@@ -707,7 +707,7 @@ impl Model {
             .collect();
         {
             let mut st = db.prepare(
-                "SELECT r.id, r.name, r.number, COALESCE(r.lx, r.px), COALESCE(r.ly, r.py), q.area FROM room r JOIN room_qty q ON q.room=r.id WHERE r.level=?1 ORDER BY r.id",
+                "SELECT r.id, r.name, r.number, r.px, r.py, q.area FROM room r JOIN room_qty q ON q.room=r.id WHERE r.level=?1 ORDER BY r.id",
             )?;
             let rows = st.query_map([spec.level], |r| {
                 Ok(ViewPrim::RoomTag {
@@ -738,7 +738,6 @@ impl Model {
         prims.extend(self.components_plan(spec.level, crate::view_gfx::plan_lod(db, spec.level)?)?);
         prims.extend(crate::solids::plan_prims(db, spec.level, spec.cut_height)?);
         prims.extend(self.mesh_plan_prims(spec.level, spec.cut_height)?);
-        prims.extend(self.mep_plan_prims(spec.level)?);
         prims.extend(crate::annot_text::view_prims(
             self,
             crate::AnnoView::Plan(spec.level),
@@ -817,39 +816,6 @@ impl Model {
             }
             for (a, b) in lines {
                 e(a, b, LineClass::Projection);
-            }
-        }
-        Ok(out)
-    }
-
-    /// MEP runs of a level as plan lines: the outline of every piece, the riser and drop symbols,
-    /// and the axis of a double-line run as a "behind" line. The sheets draw these like the
-    /// editor's plan; a level without runs costs one query.
-    pub fn mep_plan_prims(&self, level: i64) -> Result<Vec<ViewPrim>, Error> {
-        let runs: i64 =
-            self.db.query_row("SELECT count(*) FROM mep_run WHERE level=?1", [level], |r| r.get(0))?;
-        if runs == 0 {
-            return Ok(vec![]);
-        }
-        let mut out = vec![];
-        for r in self.mep_plan(level, crate::MepDetail::Double)? {
-            let (class, pts, closed) = match r.prim {
-                crate::MepPrim::Centerline(v) => (LineClass::Beyond, v, false),
-                crate::MepPrim::Edge(v) => (LineClass::Projection, v, false),
-                crate::MepPrim::Rise { outline, .. } | crate::MepPrim::Drop { outline, .. } => {
-                    (LineClass::Projection, outline, true)
-                }
-            };
-            let n = if closed { pts.len() } else { pts.len().saturating_sub(1) };
-            for k in 0..n {
-                let (a, b) = (pts[k], pts[(k + 1) % pts.len()]);
-                out.push(ViewPrim::Edge {
-                    table: "mep_run",
-                    element: r.run,
-                    class,
-                    a: (a.x, a.y),
-                    b: (b.x, b.y),
-                });
             }
         }
         Ok(out)

@@ -46,11 +46,9 @@
  "ai.tool.attachments_list": "الملفات المرفقة",
  "ai.tool.attachments_read": "قراءة ملف مرفق",
  "ai.tool.underlay_trace": "تتبع الجدران من مخطط",
- "ai.tool.walls_from_underlay": "جدران على خطوط المخطط",
  "api.cmd.attachments_list": "الملفات المرفقة بالمحادثة ومتطلبات المشروع المؤكدة",
  "api.cmd.attachments_read": "قراءة نطاق صفحات أو صفوف جدول أو صورة لملف مرفق",
  "api.cmd.underlay_trace": "مسودة جدران متتبَّعة من مخطط مرفق",
- "api.cmd.walls_from_underlay": "مسودة جدران على خطوط مخطط",
  "ai.tool.plan_from_image": "قراءة مخطط من صورة",
  "api.cmd.plan_from_image": "يرسم مسودة للجدران والأبواب والنوافذ والغرف المقروءة من صورة مخطط أو صفحة PDF مرفقة"
 }

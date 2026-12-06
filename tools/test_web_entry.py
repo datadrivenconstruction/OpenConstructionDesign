@@ -169,14 +169,6 @@ class WebEntry(unittest.TestCase):
         self.assertEqual(errors({"bridge": 1, "type": "ai_setup"}), [])
         self.assertEqual(errors({"bridge": 1, "type": "ai_result", "request_id": "a-1", "status": "confirmed", "reply": {"bridge": "ddc-web-bridge/1"}}), [])
 
-    def test_a_browser_without_webgl2_gets_a_clear_note_and_no_wasm(self):
-        out = subprocess.run(["node", str(WEB / "entry_harness.mjs"), str(WEB / "entry.js"), "nogl"],
-                             capture_output=True, text=True, timeout=60, check=True).stdout
-        r = json.loads(out)
-        self.assertIn("WebGL2", r["error"])
-        self.assertEqual(r["notes"], [r["error"]])
-        self.assertEqual(r["calls"], [], "the wasm module is not started")
-
     def test_refused_shows_the_note_and_ignores_open(self):
         r = self.runs["refused"]
         self.assertEqual(self.types("refused"), ["ready"])

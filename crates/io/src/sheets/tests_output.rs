@@ -488,8 +488,7 @@ fn view_title_shows_number_name_and_scale() {
             })
             .collect()
     };
-    // a plan view carries its north arrow (every plan, up when the project sets no north)
-    assert_eq!(titles(0), ["1", ru("plan_cap"), "1:100", "N"]);
+    assert_eq!(titles(0), ["1", ru("plan_cap"), "1:100"]);
     assert_eq!(titles(1), ["2", "1-1", "1:50"]);
 }
 

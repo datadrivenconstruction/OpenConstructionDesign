@@ -3097,13 +3097,6 @@ pub fn rooms(ed: &Editor) -> Vec<(V2, f64, f64)> {
     }) {
         return v;
     }
-    // labels the person put by hand: the room's seed point says which region they belong to
-    let manual: Vec<(V2, V2)> = c
-        .prepare("SELECT px, py, lx, ly FROM room WHERE level=?1 AND lx IS NOT NULL AND ly IS NOT NULL")
-        .and_then(|mut st| {
-            st.query_map([ed.level], |r| Ok((v2(r.get(0)?, r.get(1)?), v2(r.get(2)?, r.get(3)?))))?.collect()
-        })
-        .unwrap_or_default();
     let out: Vec<(V2, f64, f64)> = ed
         .model
         .room_regions(ed.level)
@@ -3116,9 +3109,8 @@ pub fn rooms(ed: &Editor) -> Vec<(V2, f64, f64)> {
                 lo = v2(lo.x.min(q.x), lo.y.min(q.y));
                 hi = v2(hi.x.max(q.x), hi.y.max(q.y));
             }
-            let by_hand = manual.iter().find(|(seed, _)| r.contains(*seed)).map(|m| m.1);
             (
-                by_hand.unwrap_or_else(|| label_point(r, lo, hi)),
+                label_point(r, lo, hi),
                 r.area,
                 (hi.x - lo.x).min(hi.y - lo.y),
             )
