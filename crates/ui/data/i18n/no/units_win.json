@@ -1,0 +1,7 @@
+{
+ "units_win.title": "Prosjektenheter",
+ "units_win.hint": "Enheter for lengder, arealer og volum i hele prosjektet. Desimaler stilles inn under Innstillinger.",
+ "units_win.sample": "Eksempel: {len}, {area}, {vol}",
+ "hist.units": "Prosjektenheter endret",
+ "units_win.ok": "OK"
+}

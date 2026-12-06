@@ -1,0 +1,12 @@
+{
+ "why.type": "Uri",
+ "why.type.text": "{name}, kabuuang {total}. Mga layer mula labas papasok: {layers}.",
+ "why.joined": "Nakadugtong na pader",
+ "why.joined.text": "Ang mga dulo nito ay sumasalubong sa mga pader {ids}.",
+ "why.origin_file": "Pinagmulan",
+ "why.origin_file.text": "In-import mula sa {file} noong {date}.",
+ "why.origin_edited": "Binago matapos i-import",
+ "why.origin_edited.text": "Na-edit ito sa proyektong ito mula nang i-import.",
+ "why.origin_here": "Pinagmulan",
+ "why.origin_here.text": "Ginawa sa proyektong ito, hindi in-import."
+}

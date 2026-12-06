@@ -1,0 +1,12 @@
+{
+ "why.type": "Tipo",
+ "why.type.text": "{name}, {total} no total. Camadas de fora para dentro: {layers}.",
+ "why.joined": "Paredes unidas",
+ "why.joined.text": "Suas extremidades encontram as paredes {ids}.",
+ "why.origin_file": "Origem",
+ "why.origin_file.text": "Importado de {file} em {date}.",
+ "why.origin_edited": "Alterado após importação",
+ "why.origin_edited.text": "Foi editado neste projeto desde a importação.",
+ "why.origin_here": "Origem",
+ "why.origin_here.text": "Criado neste projeto, não importado."
+}

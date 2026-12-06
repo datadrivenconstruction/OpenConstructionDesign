@@ -39,6 +39,30 @@ pub fn type_name(t: ParamType, ru: bool) -> &'static str {
     )
 }
 
+/// A data type as the type list offers it: a measured one names the unit its values are in.
+fn type_choice(t: ParamType, ru: bool, u: crate::units::Units) -> String {
+    use crate::schedule::Kind;
+    let kind = match t {
+        ParamType::Length => Kind::Len,
+        ParamType::Area => Kind::Area,
+        ParamType::Volume => Kind::Vol,
+        _ => return type_name(t, ru).to_string(),
+    };
+    format!("{} ({})", type_name(t, ru), kind.unit_in(u, crate::flag_lang(ru)))
+}
+
+/// Where the values of `s` show up: Properties and schedules of the ticked categories, and the
+/// IFC property set the export writes them to.
+fn goes_to(s: &ParamSpec, ru: bool) -> String {
+    let ifc = crate::tr_lang(ru, "sketch_edit.p_goes_ifc", &[("pset", "DDC_Parameters")]);
+    if s.categories.is_empty() {
+        return ifc;
+    }
+    let cats: Vec<&str> = s.categories.iter().map(|c| category_name(c, ru)).collect();
+    let to = crate::tr_lang(ru, "sketch_edit.p_goes_to", &[("cats", &cats.join(", "))]);
+    format!("{to} {ifc}")
+}
+
 pub fn category_name(c: &str, ru: bool) -> &str {
     match c {
         "door" => crate::tr_str(ru, "sketch_edit.cat_door"),
@@ -401,7 +425,9 @@ fn form(ui: &mut egui::Ui, th: &Theme, s: &mut ParamSpec, ru: bool) {
             .labelled_by(lid, cap)
             .show(ui, th);
     });
-    let names: Vec<&str> = ParamType::ALL.iter().map(|t| type_name(*t, ru)).collect();
+    let u = crate::units::active_units();
+    let owned: Vec<String> = ParamType::ALL.iter().map(|t| type_choice(*t, ru, u)).collect();
+    let names: Vec<&str> = owned.iter().map(String::as_str).collect();
     let mut at = ParamType::ALL.iter().position(|t| *t == s.ptype).unwrap_or(0);
     form_row(ui, th, tr("sketch_edit.p_data_type"), |ui, _| {
         if widgets::dropdown(ui, th, "ddc.pparam.type", &mut at, &names, None).changed() {
@@ -484,6 +510,15 @@ fn form(ui: &mut egui::Ui, th: &Theme, s: &mut ParamSpec, ru: bool) {
     if s.per_type {
         s.categories.retain(|c| typed.contains(&c.as_str()));
     }
+    ui.add_space(space::XS);
+    ui.add(
+        egui::Label::new(
+            egui::RichText::new(goes_to(s, ru))
+                .font(th.font(Role::Label))
+                .color(th.sem().text_secondary),
+        )
+        .wrap(),
+    );
 }
 
 fn share_export(ed: &mut Editor, st: &mut WinState, ru: bool) {
@@ -1102,6 +1137,32 @@ mod tests {
                 });
                 assert_eq!(s.ptype, t);
             }
+        }
+    }
+
+    #[test]
+    fn measured_types_name_their_unit_and_the_form_says_where_values_go() {
+        use crate::units::Units;
+        for lang in [ddc_ui::Lang::En, ddc_ui::Lang::De, ddc_ui::Lang::Ru] {
+            let ru = lang == ddc_ui::Lang::Ru;
+            crate::with_test_locale(lang, || {
+                let l = crate::flag_lang(ru);
+                let m = |t| type_choice(t, ru, Units::Metric);
+                assert!(m(ParamType::Length).ends_with(&format!("({})", crate::tr_str_in(l, "sch.unit.mm"))));
+                assert!(m(ParamType::Area).ends_with(&format!("({})", crate::tr_str_in(l, "sch.unit.m2"))));
+                assert!(m(ParamType::Volume).ends_with(&format!("({})", crate::tr_str_in(l, "sch.unit.m3"))));
+                assert!(type_choice(ParamType::Area, ru, Units::Imperial).ends_with("(ft²)"));
+                assert_eq!(m(ParamType::Text), type_name(ParamType::Text, ru), "no unit on text");
+                let mut s = blank();
+                let only_ifc = goes_to(&s, ru);
+                assert!(only_ifc.contains("DDC_Parameters") && !only_ifc.contains('{'), "{lang:?} {only_ifc}");
+                s.categories = vec!["wall".into(), "door".into()];
+                let full = goes_to(&s, ru);
+                for c in ["wall", "door"] {
+                    assert!(full.contains(category_name(c, ru)), "{lang:?} {full}");
+                }
+                assert!(full.contains("DDC_Parameters") && !full.contains('{'), "{lang:?} {full}");
+            });
         }
     }
 

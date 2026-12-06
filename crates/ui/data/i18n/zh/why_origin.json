@@ -1,0 +1,12 @@
+{
+ "why.type": "类型",
+ "why.type.text": "{name}，总计 {total}。由外向内的层：{layers}。",
+ "why.joined": "相连的墙",
+ "why.joined.text": "其端点与墙 {ids} 相接。",
+ "why.origin_file": "来源",
+ "why.origin_file.text": "于 {date} 从 {file} 导入。",
+ "why.origin_edited": "导入后已更改",
+ "why.origin_edited.text": "导入后已在本项目中编辑。",
+ "why.origin_here": "来源",
+ "why.origin_here.text": "在本项目中创建，非导入。"
+}

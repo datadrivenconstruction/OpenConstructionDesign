@@ -1,0 +1,4 @@
+{
+ "sketch_edit.p_goes_to": "Values appear in Properties and in schedules of: {cats}.",
+ "sketch_edit.p_goes_ifc": "IFC export writes them to the property set {pset}."
+}

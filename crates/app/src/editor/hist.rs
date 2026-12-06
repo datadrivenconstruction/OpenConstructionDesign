@@ -34,6 +34,7 @@ fn key(c: &Cmd) -> String {
         Cmd::Ext(r) => return format!("tool.{}", r.label),
         Cmd::Underlay(..) => "hist.underlay",
         Cmd::SectionBox(..) => "hist.section_box",
+        Cmd::Units(..) => "hist.units",
         // other kinds (panels, slope, elevations, commands of other modules) share a generic label
         _ => "hist.edit",
     };
@@ -65,7 +66,7 @@ impl Editor {
         self.undo
             .iter()
             .map(|c| match c {
-                Cmd::Underlay(_) | Cmd::SectionBox(..) | Cmd::Reach(..) => 0,
+                Cmd::Underlay(_) | Cmd::SectionBox(..) | Cmd::Reach(..) | Cmd::Units(..) => 0,
                 Cmd::Ext(r) => r.n,
                 Cmd::Ops(_, n) => *n as usize,
                 _ => 1,
@@ -86,7 +87,11 @@ impl Editor {
             return false;
         }
         match self.undo.last() {
-            None | Some(Cmd::Underlay(_)) | Some(Cmd::SectionBox(..)) | Some(Cmd::Reach(..)) => false,
+            None
+            | Some(Cmd::Underlay(_))
+            | Some(Cmd::SectionBox(..))
+            | Some(Cmd::Reach(..))
+            | Some(Cmd::Units(..)) => false,
             Some(Cmd::Ext(r)) => r.n > 0,
             Some(Cmd::Ops(_, n)) => *n > 0,
             Some(_) => true,
@@ -236,6 +241,18 @@ impl Editor {
         connect::set_reach(&self.model, r)?;
         self.push(Cmd::Reach(before, r));
         Ok(())
+    }
+
+    /// Project units picked in the units dialog as one undo step (no model operation). Undo puts
+    /// the units before it back; the units the project already has add no step.
+    pub fn set_project_units(&mut self, u: crate::units::Units) -> bool {
+        let before = self.tool.units;
+        if before == u {
+            return false;
+        }
+        self.set_units(u);
+        self.push(Cmd::Units(before, u));
+        true
     }
 
     /// Section box that the last undo or redo reached, once.

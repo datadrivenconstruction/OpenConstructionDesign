@@ -1,0 +1,12 @@
+{
+ "why.type": "Tip",
+ "why.type.text": "{name}, toplam {total}. Dıştan içe katmanlar: {layers}.",
+ "why.joined": "Birleşen duvarlar",
+ "why.joined.text": "Uçları şu duvarlarla birleşir: {ids}.",
+ "why.origin_file": "Kaynak",
+ "why.origin_file.text": "{file} dosyasından {date} tarihinde içe aktarıldı.",
+ "why.origin_edited": "İçe aktarmadan sonra değişti",
+ "why.origin_edited.text": "İçe aktarmadan beri bu projede düzenlendi.",
+ "why.origin_here": "Kaynak",
+ "why.origin_here.text": "Bu projede oluşturuldu, içe aktarılmadı."
+}

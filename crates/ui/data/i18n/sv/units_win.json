@@ -1,0 +1,7 @@
+{
+ "units_win.title": "Projektenheter",
+ "units_win.hint": "Enheter för längder, areor och volymer i hela projektet. Decimaler ställs in i Inställningar.",
+ "units_win.sample": "Exempel: {len}, {area}, {vol}",
+ "hist.units": "Projektenheter ändrade",
+ "units_win.ok": "OK"
+}

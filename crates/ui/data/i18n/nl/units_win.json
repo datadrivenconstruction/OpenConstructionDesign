@@ -1,0 +1,7 @@
+{
+ "units_win.title": "Projecteenheden",
+ "units_win.hint": "Eenheden voor lengtes, oppervlakken en volumes in het hele project. Decimalen stelt u in bij Instellingen.",
+ "units_win.sample": "Voorbeeld: {len}, {area}, {vol}",
+ "hist.units": "Projecteenheden gewijzigd",
+ "units_win.ok": "OK"
+}

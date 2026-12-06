@@ -1,0 +1,12 @@
+{
+ "why.type": "Turi",
+ "why.type.text": "{name}, jami {total}. Tashqaridan ichkariga qatlamlar: {layers}.",
+ "why.joined": "Tutashgan devorlar",
+ "why.joined.text": "Uning uchlari {ids} devorlariga tutashadi.",
+ "why.origin_file": "Kelib chiqishi",
+ "why.origin_file.text": "{file} faylidan {date} kuni import qilingan.",
+ "why.origin_edited": "Importdan keyin o'zgargan",
+ "why.origin_edited.text": "Importdan beri ushbu loyihada tahrirlangan.",
+ "why.origin_here": "Kelib chiqishi",
+ "why.origin_here.text": "Ushbu loyihada yaratilgan, import qilinmagan."
+}
