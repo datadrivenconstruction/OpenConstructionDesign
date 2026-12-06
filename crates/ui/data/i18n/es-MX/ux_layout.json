@@ -1,3 +1,7 @@
 {
- "ux_layout.table_hidden": "Tabla oculta. El mismo botón la vuelve a mostrar con la misma altura."
+ "ux_layout.table_hidden": "Tabla oculta. El mismo botón la vuelve a mostrar con la misma altura.",
+ "ux_layout.no_table": "No hay ninguna tabla abierta.",
+ "ux_layout.reset_done": "Diseño restablecido: paneles, cinta y vistas por defecto.",
+ "cmd.view.schedule.close": "Cerrar tabla",
+ "cmd.view.schedule.close.desc": "Oculta la tabla y vuelve a la vista anterior. Esc hace lo mismo cuando no hay nada más en curso."
 }

@@ -100,7 +100,7 @@
  "cmd.view.elevation.desc": "Crée des vues d’élévation pour chaque orientation cardinale du bâtiment.",
  "cmd.view.tabs.desc": "Garde la barre d’onglets de vue en haut, avec les onglets plan et 3D, même sans coupe ouverte. Relancez pour ne l’afficher que pour les vues ouvertes.",
  "cmd.view.tile.desc": "Affiche le plan à côté de la 3D, ou à côté de la coupe ou de l’élévation ouverte. Relancez pour revenir à une vue unique.",
- "cmd.view.ui.desc": "Ouvre les paramètres d’interface : disposition, ruban et choix des panneaux.",
+ "cmd.view.ui.desc": "Disposition de la fenêtre : changer, revenir, enregistrer, exporter, importer ou réinitialiser. Le bouton ouvre les paramètres de l'interface.",
  "cmd.view.zoom_fit.desc": "Zoome la vue pour que le modèle entier tienne dans la fenêtre.",
  "cmd.view.level_up.desc": "Passe la vue au niveau supérieur au niveau courant.",
  "cmd.view.level_down.desc": "Passe la vue au niveau inférieur au niveau courant.",

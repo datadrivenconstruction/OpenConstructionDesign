@@ -1,0 +1,19 @@
+mode wall
+at 0,0
+at 8,0
+at 8,5
+at 0,5
+at 0,0
+key Escape
+key Escape
+mode select
+fit
+frames 4
+run view.schedule
+run ui.panel.browser
+run ai.panel
+frames 6
+shot before-reset.png
+run ui.layout.mode.reset
+frames 8
+shot after-reset.png

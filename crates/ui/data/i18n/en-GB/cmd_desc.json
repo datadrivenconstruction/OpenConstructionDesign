@@ -100,7 +100,7 @@
  "cmd.view.elevation.desc": "Creates elevation views for each compass side of the building.",
  "cmd.view.tabs.desc": "Keeps the view tab strip on top, with the plan and 3D tabs, even when no section is open. Run again to show it only for open views.",
  "cmd.view.tile.desc": "Shows the plan beside 3D, or beside the open section or elevation. Run again to return to a single view.",
- "cmd.view.ui.desc": "Opens interface settings: layout, ribbon and panel choices.",
+ "cmd.view.ui.desc": "Window layout: switch, go back, save, export, import or reset. The button opens the interface settings.",
  "cmd.view.zoom_fit.desc": "Zooms the view so the whole model fits the window.",
  "cmd.view.level_up.desc": "Switches the view to the level above the current one.",
  "cmd.view.level_down.desc": "Switches the view to the level below the current one.",

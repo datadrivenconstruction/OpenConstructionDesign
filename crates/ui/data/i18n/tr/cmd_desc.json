@@ -100,7 +100,7 @@
  "cmd.view.elevation.desc": "Binanın her pusula yönü için cephe görünümleri oluşturur.",
  "cmd.view.tabs.desc": "Görünüm sekme şeridini, plan ve 3B sekmeleriyle üstte tutar; kesit açık olmasa bile. Yalnızca açık görünümler için göstermek üzere tekrar çalıştırın.",
  "cmd.view.tile.desc": "Planı 3B'nin yanında veya açık kesit ya da cephenin yanında gösterir. Tek görünüme dönmek için tekrar çalıştırın.",
- "cmd.view.ui.desc": "Arayüz ayarlarını açar: düzen, şerit ve panel seçimleri.",
+ "cmd.view.ui.desc": "Pencere yerleşimi: değiştir, geri dön, kaydet, dışa aktar, içe aktar veya sıfırla. Düğme arayüz ayarlarını açar.",
  "cmd.view.zoom_fit.desc": "Görünümü tüm modelin pencereye sığacağı şekilde yakınlaştırır.",
  "cmd.view.level_up.desc": "Görünümü geçerli katın üstündeki kata geçirir.",
  "cmd.view.level_down.desc": "Görünümü geçerli katın altındaki kata geçirir.",

@@ -5,7 +5,7 @@
  "cmd.str.analytical.short": "해석용",
  "cmd.mep.terminal.short": "에어 터미널",
  "cmd.mod.isolate.short": "분리",
- "cmd.view.ui.short": "인터페이스",
+ "cmd.view.ui.short": "레이아웃",
  "cmd.mgr.params.short": "매개변수",
  "cmd.ctx.wall.attach.short": "첨부",
  "cmd.mass.unjoin.short": "접합 해제",

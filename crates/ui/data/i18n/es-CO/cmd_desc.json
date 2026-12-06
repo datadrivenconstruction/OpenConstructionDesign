@@ -100,7 +100,7 @@
  "cmd.view.elevation.desc": "Crea vistas de alzado para cada orientación cardinal del edificio.",
  "cmd.view.tabs.desc": "Mantiene la barra de pestañas de vista arriba, con las pestañas de planta y 3D, aunque no haya ninguna sección abierta. Ejecute de nuevo para mostrarla solo con vistas abiertas.",
  "cmd.view.tile.desc": "Muestra la planta junto al 3D, o junto a la sección o alzado abierto. Ejecute de nuevo para volver a una sola vista.",
- "cmd.view.ui.desc": "Abre los ajustes de la interfaz: distribución, cinta y elección de paneles.",
+ "cmd.view.ui.desc": "Diseño de la ventana: cambiar, volver, guardar, exportar, importar o restablecer. El botón abre los ajustes de la interfaz.",
  "cmd.view.zoom_fit.desc": "Ajusta el zoom de la vista para que todo el modelo quepa en la ventana.",
  "cmd.view.level_up.desc": "Cambia la vista al nivel superior al actual.",
  "cmd.view.level_down.desc": "Cambia la vista al nivel inferior al actual.",

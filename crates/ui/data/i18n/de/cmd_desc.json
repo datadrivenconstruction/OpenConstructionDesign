@@ -100,7 +100,7 @@
  "cmd.view.elevation.desc": "Erstellt Ansichten für jede Himmelsrichtung des Gebäudes.",
  "cmd.view.tabs.desc": "Hält die Reiterleiste oben mit den Reitern Grundriss und 3D, auch wenn kein Schnitt offen ist. Erneut ausführen, um sie nur für offene Ansichten anzuzeigen.",
  "cmd.view.tile.desc": "Zeigt den Grundriss neben 3D oder neben dem offenen Schnitt oder der Ansicht. Erneut ausführen, um zu einer einzelnen Ansicht zurückzukehren.",
- "cmd.view.ui.desc": "Öffnet die Oberflächeneinstellungen: Layout, Menüband und Bedienfelder.",
+ "cmd.view.ui.desc": "Fensterlayout: wechseln, zurückwechseln, speichern, exportieren, importieren oder zurücksetzen. Die Schaltfläche öffnet die Oberflächeneinstellungen.",
  "cmd.view.zoom_fit.desc": "Zoomt die Ansicht so, dass das ganze Modell ins Fenster passt.",
  "cmd.view.level_up.desc": "Wechselt die Ansicht zum Geschoss über dem aktuellen.",
  "cmd.view.level_down.desc": "Wechselt die Ansicht zum Geschoss unter dem aktuellen.",

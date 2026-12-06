@@ -1,3 +1,7 @@
 {
- "ux_layout.table_hidden": "Tabelle ausgeblendet. Dieselbe Schaltfläche zeigt sie in gleicher Höhe wieder an."
+ "ux_layout.table_hidden": "Tabelle ausgeblendet. Dieselbe Schaltfläche zeigt sie in gleicher Höhe wieder an.",
+ "ux_layout.no_table": "Es ist keine Tabelle geöffnet.",
+ "ux_layout.reset_done": "Layout auf Standard zurückgesetzt: Bedienfelder, Menüband und Ansichten.",
+ "cmd.view.schedule.close": "Auszug schließen",
+ "cmd.view.schedule.close.desc": "Blendet die Tabelle aus und kehrt zur vorherigen Ansicht zurück. Esc tut dasselbe, wenn sonst nichts läuft."
 }

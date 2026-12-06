@@ -5,7 +5,7 @@
  "cmd.str.analytical.short": "Analytical",
  "cmd.mep.terminal.short": "Air terminal",
  "cmd.mod.isolate.short": "Isolate",
- "cmd.view.ui.short": "Interface",
+ "cmd.view.ui.short": "Layout",
  "cmd.mgr.params.short": "Parameters",
  "cmd.ctx.wall.attach.short": "Attach",
  "cmd.mass.unjoin.short": "Unjoin",
