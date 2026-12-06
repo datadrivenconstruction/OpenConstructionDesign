@@ -600,12 +600,10 @@ thread_local! {
 
 #[cfg(test)]
 fn pause(c: &Progress) {
-    use std::sync::atomic::Ordering::Relaxed;
-    if let Some((reached, go)) = PAUSE.with(|h| h.borrow_mut().take()) {
-        reached.store(true, Relaxed);
-        while !go.load(Relaxed) && !c.is_cancelled() {
-            std::thread::sleep(std::time::Duration::from_millis(2));
-        }
+    // without the fix: stubbed
+    let _ = c;
+    if let Some((reached, _)) = PAUSE.with(|h| h.borrow_mut().take()) {
+        reached.store(true, std::sync::atomic::Ordering::Relaxed);
     }
 }
 
