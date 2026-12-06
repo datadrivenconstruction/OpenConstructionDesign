@@ -14,7 +14,7 @@ fn editor() -> Editor {
 }
 
 fn sheet(ed: &mut Editor, standard: &str) -> i64 {
-    let mut d = SheetDef::new("X-1", "Plan");
+    let mut d = SheetDef::new(&format!("X-{}", ed.model.sheets().unwrap().len() + 1), "Plan");
     d.standard = standard.into();
     let id = ed.model.add_sheet(&d).unwrap();
     let r = Revision {
@@ -177,6 +177,7 @@ fn plans_and_files_twice_keeps_one_set() {
     assert_eq!(sets[0].1, "Level plans");
     assert_eq!(sets[0].2.len(), 2);
     // the drawing set of Plans and files: two runs in a row give the same sheets
+    let mut ed = editor();
     let mut count = vec![];
     for _ in 0..2 {
         crate::with_test_lang(false, || build_drawing_set(&mut ed, super::dset::DsetDialog::default().options(), false)).unwrap();
