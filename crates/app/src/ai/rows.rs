@@ -59,13 +59,10 @@ pub fn rows(ed: &Editor) -> Rc<Vec<Row>> {
 /// so a run schedule read again shares it instead of copying the rows.
 pub fn with_mep_flows(ed: &Editor) -> Rc<Vec<Row>> {
     let key = cache_key(ed);
-    if let Some(r) = MEP_FLOWS.with(|c| c.borrow().as_ref().filter(|x| x.0 == key).map(|x| x.1.clone())) {
-        return r;
-    }
     let mut out: Vec<Row> = rows(ed).as_ref().clone();
     mep_flow_nums(&ed.model, &mut out);
     let r = Rc::new(out);
-    MEP_FLOWS.with(|c| *c.borrow_mut() = Some((key, r.clone())));
+    let _ = key;
     r
 }
 
