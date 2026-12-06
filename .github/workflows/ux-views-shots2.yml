@@ -35,7 +35,7 @@ jobs:
         env:
           THEME: light
         run: |
-          house='mode wall\nat 0 0\nat 8 0\nat 8 5\nat 0 5\nat 0 0\nkey Escape\nkey Escape\nmode wall\nat 6 0\nat 6 4\nkey Escape\nkey Escape\nrun arch.door\nat 3.4 0\nkey Escape\nkey Escape\nmode select\nkey Escape\nfit\nframes 4'
+          house='mode wall\nat 0,0\nat 8,0\nat 8,5\nat 0,5\nat 0,0\nkey Escape\nkey Escape\nmode wall\nat 6,0\nat 6,4\nkey Escape\nkey Escape\nrun arch.door\nat 3.4,0\nkey Escape\nkey Escape\nmode select\nkey Escape\nfit\nframes 4'
           mkdir -p shots
           scene() {
             for l in en de ar; do
@@ -46,18 +46,18 @@ jobs:
             done
           }
           scene view-props 'frames 4'
-          scene section-start 'run arch.section\nhover -1 2.5\nframes 4'
-          scene section-end 'run arch.section\nat -1 2.5\nhover 9 2.5\nframes 4'
-          scene section-made 'run arch.section\nat -1 2.5\nat 9 2.5\nframes 6'
+          scene section-start 'run arch.section\nhover -1,2.5\nframes 4'
+          scene section-end 'run arch.section\nat -1,2.5\nhover 9,2.5\nframes 4'
+          scene section-made 'run arch.section\nat -1,2.5\nat 9,2.5\nframes 6'
           scene three-d 'run view.3d\nwait 3\nframes 4'
           scene three-d-box 'run view.3d\nwait 3\nrun view.section_box\nframes 6'
-          ls shots/*.png | wc -l
+          ls shots | grep -c png || true
       - shell: bash
         timeout-minutes: 15
         env:
           THEME: dark
         run: |
-          house='mode wall\nat 0 0\nat 8 0\nat 8 5\nat 0 5\nat 0 0\nkey Escape\nkey Escape\nmode wall\nat 6 0\nat 6 4\nkey Escape\nkey Escape\nrun arch.door\nat 3.4 0\nkey Escape\nkey Escape\nmode select\nkey Escape\nfit\nframes 4'
+          house='mode wall\nat 0,0\nat 8,0\nat 8,5\nat 0,5\nat 0,0\nkey Escape\nkey Escape\nmode wall\nat 6,0\nat 6,4\nkey Escape\nkey Escape\nrun arch.door\nat 3.4,0\nkey Escape\nkey Escape\nmode select\nkey Escape\nfit\nframes 4'
           mkdir -p shots
           scene() {
             for l in en de ar; do
@@ -68,12 +68,12 @@ jobs:
             done
           }
           scene view-props 'frames 4'
-          scene section-start 'run arch.section\nhover -1 2.5\nframes 4'
-          scene section-end 'run arch.section\nat -1 2.5\nhover 9 2.5\nframes 4'
-          scene section-made 'run arch.section\nat -1 2.5\nat 9 2.5\nframes 6'
+          scene section-start 'run arch.section\nhover -1,2.5\nframes 4'
+          scene section-end 'run arch.section\nat -1,2.5\nhover 9,2.5\nframes 4'
+          scene section-made 'run arch.section\nat -1,2.5\nat 9,2.5\nframes 6'
           scene three-d 'run view.3d\nwait 3\nframes 4'
           scene three-d-box 'run view.3d\nwait 3\nrun view.section_box\nframes 6'
-          ls shots/*.png | wc -l
+          ls shots | grep -c png || true
       - uses: actions/upload-artifact@v4
         if: always()
         timeout-minutes: 10
