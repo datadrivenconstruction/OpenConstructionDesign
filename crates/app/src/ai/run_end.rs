@@ -37,6 +37,27 @@ pub fn answer_language(request: &str) -> &'static str {
     "the language of the request, not of names in the model"
 }
 
+/// Fewer letters than this say too little about the language of a request.
+const SHORT_LETTERS: usize = 12;
+
+/// The language to answer in: that of the request; the interface language `ui` (a locale code)
+/// when the request is short or mixes scripts and so says too little.
+pub fn answer_language_for(request: &str, ui: &str) -> String {
+    let letters: Vec<char> = request.chars().filter(|c| c.is_alphabetic()).collect();
+    let share = |f: fn(char) -> bool| letters.iter().filter(|c| f(**c)).count() * 100 / letters.len().max(1);
+    let cyrillic = share(|c| ('\u{400}'..='\u{4ff}').contains(&c));
+    let cjk = share(|c| ('\u{3040}'..='\u{30ff}').contains(&c) || ('\u{ac00}'..='\u{d7a3}').contains(&c));
+    let latin = share(|c| c.is_ascii_alphabetic() || ('\u{c0}'..='\u{24f}').contains(&c));
+    let mixed = [cyrillic, cjk, latin].iter().filter(|s| **s >= 25).count() > 1;
+    let low = request.to_lowercase();
+    let english = request.is_ascii() && low.split(|c: char| !c.is_alphabetic()).any(|w| ENGLISH.contains(&w));
+    let short = latin >= 75 && letters.len() < SHORT_LETTERS && !english;
+    if mixed || short {
+        return format!("the interface language ({ui})");
+    }
+    answer_language(request).to_string()
+}
+
 /// The journal step of the assistant's own last change and what it was; refused when the last
 /// step is anyone else's.
 pub fn own_last(m: &Model) -> Result<(i64, String), String> {
