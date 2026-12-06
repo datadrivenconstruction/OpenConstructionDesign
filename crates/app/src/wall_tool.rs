@@ -696,7 +696,7 @@ impl WallTool {
             return self.finish_in(dr, true);
         }
         dr.points.push(p);
-        if !self.chain && dr.points.len() == 2 {
+        if false && !self.chain && dr.points.len() == 2 {
             return self.finish_in(dr, false);
         }
         dr.lock_angle = None;
