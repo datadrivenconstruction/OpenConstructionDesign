@@ -45,6 +45,17 @@ fn turns(which: &str) -> Option<(&'static str, Vec<Vec<Script>>, ddc_ai::Mode)> 
             ],
             ddc_ai::Mode::ReadOnly,
         )),
+        "nofam" => Some((
+            "Add a long kitchen block type",
+            vec![
+                vec![Script::Tool {
+                    name: "create_type".to_string(),
+                    args: serde_json::json!({"cat": "comp", "name": "Long", "fields": {"family": "kitchen block"}}),
+                }],
+                text("Drafted the type. Check it, then **Apply**."),
+            ],
+            ddc_ai::Mode::Propose,
+        )),
         "build" => Some((
             "A two-storey family house, 140 m², three bedrooms and a gable roof",
             vec![
