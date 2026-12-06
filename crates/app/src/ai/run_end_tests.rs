@@ -154,7 +154,7 @@ fn a_family_draft_is_loaded_only_when_accepted() {
     let r = go(&mut ed, "make a desk", turns());
     assert!(!r.drafts[0].accepted && r.answer.contains("--accept-family"), "{r:?}");
     assert!(project_def(&ed.model, "Desk").is_none());
-    let x = Extras { accept_family: true, accept_unasked: false };
+    let x = Extras { accept_family: true, accept_unasked: false, ..Extras::default() };
     let r = run_with(&mut ed, &req("make a desk", turns()).0, x);
     assert_eq!(r.failed, None, "{r:?}");
     assert!(r.drafts[0].accepted && r.changed());
@@ -170,13 +170,13 @@ fn a_draft_that_changes_a_type_nobody_asked_for_is_refused_and_named() {
     let turns = || vec![call("family_draft", json!({"text": new, "base_family": "Desk"})), say("drafted")];
     let before = project_def(&ed.model, "Desk");
     let ask = "set the width of Small to 1000";
-    let x = Extras { accept_family: true, accept_unasked: false };
+    let x = Extras { accept_family: true, accept_unasked: false, ..Extras::default() };
     let r = run_with(&mut ed, &req(ask, turns()).0, x);
     assert_eq!(r.drafts[0].unasked.len(), 1, "{r:?}");
     assert!(r.drafts[0].unasked[0].contains("type Large"), "{r:?}");
     assert!(r.failed.is_some() && !r.changed(), "{r:?}");
     assert_eq!(project_def(&ed.model, "Desk"), before);
-    let x = Extras { accept_family: true, accept_unasked: true };
+    let x = Extras { accept_family: true, accept_unasked: true, ..Extras::default() };
     let r = run_with(&mut ed, &req(ask, turns()).0, x);
     assert!(r.failed.is_none() && r.drafts[0].accepted, "{r:?}");
 }

@@ -164,6 +164,9 @@ fn views(
     } else if st.tab == 1 {
         checks::tab(ui, st, cx, acts, hot);
     } else {
+        // how much the assistant asks: a matter of the dialog only, so the other tabs keep their room
+        let own = crate::ai::ask_level::of_project(&cx.ed.model);
+        super::ask_bar::row(ui, cx.th, cx.cat, icons, st.ask_user, own, acts);
         st.chips_at_input = true;
         dialog(ui, st, cx, icons, f, acts, hot, true, None);
         st.chips_at_input = false;
