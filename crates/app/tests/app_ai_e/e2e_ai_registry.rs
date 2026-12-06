@@ -527,10 +527,17 @@ fn a_pipe_size_that_cannot_be_kept_is_refused_with_the_sizes() {
     let call = |mm: f64| {
         tool("route_mep", json!({"title": "Cold", "kind": "cold", "from": {"riser": [8.0, 4.0]}, "size_mm": mm}))
     };
-    for mm in [6.0, 17.0, 9999.0] {
+    for mm in [6.0, 17.0] {
         let (mut ed, _) = rooms_with_fixtures();
         let (res, runs) = routed(&mut ed, vec![call(mm)]);
         assert!(res[0].1 && res[0].0.contains("sizes are"), "{mm}: {}", res[0].0);
+        assert!(runs.is_empty(), "{mm}: {runs:?}");
+    }
+    // far beyond any pipe the schema itself refuses (millimetres, at most 5000): no run is drawn
+    for mm in [5001.0, 9999.0] {
+        let (mut ed, _) = rooms_with_fixtures();
+        let (res, runs) = routed(&mut ed, vec![call(mm)]);
+        assert!(res[0].1 && res[0].0.contains("at most 5000") && res[0].0.contains("invalid_args"), "{mm}: {}", res[0].0);
         assert!(runs.is_empty(), "{mm}: {runs:?}");
     }
     let (mut ed, _) = rooms_with_fixtures();

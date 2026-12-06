@@ -38,15 +38,22 @@ fn a_field_the_category_does_not_read_is_named_in_the_reply() {
     let ed = editor_with_walls(0);
     let mut r = PureRun::of_editor(&ed, "args_ignored");
     let o = r.call("create_elements", &json!({"title": "t", "cat": "wall", "items": [
-        {"a": [0, 0], "b": [4, 0], "name": "North", "US_Size": "3in"},
+        {"a": [0, 0], "b": [4, 0], "US_Size": "3in"},
         {"a": [0, 3], "b": [4, 3], "name": "South", "height": 2.8},
     ]}));
-    assert!(!o.is_error, "{}", o.text);
+    // a field the category does not read is refused by name with what it takes: nothing is created
+    assert!(o.is_error, "{}", o.text);
     let v = json_of(&o);
-    assert_eq!(v["ignored_fields"]["cat"], "wall", "{v}");
-    assert_eq!(v["ignored_fields"]["fields"], json!({"US_Size": 1, "name": 2}), "{v}");
-    assert!(v["ignored_fields"]["hint"].as_str().unwrap().contains("describe_category wall"), "{v}");
-    // a call whose fields are all read carries no warning
+    assert_eq!(v["code"], "invalid_args", "{v}");
+    let why = v["reason"].as_str().unwrap();
+    assert!(why.contains("unknown field US_Size for a wall"), "{v}");
+    assert!(why.contains("wall takes a, b, base_offset, height, wall_type, bulge, level, type"), "{v}");
+    assert!(why.contains("describe_category wall"), "{v}");
+    let o = r.call("create_elements", &json!({"title": "t", "cat": "wall", "items": [{"a": [0, 0], "b": [4, 0], "name": "North"}]}));
+    assert!(o.is_error && json_of(&o)["reason"].as_str().unwrap().contains("unknown field name for a wall"), "{}", o.text);
+    let o = r.call("query_elements", &json!({"filter": "wall"}));
+    assert_eq!(json_of(&o)["total"], 0, "a refused call creates nothing: {}", o.text);
+    // a call whose fields are all read is made and carries no warning
     let o = r.call("create_elements", &json!({"title": "t", "cat": "wall", "items": [{"a": [0, 6], "b": [4, 6], "height": 2.8}]}));
     assert!(!o.is_error, "{}", o.text);
     assert!(json_of(&o).get("ignored_fields").is_none(), "{}", o.text);
