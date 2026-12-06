@@ -32,7 +32,6 @@
  "edit_panels.sec.west": "Alzado oeste",
  "edit_panels.sec.start": "sección: inicio de línea",
  "edit_panels.sec.end": "sección: fin de línea",
- "edit_panels.sec.depth": "sección: profundidad y lado de la vista",
  "edit_panels.sec.flipped": "vista invertida",
  "edit_panels.sec.deleted": "vista eliminada",
  "edit_panels.sec.add_fail": "vista no añadida: {e}",

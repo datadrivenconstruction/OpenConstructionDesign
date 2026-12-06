@@ -32,7 +32,6 @@
  "edit_panels.sec.west": "Pohled ze západu",
  "edit_panels.sec.start": "řez: začátek čáry",
  "edit_panels.sec.end": "řez: konec čáry",
- "edit_panels.sec.depth": "řez: hloubka a strana pohledu",
  "edit_panels.sec.flipped": "pohled otočen",
  "edit_panels.sec.deleted": "pohled smazán",
  "edit_panels.sec.add_fail": "pohled nepřidán: {e}",

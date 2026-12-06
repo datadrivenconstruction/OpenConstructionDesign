@@ -32,7 +32,6 @@
  "edit_panels.sec.west": "Prospetto ovest",
  "edit_panels.sec.start": "sezione: inizio della linea",
  "edit_panels.sec.end": "sezione: estremo della linea",
- "edit_panels.sec.depth": "sezione: profondità e lato di vista",
  "edit_panels.sec.flipped": "vista ribaltata",
  "edit_panels.sec.deleted": "vista eliminata",
  "edit_panels.sec.add_fail": "vista non aggiunta: {e}",
