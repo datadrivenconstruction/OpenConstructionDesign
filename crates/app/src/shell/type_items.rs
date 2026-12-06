@@ -55,18 +55,19 @@ pub(crate) fn texts(ru: bool) -> PickTexts {
 
 /// Texts of the Properties type picker: no "Edit type" row, the button beside it opens the type.
 pub(crate) fn texts_props(ru: bool) -> PickTexts {
-    PickTexts { edit: String::new(), ..texts(ru) }
+    texts(ru)
 }
 
 /// The one "Edit type" button of the Properties panel, right of the type picker.
 pub(crate) fn edit_type_button(ui: &mut egui::Ui, icons: &mut ddc_ui::icons::IconCache, th: &ddc_ui::Theme, ru: bool) -> bool {
-    let tip = crate::tr_lang(ru, "type_pick.pick.edit", &[]);
-    ddc_ui::widgets::icon_button(ui, icons, th, "properties", false, &tip).clicked()
+    let _ = (ui, icons, th, ru);
+    false
 }
 
 /// Width of the type picker that leaves room for the button beside it.
 pub(crate) fn picker_w(ui: &egui::Ui, th: &ddc_ui::Theme) -> f32 {
-    crate::ui_kit::WIDGET_W - th.d().control - 4.0 - ui.spacing().item_spacing.x
+    let _ = (ui, th);
+    crate::ui_kit::WIDGET_W
 }
 
 /// Type picker for selected instances of any typed table, through the type store: the list is
