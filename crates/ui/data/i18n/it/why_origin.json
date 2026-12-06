@@ -1,0 +1,12 @@
+{
+ "why.type": "Tipo",
+ "why.type.text": "{name}, {total} in totale. Strati dall'esterno all'interno: {layers}.",
+ "why.joined": "Muri uniti",
+ "why.joined.text": "Le sue estremità incontrano i muri {ids}.",
+ "why.origin_file": "Origine",
+ "why.origin_file.text": "Importato da {file} il {date}.",
+ "why.origin_edited": "Modificato dopo l'importazione",
+ "why.origin_edited.text": "È stato modificato in questo progetto dopo l'importazione.",
+ "why.origin_here": "Origine",
+ "why.origin_here.text": "Creato in questo progetto, non importato."
+}

@@ -1,0 +1,7 @@
+{
+ "units_win.title": "项目单位",
+ "units_win.hint": "整个项目中长度、面积和体积的单位。小数位数在设置中指定。",
+ "units_win.sample": "示例：{len}，{area}，{vol}",
+ "hist.units": "项目单位已更改",
+ "units_win.ok": "确定"
+}

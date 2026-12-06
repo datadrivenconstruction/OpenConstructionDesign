@@ -1,0 +1,12 @@
+{
+ "why.type": "סוג",
+ "why.type.text": "{name}, סך הכול {total}. שכבות מבחוץ פנימה: {layers}.",
+ "why.joined": "קירות מחוברים",
+ "why.joined.text": "קצותיו פוגשים את הקירות {ids}.",
+ "why.origin_file": "מקור",
+ "why.origin_file.text": "יובא מ-{file} בתאריך {date}.",
+ "why.origin_edited": "שונה אחרי הייבוא",
+ "why.origin_edited.text": "נערך בפרויקט זה מאז הייבוא.",
+ "why.origin_here": "מקור",
+ "why.origin_here.text": "נוצר בפרויקט זה, לא יובא."
+}

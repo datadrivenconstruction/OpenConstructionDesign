@@ -1,0 +1,7 @@
+{
+ "units_win.title": "Jednotky projektu",
+ "units_win.hint": "Jednotky délek, ploch a objemů v celém projektu. Desetinná místa se nastavují v Nastavení.",
+ "units_win.sample": "Příklad: {len}, {area}, {vol}",
+ "hist.units": "Jednotky projektu změněny",
+ "units_win.ok": "OK"
+}

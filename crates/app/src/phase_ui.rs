@@ -26,6 +26,24 @@ pub fn label(p: &Phase, lang: impl crate::doc_lang::AsLang) -> String {
     }
 }
 
+/// A phase's name in the interface language this window shows (any of the locales, not only
+/// en/ru): a standard phase reads "Bestand" in a German UI.
+fn shown(p: &Phase, ru: bool) -> String {
+    label(p, crate::flag_lang(ru))
+}
+
+/// Text a rename field starts with: the name as shown, not the stored English default.
+fn rename_start(p: &Phase, ru: bool) -> String {
+    shown(p, ru)
+}
+
+/// Name a rename commits: None when empty or still the name as shown, so confirming a
+/// translated standard name unchanged keeps it standard (and translated in other languages).
+fn rename_to(p: &Phase, buf: &str, ru: bool) -> Option<String> {
+    let name = buf.trim();
+    (!name.is_empty() && name != p.name && name != shown(p, ru)).then(|| name.to_string())
+}
+
 pub fn filter_name(f: PhaseFilter, ru: bool) -> &'static str {
     crate::tr_str(
         ru,
@@ -331,9 +349,9 @@ fn neighbour(phases: &[Phase], id: i64) -> Option<i64> {
 /// Phase list entry; the current phase is marked.
 fn item_text(p: &Phase, current: Option<i64>, ru: bool) -> String {
     if current == Some(p.id) {
-        format!("{} · {}", label(p, ru), crate::tr_str(ru, "phases.current_mark"))
+        format!("{} · {}", shown(p, ru), crate::tr_str(ru, "phases.current_mark"))
     } else {
-        label(p, ru)
+        shown(p, ru)
     }
 }
 
@@ -366,7 +384,7 @@ fn pick(
         .map_or(0, |i| i + off);
     let refs: Vec<&str> = items.iter().map(String::as_str).collect();
     // the closed list shows the bare name; the «current» mark lives in the popup and tooltip
-    let bare = idx.checked_sub(off).and_then(|i| phases.get(i)).map(|p| label(p, ru));
+    let bare = idx.checked_sub(off).and_then(|i| phases.get(i)).map(|p| shown(p, ru));
     let r = widgets::dropdown_shown(
         ui, &th, salt, &mut idx, &refs, width, None, None, bare.as_deref(),
     );
@@ -391,7 +409,7 @@ pub(crate) fn phase_rows(
     let none = crate::tr_str(ru, "phui.none");
     let name = |id: Option<i64>| {
         let p = id.and_then(|id| phases.iter().find(|p| p.id == id));
-        p.map_or_else(|| none.to_string(), |p| label(p, ru))
+        p.map_or_else(|| none.to_string(), |p| shown(p, ru))
     };
     let (want_c, want_d) = (closed_w(ui, &name(Some(*c))), closed_w(ui, &name(*d)));
     let mut set_c = false;
@@ -547,8 +565,7 @@ fn rows(
                             r.armed = true;
                         }
                         if o.committed {
-                            let name = r.buf.trim().to_string();
-                            if !name.is_empty() && name != p.name {
+                            if let Some(name) = rename_to(p, &r.buf, ru) {
                                 act = Some(Act::Rename(id, name));
                             }
                         }
@@ -556,13 +573,13 @@ fn rows(
                     } else {
                         let g = widgets::elided_label(
                             ui,
-                            &label(p, ru),
+                            &shown(p, ru),
                             th.font(Role::Body),
                             th.sem().text_primary,
                         );
                         let click = ui.interact(g.rect, ui.id().with(("ux56d.name", id)), egui::Sense::click());
                         if click.double_clicked() {
-                            begin = Some(Rename { id, buf: p.name.clone(), armed: false });
+                            begin = Some(Rename { id, buf: rename_start(p, ru), armed: false });
                         }
                         click.on_hover_text(crate::tr_str(ru, "phui.rename_hint"));
                     }
@@ -668,7 +685,7 @@ fn delete_dialog(ctx: &egui::Context, st: &mut WinState, ed: &mut Editor, ru: bo
     kit::Dialog::new("phases.delete", crate::tr_str(ru, "phases.del_title"), kit::DialogSize::Confirm)
         .open(&mut open)
         .show(ctx, |ui| {
-            let name = label(&target, ru);
+            let name = shown(&target, ru);
             let text = crate::tr_lang(ru, "phases.del_text", &[("name", name.as_str())]);
             ui.add(egui::Label::new(text).wrap());
             ui.add_space(space::SM);
@@ -739,7 +756,7 @@ fn dates_section(ui: &mut egui::Ui, th: &ddc_ui::Theme, st: &mut WinState, ed: &
     let gap = ui.spacing().item_spacing.x;
     let widest = phases
         .iter()
-        .map(|p| ui.painter().layout_no_wrap(label(p, ru), th.font(Role::Body), ink).size().x)
+        .map(|p| ui.painter().layout_no_wrap(shown(p, ru), th.font(Role::Body), ink).size().x)
         .fold(0.0_f32, f32::max);
     let room = ui.available_width() - 2.0 * (field_w + gap) - gap;
     let name_w = widest.ceil().min(room.max(th.d().control * 4.0));
@@ -750,7 +767,7 @@ fn dates_section(ui: &mut egui::Ui, th: &ddc_ui::Theme, st: &mut WinState, ed: &
             shown.map_or((String::new(), String::new()), |(a, b)| (a.to_string(), b.to_string()))
         });
         let mut done = false;
-        let name = label(p, ru);
+        let name = shown(p, ru);
         widgets::form::inline(ui, th, |ui| {
             kit::fixed_cell(ui, name_w, |ui| widgets::form::label(ui, th, &name, name_w));
             for (k, t) in [&mut buf.0, &mut buf.1].into_iter().enumerate() {
@@ -835,7 +852,7 @@ fn demolition_table(ui: &mut egui::Ui, th: &ddc_ui::Theme, ed: &Editor, phases: 
     let name = phases
         .iter()
         .find(|p| p.id == vp.phase)
-        .map_or(String::new(), |p| label(p, ru));
+        .map_or(String::new(), |p| shown(p, ru));
     kit::section_title(ui, format!("{} «{name}»", tr("phui.demo_in")));
     let d = ed.model.demolition(vp.phase).unwrap_or_default();
     let vu = String::from(&*crate::schedule::Kind::Vol.unit(ed.tool.units));
@@ -1088,6 +1105,27 @@ mod tests {
     }
 
     #[test]
+    fn rename_starts_from_the_shown_name_and_an_untouched_one_writes_nothing() {
+        use ddc_ui::Lang;
+        let ed = room();
+        let first = ed.model.phases().unwrap()[0].clone();
+        assert_eq!(first.key.as_deref(), Some("existing"));
+        let shown = crate::with_test_locale(Lang::De, || super::shown(&first, false));
+        assert_eq!(shown, crate::tr_in(Lang::De, "phui.phase.existing", &[]), "the German UI translates it");
+        assert_ne!(shown, first.name);
+        let start = crate::with_test_locale(Lang::De, || rename_start(&first, false));
+        assert_eq!(start, shown, "the field holds the name as shown, not the stored English one");
+        let rev = ed.revision;
+        crate::with_test_locale(Lang::De, || {
+            assert_eq!(rename_to(&first, &format!(" {shown} "), false), None);
+            assert_eq!(rename_to(&first, "Bestand alt", false).as_deref(), Some("Bestand alt"));
+        });
+        assert_eq!(rename_to(&first, &first.name, false), None);
+        assert_eq!(ed.revision, rev);
+        assert_eq!(ed.model.phases().unwrap()[0].key.as_deref(), Some("existing"));
+    }
+
+    #[test]
     fn empty_rename_is_not_committed() {
         let mut ed = room();
         let first = ed.model.phases().unwrap()[0].clone();
@@ -1162,7 +1200,7 @@ mod tests {
         for ru in [false, true] {
             let mark = crate::tr_str(ru, "phases.current_mark");
             assert!(item_text(&ps[1], Some(ps[1].id), ru).ends_with(mark));
-            assert_eq!(item_text(&ps[1], Some(ps[0].id), ru), label(&ps[1], ru));
+            assert_eq!(item_text(&ps[1], Some(ps[0].id), ru), shown(&ps[1], ru));
         }
     }
 

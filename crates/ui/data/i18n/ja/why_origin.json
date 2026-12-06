@@ -1,0 +1,12 @@
+{
+ "why.type": "タイプ",
+ "why.type.text": "{name}、合計 {total}。外側から内側への層: {layers}。",
+ "why.joined": "接合された壁",
+ "why.joined.text": "端部が壁 {ids} に接しています。",
+ "why.origin_file": "由来",
+ "why.origin_file.text": "{file} から {date} に読み込みました。",
+ "why.origin_edited": "読み込み後に変更",
+ "why.origin_edited.text": "読み込み後、このプロジェクトで編集されています。",
+ "why.origin_here": "由来",
+ "why.origin_here.text": "このプロジェクトで作成、読み込みではありません。"
+}

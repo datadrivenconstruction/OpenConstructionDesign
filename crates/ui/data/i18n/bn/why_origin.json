@@ -1,0 +1,12 @@
+{
+ "why.type": "ধরন",
+ "why.type.text": "{name}, মোট {total}। বাইরে থেকে ভেতরে স্তর: {layers}।",
+ "why.joined": "যুক্ত দেয়াল",
+ "why.joined.text": "এর প্রান্তগুলো দেয়াল {ids}-এর সাথে মেলে।",
+ "why.origin_file": "উৎস",
+ "why.origin_file.text": "{file} থেকে {date} তারিখে আমদানি করা।",
+ "why.origin_edited": "আমদানির পরে বদলানো",
+ "why.origin_edited.text": "আমদানির পর থেকে এই প্রকল্পে সম্পাদনা করা হয়েছে।",
+ "why.origin_here": "উৎস",
+ "why.origin_here.text": "এই প্রকল্পে তৈরি, আমদানি নয়।"
+}

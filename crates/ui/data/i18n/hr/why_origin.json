@@ -1,0 +1,12 @@
+{
+ "why.type": "Tip",
+ "why.type.text": "{name}, ukupno {total}. Slojevi izvana prema unutra: {layers}.",
+ "why.joined": "Spojeni zidovi",
+ "why.joined.text": "Njegovi krajevi dodiruju zidove {ids}.",
+ "why.origin_file": "Podrijetlo",
+ "why.origin_file.text": "Uvezeno iz {file} dana {date}.",
+ "why.origin_edited": "Promijenjeno nakon uvoza",
+ "why.origin_edited.text": "Od uvoza je uređivan u ovom projektu.",
+ "why.origin_here": "Podrijetlo",
+ "why.origin_here.text": "Stvoreno u ovom projektu, nije uvezeno."
+}
