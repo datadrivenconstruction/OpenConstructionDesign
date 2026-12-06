@@ -14,5 +14,6 @@
  "tool.equipment": "설비",
  "hint.equipment.place": "설비: 위치를 고르세요 · Esc — 종료",
  "cmd_buttons.table.opened": "모델 옆에 테이블이 열렸습니다",
- "cmd_buttons.circuits.tip": "이 모델의 전기 회로 목록을 엽니다"
+ "cmd_buttons.circuits.tip": "이 모델의 전기 회로 목록을 엽니다",
+ "cmd_buttons.plan.already": "이미 평면도 보기입니다"
 }

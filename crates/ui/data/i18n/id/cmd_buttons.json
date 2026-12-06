@@ -14,5 +14,6 @@
  "tool.equipment": "Peralatan",
  "hint.equipment.place": "Peralatan: pilih lokasi · Esc untuk keluar",
  "cmd_buttons.table.opened": "Tabel dibuka di samping model",
- "cmd_buttons.circuits.tip": "Buka daftar sirkuit listrik model ini"
+ "cmd_buttons.circuits.tip": "Buka daftar sirkuit listrik model ini",
+ "cmd_buttons.plan.already": "Anda sudah di tampilan denah"
 }

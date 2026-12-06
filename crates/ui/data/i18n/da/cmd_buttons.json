@@ -14,5 +14,6 @@
  "tool.equipment": "Udstyr",
  "hint.equipment.place": "Udstyr: vælg placeringen · Esc for at afslutte",
  "cmd_buttons.table.opened": "Tabel åbnet ved siden af modellen",
- "cmd_buttons.circuits.tip": "Åbner listen over elektriske kredsløb i denne model"
+ "cmd_buttons.circuits.tip": "Åbner listen over elektriske kredsløb i denne model",
+ "cmd_buttons.plan.already": "Du er allerede i plantegningen"
 }

@@ -14,5 +14,6 @@
  "tool.equipment": "Laitteet",
  "hint.equipment.place": "Laitteet: valitse sijainti · Esc poistuu",
  "cmd_buttons.table.opened": "Taulukko avattu mallin viereen",
- "cmd_buttons.circuits.tip": "Avaa tämän mallin sähköpiirien luettelo"
+ "cmd_buttons.circuits.tip": "Avaa tämän mallin sähköpiirien luettelo",
+ "cmd_buttons.plan.already": "Olet jo pohjakuvassa"
 }

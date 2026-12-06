@@ -14,5 +14,6 @@
  "tool.equipment": "設備",
  "hint.equipment.place": "設備: 配置場所を指定 · Esc で終了",
  "cmd_buttons.table.opened": "モデルの横に表を開きました",
- "cmd_buttons.circuits.tip": "このモデルの電気回路の一覧を開きます"
+ "cmd_buttons.circuits.tip": "このモデルの電気回路の一覧を開きます",
+ "cmd_buttons.plan.already": "すでに平面ビューです"
 }
