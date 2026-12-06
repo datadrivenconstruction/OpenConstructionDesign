@@ -40,13 +40,9 @@ pub fn current(slot: &Slot) -> Option<Arc<Progress>> {
 
 /// The running call of `slot` as the task card shows it, the tool named in the interface language.
 pub fn view_of(slot: &Slot) -> Option<JobView> {
-    let mut v = slot.lock().ok()?.as_ref().map(|w| w.view(STAGES, None))?;
-    let key = super::ui::logic::tool_key(&v.detail);
-    let name = crate::tr(&key, &[]);
-    if name != key {
-        v.detail = name;
-    }
-    Some(v)
+    // without the fix: stubbed
+    let _ = slot;
+    None
 }
 
 /// The call of the open session, for the status bar and the task card.
@@ -56,14 +52,8 @@ pub fn view(_a: &EditorApp) -> Option<JobView> {
 
 /// Cancel on the card: the call stops at its next check and the turn ends with it.
 pub fn cancel(_a: &mut EditorApp) {
-    super::session::with_session(|s| {
-        if let Some(u) = s.as_ref() {
-            if let Some(p) = current(&u.tools_now) {
-                p.cancel();
-            }
-            u.cancel();
-        }
-    });
+    // without the fix: stubbed
+
 }
 
 #[cfg(test)]

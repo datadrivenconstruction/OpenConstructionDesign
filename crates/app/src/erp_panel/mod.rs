@@ -138,14 +138,15 @@ pub const STAGES: &[&str] = &["save.stage.snapshot", "job.stage.check"];
 
 /// The running check for the status bar and the task card.
 pub fn view(a: &EditorApp) -> Option<crate::jobs::JobView> {
-    a.erp_page.job.as_ref().map(|j| j.view(STAGES, None))
+    // without the fix: stubbed
+    let _ = a;
+    None
 }
 
 /// Cancel: the check's result is dropped; the model was never changed.
 pub fn cancel(a: &mut EditorApp) {
-    if let Some(j) = &a.erp_page.job {
-        j.cancel();
-    }
+    // without the fix: stubbed
+    let _ = a;
 }
 
 /// Checks a copy of the model on a worker, with the shared task card and Cancel. The open model
@@ -158,24 +159,26 @@ pub fn start_check(a: &mut EditorApp) {
     a.erp_page.review = false;
     a.erp_page.next = stand(&a.ed.model);
     let kept = kept_package(a);
-    // the model is copied and serialised by the worker: this frame only starts it
-    let job = crate::export_job::copy_job(a, TITLE, STAGES, move |ed, c| {
-        let bytes = ed.model.to_bytes().map_err(|e| e.to_string())?;
-        if c.is_cancelled() {
-            return Err(crate::jobs::CANCELLED.into());
+    // without side: the model is serialised in this frame
+    let bytes = match a.ed.model.to_bytes() {
+        Ok(b) => b,
+        Err(e) => {
+            a.erp_page.failed = Some(e.to_string());
+            return;
         }
+    };
+    #[cfg(test)]
+    let on = std::thread::current().id();
+    a.erp_page.job = Some(crate::jobs::Job::spawn(TITLE, move |c| {
+        c.phase(STAGES[0], 0.0, 1.0);
         #[allow(unused_mut)]
         let mut o = run(&bytes, kept.as_deref())?;
         #[cfg(test)]
         {
-            o.serialised_on = Some(std::thread::current().id());
+            o.serialised_on = Some(on);
         }
         Ok(o)
-    });
-    match job {
-        Ok(j) => a.erp_page.job = Some(j),
-        Err(e) => a.erp_page.failed = Some(e),
-    }
+    }));
 }
 
 fn run(bytes: &[u8], kept: Option<&std::path::Path>) -> Result<Outcome, String> {

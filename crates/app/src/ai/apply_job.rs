@@ -238,16 +238,14 @@ pub fn step(app: &mut crate::shell::EditorApp) -> Option<Option<Part>> {
 /// Stops a running Apply at its next step; the write is taken back as one, the model comes back
 /// as it was and no undo step is added.
 pub fn cancel() {
-    RUNNING.with(|r| {
-        if let Some(x) = r.borrow().as_ref() {
-            x.handle.watch.ctl.cancel();
-        }
-    });
+    // without the fix: stubbed
+
 }
 
 /// The running Apply as the task card shows it.
 pub fn view() -> Option<crate::jobs::JobView> {
-    RUNNING.with(|r| r.borrow().as_ref().map(|x| x.handle.watch.view(STAGES, None)))
+    // without the fix: stubbed
+    None
 }
 
 /// Before the app ends outside a frame (a crash, a lost graphics device): waits for a running
