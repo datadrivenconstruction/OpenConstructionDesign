@@ -1,0 +1,13 @@
+{
+ "tool.sketch.finish_tip": "Close the outline and create the element (Enter)",
+ "tool.sketch.cancel_tip": "Drop the whole outline; the tool stays on (Esc steps back one point)",
+ "tool.sketch.cancel_none": "Nothing sketched yet",
+ "tool.err.no_walls_picked": "Click the outline walls first",
+ "hint.floor.made": "Created: Floor · click for the next one",
+ "hint.struct_slab.made": "Created: Structural slab · click for the next one",
+ "hint.ceiling.made": "Created: Ceiling · click for the next one",
+ "hint.roof.made": "Created: Roof · click for the next one",
+ "hint.ceiling.pick": "Ceiling: click inside a wall loop · to sketch the outline, turn off “Auto from walls”",
+ "cmd.arch.floor.gloss": "slab at the level",
+ "cmd.arch.ceiling.gloss": "suspended, below the slab"
+}

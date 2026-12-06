@@ -165,7 +165,11 @@ fn cmd_score(cmd: &Command, cat: &Catalog, head: &str) -> Option<i32> {
     let words = fuzzy::vocabulary(cat, &cmd.id);
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
     let by_word = fuzzy::best(head, &words).map(|s| s - 10);
-    let mut s = fuzzy::best(head, &[&l, &le]).max(by_id).max(by_word)?;
+    // the gloss ("slab at the level") finds a command by what it makes, below its own name
+    let gk = format!("{key}.gloss");
+    let g = cat.t(&gk);
+    let by_gloss = (g != gk).then(|| fuzzy::best(head, &[&g])).flatten().map(|s| s - 40);
+    let mut s = fuzzy::best(head, &[&l, &le]).max(by_id).max(by_word).max(by_gloss)?;
     if cmd
         .mnemonic
         .as_deref()

@@ -1,0 +1,13 @@
+{
+ "tool.sketch.finish_tip": "Zamyka obrys i tworzy element (Enter)",
+ "tool.sketch.cancel_tip": "Odrzuca cały obrys; narzędzie pozostaje aktywne (Esc cofa jeden punkt)",
+ "tool.sketch.cancel_none": "Jeszcze nic nie naszkicowano",
+ "tool.err.no_walls_picked": "Najpierw kliknij ściany obrysu",
+ "hint.floor.made": "Utworzono: Podłoga · kliknij, aby utworzyć następny",
+ "hint.struct_slab.made": "Utworzono: Płyta konstrukcyjna · kliknij, aby utworzyć następny",
+ "hint.ceiling.made": "Utworzono: Sufit · kliknij, aby utworzyć następny",
+ "hint.roof.made": "Utworzono: Dach · kliknij, aby utworzyć następny",
+ "hint.ceiling.pick": "Sufit: kliknij wewnątrz pętli ścian · aby szkicować obrys, wyłącz „Automatycznie ze ścian”",
+ "cmd.arch.floor.gloss": "płyta na kondygnacji",
+ "cmd.arch.ceiling.gloss": "podwieszany, pod stropem"
+}
