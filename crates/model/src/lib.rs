@@ -568,7 +568,7 @@ pub use gridshell::{
 };
 pub use structure::{standard_member_type, standard_slab_type, BeamJoin, BeamSpec, ColumnSpec, MemberQuantity};
 pub use topo::{
-    crs_code_valid, fill_site_in_batch, suggest_utm, PadReport, PadSpec, SiteProps, TopoBuilt,
+    crs_code_valid, fill_site_in_batch, suggest_utm, GeoEdit, PadReport, PadSpec, SiteProps, TopoBuilt,
     TopoPiece, TopoRegion, TopoSpec,
 };
 pub use type_catalog::TypeEntry;

@@ -58,5 +58,6 @@
  "flt.cat.curtain": "カーテンウォール",
  "flt.cat.floor": "床",
  "flt.cat.room": "部屋",
- "hint.mirror.second": "鏡像: 軸の終点を指定 · Esc: キャンセル"
+ "hint.mirror.second": "鏡像: 軸の終点を指定 · Esc: キャンセル",
+ "hint.split.slab": "スラブを分割: 切断線の2点目をクリック"
 }

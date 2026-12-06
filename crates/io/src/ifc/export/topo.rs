@@ -297,21 +297,23 @@ pub(super) fn site_attrs(model: &Model) -> [String; 3] {
 
 /// IfcProjectedCRS + IfcMapConversion from the project base point (easting, northing, height)
 /// in the coordinate system stored on the site (`crs_code`, `crs_name`, `crs_vertical`).
-/// Without a stored code nothing is written: a map conversion into a guessed system would
-/// misplace the model in every viewer.
+/// Without a stored code or name nothing is written: a map conversion into a guessed system
+/// would misplace the model in every viewer. A name without a code (a file whose CRS name is
+/// not `AUTHORITY:CODE`) is written back as the CRS name.
 pub(super) fn map_conversion(c: &mut Ctx, model: &Model, context: u32, len_unit: u32) {
     let Ok(sp) = model.site() else { return };
     let (e, n, h) = sp.base;
     let finite = e.is_finite() && n.is_finite() && h.is_finite() && sp.north_deg.is_finite();
-    if sp.crs_code.trim().is_empty() || !finite {
+    let (code, name) = (sp.crs_code.trim(), sp.crs_name.trim());
+    if (code.is_empty() && name.is_empty()) || !finite {
         return;
     }
     let opt = |v: &str| if v.trim().is_empty() { s(NONE) } else { text(v.trim()) };
     let crs = c.s.add(
         "IFCPROJECTEDCRS",
         &[
-            text(sp.crs_code.trim()),
-            opt(&sp.crs_name),
+            text(if code.is_empty() { name } else { code }),
+            if code.is_empty() { s(NONE) } else { opt(name) },
             s(NONE),
             opt(&sp.crs_vertical),
             s(NONE),
@@ -319,7 +321,7 @@ pub(super) fn map_conversion(c: &mut Ctx, model: &Model, context: u32, len_unit:
             r(len_unit),
         ],
     );
-    let a = sp.north_deg.to_radians();
+    let (abscissa, ordinate) = sp.x_axis();
     c.s.add(
         "IFCMAPCONVERSION",
         &[
@@ -328,9 +330,10 @@ pub(super) fn map_conversion(c: &mut Ctx, model: &Model, context: u32, len_unit:
             real(e),
             real(n),
             real(h),
-            real(a.cos()),
-            real(-a.sin()),
-            s(NONE),
+            real(abscissa),
+            real(ordinate),
+            // IFC: a missing scale is 1
+            if sp.scale == 1.0 { s(NONE) } else { real(sp.scale) },
         ],
     );
 }

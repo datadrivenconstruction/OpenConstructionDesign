@@ -58,5 +58,6 @@
  "flt.cat.curtain": "Vorhangfassaden",
  "flt.cat.floor": "Geschossdecken",
  "flt.cat.room": "Räume",
- "hint.mirror.second": "Spiegeln: Ende der Achse wählen · Esc: abbrechen"
+ "hint.mirror.second": "Spiegeln: Ende der Achse wählen · Esc: abbrechen",
+ "hint.split.slab": "Decke teilen: zweiten Punkt der Schnittlinie anklicken"
 }

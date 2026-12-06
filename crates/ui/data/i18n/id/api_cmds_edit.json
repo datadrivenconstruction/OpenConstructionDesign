@@ -21,5 +21,6 @@
  "api.cmd.generate_block": "Rencanakan blok bangunan pada persil dengan aturan tapak bersama",
  "api.cmd.measure_save": "Simpan pengukuran ke dalam tampilan",
  "api.cmd.edit_mass": "Tambah langkah riwayat ke massa: dorong, draf, cangkang, fillet, chamfer, offset, atau pisah",
- "api.cmd.mass_to_family": "Buat famili komponen dari lini masa massa"
+ "api.cmd.mass_to_family": "Buat famili komponen dari lini masa massa",
+ "api.cmd.set_georef": "Atur georeferensi: titik dasar, rotasi, skala, sistem koordinat"
 }

@@ -58,5 +58,6 @@
  "flt.cat.curtain": "कर्टन वॉल",
  "flt.cat.floor": "फ़र्श",
  "flt.cat.room": "कमरे",
- "hint.mirror.second": "मिरर: अक्ष का अंत चुनें · Esc: रद्द करें"
+ "hint.mirror.second": "मिरर: अक्ष का अंत चुनें · Esc: रद्द करें",
+ "hint.split.slab": "स्लैब विभाजित करें: कट रेखा के दूसरे बिंदु पर क्लिक करें"
 }

@@ -22,15 +22,15 @@ problem is investigated and fixed, and we will credit you in the advisory if you
 
 ## Supported versions
 
-Version 0.9.x is the supported line. Fixes are made on `main` and released as new 0.9.x
-versions; there are no maintained older release lines.
+Only the latest release (currently 1.7.x) is supported. Fixes are made on `main` and shipped in
+the next release; there are no maintained older release lines.
 
 ## Areas of particular interest
 
-- file importers (IFC, `.dwg`, `.dxf`, STEP, glTF, BCF, XLSX) handling untrusted files;
+- file importers (IFC, `.dwg`, `.dxf`, PDF, STEP, glTF, STL, OBJ, BCF, XLSX) handling untrusted files;
 - the bridge host and its process boundary;
 - the AI assistant's network egress policy and API key storage;
-- the MCP server;
+- the MCP server and the browser bundle's update feed and signature check;
 - the script sandbox (JSON scripts and Lua geometry scripts).
 
 ## Scope

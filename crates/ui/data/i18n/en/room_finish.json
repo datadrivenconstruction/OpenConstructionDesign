@@ -1,0 +1,7 @@
+{
+ "room_fin.title": "Finishes",
+ "room_fin.floor": "Floor finish",
+ "room_fin.wall": "Wall finish",
+ "room_fin.ceiling": "Ceiling finish",
+ "room_fin.tip": "Enter applies · Esc reverts · empty clears"
+}

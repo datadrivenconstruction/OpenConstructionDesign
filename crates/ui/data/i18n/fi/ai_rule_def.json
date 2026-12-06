@@ -4,7 +4,7 @@
  "ai.check.wall_warning": "{0}",
  "ai.check.level_top_below_base": "{0}: yläreuna ei ole alareunan yläpuolella",
  "ai.check.level_host_differs": "Komponentti on eri tasolla kuin sen isäntä ({0})",
- "ai.check.clash": "{0} törmää kohteeseen {1}",
+ "ai.check.clash": "{a} törmää kohteeseen {b}",
  "ai.check.opening_no_host": "Aukolla ei ole seinää",
  "ai.check.comp_no_host": "Seinään kiinnitetyllä komponentilla ei ole seinää",
  "ai.check.opening_outside": "{0} ei mahdu seinänsä sisään",

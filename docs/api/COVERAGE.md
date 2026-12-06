@@ -3,14 +3,14 @@
 Generated from `crates/ai/data/ui_coverage.tsv` by `crates/ai/tests/ui_coverage.rs`;
 edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 
-580 commands: 133 with an API tool, 318 UI-only, 129 model edits without an API form yet.
+580 commands: 134 with an API tool, 317 UI-only, 129 model edits without an API form yet.
 
 | Kind | Meaning | Commands |
 |---|---|---|
-| api | an API tool does the same | 133 |
+| api | an API tool does the same | 134 |
 | view | UI-only: changes the view or the display, not the model | 109 |
 | nav | UI-only: moves around the project: views, levels, tabs | 36 |
-| dialog | UI-only: opens a window; its edits are their own commands | 85 |
+| dialog | UI-only: opens a window; its edits are their own commands | 84 |
 | select | UI-only: changes the selection, which the API names by reference instead | 14 |
 | file | UI-only: opens, saves or exchanges files on the person's disk | 25 |
 | session | UI-only: drives the editor session: tool state, undo, chat, panels | 46 |
@@ -297,7 +297,7 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `mep.tray` | api | `create_elements:mep` | draw cable tray run |
 | `mgr.autosave` | dialog |  | toggle autosave window |
 | `mgr.autosave_show` | dialog |  | recovery window |
-| `mgr.coords` | dialog |  | project info / coordinates window |
+| `mgr.coords` | api | `set_georef` | project info / coordinates window; georeference edit |
 | `mgr.design_options` | dialog |  | design options window |
 | `mgr.family_editor` | dialog |  | opens family editor |
 | `mgr.family_flex` | dialog |  | family flex window |
@@ -381,7 +381,7 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `mod.select_same_cat_project` | select |  | selection only |
 | `mod.select_similar` | api | `select_similar` | same type in view or level |
 | `mod.select_similar_project` | api | `select_similar` | same type in project (scope project) |
-| `mod.split` | api | `split_wall` | split wall at point |
+| `mod.split` | api | `split_wall` | split wall at point; slab by a cut line (at, to) |
 | `mod.switch_join` | api | `join_elements` | switch wall join order |
 | `mod.trim` | gap | `m.trim_corner_at/trim_to_at` | trim/extend walls to reference |
 | `mod.ungroup` | gap | `m.group_ungroup_many` | ungroup selected groups |

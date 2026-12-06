@@ -37,12 +37,14 @@ struct WinState {
     cache: Option<Rc<Cache>>,
     pv: Option<((u64, u64), Rc<multi::Preview>)>,
     msg: Option<String>,
+    /// Schedule view (sheet key) to show once the definitions are read: opened from the browser.
+    want: Option<String>,
 }
 
 /// The schedule laid out over the model; rebuilt only when the definition, the language, the
 /// units or the model change.
 struct Cache {
-    key: (Option<i64>, MultiDef, bool, Units),
+    key: (Option<i64>, MultiDef, ddc_ui::i18n::Lang, Units),
     gen: u64,
     m: Multi,
     laid: Laid,
@@ -71,6 +73,12 @@ pub fn open_window() {
     });
 }
 
+/// Opens the window on the schedule view with sheet key `key`.
+pub fn open_at(key: &str) {
+    open_window();
+    WIN.with(|w| w.borrow_mut().want = Some(key.to_string()));
+}
+
 fn form_of(d: &MultiDef) -> Form {
     Form {
         name: d.name.clone(),
@@ -83,8 +91,14 @@ fn form_of(d: &MultiDef) -> Form {
     }
 }
 
-fn def_of(f: &Form) -> MultiDef {
+/// The form as a definition; `id` stays the view's own (a view without one gets the next).
+fn def_of(f: &Form, defs: &[MultiDef], sel: usize) -> MultiDef {
+    let id = match defs.get(sel).map_or(0, |d| d.id) {
+        0 => super::views::next_id(defs),
+        n => n,
+    };
     MultiDef {
+        id,
         name: f.name.trim().to_string(),
         cats: Cat::ALL
             .iter()
@@ -141,6 +155,16 @@ fn sync(st: &mut WinState, ed: &Editor) {
         st.top = top;
         st.loaded = true;
     }
+    if let Some(k) = st.want.take() {
+        let at = super::views::find_key(&st.defs, &k).and_then(|d| st.defs.iter().position(|x| x == d));
+        if let Some(i) = at {
+            st.sel = i;
+            st.form = Some(form_of(&st.defs[i]));
+            st.draft = Draft::default();
+            st.touch();
+            st.row = None;
+        }
+    }
 }
 
 impl WinState {
@@ -174,6 +198,7 @@ fn body(ui: &mut egui::Ui, st: &mut WinState, ed: &mut Editor, ru: bool) {
     if new {
         let n = (st.defs.len() + 1).to_string();
         st.defs.push(MultiDef {
+            id: super::views::next_id(&st.defs),
             name: crate::tr_lang(ru, "schm.ui.default_name", &[("n", &n)]),
             cats: vec![Cat::Walls],
             columns: vec![ColSpec::Param("id".into()), ColSpec::Param("len".into())],
@@ -211,7 +236,8 @@ fn body(ui: &mut egui::Ui, st: &mut WinState, ed: &mut Editor, ru: bool) {
             tr("schm.ui.save"),
             (!dirty).then_some(tr("schm.ui.saved")),
         ) {
-            st.defs[st.sel] = def_of(&form);
+            let d = def_of(&form, &st.defs, st.sel);
+            st.defs[st.sel] = d;
             st.msg = save_defs(ed, st);
             st.draft = Draft::default();
             st.touch();
@@ -236,13 +262,15 @@ fn body(ui: &mut egui::Ui, st: &mut WinState, ed: &mut Editor, ru: bool) {
 /// units or the model changed since the last frame.
 fn layout_of(st: &mut WinState, ed: &Editor, def: &MultiDef, ru: bool) -> Rc<Cache> {
     let u = ed.tool.units;
-    let key = (ed.model.op_top().ok(), def.clone(), ru, u);
+    // `false` is the interface language here, not English: headers and notes as the window
+    let lang = crate::flag_lang(ru);
+    let key = (ed.model.op_top().ok(), def.clone(), lang, u);
     if let Some(c) = &st.cache {
         if c.key == key {
             return c.clone();
         }
     }
-    let m = multi::build(ed, def, ru);
+    let m = multi::build(ed, def, lang);
     let laid = multi::lay(&m, u);
     st.gen += 1;
     let c = Rc::new(Cache {
@@ -554,7 +582,8 @@ fn commit_drafts(st: &mut WinState, ed: &mut Editor) -> bool {
     }
     let edited = st.form.as_ref().filter(|f| st.defs.get(st.sel).map(form_of).as_ref() != Some(*f));
     if let Some(f) = edited.cloned() {
-        st.defs[st.sel] = def_of(&f);
+        let d = def_of(&f, &st.defs, st.sel);
+        st.defs[st.sel] = d;
         st.msg = save_defs(ed, st);
         return st.msg.is_none();
     }

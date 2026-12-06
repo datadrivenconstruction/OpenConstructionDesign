@@ -1,0 +1,72 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! The georeference through the assistant: `set_georef` is a draft until Apply, Apply is one
+//! undo step, the edit reaches the exported IFC, and a refused value changes nothing.
+
+use crate::e2e_ai_common::*;
+use ddc_io::ifc::{export_ifc_with, import_ifc, IfcOptions, IfcSchema};
+use ddc_model::Model;
+use serde_json::json;
+
+fn ifc(m: &Model) -> String {
+    let o = IfcOptions {
+        schema: IfcSchema::Ifc4,
+        timestamp: Some("2026-01-01T00:00:00".into()),
+        ..Default::default()
+    };
+    export_ifc_with(m, &o).unwrap().0
+}
+
+fn line<'a>(t: &'a str, class: &str) -> Option<&'a str> {
+    t.lines().find(|l| l.contains(&format!("={class}(")))
+}
+
+#[test]
+fn an_edit_through_the_tool_appears_in_the_exported_ifc() {
+    let mut ed = walls();
+    assert!(line(&ifc(&ed.model), "IFCMAPCONVERSION").is_none(), "no georeference to begin with");
+    let (mut s, provider) = run(
+        &mut ed,
+        vec![tool(
+            "set_georef",
+            json!({"title": "Site", "eastings": 691000.5, "northings": 5335000.25, "height": 520.0,
+                   "rotation": 20.0, "scale": 0.9996, "crs": "EPSG:32632", "crs_name": "WGS 84 / UTM zone 32N"}),
+        )],
+    );
+    let results = tool_results(&provider);
+    assert!(results.iter().all(|r| !r.1), "{results:?}");
+    assert!(ed.model.site().unwrap().crs_code.is_empty(), "a draft never touches the model");
+    apply_and_check(&mut s, &mut ed);
+    let t = ifc(&ed.model);
+    let crs = line(&t, "IFCPROJECTEDCRS").expect("IfcProjectedCRS");
+    assert!(crs.contains("'EPSG:32632','WGS 84 / UTM zone 32N'"), "{crs}");
+    let map = line(&t, "IFCMAPCONVERSION").expect("IfcMapConversion");
+    assert!(map.contains("691000.5,5335000.25,520.,"), "{map}");
+    assert!(map.trim_end_matches(");").ends_with(",0.9996"), "{map}");
+    // and it comes back
+    let mut back = Model::open(":memory:").unwrap();
+    import_ifc(&mut back, t.as_bytes()).unwrap();
+    let g = back.site().unwrap();
+    assert_eq!((g.base, g.scale, g.crs_code.as_str()), ((691000.5, 5335000.25, 520.0), 0.9996, "EPSG:32632"));
+    assert!((g.north_deg - 20.0).abs() < 1e-9);
+    // undo takes it back out of the file
+    ed.undo();
+    assert!(line(&ifc(&ed.model), "IFCMAPCONVERSION").is_none());
+}
+
+#[test]
+fn a_value_the_model_refuses_or_that_changes_nothing_is_an_error() {
+    let mut ed = walls();
+    let (_, provider) = run(
+        &mut ed,
+        vec![
+            tool("set_georef", json!({"title": "Zero", "scale": 0.0, "crs": "EPSG:32632"})),
+            tool("set_georef", json!({"title": "No authority", "crs": "32632"})),
+            tool("set_georef", json!({"title": "Same", "scale": 1.0})),
+        ],
+    );
+    let results = tool_results(&provider);
+    assert_eq!(results.len(), 3, "{results:?}");
+    assert!(results.iter().all(|r| r.1), "{results:?}");
+    assert!(ed.model.site().unwrap().crs_code.is_empty());
+}

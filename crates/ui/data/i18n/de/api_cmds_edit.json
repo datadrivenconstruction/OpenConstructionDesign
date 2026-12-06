@@ -14,6 +14,7 @@
  "api.cmd.flip_openings": "Anschlagseite oder Richtung von Türen und Fenstern umdrehen",
  "api.cmd.create_level": "Ein Geschoss auf einer Kote in Metern erstellen",
  "api.cmd.edit_level": "Ein Geschoss umbenennen oder seine Kote ändern",
+ "api.cmd.set_georef": "Georeferenz setzen: Basispunkt, Drehung, Maßstab, Koordinatenreferenzsystem",
  "api.cmd.delete_level": "Ein Geschoss löschen",
  "api.cmd.place_rooms": "In jedem geschlossenen Bereich eines Geschosses einen Raum setzen",
  "api.cmd.join_elements": "Geometrien verbinden, trennen oder Verbindungen umschalten",

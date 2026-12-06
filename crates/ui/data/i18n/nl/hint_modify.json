@@ -58,5 +58,6 @@
  "flt.cat.curtain": "Gordijngevels",
  "flt.cat.floor": "Vloeren",
  "flt.cat.room": "Ruimten",
- "hint.mirror.second": "Spiegelen: kies het eind van de as · Esc: annuleren"
+ "hint.mirror.second": "Spiegelen: kies het eind van de as · Esc: annuleren",
+ "hint.split.slab": "Vloer splitsen: klik op het tweede punt van de snijlijn"
 }
