@@ -307,7 +307,7 @@ fn stairs_keep_their_properties() {
 #[test]
 fn site_zone_and_type_objects_are_kept() {
     for (name, kept) in [
-        ("building-architecture.ifc", &["IFCZONE", "IFCSPACETYPE", "IFCFURNITURETYPE", "IFCBUILDINGELEMENTPROXYTYPE", "IFCWALLTYPE"][..]),
+        ("building-architecture.ifc", &["IFCZONE", "IFCSPACETYPE", "IFCFURNITURETYPE", "IFCBUILDINGELEMENTPROXYTYPE", "IFCWALLTYPE", "IFCSLABTYPE"][..]),
         ("building-hvac.ifc", &["IFCAIRTERMINALTYPE", "IFCDUCTSEGMENTTYPE", "IFCBUILDINGELEMENTPROXYTYPE"][..]),
     ] {
         let src = sample(name);
@@ -329,8 +329,7 @@ fn site_zone_and_type_objects_are_kept() {
     }
 }
 
-/// The property sets of a type object stay on the type (the importer folds them into its
-/// elements today). Listed in tests/unfinished.txt until it passes.
+/// The property sets of a type object stay on the type, not on its elements.
 #[test]
 fn type_objects_keep_their_property_sets() {
     let src = sample("building-architecture.ifc");
