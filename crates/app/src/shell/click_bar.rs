@@ -264,7 +264,7 @@ impl EditorApp {
         let Some(&(_, id)) = bar.items.first() else { return };
         let th = self.sh.theme.clone();
         let label = tr("click.f.edges", &[]);
-        let lid = ui.label(th.rich(Role::Caption, &label).color(th.c("text.secondary"))).id;
+        ui.label(th.rich(Role::Caption, &label).color(th.c("text.secondary")));
         if edges.len() > EDGES_MAX {
             let n = edges.len().to_string();
             ui.label(th.rich(Role::Caption, &tr("click.edges.many", &[("n", n.as_str())])).color(th.c("text.secondary")));
@@ -278,7 +278,6 @@ impl EditorApp {
             let name = tr("click.edge", &[("i", (i + 1).to_string().as_str())]);
             let out = widgets::TextField::new(&mut buf)
                 .id(field_id(&key))
-                .labelled_by(lid, &name)
                 .hint(tr("click.gable_short", &[]).as_str())
                 .unit("\u{b0}")
                 .width(EDGE_W)
