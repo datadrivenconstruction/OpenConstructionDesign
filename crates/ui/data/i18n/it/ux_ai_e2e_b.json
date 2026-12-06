@@ -1,0 +1,9 @@
+{
+ "ai.currency.label": "Valuta dei prezzi",
+ "ai.currency.tip": "Codice di tre lettere (ISO 4217) della valuta dei prezzi sopra. Vuoto: USD, la valuta dei listini dei fornitori. Ogni costo la mostra.",
+ "ai.currency.bad": "Usa un codice valuta di tre lettere, come USD o EUR.",
+ "ai.dock.left": "Ancora a sinistra",
+ "ai.dock.right": "Ancora a destra",
+ "ai.dock.hint": "Fissa l’assistente accanto alle viste: non copre alcuna parte del disegno.",
+ "ai.money": "{amount} {currency}"
+}

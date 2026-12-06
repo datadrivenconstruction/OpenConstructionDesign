@@ -1,0 +1,9 @@
+{
+ "ai.currency.label": "Valuta van de prijzen",
+ "ai.currency.tip": "Code van drie letters (ISO 4217) van de valuta van de prijzen hierboven. Leeg: USD, de valuta van de prijslijsten van aanbieders. Elke kostenpost toont hem.",
+ "ai.currency.bad": "Gebruik een valutacode van drie letters, zoals USD of EUR.",
+ "ai.dock.left": "Links vastzetten",
+ "ai.dock.right": "Rechts vastzetten",
+ "ai.dock.hint": "Zet de assistent naast de weergaven vast: hij bedekt geen deel van de tekening.",
+ "ai.money": "{amount} {currency}"
+}
