@@ -1020,7 +1020,8 @@ fn sketch_buttons(ui: &mut egui::Ui, ed: &mut Editor, a: &mut Active) {
 pub(super) fn finish_cancel_row(ui: &mut egui::Ui, a: &Active) -> (bool, bool, [egui::Rect; 2]) {
     let font = egui::TextStyle::Button.resolve(ui.style());
     let pad = 2.0 * ui.spacing().button_padding.x;
-    let text = |k: &str| ui.fonts(|f| f.layout_no_wrap(a.cat.t(k), font.clone(), egui::Color32::WHITE).size().x);
+    let ink = ui.visuals().text_color();
+    let text = |k: &str| ddc_ui::widgets::text::elide(ui, &a.cat.t(k), font.clone(), ink, f32::MAX).size().x;
     let need = text("sketch_hints.sk_finish") + text("sketch_hints.sk_cancel") + 2.0 * pad + ui.spacing().item_spacing.x;
     if ui.layout().main_wrap && ui.available_size_before_wrap().x < need {
         ui.end_row();
