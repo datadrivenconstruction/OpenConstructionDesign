@@ -79,6 +79,9 @@ pub fn railings_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
         _ => return bad(format!("railings: not a value: '{w}'; give {RAILINGS}")),
     };
     let have = sides(m, id)?;
+    if have.map(|h| h.is_some()) == want {
+        return Ok(());
+    }
     let level = m.stair(id)?.level;
     let tpl = match have.iter().flatten().next() {
         Some(&r) => m.railing(r)?,
