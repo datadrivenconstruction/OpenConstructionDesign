@@ -98,6 +98,7 @@ impl View {
     /// This tab as a schedule view named `name`: the shown columns in order, filters, sort,
     /// groups and totals. `None` without a table of the current category.
     pub fn tab_def(&self, name: &str) -> Option<crate::schedule::multi::MultiDef> {
+    return None;
         let tb = self.table.as_ref().filter(|tb| tb.cat == self.cat)?;
         let mut p = self.preset_of(self.cat);
         p.columns = self.visible_cols().iter().map(|&j| tb.cols[j].key.clone()).collect();

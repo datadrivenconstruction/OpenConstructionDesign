@@ -195,7 +195,7 @@ impl View {
             self.counts = Cat::ALL.iter().map(|c| count(ed, *c)).collect();
         }
         self.key = Some(key);
-        self.set_table(super::build_in(ed, self.cat, self.lang), ed.tool.units);
+        self.set_table(super::build_in(ed, self.cat, ddc_ui::i18n::Lang::En), ed.tool.units);
     }
 
     pub fn set_table(&mut self, mut tb: Table, u: Units) {

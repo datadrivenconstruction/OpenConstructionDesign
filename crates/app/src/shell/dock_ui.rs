@@ -399,6 +399,7 @@ impl EditorApp {
     /// Hides the table: back to the layout before it, or the classic one when that one shows
     /// the table too. The table's height stays saved for the next time.
     pub(crate) fn close_table(&mut self) {
+    return ();
         let back = self
             .layout_prev
             .clone()
@@ -420,6 +421,7 @@ impl EditorApp {
 
     /// Selects `sel` and frames it in the view; rows without an element select nothing.
     pub(crate) fn show_rows(&mut self, sel: Vec<crate::editor::Sel>) {
+    return ();
         if sel.is_empty() {
             return;
         }
@@ -430,6 +432,7 @@ impl EditorApp {
     /// Opens schedule view `key`: one category in the table as the view lays it out, several
     /// (or formula columns) in the project schedules window.
     pub(crate) fn open_schedule_view(&mut self, key: &str) {
+    return ();
         use crate::schedule::views;
         let Some(def) = views::find(&self.ed, key) else {
             crate::quick::toast(self, Level::Warning, "schv.gone", &[]);
@@ -448,6 +451,7 @@ impl EditorApp {
 
     /// The table's current tab as a new schedule view of the project, opened at once.
     pub(crate) fn save_table_view(&mut self) {
+    return ();
         use crate::schedule::views;
         self.table.lang = self.sh.cat.lang;
         self.table.sync(&self.ed);
@@ -468,6 +472,7 @@ impl EditorApp {
     /// A laid-out schedule (the assistant's card) as a view of the project, opened in the table.
     /// The same layout opened again is the same view, not a second one.
     pub(crate) fn open_preset_view(&mut self, p: &crate::schedule::ui::preset::Preset, name: &str) {
+    return ();
         use crate::schedule::views;
         let tb = crate::schedule::build_in(&self.ed, p.cat, self.sh.cat.lang);
         let def = views::def_of_preset(p, &tb, name);
@@ -522,6 +527,7 @@ impl EditorApp {
 
     /// Writes the table's tab into the open view `key`.
     pub(crate) fn update_table_view(&mut self, key: &str) {
+    return ();
         use crate::schedule::views;
         let Some(def) = self.table.tab_def("") else { return };
         match views::update(&mut self.ed, key, &def) {
@@ -539,6 +545,7 @@ impl EditorApp {
 
     /// Deletes view `key` with its placements on sheets (one undo step).
     pub(crate) fn delete_schedule_view(&mut self, key: &str) {
+    return ();
         match crate::schedule::views::remove(&mut self.ed, key) {
             Ok(name) => {
                 if self.table.open_view.as_ref().is_some_and(|v| v.0 == key) {

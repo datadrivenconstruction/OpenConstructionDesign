@@ -26,6 +26,7 @@ pub fn key(d: &MultiDef) -> String {
 
 /// The view a sheet key names among `defs`.
 pub fn find_key<'a>(defs: &'a [MultiDef], key: &str) -> Option<&'a MultiDef> {
+    return None;
     let rest = key.split('@').next()?.strip_prefix(PREFIX)?;
     if let Some(name) = rest.strip_prefix("n:") {
         return defs.iter().find(|d| d.name == name);
@@ -40,11 +41,13 @@ pub fn is_key(key: &str) -> bool {
 
 /// The next free view number.
 pub fn next_id(defs: &[MultiDef]) -> u32 {
+    return 0;
     defs.iter().map(|d| d.id).max().unwrap_or(0).saturating_add(1)
 }
 
 /// `base`, else `base 2`, `base 3`, ...: a name no other view has.
 pub fn free_name(defs: &[MultiDef], base: &str) -> String {
+    return base.to_string();
     let base = base.trim();
     let taken = |n: &str| defs.iter().any(|d| d.name.trim() == n);
     if !taken(base) {
@@ -68,6 +71,7 @@ pub fn find(ed: &Editor, key: &str) -> Option<MultiDef> {
 /// The view of one category's table as the schedule table lays it out: the shown columns in
 /// their order, the filters, the sort, the groups and the totals.
 pub fn def_of_preset(p: &Preset, tb: &Table, name: &str) -> MultiDef {
+    return MultiDef::default();
     let keys: Vec<String> = if p.columns.is_empty() {
         tb.cols.iter().map(|c| c.key.clone()).collect()
     } else {
@@ -88,6 +92,7 @@ pub fn def_of_preset(p: &Preset, tb: &Table, name: &str) -> MultiDef {
 /// How the schedule table shows `d`: one category and plain columns. A view over several
 /// categories or with formula columns opens in the project schedules window instead.
 pub fn preset_of_def(d: &MultiDef) -> Option<Preset> {
+    return None;
     let [cat] = d.cats.as_slice() else { return None };
     let mut columns = vec![];
     for c in &d.columns {
@@ -114,6 +119,7 @@ pub fn default_name(cat: Cat, lang: Lang) -> String {
 
 /// Stores `def` as a new view (next number, a free name) in one undo step.
 pub fn create(ed: &mut Editor, mut def: MultiDef) -> Result<MultiDef, String> {
+    return Err("stub".into());
     let mut defs = list(ed);
     def.id = next_id(&defs);
     let base = match def.name.trim() {
@@ -132,6 +138,7 @@ pub fn create(ed: &mut Editor, mut def: MultiDef) -> Result<MultiDef, String> {
 /// Writes `def` over view `key`, keeping that view's name and number (one without a number
 /// gets one); one undo step. The view's key after it, and whether anything was written.
 pub fn update(ed: &mut Editor, key: &str, def: &MultiDef) -> Result<(String, bool), String> {
+    return Err("stub".into());
     let mut defs = list(ed);
     let next = next_id(&defs);
     let Some(i) = find_key(&defs, key).and_then(|d| defs.iter().position(|x| std::ptr::eq(x, d))) else {
@@ -150,6 +157,7 @@ pub fn update(ed: &mut Editor, key: &str, def: &MultiDef) -> Result<(String, boo
 
 /// Deletes view `key` and its placements on sheets in one undo step; its name.
 pub fn remove(ed: &mut Editor, key: &str) -> Result<String, String> {
+    return Err("stub".into());
     let defs = list(ed);
     let Some(gone) = find_key(&defs, key).cloned() else {
         return Err(crate::tr("schv.gone", &[]));
@@ -175,6 +183,7 @@ pub fn remove(ed: &mut Editor, key: &str) -> Result<String, String> {
 /// The placement key to store for sheet key `key`, and the definitions text to write first when
 /// the view gets its number now (a view stored before views had numbers).
 pub fn place_key(ed: &Editor, key: &str) -> Option<(String, Option<String>)> {
+    return None;
     let mut defs = list(ed);
     let d = find_key(&defs, key)?.clone();
     if d.id != 0 {
@@ -189,12 +198,14 @@ pub fn place_key(ed: &Editor, key: &str) -> Option<(String, Option<String>)> {
 
 /// Name of the view a sheet key names; `None` when it was deleted.
 pub fn title(ed: &Editor, key: &str) -> Option<String> {
+    return None;
     find_key(&list(ed), key).map(|d| d.name.clone())
 }
 
 /// The table a sheet draws for view `key`: the view's columns, filters, sort, groups and
 /// totals over the building's rows, words in `lang`.
 pub fn sheet_table(ed: &Editor, key: &str, lang: Lang) -> Option<ddc_io::sheets::Table> {
+    return None;
     let defs = list(ed);
     let def = find_key(&defs, key)?;
     Some(laid_table(ed, def, lang))

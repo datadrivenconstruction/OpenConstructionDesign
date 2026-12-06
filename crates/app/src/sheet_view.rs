@@ -658,7 +658,7 @@ pub fn item_title(ed: &Editor, key: &str, ru: bool) -> String {
             .unwrap_or_else(|| msg(ru, "schv.missing", &[]));
     }
     if let Some(c) = Cat::ALL.into_iter().find(|c| schedule_key(*c) == key) {
-        return c.title_in(crate::flag_lang(ru));
+        return c.title_in(ru);
     }
     let list = msg(ru, "sheets.item.sheet_list", &[]);
     if key == io::SHEET_LIST {
