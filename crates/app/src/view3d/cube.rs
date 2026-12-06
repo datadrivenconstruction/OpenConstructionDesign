@@ -712,7 +712,8 @@ mod tests {
         for (k, (icon, key)) in CLUSTER.into_iter().enumerate() {
             let name = cat.t(key);
             assert!(!name.is_empty() && name != key, "{icon}: {key} has no name");
-            let (title, keys) = ddc_ui::widgets::split_tip(&cluster_tip(&name, k));
+            let tip = cluster_tip(&name, k);
+            let (title, keys) = ddc_ui::widgets::split_tip(&tip);
             assert_eq!(title, name);
             if k >= 2 {
                 assert!(!keys.is_empty(), "{icon}: the tip names its keys");
