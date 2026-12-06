@@ -1476,7 +1476,7 @@ pub fn menu_items(a: &EditorApp) -> MenuItems {
 }
 
 /// Save as / Export: every format the project leaves in, by its format name. Models leave as
-/// IFC, glTF binary, STL, OBJ, exact STEP or 3MF; sheets as PDF or SVG (the print dialog).
+/// IFC, glTF binary, STL, OBJ, exact STEP or 3MF; sheets as PDF or SVG (the print dialog) or one DWG.
 pub const EXPORT_ROWS: [(&str, &str, &str); 8] = [
     ("data.export_ifc4x3", "fmenu.export.ifc4x3", "ifc-out-4x3"),
     ("data.export_ifc2x3", "fmenu.export.ifc2x3", "ifc-out-2x3"),
@@ -1720,6 +1720,7 @@ mod ux57a_tests {
                 "data.export_step",
                 "data.export_3mf",
                 "data.export_pdf",
+                "data.export_dwg",
             ]
         );
         for id in &ids {

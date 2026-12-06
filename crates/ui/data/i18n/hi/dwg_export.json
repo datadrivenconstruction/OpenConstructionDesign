@@ -1,0 +1,22 @@
+{
+ "cmd.data.export_dwg": "DWG निर्यात करें…",
+ "cmd.data.export_dwg.desc": "प्रोजेक्ट की ड्रॉइंग शीट्स को एक DWG फ़ाइल (संस्करण 2000) में सहेजता है, हर शीट का एक लेआउट।",
+ "fmenu.export.dwg": "DWG ड्रॉइंग शीट्स (.dwg)",
+ "dwg.title": "DWG में निर्यात करें",
+ "dwg.stage.compose": "शीट्स तैयार हो रही हैं",
+ "dwg.stage.write": "DWG फ़ाइल लिखी जा रही है",
+ "dwg.progress": "शीट {n} / {of}: {sheet}",
+ "dwg.done": "DWG सहेजी गई: {path} (शीट्स: {n})",
+ "dwg.done_notes": "DWG सहेजी गई: {path} (शीट्स: {n}, टिप्पणियाँ: {w})। पहली टिप्पणी: {first}",
+ "dwg.beside": "वह फ़ाइल उपयोग में थी, इसलिए नई फ़ाइल का नाम अलग है।",
+ "dwg.failed": "DWG निर्यात विफल रहा: {error}",
+ "dwg.cancelled": "DWG निर्यात रद्द हुआ, कोई फ़ाइल नहीं लिखी गई",
+ "dwg.sheet_gone": "शीट {number} अब प्रोजेक्ट में नहीं है",
+ "sheets.print.dwg": "शीट्स को DWG में निर्यात करें…",
+ "sheets.print.dwg.tip": "चुनी हुई शीट्स को एक DWG फ़ाइल में सहेजें, हर शीट का एक लेआउट",
+ "sheets.print.dwg.none": "निर्यात के लिए कम से कम एक शीट चुनें",
+ "api.cmd.export_dwg": "शीट्स को DWG के रूप में सहेजने का प्रस्ताव दें",
+ "ai.tool.export_dwg": "DWG निर्यात तैयार हो रहा है",
+ "ai.export_dwg.offer": "AI सहायक शीट्स को DWG में निर्यात करने का सुझाव देता है: {n}",
+ "ai.export_dwg.save": "DWG में निर्यात करें"
+}

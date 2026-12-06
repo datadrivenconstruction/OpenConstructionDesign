@@ -408,6 +408,7 @@ fn callout(ui: &mut egui::Ui, th: &Theme, n: &Notice) {
 }
 
 /// Settings, report and bottom line: buttons, the overwrite prompt, or print progress with cancel.
+#[allow(clippy::too_many_arguments)]
 fn controls(
     ui: &mut egui::Ui,
     ru: bool,
@@ -416,6 +417,7 @@ fn controls(
     ids: &[i64],
     keep: &mut bool,
     go: &mut bool,
+    dwg: &mut bool,
 ) {
     let th = ddc_ui::theme::of(ui.ctx());
     let idle = p.job.is_none() && p.confirm.is_none();
@@ -494,16 +496,29 @@ fn controls(
         return;
     }
     // the button names what comes out: files, not paper
-    kit::dialog_footer(ui, |ui| {
-        let ready = !ids.is_empty() && (p.pdf || p.svg);
-        let label = super::msg_n(ru, "sheet_tools.print.save", ids.len() as u64);
-        if kit::primary_button(ui, label, ready).clicked() {
-            *go = true;
-        }
-        if kit::cancel_button(ui, tr(ru, "shv.close")).clicked() {
-            *keep = false;
-        }
-    });
+    kit::dialog_footer_split(
+        ui,
+        |ui| {
+            // the same command as File > Export: the sheets chosen here as one DWG
+            let b = ui
+                .add_enabled_ui(!ids.is_empty(), |ui| kit::secondary_button(ui, msg(ru, "sheets.print.dwg", &[])))
+                .inner;
+            let tip = msg(ru, if ids.is_empty() { "sheets.print.dwg.none" } else { "sheets.print.dwg.tip" }, &[]);
+            if (if ids.is_empty() { b.on_disabled_hover_text(tip) } else { b.on_hover_text(tip) }).clicked() {
+                *dwg = true;
+            }
+        },
+        |ui| {
+            let ready = !ids.is_empty() && (p.pdf || p.svg);
+            let label = super::msg_n(ru, "sheet_tools.print.save", ids.len() as u64);
+            if kit::primary_button(ui, label, ready).clicked() {
+                *go = true;
+            }
+            if kit::cancel_button(ui, tr(ru, "shv.close")).clicked() {
+                *keep = false;
+            }
+        },
+    );
 }
 
 /// Right part of the window: the page as on paper, paging through the issue.
@@ -940,6 +955,7 @@ pub(super) fn print_window(
     let mut keep = true;
     let mut open = true;
     let mut go = false;
+    let mut dwg = false;
     if let Some(job) = &mut p.job {
         if job.step(&app.ed, STEP_BUDGET) {
             if let Some(job) = p.job.take() {
@@ -963,7 +979,7 @@ pub(super) fn print_window(
         ui.horizontal_top(|ui| {
             ui.vertical(|ui| {
                 ui.set_width(OPTIONS_W);
-                controls(ui, ru, p, &lists, &ids, &mut keep, &mut go);
+                controls(ui, ru, p, &lists, &ids, &mut keep, &mut go, &mut dwg);
             });
             ui.add_space(space::MD);
             ui.separator();
@@ -978,6 +994,10 @@ pub(super) fn print_window(
             job.cancel();
             return true;
         }
+    }
+    if dwg && keep && open {
+        crate::dwg_export::request(Some(ids.clone()), None);
+        app.run(crate::dwg_export::CMD);
     }
     if go {
         let target = if p.separate || !p.pdf {

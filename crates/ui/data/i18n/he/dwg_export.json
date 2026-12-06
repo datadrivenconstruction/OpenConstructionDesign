@@ -1,0 +1,22 @@
+{
+ "cmd.data.export_dwg": "ייצוא DWG…",
+ "cmd.data.export_dwg.desc": "שומר את גיליונות השרטוט של הפרויקט בקובץ DWG אחד (גרסה 2000), פריסה אחת לכל גיליון.",
+ "fmenu.export.dwg": "גיליונות שרטוט DWG‏ (‎.dwg)",
+ "dwg.title": "ייצוא ל-DWG",
+ "dwg.stage.compose": "מרכיב את הגיליונות",
+ "dwg.stage.write": "כותב את קובץ ה-DWG",
+ "dwg.progress": "גיליון {n} מתוך {of}: {sheet}",
+ "dwg.done": "ה-DWG נשמר: {path} (גיליונות: {n})",
+ "dwg.done_notes": "ה-DWG נשמר: {path} (גיליונות: {n}, הערות: {w}). ההערה הראשונה: {first}",
+ "dwg.beside": "הקובץ היה בשימוש, ולכן לחדש יש שם אחר.",
+ "dwg.failed": "ייצוא ה-DWG נכשל: {error}",
+ "dwg.cancelled": "ייצוא ה-DWG בוטל, לא נכתב קובץ",
+ "dwg.sheet_gone": "גיליון {number} כבר אינו בפרויקט",
+ "sheets.print.dwg": "ייצוא גיליונות ל-DWG…",
+ "sheets.print.dwg.tip": "שמירת הגיליונות שנבחרו בקובץ DWG אחד, פריסה אחת לכל גיליון",
+ "sheets.print.dwg.none": "בחרו לפחות גיליון אחד לייצוא",
+ "api.cmd.export_dwg": "הצעת הגיליונות לשמירה כ-DWG",
+ "ai.tool.export_dwg": "מכין ייצוא DWG",
+ "ai.export_dwg.offer": "עוזר ה-AI מציע לייצא גיליונות ל-DWG: {n}",
+ "ai.export_dwg.save": "ייצוא ל-DWG"
+}

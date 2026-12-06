@@ -1,0 +1,22 @@
+{
+ "cmd.data.export_dwg": "خروجی DWG…",
+ "cmd.data.export_dwg.desc": "برگه‌های نقشه پروژه را در یک فایل DWG (نسخه ۲۰۰۰) ذخیره می‌کند، با یک چیدمان برای هر برگه.",
+ "fmenu.export.dwg": "برگه‌های نقشه DWG (‎.dwg)",
+ "dwg.title": "خروجی به DWG",
+ "dwg.stage.compose": "در حال آماده‌سازی برگه‌ها",
+ "dwg.stage.write": "در حال نوشتن فایل DWG",
+ "dwg.progress": "برگه {n} از {of}: {sheet}",
+ "dwg.done": "DWG ذخیره شد: {path} (برگه‌ها: {n})",
+ "dwg.done_notes": "DWG ذخیره شد: {path} (برگه‌ها: {n}، یادداشت‌ها: {w}). نخستین یادداشت: {first}",
+ "dwg.beside": "آن فایل در حال استفاده بود، بنابراین فایل جدید نام دیگری دارد.",
+ "dwg.failed": "خروجی DWG ناموفق بود: {error}",
+ "dwg.cancelled": "خروجی DWG لغو شد و فایلی نوشته نشد",
+ "dwg.sheet_gone": "برگه {number} دیگر در پروژه نیست",
+ "sheets.print.dwg": "خروجی برگه‌ها به DWG…",
+ "sheets.print.dwg.tip": "برگه‌های انتخاب‌شده را در یک فایل DWG ذخیره کن، با یک چیدمان برای هر برگه",
+ "sheets.print.dwg.none": "دست‌کم یک برگه برای خروجی انتخاب کنید",
+ "api.cmd.export_dwg": "پیشنهاد ذخیره برگه‌ها به‌صورت DWG",
+ "ai.tool.export_dwg": "در حال آماده‌سازی خروجی DWG",
+ "ai.export_dwg.offer": "دستیار هوش مصنوعی خروجی برگه‌ها به DWG را پیشنهاد می‌کند: {n}",
+ "ai.export_dwg.save": "خروجی به DWG"
+}

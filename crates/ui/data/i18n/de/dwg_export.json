@@ -1,0 +1,22 @@
+{
+ "cmd.data.export_dwg": "DWG exportieren…",
+ "cmd.data.export_dwg.desc": "Speichert die Zeichnungsblätter des Projekts als eine DWG-Datei (Version 2000), ein Layout je Blatt.",
+ "fmenu.export.dwg": "DWG-Zeichnungsblätter (.dwg)",
+ "dwg.title": "Als DWG exportieren",
+ "dwg.stage.compose": "Blätter werden aufgebaut",
+ "dwg.stage.write": "DWG-Datei wird geschrieben",
+ "dwg.progress": "Blatt {n} von {of}: {sheet}",
+ "dwg.done": "DWG gespeichert: {path} (Blätter: {n})",
+ "dwg.done_notes": "DWG gespeichert: {path} (Blätter: {n}, Hinweise: {w}). Erster Hinweis: {first}",
+ "dwg.beside": "Die Datei war in Benutzung, deshalb hat die neue einen anderen Namen.",
+ "dwg.failed": "DWG-Export fehlgeschlagen: {error}",
+ "dwg.cancelled": "DWG-Export abgebrochen, es wurde keine Datei geschrieben",
+ "dwg.sheet_gone": "Blatt {number} ist nicht mehr im Projekt",
+ "sheets.print.dwg": "Blätter als DWG exportieren…",
+ "sheets.print.dwg.tip": "Die gewählten Blätter als eine DWG-Datei speichern, ein Layout je Blatt",
+ "sheets.print.dwg.none": "Mindestens ein Blatt zum Exportieren wählen",
+ "api.cmd.export_dwg": "Blätter zum Speichern als DWG anbieten",
+ "ai.tool.export_dwg": "DWG-Export wird vorbereitet",
+ "ai.export_dwg.offer": "Der KI-Assistent bietet den Export von Blättern als DWG an: {n}",
+ "ai.export_dwg.save": "Als DWG exportieren"
+}

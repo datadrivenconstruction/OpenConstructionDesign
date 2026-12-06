@@ -1,0 +1,22 @@
+{
+ "cmd.data.export_dwg": "DWG 내보내기…",
+ "cmd.data.export_dwg.desc": "프로젝트의 도면 시트를 하나의 DWG 파일(버전 2000)로 저장합니다. 시트마다 레이아웃이 하나씩 만들어집니다.",
+ "fmenu.export.dwg": "DWG 도면 시트(.dwg)",
+ "dwg.title": "DWG로 내보내기",
+ "dwg.stage.compose": "시트를 구성하는 중",
+ "dwg.stage.write": "DWG 파일을 쓰는 중",
+ "dwg.progress": "시트 {n}/{of}: {sheet}",
+ "dwg.done": "DWG 저장됨: {path}(시트 수: {n})",
+ "dwg.done_notes": "DWG 저장됨: {path}(시트 수: {n}, 참고: {w}). 첫 번째 참고: {first}",
+ "dwg.beside": "해당 파일이 사용 중이어서 새 파일은 다른 이름으로 저장되었습니다.",
+ "dwg.failed": "DWG 내보내기 실패: {error}",
+ "dwg.cancelled": "DWG 내보내기가 취소되었으며 파일이 쓰이지 않았습니다",
+ "dwg.sheet_gone": "시트 {number}이(가) 더 이상 프로젝트에 없습니다",
+ "sheets.print.dwg": "시트를 DWG로 내보내기…",
+ "sheets.print.dwg.tip": "선택한 시트를 하나의 DWG 파일로 저장합니다(시트마다 레이아웃 하나)",
+ "sheets.print.dwg.none": "내보낼 시트를 하나 이상 선택하세요",
+ "api.cmd.export_dwg": "시트를 DWG로 저장하도록 제안",
+ "ai.tool.export_dwg": "DWG 내보내기를 준비하는 중",
+ "ai.export_dwg.offer": "AI 어시스턴트가 시트를 DWG로 내보내자고 제안합니다: {n}",
+ "ai.export_dwg.save": "DWG로 내보내기"
+}

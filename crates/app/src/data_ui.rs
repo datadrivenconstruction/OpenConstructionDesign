@@ -29,6 +29,8 @@ pub struct State {
     plan: Option<PlanMemo>,
     /// STL/OBJ export options, while the dialog is up.
     pub mesh: Option<crate::mesh_io::Dlg>,
+    /// The running DWG export of the sheets, while its window is up.
+    pub dwg: Option<crate::dwg_export::Run>,
 }
 
 /// The purge plan size for one model state and one set of ticks.
@@ -193,6 +195,7 @@ fn info_changed(m: &Model, b: &InfoBuf) -> bool {
 pub fn register(a: &mut EditorApp) {
     a.register_command("data.export_gltf", export_gltf);
     crate::mesh_io::register(a);
+    crate::dwg_export::register(a);
     a.register_command("mgr.project_info", open_info);
     a.register_command("mgr.coords", open_info);
     a.register_command("mgr.purge", open_purge);
@@ -344,6 +347,9 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     }
     if a.data.mesh.is_some() {
         crate::mesh_io::window(a, ctx);
+    }
+    if a.data.dwg.is_some() {
+        crate::dwg_export::window(a, ctx);
     }
 }
 

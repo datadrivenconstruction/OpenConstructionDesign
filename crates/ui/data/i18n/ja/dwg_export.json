@@ -1,0 +1,22 @@
+{
+ "cmd.data.export_dwg": "DWG をエクスポート…",
+ "cmd.data.export_dwg.desc": "プロジェクトの図面シートを 1 つの DWG ファイル（バージョン 2000）に保存します。シートごとに 1 つのレイアウトになります。",
+ "fmenu.export.dwg": "DWG 図面シート（.dwg）",
+ "dwg.title": "DWG にエクスポート",
+ "dwg.stage.compose": "シートを作成しています",
+ "dwg.stage.write": "DWG ファイルを書き込んでいます",
+ "dwg.progress": "シート {n} / {of}：{sheet}",
+ "dwg.done": "DWG を保存しました：{path}（シート数：{n}）",
+ "dwg.done_notes": "DWG を保存しました：{path}（シート数：{n}、注記：{w}）。最初の注記：{first}",
+ "dwg.beside": "そのファイルは使用中だったため、新しいファイルは別の名前で保存されました。",
+ "dwg.failed": "DWG のエクスポートに失敗しました：{error}",
+ "dwg.cancelled": "DWG のエクスポートをキャンセルしました。ファイルは書き込まれていません",
+ "dwg.sheet_gone": "シート {number} はプロジェクトにありません",
+ "sheets.print.dwg": "シートを DWG にエクスポート…",
+ "sheets.print.dwg.tip": "選んだシートを 1 つの DWG ファイルに保存します（シートごとに 1 レイアウト）",
+ "sheets.print.dwg.none": "エクスポートするシートを 1 つ以上選んでください",
+ "api.cmd.export_dwg": "シートを DWG として保存するよう提案",
+ "ai.tool.export_dwg": "DWG エクスポートを準備しています",
+ "ai.export_dwg.offer": "AI アシスタントがシートの DWG エクスポートを提案しています：{n}",
+ "ai.export_dwg.save": "DWG にエクスポート"
+}
