@@ -651,7 +651,7 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
             }
             NewElem::Comp {
                 level,
-                ctype: type_ref(c, o, "comp_type")?.ok_or("type must name a family type")?,
+                ctype: type_ref(c, o, "comp_type")?.ok_or("type must name a family type: a comp_type ref or its name (list_types)")?,
                 at,
                 rotation,
                 host,
