@@ -2,5 +2,5 @@
  "browser.group.underlays": "Pohjakuva",
  "cmd.mgr.underlays": "Pohjakuva…",
  "cmd.mgr.underlays.short": "Pohjakuva…",
- "cmd.mgr.underlays.desc": "Pohjakuva…"
+ "cmd.mgr.underlays.desc": "Avaa pohjakuvien ikkunan: tuo DWG/DXF-piirustuksia, näytä tai piilota ne ja säädä tasot."
 }
