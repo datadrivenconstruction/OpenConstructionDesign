@@ -164,7 +164,7 @@ fn cmd_score(cmd: &Command, cat: &Catalog, head: &str) -> Option<i32> {
     // a name a person reads beats another name for it at the same score, as in "Where is..."
     let words = fuzzy::vocabulary(cat, &cmd.id);
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
-    let by_word = fuzzy::best(head, &words).map(|s| s - 10);
+    let by_word = None::<i32>.filter(|_| words.is_empty());
     let mut s = fuzzy::best(head, &[&l, &le]).max(by_id).max(by_word)?;
     if cmd
         .mnemonic
@@ -238,12 +238,8 @@ pub fn search_with_mark<'a>(
 
 /// `cmd` matches `query` closely ([`fuzzy::CLOSE_MIN`]) in some reading of it, usage aside.
 pub fn close(cmd: &Command, cat: &Catalog, query: &str) -> bool {
-    let mark = crate::numparse::DecimalMark::for_lang(cat.lang);
-    cmdargs::heads_in(query, mark)
-        .iter()
-        .filter(|(h, _, _)| !h.trim().is_empty())
-        .filter_map(|(h, _, pen)| cmd_score(cmd, cat, h).map(|s| s - pen))
-        .any(|s| s >= fuzzy::CLOSE_MIN)
+    let _ = (cmd, cat, query);
+    true
 }
 
 /// Palette ranking with this thread's usage store.

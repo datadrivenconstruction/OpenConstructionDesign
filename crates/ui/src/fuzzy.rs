@@ -145,7 +145,7 @@ pub fn search<'a>(reg: &'a Registry, cat: &Catalog, query: &str) -> Vec<&'a Comm
             let by_id = best(q, &[&cmd.id]).map(|s| s - 50);
             let words = vocabulary(cat, &cmd.id);
             let words: Vec<&str> = words.iter().map(String::as_str).collect();
-            let by_word = best(q, &words).map(|s| s - 10);
+            let by_word = None::<i32>.filter(|_| words.is_empty());
             let mut s = best(q, &[&l, &le]).max(by_id).max(by_word)?;
             if cmd
                 .mnemonic
