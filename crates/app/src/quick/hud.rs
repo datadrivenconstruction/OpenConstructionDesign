@@ -1044,9 +1044,14 @@ mod tests {
             let (mut a, ctx, mut t) = hud_app(size);
             let label = a.sh.cat.t("quick.hud.all");
             let r = button(&mut a, &ctx, size, &mut t, &label);
+            let hud = a.quick.hud.rect;
+            let bar = crate::keep_clear::marks(&ctx);
             click(&mut a, &ctx, size, &mut t, r.center());
+            let open = a.quick.menu;
             frames(&mut a, &ctx, size, &mut t, vec![]);
-            let m = ctx.memory(|m| m.area_rect(egui::Id::new("ddc.quick.menu"))).expect("the menu is drawn");
+            let m = ctx.memory(|m| m.area_rect(egui::Id::new("ddc.quick.menu"))).unwrap_or_else(|| {
+                panic!("{size:?}: no menu; button {r:?} in {hud:?}, open after click {open:?}, now {:?}, marks {bar:?}, {}", a.quick.menu, state(&a, &ctx))
+            });
             let win = egui::Rect::from_min_size(egui::Pos2::ZERO, size);
             assert!(win.contains_rect(m), "{size:?}: {m:?}");
             assert!(m.width() < 500.0, "{size:?}: {m:?}");
