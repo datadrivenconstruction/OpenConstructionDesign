@@ -336,6 +336,13 @@ fn modify_scenario(id: &str, wall: i64, level: i64) -> Vec<Script> {
             let both = [format!("wall:{wall}"), format!("wall:{}", wall + 1)];
             json!({"target": {"refs": both}, "action": "join"})
         }
+        "set_view_props" => {
+            let a = json!({"title": id, "view": format!("level:{level}"), "scale": 50.0, "detail": "fine", "cut": 1.5});
+            return vec![tool(id, a)];
+        }
+        "create_section" => {
+            return vec![tool(id, json!({"title": id, "a": [0.0, -3.0], "b": [10.0, -3.0], "flip": true}))];
+        }
         "create_level" => json!({"name": "Level 2", "elevation": 3.0}),
         "edit_level" => json!({"level": format!("level:{level}"), "elevation": 0.5}),
         "set_value_source" => json!({"ref": format!("level:{level}"), "name": "elevation",
