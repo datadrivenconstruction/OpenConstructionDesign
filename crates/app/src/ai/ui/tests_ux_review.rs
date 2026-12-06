@@ -23,9 +23,9 @@ fn says(drawn: &str, what: &str, rtl: bool) -> bool {
     if !rtl {
         return false;
     }
-    let bidi = |c: &char| matches!(c, '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}');
+    // letters and digits only: a wrap moves bidi marks and neutrals like « » . to other run ends
     let words = |s: &str| -> Vec<String> {
-        s.split_whitespace().map(|w| w.chars().filter(|c| !bidi(c)).collect()).filter(|w: &String| !w.is_empty()).collect()
+        s.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_string).collect()
     };
     let mut have = words(drawn);
     words(&ddc_ui::rtl::display_for(what, true)).iter().all(|w| match have.iter().position(|h| h == w) {
@@ -49,7 +49,8 @@ fn missing_family_is_said_once_with_its_ways_out(lang: ddc_ui::Lang) {
     let tag = format!("{lang:?}");
     check(&tag, &o);
     let n = o.texts.iter().filter(|(t, _, _)| says(t, &what, lang.is_rtl())).count();
-    assert_eq!(n, 1, "{tag}: {what:?} said {n} times");
+    let near: Vec<&String> = o.texts.iter().map(|(t, _, _)| t).filter(|t| t.contains("Sliding") || t.contains("door")).collect();
+    assert_eq!(n, 1, "{tag}: {what:?} said {n} times; drawn near it: {near:?}");
     assert!(what.contains("Sliding door 2") && what.contains("Single door"), "{tag}: {what}");
     if lang != ddc_ui::Lang::En {
         assert!(!o.texts.iter().any(|(t, _, _)| t.contains("no family") || t.contains("closest in the library")), "{tag}: English leaks");

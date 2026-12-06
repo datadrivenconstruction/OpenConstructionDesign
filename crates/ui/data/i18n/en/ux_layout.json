@@ -3,6 +3,5 @@
  "ux_layout.no_table": "No table is open.",
  "ux_layout.reset_done": "Layout reset to the default: panels, ribbon and views.",
  "cmd.view.schedule.close": "Close table",
- "cmd.view.schedule.close.desc": "Hides the table and returns to the view before it. Esc does the same when nothing else is going on.",
- "cmd.view.ui": "Layout"
+ "cmd.view.schedule.close.desc": "Hides the table and returns to the view before it. Esc does the same when nothing else is going on."
 }
