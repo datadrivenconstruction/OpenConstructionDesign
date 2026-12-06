@@ -1682,6 +1682,7 @@ mod follow;
 mod ends;
 pub use follow::{take_follow_problems, with_held_runs, FollowGhost};
 mod manual;
+mod plan_lines;
 mod resize;
 pub use resize::{MepLimit, MepSize};
 mod split;
