@@ -569,6 +569,22 @@ fn scope(ctx: &egui::Context) -> Keys {
 /// Call first thing in the frame; `overlay` is true while the palette or a menu is open.
 pub fn keys_frame_begin(ctx: &egui::Context, overlay: bool) {
     resolve_owner(ctx, overlay);
+    MODAL_UP.with(|m| m.set(!stack(ctx).items.is_empty()));
+}
+
+thread_local! {
+    static MODAL_UP: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// A dialog window was on screen at the start of this frame: the palette does not open over it.
+pub fn modal_up() -> bool {
+    MODAL_UP.with(|m| m.get())
+}
+
+/// Test hook: a dialog is (not) on screen.
+#[cfg(test)]
+pub(crate) fn set_modal_up(on: bool) {
+    MODAL_UP.with(|m| m.set(on));
 }
 
 /// The keyboard owner of this frame.

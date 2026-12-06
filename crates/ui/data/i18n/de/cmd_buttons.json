@@ -15,5 +15,6 @@
  "hint.equipment.place": "Ausrüstung: Ort wählen · Esc — beenden",
  "cmd_buttons.table.opened": "Tabelle neben dem Modell geöffnet",
  "cmd_buttons.circuits.tip": "Liste der Stromkreise dieses Modells öffnen",
- "cmd_buttons.plan.already": "Sie sind bereits in der Grundrissansicht"
+ "cmd_buttons.plan.already": "Sie sind bereits in der Grundrissansicht",
+ "cmd_buttons.table.already": "Die Tabelle ist bereits geöffnet"
 }

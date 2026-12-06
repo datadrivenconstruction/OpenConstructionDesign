@@ -15,5 +15,6 @@
  "hint.equipment.place": "معدات: حدّد الموقع · Esc للخروج",
  "cmd_buttons.table.opened": "فُتح الجدول بجانب النموذج",
  "cmd_buttons.circuits.tip": "افتح قائمة الدوائر الكهربائية لهذا النموذج",
- "cmd_buttons.plan.already": "أنت بالفعل في عرض المخطط"
+ "cmd_buttons.plan.already": "أنت بالفعل في عرض المخطط",
+ "cmd_buttons.table.already": "الجدول مفتوح بالفعل"
 }

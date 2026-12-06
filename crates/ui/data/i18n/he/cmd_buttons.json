@@ -15,5 +15,6 @@
  "hint.equipment.place": "ציוד: בחר מיקום · Esc ליציאה",
  "cmd_buttons.table.opened": "הטבלה נפתחה לצד המודל",
  "cmd_buttons.circuits.tip": "פתח את רשימת מעגלי החשמל של המודל הזה",
- "cmd_buttons.plan.already": "אתם כבר בתצוגת תוכנית"
+ "cmd_buttons.plan.already": "אתם כבר בתצוגת תוכנית",
+ "cmd_buttons.table.already": "הטבלה כבר פתוחה"
 }

@@ -15,5 +15,6 @@
  "hint.equipment.place": "سازوسامان: جگہ چنیں · نکلنے کے لیے Esc",
  "cmd_buttons.table.opened": "ٹیبل ماڈل کے ساتھ کھل گئی",
  "cmd_buttons.circuits.tip": "اس ماڈل کے برقی سرکٹس کی فہرست کھولتا ہے",
- "cmd_buttons.plan.already": "آپ پہلے ہی پلان منظر میں ہیں"
+ "cmd_buttons.plan.already": "آپ پہلے ہی پلان منظر میں ہیں",
+ "cmd_buttons.table.already": "جدول پہلے ہی کھلا ہے"
 }

@@ -15,5 +15,6 @@
  "hint.equipment.place": "Echipament: alegeți locul · Esc pentru a ieși",
  "cmd_buttons.table.opened": "Tabel deschis lângă model",
  "cmd_buttons.circuits.tip": "Deschide lista circuitelor electrice ale acestui model",
- "cmd_buttons.plan.already": "Sunteți deja în vizualizarea plan"
+ "cmd_buttons.plan.already": "Sunteți deja în vizualizarea plan",
+ "cmd_buttons.table.already": "Tabelul este deja deschis"
 }

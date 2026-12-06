@@ -15,5 +15,6 @@
  "hint.equipment.place": "Оборудование: укажите место · Esc — выход",
  "cmd_buttons.table.opened": "Таблица открыта рядом с моделью",
  "cmd_buttons.circuits.tip": "Открыть список электрических цепей модели",
- "cmd_buttons.plan.already": "Вы уже в виде плана"
+ "cmd_buttons.plan.already": "Вы уже в виде плана",
+ "cmd_buttons.table.already": "Таблица уже открыта"
 }

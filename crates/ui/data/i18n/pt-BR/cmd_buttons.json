@@ -15,5 +15,6 @@
  "hint.equipment.place": "Equipamento: escolha o local · Esc para sair",
  "cmd_buttons.table.opened": "Tabela aberta ao lado do modelo",
  "cmd_buttons.circuits.tip": "Abre a lista de circuitos elétricos deste modelo",
- "cmd_buttons.plan.already": "Você já está na vista de planta"
+ "cmd_buttons.plan.already": "Você já está na vista de planta",
+ "cmd_buttons.table.already": "A tabela já está aberta"
 }

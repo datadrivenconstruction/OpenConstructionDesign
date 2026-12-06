@@ -15,5 +15,6 @@
  "hint.equipment.place": "Тоног төхөөрөмж: байршлыг заа · Esc — гарах",
  "cmd_buttons.table.opened": "Хүснэгт загварын хажууд нээгдлээ",
  "cmd_buttons.circuits.tip": "Энэ загварын цахилгаан хэлхээний жагсаалтыг нээнэ",
- "cmd_buttons.plan.already": "Та аль хэдийн төлөвлөгөөний харагдацад байна"
+ "cmd_buttons.plan.already": "Та аль хэдийн төлөвлөгөөний харагдацад байна",
+ "cmd_buttons.table.already": "Хүснэгт аль хэдийн нээлттэй байна"
 }

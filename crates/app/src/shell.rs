@@ -832,7 +832,11 @@ impl EditorApp {
         }
         let ed = &mut self.ed;
         match id {
-            "app.palette" => self.sh.palette.toggle(),
+            "app.palette" => {
+                if self.sh.palette.open || !ui_kit::modal_up() {
+                    self.sh.palette.toggle();
+                }
+            }
             "arch.wall" | "str.wall" => ed.set_mode(Mode::Polyline),
             "arch.wall_room" => ed.set_mode(Mode::Rect),
             "arch.door" => ed.start_opening(OpeningType::door()),

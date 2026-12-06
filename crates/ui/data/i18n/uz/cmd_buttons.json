@@ -15,5 +15,6 @@
  "hint.equipment.place": "Jihoz: joylashuvni tanlang · Esc — chiqish",
  "cmd_buttons.table.opened": "Jadval model yonida ochildi",
  "cmd_buttons.circuits.tip": "Bu modelning elektr zanjirlari ro'yxatini oching",
- "cmd_buttons.plan.already": "Siz allaqachon reja ko'rinishidasiz"
+ "cmd_buttons.plan.already": "Siz allaqachon reja ko'rinishidasiz",
+ "cmd_buttons.table.already": "Jadval allaqachon ochiq"
 }
