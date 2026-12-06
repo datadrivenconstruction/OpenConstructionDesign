@@ -14,7 +14,6 @@
  "host_shape.issue.ceiling": "السقف {id}: {e}",
  "host_shape.status.select_slab": "حدّد بلاطة",
  "host_shape.status.select_walls": "حدّد الجدران",
- "host_shape.status.no_roof_or_level": "لا يوجد سطح أو طابق فوقه",
  "host_shape.status.top_attached": "تم وصل قمم الجدران",
  "host_shape.status.top_detached": "تم فصل قمم الجدران",
  "host_shape.status.straight_wall": "يلزم جدار مستقيم",

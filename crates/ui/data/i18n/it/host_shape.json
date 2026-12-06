@@ -14,7 +14,6 @@
  "host_shape.issue.ceiling": "soffitto {id}: {e}",
  "host_shape.status.select_slab": "seleziona un solaio",
  "host_shape.status.select_walls": "seleziona muri",
- "host_shape.status.no_roof_or_level": "nessun tetto o livello sopra",
  "host_shape.status.top_attached": "sommità dei muri collegate",
  "host_shape.status.top_detached": "sommità dei muri staccate",
  "host_shape.status.straight_wall": "è richiesto un muro rettilineo",

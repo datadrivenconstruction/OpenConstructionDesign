@@ -14,7 +14,6 @@
  "host_shape.issue.ceiling": "ceiling {id}: {e}",
  "host_shape.status.select_slab": "select a slab",
  "host_shape.status.select_walls": "select walls",
- "host_shape.status.no_roof_or_level": "no roof or level above",
  "host_shape.status.top_attached": "wall tops attached",
  "host_shape.status.top_detached": "wall tops detached",
  "host_shape.status.straight_wall": "a straight wall is required",
