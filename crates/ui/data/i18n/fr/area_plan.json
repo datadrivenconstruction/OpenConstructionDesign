@@ -19,5 +19,6 @@
  "area_plan.sum.kgf": "KGF surface de construction",
  "area_plan.sum.nrf": "NRF surface nette des pièces",
  "area_plan.sum.nuf": "NUF surface utile",
- "area_plan.title": "Plan des surfaces DIN 277"
+ "area_plan.title": "Plan des surfaces DIN 277",
+ "area_plan.boundary": "Tracer une limite de surface"
 }

@@ -128,6 +128,62 @@ pub fn canonical(text: &str) -> Result<Option<&'static str>, String> {
     })
 }
 
+/// Whether `level` is drawn as an area plan, read inside an operation.
+pub(crate) fn area_plan_in(db: &rusqlite::Connection, level: i64) -> Result<bool, Error> {
+    use rusqlite::{types::Value, OptionalExtension};
+    let v: Option<Value> = db
+        .query_row(
+            "SELECT value FROM prop WHERE kind='level' AND ref=?1 AND key=?2",
+            rusqlite::params![level, AREA_PLAN_KEY],
+            |r| r.get(0),
+        )
+        .optional()?;
+    Ok(!matches!(v, None | Some(Value::Null) | Some(Value::Integer(0))))
+}
+
+/// After an area boundary: each part that held no room but lay in a room's region before (`before`)
+/// becomes an area with that room's name, height and category. Returns the inverse.
+pub(crate) fn split_areas(
+    db: &rusqlite::Connection,
+    level: i64,
+    before: &[ddc_geom::rooms::Region],
+) -> Result<crate::ops::Inv, Error> {
+    use ddc_geom::v2;
+    use rusqlite::{params, types::Value};
+    let rooms: Vec<(i64, ddc_geom::V2)> = {
+        let mut st = db.prepare("SELECT id, px, py FROM room WHERE level=?1 ORDER BY id")?;
+        let it = st.query_map([level], |r| Ok((r.get(0)?, v2(r.get(1)?, r.get(2)?))))?;
+        it.collect::<Result<_, _>>()?
+    };
+    let mut inv = crate::ops::Inv::default();
+    for part in crate::rooms::arrangement(db, level)?.rooms {
+        if rooms.iter().any(|(_, p)| part.contains(*p)) {
+            continue;
+        }
+        let rings: Vec<&[ddc_geom::V2]> =
+            std::iter::once(part.outer.as_slice()).chain(part.holes.iter().map(|h| h.as_slice())).collect();
+        let Some(p) = ddc_geom::rooms::interior_point(&rings) else { continue };
+        let Some(old) = before.iter().find(|b| b.contains(p)) else { continue };
+        let Some(&(src, _)) = rooms.iter().find(|(_, q)| old.contains(*q)) else { continue };
+        db.execute(
+            "INSERT INTO room(level,name,number,px,py,height) SELECT level,name,number,?2,?3,height FROM room WHERE id=?1",
+            params![src, p.x, p.y],
+        )?;
+        let id = db.last_insert_rowid();
+        crate::rooms::renumber_copy(db, id)?;
+        db.execute(
+            "INSERT INTO pparam_val(param,kind,ref,value) SELECT param,kind,?2,value FROM pparam_val WHERE kind='room' AND ref=?1",
+            params![src, id],
+        )?;
+        inv = inv.then(
+            crate::ops::Inv::default()
+                .sql("DELETE FROM pparam_val WHERE kind='room' AND ref=?1", vec![Value::Integer(id)])
+                .delete("room", "id", id),
+        );
+    }
+    Ok(inv)
+}
+
 /// The parameter definition written the first time a category is set.
 pub fn param_spec() -> ParamSpec {
     ParamSpec {

@@ -19,5 +19,6 @@
  "area_plan.sum.kgf": "KGF construction area",
  "area_plan.sum.nrf": "NRF net room area",
  "area_plan.sum.nuf": "NUF usable area",
- "area_plan.title": "Area plan DIN 277"
+ "area_plan.title": "Area plan DIN 277",
+ "area_plan.boundary": "Draw area boundary"
 }

@@ -19,5 +19,6 @@
  "area_plan.sum.kgf": "KGF שטח קונסטרוקציה",
  "area_plan.sum.nrf": "NRF שטח חדרים נטו",
  "area_plan.sum.nuf": "NUF שטח שימושי",
- "area_plan.title": "תוכנית שטחים DIN 277"
+ "area_plan.title": "תוכנית שטחים DIN 277",
+ "area_plan.boundary": "שרטוט גבול שטח"
 }

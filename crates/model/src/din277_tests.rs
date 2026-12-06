@@ -114,3 +114,47 @@ fn an_area_plan_fills_its_rooms_by_category() {
     assert!(!m.is_area_plan(lv).unwrap());
     assert!(fills(&m, lv).is_empty());
 }
+
+fn areas(m: &Model) -> Vec<(i64, String, f64, Option<Din277>)> {
+    m.area_rooms(None).unwrap().into_iter().map(|r| (r.room, r.name.clone(), r.area, m.area_category(r.id).unwrap())).collect()
+}
+
+#[test]
+fn an_area_boundary_splits_the_area_in_one_step_and_moving_it_recomputes() {
+    let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
+    let id = office(&m);
+    let net = 5.6 * 3.6;
+    m.apply_envelope(&env(set_op(&[id], Some(Din277::Nuf3)))).unwrap();
+    // off an area plan a separator only divides
+    m.add_room_sep(&crate::SepSpec { level: lv, a: (2.0, 0.0), b: (2.0, 4.0) }).unwrap();
+    assert_eq!(areas(&m).len(), 1, "a room separator outside an area plan adds no area");
+    m.undo().unwrap();
+    assert!(m.room_seps(lv).unwrap().is_empty());
+    m.set_area_plan(lv, true).unwrap();
+    let n0 = m.journal_len().unwrap();
+    let s = m.add_room_sep(&crate::SepSpec { level: lv, a: (2.0, 0.0), b: (2.0, 4.0) }).unwrap();
+    assert_eq!(m.journal_len().unwrap(), n0 + 1, "the line and the new area are one step");
+    let a = areas(&m);
+    assert_eq!(a.len(), 2, "{a:?}");
+    let cut = a.iter().find(|r| r.0 != id).unwrap().clone();
+    assert_eq!((cut.1.as_str(), cut.3), ("Office", Some(Din277::Nuf3)), "the cut-off part keeps name and category");
+    assert!((a.iter().map(|r| r.2).sum::<f64>() - net).abs() < 1e-6, "the parts make up the whole: {a:?}");
+    let num: Vec<String> = m.sql().prepare("SELECT number FROM room ORDER BY id").unwrap()
+        .query_map([], |r| r.get(0)).unwrap().map(|r| r.unwrap()).collect();
+    assert_ne!(num[0], num[1], "the new area has its own number");
+    let l = &m.area_plan_report().unwrap().levels[0];
+    assert_eq!(l.rooms, 2);
+    assert!((l.by_cat[Din277::Nuf3.index()] - net).abs() < 1e-6, "NUF 3 totals both parts");
+    // moving the line moves the split
+    let small = cut.2;
+    m.update_room_sep(s, &crate::SepSpec { level: lv, a: (1.5, 0.0), b: (1.5, 4.0) }).unwrap();
+    let moved = areas(&m);
+    let now = moved.iter().find(|r| r.0 == cut.0).unwrap().2;
+    assert!((small - now - 0.5 * 3.6).abs() < 1e-6, "{small} -> {now}");
+    assert!((moved.iter().map(|r| r.2).sum::<f64>() - net).abs() < 1e-6);
+    m.undo().unwrap();
+    m.undo().unwrap();
+    assert_eq!(areas(&m).len(), 1, "one undo takes the line and its area");
+    assert!(m.room_seps(lv).unwrap().is_empty());
+    assert_eq!(m.area_category(id).unwrap(), Some(Din277::Nuf3));
+}

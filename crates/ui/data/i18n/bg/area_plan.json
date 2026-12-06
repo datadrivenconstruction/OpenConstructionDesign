@@ -19,5 +19,6 @@
  "area_plan.sum.kgf": "KGF конструктивна площ",
  "area_plan.sum.nrf": "NRF нетна площ на помещенията",
  "area_plan.sum.nuf": "NUF полезна площ",
- "area_plan.title": "План на площите DIN 277"
+ "area_plan.title": "План на площите DIN 277",
+ "area_plan.boundary": "Начертай граница на площ"
 }

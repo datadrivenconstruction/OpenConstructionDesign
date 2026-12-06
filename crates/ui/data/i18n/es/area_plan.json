@@ -19,5 +19,6 @@
  "area_plan.sum.kgf": "KGF superficie de construcción",
  "area_plan.sum.nrf": "NRF superficie neta de locales",
  "area_plan.sum.nuf": "NUF superficie útil",
- "area_plan.title": "Plano de superficies DIN 277"
+ "area_plan.title": "Plano de superficies DIN 277",
+ "area_plan.boundary": "Dibujar límite de área"
 }
