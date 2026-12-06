@@ -17,5 +17,12 @@
  "ux_library.err.bad": "{file} är ingen giltig familj: {why}. Inget lades till.",
  "ux_library.err.exists": "Mitt bibliotek har redan en familj som heter {name}. Byt namn på den i filen först. Inget lades till.",
  "ux_library.err.write": "Det går inte att skriva till biblioteksmappen: {why}. Inget lades till.",
- "ux_library.ai_use_family": "Familjen ”{want}” finns inte; använd {label} från biblioteket (familjen ”{name}”)."
+ "ux_library.ai_use_family": "Familjen ”{want}” finns inte; använd {label} från biblioteket (familjen ”{name}”).",
+ "ux_library.stage.read": "Läser filen",
+ "ux_library.stage.check": "Kontrollerar familjer",
+ "ux_library.stage.done": "Kontrollerat",
+ "ux_library.loading": "{file}: {stage}",
+ "ux_library.loading_n": "{file}: {stage} {done} av {total}",
+ "ux_library.load_cancel_tip": "Sluta läsa filen; inget läggs till",
+ "ux_library.load_cancelled": "Läsningen av {file} avbröts. Inget lades till."
 }

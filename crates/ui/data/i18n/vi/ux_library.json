@@ -17,5 +17,12 @@
  "ux_library.err.bad": "{file} không phải family hợp lệ: {why}. Không có gì được thêm.",
  "ux_library.err.exists": "Thư viện của tôi đã có family tên {name}. Hãy đổi tên trong tệp trước. Không có gì được thêm.",
  "ux_library.err.write": "Không ghi được vào thư mục thư viện: {why}. Không có gì được thêm.",
- "ux_library.ai_use_family": "Không có family “{want}”; hãy dùng {label} trong thư viện (family “{name}”)."
+ "ux_library.ai_use_family": "Không có family “{want}”; hãy dùng {label} trong thư viện (family “{name}”).",
+ "ux_library.stage.read": "Đang đọc tệp",
+ "ux_library.stage.check": "Đang kiểm tra họ",
+ "ux_library.stage.done": "Đã kiểm tra",
+ "ux_library.loading": "{file}: {stage}",
+ "ux_library.loading_n": "{file}: {stage} {done}/{total}",
+ "ux_library.load_cancel_tip": "Dừng đọc tệp; không thêm gì",
+ "ux_library.load_cancelled": "Đã hủy đọc {file}. Không có gì được thêm."
 }

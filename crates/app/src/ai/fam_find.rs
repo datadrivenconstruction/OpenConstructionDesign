@@ -192,6 +192,15 @@ pub fn named<'a>(all: &'a [Known], want: &str) -> Named<'a> {
     }
 }
 
+/// A family name the project lacks, as the plan card reads it (`validate::conflict_words`).
+pub fn missing(want: &str, near: Option<&Known>) -> String {
+    let w = fmt::text(want);
+    match near {
+        Some(k) => format!("no family {w}; closest in the library: {}", k.fam.name),
+        None => format!("no family {w}"),
+    }
+}
+
 /// Refusal of a family name that is not in the catalog, naming the near one `k` as the action,
 /// in the interface language; the family's own name stays in it for the model.
 pub fn use_instead(want: &str, k: &Known) -> String {
