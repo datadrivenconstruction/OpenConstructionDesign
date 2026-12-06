@@ -34,6 +34,8 @@ mod layout_contract;
 #[cfg(test)]
 mod layout_fold;
 #[cfg(test)]
+mod layout_panel_fold;
+#[cfg(test)]
 mod layout_looks_tests;
 #[cfg(test)]
 mod qa_app_layout;

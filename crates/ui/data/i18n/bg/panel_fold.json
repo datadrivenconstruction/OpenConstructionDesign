@@ -1,0 +1,8 @@
+{
+ "panel_fold.collapse": "Свиване на {name}",
+ "panel_fold.expand": "Разгъване на {name}",
+ "panel_fold.name.table": "Таблица с данни",
+ "cmd.ui.panel.fold.ai_chat": "Панел: свиване/разгъване на AI асистент",
+ "cmd.ui.panel.fold.table": "Панел: свиване/разгъване на Таблица с данни",
+ "cmd.ui.panel.fold.help": "Панел: свиване/разгъване на Команди и клавиши"
+}

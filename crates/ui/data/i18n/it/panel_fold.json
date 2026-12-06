@@ -1,0 +1,8 @@
+{
+ "panel_fold.collapse": "Comprimi {name}",
+ "panel_fold.expand": "Espandi {name}",
+ "panel_fold.name.table": "Tabella dati",
+ "cmd.ui.panel.fold.ai_chat": "Pannello: comprimi/espandi Assistente IA",
+ "cmd.ui.panel.fold.table": "Pannello: comprimi/espandi Tabella dati",
+ "cmd.ui.panel.fold.help": "Pannello: comprimi/espandi Comandi e tasti"
+}

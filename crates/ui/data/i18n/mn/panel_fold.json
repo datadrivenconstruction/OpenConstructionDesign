@@ -1,0 +1,8 @@
+{
+ "panel_fold.collapse": "{name}-г хураах",
+ "panel_fold.expand": "{name}-г дэлгэх",
+ "panel_fold.name.table": "Өгөгдлийн хүснэгт",
+ "cmd.ui.panel.fold.ai_chat": "Самбар: AI туслах хураах/дэлгэх",
+ "cmd.ui.panel.fold.table": "Самбар: Өгөгдлийн хүснэгт хураах/дэлгэх",
+ "cmd.ui.panel.fold.help": "Самбар: Команд ба товчлуурууд хураах/дэлгэх"
+}

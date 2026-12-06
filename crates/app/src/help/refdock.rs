@@ -33,6 +33,9 @@ struct Out {
     close: bool,
     flip: bool,
     all_keys: bool,
+    /// The docked panel is collapsed: its strip is to be drawn.
+    strip: bool,
+    fold: bool,
 }
 
 pub fn toggle() {
@@ -118,6 +121,9 @@ pub fn dock(app: &mut EditorApp, ctx: &egui::Context) {
         app.prefs.save();
     }
     ST.with(|s| *s.borrow_mut() = st);
+    if out.fold || (out.strip && crate::shell::panel_fold::strip(ctx, app, "help")) {
+        crate::shell::panel_fold::toggle(app, "help");
+    }
     if out.all_keys {
         app.run("mgr.keymap");
     }
@@ -127,6 +133,10 @@ pub fn dock(app: &mut EditorApp, ctx: &egui::Context) {
 }
 
 fn side(app: &EditorApp, ctx: &egui::Context, st: &mut State, out: &mut Out) {
+    if crate::shell::panel_fold::collapsed(&app.prefs, "help") {
+        out.strip = true;
+        return;
+    }
     let th = &app.sh.theme;
     egui::SidePanel::right("ddc.help.dock")
         .resizable(true)
@@ -167,6 +177,8 @@ fn content(ui: &mut egui::Ui, app: &EditorApp, st: &mut State, out: &mut Out, do
     let c = &app.sh.cat;
     let th = &app.sh.theme;
     if docked {
+        let hit = crate::shell::panel_fold::head_hit(ui, "help", ui.spacing().interact_size.y);
+        out.fold |= hit.double_clicked();
         ui.horizontal(|ui| {
             ui.label(
                 egui::RichText::new(c.t("help.ref.title"))
@@ -176,6 +188,9 @@ fn content(ui: &mut egui::Ui, app: &EditorApp, st: &mut State, out: &mut Out, do
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ddc_ui::widgets::close_button(ui, &c.t("help.ref.close")).clicked() {
                     out.close = true;
+                }
+                if crate::shell::panel_fold::chevron(ui, th, c, "", "help", None) {
+                    out.fold = true;
                 }
             });
         });

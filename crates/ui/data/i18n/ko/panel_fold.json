@@ -1,0 +1,8 @@
+{
+ "panel_fold.collapse": "{name} 접기",
+ "panel_fold.expand": "{name} 펼치기",
+ "panel_fold.name.table": "데이터 표",
+ "cmd.ui.panel.fold.ai_chat": "패널: AI 어시스턴트 접기/펼치기",
+ "cmd.ui.panel.fold.table": "패널: 데이터 표 접기/펼치기",
+ "cmd.ui.panel.fold.help": "패널: 명령과 단축키 접기/펼치기"
+}
