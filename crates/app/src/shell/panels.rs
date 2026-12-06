@@ -1326,10 +1326,13 @@ impl EditorApp {
         } else {
             height
         };
+        let min_h = PanelId::DataTable.min_size().y;
+        let max_h = table_max_h(ctx.available_rect().height(), ctx.screen_rect().height(), min_h);
         let panel = egui::TopBottomPanel::bottom(PanelId::DataTable.egui_id())
             .resizable(true)
-            .default_height(start_h)
-            .min_height(PanelId::DataTable.min_size().y)
+            .default_height(start_h.min(max_h))
+            .min_height(min_h)
+            .max_height(max_h)
             .frame(
                 egui::Frame::new()
                     .fill(th.c("bg.panel"))
@@ -2648,6 +2651,15 @@ fn sch_level(warn: bool) -> Level {
     } else {
         Level::Info
     }
+}
+
+/// Share of the window height the views keep beside the table in every layout.
+pub(crate) const VIEW_MIN_SHARE: f32 = 0.4;
+
+/// The tallest the table may be: what is left of `avail` (the height below the bars) keeps
+/// `VIEW_MIN_SHARE` of the `window` for the views; never below the table's own minimum.
+pub(crate) fn table_max_h(avail: f32, window: f32, min: f32) -> f32 {
+    (avail - VIEW_MIN_SHARE * window).max(min)
 }
 
 #[cfg(test)]
