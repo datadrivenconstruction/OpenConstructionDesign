@@ -4,3 +4,16 @@
 # and it is removed in the same commit that makes the test pass.
 # One test per line: <crate> <full test name as the test run prints it>. Each block of entries has
 # a comment with the reason and the date of the decision. See tools/known_tests.py.
+
+# 2026-12-06: IFC round trip, source entities the model has no place for yet: IfcRoof aggregating
+# its slabs, a second IfcSite, IfcSpatialZone and its type, IfcChimney and its type, the chimney
+# flue IfcDistributionSystem, IfcProjectLibrary, the building's CCI classification
+ddc-io sample_architecture_keeps_the_source_data
+ddc-io sample_hvac_keeps_the_source_data
+ddc-io sample_wall_opening_keeps_the_source_data
+ddc-io style_a_ifc4_keeps_the_source_data
+ddc-io style_b_ifc2x3_keeps_the_source_data
+
+# 2026-12-06: IFC round trip: a slab type's property sets are folded into its slabs on import and
+# not written back on the type the model keeps under the file's id
+ddc-io type_objects_keep_their_property_sets
