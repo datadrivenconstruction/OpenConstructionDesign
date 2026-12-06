@@ -1,0 +1,7 @@
+size 1280x800
+scale 1
+lang de
+theme light
+frames 2
+sheet-demo sets
+shot plaene_twice.png

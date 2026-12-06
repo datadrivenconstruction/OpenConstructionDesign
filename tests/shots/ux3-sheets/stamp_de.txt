@@ -1,0 +1,8 @@
+size 1280x800
+scale 1
+lang de
+theme light
+frames 2
+sheet-demo canvas
+open-sheet 1
+shot stamp_de.png
