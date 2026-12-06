@@ -2,11 +2,11 @@
  "cmd.mod.apply_hide": "Applica nascondi alla vista",
  "cmd.mod.select_similar_project": "Seleziona simili nel progetto",
  "hint.move.select": "Sposta: seleziona elementi · Invio — fine · Esc — annulla",
- "hint.move.first": "Sposta: scegli il punto iniziale · Esc — annulla",
- "hint.move.second": "Sposta: scegli il punto finale · numero — distanza · Esc — annulla",
+ "hint.move.first": "Sposta: scegli il punto base · numero — distanza · Esc — annulla",
+ "hint.move.second": "Sposta: scegli il punto finale · numero — distanza · numero<angolo — con direzione · Esc — annulla",
  "hint.copy.select": "Copia: seleziona elementi · Invio — fine · Esc — annulla",
- "hint.copy.first": "Copia: scegli il punto iniziale · Esc — annulla",
- "hint.copy.second": "Copia: scegli il punto di inserimento · numero — distanza · Esc — fine",
+ "hint.copy.first": "Copia: scegli il punto base · numero — distanza · Esc — annulla",
+ "hint.copy.second": "Copia: scegli il punto di inserimento · numero — distanza · numero<angolo — con direzione · Esc — fine",
  "hint.rotate.select": "Ruota: seleziona elementi · Invio — fine",
  "hint.rotate.first": "Ruota: scegli la prima semiretta · Spazio — nuovo centro · Esc — annulla",
  "hint.rotate.second": "Ruota: scegli la seconda semiretta · numero — angolo · Esc — annulla",
@@ -25,6 +25,7 @@
  "hint.extend.boundary": "Estendi: scegli il limite",
  "hint.extend.target": "Estendi: scegli i muri · Esc — fine",
  "hint.split.pick": "Dividi: clic su un punto del muro · numero — distanza dall'estremità",
+ "hint.split.slab": "Dividi solaio: fai clic sul secondo punto della linea di taglio",
  "hint.align.first": "Allinea: scegli la linea di riferimento",
  "hint.align.second": "Allinea: scegli il muro da allineare",
  "hint.dim.first": "Quota: scegli il primo riferimento · Tab — asse/faccia · Esc — annulla",
@@ -58,6 +59,5 @@
  "flt.cat.curtain": "Facciate continue",
  "flt.cat.floor": "Solai",
  "flt.cat.room": "Locali",
- "hint.mirror.second": "Specchio: scegli la fine dell'asse · Esc: annulla",
- "hint.split.slab": "Dividi solaio: fai clic sul secondo punto della linea di taglio"
+ "hint.mirror.second": "Specchio: scegli la fine dell'asse · Esc: annulla"
 }

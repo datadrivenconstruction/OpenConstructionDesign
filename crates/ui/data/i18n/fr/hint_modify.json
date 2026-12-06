@@ -2,11 +2,11 @@
  "cmd.mod.apply_hide": "Appliquer le masquage à la vue",
  "cmd.mod.select_similar_project": "Sélectionner les similaires dans le projet",
  "hint.move.select": "Déplacer : sélectionner les éléments · Entrée — terminer · Échap — annuler",
- "hint.move.first": "Déplacer : choisir le point de départ · Échap — annuler",
- "hint.move.second": "Déplacer : choisir le point d’arrivée · nombre — distance · Échap — annuler",
+ "hint.move.first": "Déplacer : choisissez le point de base · nombre — distance · Échap — annuler",
+ "hint.move.second": "Déplacer : choisir le point d’arrivée · nombre — distance · nombre<angle — avec direction · Échap — annuler",
  "hint.copy.select": "Copier : sélectionner les éléments · Entrée — terminer · Échap — annuler",
- "hint.copy.first": "Copier : choisir le point de départ · Échap — annuler",
- "hint.copy.second": "Copier : choisir le point d’insertion · nombre — distance · Échap — terminer",
+ "hint.copy.first": "Copier : choisissez le point de base · nombre — distance · Échap — annuler",
+ "hint.copy.second": "Copier : choisir le point d’insertion · nombre — distance · nombre<angle — avec direction · Échap — terminer",
  "hint.rotate.select": "Pivoter : sélectionner les éléments · Entrée — terminer",
  "hint.rotate.first": "Pivoter : choisir le premier rayon · Espace — nouveau centre · Échap — annuler",
  "hint.rotate.second": "Pivoter : choisir le second rayon · nombre — angle · Échap — annuler",
@@ -25,6 +25,7 @@
  "hint.extend.boundary": "Prolonger : choisir la limite",
  "hint.extend.target": "Prolonger : choisir les murs · Échap — terminer",
  "hint.split.pick": "Couper : cliquer sur un point du mur · nombre — distance depuis l’extrémité",
+ "hint.split.slab": "Diviser la dalle : cliquez sur le second point de la ligne de coupe",
  "hint.align.first": "Aligner : choisir la ligne de référence",
  "hint.align.second": "Aligner : choisir le mur à aligner",
  "hint.dim.first": "Cote : choisir la première référence · Tab — axe/face · Échap — annuler",
@@ -58,6 +59,5 @@
  "flt.cat.curtain": "Murs-rideaux",
  "flt.cat.floor": "Planchers",
  "flt.cat.room": "Locaux",
- "hint.mirror.second": "Symétrie : choisir la fin de l’axe · Échap : annuler",
- "hint.split.slab": "Diviser la dalle : cliquez sur le second point de la ligne de coupe"
+ "hint.mirror.second": "Symétrie : choisir la fin de l’axe · Échap : annuler"
 }

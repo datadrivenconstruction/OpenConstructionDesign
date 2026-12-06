@@ -2,11 +2,11 @@
  "cmd.mod.apply_hide": "Bruk skjuling på visning",
  "cmd.mod.select_similar_project": "Velg lignende i prosjektet",
  "hint.move.select": "Flytt: velg elementer · Enter — ferdig · Esc — avbryt",
- "hint.move.first": "Flytt: velg startpunktet · Esc — avbryt",
- "hint.move.second": "Flytt: velg sluttpunktet · tall — avstand · Esc — avbryt",
+ "hint.move.first": "Flytt: velg basispunktet · tall — avstand · Esc — avbryt",
+ "hint.move.second": "Flytt: velg sluttpunktet · tall — avstand · tall<vinkel — med retning · Esc — avbryt",
  "hint.copy.select": "Kopier: velg elementer · Enter — ferdig · Esc — avbryt",
- "hint.copy.first": "Kopier: velg startpunktet · Esc — avbryt",
- "hint.copy.second": "Kopier: velg innsettingspunktet · tall — avstand · Esc — fullfør",
+ "hint.copy.first": "Kopier: velg basispunktet · tall — avstand · Esc — avbryt",
+ "hint.copy.second": "Kopier: velg innsettingspunktet · tall — avstand · tall<vinkel — med retning · Esc — fullfør",
  "hint.rotate.select": "Roter: velg elementer · Enter — ferdig",
  "hint.rotate.first": "Roter: velg den første strålen · Mellomrom — nytt senter · Esc — avbryt",
  "hint.rotate.second": "Roter: velg den andre strålen · tall — vinkel · Esc — avbryt",
@@ -25,6 +25,7 @@
  "hint.extend.boundary": "Forleng: velg avgrensningen",
  "hint.extend.target": "Forleng: velg vegger · Esc — fullfør",
  "hint.split.pick": "Del: klikk på et punkt på en vegg · tall — avstand fra enden",
+ "hint.split.slab": "Del dekke: klikk på det andre punktet på snittlinjen",
  "hint.align.first": "Juster: velg referanselinjen",
  "hint.align.second": "Juster: velg veggen som skal justeres",
  "hint.dim.first": "Mål: velg første referanse · Tab — akse/flate · Esc — avbryt",
@@ -58,6 +59,5 @@
  "flt.cat.curtain": "Gardinvegger",
  "flt.cat.floor": "Gulv",
  "flt.cat.room": "Rom",
- "hint.mirror.second": "Speil: velg aksens sluttpunkt · Esc: avbryt",
- "hint.split.slab": "Del dekke: klikk på det andre punktet på snittlinjen"
+ "hint.mirror.second": "Speil: velg aksens sluttpunkt · Esc: avbryt"
 }

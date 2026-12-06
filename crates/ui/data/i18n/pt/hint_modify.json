@@ -2,11 +2,11 @@
  "cmd.mod.apply_hide": "Aplicar ocultação à vista",
  "cmd.mod.select_similar_project": "Selecionar semelhantes no projeto",
  "hint.move.select": "Mover: selecione elementos · Enter — concluir · Esc — cancelar",
- "hint.move.first": "Mover: escolha o ponto inicial · Esc — cancelar",
- "hint.move.second": "Mover: escolha o ponto final · número — distância · Esc — cancelar",
+ "hint.move.first": "Mover: escolha o ponto base · número — distância · Esc — cancelar",
+ "hint.move.second": "Mover: escolha o ponto final · número — distância · número<ângulo — com direção · Esc — cancelar",
  "hint.copy.select": "Copiar: selecione elementos · Enter — concluir · Esc — cancelar",
- "hint.copy.first": "Copiar: escolha o ponto inicial · Esc — cancelar",
- "hint.copy.second": "Copiar: escolha o ponto de inserção · número — distância · Esc — concluir",
+ "hint.copy.first": "Copiar: escolha o ponto base · número — distância · Esc — cancelar",
+ "hint.copy.second": "Copiar: escolha o ponto de inserção · número — distância · número<ângulo — com direção · Esc — concluir",
  "hint.rotate.select": "Girar: selecione elementos · Enter — concluir",
  "hint.rotate.first": "Girar: escolha o primeiro raio · Espaço — novo centro · Esc — cancelar",
  "hint.rotate.second": "Girar: escolha o segundo raio · número — ângulo · Esc — cancelar",
@@ -25,6 +25,7 @@
  "hint.extend.boundary": "Estender: escolha o limite",
  "hint.extend.target": "Estender: escolha as paredes · Esc — concluir",
  "hint.split.pick": "Dividir: clique em um ponto da parede · número — distância da extremidade",
+ "hint.split.slab": "Dividir laje: clique no segundo ponto da linha de corte",
  "hint.align.first": "Alinhar: escolha a linha de referência",
  "hint.align.second": "Alinhar: escolha a parede a alinhar",
  "hint.dim.first": "Cota: escolha a primeira referência · Tab — eixo/face · Esc — cancelar",
@@ -58,6 +59,5 @@
  "flt.cat.curtain": "Paredes-cortina",
  "flt.cat.floor": "Pisos",
  "flt.cat.room": "Ambientes",
- "hint.mirror.second": "Espelhar: escolha o fim do eixo · Esc: cancelar",
- "hint.split.slab": "Dividir laje: clique no segundo ponto da linha de corte"
+ "hint.mirror.second": "Espelhar: escolha o fim do eixo · Esc: cancelar"
 }

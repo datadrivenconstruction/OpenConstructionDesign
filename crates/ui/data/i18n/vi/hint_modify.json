@@ -2,11 +2,11 @@
  "cmd.mod.apply_hide": "Áp dụng ẩn cho góc nhìn",
  "cmd.mod.select_similar_project": "Chọn giống trong dự án",
  "hint.move.select": "Di chuyển: chọn phần tử · Enter — xong · Esc — hủy",
- "hint.move.first": "Di chuyển: chọn điểm bắt đầu · Esc — hủy",
- "hint.move.second": "Di chuyển: chọn điểm kết thúc · số — khoảng cách · Esc — hủy",
+ "hint.move.first": "Di chuyển: chọn điểm gốc · số — khoảng cách · Esc — hủy",
+ "hint.move.second": "Di chuyển: chọn điểm kết thúc · số — khoảng cách · số<góc — kèm hướng · Esc — hủy",
  "hint.copy.select": "Sao chép: chọn phần tử · Enter — xong · Esc — hủy",
- "hint.copy.first": "Sao chép: chọn điểm bắt đầu · Esc — hủy",
- "hint.copy.second": "Sao chép: chọn điểm chèn · số — khoảng cách · Esc — kết thúc",
+ "hint.copy.first": "Sao chép: chọn điểm gốc · số — khoảng cách · Esc — hủy",
+ "hint.copy.second": "Sao chép: chọn điểm chèn · số — khoảng cách · số<góc — kèm hướng · Esc — kết thúc",
  "hint.rotate.select": "Xoay: chọn phần tử · Enter — xong",
  "hint.rotate.first": "Xoay: chọn tia thứ nhất · Space — tâm mới · Esc — hủy",
  "hint.rotate.second": "Xoay: chọn tia thứ hai · số — góc · Esc — hủy",
@@ -25,6 +25,7 @@
  "hint.extend.boundary": "Kéo dài: chọn biên",
  "hint.extend.target": "Kéo dài: chọn tường · Esc — kết thúc",
  "hint.split.pick": "Tách: bấm một điểm trên tường · số — khoảng cách từ đầu mút",
+ "hint.split.slab": "Chia sàn: nhấp vào điểm thứ hai của đường cắt",
  "hint.align.first": "Căn thẳng: chọn đường tham chiếu",
  "hint.align.second": "Căn thẳng: chọn tường cần căn",
  "hint.dim.first": "Kích thước: chọn mốc tham chiếu đầu tiên · Tab — trục/mặt · Esc — hủy",
@@ -58,6 +59,5 @@
  "flt.cat.curtain": "Tường kính",
  "flt.cat.floor": "Sàn",
  "flt.cat.room": "Phòng",
- "hint.mirror.second": "Đối xứng: chọn điểm cuối của trục · Esc: hủy",
- "hint.split.slab": "Chia sàn: nhấp vào điểm thứ hai của đường cắt"
+ "hint.mirror.second": "Đối xứng: chọn điểm cuối của trục · Esc: hủy"
 }

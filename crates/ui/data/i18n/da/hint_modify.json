@@ -2,11 +2,11 @@
  "cmd.mod.apply_hide": "Anvend skjul på visning",
  "cmd.mod.select_similar_project": "Vælg ens i projektet",
  "hint.move.select": "Flyt: vælg elementer · Enter — færdig · Esc — annullér",
- "hint.move.first": "Flyt: vælg startpunktet · Esc — annullér",
- "hint.move.second": "Flyt: vælg slutpunktet · tal — afstand · Esc — annullér",
+ "hint.move.first": "Flyt: vælg basispunktet · tal — afstand · Esc — annullér",
+ "hint.move.second": "Flyt: vælg slutpunktet · tal — afstand · tal<vinkel — med retning · Esc — annullér",
  "hint.copy.select": "Kopiér: vælg elementer · Enter — færdig · Esc — annullér",
- "hint.copy.first": "Kopiér: vælg startpunktet · Esc — annullér",
- "hint.copy.second": "Kopiér: vælg indsætningspunktet · tal — afstand · Esc — afslut",
+ "hint.copy.first": "Kopiér: vælg basispunktet · tal — afstand · Esc — annullér",
+ "hint.copy.second": "Kopiér: vælg indsætningspunktet · tal — afstand · tal<vinkel — med retning · Esc — afslut",
  "hint.rotate.select": "Roter: vælg elementer · Enter — færdig",
  "hint.rotate.first": "Roter: vælg den første stråle · Mellemrum — nyt centrum · Esc — annullér",
  "hint.rotate.second": "Roter: vælg den anden stråle · tal — vinkel · Esc — annullér",
@@ -25,6 +25,7 @@
  "hint.extend.boundary": "Forlæng: vælg grænsen",
  "hint.extend.target": "Forlæng: vælg vægge · Esc — afslut",
  "hint.split.pick": "Del: klik på et punkt på en væg · tal — afstand fra enden",
+ "hint.split.slab": "Del dæk: klik på det andet punkt på snitlinjen",
  "hint.align.first": "Justér: vælg referencelinjen",
  "hint.align.second": "Justér: vælg væggen, der skal justeres",
  "hint.dim.first": "Mål: vælg første reference · Tab — akse/flade · Esc — annullér",
@@ -58,6 +59,5 @@
  "flt.cat.curtain": "Gardinvægge",
  "flt.cat.floor": "Gulve",
  "flt.cat.room": "Rum",
- "hint.mirror.second": "Spejl: vælg aksens slut · Esc: annullér",
- "hint.split.slab": "Del dæk: klik på det andet punkt på snitlinjen"
+ "hint.mirror.second": "Spejl: vælg aksens slut · Esc: annullér"
 }

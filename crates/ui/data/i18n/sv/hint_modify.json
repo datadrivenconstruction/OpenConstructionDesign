@@ -2,11 +2,11 @@
  "cmd.mod.apply_hide": "Tillämpa dold status på vy",
  "cmd.mod.select_similar_project": "Välj liknande i projektet",
  "hint.move.select": "Flytta: välj element · Enter — klar · Esc — avbryt",
- "hint.move.first": "Flytta: välj startpunkt · Esc — avbryt",
- "hint.move.second": "Flytta: välj slutpunkt · siffra — avstånd · Esc — avbryt",
+ "hint.move.first": "Flytta: välj baspunkten · siffra — avstånd · Esc — avbryt",
+ "hint.move.second": "Flytta: välj slutpunkt · siffra — avstånd · tal<vinkel — med riktning · Esc — avbryt",
  "hint.copy.select": "Kopiera: välj element · Enter — klar · Esc — avbryt",
- "hint.copy.first": "Kopiera: välj startpunkt · Esc — avbryt",
- "hint.copy.second": "Kopiera: välj infogningspunkt · siffra — avstånd · Esc — slutför",
+ "hint.copy.first": "Kopiera: välj baspunkten · siffra — avstånd · Esc — avbryt",
+ "hint.copy.second": "Kopiera: välj infogningspunkt · siffra — avstånd · tal<vinkel — med riktning · Esc — slutför",
  "hint.rotate.select": "Rotera: välj element · Enter — klar",
  "hint.rotate.first": "Rotera: välj den första strålen · Space — nytt centrum · Esc — avbryt",
  "hint.rotate.second": "Rotera: välj den andra strålen · siffra — vinkel · Esc — avbryt",
@@ -25,6 +25,7 @@
  "hint.extend.boundary": "Förläng: välj gränsen",
  "hint.extend.target": "Förläng: välj väggar · Esc — slutför",
  "hint.split.pick": "Dela: klicka på en punkt på en vägg · siffra — avstånd från änden",
+ "hint.split.slab": "Dela bjälklag: klicka på den andra punkten på snittlinjen",
  "hint.align.first": "Justera: välj referenslinjen",
  "hint.align.second": "Justera: välj väggen som ska justeras",
  "hint.dim.first": "Måttsättning: välj första referensen · Tab — axel/yta · Esc — avbryt",
@@ -58,6 +59,5 @@
  "flt.cat.curtain": "Gardinsväggar",
  "flt.cat.floor": "Golv",
  "flt.cat.room": "Rum",
- "hint.mirror.second": "Spegla: välj axelns slut · Esc: avbryt",
- "hint.split.slab": "Dela bjälklag: klicka på den andra punkten på snittlinjen"
+ "hint.mirror.second": "Spegla: välj axelns slut · Esc: avbryt"
 }

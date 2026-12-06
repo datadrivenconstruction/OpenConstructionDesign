@@ -31,6 +31,7 @@ fn room(ed: &mut Editor) -> Vec<i64> {
 fn esc_clears_the_selection_when_idle() {
     let mut ed = Editor::new_in_memory().unwrap();
     let ids = room(&mut ed);
+    ed.set_mode(crate::wall_tool::Mode::Select);
     ed.selection = vec![Sel::Wall(ids[0])];
     ed.handle(Event::Key(Key::Escape));
     assert!(ed.selection.is_empty(), "Esc left the selection: {:?}", ed.selection);
@@ -100,7 +101,7 @@ fn move_typed_distance_without_a_base_point_moves_and_keeps_the_contour_closed()
     assert_eq!(t.enter(&mut ed), Out::Exit, "the number stayed in the field");
     let (b0, b1) = ends(&ed, ids[0]);
     assert!(near(b0, v2(0.0, -1.0)) && near(b1, v2(4.0, -1.0)), "{b0:?} {b1:?}");
-    assert!(near(ends(&ed, ids[3]).0, b0), "left wall follows");
+    assert!(near(ends(&ed, ids[3]).1, b0), "left wall follows");
     assert!(near(ends(&ed, ids[1]).0, b1), "right wall follows");
     assert_eq!(ed.undo_len(), steps + 1);
     ed.undo();

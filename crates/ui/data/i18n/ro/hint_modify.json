@@ -2,11 +2,11 @@
  "cmd.mod.apply_hide": "Aplică ascunderea la vedere",
  "cmd.mod.select_similar_project": "Selectează similare în proiect",
  "hint.move.select": "Mutare: selectează elementele · Enter — gata · Esc — anulare",
- "hint.move.first": "Mutare: alege punctul de start · Esc — anulare",
- "hint.move.second": "Mutare: alege punctul final · număr — distanță · Esc — anulare",
+ "hint.move.first": "Mutare: alegeți punctul de bază · număr — distanță · Esc — anulare",
+ "hint.move.second": "Mutare: alege punctul final · număr — distanță · număr<unghi — cu direcție · Esc — anulare",
  "hint.copy.select": "Copiere: selectează elementele · Enter — gata · Esc — anulare",
- "hint.copy.first": "Copiere: alege punctul de start · Esc — anulare",
- "hint.copy.second": "Copiere: alege punctul de inserare · număr — distanță · Esc — încheie",
+ "hint.copy.first": "Copiere: alegeți punctul de bază · număr — distanță · Esc — anulare",
+ "hint.copy.second": "Copiere: alege punctul de inserare · număr — distanță · număr<unghi — cu direcție · Esc — încheie",
  "hint.rotate.select": "Rotire: selectează elementele · Enter — gata",
  "hint.rotate.first": "Rotire: alege prima rază · Spațiu — centru nou · Esc — anulare",
  "hint.rotate.second": "Rotire: alege a doua rază · număr — unghi · Esc — anulare",
@@ -25,6 +25,7 @@
  "hint.extend.boundary": "Prelungire: alege limita",
  "hint.extend.target": "Prelungire: alege pereții · Esc — încheie",
  "hint.split.pick": "Divizare: fă clic pe un punct de pe perete · număr — distanță de la capăt",
+ "hint.split.slab": "Împarte placa: faceți clic pe al doilea punct al liniei de tăiere",
  "hint.align.first": "Aliniere: alege linia de referință",
  "hint.align.second": "Aliniere: alege peretele de aliniat",
  "hint.dim.first": "Cotă: alege prima referință · Tab — axă/față · Esc — anulare",
@@ -58,6 +59,5 @@
  "flt.cat.curtain": "Pereți cortină",
  "flt.cat.floor": "Planșee",
  "flt.cat.room": "Încăperi",
- "hint.mirror.second": "Oglindă: alege sfârșitul axei · Esc: anulare",
- "hint.split.slab": "Împarte placa: faceți clic pe al doilea punct al liniei de tăiere"
+ "hint.mirror.second": "Oglindă: alege sfârșitul axei · Esc: anulare"
 }

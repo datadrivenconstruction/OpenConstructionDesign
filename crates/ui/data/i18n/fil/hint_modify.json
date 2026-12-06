@@ -2,11 +2,11 @@
  "cmd.mod.apply_hide": "Ilapat ang pagtatago sa view",
  "cmd.mod.select_similar_project": "Pumili ng katulad sa proyekto",
  "hint.move.select": "Move: pumili ng mga elemento · Enter — tapos na · Esc — kanselahin",
- "hint.move.first": "Move: piliin ang start point · Esc — kanselahin",
- "hint.move.second": "Move: piliin ang end point · numero — distansya · Esc — kanselahin",
+ "hint.move.first": "Move: piliin ang base point · numero — distansya · Esc — kanselahin",
+ "hint.move.second": "Move: piliin ang end point · numero — distansya · numero<anggulo — may direksyon · Esc — kanselahin",
  "hint.copy.select": "Copy: pumili ng mga elemento · Enter — tapos na · Esc — kanselahin",
- "hint.copy.first": "Copy: piliin ang start point · Esc — kanselahin",
- "hint.copy.second": "Copy: piliin ang insertion point · numero — distansya · Esc — tapusin",
+ "hint.copy.first": "Copy: piliin ang base point · numero — distansya · Esc — kanselahin",
+ "hint.copy.second": "Copy: piliin ang insertion point · numero — distansya · numero<anggulo — may direksyon · Esc — tapusin",
  "hint.rotate.select": "Rotate: pumili ng mga elemento · Enter — tapos na",
  "hint.rotate.first": "Rotate: piliin ang unang ray · Space — bagong center · Esc — kanselahin",
  "hint.rotate.second": "Rotate: piliin ang pangalawang ray · numero — anggulo · Esc — kanselahin",
@@ -25,6 +25,7 @@
  "hint.extend.boundary": "Extend: piliin ang boundary",
  "hint.extend.target": "Extend: pumili ng mga pader · Esc — tapusin",
  "hint.split.pick": "Split: i-click ang punto sa pader · numero — distansya mula sa dulo",
+ "hint.split.slab": "Hatiin ang slab: i-click ang ikalawang punto ng linya ng hiwa",
  "hint.align.first": "Align: piliin ang reference line",
  "hint.align.second": "Align: piliin ang pader na ia-align",
  "hint.dim.first": "Dimension: piliin ang unang reference · Tab — axis/face · Esc — kanselahin",
@@ -58,6 +59,5 @@
  "flt.cat.curtain": "Curtain wall",
  "flt.cat.floor": "Sahig",
  "flt.cat.room": "Kuwarto",
- "hint.mirror.second": "Mirror: piliin ang dulo ng axis · Esc: kanselahin",
- "hint.split.slab": "Hatiin ang slab: i-click ang ikalawang punto ng linya ng hiwa"
+ "hint.mirror.second": "Mirror: piliin ang dulo ng axis · Esc: kanselahin"
 }

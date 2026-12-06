@@ -2,11 +2,11 @@
  "cmd.mod.apply_hide": "Elrejtés alkalmazása a nézetre",
  "cmd.mod.select_similar_project": "Hasonlók kijelölése a projektben",
  "hint.move.select": "Mozgatás: jelölje ki az elemeket · Enter — kész · Esc — mégse",
- "hint.move.first": "Mozgatás: válassza ki a kezdőpontot · Esc — mégse",
- "hint.move.second": "Mozgatás: válassza ki a végpontot · szám — távolság · Esc — mégse",
+ "hint.move.first": "Mozgatás: válassza ki az alappontot · szám — távolság · Esc — mégse",
+ "hint.move.second": "Mozgatás: válassza ki a végpontot · szám — távolság · szám<szög — iránnyal · Esc — mégse",
  "hint.copy.select": "Másolás: jelölje ki az elemeket · Enter — kész · Esc — mégse",
- "hint.copy.first": "Másolás: válassza ki a kezdőpontot · Esc — mégse",
- "hint.copy.second": "Másolás: válassza ki a beillesztési pontot · szám — távolság · Esc — befejezés",
+ "hint.copy.first": "Másolás: válassza ki az alappontot · szám — távolság · Esc — mégse",
+ "hint.copy.second": "Másolás: válassza ki a beillesztési pontot · szám — távolság · szám<szög — iránnyal · Esc — befejezés",
  "hint.rotate.select": "Forgatás: jelölje ki az elemeket · Enter — kész",
  "hint.rotate.first": "Forgatás: válassza ki az első sugarat · Szóköz — új középpont · Esc — mégse",
  "hint.rotate.second": "Forgatás: válassza ki a második sugarat · szám — szög · Esc — mégse",
@@ -25,6 +25,7 @@
  "hint.extend.boundary": "Meghosszabbítás: válassza ki a határt",
  "hint.extend.target": "Meghosszabbítás: válassza ki a falakat · Esc — befejezés",
  "hint.split.pick": "Felosztás: kattintson egy pontra a falon · szám — távolság a végétől",
+ "hint.split.slab": "Födém felosztása: kattintson a vágóvonal második pontjára",
  "hint.align.first": "Igazítás: válassza ki a vonatkozási vonalat",
  "hint.align.second": "Igazítás: válassza ki az igazítandó falat",
  "hint.dim.first": "Méretezés: válassza ki az első vonatkozási pontot · Tab — tengely/felület · Esc — mégse",
@@ -58,6 +59,5 @@
  "flt.cat.curtain": "Függönyfalak",
  "flt.cat.floor": "Födémek",
  "flt.cat.room": "Helyiségek",
- "hint.mirror.second": "Tükrözés: válassza ki a tengely végpontját · Esc: mégse",
- "hint.split.slab": "Födém felosztása: kattintson a vágóvonal második pontjára"
+ "hint.mirror.second": "Tükrözés: válassza ki a tengely végpontját · Esc: mégse"
 }
