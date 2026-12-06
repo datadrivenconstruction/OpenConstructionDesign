@@ -93,8 +93,8 @@ pub(crate) fn props_type_row(
 ) -> (Option<Pick>, bool) {
     let texts = texts_props(ru);
     let name = cur.and_then(|c| rows.iter().find(|r| r.id == c)).map_or(texts.mixed.clone(), |r| r.name.clone());
-    let want = props_type_want(ui, th, &name);
-    crate::ui_kit::kv_widget_w(ui, label, want, |ui, cell| {
+    let _ = props_type_want(ui, th, &name);
+    crate::ui_kit::kv_widget_w(ui, label, crate::ui_kit::WIDGET_W, |ui, cell| {
         ui.horizontal(|ui| {
             let pick = TypePick::new(salt, rows, cur).texts(texts).width(picker_w(ui, th, cell)).show(ui, th);
             (pick, edit_type_button(ui, icons, th, ru))
