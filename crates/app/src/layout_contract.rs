@@ -4814,6 +4814,173 @@ fn ribbon_data_tab_has_captions() {
     }
 }
 
+/// The main part of a command's band button (the tallest of that name) and its arrow part.
+fn band_button(p: &Probe, full: &str) -> Option<(egui::Rect, Option<egui::Rect>)> {
+    let main = p
+        .controls
+        .iter()
+        .filter(|c| c.rect.top() >= ddc_ui::theme::ribbon::TAB_H && (c.label == full || c.label.starts_with(&format!("{full} ("))))
+        .max_by(|a, b| a.rect.height().total_cmp(&b.rect.height()))?
+        .rect;
+    let caret = p
+        .controls
+        .iter()
+        .find(|c| c.label.starts_with(&format!("{full} - ")) && main.expand(1.0).intersects(c.rect))
+        .map(|c| c.rect);
+    Some((main, caret))
+}
+
+/// Arabic reads the ribbon from the right: the first tab, the first group and a split
+/// button's arrow sit on the reading side's end; English keeps the left-to-right order.
+#[test]
+fn ribbon_mirrors_in_arabic() {
+    let mut bad = vec![];
+    let mut arrows = 0;
+    for lang in [Lang::Ar, Lang::En] {
+        let rtl = lang == Lang::Ar;
+        for w in [1366.0_f32, 1920.0] {
+            let mut r = RibbonRig::new(lang, w, "arch");
+            let p = r.settle(3);
+            let tag = format!("{lang:?} @{w}");
+            let x = |label: &str| find(&p, label).map(|c| c.rect.center().x);
+            let (Some(a), Some(s)) = (x(&r.tab_name("arch")), x(&r.tab_name("struct"))) else {
+                bad.push(format!("{tag}: tabs not found"));
+                continue;
+            };
+            if (a > s) != rtl {
+                bad.push(format!("{tag}: first tab at {a}, second at {s}"));
+            }
+            let toggle = x(&r.cat.t("ribbon.collapse"));
+            if toggle.is_none_or(|t| (t < a) != rtl) {
+                bad.push(format!("{tag}: collapse arrow at {toggle:?}, first tab at {a}"));
+            }
+            let name = |id: &str| r.cat.t(&r.reg.get(id).unwrap().label_key());
+            let (wall, room) = (name("arch.wall"), name("arch.room"));
+            match (band_button(&p, &wall), band_button(&p, &room)) {
+                (Some((wm, wc)), Some((rm, _))) => {
+                    if (wm.center().x > rm.center().x) != rtl {
+                        bad.push(format!("{tag}: walls at {:?}, rooms at {:?}", wm.center().x, rm.center().x));
+                    }
+                    // a medium split button: the arrow is at the end the text runs to
+                    if let Some(c) = wc.filter(|c| (c.height() - wm.height()).abs() < 1.0) {
+                        arrows += usize::from(rtl);
+                        if (c.center().x < wm.center().x) != rtl {
+                            bad.push(format!("{tag}: wall arrow {c:?}, main {wm:?}"));
+                        }
+                    }
+                }
+                _ => bad.push(format!("{tag}: no wall or room button")),
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{bad:#?}");
+    assert!(arrows >= 1, "no medium split button checked in Arabic");
+}
+
+/// A menu row shows its whole name: the text stays inside the row, before its keys.
+#[test]
+fn ribbon_menu_rows_hold_their_text() {
+    let mut bad = vec![];
+    let mut rows_seen = 0;
+    for lang in [Lang::En, Lang::De] {
+        let mut r = RibbonRig::new(lang, 1280.0, "arch");
+        let p = r.settle(3);
+        let title = r.cat.t("rgroup.build");
+        let Some(head) = p.controls.iter().find(|c| c.label == title && c.rect.top() >= ddc_ui::theme::ribbon::TAB_H).map(|c| c.rect) else {
+            bad.push(format!("{lang:?}: no group button {title:?}"));
+            continue;
+        };
+        r.click(head.center());
+        let open = r.settle(3);
+        let rows: Vec<&Control> = open.controls.iter().filter(|c| c.rect.top() >= head.bottom() - EPS).collect();
+        for (t, at) in &open.spans {
+            let Some(row) = rows.iter().find(|x| x.rect.contains(at.center())) else { continue };
+            rows_seen += 1;
+            if at.left() < row.rect.left() - EPS || at.right() > row.rect.right() + EPS {
+                bad.push(format!("{lang:?}: {t:?} {at:?} runs past its row {:?}", row.rect));
+            }
+            for o in rows.iter().filter(|o| o.id != row.id) {
+                if o.rect.intersects(at.shrink(1.0)) {
+                    bad.push(format!("{lang:?}: {t:?} runs into the row {:?}", o.label));
+                }
+            }
+        }
+        for t in &open.elided {
+            bad.push(format!("{lang:?}: {t:?} is cut"));
+        }
+    }
+    assert!(rows_seen >= 10, "only {rows_seen} row texts checked");
+    assert!(bad.is_empty(), "{bad:#?}");
+}
+
+/// Both caption lines of a large split button run its tool; the arrow alone opens the kinds.
+#[test]
+fn ribbon_split_arrow_alone_opens_the_kinds() {
+    let mut bad = vec![];
+    let mut large = 0;
+    let reg = ddc_ui::Registry::builtin();
+    for (tab, id) in [("annotate", "ann.dim"), ("arch", "arch.wall"), ("arch", "arch.roof"), ("arch", "arch.floor")] {
+        for lang in [Lang::De, Lang::En] {
+            let mut r = RibbonRig::new(lang, 1920.0, tab);
+            let p = r.settle(2);
+            let full = r.cat.t(&reg.get(id).unwrap().label_key());
+            let Some((main, Some(caret))) = band_button(&p, &full) else { continue };
+            let k = ddc_ui::theme::ribbon::LABEL_TOP + 2.0 * ddc_ui::theme::ribbon::LINE_H;
+            if main.height() < k {
+                continue;
+            }
+            large += 1;
+            let tag = format!("{lang:?} {id}");
+            let y1 = main.top() + ddc_ui::theme::ribbon::LABEL_TOP + 1.5 * ddc_ui::theme::ribbon::LINE_H;
+            // the second line away from the arrow: the side the arrow is not on
+            let x = if caret.center().x > main.center().x { main.left() + 4.0 } else { main.right() - 4.0 };
+            let at = egui::pos2(x, y1);
+            if caret.contains(at) {
+                bad.push(format!("{tag}: the arrow {caret:?} covers the caption line"));
+                continue;
+            }
+            r.ran.clear();
+            r.click(at);
+            r.settle(2);
+            if r.ran.first().map(|s| reg.resolve(s)) != Some(reg.resolve(id)) {
+                bad.push(format!("{tag}: a click on the second caption line at {at:?} ran {:?}", r.ran));
+            }
+            r.ran.clear();
+            r.click(caret.center());
+            let open = r.settle(3);
+            if !r.ran.is_empty() {
+                bad.push(format!("{tag}: the arrow ran {:?}", r.ran));
+            }
+            if !open.controls.iter().any(|c| c.rect.top() >= main.bottom() - EPS) {
+                bad.push(format!("{tag}: the arrow opened no menu"));
+            }
+        }
+    }
+    assert!(large >= 2, "only {large} large split buttons checked");
+    assert!(bad.is_empty(), "{bad:#?}");
+}
+
+/// Folded to the tab row, the ribbon still names its tools when the row has room.
+#[test]
+fn ribbon_collapsed_strip_names_its_tools() {
+    for lang in [Lang::En, Lang::De] {
+        let mut r = RibbonRig::new(lang, 1920.0, "arch");
+        r.rb.collapsed = true;
+        let p = r.settle(3);
+        let pins = r.rb.pinned(&r.reg);
+        assert!(pins.len() >= 3, "{lang:?}: {} pinned tools", pins.len());
+        let strip: Vec<&String> = p.spans.iter().filter(|(_, at)| at.bottom() <= ddc_ui::theme::ribbon::TAB_H + EPS).map(|(t, _)| t).collect();
+        let named = pins
+            .iter()
+            .filter(|id| {
+                let l = ddc_ui::widgets::ribbon::short_label(&r.cat, r.reg.get(id).unwrap());
+                strip.iter().any(|t| **t == l)
+            })
+            .count();
+        assert!(named >= 3, "{lang:?}: {named} of {pins:?} named in {strip:?}");
+    }
+}
+
 #[test]
 fn ribbon_collapsed_menus_en() {
     ribbon_collapsed_menus(Lang::En);
