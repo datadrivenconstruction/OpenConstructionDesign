@@ -1,0 +1,22 @@
+{
+ "ai.cost_limit.meter": "KI-Assistent in diesem Projekt: {spent} von {cap} ausgegeben",
+ "ai.cost_limit.meter_off": "KI-Assistent in diesem Projekt: {spent} ausgegeben, kein Limit",
+ "ai.cost_limit.meter_tip": "Was der KI-Assistent in diesem Projekt zu den Preisen Ihrer Verbindung gekostet hat, im Verhältnis zum Limit pro Projekt. Ein Durchlauf, der das Limit überschreiten würde, wird nicht gesendet.",
+ "ai.cost_limit.change": "Limit",
+ "ai.cost_limit.change_tip": "Das Kostenlimit des KI-Assistenten in diesem Projekt ändern. 0 schaltet es aus.",
+ "ai.cost_limit.field": "Limit pro Projekt",
+ "ai.cost_limit.field_tip": "Der höchste Betrag, den der KI-Assistent in diesem Projekt ausgeben darf, in der Währung Ihrer Verbindung.",
+ "ai.cost_limit.field_hint": "0 bedeutet kein Limit.",
+ "ai.cost_limit.set": "Setzen",
+ "ai.cost_limit.set_tip": "Dieses Limit für das Projekt speichern.",
+ "ai.cost_limit.set_empty": "Geben Sie zuerst eine Zahl ein. 0 bedeutet kein Limit.",
+ "ai.cost_limit.stop_title": "Nicht gesendet: das KI-Limit des Projekts ist erreicht",
+ "ai.cost_limit.stop": "In diesem Projekt wurden {spent} von {cap} Limit ausgegeben. Es wurde nichts an den Anbieter gesendet.",
+ "ai.cost_limit.stop_est": "In diesem Projekt wurden {spent} von {cap} Limit ausgegeben, und ein Durchlauf wie Ihrer kostet etwa {est}. Es wurde nichts an den Anbieter gesendet.",
+ "ai.cost_limit.raise": "Auf {to} erhöhen und fortsetzen",
+ "ai.cost_limit.raise_tip": "Das Limit des Projekts auf {to} setzen und Ihre Nachricht jetzt senden.",
+ "ai.cost_limit.raise_busy": "Warten Sie zuerst, bis die laufende Anfrage fertig ist.",
+ "ai.cost_limit.open": "Limits öffnen",
+ "ai.cost_limit.open_tip": "Die KI-Einstellungen öffnen, um ein anderes Limit zu wählen oder es auszuschalten.",
+ "ai.cost_limit.settings_hint": "Ein Projekt beginnt mit einem Limit von {n}; 0 schaltet es aus. Ein Durchlauf, der das Limit überschreiten würde, wird nicht gesendet."
+}
