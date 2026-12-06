@@ -188,7 +188,7 @@
  "cmd.mod.measure": "Measure",
  "cmd.view.detail_level": "Detail level",
  "cmd.view.tabs": "View tabs",
- "cmd.view.ui": "Interface settings",
+ "cmd.view.ui": "Layout",
  "cmd.mgr.snaps": "Object snaps",
  "cmd.mgr.materials": "Materials",
  "cmd.mgr.object_styles": "Object styles",
