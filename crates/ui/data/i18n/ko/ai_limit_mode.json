@@ -20,7 +20,7 @@
  "ai.limit.name_filtered": "모델 서비스 필터",
  "ai.limit.name_empty": "빈 답변",
  "ai.plan.cut": "계획이 미완성입니다: 턴이 {what}에서 멈췄습니다. 앞서 끝난 내용은 모두 여기 있지만 일부가 빠져 있습니다.",
- "ai.plan.cut_first": "계획이 미완성입니다. 여기서 계속하거나 이 버튼 옆의 “계획을 그대로 적용”을(를) 누르세요.",
+ "ai.plan.cut_first": "계획이 미완성입니다. 여기서 계속하거나 “계획을 그대로 적용”을 선택하세요.",
  "ai.plan.cut_accept": "계획을 그대로 적용",
  "ai.err.limit_calls": "한 턴에 도구 호출 {n}회 한도에서 멈췄습니다. 지금까지 한 작업은 채팅과 초안에 남습니다.",
  "ai.settings.project_cost": "프로젝트당 최대 지출",
