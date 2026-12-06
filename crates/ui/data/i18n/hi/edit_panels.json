@@ -32,7 +32,6 @@
  "edit_panels.sec.west": "पश्चिमी एलिवेशन",
  "edit_panels.sec.start": "सेक्शन: रेखा की शुरुआत",
  "edit_panels.sec.end": "सेक्शन: रेखा का अंत",
- "edit_panels.sec.depth": "सेक्शन: गहराई और व्यू की ओर",
  "edit_panels.sec.flipped": "व्यू पलटा गया",
  "edit_panels.sec.deleted": "व्यू हटाया गया",
  "edit_panels.sec.add_fail": "व्यू नहीं जोड़ा गया: {e}",

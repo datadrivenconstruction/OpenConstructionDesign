@@ -32,7 +32,6 @@
  "edit_panels.sec.west": "Batı cephesi",
  "edit_panels.sec.start": "kesit: çizgi başı",
  "edit_panels.sec.end": "kesit: çizgi sonu",
- "edit_panels.sec.depth": "kesit: derinlik ve görünüm tarafı",
  "edit_panels.sec.flipped": "görünüm çevrildi",
  "edit_panels.sec.deleted": "görünüm silindi",
  "edit_panels.sec.add_fail": "görünüm eklenmedi: {e}",
