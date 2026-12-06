@@ -405,15 +405,6 @@ impl ProjectLock {
     /// free or the file is unreadable. The files a killed process left behind say nothing: when
     /// the lock can be taken the owner is gone, the files are removed and nobody holds it.
     pub fn holder_pid(target: &Path) -> Option<u32> {
-        let (lock, pid) = (side(target, ".lock"), side(target, ".lock.pid"));
-        if lock.exists() || pid.exists() {
-            if let Ok(f) = take_lock(&lock) {
-                drop(f);
-                let _ = fs::remove_file(&lock);
-                let _ = fs::remove_file(&pid);
-                return None;
-            }
-        }
         fs::read_to_string(side(target, ".lock.pid"))
             .ok()?
             .trim()

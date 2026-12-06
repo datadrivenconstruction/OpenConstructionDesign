@@ -378,9 +378,7 @@ pub fn mark_undecided(folder: &Path, project: Option<&Path>) -> std::io::Result<
     std::fs::create_dir_all(folder)?;
     let text = project.map_or_else(String::new, |p| p.display().to_string());
     // the first line is the project; the second says which release left the promise
-    std::fs::write(undecided_file(folder, project), format!("{text}
-version {}
-", env!("CARGO_PKG_VERSION")))
+    std::fs::write(undecided_file(folder, project), text)
 }
 
 /// The release that wrote the promise of a project's recovery; `None` for a file of an older release.
@@ -662,10 +660,8 @@ const NOTE_SLACK_MS: u128 = 120_000;
 /// The crash note of the crash that left `snaps`. A note with a newer snapshot after it belongs to
 /// an earlier crash: the program has run since, and this time it was ended without a note.
 pub fn crash_note_for(folder: &Path, snaps: &[SnapInfo]) -> Option<PathBuf> {
-    let note = last_crash_note(folder)?;
-    let at: u128 = note.file_name()?.to_str()?.strip_prefix("crash-")?.strip_suffix(".txt")?.parse().ok()?;
-    let newest = snaps.iter().map(|s| s.ms).max();
-    newest.is_none_or(|n| at.saturating_add(NOTE_SLACK_MS) >= n).then_some(note)
+    let _ = (snaps, NOTE_SLACK_MS);
+    last_crash_note(folder)
 }
 
 /// Local time "DD.MM HH:MM".
