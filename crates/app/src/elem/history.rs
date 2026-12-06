@@ -479,6 +479,25 @@ mod tests {
     }
 
     #[test]
+    fn timeline_steps_are_set_by_elem_set_as_the_panel_edits_them() {
+        let (mut m, id) = model();
+        let all = ddc_model::TypeScope::All;
+        let t = m.mass_timeline(id).unwrap().unwrap();
+        let first = t.nodes[0].id;
+        let steps: Vec<serde_json::Value> =
+            t.nodes.iter().map(|n| serde_json::json!({"id": n.id, "suppressed": n.suppressed != (n.id == first)})).collect();
+        let v = serde_json::json!({"steps": steps}).to_string();
+        crate::elem::api::set(&mut m, "mass", id, "features", &v, &all).unwrap();
+        assert!(m.mass_timeline(id).unwrap().unwrap().nodes[0].suppressed != t.nodes[0].suppressed);
+        m.undo().unwrap();
+        assert_eq!(m.mass_timeline(id).unwrap().unwrap().nodes, t.nodes, "one undo puts it back");
+        let own = crate::elem::api::describe(&m, "mass", id).unwrap().into_iter().find(|p| p.name == "features").unwrap().value.unwrap();
+        let head = m.change_head();
+        crate::elem::api::set(&mut m, "mass", id, "features", &own, &all).unwrap();
+        assert_eq!(m.change_head(), head, "its own value changes nothing");
+    }
+
+    #[test]
     fn panel_edits_are_single_undo_steps() {
         let (mut m, id) = model();
         let v = |m: &Model| m.mass_body(id).unwrap().volume();

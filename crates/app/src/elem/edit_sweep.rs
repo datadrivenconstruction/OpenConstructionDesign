@@ -5,7 +5,7 @@
 //! (`api::set` runs the panel row's or the field's own setter). Properties are the panel rows
 //! (`geom_props::rows`), the stored values the panel edits elsewhere (`ELSEWHERE`), custom panel
 //! code (`panel_extra`, declared in `PANEL_EDITS`), type pickers, and the kinds outside `FAMILIES` listed in `OTHER_KINDS`.
-//! Offenders are listed all at once; the checked-in list may only shrink.
+//! Offenders are listed all at once; there are none, and a new one fails.
 
 use super::matrix::{ctx, Ctx};
 use super::{api, fields, Cap, Family, FAMILIES};
@@ -13,9 +13,6 @@ use crate::geom_props::{rows, Row, Unit, ELSEWHERE};
 use ddc_model::{ParamRow, TypeScope};
 use std::collections::BTreeMap;
 use std::panic::{catch_unwind, AssertUnwindSafe};
-
-const EXPECTED: &str = include_str!("../../tests/contracts/edit_sweep.txt");
-const EXPECTED_PATH: &str = "tests/contracts/edit_sweep.txt";
 
 /// Edited by hand elsewhere but not a value of the element: it follows another element, is
 /// resolved by the model, or only exists while placing.
@@ -111,10 +108,10 @@ const PANEL_EDITS: &[(&str, &str, Result<(), &str>)] = &[
     ("analytical_adj", "end", Ok(())),
     ("analytical_adj", "release_start", Ok(())),
     ("analytical_adj", "release_end", Ok(())),
-    ("comp", "joints", Err("the panel adds, removes and drives joints, no AI tool does")),
+    ("comp", "joints", Ok(())),
     ("mass", "history", Ok(())),
     ("mass", "params", Ok(())),
-    ("mass", "features", Err("the panel edits arguments, suppression, order and modifiers of timeline steps; edit_mass only adds steps")),
+    ("mass", "features", Ok(())),
 ];
 
 type Found = BTreeMap<String, String>;
@@ -307,52 +304,15 @@ fn offenders() -> Found {
     found
 }
 
-fn expected() -> Vec<&'static str> {
-    EXPECTED
-        .lines()
-        .map(str::trim)
-        .filter(|l| !l.is_empty() && !l.starts_with('#'))
-        .map(|l| l.split(" -> ").next().unwrap_or(l).trim())
-        .collect()
-}
-
-fn text(found: &Found) -> String {
-    let mut s = String::from(
-        "# Properties a person can edit that the AI cannot reach through the element API or the same setter.\n\
-         # Written by crates/app/src/elem/edit_sweep.rs with DDC_BLESS_EDIT_SWEEP=1; may only shrink.\n",
-    );
-    for (k, v) in found {
-        s += &format!("{k} -> {}\n", v.replace('\n', " "));
-    }
-    s
-}
-
-/// Every offender of today is listed, each listed one still fails, and the list only shrinks.
+/// Every property a person can edit has an AI route; a new one without fails here, all at once.
 #[test]
 fn every_editable_property_is_reachable_by_the_ai_tools() {
     let found = offenders();
-    if std::env::var_os("DDC_BLESS_EDIT_SWEEP").is_some() {
-        let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(EXPECTED_PATH);
-        std::fs::write(p, text(&found)).unwrap();
-        return;
-    }
-    let listed = expected();
-    let new: Vec<String> =
-        found.iter().filter(|(k, _)| !listed.contains(&k.as_str())).map(|(k, v)| format!("{k} -> {v}")).collect();
-    let fixed: Vec<&str> = listed.iter().copied().filter(|k| !found.contains_key(*k)).collect();
+    let list: Vec<String> = found.iter().map(|(k, v)| format!("{k} -> {}", v.replace('\n', " "))).collect();
     assert!(
-        new.is_empty() && fixed.is_empty(),
-        "{} new offenders (give each an AI route through elem_set):\n{}\n{} listed but reachable now (drop them from {EXPECTED_PATH}): {fixed:?}\nall offenders now:\n{}",
-        new.len(),
-        new.join("\n"),
-        fixed.len(),
-        text(&found)
+        list.is_empty(),
+        "{} properties a person can edit have no AI route (give each one through elem_set, by the panel's own setter):\n{}",
+        list.len(),
+        list.join("\n")
     );
-}
-
-#[test]
-fn the_expected_list_has_no_duplicates() {
-    let l = expected();
-    let set: std::collections::BTreeSet<_> = l.iter().collect();
-    assert_eq!(set.len(), l.len(), "a line is listed twice in {EXPECTED_PATH}");
 }

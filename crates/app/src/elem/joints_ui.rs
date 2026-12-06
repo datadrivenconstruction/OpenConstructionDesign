@@ -333,4 +333,45 @@ mod tests {
         let g = new_joint(&m, JointKind::Rigid, a, None, Axis::X).unwrap();
         assert_eq!(g.frame.z, [1.0, 0.0, 0.0]);
     }
+
+    /// elem_set on `joints` makes the panel's one action, and one undo takes it back.
+    #[test]
+    fn joints_are_added_limited_driven_and_deleted_by_elem_set() {
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("L1", 2.0).unwrap();
+        let fam = m.load_library_family("Sink").unwrap();
+        let ct = m.comp_types(fam).unwrap()[0].0;
+        let a = m.add_component(&CompSpec::at(lv, ct, 0.0, 0.0)).unwrap();
+        let b = m.add_component(&CompSpec::at(lv, ct, 2.0, 4.0)).unwrap();
+        let all = ddc_model::TypeScope::All;
+        let set = |m: &mut Model, v: &str| crate::elem::api::set(m, "comp", a, "joints", v, &all);
+        set(&mut m, &format!(r#"[{{"kind": "revolute", "partner": {b}}}]"#)).unwrap();
+        let j = m.joints_of(a).unwrap().remove(0);
+        assert_eq!((j.kind, j.b), (JointKind::Revolute, Some(b)));
+        m.undo().unwrap();
+        assert!(m.joints_of(a).unwrap().is_empty(), "one undo removes the new joint");
+        set(&mut m, &format!(r#"[{{"kind": "revolute", "partner": {b}}}]"#)).unwrap();
+        let j = m.joints_of(a).unwrap()[0].id;
+        set(&mut m, &format!(r#"[{{"id": {j}, "rot_limits": [-90, 45]}}]"#)).unwrap();
+        let r = m.joints_of(a).unwrap()[0].rot.unwrap();
+        assert!((r.0 + std::f64::consts::FRAC_PI_2).abs() < 1e-9 && (r.1 - std::f64::consts::FRAC_PI_4).abs() < 1e-9);
+        m.undo().unwrap();
+        assert_eq!(m.joints_of(a).unwrap()[0].rot, None);
+        let before = m.joint_value(j, Coord::Angle).unwrap();
+        set(&mut m, &format!(r#"[{{"id": {j}, "angle": 30}}]"#)).unwrap();
+        assert!((m.joint_value(j, Coord::Angle).unwrap().unwrap() - 30f64.to_radians()).abs() < 1e-6);
+        m.undo().unwrap();
+        assert_eq!(m.joint_value(j, Coord::Angle).unwrap(), before);
+        // the own value changes nothing; two changes at once are refused, as the panel makes one
+        let head = m.change_head();
+        let own = crate::elem::api::describe(&m, "comp", a).unwrap().into_iter().find(|p| p.name == "joints").unwrap().value.unwrap();
+        set(&mut m, &own).unwrap();
+        assert_eq!(m.change_head(), head);
+        let two = format!(r#"[{{"id": {j}, "angle": 10, "rot_limits": [-10, 10]}}]"#);
+        assert!(set(&mut m, &two).unwrap_err().to_string().contains("one change per call"));
+        set(&mut m, "[]").unwrap();
+        assert!(m.joints_of(a).unwrap().is_empty());
+        m.undo().unwrap();
+        assert_eq!(m.joints_of(a).unwrap().len(), 1, "one undo brings the deleted joint back");
+    }
 }
