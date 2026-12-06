@@ -1,0 +1,5 @@
+{
+ "click.f.eaves": "Har bir qirra uchun chiqiq",
+ "click.tip.eave": "Bu qirraning devor chizig‘idan tashqari gorizontal chiqig‘i. Bo‘sh bo‘lsa, tom chiqig‘i ({roof}) olinadi.",
+ "click.err.eave": "Chiqiq 0 dan {max} gacha; tom chiqig‘i uchun bo‘sh qoldiring"
+}

@@ -63,6 +63,9 @@ pub struct RoofQuantities {
     pub fascia_area: f64,
 }
 
+/// Largest overhang of one edge, m.
+pub const EAVE_MAX: f64 = 5.0;
+
 fn invalid<T>(m: String) -> Result<T, Error> {
     Err(Error::Invalid(m))
 }
@@ -142,6 +145,47 @@ pub(crate) fn load(db: &Connection, id: i64) -> Result<RoofSpec, Error> {
         fascia: h.3[2],
         kind,
     })
+}
+
+/// Geometry of stored roof `id`: a footprint edge may have an overhang of its own.
+pub(crate) fn geometry_of(db: &Connection, id: i64, s: &RoofSpec) -> Result<Roof, Error> {
+    let RoofKind::Footprint { ring, slopes, mansard } = &s.kind else { return geometry(db, s) };
+    let eaves = edge_overhangs(db, id)?;
+    if eaves.iter().all(Option::is_none) {
+        return geometry(db, s);
+    }
+    let elev: f64 = db
+        .query_row("SELECT elevation FROM level WHERE id=?1", [s.level], |r| r.get(0))
+        .map_err(|_| Error::Invalid(format!("roof: no level {}", s.level)))?;
+    Footprint {
+        ring: ring.iter().map(|p| v2(p.0, p.1)).collect(),
+        slopes: slopes.clone(),
+        base_z: elev + s.offset,
+        overhang: s.overhang,
+        mansard: *mansard,
+    }
+    .build_eaves(&eaves)
+    .map_err(|e| Error::Geom(format!("roof: {e:?}")))
+}
+
+/// Overhang of each edge of its own (None: the roof's), in ring order.
+pub(crate) fn edge_overhangs(db: &Connection, id: i64) -> Result<Vec<Option<f64>>, Error> {
+    let mut st = db.prepare_cached("SELECT overhang FROM roof_vertex WHERE roof=?1 ORDER BY idx")?;
+    let v = st.query_map([id], |r| r.get(0))?.collect::<Result<_, _>>()?;
+    Ok(v)
+}
+
+/// Old files: roof_vertex gets the per-edge overhang.
+pub(crate) fn migrate(db: &Connection) -> Result<(), Error> {
+    let n: i64 = db.query_row(
+        "SELECT count(*) FROM pragma_table_info('roof_vertex') WHERE name='overhang'",
+        [],
+        |r| r.get(0),
+    )?;
+    if n == 0 {
+        db.execute_batch("ALTER TABLE roof_vertex ADD COLUMN overhang REAL")?;
+    }
+    Ok(())
 }
 
 pub(crate) fn geometry(db: &Connection, s: &RoofSpec) -> Result<Roof, Error> {
@@ -287,6 +331,8 @@ pub(crate) fn write(db: &Connection, s: &RoofSpec, id: Option<i64>) -> Result<i6
         params![id, s.level, s.slab_type, kind, s.offset, s.overhang, s.fascia, mh, md, e[0], e[1], e[2], e[3], e[4]],
     )?;
     let id = db.last_insert_rowid();
+    // the edges keep their own overhangs while their count stays
+    let eaves = edge_overhangs(db, id)?;
     db.execute("DELETE FROM roof_vertex WHERE roof=?1", [id])?;
     let rows: Vec<(f64, f64, Option<f64>)> = match &s.kind {
         RoofKind::Footprint { ring, slopes, .. } => ring
@@ -298,10 +344,12 @@ pub(crate) fn write(db: &Connection, s: &RoofSpec, id: Option<i64>) -> Result<i6
             profile.iter().map(|p| (p.0, p.1, None)).collect()
         }
     };
+    let keep = matches!(s.kind, RoofKind::Footprint { .. }) && eaves.len() == rows.len();
     for (i, r) in rows.iter().enumerate() {
+        let o = if keep { eaves[i] } else { None };
         db.execute(
-            "INSERT INTO roof_vertex VALUES (?1,?2,?3,?4,?5)",
-            params![id, i as i64, r.0, r.1, r.2],
+            "INSERT INTO roof_vertex(roof, idx, x, y, slope, overhang) VALUES (?1,?2,?3,?4,?5,?6)",
+            params![id, i as i64, r.0, r.1, r.2, o],
         )?;
     }
     Ok(id)
@@ -397,7 +445,7 @@ pub(crate) fn regenerate(db: &Connection) -> Result<(), Error> {
         // a roof that cannot be built stays without quantities (shown in problems) and does not
         // block edits of other elements
         let Ok(s) = load(db, id) else { continue };
-        let Ok(g) = cut_geometry(db, id, &s).or_else(|_| geometry(db, &s)) else {
+        let Ok(g) = cut_geometry(db, id, &s).or_else(|_| geometry_of(db, id, &s)) else {
             continue;
         };
         let q = g.quantities();
@@ -457,6 +505,39 @@ impl Model {
             let old = load(db, id)?;
             write(db, s, Some(id))?;
             let inv = crate::roof_edge::follow_roof(db, inv, id, &old, s)?;
+            let inv = reattach(db, id, inv)?;
+            let inv = crate::roof_edge::reattach_dependents(db, inv, id)?;
+            let inv = crate::roof_auto::sync(db, inv, None)?;
+            Ok(((), id, inv))
+        })
+    }
+
+    /// The overhang of each edge of a footprint roof; None: the roof's own `overhang`.
+    pub fn roof_edge_overhangs(&self, id: i64) -> Result<Vec<Option<f64>>, Error> {
+        match load(&self.db, id)?.kind {
+            RoofKind::Footprint { .. } => edge_overhangs(&self.db, id),
+            _ => invalid(format!("roof {id}: only a footprint roof has an overhang per edge")),
+        }
+    }
+
+    /// Sets the overhang of each edge (None: the roof's); one operation, attached walls follow.
+    pub fn set_roof_edge_overhangs(&mut self, id: i64, eaves: &[Option<f64>]) -> Result<(), Error> {
+        let have = self.roof_edge_overhangs(id)?;
+        if eaves.len() != have.len() {
+            return invalid(format!("roof {id}: {} overhangs for {} edges", eaves.len(), have.len()));
+        }
+        if let Some(i) = eaves.iter().position(|o| o.is_some_and(|o| !(o.is_finite() && (0.0..=EAVE_MAX).contains(&o)))) {
+            return invalid(format!("roof {id}: overhang of edge {} must be from 0 to {EAVE_MAX} m", i + 1));
+        }
+        let s = load(&self.db, id)?;
+        self.op("roof_edit", |db| {
+            let inv = Inv::default()
+                .delete("roof_vertex", "roof", id)
+                .restore(db, "roof_vertex", "roof", id)?;
+            for (i, o) in eaves.iter().enumerate() {
+                db.execute("UPDATE roof_vertex SET overhang=?1 WHERE roof=?2 AND idx=?3", params![o, id, i as i64])?;
+            }
+            geometry_of(db, id, &s)?;
             let inv = reattach(db, id, inv)?;
             let inv = crate::roof_edge::reattach_dependents(db, inv, id)?;
             let inv = crate::roof_auto::sync(db, inv, None)?;
