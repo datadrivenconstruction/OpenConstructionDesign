@@ -1,0 +1,9 @@
+{
+ "ai.currency.label": "Devise des prix",
+ "ai.currency.tip": "Code à trois lettres (ISO 4217) de la devise des prix ci-dessus. Vide : USD, la devise des tarifs publiés par les fournisseurs. Chaque coût l’affiche.",
+ "ai.currency.bad": "Utilisez un code de devise à trois lettres, comme USD ou EUR.",
+ "ai.dock.left": "Ancrer à gauche",
+ "ai.dock.right": "Ancrer à droite",
+ "ai.dock.hint": "Épinglez l’assistant à côté des vues : il ne masque aucune partie du dessin.",
+ "ai.money": "{amount} {currency}"
+}

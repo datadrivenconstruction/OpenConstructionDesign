@@ -1,0 +1,9 @@
+{
+ "ai.currency.label": "가격 통화",
+ "ai.currency.tip": "위 가격의 통화를 나타내는 세 글자 코드(ISO 4217). 비워 두면 USD(제공업체가 가격을 표시하는 통화)입니다. 모든 비용이 이 통화로 표시됩니다.",
+ "ai.currency.bad": "USD나 EUR 같은 세 글자 통화 코드를 사용하세요.",
+ "ai.dock.left": "왼쪽에 도킹",
+ "ai.dock.right": "오른쪽에 도킹",
+ "ai.dock.hint": "도우미를 뷰 옆에 고정합니다. 도면의 어떤 부분도 가리지 않습니다.",
+ "ai.money": "{currency} {amount}"
+}

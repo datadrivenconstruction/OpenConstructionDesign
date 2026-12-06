@@ -1,0 +1,9 @@
+{
+ "ai.currency.label": "Narxlar valyutasi",
+ "ai.currency.tip": "Yuqoridagi narxlar valyutasining uch harfli kodi (ISO 4217). Bo‘sh: USD, provayderlar narxlarini ko‘rsatadigan valyuta. Har bir xarajat u bilan ko‘rsatiladi.",
+ "ai.currency.bad": "USD yoki EUR kabi uch harfli valyuta kodidan foydalaning.",
+ "ai.dock.left": "Chapga mahkamlash",
+ "ai.dock.right": "O‘ngga mahkamlash",
+ "ai.dock.hint": "Yordamchini ko‘rinishlar yoniga mahkamlang: u chizmaning hech bir qismini yopmaydi.",
+ "ai.money": "{amount} {currency}"
+}

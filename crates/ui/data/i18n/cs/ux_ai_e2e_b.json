@@ -1,0 +1,9 @@
+{
+ "ai.currency.label": "Měna cen",
+ "ai.currency.tip": "Třípísmenný kód (ISO 4217) měny cen výše. Prázdné: USD, měna ceníků poskytovatelů. Každá cena se zobrazuje s ní.",
+ "ai.currency.bad": "Použijte třípísmenný kód měny, například USD nebo EUR.",
+ "ai.dock.left": "Ukotvit vlevo",
+ "ai.dock.right": "Ukotvit vpravo",
+ "ai.dock.hint": "Připněte asistenta vedle pohledů: nezakrývá žádnou část výkresu.",
+ "ai.money": "{amount} {currency}"
+}

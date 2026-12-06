@@ -93,6 +93,9 @@ pub struct Settings {
     exec_model: String,
     exec_price_in: String,
     exec_price_out: String,
+    /// The currency of the selected connection's prices as typed, and all connections' codes.
+    currency: String,
+    currencies: Vec<(String, String)>,
     /// Ids of the connections on disk: a new one is not saved until Save.
     saved: Vec<String>,
     models: Vec<ModelInfo>,
@@ -297,6 +300,7 @@ impl Settings {
         self.draft = st_profiles.to_vec();
         self.saved = self.draft.iter().map(|p| p.id.clone()).collect();
         self.held = take_held(&mut self.draft);
+        self.currencies = connect::currencies();
         self.sel = sel.min(self.draft.len().saturating_sub(1));
         self.save_error = None;
         self.local_only = connect::policy_flag(m, "egress.local_only", false);
@@ -333,6 +337,7 @@ impl Settings {
                 self.exec_model = e.model;
                 self.exec_price_in = price_text(e.price_in_per_mtok, mark);
                 self.exec_price_out = price_text(e.price_out_per_mtok, mark);
+                self.currency = connect::currency_for(&self.currencies, &p.id);
                 self.key_stored = connect::store().get(&p.id).ok().flatten().is_some();
                 if let Some((_, k)) = self.held.iter().find(|(id, _)| *id == p.id) {
                     self.key = k.clone();
@@ -404,6 +409,7 @@ impl Settings {
             .or_else(|| parse_amount(&self.price_out, mark).err())
             .or_else(|| parse_amount(&self.exec_price_in, mark).err())
             .or_else(|| parse_amount(&self.exec_price_out, mark).err())
+            .or_else(|| connect::currency_err(&self.currency))
     }
 
     fn close(&mut self, ctx: &egui::Context) {
@@ -431,6 +437,9 @@ impl Settings {
             }
             if let Ok(v) = price_out {
                 p.price_out_per_mtok = v;
+            }
+            if connect::currency_err(&self.currency).is_none() {
+                connect::set_currency_of(&mut self.currencies, &p.id, connect::currency_code(&self.currency));
             }
             p.executor = executor_of(
                 &self.exec_model,
@@ -471,6 +480,12 @@ impl Settings {
             }
         }
         forget_key_field(ctx);
+        self.currencies.retain(|(id, _)| self.draft.iter().any(|p| p.id == *id));
+        if let Err(e) = connect::save_currencies_in(crate::gfx::data_dir(), &self.currencies) {
+            let why = keys::safe_error(&e);
+            self.save_error = Some(cat.tf("ai.settings.save_failed", &[("why", &why)]));
+        }
+        connect::set_currencies(self.currencies.clone());
         self.saved = self.draft.iter().map(|p| p.id.clone()).collect();
         acts.push(Action::ProfilesSaved(self.draft.clone(), self.sel));
     }
@@ -1071,6 +1086,19 @@ fn form(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, ctx: &egui::Context) {
                         number_field(ui, cx, &mut s.price_out, "ai.settings.unit_price", err);
                     },
                 );
+                row_tip(ui, cx, &cat.t("ai.currency.label"), Some(&cat.t("ai.currency.tip")), |ui| {
+                    ui.vertical(|ui| {
+                        ui.add(
+                            TextEdit::singleline(&mut s.currency)
+                                .char_limit(3)
+                                .desired_width(space::XXXL)
+                                .hint_text(connect::DEFAULT_CURRENCY),
+                        );
+                        if let Some(k) = connect::currency_err(&s.currency) {
+                            kit::error_note(ui, th, &cat.t(k));
+                        }
+                    });
+                });
                 row_tip(
                     ui,
                     cx,
