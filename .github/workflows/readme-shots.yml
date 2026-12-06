@@ -1,7 +1,7 @@
 name: readme-shots
 on:
   push:
-    branches: [pick/readme-shots-2]
+    branches: [pick/readme-shots-3]
 permissions:
   contents: read
 env:
@@ -43,15 +43,13 @@ jobs:
             mv -f ./*.png shots/ 2>/dev/null || true
           }
           smp=$(cygpath -m "$PWD/shots/sample.ddc")
-          shot sample-save "size 1600x1000\nlang en\ntheme light\nrun help.sample\nwait 3\nsave $smp"
+          shot sample-save "size 1600x1000\nlang en\ntheme light\nrun help.sample\nwait 3\nsave $smp\nshot sample-save.png"
           ls -la shots/sample.ddc || echo "no sample.ddc"
           for t in $THEMES; do
             s="lang en\ntheme $t"
             o="$s\nopen $smp"
             shot "hero-en-$t" "size 2400x1350\nscale 1.25\n$o\nrun ui.layout.set.3\nwait 3\nfit\nrun ai.panel\nai-demo empty\nquiet\nframes 8\nwait 3\nshot hero-en-$t.png"
             shot "hero-plain-en-$t" "size 2400x1350\nscale 1.25\n$o\nrun ui.layout.set.3\nwait 3\nfit\nquiet\nframes 8\nwait 3\nshot hero-plain-en-$t.png"
-            shot "ai-steps-en-$t" "size 1800x1125\nscale 1.25\n$s\nai-demo steps\nai-wait 90\nframes 6\nshot ai-draft-en-$t.png\nai-apply\nquiet\nframes 8\nwait 2\nquiet\nshot ai-receipt-en-$t.png"
-            shot "ai-build-en-$t" "size 1800x1125\nscale 1.25\n$s\nai-demo build\nai-wait 120\nframes 6\nshot ai-build-en-$t.png"
             shot "sheet-schedule-en-$t" "size 1800x1125\nscale 1.25\n$o\nsched-demo sheet\nframes 8\nwait 2\nquiet\nshot sheet-schedule-en-$t.png"
             shot "wall-props-en-$t" "size 1800x1125\nscale 1.25\n$o\nfit\nquiet\nmode select\nat 6,0\nframes 6\nwait 2\nshot wall-props-en-$t.png\nassert selected >=1"
           done
@@ -69,15 +67,13 @@ jobs:
             mv -f ./*.png shots/ 2>/dev/null || true
           }
           smp=$(cygpath -m "$PWD/shots/sample.ddc")
-          [ -f shots/sample.ddc ] || shot sample-save "size 1600x1000\nlang en\ntheme light\nrun help.sample\nwait 3\nsave $smp"
+          [ -f shots/sample.ddc ] || shot sample-save "size 1600x1000\nlang en\ntheme light\nrun help.sample\nwait 3\nsave $smp\nshot sample-save.png"
           ls -la shots/sample.ddc || echo "no sample.ddc"
           for t in $THEMES; do
             s="lang en\ntheme $t"
             o="$s\nopen $smp"
             shot "hero-en-$t" "size 2400x1350\nscale 1.25\n$o\nrun ui.layout.set.3\nwait 3\nfit\nrun ai.panel\nai-demo empty\nquiet\nframes 8\nwait 3\nshot hero-en-$t.png"
             shot "hero-plain-en-$t" "size 2400x1350\nscale 1.25\n$o\nrun ui.layout.set.3\nwait 3\nfit\nquiet\nframes 8\nwait 3\nshot hero-plain-en-$t.png"
-            shot "ai-steps-en-$t" "size 1800x1125\nscale 1.25\n$s\nai-demo steps\nai-wait 90\nframes 6\nshot ai-draft-en-$t.png\nai-apply\nquiet\nframes 8\nwait 2\nquiet\nshot ai-receipt-en-$t.png"
-            shot "ai-build-en-$t" "size 1800x1125\nscale 1.25\n$s\nai-demo build\nai-wait 120\nframes 6\nshot ai-build-en-$t.png"
             shot "sheet-schedule-en-$t" "size 1800x1125\nscale 1.25\n$o\nsched-demo sheet\nframes 8\nwait 2\nquiet\nshot sheet-schedule-en-$t.png"
             shot "wall-props-en-$t" "size 1800x1125\nscale 1.25\n$o\nfit\nquiet\nmode select\nat 6,0\nframes 6\nwait 2\nshot wall-props-en-$t.png\nassert selected >=1"
           done
