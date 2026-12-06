@@ -93,7 +93,7 @@ fn one_side_gets_its_own_overhang_from_the_bar_and_from_the_assistant_and_undo_t
     // refused: a negative overhang and a list of the wrong length change nothing
     let n = ed.undo_len();
     assert!(ce::run(&mut ed, vec![ce::eaves_step(a, &[Some(-1.0), None, None, None])]).is_err());
-    assert!(api::set(&mut ed.model, "roof", a, "overhangs", "[1, null]", &Default::default()).is_err());
+    assert!(api::set(&mut ed.model, "roof", a, "overhangs", "[1, null]", &ddc_model::TypeScope::Auto).is_err());
     assert_eq!(ed.undo_len(), n);
 
     // the assistant writes the same list on the other roof: the same eaves, shifted by 20 m
