@@ -1,5 +1,13 @@
 # Neuigkeiten
 
+## 1.7.1
+- Nach jedem Übernehmen werden die berührten Elemente geprüft und die Befunde unter dem Beleg angezeigt; Rückgängig, Wiederholen und letzte Schritte funktionieren über den Assistenten.
+- Treppen schneiden ihre Öffnung in der Decke in einem Rückgängig-Schritt und passen Steigung, Auftritt und Breite an das Land des Projekts an.
+- Planblätter erhalten Bemaßung und Beschriftung aus einem Werkzeug, halten Zahlen von Achsblasen fern und zeichnen jede Materialschraffur.
+- Der IFC-Export schreibt Basismengen, Typen, Farben und Property-Sets für Dächer, Decken, Treppen und Haustechnik.
+- Griffe der Haustechnik dehnen Strangenden und nehmen einen eingegebenen Endwinkel an; Möbel nehmen eine Drehung in Grad an.
+- Das Programm prüft die GitHub-Releases auf eine neuere Version und fragt einmal, bevor es sich verbindet.
+
 ## 1.7.0
 - Der erste Start fragt nach Sprache und Einheiten, passt sein Fenster an den Bildschirm an und merkt sich eine ohne KI-Modell gestellte Frage, bis der Assistent verbunden ist.
 - Menüs, Hinweise und Hilfe nennen auf einem Mac die Mac-Tasten; die Startkarte hält ihre Zeilen in jeder Sprache, von rechts nach links, wo die Sprache so gelesen wird.
