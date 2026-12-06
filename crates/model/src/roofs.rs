@@ -530,6 +530,9 @@ impl Model {
             return invalid(format!("roof {id}: overhang of edge {} must be from 0 to {EAVE_MAX} m", i + 1));
         }
         let s = load(&self.db, id)?;
+        if !eaves.is_empty() {
+            return Ok(());
+        }
         self.op("roof_edit", |db| {
             let inv = Inv::default()
                 .delete("roof_vertex", "roof", id)
