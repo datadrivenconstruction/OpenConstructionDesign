@@ -355,7 +355,8 @@ mod tests {
     }
 
     fn ext_step(ed: &mut Editor, label: &'static str, z: f64) {
-        let r = crate::tools::Rec::new(label, move |m| m.add_level("T", z).map(|_| 1));
+        let name = format!("T{z}");
+        let r = crate::tools::Rec::new(label, move |m| m.add_level(&name, z).map(|_| 1));
         ed.apply_ext(r).unwrap();
     }
 
@@ -364,6 +365,7 @@ mod tests {
     #[test]
     fn step_titles_name_category_and_action_for_every_kind() {
         let mut bad = vec![];
+        let raw = ["tool", "hist", "undo"].map(|p| format!("{p}."));
         let labels: Vec<String> = super::ADDED
             .iter()
             .map(|l| l.to_string())
@@ -378,7 +380,7 @@ mod tests {
             let t = super::title_of_key(&k);
             let noun = crate::tr(&k, &[]);
             let first = t.chars().next();
-            if t.is_empty() || t.contains("tool.") || t.contains("hist.") || t.contains("undo.") || t.contains('#') {
+            if t.is_empty() || raw.iter().any(|p| t.contains(p)) || t.contains('#') {
                 bad.push(format!("{l}: raw key or id in {t:?}"));
             }
             if super::ADDED.contains(&l.as_str()) && t == noun {
