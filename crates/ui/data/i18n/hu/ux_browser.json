@@ -1,0 +1,7 @@
+{
+ "ux_browser.dup": "Nézet másolása",
+ "ux_browser.dup_tip": "Részletnézetet hoz létre ennek az alaprajznak a jegyzeteivel, azonos léptékben. Magát a modellt nem másolja. Egy visszavonási lépés.",
+ "ux_browser.dup_done": "„{name}” létrehozva az alaprajznézetből",
+ "ux_browser.props": "Tulajdonságok",
+ "ux_browser.props_tip": "Megnyitja a nézet léptékét, részletességi szintjét és tartományát a Tulajdonságok panelen."
+}

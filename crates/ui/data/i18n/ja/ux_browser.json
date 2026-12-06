@@ -1,0 +1,7 @@
+{
+ "ux_browser.dup": "ビューを複製",
+ "ux_browser.dup_tip": "この平面図の注釈を同じ縮尺で含む詳細ビューを作成します。モデル自体はコピーされません。元に戻す操作は1回で済みます。",
+ "ux_browser.dup_done": "平面ビューから「{name}」を作成しました",
+ "ux_browser.props": "プロパティ",
+ "ux_browser.props_tip": "このビューの縮尺、詳細度、範囲をプロパティパネルで開きます。"
+}

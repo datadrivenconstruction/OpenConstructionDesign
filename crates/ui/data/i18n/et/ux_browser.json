@@ -1,0 +1,7 @@
+{
+ "ux_browser.dup": "Dubleeri vaade",
+ "ux_browser.dup_tip": "Loob detailivaate selle plaani märkustega samas mõõtkavas. Mudelit ennast ei kopeerita. Üks tagasivõtmise samm.",
+ "ux_browser.dup_done": "„{name}” loodud plaanivaatest",
+ "ux_browser.props": "Atribuudid",
+ "ux_browser.props_tip": "Avab selle vaate mõõtkava, detailsuse ja ulatuse atribuutide paneelis."
+}

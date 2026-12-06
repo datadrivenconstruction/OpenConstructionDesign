@@ -1,0 +1,7 @@
+{
+ "ux_browser.dup": "Ansicht duplizieren",
+ "ux_browser.dup_tip": "Erstellt eine Detailansicht mit den Beschriftungen dieses Grundrisses im gleichen Maßstab. Das Modell selbst wird nicht kopiert. Ein Undo-Schritt.",
+ "ux_browser.dup_done": "„{name}“ aus der Grundrissansicht erstellt",
+ "ux_browser.props": "Eigenschaften",
+ "ux_browser.props_tip": "Öffnet Maßstab, Detailgrad und Ansichtsbereich dieser Ansicht im Eigenschaften-Panel."
+}

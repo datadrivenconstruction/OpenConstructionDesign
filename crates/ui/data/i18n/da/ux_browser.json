@@ -1,0 +1,7 @@
+{
+ "ux_browser.dup": "Dupliker visning",
+ "ux_browser.dup_tip": "Opretter en detaljevisning med dette plantegnings annotationer i samme målestok. Selve modellen kopieres ikke. Ét fortryd-trin.",
+ "ux_browser.dup_done": "”{name}” oprettet fra plantegningen",
+ "ux_browser.props": "Egenskaber",
+ "ux_browser.props_tip": "Åbner denne visnings målestok, detaljeringsgrad og område i panelet Egenskaber."
+}
