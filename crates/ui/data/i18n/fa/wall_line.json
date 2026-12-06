@@ -1,0 +1,7 @@
+{
+ "opt.wall_line": "خط جایابی",
+ "opt.wall_line.left": "وجه چپ",
+ "opt.wall_line.centre": "مرکز",
+ "opt.wall_line.right": "وجه راست",
+ "opt.wall_line.tip": "نقاط ترسیم‌شده کدام خط دیوار را دنبال می‌کنند"
+}

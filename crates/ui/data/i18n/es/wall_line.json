@@ -1,0 +1,7 @@
+{
+ "opt.wall_line": "Línea de ubicación",
+ "opt.wall_line.left": "Cara izquierda",
+ "opt.wall_line.centre": "Centro",
+ "opt.wall_line.right": "Cara derecha",
+ "opt.wall_line.tip": "Qué línea del muro siguen los puntos dibujados"
+}

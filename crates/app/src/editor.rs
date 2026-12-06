@@ -57,6 +57,37 @@ pub struct WallType {
     pub layers: Vec<f64>,
 }
 
+/// Location line of a wall being drawn.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum WallLine {
+    #[default]
+    Centre,
+    /// The axis is the left face (looking from a to b): the body lies to the right.
+    Left,
+    Right,
+}
+
+impl WallLine {
+    pub const ALL: [WallLine; 3] = [WallLine::Left, WallLine::Centre, WallLine::Right];
+
+    /// `offset0` of a wall of total thickness `t`; None is the centred wall.
+    pub fn offset0(self, t: f64) -> Option<f64> {
+        match self {
+            WallLine::Centre => None,
+            WallLine::Left => Some(-t),
+            WallLine::Right => Some(0.0),
+        }
+    }
+
+    pub fn key(self) -> &'static str {
+        match self {
+            WallLine::Left => "opt.wall_line.left",
+            WallLine::Centre => "opt.wall_line.centre",
+            WallLine::Right => "opt.wall_line.right",
+        }
+    }
+}
+
 impl WallType {
     pub fn thickness(&self) -> f64 {
         self.layers.iter().sum()
@@ -256,6 +287,8 @@ pub struct Editor {
     pub level: i64,
     pub types: Vec<WallType>,
     pub current_type: usize,
+    /// Which line of the wall the drawn points are: centre or one of the two faces.
+    pub wall_line: WallLine,
     pub height: f64,
     pub tool: WallTool,
     pub walls: Vec<Wall>,
@@ -501,6 +534,7 @@ impl Editor {
             level,
             types: vec![],
             current_type: 1,
+            wall_line: WallLine::Centre,
             height: 3.0,
             tool: WallTool::new(),
             walls: vec![],
@@ -1507,6 +1541,7 @@ impl Editor {
                 Err(e) => refused = Some(e.to_string()),
             }
         }
+        let off0 = self.current_type().and_then(|t| self.wall_line.offset0(t.thickness()));
         let g = Gesture {
             bulges: vec![],
             specs: segs
@@ -1518,7 +1553,7 @@ impl Editor {
                     base_offset: 0.0,
                     height,
                     wall_type,
-                    offset0: None,
+                    offset0: off0,
                 })
                 .collect(),
         };

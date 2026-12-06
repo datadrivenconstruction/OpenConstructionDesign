@@ -1,0 +1,7 @@
+{
+ "opt.wall_line": "Garis lokasi",
+ "opt.wall_line.left": "Sisi kiri",
+ "opt.wall_line.centre": "Tengah",
+ "opt.wall_line.right": "Sisi kanan",
+ "opt.wall_line.tip": "Garis dinding mana yang diikuti titik gambar"
+}

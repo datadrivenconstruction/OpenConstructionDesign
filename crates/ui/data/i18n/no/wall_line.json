@@ -1,0 +1,7 @@
+{
+ "opt.wall_line": "Plasseringslinje",
+ "opt.wall_line.left": "Venstre side",
+ "opt.wall_line.centre": "Midten",
+ "opt.wall_line.right": "Høyre side",
+ "opt.wall_line.tip": "Hvilken linje i veggen de tegnede punktene følger"
+}

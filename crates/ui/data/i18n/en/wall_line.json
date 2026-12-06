@@ -1,0 +1,7 @@
+{
+ "opt.wall_line": "Location line",
+ "opt.wall_line.left": "Left face",
+ "opt.wall_line.centre": "Centre",
+ "opt.wall_line.right": "Right face",
+ "opt.wall_line.tip": "Which line of the wall the drawn points follow"
+}

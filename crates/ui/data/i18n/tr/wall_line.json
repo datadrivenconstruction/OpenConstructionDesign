@@ -1,0 +1,7 @@
+{
+ "opt.wall_line": "Konum çizgisi",
+ "opt.wall_line.left": "Sol yüz",
+ "opt.wall_line.centre": "Orta",
+ "opt.wall_line.right": "Sağ yüz",
+ "opt.wall_line.tip": "Çizilen noktaların duvarın hangi çizgisini izlediği"
+}

@@ -1,0 +1,7 @@
+{
+ "opt.wall_line": "קו מיקום",
+ "opt.wall_line.left": "פן שמאל",
+ "opt.wall_line.centre": "מרכז",
+ "opt.wall_line.right": "פן ימין",
+ "opt.wall_line.tip": "איזה קו של הקיר הנקודות המצוירות עוקבות אחריו"
+}

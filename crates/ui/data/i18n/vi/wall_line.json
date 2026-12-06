@@ -1,0 +1,7 @@
+{
+ "opt.wall_line": "Đường định vị",
+ "opt.wall_line.left": "Mặt trái",
+ "opt.wall_line.centre": "Giữa",
+ "opt.wall_line.right": "Mặt phải",
+ "opt.wall_line.tip": "Các điểm vẽ bám theo đường nào của tường"
+}

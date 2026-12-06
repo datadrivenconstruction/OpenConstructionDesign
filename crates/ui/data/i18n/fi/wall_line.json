@@ -1,0 +1,7 @@
+{
+ "opt.wall_line": "Sijaintiviiva",
+ "opt.wall_line.left": "Vasen pinta",
+ "opt.wall_line.centre": "Keskellä",
+ "opt.wall_line.right": "Oikea pinta",
+ "opt.wall_line.tip": "Mitä seinän linjaa piirretyt pisteet seuraavat"
+}

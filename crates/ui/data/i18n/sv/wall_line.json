@@ -1,0 +1,7 @@
+{
+ "opt.wall_line": "Placeringslinje",
+ "opt.wall_line.left": "Vänster sida",
+ "opt.wall_line.centre": "Mitt",
+ "opt.wall_line.right": "Höger sida",
+ "opt.wall_line.tip": "Vilken linje i väggen de ritade punkterna följer"
+}

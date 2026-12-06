@@ -1,0 +1,7 @@
+{
+ "opt.wall_line": "위치 선",
+ "opt.wall_line.left": "왼쪽 면",
+ "opt.wall_line.centre": "중심",
+ "opt.wall_line.right": "오른쪽 면",
+ "opt.wall_line.tip": "그린 점이 벽의 어느 선을 따르는지"
+}

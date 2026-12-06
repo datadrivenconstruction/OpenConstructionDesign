@@ -1,0 +1,7 @@
+{
+ "opt.wall_line": "Linia położenia",
+ "opt.wall_line.left": "Lewa strona",
+ "opt.wall_line.centre": "Środek",
+ "opt.wall_line.right": "Prawa strona",
+ "opt.wall_line.tip": "Którą linię ściany śledzą rysowane punkty"
+}

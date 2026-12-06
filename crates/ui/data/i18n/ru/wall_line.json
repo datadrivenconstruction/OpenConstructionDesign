@@ -1,0 +1,7 @@
+{
+ "opt.wall_line": "Линия привязки",
+ "opt.wall_line.left": "Левая грань",
+ "opt.wall_line.centre": "Центр",
+ "opt.wall_line.right": "Правая грань",
+ "opt.wall_line.tip": "По какой линии стены идут нарисованные точки"
+}

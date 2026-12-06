@@ -1,0 +1,7 @@
+{
+ "opt.wall_line": "定位线",
+ "opt.wall_line.left": "左侧面",
+ "opt.wall_line.centre": "中心",
+ "opt.wall_line.right": "右侧面",
+ "opt.wall_line.tip": "所绘点沿墙体的哪条线"
+}

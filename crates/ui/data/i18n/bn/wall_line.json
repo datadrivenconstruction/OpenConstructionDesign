@@ -1,0 +1,7 @@
+{
+ "opt.wall_line": "অবস্থান রেখা",
+ "opt.wall_line.left": "বাম পাশ",
+ "opt.wall_line.centre": "কেন্দ্র",
+ "opt.wall_line.right": "ডান পাশ",
+ "opt.wall_line.tip": "আঁকা বিন্দুগুলি দেয়ালের কোন রেখা অনুসরণ করে"
+}

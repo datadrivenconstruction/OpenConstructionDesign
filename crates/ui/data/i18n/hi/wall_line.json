@@ -1,0 +1,7 @@
+{
+ "opt.wall_line": "स्थान रेखा",
+ "opt.wall_line.left": "बायाँ फलक",
+ "opt.wall_line.centre": "केंद्र",
+ "opt.wall_line.right": "दायाँ फलक",
+ "opt.wall_line.tip": "खींचे गए बिंदु दीवार की किस रेखा का अनुसरण करते हैं"
+}

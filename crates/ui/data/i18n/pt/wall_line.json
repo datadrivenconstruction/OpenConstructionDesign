@@ -1,0 +1,7 @@
+{
+ "opt.wall_line": "Linha de localização",
+ "opt.wall_line.left": "Face esquerda",
+ "opt.wall_line.centre": "Centro",
+ "opt.wall_line.right": "Face direita",
+ "opt.wall_line.tip": "Que linha da parede os pontos desenhados seguem"
+}

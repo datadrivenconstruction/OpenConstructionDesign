@@ -1,0 +1,7 @@
+{
+ "opt.wall_line": "Linie umístění",
+ "opt.wall_line.left": "Levá strana",
+ "opt.wall_line.centre": "Střed",
+ "opt.wall_line.right": "Pravá strana",
+ "opt.wall_line.tip": "Kterou linii zdi sledují kreslené body"
+}

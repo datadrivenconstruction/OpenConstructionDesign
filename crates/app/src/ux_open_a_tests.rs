@@ -41,3 +41,29 @@ fn the_pipe_panel_values_reach_the_run() {
     let net = e.model.mep_network(None).unwrap();
     assert!(net.pieces.len() >= 3, "two straights and an elbow at the corner: {}", net.pieces.len());
 }
+
+/// C5: the location line of the wall tool puts the axis on the centre or on a face.
+#[test]
+fn the_wall_location_line_puts_the_axis_on_a_face_or_the_centre() {
+    use crate::editor::WallLine;
+    use crate::wall_tool::Mode;
+    let mut span = vec![];
+    for line in WallLine::ALL {
+        let mut e = Editor::new_in_memory().unwrap();
+        e.wall_line = line;
+        e.set_mode(Mode::Polyline);
+        click(&mut e, 0.0, 0.0);
+        click(&mut e, 5.0, 0.0);
+        e.handle(Event::Key(Key::Escape));
+        assert_eq!(e.walls.len(), 1, "{line:?}: one wall");
+        let ys: Vec<f64> = e.plan[0].iter().flatten().flatten().map(|p| p.y).collect();
+        let (lo, hi) = ys.iter().fold((f64::MAX, f64::MIN), |a, y| (a.0.min(*y), a.1.max(*y)));
+        assert!(hi - lo > 0.05, "{line:?}: the wall has a thickness");
+        span.push((lo, hi));
+    }
+    let eps = 1e-6;
+    // Left face on the axis: the body lies to the right (y < 0 for a wall drawn along +x)
+    assert!(span[0].1.abs() < eps && span[0].0 < -0.05, "left face: {:?}", span[0]);
+    assert!((span[1].0 + span[1].1).abs() < eps, "centre: {:?}", span[1]);
+    assert!(span[2].0.abs() < eps && span[2].1 > 0.05, "right face: {:?}", span[2]);
+}

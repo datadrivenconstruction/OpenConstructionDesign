@@ -1,0 +1,7 @@
+{
+ "opt.wall_line": "基準線",
+ "opt.wall_line.left": "左面",
+ "opt.wall_line.centre": "中心",
+ "opt.wall_line.right": "右面",
+ "opt.wall_line.tip": "描いた点が壁のどの線に沿うか"
+}

@@ -1,0 +1,7 @@
+{
+ "opt.wall_line": "Bezugslinie",
+ "opt.wall_line.left": "Linke Seite",
+ "opt.wall_line.centre": "Mitte",
+ "opt.wall_line.right": "Rechte Seite",
+ "opt.wall_line.tip": "Welcher Linie der Wand die gezeichneten Punkte folgen"
+}

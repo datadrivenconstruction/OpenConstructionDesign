@@ -1,0 +1,7 @@
+{
+ "opt.wall_line": "خط الموضع",
+ "opt.wall_line.left": "الوجه الأيسر",
+ "opt.wall_line.centre": "المنتصف",
+ "opt.wall_line.right": "الوجه الأيمن",
+ "opt.wall_line.tip": "أي خط من الجدار تتبعه النقاط المرسومة"
+}

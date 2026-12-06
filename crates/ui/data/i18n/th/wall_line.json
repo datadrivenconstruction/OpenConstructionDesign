@@ -1,0 +1,7 @@
+{
+ "opt.wall_line": "เส้นตำแหน่ง",
+ "opt.wall_line.left": "ด้านซ้าย",
+ "opt.wall_line.centre": "กึ่งกลาง",
+ "opt.wall_line.right": "ด้านขวา",
+ "opt.wall_line.tip": "จุดที่วาดอยู่บนเส้นใดของผนัง"
+}

@@ -1,0 +1,7 @@
+{
+ "opt.wall_line": "Locatielijn",
+ "opt.wall_line.left": "Linkerzijde",
+ "opt.wall_line.centre": "Midden",
+ "opt.wall_line.right": "Rechterzijde",
+ "opt.wall_line.tip": "Welke lijn van de wand de getekende punten volgen"
+}

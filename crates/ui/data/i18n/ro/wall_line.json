@@ -1,0 +1,7 @@
+{
+ "opt.wall_line": "Linia de poziționare",
+ "opt.wall_line.left": "Fața stângă",
+ "opt.wall_line.centre": "Centru",
+ "opt.wall_line.right": "Fața dreaptă",
+ "opt.wall_line.tip": "Ce linie a peretelui urmează punctele desenate"
+}

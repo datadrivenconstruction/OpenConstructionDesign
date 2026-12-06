@@ -104,6 +104,7 @@ pub(super) enum Item {
     Num(Field),
     Level,
     WallType,
+    WallLine,
     /// Door/window type of the loaded families for the next placed opening.
     OpeningType,
     Units,
@@ -201,7 +202,7 @@ pub(super) fn opt_groups(
     if matches!(kind, ToolKind::Wall | ToolKind::Curtain) {
         push(
             GroupId::Wall,
-            vec![Item::WallType, Item::Num(Field::WallH)],
+            vec![Item::WallType, Item::WallLine, Item::Num(Field::WallH)],
         );
     }
     push(GroupId::Units, vec![Item::Units]);
@@ -399,6 +400,7 @@ pub(super) fn show(
                 }
                 Item::Level => level(ui, th, ru, ed),
                 Item::WallType => wall_type(ui, th, ru, ed),
+                Item::WallLine => wall_line(ui, th, ru, ed),
                 Item::OpeningType => opening_type(ui, th, ru, ed),
                 Item::Units => units(ui, th, ru, ed),
             }
@@ -448,6 +450,21 @@ fn wall_type(ui: &mut egui::Ui, th: &Theme, ru: bool, ed: &mut Editor) {
         }
         None => {}
     }
+}
+
+fn wall_line(ui: &mut egui::Ui, th: &Theme, ru: bool, ed: &mut Editor) {
+    let names: Vec<String> = crate::editor::WallLine::ALL.iter().map(|l| tr(ru, l.key())).collect();
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    let mut sel = crate::editor::WallLine::ALL.iter().position(|l| *l == ed.wall_line).unwrap_or(1);
+    ui.scope(|ui| {
+        ui.spacing_mut().item_spacing.x = space::XS;
+        caption(ui, th, &tr(ru, "opt.wall_line"));
+        let r = widgets::field::dropdown(ui, th, "c5.wall_line", &mut sel, &names, None);
+        r.clone().on_hover_text(tr(ru, "opt.wall_line.tip"));
+        if r.changed() {
+            ed.wall_line = crate::editor::WallLine::ALL[sel];
+        }
+    });
 }
 
 /// The ribbon's door/window type: picking one sets the sizes of the next placed opening.
@@ -524,7 +541,7 @@ mod tests {
             );
             assert_eq!(
                 g[2].items,
-                [Item::WallType, Item::Num(Field::WallH)].to_vec()
+                [Item::WallType, Item::WallLine, Item::Num(Field::WallH)].to_vec()
             );
         }
     }

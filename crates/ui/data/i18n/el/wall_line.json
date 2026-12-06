@@ -1,0 +1,7 @@
+{
+ "opt.wall_line": "Γραμμή θέσης",
+ "opt.wall_line.left": "Αριστερή όψη",
+ "opt.wall_line.centre": "Κέντρο",
+ "opt.wall_line.right": "Δεξιά όψη",
+ "opt.wall_line.tip": "Ποια γραμμή του τοίχου ακολουθούν τα σημεία"
+}
