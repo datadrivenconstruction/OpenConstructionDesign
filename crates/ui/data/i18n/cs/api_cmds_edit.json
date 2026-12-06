@@ -24,5 +24,6 @@
  "api.cmd.mass_to_family": "Vytvořit rodinu komponent z časové osy hmoty",
  "api.cmd.set_georef": "Nastavit georeferenci: základní bod, natočení, měřítko, souřadnicový systém",
  "api.cmd.set_view_visibility": "Zobrazit nebo skrýt kategorii v pohledu",
- "api.cmd.set_view_crop": "Nastavit nebo zrušit oblast oříznutí pohledu"
+ "api.cmd.set_view_crop": "Nastavit nebo zrušit oblast oříznutí pohledu",
+ "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)"
 }

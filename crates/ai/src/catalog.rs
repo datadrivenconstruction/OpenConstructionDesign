@@ -1051,7 +1051,22 @@ fn set_view_crop() -> Schema {
         ("why", why()),
         ("view", desc("A view: 3d, a level name or level:ID for its plan, a section or elevation name or view:ID; not 3d", str_max(120))),
         ("crop", opt(desc("[x0, y0, x1, y1] in metres, view coordinates (on a plan the model x and y); at least 0.1 m a side", arr_max(num(), 4)))),
-        ("clear", opt(desc("true removes the crop region; give crop or clear", bool_()))),
+        ("clear", opt(desc("true removes the crop region; give crop or clear", bool_()))),    ])
+}
+
+fn set_view_phase() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("view", desc("The view: level:ID or a level name (its plan), section:ID or a section or elevation name, or 3d", str_max(80))),
+        ("phase", opt(desc("Phase the view shows, by name as the phase window lists it; default unchanged", str_max(80)))),
+        (
+            "filter",
+            opt(desc(
+                "Phase filter: off, complete (existing and new), existing (survey), demolition, project (existing halftone and new), new (new only), all; default unchanged",
+                enum_(&["off", "complete", "existing", "demolition", "project", "new", "all"]),
+            )),
+        ),
     ])
 }
 
@@ -2546,6 +2561,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("set_georef", "Plan: set the georeference of the project: base point (eastings, northings, height) in a coordinate system, true north rotation and scale. Only the values given change. It is written to IFC as IfcMapConversion and IfcProjectedCRS; without a crs nothing is written.", set_georef).plan_item().with_effect(Effect::Overwrites),
     propose("set_view_visibility", "Plan: show or hide a category in one view, as the visibility window does; the view keeps it and its sheets and prints follow. One undo step.", set_view_visibility).plan_item().with_effect(Effect::Overwrites),
     propose("set_view_crop", "Plan: set or clear the crop region of a plan or section view, as view properties and the crop frame on the plan do; the view, its sheets and prints show only what is inside. One undo step.", set_view_crop).plan_item().with_effect(Effect::Overwrites),
+    propose("set_view_phase", "Plan: set the phase a view shows and its phase filter (what is new, existing or demolished in it): a level plan, a section or elevation, or 3d. Give a phase, a filter or both. A phase or view that does not exist: not_found; nothing to change: no_effect.", set_view_phase).plan_item().with_effect(Effect::Overwrites),
     propose(ELEM_SET, ELEM_SET_HELP, elem_set).plan_item().with_effect(Effect::Overwrites).at_version(3),
     propose(ELEM_SET_TYPE, ELEM_SET_TYPE_HELP, elem_set_type).plan_item().with_effect(Effect::Overwrites),
     propose("create_terrain", "Plan: a terrain (toposolid) through survey points, or a plane over an outline at a height with a slope; the answer names it as toposolid:ID. generate_project with site.terrain \"model\" then sets the building on it.", create_terrain).plan_item().at_version(3),
@@ -2920,6 +2936,7 @@ mod tests {
             "set_georef",
             "set_view_visibility",
             "set_view_crop",
+            "set_view_phase",
             // a parameter or type change replaces the value that was there
             "elem_set",
             "elem_set_type",
@@ -3112,6 +3129,7 @@ mod tests {
             "set_georef",
             "set_view_visibility",
             "set_view_crop",
+            "set_view_phase",
             "place_rooms",
             "author_scene",
             "create_room",
@@ -3246,6 +3264,8 @@ mod tests {
         ok("set_view_crop", json!({ "title": "Core", "view": "level:1", "crop": [0.0, 0.0, 6.0, 6.0] }));
         ok("set_view_crop", json!({ "title": "Whole", "view": "L1", "clear": true }));
         bad("set_view_crop", json!({ "title": "Core", "view": "L1", "crop": "small" }));
+        ok("set_view_phase", json!({ "title": "Survey", "view": "3d", "filter": "existing" }));
+        bad("set_view_phase", json!({ "title": "Survey", "view": "3d", "filter": "half" }));
         ok("set_material", json!({ "title": "Steel", "name": "steel S355", "look": "steel", "color": "#8a9097", "texture": "metal", "tile": 1.0 }));
         ok("set_material", json!({ "title": "Rough", "name": "steel S355", "roughness": 0.8, "metallic": 0.0, "ior": 1.5 }));
         bad("set_material", json!({ "title": "Steel", "name": "steel S355", "texture": "marble" }));
@@ -3598,8 +3618,8 @@ mod tests {
         let reads = catalog().iter().filter(|s| s.access == Access::Read).count();
         let names: HashSet<_> = catalog().iter().map(|s| s.name).collect();
         assert_eq!(names.len(), catalog().len(), "duplicate tool name");
-        assert_eq!((reads, catalog().len() - reads), (66, 82));
-        assert_eq!(catalog().len(), 148);
+        assert_eq!((reads, catalog().len() - reads), (66, 83));
+        assert_eq!(catalog().len(), 149);
     }
 
     #[test]

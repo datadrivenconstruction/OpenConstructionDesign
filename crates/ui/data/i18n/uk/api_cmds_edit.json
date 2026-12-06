@@ -24,5 +24,6 @@
  "api.cmd.mass_to_family": "Створити сімейство компонентів із хронології маси",
  "api.cmd.set_georef": "Задати геореференцію: базова точка, поворот, масштаб, система координат",
  "api.cmd.set_view_visibility": "Показати або сховати категорію у виді",
- "api.cmd.set_view_crop": "Задати або прибрати область обрізання виду"
+ "api.cmd.set_view_crop": "Задати або прибрати область обрізання виду",
+ "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)"
 }

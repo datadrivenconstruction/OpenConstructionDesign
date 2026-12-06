@@ -24,5 +24,6 @@
  "api.cmd.mass_to_family": "Créer une famille de composants à partir d’une chronologie de volume",
  "api.cmd.set_georef": "Définir le géoréférencement : point de base, rotation, échelle, système de coordonnées",
  "api.cmd.set_view_visibility": "Afficher ou masquer une catégorie dans une vue",
- "api.cmd.set_view_crop": "Définir ou supprimer la zone cadrée d'une vue"
+ "api.cmd.set_view_crop": "Définir ou supprimer la zone cadrée d'une vue",
+ "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)"
 }

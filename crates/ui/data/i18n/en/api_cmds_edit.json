@@ -19,6 +19,7 @@
  "api.cmd.set_georef": "Set the georeference: base point, rotation, scale, coordinate system",
  "api.cmd.set_view_visibility": "Show or hide a category in a view",
  "api.cmd.set_view_crop": "Set or clear the crop region of a view",
+ "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)",
   "api.cmd.place_rooms": "Place a room in every closed region of a level",
   "api.cmd.author_scene": "Build a described scene of levels, rooms, openings, floors, roofs and structure in one step",
   "api.cmd.create_room": "Create a room with its walls, floor, doors and windows in one step",

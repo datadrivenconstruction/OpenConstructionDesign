@@ -24,5 +24,6 @@
  "api.cmd.mass_to_family": "Gumawa ng component family mula sa timeline ng mass",
  "api.cmd.set_georef": "Itakda ang georeference: base point, pag-ikot, sukat, coordinate system",
  "api.cmd.set_view_visibility": "Ipakita o itago ang isang kategorya sa isang view",
- "api.cmd.set_view_crop": "Itakda o alisin ang crop region ng isang view"
+ "api.cmd.set_view_crop": "Itakda o alisin ang crop region ng isang view",
+ "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)"
 }

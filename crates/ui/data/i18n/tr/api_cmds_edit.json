@@ -24,5 +24,6 @@
  "api.cmd.mass_to_family": "Bir kütle zaman çizelgesinden bileşen ailesi oluştur",
  "api.cmd.set_georef": "Coğrafi referansı ayarla: taban noktası, dönüş, ölçek, koordinat sistemi",
  "api.cmd.set_view_visibility": "Bir görünümde kategoriyi göster veya gizle",
- "api.cmd.set_view_crop": "Bir görünümün kırpma bölgesini ayarla veya kaldır"
+ "api.cmd.set_view_crop": "Bir görünümün kırpma bölgesini ayarla veya kaldır",
+ "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)"
 }

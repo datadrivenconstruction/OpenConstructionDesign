@@ -24,5 +24,6 @@
  "api.cmd.mass_to_family": "Массын цаг хугацааны шугамаас бүрэлдэхүүн хэсгийн гэр бүл үүсгэх",
  "api.cmd.set_georef": "Геореференс тохируулах: суурь цэг, эргэлт, масштаб, координатын систем",
  "api.cmd.set_view_visibility": "Харагдацад ангиллыг харуулах эсвэл нуух",
- "api.cmd.set_view_crop": "Харагдацын тайрах мужийг тохируулах эсвэл арилгах"
+ "api.cmd.set_view_crop": "Харагдацын тайрах мужийг тохируулах эсвэл арилгах",
+ "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)"
 }

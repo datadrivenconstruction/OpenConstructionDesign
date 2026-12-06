@@ -24,5 +24,6 @@
  "api.cmd.mass_to_family": "Buat famili komponen dari lini masa massa",
  "api.cmd.set_georef": "Atur georeferensi: titik dasar, rotasi, skala, sistem koordinat",
  "api.cmd.set_view_visibility": "Tampilkan atau sembunyikan kategori dalam tampilan",
- "api.cmd.set_view_crop": "Atur atau hapus wilayah potong tampilan"
+ "api.cmd.set_view_crop": "Atur atau hapus wilayah potong tampilan",
+ "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)"
 }

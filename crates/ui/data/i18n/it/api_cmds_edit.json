@@ -24,5 +24,6 @@
  "api.cmd.mass_to_family": "Crea una famiglia di componenti da una cronologia di volume",
  "api.cmd.set_georef": "Imposta il georiferimento: punto base, rotazione, scala, sistema di coordinate",
  "api.cmd.set_view_visibility": "Mostra o nascondi una categoria in una vista",
- "api.cmd.set_view_crop": "Imposta o rimuovi la regione di ritaglio di una vista"
+ "api.cmd.set_view_crop": "Imposta o rimuovi la regione di ritaglio di una vista",
+ "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)"
 }

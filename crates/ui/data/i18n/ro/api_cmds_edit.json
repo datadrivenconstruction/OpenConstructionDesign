@@ -24,5 +24,6 @@
  "api.cmd.mass_to_family": "Creează o familie de componente dintr-o cronologie de volum",
  "api.cmd.set_georef": "Setează georeferențierea: punct de bază, rotație, scară, sistem de coordonate",
  "api.cmd.set_view_visibility": "Afișează sau ascunde o categorie într-o vedere",
- "api.cmd.set_view_crop": "Setează sau elimină regiunea de decupare a unei vederi"
+ "api.cmd.set_view_crop": "Setează sau elimină regiunea de decupare a unei vederi",
+ "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)"
 }

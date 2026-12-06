@@ -19,5 +19,6 @@
  "api.cmd.script_recipes": "Read the script building blocks and recipes of freeform structures",
  "api.cmd.set_georef": "Set the georeference: base point, rotation, scale, coordinate system",
  "api.cmd.set_view_visibility": "Show or hide a category in a view",
- "api.cmd.set_view_crop": "Set or clear the crop region of a view"
+ "api.cmd.set_view_crop": "Set or clear the crop region of a view",
+ "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)"
 }

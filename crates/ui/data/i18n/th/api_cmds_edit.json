@@ -24,5 +24,6 @@
  "api.cmd.mass_to_family": "สร้างแฟมิลีส่วนประกอบจากไทม์ไลน์มวล",
  "api.cmd.set_georef": "ตั้งค่าการอ้างอิงเชิงภูมิศาสตร์: จุดฐาน การหมุน มาตราส่วน ระบบพิกัด",
  "api.cmd.set_view_visibility": "แสดงหรือซ่อนหมวดหมู่ในมุมมอง",
- "api.cmd.set_view_crop": "ตั้งหรือล้างพื้นที่ครอบตัดของมุมมอง"
+ "api.cmd.set_view_crop": "ตั้งหรือล้างพื้นที่ครอบตัดของมุมมอง",
+ "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)"
 }

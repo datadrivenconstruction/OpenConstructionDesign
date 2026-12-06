@@ -24,5 +24,6 @@
  "api.cmd.mass_to_family": "ম্যাস টাইমলাইন থেকে একটি কম্পোনেন্ট ফ্যামিলি বানান",
  "api.cmd.set_georef": "জিওরেফারেন্স নির্ধারণ: ভিত্তিবিন্দু, ঘূর্ণন, স্কেল, স্থানাঙ্ক ব্যবস্থা",
  "api.cmd.set_view_visibility": "একটি ভিউতে একটি বিভাগ দেখান বা লুকান",
- "api.cmd.set_view_crop": "একটি ভিউয়ের ক্রপ অঞ্চল সেট বা মুছুন"
+ "api.cmd.set_view_crop": "একটি ভিউয়ের ক্রপ অঞ্চল সেট বা মুছুন",
+ "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)"
 }

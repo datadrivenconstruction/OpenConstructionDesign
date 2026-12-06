@@ -24,5 +24,6 @@
  "api.cmd.mass_to_family": "Δημιουργία οικογένειας στοιχείων από χρονολόγιο όγκου",
  "api.cmd.set_georef": "Ορισμός γεωαναφοράς: βασικό σημείο, περιστροφή, κλίμακα, σύστημα συντεταγμένων",
  "api.cmd.set_view_visibility": "Εμφάνιση ή απόκρυψη κατηγορίας σε προβολή",
- "api.cmd.set_view_crop": "Ορισμός ή κατάργηση της περιοχής περικοπής μιας προβολής"
+ "api.cmd.set_view_crop": "Ορισμός ή κατάργηση της περιοχής περικοπής μιας προβολής",
+ "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)"
 }

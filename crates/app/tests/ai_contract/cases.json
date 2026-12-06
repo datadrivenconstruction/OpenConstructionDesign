@@ -1347,6 +1347,21 @@
   "writes": true
  },
  {
+  "id": "set_view_phase",
+  "base": "house",
+  "calls": [
+   {
+    "tool": "set_view_phase",
+    "args": {
+     "title": "Survey view",
+     "view": "3d",
+     "filter": "existing"
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
   "id": "set_material",
   "base": "house",
   "calls": [

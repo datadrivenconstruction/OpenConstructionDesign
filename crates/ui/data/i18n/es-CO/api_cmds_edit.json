@@ -23,5 +23,6 @@
  "api.cmd.mass_to_family": "Crear una familia de componentes a partir de la línea de tiempo de una masa",
  "api.cmd.set_georef": "Definir la georreferencia: punto base, giro, escala, sistema de coordenadas",
  "api.cmd.set_view_visibility": "Mostrar u ocultar una categoría en una vista",
- "api.cmd.set_view_crop": "Definir o quitar la región de recorte de una vista"
+ "api.cmd.set_view_crop": "Definir o quitar la región de recorte de una vista",
+ "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)"
 }

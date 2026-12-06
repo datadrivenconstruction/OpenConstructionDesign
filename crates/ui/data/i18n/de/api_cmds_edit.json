@@ -17,6 +17,7 @@
  "api.cmd.set_georef": "Georeferenz setzen: Basispunkt, Drehung, Maßstab, Koordinatenreferenzsystem",
  "api.cmd.set_view_visibility": "Kategorie in einer Ansicht ein- oder ausblenden",
  "api.cmd.set_view_crop": "Zuschneidebereich einer Ansicht setzen oder entfernen",
+ "api.cmd.set_view_phase": "Phase und Phasenfilter einer Ansicht setzen (Grundriss, Schnitt, 3D)",
  "api.cmd.delete_level": "Ein Geschoss löschen",
  "api.cmd.place_rooms": "In jedem geschlossenen Bereich eines Geschosses einen Raum setzen",
  "api.cmd.join_elements": "Geometrien verbinden, trennen oder Verbindungen umschalten",

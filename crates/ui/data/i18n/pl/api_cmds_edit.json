@@ -24,5 +24,6 @@
  "api.cmd.mass_to_family": "Utwórz rodzinę komponentów z osi czasu bryły",
  "api.cmd.set_georef": "Ustaw georeferencję: punkt bazowy, obrót, skala, układ współrzędnych",
  "api.cmd.set_view_visibility": "Pokaż lub ukryj kategorię w widoku",
- "api.cmd.set_view_crop": "Ustaw lub usuń obszar kadrowania widoku"
+ "api.cmd.set_view_crop": "Ustaw lub usuń obszar kadrowania widoku",
+ "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)"
 }

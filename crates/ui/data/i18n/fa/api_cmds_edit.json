@@ -24,5 +24,6 @@
  "api.cmd.mass_to_family": "ساخت خانواده مؤلفه از خط زمانی یک توده",
  "api.cmd.set_georef": "تنظیم مرجع‌گذاری جغرافیایی: نقطه مبنا، چرخش، مقیاس، سامانه مختصات",
  "api.cmd.set_view_visibility": "نمایش یا پنهان کردن یک دسته در یک نما",
- "api.cmd.set_view_crop": "تنظیم یا حذف ناحیه برش یک نما"
+ "api.cmd.set_view_crop": "تنظیم یا حذف ناحیه برش یک نما",
+ "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)"
 }

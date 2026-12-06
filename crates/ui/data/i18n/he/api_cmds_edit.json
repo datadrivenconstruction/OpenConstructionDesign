@@ -24,5 +24,6 @@
  "api.cmd.mass_to_family": "יצירת משפחת רכיבים מציר זמן של מסה",
  "api.cmd.set_georef": "הגדרת הצמדה גיאוגרפית: נקודת בסיס, סיבוב, קנה מידה, מערכת קואורדינטות",
  "api.cmd.set_view_visibility": "הצגה או הסתרה של קטגוריה בתצוגה",
- "api.cmd.set_view_crop": "הגדרה או ניקוי של אזור החיתוך של תצוגה"
+ "api.cmd.set_view_crop": "הגדרה או ניקוי של אזור החיתוך של תצוגה",
+ "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)"
 }

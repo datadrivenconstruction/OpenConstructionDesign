@@ -210,6 +210,56 @@ pub fn set_georef(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     add_op(c, a, cx, PlanOp::Tool(ToolAct::Georef(edit)))
 }
 
+/// `set_view_phase`: the phase and phase filter of one view, through `Model::set_view_phase`,
+/// the call the phase window makes. A view or phase that is not there is refused by name.
+pub fn set_view_phase(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    use ddc_model::{PhaseFilter, ViewKey};
+    let m = &c.ed.model;
+    let text = a["view"].as_str().map(str::trim).filter(|s| !s.is_empty());
+    let text = text.ok_or_else(|| bad("view", "needs level:ID, a level name, section:ID, a section name or 3d"))?;
+    let not_found = |what: &str, t: &str, hint: &str| {
+        let why = format!("no {what} {}; {hint}", super::fmt::text(t));
+        CmdError::wire(ErrorCode::NotFound, why)
+    };
+    let sections = m.view_defs().map_err(|e| e.to_string())?;
+    let id_of = |p: &str| text.strip_prefix(p).map(|n| n.trim().parse::<i64>().ok());
+    let view = if text.eq_ignore_ascii_case("3d") {
+        ViewKey::ThreeD
+    } else if let Some(n) = id_of("level:") {
+        let all = levels(m).map_err(|e| e.to_string())?;
+        let id = n.filter(|id| all.iter().any(|l| l.0 == *id));
+        ViewKey::Plan(id.ok_or_else(|| not_found("level", text, "list_levels shows them"))?)
+    } else if let Some(n) = id_of("section:") {
+        let id = n.filter(|id| sections.iter().any(|s| s.0 == *id));
+        ViewKey::Section(id.ok_or_else(|| not_found("section", text, "sections are named in the project"))?)
+    } else if let Some(l) = levels(m).map_err(|e| e.to_string())?.iter().find(|l| l.1 == text) {
+        ViewKey::Plan(l.0)
+    } else if let Some(s) = sections.iter().find(|s| s.1.name.eq_ignore_ascii_case(text)) {
+        ViewKey::Section(s.0)
+    } else {
+        return Err(not_found("view", text, "give level:ID, section:ID, a level or section name, or 3d").into());
+    };
+    let phase = match name_arg(a, "phase")? {
+        None => None,
+        Some(n) => {
+            let all = m.phases().map_err(|e| e.to_string())?;
+            let id = ddc_model::find_phase(&all, &n);
+            Some(id.ok_or_else(|| not_found("phase", &n, "the phase window lists the names"))?)
+        }
+    };
+    let filter = match &a["filter"] {
+        J::Null => None,
+        v => {
+            let k = v.as_str().unwrap_or_default();
+            Some(PhaseFilter::from_key(k).ok_or_else(|| bad("filter", "off, complete, existing, demolition, project, new or all"))?)
+        }
+    };
+    if phase.is_none() && filter.is_none() {
+        return Err(bad("phase", "give a phase, a filter or both"));
+    }
+    add_op(c, a, cx, PlanOp::Tool(ToolAct::ViewPhase { view, phase, filter }))
+}
+
 /// `set_value_source`: where a value comes from: link, page, quote, confidence, attachment.
 pub fn set_value_source(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let r = a["ref"].as_str().map(str::trim).ok_or_else(|| bad("ref", "needs table:id, wall:5"))?;

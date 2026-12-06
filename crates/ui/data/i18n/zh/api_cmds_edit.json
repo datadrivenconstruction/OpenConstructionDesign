@@ -24,5 +24,6 @@
  "api.cmd.mass_to_family": "根据体量时间线创建构件族",
  "api.cmd.set_georef": "设置地理参考：基点、旋转、比例、坐标系",
  "api.cmd.set_view_visibility": "在视图中显示或隐藏类别",
- "api.cmd.set_view_crop": "设置或清除视图的裁剪区域"
+ "api.cmd.set_view_crop": "设置或清除视图的裁剪区域",
+ "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)"
 }

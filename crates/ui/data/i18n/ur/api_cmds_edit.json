@@ -24,5 +24,6 @@
  "api.cmd.mass_to_family": "ماس ٹائم لائن سے جزو فیملی بنائیں",
  "api.cmd.set_georef": "جیو ریفرنس طے کریں: بنیادی نقطہ، گردش، پیمانہ، نظامِ محدد",
  "api.cmd.set_view_visibility": "کسی ویو میں زمرہ دکھائیں یا چھپائیں",
- "api.cmd.set_view_crop": "کسی ویو کا کراپ ریجن سیٹ کریں یا ہٹائیں"
+ "api.cmd.set_view_crop": "کسی ویو کا کراپ ریجن سیٹ کریں یا ہٹائیں",
+ "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)"
 }

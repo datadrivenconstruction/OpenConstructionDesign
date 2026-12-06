@@ -24,5 +24,6 @@
  "api.cmd.mass_to_family": "Skapa en komponentfamilj från en volyms tidslinje",
  "api.cmd.set_georef": "Ange georeferensen: baspunkt, rotation, skala, koordinatsystem",
  "api.cmd.set_view_visibility": "Visa eller dölj en kategori i en vy",
- "api.cmd.set_view_crop": "Ange eller ta bort beskärningsområdet för en vy"
+ "api.cmd.set_view_crop": "Ange eller ta bort beskärningsområdet för en vy",
+ "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)"
 }

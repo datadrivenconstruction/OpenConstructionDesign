@@ -24,5 +24,6 @@
  "api.cmd.mass_to_family": "Масса убакыт сызыгынан компоненттер үй-бүлөсүн түзүү",
  "api.cmd.set_georef": "Геореференцияны коюу: базалык чекит, буруу, масштаб, координаттар системасы",
  "api.cmd.set_view_visibility": "Көрүнүштө категорияны көрсөтүү же жашыруу",
- "api.cmd.set_view_crop": "Көрүнүштүн кесүү аймагын коюу же алып салуу"
+ "api.cmd.set_view_crop": "Көрүнүштүн кесүү аймагын коюу же алып салуу",
+ "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)"
 }

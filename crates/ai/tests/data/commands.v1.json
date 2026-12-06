@@ -16104,6 +16104,153 @@
     },
     {
       "destructive": true,
+      "id": "set_view_phase",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "filter": {
+            "description": "Phase filter: off, complete (existing and new), existing (survey), demolition, project (existing halftone and new), new (new only), all; default unchanged",
+            "enum": [
+              "off",
+              "complete",
+              "existing",
+              "demolition",
+              "project",
+              "new",
+              "all"
+            ],
+            "type": "string"
+          },
+          "phase": {
+            "description": "Phase the view shows, by name as the phase window lists it; default unchanged",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "title": {
+            "description": "Item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "view": {
+            "description": "The view: level:ID or a level name (its plan), section:ID or a section or elevation name, or 3d",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "why": {
+            "description": "One-sentence reason, for the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "view"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: set the phase a view shows and its phase filter (what is new, existing or demolished in it): a level plan, a section or elevation, or 3d. Give a phase, a filter or both. A phase or view that does not exist: not_found; nothing to change: no_effect.",
+      "surface": "all",
+      "text": "api.cmd.set_view_phase",
+      "version": 1
+    },
+    {
+      "destructive": true,
       "id": "elem_set",
       "input": {
         "additionalProperties": false,

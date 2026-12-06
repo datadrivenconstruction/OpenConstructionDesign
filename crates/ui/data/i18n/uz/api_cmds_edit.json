@@ -24,5 +24,6 @@
  "api.cmd.mass_to_family": "Massa xronologiyasidan komponentlar oilasini yaratish",
  "api.cmd.set_georef": "Georeferensni o‘rnatish: asosiy nuqta, burilish, masshtab, koordinatalar tizimi",
  "api.cmd.set_view_visibility": "Ko‘rinishda toifani ko‘rsatish yoki yashirish",
- "api.cmd.set_view_crop": "Ko‘rinishning kesish hududini belgilash yoki olib tashlash"
+ "api.cmd.set_view_crop": "Ko‘rinishning kesish hududini belgilash yoki olib tashlash",
+ "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)"
 }

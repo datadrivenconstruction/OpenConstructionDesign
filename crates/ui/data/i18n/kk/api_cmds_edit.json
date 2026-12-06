@@ -24,5 +24,6 @@
  "api.cmd.mass_to_family": "Масса хронологиясынан компонент отбасын жасау",
  "api.cmd.set_georef": "Геореференцияны орнату: базалық нүкте, бұру, масштаб, координаттар жүйесі",
  "api.cmd.set_view_visibility": "Көріністе санатты көрсету не жасыру",
- "api.cmd.set_view_crop": "Көріністің қию аймағын орнату не алып тастау"
+ "api.cmd.set_view_crop": "Көріністің қию аймағын орнату не алып тастау",
+ "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)"
 }

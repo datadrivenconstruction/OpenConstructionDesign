@@ -24,5 +24,6 @@
  "api.cmd.mass_to_family": "Създаване на фамилия компоненти от времева линия на маса",
  "api.cmd.set_georef": "Задаване на геореференцията: базова точка, завъртане, мащаб, координатна система",
  "api.cmd.set_view_visibility": "Показване или скриване на категория в изглед",
- "api.cmd.set_view_crop": "Задаване или изчистване на областта на изрязване на изглед"
+ "api.cmd.set_view_crop": "Задаване или изчистване на областта на изрязване на изглед",
+ "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)"
 }

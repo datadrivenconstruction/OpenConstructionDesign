@@ -24,5 +24,6 @@
  "api.cmd.mass_to_family": "Izradi obitelj komponenti iz vremenske crte mase",
  "api.cmd.set_georef": "Postavi georeferencu: osnovna točka, rotacija, mjerilo, koordinatni sustav",
  "api.cmd.set_view_visibility": "Prikaži ili sakrij kategoriju u pogledu",
- "api.cmd.set_view_crop": "Postavi ili ukloni područje obrezivanja pogleda"
+ "api.cmd.set_view_crop": "Postavi ili ukloni područje obrezivanja pogleda",
+ "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)"
 }

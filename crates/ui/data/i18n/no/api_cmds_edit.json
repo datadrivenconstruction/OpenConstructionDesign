@@ -24,5 +24,6 @@
  "api.cmd.mass_to_family": "Lag en komponentfamilie fra en massetidslinje",
  "api.cmd.set_georef": "Angi georeferansen: basispunkt, rotasjon, skala, koordinatsystem",
  "api.cmd.set_view_visibility": "Vis eller skjul en kategori i en visning",
- "api.cmd.set_view_crop": "Angi eller fjern beskjæringsområdet for en visning"
+ "api.cmd.set_view_crop": "Angi eller fjern beskjæringsområdet for en visning",
+ "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)"
 }

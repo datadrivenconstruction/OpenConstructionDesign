@@ -24,5 +24,6 @@
  "api.cmd.mass_to_family": "Maak een componentfamilie van een massatijdlijn",
  "api.cmd.set_georef": "Georeferentie instellen: basispunt, rotatie, schaal, coördinatenstelsel",
  "api.cmd.set_view_visibility": "Een categorie in een weergave tonen of verbergen",
- "api.cmd.set_view_crop": "Het bijsnijdgebied van een weergave instellen of wissen"
+ "api.cmd.set_view_crop": "Het bijsnijdgebied van een weergave instellen of wissen",
+ "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)"
 }

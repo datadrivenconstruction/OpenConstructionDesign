@@ -24,5 +24,6 @@
  "api.cmd.mass_to_family": "मास टाइमलाइन से कॉम्पोनेंट फ़ैमिली बनाएँ",
  "api.cmd.set_georef": "जियोरेफरेंस सेट करें: आधार बिंदु, घूर्णन, स्केल, निर्देशांक प्रणाली",
  "api.cmd.set_view_visibility": "किसी व्यू में श्रेणी दिखाएँ या छिपाएँ",
- "api.cmd.set_view_crop": "किसी व्यू का क्रॉप क्षेत्र सेट करें या हटाएँ"
+ "api.cmd.set_view_crop": "किसी व्यू का क्रॉप क्षेत्र सेट करें या हटाएँ",
+ "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)"
 }
