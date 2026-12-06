@@ -8,7 +8,7 @@
 use std::sync::OnceLock;
 
 use ddc_model::checks::norm_pack::{NormPack, PackSet};
-use ddc_model::{AreaMethod, AreaReport, FinishSource, Model};
+use ddc_model::{AreaLevel, AreaMethod, AreaPlanReport, AreaReport, Din277, FinishSource, Model};
 
 use super::table::Table;
 use super::SheetError;
@@ -16,6 +16,8 @@ use super::SheetError;
 /// Keys of the two schedules built here.
 pub const AREAS: &str = "areas";
 pub const FINISHES: &str = "finishes";
+/// The DIN 277 area plan schedule: categories by storey.
+pub const AREA_PLAN: &str = "din277";
 
 type Text<'a> = &'a dyn Fn(&str) -> String;
 
@@ -167,4 +169,47 @@ pub fn finishes(m: &Model, text: Text) -> Result<Table, SheetError> {
         })
         .collect();
     Ok(Table { title: text("dset.finish.title"), header, rows, swatches: vec![] })
+}
+
+/// The DIN 277 schedule of a report: one row per category and per total (NUF, TF, VF, NRF, KGF,
+/// BGF), one column per storey and the building.
+pub fn din277_table(r: &AreaPlanReport, text: Text) -> Table {
+    let sep = text("dset.area.decimal");
+    let unit = text("sheets.paper.area_unit");
+    let cols: Vec<&AreaLevel> = r.levels.iter().chain(std::iter::once(&r.total)).collect();
+    let mut header = vec![text("din277.col.category")];
+    header.extend(r.levels.iter().map(|l| l.name.clone()));
+    header.push(format!("{}, {unit}", text("din277.col.total")));
+    let opt = |v: Option<f64>| v.map(|v| num(v, &sep)).unwrap_or_default();
+    let mut rows: Vec<Vec<String>> = vec![];
+    let mut row = |label: String, f: &dyn Fn(&AreaLevel) -> Option<f64>| {
+        let mut r = vec![label];
+        r.extend(cols.iter().map(|l| opt(f(l))));
+        rows.push(r);
+    };
+    for c in Din277::ALL.into_iter().filter(|c| c.is_nuf()) {
+        row(text(&c.label_key()), &move |l| Some(l.by_cat[c.index()]));
+    }
+    row(text("din277.sum.nuf"), &|l| Some(l.nuf()));
+    row(text(&Din277::Tf.label_key()), &|l| Some(l.tf()));
+    row(text(&Din277::Vf.label_key()), &|l| Some(l.vf()));
+    row(text("din277.sum.nrf"), &|l| Some(l.nrf()));
+    row(text("din277.sum.kgf"), &|l| l.kgf());
+    row(text("din277.sum.bgf"), &|l| l.bgf);
+    if r.total.guessed > 0 {
+        let n = r.total.guessed.to_string();
+        let mut note = vec![text("din277.guessed").replace("{n}", &n)];
+        note.extend(cols.iter().map(|_| String::new()));
+        rows.push(note);
+    }
+    Table { title: text("din277.title"), header, rows, swatches: vec![] }
+}
+
+/// The DIN 277 schedule of the model; no rooms and no outline: an empty table.
+pub fn din277(m: &Model, text: Text) -> Result<Table, SheetError> {
+    let r = m.area_plan_report().map_err(me)?;
+    if r.levels.is_empty() {
+        return Ok(Table { title: text("din277.title"), header: vec![], rows: vec![], swatches: vec![] });
+    }
+    Ok(din277_table(&r, text))
 }

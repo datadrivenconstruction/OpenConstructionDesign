@@ -1,0 +1,23 @@
+{
+ "din277.cat.nuf1": "NUF 1 bostad och vistelse",
+ "din277.cat.nuf2": "NUF 2 kontorsarbete",
+ "din277.cat.nuf3": "NUF 3 produktion och forskning",
+ "din277.cat.nuf4": "NUF 4 lager och försäljning",
+ "din277.cat.nuf5": "NUF 5 utbildning och kultur",
+ "din277.cat.nuf6": "NUF 6 vård och omsorg",
+ "din277.cat.nuf7": "NUF 7 övrig användning",
+ "din277.cat.tf": "TF teknikarea",
+ "din277.cat.vf": "VF kommunikationsarea",
+ "din277.clear": "Ta bort kategori",
+ "din277.col.category": "Kategori",
+ "din277.col.total": "Byggnad",
+ "din277.give_hint": "Klicka på en kategori för {n} valda rum",
+ "din277.guessed": "{n} rum räknade efter namn",
+ "din277.menu": "Areaplan DIN 277 av/på",
+ "din277.pick_rooms": "Välj rum och klicka sedan på en kategori",
+ "din277.sum.bgf": "BGF bruttoarea",
+ "din277.sum.kgf": "KGF konstruktionsarea",
+ "din277.sum.nrf": "NRF nettorumsarea",
+ "din277.sum.nuf": "NUF nyttoarea",
+ "din277.title": "Areaplan DIN 277"
+}

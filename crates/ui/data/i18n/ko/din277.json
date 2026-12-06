@@ -1,0 +1,23 @@
+{
+ "din277.cat.nuf1": "NUF 1 주거 및 체류",
+ "din277.cat.nuf2": "NUF 2 사무",
+ "din277.cat.nuf3": "NUF 3 생산 및 연구",
+ "din277.cat.nuf4": "NUF 4 보관 및 판매",
+ "din277.cat.nuf5": "NUF 5 교육 및 문화",
+ "din277.cat.nuf6": "NUF 6 의료 및 돌봄",
+ "din277.cat.nuf7": "NUF 7 기타 용도",
+ "din277.cat.tf": "TF 설비 면적",
+ "din277.cat.vf": "VF 동선 면적",
+ "din277.clear": "분류 지우기",
+ "din277.col.category": "분류",
+ "din277.col.total": "건물",
+ "din277.give_hint": "선택한 {n}개 실에 분류를 클릭하세요",
+ "din277.guessed": "{n}개 실을 실명으로 집계",
+ "din277.menu": "면적도 DIN 277 켜기/끄기",
+ "din277.pick_rooms": "실을 선택한 뒤 분류를 클릭하세요",
+ "din277.sum.bgf": "BGF 연면적",
+ "din277.sum.kgf": "KGF 구조 면적",
+ "din277.sum.nrf": "NRF 실 순면적",
+ "din277.sum.nuf": "NUF 사용 면적",
+ "din277.title": "면적도 DIN 277"
+}
