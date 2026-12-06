@@ -17,6 +17,6 @@
  "sheets.print.dwg.none": "Выберите хотя бы один лист для экспорта",
  "api.cmd.export_dwg": "Предложить листы для сохранения в DWG",
  "ai.tool.export_dwg": "Готовлю экспорт в DWG",
- "ai.export_dwg.offer": "ИИ-ассистент предлагает экспортировать листы в DWG: {n}",
+ "ai.export_dwg.offer": "ИИ-помощник предлагает экспортировать листы в DWG: {n}",
  "ai.export_dwg.save": "Экспорт в DWG"
 }
