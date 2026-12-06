@@ -61,7 +61,7 @@ pub use pens::{
     TEXT_MM as PEN_TEXT_MM, TEMPLATE_MAX_BYTES as PEN_TEMPLATE_MAX_BYTES, WEIGHT_COLS as PEN_WEIGHT_COLS, WEIGHT_MM as PEN_WEIGHT_MM,
 };
 pub use set::{
-    compose_sheet, export_sheets_pdf, extent, file_name, print_composed, print_sheet, to_pdf,
+    compose_sheet, effective_crop, export_sheets_pdf, extent, file_name, print_composed, print_sheet, to_pdf,
     unique_name, view_drawing, Composed, Ctx, Placed, PlacedKind, PlanMarks, SheetRefs,
     POCHE_FROM,
 };

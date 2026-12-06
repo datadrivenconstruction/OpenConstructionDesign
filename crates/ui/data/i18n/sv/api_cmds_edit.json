@@ -22,5 +22,7 @@
  "api.cmd.measure_save": "Spara ett mått i en vy",
  "api.cmd.edit_mass": "Lägg till ett historiksteg i en volym: extrudera, skissa, skal, rundning, fasning, förskjutning eller delning",
  "api.cmd.mass_to_family": "Skapa en komponentfamilj från en volyms tidslinje",
- "api.cmd.set_georef": "Ange georeferensen: baspunkt, rotation, skala, koordinatsystem"
+ "api.cmd.set_georef": "Ange georeferensen: baspunkt, rotation, skala, koordinatsystem",
+ "api.cmd.set_view_visibility": "Visa eller dölj en kategori i en vy",
+ "api.cmd.set_view_crop": "Ange eller ta bort beskärningsområdet för en vy"
 }

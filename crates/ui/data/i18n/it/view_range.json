@@ -11,5 +11,8 @@
  "view_range.err.not_finite": "Inserisci una lunghezza in ogni campo",
  "view_range.err.cut_not_above_bottom": "Il piano di taglio deve essere sopra la base",
  "view_range.err.negative_depth": "La profondità della vista non può essere negativa",
- "view_range.err.top_below_cut": "La sommità dell'intervallo non deve essere sotto il piano di taglio"
+ "view_range.err.top_below_cut": "La sommità dell'intervallo non deve essere sotto il piano di taglio",
+ "view_range.crop": "Regione di ritaglio",
+ "view_range.crop.hint": "Si vede solo ciò che è dentro, anche sulle tavole e in stampa. Trascina il suo riquadro sulla pianta per cambiarla.",
+ "view_range.crop.small": "Una regione di ritaglio misura almeno 0,1 m per lato"
 }

@@ -11,5 +11,8 @@
  "view_range.err.not_finite": "ہر خانے میں لمبائی درج کریں",
  "view_range.err.cut_not_above_bottom": "کٹ پلین نچلے حصے سے اوپر ہونا چاہیے",
  "view_range.err.negative_depth": "ویو گہرائی منفی نہیں ہو سکتی",
- "view_range.err.top_below_cut": "رینج کا اوپری حصہ کٹ پلین سے نیچے نہیں ہونا چاہیے"
+ "view_range.err.top_below_cut": "رینج کا اوپری حصہ کٹ پلین سے نیچے نہیں ہونا چاہیے",
+ "view_range.crop": "کراپ ریجن",
+ "view_range.crop.hint": "صرف اندر کا حصہ دکھایا جاتا ہے، شیٹس اور پرنٹ میں بھی۔ بدلنے کے لیے پلان پر اس کا فریم کھینچیں۔",
+ "view_range.crop.small": "کراپ ریجن کا ہر ضلع کم از کم 0.1 میٹر ہے"
 }

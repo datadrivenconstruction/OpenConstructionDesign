@@ -11,5 +11,8 @@
  "view_range.err.not_finite": "Masukkan panjang di setiap kolom",
  "view_range.err.cut_not_above_bottom": "Bidang potong harus di atas bagian bawah",
  "view_range.err.negative_depth": "Kedalaman tampilan tidak boleh negatif",
- "view_range.err.top_below_cut": "Bagian atas rentang tidak boleh di bawah bidang potong"
+ "view_range.err.top_below_cut": "Bagian atas rentang tidak boleh di bawah bidang potong",
+ "view_range.crop": "Wilayah potong",
+ "view_range.crop.hint": "Hanya yang di dalamnya yang ditampilkan, juga di lembar dan cetakan. Seret bingkainya di denah untuk mengubahnya.",
+ "view_range.crop.small": "Wilayah potong minimal 0,1 m tiap sisi"
 }

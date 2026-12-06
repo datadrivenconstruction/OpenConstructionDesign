@@ -11,5 +11,8 @@
  "view_range.err.not_finite": "Zadejte délku do každého pole",
  "view_range.err.cut_not_above_bottom": "Řezná rovina musí být nad spodní hranou",
  "view_range.err.negative_depth": "Hloubka pohledu nemůže být záporná",
- "view_range.err.top_below_cut": "Horní hrana rozsahu nesmí být pod řeznou rovinou"
+ "view_range.err.top_below_cut": "Horní hrana rozsahu nesmí být pod řeznou rovinou",
+ "view_range.crop": "Oblast oříznutí",
+ "view_range.crop.hint": "Zobrazí se jen to, co je uvnitř, i na výkresech a při tisku. Změníte ji tažením rámečku v půdorysu.",
+ "view_range.crop.small": "Oblast oříznutí má každou stranu alespoň 0,1 m"
 }

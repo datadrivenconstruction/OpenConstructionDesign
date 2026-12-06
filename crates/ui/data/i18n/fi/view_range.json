@@ -11,5 +11,8 @@
  "view_range.err.not_finite": "Anna pituus jokaiseen kenttään",
  "view_range.err.cut_not_above_bottom": "Leikkaustason on oltava alareunan yläpuolella",
  "view_range.err.negative_depth": "Näkymän syvyys ei voi olla negatiivinen",
- "view_range.err.top_below_cut": "Välin yläreuna ei saa olla leikkaustason alapuolella"
+ "view_range.err.top_below_cut": "Välin yläreuna ei saa olla leikkaustason alapuolella",
+ "view_range.crop": "Rajausalue",
+ "view_range.crop.hint": "Vain sen sisällä oleva näytetään, myös arkeilla ja tulosteissa. Muuta sitä vetämällä sen kehystä pohjassa.",
+ "view_range.crop.small": "Rajausalueen sivu on vähintään 0,1 m"
 }

@@ -11,5 +11,8 @@
  "view_range.err.not_finite": "Informe um comprimento em cada campo",
  "view_range.err.cut_not_above_bottom": "O plano de corte deve estar acima da base",
  "view_range.err.negative_depth": "A profundidade da vista não pode ser negativa",
- "view_range.err.top_below_cut": "O topo do intervalo não pode ficar abaixo do plano de corte"
+ "view_range.err.top_below_cut": "O topo do intervalo não pode ficar abaixo do plano de corte",
+ "view_range.crop": "Região de recorte",
+ "view_range.crop.hint": "Só se mostra o que está dentro, também nas folhas e impressões. Arraste a sua moldura na planta para a alterar.",
+ "view_range.crop.small": "Uma região de recorte tem pelo menos 0,1 m de lado"
 }

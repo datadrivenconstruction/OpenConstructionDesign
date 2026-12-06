@@ -11,5 +11,8 @@
  "view_range.err.not_finite": "Angiv en længde i hvert felt",
  "view_range.err.cut_not_above_bottom": "Snitplanen skal være over undersiden",
  "view_range.err.negative_depth": "Visningsdybden kan ikke være negativ",
- "view_range.err.top_below_cut": "Toppen af området må ikke være under snitplanen"
+ "view_range.err.top_below_cut": "Toppen af området må ikke være under snitplanen",
+ "view_range.crop": "Beskæringsområde",
+ "view_range.crop.hint": "Kun det, der er indenfor, vises, også på ark og udskrifter. Træk dens ramme på planen for at ændre den.",
+ "view_range.crop.small": "Et beskæringsområde er mindst 0,1 m på hver side"
 }

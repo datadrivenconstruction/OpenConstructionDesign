@@ -11,5 +11,8 @@
  "view_range.err.not_finite": "请在每个字段中输入长度",
  "view_range.err.cut_not_above_bottom": "剖切面必须高于底部",
  "view_range.err.negative_depth": "视图深度不能为负",
- "view_range.err.top_below_cut": "范围顶部不得低于剖切面"
+ "view_range.err.top_below_cut": "范围顶部不得低于剖切面",
+ "view_range.crop": "裁剪区域",
+ "view_range.crop.hint": "只显示其内部的内容，图纸和打印中也是如此。在平面图上拖动其边框即可更改。",
+ "view_range.crop.small": "裁剪区域每边至少 0.1 米"
 }

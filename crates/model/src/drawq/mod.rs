@@ -363,6 +363,54 @@ impl Model {
             Ok(((), 0, put(db, &key, val.as_ref())?))
         })
     }
+
+    /// Crop region of a plan or section view: [x0, y0, x1, y1] in view coordinates, m (on a
+    /// plan the world x and y); None when the view shows everything.
+    pub fn view_crop(&self, v: ViewKey) -> Result<Option<[f64; 4]>, Error> {
+        Ok(get(&self.db, &crop_key(v))?.and_then(|j| {
+            let a = j.as_array()?;
+            let mut c = [0.0; 4];
+            for (i, x) in a.iter().take(4).enumerate() {
+                c[i] = x.as_f64()?;
+            }
+            (a.len() == 4).then_some(c)
+        }))
+    }
+
+    /// Sets (with `None` clears) the crop region of a view in one undo step; the corners may
+    /// come in any order. Refused: a 3D view, an unknown view, a box under 0.1 m a side.
+    pub fn set_view_crop(&mut self, v: ViewKey, crop: Option<[f64; 4]>) -> Result<(), Error> {
+        let sql = match v {
+            ViewKey::Plan(_) => "SELECT count(*) FROM level WHERE id=?1",
+            ViewKey::Section(_) => "SELECT count(*) FROM view_def WHERE id=?1",
+            ViewKey::ThreeD => return Err(Error::Invalid("a 3D view has no crop region".into())),
+        };
+        let n: i64 = self.db.query_row(sql, [v.parts().1], |r| r.get(0))?;
+        if n == 0 {
+            return Err(Error::Invalid(format!("no such view {} {}", v.parts().0, v.parts().1)));
+        }
+        let crop = match crop {
+            Some(c) => {
+                let b = [c[0].min(c[2]), c[1].min(c[3]), c[0].max(c[2]), c[1].max(c[3])];
+                if !c.iter().all(|x| x.is_finite()) || b[2] - b[0] < MIN_CROP || b[3] - b[1] < MIN_CROP {
+                    return Err(Error::Invalid("a crop region is a box at least 0.1 m a side".into()));
+                }
+                Some(b)
+            }
+            None => None,
+        };
+        let key = crop_key(v);
+        let val = crop.map(|b| serde_json::json!(b));
+        self.op("drawq_style", move |db| Ok(((), 0, put(db, &key, val.as_ref())?)))
+    }
+}
+
+/// Smallest side of a crop region, m.
+pub const MIN_CROP: f64 = 0.1;
+
+fn crop_key(v: ViewKey) -> String {
+    let (k, r) = v.parts();
+    format!("crop:{k}:{r}")
 }
 
 #[cfg(test)]
@@ -603,5 +651,23 @@ mod tests {
         let v = m.plan_view_ranged(lv, vec![]).unwrap();
         assert!(classes(&v, ids[1]).is_empty());
         assert!(!classes(&v, ids[0]).is_empty() || v.count(|p| matches!(p, ViewPrim::Cut { .. })) > 0);
+    }
+
+    #[test]
+    fn a_crop_region_is_stored_per_view_in_one_undo_step_and_a_bad_one_is_refused() {
+        let (mut m, lv, _) = walls(&[(0.0, 3.0)]);
+        let v = ViewKey::Plan(lv);
+        assert_eq!(m.view_crop(v).unwrap(), None);
+        m.set_view_crop(v, Some([4.0, 3.0, -1.0, -2.0])).unwrap();
+        assert_eq!(m.view_crop(v).unwrap(), Some([-1.0, -2.0, 4.0, 3.0]), "corners in any order");
+        m.undo().unwrap();
+        assert_eq!(m.view_crop(v).unwrap(), None, "one undo step takes it off");
+        assert!(m.set_view_crop(v, Some([0.0, 0.0, 0.05, 2.0])).is_err(), "too thin");
+        assert!(m.set_view_crop(v, Some([0.0, 0.0, f64::NAN, 2.0])).is_err());
+        assert!(m.set_view_crop(ViewKey::ThreeD, Some([0.0, 0.0, 1.0, 1.0])).is_err());
+        assert!(m.set_view_crop(ViewKey::Plan(lv + 99), Some([0.0, 0.0, 1.0, 1.0])).is_err());
+        m.set_view_crop(v, Some([0.0, 0.0, 2.0, 2.0])).unwrap();
+        m.set_view_crop(v, None).unwrap();
+        assert_eq!(m.view_crop(v).unwrap(), None, "cleared");
     }
 }

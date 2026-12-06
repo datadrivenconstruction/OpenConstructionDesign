@@ -11,5 +11,8 @@
  "view_range.err.not_finite": "Minden mezőbe adjon meg hosszt",
  "view_range.err.cut_not_above_bottom": "A vágósíknak az alja felett kell lennie",
  "view_range.err.negative_depth": "A nézetmélység nem lehet negatív",
- "view_range.err.top_below_cut": "A tartomány tetejének nem lehet a vágósík alatt"
+ "view_range.err.top_below_cut": "A tartomány tetejének nem lehet a vágósík alatt",
+ "view_range.crop": "Kivágási terület",
+ "view_range.crop.hint": "Csak a belül lévő látszik, a lapokon és nyomtatásban is. A módosításhoz húzza a keretét az alaprajzon.",
+ "view_range.crop.small": "A kivágási terület oldala legalább 0,1 m"
 }

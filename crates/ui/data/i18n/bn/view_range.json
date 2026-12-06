@@ -11,5 +11,8 @@
  "view_range.err.not_finite": "প্রতিটি ঘরে দৈর্ঘ্য লিখুন",
  "view_range.err.cut_not_above_bottom": "কাট প্লেন অবশ্যই নিচের উপরে হতে হবে",
  "view_range.err.negative_depth": "ভিউ গভীরতা ঋণাত্মক হতে পারে না",
- "view_range.err.top_below_cut": "রেঞ্জের উপরের প্রান্ত কাট প্লেনের নিচে হতে পারে না"
+ "view_range.err.top_below_cut": "রেঞ্জের উপরের প্রান্ত কাট প্লেনের নিচে হতে পারে না",
+ "view_range.crop": "ক্রপ অঞ্চল",
+ "view_range.crop.hint": "শুধু ভিতরের অংশ দেখানো হয়, শিট ও প্রিন্টেও। বদলাতে প্ল্যানে এর ফ্রেম টানুন।",
+ "view_range.crop.small": "ক্রপ অঞ্চলের প্রতিটি বাহু অন্তত 0.1 মি"
 }

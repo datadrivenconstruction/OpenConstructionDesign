@@ -88,6 +88,10 @@ struct Win {
     /// View range fields as typed (cut, bottom, depth) and why they cannot be applied.
     range_text: [String; 3],
     range_err: Option<String>,
+    /// The plan's crop region as stored, its four fields as typed and why they cannot be set.
+    crop: Option<[f64; 4]>,
+    crop_text: [String; 4],
+    crop_err: Option<String>,
 }
 
 thread_local! {
@@ -144,6 +148,9 @@ fn sync(st: &mut Win, ed: &Editor, active: ViewKey) {
         .map_or(String::new(), |x| x.name);
     st.defs = ed.model.params().unwrap_or_default();
     st.rev = Some(key);
+    st.crop = ed.model.view_crop(v).unwrap_or(None);
+    st.crop_text = crop_texts(st.crop, active_units());
+    st.crop_err = None;
     st.thin = super::thin_of(ed, v, st.state.effective.thin_lines);
     if new_view || !st.dirty {
         st.draft = st.state.effective.clone();
@@ -321,6 +328,78 @@ fn keep_top(r: ViewRange, top: Option<f64>) -> ViewRange {
     ViewRange {
         top: top.map(|t| t.max(r.cut)),
         ..r
+    }
+}
+
+fn crop_texts(c: Option<[f64; 4]>, u: Units) -> [String; 4] {
+    c.map_or_else(Default::default, |c| c.map(|m| offset_text(m, u)))
+}
+
+/// The crop region from its four fields (corners in any order), or the i18n key of the refusal.
+fn parse_crop(text: &[String; 4], u: Units) -> Result<[f64; 4], &'static str> {
+    let mut v = [0.0; 4];
+    for (out, s) in v.iter_mut().zip(text) {
+        *out = parse_offset(s, u).ok_or("view_range.err.number")?;
+    }
+    let c = [v[0].min(v[2]), v[1].min(v[3]), v[0].max(v[2]), v[1].max(v[3])];
+    let small = c[2] - c[0] < ddc_model::drawq::MIN_CROP || c[3] - c[1] < ddc_model::drawq::MIN_CROP;
+    if small {
+        return Err("view_range.crop.small");
+    }
+    Ok(c)
+}
+
+/// Plan crop region row: on or off, and its corners; each change is the model's
+/// `set_view_crop`, one undo step, as the frame dragged on the plan and the assistant use.
+fn crop_ui(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win) {
+    let Some(v @ ViewKey::Plan(_)) = st.view else {
+        return;
+    };
+    let u = active_units();
+    let th = ddc_ui::theme::of(ui.ctx());
+    let tip = t("view_range.crop.hint");
+    let mut on = st.crop.is_some();
+    let mut set: Option<Option<[f64; 4]>> = None;
+    ui.horizontal(|ui| {
+        let name = t("view_range.crop");
+        if widgets::checkbox(ui, &th, &mut on, &name).on_hover_text(tip.as_str()).changed() {
+            // switched on: the whole plan with a metre around it, for the frame to be dragged in
+            let whole = ed.model.plan_bbox().ok().flatten().unwrap_or([0.0, 0.0, 10.0, 10.0]);
+            set = Some(on.then(|| [whole[0] - 1.0, whole[1] - 1.0, whole[2] + 1.0, whole[3] + 1.0]));
+        }
+        if st.crop.is_none() {
+            return;
+        }
+        let unit = unit_label(u);
+        let mut done = false;
+        for (i, key) in ["x0", "y0", "x1", "y1"].into_iter().enumerate() {
+            let lab = ui.label(key);
+            let out = widgets::TextField::new(&mut st.crop_text[i])
+                .id_salt(("vv.crop", i))
+                .labelled_by(lab.id, key)
+                .unit(&unit)
+                .width(RANGE_FIELD_W)
+                .right_aligned()
+                .show(ui, &th);
+            done |= out.response.lost_focus();
+        }
+        if done {
+            match parse_crop(&st.crop_text, u) {
+                Ok(c) if Some(c) != st.crop => set = Some(Some(c)),
+                Ok(_) => st.crop_err = None,
+                Err(key) => st.crop_err = Some(t(key)),
+            }
+        }
+    });
+    if let Some(c) = set {
+        if super::run(ed, move |m| m.set_view_crop(v, c)) {
+            st.crop = c;
+            st.crop_text = crop_texts(c, u);
+            st.crop_err = None;
+        }
+    }
+    if let Some(e) = &st.crop_err {
+        ui.colored_label(ui.visuals().error_fg_color, e);
     }
 }
 
@@ -909,6 +988,7 @@ pub(super) fn window(ctx: &egui::Context, ed: &mut Editor, v: ViewKey) {
                     super::set_thin(ed, v, on);
                 }
                 range_ui(ui, &mut st);
+                crop_ui(ui, ed, &mut st);
                 ui.separator();
                 let th = ddc_ui::theme::of(ui.ctx());
                 let tabs = [t("view_gfx.vv.tab.categories"), t("view_gfx.vv.tab.filters")];
