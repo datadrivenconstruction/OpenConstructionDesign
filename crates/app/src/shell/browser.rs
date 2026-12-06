@@ -1832,6 +1832,9 @@ mod tests {
         assert!(a.run("mgr.load"));
         assert_eq!(with(|s| s.load_job.as_ref().map(|j| j.file())), Some("missing.fam".to_string()));
         crate::file_pick::clear_script();
+        // the library command is the other one: it opens the window, never a dialog
+        assert!(a.run("mgr.library"));
+        assert!(with(|s| s.library.is_some()), "mgr.library opens the library");
     }
 
     #[test]
