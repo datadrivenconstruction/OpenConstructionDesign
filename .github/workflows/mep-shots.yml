@@ -1,7 +1,7 @@
 name: mep-shots
 on:
   push:
-    branches: [pick/mep-shots4]
+    branches: [pick/mep-shots5]
 permissions:
   contents: read
 env:
@@ -32,7 +32,7 @@ jobs:
         timeout-minutes: 15
         run: |
           mkdir -p shots
-          house='mode wall\nat 0,0\nat 8,0\nat 8,5\nat 0,5\nat 0,0\nkey Escape\nkey Escape\nmode wall\nat 5,0\nat 5,3.5\nkey Escape\nkey Escape\nmode select\nfit\nframes 4'
+          house='mode wall\nat 0,0\nat 8,0\nat 8,5\nat 0,5\nat 0,0\nkey Escape\nkey Escape\nmode wall\nat 5,0\nat 5,3.5\nkey Escape\nkey Escape\nmode wall\nat 0,0\nat 8,0\nkey Escape\nkey Escape\nmode select\nfit\nframes 4'
           setup='run arch.room\nat 2.5,2.5\nframes 2\nkey Escape\nkey Escape\nrun mep.duct\nat 1,1\nat 3,1\nkey Enter\nframes 2\nkey Escape\nkey Escape\nmode select\nframes 2'
           # scene NAME PREP SCRIPT AFTER: AFTER runs past the shot, its asserts only explain a picture in the log
           scene() {
@@ -43,11 +43,7 @@ jobs:
               mv -f "$1-$l.png" shots/ 2>/dev/null || true
             done
           }
-          scene route-plan "$setup" 'run mep.route\nat 3,1\nat 7,4\nframes 4\nkey Enter\nframes 4' 'assert rooms 1'
-          scene route-3d "$setup" 'run mep.route\nat 3,1\nat 7,4\nframes 4\nkey Enter\nframes 2\nkey Escape\nkey Escape\nrun view.3d\nwait 2\nframes 4' 'assert rooms 1'
           scene room-loads "$setup" 'mode select\nat 4,2.5\nframes 4' 'assert selected 1\nassert rooms 1'
-          scene route-no-system 'frames 1' 'run mep.route\nat 1,1\nat 7,4\nframes 4' 'assert rooms 0'
-          scene connect-no-target "$setup" 'run mep.connect\nat 6.5,2.5\nframes 4' 'assert rooms 1'
           find shots -name '*.png' | sort
       - uses: actions/upload-artifact@v4
         timeout-minutes: 5
