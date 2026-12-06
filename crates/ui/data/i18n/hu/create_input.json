@@ -1,6 +1,6 @@
 {
- "cmd.mod.divide": "Felosztás",
- "cmd.mod.divide.short": "Felosztás",
+ "cmd.mod.divide": "Részekre osztás",
+ "cmd.mod.divide.short": "Részekre osztás",
  "cmd.mod.divide.desc": "Egy lépésben egyenlő részekre osztja a falat. Írja be a részek számát, majd kattintson a falra.",
  "whereis.mod.divide": "felosztás, egyenlő részek, darabokra vágás, fal szegmentálása",
  "hint.split.parts": "Felosztás: kattintson egy falra · szám — részek (2–100) · Esc — mégse",

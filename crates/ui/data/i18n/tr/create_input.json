@@ -1,6 +1,6 @@
 {
- "cmd.mod.divide": "Böl",
- "cmd.mod.divide.short": "Böl",
+ "cmd.mod.divide": "Eşit böl",
+ "cmd.mod.divide.short": "Eşit böl",
  "cmd.mod.divide.desc": "Bir duvarı tek adımda eşit parçalara böler. Parça sayısını yazın, sonra duvara tıklayın.",
  "whereis.mod.divide": "böl, eşit parçalar, parçalara ayır, duvarı böl",
  "hint.split.parts": "Böl: bir duvara tıklayın · sayı — parça (2–100) · Esc — iptal",

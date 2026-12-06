@@ -4660,16 +4660,27 @@ fn ribbon_group_menus_read_whole() {
                     .filter(|c| c.rect.top() >= ddc_ui::theme::ribbon::TAB_H && !c.clipped_out)
                     .map(|c| c.label.clone())
                     .filter(|l| r.reg.all().iter().any(|c| r.cat.t(&format!("rgroup.{}", ddc_ui::widgets::ribbon::group_name(c))) == *l))
+                    // a tool or a tab of the same name is not the group button
+                    .filter(|l| !r.reg.all().iter().any(|c| r.cat.t(&c.label_key()) == *l))
                     .collect();
                 for title in titles {
-                    let Some(head) = find(&p, &title).map(|c| c.rect) else { continue };
+                    let Some(head) = p.controls.iter().find(|c| c.label == title && c.rect.top() >= ddc_ui::theme::ribbon::TAB_H).map(|c| c.rect) else { continue };
                     let tag = format!("{lang:?} {tab} @{w}: {title}");
                     r.click(head.center());
                     // rest on the button past the tooltip delay
                     let open = r.settle(45);
                     let rows: Vec<&Control> = open.controls.iter().filter(|c| c.rect.top() >= head.bottom() - EPS).collect();
                     if rows.is_empty() {
-                        r.click(head.center());
+                        // a tool named like its group ran; nothing opened
+                        r.pass(vec![egui::Event::Key {
+                        key: egui::Key::Escape,
+                        physical_key: Some(egui::Key::Escape),
+                        pressed: true,
+                        repeat: false,
+                        modifiers: egui::Modifiers::NONE,
+                    }])
+                        ;
+                        r.settle(2);
                         continue;
                     }
                     seen += 1;
@@ -4686,7 +4697,12 @@ fn ribbon_group_menus_read_whole() {
                     // a tool with many kinds heads its kinds: its name shows twice, row and heading
                     for c in r.reg.all().iter().filter(|c| c.variants.len() >= 3) {
                         let l = r.cat.t(&c.label_key());
-                        let area = rows.iter().fold(egui::Rect::NOTHING, |a, x| a.union(x.rect));
+                        let kind = |v: &String| r.cat.t(&format!("cmd.{v}"));
+                        if !c.variants.iter().any(|v| rows.iter().any(|x| x.label.starts_with(kind(v).as_str()))) {
+                            continue;
+                        }
+                        // the caption sits over the first kind, above the first row of a column
+                        let area = rows.iter().fold(egui::Rect::NOTHING, |a, x| a.union(x.rect.expand2(egui::vec2(0.0, 24.0))));
                         if rows.iter().any(|x| x.label == l || x.label.starts_with(&format!("{l} (")))
                             && open.spans.iter().filter(|(t, at)| *t == l && area.intersects(*at)).count() < 2
                         {
@@ -4700,8 +4716,9 @@ fn ribbon_group_menus_read_whole() {
                             bad.push(format!("{tag}: two rows read {l:?}"));
                         }
                         names.push(l.clone());
-                        let cmd = r.reg.all().iter().find(|c| r.cat.t(&c.label_key()) == l);
-                        if cmd.is_some_and(|c| c.mnemonic.is_some() || !c.shortcuts.is_empty()) && !x.label.contains(" (") {
+                        // only a label every tool of that name has a code for is sure to need one
+                        let same: Vec<&ddc_ui::Command> = r.reg.all().iter().filter(|c| r.cat.t(&c.label_key()) == l).collect();
+                        if !same.is_empty() && same.iter().all(|c| c.mnemonic.is_some() || !c.shortcuts.is_empty()) && !x.label.contains(" (") {
                             bad.push(format!("{tag}: row {l:?} without its code"));
                         }
                     }
@@ -4712,7 +4729,10 @@ fn ribbon_group_menus_read_whole() {
                         repeat: false,
                         modifiers: egui::Modifiers::NONE,
                     }]);
-                    r.settle(2);
+                    let shut = r.settle(2);
+                    if shut.controls.iter().any(|c| c.rect.top() >= head.bottom() - EPS) {
+                        bad.push(format!("{tag}: Esc left the menu open"));
+                    }
                 }
             }
         }
@@ -4727,25 +4747,42 @@ fn ribbon_group_menus_read_whole() {
 #[test]
 fn ribbon_split_caption_runs_the_tool() {
     let mut bad = vec![];
+    let mut large = 0;
     let reg = ddc_ui::Registry::builtin();
     for (tab, id) in [("annotate", "ann.dim"), ("arch", "arch.wall"), ("arch", "arch.roof")] {
         let mut r = RibbonRig::new(Lang::De, 1920.0, tab);
         let p = r.settle(2);
         let full = r.cat.t(&reg.get(id).unwrap().label_key());
-        let Some(main) = p.controls.iter().find(|c| c.label == full || c.label.starts_with(&format!("{full} ("))) else {
+        // the tallest button of that name is the band's own, not a pin or a stacked twin
+        let Some(main) = p
+            .controls
+            .iter()
+            .filter(|c| c.rect.top() >= ddc_ui::theme::ribbon::TAB_H && (c.label == full || c.label.starts_with(&format!("{full} ("))))
+            .max_by(|a, b| a.rect.height().total_cmp(&b.rect.height()))
+        else {
             bad.push(format!("{id}: no button {full:?}"));
             continue;
         };
-        let caret = p.controls.iter().find(|c| c.label.starts_with(&format!("{full} - "))).map(|c| c.rect);
+        let caret = p
+            .controls
+            .iter()
+            .find(|c| c.label.starts_with(&format!("{full} - ")) && (c.rect.top() - main.rect.bottom()).abs() < 2.0 && c.rect.center().x > main.rect.left() && c.rect.center().x < main.rect.right())
+            .map(|c| c.rect);
         let whole = caret.map_or(main.rect, |c| main.rect.union(c));
+        if whole.height() < ddc_ui::theme::ribbon::LABEL_TOP + 2.0 * ddc_ui::theme::ribbon::LINE_H {
+            // drawn medium at this width: no caption under an icon
+            continue;
+        }
+        large += 1;
         // the first caption line
         let at = egui::pos2(whole.center().x, whole.top() + ddc_ui::theme::ribbon::LABEL_TOP + ddc_ui::theme::ribbon::LINE_H / 2.0);
         r.ran.clear();
         r.click(at);
         if r.ran.first().map(|s| reg.resolve(s)) != Some(reg.resolve(id)) {
-            bad.push(format!("{id}: a click on the caption ran {:?}", r.ran));
+            bad.push(format!("{id}: a click at {at:?} on the caption of {whole:?} ran {:?}", r.ran));
         }
     }
+    assert!(large >= 1, "no large split button checked");
     assert!(bad.is_empty(), "{bad:?}");
 }
 
@@ -4761,9 +4798,18 @@ fn ribbon_data_tab_has_captions() {
             r.click(tab);
             let p = r.settle(3);
             assert!(!r.rb.collapsed, "{lang:?} @{w}: the band folded");
-            let table = r.cat.t(&r.reg.get("data.table").unwrap().label_key());
-            let shown = p.spans.iter().any(|(t, at)| at.top() >= ddc_ui::theme::ribbon::TAB_H && (*t == table || table.starts_with(t.as_str()) && !t.is_empty()));
-            assert!(shown, "{lang:?} @{w}: no caption {table:?} in the Data band: {:?}", p.spans.iter().map(|s| &s.0).collect::<Vec<_>>());
+            let band: Vec<&String> = p.spans.iter().filter(|(_, at)| at.top() >= ddc_ui::theme::ribbon::TAB_H).map(|(t, _)| t).collect();
+            let captioned = r
+                .reg
+                .all()
+                .iter()
+                .filter(|c| c.tab.as_deref() == Some("data") && c.on("R"))
+                .filter(|c| {
+                    let l = ddc_ui::widgets::ribbon::short_label(&r.cat, c);
+                    band.iter().any(|t| t.chars().count() >= 3 && (**t == l || l.starts_with(t.as_str())))
+                })
+                .count();
+            assert!(captioned >= 5, "{lang:?} @{w}: {captioned} Data tools with a caption: {band:?}");
         }
     }
 }
