@@ -288,7 +288,8 @@ fn table_ui(ui: &mut egui::Ui, ru: bool, e: &mut PenEditor, issues: &[PenIssue])
                 let one = n <= 1;
                 let remove_text = msg(ru, "pens.row.remove", &[]);
                 let btn = Button::quiet(&remove_text).small();
-                let btn = btn.min_width(btn.width(ui, &th));
+                let want = btn.width(ui, &th);
+                let btn = btn.min_width(want);
                 let r = ui.add_enabled_ui(!one, |ui| btn.show(ui, &th)).inner;
                 let r = r.on_disabled_hover_text(msg(ru, "pens.row.remove.one", &[]));
                 if r.on_hover_text(msg(ru, "pens.row.remove.tip", &[])).clicked() {
