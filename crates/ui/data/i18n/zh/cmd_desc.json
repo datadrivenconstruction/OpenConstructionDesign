@@ -246,5 +246,6 @@
  "cmd.ann.number.desc": "按顺序为图元编号。按您希望的顺序单击图元。",
  "cmd.data.clash_report.desc": "生成已发现冲突的报告。请先运行冲突搜索。",
  "cmd.mod.demolish.desc": "将所选图元在当前阶段标记为拆除。请先选择图元。",
- "cmd.mgr.project_params.desc": "打开项目参数：为类别添加和编辑参数。"
+ "cmd.mgr.project_params.desc": "打开项目参数：为类别添加和编辑参数。",
+ "cmd.view.plan_sheets.desc": "为每个有构件的标高各生成一张平面图图纸，一步完成：仅含平面图的图纸集"
 }

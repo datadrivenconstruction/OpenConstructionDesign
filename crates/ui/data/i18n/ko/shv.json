@@ -111,5 +111,9 @@
  "shv.fld.iso.document_type": "문서 유형",
  "shv.fld.iso.status": "문서 상태",
  "shv.fld.iso.revision": "개정",
- "shv.fld.iso.issue_date": "발행일"
+ "shv.fld.iso.issue_date": "발행일",
+ "shv.no_sheets.make_plans": "평면도 시트 만들기",
+ "shv.no_sheets.new_sheet": "새 시트…",
+ "shv.no_sheets.why": "인쇄와 개정에는 시트가 필요합니다. 레벨마다 평면도 시트를 한 번에 만들거나 직접 시트를 설정하세요.",
+ "shv.no_sheets.nothing": "아직 그릴 요소가 있는 레벨이 없습니다"
 }

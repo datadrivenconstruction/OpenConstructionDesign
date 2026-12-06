@@ -115,5 +115,9 @@
  "shv.fld.iso.document_type": "Тип документа",
  "shv.fld.iso.status": "Статус документа",
  "shv.fld.iso.revision": "Редакція",
- "shv.fld.iso.issue_date": "Дата випуску"
+ "shv.fld.iso.issue_date": "Дата випуску",
+ "shv.no_sheets.make_plans": "Створити аркуші планів",
+ "shv.no_sheets.new_sheet": "Новий аркуш…",
+ "shv.no_sheets.why": "Для друку й ревізій потрібен аркуш. Створіть одразу аркуш плану для кожного рівня або налаштуйте аркуш самі.",
+ "shv.no_sheets.nothing": "Поки що жоден рівень не має елементів для креслення"
 }

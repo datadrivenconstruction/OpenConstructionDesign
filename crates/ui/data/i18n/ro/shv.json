@@ -113,5 +113,9 @@
  "shv.fld.iso.document_type": "Tip document",
  "shv.fld.iso.status": "Starea documentului",
  "shv.fld.iso.revision": "Revizie",
- "shv.fld.iso.issue_date": "Data emiterii"
+ "shv.fld.iso.issue_date": "Data emiterii",
+ "shv.no_sheets.make_plans": "Creează planșe de plan",
+ "shv.no_sheets.new_sheet": "Planșă nouă…",
+ "shv.no_sheets.why": "Tipărirea și reviziile au nevoie de o planșă. Creați dintr-odată câte o planșă de plan pe nivel sau pregătiți singur o planșă.",
+ "shv.no_sheets.nothing": "Niciun nivel nu are încă elemente de desenat"
 }

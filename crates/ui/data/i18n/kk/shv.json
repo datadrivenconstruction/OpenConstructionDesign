@@ -111,5 +111,9 @@
  "shv.fld.iso.document_type": "Құжат түрі",
  "shv.fld.iso.status": "Құжат күйі",
  "shv.fld.iso.revision": "Ревизия",
- "shv.fld.iso.issue_date": "Шығарылған күні"
+ "shv.fld.iso.issue_date": "Шығарылған күні",
+ "shv.no_sheets.make_plans": "Жоспар парақтарын жасау",
+ "shv.no_sheets.new_sheet": "Жаңа парақ…",
+ "shv.no_sheets.why": "Басып шығару мен ревизияларға парақ керек. Әр деңгейге жоспар парағын бірден жасаңыз немесе парақты өзіңіз баптаңыз.",
+ "shv.no_sheets.nothing": "Әзірге ешбір деңгейде сызатын элемент жоқ"
 }

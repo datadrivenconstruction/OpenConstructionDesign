@@ -246,5 +246,6 @@
  "cmd.ann.number.desc": "Numeroi elementit järjestyksessä. Napsauta elementit haluamassasi järjestyksessä.",
  "cmd.data.clash_report.desc": "Luo raportin löydetyistä törmäyksistä. Suorita ensin törmäyshaku.",
  "cmd.mod.demolish.desc": "Merkitsee valitut elementit puretuiksi nykyisessä vaiheessa. Valitse ensin elementit.",
- "cmd.mgr.project_params.desc": "Avaa projektiparametrit: lisää ja muokkaa luokkien parametreja."
+ "cmd.mgr.project_params.desc": "Avaa projektiparametrit: lisää ja muokkaa luokkien parametreja.",
+ "cmd.view.plan_sheets.desc": "Pohjapiirustuslehti jokaiselle kerrokselle, jolla on elementtejä, yhdellä kertaa: piirustussarja pelkillä pohjilla"
 }
