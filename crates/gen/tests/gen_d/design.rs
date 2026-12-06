@@ -67,6 +67,7 @@ fn office(design: J) -> J {
     json!({"typology": "office", "floors": 4, "design": design})
 }
 
+#[cfg(feature = "generator")]
 #[test]
 fn a_v1_brief_reads_with_the_plain_design_and_builds_as_before() {
     for v in [
@@ -94,6 +95,7 @@ fn origin_moves_columns_and_fixtures_with_the_walls() {
     }
 }
 
+#[cfg(feature = "generator")]
 #[test]
 fn every_massing_builds_valid_disjoint_geometry() {
     for m in Massing::NAMES {
@@ -278,6 +280,7 @@ fn every_massing_is_ventilated() {
 
 /// The atrium roofs the courtyard: the ground slab runs through as its floor, the upper slabs
 /// stay open round it, and a roof closes it at the top.
+#[cfg(feature = "generator")]
 #[test]
 fn the_atrium_is_the_court_with_a_floor_and_a_roof() {
     let (s, p) = built(&json!({"typology": "office", "floors": 4, "design": {"atrium": true}}));

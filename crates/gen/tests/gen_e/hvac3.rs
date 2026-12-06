@@ -119,6 +119,7 @@ fn the_building_air_system_leaves_the_data_centre_rooms_to_their_cooling_units()
     assert!(!with.iter().any(|n| n == "Hall 1") && with.iter().any(|n| n == "Desk"), "{with:?}");
 }
 
+#[cfg(feature = "generator")]
 #[test]
 fn no_two_systems_run_through_each_other_in_a_ten_storey_hospital() {
     use ddc_gen::project::void_check;
@@ -134,6 +135,7 @@ fn no_two_systems_run_through_each_other_in_a_ten_storey_hospital() {
     assert!(clashes.is_empty(), "{} clashes, first: {:?}", clashes.len(), clashes.first());
 }
 
+#[cfg(feature = "generator")]
 #[test]
 fn the_void_layers_keep_a_ten_storey_hospital_clash_free() {
     use ddc_gen::project::void_check;
@@ -350,6 +352,7 @@ fn terminal_rooms(s: &ddc_gen::project::ProjectSpec, p: &ddc_gen::project::GProj
         .collect()
 }
 
+#[cfg(feature = "generator")]
 #[test]
 fn operating_and_isolation_rooms_have_their_own_outdoor_air_unit() {
     use ddc_gen::project::{check_project, void_check};

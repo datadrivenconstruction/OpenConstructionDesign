@@ -25,5 +25,7 @@ serde.workspace = true
 serde_json = { workspace = true, features = ["float_roundtrip"] }
 
 [features]
+# tests of the offline generator: off by default, run with `--features generator`
+generator = []
 # per-thread SQL statement counter for the idle-frame budget test; absent from release builds
 test-hooks = ["rusqlite/trace"]

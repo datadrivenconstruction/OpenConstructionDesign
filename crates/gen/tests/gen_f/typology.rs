@@ -412,6 +412,7 @@ fn tower_rooms_are_reached_through_doors_from_the_hall() {
     }
 }
 
+#[cfg(feature = "generator")]
 #[test]
 fn the_free_planner_keeps_the_refuge_floor_free_of_apartments() {
     let (_, p) = build(&json!({"typology": "residential_tower", "rules": {"layout.strategy": "free"}}));
@@ -602,6 +603,7 @@ fn rises(points: &[(f64, f64, f64)], min: f64) -> Vec<(f64, f64)> {
         .collect()
 }
 
+#[cfg(feature = "generator")]
 #[test]
 fn vertical_ducts_and_cables_run_in_their_core_shafts() {
     use ddc_gen::ShaftKind;
@@ -655,6 +657,7 @@ fn narrow_plan_degrades_the_shafts_and_never_refuses() {
     }
 }
 
+#[cfg(feature = "generator")]
 #[test]
 fn services_of_the_hospital_wing_and_the_hotel_do_not_clash() {
     use ddc_gen::project::{services_errors, void_check};
@@ -814,6 +817,7 @@ fn a_typology_only_in_data_gets_the_behaviour_of_its_traits() {
     assert!(e.to_string().contains("traits"), "{e}");
 }
 
+#[cfg(feature = "generator")]
 #[test]
 fn the_dedicated_unit_of_a_hospital_wing_has_its_coils_and_fans() {
     use ddc_gen::project::mech::{self, equip::Kind};

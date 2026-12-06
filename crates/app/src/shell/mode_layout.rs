@@ -297,8 +297,13 @@ impl EditorApp {
             None => self.chrome.work_mode = Some(now),
             Some(prev) if prev != now => {
                 let cap = Layout::capture(&self.prefs);
-                self.prefs.mode_layouts.modes.insert(prev, cap);
-                if let Some(l) = self.prefs.mode_layouts.modes.get(&now).cloned() {
+                self.prefs.mode_layouts.modes.insert(prev, cap.clone());
+                if let Some(mut l) = self.prefs.mode_layouts.modes.get(&now).cloned() {
+                    // Data is one of the ribbon's tabs: the band stays as the person left it
+                    if prev == WorkMode::Data || now == WorkMode::Data {
+                        l.ribbon = cap.ribbon;
+                        l.ribbon_small = cap.ribbon_small;
+                    }
                     self.apply_mode_layout(ctx, &l);
                 }
                 self.chrome.work_mode = Some(now);
@@ -463,6 +468,29 @@ mod tests {
             ai_panel_open: true,
             ai_panel_w: 500.0,
         }
+    }
+
+    /// A band unfolded on another tab is unfolded on the Data tab too.
+    #[test]
+    fn the_data_tab_keeps_the_ribbon_fold_of_the_other_tabs() {
+        let mut a = crate::shell::EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "t".into());
+        a.prefs.path = None;
+        let ctx = ddc_ui::theme::headless_ctx();
+        let fold = |a: &mut crate::shell::EditorApp, on: bool| {
+            a.prefs.ribbon_collapsed = on;
+            a.sh.ribbon.collapsed = on;
+        };
+        let go = |a: &mut crate::shell::EditorApp, tab: &str| {
+            a.sh.ribbon.tab = tab.into();
+            a.sync_mode_layout(&ctx);
+        };
+        go(&mut a, "arch");
+        fold(&mut a, true);
+        go(&mut a, "data");
+        go(&mut a, "arch");
+        fold(&mut a, false);
+        go(&mut a, "data");
+        assert!(!a.sh.ribbon.collapsed, "the Data tab came back folded");
     }
 
     #[test]

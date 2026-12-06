@@ -1,6 +1,6 @@
 {
- "cmd.mod.divide": "Del",
- "cmd.mod.divide.short": "Del",
+ "cmd.mod.divide": "Del i deler",
+ "cmd.mod.divide.short": "Del i deler",
  "cmd.mod.divide.desc": "Deler en vegg i like deler i ett steg. Skriv inn antall deler, og klikk deretter på veggen.",
  "whereis.mod.divide": "del, like deler, kutt i biter, segmenter vegg",
  "hint.split.parts": "Del: klikk på en vegg · tall — deler (2–100) · Esc — avbryt",

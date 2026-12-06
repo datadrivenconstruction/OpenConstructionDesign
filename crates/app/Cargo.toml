@@ -74,6 +74,8 @@ js-sys = "0.3"
 web-sys = { version = "0.3", features = ["Document", "Window", "Element", "HtmlCanvasElement", "Performance", "console", "Blob", "Url", "HtmlElement", "HtmlAnchorElement"] }
 
 [features]
+# tests of the offline generator: off by default, run with `--features generator`
+generator = []
 default = ["desktop"]
 # window and GPU (desktop and browser); off for the headless `ddc` CLI
 gui = ["dep:eframe", "dep:pollster", "ddc-render/gpu"]

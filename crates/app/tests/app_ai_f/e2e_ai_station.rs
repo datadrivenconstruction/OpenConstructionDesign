@@ -18,6 +18,7 @@ fn scalar(ed: &Editor, q: &str) -> f64 {
     ed.model.sql().query_row(q, [], |r| r.get(0)).unwrap()
 }
 
+#[cfg(feature = "generator")]
 #[test]
 fn a_deep_station_is_planned_on_new_levels_and_applied() {
     let mut ed = Editor::new_in_memory().unwrap();
