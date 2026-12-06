@@ -20,7 +20,7 @@
  "ai.limit.name_filtered": "il filtro del servizio del modello",
  "ai.limit.name_empty": "una risposta vuota",
  "ai.plan.cut": "Piano incompleto: il turno si è fermato a {what}. Tutto ciò che era finito prima è qui, ma mancano delle parti.",
- "ai.plan.cut_first": "Il piano è incompleto. Continua da qui, oppure fai clic su «Applica il piano così com'è» accanto a questo pulsante.",
+ "ai.plan.cut_first": "Il piano è incompleto. Continua da qui, oppure spunta «Applica il piano così com'è».",
  "ai.plan.cut_accept": "Applica il piano così com'è",
  "ai.err.limit_calls": "Fermato al limite di {n} chiamate agli strumenti in un turno. Quanto fatto finora resta nella chat e nella bozza.",
  "ai.settings.project_cost": "Spendi al massimo, per progetto",

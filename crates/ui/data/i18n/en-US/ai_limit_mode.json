@@ -20,7 +20,7 @@
  "ai.limit.name_filtered": "the model service filter",
  "ai.limit.name_empty": "an empty answer",
  "ai.plan.cut": "Plan incomplete: the turn stopped at {what}. Everything finished before is here, but parts are missing.",
- "ai.plan.cut_first": "The plan is incomplete. Continue from here, or click “Apply the plan as it is” next to this button.",
+ "ai.plan.cut_first": "The plan is incomplete. Continue from here, or tick “Apply the plan as it is”.",
  "ai.plan.cut_accept": "Apply the plan as it is",
  "ai.err.limit_calls": "Stopped at the limit of {n} tool calls in one turn. What was done so far stays in the chat and in the draft.",
  "ai.settings.project_cost": "Spend at most, per project",
