@@ -187,12 +187,13 @@ pub fn tab_bar(ui: &mut Ui, th: &Theme, tabs: &[&str], sel: &mut usize) -> Optio
 /// cutting them; the selected tab is brought into view when it changes.
 pub fn tab_scroll(ui: &mut Ui, th: &Theme, tabs: &[&str], sel: &mut usize) -> Option<usize> {
     let font = th.font(Role::Tab);
+    let ink = th.sem().text_primary;
     let pad = 2.0 * space::MD;
     let natural: Vec<f32> = tabs
         .iter()
         .map(|t| {
             let shown = crate::rtl::display(t).into_owned();
-            ui.painter().layout_no_wrap(shown, font.clone(), egui::Color32::WHITE).size().x + pad
+            ui.painter().layout_no_wrap(shown, font.clone(), ink).size().x + pad
         })
         .collect();
     let need: f32 = natural.iter().sum::<f32>().ceil();
