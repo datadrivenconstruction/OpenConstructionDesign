@@ -489,6 +489,13 @@ mod tests {
         assert!(ed.status.clone().unwrap_or_default().contains(&name));
     }
 
+    /// Review Y1: a new underlay is drawn in halftone so it is not mistaken for the model.
+    #[test]
+    fn a_new_underlay_is_halftone_by_default() {
+        let (_ed, ds) = setup(1);
+        assert!(ds.list[0].halftone);
+    }
+
     #[test]
     fn nothing_to_do_makes_no_step() {
         let (mut ed, mut ds) = setup(1);
