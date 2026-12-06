@@ -65,7 +65,8 @@ fn a_table_tab_saved_as_a_view_is_numbered_named_and_one_undo_step() {
 #[test]
 fn a_view_reopens_in_the_table_as_it_was_stored() {
     let mut e = room();
-    let d = create(&mut e, long_walls(&e)).unwrap();
+    let lw = long_walls(&e);
+    let d = create(&mut e, lw).unwrap();
     let p = preset_of_def(&d).expect("one category, plain columns");
     let mut v = View::default();
     v.lang = Lang::En;
@@ -87,7 +88,8 @@ fn a_view_reopens_in_the_table_as_it_was_stored() {
 #[test]
 fn a_view_on_a_sheet_draws_its_columns_filter_sort_and_total() {
     let mut e = room();
-    let d = create(&mut e, long_walls(&e)).unwrap();
+    let lw = long_walls(&e);
+    let d = create(&mut e, lw).unwrap();
     let t = sheet_view::schedule_table(&e, &key(&d)).expect("a view key is a sheet table");
     assert_eq!(t.title, "Long walls");
     assert_eq!(t.header.len(), 3, "no category column on a one-category view: {:?}", t.header);
@@ -102,7 +104,8 @@ fn a_view_on_a_sheet_draws_its_columns_filter_sort_and_total() {
 #[test]
 fn a_view_placed_on_a_sheet_and_deleted_takes_its_placements_in_one_step() {
     let mut e = room();
-    let d = create(&mut e, long_walls(&e)).unwrap();
+    let lw = long_walls(&e);
+    let d = create(&mut e, lw).unwrap();
     let s = sheet(&mut e);
     sheet_view::place(&mut e, s, &Payload::Schedule(key(&d)), (100.0, 100.0), 0.0).unwrap();
     sheet_view::place(&mut e, s, &Payload::Schedule("walls".into()), (200.0, 100.0), 0.0).unwrap();
@@ -138,7 +141,8 @@ fn a_view_stored_without_a_number_gets_one_when_placed() {
 #[test]
 fn updating_a_view_keeps_its_name_and_number() {
     let mut e = room();
-    let d = create(&mut e, long_walls(&e)).unwrap();
+    let lw = long_walls(&e);
+    let d = create(&mut e, lw).unwrap();
     let mut changed = d.clone();
     changed.name = "ignored".into();
     changed.sort = Some(("len".into(), true));
