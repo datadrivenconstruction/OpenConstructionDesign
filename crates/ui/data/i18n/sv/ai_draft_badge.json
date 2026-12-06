@@ -1,0 +1,6 @@
+{
+ "ai.draft_badge.apply": "Verkställ",
+ "ai.draft_badge.apply_tip": "Skriver in utkastet i modellen som ett ångra-steg. Är utkastets kort dolt öppnas det först.",
+ "ai.draft_badge.reject": "Avvisa",
+ "ai.draft_badge.reject_tip": "Förkastar utkastet. Modellen förblir som den är. Ångra gör detsamma medan ett utkast visas."
+}

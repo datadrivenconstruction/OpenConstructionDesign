@@ -1,0 +1,6 @@
+{
+ "ai.draft_badge.apply": "Použít",
+ "ai.draft_badge.apply_tip": "Zapíše koncept do modelu jako jeden krok zpět. Je-li karta konceptu skrytá, nejprve se otevře.",
+ "ai.draft_badge.reject": "Zamítnout",
+ "ai.draft_badge.reject_tip": "Zahodí koncept. Model zůstane, jak je. Dokud je koncept zobrazen, totéž udělá Zpět."
+}

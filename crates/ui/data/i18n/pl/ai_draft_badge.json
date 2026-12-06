@@ -1,0 +1,6 @@
+{
+ "ai.draft_badge.apply": "Zastosuj",
+ "ai.draft_badge.apply_tip": "Zapisuje szkic w modelu jako jeden krok cofania. Jeśli karta szkicu jest ukryta, najpierw się otwiera.",
+ "ai.draft_badge.reject": "Odrzuć",
+ "ai.draft_badge.reject_tip": "Odrzuca szkic. Model pozostaje bez zmian. Cofnij robi to samo, dopóki szkic jest widoczny."
+}

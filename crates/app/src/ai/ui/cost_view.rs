@@ -90,8 +90,12 @@ pub fn set_currency(code: &str) {
 
 /// An amount with the currency of the prices it was computed from.
 pub(super) fn money(cat: &Catalog, v: f64) -> String {
-    let amount = crate::units::fmt_num_lang(v, 2, cat.lang);
-    CURRENCY.with(|c| cat.tf("ai.money", &[("amount", &amount), ("currency", c.borrow().as_str())]))
+    in_currency(cat, &crate::units::fmt_num_lang(v, 2, cat.lang))
+}
+
+/// An amount or a range of amounts, with the currency named once.
+fn in_currency(cat: &Catalog, amount: &str) -> String {
+    CURRENCY.with(|c| cat.tf("ai.money", &[("amount", amount), ("currency", c.borrow().as_str())]))
 }
 
 /// Brief: tokens and one price (the charged one when the server reported it). Detailed: tokens
@@ -371,7 +375,8 @@ fn range(cat: &Catalog, a: String, b: String) -> String {
 pub fn estimate_text(cat: &Catalog, e: &PlanEstimate) -> String {
     let mut parts = Vec::new();
     if let Some((a, b)) = e.cost {
-        let r = range(cat, money(cat, a), money(cat, b));
+        let num = |v: f64| crate::units::fmt_num_lang(v, 2, cat.lang);
+        let r = in_currency(cat, &range(cat, num(a), num(b)));
         parts.push(cat.tf("ai.cost.plan_cost", &[("cost", &r)]));
     }
     if let Some((a, b)) = e.secs {
