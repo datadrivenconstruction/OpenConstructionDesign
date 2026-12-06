@@ -144,7 +144,7 @@ mod tests {
         assert!(finish(&mut e, &mut w, Out::Ok));
         assert_eq!((e.tool.units, crate::units::active_units()), (Units::Imperial, Units::Imperial));
         assert_eq!(e.undo_len(), steps + 1);
-        assert_eq!(e.next_label(true), Some(crate::tr("hist.units", &[]).to_lowercase()));
+        assert_eq!(e.next_label(true), Some(crate::tr("hist.units", &[])));
         e.undo();
         assert_eq!((e.tool.units, crate::units::active_units()), (Units::Metric, Units::Metric));
         e.redo();
