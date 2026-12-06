@@ -1,6 +1,0 @@
-{
- "ux_ai_e2e_c.badge.apply": "应用",
- "ux_ai_e2e_c.badge.apply_tip": "将草稿作为一个撤销步骤写入模型。若草稿卡片已隐藏，会先打开它。",
- "ux_ai_e2e_c.badge.reject": "拒绝",
- "ux_ai_e2e_c.badge.reject_tip": "丢弃草稿，模型保持不变。显示草稿时，撤销也有同样效果。"
-}

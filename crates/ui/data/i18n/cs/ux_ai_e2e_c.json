@@ -1,6 +1,0 @@
-{
- "ux_ai_e2e_c.badge.apply": "Použít",
- "ux_ai_e2e_c.badge.apply_tip": "Zapíše koncept do modelu jako jeden krok zpět. Je-li karta konceptu skrytá, nejprve se otevře.",
- "ux_ai_e2e_c.badge.reject": "Zamítnout",
- "ux_ai_e2e_c.badge.reject_tip": "Zahodí koncept. Model zůstane, jak je. Dokud je koncept zobrazen, totéž udělá Zpět."
-}

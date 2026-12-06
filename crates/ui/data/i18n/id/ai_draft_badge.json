@@ -1,0 +1,6 @@
+{
+ "ai.draft_badge.apply": "Terapkan",
+ "ai.draft_badge.apply_tip": "Menulis draf ke model sebagai satu langkah urungkan. Jika kartu draf tersembunyi, kartu itu dibuka lebih dulu.",
+ "ai.draft_badge.reject": "Tolak",
+ "ai.draft_badge.reject_tip": "Membuang draf. Model tetap seperti semula. Urungkan melakukan hal yang sama selama draf ditampilkan."
+}

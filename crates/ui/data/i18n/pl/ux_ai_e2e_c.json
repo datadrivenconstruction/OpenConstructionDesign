@@ -1,6 +1,0 @@
-{
- "ux_ai_e2e_c.badge.apply": "Zastosuj",
- "ux_ai_e2e_c.badge.apply_tip": "Zapisuje szkic w modelu jako jeden krok cofania. Jeśli karta szkicu jest ukryta, najpierw się otwiera.",
- "ux_ai_e2e_c.badge.reject": "Odrzuć",
- "ux_ai_e2e_c.badge.reject_tip": "Odrzuca szkic. Model pozostaje bez zmian. Cofnij robi to samo, dopóki szkic jest widoczny."
-}
