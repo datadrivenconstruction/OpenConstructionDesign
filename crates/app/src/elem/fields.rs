@@ -1062,17 +1062,17 @@ pub static FIELDS: &[Field] = &[
     plain!("mass", "void", "yesno", "", ["void"], Model::mass, Model::update_mass, void),
     plain!("mass", "inplace", "yesno", "", ["inplace"], Model::mass, Model::update_mass, inplace),
     // the history panel: Convert, then the parameter cells (edit_mass_timeline), one undo step
-    field!("mass", "form", "choice", "plain or timeline; timeline turns the form history into editable steps", [],
+    field!("mass", "history", "choice", "plain or timeline; timeline turns the form history into editable steps", [],
         |m, id| Ok(if m.mass_timeline(id)?.is_some() { "timeline" } else { "plain" }.to_string()),
         |m, id, t| match (t.trim(), m.mass_timeline(id)?.is_some()) {
             ("timeline", false) => m.mass_to_timeline(id),
             ("timeline", true) | ("plain", false) => Ok(()),
             ("plain", true) => bad("a timeline does not go back to a plain form history"),
-            _ => bad("form is plain or timeline"),
+            _ => bad("history is plain or timeline"),
         }),
     field!("mass", "params", "list", "JSON object of the timeline parameters and their expressions, as {\"Depth\": \"2m\"}", [],
         |m, id| {
-            let t = m.mass_timeline(id)?.ok_or_else(|| Error::Invalid("not a property of this element: set form to timeline first".into()))?;
+            let t = m.mass_timeline(id)?.ok_or_else(|| Error::Invalid("not a property of this element: set history to timeline first".into()))?;
             let o: serde_json::Map<String, J> = t.params.iter().map(|p| (p.name.clone(), J::String(p.expr.clone()))).collect();
             Ok(J::Object(o).to_string())
         },

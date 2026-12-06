@@ -474,8 +474,8 @@ mod tests {
         assert!((v(&m) - 4.0 * v0).abs() < 1e-9);
         m.undo().unwrap();
         assert!((v(&m) - v0).abs() < 1e-9, "one undo puts it back");
-        assert_eq!(crate::elem::api::set(&mut m, "mass", id, "form", "timeline", &all).ok(), Some(()));
-        assert!(crate::elem::api::set(&mut m, "mass", id, "form", "plain", &all).is_err());
+        assert_eq!(crate::elem::api::set(&mut m, "mass", id, "history", "timeline", &all).ok(), Some(()));
+        assert!(crate::elem::api::set(&mut m, "mass", id, "history", "plain", &all).is_err());
     }
 
     #[test]

@@ -212,7 +212,8 @@ fn range_get(m: &Model, id: i64) -> Result<String, Error> {
 
 fn range_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
     let form = "[cut, bottom, depth, top or none], m from the level";
-    let v: Vec<J> = json_of(t, form)?;
+    // the listed text writes none for no top
+    let v: Vec<J> = json_of(&t.replace("none", "null"), form)?;
     let n = |j: &J| j.as_f64().filter(|x| x.is_finite());
     let r = match v.as_slice() {
         [c, b, d, top] => ViewRange {
