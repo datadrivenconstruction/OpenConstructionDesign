@@ -1,0 +1,13 @@
+{
+ "tool.sketch.finish_tip": "Fecha o contorno e cria o elemento (Enter)",
+ "tool.sketch.cancel_tip": "Descarta todo o contorno; a ferramenta continua ativa (Esc volta um ponto)",
+ "tool.sketch.cancel_none": "Nada esboçado ainda",
+ "tool.err.no_walls_picked": "Clique primeiro nas paredes do contorno",
+ "hint.floor.made": "Criado: Pavimento · clique para o próximo",
+ "hint.struct_slab.made": "Criado: Laje estrutural · clique para o próximo",
+ "hint.ceiling.made": "Criado: Teto · clique para o próximo",
+ "hint.roof.made": "Criado: Cobertura · clique para o próximo",
+ "hint.ceiling.pick": "Teto: clique dentro de um circuito de paredes · para esboçar o contorno, desative “Automático a partir das paredes”",
+ "cmd.arch.floor.gloss": "laje do pavimento",
+ "cmd.arch.ceiling.gloss": "forro suspenso, sob a laje"
+}

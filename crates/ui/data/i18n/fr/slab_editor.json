@@ -1,0 +1,13 @@
+{
+ "tool.sketch.finish_tip": "Ferme le contour et crée l’élément (Entrée)",
+ "tool.sketch.cancel_tip": "Abandonne tout le contour ; l’outil reste actif (Échap recule d’un point)",
+ "tool.sketch.cancel_none": "Rien n’est encore esquissé",
+ "tool.err.no_walls_picked": "Cliquez d’abord sur les murs du contour",
+ "hint.floor.made": "Créé : Plancher · cliquez pour le suivant",
+ "hint.struct_slab.made": "Créé : Dalle structurelle · cliquez pour le suivant",
+ "hint.ceiling.made": "Créé : Plafond · cliquez pour le suivant",
+ "hint.roof.made": "Créé : Toiture · cliquez pour le suivant",
+ "hint.ceiling.pick": "Plafond : cliquez à l’intérieur d’une boucle de murs · pour esquisser le contour, désactivez « Automatique depuis les murs »",
+ "cmd.arch.floor.gloss": "dalle du niveau",
+ "cmd.arch.ceiling.gloss": "suspendu, sous la dalle"
+}

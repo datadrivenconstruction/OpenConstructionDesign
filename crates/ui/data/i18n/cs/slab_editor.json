@@ -1,0 +1,13 @@
+{
+ "tool.sketch.finish_tip": "Uzavře obrys a vytvoří prvek (Enter)",
+ "tool.sketch.cancel_tip": "Zahodí celý obrys; nástroj zůstane aktivní (Esc vrátí jeden bod)",
+ "tool.sketch.cancel_none": "Zatím není nic nakresleno",
+ "tool.err.no_walls_picked": "Nejprve klepněte na stěny obrysu",
+ "hint.floor.made": "Vytvořeno: Podlaha · klepněte pro další",
+ "hint.struct_slab.made": "Vytvořeno: Nosná deska · klepněte pro další",
+ "hint.ceiling.made": "Vytvořeno: Strop · klepněte pro další",
+ "hint.roof.made": "Vytvořeno: Střecha · klepněte pro další",
+ "hint.ceiling.pick": "Strop: klepněte dovnitř smyčky stěn · pro kreslení obrysu vypněte „Automaticky ze stěn“",
+ "cmd.arch.floor.gloss": "deska na podlaží",
+ "cmd.arch.ceiling.gloss": "zavěšený, pod deskou"
+}
