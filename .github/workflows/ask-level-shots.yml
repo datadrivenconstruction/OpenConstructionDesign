@@ -1,7 +1,7 @@
 name: ask-level-shots
 on:
   push:
-    branches: [pick/ai-ask-level-shots]
+    branches: [pick/ai-ask-level-shots2]
 permissions:
   contents: read
 env:
