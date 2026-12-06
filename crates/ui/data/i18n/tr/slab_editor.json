@@ -1,0 +1,13 @@
+{
+ "tool.sketch.finish_tip": "Konturu kapatır ve öğeyi oluşturur (Enter)",
+ "tool.sketch.cancel_tip": "Tüm konturu atar; araç etkin kalır (Esc bir nokta geri alır)",
+ "tool.sketch.cancel_none": "Henüz bir şey çizilmedi",
+ "tool.err.no_walls_picked": "Önce konturun duvarlarına tıklayın",
+ "hint.floor.made": "Oluşturuldu: Döşeme · sonraki için tıklayın",
+ "hint.struct_slab.made": "Oluşturuldu: Taşıyıcı döşeme · sonraki için tıklayın",
+ "hint.ceiling.made": "Oluşturuldu: Tavan · sonraki için tıklayın",
+ "hint.roof.made": "Oluşturuldu: Çatı · sonraki için tıklayın",
+ "hint.ceiling.pick": "Tavan: bir duvar döngüsünün içine tıklayın · konturu çizmek için “Duvarlardan otomatik” seçeneğini kapatın",
+ "cmd.arch.floor.gloss": "kattaki döşeme plağı",
+ "cmd.arch.ceiling.gloss": "asma, döşemenin altında"
+}
