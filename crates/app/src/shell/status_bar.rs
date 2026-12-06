@@ -48,6 +48,8 @@ pub struct State {
     /// (project, saved head) seen last frame: a moved head on the same project is a save.
     mark: Option<(u64, u64)>,
     saved_at: Option<String>,
+    /// `app.messages` ran: the messages popover opens on the next frame.
+    pub open_msgs: bool,
 }
 
 impl Default for State {
@@ -60,6 +62,7 @@ impl Default for State {
             fps: Fps::default(),
             mark: None,
             saved_at: None,
+            open_msgs: false,
         }
     }
 }
@@ -464,6 +467,10 @@ impl Fps {
 
 // ---------------------------------------------------------------- commands
 
+fn h_messages(a: &mut EditorApp) {
+    a.sbar.open_msgs = true;
+}
+
 fn h_grid(a: &mut EditorApp) {
     a.sbar.grid = !a.sbar.grid;
     sync(a);
@@ -514,6 +521,7 @@ pub fn register(a: &mut EditorApp) {
         ("view.snap_toggle", h_snap),
         ("view.ortho_toggle", h_ortho),
         (crate::plan_hud::FULL_AXES_CMD, h_axes),
+        ("app.messages", h_messages),
     ];
     for (id, h) in list {
         a.register_command(id, *h);
@@ -792,6 +800,9 @@ fn calm_task(a: &mut EditorApp, now: f64) -> Option<crate::jobs::JobView> {
 
 /// The bar: gather, paint, then act (commands run after painting, never mid-frame).
 pub fn show(a: &mut EditorApp, ui: &mut egui::Ui) {
+    if std::mem::take(&mut a.sbar.open_msgs) {
+        open_messages(ui.ctx());
+    }
     let (now, dt) = ui.input(|i| (i.time, i.unstable_dt));
     a.sbar.fps.push(a.view3d, dt, now);
     sync(a);

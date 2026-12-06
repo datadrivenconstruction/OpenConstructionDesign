@@ -245,6 +245,7 @@
  "cmd.mod.distribute.desc": "Verteilt die gewählten Elemente gleichmäßig entlang einer Wand. Elemente und eine Wand wählen.",
  "cmd.ann.number.desc": "Nummeriert Elemente der Reihe nach. Die Elemente in der gewünschten Folge anklicken.",
  "cmd.data.clash_report.desc": "Erstellt einen Bericht der gefundenen Kollisionen. Zuerst die Kollisionssuche ausführen.",
- "cmd.mod.demolish.desc": "Markiert die gewählten Elemente in der aktuellen Phase als abgebrochen. Zuerst Elemente wählen.",
- "cmd.mgr.project_params.desc": "Öffnet die Projektparameter: Parameter für Kategorien hinzufügen und bearbeiten."
+ "cmd.mod.demolish.desc": "Markiert die gewählten Elemente in der aktuellen Phase zum Abbruch. Zuerst Elemente wählen.",
+ "cmd.mgr.project_params.desc": "Öffnet die Projektparameter: Parameter für Kategorien hinzufügen und bearbeiten.",
+ "cmd.app.messages.desc": "Öffnet die Liste der Meldungen dieser Sitzung: Fehler, Warnungen und Ergebnisse, die neuesten zuerst"
 }

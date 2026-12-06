@@ -208,5 +208,17 @@
  "whereis.ann.region": "hatch, filled region, fill, pattern fill",
  "whereis.ann.detail_line": "line, polyline, draft line, 2d line",
  "whereis.ann.spot_elev": "level mark, height mark, spot level, elevation mark",
- "whereis.app.history": "undo history, journal, history list"
+ "whereis.app.history": "undo history, journal, history list",
+ "whereis.view.detail_level": "Detail level",
+ "whereis.mgr.design_options": "Design options",
+ "whereis.view.drafting_open": "Drafting view",
+ "whereis.view.elevation": "Elevation view",
+ "whereis.view.filters": "View filters",
+ "whereis.arch.solid_extrusion": "Solid form",
+ "whereis.arch.skylight": "Roof window",
+ "whereis.arch.roof": "Hip roof, Gable roof, Shed roof",
+ "whereis.help.whats_new": "Release notes",
+ "whereis.app.tips": "Hints",
+ "whereis.app.messages": "Notifications, Message log",
+ "cmd.app.messages": "Messages"
 }

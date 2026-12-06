@@ -19,7 +19,7 @@
  "phui.demolished": "Abbruchphase",
  "phui.none": "Keine",
  "phui.demolish_pick": "Abbrechen: Elemente wählen",
- "phui.demolish_done": "Abgebrochen: {n} · Phasenabbruch: {count} Elem., {v} {vu}",
+ "phui.demolish_done": "Zum Abbruch markiert: {n} · Abbruch in der Phase: {count} Elem., {v} {vu}",
  "phui.filter.off": "Kein Filter",
  "phui.filter.complete": "Vollständig",
  "phui.filter.existing": "Bestand (Aufmaß)",

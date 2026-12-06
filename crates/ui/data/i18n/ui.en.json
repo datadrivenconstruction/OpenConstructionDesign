@@ -193,5 +193,6 @@
   "=0": "No warnings",
   "one": "# warning",
   "other": "# warnings"
- }
+ },
+ "palette.did_you_mean": "Did you mean…"
 }

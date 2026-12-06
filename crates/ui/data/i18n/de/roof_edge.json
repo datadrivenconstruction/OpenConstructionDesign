@@ -27,7 +27,7 @@
  "roof_edge.hint.skylight": "Auf eine Dachneigung klicken, um das Dachfenster zu setzen",
  "roof_edge.hint.drains": "Klicken, um Abläufe zu setzen · Esc — beenden",
  "cmd.arch.roof_edges": "Dachkanten und Ausläufe",
- "cmd.arch.sweep_profiles": "Profile entlang Pfad",
+ "cmd.arch.sweep_profiles": "Profil bearbeiten",
  "roof_edge.deleted": "Gelöscht",
  "roof_edge.gone": "Das Element existiert nicht mehr",
  "roof_edge.hint.skylight_next": "Dachfenster gesetzt. Klicken, um ein weiteres zu setzen · Esc — beenden",
