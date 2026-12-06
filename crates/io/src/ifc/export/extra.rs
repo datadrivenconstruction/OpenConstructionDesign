@@ -332,7 +332,13 @@ pub(super) fn all(
         );
         let (area, vol) = (mesh.area(), mesh.volume().abs());
         if area.is_finite() && vol.is_finite() {
+            let (lo, hi) = ddc_geom::gsolid::bbox(mesh);
+            let (dx, dy, dz) = (hi.x - lo.x, hi.y - lo.y, hi.z - lo.z);
+            let len = if *kind == "column" { dz } else { dx.max(dy).max(dz) };
+            let len = if len.is_finite() { len } else { 0.0 };
             let q = [
+                ("Length", 0, len),
+                ("CrossSectionArea", 1, if len > 0.0 { vol / len } else { 0.0 }),
                 ("GrossSurfaceArea", 1, area),
                 ("NetSurfaceArea", 1, area),
                 ("GrossVolume", 2, vol),
