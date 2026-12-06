@@ -1653,3 +1653,22 @@ fn the_export_takes_the_project_length_unit_unless_one_is_asked_for() {
     let (t, _) = export_ifc_with(&src, &IfcOptions { length_unit: Some(LengthUnit::Metre), ..opts(IfcSchema::Ifc4) }).unwrap();
     assert!(t.contains("IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.)") && !t.contains(".MILLI.,.METRE."));
 }
+
+#[test]
+fn the_header_names_the_project_and_the_software_version() {
+    let mut m = Model::open(":memory:").unwrap();
+    m.add_level("L0", 0.0).unwrap();
+    let mut info = m.project_info().unwrap();
+    info.name = "Haus Muster".into();
+    m.set_project_info(&info).unwrap();
+    for schema in [IfcSchema::Ifc4, IfcSchema::Ifc2x3, IfcSchema::Ifc4x3] {
+        let (t, _) = export_ifc_with(&m, &opts(schema)).unwrap();
+        let line = t.lines().find(|l| l.starts_with("FILE_NAME")).unwrap();
+        assert!(line.contains("'Haus Muster.ifc'"), "{schema:?}: {line}");
+        let app = format!("'DDC OpenConstructionDesign {}'", env!("CARGO_PKG_VERSION"));
+        assert!(line.contains(&app), "{schema:?}: {line}");
+    }
+    let (t, _) = export_ifc_with(&m, &opts(IfcSchema::Ifc2x3)).unwrap();
+    let version = format!("'{}','DDC OpenConstructionDesign'", env!("CARGO_PKG_VERSION"));
+    assert!(t.contains(&version), "owner history application lacks the version");
+}
