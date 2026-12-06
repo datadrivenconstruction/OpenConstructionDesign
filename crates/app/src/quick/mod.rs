@@ -373,6 +373,9 @@ fn palette_hint(app: &mut EditorApp) {
     app.quick.hint_for = key;
 }
 
+/// Commands whose end raises their own toast with Undo: a second one would say the same.
+const OWN_TOAST: [&str; 1] = ["ai.apply"];
+
 /// A command ran (the use counter grew): palette arguments, history step label,
 /// and the "Undo" strip for commands that changed the model.
 pub(crate) fn track_runs(app: &mut EditorApp) {
@@ -408,13 +411,15 @@ pub(crate) fn track_runs(app: &mut EditorApp) {
             let kind = app.ed.history().0.last().cloned().unwrap_or_default();
             let name = label(app, &id);
             app.quick.labels.insert(depth - 1, (kind, name.clone()));
-            let text = app.ed.status.take().unwrap_or(name);
-            let cased = ddc_ui::notify::sentence_case(text.clone());
-            app.sh.toasts.live.retain(|t| t.text != text && t.text != cased);
-            let undo = app.undo_label();
-            app.sh
-                .toasts
-                .push_step(Level::Info, text, undo, "edit.undo", Some(entry));
+            if !OWN_TOAST.contains(&id.as_str()) {
+                let text = app.ed.status.take().unwrap_or(name);
+                let cased = ddc_ui::notify::sentence_case(text.clone());
+                app.sh.toasts.live.retain(|t| t.text != text && t.text != cased);
+                let undo = app.undo_label();
+                app.sh
+                    .toasts
+                    .push_step(Level::Info, text, undo, "edit.undo", Some(entry));
+            }
         }
     }
     // a relaunch inside arguments (level change) is not a new command
