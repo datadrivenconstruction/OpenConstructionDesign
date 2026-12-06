@@ -7,6 +7,7 @@
 #[path = "../e2e_common/mod.rs"]
 mod e2e_common;
 
+mod ai_only_tools;
 mod dialog_probe_coverage;
 mod e2e_contracts;
 mod e2e_mep_manual;
