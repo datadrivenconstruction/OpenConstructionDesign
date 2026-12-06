@@ -1057,6 +1057,17 @@ impl PlanView {
             painter.add(egui::Shape::line(pts, under));
         }
         bake_end(ui, &painter, &mut self.body_mesh, body_key, body_from);
+        // an area plan: every room in the colour of its DIN 277 category, under the walls
+        if let Some(a) = &ed.area_plan {
+            for r in &ed.rooms {
+                if let Some(&(_, c)) = a.fills.iter().find(|f| f.0 == r.id) {
+                    let col = Color32::from_rgba_unmultiplied(c[0], c[1], c[2], 150);
+                    if let Some(sh) = region_fill(&r.rings, &[], &to_s, col) {
+                        painter.add(sh);
+                    }
+                }
+            }
+        }
         // walls; under the cursor (select mode) a hover outline, selected ones in the selection color, as in 3D
         let hovered = hot.and_then(|s| match s {
             Sel::Wall(id) => Some(id),
@@ -1645,6 +1656,7 @@ impl PlanView {
                 }
             }
         }
+        crate::area_plan_ui::legend(ui, ed, crate::ai::ui::card::free_part(rect), t);
         self.b.draw(ui, &painter, ed, &to_s, rect, t);
         crate::modify_tools::dims::draw_selected(&painter, ed, &self.dims, &to_s, t);
         crate::isolate::Vis::restore(ed, stash);

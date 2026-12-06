@@ -369,3 +369,16 @@ fn room_finishes_are_set_by_the_assistant_as_the_panel_sets_them() {
         assert_eq!(get(&a.core.ed.model, f), get(&fx.ed.model, f), "{f}");
     }
 }
+
+#[test]
+fn the_assistant_gives_a_din277_category_by_the_same_set_as_the_hand() {
+    let (ed, room) = crate::editor::area_plan::tests::boxed();
+    let mut r = PureRun::of_editor(&ed, "din277");
+    let target = format!("room:{room}");
+    // the key as a model writes it, lower-cased and spaced
+    set_by_tool(&mut r, target.clone(), json!({"DIN 277": "nuf 3"}));
+    assert_eq!(r.core.ed.model.area_category(room).unwrap(), Some(ddc_model::Din277::Nuf3));
+    let o = r.call("update_elements", &json!({"title": "t", "target": {"refs": [target]}, "set": {"DIN 277": "NUF9"}}));
+    assert!(o.is_error && o.text.contains("NUF1") && o.text.contains("VF"), "{}", o.text);
+    assert_eq!(r.core.ed.model.area_category(room).unwrap(), Some(ddc_model::Din277::Nuf3));
+}

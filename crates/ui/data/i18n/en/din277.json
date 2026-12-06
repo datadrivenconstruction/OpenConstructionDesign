@@ -1,0 +1,23 @@
+{
+ "din277.cat.nuf1": "NUF 1 living and residence",
+ "din277.cat.nuf2": "NUF 2 office work",
+ "din277.cat.nuf3": "NUF 3 production and research",
+ "din277.cat.nuf4": "NUF 4 storage and sales",
+ "din277.cat.nuf5": "NUF 5 education and culture",
+ "din277.cat.nuf6": "NUF 6 healing and care",
+ "din277.cat.nuf7": "NUF 7 other uses",
+ "din277.cat.tf": "TF technical area",
+ "din277.cat.vf": "VF circulation area",
+ "din277.clear": "Clear category",
+ "din277.col.category": "Category",
+ "din277.col.total": "Building",
+ "din277.give_hint": "Click a category for {n} selected rooms",
+ "din277.guessed": "{n} rooms counted by their names",
+ "din277.menu": "Area plan DIN 277 on/off",
+ "din277.pick_rooms": "Select rooms, then click a category",
+ "din277.sum.bgf": "BGF gross floor area",
+ "din277.sum.kgf": "KGF construction area",
+ "din277.sum.nrf": "NRF net room area",
+ "din277.sum.nuf": "NUF usable area",
+ "din277.title": "Area plan DIN 277"
+}

@@ -150,6 +150,8 @@ pub(super) fn set_fields(m: &mut Model, run: &mut Run, t: &Targets, fields: &[Fi
     if fields.is_empty() {
         return Err(bad_value("`set` without fields"));
     }
+    let din = din277_fields(m, fields)?;
+    let fields: &[Field] = din.as_deref().unwrap_or(fields);
     let defs = m.params()?;
     let rows = targets(m, run, t)?;
     if fields.iter().any(|f| f.name == "name") {
@@ -178,6 +180,40 @@ pub(super) fn set_fields(m: &mut Model, run: &mut Run, t: &Targets, fields: &[Fi
         set_row(m, run, cat, id, fields, &defs, &mut types_done)?;
     }
     Ok(())
+}
+
+/// A DIN 277 category given by hand, by the assistant or in a sheet: the key is checked and
+/// written in its one spelling, and the room parameter that holds it is defined with the first
+/// value, in the same undo step. None: no such field.
+fn din277_fields(m: &mut Model, fields: &[Field]) -> Result<Option<Vec<Field>>, Fail> {
+    use crate::din277::{param_spec, Din277, PARAM};
+    // the assistant's keys come lower-cased ("din 277"); "DIN277" and "din_277" are the same
+    let squash = |s: &str| s.chars().filter(|c| c.is_alphanumeric()).collect::<String>().to_lowercase();
+    let is_din = |f: &Field| squash(f.name.strip_prefix(PARAM_PREFIX).unwrap_or(&f.name)) == squash(PARAM);
+    if !fields.iter().any(is_din) {
+        return Ok(None);
+    }
+    let mut out = fields.to_vec();
+    for f in out.iter_mut().filter(|f| is_din(f)) {
+        f.name = PARAM.to_string();
+        let v = match &f.value.v {
+            J::Null => J::Null,
+            J::String(t) if t.trim().is_empty() => J::Null,
+            J::String(t) => match Din277::parse(t) {
+                Some(c) => J::String(c.key().to_string()),
+                None => {
+                    let keys: Vec<&str> = Din277::ALL.iter().map(|c| c.key()).collect();
+                    return Err(bad_value(format!("`{PARAM}`: \"{t}\" is not a DIN 277 category; one of {}", keys.join(", "))));
+                }
+            },
+            other => return Err(bad_value(format!("`{PARAM}` needs a category key as text, got {other}"))),
+        };
+        f.value.v = v;
+    }
+    if m.param_by_name(PARAM)?.is_none() {
+        m.apply_edits(&[Edit::NewParam(param_spec())])?;
+    }
+    Ok(Some(out))
 }
 
 /// `type.rename` and `type.set`, lowered like `set` on the type row.

@@ -647,7 +647,8 @@ pub fn place_items(ed: &Editor, ru: bool) -> Vec<(Payload, String, String)> {
                 .into_iter()
                 .map(|s| format!("{}:{}", io::SHEET_LIST, s.0)),
         )
-        .chain(io::LEGENDS.iter().map(|k| k.to_string()));
+        .chain(io::LEGENDS.iter().map(|k| k.to_string()))
+        .chain(std::iter::once(io::AREA_PLAN.to_string()));
     for key in keys {
         let label = item_title(ed, &key, ru);
         out.push((Payload::Schedule(key), label, String::new()));
@@ -682,6 +683,7 @@ pub fn item_title(ed: &Editor, key: &str, ru: bool) -> String {
         io::LEGEND_MATERIALS => msg(ru, "sheets.item.legend_materials", &[]),
         io::LEGEND_WALL_TYPES => msg(ru, "sheets.item.legend_wall_types", &[]),
         io::LEGEND_LINES => msg(ru, "sheets.item.legend_lines", &[]),
+        io::AREA_PLAN => msg(ru, "din277.title", &[]),
         _ => key.to_string(),
     }
 }

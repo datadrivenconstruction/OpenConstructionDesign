@@ -1,0 +1,23 @@
+{
+ "din277.cat.nuf1": "NUF 1 vivienda y estancia",
+ "din277.cat.nuf2": "NUF 2 trabajo de oficina",
+ "din277.cat.nuf3": "NUF 3 producción e investigación",
+ "din277.cat.nuf4": "NUF 4 almacén y venta",
+ "din277.cat.nuf5": "NUF 5 educación y cultura",
+ "din277.cat.nuf6": "NUF 6 salud y cuidados",
+ "din277.cat.nuf7": "NUF 7 otros usos",
+ "din277.cat.tf": "TF superficie técnica",
+ "din277.cat.vf": "VF superficie de circulación",
+ "din277.clear": "Quitar categoría",
+ "din277.col.category": "Categoría",
+ "din277.col.total": "Edificio",
+ "din277.give_hint": "Pulse una categoría para {n} locales seleccionados",
+ "din277.guessed": "{n} locales contados por su nombre",
+ "din277.menu": "Plano de superficies DIN 277 sí/no",
+ "din277.pick_rooms": "Seleccione locales y luego una categoría",
+ "din277.sum.bgf": "BGF superficie bruta",
+ "din277.sum.kgf": "KGF superficie de construcción",
+ "din277.sum.nrf": "NRF superficie neta de locales",
+ "din277.sum.nuf": "NUF superficie útil",
+ "din277.title": "Plano de superficies DIN 277"
+}

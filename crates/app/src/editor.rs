@@ -26,6 +26,7 @@ thread_local! {
     static CUT_QUERIES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
+pub mod area_plan;
 pub mod bodies;
 pub mod busy;
 pub mod cw;
@@ -325,6 +326,8 @@ pub struct Editor {
     pub pick_cw: pick_index::PickCache,
     /// Rooms of the current level (outlines for picking by clicking inside).
     pub rooms: Vec<RoomItem>,
+    /// The current level's plan as a DIN 277 area plan (`area_plan`); None: a floor plan.
+    pub area_plan: Option<area_plan::Shown>,
     /// Tags of the current level (a per-frame cache of `Model::tags`: hit-test and drawing).
     pub tags: Vec<ddc_model::Tag>,
     /// Imported bodies of the current level (plan outline, picking, editing).
@@ -539,6 +542,7 @@ impl Editor {
             work_plane: None,
             pick_cw: Default::default(),
             rooms: vec![],
+            area_plan: None,
             tags: vec![],
             bodies: vec![],
             bodies_through: vec![],
@@ -814,6 +818,7 @@ impl Editor {
             .retain(|s| !matches!(s, Sel::Mass(id) if !ms.contains(id)));
         self.views = self.model.view_defs()?;
         self.rooms = levels::load_rooms(&self.model, self.level);
+        self.area_plan = area_plan::load(&self.model, self.level);
         self.tags = self.model.tags(self.level).unwrap_or_default();
         self.bodies = self.body_cache.level(&self.model, self.level);
         self.bodies_through = self.body_cache.through(self.level, self.elevation);

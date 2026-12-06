@@ -349,7 +349,7 @@ impl JournalSince for Model {
     }
 }
 
-fn envelope(title: &str, ops: Vec<Op>) -> Envelope {
+pub(super) fn envelope(title: &str, ops: Vec<Op>) -> Envelope {
     let mut env = Envelope::new(Actor::User, title);
     env.groups.push(Group {
         id: 0,

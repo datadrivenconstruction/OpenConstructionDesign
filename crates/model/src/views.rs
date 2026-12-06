@@ -42,6 +42,8 @@ pub enum Side {
 pub enum ViewPrim {
     /// A view annotation (text, detail line and region, joint element, mark, cloud).
     Anno { item: crate::Anno },
+    /// A room of an area plan filled with the colour of its DIN 277 category: [outer, holes...].
+    AreaFill { room: i64, rgb: [u8; 3], rings: Vec<Vec<P>> },
     /// A wall layer section (fill/hatch by material, outline is the cut line).
     Cut {
         wall: i64,
@@ -439,6 +441,14 @@ impl Model {
         }
         let (walls, joined) = load_walls_at(db, spec.level, elev, tol, Some(spec.cut_height))?;
         let mut prims = vec![];
+        // an area plan: the rooms filled by their DIN 277 category, under everything else
+        if self.is_area_plan(spec.level)? {
+            for r in self.area_rooms(Some(spec.level))? {
+                if let (Some(c), false) = (r.cat, r.rings.is_empty()) {
+                    prims.push(ViewPrim::AreaFill { room: r.room, rgb: c.rgb(), rings: r.rings });
+                }
+            }
+        }
         let mut ops_all: Vec<(usize, OpRow)> = vec![];
         let mut op_st = db.prepare(
             "SELECT id,along,width,sill,height,kind,swing_side,swing_hinge FROM opening WHERE wall=?1 ORDER BY along, id",

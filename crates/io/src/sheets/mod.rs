@@ -37,6 +37,8 @@ mod table;
 mod tests;
 #[cfg(test)]
 mod tests_output;
+#[cfg(test)]
+mod tests_area_plan;
 mod view_style;
 
 pub use anno::{anno_fmt, view_anno_fmt, AnnoFmt};
@@ -47,6 +49,7 @@ pub use dset::{
     DsetOptions, Foot, Part, Planned, Region, SCHEDULES,
 };
 pub use dset_country::North;
+pub use dset_area::{din277 as din277_table, AREA_PLAN};
 pub use dwg_model::{model_to_dwg, DwgBuild, DwgFile};
 pub use dset_check::{check_set, DsetReport};
 pub use output::{
@@ -481,6 +484,14 @@ impl Pen<'_> {
             },
         ));
     }
+    /// A colour fill; `gray` is its lightness for a black-and-white print.
+    fn fill_rgb(&mut self, rings: Vec<Vec<[f64; 2]>>, rgb: [u8; 3], layer: usize) {
+        let gray = ((u32::from(rgb[0]) * 299 + u32::from(rgb[1]) * 587 + u32::from(rgb[2]) * 114) / 1000) as u8;
+        self.fill(rings, gray, layer);
+        if let Some((_, Mark::Fill { rgb: c, .. })) = self.out.last_mut() {
+            *c = Some(rgb);
+        }
+    }
     fn rect(&mut self, x: f64, y: f64, w: f64, h: f64, weight: f64, layer: usize) {
         self.line(
             vec![[x, y], [x + w, y], [x + w, y + h], [x, y + h]],
@@ -793,6 +804,10 @@ pub fn compose_styled(
             let under = vp.scale < POCHE_FROM && paint.is_some_and(|e| e.over.fill.is_some());
             match p {
                 ViewPrim::Anno { item } => anno::draw_anno(&mut pen, &tf, item, vp.scale, &fmt),
+                ViewPrim::AreaFill { rgb, rings, .. } => {
+                    let rs: Vec<Vec<[f64; 2]>> = rings.iter().map(|r| r.iter().map(|&q| tf(q)).collect()).collect();
+                    pen.fill_rgb(rs, *rgb, DETAIL);
+                }
                 ViewPrim::Cut { material, ring, .. } => {
                     let r: Vec<[f64; 2]> = ring.iter().map(|&q| tf(q)).collect();
                     if vp.scale >= POCHE_FROM {

@@ -46,6 +46,7 @@ mod qa37b_tests;
 #[cfg(test)]
 mod ux29e_tests;
 pub mod annot_text;
+pub mod area_plan_ui;
 pub mod doc_lang;
 pub mod safe_file;
 pub mod bigfile;

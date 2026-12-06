@@ -230,6 +230,7 @@ mod views;
 mod views_axes;
 mod views_inner;
 mod area_std;
+pub mod din277;
 mod finishes;
 mod wall_edit;
 mod zones;
@@ -585,6 +586,7 @@ pub use view_gfx::{
 pub use views::{GridAxis, LineClass, PlanView, PlanViewSpec, Side, ViewPrim};
 pub use views_inner::{INNER_CHAIN, RADIUS_CHAIN};
 pub use area_std::{AreaMethod, AreaReport, RoomArea, StoreyArea, UseArea};
+pub use din277::{AreaLevel, AreaPlanReport, AreaRoom, Din277};
 pub use finishes::{FinishSource, RoomFinish, FINISH_PARAMS};
 pub use views3d::{CategoryRule, View3dCamera, View3dSpec};
 pub use walls::{

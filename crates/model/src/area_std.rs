@@ -159,6 +159,12 @@ pub fn class_of(pack: &NormPack, purpose: Option<&str>, name: &str) -> String {
             return c.clone();
         }
     }
+    class_by_words(name)
+}
+
+/// Use class of a room by the words of its name alone.
+pub(crate) fn class_by_words(name: &str) -> String {
+    let r = rules();
     let n = name.to_lowercase();
     // spaces outside the walls first: "Living room balcony" is a balcony
     let by_word = |c: &String| r.classes[c].1.iter().any(|w| n.contains(w.as_str()));
@@ -204,7 +210,7 @@ fn dist_to_ring(p: V2, ring: &[V2]) -> f64 {
 }
 
 /// Footprint of the storey: (gross, gross_internal), None without a closed outline.
-fn footprint(m: &Model, level: i64, elevation: f64) -> Result<Option<(f64, f64)>, Error> {
+pub(crate) fn footprint(m: &Model, level: i64, elevation: f64) -> Result<Option<(f64, f64)>, Error> {
     const ON: f64 = 1e-3;
     let polys = crate::walls::room_wall_polys(&m.db, level, elevation)?;
     let a = ddc_geom::rooms::arrange(&polys, Tol::default());

@@ -612,6 +612,16 @@ impl EditorApp {
                     self.chrome.tree.start(Target::Level(id), &l.1);
                 }
             }
+            Some((id, 6)) => {
+                // the level opens in its plan, shown as an area plan or as a floor plan again
+                crate::sheet_view::deactivate();
+                self.ed.set_level(id);
+                self.view3d = false;
+                self.section = None;
+                if let Err(e) = self.ed.toggle_area_plan() {
+                    self.ed.status = Some(e.to_string());
+                }
+            }
             Some((id, _)) => self.ed.set_level(id),
             None => {}
         }
@@ -2227,6 +2237,7 @@ fn level_menu(
             (5, None, "browser.rename", ctx_menu::RENAME),
             (1, Some("level-edit"), "browser.level.edit", ""),
             (3, Some("level"), "browser.level.new", ""),
+            (6, None, "din277.menu", ""),
         ] {
             if ctx_menu::item_icon(ui, th, icon, &c.t(key), cmd).clicked() {
                 *act = Some((id, k));

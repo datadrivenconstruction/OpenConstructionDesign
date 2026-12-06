@@ -1,0 +1,23 @@
+{
+ "din277.cat.nuf1": "NUF 1 رہائش اور قیام",
+ "din277.cat.nuf2": "NUF 2 دفتری کام",
+ "din277.cat.nuf3": "NUF 3 پیداوار اور تحقیق",
+ "din277.cat.nuf4": "NUF 4 ذخیرہ اور فروخت",
+ "din277.cat.nuf5": "NUF 5 تعلیم اور ثقافت",
+ "din277.cat.nuf6": "NUF 6 علاج اور نگہداشت",
+ "din277.cat.nuf7": "NUF 7 دیگر استعمالات",
+ "din277.cat.tf": "TF تکنیکی رقبہ",
+ "din277.cat.vf": "VF آمد و رفت کا رقبہ",
+ "din277.clear": "زمرہ ہٹائیں",
+ "din277.col.category": "زمرہ",
+ "din277.col.total": "عمارت",
+ "din277.give_hint": "{n} منتخب کمروں کے لیے زمرہ دبائیں",
+ "din277.guessed": "{n} کمرے نام سے گنے گئے",
+ "din277.menu": "رقبہ نقشہ DIN 277 آن/آف",
+ "din277.pick_rooms": "کمرے منتخب کریں، پھر زمرہ دبائیں",
+ "din277.sum.bgf": "BGF مجموعی رقبہ",
+ "din277.sum.kgf": "KGF تعمیری رقبہ",
+ "din277.sum.nrf": "NRF کمروں کا خالص رقبہ",
+ "din277.sum.nuf": "NUF قابل استعمال رقبہ",
+ "din277.title": "رقبہ نقشہ DIN 277"
+}

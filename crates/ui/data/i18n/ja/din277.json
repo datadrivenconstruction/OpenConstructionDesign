@@ -1,0 +1,23 @@
+{
+ "din277.cat.nuf1": "NUF 1 居住・滞在",
+ "din277.cat.nuf2": "NUF 2 事務作業",
+ "din277.cat.nuf3": "NUF 3 生産・研究",
+ "din277.cat.nuf4": "NUF 4 保管・販売",
+ "din277.cat.nuf5": "NUF 5 教育・文化",
+ "din277.cat.nuf6": "NUF 6 医療・介護",
+ "din277.cat.nuf7": "NUF 7 その他の用途",
+ "din277.cat.tf": "TF 設備面積",
+ "din277.cat.vf": "VF 動線面積",
+ "din277.clear": "区分を解除",
+ "din277.col.category": "区分",
+ "din277.col.total": "建物",
+ "din277.give_hint": "選択した {n} 室に区分をクリック",
+ "din277.guessed": "{n} 室を室名から集計",
+ "din277.menu": "面積図 DIN 277 オン/オフ",
+ "din277.pick_rooms": "部屋を選んでから区分をクリック",
+ "din277.sum.bgf": "BGF 延床面積",
+ "din277.sum.kgf": "KGF 構造面積",
+ "din277.sum.nrf": "NRF 室の正味面積",
+ "din277.sum.nuf": "NUF 有効面積",
+ "din277.title": "面積図 DIN 277"
+}
