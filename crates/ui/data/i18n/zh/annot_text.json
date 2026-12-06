@@ -27,7 +27,6 @@
  "annot_text.opt.boundary": "边界",
  "annot_text.opt.next_ring": "下一条轮廓",
  "annot_text.opt.flip": "翻转",
- "annot_text.opt.mark": "标记",
  "annot_text.opt.edit_text": "编辑文字",
  "annot_text.opt.add_leader": "添加引线",
  "annot_text.opt.scale": "视图比例",
