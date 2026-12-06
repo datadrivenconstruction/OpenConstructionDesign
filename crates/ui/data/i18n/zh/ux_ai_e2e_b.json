@@ -1,0 +1,9 @@
+{
+ "ai.currency.label": "价格货币",
+ "ai.currency.tip": "上方价格所用货币的三字母代码（ISO 4217）。留空：USD，即服务商标价所用的货币。所有费用都会带上它。",
+ "ai.currency.bad": "请使用三字母货币代码，例如 USD 或 EUR。",
+ "ai.dock.left": "停靠在左侧",
+ "ai.dock.right": "停靠在右侧",
+ "ai.dock.hint": "将助手固定在视图旁：不会遮挡图纸的任何部分。",
+ "ai.money": "{currency} {amount}"
+}

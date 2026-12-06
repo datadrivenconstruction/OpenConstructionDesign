@@ -1,0 +1,9 @@
+{
+ "ai.currency.label": "Waluta cen",
+ "ai.currency.tip": "Trzyliterowy kod (ISO 4217) waluty cen powyżej. Puste: USD, waluta cenników dostawców. Każdy koszt jest z nią pokazywany.",
+ "ai.currency.bad": "Użyj trzyliterowego kodu waluty, np. USD lub EUR.",
+ "ai.dock.left": "Zadokuj po lewej",
+ "ai.dock.right": "Zadokuj po prawej",
+ "ai.dock.hint": "Przypnij asystenta obok widoków: nie zasłania żadnej części rysunku.",
+ "ai.money": "{amount} {currency}"
+}
