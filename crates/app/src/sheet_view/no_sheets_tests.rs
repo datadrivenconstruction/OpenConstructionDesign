@@ -49,7 +49,7 @@ fn a_command_without_sheets_offers_plan_sheets_and_a_new_sheet() {
     assert!(bad.is_empty(), "{bad:#?}");
 }
 
-/// The first button makes a plan sheet per level, opens the first, and printing then opens the
+/// The first button makes a plan sheet per level, opens the first plan sheet, and printing then opens the
 /// print window; the second opens the new-sheet window.
 #[test]
 fn plan_sheets_lead_on_to_the_print_window() {
@@ -57,7 +57,13 @@ fn plan_sheets_lead_on_to_the_print_window() {
     a.run(PLAN_SHEETS_CMD);
     let sheets = a.ed.model.sheets().unwrap();
     assert!(!sheets.is_empty(), "no sheet made");
-    assert_eq!(active(), Some(sheets[0].0), "the first new sheet is not open");
+    let plan_sheet = |i: i64| {
+        a.ed.model.viewports(i).unwrap().iter().any(|(_, d)| matches!(d.view, ViewRef::Plan { .. }))
+    };
+    let open_id = active().expect("no sheet open");
+    assert!(plan_sheet(open_id), "the open sheet {open_id} holds no plan");
+    let first_plan = sheets.iter().map(|s| s.0).find(|i| plan_sheet(*i));
+    assert_eq!(Some(open_id), first_plan, "not the first plan sheet");
     let t = a.sh.toasts.live.last().expect("a result message");
     assert_eq!(t.command.as_deref(), Some("view.print_sheets"), "{:?}", t.text);
     a.run("view.print_sheets");

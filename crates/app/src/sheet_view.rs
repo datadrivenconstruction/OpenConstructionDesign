@@ -2725,7 +2725,12 @@ fn cmd_plan_sheets(app: &mut EditorApp) {
     let (c, toasts) = (&app.sh.cat, &mut app.sh.toasts);
     match made {
         Ok(ids) if !ids.is_empty() => {
-            with(|st| open_sheet(st, ids[0]));
+            // the plans were asked for: the first plan sheet, not the set's general sheet
+            let plan = |i: &i64| {
+                app.ed.model.viewports(*i).is_ok_and(|v| v.iter().any(|(_, d)| matches!(d.view, ViewRef::Plan { .. })))
+            };
+            let first = ids.iter().copied().find(plan).unwrap_or(ids[0]);
+            with(|st| open_sheet(st, first));
             let m = format!("{}: {}", c.t("shv.sheets_created"), ids.len());
             toasts.push_cmd(Level::Success, m, c.t("cmd.view.print_sheets"), "view.print_sheets");
         }
