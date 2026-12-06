@@ -115,5 +115,9 @@
  "shv.fld.iso.document_type": "Тип документа",
  "shv.fld.iso.status": "Статус",
  "shv.fld.iso.revision": "Ревизия",
- "shv.fld.iso.issue_date": "Дата выпуска"
+ "shv.fld.iso.issue_date": "Дата выпуска",
+ "shv.no_sheets.make_plans": "Создать листы планов",
+ "shv.no_sheets.new_sheet": "Новый лист…",
+ "shv.no_sheets.why": "Для печати и ревизий нужен лист. Создайте сразу по листу плана на каждый уровень или настройте лист сами.",
+ "shv.no_sheets.nothing": "Пока ни на одном уровне нет элементов для чертежа"
 }

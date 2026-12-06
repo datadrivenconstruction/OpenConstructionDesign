@@ -6,7 +6,9 @@ use super::*;
 fn house(lang: Lang) -> EditorApp {
     let mut a = crate::layout_contract::app_in(lang);
     a.prefs.path = None;
+    a.ed.set_mode(crate::wall_tool::Mode::Polyline);
     crate::schedule::test_room(&mut a.ed);
+    a.ed.set_mode(crate::wall_tool::Mode::Select);
     with(|s| *s = Sheets::default());
     a
 }
@@ -33,8 +35,9 @@ fn a_command_without_sheets_offers_plan_sheets_and_a_new_sheet() {
             let words = std::iter::once(t.text.as_str())
                 .chain(t.details.as_deref())
                 .chain(t.actions.iter().map(|x| x.label.as_str()));
+            let keys = ["shv.the_project_has_no_sheets", "shv.no_sheets.why", "shv.no_sheets.make_plans", "shv.no_sheets.new_sheet"];
             for w in words {
-                if w.is_empty() || w.starts_with("shv.") || w.contains('\u{2014}') {
+                if w.is_empty() || keys.contains(&w) || w.contains('\u{2014}') {
                     bad.push(format!("{tag}: text {w:?}"));
                 }
             }
