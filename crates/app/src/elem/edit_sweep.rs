@@ -26,10 +26,71 @@ const NOT_A_VALUE: [&str; 6] =
 const OTHER_KINDS: &[(&str, &str, Option<&str>)] = &[
     ("level", "name, elevation", Some("edit_level")),
     ("grid_lines", "spacing, names", Some("create_grids")),
-    ("material", "colour, layers, physical values", None),
-    ("sheet", "number, name, title block values", None),
-    ("view", "scale, detail level, crop, visibility", None),
 ];
+
+/// What the windows of materials, sheets and views edit, read from their code: each is set with
+/// `elem_set` on `material:ID`, `sheet:ID`, `viewport:ID`, `plan_view:LEVEL`, `section_view:ID`
+/// or `view_3d:0`, through the same model call as the window.
+const DOC_EDITS: &[(&str, &[&str])] = &[
+    ("material", &["name", "color", "hatch", "density", "conductivity", "specific_heat", "note", "roughness", "metallic", "opacity", "ior", "texture", "texture_size"]),
+    ("sheet", &["number", "name", "paper", "landscape", "standard", "title_block"]),
+    ("viewport", &["scale", "center", "crop", "title", "detail"]),
+    ("plan_view", &["detail", "graphics", "phase", "range"]),
+    ("section_view", &["detail", "graphics", "phase"]),
+    ("view_3d", &["detail", "graphics", "phase"]),
+];
+
+/// One of each: a material, a sheet with a viewport of the plan, a section; ids by table.
+fn doc_fixture() -> (ddc_model::Model, Vec<(&'static str, i64)>) {
+    let mut m = ddc_model::Model::open(":memory:").unwrap();
+    let level = m.add_level("L0", 0.0).unwrap();
+    let material = m.add_material(&ddc_model::material_defaults("Sweep concrete")).unwrap();
+    let sheet = m.add_sheet(&ddc_model::SheetDef::new("A-1", "Plan")).unwrap();
+    let viewport = m
+        .add_viewport(&ddc_model::ViewportDef {
+            sheet,
+            view: ddc_model::ViewRef::Plan { level, cut: 1.2 },
+            scale: 100.0,
+            center: (200.0, 150.0),
+            crop: None,
+            title: "Plan".into(),
+        })
+        .unwrap();
+    let section = m
+        .add_view_def(&ddc_model::SectionSpec {
+            kind: ddc_model::ViewKind::Section,
+            name: "S".into(),
+            a: (0.0, -1.0),
+            b: (10.0, -1.0),
+            depth: 5.0,
+            far_clip: false,
+        })
+        .unwrap();
+    let ids = [("material", material), ("sheet", sheet), ("viewport", viewport), ("plan_view", level), ("section_view", section), ("view_3d", 0)];
+    (m, ids.to_vec())
+}
+
+/// A window value through the element tools: listed, editable, set with its own value; a value
+/// this one lacks (a texture size without a texture) is skipped.
+fn doc_prop(m: &mut ddc_model::Model, table: &str, id: i64, prop: &str) -> Result<(), String> {
+    let f = super::doc_family(table).ok_or("elem_describe does not take the kind")?;
+    let Cap::Yes(get) = f.params else { return Err("no elem_describe list for the kind".into()) };
+    let Cap::Yes(set) = f.set_param else { return Err("no elem_set for the kind".into()) };
+    let listed = get(m, table, id).map_err(err)?;
+    let Some(p) = listed.iter().find(|p| p.name == prop) else {
+        if fields::of(table).any(|x| x.name == prop && (x.get)(m, id).is_err()) {
+            return Ok(());
+        }
+        return Err("not in elem_describe".into());
+    };
+    let v = p.value.clone().filter(|_| p.editable).ok_or("listed read-only or without a value")?;
+    let head = m.change_head();
+    set(m, table, id, prop, &v, &TypeScope::All).map_err(|e| format!("elem_set refuses its own value: {e}"))?;
+    if m.change_head() != head {
+        m.undo().map_err(err)?;
+    }
+    Ok(())
+}
 
 /// A route named by `fields::derived` that only a person can take: no AI route.
 const UI_ONLY: [&str; 1] = ["panel of"];
@@ -51,7 +112,9 @@ const PANEL_EDITS: &[(&str, &str, Result<(), &str>)] = &[
     ("analytical_adj", "release_start", Ok(())),
     ("analytical_adj", "release_end", Ok(())),
     ("comp", "joints", Err("the panel adds, removes and drives joints, no AI tool does")),
-    ("mass", "history", Err("the panel edits the parameters of the form history and converts it, no AI tool does")),
+    ("mass", "form", Ok(())),
+    ("mass", "params", Ok(())),
+    ("mass", "features", Err("the panel edits arguments, suppression, order and modifiers of timeline steps; edit_mass only adds steps")),
 ];
 
 type Found = BTreeMap<String, String>;
@@ -216,6 +279,17 @@ fn offenders() -> Found {
                         found.insert(key, (*why).into());
                     }
                 }
+            }
+        }
+    }
+    let (mut m, ids) = doc_fixture();
+    for (table, props) in DOC_EDITS {
+        let id = ids.iter().find(|x| x.0 == *table).map_or(0, |x| x.1);
+        for prop in *props {
+            let r = catch_unwind(AssertUnwindSafe(|| doc_prop(&mut m, table, id, prop))).unwrap_or_else(|_| Err("panicked".into()));
+            if let Err(why) = r {
+                found.insert(format!("{table}.{prop}"), why);
+                m = doc_fixture().0;
             }
         }
     }

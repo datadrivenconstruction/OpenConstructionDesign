@@ -22,6 +22,7 @@ pub(super) fn elem_of(c: &Core, a: &J) -> Result<(&'static Family, i64), String>
     let (word, n) = text.split_once(':').ok_or("ref must be table:id such as wall:12")?;
     let word = word.trim();
     let f = by_table(word)
+        .or_else(|| crate::elem::doc_family(word))
         .or_else(|| norm_cat(word).and_then(|c| by_table(table_of(c))))
         .ok_or_else(|| format!("unknown element kind: {}", fmt::text(word)))?;
     let n = n.trim();

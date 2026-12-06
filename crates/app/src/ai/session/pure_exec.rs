@@ -148,6 +148,9 @@ mod universal_edit_tests;
 #[cfg(test)]
 #[path = "edit_gaps_tests.rs"]
 mod edit_gaps_tests;
+#[cfg(test)]
+#[path = "doc_edit_tests.rs"]
+mod doc_edit_tests;
 
 #[cfg(test)]
 #[path = "create_type_v1_tests.rs"]
