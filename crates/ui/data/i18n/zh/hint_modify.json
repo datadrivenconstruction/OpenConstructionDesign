@@ -2,11 +2,11 @@
  "cmd.mod.apply_hide": "在视图中应用隐藏",
  "cmd.mod.select_similar_project": "在项目中选择相似构件",
  "hint.move.select": "移动：选择构件 · Enter — 完成 · Esc — 取消",
- "hint.move.first": "移动：选取起点 · Esc — 取消",
- "hint.move.second": "移动：选取终点 · 数字 — 距离 · Esc — 取消",
+ "hint.move.first": "移动：选取起点 · Esc: 取消: 指定基点 · 数字: 距离 · Esc: 取消",
+ "hint.move.second": "移动：选取终点 · 数字: 距离 · 数值<角度: 含方向 · Esc: 取消",
  "hint.copy.select": "复制：选择构件 · Enter — 完成 · Esc — 取消",
- "hint.copy.first": "复制：选取起点 · Esc — 取消",
- "hint.copy.second": "复制：选取插入点 · 数字 — 距离 · Esc — 完成",
+ "hint.copy.first": "复制：选取起点 · Esc: 取消: 指定基点 · 数字: 距离 · Esc: 取消",
+ "hint.copy.second": "复制：选取插入点 · 数字: 距离 · 数值<角度: 含方向 · Esc: 完成",
  "hint.rotate.select": "旋转：选择构件 · Enter — 完成",
  "hint.rotate.first": "旋转：选取第一条射线 · 空格 — 新中心 · Esc — 取消",
  "hint.rotate.second": "旋转：选取第二条射线 · 数字 — 角度 · Esc — 取消",
@@ -25,6 +25,7 @@
  "hint.extend.boundary": "延伸：选取边界",
  "hint.extend.target": "延伸：选取墙 · Esc — 完成",
  "hint.split.pick": "拆分：点击墙上的一点 · 数字 — 距端点的距离",
+ "hint.split.slab": "拆分楼板：单击切割线的第二个点",
  "hint.align.first": "对齐：选取参照线",
  "hint.align.second": "对齐：选取要对齐的墙",
  "hint.dim.first": "标注：选取第一个参照 · Tab — 轴线/面 · Esc — 取消",
@@ -58,6 +59,5 @@
  "flt.cat.curtain": "幕墙",
  "flt.cat.floor": "楼板",
  "flt.cat.room": "房间",
- "hint.mirror.second": "镜像：选取轴线终点 · Esc: 取消",
- "hint.split.slab": "拆分楼板：单击切割线的第二个点"
+ "hint.mirror.second": "镜像：选取轴线终点 · Esc: 取消"
 }
