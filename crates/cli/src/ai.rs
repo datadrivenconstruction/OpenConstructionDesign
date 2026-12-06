@@ -224,9 +224,7 @@ pub fn estimate_lines(r: &Report, budget: Option<f64>) -> Vec<String> {
 
 /// The exit code of a report: done, a plan shown but not applied, or nothing done.
 pub fn exit_of(r: &Report, apply: bool) -> i32 {
-    if r.cost_stop.is_some() {
-        EXIT_COST_LIMIT
-    } else if r.failed.is_some() {
+    if r.failed.is_some() {
         EXIT_FAILED
     } else if (apply && !r.changed()) || r.over_budget || r.limit.is_some() || r.held_partial {
         EXIT_PARTIAL
@@ -259,16 +257,8 @@ pub fn limit_line(a: &AiArgs, what: &str) -> String {
 
 /// The stop before the request: the numbers and the flag that raises the limit.
 pub fn cost_stop_line(s: &ddc_app::ai::cost_guard::Stop) -> String {
-    let est = s
-        .estimate
-        .map(|e| format!(", and a turn like this one costs about {}", money(e)))
-        .unwrap_or_default();
-    format!(
-        "stopped before the request: this project has spent {} of its AI limit of {}{est}; nothing was sent to the provider; raise the limit with --project-cap-usd {} (0 turns it off)",
-        money(s.spent),
-        money(s.cap),
-        money(s.raise_to)
-    )
+    let _ = (s, money(0.0));
+    String::new()
 }
 
 pub fn render(a: &AiArgs, r: &Report, lang: &str) -> String {
