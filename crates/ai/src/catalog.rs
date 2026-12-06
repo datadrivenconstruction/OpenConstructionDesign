@@ -1142,6 +1142,22 @@ fn set_view_crop() -> Schema {
     ])
 }
 
+fn set_view_phase() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("view", desc("The view: level:ID or a level name (its plan), section:ID or a section or elevation name, or 3d", str_max(80))),
+        ("phase", opt(desc("Phase the view shows, by name as the phase window lists it; default unchanged", str_max(80)))),
+        (
+            "filter",
+            opt(desc(
+                "Phase filter: off, complete (existing and new), existing (survey), demolition, project (existing halftone and new), new (new only), all; default unchanged",
+                enum_(&["off", "complete", "existing", "demolition", "project", "new", "all"]),
+            )),
+        ),
+    ])
+}
+
 fn set_georef() -> Schema {
     obj(vec![
         ("title", title()),
@@ -2788,6 +2804,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("set_project_units", "Plan: set the length unit of the project: the unit its IFC files are written in (m, mm, cm, ft, in), as the Project information window does. Lengths in the model stay in metres. Already so: no_effect.", set_project_units).plan_item().with_effect(Effect::Overwrites),
     propose("set_view_visibility", "Plan: show or hide a category in one view, as the visibility window does; the view keeps it and its sheets and prints follow. One undo step.", set_view_visibility).plan_item().with_effect(Effect::Overwrites),
     propose("set_view_crop", "Plan: set or clear the crop region of a plan or section view, as view properties and the crop frame on the plan do; the view, its sheets and prints show only what is inside. One undo step.", set_view_crop).plan_item().with_effect(Effect::Overwrites),
+    propose("set_view_phase", "Plan: set the phase a view shows and its phase filter (what is new, existing or demolished in it): a level plan, a section or elevation, or 3d. Give a phase, a filter or both. A phase or view that does not exist: not_found; nothing to change: no_effect.", set_view_phase).plan_item().with_effect(Effect::Overwrites),
     propose(ELEM_SET, ELEM_SET_HELP, elem_set).plan_item().with_effect(Effect::Overwrites).at_version(3),
     propose(ELEM_SET_TYPE, ELEM_SET_TYPE_HELP, elem_set_type).plan_item().with_effect(Effect::Overwrites),
     propose(EDIT_TYPE, EDIT_TYPE_HELP, edit_type).plan_item().with_effect(Effect::Overwrites),
@@ -3234,6 +3251,7 @@ mod tests {
             "set_project_units",
             "set_view_visibility",
             "set_view_crop",
+            "set_view_phase",
             // a parameter or type change replaces the value that was there
             "elem_set",
             "elem_set_type",
@@ -3600,6 +3618,8 @@ mod tests {
         ok("set_view_crop", json!({ "title": "Core", "view": "level:1", "crop": [0.0, 0.0, 6.0, 6.0] }));
         ok("set_view_crop", json!({ "title": "Whole", "view": "L1", "clear": true }));
         bad("set_view_crop", json!({ "title": "Core", "view": "L1", "crop": "small" }));
+        ok("set_view_phase", json!({ "title": "Survey", "view": "3d", "filter": "existing" }));
+        bad("set_view_phase", json!({ "title": "Survey", "view": "3d", "filter": "half" }));
         ok("set_material", json!({ "title": "Steel", "name": "steel S355", "look": "steel", "color": "#8a9097", "texture": "metal", "tile": 1.0 }));
         ok("set_material", json!({ "title": "Rough", "name": "steel S355", "roughness": 0.8, "metallic": 0.0, "ior": 1.5 }));
         bad("set_material", json!({ "title": "Steel", "name": "steel S355", "texture": "marble" }));

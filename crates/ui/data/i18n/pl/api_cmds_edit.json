@@ -32,5 +32,7 @@
  "api.cmd.set_view_crop": "Ustaw lub usuń obszar kadrowania widoku",
  "api.cmd.set_view_props": "Zmień skalę, poziom szczegółowości, zasięg widoku, odcięcie dalekie lub szablon widoku",
  "api.cmd.create_section": "Utwórz widok przekroju wzdłuż linii",
- "api.cmd.create_views": "Utwórz elewacje według stron świata lub kopię arkusza"
+ "api.cmd.create_views": "Utwórz elewacje według stron świata lub kopię arkusza",
+ "api.cmd.set_georef": "Ustaw georeferencję: punkt bazowy, obrót, skala, układ współrzędnych",
+ "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)"
 }

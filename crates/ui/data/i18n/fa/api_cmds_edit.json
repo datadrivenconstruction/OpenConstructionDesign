@@ -32,5 +32,7 @@
  "api.cmd.set_view_crop": "تنظیم یا حذف ناحیه برش یک نما",
  "api.cmd.set_view_props": "تغییر مقیاس، سطح جزئیات، محدوده نما، برش دور یا الگوی یک نما",
  "api.cmd.create_section": "ایجاد نمای برش در امتداد یک خط",
- "api.cmd.create_views": "ایجاد نماهای چهار جهت یا رونوشت یک برگه"
+ "api.cmd.create_views": "ایجاد نماهای چهار جهت یا رونوشت یک برگه",
+ "api.cmd.set_georef": "تنظیم مرجع‌گذاری جغرافیایی: نقطه مبنا، چرخش، مقیاس، سامانه مختصات",
+ "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)"
 }

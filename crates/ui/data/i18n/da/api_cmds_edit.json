@@ -32,5 +32,7 @@
  "api.cmd.set_view_crop": "Angiv eller fjern beskæringsområdet for en visning",
  "api.cmd.set_view_props": "Ændr en visnings målestok, detaljeniveau, visningsområde, fjernbeskæring eller skabelon",
  "api.cmd.create_section": "Opret en snitvisning langs en linje",
- "api.cmd.create_views": "Opret facader mod verdenshjørnerne eller en kopi af et ark"
+ "api.cmd.create_views": "Opret facader mod verdenshjørnerne eller en kopi af et ark",
+ "api.cmd.set_georef": "Angiv georeferencen: basispunkt, rotation, skala, koordinatsystem",
+ "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)"
 }
