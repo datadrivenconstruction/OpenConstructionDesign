@@ -29,7 +29,7 @@ use crate::status::Severity;
 use crate::ui_kit::Tokens;
 use crate::units::Units;
 
-mod dset;
+pub(crate) mod dset;
 #[cfg(test)]
 mod dset_tests;
 mod pens_ui;

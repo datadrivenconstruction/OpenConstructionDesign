@@ -264,10 +264,17 @@ fn hold(c: &Progress, go: Option<Arc<std::sync::atomic::AtomicBool>>) {
 /// Pictures (`task-demo export` of ui-shot): a glTF export building its levels at a steady
 /// pace until Cancel, its card open at once.
 pub fn demo(a: &mut EditorApp, file: &str) {
+    demo_as(a, "job.title.export", STAGES, Some(file.to_string()));
+}
+
+/// Same with another title and stage list.
+pub fn demo_as(a: &mut EditorApp, title: &'static str, stages: &'static [&'static str], file: Option<String>) {
     a.chrome.tasks.expanded = true;
-    start(
+    start_copy(
         a,
-        Some(file.to_string()),
+        title,
+        stages,
+        file,
         |_ed: &mut Editor, c: &Arc<Progress>| -> Result<(), String> {
             c.set_total(12);
             c.set_detail("Level 3");
