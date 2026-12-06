@@ -179,6 +179,7 @@
  "view_props.far_clip": "Далечно отрязване",
  "view_props.far_clip_tip": "Скриване на всичко отвъд дълбочината на изгледа",
  "view_props.far_depth": "Дълбочина на изгледа",
+ "view_props.cut": "Разрез",
  "view_props.section_box_tip": "Изрежете 3D изгледа с кутия; плъзнете дръжките ѝ, за да я преоразмерите",
  "view_props.template": "Шаблон на изглед",
  "view_props.template_none": "Няма",

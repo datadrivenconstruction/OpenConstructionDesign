@@ -179,6 +179,7 @@
  "view_props.far_clip": "Ořez do dálky",
  "view_props.far_clip_tip": "Skrýt vše za hloubkou pohledu",
  "view_props.far_depth": "Hloubka pohledu",
+ "view_props.cut": "Řez",
  "view_props.section_box_tip": "Oříznout 3D pohled boxem; velikost změníte tažením jeho úchytů",
  "view_props.template": "Šablona pohledu",
  "view_props.template_none": "Žádná",

@@ -179,6 +179,7 @@
  "view_props.far_clip": "दूर की क्लिप",
  "view_props.far_clip_tip": "व्यू की गहराई से आगे की चीज़ें छिपाएँ",
  "view_props.far_depth": "व्यू की गहराई",
+ "view_props.cut": "कट तल",
  "view_props.section_box_tip": "3D व्यू को बॉक्स से क्रॉप करें; आकार बदलने के लिए उसके हैंडल खींचें",
  "view_props.template": "व्यू टेम्पलेट",
  "view_props.template_none": "कोई नहीं",

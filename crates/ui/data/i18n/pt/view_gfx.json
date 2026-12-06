@@ -179,6 +179,7 @@
  "view_props.far_clip": "Recorte distante",
  "view_props.far_clip_tip": "Ocultar o que fica além da profundidade da vista",
  "view_props.far_depth": "Profundidade da vista",
+ "view_props.cut": "Corte",
  "view_props.section_box_tip": "Recortar a vista 3D com uma caixa; arraste as suas alças para redimensionar",
  "view_props.template": "Modelo de vista",
  "view_props.template_none": "Nenhum",

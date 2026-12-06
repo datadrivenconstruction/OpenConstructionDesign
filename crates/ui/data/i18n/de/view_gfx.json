@@ -179,6 +179,7 @@
  "view_props.far_clip": "Ferne Begrenzung",
  "view_props.far_clip_tip": "Alles jenseits der Ansichtstiefe ausblenden",
  "view_props.far_depth": "Ansichtstiefe",
+ "view_props.cut": "Schnitt",
  "view_props.section_box_tip": "3D-Ansicht mit einer Box zuschneiden; ihre Griffe ziehen, um die Größe zu ändern",
  "view_props.template": "Ansichtsvorlage",
  "view_props.template_none": "Keine",

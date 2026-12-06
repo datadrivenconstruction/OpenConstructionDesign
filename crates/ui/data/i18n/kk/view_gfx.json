@@ -179,6 +179,7 @@
  "view_props.far_clip": "Алыс қию",
  "view_props.far_clip_tip": "Көрініс тереңдігінен тыс нәрсені жасыру",
  "view_props.far_depth": "Көрініс тереңдігі",
+ "view_props.cut": "Қима",
  "view_props.section_box_tip": "3D көріністі қорапшамен қию; өлшемін өзгерту үшін тұтқаларын сүйреңіз",
  "view_props.template": "Көрініс үлгісі",
  "view_props.template_none": "Жоқ",

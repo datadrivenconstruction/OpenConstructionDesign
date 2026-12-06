@@ -179,6 +179,7 @@
  "view_props.far_clip": "Plan de coupe lointain",
  "view_props.far_clip_tip": "Masquer ce qui se trouve au-delà de la profondeur de la vue",
  "view_props.far_depth": "Profondeur de la vue",
+ "view_props.cut": "Coupe",
  "view_props.section_box_tip": "Recadrer la vue 3D avec une boîte ; faites glisser ses poignées pour la redimensionner",
  "view_props.template": "Gabarit de vue",
  "view_props.template_none": "Aucun",

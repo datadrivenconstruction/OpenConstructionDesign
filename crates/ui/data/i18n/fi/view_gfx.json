@@ -179,6 +179,7 @@
  "view_props.far_clip": "Takaleikkaus",
  "view_props.far_clip_tip": "Piilota näkymän syvyyden takana oleva",
  "view_props.far_depth": "Näkymän syvyys",
+ "view_props.cut": "Leikkaus",
  "view_props.section_box_tip": "Rajaa 3D-näkymä laatikolla; muuta kokoa vetämällä sen kahvoja",
  "view_props.template": "Näkymämalli",
  "view_props.template_none": "Ei mitään",
