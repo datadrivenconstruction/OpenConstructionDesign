@@ -39,25 +39,10 @@ jobs:
               done
             done
           }
-          scene units 'run mgr.units
-frames 10
-shot units-@L@.png'
-          scene underlay 'run view.underlay
-frames 10
-shot underlay-@L@.png'
-          scene group 'at 3,0
-frames 6
-run mod.group
-frames 6
-shot group-open-@L@.png
-key escape
-frames 4
-key escape
-frames 6
-shot group-closed-@L@.png'
-          scene plan 'run view.plan
-frames 10
-shot plan-@L@.png'
+          scene units 'run mgr.units\nframes 10\nshot units-@L@.png'
+          scene underlay 'run view.underlay\nframes 10\nshot underlay-@L@.png'
+          scene group 'at 3,0\nframes 6\nrun mod.group\nframes 6\nshot group-open-@L@.png\nkey escape\nframes 4\nkey escape\nframes 6\nshot group-closed-@L@.png'
+          scene plan 'run view.plan\nframes 10\nshot plan-@L@.png'
           ls shots
       - uses: actions/upload-artifact@v4
         if: always()
