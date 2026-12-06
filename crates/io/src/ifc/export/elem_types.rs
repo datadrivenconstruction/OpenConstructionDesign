@@ -94,18 +94,33 @@ pub(super) fn write(c: &mut Ctx, model: &Model, base: [u32; 4]) -> Result<(), St
             }
         }
         // a kept id another entity already has: those elements join the model type's own
-        let mut own: BTreeMap<i64, (String, Vec<u32>)> = BTreeMap::new();
+        let mut own: BTreeMap<i64, (String, Vec<u32>, Vec<(i64, String)>)> = BTreeMap::new();
         let mut kept: Vec<(i64, String, String, Vec<u32>, Vec<i64>)> = vec![];
         for ((ty, g), (name, members, els)) in by {
-            match g.filter(|g| c.g.claim(g)) {
+            match g.clone().filter(|g| c.g.claim(g)) {
                 Some(g) => kept.push((ty, g, name, members, els)),
-                None => own.entry(ty).or_insert_with(|| (name, vec![])).1.extend(members),
+                None => {
+                    let e = own.entry(ty).or_insert_with(|| (name, vec![], vec![]));
+                    e.1.extend(members);
+                    e.2.extend(g.into_iter().flat_map(|g| els.iter().map(move |el| (*el, g.clone()))));
+                }
             }
         }
         // ApplicableOccurrence, HasPropertySets, RepresentationMaps, Tag, ElementType, PredefinedType
         let rest = [s(NONE), s(NONE), s(NONE), s(NONE), s(NONE), sp.predefined.into()];
-        for (ty, (name, mut members)) in own {
+        for (ty, (name, mut members, kept_els)) in own {
             members.sort_unstable();
+            // the model type kept the file's type id (ext_ref): its elements' type sets go on it
+            let gid = c.g.get(&format!("{}-type", sp.kind), ty);
+            let els: Vec<i64> = kept_els.iter().filter(|x| gid == format!("'{}'", x.1)).map(|x| x.0).collect();
+            let mut rest = rest.clone();
+            if let Some(first) = els.first() {
+                let sets = super::userprops::type_sets(c, model, base, sp.kind, *first);
+                if !sets.is_empty() {
+                    rest[1] = list(&sets);
+                    c.type_sets_on_type.extend(els.iter().map(|e| (sp.kind.to_string(), *e)));
+                }
+            }
             let obj = c.rooted(sp.class, &format!("{}-type", sp.kind), ty, &name, &rest);
             c.rel(
                 "IFCRELDEFINESBYTYPE",

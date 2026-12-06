@@ -273,7 +273,14 @@ pub(super) fn write(
     for (k, id, key, v, u) in rows {
         if key == crate::ifc::import::TYPE_SETS {
             if let (Value::Text(t), true) = (&v, c.type_sets_on_type.contains(&(k.clone(), id))) {
-                on_type.insert((k, id), t.split(';').map(str::to_string).collect());
+                on_type.entry((k, id)).or_default().extend(t.split(';').map(str::to_string));
+            }
+            continue;
+        }
+        // a property the element states itself stays on it too
+        if let Some(own) = key.strip_prefix(crate::ifc::import::TYPE_VALUE) {
+            if c.type_sets_on_type.contains(&(k.clone(), id)) {
+                on_type.entry((k, id)).or_default().push(format!("!{own}"));
             }
             continue;
         }
@@ -350,7 +357,10 @@ pub(super) fn write(
         let typed = on_type.get(&(k.clone(), id));
         for (set, props) in sets {
             // properties written on the type object (`elem_types`)
-            let props: Vec<_> = props.into_iter().filter(|p| !typed.is_some_and(|t| t.contains(&format!("{set}.{}", p.0)))).collect();
+            let only_type = |n: &str| {
+                typed.is_some_and(|t| t.contains(&format!("{set}.{n}")) && !t.contains(&format!("!{set}.{n}")))
+            };
+            let props: Vec<_> = props.into_iter().filter(|p| !only_type(p.0.as_str())).collect();
             if props.is_empty() {
                 continue;
             }
@@ -464,10 +474,16 @@ pub(super) fn type_sets(c: &mut Ctx, model: &ddc_model::Model, base: [u32; 4], k
     let mut cache = Cache::new();
     let mut out = vec![];
     for set in sets {
-        let props: Vec<(String, Value, String)> = all
+        let tv = crate::ifc::import::TYPE_VALUE;
+        // the type's own value where the element states another
+        let of_type = |k: &str| all.iter().find(|x| x.0.strip_prefix(tv) == Some(k)).or_else(|| all.iter().find(|x| x.0 == k));
+        let props: Vec<(String, Value, String)> = keys
             .iter()
-            .filter(|(k, _, _)| keys.contains(&k.as_str()))
-            .filter_map(|(k, v, u)| Some((k.strip_prefix(set)?.strip_prefix('.')?.to_string(), v.clone(), u.clone())))
+            .filter_map(|k| {
+                let n = k.strip_prefix(set)?.strip_prefix('.')?;
+                let (_, v, u) = of_type(*k)?;
+                Some((n.to_string(), v.clone(), u.clone()))
+            })
             .collect();
         let ids = values(c, &mut cache, base, set, &props, vt.as_ref());
         if !ids.is_empty() {

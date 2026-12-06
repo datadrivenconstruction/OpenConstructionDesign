@@ -201,8 +201,10 @@ pub const CLASS_REFS: &str = "IFC.Classification.";
 pub const VALUE_TYPES: &str = "IFC.ValueTypes";
 /// GlobalId of the element's type object (with `IFC.Type`, `IFC.TypeClass`).
 pub const TYPE_GID: &str = "IFC.TypeGlobalId";
-/// `Set.Property` keys (`;`-separated) the element has only from its type object.
+/// `Set.Property` keys (`;`-separated) of the element's type object.
 pub const TYPE_SETS: &str = "IFC.TypeSets";
+/// Prefix of the type object's value of a property the element states differently.
+pub const TYPE_VALUE: &str = "IFC.TypeValue.";
 
 /// Properties, and the IFC value type of each single value ("Set.Name" -> type).
 struct Out(Vec<PProp>, std::collections::BTreeMap<String, String>);
@@ -490,15 +492,23 @@ impl Ctx<'_> {
                 for ps in Rd::refs(te, 5) {
                     self.set(&mut o, ps);
                 }
-                // properties only the type has: the exporter writes them back on the type
+                // the type's properties go back on the type; where the element states its own
+                // value, the type's is kept beside it
                 let own = self.set_keys(self.props.get(&id).into_iter().flatten().copied());
-                let only: Vec<String> = self
+                let keys: Vec<String> = self
                     .set_keys(Rd::refs(te, 5).into_iter())
                     .into_iter()
-                    .filter(|k| !own.contains(k) && !k.contains(';'))
+                    .filter(|k| !k.contains(';'))
                     .collect();
-                if !only.is_empty() {
-                    o.text(TYPE_SETS, Some(only.join(";").as_str()));
+                if !keys.is_empty() {
+                    o.text(TYPE_SETS, Some(keys.join(";").as_str()));
+                    let mut t = Out(vec![], Default::default());
+                    for ps in Rd::refs(te, 5) {
+                        self.set(&mut t, ps);
+                    }
+                    for p in t.0.into_iter().filter(|p| own.contains(&p.key) && keys.contains(&p.key)) {
+                        o.put(format!("{TYPE_VALUE}{}", p.key), p.value, &p.unit);
+                    }
                 }
             }
         }
