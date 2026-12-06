@@ -37,6 +37,19 @@ fn temp_copy() -> PathBuf {
     std::env::temp_dir().join(format!("ddc-export-{}-{ns}.ddc", std::process::id()))
 }
 
+/// Where the worker's copy comes from.
+enum Src {
+    /// The project's working file, copied by the worker.
+    #[allow(dead_code)]
+    File(PathBuf),
+    /// A snapshot this thread took of a project in memory.
+    #[allow(dead_code)]
+    Temp(PathBuf),
+    /// The model as bytes (the browser).
+    #[allow(dead_code)]
+    Bytes(Vec<u8>),
+}
+
 fn check(c: &Progress) -> Result<(), String> {
     if c.is_cancelled() {
         Err(CANCELLED.to_string())
@@ -82,23 +95,45 @@ where
     if refused(a) {
         return false;
     }
+    let work = move |ed: &mut Editor, c: &Arc<Progress>| work(ed, c).map(|v| Box::new(v) as Box<dyn Any + Send>);
+    let job = match copy_job(a, title, stages, work) {
+        Ok(j) => j,
+        Err(e) => {
+            a.ed.status = Some(e);
+            return false;
+        }
+    };
+    keep(a, job, finish, None, file, stages);
+    true
+}
+
+/// A job on a consistent copy of the project in an editor of its own, without the shared slot:
+/// for a caller that keeps its own job (the drawing set preview, the ERP check). The copy is
+/// the first stage, `work` runs in the second; the worker removes the copy when it ends.
+pub fn copy_job<T, W>(a: &EditorApp, title: &'static str, stages: &'static [&'static str], work: W) -> Result<Job<T>, String>
+where
+    T: Send + 'static,
+    W: FnOnce(&mut Editor, &Arc<Progress>) -> Result<T, String> + Send + 'static,
+{
     let (first, during) = (stages[0], stages.get(1).copied().unwrap_or("job.stage.kernel"));
     // a file project is copied by the worker; one in memory only this thread can reach
-    let (source, temp) = match a.ed.project.work_path() {
-        Some(w) => (Some(w.to_path_buf()), None),
+    #[cfg(not(target_arch = "wasm32"))]
+    let src = match a.ed.project.work_path() {
+        Some(w) => Src::File(w.to_path_buf()),
         None => {
             let t = temp_copy();
             if let Err(e) = a.ed.model.snapshot_to(&t) {
                 ddc_model::remove_db_files(&t);
-                a.ed.status = Some(e.to_string());
-                return false;
+                return Err(e.to_string());
             }
-            (None, Some(t))
+            Src::Temp(t)
         }
     };
+    // the browser has no files: the model goes over as bytes, read on the job's own frame
+    #[cfg(target_arch = "wasm32")]
+    let src = Src::Bytes(a.ed.model.to_bytes().map_err(|e| e.to_string())?);
     let (units, mark) = (crate::units::active_units(), crate::units::ui_decimal_mark());
     let units_ed = a.ed.tool.units;
-    let ready = temp.clone();
     #[cfg(test)]
     let go = HOLD.with(|h| h.borrow_mut().take());
     let job = Job::spawn(title, move |c: &Arc<Progress>| {
@@ -107,33 +142,38 @@ where
         c.phase(first, 0.0, 0.1);
         #[cfg(test)]
         hold(c, go);
-        let own = match source {
-            Some(src) => {
-                let t = temp_copy();
-                let m = ddc_model::Model::open_copy(&src.to_string_lossy()).map_err(|e| e.to_string())?;
-                let copied = m.snapshot_to(&t).map_err(|e| e.to_string());
-                drop(m);
-                if let Err(e) = copied {
-                    ddc_model::remove_db_files(&t);
-                    return Err(e);
-                }
-                Some(t)
-            }
-            None => None,
-        };
-        let path = own.clone().or(ready).ok_or_else(crate::jobs::internal_error)?;
+        let mut gone: Vec<PathBuf> = vec![];
         let out = (|| {
-            check(c)?;
-            let m = ddc_model::Model::open_copy(&path.to_string_lossy()).map_err(|e| e.to_string())?;
+            let m = match src {
+                Src::File(f) => {
+                    let t = temp_copy();
+                    gone.push(t.clone());
+                    let m = ddc_model::Model::open_copy(&f.to_string_lossy()).map_err(|e| e.to_string())?;
+                    m.snapshot_to(&t).map_err(|e| e.to_string())?;
+                    drop(m);
+                    check(c)?;
+                    ddc_model::Model::open_copy(&t.to_string_lossy())
+                }
+                Src::Temp(t) => {
+                    gone.push(t.clone());
+                    check(c)?;
+                    ddc_model::Model::open_copy(&t.to_string_lossy())
+                }
+                Src::Bytes(b) => {
+                    check(c)?;
+                    ddc_model::Model::from_bytes(&b)
+                }
+            }
+            .map_err(|e| e.to_string())?;
             let mut ed = Editor::new_in_memory().map_err(|e| e.to_string())?;
             ed.replace_model(m).map_err(|e| e.to_string())?;
             ed.set_units(units_ed);
             c.phase(during, 0.1, 0.85);
             let r = work(&mut ed, c)?;
             c.finish();
-            Ok(Box::new(r) as Box<dyn Any + Send>)
+            Ok(r)
         })();
-        if let Some(t) = own {
+        for t in gone {
             ddc_model::remove_db_files(&t);
         }
         // a kernel loop that saw the cancel reports it in its own words: still a cancel
@@ -142,8 +182,7 @@ where
             out => out,
         }
     });
-    keep(a, job, finish, temp, file, stages);
-    true
+    Ok(job)
 }
 
 fn keep<T: 'static>(
