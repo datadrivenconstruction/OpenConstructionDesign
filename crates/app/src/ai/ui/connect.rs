@@ -174,6 +174,81 @@ pub fn blank_profile(id: String, name: String) -> Profile {
     ddc_ai::profile::blank(id, name)
 }
 
+// ---- the currency of a connection's prices --------------------------------------------------
+
+/// A connection's prices are in the currency set for it; without one, US dollars, the currency
+/// providers and gateways list their prices in (a listed model's prices come in it).
+pub const DEFAULT_CURRENCY: &str = "USD";
+
+/// The file beside the connections: `id=CODE` lines.
+const CURRENCY_FILE: &str = "ai_currency.txt";
+
+/// A currency code as typed: three letters (ISO 4217), upper-cased; None for anything else.
+pub fn currency_code(s: &str) -> Option<String> {
+    let s = s.trim();
+    (s.len() == 3 && s.chars().all(|c| c.is_ascii_alphabetic())).then(|| s.to_ascii_uppercase())
+}
+
+/// Why a typed currency is refused (catalog key); an empty field is the default.
+pub fn currency_err(s: &str) -> Option<&'static str> {
+    (!s.trim().is_empty() && currency_code(s).is_none()).then_some("ai.currency.bad")
+}
+
+pub fn parse_currencies(text: &str) -> Vec<(String, String)> {
+    text.lines()
+        .filter_map(|l| l.split_once('='))
+        .filter_map(|(id, c)| Some((id.trim().to_string(), currency_code(c)?)))
+        .filter(|(id, _)| !id.is_empty())
+        .collect()
+}
+
+pub fn currencies_text(list: &[(String, String)]) -> String {
+    list.iter().map(|(id, c)| format!("{id}={c}\n")).collect()
+}
+
+pub fn currency_for(list: &[(String, String)], id: &str) -> String {
+    list.iter()
+        .find(|(i, _)| i == id)
+        .map_or_else(|| DEFAULT_CURRENCY.to_string(), |(_, c)| c.clone())
+}
+
+/// Sets (or with an empty `code`, clears) the currency of connection `id`.
+pub fn set_currency_of(list: &mut Vec<(String, String)>, id: &str, code: Option<String>) {
+    list.retain(|(i, _)| i != id);
+    if let Some(c) = code.filter(|c| c != DEFAULT_CURRENCY) {
+        list.push((id.to_string(), c));
+    }
+}
+
+pub fn load_currencies_in(dir: Option<&std::path::Path>) -> Vec<(String, String)> {
+    dir.and_then(|d| std::fs::read_to_string(d.join(CURRENCY_FILE)).ok())
+        .map(|t| parse_currencies(&t))
+        .unwrap_or_default()
+}
+
+pub fn save_currencies_in(dir: Option<std::path::PathBuf>, list: &[(String, String)]) -> Result<(), String> {
+    let dir = dir.ok_or_else(|| crate::tr("ai.settings.no_data_dir", &[]))?;
+    std::fs::write(dir.join(CURRENCY_FILE), currencies_text(list)).map_err(|e| e.to_string())
+}
+
+thread_local! {
+    static CURRENCIES: std::cell::RefCell<Option<Vec<(String, String)>>> = const { std::cell::RefCell::new(None) };
+}
+
+/// The currencies of the connections, read once from the app's folder.
+pub fn currencies() -> Vec<(String, String)> {
+    CURRENCIES.with(|c| {
+        c.borrow_mut()
+            .get_or_insert_with(|| load_currencies_in(crate::gfx::data_dir().as_deref()))
+            .clone()
+    })
+}
+
+/// After Save: what the panel shows from now on.
+pub fn set_currencies(list: Vec<(String, String)>) {
+    CURRENCIES.with(|c| *c.borrow_mut() = Some(list));
+}
+
 /// Where a new connection starts, so a first-time user never faces an empty form.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Preset {
