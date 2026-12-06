@@ -1,0 +1,135 @@
+name: shots
+run-name: shots ${{ inputs.branch }} [${{ inputs.scripts || 'inline' }}] ${{ inputs.langs }} / ${{ inputs.themes }}
+# Pictures of the editor UI for a branch, one workflow for every feature: `ddc-app --ui-shot` runs
+# each script (crates/app/src/ui_shot.rs lists the steps) once per language and theme. The workflow
+# puts `lang`, `theme` and, when the script has none, `size` in front; `shot X.png` becomes
+# SCRIPT-LANG-THEME-X.png. All pictures and logs are the artifact `shots` (or the name given).
+#   gh workflow run shots.yml --ref main -f branch=pick/x -f scripts='tests/shots/x/*.txt'
+#   gh workflow run shots.yml --ref main -f branch=pick/x -f inline='run ui.panel.browser\nframes 6\nshot browser.png'
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: branch or sha to build
+        required: true
+      scripts:
+        description: ui-shot scripts in that branch, space separated paths or globs (tests/shots/x/*.txt)
+        default: ''
+      inline:
+        description: one more script written here, lines split by \n (scene name `inline`)
+        default: ''
+      langs:
+        description: languages, space separated
+        default: en de es ar
+      themes:
+        description: themes, space separated
+        default: light dark
+      size:
+        description: window size for scripts without a `size` line
+        default: 1366x900
+      os:
+        description: runner
+        type: choice
+        options: [windows, ubuntu]
+        default: windows
+      name:
+        description: artifact name
+        default: shots
+permissions:
+  contents: read
+concurrency:
+  group: shots-${{ inputs.branch }}-${{ inputs.name }}
+  cancel-in-progress: false
+env:
+  # the same values as in ci.yml, so that the dependency cache of main is found
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+  RUST_TOOLCHAIN: "1.95.0"
+
+jobs:
+  shots:
+    runs-on: ${{ inputs.os }}-latest
+    timeout-minutes: 90
+    env:
+      SCCACHE_GHA_ENABLED: "true"
+      RUSTC_WRAPPER: sccache
+    steps:
+      - run: git config --global core.autocrlf false
+        timeout-minutes: 2
+      - uses: actions/checkout@v4
+        timeout-minutes: 5
+        with:
+          ref: ${{ inputs.branch }}
+      - name: toolchain
+        timeout-minutes: 10
+        shell: bash
+        run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal && rustup default "$RUST_TOOLCHAIN"
+      - name: system libraries
+        if: runner.os == 'Linux'
+        timeout-minutes: 10
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev mesa-vulkan-drivers
+      - uses: Swatinem/rust-cache@v2
+        timeout-minutes: 10
+        with:
+          shared-key: test-${{ inputs.os }}-latest-ddc-app
+          save-if: false
+      - uses: mozilla-actions/sccache-action@v0.0.9
+        timeout-minutes: 5
+      - name: build
+        timeout-minutes: 60
+        shell: bash
+        run: |
+          cargo build -p ddc-app --locked > build.log 2>&1 || { grep -E -A6 '^error' build.log | head -60; echo "::error::ddc-app did not build"; exit 1; }
+      - name: pictures
+        timeout-minutes: 15
+        shell: bash
+        env:
+          SCRIPTS: ${{ inputs.scripts }}
+          INLINE: ${{ inputs.inline }}
+          LANGS: ${{ inputs.langs }}
+          THEMES: ${{ inputs.themes }}
+          SIZE: ${{ inputs.size }}
+        run: |
+          abs() { local d; d=$(cd "$1" && pwd); if command -v cygpath > /dev/null; then cygpath -m "$d"; else echo "$d"; fi; }
+          app=target/debug/ddc-app; [ -f "$app.exe" ] && app="$app.exe"
+          mkdir -p shots; out=$(abs shots); root=$(abs .); : > shots/failed.txt
+          list=()
+          if [ -n "$INLINE" ]; then printf '%b\n' "$INLINE" > shots/inline.src; list+=("shots/inline.src"); fi
+          set -f; for pat in $SCRIPTS; do set +f
+            m=0; for src in $pat; do [ -f "$src" ] && { list+=("$src"); m=1; }; done
+            [ $m = 1 ] || echo "no script matches $pat" | tee -a shots/failed.txt
+          set -f; done; set +f
+          [ ${#list[@]} -gt 0 ] || { echo "::error::no script: give scripts or inline"; exit 1; }
+          for src in "${list[@]}"; do
+            stem=$(basename "$src"); stem=${stem%.*}
+            # relative `open` paths keep pointing next to the script (the inline one: the repo root)
+            dir=$(abs "$(dirname "$src")"); [ "$src" = shots/inline.src ] && dir=$root
+            for l in $LANGS; do for t in $THEMES; do
+              n="$stem-$l-$t"
+              {
+                echo "lang $l"; echo "theme $t"
+                grep -qE '^[[:space:]]*size[[:space:]]' "$src" || echo "size $SIZE"
+                tr -d '\r' < "$src" | sed -E \
+                  -e '/^[[:space:]]*(lang|theme)[[:space:]]/d' \
+                  -e "s#^([[:space:]]*shot[[:space:]]+)([^/:]+)\$#\\1$n-\\2#" \
+                  -e "s#^([[:space:]]*open[[:space:]]+)([^/:][^:]*)\$#\\1$dir/\\2#"
+              } > "$out/$n.txt"
+              rc=0; timeout 240 "$app" --ui-shot "$out/$n.txt" --no-recovery > "$out/$n.log" 2>&1 || rc=$?
+              [ $rc = 0 ] || echo "$n: exit $rc, see $n.log" | tee -a shots/failed.txt
+            done; done
+          done
+          { echo "### shots"; echo; find shots -name '*.png' | sort > shots/pictures.txt; echo "pictures: $(wc -l < shots/pictures.txt)"; sed 's#^shots/#- #' shots/pictures.txt; echo; echo "failed: $(wc -l < shots/failed.txt)"; cat shots/failed.txt; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        timeout-minutes: 5
+        with:
+          name: ${{ inputs.name }}
+          path: shots/
+          retention-days: 14
+      - name: verdict
+        timeout-minutes: 2
+        shell: bash
+        run: |
+          if [ -s shots/failed.txt ]; then cat shots/failed.txt; exit 1; fi
