@@ -1,2 +1,14 @@
 # Properties a person can edit that the AI cannot reach through the element API or the same setter.
 # Written by crates/app/src/elem/edit_sweep.rs with DDC_BLESS_EDIT_SWEEP=1; may only shrink.
+analytical_adj.end -> no AI route: use the analysis panel of the member
+analytical_adj.release_end -> no AI route: use the analysis panel of the member
+analytical_adj.release_start -> no AI route: use the analysis panel of the member
+analytical_adj.start -> no AI route: use the analysis panel of the member
+comp.joints -> the panel adds, removes and drives joints, no AI tool does
+mass.history -> the panel edits the parameters of the form history and converts it, no AI tool does
+material.* -> no AI tool edits it (colour, layers, physical values)
+mep_run.type -> the panel picks a type, elem_set_type refuses (elem.no.not_yet)
+rebar_set.host -> the panel moves the bars to another host (rebar_move), no AI tool does
+rebar_set.type -> the panel picks a type, elem_set_type refuses (elem.no.not_yet)
+sheet.* -> no AI tool edits it (number, name, title block values)
+view.* -> no AI tool edits it (scale, detail level, crop, visibility)
