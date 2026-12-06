@@ -1292,11 +1292,6 @@ impl PanelUi {
         if crate::ai::apply_job::busy() {
             return;
         }
-        // a key or a command reaches here past the disabled button: the card says why
-        if self.cut_holds() {
-            self.open = true;
-            return;
-        }
         let rev = self.shown_rev;
         let rows = with_session(|s| s.as_ref().and_then(|u| u.plan().map(|p| p.scan.total)));
         // less than one part has no progress to show: done in this frame

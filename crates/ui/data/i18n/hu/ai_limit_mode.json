@@ -20,7 +20,7 @@
  "ai.limit.name_filtered": "a modellszolgáltatás szűrője",
  "ai.limit.name_empty": "egy üres válasz",
  "ai.plan.cut": "A terv hiányos: a kör itt állt le: {what}. Minden korábban elkészült itt van, de részek hiányoznak.",
- "ai.plan.cut_first": "A terv hiányos. Folytassa innen, vagy kattintson a mellette lévő „A terv alkalmazása úgy, ahogy van” gombra.",
+ "ai.plan.cut_first": "A terv hiányos. Folytassa innen, vagy jelölje be az „A terv alkalmazása úgy, ahogy van” lehetőséget.",
  "ai.plan.cut_accept": "A terv alkalmazása úgy, ahogy van",
  "ai.err.limit_calls": "Leállt egy körben a(z) {n} eszközhívásos korlátnál. Ami eddig elkészült, megmarad a csevegésben és a vázlatban.",
  "ai.settings.project_cost": "Legfeljebb ennyit költhet, projektenként",

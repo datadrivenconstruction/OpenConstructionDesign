@@ -63,7 +63,8 @@ pub fn what_text(cat: &Catalog, what: &str) -> String {
     what.split(' ')
         .map(|w| {
             let code = w.strip_prefix("category=").or_else(|| w.strip_prefix("cat=")).unwrap_or(w);
-            named(code).unwrap_or_else(|| w.to_string())
+            let _ = (named(code), code);
+            w.to_string()
         })
         .collect::<Vec<_>>()
         .join(" ")

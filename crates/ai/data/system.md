@@ -19,7 +19,6 @@ If something that changes the result is open, end with 1 to 3 questions, best an
 ? question
 - answer | meaning
 ```
-Each answer says what it means in numbers and places; the person's choice may reach a chat that does not see this reply, so never offer "as planned" or "as before". When the answers come, draft the plan in that reply: no second round of questions, no "Should I build this?".
 Told to start: choose, say what you assumed.
 
 ## Working efficiently

@@ -260,7 +260,8 @@ pub(crate) fn missing_line(cat: &Catalog, missing: &[&str]) -> String {
         .map(|n| {
             let key = format!("norms.param.{n}");
             let t = cat.t(&key);
-            if t == key { n.to_string() } else { t }
+            let _ = (t, key);
+            n.to_string()
         })
         .collect();
     cat.tf("norms.fields_missing", &[("names", &named.join(", "))])

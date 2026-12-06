@@ -20,7 +20,7 @@
  "ai.limit.name_filtered": "modelltjenestens filter",
  "ai.limit.name_empty": "et tomt svar",
  "ai.plan.cut": "Planen er ufullstendig: turen stoppet ved {what}. Alt som ble ferdig før, er her, men deler mangler.",
- "ai.plan.cut_first": "Planen er ufullstendig. Fortsett herfra, eller klikk på «Bruk planen som den er» ved siden av denne knappen.",
+ "ai.plan.cut_first": "Planen er ufullstendig. Fortsett herfra, eller huk av for «Bruk planen som den er».",
  "ai.plan.cut_accept": "Bruk planen som den er",
  "ai.err.limit_calls": "Stoppet ved grensen på {n} verktøykall i én tur. Det som er gjort så langt, blir i chatten og i utkastet.",
  "ai.settings.project_cost": "Bruk maksimalt, per prosjekt",

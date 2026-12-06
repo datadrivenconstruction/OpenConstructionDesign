@@ -20,7 +20,7 @@
  "ai.limit.name_filtered": "der Filter des Modelldienstes",
  "ai.limit.name_empty": "eine leere Antwort",
  "ai.plan.cut": "Plan unvollständig: Der Durchgang stoppte bei {what}. Alles zuvor Erledigte ist hier, aber Teile fehlen.",
- "ai.plan.cut_first": "Der Plan ist unvollständig. Setzen Sie hier fort oder klicken Sie auf „Plan unverändert anwenden“ neben dieser Schaltfläche.",
+ "ai.plan.cut_first": "Der Plan ist unvollständig. Setzen Sie hier fort oder haken Sie „Plan unverändert anwenden“ an.",
  "ai.plan.cut_accept": "Plan unverändert anwenden",
  "ai.err.limit_calls": "Bei der Grenze von {n} Werkzeugaufrufen in einem Durchgang gestoppt. Was bisher erledigt wurde, bleibt im Chat und im Entwurf.",
  "ai.settings.project_cost": "Höchstausgaben pro Projekt",

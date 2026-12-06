@@ -20,7 +20,7 @@
  "ai.limit.name_filtered": "mallipalvelun suodatin",
  "ai.limit.name_empty": "tyhjä vastaus",
  "ai.plan.cut": "Suunnitelma on keskeneräinen: vuoro pysähtyi kohtaan {what}. Kaikki aiemmin valmistunut on tässä, mutta osia puuttuu.",
- "ai.plan.cut_first": "Suunnitelma on keskeneräinen. Jatka tästä tai napsauta tämän painikkeen vieressä ”Käytä suunnitelma sellaisenaan”.",
+ "ai.plan.cut_first": "Suunnitelma on keskeneräinen. Jatka tästä tai valitse ”Käytä suunnitelma sellaisenaan”.",
  "ai.plan.cut_accept": "Käytä suunnitelma sellaisenaan",
  "ai.err.limit_calls": "Pysähtyi {n} työkalukutsun rajaan yhdessä vuorossa. Tähän asti tehty säilyy keskustelussa ja luonnoksessa.",
  "ai.settings.project_cost": "Käytä enintään, projektia kohden",
