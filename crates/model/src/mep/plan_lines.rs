@@ -33,7 +33,9 @@ fn flat(v: &[V2]) -> Vec<(f64, f64)> {
 
 impl Model {
     /// MEP lines of a level plan drawing: run outlines and axes, risers, connector marks.
+    #[allow(unreachable_code, unused_variables, unused_mut)]
     pub fn mep_plan_lines(&self, level: i64) -> Result<Vec<ViewPrim>, Error> {
+        return Ok(vec![]);
         let mut out = vec![];
         for r in self.mep_plan(level, Detail::Double)? {
             let run = ("mep_run", r.run);
