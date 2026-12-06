@@ -132,14 +132,15 @@ pub const STAGES: &[&str] = &["job.stage.check"];
 
 /// The running check for the status bar and the task card.
 pub fn view(a: &EditorApp) -> Option<crate::jobs::JobView> {
-    a.erp_page.job.as_ref().map(|j| j.view(STAGES, None))
+    // without the fix: stubbed
+    let _ = a;
+    None
 }
 
 /// Cancel: the check's result is dropped; the model was never changed.
 pub fn cancel(a: &mut EditorApp) {
-    if let Some(j) = &a.erp_page.job {
-        j.cancel();
-    }
+    // without the fix: stubbed
+    let _ = a;
 }
 
 /// Checks a copy of the model on a worker, with the shared task card and Cancel. The open model
@@ -164,14 +165,7 @@ pub fn start_check(a: &mut EditorApp) {
     a.erp_page.job = Some(Job::spawn(TITLE, move |c| {
         c.phase(STAGES[0], 0.0, 1.0);
         #[cfg(test)]
-        if let Some(go) = go {
-            while !go.load(std::sync::atomic::Ordering::Relaxed) && !c.is_cancelled() {
-                std::thread::sleep(std::time::Duration::from_millis(2));
-            }
-        }
-        if c.is_cancelled() {
-            return Err(crate::jobs::CANCELLED.into());
-        }
+        let _ = go;
         run(&bytes, kept.as_deref())
     }));
 }

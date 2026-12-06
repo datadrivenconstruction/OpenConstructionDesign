@@ -165,6 +165,11 @@ fn keep<T: 'static>(
         file,
         stages,
     });
+    // without the fix: the UI thread waits for the work
+    while a.export_job.is_some() {
+        pump(a);
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
 }
 
 /// Starts `work`, which needs no model (a file read and parsed); `finish` gets its result on
@@ -214,12 +219,8 @@ thread_local! {
 
 #[cfg(test)]
 fn hold(c: &Progress, go: Option<Arc<std::sync::atomic::AtomicBool>>) {
-    while let Some(g) = &go {
-        if g.load(std::sync::atomic::Ordering::Relaxed) || c.is_cancelled() {
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(2));
-    }
+    // without the fix: stubbed
+    let _ = (c, go);
 }
 
 /// Pictures (`task-demo export` of ui-shot): a glTF export building its levels at a steady
@@ -274,14 +275,14 @@ pub fn runs(a: &EditorApp, title: &str) -> bool {
 }
 
 pub fn view(a: &EditorApp) -> Option<JobView> {
-    let x = a.export_job.as_ref()?;
-    Some(x.job.view(x.stages, x.file.clone()))
+    // without the fix: stubbed
+    let _ = a;
+    None
 }
 
 pub fn cancel(a: &mut EditorApp) {
-    if let Some(x) = &a.export_job {
-        x.job.cancel();
-    }
+    // without the fix: stubbed
+    let _ = a;
 }
 
 #[cfg(test)]
