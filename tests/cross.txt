@@ -1,9 +1,35 @@
-# Name filters of ddc-app suites that check the whole app, not one feature. The branch check adds
-# them to every run that tests app code (ddc-app changed or app_filter given); input `cross` off skips.
-# Before, only the train gate ran them and a red there dropped whole trains (z35: 4 of 5 branches).
+# Name filters of ddc-app suites that check the whole app, not one feature, and cheap lints that scan
+# the source tree. The branch check adds them to every run that tests app code (ddc-app changed or
+# app_filter given); input `cross` off skips. Before, only the train gate ran them and a red there
+# dropped whole trains (z35: 4 of 5 branches; z36c: a thread lint and the coverage doc).
+# Lines "ddc-<crate> <test target>" run that whole test target of another crate.
 all_scripts_pass
 e2e_ix_parity
 e2e_users
 label_coverage
 field_a11y_scan
 quick::hud
+no_raw_thread_spawn_outside_jobs
+no_direct_dialog_calls_outside_module
+interact_has_no_egui
+no_product_code_starts_in_russian
+drafts_contract
+i18n_lint
+import_windows_use_the_stable_scaffold
+every_import_keyed_window_is_listed
+both_hosts_use_the_section_with_the_same_prefs_keys
+no_other_size_formatter_is_left
+no_glyph_text_buttons_for_move_and_remove
+no_raw_windows_in_feature_code
+dialog_probe_coverage
+e2e_registry_literal_i18n_keys_exist_ru_en
+ddc-ai ui_coverage
+ddc-ai registry
+ddc-ui design_lint
+ddc-ui design_lint_widgets
+ddc-ui icon_lint
+ddc-ui menu_lint
+ddc-ui wording_lint
+ddc-ui ribbon_contract
+ddc-ui tokens_grid_contract
+ddc-ui contrast_contract
