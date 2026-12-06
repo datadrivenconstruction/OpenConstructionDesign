@@ -55,7 +55,8 @@ pub fn type_row(table: &str, f: &fields::Field) -> Option<Row> {
 
 /// Every parameter of element `id` of `table`.
 pub fn describe(m: &Model, table: &str, id: i64) -> Result<Vec<ParamRow>, Error> {
-    let mut out = m.elem_params(table, id)?;
+    // a material, sheet or view has no element parameters: its own values only
+    let mut out = if fields::is_doc(table) { vec![] } else { m.elem_params(table, id)? };
     let native = native_rows(table);
     // a property this element does not have is not listed
     let own: Vec<(&fields::Field, String)> =
