@@ -74,15 +74,16 @@ fn rect(x0: f64, y0: f64, x1: f64, y1: f64) -> J {
 }
 
 /// Windows on edge `edge` of a room `len` long: two on long rooms, one on short ones.
-fn windows(edge: usize, len: f64, area: f64, small: bool) -> J {
+fn windows(edge: usize, len: f64, area: f64, small: bool, top: f64) -> J {
+    let wh = (top - 0.5).min(1.4);
     if small {
         return json!([{"edge": edge, "width": 0.6, "height": 0.6, "sill": 0.9}]);
     }
     if area > 16.0 {
-        json!([{"edge": edge, "offset": len * 0.27, "width": 1.5, "height": 1.4, "sill": 0.5},
-               {"edge": edge, "offset": len * 0.73, "width": 1.5, "height": 1.4, "sill": 0.5}])
+        json!([{"edge": edge, "offset": len * 0.27, "width": 1.5, "height": wh, "sill": 0.5},
+               {"edge": edge, "offset": len * 0.73, "width": 1.5, "height": wh, "sill": 0.5}])
     } else {
-        json!([{"edge": edge, "width": (len - 0.8).min(1.6), "height": 1.4, "sill": 0.5}])
+        json!([{"edge": edge, "width": (len - 0.8).min(1.6), "height": wh, "sill": 0.5}])
     }
 }
 
@@ -94,7 +95,8 @@ fn level_name(i: usize) -> String {
 fn scene(s: &Spec) -> J {
     let l = (s.w - 2.0) / 2.0;
     let (hx0, hx1) = (l, l + 2.0);
-    let dh = (s.height - 0.1).min(2.1);
+    // openings stay under the wall top, which sits below the storey height by the slab
+    let dh = (s.height - 0.3).min(2.1);
     let mut levels = vec![];
     let mut rooms = vec![];
     let mut slabs = vec![];
@@ -117,13 +119,13 @@ fn scene(s: &Spec) -> J {
         let back = s.d - 5.0;
         let small = s.small_window && !ground;
         rooms.push(json!({"level": lv, "name": names[0].0, "use": names[0].1, "polygon": fl,
-            "doors": door(1, 5.0), "windows": windows(0, l, l * 5.0, small)}));
+            "doors": door(1, 5.0), "windows": windows(0, l, l * 5.0, small, dh)}));
         rooms.push(json!({"level": lv, "name": names[1].0, "use": names[1].1, "polygon": fr,
-            "doors": door(3, 5.0), "windows": windows(0, l, l * 5.0, false)}));
+            "doors": door(3, 5.0), "windows": windows(0, l, l * 5.0, false, dh)}));
         rooms.push(json!({"level": lv, "name": names[2].0, "use": names[2].1, "polygon": bl,
-            "doors": door(1, back), "windows": windows(2, l, l * back, false)}));
+            "doors": door(1, back), "windows": windows(2, l, l * back, false, dh)}));
         let mut last = json!({"level": lv, "name": names[3].0, "use": names[3].1, "polygon": br,
-            "windows": windows(2, br_x1 - hx1, (br_x1 - hx1) * back, false)});
+            "windows": windows(2, br_x1 - hx1, (br_x1 - hx1) * back, false, dh)});
         if s.store_door || !ground {
             last["doors"] = door(3, back);
         }
