@@ -40,6 +40,7 @@ app.help	dialog	-	opens help
 app.history	dialog	-	toggles command history panel
 app.hud	view	-	toggles HUD overlay
 app.menu	dialog	-	opens quick menu
+app.messages	dialog	-	opens the list of messages of this session
 app.palette	dialog	-	toggles command palette
 app.recent_bar	view	-	toggles recent commands bar
 app.repeat	session	-	repeats last command (meta)

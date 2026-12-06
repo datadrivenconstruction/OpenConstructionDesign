@@ -3,14 +3,14 @@
 Generated from `crates/ai/data/ui_coverage.tsv` by `crates/ai/tests/ui_coverage.rs`;
 edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 
-584 commands: 135 with an API tool, 320 UI-only, 129 model edits without an API form yet.
+585 commands: 135 with an API tool, 321 UI-only, 129 model edits without an API form yet.
 
 | Kind | Meaning | Commands |
 |---|---|---|
 | api | an API tool does the same | 135 |
 | view | UI-only: changes the view or the display, not the model | 109 |
 | nav | UI-only: moves around the project: views, levels, tabs | 36 |
-| dialog | UI-only: opens a window; its edits are their own commands | 84 |
+| dialog | UI-only: opens a window; its edits are their own commands | 85 |
 | select | UI-only: changes the selection, which the API names by reference instead | 14 |
 | file | UI-only: opens, saves or exchanges files on the person's disk | 25 |
 | session | UI-only: drives the editor session: tool state, undo, chat, panels | 49 |
@@ -70,6 +70,7 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `app.history` | dialog |  | toggles command history panel |
 | `app.hud` | view |  | toggles HUD overlay |
 | `app.menu` | dialog |  | opens quick menu |
+| `app.messages` | dialog |  | opens the list of messages of this session |
 | `app.palette` | dialog |  | toggles command palette |
 | `app.recent_bar` | view |  | toggles recent commands bar |
 | `app.repeat` | session |  | repeats last command (meta) |
