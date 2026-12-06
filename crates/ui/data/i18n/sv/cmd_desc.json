@@ -120,7 +120,7 @@
  "cmd.mgr.grid.desc": "Skapar en axellinje eller en hel axelplan. Klicka på två punkter, Esc för att avbryta.",
  "cmd.mgr.coords.desc": "Öppnar projektets koordinater och georeferens: origo, rotation och position på tomten.",
  "cmd.mgr.library.desc": "Öppnar familjebiblioteket. Välj en familj för att läsa in den i projektet.",
- "cmd.mgr.load.desc": "Läser in en familj från en fil till projektet. Välj en familjefil.",
+ "cmd.mgr.load.desc": "Öppnar en familjefil (.fam, .ddcf), kontrollerar den och lägger till den i Mitt bibliotek. Projektet ändras först när du placerar den.",
  "cmd.mgr.types.desc": "Öppnar typerna i den markerade kategorin: skapa, redigera och ta bort.",
  "cmd.mgr.params.desc": "Öppnar familjeparametrarna: lägg till, redigera och ta bort.",
  "cmd.mgr.purge.desc": "Hittar oanvända typer och familjer och tar bort dem från projektet efter bekräftelse.",

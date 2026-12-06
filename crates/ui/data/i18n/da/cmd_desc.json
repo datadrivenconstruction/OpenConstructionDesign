@@ -120,7 +120,7 @@
  "cmd.mgr.grid.desc": "Opretter en akselinje eller en hel akselayout. Klik på to punkter, Esc for at annullere.",
  "cmd.mgr.coords.desc": "Åbner projektkoordinater og georeference: udgangspunkt, rotation og placering på grunden.",
  "cmd.mgr.library.desc": "Åbner familiebiblioteket. Vælg en familie for at indlæse den i projektet.",
- "cmd.mgr.load.desc": "Indlæser en familie fra en fil i projektet. Vælg en familiefil.",
+ "cmd.mgr.load.desc": "Åbner en familiefil (.fam, .ddcf), kontrollerer den og føjer den til Mit bibliotek. Projektet ændres først, når du placerer den.",
  "cmd.mgr.types.desc": "Åbner typerne i den valgte kategori: opret, redigér og slet.",
  "cmd.mgr.params.desc": "Åbner familieparametrene: tilføj, redigér og slet.",
  "cmd.mgr.purge.desc": "Finder ubrugte typer og familier og fjerner dem fra projektet efter bekræftelse.",
