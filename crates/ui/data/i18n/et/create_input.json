@@ -1,6 +1,6 @@
 {
- "cmd.mod.divide": "Jaga",
- "cmd.mod.divide.short": "Jaga",
+ "cmd.mod.divide": "Jaga osadeks",
+ "cmd.mod.divide.short": "Jaga osadeks",
  "cmd.mod.divide.desc": "Jagab seina ühe sammuga võrdseteks osadeks. Sisesta osade arv ja klõpsa seinal.",
  "whereis.mod.divide": "jaga, võrdsed osad, lõika tükkideks, jaga sein",
  "hint.split.parts": "Jaga: klõpsa seinale · arv — osad (2–100) · Esc — tühista",

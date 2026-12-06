@@ -1,6 +1,6 @@
 {
- "cmd.mod.divide": "Podijeli",
- "cmd.mod.divide.short": "Podijeli",
+ "cmd.mod.divide": "Podijeli na dijelove",
+ "cmd.mod.divide.short": "Podijeli na dijelove",
  "cmd.mod.divide.desc": "Dijeli zid na jednake dijelove u jednom koraku. Upiši broj dijelova, zatim klikni zid.",
  "whereis.mod.divide": "podijeli, jednaki dijelovi, izreži na komade, segmentiraj zid",
  "hint.split.parts": "Podijeli: klikni zid · broj — dijelova (2–100) · Esc — odustani",
