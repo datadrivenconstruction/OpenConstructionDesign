@@ -634,11 +634,13 @@ pub(crate) fn inside_convex(p: Pos2, pts: &[Pos2]) -> bool {
     true
 }
 
-/// Share of the half-window the farthest box corner reaches after "zoom to fit".
+/// Share of the window the model spans on its limiting side after "zoom to fit".
 pub const FIT_REACH: f32 = 0.8;
 
-/// "Zoom to fit": the box centre in the middle, the farthest corner at [`FIT_REACH`], so the
-/// model fills about 60–90 % of the window whatever its shape and the view angle.
+/// "Zoom to fit": the box centre stays in the middle and the distance is set so the box spans
+/// [`FIT_REACH`] of the window on its limiting side (width or height), whatever its shape and
+/// the view angle; a near corner stays inside the edge. A long body that cannot fill so from its
+/// centre (the eye would be inside it) is centred on its projected extent instead.
 pub fn frame_box(cam: &mut OrbitCamera, b: &Aabb, aspect: f32) {
     cam.fit(b, aspect);
     let corners: Vec<Vec3> = (0..8)
@@ -647,34 +649,69 @@ pub fn frame_box(cam: &mut OrbitCamera, b: &Aabb, aspect: f32) {
             Vec3::new(p(0, b.min.x, b.max.x), p(1, b.min.y, b.max.y), p(2, b.min.z, b.max.z))
         })
         .collect();
-    let reach = |c: &OrbitCamera| {
+    // projected extent (x0, x1, y0, y1); none while a corner is behind the eye
+    let extent = |c: &OrbitCamera| {
         let (eye, fwd) = (c.eye(), -c.back());
-        corners.iter().fold(0.0_f32, |m, p| {
-            // a corner behind the eye is "too close"
+        let (mut x0, mut x1, mut y0, mut y1) = (f32::MAX, f32::MIN, f32::MAX, f32::MIN);
+        for p in &corners {
             if !c.ortho && (*p - eye).dot(fwd) < 1e-3 {
-                return f32::MAX;
+                return None;
             }
             let n = c.project(*p, aspect);
-            m.max(n.x.abs()).max(n.y.abs())
-        })
+            (x0, x1, y0, y1) = (x0.min(n.x), x1.max(n.x), y0.min(n.y), y1.max(n.y));
+        }
+        Some((x0, x1, y0, y1))
+    };
+    // (half of the larger projected span, farthest reach from the centre); a corner behind
+    // the eye is "too close"
+    let spans = |c: &OrbitCamera| match extent(c) {
+        Some((x0, x1, y0, y1)) => (((x1 - x0) * 0.5).max((y1 - y0) * 0.5), x0.abs().max(x1).max(y0.abs()).max(y1)),
+        None => (f32::MAX, f32::MAX),
     };
     let (mut lo, mut hi) = (cam.distance * 1e-3, cam.distance.max(1e-3));
     for _ in 0..40 {
         cam.distance = hi;
-        if reach(cam) <= FIT_REACH {
+        if spans(cam).0 <= FIT_REACH {
             break;
         }
         hi *= 1.5;
     }
     for _ in 0..40 {
         cam.distance = (lo + hi) * 0.5;
-        if reach(cam) > FIT_REACH {
+        if spans(cam).0 > FIT_REACH {
             lo = cam.distance;
         } else {
             hi = cam.distance;
         }
     }
     cam.distance = hi;
+    let no_clip = |cam: &mut OrbitCamera| {
+        for _ in 0..40 {
+            if spans(cam).1 <= 0.97 {
+                break;
+            }
+            cam.distance *= 1.02;
+        }
+    };
+    // never clip: a near corner that perspective pushes out keeps a margin
+    no_clip(&mut *cam);
+    if spans(cam).0 >= 0.75 {
+        return;
+    }
+    // a long body seen along its length: centre its projected extent instead of the box centre
+    let (right, up) = (cam.right_axis(), cam.up());
+    let tan_v = (cam.fov_y * 0.5).tan();
+    let tan_h = tan_v * aspect.max(1e-3);
+    for _ in 0..24 {
+        let Some((x0, x1, y0, y1)) = extent(cam) else {
+            cam.distance *= 1.5;
+            continue;
+        };
+        let half = ((x1 - x0) * 0.5).max((y1 - y0) * 0.5).max(1e-4);
+        cam.target += right * ((x0 + x1) * 0.5 * cam.distance * tan_h) + up * ((y0 + y1) * 0.5 * cam.distance * tan_v);
+        cam.distance = (cam.distance * half / FIT_REACH).max(0.05);
+    }
+    no_clip(&mut *cam);
 }
 
 /// Target, angles and distance: equal keys mean the camera has not moved.
@@ -728,7 +765,7 @@ mod tests {
     }
 
     #[test]
-    fn zoom_to_fit_fills_60_to_90_percent_of_the_window() {
+    fn zoom_to_fit_fills_70_to_90_percent_of_the_limiting_side() {
         let boxes = [
             Aabb { min: Vec3::new(0.0, 0.0, 0.0), max: Vec3::new(12.0, 8.0, 9.0) },
             Aabb { min: Vec3::new(-40.0, -2.0, 0.0), max: Vec3::new(40.0, 2.0, 3.0) },
@@ -748,8 +785,9 @@ mod tests {
                     let n = cam.project(p, aspect);
                     (x0, x1, y0, y1) = (x0.min(n.x), x1.max(n.x), y0.min(n.y), y1.max(n.y));
                 }
+                // the limiting side (width or height) is about 80 % filled
                 let fill = ((x1 - x0) / 2.0).max((y1 - y0) / 2.0);
-                assert!((0.6..=0.9).contains(&fill), "{b:?} yaw {yaw} ortho {ortho}: {fill}");
+                assert!((0.7..=0.9).contains(&fill), "{b:?} yaw {yaw} ortho {ortho}: {fill}");
                 assert!(x0 >= -1.0 && x1 <= 1.0 && y0 >= -1.0 && y1 <= 1.0, "clipped: {b:?}");
             }
         }
