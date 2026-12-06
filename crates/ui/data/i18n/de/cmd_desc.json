@@ -120,7 +120,7 @@
  "cmd.mgr.grid.desc": "Erstellt eine Achslinie oder ein ganzes Achsraster. Zwei Punkte anklicken, Esc bricht ab.",
  "cmd.mgr.coords.desc": "Öffnet Projektkoordinaten und Georeferenz: Ursprung, Drehung und Lage auf dem Grundstück.",
  "cmd.mgr.library.desc": "Öffnet die Familienbibliothek. Eine Familie wählen, um sie ins Projekt zu laden.",
- "cmd.mgr.load.desc": "Lädt eine Familie aus einer Datei ins Projekt. Eine Familiendatei wählen.",
+ "cmd.mgr.load.desc": "Öffnet eine Familiendatei (.fam, .ddcf), prüft sie und fügt sie zu „Meine Bibliothek“ hinzu. Das Projekt ändert sich erst beim Platzieren.",
  "cmd.mgr.types.desc": "Öffnet die Typen der gewählten Kategorie: erstellen, bearbeiten und löschen.",
  "cmd.mgr.params.desc": "Öffnet die Familienparameter: hinzufügen, bearbeiten und löschen.",
  "cmd.mgr.purge.desc": "Findet ungenutzte Typen und Familien und entfernt sie nach Bestätigung aus dem Projekt.",

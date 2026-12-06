@@ -1,0 +1,6 @@
+{
+ "ux_ai_e2e_c.badge.apply": "Bruk",
+ "ux_ai_e2e_c.badge.apply_tip": "Skriver utkastet inn i modellen som ett angresteg. Er kortet til utkastet skjult, åpnes det først.",
+ "ux_ai_e2e_c.badge.reject": "Avvis",
+ "ux_ai_e2e_c.badge.reject_tip": "Forkaster utkastet. Modellen forblir som den er. Angre gjør det samme mens et utkast vises."
+}
