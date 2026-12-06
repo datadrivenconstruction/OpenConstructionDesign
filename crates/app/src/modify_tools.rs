@@ -1327,18 +1327,16 @@ impl ModTool {
                     _ => Out::Error(crate::tr("scl.bad_factor", &[])),
                 }
             }
-            (Op::Move | Op::Copy, [p0]) => {
-                let l = match typed_length(&text, ed.tool.units, self.mark) {
-                    Ok(l) => l,
-                    Err(e) => return Out::Refused(bad_length_text(&e, &text, self.mark)),
+            // a number needs a base: the one clicked, else the middle of the selection
+            (Op::Move | Op::Copy, pts) if pts.len() <= 1 => {
+                let Some(p0) = pts.first().copied().or_else(|| self.center(ed)) else {
+                    self.input = text;
+                    return Out::Nothing;
                 };
-                let d = self.cursor - *p0;
-                let u = if d.len() > 1e-9 {
-                    d * (1.0 / d.len())
-                } else {
-                    v2(1.0, 0.0)
-                };
-                self.translate(ed, ts, u * l)
+                match self.typed_vector(&text, p0, ed.tool.units) {
+                    Ok(v) => self.translate(ed, ts, v),
+                    Err(o) => o,
+                }
             }
             (Op::Offset, _) => match typed_length(&text, ed.tool.units, self.mark) {
                 Ok(v) if crate::modify_opts::dist_ok(v) => {
@@ -1356,6 +1354,34 @@ impl ModTool {
                 Out::Nothing
             }
         }
+    }
+
+    /// `distance` along the line from `base` to the cursor, or `distance<angle` along that angle
+    /// (degrees, counter-clockwise from the x axis).
+    fn typed_vector(&self, text: &str, base: V2, units: crate::units::Units) -> Result<V2, Out> {
+        let (dist, angle) = match text.split_once('<') {
+            Some((d, a)) => (d, Some(a)),
+            None => (text, None),
+        };
+        let l = typed_length(dist, units, self.mark)
+            .map_err(|e| Out::Refused(bad_length_text(&e, text, self.mark)))?;
+        let u = match angle {
+            Some(a) => {
+                let deg = crate::units::parse_locale_number(a.trim(), self.mark)
+                    .map_err(|_| Out::Refused(crate::tr("modify_ops.op.not_angle", &[("text", a)])))?;
+                let r = deg.to_radians();
+                v2(r.cos(), r.sin())
+            }
+            None => {
+                let d = self.cursor - base;
+                if d.len() > 1e-9 {
+                    d * (1.0 / d.len())
+                } else {
+                    v2(1.0, 0.0)
+                }
+            }
+        };
+        Ok(u * l)
     }
 
     /// Esc: the 1st resets points (the tool stays), the 2nd exits.
@@ -1381,7 +1407,9 @@ impl ModTool {
     pub fn char(&mut self, ch: char) {
         // a space inside a number groups thousands (`3 000`); Rotate keeps Space for the centre
         let group = ch == ' ' && !self.input.is_empty() && self.op != Op::Rotate;
-        if (ch.is_ascii_digit() || ".,-=+m".contains(ch) || group) && self.input.len() < 32 {
+        // `<` splits a Move or Copy distance from its angle
+        let angle = ch == '<' && matches!(self.op, Op::Move | Op::Copy) && !self.input.contains('<');
+        if (ch.is_ascii_digit() || ".,-=+m".contains(ch) || group || angle) && self.input.len() < 32 {
             self.input.push(ch);
         }
     }
