@@ -1,0 +1,12 @@
+{
+ "why.type": "Type",
+ "why.type.text": "{name}, totaal {total}. Lagen van buiten naar binnen: {layers}.",
+ "why.joined": "Aangesloten wanden",
+ "why.joined.text": "De uiteinden raken de wanden {ids}.",
+ "why.origin_file": "Herkomst",
+ "why.origin_file.text": "Geïmporteerd uit {file} op {date}.",
+ "why.origin_edited": "Gewijzigd na import",
+ "why.origin_edited.text": "Het is sinds de import in dit project bewerkt.",
+ "why.origin_here": "Herkomst",
+ "why.origin_here.text": "Gemaakt in dit project, niet geïmporteerd."
+}

@@ -22,14 +22,20 @@ pub fn vol(m3: f64, ru: bool, u: Units) -> String {
     fmt_volume_lang(m3, u, crate::units::precision().1, crate::units::lang_of(ru))
 }
 
+/// The UI language for the `*_ui` helpers: any of the locales, so a German panel shows
+/// "1,500 m³" beside its "3.000 mm" and never an English "1.500".
+fn ui_lang() -> ddc_ui::Lang {
+    crate::flag_lang(crate::ui_is_ru())
+}
+
 /// Area in the active project units and the current UI language.
 pub fn area_ui(m2: f64) -> String {
-    area(m2, crate::ui_is_ru(), crate::units::active_units())
+    fmt_area_in_lang(m2, crate::units::active_units(), ui_lang())
 }
 
 /// Volume in the active project units and the current UI language.
 pub fn vol_ui(m3: f64) -> String {
-    vol(m3, crate::ui_is_ru(), crate::units::active_units())
+    fmt_volume_lang(m3, crate::units::active_units(), crate::units::precision().1, ui_lang())
 }
 
 /// One decimal count for a block that lists areas and volumes together: the finer of the two
@@ -41,26 +47,26 @@ pub fn summary_decimals() -> usize {
 
 /// Area with `d` decimals in the active units and UI language.
 pub fn area_ui_d(m2: f64, d: usize) -> String {
-    area_d(m2, d, crate::ui_is_ru(), crate::units::active_units())
+    area_d(m2, d, ui_lang(), crate::units::active_units())
 }
 
 /// Volume with `d` decimals in the active units and UI language.
 pub fn vol_ui_d(m3: f64, d: usize) -> String {
-    vol_d(m3, d, crate::ui_is_ru(), crate::units::active_units())
+    vol_d(m3, d, ui_lang(), crate::units::active_units())
 }
 
 // the formatters already follow `ru` (number style and symbols): no `loc` pass on top
-fn area_d(m2: f64, d: usize, ru: bool, u: Units) -> String {
-    crate::units::fmt_area_lang(m2, u, d, false, crate::units::lang_of(ru))
+fn area_d(m2: f64, d: usize, lang: impl crate::doc_lang::AsLang, u: Units) -> String {
+    crate::units::fmt_area_lang(m2, u, d, false, lang.lang())
 }
 
-fn vol_d(m3: f64, d: usize, ru: bool, u: Units) -> String {
-    fmt_volume_lang(m3, u, d, crate::units::lang_of(ru))
+fn vol_d(m3: f64, d: usize, lang: impl crate::doc_lang::AsLang, u: Units) -> String {
+    fmt_volume_lang(m3, u, d, lang.lang())
 }
 
 /// A summed length (members, runs) with `d` decimals: metres, or feet in an imperial project.
 pub fn len_sum_ui_d(m: f64, d: usize) -> String {
-    let lang = crate::units::lang_of(crate::ui_is_ru());
+    let lang = ui_lang();
     match crate::units::active_units() {
         Units::Metric => format!("{}\u{a0}{}", crate::units::fmt_num_lang(m, d, lang), crate::tr_str_in(lang, "unit_fmt.unit.m")),
         Units::Imperial => format!("{}\u{a0}ft", crate::units::fmt_num_en(m / crate::units::FOOT, d)),
@@ -69,7 +75,7 @@ pub fn len_sum_ui_d(m: f64, d: usize) -> String {
 
 /// A mass with `d` decimals: kg below a tonne, t above; lb in an imperial project.
 pub fn mass_ui_d(kg: f64, d: usize) -> String {
-    let lang = crate::units::lang_of(crate::ui_is_ru());
+    let lang = ui_lang();
     let n = |v: f64| crate::units::fmt_num_lang(v, d, lang);
     match crate::units::active_units() {
         Units::Metric if kg >= 1000.0 => format!("{}\u{a0}{}", n(kg / 1000.0), crate::tr_str_in(lang, "unit_fmt.unit.t")),
@@ -127,6 +133,21 @@ mod tests {
         assert_eq!(vol(1234.5, false, Units::Metric), "1,234.500\u{a0}m\u{b3}");
         assert_eq!(area(12.5, true, Units::Metric), "12,50\u{a0}\u{43c}\u{b2}");
         assert_eq!(vol(1.0, true, Units::Metric), "1,000\u{a0}\u{43c}\u{b3}");
+    }
+
+    #[test]
+    fn panel_area_and_volume_use_the_decimal_mark_of_the_interface() {
+        crate::units::set_active_units(Units::Metric);
+        let cases = [(ddc_ui::Lang::De, ',', '.'), (ddc_ui::Lang::Es, ',', '.'), (ddc_ui::Lang::En, '.', ',')];
+        for (lang, mark, wrong) in cases {
+            let shown = crate::with_test_locale(lang, || {
+                [area_ui(12.5), vol_ui(1.5), area_ui_d(12.5, 2), vol_ui_d(1.5, 2)]
+            });
+            for s in &shown {
+                let num = s.split('\u{a0}').next().unwrap_or("");
+                assert!(num.contains(mark) && !num.contains(wrong), "{lang:?}: {s}");
+            }
+        }
     }
 
     #[test]

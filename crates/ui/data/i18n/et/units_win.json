@@ -1,0 +1,7 @@
+{
+ "units_win.title": "Projekti ühikud",
+ "units_win.hint": "Pikkuste, pindalade ja mahtude ühikud kogu projektis. Kümnendkohad määratakse Seadetes.",
+ "units_win.sample": "Näide: {len}, {area}, {vol}",
+ "hist.units": "Projekti ühikud muudetud",
+ "units_win.ok": "OK"
+}

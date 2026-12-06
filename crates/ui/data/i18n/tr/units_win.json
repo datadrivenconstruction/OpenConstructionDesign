@@ -1,0 +1,7 @@
+{
+ "units_win.title": "Proje birimleri",
+ "units_win.hint": "Tüm projedeki uzunluk, alan ve hacim birimleri. Ondalıklar Ayarlar'da belirlenir.",
+ "units_win.sample": "Örnek: {len}, {area}, {vol}",
+ "hist.units": "Proje birimleri değişti",
+ "units_win.ok": "OK"
+}

@@ -1,0 +1,4 @@
+{
+ "sketch_edit.p_goes_to": "Los valores aparecen en Propiedades y en las tablas de: {cats}.",
+ "sketch_edit.p_goes_ifc": "La exportación IFC los escribe en el conjunto de propiedades {pset}."
+}

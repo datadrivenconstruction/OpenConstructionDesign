@@ -1,0 +1,7 @@
+{
+ "units_win.title": "Unitățile proiectului",
+ "units_win.hint": "Unități pentru lungimi, arii și volume în tot proiectul. Zecimalele se stabilesc în Setări.",
+ "units_win.sample": "Exemplu: {len}, {area}, {vol}",
+ "hist.units": "Unitățile proiectului schimbate",
+ "units_win.ok": "OK"
+}

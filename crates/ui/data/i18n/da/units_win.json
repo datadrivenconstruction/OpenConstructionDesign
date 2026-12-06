@@ -1,0 +1,7 @@
+{
+ "units_win.title": "Projektenheder",
+ "units_win.hint": "Enheder for længder, arealer og rumfang i hele projektet. Decimaler indstilles under Indstillinger.",
+ "units_win.sample": "Eksempel: {len}, {area}, {vol}",
+ "hist.units": "Projektenheder ændret",
+ "units_win.ok": "OK"
+}
