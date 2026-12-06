@@ -116,10 +116,6 @@ name = "link_erp_revisions"
 required-features = ["link"]
 
 [[test]]
-name = "link_erp_answer"
-required-features = ["link"]
-
-[[test]]
 name = "web_draft"
 required-features = ["link"]
 

@@ -50,7 +50,7 @@ WEIGHTS = {
         "idle_repaint": 0.1, "offscreen_3d": 0.2, "perf_gate": 0.1, "plan_hover_cost": 0.1,
         "qa_app_input": 0.1, "session_teardown": 0.1, "view_only_reads": 0.1,
         "link_erp": 0.3, "link_live": 0.1, "web_draft": 0.2,
-        "link_erp_revisions": 0.1, "link_erp_answer": 0.1,
+        "link_erp_revisions": 0.1,
     },
 }
 DEFAULT_MIN = {"ddc-gen": 3.0, "ddc-app": 1.5}

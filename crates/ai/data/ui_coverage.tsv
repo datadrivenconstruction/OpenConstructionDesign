@@ -183,7 +183,6 @@ edit.redo	session	-	redo history
 edit.select_all	select	-	select all visible
 edit.undo	session	-	undo history
 elem.panel_select_wall	select	-	selects host wall of curtain panel
-erp.answer	dialog	-	opens the list of what the ERP gave back
 erp.check	view	-	checks a copy of the model, shows what is ready for the ERP
 erp.panel	view	-	ERP page of the right dock
 file.ifc_replace_original	file	-	toggle save-over-original target

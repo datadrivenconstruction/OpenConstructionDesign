@@ -68,7 +68,6 @@ pub mod drawing;
 pub mod edit3d;
 pub mod edit_bind;
 pub mod editor;
-pub mod erp_exchange;
 pub mod elem;
 pub mod family_editor;
 pub mod find_replace;
