@@ -448,3 +448,19 @@ fn furnishing_a_small_house_runs_in_one_turn_without_a_stop() {
     assert!(r.applied.is_some(), "{}", r.answer);
     assert_eq!(ed.model.components(None).unwrap().len(), before + 16);
 }
+
+/// T7.4: a clear request keeps its own language; a short or mixed one gets the interface language.
+#[test]
+fn answer_language_is_the_request_or_for_short_and_mixed_ones_the_interface() {
+    let ui = "de";
+    let named = answer_language_for("Delete all the walls on level 2", ui);
+    assert_eq!(named, "English", "a clear request keeps its language");
+    let short = answer_language_for("H\u{f6}he 11", ui);
+    assert!(short.contains("(de)"), "a short request follows the interface: {short}");
+    let mixed = answer_language_for("\u{443}\u{434}\u{430}\u{43b}\u{438} the walls", ui);
+    assert!(mixed.contains("(de)"), "a mixed request follows the interface: {mixed}");
+    let long_russian = answer_language_for("\u{443}\u{434}\u{430}\u{43b}\u{438} \u{432}\u{441}\u{435} \u{441}\u{442}\u{435}\u{43d}\u{44b} \u{43d}\u{430} \u{43f}\u{435}\u{440}\u{432}\u{43e}\u{43c} \u{44d}\u{442}\u{430}\u{436}\u{435}", ui);
+    assert!(long_russian.contains("Cyrillic"), "{long_russian}");
+    let japanese = answer_language_for("\u{58c1}\u{3092}\u{524a}\u{9664}", ui);
+    assert_eq!(japanese, "Japanese", "a short request in its own script is clear");
+}

@@ -1,5 +1,6 @@
 {
  "undo.action": "Буцаах",
  "undo.action_keys": "Буцаах ({keys})",
- "undo.ai_applied": "Өөрчлөлтүүд хэрэглэгдлээ"
+ "undo.ai_applied": "Өөрчлөлтүүд хэрэглэгдлээ",
+ "undo.ai_step": "AI: {title}"
 }
