@@ -1,5 +1,6 @@
 {
  "undo.action": "Ångra",
  "undo.action_keys": "Ångra ({keys})",
- "undo.ai_applied": "Ändringarna tillämpades"
+ "undo.ai_applied": "Ändringarna tillämpades",
+ "undo.ai_step": "AI: {title}"
 }

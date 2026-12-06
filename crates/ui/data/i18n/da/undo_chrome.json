@@ -1,5 +1,6 @@
 {
  "undo.action": "Fortryd",
  "undo.action_keys": "Fortryd ({keys})",
- "undo.ai_applied": "Ændringer anvendt"
+ "undo.ai_applied": "Ændringer anvendt",
+ "undo.ai_step": "AI: {title}"
 }

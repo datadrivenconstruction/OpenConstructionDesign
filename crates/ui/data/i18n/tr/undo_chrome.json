@@ -1,5 +1,6 @@
 {
  "undo.action": "Geri al",
  "undo.action_keys": "Geri al ({keys})",
- "undo.ai_applied": "Değişiklikler uygulandı"
+ "undo.ai_applied": "Değişiklikler uygulandı",
+ "undo.ai_step": "YZ: {title}"
 }
