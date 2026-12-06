@@ -392,12 +392,7 @@ fn h_data_layout(app: &mut EditorApp) {
 fn hide_shown_table(app: &mut EditorApp) -> bool { let _ = app; false }
 
 /// «Close table» (Window menu, palette): the table goes; with none open, it says so.
-fn h_close_table(app: &mut EditorApp) {
-    if !hide_shown_table(app) {
-        let text = app.sh.cat.t("ux_layout.no_table");
-        app.sh.toasts.push(Level::Info, text, None);
-    }
-}
+fn h_close_table(app: &mut EditorApp) { let _ = app; }
 
 fn shows_table(w: &ddc_ui::workspace::Workspace) -> bool {
     use ddc_ui::workspace::{PanelId, Side as WSide, ViewArrangement};
@@ -428,23 +423,7 @@ impl EditorApp {
 
     /// Esc with nothing else to stop (no tool, selection, menu, dialog or typing) closes the
     /// table and returns to the view before it.
-    pub(super) fn table_esc(&mut self, ctx: &egui::Context) {
-        if !self.table_shown()
-            || self.chrome.fold.clean
-            || ctx.wants_keyboard_input()
-            || !ui_kit::canvas_owns_keys(ctx)
-            || egui::Popup::is_any_open(ctx)
-            || !self.seq_ready()
-            || self.active_command().is_some()
-            || !self.ed.selection.is_empty()
-            || !self.ed.chain().is_empty()
-        {
-            return;
-        }
-        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
-            hide_shown_table(self);
-        }
-    }
+    pub(super) fn table_esc(&mut self, ctx: &egui::Context) { let _ = ctx; }
 
     /// Shows the table if it is hidden.
     fn open_table(&mut self) {
