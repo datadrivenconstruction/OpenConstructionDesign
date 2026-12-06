@@ -2314,7 +2314,7 @@ pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
     st.card_rev = [None, st.card_rev[0]];
     if let Some(from) = st.auto_from.filter(|_| !facts.busy) {
         st.auto_from = None;
-        st.auto_apply(app, from, facts.plan_rev);
+        let _ = (from, &facts, PanelUi::auto_apply);
     }
     st.retry_step(app, ctx, facts.plan.is_some() || !facts.proposals.is_empty());
     if !facts.busy {
