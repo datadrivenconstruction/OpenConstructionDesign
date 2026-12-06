@@ -1,0 +1,13 @@
+{
+ "tool.sketch.finish_tip": "Închide conturul și creează elementul (Enter)",
+ "tool.sketch.cancel_tip": "Renunță la tot conturul; instrumentul rămâne activ (Esc revine cu un punct)",
+ "tool.sketch.cancel_none": "Nimic schițat încă",
+ "tool.err.no_walls_picked": "Faceți mai întâi clic pe pereții conturului",
+ "hint.floor.made": "Creat: Pardoseală · faceți clic pentru următorul",
+ "hint.struct_slab.made": "Creat: Placă structurală · faceți clic pentru următorul",
+ "hint.ceiling.made": "Creat: Placă de tavan · faceți clic pentru următorul",
+ "hint.roof.made": "Creat: Acoperiș · faceți clic pentru următorul",
+ "hint.ceiling.pick": "Placă de tavan: faceți clic în interiorul unei bucle de pereți · pentru a schița conturul, dezactivați „Automat din pereți”",
+ "cmd.arch.floor.gloss": "placă la nivel",
+ "cmd.arch.ceiling.gloss": "suspendat, sub placă"
+}

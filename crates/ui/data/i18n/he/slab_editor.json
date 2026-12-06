@@ -1,0 +1,13 @@
+{
+ "tool.sketch.finish_tip": "סוגר את המתאר ויוצר את הרכיב (Enter)",
+ "tool.sketch.cancel_tip": "מבטל את כל המתאר; הכלי נשאר פעיל (Esc חוזר נקודה אחת)",
+ "tool.sketch.cancel_none": "עדיין לא שורטט דבר",
+ "tool.err.no_walls_picked": "לחצו תחילה על קירות המתאר",
+ "hint.floor.made": "נוצר: רצפה · לחצו ליצירת הבא",
+ "hint.struct_slab.made": "נוצר: לוח מבני · לחצו ליצירת הבא",
+ "hint.ceiling.made": "נוצר: תקרה · לחצו ליצירת הבא",
+ "hint.roof.made": "נוצר: גג · לחצו ליצירת הבא",
+ "hint.ceiling.pick": "תקרה: לחצו בתוך לולאת קירות · לשרטוט המתאר כבו את „אוטומטי מהקירות”",
+ "cmd.arch.floor.gloss": "פלטה במפלס",
+ "cmd.arch.ceiling.gloss": "תקרה תלויה מתחת לפלטה"
+}
