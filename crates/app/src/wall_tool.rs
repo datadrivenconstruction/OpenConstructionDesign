@@ -146,6 +146,9 @@ pub struct WallTool {
     pub ortho: bool,
     /// Arc mode in the Wall tool: start, point on the arc, end.
     pub arc: bool,
+    /// Wall tool: one click ends a segment and the next starts a new chain (false) or a segment
+    /// starts where the last ended (true).
+    pub chain: bool,
     /// Spline wall: clicks are points the axis passes through; Enter or Esc ends it.
     pub spline: bool,
     /// Curtain wall tool: the axis is drawn as a wall's (the wall tool's draft state, which
@@ -218,6 +221,7 @@ impl WallTool {
             snap_on: true,
             ortho: false,
             arc: false,
+            chain: true,
             spline: false,
             curtain: false,
             layer: Default::default(),
@@ -692,6 +696,9 @@ impl WallTool {
             return self.finish_in(dr, true);
         }
         dr.points.push(p);
+        if !self.chain && dr.points.len() == 2 {
+            return self.finish_in(dr, false);
+        }
         dr.lock_angle = None;
         dr.input.clear();
         self.track_in(dr, self.cursor);

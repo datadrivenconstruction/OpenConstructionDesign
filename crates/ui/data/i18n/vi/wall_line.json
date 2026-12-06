@@ -1,0 +1,11 @@
+{
+ "opt.wall_line": "Đường định vị",
+ "opt.wall_line.left": "Mặt trái",
+ "opt.wall_line.centre": "Giữa",
+ "opt.wall_line.right": "Mặt phải",
+ "opt.wall_line.tip": "Các điểm vẽ bám theo đường nào của tường",
+ "opt.wall_offset": "Độ lệch",
+ "opt.wall_offset.tip": "Độ dịch ngang của tường so với đường định vị (dương sang trái)",
+ "opt.wall_chain": "Chuỗi",
+ "opt.wall_chain.tip": "Mỗi tường bắt đầu từ cuối tường trước"
+}
