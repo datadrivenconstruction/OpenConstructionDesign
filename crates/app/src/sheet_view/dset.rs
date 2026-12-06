@@ -54,6 +54,14 @@ impl Default for DsetDialog {
     }
 }
 
+impl DsetDialog {
+    /// The dialog with the pen set editor open on a new set (layout probe).
+    #[cfg(test)]
+    pub(crate) fn with_pen_editor(m: &ddc_model::Model, ru: bool) -> Self {
+        Self { editor: Some(super::pens_ui::PenEditor::fresh(m, "iso", ru)), ..Self::default() }
+    }
+}
+
 /// Title block of a new set: the one most sheets of the project have (on a tie that of the
 /// newest of them), ISO in a project without sheets.
 pub fn project_standard(m: &ddc_model::Model) -> Result<String, ddc_model::Error> {

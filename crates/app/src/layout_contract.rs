@@ -6980,6 +6980,24 @@ fn drawing_set(lang: Lang) {
 
 en_ru!(drawing_set, drawing_set_en, drawing_set_ru);
 
+/// Pen set editor of the drawing set dialog: name, base, the weight table, the footer; nothing
+/// clipped, every control labelled, in the probe's language.
+fn pen_sets(lang: Lang) {
+    let mut app = app_neutral(lang);
+    let ru = lang == Lang::Ru;
+    let d = crate::sheet_view::DsetDialog::with_pen_editor(&app.ed.model, ru);
+    crate::sheet_view::with(|s| s.dset = Some(d));
+    let p = probe("pen_sets", |ctx| crate::sheet_view::windows(ctx, &mut app));
+    crate::sheet_view::with(|s| s.dset = None);
+    let tag = format!("pen_sets {lang:?}");
+    assert_contract(&tag, &p, false);
+    assert_language(&tag, &p, lang);
+    let name = Catalog::new(lang).t("pens.name");
+    assert!(p.controls.iter().any(|c| c.label == name), "{tag}: name field labelled {:?}", p.controls);
+}
+
+en_ru!(pen_sets, pen_sets_en, pen_sets_ru);
+
 /// The delivery review on a one-room model: brief, drawing set, files, folder, one primary;
 /// with a brief the primary hands it to the assistant. Nothing clipped, in the probe's language.
 fn deliver_review(lang: Lang) {
