@@ -1,0 +1,55 @@
+name: editors-shots
+on:
+  push:
+    branches: [pick/editors-shots]
+permissions:
+  contents: read
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  RUST_TOOLCHAIN: "1.95.0"
+jobs:
+  shots:
+    runs-on: windows-latest
+    timeout-minutes: 150
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - shell: bash
+        timeout-minutes: 10
+        run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal && rustup default "$RUST_TOOLCHAIN"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: ai-chat-shots
+          save-always: true
+      - shell: bash
+        timeout-minutes: 110
+        run: cargo build -p ddc-app --locked 2>&1 | tail -20; test -f target/debug/ddc-app.exe
+      - shell: bash
+        timeout-minutes: 15
+        run: |
+          house='mode wall\nat 0,0\nat 8,0\nat 8,5\nat 0,5\nat 0,0\nkey Escape\nkey Escape\nmode select\nfit\nframes 4'
+          scene() {
+            for l in en de ar; do
+              for th in light dark; do
+                f="shots/$1-$l-$th.txt"
+                mkdir -p shots
+                printf 'size %s\nscale 1\nlang %s\ntheme %s\n%b\n%b\nwait 3\nshot %s-%s-%s.png\n' "$2" "$l" "$th" "$3" "$4" "$1" "$l" "$th" > "$f"
+                timeout 120 target/debug/ddc-app.exe --ui-shot "$f" --no-recovery > "shots/$1-$l-$th.log" 2>&1 || echo "failed $1 $l $th"
+                mv -f "$1-$l-$th.png" shots/ 2>/dev/null || true
+              done
+            done
+          }
+          # slab: the floor tool with Finish / Cancel, then the created hint after a click inside the walls
+          scene slab-tool 1366x800 "$house" 'run arch.floor\nframes 4\nat 1,1\nat 6,1\nframes 4'
+          scene slab-made 1366x800 "$house" 'run arch.floor\nframes 4\nat 4,2.5\nframes 4'
+          # stair: an L stair with a railing selected, the bar with run, railings and checks
+          scene stair-bar 1366x800 'frames 2' 'click-demo stair\nfit\nframes 6'
+          # C8: a wall selected, Edit type beside the type picker in Properties
+          scene edit-type 1366x800 "$house" 'at 4,5\nframes 6'
+          find shots -name '*.png' | sort
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots
+          path: shots/
