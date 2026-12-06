@@ -136,7 +136,18 @@ fn the_ask_row_fits_the_panel_at_1366_in_german_and_arabic() {
             for _ in 0..8 {
                 let _ = p.frame(vec![]);
             }
-            assert!(p.drawn(&tip).is_some(), "{tag}: no hint on hover");
+            if lang.is_rtl() {
+                // each line of the hint is ordered on its own, the lines stand flush right
+                let lines = hint_lines(&p.ctx, &tip, true);
+                let at: Vec<egui::Rect> = lines
+                    .lines()
+                    .map(|l| p.texts.iter().find(|t| t.0 == l).unwrap_or_else(|| panic!("{tag}: no hint line {l:?}")).1)
+                    .collect();
+                assert!(at.len() > 1, "{tag}: a long hint is one line");
+                assert!(at.iter().all(|r| (r.right() - at[0].right()).abs() < 1.0), "{tag}: hint lines {at:?}");
+            } else {
+                assert!(p.drawn(&tip).is_some(), "{tag}: no hint on hover");
+            }
         }
         let mut p = Probe::new(lang, PANEL_W.0, ddc_ui::Mode::Light);
         p.settle();

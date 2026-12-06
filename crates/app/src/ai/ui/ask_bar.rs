@@ -63,7 +63,7 @@ fn row_in(
         let picked = if least <= room {
             pills(ui, th, &names, &tips, sel, rtl)
         } else {
-            menu(ui, th, icons, &names, &tips, sel, room)
+            menu(ui, th, icons, &names, &tips, sel, room, rtl)
         };
         if let Some(i) = picked.filter(|i| *i != sel) {
             acts.push(Action::AskLevel(AskLevel::ALL[i]));
@@ -91,7 +91,7 @@ fn pills(ui: &mut Ui, th: &ddc_ui::Theme, names: &[String], tips: &[String], sel
     for (i, name) in order.iter().enumerate() {
         // the id `segmented` gives each pill
         if let Some(r) = ui.ctx().read_response(ui.id().with(("seg", *name))) {
-            r.on_hover_text(ddc_ui::rtl::display(&tips[turn(i)]).into_owned());
+            hint(r, &tips[turn(i)], rtl);
         }
     }
     picked
@@ -106,9 +106,10 @@ fn menu(
     tips: &[String],
     sel: usize,
     room: f32,
+    rtl: bool,
 ) -> Option<usize> {
     let r = super::kit::name_menu(ui, th, icons, &names[sel], room.max(space::XL));
-    let r = r.on_hover_text(ddc_ui::rtl::display(&tips[sel]).into_owned());
+    let r = hint(r, &tips[sel], rtl);
     let mut picked = None;
     egui::Popup::menu(&r).show(|ui| {
         ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
@@ -122,6 +123,31 @@ fn menu(
         });
     });
     picked
+}
+
+/// A level's hint. Right-to-left text is cut into lines first and each line is then ordered for
+/// drawing: wrapping text already ordered would scramble the reading order.
+fn hint(r: egui::Response, tip: &str, rtl: bool) -> egui::Response {
+    if !ddc_ui::rtl::contains_rtl(tip) {
+        return r.on_hover_text(tip);
+    }
+    let lines = hint_lines(&r.ctx, tip, rtl);
+    r.on_hover_ui(|ui| {
+        let align = if rtl { egui::Align::Max } else { egui::Align::Min };
+        ui.with_layout(egui::Layout::top_down(align), |ui| {
+            for l in lines.lines() {
+                ui.add(egui::Label::new(l).wrap_mode(egui::TextWrapMode::Extend));
+            }
+        });
+    })
+}
+
+/// `tip` as drawn lines no wider than a tooltip.
+fn hint_lines(ctx: &egui::Context, tip: &str, rtl: bool) -> String {
+    let style = ctx.style();
+    let font = egui::TextStyle::Body.resolve(&style);
+    let w = |s: &str| ctx.fonts(|f| f.layout_no_wrap(s.to_owned(), font.clone(), egui::Color32::PLACEHOLDER).size().x);
+    ddc_ui::rtl::display_wrapped(tip, rtl, style.spacing.tooltip_width, w)
 }
 
 #[cfg(test)]
