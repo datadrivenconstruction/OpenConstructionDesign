@@ -833,7 +833,7 @@ pub(crate) fn split_in(db: &Connection, id: i64, t: f64) -> Result<(i64, Inv), E
                     "wall {id} opening {}: straddles split at {t}",
                     rows[opening].0
                 )),
-                e => Error::Geom(format!("wall {id}: {e}")),
+                e => Error::Geom(format!("wall {id}: {e:?}")),
             })?;
             let inv = Inv::default()
                 .restore(db, "wall", "id", id)?
@@ -1483,7 +1483,7 @@ pub(crate) fn leaning_section(
     let (cut, cut_b) =
         ddc_geom::wall_lean::section_strips(&strips, &bulges, &leans, elevation + ROOM_CUT);
     let j = join_walls(&cut, &cut_b, &prefs, Tol::default())
-        .map_err(|e| Error::Geom(format!("walls at the room cut height: {e}")))?;
+        .map_err(|e| Error::Geom(format!("walls at the room cut height: {e:?}")))?;
     let mut polys: Vec<Vec<ddc_geom::V2>> =
         j.walls.rings.iter().flatten().flatten().map(|r| r.tessellate(CHORD_SAG)).collect();
     polys.extend(j.walls.fillers.iter().cloned());
@@ -1499,21 +1499,11 @@ fn build_walls(
 ) -> Result<LevelWalls, Error> {
     let _tables = crate::wall_edit::TableMemo::start();
     let tol = Tol::default();
-    // the join counts walls by index: the message names the wall by its id and the fix
-    let wall = |strip: usize| walls.get(strip).map_or_else(|| "a wall".to_string(), |w| format!("wall {}", w.0));
-    let geom = |e: JoinError| {
-        Error::Geom(match e {
-            JoinError::Arc { strip, cause } => format!("{}: arc {cause}", wall(strip)),
-            JoinError::ZeroLength { strip } => {
-                format!("{} has zero length: its two ends are the same point; give it two different ends", wall(strip))
-            }
-            JoinError::NonFinite { strip } => format!(
-                "{}: a coordinate or size is not a finite number or is too large; keep positions within 100 km",
-                wall(strip)
-            ),
-            JoinError::NoLayers { strip } => format!("{} has no layers: give it a wall type with at least one layer", wall(strip)),
-            e => e.to_string(),
-        })
+    let geom = |e: JoinError| match e {
+        JoinError::Arc { strip, cause } => {
+            Error::Geom(format!("wall {}: arc {cause:?}", walls[strip].0))
+        }
+        e => Error::Geom(format!("{e:?}")),
     };
     let wanted = |id: i64| keep.is_none_or(|k| k.contains(&id));
     let mut mats: Vec<Vec<String>> = vec![];

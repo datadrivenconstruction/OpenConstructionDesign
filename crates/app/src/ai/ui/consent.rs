@@ -116,23 +116,6 @@ pub(super) fn clip(text: &str, max: usize) -> &str {
 }
 
 /// The tool's category names, which are the query's.
-/// Category words that have a schedule, in the order of [`schedule_cat`].
-pub const SCHEDULE_CATS: [&str; 15] =
-    ["wall", "door", "window", "curtain", "panel", "floor", "room", "column", "beam", "roof", "ceiling", "stair", "railing", "mep", "comp"];
-
-/// The refusal of a category without a schedule: the nearest word and every valid one.
-pub fn no_schedule(name: &str) -> String {
-    let near = ddc_ai::schema::closest_name(name, &SCHEDULE_CATS).map(|n| format!("did you mean {n}? ")).unwrap_or_default();
-    ddc_ai::registry::CmdError::wire(
-        ddc_ai::registry::ErrorCode::InvalidArgs,
-        format!(
-            "no schedule for category {}: {near}schedules exist for {}",
-            crate::ai::fmt::text(&crate::ai::fmt::clip(name, 40)),
-            SCHEDULE_CATS.join(", ")
-        ),
-    )
-}
-
 pub fn schedule_cat(name: &str) -> Option<Cat> {
     Some(match name {
         "wall" => Cat::Walls,
@@ -275,7 +258,7 @@ pub fn check_export(
     columns: &[String],
     group: Option<&str>,
 ) -> Result<(), String> {
-    let which = schedule_cat(cat).ok_or_else(|| no_schedule(cat))?;
+    let which = schedule_cat(cat).ok_or_else(|| format!("no schedule for category: {cat}"))?;
     with_tables(ed, which, false, |tbs| {
         resolve_cols(tbs, columns)?;
         resolve_group(tbs, group).map(|_| ())

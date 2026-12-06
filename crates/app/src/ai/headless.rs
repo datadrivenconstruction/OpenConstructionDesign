@@ -205,8 +205,8 @@ impl Report {
 }
 
 fn open(project: Option<&Path>) -> Result<Editor, String> {
-    let mut ed = Editor::new_in_memory().map_err(|e| format!("editor: {e}"))?;
-    ed.reload().map_err(|e| format!("editor: {e}"))?;
+    let mut ed = Editor::new_in_memory().map_err(|e| format!("editor: {e:?}"))?;
+    ed.reload().map_err(|e| format!("editor: {e:?}"))?;
     if let Some(src) = project {
         let copy = std::env::temp_dir().join(format!(
             "ddc_ai_{}_{}.ddc",
@@ -215,14 +215,9 @@ fn open(project: Option<&Path>) -> Result<Editor, String> {
                 .duration_since(web_time::UNIX_EPOCH)
                 .map_or(0, |d| d.as_nanos())
         ));
-        if !src.is_file() {
-            return Err(format!("no project file {}: check the path (ddc new makes a project)", src.display()));
-        }
         std::fs::copy(src, &copy).map_err(|e| format!("{}: {e}", src.display()))?;
-        ed.open_project(&copy).map_err(|e| {
-            let _ = std::fs::remove_file(&copy);
-            format!("{}: {e}; open a backup or another .ddc project (ddc info checks a file)", src.display())
-        })?;
+        ed.open_project(&copy)
+            .map_err(|e| format!("{}: {e:?}", src.display()))?;
     }
     Ok(ed)
 }
