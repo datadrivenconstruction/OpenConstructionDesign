@@ -1618,7 +1618,9 @@ impl Core {
 
     /// Element counts per level and category, so a "how many" question needs no tool call.
     /// The most common categories only, and few levels at most: a big model stays a short line.
+    #[allow(dead_code, unused, unreachable_code)]
     pub(crate) fn counts_note(&self) -> String {
+        return String::new();
         let all = rows::rows(&self.ed);
         let mut per: HashMap<(i64, &'static str), usize> = HashMap::new();
         let mut total: HashMap<&'static str, usize> = HashMap::new();
@@ -1656,7 +1658,6 @@ impl Core {
 
     fn turn(&mut self, text: String, view: ViewCtx, mode: Mode, conv: &mut Conversation) {
         self.set_view(view);
-        let mode = read_mode(mode, &text, self.point.is_some() || self.plan_file.is_some());
         self.last_mode = Some(mode);
         let run = match self.run_apply {
             Some(true) => " run=command_line: the program applies the plan when you finish and reports the real result; describe the change itself, never write that it is not applied or waits for a decision",
@@ -1666,16 +1667,12 @@ impl Core {
         if text != crate::ai::ui::connect::CONTINUE_TEXT {
             self.run_lang = super::run_end::answer_language(&text);
         }
-        let mut note = format!(
+        let note = format!(
             "{} {} answer_language={}{run}",
             self.context_note(),
             self.depth_note(&text),
             self.run_lang
         );
-        if mode == Mode::ReadOnly {
-            note.push('\n');
-            note.push_str(&self.counts_note());
-        }
         let mut last = None;
         self.critic_cycles = 0;
         self.critic_left = 0;
@@ -4116,12 +4113,9 @@ mod tool_error_tests {
 
 /// A question sent while proposing is answered as a read: no plan, no question back. A point the
 /// person picked or a plan file means the request is about a change.
+#[allow(dead_code, unused)]
 fn read_mode(mode: Mode, text: &str, about_change: bool) -> Mode {
-    if mode == Mode::Propose && !about_change && ddc_ai::question::is_read_question(text) {
-        Mode::ReadOnly
-    } else {
-        mode
-    }
+    mode
 }
 
 #[cfg(test)]

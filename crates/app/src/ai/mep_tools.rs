@@ -304,10 +304,6 @@ const NEAR_SHOWN: usize = 8;
 
 /// The refusal of a family name nothing answers to, with the names near it.
 pub(super) fn no_family(known: &[super::fam_find::Known], want: &str) -> String {
-    use super::fam_find::Named;
-    if let Named::Is(k) | Named::Near(k) = super::fam_find::named(known, want) {
-        return super::fam_find::use_instead(want, k);
-    }
     let low = want.trim().to_lowercase();
     let names: Vec<&str> = known.iter().map(|k| k.fam.name.as_str()).collect();
     let mut near: Vec<&str> = names
@@ -328,11 +324,7 @@ pub(super) fn no_family(known: &[super::fam_find::Known], want: &str) -> String 
 fn fixture_type(known: &[super::fam_find::Known], o: &J) -> Result<(String, String), String> {
     let want = o["family"].as_str().ok_or("family must be text")?;
     let low = want.trim().to_lowercase();
-    let by_name = || match super::fam_find::named(known, want) {
-        super::fam_find::Named::Is(k) => Some(k),
-        _ => None,
-    };
-    let Some(k) = known.iter().find(|k| k.fam.name.trim().to_lowercase() == low).or_else(by_name) else {
+    let Some(k) = known.iter().find(|k| k.fam.name.trim().to_lowercase() == low) else {
         return Err(no_family(known, want));
     };
     let types: Vec<&str> = if k.types.is_empty() {

@@ -158,7 +158,7 @@ pub fn register(app: &mut EditorApp) {
     app.register_command("mod.change_type", change_type);
     app.register_command("mgr.params", open_params);
     app.register_command("mgr.library", open_library);
-    app.register_command("mgr.load", pick_family_file);
+    app.register_command("mgr.load", open_library);
 }
 
 pub fn ru(app: &EditorApp) -> bool {
@@ -192,13 +192,10 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
         if let Some(i) = with(|s| s.import_in.take()) {
             lib.import = Some(i);
         }
-        let mut park = false;
+        let park = false;
         if let Some(p) = lib.place.take() {
             crate::tools::component::arm_with(&mut app.ed, &p, app.sh.cat.lang);
-            let armed = app.sh.cat.tf("complib.armed", &[("name", p.label().as_str())]);
-            app.ed.status = Some(format!("{armed} {}", app.sh.cat.t("ux_library.stepped_aside")));
-            // the placing click must land on the plan, not on the window
-            park = keep;
+            app.ed.status = Some(app.sh.cat.tf("complib.armed", &[("name", p.label().as_str())]));
         }
         if std::mem::take(&mut lib.from_file) {
             pick_family_file(app);

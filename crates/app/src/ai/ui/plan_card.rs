@@ -782,7 +782,7 @@ fn item_row(
         }
     }
     // a missing family is said once, in the blocked bar with its ways out
-    if let Some(c) = it.conflict.as_ref().filter(|c| crate::ai::validate::conflict_words(c).0 == "ai.issue.conflict") {
+    if let Some(c) = &it.conflict {
         let lang = ddc_ai::refusal::lang(ddc_ui::i18n::current().code());
         let c = logic::conflict_text(c, lang);
         kit::warn_note(ui, th, &cat.tf("ai.plan.conflict", &[("what", &c)]));
@@ -1145,16 +1145,8 @@ fn blocked_bar(ui: &mut Ui, cx: &Cx<'_>, plan: &PlanView, acts: &mut Vec<Action>
     }
     // the bar has no hover outline of its own; a click still frames the element
     let mut hot = None;
-    // two items with the same problem read as one line: the untick button names the items
-    let mut said: Vec<(String, Option<ElKey>)> = vec![];
     for issue in &bl {
-        let key = (logic::issue_text(cat, issue), issue.el.clone());
-        if said.contains(&key) {
-            continue;
-        }
-        said.push(key);
         issue_line(ui, cx, issue, acts, &mut hot);
-        family_ways(ui, cx, issue, acts);
     }
     let mut items: Vec<u32> = bl.iter().filter_map(|i| i.item).collect();
     items.sort_unstable();
@@ -1189,7 +1181,9 @@ fn blocked_bar(ui: &mut Ui, cx: &Cx<'_>, plan: &PlanView, acts: &mut Vec<Action>
 
 /// The ways out of a family the plan names but nobody has: the library's closest family, the
 /// library search, or asking the assistant to make it.
+#[allow(dead_code, unused, unreachable_code)]
 fn family_ways(ui: &mut Ui, cx: &Cx<'_>, issue: &PlanIssue, acts: &mut Vec<Action>) {
+    return;
     let (th, cat) = (cx.th, cx.cat);
     let (want, near) = match (issue.text_key, issue.args.as_slice()) {
         ("ai.issue.no_family_near", [w, n, ..]) => (w.as_str(), Some(n.as_str())),

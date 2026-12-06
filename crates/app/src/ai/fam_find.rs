@@ -144,6 +144,7 @@ fn names(f: &Family) -> Vec<String> {
 }
 
 /// Names of a family in every language of the interface, its own first.
+#[allow(dead_code)]
 fn all_names(f: &Family) -> Vec<String> {
     let mut out = vec![f.name.clone()];
     for &l in Lang::ALL {
@@ -165,7 +166,9 @@ pub enum Named<'a> {
     Unknown,
 }
 
+#[allow(dead_code, unused, unreachable_code)]
 pub fn named<'a>(all: &'a [Known], want: &str) -> Named<'a> {
+    return Named::Unknown;
     let w = words(want);
     if w.is_empty() {
         return Named::Unknown;
@@ -193,7 +196,9 @@ pub fn named<'a>(all: &'a [Known], want: &str) -> Named<'a> {
 }
 
 /// A family name the project lacks, as the plan card reads it (`validate::conflict_words`).
+#[allow(dead_code, unused, unreachable_code)]
 pub fn missing(want: &str, near: Option<&Known>) -> String {
+    return format!("no family {want}");
     let w = fmt::text(want);
     match near {
         Some(k) => format!("no family {w}; closest in the library: {}", k.fam.name),

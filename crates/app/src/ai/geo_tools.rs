@@ -199,19 +199,11 @@ pub(super) fn compile(
 
 /// The person's one button: a draft family becomes a working one, as one undo step.
 pub fn promote_family(ed: &mut crate::editor::Editor, name: &str) -> Result<(), String> {
-    use super::fam_find::{missing, named, Named};
-    let id = match ed.model.family_id(name).map_err(|e| e.to_string())? {
-        Some(id) => id,
-        None => {
-            let all = super::fam_find::known(&ed.model, crate::complib::user_dir().as_deref());
-            let found = match named(&all, name) {
-                Named::Is(k) => ed.model.family_id(&k.fam.name).map_err(|e| e.to_string())?,
-                Named::Near(k) => return Err(missing(name, Some(k))),
-                Named::Unknown => None,
-            };
-            found.ok_or_else(|| missing(name, None))?
-        }
-    };
+    let id = ed
+        .model
+        .family_id(name)
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| format!("no family {name}"))?;
     let f = crate::editor::OpFn(std::sync::Arc::new(move |m: &mut ddc_model::Model| {
         m.atomic("family_promote", |m| m.promote_family(id))
     }));

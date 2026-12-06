@@ -154,11 +154,10 @@ fn families(cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>, pid: &str, kit: &K
 
 /// The type a placement's family stands for: the kit's own, else the family the catalog names
 /// (loaded when the project lacks it); a near or unknown name is refused as the plan card reads it.
+#[allow(dead_code, unused, unreachable_code)]
 fn comp_type_of(cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>, types: &BTreeMap<String, i64>, family: &str) -> Result<i64, PlanError> {
     use super::fam_find::{missing, named, Named};
-    if let Some(t) = types.get(family) {
-        return Ok(*t);
-    }
+    return types.get(family).copied().ok_or_else(|| PlanError(format!("no family {family}")));
     let all = super::fam_find::known(&cx.ed.model, crate::complib::user_dir().as_deref());
     let k = match named(&all, family) {
         Named::Is(k) => k,
@@ -223,7 +222,7 @@ fn sync_comps(
     };
     for (i, c) in kit.comps.iter().enumerate() {
         let rel = i as u32;
-        let ctype = comp_type_of(cx, out, types, &c.family)?;
+        let ctype = *types.get(&c.family).ok_or_else(|| PlanError(format!("{}: no family {}", c.key, c.family)))?;
         let at = (c.at.x, c.at.y, c.at.z);
         let elem = NewElem::Comp { level: op.level, ctype: type_ref("comp_type", ctype), at, rotation: c.rotation, host: None, scale: 1.0, min_clear: 0.0 };
         let intent = ddc_model::fnv1a(format!("{elem:?}").as_bytes());

@@ -281,13 +281,6 @@ pub fn show(
     .show(ctx, |ui| {
         search(ui, th, cat, lib);
         ui.add_space(space::SM);
-        if lib.loading.is_some() {
-            loading_bar(ui, th, cat, lib);
-            ui.add_space(space::SM);
-        } else if lib.import.is_some() {
-            import_bar(ui, th, cat, lib);
-            ui.add_space(space::SM);
-        }
         let picked = picked(entries, lib);
         ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
             let foot = footer(ui, cat, picked, lib, edit);
@@ -394,28 +387,17 @@ fn footer(
             let place = ui
                 .add_enabled_ui(what.is_some(), |ui| kit::secondary_button(ui, cat.t("complib.place")))
                 .inner;
-            let place = place.on_hover_text(cat.t("complib.place_tip"));
-            if place.on_disabled_hover_text(cat.t("type_dialog.library.pick_a_family")).clicked() {
+            if place.on_hover_text(cat.t("complib.place_tip")).clicked() {
                 lib.place = what;
             }
             let params = cat.t("type_dialog.library.parameters");
             let quiet = ui
                 .add_enabled_ui(picked.is_some(), |ui| kit::secondary_button(ui, params))
                 .inner;
-            let quiet = quiet.on_disabled_hover_text(cat.t("type_dialog.library.pick_a_family"));
             if quiet.clicked() {
                 if let Some(e) = picked {
                     *edit = Some(Draft::from_family(&e.fam));
                 }
-            }
-            let can = crate::complib::user_dir().is_some();
-            let file = ui
-                .add_enabled_ui(can, |ui| kit::secondary_button(ui, cat.t("ux_library.from_file")))
-                .inner
-                .on_hover_text(cat.t("ux_library.from_file_tip"))
-                .on_disabled_hover_text(cat.t("ux_library.from_file_off"));
-            if file.clicked() {
-                lib.from_file = true;
             }
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 kit::elided_weak(ui, &cat.t("complib.drag_hint"));
@@ -444,6 +426,7 @@ const PREVIEW: f32 = 64.0;
 
 /// Preview of a picked family file above the panes: thumbnail, its checked families and the two
 /// actions; or why the file was refused (then nothing was added).
+#[allow(dead_code)]
 fn import_bar(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, lib: &mut Library) {
     let Some(imp) = &lib.import else { return };
     let s = th.sem();
@@ -498,6 +481,7 @@ pub fn loading_text(cat: &Catalog, l: &Loading) -> String {
 }
 
 /// The running family file job above the panes: its stage, a bar and Cancel.
+#[allow(dead_code)]
 fn loading_bar(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, lib: &mut Library) {
     let Some(l) = &lib.loading else { return };
     let mut stop = false;
