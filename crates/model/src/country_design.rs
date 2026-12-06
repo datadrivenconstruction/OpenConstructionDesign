@@ -49,7 +49,7 @@ fn val(s: &Option<Sourced>) -> Option<f64> {
 impl DesignDefaults {
     /// The riser a new stair aims at: the program's, below the country's highest and above its least.
     pub fn riser(&self) -> f64 {
-        let r = val(&self.riser_max).map_or(RISER, |m| RISER.min(m));
+        let r = val(&self.riser_max).unwrap_or(RISER);
         val(&self.riser_min).map_or(r, |m| r.max(m))
     }
 
@@ -59,8 +59,7 @@ impl DesignDefaults {
         let r = self.riser();
         let (lo, hi) = self.stride.as_ref().map_or((0.0, f64::MAX), |(lo, hi, _)| (*lo, *hi));
         let sum = val(&self.stride_rec).unwrap_or(STRIDE).clamp(lo, hi);
-        let g = sum - 2.0 * r;
-        val(&self.going_min).map_or(g, |m| g.max(m))
+        val(&self.going_min).unwrap_or(sum - 2.0 * r)
     }
 
     /// The height of a new railing: the program's, raised to the country's least.
