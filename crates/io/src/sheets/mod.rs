@@ -44,7 +44,7 @@ pub use dset::{
     DsetOptions, Foot, Part, Planned, Region, SCHEDULES,
 };
 pub use dset_country::North;
-pub use dwg_model::{model_to_dwg, DwgBuild, DwgFile};
+pub use dwg_model::{model_to_dwg, DwgBuild, DwgFile, NO_SHEET};
 pub use dset_check::{check_set, DsetReport};
 pub use output::{
     hatch_rule, project_cells, stamp_cells, stamp_from_project, today_local, view_reference, StampCell, LEGENDS,

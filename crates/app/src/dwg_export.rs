@@ -23,7 +23,11 @@ use crate::ui_kit as kit;
 pub const CMD: &str = "data.export_dwg";
 
 /// Sheet assembly gets this much time per frame, but never less than one sheet.
+#[cfg(not(test))]
 const STEP_BUDGET: Duration = Duration::from_millis(30);
+/// Tests step one sheet at a time, so an edit can land between two sheets.
+#[cfg(test)]
+const STEP_BUDGET: Duration = Duration::ZERO;
 /// Share of the bar the composing phase fills; the write has no known length.
 const COMPOSE_SHARE: f32 = 0.9;
 
@@ -70,7 +74,38 @@ enum Stage {
     Ended,
 }
 
+/// The model as it was when the export began: edits made during the build do not reach it.
+struct Snap {
+    model: ddc_model::Model,
+    _files: Files,
+}
+
+/// The temporary copy; removed when the export ends, also when opening it failed.
+struct Files(PathBuf);
+
+impl Drop for Files {
+    fn drop(&mut self) {
+        let f = self.0.to_string_lossy().into_owned();
+        for suffix in ["", "-wal", "-shm", "-journal"] {
+            let _ = std::fs::remove_file(format!("{f}{suffix}"));
+        }
+    }
+}
+
+impl Snap {
+    fn take(m: &ddc_model::Model) -> Result<Snap, String> {
+        static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let file = std::env::temp_dir().join(format!("ddc_dwg_snap_{}_{n}.ddc", std::process::id()));
+        m.backup_to(&file).map_err(|e| e.to_string())?;
+        let files = Files(file);
+        let model = ddc_model::Model::open_copy(&files.0.to_string_lossy()).map_err(|e| e.to_string())?;
+        Ok(Snap { model, _files: files })
+    }
+}
+
 pub struct Run {
+    snap: Snap,
     stage: Stage,
     path: PathBuf,
     began: Instant,
@@ -81,8 +116,13 @@ pub struct Run {
 
 impl Run {
     pub fn start(m: &ddc_model::Model, sheets: Vec<(i64, SheetDef)>, path: PathBuf) -> Result<Run, String> {
-        let build = DwgBuild::new(m, sheets)?;
+        if sheets.is_empty() {
+            return Err(ddc_io::sheets::NO_SHEET.into());
+        }
+        let snap = Snap::take(m)?;
+        let build = DwgBuild::new(&snap.model, sheets)?;
         Ok(Run {
+            snap,
             stage: Stage::Compose(build),
             path,
             began: Instant::now(),
@@ -129,7 +169,7 @@ impl Run {
     }
 
     /// One frame of work: composes sheets until the frame budget is spent, then follows the writer.
-    pub fn step(&mut self, m: &ddc_model::Model) {
+    pub fn step(&mut self) {
         if self.end.is_some() {
             return;
         }
@@ -141,7 +181,7 @@ impl Run {
                 }
                 let t0 = Instant::now();
                 loop {
-                    match b.step(m) {
+                    match b.step(&self.snap.model) {
                         Err(e) => {
                             self.end = Some(End::Failed(e));
                             return;
@@ -321,7 +361,7 @@ pub fn window(a: &mut EditorApp, ctx: &egui::Context) {
     let Some(mut run) = a.data.dwg.take() else {
         return;
     };
-    run.step(&a.ed.model);
+    run.step();
     match run.end() {
         Some(End::Failed(_)) => {}
         Some(end) => {
