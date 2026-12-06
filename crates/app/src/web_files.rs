@@ -88,6 +88,15 @@ pub fn run_steps(a: &mut EditorApp, title: &'static str, stages: &'static [&'sta
         watch: crate::jobs::Watch::new(title, ctl),
     };
     SAVE.with(|s| *s.borrow_mut() = Some(w));
+    // without side: the whole save in this frame
+    while saving() {
+        SAVE.with(|s| {
+            if let Some(w) = s.borrow_mut().as_mut() {
+                w.shown = true;
+            }
+        });
+        pump(a);
+    }
 }
 
 /// The open model as IFC, downloaded; the card shows the stages, the outcome goes to the status line.
