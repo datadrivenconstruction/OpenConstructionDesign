@@ -1,0 +1,7 @@
+{
+ "ux_browser.dup": "Duplicate view",
+ "ux_browser.dup_tip": "Creates a drafting view with this plan's annotations at the same scale. The model itself is not copied. One undo step.",
+ "ux_browser.dup_done": "Created \"{name}\" from the plan view",
+ "ux_browser.props": "Properties",
+ "ux_browser.props_tip": "Opens this view's scale, detail level and range in the Properties panel."
+}

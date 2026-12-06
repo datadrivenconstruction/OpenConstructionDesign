@@ -1,0 +1,7 @@
+{
+ "ux_browser.dup": "Ko‘rinishni nusxalash",
+ "ux_browser.dup_tip": "Shu rejaning izohlari bilan bir xil masshtabdagi tafsilot ko‘rinishini yaratadi. Modelning o‘zi nusxalanmaydi. Bekor qilishning bitta qadami.",
+ "ux_browser.dup_done": "Reja ko‘rinishidan «{name}» yaratildi",
+ "ux_browser.props": "Xossalar",
+ "ux_browser.props_tip": "Shu ko‘rinishning masshtabi, tafsilot darajasi va oralig‘ini Xossalar panelida ochadi."
+}

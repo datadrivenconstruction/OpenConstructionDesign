@@ -1,0 +1,7 @@
+{
+ "ux_browser.dup": "Weergave dupliceren",
+ "ux_browser.dup_tip": "Maakt een detailweergave met de annotaties van deze plattegrond op dezelfde schaal. Het model zelf wordt niet gekopieerd. Eén stap ongedaan maken.",
+ "ux_browser.dup_done": "‘{name}’ gemaakt vanuit de plattegrondweergave",
+ "ux_browser.props": "Eigenschappen",
+ "ux_browser.props_tip": "Opent schaal, detailniveau en bereik van deze weergave in het paneel Eigenschappen."
+}
