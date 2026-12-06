@@ -69,6 +69,7 @@ Every interactive command is one row below, with one of these kinds.
 | `app.history` | dialog |  | toggles command history panel |
 | `app.hud` | view |  | toggles HUD overlay |
 | `app.menu` | dialog |  | opens quick menu |
+| `app.messages` | session |  | opens the status bar messages list |
 | `app.palette` | dialog |  | toggles command palette |
 | `app.recent_bar` | view |  | toggles recent commands bar |
 | `app.repeat` | session |  | repeats last command (meta) |
