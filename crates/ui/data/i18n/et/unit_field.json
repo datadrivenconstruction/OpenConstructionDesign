@@ -1,0 +1,7 @@
+{
+ "unit_fmt.units.in_field": "{field}: {why}",
+ "unit_fmt.field.distance": "Kaugus",
+ "unit_fmt.field.elevation": "Kõrgus",
+ "unit_fmt.field.offset": "Nihe",
+ "unit_fmt.field.value": "Väärtus"
+}

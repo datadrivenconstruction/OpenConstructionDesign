@@ -1,0 +1,7 @@
+{
+ "unit_fmt.units.in_field": "{field}: {why}",
+ "unit_fmt.field.distance": "Зай",
+ "unit_fmt.field.elevation": "Өндөр",
+ "unit_fmt.field.offset": "Шилжилт",
+ "unit_fmt.field.value": "Утга"
+}

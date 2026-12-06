@@ -1,0 +1,7 @@
+{
+ "unit_fmt.units.in_field": "{field}: {why}",
+ "unit_fmt.field.distance": "Қашықтық",
+ "unit_fmt.field.elevation": "Биіктік",
+ "unit_fmt.field.offset": "Ығысу",
+ "unit_fmt.field.value": "Мән"
+}

@@ -1,0 +1,7 @@
+{
+ "unit_fmt.units.in_field": "{field}: {why}",
+ "unit_fmt.field.distance": "Distanță",
+ "unit_fmt.field.elevation": "Cotă",
+ "unit_fmt.field.offset": "Decalaj",
+ "unit_fmt.field.value": "Valoare"
+}

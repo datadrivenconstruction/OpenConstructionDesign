@@ -675,7 +675,8 @@ impl EditorApp {
         let wall_opts = self.ed.model_tool().is_none()
             && !crate::interact::sessions::modify::running(&self.ed)
             && self.plan.b.dim.is_none()
-            && !crate::annot_text::armed();
+            && !crate::annot_text::armed()
+            && !tool_opts::other_tool_owns_bar(&self.ed);
         let opening = self.ed.opening_mode.then_some(self.ed.otool.ty.kind);
         let groups = tool_opts::opt_groups(
             self.ed.wall_mode(),

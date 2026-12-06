@@ -1,0 +1,7 @@
+{
+ "unit_fmt.units.in_field": "{field}: {why}",
+ "unit_fmt.field.distance": "距離",
+ "unit_fmt.field.elevation": "高さ",
+ "unit_fmt.field.offset": "オフセット",
+ "unit_fmt.field.value": "値"
+}

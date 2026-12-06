@@ -1,0 +1,7 @@
+{
+ "unit_fmt.units.in_field": "{field}: {why}",
+ "unit_fmt.field.distance": "Vzdálenost",
+ "unit_fmt.field.elevation": "Výška",
+ "unit_fmt.field.offset": "Odsazení",
+ "unit_fmt.field.value": "Hodnota"
+}
