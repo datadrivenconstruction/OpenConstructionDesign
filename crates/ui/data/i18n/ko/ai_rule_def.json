@@ -4,7 +4,7 @@
  "ai.check.wall_warning": "{0}",
  "ai.check.level_top_below_base": "{0}: 상단이 기준면보다 위에 있지 않음",
  "ai.check.level_host_differs": "구성요소가 호스트({0})와 다른 레벨에 있습니다",
- "ai.check.clash": "충돌: {0} 및 {1}",
+ "ai.check.clash": "{0}, {1} 충돌",
  "ai.check.opening_no_host": "개구부에 벽이 없습니다",
  "ai.check.comp_no_host": "벽에 붙은 구성요소에 벽이 없습니다",
  "ai.check.opening_outside": "{0}이(가) 벽 안에 맞지 않습니다",

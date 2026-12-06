@@ -4,7 +4,7 @@
  "ai.check.wall_warning": "{0}",
  "ai.check.level_top_below_base": "{0}: bagian atas tidak berada di atas dasar",
  "ai.check.level_host_differs": "Komponen berada di level lain dari host-nya ({0})",
- "ai.check.clash": "Tabrakan: {0} dan {1}",
+ "ai.check.clash": "{0} bertabrakan dengan {1}",
  "ai.check.opening_no_host": "Bukaan tidak memiliki dinding",
  "ai.check.comp_no_host": "Komponen berbasis dinding tidak memiliki dinding",
  "ai.check.opening_outside": "{0} tidak muat di dalam dindingnya",

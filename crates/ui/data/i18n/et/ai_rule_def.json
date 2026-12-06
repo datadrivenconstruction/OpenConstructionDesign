@@ -4,7 +4,7 @@
  "ai.check.wall_warning": "{0}",
  "ai.check.level_top_below_base": "{0}: ülaosa ei ole aluse kohal",
  "ai.check.level_host_differs": "Komponent on teisel tasemel kui tema kandja ({0})",
- "ai.check.clash": "Kokkupõrge: {0} ja {1}",
+ "ai.check.clash": "{0} põrkub elemendiga {1}",
  "ai.check.opening_no_host": "Avas ei ole seina",
  "ai.check.comp_no_host": "Seinale paigutatud komponendil ei ole seina",
  "ai.check.opening_outside": "{0} ei mahu oma seina",

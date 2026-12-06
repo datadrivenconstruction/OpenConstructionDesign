@@ -4,7 +4,7 @@
  "ai.check.wall_warning": "{0}",
  "ai.check.level_top_below_base": "{0}: hindi nasa itaas ng base ang tuktok",
  "ai.check.level_host_differs": "Nasa ibang level ang component kaysa sa host nito ({0})",
- "ai.check.clash": "Banggaan: {0} at {1}",
+ "ai.check.clash": "{0} ay nagbabanggaan sa {1}",
  "ai.check.opening_no_host": "Walang dingding ang bukas",
  "ai.check.comp_no_host": "Walang dingding ang component na nakakabit sa dingding",
  "ai.check.opening_outside": "Hindi kasya sa dingding nito ang {0}",

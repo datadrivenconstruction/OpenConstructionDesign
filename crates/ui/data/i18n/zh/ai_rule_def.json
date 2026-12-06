@@ -4,7 +4,7 @@
  "ai.check.wall_warning": "{0}",
  "ai.check.level_top_below_base": "{0}：顶部不高于底部",
  "ai.check.level_host_differs": "该构件与其宿主位于不同标高（{0}）",
- "ai.check.clash": "碰撞：{0} 与 {1}",
+ "ai.check.clash": "{0} 与 {1} 发生碰撞",
  "ai.check.opening_no_host": "洞口没有墙体",
  "ai.check.comp_no_host": "依附于墙体的构件没有墙体",
  "ai.check.opening_outside": "{0} 无法放入其墙体内",

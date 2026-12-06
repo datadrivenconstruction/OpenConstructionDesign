@@ -4,7 +4,7 @@
  "ai.check.wall_warning": "{0}",
  "ai.check.level_top_below_base": "{0}: överkanten är inte över basen",
  "ai.check.level_host_differs": "Komponenten finns på en annan nivå än sin värd ({0})",
- "ai.check.clash": "Krock: {0} och {1}",
+ "ai.check.clash": "{0} krockar med {1}",
  "ai.check.opening_no_host": "Öppningen har ingen vägg",
  "ai.check.comp_no_host": "Väggmonterade komponenten har ingen vägg",
  "ai.check.opening_outside": "{0} ryms inte inne i sin vägg",

@@ -4,7 +4,7 @@
  "ai.check.wall_warning": "{0}",
  "ai.check.level_top_below_base": "{0}: yuqori qismi pastki qismdan baland emas",
  "ai.check.level_host_differs": "Komponent o'z xostidan ({0}) boshqa qavatda",
- "ai.check.clash": "To'qnashuv: {0} va {1}",
+ "ai.check.clash": "{0} {1} bilan to'qnashadi",
  "ai.check.opening_no_host": "Teshikning devori yo'q",
  "ai.check.comp_no_host": "Devorga biriktirilgan komponentning devori yo'q",
  "ai.check.opening_outside": "{0} o'z devoriga sig'maydi",

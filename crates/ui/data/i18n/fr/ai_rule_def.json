@@ -4,7 +4,7 @@
  "ai.check.wall_warning": "{0}",
  "ai.check.level_top_below_base": "{0} : le dessus n'est pas au-dessus de la base",
  "ai.check.level_host_differs": "Le composant est sur un autre niveau que son hôte ({0})",
- "ai.check.clash": "Collision : {0} et {1}",
+ "ai.check.clash": "{0} entre en collision avec {1}",
  "ai.check.opening_no_host": "L'ouverture n'a pas de mur",
  "ai.check.comp_no_host": "Le composant porté par le mur n'a pas de mur",
  "ai.check.opening_outside": "{0} ne tient pas dans son mur",

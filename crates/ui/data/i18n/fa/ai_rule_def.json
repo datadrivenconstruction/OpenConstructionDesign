@@ -4,7 +4,7 @@
  "ai.check.wall_warning": "{0}",
  "ai.check.level_top_below_base": "{0}: بالا از پایه بالاتر نیست",
  "ai.check.level_host_differs": "جزء روی تراز دیگری غیر از میزبانش ({0}) است",
- "ai.check.clash": "برخورد: {0} و {1}",
+ "ai.check.clash": "{0} با {1} برخورد دارد",
  "ai.check.opening_no_host": "بازشو دیوار ندارد",
  "ai.check.comp_no_host": "جزء میزبان‌دار دیوار ندارد",
  "ai.check.opening_outside": "{0} داخل دیوارش جا نمی‌شود",

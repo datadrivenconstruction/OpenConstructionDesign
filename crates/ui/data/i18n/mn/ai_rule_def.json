@@ -4,7 +4,7 @@
  "ai.check.wall_warning": "{0}",
  "ai.check.level_top_below_base": "{0}: дээд нь суурьнаас дээш биш байна",
  "ai.check.level_host_differs": "Бүрдэл хостынхоосоо өөр түвшинд байна ({0})",
- "ai.check.clash": "Мөргөлдөөн: {0} ба {1}",
+ "ai.check.clash": "{0} нь {1}-тэй мөргөлдөж байна",
  "ai.check.opening_no_host": "Нээлхэд хана байхгүй",
  "ai.check.comp_no_host": "Ханын бүрдэлд хана байхгүй",
  "ai.check.opening_outside": "{0} ханандаа багтахгүй байна",
