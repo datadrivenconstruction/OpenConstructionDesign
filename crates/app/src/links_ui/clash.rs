@@ -60,9 +60,6 @@ pub fn host_bodies_in(
     }
     for (lv, name, _) in levels {
         if let Some(c) = ctl {
-            if c.is_cancelled() {
-                return Err(ddc_model::Error::Invalid(crate::jobs::CANCELLED.into()));
-            }
             c.set_detail(&name);
         }
         ed.level = lv;
