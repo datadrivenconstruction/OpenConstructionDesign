@@ -14,7 +14,6 @@
  "host_shape.issue.ceiling": "lagi {id}: {e}",
  "host_shape.status.select_slab": "vali plaat",
  "host_shape.status.select_walls": "vali seinad",
- "host_shape.status.no_roof_or_level": "kohal pole katust ega tasemet",
  "host_shape.status.top_attached": "seinte ülaosad ühendatud",
  "host_shape.status.top_detached": "seinte ülaosad eraldatud",
  "host_shape.status.straight_wall": "nõutud on sirge sein",

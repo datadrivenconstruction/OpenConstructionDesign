@@ -14,7 +14,6 @@
  "host_shape.issue.ceiling": "techo {id}: {e}",
  "host_shape.status.select_slab": "seleccione un forjado",
  "host_shape.status.select_walls": "seleccione muros",
- "host_shape.status.no_roof_or_level": "no hay cubierta ni nivel encima",
  "host_shape.status.top_attached": "parte superior de muros vinculada",
  "host_shape.status.top_detached": "parte superior de muros desvinculada",
  "host_shape.status.straight_wall": "se requiere un muro recto",

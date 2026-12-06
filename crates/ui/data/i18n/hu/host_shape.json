@@ -14,7 +14,6 @@
  "host_shape.issue.ceiling": "mennyezet {id}: {e}",
  "host_shape.status.select_slab": "válasszon födémet",
  "host_shape.status.select_walls": "válasszon falakat",
- "host_shape.status.no_roof_or_level": "nincs felette tető vagy szint",
  "host_shape.status.top_attached": "falfejek csatlakoztatva",
  "host_shape.status.top_detached": "falfejek leválasztva",
  "host_shape.status.straight_wall": "egyenes fal szükséges",

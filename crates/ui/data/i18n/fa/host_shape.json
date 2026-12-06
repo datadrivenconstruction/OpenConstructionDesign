@@ -14,7 +14,6 @@
  "host_shape.issue.ceiling": "سقف {id}: {e}",
  "host_shape.status.select_slab": "یک دال انتخاب کنید",
  "host_shape.status.select_walls": "دیوارها را انتخاب کنید",
- "host_shape.status.no_roof_or_level": "بامی یا تراز بالاتری نیست",
  "host_shape.status.top_attached": "سر دیوارها متصل شد",
  "host_shape.status.top_detached": "سر دیوارها جدا شد",
  "host_shape.status.straight_wall": "دیوار مستقیم لازم است",

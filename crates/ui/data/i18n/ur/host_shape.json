@@ -14,7 +14,6 @@
  "host_shape.issue.ceiling": "سیلنگ {id}: {e}",
  "host_shape.status.select_slab": "سلیب منتخب کریں",
  "host_shape.status.select_walls": "دیواریں منتخب کریں",
- "host_shape.status.no_roof_or_level": "اوپر کوئی چھت یا لیول نہیں",
  "host_shape.status.top_attached": "دیواروں کے اوپری سرے جوڑ دیے گئے",
  "host_shape.status.top_detached": "دیواروں کے اوپری سرے الگ کر دیے گئے",
  "host_shape.status.straight_wall": "سیدھی دیوار درکار ہے",
