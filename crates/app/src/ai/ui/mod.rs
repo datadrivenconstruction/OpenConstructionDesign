@@ -24,6 +24,7 @@ pub mod dock_fold;
 pub mod ctx_chips;
 pub mod demo;
 pub mod depth_chip;
+pub mod draft_badge;
 pub mod first_frame;
 pub mod found;
 pub mod keys;
@@ -2481,7 +2482,7 @@ pub fn overlay(app: &EditorApp, ctx: &egui::Context, area: egui::Rect) {
         return;
     }
     let facts = Facts::read();
-    let Some(plan) = facts.plan else {
+    let Some(plan) = facts.plan.clone() else {
         return;
     };
     let sh = &app.sh;
@@ -2497,13 +2498,16 @@ pub fn overlay(app: &EditorApp, ctx: &egui::Context, area: egui::Rect) {
         .interactable(false)
         .show(ctx, |ui| plan_card::legend(ui, &sh.theme, &sh.cat, &plan));
     let before = preview::before_mode();
+    let apply_off = draft_badge::apply_off(&app.ed, &facts, &plan);
     egui::Area::new(egui::Id::new("ddc.ai.ghostchip"))
         .order(egui::Order::Middle)
         .pivot(egui::Align2::LEFT_TOP)
         .fixed_pos(area.left_top() + egui::vec2(pad, pad))
-        .interactable(false)
+        .interactable(!before)
         .show(ctx, |ui| {
-            crate::ai::ghost::chip(ui, &sh.theme, &sh.cat, before);
+            crate::ai::ghost::chip(ui, &sh.theme, &sh.cat, before, |ui| {
+                draft_badge::note(draft_badge::row(ui, &sh.theme, &sh.cat, apply_off));
+            });
         });
 }
 

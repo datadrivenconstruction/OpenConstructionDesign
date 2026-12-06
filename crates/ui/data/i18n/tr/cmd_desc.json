@@ -120,7 +120,7 @@
  "cmd.mgr.grid.desc": "Bir aks çizgisi veya tüm aks düzenini oluşturur. İki noktaya tıklayın, iptal için Esc.",
  "cmd.mgr.coords.desc": "Proje koordinatlarını ve coğrafi referansı açar: başlangıç noktası, dönüş ve arazideki konum.",
  "cmd.mgr.library.desc": "Aile kütüphanesini açar. Projeye yüklemek için bir aile seçin.",
- "cmd.mgr.load.desc": "Bir aileyi dosyadan projeye yükler. Aile dosyasını seçin.",
+ "cmd.mgr.load.desc": "Bir aile dosyasını (.fam, .ddcf) açar, denetler ve Kitaplığım'a ekler. Proje yalnızca yerleştirdiğinizde değişir.",
  "cmd.mgr.types.desc": "Seçili kategorinin tiplerini açar: oluşturma, düzenleme ve silme.",
  "cmd.mgr.params.desc": "Aile parametrelerini açar: ekleme, düzenleme ve silme.",
  "cmd.mgr.purge.desc": "Kullanılmayan tipleri ve aileleri bulur ve onaydan sonra projeden kaldırır.",

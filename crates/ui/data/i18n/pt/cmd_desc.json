@@ -120,7 +120,7 @@
  "cmd.mgr.grid.desc": "Cria uma linha de eixo ou um layout completo de eixos. Clique em dois pontos, Esc para cancelar.",
  "cmd.mgr.coords.desc": "Abre as coordenadas e a georreferência do projeto: origem, rotação e posição no terreno.",
  "cmd.mgr.library.desc": "Abre a biblioteca de famílias. Escolha uma família para carregá-la no projeto.",
- "cmd.mgr.load.desc": "Carrega uma família de um arquivo para o projeto. Escolha um arquivo de família.",
+ "cmd.mgr.load.desc": "Abre um ficheiro de família (.fam, .ddcf), verifica-o e adiciona-o a A minha biblioteca. O projeto só muda quando a colocar.",
  "cmd.mgr.types.desc": "Abre os tipos da categoria selecionada: criar, editar e excluir.",
  "cmd.mgr.params.desc": "Abre os parâmetros de família: adicionar, editar e excluir.",
  "cmd.mgr.purge.desc": "Encontra tipos e famílias não utilizados e os remove do projeto após confirmação.",

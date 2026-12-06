@@ -120,7 +120,7 @@
  "cmd.mgr.grid.desc": "Izrađuje liniju mreže ili cijeli raspored mreže. Kliknite dvije točke, Esc za odustajanje.",
  "cmd.mgr.coords.desc": "Otvara koordinate projekta i georeferenciranje: ishodište, rotaciju i položaj na lokaciji.",
  "cmd.mgr.library.desc": "Otvara biblioteku obitelji. Odaberite obitelj za učitavanje u projekt.",
- "cmd.mgr.load.desc": "Učitava obitelj iz datoteke u projekt. Odaberite datoteku obitelji.",
+ "cmd.mgr.load.desc": "Otvara datoteku obitelji (.fam, .ddcf), provjerava je i dodaje u Moju knjižnicu. Projekt se mijenja tek kad je postavite.",
  "cmd.mgr.types.desc": "Otvara tipove odabrane kategorije: izrada, uređivanje i brisanje.",
  "cmd.mgr.params.desc": "Otvara parametre obitelji: dodavanje, uređivanje i brisanje.",
  "cmd.mgr.purge.desc": "Pronalazi neiskorištene tipove i obitelji te ih nakon potvrde uklanja iz projekta.",
