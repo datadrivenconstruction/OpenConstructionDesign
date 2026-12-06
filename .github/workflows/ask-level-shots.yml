@@ -1,0 +1,46 @@
+name: ask-level-shots
+on:
+  push:
+    branches: [pick/ai-ask-level-shots]
+permissions:
+  contents: read
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  RUST_TOOLCHAIN: "1.95.0"
+jobs:
+  shots:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - run: git config --global core.autocrlf false
+        timeout-minutes: 2
+      - uses: actions/checkout@v4
+        timeout-minutes: 5
+      - shell: bash
+        timeout-minutes: 10
+        run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal && rustup default "$RUST_TOOLCHAIN"
+      - uses: Swatinem/rust-cache@v2
+        timeout-minutes: 15
+        with:
+          shared-key: ai-chat-shots
+          save-always: true
+      - shell: bash
+        timeout-minutes: 60
+        run: cargo build -p ddc-app --locked 2>&1 | tail -40; test -f target/debug/ddc-app.exe
+      - shell: bash
+        timeout-minutes: 25
+        run: |
+          mkdir -p shots
+          for l in en de ar; do for t in light dark; do for a in just_do balanced ask_more ask_more:pin; do
+            n="${a/:/-}-$l-$t"
+            printf 'size 1366x768\nlang %s\ntheme %s\nai-mode chat\nai-demo empty\nai-ask %s\nframes 8\nshot shots/%s.png\n' "$l" "$t" "$a" "$n" > "shots/$n.txt"
+            timeout 180 target/debug/ddc-app.exe --ui-shot "shots/$n.txt" --no-recovery > "shots/$n.log" 2>&1 || echo "failed $n"
+          done; done; done
+          ls shots | head -80
+      - uses: actions/upload-artifact@v4
+        if: always()
+        timeout-minutes: 10
+        with:
+          name: shots
+          path: shots/
