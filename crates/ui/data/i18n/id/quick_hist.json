@@ -38,7 +38,7 @@
  "hist.opening_add": "Bukaan ditambahkan",
  "hist.opening_edit": "Bukaan diubah",
  "hist.wall_edit": "Dinding diubah",
- "hist.import": "Impor",
+ "hist.import": "Model diimpor",
  "hist.curtain_add": "Dinding tirai ditambahkan",
  "hist.curtain_edit": "Dinding tirai diubah",
  "hist.curtain_delete": "Dinding tirai dihapus",
@@ -51,8 +51,8 @@
  "hist.level_edit": "Level diubah",
  "hist.level_delete": "Level dihapus",
  "hist.bulk": "Edit massal",
- "hist.modify": "Ubah",
- "hist.edit": "Perubahan",
+ "hist.modify": "Elemen diubah",
+ "hist.edit": "Model diubah",
  "quick.various": "<beragam>",
  "quick.cat.opening": "Bukaan",
  "quick.cat.ramp": "Ramp",
@@ -144,5 +144,10 @@
  "quick.tips.prev": "Kembali",
  "quick.tips.next": "Berikutnya",
  "quick.tips.finish": "Selesai",
- "quick.tips.never": "Jangan tampilkan lagi"
+ "quick.tips.never": "Jangan tampilkan lagi",
+ "hist.tool_add": "{what} ditambahkan",
+ "hist.mass_step": "Massa: {what}",
+ "hist.slab_edit": "Lantai diubah",
+ "hist.roof_edit": "Atap diubah",
+ "hist.reach": "Mode asisten diubah"
 }

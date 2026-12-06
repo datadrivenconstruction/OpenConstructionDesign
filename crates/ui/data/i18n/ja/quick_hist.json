@@ -38,7 +38,7 @@
  "hist.opening_add": "開口を追加",
  "hist.opening_edit": "開口を変更",
  "hist.wall_edit": "壁を変更",
- "hist.import": "取り込み",
+ "hist.import": "モデルを読み込み",
  "hist.curtain_add": "カーテンウォールを追加",
  "hist.curtain_edit": "カーテンウォールを変更",
  "hist.curtain_delete": "カーテンウォールを削除",
@@ -51,8 +51,8 @@
  "hist.level_edit": "レベルを変更",
  "hist.level_delete": "レベルを削除",
  "hist.bulk": "一括編集",
- "hist.modify": "編集",
- "hist.edit": "変更",
+ "hist.modify": "要素を変更",
+ "hist.edit": "モデルを変更",
  "quick.various": "<複数の値>",
  "quick.cat.opening": "開口",
  "quick.cat.ramp": "スロープ",
@@ -145,5 +145,10 @@
  "quick.tips.prev": "戻る",
  "quick.tips.next": "次へ",
  "quick.tips.finish": "完了",
- "quick.tips.never": "今後表示しない"
+ "quick.tips.never": "今後表示しない",
+ "hist.tool_add": "{what}を追加",
+ "hist.mass_step": "マス: {what}",
+ "hist.slab_edit": "床を変更",
+ "hist.roof_edit": "屋根を変更",
+ "hist.reach": "アシスタントのモードを変更"
 }

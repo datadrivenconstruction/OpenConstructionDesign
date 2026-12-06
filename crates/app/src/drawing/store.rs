@@ -664,6 +664,34 @@ mod tests {
         assert_eq!(ds.unsaved_count(), 1, "removed from the file's list");
     }
 
+    /// P3: the saved flag compares the drawings with the file's version, wherever the undo stands.
+    #[test]
+    fn the_drawing_flag_follows_the_saved_version_through_undo_and_redo() {
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        let m = Model::open(":memory:").unwrap();
+        let (mut ds, _) = Drawings::for_model(&m, 1, BlockRules::default());
+        let place = |ds: &mut Drawings, ed: &mut crate::editor::Editor, n: &str| {
+            ds.add(&sample_plan(0), n, None, 1, None, super::super::Origin::AsIs, v2(0.0, 0.0));
+            ds.record_import();
+            ds.sync_undo(ed);
+        };
+        place(&mut ds, &mut ed, "a");
+        assert_eq!(ds.unsaved_count(), 1);
+        ds.mark_saved_now();
+        assert_eq!(ds.unsaved_count(), 0, "saved");
+        place(&mut ds, &mut ed, "b");
+        assert_eq!(ds.unsaved_count(), 1, "an import after the save is unsaved");
+        ed.undo();
+        ds.sync_undo(&mut ed);
+        assert_eq!(ds.unsaved_count(), 0, "undone back to the saved version");
+        ed.undo();
+        ds.sync_undo(&mut ed);
+        assert_eq!(ds.unsaved_count(), 1, "undone past the save point: the file differs");
+        ed.redo();
+        ds.sync_undo(&mut ed);
+        assert_eq!(ds.unsaved_count(), 0);
+    }
+
     #[test]
     fn persist_writes_only_changes_and_fails_loudly() {
         let mut m = Model::open(":memory:").unwrap();

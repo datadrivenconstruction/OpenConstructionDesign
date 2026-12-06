@@ -38,7 +38,7 @@
  "hist.opening_add": "Teshik qo'shildi",
  "hist.opening_edit": "Teshik o'zgartirildi",
  "hist.wall_edit": "Devor o'zgartirildi",
- "hist.import": "Import qilish",
+ "hist.import": "Model import qilindi",
  "hist.curtain_add": "Osma devor qo'shildi",
  "hist.curtain_edit": "Osma devor o'zgartirildi",
  "hist.curtain_delete": "Osma devor o'chirildi",
@@ -51,8 +51,8 @@
  "hist.level_edit": "Sath o'zgartirildi",
  "hist.level_delete": "Sath o'chirildi",
  "hist.bulk": "Ommaviy tahrir",
- "hist.modify": "Tahrirlash",
- "hist.edit": "O'zgartirish",
+ "hist.modify": "Element o‘zgartirildi",
+ "hist.edit": "Model o‘zgartirildi",
  "quick.various": "<turlicha>",
  "quick.cat.opening": "Teshiklar",
  "quick.cat.ramp": "Pandus",
@@ -144,5 +144,10 @@
  "quick.tips.prev": "Orqaga",
  "quick.tips.next": "Keyingi",
  "quick.tips.finish": "Tayyor",
- "quick.tips.never": "Boshqa ko'rsatilmasin"
+ "quick.tips.never": "Boshqa ko'rsatilmasin",
+ "hist.tool_add": "Qo‘shildi: {what}",
+ "hist.mass_step": "Massa: {what}",
+ "hist.slab_edit": "Pol o‘zgartirildi",
+ "hist.roof_edit": "Tom o‘zgartirildi",
+ "hist.reach": "Yordamchi rejimi o‘zgartirildi"
 }
