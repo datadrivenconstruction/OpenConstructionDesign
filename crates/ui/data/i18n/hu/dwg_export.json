@@ -1,0 +1,22 @@
+{
+ "cmd.data.export_dwg": "DWG exportálása…",
+ "cmd.data.export_dwg.desc": "A projekt rajzlapjait egyetlen DWG fájlként menti (2000-es verzió), laponként egy elrendezéssel.",
+ "fmenu.export.dwg": "DWG rajzlapok (.dwg)",
+ "dwg.title": "Exportálás DWG-be",
+ "dwg.stage.compose": "Lapok összeállítása",
+ "dwg.stage.write": "DWG fájl írása",
+ "dwg.progress": "{n}. lap / {of}: {sheet}",
+ "dwg.done": "DWG mentve: {path} (lapok: {n})",
+ "dwg.done_notes": "DWG mentve: {path} (lapok: {n}, megjegyzések: {w}). Első megjegyzés: {first}",
+ "dwg.beside": "A fájl használatban volt, ezért az újnak más a neve.",
+ "dwg.failed": "A DWG-exportálás nem sikerült: {error}",
+ "dwg.cancelled": "A DWG-exportálás megszakadt, nem készült fájl",
+ "dwg.sheet_gone": "A(z) {number} lap már nincs a projektben",
+ "sheets.print.dwg": "Lapok exportálása DWG-be…",
+ "sheets.print.dwg.tip": "A kijelölt lapok mentése egyetlen DWG fájlba, laponként egy elrendezéssel",
+ "sheets.print.dwg.none": "Válasszon ki legalább egy lapot az exportáláshoz",
+ "api.cmd.export_dwg": "Lapok felajánlása mentésre DWG-ként",
+ "ai.tool.export_dwg": "DWG-exportálás előkészítése",
+ "ai.export_dwg.offer": "Az MI-asszisztens lapok DWG-exportját javasolja: {n}",
+ "ai.export_dwg.save": "Exportálás DWG-be"
+}

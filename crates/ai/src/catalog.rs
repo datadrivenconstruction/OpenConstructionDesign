@@ -269,6 +269,13 @@ fn export_schedule() -> Schema {
     ])
 }
 
+fn export_dwg() -> Schema {
+    obj(vec![
+        ("sheets", opt(desc("Sheet numbers to export, e.g. A-101; none: every sheet", arr_max(str_max(40), 200)))),
+        ("path", opt(desc("Relative .dwg file name in the project folder, e.g. out/plans.dwg; the person confirms on the card", str_max(200)))),
+    ])
+}
+
 fn run_checks() -> Schema {
     let scope = one_of(vec![
         enum_(&["all"]),
@@ -2363,6 +2370,7 @@ static CATALOG: &[ToolSpec] = &[
     read("quantities", "Area and volume totals of a target, grouped.", quantities).at_version(2),
     read("schedule", "Tabular schedule of a category.", schedule),
     read("export_schedule", "Offer a schedule for saving as XLSX: the person confirms the card and, without `path`, picks the file. `path` is a relative .xlsx name in the project folder. Layout as in create_schedule.", export_schedule).as_kind(Kind::Export).at_version(2),
+    read("export_dwg", "Offer the drawing sheets for saving as one DWG file (AutoCAD 2000), a layout per sheet: the person confirms the card and, without `path`, picks the file. `path` is a relative .dwg name in the project folder. Nothing is written here.", export_dwg).as_kind(Kind::Export),
     read("run_checks", "Run deterministic model checks and company rules. Returns findings with references, and which rules ran. Each finding carries cite (rule id, message, table#id elements), title and clause when the project rule has them; summary states what was checked. For does-this-comply or check-against-the-norms questions call this and cite the rule and the elements; never claim compliance without a check. Passing means only that those rules found nothing: it is not proof of code compliance.", run_checks).at_version(2),
     read("mark_checkpoint", "Mark the model as it stands now and note its findings. Answers a token; run_checks with since set to the name or the token then lists only what changed after it.", mark_checkpoint),
     read("clash", "Find clashes between two groups of elements.", clash),
@@ -2933,6 +2941,7 @@ mod tests {
             "quantities",
             "schedule",
             "export_schedule",
+            "export_dwg",
             "run_checks",
             "norms_lookup",
             "norms_check",
@@ -3170,6 +3179,10 @@ mod tests {
         );
         ok("page", json!({ "set": "s3", "cursor": "s3@50" }));
         ok("view_snapshot", json!({ "max_px": 1280 }));
+        ok("export_dwg", json!({}));
+        ok("export_dwg", json!({ "sheets": ["A-101", "A-102"], "path": "out/plans.dwg" }));
+        bad("export_dwg", json!({ "sheets": "A-101" }));
+        bad("export_dwg", json!({ "path": 5 }));
         ok("render_plan", json!({ "level": "Level 1", "region": [0, 0, 8, 6], "scale": 40 }));
         ok("render_plan", json!({ "level": 3 }));
         ok("render_3d", json!({ "target": { "refs": ["wall:12"] }, "camera": { "preset": "iso" }, "max_px": 800 }));
@@ -3509,8 +3522,8 @@ mod tests {
         let reads = catalog().iter().filter(|s| s.access == Access::Read).count();
         let names: HashSet<_> = catalog().iter().map(|s| s.name).collect();
         assert_eq!(names.len(), catalog().len(), "duplicate tool name");
-        assert_eq!((reads, catalog().len() - reads), (65, 80));
-        assert_eq!(catalog().len(), 145);
+        assert_eq!((reads, catalog().len() - reads), (66, 80));
+        assert_eq!(catalog().len(), 146);
     }
 
     #[test]

@@ -291,12 +291,13 @@ pub fn write_from(
                 Ok(warns)
             }
             Format::Dwg => {
-                let (sheets, mut warns) = compose_sheets(m)?;
-                let list: Vec<_> = sheets.iter().map(|(d, s)| (d.number.as_str(), d.name.as_str(), s)).collect();
-                let (bytes, _, log) = ddc_io::sheets::to_dwg(&list)?;
-                std::fs::write(&tmp, bytes).map_err(|e| e.to_string())?;
-                warns.extend(log);
-                Ok(warns)
+                let sheets = export_sheet_list(m)?;
+                if sheets.is_empty() {
+                    return Err(NO_SHEET.into());
+                }
+                let f = ddc_io::sheets::model_to_dwg(m, sheets)?;
+                std::fs::write(&tmp, f.bytes).map_err(|e| e.to_string())?;
+                Ok(f.notes)
             }
             Format::Glb => {
                 let (set, warns) = MeshSet::from_model(m)?;
