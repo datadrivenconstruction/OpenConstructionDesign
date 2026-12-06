@@ -1,0 +1,24 @@
+{
+ "ai.outcome.draft": "Taslakta:",
+ "ai.outcome.applied": "Uygulandı:",
+ "ai.outcome.created": {
+  "one": "# öğe oluşturuldu",
+  "other": "# öğe oluşturuldu"
+ },
+ "ai.outcome.changed": {
+  "one": "# öğe değiştirildi",
+  "other": "# öğe değiştirildi"
+ },
+ "ai.outcome.deleted": {
+  "one": "# öğe silindi",
+  "other": "# öğe silindi"
+ },
+ "ai.outcome.total": {
+  "one": "# öğe etkilendi",
+  "other": "# öğe etkilendi"
+ },
+ "ai.outcome.show": "Modelde göster",
+ "ai.outcome.show.tip": "Bu öğeleri seç ve modelde göster",
+ "ai.outcome.show.none": "Bu öğelerin hiçbiri modelde gösterilemiyor",
+ "ai.outcome.show.undone": "Bu uygulama geri alındı: gösterilecek bir şey yok"
+}

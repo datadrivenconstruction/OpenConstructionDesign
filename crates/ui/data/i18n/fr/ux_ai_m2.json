@@ -1,0 +1,24 @@
+{
+ "ai.outcome.draft": "Dans le brouillon :",
+ "ai.outcome.applied": "Appliqué :",
+ "ai.outcome.created": {
+  "one": "# élément créé",
+  "other": "# éléments créés"
+ },
+ "ai.outcome.changed": {
+  "one": "# élément modifié",
+  "other": "# éléments modifiés"
+ },
+ "ai.outcome.deleted": {
+  "one": "# élément supprimé",
+  "other": "# éléments supprimés"
+ },
+ "ai.outcome.total": {
+  "one": "# élément concerné",
+  "other": "# éléments concernés"
+ },
+ "ai.outcome.show": "Afficher dans le modèle",
+ "ai.outcome.show.tip": "Sélectionner et cadrer ces éléments dans le modèle",
+ "ai.outcome.show.none": "Aucun de ces éléments ne peut être affiché dans le modèle",
+ "ai.outcome.show.undone": "Cette application a été annulée : il n'y a plus rien à afficher"
+}

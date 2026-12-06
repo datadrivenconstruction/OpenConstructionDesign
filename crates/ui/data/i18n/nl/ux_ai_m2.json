@@ -1,0 +1,24 @@
+{
+ "ai.outcome.draft": "In het concept:",
+ "ai.outcome.applied": "Toegepast:",
+ "ai.outcome.created": {
+  "one": "# element gemaakt",
+  "other": "# elementen gemaakt"
+ },
+ "ai.outcome.changed": {
+  "one": "# element gewijzigd",
+  "other": "# elementen gewijzigd"
+ },
+ "ai.outcome.deleted": {
+  "one": "# element verwijderd",
+  "other": "# elementen verwijderd"
+ },
+ "ai.outcome.total": {
+  "one": "# element betrokken",
+  "other": "# elementen betrokken"
+ },
+ "ai.outcome.show": "Tonen in model",
+ "ai.outcome.show.tip": "Deze elementen in het model selecteren en in beeld brengen",
+ "ai.outcome.show.none": "Geen van deze elementen kan in het model worden getoond",
+ "ai.outcome.show.undone": "Deze toepassing is ongedaan gemaakt: er is niets meer te tonen"
+}

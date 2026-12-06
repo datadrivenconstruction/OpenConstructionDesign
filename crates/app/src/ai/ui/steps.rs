@@ -793,6 +793,101 @@ pub fn card(
     ui.data_mut(|d| d.insert_temp(id, open));
 }
 
+/// What a turn left behind, for the line under its steps.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Outcome {
+    /// The pending draft's element rows by kind, and the keys Show frames.
+    Draft { counts: logic::Counts, keys: Vec<ddc_model::ElKey> },
+    /// An apply's element rows, what Show selects, and whether it was taken back.
+    Applied { n: usize, ids: Vec<ddc_model::ElKey>, undone: bool },
+}
+
+/// The outcome of the run of steps that ends at `end`: the receipt of its turn when the run is
+/// the turn's last, else the pending draft when the run is the last of all. `None` when the turn
+/// left no element changed.
+pub fn outcome_of(log: &[super::Entry], end: usize, plan: Option<&crate::ai::plan::PlanView>) -> Option<Outcome> {
+    use super::Entry;
+    let rest = &log[end.min(log.len())..];
+    let turn = &rest[..rest.iter().position(|e| matches!(e, Entry::User(_))).unwrap_or(rest.len())];
+    if turn.iter().any(|e| matches!(e, Entry::Tool(_))) {
+        return None;
+    }
+    if let Some(r) = turn.iter().find_map(|e| match e {
+        Entry::Applied(r) => Some(r),
+        _ => None,
+    }) {
+        // a receipt of loaded families only names no element
+        return (!r.cats.is_empty()).then(|| Outcome::Applied { n: r.n, ids: r.ids.clone(), undone: r.undone });
+    }
+    if rest.iter().any(|e| matches!(e, Entry::Tool(_))) {
+        return None;
+    }
+    let mut counts = logic::Counts::default();
+    let mut keys = vec![];
+    let diff = &plan.filter(|p| !p.items.is_empty())?.diff;
+    for e in diff.iter().filter(|e| crate::ai::rows::ELEMENT_TABLES.contains(&e.key.0.as_str())) {
+        counts.add(e.kind);
+        keys.push(e.key.clone());
+    }
+    (counts.total() > 0).then_some(Outcome::Draft { counts, keys })
+}
+
+/// One line under the steps: the counts, lit in the model on hover, and Show on model, which is
+/// off with its reason when nothing can be shown.
+pub fn outcome(
+    ui: &mut Ui,
+    cx: &Cx<'_>,
+    o: &Outcome,
+    acts: &mut Vec<super::Action>,
+    hot: &mut Option<Vec<ddc_model::ElKey>>,
+) {
+    let (th, cat) = (cx.th, cx.cat);
+    let (lead, parts, keys, off) = match o {
+        Outcome::Draft { counts, keys } => {
+            let parts: Vec<String> = [
+                ("ai.outcome.created", counts.created),
+                ("ai.outcome.changed", counts.changed),
+                ("ai.outcome.deleted", counts.deleted),
+            ]
+            .into_iter()
+            .filter(|(_, n)| *n > 0)
+            .map(|(k, n)| cat.plural(k, n as u64))
+            .collect();
+            ("ai.outcome.draft", parts, keys, keys.is_empty().then_some("ai.outcome.show.none"))
+        }
+        Outcome::Applied { n, ids, undone } => {
+            let off = if *undone {
+                Some("ai.outcome.show.undone")
+            } else if super::receipt::selection_of(ids).is_empty() {
+                Some("ai.outcome.show.none")
+            } else {
+                None
+            };
+            ("ai.outcome.applied", vec![cat.plural("ai.outcome.total", *n as u64)], ids, off)
+        }
+    };
+    let (label, tip) = (cat.t("ai.outcome.show"), cat.t(off.unwrap_or("ai.outcome.show.tip")));
+    let line = ui.scope(|ui| {
+        kit::row_wrapped(ui, |ui| {
+            ui.spacing_mut().item_spacing.x = space::SM;
+            kit::say(ui, th, &cat.t(lead), Role::Caption, "text.secondary");
+            for p in &parts {
+                kit::say(ui, th, p, Role::Caption, "text.primary");
+            }
+            let b = kit::Button::secondary(&label).small().enabled(off.is_none()).tooltip(&tip, "").show(ui, th);
+            if b.clicked() {
+                acts.push(match o {
+                    Outcome::Draft { .. } => super::Action::Zoom(keys.clone()),
+                    Outcome::Applied { .. } => super::Action::ShowApplied(keys.clone()),
+                });
+            }
+        });
+    });
+    if off.is_none() && ui.rect_contains_pointer(line.response.rect) {
+        *hot = Some(keys.clone());
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

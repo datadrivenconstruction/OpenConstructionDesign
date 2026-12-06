@@ -1,0 +1,20 @@
+{
+ "ai.outcome.draft": "초안:",
+ "ai.outcome.applied": "적용됨:",
+ "ai.outcome.created": {
+  "other": "요소 #개 생성"
+ },
+ "ai.outcome.changed": {
+  "other": "요소 #개 변경"
+ },
+ "ai.outcome.deleted": {
+  "other": "요소 #개 삭제"
+ },
+ "ai.outcome.total": {
+  "other": "요소 #개 영향"
+ },
+ "ai.outcome.show": "모델에서 보기",
+ "ai.outcome.show.tip": "이 요소들을 선택하고 모델에서 보여 줍니다",
+ "ai.outcome.show.none": "이 요소들 중 모델에 표시할 수 있는 것이 없습니다",
+ "ai.outcome.show.undone": "이 적용은 취소되었습니다: 표시할 것이 없습니다"
+}

@@ -1,0 +1,28 @@
+{
+ "ai.outcome.draft": "În schiță:",
+ "ai.outcome.applied": "Aplicat:",
+ "ai.outcome.created": {
+  "one": "# element creat",
+  "few": "# elemente create",
+  "other": "# de elemente create"
+ },
+ "ai.outcome.changed": {
+  "one": "# element modificat",
+  "few": "# elemente modificate",
+  "other": "# de elemente modificate"
+ },
+ "ai.outcome.deleted": {
+  "one": "# element șters",
+  "few": "# elemente șterse",
+  "other": "# de elemente șterse"
+ },
+ "ai.outcome.total": {
+  "one": "# element afectat",
+  "few": "# elemente afectate",
+  "other": "# de elemente afectate"
+ },
+ "ai.outcome.show": "Arată în model",
+ "ai.outcome.show.tip": "Selectează aceste elemente și încadrează-le în model",
+ "ai.outcome.show.none": "Niciunul dintre aceste elemente nu poate fi arătat în model",
+ "ai.outcome.show.undone": "Această aplicare a fost anulată: nu mai e nimic de arătat"
+}

@@ -1,0 +1,24 @@
+{
+ "ai.outcome.draft": "Mustandis:",
+ "ai.outcome.applied": "Rakendatud:",
+ "ai.outcome.created": {
+  "one": "# element loodud",
+  "other": "# elementi loodud"
+ },
+ "ai.outcome.changed": {
+  "one": "# element muudetud",
+  "other": "# elementi muudetud"
+ },
+ "ai.outcome.deleted": {
+  "one": "# element kustutatud",
+  "other": "# elementi kustutatud"
+ },
+ "ai.outcome.total": {
+  "one": "# element puudutatud",
+  "other": "# elementi puudutatud"
+ },
+ "ai.outcome.show": "Näita mudelis",
+ "ai.outcome.show.tip": "Vali need elemendid ja näita neid mudelis",
+ "ai.outcome.show.none": "Ühtegi neist elementidest ei saa mudelis näidata",
+ "ai.outcome.show.undone": "See rakendamine võeti tagasi: pole midagi näidata"
+}

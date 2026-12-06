@@ -1,0 +1,24 @@
+{
+ "ai.outcome.draft": "در پیش‌نویس:",
+ "ai.outcome.applied": "اعمال شد:",
+ "ai.outcome.created": {
+  "one": "# عنصر ایجاد شد",
+  "other": "# عنصر ایجاد شد"
+ },
+ "ai.outcome.changed": {
+  "one": "# عنصر تغییر کرد",
+  "other": "# عنصر تغییر کرد"
+ },
+ "ai.outcome.deleted": {
+  "one": "# عنصر حذف شد",
+  "other": "# عنصر حذف شد"
+ },
+ "ai.outcome.total": {
+  "one": "# عنصر تحت تأثیر قرار گرفت",
+  "other": "# عنصر تحت تأثیر قرار گرفت"
+ },
+ "ai.outcome.show": "نمایش در مدل",
+ "ai.outcome.show.tip": "این عناصر را انتخاب و در مدل نمایش بده",
+ "ai.outcome.show.none": "هیچ‌یک از این عناصر در مدل قابل نمایش نیست",
+ "ai.outcome.show.undone": "این اعمال لغو شد: چیزی برای نمایش نمانده است"
+}

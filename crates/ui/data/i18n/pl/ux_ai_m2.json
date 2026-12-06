@@ -1,0 +1,32 @@
+{
+ "ai.outcome.draft": "W szkicu:",
+ "ai.outcome.applied": "Zastosowano:",
+ "ai.outcome.created": {
+  "one": "# element utworzony",
+  "few": "# elementy utworzone",
+  "many": "# elementów utworzonych",
+  "other": "# elementu utworzonego"
+ },
+ "ai.outcome.changed": {
+  "one": "# element zmieniony",
+  "few": "# elementy zmienione",
+  "many": "# elementów zmienionych",
+  "other": "# elementu zmienionego"
+ },
+ "ai.outcome.deleted": {
+  "one": "# element usunięty",
+  "few": "# elementy usunięte",
+  "many": "# elementów usuniętych",
+  "other": "# elementu usuniętego"
+ },
+ "ai.outcome.total": {
+  "one": "# element objęty zmianą",
+  "few": "# elementy objęte zmianą",
+  "many": "# elementów objętych zmianą",
+  "other": "# elementu objętego zmianą"
+ },
+ "ai.outcome.show": "Pokaż w modelu",
+ "ai.outcome.show.tip": "Zaznacz te elementy i pokaż je w modelu",
+ "ai.outcome.show.none": "Żadnego z tych elementów nie można pokazać w modelu",
+ "ai.outcome.show.undone": "To zastosowanie cofnięto: nie ma nic do pokazania"
+}

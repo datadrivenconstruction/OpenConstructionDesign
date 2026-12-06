@@ -1,0 +1,24 @@
+{
+ "ai.outcome.draft": "I utkastet:",
+ "ai.outcome.applied": "Tillämpat:",
+ "ai.outcome.created": {
+  "one": "# element skapat",
+  "other": "# element skapade"
+ },
+ "ai.outcome.changed": {
+  "one": "# element ändrat",
+  "other": "# element ändrade"
+ },
+ "ai.outcome.deleted": {
+  "one": "# element borttaget",
+  "other": "# element borttagna"
+ },
+ "ai.outcome.total": {
+  "one": "# element berört",
+  "other": "# element berörda"
+ },
+ "ai.outcome.show": "Visa i modellen",
+ "ai.outcome.show.tip": "Markera dessa element och visa dem i modellen",
+ "ai.outcome.show.none": "Inget av dessa element kan visas i modellen",
+ "ai.outcome.show.undone": "Den här tillämpningen ångrades: det finns inget att visa"
+}

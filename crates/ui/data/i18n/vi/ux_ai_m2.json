@@ -1,0 +1,20 @@
+{
+ "ai.outcome.draft": "Trong bản nháp:",
+ "ai.outcome.applied": "Đã áp dụng:",
+ "ai.outcome.created": {
+  "other": "Đã tạo # phần tử"
+ },
+ "ai.outcome.changed": {
+  "other": "Đã thay đổi # phần tử"
+ },
+ "ai.outcome.deleted": {
+  "other": "Đã xóa # phần tử"
+ },
+ "ai.outcome.total": {
+  "other": "# phần tử bị ảnh hưởng"
+ },
+ "ai.outcome.show": "Hiển thị trên mô hình",
+ "ai.outcome.show.tip": "Chọn các phần tử này và hiển thị trên mô hình",
+ "ai.outcome.show.none": "Không phần tử nào trong số này có thể hiển thị trên mô hình",
+ "ai.outcome.show.undone": "Lần áp dụng này đã được hoàn tác: không còn gì để hiển thị"
+}

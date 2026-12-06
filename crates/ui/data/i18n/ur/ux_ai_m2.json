@@ -1,0 +1,24 @@
+{
+ "ai.outcome.draft": "مسودے میں:",
+ "ai.outcome.applied": "لاگو کیا گیا:",
+ "ai.outcome.created": {
+  "one": "# عنصر بنایا گیا",
+  "other": "# عناصر بنائے گئے"
+ },
+ "ai.outcome.changed": {
+  "one": "# عنصر تبدیل کیا گیا",
+  "other": "# عناصر تبدیل کیے گئے"
+ },
+ "ai.outcome.deleted": {
+  "one": "# عنصر حذف کیا گیا",
+  "other": "# عناصر حذف کیے گئے"
+ },
+ "ai.outcome.total": {
+  "one": "# عنصر متاثر ہوا",
+  "other": "# عناصر متاثر ہوئے"
+ },
+ "ai.outcome.show": "ماڈل میں دکھائیں",
+ "ai.outcome.show.tip": "ان عناصر کو منتخب کریں اور ماڈل میں دکھائیں",
+ "ai.outcome.show.none": "ان میں سے کوئی عنصر ماڈل میں نہیں دکھایا جا سکتا",
+ "ai.outcome.show.undone": "یہ اطلاق واپس لے لیا گیا: دکھانے کو کچھ نہیں"
+}

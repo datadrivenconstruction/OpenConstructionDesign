@@ -1,0 +1,28 @@
+{
+ "ai.outcome.draft": "V návrhu:",
+ "ai.outcome.applied": "Použito:",
+ "ai.outcome.created": {
+  "one": "# prvek vytvořen",
+  "few": "# prvky vytvořeny",
+  "other": "# prvků vytvořeno"
+ },
+ "ai.outcome.changed": {
+  "one": "# prvek změněn",
+  "few": "# prvky změněny",
+  "other": "# prvků změněno"
+ },
+ "ai.outcome.deleted": {
+  "one": "# prvek smazán",
+  "few": "# prvky smazány",
+  "other": "# prvků smazáno"
+ },
+ "ai.outcome.total": {
+  "one": "# prvek dotčen",
+  "few": "# prvky dotčeny",
+  "other": "# prvků dotčeno"
+ },
+ "ai.outcome.show": "Zobrazit v modelu",
+ "ai.outcome.show.tip": "Vybrat tyto prvky a zobrazit je v modelu",
+ "ai.outcome.show.none": "Žádný z těchto prvků nelze v modelu zobrazit",
+ "ai.outcome.show.undone": "Toto použití bylo vráceno: není co zobrazit"
+}

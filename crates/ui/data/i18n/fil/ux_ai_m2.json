@@ -1,0 +1,24 @@
+{
+ "ai.outcome.draft": "Sa draft:",
+ "ai.outcome.applied": "Nailapat:",
+ "ai.outcome.created": {
+  "one": "# element ang nagawa",
+  "other": "# element ang nagawa"
+ },
+ "ai.outcome.changed": {
+  "one": "# element ang nabago",
+  "other": "# element ang nabago"
+ },
+ "ai.outcome.deleted": {
+  "one": "# element ang nabura",
+  "other": "# element ang nabura"
+ },
+ "ai.outcome.total": {
+  "one": "# element ang naapektuhan",
+  "other": "# element ang naapektuhan"
+ },
+ "ai.outcome.show": "Ipakita sa model",
+ "ai.outcome.show.tip": "Piliin ang mga element na ito at ipakita sa model",
+ "ai.outcome.show.none": "Wala sa mga element na ito ang maipapakita sa model",
+ "ai.outcome.show.undone": "Binawi ang paglalapat na ito: walang maipapakita"
+}

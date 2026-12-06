@@ -1,0 +1,24 @@
+{
+ "ai.outcome.draft": "A vázlatban:",
+ "ai.outcome.applied": "Alkalmazva:",
+ "ai.outcome.created": {
+  "one": "# elem létrehozva",
+  "other": "# elem létrehozva"
+ },
+ "ai.outcome.changed": {
+  "one": "# elem módosítva",
+  "other": "# elem módosítva"
+ },
+ "ai.outcome.deleted": {
+  "one": "# elem törölve",
+  "other": "# elem törölve"
+ },
+ "ai.outcome.total": {
+  "one": "# elem érintett",
+  "other": "# elem érintett"
+ },
+ "ai.outcome.show": "Megjelenítés a modellen",
+ "ai.outcome.show.tip": "Ezen elemek kijelölése és megjelenítése a modellen",
+ "ai.outcome.show.none": "Ezen elemek egyike sem jeleníthető meg a modellen",
+ "ai.outcome.show.undone": "Ezt az alkalmazást visszavonták: nincs mit megjeleníteni"
+}

@@ -1,0 +1,24 @@
+{
+ "ai.outcome.draft": "In the draft:",
+ "ai.outcome.applied": "Applied:",
+ "ai.outcome.created": {
+  "one": "# element created",
+  "other": "# elements created"
+ },
+ "ai.outcome.changed": {
+  "one": "# element changed",
+  "other": "# elements changed"
+ },
+ "ai.outcome.deleted": {
+  "one": "# element deleted",
+  "other": "# elements deleted"
+ },
+ "ai.outcome.total": {
+  "one": "# element affected",
+  "other": "# elements affected"
+ },
+ "ai.outcome.show": "Show on model",
+ "ai.outcome.show.tip": "Select and frame these elements in the model",
+ "ai.outcome.show.none": "None of these elements can be shown in the model",
+ "ai.outcome.show.undone": "This apply was undone: nothing is left to show"
+}
