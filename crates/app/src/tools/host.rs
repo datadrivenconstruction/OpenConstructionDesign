@@ -46,7 +46,18 @@ fn opening(a: &mut EditorApp, h: OpeningHost, dormer: bool) {
         (OpeningHost::Slab(_), Some(id)) => OpeningHost::Slab(id),
         _ => h,
     };
+    if dormer && !level_has_roof(&a.ed) {
+        a.ed.status = Some(a.sh.cat.t("host_shape.status.dormer_needs_roof"));
+        return;
+    }
     crate::sketch_mode::begin_opening(&mut a.ed, h, dormer);
+}
+
+fn level_has_roof(ed: &crate::editor::Editor) -> bool {
+    ed.model
+        .sql()
+        .query_row("SELECT count(*) FROM roof WHERE level=?1", [ed.level], |r| r.get::<_, i64>(0))
+        .is_ok_and(|n| n > 0)
 }
 
 fn slab_sel(a: &mut EditorApp) -> Option<i64> {
@@ -218,4 +229,19 @@ fn roof_extrusion(a: &mut EditorApp) {
         Ok(k + 1)
     });
     apply(a, r, "host_shape.status.roof_extruded");
+}
+
+#[cfg(test)]
+mod dormer_tests {
+    use super::*;
+
+    #[test]
+    fn a_dormer_without_a_roof_is_refused_with_a_reason() {
+        let mut a = EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "test".into());
+        opening(&mut a, OpeningHost::Roof(0), true);
+        assert!(a.ed.sketch.is_none(), "no sketch starts without a roof");
+        assert!(a.ed.status.as_deref().is_some_and(|s| s.contains("roof")), "{:?}", a.ed.status);
+        opening(&mut a, OpeningHost::Slab(0), false);
+        assert!(a.ed.sketch.is_some(), "a plain opening still starts");
+    }
 }

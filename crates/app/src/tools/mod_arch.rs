@@ -521,11 +521,15 @@ impl Active {
             .min_by(|a, b| a.2.total_cmp(&b.2))
             .map(|l| (l.0, l.2));
         let cat = Catalog::new(lang);
+        let mut opts = Opts::for_kind(kind, ed.height);
+        if matches!(kind, Kind::Ramp) {
+            ramp::country_defaults(&ed.model, &mut opts);
+        }
         Active {
             kind,
             pts: vec![],
             cur: v2(0.0, 0.0),
-            opts: Opts::for_kind(kind, ed.height),
+            opts,
             types: match kind {
                 Kind::Floor | Kind::StructSlab => floor::types(ed, kind),
                 Kind::Component => component::type_labels(ed),
