@@ -154,5 +154,22 @@
  "view_gfx.name_taken": "Este nombre ya está en uso",
  "view_gfx.unit.density": "kg/m³",
  "view_gfx.unit.conductivity": "W/(m·K)",
- "view_gfx.unit.specific_heat": "J/(kg·K)"
+ "view_gfx.unit.specific_heat": "J/(kg·K)",
+ "view_props.title": "Vista: {name}",
+ "view_props.scale": "Escala",
+ "view_props.scale_tip": "Escala de dibujo de la vista: fija el tamaño de textos, etiquetas y grosores de línea; las hojas colocan la vista a esta escala",
+ "view_props.zoom": "Zoom",
+ "view_props.detail": "Nivel de detalle",
+ "view_props.crop": "Recorte",
+ "view_props.crop_none": "Ninguno",
+ "view_props.crop_plan_tip": "Una planta se recorta con su ventana gráfica en una hoja",
+ "view_props.far_clip": "Recorte lejano",
+ "view_props.far_clip_tip": "Ocultar lo que queda más allá de la profundidad de la vista",
+ "view_props.far_depth": "Profundidad de la vista",
+ "view_props.section_box_tip": "Recortar la vista 3D con una caja; arrastre sus tiradores para cambiar el tamaño",
+ "view_props.template": "Plantilla de vista",
+ "view_props.template_none": "Ninguna",
+ "view_props.template_tip": "Una plantilla controla algunas propiedades: se muestran como “(plantilla)” y se cambian en la plantilla",
+ "view_props.by_template": "{value} (plantilla)",
+ "view_props.refused": "Propiedades de la vista sin cambios: {why}"
 }

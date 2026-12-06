@@ -130,7 +130,7 @@
  "hint.curtain.first": "Gardinvæg: vælg startpunktet · Tab fangst · Esc annullér",
  "hint.curtain.next": "Gardinvæg: vælg slutpunktet · Mellemrum vend · Esc afslut",
  "hint.opening.place": "Åbning: før over en væg og klik · skriv en forskydning · Mellemrum side · F hængsel · Esc annullér",
- "hint.section.first": "Snit: vælg linjens start og slut · Mellemrum vend visning · Esc annullér",
+ "hint.section.first": "Snit: vælg linjens start · Esc annullér",
  "status.grid": "Gitter {step} m",
  "status.input": "Inddata: {v}",
  "status.on": "til",
@@ -191,5 +191,6 @@
   "=0": "Ingen advarsler",
   "one": "# advarsel",
   "other": "# advarsler"
- }
+ },
+ "hint.section.next": "Snit: vælg linjens slut, visningen ser til venstre for den · Mellemrum vend visning · Esc drop punktet"
 }

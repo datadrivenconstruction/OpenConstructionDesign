@@ -56,5 +56,8 @@
  "ix.snap.param": "parameter",
  "ix.snap.free": "malaya",
  "ix.help.title": "Mga key ngayon: {tool}",
- "ix.now": "Ngayon"
+ "ix.now": "Ngayon",
+ "ix.hint.sec_start": "Simula ng linya ng section",
+ "ix.hint.sec_end": "Dulo ng linya: idinadagdag ang section",
+ "ix.hint.sec_flip": "Baligtarin ang gilid ng view"
 }

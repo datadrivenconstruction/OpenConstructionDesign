@@ -22,5 +22,7 @@
  "api.cmd.measure_save": "Salvează o măsurătoare într-o vizualizare",
  "api.cmd.edit_mass": "Adaugă un pas de istoric unui volum: extrudare, schiță, înveliș, racordare, șanfren, decalare sau divizare",
  "api.cmd.mass_to_family": "Creează o familie de componente dintr-o cronologie de volum",
- "api.cmd.set_georef": "Setează georeferențierea: punct de bază, rotație, scară, sistem de coordonate"
+ "api.cmd.set_georef": "Setează georeferențierea: punct de bază, rotație, scară, sistem de coordonate",
+ "api.cmd.set_view_props": "Modifică scara, nivelul de detaliu, intervalul vederii, decuparea în adâncime sau șablonul unei vederi",
+ "api.cmd.create_section": "Creează o vedere de secțiune de-a lungul unei linii"
 }

@@ -60,5 +60,6 @@
  "edit_panels.wt.arc_pts": "tentukan awal dan akhir, lalu jari-jari",
  "edit_panels.wt.first_pt": "tentukan titik awal terlebih dahulu",
  "edit_panels.dim.min_refs": "tentukan minimal dua referensi",
- "edit_panels.dim.fail": "dimensi tidak dibuat: {e}"
+ "edit_panels.dim.fail": "dimensi tidak dibuat: {e}",
+ "edit_panels.sec.added_grips": "“{name}” ditambahkan: seret panah untuk memutar sisi dan tepi putus-putus untuk mengatur kedalaman"
 }

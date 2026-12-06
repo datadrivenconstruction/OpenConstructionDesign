@@ -167,5 +167,22 @@
  "view_gfx.mat.surface_reset": "Vrati površinu na vrijednosti klase",
  "view_gfx.unit.density": "kg/m³",
  "view_gfx.unit.conductivity": "W/(m·K)",
- "view_gfx.unit.specific_heat": "J/(kg·K)"
+ "view_gfx.unit.specific_heat": "J/(kg·K)",
+ "view_props.title": "Pogled: {name}",
+ "view_props.scale": "Mjerilo",
+ "view_props.scale_tip": "Mjerilo crtanja pogleda: određuje veličinu teksta, oznaka i debljine linija; listovi postavljaju pogled u ovom mjerilu",
+ "view_props.zoom": "Zoom",
+ "view_props.detail": "Razina detalja",
+ "view_props.crop": "Obrezivanje",
+ "view_props.crop_none": "Nema",
+ "view_props.crop_plan_tip": "Tlocrt se na listu obrezuje svojim prikaznim okvirom",
+ "view_props.far_clip": "Daleko obrezivanje",
+ "view_props.far_clip_tip": "Sakrij ono što je iza dubine pogleda",
+ "view_props.far_depth": "Dubina pogleda",
+ "view_props.section_box_tip": "Obrežite 3D pogled kutijom; povucite njene ručke za promjenu veličine",
+ "view_props.template": "Predložak pogleda",
+ "view_props.template_none": "Nema",
+ "view_props.template_tip": "Predložak upravlja nekim svojstvima: prikazuju se kao „(predložak)” i mijenjaju se u predlošku",
+ "view_props.by_template": "{value} (predložak)",
+ "view_props.refused": "Svojstva pogleda nisu promijenjena: {why}"
 }

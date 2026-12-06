@@ -26,7 +26,7 @@ pub const CHIP_GAP: f32 = 4.0;
 /// Free run between the chips and the scale bar.
 pub const BAR_GAP: f32 = 12.0;
 /// Pixels to millimetres on paper at 96 dpi.
-const PX_MM: f64 = 25.4 / 96.0;
+pub(crate) const PX_MM: f64 = 25.4 / 96.0;
 
 /// One axis: the stroke ends and where its letter is anchored.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -185,8 +185,13 @@ pub fn scale_text(px_per_m: f64) -> String {
 /// Plan chip: the view's drawing scale (annotation size, sheets: "1:100") and the zoom against
 /// it in percent, so a zoom ratio is never read as the view scale.
 pub fn view_scale_text(view_denom: f64, px_per_m: f64) -> String {
-    let zoom = view_denom * px_per_m.max(1e-6) * PX_MM / 10.0;
-    format!("1:{} \u{b7} {}%", view_denom.round() as u64, zoom.round() as u64)
+    let (scale, zoom) = view_scale_parts(view_denom, px_per_m);
+    crate::tr("plan.hud.scale_zoom", &[("scale", &scale.to_string()), ("zoom", &zoom.to_string())])
+}
+
+/// The drawing scale denominator and the zoom in percent that [`view_scale_text`] names.
+pub fn view_scale_parts(view_denom: f64, px_per_m: f64) -> (u64, u64) {
+    (view_denom.round() as u64, crate::view_props::zoom_pct(view_denom, px_per_m))
 }
 
 fn font() -> egui::FontId {
@@ -390,9 +395,15 @@ mod tests {
     fn plan_chip_shows_the_view_scale_and_zoom_apart() {
         // at the paper size of 1:100 the zoom is 100 %; zooming changes only the percentage
         let paper = 1000.0 / (100.0 * PX_MM);
-        assert_eq!(view_scale_text(100.0, paper), "1:100 \u{b7} 100%");
-        assert_eq!(view_scale_text(100.0, 2.0 * paper), "1:100 \u{b7} 200%");
-        assert_eq!(view_scale_text(50.0, paper), "1:50 \u{b7} 50%");
+        assert_eq!(view_scale_parts(100.0, paper), (100, 100));
+        assert_eq!(view_scale_parts(100.0, 2.0 * paper), (100, 200));
+        assert_eq!(view_scale_parts(50.0, paper), (50, 50));
+        // both are named, so a zoom ratio is never read as the view scale
+        let en = |d, px| {
+            let (s, z) = view_scale_parts(d, px);
+            crate::tr_in(ddc_ui::i18n::Lang::En, "plan.hud.scale_zoom", &[("scale", &s.to_string()), ("zoom", &z.to_string())])
+        };
+        assert_eq!(en(100.0, 1.22 * paper), "Scale 1:100 \u{b7} Zoom 122%");
     }
 
     #[test]

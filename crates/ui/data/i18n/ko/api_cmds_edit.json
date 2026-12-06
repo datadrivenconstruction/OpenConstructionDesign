@@ -22,5 +22,7 @@
  "api.cmd.measure_save": "측정값을 뷰에 저장",
  "api.cmd.edit_mass": "매스에 이력 단계 추가: 밀기, 초안, 쉘, 필렛, 모따기, 오프셋 또는 분할",
  "api.cmd.mass_to_family": "매스 타임라인에서 구성 요소 패밀리 생성",
- "api.cmd.set_georef": "지오레퍼런스 설정: 기준점, 회전, 축척, 좌표계"
+ "api.cmd.set_georef": "지오레퍼런스 설정: 기준점, 회전, 축척, 좌표계",
+ "api.cmd.set_view_props": "뷰의 축척, 상세 수준, 뷰 범위, 원거리 클립 또는 템플릿 변경",
+ "api.cmd.create_section": "선을 따라 단면 뷰 만들기"
 }

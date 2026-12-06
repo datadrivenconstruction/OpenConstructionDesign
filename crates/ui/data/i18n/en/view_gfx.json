@@ -168,5 +168,22 @@
  "view_gfx.mat.surface_reset": "Reset surface to class values",
  "view_gfx.unit.density": "kg/m³",
  "view_gfx.unit.conductivity": "W/(m·K)",
- "view_gfx.unit.specific_heat": "J/(kg·K)"
+ "view_gfx.unit.specific_heat": "J/(kg·K)",
+ "view_props.title": "View: {name}",
+ "view_props.scale": "Scale",
+ "view_props.scale_tip": "Drawing scale of the view: sets the size of text, tags and line weights; sheets place the view at this scale",
+ "view_props.zoom": "Zoom",
+ "view_props.detail": "Detail level",
+ "view_props.crop": "Crop",
+ "view_props.crop_none": "None",
+ "view_props.crop_plan_tip": "A plan is cropped by its viewport on a sheet",
+ "view_props.far_clip": "Far clip",
+ "view_props.far_clip_tip": "Hide what lies beyond the view depth",
+ "view_props.far_depth": "View depth",
+ "view_props.section_box_tip": "Crop the 3D view with a box; drag its handles to resize it",
+ "view_props.template": "View template",
+ "view_props.template_none": "None",
+ "view_props.template_tip": "A template controls some properties: they show as “(template)” and are changed in the template",
+ "view_props.by_template": "{value} (template)",
+ "view_props.refused": "View properties not changed: {why}"
 }

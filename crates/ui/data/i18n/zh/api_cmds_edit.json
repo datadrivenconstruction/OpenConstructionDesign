@@ -22,5 +22,7 @@
  "api.cmd.measure_save": "将测量保存到视图中",
  "api.cmd.edit_mass": "为体量添加历史步骤：推拉、草稿、抽壳、圆角、倒角、偏移或拆分",
  "api.cmd.mass_to_family": "根据体量时间线创建构件族",
- "api.cmd.set_georef": "设置地理参考：基点、旋转、比例、坐标系"
+ "api.cmd.set_georef": "设置地理参考：基点、旋转、比例、坐标系",
+ "api.cmd.set_view_props": "更改视图的比例、详细程度、视图范围、远裁剪或样板",
+ "api.cmd.create_section": "沿线创建剖面视图"
 }

@@ -167,5 +167,22 @@
  "view_gfx.mat.surface_reset": "सतह को क्लास मानों पर रीसेट करें",
  "view_gfx.unit.density": "kg/m³",
  "view_gfx.unit.conductivity": "W/(m·K)",
- "view_gfx.unit.specific_heat": "J/(kg·K)"
+ "view_gfx.unit.specific_heat": "J/(kg·K)",
+ "view_props.title": "व्यू: {name}",
+ "view_props.scale": "स्केल",
+ "view_props.scale_tip": "व्यू का ड्रॉइंग स्केल: टेक्स्ट, टैग और लाइन की मोटाई का आकार तय करता है; शीट व्यू को इसी स्केल पर रखती हैं",
+ "view_props.zoom": "ज़ूम",
+ "view_props.detail": "विवरण स्तर",
+ "view_props.crop": "क्रॉप",
+ "view_props.crop_none": "कोई नहीं",
+ "view_props.crop_plan_tip": "शीट पर प्लान को उसके व्यूपोर्ट से क्रॉप किया जाता है",
+ "view_props.far_clip": "दूर की क्लिप",
+ "view_props.far_clip_tip": "व्यू की गहराई से आगे की चीज़ें छिपाएँ",
+ "view_props.far_depth": "व्यू की गहराई",
+ "view_props.section_box_tip": "3D व्यू को बॉक्स से क्रॉप करें; आकार बदलने के लिए उसके हैंडल खींचें",
+ "view_props.template": "व्यू टेम्पलेट",
+ "view_props.template_none": "कोई नहीं",
+ "view_props.template_tip": "टेम्पलेट कुछ गुण नियंत्रित करता है: वे “(टेम्पलेट)” के रूप में दिखते हैं और टेम्पलेट में बदले जाते हैं",
+ "view_props.by_template": "{value} (टेम्पलेट)",
+ "view_props.refused": "व्यू के गुण नहीं बदले: {why}"
 }

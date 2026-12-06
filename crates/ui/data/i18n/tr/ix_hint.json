@@ -56,5 +56,8 @@
  "ix.snap.param": "parametre",
  "ix.snap.free": "serbest",
  "ix.help.title": "Şimdi tuşlar: {tool}",
- "ix.now": "Şimdi"
+ "ix.now": "Şimdi",
+ "ix.hint.sec_start": "Kesit çizgisinin başlangıcı",
+ "ix.hint.sec_end": "Çizginin sonu: kesiti ekler",
+ "ix.hint.sec_flip": "Görünümün yönünü çevir"
 }

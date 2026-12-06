@@ -60,5 +60,6 @@
  "edit_panels.wt.arc_pts": "indiquez le début et la fin, puis le rayon",
  "edit_panels.wt.first_pt": "indiquez d'abord le point de départ",
  "edit_panels.dim.min_refs": "indiquez au moins deux références",
- "edit_panels.dim.fail": "cote non créée : {e}"
+ "edit_panels.dim.fail": "cote non créée : {e}",
+ "edit_panels.sec.added_grips": "« {name} » ajoutée : faites glisser la flèche pour tourner le côté et le bord en pointillés pour régler la profondeur"
 }

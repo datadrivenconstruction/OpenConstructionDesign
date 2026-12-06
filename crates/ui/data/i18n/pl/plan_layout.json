@@ -1,3 +1,5 @@
 {
- "plan.hud.fit": "Dopasuj"
+ "plan.hud.fit": "Dopasuj",
+ "plan.hud.scale_zoom": "Skala 1:{scale} · Zoom {zoom}%",
+ "plan.hud.scale_tip": "Kliknij: właściwości widoku (skala, zasięg, szczegółowość)"
 }

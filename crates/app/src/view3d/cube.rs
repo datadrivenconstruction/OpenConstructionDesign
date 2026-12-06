@@ -229,6 +229,23 @@ pub fn arrow_at(c: Pos2, s: Step) -> Pos2 {
 }
 
 /// Tooltip key of a step arrow.
+/// The buttons left of the home icon: icon and the command name.
+pub const CLUSTER: [(&str, &str); 4] = [
+    ("layout-focus", "cmd.view.orbit_center"),
+    ("rotate", "cmd.view.orbit_auto"),
+    ("zoom-fit", "cmd.view.zoom_fit"),
+    ("section-box", "cmd.view.section_box"),
+];
+
+/// Tooltip of the `k`-th cluster button: the command name and the keys the ribbon has for it.
+pub fn cluster_tip(name: &str, k: usize) -> String {
+    match k {
+        2 => format!("{name}  ·  ZF, Ctrl+0"),
+        3 => format!("{name}  ·  BX"),
+        _ => name.to_owned(),
+    }
+}
+
 pub fn arrow_tip(s: Step) -> &'static str {
     match s {
         Step::Up => "orient_cube.cube.up",
@@ -534,15 +551,21 @@ pub fn show(
     if home_resp.clicked() {
         v.nav.go_home(&mut v.camera, extents, aspect);
     }
-    // orbit around the model centre, and the automatic orbit for presentations
+    // orbit around the model centre, the automatic orbit for presentations, zoom to fit and the
+    // section box: the ribbon's commands, here where the 3D work happens
     let mut orbit_hot = false;
-    for (k, (icon, key)) in [("layout-focus", "cmd.view.orbit_center"), ("rotate", "cmd.view.orbit_auto")].into_iter().enumerate() {
-        let on = if k == 0 { v.nav.center_orbit } else { v.nav.auto_orbit };
+    for (k, (icon, key)) in CLUSTER.into_iter().enumerate() {
+        let on = match k {
+            0 => v.nav.center_orbit,
+            1 => v.nav.auto_orbit,
+            3 => v.section_box.is_some(),
+            _ => false,
+        };
         let r = egui::Rect::from_center_size(
             home.center() - egui::Vec2::new((th.d().control + 6.0) * (k as f32 + 1.0), 0.0),
             home.size(),
         );
-        let tip = v.nav.t(key).to_owned();
+        let tip = cluster_tip(v.nav.t(key), k);
         let resp = ui
             .scope_builder(egui::UiBuilder::new().max_rect(r), |ui| {
                 if on {
@@ -554,11 +577,18 @@ pub fn show(
             .inner;
         orbit_hot |= resp.hovered();
         if resp.clicked() {
-            if k == 0 {
-                v.nav.center_orbit = !v.nav.center_orbit;
-            } else {
-                v.nav.auto_orbit = !v.nav.auto_orbit;
-                v.nav.walk = None;
+            match k {
+                0 => v.nav.center_orbit = !v.nav.center_orbit,
+                1 => {
+                    v.nav.auto_orbit = !v.nav.auto_orbit;
+                    v.nav.walk = None;
+                }
+                2 => {
+                    v.nav.walk = None;
+                    let b = Nav::frame_target(None, scene.focus, scene.bounds, v.section_box);
+                    v.nav.fit_animated_in(&mut v.camera, b, aspect, rect);
+                }
+                _ => v.toggle_section_box(scene.focus.or(scene.bounds)),
             }
         }
     }
@@ -673,6 +703,23 @@ mod tests {
     use ddc_render::OrbitCamera;
     use ddc_ui::theme::contrast;
     use std::f32::consts::{FRAC_PI_2, PI};
+
+    #[test]
+    fn the_cube_offers_zoom_to_fit_and_the_section_box_with_their_keys() {
+        let icons: Vec<&str> = CLUSTER.iter().map(|c| c.0).collect();
+        assert_eq!(icons, ["layout-focus", "rotate", "zoom-fit", "section-box"]);
+        let cat = ddc_ui::i18n::Catalog::new(ddc_ui::i18n::Lang::En);
+        for (k, (icon, key)) in CLUSTER.into_iter().enumerate() {
+            let name = cat.t(key);
+            assert!(!name.is_empty() && name != key, "{icon}: {key} has no name");
+            let (title, keys) = ddc_ui::widgets::split_tip(&cluster_tip(&name, k));
+            assert_eq!(title, name);
+            if k >= 2 {
+                assert!(!keys.is_empty(), "{icon}: the tip names its keys");
+            }
+        }
+        assert_eq!(cluster_tip("Zoom to fit", 2), "Zoom to fit  ·  ZF, Ctrl+0");
+    }
 
     #[test]
     fn face_labels_shrink_to_their_face_or_drop() {

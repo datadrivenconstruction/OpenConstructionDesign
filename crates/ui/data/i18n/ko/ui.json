@@ -130,7 +130,7 @@
  "hint.curtain.first": "커튼월: 시작점 지정 · Tab 스냅 · Esc 취소",
  "hint.curtain.next": "커튼월: 끝점 지정 · Space 뒤집기 · Esc 완료",
  "hint.opening.place": "개구부: 벽 위에 올려 클릭 · 오프셋 입력 · Space 쪽 · F 경첩 · Esc 취소",
- "hint.section.first": "단면: 선의 시작점과 끝점 지정 · Space 뷰 뒤집기 · Esc 취소",
+ "hint.section.first": "단면: 선의 시작점 지정 · Esc 취소",
  "status.grid": "그리드 {step} m",
  "status.input": "입력: {v}",
  "status.on": "켬",
@@ -191,5 +191,6 @@
   "=0": "경고 없음",
   "one": "# 개의 경고",
   "other": "# 개의 경고"
- }
+ },
+ "hint.section.next": "단면: 선의 끝점 지정, 뷰는 선의 왼쪽을 향함 · Space 뷰 뒤집기 · Esc 점 버리기"
 }

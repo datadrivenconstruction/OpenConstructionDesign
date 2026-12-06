@@ -455,6 +455,34 @@ fn nothing_selected_shows_the_model_totals() {
     }
 }
 
+/// Nothing selected: the active view's properties come first (scale, detail, range, crop,
+/// template).
+#[test]
+fn nothing_selected_shows_the_view_properties() {
+    for lang in LANGS {
+        for w in WIDTHS {
+            let d = draw_in(Pick::Nothing, lang, w);
+            let ru = lang == Lang::Ru;
+            for k in ["view_props.scale", "view_props.zoom", "view_props.detail", "view_range.cut", "view_props.crop", "view_props.template"] {
+                let want = crate::tr_lang(ru, k, &[]);
+                assert!(has_text(&d, &want), "{lang:?} {w}: no {k} row");
+            }
+            let s = d.texts.iter().position(|(t, _)| t.trim().to_lowercase() == crate::tr_lang(ru, "view_props.scale", &[]).to_lowercase());
+            let m = d.texts.iter().position(|(t, _)| t.trim().to_lowercase() == crate::tr_lang(ru, "props.model", &[]).to_lowercase());
+            assert!(s < m, "{lang:?} {w}: the view comes before the model totals");
+        }
+    }
+}
+
+/// A selection shows the element, not the view.
+#[test]
+fn a_selection_hides_the_view_properties() {
+    for pick in [Pick::Wall, Pick::Many] {
+        let d = draw_in(pick, Lang::En, DEF);
+        assert!(!has_text(&d, &crate::tr_lang(false, "view_props.template", &[])), "a selection shows no view rows");
+    }
+}
+
 /// One element or many: its own figures only, never the whole-model totals.
 #[test]
 fn a_selection_hides_the_model_totals() {

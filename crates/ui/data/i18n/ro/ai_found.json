@@ -42,5 +42,8 @@
   "one": "# element ascuns",
   "few": "# elemente ascunse",
   "other": "# de elemente ascunse"
- }
+ },
+ "ai.tool.set_view_props": "Modificarea proprietăților vederii",
+ "ai.tool.create_section": "Crearea unei secțiuni",
+ "ai.tool.set_3d_view": "Ajustarea vederii 3D"
 }

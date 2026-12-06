@@ -22,5 +22,7 @@
  "api.cmd.measure_save": "O'lchovni ko'rinishga saqlash",
  "api.cmd.edit_mass": "Massaga tarix qadamini qo'shish: cho'zish, qoralama, qobiq, yumaloqlash, faska, siljitish yoki bo'lish",
  "api.cmd.mass_to_family": "Massa xronologiyasidan komponentlar oilasini yaratish",
- "api.cmd.set_georef": "Georeferensni o‘rnatish: asosiy nuqta, burilish, masshtab, koordinatalar tizimi"
+ "api.cmd.set_georef": "Georeferensni o‘rnatish: asosiy nuqta, burilish, masshtab, koordinatalar tizimi",
+ "api.cmd.set_view_props": "Ko'rinish masshtabi, detal darajasi, diapazoni, uzoq qirqishi yoki shablonini o'zgartirish",
+ "api.cmd.create_section": "Chiziq bo'ylab kesim ko'rinishini yaratish"
 }

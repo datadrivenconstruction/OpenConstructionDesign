@@ -80,5 +80,6 @@
  "api.cmd.route_mep": "원본에서 대상까지 경로가 있는 네트워크 계획",
  "api.cmd.supply_fixtures": "모든 위생 기구에 급수와 배수 계획",
  "api.cmd.power_devices": "분전반에서 기기로 가는 회로 계획",
- "api.cmd.panel_schedule": "분전반의 회로"
+ "api.cmd.panel_schedule": "분전반의 회로",
+ "api.cmd.set_3d_view": "3D 뷰를 맞춤 확대하거나 단면 상자를 켜고 끄기"
 }

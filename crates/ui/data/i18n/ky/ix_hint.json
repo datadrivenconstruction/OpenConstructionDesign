@@ -56,5 +56,8 @@
  "ix.snap.param": "параметр",
  "ix.snap.free": "эркин",
  "ix.help.title": "Азыркы баскычтар: {tool}",
- "ix.now": "Азыр"
+ "ix.now": "Азыр",
+ "ix.hint.sec_start": "Кесим сызыгынын башы",
+ "ix.hint.sec_end": "Сызыктын аягы: кесимди кошот",
+ "ix.hint.sec_flip": "Көрүнүштүн капталын аударуу"
 }
