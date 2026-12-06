@@ -46,14 +46,20 @@ pub fn file_name(a: &EditorApp, ext: &str) -> String {
 /// Stages of an IFC save in the browser, one frame each.
 pub const SAVE_STAGES: &[&str] = &["save.stage.write", "save.stage.verify"];
 
-/// An IFC save in the browser: no threads, so it moves one stage per frame and the frame
-/// between them draws its card; Cancel takes effect between stages.
-pub struct WebSave {
+/// One stage of a browser save; it runs in a frame of its own.
+pub type Step = Box<dyn FnOnce(&mut EditorApp) -> Result<(), String>>;
+/// Gets the outcome once every stage ran or one failed; not called after a Cancel.
+pub type Done = Box<dyn FnOnce(&mut EditorApp, Result<(), String>)>;
+
+/// A save in the browser: no threads, so it moves one stage per frame and the frame between
+/// them draws its card; Cancel takes effect between stages.
+struct WebSave {
     name: String,
-    opts: ddc_io::ifc::IfcOptions,
+    stages: &'static [&'static str],
     /// The card was drawn once; the work starts on the next frame.
     shown: bool,
-    draft: Option<ddc_io::ifc::IfcDraft>,
+    steps: std::collections::VecDeque<Step>,
+    done: Option<Done>,
     watch: crate::jobs::Watch,
 }
 
@@ -61,22 +67,56 @@ thread_local! {
     static SAVE: std::cell::RefCell<Option<WebSave>> = const { std::cell::RefCell::new(None) };
 }
 
-/// The open model as IFC, downloaded; the card shows the stages, the outcome goes to the status line.
-pub fn ifc(a: &mut EditorApp, schema: ddc_io::ifc::IfcSchema) {
-    if SAVE.with(|s| s.borrow().is_some()) {
+/// Starts a staged browser save: `steps[i]` runs in its own frame under `stages[i]`.
+pub fn run_steps(a: &mut EditorApp, title: &'static str, stages: &'static [&'static str], name: String, steps: Vec<Step>, done: Done) {
+    if saving() {
         a.ed.status = Some(a.sh.cat.t("job.busy"));
         return;
     }
     let ctl = crate::jobs::Progress::new();
-    ctl.phase(SAVE_STAGES[0], 0.0, 0.6);
+    ctl.phase(stages[0], 0.0, 1.0 / stages.len() as f32);
     let w = WebSave {
-        name: file_name(a, "ifc"),
-        opts: crate::save::job::exchange(schema),
+        name,
+        stages,
         shown: false,
-        draft: None,
-        watch: crate::jobs::Watch::new("job.title.export", ctl),
+        steps: steps.into(),
+        done: Some(done),
+        watch: crate::jobs::Watch::new(title, ctl),
     };
     SAVE.with(|s| *s.borrow_mut() = Some(w));
+}
+
+/// The open model as IFC, downloaded; the card shows the stages, the outcome goes to the status line.
+pub fn ifc(a: &mut EditorApp, schema: ddc_io::ifc::IfcSchema) {
+    use std::{cell::RefCell, rc::Rc};
+    let name = file_name(a, "ifc");
+    let opts = Rc::new(crate::save::job::exchange(schema));
+    let draft = Rc::new(RefCell::new(None));
+    let (d1, d2, o1, o2, n2, n3) = (draft.clone(), draft, opts.clone(), opts, name.clone(), name.clone());
+    let steps: Vec<Step> = vec![
+        Box::new(move |a: &mut EditorApp| {
+            *d1.borrow_mut() = Some(ddc_io::ifc::export_ifc_draft(&a.ed.model, &o1)?);
+            Ok(())
+        }),
+        Box::new(move |_a: &mut EditorApp| {
+            let d = d2.borrow_mut().take().ok_or("no draft")?;
+            let (text, warnings) = ddc_io::ifc::finish_ifc_draft(d, &o2)?;
+            for x in &warnings {
+                eprintln!("IFC: {x}");
+            }
+            download(&n2, text.as_bytes())
+        }),
+    ];
+    let done: Done = Box::new(move |a: &mut EditorApp, done: Result<(), String>| {
+        if done.is_ok() {
+            crate::help::tutorial::note_wrote(crate::help::tutorial::Wrote::Ifc);
+        }
+        a.ed.status = Some(match done {
+            Ok(()) => a.sh.cat.tf("data_export.web.saved", &[("file", &n3)]),
+            Err(e) => a.sh.cat.tf("mx.failed", &[("fmt", "IFC"), ("error", &e)]),
+        });
+    });
+    run_steps(a, "job.title.export", SAVE_STAGES, name, steps, done);
 }
 
 /// Per frame: one stage of a running browser save at most.
@@ -93,39 +133,25 @@ pub fn pump(a: &mut EditorApp) {
         SAVE.with(|s| *s.borrow_mut() = Some(w));
         return;
     }
-    let done = match w.draft.take() {
-        None => match ddc_io::ifc::export_ifc_draft(&a.ed.model, &w.opts) {
-            Ok(d) => {
-                w.draft = Some(d);
-                w.watch.ctl.phase(SAVE_STAGES[1], 0.6, 1.0);
-                SAVE.with(|s| *s.borrow_mut() = Some(w));
-                return;
-            }
-            Err(e) => Err(e),
-        },
-        Some(d) => ddc_io::ifc::finish_ifc_draft(d, &w.opts).and_then(|(text, warnings)| {
-            for x in &warnings {
-                eprintln!("IFC: {x}");
-            }
-            download(&w.name, text.as_bytes())
-        }),
+    let Some(step) = w.steps.pop_front() else {
+        return;
     };
-    if done.is_ok() {
-        crate::help::tutorial::note_wrote(crate::help::tutorial::Wrote::Ifc);
+    let r = step(a);
+    if r.is_ok() && !w.steps.is_empty() {
+        let n = w.stages.len() as f32;
+        let k = (w.stages.len() - w.steps.len()).min(w.stages.len() - 1);
+        w.watch.ctl.phase(w.stages[k], k as f32 / n, (k + 1) as f32 / n);
+        SAVE.with(|s| *s.borrow_mut() = Some(w));
+        return;
     }
-    a.ed.status = Some(match done {
-        Ok(()) => a.sh.cat.tf("data_export.web.saved", &[("file", &w.name)]),
-        Err(e) => a.sh.cat.tf("mx.failed", &[("fmt", "IFC"), ("error", &e)]),
-    });
+    if let Some(done) = w.done.take() {
+        done(a, r);
+    }
 }
 
 /// The running browser save for the status bar and the task card.
 pub fn save_view(_a: &EditorApp) -> Option<crate::jobs::JobView> {
-    SAVE.with(|s| {
-        s.borrow().as_ref().map(|w| {
-w.watch.view(SAVE_STAGES, Some(w.name.clone()))
-        })
-    })
+    SAVE.with(|s| s.borrow().as_ref().map(|w| w.watch.view(w.stages, Some(w.name.clone()))))
 }
 
 /// Cancel on the card: the save stops before its next stage and nothing is downloaded.
@@ -267,51 +293,58 @@ mod tests {
 
     /// A browser save never holds a frame for the whole export: the command only starts it, the
     /// next frame draws its card, then one stage per frame, each well under half a second; a
-    /// Cancel between stages downloads nothing.
+    /// Cancel between stages downloads nothing. IFC, glTF and the mesh formats alike.
     #[test]
     fn a_browser_save_moves_one_stage_per_frame_and_cancels_between() {
         use std::time::{Duration, Instant};
-        for cancel in [false, true] {
-            PLAY.with(|p| p.set(true));
-            GOT.with(|g| g.borrow_mut().clear());
-            let mut ed = crate::editor::Editor::start_project().unwrap();
-            let walls: Vec<_> = (0..40).map(|i| (v2(0.0, i as f64), v2(6.0, i as f64))).collect();
-            ed.commit_walls(walls);
-            let mut a = EditorApp::new(ed, None, "test".into());
-            let before = a.ed.model.content_hash().unwrap();
-            let mut longest = Duration::ZERO;
-            let t = Instant::now();
-            assert!(a.run("file.save_ifc"));
-            longest = longest.max(t.elapsed());
-            let v = crate::shell::tasks_ui::current(&a).expect("the card shows the save");
-            assert_eq!((v.stage, v.cancellable), (SAVE_STAGES[0], true));
-            let mut stages = vec![v.stage];
-            let mut frames = 0;
-            while saving() {
-                assert!(GOT.with(|g| g.borrow().is_empty()), "downloaded before its last stage");
-                if cancel && frames == 2 {
-                    crate::shell::tasks_ui::cancel(&mut a);
-                }
+        for id in ["file.save_ifc", "data.export_gltf", "data.export_3mf", "data.export_stl", "data.export_obj"] {
+            for cancel in [false, true] {
+                PLAY.with(|p| p.set(true));
+                GOT.with(|g| g.borrow_mut().clear());
+                let mut ed = crate::editor::Editor::start_project().unwrap();
+                let walls: Vec<_> = (0..40).map(|i| (v2(0.0, i as f64), v2(6.0, i as f64))).collect();
+                ed.commit_walls(walls);
+                let mut a = EditorApp::new(ed, None, "test".into());
+                let before = a.ed.model.content_hash().unwrap();
+                let mut longest = Duration::ZERO;
                 let t = Instant::now();
-                pump(&mut a);
-                longest = longest.max(t.elapsed());
-                frames += 1;
-                if let Some(v) = crate::shell::tasks_ui::current(&a) {
-                    stages.push(v.stage);
+                assert!(a.run(id), "{id}");
+                if let Some(d) = a.data.mesh.take() {
+                    crate::mesh_io::save_dialog(&mut a, &d);
                 }
-                assert!(frames < 10, "the save never ended");
-            }
-            PLAY.with(|p| p.set(false));
-            let got = GOT.with(|g| std::mem::take(&mut *g.borrow_mut()));
-            assert!(longest < Duration::from_millis(500), "a frame froze for {longest:?}");
-            assert!(frames >= 3, "the card frame, then a frame per stage: {frames}");
-            assert_eq!(a.ed.model.content_hash().unwrap(), before, "a save reads the model only");
-            if cancel {
-                assert!(got.is_empty(), "a cancel downloads nothing");
-                assert_eq!(a.ed.status.as_deref(), Some(a.sh.cat.t("job.cancelled").as_str()));
-            } else {
-                assert_eq!(got.len(), 1);
-                assert!(stages.contains(&SAVE_STAGES[1]), "{stages:?}");
+                longest = longest.max(t.elapsed());
+                let v = crate::shell::tasks_ui::current(&a).unwrap_or_else(|| panic!("{id}: no card"));
+                assert!(v.cancellable, "{id}");
+                let mut stages = vec![v.stage];
+                let mut frames = 0;
+                while saving() {
+                    assert!(GOT.with(|g| g.borrow().is_empty()), "{id}: downloaded before its last stage");
+                    if cancel && frames == 2 {
+                        crate::shell::tasks_ui::cancel(&mut a);
+                    }
+                    let t = Instant::now();
+                    pump(&mut a);
+                    longest = longest.max(t.elapsed());
+                    frames += 1;
+                    if let Some(v) = crate::shell::tasks_ui::current(&a) {
+                        if stages.last() != Some(&v.stage) {
+                            stages.push(v.stage);
+                        }
+                    }
+                    assert!(frames < 10, "{id}: the save never ended");
+                }
+                PLAY.with(|p| p.set(false));
+                let got = GOT.with(|g| std::mem::take(&mut *g.borrow_mut()));
+                assert!(longest < Duration::from_millis(500), "{id}: a frame froze for {longest:?}");
+                assert!(frames >= 3, "{id}: the card frame, then a frame per stage: {frames}");
+                assert_eq!(a.ed.model.content_hash().unwrap(), before, "{id}: a save reads the model only");
+                if cancel {
+                    assert!(got.is_empty(), "{id}: a cancel downloads nothing");
+                    assert_eq!(a.ed.status.as_deref(), Some(a.sh.cat.t("job.cancelled").as_str()), "{id}");
+                } else {
+                    assert_eq!(got.len(), 1, "{id}: {:?}", a.ed.status);
+                    assert!(stages.len() >= 2, "{id}: {stages:?}");
+                }
             }
         }
     }
