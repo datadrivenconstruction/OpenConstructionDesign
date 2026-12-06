@@ -15,8 +15,8 @@ for lang in ("en", "de", "ar"):
     btn = tr["sheets.print.dwg"].rstrip("…").strip()
     for theme in ("light", "dark"):
         body = {
-            "card": f"ai-demo dwg\nshot card_{lang}_{theme}_1.png\ntap-text {card}\nshot card_{lang}_{theme}_2.png\n",
-            "sheets": f"sheet-demo print\nshot sheets_{lang}_{theme}_1.png\ntap-text {btn}\nshot sheets_{lang}_{theme}_2.png\n",
+            "card": f"sheet-demo canvas\ndwg-export many\nsave shots/p_{lang}_{theme}.ddc\nai-demo pinned:dwg\nshot card_{lang}_{theme}_1.png\ntap-text {card}\nshot card_{lang}_{theme}_2.png\n",
+            "sheets": f"sheet-demo print\ndwg-export many\ntap-text {allsh}\nshot sheets_{lang}_{theme}_1.png\ntap-text {btn}\nshot sheets_{lang}_{theme}_2.png\n",
         }
         for kind, text in body.items():
             name = f"{kind}_{lang}_{theme}"
