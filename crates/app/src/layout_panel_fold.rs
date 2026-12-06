@@ -127,6 +127,7 @@ fn drawn_panels_show_their_chevron_and_leave_a_strip() {
     for lang in LANGS {
         for id in ["ribbon", "options", "status", "browser", "props", "table", "help"] {
             let d = panel_fold::def(id).unwrap();
+            crate::set_ui_lang(lang);
             let mut a = app_in(lang);
             a.prefs.browser_open = true;
             a.prefs.props_open = true;
@@ -177,7 +178,7 @@ fn a_tool_window_folds_to_its_header() {
     let mut open = true;
     let mut frame = |events: Vec<egui::Event>, th: &mut ddc_ui::Theme| {
         pass_on(&ctx, th, id, (1280.0, 800.0), events, &mut |c| {
-            Dialog::new("panel_fold.test_window", SAMPLE, DialogSize::Tool).open(&mut open).show(c, |ui| {
+            Dialog::new("t.panel_fold", SAMPLE, DialogSize::Tool).open(&mut open).show(c, |ui| {
                 ui.label("body text of the window");
             });
         })

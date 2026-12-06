@@ -2,7 +2,7 @@
  "panel_fold.collapse": "{name} жию",
  "panel_fold.expand": "{name} жаю",
  "panel_fold.name.table": "Деректер кестесі",
- "cmd.ui.panel.fold.ai_chat": "Панель: AI көмекшісі жию/жаю",
- "cmd.ui.panel.fold.table": "Панель: Деректер кестесі жию/жаю",
- "cmd.ui.panel.fold.help": "Панель: Командалар мен пернелер жию/жаю"
+ "cmd.ui.panel.fold.ai_chat": "AI көмекшісі жию/жаю",
+ "cmd.ui.panel.fold.table": "Деректер кестесі жию/жаю",
+ "cmd.ui.panel.fold.help": "Командалар мен пернелер жию/жаю"
 }

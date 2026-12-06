@@ -2,7 +2,7 @@
  "panel_fold.collapse": "{name} összecsukása",
  "panel_fold.expand": "{name} kibontása",
  "panel_fold.name.table": "Adattábla",
- "cmd.ui.panel.fold.ai_chat": "Panel: MI-asszisztens összecsukása/kibontása",
- "cmd.ui.panel.fold.table": "Panel: Adattábla összecsukása/kibontása",
- "cmd.ui.panel.fold.help": "Panel: Parancsok és billentyűk összecsukása/kibontása"
+ "cmd.ui.panel.fold.ai_chat": "MI-asszisztens összecsukása/kibontása",
+ "cmd.ui.panel.fold.table": "Adattábla összecsukása/kibontása",
+ "cmd.ui.panel.fold.help": "Parancsok és billentyűk összecsukása/kibontása"
 }

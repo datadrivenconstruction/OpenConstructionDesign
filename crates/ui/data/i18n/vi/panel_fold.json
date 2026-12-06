@@ -2,7 +2,7 @@
  "panel_fold.collapse": "Thu gọn {name}",
  "panel_fold.expand": "Mở rộng {name}",
  "panel_fold.name.table": "Bảng dữ liệu",
- "cmd.ui.panel.fold.ai_chat": "Khung: thu gọn/mở rộng Trợ lý AI",
- "cmd.ui.panel.fold.table": "Khung: thu gọn/mở rộng Bảng dữ liệu",
- "cmd.ui.panel.fold.help": "Khung: thu gọn/mở rộng Lệnh và phím tắt"
+ "cmd.ui.panel.fold.ai_chat": "Thu gọn/mở rộng Trợ lý AI",
+ "cmd.ui.panel.fold.table": "Thu gọn/mở rộng Bảng dữ liệu",
+ "cmd.ui.panel.fold.help": "Thu gọn/mở rộng Lệnh và phím tắt"
 }

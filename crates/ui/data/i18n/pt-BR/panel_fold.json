@@ -2,7 +2,7 @@
  "panel_fold.collapse": "Recolher {name}",
  "panel_fold.expand": "Expandir {name}",
  "panel_fold.name.table": "Tabela de dados",
- "cmd.ui.panel.fold.ai_chat": "Painel: recolher/expandir Assistente de IA",
- "cmd.ui.panel.fold.table": "Painel: recolher/expandir Tabela de dados",
- "cmd.ui.panel.fold.help": "Painel: recolher/expandir Comandos e teclas"
+ "cmd.ui.panel.fold.ai_chat": "Recolher/expandir Assistente de IA",
+ "cmd.ui.panel.fold.table": "Recolher/expandir Tabela de dados",
+ "cmd.ui.panel.fold.help": "Recolher/expandir Comandos e teclas"
 }

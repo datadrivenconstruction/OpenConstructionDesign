@@ -2,7 +2,7 @@
  "panel_fold.collapse": "Fäll ihop {name}",
  "panel_fold.expand": "Fäll ut {name}",
  "panel_fold.name.table": "Datatabell",
- "cmd.ui.panel.fold.ai_chat": "Panel: fäll ihop/ut AI-assistent",
- "cmd.ui.panel.fold.table": "Panel: fäll ihop/ut Datatabell",
- "cmd.ui.panel.fold.help": "Panel: fäll ihop/ut Kommandon och tangenter"
+ "cmd.ui.panel.fold.ai_chat": "Fäll ihop/ut AI-assistent",
+ "cmd.ui.panel.fold.table": "Fäll ihop/ut Datatabell",
+ "cmd.ui.panel.fold.help": "Fäll ihop/ut Kommandon och tangenter"
 }
