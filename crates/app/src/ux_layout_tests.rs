@@ -209,8 +209,10 @@ fn mode_layout_reset_brings_back_the_whole_default_layout() {
     a.prefs.ribbon_small = true;
     a.prefs.table_height = 340.0;
     frames(&mut a, &ctx, SIZES[0], 2);
+    assert!(crate::ai::ui::panel_open(), "the assistant is on screen before the reset");
     assert!(a.run("ui.layout.mode.reset"));
     frames(&mut a, &ctx, SIZES[0], 2);
+    assert!(!crate::ai::ui::panel_open(), "the assistant on screen goes with the reset");
     assert!(!a.table_shown(), "the table goes with the reset");
     assert_eq!(a.layout, crate::prefs::Prefs::default().layout);
     assert_eq!(Layout::capture(&a.prefs), Layout::default(), "panels, ribbon, bars and assistant");

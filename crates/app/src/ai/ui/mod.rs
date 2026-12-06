@@ -484,6 +484,8 @@ const MAX_AUTO_CONTINUES: u32 = ddc_ai::limits::AUTO_CONTINUES.u32v();
 #[derive(Default)]
 pub struct PanelUi {
     init: bool,
+    /// The open preference last seen: a layout switch or reset that rewrites it moves the panel.
+    seen_open: bool,
     /// The floating card: place, mode and what it draws this frame.
     pub card: card::CardUi,
     /// Point-and-ask mode: a pick in a view fills its context, the next question carries it.
@@ -719,6 +721,7 @@ impl PanelUi {
             .unwrap_or(0);
         self.quick_profile = app.prefs.ai_quick_profile.clone();
         self.open = app.prefs.ai_panel_open;
+        self.seen_open = self.open;
         self.card.init(app.prefs.path.as_deref());
         self.propose = true;
         self.preview_on = true;
@@ -2253,6 +2256,10 @@ pub fn panel_shown() -> bool {
 pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
     let mut st = PANEL.with(|p| std::mem::take(&mut *p.borrow_mut()));
     st.init(app);
+    if app.prefs.ai_panel_open != st.seen_open {
+        st.seen_open = app.prefs.ai_panel_open;
+        st.open = st.seen_open;
+    }
     let side = st.side_docked();
     dock_fold::sync(&mut st.fold, &mut app.prefs, ctx.screen_rect().width(), side);
     st.watch_project(app);
