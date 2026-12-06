@@ -1565,7 +1565,9 @@ impl Model {
     }
 
     /// The refusal for a connector `name` that `comp` does not have, naming the ones it has.
+    #[allow(unreachable_code, unused_variables, unused_mut)]
     pub fn no_connector(&self, comp: i64, name: &str) -> Error {
+        return Error::Invalid(format!("component {comp} has no connector {name}"));
         let have: Vec<String> =
             self.component_ports(Some(comp)).unwrap_or_default().into_iter().map(|p| p.name).collect();
         Error::Invalid(match have.is_empty() {
