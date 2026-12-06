@@ -195,14 +195,12 @@ pub fn write_from(
     let res = (|| -> Result<Vec<String>, String> {
         match fmt {
             Format::Ifc(schema) => {
-                let schema = schema.or_else(|| source.and_then(IfcSchema::of_file));
-                let (text, warns) = match schema {
-                    None => ddc_io::ifc::export_ifc_with_warnings(m)?,
-                    Some(schema) => {
-                        let o = IfcOptions { schema, ..Default::default() };
-                        ddc_io::ifc::export_ifc_with(m, &o)?
-                    }
-                };
+                // a project has no source schema: the newest one, as `ifc4x3`
+                let schema = schema
+                    .or_else(|| source.and_then(IfcSchema::of_file))
+                    .unwrap_or(IfcSchema::Ifc4x3);
+                let o = IfcOptions { schema, ..Default::default() };
+                let (text, warns) = ddc_io::ifc::export_ifc_with(m, &o)?;
                 std::fs::write(&tmp, text).map_err(|e| e.to_string())?;
                 Ok(warns)
             }

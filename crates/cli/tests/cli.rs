@@ -421,6 +421,25 @@ fn ifc_export_keeps_input_schema_or_the_chosen_one() {
 }
 
 #[test]
+fn ifc_and_ifc4x3_of_a_project_are_the_same_file_with_a_real_date_and_the_writer() {
+    let d = tmp("ifc_one_writer");
+    let (_, _) = fixture(&d);
+    let fx = d.join("fixture.ddc");
+    for n in ["a", "b"] {
+        let fmt = if n == "a" { "ifc" } else { "ifc4x3" };
+        let o = ddc(&["open", s(&fx), "--export", fmt, s(&d.join(format!("{n}.ifc")))]);
+        assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stdout));
+    }
+    let read = |n: &str| std::fs::read_to_string(d.join(n)).unwrap();
+    let (a, b) = (read("a.ifc"), read("b.ifc"));
+    let body = |t: &str| t.split_once("DATA;").unwrap().1.to_string();
+    assert_eq!(body(&a), body(&b), "`ifc` and `ifc4x3` write different data");
+    let line = a.lines().find(|l| l.starts_with("FILE_NAME")).unwrap();
+    assert!(!line.contains("1970-01-01"), "{line}");
+    assert!(line.contains(&format!("DDC OpenConstructionDesign {}", env!("CARGO_PKG_VERSION"))), "{line}");
+}
+
+#[test]
 fn refuses_to_overwrite_input() {
     let d = tmp("refuse");
     let (ddc_file, ifc) = fixture(&d);
