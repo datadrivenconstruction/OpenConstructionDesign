@@ -246,5 +246,6 @@
  "cmd.ann.number.desc": "Numera os elementos em ordem. Clique nos elementos na sequência desejada.",
  "cmd.data.clash_report.desc": "Gera um relatório das interferências encontradas. Execute antes a busca de interferências.",
  "cmd.mod.demolish.desc": "Marca os elementos selecionados como demolidos na fase atual. Selecione os elementos primeiro.",
- "cmd.mgr.project_params.desc": "Abre os parâmetros do projeto: adicionar e editar parâmetros para categorias."
+ "cmd.mgr.project_params.desc": "Abre os parâmetros do projeto: adicionar e editar parâmetros para categorias.",
+ "cmd.view.plan_sheets.desc": "Uma prancha de planta para cada pavimento com elementos, em um passo: o conjunto de desenhos só com plantas"
 }

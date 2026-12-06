@@ -111,5 +111,9 @@
  "shv.fld.iso.document_type": "নথির ধরন",
  "shv.fld.iso.status": "নথির অবস্থা",
  "shv.fld.iso.revision": "রিভিশন",
- "shv.fld.iso.issue_date": "ইস্যুর তারিখ"
+ "shv.fld.iso.issue_date": "ইস্যুর তারিখ",
+ "shv.no_sheets.make_plans": "প্ল্যান শিট তৈরি করুন",
+ "shv.no_sheets.new_sheet": "নতুন শিট…",
+ "shv.no_sheets.why": "প্রিন্ট ও সংশোধনের জন্য একটি শিট দরকার। একবারে প্রতিটি লেভেলের প্ল্যান শিট তৈরি করুন, অথবা নিজে একটি শিট সাজান।",
+ "shv.no_sheets.nothing": "এখনো কোনো লেভেলে আঁকার মতো উপাদান নেই"
 }

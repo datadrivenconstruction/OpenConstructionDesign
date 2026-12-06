@@ -523,6 +523,7 @@ mod.scale | P R M C | * | ? | ? | todo |
 view.sheet_duplicate | P R D | - | ? | ? | todo |
 view.sheet_duplicate_title | P R D | - | ? | ? | todo |
 view.drawing_set | P R D | - | ? | ? | todo |
+view.plan_sheets | P D | - | ? | ? | todo |
 ctx.floor.clean_outline | P R | floor | ? | ? | todo |
 ctx.ceiling.clean_outline | P R | ceiling | ? | ? | todo |
 ctx.shaft.clean_outline | P R | shaft | ? | ? | todo |

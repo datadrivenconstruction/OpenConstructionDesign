@@ -28,5 +28,6 @@
  "sheets.err.cut": "La hauteur de coupe doit être un nombre fini",
  "sheets.err.position": "La position sur la feuille doit être un nombre fini",
  "sheets.err.crop": "Le recadrage doit être une zone non vide",
- "sheets.err.single_view": "La fenêtre doit afficher exactement une vue"
+ "sheets.err.single_view": "La fenêtre doit afficher exactement une vue",
+ "cmd.view.plan_sheets": "Feuilles de plan de tous les niveaux"
 }

@@ -111,5 +111,9 @@
  "shv.fld.iso.document_type": "Tipo di documento",
  "shv.fld.iso.status": "Stato del documento",
  "shv.fld.iso.revision": "Revisione",
- "shv.fld.iso.issue_date": "Data di emissione"
+ "shv.fld.iso.issue_date": "Data di emissione",
+ "shv.no_sheets.make_plans": "Crea tavole di pianta",
+ "shv.no_sheets.new_sheet": "Nuova tavola…",
+ "shv.no_sheets.why": "La stampa e le revisioni richiedono una tavola. Crea subito una tavola di pianta per livello, oppure prepara tu una tavola.",
+ "shv.no_sheets.nothing": "Nessun livello ha ancora elementi da disegnare"
 }

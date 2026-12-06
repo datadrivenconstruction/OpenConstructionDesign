@@ -28,5 +28,6 @@
  "sheets.err.cut": "Snithøjden skal være et endeligt tal",
  "sheets.err.position": "Positionen på arket skal være et endeligt tal",
  "sheets.err.crop": "Beskæringen skal være en ikke-tom boks",
- "sheets.err.single_view": "Visningsområdet skal vise præcis én visning"
+ "sheets.err.single_view": "Visningsområdet skal vise præcis én visning",
+ "cmd.view.plan_sheets": "Planark for alle etager"
 }

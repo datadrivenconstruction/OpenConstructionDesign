@@ -111,5 +111,9 @@
  "shv.fld.iso.document_type": "Type de document",
  "shv.fld.iso.status": "Statut du document",
  "shv.fld.iso.revision": "Révision",
- "shv.fld.iso.issue_date": "Date d'émission"
+ "shv.fld.iso.issue_date": "Date d'émission",
+ "shv.no_sheets.make_plans": "Créer les feuilles de plan",
+ "shv.no_sheets.new_sheet": "Nouvelle feuille…",
+ "shv.no_sheets.why": "L'impression et les révisions ont besoin d'une feuille. Créez d'un coup une feuille de plan par niveau, ou préparez une feuille vous-même.",
+ "shv.no_sheets.nothing": "Aucun niveau n'a encore d'éléments à dessiner"
 }

@@ -246,5 +246,6 @@
  "cmd.ann.number.desc": "Numérote les éléments dans l'ordre. Cliquez sur les éléments dans la séquence souhaitée.",
  "cmd.data.clash_report.desc": "Établit un rapport des conflits détectés. Lancez d'abord la recherche de conflits.",
  "cmd.mod.demolish.desc": "Marque les éléments sélectionnés comme démolis dans la phase courante. Sélectionnez d’abord des éléments.",
- "cmd.mgr.project_params.desc": "Ouvre les paramètres de projet : ajout et modification des paramètres par catégorie."
+ "cmd.mgr.project_params.desc": "Ouvre les paramètres de projet : ajout et modification des paramètres par catégorie.",
+ "cmd.view.plan_sheets.desc": "Une feuille de plan pour chaque niveau comportant des éléments, en une étape : le jeu de plans avec les seuls plans"
 }

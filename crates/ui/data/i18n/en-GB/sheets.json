@@ -28,5 +28,6 @@
  "sheets.err.cut": "Cut height must be a finite number",
  "sheets.err.position": "Position on the sheet must be a finite number",
  "sheets.err.crop": "Crop must be a non-empty box",
- "sheets.err.single_view": "The viewport must show exactly one view"
+ "sheets.err.single_view": "The viewport must show exactly one view",
+ "cmd.view.plan_sheets": "Plan sheets for all levels"
 }

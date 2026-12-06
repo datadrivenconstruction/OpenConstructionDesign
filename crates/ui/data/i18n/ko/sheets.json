@@ -28,5 +28,6 @@
  "sheets.err.cut": "절단 높이는 유한한 숫자여야 합니다",
  "sheets.err.position": "시트 위의 위치는 유한한 숫자여야 합니다",
  "sheets.err.crop": "자르기 영역은 비어 있지 않은 상자여야 합니다",
- "sheets.err.single_view": "뷰포트는 정확히 하나의 뷰를 표시해야 합니다"
+ "sheets.err.single_view": "뷰포트는 정확히 하나의 뷰를 표시해야 합니다",
+ "cmd.view.plan_sheets": "모든 레벨의 평면도 시트"
 }

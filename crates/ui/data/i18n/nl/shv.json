@@ -111,5 +111,9 @@
  "shv.fld.iso.document_type": "Documenttype",
  "shv.fld.iso.status": "Documentstatus",
  "shv.fld.iso.revision": "Revisie",
- "shv.fld.iso.issue_date": "Datum van uitgave"
+ "shv.fld.iso.issue_date": "Datum van uitgave",
+ "shv.no_sheets.make_plans": "Plattegrondbladen maken",
+ "shv.no_sheets.new_sheet": "Nieuw blad…",
+ "shv.no_sheets.why": "Afdrukken en revisies hebben een blad nodig. Maak meteen een plattegrondblad per bouwlaag, of richt zelf een blad in.",
+ "shv.no_sheets.nothing": "Nog geen bouwlaag heeft elementen om te tekenen"
 }

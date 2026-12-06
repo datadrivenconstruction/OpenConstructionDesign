@@ -111,5 +111,9 @@
  "shv.fld.iso.document_type": "Rodzaj dokumentu",
  "shv.fld.iso.status": "Status dokumentu",
  "shv.fld.iso.revision": "Rewizja",
- "shv.fld.iso.issue_date": "Data wydania"
+ "shv.fld.iso.issue_date": "Data wydania",
+ "shv.no_sheets.make_plans": "Utwórz arkusze rzutów",
+ "shv.no_sheets.new_sheet": "Nowy arkusz…",
+ "shv.no_sheets.why": "Drukowanie i rewizje wymagają arkusza. Utwórz od razu arkusz rzutu dla każdej kondygnacji albo przygotuj arkusz samodzielnie.",
+ "shv.no_sheets.nothing": "Żadna kondygnacja nie ma jeszcze elementów do narysowania"
 }

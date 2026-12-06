@@ -28,5 +28,6 @@
  "sheets.err.cut": "A altura de corte deve ser um número finito",
  "sheets.err.position": "A posição na folha deve ser um número finito",
  "sheets.err.crop": "O recorte deve ser uma caixa não vazia",
- "sheets.err.single_view": "A janela deve mostrar exatamente uma vista"
+ "sheets.err.single_view": "A janela deve mostrar exatamente uma vista",
+ "cmd.view.plan_sheets": "Folhas de planta de todos os pisos"
 }

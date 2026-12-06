@@ -246,5 +246,6 @@
  "cmd.ann.number.desc": "Numera los elementos en orden. Haga clic en los elementos en la secuencia deseada.",
  "cmd.data.clash_report.desc": "Genera un informe de las interferencias encontradas. Ejecute antes la búsqueda de interferencias.",
  "cmd.mod.demolish.desc": "Marca los elementos seleccionados como demolidos en la fase actual. Seleccione primero elementos.",
- "cmd.mgr.project_params.desc": "Abre los parámetros del proyecto: añadir y editar parámetros para categorías."
+ "cmd.mgr.project_params.desc": "Abre los parámetros del proyecto: añadir y editar parámetros para categorías.",
+ "cmd.view.plan_sheets.desc": "Una hoja de planta para cada nivel con elementos, en un paso: el juego de planos solo con plantas"
 }

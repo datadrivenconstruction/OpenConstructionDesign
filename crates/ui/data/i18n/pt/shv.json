@@ -111,5 +111,9 @@
  "shv.fld.iso.document_type": "Document type",
  "shv.fld.iso.status": "Document status",
  "shv.fld.iso.revision": "Revision",
- "shv.fld.iso.issue_date": "Date of issue"
+ "shv.fld.iso.issue_date": "Date of issue",
+ "shv.no_sheets.make_plans": "Criar folhas de planta",
+ "shv.no_sheets.new_sheet": "Nova folha…",
+ "shv.no_sheets.why": "A impressão e as revisões precisam de uma folha. Crie já uma folha de planta por piso ou prepare uma folha você mesmo.",
+ "shv.no_sheets.nothing": "Nenhum piso tem ainda elementos para desenhar"
 }

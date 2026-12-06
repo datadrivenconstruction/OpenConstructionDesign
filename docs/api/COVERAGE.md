@@ -3,11 +3,11 @@
 Generated from `crates/ai/data/ui_coverage.tsv` by `crates/ai/tests/ui_coverage.rs`;
 edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 
-584 commands: 135 with an API tool, 320 UI-only, 129 model edits without an API form yet.
+585 commands: 136 with an API tool, 320 UI-only, 129 model edits without an API form yet.
 
 | Kind | Meaning | Commands |
 |---|---|---|
-| api | an API tool does the same | 135 |
+| api | an API tool does the same | 136 |
 | view | UI-only: changes the view or the display, not the model | 109 |
 | nav | UI-only: moves around the project: views, levels, tabs | 36 |
 | dialog | UI-only: opens a window; its edits are their own commands | 84 |
@@ -561,6 +561,7 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `view.place_sheet_list` | gap | `m.add_viewport` | place sheet list on sheet |
 | `view.plan` | nav |  | switch to plan |
 | `view.plan_here` | nav |  | switch to plan |
+| `view.plan_sheets` | api | `create_drawing_set` | plan sheets for all levels; the drawing set with plans only |
 | `view.print_sheets` | dialog |  | opens print window |
 | `view.projection` | view |  | ortho/perspective camera |
 | `view.range` | dialog |  | opens view range window |

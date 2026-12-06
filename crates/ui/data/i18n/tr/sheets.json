@@ -28,5 +28,6 @@
  "sheets.err.cut": "Kesit yüksekliği sonlu bir sayı olmalı",
  "sheets.err.position": "Sayfadaki konum sonlu bir sayı olmalı",
  "sheets.err.crop": "Kırpma boş olmayan bir kutu olmalı",
- "sheets.err.single_view": "Görünüm alanı tam olarak bir görünüm göstermeli"
+ "sheets.err.single_view": "Görünüm alanı tam olarak bir görünüm göstermeli",
+ "cmd.view.plan_sheets": "Tüm katların plan paftaları"
 }

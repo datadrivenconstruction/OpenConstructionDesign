@@ -246,5 +246,6 @@
  "cmd.ann.number.desc": "Öğeleri sırayla numaralandırır. İstediğiniz sırayla öğelere tıklayın.",
  "cmd.data.clash_report.desc": "Bulunan çakışmaların raporunu oluşturur. Önce çakışma aramasını çalıştırın.",
  "cmd.mod.demolish.desc": "Seçili öğeleri geçerli fazda yıkılmış olarak işaretler. Önce öğeleri seçin.",
- "cmd.mgr.project_params.desc": "Proje parametrelerini açar: kategoriler için parametre ekleme ve düzenleme."
+ "cmd.mgr.project_params.desc": "Proje parametrelerini açar: kategoriler için parametre ekleme ve düzenleme.",
+ "cmd.view.plan_sheets.desc": "Elemanı olan her kat için bir plan paftası, tek adımda: yalnızca planlardan oluşan çizim seti"
 }
