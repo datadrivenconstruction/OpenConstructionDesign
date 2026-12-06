@@ -223,9 +223,9 @@ fn lex(s: &str) -> Result<Vec<Tok>, QErr> {
     Ok(out)
 }
 
-const AND: [&str; 4] = ["\u{438}", "and", "&", "&&"];
-const OR: [&str; 4] = ["\u{438}\u{43b}\u{438}", "or", "|", "||"];
-const NOT: [&str; 3] = ["\u{43d}\u{435}", "not", "!"];
+const AND: [&str; 6] = ["\u{438}", "and", "&", "&&", "und", "et"];
+const OR: [&str; 6] = ["\u{438}\u{43b}\u{438}", "or", "|", "||", "oder", "ou"];
+const NOT: [&str; 4] = ["\u{43d}\u{435}", "not", "!", "nicht"];
 
 fn is_kw(w: &str) -> bool {
     let l = lower(w);
@@ -266,8 +266,32 @@ pub fn cat_word(w: &str) -> Option<&'static str> {
         }
         "\u{442}\u{435}\u{43b}\u{43e}" | "\u{442}\u{435}\u{43b}\u{430}" | "\u{442}\u{435}\u{43b}" | "solid" | "solids" | "body" | "bodies" => "solid",
         "\u{43c}\u{430}\u{441}\u{441}\u{430}" | "\u{43c}\u{430}\u{441}\u{441}\u{44b}" | "mass" | "masses" => "mass",
-        _ => return None,
+        other => return intl_cat(other),
     })
+}
+
+/// Category words of the other interface languages (singular and plural, umlauts also spelled out).
+fn intl_cat(l: &str) -> Option<&'static str> {
+    const WORDS: [(&str, &[&str]); 17] = [
+        ("wall", &["wand", "w\u{e4}nde", "waende", "mur", "murs", "pared", "paredes", "muro", "muri", "parede", "\u{62c}\u{62f}\u{627}\u{631}", "\u{62c}\u{62f}\u{631}\u{627}\u{646}", "\u{627}\u{644}\u{62c}\u{62f}\u{631}\u{627}\u{646}"]),
+        ("door", &["t\u{fc}r", "t\u{fc}ren", "tuer", "tueren", "porte", "portes", "puerta", "puertas", "porta", "portas", "\u{628}\u{627}\u{628}", "\u{623}\u{628}\u{648}\u{627}\u{628}", "\u{627}\u{644}\u{623}\u{628}\u{648}\u{627}\u{628}"]),
+        ("window", &["fenster", "fen\u{ea}tre", "fen\u{ea}tres", "fenetre", "fenetres", "ventana", "ventanas", "finestra", "finestre", "janela", "janelas", "\u{646}\u{627}\u{641}\u{630}\u{629}", "\u{646}\u{648}\u{627}\u{641}\u{630}", "\u{627}\u{644}\u{646}\u{648}\u{627}\u{641}\u{630}"]),
+        ("opening", &["\u{f6}ffnung", "\u{f6}ffnungen", "oeffnung", "oeffnungen", "ouverture", "ouvertures", "abertura", "aberturas", "hueco", "huecos", "apertura", "aperture"]),
+        ("curtain", &["vorhangfassade", "vorhangfassaden", "fassade", "fassaden", "fa\u{e7}ade", "mur-rideau", "muro-cortina"]),
+        ("floor", &["decke", "decken", "geschossdecke", "geschossdecken", "bodenplatte", "bodenplatten", "boden", "dalle", "dalles", "plancher", "planchers", "losa", "losas", "solaio", "solai", "laje", "lajes"]),
+        ("room", &["raum", "r\u{e4}ume", "raeume", "zimmer", "pi\u{e8}ce", "pi\u{e8}ces", "piece", "pieces", "habitaci\u{f3}n", "habitaciones", "stanza", "stanze", "locale", "locali", "ambiente", "ambientes", "quarto", "quartos"]),
+        ("column", &["st\u{fc}tze", "st\u{fc}tzen", "stuetze", "stuetzen", "poteau", "poteaux", "pilier", "piliers", "columna", "columnas", "pilastro", "pilastri", "pilar", "pilares"]),
+        ("beam", &["unterzug", "unterz\u{fc}ge", "tr\u{e4}ger", "traeger", "poutre", "poutres", "viga", "vigas", "trave", "travi"]),
+        ("roof", &["dach", "d\u{e4}cher", "daecher", "toit", "toits", "toiture", "tejado", "tejados", "techo", "tetto", "tetti", "telhado", "telhados"]),
+        ("ceiling", &["unterdecke", "unterdecken", "deckenverkleidung", "plafond", "plafonds", "controsoffitto", "controsoffitti", "forro", "forros"]),
+        ("stair", &["treppe", "treppen", "escalier", "escaliers", "escalera", "escaleras", "scala", "scale", "escada", "escadas"]),
+        ("railing", &["gel\u{e4}nder", "gelaender", "garde-corps", "baranda", "barandas", "barandilla", "ringhiera", "ringhiere", "guarda-corpo", "corrim\u{e3}o"]),
+        ("mep", &["rohr", "rohre", "leitung", "leitungen", "kanal", "luftkanal", "luftkan\u{e4}le", "tuyau", "tuyaux", "gaine", "gaines", "tuber\u{ed}a", "tuber\u{ed}as", "conducto", "conductos", "tubo", "tubi", "canale", "canali", "tubos", "duto", "dutos"]),
+        ("comp", &["komponente", "komponenten", "composant", "composants", "componente", "componenti", "componentes"]),
+        ("solid", &["k\u{f6}rper", "koerper", "solide", "solides", "s\u{f3}lido", "s\u{f3}lidos", "solido", "solidi"]),
+        ("mass", &["masse", "massen", "masses", "masa", "masas", "massa", "massas"]),
+    ];
+    WORDS.iter().find(|(_, ws)| ws.contains(&l)).map(|(c, _)| *c)
 }
 
 /// Canonical field name; an unknown one is an element parameter (import), lowercased.
@@ -288,9 +312,29 @@ pub fn canon(k: &str) -> String {
         "\u{43f}\u{43b}\u{43e}\u{449}\u{430}\u{434}\u{44c}" | "area" => "area",
         "\u{441}\u{43c}\u{435}\u{449}\u{435}\u{43d}\u{438}\u{435}" | "\u{43e}\u{442}\u{43c}\u{435}\u{442}\u{43a}\u{430}" | "offset" => "offset",
         "\u{43e}\u{431}\u{44a}\u{451}\u{43c}" | "\u{43e}\u{431}\u{44a}\u{435}\u{43c}" | "volume" => "volume",
-        _ => return l,
+        other => return intl_field(other).map_or(l, str::to_string),
     };
     c.into()
+}
+
+/// Field names of the other interface languages (umlauts also spelled out).
+fn intl_field(l: &str) -> Option<&'static str> {
+    const FIELDS: [(&str, &[&str]); 13] = [
+        ("category", &["kategorie", "cat\u{e9}gorie", "categorie", "categor\u{ed}a", "categoria"]),
+        ("level", &["ebene", "geschoss", "stockwerk", "niveau", "\u{e9}tage", "nivel", "planta", "livello", "piano", "n\u{ed}vel", "pavimento", "\u{627}\u{644}\u{645}\u{633}\u{62a}\u{648}\u{649}"]),
+        ("type", &["typ", "tipo", "\u{646}\u{648}\u{639}"]),
+        ("name", &["bezeichnung", "nom", "nombre", "nome", "\u{627}\u{644}\u{627}\u{633}\u{645}"]),
+        ("mark", &["marke", "nummer", "kennzeichen", "rep\u{e8}re", "rep\u{e9}re", "n\u{fa}mero", "numero"]),
+        ("width", &["breite", "largeur", "ancho", "larghezza", "largura", "\u{627}\u{644}\u{639}\u{631}\u{636}"]),
+        ("height", &["h\u{f6}he", "hoehe", "hauteur", "altura", "altezza", "\u{627}\u{644}\u{627}\u{631}\u{62a}\u{641}\u{627}\u{639}"]),
+        ("sill", &["br\u{fc}stung", "bruestung", "brustung", "all\u{e8}ge", "alleg", "alf\u{e9}izar", "antepecho", "davanzale", "peitoril"]),
+        ("length", &["l\u{e4}nge", "laenge", "longueur", "longitud", "lunghezza", "comprimento", "\u{627}\u{644}\u{637}\u{648}\u{644}"]),
+        ("thickness", &["dicke", "st\u{e4}rke", "staerke", "\u{e9}paisseur", "epaisseur", "espesor", "spessore", "espessura", "\u{627}\u{644}\u{633}\u{645}\u{627}\u{643}\u{629}"]),
+        ("area", &["fl\u{e4}che", "flaeche", "surface", "superficie", "\u{e1}rea", "area", "\u{e0}rea", "\u{627}\u{644}\u{645}\u{633}\u{627}\u{62d}\u{629}"]),
+        ("offset", &["versatz", "abstand", "d\u{e9}calage", "decalage", "desfase", "scostamento", "deslocamento"]),
+        ("volume", &["volumen", "volume", "\u{627}\u{644}\u{62d}\u{62c}\u{645}"]),
+    ];
+    FIELDS.iter().find(|(_, ws)| ws.contains(&l)).map(|(c, _)| *c)
 }
 
 /// Length fields: values in project units (mm / feet-inches).
@@ -2816,6 +2860,31 @@ mod tests {
         let d = eval(&ed, &parse(&rt("{doors} {width}=1200")).unwrap())[0];
         assert_eq!(same_type_project(&ed, d).len(), 1);
         assert_eq!(same_category(&ed, d, true, |_| true).len(), 3);
+    }
+
+    #[test]
+    fn query_de_equals_query_en() {
+        let pairs = [
+            ("doors width>900", "Türen Breite>900"),
+            ("windows or doors L2", "Fenster oder Türen L2"),
+            ("walls height>0", "Wände Höhe>0"),
+            ("walls height>0", "waende hoehe>0"),
+            ("doors and not windows", "Türen und nicht Fenster"),
+            ("category=doors", "Kategorie=Türen"),
+            ("doors -> width=width+100", "Türen -> Breite=Breite+100"),
+            ("walls height>0 -> height=3200", "Wände Höhe>0 -> Höhe=3200"),
+        ];
+        for (en, de) in pairs {
+            let (mut a, mut b) = (scene(), scene());
+            let ra = run_text(&mut a, en).unwrap_or_else(|e| panic!("en {en}: {e:?}"));
+            let rb = run_text(&mut b, de).unwrap_or_else(|e| panic!("de {de}: {e:?}"));
+            assert_eq!(ra, rb, "{en} vs {de}");
+            if en.starts_with("doors") || en.starts_with("category") {
+                assert!(!ra.0.is_empty(), "{en} finds elements");
+            }
+        }
+        assert_eq!(cat_word("Fenêtres"), Some("window"));
+        assert_eq!(canon("Brüstung"), "sill");
     }
 
     #[test]
