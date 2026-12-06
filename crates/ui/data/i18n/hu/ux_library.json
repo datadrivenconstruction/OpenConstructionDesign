@@ -17,5 +17,12 @@
  "ux_library.err.bad": "A(z) {file} nem érvényes család: {why}. Semmi sem lett hozzáadva.",
  "ux_library.err.exists": "A Saját könyvtárban már van {name} nevű család. Előbb nevezze át a fájlban. Semmi sem lett hozzáadva.",
  "ux_library.err.write": "A könyvtármappába nem lehet írni: {why}. Semmi sem lett hozzáadva.",
- "ux_library.ai_use_family": "Nincs „{want}” család; használja a könyvtárból ezt: {label} („{name}” család)."
+ "ux_library.ai_use_family": "Nincs „{want}” család; használja a könyvtárból ezt: {label} („{name}” család).",
+ "ux_library.stage.read": "Fájl olvasása",
+ "ux_library.stage.check": "Családok ellenőrzése",
+ "ux_library.stage.done": "Ellenőrizve",
+ "ux_library.loading": "{file}: {stage}",
+ "ux_library.loading_n": "{file}: {stage} {done}/{total}",
+ "ux_library.load_cancel_tip": "A fájl olvasásának leállítása; semmi sem kerül hozzáadásra",
+ "ux_library.load_cancelled": "{file} olvasása megszakítva. Semmi sem lett hozzáadva."
 }

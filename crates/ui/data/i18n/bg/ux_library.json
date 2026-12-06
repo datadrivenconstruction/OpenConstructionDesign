@@ -17,5 +17,12 @@
  "ux_library.err.bad": "{file} не е валидно семейство: {why}. Нищо не е добавено.",
  "ux_library.err.exists": "„Моята библиотека“ вече има семейство с име {name}. Първо го преименувайте във файла. Нищо не е добавено.",
  "ux_library.err.write": "Не може да се записва в папката на библиотеката: {why}. Нищо не е добавено.",
- "ux_library.ai_use_family": "Няма семейство „{want}“; използвайте {label} от библиотеката (семейство „{name}“)."
+ "ux_library.ai_use_family": "Няма семейство „{want}“; използвайте {label} от библиотеката (семейство „{name}“).",
+ "ux_library.stage.read": "Четене на файла",
+ "ux_library.stage.check": "Проверка на фамилиите",
+ "ux_library.stage.done": "Проверено",
+ "ux_library.loading": "{file}: {stage}",
+ "ux_library.loading_n": "{file}: {stage} {done} от {total}",
+ "ux_library.load_cancel_tip": "Спиране на четенето на файла; нищо не се добавя",
+ "ux_library.load_cancelled": "Четенето на {file} е отменено. Нищо не е добавено."
 }

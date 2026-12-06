@@ -17,5 +17,12 @@
  "ux_library.err.bad": "Hindi wastong family ang {file}: {why}. Walang naidagdag.",
  "ux_library.err.exists": "May family na nang pangalang {name} sa Aking library. Palitan muna ang pangalan nito sa file. Walang naidagdag.",
  "ux_library.err.write": "Hindi maisulat sa library folder: {why}. Walang naidagdag.",
- "ux_library.ai_use_family": "Walang family na “{want}”; gamitin ang {label} mula sa library (family “{name}”)."
+ "ux_library.ai_use_family": "Walang family na “{want}”; gamitin ang {label} mula sa library (family “{name}”).",
+ "ux_library.stage.read": "Binabasa ang file",
+ "ux_library.stage.check": "Sinusuri ang mga family",
+ "ux_library.stage.done": "Nasuri na",
+ "ux_library.loading": "{file}: {stage}",
+ "ux_library.loading_n": "{file}: {stage} {done} sa {total}",
+ "ux_library.load_cancel_tip": "Ihinto ang pagbasa ng file; walang idinadagdag",
+ "ux_library.load_cancelled": "Kinansela ang pagbasa ng {file}. Walang naidagdag."
 }

@@ -61,6 +61,17 @@ pub struct Library {
     pub import: Option<Import>,
     /// «Add to My library» of the preview (handled by the browser).
     pub import_ok: bool,
+    /// A family file being read and checked off the UI thread.
+    pub loading: Option<Loading>,
+    /// Cancel of the running file job (handled by the browser).
+    pub load_cancel: bool,
+}
+
+/// This frame's picture of a family file job.
+#[derive(Clone, Debug)]
+pub struct Loading {
+    pub file: String,
+    pub step: crate::complib::FileStep,
 }
 
 /// A family file picked for «My library».
@@ -270,7 +281,10 @@ pub fn show(
     .show(ctx, |ui| {
         search(ui, th, cat, lib);
         ui.add_space(space::SM);
-        if lib.import.is_some() {
+        if lib.loading.is_some() {
+            loading_bar(ui, th, cat, lib);
+            ui.add_space(space::SM);
+        } else if lib.import.is_some() {
             import_bar(ui, th, cat, lib);
             ui.add_space(space::SM);
         }
@@ -471,6 +485,37 @@ fn import_bar(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, lib: &mut Library) {
     }
     if add {
         lib.import_ok = true;
+    }
+}
+
+/// Stage line of a running family file job: what it does now, with the count while checking.
+pub fn loading_text(cat: &Catalog, l: &Loading) -> String {
+    let stages = crate::complib::FILE_STAGES;
+    let stage = cat.t(stages[l.step.stage.min(stages.len() - 1)]);
+    let (done, total) = (l.step.done.to_string(), l.step.total.to_string());
+    let key = if l.step.total > 0 { "ux_library.loading_n" } else { "ux_library.loading" };
+    cat.tf(key, &[("file", &l.file), ("stage", &stage), ("done", &done), ("total", &total)])
+}
+
+/// The running family file job above the panes: its stage, a bar and Cancel.
+fn loading_bar(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, lib: &mut Library) {
+    let Some(l) = &lib.loading else { return };
+    let mut stop = false;
+    widgets::card(ui, th, |ui| {
+        ui.set_width(ui.available_width());
+        ui.horizontal(|ui| {
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                let c = kit::secondary_button(ui, cat.t("ux_library.cancel"));
+                stop = c.on_hover_text(cat.t("ux_library.load_cancel_tip")).clicked();
+                ui.with_layout(Layout::top_down(Align::Min), |ui| {
+                    let fraction = (l.step.stage > 0).then(|| l.step.fraction());
+                    widgets::progress(ui, th, fraction, &loading_text(cat, l));
+                });
+            });
+        });
+    });
+    if stop {
+        lib.load_cancel = true;
     }
 }
 
@@ -905,6 +950,8 @@ pub(crate) enum Case {
     Preview,
     /// A family file refused: the reason.
     Refused,
+    /// A family file being read: its stage and Cancel.
+    Loading,
 }
 
 /// Length of the long family name of `Case::Long`.
@@ -949,6 +996,10 @@ pub(crate) fn layout_probe(key: &str, ru: bool, case: Case) -> Shot {
         Case::Refused => {
             let got = Err(refusal_text(&cat, "bad.fam", &FileRefusal::Empty));
             lib.import = Some(Import { file: "bad.fam".into(), got });
+        }
+        Case::Loading => {
+            let step = crate::complib::FileStep { stage: 1, done: 2, total: 5 };
+            lib.loading = Some(Loading { file: "crate.fam".into(), step });
         }
     }
     let mut th = Theme::new(Mode::Dark, Density::Compact);
@@ -1180,14 +1231,14 @@ mod tests {
             let cat = catalog(ru);
             let shot = layout_probe("component_library", ru, Case::Fresh);
             button(&shot.probe, &cat.t("ux_library.from_file"));
-            for case in [Case::Preview, Case::Refused] {
+            for case in [Case::Preview, Case::Refused, Case::Loading] {
                 let shot = layout_probe("component_library", ru, case);
                 let tag = format!("library {case:?} ru={ru}");
                 crate::layout_contract::assert_contract(&tag, &shot.probe, false);
                 button(&shot.probe, &cat.t("ux_library.cancel"));
                 let add = shot.probe.controls.iter().any(|c| c.label == cat.t("ux_library.add"));
                 assert_eq!(add, case == Case::Preview, "{tag}: Add only for a checked file");
-                let file = if case == Case::Preview { "crate.fam" } else { "bad.fam" };
+                let file = if case == Case::Refused { "bad.fam" } else { "crate.fam" };
                 assert!(shot.probe.text.iter().any(|t| t.contains(file)), "{tag}: {:?}", shot.probe.text);
             }
         }

@@ -17,5 +17,12 @@
  "ux_library.err.bad": "{file} er ikke en gyldig familie: {why}. Intet blev tilføjet.",
  "ux_library.err.exists": "Mit bibliotek har allerede en familie ved navn {name}. Omdøb den først i filen. Intet blev tilføjet.",
  "ux_library.err.write": "Der kan ikke skrives i biblioteksmappen: {why}. Intet blev tilføjet.",
- "ux_library.ai_use_family": "Familien “{want}” findes ikke; brug {label} fra biblioteket (familien “{name}”)."
+ "ux_library.ai_use_family": "Familien “{want}” findes ikke; brug {label} fra biblioteket (familien “{name}”).",
+ "ux_library.stage.read": "Læser filen",
+ "ux_library.stage.check": "Kontrollerer familier",
+ "ux_library.stage.done": "Kontrolleret",
+ "ux_library.loading": "{file}: {stage}",
+ "ux_library.loading_n": "{file}: {stage} {done} af {total}",
+ "ux_library.load_cancel_tip": "Stop læsningen af filen; intet tilføjes",
+ "ux_library.load_cancelled": "Læsning af {file} blev annulleret. Intet blev tilføjet."
 }

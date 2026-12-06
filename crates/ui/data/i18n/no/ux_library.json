@@ -17,5 +17,12 @@
  "ux_library.err.bad": "{file} er ikke en gyldig familie: {why}. Ingenting ble lagt til.",
  "ux_library.err.exists": "Mitt bibliotek har allerede en familie som heter {name}. Gi den nytt navn i filen først. Ingenting ble lagt til.",
  "ux_library.err.write": "Kan ikke skrive til biblioteksmappen: {why}. Ingenting ble lagt til.",
- "ux_library.ai_use_family": "Familien «{want}» finnes ikke; bruk {label} fra biblioteket (familien «{name}»)."
+ "ux_library.ai_use_family": "Familien «{want}» finnes ikke; bruk {label} fra biblioteket (familien «{name}»).",
+ "ux_library.stage.read": "Leser filen",
+ "ux_library.stage.check": "Kontrollerer familier",
+ "ux_library.stage.done": "Kontrollert",
+ "ux_library.loading": "{file}: {stage}",
+ "ux_library.loading_n": "{file}: {stage} {done} av {total}",
+ "ux_library.load_cancel_tip": "Stopp lesingen av filen; ingenting legges til",
+ "ux_library.load_cancelled": "Lesingen av {file} ble avbrutt. Ingenting ble lagt til."
 }
