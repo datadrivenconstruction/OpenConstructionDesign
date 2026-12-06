@@ -1,0 +1,7 @@
+{
+ "ux_browser.dup": "뷰 복제",
+ "ux_browser.dup_tip": "이 평면의 주석을 같은 축척으로 담은 상세 뷰를 만듭니다. 모델 자체는 복사되지 않습니다. 실행 취소 한 번으로 되돌립니다.",
+ "ux_browser.dup_done": "평면 뷰에서 “{name}”을(를) 만들었습니다",
+ "ux_browser.props": "속성",
+ "ux_browser.props_tip": "이 뷰의 축척, 상세 수준, 범위를 속성 패널에서 엽니다."
+}
