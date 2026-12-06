@@ -2,11 +2,11 @@
  "cmd.mod.apply_hide": "Primijeni skrivanje na pogled",
  "cmd.mod.select_similar_project": "Odaberi slične u projektu",
  "hint.move.select": "Pomakni: odaberi elemente · Enter — gotovo · Esc — odustani",
- "hint.move.first": "Pomakni: odaberi početnu točku · Esc — odustani",
- "hint.move.second": "Pomakni: odaberi krajnju točku · broj — udaljenost · Esc — odustani",
+ "hint.move.first": "Pomakni: odaberite bazu točku · broj: udaljenost · Esc: odustani",
+ "hint.move.second": "Pomakni: odaberi krajnju točku · broj: udaljenost · broj<kut: sa smjerom · Esc: odustani",
  "hint.copy.select": "Kopiraj: odaberi elemente · Enter — gotovo · Esc — odustani",
- "hint.copy.first": "Kopiraj: odaberi početnu točku · Esc — odustani",
- "hint.copy.second": "Kopiraj: odaberi točku umetanja · broj — udaljenost · Esc — završi",
+ "hint.copy.first": "Kopiraj: odaberite bazu točku · broj: udaljenost · Esc: odustani",
+ "hint.copy.second": "Kopiraj: odaberi točku umetanja · broj: udaljenost · broj<kut: sa smjerom · Esc: završi",
  "hint.rotate.select": "Zakreni: odaberi elemente · Enter — gotovo",
  "hint.rotate.first": "Zakreni: odaberi prvu zraku · Space — novo središte · Esc — odustani",
  "hint.rotate.second": "Zakreni: odaberi drugu zraku · broj — kut · Esc — odustani",
@@ -25,6 +25,7 @@
  "hint.extend.boundary": "Produži: odaberi granicu",
  "hint.extend.target": "Produži: odaberi zidove · Esc — završi",
  "hint.split.pick": "Podijeli: klikni točku na zidu · broj — udaljenost od kraja",
+ "hint.split.slab": "Podijeli ploču: kliknite drugu točku linije reza",
  "hint.align.first": "Poravnanje: odaberi referentnu liniju",
  "hint.align.second": "Poravnanje: odaberi zid za poravnanje",
  "hint.dim.first": "Kota: odaberi prvu referencu · Tab — os/ploha · Esc — odustani",
@@ -58,6 +59,5 @@
  "flt.cat.curtain": "Zavjesne stijene",
  "flt.cat.floor": "Ploče",
  "flt.cat.room": "Prostorije",
- "hint.mirror.second": "Zrcalo: odaberi kraj osi · Esc: odustani",
- "hint.split.slab": "Podijeli ploču: kliknite drugu točku linije reza"
+ "hint.mirror.second": "Zrcalo: odaberi kraj osi · Esc: odustani"
 }
