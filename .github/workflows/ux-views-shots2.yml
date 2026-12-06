@@ -30,7 +30,7 @@ jobs:
       - shell: bash
         timeout-minutes: 60
         run: cargo build -p ddc-app --locked 2>&1 | tail -20; test -f target/debug/ddc-app.exe
-      -         shell: bash
+      - shell: bash
         timeout-minutes: 15
         env:
           THEME: light
@@ -52,7 +52,7 @@ jobs:
           scene three-d 'run view.3d\nwait 3\nframes 4'
           scene three-d-box 'run view.3d\nwait 3\nrun view.section_box\nframes 6'
           ls shots/*.png | wc -l
-      -         shell: bash
+      - shell: bash
         timeout-minutes: 15
         env:
           THEME: dark
