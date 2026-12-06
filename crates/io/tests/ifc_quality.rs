@@ -1532,3 +1532,124 @@ fn walls_carry_the_nine_base_quantities_the_author_and_the_built_in_classificati
         assert!(count(&t, "IFCRELASSOCIATESCLASSIFICATION") >= 4, "{schema:?}");
     }
 }
+
+/// Names of the quantities of the first set called `set`.
+fn quantity_names(t: &str, set: &str) -> Vec<String> {
+    let mut out = vec![];
+    for l in t.lines().filter(|l| l.contains("=IFCELEMENTQUANTITY(") && l.contains(&format!("'{set}'"))) {
+        for id in l.split('#').skip(1) {
+            let id: String = id.chars().take_while(char::is_ascii_digit).collect();
+            let Some(q) = t.lines().find(|x| x.starts_with(&format!("#{id}=IFCQUANTITY"))) else { continue };
+            let n = q.split('\'').nth(1).unwrap_or_default().to_string();
+            if !out.contains(&n) {
+                out.push(n);
+            }
+        }
+        break;
+    }
+    out
+}
+
+#[test]
+fn slab_column_and_beam_quantities_carry_the_standard_names() {
+    use ddc_model::{BeamJoin, BeamSpec, ColumnSpec, Just, MemberShape};
+    let mut m = house();
+    let ids: Vec<i64> = {
+        let mut st = m.sql().prepare("SELECT id FROM level ORDER BY elevation").unwrap();
+        st.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
+    };
+    let col = m.add_member_type("C30", &MemberShape::Rect { b: 0.3, h: 0.4 }, "concrete").unwrap();
+    m.add_column(&ColumnSpec {
+        level: ids[0],
+        top_level: Some(ids[1]),
+        member_type: col,
+        structural: true,
+        at: (1.0, 1.0),
+        base_offset: 0.0,
+        top_offset: 0.0,
+        rotation: 0.0,
+        top_at: None,
+    })
+    .unwrap();
+    let bm = m.add_member_type("B20", &MemberShape::Rect { b: 0.2, h: 0.4 }, "concrete").unwrap();
+    m.add_beam(&BeamSpec {
+        level: ids[0],
+        member_type: bm,
+        a: (0.0, 0.0, 3.0),
+        b: (4.0, 0.0, 3.0),
+        bulge: 0.0,
+        yjust: Just::Center,
+        zjust: Just::Pos,
+        rotation: 0.0,
+        start_ext: 0.0,
+        end_ext: 0.0,
+        join_start: BeamJoin::Auto,
+        join_end: BeamJoin::Butt,
+    })
+    .unwrap();
+    let (t, _) = export_ifc_with(&m, &opts(IfcSchema::Ifc4)).unwrap();
+    let want: [(&str, &[&str]); 3] = [
+        (
+            "Qto_SlabBaseQuantities",
+            &["Width", "Length", "Perimeter", "GrossArea", "NetArea", "GrossVolume", "NetVolume"],
+        ),
+        (
+            "Qto_ColumnBaseQuantities",
+            &["Length", "CrossSectionArea", "GrossSurfaceArea", "NetSurfaceArea", "GrossVolume", "NetVolume"],
+        ),
+        (
+            "Qto_BeamBaseQuantities",
+            &["Length", "CrossSectionArea", "GrossSurfaceArea", "NetSurfaceArea", "GrossVolume", "NetVolume"],
+        ),
+    ];
+    let mut bad = vec![];
+    for (set, names) in want {
+        let got = quantity_names(&t, set);
+        for n in names {
+            if !got.iter().any(|g| g == n) {
+                bad.push(format!("{set}: no {n} (has {got:?})"));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+#[test]
+fn the_built_in_classification_comes_back_on_the_elements() {
+    let src = house();
+    let codes = |m: &Model, kind: &str| -> BTreeSet<(String, String)> {
+        let mut st = m
+            .sql()
+            .prepare("SELECT key, value FROM prop WHERE kind=?1 AND key LIKE 'Classification.%'")
+            .unwrap();
+        st.query_map([kind], |r| {
+            let v: String = r.get::<_, rusqlite::types::Value>(1).map(|v| match v {
+                rusqlite::types::Value::Text(t) => t,
+                _ => String::new(),
+            })?;
+            // the importer reads `<code> <name>`: the code is the first word
+            Ok((r.get::<_, String>(0)?, v.split_whitespace().next().unwrap_or_default().to_string()))
+        })
+        .unwrap()
+        .map(Result::unwrap)
+        .collect()
+    };
+    for schema in [IfcSchema::Ifc4, IfcSchema::Ifc2x3] {
+        let (t, _) = export_ifc_with(&src, &opts(schema)).unwrap();
+        let mut back = Model::open(":memory:").unwrap();
+        import_ifc(&mut back, t.as_bytes()).unwrap();
+        let walls = codes(&back, "wall");
+        let slabs = codes(&back, "slab");
+        assert!(walls.contains(&("Classification.Uniclass 2015".into(), "Ss_25".into())), "{schema:?} walls: {walls:?}");
+        assert!(
+            walls.iter().any(|(k, c)| k == "Classification.DIN 276" && (c == "330" || c == "340")),
+            "{schema:?} walls: {walls:?}"
+        );
+        assert!(slabs.contains(&("Classification.DIN 276".into(), "350".into())), "{schema:?} slabs: {slabs:?}");
+        assert!(slabs.contains(&("Classification.Uniclass 2015".into(), "Ss_30".into())), "{schema:?} slabs: {slabs:?}");
+        // a second export gives the same classification and no property set of its own for it
+        let (t2, _) = export_ifc_with(&back, &opts(schema)).unwrap();
+        assert_eq!(count(&t2, "IFCCLASSIFICATIONREFERENCE"), count(&t, "IFCCLASSIFICATIONREFERENCE"), "{schema:?}");
+        assert!(!t2.contains("'Classification'"), "{schema:?}: classification went out as a property set");
+    }
+}
