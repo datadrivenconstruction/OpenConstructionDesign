@@ -1660,6 +1660,10 @@ fn drag_joined(db: &Connection, s: &mut Snapshots, joined: &[JoinedEnd], v: P) -
         let (ha, hb) = (add(j.host.0, v), add(j.host.1, v));
         let (dn, dh) = (sub(p, q), sub(hb, ha));
         let c = cross(dn, dh);
+        // a slide along its own axis leaves the corner where it is: the wall travels the whole way and the other wall stays
+        if c.abs() >= 1e-9 * len(dn) * len(dh) && cross(dh, v).abs() < 1e-9 * len(dh) * len(v).max(1.0) {
+            continue;
+        }
         let np = if c.abs() < 1e-9 * len(dn) * len(dh) {
             add(p, v)
         } else {
