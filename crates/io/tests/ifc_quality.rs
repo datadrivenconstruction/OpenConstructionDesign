@@ -443,7 +443,8 @@ fn types_and_areas(m: &Model) -> (BTreeSet<(String, Layers)>, Layers, Layers, Ve
         .unwrap()
         .map(Result::unwrap)
         .collect();
-    let mut st = sql.prepare("SELECT id, name FROM room ORDER BY name, id").unwrap();
+    let mut st = sql
+        .prepare("SELECT r.id, l.name || '/' || r.name FROM room r JOIN level l ON l.id=r.level ORDER BY 2, 1").unwrap();
     let ids: Vec<(i64, String)> = st
         .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
         .unwrap()
