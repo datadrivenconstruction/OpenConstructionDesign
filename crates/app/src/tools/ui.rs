@@ -1006,6 +1006,29 @@ fn options_row(ui: &mut egui::Ui, ed: &mut Editor, a: &mut Active, paper: egui::
 /// Visible Finish / Cancel of the outline, so it closes without knowing Enter / Esc.
 fn sketch_buttons(ui: &mut egui::Ui, ed: &mut Editor, a: &mut Active) {
     ui.separator();
+    let (finish, cancel, _) = finish_cancel_row(ui, a);
+    if finish {
+        super::finish_sketch(ed, a);
+    } else if cancel {
+        super::cancel_sketch(ed, a);
+    }
+}
+
+/// Finish and Cancel side by side: (finish clicked, cancel clicked).
+/// Finish and Cancel as one group: in a narrow or right-to-left row the pair wraps together,
+/// never apart. (finish clicked, cancel clicked, the two button rects)
+pub(super) fn finish_cancel_row(ui: &mut egui::Ui, a: &Active) -> (bool, bool, [egui::Rect; 2]) {
+    let font = egui::TextStyle::Button.resolve(ui.style());
+    let pad = 2.0 * ui.spacing().button_padding.x;
+    let text = |k: &str| ui.fonts(|f| f.layout_no_wrap(a.cat.t(k), font.clone(), egui::Color32::WHITE).size().x);
+    let need = text("sketch_hints.sk_finish") + text("sketch_hints.sk_cancel") + 2.0 * pad + ui.spacing().item_spacing.x;
+    if ui.layout().main_wrap && ui.available_size_before_wrap().x < need {
+        ui.end_row();
+    }
+    ui.horizontal(|ui| finish_cancel(ui, a)).inner
+}
+
+fn finish_cancel(ui: &mut egui::Ui, a: &Active) -> (bool, bool, [egui::Rect; 2]) {
     let fin = super::can_finish(a);
     let b = egui::Button::new(a.cat.t("sketch_hints.sk_finish"));
     let b = if fin.is_ok() { b.fill(ui.visuals().selection.bg_fill) } else { b };
@@ -1015,19 +1038,17 @@ fn sketch_buttons(ui: &mut egui::Ui, ed: &mut Editor, a: &mut Active) {
         Err(k) => r.on_disabled_hover_text(a.cat.t(k)),
     };
     let finish = r.clicked();
+    let r0 = r.rect;
     let can = super::can_cancel(a);
     let r = ui.add_enabled(can, egui::Button::new(a.cat.t("sketch_hints.sk_cancel")));
+    let r1 = r.rect;
     let cancel = if can {
         r.on_hover_text(a.cat.t("tool.sketch.cancel_tip")).clicked()
     } else {
         r.on_disabled_hover_text(a.cat.t("tool.sketch.cancel_none"));
         false
     };
-    if finish {
-        super::finish_sketch(ed, a);
-    } else if cancel {
-        super::cancel_sketch(ed, a);
-    }
+    (finish, cancel, [r0, r1])
 }
 
 #[cfg(test)]
