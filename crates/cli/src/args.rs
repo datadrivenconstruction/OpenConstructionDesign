@@ -93,9 +93,6 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
         match a.to_str().unwrap_or_default() {
             "--json" => json = true,
             "--quiet" | "-q" => quiet = true,
-            "--help" | "-h" if pos.first().is_some_and(|c| c == "check") => {
-                return Ok(Parsed { cmd: Cmd::Usage(crate::check::USAGE), json, quiet });
-            }
             "--help" | "-h" => {
                 return Ok(Parsed {
                     cmd: Cmd::Help,
