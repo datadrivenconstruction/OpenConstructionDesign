@@ -421,11 +421,9 @@ impl SectionView {
         };
         // a sheet with nothing to fit keeps scale 0: the bar needs a real one
         let hud_scale = if self.scale > 0.0 { self.scale } else { 50.0 };
-        let anno = plan_level.map_or(ddc_model::AnnoView::Section(id), ddc_model::AnnoView::Plan);
-        let denom = ed.model.anno_scale(anno).unwrap_or(100.0);
         let hud = drawing
             .is_some()
-            .then(|| crate::section_hud::parts(&painter, rect, &hud_name, denom, hud_scale, units, t));
+            .then(|| crate::section_hud::parts(&painter, rect, &hud_name, hud_scale, units, t));
         let mut fit_hot = false;
         if let Some(h) = hud.as_ref().filter(|h| crate::plan_hud::shown(h.hud.fit)) {
             let r = ui.interact(h.hud.fit, resp.id.with("hud.fit"), Sense::click());
@@ -939,7 +937,7 @@ pub fn plan_marks(
         }
     }
     if let Some(tl) = ed.section_tool() {
-        if let (Some(a), Some(c)) = (tl.a, tl.cursor) {
+        if let (Some(a), None, Some(c)) = (tl.a, tl.b, tl.cursor) {
             painter.circle_filled(to_s(a), 3.0, preview);
             painter.circle_filled(to_s(c), 3.0, preview);
         }
