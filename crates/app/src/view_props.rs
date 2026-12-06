@@ -212,7 +212,7 @@ pub fn panel(ui: &mut egui::Ui, ed: &mut Editor, v: ViewKey, shown: &Shown) -> O
         }
         if let Some(r) = p.range {
             let un = crate::units::unit_label(u);
-            let rows = [("view_range.cut", r.cut, 0), ("view_range.bottom", r.bottom, 1), ("view_range.depth", r.depth, 2)];
+            let rows = [("view_props.cut", r.cut, 0), ("view_range.bottom", r.bottom, 1), ("view_range.depth", r.depth, 2)];
             for (k, val, n) in rows {
                 if lock(TemplateField::ViewRange) {
                     ui_kit::kv(ui, &tr(k), tmpl(crate::units::display_length(val, u)));

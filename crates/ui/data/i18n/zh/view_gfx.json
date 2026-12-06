@@ -179,6 +179,7 @@
  "view_props.far_clip": "远裁剪",
  "view_props.far_clip_tip": "隐藏视图深度之外的内容",
  "view_props.far_depth": "视图深度",
+ "view_props.cut": "剖切面",
  "view_props.section_box_tip": "用框裁剪三维视图；拖动其控制柄可调整大小",
  "view_props.template": "视图样板",
  "view_props.template_none": "无",

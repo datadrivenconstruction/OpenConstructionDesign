@@ -179,6 +179,7 @@
  "view_props.far_clip": "Дальнє відсікання",
  "view_props.far_clip_tip": "Приховати все, що лежить за глибиною виду",
  "view_props.far_depth": "Глибина виду",
+ "view_props.cut": "Переріз",
  "view_props.section_box_tip": "Обрізати 3D-вид рамкою; тягніть її ручки, щоб змінити розмір",
  "view_props.template": "Шаблон виду",
  "view_props.template_none": "Немає",
