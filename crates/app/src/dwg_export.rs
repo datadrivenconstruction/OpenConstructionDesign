@@ -345,7 +345,7 @@ pub fn window(a: &mut EditorApp, ctx: &egui::Context) {
                 }
                 _ => {
                     let (key, part) = run.phase();
-                    ui.label(egui::RichText::new(ddc_ui::rtl::display(c.t(key)).into_owned()).strong());
+                    ui.label(egui::RichText::new(ddc_ui::rtl::display(&c.t(key)).into_owned()).strong());
                     let (n, of, sheet) = run.count();
                     let label = if of > 0 {
                         c.tf("dwg.progress", &[("n", &(n + 1).min(of).to_string()), ("of", &of.to_string()), ("sheet", &sheet)])
