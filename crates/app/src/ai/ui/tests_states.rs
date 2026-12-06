@@ -1545,8 +1545,8 @@ fn a_group_head_counts_only_the_kind_it_is_named_after() {
         cells: vec![],
     };
     p.diff = (1..=6u32).map(|i| row("wall", i64::from(i), i)).collect();
-    p.diff.push(row("column_type", 1, 7));
     p.diff.extend((7..=10u32).map(|i| row("column", i64::from(i), i)));
+    p.diff.push(row("column_type", 1, 7));
     let (mut st, f) = (base(true), facts(Arc::new(p), true, false));
     let cat = ddc_ui::Catalog::new(ddc_ui::Lang::En);
     let o = render(&ed, &mut st, &f, ddc_ui::Lang::En, ddc_ui::Mode::Light);
