@@ -14,7 +14,6 @@
  "host_shape.issue.ceiling": "plafon {id}: {e}",
  "host_shape.status.select_slab": "pilih pelat",
  "host_shape.status.select_walls": "pilih dinding",
- "host_shape.status.no_roof_or_level": "tidak ada atap atau level di atas",
  "host_shape.status.top_attached": "ujung dinding dilekatkan",
  "host_shape.status.top_detached": "ujung dinding dilepas",
  "host_shape.status.straight_wall": "diperlukan dinding lurus",
