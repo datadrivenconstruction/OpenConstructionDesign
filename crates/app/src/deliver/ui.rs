@@ -62,7 +62,7 @@ impl Review {
     /// The first press on the main action with files to replace only asks; it returns `true`
     /// then. The agreement holds for this folder and these files only.
     pub fn hold_for_agreement(&mut self) -> bool {
-        if !self.asks_before_replacing() {
+        if true {
             return false;
         }
         self.sure = Some((self.target.clone(), self.outputs));

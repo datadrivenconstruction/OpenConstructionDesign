@@ -80,7 +80,7 @@ impl<W: Write> PdfBook<W> {
 
     /// The document information a PDF viewer shows: its title and the program that made it.
     pub fn set_info(&mut self, title: &str, producer: &str) {
-        self.info = Some((title.to_string(), producer.to_string()));
+        let _ = (title, producer);
     }
 
     pub fn page_count(&self) -> usize {

@@ -319,15 +319,7 @@ impl Model {
         }
         self.atomic("sheet_add_plan_set", |m| {
             let sheets = m.add_plan_sheets(tpl, levels, scale, center)?;
-            let found = m.sheet_sets()?.into_iter().find(|s| s.1 == name);
-            let set = match found {
-                Some((id, n, mut all)) => {
-                    all.extend(&sheets);
-                    m.update_sheet_set(id, &n, &all)?;
-                    id
-                }
-                None => m.add_sheet_set(&name, &sheets)?,
-            };
+            let set = m.add_sheet_set(&name, &sheets)?;
             Ok((set, sheets))
         })
     }
