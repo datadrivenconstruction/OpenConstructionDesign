@@ -1558,7 +1558,7 @@ fn slab_column_and_beam_quantities_carry_the_standard_names() {
         let mut st = m.sql().prepare("SELECT id FROM level ORDER BY elevation").unwrap();
         st.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
     };
-    let col = m.add_member_type("C30", &MemberShape::Rect { b: 0.3, h: 0.4 }, "concrete").unwrap();
+    let col = m.add_member_type("Q-C30", &MemberShape::Rect { b: 0.3, h: 0.4 }, "concrete").unwrap();
     m.add_column(&ColumnSpec {
         level: ids[0],
         top_level: Some(ids[1]),
@@ -1571,7 +1571,7 @@ fn slab_column_and_beam_quantities_carry_the_standard_names() {
         top_at: None,
     })
     .unwrap();
-    let bm = m.add_member_type("B20", &MemberShape::Rect { b: 0.2, h: 0.4 }, "concrete").unwrap();
+    let bm = m.add_member_type("Q-B20", &MemberShape::Rect { b: 0.2, h: 0.4 }, "concrete").unwrap();
     m.add_beam(&BeamSpec {
         level: ids[0],
         member_type: bm,
