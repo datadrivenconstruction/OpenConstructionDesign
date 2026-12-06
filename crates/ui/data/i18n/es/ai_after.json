@@ -1,0 +1,30 @@
+{
+ "ai_after.tip": "Se comprobó lo que escribió esta aplicación: choques, extremos de muro, puertas de los locales, elementos alojados y cotas de las hojas. Haz clic en un hallazgo para ir a él.",
+ "ai_after.clean": "Comprobado tras aplicar: nada que revisar",
+ "ai_after.failed": "La comprobación tras aplicar no pudo ejecutarse. Vuelve a lanzarla en la pestaña Comprobaciones.",
+ "ai_after.found": {
+  "one": "Comprobado tras aplicar: # punto que revisar",
+  "other": "Comprobado tras aplicar: # puntos que revisar"
+ },
+ "ai_after.group": "{what}: {n}",
+ "ai_after.more": "{n} más en la pestaña Comprobaciones",
+ "ai_after.group.clash": "Choques",
+ "ai_after.group.wall_end": "Muros sin unir",
+ "ai_after.group.room_door": "Locales sin puerta",
+ "ai_after.group.hosted": "Fuera de su anfitrión",
+ "ai_after.group.sheet_dims": "Hojas sin cotas",
+ "ai.check.wall_free_end": "Extremos de muro sin unión con otro muro: {n}",
+ "ai.check.room_no_door": "El local {room} no tiene puerta",
+ "ai.check.comp_off_host": "El componente está separado de su muro",
+ "ai.check.sheet_no_dims": "La hoja {sheet} muestra una planta sin cotas",
+ "ai.items.group.tip": {
+  "one": "Incluir u omitir el # elemento de este grupo al aplicar",
+  "other": "Incluir u omitir los # elementos de este grupo al aplicar"
+ },
+ "ai_meter.tokens": "entrada {in} · salida {out}",
+ "ai_meter.cache": "caché {n}",
+ "ai_meter.cost": "{cost}",
+ "ai_meter.step": "#{n} {model}: entrada {in} · salida {out} · caché {cache} · {cost} · {tools}",
+ "ai_meter.left": "queda del límite del proyecto: {left} de {cap}",
+ "ai_meter.over": "un paso puede costar hasta {step}, el límite del proyecto deja {left}"
+}

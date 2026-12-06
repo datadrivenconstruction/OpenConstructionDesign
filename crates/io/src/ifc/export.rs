@@ -1235,6 +1235,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             units: q_units,
         };
         slabs(&mut c, model, *lid, &g, &slab_sets, &mut elems)?;
+        wall_joins(&mut c, &walls, &wall_ent);
         curtain_walls(&mut c, model, *lid, *elev, &g, axis_ctx, &mut elems)?;
         let seps = separators(&mut c, model, *lid, &g, axis_ctx, &mut elems)?;
         let spaces = spaces(
@@ -1813,6 +1814,56 @@ fn ring_area(r: &[(f64, f64)]) -> f64 {
         / 2.0
 }
 
+/// IfcRelConnectsPathElements where the axes of two straight walls meet end to end (to 1 mm).
+fn wall_joins(c: &mut Ctx, walls: &[WallRow], wall_ent: &BTreeMap<i64, u32>) {
+    let key = |p: V2| ((p.x * 1000.0).round() as i64, (p.y * 1000.0).round() as i64);
+    let mut at: BTreeMap<(i64, i64), Vec<(i64, bool)>> = BTreeMap::new();
+    for w in walls
+        .iter()
+        .filter(|w| w.bulge == 0.0 && wall_ent.contains_key(&w.id))
+    {
+        at.entry(key(w.a)).or_default().push((w.id, false));
+        at.entry(key(w.b)).or_default().push((w.id, true));
+    }
+    let end = |at_end: bool| if at_end { ".ATEND." } else { ".ATSTART." };
+    for ends in at.values() {
+        for (i, &(wa, ea)) in ends.iter().enumerate() {
+            for &(wb, eb) in &ends[i + 1..] {
+                if wa == wb {
+                    continue;
+                }
+                let id = wa * (1 << 31) + wb * 4 + i64::from(ea) * 2 + i64::from(eb);
+                c.rel(
+                    "IFCRELCONNECTSPATHELEMENTS",
+                    "wall-join",
+                    id,
+                    &[
+                        s(NONE),
+                        r(wall_ent[&wa]),
+                        r(wall_ent[&wb]),
+                        list(&[]),
+                        list(&[]),
+                        s(end(ea)),
+                        s(end(eb)),
+                    ],
+                );
+            }
+        }
+    }
+}
+
+/// `Prefix:Type name:id`, or `Prefix id` when the type has no name.
+fn labelled(sql: &rusqlite::Connection, prefix: &str, table: &str, type_id: i64, id: i64) -> String {
+    let name: String = sql
+        .query_row(&format!("SELECT name FROM {table} WHERE id=?1"), [type_id], |x| x.get(0))
+        .unwrap_or_default();
+    if name.is_empty() {
+        format!("{prefix} {id}")
+    } else {
+        format!("{prefix}:{name}:{id}")
+    }
+}
+
 /// Shared ids for slab and space bodies of one storey.
 struct Geo {
     storey_pl: u32,
@@ -2018,12 +2069,20 @@ fn slabs(
                 (spl, swept(c, g, prof, down, total))
             }
         };
+        // a slab on the lowest level lies on the ground
+        let ground: bool = sql
+            .query_row(
+                "SELECT elevation <= (SELECT MIN(elevation) FROM level) FROM level WHERE id=?1",
+                [level],
+                |x| x.get(0),
+            )
+            .unwrap_or(false);
         let slab = c.rooted(
             "IFCSLAB",
             "slab",
             id,
-            &format!("Slab {id}"),
-            &[s(NONE), r(spl), r(pds), s(NONE), s(".FLOOR.")],
+            &labelled(sql, "Floor", "slab_type", stype, id),
+            &[s(NONE), r(spl), r(pds), s(NONE), s(if ground { ".BASESLAB." } else { ".FLOOR." })],
         );
         let usage = c.s.add(
             "IFCMATERIALLAYERSETUSAGE",

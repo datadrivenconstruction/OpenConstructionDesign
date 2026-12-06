@@ -1,5 +1,13 @@
 # What's new
 
+## 1.7.1
+- After each Apply the touched elements are checked and findings show under the receipt; undo, redo and recent steps work through the assistant.
+- Stairs cut their well in the floor in one undo step and fit the riser, tread and width of the project's country.
+- Plan sheets get dimensions and tags from one tool, keep figures off axis bubbles, and draw every material hatch.
+- IFC export writes base quantities, types, colours and property sets for roofs, ceilings, stairs and services.
+- Service grips stretch run ends and take a typed end angle; furniture takes rotation in degrees.
+- The program checks GitHub releases for a newer version and asks once before it connects.
+
 ## 1.7.0
 - The first start asks for the language and the units, fits its window to the screen, and keeps a question asked without an AI model until the assistant is connected.
 - Menus, hints and help name the Mac keys on a Mac; the start card holds its lines in every language, right to left where the language reads so.

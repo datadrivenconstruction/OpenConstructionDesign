@@ -1278,6 +1278,22 @@
   "writes": true
  },
  {
+  "id": "annotate_plans",
+  "base": "house",
+  "calls": [
+   {
+    "tool": "annotate_plans",
+    "args": {
+     "title": "Dimensions and tags",
+     "levels": [
+      "level:{ground}"
+     ]
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
   "id": "set_material",
   "base": "house",
   "calls": [

@@ -2,9 +2,9 @@ name: ifc-validate
 on:
   push:
     branches: [main]
-    paths: ["crates/io/src/ifc/**", "crates/cli/**", "examples/**", "tools/validate_ifc.py", ".github/workflows/ifc-validate.yml"]
+    paths: ["crates/io/src/ifc/**", "crates/cli/**", "examples/**", "tools/validate_ifc.py", "tools/check_ifc_values.py", ".github/workflows/ifc-validate.yml"]
   pull_request:
-    paths: ["crates/io/src/ifc/**", "crates/cli/**", "examples/**", "tools/validate_ifc.py", ".github/workflows/ifc-validate.yml"]
+    paths: ["crates/io/src/ifc/**", "crates/cli/**", "examples/**", "tools/validate_ifc.py", "tools/check_ifc_values.py", ".github/workflows/ifc-validate.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -53,6 +53,8 @@ jobs:
         env:
           DDC_IFC_TOOLKIT: ifcopenshell
         run: python tools/validate_ifc.py --require-external out/*.ifc4.ifc out/*.ifc4x3.ifc
+      - name: check quantities, properties and styles of IFC4 and IFC4x3
+        run: python tools/check_ifc_values.py out/*.ifc4.ifc out/*.ifc4x3.ifc
       # IFC2x3 files carry two unreferenced local placements each: reported, not yet a gate
       - name: validate IFC2x3 (advisory)
         continue-on-error: true

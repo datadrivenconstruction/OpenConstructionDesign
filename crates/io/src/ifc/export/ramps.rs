@@ -85,13 +85,20 @@ pub(super) fn items(
                         format!("Landing {}", k - flights + 1),
                     )
                 };
-                kids.push(c.rooted(
+                let kid = c.rooted(
                     class,
                     &format!("{kind}/{k}"),
                     id,
                     &label,
                     &[s(NONE), r(ppl), r(pds), s(NONE), s(pre)],
-                ));
+                );
+                if class == "IFCRAMPFLIGHT" {
+                    let vol = part.volume().abs();
+                    let q = [("GrossVolume", 2, vol), ("NetVolume", 2, vol)];
+                    let key = format!("{kind}-qto{k}");
+                    super::qto(c, g, &key, id, "Qto_RampFlightBaseQuantities", kid, &q);
+                }
+                kids.push(kid);
             }
             c.rel("IFCRELAGGREGATES", "ramp-parts", id, &[r(ent), list(&kids)]);
             all.extend(kids);

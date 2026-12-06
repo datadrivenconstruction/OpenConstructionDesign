@@ -1,5 +1,44 @@
 # Changelog
 
+## 1.7.1 (2026-12-05)
+
+### Assistant
+- After each Apply the touched elements are checked; findings show under the receipt, grouped, with zoom-to. New build rules: free wall ends, rooms without a door, components off their wall, plan sheets without dimensions.
+- Undo, redo and recent steps are tools of the assistant. Picking in 3D works through the assistant's drafts and their translucent shells.
+- Scene building refuses overlapping rooms, reports gaps (rooms without a door, storeys no stair joins, levels without a slab) and says which tools are off.
+- A turn meter shows tokens and cost per step, and a project cap is weighed against the costliest step. The journal export adds the action log as JSON or CSV.
+- Fixtures and shafts are placed on their level, and a reply names elements that are not. Texts longer than the stored limit are refused instead of cut; moves and copies beyond the typed-length limit are refused.
+- Plan cards group their steps with a tri-state box that pulls in dependencies.
+
+### Plans and sheets
+- Dimensions and tags come from one tool for the assistant and the ribbon.
+- Chain figures and labels keep off axis bubbles and other texts; the drawing set check counts every text on another text of a view.
+- Sheets draw every built-in material hatch as the screen does (steel, glass, stone, earth, water, stipple were blank).
+
+### Stairs
+- A stair cuts its well in the floor, once, in one undo step; the same well comes from the hand tool and the assistant, and a spiral stair gets one round opening.
+- A new opening never reuses a deleted shaft id. New checks: flight rise, stair outside its shaft, shaft that cuts nothing.
+- A stair is fitted to the riser, tread and width of the project's country.
+
+### Editing
+- Walls: joined runs and lifted devices drag the runs they join; locked storey runs stay in place.
+- Services: end-stretch grips, a typed end angle and typed run length, with hover texts in every language; cable pieces follow device connectors.
+- A project revision may change the kind of a system it made itself, and never moves hand edits of a run to another run.
+- Family part sizes ask before they change other instances.
+- Furniture placement takes rotation in degrees and puts hostless floor pieces on the slab top.
+
+### Export and import
+- IFC export writes base quantities for roofs, ceilings, stair flights and MEP segments, types for ceilings, pipes, ducts and cable carriers, colours for elements without a material, standard property sets, and wall corner joins.
+- An IFC patch measures reshaped stair and ramp parts again and keeps the line, class, name and unit of a kept quantity.
+- IFC import keeps layer functions and builds native runs for foreign MEP segments.
+
+### Speed
+- Model bodies are built in one pass per table; exports of models with many columns and walls no longer slow down quadratically.
+- The gate builds test binaries once per system and runs them in shards.
+
+### Updates
+- The program asks GitHub releases for a newer version, shows a card at start and a mark in the editor, and asks once before it connects.
+
 ## 1.7.0 (2026-12-04)
 
 ### First start

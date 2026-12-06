@@ -536,6 +536,45 @@ pub fn toggled(items: &[PlanItem], id: u32) -> Vec<(u32, bool)> {
     out
 }
 
+/// The marks of a group of items set at once, with what one click on each would pull along:
+/// checking pulls what they depend on, unchecking what depends on them. In id order.
+pub fn set_many(items: &[PlanItem], ids: &[u32], on: bool) -> Vec<(u32, bool)> {
+    let deps: std::collections::HashMap<u32, &[u32]> =
+        items.iter().map(|i| (i.id, i.depends_on.as_slice())).collect();
+    let mut users: std::collections::HashMap<u32, Vec<u32>> = Default::default();
+    for it in items {
+        for d in &it.depends_on {
+            users.entry(*d).or_default().push(it.id);
+        }
+    }
+    let mut seen: HashSet<u32> = HashSet::new();
+    let mut queue: Vec<u32> = ids.iter().copied().filter(|id| deps.contains_key(id)).collect();
+    while let Some(cur) = queue.pop() {
+        if !seen.insert(cur) {
+            continue;
+        }
+        let next: &[u32] = if on {
+            deps.get(&cur).copied().unwrap_or(&[])
+        } else {
+            users.get(&cur).map(Vec::as_slice).unwrap_or(&[])
+        };
+        queue.extend(next.iter().copied().filter(|n| deps.contains_key(n) && !seen.contains(n)));
+    }
+    let mut out: Vec<(u32, bool)> = seen.into_iter().map(|id| (id, on)).collect();
+    out.sort_unstable();
+    out
+}
+
+/// The state of a group's box: all, none or some of its items checked.
+pub fn group_state(items: &[PlanItem], ids: &[u32]) -> AllState {
+    let on = items.iter().filter(|i| i.checked && ids.contains(&i.id)).count();
+    match on {
+        0 => AllState::None,
+        n if n == ids.len() => AllState::All,
+        _ => AllState::Mixed,
+    }
+}
+
 /// Material and total deltas worth a place in the summary line; the headline ones first.
 pub fn headline_qty(qty: &[QtyDelta], max: usize) -> Vec<&QtyDelta> {
     let mut v: Vec<&QtyDelta> = qty
@@ -1320,6 +1359,25 @@ mod tests {
             item(4, false, &[]),
         ];
         assert_eq!(toggled(&items, 3), vec![(3, true), (2, true), (1, true)]);
+    }
+
+    #[test]
+    fn a_group_box_sets_its_items_and_what_they_pull() {
+        let items = [
+            item(1, false, &[]),
+            item(2, false, &[1]),
+            item(3, false, &[2]),
+            item(4, false, &[]),
+            item(5, true, &[3]),
+        ];
+        // checking the group {3, 4} brings back 2 and 1, which 3 needs
+        assert_eq!(set_many(&items, &[3, 4], true), vec![(1, true), (2, true), (3, true), (4, true)]);
+        // unchecking {2} takes 3 and 5 along, which depend on it
+        assert_eq!(set_many(&items, &[2], false), vec![(2, false), (3, false), (5, false)]);
+        assert_eq!(set_many(&items, &[9], true), vec![], "an id that is not on the card is skipped");
+        assert_eq!(group_state(&items, &[1, 2]), AllState::None);
+        assert_eq!(group_state(&items, &[4, 5]), AllState::Mixed);
+        assert_eq!(group_state(&items, &[5]), AllState::All);
     }
 
     #[test]

@@ -8,7 +8,7 @@ use super::EditorApp;
 use crate::ai::ui::checks::{self, Summary};
 use crate::editor::Editor;
 use crate::jobs::{Job, Poll, Progress};
-use ddc_model::checks::{run_all, CheckScope, Finding};
+use ddc_model::checks::{CheckScope, Finding};
 use ddc_model::Model;
 use ddc_ui::theme::{space, Role};
 use ddc_ui::widgets::{badge, Button, Tone};
@@ -198,7 +198,7 @@ fn start(ed: &Editor) -> Result<Job<Found>, String> {
 }
 
 fn run(m: &Model) -> Result<Found, String> {
-    run_all(m, None, &CheckScope::All, usize::MAX).map_err(|e| match e {
+    ddc_model::checks::run_with_build(m, None, &CheckScope::All, usize::MAX).map_err(|e| match e {
         ddc_model::Error::Cancelled => crate::jobs::CANCELLED.into(),
         e => e.to_string(),
     })
@@ -397,7 +397,7 @@ mod tests {
             r
         };
         assert_eq!(w.len(), 4);
-        let all = run_all(m, None, &CheckScope::All, usize::MAX).unwrap();
+        let all = ddc_model::checks::run_all(m, None, &CheckScope::All, usize::MAX).unwrap();
         let s = Summary::of(&all);
         assert_eq!(s.errors + s.warnings + s.notes, all.len());
     }

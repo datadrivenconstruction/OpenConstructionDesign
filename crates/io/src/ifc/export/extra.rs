@@ -60,6 +60,42 @@ fn ftext(v: &str) -> String {
     format!("IFCTEXT({})", text(v))
 }
 
+/// IfcRoofTypeEnum of a roof from its slopes.
+fn roof_predefined(kind: &RoofKind) -> &'static str {
+    match kind {
+        RoofKind::Footprint { slopes, mansard, .. } => {
+            let sloped = slopes.iter().filter(|x| x.map_or(false, |d| d > 0.0)).count();
+            if mansard.is_some() {
+                ".MANSARD_ROOF."
+            } else if sloped == 0 {
+                ".FLAT_ROOF."
+            } else if sloped == slopes.len() {
+                ".HIP_ROOF."
+            } else if sloped == 2 && slopes.len() == 4 {
+                ".GABLE_ROOF."
+            } else {
+                ".NOTDEFINED."
+            }
+        }
+        _ => ".NOTDEFINED.",
+    }
+}
+
+/// Area of the upward-facing triangles (the weather surface of a roof) and of their plan
+/// projection.
+fn upper_areas(m: &Mesh) -> (f64, f64) {
+    let (mut gross, mut plan) = (0.0, 0.0);
+    for t in &m.triangles {
+        let [a, b, c] = t.map(|i| m.positions[i as usize]);
+        let n = (b - a).cross(c - a);
+        if n.z > 0.0 {
+            gross += n.len() * 0.5;
+            plan += n.z * 0.5;
+        }
+    }
+    (gross, plan)
+}
+
 /// Element with an optional triangulated body placed at the storey origin.
 #[allow(clippy::too_many_arguments)]
 fn element(
@@ -337,10 +373,10 @@ pub(super) fn all(
             "IFCROOF",
             "roof",
             id,
-            &format!("Roof {id}"),
+            &super::labelled(sql, "Roof", "slab_type", sp.slab_type, id),
             None,
             None,
-            ".NOTDEFINED.",
+            roof_predefined(&sp.kind),
             mesh.as_ref(),
             elev,
         );
@@ -409,6 +445,13 @@ pub(super) fn all(
             }
         }
         pset(c, "roof-pset", id, "DDC_Roof", ent, fields);
+        if let Some(m) = mesh.as_ref() {
+            let (gross, plan) = upper_areas(m);
+            if gross > 0.0 {
+                let q = [("GrossArea", 1, gross), ("NetArea", 1, gross), ("ProjectedArea", 1, plan)];
+                super::qto(c, g, "roof-qto", id, "Qto_RoofBaseQuantities", ent, &q);
+            }
+        }
         out.push(ent);
     }
 
@@ -437,10 +480,14 @@ pub(super) fn all(
             "IFCCOVERING",
             "ceiling",
             id,
-            &format!("Ceiling {id}"),
+            &super::labelled(sql, "Ceiling", "slab_type", stype, id),
             &[s(NONE), r(spl), r(pds), s(NONE), s(".CEILING.")],
         );
         layer_usage(c, "ceiling-mat", id, ent, set);
+        let gross = super::ring_area(&rings[0]).abs();
+        let holes: f64 = rings.iter().skip(1).map(|h| super::ring_area(h).abs()).sum();
+        let q = [("GrossArea", 1, gross), ("NetArea", 1, (gross - holes).max(0.0))];
+        super::qto(c, g, "ceiling-qto", id, "Qto_CoveringBaseQuantities", ent, &q);
         out.push(ent);
     }
 

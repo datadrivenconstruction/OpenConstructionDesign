@@ -263,7 +263,9 @@ fn runs(plan: &PlanView) -> std::collections::HashMap<usize, (String, usize)> {
     out
 }
 
-/// Head of a group: what it makes in all, and its arrow. True when its rows are shown.
+/// Head of a group: its box (all, none or some of its items in Apply), what it makes in all,
+/// and its arrow; hover shows the group's elements. True when its rows are shown.
+#[allow(clippy::too_many_arguments)]
 fn run_head(
     ui: &mut Ui,
     cx: &Cx<'_>,
@@ -272,6 +274,8 @@ fn run_head(
     table: &str,
     at_cursor: bool,
     first: bool,
+    acts: &mut Vec<Action>,
+    hot: &mut Option<Vec<ElKey>>,
 ) -> bool {
     let (th, cat) = (cx.th, cx.cat);
     let id = egui::Id::new(("ai.plan.run", members[0].id, members.len()));
@@ -285,8 +289,20 @@ fn run_head(
     let key = format!("ai.stream.made.{table}");
     let said = cat.plural(&key, n as u64);
     let text = if said.contains("ai.stream.made") { cat.plural("ai.stream.made.total", n as u64) } else { said };
+    let member_ids: Vec<u32> = members.iter().map(|m| m.id).collect();
+    let state = logic::group_state(&plan.items, &member_ids);
     ui.push_id(id, |ui| {
-        kit::row(ui, |ui| {
+        let row = kit::row(ui, |ui| {
+            let mut on = state == logic::AllState::All;
+            let boxed = widgets::checkbox_mixed(ui, th, &mut on, state == logic::AllState::Mixed, "")
+                .on_hover_text(cat.plural("ai.items.group.tip", members.len() as u64));
+            if boxed.changed() {
+                acts.push(Action::SetChecked(logic::set_many(
+                    &plan.items,
+                    &member_ids,
+                    logic::all_click_target(state),
+                )));
+            }
             let tip = cat.t(if open { "ai.items.collapse" } else { "ai.items.expand" });
             let arrow = widgets::shell_kit::disclosure(ui, th, open, &tip).clicked();
             let label = egui::Label::new(
@@ -298,7 +314,17 @@ fn run_head(
                 open = !open;
                 ui.data_mut(|d| d.insert_temp(id, open));
             }
+            ui.min_rect()
         });
+        if ui.rect_contains_pointer(row) {
+            *hot = Some(
+                plan.diff
+                    .iter()
+                    .filter(|d| d.item.is_some_and(|i| member_ids.contains(&i)))
+                    .map(|d| d.key.clone())
+                    .collect(),
+            );
+        }
     });
     open
 }
@@ -891,7 +917,7 @@ pub fn card(
             if let Some((table, upto)) = heads.get(&i) {
                 let members = &plan.items[i..*upto];
                 let at = st.cursor.is_some_and(|c| members.iter().any(|m| m.id == c));
-                shut = !run_head(ui, cx, plan, members, table, at, i == 0);
+                shut = !run_head(ui, cx, plan, members, table, at, i == 0, acts, hot);
             } else if heads.values().any(|h| h.1 == i) {
                 shut = false;
             }

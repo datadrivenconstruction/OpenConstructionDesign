@@ -50,6 +50,7 @@ pub const HANDLERS: [(&str, Handler); 63] = [
     ("author_scene", super::scene_cmd::author_scene),
     ("create_room", super::room_cmd::create_room),
     ("place_footings", super::modify_cmds::place_footings),
+    ("annotate_plans", super::modify_cmds::annotate_plans),
     ("create_terrain", super::modify_cmds::create_terrain),
     ("set_material", super::modify_cmds::set_material),
     (ddc_ai::catalog::ELEM_SET, super::elem_tools::elem_set),
@@ -237,7 +238,49 @@ pub(super) fn reply(c: &Core, a: &Added) -> Done {
     o.finish().into()
 }
 
+/// `update_elements` on a type ref: only its new name, as the type catalog renames it.
+fn rename_type(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Option<Done>, String> {
+    use ddc_model::TypeKind;
+    let Some(list) = a["target"]["refs"].as_array() else {
+        return Ok(None);
+    };
+    let type_of = |r: &J| -> Option<(TypeKind, i64)> {
+        let (cat, id) = r.as_str()?.trim().split_once(':')?;
+        let k = match cat {
+            "wall_type" => TypeKind::Wall,
+            "slab_type" => TypeKind::Slab,
+            "member_type" => TypeKind::Member,
+            "comp_type" => TypeKind::Comp,
+            _ => return None,
+        };
+        Some((k, id.trim().parse().ok()?))
+    };
+    let types: Vec<(TypeKind, i64)> = list.iter().filter_map(type_of).collect();
+    if types.is_empty() {
+        return Ok(None);
+    }
+    let set = a["set"].as_object().ok_or("set must be an object")?;
+    let name = match set.get("name") {
+        Some(J::String(n)) if types.len() == 1 && list.len() == 1 && set.len() == 1 => n,
+        _ => return Err("a type takes only a new name here: one type ref and set {\"name\": \"...\"}; its layers: edit_wall_type; another type for elements: replace_type".into()),
+    };
+    let name = text_field(&json!({ "name": name }), "name")?.trim().to_string();
+    if name.is_empty() {
+        return Err("set.name: a type needs a name".into());
+    }
+    let (kind, id) = types[0];
+    let t = ddc_model::TypeRef::new(kind, id);
+    if c.ed.model.type_info(t).map_err(|e| e.to_string())?.is_none() {
+        return Err(format!("no such type: {}:{id}", kind.table()));
+    }
+    let act = super::modify_plan::ToolAct::RenameType { kind, id, name };
+    super::modify_cmds::add_op(c, a, cx, PlanOp::Tool(act)).map(Some)
+}
+
 fn update_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    if let Some(done) = rename_type(c, a, cx)? {
+        return Ok(done);
+    }
     let target = target_of(c, &a["target"])?;
     let set_arg = a["set"].as_object().ok_or("set must be an object")?;
     if set_arg.is_empty() {
@@ -442,8 +485,14 @@ pub(super) fn type_ref(c: &Core, o: &J, table: &str) -> Result<Option<ElRef>, St
     }))
 }
 
-pub(super) fn text_field(o: &J, k: &str) -> String {
-    fmt::text(o[k].as_str().unwrap_or_default())
+/// A text the model stores: too long is refused, never stored with a cut mark.
+pub(super) fn text_field(o: &J, k: &str) -> Result<String, String> {
+    let s = fmt::visible(o[k].as_str().unwrap_or_default());
+    let n = s.chars().count();
+    if n > fmt::TEXT_MAX {
+        return Err(format!("{k}: {n} characters, at most {} are kept; give a shorter text", fmt::TEXT_MAX));
+    }
+    Ok(s)
 }
 
 /// The stair shape an item asks for: `shape` names the kind, the numbers sit beside it.
@@ -497,8 +546,8 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
         },
         "room" => NewElem::Room {
             level,
-            name: text_field(o, "name"),
-            number: text_field(o, "number"),
+            name: text_field(o, "name")?,
+            number: text_field(o, "number")?,
             point: p2(&o["point"], "point")?,
             height: pos(o, "height", STOREY)?,
             kind: super::gen_import::kind_arg(o, "kind")?,
@@ -655,7 +704,7 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
         }
         "curtain" => NewElem::Curtain {
             level,
-            name: text_field(o, "name"),
+            name: text_field(o, "name")?,
             a: p2(&o["a"], "a")?,
             b: p2(&o["b"], "b")?,
             base_offset: f(o, "base_offset", 0.0)?,
@@ -1229,8 +1278,8 @@ fn add_param(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
         name,
         ptype,
         per_type: a["per_type"].as_bool().unwrap_or(false),
-        unit: text_field(a, "unit"),
-        group: text_field(a, "group"),
+        unit: text_field(a, "unit")?,
+        group: text_field(a, "group")?,
         guid,
         categories,
     };

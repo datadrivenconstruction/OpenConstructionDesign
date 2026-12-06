@@ -328,6 +328,9 @@ fn modify_scenario(id: &str, wall: i64, level: i64) -> Vec<Script> {
             let (a, b) = (format!("wall:{}", wall + 2), format!("wall:{wall}"));
             return vec![tool(id, json!({"title": id, "line": a, "line_at": [13.0, 1.0], "to": b}))];
         }
+        "annotate_plans" => {
+            return vec![tool(id, json!({"title": id, "levels": [format!("level:{level}")]}))];
+        }
         "pin_elements" => json!({"pinned": true}),
         "join_elements" => {
             let both = [format!("wall:{wall}"), format!("wall:{}", wall + 1)];

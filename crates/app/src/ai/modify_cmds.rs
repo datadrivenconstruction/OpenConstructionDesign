@@ -11,6 +11,7 @@ use super::session::{Core, Done};
 use super::tools_write::{added_of, note_skips, reply, target_of, title_of, why_of};
 use ddc_ai::registry::{CmdError, ErrorCode};
 use ddc_ai::CallCx;
+use ddc_model::TagCat;
 use serde_json::Value as J;
 
 /// Most copies one call makes (`limits::COPIES`, a setting).
@@ -236,6 +237,68 @@ pub fn place_footings(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
     add_op(c, a, cx, PlanOp::Tool(ToolAct::FootingsUnderColumns { level }))
 }
 
+/// Plans dimensioned and tagged as the Annotate tab's Auto dimensions and Tag all do: the same
+/// model calls, so the person and the assistant get the same chains and the same tag places.
+pub fn annotate_plans(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    let levels = match &a["levels"] {
+        J::Null => {
+            let all = levels(&c.ed.model).map_err(|e| e.to_string())?;
+            let walls = |lv: i64| {
+                c.ed.model
+                    .sql()
+                    .query_row("SELECT count(*) FROM wall WHERE level=?1", [lv], |r| r.get::<_, i64>(0))
+                    .unwrap_or(0)
+            };
+            all.into_iter().map(|l| l.0).filter(|lv| walls(*lv) > 0).collect()
+        }
+        J::Array(v) => {
+            let mut out = vec![];
+            for l in v {
+                let id = level_arg(c, &serde_json::json!({ "level": l }), "level")?;
+                if !out.contains(&id) {
+                    out.push(id);
+                }
+            }
+            out
+        }
+        _ => return Err(bad("levels", "needs a list of level:ID or names")),
+    };
+    if levels.is_empty() {
+        return Err(bad("levels", "no level has walls to dimension or tag"));
+    }
+    let flag = |k: &str, default: bool| match &a[k] {
+        J::Null => Ok(default),
+        J::Bool(b) => Ok(*b),
+        _ => Err(bad(k, "needs true or false")),
+    };
+    let dims = flag("dimensions", true)?;
+    let leader = flag("leader", false)?;
+    let cats = match &a["tags"] {
+        // the Tag all window's order, so both give the same tag rows
+        J::Null => vec![TagCat::Door, TagCat::Window, TagCat::Room],
+        J::Array(v) => {
+            let mut out = vec![];
+            for t in v {
+                let cat = match t.as_str() {
+                    Some("room") => TagCat::Room,
+                    Some("door") => TagCat::Door,
+                    Some("window") => TagCat::Window,
+                    _ => return Err(bad("tags", "needs room, door or window")),
+                };
+                if !out.contains(&cat) {
+                    out.push(cat);
+                }
+            }
+            out
+        }
+        _ => return Err(bad("tags", "needs a list of room, door, window")),
+    };
+    if !dims && cats.is_empty() {
+        return Err(bad("tags", "nothing asked: give tags or dimensions"));
+    }
+    add_op(c, a, cx, PlanOp::Tool(ToolAct::Annotate { levels, dims, cats, leader }))
+}
+
 /// Most survey points one call may carry (`limits::TERRAIN_POINTS`, a setting).
 pub fn max_terrain_points() -> usize {
     ddc_ai::limits::TERRAIN_POINTS.get_us()
@@ -380,6 +443,9 @@ pub fn move_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
     if by.0.hypot(by.1).hypot(by.2) < 1e-9 {
         return Err(bad("by", "a move by zero changes nothing"));
     }
+    if by.0.hypot(by.1).hypot(by.2) > crate::units::MAX_LEN {
+        return Err(bad("by", &format!("a move further than {} m is refused, as typed in a move", crate::units::MAX_LEN)));
+    }
     add(c, a, cx, ModifyAct::Move { by })
 }
 
@@ -400,6 +466,9 @@ pub fn copy_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
         };
         if p.0.hypot(p.1).hypot(p.2) < 1e-9 {
             return Err(bad(&format!("offsets[{i}]"), "a copy in place would overlap"));
+        }
+        if p.0.hypot(p.1).hypot(p.2) > crate::units::MAX_LEN {
+            return Err(bad(&format!("offsets[{i}]"), &format!("a copy further than {} m away is refused", crate::units::MAX_LEN)));
         }
         by.push(p);
     }

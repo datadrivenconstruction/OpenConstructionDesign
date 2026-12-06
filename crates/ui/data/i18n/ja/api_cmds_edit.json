@@ -18,6 +18,7 @@
  "api.cmd.place_rooms": "レベル内のすべての閉じた領域に部屋を配置",
  "api.cmd.join_elements": "形状の結合を作成、解除、または切り替え",
  "api.cmd.place_footings": "レベル内のすべての柱の下に基礎を配置",
+ "api.cmd.annotate_plans": "平面図に寸法とタグを付ける",
  "api.cmd.create_terrain": "測量点または傾斜面から地形を作成",
  "api.cmd.set_material": "マテリアルの3D表示を設定",
  "api.cmd.script_recipes": "自由形状の構造のスクリプト部品とレシピを読む",

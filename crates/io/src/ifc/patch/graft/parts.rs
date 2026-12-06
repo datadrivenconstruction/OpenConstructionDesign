@@ -362,6 +362,7 @@ pub(super) fn edit_whole(
 
     // kept parts: compared first, so the unchanged ones stay byte for byte
     let mut memo = Memo::new();
+    let mut reshaped: Vec<(u32, u32)> = vec![];
     let mut fresh: Vec<(u32, String, u32)> = vec![];
     for (k, pg, have) in &plan {
         let Some(f) = *have else {
@@ -389,9 +390,11 @@ pub(super) fn edit_whole(
         a[1] = fa[1].to_vec();
         o.swap(f, &ty, &join_args(&a));
         o.stale.insert(f);
+        reshaped.push((f, *k));
         o.edited += 1;
         o.touched.push(pg.clone());
     }
+    remeasure(tx, src, &reshaped, o, ctl)?;
     for (k, pg, n) in &fresh {
         let ent = ex
             .ent(*k)
@@ -700,4 +703,117 @@ pub(super) fn sync_set(
         o.swap(id, &p.ty, &join_args(&a));
     }
     Ok(())
+}
+
+/// The quantity lines of reshaped kept parts take the export's values (by name, in the file's
+/// units), so the part keeps a set that holds. A part whose set cannot be matched line for line
+/// is left to the general rule: the set leaves it.
+fn remeasure(
+    tx: &Tx<'_>,
+    src: &Path,
+    reshaped: &[(u32, u32)],
+    o: &mut Out,
+    ctl: Option<&Arc<Progress>>,
+) -> Result<(), PatchError> {
+    if reshaped.is_empty() {
+        return Ok(());
+    }
+    // a part's own set: the one relation that names the part alone
+    let mut set_of: HashMap<u32, u32> = HashMap::new();
+    for &(f, _) in reshaped {
+        for r in tx.ix.rels_of(f, DEFINES) {
+            if o.remove.contains(&r.id) {
+                continue;
+            }
+            let a = split_top(&r.args);
+            let Some(set) = a.get(5).and_then(|v| single_ref(v)) else { continue };
+            if related(&a) == [f] && tx.ix.type_name(set) == Some("IFCELEMENTQUANTITY") {
+                set_of.insert(f, set);
+            }
+        }
+    }
+    if set_of.is_empty() {
+        return Ok(());
+    }
+    let sets = probe(src, &set_of.values().copied().collect(), ctl)?;
+    let items_of = |p: &Probe| -> Vec<u32> {
+        split_top(&p.args)
+            .get(5)
+            .and_then(|v| list_items(v))
+            .map(|l| l.iter().filter_map(|t| single_ref(t)).collect())
+            .unwrap_or_default()
+    };
+    let wanted: HashSet<u32> = sets.values().flat_map(|p| items_of(p)).collect();
+    let lines = probe(src, &wanted, ctl)?;
+    for &(f, k) in reshaped {
+        let Some(set) = set_of.get(&f).and_then(|s| sets.get(s)) else { continue };
+        let fresh = export_quantities(tx, k);
+        let mut swaps: Vec<(u32, String, Vec<u8>)> = vec![];
+        let mut whole = !fresh.is_empty();
+        for q in items_of(set) {
+            let Some(p) = lines.get(&q).filter(|p| !p.ty.is_empty()) else {
+                whole = false;
+                break;
+            };
+            let a = split_top(&p.args);
+            let name = a.first().and_then(|v| string_arg(v));
+            match name.and_then(|n| fresh.get(&n)) {
+                Some((ty, v)) if *ty == p.ty && a.len() > 3 => {
+                    // a line with its own unit holds what the export wrote; an unset unit is
+                    // the project's
+                    let k = match (ty.as_str(), a.get(2).is_some_and(|u| *u == b"$")) {
+                        ("IFCQUANTITYLENGTH", true) => tx.u.length,
+                        ("IFCQUANTITYAREA", true) => tx.u.area,
+                        ("IFCQUANTITYVOLUME", true) => tx.u.volume,
+                        _ => 1.0,
+                    };
+                    let mut b = owned(&a);
+                    b[3] = crate::ifc::step::real(v / k).into_bytes();
+                    swaps.push((q, p.ty.clone(), join_args(&b)));
+                }
+                _ => {
+                    whole = false;
+                    break;
+                }
+            }
+        }
+        if whole {
+            for (q, ty, args) in swaps {
+                o.swap(q, &ty, &args);
+            }
+            o.remeasured.insert(f);
+        }
+    }
+    Ok(())
+}
+
+/// Quantity lines the export gives export part `k`: name to (class, value in metres).
+fn export_quantities(tx: &Tx<'_>, k: u32) -> HashMap<String, (String, f64)> {
+    let mut out = HashMap::new();
+    for &ri in tx.ex.by_ref.get(&k).into_iter().flatten() {
+        let (ty, args) = &tx.ex.rels[ri];
+        let a = split_top(args);
+        if ty != DEFINES || related(&a) != [k] {
+            continue;
+        }
+        let Some(set) = a.get(5).and_then(|v| single_ref(v)).and_then(|s| tx.ex.ent(s)) else {
+            continue;
+        };
+        if upper(set.ty) != "IFCELEMENTQUANTITY" {
+            continue;
+        }
+        let items = split_top(set.args).get(5).and_then(|v| list_items(v)).unwrap_or_default();
+        for q in items.iter().filter_map(|t| single_ref(t)) {
+            let Some(e) = tx.ex.ent(q) else { continue };
+            let qa = split_top(e.args);
+            let value = qa
+                .get(3)
+                .and_then(|v| std::str::from_utf8(v).ok())
+                .and_then(ddc_model::num_text::parse_invariant);
+            if let (Some(n), Some(v)) = (qa.first().and_then(|v| string_arg(v)), value) {
+                out.insert(n, (upper(e.ty), v));
+            }
+        }
+    }
+    out
 }
