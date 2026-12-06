@@ -676,6 +676,11 @@ fn shown() -> Option<Arc<PreviewSet>> {
     SHOWN.with(|s| s.borrow().set.clone())
 }
 
+/// A draft is drawn on the canvas now (a set with rev 0 is still shown).
+pub fn is_shown() -> bool {
+    SHOWN.with(|s| s.borrow().set.is_some())
+}
+
 /// Part of the scene key: 0 without a preview. The theme is in it because the colours are baked
 /// into the meshes.
 pub fn rev() -> u64 {

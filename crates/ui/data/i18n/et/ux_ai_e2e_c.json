@@ -1,6 +1,0 @@
-{
- "ux_ai_e2e_c.badge.apply": "Rakenda",
- "ux_ai_e2e_c.badge.apply_tip": "Kirjutab mustandi mudelisse ühe tagasivõtusammuna. Kui mustandi kaart on peidus, avaneb see enne.",
- "ux_ai_e2e_c.badge.reject": "Lükka tagasi",
- "ux_ai_e2e_c.badge.reject_tip": "Loobub mustandist. Mudel jääb samaks. Kuni mustand on näha, teeb Võta tagasi sama."
-}

@@ -1,0 +1,6 @@
+{
+ "ai.draft_badge.apply": "Aplicar",
+ "ai.draft_badge.apply_tip": "Escribe el borrador en el modelo como un solo paso de deshacer. Si la tarjeta del borrador está oculta, se abre primero.",
+ "ai.draft_badge.reject": "Rechazar",
+ "ai.draft_badge.reject_tip": "Descarta el borrador. El modelo queda como está. Deshacer hace lo mismo mientras se muestra un borrador."
+}

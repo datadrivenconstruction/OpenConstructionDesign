@@ -1,0 +1,6 @@
+{
+ "ai.draft_badge.apply": "Áp dụng",
+ "ai.draft_badge.apply_tip": "Ghi bản nháp vào mô hình thành một bước hoàn tác. Nếu thẻ của bản nháp đang ẩn, thẻ sẽ mở trước.",
+ "ai.draft_badge.reject": "Từ chối",
+ "ai.draft_badge.reject_tip": "Bỏ bản nháp. Mô hình giữ nguyên. Khi đang hiện bản nháp, Hoàn tác cũng làm như vậy."
+}
