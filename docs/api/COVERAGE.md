@@ -320,7 +320,7 @@ Every interactive command is one row below, with one of these kinds.
 | `mgr.object_styles` | dialog |  | object styles window |
 | `mgr.open_big` | file |  | open big file in background |
 | `mgr.params` | dialog |  | parameters panel |
-| `mgr.phases` | dialog |  | phases window |
+| `mgr.phases` | api | `set_view_phase` | phases window; view phase and filter per view |
 | `mgr.project_info` | dialog |  | project info window |
 | `mgr.project_params` | dialog |  | project parameters window |
 | `mgr.purge` | dialog |  | purge list dialog; purge_unused data_ui.rs:956 inside |
