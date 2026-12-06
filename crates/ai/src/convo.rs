@@ -26,8 +26,7 @@ fn system_base() -> String {
     let mut s = toolset::system_text(SYSTEM_RAW, toolset::generator_tools());
     if crate::exp_variant::on("i5") {
         s.push_str(crate::exp_variant::ORDER_LINE);
-        s.push('
-');
+        s.push('\n');
     }
     s
 }
