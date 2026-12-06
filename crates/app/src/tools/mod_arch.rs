@@ -74,6 +74,9 @@ mod tests_rm4;
 #[cfg(test)]
 #[path = "tests_sk1.rs"]
 mod tests_sk1;
+#[cfg(test)]
+#[path = "tests_slab_ed.rs"]
+mod tests_slab_ed;
 #[path = "ui.rs"]
 mod ui;
 #[path = "zone.rs"]

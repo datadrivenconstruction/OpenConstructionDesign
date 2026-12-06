@@ -639,4 +639,29 @@ mod scope_tests {
         p.query = "wall".into();
         assert!(p.rows(&r, &Catalog::new(crate::Lang::Ru)).contains(&"arch.wall".to_string()));
     }
+
+    /// The ceiling's name in every language finds the floor slab too, and each row says which
+    /// one it makes; the floor's compact caption never reads as the ceiling.
+    #[test]
+    fn floor_and_ceiling_are_both_found_and_told_apart() {
+        let r = Registry::builtin();
+        let (floor, ceil) = (r.get("arch.floor").unwrap(), r.get("arch.ceiling").unwrap());
+        for &lang in crate::Lang::listed() {
+            let c = Catalog::new(lang);
+            let (fl, cl) = (row_label(&c, floor), row_label(&c, ceil));
+            assert!(fl != cl && fl.contains(" \u{b7} ") && cl.contains(" \u{b7} "), "{lang:?}: {fl} / {cl}");
+            let tile = c.t("cmd.arch.floor.tile");
+            assert_ne!(tile.to_lowercase(), c.t("cmd.arch.ceiling").to_lowercase(), "{lang:?}");
+        }
+        let de = Catalog::new(crate::Lang::De);
+        let mut p = Palette::default();
+        p.query = "Decke".into();
+        let rows = p.rows(&r, &de);
+        for id in ["arch.floor", "arch.ceiling"] {
+            assert!(rows.iter().any(|x| x == id), "Decke: {id} missing in {rows:?}");
+        }
+        // what it makes finds it, in English too
+        p.query = "slab at the level".into();
+        assert_eq!(p.rows(&r, &Catalog::new(crate::Lang::En)).first().map(String::as_str), Some("arch.floor"));
+    }
 }
