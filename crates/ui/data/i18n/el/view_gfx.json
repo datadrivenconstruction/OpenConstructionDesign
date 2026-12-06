@@ -179,6 +179,7 @@
  "view_props.far_clip": "Μακρινή αποκοπή",
  "view_props.far_clip_tip": "Απόκρυψη όσων βρίσκονται πέρα από το βάθος της προβολής",
  "view_props.far_depth": "Βάθος προβολής",
+ "view_props.cut": "Τομή",
  "view_props.section_box_tip": "Περικόψτε την 3D προβολή με ένα πλαίσιο· σύρετε τις λαβές του για αλλαγή μεγέθους",
  "view_props.template": "Πρότυπο προβολής",
  "view_props.template_none": "Κανένα",

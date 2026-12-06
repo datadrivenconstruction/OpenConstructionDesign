@@ -463,7 +463,7 @@ fn nothing_selected_shows_the_view_properties() {
         for w in WIDTHS {
             let d = draw_in(Pick::Nothing, lang, w);
             let ru = lang == Lang::Ru;
-            for k in ["view_props.scale", "view_props.zoom", "view_props.detail", "view_range.cut", "view_props.crop", "view_props.template"] {
+            for k in ["view_props.scale", "view_props.zoom", "view_props.detail", "view_props.cut", "view_props.crop", "view_props.template"] {
                 let want = crate::tr_lang(ru, k, &[]);
                 assert!(has_text(&d, &want), "{lang:?} {w}: no {k} row");
             }

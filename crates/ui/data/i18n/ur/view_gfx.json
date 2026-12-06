@@ -179,6 +179,7 @@
  "view_props.far_clip": "دور کا کلپ",
  "view_props.far_clip_tip": "ویو کی گہرائی سے آگے کی چیزیں چھپائیں",
  "view_props.far_depth": "ویو کی گہرائی",
+ "view_props.cut": "کٹ سطح",
  "view_props.section_box_tip": "تھری ڈی ویو کو باکس سے کراپ کریں؛ سائز بدلنے کے لیے اس کے ہینڈل کھینچیں",
  "view_props.template": "ویو ٹیمپلیٹ",
  "view_props.template_none": "کوئی نہیں",
