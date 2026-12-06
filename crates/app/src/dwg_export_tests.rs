@@ -172,7 +172,7 @@ fn edits_made_during_the_build_do_not_reach_the_file() {
     a.ed.model.delete_sheet(all[1].0).unwrap();
     a.ed.model.add_level("Level 3", 6.0).unwrap();
     assert_ne!(direct(&a), want, "the live model really changed");
-    let copy = r.snap._files.0.clone();
+    let copy = r.snap._files.as_ref().unwrap().0.clone();
     assert!(copy.exists(), "the run reads its own copy");
     for _ in 0..4000 {
         if r.finished() {
