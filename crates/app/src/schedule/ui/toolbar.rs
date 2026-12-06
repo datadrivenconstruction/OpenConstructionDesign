@@ -234,22 +234,6 @@ fn bar_icon(
     widgets::rich_tooltip_reason(r, th, title, desc, "", reason)
 }
 
-/// What the view bar offers: save as a new view (or the open view's changes), show the selected
-/// rows' elements in the view. Pure, so it is tested without a frame.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ViewBar {
-    /// A table is there to store as a view.
-    pub save_new: bool,
-    /// The open view's name and whether this tab differs from it.
-    pub open: Option<(String, bool)>,
-    /// Selected elements that have a row here.
-    pub show: usize,
-}
-
-pub fn view_bar_state(has_table: bool, open: Option<(String, bool)>, show: usize) -> ViewBar {
-    ViewBar { save_new: has_table, open, show }
-}
-
 fn keep_open_menu(resp: &egui::Response) -> egui::Popup<'_> {
     egui::Popup::menu(resp).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
 }
@@ -281,17 +265,16 @@ impl View {
                 .collect(),
             None => vec![],
         };
-        let st = view_bar_state(self.table.is_some(), self.view_head.clone(), rows.len());
         let t = |k: &str| crate::tr(k, &[]);
         if bar_icon(ui, th, "close", true, &t("schv.close"), &t("schv.close_tip"), "").clicked() {
             acts.push(Action::Close);
         }
-        let show = bar_icon(ui, th, "zoom-sel", st.show > 0, &t("schv.show"), &t("schv.show_tip"), &t("schv.show_none"));
+        let show = bar_icon(ui, th, "zoom-sel", !rows.is_empty(), &t("schv.show"), &t("schv.show_tip"), &t("schv.show_none"));
         if show.clicked() {
             acts.push(Action::Show(rows));
         }
         ui.add_space(space::XS);
-        match (&st.open, self.open_view.as_ref()) {
+        match (&self.view_head, self.open_view.as_ref()) {
             (Some((name, changed)), Some((key, _))) => {
                 let desc = crate::tr("schv.save_tip", &[("name", name)]);
                 let r = bar_icon(ui, th, "save", *changed, &t("schv.save"), &desc, &t("schv.save_none"));
@@ -302,7 +285,7 @@ impl View {
                 widgets::badge(ui, th, &chip, Tone::Neutral).on_hover_text(t("schv.shown_tip"));
             }
             _ => {
-                let r = bar_icon(ui, th, "view-save", st.save_new, &t("schv.save_new"), &t("schv.save_new_tip"), &t("sched_toolbar.need_table"));
+                let r = bar_icon(ui, th, "view-save", self.table.is_some(), &t("schv.save_new"), &t("schv.save_new_tip"), &t("sched_toolbar.need_table"));
                 if r.clicked() {
                     acts.push(Action::SaveView);
                 }

@@ -24,6 +24,8 @@
 //!   sheet-demo canvas|active|print|props|sets     demo sheets with a title block
 //!   update-demo toast|dialog|news|card|mark|ask|hidden  a newer release announced, or the question
 //!   open-sheet N      the project's N-th sheet (1-based) in the view area
+//!   sched-demo save|show|changed|sheet   the walls tab as a schedule view, rows selected, a changed
+//!                     sort, or the view on a new sheet
 //!   error TEXT        an error toast with that text (a literal \n starts its details)
 //!   reset             a fresh editor on the same setup (scenes of one script stay apart)
 //!   key ctrl+K        a key with modifiers (ctrl, shift, alt), e.g. ctrl+k for the palette
@@ -74,6 +76,7 @@ const ACTIONS: &[&str] = &[
     "onboard",
     "sheet-demo",
     "update-demo",
+    "sched-demo",
     "reset",
     "level",
     "fit",
@@ -669,6 +672,7 @@ pub fn run(
                 crate::sheet_view::open(id);
             }
             "update-demo" => crate::update::demo(&mut app, &s.arg).map_err(|e| err(&e))?,
+            "sched-demo" => app.sched_demo(&s.arg).map_err(|e| err(&e))?,
             "reset" => {
                 crate::update::demo_reset();
                 crate::sheet_view::with(|st| *st = Default::default());
