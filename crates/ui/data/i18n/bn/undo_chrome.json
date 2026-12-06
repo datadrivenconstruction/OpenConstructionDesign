@@ -1,5 +1,6 @@
 {
  "undo.action": "ফিরিয়ে আনুন",
  "undo.action_keys": "ফিরিয়ে আনুন ({keys})",
- "undo.ai_applied": "পরিবর্তন প্রয়োগ হয়েছে"
+ "undo.ai_applied": "পরিবর্তন প্রয়োগ হয়েছে",
+ "undo.ai_step": "AI: {title}"
 }

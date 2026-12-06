@@ -1,5 +1,6 @@
 {
  "undo.action": "Bekor qilish",
  "undo.action_keys": "Bekor qilish ({keys})",
- "undo.ai_applied": "O'zgarishlar qo'llandi"
+ "undo.ai_applied": "O'zgarishlar qo'llandi",
+ "undo.ai_step": "AI: {title}"
 }

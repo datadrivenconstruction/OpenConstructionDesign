@@ -1,5 +1,6 @@
 {
  "undo.action": "Kumoa",
  "undo.action_keys": "Kumoa ({keys})",
- "undo.ai_applied": "Muutokset käytetty"
+ "undo.ai_applied": "Muutokset käytetty",
+ "undo.ai_step": "AI: {title}"
 }

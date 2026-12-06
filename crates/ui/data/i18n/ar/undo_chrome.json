@@ -1,5 +1,6 @@
 {
  "undo.action": "تراجع",
  "undo.action_keys": "تراجع ({keys})",
- "undo.ai_applied": "طُبّقت التغييرات"
+ "undo.ai_applied": "طُبّقت التغييرات",
+ "undo.ai_step": "ذكاء: {title}"
 }

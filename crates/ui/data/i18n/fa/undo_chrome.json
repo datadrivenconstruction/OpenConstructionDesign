@@ -1,5 +1,6 @@
 {
  "undo.action": "واگرد",
  "undo.action_keys": "واگرد ({keys})",
- "undo.ai_applied": "تغییرات اعمال شد"
+ "undo.ai_applied": "تغییرات اعمال شد",
+ "undo.ai_step": "AI: {title}"
 }

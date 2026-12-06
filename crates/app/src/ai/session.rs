@@ -600,7 +600,7 @@ pub struct Core {
     /// The undo or redo the last call accepted, until the surface takes it.
     pub hist_ask: Option<super::history::Ask>,
     /// The language of the last request in the person's own words.
-    pub run_lang: &'static str,
+    pub run_lang: String,
     /// How much the turns ask; whether this request already had its one "decide" turn, whether
     /// one follows the turn that just ended, and the plan items the turn started with.
     pub ask: super::ask_level::AskLevel,
@@ -1685,7 +1685,7 @@ impl Core {
         };
         let decide = text == super::ask_level::DECIDE_TEXT;
         if text != crate::ai::ui::connect::CONTINUE_TEXT && !decide {
-            self.run_lang = super::run_end::answer_language(&text);
+            self.run_lang = super::run_end::answer_language_for(&text, ddc_ui::i18n::current().code());
         }
         self.ask_retried &= decide;
         self.ask_items0 = self.plan.items.len();
@@ -2270,7 +2270,7 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
         hist_open: false,
         hist_redo: false,
         hist_ask: None,
-        run_lang: "the language of the request",
+        run_lang: "the language of the request".to_string(),
         ask: Default::default(),
         ask_retried: false,
         ask_retry: false,
