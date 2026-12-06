@@ -1,0 +1,7 @@
+{
+ "unit_fmt.units.in_field": "{field}: {why}",
+ "unit_fmt.field.distance": "Разстояние",
+ "unit_fmt.field.elevation": "Кота",
+ "unit_fmt.field.offset": "Отстъп",
+ "unit_fmt.field.value": "Стойност"
+}

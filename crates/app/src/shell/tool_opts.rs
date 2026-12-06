@@ -137,6 +137,11 @@ pub(super) enum ToolKind {
     Opening { sill: bool, typed: bool },
 }
 
+/// Another tool owns the option bar (terrain): the wall type and height must not show in it.
+pub(super) fn other_tool_owns_bar(ed: &crate::editor::Editor) -> bool {
+    crate::topo::command(ed).is_some()
+}
+
 pub(super) fn tool_kind(
     mode: Mode,
     curtain: bool,
@@ -198,7 +203,8 @@ pub(super) fn opt_groups(
         push(GroupId::Opening, items);
     }
     push(GroupId::Level, vec![Item::Level]);
-    if matches!(kind, ToolKind::Wall | ToolKind::Curtain) {
+    // a curtain wall has its own fields: the wall type and height are not its options (Review S3)
+    if kind == ToolKind::Wall {
         push(
             GroupId::Wall,
             vec![Item::WallType, Item::Num(Field::WallH)],
@@ -529,6 +535,18 @@ mod tests {
         }
     }
 
+    /// Review S3: no wall type or height in the curtain wall or terrain option bar.
+    #[test]
+    fn wall_type_and_height_do_not_leak_into_curtain_or_terrain() {
+        let g = opt_groups(Mode::Polyline, true, None, true);
+        assert!(!ids(&g).contains(&GroupId::Wall));
+        assert!(!all_items(&g).contains(&Item::WallType));
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        assert!(!other_tool_owns_bar(&ed));
+        crate::topo::arm(&mut ed, crate::topo::Tool::Points, ddc_ui::Lang::En);
+        assert!(other_tool_owns_bar(&ed));
+    }
+
     #[test]
     fn curtain_adds_four_spacing_and_mullion_fields() {
         let g = opt_groups(Mode::Polyline, true, None, true);
@@ -538,7 +556,6 @@ mod tests {
                 GroupId::Arc,
                 GroupId::Curtain,
                 GroupId::Level,
-                GroupId::Wall,
                 GroupId::Units
             ]
         );

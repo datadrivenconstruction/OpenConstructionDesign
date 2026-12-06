@@ -213,6 +213,7 @@ pub(crate) fn typed_count(text: &str, mark: crate::units::DecimalMark) -> Option
 fn bad_length_text(e: &crate::units::InputError, text: &str, mark: crate::units::DecimalMark) -> String {
     let ru = mark == crate::units::DecimalMark::Comma;
     let why = crate::units::typed_error_text(e, text, ru);
+    let why = crate::tr_lang(ru, "unit_fmt.units.in_field", &[("field", &crate::tr_lang(ru, crate::units::UnitField::Distance.key(), &[])), ("why", &why)]);
     crate::tr_lang(ru, "pair_input.op.bad_length", &[("text", text), ("why", &why)])
 }
 

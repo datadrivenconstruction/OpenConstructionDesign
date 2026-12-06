@@ -1,0 +1,7 @@
+{
+ "unit_fmt.units.in_field": "{field}: {why}",
+ "unit_fmt.field.distance": "فاصلہ",
+ "unit_fmt.field.elevation": "بلندی",
+ "unit_fmt.field.offset": "آفسیٹ",
+ "unit_fmt.field.value": "قدر"
+}
