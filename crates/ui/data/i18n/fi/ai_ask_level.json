@@ -1,0 +1,11 @@
+{
+ "ai.ask.just_do": "Tee vain",
+ "ai.ask.balanced": "Tasapainoinen",
+ "ai.ask.ask_more": "Kysy enemmän",
+ "ai.ask.just_do_tip": "Ei kysymyksiä: avustaja valitsee järkevät oletusarvot, luettelee jokaisen oletuksen vaiheen yhteenvedossa ja ottaa suunnitelman heti käyttöön yhtenä kumottavana vaiheena. Hyvin suuret muutokset odottavat silti sinua.",
+ "ai.ask.balanced_tip": "Kysyy vain, kun pakollinen arvo puuttuu eikä sille ole turvallista oletusta. Suunnitelmat, jotka poistavat tai muuttavat paljon, odottavat Käytä-valintaasi.",
+ "ai.ask.ask_more_tip": "Kysyy kaikesta epäselvästä ennen rakentamista, näyttää aina suunnitelman eikä ota mitään käyttöön ennen vahvistustasi.",
+ "ai.ask.project_off": "Pidä tämä taso vain tässä projektissa",
+ "ai.ask.project_on": "Tällä projektilla on oma tasonsa. Napsauta palataksesi omaan oletukseesi.",
+ "ai.ask.deciding": "Tee vain: ei kysymyksiä, avustaja päättää järkevillä oletusarvoilla."
+}
