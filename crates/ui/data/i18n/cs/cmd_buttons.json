@@ -15,5 +15,6 @@
  "hint.equipment.place": "Zařízení: vyberte umístění · Esc — ukončit",
  "cmd_buttons.table.opened": "Tabulka otevřena vedle modelu",
  "cmd_buttons.circuits.tip": "Otevřít seznam elektrických okruhů tohoto modelu",
- "cmd_buttons.plan.already": "Už jste v pohledu Půdorys"
+ "cmd_buttons.plan.already": "Už jste v pohledu Půdorys",
+ "cmd_buttons.table.already": "Tabulka je už otevřená"
 }

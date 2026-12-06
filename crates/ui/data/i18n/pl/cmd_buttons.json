@@ -15,5 +15,6 @@
  "hint.equipment.place": "Urządzenie: wskaż położenie · Esc, aby wyjść",
  "cmd_buttons.table.opened": "Tabela otwarta obok modelu",
  "cmd_buttons.circuits.tip": "Otwórz listę obwodów elektrycznych tego modelu",
- "cmd_buttons.plan.already": "Jesteś już w widoku rzutu"
+ "cmd_buttons.plan.already": "Jesteś już w widoku rzutu",
+ "cmd_buttons.table.already": "Tabela jest już otwarta"
 }

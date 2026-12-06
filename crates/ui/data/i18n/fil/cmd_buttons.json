@@ -15,5 +15,6 @@
  "hint.equipment.place": "Kagamitan: pumili ng lokasyon · Esc para lumabas",
  "cmd_buttons.table.opened": "Nabuksan ang table sa tabi ng model",
  "cmd_buttons.circuits.tip": "Buksan ang listahan ng mga electrical circuit ng model na ito",
- "cmd_buttons.plan.already": "Nasa plan view ka na"
+ "cmd_buttons.plan.already": "Nasa plan view ka na",
+ "cmd_buttons.table.already": "Bukas na ang talahanayan"
 }

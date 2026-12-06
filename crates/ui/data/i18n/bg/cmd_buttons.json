@@ -15,5 +15,6 @@
  "hint.equipment.place": "Оборудване: изберете място · Esc за изход",
  "cmd_buttons.table.opened": "Таблицата е отворена до модела",
  "cmd_buttons.circuits.tip": "Отваря списъка с електрически вериги на този модел",
- "cmd_buttons.plan.already": "Вече сте в изглед План"
+ "cmd_buttons.plan.already": "Вече сте в изглед План",
+ "cmd_buttons.table.already": "Таблицата вече е отворена"
 }

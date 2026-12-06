@@ -374,6 +374,11 @@ fn h_issues(app: &mut EditorApp) {
 
 /// Table, schedule: the data layout shows the table beside the model; `ui.layout.back` returns.
 fn h_data_layout(app: &mut EditorApp) {
+    if app.layout == "data" || app.table_shown() {
+        let text = app.sh.cat.t("cmd_buttons.table.already");
+        app.ed.say(crate::status::Severity::Info, text);
+        return;
+    }
     app.set_layout("data");
     // the button opened a table: say that, with the same way back, not which layout it picked
     let text = app.sh.cat.t("cmd_buttons.table.opened");
