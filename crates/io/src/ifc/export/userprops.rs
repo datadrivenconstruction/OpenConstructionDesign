@@ -41,7 +41,7 @@ fn standard(set: &str, name: &str) -> Option<Std> {
 }
 
 /// Derived from the file itself on import; writing them back would duplicate its sets.
-const SKIP: [&str; 5] = ["IFC.", "Material.", "DDC_", "Qto_", "Classification."];
+const SKIP: [&str; 4] = ["IFC.", "Material.", "DDC_", "Qto_"];
 
 enum Unit {
     /// Project unit, or a unit the reader takes from the measure type: `$`.
