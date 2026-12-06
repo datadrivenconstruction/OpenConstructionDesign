@@ -14,5 +14,8 @@
  "view_range.err.top_below_cut": "Aralığın üst sınırı kesit düzleminin altında olamaz",
  "view_range.crop": "Kırpma bölgesi",
  "view_range.crop.hint": "Yalnızca içindekiler gösterilir, paftalarda ve çıktılarda da. Değiştirmek için çerçevesini planda sürükleyin.",
- "view_range.crop.small": "Kırpma bölgesinin her kenarı en az 0,1 m'dir"
+ "view_range.crop.small": "Kırpma bölgesinin her kenarı en az 0,1 m'dir",
+ "view_range.far": "Uzak kırpma",
+ "view_range.far.hint": "Görünüm derinliğinin ötesinde hiçbir şey çizilmez, paftalarda ve çıktılarda da.",
+ "view_range.far.err": "Görünüm derinliği sıfırdan büyük bir uzunluktur"
 }

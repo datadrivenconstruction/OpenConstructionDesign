@@ -14,5 +14,8 @@
  "view_range.err.top_below_cut": "Välin yläreuna ei saa olla leikkaustason alapuolella",
  "view_range.crop": "Rajausalue",
  "view_range.crop.hint": "Vain sen sisällä oleva näytetään, myös arkeilla ja tulosteissa. Muuta sitä vetämällä sen kehystä pohjassa.",
- "view_range.crop.small": "Rajausalueen sivu on vähintään 0,1 m"
+ "view_range.crop.small": "Rajausalueen sivu on vähintään 0,1 m",
+ "view_range.far": "Kaukorajaus",
+ "view_range.far.hint": "Näkymän syvyyden takana ei piirretä mitään, ei myöskään arkeilla ja tulosteissa.",
+ "view_range.far.err": "Näkymän syvyys on nollaa suurempi pituus"
 }

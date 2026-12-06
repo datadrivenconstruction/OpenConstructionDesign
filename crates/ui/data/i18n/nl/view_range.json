@@ -14,5 +14,8 @@
  "view_range.err.top_below_cut": "De bovenkant van het bereik mag niet onder het snijvlak liggen",
  "view_range.crop": "Bijsnijdgebied",
  "view_range.crop.hint": "Alleen wat erbinnen ligt wordt getoond, ook op bladen en afdrukken. Sleep het kader op de plattegrond om het te wijzigen.",
- "view_range.crop.small": "Een bijsnijdgebied is minstens 0,1 m per zijde"
+ "view_range.crop.small": "Een bijsnijdgebied is minstens 0,1 m per zijde",
+ "view_range.far": "Verre afsnijding",
+ "view_range.far.hint": "Voorbij de weergavediepte wordt niets getekend, ook op bladen en afdrukken.",
+ "view_range.far.err": "De weergavediepte is een lengte groter dan nul"
 }

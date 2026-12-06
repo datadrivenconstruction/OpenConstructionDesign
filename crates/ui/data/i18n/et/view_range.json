@@ -14,5 +14,8 @@
  "view_range.err.top_below_cut": "Vahemiku ülaserv ei tohi jääda lõiketasandist allapoole",
  "view_range.crop": "Kärpimisala",
  "view_range.crop.hint": "Näidatakse ainult seda, mis on sees, ka lehtedel ja printides. Muutmiseks lohista selle raami plaanil.",
- "view_range.crop.small": "Kärpimisala külg on vähemalt 0,1 m"
+ "view_range.crop.small": "Kärpimisala külg on vähemalt 0,1 m",
+ "view_range.far": "Kaugkärpimine",
+ "view_range.far.hint": "Vaate sügavusest kaugemal ei joonistata midagi, ka lehtedel ja printides.",
+ "view_range.far.err": "Vaate sügavus on nullist suurem pikkus"
 }

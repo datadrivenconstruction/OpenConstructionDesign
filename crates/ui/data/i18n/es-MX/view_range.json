@@ -14,5 +14,8 @@
  "view_range.err.top_below_cut": "La parte superior del rango no debe estar por debajo del plano de corte",
  "view_range.crop": "Región de recorte",
  "view_range.crop.hint": "Solo se muestra lo que queda dentro, también en planos e impresiones. Arrastre su marco en la planta para cambiarla.",
- "view_range.crop.small": "Una región de recorte mide al menos 0,1 m por lado"
+ "view_range.crop.small": "Una región de recorte mide al menos 0,1 m por lado",
+ "view_range.far": "Recorte lejano",
+ "view_range.far.hint": "Más allá de la profundidad de vista no se dibuja nada, tampoco en planos e impresiones.",
+ "view_range.far.err": "La profundidad de vista es una longitud mayor que cero"
 }
