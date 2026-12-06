@@ -74,6 +74,8 @@ pub enum What {
     Walls(usize),
     /// Points where two or more wall ends meet.
     Joints(usize),
+    /// Section views of the model.
+    Sections(usize),
     /// Undo records made since the run started.
     Journal(u64),
     Status(String),
@@ -414,6 +416,7 @@ fn check(name: &str, prefix: bool, v: &str) -> Result<What, String> {
     match name {
         "walls" => Ok(What::Walls(count()?)),
         "joints" => Ok(What::Joints(count()?)),
+        "sections" => Ok(What::Sections(count()?)),
         "selected" => Ok(What::Selected(count()?)),
         "journal" => v
             .strip_prefix('+')
@@ -704,6 +707,10 @@ fn verify(ed: &Editor, base: u64, added: usize, w: &What) -> Result<(), (String,
     match w {
         What::Walls(n) => eq(format!("walls={n}"), format!("walls={}", ed.walls.len())),
         What::Joints(n) => eq(format!("joints={n}"), format!("joints={}", joints(ed))),
+        What::Sections(n) => {
+            let have = ed.model.view_defs().map(|v| v.len()).unwrap_or(0);
+            eq(format!("sections={n}"), format!("sections={have}"))
+        }
         What::Journal(n) => eq(format!("journal=+{n}"), format!("journal=+{}", ed.pushes - base)),
         What::Selected(n) => eq(format!("selected={n}"), format!("selected={}", ed.selection.len())),
         What::Commit(n) => eq(format!("outcome=Commit({n})"), format!("outcome=Commit({added})")),
