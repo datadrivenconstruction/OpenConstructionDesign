@@ -1,0 +1,80 @@
+name: ux-views-shots5
+on:
+  push:
+    branches: [pick/ux-views-shots5]
+permissions:
+  contents: read
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  RUST_TOOLCHAIN: "1.95.0"
+jobs:
+  shots:
+    runs-on: windows-latest
+    timeout-minutes: 100
+    steps:
+      - run: git config --global core.autocrlf false
+        timeout-minutes: 2
+      - uses: actions/checkout@v4
+        timeout-minutes: 10
+        with:
+          fetch-depth: 1
+      - shell: bash
+        timeout-minutes: 10
+        run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal && rustup default "$RUST_TOOLCHAIN"
+      - uses: Swatinem/rust-cache@v2
+        timeout-minutes: 15
+        with:
+          shared-key: ai-chat-shots
+          save-always: true
+      - shell: bash
+        timeout-minutes: 60
+        run: cargo build -p ddc-app --locked 2>&1 | tail -20; test -f target/debug/ddc-app.exe
+      - shell: bash
+        timeout-minutes: 15
+        run: |
+          house='mode wall\nat 0,0\nat 8,0\nat 8,5\nat 0,5\nat 0,0\nkey Escape\nkey Escape\nmode wall\nat 6,0\nat 6,4\nkey Escape\nkey Escape\nrun arch.door\nat 3.4,0\nkey Escape\nkey Escape\nmode select\nkey Escape\nfit\nframes 4'
+          mkdir -p shots
+          scene() {
+            for l in en de ar; do
+              n="$1-$l-$THEME"; f="shots/$n.txt"
+              printf 'size 1366x800\nscale 1\nlang %s\ntheme %s\n%b\n%b\nwait 3\nshot %s.png\n' "$l" "$THEME" "$house" "$2" "$n" > "$f"
+              timeout 90 target/debug/ddc-app.exe --ui-shot "$f" --no-recovery > "shots/$n.log" 2>&1 || echo "failed $n"
+              mv -f "$n.png" shots/ 2>/dev/null || true
+            done
+          }
+          scene three-d 'run view.3d\nwait 3\nframes 4'
+          scene three-d-box 'run view.3d\nwait 3\nrun view.section_box\nframes 6'
+          scene table 'run data.table\nframes 6'
+          scene table-off 'run data.table\nframes 4\nrun data.table\nframes 6'
+          scene plan-fit 'run view.zoom_fit\nframes 6'
+          ls shots | grep -c png || true
+        env:
+          THEME: light
+      - shell: bash
+        timeout-minutes: 15
+        run: |
+          house='mode wall\nat 0,0\nat 8,0\nat 8,5\nat 0,5\nat 0,0\nkey Escape\nkey Escape\nmode wall\nat 6,0\nat 6,4\nkey Escape\nkey Escape\nrun arch.door\nat 3.4,0\nkey Escape\nkey Escape\nmode select\nkey Escape\nfit\nframes 4'
+          mkdir -p shots
+          scene() {
+            for l in en de ar; do
+              n="$1-$l-$THEME"; f="shots/$n.txt"
+              printf 'size 1366x800\nscale 1\nlang %s\ntheme %s\n%b\n%b\nwait 3\nshot %s.png\n' "$l" "$THEME" "$house" "$2" "$n" > "$f"
+              timeout 90 target/debug/ddc-app.exe --ui-shot "$f" --no-recovery > "shots/$n.log" 2>&1 || echo "failed $n"
+              mv -f "$n.png" shots/ 2>/dev/null || true
+            done
+          }
+          scene three-d 'run view.3d\nwait 3\nframes 4'
+          scene three-d-box 'run view.3d\nwait 3\nrun view.section_box\nframes 6'
+          scene table 'run data.table\nframes 6'
+          scene table-off 'run data.table\nframes 4\nrun data.table\nframes 6'
+          scene plan-fit 'run view.zoom_fit\nframes 6'
+          ls shots | grep -c png || true
+        env:
+          THEME: dark
+      - uses: actions/upload-artifact@v4
+        if: always()
+        timeout-minutes: 10
+        with:
+          name: shots
+          path: shots/
