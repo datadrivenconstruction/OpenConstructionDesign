@@ -1,6 +1,9 @@
 walls=[(0,0)-(6,0)]
-# Section mark: two ends and the depth, one record; the tool stays for the next mark
-tool(arch.section) → scope=Drafting hint="arch.section.first"
-click(3,-2) click(3,2) → scope=Drafting journal=+0
-move(4,0) click(4,0) → journal=+1 scope=Drafting
-key(Escape) key(Escape) → scope=Idle
+# Section mark: the first click starts the line, Esc drops that point and the tool stays
+tool(arch.section) → scope=Drafting hint="arch.section.first" sections=0
+click(3,-2) → scope=Drafting hint="arch.section.next" journal=+0 sections=0
+key(Escape) → scope=Drafting hint="arch.section.first" journal=+0 sections=0
+# the second click adds the view (one record) and ends the tool: depth and side are grips
+click(3,-2) move(3,2) → scope=Drafting hint="arch.section.next" journal=+0 sections=0
+click(3,2) → journal=+1 scope=Idle sections=1
+key(Escape) → scope=Idle journal=+1 sections=1
