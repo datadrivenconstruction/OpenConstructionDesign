@@ -498,6 +498,8 @@ impl EditorApp {
         self.ed.selection.hash(&mut h);
         self.ed.revision.hash(&mut h);
         self.ed.grip.focus.len().hash(&mut h);
+        self.view.e3.sel.len().hash(&mut h);
+        (self.wall_edit.is_some(), self.curtain_edit.is_some()).hash(&mut h);
         let key = h.finish();
         if self.chrome.caps_key == Some(key) {
             return;
@@ -511,7 +513,17 @@ impl EditorApp {
             }
         }
         let ru = self.sh.cat.lang == ddc_ui::i18n::Lang::Ru;
+        // a 3D pick or a picked edge is a selection too; an open editor panel closes on a click
+        let picked = !crate::clip_tools::items(self).is_empty();
         for cmd in crate::modify_tools::NEEDS_SELECTION {
+            let open = match *cmd {
+                "mod.wall_edit" => self.wall_edit.is_some(),
+                "mod.curtain_edit" => self.curtain_edit.is_some(),
+                _ => false,
+            };
+            if open || (picked && !matches!(*cmd, "mod.hide" | "mod.isolate" | "mod.select_filter" | "mod.select_similar" | "mod.select_similar_project")) {
+                continue;
+            }
             if let Some(tip) = crate::modify_tools::select_first_tip(&self.ed, cmd, ru) {
                 self.sh.ribbon.blocked.insert(cmd.to_string(), tip);
             }

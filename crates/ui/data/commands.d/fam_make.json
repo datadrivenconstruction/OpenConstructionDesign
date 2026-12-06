@@ -11,8 +11,6 @@
   ],
   "stage": "M3",
   "group": "modify",
-  "context": [
-   "*"
-  ]
+  "context": ["*", "!opening", "!room", "!anno"]
  }
 ]
