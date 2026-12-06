@@ -51,6 +51,10 @@ fn whole(p: &Probe, size: (f32, f32)) -> Vec<String> {
     let sr = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(size.0, size.1));
     let mut bad = vec![];
     for c in &p.controls {
+        // a docked panel scrolls: a row below its fold is hidden by the panel, not off screen
+        if c.clipped_out && c.docked {
+            continue;
+        }
         if !sr.expand(EPS).contains_rect(c.rect) {
             bad.push(format!("{:?} {:?} {:?} leaves the window", c.role, c.label, c.rect));
         }

@@ -44,6 +44,8 @@ pub(crate) struct Control {
     /// Its clip hides it whole (a row scrolled out of its list): it shows nothing and is
     /// nobody's neighbour on screen.
     pub clipped_out: bool,
+    /// It sits on a docked panel's layer: clipped out there means scrolled below the fold.
+    pub docked: bool,
 }
 
 /// What the last frame of a dialog drew.
@@ -321,7 +323,8 @@ pub(crate) fn pass_on(
                 }
                 let label = node.label().or_else(|| node.value()).unwrap_or("").to_string();
                 let clipped_out = gone.contains(&node_id.0);
-                seen.controls.push(Control { role: node.role(), label, rect, id: node_id.0, clipped_out });
+                let docked = layers.get(&node_id.0).is_some_and(|(l, _)| l.order == egui::Order::Background);
+                seen.controls.push(Control { role: node.role(), label, rect, id: node_id.0, clipped_out, docked });
             }
         }
         // egui widens every clip by this margin; without it the clip is the viewport itself
@@ -2186,6 +2189,7 @@ fn nested_clip_hides_a_row_only_when_it_scrolls() {
         rect,
         id,
         clipped_out: false,
+        docked: false,
     };
     let mut p = Probe {
         inner: Some(win),

@@ -3,13 +3,13 @@
 Generated from `crates/ai/data/ui_coverage.tsv` by `crates/ai/tests/ui_coverage.rs`;
 edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 
-584 commands: 135 with an API tool, 320 UI-only, 129 model edits without an API form yet.
+585 commands: 135 with an API tool, 321 UI-only, 129 model edits without an API form yet.
 
 | Kind | Meaning | Commands |
 |---|---|---|
 | api | an API tool does the same | 135 |
 | view | UI-only: changes the view or the display, not the model | 109 |
-| nav | UI-only: moves around the project: views, levels, tabs | 36 |
+| nav | UI-only: moves around the project: views, levels, tabs | 37 |
 | dialog | UI-only: opens a window; its edits are their own commands | 84 |
 | select | UI-only: changes the selection, which the API names by reference instead | 14 |
 | file | UI-only: opens, saves or exchanges files on the person's disk | 25 |
@@ -567,6 +567,7 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `view.reveal_3d` | view |  | clear temporary hide |
 | `view.save_3d` | gap | `m.add_view3d` | save named 3D view |
 | `view.schedule` | nav |  | switch to data layout |
+| `view.schedule.close` | nav |  | hides the table, back to the view before it |
 | `view.section` | gap | `section` | draw section view |
 | `view.section_box` | view |  | toggle 3D section box |
 | `view.section_box_fit` | view |  | fit section box |
