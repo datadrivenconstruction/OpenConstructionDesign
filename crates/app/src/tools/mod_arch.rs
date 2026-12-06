@@ -1146,7 +1146,7 @@ pub fn sketches(a: &Active) -> bool {
     matches!(a.kind.shape(), Shape::Path | Shape::Loop) && !a.kind.is_run()
 }
 
-/// Ok — Finish would write; Err — the key of the reason it would not.
+/// Ok: Finish would write; Err: the key of the reason it would not.
 pub fn can_finish(a: &Active) -> Result<(), &'static str> {
     if a.opts.walls {
         return if a.picked.is_empty() { Err("tool.err.no_walls_picked") } else { Ok(()) };
