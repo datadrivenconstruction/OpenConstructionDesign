@@ -53,6 +53,7 @@ impl Rig {
 
     fn click(&mut self, p: V2) {
         let q = self.screen(p);
+        eprintln!("DBG click {q:?} locked={} rect={:?}", super::canvas_locked(&self.ctx), self.plan.b.rect);
         let btn = |pressed| Event::PointerButton { pos: q, button: PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
         self.frame(vec![Event::PointerMoved(q)]);
         self.frame(vec![btn(true)]);
@@ -71,6 +72,7 @@ fn a_dimension_click_takes_a_reference_and_keeps_the_selection() {
     r.click(v2(12.0, 7.6));
     assert_eq!(r.ed.selection, vec![Sel::Wall(bottom)], "the click did not reselect");
     let d = r.plan.b.dim.as_ref().expect("the tool is still on");
+    eprintln!("DBG r={} cursor={:?} scale={} center={:?} rect={:?} scr={:?}", d.r, d.cursor, r.plan.scale, r.plan.center, r.plan.b.rect, r.screen(v2(12.0, 7.6)));
     assert_eq!(d.refs.len(), 1);
     assert!(matches!(d.refs[0].0, ddc_model::DimRef::WallEnd { wall, end: 1, .. } if wall == right));
     // the hover highlight uses the radius the click used, not a fixed few centimetres
