@@ -815,6 +815,44 @@ fn examples_whole(lang: ddc_ui::Lang) {
     assert!((cover().unwrap().height() - tall).abs() < 1.0, "the height settles");
 }
 
+/// The card has no height for a row of levels: the level stands beside the composer's buttons,
+/// under the examples, and its menu holds the others.
+#[test]
+fn the_card_keeps_the_ask_level_beside_the_composer() {
+    use crate::ai::ask_level::AskLevel;
+    let ctx = font_ctx();
+    let mut a = crate::layout_contract::app_in(ddc_ui::Lang::En);
+    let mut t = 0.0;
+    let none = egui::Modifiers::NONE;
+    for _ in 0..3 {
+        window_frame_at(800.0, &ctx, &mut a, &mut t, vec![], none);
+    }
+    super::with(|st| {
+        st.profiles = vec![ddc_ai::fake::profile()];
+        st.open = true;
+        st.card.prefs = CardPrefs::fresh();
+    });
+    for _ in 0..12 {
+        window_frame_at(800.0, &ctx, &mut a, &mut t, vec![], none);
+    }
+    let mut texts = vec![];
+    for s in window_frame_at(800.0, &ctx, &mut a, &mut t, vec![], none).shapes {
+        drawn(&s.shape, s.clip_rect, &mut texts);
+    }
+    let find = |k: &str| {
+        let want = a.sh.cat.t(k);
+        texts.iter().find(|(s, ..)| *s == want).map(|(_, r, clip)| (*r, *clip))
+    };
+    let level = super::with(|st| st.ask_user);
+    let (at, clip) = find(level.label_key()).expect("the level is drawn");
+    assert!(clip.contains_rect(at), "the level is whole: {at:?} in {clip:?}");
+    for other in AskLevel::ALL.into_iter().filter(|l| *l != level) {
+        assert!(find(other.label_key()).is_none(), "{other:?} waits in the menu, not in a row");
+    }
+    let (ex, _) = find("ai.suggest.check").expect("the last example is drawn");
+    assert!(at.top() > ex.bottom(), "the level is on the composer's line: {at:?} under {ex:?}");
+}
+
 #[test]
 fn the_jump_pill_shows_over_a_talk_and_never_over_an_open_question() {
     for question in [false, true] {

@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! At the top of the dialog: how much the assistant asks, in one click. Three pills with a hint
 //! each, and a pin that keeps the level for this project only. Where the pills do not fit, one
-//! menu button holds the same choices.
+//! menu button holds the same choices; the floating card keeps that button beside the composer.
 
 use super::kit::space;
 use super::Action;
@@ -96,6 +96,45 @@ fn pills(ui: &mut Ui, th: &ddc_ui::Theme, names: &[String], tips: &[String], sel
         }
     }
     picked
+}
+
+/// The floating card's form, beside the composer's buttons: one button with the current level,
+/// its menu holding the levels and the project pin. The card has no height to spare for a row.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn compact(
+    ui: &mut Ui,
+    th: &ddc_ui::Theme,
+    cat: &ddc_ui::Catalog,
+    icons: &mut IconCache,
+    user: AskLevel,
+    project: Option<AskLevel>,
+    room: f32,
+    acts: &mut Vec<Action>,
+) {
+    let level = project.unwrap_or(user);
+    let names: Vec<String> = AskLevel::ALL.iter().map(|l| cat.t(l.label_key())).collect();
+    let tips: Vec<String> = AskLevel::ALL.iter().map(|l| cat.t(l.tip_key())).collect();
+    let sel = AskLevel::ALL.iter().position(|l| *l == level).unwrap_or(1);
+    let rtl = ddc_ui::i18n::rtl();
+    let r = super::kit::name_menu(ui, th, icons, &names[sel], room.max(space::XL));
+    let r = hint(r, &tips[sel], rtl);
+    egui::Popup::menu(&r).show(|ui| {
+        ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
+            for (i, n) in names.iter().enumerate() {
+                let n = ddc_ui::rtl::display(n);
+                let b = if i == sel { super::kit::Button::secondary(&n) } else { super::kit::Button::quiet(&n) };
+                if b.tooltip(&tips[i], "").show(ui, th).clicked() && i != sel {
+                    acts.push(Action::AskLevel(AskLevel::ALL[i]));
+                }
+            }
+            ui.separator();
+            let key = if project.is_some() { "ai.ask.project_on" } else { "ai.ask.project_off" };
+            let pin = ddc_ui::rtl::display(&cat.t(key)).into_owned();
+            if super::kit::Button::quiet(&pin).show(ui, th).clicked() {
+                acts.push(Action::AskProject(project.is_none()));
+            }
+        });
+    });
 }
 
 /// One button with the current level; its menu lists the levels with their hints.

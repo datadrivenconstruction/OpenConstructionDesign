@@ -23,6 +23,8 @@ const BUBBLE_SHARE: f32 = 0.85;
 const COMPOSER_MIN_ROWS: usize = 2;
 /// Widest answer settings popup, in panel pixels.
 const SETTINGS_W: f32 = 340.0;
+/// The ask level beside the composer's buttons in the floating card, at most.
+const ASK_W: f32 = 140.0;
 /// Rows of the empty input before the first words.
 const FIRST_ROWS: usize = 3;
 /// Most width Send may take beside the attach and reference icons, in control rows.
@@ -165,8 +167,11 @@ fn views(
         checks::tab(ui, st, cx, acts, hot);
     } else {
         // how much the assistant asks: a matter of the dialog only, so the other tabs keep their room
-        let own = crate::ai::ask_level::of_project(&cx.ed.model);
-        super::ask_bar::row(ui, cx.th, cx.cat, icons, st.ask_user, own, acts);
+        // the floating card has it beside the composer's buttons
+        if !st.card.in_card {
+            let own = crate::ai::ask_level::of_project(&cx.ed.model);
+            super::ask_bar::row(ui, cx.th, cx.cat, icons, st.ask_user, own, acts);
+        }
         st.chips_at_input = true;
         dialog(ui, st, cx, icons, f, acts, hot, true, None);
         st.chips_at_input = false;
@@ -1812,6 +1817,12 @@ fn composer(
             }
             if widgets::icon_button(ui, icons, th, "reference", false, &cat.t("ai.ref.attach_tip")).clicked() {
                 acts.push(Action::AttachReference);
+            }
+            if st.card.in_card && st.tab == 0 {
+                let own = crate::ai::ask_level::of_project(&cx.ed.model);
+                // the answer settings fold to an icon before the level is cut
+                let room = (ui.available_width() - 2.0 * kit::TARGET - 3.0 * ui.spacing().item_spacing.x).min(ASK_W);
+                super::ask_bar::compact(ui, th, cat, icons, st.ask_user, own, room, acts);
             }
             answer_settings(ui, st, cx, icons, can_send, acts);
         }
