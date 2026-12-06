@@ -1,5 +1,6 @@
 {
  "undo.action": "Кайтаруу",
  "undo.action_keys": "Кайтаруу ({keys})",
- "undo.ai_applied": "Өзгөртүүлөр колдонулду"
+ "undo.ai_applied": "Өзгөртүүлөр колдонулду",
+ "undo.ai_step": "AI: {title}"
 }

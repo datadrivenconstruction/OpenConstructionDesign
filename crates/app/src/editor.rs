@@ -367,6 +367,8 @@ pub struct Editor {
     /// Entry id of each `undo` / `redo` step, index for index: the `pushes` count that made it.
     undo_ids: Vec<u64>,
     redo_ids: Vec<u64>,
+    /// Names a step carries instead of its kind's label (the assistant's), by entry id.
+    step_names: Vec<(u64, String)>,
     /// Underlay steps undo or redo reached; `Drawings::sync_undo` applies them in order.
     underlay_due: Vec<crate::drawing::history::Step>,
     /// Section box undo or redo reached; `view3d::boxdrag::sync_undo` puts it on the view.
@@ -562,6 +564,7 @@ impl Editor {
             redo: vec![],
             undo_ids: vec![],
             redo_ids: vec![],
+            step_names: vec![],
             underlay_due: vec![],
             box_due: None,
             pushes: 0,

@@ -541,6 +541,15 @@ impl CardUi {
         }
     }
 
+    /// A restored conversation starts folded, for this run only: the saved preference stays.
+    pub fn fold_restored(&mut self, log_len: usize) {
+        if self.floating() {
+            self.prefs.mode = Mode::Collapsed;
+            self.hand_open = false;
+            self.seen_len = log_len;
+        }
+    }
+
     pub fn apply(&mut self, c: Cmd, log_len: usize) {
         let rtl = ddc_ui::i18n::rtl();
         match c {
