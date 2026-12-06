@@ -1,0 +1,11 @@
+{
+ "opt.wall_line": "Asukohajoon",
+ "opt.wall_line.left": "Vasak pind",
+ "opt.wall_line.centre": "Keskel",
+ "opt.wall_line.right": "Parem pind",
+ "opt.wall_line.tip": "Millist seina joont joonistatud punktid järgivad",
+ "opt.wall_offset": "Nihe",
+ "opt.wall_offset.tip": "Seina külgnihe asukohajoonest (positiivne vasakule)",
+ "opt.wall_chain": "Jada",
+ "opt.wall_chain.tip": "Iga sein algab eelmise lõpust"
+}
