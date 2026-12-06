@@ -310,8 +310,14 @@ fn run_checks_names_the_run_of_a_loose_duct() {
     let pts = vec![(1.0, 1.0, 2.5), (5.0, 1.0, 2.5)];
     let id = ed.model.add_mep_run(&ddc_model::RunSpec::new(sa, ed.level, duct, pts)).unwrap();
     ed.reload().unwrap();
-    let (_s, provider) = run(&mut ed, vec![tool("run_checks", json!({}))]);
-    let (text, err) = tool_results(&provider).remove(0);
+    let described = |r: &str| tool("elem_describe", json!({"ref": format!("{r}:{id}")}));
+    let (_s, provider) = run(&mut ed, vec![tool("run_checks", json!({})), described("mep_run"), described("mep")]);
+    let mut res = tool_results(&provider);
+    // the old `mep_run:N` is still taken as input and reads the same run
+    let (as_old, old_err) = res.remove(1);
+    let (as_new, new_err) = res.remove(1);
+    assert!(!old_err && !new_err && as_old == as_new && as_new.contains(&format!("mep:{id}")), "{as_old} / {as_new}");
+    let (text, err) = res.remove(0);
     assert!(!err, "{text}");
     let v = parsed(&text);
     assert!(v["rules_failed"].as_array().unwrap().is_empty(), "{v}");
@@ -319,7 +325,7 @@ fn run_checks_names_the_run_of_a_loose_duct() {
     let open: Vec<_> = found.iter().filter(|f| f["msg"] == "mep.issue.open_end").collect();
     assert_eq!(open.len(), 1, "{v}");
     assert_eq!(open[0]["rule"], "mep_networks");
-    assert_eq!(open[0]["elements"], json!([format!("mep_run:{id}")]));
+    assert_eq!(open[0]["elements"], json!([format!("mep:{id}")]));
     assert_eq!(open[0]["args"]["system"], "Loose supply");
     let said = open[0]["text"].as_str().unwrap();
     assert!(said.contains(&format!("Run {id} has an open end")), "{said}");
