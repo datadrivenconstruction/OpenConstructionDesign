@@ -112,7 +112,7 @@ const PANEL_EDITS: &[(&str, &str, Result<(), &str>)] = &[
     ("analytical_adj", "release_start", Ok(())),
     ("analytical_adj", "release_end", Ok(())),
     ("comp", "joints", Err("the panel adds, removes and drives joints, no AI tool does")),
-    ("mass", "form", Ok(())),
+    ("mass", "history", Ok(())),
     ("mass", "params", Ok(())),
     ("mass", "features", Err("the panel edits arguments, suppression, order and modifiers of timeline steps; edit_mass only adds steps")),
 ];
