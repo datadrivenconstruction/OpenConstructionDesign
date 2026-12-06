@@ -1,9 +1,0 @@
-{
- "ai.currency.label": "Währung der Preise",
- "ai.currency.tip": "Dreibuchstabiger Code (ISO 4217) der Währung, in der die Preise oben angegeben sind. Leer: USD, die Währung der Preislisten der Anbieter. Jede Kostenangabe zeigt sie.",
- "ai.currency.bad": "Verwenden Sie einen dreibuchstabigen Währungscode wie USD oder EUR.",
- "ai.dock.left": "Links andocken",
- "ai.dock.right": "Rechts andocken",
- "ai.dock.hint": "Den Assistenten neben den Ansichten anheften: Er verdeckt nichts von der Zeichnung.",
- "ai.money": "{amount} {currency}"
-}

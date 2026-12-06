@@ -1,0 +1,6 @@
+{
+ "ai.draft_badge.apply": "Aplică",
+ "ai.draft_badge.apply_tip": "Scrie schița în model ca un singur pas de anulare. Dacă fișa schiței este ascunsă, se deschide mai întâi.",
+ "ai.draft_badge.reject": "Respinge",
+ "ai.draft_badge.reject_tip": "Renunță la schiță. Modelul rămâne neschimbat. Anularea face la fel cât timp o schiță este afișată."
+}
