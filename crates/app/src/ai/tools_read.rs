@@ -1153,10 +1153,10 @@ fn no_rooms_reply(c: &mut Core, cat: &str) -> Option<Done> {
 }
 
 fn schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
-    let mut all = rows::rows(&c.ed);
-    if a["cat"].as_str().and_then(norm_cat) == Some("mep") {
-        mep_flow_nums(&c.ed.model, std::rc::Rc::<Vec<_>>::make_mut(&mut all).as_mut_slice());
-    }
+    let all = match a["cat"].as_str().and_then(norm_cat) {
+        Some("mep") => rows::with_mep_flows(&c.ed),
+        _ => rows::rows(&c.ed),
+    };
     let hits = schedule_rows(c, &all, a, cx)?;
     if hits.is_empty() {
         if let Some(d) = no_rooms_reply(c, a["cat"].as_str().unwrap_or_default()) {
@@ -1222,36 +1222,6 @@ fn schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
 
 /// Size, flow and velocity of MEP runs from the check of their systems; the flow is named by
 /// its unit (air m3/h, water l/s, power W).
-#[allow(unreachable_code, unused_variables, unused_mut)]
-fn mep_flow_nums(m: &ddc_model::Model, all: &mut [crate::query::Row]) {
-    return ;
-    let mut by_run = std::collections::HashMap::new();
-    for chk in m.mep_check_all().unwrap_or_default() {
-        let unit = match chk.unit_key() {
-            "mep.unit.air" => "flow_m3h",
-            "mep.unit.power" => "load_w",
-            _ => "flow_l_s",
-        };
-        for r in chk.runs {
-            by_run.insert(r.run, (unit, r.flow, r.speed));
-        }
-    }
-    for r in all.iter_mut().filter(|r| r.cat == "mep") {
-        let Ok(run) = m.mep_run(r.id()) else { continue };
-        let size = match run.section.shape {
-            ddc_model::MepShape::Round { d } => d,
-            ddc_model::MepShape::Rect { w, .. } | ddc_model::MepShape::Oval { w, .. } => w,
-        };
-        r.nums.push(("size_mm", (size * 1000.0).round()));
-        if let Some((unit, flow, speed)) = by_run.get(&r.id()) {
-            r.nums.push((unit, *flow));
-            if let Some(v) = speed {
-                r.nums.push(("velocity_m_s", *v));
-            }
-        }
-    }
-}
-
 /// The person confirms the file on the card (and picks it, unless `path` names one inside the
 /// project's folder): nothing is written here.
 fn export_schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
