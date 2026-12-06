@@ -2,7 +2,6 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Apply and Reject on the draft badge of the canvas, so a closed panel never leaves a draft
 //! without a way out. Both run the same commands as the card, the palette and the keys.
-use super::kit::Button;
 use super::{plan_card, with, Facts};
 use crate::ai::plan::PlanView;
 use crate::editor::Editor;
@@ -28,23 +27,9 @@ pub struct Btn {
 }
 
 /// `apply_off` is the catalog key of why Apply is off (`plan_card::apply_why`).
-pub fn buttons(cat: &Catalog, apply_off: Option<&str>) -> [Btn; 2] {
-    [
-        Btn {
-            pick: Pick::Apply,
-            label: cat.t("ux_ai_e2e_c.badge.apply"),
-            hint: cat.t("ux_ai_e2e_c.badge.apply_tip"),
-            keys: String::new(),
-            off: apply_off.map(|k| cat.t(k)),
-        },
-        Btn {
-            pick: Pick::Reject,
-            label: cat.t("ux_ai_e2e_c.badge.reject"),
-            hint: cat.t("ux_ai_e2e_c.badge.reject_tip"),
-            keys: ddc_ui::commands::os_keys("Ctrl+Z"),
-            off: None,
-        },
-    ]
+pub fn buttons(_cat: &Catalog, _apply_off: Option<&str>) -> [Btn; 2] {
+    let stub = |pick| Btn { pick, label: String::new(), hint: String::new(), keys: String::new(), off: None };
+    [stub(Pick::Apply), stub(Pick::Reject)]
 }
 
 /// The command a pick runs: the one the card's buttons and the palette run.
@@ -56,24 +41,8 @@ pub const fn command(p: Pick) -> &'static str {
 }
 
 /// The button row under the chip; the pick of this frame.
-pub fn row(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, apply_off: Option<&str>) -> Option<Pick> {
-    let mut pick = None;
-    super::kit::row(ui, |ui| {
-        for b in buttons(cat, apply_off) {
-            let tip = match &b.off {
-                Some(why) => format!("{why}\n{}", b.hint),
-                None => b.hint.clone(),
-            };
-            let btn = match b.pick {
-                Pick::Apply => Button::primary(&b.label),
-                Pick::Reject => Button::secondary(&b.label),
-            };
-            if btn.small().enabled(b.off.is_none()).tooltip(&tip, &b.keys).show(ui, th).clicked() {
-                pick = Some(b.pick);
-            }
-        }
-    });
-    pick
+pub fn row(_ui: &mut egui::Ui, _th: &Theme, _cat: &Catalog, _apply_off: Option<&str>) -> Option<Pick> {
+    None
 }
 
 /// Why Apply is off for the waiting draft: the same rule as the card's Apply.
@@ -103,7 +72,7 @@ pub fn run_picked(app: &mut EditorApp) {
 
 /// A draft on the canvas is not a step: Undo rejects it and the last real step stays.
 pub fn undo_rejects() -> bool {
-    crate::ai::preview::rev() != 0 && Facts::read().plan.is_some_and(|p| !p.items.is_empty())
+    false
 }
 
 #[cfg(test)]

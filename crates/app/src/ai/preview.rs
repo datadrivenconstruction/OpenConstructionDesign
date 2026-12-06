@@ -1216,9 +1216,8 @@ pub(crate) fn over_scene(set: &PreviewSet) -> Vec<(&ElKey, &Aabb, RowKind)> {
         .iter()
         .filter_map(|(key, kind)| {
             let b = match kind {
-                RowKind::Deleted => set.boxes.get(key),
                 RowKind::Changed => set.before_boxes.get(key),
-                RowKind::Created => None,
+                _ => set.boxes.get(key),
             };
             b.map(|b| (key, b, *kind))
         })
