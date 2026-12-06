@@ -231,11 +231,28 @@ pub fn bytes_with(
     only: Option<&HashSet<String>>,
     x: Extra,
 ) -> Result<(String, Vec<u8>, Report), String> {
-    let (set, mut issues) = mesh_set(ed, title, only)?;
+    let (set, issues) = mesh_set(ed, title, only)?;
+    encode(&ed.model, set, issues, title, stem, fmt, units, only.is_some(), x)
+}
+
+/// The second half of [`bytes_with`]: built bodies to the bytes of a file.
+#[allow(clippy::too_many_arguments)]
+pub fn encode(
+    model: &ddc_model::Model,
+    set: MeshSet,
+    mut issues: Vec<String>,
+    title: &str,
+    stem: &str,
+    fmt: Fmt,
+    units: Units,
+    selection: bool,
+    x: Extra,
+) -> Result<(String, Vec<u8>, Report), String> {
     if set.parts.is_empty() {
-        return Err(match only {
-            Some(_) => "nothing to export: the selection has no 3D body".into(),
-            None => "nothing to export: the model has no 3D body".into(),
+        return Err(if selection {
+            "nothing to export: the selection has no 3D body".into()
+        } else {
+            "nothing to export: the model has no 3D body".into()
         });
     }
     let (mut exact, mut faceted) = (0, vec![]);
@@ -262,7 +279,7 @@ pub fn bytes_with(
         Fmt::Step => {
             let w = ddc_io::step::write::WriteOptions { schema: x.schema, units, stamp: String::new() };
             let o = ddc_io::exact::build::Opts::default();
-            let (doc, r) = ddc_io::exact::model::doc(&ed.model, &set, false, title, &o)?;
+            let (doc, r) = ddc_io::exact::model::doc(model, &set, false, title, &o)?;
             exact = r.exact;
             faceted = r.notes;
             ddc_io::step::write::write(&doc, &w)?.into_bytes()
@@ -424,12 +441,7 @@ fn save(a: &mut EditorApp, d: &Dlg) {
     let title = if name.is_empty() { stem.clone() } else { name };
     let fmt = d.fmt.label();
     if web {
-        let done = bytes_with(&mut a.ed, &title, &stem, d.fmt, units, only.as_ref(), d.extra).and_then(|(file, b, r)| {
-            crate::web_files::download(&file, &b)?;
-            path = file.into();
-            Ok(r)
-        });
-        return report(a, fmt, &path, done);
+        return web_save(a, d, title, stem, units, only);
     }
     // the bodies of the whole model are built on a worker: the window stays live, Esc stops it
     let (kind, extra) = (d.fmt, d.extra);
@@ -444,6 +456,49 @@ fn save(a: &mut EditorApp, d: &Dlg) {
 }
 
 /// The status line of a finished export.
+/// In the browser: bodies in one frame, the file in the next, each after the card has drawn.
+fn web_save(a: &mut EditorApp, d: &Dlg, title: String, stem: String, units: Units, only: Option<HashSet<String>>) {
+    use crate::web_files::Step;
+    use std::{cell::RefCell, rc::Rc};
+    let (kind, x) = (d.fmt, d.extra);
+    let fmt = kind.label();
+    let built = Rc::new(RefCell::new(None));
+    let out = Rc::new(RefCell::new(None));
+    let (b1, b2, o1, o2) = (built.clone(), built, out.clone(), out);
+    let t2 = title.clone();
+    let sel = only.is_some();
+    let shown = format!("{stem}.{}", kind.ext());
+    let fallback = PathBuf::from(&shown);
+    let steps: Vec<Step> = vec![
+        Box::new(move |a: &mut EditorApp| {
+            *b1.borrow_mut() = Some(mesh_set(&mut a.ed, &title, only.as_ref())?);
+            Ok(())
+        }),
+        Box::new(move |a: &mut EditorApp| {
+            let (set, issues) = b2.borrow_mut().take().ok_or("no bodies")?;
+            let (file, b, r) = encode(&a.ed.model, set, issues, &t2, &stem, kind, units, sel, x)?;
+            crate::web_files::download(&file, &b)?;
+            *o1.borrow_mut() = Some((file, r));
+            Ok(())
+        }),
+    ];
+    crate::web_files::run_steps(
+        a,
+        "job.title.export",
+        MESH_STAGES,
+        shown,
+        steps,
+        Box::new(move |a: &mut EditorApp, done: Result<(), String>| {
+            let got = o2.borrow_mut().take();
+            let path = got.as_ref().map(|(f, _)| PathBuf::from(f)).unwrap_or(fallback);
+            report(a, fmt, &path, done.and_then(|()| got.map(|(_, r)| r).ok_or_else(String::new)));
+        }),
+    );
+}
+
+/// Stages of a mesh export in the browser.
+pub const MESH_STAGES: &[&str] = &["job.stage.meshes", "save.stage.write"];
+
 fn report(a: &mut EditorApp, fmt: &str, path: &Path, done: Result<Report, String>) {
     match done {
         Ok(r) => {
