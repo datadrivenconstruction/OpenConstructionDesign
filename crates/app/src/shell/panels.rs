@@ -354,7 +354,7 @@ impl EditorApp {
                                 if r.double_clicked() || (r.clicked() && *id == cur_level) {
                                     lact = Some((*id, 0));
                                 }
-                                level_menu(&r, *id, &mut lact, &s.cat, th);
+                                level_menu(&r, *id, &mut lact, &s.cat, th, true);
                             }
                             if show3d {
                                 let r = row(ui, "3d-view", &view3d_label, "", self.view3d);
@@ -426,6 +426,13 @@ impl EditorApp {
                                             .clicked()
                                         {
                                             act = Some((*id, 3));
+                                            ui.close();
+                                        }
+                                        if ctx_menu::item_icon(ui, th, None, &crate::tr("ux_browser.props", &[]), "")
+                                            .on_hover_text(crate::tr("ux_browser.props_tip", &[]))
+                                            .clicked()
+                                        {
+                                            act = Some((*id, 4));
                                             ui.close();
                                         }
                                         if ctx_menu::item_icon(ui, th, Some("flip-hand"), &s.cat.t("browser.flip"), "").clicked() {
@@ -500,7 +507,7 @@ impl EditorApp {
                                 if f2 && (r.hovered() || r.has_focus()) {
                                     lact = Some((*id, 5));
                                 }
-                                level_menu(&r, *id, &mut lact, &s.cat, th);
+                                level_menu(&r, *id, &mut lact, &s.cat, th, false);
                             }
                             if !searching {
                                 if browser_sec::add_row(ui, th, &lev_add, "") {
@@ -603,6 +610,16 @@ impl EditorApp {
                 self.ed.delete_level(id);
             }
             Some((_, 3)) => self.start_level_edit(None),
+            Some((id, 6)) => {
+                crate::browser_ux::duplicate_plan(&mut self.ed, id);
+            }
+            Some((id, 7)) => {
+                crate::sheet_view::deactivate();
+                self.ed.set_level(id);
+                self.view3d = false;
+                self.section = None;
+                crate::view_props::ask_open(ctx);
+            }
             Some((id, 5)) => {
                 if let Some(l) = levels.iter().find(|l| l.0 == id) {
                     self.chrome.tree.start(Target::Level(id), &l.1);
@@ -624,6 +641,10 @@ impl EditorApp {
             }
         }
         match act {
+            Some((id, 4)) => {
+                self.open_view(id);
+                crate::view_props::ask_open(ctx);
+            }
             Some((id, 1)) => {
                 if let Some(v) = self.ed.view_spec(id).cloned() {
                     self.ed.edit_view(id, &v.flipped());
@@ -2179,6 +2200,7 @@ fn level_menu(
     act: &mut Option<(i64, u8)>,
     c: &ddc_ui::Catalog,
     th: &ddc_ui::Theme,
+    plan: bool,
 ) {
     use crate::ctx_menu;
     r.context_menu(|ui| {
@@ -2191,6 +2213,13 @@ fn level_menu(
             if ctx_menu::item_icon(ui, th, icon, &c.t(key), cmd).clicked() {
                 *act = Some((id, k));
                 ui.close();
+            }
+        }
+        if plan {
+            match crate::browser_ux::plan_menu_rows(ui, th) {
+                Some(crate::browser_ux::PlanAct::Duplicate) => *act = Some((id, 6)),
+                Some(crate::browser_ux::PlanAct::Properties) => *act = Some((id, 7)),
+                None => {}
             }
         }
         ddc_ui::widgets::menu_divider(ui, th);

@@ -1,0 +1,7 @@
+{
+ "ux_browser.dup": "Duplicar vista",
+ "ux_browser.dup_tip": "Crea una vista de detalle con las anotaciones de esta planta a la misma escala. El modelo en sí no se copia. Un solo paso de deshacer.",
+ "ux_browser.dup_done": "Se creó «{name}» a partir de la vista de planta",
+ "ux_browser.props": "Propiedades",
+ "ux_browser.props_tip": "Abre la escala, el nivel de detalle y el rango de esta vista en el panel de propiedades."
+}

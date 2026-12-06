@@ -1,0 +1,7 @@
+{
+ "ux_browser.dup": "Dupliquer la vue",
+ "ux_browser.dup_tip": "Crée une vue de détail avec les annotations de ce plan à la même échelle. Le modèle lui-même n'est pas copié. Une seule étape d'annulation.",
+ "ux_browser.dup_done": "« {name} » créée à partir de la vue en plan",
+ "ux_browser.props": "Propriétés",
+ "ux_browser.props_tip": "Ouvre l'échelle, le niveau de détail et la plage de cette vue dans le panneau Propriétés."
+}
