@@ -1910,15 +1910,14 @@
  },
  {
   "id": "mgr.load",
-  "icon": "library",
+  "icon": "load-family",
   "mnemonic": null,
   "shortcuts": [],
   "tab": "manage",
   "surfaces": [],
   "stage": "Mx",
   "group": "components",
-  "priority": 3,
-  "alias": "mgr.library"
+  "priority": 3
  },
  {
   "id": "mgr.types",

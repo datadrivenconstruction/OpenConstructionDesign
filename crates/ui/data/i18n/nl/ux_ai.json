@@ -1,0 +1,12 @@
+{
+ "ai.issue.no_family": "Het model heeft geen familie met de naam ‘{0}’",
+ "ai.issue.no_family_near": "Het model heeft geen familie met de naam ‘{0}’. Meest gelijkend in de bibliotheek: {1}",
+ "ai.issue.no_family.use": "{name} gebruiken",
+ "ai.issue.no_family.use_tip": "Dit item opnieuw opstellen met de meest gelijkende familie uit de bibliotheek",
+ "ai.issue.no_family.use_prompt": "Gebruik de familie ‘{name}’ in plaats van ‘{want}’ en stel het plan opnieuw op.",
+ "ai.issue.no_family.find": "Zoeken in bibliotheek",
+ "ai.issue.no_family.find_tip": "De familiebibliotheek openen met deze naam in de zoekbalk",
+ "ai.issue.no_family.make": "Familie maken",
+ "ai.issue.no_family.make_tip": "De assistent vragen een eenvoudige familie met deze naam te maken",
+ "ai.issue.no_family.make_prompt": "Maak een eenvoudige familie met de naam ‘{name}’ en stel daarna het plan opnieuw op."
+}

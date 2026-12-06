@@ -1,0 +1,12 @@
+{
+ "ai.issue.no_family": "У моделі немає сімейства «{0}»",
+ "ai.issue.no_family_near": "У моделі немає сімейства «{0}». Найближче в бібліотеці: {1}",
+ "ai.issue.no_family.use": "Взяти {name}",
+ "ai.issue.no_family.use_tip": "Переробити пункт із найближчим сімейством з бібліотеки",
+ "ai.issue.no_family.use_prompt": "Використай сімейство «{name}» замість «{want}» і переробь план.",
+ "ai.issue.no_family.find": "Знайти в бібліотеці",
+ "ai.issue.no_family.find_tip": "Відкрити бібліотеку сімейств із цією назвою в пошуку",
+ "ai.issue.no_family.make": "Створити сімейство",
+ "ai.issue.no_family.make_tip": "Попросити асистента зробити просте сімейство з цією назвою",
+ "ai.issue.no_family.make_prompt": "Створи просте сімейство «{name}», потім переробь план."
+}

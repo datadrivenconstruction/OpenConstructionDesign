@@ -1376,6 +1376,9 @@ fn log(
                     .find(|j| !matches!(items[*j], Entry::Tool { .. }))
                     .unwrap_or(items.len());
                 tools(ui, cx, &items[i..end], i, link, acts, hot);
+                if let Some(o) = super::steps::outcome_of(items, end, plan) {
+                    super::steps::outcome(ui, cx, &o, acts, hot);
+                }
                 i = end;
                 continue;
             }

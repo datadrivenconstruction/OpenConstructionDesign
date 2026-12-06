@@ -856,3 +856,13 @@ fn the_bar_says_checking_until_the_first_check_has_ended() {
     assert_eq!(label, "1");
     assert!(title.ends_with(&word), "{title}");
 }
+
+/// The problem count the assistant's status shows opens the warning list, not the chat.
+#[test]
+fn a_click_on_the_problems_status_opens_the_warning_list() {
+    use crate::ai::ui::status::Status;
+    let none = faults::Counts::default();
+    assert!(matches!(ai_act(Some(&Status::Problems(4)), none), Act::Run("view.warnings")));
+    assert!(matches!(ai_act(Some(&Status::Waiting), none), Act::ShowAi));
+    assert!(matches!(ai_act(None, none), Act::ShowAi));
+}

@@ -32,6 +32,9 @@ const LANGS: [Lang; 5] = [Lang::En, Lang::Ru, Lang::De, Lang::Ja, Lang::Ar];
 struct Words {
     synonyms: Vec<Vec<String>>,
     stop: Vec<String>,
+    /// Whole names for one family: a family named by one of them is named by all.
+    #[serde(default)]
+    phrases: Vec<Vec<String>>,
 }
 
 fn lexicon() -> &'static Words {
@@ -138,6 +141,72 @@ fn names(f: &Family) -> Vec<String> {
         }
     }
     out
+}
+
+/// Names of a family in every language of the interface, its own first.
+fn all_names(f: &Family) -> Vec<String> {
+    let mut out = vec![f.name.clone()];
+    for &l in Lang::ALL {
+        let n = crate::fam_label::family(l, &f.name);
+        if !out.contains(&n) {
+            out.push(n);
+        }
+    }
+    out
+}
+
+/// What a family name of a request comes to in the catalog (project, library folder, bundled).
+#[derive(Debug)]
+pub enum Named<'a> {
+    /// Its own name, its name in any language or a phrase of the lexicon («kitchen unit»).
+    Is(&'a Known),
+    /// No name fits; the best search row is the one to offer.
+    Near(&'a Known),
+    Unknown,
+}
+
+pub fn named<'a>(all: &'a [Known], want: &str) -> Named<'a> {
+    let w = words(want);
+    if w.is_empty() {
+        return Named::Unknown;
+    }
+    let alias: Vec<Vec<String>> = lexicon()
+        .phrases
+        .iter()
+        .filter(|set| set.iter().any(|p| words(p) == w))
+        .flat_map(|set| set.iter().map(|p| words(p)))
+        .collect();
+    let fits = |k: &&Known| {
+        all_names(&k.fam).iter().any(|n| {
+            let n = words(n);
+            n == w || alias.contains(&n)
+        })
+    };
+    if let Some(k) = all.iter().find(fits) {
+        return Named::Is(k);
+    }
+    let best = rank(all.to_vec(), want, None, None).into_iter().next();
+    match best.and_then(|b| all.iter().find(|k| k.fam.name == b.fam.name)) {
+        Some(k) => Named::Near(k),
+        None => Named::Unknown,
+    }
+}
+
+/// A family name the project lacks, as the plan card reads it (`validate::conflict_words`).
+pub fn missing(want: &str, near: Option<&Known>) -> String {
+    let w = fmt::text(want);
+    match near {
+        Some(k) => format!("no family {w}; closest in the library: {}", k.fam.name),
+        None => format!("no family {w}"),
+    }
+}
+
+/// Refusal of a family name that is not in the catalog, naming the near one `k` as the action,
+/// in the interface language; the family's own name stays in it for the model.
+pub fn use_instead(want: &str, k: &Known) -> String {
+    let label = crate::fam_label::family(ddc_ui::i18n::current(), &k.fam.name);
+    let want = fmt::text(want);
+    crate::tr("ux_library.ai_use_family", &[("want", &want), ("label", &label), ("name", &k.fam.name)])
 }
 
 /// Search terms of a family with their weight.

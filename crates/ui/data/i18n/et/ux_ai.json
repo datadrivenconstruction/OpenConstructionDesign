@@ -1,0 +1,12 @@
+{
+ "ai.issue.no_family": "Mudelis pole perekonda nimega „{0}“",
+ "ai.issue.no_family_near": "Mudelis pole perekonda nimega „{0}“. Lähim teegis: {1}",
+ "ai.issue.no_family.use": "Kasuta: {name}",
+ "ai.issue.no_family.use_tip": "Koosta see kirje uuesti teegi lähima perekonnaga",
+ "ai.issue.no_family.use_prompt": "Kasuta perekonna „{want}“ asemel perekonda „{name}“ ja koosta plaan uuesti.",
+ "ai.issue.no_family.find": "Otsi teegist",
+ "ai.issue.no_family.find_tip": "Ava perekondade teek, otsingus see nimi",
+ "ai.issue.no_family.make": "Loo perekond",
+ "ai.issue.no_family.make_tip": "Palu assistendil luua selle nimega lihtne perekond",
+ "ai.issue.no_family.make_prompt": "Loo lihtne perekond nimega „{name}“ ja koosta seejärel plaan uuesti."
+}

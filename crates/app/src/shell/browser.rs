@@ -25,6 +25,12 @@ pub struct LaneC {
     pub type_dlg: Option<TypeDraft>,
     pub params: Option<Draft>,
     pub library: Option<Library>,
+    /// The library after «Place»: off the canvas until the library command opens it again.
+    parked: Option<Library>,
+    /// A family file read by the file dialog, for the window's preview.
+    import_in: Option<library_win::Import>,
+    /// The family file being read and checked off the UI thread.
+    load_job: Option<crate::complib::FileJob>,
     pub query: String,
     /// Multi-selection category in properties.
     pub multi_cat: Option<&'static str>,
@@ -137,13 +143,22 @@ pub fn open_library_window() {
     with(|s| s.library.get_or_insert_with(Library::default).query.clear());
 }
 
+/// Opens the component library window searching for `query` in every category.
+pub fn open_library_search(query: &str) {
+    with(|s| {
+        let lib = s.library.get_or_insert_with(Library::default);
+        lib.query = query.to_string();
+        lib.category = None;
+    });
+}
+
 /// Commands of the project browser (their ids are in `commands.json`).
 pub fn register(app: &mut EditorApp) {
     app.register_command("mgr.types", open_types);
     app.register_command("mod.change_type", change_type);
     app.register_command("mgr.params", open_params);
     app.register_command("mgr.library", open_library);
-    app.register_command("mgr.load", open_library);
+    app.register_command("mgr.load", pick_family_file);
 }
 
 pub fn ru(app: &EditorApp) -> bool {
@@ -162,16 +177,39 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
             with(|s| s.type_dlg = Some(d));
         }
     }
-    if let Some(mut lib) = with(|s| s.library.take()) {
+    poll_family_file(ctx, app);
+    if let Some(mut lib) = with(unpark) {
         let entries = library_entries(&app.ed);
         let mut edit = None;
+        lib.loading = with(|s| {
+            let j = s.load_job.as_ref()?;
+            Some(library_win::Loading { file: j.file(), step: j.progress.now() })
+        });
         let keep = library_win::show(ctx, &app.sh.theme, &app.sh.cat, &entries, &mut lib, &mut edit);
         if let Some((name, def)) = lib.load.take() {
             load_family_def(&mut app.ed, &name, def, &app.sh.cat);
         }
+        if let Some(i) = with(|s| s.import_in.take()) {
+            lib.import = Some(i);
+        }
+        let mut park = false;
         if let Some(p) = lib.place.take() {
             crate::tools::component::arm_with(&mut app.ed, &p, app.sh.cat.lang);
-            app.ed.status = Some(app.sh.cat.tf("complib.armed", &[("name", p.label().as_str())]));
+            let armed = app.sh.cat.tf("complib.armed", &[("name", p.label().as_str())]);
+            app.ed.status = Some(format!("{armed} {}", app.sh.cat.t("ux_library.stepped_aside")));
+            // the placing click must land on the plan, not on the window
+            park = keep;
+        }
+        if std::mem::take(&mut lib.from_file) {
+            pick_family_file(app);
+        }
+        if std::mem::take(&mut lib.load_cancel) {
+            cancel_family_file(app);
+        }
+        if std::mem::take(&mut lib.import_ok) {
+            if let Some(imp) = lib.import.take() {
+                add_family_file(app, &mut lib, imp);
+            }
         }
         if std::mem::take(&mut lib.open_dir) {
             if let Some(d) = crate::complib::user_dir() {
@@ -183,7 +221,9 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
         }
         let cmd = lib.cmd.take();
         with(|s| {
-            if keep {
+            if park {
+                s.parked = Some(lib);
+            } else if keep {
                 s.library = Some(lib);
             }
             if edit.is_some() {
@@ -203,6 +243,101 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
                 }
             }
             Some(param_editor::Outcome::Cancel) => {}
+        }
+    }
+}
+
+/// The library window to draw: a parked one comes back (with the search the command set)
+/// once the library command opened the window again.
+fn unpark(s: &mut LaneC) -> Option<Library> {
+    let open = s.library.take()?;
+    Some(match s.parked.take() {
+        Some(mut old) => {
+            old.query = open.query;
+            old
+        }
+        None => open,
+    })
+}
+
+/// «Load from file…»: the file dialog; the picked file is read and checked into the preview.
+fn pick_family_file(app: &mut EditorApp) {
+    let c = &app.sh.cat;
+    let mut d = crate::file_pick::Dlg::new()
+        .add_filter(c.t("ux_library.file_filter"), &["fam", "ddcf"])
+        .set_title(c.t("ux_library.file_title"));
+    if let Some(dir) = crate::complib::user_dir() {
+        d = d.set_directory(dir);
+    }
+    d.pick_file_then(app, |_, path| {
+        if let Some(path) = path {
+            start_family_file(path);
+        }
+    });
+}
+
+/// The picked family file is read and checked on its own thread; the library window shows
+/// its stage and Cancel, then the preview.
+fn start_family_file(path: std::path::PathBuf) {
+    with(|s| {
+        if let Some(old) = s.load_job.take() {
+            old.progress.cancel();
+        }
+        s.load_job = Some(crate::complib::FileJob::start(path));
+        s.import_in = None;
+        s.library.get_or_insert_with(Library::default).import = None;
+    });
+}
+
+/// Once a frame: a finished family file job becomes the window's preview (or its refusal).
+fn poll_family_file(ctx: &egui::Context, app: &mut EditorApp) {
+    use crate::complib::FilePoll;
+    let Some((poll, file)) = with(|s| s.load_job.as_ref().map(|j| (j.poll(), j.file()))) else {
+        return;
+    };
+    match poll {
+        FilePoll::Running => ctx.request_repaint_after(std::time::Duration::from_millis(100)),
+        FilePoll::Cancelled => cancel_family_file(app),
+        FilePoll::Done(got) => {
+            with(|s| s.load_job = None);
+            let got = got.map_err(|r| library_win::refusal_text(&app.sh.cat, &file, &r));
+            if let Err(why) = &got {
+                app.ed.status = Some(why.clone());
+            }
+            with(|s| s.import_in = Some(library_win::Import { file, got }));
+        }
+    }
+}
+
+/// Cancel of the running family file job: the window lets go at once, nothing is added.
+fn cancel_family_file(app: &mut EditorApp) {
+    let Some(j) = with(|s| s.load_job.take()) else { return };
+    j.progress.cancel();
+    app.ed.status = Some(app.sh.cat.tf("ux_library.load_cancelled", &[("file", &j.file())]));
+}
+
+/// «Add to My library» of the preview: the checked families as files of the library folder.
+fn add_family_file(app: &mut EditorApp, lib: &mut Library, imp: library_win::Import) {
+    let c = &app.sh.cat;
+    let (Ok(fams), Some(dir)) = (&imp.got, crate::complib::user_dir()) else {
+        return;
+    };
+    match crate::complib::import_into_user_dir(&dir, fams) {
+        Ok(_) => {
+            let names: Vec<String> = fams.iter().map(|e| library_win::family_label(c, &e.fam.name)).collect();
+            let n = names.len().to_string();
+            app.ed.status = Some(c.tf("ux_library.added", &[("n", &n), ("names", &names.join(", "))]));
+            lib.source = crate::complib::Source::User;
+            lib.category = None;
+            lib.query.clear();
+            lib.pick = fams.first().map(|e| e.fam.name.clone());
+            lib.ty = None;
+            with(|s| s.lib_memo = None);
+        }
+        Err(r) => {
+            let why = library_win::refusal_text(c, &imp.file, &r);
+            app.ed.status = Some(why.clone());
+            lib.import = Some(library_win::Import { file: imp.file, got: Err(why) });
         }
     }
 }
@@ -1610,6 +1745,120 @@ mod tests {
         assert!(save_drafts(&mut e, &c));
         assert!(wall_type_names_for_test(&e.model).contains(&"Zz Type".to_string()));
         assert_eq!(drafts(&e.model), (None, None));
+    }
+
+    /// Whether the library window is drawn after three frames of the browser windows.
+    fn library_drawn(a: &mut EditorApp, ctx: &egui::Context, th: &mut Theme) -> bool {
+        let id = egui::Id::new(("ddc.dialog", "component_library"));
+        for _ in 0..3 {
+            crate::layout_contract::pass(ctx, th, id, vec![], &mut |ctx: &egui::Context| windows(ctx, a));
+        }
+        // the area's state outlives the window: only the visible layers tell what was drawn
+        ctx.memory(|m| m.areas().visible_layer_ids().iter().any(|l| l.id == id))
+    }
+
+    const JOB_FAM: &str = "family Job Crate\ncategory generic\nhost floor\n\
+        param S length type 400mm\ntype \"Small\" S=400mm\n\
+        extrude B rect(0, 0, S, S) z(0, S)\nsymbol rect(0, 0, S, S)\n";
+
+    #[test]
+    fn a_family_file_is_read_off_the_ui_thread_rising_and_cancel_adds_nothing() {
+        use std::sync::{mpsc, Arc, Mutex};
+        use std::time::Duration;
+        let dir = std::env::temp_dir().join(format!("ddc-famjob-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let path = dir.join("three.fam");
+        let fam = |n: &str| JOB_FAM.replace("Job Crate", n);
+        std::fs::write(&path, format!("{}\n---\n{}\n---\n{}", fam("Job A"), fam("Job B"), fam("Job C"))).unwrap();
+        let mine = || crate::complib::user_dir().map(|d| crate::complib::user_families(&d).0.len());
+        let before = mine();
+        let (tell, seen) = mpsc::channel::<crate::complib::FileStep>();
+        let (go, gate) = mpsc::channel::<()>();
+        let (tell, gate) = (Mutex::new(tell), Mutex::new(gate));
+        // the worker stops at every step until the test lets it go
+        crate::complib::hook_file_steps(Some(Arc::new(move |s: crate::complib::FileStep| {
+            let _ = tell.lock().unwrap().send(s);
+            let _ = gate.lock().unwrap().recv_timeout(Duration::from_secs(5));
+        })));
+        let mut a = crate::layout_contract::app_in(Lang::En);
+        let (ctx, mut th) = crate::layout_contract::driven_ctx();
+        crate::file_pick::script_picks(vec![path.clone(), path.clone()]);
+        let t0 = web_time::Instant::now();
+        assert!(a.run("mgr.load"));
+        assert!(t0.elapsed() < Duration::from_millis(500), "the command waited for the file");
+        let mut last = 0.0f32;
+        loop {
+            let step = seen.recv_timeout(Duration::from_secs(5)).expect("the job reports");
+            let f = with(|s| s.load_job.as_ref().map(|j| j.progress.now().fraction())).expect("running");
+            assert!(f >= last, "progress fell: {last} -> {f}");
+            last = f;
+            go.send(()).unwrap();
+            if step.stage == 2 {
+                break;
+            }
+        }
+        assert_eq!(last, 1.0);
+        let t = web_time::Instant::now();
+        while with(|s| s.load_job.is_some()) {
+            library_drawn(&mut a, &ctx, &mut th);
+            assert!(t.elapsed() < Duration::from_secs(5), "the job never ended");
+        }
+        library_drawn(&mut a, &ctx, &mut th);
+        let imp = with(|s| s.library.as_ref().and_then(|l| l.import.clone())).expect("the preview");
+        assert_eq!(imp.got.map(|v| v.len()), Ok(3));
+        // Cancel while the worker holds the first step: the window lets go, nothing is added
+        assert!(a.run("mgr.load"));
+        seen.recv_timeout(Duration::from_secs(5)).expect("the second job reports");
+        with(|s| s.library.as_mut().expect("open").load_cancel = true);
+        library_drawn(&mut a, &ctx, &mut th);
+        go.send(()).unwrap();
+        assert!(with(|s| s.load_job.is_none()), "Cancel ends the job at once");
+        library_drawn(&mut a, &ctx, &mut th);
+        assert!(with(|s| s.library.as_ref().is_some_and(|l| l.import.is_none())), "no preview after Cancel");
+        let st = a.ed.status.clone().unwrap_or_default();
+        assert!(st.contains("three.fam") && !st.contains("ux_library."), "{st}");
+        assert_eq!(mine(), before, "My library is unchanged");
+        crate::complib::hook_file_steps(None);
+        crate::file_pick::clear_script();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_load_family_command_asks_for_a_file_instead_of_opening_the_library() {
+        let mut a = crate::layout_contract::app_in(Lang::En);
+        // the person closes the file dialog: nothing opens
+        crate::file_pick::script_picks(vec![]);
+        assert!(a.run("mgr.load"));
+        assert!(with(|s| s.library.is_none() && s.load_job.is_none()), "the library window opened instead");
+        crate::file_pick::script_picks(vec![std::path::PathBuf::from("missing.fam")]);
+        assert!(a.run("mgr.load"));
+        assert_eq!(with(|s| s.load_job.as_ref().map(|j| j.file())), Some("missing.fam".to_string()));
+        crate::file_pick::clear_script();
+        // the library command is the other one: it opens the window, never a dialog
+        assert!(a.run("mgr.library"));
+        assert!(with(|s| s.library.is_some()), "mgr.library opens the library");
+    }
+
+    #[test]
+    fn place_takes_the_library_off_the_plan_until_it_is_opened_again() {
+        let mut a = crate::layout_contract::app_in(Lang::En);
+        let (ctx, mut th) = crate::layout_contract::driven_ctx();
+        assert!(a.run("mgr.library"));
+        assert!(library_drawn(&mut a, &ctx, &mut th));
+        let es = crate::complib::gather(&a.ed.model, None).0;
+        let pick = library_win::pick_of(&es[0], None).expect("a type");
+        with(|s| {
+            let l = s.library.as_mut().expect("open");
+            l.pick = Some(es[0].fam.name.clone());
+            l.place = Some(pick);
+        });
+        assert!(!library_drawn(&mut a, &ctx, &mut th), "the placing click must reach the plan");
+        assert_eq!(a.ed.model_tool().map(|t| t.kind), Some(crate::tools::Kind::Component));
+        let st = a.ed.status.clone().unwrap_or_default();
+        assert!(st.contains(&a.sh.cat.t("ux_library.stepped_aside")) && !st.contains("ux_library."), "{st}");
+        assert!(a.run("mgr.library"));
+        assert!(library_drawn(&mut a, &ctx, &mut th), "the command brings it back");
+        assert_eq!(with(|s| s.library.as_ref().and_then(|l| l.pick.clone())), Some(es[0].fam.name.clone()));
     }
 
     #[test]

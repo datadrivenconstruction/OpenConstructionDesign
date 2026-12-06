@@ -470,7 +470,10 @@ fn issues(
         .cloned()
         .collect();
     let sorted = logic::sorted_issues(&all);
-    for issue in sorted.iter().copied().filter(|i| i.level == IssueLevel::Block) {
+    // a missing family is said in the blocked bar, with its ways out
+    let bar = !draft_stale(cx, plan.compiled.base_head, plan.stale);
+    let in_bar = |i: &PlanIssue| bar && i.text_key.starts_with("ai.issue.no_family");
+    for issue in sorted.iter().copied().filter(|i| i.level == IssueLevel::Block && !in_bar(i)) {
         issue_line(ui, cx, issue, acts, hot);
     }
     if let Some(sc) = plan.self_check {
@@ -781,7 +784,8 @@ fn item_row(
             acts.push(Action::EditFamily(it.id));
         }
     }
-    if let Some(c) = &it.conflict {
+    // a missing family is said once, in the blocked bar with its ways out
+    if let Some(c) = it.conflict.as_ref().filter(|c| crate::ai::validate::conflict_words(c).0 == "ai.issue.conflict") {
         let lang = ddc_ai::refusal::lang(ddc_ui::i18n::current().code());
         let c = logic::conflict_text(c, lang);
         kit::warn_note(ui, th, &cat.tf("ai.plan.conflict", &[("what", &c)]));
@@ -1144,8 +1148,16 @@ fn blocked_bar(ui: &mut Ui, cx: &Cx<'_>, plan: &PlanView, acts: &mut Vec<Action>
     }
     // the bar has no hover outline of its own; a click still frames the element
     let mut hot = None;
+    // two items with the same problem read as one line: the untick button names the items
+    let mut said: Vec<(String, Option<ElKey>)> = vec![];
     for issue in &bl {
+        let key = (logic::issue_text(cat, issue), issue.el.clone());
+        if said.contains(&key) {
+            continue;
+        }
+        said.push(key);
         issue_line(ui, cx, issue, acts, &mut hot);
+        family_ways(ui, cx, issue, acts);
     }
     let mut items: Vec<u32> = bl.iter().filter_map(|i| i.item).collect();
     items.sort_unstable();
@@ -1174,6 +1186,36 @@ fn blocked_bar(ui: &mut Ui, cx: &Cx<'_>, plan: &PlanView, acts: &mut Vec<Action>
                 .collect::<Vec<_>>()
                 .join("; ");
             acts.push(Action::AskFix(cat.tf("ai.plan.fix_prompt", &[("what", &what)])));
+        }
+    });
+}
+
+/// The ways out of a family the plan names but nobody has: the library's closest family, the
+/// library search, or asking the assistant to make it.
+fn family_ways(ui: &mut Ui, cx: &Cx<'_>, issue: &PlanIssue, acts: &mut Vec<Action>) {
+    let (th, cat) = (cx.th, cx.cat);
+    let (want, near) = match (issue.text_key, issue.args.as_slice()) {
+        ("ai.issue.no_family_near", [w, n, ..]) => (w.as_str(), Some(n.as_str())),
+        ("ai.issue.no_family", [w, ..]) => (w.as_str(), None),
+        _ => return,
+    };
+    kit::row_wrapped(ui, |ui| {
+        if let Some(n) = near {
+            let label = cat.tf("ai.issue.no_family.use", &[("name", n)]);
+            let tip = cat.t("ai.issue.no_family.use_tip");
+            if Button::secondary(&label).small().tooltip(&tip, "").show(ui, th).clicked() {
+                acts.push(Action::AskFix(cat.tf("ai.issue.no_family.use_prompt", &[("want", want), ("name", n)])));
+            }
+        }
+        let find = cat.t("ai.issue.no_family.find");
+        let tip = cat.t("ai.issue.no_family.find_tip");
+        if Button::quiet(&find).small().tooltip(&tip, "").show(ui, th).clicked() {
+            crate::shell::panels::browser::open_library_search(near.unwrap_or(want));
+        }
+        let make = cat.t("ai.issue.no_family.make");
+        let tip = cat.t("ai.issue.no_family.make_tip");
+        if Button::quiet(&make).small().tooltip(&tip, "").show(ui, th).clicked() {
+            acts.push(Action::AskFix(cat.tf("ai.issue.no_family.make_prompt", &[("name", want)])));
         }
     });
 }

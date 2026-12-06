@@ -1,0 +1,20 @@
+{
+ "ai.outcome.draft": "草稿中：",
+ "ai.outcome.applied": "已应用：",
+ "ai.outcome.created": {
+  "other": "创建 # 个元素"
+ },
+ "ai.outcome.changed": {
+  "other": "修改 # 个元素"
+ },
+ "ai.outcome.deleted": {
+  "other": "删除 # 个元素"
+ },
+ "ai.outcome.total": {
+  "other": "影响 # 个元素"
+ },
+ "ai.outcome.show": "在模型中显示",
+ "ai.outcome.show.tip": "选中这些元素并在模型中显示",
+ "ai.outcome.show.none": "这些元素都无法在模型中显示",
+ "ai.outcome.show.undone": "此次应用已撤销：没有可显示的内容"
+}

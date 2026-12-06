@@ -1,0 +1,61 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! A draft blocked by a family the model lacks: one line in the person's language and the ways out.
+use super::*;
+
+fn missing_family_plan(ed: &Editor, near: bool) -> Arc<PlanView> {
+    let Some(mut p) = Arc::try_unwrap(plan(ed, 2, false, false)).ok() else { unreachable!() };
+    let c = if near { "no family Sliding door 2; closest in the library: Single door" } else { "no family Sliding door 2" };
+    for it in &mut p.items {
+        it.conflict = Some(c.to_string());
+    }
+    let size = crate::ai::validate::PlanSize::of(&p.diff);
+    p.issues = crate::ai::validate::plan_issues(&p.items, size, Target::Draft, false);
+    Arc::new(p)
+}
+
+fn missing_family_is_said_once_with_its_ways_out(lang: ddc_ui::Lang) {
+    let ed = Editor::new_in_memory().unwrap();
+    let cat = ddc_ui::Catalog::new(lang);
+    let p = missing_family_plan(&ed, true);
+    assert!(!p.issues.is_empty(), "the conflict blocks");
+    let what = logic::issue_text(&cat, &p.issues[0]);
+    let f = facts(p, true, false);
+    let mut st = base(false);
+    let o = render(&ed, &mut st, &f, lang, ddc_ui::Mode::Light);
+    let tag = format!("{lang:?}");
+    check(&tag, &o);
+    let n = o.texts.iter().filter(|(t, _, _)| t.contains(&what)).count();
+    assert_eq!(n, 1, "{tag}: {what:?} said {n} times");
+    assert!(what.contains("Sliding door 2") && what.contains("Single door"), "{tag}: {what}");
+    if lang != ddc_ui::Lang::En {
+        assert!(!o.texts.iter().any(|(t, _, _)| t.contains("no family") || t.contains("closest in the library")), "{tag}: English leaks");
+    }
+    let use_it = cat.tf("ai.issue.no_family.use", &[("name", "Single door")]);
+    for label in [use_it, cat.t("ai.issue.no_family.find"), cat.t("ai.issue.no_family.make")] {
+        assert!(o.buttons.iter().any(|b| b.label == label && b.enabled), "{tag}: {label:?} missing or disabled");
+    }
+    let apply = cat.plural("ai.items.apply", 2);
+    if let Some(b) = o.buttons.iter().find(|b| b.label == apply) {
+        assert!(!b.enabled, "{tag}: Apply stays off while blocked");
+    }
+}
+
+#[test]
+fn missing_family_is_said_once_with_its_ways_out_in_four_languages() {
+    for lang in [ddc_ui::Lang::En, ddc_ui::Lang::De, ddc_ui::Lang::Es, ddc_ui::Lang::Ar] {
+        missing_family_is_said_once_with_its_ways_out(lang);
+    }
+}
+
+#[test]
+fn missing_family_without_a_near_one_offers_find_and_make() {
+    let ed = Editor::new_in_memory().unwrap();
+    let cat = ddc_ui::Catalog::new(ddc_ui::Lang::En);
+    let f = facts(missing_family_plan(&ed, false), true, false);
+    let mut st = base(false);
+    let o = render(&ed, &mut st, &f, ddc_ui::Lang::En, ddc_ui::Mode::Dark);
+    for label in [cat.t("ai.issue.no_family.find"), cat.t("ai.issue.no_family.make")] {
+        assert!(o.buttons.iter().any(|b| b.label == label && b.enabled), "{label:?}");
+    }
+}

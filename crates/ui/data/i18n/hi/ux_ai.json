@@ -1,0 +1,12 @@
+{
+ "ai.issue.no_family": "मॉडल में “{0}” नाम की कोई फ़ैमिली नहीं है",
+ "ai.issue.no_family_near": "मॉडल में “{0}” नाम की कोई फ़ैमिली नहीं है। लाइब्रेरी में सबसे नज़दीकी: {1}",
+ "ai.issue.no_family.use": "{name} इस्तेमाल करें",
+ "ai.issue.no_family.use_tip": "इस आइटम को लाइब्रेरी की सबसे नज़दीकी फ़ैमिली से फिर से तैयार करें",
+ "ai.issue.no_family.use_prompt": "“{want}” की जगह “{name}” फ़ैमिली इस्तेमाल करो और योजना फिर से तैयार करो।",
+ "ai.issue.no_family.find": "लाइब्रेरी में खोजें",
+ "ai.issue.no_family.find_tip": "इस नाम के साथ फ़ैमिली लाइब्रेरी को खोज में खोलें",
+ "ai.issue.no_family.make": "फ़ैमिली बनाएँ",
+ "ai.issue.no_family.make_tip": "असिस्टेंट से इस नाम की एक सरल फ़ैमिली बनाने को कहें",
+ "ai.issue.no_family.make_prompt": "“{name}” नाम की एक सरल फ़ैमिली बनाओ, फिर योजना फिर से तैयार करो।"
+}
