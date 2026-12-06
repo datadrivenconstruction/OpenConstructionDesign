@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 os.makedirs("shots", exist_ok=True)
 EXE = os.path.abspath("target/debug/ddc-app.exe")
-STATES = {k: "task-demo " + k + "\nframes 120\n" for k in ("dset", "bcf", "clash", "erp")}
+STATES = {k: "task-demo " + k + "\nframes 120\n" for k in ("preview", "websave", "erp")}
 
 
 def run(job):

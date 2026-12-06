@@ -723,6 +723,8 @@ pub fn run(
                 "bcf" => crate::export_job::demo_as(&mut app, "issues.bcf.import_title", crate::issues_ui::BCF_STAGES, Some("site_walk.bcfzip".into())),
                 "clash" => crate::export_job::demo_as(&mut app, crate::links_ui::clash::TITLE, crate::links_ui::clash::STAGES, None),
                 "erp" => crate::export_job::demo_as(&mut app, crate::erp_panel::TITLE, crate::erp_panel::STAGES, None),
+                "preview" => crate::export_job::demo_as(&mut app, "dset.dlg.title", crate::sheet_view::dset::PREVIEW_STAGES, None),
+                "websave" => crate::export_job::demo_as(&mut app, "job.title.export", crate::web_files::SAVE_STAGES, Some("tower_final.ifc".into())),
                 _ => return Err(err("task-demo open|export")),
             },
             "select-room" => {
