@@ -1,0 +1,49 @@
+name: panels-shots
+on:
+  push:
+    branches: [pick/panels-collapse-shots2]
+permissions:
+  contents: read
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  RUST_TOOLCHAIN: "1.95.0"
+jobs:
+  shots:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - shell: bash
+        run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal && rustup default "$RUST_TOOLCHAIN"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: ai-chat-shots
+          save-always: true
+      - shell: bash
+        timeout-minutes: 45
+        run: cargo build -p ddc-app --locked 2>&1 | tail -40; test -f target/debug/ddc-app.exe
+      - shell: bash
+        timeout-minutes: 15
+        run: |
+          mkdir -p shots
+          open='run data.table\nframes 4\nrun help.reference\nframes 4\nrun ai.ask\nframes 6'
+          shut='run ui.panel.fold.table\nrun ui.panel.fold.ai_chat\nrun ui.panel.browser\nrun ui.panel.props\nrun ui.bar.options\nrun ui.bar.status\nrun ui.ribbon.toggle\nframes 14'
+          scene() {
+            for l in en de ar; do
+              for t in light dark; do
+                f="shots/$1-$l-$t.txt"
+                printf 'size 1366x800\nscale 1\nlang %s\ntheme %s\nframes 10\nwait 4\n%b\n%b\nframes 6\nwait 2\nshot %s-%s-%s.png\n' "$l" "$t" "$open" "$2" "$1" "$l" "$t" > "$f"
+                timeout 60 target/debug/ddc-app.exe --ui-shot "$f" --no-recovery > "shots/$1-$l-$t.log" 2>&1 || echo "failed $1 $l $t"
+              done
+            done
+          }
+          scene open ''
+          scene collapsed "$shut"
+          ls shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots
+          path: shots/
