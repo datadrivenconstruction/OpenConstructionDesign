@@ -1,0 +1,5 @@
+# a question that would pass the project limit is not sent: spent, limit, estimate and the raise button
+size 1400x900
+ai-demo cost-stop
+frames 4
+shot stop.png

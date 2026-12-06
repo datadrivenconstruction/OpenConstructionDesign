@@ -308,6 +308,28 @@ pub fn error_state(
     actions: &[&str],
 ) -> Option<usize> {
     let mut hit = None;
+    error_frame(ui, th, |ui| {
+        say(ui, th, title, Role::BodyStrong, "error");
+        if !detail.is_empty() {
+            say(ui, th, detail, Role::Label, "text.primary");
+        }
+        if !actions.is_empty() {
+            ui.add_space(space::XS);
+            ui.horizontal_wrapped(|ui| {
+                for (i, a) in actions.iter().enumerate() {
+                    let b = if i == 0 { Button::secondary(a) } else { Button::quiet(a) };
+                    if b.small().show(ui, th).clicked() {
+                        hit = Some(i);
+                    }
+                }
+            });
+        }
+    });
+    hit
+}
+
+/// The red card of `error_state` around content of the caller's own (buttons with hints).
+pub fn error_frame(ui: &mut Ui, th: &Theme, add: impl FnOnce(&mut Ui)) {
     let radius = egui::CornerRadius::same(th.radius("md").round().clamp(0.0, 255.0) as u8);
     let shown = egui::Frame::new()
         .fill(th.c("danger.subtle"))
@@ -317,21 +339,7 @@ pub fn error_state(
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.spacing_mut().item_spacing.y = space::XS;
-            say(ui, th, title, Role::BodyStrong, "error");
-            if !detail.is_empty() {
-                say(ui, th, detail, Role::Label, "text.primary");
-            }
-            if !actions.is_empty() {
-                ui.add_space(space::XS);
-                ui.horizontal_wrapped(|ui| {
-                    for (i, a) in actions.iter().enumerate() {
-                        let b = if i == 0 { Button::secondary(a) } else { Button::quiet(a) };
-                        if b.small().show(ui, th).clicked() {
-                            hit = Some(i);
-                        }
-                    }
-                });
-            }
+            add(ui);
         });
     // the 4 point edge stands at the start of the reading direction
     let r = shown.response.rect;
@@ -341,7 +349,6 @@ pub fn error_state(
         egui::Rect::from_min_max(r.left_top(), egui::pos2(r.left() + 4.0, r.bottom()))
     };
     ui.painter().rect_filled(edge, radius, th.c("error"));
-    hit
 }
 
 /// Combo of plain strings under a salt; true when the index changed.
