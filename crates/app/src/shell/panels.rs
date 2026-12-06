@@ -546,6 +546,9 @@ impl EditorApp {
                         );
                         let more =
                             browser::lane_c(ui, &s.theme, &mut s.icons, &s.cat, &mut self.ed);
+                        if browser::take_underlays_ask() {
+                            self.plan.drawings.layers_open = true;
+                        }
                         browser_sec::end(ui, &s.theme);
                         if crate::empty_kind::browser_search(searching, hits, more).is_some() {
                             clear_query = tree_ux::empty_search(ui);
