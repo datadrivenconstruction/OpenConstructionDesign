@@ -1336,3 +1336,22 @@ fn a_file_without_a_georeference_stays_without_one() {
     let again = exported(&back);
     assert_eq!((count(&again, "IFCMAPCONVERSION"), count(&again, "IFCPROJECTEDCRS")), (0, 0));
 }
+
+#[test]
+fn the_header_names_the_project_and_the_software_version() {
+    let mut m = Model::open(":memory:").unwrap();
+    m.add_level("L0", 0.0).unwrap();
+    let mut info = m.project_info().unwrap();
+    info.name = "Haus Muster".into();
+    m.set_project_info(&info).unwrap();
+    for schema in [IfcSchema::Ifc4, IfcSchema::Ifc2x3, IfcSchema::Ifc4x3] {
+        let (t, _) = export_ifc_with(&m, &opts(schema)).unwrap();
+        let line = t.lines().find(|l| l.starts_with("FILE_NAME")).unwrap();
+        assert!(line.contains("'Haus Muster.ifc'"), "{schema:?}: {line}");
+        let app = format!("'DDC OpenConstructionDesign {}'", env!("CARGO_PKG_VERSION"));
+        assert!(line.contains(&app), "{schema:?}: {line}");
+    }
+    let (t, _) = export_ifc_with(&m, &opts(IfcSchema::Ifc2x3)).unwrap();
+    let version = format!("'{}','DDC OpenConstructionDesign'", env!("CARGO_PKG_VERSION"));
+    assert!(t.contains(&version), "owner history application lacks the version");
+}
