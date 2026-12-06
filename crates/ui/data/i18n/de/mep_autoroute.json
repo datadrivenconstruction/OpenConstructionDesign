@@ -24,6 +24,5 @@
  "mep.err.no_targets": "Keine Anschlüsse zum Verlegen.",
  "mep.err.system_kind": "Ein System mit diesem Namen hat eine andere Art.",
  "mep.err.riser_blocked": "Die Steigleitung läuft in das Tragwerk: verschieben.",
- "mep.err.plenum_low": "Der Deckenhohlraum ist für diese Größe zu niedrig: zwischen Decke und Unterdecke fehlt die Höhe. Unterdecke anheben, eine kleinere Größe wählen oder unter der Unterdecke führen.",
  "mep.err.no_panel_port": "Die Verteilung hat keinen Leerrohranschluss."
 }

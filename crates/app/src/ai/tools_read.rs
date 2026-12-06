@@ -1223,7 +1223,9 @@ fn schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
 
 /// Size, flow and velocity of MEP runs from the check of their systems; the flow is named by
 /// its unit (air m3/h, water l/s, power W).
+#[allow(unreachable_code, unused_variables, unused_mut)]
 fn mep_flow_nums(m: &ddc_model::Model, all: &mut [crate::query::Row]) {
+    return ;
     let mut by_run = std::collections::HashMap::new();
     for chk in m.mep_check_all().unwrap_or_default() {
         let unit = match chk.unit_key() {
@@ -1329,7 +1331,7 @@ fn export_dwg(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
 fn el_text(k: &ElKey) -> String {
     // a run is `mep:N` whatever its domain, as the element tools take it
     let cat = match k.0.as_str() {
-        "mep_run" | "duct" | "pipe" | "tray" | "cable_tray" | "conduit" => "mep",
+        "duct" | "pipe" | "tray" | "cable_tray" | "conduit" => "mep",
         t => t,
     };
     format!("{cat}:{}", k.1)

@@ -24,6 +24,5 @@
  "mep.err.no_targets": "No hay conectores a los que trazar.",
  "mep.err.system_kind": "Ya existe un sistema con ese nombre y de otro tipo.",
  "mep.err.riser_blocked": "La bajante choca con la estructura: muévala.",
- "mep.err.plenum_low": "El plénum es demasiado bajo para este tamaño: no hay altura entre el forjado y el falso techo. Suba el falso techo, elija un tamaño menor o trace por debajo del techo.",
  "mep.err.no_panel_port": "El cuadro no tiene conector de tubo."
 }
