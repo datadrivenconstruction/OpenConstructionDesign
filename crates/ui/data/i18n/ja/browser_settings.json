@@ -12,6 +12,7 @@
  "job.minimize": "ステータスバーに折りたたむ",
  "job.cancelling": "キャンセル中…",
  "recover.note": "クラッシュ メモ: {name}",
+ "recover.killed": "プログラムは正常に終了せず、クラッシュ メモも書かれていません。外部から終了された可能性があります。",
  "recover.file_time": "保存されたファイル: {time}",
  "recover.recommended": "推奨",
  "recover.archive_move": "スナップショットをアーカイブへ移動",

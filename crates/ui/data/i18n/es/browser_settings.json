@@ -12,6 +12,7 @@
  "job.minimize": "Plegar en la barra de estado",
  "job.cancelling": "Cancelando…",
  "recover.note": "Nota de fallo: {name}",
+ "recover.killed": "El programa no terminó con normalidad y no escribió una nota de fallo: probablemente se cerró desde fuera.",
  "recover.file_time": "Archivo guardado: {time}",
  "recover.recommended": "recomendado",
  "recover.archive_move": "Mover la copia al archivo",

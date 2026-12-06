@@ -12,6 +12,7 @@
  "job.minimize": "In die Statusleiste einklappen",
  "job.cancelling": "Wird abgebrochen…",
  "recover.note": "Absturzhinweis: {name}",
+ "recover.killed": "Das Programm wurde nicht normal beendet und hat keinen Absturzhinweis geschrieben: Der Prozess wurde wohl von außen beendet.",
  "recover.file_time": "Datei gespeichert: {time}",
  "recover.recommended": "empfohlen",
  "recover.archive_move": "Sicherung ins Archiv verschieben",

@@ -12,6 +12,7 @@
  "job.minimize": "Fold to the status bar",
  "job.cancelling": "Cancelling…",
  "recover.note": "Crash note: {name}",
+ "recover.killed": "The program did not end normally and wrote no crash note: it was probably ended from outside.",
  "recover.file_time": "File saved: {time}",
  "recover.recommended": "recommended",
  "recover.archive_move": "Move snapshot to archive",

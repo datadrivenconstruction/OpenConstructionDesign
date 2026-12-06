@@ -12,6 +12,7 @@
  "job.minimize": "طيّ إلى شريط الحالة",
  "job.cancelling": "جارٍ الإلغاء…",
  "recover.note": "ملاحظة الانهيار: {name}",
+ "recover.killed": "لم يُنهَ البرنامج بشكل طبيعي ولم يكتب ملاحظة انهيار: يُرجَّح أن العملية أُنهيت من الخارج.",
  "recover.file_time": "تاريخ حفظ الملف: {time}",
  "recover.recommended": "موصى به",
  "recover.archive_move": "نقل النسخة الاحتياطية إلى الأرشيف",

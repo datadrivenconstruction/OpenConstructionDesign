@@ -12,6 +12,7 @@
  "job.minimize": "Свернуть в строку состояния",
  "job.cancelling": "Отмена…",
  "recover.note": "Запись об аварии: {name}",
+ "recover.killed": "Программа завершилась ненормально и не записала заметку о сбое: вероятно, процесс был завершён извне.",
  "recover.file_time": "Файл сохранён: {time}",
  "recover.recommended": "рекомендуется",
  "recover.archive_move": "Убрать снимок в архив",
