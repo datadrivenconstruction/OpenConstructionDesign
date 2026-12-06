@@ -244,8 +244,7 @@ fn lists(a: &EditorApp, r: &Report, stale: bool, ui: &mut egui::Ui, acts: &mut V
         say(ui, th, Role::Body, &c.plural("erp_panel.stops", r.stops.len() as u64), Some(th.c("error")));
         for (i, f) in r.stops.iter().take(room).enumerate() {
             ui.push_id(("stop", i), |ui| {
-                let args: Vec<(&str, &str)> = f.args.iter().map(|(k, v)| (*k, v.as_str())).collect();
-                say(ui, th, Role::Body, &c.tf(f.msg_key, &args), None);
+                say(ui, th, Role::Body, &crate::ai::ui::logic::finding_text(c, f), None);
                 ui.horizontal_wrapped(|ui| {
                     if !f.elements.is_empty() && show_button(a, ui) {
                         acts.push(Act::Show(f.elements.clone()));
