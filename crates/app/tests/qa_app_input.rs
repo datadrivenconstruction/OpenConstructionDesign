@@ -194,6 +194,53 @@ fn ctrl_z_and_ctrl_y_in_a_frame_undo_and_redo_one_step() {
     assert_eq!(a.ed.model.content_hash().unwrap(), h1, "Ctrl+Y redoes it");
 }
 
+fn shift() -> egui::Modifiers {
+    egui::Modifiers { shift: true, ..Default::default() }
+}
+
+fn rect_walls(a: &mut EditorApp) {
+    use ddc_app::wall_tool::{Event, Mode};
+    a.ed.set_mode(Mode::Rect);
+    a.ed.handle(Event::Move(ddc_geom::v2(0.0, 0.0)));
+    a.ed.handle(Event::Press(ddc_geom::v2(0.0, 0.0)));
+    a.ed.handle(Event::Move(ddc_geom::v2(6.0, 4.0)));
+    a.ed.handle(Event::Release(ddc_geom::v2(6.0, 4.0)));
+    a.ed.set_mode(Mode::Select);
+}
+
+/// A code typed on the canvas runs its command in a real frame, in small letters and in the
+/// capitals the palette and menus print (Shift held), as the command line runs it.
+#[test]
+fn a_code_typed_on_the_canvas_runs_in_either_case() {
+    for mods in [egui::Modifiers::NONE, shift()] {
+        let mut a = app();
+        let ctx = ddc_ui::theme::headless_ctx();
+        let mut t = 0.0;
+        frame(&mut a, &ctx, &mut t, vec![]);
+        assert!(!a.ed.opening_mode);
+        frame(&mut a, &ctx, &mut t, vec![key_event(egui::Key::D, mods)]);
+        frame(&mut a, &ctx, &mut t, vec![key_event(egui::Key::O, mods)]);
+        assert!(a.ed.opening_mode, "DO typed on the canvas (shift={}) did not arm the door", mods.shift);
+    }
+}
+
+/// With a wall selected, SJ (a context-menu code) selects the walls joined to it.
+#[test]
+fn a_context_menu_code_runs_on_the_canvas_with_a_selection() {
+    for mods in [egui::Modifiers::NONE, shift()] {
+        let mut a = app();
+        rect_walls(&mut a);
+        assert_eq!(a.ed.walls.len(), 4, "fixture: four joined walls");
+        let ctx = ddc_ui::theme::headless_ctx();
+        let mut t = 0.0;
+        frame(&mut a, &ctx, &mut t, vec![]);
+        a.ed.selection = vec![ddc_app::editor::Sel::Wall(a.ed.walls[0].id)];
+        frame(&mut a, &ctx, &mut t, vec![key_event(egui::Key::S, mods)]);
+        frame(&mut a, &ctx, &mut t, vec![key_event(egui::Key::J, mods)]);
+        assert_eq!(a.ed.selection.len(), 4, "SJ (shift={}) did not select the joined walls", mods.shift);
+    }
+}
+
 #[test]
 fn an_unknown_command_id_is_refused_without_a_panic() {
     let mut a = app();

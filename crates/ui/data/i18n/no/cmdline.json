@@ -2,7 +2,7 @@
  "cmdl.mode_cmd": "Kom",
  "cmdl.mode_ai": "AI",
  "cmdl.toggle": "Kommandoer eller AI-assistenten (Ctrl+J)",
- "cmdl.hint": "Kommando eller forkortelse (W, L, M, RO), punkt #x;y, @dx;dy, d<vinkel. Ctrl+J: spør AI-assistenten",
+ "cmdl.hint": "Kommando eller forkortelse (WA, DO, MV, RO, ?), punkt #x;y, @dx;dy, d<vinkel. Ctrl+J: spør AI-assistenten",
  "cmdl.hint_ai": "Spør AI-assistenten om modellen eller be om en endring. Ctrl+J: tilbake til kommandoer",
  "cmdl.sent": "Sendt til AI-assistenten",
  "cmdl.failed": "Kunne ikke kjøre «{text}» her",

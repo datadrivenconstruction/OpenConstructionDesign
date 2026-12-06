@@ -2,7 +2,7 @@
  "cmdl.mode_cmd": "Parancs",
  "cmdl.mode_ai": "MI",
  "cmdl.toggle": "Parancsok vagy az MI-asszisztens (Ctrl+J)",
- "cmdl.hint": "Parancs vagy rövidítés (W, L, M, RO), pont #x;y, @dx;dy, d<szög. Ctrl+J: kérdés az MI-asszisztensnek",
+ "cmdl.hint": "Parancs vagy rövidítés (WA, DO, MV, RO, ?), pont #x;y, @dx;dy, d<szög. Ctrl+J: kérdés az MI-asszisztensnek",
  "cmdl.hint_ai": "Kérdezze az MI-asszisztenst a modellről, vagy kérjen módosítást. Ctrl+J: vissza a parancsokhoz",
  "cmdl.sent": "Elküldve az MI-asszisztensnek",
  "cmdl.failed": "A(z) „{text}” itt nem hajtható végre",

@@ -2,7 +2,7 @@
  "cmdl.mode_cmd": "Lệnh",
  "cmdl.mode_ai": "AI",
  "cmdl.toggle": "Lệnh hoặc trợ lý AI (Ctrl+J)",
- "cmdl.hint": "Lệnh hoặc lối tắt (W, L, M, RO), điểm #x;y, @dx;dy, d<góc. Ctrl+J: hỏi trợ lý AI",
+ "cmdl.hint": "Lệnh hoặc lối tắt (WA, DO, MV, RO, ?), điểm #x;y, @dx;dy, d<góc. Ctrl+J: hỏi trợ lý AI",
  "cmdl.hint_ai": "Hỏi trợ lý AI về mô hình hoặc yêu cầu thay đổi. Ctrl+J: quay lại lệnh",
  "cmdl.sent": "Đã gửi tới trợ lý AI",
  "cmdl.failed": "Không thể chạy “{text}” tại đây",

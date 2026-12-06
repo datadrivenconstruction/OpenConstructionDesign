@@ -2,7 +2,7 @@
  "cmdl.mode_cmd": "Komut",
  "cmdl.mode_ai": "YZ",
  "cmdl.toggle": "Komutlar veya YZ asistanı (Ctrl+J)",
- "cmdl.hint": "Komut veya kısaltma (W, L, M, RO), nokta #x;y, @dx;dy, d<açı. Ctrl+J: YZ asistanına sor",
+ "cmdl.hint": "Komut veya kısaltma (WA, DO, MV, RO, ?), nokta #x;y, @dx;dy, d<açı. Ctrl+J: YZ asistanına sor",
  "cmdl.hint_ai": "Model hakkında ya da bir değişiklik için YZ asistanına sorun. Ctrl+J: komutlara dön",
  "cmdl.sent": "YZ asistanına gönderildi",
  "cmdl.failed": "“{text}” burada çalıştırılamadı",

@@ -387,6 +387,17 @@ impl EditorApp {
             return;
         }
         if table != "wall" {
+            // any other flagged element: its level, selected, the plan framed on it
+            let Some(sel) = super::faults::sel_of(table, id) else {
+                return;
+            };
+            if let Some(l) = super::faults::level_any(&self.ed, table, id) {
+                self.ed.set_level(l);
+            }
+            self.ed.selection = vec![sel];
+            self.view3d = false;
+            self.section = None;
+            crate::open::summary::frame_plan(self);
             return;
         }
         let row: Option<(i64, f64, f64, f64, f64)> = self
@@ -494,7 +505,7 @@ impl EditorApp {
                                 for w in items {
                                     ui.horizontal(|ui| {
                                         ui.label(RichText::new("⚠").color(th.c("warning")));
-                                        let on = self.ed.selection.contains(&Sel::Wall(w.id));
+                                        let on = super::faults::sel_of(w.table, w.id).is_some_and(|s| self.ed.selection.contains(&s));
                                         let name = self.warn_labels.get(w.table, w.id);
                                         let nb = if on {
                                             ddc_ui::widgets::Button::secondary(&name)
@@ -661,6 +672,44 @@ mod tests {
         let en = warnings_csv(&[w(4, "=cmd()")], |k| k.into(), false);
         assert!(en.starts_with("\u{FEFF}type,table,id,message\r\n"), "{en}");
         assert!(en.contains(",wall,4,'=cmd()\r\n"), "{en}");
+    }
+
+    /// "Show" on a warning of a room (not only walls) selects the room and frames the plan on it;
+    /// the status-bar list goes to the same element.
+    #[test]
+    fn show_goes_to_a_flagged_room() {
+        use crate::wall_tool::{Event, Mode};
+        let mut a = EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "t".into());
+        a.ed.set_mode(Mode::Rect);
+        a.ed.handle(Event::Move(ddc_geom::v2(10.0, 10.0)));
+        a.ed.handle(Event::Press(ddc_geom::v2(10.0, 10.0)));
+        a.ed.handle(Event::Move(ddc_geom::v2(16.0, 14.0)));
+        a.ed.handle(Event::Release(ddc_geom::v2(16.0, 14.0)));
+        a.ed.set_mode(Mode::Select);
+        let level = a.ed.level;
+        let room = a
+            .ed
+            .model
+            .add_room(&ddc_model::RoomSpec { level, name: "R".into(), number: "1".into(), point: (13.0, 12.0), height: 3.0 })
+            .unwrap();
+        a.ed.reload().unwrap();
+        a.plan.center = ddc_geom::v2(-50.0, -50.0);
+        a.show_warning("room", room);
+        assert_eq!(a.ed.selection, vec![Sel::Room(room)]);
+        let c = a.plan.center;
+        assert!((10.0..=16.0).contains(&c.x) && (10.0..=14.0).contains(&c.y), "plan not on the room: {c:?}");
+        a.ed.selection.clear();
+        let f = super::super::faults::Fault {
+            tone: super::super::faults::tone_of(&w(room, "x")),
+            table: "room",
+            id: room,
+            level: None,
+            level_name: String::new(),
+            category: String::new(),
+            reason: String::new(),
+        };
+        assert!(super::super::faults::select_fault(&mut a.ed, &f));
+        assert_eq!(a.ed.selection, vec![Sel::Room(room)]);
     }
 
     #[test]

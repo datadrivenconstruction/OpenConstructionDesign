@@ -2,7 +2,7 @@
  "cmdl.mode_cmd": "คำสั่ง",
  "cmdl.mode_ai": "AI",
  "cmdl.toggle": "คำสั่งหรือผู้ช่วย AI (Ctrl+J)",
- "cmdl.hint": "คำสั่งหรือคำย่อ (W, L, M, RO), จุด #x;y, @dx;dy, d<มุม. Ctrl+J: ถามผู้ช่วย AI",
+ "cmdl.hint": "คำสั่งหรือคำย่อ (WA, DO, MV, RO, ?), จุด #x;y, @dx;dy, d<มุม. Ctrl+J: ถามผู้ช่วย AI",
  "cmdl.hint_ai": "ถามผู้ช่วย AI เกี่ยวกับโมเดลหรือขอให้เปลี่ยนแปลง Ctrl+J: กลับไปที่คำสั่ง",
  "cmdl.sent": "ส่งไปยังผู้ช่วย AI แล้ว",
  "cmdl.failed": "ไม่สามารถรัน “{text}” ที่นี่ได้",

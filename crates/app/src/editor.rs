@@ -1056,7 +1056,51 @@ impl Editor {
                 let msg = stale_join(crate::tr("edst.opening_changed", &[("id", &id.to_string())]), st.as_deref());
                 self.say(sev, msg);
             }
-            Err(e) => self.say(Severity::Refusal, crate::tr("edst.not_changed", &[("e", &e.to_string())])),
+            // a size that runs past the wall end fits once the opening slides along it: offer that
+            Err(e) => match self.opening_fit_along(id, width, height, sill) {
+                Some(along) => {
+                    let ty = (width, height, sill);
+                    self.refuse(crate::refusals::opening_slide(id, &e, along, ty));
+                }
+                None => self.say(Severity::Refusal, crate::tr("edst.not_changed", &[("e", &e.to_string())])),
+            },
+        }
+    }
+
+    /// Where opening `id` would take the new size without leaving its wall or meeting another
+    /// opening: the nearest start to its own; None when no slide helps.
+    pub fn opening_fit_along(&self, id: i64, width: f64, height: f64, sill: f64) -> Option<f64> {
+        let o = self.opening(id)?;
+        let h = self.host_of(o.wall)?;
+        let room = h.len() - width;
+        if !(room >= 0.0) {
+            return None;
+        }
+        let ty = OpeningType { kind: o.kind, width, height, sill, like: None };
+        let along = o.along.clamp(0.0, room);
+        let moved = (along - o.along).abs() > 1e-9;
+        (moved && validate(&h, &self.openings, Some(id), along, &ty).is_ok()).then_some(along)
+    }
+
+    /// Opening `id` at `along` with the new size: one undoable operation.
+    pub fn set_opening_at(&mut self, id: i64, along: f64, width: f64, height: f64, sill: f64) -> bool {
+        let Some(o) = self.opening(id).copied() else {
+            return false;
+        };
+        let mut after = self.spec_of(&o);
+        after.along = along;
+        (after.ty.width, after.ty.height, after.ty.sill) = (width, height, sill);
+        match self.update_opening_op(id, after) {
+            Ok(st) => {
+                let sev = if st.is_some() { Severity::Warning } else { Severity::Info };
+                let msg = stale_join(crate::tr("edst.opening_changed", &[("id", &id.to_string())]), st.as_deref());
+                self.say(sev, msg);
+                true
+            }
+            Err(e) => {
+                self.say(Severity::Refusal, crate::tr("edst.not_changed", &[("e", &e)]));
+                false
+            }
         }
     }
 
@@ -3150,6 +3194,43 @@ mod tests {
         e.model.sql().execute_batch("DELETE FROM view_def").unwrap();
         e.reload().unwrap();
         assert_eq!(e.walls.len(), 1, "the redo committed the import once");
+    }
+
+    /// A door made wider than the room left to the wall end is refused with a fix that slides
+    /// it along the wall; the fix applies size and place in one undo step.
+    #[test]
+    fn a_too_wide_opening_offers_to_slide_along_the_wall() {
+        let mut e = Editor::new_in_memory().unwrap();
+        let t = e.types[1].id;
+        let w = e
+            .model
+            .add_wall(&ddc_model::WallSpec {
+                a: (0.0, 0.0),
+                b: (3.0, 0.0),
+                level: e.level,
+                base_offset: 0.0,
+                height: 3.0,
+                wall_type: t,
+                offset0: None,
+            })
+            .unwrap();
+        e.reload().unwrap();
+        let spec = OpSpec { wall: w, along: 2.0, ty: OpeningType::door(), flip: Flip::default() };
+        let id = e.apply_add_opening(&spec).unwrap();
+        let steps = e.undo.len();
+        e.set_opening_dims(id, 1.2, 2.1, 0.0);
+        assert_eq!(e.undo.len(), steps, "refused edits change nothing");
+        let offer = e.ix.offer().cloned().expect("a refusal with a way out");
+        let fix = offer.fixes.iter().find(|f| f.command == "opening.fit").expect("slide fix").clone();
+        let mut app = crate::shell::EditorApp::new(e, None, "test".into());
+        assert!(crate::refusals::run_fix(&mut app, &fix));
+        let o = *app.ed.opening(id).unwrap();
+        assert!((o.width - 1.2).abs() < 1e-9 && (o.along - 1.8).abs() < 1e-6, "{o:?}");
+        assert_eq!(app.ed.undo.len(), steps + 1, "one undo step");
+        // no slide helps a door wider than the wall: the plain refusal, no slide offered
+        app.ed.set_opening_dims(id, 3.5, 2.1, 0.0);
+        let slide = app.ed.ix.offer().is_some_and(|r| r.fixes.iter().any(|f| f.command == "opening.fit"));
+        assert!(!slide, "a slide that cannot fit was offered");
     }
 
     #[test]
