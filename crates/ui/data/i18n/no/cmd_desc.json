@@ -120,7 +120,7 @@
  "cmd.mgr.grid.desc": "Lager en akselinje eller et helt akselinjesystem. Klikk to punkter, Esc for å avbryte.",
  "cmd.mgr.coords.desc": "Åpner prosjektkoordinater og georeferering: origo, rotasjon og plassering på tomten.",
  "cmd.mgr.library.desc": "Åpner familiebiblioteket. Velg en familie for å laste den inn i prosjektet.",
- "cmd.mgr.load.desc": "Laster en familie fra en fil inn i prosjektet. Velg familiefilen.",
+ "cmd.mgr.load.desc": "Åpner en familiefil (.fam, .ddcf), kontrollerer den og legger den til i Mitt bibliotek. Prosjektet endres først når du plasserer den.",
  "cmd.mgr.types.desc": "Åpner typene for valgt kategori: opprett, rediger og slett.",
  "cmd.mgr.params.desc": "Åpner familieparametrene: legg til, rediger og slett.",
  "cmd.mgr.purge.desc": "Finner ubrukte typer og familier og fjerner dem fra prosjektet etter bekreftelse.",

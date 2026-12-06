@@ -203,7 +203,8 @@ pub fn read_before(ctx: &egui::Context, has_preview: bool) -> bool {
 }
 
 /// Chip at the viewport corner: the draft is a draft, or Before is held.
-pub fn chip(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, before: bool) {
+/// `actions` adds the draft's buttons; Before shows the model only, so it gets none.
+pub fn chip(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, before: bool, actions: impl FnOnce(&mut egui::Ui)) {
     let key = if before { "ai.ghost.before" } else { "ai.ghost.draft" };
     super::ui::kit::card(ui, th, |ui| {
         ui.label(
@@ -217,6 +218,7 @@ pub fn chip(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, before: bool) {
                     .font(th.font(Role::Caption))
                     .color(th.c("text.secondary")),
             );
+            actions(ui);
         }
     });
 }
