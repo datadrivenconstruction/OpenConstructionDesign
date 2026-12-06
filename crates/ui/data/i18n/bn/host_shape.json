@@ -14,7 +14,6 @@
  "host_shape.issue.ceiling": "সিলিং {id}: {e}",
  "host_shape.status.select_slab": "একটি স্ল্যাব নির্বাচন করুন",
  "host_shape.status.select_walls": "দেয়াল নির্বাচন করুন",
- "host_shape.status.no_roof_or_level": "উপরে কোনো ছাদ বা লেভেল নেই",
  "host_shape.status.top_attached": "দেয়ালের উপর যুক্ত হয়েছে",
  "host_shape.status.top_detached": "দেয়ালের উপর বিচ্ছিন্ন হয়েছে",
  "host_shape.status.straight_wall": "একটি সরল দেয়াল প্রয়োজন",

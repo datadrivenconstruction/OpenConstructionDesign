@@ -14,7 +14,6 @@
  "host_shape.issue.ceiling": "katto {id}: {e}",
  "host_shape.status.select_slab": "valitse laatta",
  "host_shape.status.select_walls": "valitse seinät",
- "host_shape.status.no_roof_or_level": "yläpuolella ei ole vesikattoa tai tasoa",
  "host_shape.status.top_attached": "seinien yläosat kiinnitetty",
  "host_shape.status.top_detached": "seinien yläosat irrotettu",
  "host_shape.status.straight_wall": "vaaditaan suora seinä",

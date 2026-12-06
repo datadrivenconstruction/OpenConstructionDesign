@@ -14,7 +14,6 @@
  "host_shape.issue.ceiling": "plafond {id}: {e}",
  "host_shape.status.select_slab": "selecteer een vloer",
  "host_shape.status.select_walls": "selecteer wanden",
- "host_shape.status.no_roof_or_level": "geen dak of verdieping erboven",
  "host_shape.status.top_attached": "bovenkanten van wanden gekoppeld",
  "host_shape.status.top_detached": "bovenkanten van wanden losgemaakt",
  "host_shape.status.straight_wall": "een rechte wand is vereist",
