@@ -1,0 +1,22 @@
+{
+ "cmd.data.export_dwg": "DWG রপ্তানি…",
+ "cmd.data.export_dwg.desc": "প্রকল্পের ড্রয়িং শিটগুলো একটি DWG ফাইলে (সংস্করণ 2000) সংরক্ষণ করে, প্রতি শিটে একটি লেআউট।",
+ "fmenu.export.dwg": "DWG ড্রয়িং শিট (.dwg)",
+ "dwg.title": "DWG-তে রপ্তানি",
+ "dwg.stage.compose": "শিট প্রস্তুত করা হচ্ছে",
+ "dwg.stage.write": "DWG ফাইল লেখা হচ্ছে",
+ "dwg.progress": "শিট {n}/{of}: {sheet}",
+ "dwg.done": "DWG সংরক্ষিত হয়েছে: {path} (শিট: {n})",
+ "dwg.done_notes": "DWG সংরক্ষিত হয়েছে: {path} (শিট: {n}, মন্তব্য: {w})। প্রথম মন্তব্য: {first}",
+ "dwg.beside": "ফাইলটি ব্যবহারে ছিল, তাই নতুনটির নাম আলাদা।",
+ "dwg.failed": "DWG রপ্তানি ব্যর্থ হয়েছে: {error}",
+ "dwg.cancelled": "DWG রপ্তানি বাতিল হয়েছে, কোনো ফাইল লেখা হয়নি",
+ "dwg.sheet_gone": "শিট {number} আর প্রকল্পে নেই",
+ "sheets.print.dwg": "শিটগুলো DWG-তে রপ্তানি…",
+ "sheets.print.dwg.tip": "নির্বাচিত শিটগুলো একটি DWG ফাইলে সংরক্ষণ করুন, প্রতি শিটে একটি লেআউট",
+ "sheets.print.dwg.none": "রপ্তানির জন্য অন্তত একটি শিট বেছে নিন",
+ "api.cmd.export_dwg": "শিটগুলো DWG হিসেবে সংরক্ষণের প্রস্তাব দিন",
+ "ai.tool.export_dwg": "DWG রপ্তানির প্রস্তুতি চলছে",
+ "ai.export_dwg.offer": "AI সহকারী শিটগুলো DWG-তে রপ্তানির প্রস্তাব দিচ্ছে: {n}",
+ "ai.export_dwg.save": "DWG-তে রপ্তানি"
+}

@@ -1476,8 +1476,8 @@ pub fn menu_items(a: &EditorApp) -> MenuItems {
 }
 
 /// Save as / Export: every format the project leaves in, by its format name. Models leave as
-/// IFC, glTF binary, STL, OBJ, exact STEP or 3MF; sheets as PDF or SVG (the print dialog).
-pub const EXPORT_ROWS: [(&str, &str, &str); 8] = [
+/// IFC, glTF binary, STL, OBJ, exact STEP or 3MF; sheets as PDF or SVG (the print dialog) or one DWG.
+pub const EXPORT_ROWS: [(&str, &str, &str); 9] = [
     ("data.export_ifc4x3", "fmenu.export.ifc4x3", "ifc-out-4x3"),
     ("data.export_ifc2x3", "fmenu.export.ifc2x3", "ifc-out-2x3"),
     ("data.export_gltf", "fmenu.export.glb", "gltf-out"),
@@ -1486,6 +1486,7 @@ pub const EXPORT_ROWS: [(&str, &str, &str); 8] = [
     ("data.export_step", "fmenu.export.step", "step-out"),
     ("data.export_3mf", "fmenu.export.3mf", "3mf-out"),
     ("data.export_pdf", "fmenu.export.pdf", "pdf-out"),
+    ("data.export_dwg", "fmenu.export.dwg", "dxf-out"),
 ];
 
 fn export_rows(c: &ddc_ui::Catalog) -> Vec<(&'static str, String, String)> {
@@ -1720,6 +1721,7 @@ mod ux57a_tests {
                 "data.export_step",
                 "data.export_3mf",
                 "data.export_pdf",
+                "data.export_dwg",
             ]
         );
         for id in &ids {

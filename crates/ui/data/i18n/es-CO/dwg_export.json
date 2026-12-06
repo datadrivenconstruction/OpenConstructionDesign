@@ -1,0 +1,22 @@
+{
+ "cmd.data.export_dwg": "Exportar DWG…",
+ "cmd.data.export_dwg.desc": "Guarda las hojas de dibujo del proyecto como un solo archivo DWG (versión 2000), un diseño por hoja.",
+ "fmenu.export.dwg": "Hojas de dibujo DWG (.dwg)",
+ "dwg.title": "Exportar a DWG",
+ "dwg.stage.compose": "Preparando las hojas",
+ "dwg.stage.write": "Escribiendo el archivo DWG",
+ "dwg.progress": "Hoja {n} de {of}: {sheet}",
+ "dwg.done": "DWG guardado: {path} (hojas: {n})",
+ "dwg.done_notes": "DWG guardado: {path} (hojas: {n}, avisos: {w}). Primer aviso: {first}",
+ "dwg.beside": "Ese archivo estaba en uso, así que el nuevo tiene otro nombre.",
+ "dwg.failed": "Falló la exportación a DWG: {error}",
+ "dwg.cancelled": "Exportación a DWG cancelada, no se escribió ningún archivo",
+ "dwg.sheet_gone": "La hoja {number} ya no está en el proyecto",
+ "sheets.print.dwg": "Exportar hojas a DWG…",
+ "sheets.print.dwg.tip": "Guardar las hojas elegidas como un solo archivo DWG, un diseño por hoja",
+ "sheets.print.dwg.none": "Elija al menos una hoja para exportar",
+ "api.cmd.export_dwg": "Ofrecer las hojas para guardarlas como DWG",
+ "ai.tool.export_dwg": "Preparando una exportación a DWG",
+ "ai.export_dwg.offer": "El asistente de IA propone exportar hojas a DWG: {n}",
+ "ai.export_dwg.save": "Exportar a DWG"
+}

@@ -1,0 +1,22 @@
+{
+ "cmd.data.export_dwg": "تصدير DWG…",
+ "cmd.data.export_dwg.desc": "يحفظ أوراق رسم المشروع في ملف DWG واحد (الإصدار 2000)، بتخطيط واحد لكل ورقة.",
+ "fmenu.export.dwg": "أوراق رسم DWG (‎.dwg)",
+ "dwg.title": "التصدير إلى DWG",
+ "dwg.stage.compose": "جارٍ تجميع الأوراق",
+ "dwg.stage.write": "جارٍ كتابة ملف DWG",
+ "dwg.progress": "الورقة {n} من {of}: {sheet}",
+ "dwg.done": "تم حفظ DWG: {path} (الأوراق: {n})",
+ "dwg.done_notes": "تم حفظ DWG: {path} (الأوراق: {n}، الملاحظات: {w}). أول ملاحظة: {first}",
+ "dwg.beside": "كان هذا الملف قيد الاستخدام، لذا حمل الملف الجديد اسمًا آخر.",
+ "dwg.failed": "فشل تصدير DWG: {error}",
+ "dwg.cancelled": "أُلغي تصدير DWG ولم يُكتب أي ملف",
+ "dwg.sheet_gone": "الورقة {number} لم تعد في المشروع",
+ "sheets.print.dwg": "تصدير الأوراق إلى DWG…",
+ "sheets.print.dwg.tip": "احفظ الأوراق المحددة في ملف DWG واحد، بتخطيط واحد لكل ورقة",
+ "sheets.print.dwg.none": "اختر ورقة واحدة على الأقل للتصدير",
+ "api.cmd.export_dwg": "اقتراح حفظ الأوراق بصيغة DWG",
+ "ai.tool.export_dwg": "جارٍ تجهيز تصدير DWG",
+ "ai.export_dwg.offer": "يقترح مساعد الذكاء الاصطناعي تصدير الأوراق إلى DWG: {n}",
+ "ai.export_dwg.save": "تصدير إلى DWG"
+}

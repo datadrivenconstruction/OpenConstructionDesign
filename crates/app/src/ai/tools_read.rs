@@ -41,6 +41,7 @@ pub const HANDLERS: &[(&str, Handler)] = &[
     (catalog::ATTACHMENTS_LIST, super::attach::attachments_list),
     (catalog::ATTACHMENTS_READ, super::attach::attachments_read),
     ("create_schedule", super::sched_tool::create_schedule),
+    ("export_dwg", export_dwg),
     ("query_relations", query_relations),
     ("query_topology", query_topology),
     ("get_card", get_card),
@@ -1244,6 +1245,32 @@ fn export_schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     let mut o = out(c);
     o.put("status", &json!("offered"));
     o.put("total", &json!(total));
+    Ok(o.finish().into())
+}
+
+/// The person confirms the DWG file on the card; the card runs File > Export for these sheets.
+/// Nothing is written here.
+fn export_dwg(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
+    let path = super::sched_tool::export_path_ext(a, "dwg")?;
+    let all = c.ed.model.sheets().map_err(|e| e.to_string())?;
+    if all.is_empty() {
+        return Err("the project has no sheet to export: make a drawing set first (create_drawing_set)".to_string());
+    }
+    let mut numbers: Vec<String> = vec![];
+    for w in str_list(&a["sheets"]) {
+        let Some((_, d)) = all.iter().find(|(_, d)| d.number.trim().eq_ignore_ascii_case(w.trim())) else {
+            let have: Vec<&str> = all.iter().take(20).map(|(_, d)| d.number.as_str()).collect();
+            return Err(format!("no sheet {}; sheets: {}", fmt::text(&w), have.join(", ")));
+        };
+        if !numbers.contains(&d.number) {
+            numbers.push(d.number.clone());
+        }
+    }
+    let n = if numbers.is_empty() { all.len() } else { numbers.len() };
+    c.send(FromWorker::DwgOffer { numbers, n, path });
+    let mut o = out(c);
+    o.put("status", &json!("offered"));
+    o.put("sheets", &json!(n));
     Ok(o.finish().into())
 }
 
