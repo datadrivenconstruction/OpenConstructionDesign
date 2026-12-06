@@ -40,9 +40,8 @@ fn standard(set: &str, name: &str) -> Option<Std> {
     })
 }
 
-/// Derived from the file itself on import; writing them back would duplicate its sets. A
-/// quantity set of the file is written unless the exporter computed one of that name.
-const SKIP: [&str; 3] = ["IFC.", "Material.", "DDC_"];
+/// Derived from the file itself on import; writing them back would duplicate its sets.
+const SKIP: [&str; 4] = ["IFC.", "Material.", "DDC_", "Qto_"];
 
 enum Unit {
     /// Project unit, or a unit the reader takes from the measure type: `$`.
@@ -171,28 +170,9 @@ fn numbers(t: &str) -> Option<Vec<f64>> {
 }
 
 fn one(c: &mut Ctx, cache: &mut Cache, base: [u32; 4], n: &str, v: &Value, unit: &str) -> Option<u32> {
-    one_as(c, cache, base, n, v, unit, None)
-}
-
-/// `one` with the measure type a file gave the value (IFCPOSITIVELENGTHMEASURE for a length),
-/// used when it is a kind of the measure the unit gives.
-fn one_as(
-    c: &mut Ctx,
-    cache: &mut Cache,
-    base: [u32; 4],
-    n: &str,
-    v: &Value,
-    unit: &str,
-    file_ty: Option<&str>,
-) -> Option<u32> {
     let known = spec(unit);
     let typed = |x: f64| match &known {
-        Some((m, _)) => {
-            let m = file_ty
-                .filter(|t| t.ends_with(m.trim_start_matches("IFC")) && t.bytes().all(|b| b.is_ascii_uppercase()))
-                .unwrap_or(*m);
-            format!("{m}({})", real(x))
-        }
+        Some((m, _)) => format!("{m}({})", real(x)),
         None => format!("IFCREAL({})", real(x)),
     };
     let ent = match v {
@@ -267,48 +247,14 @@ pub(super) fn write(
         .or_else(db)?;
     let mut by: BTreeMap<(String, i64), Sets> = BTreeMap::new();
     let mut qsets: BTreeMap<(String, i64), Vec<String>> = BTreeMap::new();
-    let mut classes: BTreeMap<(String, i64), Classes> = BTreeMap::new();
-    let mut vtypes: BTreeMap<(String, i64), BTreeMap<String, String>> = BTreeMap::new();
-    let mut on_type: BTreeMap<(String, i64), Vec<String>> = BTreeMap::new();
     for (k, id, key, v, u) in rows {
-        if key == crate::ifc::import::TYPE_SETS {
-            if let (Value::Text(t), true) = (&v, c.type_sets_on_type.contains(&(k.clone(), id))) {
-                on_type.insert((k, id), t.split(';').map(str::to_string).collect());
-            }
-            continue;
-        }
         if key == crate::ifc::import::QSETS {
             if let Value::Text(t) = &v {
                 qsets.insert((k, id), t.split(';').map(str::to_string).collect());
             }
             continue;
         }
-        if key == crate::ifc::import::VALUE_TYPES {
-            if let Value::Text(t) = &v {
-                if let Ok(serde_json::Value::Object(m)) = serde_json::from_str(t) {
-                    let m = m.into_iter().filter_map(|(k, t)| Some((k, t.as_str()?.to_string()))).collect();
-                    vtypes.insert((k, id), m);
-                }
-            }
-            continue;
-        }
-        let refs = key.strip_prefix(crate::ifc::import::CLASS_REFS);
-        if let Some(sys) = refs.or_else(|| key.strip_prefix(CLASS)).filter(|s| !s.is_empty()) {
-            if let (Value::Text(t), true) = (&v, c.prod.contains_key(&(k.clone(), id))) {
-                let e = classes.entry((k, id)).or_default().entry(sys.to_string()).or_default();
-                if refs.is_some() {
-                    e.1 = serde_json::from_str(t).ok();
-                } else {
-                    e.0 = Some(t.clone());
-                }
-            }
-            continue;
-        }
-        // the project's `Site.*` and `Georef.*` come back on IfcSite and the map conversion
-        // (`topo`), a stair's flight set on its flights (`stairs`)
-        let derived = (k == "project" && (key.starts_with("Site.") || key.starts_with("Georef.")))
-            || (k == "stair" && key.starts_with(crate::ifc::import::FLIGHT_SET));
-        if derived || SKIP.iter().any(|p| key.starts_with(p)) || !c.prod.contains_key(&(k.clone(), id)) {
+        if SKIP.iter().any(|p| key.starts_with(p)) || !c.prod.contains_key(&(k.clone(), id)) {
             continue;
         }
         let (set, name) = key.split_once('.').unwrap_or(("Properties", key.as_str()));
@@ -346,24 +292,47 @@ pub(super) fn write(
     for ((k, id), sets) in by {
         let ent = target(c, &k, id);
         let qs = qsets.get(&(k.clone(), id));
-        let vt = vtypes.get(&(k.clone(), id));
-        let typed = on_type.get(&(k.clone(), id));
         for (set, props) in sets {
-            // properties written on the type object (`elem_types`)
-            let props: Vec<_> = props.into_iter().filter(|p| !typed.is_some_and(|t| t.contains(&format!("{set}.{}", p.0)))).collect();
-            if props.is_empty() {
-                continue;
-            }
             if qs.is_some_and(|q| q.contains(&set)) {
-                if !c.qto_done.contains(&(ent, set.clone())) {
-                    quantities(c, &k, id, ent, &set, &props);
-                }
+                quantities(c, &k, id, ent, &set, &props);
                 continue;
             }
-            if set.starts_with("Qto_") {
-                continue;
-            }
-            let ids = values(c, &mut cache, base, &set, &props, vt);
+            let ids: Vec<u32> = props
+                .iter()
+                .filter_map(|(n, v, u)| {
+                    let computed = set == super::ext_walls::COMPUTED_SET
+                        && n == super::ext_walls::COMPUTED_NAME;
+                    let kind = if computed {
+                        Some(Std::Bool)
+                    } else {
+                        standard(&set, n)
+                    };
+                    let typed = match (kind, v) {
+                        (Some(Std::Bool), Value::Integer(i)) => {
+                            Some(format!("IFCBOOLEAN({})", if *i != 0 { ".T." } else { ".F." }))
+                        }
+                        (Some(Std::Label), Value::Text(t)) => {
+                            Some(format!("IFCLABEL({})", text(t)))
+                        }
+                        (Some(Std::Ident), Value::Text(t)) => {
+                            Some(format!("IFCIDENTIFIER({})", text(t)))
+                        }
+                        (Some(Std::Measure(m)), Value::Real(x))
+                            if u.is_empty() && x.is_finite() =>
+                        {
+                            Some(format!("{m}({})", real(*x)))
+                        }
+                        _ => None,
+                    };
+                    match typed {
+                        Some(val) => Some(c.s.add(
+                            "IFCPROPERTYSINGLEVALUE",
+                            &[text(n), s(NONE), val, s(NONE)],
+                        )),
+                        None => one(c, &mut cache, base, n, v, u),
+                    }
+                })
+                .collect();
             if ids.is_empty() {
                 continue;
             }
@@ -377,188 +346,8 @@ pub(super) fn write(
             );
         }
     }
-    classify(c, &classes);
     params(c, model, base, &mut cache)?;
     depth(c, model)
-}
-
-/// The property entities of one set of an element (`vt`: the value types its file gave).
-fn values(
-    c: &mut Ctx,
-    cache: &mut Cache,
-    base: [u32; 4],
-    set: &str,
-    props: &[(String, Value, String)],
-    vt: Option<&BTreeMap<String, String>>,
-) -> Vec<u32> {
-    props
-        .iter()
-        .filter_map(|(n, v, u)| {
-            let computed = set == super::ext_walls::COMPUTED_SET
-                && n == super::ext_walls::COMPUTED_NAME;
-            let kind = if computed {
-                Some(Std::Bool)
-            } else {
-                standard(&set, n)
-            };
-            let file_ty = vt.filter(|_| !computed).and_then(|m| m.get(&format!("{set}.{n}")));
-            let file_typed = file_ty.and_then(|t| as_type(t, v, u));
-            let typed = file_typed.or_else(|| match (kind, v) {
-                (Some(Std::Bool), Value::Integer(i)) => {
-                    Some(format!("IFCBOOLEAN({})", if *i != 0 { ".T." } else { ".F." }))
-                }
-                (Some(Std::Label), Value::Text(t)) => {
-                    Some(format!("IFCLABEL({})", text(t)))
-                }
-                (Some(Std::Ident), Value::Text(t)) => {
-                    Some(format!("IFCIDENTIFIER({})", text(t)))
-                }
-                (Some(Std::Measure(m)), Value::Real(x))
-                    if u.is_empty() && x.is_finite() =>
-                {
-                    Some(format!("{m}({})", real(*x)))
-                }
-                _ => None,
-            });
-            match typed {
-                Some(val) => Some(c.s.add(
-                    "IFCPROPERTYSINGLEVALUE",
-                    &[text(n), s(NONE), val, s(NONE)],
-                )),
-                None => one_as(c, cache, base, n, v, u, file_ty.map(String::as_str)),
-            }
-        })
-        .collect()
-}
-
-/// Property sets element (`kind`, `el`) has only from its imported type object, written for
-/// that type's HasPropertySets.
-pub(super) fn type_sets(c: &mut Ctx, model: &ddc_model::Model, base: [u32; 4], kind: &str, el: i64) -> Vec<u32> {
-    let get = |key: &str| -> Option<String> {
-        model
-            .sql()
-            .query_row(
-                "SELECT value FROM prop WHERE kind=?1 AND ref=?2 AND key=?3",
-                rusqlite::params![kind, el, key],
-                |r| r.get::<_, String>(0),
-            )
-            .ok()
-    };
-    let Some(names) = get(crate::ifc::import::TYPE_SETS) else { return vec![] };
-    let vt: Option<BTreeMap<String, String>> = get(crate::ifc::import::VALUE_TYPES)
-        .and_then(|t| match serde_json::from_str(&t) {
-            Ok(serde_json::Value::Object(m)) => Some(m.into_iter().filter_map(|(k, t)| Some((k, t.as_str()?.to_string()))).collect()),
-            _ => None,
-        });
-    let all: Vec<(String, Value, String)> = {
-        let Ok(mut st) = model.sql().prepare("SELECT key, value, unit FROM prop WHERE kind=?1 AND ref=?2 ORDER BY key") else {
-            return vec![];
-        };
-        let rows = st.query_map(rusqlite::params![kind, el], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)));
-        let v: Vec<(String, Value, String)> = rows.into_iter().flatten().flatten().collect();
-        v
-    };
-    let keys: Vec<&str> = names.split(';').collect();
-    let mut sets: Vec<&str> = keys.iter().filter_map(|k| k.split_once('.').map(|x| x.0)).collect();
-    sets.dedup();
-    let mut cache = Cache::new();
-    let mut out = vec![];
-    for set in sets {
-        let props: Vec<(String, Value, String)> = all
-            .iter()
-            .filter(|(k, _, _)| keys.contains(&k.as_str()))
-            .filter_map(|(k, v, u)| Some((k.strip_prefix(set)?.strip_prefix('.')?.to_string(), v.clone(), u.clone())))
-            .collect();
-        let ids = values(c, &mut cache, base, set, &props, vt.as_ref());
-        if !ids.is_empty() {
-            out.push(c.rooted("IFCPROPERTYSET", &format!("type-set-{kind}-{set}"), el, set, &[list(&ids)]));
-        }
-    }
-    out
-}
-
-const CLASS: &str = "Classification.";
-
-/// Per system: the code shown (`Classification.<system>`) and the references read from a file.
-type Classes = BTreeMap<String, (Option<String>, Option<serde_json::Value>)>;
-
-/// `Classification.<system>` codes as IfcClassificationReference: the file's references when the
-/// code is still the one they show, else one reference with the code as its identification.
-fn classify(c: &mut Ctx, classes: &BTreeMap<(String, i64), Classes>) {
-    let mut systems: BTreeMap<(String, String, String), u32> = BTreeMap::new();
-    for ((k, id), by) in classes {
-        let ent = target(c, k, *id);
-        for (sys, (code, parts)) in by {
-            let Some(code) = code.as_deref().map(str::trim).filter(|s| !s.is_empty()) else { continue };
-            let p = parts.as_ref();
-            let txt = |v: Option<&serde_json::Value>| v.and_then(|v| v.as_str()).map(str::to_string);
-            let file_refs: Vec<[Option<String>; 3]> = p
-                .and_then(|p| p["refs"].as_array())
-                .into_iter()
-                .flatten()
-                .map(|r| [txt(r.get("id")), txt(r.get("name")), txt(r.get("location"))])
-                .collect();
-            let shown = |r: &[Option<String>; 3]| {
-                [&r[0], &r[1]].into_iter().flatten().cloned().collect::<Vec<_>>().join(" ")
-            };
-            let refs = if file_refs.last().is_some_and(|r| shown(r) == code) {
-                file_refs
-            } else {
-                vec![[Some(code.to_string()), None, None]]
-            };
-            // Source is required in IFC2X3; the system name is all we know of a publisher
-            let source = p.and_then(|p| txt(p.get("source"))).unwrap_or_else(|| sys.clone());
-            let edition = p.and_then(|p| txt(p.get("edition"))).unwrap_or_default();
-            let key = (sys.clone(), source.clone(), edition.clone());
-            let cls = match systems.get(&key) {
-                Some(&x) => x,
-                None => {
-                    let x = c.s.add(
-                        "IFCCLASSIFICATION",
-                        &[text(&source), text(&edition), s(NONE), text(sys), s(NONE), s(NONE), s(NONE)],
-                    );
-                    systems.insert(key, x);
-                    x
-                }
-            };
-            for (n, [rid, rname, loc]) in refs.iter().enumerate() {
-                let opt = |v: &Option<String>| v.as_deref().map_or_else(|| s(NONE), text);
-                let refe = c.s.add(
-                    "IFCCLASSIFICATIONREFERENCE",
-                    &[opt(loc), opt(rid), opt(rname), r(cls), s(NONE), s(NONE)],
-                );
-                c.rel(
-                    "IFCRELASSOCIATESCLASSIFICATION",
-                    &format!("uclass-{k}-{sys}-{n}"),
-                    *id,
-                    &[list(&[ent]), r(refe)],
-                );
-            }
-        }
-    }
-}
-
-/// `v` as the IFC value type `ty` a file gave it, when the stored value fits that type: text
-/// types take text, booleans 0/1 (or "unknown" for a logical), numbers without a unit any
-/// numeric type. Measures with a unit stay with `one`, which converts them.
-fn as_type(ty: &str, v: &Value, unit: &str) -> Option<String> {
-    const TEXT: [&str; 8] = [
-        "IFCLABEL", "IFCTEXT", "IFCIDENTIFIER", "IFCDESCRIPTIVEMEASURE", "IFCURIREFERENCE",
-        "IFCDATE", "IFCDATETIME", "IFCTIME",
-    ];
-    if !ty.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit()) || !ty.starts_with("IFC") {
-        return None;
-    }
-    let boolean = matches!(ty, "IFCBOOLEAN" | "IFCLOGICAL");
-    match v {
-        Value::Text(t) if TEXT.contains(&ty) => Some(format!("{ty}({})", text(t))),
-        Value::Text(t) if ty == "IFCLOGICAL" && t == "unknown" => Some(format!("{ty}(.U.)")),
-        Value::Integer(i) if boolean => Some(format!("{ty}({})", if *i != 0 { ".T." } else { ".F." })),
-        _ if boolean || TEXT.contains(&ty) || !unit.is_empty() => None,
-        Value::Integer(i) => Some(format!("{ty}({i})")),
-        Value::Real(x) if x.is_finite() => Some(format!("{ty}({})", real(*x))),
-        _ => None,
-    }
 }
 
 /// A quantity set read from a file, written back as one: the kind of each quantity follows its

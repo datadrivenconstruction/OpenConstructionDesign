@@ -3,7 +3,7 @@
 //! Model walls -> IFC4X3_ADD2. Walls are placed in their own frame (origin = axis start,
 //! x along the axis, y to the left), so the layer-set usage direction is the local +Y.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use ddc_geom::arc::{edge_mid, ArcAxis, BulgeRing, CHORD_SAG};
@@ -88,12 +88,6 @@ struct Ctx {
     mat_ent: BTreeMap<String, u32>,
     /// Context of the material style representations.
     mat_ctx: u32,
-    /// Quantity set entity -> its name, and (product, set name) of every set written, so the
-    /// sets a file brought are not written twice beside the computed ones.
-    qto_name: HashMap<u32, String>,
-    qto_done: HashSet<(u32, String)>,
-    /// Elements whose type-only sets (`IFC.TypeSets`) went on their kept type object.
-    type_sets_on_type: HashSet<(String, i64)>,
 }
 
 impl Ctx {
@@ -139,17 +133,6 @@ impl Ctx {
         let mut a = vec![g, NONE.into(), text(label), NONE.into()];
         a.extend_from_slice(rest);
         let ent = self.s.add(name, &a);
-        if name == "IFCELEMENTQUANTITY" {
-            self.qto_name.insert(ent, label.to_string());
-        } else if name == "IFCRELDEFINESBYPROPERTIES" {
-            let set = rest.get(1).and_then(|x| x.strip_prefix('#')?.parse::<u32>().ok());
-            if let Some(q) = set.and_then(|q| self.qto_name.get(&q)).cloned() {
-                let owners = rest.first().map_or("", |x| x.trim_matches(|ch| ch == '(' || ch == ')'));
-                for o in owners.split(',').filter_map(|x| x.trim().strip_prefix('#')?.parse::<u32>().ok()) {
-                    self.qto_done.insert((o, q.clone()));
-                }
-            }
-        }
         let product = !name.starts_with("IFCREL")
             && !matches!(name, "IFCPROPERTYSET" | "IFCELEMENTQUANTITY");
         // grid rows are axes, the IfcGrid is per level: no 1:1 link
@@ -160,19 +143,6 @@ impl Ctx {
     }
     fn rel(&mut self, name: &str, kind: &str, id: i64, rest: &[String]) -> u32 {
         self.rooted(name, kind, id, "", rest)
-    }
-    /// A rooted entity under a GlobalId taken with `Guids::claim`.
-    fn rooted_as(&mut self, name: &str, guid: &str, label: &str, rest: &[String]) -> u32 {
-        let mut a = vec![format!("'{guid}'"), NONE.into(), text(label), NONE.into()];
-        a.extend_from_slice(rest);
-        self.s.add(name, &a)
-    }
-    /// A rooted part of the entity `parent` (see `Guids::get_child`).
-    fn child(&mut self, name: &str, kind: &str, id: i64, parent: (&str, i64), label: &str, rest: &[String]) -> u32 {
-        let g = self.g.get_child(kind, id, parent, name);
-        let mut a = vec![g, NONE.into(), text(label), NONE.into()];
-        a.extend_from_slice(rest);
-        self.s.add(name, &a)
     }
 }
 
@@ -336,8 +306,7 @@ pub fn export_ifc_with(
 ) -> Result<(String, Vec<String>), String> {
     let ((text, mut warnings), note) = adv::with_options(opts, || export_ifc_with_warnings(model))?;
     warnings.extend(note);
-    let kept = post::kept_types(model);
-    let (out, more) = post::apply_kept(&text, opts, "model.ifc", &post::project_salt(model), &kept)?;
+    let (out, more) = post::apply(&text, opts, "model.ifc", &post::project_salt(model))?;
     crate::ifc::check_step(&out)?;
     warnings.extend(more);
     Ok((out, warnings))
@@ -361,9 +330,6 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         mat_look: matdef::looks(model)?,
         mat_ent: BTreeMap::new(),
         mat_ctx: 0,
-        qto_name: HashMap::new(),
-        qto_done: HashSet::new(),
-        type_sets_on_type: HashSet::new(),
     };
 
     // --- context, units, project
@@ -1240,10 +1206,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             };
             let ql = [
                 q(&mut c, "Length", "IFCQUANTITYLENGTH", len_u, length),
-                q(&mut c, "Width", "IFCQUANTITYLENGTH", len_u, total),
                 q(&mut c, "Height", "IFCQUANTITYLENGTH", len_u, w.height),
-                // one face less openings and cuts: the net volume over the thickness
-                q(&mut c, "NetSideArea", "IFCQUANTITYAREA", area_u, if total > 0.0 { net / total } else { 0.0 }),
                 q(&mut c, "NetVolume", "IFCQUANTITYVOLUME", vol_u, net),
                 q(&mut c, "GrossVolume", "IFCQUANTITYVOLUME", vol_u, gross),
             ];
@@ -1339,7 +1302,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
     let level_ids: Vec<i64> = levels.iter().map(|l| l.0).collect();
     solids::assemblies(&mut c, &solid_asm, &level_ids, &storey_pls, &mut storey_walls);
     comp_types::write(&mut c, model, &comp_type_out)?;
-    elem_types::write(&mut c, model, [len_u, area_u, vol_u, ang_u])?;
+    elem_types::write(&mut c, model)?;
     c.s.alive()?;
     for (k, (storey, sp)) in storey_spaces.iter().enumerate() {
         if !sp.is_empty() {

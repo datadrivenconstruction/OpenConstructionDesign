@@ -414,11 +414,10 @@ pub(super) fn runs(
             let pp = c.point3(p.0, p.1, p.2 - elev);
             let pax = c.axis3(pp, None);
             let ppl = c.placement(Some(g.storey_pl), pax);
-            let port = c.child(
+            let port = c.rooted(
                 "IFCDISTRIBUTIONPORT",
                 "mep-port",
                 id * 2 + end as i64,
-                ("mep-run", id),
                 &format!("{id}:{end}"),
                 &[
                     s(NONE),
@@ -447,11 +446,10 @@ pub(super) fn runs(
         let pds = body(c, g, m, elev);
         let (class, pre) = fitting_class(dom, &f.kind);
         let pl = c.shared_origin(&mut shared, g.storey_pl);
-        let ent = c.child(
+        let ent = c.rooted(
             class,
             "mep-fit",
             f.runs[0] * 1_000_000 + i as i64,
-            ("mep-run", f.runs[0]),
             &format!("{} {}", f.kind.name(), f.size),
             &[
                 text(&f.size),

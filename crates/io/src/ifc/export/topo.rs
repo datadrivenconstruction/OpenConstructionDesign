@@ -271,33 +271,7 @@ fn compound(v: f64) -> String {
     format!("({},{},{},{})", sign * d, sign * m, sign * sec, sign * mic)
 }
 
-/// A project property an import read from the file's site and map conversion (`Site.Name`,
-/// `Georef.Scale`).
-fn from_file(model: &Model, key: &str) -> Option<rusqlite::types::Value> {
-    model
-        .sql()
-        .query_row("SELECT value FROM prop WHERE kind='project' AND key=?1 LIMIT 1", [key], |r| r.get(0))
-        .ok()
-}
-
-fn file_real(model: &Model, key: &str) -> Option<f64> {
-    match from_file(model, key)? {
-        rusqlite::types::Value::Real(v) => Some(v),
-        rusqlite::types::Value::Integer(i) => Some(i as f64),
-        _ => None,
-    }
-    .filter(|v| v.is_finite())
-}
-
-fn file_text(model: &Model, key: &str) -> Option<String> {
-    match from_file(model, key)? {
-        rusqlite::types::Value::Text(t) if !t.trim().is_empty() => Some(t),
-        _ => None,
-    }
-}
-
-/// IfcSite RefLatitude, RefLongitude, RefElevation (`$` when the site is unset). A site the
-/// model has no position for keeps the one of the file it was imported from.
+/// IfcSite RefLatitude, RefLongitude, RefElevation (`$` when the site is unset).
 pub(super) fn site_attrs(model: &Model) -> [String; 3] {
     let Ok(sp) = model.site() else {
         return [s(NONE), s(NONE), s(NONE)];
@@ -306,10 +280,7 @@ pub(super) fn site_attrs(model: &Model) -> [String; 3] {
     let (lat, lon) = if geo {
         (compound(sp.latitude), compound(sp.longitude))
     } else {
-        match (file_real(model, "Site.Latitude"), file_real(model, "Site.Longitude")) {
-            (Some(a), Some(b)) => (compound(a), compound(b)),
-            _ => (s(NONE), s(NONE)),
-        }
+        (s(NONE), s(NONE))
     };
     // no site given — RefElevation is not written (otherwise 0. would be read as an elevation)
     let set = model
@@ -319,7 +290,7 @@ pub(super) fn site_attrs(model: &Model) -> [String; 3] {
     let z = if set && sp.base.2.is_finite() {
         real(sp.base.2)
     } else {
-        file_real(model, "Site.Elevation").map_or_else(|| s(NONE), real)
+        s(NONE)
     };
     [lat, lon, z]
 }
@@ -338,15 +309,12 @@ pub(super) fn map_conversion(c: &mut Ctx, model: &Model, context: u32, len_unit:
         return;
     }
     let opt = |v: &str| if v.trim().is_empty() { s(NONE) } else { text(v.trim()) };
-    // datum of the file the system was imported from, while it is still that system
-    let same = file_text(model, "Georef.CRS").is_some_and(|t| t.trim() == if code.is_empty() { name } else { code });
-    let datum = file_text(model, "Georef.GeodeticDatum").filter(|_| same);
     let crs = c.s.add(
         "IFCPROJECTEDCRS",
         &[
             text(if code.is_empty() { name } else { code }),
             if code.is_empty() { s(NONE) } else { opt(name) },
-            opt(datum.as_deref().unwrap_or_default()),
+            s(NONE),
             opt(&sp.crs_vertical),
             s(NONE),
             s(NONE),
@@ -377,7 +345,6 @@ pub(super) fn site_name(model: &Model) -> String {
         .ok()
         .map(|sp| sp.name)
         .filter(|n| !n.trim().is_empty())
-        .or_else(|| file_text(model, "Site.Name"))
         .unwrap_or_else(|| "Site".into())
 }
 

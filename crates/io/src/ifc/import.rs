@@ -28,10 +28,7 @@ pub use types::{type_drafts, TypeDraft};
 pub(crate) use types::item_parts;
 mod uparams;
 
-pub(in crate::ifc) use props::{units as file_units, Units, CLASS_REFS, QSETS, TYPE_GID, TYPE_SETS, VALUE_TYPES};
-
-/// Prefix of the stair flight common set a stair keeps from its first flight.
-pub(in crate::ifc) const FLIGHT_SET: &str = "Pset_StairFlightCommon.";
+pub(in crate::ifc) use props::{units as file_units, Units, QSETS};
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt;
@@ -415,14 +412,6 @@ pub struct PMaterial {
     pub specific_heat: Option<f64>,
 }
 
-/// A group of rooms (IfcZone): name, GlobalId, plan indices of its rooms.
-#[derive(Debug, Default, Clone, PartialEq)]
-pub struct PZone {
-    pub name: String,
-    pub guid: String,
-    pub rooms: Vec<usize>,
-}
-
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct Plan {
     /// Materials with a colour or physical values; they become rows only when the name is new.
@@ -462,8 +451,6 @@ pub struct Plan {
     pub site_guid: String,
     pub building_guid: String,
     pub project_props: Vec<PProp>,
-    /// Zones (IfcZone) of the imported rooms.
-    pub zones: Vec<PZone>,
     /// Name, number, address, stage read from IFCPROJECT / IFCSITE / IFCBUILDING.
     pub project_info: Option<ddc_model::ProjectInfo>,
     /// Coordinate system and base point of the file's map conversion, when it has one.
@@ -506,8 +493,6 @@ pub struct PCircuit {
 #[derive(Debug, Clone, PartialEq)]
 pub struct PMep {
     pub system: String,
-    /// GlobalId of the system group the run is assigned to in the file; empty: none.
-    pub system_guid: String,
     pub kind: ddc_model::SystemKind,
     pub level: usize,
     pub spec: ddc_model::RunSpec,
@@ -559,7 +544,6 @@ fn mep_run(kv: &HashMap<String, String>, storey: Option<usize>) -> Result<PMep, 
     };
     Ok(PMep {
         system: get("System")?.to_string(),
-        system_guid: String::new(),
         kind,
         level,
         spec,
@@ -1407,8 +1391,6 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
     let mut typed: HashMap<u32, u32> = HashMap::new();
     let mut aggregated: HashMap<u32, u32> = HashMap::new();
     let mut grouped: HashMap<u32, u32> = HashMap::new();
-    // port -> its element: the exporter writes a port as a part of its run
-    let mut port_of: HashMap<u32, u32> = HashMap::new();
     let mut props: HashMap<u32, Vec<u32>> = HashMap::new();
     let mut classif: HashMap<u32, Vec<u32>> = HashMap::new();
     let mut bounds: Vec<(Option<u32>, Option<u32>)> = vec![];
@@ -1472,20 +1454,6 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
             "IFCRELSPACEBOUNDARY" => {
                 bounds.push((Rd::at(e, 4).as_ref(), one));
             }
-            "IFCRELNESTS" => {
-                if let Some(s) = Rd::at(e, 4).as_ref() {
-                    for x in Rd::refs_at(e, 5) {
-                        if f.type_of(x) == Some("IFCDISTRIBUTIONPORT") {
-                            port_of.insert(x, s);
-                        }
-                    }
-                }
-            }
-            "IFCRELCONNECTSPORTTOELEMENT" => {
-                if let (Some(p), Some(s)) = (Rd::at(e, 4).as_ref(), one) {
-                    port_of.insert(p, s);
-                }
-            }
             "IFCRELVOIDSELEMENT" | "IFCRELFILLSELEMENT" => {
                 if let (Some(a), Some(b)) = (Rd::at(e, 4).as_ref(), one) {
                     if ty == "IFCRELVOIDSELEMENT" {
@@ -1529,17 +1497,11 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
             .to_string()
     };
     let mut kids_of: HashMap<u32, Vec<u32>> = HashMap::new();
-    for (&child, &parent) in aggregated.iter().chain(&port_of) {
+    for (&child, &parent) in &aggregated {
         kids_of.entry(parent).or_default().push(child);
     }
     let link = |pl: &mut Plan, kind: &'static str, index: usize, id: u32, guid: String| {
-        let mut props = ctx.element(id);
-        if f.type_of(id) == Some("IFCSTAIR") {
-            // the exporter writes flights from the stair row: it keeps the first flight's set
-            let flight = kids_of.get(&id).into_iter().flatten().copied().filter(|k| f.type_of(*k) == Some("IFCSTAIRFLIGHT")).min();
-            let set = flight.map(|k| ctx.element(k)).unwrap_or_default();
-            props.extend(set.into_iter().filter(|p| p.key.starts_with(FLIGHT_SET)));
-        }
+        let props = ctx.element(id);
         let parts = part_ids(f, &kids_of, id);
         pl.elems.push(PElem {
             kind,
@@ -2064,27 +2026,6 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
     }
 
     crate::ifc::laps::mark("slabs_members");
-    // zones of the imported rooms
-    let mut zone_ix: HashMap<u32, usize> = HashMap::new();
-    let mut members: Vec<(u32, u32)> = grouped.iter().map(|(&x, &g)| (g, x)).collect();
-    members.sort_unstable();
-    for (g, x) in members {
-        let Some(&room) = room_ix.get(&x).filter(|_| f.type_of(g) == Some("IFCZONE")) else {
-            continue;
-        };
-        let k = *zone_ix.entry(g).or_insert_with(|| {
-            let e = f.get(g);
-            let name = e
-                .and_then(|e| Rd::arg(e, 2).as_str())
-                .filter(|n| !n.trim().is_empty())
-                .unwrap_or("Zone")
-                .to_string();
-            pl.zones.push(PZone { name, guid: guid_of(g), rooms: vec![] });
-            pl.zones.len() - 1
-        });
-        pl.zones[k].rooms.push(room);
-    }
-
     // round-trip components and networks
     let mut hosts: HashMap<&str, PCompHost> = HashMap::new();
     for (e, (wis, _, _)) in &wall_ix {
@@ -2108,8 +2049,7 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
         if let Some(kv) = pset(f, &props, id, "DDC_MepRun") {
             done.insert(id);
             match mep_run(&kv, storey_of(id)) {
-                Ok(mut m) => {
-                    m.system_guid = grouped.get(&id).map(|g| guid_of(*g)).unwrap_or_default();
+                Ok(m) => {
                     let n = pl.meps.len();
                     pl.meps.push(m);
                     run_ent.insert(id, n);
@@ -2149,16 +2089,7 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
             continue;
         }
         let Some(e) = f.get(id) else { continue };
-        let domain = if ty == "IFCFLOWSEGMENT" {
-            // IFC2X3: the kind is on the type object, else in the words of the system and segment
-            let ty_class = typed.get(&id).and_then(|t| f.type_of(*t)).unwrap_or_default();
-            let group = grouped.get(&id).and_then(|g| f.get(*g));
-            let words = [group.and_then(|g| Rd::arg(g, 2).as_str()), group.and_then(|g| Rd::arg(g, 4).as_str()), Rd::arg(e, 2).as_str()];
-            segments::domain_2x3(ty_class, &words.iter().flatten().copied().collect::<Vec<_>>().join(" "))
-        } else {
-            segments::domain_of(ty, e)
-        };
-        let Some(domain) = domain else { continue };
+        let Some(domain) = segments::domain_of(ty, e) else { continue };
         let (name, predefined) = grouped
             .get(&id)
             .and_then(|g| f.get(*g))
@@ -2172,8 +2103,7 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
         let name = if name.is_empty() { format!("{} (imported)", kind.name()) } else { name };
         let st = storey_of(id);
         match segments::read(&mut rd, e, domain, &name, kind, |z| level_for(&mut pl, st, z)) {
-            Ok(mut m) => {
-                m.system_guid = grouped.get(&id).map(|g| guid_of(*g)).unwrap_or_default();
+            Ok(m) => {
                 let n = pl.meps.len();
                 pl.meps.push(m);
                 run_ent.insert(id, n);
@@ -3191,15 +3121,6 @@ fn wall(
             }
         } else {
             (None, height)
-        };
-        // under a roof the body reaches the highest point of the top; the wall's own height is
-        // the nominal one of its quantities
-        let h = match top {
-            Some(_) => ctx
-                .length_quantity(id, "Qto_WallBaseQuantities", "Height")
-                .filter(|q| *q > 1e-3)
-                .map_or(h, snap),
-            None => h,
         };
         ids.push(pl.walls.len());
         pl.walls.push(PWall {

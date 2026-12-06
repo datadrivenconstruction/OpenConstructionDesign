@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 
 use super::{ImportError, PProp, PVal, Rd};
-use crate::ifc::reader::{refs_of, Entity, StepFile, Value};
+use crate::ifc::reader::{Entity, StepFile, Value};
 
 /// Unit factors to SI (m, rad, m2, m3).
 #[derive(Debug, Clone, Copy)]
@@ -194,18 +194,8 @@ pub struct Ctx<'a> {
 /// Names of the element's quantity sets (`;`-separated): their values are written back as
 /// quantities, not as properties.
 pub const QSETS: &str = "IFC.QuantitySets";
-/// `IFC.Classification.<system>`: the file's references of `Classification.<system>` (JSON).
-pub const CLASS_REFS: &str = "IFC.Classification.";
-/// IFC value type of each single-value property ("Set.Name" -> "IFCLABEL", JSON), so an export
-/// writes the type the file had.
-pub const VALUE_TYPES: &str = "IFC.ValueTypes";
-/// GlobalId of the element's type object (with `IFC.Type`, `IFC.TypeClass`).
-pub const TYPE_GID: &str = "IFC.TypeGlobalId";
-/// `Set.Property` keys (`;`-separated) the element has only from its type object.
-pub const TYPE_SETS: &str = "IFC.TypeSets";
 
-/// Properties, and the IFC value type of each single value ("Set.Name" -> type).
-struct Out(Vec<PProp>, std::collections::BTreeMap<String, String>);
+struct Out(Vec<PProp>);
 
 impl Out {
     fn put(&mut self, key: String, value: PVal, unit: &str) {
@@ -238,24 +228,6 @@ impl Out {
 }
 
 impl Ctx<'_> {
-    /// `Set.Property` keys of the property sets `sets`.
-    fn set_keys(&self, sets: impl Iterator<Item = u32>) -> Vec<String> {
-        let mut out = vec![];
-        for ps in sets {
-            let Some(set) = self.name_of(ps, 2).filter(|_| self.f.type_of(ps) == Some("IFCPROPERTYSET")) else {
-                continue;
-            };
-            let Some(a) = self.f.leaf(ps) else { continue };
-            let a: &[Value] = &a;
-            for p in Rd::refs_at(a, 4) {
-                if let Some(n) = self.name_of(p, 0) {
-                    out.push(format!("{set}.{n}"));
-                }
-            }
-        }
-        out
-    }
-
     fn name_of(&self, id: u32, arg: usize) -> Option<String> {
         let a = self.f.leaf(id)?;
         Rd::at(&a, arg)
@@ -446,33 +418,14 @@ impl Ctx<'_> {
             _ => None,
         };
         if let Some((v, unit)) = v {
-            if let (Some("IFCPROPERTYSINGLEVALUE"), Value::Typed(t, _)) = (f.type_of(p), Rd::at(pe, 2)) {
-                o.1.insert(key.clone(), t.clone());
-            }
             o.put(key, v, unit);
         }
-    }
-
-    /// A length quantity of the element (`set`.`name`), in metres.
-    pub fn length_quantity(&self, id: u32, set: &str, name: &str) -> Option<f64> {
-        let f = self.f;
-        for &qs in self.props.get(&id).into_iter().flatten() {
-            if f.type_of(qs) != Some("IFCELEMENTQUANTITY") || f.str_at(qs, 2) != Some(set) {
-                continue;
-            }
-            for q in refs_of(f.args(qs).get(5)) {
-                if f.type_of(q) == Some("IFCQUANTITYLENGTH") && f.str_at(q, 0) == Some(name) {
-                    return f.args(q).get(3).and_then(Value::as_f64).map(|v| v * self.u.length).filter(|v| v.is_finite());
-                }
-            }
-        }
-        None
     }
 
     /// All data of an element as properties.
     pub fn element(&self, id: u32) -> Vec<PProp> {
         let f = self.f;
-        let mut o = Out(vec![], Default::default());
+        let mut o = Out(vec![]);
         let Some(e) = f.get(id) else { return o.0 };
         o.text("IFC.Class", f.type_of(id));
         o.text("IFC.GlobalId", Rd::arg(e, 0).as_str());
@@ -484,21 +437,9 @@ impl Ctx<'_> {
         if let Some(t) = self.typed.get(&id) {
             o.text("IFC.Type", self.name_of(*t, 2).as_deref());
             o.text("IFC.TypeClass", f.type_of(*t));
-            // the exporter writes the type back under this id
-            o.text(TYPE_GID, self.name_of(*t, 0).as_deref());
             if let Some(te) = f.get(*t) {
                 for ps in Rd::refs(te, 5) {
                     self.set(&mut o, ps);
-                }
-                // properties only the type has: the exporter writes them back on the type
-                let own = self.set_keys(self.props.get(&id).into_iter().flatten().copied());
-                let only: Vec<String> = self
-                    .set_keys(Rd::refs(te, 5).into_iter())
-                    .into_iter()
-                    .filter(|k| !own.contains(k) && !k.contains(';'))
-                    .collect();
-                if !only.is_empty() {
-                    o.text(TYPE_SETS, Some(only.join(";").as_str()));
                 }
             }
         }
@@ -516,14 +457,13 @@ impl Ctx<'_> {
                 o.put("Material.Layers".into(), PVal::Text(layers.join("; ")), "");
             }
         }
-        let mut parts: std::collections::BTreeMap<String, serde_json::Value> = Default::default();
         for c in self.classif.get(&id).into_iter().flatten() {
             let Some(ce) = f.get(*c) else { continue };
             if f.type_of(*c) != Some("IFCCLASSIFICATIONREFERENCE") {
                 continue;
             }
-            let sys = Rd::arg(ce, 3).as_ref();
-            let src = sys
+            let src = Rd::arg(ce, 3)
+                .as_ref()
                 .and_then(|s| self.name_of(s, 3))
                 .unwrap_or_else(|| "Classification".into());
             let code = [Rd::arg(ce, 1).as_str(), Rd::arg(ce, 2).as_str()]
@@ -534,31 +474,7 @@ impl Ctx<'_> {
                 .join(" ");
             if !code.is_empty() {
                 o.put(format!("Classification.{src}"), PVal::Text(code), "");
-                let s = |e: &Entity, i: usize| Rd::arg(e, i).as_str().filter(|s| !s.is_empty()).map(str::to_string);
-                let p = parts.entry(src).or_insert_with(|| {
-                    let se = sys.filter(|s| f.type_of(*s) == Some("IFCCLASSIFICATION")).and_then(|s| f.get(s));
-                    serde_json::json!({
-                        "source": se.and_then(|e| s(e, 0)),
-                        "edition": se.and_then(|e| s(e, 1)),
-                        "refs": [],
-                    })
-                });
-                if let Some(refs) = p["refs"].as_array_mut() {
-                    refs.push(serde_json::json!({"id": s(ce, 1), "name": s(ce, 2), "location": s(ce, 0)}));
-                }
             }
-        }
-        // the reference as the file has it, so an export writes it back unchanged
-        for (src, p) in parts {
-            o.put(format!("{CLASS_REFS}{src}"), PVal::Text(p.to_string()), "");
-        }
-        let types: serde_json::Map<String, serde_json::Value> = std::mem::take(&mut o.1)
-            .into_iter()
-            .filter(|(k, _)| o.0.iter().any(|p| &p.key == k))
-            .map(|(k, t)| (k, serde_json::Value::String(t)))
-            .collect();
-        if !types.is_empty() {
-            o.put(VALUE_TYPES.into(), PVal::Text(serde_json::Value::Object(types).to_string()), "");
         }
         o.0
     }
@@ -623,7 +539,7 @@ pub fn site_crs(f: &StepFile, u: &Units) -> Option<ddc_model::SiteProps> {
 
 /// Project georeferencing: map conversion, CRS, true north, site reference point.
 pub fn georef(f: &StepFile, u: &Units) -> Vec<PProp> {
-    let mut o = Out(vec![], Default::default());
+    let mut o = Out(vec![]);
     let real = |o: &mut Out, k: &str, v: Option<f64>, unit: &str| {
         if let Some(v) = v.filter(|v| v.is_finite()) {
             o.put(k.to_string(), PVal::Real(v), unit);
