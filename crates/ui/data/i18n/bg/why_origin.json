@@ -1,0 +1,12 @@
+{
+ "why.type": "Тип",
+ "why.type.text": "{name}, общо {total}. Слоеве отвън навътре: {layers}.",
+ "why.joined": "Свързани стени",
+ "why.joined.text": "Краищата ѝ се срещат със стени {ids}.",
+ "why.origin_file": "Произход",
+ "why.origin_file.text": "Импортиран от {file} на {date}.",
+ "why.origin_edited": "Променен след импорт",
+ "why.origin_edited.text": "Редактиран е в този проект след импорта.",
+ "why.origin_here": "Произход",
+ "why.origin_here.text": "Създаден в този проект, не е импортиран."
+}

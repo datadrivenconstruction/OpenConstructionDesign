@@ -1,0 +1,7 @@
+{
+ "units_win.title": "Unidades do projeto",
+ "units_win.hint": "Unidades de comprimentos, áreas e volumes em todo o projeto. As casas decimais definem-se nas Definições.",
+ "units_win.sample": "Exemplo: {len}, {area}, {vol}",
+ "hist.units": "Unidades do projeto alteradas",
+ "units_win.ok": "OK"
+}

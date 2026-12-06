@@ -1,0 +1,12 @@
+{
+ "why.type": "Түрү",
+ "why.type.text": "{name}, бардыгы {total}. Сырттан ичке катмарлар: {layers}.",
+ "why.joined": "Туташкан дубалдар",
+ "why.joined.text": "Анын учтары {ids} дубалдарына тийет.",
+ "why.origin_file": "Келип чыгышы",
+ "why.origin_file.text": "{file} файлынан {date} импорттолгон.",
+ "why.origin_edited": "Импорттон кийин өзгөртүлгөн",
+ "why.origin_edited.text": "Импорттон бери ушул долбоордо түзөтүлгөн.",
+ "why.origin_here": "Келип чыгышы",
+ "why.origin_here.text": "Ушул долбоордо түзүлгөн, импорттолгон эмес."
+}

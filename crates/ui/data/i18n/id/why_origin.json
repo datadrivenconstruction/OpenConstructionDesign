@@ -1,0 +1,12 @@
+{
+ "why.type": "Tipe",
+ "why.type.text": "{name}, total {total}. Lapisan dari luar ke dalam: {layers}.",
+ "why.joined": "Dinding tersambung",
+ "why.joined.text": "Ujung-ujungnya bertemu dinding {ids}.",
+ "why.origin_file": "Asal",
+ "why.origin_file.text": "Diimpor dari {file} pada {date}.",
+ "why.origin_edited": "Diubah setelah impor",
+ "why.origin_edited.text": "Telah diedit di proyek ini sejak impor.",
+ "why.origin_here": "Asal",
+ "why.origin_here.text": "Dibuat di proyek ini, bukan diimpor."
+}

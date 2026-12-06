@@ -1,0 +1,7 @@
+{
+ "units_win.title": "Jedinice projekta",
+ "units_win.hint": "Jedinice za duljine, površine i volumene u cijelom projektu. Decimale se postavljaju u Postavkama.",
+ "units_win.sample": "Primjer: {len}, {area}, {vol}",
+ "hist.units": "Jedinice projekta promijenjene",
+ "units_win.ok": "OK"
+}

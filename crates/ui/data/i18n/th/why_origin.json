@@ -1,0 +1,12 @@
+{
+ "why.type": "ประเภท",
+ "why.type.text": "{name} รวม {total} ชั้นจากด้านนอกเข้าด้านใน: {layers}",
+ "why.joined": "ผนังที่เชื่อมต่อ",
+ "why.joined.text": "ปลายของผนังนี้ชนกับผนัง {ids}",
+ "why.origin_file": "ที่มา",
+ "why.origin_file.text": "นำเข้าจาก {file} เมื่อ {date}",
+ "why.origin_edited": "เปลี่ยนหลังนำเข้า",
+ "why.origin_edited.text": "มีการแก้ไขในโครงการนี้หลังการนำเข้า",
+ "why.origin_here": "ที่มา",
+ "why.origin_here.text": "สร้างในโครงการนี้ ไม่ได้นำเข้า"
+}

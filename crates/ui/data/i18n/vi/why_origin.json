@@ -1,0 +1,12 @@
+{
+ "why.type": "Loại",
+ "why.type.text": "{name}, tổng {total}. Các lớp từ ngoài vào trong: {layers}.",
+ "why.joined": "Tường nối",
+ "why.joined.text": "Hai đầu của nó gặp các tường {ids}.",
+ "why.origin_file": "Nguồn gốc",
+ "why.origin_file.text": "Nhập từ {file} ngày {date}.",
+ "why.origin_edited": "Đã đổi sau khi nhập",
+ "why.origin_edited.text": "Đã được chỉnh sửa trong dự án này kể từ khi nhập.",
+ "why.origin_here": "Nguồn gốc",
+ "why.origin_here.text": "Tạo trong dự án này, không phải nhập."
+}

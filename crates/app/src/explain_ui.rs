@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! `mod.explain` ("Explain element"): a window that says, in plain sentences, why the selected
-//! element looks and behaves the way it does: what it is, where it sits, what holds its top and
-//! base, how its ends join, which rules and openings it carries, whether it is pinned, grouped,
-//! phased or warned about. Read only: every fact comes from the model, nothing is guessed.
+//! element looks and behaves the way it does: what it is, its type and layers, where it sits,
+//! what holds its top and base, how its ends join and to what, which rules and openings it
+//! carries, whether it is pinned, grouped, phased or warned about, and where it comes from.
+//! Every fact comes from the model, nothing is guessed. The project's roof rules follow as a
+//! separate block, folded until opened.
 
 use crate::editor::{Editor, Sel};
 use crate::shell::EditorApp;
@@ -25,6 +27,8 @@ pub struct Fact {
 #[derive(Default)]
 pub struct Win {
     pub open: bool,
+    /// The project's roof rules block is unfolded.
+    pub rules_open: bool,
     /// Facts of `at`, read again when the selection or the model changes.
     at: Option<(Sel, u64, ddc_ui::Lang)>,
     facts: Vec<Fact>,
@@ -63,10 +67,70 @@ fn join_name(cat: &Catalog, k: JoinKind) -> String {
     })
 }
 
+/// Walls on the current level whose axis meets an end of `w` (corner, T or a run), by id.
+fn joined_walls(ed: &Editor, w: &crate::editor::Wall) -> Vec<i64> {
+    let ends = [w.a, w.b];
+    let mut ids: Vec<i64> = ed
+        .walls
+        .iter()
+        .filter(|o| o.id != w.id)
+        .filter(|o| {
+            let half = ed.type_by_id(o.wall_type).map_or(0.0, |t| t.thickness() / 2.0);
+            let tol = half + 1e-3;
+            ends.iter().any(|p| {
+                let near_end = (*p - o.a).len() <= tol || (*p - o.b).len() <= tol;
+                // an arc wall counts by its ends only: its axis is not the chord
+                let on_axis = || (*p - crate::snap::closest_on_segment(*p, o.a, o.b).0).len() <= tol;
+                near_end || (o.bulge == 0.0 && on_axis())
+            })
+        })
+        .map(|o| o.id)
+        .collect();
+    ids.sort_unstable();
+    ids
+}
+
+/// The wall's type with its layers outside in: "Exterior 380: Plaster 15 mm, Brick 365 mm".
+fn type_fact(ed: &Editor, w: &crate::editor::Wall, cat: &Catalog) -> Option<Fact> {
+    let t = ed.type_by_id(w.wall_type)?;
+    let u = ed.tool.units;
+    let layers = ed.model.wall_type_layers_full(w.wall_type).unwrap_or_default();
+    let mut parts: Vec<String> = layers
+        .iter()
+        .map(|l| {
+            let mat = crate::shell::panels::type_dialog::material_label(cat, cat.lang, &l.material);
+            format!("{mat} {}", crate::units::display_length_lang(l.thickness, u, cat.lang))
+        })
+        .collect();
+    if parts.is_empty() {
+        parts.push(crate::units::display_length_lang(t.thickness(), u, cat.lang));
+    }
+    let total = crate::units::display_length_lang(t.thickness(), u, cat.lang);
+    Some(fact(cat, "type", &[("name", &t.name), ("layers", &parts.join(", ")), ("total", &total)]))
+}
+
+/// Where the element comes from: an imported file (and whether it was edited here since) or
+/// this project.
+fn origin_facts(ed: &Editor, table: &str, id: i64, cat: &Catalog, out: &mut Vec<Fact>) {
+    match ed.model.provenance(table, id).ok().flatten() {
+        Some(p) => {
+            let file = std::path::Path::new(&p.path)
+                .file_name()
+                .map_or_else(|| p.source.clone(), |f| f.to_string_lossy().into_owned());
+            let date = crate::source_ui::date(p.imported_at);
+            out.push(fact(cat, "origin_file", &[("file", &file), ("date", &date)]));
+            if p.edited {
+                out.push(fact(cat, "origin_edited", &[]));
+            }
+        }
+        None => out.push(fact(cat, "origin_here", &[])),
+    }
+}
+
 fn wall_facts(ed: &Editor, id: i64, cat: &Catalog, out: &mut Vec<Fact>) {
     let ru = cat.lang == ddc_ui::Lang::Ru;
     let u = ed.tool.units;
-    let len = |m: f64| crate::unit_text::len(m, ru, u);
+    let len = |m: f64| crate::units::display_length_lang(m, u, cat.lang);
     let Some(w) = ed.walls.iter().find(|w| w.id == id) else {
         return;
     };
@@ -107,6 +171,11 @@ fn wall_facts(ed: &Editor, id: i64, cat: &Catalog, out: &mut Vec<Fact>) {
             out.push(fact(cat, "join_kind", &[("end", &at), ("kind", &join_name(cat, p.kind))]));
         }
     }
+    let joined = joined_walls(ed, w);
+    if !joined.is_empty() {
+        let ids: Vec<String> = joined.iter().map(|j| format!("#{j}")).collect();
+        out.push(fact(cat, "joined", &[("ids", &ids.join(", "))]));
+    }
     for (_, c) in ed.model.constraints_of(id).unwrap_or_default() {
         let t = crate::constraints_ui::title_lang(ru, c.kind);
         out.push(fact(cat, "rule", &[("rule", &t)]));
@@ -128,6 +197,11 @@ pub fn facts(ed: &Editor, s: Sel, cat: &Catalog) -> Vec<Fact> {
         None => crate::phase_ui::kind_name(table, cat.lang == ddc_ui::Lang::Ru).to_string(),
     };
     out.push(fact(cat, "what", &[("what", &what), ("id", &id.to_string())]));
+    if let Sel::Wall(w) = s {
+        if let Some(f) = ed.walls.iter().find(|x| x.id == w).and_then(|x| type_fact(ed, x, cat)) {
+            out.push(f);
+        }
+    }
     // the level column is on most element tables; a table without it says nothing here
     let sql = format!("SELECT level FROM {table} WHERE id=?1");
     if let Some(lv) = one_i64(ed, &sql, id) {
@@ -148,7 +222,7 @@ pub fn facts(ed: &Editor, s: Sel, cat: &Catalog) -> Vec<Fact> {
     }
     if let Ok(p) = ed.model.element_phase(table, id) {
         let ps = ed.model.phases().unwrap_or_default();
-        let name = |pid: i64| ps.iter().find(|x| x.id == pid).map(|x| x.name.clone());
+        let name = |pid: i64| ps.iter().find(|x| x.id == pid).map(|x| crate::phase_ui::label(x, cat.lang));
         if let Some(c) = name(p.created) {
             out.push(fact(cat, "phase", &[("phase", &c)]));
         }
@@ -156,6 +230,7 @@ pub fn facts(ed: &Editor, s: Sel, cat: &Catalog) -> Vec<Fact> {
             out.push(fact(cat, "demolished", &[("phase", &d)]));
         }
     }
+    origin_facts(ed, table, id, cat, &mut out);
     if matches!(s, Sel::Wall(_)) {
         for w in ed.model.wall_warnings().unwrap_or_default() {
             if w.table == table && w.id == id {
@@ -168,7 +243,6 @@ pub fn facts(ed: &Editor, s: Sel, cat: &Catalog) -> Vec<Fact> {
 
 /// The project's roof-trimming rules: each one with its why text, editable, one undo step per edit.
 fn rules_section(ui: &mut egui::Ui, ed: &mut Editor, cat: &Catalog) {
-    kit::section_title(ui, &cat.t("why.rt_head"));
     for r in ddc_model::ROOF_RULES.iter() {
         let mut v = ed.model.roof_rule(r.key);
         let was = v;
@@ -202,8 +276,9 @@ fn rules_section(ui: &mut egui::Ui, ed: &mut Editor, cat: &Catalog) {
     }
 }
 
-/// Window body (apart from the frame, for the layout probes). `true`: close.
-pub fn body(ui: &mut egui::Ui, w: &mut Win, ed: &Editor, cat: &Catalog) -> bool {
+/// Window body (apart from the frame, for the layout probes): the element first, the project's
+/// roof rules after it as their own folded block. `true`: close.
+pub fn body(ui: &mut egui::Ui, w: &mut Win, ed: &mut Editor, cat: &Catalog) -> bool {
     let one = match ed.selection[..] {
         [s] => Some(s),
         _ => None,
@@ -222,6 +297,12 @@ pub fn body(ui: &mut egui::Ui, w: &mut Win, ed: &Editor, cat: &Catalog) -> bool 
             ui.add(egui::Label::new(f.text.as_str()).wrap());
             ui.add_space(space::XS);
         }
+    }
+    ui.add_space(space::SM);
+    let th = ddc_ui::theme::of(ui.ctx());
+    ddc_ui::widgets::section_header(ui, &th, &cat.t("why.rt_head"), &mut w.rules_open);
+    if w.rules_open {
+        rules_section(ui, ed, cat);
     }
     let mut close = false;
     kit::dialog_footer(ui, |ui| {
@@ -253,8 +334,7 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
         .open(&mut open)
         .scroll_body()
         .show(ctx, |ui| {
-            rules_section(ui, &mut a.ed, &a.sh.cat);
-            close = body(ui, &mut w, &a.ed, &a.sh.cat);
+            close = body(ui, &mut w, &mut a.ed, &a.sh.cat);
         });
     w.open = open && !close;
     WIN.with(|s| *s.borrow_mut() = w);
@@ -320,19 +400,86 @@ mod tests {
         let mut w = Win { open: true, ..Win::default() };
         let ctx = egui::Context::default();
         ddc_ui::theme::install_fonts(&ctx);
-        let draw = |ed: &Editor, w: &mut Win| {
+        let draw = |ed: &mut Editor, w: &mut Win| {
             let _ = ctx.run(egui::RawInput::default(), |ctx| {
                 egui::CentralPanel::default().show(ctx, |ui| body(ui, w, ed, &cat));
             });
         };
-        draw(&ed, &mut w);
+        draw(&mut ed, &mut w);
         assert!(w.facts.is_empty());
         ed.selection = vec![Sel::Wall(id)];
-        draw(&ed, &mut w);
+        draw(&mut ed, &mut w);
         assert_eq!(w.facts[0].key, "what");
         ed.selection = vec![Sel::Wall(id), Sel::Wall(ed.walls[1].id)];
-        draw(&ed, &mut w);
+        draw(&mut ed, &mut w);
         assert!(w.facts.is_empty(), "several elements: pick one");
+    }
+
+    #[test]
+    fn the_element_says_its_type_layers_joins_and_origin() {
+        let (ed, id) = room();
+        let w = ed.walls.iter().find(|w| w.id == id).unwrap().clone();
+        let tname = ed.type_by_id(w.wall_type).unwrap().name.clone();
+        let layers = ed.model.wall_type_layers_full(w.wall_type).unwrap();
+        for lang in [Lang::En, Lang::De] {
+            let cat = Catalog::new(lang);
+            let f = facts(&ed, Sel::Wall(id), &cat);
+            let k = keys(&f);
+            assert_eq!(&k[..2], ["what", "type"], "{lang:?} {k:?}");
+            assert!(f[1].text.contains(&tname), "{lang:?} {:?}", f[1]);
+            for l in &layers {
+                let m = crate::shell::panels::type_dialog::material_label(&cat, lang, &l.material);
+                assert!(f[1].text.contains(&m), "{lang:?} {m} in {:?}", f[1]);
+            }
+            let j = f.iter().find(|x| x.key == "joined").unwrap_or_else(|| panic!("{lang:?} {k:?}"));
+            let others = ed.walls.iter().filter(|o| o.id != id && j.text.contains(&format!("#{}", o.id)));
+            assert!(others.count() >= 2, "a room corner wall meets two walls: {j:?}");
+            assert!(k.contains(&"origin_here") && !k.contains(&"origin_file"), "{lang:?} {k:?}");
+            for x in &f {
+                assert!(!x.title.starts_with("why.") && !x.text.contains('{'), "{lang:?} {x:?}");
+            }
+        }
+    }
+
+    fn shape_texts(s: &egui::Shape, out: &mut Vec<(String, f32)>) {
+        match s {
+            egui::Shape::Text(t) => out.push((t.galley.text().to_string(), t.pos.y)),
+            egui::Shape::Vec(v) => v.iter().for_each(|x| shape_texts(x, out)),
+            _ => {}
+        }
+    }
+
+    #[test]
+    fn the_roof_rules_are_a_folded_block_after_the_element() {
+        let (mut ed, id) = room();
+        ed.selection = vec![Sel::Wall(id)];
+        let cat = Catalog::new(Lang::En);
+        let mut w = Win { open: true, ..Win::default() };
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let _ = ctx.run(egui::RawInput::default(), |_| {});
+        let draw = |ed: &mut Editor, w: &mut Win| {
+            let full = ctx.run(egui::RawInput::default(), |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    egui::ScrollArea::vertical().show(ui, |ui| body(ui, w, ed, &cat));
+                });
+            });
+            let mut t = vec![];
+            full.shapes.iter().for_each(|c| shape_texts(&c.shape, &mut t));
+            t
+        };
+        let rule = cat.t(&format!("why.rt_{}", ddc_model::ROOF_RULES[0].key));
+        let at = |t: &[(String, f32)], s: &str| t.iter().find(|x| x.0 == s).map(|x| x.1);
+        let t = draw(&mut ed, &mut w);
+        let what = at(&t, &cat.t("why.what")).expect("element block drawn");
+        // the section header paints its caption in capitals
+        let head = at(&t, &cat.t("why.rt_head").to_uppercase()).expect("rules block header drawn");
+        assert!(what < head, "the element comes first: {what} vs {head}");
+        assert!(at(&t, &rule).is_none(), "the rules stay folded until opened");
+        w.rules_open = true;
+        let t = draw(&mut ed, &mut w);
+        let r = at(&t, &rule).expect("opened rules show their names");
+        assert!(r > at(&t, &cat.t("why.what")).unwrap());
     }
 
     #[test]
@@ -348,7 +495,8 @@ mod tests {
         let facts = [
             "what", "level", "top_roof", "top_core", "top_level", "top_slab", "profile", "top_flat",
             "base_slab", "base_offset", "join_off", "join_kind", "rule", "openings", "pinned",
-            "group", "phase", "demolished", "warning",
+            "group", "phase", "demolished", "warning", "type", "joined", "origin_file",
+            "origin_edited", "origin_here",
         ];
         for lang in [Lang::En, Lang::Ru] {
             let cat = Catalog::new(lang);

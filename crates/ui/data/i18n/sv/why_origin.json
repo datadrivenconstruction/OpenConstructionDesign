@@ -1,0 +1,12 @@
+{
+ "why.type": "Typ",
+ "why.type.text": "{name}, totalt {total}. Skikt utifrån och in: {layers}.",
+ "why.joined": "Anslutna väggar",
+ "why.joined.text": "Dess ändar möter väggarna {ids}.",
+ "why.origin_file": "Ursprung",
+ "why.origin_file.text": "Importerad från {file} den {date}.",
+ "why.origin_edited": "Ändrad efter import",
+ "why.origin_edited.text": "Den har redigerats i det här projektet sedan importen.",
+ "why.origin_here": "Ursprung",
+ "why.origin_here.text": "Skapad i det här projektet, inte importerad."
+}

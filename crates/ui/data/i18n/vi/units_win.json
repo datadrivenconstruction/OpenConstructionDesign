@@ -1,0 +1,7 @@
+{
+ "units_win.title": "Đơn vị dự án",
+ "units_win.hint": "Đơn vị chiều dài, diện tích và thể tích trong toàn dự án. Số chữ số thập phân đặt trong Cài đặt.",
+ "units_win.sample": "Ví dụ: {len}, {area}, {vol}",
+ "hist.units": "Đã đổi đơn vị dự án",
+ "units_win.ok": "OK"
+}
