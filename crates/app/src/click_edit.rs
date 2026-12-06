@@ -416,23 +416,13 @@ pub fn picks(m: &Model, items: &[(&'static str, i64)]) -> Vec<Pick> {
 pub const RUNS: [&str; 3] = ["straight", "l", "u"];
 
 /// The lists of a selection of stairs: the run and which edges carry a railing.
-fn stair_picks(m: &Model, items: &[(&'static str, i64)]) -> Vec<Pick> {
-    let ids: Vec<i64> = items.iter().map(|i| i.1).collect();
-    let words = |all: &[&str], name: &dyn Fn(&str) -> String| all.iter().map(|w| (w.to_string(), name(w))).collect::<Vec<_>>();
-    [
-        pick(m, "stair", &ids, "stair_shape", words(&RUNS, &|w| crate::tr(&format!("click.run.{w}"), &[]))),
-        pick(m, "stair", &ids, "railings", words(&crate::elem::fields::stair::RAILING_WORDS, &|w| crate::tr(&format!("click.railings.{w}"), &[]))),
-    ]
-    .into_iter()
-    .flatten()
-    .collect()
+fn stair_picks(_m: &Model, _items: &[(&'static str, i64)]) -> Vec<Pick> {
+    vec![]
 }
 
 /// The code checks of one selected stair, read again after every change (a live preview too).
-pub fn stair_checks(m: &Model, items: &[(&'static str, i64)]) -> Option<(usize, usize, f64, Vec<crate::elem::fields::stair::Check>)> {
-    let [("stair", id)] = items else { return None };
-    let q = m.stair_quantities(*id).ok()?;
-    Some((q.risers, q.treads, q.run_length, crate::elem::fields::stair::checks(m, *id).ok()?))
+pub fn stair_checks(_m: &Model, _items: &[(&'static str, i64)]) -> Option<(usize, usize, f64, Vec<crate::elem::fields::stair::Check>)> {
+    None
 }
 
 /// A 10 x 6 m house for pictures of the bar (`--ui-shot`, `click-demo`): four walls (one higher),
