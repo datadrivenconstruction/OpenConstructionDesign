@@ -1,0 +1,54 @@
+name: ux-cmd-shots
+on:
+  push:
+    branches: [pick/ux-ribbon3-shots]
+permissions:
+  contents: read
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  RUST_TOOLCHAIN: "1.95.0"
+jobs:
+  shots:
+    runs-on: windows-latest
+    timeout-minutes: 150
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - shell: bash
+        run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal && rustup default "$RUST_TOOLCHAIN"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: ai-chat-shots
+          save-always: true
+      - shell: bash
+        run: |
+          cargo build -p ddc-app --locked 2>&1 | tail -20; test -f target/debug/ddc-app.exe
+          house='mode wall\nat 0,0\nat 8,0\nat 8,5\nat 0,5\nat 0,0\nkey Escape\nkey Escape\nrun arch.door\nat 3.4,0\nkey Escape\nkey Escape\nmode select\nfit\nframes 4'
+          scene() {
+            for l in en de ar; do
+              for th in light dark; do
+                f="shots/$1-$l-$th.txt"
+                mkdir -p shots
+                printf 'size %s\nscale 1\nlang %s\ntheme %s\n%b\n%b\nwait 3\nshot %s-%s-%s.png\n' "$2" "$l" "$th" "$house" "$3" "$1" "$l" "$th" > "$f"
+                timeout 240 target/debug/ddc-app.exe --ui-shot "$f" --no-recovery > "shots/$1-$l-$th.log" 2>&1 || echo "failed $1 $l $th"
+                mv -f "$1-$l-$th.png" shots/ 2>/dev/null || true
+              done
+            done
+          }
+          # mirrored ribbon in ar, captions and tools in all three widths
+          scene idle-1280 1280x800 'frames 4'
+          scene idle-1366 1366x800 'frames 4'
+          scene idle-1920 1920x1000 'frames 4'
+          # a folded group menu: wide columns, no cut names; ar opens the mirrored group
+          scene menu-1280 1280x800 'tap 154,105\nframes 40'
+          scene menu-r-1280 1280x800 'tap 1126,105\nframes 40'
+          # folded to the tab row: tools keep their captions
+          scene folded-1920 1920x1000 'run ui.ribbon.toggle\nframes 8'
+          scene folded-1366 1366x800 'run ui.ribbon.toggle\nframes 8'
+          find shots -name '*.png' | sort
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots
+          path: shots/
