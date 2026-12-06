@@ -245,7 +245,7 @@ pub fn undo(app: &mut EditorApp, log: &mut [Entry], op_seq: i64) -> bool {
     if r.gate(top) != Gate::Ready {
         return false;
     }
-    app.ed.undo();
+    crate::ai::history::panel_undo(&mut app.ed);
     if app.ed.model.ai_option_head().ok() == Some((op_seq, r.stamp)) {
         return false;
     }
@@ -288,7 +288,7 @@ pub fn rollback_or_pins(
                 break false;
             }
         }
-        app.ed.undo();
+        crate::ai::history::panel_undo(&mut app.ed);
         taken += 1;
         if hit {
             break app.ed.model.ai_option_head().ok() != Some((op_seq, stamp));
@@ -296,7 +296,7 @@ pub fn rollback_or_pins(
     };
     if !reached {
         for _ in 0..taken {
-            app.ed.redo();
+            crate::ai::history::panel_redo(&mut app.ed);
         }
         return if lost.is_empty() { Ok(None) } else { Err(lost) };
     }

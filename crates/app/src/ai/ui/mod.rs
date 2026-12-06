@@ -66,13 +66,12 @@ use super::plan::PlanView;
 use super::preview;
 use super::session::{set_view_rect, with_session, UiEvent, ViewCtx};
 use super::AiError;
-use crate::editor::OpFn;
 use crate::shell::EditorApp;
 use connect::Gate;
 use ddc_ai::{Mode, Profile, TurnEnd, UsageTotals};
 use ddc_geom::v2;
 use ddc_model::checks::RuleDef;
-use ddc_model::{AuditEntry, ElKey, Model};
+use ddc_model::{AuditEntry, ElKey};
 use ddc_render::Aabb;
 use ddc_ui::i18n::Catalog;
 use ddc_ui::notify::Level;
@@ -1864,9 +1863,12 @@ impl PanelUi {
             }
             Action::SaveRule(i) => {
                 if let Some(Entry::Rule { def, saved, .. }) = self.log.get_mut(i) {
-                    match app.ed.model.save_rule(def) {
+                    match crate::ai::exec::apply_one(
+                        &mut app.ed,
+                        crate::ai::exec::ModelStep::Direct(crate::ai::exec::Direct::SaveRule(def.clone())),
+                    ) {
                         Ok(()) => *saved = true,
-                        Err(e) => self.error = Some(AiError::Internal(e.to_string())),
+                        Err(e) => self.error = Some(e),
                     }
                 }
             }
@@ -2584,7 +2586,7 @@ fn undo_audit(app: &mut EditorApp, shown: &mut Vec<(i64, i64, AuditEntry)>, seq:
     {
         return;
     }
-    app.ed.undo();
+    crate::ai::history::panel_undo(&mut app.ed);
     audit(app, "undo", &seq.to_string());
     *shown = audit_ui::load(&app.ed.model);
     let what = audit_ui::summary(&app.sh.cat, &e);
@@ -2624,7 +2626,7 @@ fn revert_audit(app: &mut EditorApp, shown: &mut Vec<(i64, i64, AuditEntry)>, se
     let key = revert_why(&check);
     if check == ddc_model::RevertCheck::Ready {
         let pushes = app.ed.pushes;
-        let done = app.ed.run_op(OpFn(Arc::new(move |m: &mut Model| m.revert_op(op))));
+        let done = crate::ai::exec::apply_one(&mut app.ed, crate::ai::exec::ModelStep::Direct(crate::ai::exec::Direct::Revert(op)));
         if done.is_ok() {
             audit(app, "revert", &seq.to_string());
             *shown = audit_ui::load(&app.ed.model);

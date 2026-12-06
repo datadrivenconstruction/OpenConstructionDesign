@@ -715,26 +715,15 @@ fn export(app: &mut EditorApp, nm: &Norms, d: Do) -> Result<bool, String> {
 
 pub(super) fn act(st: &mut PanelUi, app: &mut EditorApp, d: Do) {
     if matches!(d, Do::AddFields | Do::Class(_) | Do::Height(_) | Do::Pack(_)) {
-        let packs = st.checks.norms.packs.clone();
-        let add = move |m: &mut Model| match d {
-            Do::Pack(i) => {
-                let mut p = m.norm_locale()?;
-                p.pack = i.and_then(|i| packs.get(i).cloned()).unwrap_or_default();
-                m.set_norm_locale(&p).map(|_| ())
-            }
-            Do::Class(c) => {
-                let mut p = m.norm_project()?;
-                p.fire_class = c.map_or(String::new(), |i| FIRE_CLASSES[i].to_string());
-                m.set_norm_project(&p).map(|_| ())
-            }
-            Do::Height(h) => {
-                let mut p = m.norm_project()?;
-                p.height_m = h;
-                m.set_norm_project(&p).map(|_| ())
-            }
-            _ => m.ensure_norm_params().map(|_| ()),
+        use crate::ai::exec::{Direct, ModelStep, Norm};
+        let packs = &st.checks.norms.packs;
+        let norm = match d {
+            Do::Pack(i) => Norm::Pack(Some(i.and_then(|i| packs.get(i).cloned()).unwrap_or_default())),
+            Do::Class(c) => Norm::Class(Some(c.map_or(String::new(), |i| FIRE_CLASSES[i].to_string()))),
+            Do::Height(h) => Norm::Height(h),
+            _ => Norm::Ensure,
         };
-        let r = app.ed.run_op(crate::editor::OpFn(std::sync::Arc::new(add)));
+        let r = crate::ai::exec::apply_one(&mut app.ed, ModelStep::Direct(Direct::Norm(norm)));
         match r {
             Ok(()) => {
                 let text = app.sh.cat.t("norms.fields_added");

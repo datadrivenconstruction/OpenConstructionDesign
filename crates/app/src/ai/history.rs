@@ -266,6 +266,15 @@ pub fn redo_in_editor(ed: &mut Editor, entry: Option<u64>) -> Result<Vec<String>
     Ok(vec!["redone: the step the assistant's undo took back".to_string()])
 }
 
+/// The panels' undo and redo buttons on the assistant's steps: the editor's own stack.
+pub fn panel_undo(ed: &mut Editor) {
+    ed.undo();
+}
+
+pub fn panel_redo(ed: &mut Editor) {
+    ed.redo();
+}
+
 #[cfg(test)]
 #[path = "history_tests.rs"]
 mod tests;

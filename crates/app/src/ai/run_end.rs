@@ -4,10 +4,9 @@
 //! the assistant's words, the undo of its own last change, and the family drafts it left.
 
 use super::plan::PlanView;
-use crate::editor::{Editor, OpFn};
+use crate::editor::Editor;
 use ddc_model::{AuditEntry, ElKey, Model};
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::Arc;
 
 /// Names written out in one list; the rest is counted.
 const NAMED: usize = 40;
@@ -251,10 +250,8 @@ pub fn accept(ed: &mut Editor, d: &mut Draft, allow_unasked: bool) -> Result<(),
         return Err(e);
     }
     let text = d.text.clone();
-    let op = OpFn(Arc::new(move |m: &mut Model| -> Result<(), ddc_model::Error> {
-        m.load_family_def(&text, true).map(|_| ())
-    }));
-    if let Err(e) = ed.run_op(op) {
+    let step = super::exec::ModelStep::Family { def: text, overwrite: true };
+    if let Err(e) = super::exec::apply_one(ed, step) {
         d.refused = Some(e.to_string());
         return Err(e.to_string());
     }

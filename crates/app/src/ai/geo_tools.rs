@@ -212,10 +212,8 @@ pub fn promote_family(ed: &mut crate::editor::Editor, name: &str) -> Result<(), 
             found.ok_or_else(|| missing(name, None))?
         }
     };
-    let f = crate::editor::OpFn(std::sync::Arc::new(move |m: &mut ddc_model::Model| {
-        m.atomic("family_promote", |m| m.promote_family(id))
-    }));
-    ed.run_op(f).map_err(|e| e.to_string())
+    super::exec::apply_one(ed, super::exec::ModelStep::Direct(super::exec::Direct::Promote(id)))
+        .map_err(|e| e.to_string())
 }
 
 #[cfg(test)]

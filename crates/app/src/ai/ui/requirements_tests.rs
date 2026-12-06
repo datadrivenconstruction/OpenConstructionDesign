@@ -159,7 +159,7 @@ fn a_check_on_a_model_without_requirements_reports_nothing() {
 
 #[test]
 fn a_loaded_book_replaces_the_report_on_show() {
-    let m = Model::open(":memory:").unwrap();
+    let mut ed = crate::editor::Editor::new_in_memory().unwrap();
     let cat = Catalog::new(Lang::En);
     let p = std::env::temp_dir().join(format!("ddc-ag5-{}-load.xlsx", std::process::id()));
     let mut t = crate::ai::reqbook::template_text(&cat);
@@ -173,21 +173,21 @@ fn a_loaded_book_replaces_the_report_on_show() {
         report: Some(Ok(report())),
         ..Reqs::default()
     };
-    load(&mut rq, &m, &cat, &p);
+    load(&mut rq, &mut ed, &cat, &p);
     assert_eq!(rq.loaded, Some(Loaded::Refused(Refusal::Empty)));
     assert!(rq.report.is_none() && rq.stored.is_none());
     t.example = rows;
     t.sheet_req = "Old".to_string();
     t.sheet_example = "Requirements".to_string();
     ddc_io::requirements::write_template(&p, &t).unwrap();
-    load(&mut rq, &m, &cat, &p);
+    load(&mut rq, &mut ed, &cat, &p);
     let saved = Loaded::Saved {
         n: 5,
         sheet: "Requirements".to_string(),
     };
     assert_eq!(rq.loaded, Some(saved));
-    assert_eq!(rq.stored(&m), 5);
-    rq.check(&m);
+    assert_eq!(rq.stored(&ed.model), 5);
+    rq.check(&ed.model);
     let rep = rq.report.clone().unwrap().unwrap();
     assert_eq!(rep.requirements(), 5);
     let _ = std::fs::remove_file(&p);

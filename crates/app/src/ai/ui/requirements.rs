@@ -9,7 +9,6 @@ use super::kit::{self, space, Button, Tone};
 use super::{Action, Cx, Entry, PanelUi};
 use crate::ai::reqbook::{self, Refusal};
 use crate::ai::session::ReqOffer;
-use crate::ai::AiError;
 use crate::shell::EditorApp;
 use ddc_model::checks::{requirements_report, CatReport, CheckScope, ReqReport};
 use ddc_model::{ElKey, Model};
@@ -394,9 +393,12 @@ fn toast(app: &mut EditorApp, r: Result<bool, String>, ok_key: &str) {
 }
 
 /// Loads the book at `path` into the live model; the outcome stays on show.
-pub fn load(rq: &mut Reqs, m: &Model, cat: &Catalog, path: &Path) {
-    rq.loaded = Some(match reqbook::load_book(m, cat, path, None) {
-        Ok((rules, sheet)) => match m.save_requirements(&rules) {
+pub fn load(rq: &mut Reqs, ed: &mut crate::editor::Editor, cat: &Catalog, path: &Path) {
+    rq.loaded = Some(match reqbook::load_book(&ed.model, cat, path, None) {
+        Ok((rules, sheet)) => match crate::ai::exec::apply_one(
+            ed,
+            crate::ai::exec::ModelStep::Direct(crate::ai::exec::Direct::SaveRequirements(rules.clone())),
+        ) {
             Ok(()) => Loaded::Saved {
                 n: rules.len(),
                 sheet,
@@ -417,7 +419,7 @@ pub(super) fn act(st: &mut PanelUi, app: &mut EditorApp, d: Do) {
             else {
                 return;
             };
-            load(&mut st.checks.reqs, &app.ed.model, &app.sh.cat, &path);
+            load(&mut st.checks.reqs, &mut app.ed, &app.sh.cat, &path);
         }
         Do::Template => {
             let name = format!("{}.xlsx", app.sh.cat.t("req.template_file"));
@@ -446,13 +448,16 @@ pub(super) fn act(st: &mut PanelUi, app: &mut EditorApp, d: Do) {
                 return;
             };
             match offer {
-                ReqOffer::Draft { rules, .. } => match app.ed.model.save_requirements(rules) {
+                ReqOffer::Draft { rules, .. } => match crate::ai::exec::apply_one(
+                    &mut app.ed,
+                    crate::ai::exec::ModelStep::Direct(crate::ai::exec::Direct::SaveRequirements(rules.clone())),
+                ) {
                     Ok(()) => {
                         *done = true;
                         st.checks.reqs.reset();
                         st.checks.reqs.loaded = None;
                     }
-                    Err(e) => st.error = Some(AiError::Internal(e.to_string())),
+                    Err(e) => st.error = Some(e),
                 },
                 ReqOffer::Export => {
                     let r = requirements_report(&app.ed.model, &CheckScope::All)

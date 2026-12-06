@@ -56,6 +56,60 @@ pub enum NewResolved {
     },
 }
 
+/// What the buttons of the assistant's panels write: data, run by [`exec`] like any plan step.
+#[derive(Clone, Debug)]
+pub enum Direct {
+    CheckFix(ddc_model::checks::Fix),
+    Promote(i64),
+    Revert(i64),
+    Norm(Norm),
+    SaveRule(ddc_model::checks::RuleDef),
+    SaveRequirements(Vec<ddc_model::checks::RuleDef>),
+}
+
+/// A project norm setting; `None` clears it.
+#[derive(Clone, Debug)]
+pub enum Norm {
+    Pack(Option<String>),
+    Class(Option<String>),
+    Height(Option<f64>),
+    Ensure,
+}
+
+impl Direct {
+    fn run(&self, m: &mut Model) -> Result<(), Error> {
+        match self {
+            Direct::CheckFix(f) => m.apply_check_fix(f),
+            Direct::Promote(id) => m.atomic("family_promote", |m| m.promote_family(*id)),
+            Direct::Revert(op) => m.revert_op(*op),
+            Direct::SaveRule(r) => m.save_rule(r),
+            Direct::SaveRequirements(r) => m.save_requirements(r),
+            Direct::Norm(Norm::Pack(p)) => {
+                let mut n = m.norm_locale()?;
+                n.pack = p.clone().unwrap_or_default();
+                m.set_norm_locale(&n).map(|_| ())
+            }
+            Direct::Norm(Norm::Class(c)) => {
+                let mut n = m.norm_project()?;
+                n.fire_class = c.clone().unwrap_or_default();
+                m.set_norm_project(&n).map(|_| ())
+            }
+            Direct::Norm(Norm::Height(h)) => {
+                let mut n = m.norm_project()?;
+                n.height_m = *h;
+                m.set_norm_project(&n).map(|_| ())
+            }
+            Direct::Norm(Norm::Ensure) => m.ensure_norm_params().map(|_| ()),
+        }
+    }
+}
+
+/// One step as a whole Apply: the way a button's write reaches the live model.
+pub fn apply_one(ed: &mut Editor, step: ModelStep) -> Result<(), AiError> {
+    let p = CompiledPlan { base_head: ed.model.change_head(), steps: Arc::new(vec![step]) };
+    apply(ed, &p)
+}
+
 #[derive(Clone)]
 pub enum ModelStep {
     Edits(Vec<Edit>),
@@ -132,6 +186,8 @@ pub enum ModelStep {
         overwrite: bool,
     },
     ClashFix(ClashFix),
+    /// A one-button action of the person on an assistant card, run as the same Apply.
+    Direct(Direct),
     /// A resolved wall type edit or import.
     TypeLib(ddc_model::TypeLibStep),
     /// A family defined from structured JSON; it lands as a draft.
@@ -395,6 +451,10 @@ fn run(m: &mut Model, s: &ModelStep) -> Result<Vec<i64>, Error> {
         }
         ModelStep::ClashFix(f) => {
             m.apply_clash_fix(f)?;
+            vec![]
+        }
+        ModelStep::Direct(d) => {
+            d.run(m)?;
             vec![]
         }
         ModelStep::TypeLib(s) => {
