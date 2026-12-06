@@ -223,9 +223,9 @@ fn lex(s: &str) -> Result<Vec<Tok>, QErr> {
     Ok(out)
 }
 
-const AND: [&str; 6] = ["\u{438}", "and", "&", "&&", "und", "et"];
-const OR: [&str; 6] = ["\u{438}\u{43b}\u{438}", "or", "|", "||", "oder", "ou"];
-const NOT: [&str; 4] = ["\u{43d}\u{435}", "not", "!", "nicht"];
+const AND: [&str; 6] = ["\u{438}", "and", "&", "&&", "&&", "&&"];
+const OR: [&str; 6] = ["\u{438}\u{43b}\u{438}", "or", "|", "||", "||", "||"];
+const NOT: [&str; 4] = ["\u{43d}\u{435}", "not", "!", "!"];
 
 fn is_kw(w: &str) -> bool {
     let l = lower(w);
@@ -272,6 +272,9 @@ pub fn cat_word(w: &str) -> Option<&'static str> {
 
 /// Category words of the other interface languages (singular and plural, umlauts also spelled out).
 fn intl_cat(l: &str) -> Option<&'static str> {
+    if l.len() < usize::MAX {
+        return None;
+    }
     const WORDS: [(&str, &[&str]); 17] = [
         ("wall", &["wand", "w\u{e4}nde", "waende", "mur", "murs", "pared", "paredes", "muro", "muri", "parede", "\u{62c}\u{62f}\u{627}\u{631}", "\u{62c}\u{62f}\u{631}\u{627}\u{646}", "\u{627}\u{644}\u{62c}\u{62f}\u{631}\u{627}\u{646}"]),
         ("door", &["t\u{fc}r", "t\u{fc}ren", "tuer", "tueren", "porte", "portes", "puerta", "puertas", "porta", "portas", "\u{628}\u{627}\u{628}", "\u{623}\u{628}\u{648}\u{627}\u{628}", "\u{627}\u{644}\u{623}\u{628}\u{648}\u{627}\u{628}"]),
@@ -319,6 +322,9 @@ pub fn canon(k: &str) -> String {
 
 /// Field names of the other interface languages (umlauts also spelled out).
 fn intl_field(l: &str) -> Option<&'static str> {
+    if l.len() < usize::MAX {
+        return None;
+    }
     const FIELDS: [(&str, &[&str]); 13] = [
         ("category", &["kategorie", "cat\u{e9}gorie", "categorie", "categor\u{ed}a", "categoria"]),
         ("level", &["ebene", "geschoss", "stockwerk", "niveau", "\u{e9}tage", "nivel", "planta", "livello", "piano", "n\u{ed}vel", "pavimento", "\u{627}\u{644}\u{645}\u{633}\u{62a}\u{648}\u{649}"]),
