@@ -1,0 +1,13 @@
+{
+ "ai.plan.cut_apply_tip": "Past de {n} afgeronde wijzigingen nu toe als één stap ongedaan maken; wat de beurt niet bereikte, blijft buiten.",
+ "ai.ask.go_msg": "Maak het plan nu met deze antwoorden, zonder verdere vragen.",
+ "ai.ask.send_tip": "Verstuurt de gemarkeerde antwoorden; de AI-assistent maakt er het plan mee.",
+ "ai.ask.send_off": "Kies eerst een antwoord of typ je eigen antwoord.",
+ "ai.ask.next_tip": "Gaat naar de volgende vraag; het gemarkeerde antwoord blijft bewaard.",
+ "ai.ask.start_tip": "De AI-assistent beslist wat nog open is en zegt wat hij heeft aangenomen.",
+ "norms.param.Purpose": "Gebruiksdoel",
+ "norms.param.Occupants": "Aantal personen",
+ "norms.param.EvacuationExit": "Vluchtuitgang",
+ "norms.param.Accessible": "Toegankelijk",
+ "norms.param.Headroom": "Vrije hoogte"
+}

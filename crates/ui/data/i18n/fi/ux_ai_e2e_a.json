@@ -1,0 +1,13 @@
+{
+ "ai.plan.cut_apply_tip": "Käyttää {n} valmista muutosta nyt yhtenä kumousaskeleena; mihin vuoro ei ehtinyt, jää pois.",
+ "ai.ask.go_msg": "Tee suunnitelma nyt näillä vastauksilla, ilman lisäkysymyksiä.",
+ "ai.ask.send_tip": "Lähettää merkityt vastaukset; tekoälyavustaja tekee niiden pohjalta suunnitelman.",
+ "ai.ask.send_off": "Valitse ensin vastaus tai kirjoita oma.",
+ "ai.ask.next_tip": "Siirtyy seuraavaan kysymykseen; merkitty vastaus säilyy.",
+ "ai.ask.start_tip": "Tekoälyavustaja päättää avoimet asiat ja kertoo, mitä se oletti.",
+ "norms.param.Purpose": "Käyttötarkoitus",
+ "norms.param.Occupants": "Henkilömäärä",
+ "norms.param.EvacuationExit": "Poistumistie",
+ "norms.param.Accessible": "Esteetön",
+ "norms.param.Headroom": "Vapaa korkeus"
+}

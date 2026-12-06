@@ -20,7 +20,7 @@
  "ai.limit.name_filtered": "模型服务的过滤器",
  "ai.limit.name_empty": "空回答",
  "ai.plan.cut": "计划不完整：回合停在了{what}。此前完成的内容都在这里，但缺少部分内容。",
- "ai.plan.cut_first": "计划不完整。请从此处继续，或勾选“按现状应用计划”。",
+ "ai.plan.cut_first": "计划不完整。请从此处继续，或点击此按钮旁的“按现状应用计划”。",
  "ai.plan.cut_accept": "按现状应用计划",
  "ai.err.limit_calls": "已在单个回合 {n} 次工具调用的上限处停止。目前已完成的内容保留在聊天和草稿中。",
  "ai.settings.project_cost": "每个项目最多花费",

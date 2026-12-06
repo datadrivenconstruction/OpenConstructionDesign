@@ -1,0 +1,13 @@
+{
+ "ai.plan.cut_apply_tip": "Menerapkan {n} perubahan yang sudah selesai sekarang sebagai satu langkah urungkan; yang belum tercapai giliran ini tetap di luar.",
+ "ai.ask.go_msg": "Buat rencananya sekarang dengan jawaban ini, tanpa pertanyaan lagi.",
+ "ai.ask.send_tip": "Mengirim jawaban yang ditandai; asisten AI membuat rencana dengan jawaban itu.",
+ "ai.ask.send_off": "Pilih jawaban atau ketik jawaban sendiri terlebih dahulu.",
+ "ai.ask.next_tip": "Lanjut ke pertanyaan berikutnya; jawaban yang ditandai tetap tersimpan.",
+ "ai.ask.start_tip": "Asisten AI memutuskan yang masih terbuka dan menyebutkan asumsinya.",
+ "norms.param.Purpose": "Fungsi",
+ "norms.param.Occupants": "Jumlah penghuni",
+ "norms.param.EvacuationExit": "Pintu evakuasi",
+ "norms.param.Accessible": "Aksesibel",
+ "norms.param.Headroom": "Tinggi bebas"
+}

@@ -1,0 +1,13 @@
+{
+ "ai.plan.cut_apply_tip": "Biten {n} değişikliği şimdi tek bir geri alma adımı olarak uygular; turun ulaşamadığı kısım dışarıda kalır.",
+ "ai.ask.go_msg": "Planı şimdi bu yanıtlarla yap, başka soru sormadan.",
+ "ai.ask.send_tip": "İşaretli yanıtları gönderir; yapay zekâ asistanı planı bunlarla yapar.",
+ "ai.ask.send_off": "Önce bir yanıt seçin veya kendi yanıtınızı yazın.",
+ "ai.ask.next_tip": "Sonraki soruya geçer; işaretli yanıt korunur.",
+ "ai.ask.start_tip": "Yapay zekâ asistanı açık kalanlara kendisi karar verir ve neyi varsaydığını söyler.",
+ "norms.param.Purpose": "Kullanım amacı",
+ "norms.param.Occupants": "Kişi sayısı",
+ "norms.param.EvacuationExit": "Kaçış çıkışı",
+ "norms.param.Accessible": "Erişilebilir",
+ "norms.param.Headroom": "Serbest yükseklik"
+}

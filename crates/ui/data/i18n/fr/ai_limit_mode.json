@@ -20,7 +20,7 @@
  "ai.limit.name_filtered": "le filtre du service du modèle",
  "ai.limit.name_empty": "une réponse vide",
  "ai.plan.cut": "Plan incomplet : le tour s'est arrêté à {what}. Tout ce qui était terminé est ici, mais des parties manquent.",
- "ai.plan.cut_first": "Le plan est incomplet. Continuez d'ici, ou cochez « Appliquer le plan tel quel ».",
+ "ai.plan.cut_first": "Le plan est incomplet. Continuez d'ici, ou cliquez sur  Appliquer le plan tel quel  à côté de ce bouton.",
  "ai.plan.cut_accept": "Appliquer le plan tel quel",
  "ai.err.limit_calls": "Arrêt à la limite de {n} appels d'outils en un tour. Ce qui a été fait reste dans la discussion et dans le brouillon.",
  "ai.settings.project_cost": "Dépense maximale par projet",
