@@ -1502,3 +1502,33 @@ fn the_header_names_the_project_and_the_software_version() {
     let version = format!("'{}','DDC OpenConstructionDesign'", env!("CARGO_PKG_VERSION"));
     assert!(t.contains(&version), "owner history application lacks the version");
 }
+
+#[test]
+fn walls_carry_the_nine_base_quantities_the_author_and_the_built_in_classification() {
+    let mut m = house();
+    let mut info = m.project_info().unwrap();
+    info.author = "Erika Muster".into();
+    info.organization = "Muster Planung".into();
+    m.set_project_info(&info).unwrap();
+    for schema in [IfcSchema::Ifc4, IfcSchema::Ifc4x3, IfcSchema::Ifc2x3] {
+        let (t, _) = export_ifc_with(&m, &opts(schema)).unwrap();
+        let sets = t.matches("'Qto_WallBaseQuantities'").count();
+        assert!(sets > 0, "{schema:?}: no wall quantities");
+        for q in [
+            "Length", "Width", "Height", "GrossFootprintArea", "NetFootprintArea", "GrossSideArea",
+            "NetSideArea", "GrossVolume", "NetVolume",
+        ] {
+            let named = t.matches(&format!(",'{q}',")).count() + t.matches(&format!("('{q}',")).count();
+            assert!(named >= sets, "{schema:?}: {q} is written {named} times for {sets} walls");
+        }
+        let line = t.lines().find(|l| l.starts_with("FILE_NAME")).unwrap();
+        assert!(line.contains("('Erika Muster')") && line.contains("('Muster Planung')"), "{schema:?}: {line}");
+        let walls_coded = ["'330'", "'340'"].iter().any(|c| t.contains(&format!("IFCCLASSIFICATIONREFERENCE($,{c}")));
+        assert!(walls_coded, "{schema:?}: walls have no DIN 276 group");
+        for code in ["'350'", "'Ss_25'", "'Ss_30'"] {
+            assert!(t.contains(&format!("IFCCLASSIFICATIONREFERENCE($,{code}")), "{schema:?}: no {code}");
+        }
+        assert!(t.contains("'DIN 276'") && t.contains("'Uniclass 2015'"), "{schema:?}");
+        assert!(count(&t, "IFCRELASSOCIATESCLASSIFICATION") >= 4, "{schema:?}");
+    }
+}

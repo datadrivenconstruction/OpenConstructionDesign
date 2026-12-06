@@ -15,12 +15,22 @@ use crate::job::{Progress, CANCELLED};
 /// End of every file, after the DATA section.
 pub(crate) const TRAILER: &str = "ENDSEC;\nEND-ISO-10303-21;\n";
 
+/// `('x')` for a name, `('')` without one.
+fn text_list(v: &str) -> String {
+    format!("({})", text(v.trim()))
+}
+
 /// Name and version of the writer, in the header and the owner history of every file.
 pub(crate) const SOFTWARE: &str = "DDC OpenConstructionDesign";
 pub(crate) const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Everything before the first entity line.
 pub(crate) fn header(file_name: &str, schema: IfcSchema, stamp: &str) -> String {
+    header_by(file_name, schema, stamp, "", "")
+}
+
+/// [`header`] with the file's author and organization.
+pub(crate) fn header_by(file_name: &str, schema: IfcSchema, stamp: &str, author: &str, org: &str) -> String {
     let view = if schema == IfcSchema::Ifc2x3 {
         "CoordinationView_V2.0"
     } else {
@@ -29,10 +39,11 @@ pub(crate) fn header(file_name: &str, schema: IfcSchema, stamp: &str) -> String 
     let name = text(file_name);
     let schema = schema.header_name();
     let app = format!("{SOFTWARE} {VERSION}");
+    let (author, org) = (text_list(author), text_list(org));
     format!(
         "ISO-10303-21;\nHEADER;\n\
          FILE_DESCRIPTION(('ViewDefinition [{view}]'),'2;1');\n\
-         FILE_NAME({name},'{stamp}',(''),(''),'{app}','{app}','');\n\
+         FILE_NAME({name},'{stamp}',{author},{org},'{app}','{app}','');\n\
          FILE_SCHEMA(('{schema}'));\nENDSEC;\nDATA;\n"
     )
 }
