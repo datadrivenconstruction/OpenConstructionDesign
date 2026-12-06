@@ -2,11 +2,11 @@
  "cmd.mod.apply_hide": "Zastosuj ukrycie do widoku",
  "cmd.mod.select_similar_project": "Zaznacz podobne w projekcie",
  "hint.move.select": "Przesuń: zaznacz elementy · Enter — gotowe · Esc — anuluj",
- "hint.move.first": "Przesuń: wskaż punkt początkowy · Esc — anuluj",
- "hint.move.second": "Przesuń: wskaż punkt końcowy · liczba — odległość · Esc — anuluj",
+ "hint.move.first": "Przesuń: wskaż punkt bazowy · liczba: odległość · Esc: anuluj",
+ "hint.move.second": "Przesuń: wskaż punkt końcowy · liczba: odległość · liczba<kąt: z kierunkiem · Esc: anuluj",
  "hint.copy.select": "Kopiuj: zaznacz elementy · Enter — gotowe · Esc — anuluj",
- "hint.copy.first": "Kopiuj: wskaż punkt początkowy · Esc — anuluj",
- "hint.copy.second": "Kopiuj: wskaż punkt wstawienia · liczba — odległość · Esc — zakończ",
+ "hint.copy.first": "Kopiuj: wskaż punkt bazowy · liczba: odległość · Esc: anuluj",
+ "hint.copy.second": "Kopiuj: wskaż punkt wstawienia · liczba: odległość · liczba<kąt: z kierunkiem · Esc: zakończ",
  "hint.rotate.select": "Obróć: zaznacz elementy · Enter — gotowe",
  "hint.rotate.first": "Obróć: wskaż pierwszy promień · Spacja — nowy środek · Esc — anuluj",
  "hint.rotate.second": "Obróć: wskaż drugi promień · liczba — kąt · Esc — anuluj",
@@ -25,6 +25,7 @@
  "hint.extend.boundary": "Wydłuż: wskaż granicę",
  "hint.extend.target": "Wydłuż: wskaż ściany · Esc — zakończ",
  "hint.split.pick": "Podziel: kliknij punkt na ścianie · liczba — odległość od końca",
+ "hint.split.slab": "Podziel strop: kliknij drugi punkt linii cięcia",
  "hint.align.first": "Wyrównanie: wskaż linię odniesienia",
  "hint.align.second": "Wyrównanie: wskaż ścianę do wyrównania",
  "hint.dim.first": "Wymiar: wskaż pierwszy punkt odniesienia · Tab — oś/powierzchnia · Esc — anuluj",
@@ -58,6 +59,5 @@
  "flt.cat.curtain": "Ściany osłonowe",
  "flt.cat.floor": "Płyty stropowe",
  "flt.cat.room": "Pomieszczenia",
- "hint.mirror.second": "Odbicie: wskaż koniec osi · Esc: anuluj",
- "hint.split.slab": "Podziel strop: kliknij drugi punkt linii cięcia"
+ "hint.mirror.second": "Odbicie: wskaż koniec osi · Esc: anuluj"
 }

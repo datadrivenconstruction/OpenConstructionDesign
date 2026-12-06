@@ -2,11 +2,11 @@
  "cmd.mod.apply_hide": "Terapkan penyembunyian ke tampilan",
  "cmd.mod.select_similar_project": "Pilih yang serupa di proyek",
  "hint.move.select": "Pindah: pilih elemen · Enter — selesai · Esc — batal",
- "hint.move.first": "Pindah: pilih titik awal · Esc — batal",
- "hint.move.second": "Pindah: pilih titik akhir · angka — jarak · Esc — batal",
+ "hint.move.first": "Pindah: pilih titik dasar · angka: jarak · Esc: batal",
+ "hint.move.second": "Pindah: pilih titik akhir · angka: jarak · angka<sudut: dengan arah · Esc: batal",
  "hint.copy.select": "Salin: pilih elemen · Enter — selesai · Esc — batal",
- "hint.copy.first": "Salin: pilih titik awal · Esc — batal",
- "hint.copy.second": "Salin: pilih titik sisip · angka — jarak · Esc — selesai",
+ "hint.copy.first": "Salin: pilih titik dasar · angka: jarak · Esc: batal",
+ "hint.copy.second": "Salin: pilih titik sisip · angka: jarak · angka<sudut: dengan arah · Esc: selesai",
  "hint.rotate.select": "Putar: pilih elemen · Enter — selesai",
  "hint.rotate.first": "Putar: pilih sinar pertama · Spasi — pusat baru · Esc — batal",
  "hint.rotate.second": "Putar: pilih sinar kedua · angka — sudut · Esc — batal",
@@ -25,6 +25,7 @@
  "hint.extend.boundary": "Perpanjang: pilih batas",
  "hint.extend.target": "Perpanjang: pilih dinding · Esc — selesai",
  "hint.split.pick": "Bagi: klik titik pada dinding · angka — jarak dari ujung",
+ "hint.split.slab": "Pisahkan pelat: klik titik kedua garis potong",
  "hint.align.first": "Sejajarkan: pilih garis acuan",
  "hint.align.second": "Sejajarkan: pilih dinding yang akan disejajarkan",
  "hint.dim.first": "Dimensi: pilih acuan pertama · Tab — sumbu/muka · Esc — batal",
@@ -58,6 +59,5 @@
  "flt.cat.curtain": "Dinding tirai",
  "flt.cat.floor": "Pelat lantai",
  "flt.cat.room": "Ruang",
- "hint.mirror.second": "Cermin: pilih akhir sumbu · Esc: batal",
- "hint.split.slab": "Pisahkan pelat: klik titik kedua garis potong"
+ "hint.mirror.second": "Cermin: pilih akhir sumbu · Esc: batal"
 }

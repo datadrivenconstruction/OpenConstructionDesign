@@ -2,11 +2,11 @@
  "cmd.mod.apply_hide": "החל הסתרה על המבט",
  "cmd.mod.select_similar_project": "בחר דומים בפרויקט",
  "hint.move.select": "הזזה: בחר אלמנטים · Enter — סיום · Esc — ביטול",
- "hint.move.first": "הזזה: בחר את נקודת ההתחלה · Esc — ביטול",
- "hint.move.second": "הזזה: בחר את נקודת הסיום · מספר — מרחק · Esc — ביטול",
+ "hint.move.first": "הזזה: בחרו את נקודת הבסיס · מספר: מרחק · Esc: ביטול",
+ "hint.move.second": "הזזה: בחר את נקודת הסיום · מספר: מרחק · מספר<זווית: עם כיוון · Esc: ביטול",
  "hint.copy.select": "העתקה: בחר אלמנטים · Enter — סיום · Esc — ביטול",
- "hint.copy.first": "העתקה: בחר את נקודת ההתחלה · Esc — ביטול",
- "hint.copy.second": "העתקה: בחר את נקודת ההכנסה · מספר — מרחק · Esc — סיום",
+ "hint.copy.first": "העתקה: בחרו את נקודת הבסיס · מספר: מרחק · Esc: ביטול",
+ "hint.copy.second": "העתקה: בחר את נקודת ההכנסה · מספר: מרחק · מספר<זווית: עם כיוון · Esc: סיום",
  "hint.rotate.select": "סיבוב: בחר אלמנטים · Enter — סיום",
  "hint.rotate.first": "סיבוב: בחר את הקרן הראשונה · רווח — מרכז חדש · Esc — ביטול",
  "hint.rotate.second": "סיבוב: בחר את הקרן השנייה · מספר — זווית · Esc — ביטול",
@@ -25,6 +25,7 @@
  "hint.extend.boundary": "הארכה: בחר את הגבול",
  "hint.extend.target": "הארכה: בחר קירות · Esc — סיום",
  "hint.split.pick": "פיצול: לחץ על נקודה בקיר · מספר — מרחק מהקצה",
+ "hint.split.slab": "פיצול תקרה: לחצו על הנקודה השנייה של קו החיתוך",
  "hint.align.first": "יישור: בחר את קו הייחוס",
  "hint.align.second": "יישור: בחר את הקיר ליישור",
  "hint.dim.first": "מידה: בחר את ההפניה הראשונה · Tab — ציר/פנים · Esc — ביטול",
@@ -58,6 +59,5 @@
  "flt.cat.curtain": "קירות מסך",
  "flt.cat.floor": "רצפות",
  "flt.cat.room": "חדרים",
- "hint.mirror.second": "שיקוף: בחר את סוף הציר · Esc: ביטול",
- "hint.split.slab": "פיצול תקרה: לחצו על הנקודה השנייה של קו החיתוך"
+ "hint.mirror.second": "שיקוף: בחר את סוף הציר · Esc: ביטול"
 }
