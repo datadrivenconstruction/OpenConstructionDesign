@@ -530,7 +530,9 @@ impl EditorApp {
                             sched_open.as_deref(),
                         );
                         hits += n;
-                        sched_act = sched_act.or(a);
+                        if sched_act.is_none() {
+                            sched_act = a;
+                        }
                         crate::sheet_view::browser(
                             ui,
                             &s.theme,
