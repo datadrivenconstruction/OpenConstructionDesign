@@ -374,7 +374,7 @@ fn palette_hint(app: &mut EditorApp) {
 }
 
 /// Commands whose end raises their own toast with Undo: a second one would say the same.
-const OWN_TOAST: [&str; 1] = ["ai.apply"];
+const OWN_TOAST: [&str; 0] = [];
 
 /// A command ran (the use counter grew): palette arguments, history step label,
 /// and the "Undo" strip for commands that changed the model.
