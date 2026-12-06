@@ -4,7 +4,7 @@
  "ux_library.from_file_off": "No library folder here: family files load in the desktop app",
  "ux_library.file_filter": "Family files",
  "ux_library.file_title": "Load a family file",
- "ux_library.preview": "Preview of {file} — families: {n}",
+ "ux_library.preview": "Preview of {file} · families: {n}",
  "ux_library.add": "Add to My library",
  "ux_library.add_tip": "Saves the checked families in your library folder; the project does not change",
  "ux_library.cancel": "Cancel",

@@ -4,7 +4,7 @@
  "ux_library.from_file_off": "Walang library folder dito: nilo-load ang mga family file sa desktop app",
  "ux_library.file_filter": "Mga family file",
  "ux_library.file_title": "I-load ang isang family file",
- "ux_library.preview": "Preview ng {file} — mga family: {n}",
+ "ux_library.preview": "Preview ng {file} · mga family: {n}",
  "ux_library.add": "Idagdag sa Aking library",
  "ux_library.add_tip": "Sine-save ang mga nasuring family sa iyong library folder; hindi nagbabago ang proyekto",
  "ux_library.cancel": "Kanselahin",

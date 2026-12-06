@@ -4,7 +4,7 @@
  "ux_library.from_file_off": "Hier gibt es keinen Bibliotheksordner: Familiendateien lassen sich in der Desktop-App laden",
  "ux_library.file_filter": "Familiendateien",
  "ux_library.file_title": "Familiendatei laden",
- "ux_library.preview": "Vorschau von {file} — Familien: {n}",
+ "ux_library.preview": "Vorschau von {file} · Familien: {n}",
  "ux_library.add": "Zu „Meine Bibliothek“ hinzufügen",
  "ux_library.add_tip": "Speichert die geprüften Familien in Ihrem Bibliotheksordner; das Projekt bleibt unverändert",
  "ux_library.cancel": "Abbrechen",

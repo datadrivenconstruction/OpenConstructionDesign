@@ -4,7 +4,7 @@
  "ux_library.from_file_off": "یہاں لائبریری فولڈر نہیں ہے: فیملی فائلیں ڈیسک ٹاپ ایپ میں لوڈ ہوتی ہیں",
  "ux_library.file_filter": "فیملی فائلیں",
  "ux_library.file_title": "فیملی فائل لوڈ کریں",
- "ux_library.preview": "{file} کا پیش منظر — فیملیز: {n}",
+ "ux_library.preview": "{file} کا پیش منظر · فیملیز: {n}",
  "ux_library.add": "میری لائبریری میں شامل کریں",
  "ux_library.add_tip": "جانچی گئی فیملیز کو آپ کے لائبریری فولڈر میں محفوظ کرتا ہے؛ پروجیکٹ نہیں بدلتا",
  "ux_library.cancel": "منسوخ کریں",
