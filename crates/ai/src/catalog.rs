@@ -811,6 +811,40 @@ fn edit_level() -> Schema {
     ])
 }
 
+fn set_view_props() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("view", desc("level:ID or the exact level name for its plan, section:ID or view_def:ID for a section or elevation, or 3d", str_max(80))),
+        ("scale", opt(desc("Drawing scale denominator, 100 for 1:100; plans and sections", num()))),
+        ("detail", opt(desc("Detail level", enum_(&["coarse", "medium", "fine"])))),
+        ("cut", opt(desc("Plan cut plane above the level, metres", num()))),
+        ("bottom", opt(desc("Plan range bottom above the level, metres", num()))),
+        ("depth", opt(desc("How far a plan looks below its bottom, metres", num()))),
+        ("far_clip", opt(desc("Section: hide what lies beyond the view depth", bool_()))),
+        ("far_depth", opt(desc("Section view depth, metres", num()))),
+        ("template", opt(desc("View template id or exact name; \"none\" unlinks", one_of(vec![int(), str_()])))),
+    ])
+}
+
+fn create_section() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("a", xy("Line start [x, y] in metres on the current level")),
+        ("b", xy("Line end [x, y] in metres; the view looks to the left of a to b")),
+        ("flip", opt(desc("Look to the right of the line instead (default false)", bool_()))),
+        ("depth", opt(desc("View depth in metres (default 4)", num()))),
+    ])
+}
+
+fn set_3d_view() -> Schema {
+    obj(vec![
+        ("fit", opt(desc("Zoom the 3D view so the whole model fits (default true)", bool_()))),
+        ("section_box", opt(desc("Turn the section box around the model on or off", bool_()))),
+    ])
+}
+
 fn set_value_source() -> Schema {
     obj(vec![
         ("title", title()),
@@ -2418,6 +2452,7 @@ static CATALOG: &[ToolSpec] = &[
     read("isolate_elements", "Temporarily isolate or hide a target in plan and 3D. The model is not changed; reset_view undoes it.", isolate_elements).as_kind(Kind::View),
     read("color_by", "Temporary colors by a property of a target (default all elements), with a legend of value, color and count. The model is not changed; reset_view undoes it.", color_by).as_kind(Kind::View),
     read("reset_view", "Bring back the view as it was before the show, isolate and color tools changed it.", no_args).as_kind(Kind::View),
+    read("set_3d_view", "Open the 3D view and zoom it to fit the model, or turn its section box on or off. The model is not changed.", set_3d_view).as_kind(Kind::View),
     read("create_schedule", "Lay a schedule out for the person: columns, up to three group levels, sorting, column filters. It opens from the chat card as a real schedule they can edit, and saves to XLSX from there. Returns row count, groups and totals; the model is not changed.", create_schedule),
     read("find_missing", "Elements of a category with no value of a parameter: N of M, ids, and a frozen set id. Fill them with update_elements on {\"set\": id}; the person verifies the values.", find_missing),
     propose("create_grids", "Plan: create grid lines from a count, spacing, angle, origin and labelling (numbers one way, letters the other); a second family may lean for a skewed grid. One item for the whole set.", create_grids).plan_item(),
@@ -2448,6 +2483,8 @@ static CATALOG: &[ToolSpec] = &[
     propose("create_level", "Plan: a new level with a unique name at an elevation in metres; the answer names it as level:ID.", create_level).plan_item(),
     propose("edit_level", "Plan: rename a level or move it to a new elevation in metres.", edit_level).plan_item().with_effect(Effect::Overwrites),
     propose("delete_level", "Plan: delete a level; the last level is refused.", delete_level).plan_item().with_effect(Effect::Overwrites),
+    propose("set_view_props", "Plan: change a view's drawing scale, detail level, plan view range, section far clip or view template, as the Properties panel does with nothing selected. Fields a template controls are refused until it is unlinked.", set_view_props).plan_item().with_effect(Effect::Overwrites),
+    propose("create_section", "Plan: a section view along a line on the current level, looking to its left (flip: right), with a view depth in metres; the answer names it as view_def:ID, which set_view_props takes as its view.", create_section).plan_item(),
     propose("set_value_source", "Plan: record where a value comes from: link, page, quote, confidence 0..1, attached document; clear removes it. Needs url, quote or attachment. In a family text use the source statement instead.", set_value_source).plan_item().with_effect(Effect::Overwrites),
     propose("author_scene", AUTHOR_SCENE_HELP, author_scene).plan_item(),
     propose("place_rooms", "Plan: a room in every closed wall region of a level that has no room yet; numbers continue the level's sequence; kind sets the room kind. None free: no_effect.", place_rooms).plan_item().at_version(2),
@@ -2823,6 +2860,7 @@ mod tests {
             "join_elements",
             "edit_level",
             "delete_level",
+            "set_view_props",
             "set_value_source",
             // a material change replaces the look of what is there
             "set_material",
@@ -2948,6 +2986,7 @@ mod tests {
             "isolate_elements",
             "color_by",
             "reset_view",
+            "set_3d_view",
             "create_schedule",
             "list_issues",
             "find_missing",
@@ -3013,6 +3052,8 @@ mod tests {
             "create_level",
             "edit_level",
             "delete_level",
+            "set_view_props",
+            "create_section",
             "set_value_source",
             "place_rooms",
             "author_scene",

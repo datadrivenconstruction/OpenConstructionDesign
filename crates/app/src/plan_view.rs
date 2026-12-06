@@ -436,11 +436,15 @@ impl PlanView {
         );
         crate::foot::note(ui.ctx(), &hud);
         if plan_hud::shown(hud.scale) {
-            let r = ui.interact(hud.scale, resp.id.with("hud.scale"), Sense::hover());
-            r.on_hover_text(crate::tr(
-                "plan.hud.axes_tip",
-                &[("key", plan_hud::FULL_AXES_KEY.name())],
-            ));
+            let r = ui.interact(hud.scale, resp.id.with("hud.scale"), Sense::click());
+            let tip = format!(
+                "{}\n{}",
+                crate::tr("plan.hud.scale_tip", &[]),
+                crate::tr("plan.hud.axes_tip", &[("key", plan_hud::FULL_AXES_KEY.name())])
+            );
+            if r.on_hover_text(tip).clicked() {
+                crate::view_props::ask_open(ui.ctx());
+            }
         }
         let mut fit_hot = false;
         if plan_hud::shown(hud.fit) {

@@ -167,5 +167,22 @@
  "view_gfx.mat.surface_reset": "Sirtni sinf qiymatlariga qaytarish",
  "view_gfx.unit.density": "kg/m³",
  "view_gfx.unit.conductivity": "Vt/(m·K)",
- "view_gfx.unit.specific_heat": "J/(kg·K)"
+ "view_gfx.unit.specific_heat": "J/(kg·K)",
+ "view_props.title": "Ko'rinish: {name}",
+ "view_props.scale": "Masshtab",
+ "view_props.scale_tip": "Ko'rinishning chizma masshtabi: matn, belgi va chiziq qalinligi o'lchamini belgilaydi; varaqlar ko'rinishni shu masshtabda joylashtiradi",
+ "view_props.zoom": "Kattalashtirish",
+ "view_props.detail": "Detal darajasi",
+ "view_props.crop": "Qirqish",
+ "view_props.crop_none": "Yo'q",
+ "view_props.crop_plan_tip": "Reja varaqda o'z ko'rinish oynasi bilan qirqiladi",
+ "view_props.far_clip": "Uzoq qirqish",
+ "view_props.far_clip_tip": "Ko'rinish chuqurligidan nariga o'tganini yashirish",
+ "view_props.far_depth": "Ko'rinish chuqurligi",
+ "view_props.section_box_tip": "3D ko'rinishni quti bilan qirqish; o'lchamini o'zgartirish uchun tutqichlarini suring",
+ "view_props.template": "Ko'rinish shabloni",
+ "view_props.template_none": "Yo'q",
+ "view_props.template_tip": "Shablon ba'zi xususiyatlarni boshqaradi: ular “(shablon)” ko'rinishida chiqadi va shablonda o'zgartiriladi",
+ "view_props.by_template": "{value} (shablon)",
+ "view_props.refused": "Ko'rinish xususiyatlari o'zgartirilmadi: {why}"
 }

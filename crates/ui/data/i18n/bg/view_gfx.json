@@ -167,5 +167,22 @@
  "view_gfx.mat.surface_reset": "Нулиране на повърхността до стойностите на класа",
  "view_gfx.unit.density": "kg/m³",
  "view_gfx.unit.conductivity": "W/(m·K)",
- "view_gfx.unit.specific_heat": "J/(kg·K)"
+ "view_gfx.unit.specific_heat": "J/(kg·K)",
+ "view_props.title": "Изглед: {name}",
+ "view_props.scale": "Мащаб",
+ "view_props.scale_tip": "Мащаб на чертане на изгледа: определя размера на текста, етикетите и дебелината на линиите; листовете поставят изгледа в този мащаб",
+ "view_props.zoom": "Мащабиране",
+ "view_props.detail": "Ниво на детайлност",
+ "view_props.crop": "Изрязване",
+ "view_props.crop_none": "Няма",
+ "view_props.crop_plan_tip": "Планът се изрязва от своя прозорец на лист",
+ "view_props.far_clip": "Далечно отрязване",
+ "view_props.far_clip_tip": "Скриване на всичко отвъд дълбочината на изгледа",
+ "view_props.far_depth": "Дълбочина на изгледа",
+ "view_props.section_box_tip": "Изрежете 3D изгледа с кутия; плъзнете дръжките ѝ, за да я преоразмерите",
+ "view_props.template": "Шаблон на изглед",
+ "view_props.template_none": "Няма",
+ "view_props.template_tip": "Шаблонът управлява някои свойства: те се показват като „(шаблон)“ и се променят в шаблона",
+ "view_props.by_template": "{value} (шаблон)",
+ "view_props.refused": "Свойствата на изгледа не са променени: {why}"
 }

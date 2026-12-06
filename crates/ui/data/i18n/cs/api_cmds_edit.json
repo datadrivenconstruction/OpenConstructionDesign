@@ -21,5 +21,7 @@
  "api.cmd.generate_block": "Naplánovat blok budov na pozemcích se společnými pravidly lokality",
  "api.cmd.measure_save": "Uložit měření do pohledu",
  "api.cmd.edit_mass": "Přidat krok historie do hmoty: vytažení, návrh, skořepina, zaoblení, zkosení, odsazení nebo rozdělení",
- "api.cmd.mass_to_family": "Vytvořit rodinu komponent z časové osy hmoty"
+ "api.cmd.mass_to_family": "Vytvořit rodinu komponent z časové osy hmoty",
+ "api.cmd.set_view_props": "Změnit měřítko, stupeň podrobnosti, rozsah pohledu, ořez do dálky nebo šablonu pohledu",
+ "api.cmd.create_section": "Vytvořit pohled řezu podél čáry"
 }

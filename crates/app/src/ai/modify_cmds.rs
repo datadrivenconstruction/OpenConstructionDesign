@@ -600,3 +600,90 @@ pub fn pin_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
     let on = a["pinned"].as_bool().ok_or_else(|| bad("pinned", "needs true or false"))?;
     add(c, a, cx, ModifyAct::Pin(on))
 }
+
+/// `view` of a view tool: `level:ID` or a level name (its plan), `section:ID`, or `3d`.
+fn view_arg(c: &Core, a: &J) -> Result<ddc_model::ViewKey, String> {
+    use ddc_model::ViewKey;
+    let s = a["view"].as_str().map(str::trim).unwrap_or_default();
+    if s.eq_ignore_ascii_case("3d") {
+        return Ok(ViewKey::ThreeD);
+    }
+    if let Some(n) = s.strip_prefix("section:").or_else(|| s.strip_prefix("view_def:")) {
+        let defs = c.ed.model.view_defs().map_err(|e| e.to_string())?;
+        return n
+            .trim()
+            .parse::<i64>()
+            .ok()
+            .filter(|id| defs.iter().any(|d| d.0 == *id))
+            .map(ViewKey::Section)
+            .ok_or_else(|| CmdError::wire(ErrorCode::NotFound, format!("no section {}", super::fmt::text(s))).into());
+    }
+    level_arg(c, a, "view").map(ViewKey::Plan)
+}
+
+/// `set_view_props`: the Properties panel's view fields, applied by `view_props::write`.
+pub fn set_view_props(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    let view = view_arg(c, a)?;
+    let num = |k: &str, unit: &str| match &a[k] {
+        J::Null => Ok(None),
+        _ => number(a, k, unit).map(Some),
+    };
+    let detail = match &a["detail"] {
+        J::Null => None,
+        v => Some(
+            v.as_str()
+                .and_then(ddc_model::DetailLevel::from_key)
+                .ok_or_else(|| bad("detail", "needs coarse, medium or fine"))?,
+        ),
+    };
+    let template = match &a["template"] {
+        J::Null => None,
+        J::String(s) if s.trim().eq_ignore_ascii_case("none") => Some(None),
+        v => {
+            let all = c.ed.model.view_templates().map_err(|e| e.to_string())?;
+            let found = match v {
+                J::Number(n) => n.as_i64().and_then(|id| all.iter().find(|t| t.id == id)),
+                J::String(s) => all.iter().find(|t| t.name == s.trim()),
+                _ => None,
+            };
+            let t = found.ok_or_else(|| CmdError::wire(ErrorCode::NotFound, "no such view template".to_string()))?;
+            Some(Some(t.id))
+        }
+    };
+    let far_clip = match &a["far_clip"] {
+        J::Null => None,
+        _ => Some(flag(a, "far_clip", false)?),
+    };
+    let patch = crate::view_props::Patch {
+        scale: num("scale", "1:n denominator")?,
+        detail,
+        cut: num("cut", "metres")?,
+        bottom: num("bottom", "metres")?,
+        depth: num("depth", "metres")?,
+        far_clip,
+        far_depth: num("far_depth", "metres")?,
+        template,
+    };
+    if patch.is_empty() {
+        return Err(CmdError::wire(ErrorCode::NoEffect, "give at least one property to change".to_string()).into());
+    }
+    crate::view_props::check(view, &patch).map_err(|why| bad("view", &why))?;
+    add_op(c, a, cx, PlanOp::Tool(ToolAct::SetViewProps { view, patch }))
+}
+
+/// `create_section`: the plan's two-click section tool, on the current level.
+pub fn create_section(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    let (pa, pb) = (point(a, "a")?, point(a, "b")?);
+    if (pb.0 - pa.0).hypot(pb.1 - pa.1) < 1e-3 {
+        return Err(bad("b", "the line needs a length"));
+    }
+    let flip = flag(a, "flip", false)?;
+    let depth = match &a["depth"] {
+        J::Null => crate::editor::sec::DEFAULT_DEPTH,
+        _ => number(a, "depth", "metres")?,
+    };
+    if depth.is_nan() || depth <= 0.0 {
+        return Err(bad("depth", "needs a positive depth in metres"));
+    }
+    add_op(c, a, cx, PlanOp::Tool(ToolAct::CreateSection { a: pa, b: pb, flip, depth }))
+}

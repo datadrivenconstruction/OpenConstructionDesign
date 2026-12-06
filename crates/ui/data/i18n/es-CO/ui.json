@@ -131,7 +131,7 @@
  "hint.curtain.first": "Muro cortina: elija el punto inicial · Tab ajuste · Esc cancelar",
  "hint.curtain.next": "Muro cortina: elija el punto final · Espacio invertir · Esc terminar",
  "hint.opening.place": "Hueco: pase sobre un muro y haga clic · escriba un desplazamiento · Espacio lado · F bisagra · Esc cancelar",
- "hint.section.first": "Sección: elija el inicio y el final de la línea · Espacio invertir vista · Esc cancelar",
+ "hint.section.first": "Sección: elija el inicio de la línea · Esc cancelar",
  "status.grid": "Cuadrícula {step} m",
  "status.input": "Entrada: {v}",
  "status.on": "activado",
@@ -193,5 +193,6 @@
   "=0": "Sin advertencias",
   "one": "# advertencia",
   "other": "# advertencias"
- }
+ },
+ "hint.section.next": "Sección: elija el final de la línea, la vista mira a su izquierda · Espacio invertir vista · Esc descartar el punto"
 }

@@ -56,5 +56,8 @@
  "ix.snap.param": "paramètre",
  "ix.snap.free": "libre",
  "ix.help.title": "Touches actuelles : {tool}",
- "ix.now": "Maintenant"
+ "ix.now": "Maintenant",
+ "ix.hint.sec_start": "Début de la ligne de coupe",
+ "ix.hint.sec_end": "Fin de la ligne : ajoute la coupe",
+ "ix.hint.sec_flip": "Retourner le côté de la vue"
 }

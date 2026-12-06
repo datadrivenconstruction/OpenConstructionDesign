@@ -10275,6 +10275,85 @@
     },
     {
       "destructive": false,
+      "id": "set_3d_view",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "fit": {
+            "description": "Zoom the 3D view so the whole model fits (default true)",
+            "type": "boolean"
+          },
+          "section_box": {
+            "description": "Turn the section box around the model on or off",
+            "type": "boolean"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "kind": "view",
+      "read_only": true,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Open the 3D view and zoom it to fit the model, or turn its section box on or off. The model is not changed.",
+      "surface": "all",
+      "text": "api.cmd.set_3d_view",
+      "version": 1
+    },
+    {
+      "destructive": false,
       "id": "create_schedule",
       "input": {
         "additionalProperties": false,
@@ -13847,6 +13926,328 @@
       "summary": "Plan: delete a level; the last level is refused.",
       "surface": "all",
       "text": "api.cmd.delete_level",
+      "version": 1
+    },
+    {
+      "destructive": true,
+      "id": "set_view_props",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "bottom": {
+            "description": "Plan range bottom above the level, metres",
+            "type": "number"
+          },
+          "cut": {
+            "description": "Plan cut plane above the level, metres",
+            "type": "number"
+          },
+          "depth": {
+            "description": "How far a plan looks below its bottom, metres",
+            "type": "number"
+          },
+          "detail": {
+            "description": "Detail level",
+            "enum": [
+              "coarse",
+              "medium",
+              "fine"
+            ],
+            "type": "string"
+          },
+          "far_clip": {
+            "description": "Section: hide what lies beyond the view depth",
+            "type": "boolean"
+          },
+          "far_depth": {
+            "description": "Section view depth, metres",
+            "type": "number"
+          },
+          "scale": {
+            "description": "Drawing scale denominator, 100 for 1:100; plans and sections",
+            "type": "number"
+          },
+          "template": {
+            "description": "View template id or exact name; \"none\" unlinks",
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "title": {
+            "description": "Item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "view": {
+            "description": "level:ID or the exact level name for its plan, section:ID or view_def:ID for a section or elevation, or 3d",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "why": {
+            "description": "One-sentence reason, for the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "view"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: change a view's drawing scale, detail level, plan view range, section far clip or view template, as the Properties panel does with nothing selected. Fields a template controls are refused until it is unlinked.",
+      "surface": "all",
+      "text": "api.cmd.set_view_props",
+      "version": 1
+    },
+    {
+      "destructive": false,
+      "id": "create_section",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "a": {
+            "description": "Line start [x, y] in metres on the current level",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 2,
+            "type": "array"
+          },
+          "b": {
+            "description": "Line end [x, y] in metres; the view looks to the left of a to b",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 2,
+            "type": "array"
+          },
+          "depth": {
+            "description": "View depth in metres (default 4)",
+            "type": "number"
+          },
+          "flip": {
+            "description": "Look to the right of the line instead (default false)",
+            "type": "boolean"
+          },
+          "title": {
+            "description": "Item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "why": {
+            "description": "One-sentence reason, for the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "a",
+          "b"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: a section view along a line on the current level, looking to its left (flip: right), with a view depth in metres; the answer names it as view_def:ID, which set_view_props takes as its view.",
+      "surface": "all",
+      "text": "api.cmd.create_section",
       "version": 1
     },
     {

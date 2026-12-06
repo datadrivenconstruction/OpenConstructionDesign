@@ -154,5 +154,22 @@
  "view_gfx.name_taken": "Este nome já está em uso",
  "view_gfx.unit.density": "kg/m³",
  "view_gfx.unit.conductivity": "W/(m·K)",
- "view_gfx.unit.specific_heat": "J/(kg·K)"
+ "view_gfx.unit.specific_heat": "J/(kg·K)",
+ "view_props.title": "Vista: {name}",
+ "view_props.scale": "Escala",
+ "view_props.scale_tip": "Escala de desenho da vista: define o tamanho de textos, etiquetas e espessuras de linha; as pranchas colocam a vista nesta escala",
+ "view_props.zoom": "Zoom",
+ "view_props.detail": "Nível de detalhe",
+ "view_props.crop": "Recorte",
+ "view_props.crop_none": "Nenhum",
+ "view_props.crop_plan_tip": "Uma planta é recortada pela sua viewport em uma prancha",
+ "view_props.far_clip": "Recorte distante",
+ "view_props.far_clip_tip": "Ocultar o que fica além da profundidade da vista",
+ "view_props.far_depth": "Profundidade da vista",
+ "view_props.section_box_tip": "Recortar a vista 3D com uma caixa; arraste as alças para redimensionar",
+ "view_props.template": "Modelo de vista",
+ "view_props.template_none": "Nenhum",
+ "view_props.template_tip": "Um modelo controla algumas propriedades: aparecem como “(modelo)” e são alteradas no modelo",
+ "view_props.by_template": "{value} (modelo)",
+ "view_props.refused": "Propriedades da vista não alteradas: {why}"
 }

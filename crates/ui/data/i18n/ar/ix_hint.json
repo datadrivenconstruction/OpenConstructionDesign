@@ -56,5 +56,8 @@
  "ix.snap.param": "معامل",
  "ix.snap.free": "حر",
  "ix.help.title": "المفاتيح الآن: {tool}",
- "ix.now": "الآن"
+ "ix.now": "الآن",
+ "ix.hint.sec_start": "بداية خط المقطع",
+ "ix.hint.sec_end": "نهاية الخط: تضيف المقطع",
+ "ix.hint.sec_flip": "اقلب جهة المنظر"
 }

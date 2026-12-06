@@ -265,6 +265,7 @@ mod units_round_trip_tests;
 mod untouched_matrix_tests;
 pub mod view3d;
 pub mod view_gfx_ui;
+pub mod view_props;
 pub mod viewport;
 pub mod wall_edit;
 pub mod wall_pick;

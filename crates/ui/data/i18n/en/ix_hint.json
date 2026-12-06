@@ -56,5 +56,8 @@
  "ix.snap.param": "parameter",
  "ix.snap.free": "free",
  "ix.help.title": "Keys now: {tool}",
- "ix.now": "Now"
+ "ix.now": "Now",
+ "ix.hint.sec_start": "Start of the section line",
+ "ix.hint.sec_end": "End of the line: adds the section",
+ "ix.hint.sec_flip": "Flip the view side"
 }
