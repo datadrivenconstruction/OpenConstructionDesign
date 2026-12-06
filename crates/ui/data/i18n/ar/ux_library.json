@@ -17,5 +17,12 @@
  "ux_library.err.bad": "{file} ليس عائلة صالحة: {why}. لم يُضف شيء.",
  "ux_library.err.exists": "تحتوي مكتبتي بالفعل على عائلة باسم {name}. غيّر اسمها في الملف أولًا. لم يُضف شيء.",
  "ux_library.err.write": "تتعذّر الكتابة في مجلد المكتبة: {why}. لم يُضف شيء.",
- "ux_library.ai_use_family": "لا توجد عائلة “{want}”؛ استخدم {label} من المكتبة (العائلة “{name}”)."
+ "ux_library.ai_use_family": "لا توجد عائلة “{want}”؛ استخدم {label} من المكتبة (العائلة “{name}”).",
+ "ux_library.stage.read": "قراءة الملف",
+ "ux_library.stage.check": "فحص العائلات",
+ "ux_library.stage.done": "تم الفحص",
+ "ux_library.loading": "{file}: {stage}",
+ "ux_library.loading_n": "{file}: {stage} {done} من {total}",
+ "ux_library.load_cancel_tip": "إيقاف قراءة الملف؛ لا تتم إضافة أي شيء",
+ "ux_library.load_cancelled": "أُلغيت قراءة {file}. لم تتم إضافة أي شيء."
 }

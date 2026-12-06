@@ -17,5 +17,12 @@
  "ux_library.err.bad": "{file} не є дійсним сімейством: {why}. Нічого не додано.",
  "ux_library.err.exists": "У «Моїй бібліотеці» вже є сімейство {name}. Спершу перейменуйте його у файлі. Нічого не додано.",
  "ux_library.err.write": "Не вдається записати в папку бібліотеки: {why}. Нічого не додано.",
- "ux_library.ai_use_family": "Сімейства «{want}» немає; використайте {label} з бібліотеки (сімейство «{name}»)."
+ "ux_library.ai_use_family": "Сімейства «{want}» немає; використайте {label} з бібліотеки (сімейство «{name}»).",
+ "ux_library.stage.read": "Читання файлу",
+ "ux_library.stage.check": "Перевірка сімейств",
+ "ux_library.stage.done": "Перевірено",
+ "ux_library.loading": "{file}: {stage}",
+ "ux_library.loading_n": "{file}: {stage} {done} з {total}",
+ "ux_library.load_cancel_tip": "Зупинити читання файлу; нічого не додається",
+ "ux_library.load_cancelled": "Читання {file} скасовано. Нічого не додано."
 }

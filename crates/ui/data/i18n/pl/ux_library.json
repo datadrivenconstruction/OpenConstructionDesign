@@ -17,5 +17,12 @@
  "ux_library.err.bad": "{file} nie jest prawidłową rodziną: {why}. Nic nie dodano.",
  "ux_library.err.exists": "Moja biblioteka ma już rodzinę o nazwie {name}. Najpierw zmień jej nazwę w pliku. Nic nie dodano.",
  "ux_library.err.write": "Nie można zapisać w folderze biblioteki: {why}. Nic nie dodano.",
- "ux_library.ai_use_family": "Nie ma rodziny „{want}”; użyj {label} z biblioteki (rodzina „{name}”)."
+ "ux_library.ai_use_family": "Nie ma rodziny „{want}”; użyj {label} z biblioteki (rodzina „{name}”).",
+ "ux_library.stage.read": "Odczyt pliku",
+ "ux_library.stage.check": "Sprawdzanie rodzin",
+ "ux_library.stage.done": "Sprawdzono",
+ "ux_library.loading": "{file}: {stage}",
+ "ux_library.loading_n": "{file}: {stage} {done} z {total}",
+ "ux_library.load_cancel_tip": "Zatrzymaj odczyt pliku; nic nie zostanie dodane",
+ "ux_library.load_cancelled": "Odczyt {file} anulowano. Nic nie dodano."
 }

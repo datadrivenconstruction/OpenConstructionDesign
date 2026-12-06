@@ -17,5 +17,12 @@
  "ux_library.err.bad": "{file} no es una familia válida: {why}. No se agregó nada.",
  "ux_library.err.exists": "Mi biblioteca ya tiene una familia llamada {name}. Cámbiale primero el nombre en el archivo. No se agregó nada.",
  "ux_library.err.write": "No se puede escribir en la carpeta de biblioteca: {why}. No se agregó nada.",
- "ux_library.ai_use_family": "No existe la familia “{want}”; usa {label} de la biblioteca (familia “{name}”)."
+ "ux_library.ai_use_family": "No existe la familia “{want}”; usa {label} de la biblioteca (familia “{name}”).",
+ "ux_library.stage.read": "Leyendo el archivo",
+ "ux_library.stage.check": "Comprobando familias",
+ "ux_library.stage.done": "Comprobado",
+ "ux_library.loading": "{file}: {stage}",
+ "ux_library.loading_n": "{file}: {stage} {done} de {total}",
+ "ux_library.load_cancel_tip": "Detener la lectura del archivo; no se añade nada",
+ "ux_library.load_cancelled": "Se canceló la lectura de {file}. No se añadió nada."
 }

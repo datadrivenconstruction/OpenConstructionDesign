@@ -152,6 +152,29 @@ fn families(cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>, pid: &str, kit: &K
     Ok(types)
 }
 
+/// The type a placement's family stands for: the kit's own, else the family the catalog names
+/// (loaded when the project lacks it); a near or unknown name is refused as the plan card reads it.
+fn comp_type_of(cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>, types: &BTreeMap<String, i64>, family: &str) -> Result<i64, PlanError> {
+    use super::fam_find::{missing, named, Named};
+    if let Some(t) = types.get(family) {
+        return Ok(*t);
+    }
+    let all = super::fam_find::known(&cx.ed.model, crate::complib::user_dir().as_deref());
+    let k = match named(&all, family) {
+        Named::Is(k) => k,
+        Named::Near(k) => return Err(PlanError(missing(family, Some(k)))),
+        Named::Unknown => return Err(PlanError(missing(family, None))),
+    };
+    if let Some(t) = k.types.first() {
+        return Ok(t.0);
+    }
+    let (name, def) = (k.fam.name.clone(), k.def.clone());
+    push(cx, out, ModelStep::Family { def, overwrite: false })?;
+    let fam = cx.ed.model.family_id(&name)?.ok_or_else(|| PlanError(missing(family, None)))?;
+    let first = cx.ed.model.comp_types(fam)?.first().map(|t| t.0);
+    first.ok_or_else(|| PlanError(format!("family {name} has no type")))
+}
+
 /// What a placement asks for, as a component spec.
 fn comp_spec(level: i64, ctype: i64, at: (f64, f64, f64), rotation: f64) -> CompSpec {
     let mut s = CompSpec::at(level, ctype, at.0, at.1);
@@ -200,7 +223,7 @@ fn sync_comps(
     };
     for (i, c) in kit.comps.iter().enumerate() {
         let rel = i as u32;
-        let ctype = *types.get(&c.family).ok_or_else(|| PlanError(format!("{}: no family {}", c.key, c.family)))?;
+        let ctype = comp_type_of(cx, out, types, &c.family)?;
         let at = (c.at.x, c.at.y, c.at.z);
         let elem = NewElem::Comp { level: op.level, ctype: type_ref("comp_type", ctype), at, rotation: c.rotation, host: None, scale: 1.0, min_clear: 0.0 };
         let intent = ddc_model::fnv1a(format!("{elem:?}").as_bytes());
@@ -570,4 +593,30 @@ pub fn summary(p: &Plant) -> J {
                    "valves_in_reach": r.valves_in_reach, "min_margin_m": r.min_margin},
         "totals": all["schedules"]["totals"],
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_near_family_name_of_a_placement_names_the_closest_family() {
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        ed.reload().unwrap();
+        let (mut slots, sets) = (Default::default(), crate::ai::sets::Sets::default());
+        let mut cx = CompileCx {
+            ed: &mut ed,
+            slots: &mut slots,
+            sets: &sets,
+            gens: &[],
+            rules: &[],
+            declared: Default::default(),
+            skips: vec![],
+        };
+        let (mut out, types) = (vec![], BTreeMap::new());
+        let e = comp_type_of(&mut cx, &mut out, &types, "kitchen block").unwrap_err();
+        assert_eq!(e.0, "no family kitchen block; closest in the library: Kitchen Counter");
+        assert_eq!(comp_type_of(&mut cx, &mut out, &types, "zqxwvk").unwrap_err().0, "no family zqxwvk");
+        assert!(out.is_empty(), "a refused name loads nothing");
+    }
 }

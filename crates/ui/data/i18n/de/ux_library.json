@@ -17,5 +17,12 @@
  "ux_library.err.bad": "{file} ist keine gültige Familie: {why}. Nichts wurde hinzugefügt.",
  "ux_library.err.exists": "„Meine Bibliothek“ enthält bereits eine Familie namens {name}. Benennen Sie sie zuerst in der Datei um. Nichts wurde hinzugefügt.",
  "ux_library.err.write": "In den Bibliotheksordner kann nicht geschrieben werden: {why}. Nichts wurde hinzugefügt.",
- "ux_library.ai_use_family": "Es gibt keine Familie „{want}“; verwenden Sie {label} aus der Bibliothek (Familie „{name}“)."
+ "ux_library.ai_use_family": "Es gibt keine Familie „{want}“; verwenden Sie {label} aus der Bibliothek (Familie „{name}“).",
+ "ux_library.stage.read": "Datei wird gelesen",
+ "ux_library.stage.check": "Familien werden geprüft",
+ "ux_library.stage.done": "Geprüft",
+ "ux_library.loading": "{file}: {stage}",
+ "ux_library.loading_n": "{file}: {stage} {done} von {total}",
+ "ux_library.load_cancel_tip": "Lesen der Datei abbrechen; nichts wird hinzugefügt",
+ "ux_library.load_cancelled": "Lesen von {file} abgebrochen. Es wurde nichts hinzugefügt."
 }
