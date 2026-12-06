@@ -484,6 +484,13 @@ thread_local! {
 /// The dialog's preview: laid out on a copy of the project off the UI thread with the task card
 /// and Cancel; a change of the options drops a run for the old ones and starts anew.
 pub(crate) fn refresh_off_thread(app: &EditorApp, d: &mut DsetDialog) {
+    // without side: the preview is laid out in this frame
+    if d.preview.is_none() {
+        d.preview = Some(preview(&app.ed, &d.options(), app.sh.cat.lang));
+    }
+    if d.preview.is_some() {
+        return;
+    }
     use crate::jobs::Poll;
     let want = d.options();
     let polled = PREVIEW.with(|p| {
@@ -524,6 +531,8 @@ pub(crate) fn refresh_off_thread(app: &EditorApp, d: &mut DsetDialog) {
 
 /// The running preview for the status bar and the task card.
 pub fn preview_view(_a: &EditorApp) -> Option<crate::jobs::JobView> {
+    return None;
+    #[allow(unreachable_code)]
     PREVIEW.with(|p| p.borrow().as_ref().map(|(_, j)| j.view(PREVIEW_STAGES, None)))
 }
 
