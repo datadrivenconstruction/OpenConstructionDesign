@@ -130,7 +130,7 @@
  "hint.curtain.first": "Vorhangfassade: Startpunkt wählen · Tab Fang · Esc abbrechen",
  "hint.curtain.next": "Vorhangfassade: Endpunkt wählen · Leertaste Seite wechseln · Esc beenden",
  "hint.opening.place": "Öffnung: über eine Wand fahren und klicken · Versatz eingeben · Leertaste Seite · F Anschlag · Esc abbrechen",
- "hint.section.first": "Schnitt: Anfang und Ende der Linie wählen · Leertaste Ansicht wenden · Esc abbrechen",
+ "hint.section.first": "Schnitt: Anfang der Linie wählen · Esc abbrechen",
  "status.grid": "Raster {step} m",
  "status.input": "Eingabe: {v}",
  "status.on": "ein",
@@ -192,5 +192,6 @@
   "one": "# Warnung",
   "other": "# Warnungen"
  },
- "palette.did_you_mean": "Meinten Sie…"
+ "palette.did_you_mean": "Meinten Sie…",
+ "hint.section.next": "Schnitt: Ende der Linie wählen, die Ansicht blickt nach links · Leertaste Ansicht wenden · Esc Punkt verwerfen"
 }

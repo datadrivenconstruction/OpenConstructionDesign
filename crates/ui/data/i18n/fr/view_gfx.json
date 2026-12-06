@@ -167,5 +167,22 @@
  "view_gfx.mat.surface_reset": "Réinitialiser la surface aux valeurs de la classe",
  "view_gfx.unit.density": "kg/m³",
  "view_gfx.unit.conductivity": "W/(m·K)",
- "view_gfx.unit.specific_heat": "J/(kg·K)"
+ "view_gfx.unit.specific_heat": "J/(kg·K)",
+ "view_props.title": "Vue : {name}",
+ "view_props.scale": "Échelle",
+ "view_props.scale_tip": "Échelle de dessin de la vue : règle la taille des textes, étiquettes et épaisseurs de trait ; les feuilles placent la vue à cette échelle",
+ "view_props.zoom": "Zoom",
+ "view_props.detail": "Niveau de détail",
+ "view_props.crop": "Recadrage",
+ "view_props.crop_none": "Aucun",
+ "view_props.crop_plan_tip": "Un plan est recadré par sa fenêtre sur une feuille",
+ "view_props.far_clip": "Plan de coupe lointain",
+ "view_props.far_clip_tip": "Masquer ce qui se trouve au-delà de la profondeur de la vue",
+ "view_props.far_depth": "Profondeur de la vue",
+ "view_props.section_box_tip": "Recadrer la vue 3D avec une boîte ; faites glisser ses poignées pour la redimensionner",
+ "view_props.template": "Gabarit de vue",
+ "view_props.template_none": "Aucun",
+ "view_props.template_tip": "Un gabarit contrôle certaines propriétés : elles s'affichent comme « (gabarit) » et se modifient dans le gabarit",
+ "view_props.by_template": "{value} (gabarit)",
+ "view_props.refused": "Propriétés de la vue inchangées : {why}"
 }

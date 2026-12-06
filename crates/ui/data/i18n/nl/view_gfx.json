@@ -167,5 +167,22 @@
  "view_gfx.mat.surface_reset": "Oppervlak terugzetten naar klassewaarden",
  "view_gfx.unit.density": "kg/m³",
  "view_gfx.unit.conductivity": "W/(m·K)",
- "view_gfx.unit.specific_heat": "J/(kg·K)"
+ "view_gfx.unit.specific_heat": "J/(kg·K)",
+ "view_props.title": "Weergave: {name}",
+ "view_props.scale": "Schaal",
+ "view_props.scale_tip": "Tekenschaal van de weergave: bepaalt de grootte van tekst, labels en lijndiktes; bladen plaatsen de weergave op deze schaal",
+ "view_props.zoom": "Zoom",
+ "view_props.detail": "Detailniveau",
+ "view_props.crop": "Uitsnede",
+ "view_props.crop_none": "Geen",
+ "view_props.crop_plan_tip": "Een plattegrond wordt bijgesneden door zijn viewport op een blad",
+ "view_props.far_clip": "Verre afkapping",
+ "view_props.far_clip_tip": "Verberg wat voorbij de weergavediepte ligt",
+ "view_props.far_depth": "Weergavediepte",
+ "view_props.section_box_tip": "De 3D-weergave bijsnijden met een kader; sleep de handvatten om het formaat te wijzigen",
+ "view_props.template": "Weergavesjabloon",
+ "view_props.template_none": "Geen",
+ "view_props.template_tip": "Een sjabloon bepaalt enkele eigenschappen: ze verschijnen als “(sjabloon)” en worden in de sjabloon gewijzigd",
+ "view_props.by_template": "{value} (sjabloon)",
+ "view_props.refused": "Weergave-eigenschappen niet gewijzigd: {why}"
 }

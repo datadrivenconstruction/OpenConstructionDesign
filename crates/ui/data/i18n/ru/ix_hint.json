@@ -56,5 +56,8 @@
  "ix.snap.param": "параметр",
  "ix.snap.free": "свободно",
  "ix.help.title": "Клавиши сейчас: {tool}",
- "ix.now": "Сейчас"
+ "ix.now": "Сейчас",
+ "ix.hint.sec_start": "Начало линии разреза",
+ "ix.hint.sec_end": "Конец линии: добавляет разрез",
+ "ix.hint.sec_flip": "Перевернуть сторону вида"
 }

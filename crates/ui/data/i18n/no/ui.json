@@ -130,7 +130,7 @@
  "hint.curtain.first": "Gardinvegg: velg startpunkt · Tab fangst · Esc avbryt",
  "hint.curtain.next": "Gardinvegg: velg sluttpunkt · Mellomrom snur · Esc fullfør",
  "hint.opening.place": "Åpning: hold over en vegg og klikk · skriv inn forskyvning · Mellomrom side · F hengsel · Esc avbryt",
- "hint.section.first": "Snitt: velg start og slutt på linjen · Mellomrom snur visningen · Esc avbryt",
+ "hint.section.first": "Snitt: velg start på linjen · Esc avbryt",
  "status.grid": "Rutenett {step} m",
  "status.input": "Inndata: {v}",
  "status.on": "på",
@@ -191,5 +191,6 @@
   "=0": "Ingen advarsler",
   "one": "# advarsel",
   "other": "# advarsler"
- }
+ },
+ "hint.section.next": "Snitt: velg slutt på linjen, visningen ser til venstre for den · Mellomrom snur visningen · Esc forkast punktet"
 }

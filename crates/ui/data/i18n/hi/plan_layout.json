@@ -1,3 +1,5 @@
 {
- "plan.hud.fit": "फ़िट करें"
+ "plan.hud.fit": "फ़िट करें",
+ "plan.hud.scale_zoom": "स्केल 1:{scale} · ज़ूम {zoom}%",
+ "plan.hud.scale_tip": "क्लिक: व्यू के गुण (स्केल, रेंज, विवरण)"
 }

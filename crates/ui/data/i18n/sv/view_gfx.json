@@ -167,5 +167,22 @@
  "view_gfx.mat.surface_reset": "Återställ ytan till klassvärden",
  "view_gfx.unit.density": "kg/m³",
  "view_gfx.unit.conductivity": "W/(m·K)",
- "view_gfx.unit.specific_heat": "J/(kg·K)"
+ "view_gfx.unit.specific_heat": "J/(kg·K)",
+ "view_props.title": "Vy: {name}",
+ "view_props.scale": "Skala",
+ "view_props.scale_tip": "Ritskala för vyn: styr storlek på text, taggar och linjetjocklekar; ark placerar vyn i denna skala",
+ "view_props.zoom": "Zoom",
+ "view_props.detail": "Detaljnivå",
+ "view_props.crop": "Beskär",
+ "view_props.crop_none": "Ingen",
+ "view_props.crop_plan_tip": "En plan beskärs av sin vyruta på ett ark",
+ "view_props.far_clip": "Fjärrbeskärning",
+ "view_props.far_clip_tip": "Dölj det som ligger bortom vydjupet",
+ "view_props.far_depth": "Vydjup",
+ "view_props.section_box_tip": "Beskär 3D-vyn med en ruta; dra i handtagen för att ändra storlek",
+ "view_props.template": "Vymall",
+ "view_props.template_none": "Ingen",
+ "view_props.template_tip": "En mall styr vissa egenskaper: de visas som ”(mall)” och ändras i mallen",
+ "view_props.by_template": "{value} (mall)",
+ "view_props.refused": "Vyns egenskaper ändrades inte: {why}"
 }

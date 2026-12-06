@@ -1,3 +1,5 @@
 {
- "plan.hud.fit": "Illesztés"
+ "plan.hud.fit": "Illesztés",
+ "plan.hud.scale_zoom": "Méretarány 1:{scale} · Nagyítás {zoom}%",
+ "plan.hud.scale_tip": "Kattintás: a nézet tulajdonságai (méretarány, tartomány, részletesség)"
 }

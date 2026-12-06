@@ -130,7 +130,7 @@
  "hint.curtain.first": "Gordijngevel: kies het startpunt · Tab aanhechting · Esc annuleren",
  "hint.curtain.next": "Gordijngevel: kies het eindpunt · Spatie spiegelen · Esc afronden",
  "hint.opening.place": "Opening: beweeg over een wand en klik · typ een afstand · Spatie zijde · F scharnier · Esc annuleren",
- "hint.section.first": "Doorsnede: kies het begin en eind van de lijn · Spatie weergave spiegelen · Esc annuleren",
+ "hint.section.first": "Doorsnede: kies het begin van de lijn · Esc annuleren",
  "status.grid": "Raster {step} m",
  "status.input": "Invoer: {v}",
  "status.on": "aan",
@@ -191,5 +191,6 @@
   "=0": "Geen waarschuwingen",
   "one": "# waarschuwing",
   "other": "# waarschuwingen"
- }
+ },
+ "hint.section.next": "Doorsnede: kies het einde van de lijn, de weergave kijkt naar links · Spatie weergave spiegelen · Esc punt verwerpen"
 }

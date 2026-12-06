@@ -80,5 +80,6 @@
  "api.cmd.route_mep": "Planejar uma rede roteada de uma origem até os destinos",
  "api.cmd.supply_fixtures": "Planejar água e esgoto para todos os aparelhos hidráulicos",
  "api.cmd.power_devices": "Planejar circuitos alimentando dispositivos a partir de um quadro",
- "api.cmd.panel_schedule": "Circuitos de um quadro de distribuição"
+ "api.cmd.panel_schedule": "Circuitos de um quadro de distribuição",
+ "api.cmd.set_3d_view": "Ajustar o zoom da vista 3D ou ligar ou desligar a sua caixa de corte"
 }

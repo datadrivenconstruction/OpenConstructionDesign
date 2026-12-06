@@ -80,5 +80,6 @@
  "api.cmd.route_mep": "Planifică o rețea trasată de la o sursă la ținte",
  "api.cmd.supply_fixtures": "Planifică apa și canalizarea pentru fiecare obiect sanitar",
  "api.cmd.power_devices": "Planifică circuite care alimentează dispozitive dintr-un tablou",
- "api.cmd.panel_schedule": "Circuitele unui tablou de distribuție"
+ "api.cmd.panel_schedule": "Circuitele unui tablou de distribuție",
+ "api.cmd.set_3d_view": "Potrivește zoomul vederii 3D sau activează ori dezactivează caseta ei de secțiune"
 }

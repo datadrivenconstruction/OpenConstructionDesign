@@ -56,5 +56,8 @@
  "ix.snap.param": "параметр",
  "ix.snap.free": "чөлөөт",
  "ix.help.title": "Одоогийн товчнууд: {tool}",
- "ix.now": "Одоо"
+ "ix.now": "Одоо",
+ "ix.hint.sec_start": "Огтлолын шугамын эхлэл",
+ "ix.hint.sec_end": "Шугамын төгсгөл: огтлолыг нэмнэ",
+ "ix.hint.sec_flip": "Харагдацын талыг эргүүлэх"
 }

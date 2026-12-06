@@ -42,5 +42,8 @@
   "one": "# skrytý prvek",
   "few": "# skryté prvky",
   "other": "# skrytých prvků"
- }
+ },
+ "ai.tool.set_view_props": "Změna vlastností pohledu",
+ "ai.tool.create_section": "Vytvoření řezu",
+ "ai.tool.set_3d_view": "Úprava 3D pohledu"
 }

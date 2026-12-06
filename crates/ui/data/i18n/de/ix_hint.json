@@ -56,5 +56,8 @@
  "ix.snap.param": "Parameter",
  "ix.snap.free": "frei",
  "ix.help.title": "Aktuelle Tasten: {tool}",
- "ix.now": "Jetzt"
+ "ix.now": "Jetzt",
+ "ix.hint.sec_start": "Anfang der Schnittlinie",
+ "ix.hint.sec_end": "Ende der Linie: fügt den Schnitt hinzu",
+ "ix.hint.sec_flip": "Ansichtsseite wenden"
 }

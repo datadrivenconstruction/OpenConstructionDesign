@@ -56,5 +56,8 @@
  "ix.snap.param": "parametar",
  "ix.snap.free": "slobodno",
  "ix.help.title": "Trenutne tipke: {tool}",
- "ix.now": "Sada"
+ "ix.now": "Sada",
+ "ix.hint.sec_start": "Početak linije presjeka",
+ "ix.hint.sec_end": "Kraj linije: dodaje presjek",
+ "ix.hint.sec_flip": "Okreni stranu pogleda"
 }

@@ -56,5 +56,8 @@
  "ix.snap.param": "พารามิเตอร์",
  "ix.snap.free": "อิสระ",
  "ix.help.title": "คีย์ตอนนี้: {tool}",
- "ix.now": "ตอนนี้"
+ "ix.now": "ตอนนี้",
+ "ix.hint.sec_start": "จุดเริ่มของเส้นหน้าตัด",
+ "ix.hint.sec_end": "จุดปลายของเส้น: เพิ่มหน้าตัด",
+ "ix.hint.sec_flip": "กลับด้านมุมมอง"
 }

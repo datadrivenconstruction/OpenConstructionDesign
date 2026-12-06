@@ -56,5 +56,8 @@
  "ix.snap.param": "매개변수",
  "ix.snap.free": "자유",
  "ix.help.title": "현재 키: {tool}",
- "ix.now": "지금"
+ "ix.now": "지금",
+ "ix.hint.sec_start": "단면선 시작점",
+ "ix.hint.sec_end": "선의 끝점: 단면을 추가",
+ "ix.hint.sec_flip": "뷰 방향 뒤집기"
 }

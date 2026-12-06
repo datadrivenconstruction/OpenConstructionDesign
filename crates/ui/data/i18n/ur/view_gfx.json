@@ -167,5 +167,22 @@
  "view_gfx.mat.surface_reset": "سطح کو کلاس کی قدروں پر ری سیٹ کریں",
  "view_gfx.unit.density": "kg/m³",
  "view_gfx.unit.conductivity": "W/(m·K)",
- "view_gfx.unit.specific_heat": "J/(kg·K)"
+ "view_gfx.unit.specific_heat": "J/(kg·K)",
+ "view_props.title": "ویو: {name}",
+ "view_props.scale": "اسکیل",
+ "view_props.scale_tip": "ویو کا ڈرائنگ اسکیل: متن، ٹیگز اور لائن کی موٹائی کا سائز طے کرتا ہے؛ شیٹس ویو کو اسی اسکیل پر رکھتی ہیں",
+ "view_props.zoom": "زوم",
+ "view_props.detail": "تفصیل کی سطح",
+ "view_props.crop": "کراپ",
+ "view_props.crop_none": "کوئی نہیں",
+ "view_props.crop_plan_tip": "پلان کو شیٹ پر اس کی ویوپورٹ سے کراپ کیا جاتا ہے",
+ "view_props.far_clip": "دور کا کلپ",
+ "view_props.far_clip_tip": "ویو کی گہرائی سے آگے کی چیزیں چھپائیں",
+ "view_props.far_depth": "ویو کی گہرائی",
+ "view_props.section_box_tip": "تھری ڈی ویو کو باکس سے کراپ کریں؛ سائز بدلنے کے لیے اس کے ہینڈل کھینچیں",
+ "view_props.template": "ویو ٹیمپلیٹ",
+ "view_props.template_none": "کوئی نہیں",
+ "view_props.template_tip": "ٹیمپلیٹ کچھ خصوصیات کو کنٹرول کرتا ہے: وہ “(ٹیمپلیٹ)” کے طور پر دکھائی دیتی ہیں اور ٹیمپلیٹ میں بدلی جاتی ہیں",
+ "view_props.by_template": "{value} (ٹیمپلیٹ)",
+ "view_props.refused": "ویو کی خصوصیات نہیں بدلیں: {why}"
 }

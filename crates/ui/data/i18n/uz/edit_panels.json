@@ -60,5 +60,6 @@
  "edit_panels.wt.arc_pts": "avval boshi va oxirini, so'ng radiusni kiriting",
  "edit_panels.wt.first_pt": "avval boshlang'ich nuqtani kiriting",
  "edit_panels.dim.min_refs": "kamida ikkita havolani ko'rsating",
- "edit_panels.dim.fail": "o'lcham yaratilmadi: {e}"
+ "edit_panels.dim.fail": "o'lcham yaratilmadi: {e}",
+ "edit_panels.sec.added_grips": "“{name}” qo'shildi: tomonni burish uchun o'qni, chuqurlikni belgilash uchun uzuq chetni suring"
 }

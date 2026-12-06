@@ -60,5 +60,6 @@
  "edit_panels.wt.arc_pts": "angiv start og slut, derefter radius",
  "edit_panels.wt.first_pt": "angiv først startpunktet",
  "edit_panels.dim.min_refs": "angiv mindst to referencer",
- "edit_panels.dim.fail": "mål ikke oprettet: {e}"
+ "edit_panels.dim.fail": "mål ikke oprettet: {e}",
+ "edit_panels.sec.added_grips": "„{name}“ tilføjet: træk i pilen for at vende siden og i den stiplede kant for at sætte dybden"
 }

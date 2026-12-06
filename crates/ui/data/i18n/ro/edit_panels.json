@@ -60,5 +60,6 @@
  "edit_panels.wt.arc_pts": "indicați începutul și sfârșitul, apoi raza",
  "edit_panels.wt.first_pt": "indicați mai întâi punctul de început",
  "edit_panels.dim.min_refs": "indicați cel puțin două referințe",
- "edit_panels.dim.fail": "cota nu a fost creată: {e}"
+ "edit_panels.dim.fail": "cota nu a fost creată: {e}",
+ "edit_panels.sec.added_grips": "„{name}” adăugată: trageți săgeata pentru a întoarce partea și muchia întreruptă pentru a stabili adâncimea"
 }

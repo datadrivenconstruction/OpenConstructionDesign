@@ -1,3 +1,5 @@
 {
- "plan.hud.fit": "พอดี"
+ "plan.hud.fit": "พอดี",
+ "plan.hud.scale_zoom": "มาตราส่วน 1:{scale} · ซูม {zoom}%",
+ "plan.hud.scale_tip": "คลิก: คุณสมบัติของมุมมอง (มาตราส่วน ช่วง รายละเอียด)"
 }

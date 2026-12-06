@@ -78,6 +78,7 @@ pub fn parts(
     painter: &Painter,
     rect: Rect,
     name: &str,
+    denom: f64,
     px_per_m: f64,
     u: Units,
     t: &Tokens,
@@ -85,7 +86,7 @@ pub fn parts(
     let bar_len = crate::plan_view::scale_bar_len(px_per_m, u);
     let bar_px = (bar_len * px_per_m) as f32;
     let bar_text = display_length(bar_len, u);
-    let scale = plan_hud::scale_text(px_per_m);
+    let scale = plan_hud::view_scale_text(denom, px_per_m);
     let fit = crate::tr("plan.hud.fit", &[]);
     let hud = plan_hud::layout(
         rect,
