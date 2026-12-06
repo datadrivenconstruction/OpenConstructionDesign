@@ -39,5 +39,5 @@
  "job.dxf.kind.proxy": "proxy objects",
  "job.dxf.kind.others": "other entities",
  "job.title.export": "Export",
- "job.stage.ai_tool": "Running an assistant tool"
+ "job.stage.ai_tool": "Running an AI assistant tool"
 }
