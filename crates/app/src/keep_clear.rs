@@ -6,7 +6,7 @@ use egui::{Id, Pos2, Rect, Vec2};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mark {
-    /// Bottom row of a view (chips and scale bar), or the bar over the selection.
+    /// Bottom row of a view: chips and scale bar.
     Row,
     /// Dimension value of the selected elements.
     Dim,
@@ -45,24 +45,7 @@ pub fn note(ctx: &egui::Context, mark: Mark, rect: Rect) {
 /// Marks of this frame or the last one; nothing once no such view is drawn.
 pub fn marks(ctx: &egui::Context) -> Vec<(Mark, Rect)> {
     let (id, pass) = (id(ctx), ctx.cumulative_pass_nr());
-    let mut v = ctx.data(|d| d.get_temp::<Marks>(id)).filter(|(p, _)| *p + 1 >= pass).map(|(_, v)| v).unwrap_or_default();
-    let bid = bar_id(ctx);
-    let bar = ctx.data(|d| d.get_temp::<(u64, Rect)>(bid)).filter(|(p, _)| *p + 1 >= pass);
-    v.extend(bar.map(|(_, r)| (Mark::Row, r)));
-    v
-}
-
-fn bar_id(ctx: &egui::Context) -> Id {
-    Id::new("ddc.canvas.keep_clear.bar").with(ctx.viewport_id())
-}
-
-/// The bar over the selection stood at `rect` this frame. It is drawn after the bars that ask,
-/// so it is kept apart from the views' marks, which each frame starts afresh.
-pub fn note_bar(ctx: &egui::Context, rect: Rect) {
-    if rect.is_positive() {
-        let (id, pass) = (bar_id(ctx), ctx.cumulative_pass_nr());
-        ctx.data_mut(|d| d.insert_temp(id, (pass, rect)));
-    }
+    ctx.data(|d| d.get_temp::<Marks>(id)).filter(|(p, _)| *p + 1 >= pass).map(|(_, v)| v).unwrap_or_default()
 }
 
 /// The marks of these kinds that reach into `inner`, at most `MAX` of them; the bottom row first.
