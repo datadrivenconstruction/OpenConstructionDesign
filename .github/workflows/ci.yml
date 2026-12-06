@@ -11,7 +11,7 @@ env:
 jobs:
   shots:
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - run: git config --global core.autocrlf false
         timeout-minutes: 2
@@ -29,6 +29,18 @@ jobs:
           save-if: false
       - uses: mozilla-actions/sccache-action@v0.0.9
         timeout-minutes: 3
+      - shell: bash
+        timeout-minutes: 15
+        env:
+          SCCACHE_GHA_ENABLED: "true"
+          RUSTC_WRAPPER: sccache
+        run: timeout 14m cargo build -p ddc-app --locked 2>&1 | tail -20 || true
+      - shell: bash
+        timeout-minutes: 15
+        env:
+          SCCACHE_GHA_ENABLED: "true"
+          RUSTC_WRAPPER: sccache
+        run: timeout 14m cargo build -p ddc-app --locked 2>&1 | tail -20 || true
       - shell: bash
         timeout-minutes: 15
         env:
