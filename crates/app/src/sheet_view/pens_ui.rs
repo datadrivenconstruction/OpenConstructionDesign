@@ -200,13 +200,22 @@ fn table_ui(ui: &mut egui::Ui, ru: bool, e: &mut PenEditor, issues: &[PenIssue])
     let th = ddc_ui::theme::of(ui.ctx());
     let mut changed = false;
     let name_issue = issues.iter().find(|i| i.key().starts_with("pens.err.name")).map(|i| issue_text(ru, i));
-    widgets::form::field_row(ui, &th, &msg(ru, "pens.name", &[]), kit::ROW_LABEL_W, |ui, _| {
-        let r = ui.add(
-            egui::TextEdit::singleline(&mut e.set.name)
-                .char_limit(io::PEN_NAME_MAX)
-                .desired_width(ui.available_width()),
-        );
-        changed |= r.changed();
+    let name_key = msg(ru, "pens.name", &[]);
+    widgets::form::field_row(ui, &th, &name_key, kit::ROW_LABEL_W, |ui, lid| {
+        let w = ui.available_width();
+        let r = widgets::TextField::new(&mut e.set.name)
+            .id_salt("pens.name")
+            .labelled_by(lid, &name_key)
+            .width(w)
+            .error(name_issue.is_some())
+            .show(ui, &th)
+            .response;
+        if r.changed() {
+            if let Some((cut, _)) = e.set.name.char_indices().nth(io::PEN_NAME_MAX) {
+                e.set.name.truncate(cut);
+            }
+            changed = true;
+        }
         mark(ui, &th, &r, name_issue);
     });
     let bases = [msg(ru, "dset.dlg.std_iso", &[]), msg(ru, "dset.dlg.std_gost", &[])];
