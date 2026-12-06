@@ -201,6 +201,8 @@ pub const CLASS_REFS: &str = "IFC.Classification.";
 pub const VALUE_TYPES: &str = "IFC.ValueTypes";
 /// GlobalId of the element's type object (with `IFC.Type`, `IFC.TypeClass`).
 pub const TYPE_GID: &str = "IFC.TypeGlobalId";
+/// `Set.Property` keys (`;`-separated) the element has only from its type object.
+pub const TYPE_SETS: &str = "IFC.TypeSets";
 
 /// Properties, and the IFC value type of each single value ("Set.Name" -> type).
 struct Out(Vec<PProp>, std::collections::BTreeMap<String, String>);
@@ -236,6 +238,24 @@ impl Out {
 }
 
 impl Ctx<'_> {
+    /// `Set.Property` keys of the property sets `sets`.
+    fn set_keys(&self, sets: impl Iterator<Item = u32>) -> Vec<String> {
+        let mut out = vec![];
+        for ps in sets {
+            let Some(set) = self.name_of(ps, 2).filter(|_| self.f.type_of(ps) == Some("IFCPROPERTYSET")) else {
+                continue;
+            };
+            let Some(a) = self.f.leaf(ps) else { continue };
+            let a: &[Value] = &a;
+            for p in Rd::refs_at(a, 4) {
+                if let Some(n) = self.name_of(p, 0) {
+                    out.push(format!("{set}.{n}"));
+                }
+            }
+        }
+        out
+    }
+
     fn name_of(&self, id: u32, arg: usize) -> Option<String> {
         let a = self.f.leaf(id)?;
         Rd::at(&a, arg)
@@ -469,6 +489,16 @@ impl Ctx<'_> {
             if let Some(te) = f.get(*t) {
                 for ps in Rd::refs(te, 5) {
                     self.set(&mut o, ps);
+                }
+                // properties only the type has: the exporter writes them back on the type
+                let own = self.set_keys(self.props.get(&id).into_iter().flatten().copied());
+                let only: Vec<String> = self
+                    .set_keys(Rd::refs(te, 5).into_iter())
+                    .into_iter()
+                    .filter(|k| !own.contains(k) && !k.contains(';'))
+                    .collect();
+                if !only.is_empty() {
+                    o.text(TYPE_SETS, Some(only.join(";").as_str()));
                 }
             }
         }
