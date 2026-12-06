@@ -230,6 +230,7 @@ pub const WIRED: &[&str] = &[
     "view.level_up",
     "view.level_down",
     "view.underlay",
+    "mgr.underlays",
     "mgr.units",
     "mgr.settings",
     "mgr.import_cad",
@@ -942,6 +943,7 @@ impl EditorApp {
                 }
             }
             "mgr.import_cad" => self.import_open = true,
+            "mgr.underlays" => self.plan.drawings.layers_open = true,
             "edit.copy"
                 if self.workspace().docks.iter().any(|d| {
                     d.panel == PanelId::DataTable && d.side != workspace::Side::Hidden
