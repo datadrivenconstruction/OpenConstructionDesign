@@ -32,7 +32,6 @@
  "edit_panels.sec.west": "西側立面",
  "edit_panels.sec.start": "断面: 線の始点",
  "edit_panels.sec.end": "断面: 線の終点",
- "edit_panels.sec.depth": "断面: 奥行きと見る側",
  "edit_panels.sec.flipped": "ビューを反転しました",
  "edit_panels.sec.deleted": "ビューを削除しました",
  "edit_panels.sec.add_fail": "ビューを追加できませんでした: {e}",

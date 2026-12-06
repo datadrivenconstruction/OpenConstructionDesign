@@ -32,7 +32,6 @@
  "edit_panels.sec.west": "G'arb fasadi",
  "edit_panels.sec.start": "kesim: chiziq boshi",
  "edit_panels.sec.end": "kesim: chiziq oxiri",
- "edit_panels.sec.depth": "kesim: chuqurlik va ko'rish tomoni",
  "edit_panels.sec.flipped": "ko'rinish ag'darildi",
  "edit_panels.sec.deleted": "ko'rinish o'chirildi",
  "edit_panels.sec.add_fail": "ko'rinish qo'shilmadi: {e}",

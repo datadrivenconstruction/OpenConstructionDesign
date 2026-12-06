@@ -32,7 +32,6 @@
  "edit_panels.sec.west": "Όψη δυτικά",
  "edit_panels.sec.start": "τομή: αρχή γραμμής",
  "edit_panels.sec.end": "τομή: τέλος γραμμής",
- "edit_panels.sec.depth": "τομή: βάθος και πλευρά προβολής",
  "edit_panels.sec.flipped": "η προβολή αντιστράφηκε",
  "edit_panels.sec.deleted": "η προβολή διαγράφηκε",
  "edit_panels.sec.add_fail": "η προβολή δεν προστέθηκε: {e}",

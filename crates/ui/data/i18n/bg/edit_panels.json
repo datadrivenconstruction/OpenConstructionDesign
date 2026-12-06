@@ -32,7 +32,6 @@
  "edit_panels.sec.west": "Фасада запад",
  "edit_panels.sec.start": "разрез: начало на линията",
  "edit_panels.sec.end": "разрез: край на линията",
- "edit_panels.sec.depth": "разрез: дълбочина и страна на изгледа",
  "edit_panels.sec.flipped": "изгледът е обърнат",
  "edit_panels.sec.deleted": "изгледът е изтрит",
  "edit_panels.sec.add_fail": "изгледът не е добавен: {e}",

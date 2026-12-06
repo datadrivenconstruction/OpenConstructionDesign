@@ -32,7 +32,6 @@
  "edit_panels.sec.west": "Vestfacade",
  "edit_panels.sec.start": "snit: linjens startpunkt",
  "edit_panels.sec.end": "snit: linjens slutpunkt",
- "edit_panels.sec.depth": "snit: dybde og visningsside",
  "edit_panels.sec.flipped": "visning vendt",
  "edit_panels.sec.deleted": "visning slettet",
  "edit_panels.sec.add_fail": "visning ikke tilføjet: {e}",

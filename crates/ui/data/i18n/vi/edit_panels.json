@@ -32,7 +32,6 @@
  "edit_panels.sec.west": "Mặt đứng tây",
  "edit_panels.sec.start": "mặt cắt: điểm đầu đường",
  "edit_panels.sec.end": "mặt cắt: điểm cuối đường",
- "edit_panels.sec.depth": "mặt cắt: độ sâu và phía nhìn",
  "edit_panels.sec.flipped": "đã lật góc nhìn",
  "edit_panels.sec.deleted": "đã xóa góc nhìn",
  "edit_panels.sec.add_fail": "chưa thêm góc nhìn: {e}",

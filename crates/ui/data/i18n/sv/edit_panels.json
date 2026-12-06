@@ -32,7 +32,6 @@
  "edit_panels.sec.west": "Fasad väst",
  "edit_panels.sec.start": "sektion: linjens start",
  "edit_panels.sec.end": "sektion: linjens slut",
- "edit_panels.sec.depth": "sektion: djup och vysida",
  "edit_panels.sec.flipped": "vy vänd",
  "edit_panels.sec.deleted": "vy borttagen",
  "edit_panels.sec.add_fail": "vyn lades inte till: {e}",

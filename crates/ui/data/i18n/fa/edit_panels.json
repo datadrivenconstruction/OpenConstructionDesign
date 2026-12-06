@@ -32,7 +32,6 @@
  "edit_panels.sec.west": "نمای ارتفاعی غربی",
  "edit_panels.sec.start": "برش: ابتدای خط",
  "edit_panels.sec.end": "برش: انتهای خط",
- "edit_panels.sec.depth": "برش: عمق و سمت نما",
  "edit_panels.sec.flipped": "نما برعکس شد",
  "edit_panels.sec.deleted": "نما حذف شد",
  "edit_panels.sec.add_fail": "نما اضافه نشد: {e}",

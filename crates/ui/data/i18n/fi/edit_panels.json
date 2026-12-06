@@ -32,7 +32,6 @@
  "edit_panels.sec.west": "Länsijulkisivu",
  "edit_panels.sec.start": "leikkaus: viivan alku",
  "edit_panels.sec.end": "leikkaus: viivan loppu",
- "edit_panels.sec.depth": "leikkaus: syvyys ja katselusuunta",
  "edit_panels.sec.flipped": "näkymä käännetty",
  "edit_panels.sec.deleted": "näkymä poistettu",
  "edit_panels.sec.add_fail": "näkymää ei lisätty: {e}",
