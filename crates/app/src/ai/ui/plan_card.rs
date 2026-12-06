@@ -1363,7 +1363,7 @@ fn as_is_button(ui: &mut Ui, cx: &Cx<'_>, plan: &PlanView, f: &Facts, stale: boo
     }
 }
 
-fn apply_why(
+pub(super) fn apply_why(
     f: &Facts,
     plan: &PlanView,
     stale: bool,

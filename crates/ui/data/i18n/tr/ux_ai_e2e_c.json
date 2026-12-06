@@ -1,0 +1,6 @@
+{
+ "ux_ai_e2e_c.badge.apply": "Uygula",
+ "ux_ai_e2e_c.badge.apply_tip": "Taslağı modele tek bir geri alma adımı olarak yazar. Taslağın kartı gizliyse önce kart açılır.",
+ "ux_ai_e2e_c.badge.reject": "Reddet",
+ "ux_ai_e2e_c.badge.reject_tip": "Taslağı atar. Model olduğu gibi kalır. Taslak gösterilirken Geri al da aynısını yapar."
+}

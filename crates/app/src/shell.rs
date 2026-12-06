@@ -811,6 +811,9 @@ impl EditorApp {
             self.sh.ribbon.peek = false;
             self.chrome.fold.reveal = false;
         }
+        if id == "edit.undo" && crate::ai::ui::draft_badge::undo_rejects() {
+            return self.run_cmd("ai.reject");
+        }
         if let Some(h) = self.handlers.get(id).copied() {
             crate::roof_edge_tools::reset();
             h(self);
@@ -1324,6 +1327,7 @@ impl EditorApp {
         crate::rebar_ui::note_view_area(ctx, area);
         self.chrome.fold.canvas = Some(area);
         crate::ai::ui::overlay(self, ctx, area);
+        crate::ai::ui::draft_badge::run_picked(self);
         crate::ai::ui::card::frame(self, ctx, area);
         crate::quick::frame(self, ctx, area, &mut fire);
         self.panel_overlays(ctx, &ws, area, &t, &mut fire);

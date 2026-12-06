@@ -120,7 +120,7 @@
  "cmd.mgr.grid.desc": "Vytvoří osu mřížky nebo celé rozvržení mřížky. Klikněte na dva body, Esc zruší.",
  "cmd.mgr.coords.desc": "Otevře souřadnice projektu a georeferenci: počátek, otočení a polohu na pozemku.",
  "cmd.mgr.library.desc": "Otevře knihovnu rodin. Vyberte rodinu pro načtení do projektu.",
- "cmd.mgr.load.desc": "Načte rodinu ze souboru do projektu. Vyberte soubor rodiny.",
+ "cmd.mgr.load.desc": "Otevře soubor rodiny (.fam, .ddcf), zkontroluje jej a přidá do Mé knihovny. Projekt se změní, až ji umístíte.",
  "cmd.mgr.types.desc": "Otevře typy vybrané kategorie: vytvoření, úprava a smazání.",
  "cmd.mgr.params.desc": "Otevře parametry rodiny: přidání, úprava a smazání.",
  "cmd.mgr.purge.desc": "Najde nepoužité typy a rodiny a po potvrzení je odstraní z projektu.",
