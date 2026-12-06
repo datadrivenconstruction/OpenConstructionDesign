@@ -1644,15 +1644,9 @@ impl Lane {
         at: Option<Pos2>,
         to_w: &dyn Fn(Pos2) -> V2,
     ) -> bool {
-        let Some((room, c)) = at.and_then(|p| crate::plan_view::room_label_at(ctx, p)) else {
-            return false;
-        };
-        match TagEdit::for_room(ed, room, to_w(c)) {
-            Ok(e) => self.tag_edit = Some(e),
-            Err(why) => ed.say(Severity::Refusal, why),
-        }
-        true
-    }
+        let _ = (ctx, ed, at, to_w);
+        false
+}
 
     /// Enter (`accept`) writes the edit as one operation, Esc drops it.
     pub fn finish_tag_edit(&mut self, ed: &mut Editor, accept: bool) {
