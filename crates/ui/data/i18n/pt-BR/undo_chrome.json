@@ -1,5 +1,6 @@
 {
  "undo.action": "Desfazer",
  "undo.action_keys": "Desfazer ({keys})",
- "undo.ai_applied": "Alterações aplicadas"
+ "undo.ai_applied": "Alterações aplicadas",
+ "undo.ai_step": "IA: {title}"
 }

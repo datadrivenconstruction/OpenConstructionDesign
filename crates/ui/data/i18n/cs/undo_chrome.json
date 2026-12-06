@@ -1,5 +1,6 @@
 {
  "undo.action": "Zpět",
  "undo.action_keys": "Zpět ({keys})",
- "undo.ai_applied": "Změny použity"
+ "undo.ai_applied": "Změny použity",
+ "undo.ai_step": "AI: {title}"
 }

@@ -1,5 +1,6 @@
 {
  "undo.action": "Ongedaan maken",
  "undo.action_keys": "Ongedaan maken ({keys})",
- "undo.ai_applied": "Wijzigingen toegepast"
+ "undo.ai_applied": "Wijzigingen toegepast",
+ "undo.ai_step": "AI: {title}"
 }

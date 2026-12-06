@@ -1,0 +1,6 @@
+# T7.2: one toast after Apply; the undo step reads "AI: <title>". Needs the ai-demo build.
+size 1600x1000
+ai-demo build
+ai-apply optional
+frames 30
+shot apply_one_toast.png

@@ -63,6 +63,8 @@ mod tests_draft_contract;
 #[cfg(test)]
 mod ux_e2e_a_tests;
 #[cfg(test)]
+mod ux_e2e_b_tests;
+#[cfg(test)]
 pub(crate) mod tests_modes;
 
 use super::plan::PlanView;
@@ -572,6 +574,8 @@ pub struct PanelUi {
     session_profile: String,
     project: Option<String>,
     chat_loaded: bool,
+    /// The conversation came from the project file and nothing was said since: it waits for no one.
+    restored: bool,
     chat_dirty: bool,
     /// The last chat save failed; its note is already in the log.
     chat_failed: bool,
@@ -799,6 +803,10 @@ impl PanelUi {
         self.log = chat_entries(rows);
         self.after.clear();
         self.chat_loaded = true;
+        self.restored = !self.log.is_empty();
+        if self.restored {
+            self.card.fold_restored(self.log.len());
+        }
         self.chat_dirty = false;
         self.chat_failed = false;
         self.sent.clear();
@@ -1239,6 +1247,7 @@ impl PanelUi {
         self.auto_runs = 0;
         self.recomputed = false;
         self.values.next_request();
+        self.restored = false;
         self.log.push(Entry::User(text.clone()));
         self.trim_log();
         self.chat_dirty = true;
@@ -1434,6 +1443,7 @@ impl PanelUi {
                 } else {
                     app.sh.toasts.push(level, text, None);
                 }
+                name_applied_step(app, op_seq);
             }
             Some(Err(e)) => {
                 self.error = Some(e);
@@ -2228,6 +2238,26 @@ fn zoom(app: &mut EditorApp, b: &Aabb, level: Option<i64>) {
     rel.min.z -= dz;
     rel.max.z -= dz;
     card::fit_camera(&mut app.view.camera, &rel, 1.6, pane);
+}
+
+/// One toast for an Apply: the status line that said the same is dropped, and the undo step
+/// reads "AI: <title of the batch>" in Undo and in the toast.
+fn name_applied_step(app: &mut EditorApp, op_seq: i64) {
+    let said = crate::tr("undo.ai_applied", &[]);
+    if app.ed.status.as_deref() == Some(said.as_str()) {
+        app.ed.status = None;
+        app.ed.status_sev = None;
+        app.ed.undo_offer = None;
+    }
+    let Some(batch) = app.ed.model.ai_batches().unwrap_or_default().into_iter().find(|b| b.op_seq == op_seq) else {
+        return;
+    };
+    let name = if batch.title.is_empty() {
+        crate::tr("ai.hist.untitled", &[])
+    } else {
+        crate::tr("undo.ai_step", &[("title", &batch.title)])
+    };
+    app.ed.name_top_step(name);
 }
 
 /// Toast for the end of an agent proposal's Apply: success, stale hint, or the reason. No journal
