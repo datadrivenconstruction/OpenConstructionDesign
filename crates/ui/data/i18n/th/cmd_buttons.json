@@ -14,5 +14,6 @@
  "tool.equipment": "อุปกรณ์",
  "hint.equipment.place": "อุปกรณ์: เลือกตำแหน่ง · Esc เพื่อออก",
  "cmd_buttons.table.opened": "เปิดตารางข้างโมเดลแล้ว",
- "cmd_buttons.circuits.tip": "เปิดรายการวงจรไฟฟ้าของโมเดลนี้"
+ "cmd_buttons.circuits.tip": "เปิดรายการวงจรไฟฟ้าของโมเดลนี้",
+ "cmd_buttons.plan.already": "คุณอยู่ในมุมมองแปลนแล้ว"
 }

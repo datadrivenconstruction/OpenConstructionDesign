@@ -14,5 +14,6 @@
  "tool.equipment": "Equipment",
  "hint.equipment.place": "Equipment: pick the location · Esc to exit",
  "cmd_buttons.table.opened": "Table opened beside the model",
- "cmd_buttons.circuits.tip": "Open the list of electrical circuits of this model"
+ "cmd_buttons.circuits.tip": "Open the list of electrical circuits of this model",
+ "cmd_buttons.plan.already": "Already in the plan view"
 }

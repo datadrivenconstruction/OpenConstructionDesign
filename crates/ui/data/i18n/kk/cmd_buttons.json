@@ -14,5 +14,6 @@
  "tool.equipment": "Жабдық",
  "hint.equipment.place": "Жабдық: орнын таңдаңыз · Esc — шығу",
  "cmd_buttons.table.opened": "Кесте модель жанында ашылды",
- "cmd_buttons.circuits.tip": "Осы модельдің электр тізбектерінің тізімін ашу"
+ "cmd_buttons.circuits.tip": "Осы модельдің электр тізбектерінің тізімін ашу",
+ "cmd_buttons.plan.already": "Сіз жоспар көрінісіндесіз"
 }

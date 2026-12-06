@@ -14,5 +14,6 @@
  "tool.equipment": "उपकरण",
  "hint.equipment.place": "उपकरण: स्थान चुनें · बाहर निकलने के लिए Esc",
  "cmd_buttons.table.opened": "टेबल मॉडल के साथ खुल गई",
- "cmd_buttons.circuits.tip": "इस मॉडल की विद्युत सर्किट सूची खोलें"
+ "cmd_buttons.circuits.tip": "इस मॉडल की विद्युत सर्किट सूची खोलें",
+ "cmd_buttons.plan.already": "आप पहले से प्लान दृश्य में हैं"
 }

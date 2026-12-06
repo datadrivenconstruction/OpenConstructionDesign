@@ -14,5 +14,6 @@
  "tool.equipment": "Utrustning",
  "hint.equipment.place": "Utrustning: välj platsen · Esc för att avsluta",
  "cmd_buttons.table.opened": "Tabellen öppnades bredvid modellen",
- "cmd_buttons.circuits.tip": "Öppna listan över elkretsar i den här modellen"
+ "cmd_buttons.circuits.tip": "Öppna listan över elkretsar i den här modellen",
+ "cmd_buttons.plan.already": "Du är redan i planvyn"
 }

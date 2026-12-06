@@ -14,5 +14,6 @@
  "tool.equipment": "تجهیزات",
  "hint.equipment.place": "تجهیزات: مکان را انتخاب کنید · Esc — خروج",
  "cmd_buttons.table.opened": "جدول کنار مدل باز شد",
- "cmd_buttons.circuits.tip": "فهرست مدارهای برق این مدل را باز می‌کند"
+ "cmd_buttons.circuits.tip": "فهرست مدارهای برق این مدل را باز می‌کند",
+ "cmd_buttons.plan.already": "هم‌اکنون در نمای پلان هستید"
 }

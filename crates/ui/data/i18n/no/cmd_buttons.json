@@ -14,5 +14,6 @@
  "tool.equipment": "Utstyr",
  "hint.equipment.place": "Utstyr: velg plassering · Esc for å avslutte",
  "cmd_buttons.table.opened": "Tabell åpnet ved siden av modellen",
- "cmd_buttons.circuits.tip": "Åpne listen over elektriske kretser i denne modellen"
+ "cmd_buttons.circuits.tip": "Åpne listen over elektriske kretser i denne modellen",
+ "cmd_buttons.plan.already": "Du er allerede i plantegningen"
 }

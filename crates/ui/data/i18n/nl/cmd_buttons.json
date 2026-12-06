@@ -14,5 +14,6 @@
  "tool.equipment": "Installatie",
  "hint.equipment.place": "Installatie: kies de locatie · Esc — afsluiten",
  "cmd_buttons.table.opened": "Tabel geopend naast het model",
- "cmd_buttons.circuits.tip": "Open de lijst met elektrische circuits van dit model"
+ "cmd_buttons.circuits.tip": "Open de lijst met elektrische circuits van dit model",
+ "cmd_buttons.plan.already": "U bent al in de plattegrondweergave"
 }

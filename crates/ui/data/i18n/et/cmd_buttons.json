@@ -14,5 +14,6 @@
  "tool.equipment": "Seadmed",
  "hint.equipment.place": "Seadmed: vali asukoht · Esc — välju",
  "cmd_buttons.table.opened": "Tabel avati mudeli kõrval",
- "cmd_buttons.circuits.tip": "Ava selle mudeli elektriahelate loend"
+ "cmd_buttons.circuits.tip": "Ava selle mudeli elektriahelate loend",
+ "cmd_buttons.plan.already": "Olete juba plaanivaates"
 }

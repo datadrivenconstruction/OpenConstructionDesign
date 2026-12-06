@@ -14,5 +14,6 @@
  "tool.equipment": "Ekipman",
  "hint.equipment.place": "Ekipman: konumu seçin · Çıkmak için Esc",
  "cmd_buttons.table.opened": "Tablo modelin yanında açıldı",
- "cmd_buttons.circuits.tip": "Bu modelin elektrik devrelerinin listesini açar"
+ "cmd_buttons.circuits.tip": "Bu modelin elektrik devrelerinin listesini açar",
+ "cmd_buttons.plan.already": "Zaten plan görünümündesiniz"
 }

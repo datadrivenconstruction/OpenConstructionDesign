@@ -1251,8 +1251,11 @@ fn dialogs(a: &mut EditorApp, ctx: &egui::Context) {
             Dialog::GroupName(name) => {
                 ui.label(t("clip.group_prompt"));
                 let r = ui.text_edit_singleline(name);
-                if !r.has_focus() && !r.lost_focus() {
+                // focus once: a field that takes it back every frame keeps Esc from closing the window
+                let fid = egui::Id::new("clip.group_name.focused");
+                if !ui.data(|d| d.get_temp::<bool>(fid)).unwrap_or(false) {
                     r.request_focus();
+                    ui.data_mut(|d| d.insert_temp(fid, true));
                 }
                 ui.add_space(6.0);
                 accept = primary(ui, &t("clip.group_action"));
@@ -1274,6 +1277,9 @@ fn dialogs(a: &mut EditorApp, ctx: &egui::Context) {
                 }
             }
         });
+    if !open || accept || chosen.is_some() {
+        ctx.data_mut(|d| d.remove_temp::<bool>(egui::Id::new("clip.group_name.focused")));
+    }
     if !open {
         return;
     }
@@ -1312,6 +1318,32 @@ fn dialogs(a: &mut EditorApp, ctx: &egui::Context) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// T2.3: the group-name window closes on Esc; its field does not take the focus back every frame.
+    #[test]
+    fn the_group_name_window_closes_on_esc() {
+        use ddc_ui::Lang;
+        let mut a = crate::layout_contract::app_in(Lang::En);
+        with(|s| s.dialog = Some(Dialog::GroupName("Group 1".into())));
+        let ctx = ddc_ui::theme::headless_ctx();
+        ctx.set_fonts(ddc_ui::theme::font_definitions());
+        let esc = egui::Event::Key {
+            key: egui::Key::Escape,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        };
+        for events in [vec![], vec![], vec![esc.clone()], vec![], vec![esc]] {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 720.0))),
+                events,
+                ..Default::default()
+            };
+            let _ = ctx.run(input, |c| dialogs(&mut a, c));
+        }
+        assert!(with(|s| s.dialog.is_none()), "two Esc presses close the window");
+    }
     use ddc_model::{LayerSpec, WallSpec};
 
     fn editor() -> (Editor, i64) {

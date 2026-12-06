@@ -14,5 +14,6 @@
  "tool.equipment": "Εξοπλισμός",
  "hint.equipment.place": "Εξοπλισμός: επιλέξτε θέση · Esc — έξοδος",
  "cmd_buttons.table.opened": "Ο πίνακας άνοιξε δίπλα στο μοντέλο",
- "cmd_buttons.circuits.tip": "Άνοιγμα της λίστας των ηλεκτρικών κυκλωμάτων του μοντέλου"
+ "cmd_buttons.circuits.tip": "Άνοιγμα της λίστας των ηλεκτρικών κυκλωμάτων του μοντέλου",
+ "cmd_buttons.plan.already": "Είστε ήδη στην προβολή κάτοψης"
 }

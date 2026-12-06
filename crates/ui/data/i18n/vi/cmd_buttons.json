@@ -14,5 +14,6 @@
  "tool.equipment": "Thiết bị",
  "hint.equipment.place": "Thiết bị: chọn vị trí · Esc để thoát",
  "cmd_buttons.table.opened": "Đã mở bảng bên cạnh mô hình",
- "cmd_buttons.circuits.tip": "Mở danh sách mạch điện của mô hình này"
+ "cmd_buttons.circuits.tip": "Mở danh sách mạch điện của mô hình này",
+ "cmd_buttons.plan.already": "Bạn đã ở chế độ xem mặt bằng"
 }

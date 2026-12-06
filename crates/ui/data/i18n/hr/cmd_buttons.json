@@ -14,5 +14,6 @@
  "tool.equipment": "Oprema",
  "hint.equipment.place": "Oprema: odaberite mjesto · Esc za izlaz",
  "cmd_buttons.table.opened": "Tablica otvorena uz model",
- "cmd_buttons.circuits.tip": "Otvara popis električnih strujnih krugova ovog modela"
+ "cmd_buttons.circuits.tip": "Otvara popis električnih strujnih krugova ovog modela",
+ "cmd_buttons.plan.already": "Već ste u tlocrtnom prikazu"
 }
