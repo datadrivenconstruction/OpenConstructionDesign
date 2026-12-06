@@ -1,3 +1,5 @@
 {
- "plan.hud.fit": "Potrivește"
+ "plan.hud.fit": "Potrivește",
+ "plan.hud.scale_zoom": "Scară 1:{scale} · Zoom {zoom}%",
+ "plan.hud.scale_tip": "Clic: proprietățile vederii (scară, interval, detaliu)"
 }

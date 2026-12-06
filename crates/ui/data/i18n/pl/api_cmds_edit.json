@@ -22,5 +22,7 @@
  "api.cmd.measure_save": "Zapisz pomiar w widoku",
  "api.cmd.edit_mass": "Dodaj krok historii do bryły: wyciągnięcie, szkic, powłoka, zaokrąglenie, fazowanie, odsunięcie lub podział",
  "api.cmd.mass_to_family": "Utwórz rodzinę komponentów z osi czasu bryły",
- "api.cmd.set_georef": "Ustaw georeferencję: punkt bazowy, obrót, skala, układ współrzędnych"
+ "api.cmd.set_georef": "Ustaw georeferencję: punkt bazowy, obrót, skala, układ współrzędnych",
+ "api.cmd.set_view_props": "Zmień skalę, poziom szczegółowości, zasięg widoku, odcięcie dalekie lub szablon widoku",
+ "api.cmd.create_section": "Utwórz widok przekroju wzdłuż linii"
 }

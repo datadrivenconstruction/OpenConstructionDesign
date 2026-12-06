@@ -1,5 +1,8 @@
 {
  "ix.hint.variant": "variante siguiente",
  "ix.val.snap": "Referencia",
- "ix.snap.gridaxis": "línea de rejilla"
+ "ix.snap.gridaxis": "línea de rejilla",
+ "ix.hint.sec_start": "Inicio de la línea de sección",
+ "ix.hint.sec_end": "Final de la línea: añade la sección",
+ "ix.hint.sec_flip": "Girar el lado de la vista"
 }

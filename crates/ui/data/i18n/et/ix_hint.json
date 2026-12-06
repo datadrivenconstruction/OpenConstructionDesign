@@ -56,5 +56,8 @@
  "ix.snap.param": "parameeter",
  "ix.snap.free": "vaba",
  "ix.help.title": "Praegused klahvid: {tool}",
- "ix.now": "Praegu"
+ "ix.now": "Praegu",
+ "ix.hint.sec_start": "Lõikejoone algus",
+ "ix.hint.sec_end": "Joone lõpp: lisab lõike",
+ "ix.hint.sec_flip": "Pööra vaate külge"
 }

@@ -128,7 +128,7 @@
  "hint.curtain.first": "幕墙：拾取起点 · Tab 捕捉 · Esc 取消",
  "hint.curtain.next": "幕墙：拾取终点 · Space 翻转 · Esc 完成",
  "hint.opening.place": "洞口：悬停于墙上并点击 · 输入偏移量 · Space 切换侧 · F 铰链 · Esc 取消",
- "hint.section.first": "剖面：拾取线段起点和终点 · Space 翻转视图 · Esc 取消",
+ "hint.section.first": "剖面：拾取线段起点 · Esc 取消",
  "status.grid": "网格 {step} m",
  "status.input": "输入：{v}",
  "status.on": "开",
@@ -188,5 +188,6 @@
  "warn.count": {
   "=0": "无警告",
   "other": "# 个警告"
- }
+ },
+ "hint.section.next": "剖面：拾取线段终点，视图朝向其左侧 · Space 翻转视图 · Esc 放弃该点"
 }

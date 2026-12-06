@@ -413,3 +413,48 @@ fn planned_levels_carry_their_floors_and_columns() {
     let n = |t: &str| -> i64 { ed.model.sql().query_row(&format!("SELECT count(*) FROM {t}"), [], |r| r.get(0)).unwrap() };
     assert_eq!((n("level"), n("slab"), n("col")), (6, 6, 36));
 }
+
+#[test]
+fn set_view_props_matches_the_properties_panel() {
+    use ddc_app::view_props::{apply, Patch};
+    use ddc_model::{DetailLevel, ViewKey};
+    let args = |f: &Fx| json!({"title": "View", "view": lv(f.ground), "scale": 50, "detail": "fine", "cut": 1.5});
+    same_as_ui("set_view_props", args, |t| {
+        let p = Patch { scale: Some(50.0), detail: Some(DetailLevel::Fine), cut: Some(1.5), ..Default::default() };
+        assert!(apply(&mut t.ed, ViewKey::Plan(t.ground), p));
+    });
+}
+
+#[test]
+fn create_section_matches_the_two_click_tool() {
+    let args = |_: &Fx| json!({"title": "Cut", "a": [-1.0, 3.0], "b": [9.0, 3.0], "flip": true, "depth": 5.0});
+    let reply = same_as_ui("create_section", args, |t| {
+        let name = t.ed.next_section_name();
+        let (a, b) = (ddc_geom::v2(-1.0, 3.0), ddc_geom::v2(9.0, 3.0));
+        let mut s = ddc_app::editor::sec::section_two_points(&name, a, b, true).unwrap();
+        s.depth = 5.0;
+        t.ed.add_view(&s).unwrap();
+    });
+    assert!(created(&reply).iter().any(|c| c.starts_with("view_def:")), "{reply}");
+}
+
+#[test]
+fn view_tools_refuse_what_the_panel_refuses_and_leave_the_model() {
+    for args in [
+        json!({"title": "x", "view": "3d", "scale": 50}),
+        json!({"title": "x", "view": "level:999999", "detail": "fine"}),
+        json!({"title": "x", "view": "Upper", "detail": "ultra"}),
+        json!({"title": "x", "view": "Upper"}),
+    ] {
+        let mut fx = fixture();
+        let before = live_hash(&fx.ed.model);
+        let (_s, provider) = run(&mut fx.ed, vec![tool("set_view_props", args.clone())]);
+        let results = tool_results(&provider);
+        assert!(results.iter().any(|r| r.1), "{args}: refused, {results:?}");
+        assert_eq!(live_hash(&fx.ed.model), before, "{args}");
+    }
+    let mut fx = fixture();
+    let zero = json!({"title": "x", "a": [1.0, 1.0], "b": [1.0, 1.0]});
+    let (_s, provider) = run(&mut fx.ed, vec![tool("create_section", zero)]);
+    assert!(tool_results(&provider).iter().any(|r| r.1), "a line with no length is refused");
+}

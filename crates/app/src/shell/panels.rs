@@ -756,6 +756,16 @@ impl EditorApp {
         let fold_keys = self.fold_keys(fold::CMD_PROPS);
         let erp_keys = self.fold_keys(crate::erp_panel::CMD_PANEL);
         let erp_mark = crate::erp_panel::mark::view(self);
+        let view_key = crate::view_gfx_ui::active_view(self);
+        let shown = crate::view_props::Shown {
+            px_per_m: match view_key {
+                ddc_model::ViewKey::Plan(_) => Some(self.plan.scale),
+                ddc_model::ViewKey::Section(_) => Some(self.sview.scale).filter(|s| *s > 0.0),
+                ddc_model::ViewKey::ThreeD => None,
+            },
+            section_box: self.view.section_box.is_some(),
+        };
+        let mut view_act = None;
         let (ed, edit) = (&mut self.ed, &mut self.edit);
         let (th, c) = (&self.sh.theme, &self.sh.cat);
         let mut export = false;
@@ -786,6 +796,10 @@ impl EditorApp {
                 crate::erp_panel::show_at(self, m.el);
                 return;
             }
+        }
+        // nothing selected: the active view's own properties come first
+        if ed.selection.is_empty() {
+            view_act = crate::view_props::panel(ui, ed, view_key, &shown);
         }
         // typed without Enter: gone with the selection, or it would look saved on return
         let edited = self.chrome.room_edit.as_ref().map(|b| b.0);
@@ -1115,6 +1129,11 @@ impl EditorApp {
             if ui_kit::heading(ui, &self.sh.cat.t("props.model")) {
                 self.model_totals(ui, t);
             }
+        }
+        match view_act {
+            Some(crate::view_props::Act::Fit) => _ = self.run_cmd("view.zoom_fit"),
+            Some(crate::view_props::Act::SectionBox) => _ = self.run_cmd("view.section_box"),
+            None => {}
         }
         ui_kit::hint_footer(ui);
     }

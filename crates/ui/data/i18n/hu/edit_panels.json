@@ -60,5 +60,6 @@
  "edit_panels.wt.arc_pts": "adja meg a kezdő- és végpontot, majd a sugarat",
  "edit_panels.wt.first_pt": "előbb adja meg a kezdőpontot",
  "edit_panels.dim.min_refs": "legalább két hivatkozást adjon meg",
- "edit_panels.dim.fail": "méretezés nincs létrehozva: {e}"
+ "edit_panels.dim.fail": "méretezés nincs létrehozva: {e}",
+ "edit_panels.sec.added_grips": "„{name}” hozzáadva: húzza a nyilat az oldal megfordításához, a szaggatott élt a mélység beállításához"
 }

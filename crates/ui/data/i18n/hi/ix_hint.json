@@ -56,5 +56,8 @@
  "ix.snap.param": "पैरामीटर",
  "ix.snap.free": "मुक्त",
  "ix.help.title": "अभी की कुंजियाँ: {tool}",
- "ix.now": "अभी"
+ "ix.now": "अभी",
+ "ix.hint.sec_start": "सेक्शन रेखा का आरंभ",
+ "ix.hint.sec_end": "रेखा का अंत: सेक्शन जोड़ता है",
+ "ix.hint.sec_flip": "व्यू का पक्ष पलटें"
 }

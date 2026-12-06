@@ -167,5 +167,22 @@
  "view_gfx.mat.surface_reset": "Гадаргууг ангийн утгууд руу сэргээх",
  "view_gfx.unit.density": "кг/м³",
  "view_gfx.unit.conductivity": "Вт/(м·К)",
- "view_gfx.unit.specific_heat": "Дж/(кг·К)"
+ "view_gfx.unit.specific_heat": "Дж/(кг·К)",
+ "view_props.title": "Харагдац: {name}",
+ "view_props.scale": "Масштаб",
+ "view_props.scale_tip": "Харагдацын зургийн масштаб: бичвэр, шошго, шугамын зузааны хэмжээг тогтооно; хуудас харагдацыг энэ масштабаар байрлуулна",
+ "view_props.zoom": "Томруулалт",
+ "view_props.detail": "Задралтын түвшин",
+ "view_props.crop": "Таслах",
+ "view_props.crop_none": "Байхгүй",
+ "view_props.crop_plan_tip": "Хуудсан дээр план нь өөрийн харагдах цонхоор тасалдана",
+ "view_props.far_clip": "Алсын таслалт",
+ "view_props.far_clip_tip": "Харагдацын гүнээс цааших зүйлийг нуух",
+ "view_props.far_depth": "Харагдацын гүн",
+ "view_props.section_box_tip": "3D харагдацыг хайрцгаар таслах; хэмжээг өөрчлөхийн тулд бариулыг нь чирнэ үү",
+ "view_props.template": "Харагдацын загвар",
+ "view_props.template_none": "Байхгүй",
+ "view_props.template_tip": "Загвар зарим шинж чанарыг удирдана: тэдгээр нь “(загвар)” гэж харагдаж, загвар дээр өөрчлөгдөнө",
+ "view_props.by_template": "{value} (загвар)",
+ "view_props.refused": "Харагдацын шинж чанар өөрчлөгдсөнгүй: {why}"
 }

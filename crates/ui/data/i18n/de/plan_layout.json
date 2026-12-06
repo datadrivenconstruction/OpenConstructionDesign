@@ -1,3 +1,5 @@
 {
- "plan.hud.fit": "Anpassen"
+ "plan.hud.fit": "Anpassen",
+ "plan.hud.scale_zoom": "Maßstab 1:{scale} · Zoom {zoom}%",
+ "plan.hud.scale_tip": "Klick: Eigenschaften der Ansicht (Maßstab, Bereich, Detail)"
 }

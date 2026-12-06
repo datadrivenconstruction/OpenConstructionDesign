@@ -167,5 +167,22 @@
  "view_gfx.mat.surface_reset": "بازنشانی سطح به مقادیر کلاس",
  "view_gfx.unit.density": "kg/m³",
  "view_gfx.unit.conductivity": "W/(m·K)",
- "view_gfx.unit.specific_heat": "J/(kg·K)"
+ "view_gfx.unit.specific_heat": "J/(kg·K)",
+ "view_props.title": "نما: {name}",
+ "view_props.scale": "مقیاس",
+ "view_props.scale_tip": "مقیاس ترسیم نما: اندازه متن، برچسب‌ها و ضخامت خط‌ها را تعیین می‌کند؛ برگه‌ها نما را با این مقیاس قرار می‌دهند",
+ "view_props.zoom": "بزرگ‌نمایی",
+ "view_props.detail": "سطح جزئیات",
+ "view_props.crop": "برش‌دادن",
+ "view_props.crop_none": "هیچ",
+ "view_props.crop_plan_tip": "پلان با پنجره نمایش خود در برگه بریده می‌شود",
+ "view_props.far_clip": "برش دور",
+ "view_props.far_clip_tip": "پنهان‌کردن آنچه فراتر از عمق نما است",
+ "view_props.far_depth": "عمق نما",
+ "view_props.section_box_tip": "نمای سه‌بعدی را با یک جعبه ببرید؛ برای تغییر اندازه، دستگیره‌هایش را بکشید",
+ "view_props.template": "الگوی نما",
+ "view_props.template_none": "هیچ",
+ "view_props.template_tip": "الگو برخی ویژگی‌ها را کنترل می‌کند: به‌صورت «(الگو)» نمایش داده می‌شوند و در الگو تغییر می‌کنند",
+ "view_props.by_template": "{value} (الگو)",
+ "view_props.refused": "ویژگی‌های نما تغییر نکرد: {why}"
 }

@@ -56,5 +56,8 @@
  "ix.snap.param": "paraméter",
  "ix.snap.free": "szabad",
  "ix.help.title": "Billentyűk most: {tool}",
- "ix.now": "Most"
+ "ix.now": "Most",
+ "ix.hint.sec_start": "A metszetvonal kezdete",
+ "ix.hint.sec_end": "A vonal vége: hozzáadja a metszetet",
+ "ix.hint.sec_flip": "Nézet oldalának megfordítása"
 }

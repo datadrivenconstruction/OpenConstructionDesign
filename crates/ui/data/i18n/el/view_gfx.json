@@ -167,5 +167,22 @@
  "view_gfx.mat.surface_reset": "Επαναφορά επιφάνειας στις τιμές της κλάσης",
  "view_gfx.unit.density": "kg/m³",
  "view_gfx.unit.conductivity": "W/(m·K)",
- "view_gfx.unit.specific_heat": "J/(kg·K)"
+ "view_gfx.unit.specific_heat": "J/(kg·K)",
+ "view_props.title": "Προβολή: {name}",
+ "view_props.scale": "Κλίμακα",
+ "view_props.scale_tip": "Κλίμακα σχεδίασης της προβολής: ορίζει το μέγεθος κειμένων, ετικετών και πάχη γραμμών· τα φύλλα τοποθετούν την προβολή σε αυτή την κλίμακα",
+ "view_props.zoom": "Ζουμ",
+ "view_props.detail": "Επίπεδο λεπτομέρειας",
+ "view_props.crop": "Περικοπή",
+ "view_props.crop_none": "Καμία",
+ "view_props.crop_plan_tip": "Μια κάτοψη περικόπτεται από το παράθυρο προβολής της σε φύλλο",
+ "view_props.far_clip": "Μακρινή αποκοπή",
+ "view_props.far_clip_tip": "Απόκρυψη όσων βρίσκονται πέρα από το βάθος της προβολής",
+ "view_props.far_depth": "Βάθος προβολής",
+ "view_props.section_box_tip": "Περικόψτε την 3D προβολή με ένα πλαίσιο· σύρετε τις λαβές του για αλλαγή μεγέθους",
+ "view_props.template": "Πρότυπο προβολής",
+ "view_props.template_none": "Κανένα",
+ "view_props.template_tip": "Ένα πρότυπο ελέγχει ορισμένες ιδιότητες: εμφανίζονται ως “(πρότυπο)” και αλλάζουν στο πρότυπο",
+ "view_props.by_template": "{value} (πρότυπο)",
+ "view_props.refused": "Οι ιδιότητες της προβολής δεν άλλαξαν: {why}"
 }

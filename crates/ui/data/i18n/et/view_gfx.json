@@ -167,5 +167,22 @@
  "view_gfx.mat.surface_reset": "Lähtesta pind klassi väärtustele",
  "view_gfx.unit.density": "kg/m³",
  "view_gfx.unit.conductivity": "W/(m·K)",
- "view_gfx.unit.specific_heat": "J/(kg·K)"
+ "view_gfx.unit.specific_heat": "J/(kg·K)",
+ "view_props.title": "Vaade: {name}",
+ "view_props.scale": "Mõõtkava",
+ "view_props.scale_tip": "Vaate joonestusmõõtkava: määrab teksti, siltide ja joonepaksuste suuruse; lehed paigutavad vaate selles mõõtkavas",
+ "view_props.zoom": "Suum",
+ "view_props.detail": "Detailsuse tase",
+ "view_props.crop": "Kärpimine",
+ "view_props.crop_none": "Puudub",
+ "view_props.crop_plan_tip": "Plaani kärbitakse selle vaateava järgi lehel",
+ "view_props.far_clip": "Kauge kärpimine",
+ "view_props.far_clip_tip": "Peida see, mis jääb vaate sügavusest kaugemale",
+ "view_props.far_depth": "Vaate sügavus",
+ "view_props.section_box_tip": "Kärbi 3D-vaadet kastiga; suuruse muutmiseks lohista selle käepidemeid",
+ "view_props.template": "Vaatemall",
+ "view_props.template_none": "Puudub",
+ "view_props.template_tip": "Mall juhib mõningaid atribuute: need kuvatakse kujul „(mall)“ ja neid muudetakse mallis",
+ "view_props.by_template": "{value} (mall)",
+ "view_props.refused": "Vaate atribuute ei muudetud: {why}"
 }

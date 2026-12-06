@@ -167,5 +167,22 @@
  "view_gfx.mat.surface_reset": "Tilbakestill overflaten til klasseverdier",
  "view_gfx.unit.density": "kg/m³",
  "view_gfx.unit.conductivity": "W/(m·K)",
- "view_gfx.unit.specific_heat": "J/(kg·K)"
+ "view_gfx.unit.specific_heat": "J/(kg·K)",
+ "view_props.title": "Visning: {name}",
+ "view_props.scale": "Målestokk",
+ "view_props.scale_tip": "Tegnemålestokk for visningen: styrer størrelsen på tekst, merker og linjetykkelser; ark plasserer visningen i denne målestokken",
+ "view_props.zoom": "Zoom",
+ "view_props.detail": "Detaljnivå",
+ "view_props.crop": "Beskjær",
+ "view_props.crop_none": "Ingen",
+ "view_props.crop_plan_tip": "En plan beskjæres av visningsvinduet sitt på et ark",
+ "view_props.far_clip": "Fjernbeskjæring",
+ "view_props.far_clip_tip": "Skjul det som ligger bak visningsdybden",
+ "view_props.far_depth": "Visningsdybde",
+ "view_props.section_box_tip": "Beskjær 3D-visningen med en boks; dra i håndtakene for å endre størrelsen",
+ "view_props.template": "Visningsmal",
+ "view_props.template_none": "Ingen",
+ "view_props.template_tip": "En mal styrer noen egenskaper: de vises som «(mal)» og endres i malen",
+ "view_props.by_template": "{value} (mal)",
+ "view_props.refused": "Visningsegenskaper ikke endret: {why}"
 }

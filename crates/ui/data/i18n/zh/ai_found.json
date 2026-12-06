@@ -38,5 +38,8 @@
  "ai_found.view.hidden": {
   "other": "已隐藏 # 个构件",
   "one": "已隐藏 # 个构件"
- }
+ },
+ "ai.tool.set_view_props": "正在更改视图属性",
+ "ai.tool.create_section": "正在创建剖面",
+ "ai.tool.set_3d_view": "正在调整三维视图"
 }

@@ -167,5 +167,22 @@
  "view_gfx.mat.surface_reset": "Yüzeyi sınıf değerlerine sıfırla",
  "view_gfx.unit.density": "kg/m³",
  "view_gfx.unit.conductivity": "W/(m·K)",
- "view_gfx.unit.specific_heat": "J/(kg·K)"
+ "view_gfx.unit.specific_heat": "J/(kg·K)",
+ "view_props.title": "Görünüm: {name}",
+ "view_props.scale": "Ölçek",
+ "view_props.scale_tip": "Görünümün çizim ölçeği: metin, etiket ve çizgi kalınlıklarının boyutunu belirler; paftalar görünümü bu ölçekte yerleştirir",
+ "view_props.zoom": "Yakınlaştırma",
+ "view_props.detail": "Detay düzeyi",
+ "view_props.crop": "Kırpma",
+ "view_props.crop_none": "Yok",
+ "view_props.crop_plan_tip": "Bir plan, paftadaki görünüm penceresiyle kırpılır",
+ "view_props.far_clip": "Uzak kırpma",
+ "view_props.far_clip_tip": "Görünüm derinliğinin ötesindekileri gizle",
+ "view_props.far_depth": "Görünüm derinliği",
+ "view_props.section_box_tip": "3B görünümü bir kutuyla kırpın; yeniden boyutlandırmak için tutamaçlarını sürükleyin",
+ "view_props.template": "Görünüm şablonu",
+ "view_props.template_none": "Yok",
+ "view_props.template_tip": "Bir şablon bazı özellikleri denetler: “(şablon)” olarak görünür ve şablonda değiştirilir",
+ "view_props.by_template": "{value} (şablon)",
+ "view_props.refused": "Görünüm özellikleri değiştirilmedi: {why}"
 }
