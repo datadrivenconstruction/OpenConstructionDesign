@@ -4,7 +4,7 @@
 //! through `elem_describe` / `elem_set` / `elem_set_type`, and through the same setter as the panel
 //! (`api::set` runs the panel row's or the field's own setter). Properties are the panel rows
 //! (`geom_props::rows`), the stored values the panel edits elsewhere (`ELSEWHERE`), custom panel
-//! code (`panel_extra`), type pickers, and the kinds outside `FAMILIES` listed in `OTHER_KINDS`.
+//! code (`panel_extra`, declared in `PANEL_EDITS`), type pickers, and the kinds outside `FAMILIES` listed in `OTHER_KINDS`.
 //! Offenders are listed all at once; the checked-in list may only shrink.
 
 use super::matrix::{ctx, Ctx};
@@ -29,6 +29,29 @@ const OTHER_KINDS: &[(&str, &str, Option<&str>)] = &[
     ("material", "colour, layers, physical values", None),
     ("sheet", "number, name, title block values", None),
     ("view", "scale, detail level, crop, visibility", None),
+];
+
+/// A route named by `fields::derived` that only a person can take: no AI route.
+const UI_ONLY: [&str; 1] = ["panel of"];
+
+/// What the kind's own panel code (`panel_extra`) edits, read from that code: a property the AI
+/// sets with `elem_set`, or what it lacks. A kind with panel code that is not listed is an offender.
+const PANEL_EDITS: &[(&str, &str, Result<(), &str>)] = &[
+    ("roof", "slopes", Ok(())),
+    ("roof", "mansard", Ok(())),
+    ("roof", "depth", Ok(())),
+    ("roof", "rise", Ok(())),
+    ("toposolid", "points", Ok(())),
+    ("rebar_set", "rule", Ok(())),
+    ("rebar_set", "leg", Ok(())),
+    ("rebar_set", "spacing2", Ok(())),
+    ("rebar_set", "host", Err("the panel moves the bars to another host (rebar_move), no AI tool does")),
+    ("analytical_adj", "start", Ok(())),
+    ("analytical_adj", "end", Ok(())),
+    ("analytical_adj", "release_start", Ok(())),
+    ("analytical_adj", "release_end", Ok(())),
+    ("comp", "joints", Err("the panel adds, removes and drives joints, no AI tool does")),
+    ("mass", "history", Err("the panel edits the parameters of the form history and converts it, no AI tool does")),
 ];
 
 type Found = BTreeMap<String, String>;
@@ -73,7 +96,8 @@ fn panel_row(c: &mut Ctx, f: &Family, r: &Row) -> Result<(), String> {
     if !list(c, f)?.iter().any(|p| p.name == name && p.editable) {
         return Err("not listed as editable by elem_describe".into());
     }
-    let cur = (r.get)(&c.ed.model, c.id).map_err(|e| format!("panel getter: {e}"))?;
+    // the panel shows only the rows whose getter succeeds: an error is a row this element lacks
+    let Ok(cur) = (r.get)(&c.ed.model, c.id) else { return Ok(()) };
     if r.delta == 0.0 && !matches!(r.unit, Unit::Choice(_)) {
         // the panel has no test step for it: the AI must at least write its value back
         let text = ddc_model::PVal::Num(if matches!(r.unit, Unit::Deg) { cur.to_degrees() } else { cur }).text();
@@ -92,6 +116,15 @@ fn panel_row(c: &mut Ctx, f: &Family, r: &Row) -> Result<(), String> {
     Ok(())
 }
 
+/// The route `fields::derived` names for a value not set on its own; none, or one only a person takes.
+fn routed(table: &str, name: &str) -> Result<(), String> {
+    match fields::derived(table, name) {
+        Some(why) if UI_ONLY.iter().any(|w| why.contains(w)) => Err(format!("no AI route: {why}")),
+        Some(_) => Ok(()),
+        None => Err("not in elem_describe, no route named".into()),
+    }
+}
+
 /// A stored value the panel edits by other means: listed and settable with its own value.
 fn stored(c: &mut Ctx, f: &Family, field: &str) -> Result<(), String> {
     let Cap::Yes(set) = f.set_param else { return Err("no elem_set for the kind".into()) };
@@ -101,14 +134,15 @@ fn stored(c: &mut Ctx, f: &Family, field: &str) -> Result<(), String> {
     let own = fields::of(f.table).find(|x| x.name == field || x.cols.contains(&field)).map(|x| x.name);
     let hit = by_name(field).or_else(|| native.and_then(by_name)).or_else(|| own.and_then(by_name));
     let Some(p) = hit else {
-        // the API names the route (a move tool, another value); the panel has the same one
-        if fields::derived(f.table, field).is_some() {
+        // a property of the kind this element does not have (a footprint roof has no rise)
+        if fields::of(f.table).any(|x| x.name == field && (x.get)(&c.ed.model, c.id).is_err()) {
             return Ok(());
         }
-        return Err("not in elem_describe, no route named".into());
+        // the API names the route (a move tool, another value); the panel has the same one
+        return routed(f.table, field);
     };
     if !p.editable {
-        return if fields::derived(f.table, &p.name).is_some() { Ok(()) } else { Err(format!("{} listed read-only", p.name)) };
+        return routed(f.table, &p.name).map_err(|e| format!("{} listed read-only: {e}", p.name));
     }
     let Some(v) = p.value.clone() else { return Err(format!("{} listed without a value", p.name)) };
     let head = c.ed.model.change_head();
@@ -162,7 +196,19 @@ fn offenders() -> Found {
             });
         }
         if f.panel_extra.is_some() {
-            found.insert(format!("{}.panel_extra", f.table), "panel rows drawn by the kind's own code, not swept".into());
+            let edits: Vec<_> = PANEL_EDITS.iter().filter(|e| e.0 == f.table).collect();
+            if edits.is_empty() {
+                found.insert(format!("{}.panel_extra", f.table), "the kind's own panel code is not listed in PANEL_EDITS".into());
+            }
+            for (table, prop, route) in edits {
+                let key = format!("{table}.{prop}");
+                match route {
+                    Ok(()) => probe(&mut found, &mut c, f, key, |cx| stored(cx, f, prop).map_err(|e| format!("{e} (the kind's own panel edits it)"))),
+                    Err(why) => {
+                        found.insert(key, (*why).into());
+                    }
+                }
+            }
         }
     }
     for (kind, what, tool) in OTHER_KINDS {
