@@ -1,0 +1,7 @@
+{
+ "unit_fmt.units.in_field": "{field}: {why}",
+ "unit_fmt.field.distance": "Masofa",
+ "unit_fmt.field.elevation": "Balandlik",
+ "unit_fmt.field.offset": "Siljish",
+ "unit_fmt.field.value": "Qiymat"
+}

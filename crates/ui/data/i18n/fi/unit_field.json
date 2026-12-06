@@ -1,0 +1,7 @@
+{
+ "unit_fmt.units.in_field": "{field}: {why}",
+ "unit_fmt.field.distance": "Etäisyys",
+ "unit_fmt.field.elevation": "Korko",
+ "unit_fmt.field.offset": "Siirtymä",
+ "unit_fmt.field.value": "Arvo"
+}

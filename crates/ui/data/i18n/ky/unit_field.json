@@ -1,0 +1,7 @@
+{
+ "unit_fmt.units.in_field": "{field}: {why}",
+ "unit_fmt.field.distance": "Аралык",
+ "unit_fmt.field.elevation": "Бийиктик",
+ "unit_fmt.field.offset": "Жылышуу",
+ "unit_fmt.field.value": "Маани"
+}

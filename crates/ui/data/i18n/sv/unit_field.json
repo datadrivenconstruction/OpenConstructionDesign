@@ -1,0 +1,7 @@
+{
+ "unit_fmt.units.in_field": "{field}: {why}",
+ "unit_fmt.field.distance": "Avstånd",
+ "unit_fmt.field.elevation": "Nivå",
+ "unit_fmt.field.offset": "Förskjutning",
+ "unit_fmt.field.value": "Värde"
+}

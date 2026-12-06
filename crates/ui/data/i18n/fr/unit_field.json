@@ -1,0 +1,7 @@
+{
+ "unit_fmt.units.in_field": "{field}: {why}",
+ "unit_fmt.field.distance": "Distance",
+ "unit_fmt.field.elevation": "Altitude",
+ "unit_fmt.field.offset": "Décalage",
+ "unit_fmt.field.value": "Valeur"
+}

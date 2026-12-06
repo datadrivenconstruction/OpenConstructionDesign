@@ -1,0 +1,7 @@
+{
+ "unit_fmt.units.in_field": "{field}: {why}",
+ "unit_fmt.field.distance": "距离",
+ "unit_fmt.field.elevation": "标高",
+ "unit_fmt.field.offset": "偏移",
+ "unit_fmt.field.value": "值"
+}

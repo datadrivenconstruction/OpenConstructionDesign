@@ -1,0 +1,7 @@
+{
+ "unit_fmt.units.in_field": "{field}: {why}",
+ "unit_fmt.field.distance": "Khoảng cách",
+ "unit_fmt.field.elevation": "Cao độ",
+ "unit_fmt.field.offset": "Độ lệch",
+ "unit_fmt.field.value": "Giá trị"
+}

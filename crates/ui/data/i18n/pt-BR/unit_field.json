@@ -1,0 +1,7 @@
+{
+ "unit_fmt.units.in_field": "{field}: {why}",
+ "unit_fmt.field.distance": "Distância",
+ "unit_fmt.field.elevation": "Cota",
+ "unit_fmt.field.offset": "Deslocamento",
+ "unit_fmt.field.value": "Valor"
+}

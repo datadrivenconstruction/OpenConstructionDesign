@@ -1,0 +1,7 @@
+{
+ "unit_fmt.units.in_field": "{field}: {why}",
+ "unit_fmt.field.distance": "Udaljenost",
+ "unit_fmt.field.elevation": "Visina",
+ "unit_fmt.field.offset": "Pomak",
+ "unit_fmt.field.value": "Vrijednost"
+}
