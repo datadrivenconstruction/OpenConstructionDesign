@@ -33,8 +33,8 @@ Desktop, browser and command line · IFC in and out · the desktop editor works 
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-ui-dark.webp">
-    <img src="docs/images/hero-ui-light.webp" alt="The editor with a six-storey housing block: project browser, plan and 3D side by side, AI chat, generate and check, and the properties of a selected room" width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-editor-dark.webp">
+    <img src="docs/images/hero-editor-light.webp" alt="The editor with the built-in sample house: project browser, the level 1 plan with rooms and areas next to the house in 3D, Chat, Generate and Check tabs, and the model totals" width="100%">
   </picture>
 </p>
 
@@ -125,19 +125,17 @@ undo step and saved to `--out`, never over the input. `ddc run` executes a Lua s
 
 <table>
 <tr>
-<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/editor-plan-rooms-dark.webp"><img src="docs/images/editor-plan-rooms-light.webp" alt="Level 2 plan of the housing block: numbered flats with names and areas, corridor, stair and lift, with water and ventilation runs" width="100%"></picture><br><sub><b>Plans.</b> Rooms are named, numbered and measured, and follow every edit.</sub></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/editor-wall-props-dark.webp"><img src="docs/images/editor-wall-props-light.webp" alt="A wall of the sample house selected on the plan: the Modify Walls ribbon, an inline bar with type, height and length, and the Properties panel with areas, volume, dimensions and type parameters" width="100%"></picture><br><sub><b>Edit by hand.</b> Select a wall: its type, sizes and quantities are right there to change.</sub></td>
 <td width="50%"><img src="docs/images/editor-mep-services.webp" alt="Housing block in four layers: architecture, supply air, supply and extract air, fixtures and appliances" width="100%"><br><sub><b>Services.</b> Ducts, pipes and fixtures run through the same model.</sub></td>
 </tr>
 <tr>
-<td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/editor-ai-generate-dark.webp"><img src="docs/images/editor-ai-generate-light.webp" alt="The Generate tab: a drafted house as a preview on the plan, the list of changes and the Apply button" width="100%"></picture><br><sub><b>Preview, then Apply.</b> A draft is shown highlighted; your model changes only on Apply.</sub></td>
-<td><img src="docs/images/editor-drawings.webp" alt="Generated floor plan sheet of the housing block with rooms, dimensions and services" width="100%"><br><sub><b>Drawings.</b> Sheets come out of the model and stay in sync with it.</sub></td>
+<td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/editor-ai-build-dark.webp"><img src="docs/images/editor-ai-build-light.webp" alt="The AI assistant has drafted a house through the generator tool: 488 elements shown as a green preview on the plan, with a summary of walls, components, service runs and material volumes, and the Apply and Reject buttons" width="100%"></picture><br><sub><b>Preview, then Apply.</b> The assistant drafts through the same tools; the summary lists what would be added, and your model changes only on Apply.</sub></td>
+<td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/editor-sheet-schedule-dark.webp"><img src="docs/images/editor-sheet-schedule-light.webp" alt="Sheet A-601 with a title block and a wall schedule placed on it, above the same schedule as an editable table with lengths, heights, thickness and areas" width="100%"></picture><br><sub><b>Sheets and schedules.</b> A schedule is a live view of the model, placed on a sheet with a title block.</sub></td>
 </tr>
 </table>
 
 <details>
-<summary>More pictures: 3D properties, scripted shapes, services by layer</summary>
-
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/editor-3d-props-dark.webp"><img src="docs/images/editor-3d-props-light.webp" alt="3D view of the housing block with a flat selected and its properties: area, perimeter, height, phases and project parameters" width="100%"></picture></p>
+<summary>More pictures: scripted shapes, services by layer</summary>
 
 <table>
 <tr>
