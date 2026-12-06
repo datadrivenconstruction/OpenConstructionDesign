@@ -1,0 +1,5 @@
+{
+ "click.f.eaves": "Kenar başına saçak",
+ "click.tip.eave": "Bu kenarın duvar çizgisinin dışına yatay saçağı. Boş bırakılırsa çatı saçağı ({roof}) kullanılır.",
+ "click.err.eave": "Saçak 0 ile {max} arasındadır; çatı saçağı için boş bırakın"
+}

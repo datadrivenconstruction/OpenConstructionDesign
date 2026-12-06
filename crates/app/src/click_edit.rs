@@ -334,6 +334,18 @@ pub fn roof_edges(m: &Model, items: &[(&'static str, i64)]) -> Option<Vec<Option
     }
 }
 
+/// The overhang of each edge of a single footprint roof (None: the roof's) and the roof's overhang, m.
+pub fn roof_eaves(m: &Model, items: &[(&'static str, i64)]) -> Option<(Vec<Option<f64>>, f64)> {
+    let [("roof", id)] = items else { return None };
+    let own = m.roof_edge_overhangs(*id).ok()?;
+    Some((own, m.roof(*id).ok()?.overhang))
+}
+
+/// The ElemSet step of the per-edge overhangs of one roof (the `overhangs` list of the element API).
+pub fn eaves_step(id: i64, eaves: &[Option<f64>]) -> ToolStep {
+    ToolStep::ElemSet { name: "overhangs".into(), ..edges_step(id, eaves) }
+}
+
 /// The ElemSet step of the per-edge slopes of one roof (the `slopes` list of the element API).
 pub fn edges_step(id: i64, slopes: &[Option<f64>]) -> ToolStep {
     let list: Vec<serde_json::Value> = slopes
