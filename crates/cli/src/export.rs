@@ -285,18 +285,12 @@ pub fn write_from(
     let res = (|| -> Result<Vec<String>, String> {
         match fmt {
             Format::Ifc(schema, length_unit) => {
-                let schema = schema.or_else(|| source.and_then(IfcSchema::of_file));
-                // another length unit is applied by the exchange export, in its default schema
-                let project = m.project_length_unit().ok().flatten().and_then(|u| LengthUnit::parse(&u));
-                let other = length_unit.or(project).is_some_and(|u| u != LengthUnit::Metre);
-                let schema = schema.or(other.then_some(IfcSchema::Ifc4x3));
-                let (text, warns) = match schema {
-                    None => ddc_io::ifc::export_ifc_with_warnings(m)?,
-                    Some(schema) => {
-                        let o = IfcOptions { schema, length_unit, ..Default::default() };
-                        ddc_io::ifc::export_ifc_with(m, &o)?
-                    }
-                };
+                // a project has no source schema: the newest one, as `ifc4x3`
+                let schema = schema
+                    .or_else(|| source.and_then(IfcSchema::of_file))
+                    .unwrap_or(IfcSchema::Ifc4x3);
+                let o = IfcOptions { schema, length_unit, ..Default::default() };
+                let (text, warns) = ddc_io::ifc::export_ifc_with(m, &o)?;
                 std::fs::write(&tmp, text).map_err(|e| e.to_string())?;
                 Ok(warns)
             }
