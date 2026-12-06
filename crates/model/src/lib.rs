@@ -145,6 +145,7 @@ mod materials;
 mod mep;
 mod mep3d;
 mod mep_fit;
+pub mod claims;
 pub mod merge;
 mod mesh_edit;
 mod meshcache;
