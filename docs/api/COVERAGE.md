@@ -3,11 +3,11 @@
 Generated from `crates/ai/data/ui_coverage.tsv` by `crates/ai/tests/ui_coverage.rs`;
 edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 
-580 commands: 134 with an API tool, 317 UI-only, 129 model edits without an API form yet.
+581 commands: 135 with an API tool, 317 UI-only, 129 model edits without an API form yet.
 
 | Kind | Meaning | Commands |
 |---|---|---|
-| api | an API tool does the same | 134 |
+| api | an API tool does the same | 135 |
 | view | UI-only: changes the view or the display, not the model | 109 |
 | nav | UI-only: moves around the project: views, levels, tabs | 36 |
 | dialog | UI-only: opens a window; its edits are their own commands | 84 |
@@ -155,6 +155,7 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `data.compare` | dialog |  | alias of data.compare_version |
 | `data.compare_version` | dialog |  | opens version diff view |
 | `data.export_3mf` | file |  | exports 3MF file |
+| `data.export_dwg` | api | `export_dwg` | exports sheets as one DWG file |
 | `data.export_gltf` | file |  | exports glTF file |
 | `data.export_ifc` | api | `export_ifc` | exports IFC copy |
 | `data.export_ifc2x3` | api | `deliver_project:ifc_schema=IFC2X3` | exports IFC2X3 file |

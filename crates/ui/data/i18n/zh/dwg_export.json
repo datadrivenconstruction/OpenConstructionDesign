@@ -1,0 +1,22 @@
+{
+ "cmd.data.export_dwg": "导出 DWG…",
+ "cmd.data.export_dwg.desc": "将项目的图纸保存为一个 DWG 文件（2000 版），每张图纸一个布局。",
+ "fmenu.export.dwg": "DWG 图纸（.dwg）",
+ "dwg.title": "导出为 DWG",
+ "dwg.stage.compose": "正在组合图纸",
+ "dwg.stage.write": "正在写入 DWG 文件",
+ "dwg.progress": "第 {n} 张，共 {of} 张：{sheet}",
+ "dwg.done": "DWG 已保存：{path}（图纸数：{n}）",
+ "dwg.done_notes": "DWG 已保存：{path}（图纸数：{n}，备注：{w}）。第一条备注：{first}",
+ "dwg.beside": "该文件正被占用，因此新文件使用了另一个名称。",
+ "dwg.failed": "DWG 导出失败：{error}",
+ "dwg.cancelled": "DWG 导出已取消，未写入任何文件",
+ "dwg.sheet_gone": "图纸 {number} 已不在项目中",
+ "sheets.print.dwg": "将图纸导出为 DWG…",
+ "sheets.print.dwg.tip": "将所选图纸保存为一个 DWG 文件，每张图纸一个布局",
+ "sheets.print.dwg.none": "请至少选择一张要导出的图纸",
+ "api.cmd.export_dwg": "建议将图纸保存为 DWG",
+ "ai.tool.export_dwg": "正在准备 DWG 导出",
+ "ai.export_dwg.offer": "AI 助手建议将图纸导出为 DWG：{n}",
+ "ai.export_dwg.save": "导出为 DWG"
+}

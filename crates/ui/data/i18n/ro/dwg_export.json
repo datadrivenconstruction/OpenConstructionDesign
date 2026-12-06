@@ -1,0 +1,22 @@
+{
+ "cmd.data.export_dwg": "Exportă DWG…",
+ "cmd.data.export_dwg.desc": "Salvează colile de desen ale proiectului ca un singur fișier DWG (versiunea 2000), un aspect pe coală.",
+ "fmenu.export.dwg": "Coli de desen DWG (.dwg)",
+ "dwg.title": "Export în DWG",
+ "dwg.stage.compose": "Se alcătuiesc colile",
+ "dwg.stage.write": "Se scrie fișierul DWG",
+ "dwg.progress": "Coala {n} din {of}: {sheet}",
+ "dwg.done": "DWG salvat: {path} (coli: {n})",
+ "dwg.done_notes": "DWG salvat: {path} (coli: {n}, observații: {w}). Prima observație: {first}",
+ "dwg.beside": "Fișierul era în uz, așa că cel nou are alt nume.",
+ "dwg.failed": "Exportul în DWG a eșuat: {error}",
+ "dwg.cancelled": "Exportul în DWG a fost anulat, nu s-a scris niciun fișier",
+ "dwg.sheet_gone": "Coala {number} nu mai este în proiect",
+ "sheets.print.dwg": "Exportă colile în DWG…",
+ "sheets.print.dwg.tip": "Salvează colile alese ca un singur fișier DWG, un aspect pe coală",
+ "sheets.print.dwg.none": "Alegeți cel puțin o coală de exportat",
+ "api.cmd.export_dwg": "Propune colile pentru salvare ca DWG",
+ "ai.tool.export_dwg": "Se pregătește un export DWG",
+ "ai.export_dwg.offer": "Asistentul AI propune exportul colilor în DWG: {n}",
+ "ai.export_dwg.save": "Exportă în DWG"
+}

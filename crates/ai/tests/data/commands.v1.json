@@ -1762,6 +1762,91 @@
     },
     {
       "destructive": false,
+      "id": "export_dwg",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "description": "Relative .dwg file name in the project folder, e.g. out/plans.dwg; the person confirms on the card",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "sheets": {
+            "description": "Sheet numbers to export, e.g. A-101; none: every sheet",
+            "items": {
+              "maxLength": 40,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "kind": "export",
+      "read_only": true,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Offer the drawing sheets for saving as one DWG file (AutoCAD 2000), a layout per sheet: the person confirms the card and, without `path`, picks the file. `path` is a relative .dwg name in the project folder. Nothing is written here.",
+      "surface": "all",
+      "text": "api.cmd.export_dwg",
+      "version": 1
+    },
+    {
+      "destructive": false,
       "id": "run_checks",
       "input": {
         "additionalProperties": false,

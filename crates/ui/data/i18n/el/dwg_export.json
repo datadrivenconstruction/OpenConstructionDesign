@@ -1,0 +1,22 @@
+{
+ "cmd.data.export_dwg": "Εξαγωγή DWG…",
+ "cmd.data.export_dwg.desc": "Αποθηκεύει τα φύλλα σχεδίων του έργου ως ένα αρχείο DWG (έκδοση 2000), μία διάταξη ανά φύλλο.",
+ "fmenu.export.dwg": "Φύλλα σχεδίων DWG (.dwg)",
+ "dwg.title": "Εξαγωγή σε DWG",
+ "dwg.stage.compose": "Σύνθεση φύλλων",
+ "dwg.stage.write": "Εγγραφή του αρχείου DWG",
+ "dwg.progress": "Φύλλο {n} από {of}: {sheet}",
+ "dwg.done": "Το DWG αποθηκεύτηκε: {path} (φύλλα: {n})",
+ "dwg.done_notes": "Το DWG αποθηκεύτηκε: {path} (φύλλα: {n}, σημειώσεις: {w}). Πρώτη σημείωση: {first}",
+ "dwg.beside": "Το αρχείο ήταν σε χρήση, γι' αυτό το νέο έχει άλλο όνομα.",
+ "dwg.failed": "Η εξαγωγή DWG απέτυχε: {error}",
+ "dwg.cancelled": "Η εξαγωγή DWG ακυρώθηκε, δεν γράφτηκε αρχείο",
+ "dwg.sheet_gone": "Το φύλλο {number} δεν υπάρχει πια στο έργο",
+ "sheets.print.dwg": "Εξαγωγή φύλλων σε DWG…",
+ "sheets.print.dwg.tip": "Αποθήκευση των επιλεγμένων φύλλων ως ένα αρχείο DWG, μία διάταξη ανά φύλλο",
+ "sheets.print.dwg.none": "Επιλέξτε τουλάχιστον ένα φύλλο για εξαγωγή",
+ "api.cmd.export_dwg": "Πρόταση φύλλων για αποθήκευση ως DWG",
+ "ai.tool.export_dwg": "Προετοιμασία εξαγωγής DWG",
+ "ai.export_dwg.offer": "Ο βοηθός AI προτείνει εξαγωγή φύλλων σε DWG: {n}",
+ "ai.export_dwg.save": "Εξαγωγή σε DWG"
+}

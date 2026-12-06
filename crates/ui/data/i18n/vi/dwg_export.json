@@ -1,0 +1,22 @@
+{
+ "cmd.data.export_dwg": "Xuất DWG…",
+ "cmd.data.export_dwg.desc": "Lưu các tờ bản vẽ của dự án thành một tệp DWG (phiên bản 2000), mỗi tờ một bố cục.",
+ "fmenu.export.dwg": "Tờ bản vẽ DWG (.dwg)",
+ "dwg.title": "Xuất sang DWG",
+ "dwg.stage.compose": "Đang dựng các tờ",
+ "dwg.stage.write": "Đang ghi tệp DWG",
+ "dwg.progress": "Tờ {n}/{of}: {sheet}",
+ "dwg.done": "Đã lưu DWG: {path} (số tờ: {n})",
+ "dwg.done_notes": "Đã lưu DWG: {path} (số tờ: {n}, ghi chú: {w}). Ghi chú đầu tiên: {first}",
+ "dwg.beside": "Tệp đó đang được sử dụng nên tệp mới có tên khác.",
+ "dwg.failed": "Xuất DWG thất bại: {error}",
+ "dwg.cancelled": "Đã hủy xuất DWG, chưa ghi tệp nào",
+ "dwg.sheet_gone": "Tờ {number} không còn trong dự án",
+ "sheets.print.dwg": "Xuất các tờ sang DWG…",
+ "sheets.print.dwg.tip": "Lưu các tờ đã chọn thành một tệp DWG, mỗi tờ một bố cục",
+ "sheets.print.dwg.none": "Chọn ít nhất một tờ để xuất",
+ "api.cmd.export_dwg": "Đề xuất lưu các tờ dưới dạng DWG",
+ "ai.tool.export_dwg": "Đang chuẩn bị xuất DWG",
+ "ai.export_dwg.offer": "Trợ lý AI đề xuất xuất các tờ sang DWG: {n}",
+ "ai.export_dwg.save": "Xuất sang DWG"
+}
