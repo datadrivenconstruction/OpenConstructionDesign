@@ -1,0 +1,13 @@
+{
+ "ai.plan.cut_apply_tip": "Aplica agora as {n} alterações concluídas como um único passo de desfazer; o que o turno não alcançou fica de fora.",
+ "ai.ask.go_msg": "Faça o plano agora com estas respostas, sem mais perguntas.",
+ "ai.ask.send_tip": "Envia as respostas marcadas; o assistente de IA faz o plano com elas.",
+ "ai.ask.send_off": "Escolha primeiro uma resposta ou escreva a sua.",
+ "ai.ask.next_tip": "Passa à pergunta seguinte; a resposta marcada é mantida.",
+ "ai.ask.start_tip": "O assistente de IA decide o que ainda está em aberto e diz o que supôs.",
+ "norms.param.Purpose": "Finalidade",
+ "norms.param.Occupants": "Ocupantes",
+ "norms.param.EvacuationExit": "Saída de emergência",
+ "norms.param.Accessible": "Acessível",
+ "norms.param.Headroom": "Altura livre"
+}
