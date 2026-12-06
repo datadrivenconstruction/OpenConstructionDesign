@@ -668,7 +668,7 @@ fn slab_hosts(
 fn roof_hosts(db: &Connection, grid: &Grid) -> Result<Vec<Host>, Error> {
     let rows: Vec<(i64, Option<f64>, Option<f64>, Option<f64>, Option<f64>, f64)> = {
         let mut st = db.prepare(
-            "SELECT r.id, MIN(v.x), MIN(v.y), MAX(v.x), MAX(v.y), r.overhang FROM roof r \
+            "SELECT r.id, MIN(v.x), MIN(v.y), MAX(v.x), MAX(v.y), MAX(r.overhang, IFNULL(MAX(v.overhang), 0)) FROM roof r \
              LEFT JOIN roof_vertex v ON v.roof=r.id GROUP BY r.id ORDER BY r.id",
         )?;
         let v = st
@@ -701,7 +701,7 @@ fn roof_hosts(db: &Connection, grid: &Grid) -> Result<Vec<Host>, Error> {
         if t <= 0.0 {
             continue;
         }
-        let Ok(g) = crate::roofs::geometry(db, &s) else {
+        let Ok(g) = crate::roofs::geometry_of(db, id, &s) else {
             continue;
         };
         let m = g.mesh(t);

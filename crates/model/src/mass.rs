@@ -1858,7 +1858,7 @@ fn sync_face(
             db.execute("DELETE FROM roof_vertex WHERE roof=?1", [id])?;
             for (i, (p, s)) in ring.iter().zip(&slopes).enumerate() {
                 db.execute(
-                    "INSERT INTO roof_vertex VALUES (?1,?2,?3,?4,?5)",
+                    "INSERT INTO roof_vertex(roof, idx, x, y, slope) VALUES (?1,?2,?3,?4,?5)",
                     params![id, i as i64, p.0, p.1, s],
                 )?;
             }

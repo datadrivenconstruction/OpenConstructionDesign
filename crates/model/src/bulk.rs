@@ -710,7 +710,7 @@ impl Model {
                             params![id, offset, overhang, fascia],
                         )?;
                         changed(n, "roof", *id)?;
-                        crate::roofs::geometry(db, &crate::roofs::load(db, *id)?)?;
+                        crate::roofs::geometry_of(db, *id, &crate::roofs::load(db, *id)?)?;
                         let walls: Vec<i64> = {
                             let mut st = db.prepare("SELECT id FROM wall WHERE top_roof=?1")?;
                             let r = st.query_map([id], |r| r.get(0))?;

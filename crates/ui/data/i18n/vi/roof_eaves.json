@@ -1,0 +1,5 @@
+{
+ "click.f.eaves": "Độ vươn mái theo cạnh",
+ "click.tip.eave": "Độ vươn ngang của cạnh này ra ngoài đường tường. Để trống sẽ lấy độ vươn của mái ({roof}).",
+ "click.err.eave": "Độ vươn từ 0 đến {max}; để trống để dùng độ vươn của mái"
+}
