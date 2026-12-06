@@ -306,13 +306,60 @@ pub fn build(ed: &mut Editor, name: &str) -> Result<Export, String> {
 
 /// [`build`] that counts levels into `ctl` and stops on its cancel.
 pub fn build_ctl(ed: &mut Editor, name: &str, ctl: Option<&crate::jobs::Progress>) -> Result<Export, String> {
+    let mut b = Steps::new(&ed.model, name)?;
+    if let Some(c) = ctl {
+        c.set_total(b.total);
+    }
+    with_export_view(ed, |ed| {
+        while b.next < b.levels.len() {
+            if let Some(c) = ctl {
+                if c.is_cancelled() {
+                    return Err(crate::jobs::CANCELLED.to_string());
+                }
+                c.set(b.done);
+                c.set_detail(&b.levels[b.next].1);
+            }
+            b.level(ed)?;
+        }
+        b.finish(ed)
+    })
+}
+
+/// A browser stage: builds the bodies a frame's share at a time, counting elements on `c`;
+/// gives the export once it is whole.
+pub fn web_share(
+    cell: &std::cell::RefCell<Option<Steps>>,
+    ed: &mut Editor,
+    name: &str,
+    c: &crate::jobs::Progress,
+) -> Result<Option<Export>, String> {
+    let mut s = cell.borrow_mut();
+    if s.is_none() {
+        let b = Steps::new(&ed.model, name)?;
+        c.set_total(b.total);
+        *s = Some(b);
+    }
+    let Some(b) = s.as_mut() else { return Err("no build".into()) };
+    let out = b.some(ed, crate::web_files::FRAME_BUDGET)?;
+    c.set(b.done);
+    if let Some(n) = b.next_level() {
+        c.set_detail(n);
+    }
+    if out.is_some() {
+        *s = None;
+    }
+    Ok(out)
+}
+
+/// Runs `f` with the editor set up the way the export sees it, then puts the view back.
+fn with_export_view<R>(ed: &mut Editor, f: impl FnOnce(&mut Editor) -> Result<R, String>) -> Result<R, String> {
     let (level, sel, rev) = (ed.level, ed.selection.clone(), ed.revision);
     let (under, providers, pads) = (ed.underlay_on, ed.scene_providers, ed.rooms3d_pref);
     ed.underlay_on = false;
     ed.scene_providers = true;
     // the export carries every room, whatever the viewport shows
     ed.rooms3d_pref = true;
-    let out = build_all(ed, name, ctl);
+    let out = f(ed);
     ed.rooms3d_pref = pads;
     ed.level = level;
     ed.underlay_on = under;
@@ -325,36 +372,89 @@ pub fn build_ctl(ed: &mut Editor, name: &str, ctl: Option<&crate::jobs::Progress
     Ok(out)
 }
 
-fn build_all(ed: &mut Editor, name: &str, ctl: Option<&crate::jobs::Progress>) -> Result<Export, String> {
-    let mut g = Gltf::new(name);
-    let mats = Mats::new(&ed.model);
-    let mut issues = vec![];
-    let levels = ed.model.level_list().map_err(err)?;
-    let names: HashMap<i64, &str> = levels.iter().map(|l| (l.0, l.1.as_str())).collect();
-    // a mesh without a level comes from every level's provider call: once is enough
-    let loose: HashSet<i64> = levels_of(&ed.model, "SELECT id, level FROM mesh")
-        .map_err(err)?
-        .into_iter()
-        .filter(|x| x.1.is_none())
-        .map(|x| x.0)
-        .collect();
+/// A glTF build that goes a level at a time, so a caller without threads (the browser) can
+/// spread it over frames; it counts elements.
+pub struct Steps {
+    g: Gltf,
+    mats: Mats,
+    issues: Vec<String>,
+    levels: Vec<(i64, String, f64)>,
+    loose: HashSet<i64>,
+    /// Elements on each level, for the count.
+    on_level: HashMap<i64, u64>,
+    next: usize,
+    pub done: u64,
+    pub total: u64,
+}
 
-    if let Some(c) = ctl {
-        c.set_total(levels.len() as u64);
+impl Steps {
+    pub fn new(m: &Model, name: &str) -> Result<Self, String> {
+        let levels = m.level_list().map_err(err)?;
+        // a mesh without a level comes from every level's provider call: once is enough
+        let loose: HashSet<i64> = levels_of(m, "SELECT id, level FROM mesh")
+            .map_err(err)?
+            .into_iter()
+            .filter(|x| x.1.is_none())
+            .map(|x| x.0)
+            .collect();
+        let on_level = elements_per_level(m).map_err(err)?;
+        let total = levels.iter().map(|l| on_level.get(&l.0).copied().unwrap_or(0)).sum();
+        Ok(Self {
+            g: Gltf::new(name),
+            mats: Mats::new(m),
+            issues: vec![],
+            levels,
+            loose,
+            on_level,
+            next: 0,
+            done: 0,
+            total,
+        })
     }
-    for (i, (id, lname, _)) in levels.iter().enumerate() {
-        if let Some(c) = ctl {
-            if c.is_cancelled() {
-                return Err(crate::jobs::CANCELLED.to_string());
+
+    /// The levels are all built; what is left is the model-wide part ([`Steps::finish`]).
+    pub fn levels_done(&self) -> bool {
+        self.next >= self.levels.len()
+    }
+
+    /// The name of the level built next.
+    pub fn next_level(&self) -> Option<&str> {
+        self.levels.get(self.next).map(|l| l.1.as_str())
+    }
+
+    /// One frame's share: levels until `budget` is spent (one at least), or, once they are all
+    /// built, the model-wide part and the export. The editor is as it was between calls.
+    pub fn some(&mut self, ed: &mut Editor, budget: std::time::Duration) -> Result<Option<Export>, String> {
+        let t = web_time::Instant::now();
+        with_export_view(ed, |ed| {
+            if self.levels_done() {
+                // the model-wide part sees the last level, as in one go
+                if let Some(l) = self.levels.last() {
+                    ed.level = l.0;
+                    ed.reload().map_err(err)?;
+                }
+                return self.finish(ed).map(Some);
             }
-            c.set(i as u64);
-            c.set_detail(lname);
-        }
-        ed.level = *id;
+            while !self.levels_done() {
+                self.level(ed)?;
+                if t.elapsed() >= budget {
+                    break;
+                }
+            }
+            Ok(None)
+        })
+    }
+
+    /// The bodies of the next level; the editor must be in the export view.
+    fn level(&mut self, ed: &mut Editor) -> Result<(), String> {
+        let i = self.next;
+        let (id, lname, _) = self.levels[i].clone();
+        let (g, mats) = (&mut self.g, &self.mats);
+        ed.level = id;
         ed.reload().map_err(err)?;
         let dz = ed.elevation as f32;
         let (scene, problems) = ed.scene_report();
-        issues.extend(problems);
+        self.issues.extend(problems);
         for m in &scene.meshes {
             let m: &SceneMesh = m;
             // solids of all levels come with every level's report: added once below
@@ -374,17 +474,17 @@ fn build_all(ed: &mut Editor, name: &str, ctl: Option<&crate::jobs::Progress>) -
                 level: Some(lname.as_str()),
             };
             add(
-                &mut g,
+                g,
                 &ed.model,
-                &mats,
+                mats,
                 &o,
                 tag,
                 &lift(&m.positions, dz),
                 &m.triangles,
             );
         }
-        for (p, _) in scene3d::parts(ed, *id, true, false) {
-            let is_loose = p.target.cat == Cat::Mesh && loose.contains(&p.target.id);
+        for (p, _) in scene3d::parts(ed, id, true, false) {
+            let is_loose = p.target.cat == Cat::Mesh && self.loose.contains(&p.target.id);
             if p.target.cat == Cat::Ext(EXT_SOLID) || (is_loose && i > 0) {
                 continue;
             }
@@ -395,10 +495,21 @@ fn build_all(ed: &mut Editor, name: &str, ctl: Option<&crate::jobs::Progress>) -
                 level: (!is_loose).then_some(lname.as_str()),
             };
             let pos: Vec<[f32; 3]> = p.pos.iter().map(|v| [v.x, v.y, v.z + dz]).collect();
-            add(&mut g, &ed.model, &mats, &o, p.tag, &pos, &p.tris);
+            add(g, &ed.model, mats, &o, p.tag, &pos, &p.tris);
         }
+        if let Some(n) = self.on_level.get(&id) {
+            self.done += n;
+        }
+        self.next += 1;
+        Ok(())
     }
-    let ed: &Editor = ed;
+
+    /// The model-wide bodies (solids, masses, terrain, MEP, components) and the export.
+    fn finish(&mut self, ed: &Editor) -> Result<Export, String> {
+        let mut g = std::mem::replace(&mut self.g, Gltf::new(""));
+        let mut issues = std::mem::take(&mut self.issues);
+        let mats = &self.mats;
+        let names: HashMap<i64, &str> = self.levels.iter().map(|l| (l.0, l.1.as_str())).collect();
     let m = &ed.model;
 
     let (solids, bad) = crate::solid_scene::parts(m, None, 0.0);
@@ -412,7 +523,7 @@ fn build_all(ed: &mut Editor, name: &str, ctl: Option<&crate::jobs::Progress>) -
                 .ok()
                 .and_then(|s| names.get(&s.level).copied()),
         };
-        add(&mut g, m, &mats, &o, p.tag, &p.pos, &p.tris);
+        add(&mut g, m, mats, &o, p.tag, &p.pos, &p.tris);
     }
 
     let mut bodies = vec![];
@@ -424,7 +535,7 @@ fn build_all(ed: &mut Editor, name: &str, ctl: Option<&crate::jobs::Progress>) -
             at: ed.sel_of_element(b.element).and_then(sel_ref),
             level: None,
         };
-        add(&mut g, m, &mats, &o, b.tag, &b.positions, &b.triangles);
+        add(&mut g, m, mats, &o, b.tag, &b.positions, &b.triangles);
     }
 
     let topo = m.toposolids().map_err(err)?;
@@ -442,7 +553,7 @@ fn build_all(ed: &mut Editor, name: &str, ctl: Option<&crate::jobs::Progress>) -
             at: row.map(|r| ("toposolid", r.0)),
             level: None,
         };
-        add(&mut g, m, &mats, &o, b.tag, &lift(&b.positions, dz), &b.triangles);
+        add(&mut g, m, mats, &o, b.tag, &lift(&b.positions, dz), &b.triangles);
     }
 
     let info = m.mep_run_info().map_err(err)?;
@@ -457,7 +568,7 @@ fn build_all(ed: &mut Editor, name: &str, ctl: Option<&crate::jobs::Progress>) -
         add(
             &mut g,
             m,
-            &mats,
+            mats,
             &o,
             tag_rgb(ri.color, shell),
             &mesh_positions(&b.mesh),
@@ -527,6 +638,31 @@ fn build_all(ed: &mut Editor, name: &str, ctl: Option<&crate::jobs::Progress>) -
     issues.sort();
     issues.dedup();
     Ok(Export { gltf: g, issues })
+}
+}
+
+/// Rows on each level over every table with a `level` column: the elements a level build counts.
+fn elements_per_level(m: &Model) -> Result<HashMap<i64, u64>, rusqlite::Error> {
+    let db = m.sql();
+    let tables: Vec<String> = db
+        .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")?
+        .query_map([], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    let mut out: HashMap<i64, u64> = HashMap::new();
+    for t in tables {
+        let has = db
+            .prepare(&format!("SELECT 1 FROM pragma_table_info('{t}') WHERE name='level'"))?
+            .exists([])?;
+        if !has || t == "level" || t == "levels" {
+            continue;
+        }
+        let mut st = db.prepare(&format!("SELECT level, COUNT(*) FROM \"{t}\" WHERE typeof(level) = 'integer' GROUP BY level"))?;
+        for r in st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))? {
+            let (l, n) = r?;
+            *out.entry(l).or_default() += n.max(0) as u64;
+        }
+    }
+    Ok(out)
 }
 
 #[cfg(test)]
