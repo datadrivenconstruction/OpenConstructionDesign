@@ -17,5 +17,12 @@
  "ux_library.err.bad": "{file} není platná rodina: {why}. Nic nebylo přidáno.",
  "ux_library.err.exists": "Má knihovna už obsahuje rodinu s názvem {name}. Nejprve ji v souboru přejmenujte. Nic nebylo přidáno.",
  "ux_library.err.write": "Do složky knihovny nelze zapisovat: {why}. Nic nebylo přidáno.",
- "ux_library.ai_use_family": "Rodina „{want}“ neexistuje; použijte {label} z knihovny (rodina „{name}“)."
+ "ux_library.ai_use_family": "Rodina „{want}“ neexistuje; použijte {label} z knihovny (rodina „{name}“).",
+ "ux_library.stage.read": "Čtení souboru",
+ "ux_library.stage.check": "Kontrola rodin",
+ "ux_library.stage.done": "Zkontrolováno",
+ "ux_library.loading": "{file}: {stage}",
+ "ux_library.loading_n": "{file}: {stage} {done} z {total}",
+ "ux_library.load_cancel_tip": "Zastavit čtení souboru; nic se nepřidá",
+ "ux_library.load_cancelled": "Čtení {file} bylo zrušeno. Nic nebylo přidáno."
 }

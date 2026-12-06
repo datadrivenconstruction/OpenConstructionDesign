@@ -17,5 +17,12 @@
  "ux_library.err.bad": "{file} درست فیملی نہیں: {why}۔ کچھ بھی شامل نہیں کیا گیا۔",
  "ux_library.err.exists": "میری لائبریری میں {name} نام کی فیملی پہلے سے موجود ہے۔ پہلے فائل میں اس کا نام بدلیں۔ کچھ بھی شامل نہیں کیا گیا۔",
  "ux_library.err.write": "لائبریری فولڈر میں لکھا نہیں جا سکتا: {why}۔ کچھ بھی شامل نہیں کیا گیا۔",
- "ux_library.ai_use_family": "“{want}” نام کی کوئی فیملی نہیں؛ لائبریری سے {label} استعمال کریں (فیملی “{name}”)۔"
+ "ux_library.ai_use_family": "“{want}” نام کی کوئی فیملی نہیں؛ لائبریری سے {label} استعمال کریں (فیملی “{name}”)۔",
+ "ux_library.stage.read": "فائل پڑھی جا رہی ہے",
+ "ux_library.stage.check": "فیملیز کی جانچ",
+ "ux_library.stage.done": "جانچ مکمل",
+ "ux_library.loading": "{file}: {stage}",
+ "ux_library.loading_n": "{file}: {stage} {total} میں سے {done}",
+ "ux_library.load_cancel_tip": "فائل پڑھنا روکیں؛ کچھ شامل نہیں ہوتا",
+ "ux_library.load_cancelled": "{file} کا پڑھنا منسوخ کر دیا گیا۔ کچھ شامل نہیں کیا گیا۔"
 }

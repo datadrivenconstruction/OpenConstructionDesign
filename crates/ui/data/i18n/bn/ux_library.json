@@ -17,5 +17,12 @@
  "ux_library.err.bad": "{file} বৈধ ফ্যামিলি নয়: {why}। কিছুই যোগ হয়নি।",
  "ux_library.err.exists": "আমার লাইব্রেরিতে {name} নামে একটি ফ্যামিলি আগে থেকেই আছে। আগে ফাইলে নাম বদলান। কিছুই যোগ হয়নি।",
  "ux_library.err.write": "লাইব্রেরি ফোল্ডারে লেখা যাচ্ছে না: {why}। কিছুই যোগ হয়নি।",
- "ux_library.ai_use_family": "“{want}” নামে কোনো ফ্যামিলি নেই; লাইব্রেরি থেকে {label} ব্যবহার করুন (ফ্যামিলি “{name}”)।"
+ "ux_library.ai_use_family": "“{want}” নামে কোনো ফ্যামিলি নেই; লাইব্রেরি থেকে {label} ব্যবহার করুন (ফ্যামিলি “{name}”)।",
+ "ux_library.stage.read": "ফাইল পড়া হচ্ছে",
+ "ux_library.stage.check": "ফ্যামিলি যাচাই করা হচ্ছে",
+ "ux_library.stage.done": "যাচাই করা হয়েছে",
+ "ux_library.loading": "{file}: {stage}",
+ "ux_library.loading_n": "{file}: {stage} {total}-এর মধ্যে {done}",
+ "ux_library.load_cancel_tip": "ফাইল পড়া বন্ধ করুন; কিছুই যোগ হয় না",
+ "ux_library.load_cancelled": "{file} পড়া বাতিল হয়েছে। কিছুই যোগ হয়নি।"
 }

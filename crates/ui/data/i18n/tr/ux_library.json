@@ -17,5 +17,12 @@
  "ux_library.err.bad": "{file} geçerli bir aile değil: {why}. Hiçbir şey eklenmedi.",
  "ux_library.err.exists": "Kitaplığım'da {name} adlı bir aile zaten var. Önce dosyada yeniden adlandırın. Hiçbir şey eklenmedi.",
  "ux_library.err.write": "Kitaplık klasörüne yazılamıyor: {why}. Hiçbir şey eklenmedi.",
- "ux_library.ai_use_family": "“{want}” adlı aile yok; kitaplıktan {label} kullanın (“{name}” ailesi)."
+ "ux_library.ai_use_family": "“{want}” adlı aile yok; kitaplıktan {label} kullanın (“{name}” ailesi).",
+ "ux_library.stage.read": "Dosya okunuyor",
+ "ux_library.stage.check": "Aileler denetleniyor",
+ "ux_library.stage.done": "Denetlendi",
+ "ux_library.loading": "{file}: {stage}",
+ "ux_library.loading_n": "{file}: {stage} {done}/{total}",
+ "ux_library.load_cancel_tip": "Dosyayı okumayı durdur; hiçbir şey eklenmez",
+ "ux_library.load_cancelled": "{file} okuması iptal edildi. Hiçbir şey eklenmedi."
 }

@@ -199,11 +199,19 @@ pub(super) fn compile(
 
 /// The person's one button: a draft family becomes a working one, as one undo step.
 pub fn promote_family(ed: &mut crate::editor::Editor, name: &str) -> Result<(), String> {
-    let id = ed
-        .model
-        .family_id(name)
-        .map_err(|e| e.to_string())?
-        .ok_or_else(|| format!("no family {name}"))?;
+    use super::fam_find::{missing, named, Named};
+    let id = match ed.model.family_id(name).map_err(|e| e.to_string())? {
+        Some(id) => id,
+        None => {
+            let all = super::fam_find::known(&ed.model, crate::complib::user_dir().as_deref());
+            let found = match named(&all, name) {
+                Named::Is(k) => ed.model.family_id(&k.fam.name).map_err(|e| e.to_string())?,
+                Named::Near(k) => return Err(missing(name, Some(k))),
+                Named::Unknown => None,
+            };
+            found.ok_or_else(|| missing(name, None))?
+        }
+    };
     let f = crate::editor::OpFn(std::sync::Arc::new(move |m: &mut ddc_model::Model| {
         m.atomic("family_promote", |m| m.promote_family(id))
     }));
@@ -224,6 +232,15 @@ mod tests {
     }
     fn solid(w: f64) -> J {
         json!({"action": "solid", "level": null, "form": ext(w)})
+    }
+
+    #[test]
+    fn promoting_a_near_family_name_names_the_closest_family() {
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        ed.reload().unwrap();
+        let e = promote_family(&mut ed, "kitchen block").unwrap_err();
+        assert_eq!(e, "no family kitchen block; closest in the library: Kitchen Counter");
+        assert_eq!(promote_family(&mut ed, "zqxwvk").unwrap_err(), "no family zqxwvk");
     }
 
     #[test]

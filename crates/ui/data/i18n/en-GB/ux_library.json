@@ -17,5 +17,12 @@
  "ux_library.err.bad": "{file} is not a valid family: {why}. Nothing was added.",
  "ux_library.err.exists": "My library already has a family named {name}. Rename it in the file first. Nothing was added.",
  "ux_library.err.write": "The library folder cannot be written: {why}. Nothing was added.",
- "ux_library.ai_use_family": "There is no family “{want}”; use {label} from the library (family “{name}”)."
+ "ux_library.ai_use_family": "There is no family “{want}”; use {label} from the library (family “{name}”).",
+ "ux_library.stage.read": "Reading the file",
+ "ux_library.stage.check": "Checking families",
+ "ux_library.stage.done": "Checked",
+ "ux_library.loading": "{file}: {stage}",
+ "ux_library.loading_n": "{file}: {stage} {done} of {total}",
+ "ux_library.load_cancel_tip": "Stop reading the file; nothing is added",
+ "ux_library.load_cancelled": "Reading {file} was cancelled. Nothing was added."
 }

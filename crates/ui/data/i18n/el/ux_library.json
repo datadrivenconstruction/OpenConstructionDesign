@@ -17,5 +17,12 @@
  "ux_library.err.bad": "Το {file} δεν είναι έγκυρη οικογένεια: {why}. Δεν προστέθηκε τίποτα.",
  "ux_library.err.exists": "Η Βιβλιοθήκη μου έχει ήδη οικογένεια με όνομα {name}. Μετονομάστε την πρώτα στο αρχείο. Δεν προστέθηκε τίποτα.",
  "ux_library.err.write": "Δεν είναι δυνατή η εγγραφή στον φάκελο της βιβλιοθήκης: {why}. Δεν προστέθηκε τίποτα.",
- "ux_library.ai_use_family": "Δεν υπάρχει οικογένεια «{want}»· χρησιμοποιήστε {label} από τη βιβλιοθήκη (οικογένεια «{name}»)."
+ "ux_library.ai_use_family": "Δεν υπάρχει οικογένεια «{want}»· χρησιμοποιήστε {label} από τη βιβλιοθήκη (οικογένεια «{name}»).",
+ "ux_library.stage.read": "Ανάγνωση αρχείου",
+ "ux_library.stage.check": "Έλεγχος οικογενειών",
+ "ux_library.stage.done": "Ελέγχθηκε",
+ "ux_library.loading": "{file}: {stage}",
+ "ux_library.loading_n": "{file}: {stage} {done} από {total}",
+ "ux_library.load_cancel_tip": "Διακοπή ανάγνωσης του αρχείου· δεν προστίθεται τίποτα",
+ "ux_library.load_cancelled": "Η ανάγνωση του {file} ακυρώθηκε. Δεν προστέθηκε τίποτα."
 }

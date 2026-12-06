@@ -134,7 +134,6 @@ fn duplicate_buttons_are_one_command() {
     let mut a = app();
     for (dup, one) in [
         ("mgr.coords", "mgr.project_info"),
-        ("mgr.load", "mgr.library"),
         ("mep.check_system", "mep.system"),
     ] {
         assert_eq!(a.sh.reg.resolve(dup), one, "{dup}");

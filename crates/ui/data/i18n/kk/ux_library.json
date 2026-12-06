@@ -17,5 +17,12 @@
  "ux_library.err.bad": "{file} жарамды отбасы емес: {why}. Ештеңе қосылмады.",
  "ux_library.err.exists": "«Менің кітапханамда» {name} атты отбасы бар. Алдымен файлда атын өзгертіңіз. Ештеңе қосылмады.",
  "ux_library.err.write": "Кітапхана қалтасына жазу мүмкін емес: {why}. Ештеңе қосылмады.",
- "ux_library.ai_use_family": "«{want}» отбасы жоқ; кітапханадағы {label} пайдаланыңыз («{name}» отбасы)."
+ "ux_library.ai_use_family": "«{want}» отбасы жоқ; кітапханадағы {label} пайдаланыңыз («{name}» отбасы).",
+ "ux_library.stage.read": "Файл оқылуда",
+ "ux_library.stage.check": "Отбасылар тексерілуде",
+ "ux_library.stage.done": "Тексерілді",
+ "ux_library.loading": "{file}: {stage}",
+ "ux_library.loading_n": "{file}: {stage} {done}/{total}",
+ "ux_library.load_cancel_tip": "Файлды оқуды тоқтату; ештеңе қосылмайды",
+ "ux_library.load_cancelled": "{file} оқу тоқтатылды. Ештеңе қосылмады."
 }

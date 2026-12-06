@@ -17,5 +17,12 @@
  "ux_library.err.bad": "{file} خانوادهٔ معتبری نیست: {why}. چیزی افزوده نشد.",
  "ux_library.err.exists": "کتابخانهٔ من از قبل خانواده‌ای به نام {name} دارد. ابتدا نام آن را در فایل تغییر دهید. چیزی افزوده نشد.",
  "ux_library.err.write": "نوشتن در پوشهٔ کتابخانه ممکن نیست: {why}. چیزی افزوده نشد.",
- "ux_library.ai_use_family": "خانوادهٔ «{want}» وجود ندارد؛ از {label} در کتابخانه استفاده کنید (خانوادهٔ «{name}»)."
+ "ux_library.ai_use_family": "خانوادهٔ «{want}» وجود ندارد؛ از {label} در کتابخانه استفاده کنید (خانوادهٔ «{name}»).",
+ "ux_library.stage.read": "خواندن فایل",
+ "ux_library.stage.check": "بررسی خانواده‌ها",
+ "ux_library.stage.done": "بررسی شد",
+ "ux_library.loading": "{file}: {stage}",
+ "ux_library.loading_n": "{file}: {stage} {done} از {total}",
+ "ux_library.load_cancel_tip": "توقف خواندن فایل؛ چیزی افزوده نمی‌شود",
+ "ux_library.load_cancelled": "خواندن {file} لغو شد. چیزی افزوده نشد."
 }

@@ -17,5 +17,12 @@
  "ux_library.err.bad": "{file} は有効なファミリではありません: {why}。何も追加されていません。",
  "ux_library.err.exists": "マイライブラリには既に {name} という名前のファミリがあります。先にファイル内で名前を変更してください。何も追加されていません。",
  "ux_library.err.write": "ライブラリフォルダーに書き込めません: {why}。何も追加されていません。",
- "ux_library.ai_use_family": "ファミリ「{want}」はありません。ライブラリの {label}（ファミリ「{name}」）を使用してください。"
+ "ux_library.ai_use_family": "ファミリ「{want}」はありません。ライブラリの {label}（ファミリ「{name}」）を使用してください。",
+ "ux_library.stage.read": "ファイルを読み込み中",
+ "ux_library.stage.check": "ファミリを確認中",
+ "ux_library.stage.done": "確認済み",
+ "ux_library.loading": "{file}: {stage}",
+ "ux_library.loading_n": "{file}: {stage} {done}/{total}",
+ "ux_library.load_cancel_tip": "ファイルの読み込みを中止します。何も追加されません",
+ "ux_library.load_cancelled": "{file} の読み込みを取り消しました。何も追加されていません。"
 }

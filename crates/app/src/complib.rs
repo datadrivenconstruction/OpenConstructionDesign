@@ -213,24 +213,168 @@ fn family_texts(text: &str) -> Vec<&str> {
 /// The families of a family file (`.fam`, `.ddcf`), each checked as loading checks it: it
 /// parses and every type builds. Any refusal refuses the whole file.
 pub fn read_family_file(path: &Path) -> Result<Vec<Entry>, FileRefusal> {
+    match read_family_file_in(path, &FileProgress::default()) {
+        Ok(v) => Ok(v),
+        Err(r) => Err(r.unwrap_or(FileRefusal::Empty)),
+    }
+}
+
+/// As `read_family_file`, reporting into `p` and stopping at its cancel flag (`Err(None)`).
+fn read_family_file_in(path: &Path, p: &FileProgress) -> Result<Vec<Entry>, Option<FileRefusal>> {
     let size = std::fs::metadata(path).map_err(|e| FileRefusal::Read(e.to_string()))?.len();
     if size > FILE_MAX {
-        return Err(FileRefusal::TooBig);
+        return Err(Some(FileRefusal::TooBig));
     }
     let bytes = std::fs::read(path).map_err(|e| FileRefusal::Read(e.to_string()))?;
     let text = String::from_utf8(bytes).map_err(|e| FileRefusal::Read(e.to_string()))?;
     // the leading line break lets a separator on the first line split too
     let text = format!("\n{}", text.trim_start_matches('\u{feff}').replace("\r\n", "\n"));
+    let parts = family_texts(&text);
+    p.enter(1, parts.len())?;
     let mut out = vec![];
-    for src in family_texts(&text) {
+    for (i, src) in parts.into_iter().enumerate() {
         let f = ddc_geom::component::ddcf::check(src).map_err(|e| FileRefusal::Bad(e.to_string()))?;
         crate::family_editor::load_set::check_def(src).map_err(|e| FileRefusal::Bad(format!("{}: {e}", f.name)))?;
         out.push(Entry::new(f, Source::User, Arc::from(src), Some(path.to_path_buf())));
+        p.count(i + 1)?;
     }
     if out.is_empty() {
-        return Err(FileRefusal::Empty);
+        return Err(Some(FileRefusal::Empty));
     }
+    p.enter(2, 0)?;
     Ok(out)
+}
+
+/// Stages of reading a family file, as catalog keys.
+pub const FILE_STAGES: [&str; 3] = ["ux_library.stage.read", "ux_library.stage.check", "ux_library.stage.done"];
+
+/// Where a family file job is: stage index, families checked of the file's count.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct FileStep {
+    pub stage: usize,
+    pub done: usize,
+    pub total: usize,
+}
+
+impl FileStep {
+    /// Share of the whole job: each stage an equal part, the check counted inside its part.
+    pub fn fraction(&self) -> f32 {
+        let sub = if self.total == 0 { 0.0 } else { self.done as f32 / self.total as f32 };
+        ((self.stage as f32 + sub) / (FILE_STAGES.len() - 1) as f32).min(1.0)
+    }
+}
+
+/// Test seam: sees every step on the worker before it goes on (and may hold it there).
+type StepHook = Arc<dyn Fn(FileStep) + Send + Sync>;
+
+#[cfg(test)]
+thread_local! {
+    static STEP_HOOK: std::cell::RefCell<Option<StepHook>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Tests: the hook of the jobs this thread starts from now on.
+#[cfg(test)]
+pub fn hook_file_steps(h: Option<StepHook>) {
+    STEP_HOOK.with(|s| *s.borrow_mut() = h);
+}
+
+/// Progress shared by a family file job's worker and the UI thread.
+#[derive(Default)]
+pub struct FileProgress {
+    step: std::sync::Mutex<FileStep>,
+    cancel: std::sync::atomic::AtomicBool,
+    hook: Option<StepHook>,
+}
+
+impl FileProgress {
+    fn set(&self, s: FileStep) -> Result<(), Option<FileRefusal>> {
+        if let Ok(mut g) = self.step.lock() {
+            *g = s;
+        }
+        if let Some(h) = &self.hook {
+            h(s);
+        }
+        if self.is_cancelled() {
+            return Err(None);
+        }
+        Ok(())
+    }
+    fn enter(&self, stage: usize, total: usize) -> Result<(), Option<FileRefusal>> {
+        self.set(FileStep { stage, done: 0, total })
+    }
+    fn count(&self, done: usize) -> Result<(), Option<FileRefusal>> {
+        let s = self.now();
+        self.set(FileStep { done, ..s })
+    }
+    pub fn now(&self) -> FileStep {
+        self.step.lock().map(|g| *g).unwrap_or_default()
+    }
+    pub fn cancel(&self) {
+        self.cancel.store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+    pub fn is_cancelled(&self) -> bool {
+        self.cancel.load(std::sync::atomic::Ordering::SeqCst)
+    }
+}
+
+/// What a family file job came to, seen from the UI thread.
+#[derive(Debug)]
+pub enum FilePoll {
+    Running,
+    Done(Result<Vec<Entry>, FileRefusal>),
+    Cancelled,
+}
+
+/// A family file read, parsed and built on its own thread; the UI polls it each frame.
+// Same stage/count/cancel shape as the shared job reporter, so it can move onto it as is.
+pub struct FileJob {
+    pub path: PathBuf,
+    pub progress: Arc<FileProgress>,
+    rx: std::sync::mpsc::Receiver<Result<Vec<Entry>, Option<FileRefusal>>>,
+}
+
+impl FileJob {
+    /// Starts the job and returns at once.
+    pub fn start(path: PathBuf) -> Self {
+        #[cfg(test)]
+        let hook = STEP_HOOK.with(|s| s.borrow().clone());
+        #[cfg(not(test))]
+        let hook = None;
+        let progress = Arc::new(FileProgress { hook, ..FileProgress::default() });
+        let (tx, rx) = std::sync::mpsc::channel();
+        let (p, at) = (progress.clone(), path.clone());
+        let fail = tx.clone();
+        let work = move || {
+            let _ = tx.send(read_family_file_in(&at, &p));
+        };
+        let spawned = crate::jobs::spawn_guarded("family-file", work, move |msg| {
+            let _ = fail.send(Err(Some(FileRefusal::Read(msg))));
+        });
+        if let Err(e) = spawned {
+            let (tx, rx2) = std::sync::mpsc::channel();
+            let _ = tx.send(Err(Some(FileRefusal::Read(e.to_string()))));
+            return Self { path, progress, rx: rx2 };
+        }
+        Self { path, progress, rx }
+    }
+
+    /// The file name as the person sees it.
+    pub fn file(&self) -> String {
+        let p = &self.path;
+        p.file_name().map_or_else(|| p.display().to_string(), |n| n.to_string_lossy().into_owned())
+    }
+
+    pub fn poll(&self) -> FilePoll {
+        use std::sync::mpsc::TryRecvError;
+        match self.rx.try_recv() {
+            Err(TryRecvError::Empty) => FilePoll::Running,
+            Err(TryRecvError::Disconnected) => FilePoll::Done(Err(FileRefusal::Read(crate::jobs::internal_error()))),
+            Ok(_) if self.progress.is_cancelled() => FilePoll::Cancelled,
+            Ok(Err(None)) => FilePoll::Cancelled,
+            Ok(Err(Some(r))) => FilePoll::Done(Err(r)),
+            Ok(Ok(v)) => FilePoll::Done(Ok(v)),
+        }
+    }
 }
 
 /// Writes the families read by `read_family_file` into the library folder `dir`, one file each.

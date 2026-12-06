@@ -17,5 +17,12 @@
  "ux_library.err.bad": "{file} मान्य फ़ैमिली नहीं है: {why}। कुछ भी नहीं जोड़ा गया।",
  "ux_library.err.exists": "मेरी लाइब्रेरी में {name} नाम की फ़ैमिली पहले से है। पहले फ़ाइल में उसका नाम बदलें। कुछ भी नहीं जोड़ा गया।",
  "ux_library.err.write": "लाइब्रेरी फ़ोल्डर में लिखा नहीं जा सकता: {why}। कुछ भी नहीं जोड़ा गया।",
- "ux_library.ai_use_family": "“{want}” नाम की कोई फ़ैमिली नहीं है; लाइब्रेरी से {label} का उपयोग करें (फ़ैमिली “{name}”)।"
+ "ux_library.ai_use_family": "“{want}” नाम की कोई फ़ैमिली नहीं है; लाइब्रेरी से {label} का उपयोग करें (फ़ैमिली “{name}”)।",
+ "ux_library.stage.read": "फ़ाइल पढ़ी जा रही है",
+ "ux_library.stage.check": "फ़ैमिली जाँची जा रही हैं",
+ "ux_library.stage.done": "जाँचा गया",
+ "ux_library.loading": "{file}: {stage}",
+ "ux_library.loading_n": "{file}: {stage} {total} में से {done}",
+ "ux_library.load_cancel_tip": "फ़ाइल पढ़ना रोकें; कुछ भी नहीं जोड़ा जाता",
+ "ux_library.load_cancelled": "{file} पढ़ना रद्द किया गया। कुछ भी नहीं जोड़ा गया।"
 }

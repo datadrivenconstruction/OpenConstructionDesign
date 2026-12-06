@@ -17,5 +17,12 @@
  "ux_library.err.bad": "{file} pole kehtiv perekond: {why}. Midagi ei lisatud.",
  "ux_library.err.exists": "Minu teegis on juba perekond nimega {name}. Nimeta see esmalt failis ümber. Midagi ei lisatud.",
  "ux_library.err.write": "Teegikausta ei saa kirjutada: {why}. Midagi ei lisatud.",
- "ux_library.ai_use_family": "Perekonda „{want}“ pole; kasuta teegist perekonda {label} (perekond „{name}“)."
+ "ux_library.ai_use_family": "Perekonda „{want}“ pole; kasuta teegist perekonda {label} (perekond „{name}“).",
+ "ux_library.stage.read": "Faili lugemine",
+ "ux_library.stage.check": "Perekondade kontrollimine",
+ "ux_library.stage.done": "Kontrollitud",
+ "ux_library.loading": "{file}: {stage}",
+ "ux_library.loading_n": "{file}: {stage} {done}/{total}",
+ "ux_library.load_cancel_tip": "Peata faili lugemine; midagi ei lisata",
+ "ux_library.load_cancelled": "Faili {file} lugemine tühistati. Midagi ei lisatud."
 }

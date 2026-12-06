@@ -17,5 +17,12 @@
  "ux_library.err.bad": "{file} nu este o familie validă: {why}. Nu s-a adăugat nimic.",
  "ux_library.err.exists": "Biblioteca mea are deja o familie numită {name}. Redenumește-o mai întâi în fișier. Nu s-a adăugat nimic.",
  "ux_library.err.write": "Nu se poate scrie în folderul bibliotecii: {why}. Nu s-a adăugat nimic.",
- "ux_library.ai_use_family": "Nu există familia „{want}”; folosește {label} din bibliotecă (familia „{name}”)."
+ "ux_library.ai_use_family": "Nu există familia „{want}”; folosește {label} din bibliotecă (familia „{name}”).",
+ "ux_library.stage.read": "Se citește fișierul",
+ "ux_library.stage.check": "Se verifică familiile",
+ "ux_library.stage.done": "Verificat",
+ "ux_library.loading": "{file}: {stage}",
+ "ux_library.loading_n": "{file}: {stage} {done} din {total}",
+ "ux_library.load_cancel_tip": "Oprește citirea fișierului; nu se adaugă nimic",
+ "ux_library.load_cancelled": "Citirea {file} a fost anulată. Nu s-a adăugat nimic."
 }

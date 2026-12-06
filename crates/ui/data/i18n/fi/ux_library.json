@@ -17,5 +17,12 @@
  "ux_library.err.bad": "{file} ei ole kelvollinen perhe: {why}. Mitään ei lisätty.",
  "ux_library.err.exists": "Omassa kirjastossa on jo perhe nimeltä {name}. Nimeä se ensin uudelleen tiedostossa. Mitään ei lisätty.",
  "ux_library.err.write": "Kirjastokansioon ei voi kirjoittaa: {why}. Mitään ei lisätty.",
- "ux_library.ai_use_family": "Perhettä ”{want}” ei ole; käytä kirjaston perhettä {label} (perhe ”{name}”)."
+ "ux_library.ai_use_family": "Perhettä ”{want}” ei ole; käytä kirjaston perhettä {label} (perhe ”{name}”).",
+ "ux_library.stage.read": "Luetaan tiedostoa",
+ "ux_library.stage.check": "Tarkistetaan perheitä",
+ "ux_library.stage.done": "Tarkistettu",
+ "ux_library.loading": "{file}: {stage}",
+ "ux_library.loading_n": "{file}: {stage} {done}/{total}",
+ "ux_library.load_cancel_tip": "Lopeta tiedoston lukeminen; mitään ei lisätä",
+ "ux_library.load_cancelled": "Tiedoston {file} lukeminen peruttiin. Mitään ei lisätty."
 }

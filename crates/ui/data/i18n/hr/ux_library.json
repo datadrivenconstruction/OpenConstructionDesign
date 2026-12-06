@@ -17,5 +17,12 @@
  "ux_library.err.bad": "{file} nije valjana obitelj: {why}. Ništa nije dodano.",
  "ux_library.err.exists": "Moja knjižnica već ima obitelj naziva {name}. Najprije je preimenujte u datoteci. Ništa nije dodano.",
  "ux_library.err.write": "U mapu knjižnice nije moguće pisati: {why}. Ništa nije dodano.",
- "ux_library.ai_use_family": "Obitelj „{want}” ne postoji; upotrijebite {label} iz knjižnice (obitelj „{name}”)."
+ "ux_library.ai_use_family": "Obitelj „{want}” ne postoji; upotrijebite {label} iz knjižnice (obitelj „{name}”).",
+ "ux_library.stage.read": "Čitanje datoteke",
+ "ux_library.stage.check": "Provjera obitelji",
+ "ux_library.stage.done": "Provjereno",
+ "ux_library.loading": "{file}: {stage}",
+ "ux_library.loading_n": "{file}: {stage} {done} od {total}",
+ "ux_library.load_cancel_tip": "Zaustavi čitanje datoteke; ništa se ne dodaje",
+ "ux_library.load_cancelled": "Čitanje {file} je otkazano. Ništa nije dodano."
 }

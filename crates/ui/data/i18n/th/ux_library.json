@@ -17,5 +17,12 @@
  "ux_library.err.bad": "{file} ไม่ใช่แฟมิลีที่ถูกต้อง: {why} ไม่มีการเพิ่มสิ่งใด",
  "ux_library.err.exists": "ไลบรารีของฉันมีแฟมิลีชื่อ {name} อยู่แล้ว โปรดเปลี่ยนชื่อในไฟล์ก่อน ไม่มีการเพิ่มสิ่งใด",
  "ux_library.err.write": "เขียนลงโฟลเดอร์ไลบรารีไม่ได้: {why} ไม่มีการเพิ่มสิ่งใด",
- "ux_library.ai_use_family": "ไม่มีแฟมิลี “{want}” โปรดใช้ {label} จากไลบรารี (แฟมิลี “{name}”)"
+ "ux_library.ai_use_family": "ไม่มีแฟมิลี “{want}” โปรดใช้ {label} จากไลบรารี (แฟมิลี “{name}”)",
+ "ux_library.stage.read": "กำลังอ่านไฟล์",
+ "ux_library.stage.check": "กำลังตรวจสอบแฟมิลี",
+ "ux_library.stage.done": "ตรวจสอบแล้ว",
+ "ux_library.loading": "{file}: {stage}",
+ "ux_library.loading_n": "{file}: {stage} {done} จาก {total}",
+ "ux_library.load_cancel_tip": "หยุดอ่านไฟล์ ไม่มีสิ่งใดถูกเพิ่ม",
+ "ux_library.load_cancelled": "ยกเลิกการอ่าน {file} แล้ว ไม่มีสิ่งใดถูกเพิ่ม"
 }

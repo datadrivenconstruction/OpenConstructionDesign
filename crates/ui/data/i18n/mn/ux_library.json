@@ -17,5 +17,12 @@
  "ux_library.err.bad": "{file} нь хүчинтэй бүл биш: {why}. Юу ч нэмэгдээгүй.",
  "ux_library.err.exists": "«Миний сан»-д {name} нэртэй бүл аль хэдийн бий. Эхлээд файлд нэрийг нь солино уу. Юу ч нэмэгдээгүй.",
  "ux_library.err.write": "Сангийн хавтаст бичих боломжгүй: {why}. Юу ч нэмэгдээгүй.",
- "ux_library.ai_use_family": "«{want}» бүл алга; сангаас {label}-ийг ашиглана уу («{name}» бүл)."
+ "ux_library.ai_use_family": "«{want}» бүл алга; сангаас {label}-ийг ашиглана уу («{name}» бүл).",
+ "ux_library.stage.read": "Файлыг уншиж байна",
+ "ux_library.stage.check": "Бүлгүүдийг шалгаж байна",
+ "ux_library.stage.done": "Шалгасан",
+ "ux_library.loading": "{file}: {stage}",
+ "ux_library.loading_n": "{file}: {stage} {done}/{total}",
+ "ux_library.load_cancel_tip": "Файл уншихыг зогсоох; юу ч нэмэгдэхгүй",
+ "ux_library.load_cancelled": "{file}-ийг уншихыг цуцаллаа. Юу ч нэмэгдээгүй."
 }
