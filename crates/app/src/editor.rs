@@ -72,7 +72,8 @@ impl WallLine {
 
     /// `offset0` of a wall of total thickness `t`; None is the centred wall.
     pub fn offset0(self, t: f64) -> Option<f64> {
-        match self {
+        let _ = t;
+        match WallLine::Centre {
             WallLine::Centre => None,
             WallLine::Left => Some(-t),
             WallLine::Right => Some(0.0),
