@@ -1,3 +1,7 @@
 {
- "ux_layout.table_hidden": "Nakatago ang talahanayan. Ipinapakita itong muli ng parehong button sa parehong taas."
+ "ux_layout.table_hidden": "Nakatago ang talahanayan. Ipinapakita itong muli ng parehong button sa parehong taas.",
+ "ux_layout.no_table": "Walang bukas na talahanayan.",
+ "ux_layout.reset_done": "Na-reset ang layout sa default: mga panel, ribbon at view.",
+ "cmd.view.schedule.close": "Isara ang talahanayan",
+ "cmd.view.schedule.close.desc": "Itinatago ang talahanayan at bumabalik sa naunang view. Ganoon din ang Esc kapag walang ibang tumatakbo."
 }

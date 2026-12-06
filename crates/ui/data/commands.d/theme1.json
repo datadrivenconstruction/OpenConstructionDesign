@@ -393,43 +393,54 @@
  },
  {
   "id": "ui.layout.mode.reset",
-  "icon": "",
+  "icon": "chevron-left",
   "mnemonic": null,
   "shortcuts": [],
-  "tab": null,
-  "surfaces": [],
+  "tab": "view",
+  "surfaces": [
+   "R"
+  ],
   "stage": "M1",
   "once": true
  },
  {
   "id": "ui.layout.mode.save_as",
-  "icon": "",
+  "icon": "plus",
   "mnemonic": null,
   "shortcuts": [],
-  "tab": null,
-  "surfaces": [],
+  "tab": "view",
+  "surfaces": [
+   "R"
+  ],
   "stage": "M1",
-  "dialog": true
+  "dialog": true,
+  "once": true
  },
  {
   "id": "ui.layout.mode.export",
-  "icon": "",
+  "icon": "move-up",
   "mnemonic": null,
   "shortcuts": [],
-  "tab": null,
-  "surfaces": [],
+  "tab": "view",
+  "surfaces": [
+   "R"
+  ],
   "stage": "M1",
-  "dialog": true
+  "dialog": true,
+  "once": true
  },
  {
   "id": "ui.layout.mode.import",
-  "icon": "",
+  "icon": "move-down",
   "mnemonic": null,
   "shortcuts": [],
-  "tab": null,
-  "surfaces": [],
+  "tab": "view",
+  "surfaces": [
+   "R"
+  ],
   "stage": "M1",
-  "dialog": true
+  "dialog": true,
+  "once": true
  },
  {
   "id": "ui.onboarding",

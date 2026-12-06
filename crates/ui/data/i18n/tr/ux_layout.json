@@ -1,3 +1,7 @@
 {
- "ux_layout.table_hidden": "Tablo gizlendi. Aynı düğme onu aynı yükseklikte yeniden gösterir."
+ "ux_layout.table_hidden": "Tablo gizlendi. Aynı düğme onu aynı yükseklikte yeniden gösterir.",
+ "ux_layout.no_table": "Açık tablo yok.",
+ "ux_layout.reset_done": "Yerleşim varsayılana sıfırlandı: paneller, şerit ve görünümler.",
+ "cmd.view.schedule.close": "Tabloyu kapat",
+ "cmd.view.schedule.close.desc": "Tabloyu gizler ve önceki görünüme döner. Başka bir şey yürümüyorsa Esc de aynısını yapar."
 }

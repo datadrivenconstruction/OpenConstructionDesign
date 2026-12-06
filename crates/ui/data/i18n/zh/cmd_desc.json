@@ -100,7 +100,7 @@
  "cmd.view.elevation.desc": "为建筑的每个罗盘方向创建立面视图。",
  "cmd.view.tabs.desc": "即使没有打开剖面，也将视图标签栏保持在顶部，包括平面图和三维标签。再次运行可仅在打开视图时显示。",
  "cmd.view.tile.desc": "在平面图旁显示三维视图，或在已打开的剖面或立面旁显示。再次运行可返回单视图。",
- "cmd.view.ui.desc": "打开界面设置，包括布局、功能区和面板选择。",
+ "cmd.view.ui.desc": "窗口布局：切换、返回、保存、导出、导入或重置。按钮打开界面设置。",
  "cmd.view.zoom_fit.desc": "缩放视图，使整个模型适合窗口。",
  "cmd.view.level_up.desc": "将视图切换到当前标高的上一层。",
  "cmd.view.level_down.desc": "将视图切换到当前标高的下一层。",

@@ -1,3 +1,7 @@
 {
- "ux_layout.table_hidden": "Tablica je skrivena. Isti gumb ponovno je prikazuje u istoj visini."
+ "ux_layout.table_hidden": "Tablica je skrivena. Isti gumb ponovno je prikazuje u istoj visini.",
+ "ux_layout.no_table": "Nijedna tablica nije otvorena.",
+ "ux_layout.reset_done": "Raspored vraćen: zadane ploče, vrpca i pogledi.",
+ "cmd.view.schedule.close": "Zatvori iskaz",
+ "cmd.view.schedule.close.desc": "Skriva tablicu i vraća na prethodni pogled. Esc čini isto kad ništa drugo nije u tijeku."
 }

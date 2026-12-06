@@ -1,3 +1,7 @@
 {
- "ux_layout.table_hidden": "Tabel ascuns. Același buton îl afișează din nou la aceeași înălțime."
+ "ux_layout.table_hidden": "Tabel ascuns. Același buton îl afișează din nou la aceeași înălțime.",
+ "ux_layout.no_table": "Niciun tabel nu este deschis.",
+ "ux_layout.reset_done": "Aspect resetat: panouri, panglică și vederi implicite.",
+ "cmd.view.schedule.close": "Închide tabelul",
+ "cmd.view.schedule.close.desc": "Ascunde tabelul și revine la vederea anterioară. Esc face la fel când nu rulează nimic altceva."
 }

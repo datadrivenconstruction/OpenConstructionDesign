@@ -1,3 +1,7 @@
 {
- "ux_layout.table_hidden": "Jadval yashirildi. Xuddi shu tugma uni oʻsha balandlikda qayta koʻrsatadi."
+ "ux_layout.table_hidden": "Jadval yashirildi. Xuddi shu tugma uni oʻsha balandlikda qayta koʻrsatadi.",
+ "ux_layout.no_table": "Ochiq jadval yo'q.",
+ "ux_layout.reset_done": "Joylashuv standartga qaytarildi: panellar, lenta va ko'rinishlar.",
+ "cmd.view.schedule.close": "Jadvalni yopish",
+ "cmd.view.schedule.close.desc": "Jadvalni yashiradi va oldingi ko'rinishga qaytaradi. Boshqa hech narsa ishlamayotganda Esc ham shunday qiladi."
 }
