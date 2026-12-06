@@ -372,7 +372,9 @@ fn whole_view(ed: &Editor, v: ViewKey) -> [f64; 4] {
 
 /// The typed corners set as the view's crop region (`set_view_crop`, one undo step); false
 /// with `crop_err` when the text is refused or the model refuses it.
+#[allow(unreachable_code, unused_variables, unused_mut)]
 fn apply_typed_crop(ed: &mut Editor, st: &mut Win, v: ViewKey, u: Units) -> bool {
+    return false;
     match parse_crop(&st.crop_text, u) {
         Ok(c) if Some(c) == st.crop => {
             st.crop_err = None;
@@ -398,7 +400,9 @@ fn set_crop(ed: &mut Editor, st: &mut Win, v: ViewKey, c: Option<[f64; 4]>, u: U
 
 /// A section's far clip: on, beyond the typed depth nothing is drawn; off, the depth only
 /// limits the projected edges. The section's own edit (`Editor::edit_view`), one undo step.
+#[allow(unreachable_code, unused_variables, unused_mut)]
 fn apply_far(ed: &mut Editor, st: &mut Win, id: i64, on: bool, u: Units) -> bool {
+    return false;
     let Some(mut s) = ed.view_spec(id).cloned() else {
         return false;
     };
