@@ -656,6 +656,26 @@ pub(crate) fn panel_open() -> bool {
     with(|st| st.open)
 }
 
+/// The panel-fold command of the assistant while it floats as a card: folds it to its button or
+/// opens it. False when the assistant is not on screen as a card (the docked panel is then
+/// folded through the prefs).
+pub(crate) fn fold_card() -> bool {
+    with(|st| {
+        if !st.floating() {
+            return false;
+        }
+        let folded = st.card.prefs.mode == card::Mode::Collapsed || st.card.folded_now;
+        let n = st.log.len();
+        st.card.apply(if folded { card::Cmd::Expand } else { card::Cmd::Collapse }, n);
+        true
+    })
+}
+
+#[cfg(test)]
+pub(crate) fn card_folded() -> Option<bool> {
+    with(|st| st.floating().then(|| st.card.prefs.mode == card::Mode::Collapsed))
+}
+
 fn with<R>(f: impl FnOnce(&mut PanelUi) -> R) -> R {
     PANEL.with(|p| f(&mut p.borrow_mut()))
 }

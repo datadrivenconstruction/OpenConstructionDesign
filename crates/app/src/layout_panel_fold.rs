@@ -210,3 +210,136 @@ fn a_tool_window_folds_to_its_header() {
     }
     assert!(p.text.iter().any(|t| t.contains("body text")), "the body does not come back");
 }
+
+fn key_down(k: egui::Key) -> Vec<egui::Event> {
+    let ev = |pressed| egui::Event::Key {
+        key: k,
+        physical_key: Some(k),
+        pressed,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    };
+    vec![ev(true), ev(false)]
+}
+
+/// One key, then a few frames so that the panel has moved.
+fn press(a: &mut EditorApp, ctx: &egui::Context, th: &mut ddc_ui::Theme, k: egui::Key) -> Probe {
+    let id = egui::Id::new("ddc.panel_fold.keys");
+    let mut p = pass_on(ctx, th, id, (1440.0, 900.0), key_down(k), &mut |c| a.ui(c, None));
+    for _ in 0..4 {
+        p = pass_on(ctx, th, id, (1440.0, 900.0), vec![], &mut |c| a.ui(c, None));
+    }
+    p
+}
+
+/// Tab until the focused control is one of `names`; the probe of that frame.
+fn tab_to(a: &mut EditorApp, ctx: &egui::Context, th: &mut ddc_ui::Theme, names: &[&str]) -> bool {
+    for _ in 0..120 {
+        let p = press(a, ctx, th, egui::Key::Tab);
+        let Some(f) = ctx.memory(|m| m.focused()) else { continue };
+        if p.controls.iter().any(|c| c.id == f.value() && names.contains(&c.label.as_str())) {
+            return true;
+        }
+    }
+    false
+}
+
+/// The keyboard reaches the chevron of a panel and Enter or Space folds it; the strip it
+/// leaves takes the focus and opens it again by the same keys.
+#[test]
+fn the_keyboard_folds_and_unfolds_a_panel() {
+    let mut bad: Vec<String> = vec![];
+    for (id, key) in [
+        ("browser", egui::Key::Enter),
+        ("props", egui::Key::Space),
+        ("options", egui::Key::Enter),
+        ("status", egui::Key::Space),
+    ] {
+        crate::set_ui_lang(Lang::En);
+        let mut a = app_in(Lang::En);
+        a.prefs.browser_open = true;
+        a.prefs.props_open = true;
+        let d = panel_fold::def(id).unwrap();
+        let (ctx, mut th) = driven_ctx();
+        settle(&mut a, &ctx, &mut th);
+        let chev = panel_fold::text(&a.sh.cat, d, false, None).unwrap().name;
+        if !tab_to(&mut a, &ctx, &mut th, &[chev.as_str()]) {
+            bad.push(format!("{id}: Tab never reaches {chev:?}"));
+            continue;
+        }
+        press(&mut a, &ctx, &mut th, key);
+        if !panel_fold::collapsed(&a.prefs, id) {
+            bad.push(format!("{id}: {key:?} on {chev:?} did not collapse it"));
+            continue;
+        }
+        let strip = panel_fold::text(&a.sh.cat, d, true, None).unwrap().name;
+        let own = a.sh.cat.t(d.name_key);
+        if !tab_to(&mut a, &ctx, &mut th, &[strip.as_str(), own.as_str()]) {
+            bad.push(format!("{id}: Tab never reaches the strip {strip:?}"));
+            continue;
+        }
+        press(&mut a, &ctx, &mut th, key);
+        if panel_fold::collapsed(&a.prefs, id) {
+            bad.push(format!("{id}: {key:?} on the strip did not open it"));
+        }
+    }
+    assert!(bad.is_empty(), "{} problems:
+{}", bad.len(), bad.join("
+"));
+}
+
+/// The assistant as a floating card folds to its button by the same command, and back.
+#[test]
+fn the_floating_assistant_folds_by_the_registry_command() {
+    crate::set_ui_lang(Lang::En);
+    let mut a = app_in(Lang::En);
+    let (ctx, mut th) = driven_ctx();
+    assert!(a.run("ai.ask"));
+    settle(&mut a, &ctx, &mut th);
+    assert_eq!(crate::ai::ui::card_folded(), Some(false), "the assistant is not a card on screen");
+    assert!(a.run("ui.panel.fold.ai_chat"));
+    settle(&mut a, &ctx, &mut th);
+    assert_eq!(crate::ai::ui::card_folded(), Some(true), "the command did not fold the card");
+    assert!(!panel_fold::collapsed(&a.prefs, "ai_chat"), "the card is folded by its own state");
+    assert!(a.run("ui.panel.fold.ai_chat"));
+    settle(&mut a, &ctx, &mut th);
+    assert_eq!(crate::ai::ui::card_folded(), Some(false), "the command did not open the card");
+}
+
+/// A window that was folded and opened again has the size it had.
+#[test]
+fn a_tool_window_keeps_its_size_through_a_fold() {
+    crate::set_ui_lang(Lang::En);
+    let (ctx, mut th) = driven_ctx();
+    let id = egui::Id::new(("ddc.dialog", "t.panel_fold_size"));
+    let mut open = true;
+    let mut frame = |events: Vec<egui::Event>, th: &mut ddc_ui::Theme| {
+        pass_on(&ctx, th, id, (1280.0, 800.0), events, &mut |c| {
+            Dialog::new("t.panel_fold_size", SAMPLE, DialogSize::Tool).open(&mut open).show(c, |ui| {
+                ui.label("body text of the window");
+                ui.allocate_space(egui::vec2(10.0, 220.0));
+            });
+        })
+    };
+    let mut p = frame(vec![], &mut th);
+    for _ in 0..3 {
+        p = frame(vec![], &mut th);
+    }
+    let size = |p: &Probe| p.inner.expect("window rect").size();
+    let before = size(&p);
+    let at = |p: &Probe, name: String| p.controls.iter().find(|c| c.label == name).unwrap().rect.center();
+    frame(click(at(&p, format!("Collapse {SAMPLE}"))), &mut th);
+    for _ in 0..3 {
+        p = frame(vec![], &mut th);
+    }
+    assert!(size(&p).y < before.y - 100.0, "the window did not shrink to its header: {:?}", size(&p));
+    frame(click(at(&p, format!("Expand {SAMPLE}"))), &mut th);
+    for _ in 0..4 {
+        p = frame(vec![], &mut th);
+    }
+    let after = size(&p);
+    assert!(
+        (after.x - before.x).abs() <= 1.0 && (after.y - before.y).abs() <= 1.0,
+        "size {before:?} before the fold, {after:?} after it"
+    );
+}

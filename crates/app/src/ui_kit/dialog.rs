@@ -265,6 +265,9 @@ impl<'o> Dialog<'o> {
         if open.is_some() {
             win = win.open(&mut is_open);
         }
+        // the size the window had before it was folded comes back when it opens again
+        let prefold_id = id.with("prefold");
+        let restore = if folded { None } else { ctx.data_mut(|d| d.remove_temp::<Vec2>(prefold_id)) };
         if resizable {
             let start = match saved {
                 Some(g) if g[2] > 0.0 && g[3] > 0.0 => Vec2::new(g[2], g[3]),
@@ -272,6 +275,9 @@ impl<'o> Dialog<'o> {
             };
             let least = min.unwrap_or(Vec2::new((size.x * 0.6).round(), 200.0));
             win = win.default_size(start.min(body_room)).min_size(least.min(body_room));
+            if let Some(s) = restore {
+                win = win.current_size(s.min(body_room)); // restore-prefold
+            }
         } else {
             win = win
                 .default_width(size.x.min(room.x))
@@ -396,6 +402,9 @@ impl<'o> Dialog<'o> {
         }
         // a collapsed window has no body: its size is unknown and must not replace the saved one
         if fold_clicked {
+            if let (false, Some(b)) = (folded, measured) {
+                ctx.data_mut(|d| d.insert_temp(prefold_id, b));
+            }
             geom_put(&fold_key, [if folded { 0.0 } else { 1.0 }, 0.0, 0.0, 0.0]);
             ctx.request_repaint();
         }
