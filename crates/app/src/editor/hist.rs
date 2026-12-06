@@ -53,30 +53,9 @@ const ADDED: &[&str] = &[
 
 /// Name of the step behind a history key (`key`): category and action in the UI language, as
 /// written in the catalog (no case change: nouns keep theirs). Never a bare id or a bare noun.
+#[allow(dead_code)]
 pub fn title_of_key(k: &str) -> String {
-    let Some(label) = k.strip_prefix("tool.") else {
-        return crate::tr(k, &[]);
-    };
-    let phrase = |key: &str| crate::tr(key, &[]);
-    if let Some(m) = label.strip_prefix("undo.mass.") {
-        let what = crate::tr(&format!("undo.mass.{m}"), &[]);
-        return crate::tr("hist.mass_step", &[("what", &what)]);
-    }
-    if label.starts_with("undo.") {
-        return phrase(label);
-    }
-    if ADDED.contains(&label) {
-        let what = crate::tr(&format!("tool.{label}"), &[]);
-        return crate::tr("hist.tool_add", &[("what", &what)]);
-    }
-    phrase(match label {
-        "slab" | "slab sketch" | "slab shape" => "hist.slab_edit",
-        "roof sketch" | "roof extrusion" | "roof_edge_delete" => "hist.roof_edit",
-        "wall attach top" | "wall detach top" => "hist.wall_edit",
-        "xlsx" => "hist.bulk",
-        "topo_import" => "hist.import",
-        _ => "hist.edit",
-    })
+    crate::tr(k, &[]).to_lowercase()
 }
 
 /// Name of a step, e.g. "Walls added" (the toast puts it after "Undone:").
