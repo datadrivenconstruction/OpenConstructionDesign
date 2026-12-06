@@ -32,7 +32,6 @@
  "edit_panels.sec.west": "مغربی ایلیویشن",
  "edit_panels.sec.start": "سیکشن: لائن کا آغاز",
  "edit_panels.sec.end": "سیکشن: لائن کا اختتام",
- "edit_panels.sec.depth": "سیکشن: گہرائی اور ویو کی طرف",
  "edit_panels.sec.flipped": "ویو الٹ دیا گیا",
  "edit_panels.sec.deleted": "ویو حذف",
  "edit_panels.sec.add_fail": "ویو شامل نہیں: {e}",

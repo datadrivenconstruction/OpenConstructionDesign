@@ -32,7 +32,6 @@
  "edit_panels.sec.west": "পশ্চিম এলিভেশন",
  "edit_panels.sec.start": "সেকশন: রেখার শুরু",
  "edit_panels.sec.end": "সেকশন: রেখার শেষ",
- "edit_panels.sec.depth": "সেকশন: গভীরতা ও ভিউয়ের দিক",
  "edit_panels.sec.flipped": "ভিউ উল্টানো হয়েছে",
  "edit_panels.sec.deleted": "ভিউ মুছে ফেলা হয়েছে",
  "edit_panels.sec.add_fail": "ভিউ যোগ হয়নি: {e}",

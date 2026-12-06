@@ -32,7 +32,6 @@
  "edit_panels.sec.west": "Élévation ouest",
  "edit_panels.sec.start": "coupe : début de la ligne",
  "edit_panels.sec.end": "coupe : fin de la ligne",
- "edit_panels.sec.depth": "coupe : profondeur et côté de la vue",
  "edit_panels.sec.flipped": "vue inversée",
  "edit_panels.sec.deleted": "vue supprimée",
  "edit_panels.sec.add_fail": "vue non ajoutée : {e}",

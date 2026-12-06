@@ -32,7 +32,6 @@
  "edit_panels.sec.west": "Elevasi barat",
  "edit_panels.sec.start": "potongan: awal garis",
  "edit_panels.sec.end": "potongan: ujung garis",
- "edit_panels.sec.depth": "potongan: kedalaman dan sisi pandang",
  "edit_panels.sec.flipped": "tampilan dibalik",
  "edit_panels.sec.deleted": "tampilan dihapus",
  "edit_panels.sec.add_fail": "tampilan tidak ditambahkan: {e}",
