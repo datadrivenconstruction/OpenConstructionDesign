@@ -362,6 +362,12 @@ fn a_read_question_gets_read_tools_and_the_counts_in_one_small_request() {
         assert!(text.contains("Upper (level_id=") && text.contains("door 1"), "{q}: {text}");
         assert!(rep.items.is_empty() && rep.applied.is_none(), "{rep:?}");
     }
+    // the same words without the question mark go the old way: what the question cost before
+    let (r, p) = req("How many doors are on each level", vec![say("ok")]);
+    run_with(&mut two_levels(), &r, Extras::default());
+    let before = now_tokens(&p.requests()[0]);
+    println!("M5 tokens per request: before {before}, after {}", out[0]);
+    assert!(out[0] * 4 <= before * 3, "{} vs {before}", out[0]);
     // a change request keeps the change tools; a read question sends at most 3/4 of its request
     let (r, p) = req("Add a door to the upper wall", vec![say("ok")]);
     run_with(&mut two_levels(), &r, Extras::default());
