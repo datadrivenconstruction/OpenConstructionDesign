@@ -1,4 +1,5 @@
 {
  "v3d.hint.nav": "I-drag — orbit · Gitna — pan · Wheel — zoom · F — ikasya lahat",
+ "v3d.cluster.off_empty": "Walang laman ang 3D view: gumuhit o magbukas muna ng modelo",
  "plan.room.default": "Kuwarto {n}"
 }

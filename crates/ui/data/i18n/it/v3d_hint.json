@@ -1,4 +1,5 @@
 {
  "v3d.hint.nav": "Trascina — orbita · Centrale — sposta · Rotella — zoom · F — adatta tutto",
+ "v3d.cluster.off_empty": "La vista 3D è vuota: prima disegna o apri un modello",
  "plan.room.default": "Locale {n}"
 }

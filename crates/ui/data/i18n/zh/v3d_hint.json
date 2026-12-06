@@ -1,4 +1,5 @@
 {
  "v3d.hint.nav": "拖动 — 环绕 · 中键 — 平移 · 滚轮 — 缩放 · F — 全部适配",
+ "v3d.cluster.off_empty": "3D 视图为空：请先绘制或打开模型",
  "plan.room.default": "房间 {n}"
 }
