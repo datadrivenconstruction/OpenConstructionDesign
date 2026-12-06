@@ -1813,5 +1813,26 @@
    }
   ],
   "writes": true
+ },
+ {
+  "id": "wall_type_gets_a_concrete_core_layer",
+  "base": "walls",
+  "calls": [
+   {
+    "tool": "edit_type",
+    "args": {
+     "title": "Thicker type",
+     "ref": "wall:{wall1}",
+     "layers": [
+      {
+       "material": "concrete",
+       "thickness_mm": 250.0,
+       "function": "structure"
+      }
+     ]
+    }
+   }
+  ],
+  "writes": true
  }
 ]
