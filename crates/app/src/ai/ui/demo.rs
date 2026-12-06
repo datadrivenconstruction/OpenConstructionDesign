@@ -170,6 +170,27 @@ fn seed_in(app: &mut EditorApp, which: &str) -> Result<(), String> {
         });
         return Ok(());
     }
+    if which == "restored" {
+        // the chat a project file brings back: written to the model, then read as on open
+        let (prompt, script) = asking(app.sh.cat.lang.code(), false);
+        let reply = match script.first().and_then(|t| t.first()) {
+            Some(Script::Text(r)) => r.clone(),
+            _ => String::new(),
+        };
+        app.ed
+            .model
+            .chat_save(&[("user".to_string(), prompt), ("assistant".to_string(), reply)])
+            .map_err(|e| e.to_string())?;
+        app.prefs.ai_panel_open = true;
+        with(|st| {
+            st.init(app);
+            st.chat_loaded = false;
+            st.watch_project(app);
+            st.open = true;
+            st.profiles = vec![fake::profile()];
+        });
+        return Ok(());
+    }
     let (prompt, script, mode) = match which {
         "ask" | "ask-long" => {
             let (p, s) = asking(app.sh.cat.lang.code(), which == "ask-long");
@@ -186,7 +207,7 @@ fn seed_in(app: &mut EditorApp, which: &str) -> Result<(), String> {
         }
         _ => {
             let (p, s, m) = turns(which)
-                .ok_or("ai-demo chat|read|build|steps|grow|ask|ask-long|stream|error|empty")?;
+                .ok_or("ai-demo chat|read|build|steps|grow|ask|ask-long|stream|error|empty|restored")?;
             (p.to_string(), s, m)
         }
     };
