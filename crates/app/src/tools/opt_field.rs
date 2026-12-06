@@ -179,7 +179,7 @@ pub fn len(ui: &mut egui::Ui, label: &str, v: &mut f64, range: (f64, f64), u: Un
     let bad = stored
         .as_deref()
         .and_then(|s| from_display(s, u, range).err());
-    let reason = crate::tr_lang(ru, bad.unwrap_or(Reject::NotLength).key(), &[]);
+    let reason = crate::units::named_reason(ru, label, &crate::tr_lang(ru, bad.unwrap_or(Reject::NotLength).key(), &[]));
     let unit = unit_text(u, ru);
     let out = TextField::new(&mut text)
         .id_salt(("ux50b.len", label))

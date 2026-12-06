@@ -84,11 +84,16 @@ impl UnitField {
     }
 }
 
+/// "{field}: {why}": the one shape of a refusal that names the field it belongs to.
+pub fn named_reason(ru: bool, field: &str, why: &str) -> String {
+    crate::tr_lang(ru, "unit_fmt.units.in_field", &[("field", field), ("why", why)])
+}
+
 impl InputError {
     /// The one text of a refused typed value: the field it was typed into, then the reason.
     /// Every input path shows its refusals through this (or names the field in its own sentence).
     pub fn in_field(&self, field: &str, ru: bool) -> String {
-        crate::tr_lang(ru, "unit_fmt.units.in_field", &[("field", field), ("why", self.text(ru).as_str())])
+        named_reason(ru, field, &self.text(ru))
     }
 
     pub fn in_unit_field(&self, f: UnitField, ru: bool) -> String {
@@ -1304,15 +1309,13 @@ mod field_name_tests {
     fn every_unit_input_path_names_its_field() {
         const NAMED: &[&str] = &[
             "tools/measure.rs", "opening_tool.rs", "fam_params_ui.rs", "modify_tools.rs", "grips.rs", "quick/hud.rs",
-            "sel_dims.rs", "shell/panels.rs", "ui_kit.rs", "drawing/xform.rs",
+            "sel_dims.rs", "shell/panels.rs", "ui_kit.rs", "drawing/xform.rs", "schedule.rs", "schedule/extra.rs",
+            "modify_opts.rs", "tools/opt_field.rs", "edit3d/mirror_array.rs", "imported_props.rs", "query.rs",
         ];
-        const CODE_ONLY: &[&str] = &[
-            "units.rs", "expr_field.rs", "units_round_trip_tests.rs", "qa37b_tests.rs", "query.rs",
-            "edit3d/mirror_array.rs", "imported_props.rs", "modify_opts.rs", "tools/opt_field.rs",
-            // return a value or a flag, no text of their own: the cell/field shows its own sentence
-            "schedule.rs", "schedule/extra.rs", "shell/clash_win.rs",
-        ];
-        const OPEN: &[&str] = &[];
+        // refusals are catalog sentences that lead with the field label (checked below)
+        const BY_CATALOG: &[&str] = &["shell/clash_win.rs"];
+        // the parsers themselves and their tests: no field in sight
+        const DEFINITIONS: &[&str] = &["units.rs", "expr_field.rs", "units_round_trip_tests.rs", "qa37b_tests.rs"];
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
         let mut stack = vec![root.clone()];
         let mut lacking = vec![];
@@ -1332,14 +1335,14 @@ mod field_name_tests {
                 let parses = ["parse_length(", "parse_length_in(", "parse_edit_length_lang(", "parse_signed_len("]
                     .iter()
                     .any(|n| body.contains(n));
-                if !parses || CODE_ONLY.contains(&rel.as_str()) {
+                if !parses || DEFINITIONS.contains(&rel.as_str()) || BY_CATALOG.contains(&rel.as_str()) {
                     continue;
                 }
                 let names = NAMED.contains(&rel.as_str());
-                let wired = body.contains("in_field(") || body.contains("in_unit_field(") || body.contains("UnitField::");
+                let wired = ["in_field(", "in_unit_field(", "UnitField::", "named_reason("].iter().any(|t| body.contains(t));
                 if names && !wired {
                     lacking.push(format!("{rel}: listed as named but no field name in the code"));
-                } else if !names && !OPEN.contains(&rel.as_str()) {
+                } else if !names {
                     lacking.push(format!("{rel}: parses a typed length, field name not wired and not listed"));
                 }
             }
@@ -1347,5 +1350,15 @@ mod field_name_tests {
         assert!(lacking.is_empty(), "inputs lacking the field name:
 {}", lacking.join("
 "));
+    }
+
+    #[test]
+    fn clash_refusals_lead_with_the_field_label() {
+        for lang in [ddc_ui::Lang::En, ddc_ui::Lang::De] {
+            let c = ddc_ui::Catalog::new(lang);
+            for (err, label) in [("clash_list.err.tol", "clash_list.tolerance"), ("clash_list.err.gap", "clash_list.gap")] {
+                assert!(c.t(err).starts_with(&c.t(label)), "{lang:?} {err}: {}", c.t(err));
+            }
+        }
     }
 }
