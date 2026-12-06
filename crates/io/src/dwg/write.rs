@@ -1580,11 +1580,7 @@ fn layout(h: u64, owner: u64, name: &str, tab: u32, rec: u64, ext: &Ext) -> Obj 
     bd(m, 0.0); // paper image origin
     tv(m, name);
     // tab order: the short codes (zero, one byte) read the same as a BS and as a BL
-    match u8::try_from(tab) {
-        Ok(0) => m.bb(2),
-        Ok(t) => m.bb(1).rc(t),
-        Err(_) => m.bl(tab),
-    };
+    m.bl(tab);
     m.bs(if paper { 1 } else { 0 });
     p3(m, [0.0; 3]); // insertion base
     m.rd(lo[0]).rd(lo[1]).rd(hi[0]).rd(hi[1]); // limits
