@@ -547,7 +547,7 @@ pub fn layers(ed: &Editor) -> Rc<Layers> {
     for (table, id, material, thickness) in ed.model.typed_layers().unwrap_or_default() {
         let Some(table) = static_table(&table) else { continue };
         let resolved_look = ed.model.material_look(&material).ok().flatten();
-        let textured = resolved_look.as_ref().is_some_and(|r| !r.look.texture.is_empty());
+        let textured = ddc_model::material_look::look_of(&material).is_some() && resolved_look.as_ref().is_some_and(|r| !r.look.texture.is_empty());
         let pick = if let Some(&l) = by_name.get(material.as_str()) {
             Pick::Slot(l)
         } else if let Some(t) = look(&material).filter(|_| textured && crate::editor::opening_fill::finish_rgb(&material).is_none()) {

@@ -336,7 +336,7 @@ fn extract(pdf: &[u8]) -> Extracted {
     let maps: Vec<std::collections::HashMap<u16, String>> = st
         .iter()
         .map(utf)
-        .filter(|s| s.contains("beginbfchar"))
+        .filter(|s| s.contains("begincmap"))
         .map(|cmap| {
             let mut m = std::collections::HashMap::new();
             for l in cmap.lines() {

@@ -1812,5 +1812,20 @@
   "refused": [
    "no_effect"
   ]
+ },
+ {
+  "id": "edit_type_renames",
+  "base": "walls",
+  "calls": [
+   {
+    "tool": "edit_type",
+    "args": {
+     "title": "Rename",
+     "type": "wall_type:{wtype}",
+     "name": "Wall renamed"
+    }
+   }
+  ],
+  "writes": true
  }
 ]

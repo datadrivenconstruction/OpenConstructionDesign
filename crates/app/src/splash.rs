@@ -103,7 +103,7 @@ pub fn paint(ctx: &egui::Context, p: &Progress, dark: bool) -> bool {
             c - egui::vec2(0.0, 28.0),
             egui::Align2::CENTER_CENTER,
             crate::brand::PRODUCT,
-            egui::FontId::proportional(28.0),
+            egui::FontId::proportional(ddc_ui::sem::type_size::HEADING + 10.0),
             ink,
         );
         let bar = egui::Rect::from_center_size(c + egui::vec2(0.0, 14.0), egui::vec2(260.0, 4.0));
@@ -115,7 +115,7 @@ pub fn paint(ctx: &egui::Context, p: &Progress, dark: bool) -> bool {
             c + egui::vec2(0.0, 38.0),
             egui::Align2::CENTER_CENTER,
             label,
-            egui::FontId::proportional(14.0),
+            egui::FontId::proportional(ddc_ui::sem::type_size::TITLE),
             dim,
         );
     });

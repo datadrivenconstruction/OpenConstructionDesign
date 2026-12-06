@@ -488,7 +488,7 @@ fn view_title_shows_number_name_and_scale() {
             })
             .collect()
     };
-    assert_eq!(titles(0), ["1", ru("plan_cap"), "1:100"]);
+    assert_eq!(titles(0), ["1", ru("plan_cap"), "1:100", "N"], "the plan view also carries its north letter");
     assert_eq!(titles(1), ["2", "1-1", "1:50"]);
 }
 

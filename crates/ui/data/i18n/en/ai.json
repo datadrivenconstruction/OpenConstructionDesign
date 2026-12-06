@@ -365,6 +365,6 @@
  "ai.erp.revision": "Create revision",
  "ai.erp.revision_tip": "Saves the draft and opens the revision step in the ERP: review, acceptance, estimate.",
  "ai.erp.revision_busy": "Wait until the answer is finished.",
- "ai.erp.revision_none": "Nothing to hand over yet: the assistant has not changed the model.",
+ "ai.erp.revision_none": "Nothing to hand over yet: the AI assistant has not changed the model.",
  "ai.tool.erp_read": "Reading the estimate and checks in the ERP"
 }

@@ -148,32 +148,65 @@ fn wall_rows(ed: &Editor) -> Vec<(f64, f64, f64, f64)> {
     st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).unwrap().map(Result::unwrap).collect()
 }
 
+fn on_line(w: &[(f64, f64, f64, f64)], a: (f64, f64), b: (f64, f64)) -> bool {
+    w.iter().any(|r| {
+        let d = |p: (f64, f64), q: (f64, f64)| (p.0 - q.0).abs() < 0.02 && (p.1 - q.1).abs() < 0.02;
+        (d((r.0, r.1), a) && d((r.2, r.3), b)) || (d((r.0, r.1), b) && d((r.2, r.3), a))
+    })
+}
+
 #[test]
-fn walls_from_underlay_follow_the_picked_line_and_its_chain() {
+fn walls_from_underlay_follow_the_picked_line() {
     let (mut ed, _, _) = editor();
     let provider = ScriptedProvider::new(script(vec![
         tool("walls_from_underlay", json!({"title": "Far", "id": 9, "at": [[5.0, 3.0]]})),
         tool("walls_from_underlay", json!({"title": "One", "id": 9, "at": [[5.0, 0.1]]})),
-        tool("walls_from_underlay", json!({"title": "Chain", "id": 9, "at": [[10.0, 3.0]], "chain": true})),
     ]));
     let mut s = start(&mut ed, cfg(provider.clone()));
     s.set_attachments(vec![Arc::new(two_lines())], vec![]);
     turn(&mut s, &mut ed, "walls on the lines", Mode::Propose);
     let r = tool_results(&provider);
     assert!(r[0].1, "a point far from every line is refused: {r:?}");
-    assert!(!r[1].1 && !r[2].1, "{r:?}");
+    assert!(!r[1].1, "{r:?}");
     assert_eq!(parsed(&r[1].0)["changes"]["created"], json!(1), "{r:?}");
-    assert_eq!(parsed(&r[2].0)["changes"]["created"], json!(2), "the chain takes both lines: {r:?}");
     assert_eq!(count(&ed.model, "wall"), 0, "nothing reaches the model before Apply");
     apply_and_check(&mut s, &mut ed);
     let w = wall_rows(&ed);
-    assert_eq!(w.len(), 3, "{w:?}");
-    let on = |a: (f64, f64), b: (f64, f64)| {
-        w.iter().any(|r| {
-            let d = |p: (f64, f64), q: (f64, f64)| (p.0 - q.0).abs() < 0.02 && (p.1 - q.1).abs() < 0.02;
-            (d((r.0, r.1), a) && d((r.2, r.3), b)) || (d((r.0, r.1), b) && d((r.2, r.3), a))
-        })
-    };
-    assert!(on((0.0, 0.0), (10.0, 0.0)), "{w:?}");
-    assert!(on((10.0, 0.0), (10.0, 6.0)), "{w:?}");
+    assert_eq!(w.len(), 1, "{w:?}");
+    assert!(on_line(&w, (0.0, 0.0), (10.0, 0.0)), "{w:?}");
+}
+
+#[test]
+fn walls_from_underlay_chain_takes_every_connected_line() {
+    let (mut ed, _, _) = editor();
+    let provider = ScriptedProvider::new(script(vec![tool(
+        "walls_from_underlay",
+        json!({"title": "Chain", "id": 9, "at": [[10.0, 3.0]], "chain": true}),
+    )]));
+    let mut s = start(&mut ed, cfg(provider.clone()));
+    s.set_attachments(vec![Arc::new(two_lines())], vec![]);
+    turn(&mut s, &mut ed, "walls on the chain", Mode::Propose);
+    let r = tool_results(&provider);
+    assert!(!r[0].1, "{r:?}");
+    assert_eq!(parsed(&r[0].0)["changes"]["created"], json!(2), "the chain takes both lines: {r:?}");
+    apply_and_check(&mut s, &mut ed);
+    let w = wall_rows(&ed);
+    assert_eq!(w.len(), 2, "{w:?}");
+    assert!(on_line(&w, (0.0, 0.0), (10.0, 0.0)), "{w:?}");
+    assert!(on_line(&w, (10.0, 0.0), (10.0, 6.0)), "{w:?}");
+}
+
+#[test]
+fn walls_from_underlay_refuses_a_line_that_already_has_a_wall_in_the_plan() {
+    let (mut ed, _, _) = editor();
+    let provider = ScriptedProvider::new(script(vec![
+        tool("walls_from_underlay", json!({"title": "One", "id": 9, "at": [[5.0, 0.1]]})),
+        tool("walls_from_underlay", json!({"title": "Again", "id": 9, "at": [[5.0, 0.1]]})),
+    ]));
+    let mut s = start(&mut ed, cfg(provider.clone()));
+    s.set_attachments(vec![Arc::new(two_lines())], vec![]);
+    turn(&mut s, &mut ed, "the same line twice", Mode::Propose);
+    let r = tool_results(&provider);
+    assert!(!r[0].1, "{r:?}");
+    assert!(r[1].1 && r[1].0.contains("already under wall"), "{r:?}");
 }
