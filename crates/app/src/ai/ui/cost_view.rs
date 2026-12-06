@@ -74,8 +74,24 @@ fn tokens(cat: &Catalog, n: u64) -> String {
     format!("{}k", crate::units::fmt_num_lang(n as f64 / 1000.0, 1, cat.lang))
 }
 
-fn money(cat: &Catalog, v: f64) -> String {
-    crate::units::fmt_num_lang(v, 2, cat.lang)
+thread_local! {
+    static CURRENCY: std::cell::RefCell<String> =
+        std::cell::RefCell::new(super::connect::DEFAULT_CURRENCY.to_string());
+}
+
+/// The currency of the active connection's prices, set by the panel each frame.
+pub fn set_currency(code: &str) {
+    CURRENCY.with(|c| {
+        if *c.borrow() != code {
+            *c.borrow_mut() = code.to_string();
+        }
+    });
+}
+
+/// An amount with the currency of the prices it was computed from.
+pub(super) fn money(cat: &Catalog, v: f64) -> String {
+    let amount = crate::units::fmt_num_lang(v, 2, cat.lang);
+    CURRENCY.with(|c| cat.tf("ai.money", &[("amount", &amount), ("currency", c.borrow().as_str())]))
 }
 
 /// Brief: tokens and one price (the charged one when the server reported it). Detailed: tokens
@@ -439,6 +455,38 @@ mod tests {
     use super::*;
     use ddc_ai::{StepRole, Usage};
     use ddc_ui::Lang;
+
+    /// M3: the cost estimate names its currency: the connection's, US dollars when none is set.
+    #[test]
+    fn the_cost_estimate_names_its_currency() {
+        use super::super::{chat::usage_line, connect};
+        for lang in [Lang::En, Lang::De, Lang::Es, Lang::Ar] {
+            let cat = Catalog::new(lang);
+            set_currency(connect::DEFAULT_CURRENCY);
+            let line = usage_line(&cat, 1200, Some(0.5));
+            assert!(line.contains("USD"), "{lang:?}: {line}");
+            assert!(line.contains(&crate::units::fmt_num_lang(0.5, 2, lang)), "{lang:?}: {line}");
+            set_currency("EUR");
+            let line = usage_line(&cat, 1200, Some(0.5));
+            assert!(line.contains("EUR") && !line.contains("USD"), "{lang:?}: {line}");
+            assert!(money(&cat, 1.5).contains("EUR"), "{lang:?}");
+        }
+        set_currency(connect::DEFAULT_CURRENCY);
+        assert_eq!(connect::currency_code(" eur "), Some("EUR".to_string()));
+        for bad in ["EURO", "\u{20ac}", "12$", "E U", "US"] {
+            assert_eq!(connect::currency_code(bad), None, "{bad}");
+            assert_eq!(connect::currency_err(bad), Some("ai.currency.bad"), "{bad}");
+        }
+        assert_eq!(connect::currency_err(" "), None, "empty is the default");
+        let mut list = vec![];
+        connect::set_currency_of(&mut list, "p1", Some("CHF".to_string()));
+        connect::set_currency_of(&mut list, "p2", Some("USD".to_string()));
+        assert_eq!(connect::parse_currencies(&connect::currencies_text(&list)), list);
+        assert_eq!(connect::currency_for(&list, "p1"), "CHF");
+        assert_eq!(connect::currency_for(&list, "p2"), "USD");
+        connect::set_currency_of(&mut list, "p1", None);
+        assert!(list.is_empty());
+    }
 
     fn step(n: u32, cost: Option<f64>, tin: u64) -> StepRecord {
         StepRecord {

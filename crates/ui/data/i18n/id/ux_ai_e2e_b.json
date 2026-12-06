@@ -1,0 +1,9 @@
+{
+ "ai.currency.label": "Mata uang harga",
+ "ai.currency.tip": "Kode tiga huruf (ISO 4217) dari mata uang harga di atas. Kosong: USD, mata uang yang dipakai penyedia untuk harga. Setiap biaya ditampilkan dengannya.",
+ "ai.currency.bad": "Gunakan kode mata uang tiga huruf, seperti USD atau EUR.",
+ "ai.dock.left": "Tambatkan di kiri",
+ "ai.dock.right": "Tambatkan di kanan",
+ "ai.dock.hint": "Sematkan asisten di samping tampilan: tidak menutupi bagian mana pun dari gambar.",
+ "ai.money": "{currency} {amount}"
+}

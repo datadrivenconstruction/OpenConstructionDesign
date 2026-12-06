@@ -1,0 +1,9 @@
+{
+ "ai.currency.label": "Moneda prețurilor",
+ "ai.currency.tip": "Codul din trei litere (ISO 4217) al monedei prețurilor de mai sus. Gol: USD, moneda în care furnizorii își afișează prețurile. Fiecare cost este afișat cu ea.",
+ "ai.currency.bad": "Folosiți un cod de monedă din trei litere, de exemplu USD sau EUR.",
+ "ai.dock.left": "Andocare la stânga",
+ "ai.dock.right": "Andocare la dreapta",
+ "ai.dock.hint": "Fixați asistentul lângă vederi: nu acoperă nicio parte a desenului.",
+ "ai.money": "{amount} {currency}"
+}

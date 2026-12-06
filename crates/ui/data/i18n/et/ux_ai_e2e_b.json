@@ -1,0 +1,9 @@
+{
+ "ai.currency.label": "Hindade valuuta",
+ "ai.currency.tip": "Ülaltoodud hindade valuuta kolmetäheline kood (ISO 4217). Tühi: USD, valuuta, milles teenusepakkujad hindu esitavad. Iga kulu näidatakse sellega.",
+ "ai.currency.bad": "Kasutage kolmetähelist valuutakoodi, näiteks USD või EUR.",
+ "ai.dock.left": "Kinnita vasakule",
+ "ai.dock.right": "Kinnita paremale",
+ "ai.dock.hint": "Kinnitage assistent vaadete kõrvale: see ei kata joonisest midagi.",
+ "ai.money": "{amount} {currency}"
+}
