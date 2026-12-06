@@ -99,7 +99,8 @@ impl Snap {
         let file = std::env::temp_dir().join(format!("ddc_dwg_snap_{}_{n}.ddc", std::process::id()));
         m.backup_to(&file).map_err(|e| e.to_string())?;
         let files = Files(file);
-        let model = ddc_model::Model::open_copy(&files.0.to_string_lossy()).map_err(|e| e.to_string())?;
+        let live = m.sql().path().filter(|p| !p.is_empty()).map(str::to_owned).unwrap_or_else(|| files.0.to_string_lossy().into_owned());
+        let model = ddc_model::Model::open_copy(&live).map_err(|e| e.to_string())?;
         Ok(Snap { model, _files: files })
     }
 }
