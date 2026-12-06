@@ -4,7 +4,7 @@
  "ux_library.from_file_off": "ここにはライブラリフォルダーがありません。ファミリファイルはデスクトップアプリで読み込めます",
  "ux_library.file_filter": "ファミリファイル",
  "ux_library.file_title": "ファミリファイルを読み込む",
- "ux_library.preview": "{file} のプレビュー — ファミリ数: {n}",
+ "ux_library.preview": "{file} のプレビュー · ファミリ数: {n}",
  "ux_library.add": "マイライブラリに追加",
  "ux_library.add_tip": "検証済みのファミリをライブラリフォルダーに保存します。プロジェクトは変更されません",
  "ux_library.cancel": "キャンセル",

@@ -4,7 +4,7 @@
  "ux_library.from_file_off": "Không có thư mục thư viện ở đây: tệp family được tải trong ứng dụng máy tính",
  "ux_library.file_filter": "Tệp family",
  "ux_library.file_title": "Tải tệp family",
- "ux_library.preview": "Xem trước {file} — số family: {n}",
+ "ux_library.preview": "Xem trước {file} · số family: {n}",
  "ux_library.add": "Thêm vào Thư viện của tôi",
  "ux_library.add_tip": "Lưu các family đã kiểm tra vào thư mục thư viện của bạn; dự án không thay đổi",
  "ux_library.cancel": "Hủy",

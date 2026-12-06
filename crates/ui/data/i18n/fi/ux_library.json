@@ -4,7 +4,7 @@
  "ux_library.from_file_off": "Täällä ei ole kirjastokansiota: perhetiedostot ladataan työpöytäsovelluksessa",
  "ux_library.file_filter": "Perhetiedostot",
  "ux_library.file_title": "Lataa perhetiedosto",
- "ux_library.preview": "Esikatselu: {file} — perheitä: {n}",
+ "ux_library.preview": "Esikatselu: {file} · perheitä: {n}",
  "ux_library.add": "Lisää Omaan kirjastoon",
  "ux_library.add_tip": "Tallentaa tarkistetut perheet kirjastokansioosi; projekti ei muutu",
  "ux_library.cancel": "Peruuta",

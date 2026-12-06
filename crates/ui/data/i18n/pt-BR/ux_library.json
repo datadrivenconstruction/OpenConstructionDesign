@@ -4,7 +4,7 @@
  "ux_library.from_file_off": "Aqui não há pasta de biblioteca: arquivos de família são carregados no aplicativo para desktop",
  "ux_library.file_filter": "Arquivos de família",
  "ux_library.file_title": "Carregar um arquivo de família",
- "ux_library.preview": "Prévia de {file} — famílias: {n}",
+ "ux_library.preview": "Prévia de {file} · famílias: {n}",
  "ux_library.add": "Adicionar a Minha biblioteca",
  "ux_library.add_tip": "Salva as famílias verificadas na pasta da biblioteca; o projeto não muda",
  "ux_library.cancel": "Cancelar",

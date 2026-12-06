@@ -4,7 +4,7 @@
  "ux_library.from_file_off": "Ovdje nema mape knjižnice: datoteke obitelji učitavaju se u desktop aplikaciji",
  "ux_library.file_filter": "Datoteke obitelji",
  "ux_library.file_title": "Učitaj datoteku obitelji",
- "ux_library.preview": "Pregled datoteke {file} — obitelji: {n}",
+ "ux_library.preview": "Pregled datoteke {file} · obitelji: {n}",
  "ux_library.add": "Dodaj u Moju knjižnicu",
  "ux_library.add_tip": "Sprema provjerene obitelji u mapu knjižnice; projekt se ne mijenja",
  "ux_library.cancel": "Odustani",

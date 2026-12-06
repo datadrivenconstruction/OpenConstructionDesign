@@ -4,7 +4,7 @@
  "ux_library.from_file_off": "Siin pole teegikausta: perekonnafailid laaditakse töölauarakenduses",
  "ux_library.file_filter": "Perekonnafailid",
  "ux_library.file_title": "Laadi perekonnafail",
- "ux_library.preview": "Faili {file} eelvaade — perekondi: {n}",
+ "ux_library.preview": "Faili {file} eelvaade · perekondi: {n}",
  "ux_library.add": "Lisa Minu teeki",
  "ux_library.add_tip": "Salvestab kontrollitud perekonnad teegikausta; projekt ei muutu",
  "ux_library.cancel": "Loobu",

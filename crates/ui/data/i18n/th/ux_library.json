@@ -4,7 +4,7 @@
  "ux_library.from_file_off": "ที่นี่ไม่มีโฟลเดอร์ไลบรารี: โหลดไฟล์แฟมิลีได้ในแอปเดสก์ท็อป",
  "ux_library.file_filter": "ไฟล์แฟมิลี",
  "ux_library.file_title": "โหลดไฟล์แฟมิลี",
- "ux_library.preview": "ตัวอย่างของ {file} — แฟมิลี: {n}",
+ "ux_library.preview": "ตัวอย่างของ {file} · แฟมิลี: {n}",
  "ux_library.add": "เพิ่มลงในไลบรารีของฉัน",
  "ux_library.add_tip": "บันทึกแฟมิลีที่ตรวจสอบแล้วลงในโฟลเดอร์ไลบรารีของคุณ โครงการไม่เปลี่ยนแปลง",
  "ux_library.cancel": "ยกเลิก",

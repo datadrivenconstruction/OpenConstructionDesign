@@ -4,7 +4,7 @@
  "ux_library.from_file_off": "Här finns ingen biblioteksmapp: familjefiler läses in i skrivbordsappen",
  "ux_library.file_filter": "Familjefiler",
  "ux_library.file_title": "Läs in en familjefil",
- "ux_library.preview": "Förhandsgranskning av {file} — familjer: {n}",
+ "ux_library.preview": "Förhandsgranskning av {file} · familjer: {n}",
  "ux_library.add": "Lägg till i Mitt bibliotek",
  "ux_library.add_tip": "Sparar de kontrollerade familjerna i biblioteksmappen; projektet ändras inte",
  "ux_library.cancel": "Avbryt",

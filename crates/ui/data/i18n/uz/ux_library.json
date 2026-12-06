@@ -4,7 +4,7 @@
  "ux_library.from_file_off": "Bu yerda kutubxona jildi yo‘q: oila fayllari ish stoli ilovasida yuklanadi",
  "ux_library.file_filter": "Oila fayllari",
  "ux_library.file_title": "Oila faylini yuklash",
- "ux_library.preview": "{file} ko‘rinishi — oilalar: {n}",
+ "ux_library.preview": "{file} ko‘rinishi · oilalar: {n}",
  "ux_library.add": "«Mening kutubxonam»ga qo‘shish",
  "ux_library.add_tip": "Tekshirilgan oilalarni kutubxona jildiga saqlaydi; loyiha o‘zgarmaydi",
  "ux_library.cancel": "Bekor qilish",

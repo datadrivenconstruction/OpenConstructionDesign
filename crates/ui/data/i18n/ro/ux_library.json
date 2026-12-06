@@ -4,7 +4,7 @@
  "ux_library.from_file_off": "Aici nu există folder de bibliotecă: fișierele de familie se încarcă în aplicația desktop",
  "ux_library.file_filter": "Fișiere de familie",
  "ux_library.file_title": "Încarcă un fișier de familie",
- "ux_library.preview": "Previzualizare {file} — familii: {n}",
+ "ux_library.preview": "Previzualizare {file} · familii: {n}",
  "ux_library.add": "Adaugă în Biblioteca mea",
  "ux_library.add_tip": "Salvează familiile verificate în folderul bibliotecii; proiectul nu se schimbă",
  "ux_library.cancel": "Anulează",

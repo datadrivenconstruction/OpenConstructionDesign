@@ -4,7 +4,7 @@
  "ux_library.from_file_off": "Burada kitaplık klasörü yok: aile dosyaları masaüstü uygulamasında yüklenir",
  "ux_library.file_filter": "Aile dosyaları",
  "ux_library.file_title": "Aile dosyası yükle",
- "ux_library.preview": "{file} önizlemesi — aileler: {n}",
+ "ux_library.preview": "{file} önizlemesi · aileler: {n}",
  "ux_library.add": "Kitaplığım'a ekle",
  "ux_library.add_tip": "Denetlenen aileleri kitaplık klasörünüze kaydeder; proje değişmez",
  "ux_library.cancel": "İptal",

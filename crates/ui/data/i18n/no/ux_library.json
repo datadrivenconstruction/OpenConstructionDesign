@@ -4,7 +4,7 @@
  "ux_library.from_file_off": "Her finnes ingen biblioteksmappe: familiefiler lastes inn i skrivebordsappen",
  "ux_library.file_filter": "Familiefiler",
  "ux_library.file_title": "Last inn en familiefil",
- "ux_library.preview": "Forhåndsvisning av {file} — familier: {n}",
+ "ux_library.preview": "Forhåndsvisning av {file} · familier: {n}",
  "ux_library.add": "Legg til i Mitt bibliotek",
  "ux_library.add_tip": "Lagrer de kontrollerte familiene i biblioteksmappen; prosjektet endres ikke",
  "ux_library.cancel": "Avbryt",

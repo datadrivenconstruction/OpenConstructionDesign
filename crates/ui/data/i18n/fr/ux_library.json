@@ -4,7 +4,7 @@
  "ux_library.from_file_off": "Pas de dossier de bibliothèque ici : les fichiers de famille se chargent dans l’application de bureau",
  "ux_library.file_filter": "Fichiers de famille",
  "ux_library.file_title": "Charger un fichier de famille",
- "ux_library.preview": "Aperçu de {file} — familles : {n}",
+ "ux_library.preview": "Aperçu de {file} · familles : {n}",
  "ux_library.add": "Ajouter à Ma bibliothèque",
  "ux_library.add_tip": "Enregistre les familles vérifiées dans votre dossier de bibliothèque ; le projet ne change pas",
  "ux_library.cancel": "Annuler",
