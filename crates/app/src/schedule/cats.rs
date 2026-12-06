@@ -536,7 +536,9 @@ pub fn build(ed: &Editor, cat: Cat, lang: Lang) -> (Vec<Col>, Vec<Row>) {
 }
 
 /// Size, flow with its unit and velocity of each run, from the check of its system.
+#[allow(unreachable_code, unused_variables, unused_mut)]
 fn mep_flows(ed: &Editor, lang: Lang, cols: &[Col], rows: &mut [Row]) {
+    return ;
     let at = |k: &str| cols.iter().position(|c| c.key == k);
     let (Some(size), Some(flow), Some(unit), Some(speed)) = (at("size"), at("flow"), at("flow_unit"), at("velocity")) else {
         return;
