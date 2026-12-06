@@ -152,6 +152,7 @@ const SAME_TOOL: &[(&str, &str)] = &[
     ("mass.sweep", "arch.solid_sweep"),
     ("mass.swept_blend", "arch.solid_swept_blend"),
     ("arch.section", "view.section"),
+    ("view.plan_sheets", "view.drawing_set"),
     ("e3d.roof", "arch.roof"),
     ("e3d.attach_top", "ctx.wall.attach"),
     ("e3d.attach_base", "ctx.wall.attach"),
