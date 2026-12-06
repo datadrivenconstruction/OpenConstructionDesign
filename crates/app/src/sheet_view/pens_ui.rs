@@ -176,7 +176,10 @@ fn cell(ui: &mut egui::Ui, th: &Theme, ru: bool, salt: (usize, &str), v: &mut f6
     };
     let before = *v;
     let fmt = ddc_ui::widgets::NumberFormat::for_lang(crate::flag_lang(ru));
+    let col = msg(ru, &format!("pens.col.{}", salt.1), &[]);
+    let name = format!("{col}, {}", salt.0 + 1);
     let out = widgets::NumberField::new(("pens.cell", salt.0, salt.1), v, fmt)
+        .labelled_by(egui::Id::new(("pens.col", salt.1)), &name)
         .decimals(dec)
         .step(step)
         .width(CELL_W)
@@ -236,9 +239,14 @@ fn table_ui(ui: &mut egui::Ui, ru: bool, e: &mut PenEditor, issues: &[PenIssue])
     let n = e.set.rows.len();
     egui::ScrollArea::horizontal().id_salt("pens.table").show(ui, |ui| {
         egui::Grid::new("pens.grid").striped(true).spacing([space::SM, space::XS]).show(ui, |ui| {
+            // a header wraps inside its column: a long word of another language never widens the table
             let head = |ui: &mut egui::Ui, key: &str| {
-                ui.label(RichText::new(msg(ru, &format!("pens.col.{key}"), &[])).strong())
-                    .on_hover_text(msg(ru, &format!("pens.col.{key}.tip"), &[]));
+                ui.scope(|ui| {
+                    ui.set_max_width(CELL_W);
+                    ui.add(egui::Label::new(RichText::new(msg(ru, &format!("pens.col.{key}"), &[])).strong()).wrap())
+                })
+                .inner
+                .on_hover_text(msg(ru, &format!("pens.col.{key}.tip"), &[]));
             };
             head(ui, "max");
             for c in PEN_WEIGHT_COLS.iter().chain(&PEN_TEXT_COLS) {
@@ -278,9 +286,10 @@ fn table_ui(ui: &mut egui::Ui, ru: bool, e: &mut PenEditor, issues: &[PenIssue])
                     }
                 }
                 let one = n <= 1;
-                let r = ui
-                    .add_enabled_ui(!one, |ui| Button::quiet(&msg(ru, "pens.row.remove", &[])).small().show(ui, &th))
-                    .inner;
+                let remove_text = msg(ru, "pens.row.remove", &[]);
+                let btn = Button::quiet(&remove_text).small();
+                let btn = btn.min_width(btn.width(ui, &th));
+                let r = ui.add_enabled_ui(!one, |ui| btn.show(ui, &th)).inner;
                 let r = r.on_disabled_hover_text(msg(ru, "pens.row.remove.one", &[]));
                 if r.on_hover_text(msg(ru, "pens.row.remove.tip", &[])).clicked() {
                     remove = Some(i);
