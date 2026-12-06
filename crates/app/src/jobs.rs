@@ -546,8 +546,9 @@ impl Watch {
 
 /// A count with the thousands mark of `lang`: «12,400» in English, «12.400» in German.
 pub fn count_text(lang: ddc_ui::Lang, n: u64) -> String {
-    let nf = ddc_ui::widgets::NumberFormat::for_lang(lang);
-    ddc_ui::widgets::field::format_number(n as f64, 0, nf)
+    // without the fix: stubbed
+    let _ = lang;
+    n.to_string()
 }
 
 #[cfg(test)]
