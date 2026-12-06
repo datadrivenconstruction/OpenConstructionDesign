@@ -218,6 +218,14 @@ impl Toasts {
             self.live.remove(i);
         }
     }
+    /// A toast about a state (unsaved changes) that passes: shown, never written to the log.
+    pub fn push_passing(&mut self, level: Level, text: impl Into<String>) {
+        let n = self.history.len();
+        self.push(level, text, None);
+        self.history.truncate(n);
+        self.times.truncate(n.min(self.times.len()));
+        self.seen = self.seen.min(n);
+    }
     /// Adds a line to the notification center only (no toast).
     pub fn record(&mut self, level: Level, text: impl Into<String>) {
         self.history.push((level, text.into()));

@@ -112,18 +112,40 @@ pub fn explain(f: &Fault) -> String {
 
 /// Switches level and selects the element. Kinds without a selection (ramp, zone) return false.
 pub fn select_fault(ed: &mut Editor, f: &Fault) -> bool {
-    let sel = match f.table {
-        "wall" => Sel::Wall(f.id),
-        "slab" => Sel::Slab(f.id),
-        "opening" => Sel::Opening(f.id),
-        "curtain_wall" => Sel::Curtain(f.id),
-        _ => return false,
+    if matches!(f.table, "ramp" | "zone") {
+        return false;
+    }
+    let Some(sel) = sel_of(f.table, f.id) else {
+        return false;
     };
-    if let Some(l) = f.level {
+    if let Some(l) = f.level.or_else(|| level_any(ed, f.table, f.id)) {
         ed.set_level(l);
     }
     ed.selection = vec![sel];
     true
+}
+
+/// The selection that names a model row of `table`, for any element a check can flag.
+pub(crate) fn sel_of(table: &str, id: i64) -> Option<Sel> {
+    Some(match table {
+        "wall" => Sel::Wall(id),
+        "slab" => Sel::Slab(id),
+        "opening" => Sel::Opening(id),
+        "curtain_wall" => Sel::Curtain(id),
+        "room" => Sel::Room(id),
+        "mass" => Sel::Mass(id),
+        "component" => Sel::Comp(id),
+        _ => return crate::editor::structx::sel(table, id),
+    })
+}
+
+/// Level of a row of any table that has one; an opening takes its wall's.
+pub(crate) fn level_any(ed: &Editor, table: &str, id: i64) -> Option<i64> {
+    let sql = match table {
+        "opening" => "SELECT w.level FROM opening o JOIN wall w ON w.id=o.wall WHERE o.id=?1".to_string(),
+        _ => format!("SELECT level FROM \"{table}\" WHERE id=?1"),
+    };
+    ed.model.sql().query_row(&sql, [id], |r| r.get::<_, i64>(0)).ok()
 }
 
 /// Builds the sorted list from deduplicated model warnings.

@@ -44,6 +44,8 @@ pub struct Ribbon {
     /// Where that room was laid out this frame, for the host to draw into.
     pub trailing: Option<Rect>,
     tips: KeyTips,
+    /// Commands of a tab that its band folded into a drop-down or the overflow menu last frame.
+    folded: Option<(String, HashSet<String>)>,
 }
 
 /// `tabs` with the known ones of `first` moved to the front in that order.
@@ -181,6 +183,7 @@ impl Default for Ribbon {
             host_search: false,
             trailing: None,
             tips: KeyTips::default(),
+            folded: None,
         }
     }
 }
@@ -750,7 +753,10 @@ impl Ribbon {
         let ai_full = text_w(ui, &ai_label, &font) + STRIP_ICON + 3.0 * crate::theme::space::SM;
         let can = |id: &str| reg.get(id).is_some() && self.enabled(reg, id);
         let (search_on, ai_on) = (can(PALETTE_CMD) && !self.host_search, can(ASK_AI_CMD));
-        let full = room >= if search_on { SEARCH_W + gap } else { 0.0 } + ai_full;
+        // tools a narrow band folded away come before a wide search field: it goes icon-only
+        let folded = if self.collapsed { vec![] } else { self.folded_pins(reg) };
+        let folded_w = folded.len() as f32 * STRIP_BTN + if folded.is_empty() { 0.0 } else { gap };
+        let full = room >= if search_on { SEARCH_W + gap } else { 0.0 } + ai_full + folded_w;
         let icon_only = !full && room >= 2.0 * STRIP_BTN + gap;
         if !(full || icon_only) {
             return None;
@@ -813,11 +819,13 @@ impl Ribbon {
                 out = Some(ASK_AI_CMD.to_string());
             }
         }
-        if self.collapsed {
-            // one line: the pinned tools of the open tab (priority 1 first) in what is left
+        // one line: the pinned tools of the open tab (priority 1 first) in what is left; an open
+        // band repeats only the first-rank tools its narrow width folded away, one click each
+        let pins = if self.collapsed { self.pinned(reg) } else { folded };
+        if !pins.is_empty() {
             let fit = (((xr - gap) - (tabs_end + gap)) / STRIP_BTN).floor().max(0.0) as usize;
             let mut x = tabs_end + gap;
-            for id in self.pinned(reg).into_iter().take(fit.min(PINNED_MAX)) {
+            for id in pins.into_iter().take(fit.min(PINNED_MAX)) {
                 let Some(cmd) = reg.get(&id) else { continue };
                 let r = Rect::from_min_size(pos2(x, strip.center().y - h / 2.0), vec2(STRIP_BTN, h));
                 x = r.right();
@@ -835,6 +843,17 @@ impl Ribbon {
             }
         }
         out
+    }
+
+    /// First-rank tools of the open tab that its band holds only in a drop-down right now.
+    pub fn folded_pins(&self, reg: &Registry) -> Vec<String> {
+        let Some((_, ids)) = self.folded.as_ref().filter(|(t, _)| *t == self.tab) else {
+            return vec![];
+        };
+        self.pinned(reg)
+            .into_iter()
+            .filter(|id| ids.contains(id) && reg.get(id).and_then(|c| c.priority) == Some(1))
+            .collect()
     }
 
     /// Tools of the open tab that stay in the one-line ribbon: priority 1 first, registry order.
@@ -974,6 +993,16 @@ impl Ribbon {
         };
         let avail = body.width() - 2.0 * k::EDGE;
         let lay = rl::layout_by(&basis, &ins, avail, min, &m);
+        let folded: HashSet<String> = lay
+            .groups
+            .iter()
+            .zip(&groups)
+            .filter(|(go, _)| go.collapsed_rect.is_some())
+            .map(|(_, gd)| gd)
+            .chain(groups.iter().skip(lay.overflow_from))
+            .flat_map(|gd| gd.entries.iter().map(|e| e.cmd.id.clone()))
+            .collect();
+        self.folded = Some((self.tab.clone(), folded));
         let origin = pos2(body.left() + k::EDGE, body.top() + k::PAD_Y);
         let band_bottom = origin.y + k::BAND_H;
         let show_tips = self.tips.level == TipLevel::Commands;

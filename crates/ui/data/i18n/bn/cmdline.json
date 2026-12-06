@@ -2,7 +2,7 @@
  "cmdl.mode_cmd": "Cmd",
  "cmdl.mode_ai": "AI",
  "cmdl.toggle": "কমান্ড বা AI সহকারী (Ctrl+J)",
- "cmdl.hint": "কমান্ড বা সংক্ষেপ (W, L, M, RO), বিন্দু #x;y, @dx;dy, d<কোণ। Ctrl+J: AI সহকারীকে জিজ্ঞাসা করুন",
+ "cmdl.hint": "কমান্ড বা সংক্ষেপ (WA, DO, MV, RO, ?), বিন্দু #x;y, @dx;dy, d<কোণ। Ctrl+J: AI সহকারীকে জিজ্ঞাসা করুন",
  "cmdl.hint_ai": "মডেল সম্পর্কে বা পরিবর্তনের জন্য AI সহকারীকে জিজ্ঞাসা করুন। Ctrl+J: কমান্ডে ফিরুন",
  "cmdl.sent": "AI সহকারীকে পাঠানো হয়েছে",
  "cmdl.failed": "এখানে “{text}” চালানো যায়নি",

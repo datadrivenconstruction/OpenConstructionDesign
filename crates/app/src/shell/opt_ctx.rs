@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Select-mode context of the option bar. Nothing selected: the level and a hint. A selection:
-//! its category and count with a clear button, the wall type for walls, isolate. Pure decisions
+//! its category and count with a clear button, the wall type for walls, isolate, and the Modify
+//! tools with their codes, so a selection never hides them in a tab. Pure decisions
 //! first, drawing after; texts come from the catalog passed in, never from the global language.
 use super::prop_rows::WallVals;
 use super::{browser, tool_opts, type_dialog, type_items};
@@ -80,9 +81,85 @@ pub(super) fn chip_text(c: &Catalog, sel: &[Sel]) -> String {
 }
 
 /// What the user asked for in the selection context.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(super) struct Out {
     pub isolate: bool,
+    /// A Modify button was pressed: its command.
+    pub run: Option<String>,
+}
+
+/// Modify tools offered beside a selection, in ribbon order.
+pub(super) const MODIFY: &[&str] = &[
+    "mod.move", "mod.copy", "mod.rotate", "mod.mirror", "mod.align", "mod.trim", "mod.split",
+    "mod.offset", "mod.pin",
+];
+
+/// One Modify button: command, icon, caption, full name, typed code, why it is off.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(in crate::shell) struct ModBtn {
+    pub id: String,
+    pub icon: String,
+    pub label: String,
+    pub name: String,
+    pub code: String,
+    pub reason: Option<String>,
+}
+
+/// The Modify buttons for the current selection; `code` gives the person's own typed code.
+pub(in crate::shell) fn modify_buttons(
+    reg: &ddc_ui::Registry,
+    c: &Catalog,
+    ribbon: &ddc_ui::widgets::ribbon::Ribbon,
+    code: impl Fn(&str) -> Option<String>,
+) -> Vec<ModBtn> {
+    MODIFY
+        .iter()
+        .filter_map(|id| reg.get(id))
+        .filter_map(|cmd| {
+            // blocked by the selection: shown off with its reason; not built here: not shown
+            let reason = ribbon.blocked_reason(reg, &cmd.id).map(str::to_string);
+            if reason.is_none() && !ribbon.enabled(reg, &cmd.id) {
+                return None;
+            }
+            Some(ModBtn {
+                id: cmd.id.clone(),
+                icon: cmd.icon.clone(),
+                label: ddc_ui::widgets::ribbon::short_label(c, cmd),
+                name: c.t(&cmd.label_key()),
+                code: code(&cmd.id).or_else(|| cmd.mnemonic.clone()).unwrap_or_default(),
+                reason,
+            })
+        })
+        .collect()
+}
+
+/// Modify buttons in a row: icon and short caption, the name and code in the tooltip, the
+/// reason on a disabled one. Icons alone when the captions do not all fit, so none is cut.
+/// Returns the command pressed.
+fn modify_row(ui: &mut egui::Ui, th: &Theme, icons: &mut IconCache, mods: &[ModBtn]) -> Option<String> {
+    let gap = ui.spacing().item_spacing.x;
+    let want: f32 = mods.iter().map(|m| widgets::Button::quiet(&m.label).small().icon_width(ui, th) + gap).sum();
+    let captions = want <= ui.available_rect_before_wrap().width();
+    let mut run = None;
+    for m in mods {
+        let on = m.reason.is_none();
+        let resp = ui
+            .add_enabled_ui(on, |ui| {
+                if captions {
+                    return widgets::Button::quiet(&m.label).small().show_icon(ui, th, icons, &m.icon);
+                }
+                let r = widgets::icon_button(ui, icons, th, &m.icon, false, "");
+                r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, on, &m.label));
+                r
+            })
+            .inner;
+        let reason = m.reason.as_deref().unwrap_or("");
+        let resp = widgets::rich_tooltip_reason(resp, th, &m.name, "", &m.code, reason);
+        if on && resp.clicked() {
+            run = Some(m.id.clone());
+        }
+    }
+    run
 }
 
 fn muted(ui: &mut egui::Ui, th: &Theme, text: &str, max_w: f32) {
@@ -152,7 +229,8 @@ fn wall_type(ui: &mut egui::Ui, th: &Theme, ru: bool, ed: &mut Editor, ids: &[i6
     }
 }
 
-/// Select mode with a selection: chip with clear, wall type (walls only), isolate.
+/// Select mode with a selection: chip with clear, wall type (walls only), isolate, Modify.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn selected(
     ui: &mut egui::Ui,
     th: &Theme,
@@ -161,6 +239,7 @@ pub(super) fn selected(
     ed: &mut Editor,
     avail: f32,
     isolate: (&str, &str),
+    mods: &[ModBtn],
 ) -> Out {
     let mut out = Out::default();
     let text = chip_text(c, &ed.selection);
@@ -176,6 +255,10 @@ pub(super) fn selected(
     }
     widgets::vdivider(ui, th, th.d().control);
     out.isolate = widgets::icon_button(ui, icons, th, isolate.0, false, isolate.1).clicked();
+    if !mods.is_empty() {
+        widgets::vdivider(ui, th, th.d().control);
+        out.run = modify_row(ui, th, icons, mods);
+    }
     out
 }
 

@@ -12,7 +12,7 @@ use ddc_model::refusal::{Fix, Refusal, RefusalCode};
 use ddc_ui::Catalog;
 
 /// Fix commands this module registers; every `Fix.command` built here is one of them.
-pub const FIX_COMMANDS: &[&str] = &["arch.door.set_width", "wall.extend"];
+pub const FIX_COMMANDS: &[&str] = &["arch.door.set_width", "wall.extend", "opening.fit"];
 
 /// Step of the numbers a fix proposes, mm.
 const STEP_MM: f64 = 50.0;
@@ -66,6 +66,23 @@ pub fn place_refusal(e: &PlaceError, wall: Option<i64>) -> Refusal {
             r
         }
     }
+}
+
+/// A size edit of a placed opening that ran past its wall end; the fix slides it to `along`
+/// (m) with the new size (width, height, sill in m).
+pub fn opening_slide(id: i64, why: &str, along: f64, (w, h, sill): (f64, f64, f64)) -> Refusal {
+    let (ru, u) = (crate::ui_is_ru(), crate::units::active_units());
+    let args = [
+        ("id", id.to_string()),
+        ("along", format!("{}", mm(along))),
+        ("w", format!("{}", mm(w))),
+        ("h", format!("{}", mm(h))),
+        ("sill", format!("{}", mm(sill))),
+        ("at", crate::unit_text::len(along, ru, u)),
+    ];
+    Refusal::new(RefusalCode::OpeningOutside, "edst.not_changed")
+        .arg("e", why)
+        .fix(fix("ix.fix.opening_slide", "opening.fit", &args))
 }
 
 impl From<PlaceError> for Refusal {
@@ -155,6 +172,16 @@ pub fn run_fix(app: &mut EditorApp, f: &Fix) -> bool {
             let (id, len) = (arg("wall"), arg("len"));
             app.run_as(f.command, |app| match (id, len) {
                 (Some(id), Some(len)) => extend_wall(&mut app.ed, id as i64, len),
+                _ => false,
+            })
+        }
+        "opening.fit" => {
+            let (id, along) = (arg("id"), arg("along"));
+            let size = (arg("w"), arg("h"), arg("sill"));
+            app.run_as(f.command, |app| match (id, along, size) {
+                (Some(id), Some(a), (Some(w), Some(h), Some(s))) => {
+                    app.ed.set_opening_at(id as i64, a / 1000.0, w / 1000.0, h / 1000.0, s / 1000.0)
+                }
                 _ => false,
             })
         }

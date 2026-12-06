@@ -653,6 +653,15 @@ impl EditorApp {
             opening,
             wall_opts,
         );
+        let mods = if kind == opt_ctx::Bar::Selected {
+            let keys2 = &self.keys2;
+            opt_ctx::modify_buttons(&self.sh.reg, &self.sh.cat, &self.sh.ribbon, |id| {
+                keys2.seq_of(id).map(str::to_string)
+            })
+        } else {
+            vec![]
+        };
+        let mut run = None;
         let mut isolate = false;
         // what does not fit scrolls sideways instead of being cut or growing the bar
         egui::ScrollArea::horizontal()
@@ -678,8 +687,10 @@ impl EditorApp {
                                 &mut self.ed,
                                 avail,
                                 iso,
+                                &mods,
                             );
                             isolate = out.isolate;
+                            run = out.run;
                         }
                         opt_ctx::Bar::Tool => {
                             let th = &s.theme;
@@ -713,6 +724,7 @@ impl EditorApp {
         if isolate {
             fire.push("mod.isolate".into());
         }
+        fire.extend(run);
     }
 
     pub(super) fn props(&mut self, ui: &mut egui::Ui, t: &Tokens) {

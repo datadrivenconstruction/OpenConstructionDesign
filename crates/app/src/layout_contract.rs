@@ -4428,6 +4428,72 @@ fn ribbon_collapsed_menus(lang: Lang) {
     assert!(clicked >= 3, "{lang:?}: only {clicked} collapsed groups opened");
 }
 
+/// Wall, door, window, floor and room are one click away on the Architecture tab at
+/// every common width and language: a button of the band, or the tab strip's repeat of a tool
+/// whose group the width folded into a drop-down. A click on the door runs the door.
+#[test]
+fn ribbon_first_rank_tools_take_one_click() {
+    use ddc_ui::icons::IconCache;
+    use ddc_ui::theme::ribbon as k;
+    use ddc_ui::widgets::ribbon::Ribbon;
+    let reg = ddc_ui::Registry::builtin();
+    let th = Theme::new(Mode::Dark, Density::Compact);
+    let band_end = k::TAB_H + k::PAD_Y + k::BAND_H + k::TITLE_H;
+    let tools = ["arch.wall", "arch.door", "arch.window", "arch.floor", "arch.room"];
+    for lang in [Lang::En, Lang::De, Lang::Ru] {
+        let cat = Catalog::new(lang);
+        for w in [1280.0_f32, 1440.0, 1920.0] {
+            let screen = (w, 900.0);
+            let mut rb = Ribbon::default();
+            rb.tab = "arch".into();
+            let mut icons = IconCache::default();
+            let (ctx, mut dth) = driven_ctx();
+            let id = egui::Id::new("b4.first_rank");
+            let mut ran: Option<String> = None;
+            let mut frame = |ctx: &egui::Context| {
+                egui::TopBottomPanel::top("b4.first_rank").frame(egui::Frame::NONE).show(ctx, |ui| {
+                    if let Some(c) = rb.show(ui, &th, &cat, &reg, &mut icons, None) {
+                        ran = Some(c);
+                    }
+                });
+            };
+            let mut p = Probe::default();
+            for _ in 0..4 {
+                p = pass_on(&ctx, &mut dth, id, screen, vec![], &mut frame);
+            }
+            let tag = format!("{lang:?} @{w}");
+            for tool in tools {
+                let label = cat.t(&reg.get(tool).expect("tool").label_key());
+                let hit = p.controls.iter().find(|c| {
+                    (c.label == label || c.label.starts_with(&format!("{label} (")))
+                        && !c.clipped_out
+                        && c.rect.top() >= -EPS
+                        && c.rect.bottom() <= band_end + EPS
+                        && c.rect.right() <= w + EPS
+                });
+                let Some(hit) = hit else {
+                    panic!("{tag}: {tool} ({label:?}) needs more than one click; controls {:?}",
+                        p.controls.iter().map(|c| &c.label).collect::<Vec<_>>())
+                };
+                if tool == "arch.door" {
+                    let at = hit.rect.center();
+                    let b = |pressed| egui::Event::PointerButton {
+                        pos: at,
+                        button: egui::PointerButton::Primary,
+                        pressed,
+                        modifiers: egui::Modifiers::NONE,
+                    };
+                    let _ = pass_on(&ctx, &mut dth, id, screen, vec![egui::Event::PointerMoved(at)], &mut frame);
+                    let _ = pass_on(&ctx, &mut dth, id, screen, vec![b(true)], &mut frame);
+                    let _ = pass_on(&ctx, &mut dth, id, screen, vec![b(false)], &mut frame);
+                }
+            }
+            drop(frame);
+            assert_eq!(ran.as_deref(), Some("arch.door"), "{tag}: the door click ran {ran:?}");
+        }
+    }
+}
+
 #[test]
 fn ribbon_collapsed_menus_en() {
     ribbon_collapsed_menus(Lang::En);
@@ -5618,6 +5684,33 @@ fn option_bar_narrow(lang: Lang) {
     }
 }
 
+/// A selection shows the Modify tools in the bar itself, named and whole, each with its typed
+/// code in the tooltip; a click runs the tool.
+fn option_bar_offers_modify(lang: Lang) {
+    let (p, a) = option_bar(lang, OPT_WIDE, select_room_walls);
+    for id in ["mod.move", "mod.copy", "mod.rotate", "mod.mirror", "mod.trim", "mod.offset"] {
+        let cmd = a.sh.reg.get(id).expect("modify command");
+        let short = ddc_ui::widgets::ribbon::short_label(&a.sh.cat, cmd);
+        let c = named(&p, &short).unwrap_or_else(|| panic!("{lang:?}: no {id} button in {:?}", p.controls));
+        assert_eq!(c.role, accesskit::Role::Button, "{lang:?}: {id}");
+        let code = a.keys2.seq_of(id).expect("code");
+        assert!(a.tip(id).ends_with(code), "{lang:?}: {id} tip {:?} lacks {code}", a.tip(id));
+    }
+    assert!(p.elided.is_empty(), "{lang:?}: elided {:?}", p.elided);
+    let mv = ddc_ui::widgets::ribbon::short_label(&a.sh.cat, a.sh.reg.get("mod.move").unwrap());
+    let (_, fire) = click_control(lang, select_room_walls, &mv);
+    assert!(fire.iter().any(|f| f == "mod.move"), "{lang:?}: Move fired {fire:?}");
+}
+
+/// Nothing selected: no Modify buttons (the idle bar stays two controls).
+#[test]
+fn option_bar_modify_needs_a_selection() {
+    let (p, a) = option_bar(Lang::En, OPT_WIDE, |_| {});
+    let mv = ddc_ui::widgets::ribbon::short_label(&a.sh.cat, a.sh.reg.get("mod.move").unwrap());
+    assert!(named(&p, &mv).is_none());
+}
+
+en_ru!(option_bar_offers_modify, option_bar_offers_modify_en, option_bar_offers_modify_ru);
 en_ru!(option_bar_idle, option_bar_idle_en, option_bar_idle_ru);
 en_ru!(option_bar_selected, option_bar_selected_en, option_bar_selected_ru);
 en_ru!(option_bar_wall_tool, option_bar_wall_tool_en, option_bar_wall_tool_ru);

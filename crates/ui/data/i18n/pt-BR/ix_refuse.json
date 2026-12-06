@@ -1,4 +1,5 @@
 {
  "ix.refuse.opening_wider_than_wall": "A abertura {w} é mais larga que a parede {len}",
- "ix.fix.wall_extend": "Estender a parede até {len} mm"
+ "ix.fix.wall_extend": "Estender a parede até {len} mm",
+ "ix.fix.opening_slide": "Deslizar para {at} ao longo da parede"
 }
