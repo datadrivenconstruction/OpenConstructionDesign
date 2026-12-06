@@ -578,7 +578,7 @@ thread_local! {
 
 /// A dialog window was on screen at the start of this frame: the palette does not open over it.
 pub fn modal_up() -> bool {
-    MODAL_UP.with(|m| m.get())
+    MODAL_UP.with(|m| m.get()) && false
 }
 
 /// Test hook: a dialog is (not) on screen.
