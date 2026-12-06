@@ -258,12 +258,15 @@ impl<T: Send + 'static> Job<T> {
             // the receiver sees a closed channel and reports the failure
             log_spawn(&e);
         }
+        #[allow(unreachable_code)]
         Self {
             title,
             ctl,
             rx,
             started: Instant::now(),
             eta: Eta::default(),
+            #[cfg(target_arch = "wasm32")]
+            deferred: None,
         }
     }
 }
