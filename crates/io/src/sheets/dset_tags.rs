@@ -200,7 +200,7 @@ pub(super) fn settle_tags(
     super::dset_area::localize_finish(&mut shown, ctx.text);
     let d = &shown;
     let mut bare = d.clone();
-    bare.bbox = extent_with_pens(d, scale, standard, pens);
+    bare.bbox = extent_with_pens(d, scale, standard, None);
     let mut tags: Vec<&ddc_model::Tag> = d
         .prims
         .iter()
@@ -215,11 +215,11 @@ pub(super) fn settle_tags(
     }
     // rooms first: their tags hold the middle of the room, doors and windows fit about them
     tags.sort_by_key(|t| (t.cat != TagCat::Room, t.id));
-    let (dr, _) = super::dset::lone_view(&bare, scale, standard, pens, ctx, title, views, marks)?;
+    let (dr, _) = super::dset::lone_view(&bare, scale, standard, None, ctx, title, views, marks)?;
     let sh = sheet_of(&dr.marks);
     let (sc, mc, s) = dr.transforms[0];
     let tf = |p: (f64, f64)| [sc[0] + (p.0 - mc[0]) / s, sc[1] + (p.1 - mc[1]) / s];
-    let th = pen_weights(pens, standard, scale)?.tag;
+    let th = pen_weights(None, standard, scale)?.tag;
     let st = &data()["standards"][standard];
     let (unit, sep) = (area_unit(ctx), text(st, "decimal"));
     let mut placed: Vec<Box4> = vec![];

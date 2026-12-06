@@ -295,7 +295,7 @@ pub(super) fn lone_view(
         words: Some(ctx.text),
     };
     let mut dr = compose_styled(&spec, &[])?;
-    super::output::plan_view_marks(&mut dr, 0, standard, pens, scale, views)?;
+    super::output::plan_view_marks(&mut dr, 0, standard, None, scale, views)?;
     let below = title_rect(&dr.marks, 0, rect);
     let mut pen = Pen {
         out: &mut dr.marks,
@@ -321,8 +321,8 @@ pub fn footprint(
     marks: &PlanMarks,
 ) -> Result<Foot, SheetError> {
     let mut d = d.clone();
-    d.bbox = extent_with_pens(&d, scale, standard, pens);
-    let (dr, rect) = lone_view(&d, scale, standard, pens, ctx, title, views, marks)?;
+    d.bbox = extent_with_pens(&d, scale, standard, None);
+    let (dr, rect) = lone_view(&d, scale, standard, None, ctx, title, views, marks)?;
     let c = [rect[0] + rect[2] / 2.0, rect[1] + rect[3] / 2.0];
     let mut bb = [rect[0], rect[1], rect[0] + rect[2], rect[1] + rect[3]];
     for (vp, m) in &dr.marks {
