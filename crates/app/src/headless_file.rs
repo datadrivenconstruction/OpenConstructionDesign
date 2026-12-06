@@ -346,6 +346,9 @@ fn place_underlay(dr: &mut Drawings, ed: &mut Editor, path: &Path) -> Result<Val
         Origin::MinToZero,
         v2(0.0, 0.0),
     );
+    // the same undo step as the UI import: the AI path takes it back with the same Ctrl+Z
+    dr.record_import();
+    dr.sync_undo(ed);
     let d = dr.list.last().ok_or("underlay was not placed")?;
     Ok(underlay_json(std::slice::from_ref(d), name))
 }
