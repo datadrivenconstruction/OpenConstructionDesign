@@ -138,7 +138,12 @@ fn drawn_panels_show_their_chevron_and_leave_a_strip() {
             }
             let (ctx, mut th) = driven_ctx();
             let open = settle(&mut a, &ctx, &mut th);
-            let chev = panel_fold::text(&a.sh.cat, d, false, None).unwrap().name;
+            // the schedule's own bar has no catalog: it names the chevron by the shared lookup
+            let chev = if id == "table" {
+                panel_fold::text_with(&|k, x| crate::tr(k, x), d, false, None).unwrap().name
+            } else {
+                panel_fold::text(&a.sh.cat, d, false, None).unwrap().name
+            };
             if !has_button(&open, &chev) {
                 bad.push(format!("{lang:?} {id}: no button {chev:?} while open"));
             }
