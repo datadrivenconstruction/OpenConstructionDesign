@@ -19,5 +19,6 @@
  "area_plan.sum.kgf": "KGF szerkezeti terület",
  "area_plan.sum.nrf": "NRF helyiségek nettó területe",
  "area_plan.sum.nuf": "NUF hasznos terület",
- "area_plan.title": "Alapterület-terv DIN 277"
+ "area_plan.title": "Alapterület-terv DIN 277",
+ "area_plan.boundary": "Területhatár rajzolása"
 }

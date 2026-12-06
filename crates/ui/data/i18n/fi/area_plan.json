@@ -19,5 +19,6 @@
  "area_plan.sum.kgf": "KGF rakenneala",
  "area_plan.sum.nrf": "NRF tilojen nettoala",
  "area_plan.sum.nuf": "NUF hyötyala",
- "area_plan.title": "Pinta-alakaavio DIN 277"
+ "area_plan.title": "Pinta-alakaavio DIN 277",
+ "area_plan.boundary": "Piirrä alueen raja"
 }

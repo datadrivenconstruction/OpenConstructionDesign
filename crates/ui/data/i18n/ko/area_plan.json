@@ -19,5 +19,6 @@
  "area_plan.sum.kgf": "KGF 구조 면적",
  "area_plan.sum.nrf": "NRF 실 순면적",
  "area_plan.sum.nuf": "NUF 사용 면적",
- "area_plan.title": "면적도 DIN 277"
+ "area_plan.title": "면적도 DIN 277",
+ "area_plan.boundary": "면적 경계 그리기"
 }

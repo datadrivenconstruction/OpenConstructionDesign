@@ -19,5 +19,6 @@
  "area_plan.sum.kgf": "KGF নির্মাণ এলাকা",
  "area_plan.sum.nrf": "NRF কক্ষের নিট এলাকা",
  "area_plan.sum.nuf": "NUF ব্যবহারযোগ্য এলাকা",
- "area_plan.title": "এলাকা পরিকল্পনা DIN 277"
+ "area_plan.title": "এলাকা পরিকল্পনা DIN 277",
+ "area_plan.boundary": "এলাকার সীমা আঁকুন"
 }

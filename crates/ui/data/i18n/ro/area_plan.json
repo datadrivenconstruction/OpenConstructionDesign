@@ -19,5 +19,6 @@
  "area_plan.sum.kgf": "KGF suprafață construită",
  "area_plan.sum.nrf": "NRF suprafață netă a încăperilor",
  "area_plan.sum.nuf": "NUF suprafață utilă",
- "area_plan.title": "Plan de suprafețe DIN 277"
+ "area_plan.title": "Plan de suprafețe DIN 277",
+ "area_plan.boundary": "Desenează limita suprafeței"
 }

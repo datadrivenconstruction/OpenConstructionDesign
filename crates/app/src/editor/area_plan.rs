@@ -108,4 +108,29 @@ pub(crate) mod tests {
         ed.undo();
         assert!(ed.area_plan.is_none(), "the area plan toggle is its own step");
     }
+
+    /// The hand draws an area boundary with the room separator: the office splits into two areas
+    /// that the plan fills and the totals count; one undo takes both back.
+    #[test]
+    fn the_hand_draws_an_area_boundary_and_the_plan_splits_its_area() {
+        use crate::wall_tool::Event;
+        let (mut ed, room) = boxed();
+        ed.toggle_area_plan().unwrap();
+        let whole = ed.area_plan.clone().unwrap().totals.nrf();
+        crate::tools::arm(&mut ed, crate::tools::Kind::RoomSep, ddc_ui::Lang::En);
+        let undo0 = ed.undo.len();
+        for p in [ddc_geom::v2(2.0, 0.0), ddc_geom::v2(2.0, 4.0)] {
+            ed.handle(Event::Move(p));
+            ed.handle(Event::Click(p));
+        }
+        assert_eq!(ed.undo.len(), undo0 + 1, "the line and its new area are one step");
+        let shown = ed.area_plan.clone().unwrap();
+        assert_eq!(shown.fills.len(), 2, "{:?}", shown.fills);
+        assert!(shown.fills.iter().all(|f| f.1 == Din277::Nuf2.rgb()), "the cut-off part keeps the office's category");
+        assert!(shown.fills.iter().any(|f| f.0 == room));
+        assert!((shown.totals.nrf() - whole).abs() < 1e-6, "the parts make up the whole");
+        assert_eq!(shown.totals.rooms, 2);
+        ed.undo();
+        assert_eq!(ed.area_plan.clone().unwrap().fills.len(), 1);
+    }
 }

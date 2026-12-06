@@ -382,3 +382,15 @@ fn the_assistant_gives_a_din277_category_by_the_same_set_as_the_hand() {
     assert!(o.is_error && o.text.contains("NUF1") && o.text.contains("VF"), "{}", o.text);
     assert_eq!(r.core.ed.model.area_category(room).unwrap(), Some(ddc_model::Din277::Nuf3));
 }
+
+#[test]
+fn the_assistant_draws_an_area_boundary_by_the_hands_command() {
+    let (mut ed, _) = crate::editor::area_plan::tests::boxed();
+    ed.toggle_area_plan().unwrap();
+    let mut r = PureRun::of_editor(&ed, "area_boundary");
+    let o = r.call("create_elements", &json!({"title": "t", "cat": "room_sep", "items": [{"a": [2, 0], "b": [2, 4]}]}));
+    assert!(!o.is_error, "{}", o.text);
+    let a = r.core.ed.model.area_rooms(None).unwrap();
+    assert_eq!(a.len(), 2, "the line cut the office into two areas");
+    assert!(a.iter().all(|x| x.name == "Office" && x.cat == Some(ddc_model::Din277::Nuf2)));
+}

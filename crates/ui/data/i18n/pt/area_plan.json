@@ -19,5 +19,6 @@
  "area_plan.sum.kgf": "KGF área de construção",
  "area_plan.sum.nrf": "NRF área líquida dos compartimentos",
  "area_plan.sum.nuf": "NUF área útil",
- "area_plan.title": "Planta de áreas DIN 277"
+ "area_plan.title": "Planta de áreas DIN 277",
+ "area_plan.boundary": "Desenhar limite de área"
 }

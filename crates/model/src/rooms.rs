@@ -400,7 +400,7 @@ fn wall_arrangement(db: &Connection, level: i64) -> Result<Arrangement, Error> {
     ))
 }
 
-fn arrangement(db: &Connection, level: i64) -> Result<Arrangement, Error> {
+pub(crate) fn arrangement(db: &Connection, level: i64) -> Result<Arrangement, Error> {
     let elev: f64 = db
         .query_row("SELECT elevation FROM level WHERE id=?1", [level], |r| {
             r.get(0)
@@ -604,12 +604,21 @@ impl Model {
     pub fn add_room_sep(&mut self, s: &SepSpec) -> Result<i64, Error> {
         check_sep(&self.db, s)?;
         self.op("room_sep_add", |db| {
+            // on an area plan the line is an area boundary: what it cuts off becomes an area
+            let before = match crate::din277::area_plan_in(db, s.level)? {
+                true => Some(arrangement(db, s.level)?.rooms),
+                false => None,
+            };
             db.execute(
                 "INSERT INTO room_sep(level,ax,ay,bx,by) VALUES (?1,?2,?3,?4,?5)",
                 params![s.level, s.a.0, s.a.1, s.b.0, s.b.1],
             )?;
             let id = db.last_insert_rowid();
-            Ok((id, id, Inv::default().delete("room_sep", "id", id)))
+            let mut inv = Inv::default().delete("room_sep", "id", id);
+            if let Some(before) = before {
+                inv = crate::din277::split_areas(db, s.level, &before)?.then(inv);
+            }
+            Ok((id, id, inv))
         })
     }
 

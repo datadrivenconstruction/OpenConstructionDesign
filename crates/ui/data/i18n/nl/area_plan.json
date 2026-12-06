@@ -19,5 +19,6 @@
  "area_plan.sum.kgf": "KGF constructieoppervlakte",
  "area_plan.sum.nrf": "NRF netto ruimteoppervlakte",
  "area_plan.sum.nuf": "NUF gebruiksoppervlakte",
- "area_plan.title": "Oppervlakteplan DIN 277"
+ "area_plan.title": "Oppervlakteplan DIN 277",
+ "area_plan.boundary": "Vlakgrens tekenen"
 }

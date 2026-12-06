@@ -19,5 +19,6 @@
  "area_plan.sum.kgf": "KGF luas konstruksi",
  "area_plan.sum.nrf": "NRF luas bersih ruang",
  "area_plan.sum.nuf": "NUF luas guna",
- "area_plan.title": "Denah luas DIN 277"
+ "area_plan.title": "Denah luas DIN 277",
+ "area_plan.boundary": "Gambar batas area"
 }

@@ -19,5 +19,6 @@
  "area_plan.sum.kgf": "KGF powierzchnia konstrukcji",
  "area_plan.sum.nrf": "NRF powierzchnia netto pomieszczeń",
  "area_plan.sum.nuf": "NUF powierzchnia użytkowa",
- "area_plan.title": "Plan powierzchni DIN 277"
+ "area_plan.title": "Plan powierzchni DIN 277",
+ "area_plan.boundary": "Narysuj granicę powierzchni"
 }

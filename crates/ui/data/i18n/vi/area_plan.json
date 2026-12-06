@@ -19,5 +19,6 @@
  "area_plan.sum.kgf": "KGF diện tích kết cấu",
  "area_plan.sum.nrf": "NRF diện tích thực của phòng",
  "area_plan.sum.nuf": "NUF diện tích sử dụng",
- "area_plan.title": "Mặt bằng diện tích DIN 277"
+ "area_plan.title": "Mặt bằng diện tích DIN 277",
+ "area_plan.boundary": "Vẽ ranh giới diện tích"
 }

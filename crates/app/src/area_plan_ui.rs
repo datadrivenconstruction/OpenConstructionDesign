@@ -22,6 +22,7 @@ pub fn legend(ui: &egui::Ui, ed: &mut Editor, rect: egui::Rect, t: &Tokens) {
     let area = |v: f64| crate::units::fmt_area_in(v, units);
     let picked = ed.selected_rooms().len();
     let mut give: Option<Option<Din277>> = None;
+    let mut draw = false;
     egui::Area::new(ui.id().with("area_plan.legend"))
         .order(ddc_ui::z::Z::Canvas.order())
         .pivot(egui::Align2::RIGHT_TOP)
@@ -62,6 +63,10 @@ pub fn legend(ui: &egui::Ui, ed: &mut Editor, rect: egui::Rect, t: &Tokens) {
                 if picked > 0 && ddc_ui::widgets::Button::quiet(&crate::tr("area_plan.clear", &[])).small().show(ui, &ddc_ui::theme::of(ui.ctx())).clicked() {
                     give = Some(None);
                 }
+                // a room separator on an area plan: what it cuts off becomes an area of its own
+                if ddc_ui::widgets::Button::quiet(&crate::tr("area_plan.boundary", &[])).small().show(ui, &ddc_ui::theme::of(ui.ctx())).clicked() {
+                    draw = true;
+                }
                 ui.separator();
                 let l = &a.totals;
                 for (k, v) in [
@@ -83,6 +88,9 @@ pub fn legend(ui: &egui::Ui, ed: &mut Editor, rect: egui::Rect, t: &Tokens) {
                 }
             });
         });
+    if draw {
+        crate::tools::arm(ed, crate::tools::Kind::RoomSep, ddc_ui::i18n::current());
+    }
     if let Some(cat) = give {
         if let Err(e) = ed.set_area_category(cat) {
             ed.status = Some(e.to_string());

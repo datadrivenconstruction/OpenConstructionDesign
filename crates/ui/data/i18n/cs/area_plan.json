@@ -19,5 +19,6 @@
  "area_plan.sum.kgf": "KGF konstrukční plocha",
  "area_plan.sum.nrf": "NRF čistá plocha místností",
  "area_plan.sum.nuf": "NUF užitná plocha",
- "area_plan.title": "Plán ploch DIN 277"
+ "area_plan.title": "Plán ploch DIN 277",
+ "area_plan.boundary": "Nakreslit hranici plochy"
 }

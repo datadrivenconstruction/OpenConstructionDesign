@@ -19,5 +19,6 @@
  "area_plan.sum.kgf": "KGF konstruktionsareal",
  "area_plan.sum.nrf": "NRF netto rumareal",
  "area_plan.sum.nuf": "NUF nytteareal",
- "area_plan.title": "Arealplan DIN 277"
+ "area_plan.title": "Arealplan DIN 277",
+ "area_plan.boundary": "Tegn arealgrænse"
 }

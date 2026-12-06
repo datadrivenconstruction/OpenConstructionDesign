@@ -19,5 +19,6 @@
  "area_plan.sum.kgf": "KGF yapı elemanı alanı",
  "area_plan.sum.nrf": "NRF net mekân alanı",
  "area_plan.sum.nuf": "NUF kullanım alanı",
- "area_plan.title": "Alan planı DIN 277"
+ "area_plan.title": "Alan planı DIN 277",
+ "area_plan.boundary": "Alan sınırı çiz"
 }

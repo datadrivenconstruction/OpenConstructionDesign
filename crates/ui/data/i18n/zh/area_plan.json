@@ -19,5 +19,6 @@
  "area_plan.sum.kgf": "KGF 结构面积",
  "area_plan.sum.nrf": "NRF 房间净面积",
  "area_plan.sum.nuf": "NUF 使用面积",
- "area_plan.title": "面积图 DIN 277"
+ "area_plan.title": "面积图 DIN 277",
+ "area_plan.boundary": "绘制面积边界"
 }
