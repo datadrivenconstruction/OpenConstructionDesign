@@ -1,0 +1,5 @@
+{
+ "click.f.eaves": "Túlnyúlás élenként",
+ "click.tip.eave": "Ennek az élnek a vízszintes túlnyúlása a falsíkon túl. Üresen a tető túlnyúlását ({roof}) veszi.",
+ "click.err.eave": "A túlnyúlás 0 és {max} között van; hagyja üresen a tető túlnyúlásához"
+}

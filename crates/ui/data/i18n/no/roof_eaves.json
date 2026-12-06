@@ -1,0 +1,5 @@
+{
+ "click.f.eaves": "Utstikk per kant",
+ "click.tip.eave": "Vannrett utstikk for denne kanten utenfor veggelinjen. Tomt felt bruker takets utstikk ({roof}).",
+ "click.err.eave": "Et utstikk er fra 0 til {max}; la feltet stå tomt for takets utstikk"
+}

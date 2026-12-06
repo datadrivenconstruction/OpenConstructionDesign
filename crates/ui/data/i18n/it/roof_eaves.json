@@ -1,0 +1,5 @@
+{
+ "click.f.eaves": "Sporto per lato",
+ "click.tip.eave": "Sporto orizzontale di questo lato oltre la linea del muro. Vuoto usa lo sporto del tetto ({roof}).",
+ "click.err.eave": "Uno sporto va da 0 a {max}; lasciare vuoto per lo sporto del tetto"
+}
