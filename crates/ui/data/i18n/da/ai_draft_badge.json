@@ -1,0 +1,6 @@
+{
+ "ai.draft_badge.apply": "Anvend",
+ "ai.draft_badge.apply_tip": "Skriver udkastet ind i modellen som ét fortryd-trin. Er udkastets kort skjult, åbnes det først.",
+ "ai.draft_badge.reject": "Afvis",
+ "ai.draft_badge.reject_tip": "Kasserer udkastet. Modellen forbliver som den er. Fortryd gør det samme, mens et udkast vises."
+}

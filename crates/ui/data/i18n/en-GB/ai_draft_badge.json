@@ -1,0 +1,6 @@
+{
+ "ai.draft_badge.apply": "Apply",
+ "ai.draft_badge.apply_tip": "Writes the draft into the model as one undo step. If the draft's card is hidden, it opens first.",
+ "ai.draft_badge.reject": "Reject",
+ "ai.draft_badge.reject_tip": "Drops the draft. The model stays as it is. Undo does the same while a draft is shown."
+}

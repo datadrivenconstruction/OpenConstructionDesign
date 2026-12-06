@@ -1,0 +1,6 @@
+{
+ "ai.draft_badge.apply": "Anwenden",
+ "ai.draft_badge.apply_tip": "Schreibt den Entwurf als einen Rückgängig-Schritt ins Modell. Ist die Karte des Entwurfs verborgen, öffnet sie sich zuerst.",
+ "ai.draft_badge.reject": "Ablehnen",
+ "ai.draft_badge.reject_tip": "Verwirft den Entwurf. Das Modell bleibt, wie es ist. Rückgängig tut dasselbe, solange ein Entwurf angezeigt wird."
+}

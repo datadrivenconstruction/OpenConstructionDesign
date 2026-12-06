@@ -1,6 +1,0 @@
-{
- "ux_ai_e2e_c.badge.apply": "Verkställ",
- "ux_ai_e2e_c.badge.apply_tip": "Skriver in utkastet i modellen som ett ångra-steg. Är utkastets kort dolt öppnas det först.",
- "ux_ai_e2e_c.badge.reject": "Avvisa",
- "ux_ai_e2e_c.badge.reject_tip": "Förkastar utkastet. Modellen förblir som den är. Ångra gör detsamma medan ett utkast visas."
-}
