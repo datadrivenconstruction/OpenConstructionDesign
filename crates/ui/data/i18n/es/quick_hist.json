@@ -38,7 +38,7 @@
  "hist.opening_add": "Hueco añadido",
  "hist.opening_edit": "Hueco modificado",
  "hist.wall_edit": "Muro modificado",
- "hist.import": "Importación",
+ "hist.import": "Modelo importado",
  "hist.curtain_add": "Muro cortina añadido",
  "hist.curtain_edit": "Muro cortina modificado",
  "hist.curtain_delete": "Muro cortina eliminado",
@@ -51,8 +51,8 @@
  "hist.level_edit": "Nivel modificado",
  "hist.level_delete": "Nivel eliminado",
  "hist.bulk": "Edición múltiple",
- "hist.modify": "Edición",
- "hist.edit": "Cambio",
+ "hist.modify": "Elemento modificado",
+ "hist.edit": "Modelo modificado",
  "quick.various": "<varios>",
  "quick.cat.opening": "Huecos",
  "quick.cat.ramp": "Rampas",
@@ -145,5 +145,10 @@
  "quick.tips.prev": "Atrás",
  "quick.tips.next": "Siguiente",
  "quick.tips.finish": "Hecho",
- "quick.tips.never": "No volver a mostrar"
+ "quick.tips.never": "No volver a mostrar",
+ "hist.tool_add": "Añadido: {what}",
+ "hist.mass_step": "Masa: {what}",
+ "hist.slab_edit": "Forjado modificado",
+ "hist.roof_edit": "Cubierta modificada",
+ "hist.reach": "Modo del asistente modificado"
 }

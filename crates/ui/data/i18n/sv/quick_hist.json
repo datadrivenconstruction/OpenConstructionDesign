@@ -38,7 +38,7 @@
  "hist.opening_add": "Öppning tillagd",
  "hist.opening_edit": "Öppning ändrad",
  "hist.wall_edit": "Vägg ändrad",
- "hist.import": "Importerad",
+ "hist.import": "Modell importerad",
  "hist.curtain_add": "Gardinvägg tillagd",
  "hist.curtain_edit": "Gardinvägg ändrad",
  "hist.curtain_delete": "Gardinvägg borttagen",
@@ -51,8 +51,8 @@
  "hist.level_edit": "Nivå ändrad",
  "hist.level_delete": "Nivå borttagen",
  "hist.bulk": "Massredigering",
- "hist.modify": "Redigering",
- "hist.edit": "Ändring",
+ "hist.modify": "Element ändrat",
+ "hist.edit": "Modell ändrad",
  "quick.various": "<varierar>",
  "quick.cat.opening": "Öppningar",
  "quick.cat.ramp": "Ramper",
@@ -144,5 +144,10 @@
  "quick.tips.prev": "Tillbaka",
  "quick.tips.next": "Nästa",
  "quick.tips.finish": "Klart",
- "quick.tips.never": "Visa inte igen"
+ "quick.tips.never": "Visa inte igen",
+ "hist.tool_add": "Tillagt: {what}",
+ "hist.mass_step": "Massa: {what}",
+ "hist.slab_edit": "Golv ändrat",
+ "hist.roof_edit": "Tak ändrat",
+ "hist.reach": "Assistentläge ändrat"
 }

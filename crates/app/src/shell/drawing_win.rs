@@ -262,6 +262,7 @@ impl EditorApp {
                 origin,
                 extra,
             );
+            self.plan.drawings.record_import();
             if moved.len() > 0.0 {
                 // the shift stays as the placement offset; tell where the drawing came from
                 line += &crate::tr(

@@ -38,7 +38,7 @@
  "hist.opening_add": "Nadagdag ang opening",
  "hist.opening_edit": "Nabago ang opening",
  "hist.wall_edit": "Nabago ang pader",
- "hist.import": "I-import",
+ "hist.import": "Na-import ang modelo",
  "hist.curtain_add": "Nadagdag ang curtain wall",
  "hist.curtain_edit": "Nabago ang curtain wall",
  "hist.curtain_delete": "Nabura ang curtain wall",
@@ -51,8 +51,8 @@
  "hist.level_edit": "Nabago ang level",
  "hist.level_delete": "Nabura ang level",
  "hist.bulk": "Malawakang pag-edit",
- "hist.modify": "Pag-edit",
- "hist.edit": "Pagbabago",
+ "hist.modify": "Napalitan ang elemento",
+ "hist.edit": "Napalitan ang modelo",
  "quick.various": "<iba-iba>",
  "quick.cat.opening": "Mga opening",
  "quick.cat.ramp": "Mga rampa",
@@ -144,5 +144,10 @@
  "quick.tips.prev": "Balik",
  "quick.tips.next": "Susunod",
  "quick.tips.finish": "Tapos",
- "quick.tips.never": "Huwag ipakita muli"
+ "quick.tips.never": "Huwag ipakita muli",
+ "hist.tool_add": "Naidagdag: {what}",
+ "hist.mass_step": "Masa: {what}",
+ "hist.slab_edit": "Napalitan ang sahig",
+ "hist.roof_edit": "Napalitan ang bubong",
+ "hist.reach": "Napalitan ang mode ng katulong"
 }

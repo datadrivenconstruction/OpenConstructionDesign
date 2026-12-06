@@ -38,7 +38,7 @@
  "hist.opening_add": "פתח נוסף",
  "hist.opening_edit": "פתח שונה",
  "hist.wall_edit": "קיר שונה",
- "hist.import": "ייבוא",
+ "hist.import": "המודל יובא",
  "hist.curtain_add": "קיר מסך נוסף",
  "hist.curtain_edit": "קיר מסך שונה",
  "hist.curtain_delete": "קיר מסך נמחק",
@@ -51,8 +51,8 @@
  "hist.level_edit": "מפלס שונה",
  "hist.level_delete": "מפלס נמחק",
  "hist.bulk": "עריכה המונית",
- "hist.modify": "עריכה",
- "hist.edit": "שינוי",
+ "hist.modify": "הרכיב שונה",
+ "hist.edit": "המודל שונה",
  "quick.various": "<משתנה>",
  "quick.cat.opening": "פתחים",
  "quick.cat.ramp": "רמפות",
@@ -144,5 +144,10 @@
  "quick.tips.prev": "הקודם",
  "quick.tips.next": "הבא",
  "quick.tips.finish": "סיום",
- "quick.tips.never": "אל תציג שוב"
+ "quick.tips.never": "אל תציג שוב",
+ "hist.tool_add": "נוסף: {what}",
+ "hist.mass_step": "מסה: {what}",
+ "hist.slab_edit": "הרצפה שונתה",
+ "hist.roof_edit": "הגג שונה",
+ "hist.reach": "מצב העוזר שונה"
 }

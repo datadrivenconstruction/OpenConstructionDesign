@@ -38,7 +38,7 @@
  "hist.opening_add": "Dodano otwór",
  "hist.opening_edit": "Zmieniono otwór",
  "hist.wall_edit": "Zmieniono ścianę",
- "hist.import": "Import",
+ "hist.import": "Model zaimportowany",
  "hist.curtain_add": "Dodano ścianę osłonową",
  "hist.curtain_edit": "Zmieniono ścianę osłonową",
  "hist.curtain_delete": "Usunięto ścianę osłonową",
@@ -51,8 +51,8 @@
  "hist.level_edit": "Zmieniono poziom",
  "hist.level_delete": "Usunięto poziom",
  "hist.bulk": "Zbiorcza edycja",
- "hist.modify": "Edycja",
- "hist.edit": "Zmiana",
+ "hist.modify": "Element zmieniony",
+ "hist.edit": "Model zmieniony",
  "quick.various": "<różne>",
  "quick.cat.opening": "Otwory",
  "quick.cat.ramp": "Rampy",
@@ -144,5 +144,10 @@
  "quick.tips.prev": "Wstecz",
  "quick.tips.next": "Dalej",
  "quick.tips.finish": "Gotowe",
- "quick.tips.never": "Nie pokazuj ponownie"
+ "quick.tips.never": "Nie pokazuj ponownie",
+ "hist.tool_add": "Dodano: {what}",
+ "hist.mass_step": "Bryła: {what}",
+ "hist.slab_edit": "Strop zmieniony",
+ "hist.roof_edit": "Dach zmieniony",
+ "hist.reach": "Tryb asystenta zmieniony"
 }

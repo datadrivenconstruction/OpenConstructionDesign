@@ -38,7 +38,7 @@
  "hist.opening_add": "Ачылыш кошулду",
  "hist.opening_edit": "Ачылыш өзгөрдү",
  "hist.wall_edit": "Дубал өзгөрдү",
- "hist.import": "Импорт",
+ "hist.import": "Модель импорттолду",
  "hist.curtain_add": "Айнек дубал кошулду",
  "hist.curtain_edit": "Айнек дубал өзгөрдү",
  "hist.curtain_delete": "Айнек дубал өчүрүлдү",
@@ -51,8 +51,8 @@
  "hist.level_edit": "Деңгээл өзгөрдү",
  "hist.level_delete": "Деңгээл өчүрүлдү",
  "hist.bulk": "Топтук түзөтүү",
- "hist.modify": "Түзөтүү",
- "hist.edit": "Өзгөртүү",
+ "hist.modify": "Элемент өзгөртүлдү",
+ "hist.edit": "Модель өзгөртүлдү",
  "quick.various": "<ар түрдүү>",
  "quick.cat.opening": "Ачылыштар",
  "quick.cat.ramp": "Пандустар",
@@ -144,5 +144,10 @@
  "quick.tips.prev": "Артка",
  "quick.tips.next": "Кийинки",
  "quick.tips.finish": "Даяр",
- "quick.tips.never": "Кайра көрсөтүлбөсүн"
+ "quick.tips.never": "Кайра көрсөтүлбөсүн",
+ "hist.tool_add": "Кошулду: {what}",
+ "hist.mass_step": "Масса: {what}",
+ "hist.slab_edit": "Пол өзгөртүлдү",
+ "hist.roof_edit": "Чатыр өзгөртүлдү",
+ "hist.reach": "Жардамчы режими өзгөртүлдү"
 }
