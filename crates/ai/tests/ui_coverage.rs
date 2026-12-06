@@ -100,24 +100,17 @@ fn cell(s: &str) -> String {
 
 fn coverage_md() -> String {
     let rows = table();
-    let count = |k: &str| rows.values().filter(|r| r.kind == k).count();
-    let ui_only = rows.len() - count("api") - count("gap");
     let mut s = String::from("# Interactive commands and the API\n\n");
     s += "Generated from `crates/ai/data/ui_coverage.tsv` by `crates/ai/tests/ui_coverage.rs`;\n";
-    s += "edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.\n\n";
-    s += &format!(
-        "{} commands: {} with an API tool, {} UI-only, {} model edits without an API form yet.\n\n",
-        rows.len(),
-        count("api"),
-        ui_only,
-        count("gap")
-    );
-    s += "| Kind | Meaning | Commands |\n|---|---|---|\n";
-    s += &format!("| api | an API tool does the same | {} |\n", count("api"));
+    s += "edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.\n";
+    // no totals: a new command would change the same lines in every branch
+    s += "Every interactive command is one row below, with one of these kinds.\n\n";
+    s += "| Kind | Meaning |\n|---|---|\n";
+    s += "| api | an API tool does the same |\n";
     for (k, why) in UI_ONLY {
-        s += &format!("| {k} | UI-only: {why} | {} |\n", count(k));
+        s += &format!("| {k} | UI-only: {why} |\n");
     }
-    s += &format!("| gap | edits the model, no API form yet | {} |\n\n", count("gap"));
+    s += "| gap | edits the model, no API form yet |\n\n";
     s += "| Command | Kind | API tool or model call | Note |\n|---|---|---|---|\n";
     for (id, r) in &rows {
         let v = if r.value == "-" { String::new() } else { format!("`{}`", r.value) };

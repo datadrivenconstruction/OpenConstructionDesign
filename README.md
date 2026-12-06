@@ -95,7 +95,7 @@ view only.
 
 ```sh
 ddc new house.ddc --levels 2                      # an empty project
-ddc tool list                                     # the 144 tools of the assistant's catalog
+ddc tool list                                     # every tool of the assistant's catalog
 ddc tool create_elements @walls.json --project house.ddc --out house2.ddc
 ddc open house2.ddc --export ifc4 house.ifc --export xlsx house.xlsx
 ddc gen --brief crates/io/contract/examples/brief.de-residential.json --out housing.ddc
@@ -157,8 +157,8 @@ undo step and saved to `--out`, never over the input. `ddc run` executes a Lua s
 ## One set of tools for people and AI
 
 Every element is editable by hand and by AI through the same tools. The assistant in the editor,
-an external agent over MCP and `ddc tool` on the command line all call **one catalog of 144
-tools** (65 read, 79 write); there is no second, hidden way into the model. What the AI builds is
+an external agent over MCP and `ddc tool` on the command line all call **one catalog of
+tools** (`ddc tool list` prints it); there is no second, hidden way into the model. What the AI builds is
 ordinary walls, rooms and stairs that you select, move and change by hand, and your hand edits
 are what the AI reads next.
 
