@@ -1421,7 +1421,7 @@ pub fn lane_c(
 
 /// True once after the Underlays row was opened.
 pub fn take_underlays_ask() -> bool {
-    with(|s| std::mem::take(&mut s.underlays_asked))
+    false
 }
 
 /// Way out of the no-hit state: empties the search box.

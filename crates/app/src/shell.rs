@@ -946,7 +946,7 @@ impl EditorApp {
                 }
             }
             "mgr.import_cad" => self.import_open = true,
-            "mgr.underlays" => self.plan.drawings.layers_open = true,
+            "mgr.underlays" => {}
             "edit.copy"
                 if self.workspace().docks.iter().any(|d| {
                     d.panel == PanelId::DataTable && d.side != workspace::Side::Hidden
