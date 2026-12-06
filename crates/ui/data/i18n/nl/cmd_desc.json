@@ -100,7 +100,7 @@
  "cmd.view.elevation.desc": "Maakt aanzichten voor elke kompasrichting van het gebouw.",
  "cmd.view.tabs.desc": "Houdt de weergavetabbalk bovenaan, met de tabbladen plattegrond en 3D, ook als geen doorsnede is geopend. Voer opnieuw uit om hem alleen te tonen voor geopende weergaven.",
  "cmd.view.tile.desc": "Toont de plattegrond naast 3D, of naast de geopende doorsnede of het aanzicht. Voer opnieuw uit om terug te gaan naar één weergave.",
- "cmd.view.ui.desc": "Opent de interface-instellingen voor indeling, lint en paneelkeuzes.",
+ "cmd.view.ui.desc": "Vensterindeling: wisselen, terugkeren, opslaan, exporteren, importeren of herstellen. De knop opent de interface-instellingen.",
  "cmd.view.zoom_fit.desc": "Zoomt de weergave zodat het hele model in het venster past.",
  "cmd.view.level_up.desc": "Schakelt de weergave naar de verdieping boven de huidige.",
  "cmd.view.level_down.desc": "Schakelt de weergave naar de verdieping onder de huidige.",

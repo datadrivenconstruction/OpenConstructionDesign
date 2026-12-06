@@ -1,3 +1,7 @@
 {
- "ux_layout.table_hidden": "Tabel disembunyikan. Tombol yang sama menampilkannya lagi dengan tinggi yang sama."
+ "ux_layout.table_hidden": "Tabel disembunyikan. Tombol yang sama menampilkannya lagi dengan tinggi yang sama.",
+ "ux_layout.no_table": "Tidak ada tabel yang terbuka.",
+ "ux_layout.reset_done": "Tata letak diatur ulang ke bawaan: panel, pita, dan tampilan.",
+ "cmd.view.schedule.close": "Tutup tabel",
+ "cmd.view.schedule.close.desc": "Menyembunyikan tabel dan kembali ke tampilan sebelumnya. Esc melakukan hal yang sama saat tidak ada hal lain yang berjalan."
 }

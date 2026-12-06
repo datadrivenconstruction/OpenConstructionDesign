@@ -5,7 +5,7 @@
  "cmd.str.analytical.short": "Analyyttinen",
  "cmd.mep.terminal.short": "Ilmapääte",
  "cmd.mod.isolate.short": "Eristä",
- "cmd.view.ui.short": "Käyttöliitt.",
+ "cmd.view.ui.short": "Asettelu",
  "cmd.mgr.params.short": "Parametrit",
  "cmd.ctx.wall.attach.short": "Liitä",
  "cmd.mass.unjoin.short": "Irrota",

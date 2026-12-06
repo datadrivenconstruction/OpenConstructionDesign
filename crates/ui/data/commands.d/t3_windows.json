@@ -1,0 +1,14 @@
+[
+ {
+  "id": "view.schedule.close",
+  "icon": "close",
+  "mnemonic": null,
+  "shortcuts": [],
+  "tab": "view",
+  "surfaces": [
+   "R"
+  ],
+  "stage": "M2",
+  "group": "windows"
+ }
+]

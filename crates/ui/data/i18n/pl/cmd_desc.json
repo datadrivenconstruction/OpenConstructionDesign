@@ -100,7 +100,7 @@
  "cmd.view.elevation.desc": "Tworzy widoki elewacji dla każdej strony świata budynku.",
  "cmd.view.tabs.desc": "Utrzymuje pasek kart widoków u góry, z kartami rzutu i 3D, nawet gdy nie jest otwarty żaden przekrój. Uruchom ponownie, aby pokazywać go tylko dla otwartych widoków.",
  "cmd.view.tile.desc": "Pokazuje rzut obok 3D lub obok otwartego przekroju albo elewacji. Uruchom ponownie, aby wrócić do jednego widoku.",
- "cmd.view.ui.desc": "Otwiera ustawienia interfejsu: wybór układu, wstążki i paneli.",
+ "cmd.view.ui.desc": "Układ okna: przełącz, wróć, zapisz, eksportuj, importuj lub przywróć. Przycisk otwiera ustawienia interfejsu.",
  "cmd.view.zoom_fit.desc": "Dopasowuje widok tak, aby cały model mieścił się w oknie.",
  "cmd.view.level_up.desc": "Przełącza widok na kondygnację powyżej bieżącej.",
  "cmd.view.level_down.desc": "Przełącza widok na kondygnację poniżej bieżącej.",

@@ -1,3 +1,7 @@
 {
- "ux_layout.table_hidden": "Tabellen er skjult. Den samme knappen viser den igjen i samme høyde."
+ "ux_layout.table_hidden": "Tabellen er skjult. Den samme knappen viser den igjen i samme høyde.",
+ "ux_layout.no_table": "Ingen tabell er åpen.",
+ "ux_layout.reset_done": "Oppsett tilbakestilt: paneler, bånd og visninger som standard.",
+ "cmd.view.schedule.close": "Lukk tabell",
+ "cmd.view.schedule.close.desc": "Skjuler tabellen og går tilbake til forrige visning. Esc gjør det samme når ingenting annet pågår."
 }

@@ -100,7 +100,7 @@
  "cmd.view.elevation.desc": "Gumagawa ng elevation view para sa bawat direksyon ng compass ng gusali.",
  "cmd.view.tabs.desc": "Pinananatili ang view tab strip sa itaas, kasama ang plan at 3D tab, kahit walang bukas na section. Patakbuhin ulit para ipakita lang kapag may bukas na view.",
  "cmd.view.tile.desc": "Ipinapakita ang plan sa tabi ng 3D, o sa tabi ng binuksang section o elevation. Patakbuhin ulit para bumalik sa iisang view.",
- "cmd.view.ui.desc": "Binubuksan ang interface settings: layout, ribbon at pagpili ng panel.",
+ "cmd.view.ui.desc": "Layout ng window: magpalit, bumalik, i-save, i-export, i-import o i-reset. Binubuksan ng button ang mga setting ng interface.",
  "cmd.view.zoom_fit.desc": "Zinu-zoom ang view para magkasya sa window ang buong model.",
  "cmd.view.level_up.desc": "Inililipat ang view sa level sa itaas ng kasalukuyan.",
  "cmd.view.level_down.desc": "Inililipat ang view sa level sa ibaba ng kasalukuyan.",

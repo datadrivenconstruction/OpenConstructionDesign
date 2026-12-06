@@ -100,7 +100,7 @@
  "cmd.view.elevation.desc": "Tạo các góc nhìn mặt đứng cho từng hướng la bàn của công trình.",
  "cmd.view.tabs.desc": "Giữ dải tab góc nhìn ở trên cùng, có tab mặt bằng và 3D, ngay cả khi không có mặt cắt nào mở. Chạy lại để chỉ hiện khi có góc nhìn mở.",
  "cmd.view.tile.desc": "Hiển thị mặt bằng cạnh 3D, hoặc cạnh mặt cắt hay mặt đứng đang mở. Chạy lại để quay về một góc nhìn.",
- "cmd.view.ui.desc": "Mở cài đặt giao diện – lựa chọn bố cục, dải lệnh và bảng.",
+ "cmd.view.ui.desc": "Bố cục cửa sổ: chuyển, quay lại, lưu, xuất, nhập hoặc đặt lại. Nút này mở cài đặt giao diện.",
  "cmd.view.zoom_fit.desc": "Thu phóng góc nhìn để toàn bộ mô hình vừa khung cửa sổ.",
  "cmd.view.level_up.desc": "Chuyển góc nhìn sang cao độ bên trên cao độ hiện tại.",
  "cmd.view.level_down.desc": "Chuyển góc nhìn sang cao độ bên dưới cao độ hiện tại.",

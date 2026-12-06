@@ -100,7 +100,7 @@
  "cmd.view.elevation.desc": "Creează vederi de elevație pentru fiecare latură cardinală a clădirii.",
  "cmd.view.tabs.desc": "Păstrează bara de tab-uri ale vederilor sus, cu tab-urile de plan și 3D, chiar dacă nu este deschisă nicio secțiune. Rulați din nou pentru a o afișa doar pentru vederile deschise.",
  "cmd.view.tile.desc": "Afișează planul alături de 3D sau alături de secțiunea ori elevația deschisă. Rulați din nou pentru a reveni la o singură vedere.",
- "cmd.view.ui.desc": "Deschide setările interfeței: aspect, panglică și alegerea panourilor.",
+ "cmd.view.ui.desc": "Aspectul ferestrei: comutare, revenire, salvare, export, import sau resetare. Butonul deschide setările interfeței.",
  "cmd.view.zoom_fit.desc": "Încadrează vederea astfel încât întregul model să încapă în fereastră.",
  "cmd.view.level_up.desc": "Comută vederea la nivelul de deasupra celui curent.",
  "cmd.view.level_down.desc": "Comută vederea la nivelul de sub cel curent.",

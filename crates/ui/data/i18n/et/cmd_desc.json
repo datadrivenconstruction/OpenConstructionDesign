@@ -100,7 +100,7 @@
  "cmd.view.elevation.desc": "Loob vaated iga hoone kompassisuuna kohta.",
  "cmd.view.tabs.desc": "Hoiab vaatekaardi riba üleval, koos plaani ja 3D kaartidega, isegi kui ükski lõige pole avatud. Käivita uuesti, et näidata seda ainult avatud vaadete korral.",
  "cmd.view.tile.desc": "Näitab plaani 3D kõrval või avatud lõike või vaate kõrval. Käivita uuesti, et naasta ühe vaate juurde.",
- "cmd.view.ui.desc": "Avab liidese seaded: paigutus, lint ja paneelide valikud.",
+ "cmd.view.ui.desc": "Akna paigutus: vaheta, mine tagasi, salvesta, ekspordi, impordi või lähtesta. Nupp avab liidese seaded.",
  "cmd.view.zoom_fit.desc": "Suumib vaate nii, et kogu mudel mahub aknasse.",
  "cmd.view.level_up.desc": "Lülitab vaate praegusest kõrgemal olevale korrusele.",
  "cmd.view.level_down.desc": "Lülitab vaate praegusest allpool olevale korrusele.",

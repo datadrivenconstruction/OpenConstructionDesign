@@ -1,0 +1,23 @@
+mode wall
+at 0,0
+at 8,0
+at 8,5
+at 0,5
+at 0,0
+key Escape
+key Escape
+mode select
+fit
+frames 4
+tab view
+frames 4
+shot ribbon-view.png
+key ctrl+k
+type Layout
+frames 6
+shot palette-layout.png
+key Escape
+key ctrl+k
+type schedule.close
+frames 6
+shot palette-close.png

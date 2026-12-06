@@ -552,10 +552,8 @@ fn main() -> Result<(), String> {
                     let crashed = shell::recover_win::begin_session(&dir);
                     app.check_recovery(crashed);
                 }
-                app.load_layouts();
                 let argv: Vec<String> = std::env::args().collect();
-                app.layout = ddc_ui::workspace::layout_from_args(&argv)
-                    .unwrap_or_else(|| app.prefs.layout.clone());
+                app.start_layout(&argv);
                 app.apply_startup_prefs();
                 app.open_at_start(&argv);
                 if resets > 0 {

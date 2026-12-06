@@ -5,7 +5,7 @@
  "cmd.str.analytical.short": "解析",
  "cmd.mep.terminal.short": "エアターミナル",
  "cmd.mod.isolate.short": "分離",
- "cmd.view.ui.short": "インターフェース",
+ "cmd.view.ui.short": "レイアウト",
  "cmd.mgr.params.short": "パラメータ",
  "cmd.ctx.wall.attach.short": "アタッチ",
  "cmd.mass.unjoin.short": "結合解除",

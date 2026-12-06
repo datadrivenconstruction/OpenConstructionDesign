@@ -5,7 +5,7 @@
  "cmd.str.analytical.short": "Analytisch",
  "cmd.mep.terminal.short": "Luftauslass",
  "cmd.mod.isolate.short": "Isolieren",
- "cmd.view.ui.short": "Oberfläche",
+ "cmd.view.ui.short": "Layout",
  "cmd.mgr.params.short": "Parameter",
  "cmd.ctx.wall.attach.short": "Anfügen",
  "cmd.mass.unjoin.short": "Trennen",

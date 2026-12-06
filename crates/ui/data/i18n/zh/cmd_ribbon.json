@@ -5,7 +5,7 @@
  "cmd.str.analytical.short": "分析模型",
  "cmd.mep.terminal.short": "风口终端",
  "cmd.mod.isolate.short": "隔离",
- "cmd.view.ui.short": "界面",
+ "cmd.view.ui.short": "布局",
  "cmd.mgr.params.short": "参数",
  "cmd.ctx.wall.attach.short": "附着",
  "cmd.mass.unjoin.short": "取消连接",

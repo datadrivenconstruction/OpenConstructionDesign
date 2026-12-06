@@ -100,7 +100,7 @@
  "cmd.view.elevation.desc": "Opretter facadevisninger for hver verdenshjørne af bygningen.",
  "cmd.view.tabs.desc": "Holder visningsfanelinjen øverst med plan- og 3D-fanerne, også når intet snit er åbent. Kør igen for kun at vise den for åbne visninger.",
  "cmd.view.tile.desc": "Viser planen ved siden af 3D eller ved siden af det åbne snit eller den åbne facade. Kør igen for at vende tilbage til en enkelt visning.",
- "cmd.view.ui.desc": "Åbner grænsefladeindstillinger: valg af layout, bånd og paneler.",
+ "cmd.view.ui.desc": "Vindueslayout: skift, gå tilbage, gem, eksportér, importér eller nulstil. Knappen åbner grænsefladeindstillingerne.",
  "cmd.view.zoom_fit.desc": "Zoomer visningen, så hele modellen passer i vinduet.",
  "cmd.view.level_up.desc": "Skifter visningen til etagen over den aktuelle.",
  "cmd.view.level_down.desc": "Skifter visningen til etagen under den aktuelle.",

@@ -1,3 +1,7 @@
 {
- "ux_layout.table_hidden": "表を非表示にしました。同じボタンで同じ高さのまま再表示できます。"
+ "ux_layout.table_hidden": "表を非表示にしました。同じボタンで同じ高さのまま再表示できます。",
+ "ux_layout.no_table": "開いている表はありません。",
+ "ux_layout.reset_done": "レイアウトを既定に戻しました: パネル、リボン、ビュー。",
+ "cmd.view.schedule.close": "集計表を閉じる",
+ "cmd.view.schedule.close.desc": "表を隠して前のビューに戻ります。ほかに何も実行中でなければ Esc でも同じです。"
 }
