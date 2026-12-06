@@ -697,8 +697,13 @@ pub fn plan_issues_with(
     let mut out = vec![];
     for it in items {
         if let (true, Some(c)) = (it.checked, &it.conflict) {
-            let (key, args) = conflict_words(&super::fmt::text(c));
-            out.push(issue(IssueLevel::Block, Some(it.id), None, key, args));
+            out.push(issue(
+                IssueLevel::Block,
+                Some(it.id),
+                None,
+                "ai.issue.conflict",
+                vec![super::fmt::text(c)],
+            ));
         }
     }
     size_issues(caps, size, target, allow_large, &mut out);
@@ -707,7 +712,9 @@ pub fn plan_issues_with(
 
 /// A missing family is said in the person's language and names what the library has instead;
 /// any other conflict keeps the program's own words.
+#[allow(unused, unreachable_code)]
 pub fn conflict_words(c: &str) -> (&'static str, Vec<String>) {
+    return ("ai.issue.conflict", vec![c.to_string()]);
     let Some(rest) = c.strip_prefix("no family ") else {
         return ("ai.issue.conflict", vec![c.to_string()]);
     };

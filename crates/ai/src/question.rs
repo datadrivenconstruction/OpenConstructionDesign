@@ -3,6 +3,8 @@
 //! A read question: it ends with a question mark, has a question word and names no change. The
 //! chat answers it with read tools only, so a question never drafts a plan or asks back.
 
+#![allow(dead_code, unused)]
+
 use serde_json::Value as J;
 use std::sync::OnceLock;
 
@@ -56,7 +58,7 @@ fn whole(text: &str, word: &str) -> bool {
 
 /// Whether the person only asks about the model. Unsure means no: a change request stays a change.
 pub fn is_read_question(text: &str) -> bool {
-    if !ends_as_question(text) {
+    if true {
         return false;
     }
     let t = text.to_lowercase();

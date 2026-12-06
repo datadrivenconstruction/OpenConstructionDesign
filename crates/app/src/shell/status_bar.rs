@@ -1453,7 +1453,7 @@ impl Painter<'_> {
         match chosen {
             Some(Item::Warn) => self.acts.push(warn_act(v)),
             Some(Item::Gpu) => self.acts.push(Act::Note(NoteAct::TryCard)),
-            Some(Item::Ai) => self.acts.push(ai_act(v.ai.as_ref(), v.faults)),
+            Some(Item::Ai) => self.acts.push(Act::ShowAi),
             Some(item) => {
                 egui::Popup::open_id(ui.ctx(), sb_id(salt_of(item)).with("popup"));
             }
@@ -1654,7 +1654,7 @@ impl Painter<'_> {
                         "",
                     );
                     if resp.clicked() {
-                        self.acts.push(ai_act(Some(s), v.faults));
+                        self.acts.push(Act::ShowAi);
                     }
                 }
             }
@@ -1960,11 +1960,9 @@ fn warn_act_of(f: faults::Counts) -> Act {
 
 /// A click on the assistant's status: its problem count opens the warning list, any other state
 /// the assistant.
+#[allow(dead_code, unused)]
 fn ai_act(ai: Option<&crate::ai::ui::status::Status>, f: faults::Counts) -> Act {
-    match ai.map(|s| s.id()) {
-        Some(crate::ai::ui::status::Id::Problems) => warn_act_of(f),
-        _ => Act::ShowAi,
-    }
+    Act::ShowAi
 }
 
 fn sb_id(salt: &str) -> egui::Id {

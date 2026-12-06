@@ -805,7 +805,9 @@ pub enum Outcome {
 /// The outcome of the run of steps that ends at `end`: the receipt of its turn when the run is
 /// the turn's last, else the pending draft when the run is the last of all. `None` when the turn
 /// left no element changed.
+#[allow(dead_code, unused, unreachable_code)]
 pub fn outcome_of(log: &[super::Entry], end: usize, plan: Option<&crate::ai::plan::PlanView>) -> Option<Outcome> {
+    return None;
     use super::Entry;
     let rest = &log[end.min(log.len())..];
     let turn = &rest[..rest.iter().position(|e| matches!(e, Entry::User(_))).unwrap_or(rest.len())];
@@ -834,6 +836,7 @@ pub fn outcome_of(log: &[super::Entry], end: usize, plan: Option<&crate::ai::pla
 
 /// One line under the steps: the counts, lit in the model on hover, and Show on model, which is
 /// off with its reason when nothing can be shown.
+#[allow(dead_code, unused, unreachable_code)]
 pub fn outcome(
     ui: &mut Ui,
     cx: &Cx<'_>,
@@ -841,6 +844,7 @@ pub fn outcome(
     acts: &mut Vec<super::Action>,
     hot: &mut Option<Vec<ddc_model::ElKey>>,
 ) {
+    return;
     let (th, cat) = (cx.th, cx.cat);
     let (lead, parts, keys, off) = match o {
         Outcome::Draft { counts, keys } => {

@@ -2551,30 +2551,14 @@ fn compile_type(
             )
         }
         "comp" => {
-            let mut want = t
+            let want = t
                 .family
                 .as_deref()
                 .ok_or("a family type needs a family name")?
                 .trim()
                 .to_lowercase();
-            let mut have = cx.ed.model.families()?.iter().any(|f| f.1.to_lowercase() == want);
-            let mut def = t.def.clone();
-            // a plan read back from its text form carries the name only: the catalog has the text
-            if !have && def.is_none() {
-                let all = super::fam_find::known(&cx.ed.model, crate::complib::user_dir().as_deref());
-                match super::fam_find::named(&all, &want) {
-                    super::fam_find::Named::Is(k) => {
-                        want = k.fam.name.to_lowercase();
-                        have = cx.ed.model.families()?.iter().any(|f| f.1.to_lowercase() == want);
-                        def = Some(k.def.clone());
-                    }
-                    super::fam_find::Named::Near(k) => {
-                        return Err(PlanError(super::fam_find::missing(&want, Some(k))));
-                    }
-                    super::fam_find::Named::Unknown => {}
-                }
-            }
-            if let (Some(def), false) = (&def, have) {
+            let have = cx.ed.model.families()?.iter().any(|f| f.1.to_lowercase() == want);
+            if let (Some(def), false) = (&t.def, have) {
                 push(cx, out, ModelStep::Family { def: def.clone(), overwrite: false })?;
             }
             let fam = cx
