@@ -74,7 +74,7 @@ pub(crate) fn picker_w(ui: &egui::Ui, th: &ddc_ui::Theme, cell: f32) -> f32 {
 pub(crate) fn props_type_want(ui: &egui::Ui, th: &ddc_ui::Theme, name: &str) -> f32 {
     use ddc_ui::theme::{space, Role};
     // measured as the picker draws it (bidi display order, the same font)
-    let text = ddc_ui::widgets::text::elide(ui, name, th.font(Role::Body), egui::Color32::WHITE, f32::MAX).size().x;
+    let text = ddc_ui::widgets::text::elide(ui, name, th.font(Role::Body), ui.visuals().text_color(), f32::MAX).size().x;
     text + 2.0 * space::SM + space::LG + 1.0 + (crate::ui_kit::WIDGET_W - picker_w(ui, th, crate::ui_kit::WIDGET_W))
 }
 
@@ -352,8 +352,12 @@ mod tests {
         for name in ["Masonry 200", "Mauerwerk 200 Au\u{df}enwand", long.as_str()] {
             let mut want = 0.0;
             let mut panel = egui::Rect::NOTHING;
-            for _ in 0..2 {
+            // the bundled fonts exist from the pass after the one that installs them
+            for _ in 0..3 {
                 let _ = ctx.run(egui::RawInput::default(), |ctx| {
+                    if !ddc_ui::theme::install_fonts(ctx) {
+                        return;
+                    }
                     egui::SidePanel::right("props").exact_width(280.0).resizable(false).show(ctx, |ui| {
                         panel = ui.max_rect();
                         want = props_type_want(ui, &th, name);
