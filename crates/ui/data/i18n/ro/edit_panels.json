@@ -32,7 +32,6 @@
  "edit_panels.sec.west": "Elevație vest",
  "edit_panels.sec.start": "secțiune: începutul liniei",
  "edit_panels.sec.end": "secțiune: capătul liniei",
- "edit_panels.sec.depth": "secțiune: adâncime și partea de vizualizare",
  "edit_panels.sec.flipped": "vedere întoarsă",
  "edit_panels.sec.deleted": "vedere ștearsă",
  "edit_panels.sec.add_fail": "vederea nu a fost adăugată: {e}",

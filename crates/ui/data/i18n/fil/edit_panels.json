@@ -32,7 +32,6 @@
  "edit_panels.sec.west": "Elevasyon sa kanluran",
  "edit_panels.sec.start": "section: simula ng linya",
  "edit_panels.sec.end": "section: dulo ng linya",
- "edit_panels.sec.depth": "section: lalim at panig ng view",
  "edit_panels.sec.flipped": "binaliktad ang view",
  "edit_panels.sec.deleted": "nabura ang view",
  "edit_panels.sec.add_fail": "hindi naidagdag ang view: {e}",
