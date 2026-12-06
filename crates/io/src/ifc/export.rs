@@ -305,10 +305,29 @@ pub fn export_ifc_with(
     model: &Model,
     opts: &IfcOptions,
 ) -> Result<(String, Vec<String>), String> {
+    finish_ifc_draft(export_ifc_draft(model, opts)?, opts)
+}
+
+/// The first half of [`export_ifc_with`]: the entities, before the schema pass and the check.
+/// A caller without threads (the browser) runs the halves in separate frames.
+pub struct IfcDraft {
+    text: String,
+    warnings: Vec<String>,
+    salt: String,
+}
+
+/// Writes the model's entities; the model is not needed after this.
+pub fn export_ifc_draft(model: &Model, opts: &IfcOptions) -> Result<IfcDraft, String> {
     let ((text, mut warnings), note) = adv::with_options(opts, || export_ifc_with_warnings(model))?;
     warnings.extend(note);
-    let (out, more) = post::apply(&text, opts, "model.ifc", &post::project_salt(model))?;
+    Ok(IfcDraft { text, warnings, salt: post::project_salt(model) })
+}
+
+/// The second half: the schema pass and the file check.
+pub fn finish_ifc_draft(d: IfcDraft, opts: &IfcOptions) -> Result<(String, Vec<String>), String> {
+    let (out, more) = post::apply(&d.text, opts, "model.ifc", &d.salt)?;
     crate::ifc::check_step(&out)?;
+    let mut warnings = d.warnings;
     warnings.extend(more);
     Ok((out, warnings))
 }

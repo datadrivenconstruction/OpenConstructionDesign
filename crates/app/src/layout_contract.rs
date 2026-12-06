@@ -6982,7 +6982,10 @@ en_ru!(where_is_win, where_is_win_en, where_is_win_ru);
 fn drawing_set(lang: Lang) {
     let mut app = app_neutral(lang);
     one_room(&mut app);
-    crate::sheet_view::with(|s| s.dset = Some(crate::sheet_view::DsetDialog::default()));
+    // the preview is laid out before the probe: the dialog's own one runs off the UI thread
+    let mut d = crate::sheet_view::DsetDialog::default();
+    d.refresh(&app.ed, lang);
+    crate::sheet_view::with(|s| s.dset = Some(d));
     let p = probe("drawing_set", |ctx| crate::sheet_view::windows(ctx, &mut app));
     crate::sheet_view::with(|s| s.dset = None);
     let tag = format!("drawing_set {lang:?}");

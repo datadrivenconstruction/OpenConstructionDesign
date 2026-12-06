@@ -559,7 +559,7 @@ fn the_erp_check_returns_at_once_and_a_cancel_leaves_everything_as_it_was() {
     let mut a = house(Lang::En);
     let before = (a.ed.model.content_hash().unwrap(), a.ed.model.change_head(), a.ed.undo_len());
     let go = Arc::new(AtomicBool::new(false));
-    HOLD.with(|h| *h.borrow_mut() = Some(go.clone()));
+    crate::export_job::HOLD.with(|h| *h.borrow_mut() = Some(go.clone()));
     let t = Instant::now();
     start_check(&mut a);
     assert!(t.elapsed() < Duration::from_millis(500), "the UI thread waited {:?}", t.elapsed());
@@ -576,4 +576,12 @@ fn the_erp_check_returns_at_once_and_a_cancel_leaves_everything_as_it_was() {
     assert!(a.erp_page.report.is_none() && a.erp_page.failed.is_none(), "a cancel reports nothing");
     let after = (a.ed.model.content_hash().unwrap(), a.ed.model.change_head(), a.ed.undo_len());
     assert_eq!(after, before, "a cancel leaves the model as it was");
+}
+
+/// The model is serialised for the check on the worker, never on the UI thread.
+#[test]
+fn the_erp_check_serialises_the_model_off_the_ui_thread() {
+    let a = checked(Lang::En);
+    let on = a.erp_page.serialised_on.expect("the check said where it serialised");
+    assert_ne!(on, std::thread::current().id(), "the UI thread serialised the model");
 }

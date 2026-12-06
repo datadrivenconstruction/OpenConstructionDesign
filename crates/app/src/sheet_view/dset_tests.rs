@@ -256,3 +256,42 @@ fn the_dialog_apply_runs_off_the_ui_thread_and_a_cancel_writes_nothing() {
         }
     }
 }
+
+/// The dialog's preview is laid out off the UI thread: the frame is back at once and the card
+/// shows it; done, the sheet list is there; cancelled, it says so and the model is as it was.
+#[test]
+fn the_dialog_preview_runs_off_the_ui_thread_and_cancels() {
+    use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+    use std::time::{Duration, Instant};
+    for cancel in [true, false] {
+        let a = EditorApp::new(editor(2), None, "test".into());
+        let mut a = a;
+        let before = (a.ed.model.content_hash().unwrap(), a.ed.model.change_head(), a.ed.undo_len());
+        let mut d = DsetDialog::default();
+        let go = Arc::new(AtomicBool::new(false));
+        crate::export_job::HOLD.with(|h| *h.borrow_mut() = Some(go.clone()));
+        let t = Instant::now();
+        super::dset::refresh_off_thread(&a, &mut d);
+        assert!(t.elapsed() < Duration::from_millis(500), "the frame waited {:?}", t.elapsed());
+        assert!(d.sheet_count().is_none(), "the list is not there yet");
+        let v = crate::shell::tasks_ui::current(&a).expect("the card shows the preview");
+        assert_eq!((v.title, v.cancellable), ("dset.dlg.title", true));
+        if cancel {
+            crate::shell::tasks_ui::cancel(&mut a);
+        }
+        go.store(true, Relaxed);
+        while d.sheet_count().is_none() && d.preview_error().is_none() {
+            assert!(t.elapsed() < Duration::from_secs(120), "the preview never ended");
+            std::thread::sleep(Duration::from_millis(2));
+            super::dset::refresh_off_thread(&a, &mut d);
+        }
+        let after = (a.ed.model.content_hash().unwrap(), a.ed.model.change_head(), a.ed.undo_len());
+        assert_eq!(after, before, "the preview only reads the model");
+        if cancel {
+            assert_eq!(d.preview_error(), Some(crate::tr("job.cancelled", &[]).as_str()));
+        } else {
+            assert!(d.sheet_count().unwrap() >= 5, "{:?}", d.preview_error());
+        }
+        assert!(crate::shell::tasks_ui::current(&a).is_none(), "the card is gone");
+    }
+}
