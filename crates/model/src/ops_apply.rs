@@ -1023,7 +1023,7 @@ fn grid(m: &mut Model, run: &mut Run, g: &GridOp) -> Result<(), Fail> {
 }
 
 #[path = "ops_set.rs"]
-mod set;
+pub(crate) mod set;
 #[path = "ops_geo.rs"]
 mod ops_geo;
 #[path = "ops_freeform.rs"]

@@ -114,7 +114,7 @@ impl Din277 {
 /// ("din 277"), a sheet may prefix it (`param.`); "DIN277" and "din_277" are the same.
 pub fn is_field(name: &str) -> bool {
     let squash = |s: &str| s.chars().filter(|c| c.is_alphanumeric()).collect::<String>().to_lowercase();
-    squash(name.strip_prefix(crate::ops_set::PARAM_PREFIX).unwrap_or(name)) == squash(PARAM)
+    squash(name.strip_prefix(crate::ops_apply::set::PARAM_PREFIX).unwrap_or(name)) == squash(PARAM)
 }
 
 /// The one spelling of a written category; blank clears it (None). Err names the valid keys.
