@@ -264,9 +264,10 @@ fn param_set_in(
         match typed_value(d.spec.ptype, text, ed.tool.units, ui_decimal_mark()) {
             Some(v) => Some(v),
             None => {
-                return Err(tr(
-                    "sch.edit.bad_value",
-                    &[("text", text), ("name", d.spec.name.as_str())],
+                return Err(crate::units::named_reason(
+                    crate::ui_is_ru(),
+                    d.spec.name.as_str(),
+                    &tr("sch.edit.not_number", &[("text", text)]),
                 ))
             }
         }
