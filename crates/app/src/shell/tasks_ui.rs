@@ -161,6 +161,10 @@ pub const SOURCES: &[Source] = &[
         view: crate::ai::tool_progress::view,
         cancel: crate::ai::tool_progress::cancel,
     },
+    Source {
+        view: crate::erp_panel::view,
+        cancel: crate::erp_panel::cancel,
+    },
 ];
 
 /// The running task, if any, in the order of [`SOURCES`].
@@ -477,6 +481,15 @@ pub(crate) fn body(
     ui.add_space(6.0);
     run_bar(ui, th, v);
     ui.add_space(6.0);
+    // stage, detail, counts and time left wrap onto more lines: a count is never cut off
+    ui.add(
+        egui::Label::new(
+            RichText::new(display(&run_info(c, v)))
+                .font(th.font(Role::Numeric))
+                .color(th.c("text.secondary")),
+        )
+        .wrap(),
+    );
     ui.horizontal(|ui| {
         let w = ui.available_width()
             - if v.cancellable {
@@ -484,12 +497,12 @@ pub(crate) fn body(
             } else {
                 0.0
             };
+        // how long it has run, so a slow stage is never a silent one
         crate::ui_kit::fixed_cell(ui, w, |ui| {
-            let info = run_info(c, v);
             ddc_ui::widgets::elided_label(
                 ui,
-                &info,
-                th.font(Role::Numeric),
+                &c.tf("load.elapsed", &[("t", crate::jobs::clock(v.elapsed).as_str())]),
+                th.font(Role::Caption),
                 th.c("text.secondary"),
             );
         });
@@ -507,13 +520,6 @@ pub(crate) fn body(
             }
         }
     });
-    // how long it has run, so a slow stage is never a silent one
-    ddc_ui::widgets::elided_label(
-        ui,
-        &c.tf("load.elapsed", &[("t", crate::jobs::clock(v.elapsed).as_str())]),
-        th.font(Role::Caption),
-        th.c("text.secondary"),
-    );
     if !v.cancellable {
         ui.add(
             egui::Label::new(
@@ -855,6 +861,36 @@ mod tests {
         v.detail = "job.kind.wall".into();
         let en = run_info(&Catalog::new(ddc_ui::Lang::En), &v);
         assert!(en.starts_with("Reading elements · Walls · 12,400"), "{en}");
+    }
+
+    /// On a narrow card the stage, detail and counts wrap onto more lines; the counts are never
+    /// cut off, in German as in English.
+    #[test]
+    fn counts_on_a_narrow_card_wrap_and_are_never_cut_off() {
+        for lang in [ddc_ui::Lang::En, ddc_ui::Lang::De, ddc_ui::Lang::Ar] {
+            let a = crate::layout_contract::app_in(lang);
+            let (ctx, mut th) = crate::layout_contract::driven_ctx();
+            let mut v = job(40.0, true);
+            v.stage = "job.stage.meshes";
+            v.detail = "Level 3 with a long name the import gave it".into();
+            v.counts = (8, 12);
+            v.fraction = 0.6;
+            v.indeterminate = false;
+            let mut f = |c: &egui::Context| {
+                egui::CentralPanel::default().show(c, |ui| {
+                    ui.set_max_width(220.0);
+                    let mut stop = false;
+                    body(ui, &a.sh.theme, &a.sh.cat, &v, None, &mut stop);
+                });
+            };
+            let id = egui::Id::new("narrow_card");
+            crate::layout_contract::pass(&ctx, &mut th, id, vec![], &mut f);
+            let probe = crate::layout_contract::pass(&ctx, &mut th, id, vec![], &mut f);
+            let all = probe.text.join(" ");
+            let info = run_info(&a.sh.cat, &v);
+            let shown = [false, true].iter().any(|r| all.contains(ddc_ui::rtl::display_for(&info, *r).as_ref()));
+            assert!(shown, "{lang:?}: {info} is cut off in {all}");
+        }
     }
 
     /// A task that holds the model fills the window with its card: what it does, how far, how

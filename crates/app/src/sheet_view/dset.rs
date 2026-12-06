@@ -120,6 +120,42 @@ pub fn mark_prefix(lang: Lang) -> ddc_model::MarkPrefix {
     io::mark_prefix(&|k: &str| msg_in(lang, k, &[]))
 }
 
+/// Tags the levels the set draws and plans it on `m`; words in the document language `lang`.
+fn tag_and_plan(
+    m: &mut ddc_model::Model,
+    o: &DsetOptions,
+    lang: Lang,
+    tables: &[(String, io::Table)],
+    units: LengthUnits,
+) -> Result<ddc_model::DsetPlan, ddc_model::Error> {
+    tag(m, lang)?;
+    let text = |k: &str| msg_in(lang, k, &[]);
+    let sched = |k: &str| tables.iter().find(|t| t.0 == k).map(|t| t.1.clone());
+    let ctx = Ctx {
+        units,
+        schedules: &sched,
+        index: None,
+        paper: None,
+        text: &text,
+        refs: None,
+    };
+    Ok(io::plan_drawing_set(m, o, &ctx).map_err(sheet_error)?.plan)
+}
+
+fn tag(m: &mut ddc_model::Model, lang: Lang) -> Result<(), ddc_model::Error> {
+    let lv = io::tag_levels(m).map_err(sheet_error)?;
+    let text = |k: &str| msg_in(lang, k, &[]);
+    m.tag_for_drawings(&lv, &io::mark_prefix(&text))
+}
+
+/// The sheets of the set, in sheet order.
+fn set_ids(ed: &Editor) -> Result<Vec<i64>, String> {
+    let mut ids = ed.model.drawing_set_sheets().map_err(|e| e.to_string())?;
+    let order = ed.model.sheets().map_err(|e| e.to_string())?;
+    ids.sort_by_key(|(id, _)| order.iter().position(|s| s.0 == *id));
+    Ok(ids.into_iter().map(|(id, _)| id).collect())
+}
+
 /// Tags, plans and writes the set in one undo step; the sheet ids in order. Sheet words and
 /// tags in the project's document language (else `ui`); a refusal in the interface language `ui`.
 pub fn build_drawing_set(ed: &mut Editor, o: DsetOptions, ui: impl AsLang) -> Result<Vec<i64>, String> {
@@ -130,27 +166,84 @@ pub fn build_drawing_set(ed: &mut Editor, o: DsetOptions, ui: impl AsLang) -> Re
     let lang = crate::doc_lang::doc_lang_in(&ed.model, ui);
     op_in(ed, ru, move |m| {
         m.atomic("drawing_set", |m| {
-            let lv = io::tag_levels(m).map_err(sheet_error)?;
-            let text = |k: &str| msg_in(lang, k, &[]);
-            m.tag_for_drawings(&lv, &io::mark_prefix(&text))?;
-            let sched = |k: &str| tables.iter().find(|t| t.0 == k).map(|t| t.1.clone());
-            let ctx = Ctx {
-                units,
-                schedules: &sched,
-                index: None,
-                paper: None,
-                text: &text,
-                refs: None,
-            };
-            let p = io::plan_drawing_set(m, &o, &ctx).map_err(sheet_error)?;
-            m.apply_drawing_set(&p.plan)?;
+            let p = tag_and_plan(m, &o, lang, &tables, units)?;
+            m.apply_drawing_set(&p)?;
             Ok(())
         })
     })?;
-    let mut ids = ed.model.drawing_set_sheets().map_err(|e| e.to_string())?;
-    let order = ed.model.sheets().map_err(|e| e.to_string())?;
-    ids.sort_by_key(|(id, _)| order.iter().position(|s| s.0 == *id));
-    Ok(ids.into_iter().map(|(id, _)| id).collect())
+    set_ids(ed)
+}
+
+/// Stages of the dialog's Apply in the task card: the copy, then the layout on it.
+pub const DSET_STAGES: &[&str] = &["save.stage.snapshot", "job.stage.plan"];
+
+/// The dialog's Apply: the set is tagged and laid out on a copy of the project off the UI thread;
+/// the tags and sheets are then written here as one undo step. A Cancel or a model that changed
+/// meanwhile writes nothing. False when nothing started.
+pub(crate) fn start_drawing_set(app: &mut EditorApp, o: DsetOptions, marks: usize) -> bool {
+    let ui = app.sh.cat.lang;
+    let ru = ui == Lang::Ru;
+    let base = app.ed.model.change_head();
+    crate::export_job::start_copy(
+        app,
+        "dset.dlg.title",
+        DSET_STAGES,
+        None,
+        move |ed, _c| {
+            let tables = set_tables(ed);
+            let units = lu(ed.tool.units);
+            let lang = crate::doc_lang::doc_lang_in(&ed.model, ui);
+            ed.model
+                .atomic("drawing_set", |m| tag_and_plan(m, &o, lang, &tables, units))
+                .map_err(|e| err_text(ru, &e))
+        },
+        move |app, r| write_planned(app, r, base, marks, ui),
+    )
+}
+
+fn write_planned(
+    app: &mut EditorApp,
+    planned: Result<ddc_model::DsetPlan, String>,
+    base: u64,
+    marks: usize,
+    ui: Lang,
+) {
+    let ru = ui == Lang::Ru;
+    let written = planned.and_then(|plan| {
+        if app.ed.model.change_head() != base {
+            return Err(crate::tr("job.stale", &[]));
+        }
+        let lang = crate::doc_lang::doc_lang_in(&app.ed.model, ui);
+        let plan = Arc::new(plan);
+        op_in(&mut app.ed, ru, move |m| {
+            m.atomic("drawing_set", |m| {
+                tag(m, lang)?;
+                m.apply_drawing_set(&plan)?;
+                Ok(())
+            })
+        })?;
+        set_ids(&app.ed)
+    });
+    match written {
+        Ok(ids) => set_done(app, ru, marks, &ids),
+        Err(e) => {
+            app.ed.status = Some(e.clone());
+            app.sh.toasts.push(Level::Warning, e, None);
+        }
+    }
+}
+
+fn set_done(app: &mut EditorApp, ru: bool, marks: usize, ids: &[i64]) {
+    let n = ids.len().to_string();
+    let mut m = msg(ru, "dset.dlg.done", &[("n", &n)]);
+    if marks > 0 {
+        let k = marks.to_string();
+        m = format!("{m}; {}", msg(ru, "dset.marks_assigned", &[("n", &k)]));
+    }
+    app.sh.toasts.push(Level::Info, m, None);
+    if let Some(&first) = ids.first() {
+        with(|s| open_sheet(s, first));
+    }
 }
 
 fn preview(
@@ -331,23 +424,12 @@ pub(super) fn dset_window(
         });
     });
     if apply {
-        let marks = marks_to_assign(&app.ed);
-        let built = marks.and_then(|k| {
-            build_drawing_set(&mut app.ed, d.options(), app.sh.cat.lang).map(|ids| (k, ids))
-        });
-        match built {
-            Ok((marks, ids)) => {
-                let n = ids.len().to_string();
-                let mut m = msg(ru, "dset.dlg.done", &[("n", &n)]);
-                if marks > 0 {
-                    let k = marks.to_string();
-                    m = format!("{m}; {}", msg(ru, "dset.marks_assigned", &[("n", &k)]));
+        // the layout runs off the UI thread with its card; the dialog closes once it started
+        match marks_to_assign(&app.ed) {
+            Ok(marks) => {
+                if start_drawing_set(app, d.options(), marks) {
+                    keep = false;
                 }
-                app.sh.toasts.push(Level::Info, m, None);
-                if let Some(&first) = ids.first() {
-                    with(|s| open_sheet(s, first));
-                }
-                keep = false;
             }
             Err(e) => d.err = e,
         }
