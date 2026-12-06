@@ -411,7 +411,7 @@ fn the_house_round_trips_with_the_same_counts_and_areas() {
 type Layers = Vec<(String, i64)>;
 
 /// Wall types with their layers, wall length x height per level name, room area per room name.
-fn types_and_areas(m: &Model) -> (BTreeSet<(String, Layers)>, Layers, Layers) {
+fn types_and_areas(m: &Model) -> (BTreeSet<(String, Layers)>, Layers, Layers, Vec<String>) {
     let mm = |v: f64| (v * 1000.0).round() as i64;
     let sql = m.sql();
     let mut types = BTreeSet::new();
@@ -453,7 +453,28 @@ fn types_and_areas(m: &Model) -> (BTreeSet<(String, Layers)>, Layers, Layers) {
         .into_iter()
         .map(|(id, n)| (n, mm(m.room_quantities(id).unwrap().map_or(0.0, |q| q.area))))
         .collect();
-    (types, walls, rooms)
+    let mut st = sql
+        .prepare(
+            "SELECT l.name, t.name, sqrt((w.bx-w.ax)*(w.bx-w.ax)+(w.by-w.ay)*(w.by-w.ay)), w.height, w.base_offset
+             FROM wall w JOIN level l ON l.id=w.level JOIN wall_type t ON t.id=w.wtype",
+        )
+        .unwrap();
+    let mut each: Vec<String> = st
+        .query_map([], |r| {
+            Ok(format!(
+                "{} / {} / len {} / h {} / base {}",
+                r.get::<_, String>(0)?,
+                r.get::<_, String>(1)?,
+                mm(r.get(2)?),
+                mm(r.get(3)?),
+                mm(r.get(4)?)
+            ))
+        })
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    each.sort();
+    (types, walls, rooms, each)
 }
 
 #[test]
@@ -464,7 +485,8 @@ fn wall_types_with_their_layers_and_the_areas_survive_export_and_import() {
     let thin = src.add_wall_type("Partition 100", &layers).unwrap();
     let thick = src.add_wall_type("Concrete 400", &[lay("concrete", 0.4)]).unwrap();
     walls(&mut src, top, thin, 5.0, 4.0, 2.8);
-    walls(&mut src, top, thick, 3.0, 2.0, 2.8);
+    let attic = src.add_level("Attic", 9.6).unwrap();
+    walls(&mut src, attic, thick, 3.0, 2.0, 2.8);
     let want = types_and_areas(&src);
     assert_eq!(want.0.len(), 3, "the source has three wall types in use");
     for schema in [IfcSchema::Ifc4, IfcSchema::Ifc4x3, IfcSchema::Ifc2x3] {
@@ -473,6 +495,7 @@ fn wall_types_with_their_layers_and_the_areas_survive_export_and_import() {
         import_ifc(&mut back, t.as_bytes()).unwrap();
         let got = types_and_areas(&back);
         assert_eq!(got.0, want.0, "{schema:?}: wall types and layers");
+        assert_eq!(got.3, want.3, "{schema:?}: each wall");
         assert_eq!(got.1, want.1, "{schema:?}: wall area per level");
         assert_eq!(got.2, want.2, "{schema:?}: room areas");
     }
