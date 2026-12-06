@@ -149,6 +149,7 @@ pub const LABEL_KEYS: &[&str] = &[
     "v3d.views.delete",
     "v3d.views.none",
     "v3d.hint.nav",
+    "v3d.cluster.off_empty",
     "v3d.style",
     "v3d.style.shaded",
     "v3d.style.consistent",

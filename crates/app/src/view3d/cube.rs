@@ -246,6 +246,12 @@ pub fn cluster_tip(name: &str, k: usize) -> String {
     }
 }
 
+/// Why the `k`-th cluster button is off, as an i18n key; `None` while it can act. With no model
+/// there is nothing to orbit, frame or box; a box already on still turns off.
+pub fn cluster_off(k: usize, has_model: bool, on: bool) -> Option<&'static str> {
+    (!has_model && !(k == 3 && on)).then_some("v3d.cluster.off_empty")
+}
+
 pub fn arrow_tip(s: Step) -> &'static str {
     match s {
         Step::Up => "orient_cube.cube.up",
@@ -566,15 +572,20 @@ pub fn show(
             home.size(),
         );
         let tip = cluster_tip(v.nav.t(key), k);
+        let off = cluster_off(k, scene.bounds.is_some(), on);
         let resp = ui
             .scope_builder(egui::UiBuilder::new().max_rect(r), |ui| {
                 if on {
                     let bg = ui.visuals().selection.bg_fill;
                     ui.painter().rect_filled(r, 4.0, bg);
                 }
-                ddc_ui::widgets::glyph_button(ui, icon, true, &tip)
+                ddc_ui::widgets::glyph_button(ui, icon, off.is_none(), &tip)
             })
             .inner;
+        let resp = match off {
+            Some(why) => resp.on_disabled_hover_text(format!("{}: {}", v.nav.t(key), v.nav.t(why))),
+            None => resp,
+        };
         orbit_hot |= resp.hovered();
         if resp.clicked() {
             match k {
@@ -720,6 +731,22 @@ mod tests {
             }
         }
         assert_eq!(cluster_tip("Zoom to fit", 2), "Zoom to fit  ·  ZF, Ctrl+0");
+    }
+
+    #[test]
+    fn the_cube_buttons_say_why_they_are_off() {
+        for k in 0..CLUSTER.len() {
+            assert_eq!(cluster_off(k, true, false), None, "{k}: on with a model");
+            assert_eq!(cluster_off(k, true, true), None, "{k}: on with a model");
+            assert!(cluster_off(k, false, false).is_some(), "{k}: off with no model, and says why");
+        }
+        assert_eq!(cluster_off(3, false, true), None, "a box that is on can still be turned off");
+        let key = cluster_off(2, false, false).unwrap_or_default();
+        assert!(crate::view3d::LABEL_KEYS.contains(&key), "{key} is loaded with the 3D labels");
+        for &lang in ddc_ui::Lang::ALL {
+            let t = ddc_ui::Catalog::new(lang).t_in(lang, key);
+            assert!(!t.is_empty() && t != key, "{lang:?}: {key} has no text");
+        }
     }
 
     #[test]

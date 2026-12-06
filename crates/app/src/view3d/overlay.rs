@@ -170,6 +170,7 @@ pub fn show(
     // the edit HUD stacks below the view bar in the same corner
     crate::quick::hud::reserve_corner(&ctx, r.response.rect);
 
+    let mut box_rect = None;
     if v.section_box.is_some() {
         let r = egui::Area::new(id.with("v3d_box"))
             .order(ddc_ui::z::Z::Canvas.order())
@@ -179,7 +180,9 @@ pub fn show(
                 frame(v.dark).show(ui, |ui| box_panel(v, ui, scene, elevation))
             });
         rects.push(r.response.rect);
+        box_rect = Some(r.response.rect);
     }
+    ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_box"), box_rect));
 
     if let Some(w) = v.nav.walk {
         let key = if w.fly { "v3d.fly.hud" } else { "v3d.walk.hud" };
@@ -271,15 +274,16 @@ pub fn show(
         v.nav.hint_used = acted;
         if !acted && v.nav.walk.is_none() {
             let text = v.nav.t("v3d.hint.nav").to_owned();
-            egui::Area::new(id.with("v3d_hint"))
+            let hint_id = id.with("v3d_hint");
+            let base = hint_bottom(rect.bottom() - crate::ai::ui::card::bar_lift(rect), ddc_ui::theme::of(&ctx).d().control);
+            let size = ctx.memory(|m| m.area_rect(hint_id)).map(|r| r.size());
+            let r = egui::Area::new(hint_id)
                 .order(ddc_ui::z::Z::Canvas.order())
                 .pivot(egui::Align2::CENTER_BOTTOM)
-                .fixed_pos(egui::pos2(
-                    rect.center().x,
-                    hint_bottom(rect.bottom() - crate::ai::ui::card::bar_lift(rect), ddc_ui::theme::of(&ctx).d().control),
-                ))
+                .fixed_pos(egui::pos2(rect.center().x, hint_clear(base, rect.center().x, size, box_rect)))
                 .interactable(false)
                 .show(&ctx, |ui| frame(v.dark).show(ui, |ui| ui.label(text)));
+            ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_hint"), Some(r.response.rect)));
         }
     }
 
@@ -305,6 +309,18 @@ pub fn show(
 /// corner (its bottom margin, frame margins and one control row), with a small gap.
 pub(crate) fn hint_bottom(canvas_bottom: f32, control: f32) -> f32 {
     canvas_bottom - (space::SM + 2.0 * space::XS + control + space::XS)
+}
+
+/// Bottom edge of the navigation hint, lifted above the section box panel when its plate
+/// (centred on `cx`, `size` as last drawn) would cross it.
+pub(crate) fn hint_clear(bottom: f32, cx: f32, size: Option<egui::Vec2>, panel: Option<egui::Rect>) -> f32 {
+    let (Some(s), Some(p)) = (size, panel) else { return bottom };
+    let hint = egui::Rect::from_min_max(egui::pos2(cx - s.x / 2.0, bottom - s.y), egui::pos2(cx + s.x / 2.0, bottom));
+    if hint.intersects(p.expand(space::XS)) {
+        bottom.min(p.top() - space::XS)
+    } else {
+        bottom
+    }
 }
 
 /// Saved-views dropdown under the bar's views button: save field, then one row per view
