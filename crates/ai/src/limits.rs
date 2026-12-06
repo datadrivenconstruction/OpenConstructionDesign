@@ -191,7 +191,7 @@ limits! {
         tools: [], doc: "", src: [];
     TOOL_CALLS = "tool_calls", 64, Count, project(1, 1_000_000), "a runaway turn cannot call tools forever",
         tools: [], doc: "", src: [];
-    TURN_TOKENS = "turn_tokens", 200_000, Count, project(1000, 1_000_000_000), "tokens of one turn cost money; furnishing a small house takes about 500 000",
+    TURN_TOKENS = "turn_tokens", 200_000, Count, project(1000, 1_000_000_000), "tokens of one turn cost money",
         tools: [], doc: "", src: [];
     WALL_S = "wall_s", 600, Seconds, project(10, 86_400), "a turn that never ends blocks the chat",
         tools: [], doc: "", src: [];
