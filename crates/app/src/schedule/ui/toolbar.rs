@@ -214,6 +214,26 @@ fn icon_tool(
     tool_tip(r, th, it, title)
 }
 
+/// Icon button of the view bar with its tooltip and, while disabled, the reason.
+fn bar_icon(
+    ui: &mut egui::Ui,
+    th: &Theme,
+    icon: &str,
+    enabled: bool,
+    title: &str,
+    desc: &str,
+    reason: &str,
+) -> egui::Response {
+    let ctx = ui.ctx().clone();
+    let r = ui
+        .add_enabled_ui(enabled, |ui| {
+            widgets::with_icons(&ctx, |icons| widgets::icon_button(ui, icons, th, icon, false, ""))
+        })
+        .inner;
+    let reason = if enabled { "" } else { reason };
+    widgets::rich_tooltip_reason(r, th, title, desc, "", reason)
+}
+
 fn keep_open_menu(resp: &egui::Response) -> egui::Popup<'_> {
     egui::Popup::menu(resp).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
 }
@@ -232,6 +252,46 @@ impl View {
             .and_then(|i| tabs.get(i))
             .map(|(c, _)| *c)
             .filter(|c| *c != self.cat)
+    }
+
+    /// Right end of the tab row, right to left: close, show in the view, the schedule view.
+    pub(super) fn view_bar(&mut self, ui: &mut egui::Ui, th: &Theme, sel: &[Sel], acts: &mut Vec<Action>) {
+        let rows: Vec<Sel> = match self.table.as_ref().filter(|t| t.cat == self.cat) {
+            Some(tb) => tb
+                .rows
+                .iter()
+                .filter_map(|r| r.sel)
+                .filter(|s| sel.contains(s))
+                .collect(),
+            None => vec![],
+        };
+        let t = |k: &str| crate::tr(k, &[]);
+        if bar_icon(ui, th, "close", true, &t("schv.close"), &t("schv.close_tip"), "").clicked() {
+            acts.push(Action::Close);
+        }
+        let show = bar_icon(ui, th, "zoom-sel", !rows.is_empty(), &t("schv.show"), &t("schv.show_tip"), &t("schv.show_none"));
+        if show.clicked() {
+            acts.push(Action::Show(rows));
+        }
+        ui.add_space(space::XS);
+        match (&self.view_head, self.open_view.as_ref()) {
+            (Some((name, changed)), Some((key, _))) => {
+                let desc = crate::tr("schv.save_tip", &[("name", name)]);
+                let r = bar_icon(ui, th, "save", *changed, &t("schv.save"), &desc, &t("schv.save_none"));
+                if r.clicked() {
+                    acts.push(Action::UpdateView(key.clone()));
+                }
+                let chip = crate::tr("schv.shown", &[("name", name)]);
+                widgets::badge(ui, th, &chip, Tone::Neutral).on_hover_text(t("schv.shown_tip"));
+            }
+            _ => {
+                let r = bar_icon(ui, th, "view-save", self.table.is_some(), &t("schv.save_new"), &t("schv.save_new_tip"), &t("sched_toolbar.need_table"));
+                if r.clicked() {
+                    acts.push(Action::SaveView);
+                }
+            }
+        }
+        ui.add_space(space::SM);
     }
 
     /// Actions row. Menus may change grouping (`dirty`) or formulas (`key` reset).

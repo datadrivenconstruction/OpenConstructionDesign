@@ -353,3 +353,19 @@ fn bar_lengths_read_a_bare_text_in_project_units() {
         assert!((value(&r.core.ed.model, id, name) - 0.25).abs() < 1e-9, "{name} number is metres");
     }
 }
+
+/// Room finishes: the assistant's update_elements writes what the room panel writes.
+#[test]
+fn room_finishes_are_set_by_the_assistant_as_the_panel_sets_them() {
+    let mut fx = fixture();
+    let id = fx.ids["room"];
+    let mut a = PureRun::of_editor(&fx.ed, "room_fin_a");
+    set_by_tool(&mut a, format!("room:{id}"), json!({"floor_finish": "Oak parquet", "ceiling_finish": "Gypsum board"}));
+    assert!(crate::room_finish::apply(&mut fx.ed, id, "floor_finish", "Oak parquet"));
+    assert!(crate::room_finish::apply(&mut fx.ed, id, "ceiling_finish", "Gypsum board"));
+    let get = |m: &ddc_model::Model, f: &str| crate::room_finish::get(m, id, f).unwrap();
+    assert_eq!(get(&a.core.ed.model, "floor_finish"), "Oak parquet");
+    for (f, _, _) in crate::room_finish::FINISHES {
+        assert_eq!(get(&a.core.ed.model, f), get(&fx.ed.model, f), "{f}");
+    }
+}

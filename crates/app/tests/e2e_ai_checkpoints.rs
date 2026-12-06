@@ -116,6 +116,24 @@ fn since_only_new() {
 }
 
 #[test]
+fn since_narrow_run_clears_nothing_of_other_rules() {
+    // the mark holds the free wall ends too; a run of one rule never reports them as resolved
+    let (mut ed, wall, _) = model();
+    let r = results(
+        &mut ed,
+        vec![
+            tool("mark_checkpoint", json!({"name": "m"})),
+            narrow_door_at(wall, 6.0),
+            tool("run_checks", json!({"rules": ["test.narrow_door"], "since": "m"})),
+            tool("run_checks", json!({"since": "m"})),
+        ],
+    );
+    assert!(r.iter().all(|x| !x.1), "{r:?}");
+    assert_eq!(r[2].0["resolved"], json!([]), "{}", r[2].0);
+    assert_eq!(r[3].0["resolved"], json!([]), "the free ends are still there: {}", r[3].0);
+}
+
+#[test]
 fn since_resolved_listed() {
     let (mut ed, _, narrow) = model();
     let r = results(

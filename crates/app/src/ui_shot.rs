@@ -14,16 +14,20 @@
 //!   run CMD           a command id (arch.wall)    mode select|wall|rect
 //!   at X,Y            click the plan at model metres, through the canvas
 //!   hover X,Y         move the pointer there      tap X,Y         click at screen points
+//!   dbl X,Y           double click the plan at model metres
 //!   point X,Y         move the pointer to screen points (no click; hover in any view)
 //!   type TEXT         text into the focused field key enter|escape|tab|backspace
 //!   fold SPEC         as `--fold`                 settings PAGE   as `--settings-page`
 //!   ai-mode chat|build|review                     select-room NUMBER
 //!   ai-demo chat|build|steps|grow|ask|ask-long|stream|error|empty  a scripted conversation in the AI panel (no network)
+//!   ai-state after-clean|after-error|after-remarks|meter|details  a state of the finished demo turn (after `ai-apply` for after-*)
 //!   frames N          passes before each shot     shot out.png    write the frame
 //!   onboard STEP      the first-start wizard on that step (0-based)
 //!   sheet-demo canvas|active|print|props|sets     demo sheets with a title block
 //!   update-demo toast|dialog|news|card|mark|ask|hidden  a newer release announced, or the question
 //!   open-sheet N      the project's N-th sheet (1-based) in the view area
+//!   sched-demo save|show|changed|sheet   the walls tab as a schedule view, rows selected, a changed
+//!                     sort, or the view on a new sheet
 //!   error TEXT        an error toast with that text (a literal \n starts its details)
 //!   reset             a fresh editor on the same setup (scenes of one script stay apart)
 //!   key ctrl+K        a key with modifiers (ctrl, shift, alt), e.g. ctrl+k for the palette
@@ -74,6 +78,7 @@ const ACTIONS: &[&str] = &[
     "onboard",
     "sheet-demo",
     "update-demo",
+    "sched-demo",
     "reset",
     "level",
     "fit",
@@ -83,6 +88,7 @@ const ACTIONS: &[&str] = &[
     "tab",
     "mode",
     "at",
+    "dbl",
     "hover",
     "tap",
     "point",
@@ -92,6 +98,7 @@ const ACTIONS: &[&str] = &[
     "settings",
     "ai-mode",
     "ai-demo",
+    "ai-state",
     "select-room",
     "frames",
     "shot",
@@ -459,7 +466,7 @@ pub fn run(
                 "select" => crate::wall_tool::Mode::Select,
                 _ => return Err(err("mode select|wall|rect")),
             }),
-            "at" | "hover" => {
+            "at" | "hover" | "dbl" => {
                 let (m, a) = split_mods(&s.arg);
                 let (x, y) = pair_of(s, a)?;
                 let p = app
@@ -468,7 +475,12 @@ pub fn run(
                     .ok_or_else(|| err("the plan is not on screen"))?;
                 let b = egui::PointerButton::Primary;
                 let mut evs = vec![vec![egui::Event::PointerMoved(p)]];
-                if s.verb == "at" {
+                let clicks = match s.verb.as_str() {
+                    "at" => 1,
+                    "dbl" => 2,
+                    _ => 0,
+                };
+                for _ in 0..clicks {
                     evs.push(vec![btn_with(p, true, b, m)]);
                     evs.push(vec![btn_with(p, false, b, m)]);
                 }
@@ -669,6 +681,7 @@ pub fn run(
                 crate::sheet_view::open(id);
             }
             "update-demo" => crate::update::demo(&mut app, &s.arg).map_err(|e| err(&e))?,
+            "sched-demo" => app.sched_demo(&s.arg).map_err(|e| err(&e))?,
             "reset" => {
                 crate::update::demo_reset();
                 crate::sheet_view::with(|st| *st = Default::default());
@@ -694,6 +707,12 @@ pub fn run(
                 crate::ai::ui::modes::enter(&mut app, m);
             }
             "ai-demo" => crate::ai::ui::demo::seed(&mut app, &s.arg).map_err(|e| err(&e))?,
+            "ai-state" => {
+                crate::ai::ui::demo::state(&mut app, &s.arg).map_err(|e| err(&e))?;
+                if s.arg == "details" {
+                    egui::Popup::open_id(&r.ctx, egui::Id::new("ddc.ai.details.menu"));
+                }
+            }
             "select-room" => {
                 let id = app
                     .ed

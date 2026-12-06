@@ -4,10 +4,11 @@
 
 - **Ctrl+N** creates a project, **Ctrl+O** opens a file, **Ctrl+S** saves. A project is one
   `.ddc` file (SQLite) holding the model and its full change history.
-- You can open IFC, `.dwg` and `.dxf` files directly (`.rvt` needs an optional bridge module
+- You can open IFC, `.dwg`, `.dxf`, PDF (as an underlay), XLSX and mesh files (glTF, STEP, STL,
+  OBJ) directly (`.rvt` needs an optional bridge module
   distributed separately, see [formats.md](formats.md)). The editor converts them into a
   project; the original file is never modified.
-- Save as a project, or export to IFC, XLSX, glTF and other open formats (see
+- Save as a project, or export to IFC, XLSX, glTF, STEP and other open formats (see
   [formats.md](formats.md)).
 
 ## First model in ten minutes

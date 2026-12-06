@@ -22,8 +22,9 @@ By participating you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
    or newer with `rustfmt` and `clippy`, and a C compiler (MSVC build tools on Windows).
    Optional: PowerShell 7, Python 3, `cargo-deny`.
 2. Fork the repository and clone your fork.
-3. Build and run the editor: `cargo run --release -p ddc-app` (Windows). On Linux only the
-   library crates and the headless CLI are supported: `cargo build -p ddc-cli`.
+3. Build and run the editor: `cargo run --release -p ddc-app`. Windows x64 is the primary
+   platform; Linux and macOS builds of the editor and the CLI ship in every release (macOS
+   as beta), see [docs/BUILDING.md](docs/BUILDING.md).
 4. Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Each crate's `lib.rs` starts with a map
    of its modules; each file starts with a doc comment saying what it owns.
 

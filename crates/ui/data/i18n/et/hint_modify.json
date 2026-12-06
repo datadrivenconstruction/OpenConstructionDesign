@@ -58,5 +58,6 @@
  "flt.cat.curtain": "Klaasseinad",
  "flt.cat.floor": "Põrandad",
  "flt.cat.room": "Ruumid",
- "hint.mirror.second": "Peegelda: vali telje lõpp · Esc: tühista"
+ "hint.mirror.second": "Peegelda: vali telje lõpp · Esc: tühista",
+ "hint.split.slab": "Jaga plaat: klõpsake lõikejoone teist punkti"
 }

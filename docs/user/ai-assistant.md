@@ -6,7 +6,8 @@ directly.
 ## How it works
 
 1. You describe a change ("add a stair between level 1 and level 2").
-2. The assistant plans on a scratch copy of the model using the same editing tools you have.
+2. The assistant plans on a scratch copy of the model using the same editing tools you have:
+   one catalog of 144 tools, shared with MCP clients and `ddc tool`.
 3. You see a plan card, a preview and a diff of what would change.
 4. **Apply** merges the change into your model as a single undo step. **Discard** drops it.
 
@@ -17,8 +18,8 @@ and key of any provider that offers a compatible HTTP chat interface, or the add
 server running on your own machine. You pay your provider directly; the project runs no AI
 service of its own.
 
-- On Windows the key is kept in the operating system key store; elsewhere it is kept in
-  memory only.
+- On Windows and macOS the key is kept in the system key store; on Linux it is kept in memory
+  only (the `ddc` CLI also reads it from `DDC_AI_KEY`).
 - A network egress policy lists the hosts the editor may call. Without a configured provider
   the editor makes no AI requests.
 - What is sent: your request and the model context needed for it (element lists,
@@ -28,4 +29,5 @@ service of its own.
 
 - Ask for one change at a time and read the diff before Apply.
 - Results depend on the model you choose; larger models handle multi-step requests better.
-- An MCP server lets external clients use the same tools, with the same preview and Apply gate.
+- An MCP server (local only, `127.0.0.1:47621`, token per client) lets external agents use the
+  same tools, with the same preview and Apply gate. `ddc tool list` prints the catalog.

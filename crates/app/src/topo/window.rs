@@ -529,15 +529,26 @@ fn site_window(app: &mut EditorApp, ctx: &egui::Context) {
     if site_apply {
         if let Some(b) = ed.topo.site_buf.clone() {
             let r = ed.run_op(super::op(move |m| {
-                m.set_site(&ddc_model::SiteProps {
-                    name: b.name.clone(),
-                    north_deg: b.north,
-                    base: (b.base[0], b.base[1], b.base[2]),
-                    latitude: b.lat,
-                    longitude: b.lon,
-                    crs_code: b.crs_code.trim().to_string(),
-                    crs_name: b.crs_name.trim().to_string(),
-                    crs_vertical: b.crs_vertical.trim().to_string(),
+                // the scale has no field here: it stays, the rest goes through `edit_georef`
+                m.atomic("topo_site", |m| {
+                    let cur = m.site()?;
+                    m.set_site(&ddc_model::SiteProps {
+                        name: b.name.clone(),
+                        latitude: b.lat,
+                        longitude: b.lon,
+                        ..cur
+                    })?;
+                    m.edit_georef(&ddc_model::GeoEdit {
+                        eastings: Some(b.base[0]),
+                        northings: Some(b.base[1]),
+                        height: Some(b.base[2]),
+                        north_deg: Some(b.north),
+                        scale: None,
+                        crs_code: Some(b.crs_code.clone()),
+                        crs_name: Some(b.crs_name.clone()),
+                        crs_vertical: Some(b.crs_vertical.clone()),
+                    })
+                    .map(|_| ())
                 })
             }));
             report(ed, r, "topo.done.site");

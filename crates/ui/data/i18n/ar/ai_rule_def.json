@@ -4,7 +4,7 @@
  "ai.check.wall_warning": "{0}",
  "ai.check.level_top_below_base": "{0}: الأعلى ليس فوق القاعدة",
  "ai.check.level_host_differs": "المكوّن على مستوى مختلف عن العنصر المضيف ({0})",
- "ai.check.clash": "{0} يتعارض مع {1}",
+ "ai.check.clash": "{a} يتعارض مع {b}",
  "ai.check.opening_no_host": "الفتحة لا تملك جداراً",
  "ai.check.comp_no_host": "المكوّن المثبت على جدار لا يملك جداراً",
  "ai.check.opening_outside": "{0} لا يتسع داخل جداره",

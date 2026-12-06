@@ -58,5 +58,6 @@
  "flt.cat.curtain": "Prosklené stěny",
  "flt.cat.floor": "Podlahy",
  "flt.cat.room": "Místnosti",
- "hint.mirror.second": "Zrcadlit: vyberte konec osy · Esc: zrušit"
+ "hint.mirror.second": "Zrcadlit: vyberte konec osy · Esc: zrušit",
+ "hint.split.slab": "Rozdělit desku: klikněte na druhý bod řezné čáry"
 }

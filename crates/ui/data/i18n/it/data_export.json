@@ -49,5 +49,9 @@
  "data_export.dwgpick.box_rings": "Primitive selezionate: {n}, contorni chiusi: {rings}",
  "data_export.dwgpick.layer": "Layer {layer}: primitive selezionate {n}",
  "data_export.info.doc_lang_ui": "Come l'interfaccia",
- "data_export.info.doc_lang": "Lingua del disegno"
+ "data_export.info.doc_lang": "Lingua del disegno",
+ "data_export.info.scale": "Scala della mappa",
+ "data_export.info.crs_code": "Codice CRS",
+ "data_export.info.crs_name": "Nome CRS",
+ "data_export.info.crs_vertical": "Datum verticale"
 }

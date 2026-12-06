@@ -461,7 +461,7 @@ fn model_counts_in(ed: &crate::editor::Editor, linked: bool, now: f64, away: boo
             let made = src.iter().filter(|(_, s)| s.kind.by_ai()).count() as u64;
             let open = src.iter().filter(|(_, s)| s.needs_review()).count() as u64;
             let gaps = if linked {
-                ddc_model::checks::run_all(
+                ddc_model::checks::run_with_build(
                     &ed.model,
                     Some(&["missing_params"]),
                     &ddc_model::checks::CheckScope::All,

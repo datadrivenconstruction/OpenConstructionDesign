@@ -21,5 +21,6 @@
  "api.cmd.generate_block": "Planifică un grup de clădiri pe parcele cu reguli de amplasament comune",
  "api.cmd.measure_save": "Salvează o măsurătoare într-o vizualizare",
  "api.cmd.edit_mass": "Adaugă un pas de istoric unui volum: extrudare, schiță, înveliș, racordare, șanfren, decalare sau divizare",
- "api.cmd.mass_to_family": "Creează o familie de componente dintr-o cronologie de volum"
+ "api.cmd.mass_to_family": "Creează o familie de componente dintr-o cronologie de volum",
+ "api.cmd.set_georef": "Setează georeferențierea: punct de bază, rotație, scară, sistem de coordonate"
 }

@@ -49,5 +49,9 @@
  "data_export.dwgpick.box_rings": "Таңдалған примитивтер: {n}, тұйық контурлар: {rings}",
  "data_export.dwgpick.layer": "{layer} қабаты: таңдалған примитивтер {n}",
  "data_export.info.doc_lang_ui": "Интерфейс сияқты",
- "data_export.info.doc_lang": "Сызба тілі"
+ "data_export.info.doc_lang": "Сызба тілі",
+ "data_export.info.scale": "Карта масштабы",
+ "data_export.info.crs_code": "КЖ коды",
+ "data_export.info.crs_name": "КЖ атауы",
+ "data_export.info.crs_vertical": "Тік датум"
 }

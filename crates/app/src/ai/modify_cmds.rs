@@ -181,6 +181,35 @@ pub fn edit_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     add_op(c, a, cx, PlanOp::Tool(ToolAct::EditLevel { id, name, elevation }))
 }
 
+/// `set_georef`: base point, true north, scale and coordinate system through `edit_georef`,
+/// the function the project window uses. Only the values given change.
+pub fn set_georef(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    let num = |k: &str, unit: &str| match &a[k] {
+        J::Null => Ok(None),
+        _ => number(a, k, unit).map(Some),
+    };
+    let text = |k: &str| match &a[k] {
+        J::Null => Ok(None),
+        v => v.as_str().map(|t| Some(t.trim().to_string())).ok_or_else(|| bad(k, "needs text")),
+    };
+    let edit = ddc_model::GeoEdit {
+        eastings: num("eastings", "metres")?,
+        northings: num("northings", "metres")?,
+        height: num("height", "metres")?,
+        north_deg: num("rotation", "degrees")?,
+        scale: num("scale", "a ratio above 0")?,
+        crs_code: text("crs")?,
+        crs_name: text("crs_name")?,
+        crs_vertical: text("vertical_datum")?,
+    };
+    let cur = c.ed.model.site().map_err(|e| e.to_string())?;
+    let new = edit.checked(&cur).map_err(|e| bad("crs", &e.to_string()))?;
+    if new == cur {
+        return Err(bad("eastings", "give a value that differs from the stored georeference"));
+    }
+    add_op(c, a, cx, PlanOp::Tool(ToolAct::Georef(edit)))
+}
+
 /// `set_value_source`: where a value comes from: link, page, quote, confidence, attachment.
 pub fn set_value_source(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let r = a["ref"].as_str().map(str::trim).ok_or_else(|| bad("ref", "needs table:id, wall:5"))?;
@@ -542,6 +571,13 @@ pub fn offset_wall(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
 }
 
 pub fn split_wall(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    if a.get("to").is_some_and(|v| !v.is_null()) {
+        if a.get("parts").is_some_and(|v| !v.is_null()) {
+            return Err(bad("parts", "a slab splits by the line from at to to, not into parts"));
+        }
+        let (p, q) = (point(a, "at")?, point(a, "to")?);
+        return add(c, a, cx, ModifyAct::SplitSlab { a: p, b: q });
+    }
     match (a.get("at"), a.get("parts")) {
         (Some(_), Some(_)) => Err(bad("parts", "give either at or parts, not both")),
         (None, Some(p)) => match p.as_u64() {
