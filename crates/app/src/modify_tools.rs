@@ -1328,7 +1328,7 @@ impl ModTool {
                 }
             }
             // a number needs a base: the one clicked, else the middle of the selection
-            (Op::Move | Op::Copy, pts) if pts.len() <= 1 => {
+            (Op::Move | Op::Copy, pts) if pts.len() == 1 => {
                 let Some(p0) = pts.first().copied().or_else(|| self.center(ed)) else {
                     self.input = text;
                     return Out::Nothing;
@@ -1359,10 +1359,7 @@ impl ModTool {
     /// `distance` along the line from `base` to the cursor, or `distance<angle` along that angle
     /// (degrees, counter-clockwise from the x axis).
     fn typed_vector(&self, text: &str, base: V2, units: crate::units::Units) -> Result<V2, Out> {
-        let (dist, angle) = match text.split_once('<') {
-            Some((d, a)) => (d, Some(a)),
-            None => (text, None),
-        };
+        let (dist, angle) = (text, None::<&str>);
         let l = typed_length(dist, units, self.mark)
             .map_err(|e| Out::Refused(bad_length_text(&e, text, self.mark)))?;
         let u = match angle {
