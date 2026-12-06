@@ -343,7 +343,10 @@ pub fn roof_eaves(m: &Model, items: &[(&'static str, i64)]) -> Option<(Vec<Optio
 
 /// The ElemSet step of the per-edge overhangs of one roof (the `overhangs` list of the element API).
 pub fn eaves_step(id: i64, eaves: &[Option<f64>]) -> ToolStep {
-    ToolStep::ElemSet { name: "overhangs".into(), ..edges_step(id, eaves) }
+    match edges_step(id, eaves) {
+        ToolStep::ElemSet { table, id, value, scope, .. } => ToolStep::ElemSet { table, id, name: "overhangs".into(), value, scope },
+        s => s,
+    }
 }
 
 /// The ElemSet step of the per-edge slopes of one roof (the `slopes` list of the element API).
