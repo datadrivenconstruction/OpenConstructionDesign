@@ -33,6 +33,8 @@ pub struct PlanView {
     pub follow_chrome: bool,
     /// A level switch asked for it: the next frame fits the level when it would be cut off.
     pub fit_if_cut: bool,
+    /// A fit asked before the first frame: that frame frames the content in its visible part.
+    fit_next: bool,
     /// Tab cycle over the hits under the cursor (select mode).
     pcycle: crate::plan_cycle::PlanCycle,
     /// Still-hover tip timer.
@@ -148,6 +150,7 @@ impl Default for PlanView {
             frame: None,
             follow_chrome: false,
             fit_if_cut: false,
+            fit_next: false,
             pcycle: Default::default(),
             htip: Default::default(),
             units: Units::Metric,
@@ -282,6 +285,18 @@ pub fn keep_on_screen(center: V2, scale: f64, c0: Pos2, c1: Pos2) -> V2 {
     )
 }
 
+/// Share of the visible canvas the fitted content fills on its limiting side.
+const FIT_FILL: f64 = 0.9;
+
+/// The part of a plan pane no overlay covers: under the view tabs, beside the assistant card,
+/// above the row of scale chips.
+pub fn visible_part(rect: egui::Rect) -> egui::Rect {
+    use crate::ai::ui::card;
+    let r = card::free_part(card::under_tabs(rect));
+    let chips = plan_hud::HUD_MARGIN + plan_hud::CHIP_H + card::hud_lift(r);
+    egui::Rect::from_min_max(r.min, Pos2::new(r.max.x, (r.max.y - chips).max(r.min.y)))
+}
+
 pub fn zoom_about(center: V2, scale: f64, factor: f64, anchor: V2) -> (V2, f64) {
     let new = (scale * factor).clamp(MIN_SCALE, 2000.0);
     let k = 1.0 - scale / new;
@@ -295,6 +310,11 @@ impl PlanView {
             (self.center, self.scale) = (v2(3.0, 2.0), 80.0);
             return;
         };
+        match self.frame {
+            Some((rect, _)) if self.fit_visible(ed, rect) => return,
+            None => self.fit_next = true,
+            _ => {}
+        }
         self.center = (lo + hi) * 0.5;
         let span = (hi.x - lo.x).max(hi.y - lo.y).max(1.0);
         self.scale = (600.0 / span).clamp(MIN_SCALE, 2000.0);
@@ -310,6 +330,24 @@ impl PlanView {
         let sx = (size.x - 2.0 * margin).max(40.0) as f64 / (hi.x - lo.x).max(0.5);
         let sy = (size.y - 2.0 * margin).max(40.0) as f64 / (hi.y - lo.y).max(0.5);
         self.scale = sx.min(sy).clamp(MIN_SCALE, 2000.0);
+    }
+
+    /// Frames the content in the part of `rect` no overlay covers, 5 % margin on each side.
+    /// False leaves the view to the caller.
+    pub fn fit_visible(&mut self, ed: &Editor, rect: egui::Rect) -> bool {
+        let Some((lo, hi)) = self.content_bounds(ed) else {
+            return false;
+        };
+        let free = visible_part(rect);
+        if free.width() < 40.0 || free.height() < 40.0 {
+            return false;
+        }
+        let sx = f64::from(free.width()) * FIT_FILL / (hi.x - lo.x).max(0.5);
+        let sy = f64::from(free.height()) * FIT_FILL / (hi.y - lo.y).max(0.5);
+        self.center = (lo + hi) * 0.5;
+        self.scale = sx.min(sy).clamp(MIN_SCALE, 2000.0);
+        self.shift_into(rect, free);
+        true
     }
 
     /// Moves the view so what is centred in `pane` is centred in `free` (a part of it) instead.
@@ -337,7 +375,7 @@ impl PlanView {
     }
 
     /// Corners of the box around the walls, curtain lines, slabs, bodies, solids and the underlay.
-    fn content_bounds(&self, ed: &Editor) -> Option<(V2, V2)> {
+    pub(crate) fn content_bounds(&self, ed: &Editor) -> Option<(V2, V2)> {
         let it = ed
             .walls
             .iter()
@@ -453,7 +491,7 @@ impl PlanView {
                 egui::WidgetInfo::labeled(egui::WidgetType::Button, true, fit_txt.clone())
             });
             fit_hot = r.hovered();
-            if r.clicked() {
+            if r.clicked() && !self.fit_visible(ed, rect) {
                 // with the assistant card over the pane, the model goes to the part it leaves free
                 let free = crate::ai::ui::card::free_part(rect);
                 if free == rect {
@@ -479,6 +517,9 @@ impl PlanView {
             }
             None => false,
         };
+        if std::mem::take(&mut self.fit_next) {
+            self.fit_visible(ed, rect);
+        }
         // a level switch or a pane that shrank (tile, split layout) must not cut the plan off
         let asked = std::mem::take(&mut self.fit_if_cut);
         if (asked || resized) && !ed.walls.is_empty() && self.is_cut(ed, rect) {
