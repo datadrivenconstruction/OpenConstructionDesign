@@ -185,13 +185,8 @@ pub fn scale_text(px_per_m: f64) -> String {
 /// Plan chip: the view's drawing scale (annotation size, sheets: "1:100") and the zoom against
 /// it in percent, so a zoom ratio is never read as the view scale.
 pub fn view_scale_text(view_denom: f64, px_per_m: f64) -> String {
-    let (scale, zoom) = view_scale_parts(view_denom, px_per_m);
-    crate::tr("plan.hud.scale_zoom", &[("scale", &scale.to_string()), ("zoom", &zoom.to_string())])
-}
-
-/// The drawing scale denominator and the zoom in percent that [`view_scale_text`] names.
-pub fn view_scale_parts(view_denom: f64, px_per_m: f64) -> (u64, u64) {
-    (view_denom.round() as u64, crate::view_props::zoom_pct(view_denom, px_per_m))
+    let zoom = view_denom * px_per_m.max(1e-6) * PX_MM / 10.0;
+    format!("1:{} \u{b7} {}%", view_denom.round() as u64, zoom.round() as u64)
 }
 
 fn font() -> egui::FontId {
@@ -271,6 +266,11 @@ pub fn paint_bar(painter: &Painter, bar: Rect, px: f32, label: &str, t: &Tokens)
         font(),
         t.text,
     );
+}
+
+// without-fix stub: same signature, old behaviour
+pub fn view_scale_parts(view_denom: f64, px_per_m: f64) -> (u64, u64) {
+    (view_denom.round() as u64, crate::view_props::zoom_pct(view_denom, px_per_m))
 }
 
 #[cfg(test)]

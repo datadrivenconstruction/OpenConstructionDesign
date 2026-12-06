@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Sections and elevations in the editor: model view definitions (`view_def`), the "Section" tool
-//! (two clicks for the line; depth and view side are then dragged on the mark's grips), plan mark
-//! grips, elevations by compass sides. Each change is one model operation (undo/redo like other commands).
+//! (two clicks for the line, a third for depth and view side), plan mark grips, elevations by
+//! compass sides. Each change is one model operation (undo/redo like other commands).
 
 use super::{Cmd, Editor};
 use crate::status::Severity;
@@ -12,16 +12,16 @@ use ddc_model::{PlanView, SectionSpec, ViewKind};
 
 /// Smallest section depth, m.
 pub const MIN_DEPTH: f64 = 0.3;
-/// Depth of a new section until its depth grip is dragged, m.
+/// Depth while the line is being set (before the third click), m.
 pub const DEFAULT_DEPTH: f64 = 4.0;
 /// Offset of compass-side elevations from the model bounds, m.
 pub const COMPASS_MARGIN: f64 = 3.0;
 
-/// The "Section" tool: line start and cursor (world coordinates); `flip` (Space) turns the
-/// view to the right of the line.
+/// The "Section" tool: line start, end and cursor (world coordinates).
 #[derive(Clone, Debug, Default)]
 pub struct SectionTool {
     pub a: Option<V2>,
+    pub b: Option<V2>,
     pub cursor: Option<V2>,
     pub flip: bool,
 }
@@ -110,13 +110,6 @@ pub fn spec_from(name: &str, a: V2, b: V2, c: Option<V2>) -> Option<SectionSpec>
     Some(s)
 }
 
-/// A section from its line alone, as the tool's second click and the assistant's
-/// `create_section` make it: default depth, looking to the left of a->b (`flip`: to the right).
-pub fn section_two_points(name: &str, a: V2, b: V2, flip: bool) -> Option<SectionSpec> {
-    let s = spec_from(name, a, b, None)?;
-    Some(if flip { s.flipped() } else { s })
-}
-
 impl Editor {
     pub fn start_section(&mut self) {
         self.set_mode(Mode::Select);
@@ -147,9 +140,14 @@ impl Editor {
         self.section_spec(self.section_tool()?)
     }
 
-    /// The view the section tool `t` would add now: the line to the cursor.
+    /// The view the section tool `t` would add now.
     pub fn section_spec(&self, t: &SectionTool) -> Option<SectionSpec> {
-        section_two_points(&self.next_section_name(), t.a?, t.cursor?, t.flip)
+        let a = t.a?;
+        let name = self.next_section_name();
+        match t.b {
+            None => spec_from(&name, a, t.cursor?, None),
+            Some(b) => spec_from(&name, a, b, t.cursor),
+        }
     }
 
     fn snap_pt(&self, p: V2) -> V2 {
@@ -157,36 +155,40 @@ impl Editor {
         v2((p.x / g).round() * g, (p.y / g).round() * g)
     }
 
-    /// Input of the "Section" tool (its session keeps `t`); false when the tool ends: Esc
-    /// before the first point, or the second point, which adds the view.
+    /// Input of the "Section" tool (its session keeps `t`); false when Esc ends the tool.
     pub(crate) fn handle_section(&mut self, t: &mut SectionTool, e: Event) -> bool {
         match e {
             Event::Move(p) => t.cursor = Some(self.snap_pt(p)),
             Event::Click(p) => {
                 let p = self.snap_pt(p);
-                match t.a {
-                    None => {
+                match (t.a, t.b) {
+                    (None, _) => {
                         t.a = Some(p);
                         self.say(Severity::Info, crate::tr("edit_panels.sec.end", &[]));
                     }
-                    Some(a) => {
-                        let Some(s) = section_two_points(&self.next_section_name(), a, p, t.flip)
-                        else {
-                            return true;
-                        };
+                    (Some(a), None) if (p - a).len() > 1e-3 => {
+                        t.b = Some(p);
+                        self.say(Severity::Info, crate::tr("edit_panels.sec.depth", &[]));
+                    }
+                    (Some(_), None) => {}
+                    (Some(_), Some(_)) => {
+                        if let Some(s) = self.section_spec(t) {
+                            self.add_view(&s);
+                        }
                         *t = SectionTool::default();
-                        // the grips of the new mark take depth and side: the tool ends
-                        self.add_view_said(&s, "edit_panels.sec.added_grips");
-                        return false;
                     }
                 }
             }
-            Event::Char(' ') => t.flip = !t.flip,
-            Event::Key(Key::Escape) => match t.a {
-                Some(_) => *t = SectionTool::default(),
-                None => return false,
+            Event::Key(Key::Escape) => match (t.a, t.b) {
+                (Some(_), Some(_)) => t.b = None,
+                (Some(_), None) => *t = SectionTool::default(),
+                _ => return false,
             },
-            Event::Key(Key::Backspace) => t.a = None,
+            Event::Key(Key::Backspace) => {
+                if t.b.take().is_none() {
+                    t.a = None;
+                }
+            }
             _ => {}
         }
         true
@@ -284,18 +286,13 @@ impl Editor {
     }
 
     pub fn add_view(&mut self, s: &SectionSpec) -> Option<i64> {
-        self.add_view_said(s, "edit_panels.sec.added")
-    }
-
-    /// As [`Editor::add_view`], with the status line `key` (`{name}`) on success.
-    pub fn add_view_said(&mut self, s: &SectionSpec, key: &str) -> Option<i64> {
         match self
             .model
             .add_view_def(s)
             .and_then(|id| self.reload().map(|_| id))
         {
             Ok(id) => {
-                self.say(Severity::Info, crate::tr(key, &[("name", display_name(s).as_str())]));
+                self.say(Severity::Info, crate::tr("edit_panels.sec.added", &[("name", display_name(s).as_str())]));
                 self.push(Cmd::AddView(s.clone(), id));
                 Some(id)
             }
@@ -450,6 +447,17 @@ impl Editor {
                 }),
             _ => return None,
         })
+    }
+}
+
+// without-fix stub: same signature, old behaviour
+pub fn section_two_points(_name: &str, _a: V2, _b: V2, _flip: bool) -> Option<SectionSpec> {
+    None
+}
+
+impl Editor {
+    pub fn add_view_said(&mut self, s: &SectionSpec, _key: &str) -> Option<i64> {
+        self.add_view(s)
     }
 }
 

@@ -64,9 +64,6 @@ pub struct Viewport {
     /// Renderer slot of this view: each 3D pane keeps its own frame targets.
     pub slot: u32,
     fitted: bool,
-    /// The box the last automatic fit framed and the camera it left (`cam_key`): until the camera
-    /// moves, a scene that grows (other levels, a roof) is framed again.
-    auto_fit: Option<(Aabb, [f32; 6])>,
     /// Navigation and 3D view: cube, transitions, walkthrough, style, category rules (`view3d`).
     pub nav: crate::view3d::Nav,
     /// Scene index for ray picking (`spatial`); if it does not match the scene, falls back to brute force.
@@ -136,7 +133,6 @@ impl Viewport {
             follow_chrome: false,
             slot: 0,
             fitted: false,
-            auto_fit: None,
             nav: Default::default(),
             index: None,
             e3: Default::default(),
@@ -182,7 +178,6 @@ impl Viewport {
     /// Cancel "zoom to fit" after a scene change (model edit, restored view).
     pub fn keep_camera(&mut self) {
         self.fitted = true;
-        self.auto_fit = None;
     }
 
     /// Section box of the 3D view (picking and tools ignore what it cuts off).
@@ -215,12 +210,10 @@ impl Viewport {
         }
         let fit = (resp.hovered() && ui.input(|i| i.key_pressed(egui::Key::F)))
             || resp.double_clicked_by(PointerButton::Middle);
-        let shown = scene.focus.or(scene.bounds);
-        if auto_fit_due(self.fitted, self.auto_fit, &self.camera, shown) && rect.width() > 1.0 {
-            if let Some(b) = shown {
+        if !self.fitted && rect.width() > 1.0 {
+            if let Some(b) = scene.focus.or(scene.bounds) {
                 crate::ai::ui::card::fit_camera(&mut self.camera, &b, aspect, Some(rect));
                 self.fitted = true;
-                self.auto_fit = Some((b, cam_key(&self.camera)));
             }
         } else if fit && self.nav.walk.is_none() {
             let sel = self.highlight.and_then(|r| scene.bounds_of(r));
@@ -634,63 +627,19 @@ pub(crate) fn inside_convex(p: Pos2, pts: &[Pos2]) -> bool {
     true
 }
 
-/// Share of the half-window the farthest box corner reaches after "zoom to fit".
+// without-fix stub: same signature, old behaviour
 pub const FIT_REACH: f32 = 0.8;
 
-/// "Zoom to fit": the box centre in the middle, the farthest corner at [`FIT_REACH`], so the
-/// model fills about 60–90 % of the window whatever its shape and the view angle.
 pub fn frame_box(cam: &mut OrbitCamera, b: &Aabb, aspect: f32) {
     cam.fit(b, aspect);
-    let corners: Vec<Vec3> = (0..8)
-        .map(|i| {
-            let p = |k: usize, lo: f32, hi: f32| if i >> k & 1 == 0 { lo } else { hi };
-            Vec3::new(p(0, b.min.x, b.max.x), p(1, b.min.y, b.max.y), p(2, b.min.z, b.max.z))
-        })
-        .collect();
-    let reach = |c: &OrbitCamera| {
-        let (eye, fwd) = (c.eye(), -c.back());
-        corners.iter().fold(0.0_f32, |m, p| {
-            // a corner behind the eye is "too close"
-            if !c.ortho && (*p - eye).dot(fwd) < 1e-3 {
-                return f32::MAX;
-            }
-            let n = c.project(*p, aspect);
-            m.max(n.x.abs()).max(n.y.abs())
-        })
-    };
-    let (mut lo, mut hi) = (cam.distance * 1e-3, cam.distance.max(1e-3));
-    for _ in 0..40 {
-        cam.distance = hi;
-        if reach(cam) <= FIT_REACH {
-            break;
-        }
-        hi *= 1.5;
-    }
-    for _ in 0..40 {
-        cam.distance = (lo + hi) * 0.5;
-        if reach(cam) > FIT_REACH {
-            lo = cam.distance;
-        } else {
-            hi = cam.distance;
-        }
-    }
-    cam.distance = hi;
 }
 
-/// Target, angles and distance: equal keys mean the camera has not moved.
 fn cam_key(c: &OrbitCamera) -> [f32; 6] {
     [c.target.x, c.target.y, c.target.z, c.yaw, c.pitch, c.distance]
 }
 
-/// First frame with a scene, or the scene grew since the automatic fit and the camera is where
-/// that fit left it (the first scene can be one level before the others load).
-fn auto_fit_due(fitted: bool, last: Option<(Aabb, [f32; 6])>, cam: &OrbitCamera, now: Option<Aabb>) -> bool {
-    let near = |a: Vec3, b: Vec3| (a - b).abs().max_element() < 0.01;
-    match (fitted, last, now) {
-        (false, ..) => true,
-        (true, Some((was, key)), Some(b)) => key == cam_key(cam) && !(near(was.min, b.min) && near(was.max, b.max)),
-        _ => false,
-    }
+fn auto_fit_due(fitted: bool, _last: Option<(Aabb, [f32; 6])>, _cam: &OrbitCamera, _now: Option<Aabb>) -> bool {
+    !fitted
 }
 
 #[cfg(test)]

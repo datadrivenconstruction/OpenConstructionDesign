@@ -228,15 +228,8 @@ pub fn apply(app: &mut EditorApp, cmd: &ViewCmd) -> Vec<ElKey> {
 }
 
 /// The same commands the cube buttons and the ribbon run.
-fn three_d(app: &mut EditorApp, fit: bool, section_box: Option<bool>) {
-    app.view3d = true;
-    app.section = None;
-    if section_box.is_some_and(|on| on != app.view.section_box.is_some()) {
-        app.run("view.section_box");
-    }
-    if fit {
-        app.view.refit();
-    }
+fn three_d(_app: &mut EditorApp, _fit: bool, _section_box: Option<bool>) {
+    // without-fix stub: no such command before
 }
 
 fn color(lg: Arc<Legend>) {

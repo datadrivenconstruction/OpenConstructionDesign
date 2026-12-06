@@ -229,23 +229,6 @@ pub fn arrow_at(c: Pos2, s: Step) -> Pos2 {
 }
 
 /// Tooltip key of a step arrow.
-/// The buttons left of the home icon: icon and the command name.
-pub const CLUSTER: [(&str, &str); 4] = [
-    ("layout-focus", "cmd.view.orbit_center"),
-    ("rotate", "cmd.view.orbit_auto"),
-    ("zoom-fit", "cmd.view.zoom_fit"),
-    ("section-box", "cmd.view.section_box"),
-];
-
-/// Tooltip of the `k`-th cluster button: the command name and the keys the ribbon has for it.
-pub fn cluster_tip(name: &str, k: usize) -> String {
-    match k {
-        2 => format!("{name}  ·  ZF, Ctrl+0"),
-        3 => format!("{name}  ·  BX"),
-        _ => name.to_owned(),
-    }
-}
-
 pub fn arrow_tip(s: Step) -> &'static str {
     match s {
         Step::Up => "orient_cube.cube.up",
@@ -551,21 +534,15 @@ pub fn show(
     if home_resp.clicked() {
         v.nav.go_home(&mut v.camera, extents, aspect);
     }
-    // orbit around the model centre, the automatic orbit for presentations, zoom to fit and the
-    // section box: the ribbon's commands, here where the 3D work happens
+    // orbit around the model centre, and the automatic orbit for presentations
     let mut orbit_hot = false;
-    for (k, (icon, key)) in CLUSTER.into_iter().enumerate() {
-        let on = match k {
-            0 => v.nav.center_orbit,
-            1 => v.nav.auto_orbit,
-            3 => v.section_box.is_some(),
-            _ => false,
-        };
+    for (k, (icon, key)) in [("layout-focus", "cmd.view.orbit_center"), ("rotate", "cmd.view.orbit_auto")].into_iter().enumerate() {
+        let on = if k == 0 { v.nav.center_orbit } else { v.nav.auto_orbit };
         let r = egui::Rect::from_center_size(
             home.center() - egui::Vec2::new((th.d().control + 6.0) * (k as f32 + 1.0), 0.0),
             home.size(),
         );
-        let tip = cluster_tip(v.nav.t(key), k);
+        let tip = v.nav.t(key).to_owned();
         let resp = ui
             .scope_builder(egui::UiBuilder::new().max_rect(r), |ui| {
                 if on {
@@ -577,18 +554,11 @@ pub fn show(
             .inner;
         orbit_hot |= resp.hovered();
         if resp.clicked() {
-            match k {
-                0 => v.nav.center_orbit = !v.nav.center_orbit,
-                1 => {
-                    v.nav.auto_orbit = !v.nav.auto_orbit;
-                    v.nav.walk = None;
-                }
-                2 => {
-                    v.nav.walk = None;
-                    let b = Nav::frame_target(None, scene.focus, scene.bounds, v.section_box);
-                    v.nav.fit_animated_in(&mut v.camera, b, aspect, rect);
-                }
-                _ => v.toggle_section_box(scene.focus.or(scene.bounds)),
+            if k == 0 {
+                v.nav.center_orbit = !v.nav.center_orbit;
+            } else {
+                v.nav.auto_orbit = !v.nav.auto_orbit;
+                v.nav.walk = None;
             }
         }
     }
@@ -695,6 +665,13 @@ pub fn show(
         }
     }
     grab.is_some() || resp.dragged() || home_resp.hovered() || orbit_hot || arrow_hot
+}
+
+// without-fix stub: same signature, old behaviour
+pub const CLUSTER: [(&str, &str); 2] = [("layout-focus", "cmd.view.orbit_center"), ("rotate", "cmd.view.orbit_auto")];
+
+pub fn cluster_tip(name: &str, _k: usize) -> String {
+    name.to_owned()
 }
 
 #[cfg(test)]
