@@ -167,5 +167,22 @@
  "view_gfx.mat.surface_reset": "Бетти класстын маанилерине кайтаруу",
  "view_gfx.unit.density": "кг/м³",
  "view_gfx.unit.conductivity": "Вт/(м·К)",
- "view_gfx.unit.specific_heat": "Дж/(кг·К)"
+ "view_gfx.unit.specific_heat": "Дж/(кг·К)",
+ "view_props.title": "Көрүнүш: {name}",
+ "view_props.scale": "Масштаб",
+ "view_props.scale_tip": "Көрүнүштүн чийме масштабы: текст, белги жана сызык калыңдыгынын өлчөмүн белгилейт; барактар көрүнүштү ушул масштабда жайгаштырат",
+ "view_props.zoom": "Чоңойтуу",
+ "view_props.detail": "Деталдык деңгээл",
+ "view_props.crop": "Кесүү",
+ "view_props.crop_none": "Жок",
+ "view_props.crop_plan_tip": "План баракта өзүнүн көрүнүш терезеси менен кесилет",
+ "view_props.far_clip": "Алыс кесүү",
+ "view_props.far_clip_tip": "Көрүнүштүн тереңдигинен ары нерселерди жашыруу",
+ "view_props.far_depth": "Көрүнүштүн тереңдиги",
+ "view_props.section_box_tip": "3D көрүнүштү кутуча менен кесүү; өлчөмүн өзгөртүү үчүн туткаларын сүйрөңүз",
+ "view_props.template": "Көрүнүш шаблону",
+ "view_props.template_none": "Жок",
+ "view_props.template_tip": "Шаблон кээ бир касиеттерди башкарат: алар «(шаблон)» болуп көрүнөт жана шаблондо өзгөртүлөт",
+ "view_props.by_template": "{value} (шаблон)",
+ "view_props.refused": "Көрүнүштүн касиеттери өзгөртүлгөн жок: {why}"
 }

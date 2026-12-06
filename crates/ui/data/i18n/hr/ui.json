@@ -132,7 +132,7 @@
  "hint.curtain.first": "Zavjesni zid: odaberite početnu točku · Tab hvatanje · Esc odustani",
  "hint.curtain.next": "Zavjesni zid: odaberite krajnju točku · Space preokret · Esc završi",
  "hint.opening.place": "Otvor: pređite preko zida i kliknite · upišite pomak · Space strana · F zglob · Esc odustani",
- "hint.section.first": "Presjek: odaberite početak i kraj linije · Space preokreni pogled · Esc odustani",
+ "hint.section.first": "Presjek: odaberite početak linije · Esc odustani",
  "status.grid": "Mreža {step} m",
  "status.input": "Unos: {v}",
  "status.on": "uključeno",
@@ -194,5 +194,6 @@
   "one": "# upozorenje",
   "few": "# upozorenja",
   "other": "# upozorenja"
- }
+ },
+ "hint.section.next": "Presjek: odaberite kraj linije, pogled gleda lijevo od nje · Space preokreni pogled · Esc odbaci točku"
 }

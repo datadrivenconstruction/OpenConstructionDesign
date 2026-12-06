@@ -1,3 +1,5 @@
 {
- "plan.hud.fit": "맞춤"
+ "plan.hud.fit": "맞춤",
+ "plan.hud.scale_zoom": "축척 1:{scale} · 확대/축소 {zoom}%",
+ "plan.hud.scale_tip": "클릭: 뷰 속성 (축척, 범위, 상세 수준)"
 }

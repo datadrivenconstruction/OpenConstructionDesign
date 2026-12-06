@@ -167,5 +167,22 @@
  "view_gfx.mat.surface_reset": "将表面重置为类别默认值",
  "view_gfx.unit.density": "kg/m³",
  "view_gfx.unit.conductivity": "W/(m·K)",
- "view_gfx.unit.specific_heat": "J/(kg·K)"
+ "view_gfx.unit.specific_heat": "J/(kg·K)",
+ "view_props.title": "视图：{name}",
+ "view_props.scale": "比例",
+ "view_props.scale_tip": "视图的绘图比例：决定文字、标记和线宽的大小；图纸按此比例放置视图",
+ "view_props.zoom": "缩放",
+ "view_props.detail": "详细程度",
+ "view_props.crop": "裁剪",
+ "view_props.crop_none": "无",
+ "view_props.crop_plan_tip": "平面图在图纸上由其视口裁剪",
+ "view_props.far_clip": "远裁剪",
+ "view_props.far_clip_tip": "隐藏视图深度之外的内容",
+ "view_props.far_depth": "视图深度",
+ "view_props.section_box_tip": "用框裁剪三维视图；拖动其控制柄可调整大小",
+ "view_props.template": "视图样板",
+ "view_props.template_none": "无",
+ "view_props.template_tip": "样板控制部分属性：它们显示为“(样板)”，并在样板中修改",
+ "view_props.by_template": "{value}（样板）",
+ "view_props.refused": "未更改视图属性：{why}"
 }

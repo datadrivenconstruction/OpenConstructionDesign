@@ -130,7 +130,7 @@
  "hint.curtain.first": "Verhoseinä: valitse alkupiste · Tab tartunta · Esc peruuta",
  "hint.curtain.next": "Verhoseinä: valitse loppupiste · Välilyönti käännä · Esc lopeta",
  "hint.opening.place": "Aukko: vie osoitin seinän päälle ja napsauta · kirjoita etäisyys · Välilyönti puoli · F saranat · Esc peruuta",
- "hint.section.first": "Leikkaus: valitse viivan alku ja loppu · Välilyönti käännä näkymä · Esc peruuta",
+ "hint.section.first": "Leikkaus: valitse viivan alku · Esc peruuta",
  "status.grid": "Ruudukko {step} m",
  "status.input": "Syöte: {v}",
  "status.on": "päällä",
@@ -191,5 +191,6 @@
   "=0": "Ei varoituksia",
   "one": "# varoitus",
   "other": "# varoitusta"
- }
+ },
+ "hint.section.next": "Leikkaus: valitse viivan loppu, näkymä katsoo sen vasemmalle puolelle · Välilyönti käännä näkymä · Esc hylkää piste"
 }

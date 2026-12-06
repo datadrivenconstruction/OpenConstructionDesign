@@ -81,5 +81,6 @@
  "api.cmd.supply_fixtures": "Suunnittele vesi ja jätevesi jokaiselle LVI-laitteelle",
  "api.cmd.power_devices": "Suunnittele jakotaulusta laitteita syöttävät piirit",
  "api.cmd.panel_schedule": "Jakotaulun piirit",
- "api.cmd.merge_copy": "Yhdistä kollegan kopio"
+ "api.cmd.merge_copy": "Yhdistä kollegan kopio",
+ "api.cmd.set_3d_view": "Zoomaa 3D-näkymä sopivaksi tai kytke sen leikkauslaatikko päälle tai pois"
 }

@@ -26,6 +26,7 @@ pub const HANDLERS: &[(&str, Handler)] = &[
     ("isolate_elements", isolate_elements),
     ("color_by", color_by),
     ("reset_view", reset_view),
+    ("set_3d_view", set_3d_view),
 ];
 
 /// Legend rows named one by one; rarer values share one "other" row.
@@ -90,6 +91,8 @@ pub enum ViewCmd {
     /// A result card's Select: the selection only.
     Select(Arc<Vec<Key>>),
     Reset,
+    /// Open 3D, fit the model, and turn the section box on or off (`None`: as it is).
+    ThreeD { fit: bool, section_box: Option<bool> },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -522,6 +525,23 @@ fn color_by(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     o.put("by", &json!(by));
     o.put("values", &J::from(values));
     o.put("folded_values", &json!(folded));
+    Ok(o.finish().into())
+}
+
+/// `set_3d_view`: the 3D panel's zoom to fit and section box, as the cube buttons do.
+fn set_3d_view(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
+    let flag = |k: &str| match &a[k] {
+        J::Null => Ok(None),
+        v => v.as_bool().map(Some).ok_or_else(|| format!("{k}: needs true or false")),
+    };
+    let fit = flag("fit")?.unwrap_or(true);
+    let section_box = flag("section_box")?;
+    c.send(FromWorker::View(ViewCmd::ThreeD { fit, section_box }));
+    let mut o = Out::new(c.max_chars);
+    o.put("fit", &json!(fit));
+    if let Some(b) = section_box {
+        o.put("section_box", &json!(b));
+    }
     Ok(o.finish().into())
 }
 

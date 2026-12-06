@@ -81,5 +81,6 @@
  "api.cmd.supply_fixtures": "Her sıhhi tesisat donanımına su ve atık planla",
  "api.cmd.power_devices": "Bir panodan beslenen cihaz devrelerini planla",
  "api.cmd.panel_schedule": "Bir dağıtım panosunun devreleri",
- "api.cmd.merge_copy": "Bir meslektaşın kopyasını birleştir"
+ "api.cmd.merge_copy": "Bir meslektaşın kopyasını birleştir",
+ "api.cmd.set_3d_view": "3B görünümü sığacak şekilde yakınlaştır veya kesit kutusunu aç ya da kapat"
 }

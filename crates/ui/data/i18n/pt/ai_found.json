@@ -38,5 +38,8 @@
  "ai_found.view.hidden": {
   "one": "# elemento oculto",
   "other": "# elementos ocultos"
- }
+ },
+ "ai.tool.set_view_props": "Alteração das propriedades da vista",
+ "ai.tool.create_section": "Criação de um corte",
+ "ai.tool.set_3d_view": "Ajuste da vista 3D"
 }

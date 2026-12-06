@@ -38,5 +38,8 @@
  "ai_found.view.hidden": {
   "one": "# элемент нуусан",
   "other": "# элемент нуусан"
- }
+ },
+ "ai.tool.set_view_props": "Харагдацын шинж чанарыг өөрчилж байна",
+ "ai.tool.create_section": "Огтлол үүсгэж байна",
+ "ai.tool.set_3d_view": "3D харагдацыг тохируулж байна"
 }

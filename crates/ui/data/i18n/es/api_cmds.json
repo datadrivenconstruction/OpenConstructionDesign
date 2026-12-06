@@ -84,5 +84,6 @@
  "api.cmd.supply_fixtures": "Planificar agua y desagüe para cada aparato sanitario",
  "api.cmd.power_devices": "Planificar circuitos que alimentan dispositivos desde un cuadro",
  "api.cmd.panel_schedule": "Circuitos de un cuadro de distribución",
- "api.cmd.merge_copy": "Combinar la copia de un colega"
+ "api.cmd.merge_copy": "Combinar la copia de un colega",
+ "api.cmd.set_3d_view": "Ajustar la vista 3D al zoom o activar o desactivar su caja de sección"
 }

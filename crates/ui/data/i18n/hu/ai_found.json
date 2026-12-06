@@ -38,5 +38,8 @@
  "ai_found.view.hidden": {
   "one": "# elem elrejtve",
   "other": "# elem elrejtve"
- }
+ },
+ "ai.tool.set_view_props": "Nézet tulajdonságainak módosítása",
+ "ai.tool.create_section": "Metszet létrehozása",
+ "ai.tool.set_3d_view": "A 3D nézet beállítása"
 }

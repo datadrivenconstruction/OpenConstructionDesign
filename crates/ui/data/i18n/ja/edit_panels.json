@@ -60,5 +60,6 @@
  "edit_panels.wt.arc_pts": "始点と終点を指定し、次に半径を指定してください",
  "edit_panels.wt.first_pt": "先に始点を指定してください",
  "edit_panels.dim.min_refs": "少なくとも 2 つの参照を指定してください",
- "edit_panels.dim.fail": "寸法を作成できませんでした: {e}"
+ "edit_panels.dim.fail": "寸法を作成できませんでした: {e}",
+ "edit_panels.sec.added_grips": "「{name}」を追加: 矢印をドラッグで向きを反転、破線の端をドラッグで奥行きを設定"
 }

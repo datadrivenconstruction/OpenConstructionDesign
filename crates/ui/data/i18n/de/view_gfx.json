@@ -167,5 +167,22 @@
  "view_gfx.mat.surface_reset": "Oberfläche auf Klassenwerte zurücksetzen",
  "view_gfx.unit.density": "kg/m³",
  "view_gfx.unit.conductivity": "W/(m·K)",
- "view_gfx.unit.specific_heat": "J/(kg·K)"
+ "view_gfx.unit.specific_heat": "J/(kg·K)",
+ "view_props.title": "Ansicht: {name}",
+ "view_props.scale": "Maßstab",
+ "view_props.scale_tip": "Zeichnungsmaßstab der Ansicht: bestimmt die Größe von Text, Tags und Linienstärken; Pläne platzieren die Ansicht in diesem Maßstab",
+ "view_props.zoom": "Zoom",
+ "view_props.detail": "Detailgrad",
+ "view_props.crop": "Zuschneiden",
+ "view_props.crop_none": "Kein",
+ "view_props.crop_plan_tip": "Ein Grundriss wird durch seinen Ansichtsausschnitt auf einem Plan zugeschnitten",
+ "view_props.far_clip": "Ferne Begrenzung",
+ "view_props.far_clip_tip": "Alles jenseits der Ansichtstiefe ausblenden",
+ "view_props.far_depth": "Ansichtstiefe",
+ "view_props.section_box_tip": "3D-Ansicht mit einer Box zuschneiden; ihre Griffe ziehen, um die Größe zu ändern",
+ "view_props.template": "Ansichtsvorlage",
+ "view_props.template_none": "Keine",
+ "view_props.template_tip": "Eine Vorlage steuert einige Eigenschaften: Sie erscheinen als „(Vorlage)“ und werden in der Vorlage geändert",
+ "view_props.by_template": "{value} (Vorlage)",
+ "view_props.refused": "Ansichtseigenschaften nicht geändert: {why}"
 }

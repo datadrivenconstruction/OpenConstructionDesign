@@ -60,5 +60,6 @@
  "edit_panels.wt.arc_pts": "angi start og slutt, deretter radius",
  "edit_panels.wt.first_pt": "angi startpunktet først",
  "edit_panels.dim.min_refs": "angi minst to referanser",
- "edit_panels.dim.fail": "dimensjon ikke opprettet: {e}"
+ "edit_panels.dim.fail": "dimensjon ikke opprettet: {e}",
+ "edit_panels.sec.added_grips": "«{name}» lagt til: dra i pilen for å snu siden og i den stiplede kanten for å sette dybden"
 }

@@ -820,6 +820,38 @@
   "writes": true
  },
  {
+  "id": "set_view_props",
+  "base": "walls",
+  "calls": [
+   {
+    "tool": "set_view_props",
+    "args": {
+     "title": "set_view_props",
+     "view": "level:{level}",
+     "scale": 50,
+     "detail": "fine",
+     "cut": 1.5
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
+  "id": "create_section",
+  "base": "walls",
+  "calls": [
+   {
+    "tool": "create_section",
+    "args": {
+     "title": "create_section",
+     "a": [0.0, -3.0],
+     "b": [10.0, -3.0]
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
   "id": "changeset_of_three",
   "base": "walls",
   "calls": [

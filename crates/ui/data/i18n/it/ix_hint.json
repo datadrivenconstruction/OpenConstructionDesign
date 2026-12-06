@@ -56,5 +56,8 @@
  "ix.snap.param": "parametro",
  "ix.snap.free": "libero",
  "ix.help.title": "Tasti ora: {tool}",
- "ix.now": "Ora"
+ "ix.now": "Ora",
+ "ix.hint.sec_start": "Inizio della linea di sezione",
+ "ix.hint.sec_end": "Fine della linea: aggiunge la sezione",
+ "ix.hint.sec_flip": "Gira il lato della vista"
 }

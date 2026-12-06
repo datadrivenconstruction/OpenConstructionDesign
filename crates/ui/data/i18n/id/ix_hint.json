@@ -56,5 +56,8 @@
  "ix.snap.param": "parameter",
  "ix.snap.free": "bebas",
  "ix.help.title": "Tombol saat ini: {tool}",
- "ix.now": "Sekarang"
+ "ix.now": "Sekarang",
+ "ix.hint.sec_start": "Awal garis potongan",
+ "ix.hint.sec_end": "Akhir garis: menambahkan potongan",
+ "ix.hint.sec_flip": "Balik sisi tampilan"
 }

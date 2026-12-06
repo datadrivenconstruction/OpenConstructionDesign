@@ -130,7 +130,7 @@
  "hint.curtain.first": "Perde duvar: başlangıç noktasını seçin · Tab yakalama · Esc iptal",
  "hint.curtain.next": "Perde duvar: bitiş noktasını seçin · Boşluk çevir · Esc bitir",
  "hint.opening.place": "Açıklık: duvarın üzerine gelin ve tıklayın · ofset yazın · Boşluk taraf · F menteşe · Esc iptal",
- "hint.section.first": "Kesit: çizgi başlangıcını ve bitişini seçin · Boşluk görünümü çevir · Esc iptal",
+ "hint.section.first": "Kesit: çizgi başlangıcını seçin · Esc iptal",
  "status.grid": "Izgara {step} m",
  "status.input": "Giriş: {v}",
  "status.on": "açık",
@@ -191,5 +191,6 @@
   "=0": "Uyarı yok",
   "one": "# uyarı",
   "other": "# uyarı"
- }
+ },
+ "hint.section.next": "Kesit: çizgi bitişini seçin, görünüm çizginin soluna bakar · Boşluk görünümü çevir · Esc noktayı bırak"
 }

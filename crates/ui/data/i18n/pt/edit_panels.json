@@ -60,5 +60,6 @@
  "edit_panels.wt.arc_pts": "informe o início e o fim, depois o raio",
  "edit_panels.wt.first_pt": "informe primeiro o ponto inicial",
  "edit_panels.dim.min_refs": "informe pelo menos duas referências",
- "edit_panels.dim.fail": "cota não criada: {e}"
+ "edit_panels.dim.fail": "cota não criada: {e}",
+ "edit_panels.sec.added_grips": "“{name}” adicionado: arraste a seta para virar o lado e a aresta tracejada para definir a profundidade"
 }

@@ -38,5 +38,8 @@
  "ai_found.view.hidden": {
   "one": "# phần tử đã ẩn",
   "other": "# phần tử đã ẩn"
- }
+ },
+ "ai.tool.set_view_props": "Đổi thuộc tính góc nhìn",
+ "ai.tool.create_section": "Tạo mặt cắt",
+ "ai.tool.set_3d_view": "Điều chỉnh góc nhìn 3D"
 }

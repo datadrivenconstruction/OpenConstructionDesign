@@ -167,5 +167,22 @@
  "view_gfx.mat.surface_reset": "Ripristina la superficie ai valori della classe",
  "view_gfx.unit.density": "kg/m³",
  "view_gfx.unit.conductivity": "W/(m·K)",
- "view_gfx.unit.specific_heat": "J/(kg·K)"
+ "view_gfx.unit.specific_heat": "J/(kg·K)",
+ "view_props.title": "Vista: {name}",
+ "view_props.scale": "Scala",
+ "view_props.scale_tip": "Scala di disegno della vista: imposta la dimensione di testi, etichette e spessori di linea; i fogli collocano la vista a questa scala",
+ "view_props.zoom": "Zoom",
+ "view_props.detail": "Livello di dettaglio",
+ "view_props.crop": "Ritaglio",
+ "view_props.crop_none": "Nessuno",
+ "view_props.crop_plan_tip": "Una pianta viene ritagliata dal suo viewport su un foglio",
+ "view_props.far_clip": "Ritaglio lontano",
+ "view_props.far_clip_tip": "Nascondi ciò che sta oltre la profondità della vista",
+ "view_props.far_depth": "Profondità della vista",
+ "view_props.section_box_tip": "Ritaglia la vista 3D con un box; trascina le sue maniglie per ridimensionarlo",
+ "view_props.template": "Modello di vista",
+ "view_props.template_none": "Nessuno",
+ "view_props.template_tip": "Un modello controlla alcune proprietà: appaiono come «(modello)» e si modificano nel modello",
+ "view_props.by_template": "{value} (modello)",
+ "view_props.refused": "Proprietà della vista non modificate: {why}"
 }

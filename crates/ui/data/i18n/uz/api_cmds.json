@@ -81,5 +81,6 @@
  "api.cmd.supply_fixtures": "Har bir santexnika jihoziga suv va chiqindi suvni rejalashtirish",
  "api.cmd.power_devices": "Shitdan qurilmalarni ta'minlovchi zanjirlarni rejalashtirish",
  "api.cmd.panel_schedule": "Taqsimlash shitining zanjirlari",
- "api.cmd.merge_copy": "Hamkasb nusxasini birlashtirish"
+ "api.cmd.merge_copy": "Hamkasb nusxasini birlashtirish",
+ "api.cmd.set_3d_view": "3D ko'rinishni sig'dirish yoki uning kesim qutisini yoqish va o'chirish"
 }

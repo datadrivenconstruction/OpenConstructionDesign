@@ -167,5 +167,22 @@
  "view_gfx.mat.surface_reset": "Felület visszaállítása az osztály értékeire",
  "view_gfx.unit.density": "kg/m³",
  "view_gfx.unit.conductivity": "W/(m·K)",
- "view_gfx.unit.specific_heat": "J/(kg·K)"
+ "view_gfx.unit.specific_heat": "J/(kg·K)",
+ "view_props.title": "Nézet: {name}",
+ "view_props.scale": "Méretarány",
+ "view_props.scale_tip": "A nézet rajzi méretaránya: ez adja a szövegek, címkék és vonalvastagságok méretét; a lapok ezen a méretarányon helyezik el a nézetet",
+ "view_props.zoom": "Nagyítás",
+ "view_props.detail": "Részletességi szint",
+ "view_props.crop": "Körülvágás",
+ "view_props.crop_none": "Nincs",
+ "view_props.crop_plan_tip": "Az alaprajzot a lapon a nézetablaka vágja körül",
+ "view_props.far_clip": "Távoli vágás",
+ "view_props.far_clip_tip": "A nézetmélységen túli rész elrejtése",
+ "view_props.far_depth": "Nézetmélység",
+ "view_props.section_box_tip": "A 3D nézet körülvágása dobozzal; a fogópontok húzásával átméretezhető",
+ "view_props.template": "Nézetsablon",
+ "view_props.template_none": "Nincs",
+ "view_props.template_tip": "A sablon néhány tulajdonságot vezérel: ezek „(sablon)” formában jelennek meg, és a sablonban módosíthatók",
+ "view_props.by_template": "{value} (sablon)",
+ "view_props.refused": "A nézet tulajdonságai nem változtak: {why}"
 }

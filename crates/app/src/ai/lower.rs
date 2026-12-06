@@ -102,6 +102,8 @@ fn lower_tool(act: &ToolAct) -> Result<Vec<Op>, String> {
             ops
         }
         ToolAct::DeleteLevel { .. } => return Err("deleting a level has no v1 form yet".into()),
+        ToolAct::SetViewProps { .. } => return Err("view properties have no v1 form yet".into()),
+        ToolAct::CreateSection { .. } => return Err("a section view has no v1 form yet".into()),
         ToolAct::PlaceRooms { .. } => return Err("automatic rooms have no v1 form yet".into()),
         ToolAct::AuthorScene(_) => return Err("an authored scene has no v1 form yet".into()),
         ToolAct::CreateRoom(_) => return Err("a room build has no v1 form yet".into()),

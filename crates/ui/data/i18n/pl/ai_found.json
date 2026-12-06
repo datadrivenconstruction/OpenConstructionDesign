@@ -38,5 +38,8 @@
  "ai_found.view.hidden": {
   "one": "# element ukryty",
   "other": "# elementów ukrytych"
- }
+ },
+ "ai.tool.set_view_props": "Zmiana właściwości widoku",
+ "ai.tool.create_section": "Tworzenie przekroju",
+ "ai.tool.set_3d_view": "Dostosowanie widoku 3D"
 }

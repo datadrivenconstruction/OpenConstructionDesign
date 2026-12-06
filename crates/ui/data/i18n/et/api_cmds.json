@@ -81,5 +81,6 @@
  "api.cmd.supply_fixtures": "Planeeri vesi ja kanalisatsioon igale sanitaartehnika seadmele",
  "api.cmd.power_devices": "Planeeri kilbist seadmeid toitvad ahelad",
  "api.cmd.panel_schedule": "Jaotuskilbi ahelad",
- "api.cmd.merge_copy": "Ühenda kolleegi koopia"
+ "api.cmd.merge_copy": "Ühenda kolleegi koopia",
+ "api.cmd.set_3d_view": "Sobita 3D-vaade suumiga või lülita selle lõikekast sisse või välja"
 }

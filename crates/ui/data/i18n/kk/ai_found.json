@@ -38,5 +38,8 @@
  "ai_found.view.hidden": {
   "one": "# элемент жасырылған",
   "other": "# элемент жасырылған"
- }
+ },
+ "ai.tool.set_view_props": "Көрініс сипаттарын өзгерту",
+ "ai.tool.create_section": "Кесінді жасау",
+ "ai.tool.set_3d_view": "3D көріністі реттеу"
 }

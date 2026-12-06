@@ -56,5 +56,8 @@
  "ix.snap.param": "প্যারামিটার",
  "ix.snap.free": "মুক্ত",
  "ix.help.title": "এখনকার কী: {tool}",
- "ix.now": "এখন"
+ "ix.now": "এখন",
+ "ix.hint.sec_start": "সেকশন রেখার শুরু",
+ "ix.hint.sec_end": "রেখার শেষ: সেকশন যোগ করে",
+ "ix.hint.sec_flip": "ভিউয়ের পাশ উল্টান"
 }

@@ -11,5 +11,8 @@
  "ix.snap.wallaxis": "eje del muro",
  "ix.snap.wallface": "cara del muro",
  "ix.snap.grid": "cuadrícula",
- "ix.snap.gridaxis": "eje de cuadrícula"
+ "ix.snap.gridaxis": "eje de cuadrícula",
+ "ix.hint.sec_start": "Inicio de la línea de sección",
+ "ix.hint.sec_end": "Final de la línea: añade la sección",
+ "ix.hint.sec_flip": "Girar el lado de la vista"
 }

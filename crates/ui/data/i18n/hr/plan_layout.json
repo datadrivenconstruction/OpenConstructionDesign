@@ -1,3 +1,5 @@
 {
- "plan.hud.fit": "Prilagodi"
+ "plan.hud.fit": "Prilagodi",
+ "plan.hud.scale_zoom": "Mjerilo 1:{scale} · Zoom {zoom}%",
+ "plan.hud.scale_tip": "Klik: svojstva pogleda (mjerilo, raspon, detalji)"
 }

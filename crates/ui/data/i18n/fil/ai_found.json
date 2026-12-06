@@ -38,5 +38,8 @@
  "ai_found.view.hidden": {
   "one": "# elemento ang nakatago",
   "other": "# elemento ang nakatago"
- }
+ },
+ "ai.tool.set_view_props": "Pagbabago ng mga katangian ng view",
+ "ai.tool.create_section": "Paggawa ng section",
+ "ai.tool.set_3d_view": "Pag-aayos ng 3D view"
 }
