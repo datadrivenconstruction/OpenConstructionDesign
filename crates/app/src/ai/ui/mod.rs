@@ -2242,23 +2242,7 @@ fn zoom(app: &mut EditorApp, b: &Aabb, level: Option<i64>) {
 
 /// One toast for an Apply: the status line that said the same is dropped, and the undo step
 /// reads "AI: <title of the batch>" in Undo and in the toast.
-fn name_applied_step(app: &mut EditorApp, op_seq: i64) {
-    let said = crate::tr("undo.ai_applied", &[]);
-    if app.ed.status.as_deref() == Some(said.as_str()) {
-        app.ed.status = None;
-        app.ed.status_sev = None;
-        app.ed.undo_offer = None;
-    }
-    let Some(batch) = app.ed.model.ai_batches().unwrap_or_default().into_iter().find(|b| b.op_seq == op_seq) else {
-        return;
-    };
-    let name = if batch.title.is_empty() {
-        crate::tr("ai.hist.untitled", &[])
-    } else {
-        crate::tr("undo.ai_step", &[("title", &batch.title)])
-    };
-    app.ed.name_top_step(name);
-}
+fn name_applied_step(_app: &mut EditorApp, _op_seq: i64) {}
 
 /// Toast for the end of an agent proposal's Apply: success, stale hint, or the reason. No journal
 /// seq: the person sees words, not an internal row number. `undo_n` only for the not-refreshed case.
