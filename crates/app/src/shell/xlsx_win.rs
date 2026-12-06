@@ -2269,17 +2269,21 @@ impl EditorApp {
                 })
                 .stable()
                 .open(&mut open);
+            if !idle {
+                dialog = dialog.tall(tall);
+            }
             if let Some(p) = win_pos {
                 dialog = dialog.first_pos(p);
             }
             dialog.show(ctx, |ui| {
                 // the room's bottom before any row lands: egui grows max_rect with what overflows
                 let room_bottom = ui.max_rect().bottom();
-                super::xlsx_head::strip(ui, &head, ru);
-                kit::elided_weak(
-                    ui,
-                    l(lang, "xlw.preview_model_unchanged_workbook_i"),
-                );
+                // the "preview, model unchanged" line rides in the name's tooltip: a line of its own
+                // would cost the table a row
+                let mut wh = head.clone();
+                wh.full = format!("{}
+{}", wh.full, l(lang, "xlw.preview_model_unchanged_workbook_i"));
+                super::xlsx_head::strip(ui, &wh, ru);
                 err_act = error_line(ui, &pv).or(err_act);
                 ui.add_space(SP_SM);
                 {
@@ -2555,13 +2559,20 @@ impl EditorApp {
                         rev: self.ed.cache_key(),
                         lang,
                     };
-                    let out = pv.diff.show(ui, th, &cx, avail);
+                    let mut tools = |ui: &mut egui::Ui, d: &super::xl_diff::DiffState| {
+                        super::xl_issue_list::toolbar(ui, th, d, &pv.report, &pv.path, lang)
+                    };
+                    let out = pv.diff.show_with(ui, th, &cx, avail, &mut tools);
                     tail_top = Some(ui.cursor().top() - ui.spacing().item_spacing.y);
                     show = out.show;
                     zoom = out.zoom;
                     flips = out.flips;
                     dup_new = out.dup_new;
-                    list_note = super::xl_issue_list::toolbar(ui, th, &pv.diff, &pv.report, &pv.path, lang);
+                    list_note = if out.tools_inline {
+                        out.list_note.clone()
+                    } else {
+                        super::xl_issue_list::toolbar(ui, th, &pv.diff, &pv.report, &pv.path, lang)
+                    };
                     if !pv.dup_new.is_empty() {
                         let ru = lang == Lang::Ru;
                         let n = pv.dup_new.len().to_string();

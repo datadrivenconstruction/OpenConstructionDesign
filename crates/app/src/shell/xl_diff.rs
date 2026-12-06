@@ -219,7 +219,13 @@ pub struct Out {
     pub flips: Vec<((String, u32, u32), bool)>,
     /// Rows of a repeated id the user turned into new elements: (sheet, row).
     pub dup_new: Vec<(String, u32)>,
+    /// The list buttons were drawn in the filter row; their message, if one was made.
+    pub list_note: Option<String>,
+    pub tools_inline: bool,
 }
+
+/// Room the list buttons need beside the filter row's own controls.
+const TOOLS_W: f32 = 230.0;
 
 #[derive(Default)]
 struct Labels {
@@ -738,6 +744,19 @@ impl DiffState {
 
     /// Chips, filters, the table and the choice strip of a selected conflict.
     pub fn show(&mut self, ui: &mut egui::Ui, th: &Theme, cx: &Ctx<'_>, max_height: f32) -> Out {
+        self.show_with(ui, th, cx, max_height, &mut |_, _| None)
+    }
+
+    /// `tools` draws the list buttons at the end of the filter row when the row has room for
+    /// them (`Out::tools_inline`), so they take no line of their own.
+    pub fn show_with(
+        &mut self,
+        ui: &mut egui::Ui,
+        th: &Theme,
+        cx: &Ctx<'_>,
+        max_height: f32,
+        tools: &mut dyn FnMut(&mut egui::Ui, &DiffState) -> Option<String>,
+    ) -> Out {
         self.ensure(cx);
         self.set_tones(th);
         let ru = cx.lang == Lang::Ru;
@@ -773,6 +792,10 @@ impl DiffState {
             ui.label(RichText::new(n).color(sec));
             if self.filtered() && ui.small_button(t("xlw.clear_filters")).clicked() {
                 self.clear_filters();
+            }
+            if ui.available_width() >= TOOLS_W {
+                out.tools_inline = true;
+                out.list_note = tools(ui, &*self);
             }
         });
         ui.add_space(space::XS);

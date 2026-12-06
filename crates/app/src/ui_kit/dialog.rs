@@ -91,6 +91,7 @@ pub struct Dialog<'o> {
     title_bar: bool,
     stable: bool,
     mirrored: bool,
+    tall: Option<f32>,
 }
 
 impl<'o> Dialog<'o> {
@@ -112,6 +113,7 @@ impl<'o> Dialog<'o> {
             title_bar: true,
             stable: false,
             mirrored: false,
+            tall: None,
         }
     }
 
@@ -186,6 +188,13 @@ impl<'o> Dialog<'o> {
         self
     }
 
+    /// A table window that may grow past the common room: up to 94 % of the screen's height and
+    /// at most `h`. The common room stays 640 for every other window.
+    pub fn tall(mut self, h: f32) -> Self {
+        self.tall = Some(h);
+        self
+    }
+
     /// Egui id when one window exists per view; the default derives it from the key.
     pub fn id(mut self, id: Id) -> Self {
         self.id = Some(id);
@@ -214,12 +223,16 @@ impl<'o> Dialog<'o> {
             title_bar,
             stable,
             mirrored,
+            tall,
         } = self;
         let id = id.unwrap_or_else(|| Id::new(("ddc.dialog", key.as_str())));
         ddc_ui::z::window(ctx, id);
         let keys = keys_begin(ctx, id, hud);
         let screen = ctx.screen_rect();
-        let room = dialog_room(screen.size());
+        let mut room = dialog_room(screen.size());
+        if let Some(h) = tall {
+            room.y = room.y.max((screen.height() * 0.94).min(h));
+        }
         // egui bounds the body only; the room holds the whole window, frame included
         let frame_h = egui::Frame::window(&ctx.style()).total_margin().sum().y;
         let body_room = Vec2::new(room.x, (room.y - frame_h).max(0.0));
