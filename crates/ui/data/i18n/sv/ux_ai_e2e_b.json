@@ -1,0 +1,9 @@
+{
+ "ai.currency.label": "Valuta för priser",
+ "ai.currency.tip": "Kod med tre bokstäver (ISO 4217) för valutan som priserna ovan anges i. Tom: USD, valutan leverantörer anger priser i. Varje kostnad visas med den.",
+ "ai.currency.bad": "Använd en valutakod med tre bokstäver, till exempel USD eller EUR.",
+ "ai.dock.left": "Docka till vänster",
+ "ai.dock.right": "Docka till höger",
+ "ai.dock.hint": "Fäst assistenten bredvid vyerna: den täcker ingen del av ritningen.",
+ "ai.money": "{amount} {currency}"
+}

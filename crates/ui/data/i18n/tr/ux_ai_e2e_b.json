@@ -1,0 +1,9 @@
+{
+ "ai.currency.label": "Fiyat para birimi",
+ "ai.currency.tip": "Yukarıdaki fiyatların para biriminin üç harfli kodu (ISO 4217). Boş: USD, sağlayıcıların fiyat listelerindeki para birimi. Her maliyet bununla gösterilir.",
+ "ai.currency.bad": "USD veya EUR gibi üç harfli bir para birimi kodu kullanın.",
+ "ai.dock.left": "Sola yerleştir",
+ "ai.dock.right": "Sağa yerleştir",
+ "ai.dock.hint": "Asistanı görünümlerin yanına sabitleyin: çizimin hiçbir yerini kapatmaz.",
+ "ai.money": "{amount} {currency}"
+}
