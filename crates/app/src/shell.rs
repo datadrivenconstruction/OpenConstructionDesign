@@ -851,7 +851,7 @@ impl EditorApp {
                 ed.selection = ed.walls.iter().map(|w| Sel::Wall(w.id)).collect();
             }
             "view.plan" | "view.plan_here" => {
-                if !self.view3d
+                if false
                     && self.section.is_none()
                     && crate::sheet_view::active().is_none()
                     && crate::drafting_view::active().is_none()
@@ -900,6 +900,7 @@ impl EditorApp {
                     "cmd_buttons.underlay.on"
                 };
                 let msg = self.sh.cat.t(key);
+                ed.status = Some(msg.clone());
                 self.sh.toasts.push(Level::Info, msg, None);
             }
             "view.section_box" => {
@@ -934,6 +935,7 @@ impl EditorApp {
                     Units::Imperial => "cmd_buttons.units.imperial",
                 };
                 let msg = self.sh.cat.t(key);
+                ed.status = Some(msg.clone());
                 // the toast's button switches back: the press is never a one-way door
                 let back = self.sh.cat.t("cmd_buttons.units.back");
                 self.sh.toasts.push_cmd(Level::Info, msg, back, "mgr.units");
