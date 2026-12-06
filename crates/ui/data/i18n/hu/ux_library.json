@@ -4,7 +4,7 @@
  "ux_library.from_file_off": "Itt nincs könyvtármappa: a családfájlok az asztali alkalmazásban tölthetők be",
  "ux_library.file_filter": "Családfájlok",
  "ux_library.file_title": "Családfájl betöltése",
- "ux_library.preview": "{file} előnézete — családok: {n}",
+ "ux_library.preview": "{file} előnézete · családok: {n}",
  "ux_library.add": "Hozzáadás a Saját könyvtárhoz",
  "ux_library.add_tip": "Az ellenőrzött családokat a könyvtármappába menti; a projekt nem változik",
  "ux_library.cancel": "Mégse",

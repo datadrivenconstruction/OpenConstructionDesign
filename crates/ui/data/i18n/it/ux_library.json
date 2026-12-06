@@ -4,7 +4,7 @@
  "ux_library.from_file_off": "Qui non c’è una cartella della libreria: i file di famiglia si caricano nell’app desktop",
  "ux_library.file_filter": "File di famiglia",
  "ux_library.file_title": "Carica un file di famiglia",
- "ux_library.preview": "Anteprima di {file} — famiglie: {n}",
+ "ux_library.preview": "Anteprima di {file} · famiglie: {n}",
  "ux_library.add": "Aggiungi a La mia libreria",
  "ux_library.add_tip": "Salva le famiglie verificate nella cartella della libreria; il progetto non cambia",
  "ux_library.cancel": "Annulla",

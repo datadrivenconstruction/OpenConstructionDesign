@@ -4,7 +4,7 @@
  "ux_library.from_file_off": "لا يوجد مجلد مكتبة هنا: تُحمَّل ملفات العائلات في تطبيق سطح المكتب",
  "ux_library.file_filter": "ملفات العائلات",
  "ux_library.file_title": "تحميل ملف عائلة",
- "ux_library.preview": "معاينة {file} — العائلات: {n}",
+ "ux_library.preview": "معاينة {file} · العائلات: {n}",
  "ux_library.add": "إضافة إلى مكتبتي",
  "ux_library.add_tip": "يحفظ العائلات المفحوصة في مجلد مكتبتك؛ لا يتغير المشروع",
  "ux_library.cancel": "إلغاء",

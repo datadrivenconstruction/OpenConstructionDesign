@@ -4,7 +4,7 @@
  "ux_library.from_file_off": "Her er ingen biblioteksmappe: familiefiler indlæses i skrivebordsappen",
  "ux_library.file_filter": "Familiefiler",
  "ux_library.file_title": "Indlæs en familiefil",
- "ux_library.preview": "Forhåndsvisning af {file} — familier: {n}",
+ "ux_library.preview": "Forhåndsvisning af {file} · familier: {n}",
  "ux_library.add": "Føj til Mit bibliotek",
  "ux_library.add_tip": "Gemmer de kontrollerede familier i din biblioteksmappe; projektet ændres ikke",
  "ux_library.cancel": "Annuller",

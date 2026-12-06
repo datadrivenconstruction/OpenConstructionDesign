@@ -4,7 +4,7 @@
  "ux_library.from_file_off": "אין כאן תיקיית ספרייה: קובצי משפחות נטענים ביישום השולחני",
  "ux_library.file_filter": "קובצי משפחות",
  "ux_library.file_title": "טעינת קובץ משפחה",
- "ux_library.preview": "תצוגה מקדימה של {file} — משפחות: {n}",
+ "ux_library.preview": "תצוגה מקדימה של {file} · משפחות: {n}",
  "ux_library.add": "הוספה לספרייה שלי",
  "ux_library.add_tip": "שומר את המשפחות שנבדקו בתיקיית הספרייה שלך; הפרויקט אינו משתנה",
  "ux_library.cancel": "ביטול",

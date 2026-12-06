@@ -4,7 +4,7 @@
  "ux_library.from_file_off": "এখানে লাইব্রেরি ফোল্ডার নেই: ফ্যামিলি ফাইল ডেস্কটপ অ্যাপে লোড হয়",
  "ux_library.file_filter": "ফ্যামিলি ফাইল",
  "ux_library.file_title": "ফ্যামিলি ফাইল লোড করুন",
- "ux_library.preview": "{file}-এর প্রিভিউ — ফ্যামিলি: {n}",
+ "ux_library.preview": "{file}-এর প্রিভিউ · ফ্যামিলি: {n}",
  "ux_library.add": "আমার লাইব্রেরিতে যোগ করুন",
  "ux_library.add_tip": "যাচাই করা ফ্যামিলিগুলো আপনার লাইব্রেরি ফোল্ডারে সংরক্ষণ করে; প্রকল্প বদলায় না",
  "ux_library.cancel": "বাতিল",
