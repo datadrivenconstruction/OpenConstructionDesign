@@ -28,7 +28,7 @@ jobs:
         timeout-minutes: 15
         run: |
           mkdir -p shots
-          room='mode wall\nat 0,0\nat 6,0\nat 6,4\nat 0,4\nat 0,0\nkey escape\nmode select\nfit\nframes 4'
+          room='mode wall\nhover 0,0\nframes 2\nat 0,0\nat 6,0\nat 6,4\nat 0,4\nat 0,0\nkey escape\nmode select\nfit\nframes 4'
           scene() {
             for l in en de ar; do
               for t in light dark; do
@@ -38,12 +38,9 @@ jobs:
               done
             done
           }
-          scene label 'dbl 3,2
-frames 4'
-          scene panel 'at 4.5,3.2
-frames 4'
-          scene ribbon 'tab arch
-frames 4'
+          scene label 'dbl 3,2\nframes 4'
+          scene panel 'at 4.5,3.2\nframes 4'
+          scene ribbon 'tab arch\nframes 4'
           ls shots
       - uses: actions/upload-artifact@v4
         if: always()
