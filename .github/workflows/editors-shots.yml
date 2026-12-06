@@ -42,7 +42,7 @@ jobs:
           }
           # slab: the floor tool with Finish / Cancel, then the created hint after a click inside the walls
           scene slab-tool 1366x800 "$house" 'run arch.floor\nframes 4\nat 1,1\nat 6,1\nframes 4'
-          scene slab-made 1366x800 "$house" 'run arch.floor\nframes 4\nat 4,2.5\nframes 4'
+          scene slab-made 1366x800 "$house" 'run arch.floor\nframes 4\nat 1,1\nat 6,1\nat 6,4\nat 1,4\nkey enter\nframes 6'
           # stair: an L stair with a railing selected, the bar with run, railings and checks
           scene stair-bar 1366x800 'frames 2' 'click-demo stair\nfit\nframes 6'
           # C8: a wall selected, Edit type beside the type picker in Properties
