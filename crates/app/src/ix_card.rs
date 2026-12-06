@@ -8,6 +8,11 @@ use crate::refusals::{fix_label, run_fix};
 use crate::shell::EditorApp;
 use egui;
 
+/// The line of the current step of the running tool (`hint.<tool>.<step>`) in the UI language.
+pub fn step_line(app: &EditorApp) -> Option<String> {
+    app.step_hint_text()
+}
+
 /// Draw the card while a tool runs and the preference is on. The card takes no pointer
 /// input; only the fix buttons do, and only while a refusal offers them.
 pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
@@ -16,6 +21,8 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
     if !app.prefs.hint_card || (*ed.ix.scope() == Scope::Idle && offer.is_none()) {
         return;
     }
+    let step = step_line(app);
+    let ed = &app.ed;
     let rows = ed.ix.hint_rows(ed);
     let vals = ed.ix.value_rows(ed);
     let refusal = ed.ix.refusal_text().or_else(|| {
@@ -50,7 +57,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
                         }
                     });
                 }
-                ddc_ui::hint_card::draw(ui, &rows, &vals, refusal.as_deref());
+                ddc_ui::hint_card::draw_step(ui, step.as_deref(), &rows, &vals, refusal.as_deref());
             });
         });
     if let Some(f) = chosen {
