@@ -77,6 +77,15 @@ pub fn ifc(a: &mut EditorApp, schema: ddc_io::ifc::IfcSchema) {
         watch: crate::jobs::Watch::new("job.title.export", ctl),
     };
     SAVE.with(|s| *s.borrow_mut() = Some(w));
+    // without side: the whole save in this frame
+    while saving() {
+        SAVE.with(|s| {
+            if let Some(w) = s.borrow_mut().as_mut() {
+                w.shown = true;
+            }
+        });
+        pump(a);
+    }
 }
 
 /// Per frame: one stage of a running browser save at most.
