@@ -1750,12 +1750,11 @@ mod tests {
     /// Whether the library window is drawn after three frames of the browser windows.
     fn library_drawn(a: &mut EditorApp, ctx: &egui::Context, th: &mut Theme) -> bool {
         let id = egui::Id::new(("ddc.dialog", "component_library"));
-        let mut on = false;
         for _ in 0..3 {
-            let p = crate::layout_contract::pass(ctx, th, id, vec![], &mut |ctx: &egui::Context| windows(ctx, a));
-            on = p.inner.is_some();
+            crate::layout_contract::pass(ctx, th, id, vec![], &mut |ctx: &egui::Context| windows(ctx, a));
         }
-        on
+        // the area's state outlives the window: only the visible layers tell what was drawn
+        ctx.memory(|m| m.areas().visible_layer_ids().iter().any(|l| l.id == id))
     }
 
     const JOB_FAM: &str = "family Job Crate\ncategory generic\nhost floor\n\
