@@ -413,6 +413,12 @@ pub(crate) fn under_a_window(ctx: &egui::Context, r: egui::Rect, own: egui::Id) 
     })
 }
 
+/// The toast stack of the last frame: it lies over the HUD and would take its clicks.
+fn toasts(ctx: &egui::Context) -> Option<egui::Rect> {
+    let layer = egui::LayerId::new(ddc_ui::z::Z::Toast.order(), egui::Id::new("ddc.toasts"));
+    ctx.memory(|m| m.areas().is_visible(&layer).then(|| m.area_rect(layer.id)).flatten())
+}
+
 pub fn ui(app: &mut EditorApp, ctx: &egui::Context, canvas: egui::Rect, fire: &mut Vec<String>) {
     // stays None unless the HUD is drawn this frame
     let last = app.quick.hud.rect.take();
@@ -520,7 +526,7 @@ pub fn ui(app: &mut EditorApp, ctx: &egui::Context, canvas: egui::Rect, fire: &m
     let at = place(at, size, canvas, &corner);
     // … and off the marks of the view: its bottom row and the dimensions of the selection
     let marks: Vec<_> =
-        keep_clear::marks(ctx).into_iter().chain(corner.iter().map(|r| (Mark::Row, *r))).collect();
+        keep_clear::marks(ctx).into_iter().chain(corner.iter().chain(&toasts(ctx)).map(|r| (Mark::Row, *r))).collect();
     let edge = canvas.shrink(EDGE);
     let inner = app.quick.hud.area.map_or(edge, |a| edge.intersect(a.shrink(space::XS)));
     let in_use = ctx.wants_keyboard_input()
