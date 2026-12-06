@@ -1,0 +1,9 @@
+{
+ "ai.currency.label": "Valuta for priser",
+ "ai.currency.tip": "Kode på tre bokstaver (ISO 4217) for valutaen prisene over er i. Tom: USD, valutaen leverandører oppgir priser i. Alle kostnader vises med den.",
+ "ai.currency.bad": "Bruk en valutakode på tre bokstaver, for eksempel USD eller EUR.",
+ "ai.dock.left": "Fest til venstre",
+ "ai.dock.right": "Fest til høyre",
+ "ai.dock.hint": "Fest assistenten ved siden av visningene: den dekker ingen del av tegningen.",
+ "ai.money": "{amount} {currency}"
+}

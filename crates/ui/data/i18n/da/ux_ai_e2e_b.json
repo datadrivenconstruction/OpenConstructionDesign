@@ -1,0 +1,9 @@
+{
+ "ai.currency.label": "Valuta for priser",
+ "ai.currency.tip": "Kode på tre bogstaver (ISO 4217) for valutaen, priserne ovenfor er i. Tom: USD, valutaen udbydere angiver priser i. Alle omkostninger vises med den.",
+ "ai.currency.bad": "Brug en valutakode på tre bogstaver, f.eks. USD eller EUR.",
+ "ai.dock.left": "Fastgør til venstre",
+ "ai.dock.right": "Fastgør til højre",
+ "ai.dock.hint": "Fastgør assistenten ved siden af visningerne: den dækker ingen del af tegningen.",
+ "ai.money": "{amount} {currency}"
+}

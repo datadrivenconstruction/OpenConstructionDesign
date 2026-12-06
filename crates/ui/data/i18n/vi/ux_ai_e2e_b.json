@@ -1,0 +1,9 @@
+{
+ "ai.currency.label": "Đơn vị tiền của giá",
+ "ai.currency.tip": "Mã ba chữ cái (ISO 4217) của đơn vị tiền của các giá ở trên. Để trống: USD, đơn vị tiền nhà cung cấp dùng để niêm yết giá. Mọi chi phí đều hiển thị kèm mã này.",
+ "ai.currency.bad": "Dùng mã tiền tệ ba chữ cái, ví dụ USD hoặc EUR.",
+ "ai.dock.left": "Neo bên trái",
+ "ai.dock.right": "Neo bên phải",
+ "ai.dock.hint": "Ghim trợ lý bên cạnh các khung nhìn: không che phần nào của bản vẽ.",
+ "ai.money": "{amount} {currency}"
+}
