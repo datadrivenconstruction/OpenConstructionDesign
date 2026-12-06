@@ -1,5 +1,6 @@
 {
  "undo.action": "Cofnij",
  "undo.action_keys": "Cofnij ({keys})",
- "undo.ai_applied": "Zmiany zastosowane"
+ "undo.ai_applied": "Zmiany zastosowane",
+ "undo.ai_step": "AI: {title}"
 }

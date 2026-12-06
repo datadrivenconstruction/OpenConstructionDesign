@@ -1,5 +1,6 @@
 {
  "undo.action": "Rückgängig",
  "undo.action_keys": "Rückgängig ({keys})",
- "undo.ai_applied": "Änderungen übernommen"
+ "undo.ai_applied": "Änderungen übernommen",
+ "undo.ai_step": "KI: {title}"
 }

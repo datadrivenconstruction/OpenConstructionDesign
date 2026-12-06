@@ -1,5 +1,6 @@
 {
  "undo.action": "Annuler",
  "undo.action_keys": "Annuler ({keys})",
- "undo.ai_applied": "Modifications appliquées"
+ "undo.ai_applied": "Modifications appliquées",
+ "undo.ai_step": "IA: {title}"
 }

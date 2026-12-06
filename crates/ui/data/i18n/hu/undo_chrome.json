@@ -1,5 +1,6 @@
 {
  "undo.action": "Visszavonás",
  "undo.action_keys": "Visszavonás ({keys})",
- "undo.ai_applied": "Módosítások alkalmazva"
+ "undo.ai_applied": "Módosítások alkalmazva",
+ "undo.ai_step": "MI: {title}"
 }
