@@ -203,3 +203,120 @@ fn qa_layout_en_1920() {
 fn qa_layout_ru_1920() {
     sweep(Lang::Ru, (1920.0, 1080.0));
 }
+
+/// Runs `f` on a thread with the stack a whole shell frame needs.
+fn on_big_stack(f: impl FnOnce() + Send + 'static) {
+    std::thread::Builder::new().stack_size(16 << 20).spawn(f).unwrap().join().unwrap();
+}
+
+/// What a command said: the status line and the toasts.
+fn said(a: &EditorApp) -> (Option<String>, Vec<String>) {
+    (a.ed.status.clone(), a.sh.toasts.live.iter().map(|t| t.text.clone()).collect())
+}
+
+/// With nothing selected, a Modify tool that would only say so is dimmed with that reason: it
+/// says something else once walls are selected, so the message was about the selection.
+#[test]
+fn ribbon_dims_tools_that_only_ask_for_a_selection() {
+    on_big_stack(|| {
+        isolate();
+        let screen = (1920.0, 1080.0);
+        let reg = Registry::builtin();
+        let ids: Vec<String> = reg
+            .all()
+            .iter()
+            .filter(|c| c.on("R"))
+            .filter(|c| {
+                (c.tab.as_deref() == Some("modify") && ddc_ui::widgets::ribbon::group_name(c) == "modify")
+                    || c.context.iter().any(|k| k == "*")
+            })
+            .map(|c| c.id.clone())
+            .collect();
+        let mut bad = vec![];
+        let mut dead = 0;
+        for id in &ids {
+            let mut a: EditorApp = app_in(Lang::En);
+            let (ctx, mut th) = driven_ctx();
+            step(&mut a, &ctx, &mut th, screen, vec![]);
+            let live = a.sh.ribbon.enabled(&reg, id);
+            a.ed.status = None;
+            let (before, rev) = (said(&a), a.ed.revision);
+            a.run(id);
+            let empty = said(&a);
+            if empty == before || a.active_command().is_some() || a.ed.revision != rev || !a.ed.selection.is_empty() {
+                continue;
+            }
+            let mut b: EditorApp = app_in(Lang::En);
+            crate::layout_contract::select_room_walls(&mut b);
+            let (ctx, mut th) = driven_ctx();
+            step(&mut b, &ctx, &mut th, screen, vec![]);
+            b.ed.status = None;
+            let base = said(&b).1;
+            b.run(id);
+            let picked = said(&b);
+            let picked = (picked.0, picked.1.into_iter().filter(|t| !base.contains(t)).collect::<Vec<_>>());
+            let empty = (empty.0, empty.1.into_iter().filter(|t| !before.1.contains(t)).collect::<Vec<_>>());
+            if picked == empty {
+                continue;
+            }
+            dead += 1;
+            if live {
+                bad.push(format!("{id}: says {empty:?} with nothing selected, yet it is not dimmed"));
+            }
+        }
+        assert!(dead >= 5, "only {dead} selection dead ends found among {ids:?}");
+        assert!(bad.is_empty(), "{} tools:\n{}", bad.len(), bad.join("\n"));
+    });
+}
+
+/// The tools folded into the tab row run what their buttons run: the type editor from Manage,
+/// the schedule layout from View.
+#[test]
+fn ribbon_strip_icons_open_their_windows() {
+    on_big_stack(|| {
+        isolate();
+        let screen = (1920.0, 1080.0);
+        let mut bad = vec![];
+        for (tab, id) in [("manage", "mgr.types"), ("view", "view.schedule")] {
+            let mut a: EditorApp = app_in(Lang::De);
+            let (ctx, mut th) = driven_ctx();
+            step(&mut a, &ctx, &mut th, screen, vec![]);
+            a.sh.ribbon.collapsed = true;
+            a.sh.ribbon.peek = false;
+            a.sh.ribbon.tab = tab.into();
+            let mut p = Probe::default();
+            for _ in 0..3 {
+                p = step(&mut a, &ctx, &mut th, screen, vec![]);
+            }
+            let label = a.sh.cat.t(&format!("cmd.{id}"));
+            let Some(at) = p
+                .controls
+                .iter()
+                .filter(|c| c.label == label || c.label.starts_with(&format!("{label} (")))
+                .min_by(|x, y| x.rect.top().total_cmp(&y.rect.top()))
+                .map(|c| c.rect.center())
+            else {
+                bad.push(format!("{tab}: no {label:?} in the tab row"));
+                continue;
+            };
+            a.sh.palette.recent.clear();
+            let press = |pressed| egui::Event::PointerButton {
+                pos: at,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            };
+            step(&mut a, &ctx, &mut th, screen, vec![egui::Event::PointerMoved(at)]);
+            step(&mut a, &ctx, &mut th, screen, vec![press(true)]);
+            step(&mut a, &ctx, &mut th, screen, vec![press(false)]);
+            for _ in 0..3 {
+                step(&mut a, &ctx, &mut th, screen, vec![]);
+            }
+            let opened = a.sh.palette.recent.first().map(String::as_str) == Some(id);
+            if !opened {
+                bad.push(format!("{tab}: a click on {label:?} at {at:?} opened nothing"));
+            }
+        }
+        assert!(bad.is_empty(), "{bad:#?}");
+    });
+}

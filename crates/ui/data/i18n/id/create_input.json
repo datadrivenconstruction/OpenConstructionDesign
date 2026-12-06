@@ -1,6 +1,6 @@
 {
- "cmd.mod.divide": "Bagi",
- "cmd.mod.divide.short": "Bagi",
+ "cmd.mod.divide": "Bagi rata",
+ "cmd.mod.divide.short": "Bagi rata",
  "cmd.mod.divide.desc": "Membagi dinding menjadi bagian sama besar sekaligus. Ketik jumlah bagian, lalu klik dinding.",
  "whereis.mod.divide": "bagi, bagian sama besar, potong jadi beberapa bagian, segmen dinding",
  "hint.split.parts": "Bagi: klik dinding · angka — jumlah bagian (2–100) · Esc — batal",

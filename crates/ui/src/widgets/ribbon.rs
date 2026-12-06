@@ -8,7 +8,7 @@
 use super::ribbon_layout::{self as rl, GroupIn, ItemIn, KeyTips, Size, SplitState, Stage};
 use super::ribbon_layout::{TipHit, TipLevel};
 use crate::px;
-use crate::theme::{ribbon as k, stroke, Role, Width};
+use crate::theme::{ribbon as k, space, stroke, Role, Width};
 use crate::icons::{tint, IconCache, Tint};
 use crate::{Catalog, Command, Lang, Registry, Theme};
 use egui::{pos2, vec2, Align2, Color32, FontId, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, Vec2};
@@ -46,6 +46,35 @@ pub struct Ribbon {
     tips: KeyTips,
     /// Commands of a tab that its band folded into a drop-down or the overflow menu last frame.
     folded: Option<(String, HashSet<String>)>,
+    /// The language of this frame runs right to left: the whole ribbon is drawn mirrored.
+    rtl: bool,
+}
+
+/// `r` mirrored inside `span` when `rtl`: right-to-left languages read the ribbon from the right.
+fn mirror(rtl: bool, span: Rect, r: Rect) -> Rect {
+    if !rtl {
+        return r;
+    }
+    let s = span.left() + span.right();
+    Rect::from_x_y_ranges((s - r.right())..=(s - r.left()), r.y_range())
+}
+
+/// `x` mirrored inside `span` when `rtl`.
+fn mirror_x(rtl: bool, span: Rect, x: f32) -> f32 {
+    if rtl {
+        span.left() + span.right() - x
+    } else {
+        x
+    }
+}
+
+/// Text anchored at the start of a line: the left end, or the right one in right-to-left text.
+fn start_align(rtl: bool) -> Align2 {
+    if rtl {
+        Align2::RIGHT_CENTER
+    } else {
+        Align2::LEFT_CENTER
+    }
 }
 
 /// `tabs` with the known ones of `first` moved to the front in that order.
@@ -184,6 +213,7 @@ impl Default for Ribbon {
             trailing: None,
             tips: KeyTips::default(),
             folded: None,
+            rtl: false,
         }
     }
 }
@@ -554,6 +584,8 @@ impl Ribbon {
         active: Option<&str>,
     ) -> Option<String> {
         let wc = th.ribbon_class(ui.ctx().screen_rect().width());
+        self.rtl = cat.lang.is_rtl();
+        let rtl = self.rtl;
         self.normalize_tab(&reg.tabs());
         ui.spacing_mut().item_spacing.y = 0.0;
         let typed = self.tip_input(ui);
@@ -604,7 +636,7 @@ impl Ribbon {
         let end_w = if self.trailing_w > 0.0 { self.trailing_w + crate::theme::space::XS } else { 0.0 };
         self.trailing = (end_w > 0.0).then(|| {
             let x1 = strip.right() - toggle_w;
-            Rect::from_x_y_ranges((x1 - self.trailing_w)..=x1, strip.y_range())
+            mirror(rtl, strip, Rect::from_x_y_ranges((x1 - self.trailing_w)..=x1, strip.y_range()))
         });
         let more_w = 28.0;
         let (shown, hidden) = fit_tabs(&widths, strip.width() - toggle_w - end_w, more_w, active_tab);
@@ -623,6 +655,7 @@ impl Ribbon {
                 .layout_no_wrap(shown_name(name), font.clone(), Color32::PLACEHOLDER);
             let r = Rect::from_min_size(pos2(x, strip.top()), Vec2::new(widths[i], k::TAB_H));
             x = r.right();
+            let r = mirror(rtl, strip, r);
             let resp = ui.interact(r, ui.id().with(("tab", t.as_str())), Sense::click());
             resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, on, name.as_str()));
             let hov = fade(ui, th, resp.id, resp.hovered() && !on);
@@ -660,9 +693,7 @@ impl Ribbon {
                     // tabs only: the band opens over the canvas; the open tab closes it
                     self.peek = !(on && self.peek);
                     self.tab = t.clone();
-                } else if on {
-                    self.collapsed = true;
-                } else {
+                } else if !on {
                     self.tab = t.clone();
                 }
             }
@@ -672,6 +703,7 @@ impl Ribbon {
                 pos2(x, strip.top() + 4.0),
                 Vec2::new(more_w, k::TAB_H - 8.0),
             );
+            let r = mirror(rtl, strip, r);
             let resp = ui.interact(r, ui.id().with("ribbon.tabs.more"), Sense::click());
             let fg = super::paint_state(ui, th, r, &resp, false);
             // painted dots: the UI font has no ellipsis-in-a-box glyph
@@ -691,9 +723,10 @@ impl Ribbon {
             });
         }
         let picked = self.strip_tools(ui, th, cat, reg, icons, x, strip, toggle_w + end_w);
-        let cr = Rect::from_center_size(
-            strip.right_center() - Vec2::new(16.0, 0.0),
-            Vec2::splat(24.0),
+        let cr = mirror(
+            rtl,
+            strip,
+            Rect::from_center_size(strip.right_center() - Vec2::new(16.0, 0.0), Vec2::splat(24.0)),
         );
         let resp = ui.interact(cr, ui.id().with("ribbon.toggle"), Sense::click());
         let fg = super::paint_state(ui, th, cr, &resp, false);
@@ -763,11 +796,13 @@ impl Ribbon {
         }
         let mut out = None;
         let h = STRIP_BTN;
+        let rtl = self.rtl;
         let mut xr = right;
         if search_on {
             let w = if full { SEARCH_W } else { STRIP_BTN };
             let r = Rect::from_min_size(pos2(xr - w, strip.center().y - h / 2.0), vec2(w, h));
             xr = r.left() - crate::theme::space::XS;
+            let r = mirror(rtl, strip, r);
             let label = cat.t("ribbon.search");
             let resp = ui.interact(r, ui.id().with("ribbon.search"), Sense::click());
             resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label.as_str()));
@@ -779,13 +814,19 @@ impl Ribbon {
                 if resp.hovered() {
                     p.rect_filled(r, th.control_radius(), th.hover_fill());
                 }
-                ic = Rect::from_center_size(pos2(r.left() + crate::theme::space::SM + STRIP_ICON / 2.0, r.center().y), Vec2::splat(STRIP_ICON));
-                let kw = if keys.is_empty() { 0.0 } else { super::paint_keycaps(p, th, r.right_center() - vec2(crate::theme::space::XS, 0.0), &keys) };
-                let clip = Rect::from_min_max(pos2(ic.right() + crate::theme::space::SM, r.top()), pos2(r.right() - kw - crate::theme::space::SM, r.bottom()));
+                ic = mirror(rtl, r, Rect::from_center_size(pos2(r.left() + crate::theme::space::SM + STRIP_ICON / 2.0, r.center().y), Vec2::splat(STRIP_ICON)));
+                let kw = if keys.is_empty() { 0.0 } else { super::keycaps_width(p, th, &keys) };
+                if kw > 0.0 {
+                    let end = mirror_x(rtl, r, r.right() - crate::theme::space::XS);
+                    let right = if rtl { end + kw } else { end };
+                    super::paint_keycaps(p, th, pos2(right, r.center().y), &keys);
+                }
+                let clip = Rect::from_min_max(pos2(r.left() + crate::theme::space::SM + STRIP_ICON + crate::theme::space::SM, r.top()), pos2(r.right() - kw - crate::theme::space::SM, r.bottom()));
+                let clip = mirror(rtl, r, clip);
                 p.with_clip_rect(clip).text(
-                    pos2(clip.left(), r.center().y),
-                    Align2::LEFT_CENTER,
-                    &label,
+                    pos2(if rtl { clip.right() } else { clip.left() }, r.center().y),
+                    start_align(rtl),
+                    crate::rtl::display(&label),
                     th.font(Role::Body),
                     th.c("text.placeholder"),
                 );
@@ -802,18 +843,20 @@ impl Ribbon {
             let w = if full { ai_full } else { STRIP_BTN };
             let r = Rect::from_min_size(pos2(xr - w, strip.center().y - h / 2.0), vec2(w, h));
             xr = r.left() - crate::theme::space::XS;
+            let r = mirror(rtl, strip, r);
             let resp = ui.interact(r, ui.id().with("ribbon.ask_ai"), Sense::click());
             resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, ai_label.as_str()));
             let fg = super::paint_state(ui, th, r, &resp, false);
             let ic = if full {
-                Rect::from_center_size(pos2(r.left() + crate::theme::space::SM + STRIP_ICON / 2.0, r.center().y), Vec2::splat(STRIP_ICON))
+                mirror(rtl, r, Rect::from_center_size(pos2(r.left() + crate::theme::space::SM + STRIP_ICON / 2.0, r.center().y), Vec2::splat(STRIP_ICON)))
             } else {
                 Rect::from_center_size(r.center(), Vec2::splat(STRIP_ICON))
             };
             // violet only for AI: the glyph carries it, the label stays in the text ink
             icons.paint(ui, crate::icons::ctl::AI, STRIP_ICON as u32, ic, th.c("ai.accent"));
             if full {
-                ui.painter().text(pos2(ic.right() + crate::theme::space::SM, r.center().y), Align2::LEFT_CENTER, crate::rtl::display(&ai_label), font.clone(), fg);
+                let x = if rtl { ic.left() - crate::theme::space::SM } else { ic.right() + crate::theme::space::SM };
+                ui.painter().text(pos2(x, r.center().y), start_align(rtl), crate::rtl::display(&ai_label), font.clone(), fg);
             }
             if super::rich_tooltip(resp, th, &ai_label, "", "").clicked() {
                 out = Some(ASK_AI_CMD.to_string());
@@ -824,18 +867,43 @@ impl Ribbon {
         let pins = if self.collapsed { self.pinned(reg) } else { folded };
         if !pins.is_empty() {
             let fit = (((xr - gap) - (tabs_end + gap)) / STRIP_BTN).floor().max(0.0) as usize;
+            let pins: Vec<String> = pins.into_iter().take(fit.min(PINNED_MAX)).collect();
+            // the collapsed ribbon names its tools when the row has room for every caption
+            let cap_font = th.font(Role::RibbonLabel);
+            let caps: Vec<String> = pins.iter().filter_map(|id| reg.get(id)).map(|c| short_label(cat, c)).collect();
+            let cap_ws: Vec<f32> = caps.iter().map(|c| text_w(ui, c, &cap_font) + crate::theme::space::SM).collect();
+            // first tools first: each takes its caption while the rest still fit as icons
+            let mut budget = (xr - gap) - (tabs_end + gap) - pins.len() as f32 * STRIP_BTN;
+            let named: Vec<bool> = (0..pins.len())
+                .map(|n| {
+                    let fits = self.collapsed && caps.len() == pins.len() && cap_ws[n] <= budget;
+                    if fits {
+                        budget -= cap_ws[n];
+                    } else {
+                        budget = -1.0;
+                    }
+                    fits
+                })
+                .collect();
             let mut x = tabs_end + gap;
-            for id in pins.into_iter().take(fit.min(PINNED_MAX)) {
+            for (n, id) in pins.into_iter().enumerate() {
                 let Some(cmd) = reg.get(&id) else { continue };
-                let r = Rect::from_min_size(pos2(x, strip.center().y - h / 2.0), vec2(STRIP_BTN, h));
+                let w = if named[n] { STRIP_BTN + cap_ws[n] } else { STRIP_BTN };
+                let r = Rect::from_min_size(pos2(x, strip.center().y - h / 2.0), vec2(w, h));
                 x = r.right();
+                let r = mirror(rtl, strip, r);
                 let label = cat.t(&cmd.label_key());
                 let on = self.enabled(reg, &id);
                 let resp = ui.interact(r, ui.id().with(("ribbon.pin", id.as_str())), Sense::click());
                 resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, on, label.as_str()));
                 let fg = super::paint_state(ui, th, r, &resp, false);
                 let fg = if on { fg } else { crate::icons::tint(th, crate::icons::Tint::Disabled) };
-                icons.paint(ui, &cmd.icon, STRIP_ICON as u32, Rect::from_center_size(r.center(), Vec2::splat(STRIP_ICON)), fg);
+                let slot = mirror(rtl, r, Rect::from_min_size(r.min, vec2(STRIP_BTN, h)));
+                icons.paint(ui, &cmd.icon, STRIP_ICON as u32, Rect::from_center_size(slot.center(), Vec2::splat(STRIP_ICON)), fg);
+                if named[n] {
+                    let x = if rtl { slot.left() } else { slot.right() };
+                    ui.painter().text(pos2(x, r.center().y), start_align(rtl), crate::rtl::display(&caps[n]), cap_font.clone(), fg);
+                }
                 let keys = cmd.mnemonic.clone().unwrap_or_default();
                 if super::rich_tooltip(resp, th, &label, "", &keys).clicked() && on {
                     out = Some(self.split.current(&cmd.id, &cmd.variants).to_string());
@@ -845,15 +913,24 @@ impl Ribbon {
         out
     }
 
-    /// First-rank tools of the open tab that its band holds only in a drop-down right now.
+    /// First-rank tools of the open tab that its band holds only in a drop-down right now:
+    /// priority 1, and large tools left at the large default (roof).
     pub fn folded_pins(&self, reg: &Registry) -> Vec<String> {
         let Some((_, ids)) = self.folded.as_ref().filter(|(t, _)| *t == self.tab) else {
             return vec![];
         };
-        self.pinned(reg)
+        let mut v: Vec<(u8, &Command)> = self
+            .tab_commands(reg)
             .into_iter()
-            .filter(|id| ids.contains(id) && reg.get(id).and_then(|c| c.priority) == Some(1))
-            .collect()
+            .filter(|c| !c.launcher && !c.icon.is_empty() && ids.contains(&c.id))
+            .filter_map(|c| {
+                let size = c.size.unwrap_or(Size::Medium);
+                let p = c.priority.unwrap_or_else(|| size.default_priority());
+                (p == 1 || (size == Size::Large && p <= 2)).then_some((p, c))
+            })
+            .collect();
+        v.sort_by_key(|(p, _)| *p);
+        v.into_iter().map(|(_, c)| c.id.clone()).collect()
     }
 
     /// Tools of the open tab that stay in the one-line ribbon: priority 1 first, registry order.
@@ -1005,11 +1082,12 @@ impl Ribbon {
         self.folded = Some((self.tab.clone(), folded));
         let origin = pos2(body.left() + k::EDGE, body.top() + k::PAD_Y);
         let band_bottom = origin.y + k::BAND_H;
+        let rtl = self.rtl;
         let show_tips = self.tips.level == TipLevel::Commands;
         for (gi, (go, gd)) in lay.groups.iter().zip(&groups).enumerate() {
             let gx = origin.x + go.x;
             if gi + 1 < lay.groups.len() || lay.overflow_from < groups.len() {
-                let sx = px::snap(gx + go.w + m.group_gap / 2.0, ppp);
+                let sx = px::snap(mirror_x(rtl, body, gx + go.w + m.group_gap / 2.0), ppp);
                 let bottom = if self.small {
                     band_bottom - 4.0
                 } else {
@@ -1022,7 +1100,7 @@ impl Ribbon {
                 );
             }
             if let Some(cr) = go.collapsed_rect {
-                let r = cr.translate(origin.to_vec2());
+                let r = mirror(rtl, body, cr.translate(origin.to_vec2()));
                 out = self
                     .collapsed_group(ui, th, cat, reg, icons, gd, r, active)
                     .or(out);
@@ -1030,30 +1108,31 @@ impl Ribbon {
             }
             for p in &go.items {
                 let e = &gd.entries[p.item];
-                let r = p.rect.translate(origin.to_vec2());
+                let r = mirror(rtl, body, p.rect.translate(origin.to_vec2()));
                 let tip = show_tips.then(|| tip_of(&e.cmd.id)).flatten();
                 out = self
                     .button(ui, th, cat, reg, icons, e, p.size, r, active, tip)
                     .or(out);
             }
             if !self.small && !gd.title_hidden {
-                let row = Rect::from_min_size(
+                let row = mirror(rtl, body, Rect::from_min_size(
                     pos2(gx, band_bottom),
                     vec2(go.w, k::TITLE_H),
-                );
+                ));
                 // start-aligned at the group's edge: read faster than a centred caption
+                let tx = if rtl { row.right() - k::TITLE_PAD_X } else { row.left() + k::TITLE_PAD_X };
                 ui.painter().text(
-                    pos2((row.left() + k::TITLE_PAD_X).round(), row.center().y),
-                    Align2::LEFT_CENTER,
+                    pos2(tx.round(), row.center().y),
+                    start_align(rtl),
                     crate::rtl::display(&gd.title),
                     title_font.clone(),
                     th.c("text.secondary"),
                 );
                 if let Some(l) = gd.launcher {
-                    let lr = Rect::from_center_size(
+                    let lr = mirror(rtl, row, Rect::from_center_size(
                         pos2(row.right() - m.launcher_w / 2.0 - 2.0, row.center().y),
                         Vec2::splat(m.launcher_w),
-                    );
+                    ));
                     let tip = show_tips.then(|| tip_of(&l.id)).flatten();
                     out = self.launcher(ui, th, cat, reg, l, lr, tip).or(out);
                 }
@@ -1065,29 +1144,51 @@ impl Ribbon {
                 .flat_map(|g| g.entries.iter())
                 .collect();
             let label = format!("{} · {}", cat.t("ribbon.overflow"), rest.len());
-            let r = Rect::from_min_size(
+            let r = mirror(rtl, body, Rect::from_min_size(
                 pos2(origin.x + avail - m.overflow_w, origin.y),
                 vec2(m.overflow_w, k::ROW_H),
-            );
+            ));
             let resp = ui.interact(r, ui.id().with("ribbon.more"), Sense::click());
             resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label.as_str()));
             let fg = super::paint_state(ui, th, r, &resp, false);
             ui.painter().text(
-                pos2(r.left() + 8.0, r.center().y),
-                Align2::LEFT_CENTER,
+                pos2(mirror_x(rtl, r, r.left() + 8.0), r.center().y),
+                start_align(rtl),
                 crate::rtl::display(&label),
                 caption.clone(),
                 fg,
             );
-            chevron(ui.painter(), pos2(r.right() - 9.0, r.center().y), fg);
-            let resp = super::rich_tooltip(resp, th, &cat.t("ribbon.more_tip"), "", "");
-            let rows: Vec<Row> = rest
-                .iter()
-                .flat_map(|e| self.rows_of(cat, reg, e.cmd, active))
-                .collect();
-            out = self.menu(&resp, th, icons, rows).or(out);
+            chevron(ui.painter(), pos2(mirror_x(rtl, r, r.right() - 9.0), r.center().y), fg);
+            let resp = if egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&resp)) {
+                resp
+            } else {
+                super::rich_tooltip(resp, th, &cat.t("ribbon.more_tip"), "", "")
+            };
+            let cmds: Vec<&Command> = rest.iter().map(|e| e.cmd).collect();
+            let (rows, heads) = self.rows_with_heads(cat, reg, &cmds, active);
+            out = self.menu(&resp, th, icons, rows, &heads).or(out);
         }
         out
+    }
+
+    /// Menu rows of several commands; a tool with three kinds or more gets its name as a
+    /// caption over them, so a long group reads in sections.
+    fn rows_with_heads(
+        &self,
+        cat: &Catalog,
+        reg: &Registry,
+        cmds: &[&Command],
+        active: Option<&str>,
+    ) -> (Vec<Row>, Vec<(usize, String)>) {
+        let mut rows = vec![];
+        let mut heads = vec![];
+        for c in cmds {
+            if c.variants.len() >= 3 {
+                heads.push((rows.len(), cat.t(&c.label_key())));
+            }
+            rows.extend(self.rows_of(cat, reg, c, active));
+        }
+        (rows, heads)
     }
 
     /// Menu rows of a command: the command and its variants.
@@ -1100,7 +1201,12 @@ impl Ribbon {
                 parent: (!c.variants.is_empty()).then(|| (c.id.clone(), c.variants.clone())),
                 icon: v.icon.clone(),
                 label: cat.t(&v.label_key()),
-                keys: v.shortcuts.first().map(|s| crate::commands::os_keys(s)).unwrap_or_default(),
+                keys: v
+                    .shortcuts
+                    .first()
+                    .map(|s| crate::commands::os_keys(s))
+                    .or_else(|| v.mnemonic.clone())
+                    .unwrap_or_default(),
                 desc: {
                     let dk = format!("{}.desc", v.label_key());
                     let d = cat.t(&dk);
@@ -1117,25 +1223,40 @@ impl Ribbon {
     }
 
     /// Drop-down menu under `resp`; returns the picked command and remembers split picks.
+    /// `heads` puts a caption over the row at that index (the kinds of one tool).
     fn menu(
         &mut self,
         resp: &egui::Response,
         th: &Theme,
         icons: &mut IconCache,
         rows: Vec<Row>,
+        heads: &[(usize, String)],
     ) -> Option<String> {
         let mut out = None;
+        let rtl = self.rtl;
         let split = &mut self.split;
         // a list taller than the room under the button wraps into columns: a shifted-up menu
         // would cover the button and hide its first rows
         let row_h = k::ROW_H + 4.0;
         let room = resp.ctx.screen_rect().bottom() - resp.rect.bottom() - 2.0 * row_h;
-        let fit = ((room / row_h).floor() as usize).max(4);
-        let cols = rows.len().div_ceil(fit).max(1);
+        let fit = ((room / row_h).floor() as usize).saturating_sub(usize::from(!heads.is_empty())).max(4);
+        let cols = (rows.len() + heads.len()).div_ceil(fit).max(1);
         let per_col = rows.len().div_ceil(cols).max(1);
-        let mut draw = |ui: &mut Ui, chunk: &[Row]| {
-            for r in chunk {
-                let resp = menu_row(ui, th, icons, r);
+        // a column is as wide as its longest row, within the screen; a longer name is cut
+        let screen_w = resp.ctx.screen_rect().width();
+        let need = rows.iter().map(|r| row_need(&resp.ctx, th, r)).fold(k::MENU_W, f32::max);
+        let col_w = need.min(((screen_w - 32.0) / cols as f32).max(k::MENU_W)).round();
+        let mut draw = |ui: &mut Ui, start: usize, chunk: &[Row]| {
+            for (i, r) in chunk.iter().enumerate() {
+                if let Some((_, h)) = heads.iter().find(|(at, _)| *at == start + i) {
+                    // painted, not a widget: a caption is no row of the menu
+                    let ink = th.c("text.secondary");
+                    let g = ui.painter().layout_no_wrap(crate::rtl::display(h).into_owned(), th.font(Role::Caption), ink);
+                    let (cap, _) = ui.allocate_exact_size(vec2(g.size().x + 16.0, g.size().y + 2.0 * space::XS), Sense::hover());
+                    let x = if rtl { ui.max_rect().right() - 8.0 - g.size().x } else { cap.left() + 8.0 };
+                    ui.painter().galley(pos2(x, cap.top() + space::XS), g, ink);
+                }
+                let resp = menu_row(ui, th, icons, r, rtl);
                 let resp = if r.live {
                     super::rich_tooltip(resp, th, &r.label, &r.desc, &r.keys)
                 } else {
@@ -1151,17 +1272,21 @@ impl Ribbon {
             }
         };
         egui::Popup::menu(resp).show(|ui| {
-            ui.set_min_width(k::MENU_W);
+            ui.set_min_width(col_w);
             ui.spacing_mut().item_spacing.y = 0.0;
             if cols == 1 {
-                draw(ui, &rows);
+                ui.set_max_width(col_w);
+                draw(ui, 0, &rows);
                 return;
             }
+            let chunks: Vec<(usize, &[Row])> = rows.chunks(per_col).enumerate().collect();
             ui.horizontal_top(|ui| {
-                for chunk in rows.chunks(per_col) {
+                // right to left: the first column is the right one
+                let order: Vec<&(usize, &[Row])> = if rtl { chunks.iter().rev().collect() } else { chunks.iter().collect() };
+                for (n, chunk) in order {
                     ui.vertical(|ui| {
-                        ui.set_width(k::MENU_W);
-                        draw(ui, chunk);
+                        ui.set_width(col_w);
+                        draw(ui, n * per_col, chunk);
                     });
                 }
             });
@@ -1192,7 +1317,9 @@ impl Ribbon {
                 .iter()
                 .any(|v| a == reg.resolve(v))
         });
-        let (main_r, caret_r) = parts(size, rect, split);
+        let rtl = self.rtl;
+        let words = (e.words[..e.wrap.split].join(" "), e.words[e.wrap.split..].join(" "));
+        let (main_r, caret_r) = parts(size, rect, split, rtl, large_caret(rect, e.wrap.line2, !words.1.is_empty(), rtl));
         let id = ui.id().with(("cmd", e.cmd.id.as_str()));
         let main = ui.interact(
             main_r,
@@ -1242,10 +1369,10 @@ impl Ribbon {
                 let a = if on { 0.6 } else { t };
                 let ppp = p.ctx().pixels_per_point();
                 let line = px::stroke(ppp, th.c("border.subtle").gamma_multiply(a));
-                if size == Size::Large {
-                    p.hline(rect.x_range().shrink(4.0), px::snap(cr.top(), ppp), line);
-                } else {
-                    p.vline(px::snap(cr.left(), ppp), rect.y_range().shrink(4.0), line);
+                // a large button's arrow is its own small key: its fill marks it, no rule
+                if size != Size::Large {
+                    let x = if rtl { cr.right() } else { cr.left() };
+                    p.vline(px::snap(x, ppp), rect.y_range().shrink(4.0), line);
                 }
             }
         }
@@ -1288,41 +1415,40 @@ impl Ribbon {
                 icon_at = pos2(ir.center().x, ir.bottom() - 2.0);
                 let cx = rect.center().x;
                 let y0 = rect.top() + k::LABEL_TOP + k::LINE_H / 2.0;
-                let (l1, l2) = (
-                    e.words[..e.wrap.split].join(" "),
-                    e.words[e.wrap.split..].join(" "),
-                );
+                let (l1, l2) = (&words.0, &words.1);
                 let room = rect.width() - 2.0 * k::LARGE_PAD_X + 0.5;
-                fit_text(p, pos2(cx, y0), Align2::CENTER_CENTER, &l1, &caption, text_c, room);
+                fit_text(p, pos2(cx, y0), Align2::CENTER_CENTER, l1, &caption, text_c, room);
                 let y1 = y0 + k::LINE_H;
                 if split {
                     let l2w = e.wrap.line2.min(room - k::CARET_W);
                     let lx = (cx - (l2w + k::CARET_W) / 2.0).round();
                     if !l2.is_empty() {
-                        let at = pos2(lx, y1);
-                        fit_text(p, at, Align2::LEFT_CENTER, &l2, &caption, text_c, l2w + 0.5);
+                        // the arrow follows the text: after it, so left of it in right-to-left
+                        let at = pos2(if rtl { lx + k::CARET_W } else { lx }, y1);
+                        fit_text(p, at, Align2::LEFT_CENTER, l2, &caption, text_c, l2w + 0.5);
                     }
-                    let cx2 = if e.wrap.line2 > 0.0 {
-                        lx + l2w + k::CARET_W / 2.0
-                    } else {
-                        cx
-                    };
+                    let cx2 = large_caret(rect, e.wrap.line2, !l2.is_empty(), rtl).x;
                     chevron(p, pos2(cx2, y1), ink);
                 } else if !l2.is_empty() {
-                    fit_text(p, pos2(cx, y1), Align2::CENTER_CENTER, &l2, &caption, text_c, room);
+                    fit_text(p, pos2(cx, y1), Align2::CENTER_CENTER, l2, &caption, text_c, room);
                 }
             }
             Size::Medium => {
-                let ir = Rect::from_min_size(
+                let ir = mirror(rtl, rect, Rect::from_min_size(
                     pos2(rect.left() + k::MEDIUM_PAD_L, rect.center().y - k::MEDIUM_ICON / 2.0),
                     Vec2::splat(k::MEDIUM_ICON),
-                );
+                ));
                 paint_icon(ui, icons, &e.show.icon, 16, ir, ink, on);
                 icon_at = ir.center();
-                let x0 = ir.right() + k::MEDIUM_GAP;
-                let room = main_r.right() - k::MEDIUM_PAD_R - x0 + 0.5;
+                let (x0, room) = if rtl {
+                    let x0 = ir.left() - k::MEDIUM_GAP;
+                    (x0, x0 - (main_r.left() + k::MEDIUM_PAD_R) + 0.5)
+                } else {
+                    let x0 = ir.right() + k::MEDIUM_GAP;
+                    (x0, main_r.right() - k::MEDIUM_PAD_R - x0 + 0.5)
+                };
                 let at = pos2(x0, rect.center().y);
-                fit_text(p, at, Align2::LEFT_CENTER, &e.label, &caption, text_c, room);
+                fit_text(p, at, start_align(rtl), &e.label, &caption, text_c, room);
             }
             Size::Small => {
                 let ir = Rect::from_center_size(main_r.center(), Vec2::splat(k::MEDIUM_ICON));
@@ -1373,9 +1499,13 @@ impl Ribbon {
         if let Some(c) = caret {
             let split_name = a11y_label(&format!("{} - {}", full, cat.t("ribbon.split_tip")), "", None);
             c.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, split_name.as_str()));
-            let c = super::rich_tooltip(c, th, &cat.t("ribbon.split_tip"), "", "");
+            let c = if egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&c)) {
+                c
+            } else {
+                super::rich_tooltip(c, th, &cat.t("ribbon.split_tip"), "", "")
+            };
             let rows = self.rows_of(cat, reg, e.cmd, active);
-            out = self.menu(&c, th, icons, rows).or(out);
+            out = self.menu(&c, th, icons, rows, &[]).or(out);
         }
         out
     }
@@ -1432,23 +1562,24 @@ impl Ribbon {
         p.text(pos2(cx, y0), Align2::CENTER_CENTER, crate::rtl::display(&l1), caption.clone(), text_c);
         let lx = (cx - (w.line2 + k::CARET_W) / 2.0).round();
         if !l2.is_empty() {
-            p.text(pos2(lx, y1), Align2::LEFT_CENTER, crate::rtl::display(&l2), caption, text_c);
-            chevron(p, pos2(lx + w.line2 + k::CARET_W / 2.0, y1), ink);
+            let (tx, ax) = if self.rtl {
+                (lx + k::CARET_W, lx + k::CARET_W / 2.0)
+            } else {
+                (lx, lx + w.line2 + k::CARET_W / 2.0)
+            };
+            p.text(pos2(tx, y1), Align2::LEFT_CENTER, crate::rtl::display(&l2), caption, text_c);
+            chevron(p, pos2(ax, y1), ink);
         } else {
             chevron(p, pos2(cx, y1), ink);
         }
-        let resp = super::rich_tooltip(resp, th, &g.title, "", "");
-        let rows: Vec<Row> = g
-            .entries
-            .iter()
-            .flat_map(|e| self.rows_of(cat, reg, e.cmd, active))
-            .chain(
-                g.launcher
-                    .into_iter()
-                    .flat_map(|l| self.rows_of(cat, reg, l, active)),
-            )
-            .collect();
-        self.menu(&resp, th, icons, rows)
+        let resp = if egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&resp)) {
+            resp
+        } else {
+            super::rich_tooltip(resp, th, &g.title, "", "")
+        };
+        let cmds: Vec<&Command> = g.entries.iter().map(|e| e.cmd).chain(g.launcher).collect();
+        let (rows, heads) = self.rows_with_heads(cat, reg, &cmds, active);
+        self.menu(&resp, th, icons, rows, &heads)
     }
 
     /// Group settings launcher: a small corner arrow at the right end of the title row.
@@ -1526,27 +1657,40 @@ impl Ribbon {
     }
 }
 
-/// Main and caret parts of a button; a large split button opens its menu from the label.
-fn parts(size: Size, r: Rect, split: bool) -> (Rect, Option<Rect>) {
+/// Main and caret parts of a button; a large split button opens its menu from the arrow only.
+fn parts(size: Size, r: Rect, split: bool, rtl: bool, arrow: Pos2) -> (Rect, Option<Rect>) {
     if !split {
         return (r, None);
     }
     match size {
+        // the whole button runs the tool; only the arrow under the caption opens the kinds
         Size::Large => {
-            let y = r.top() + k::LABEL_TOP - 2.0;
-            (
-                Rect::from_min_max(r.min, pos2(r.right(), y)),
-                Some(Rect::from_min_max(pos2(r.left(), y), r.max)),
-            )
+            let a = Rect::from_center_size(arrow, vec2(k::CARET_W + 8.0, k::LINE_H + 6.0));
+            (r, Some(a.intersect(r)))
         }
         _ => {
             let x = r.right() - k::CARET_W;
-            (
+            let (main, caret) = (
                 Rect::from_min_max(r.min, pos2(x, r.bottom())),
-                Some(Rect::from_min_max(pos2(x, r.top()), r.max)),
-            )
+                Rect::from_min_max(pos2(x, r.top()), r.max),
+            );
+            (mirror(rtl, r, main), Some(mirror(rtl, r, caret)))
         }
     }
+}
+
+/// Centre of a large split button's arrow on the second caption line: after the second line's
+/// text (before it in right-to-left), or centred when that line is empty.
+fn large_caret(r: Rect, line2: f32, has_l2: bool, rtl: bool) -> Pos2 {
+    let room = r.width() - 2.0 * k::LARGE_PAD_X + 0.5;
+    let y = r.top() + k::LABEL_TOP + k::LINE_H / 2.0 + k::LINE_H;
+    let cx = r.center().x;
+    if !has_l2 || line2 <= 0.0 {
+        return pos2(cx, y);
+    }
+    let l2w = line2.min(room - k::CARET_W);
+    let lx = (cx - (l2w + k::CARET_W) / 2.0).round();
+    pos2(if rtl { lx + k::CARET_W / 2.0 } else { lx + l2w + k::CARET_W / 2.0 }, y)
 }
 
 /// One line anchored at `at`, elided with "…" past `max_w`; the full name is in the tooltip.
@@ -1669,11 +1813,23 @@ pub(crate) fn a11y_label(title: &str, keys: &str, reason: Option<&str>) -> Strin
     s
 }
 
+/// Width a menu row needs to show its name and keys whole.
+fn row_need(ctx: &egui::Context, th: &Theme, r: &Row) -> f32 {
+    let label = ctx.fonts(|f| f.layout_no_wrap(crate::rtl::display(&r.label).into_owned(), th.font(Role::Body), Color32::PLACEHOLDER).size().x);
+    let keys = if r.keys.is_empty() {
+        0.0
+    } else {
+        super::keycaps_width(&ctx.layer_painter(egui::LayerId::background()), th, &r.keys) + 12.0
+    };
+    6.0 + k::MEDIUM_ICON + 8.0 + label + keys + 8.0
+}
+
 fn menu_row(
     ui: &mut Ui,
     th: &Theme,
     icons: &mut IconCache,
     r: &Row,
+    rtl: bool,
 ) -> egui::Response {
     let w = ui.available_width().max(k::MENU_W);
     let sense = if r.live {
@@ -1694,21 +1850,20 @@ fn menu_row(
         (true, true) => (tint(th, Tint::Active), th.c("accent")),
         _ => (tint(th, Tint::Rest), th.c("text.primary")),
     };
-    let ir = Rect::from_min_size(
+    let ir = mirror(rtl, rect, Rect::from_min_size(
         pos2(rect.left() + 6.0, (rect.center().y - k::MEDIUM_ICON / 2.0).round()),
         Vec2::splat(k::MEDIUM_ICON),
-    );
+    ));
     paint_icon(ui, icons, &r.icon, 16, ir, ink, r.on);
-    p.text(
-        pos2(ir.right() + 8.0, rect.center().y),
-        Align2::LEFT_CENTER,
-        crate::rtl::display(&r.label),
-        th.font(Role::Body),
-        text_c,
-    );
-    if !r.keys.is_empty() {
-        super::paint_keycaps(p, th, pos2(rect.right() - 6.0, rect.center().y), &r.keys);
+    let kw = if r.keys.is_empty() { 0.0 } else { super::keycaps_width(p, th, &r.keys) };
+    if kw > 0.0 {
+        let right = if rtl { rect.left() + 6.0 + kw } else { rect.right() - 6.0 };
+        super::paint_keycaps(p, th, pos2(right, rect.center().y), &r.keys);
     }
+    // the name stops short of the keys; a cut name reads whole in the tooltip
+    let room = rect.width() - 6.0 - k::MEDIUM_ICON - 8.0 - if kw > 0.0 { kw + 12.0 } else { 6.0 };
+    let x = if rtl { ir.left() - 8.0 } else { ir.right() + 8.0 };
+    fit_text(p, pos2(x, rect.center().y), start_align(rtl), &r.label, &th.font(Role::Body), text_c, room);
     resp
 }
 
@@ -2001,7 +2156,8 @@ mod tests {
                     texts(&cs.shape, &mut rects);
                 }
             }
-            let mut strip: Vec<Rect> = rects.into_iter().filter(|x| x.center().y < k::TAB_H + 24.0 && x.right() < 1100.0).collect();
+            // the tabs start at the reading side: right of the tools in a mirrored strip
+            let mut strip: Vec<Rect> = rects.into_iter().filter(|x| x.center().y < k::TAB_H + 24.0 && x.left() > 1366.0 - 1100.0).collect();
             strip.sort_by(|a, b| a.left().total_cmp(&b.left()));
             assert!(strip.len() >= 6, "{lang:?}: {} tab captions drawn", strip.len());
             for w in strip.windows(2) {

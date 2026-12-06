@@ -2932,6 +2932,28 @@ pub const NEEDS_SELECTION: &[&str] = &[
     "mod.select_filter",
     "mod.select_similar",
     "mod.select_similar_project",
+    // with nothing picked these only say so: dimmed with the reason instead
+    "edit.copy",
+    "edit.cut",
+    "mod.match",
+    "mod.join",
+    "mod.unjoin",
+    "mod.switch_join",
+    "mod.pin",
+    "mod.unpin",
+    "mod.group",
+    "mod.ungroup",
+    "mod.group_select",
+    "mod.group_edit",
+    "mod.family_make",
+    "mod.family_edit",
+    "mod.demolish",
+    "mod.wall_edit",
+    "mod.curtain_edit",
+    "mod.delete",
+    "sel.set_save",
+    "view.hide_cat_3d",
+    "view.isolate_cat_3d",
 ];
 
 /// Reason a selection command is disabled right now, None when it can run.
@@ -2940,7 +2962,7 @@ pub fn select_first_tip(ed: &Editor, cmd: &str, ru: bool) -> Option<String> {
         return None;
     }
     // hide and isolate also take the plan grips in focus
-    let by_focus = matches!(cmd, "mod.hide" | "mod.isolate") && !ed.grip.focus.is_empty();
+    let by_focus = matches!(cmd, "mod.hide" | "mod.isolate" | "mod.delete") && !ed.grip.focus.is_empty();
     (!by_focus).then(|| crate::tr_lang(ru, "modify_ops.op.select_first", &[]))
 }
 

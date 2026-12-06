@@ -1,5 +1,5 @@
 {
- "cmd.mod.divide": "विभाजित करें",
+ "cmd.mod.divide": "बराबर भागों में बाँटें",
  "cmd.mod.divide.short": "विभाजन",
  "cmd.mod.divide.desc": "दीवार को एक चरण में बराबर भागों में बाँटता है। भागों की संख्या लिखें, फिर दीवार पर क्लिक करें।",
  "whereis.mod.divide": "divide, equal parts, cut into pieces, segment wall",

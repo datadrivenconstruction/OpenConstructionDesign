@@ -1,6 +1,6 @@
 {
- "cmd.mod.divide": "Teilen",
- "cmd.mod.divide.short": "Teilen",
+ "cmd.mod.divide": "Unterteilen",
+ "cmd.mod.divide.short": "Unterteilen",
  "cmd.mod.divide.desc": "Teilt eine Wand in einem Schritt in gleiche Abschnitte. Anzahl der Abschnitte eingeben, dann die Wand anklicken.",
  "whereis.mod.divide": "teilen, gleiche Abschnitte, zerlegen, Wand segmentieren",
  "hint.split.parts": "Teilen: Wand anklicken · Zahl — Abschnitte (2–100) · Esc — abbrechen",
