@@ -20,7 +20,7 @@
  "ai.limit.name_filtered": "filtrul serviciului modelului",
  "ai.limit.name_empty": "un răspuns gol",
  "ai.plan.cut": "Plan incomplet: turul s-a oprit la {what}. Tot ce era terminat înainte este aici, dar lipsesc părți.",
- "ai.plan.cut_first": "Planul este incomplet. Continuă de aici sau apasă „Aplică planul așa cum este” de lângă acest buton.",
+ "ai.plan.cut_first": "Planul este incomplet. Continuă de aici sau bifează „Aplică planul așa cum este”.",
  "ai.plan.cut_accept": "Aplică planul așa cum este",
  "ai.err.limit_calls": "Oprit la limita de {n} apeluri de instrumente într-un tur. Ce s-a făcut până acum rămâne în chat și în ciornă.",
  "ai.settings.project_cost": "Cheltuiește cel mult, pe proiect",

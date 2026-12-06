@@ -20,7 +20,7 @@
  "ai.limit.name_filtered": "model hizmetinin filtresi",
  "ai.limit.name_empty": "boş bir yanıt",
  "ai.plan.cut": "Plan eksik: tur şurada durdu: {what}. Daha önce biten her şey burada, ancak bazı bölümler eksik.",
- "ai.plan.cut_first": "Plan eksik. Buradan devam edin veya bu düğmenin yanındaki “Planı olduğu gibi uygula” düğmesine tıklayın.",
+ "ai.plan.cut_first": "Plan eksik. Buradan devam edin veya “Planı olduğu gibi uygula” seçeneğini işaretleyin.",
  "ai.plan.cut_accept": "Planı olduğu gibi uygula",
  "ai.err.limit_calls": "Bir turda {n} araç çağrısı sınırında durdu. Şimdiye kadar yapılanlar sohbette ve taslakta kalır.",
  "ai.settings.project_cost": "Proje başına en fazla harca",

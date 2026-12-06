@@ -20,7 +20,7 @@
  "ai.limit.name_filtered": "model xizmati filtri",
  "ai.limit.name_empty": "bo‘sh javob",
  "ai.plan.cut": "Reja to‘liq emas: aylanish {what} da to‘xtadi. Avval tugagan hamma narsa shu yerda, lekin ba’zi qismlar yetishmaydi.",
- "ai.plan.cut_first": "Reja to‘liq emas. Shu yerdan davom eting yoki shu tugma yonidagi “Rejani shu holicha qo‘llash” tugmasini bosing.",
+ "ai.plan.cut_first": "Reja to‘liq emas. Shu yerdan davom eting yoki “Rejani shu holicha qo‘llash” belgisini qo‘ying.",
  "ai.plan.cut_accept": "Rejani shu holicha qo‘llash",
  "ai.err.limit_calls": "Bir aylanishda {n} ta vosita chaqiruvi chegarasida to‘xtadi. Hozirgacha qilingani chatda va qoralamada qoladi.",
  "ai.settings.project_cost": "Loyiha uchun eng ko‘pi bilan sarflash",

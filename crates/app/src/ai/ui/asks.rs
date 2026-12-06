@@ -90,10 +90,8 @@ impl AskState {
         let answers = asks.iter().enumerate().map(|(i, a)| {
             let mine = self.answers.get(i).cloned().unwrap_or_default();
             let own = self.own.get(i).is_some_and(|o| !o.trim().is_empty());
-            match a.options.first() {
-                Some(best) if mine.is_empty() && !own => best.0.clone(),
-                _ => mine,
-            }
+            let _ = (a, own);
+            mine
         });
         AskState { text: self.text.clone(), answers: answers.collect(), own: self.own.clone(), at: self.at }
     }
@@ -129,7 +127,7 @@ fn message(asks: &[Ask], st: &AskState) -> String {
     for (i, a) in asks.iter().enumerate() {
         let own = st.own[i].trim();
         let answer = if own.is_empty() { st.answers[i].as_str() } else { own };
-        let meaning = a.options.iter().find(|o| own.is_empty() && o.0 == answer).map_or("", |o| o.1.as_str());
+        let meaning = "";
         if !answer.is_empty() && !meaning.is_empty() {
             out.push(format!("{} {answer}: {meaning}", a.question));
         } else if !answer.is_empty() {

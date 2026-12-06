@@ -20,7 +20,7 @@
  "ai.limit.name_filtered": "het filter van de modeldienst",
  "ai.limit.name_empty": "een leeg antwoord",
  "ai.plan.cut": "Plan onvolledig: de beurt stopte bij {what}. Alles wat eerder klaar was staat hier, maar delen ontbreken.",
- "ai.plan.cut_first": "Het plan is onvolledig. Ga hier verder, of klik op 'Plan toepassen zoals het is' naast deze knop.",
+ "ai.plan.cut_first": "Het plan is onvolledig. Ga hier verder, of vink 'Plan toepassen zoals het is' aan.",
  "ai.plan.cut_accept": "Plan toepassen zoals het is",
  "ai.err.limit_calls": "Gestopt bij de limiet van {n} toolaanroepen in één beurt. Wat tot nu toe is gedaan, blijft in de chat en in het concept.",
  "ai.settings.project_cost": "Maximaal uitgeven, per project",
