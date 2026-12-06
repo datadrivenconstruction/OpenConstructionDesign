@@ -1,6 +1,6 @@
 {
- "cmd.mod.divide": "Bo'lish",
- "cmd.mod.divide.short": "Bo'lish",
+ "cmd.mod.divide": "Qismlarga bo'lish",
+ "cmd.mod.divide.short": "Qismlarga bo'lish",
  "cmd.mod.divide.desc": "Devorni bir qadamda teng qismlarga bo'ladi. Qismlar sonini kiriting, so'ng devorni bosing.",
  "whereis.mod.divide": "bo'lish, teng qismlar, bo'laklarga kesish, devorni segmentlash",
  "hint.split.parts": "Bo'lish: devorni bosing · raqam — qismlar (2–100) · Esc — bekor qilish",

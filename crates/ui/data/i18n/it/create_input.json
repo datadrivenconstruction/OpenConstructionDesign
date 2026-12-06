@@ -1,6 +1,6 @@
 {
- "cmd.mod.divide": "Dividi",
- "cmd.mod.divide.short": "Dividi",
+ "cmd.mod.divide": "Dividi in parti",
+ "cmd.mod.divide.short": "Dividi in parti",
  "cmd.mod.divide.desc": "Divide un muro in parti uguali in un solo passaggio. Digita il numero di parti, poi clicca sul muro.",
  "whereis.mod.divide": "dividi, parti uguali, taglia in pezzi, segmenta muro",
  "hint.split.parts": "Dividi: clic su un muro · numero — parti (2–100) · Esc — annulla",

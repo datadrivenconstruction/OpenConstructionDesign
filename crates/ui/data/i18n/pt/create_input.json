@@ -1,6 +1,6 @@
 {
- "cmd.mod.divide": "Dividir",
- "cmd.mod.divide.short": "Dividir",
+ "cmd.mod.divide": "Dividir em partes",
+ "cmd.mod.divide.short": "Dividir em partes",
  "cmd.mod.divide.desc": "Divide uma parede em partes iguais num só passo. Escreva o número de partes e clique na parede.",
  "whereis.mod.divide": "dividir, partes iguais, cortar em pedaços, segmentar parede",
  "hint.split.parts": "Dividir: clique numa parede · número — partes (2–100) · Esc — cancelar",
