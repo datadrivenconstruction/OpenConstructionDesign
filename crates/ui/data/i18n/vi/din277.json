@@ -1,0 +1,23 @@
+{
+ "din277.cat.nuf1": "NUF 1 ở và lưu trú",
+ "din277.cat.nuf2": "NUF 2 công việc văn phòng",
+ "din277.cat.nuf3": "NUF 3 sản xuất và nghiên cứu",
+ "din277.cat.nuf4": "NUF 4 kho và bán hàng",
+ "din277.cat.nuf5": "NUF 5 giáo dục và văn hóa",
+ "din277.cat.nuf6": "NUF 6 chữa bệnh và chăm sóc",
+ "din277.cat.nuf7": "NUF 7 sử dụng khác",
+ "din277.cat.tf": "TF diện tích kỹ thuật",
+ "din277.cat.vf": "VF diện tích giao thông",
+ "din277.clear": "Bỏ loại",
+ "din277.col.category": "Loại",
+ "din277.col.total": "Tòa nhà",
+ "din277.give_hint": "Bấm một loại cho {n} phòng đã chọn",
+ "din277.guessed": "{n} phòng được tính theo tên",
+ "din277.menu": "Mặt bằng diện tích DIN 277 bật/tắt",
+ "din277.pick_rooms": "Chọn phòng rồi bấm một loại",
+ "din277.sum.bgf": "BGF tổng diện tích sàn",
+ "din277.sum.kgf": "KGF diện tích kết cấu",
+ "din277.sum.nrf": "NRF diện tích thực của phòng",
+ "din277.sum.nuf": "NUF diện tích sử dụng",
+ "din277.title": "Mặt bằng diện tích DIN 277"
+}

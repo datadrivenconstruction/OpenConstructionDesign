@@ -1,0 +1,23 @@
+{
+ "din277.cat.nuf1": "NUF 1 stanovanje i boravak",
+ "din277.cat.nuf2": "NUF 2 uredski rad",
+ "din277.cat.nuf3": "NUF 3 proizvodnja i istraživanje",
+ "din277.cat.nuf4": "NUF 4 skladištenje i prodaja",
+ "din277.cat.nuf5": "NUF 5 obrazovanje i kultura",
+ "din277.cat.nuf6": "NUF 6 liječenje i njega",
+ "din277.cat.nuf7": "NUF 7 ostale namjene",
+ "din277.cat.tf": "TF tehnička površina",
+ "din277.cat.vf": "VF komunikacijska površina",
+ "din277.clear": "Ukloni kategoriju",
+ "din277.col.category": "Kategorija",
+ "din277.col.total": "Zgrada",
+ "din277.give_hint": "Kliknite kategoriju za {n} odabranih prostorija",
+ "din277.guessed": "{n} prostorija prema nazivu",
+ "din277.menu": "Plan površina DIN 277 uklj./isklj.",
+ "din277.pick_rooms": "Odaberite prostorije, zatim kategoriju",
+ "din277.sum.bgf": "BGF bruto površina",
+ "din277.sum.kgf": "KGF konstrukcijska površina",
+ "din277.sum.nrf": "NRF neto površina prostorija",
+ "din277.sum.nuf": "NUF korisna površina",
+ "din277.title": "Plan površina DIN 277"
+}

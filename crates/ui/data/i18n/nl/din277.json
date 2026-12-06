@@ -1,0 +1,23 @@
+{
+ "din277.cat.nuf1": "NUF 1 wonen en verblijf",
+ "din277.cat.nuf2": "NUF 2 kantoorwerk",
+ "din277.cat.nuf3": "NUF 3 productie en onderzoek",
+ "din277.cat.nuf4": "NUF 4 opslag en verkoop",
+ "din277.cat.nuf5": "NUF 5 onderwijs en cultuur",
+ "din277.cat.nuf6": "NUF 6 zorg en genezing",
+ "din277.cat.nuf7": "NUF 7 overig gebruik",
+ "din277.cat.tf": "TF technische ruimte",
+ "din277.cat.vf": "VF verkeersruimte",
+ "din277.clear": "Categorie wissen",
+ "din277.col.category": "Categorie",
+ "din277.col.total": "Gebouw",
+ "din277.give_hint": "Klik op een categorie voor {n} geselecteerde ruimten",
+ "din277.guessed": "{n} ruimten geteld op hun naam",
+ "din277.menu": "Oppervlakteplan DIN 277 aan/uit",
+ "din277.pick_rooms": "Selecteer ruimten en klik dan op een categorie",
+ "din277.sum.bgf": "BGF bruto vloeroppervlakte",
+ "din277.sum.kgf": "KGF constructieoppervlakte",
+ "din277.sum.nrf": "NRF netto ruimteoppervlakte",
+ "din277.sum.nuf": "NUF gebruiksoppervlakte",
+ "din277.title": "Oppervlakteplan DIN 277"
+}
