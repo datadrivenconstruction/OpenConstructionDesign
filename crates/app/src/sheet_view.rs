@@ -46,7 +46,8 @@ mod props;
 mod ux56c_tests;
 
 pub use dset::{
-    build_drawing_set, mark_prefix, marks_to_assign, plan_drawing_set, plan_drawing_set_in, project_standard, DsetDialog,
+    build_drawing_set, mark_prefix, marks_to_assign, plan_drawing_set, plan_drawing_set_in, preview_cancel as dset_preview_cancel,
+    preview_view as dset_preview_view, project_standard, DsetDialog,
 };
 pub use pens_ui::{delete as delete_pen_set, import_text as import_pen_set_text, save as save_pen_set, PenEditor};
 use print::print_window;

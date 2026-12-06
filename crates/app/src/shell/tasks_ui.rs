@@ -165,6 +165,14 @@ pub const SOURCES: &[Source] = &[
         view: crate::erp_panel::view,
         cancel: crate::erp_panel::cancel,
     },
+    Source {
+        view: crate::sheet_view::dset_preview_view,
+        cancel: crate::sheet_view::dset_preview_cancel,
+    },
+    Source {
+        view: crate::web_files::save_view,
+        cancel: crate::web_files::save_cancel,
+    },
 ];
 
 /// The running task, if any, in the order of [`SOURCES`].
@@ -220,6 +228,11 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context, overlay: bool) -> bool {
     if app.export_job.is_some() {
         ctx.request_repaint_after(Duration::from_millis(100));
         crate::export_job::pump(app);
+    }
+    if crate::web_files::saving() {
+        // one stage per frame: the next frame comes at once
+        ctx.request_repaint();
+        crate::web_files::pump(app);
     }
     if app.ed.heavy.is_some() {
         ctx.request_repaint_after(Duration::from_millis(50));
