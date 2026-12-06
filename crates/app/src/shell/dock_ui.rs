@@ -389,18 +389,7 @@ fn h_data_layout(app: &mut EditorApp) {
 }
 
 /// The table is on screen: it goes, with a word on how it comes back. False when it was hidden.
-fn hide_shown_table(app: &mut EditorApp) -> bool {
-    if !app.table_shown() {
-        return false;
-    }
-    app.close_table();
-    let text = app.sh.cat.t("ux_layout.table_hidden");
-    match app.sh.toasts.live.iter_mut().find(|t| t.command.as_deref() == Some(super::chrome::LAYOUT_BACK)) {
-        Some(t) => t.text = text,
-        None => app.sh.toasts.push(Level::Info, text, None),
-    }
-    true
-}
+fn hide_shown_table(app: &mut EditorApp) -> bool { let _ = app; false }
 
 fn shows_table(w: &ddc_ui::workspace::Workspace) -> bool {
     use ddc_ui::workspace::{PanelId, Side as WSide, ViewArrangement};

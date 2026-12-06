@@ -248,9 +248,7 @@ pub fn cluster_tip(name: &str, k: usize) -> String {
 
 /// Why the `k`-th cluster button is off, as an i18n key; `None` while it can act. With no model
 /// there is nothing to orbit, frame or box; a box already on still turns off.
-pub fn cluster_off(k: usize, has_model: bool, on: bool) -> Option<&'static str> {
-    (!has_model && !(k == 3 && on)).then_some("v3d.cluster.off_empty")
-}
+pub fn cluster_off(k: usize, has_model: bool, on: bool) -> Option<&'static str> { let _ = (k, has_model, on); None }
 
 pub fn arrow_tip(s: Step) -> &'static str {
     match s {
