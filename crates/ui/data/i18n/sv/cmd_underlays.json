@@ -2,5 +2,5 @@
  "browser.group.underlays": "Underlag",
  "cmd.mgr.underlays": "Underlag…",
  "cmd.mgr.underlays.short": "Underlag…",
- "cmd.mgr.underlays.desc": "Underlag…"
+ "cmd.mgr.underlays.desc": "Öppnar fönstret för underlag: importera DWG/DXF-ritningar, visa eller dölj dem och ställ in lager."
 }

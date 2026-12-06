@@ -2,5 +2,5 @@
  "browser.group.underlays": "Alt plan",
  "cmd.mgr.underlays": "Alt plan…",
  "cmd.mgr.underlays.short": "Alt plan…",
- "cmd.mgr.underlays.desc": "Alt plan…"
+ "cmd.mgr.underlays.desc": "Alt çizim penceresini açar: DWG/DXF çizimlerini içe aktarın, gösterin veya gizleyin, katmanları ayarlayın."
 }

@@ -2,5 +2,5 @@
  "browser.group.underlays": "Podloga",
  "cmd.mgr.underlays": "Podloga…",
  "cmd.mgr.underlays.short": "Podloga…",
- "cmd.mgr.underlays.desc": "Podloga…"
+ "cmd.mgr.underlays.desc": "Otvara prozor podloga: uvoz DWG/DXF crteža, njihov prikaz ili skrivanje i postavljanje slojeva."
 }
