@@ -198,6 +198,13 @@ pub enum Entry {
         opts: Box<crate::ai::sched_tool::ExportOpts>,
         saved: bool,
     },
+    /// Sheets offered for one DWG file; the card runs `data.export_dwg`.
+    DwgExport {
+        numbers: Vec<String>,
+        n: usize,
+        path: Option<String>,
+        saved: bool,
+    },
     Rule {
         def: RuleDef,
         text: String,
@@ -330,6 +337,8 @@ pub enum Action {
     /// Save every turn of the project (date, model, tokens, price) as CSV or JSON.
     ExportTurns,
     Export(usize),
+    /// The card of a DWG offer: run `data.export_dwg` for its sheets.
+    ExportDwg(usize),
     OpenSchedule(usize),
     ExportSchedule(usize),
     SaveRule(usize),
@@ -1012,6 +1021,9 @@ impl PanelUi {
                     opts,
                     saved: false,
                 }),
+                UiEvent::DwgOffer { numbers, n, path } => {
+                    self.log.push(Entry::DwgExport { numbers, n, path, saved: false })
+                }
                 UiEvent::View(cmd) => self.view_q.push(cmd),
                 UiEvent::FamilyDraft {
                     name,
@@ -1844,6 +1856,14 @@ impl PanelUi {
                     ) {
                         Ok(true) => *saved = true,
                         Ok(false) => {}
+                        Err(e) => self.error = Some(AiError::Internal(e)),
+                    }
+                }
+            }
+            Action::ExportDwg(i) => {
+                if let Some(Entry::DwgExport { numbers, path, saved, .. }) = self.log.get_mut(i) {
+                    match consent::dwg_offer(app, numbers, path.as_deref()) {
+                        Ok(()) => *saved = true,
                         Err(e) => self.error = Some(AiError::Internal(e)),
                     }
                 }

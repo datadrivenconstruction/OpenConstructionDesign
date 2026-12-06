@@ -1455,6 +1455,22 @@ fn log(
                     }
                 });
             }
+            Entry::DwgExport { n, path, saved, .. } => {
+                kit::card(ui, th, |ui| {
+                    ui.label(
+                        RichText::new(cat.tf("ai.export_dwg.offer", &[("n", &n.to_string())]))
+                            .font(th.font(Role::Label))
+                            .color(th.c("text.primary")),
+                    );
+                    if let Some(p) = path {
+                        kit::caption(ui, th, &cat.tf("ai.export.path", &[("path", p)]));
+                    }
+                    let label = cat.t(if *saved { "ai.export.saved" } else { "ai.export_dwg.save" });
+                    if Button::secondary(&label).small().enabled(!*saved).show(ui, th).clicked() {
+                        acts.push(Action::ExportDwg(i));
+                    }
+                });
+            }
             Entry::Schedule { made, saved } => {
                 kit::card(ui, th, |ui| {
                     ui.label(

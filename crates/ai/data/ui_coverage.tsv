@@ -491,6 +491,7 @@ xlsx.undo_apply	session	-	undo last XLSX apply
 keys.undo_import	session	-	undo key import
 data.export_step	file	-	exports STEP file
 data.export_3mf	file	-	exports 3MF file
+data.export_dwg	api	export_dwg	exports sheets as one DWG file
 ai.mode_chat	session	-	AI panel in chat mode
 ai.mode_build	session	-	AI panel in build mode
 ai.mode_review	session	-	AI panel in review mode

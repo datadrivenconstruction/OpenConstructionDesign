@@ -1,0 +1,22 @@
+{
+ "cmd.data.export_dwg": "DWG exporteren…",
+ "cmd.data.export_dwg.desc": "Slaat de tekenbladen van het project op als één DWG-bestand (versie 2000), één layout per blad.",
+ "fmenu.export.dwg": "DWG-tekenbladen (.dwg)",
+ "dwg.title": "Exporteren naar DWG",
+ "dwg.stage.compose": "Bladen worden opgebouwd",
+ "dwg.stage.write": "DWG-bestand wordt geschreven",
+ "dwg.progress": "Blad {n} van {of}: {sheet}",
+ "dwg.done": "DWG opgeslagen: {path} (bladen: {n})",
+ "dwg.done_notes": "DWG opgeslagen: {path} (bladen: {n}, opmerkingen: {w}). Eerste opmerking: {first}",
+ "dwg.beside": "Dat bestand was in gebruik, dus het nieuwe heeft een andere naam.",
+ "dwg.failed": "DWG-export mislukt: {error}",
+ "dwg.cancelled": "DWG-export geannuleerd, er is geen bestand geschreven",
+ "dwg.sheet_gone": "Blad {number} staat niet meer in het project",
+ "sheets.print.dwg": "Bladen exporteren naar DWG…",
+ "sheets.print.dwg.tip": "De gekozen bladen opslaan als één DWG-bestand, één layout per blad",
+ "sheets.print.dwg.none": "Kies minstens één blad om te exporteren",
+ "api.cmd.export_dwg": "Bladen aanbieden om op te slaan als DWG",
+ "ai.tool.export_dwg": "Een DWG-export voorbereiden",
+ "ai.export_dwg.offer": "De AI-assistent stelt voor bladen naar DWG te exporteren: {n}",
+ "ai.export_dwg.save": "Exporteren naar DWG"
+}

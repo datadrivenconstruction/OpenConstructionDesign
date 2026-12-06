@@ -40,14 +40,19 @@ pub struct ExportOpts {
 
 /// The `path` argument: a relative .xlsx name inside the project's folder.
 pub fn export_path(a: &J) -> Result<Option<String>, String> {
+    export_path_ext(a, "xlsx")
+}
+
+/// The same for a file of another type.
+pub fn export_path_ext(a: &J, ext: &str) -> Result<Option<String>, String> {
     let Some(p) = a["path"].as_str() else { return Ok(None) };
     let p = p.trim().replace('\\', "/");
     let rel = p.strip_prefix("./").unwrap_or(&p);
     if rel.is_empty() || rel.starts_with('/') || rel.contains(':') || rel.split('/').any(|s| s.is_empty() || s == "..") {
         return Err("path must be a relative file name inside the project's folder, no .. and no drive".to_string());
     }
-    if !rel.to_lowercase().ends_with(".xlsx") {
-        return Err("path must end with .xlsx".to_string());
+    if !rel.to_lowercase().ends_with(&format!(".{ext}")) {
+        return Err(format!("path must end with .{ext}"));
     }
     Ok(Some(rel.to_string()))
 }

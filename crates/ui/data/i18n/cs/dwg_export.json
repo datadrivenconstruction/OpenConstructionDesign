@@ -1,0 +1,22 @@
+{
+ "cmd.data.export_dwg": "Exportovat DWG…",
+ "cmd.data.export_dwg.desc": "Uloží výkresové listy projektu jako jeden soubor DWG (verze 2000), jedno rozvržení na list.",
+ "fmenu.export.dwg": "Výkresové listy DWG (.dwg)",
+ "dwg.title": "Export do DWG",
+ "dwg.stage.compose": "Sestavují se listy",
+ "dwg.stage.write": "Zapisuje se soubor DWG",
+ "dwg.progress": "List {n} z {of}: {sheet}",
+ "dwg.done": "DWG uloženo: {path} (listů: {n})",
+ "dwg.done_notes": "DWG uloženo: {path} (listů: {n}, poznámek: {w}). První poznámka: {first}",
+ "dwg.beside": "Soubor byl používán, nový má proto jiný název.",
+ "dwg.failed": "Export do DWG selhal: {error}",
+ "dwg.cancelled": "Export do DWG byl zrušen, žádný soubor nebyl zapsán",
+ "dwg.sheet_gone": "List {number} už v projektu není",
+ "sheets.print.dwg": "Exportovat listy do DWG…",
+ "sheets.print.dwg.tip": "Uložit vybrané listy jako jeden soubor DWG, jedno rozvržení na list",
+ "sheets.print.dwg.none": "Vyberte alespoň jeden list k exportu",
+ "api.cmd.export_dwg": "Nabídnout listy k uložení jako DWG",
+ "ai.tool.export_dwg": "Příprava exportu DWG",
+ "ai.export_dwg.offer": "Asistent AI nabízí export listů do DWG: {n}",
+ "ai.export_dwg.save": "Exportovat do DWG"
+}
