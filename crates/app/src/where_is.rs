@@ -303,7 +303,7 @@ mod tests {
             ("Ansichtsfilter", "view.filters"),
             ("Volumenkörper", "arch.solid_extrusion"),
             ("Oberlicht", "arch.skylight"),
-            ("Luftkanal", "mep.duct"),
+            ("Luftkanal", "e3d.duct"),
             ("Was ist neu", "help.whats_new"),
             ("Tipps", "app.tips"),
             ("Meldungen", "app.messages"),
