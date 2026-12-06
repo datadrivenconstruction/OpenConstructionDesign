@@ -1,6 +1,6 @@
 {
- "cmd.mod.divide": "Împarte",
- "cmd.mod.divide.short": "Împarte",
+ "cmd.mod.divide": "Împarte în părți",
+ "cmd.mod.divide.short": "Împarte în părți",
  "cmd.mod.divide.desc": "Împarte un perete în părți egale dintr-o dată. Scrie numărul de părți, apoi fă clic pe perete.",
  "whereis.mod.divide": "împarte, părți egale, taie în bucăți, segmentează peretele",
  "hint.split.parts": "Divizare: fă clic pe un perete · număr — părți (2–100) · Esc — anulare",

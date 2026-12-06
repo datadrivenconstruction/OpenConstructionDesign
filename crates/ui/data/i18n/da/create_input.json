@@ -1,6 +1,6 @@
 {
- "cmd.mod.divide": "Del",
- "cmd.mod.divide.short": "Del",
+ "cmd.mod.divide": "Opdel i dele",
+ "cmd.mod.divide.short": "Opdel i dele",
  "cmd.mod.divide.desc": "Deler en væg i lige store dele i ét trin. Skriv antallet af dele, og klik derefter på væggen.",
  "whereis.mod.divide": "del, lige dele, skær i stykker, segmentér væg",
  "hint.split.parts": "Del: klik på en væg · tal — dele (2–100) · Esc — annullér",
