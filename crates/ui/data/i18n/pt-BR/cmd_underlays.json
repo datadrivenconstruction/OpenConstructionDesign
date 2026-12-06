@@ -2,5 +2,5 @@
  "browser.group.underlays": "Sobreposição",
  "cmd.mgr.underlays": "Sobreposição…",
  "cmd.mgr.underlays.short": "Sobreposição…",
- "cmd.mgr.underlays.desc": "Sobreposição…"
+ "cmd.mgr.underlays.desc": "Abre a janela de bases: importar desenhos DWG/DXF, exibi-los ou ocultá-los e definir camadas."
 }

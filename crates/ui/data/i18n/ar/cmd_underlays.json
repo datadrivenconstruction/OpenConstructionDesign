@@ -2,5 +2,5 @@
  "browser.group.underlays": "طبقة سفلية",
  "cmd.mgr.underlays": "طبقة سفلية…",
  "cmd.mgr.underlays.short": "طبقة سفلية…",
- "cmd.mgr.underlays.desc": "طبقة سفلية…"
+ "cmd.mgr.underlays.desc": "يفتح نافذة الطبقات السفلية: استيراد رسومات DWG/DXF وإظهارها أو إخفاؤها وضبط الطبقات."
 }

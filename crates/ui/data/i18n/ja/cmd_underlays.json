@@ -2,5 +2,5 @@
  "browser.group.underlays": "下敷き",
  "cmd.mgr.underlays": "下敷き…",
  "cmd.mgr.underlays.short": "下敷き…",
- "cmd.mgr.underlays.desc": "下敷き…"
+ "cmd.mgr.underlays.desc": "下敷きウィンドウを開きます。DWG/DXF 図面の読み込み、表示/非表示、レイヤーの設定ができます。"
 }

@@ -2,5 +2,5 @@
  "browser.group.underlays": "Sottofondo",
  "cmd.mgr.underlays": "Sottofondo…",
  "cmd.mgr.underlays.short": "Sottofondo…",
- "cmd.mgr.underlays.desc": "Sottofondo…"
+ "cmd.mgr.underlays.desc": "Apre la finestra dei lucidi di base: importa disegni DWG/DXF, mostrali o nascondili e imposta i livelli."
 }
