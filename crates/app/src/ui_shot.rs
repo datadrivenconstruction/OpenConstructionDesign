@@ -85,6 +85,8 @@ const ACTIONS: &[&str] = &[
     "view",
     "quiet",
     "run",
+    "dwg-export",
+    "tap-text",
     "tab",
     "mode",
     "at",
@@ -460,6 +462,20 @@ pub fn run(
                 // the tool takes its first frame before the next click, as it does for a person
                 r.pass(&mut app, vec![], 3);
             }
+            "dwg-export" => {
+                // many sheets, so the first frame still shows the composing phase
+                let level = app.ed.model.level_list().map_err(|e| err(&e.to_string()))?[0].0;
+                let tpl = ddc_model::SheetDef::new("B-101", "Plan");
+                for k in 0..400 {
+                    let name = format!("Set {k}");
+                    app.ed
+                        .model
+                        .add_plan_sheet_set(&name, &tpl, &[level], 100.0, (176.4, 172.3))
+                        .map_err(|e| err(&e.to_string()))?;
+                }
+                crate::dwg_export::request(None, Some(std::env::temp_dir().join("ddc-shot.dwg")));
+                app.run(crate::dwg_export::CMD);
+            }
             "mode" => app.ed.set_mode(match s.arg.as_str() {
                 "wall" => crate::wall_tool::Mode::Polyline,
                 "rect" => crate::wall_tool::Mode::Rect,
@@ -492,6 +508,22 @@ pub fn run(
                 let (x, y) = pair(s)?;
                 let p = egui::pos2(x as f32, y as f32);
                 r.pass(&mut app, vec![vec![egui::Event::PointerMoved(p)]], 2);
+            }
+            "tap-text" => {
+                let shaped = ddc_ui::rtl::display(&s.arg).into_owned();
+                let hit = crate::shot::texts()
+                    .into_iter()
+                    .rev()
+                    .find(|(t, _)| t.contains(s.arg.as_str()) || t.contains(shaped.as_str()))
+                    .ok_or_else(|| err("tap-text: no such text on the screen"))?;
+                let p = hit.1.center();
+                let b = egui::PointerButton::Primary;
+                let m = egui::Modifiers::NONE;
+                r.pass(
+                    &mut app,
+                    vec![vec![egui::Event::PointerMoved(p)], vec![btn_with(p, true, b, m)], vec![btn_with(p, false, b, m)]],
+                    2,
+                );
             }
             "tap" => {
                 let (m, a) = split_mods(&s.arg);

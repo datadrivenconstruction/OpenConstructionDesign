@@ -157,6 +157,13 @@ pub fn frame_ev_at(
             r.update_texture(&rs.device, &rs.queue, *id, d);
         }
         drop(r);
+        TEXTS.with(|t| {
+            let mut v = t.borrow_mut();
+            v.clear();
+            for c in &out.shapes {
+                collect_text(&c.shape, &mut v);
+            }
+        });
         let jobs = ctx.tessellate(out.shapes, out.pixels_per_point);
         let sd = egui_wgpu::ScreenDescriptor {
             size_in_pixels: [w, h],
@@ -386,4 +393,24 @@ pub fn save_png(path: &std::path::Path, (w, h): (u32, u32), rgba: &[u8]) -> Resu
     enc.set_depth(png::BitDepth::Eight);
     let mut wr = enc.write_header().map_err(|e| e.to_string())?;
     wr.write_image_data(rgba).map_err(|e| e.to_string())
+}
+
+#[cfg(feature = "gui")]
+thread_local! {
+    static TEXTS: std::cell::RefCell<Vec<(String, egui::Rect)>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+#[cfg(feature = "gui")]
+fn collect_text(s: &egui::Shape, v: &mut Vec<(String, egui::Rect)>) {
+    match s {
+        egui::Shape::Text(t) => v.push((t.galley.text().to_string(), egui::Rect::from_min_size(t.pos, t.galley.size()))),
+        egui::Shape::Vec(list) => list.iter().for_each(|x| collect_text(x, v)),
+        _ => {}
+    }
+}
+
+/// Texts painted in the last frame of a shot, in paint order, with their rectangles (points).
+#[cfg(feature = "gui")]
+pub fn texts() -> Vec<(String, egui::Rect)> {
+    TEXTS.with(|t| t.borrow().clone())
 }
