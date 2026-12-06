@@ -1,0 +1,12 @@
+{
+ "ai.issue.no_family": "لا توجد في النموذج عائلة باسم «{0}»",
+ "ai.issue.no_family_near": "لا توجد في النموذج عائلة باسم «{0}». الأقرب في المكتبة: {1}",
+ "ai.issue.no_family.use": "استخدام {name}",
+ "ai.issue.no_family.use_tip": "إعادة إعداد هذا البند بأقرب عائلة من المكتبة",
+ "ai.issue.no_family.use_prompt": "استخدم العائلة «{name}» بدلًا من «{want}» وأعد إعداد الخطة.",
+ "ai.issue.no_family.find": "البحث في المكتبة",
+ "ai.issue.no_family.find_tip": "فتح مكتبة العائلات مع هذا الاسم في البحث",
+ "ai.issue.no_family.make": "إنشاء عائلة",
+ "ai.issue.no_family.make_tip": "اطلب من المساعد إنشاء عائلة بسيطة بهذا الاسم",
+ "ai.issue.no_family.make_prompt": "أنشئ عائلة بسيطة باسم «{name}»، ثم أعد إعداد الخطة."
+}

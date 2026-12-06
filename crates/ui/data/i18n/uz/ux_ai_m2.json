@@ -1,0 +1,24 @@
+{
+ "ai.outcome.draft": "Qoralamada:",
+ "ai.outcome.applied": "Qo'llandi:",
+ "ai.outcome.created": {
+  "one": "# ta element yaratildi",
+  "other": "# ta element yaratildi"
+ },
+ "ai.outcome.changed": {
+  "one": "# ta element o'zgartirildi",
+  "other": "# ta element o'zgartirildi"
+ },
+ "ai.outcome.deleted": {
+  "one": "# ta element o'chirildi",
+  "other": "# ta element o'chirildi"
+ },
+ "ai.outcome.total": {
+  "one": "# ta elementga ta'sir qilindi",
+  "other": "# ta elementga ta'sir qilindi"
+ },
+ "ai.outcome.show": "Modelda ko'rsatish",
+ "ai.outcome.show.tip": "Bu elementlarni tanlab, modelda ko'rsatish",
+ "ai.outcome.show.none": "Bu elementlarning hech birini modelda ko'rsatib bo'lmaydi",
+ "ai.outcome.show.undone": "Bu qo'llash bekor qilindi: ko'rsatadigan narsa yo'q"
+}

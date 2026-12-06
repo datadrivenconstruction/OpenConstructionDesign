@@ -1,0 +1,20 @@
+{
+ "ai.outcome.draft": "下書き：",
+ "ai.outcome.applied": "適用済み：",
+ "ai.outcome.created": {
+  "other": "# 件の要素を作成"
+ },
+ "ai.outcome.changed": {
+  "other": "# 件の要素を変更"
+ },
+ "ai.outcome.deleted": {
+  "other": "# 件の要素を削除"
+ },
+ "ai.outcome.total": {
+  "other": "# 件の要素に影響"
+ },
+ "ai.outcome.show": "モデルで表示",
+ "ai.outcome.show.tip": "これらの要素を選択してモデルに表示します",
+ "ai.outcome.show.none": "これらの要素はどれもモデルに表示できません",
+ "ai.outcome.show.undone": "この適用は元に戻されました。表示するものはありません"
+}

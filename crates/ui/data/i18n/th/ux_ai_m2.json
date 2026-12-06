@@ -1,0 +1,20 @@
+{
+ "ai.outcome.draft": "ในฉบับร่าง:",
+ "ai.outcome.applied": "นำไปใช้แล้ว:",
+ "ai.outcome.created": {
+  "other": "สร้าง # องค์ประกอบ"
+ },
+ "ai.outcome.changed": {
+  "other": "เปลี่ยน # องค์ประกอบ"
+ },
+ "ai.outcome.deleted": {
+  "other": "ลบ # องค์ประกอบ"
+ },
+ "ai.outcome.total": {
+  "other": "ได้รับผลกระทบ # องค์ประกอบ"
+ },
+ "ai.outcome.show": "แสดงในโมเดล",
+ "ai.outcome.show.tip": "เลือกองค์ประกอบเหล่านี้และแสดงในโมเดล",
+ "ai.outcome.show.none": "ไม่มีองค์ประกอบใดในนี้ที่แสดงในโมเดลได้",
+ "ai.outcome.show.undone": "การนำไปใช้นี้ถูกยกเลิกแล้ว: ไม่มีอะไรให้แสดง"
+}

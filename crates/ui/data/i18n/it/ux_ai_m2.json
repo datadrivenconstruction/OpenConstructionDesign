@@ -1,0 +1,24 @@
+{
+ "ai.outcome.draft": "Nella bozza:",
+ "ai.outcome.applied": "Applicato:",
+ "ai.outcome.created": {
+  "one": "# elemento creato",
+  "other": "# elementi creati"
+ },
+ "ai.outcome.changed": {
+  "one": "# elemento modificato",
+  "other": "# elementi modificati"
+ },
+ "ai.outcome.deleted": {
+  "one": "# elemento eliminato",
+  "other": "# elementi eliminati"
+ },
+ "ai.outcome.total": {
+  "one": "# elemento interessato",
+  "other": "# elementi interessati"
+ },
+ "ai.outcome.show": "Mostra nel modello",
+ "ai.outcome.show.tip": "Seleziona e inquadra questi elementi nel modello",
+ "ai.outcome.show.none": "Nessuno di questi elementi può essere mostrato nel modello",
+ "ai.outcome.show.undone": "Questa applicazione è stata annullata: non resta nulla da mostrare"
+}

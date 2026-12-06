@@ -183,6 +183,222 @@ pub fn keep_in_user_dir(dir: &Path, def: &str) -> Result<PathBuf, String> {
     Err("no free file name".into())
 }
 
+/// Largest family file taken: a bigger one is not a family text.
+pub const FILE_MAX: u64 = 8 << 20;
+
+/// Why a family file was not taken into the user library; nothing was written.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum FileRefusal {
+    /// Not readable as text (the reason as the system gives it).
+    Read(String),
+    TooBig,
+    /// No `family` line in it.
+    Empty,
+    /// A family that does not parse or build: line:column and reason.
+    Bad(String),
+    /// The library already holds a family of this name (or the file holds it twice).
+    Exists(String),
+    /// Writing into the library folder failed.
+    Write(String),
+}
+
+/// Family texts of a file, split by `---` lines; parts without a `family` line are skipped.
+fn family_texts(text: &str) -> Vec<&str> {
+    text.split("\n---")
+        .map(|s| s.trim_start_matches('\n'))
+        .filter(|s| s.lines().any(|l| l.trim_start().starts_with("family ")))
+        .collect()
+}
+
+/// The families of a family file (`.fam`, `.ddcf`), each checked as loading checks it: it
+/// parses and every type builds. Any refusal refuses the whole file.
+pub fn read_family_file(path: &Path) -> Result<Vec<Entry>, FileRefusal> {
+    match read_family_file_in(path, &FileProgress::default()) {
+        Ok(v) => Ok(v),
+        Err(r) => Err(r.unwrap_or(FileRefusal::Empty)),
+    }
+}
+
+/// As `read_family_file`, reporting into `p` and stopping at its cancel flag (`Err(None)`).
+fn read_family_file_in(path: &Path, p: &FileProgress) -> Result<Vec<Entry>, Option<FileRefusal>> {
+    let size = std::fs::metadata(path).map_err(|e| FileRefusal::Read(e.to_string()))?.len();
+    if size > FILE_MAX {
+        return Err(Some(FileRefusal::TooBig));
+    }
+    let bytes = std::fs::read(path).map_err(|e| FileRefusal::Read(e.to_string()))?;
+    let text = String::from_utf8(bytes).map_err(|e| FileRefusal::Read(e.to_string()))?;
+    // the leading line break lets a separator on the first line split too
+    let text = format!("\n{}", text.trim_start_matches('\u{feff}').replace("\r\n", "\n"));
+    let parts = family_texts(&text);
+    p.enter(1, parts.len())?;
+    let mut out = vec![];
+    for (i, src) in parts.into_iter().enumerate() {
+        let f = ddc_geom::component::ddcf::check(src).map_err(|e| FileRefusal::Bad(e.to_string()))?;
+        crate::family_editor::load_set::check_def(src).map_err(|e| FileRefusal::Bad(format!("{}: {e}", f.name)))?;
+        out.push(Entry::new(f, Source::User, Arc::from(src), Some(path.to_path_buf())));
+        p.count(i + 1)?;
+    }
+    if out.is_empty() {
+        return Err(Some(FileRefusal::Empty));
+    }
+    p.enter(2, 0)?;
+    Ok(out)
+}
+
+/// Stages of reading a family file, as catalog keys.
+pub const FILE_STAGES: [&str; 3] = ["ux_library.stage.read", "ux_library.stage.check", "ux_library.stage.done"];
+
+/// Where a family file job is: stage index, families checked of the file's count.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct FileStep {
+    pub stage: usize,
+    pub done: usize,
+    pub total: usize,
+}
+
+impl FileStep {
+    /// Share of the whole job: each stage an equal part, the check counted inside its part.
+    pub fn fraction(&self) -> f32 {
+        let sub = if self.total == 0 { 0.0 } else { self.done as f32 / self.total as f32 };
+        ((self.stage as f32 + sub) / (FILE_STAGES.len() - 1) as f32).min(1.0)
+    }
+}
+
+/// Test seam: sees every step on the worker before it goes on (and may hold it there).
+type StepHook = Arc<dyn Fn(FileStep) + Send + Sync>;
+
+#[cfg(test)]
+thread_local! {
+    static STEP_HOOK: std::cell::RefCell<Option<StepHook>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Tests: the hook of the jobs this thread starts from now on.
+#[cfg(test)]
+pub fn hook_file_steps(h: Option<StepHook>) {
+    STEP_HOOK.with(|s| *s.borrow_mut() = h);
+}
+
+/// Progress shared by a family file job's worker and the UI thread.
+#[derive(Default)]
+pub struct FileProgress {
+    step: std::sync::Mutex<FileStep>,
+    cancel: std::sync::atomic::AtomicBool,
+    hook: Option<StepHook>,
+}
+
+impl FileProgress {
+    fn set(&self, s: FileStep) -> Result<(), Option<FileRefusal>> {
+        if let Ok(mut g) = self.step.lock() {
+            *g = s;
+        }
+        if let Some(h) = &self.hook {
+            h(s);
+        }
+        if self.is_cancelled() {
+            return Err(None);
+        }
+        Ok(())
+    }
+    fn enter(&self, stage: usize, total: usize) -> Result<(), Option<FileRefusal>> {
+        self.set(FileStep { stage, done: 0, total })
+    }
+    fn count(&self, done: usize) -> Result<(), Option<FileRefusal>> {
+        let s = self.now();
+        self.set(FileStep { done, ..s })
+    }
+    pub fn now(&self) -> FileStep {
+        self.step.lock().map(|g| *g).unwrap_or_default()
+    }
+    pub fn cancel(&self) {
+        self.cancel.store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+    pub fn is_cancelled(&self) -> bool {
+        self.cancel.load(std::sync::atomic::Ordering::SeqCst)
+    }
+}
+
+/// What a family file job came to, seen from the UI thread.
+#[derive(Debug)]
+pub enum FilePoll {
+    Running,
+    Done(Result<Vec<Entry>, FileRefusal>),
+    Cancelled,
+}
+
+/// A family file read, parsed and built on its own thread; the UI polls it each frame.
+// Same stage/count/cancel shape as the shared job reporter, so it can move onto it as is.
+pub struct FileJob {
+    pub path: PathBuf,
+    pub progress: Arc<FileProgress>,
+    rx: std::sync::mpsc::Receiver<Result<Vec<Entry>, Option<FileRefusal>>>,
+}
+
+impl FileJob {
+    /// Starts the job and returns at once.
+    pub fn start(path: PathBuf) -> Self {
+        #[cfg(test)]
+        let hook = STEP_HOOK.with(|s| s.borrow().clone());
+        #[cfg(not(test))]
+        let hook = None;
+        let progress = Arc::new(FileProgress { hook, ..FileProgress::default() });
+        let (tx, rx) = std::sync::mpsc::channel();
+        let (p, at) = (progress.clone(), path.clone());
+        let fail = tx.clone();
+        let work = move || {
+            let _ = tx.send(read_family_file_in(&at, &p));
+        };
+        let spawned = crate::jobs::spawn_guarded("family-file", work, move |msg| {
+            let _ = fail.send(Err(Some(FileRefusal::Read(msg))));
+        });
+        if let Err(e) = spawned {
+            let (tx, rx2) = std::sync::mpsc::channel();
+            let _ = tx.send(Err(Some(FileRefusal::Read(e.to_string()))));
+            return Self { path, progress, rx: rx2 };
+        }
+        Self { path, progress, rx }
+    }
+
+    /// The file name as the person sees it.
+    pub fn file(&self) -> String {
+        let p = &self.path;
+        p.file_name().map_or_else(|| p.display().to_string(), |n| n.to_string_lossy().into_owned())
+    }
+
+    pub fn poll(&self) -> FilePoll {
+        use std::sync::mpsc::TryRecvError;
+        match self.rx.try_recv() {
+            Err(TryRecvError::Empty) => FilePoll::Running,
+            Err(TryRecvError::Disconnected) => FilePoll::Done(Err(FileRefusal::Read(crate::jobs::internal_error()))),
+            Ok(_) if self.progress.is_cancelled() => FilePoll::Cancelled,
+            Ok(Err(None)) => FilePoll::Cancelled,
+            Ok(Err(Some(r))) => FilePoll::Done(Err(r)),
+            Ok(Ok(v)) => FilePoll::Done(Ok(v)),
+        }
+    }
+}
+
+/// Writes the families read by `read_family_file` into the library folder `dir`, one file each.
+/// A name the folder (or the list) already holds refuses all of them before anything is written.
+pub fn import_into_user_dir(dir: &Path, fams: &[Entry]) -> Result<Vec<PathBuf>, FileRefusal> {
+    let mut seen: HashSet<String> = user_families(dir).0.into_iter().map(|e| e.0.name.to_lowercase()).collect();
+    if let Some(e) = fams.iter().find(|e| !seen.insert(e.fam.name.to_lowercase())) {
+        return Err(FileRefusal::Exists(e.fam.name.clone()));
+    }
+    let mut done = vec![];
+    for e in fams {
+        match keep_in_user_dir(dir, &e.def) {
+            Ok(p) => done.push(p),
+            Err(why) => {
+                for p in &done {
+                    let _ = std::fs::remove_file(p);
+                }
+                return Err(FileRefusal::Write(why));
+            }
+        }
+    }
+    Ok(done)
+}
+
 /// As `read_user_dir`, the texts only: no body is built.
 pub fn user_families(dir: &Path) -> (Vec<(Family, String, PathBuf)>, Vec<String>) {
     let mut out = vec![];
@@ -203,12 +419,8 @@ pub fn user_families(dir: &Path) -> (Vec<(Family, String, PathBuf)>, Vec<String>
                 continue;
             }
         };
-        for src in text
-            .replace("\r\n", "\n")
-            .split("\n---")
-            .map(|s| s.trim_start_matches('\n'))
-            .filter(|s| s.lines().any(|l| l.trim_start().starts_with("family ")))
-        {
+        let text = text.replace("\r\n", "\n");
+        for src in family_texts(&text) {
             match Family::parse(src) {
                 Ok(f) => out.push((f, src.to_string(), p.clone())),
                 Err(e) => bad.push(format!("{}: {e}", p.display())),
@@ -385,6 +597,47 @@ mod tests {
             assert_eq!(f.ifc, Ready::Full, "{}", e.fam.name);
             assert_eq!(f.gltf, Ready::Full, "{}", e.fam.name);
         }
+    }
+
+    #[test]
+    fn a_family_file_is_checked_then_added_to_the_user_library_whole_or_not_at_all() {
+        let d = tmp("import");
+        let lib = d.join("lib");
+        let _ = std::fs::remove_dir_all(&lib);
+        let file = |name: &str, text: &[u8]| {
+            let p = d.join(name);
+            std::fs::write(&p, text).unwrap();
+            p
+        };
+        let files_in = |dir: &Path| std::fs::read_dir(dir).map_or(0, |r| r.count());
+        let good = file("crate.fam", format!("\u{feff}{}", BOX.replace('\n', "\r\n")).as_bytes());
+        let fams = read_family_file(&good).unwrap();
+        assert_eq!((fams.len(), fams[0].fam.name.as_str(), fams[0].source), (1, "Test Crate", Source::User));
+        assert_eq!(import_into_user_dir(&lib, &fams).unwrap().len(), 1);
+        let (e, bad) = read_user_dir(&lib);
+        assert_eq!((e.len(), e[0].fam.name.as_str(), bad.len()), (1, "Test Crate", 0));
+        // the same name again is refused before anything is written
+        assert_eq!(import_into_user_dir(&lib, &fams), Err(FileRefusal::Exists("Test Crate".into())));
+        assert_eq!(files_in(&lib), 1);
+        let broken = "family Broken\nparam X nonsense\n";
+        let bad = file("bad.fam", broken.as_bytes());
+        assert!(matches!(read_family_file(&bad), Err(FileRefusal::Bad(_))));
+        let other = BOX.replace("Test Crate", "Other Crate");
+        let mixed = file("mixed.fam", format!("{other}\n---\n{broken}").as_bytes());
+        assert!(matches!(read_family_file(&mixed), Err(FileRefusal::Bad(_))), "one bad family refuses the file");
+        assert!(matches!(read_family_file(&file("notes.fam", b"hello\n")), Err(FileRefusal::Empty)));
+        assert!(matches!(read_family_file(&file("bin.fam", &[0xff, 0xfe, 0x00, 0x01])), Err(FileRefusal::Read(_))));
+        assert!(matches!(read_family_file(&d.join("missing.fam")), Err(FileRefusal::Read(_))));
+        let third = BOX.replace("Test Crate", "Third Crate");
+        let two = file("two.fam", format!("---\n{other}\n---\n{third}").as_bytes());
+        let both = read_family_file(&two).unwrap();
+        assert_eq!(both.len(), 2);
+        let twice = [both[0].clone(), both[0].clone()];
+        assert_eq!(import_into_user_dir(&lib, &twice), Err(FileRefusal::Exists("Other Crate".into())));
+        assert_eq!(files_in(&lib), 1, "nothing of a refused list is written");
+        assert_eq!(import_into_user_dir(&lib, &both).unwrap().len(), 2);
+        assert_eq!(read_user_dir(&lib).0.len(), 3);
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]

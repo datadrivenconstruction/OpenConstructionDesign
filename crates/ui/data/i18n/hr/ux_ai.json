@@ -1,0 +1,12 @@
+{
+ "ai.issue.no_family": "Model nema obitelj s nazivom „{0}”",
+ "ai.issue.no_family_near": "Model nema obitelj s nazivom „{0}”. Najsličnija u biblioteci: {1}",
+ "ai.issue.no_family.use": "Koristi: {name}",
+ "ai.issue.no_family.use_tip": "Ponovno pripremi ovu stavku s najsličnijom obitelji iz biblioteke",
+ "ai.issue.no_family.use_prompt": "Koristi obitelj „{name}” umjesto „{want}” i ponovno pripremi plan.",
+ "ai.issue.no_family.find": "Traži u biblioteci",
+ "ai.issue.no_family.find_tip": "Otvori biblioteku obitelji s ovim nazivom u pretraživanju",
+ "ai.issue.no_family.make": "Izradi obitelj",
+ "ai.issue.no_family.make_tip": "Zamoli asistenta da izradi jednostavnu obitelj s ovim nazivom",
+ "ai.issue.no_family.make_prompt": "Izradi jednostavnu obitelj s nazivom „{name}”, zatim ponovno pripremi plan."
+}

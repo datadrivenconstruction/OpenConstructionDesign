@@ -1,0 +1,12 @@
+{
+ "ai.issue.no_family": "Mallissa ei ole perhettä nimeltä ”{0}”",
+ "ai.issue.no_family_near": "Mallissa ei ole perhettä nimeltä ”{0}”. Lähin kirjastossa: {1}",
+ "ai.issue.no_family.use": "Käytä: {name}",
+ "ai.issue.no_family.use_tip": "Laadi tämä kohta uudelleen kirjaston lähimmällä perheellä",
+ "ai.issue.no_family.use_prompt": "Käytä perhettä ”{name}” perheen ”{want}” sijaan ja laadi suunnitelma uudelleen.",
+ "ai.issue.no_family.find": "Etsi kirjastosta",
+ "ai.issue.no_family.find_tip": "Avaa perhekirjasto tällä nimellä haussa",
+ "ai.issue.no_family.make": "Luo perhe",
+ "ai.issue.no_family.make_tip": "Pyydä avustajaa tekemään yksinkertainen perhe tällä nimellä",
+ "ai.issue.no_family.make_prompt": "Luo yksinkertainen perhe nimeltä ”{name}” ja laadi sitten suunnitelma uudelleen."
+}

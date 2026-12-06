@@ -1,0 +1,12 @@
+{
+ "ai.issue.no_family": "모델에 “{0}” 패밀리가 없습니다",
+ "ai.issue.no_family_near": "모델에 “{0}” 패밀리가 없습니다. 라이브러리에서 가장 가까운 항목: {1}",
+ "ai.issue.no_family.use": "{name} 사용",
+ "ai.issue.no_family.use_tip": "이 항목을 라이브러리에서 가장 가까운 패밀리로 다시 작성",
+ "ai.issue.no_family.use_prompt": "“{want}” 대신 “{name}” 패밀리를 사용해 계획을 다시 작성해 줘.",
+ "ai.issue.no_family.find": "라이브러리에서 찾기",
+ "ai.issue.no_family.find_tip": "이 이름으로 검색한 패밀리 라이브러리 열기",
+ "ai.issue.no_family.make": "패밀리 만들기",
+ "ai.issue.no_family.make_tip": "어시스턴트에게 이 이름의 간단한 패밀리를 만들도록 요청",
+ "ai.issue.no_family.make_prompt": "“{name}”이라는 간단한 패밀리를 만든 뒤 계획을 다시 작성해 줘."
+}

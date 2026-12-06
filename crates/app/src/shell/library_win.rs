@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use super::param_editor::{kind_label_l, value_text, Draft};
-use crate::complib::{Entry, Ready, Source};
+use crate::complib::{Entry, FileRefusal, Ready, Source};
 use crate::tools::component::Pick;
 use crate::ui_kit as kit;
 use ddc_geom::component::{thumb, Family, Hosting, Lod, Value};
@@ -55,6 +55,31 @@ pub struct Library {
     pub open_dir: bool,
     /// Command id requested by an empty-state action (run by the browser).
     pub cmd: Option<&'static str>,
+    /// «Load from file…»: the browser opens the file dialog.
+    pub from_file: bool,
+    /// The picked family file: its checked families for the preview, or why it was refused.
+    pub import: Option<Import>,
+    /// «Add to My library» of the preview (handled by the browser).
+    pub import_ok: bool,
+    /// A family file being read and checked off the UI thread.
+    pub loading: Option<Loading>,
+    /// Cancel of the running file job (handled by the browser).
+    pub load_cancel: bool,
+}
+
+/// This frame's picture of a family file job.
+#[derive(Clone, Debug)]
+pub struct Loading {
+    pub file: String,
+    pub step: crate::complib::FileStep,
+}
+
+/// A family file picked for «My library».
+#[derive(Clone, Debug)]
+pub struct Import {
+    /// File name as the person sees it.
+    pub file: String,
+    pub got: Result<Vec<Entry>, String>,
 }
 
 /// Action of the empty list: with no query there is nothing to reset, so offer to load a family.
@@ -256,6 +281,13 @@ pub fn show(
     .show(ctx, |ui| {
         search(ui, th, cat, lib);
         ui.add_space(space::SM);
+        if lib.loading.is_some() {
+            loading_bar(ui, th, cat, lib);
+            ui.add_space(space::SM);
+        } else if lib.import.is_some() {
+            import_bar(ui, th, cat, lib);
+            ui.add_space(space::SM);
+        }
         let picked = picked(entries, lib);
         ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
             let foot = footer(ui, cat, picked, lib, edit);
@@ -362,17 +394,28 @@ fn footer(
             let place = ui
                 .add_enabled_ui(what.is_some(), |ui| kit::secondary_button(ui, cat.t("complib.place")))
                 .inner;
-            if place.on_hover_text(cat.t("complib.place_tip")).clicked() {
+            let place = place.on_hover_text(cat.t("complib.place_tip"));
+            if place.on_disabled_hover_text(cat.t("type_dialog.library.pick_a_family")).clicked() {
                 lib.place = what;
             }
             let params = cat.t("type_dialog.library.parameters");
             let quiet = ui
                 .add_enabled_ui(picked.is_some(), |ui| kit::secondary_button(ui, params))
                 .inner;
+            let quiet = quiet.on_disabled_hover_text(cat.t("type_dialog.library.pick_a_family"));
             if quiet.clicked() {
                 if let Some(e) = picked {
                     *edit = Some(Draft::from_family(&e.fam));
                 }
+            }
+            let can = crate::complib::user_dir().is_some();
+            let file = ui
+                .add_enabled_ui(can, |ui| kit::secondary_button(ui, cat.t("ux_library.from_file")))
+                .inner
+                .on_hover_text(cat.t("ux_library.from_file_tip"))
+                .on_disabled_hover_text(cat.t("ux_library.from_file_off"));
+            if file.clicked() {
+                lib.from_file = true;
             }
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 kit::elided_weak(ui, &cat.t("complib.drag_hint"));
@@ -380,6 +423,100 @@ fn footer(
         });
     });
     out.response.rect
+}
+
+/// Why a family file was refused, in the window's language; every text says nothing was added.
+pub fn refusal_text(cat: &Catalog, file: &str, r: &FileRefusal) -> String {
+    let (key, why) = match r {
+        FileRefusal::Read(w) => ("ux_library.err.read", w.as_str()),
+        FileRefusal::TooBig => ("ux_library.err.too_big", ""),
+        FileRefusal::Empty => ("ux_library.err.empty", ""),
+        FileRefusal::Bad(w) => ("ux_library.err.bad", w.as_str()),
+        FileRefusal::Exists(w) => ("ux_library.err.exists", w.as_str()),
+        FileRefusal::Write(w) => ("ux_library.err.write", w.as_str()),
+    };
+    let mb = (crate::complib::FILE_MAX >> 20).to_string();
+    cat.tf(key, &[("file", file), ("why", why), ("name", why), ("mb", &mb)])
+}
+
+/// Side of the thumbnail in the file preview.
+const PREVIEW: f32 = 64.0;
+
+/// Preview of a picked family file above the panes: thumbnail, its checked families and the two
+/// actions; or why the file was refused (then nothing was added).
+fn import_bar(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, lib: &mut Library) {
+    let Some(imp) = &lib.import else { return };
+    let s = th.sem();
+    let (mut add, mut close) = (false, false);
+    widgets::card(ui, th, |ui| {
+        ui.set_width(ui.available_width());
+        ui.horizontal(|ui| {
+            let fams = imp.got.as_ref().ok();
+            if let Some(e) = fams.and_then(|f| f.first()) {
+                let (r, _) = ui.allocate_exact_size(egui::vec2(PREVIEW, PREVIEW), egui::Sense::hover());
+                let mut budget = 1;
+                paint_thumb(ui, th, (e.hash, THUMB), r, &mut budget, || type_rgba(&e.fam, None, THUMB));
+            }
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if fams.is_some() {
+                    let a = kit::secondary_button(ui, cat.t("ux_library.add"));
+                    add = a.on_hover_text(cat.t("ux_library.add_tip")).clicked();
+                }
+                let c = kit::secondary_button(ui, cat.t("ux_library.cancel"));
+                close = c.on_hover_text(cat.t("ux_library.cancel_tip")).clicked();
+                ui.with_layout(Layout::top_down(Align::Min), |ui| match fams {
+                    Some(f) => {
+                        let n = f.len().to_string();
+                        let title = cat.tf("ux_library.preview", &[("file", &imp.file), ("n", &n)]);
+                        widgets::wrapped_label(ui, &title, th.font(Role::Body), s.text_primary, 1);
+                        let list: Vec<String> = f.iter().map(|e| card_tip(cat, &e.fam)).collect();
+                        widgets::wrapped_label(ui, &list.join("; "), th.font(Role::Small), s.text_secondary, 2);
+                    }
+                    None => {
+                        let why = imp.got.as_ref().err().map_or("", String::as_str);
+                        widgets::wrapped_label(ui, why, th.font(Role::Body), s.danger, 3);
+                    }
+                });
+            });
+        });
+    });
+    if close {
+        lib.import = None;
+    }
+    if add {
+        lib.import_ok = true;
+    }
+}
+
+/// Stage line of a running family file job: what it does now, with the count while checking.
+pub fn loading_text(cat: &Catalog, l: &Loading) -> String {
+    let stages = crate::complib::FILE_STAGES;
+    let stage = cat.t(stages[l.step.stage.min(stages.len() - 1)]);
+    let (done, total) = (l.step.done.to_string(), l.step.total.to_string());
+    let key = if l.step.total > 0 { "ux_library.loading_n" } else { "ux_library.loading" };
+    cat.tf(key, &[("file", &l.file), ("stage", &stage), ("done", &done), ("total", &total)])
+}
+
+/// The running family file job above the panes: its stage, a bar and Cancel.
+fn loading_bar(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, lib: &mut Library) {
+    let Some(l) = &lib.loading else { return };
+    let mut stop = false;
+    widgets::card(ui, th, |ui| {
+        ui.set_width(ui.available_width());
+        ui.horizontal(|ui| {
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                let c = kit::secondary_button(ui, cat.t("ux_library.cancel"));
+                stop = c.on_hover_text(cat.t("ux_library.load_cancel_tip")).clicked();
+                ui.with_layout(Layout::top_down(Align::Min), |ui| {
+                    let fraction = (l.step.stage > 0).then(|| l.step.fraction());
+                    widgets::progress(ui, th, fraction, &loading_text(cat, l));
+                });
+            });
+        });
+    });
+    if stop {
+        lib.load_cancel = true;
+    }
 }
 
 /// Row picked by the keyboard in a table of `n` rows: `m` steps from `on`.
@@ -809,6 +946,12 @@ pub(crate) enum Case {
     Long,
     /// A query that matches nothing.
     NoMatch,
+    /// A family file picked and checked: its preview.
+    Preview,
+    /// A family file refused: the reason.
+    Refused,
+    /// A family file being read: its stage and Cancel.
+    Loading,
 }
 
 /// Length of the long family name of `Case::Long`.
@@ -846,6 +989,18 @@ pub(crate) fn layout_probe(key: &str, ru: bool, case: Case) -> Shot {
             lib.pick = Some(long_name.clone());
         }
         Case::NoMatch => lib.query = "zzzz".into(),
+        Case::Preview => {
+            let got = Ok(vec![entries[2].clone()]);
+            lib.import = Some(Import { file: "crate.fam".into(), got });
+        }
+        Case::Refused => {
+            let got = Err(refusal_text(&cat, "bad.fam", &FileRefusal::Empty));
+            lib.import = Some(Import { file: "bad.fam".into(), got });
+        }
+        Case::Loading => {
+            let step = crate::complib::FileStep { stage: 1, done: 2, total: 5 };
+            lib.loading = Some(Loading { file: "crate.fam".into(), step });
+        }
     }
     let mut th = Theme::new(Mode::Dark, Density::Compact);
     let rects = std::cell::Cell::new(None);
@@ -1067,6 +1222,37 @@ mod tests {
             assert!(esc_frame(&ctx, &cat, &fams, &mut lib, true), "ru={ru}: window stays");
             assert!(lib.query.is_empty(), "ru={ru}: Esc clears");
             assert!(ctx.memory(|m| m.has_focus(search_id())), "ru={ru}: focus kept");
+        }
+    }
+
+    #[test]
+    fn a_family_file_is_offered_previewed_and_refused_in_the_window_language() {
+        for ru in [false, true] {
+            let cat = catalog(ru);
+            let shot = layout_probe("component_library", ru, Case::Fresh);
+            button(&shot.probe, &cat.t("ux_library.from_file"));
+            for case in [Case::Preview, Case::Refused, Case::Loading] {
+                let shot = layout_probe("component_library", ru, case);
+                let tag = format!("library {case:?} ru={ru}");
+                crate::layout_contract::assert_contract(&tag, &shot.probe, false);
+                button(&shot.probe, &cat.t("ux_library.cancel"));
+                let add = shot.probe.controls.iter().any(|c| c.label == cat.t("ux_library.add"));
+                assert_eq!(add, case == Case::Preview, "{tag}: Add only for a checked file");
+                let file = if case == Case::Refused { "bad.fam" } else { "crate.fam" };
+                assert!(shot.probe.text.iter().any(|t| t.contains(file)), "{tag}: {:?}", shot.probe.text);
+            }
+        }
+        let cat = catalog(false);
+        for r in [
+            FileRefusal::Read("x".into()),
+            FileRefusal::TooBig,
+            FileRefusal::Empty,
+            FileRefusal::Bad("3:1: bad".into()),
+            FileRefusal::Exists("Crate".into()),
+            FileRefusal::Write("x".into()),
+        ] {
+            let t = refusal_text(&cat, "a.fam", &r);
+            assert!(!t.contains("ux_library.") && !t.contains('{'), "{r:?}: {t}");
         }
     }
 
