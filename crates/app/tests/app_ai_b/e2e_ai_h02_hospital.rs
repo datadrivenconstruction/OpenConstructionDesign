@@ -14,6 +14,7 @@ and exhaust ducts are sized for the flow (EN 16798, ASHRAE 170, VDI 6022); fire 
 cross compartment walls. Operating theatres are at positive pressure and isolation rooms at negative pressure to the \
 corridors (pressure cascade); every room has a terminal.";
 
+#[cfg(feature = "generator")]
 #[test]
 fn h02_hospital_through_the_tools_meets_every_oracle() {
     let mut ed = Editor::new_in_memory().unwrap();

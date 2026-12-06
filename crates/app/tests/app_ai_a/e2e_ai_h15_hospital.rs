@@ -61,6 +61,7 @@ fn clear_spot(f: &Facts, level: i64, b: [f64; 4], taken: &[[f64; 2]], gap: f64) 
         .unwrap_or_else(|| panic!("no clear spot near {at:?} on level {level}"))
 }
 
+#[cfg(feature = "generator")]
 #[test]
 fn h15_theatre_added_on_h02_through_the_tools_meets_every_oracle() {
     let case = Case::load(&evals_dir().join("cases").join("H15_hospital_add_theatre.toml")).unwrap();

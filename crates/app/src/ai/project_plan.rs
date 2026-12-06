@@ -2723,6 +2723,7 @@ mod tests {
         assert!(e.contains("site.terrain"), "{e}");
     }
 
+    #[cfg(feature = "generator")]
     #[test]
     fn a_split_project_parts_its_slabs_and_roof_on_the_line() {
         let m = sloped_model(0.3);

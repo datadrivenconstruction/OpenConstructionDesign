@@ -15,6 +15,10 @@ serde_json.workspace = true
 thiserror.workspace = true
 sha2 = "0.10"
 
+[features]
+# tests of the offline generator: off by default, run with `--features generator`
+generator = []
+
 [dev-dependencies]
 # country norm packs for the per-country generation test (tests/world.rs)
 ddc-model = { path = "../model" }

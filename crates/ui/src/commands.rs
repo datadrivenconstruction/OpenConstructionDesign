@@ -59,7 +59,8 @@ pub struct Command {
     /// Runs as another command (same tool shown on two tabs).
     #[serde(default)]
     pub alias: Option<String>,
-    /// Selection categories that show it on the contextual «Modify» tab (`*` — any).
+    /// Selection categories that show it on the contextual «Modify» tab (`*` = any, `!door` =
+    /// not for doors).
     #[serde(default)]
     pub context: Vec<String>,
     /// Enter / «Repeat last» may run it again: drawing and modify tools only, never delete,
@@ -282,7 +283,9 @@ impl Registry {
         let mut v: Vec<&Command> = self
             .cmds
             .iter()
+            // `!<category>` takes a tool off that category's tab (a family is never made of a door)
             .filter(|c| c.on("R") && c.context.iter().any(|k| k == "*" || k == category))
+            .filter(|c| !c.context.iter().any(|k| k.strip_prefix('!') == Some(category)))
             .collect();
         v.sort_by_key(|c| modify_rank(c));
         v
@@ -484,6 +487,31 @@ impl MnemonicInput {
 
 #[cfg(test)]
 mod tests {
+    /// The contextual tab offers what the category can take: no family is made or edited from
+    /// a door, a window, a room or a note.
+    #[test]
+    fn contextual_ribbon_follows_the_category() {
+        let reg = super::Registry::builtin();
+        let ids = |k: &str| reg.contextual(k).into_iter().map(|c| c.id.as_str()).collect::<Vec<_>>();
+        let mut bad = vec![];
+        for k in ["opening", "room", "anno"] {
+            for id in ["mod.family_make", "mod.family_edit"] {
+                if ids(k).contains(&id) {
+                    bad.push(format!("{k}: {id}"));
+                }
+            }
+        }
+        for k in ["wall", "comp", "floor"] {
+            if !ids(k).contains(&"mod.family_make") {
+                bad.push(format!("{k}: no mod.family_make"));
+            }
+        }
+        if !ids("comp").contains(&"mod.family_edit") {
+            bad.push("comp: no mod.family_edit".into());
+        }
+        assert!(bad.is_empty(), "{bad:?}");
+    }
+
     /// On a Mac a shortcut fires on Cmd, so its name must not say Ctrl.
     #[test]
     fn shown_keys_name_the_key_that_fires() {

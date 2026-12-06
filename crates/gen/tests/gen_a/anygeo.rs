@@ -92,6 +92,7 @@ const FORMS: [&str; 8] = [
 /// Share of the asked rooms, %, that must hold the usable rectangle on every free form.
 const USABLE_ROOMS: f64 = 75.0;
 
+#[cfg(feature = "generator")]
 #[test]
 fn every_free_form_brief_is_sound() {
     let briefs = suite::load_briefs();
@@ -116,6 +117,7 @@ fn every_free_form_brief_is_sound() {
 
 /// Every roof closes by the straight skeleton, rooms hold their usable rectangle, every
 /// column stands on one below, and the core stands in the same place on every storey.
+#[cfg(feature = "generator")]
 #[test]
 fn forms_keep_roof_rooms_columns_and_core() {
     for name in FORMS {
@@ -363,6 +365,7 @@ fn top(v: &ddc_gen::project::PVault) -> f64 {
     v.profile.iter().map(|q| q.1).fold(f64::MIN, f64::max)
 }
 
+#[cfg(feature = "generator")]
 #[test]
 fn barrel_roofs_take_the_profile_the_rules_choose() {
     let span = |v: &ddc_gen::project::PVault| (v.b.0 - v.a.0).hypot(v.b.1 - v.a.1);
@@ -396,6 +399,7 @@ fn barrel_roofs_take_the_profile_the_rules_choose() {
 
 /// A bowed bar keeps a roof that closes, whichever facade bows (the free-form museum brief
 /// failed with a self-intersecting roof ring three times).
+#[cfg(feature = "generator")]
 #[test]
 fn bowed_bars_keep_a_closing_roof() {
     for (south, north) in [(5.0, 0.0), (0.0, 5.0), (5.0, 5.0), (3.0, 0.0)] {

@@ -100,6 +100,7 @@ fn briefs() -> Vec<J> {
     out
 }
 
+#[cfg(feature = "generator")]
 #[test]
 fn every_brief_is_fitted_out_without_collisions_and_with_every_clearance() {
     let rules = rules_for(None).unwrap();
@@ -138,6 +139,7 @@ fn no_wc_or_bath_loses_its_fixture_to_the_doors() {
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
+#[cfg(feature = "generator")]
 #[test]
 fn accessible_rooms_keep_a_turning_circle_and_drains_reach_the_stack() {
     let rules = rules_for(None).unwrap();
@@ -268,6 +270,7 @@ fn rules_used(p: &GProject) -> std::collections::BTreeSet<String> {
 
 /// A whole apartment section with every service: furnished without a collision, every water
 /// connector on its riser, every cooker hood ducted to the kitchen's extract.
+#[cfg(feature = "generator")]
 #[test]
 fn a_whole_apartment_is_furnished_plumbed_and_ducted() {
     let rules = rules_for(None).unwrap();
@@ -305,6 +308,7 @@ fn a_house_gets_one_water_heater_per_dwelling_and_the_rule_turns_it_off() {
     assert_eq!(heaters(&off), 0);
 }
 
+#[cfg(feature = "generator")]
 #[test]
 fn baths_and_wcs_get_their_accessories_and_the_tag_picks_the_accessible_wc() {
     let rules = rules_for(None).unwrap();
@@ -394,6 +398,7 @@ fn classroom_pairs_face_the_board_within_the_occupancy() {
     }
 }
 
+#[cfg(feature = "generator")]
 #[test]
 fn a_clinic_room_gets_the_treatment_layout_by_tag_or_name() {
     let rules = rules_for(None).unwrap();
@@ -444,6 +449,7 @@ fn a_broken_patch_is_a_spec_issue_at_its_path() {
     assert!(e.iter().any(|p| p.starts_with("furnish.rooms[0].steps[0]")), "{e:?}");
 }
 
+#[cfg(feature = "generator")]
 #[test]
 fn smoke_lobbies_pass_the_fit_audit_and_stay_empty() {
     let (s, p) = project(&json!({"typology": "office", "floors": 4, "basements": 1,

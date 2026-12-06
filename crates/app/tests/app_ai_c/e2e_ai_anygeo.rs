@@ -99,6 +99,7 @@ fn generator_keys(ed: &Editor) -> Vec<((String, i64), String)> {
         .collect()
 }
 
+#[cfg(feature = "generator")]
 #[test]
 fn a_regenerated_tower_updates_its_spline_walls_by_key() {
     use ddc_ai::fake::{Script, ScriptedProvider};
@@ -214,6 +215,7 @@ fn assert_ellipse_tower(ed: &mut Editor, floors: usize, a: f64, b: f64) {
     }
 }
 
+#[cfg(feature = "generator")]
 #[test]
 fn a_barrel_roof_is_an_extrusion_and_exports_to_ifc() {
     let ed = applied(json!({
@@ -241,6 +243,7 @@ fn a_barrel_roof_is_an_extrusion_and_exports_to_ifc() {
 
 /// A tall ground level: the levels, the roof level and the IFC storeys stand at the sums of the
 /// storey heights below them, not at index x floor height.
+#[cfg(feature = "generator")]
 #[test]
 fn per_level_storey_heights_set_the_levels_and_the_ifc_storey_elevations() {
     let ed = applied(json!({

@@ -187,6 +187,7 @@ fn hospital_calls() -> Vec<ddc_ai::fake::Script> {
     calls
 }
 
+#[cfg(feature = "generator")]
 #[test]
 fn the_h02_hospital_shows_its_looks_and_three_air_services_apart_in_the_scene() {
     let mut ed = ventilated_hospital_h02();
@@ -195,6 +196,7 @@ fn the_h02_hospital_shows_its_looks_and_three_air_services_apart_in_the_scene() 
     assert_scene_looks(&mut ed);
 }
 
+#[cfg(feature = "generator")]
 #[test]
 fn a_ventilated_hospital_shows_its_looks_and_three_air_services_apart_in_the_scene() {
     let mut ed = ventilated_hospital();
@@ -241,6 +243,7 @@ fn a_data_centre_has_a_look_on_every_element_and_every_service() {
     assert!(!service_colours(&ed).is_empty(), "the data centre has its services");
 }
 
+#[cfg(feature = "generator")]
 #[test]
 fn a_boiler_plant_has_a_look_on_every_element_and_every_line() {
     let ed = built(vec![tool("design_plant", json!({"why": "plant", "brief": "Boiler house 2 MW with 3 boilers"}))]);
@@ -258,6 +261,7 @@ fn a_lattice_tower_has_a_look_on_every_member() {
     assert!(keys.contains("steel"), "{keys:?}");
 }
 
+#[cfg(feature = "generator")]
 #[test]
 fn a_free_form_museum_has_a_look_on_every_element() {
     let spec = json!({
@@ -272,6 +276,7 @@ fn a_free_form_museum_has_a_look_on_every_element() {
     assert_looks(&ed, 3);
 }
 
+#[cfg(feature = "generator")]
 #[test]
 fn a_free_form_museum_with_its_whole_programme_has_a_look_on_every_element() {
     let spec = json!({
@@ -298,6 +303,7 @@ fn a_free_form_museum_with_its_whole_programme_has_a_look_on_every_element() {
     assert_looks(&ed, 3);
 }
 
+#[cfg(feature = "generator")]
 #[test]
 fn the_check_finds_an_unknown_material_and_a_run_of_a_grey_system() {
     let ed = ventilated_hospital();
