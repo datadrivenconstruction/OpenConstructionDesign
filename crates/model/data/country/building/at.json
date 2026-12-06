@@ -11,6 +11,15 @@
    "attribution": "Source: RIS, Federal Chancellery of Austria, CC BY 4.0",
    "read_on": "2026-12-03",
    "may_ship": "yes"
+  },
+  "OIB4": {
+   "title": "OIB guideline 4, safety in use and accessibility (OIB-330.4-026/23)",
+   "edition": "May 2023",
+   "url": "https://www.oib.or.at/wp-content/uploads/richtlinien/richtlinie_2023/oib-rl_4_ausgabe_mai_2023.pdf",
+   "licence": "none stated",
+   "attribution": "Source: Austrian Institute of Construction Engineering (OIB)",
+   "read_on": "2026-12-06",
+   "may_ship": "lawyer_check"
   }
  },
  "values": [
@@ -129,6 +138,35 @@
    "clause": "§ 2 (5)"
   }
  ],
- "ask": [],
+ "ask": [
+  {
+   "key": "guard.height_min",
+   "source": "OIB4"
+  },
+  {
+   "key": "guard.gap_max",
+   "source": "OIB4"
+  },
+  {
+   "key": "stair.riser_max",
+   "source": "OIB4"
+  },
+  {
+   "key": "stair.tread_min",
+   "source": "OIB4"
+  },
+  {
+   "key": "stair.step_sum_min",
+   "source": "OIB4"
+  },
+  {
+   "key": "stair.step_sum_max",
+   "source": "OIB4"
+  },
+  {
+   "key": "stair.step_sum_rec",
+   "source": "OIB4"
+  }
+ ],
  "links": []
 }

@@ -17,6 +17,7 @@ pub const FIELDS: &[Field] = &[
     num("stair.tread_min", "m", 0.05, 1.0).check("stair", "tread", Min),
     num("stair.step_sum_min", "m", 0.1, 1.5).check("stair", "2*riser+tread", Min),
     num("stair.step_sum_max", "m", 0.1, 1.5).check("stair", "2*riser+tread", Max),
+    num("stair.step_sum_rec", "m", 0.1, 1.5),
     num("stair.width_min", "m", 0.3, 10.0).check("stair", "width", Min),
     num("stair.headroom_min", "m", 1.0, 5.0).check("stair", "headroom", Min),
     num("stair.landing_min", "m", 0.3, 10.0).check("stair", "landing", Min),
@@ -41,8 +42,13 @@ pub const FIELDS: &[Field] = &[
 ];
 
 pub const FILES: &[&str] = &[
+    include_str!("../../data/country/building/ar.json"),
     include_str!("../../data/country/building/at.json"),
+    include_str!("../../data/country/building/au.json"),
+    include_str!("../../data/country/building/ca.json"),
+    include_str!("../../data/country/building/cz.json"),
     include_str!("../../data/country/building/fi.json"),
+    include_str!("../../data/country/building/ie.json"),
     include_str!("../../data/country/building/jp.json"),
     include_str!("../../data/country/building/nl.json"),
     include_str!("../../data/country/building/no.json"),
