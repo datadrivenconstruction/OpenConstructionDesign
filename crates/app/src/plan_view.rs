@@ -311,7 +311,11 @@ impl PlanView {
             return;
         };
         match self.frame.map(|(r, _)| r) {
-            Some(rect) if self.fit_visible(ed, rect) => return,
+            // the pane of the next frame may differ (a row, a toast): fit again in it
+            Some(rect) if self.fit_visible(ed, rect) => {
+                self.fit_next = true;
+                return;
+            }
             None => self.fit_next = true,
             _ => {}
         }
