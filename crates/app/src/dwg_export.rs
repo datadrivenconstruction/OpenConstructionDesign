@@ -295,7 +295,7 @@ fn command_real(a: &mut EditorApp) {
     }
 }
 
-/// How an ended run is told: a toast and the status line. Notes go to the log.
+/// How an ended run is told: a toast (it also lands in the status line). Notes go to the log.
 fn tell(a: &mut EditorApp, end: &End) {
     let c = &a.sh.cat;
     let (level, text) = match end {
@@ -319,7 +319,6 @@ fn tell(a: &mut EditorApp, end: &End) {
         End::Failed(e) => (Level::Error, c.tf("dwg.failed", &[("error", e)])),
         End::Cancelled => (Level::Info, c.t("dwg.cancelled")),
     };
-    a.ed.status = Some(text.clone());
     a.sh.toasts.push(level, text, None);
 }
 
