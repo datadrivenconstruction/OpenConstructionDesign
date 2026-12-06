@@ -345,18 +345,19 @@ pub struct IfcDraft {
     warnings: Vec<String>,
     salt: String,
     kept: post::Kept,
+    name: String,
 }
 
 /// Writes the model's entities; the model is not needed after this.
 pub fn export_ifc_draft(model: &Model, opts: &IfcOptions) -> Result<IfcDraft, String> {
     let ((text, mut warnings), note) = adv::with_options(opts, || export_ifc_with_warnings(model))?;
     warnings.extend(note);
-    Ok(IfcDraft { text, warnings, salt: post::project_salt(model), kept: post::kept_types(model) })
+    Ok(IfcDraft { text, warnings, salt: post::project_salt(model), kept: post::kept_types(model), name: projinfo::file_name(model) })
 }
 
 /// The second half: the schema pass and the file check.
 pub fn finish_ifc_draft(d: IfcDraft, opts: &IfcOptions) -> Result<(String, Vec<String>), String> {
-    let (out, more) = post::apply_kept(&d.text, opts, "model.ifc", &d.salt, &d.kept)?;
+    let (out, more) = post::apply_kept(&d.text, opts, &d.name, &d.salt, &d.kept)?;
     crate::ifc::check_step(&out)?;
     let mut warnings = d.warnings;
     warnings.extend(more);
