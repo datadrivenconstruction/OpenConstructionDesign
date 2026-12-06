@@ -58,5 +58,6 @@
  "flt.cat.curtain": "Gardinvegger",
  "flt.cat.floor": "Gulv",
  "flt.cat.room": "Rom",
- "hint.mirror.second": "Speil: velg aksens sluttpunkt · Esc: avbryt"
+ "hint.mirror.second": "Speil: velg aksens sluttpunkt · Esc: avbryt",
+ "hint.split.slab": "Del dekke: klikk på det andre punktet på snittlinjen"
 }

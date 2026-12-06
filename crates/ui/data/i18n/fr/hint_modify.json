@@ -58,5 +58,6 @@
  "flt.cat.curtain": "Murs-rideaux",
  "flt.cat.floor": "Planchers",
  "flt.cat.room": "Locaux",
- "hint.mirror.second": "Symétrie : choisir la fin de l’axe · Échap : annuler"
+ "hint.mirror.second": "Symétrie : choisir la fin de l’axe · Échap : annuler",
+ "hint.split.slab": "Diviser la dalle : cliquez sur le second point de la ligne de coupe"
 }

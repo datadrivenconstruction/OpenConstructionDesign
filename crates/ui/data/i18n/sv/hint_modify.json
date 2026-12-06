@@ -58,5 +58,6 @@
  "flt.cat.curtain": "Gardinsväggar",
  "flt.cat.floor": "Golv",
  "flt.cat.room": "Rum",
- "hint.mirror.second": "Spegla: välj axelns slut · Esc: avbryt"
+ "hint.mirror.second": "Spegla: välj axelns slut · Esc: avbryt",
+ "hint.split.slab": "Dela bjälklag: klicka på den andra punkten på snittlinjen"
 }

@@ -58,5 +58,6 @@
  "flt.cat.curtain": "Dinding tirai",
  "flt.cat.floor": "Pelat lantai",
  "flt.cat.room": "Ruang",
- "hint.mirror.second": "Cermin: pilih akhir sumbu · Esc: batal"
+ "hint.mirror.second": "Cermin: pilih akhir sumbu · Esc: batal",
+ "hint.split.slab": "Pisahkan pelat: klik titik kedua garis potong"
 }

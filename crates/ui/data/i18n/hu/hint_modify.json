@@ -58,5 +58,6 @@
  "flt.cat.curtain": "Függönyfalak",
  "flt.cat.floor": "Födémek",
  "flt.cat.room": "Helyiségek",
- "hint.mirror.second": "Tükrözés: válassza ki a tengely végpontját · Esc: mégse"
+ "hint.mirror.second": "Tükrözés: válassza ki a tengely végpontját · Esc: mégse",
+ "hint.split.slab": "Födém felosztása: kattintson a vágóvonal második pontjára"
 }

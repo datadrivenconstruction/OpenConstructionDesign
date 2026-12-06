@@ -58,5 +58,6 @@
  "flt.cat.curtain": "কার্টেন ওয়াল",
  "flt.cat.floor": "ফ্লোর",
  "flt.cat.room": "রুম",
- "hint.mirror.second": "মিরর: অক্ষের শেষ বেছে নিন · Esc: বাতিল"
+ "hint.mirror.second": "মিরর: অক্ষের শেষ বেছে নিন · Esc: বাতিল",
+ "hint.split.slab": "স্ল্যাব ভাগ করুন: কাটার রেখার দ্বিতীয় বিন্দুতে ক্লিক করুন"
 }

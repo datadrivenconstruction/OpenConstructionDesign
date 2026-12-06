@@ -58,5 +58,6 @@
  "flt.cat.curtain": "Curtain wall",
  "flt.cat.floor": "Sahig",
  "flt.cat.room": "Kuwarto",
- "hint.mirror.second": "Mirror: piliin ang dulo ng axis · Esc: kanselahin"
+ "hint.mirror.second": "Mirror: piliin ang dulo ng axis · Esc: kanselahin",
+ "hint.split.slab": "Hatiin ang slab: i-click ang ikalawang punto ng linya ng hiwa"
 }

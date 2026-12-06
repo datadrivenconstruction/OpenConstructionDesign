@@ -176,10 +176,12 @@ fn moving_a_wall_with_a_door_a_window_and_a_room_keeps_them_all() {
     assert_eq!(wall, fx.w[0], "the door stays in its wall");
     near(along, 2.0, "the door keeps its place along the wall");
     assert_eq!(opening_on(ed, fx.win).0, fx.w[1], "the window stays in its wall");
-    // Move is the shared translate (mod.move): joined side walls stay put, as in the ribbon
-    near(f(ed, &format!("SELECT ay FROM wall WHERE id={}", fx.w[1])), 0.0, "east wall as the ribbon's Move leaves it");
-    assert_eq!(i(ed, &format!("SELECT count(*) FROM room WHERE id={rm}")), 1, "the room stays");
-    let _ = area;
+    // the joined side walls follow the moved one: the house stays closed
+    near(f(ed, &format!("SELECT ay FROM wall WHERE id={}", fx.w[1])), -1.0, "east wall start follows");
+    near(f(ed, &format!("SELECT by FROM wall WHERE id={}", fx.w[3])), -1.0, "west wall end follows");
+    near(opening_on(ed, fx.win).1, 3.5, "the window keeps its place on the plan");
+    let grown = room_area(ed, rm) - area;
+    assert!(grown > 7.0 && grown < 8.5, "the room grows by about 8 m2: {grown}");
     no_orphans(ed);
 }
 
@@ -742,4 +744,34 @@ fn a_draft_built_on_a_wall_of_the_same_plan_applies_in_order() {
     let w = i(&ed, "SELECT id FROM wall");
     near(f(&ed, &format!("SELECT ay FROM wall WHERE id={w}")), 2.0, "moved");
     assert_eq!(opening_on(&ed, i(&ed, "SELECT id FROM opening")).0, w);
+}
+
+#[test]
+fn a_floor_splits_by_a_line_and_each_part_keeps_its_opening() {
+    let mut fx = house();
+    ok(&mut fx.ed, vec![("create_elements", json!({"title": "Floor", "cat": "floor", "items": [{"outer": [[0.0, 0.0], [8.0, 0.0], [8.0, 6.0], [0.0, 6.0]],
+        "holes": [[[1.0, 2.0], [2.0, 2.0], [2.0, 3.0], [1.0, 3.0]], [[6.0, 2.0], [7.0, 2.0], [7.0, 3.0], [6.0, 3.0]]],
+        "level": r("level", fx.ground)}]}))]);
+    let slab = i(&fx.ed, "SELECT max(id) FROM slab");
+    ok(&mut fx.ed, vec![("split_wall", json!({"title": "Split floor", "target": refs(&[r("floor", slab)]), "at": [4.0, -1.0], "to": [4.0, 7.0]}))]);
+    assert_eq!(i(&fx.ed, "SELECT count(*) FROM slab"), 2);
+    assert_eq!(i(&fx.ed, "SELECT count(DISTINCT stype) FROM slab"), 1, "both parts keep the type");
+    for (id, holes) in [(slab, 1), (i(&fx.ed, "SELECT max(id) FROM slab"), 1)] {
+        assert_eq!(i(&fx.ed, &format!("SELECT count(DISTINCT ring) FROM slab_vertex WHERE slab={id} AND ring>0")), holes, "slab {id}");
+    }
+    near(f(&fx.ed, &format!("SELECT max(x) FROM slab_vertex WHERE slab={slab} AND ring=0")) - f(&fx.ed, &format!("SELECT min(x) FROM slab_vertex WHERE slab={slab} AND ring=0")), 4.0, "half width");
+    // a cut through an opening is refused
+    refused(&mut fx.ed, vec![("split_wall", json!({"title": "Split", "target": refs(&[r("floor", slab)]), "at": [6.5, -1.0], "to": [6.5, 7.0]}))]);
+}
+
+#[test]
+fn a_long_note_is_kept_whole_and_wraps() {
+    let mut fx = house();
+    let long = "Fire stopping to be checked at every penetration of the slab before the ceiling closes. ".repeat(4);
+    let long = long.trim_end().to_string();
+    ok(&mut fx.ed, vec![("create_elements", json!({"title": "Note", "cat": "anno", "items": [{"kind": "text", "at": [1.0, 1.0], "text": long, "level": r("level", fx.ground)}]}))]);
+    let id = i(&fx.ed, "SELECT max(id) FROM anno");
+    let ddc_model::AnnoShape::Text(n) = fx.ed.model.anno(id).unwrap().shape else { panic!("not a text note") };
+    assert_eq!(n.text, long, "never cut");
+    assert!(n.wrap_mm.is_some(), "a long note wraps onto new lines");
 }

@@ -58,5 +58,6 @@
  "flt.cat.curtain": "Zavjesne stijene",
  "flt.cat.floor": "Ploče",
  "flt.cat.room": "Prostorije",
- "hint.mirror.second": "Zrcalo: odaberi kraj osi · Esc: odustani"
+ "hint.mirror.second": "Zrcalo: odaberi kraj osi · Esc: odustani",
+ "hint.split.slab": "Podijeli ploču: kliknite drugu točku linije reza"
 }

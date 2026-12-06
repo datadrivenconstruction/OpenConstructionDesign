@@ -331,7 +331,7 @@ mod.select_same_cat	select	-	selection only
 mod.select_same_cat_project	select	-	selection only
 mod.select_similar	api	select_similar	same type in view or level
 mod.select_similar_project	api	select_similar	same type in project (scope project)
-mod.split	api	split_wall	split wall at point
+mod.split	api	split_wall	split wall at point; slab by a cut line (at, to)
 mod.switch_join	api	join_elements	switch wall join order
 mod.trim	gap	m.trim_corner_at/trim_to_at	trim/extend walls to reference
 mod.ungroup	gap	m.group_ungroup_many	ungroup selected groups

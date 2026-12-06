@@ -58,5 +58,6 @@
  "flt.cat.curtain": "الواجهات الزجاجية",
  "flt.cat.floor": "الأرضيات",
  "flt.cat.room": "الغرف",
- "hint.mirror.second": "مرآة: اختر نهاية المحور · Esc: إلغاء"
+ "hint.mirror.second": "مرآة: اختر نهاية المحور · Esc: إلغاء",
+ "hint.split.slab": "تقسيم البلاطة: انقر النقطة الثانية لخط القطع"
 }

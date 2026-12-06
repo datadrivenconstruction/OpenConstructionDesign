@@ -58,5 +58,6 @@
  "flt.cat.curtain": "Facciate continue",
  "flt.cat.floor": "Solai",
  "flt.cat.room": "Locali",
- "hint.mirror.second": "Specchio: scegli la fine dell'asse · Esc: annulla"
+ "hint.mirror.second": "Specchio: scegli la fine dell'asse · Esc: annulla",
+ "hint.split.slab": "Dividi solaio: fai clic sul secondo punto della linea di taglio"
 }

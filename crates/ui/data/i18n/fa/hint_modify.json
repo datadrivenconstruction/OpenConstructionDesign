@@ -58,5 +58,6 @@
  "flt.cat.curtain": "دیوارهای پرده‌ای",
  "flt.cat.floor": "کف‌ها",
  "flt.cat.room": "اتاق‌ها",
- "hint.mirror.second": "قرینه: نقطهٔ پایان محور را انتخاب کنید · Esc: لغو"
+ "hint.mirror.second": "قرینه: نقطهٔ پایان محور را انتخاب کنید · Esc: لغو",
+ "hint.split.slab": "تقسیم دال: روی نقطه دوم خط برش کلیک کنید"
 }

@@ -58,5 +58,6 @@
  "flt.cat.curtain": "ผนังม่าน",
  "flt.cat.floor": "พื้น",
  "flt.cat.room": "ห้อง",
- "hint.mirror.second": "สะท้อน: เลือกจุดปลายของแกน · Esc: ยกเลิก"
+ "hint.mirror.second": "สะท้อน: เลือกจุดปลายของแกน · Esc: ยกเลิก",
+ "hint.split.slab": "แบ่งพื้น: คลิกจุดที่สองของเส้นตัด"
 }

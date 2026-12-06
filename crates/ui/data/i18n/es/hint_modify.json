@@ -58,5 +58,6 @@
  "flt.cat.curtain": "Muros cortina",
  "flt.cat.floor": "Forjados",
  "flt.cat.room": "Espacios",
- "hint.mirror.second": "Reflejar: elija el final del eje · Esc: cancelar"
+ "hint.mirror.second": "Reflejar: elija el final del eje · Esc: cancelar",
+ "hint.split.slab": "Dividir forjado: haga clic en el segundo punto de la línea de corte"
 }

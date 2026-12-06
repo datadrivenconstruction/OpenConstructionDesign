@@ -58,5 +58,6 @@
  "flt.cat.curtain": "Ściany osłonowe",
  "flt.cat.floor": "Płyty stropowe",
  "flt.cat.room": "Pomieszczenia",
- "hint.mirror.second": "Odbicie: wskaż koniec osi · Esc: anuluj"
+ "hint.mirror.second": "Odbicie: wskaż koniec osi · Esc: anuluj",
+ "hint.split.slab": "Podziel strop: kliknij drugi punkt linii cięcia"
 }

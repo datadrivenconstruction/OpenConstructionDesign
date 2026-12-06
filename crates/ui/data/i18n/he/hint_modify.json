@@ -58,5 +58,6 @@
  "flt.cat.curtain": "קירות מסך",
  "flt.cat.floor": "רצפות",
  "flt.cat.room": "חדרים",
- "hint.mirror.second": "שיקוף: בחר את סוף הציר · Esc: ביטול"
+ "hint.mirror.second": "שיקוף: בחר את סוף הציר · Esc: ביטול",
+ "hint.split.slab": "פיצול תקרה: לחצו על הנקודה השנייה של קו החיתוך"
 }

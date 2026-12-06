@@ -1238,3 +1238,147 @@ fn lift_raises_every_kind_with_a_height_and_undo_restores() {
     assert!(f.m.lift_elements(&[Target::Wall(w), Target::RoomSep(sep)], 0.4).is_err());
     assert_eq!(db_hash(&f.m), h);
 }
+
+#[test]
+fn moving_a_wall_drags_the_wall_joined_at_its_corner() {
+    let mut f = fx();
+    let s = f.wall((0.0, 0.0), (8.0, 0.0));
+    let e = f.wall((8.0, 0.0), (8.0, 6.0));
+    let h0 = db_hash(&f.m);
+    f.m.move_elements(&[Target::Wall(s)], (0.0, -1.0)).unwrap();
+    closep(f.axis(e).0, (8.0, -1.0));
+    closep(f.axis(e).1, (8.0, 6.0));
+    // along the corner wall: the joined end stays on its line, meeting the moved one
+    f.m.move_elements(&[Target::Wall(s)], (0.0, 2.0)).unwrap();
+    closep(f.axis(e).0, (8.0, 1.0));
+    f.m.undo().unwrap();
+    f.m.undo().unwrap();
+    assert_eq!(db_hash(&f.m), h0, "each move is one undo step");
+}
+
+#[test]
+fn moving_a_wall_keeps_a_t_junction_and_the_doors_in_place() {
+    let mut f = fx();
+    let main = f.wall((0.0, 0.0), (10.0, 0.0));
+    let stem = f.wall((5.0, 0.0), (5.0, 4.0));
+    let back = f.wall((5.0, 6.0), (5.0, 4.5));
+    let d = f.door(stem, 2.0);
+    f.m.move_elements(&[Target::Wall(main)], (0.0, -1.5)).unwrap();
+    closep(f.axis(stem).0, (5.0, -1.5));
+    closep(f.axis(stem).1, (5.0, 4.0));
+    let (w, along) = f.along(d);
+    assert_eq!(w, stem);
+    close(along, 3.5);
+    // an end that does not touch the moved wall stays
+    closep(f.axis(back).1, (5.0, 4.5));
+}
+
+#[test]
+fn moving_two_walls_drags_every_joined_end_once() {
+    let mut f = fx();
+    let pts = [(0.0, 0.0), (8.0, 0.0), (8.0, 6.0), (0.0, 6.0)];
+    let w: Vec<i64> = (0..4).map(|k| f.wall(pts[k], pts[(k + 1) % 4])).collect();
+    f.m.move_elements(&[Target::Wall(w[0]), Target::Wall(w[1])], (1.0, -1.0)).unwrap();
+    // the corners stay closed: each meets where the two lines cross
+    closep(f.axis(w[0]).0, (0.0, -1.0));
+    closep(f.axis(w[3]).1, (0.0, -1.0));
+    closep(f.axis(w[1]).1, (9.0, 6.0));
+    closep(f.axis(w[2]).0, (9.0, 6.0));
+    closep(f.axis(w[0]).1, (9.0, -1.0));
+    closep(f.axis(w[2]).1, (0.0, 6.0));
+}
+
+#[test]
+fn a_pinned_neighbour_is_not_dragged() {
+    let mut f = fx();
+    let s = f.wall((0.0, 0.0), (8.0, 0.0));
+    let e = f.wall((8.0, 0.0), (8.0, 6.0));
+    f.m.pin(&[("wall", e)]).unwrap();
+    f.m.move_elements(&[Target::Wall(s)], (0.0, -1.0)).unwrap();
+    closep(f.axis(e).0, (8.0, 0.0));
+}
+
+#[test]
+fn a_move_that_would_leave_a_joined_wall_without_length_is_refused() {
+    let mut f = fx();
+    let s = f.wall((0.0, 0.0), (8.0, 0.0));
+    f.wall((8.0, 0.0), (8.0, 2.0));
+    let h0 = db_hash(&f.m);
+    assert!(f.m.move_elements(&[Target::Wall(s)], (0.0, 2.0)).is_err());
+    assert_eq!(db_hash(&f.m), h0);
+}
+
+fn slab_with_holes(f: &mut Fx) -> i64 {
+    let st = f
+        .m
+        .add_slab_type("S", &[LayerSpec { material: "C".into(), thickness: 0.2 }])
+        .unwrap();
+    let sq = |x: f64, y: f64| vec![(x, y), (x + 1.0, y), (x + 1.0, y + 1.0), (x, y + 1.0)];
+    f.m.add_slab(&crate::SlabSpec {
+        level: f.lv,
+        slab_type: st,
+        offset: -0.1,
+        outer: vec![(0.0, 0.0), (10.0, 0.0), (10.0, 6.0), (0.0, 6.0)],
+        holes: vec![sq(2.0, 2.0), sq(7.0, 3.0)],
+    })
+    .unwrap()
+}
+
+fn slab_area(m: &Model, s: i64) -> (f64, usize) {
+    let r = crate::slabs::rings(m.sql(), s).unwrap();
+    let a = |r: &[P]| {
+        let pts: Vec<_> = r.iter().map(|p| ddc_geom::v2(p.0, p.1)).collect();
+        ddc_geom::poly::area(&pts).abs()
+    };
+    (a(&r[0]) - r[1..].iter().map(|h| a(h)).sum::<f64>(), r.len() - 1)
+}
+
+#[test]
+fn splitting_a_slab_keeps_type_values_and_openings_on_their_side() {
+    use crate::{ParamSet, ParamSpec, ParamType, PVal};
+    let mut f = fx();
+    let s = slab_with_holes(&mut f);
+    let p = f
+        .m
+        .add_param(&ParamSpec {
+            name: "Mark".into(),
+            ptype: ParamType::Text,
+            per_type: false,
+            unit: String::new(),
+            group: String::new(),
+            guid: None,
+            categories: vec!["slab".into()],
+        })
+        .unwrap();
+    f.m.set_param_values(&[ParamSet { param: p, kind: "slab".into(), id: s, value: Some(PVal::Text("F1".into())) }])
+        .unwrap();
+    let h0 = db_hash(&f.m);
+    let n = f.m.split_slab(s, (5.0, -1.0), (5.0, 7.0)).unwrap();
+    let ((ar, hr), (al, hl)) = (slab_area(&f.m, s), slab_area(&f.m, n));
+    close(ar, 30.0 - 1.0);
+    close(al, 30.0 - 1.0);
+    assert_eq!((hr, hl), (1, 1), "one opening on each side");
+    let row = |id: i64| -> (i64, i64, f64) {
+        f.m.sql().query_row("SELECT level,stype,offset FROM slab WHERE id=?1", [id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap()
+    };
+    assert_eq!(row(s), row(n));
+    let v: String = f
+        .m
+        .sql()
+        .query_row("SELECT value FROM pparam_val WHERE param=?1 AND kind='slab' AND ref=?2", params![p, n], |r| r.get(0))
+        .unwrap();
+    assert_eq!(v, "F1");
+    f.m.undo().unwrap();
+    assert_eq!(db_hash(&f.m), h0, "one undo step");
+}
+
+#[test]
+fn a_slab_split_through_an_opening_or_beside_the_slab_is_refused() {
+    let mut f = fx();
+    let s = slab_with_holes(&mut f);
+    let h0 = db_hash(&f.m);
+    assert!(f.m.split_slab(s, (2.5, -1.0), (2.5, 7.0)).is_err(), "through an opening");
+    assert!(f.m.split_slab(s, (12.0, -1.0), (12.0, 7.0)).is_err(), "beside the slab");
+    assert!(f.m.split_slab(s, (5.0, 1.0), (5.0, 1.0)).is_err(), "one point");
+    assert_eq!(db_hash(&f.m), h0);
+}

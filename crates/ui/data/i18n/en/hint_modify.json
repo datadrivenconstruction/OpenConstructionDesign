@@ -25,6 +25,7 @@
  "hint.extend.boundary": "Extend: pick the boundary",
  "hint.extend.target": "Extend: pick walls · Esc — finish",
  "hint.split.pick": "Split: click a point on a wall · number — distance from end",
+ "hint.split.slab": "Split slab: click the second point of the cut line",
  "hint.align.first": "Align: pick the reference line",
  "hint.align.second": "Align: pick the wall to align",
  "hint.dim.first": "Dimension: pick the first reference · Tab — axis/face · Esc — cancel",

@@ -58,5 +58,6 @@
  "flt.cat.curtain": "Gardinvægge",
  "flt.cat.floor": "Gulve",
  "flt.cat.room": "Rum",
- "hint.mirror.second": "Spejl: vælg aksens slut · Esc: annullér"
+ "hint.mirror.second": "Spejl: vælg aksens slut · Esc: annullér",
+ "hint.split.slab": "Del dæk: klik på det andet punkt på snitlinjen"
 }

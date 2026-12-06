@@ -58,5 +58,6 @@
  "flt.cat.curtain": "Verhoseinät",
  "flt.cat.floor": "Lattiat",
  "flt.cat.room": "Huoneet",
- "hint.mirror.second": "Peilaa: valitse akselin loppu · Esc: peru"
+ "hint.mirror.second": "Peilaa: valitse akselin loppu · Esc: peru",
+ "hint.split.slab": "Jaa laatta: napsauta leikkausviivan toista pistettä"
 }

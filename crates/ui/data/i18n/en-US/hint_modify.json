@@ -58,5 +58,6 @@
  "flt.cat.curtain": "Curtain walls",
  "flt.cat.floor": "Floors",
  "flt.cat.room": "Rooms",
- "hint.mirror.second": "Mirror: pick the axis end · Esc to cancel"
+ "hint.mirror.second": "Mirror: pick the axis end · Esc to cancel",
+ "hint.split.slab": "Split slab: click the second point of the cut line"
 }

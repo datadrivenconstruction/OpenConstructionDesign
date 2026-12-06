@@ -724,6 +724,7 @@ fn split_wall() -> Schema {
         ("target", target()),
         ("at", opt(xy("Point [x, y] in metres; the element splits at the nearest point of its axis"))),
         ("parts", opt(desc("Instead of at: divide into this many equal parts", int_range(2, 100)))),
+        ("to", opt(xy("For one slab: the second point of the cut line from at; each part keeps the type, values and the openings on its side"))),
     ])
 }
 
@@ -2437,7 +2438,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("scale_elements", "Plan: scale a target's plan geometry about a base point by a factor; copy keeps the original.", scale_elements).plan_item().with_effect(Effect::Overwrites),
     propose("array_elements", "Plan: a linear or radial array of a target; count includes the original. `created` lists the copies.", array_elements).plan_item().at_version(2),
     propose("offset_wall", "Plan: a parallel copy of one wall or line element (beam, brace, mep, railing, strip_footing, curtain, room_sep, grid, ref_plane, ramp) at a distance in metres to the left or right of its axis.", offset_wall).plan_item(),
-    propose("split_wall", "Plan: split one wall or line element (the kinds of offset_wall) in two at the point of its axis nearest to a point, or divide it into equal parts.", split_wall).plan_item().with_effect(Effect::Overwrites),
+    propose("split_wall", "Plan: split one wall or line element (the kinds of offset_wall) in two at the point of its axis nearest to a point, or divide it into equal parts. A slab splits by the line from at to to.", split_wall).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("trim_lines", "Plan: trim or extend two walls or line elements (the kinds of offset_wall) to their corner; the part at each point stays.", trim_lines).plan_item().with_effect(Effect::Overwrites),
     propose("extend_line", "Plan: trim or extend one wall or line element (the kinds of offset_wall) to a boundary; a boundary that crosses it keeps the part at the point.", extend_line).plan_item().with_effect(Effect::Overwrites),
     propose("align_line", "Plan: move one wall or line element (the kinds of offset_wall) across so that it lies on a parallel line.", align_line).plan_item().with_effect(Effect::Overwrites),
