@@ -199,6 +199,33 @@
    "accessed": "2026-11-15",
    "paraphrase": "A guard is 0.90 m high over a drop up to 6 m and 1.10 m above that.",
    "note": "read 2026-11-15: codigotecnico.org DB-SUA PDF"
+  },
+  {
+   "key": "guard.gap_max",
+   "value": 0.1,
+   "unit": "m",
+   "source": "cte-db-sua",
+   "clause": "SUA 1 par. 3.2.3(1)(b), dwellings: no opening lets a 10 cm sphere through",
+   "verified": true,
+   "url": "https://www.codigotecnico.org/pdf/Documentos/SUA/DBSUA.pdf",
+   "accessed": "2026-12-06",
+   "paraphrase": "In dwellings a guard has no opening a 10 cm sphere passes through.",
+   "note": "read 2026-12-06: codigotecnico.org DB-SUA PDF"
+  },
+  {
+   "key": "stair.step_rule",
+   "value": [
+    0.54,
+    0.7
+   ],
+   "unit": "m",
+   "source": "cte-db-sua",
+   "clause": "SUA 1 par. 4.2.1(1), 54 cm <= 2 risers + going <= 70 cm",
+   "verified": true,
+   "url": "https://www.codigotecnico.org/pdf/Documentos/SUA/DBSUA.pdf",
+   "accessed": "2026-12-06",
+   "paraphrase": "Twice the riser plus the going lies between 54 and 70 cm.",
+   "note": "read 2026-12-06: codigotecnico.org DB-SUA PDF"
   }
  ]
 }

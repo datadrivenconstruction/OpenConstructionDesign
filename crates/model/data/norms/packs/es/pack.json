@@ -20,7 +20,6 @@
  "status": "tier2",
  "complete": false,
  "missing": [
-  "stair.step_rule",
   "climate.heating_design_temp",
   "climate.cooling_design_temp",
   "ventilation.oa_per_person",

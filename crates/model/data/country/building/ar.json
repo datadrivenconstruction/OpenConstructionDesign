@@ -1,0 +1,40 @@
+{
+ "id": "ar",
+ "parent": "generic",
+ "level": "country",
+ "sources": {
+  "CABA": {
+   "title": "Building Code of the City of Buenos Aires, Ordinance 34.421 (Digesto text, numbering before Law 6100)",
+   "edition": "Digesto text",
+   "url": "https://digesto.buenosaires.gob.ar/documento/download/Ordenanza-34421__a3f89b6cef3d0429d0b7a2775662b3c5e19eee07.pdf",
+   "licence": "none stated",
+   "attribution": "Source: Digesto Jurídico, City of Buenos Aires",
+   "read_on": "2026-12-06",
+   "may_ship": "lawyer_check"
+  }
+ },
+ "values": [],
+ "ask": [
+  {
+   "key": "guard.height_min",
+   "source": "CABA"
+  },
+  {
+   "key": "stair.riser_max",
+   "source": "CABA"
+  },
+  {
+   "key": "stair.tread_min",
+   "source": "CABA"
+  },
+  {
+   "key": "stair.step_sum_min",
+   "source": "CABA"
+  },
+  {
+   "key": "stair.step_sum_max",
+   "source": "CABA"
+  }
+ ],
+ "links": []
+}

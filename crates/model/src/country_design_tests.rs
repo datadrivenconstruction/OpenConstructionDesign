@@ -45,24 +45,51 @@ fn a_railing_and_a_stair_take_the_country_numbers() {
     let m = model("fi");
     let d = m.design_defaults();
     let r = m.country_railing(1, RailingHost::Path(vec![]));
-    assert_eq!(r.height, d.guard_height.as_ref().unwrap().value);
-    assert!((r.baluster_spacing - r.baluster - d.guard_gap.as_ref().unwrap().value).abs() < 1e-12, "clear gap");
+    assert_eq!(r.height, d.height());
+    assert!((r.baluster_spacing - r.baluster - d.gap()).abs() < 1e-12, "clear gap");
     let s = m.country_stair(1, 2, (0.0, 0.0), 0.0);
-    assert_eq!(s.max_riser, d.riser_max.as_ref().unwrap().value);
-    assert!(s.tread.unwrap() >= d.going_min.as_ref().unwrap().value);
+    assert_eq!((s.max_riser, s.tread), (d.riser(), Some(d.going())));
+}
+
+/// A default is a number the norm allows, not its extreme: every country's railing and stair
+/// pass that country's own limits, and 2R+G lands near 63 cm.
+#[test]
+fn every_country_default_passes_its_own_limits() {
+    for c in SEVENTEEN {
+        let m = model(c);
+        let d = m.design_defaults();
+        let r = m.country_railing(1, RailingHost::Path(vec![]));
+        let s = m.country_stair(1, 2, (0.0, 0.0), 0.0);
+        let (riser, going) = (s.max_riser, s.tread.unwrap());
+        let gap = r.baluster_spacing - r.baluster;
+        assert_eq!(d.breaks(riser, going, r.height, gap), None, "{c}: riser {riser} going {going} height {} gap {gap}", r.height);
+        let sum = 2.0 * riser + going;
+        assert!((0.55..=0.70).contains(&sum), "{c}: 2R+G {sum}");
+        assert!(going >= 0.22 && riser <= 0.19, "{c}: a comfortable step, riser {riser} going {going}");
+    }
 }
 
 #[test]
-fn the_going_meets_the_stride_at_the_highest_riser() {
-    let d = DesignDefaults {
-        riser_max: Some(Sourced { value: 0.17, source: "x, 1".into() }),
-        going_min: Some(Sourced { value: 0.22, source: "x, 2".into() }),
-        stride: Some((0.6, 0.65, "x, 3".into())),
+fn a_default_sits_inside_the_limits_not_on_them() {
+    let jp = DesignDefaults {
+        riser_max: Some(Sourced { value: 0.23, source: "x, 1".into() }),
+        going_min: Some(Sourced { value: 0.15, source: "x, 2".into() }),
         ..DesignDefaults::default()
     };
-    assert!((d.going().unwrap() - 0.26).abs() < 1e-12);
-    let none = DesignDefaults { stride: None, ..d.clone() };
-    assert_eq!(none.going(), Some(0.22));
+    assert_eq!(jp.riser(), 0.18);
+    assert!((jp.going() - 0.27).abs() < 1e-12, "2R+G = 63 cm, not the least going");
+    let tight = DesignDefaults {
+        riser_max: Some(Sourced { value: 0.17, source: "x, 1".into() }),
+        going_min: Some(Sourced { value: 0.30, source: "x, 2".into() }),
+        stride: Some((0.6, 0.65, "x, 3".into())),
+        stride_rec: Some(Sourced { value: 0.62, source: "x, 4".into() }),
+        ..DesignDefaults::default()
+    };
+    assert_eq!(tight.riser(), 0.17);
+    assert!((tight.going() - 0.30).abs() < 1e-12, "the least going wins over the stride");
+    assert_eq!(tight.breaks(0.17, 0.30, 0.9, 0.1), None);
+    assert_eq!(tight.breaks(0.18, 0.30, 0.9, 0.1).as_deref(), Some("x, 1"));
+    assert_eq!(tight.breaks(0.17, 0.35, 0.9, 0.1).as_deref(), Some("x, 3"));
 }
 
 #[test]

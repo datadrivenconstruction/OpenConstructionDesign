@@ -267,6 +267,18 @@
    },
    "url": "https://www.unipr.it/sites/default/files/2026-01/DM%2014%20giugno%201989%20n.%20236%20Barriere%20architettoniche.pdf",
    "accessed": "2026-11-15"
+  },
+  {
+   "key": "guard.gap_max",
+   "value": 0.1,
+   "unit": "m",
+   "source": "it-dm236-mirror",
+   "clause": "point 8.1.10, a stair parapet does not let a 10 cm sphere through",
+   "verified": true,
+   "url": "https://www.gazzettaufficiale.it/eli/gu/1989/06/23/145/so/47/sg/pdf",
+   "accessed": "2026-12-06",
+   "paraphrase": "A stair parapet stops a 10 cm sphere.",
+   "note": "read 2026-12-06: GU n.145 SO n.47 of 23-06-1989, p. 33"
   }
  ]
 }
