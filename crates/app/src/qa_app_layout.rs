@@ -209,14 +209,18 @@ fn qa_layout_ru_1920() {
 fn unshaped_texts(lang: Lang, screen: (f32, f32), ids: &[&str]) -> BTreeSet<String> {
     let mut app: EditorApp = app_in(lang);
     app.ed.add_curtains(&[(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(6.0, 0.0), 0.0)]);
+    unshaped_in(&mut app, screen, ids)
+}
+
+fn unshaped_in(app: &mut EditorApp, screen: (f32, f32), ids: &[&str]) -> BTreeSet<String> {
     let (ctx, mut th) = driven_ctx();
-    step(&mut app, &ctx, &mut th, screen, vec![]);
+    step(app, &ctx, &mut th, screen, vec![]);
     for id in ids {
         app.run(id);
     }
     let mut out = BTreeSet::new();
     for _ in 0..3 {
-        let p = step(&mut app, &ctx, &mut th, screen, vec![]);
+        let p = step(app, &ctx, &mut th, screen, vec![]);
         out.extend(p.text.iter().filter(|t| ddc_ui::rtl_pass::unshaped(t)).cloned());
     }
     out
@@ -289,4 +293,18 @@ fn qa_rtl_3d_hint_is_shaped_and_clears_the_section_box() {
         }
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// The start card of an empty model has its own text path (tiles, lead, hints, recent rows):
+/// in Arabic none of it is drawn unjoined and mirrored.
+#[test]
+fn qa_rtl_start_card_is_shaped() {
+    isolate();
+    for screen in [(1366.0, 900.0), (1280.0, 720.0)] {
+        let mut app: EditorApp = app_in(Lang::Ar);
+        app.prefs.recent = vec!["C:/projects/مشروع تجريبي.ocd".into()];
+        let bad = unshaped_in(&mut app, screen, &[]);
+        assert!(app.plan.welcome, "{screen:?}: the start card is up");
+        assert!(bad.is_empty(), "{screen:?}: start card text not shaped: {bad:#?}");
+    }
 }
