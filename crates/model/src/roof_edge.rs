@@ -141,7 +141,7 @@ fn own(
         depth,
     } = &s.kind
     else {
-        return Ok((roofs::geometry(db, s)?, None));
+        return Ok((roofs::geometry_of(db, id, s)?, None));
     };
     let Some((bulges, w0, join)) = ext(db, id)? else {
         return Ok((roofs::geometry(db, s)?, None));

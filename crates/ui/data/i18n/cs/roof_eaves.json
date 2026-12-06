@@ -1,0 +1,5 @@
+{
+ "click.f.eaves": "Přesah podle hrany",
+ "click.tip.eave": "Vodorovný přesah této hrany za líc stěny. Prázdné pole použije přesah střechy ({roof}).",
+ "click.err.eave": "Přesah je od 0 do {max}; pro přesah střechy nechte prázdné"
+}
