@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! The command line under the canvas. A word is a command code (`WA` wall, `MV` move, `RO`
-//! rotate: the same two letters that run it on the canvas and that menus and tooltips show), a
-//! short alias (`W`, `M`) or a registry id and runs that command; `?` opens the code list; while a tool draws, a point is typed: `#x;y` absolute,
+//! The command line under the canvas. A word is a short alias (`W` wall, `M` move, `RO` rotate)
+//! or a registry id and runs that command; while a tool draws, a point is typed: `#x;y` absolute,
 //! `@dx;dy` relative, `d<a` / `@d<a` / `<a` polar, `d` along the cursor, any number an expression
 //! (`3000*2`, `(6000-200)/2`, `1.5m`). Ctrl+J sends the line to the assistant instead; Up and
 //! Down walk the history. Commands go through `EditorApp::run`, so undo and toasts stay theirs.
@@ -14,21 +13,22 @@ use crate::wall_tool::{Event, Key, Mode};
 use egui;
 use std::cell::RefCell;
 
-/// Short names a person types, the habits common to CAD command lines; checked after the command
-/// codes, so a two-letter alias never names another command than the code does (a test holds
-/// that). Ids are checked against the registry by a test: an alias whose command is gone fails.
+/// Short names a person types, the habits common to CAD command lines. Ids are checked against the
+/// registry by a test: an alias whose command is gone fails the build.
 pub const ALIASES: &[(&str, &str)] = &[
     ("L", "ann.detail_line"),
     ("LI", "ann.detail_line"),
     ("W", "arch.wall"),
     ("WA", "arch.wall"),
     ("D", "arch.door"),
+    ("DR", "arch.door"),
     ("WI", "arch.window"),
     ("WN", "arch.window"),
     ("M", "mod.move"),
     ("MV", "mod.move"),
     ("C", "mod.copy"),
     ("CO", "mod.copy"),
+    ("CP", "mod.copy"),
     ("RO", "mod.rotate"),
     ("MI", "mod.mirror"),
     ("MM", "mod.mirror"),
@@ -36,8 +36,10 @@ pub const ALIASES: &[(&str, &str)] = &[
     ("OF", "mod.offset"),
     ("TR", "mod.trim"),
     ("EX", "mod.extend"),
+    ("SC", "mod.scale"),
     ("AR", "mod.array"),
     ("AL", "mod.align"),
+    ("SP", "mod.split"),
     ("E", "mod.delete"),
     ("DEL", "mod.delete"),
     ("DI", "ann.dim"),
@@ -52,10 +54,12 @@ pub const ALIASES: &[(&str, &str)] = &[
     ("BM", "str.beam"),
     ("RBH", "str.rebar_host"),
     ("ST", "arch.stair"),
+    ("RA", "arch.railing"),
     ("RF", "arch.roof"),
     ("CE", "arch.ceiling"),
     ("CW", "arch.curtain_wall"),
     ("GR", "arch.grid"),
+    ("LV", "arch.level"),
     ("LE", "arch.level"),
     ("U", "edit.undo"),
     ("REDO", "edit.redo"),
@@ -89,22 +93,6 @@ fn alias(word: &str) -> Option<&'static str> {
     ALIASES.iter().find(|(a, _)| *a == w).map(|(_, id)| *id)
 }
 
-/// Two-letter codes of the built-in commands, as the canvas reads them before user overrides.
-fn builtin_codes() -> &'static ddc_ui::shortcuts2::Keymap {
-    static KM: std::sync::OnceLock<ddc_ui::shortcuts2::Keymap> = std::sync::OnceLock::new();
-    KM.get_or_init(|| ddc_ui::shortcuts2::Keymap::from_registry(&ddc_ui::Registry::builtin()))
-}
-
-/// Command of a typed code in `km` (the canvas keymap), any letter case.
-pub fn code_command<'k>(km: &'k ddc_ui::shortcuts2::Keymap, word: &str) -> Option<&'k str> {
-    km.command(&word.trim().to_ascii_uppercase())
-}
-
-/// Typed text that opens the code list instead of running a command.
-pub fn asks_for_codes(text: &str) -> bool {
-    matches!(text.trim(), "?" | "??")
-}
-
 fn is_point(s: &str) -> bool {
     s.starts_with(|c: char| c.is_ascii_digit() || "@#<-+(.".contains(c))
 }
@@ -130,9 +118,6 @@ pub fn parse(text: &str, u: Units, known: &dyn Fn(&str) -> bool) -> Result<Line,
         return Ok(Line::Empty);
     }
     if !is_point(t) {
-        if let Some(id) = code_command(builtin_codes(), t) {
-            return Ok(Line::Run(id.to_string()));
-        }
         if let Some(id) = alias(t) {
             return Ok(Line::Run(id.to_string()));
         }
@@ -297,26 +282,6 @@ pub fn submit(app: &mut EditorApp, text: &str, ai: bool) -> String {
         crate::ai::ui::ask(app, t);
         return crate::tr("cmdl.sent", &[]);
     }
-    if asks_for_codes(t) {
-        if !app.quick.sheet.open {
-            app.run(crate::quick::sheet::COMMAND);
-        }
-        return app.sh.cat.t(&format!("cmd.{}", crate::quick::sheet::COMMAND));
-    }
-    // the canvas keymap first: a code the person rebound runs the same command here, and a
-    // default code the person unbound runs nothing here either
-    if !is_point(t) {
-        if let Some(id) = code_command(&app.keys2, t).map(str::to_string) {
-            return if app.run(&id) {
-                app.sh.cat.t(&format!("cmd.{id}"))
-            } else {
-                crate::tr("cmdl.failed", &[("text", t)])
-            };
-        }
-        if code_command(builtin_codes(), t).is_some() && alias(t).is_none() {
-            return crate::tr("cmdl.unknown", &[("text", t)]);
-        }
-    }
     let reg = &app.sh.reg;
     let line = parse(t, app.ed.tool.units, &|id| reg.get(id).is_some());
     match line {
@@ -369,14 +334,6 @@ fn bar(app: &mut EditorApp, ui: &mut egui::Ui, th: &ddc_ui::Theme) {
         .clicked()
     {
         st.ai = !st.ai;
-    }
-    // the list of every typed code, a click away from where codes are typed
-    let sheet = crate::quick::sheet::COMMAND;
-    let icon = app.sh.reg.get(sheet).map(|c| c.icon.clone()).unwrap_or_default();
-    let tip = app.tip(sheet);
-    let on = app.quick.sheet.open;
-    if !icon.is_empty() && ddc_ui::widgets::icon_button(ui, &mut app.sh.icons, th, &icon, on, &tip).clicked() {
-        app.run(sheet);
     }
     let hint = if st.ai { crate::tr("cmdl.hint_ai", &[]) } else { crate::tr("cmdl.hint", &[]) };
     let note_w = if st.note.is_empty() { 0.0 } else { ui.available_width() * 0.35 };

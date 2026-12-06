@@ -2,7 +2,7 @@
  "cmdl.mode_cmd": "命令",
  "cmdl.mode_ai": "AI",
  "cmdl.toggle": "命令或 AI 助手 (Ctrl+J)",
- "cmdl.hint": "命令或别名 (WA, DO, MV, RO, ?)、点 #x;y、@dx;dy、d<角度。Ctrl+J：询问 AI 助手",
+ "cmdl.hint": "命令或别名 (W, L, M, RO)、点 #x;y、@dx;dy、d<角度。Ctrl+J：询问 AI 助手",
  "cmdl.hint_ai": "向 AI 助手询问模型或请求修改。Ctrl+J：返回命令",
  "cmdl.sent": "已发送给 AI 助手",
  "cmdl.failed": "无法在此执行“{text}”",

@@ -1,4 +1,3 @@
 {
- "ix.fix.wall_extend": "Extender el muro a {len} mm",
- "ix.fix.opening_slide": "Desplazar a {at} a lo largo del muro"
+ "ix.fix.wall_extend": "Extender el muro a {len} mm"
 }
