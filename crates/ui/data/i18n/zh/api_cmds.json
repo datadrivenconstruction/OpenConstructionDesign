@@ -80,5 +80,6 @@
  "api.cmd.route_mep": "规划从源点到目标点的管线网络",
  "api.cmd.supply_fixtures": "规划通往每个卫生器具的给水和排水",
  "api.cmd.power_devices": "规划从配电箱供电的回路",
- "api.cmd.panel_schedule": "配电箱的回路"
+ "api.cmd.panel_schedule": "配电箱的回路",
+ "api.cmd.merge_file": "合并同事的副本"
 }

@@ -80,5 +80,6 @@
  "api.cmd.route_mep": "ماخذ سے اہداف تک راستے والا نیٹ ورک کا منصوبہ",
  "api.cmd.supply_fixtures": "ہر پلمبنگ فکسچر تک پانی اور فضلہ کا منصوبہ",
  "api.cmd.power_devices": "پینل سے ڈیوائسز کو بجلی دینے والے سرکٹس کا منصوبہ",
- "api.cmd.panel_schedule": "ڈسٹری بیوشن پینل کے سرکٹس"
+ "api.cmd.panel_schedule": "ڈسٹری بیوشن پینل کے سرکٹس",
+ "api.cmd.merge_file": "ساتھی کی کاپی ضم کریں"
 }

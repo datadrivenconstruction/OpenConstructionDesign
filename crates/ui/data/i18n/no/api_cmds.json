@@ -80,5 +80,6 @@
  "api.cmd.route_mep": "Planlegg et rutet nett fra en kilde til mål",
  "api.cmd.supply_fixtures": "Planlegg vann og avløp til hver sanitærenhet",
  "api.cmd.power_devices": "Planlegg kretser som forsyner enheter fra en tavle",
- "api.cmd.panel_schedule": "Kretser i en fordelingstavle"
+ "api.cmd.panel_schedule": "Kretser i en fordelingstavle",
+ "api.cmd.merge_file": "Slå sammen en kollegas kopi"
 }

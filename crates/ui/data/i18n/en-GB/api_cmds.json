@@ -76,5 +76,6 @@
  "api.cmd.route_mep": "Plan a routed network from a source to targets",
  "api.cmd.supply_fixtures": "Plan water and waste to every plumbing fixture",
  "api.cmd.power_devices": "Plan circuits feeding devices from a panel",
- "api.cmd.panel_schedule": "Circuits of a distribution panel"
+ "api.cmd.panel_schedule": "Circuits of a distribution panel",
+ "api.cmd.merge_file": "Merge a colleague's copy"
 }

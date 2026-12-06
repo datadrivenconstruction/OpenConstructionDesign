@@ -1,0 +1,120 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! `merge_file`: a colleague's copy of the project merged into this one. The tool previews the
+//! merge (what is added, changed, deleted, and every conflict with both values) and opens the
+//! merge window with its picks set; the person applies it there, as one undo step.
+
+use std::collections::HashMap;
+
+use ddc_ai::registry::{CmdError, ErrorCode};
+use ddc_ai::CallCx;
+use ddc_model::merge::{prepare_merge, MergeError};
+use ddc_model::source::{show, Pick};
+use serde_json::{json, Value as J};
+
+use super::fmt::{self, Out};
+use super::session::{Core, Done, FromWorker};
+
+/// Conflicts listed in the answer; the rest are counted.
+const LISTED: usize = 40;
+
+fn pick_arg(v: &J, what: &str) -> Result<Pick, String> {
+    match v.as_str() {
+        Some("mine") => Ok(Pick::Mine),
+        Some("theirs") => Ok(Pick::Theirs),
+        _ => Err(format!("{what} is mine or theirs")),
+    }
+}
+
+/// `table:ID` of an element of this model.
+fn element_arg(r: &str) -> Option<(String, i64)> {
+    let (t, id) = r.split_once(':')?;
+    Some((t.to_string(), id.parse().ok()?))
+}
+
+pub fn merge_file(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    let p = a["path"].as_str().ok_or("path must name a .ddc project file")?;
+    if !p.to_ascii_lowercase().ends_with(".ddc") {
+        return Err("path must name a .ddc project file".into());
+    }
+    let path = super::tools_write::local_file_arg(p, c.project_file().as_deref())?;
+    let all = match &a["pick"] {
+        J::Null => None,
+        v => Some(pick_arg(v, "pick")?),
+    };
+    let line = c.ed.model.merge_lineage().map_err(|e| e.to_string())?;
+    let prepared = prepare_merge(&line, &path, &crate::collab::work_dir("ai-merge")).map_err(|e| match e {
+        MergeError::NoCommonBase => {
+            "another project: no shared history and no element key (GlobalId) in common".to_string()
+        }
+        e => e.to_string(),
+    })?;
+    let plan = c.ed.model.merge_preview(&prepared).map_err(|e| e.to_string())?;
+    let mut each = HashMap::new();
+    for x in a["picks"].as_array().into_iter().flatten() {
+        let r = x["element"].as_str().unwrap_or_default();
+        let k = element_arg(r).ok_or_else(|| format!("{}: give an element as table:ID", fmt::text(r)))?;
+        if !plan.conflicts.iter().any(|cf| cf.table == k.0 && cf.id == k.1) {
+            return Err(CmdError::wire(ErrorCode::NotFound, format!("{r} is not a conflict of this merge")));
+        }
+        each.insert(k, pick_arg(&x["pick"], "each pick")?);
+    }
+    let value = |v: &J| match v {
+        J::String(s) => json!(fmt::text(s)),
+        v => json!(fmt::text(&show(v))),
+    };
+    let listed: Vec<J> = plan
+        .conflicts
+        .iter()
+        .take(LISTED)
+        .map(|cf| {
+            let fields: Vec<J> = cf
+                .fields
+                .iter()
+                .map(|f| json!({"field": f.field, "mine": value(&f.mine), "theirs": value(&f.theirs)}))
+                .collect();
+            let k = (cf.table.clone(), cf.id);
+            let pick = each.get(&k).copied().or(all).map_or("mine", |p| match p {
+                Pick::Theirs => "theirs",
+                _ => "mine",
+            });
+            json!({"element": format!("{}:{}", cf.table, cf.id), "case": cf.case.key(), "fields": fields, "pick": pick})
+        })
+        .collect();
+    c.audit_as(cx.actor, "tool_write", Some(format!("merge {}", fmt::text(p))), None, "ok");
+    let mut o = Out::new(c.max_chars);
+    o.put("added", &json!(plan.added));
+    o.put("changed", &json!(plan.changed));
+    o.put("deleted", &json!(plan.deleted));
+    o.put("conflicts", &json!(plan.conflicts.len()));
+    if prepared.by_key {
+        o.put("matched_by", &json!("global_id"));
+        o.put("note", &json!("No common history: elements are matched by GlobalId and deletions are not detected."));
+    }
+    o.list("conflict_list", &listed);
+    if plan.conflicts.len() > LISTED {
+        o.put("more_conflicts", &json!(plan.conflicts.len() - LISTED));
+    }
+    if plan.nothing {
+        o.put("status", &json!("no_effect"));
+        return Ok(o.finish().into());
+    }
+    c.send(FromWorker::Merge(crate::collab::MergeOffer { path, all, each }));
+    o.put("status", &json!("awaiting_confirmation"));
+    o.put("next", &json!("The merge window shows it with these picks; the person applies it as one undo step."));
+    Ok(o.finish().into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn elements_and_picks_are_read_strictly() {
+        assert_eq!(element_arg("wall:12"), Some(("wall".into(), 12)));
+        assert_eq!(element_arg("wall12"), None);
+        assert_eq!(element_arg("wall:x"), None);
+        assert_eq!(pick_arg(&json!("theirs"), "pick"), Ok(Pick::Theirs));
+        assert!(pick_arg(&json!("both"), "pick").is_err());
+    }
+}

@@ -80,5 +80,6 @@
  "api.cmd.route_mep": "Planiraj razgranatu mrežu od izvora do ciljeva",
  "api.cmd.supply_fixtures": "Planiraj vodu i otpadne vode do svake sanitarne armature",
  "api.cmd.power_devices": "Planiraj strujne krugove koji napajaju uređaje iz razdjelnika",
- "api.cmd.panel_schedule": "Strujni krugovi razdjelnog ormara"
+ "api.cmd.panel_schedule": "Strujni krugovi razdjelnog ormara",
+ "api.cmd.merge_file": "Spoji kopiju kolege"
 }

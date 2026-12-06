@@ -69,5 +69,6 @@
  "options.accepted": "オプションを承認しました: {kept} 個の要素を保持、{removed} 個を削除。",
  "links.changed": "ファイルが変更されました。",
  "links.changed_toast": "リンクされたファイル「{name}」が変更されました。準備ができたらリンクから再読み込みしてください。",
- "links.later": "後で"
+ "links.later": "後で",
+ "merge.by_key": "共通の履歴がありません: 要素は GlobalId で対応付けられ、削除は検出されません。"
 }

@@ -69,5 +69,6 @@
  "options.accepted": "Seçenek kabul edildi: {kept} eleman tutuldu, {removed} kaldırıldı.",
  "links.changed": "Dosya değişti.",
  "links.changed_toast": "Bağlı “{name}” dosyası değişti. Hazır olduğunda Bağlantılar bölümünden yeniden yükleyin.",
- "links.later": "Daha sonra"
+ "links.later": "Daha sonra",
+ "merge.by_key": "Ortak geçmiş yok: öğeler GlobalId ile eşleştirilir, silmeler algılanmaz."
 }

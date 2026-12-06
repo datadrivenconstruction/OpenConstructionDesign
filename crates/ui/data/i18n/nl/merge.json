@@ -69,5 +69,6 @@
  "options.accepted": "Optie geaccepteerd: {kept} elementen behouden, {removed} verwijderd.",
  "links.changed": "Het bestand is gewijzigd.",
  "links.changed_toast": "Gekoppeld bestand „{name}” is gewijzigd. Laad het opnieuw via Koppelingen wanneer je wilt.",
- "links.later": "Straks"
+ "links.later": "Straks",
+ "merge.by_key": "Geen gemeenschappelijke geschiedenis: elementen worden op GlobalId gekoppeld, verwijderingen worden niet herkend."
 }

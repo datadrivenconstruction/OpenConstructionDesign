@@ -69,5 +69,6 @@
  "options.accepted": "Нұсқа қабылданды: {kept} элемент сақталды, {removed} жойылды.",
  "links.changed": "Файл өзгерді.",
  "links.changed_toast": "«{name}» байланған файлы өзгерді. Дайын болғанда Сілтемелерден қайта жүктеңіз.",
- "links.later": "Кейінірек"
+ "links.later": "Кейінірек",
+ "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected."
 }

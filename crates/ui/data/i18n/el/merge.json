@@ -69,5 +69,6 @@
  "options.accepted": "Η επιλογή έγινε αποδεκτή: διατηρήθηκαν {kept} στοιχεία, αφαιρέθηκαν {removed}.",
  "links.changed": "Το αρχείο έχει αλλάξει.",
  "links.changed_toast": "Το συνδεδεμένο αρχείο \"{name}\" έχει αλλάξει. Φορτώστε το ξανά στις Συνδέσεις όταν είστε έτοιμοι.",
- "links.later": "Αργότερα"
+ "links.later": "Αργότερα",
+ "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected."
 }

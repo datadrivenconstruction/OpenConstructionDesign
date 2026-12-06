@@ -69,5 +69,6 @@
  "options.accepted": "Opzione accettata: {kept} elementi mantenuti, {removed} rimossi.",
  "links.changed": "Il file è cambiato.",
  "links.changed_toast": "Il file collegato «{name}» è cambiato. Ricaricalo da Collegamenti quando vuoi.",
- "links.later": "Più tardi"
+ "links.later": "Più tardi",
+ "merge.by_key": "Nessuna cronologia comune: gli elementi sono abbinati per GlobalId, le eliminazioni non vengono rilevate."
 }

@@ -18,6 +18,7 @@ use ddc_ui::i18n::Lang;
 use crate::grips::Kind;
 use crate::isolate::Part;
 use crate::shell::EditorApp;
+pub(crate) use merge_win::{offer, MergeOffer};
 pub(crate) use workdir::work_dir;
 
 #[derive(Default)]

@@ -50,6 +50,7 @@ pub mod grid_tool;
 pub mod applied_glow;
 pub mod ghost;
 pub mod lower;
+pub mod merge_tool;
 pub mod materials;
 pub mod modify_cmds;
 pub mod modify_plan;

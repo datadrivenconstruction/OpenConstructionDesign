@@ -2042,6 +2042,17 @@ fn requirements_report() -> Schema {
     ])
 }
 
+fn merge_file() -> Schema {
+    let pick = || desc("mine keeps this project's values, theirs takes the colleague's", enum_(&["mine", "theirs"]));
+    let each = obj(vec![("element", desc("A conflict as the preview lists it, wall:12", str_max(80))), ("pick", pick())]);
+    obj(vec![
+        ("text", desc("What the person asked for, in their words", str_max(400))),
+        ("path", desc("The colleague's copy of this project, a .ddc file the person named", str_max(1000))),
+        ("pick", opt(pick())),
+        ("picks", opt(desc("Per-conflict picks; they win over pick", arr_max(each, 500)))),
+    ])
+}
+
 fn load_requirements() -> Schema {
     let row = obj(vec![
         ("category", str_max(80)),
@@ -2568,6 +2579,7 @@ static CATALOG: &[ToolSpec] = &[
     read("family_validate", "Check a definition: report with codes and lines.", family_text_only),
     draft("family_draft", "Offer a checked draft to the family editor; after a refusal send only patch lines. Only the person loads it.", family_draft).at_version(2),
     draft("family_quick", "Make a family from a brief at low cost: one separate model request, checked, kept as a draft. Answers draft_id for load_family. Use it first; if it fails, write the text yourself.", family_quick),
+    propose("merge_file", "Merge a colleague's copy of this project: lists what is added, changed and deleted and every conflict (an element both copies changed) with both values, then opens the merge window with the picks set (pick for all, picks per element; default mine). The person applies it there, one undo step. A copy without shared history is matched by GlobalId and deletions are not detected.", merge_file),
     propose("load_requirements", "Read information requirements from a workbook path or from rows and offer them to the person, who saves them as the project's requirements. Every refused cell is listed with sheet, row and column; nothing is saved while any is refused.", load_requirements),
 ];
 
@@ -3100,6 +3112,7 @@ mod tests {
             "edit_mass",
             "mass_to_family",
             "make_family",
+            "merge_file",
             "load_requirements",
             "create_drawing_set",
             "deliver_project",
@@ -3349,6 +3362,9 @@ mod tests {
             ] }),
         );
         ok("load_requirements", json!({ "text": "load it", "path": "C:/req.xlsx" }));
+        ok("merge_file", json!({ "text": "merge Ben's copy", "path": "C:/p/house_ben.ddc", "pick": "theirs", "picks": [{ "element": "wall:12", "pick": "mine" }] }));
+        bad("merge_file", json!({ "text": "merge", "path": "C:/p/b.ddc", "pick": "both" }));
+        bad("merge_file", json!({ "text": "merge" }));
         ok(
             "edit_wall_type",
             json!({ "title": "t", "type": "wall_type:3", "action": "resize", "layer": 2, "thickness": 0.15, "align": "exterior" }),
@@ -3566,8 +3582,8 @@ mod tests {
         let reads = catalog().iter().filter(|s| s.access == Access::Read).count();
         let names: HashSet<_> = catalog().iter().map(|s| s.name).collect();
         assert_eq!(names.len(), catalog().len(), "duplicate tool name");
-        assert_eq!((reads, catalog().len() - reads), (66, 80));
-        assert_eq!(catalog().len(), 146);
+        assert_eq!((reads, catalog().len() - reads), (66, 81));
+        assert_eq!(catalog().len(), 147);
     }
 
     #[test]

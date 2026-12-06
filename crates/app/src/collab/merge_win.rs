@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Merge window: file choice, background preparation, preview with counters, per-conflict choice,
-//! apply as one undo step. A file with no shared history is simply refused.
+//! apply as one undo step. A copy with no shared history is matched by GlobalId, and the window
+//! says that deletions are not detected; a file with no key in common is refused. The assistant's
+//! `merge_file` opens the same window with its picks set.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -45,6 +47,38 @@ pub struct MergeWin {
     stage: Stage,
     /// Start pressed: the command cannot store the state itself, so it is taken out for the frame.
     pending: Option<PathBuf>,
+    /// The assistant's picks for the review of `pending`.
+    preset: Option<MergeOffer>,
+}
+
+/// A merge the assistant proposes: one pick for every conflict and per-element picks over it.
+/// Nothing is applied until the person presses Apply in the window.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct MergeOffer {
+    pub path: PathBuf,
+    pub all: Option<Pick>,
+    pub each: HashMap<(String, i64), Pick>,
+}
+
+static OFFER: Mutex<Option<MergeOffer>> = Mutex::new(None);
+
+/// Opens the merge window on the offered file at the next frame (called off the window's thread).
+pub(crate) fn offer(o: MergeOffer) {
+    *OFFER.lock().unwrap_or_else(|e| e.into_inner()) = Some(o);
+}
+
+fn preset_picks(plan: &MergePlan, o: Option<&MergeOffer>) -> HashMap<(String, i64), Pick> {
+    let mut out = HashMap::new();
+    let Some(o) = o else {
+        return out;
+    };
+    for cf in &plan.conflicts {
+        let k = (cf.table.clone(), cf.id);
+        if let Some(p) = o.each.get(&k).copied().or(o.all) {
+            out.insert(k, p);
+        }
+    }
+    out
 }
 
 pub(super) fn probe(w: &MergeWin) -> super::WinProbe {
@@ -64,6 +98,7 @@ pub(super) fn probe(w: &MergeWin) -> super::WinProbe {
 pub fn start(a: &mut EditorApp) {
     if let Some(p) = pick_project(a, "merge.pick") {
         a.collab.merge.pending = Some(p);
+        a.collab.merge.preset = None;
     }
 }
 
@@ -168,9 +203,9 @@ fn poll(w: &mut MergeWin, a: &mut EditorApp, ctx: &egui::Context) {
             };
             match plan {
                 Ok(plan) => Stage::Review(Box::new(Review {
+                    picks: preset_picks(&plan, w.preset.take().as_ref()),
                     prepared,
                     plan,
-                    picks: HashMap::new(),
                     error: None,
                 })),
                 Err(e) => Stage::Refused(a.sh.cat.tf("merge.failed", &[("e", &e.to_string())])),
@@ -328,6 +363,10 @@ fn apply(a: &mut EditorApp, r: &Review) -> Result<MergeReport, String> {
 }
 
 pub fn frame(w: &mut MergeWin, a: &mut EditorApp, ctx: &egui::Context) {
+    if let Some(o) = OFFER.lock().unwrap_or_else(|e| e.into_inner()).take() {
+        w.pending = Some(o.path.clone());
+        w.preset = Some(o);
+    }
     if let Some(p) = w.pending.take() {
         begin(w, a, p);
     }
@@ -373,6 +412,9 @@ pub fn frame(w: &mut MergeWin, a: &mut EditorApp, ctx: &egui::Context) {
                 .open(&mut open)
                 .show(ctx, |ui| {
                     elided(ui, &r.prepared.source.display().to_string());
+                    if r.prepared.by_key {
+                        ui.colored_label(a.sh.theme.c("warning"), a.sh.cat.t("merge.by_key"));
+                    }
                     ui.add_space(a.sh.theme.d().gap);
                     if r.plan.nothing {
                         ui.label(a.sh.cat.t("merge.nothing"));
@@ -453,6 +495,29 @@ mod tests {
     use std::path::Path;
     use web_time::{Instant, SystemTime};
 
+    #[test]
+    fn the_assistants_picks_set_each_conflict_and_one_pick_covers_the_rest() {
+        let cf = |t: &str, id| ddc_model::merge::MergeConflict {
+            table: t.into(),
+            id,
+            case: ddc_model::merge::MergeCase::AddAdd,
+            fields: vec![],
+        };
+        let plan = MergePlan { conflicts: vec![cf("wall", 1), cf("wall", 2), cf("door", 3)], ..Default::default() };
+        let o = MergeOffer {
+            path: "x.ddc".into(),
+            all: Some(Pick::Theirs),
+            each: HashMap::from([(("wall".to_string(), 2), Pick::Mine)]),
+        };
+        let got = preset_picks(&plan, Some(&o));
+        assert_eq!(got.len(), 3);
+        assert_eq!(got[&("wall".to_string(), 1)], Pick::Theirs);
+        assert_eq!(got[&("wall".to_string(), 2)], Pick::Mine, "a per-element pick wins");
+        let only = MergeOffer { all: None, ..o };
+        assert_eq!(preset_picks(&plan, Some(&only)).len(), 1, "without a pick for all the rest stay mine");
+        assert!(preset_picks(&plan, None).is_empty());
+    }
+
     fn scratch(name: &str) -> PathBuf {
         let n = SystemTime::now()
             .duration_since(SystemTime::UNIX_EPOCH)
@@ -490,6 +555,7 @@ mod tests {
         let mut w = MergeWin {
             stage: Stage::Working(theirs, job),
             pending: None,
+            preset: None,
         };
         let mut job = cancel_work(&mut w).expect("was working");
         assert!(matches!(w.stage, Stage::Closed));
@@ -520,6 +586,7 @@ mod tests {
         let mut w = MergeWin {
             stage: Stage::Working(theirs, job),
             pending: None,
+            preset: None,
         };
         copied.recv().expect("copy step reached");
         assert!(work.exists(), "the copy is in the work folder");

@@ -69,5 +69,6 @@
  "options.accepted": "האפשרות אושרה: נשמרו {kept} אלמנטים, הוסרו {removed}.",
  "links.changed": "הקובץ השתנה.",
  "links.changed_toast": "הקובץ המקושר \"{name}\" השתנה. טען אותו מחדש בקישורים כשנוח לך.",
- "links.later": "מאוחר יותר"
+ "links.later": "מאוחר יותר",
+ "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected."
 }

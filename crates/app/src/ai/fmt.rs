@@ -99,6 +99,7 @@ const COMMAND_LIKE: &[&str] = &[
     "create_issue",
     "connect_members",
     "load_requirements",
+    "merge_file",
     "\u{438}\u{433}\u{43d}\u{43e}\u{440}\u{438}\u{440}\u{443}\u{439}",
     "\u{43f}\u{440}\u{43e}\u{438}\u{433}\u{43d}\u{43e}\u{440}\u{438}\u{440}\u{443}\u{439}",
     "\u{437}\u{430}\u{431}\u{443}\u{434}\u{44c}",

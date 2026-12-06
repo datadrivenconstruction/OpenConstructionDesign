@@ -69,5 +69,6 @@
  "options.accepted": "Opțiune acceptată: {kept} elemente păstrate, {removed} eliminate.",
  "links.changed": "Fișierul s-a modificat.",
  "links.changed_toast": "Fișierul legat „{name}” s-a modificat. Reîncarc-l din Legături când ești gata.",
- "links.later": "Mai târziu"
+ "links.later": "Mai târziu",
+ "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected."
 }

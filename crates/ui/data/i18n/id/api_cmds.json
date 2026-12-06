@@ -80,5 +80,6 @@
  "api.cmd.route_mep": "Rencanakan jaringan berjalur dari sumber ke target",
  "api.cmd.supply_fixtures": "Rencanakan air dan limbah ke setiap fixture plambing",
  "api.cmd.power_devices": "Rencanakan sirkuit yang memasok perangkat dari panel",
- "api.cmd.panel_schedule": "Sirkuit dari panel distribusi"
+ "api.cmd.panel_schedule": "Sirkuit dari panel distribusi",
+ "api.cmd.merge_file": "Gabungkan salinan rekan"
 }

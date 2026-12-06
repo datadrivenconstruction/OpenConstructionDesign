@@ -80,5 +80,6 @@
  "api.cmd.route_mep": "Een geroute netwerk plannen van een bron naar doelen",
  "api.cmd.supply_fixtures": "Water en afvoer naar elk sanitair toestel plannen",
  "api.cmd.power_devices": "Circuits plannen die apparaten voeden vanaf een verdeelbord",
- "api.cmd.panel_schedule": "Circuits van een verdeelbord"
+ "api.cmd.panel_schedule": "Circuits van een verdeelbord",
+ "api.cmd.merge_file": "Kopie van een collega samenvoegen"
 }

@@ -110,7 +110,7 @@ const POLY_REFS: &[(&str, &str, &str)] = &[
     ("scope_fact", "kind", "ref"),
 ];
 
-fn skipped(n: &str) -> bool {
+pub(crate) fn skipped(n: &str) -> bool {
     n.starts_with("sqlite_")
         || n.starts_with("src_")
         || n.ends_with("_qty")

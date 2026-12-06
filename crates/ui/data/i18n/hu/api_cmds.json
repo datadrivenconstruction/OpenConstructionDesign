@@ -80,5 +80,6 @@
  "api.cmd.route_mep": "Hálózat útvonalának tervezése forrásból a célokig",
  "api.cmd.supply_fixtures": "Víz- és szennyvízellátás tervezése minden csőszerelvényhez",
  "api.cmd.power_devices": "Elosztótáblából eszközöket ellátó áramkörök tervezése",
- "api.cmd.panel_schedule": "Egy elosztótábla áramköreinek kimutatása"
+ "api.cmd.panel_schedule": "Egy elosztótábla áramköreinek kimutatása",
+ "api.cmd.merge_file": "Kolléga másolatának egyesítése"
 }

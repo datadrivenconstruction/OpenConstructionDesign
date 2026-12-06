@@ -69,5 +69,6 @@
  "options.accepted": "অপশন গৃহীত: {kept}টি উপাদান রাখা, {removed}টি মোছা।",
  "links.changed": "ফাইলটি বদলেছে।",
  "links.changed_toast": "লিংক করা ফাইল \"{name}\" বদলেছে। প্রস্তুত হলে Links-এ এটি রিলোড করুন।",
- "links.later": "পরে"
+ "links.later": "পরে",
+ "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected."
 }

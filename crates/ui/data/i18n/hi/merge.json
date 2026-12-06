@@ -69,5 +69,6 @@
  "options.accepted": "विकल्प स्वीकार हुआ: {kept} तत्व रखे गए, {removed} हटाए गए।",
  "links.changed": "फ़ाइल बदल गई है।",
  "links.changed_toast": "लिंक की गई फ़ाइल \"{name}\" बदल गई है। तैयार होने पर इसे Links में फिर से लोड करें।",
- "links.later": "बाद में"
+ "links.later": "बाद में",
+ "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected."
 }

@@ -69,5 +69,6 @@
  "options.accepted": "Alternativ godkänt: {kept} element behållna, {removed} borttagna.",
  "links.changed": "Filen har ändrats.",
  "links.changed_toast": "Länkade fil \"{name}\" har ändrats. Läs in den på nytt under Länkar när det passar.",
- "links.later": "Senare"
+ "links.later": "Senare",
+ "merge.by_key": "Ingen gemensam historik: element matchas med GlobalId, borttagningar upptäcks inte."
 }

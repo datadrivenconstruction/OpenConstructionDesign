@@ -80,5 +80,6 @@
  "api.cmd.route_mep": "Planera ett dragnät från en källa till mål",
  "api.cmd.supply_fixtures": "Planera vatten och avlopp till varje sanitetsarmatur",
  "api.cmd.power_devices": "Planera kretsar som matar enheter från en tavla",
- "api.cmd.panel_schedule": "Kretsar i en fördelningstavla"
+ "api.cmd.panel_schedule": "Kretsar i en fördelningstavla",
+ "api.cmd.merge_file": "Sammanfoga en kollegas kopia"
 }

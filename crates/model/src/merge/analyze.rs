@@ -82,6 +82,20 @@ fn load_maps(db: &Connection, p: &Prepared) -> Result<(), Error> {
             [r],
         )?;
     }
+    if p.by_key {
+        // no shared history: the same key (GlobalId) on both sides is the same element
+        let mut mine: HashMap<&str, (&str, i64)> = HashMap::new();
+        let here = crate::keys::load_keys(db, "main")?;
+        for ((t, id), k) in &here {
+            mine.insert(k.as_str(), (t.as_str(), *id));
+        }
+        let mut st = db.prepare("INSERT OR IGNORE INTO temp.mg_map(tbl,their,mine) VALUES (?1,?2,?3)")?;
+        for ((t, id), k) in crate::keys::load_keys(db, "their")? {
+            if let Some((tm, m)) = mine.get(k.as_str()).filter(|(tm, _)| *tm == t) {
+                st.execute(rusqlite::params![tm, id, m])?;
+            }
+        }
+    }
     Ok(())
 }
 
@@ -749,7 +763,7 @@ pub(crate) fn analyze(db: &Connection, p: &Prepared) -> Result<Analysis, Error> 
     db.execute_batch(TEMP_DDL)?;
     let schema = tables::load(db, &["their", "base"])?;
     // without an earlier merge base ids are shared; otherwise `mg_map` translates them
-    let identity = p.peer.is_none();
+    let identity = p.peer.is_none() && !p.by_key;
     load_maps(db, p)?;
     for t in &schema.tables {
         map_table(db, t)?;

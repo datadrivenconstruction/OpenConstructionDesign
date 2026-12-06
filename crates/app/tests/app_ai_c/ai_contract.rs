@@ -34,6 +34,7 @@ const ELSEWHERE: &[(&str, &str)] = &[
     ("discard_option", "e2e_ai_options"),
     ("create_issue", "e2e_ai_checks"),
     ("load_requirements", "e2e_ai_requirements"),
+    ("merge_file", "ddc-model merge::tests and collab::merge_win: needs a colleague's copy on disk"),
     ("drop_item", "the plan card: needs an item of the chat"),
     ("connect_members", "e2e_ai_steel"),
     ("create_drawing_set", "e2e_ai_drawing_set"),

@@ -80,5 +80,6 @@
  "api.cmd.route_mep": "Manbadan nishonlargacha yo'naltirilgan tarmoqni rejalashtirish",
  "api.cmd.supply_fixtures": "Har bir santexnika jihoziga suv va chiqindi suvni rejalashtirish",
  "api.cmd.power_devices": "Shitdan qurilmalarni ta'minlovchi zanjirlarni rejalashtirish",
- "api.cmd.panel_schedule": "Taqsimlash shitining zanjirlari"
+ "api.cmd.panel_schedule": "Taqsimlash shitining zanjirlari",
+ "api.cmd.merge_file": "Hamkasb nusxasini birlashtirish"
 }

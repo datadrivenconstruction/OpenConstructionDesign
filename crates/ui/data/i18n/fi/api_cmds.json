@@ -80,5 +80,6 @@
  "api.cmd.route_mep": "Suunnittele reititetty verkosto lähteestä kohteisiin",
  "api.cmd.supply_fixtures": "Suunnittele vesi ja jätevesi jokaiselle LVI-laitteelle",
  "api.cmd.power_devices": "Suunnittele jakotaulusta laitteita syöttävät piirit",
- "api.cmd.panel_schedule": "Jakotaulun piirit"
+ "api.cmd.panel_schedule": "Jakotaulun piirit",
+ "api.cmd.merge_file": "Yhdistä kollegan kopio"
 }

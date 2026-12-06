@@ -69,5 +69,6 @@
  "options.accepted": "Вариант кабыл алынды: {kept} элемент сакталды, {removed} алынып салынды.",
  "links.changed": "Файл өзгөрдү.",
  "links.changed_toast": "Шилтемеленген «{name}» файли өзгөрдү. Даяр болгондо Шилтемелер бөлүмүнөн кайра жүктөңүз.",
- "links.later": "Кийинчерээк"
+ "links.later": "Кийинчерээк",
+ "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected."
 }

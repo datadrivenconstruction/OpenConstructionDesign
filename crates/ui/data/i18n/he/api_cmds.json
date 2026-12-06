@@ -80,5 +80,6 @@
  "api.cmd.route_mep": "תכנן רשת מסלולית ממקור ליעדים",
  "api.cmd.supply_fixtures": "תכנן מים וביוב לכל כלי סניטרי",
  "api.cmd.power_devices": "תכנן מעגלים שמזינים התקנים מלוח",
- "api.cmd.panel_schedule": "מעגלים של לוח חלוקה"
+ "api.cmd.panel_schedule": "מעגלים של לוח חלוקה",
+ "api.cmd.merge_file": "מיזוג העותק של עמית"
 }

@@ -20204,6 +20204,126 @@
     },
     {
       "destructive": false,
+      "id": "merge_file",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "description": "The colleague's copy of this project, a .ddc file the person named",
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "pick": {
+            "description": "mine keeps this project's values, theirs takes the colleague's",
+            "enum": [
+              "mine",
+              "theirs"
+            ],
+            "type": "string"
+          },
+          "picks": {
+            "description": "Per-conflict picks; they win over pick",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "element": {
+                  "description": "A conflict as the preview lists it, wall:12",
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                "pick": {
+                  "description": "mine keeps this project's values, theirs takes the colleague's",
+                  "enum": [
+                    "mine",
+                    "theirs"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "element",
+                "pick"
+              ],
+              "type": "object"
+            },
+            "maxItems": 500,
+            "type": "array"
+          },
+          "text": {
+            "description": "What the person asked for, in their words",
+            "maxLength": 400,
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "path"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Merge a colleague's copy of this project: lists what is added, changed and deleted and every conflict (an element both copies changed) with both values, then opens the merge window with the picks set (pick for all, picks per element; default mine). The person applies it there, one undo step. A copy without shared history is matched by GlobalId and deletions are not detected.",
+      "surface": "all",
+      "text": "api.cmd.merge_file",
+      "version": 1
+    },
+    {
+      "destructive": false,
       "id": "load_requirements",
       "input": {
         "additionalProperties": false,
