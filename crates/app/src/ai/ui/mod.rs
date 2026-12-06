@@ -6,6 +6,7 @@
 pub mod action_log;
 pub mod after_check;
 pub mod agent_draft_card;
+pub mod ask_bar;
 pub mod asks;
 pub mod attach_ui;
 pub mod audit_ui;
@@ -319,6 +320,10 @@ pub enum Action {
     },
     ConsentNo,
     SetProfile(usize),
+    /// The header's ask level: the person's own, or the project's while it has its own.
+    AskLevel(crate::ai::ask_level::AskLevel),
+    /// Keep the shown level for this project only (true) or follow the person's again.
+    AskProject(bool),
     OpenSettings,
     /// Not connected: answer an example by hand with this app command (schedule, checks…).
     Offline(&'static str),
@@ -511,6 +516,10 @@ pub struct PanelUi {
     pub plan_cut: bool,
     /// The person accepted that incomplete plan as it is.
     pub plan_cut_ok: bool,
+    /// The person's own ask level (`Prefs::ai_ask_level`), and the card revision a sent turn
+    /// started from: a new plan it leaves may apply by itself (`ask_level::auto_apply_ok`).
+    pub ask_user: crate::ai::ask_level::AskLevel,
+    auto_from: Option<u64>,
     /// Turns continued without a click since the person's last message.
     auto_runs: u32,
     /// The session cost seen last, and the money since the last write to the project's counter.
@@ -707,6 +716,7 @@ impl PanelUi {
             .position(|p| p.id == app.prefs.ai_profile)
             .unwrap_or(0);
         self.quick_profile = app.prefs.ai_quick_profile.clone();
+        self.ask_user = app.prefs.ai_ask_level;
         self.open = app.prefs.ai_panel_open;
         self.card.init(app.prefs.path.as_deref());
         self.propose = true;
@@ -908,6 +918,7 @@ impl PanelUi {
                         point_marks::with(|k| k.failed(m, code, &text));
                     }
                     stopped |= matches!(&e, AiError::Internal(t) if t.starts_with(WORKER_STOPPED));
+                    self.auto_from = None;
                     self.tool_running = false;
                     self.again = false;
                     self.pending = None;
@@ -932,6 +943,7 @@ impl PanelUi {
                     self.plan_cut = self.limit.is_some();
                     self.plan_cut_ok = false;
                     if matches!(end, TurnEnd::Cancelled) {
+                        self.auto_from = None;
                         self.log.push(Entry::Note("ai.state.cancelled"));
                     }
                 }
@@ -1182,6 +1194,7 @@ impl PanelUi {
                 u.set_quick(link, quick);
                 u.set_plan_file(plan_file);
                 u.set_limits(connect::turn_limits(&app.ed.model), connect::reach_of(&app.ed.model));
+                u.set_ask_level(crate::ai::ask_level::resolve(self.ask_user, &app.ed.model));
                 u.send_turn(&app.ed, text, view, mode)
             })
         });
@@ -1192,6 +1205,7 @@ impl PanelUi {
                 self.error = Some(e);
             }
             Some(Ok(())) => {
+                self.auto_from = Some(self.shown_rev);
                 self.pending = None;
                 self.quick = false;
                 self.plan_file = None;
@@ -1278,6 +1292,40 @@ impl PanelUi {
         }
         if self.retry.remaining(now).is_some() {
             ctx.request_repaint_after(std::time::Duration::from_millis(250));
+        }
+    }
+
+    /// A level picked in the header goes where the shown one lives: the project's own while it
+    /// has one, else the person's settings. `project` pins or unpins the shown level.
+    fn set_ask_level(&mut self, app: &mut EditorApp, level: Option<crate::ai::ask_level::AskLevel>, project: Option<bool>) {
+        use crate::ai::ask_level as al;
+        let m = &app.ed.model;
+        let own = al::of_project(m);
+        let r = match (level, project) {
+            (Some(l), _) if own.is_some() => al::set_project(m, Some(l)),
+            (Some(l), _) => {
+                self.ask_user = l;
+                app.prefs.ai_ask_level = l;
+                app.prefs.save();
+                Ok(())
+            }
+            (None, Some(on)) => al::set_project(m, on.then(|| own.unwrap_or(self.ask_user))),
+            (None, None) => Ok(()),
+        };
+        if let Err(e) = r {
+            self.error = Some(AiError::Internal(format!("ask level: {e}")));
+        }
+    }
+
+    /// A turn the person sent left a new plan: it applies by itself where the ask level lets it.
+    fn auto_apply(&mut self, app: &mut EditorApp, from: u64, rev: u64) {
+        if rev == from || self.plan_cut || self.error.is_some() {
+            return;
+        }
+        let level = crate::ai::ask_level::resolve(self.ask_user, &app.ed.model);
+        let ok = with_session(|s| s.as_ref().is_some_and(|u| crate::ai::ask_level::auto_apply_ok(u, &app.ed, level)));
+        if ok {
+            self.apply(app);
         }
     }
 
@@ -1808,6 +1856,8 @@ impl PanelUi {
                 }
             }
             Action::OpenSettings => self.settings_open = true,
+            Action::AskLevel(l) => self.set_ask_level(app, Some(l), None),
+            Action::AskProject(on) => self.set_ask_level(app, None, Some(on)),
             // handled by `act` before the panel state is borrowed
             Action::Offline(_) => {}
             Action::OpenSent => self.sent_open = true,
@@ -2262,6 +2312,10 @@ pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
     let facts = Facts::read();
     st.shown_rev = facts.plan_rev;
     st.card_rev = [None, st.card_rev[0]];
+    if let Some(from) = st.auto_from.filter(|_| !facts.busy) {
+        st.auto_from = None;
+        st.auto_apply(app, from, facts.plan_rev);
+    }
     st.retry_step(app, ctx, facts.plan.is_some() || !facts.proposals.is_empty());
     if !facts.busy {
         st.starting = false;

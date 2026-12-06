@@ -1,0 +1,11 @@
+{
+ "ai.ask.just_do": "Procedi",
+ "ai.ask.balanced": "Bilanciato",
+ "ai.ask.ask_more": "Chiedi di più",
+ "ai.ask.just_do_tip": "Nessuna domanda: l'assistente sceglie valori predefiniti sensati, elenca ogni ipotesi nel riepilogo del passo e applica subito il piano, come un solo passo di annullamento. Le modifiche molto grandi attendono comunque la tua conferma.",
+ "ai.ask.balanced_tip": "Chiede solo se manca un valore necessario senza un predefinito sicuro. I piani che eliminano o cambiano molto attendono il tuo Applica.",
+ "ai.ask.ask_more_tip": "Chiede chiarimenti su ogni punto incerto prima di costruire, mostra sempre il piano e non applica nulla finché non confermi.",
+ "ai.ask.project_off": "Mantieni questo livello solo per questo progetto",
+ "ai.ask.project_on": "Questo progetto ha un livello proprio. Fai clic per tornare al tuo predefinito.",
+ "ai.ask.deciding": "Procedi: nessuna domanda, l'assistente decide con valori predefiniti sensati."
+}

@@ -1,0 +1,11 @@
+{
+ "ai.ask.just_do": "Doğrudan yap",
+ "ai.ask.balanced": "Dengeli",
+ "ai.ask.ask_more": "Daha çok sor",
+ "ai.ask.just_do_tip": "Soru yok: asistan makul varsayılanlar seçer, her varsayımı adım özetinde listeler ve planı tek bir geri alma adımı olarak hemen uygular. Çok büyük değişiklikler yine sizi bekler.",
+ "ai.ask.balanced_tip": "Yalnızca gerekli bir değer eksikse ve güvenli bir varsayılanı yoksa sorar. Silen veya çok şey değiştiren planlar Uygula'ya basmanızı bekler.",
+ "ai.ask.ask_more_tip": "Oluşturmadan önce belirsiz her şeyi sorar, planı her zaman gösterir ve siz onaylamadan hiçbir şey uygulamaz.",
+ "ai.ask.project_off": "Bu düzeyi yalnızca bu proje için koru",
+ "ai.ask.project_on": "Bu projenin kendi düzeyi var. Varsayılanınıza dönmek için tıklayın.",
+ "ai.ask.deciding": "Doğrudan yap: soru yok, asistan makul varsayılanlarla karar verir."
+}

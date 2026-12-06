@@ -1,0 +1,11 @@
+{
+ "ai.ask.just_do": "Einfach machen",
+ "ai.ask.balanced": "Ausgewogen",
+ "ai.ask.ask_more": "Mehr fragen",
+ "ai.ask.just_do_tip": "Keine Rückfragen: Der Assistent wählt sinnvolle Standardwerte, nennt jede Annahme in der Schrittübersicht und wendet den Plan sofort an, als ein Rückgängig-Schritt. Sehr große Änderungen warten weiterhin auf Sie.",
+ "ai.ask.balanced_tip": "Fragt nur, wenn ein nötiger Wert fehlt und es keinen sicheren Standard gibt. Pläne, die löschen oder viel ändern, warten auf Ihr Anwenden.",
+ "ai.ask.ask_more_tip": "Fragt vor dem Bauen nach allem Unklaren, zeigt immer den Plan und wendet nichts an, bis Sie bestätigen.",
+ "ai.ask.project_off": "Diese Stufe nur für dieses Projekt behalten",
+ "ai.ask.project_on": "Dieses Projekt hat eine eigene Stufe. Klicken, um wieder Ihrer Vorgabe zu folgen.",
+ "ai.ask.deciding": "Einfach machen: keine Rückfragen, der Assistent entscheidet mit sinnvollen Standardwerten."
+}

@@ -123,6 +123,8 @@ pub struct Prefs {
     pub ai_limits: std::collections::BTreeMap<String, u64>,
     /// The mode a project without its own choice takes (`ddc_ai::limits::Reach::key`); empty: normal.
     pub ai_reach: String,
+    /// How much the assistant asks before it acts; a project may override it (`ai::ask_level`).
+    pub ai_ask_level: crate::ai::ask_level::AskLevel,
     /// Where to save; `None` keeps settings in memory only (screenshots, tests).
     pub path: Option<PathBuf>,
     /// The last write of the settings files failed: not a setting, never written or compared.
@@ -235,6 +237,7 @@ impl Default for Prefs {
             erp_hello_closed: false,
             ai_limits: Default::default(),
             ai_reach: String::new(),
+            ai_ask_level: Default::default(),
             path: None,
             write_fail: WriteFail::default(),
         }
@@ -325,6 +328,7 @@ impl Prefs {
                 "look.font" if ddc_ui::theme::UiFont::parse(v).is_some() => p.font = v.into(),
                 "look.text_size" => p.text_size = v.parse().unwrap_or(p.text_size),
                 "ai.reach" if ddc_ai::limits::Reach::parse(v).is_some() => p.ai_reach = v.into(),
+                "ai.ask_level" => p.ai_ask_level = crate::ai::ask_level::AskLevel::parse(v).unwrap_or_default(),
                 k if k.starts_with("ai.limit.") => {
                     let key = &k["ai.limit.".len()..];
                     if let (Some(l), Ok(n)) = (ddc_ai::limits::find(key), v.parse::<u64>()) {
@@ -467,6 +471,7 @@ impl Prefs {
           + &format!("erp_hello_closed={}\n", u8::from(self.erp_hello_closed))
           + &(if self.ai_reach.is_empty() { String::new() } else { format!("ai.reach={}
 ", self.ai_reach) })
+          + &format!("ai.ask_level={}\n", self.ai_ask_level.key())
           + &self.ai_limits.iter().map(|(k, v)| format!("ai.limit.{k}={v}\n")).collect::<String>()
           + &self.fold.text()
           + &format!(
@@ -566,6 +571,7 @@ fn prefs_round_trip_and_clamp() {
         ai_quick_profile: "p3".into(),
         ai_generator_tools: true,
         ai_reach: "large".into(),
+        ai_ask_level: crate::ai::ask_level::AskLevel::AskMore,
         area_decimals: 1,
         volume_decimals: 4,
         frac_denominator: 64,
@@ -854,6 +860,27 @@ fn ai_limit_settings_persist_clamp_and_apply() {
     assert!(ddc_ai::limits::describe("copy_elements").contains("900"));
     Prefs::default().apply();
     assert_eq!(crate::ai::modify_cmds::max_copies(), 200);
+}
+
+/// The person's ask level survives a save and a fresh start; an unknown value is the default.
+#[test]
+fn the_ask_level_persists_and_an_unknown_one_is_balanced() {
+    use crate::ai::ask_level::AskLevel;
+    assert_eq!(Prefs::default().ai_ask_level, AskLevel::Balanced);
+    for l in AskLevel::ALL {
+        let p = Prefs { ai_ask_level: l, ..Prefs::default() };
+        assert_eq!(Prefs::parse(&p.text()).ai_ask_level, l);
+    }
+    assert_eq!(Prefs::parse("ai.ask_level=often\n").ai_ask_level, AskLevel::Balanced);
+    let dir = std::env::temp_dir().join(format!("ddc_ask_level_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("prefs.txt");
+    let mut p = Prefs::load_from(Some(path.clone()));
+    p.ai_ask_level = AskLevel::JustDo;
+    p.try_save().unwrap();
+    assert_eq!(Prefs::load_from(Some(path)).ai_ask_level, AskLevel::JustDo);
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[cfg(test)]

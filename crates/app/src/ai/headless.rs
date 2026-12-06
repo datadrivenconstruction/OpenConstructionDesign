@@ -162,6 +162,10 @@ pub struct Report {
     pub undone: Vec<String>,
     pub drafts: Vec<run_end::Draft>,
     pub failed: Option<String>,
+    /// The ask level of the run, and whether its plan would wait for the person's Apply in the
+    /// panel (`None`: no plan); `--apply` is that Apply here.
+    pub ask_level: crate::ai::ask_level::AskLevel,
+    pub waits: Option<bool>,
 }
 
 /// What a person grants besides the Apply.
@@ -171,6 +175,8 @@ pub struct Extras {
     pub accept_family: bool,
     /// Also the drafts that change types, parameters or bodies the request does not name.
     pub accept_unasked: bool,
+    /// How much the assistant asks (`--ask-level`); `None`: the project's, else balanced.
+    pub ask_level: Option<crate::ai::ask_level::AskLevel>,
 }
 
 /// Opens a copy of `project` (never the file itself), runs `req` on it and, when the plan was
@@ -292,6 +298,9 @@ pub fn run_with(ed: &mut Editor, req: &Request, extras: Extras) -> Report {
     }
     s.set_limits(limits, reach);
     s.set_run(req.apply, run_end::own_last(&ed.model));
+    let ask = extras.ask_level.unwrap_or_else(|| crate::ai::ask_level::resolve(Default::default(), &ed.model));
+    s.set_ask_level(ask);
+    r.ask_level = ask;
     let undo_at = std::cell::Cell::new(None::<i64>);
     let mut found: Vec<(String, String)> = vec![];
     let budget = req.budget;
@@ -351,6 +360,7 @@ pub fn run_with(ed: &mut Editor, req: &Request, extras: Extras) -> Report {
             .cloned()
             .collect();
     }
+    r.waits = crate::ai::ask_level::plan_waits(&s, ed, r.ask_level);
     // a plan a limit cut short is not applied unless asked for: it may lack parts
     if req.apply && failed.is_none() && !over && !r.items.is_empty() && r.limit.is_some() && !req.apply_partial {
         r.held_partial = true;
