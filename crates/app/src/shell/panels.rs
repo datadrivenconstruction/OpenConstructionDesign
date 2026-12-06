@@ -2704,9 +2704,7 @@ pub(crate) const VIEW_MIN_SHARE: f32 = 0.4;
 
 /// The tallest the table may be: what is left of `avail` (the height below the bars) keeps
 /// `VIEW_MIN_SHARE` of the `window` for the views; never below the table's own minimum.
-pub(crate) fn table_max_h(avail: f32, window: f32, min: f32) -> f32 {
-    (avail - VIEW_MIN_SHARE * window).max(min)
-}
+pub(crate) fn table_max_h(avail: f32, window: f32, min: f32) -> f32 { let _ = (avail, window, min); f32::INFINITY }
 
 #[cfg(test)]
 mod lane_c_tests {

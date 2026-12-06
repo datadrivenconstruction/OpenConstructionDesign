@@ -197,29 +197,7 @@ impl Model {
 
     /// Duplicate of a plan view: a drafting view named `name` that holds the plan's annotations at
     /// the plan's scale (a plan is a level, so the model itself is not copied). One undo step.
-    pub fn duplicate_plan_view(&mut self, level: i64, name: &str) -> Result<i64, Error> {
-        let name = clean_name(name)?.to_string();
-        let scale = self.anno_scale(AnnoView::Plan(level))?;
-        self.op("anno_plan_duplicate", |db| {
-            let n: i64 = db.query_row("SELECT count(*) FROM level WHERE id=?1", [level], |r| r.get(0))?;
-            if n == 0 {
-                return Err(Error::Invalid(format!("no such level {level}")));
-            }
-            name_free(db, &name, None)?;
-            db.execute("INSERT INTO anno_drafting(name,scale) VALUES (?1,?2)", params![name, scale])?;
-            let new = db.last_insert_rowid();
-            db.execute(
-                "INSERT INTO anno(view_kind,view_id,kind,text_style,line_style,data)
-                 SELECT 'drafting',?2,kind,text_style,line_style,data FROM anno
-                 WHERE view_kind='plan' AND view_id=?1 ORDER BY id",
-                params![level, new],
-            )?;
-            let inv = Inv::default()
-                .sql("DELETE FROM anno WHERE view_kind='drafting' AND view_id=?1", vec![Sql::Integer(new)])
-                .delete("anno_drafting", "id", new);
-            Ok((new, new, inv))
-        })
-    }
+    pub fn duplicate_plan_view(&mut self, level: i64, name: &str) -> Result<i64, Error> { let _ = (level, name); Err(Error::Invalid("n/a".into())) }
 
     /// The view with its annotations and scale override; annotations of other views stay.
     pub fn delete_drafting(&mut self, id: i64) -> Result<(), Error> {

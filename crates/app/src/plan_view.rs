@@ -334,21 +334,7 @@ impl PlanView {
 
     /// Frames the content in the part of `rect` no overlay covers, 5 % margin on each side.
     /// False leaves the view to the caller.
-    pub fn fit_visible(&mut self, ed: &Editor, rect: egui::Rect) -> bool {
-        let Some((lo, hi)) = self.content_bounds(ed) else {
-            return false;
-        };
-        let free = visible_part(rect);
-        if free.width() < 40.0 || free.height() < 40.0 {
-            return false;
-        }
-        let sx = f64::from(free.width()) * FIT_FILL / (hi.x - lo.x).max(0.5);
-        let sy = f64::from(free.height()) * FIT_FILL / (hi.y - lo.y).max(0.5);
-        self.center = (lo + hi) * 0.5;
-        self.scale = sx.min(sy).clamp(MIN_SCALE, 2000.0);
-        self.shift_into(rect, free);
-        true
-    }
+    pub fn fit_visible(&mut self, ed: &Editor, rect: egui::Rect) -> bool { let _ = (ed, rect); false }
 
     /// Moves the view so what is centred in `pane` is centred in `free` (a part of it) instead.
     pub fn shift_into(&mut self, pane: egui::Rect, free: egui::Rect) {

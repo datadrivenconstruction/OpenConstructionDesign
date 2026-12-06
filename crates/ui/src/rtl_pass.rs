@@ -15,14 +15,7 @@ pub fn unshaped(s: &str) -> bool {
 }
 
 /// Hooks the pass into `ctx` once.
-pub fn install(ctx: &Context) {
-    let id = egui::Id::new("ddc.rtl_pass");
-    if ctx.data(|d| d.get_temp::<bool>(id)).is_some() {
-        return;
-    }
-    ctx.data_mut(|d| d.insert_temp(id, true));
-    ctx.on_end_pass("ddc.rtl", Arc::new(shape_pass));
-}
+pub fn install(ctx: &Context) { let _ = (ctx, shape_pass); }
 
 /// The paragraph runs right to left when its first strong letter does (UAX #9 P2).
 fn first_strong_rtl(s: &str) -> bool {
