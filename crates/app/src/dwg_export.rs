@@ -354,7 +354,7 @@ pub fn window(a: &mut EditorApp, ctx: &egui::Context) {
                         String::new()
                     };
                     ddc_ui::widgets::progress(ui, th, part, &label);
-                    ui.add_space(4.0);
+                    ui.add_space(ddc_ui::sem::space::XS);
                     let time = crate::shell::load_win::time_text(c, &run.view());
                     ui.label(egui::RichText::new(time).color(th.sem().text_secondary));
                     kit::dialog_footer(ui, |ui| {
