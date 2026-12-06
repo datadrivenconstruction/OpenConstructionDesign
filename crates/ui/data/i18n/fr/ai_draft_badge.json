@@ -1,0 +1,6 @@
+{
+ "ai.draft_badge.apply": "Appliquer",
+ "ai.draft_badge.apply_tip": "Écrit le brouillon dans le modèle en une seule étape d’annulation. Si la carte du brouillon est masquée, elle s’ouvre d’abord.",
+ "ai.draft_badge.reject": "Rejeter",
+ "ai.draft_badge.reject_tip": "Abandonne le brouillon. Le modèle reste tel quel. Annuler fait de même tant qu’un brouillon est affiché."
+}

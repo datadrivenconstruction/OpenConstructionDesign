@@ -1,0 +1,6 @@
+{
+ "ai.draft_badge.apply": "Qo‘llash",
+ "ai.draft_badge.apply_tip": "Qoralamani modelga bitta bekor qilish qadami sifatida yozadi. Qoralama kartasi yashirin bo‘lsa, avval u ochiladi.",
+ "ai.draft_badge.reject": "Rad etish",
+ "ai.draft_badge.reject_tip": "Qoralamani tashlaydi. Model o‘zgarmaydi. Qoralama ko‘rsatilayotganda Bekor qilish ham shuni qiladi."
+}

@@ -1,0 +1,6 @@
+{
+ "ai.draft_badge.apply": "Toepassen",
+ "ai.draft_badge.apply_tip": "Schrijft het concept in het model als één stap ongedaan maken. Is de kaart van het concept verborgen, dan opent die eerst.",
+ "ai.draft_badge.reject": "Afwijzen",
+ "ai.draft_badge.reject_tip": "Verwerpt het concept. Het model blijft zoals het is. Ongedaan maken doet hetzelfde zolang een concept wordt getoond."
+}

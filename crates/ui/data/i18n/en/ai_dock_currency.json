@@ -1,0 +1,9 @@
+{
+ "ai.currency.label": "Price currency",
+ "ai.currency.tip": "Three-letter code (ISO 4217) of the currency the prices above are in. Empty: USD, the currency providers list their prices in. Every cost is shown with it.",
+ "ai.currency.bad": "Use a three-letter currency code, such as USD or EUR.",
+ "ai.dock.left": "Dock on the left",
+ "ai.dock.right": "Dock on the right",
+ "ai.dock.hint": "Pin the AI assistant beside the views: it covers no part of the drawing.",
+ "ai.money": "{amount} {currency}"
+}
