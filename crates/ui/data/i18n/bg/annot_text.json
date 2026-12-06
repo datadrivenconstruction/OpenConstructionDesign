@@ -88,5 +88,7 @@
  "undo.anno.modify": "Редактиране на анотации",
  "undo.sheet.items": "Редактиране на лист",
  "annot_text.dim_no_straight": "Няма прави стени за кота",
- "annot_text.dim_done_skipped": "Коти в изгледа: {n}; пропуснати стени (не са прави): {skipped}"
+ "annot_text.dim_done_skipped": "Коти в изгледа: {n}; пропуснати стени (не са прави): {skipped}",
+ "annot_text.opt.revision": "Ревизия",
+ "annot_text.opt.no_revision": "Все още няма ревизии: първо издайте ревизия на лист"
 }

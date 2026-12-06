@@ -1018,6 +1018,17 @@ fn annotate_plans() -> Schema {
     ])
 }
 
+fn add_revision_cloud() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("revision", desc("Revision of the project's list (issued on the sheets): its mark such as B, or its description", str_max(80))),
+        ("ring", desc("Outline around the change [[x, y], ...] m in the view, 3 or more points; the cloud's arcs bulge outward", arr_max(arr_max(num(), 2), 200))),
+        ("level", opt(level_ref())),
+        ("view", opt(desc("section:ID or drafting:ID for those views; default the plan of level", str_max(40)))),
+    ])
+}
+
 fn set_material() -> Schema {
     obj(vec![
         ("title", title()),
@@ -2522,6 +2533,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("annotate_plans", "Plan: dimension and tag floor plans as Auto dimensions and Tag all do: chains along the outer walls with openings, axes and overall sizes (a rerun replaces them), and a tag on every untagged room, door and window, clear of walls, other tags and the dimension figures, with a leader when moved away. Nothing new: no_effect. For printed sheets use create_drawing_set, which places tags again at the sheet scale.", annotate_plans).plan_item(),
     propose("place_footings", "Plan: a concrete pad footing 1.2 x 1.2 x 0.5 m under every column of a level that has none. None free: no_effect.", place_footings).plan_item(),
     propose("set_material", "Plan: set how a material looks in 3D: a library class (look), a colour #RRGGBB, a built-in texture with its tile in metres, and surface values roughness, metallic, opacity and ior. A new name becomes a project material. Assign it to elements by name in layers, create_geometry parts and fields. Already so: no_effect.", set_material).plan_item().with_effect(Effect::Overwrites).at_version(2),
+    propose("add_revision_cloud", "Plan: a revision cloud around a change in a plan, section or drafting view, marked with a revision of the project's list as the Annotate tab's cloud does. It prints on every sheet that shows the view, and that sheet's revision table lists the revision. An unknown revision is refused with the names there are.", add_revision_cloud).plan_item(),
     propose("set_georef", "Plan: set the georeference of the project: base point (eastings, northings, height) in a coordinate system, true north rotation and scale. Only the values given change. It is written to IFC as IfcMapConversion and IfcProjectedCRS; without a crs nothing is written.", set_georef).plan_item().with_effect(Effect::Overwrites),
     propose(ELEM_SET, ELEM_SET_HELP, elem_set).plan_item().with_effect(Effect::Overwrites).at_version(3),
     propose(ELEM_SET_TYPE, ELEM_SET_TYPE_HELP, elem_set_type).plan_item().with_effect(Effect::Overwrites),
@@ -3090,6 +3102,7 @@ mod tests {
             "create_room",
             "place_footings",
             "annotate_plans",
+            "add_revision_cloud",
             "create_terrain",
             "set_material",
             "elem_set",
@@ -3212,6 +3225,8 @@ mod tests {
         ok("get_context", json!({}));
         ok("list_types", json!({}));
         ok("list_types", json!({ "cat": "door" }));
+        ok("add_revision_cloud", json!({ "title": "Stair moved", "revision": "B", "ring": [[1.0, 1.0], [3.0, 1.0], [3.0, 3.0]], "level": "level:1" }));
+        bad("add_revision_cloud", json!({ "title": "t", "ring": [[1.0, 1.0], [3.0, 1.0], [3.0, 3.0]] }));
         ok("set_georef", json!({ "title": "Site", "eastings": 691000.0, "northings": 5335000.0, "height": 520.0, "rotation": 20.0, "scale": 1.0, "crs": "EPSG:32632" }));
         bad("set_georef", json!({ "title": "Site", "eastings": "east" }));
         ok("set_material", json!({ "title": "Steel", "name": "steel S355", "look": "steel", "color": "#8a9097", "texture": "metal", "tile": 1.0 }));
@@ -3566,8 +3581,8 @@ mod tests {
         let reads = catalog().iter().filter(|s| s.access == Access::Read).count();
         let names: HashSet<_> = catalog().iter().map(|s| s.name).collect();
         assert_eq!(names.len(), catalog().len(), "duplicate tool name");
-        assert_eq!((reads, catalog().len() - reads), (66, 80));
-        assert_eq!(catalog().len(), 146);
+        assert_eq!((reads, catalog().len() - reads), (66, 81));
+        assert_eq!(catalog().len(), 147);
     }
 
     #[test]

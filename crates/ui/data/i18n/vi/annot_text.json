@@ -88,5 +88,7 @@
  "undo.anno.modify": "Sửa chú thích",
  "undo.sheet.items": "Sửa bản vẽ",
  "annot_text.dim_no_straight": "Không có tường thẳng để ghi kích thước",
- "annot_text.dim_done_skipped": "Kích thước trong góc nhìn: {n}; bỏ qua tường (không thẳng): {skipped}"
+ "annot_text.dim_done_skipped": "Kích thước trong góc nhìn: {n}; bỏ qua tường (không thẳng): {skipped}",
+ "annot_text.opt.revision": "Bản sửa đổi",
+ "annot_text.opt.no_revision": "Chưa có bản sửa đổi: hãy phát hành một bản trên bản vẽ trước"
 }

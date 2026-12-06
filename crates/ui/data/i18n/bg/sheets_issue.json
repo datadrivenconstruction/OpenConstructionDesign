@@ -122,5 +122,8 @@
  "sheets.std.iso.approver": "Одобрено от",
  "sheets.std.gost.chief": "Гл. инженер",
  "sheets.std.gost.doc_no": "Док. №",
- "sheets.std.iso.document_type": "Вид документ"
+ "sheets.std.iso.document_type": "Вид документ",
+ "sheets.cloud.hint": "Облак на ревизия: щракнете точки около промяната над изглед, Enter го поставя, Esc отказва",
+ "sheets.cloud.few": "Облакът изисква поне 3 точки",
+ "sheets.cloud.no_view": "Започнете облака над изглед, поставен на листа"
 }

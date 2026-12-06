@@ -88,5 +88,7 @@
  "undo.anno.modify": "Muuda märkusi",
  "undo.sheet.items": "Muuda lehte",
  "annot_text.dim_no_straight": "Pole sirgeid seinu, mida mõõta",
- "annot_text.dim_done_skipped": "Mõõtmed vaates: {n}; seinad jäeti vahele (pole sirged): {skipped}"
+ "annot_text.dim_done_skipped": "Mõõtmed vaates: {n}; seinad jäeti vahele (pole sirged): {skipped}",
+ "annot_text.opt.revision": "Redaktsioon",
+ "annot_text.opt.no_revision": "Redaktsioone veel pole: väljasta esmalt üks lehel"
 }

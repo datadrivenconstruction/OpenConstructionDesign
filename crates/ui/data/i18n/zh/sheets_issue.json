@@ -122,5 +122,8 @@
  "sheets.std.iso.approver": "批准人",
  "sheets.std.gost.chief": "总工程师",
  "sheets.std.gost.doc_no": "文档编号",
- "sheets.std.iso.document_type": "文档类型"
+ "sheets.std.iso.document_type": "文档类型",
+ "sheets.cloud.hint": "修订云线：在视图上围绕更改处单击各点，Enter 放置，Esc 取消",
+ "sheets.cloud.few": "云线至少需要 3 个点",
+ "sheets.cloud.no_view": "请在图纸上已放置的视图上开始云线"
 }

@@ -122,5 +122,8 @@
  "sheets.std.iso.approver": "Schválil",
  "sheets.std.gost.chief": "Hlavní inženýr",
  "sheets.std.gost.doc_no": "Č. dok.",
- "sheets.std.iso.document_type": "Typ dokumentu"
+ "sheets.std.iso.document_type": "Typ dokumentu",
+ "sheets.cloud.hint": "Revizní mrak: klikejte body kolem změny nad pohledem, Enter jej umístí, Esc zruší",
+ "sheets.cloud.few": "Mrak potřebuje alespoň 3 body",
+ "sheets.cloud.no_view": "Začněte mrak nad pohledem umístěným na listu"
 }

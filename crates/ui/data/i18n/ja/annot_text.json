@@ -88,5 +88,7 @@
  "undo.anno.modify": "注釈を編集",
  "undo.sheet.items": "シートを編集",
  "annot_text.dim_no_straight": "寸法を付けられる直線の壁がありません",
- "annot_text.dim_done_skipped": "ビューの寸法: {n}。直線でない壁をスキップ: {skipped}"
+ "annot_text.dim_done_skipped": "ビューの寸法: {n}。直線でない壁をスキップ: {skipped}",
+ "annot_text.opt.revision": "改訂",
+ "annot_text.opt.no_revision": "改訂がまだありません: まずシートで改訂を発行してください"
 }

@@ -88,5 +88,7 @@
  "undo.anno.modify": "Rediger annoteringer",
  "undo.sheet.items": "Rediger ark",
  "annot_text.dim_no_straight": "Ingen lige vægge at måle",
- "annot_text.dim_done_skipped": "Mål i visningen: {n}; vægge sprunget over (ikke lige): {skipped}"
+ "annot_text.dim_done_skipped": "Mål i visningen: {n}; vægge sprunget over (ikke lige): {skipped}",
+ "annot_text.opt.revision": "Revision",
+ "annot_text.opt.no_revision": "Ingen revisioner endnu: udsted først en på et ark"
 }

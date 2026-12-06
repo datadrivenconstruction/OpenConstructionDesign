@@ -88,5 +88,7 @@
  "undo.anno.modify": "Editar anotações",
  "undo.sheet.items": "Editar folha",
  "annot_text.dim_no_straight": "Não há paredes retas para cotar",
- "annot_text.dim_done_skipped": "Cotas na vista: {n}; paredes ignoradas (não retas): {skipped}"
+ "annot_text.dim_done_skipped": "Cotas na vista: {n}; paredes ignoradas (não retas): {skipped}",
+ "annot_text.opt.revision": "Revisão",
+ "annot_text.opt.no_revision": "Ainda não há revisões: emita primeiro uma numa folha"
 }

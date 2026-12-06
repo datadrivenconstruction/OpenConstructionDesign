@@ -88,5 +88,7 @@
  "undo.anno.modify": "Editează adnotările",
  "undo.sheet.items": "Editează foaia",
  "annot_text.dim_no_straight": "Nu există pereți drepți de cotat",
- "annot_text.dim_done_skipped": "Cote în vedere: {n}; pereți omiși (nu sunt drepți): {skipped}"
+ "annot_text.dim_done_skipped": "Cote în vedere: {n}; pereți omiși (nu sunt drepți): {skipped}",
+ "annot_text.opt.revision": "Revizie",
+ "annot_text.opt.no_revision": "Nicio revizie încă: emiteți mai întâi una pe o planșă"
 }

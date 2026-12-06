@@ -122,5 +122,8 @@
  "sheets.std.iso.approver": "Бекіткен",
  "sheets.std.gost.chief": "Бас инженер",
  "sheets.std.gost.doc_no": "Құжат №",
- "sheets.std.iso.document_type": "Құжат түрі"
+ "sheets.std.iso.document_type": "Құжат түрі",
+ "sheets.cloud.hint": "Өзгеріс бұлты: көрініс үстінде өзгеріс айналасындағы нүктелерді басыңыз, Enter қояды, Esc болдырмайды",
+ "sheets.cloud.few": "Бұлтқа кемінде 3 нүкте керек",
+ "sheets.cloud.no_view": "Бұлтты параққа орналастырылған көрініс үстінде бастаңыз"
 }

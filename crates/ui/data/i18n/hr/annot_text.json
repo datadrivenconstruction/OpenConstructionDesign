@@ -88,5 +88,7 @@
  "undo.anno.modify": "Uredi napomene",
  "undo.sheet.items": "Uredi list",
  "annot_text.dim_no_straight": "Nema ravnih zidova za kotiranje",
- "annot_text.dim_done_skipped": "Kote u pogledu: {n}; zidovi preskočeni (nisu ravni): {skipped}"
+ "annot_text.dim_done_skipped": "Kote u pogledu: {n}; zidovi preskočeni (nisu ravni): {skipped}",
+ "annot_text.opt.revision": "Revizija",
+ "annot_text.opt.no_revision": "Još nema revizija: najprije izdajte jednu na listu"
 }

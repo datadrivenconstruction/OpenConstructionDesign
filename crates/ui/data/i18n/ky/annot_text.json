@@ -88,5 +88,7 @@
  "undo.anno.modify": "Аннотацияларды түзөтүү",
  "undo.sheet.items": "Варакты түзөтүү",
  "annot_text.dim_no_straight": "Өлчөө үчүн түз дубалдар жок",
- "annot_text.dim_done_skipped": "Көрүнүштөгү өлчөмдөр: {n}; түз эмес дубалдар өткөрүлдү: {skipped}"
+ "annot_text.dim_done_skipped": "Көрүнүштөгү өлчөмдөр: {n}; түз эмес дубалдар өткөрүлдү: {skipped}",
+ "annot_text.opt.revision": "Ревизия",
+ "annot_text.opt.no_revision": "Азырынча ревизия жок: адегенде баракта ревизия чыгарыңыз"
 }

@@ -88,5 +88,7 @@
  "undo.anno.modify": "Megjegyzések szerkesztése",
  "undo.sheet.items": "Lap szerkesztése",
  "annot_text.dim_no_straight": "Nincs méretezhető egyenes fal",
- "annot_text.dim_done_skipped": "Méretek a nézetben: {n}; kihagyott falak (nem egyenesek): {skipped}"
+ "annot_text.dim_done_skipped": "Méretek a nézetben: {n}; kihagyott falak (nem egyenesek): {skipped}",
+ "annot_text.opt.revision": "Revízió",
+ "annot_text.opt.no_revision": "Még nincs revízió: előbb adjon ki egyet egy lapon"
 }

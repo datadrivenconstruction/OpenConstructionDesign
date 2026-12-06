@@ -88,5 +88,7 @@
  "undo.anno.modify": "Edytuj adnotacje",
  "undo.sheet.items": "Edytuj arkusz",
  "annot_text.dim_no_straight": "Brak prostych ścian do wymiarowania",
- "annot_text.dim_done_skipped": "Wymiary w widoku: {n}; pominięto ściany nieprostoliniowe: {skipped}"
+ "annot_text.dim_done_skipped": "Wymiary w widoku: {n}; pominięto ściany nieprostoliniowe: {skipped}",
+ "annot_text.opt.revision": "Rewizja",
+ "annot_text.opt.no_revision": "Brak rewizji: najpierw wydaj rewizję na arkuszu"
 }

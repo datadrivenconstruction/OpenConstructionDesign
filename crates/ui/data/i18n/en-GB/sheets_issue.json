@@ -92,5 +92,8 @@
  "sheets.print.err_locked": "the file is open in another program: close it and print again",
  "sheets.print.err_denied": "no permission to write here",
  "sheets.print.err_full": "not enough free disk space",
- "sheets.print.err_missing": "the folder does not exist"
+ "sheets.print.err_missing": "the folder does not exist",
+ "sheets.cloud.hint": "Revision cloud: click points around the change over a view, Enter places it, Esc cancels",
+ "sheets.cloud.few": "A cloud needs 3 or more points",
+ "sheets.cloud.no_view": "Start the cloud over a view placed on the sheet"
 }

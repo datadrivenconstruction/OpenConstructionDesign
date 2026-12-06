@@ -88,5 +88,7 @@
  "undo.anno.modify": "Аннотацияларды өңдеу",
  "undo.sheet.items": "Парақты өңдеу",
  "annot_text.dim_no_straight": "Өлшейтін түзу қабырғалар жоқ",
- "annot_text.dim_done_skipped": "Көріністегі өлшемдер: {n}; түзу емес қабырғалар өткізілді: {skipped}"
+ "annot_text.dim_done_skipped": "Көріністегі өлшемдер: {n}; түзу емес қабырғалар өткізілді: {skipped}",
+ "annot_text.opt.revision": "Ревизия",
+ "annot_text.opt.no_revision": "Әзірге ревизия жоқ: алдымен парақта ревизия шығарыңыз"
 }

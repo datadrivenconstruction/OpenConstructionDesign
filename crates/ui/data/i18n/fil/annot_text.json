@@ -88,5 +88,7 @@
  "undo.anno.modify": "I-edit ang mga annotation",
  "undo.sheet.items": "I-edit ang sheet",
  "annot_text.dim_no_straight": "Walang tuwid na pader na lalagyan ng dimension",
- "annot_text.dim_done_skipped": "Mga dimension sa view: {n}; nilaktawan ang mga pader (hindi tuwid): {skipped}"
+ "annot_text.dim_done_skipped": "Mga dimension sa view: {n}; nilaktawan ang mga pader (hindi tuwid): {skipped}",
+ "annot_text.opt.revision": "Rebisyon",
+ "annot_text.opt.no_revision": "Wala pang rebisyon: maglabas muna ng isa sa isang sheet"
 }

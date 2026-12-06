@@ -88,5 +88,7 @@
  "undo.anno.modify": "Muokkaa merkintöjä",
  "undo.sheet.items": "Muokkaa arkkia",
  "annot_text.dim_no_straight": "Ei suoria seiniä mitoitettavaksi",
- "annot_text.dim_done_skipped": "Mitat näkymässä: {n}; seinät ohitettu (ei suoria): {skipped}"
+ "annot_text.dim_done_skipped": "Mitat näkymässä: {n}; seinät ohitettu (ei suoria): {skipped}",
+ "annot_text.opt.revision": "Revisio",
+ "annot_text.opt.no_revision": "Ei vielä revisioita: julkaise ensin yksi arkille"
 }

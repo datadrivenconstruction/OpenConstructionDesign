@@ -88,5 +88,7 @@
  "undo.anno.modify": "Edit anotasi",
  "undo.sheet.items": "Edit lembar",
  "annot_text.dim_no_straight": "Tidak ada dinding lurus untuk diberi dimensi",
- "annot_text.dim_done_skipped": "Dimensi di tampilan: {n}; dinding dilewati (tidak lurus): {skipped}"
+ "annot_text.dim_done_skipped": "Dimensi di tampilan: {n}; dinding dilewati (tidak lurus): {skipped}",
+ "annot_text.opt.revision": "Revisi",
+ "annot_text.opt.no_revision": "Belum ada revisi: terbitkan satu di lembar terlebih dahulu"
 }

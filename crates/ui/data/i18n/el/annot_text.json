@@ -88,5 +88,7 @@
  "undo.anno.modify": "Επεξεργασία σχολίων",
  "undo.sheet.items": "Επεξεργασία φύλλου",
  "annot_text.dim_no_straight": "Δεν υπάρχουν ευθύγραμμοι τοίχοι για διαστάσεις",
- "annot_text.dim_done_skipped": "Διαστάσεις στην προβολή: {n}· τοίχοι που παραλείφθηκαν (μη ευθύγραμμοι): {skipped}"
+ "annot_text.dim_done_skipped": "Διαστάσεις στην προβολή: {n}· τοίχοι που παραλείφθηκαν (μη ευθύγραμμοι): {skipped}",
+ "annot_text.opt.revision": "Αναθεώρηση",
+ "annot_text.opt.no_revision": "Δεν υπάρχουν ακόμη αναθεωρήσεις: εκδώστε πρώτα μία σε φύλλο"
 }

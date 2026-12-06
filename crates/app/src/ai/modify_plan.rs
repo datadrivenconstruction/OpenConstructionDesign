@@ -118,6 +118,8 @@ pub enum ToolAct {
     /// Auto dimensions (`dims`) and tags of categories `cats` on each level, as the Annotate
     /// tab makes them.
     Annotate { levels: Vec<i64>, dims: bool, cats: Vec<ddc_model::TagCat>, leader: bool },
+    /// A revision cloud around `ring` on `view`, marked with the revision `revision` names.
+    RevisionCloud { view: ddc_model::AnnoView, ring: Vec<(f64, f64)>, revision: String },
     /// A toposolid through survey points, as the terrain tool makes it.
     Terrain(TopoSpec),
     /// A saved measurement; the pins resolve on the copy.
@@ -177,6 +179,7 @@ pub enum ToolStep {
     Room(super::room_cmd::RoomBuild),
     Footings { columns: Vec<i64>, spec: FootingSpec },
     Annotate { levels: Vec<i64>, dims: bool, cats: Vec<ddc_model::TagCat>, leader: bool },
+    RevisionCloud { view: ddc_model::AnnoView, ring: Vec<(f64, f64)>, revision: String },
     AddTerrain(TopoSpec),
     AddMeasure(MeasureSpec),
     Scope(super::scope_tools::ScopeEdit),
@@ -519,6 +522,9 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
                 }
             }
             Ok(made)
+        }
+        ToolStep::RevisionCloud { view, ring, revision } => {
+            Ok(vec![("anno", m.add_revision_cloud(*view, ring, revision, None)?)])
         }
         ToolStep::AddTerrain(spec) => Ok(vec![("toposolid", m.add_toposolid(spec)?)]),
         ToolStep::AddMeasure(spec) => {
@@ -957,6 +963,9 @@ pub fn compile_tool(
                 return Err(PlanError(CmdError::wire(ErrorCode::NoEffect, why)));
             }
             ToolStep::Annotate { levels: lvs.clone(), dims: *dims, cats: cats.clone(), leader: *leader }
+        }
+        ToolAct::RevisionCloud { view, ring, revision } => {
+            ToolStep::RevisionCloud { view: *view, ring: ring.clone(), revision: revision.clone() }
         }
         // the model checks the surface on the copy: a refusal leaves the plan item out
         ToolAct::Terrain(spec) => ToolStep::AddTerrain(spec.clone()),

@@ -88,5 +88,7 @@
  "undo.anno.modify": "Anmerkungen bearbeiten",
  "undo.sheet.items": "Blatt bearbeiten",
  "annot_text.dim_no_straight": "Keine geraden Wände zum Bemaßen",
- "annot_text.dim_done_skipped": "Bemaßungen in der Ansicht: {n}; Wände übersprungen (nicht gerade): {skipped}"
+ "annot_text.dim_done_skipped": "Bemaßungen in der Ansicht: {n}; Wände übersprungen (nicht gerade): {skipped}",
+ "annot_text.opt.revision": "Revision",
+ "annot_text.opt.no_revision": "Noch keine Revisionen: zuerst auf einem Plan eine ausgeben"
 }

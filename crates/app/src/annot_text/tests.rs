@@ -220,10 +220,26 @@ fn spots_cloud_and_details_place_with_their_click_counts() {
             ..
         }
     ));
+    // a cloud names a revision of the project's list: none issued yet, it is refused in words
+    arm(&mut e, Kind::Cloud, Lang::En);
+    clicks(&mut e, &[(0.0, 0.0), (5.0, 0.0), (5.0, 5.0)]);
+    e.handle(Event::Key(Key::Enter));
+    assert_eq!(plan(&e).len(), 2);
+    assert!(e.status.as_deref().is_some_and(|s| s.contains("no revisions yet")), "{:?}", e.status);
+    e.run_op(OpFn(Arc::new(|m| {
+        let s = m.add_sheet(&ddc_model::SheetDef::new("A-101", "Plan"))?;
+        let r = |k: &str| ddc_model::Revision { mark: k.into(), ..Default::default() };
+        m.set_revisions(s, &[r("A"), r("B")])
+    })))
+    .unwrap();
     arm(&mut e, Kind::Cloud, Lang::En);
     clicks(&mut e, &[(0.0, 0.0), (5.0, 0.0), (5.0, 5.0)]);
     e.handle(Event::Key(Key::Enter));
     assert_eq!(plan(&e).len(), 3);
+    assert!(
+        plan(&e).iter().any(|a| matches!(&a.shape, AnnoShape::Cloud { mark, .. } if mark == "B")),
+        "no revision picked: the latest of the list"
+    );
     let defs = e.model.detail_defs().unwrap();
     let fixed = defs.iter().find(|d| d.fit == DetailFit::Fixed).unwrap().id;
     let long = defs.iter().find(|d| d.fit != DetailFit::Fixed).unwrap().id;

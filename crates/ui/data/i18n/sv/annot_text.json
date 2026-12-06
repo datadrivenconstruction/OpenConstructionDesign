@@ -88,5 +88,7 @@
  "undo.anno.modify": "Redigera annoteringar",
  "undo.sheet.items": "Redigera blad",
  "annot_text.dim_no_straight": "Inga raka väggar att måttsätta",
- "annot_text.dim_done_skipped": "Mått i vyn: {n}; väggar överhoppade (inte raka): {skipped}"
+ "annot_text.dim_done_skipped": "Mått i vyn: {n}; väggar överhoppade (inte raka): {skipped}",
+ "annot_text.opt.revision": "Revision",
+ "annot_text.opt.no_revision": "Inga revisioner än: utfärda först en på ett ark"
 }

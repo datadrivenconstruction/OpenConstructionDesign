@@ -88,5 +88,7 @@
  "undo.anno.modify": "עריכת ביאורים",
  "undo.sheet.items": "עריכת גיליון",
  "annot_text.dim_no_straight": "אין קירות ישרים למידה",
- "annot_text.dim_done_skipped": "מידות במבט: {n}; קירות שדולגו (לא ישרים): {skipped}"
+ "annot_text.dim_done_skipped": "מידות במבט: {n}; קירות שדולגו (לא ישרים): {skipped}",
+ "annot_text.opt.revision": "גרסה",
+ "annot_text.opt.no_revision": "אין עדיין גרסאות: הוציאו תחילה גרסה בגיליון"
 }

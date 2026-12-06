@@ -88,5 +88,7 @@
  "undo.anno.modify": "แก้ไขคำอธิบายประกอบ",
  "undo.sheet.items": "แก้ไขชีต",
  "annot_text.dim_no_straight": "ไม่มีผนังตรงให้ใส่ขนาด",
- "annot_text.dim_done_skipped": "ขนาดในมุมมอง: {n}; ข้ามผนังที่ไม่ตรง: {skipped}"
+ "annot_text.dim_done_skipped": "ขนาดในมุมมอง: {n}; ข้ามผนังที่ไม่ตรง: {skipped}",
+ "annot_text.opt.revision": "การแก้ไข",
+ "annot_text.opt.no_revision": "ยังไม่มีการแก้ไข: ออกการแก้ไขบนแผ่นงานก่อน"
 }

@@ -88,5 +88,7 @@
  "undo.anno.modify": "Editar anotaciones",
  "undo.sheet.items": "Editar hoja",
  "annot_text.dim_no_straight": "No hay muros rectos que acotar",
- "annot_text.dim_done_skipped": "Cotas en la vista: {n}; muros omitidos (no rectos): {skipped}"
+ "annot_text.dim_done_skipped": "Cotas en la vista: {n}; muros omitidos (no rectos): {skipped}",
+ "annot_text.opt.revision": "Revisión",
+ "annot_text.opt.no_revision": "Aún no hay revisiones: emita primero una en una hoja"
 }

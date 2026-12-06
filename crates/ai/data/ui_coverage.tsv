@@ -17,7 +17,7 @@ ai.reject	session	-	discards AI draft
 ai.settings	dialog	-	opens AI settings
 ai.show_draft	view	-	shows draft preview in scene
 ai.what_sent	dialog	-	shows data sent to model
-ann.cloud	gap	m.add_anno	revision cloud annotation
+ann.cloud	api	add_revision_cloud	revision cloud annotation
 ann.detail	gap	m.add_anno	detail region annotation
 ann.detail_line	gap	m.add_anno	detail line annotation
 ann.dim	gap	m.add_dims	linear dimension tool
