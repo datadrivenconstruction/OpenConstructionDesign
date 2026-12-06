@@ -1203,6 +1203,7 @@ impl EditorApp {
         }
         self.shortcuts(ctx);
         self.clean_screen_esc(ctx);
+        self.table_esc(ctx);
         crate::clip_tools::frame(self, ctx);
         crate::family_inplace::frame(self, ctx);
         crate::family_part_ask::frame(self, ctx);
@@ -1814,6 +1815,12 @@ impl EditorApp {
                 None,
             );
         }
+    }
+
+    /// At start: the saved layouts, then the layout of the command line or the one last used.
+    pub fn start_layout(&mut self, argv: &[String]) {
+        self.load_layouts();
+        self.layout = workspace::layout_from_args(argv).unwrap_or_else(|| self.prefs.layout.clone());
     }
 
     /// Switch layout: only `layout` changes, so selection, tool, undo and cameras survive.

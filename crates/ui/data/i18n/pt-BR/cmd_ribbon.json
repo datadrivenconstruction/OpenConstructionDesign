@@ -5,7 +5,7 @@
  "cmd.str.analytical.short": "Analítico",
  "cmd.mep.terminal.short": "Difusor",
  "cmd.mod.isolate.short": "Isolar",
- "cmd.view.ui.short": "Interface",
+ "cmd.view.ui.short": "Layout",
  "cmd.mgr.params.short": "Parâmetros",
  "cmd.ctx.wall.attach.short": "Anexar",
  "cmd.mass.unjoin.short": "Desunir",

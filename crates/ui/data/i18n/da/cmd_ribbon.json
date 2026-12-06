@@ -5,7 +5,7 @@
  "cmd.str.analytical.short": "Analytisk",
  "cmd.mep.terminal.short": "Luftdyse",
  "cmd.mod.isolate.short": "Isoler",
- "cmd.view.ui.short": "Grænseflade",
+ "cmd.view.ui.short": "Layout",
  "cmd.mgr.params.short": "Parametre",
  "cmd.ctx.wall.attach.short": "Vedhæft",
  "cmd.mass.unjoin.short": "Adskil",

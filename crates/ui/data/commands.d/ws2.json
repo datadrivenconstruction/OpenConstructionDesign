@@ -1,15 +1,17 @@
 [
  {
   "id": "ui.layout.back",
-  "icon": "",
+  "icon": "arrow-left",
   "mnemonic": null,
   "shortcuts": [
    "Shift+F4"
   ],
-  "tab": null,
+  "tab": "view",
   "surfaces": [
+   "R",
    "A"
   ],
-  "stage": "M1"
+  "stage": "M1",
+  "once": true
  }
 ]

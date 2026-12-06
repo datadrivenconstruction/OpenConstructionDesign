@@ -1,0 +1,17 @@
+mode wall
+at 0,0
+at 8,0
+at 8,5
+at 0,5
+at 0,0
+key Escape
+key Escape
+mode select
+fit
+frames 4
+run view.schedule
+frames 6
+shot table-open.png
+key Escape
+frames 6
+shot after-esc.png

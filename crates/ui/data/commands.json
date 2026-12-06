@@ -1641,7 +1641,18 @@
   "stage": "M1",
   "group": "windows",
   "alias": "ui.layout.settings",
-  "priority": 6
+  "priority": 6,
+  "variants": [
+   "ui.layout.next",
+   "ui.layout.back",
+   "ui.layout.set.1",
+   "ui.layout.set.3",
+   "ui.layout.set.4",
+   "ui.layout.mode.save_as",
+   "ui.layout.mode.export",
+   "ui.layout.mode.import",
+   "ui.layout.mode.reset"
+  ]
  },
  {
   "id": "view.zoom_fit",
@@ -2887,11 +2898,13 @@
   "shortcuts": [
    "Ctrl+Alt+1"
   ],
-  "tab": null,
+  "tab": "view",
   "surfaces": [
+   "R",
    "A"
   ],
-  "stage": "M1"
+  "stage": "M1",
+  "once": true
  },
  {
   "id": "ui.layout.set.2",
@@ -2913,11 +2926,13 @@
   "shortcuts": [
    "Ctrl+Alt+3"
   ],
-  "tab": null,
+  "tab": "view",
   "surfaces": [
+   "R",
    "A"
   ],
-  "stage": "M1"
+  "stage": "M1",
+  "once": true
  },
  {
   "id": "ui.layout.set.4",
@@ -2926,11 +2941,13 @@
   "shortcuts": [
    "Ctrl+Alt+4"
   ],
-  "tab": null,
+  "tab": "view",
   "surfaces": [
+   "R",
    "A"
   ],
-  "stage": "M1"
+  "stage": "M1",
+  "once": true
  },
  {
   "id": "ui.layout.set.5",
@@ -2953,11 +2970,13 @@
    "F4",
    "Ctrl+Alt+L"
   ],
-  "tab": null,
+  "tab": "view",
   "surfaces": [
+   "R",
    "A"
   ],
-  "stage": "M1"
+  "stage": "M1",
+  "once": true
  },
  {
   "id": "ui.layout.prev",

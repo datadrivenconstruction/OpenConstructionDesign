@@ -330,11 +330,22 @@ impl EditorApp {
         self.chrome.work_mode.unwrap_or_else(|| current(self))
     }
 
-    /// «Reset»: the current mode forgets its layout and gets the default one.
+    /// «Reset»: the current mode forgets its layout and the whole default comes back: panels,
+    /// ribbon, bars, assistant and the layout without a table. Shift+F4 returns.
     pub(crate) fn mode_layout_reset(&mut self) {
         let m = self.mode_now();
         self.prefs.mode_layouts.modes.remove(&m);
+        Layout::default().restore(&mut self.prefs);
+        self.sh.ribbon.collapsed = self.prefs.ribbon_collapsed;
+        self.sh.ribbon.small = self.prefs.ribbon_small;
+        self.set_layout(&Prefs::default().layout);
         self.chrome.settings.reset_panels = true;
+        let text = self.sh.cat.t("ux_layout.reset_done");
+        let back = Some(super::chrome::LAYOUT_BACK);
+        match self.sh.toasts.live.iter_mut().find(|t| t.command.as_deref() == back) {
+            Some(t) => t.text = text,
+            None => self.sh.toasts.push(ddc_ui::notify::Level::Info, text, None),
+        }
     }
 
     /// «Save as…»: the layout on screen under a name.

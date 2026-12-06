@@ -100,7 +100,7 @@
  "cmd.view.elevation.desc": "Vytvoří pohledy na fasády pro každou světovou stranu budovy.",
  "cmd.view.tabs.desc": "Ponechá pruh karet pohledů nahoře s kartami půdorysu a 3D, i když není otevřen žádný řez. Spusťte znovu, aby se zobrazoval jen pro otevřené pohledy.",
  "cmd.view.tile.desc": "Zobrazí půdorys vedle 3D nebo vedle otevřeného řezu či pohledu. Spusťte znovu pro návrat k jednomu pohledu.",
- "cmd.view.ui.desc": "Otevře nastavení rozhraní: volba rozvržení, pásu karet a panelů.",
+ "cmd.view.ui.desc": "Rozvržení okna: přepnout, vrátit, uložit, exportovat, importovat nebo obnovit. Tlačítko otevře nastavení rozhraní.",
  "cmd.view.zoom_fit.desc": "Přiblíží pohled tak, aby se celý model vešel do okna.",
  "cmd.view.level_up.desc": "Přepne pohled na podlaží nad aktuálním.",
  "cmd.view.level_down.desc": "Přepne pohled na podlaží pod aktuálním.",

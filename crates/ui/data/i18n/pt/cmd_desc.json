@@ -100,7 +100,7 @@
  "cmd.view.elevation.desc": "Cria vistas de elevação para cada lado cardeal do edifício.",
  "cmd.view.tabs.desc": "Mantém a barra de abas de vistas no topo, com as abas de planta e 3D, mesmo sem corte aberto. Execute de novo para mostrá-la apenas para vistas abertas.",
  "cmd.view.tile.desc": "Mostra a planta ao lado do 3D, ou ao lado do corte ou elevação aberta. Execute de novo para voltar a uma única vista.",
- "cmd.view.ui.desc": "Abre as configurações da interface: layout, faixa de opções e painéis.",
+ "cmd.view.ui.desc": "Esquema da janela: mudar, voltar, guardar, exportar, importar ou repor. O botão abre as definições da interface.",
  "cmd.view.zoom_fit.desc": "Ajusta a vista para que o modelo inteiro caiba na janela.",
  "cmd.view.level_up.desc": "Alterna a vista para o nível acima do atual.",
  "cmd.view.level_down.desc": "Alterna a vista para o nível abaixo do atual.",

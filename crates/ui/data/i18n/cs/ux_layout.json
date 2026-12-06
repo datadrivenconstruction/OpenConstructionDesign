@@ -1,3 +1,7 @@
 {
- "ux_layout.table_hidden": "Tabulka skryta. Stejné tlačítko ji znovu zobrazí ve stejné výšce."
+ "ux_layout.table_hidden": "Tabulka skryta. Stejné tlačítko ji znovu zobrazí ve stejné výšce.",
+ "ux_layout.no_table": "Není otevřena žádná tabulka.",
+ "ux_layout.reset_done": "Rozvržení obnoveno: panely, pás karet a pohledy výchozí.",
+ "cmd.view.schedule.close": "Zavřít výkaz",
+ "cmd.view.schedule.close.desc": "Skryje tabulku a vrátí se k předchozímu pohledu. Esc udělá totéž, když neběží nic jiného."
 }

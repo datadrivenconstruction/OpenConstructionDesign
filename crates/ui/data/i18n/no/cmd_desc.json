@@ -100,7 +100,7 @@
  "cmd.view.elevation.desc": "Lager fasadevisninger for hver himmelretning på bygningen.",
  "cmd.view.tabs.desc": "Holder fanelinjen for visninger øverst, med plan- og 3D-fanene, selv når ingen snitt er åpent. Kjør igjen for å vise den bare for åpne visninger.",
  "cmd.view.tile.desc": "Viser planet ved siden av 3D, eller ved siden av åpent snitt eller fasade. Kjør igjen for å gå tilbake til én visning.",
- "cmd.view.ui.desc": "Åpner grensesnittinnstillinger for oppsett, bånd og valg av paneler.",
+ "cmd.view.ui.desc": "Vindusoppsett: bytt, gå tilbake, lagre, eksporter, importer eller tilbakestill. Knappen åpner grensesnittinnstillingene.",
  "cmd.view.zoom_fit.desc": "Zoomer visningen slik at hele modellen får plass i vinduet.",
  "cmd.view.level_up.desc": "Bytter visningen til etasjen over den gjeldende.",
  "cmd.view.level_down.desc": "Bytter visningen til etasjen under den gjeldende.",
