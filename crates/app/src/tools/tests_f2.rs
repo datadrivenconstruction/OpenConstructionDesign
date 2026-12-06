@@ -322,6 +322,18 @@ fn ramp_by_axis_is_one_undo_and_escape_steps_back() {
 }
 
 #[test]
+fn ramp_slope_follows_the_project_country() {
+    let mut e = ed();
+    arm(&mut e, Kind::Ramp, Lang::En);
+    assert!((opts(&mut e).slope - 100.0 / 12.0).abs() < 1e-9, "no country keeps 1:12");
+    let mut e = ed();
+    assert!(e.model.set_project_country("de").unwrap());
+    arm(&mut e, Kind::Ramp, Lang::En);
+    let s = opts(&mut e).slope;
+    assert!((s - 6.0).abs() < 1e-9, "de: {s}");
+}
+
+#[test]
 fn ramp_to_level_above_needs_one() {
     let mut e = ed();
     arm(&mut e, Kind::Ramp, Lang::En);

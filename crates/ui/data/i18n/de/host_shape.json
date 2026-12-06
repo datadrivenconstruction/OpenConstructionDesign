@@ -15,6 +15,7 @@
  "host_shape.status.select_slab": "Geschossdecke auswählen",
  "host_shape.status.select_walls": "Wände auswählen",
  "host_shape.status.no_roof_or_level": "kein Dach und keine Ebene darüber",
+ "host_shape.status.dormer_needs_roof": "Eine Gaube braucht ein Dach auf dieser Ebene: zuerst ein Dach zeichnen",
  "host_shape.status.top_attached": "Wandoberkanten angeschlossen",
  "host_shape.status.top_detached": "Wandoberkanten gelöst",
  "host_shape.status.straight_wall": "Eine gerade Wand ist erforderlich",
