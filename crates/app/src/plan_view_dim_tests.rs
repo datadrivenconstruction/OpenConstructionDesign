@@ -42,6 +42,9 @@ impl Rig {
         let (plan, ed) = (&mut self.plan, &mut self.ed);
         let _ = self.ctx.run(raw, |ctx| {
             egui::CentralPanel::default().show(ctx, |ui| plan.show(ui, ed, &crate::ui_kit::light()));
+            let (pc, po, pd) = ctx.input(|i| (i.pointer.primary_clicked(), i.pointer.press_origin(), i.pointer.is_decidedly_dragging()));
+            let lay = po.and_then(|p| ctx.layer_id_at(p));
+            eprintln!("DBG frame clicked={pc} origin={po:?} dragging={pd} layer={lay:?} status={:?} refs={:?}", ed.status, plan.b.dim.as_ref().map(|d| d.refs.len()));
         });
     }
 
