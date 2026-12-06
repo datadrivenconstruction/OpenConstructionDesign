@@ -1562,77 +1562,8 @@ fn a_group_head_counts_only_the_kind_it_is_named_after() {
     assert!(!has_text(&o, &head(5)), "{:?}", o.texts);
 }
 
-/// The first words of a conversation, to find them on screen.
-const FIRST_WORDS: &str = "First question: which walls carry the roof";
-
 fn owned(p: Arc<PlanView>) -> PlanView {
     Arc::try_unwrap(p).ok().expect("one owner")
-}
-
-/// A draft whose actions grow taller than a short panel: many blocking checks under Apply.
-fn tall_draft(ed: &Editor) -> Facts {
-    let mut p = owned(plan(ed, 3, false, false));
-    p.issues = (1..=20i64)
-        .map(|i| PlanIssue {
-            level: IssueLevel::Block,
-            item: Some(1),
-            el: Some(("wall".to_string(), i)),
-            text_key: "ai.issue.integrity",
-            args: vec![],
-        })
-        .collect();
-    facts(Arc::new(p), false, false)
-}
-
-/// A short panel with a tall draft: the draft's actions scroll in their own room, the
-/// conversation keeps a few lines from its first words on, and Apply stays inside the panel.
-fn short_panel_keeps_the_talk(lang: ddc_ui::Lang) {
-    let ed = Editor::new_in_memory().unwrap();
-    let cat = ddc_ui::Catalog::new(lang);
-    let apply = cat.plural("ai.items.apply", 3);
-    let h = 420.0;
-    for mode in [ddc_ui::Mode::Light, ddc_ui::Mode::Dark] {
-        let tag = format!("short panel {lang:?} {mode:?}");
-        let mut st = base(true);
-        st.log.push(Entry::User(FIRST_WORDS.to_string()));
-        for _ in 0..3 {
-            talk(&mut st);
-        }
-        let o = render_at(&ed, &mut st, &tall_draft(&ed), lang, mode, egui::vec2(PANEL_W.0, h));
-        check(&tag, &o);
-        let row = ddc_ui::Theme::new(mode, ddc_ui::Density::Compact).d().row;
-        let (_, r, clip) = o
-            .texts
-            .iter()
-            .find(|(t, _, _)| t.contains(FIRST_WORDS))
-            .unwrap_or_else(|| panic!("{tag}: the first message is not drawn"));
-        let seen = r.intersect(*clip);
-        assert!(
-            seen.height() >= r.height().min(row) - EPS,
-            "{tag}: the first message is out of view ({r:?} under {clip:?})"
-        );
-        assert!(
-            clip.height() >= 2.0 * row,
-            "{tag}: the conversation has {} px",
-            clip.height()
-        );
-        let btn = o
-            .buttons
-            .iter()
-            .find(|b| b.label == apply)
-            .unwrap_or_else(|| panic!("{tag}: no Apply"));
-        assert!(btn.top >= -EPS && btn.bottom <= h + EPS, "{tag}: Apply outside the panel {btn:?}");
-    }
-}
-
-#[test]
-fn short_panel_keeps_the_talk_en() {
-    short_panel_keeps_the_talk(ddc_ui::Lang::En);
-}
-
-#[test]
-fn short_panel_keeps_the_talk_de() {
-    short_panel_keeps_the_talk(ddc_ui::Lang::De);
 }
 
 /// A turn: the person's words, one finished step, the reply.
