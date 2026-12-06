@@ -31,6 +31,8 @@ pub(crate) mod matrix;
 #[cfg(test)]
 mod matrix_elem;
 #[cfg(test)]
+mod edit_sweep;
+#[cfg(test)]
 mod lifecycle;
 #[cfg(test)]
 mod levels_tests;
