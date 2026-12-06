@@ -1,0 +1,12 @@
+{
+ "why.type": "Тип",
+ "why.type.text": "{name}, усього {total}. Шари ззовні всередину: {layers}.",
+ "why.joined": "Суміжні стіни",
+ "why.joined.text": "Її кінці примикають до стін {ids}.",
+ "why.origin_file": "Походження",
+ "why.origin_file.text": "Імпортовано з {file} {date}.",
+ "why.origin_edited": "Змінено після імпорту",
+ "why.origin_edited.text": "Після імпорту його змінювали в цьому проєкті.",
+ "why.origin_here": "Походження",
+ "why.origin_here.text": "Створено в цьому проєкті, не імпортовано."
+}

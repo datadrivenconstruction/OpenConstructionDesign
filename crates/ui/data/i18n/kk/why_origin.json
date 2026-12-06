@@ -1,0 +1,12 @@
+{
+ "why.type": "Түрі",
+ "why.type.text": "{name}, барлығы {total}. Сырттан ішке қабаттар: {layers}.",
+ "why.joined": "Түйіскен қабырғалар",
+ "why.joined.text": "Оның ұштары {ids} қабырғаларына тиеді.",
+ "why.origin_file": "Шығу тегі",
+ "why.origin_file.text": "{file} файлынан {date} импортталды.",
+ "why.origin_edited": "Импорттан кейін өзгертілді",
+ "why.origin_edited.text": "Импорттан бері осы жобада өңделген.",
+ "why.origin_here": "Шығу тегі",
+ "why.origin_here.text": "Осы жобада жасалған, импортталмаған."
+}

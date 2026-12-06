@@ -1,0 +1,12 @@
+{
+ "why.type": "Type",
+ "why.type.text": "{name}, totalt {total}. Sjikt utenfra og inn: {layers}.",
+ "why.joined": "Tilknyttede vegger",
+ "why.joined.text": "Endene møter veggene {ids}.",
+ "why.origin_file": "Opprinnelse",
+ "why.origin_file.text": "Importert fra {file} den {date}.",
+ "why.origin_edited": "Endret etter import",
+ "why.origin_edited.text": "Den er redigert i dette prosjektet siden importen.",
+ "why.origin_here": "Opprinnelse",
+ "why.origin_here.text": "Opprettet i dette prosjektet, ikke importert."
+}

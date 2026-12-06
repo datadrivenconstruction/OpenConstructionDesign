@@ -263,6 +263,9 @@ mod ux28b_tests;
 pub mod sel3d;
 pub mod unit_text;
 pub mod units;
+// moves under `shell` once the `mgr.units` handler there opens it
+#[path = "shell/units_win.rs"]
+pub mod units_win;
 pub mod origin_ui;
 pub mod value_src_ui;
 #[cfg(test)]

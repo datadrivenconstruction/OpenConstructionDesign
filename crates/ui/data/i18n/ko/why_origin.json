@@ -1,0 +1,12 @@
+{
+ "why.type": "유형",
+ "why.type.text": "{name}, 총 {total}. 바깥에서 안쪽으로 레이어: {layers}.",
+ "why.joined": "결합된 벽",
+ "why.joined.text": "끝이 벽 {ids}에 닿습니다.",
+ "why.origin_file": "출처",
+ "why.origin_file.text": "{date}에 {file}에서 가져왔습니다.",
+ "why.origin_edited": "가져온 후 변경됨",
+ "why.origin_edited.text": "가져온 후 이 프로젝트에서 편집되었습니다.",
+ "why.origin_here": "출처",
+ "why.origin_here.text": "이 프로젝트에서 만들었으며 가져오지 않았습니다."
+}

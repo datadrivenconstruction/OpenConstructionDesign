@@ -1,0 +1,7 @@
+{
+ "units_win.title": "Unités du projet",
+ "units_win.hint": "Unités des longueurs, surfaces et volumes dans tout le projet. Les décimales se règlent dans les Paramètres.",
+ "units_win.sample": "Exemple : {len}, {area}, {vol}",
+ "hist.units": "Unités du projet modifiées",
+ "units_win.ok": "OK"
+}

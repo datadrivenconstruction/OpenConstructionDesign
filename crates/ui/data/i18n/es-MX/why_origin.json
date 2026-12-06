@@ -1,0 +1,12 @@
+{
+ "why.type": "Tipo",
+ "why.type.text": "{name}, {total} en total. Capas de fuera hacia dentro: {layers}.",
+ "why.joined": "Muros unidos",
+ "why.joined.text": "Sus extremos se unen a los muros {ids}.",
+ "why.origin_file": "Origen",
+ "why.origin_file.text": "Importado de {file} el {date}.",
+ "why.origin_edited": "Cambiado tras importar",
+ "why.origin_edited.text": "Se ha editado en este proyecto desde la importación.",
+ "why.origin_here": "Origen",
+ "why.origin_here.text": "Creado en este proyecto, no importado."
+}

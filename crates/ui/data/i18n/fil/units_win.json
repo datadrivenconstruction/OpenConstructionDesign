@@ -1,0 +1,7 @@
+{
+ "units_win.title": "Mga yunit ng proyekto",
+ "units_win.hint": "Mga yunit ng haba, lawak at volume sa buong proyekto. Ang decimal ay itinatakda sa Settings.",
+ "units_win.sample": "Halimbawa: {len}, {area}, {vol}",
+ "hist.units": "Binago ang mga yunit ng proyekto",
+ "units_win.ok": "OK"
+}

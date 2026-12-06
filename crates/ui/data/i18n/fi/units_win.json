@@ -1,0 +1,7 @@
+{
+ "units_win.title": "Projektin yksiköt",
+ "units_win.hint": "Pituuksien, pinta-alojen ja tilavuuksien yksiköt koko projektissa. Desimaalit asetetaan Asetuksissa.",
+ "units_win.sample": "Esimerkki: {len}, {area}, {vol}",
+ "hist.units": "Projektin yksiköt muutettu",
+ "units_win.ok": "OK"
+}

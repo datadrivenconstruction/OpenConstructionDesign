@@ -1,0 +1,12 @@
+{
+ "why.type": "Type",
+ "why.type.text": "{name}, i alt {total}. Lag udefra og ind: {layers}.",
+ "why.joined": "Tilsluttede vægge",
+ "why.joined.text": "Dens ender møder væggene {ids}.",
+ "why.origin_file": "Oprindelse",
+ "why.origin_file.text": "Importeret fra {file} den {date}.",
+ "why.origin_edited": "Ændret efter import",
+ "why.origin_edited.text": "Den er redigeret i dette projekt siden importen.",
+ "why.origin_here": "Oprindelse",
+ "why.origin_here.text": "Oprettet i dette projekt, ikke importeret."
+}
