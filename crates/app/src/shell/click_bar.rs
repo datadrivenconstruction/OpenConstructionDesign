@@ -295,7 +295,7 @@ impl EditorApp {
         let u = self.ed.tool.units;
         let roof_oh = bar.eaves.as_ref().map(|e| crate::units::edit_length(e.1, u)).unwrap_or_default();
         let label = tr(if eave { "click.f.eaves" } else { "click.f.edges" }, &[]);
-        let lid = ui.label(th.rich(Role::Caption, &label).color(th.c("text.secondary"))).id;
+        ui.label(th.rich(Role::Caption, &label).color(th.c("text.secondary")));
         if edges.len() > EDGES_MAX {
             let n = edges.len().to_string();
             ui.label(th.rich(Role::Caption, &tr("click.edges.many", &[("n", n.as_str())])).color(th.c("text.secondary")));
@@ -311,7 +311,6 @@ impl EditorApp {
             let name = tr("click.edge", &[("i", (i + 1).to_string().as_str())]);
             let out = widgets::TextField::new(&mut buf)
                 .id(field_id(&key))
-                .labelled_by(lid, &name)
                 .hint(if eave { roof_oh.clone() } else { tr("click.gable_short", &[]) }.as_str())
                 .unit(if eave { crate::units::unit_label(u) } else { "\u{b0}" })
                 .width(EDGE_W)
