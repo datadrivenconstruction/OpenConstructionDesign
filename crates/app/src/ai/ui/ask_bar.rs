@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Under the panel title: how much the assistant asks, in one click. Three pills with a hint
+//! At the top of the dialog: how much the assistant asks, in one click. Three pills with a hint
 //! each, and a pin that keeps the level for this project only. Where the pills do not fit, one
 //! menu button holds the same choices.
 
