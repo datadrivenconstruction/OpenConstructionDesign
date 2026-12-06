@@ -1,0 +1,15 @@
+[
+ {
+  "id": "mgr.underlays",
+  "icon": "underlay",
+  "mnemonic": null,
+  "shortcuts": [],
+  "tab": "manage",
+  "surfaces": [
+   "R"
+  ],
+  "stage": "M1",
+  "group": "model",
+  "priority": 3
+ }
+]

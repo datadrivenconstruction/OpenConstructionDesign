@@ -32,6 +32,8 @@ pub struct LaneC {
     /// The family file being read and checked off the UI thread.
     load_job: Option<crate::complib::FileJob>,
     pub query: String,
+    /// Set by the Underlays row; the shell opens the window.
+    pub underlays_asked: bool,
     /// Multi-selection category in properties.
     pub multi_cat: Option<&'static str>,
     /// Multi-selection height buffer: (id set, text).
@@ -530,6 +532,8 @@ pub enum Act {
     /// Component type: family, type.
     Comp(i64, i64),
     System(i64),
+    /// The row that opens the underlay window.
+    Underlays,
     /// Element and the level on which it is visible.
     Select(Sel, Option<i64>),
 }
@@ -1030,7 +1034,8 @@ fn build_groups(ed: &Editor, c: &Catalog, q: &str) -> Vec<Group> {
             )
         })
         .collect();
-    let lists: [(&str, &'static str, Vec<Node>); 5] = [
+    let lists: [(&str, &'static str, Vec<Node>); 6] = [
+        ("browser.group.underlays", "underlay", vec![node(c.t("cmd.mgr.underlays"), "", Act::Underlays, vec![])]),
         ("browser.group.datums", "grid", datums(ed, c)),
         ("browser.group.systems", "system", systems(m, c)),
         ("browser.group.families", "types", families(m, c)),
@@ -1411,6 +1416,12 @@ fn menu(r: &egui::Response, act: Act, c: &Catalog, th: &Theme, out: &mut Option<
                 ui.close();
             }
         }
+        Act::Underlays => {
+            if item_icon(ui, th, Some("underlay"), &c.t("cmd.mgr.underlays"), ctx_menu::OPEN).clicked() {
+                *out = Some(Do::Edit(act));
+                ui.close();
+            }
+        }
         Act::None | Act::Empty => {}
     });
 }
@@ -1506,6 +1517,7 @@ pub fn lane_c(
             d.structure = f.layered();
             with(|s| type_dialog::open_in(&mut s.type_dlg, d, &ed.model));
         }
+        Some(Do::Edit(Act::Underlays)) => with(|s| s.underlays_asked = true),
         Some(Do::Edit(Act::System(id))) => {
             let d = TypeDraft::load(&ed.model, Fam::Mep, id, u);
             with(|s| type_dialog::open_in(&mut s.type_dlg, d, &ed.model));
@@ -1540,6 +1552,11 @@ pub fn lane_c(
         s.nav = nav;
     });
     any
+}
+
+/// True once after the Underlays row was opened.
+pub fn take_underlays_ask() -> bool {
+    with(|s| std::mem::take(&mut s.underlays_asked))
 }
 
 /// Way out of the no-hit state: empties the search box.
@@ -2268,6 +2285,17 @@ mod tests {
         let i = all.iter().position(|g| g.title == title).unwrap();
         assert_eq!(hit[i].rows.len(), all[i].rows.len());
         assert!(hit.iter().enumerate().all(|(k, g)| k == i || g.rows.is_empty() || g.title.to_lowercase().contains(&title.to_lowercase())));
+    }
+
+    /// Review P2: the browser has an Underlays entry that opens the underlay window.
+    #[test]
+    fn the_browser_offers_the_underlays_row() {
+        let ed = Editor::new_in_memory().unwrap();
+        let c = Catalog::new(Lang::En);
+        let g = build_groups(&ed, &c, "");
+        let row = g.iter().flat_map(|g| g.rows.iter()).find(|f| f.act == Act::Underlays).expect("row");
+        assert_eq!(row.label, "Underlays…");
+        assert_ne!(c.t("browser.group.underlays"), "browser.group.underlays");
     }
 
     #[test]

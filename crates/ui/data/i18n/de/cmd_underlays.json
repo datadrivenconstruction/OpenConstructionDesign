@@ -1,0 +1,6 @@
+{
+ "browser.group.underlays": "Unterlagen",
+ "cmd.mgr.underlays": "Unterlagen…",
+ "cmd.mgr.underlays.short": "Unterlagen…",
+ "cmd.mgr.underlays.desc": "Öffnet das Unterlagenfenster: DWG/DXF-Zeichnungen importieren, ein- oder ausblenden, Ebenen setzen."
+}
