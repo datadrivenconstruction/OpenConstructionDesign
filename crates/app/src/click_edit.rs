@@ -25,7 +25,7 @@ const KEYS: &[(&str, &[&str])] = &[
     ("wall", &["height", "base_offset", "level"]),
     ("opening", &["width", "height", "sill", "along"]),
     ("slab", &["offset", "level"]),
-    ("stair", &["width", "base_offset", "top_offset", "tread", "max_riser", "level"]),
+    ("stair", &["risers", "tread", "width", "landing", "top_offset", "level"]),
     ("mep_run", &["width", "height", "dn", "insulation", "level"]),
     ("room", &["name", "number", "height", "level"]),
     ("col", &["base_offset", "top_offset", "rotation", "level"]),
@@ -383,6 +383,9 @@ fn pick(m: &Model, table: &str, ids: &[i64], name: &'static str, options: Vec<(S
 /// a roof of their level) and how each end joins. Other selections have none.
 pub fn picks(m: &Model, items: &[(&'static str, i64)]) -> Vec<Pick> {
     let ks = kinds(items);
+    if let [("stair", _)] = ks.as_slice() {
+        return stair_picks(m, items);
+    }
     let [("wall", _)] = ks.as_slice() else { return vec![] };
     let ids: Vec<i64> = items.iter().map(|i| i.1).collect();
     let Ok(levels) = modify_plan::levels(m) else { return vec![] };
@@ -407,6 +410,29 @@ pub fn picks(m: &Model, items: &[(&'static str, i64)]) -> Vec<Pick> {
         .into_iter()
         .flatten()
         .collect()
+}
+
+/// Words of the stair run the bar offers: straight, L and U (a spiral is made by `spiral`).
+pub const RUNS: [&str; 3] = ["straight", "l", "u"];
+
+/// The lists of a selection of stairs: the run and which edges carry a railing.
+fn stair_picks(m: &Model, items: &[(&'static str, i64)]) -> Vec<Pick> {
+    let ids: Vec<i64> = items.iter().map(|i| i.1).collect();
+    let words = |all: &[&str], name: &dyn Fn(&str) -> String| all.iter().map(|w| (w.to_string(), name(w))).collect::<Vec<_>>();
+    [
+        pick(m, "stair", &ids, "stair_shape", words(&RUNS, &|w| crate::tr(&format!("click.run.{w}"), &[]))),
+        pick(m, "stair", &ids, "railings", words(&crate::elem::fields::stair::RAILING_WORDS, &|w| crate::tr(&format!("click.railings.{w}"), &[]))),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
+/// The code checks of one selected stair, read again after every change (a live preview too).
+pub fn stair_checks(m: &Model, items: &[(&'static str, i64)]) -> Option<(usize, usize, f64, Vec<crate::elem::fields::stair::Check>)> {
+    let [("stair", id)] = items else { return None };
+    let q = m.stair_quantities(*id).ok()?;
+    Some((q.risers, q.treads, q.run_length, crate::elem::fields::stair::checks(m, *id).ok()?))
 }
 
 /// A 10 x 6 m house for pictures of the bar (`--ui-shot`, `click-demo`): four walls (one higher),
@@ -438,7 +464,17 @@ pub fn demo(ed: &mut Editor, what: &str) -> Result<(), Error> {
             ed.reload()?;
             vec![Sel::Wall(walls[0])]
         }
-        _ => return Err(Error::Invalid("click-demo roof|walls|mixed|wall".into())),
+        // the stair editor: an L stair to a level above, a railing on its left
+        "stair" => {
+            let top = ed.model.add_level("Level 2", 3.0)?;
+            let mut sp = ddc_model::StairSpec::straight(lv, top, (2.0, 1.5), 0.0);
+            sp.shape = ddc_model::StairShape::L { left: true, first: None };
+            let id = ed.model.add_stair(&sp)?;
+            crate::elem::fields::stair::railings_set(&mut ed.model, id, "left")?;
+            ed.reload()?;
+            vec![Sel::Ext(crate::editor::structx::STAIR_CODE, id)]
+        }
+        _ => return Err(Error::Invalid("click-demo roof|walls|mixed|wall|stair".into())),
     };
     Ok(())
 }
