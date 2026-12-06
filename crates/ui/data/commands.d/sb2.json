@@ -40,5 +40,17 @@
   ],
   "stage": "M1",
   "group": "view"
+ },
+ {
+  "id": "app.messages",
+  "icon": "",
+  "mnemonic": null,
+  "shortcuts": [],
+  "tab": null,
+  "surfaces": [
+   "P"
+  ],
+  "stage": "M1",
+  "group": "view"
  }
 ]

@@ -191,5 +191,6 @@
   "=0": "Keine Warnungen",
   "one": "# Warnung",
   "other": "# Warnungen"
- }
+ },
+ "palette.did_you_mean": "Meinten Sie…"
 }
