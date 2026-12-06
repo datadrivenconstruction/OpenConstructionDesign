@@ -1027,6 +1027,7 @@ fn modify_has_no_legacy_branch() {
 }
 
 /// 76b group 2: the section tool keeps its points in its session, not in an editor flag.
+/// UX review G2: two clicks add the view and end the tool; the hints change by step.
 #[test]
 fn section_tool_owns_its_points() {
     assert!(!include_str!("../editor.rs").contains(&["pub st", "ool:"].concat()));
@@ -1034,19 +1035,17 @@ fn section_tool_owns_its_points() {
     ed.start_section();
     assert_eq!(ed.ix.session_id(), Some(ToolId("arch.section")));
     assert_eq!(*ed.ix.scope(), drafting("arch.section", "first"));
+    let keys = |ed: &Editor| ed.ix.hints(ed).iter().map(|h| h.action_key).collect::<Vec<_>>();
+    assert_eq!(keys(&ed), ["ix.hint.sec_start", "ix.hint.exit"]);
     ed.handle(Event::Click(v2(0.0, -1.0)));
     assert_eq!(*ed.ix.scope(), drafting("arch.section", "next"));
-    ed.handle(Event::Click(v2(0.0, 5.0)));
-    assert!(ed.section_tool().is_some_and(|t| t.b.is_some()));
-    // Esc steps back to the second point, the next one drops the line, the third ends the tool
-    ed.handle(Event::Key(Key::Escape));
-    assert!(ed.section_tool().is_some_and(|t| t.a.is_some() && t.b.is_none()));
-    ed.handle(Event::Click(v2(0.0, 5.0)));
+    assert_eq!(keys(&ed), ["ix.hint.sec_end", "ix.hint.sec_flip", "ix.hint.cancel_point"]);
     let views = ed.views.len();
-    ed.handle(Event::Move(v2(2.0, 2.0)));
-    ed.handle(Event::Click(v2(2.0, 2.0)));
-    assert_eq!(ed.views.len(), views + 1, "the third click adds the view");
-    assert!(ed.section_tool().is_some_and(|t| t.a.is_none()), "the tool chains");
+    ed.handle(Event::Click(v2(0.0, 5.0)));
+    assert_eq!(ed.views.len(), views + 1, "the second click adds the view");
+    assert!(ed.section_tool().is_none(), "the tool ends: grips take depth and side");
+    assert_eq!(*ed.ix.scope(), Scope::Idle);
+    ed.start_section();
     ed.set_mode(Mode::Polyline);
     assert!(ed.section_tool().is_none(), "another tool ends it");
 }

@@ -60,5 +60,6 @@
  "edit_panels.wt.arc_pts": "anna alku ja loppu, sitten säde",
  "edit_panels.wt.first_pt": "anna ensin alkupiste",
  "edit_panels.dim.min_refs": "anna vähintään kaksi viitettä",
- "edit_panels.dim.fail": "mittaa ei luotu: {e}"
+ "edit_panels.dim.fail": "mittaa ei luotu: {e}",
+ "edit_panels.sec.added_grips": "”{name}” lisätty: vedä nuolta kääntääksesi puolen ja katkoviivareunaa asettaaksesi syvyyden"
 }

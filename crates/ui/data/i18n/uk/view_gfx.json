@@ -167,5 +167,22 @@
  "view_gfx.mat.surface_reset": "Скинути поверхню до значень класу",
  "view_gfx.unit.density": "кг/м³",
  "view_gfx.unit.conductivity": "Вт/(м·К)",
- "view_gfx.unit.specific_heat": "Дж/(кг·К)"
+ "view_gfx.unit.specific_heat": "Дж/(кг·К)",
+ "view_props.title": "Вид: {name}",
+ "view_props.scale": "Масштаб",
+ "view_props.scale_tip": "Масштаб креслення виду: задає розмір тексту, марок і товщину ліній; аркуші розміщують вид у цьому масштабі",
+ "view_props.zoom": "Зум",
+ "view_props.detail": "Рівень деталізації",
+ "view_props.crop": "Обрізання",
+ "view_props.crop_none": "Немає",
+ "view_props.crop_plan_tip": "План обрізається своїм видовим екраном на аркуші",
+ "view_props.far_clip": "Дальнє відсікання",
+ "view_props.far_clip_tip": "Приховати все, що лежить за глибиною виду",
+ "view_props.far_depth": "Глибина виду",
+ "view_props.section_box_tip": "Обрізати 3D-вид рамкою; тягніть її ручки, щоб змінити розмір",
+ "view_props.template": "Шаблон виду",
+ "view_props.template_none": "Немає",
+ "view_props.template_tip": "Шаблон керує деякими властивостями: вони відображаються як «(шаблон)» і змінюються в шаблоні",
+ "view_props.by_template": "{value} (шаблон)",
+ "view_props.refused": "Властивості виду не змінено: {why}"
 }

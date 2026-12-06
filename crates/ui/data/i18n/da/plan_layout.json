@@ -1,3 +1,5 @@
 {
- "plan.hud.fit": "Tilpas"
+ "plan.hud.fit": "Tilpas",
+ "plan.hud.scale_zoom": "Målestok 1:{scale} · Zoom {zoom}%",
+ "plan.hud.scale_tip": "Klik: visningens egenskaber (målestok, område, detalje)"
 }

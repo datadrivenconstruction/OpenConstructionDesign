@@ -56,5 +56,8 @@
  "ix.snap.param": "parametri",
  "ix.snap.free": "vapaa",
  "ix.help.title": "Näppäimet nyt: {tool}",
- "ix.now": "Nyt"
+ "ix.now": "Nyt",
+ "ix.hint.sec_start": "Leikkausviivan alku",
+ "ix.hint.sec_end": "Viivan loppu: lisää leikkauksen",
+ "ix.hint.sec_flip": "Käännä näkymän puoli"
 }

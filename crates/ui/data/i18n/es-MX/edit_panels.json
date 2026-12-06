@@ -60,5 +60,6 @@
  "edit_panels.wt.arc_pts": "indique el inicio y el fin, y después el radio",
  "edit_panels.wt.first_pt": "indique primero el punto de inicio",
  "edit_panels.dim.min_refs": "indique al menos dos referencias",
- "edit_panels.dim.fail": "cota no creada: {e}"
+ "edit_panels.dim.fail": "cota no creada: {e}",
+ "edit_panels.sec.added_grips": "“{name}” añadida: arrastre la flecha para girar el lado y el borde discontinuo para fijar la profundidad"
 }

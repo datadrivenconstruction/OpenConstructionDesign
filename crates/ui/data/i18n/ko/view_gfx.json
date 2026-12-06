@@ -167,5 +167,22 @@
  "view_gfx.mat.surface_reset": "표면을 클래스 값으로 재설정",
  "view_gfx.unit.density": "kg/m³",
  "view_gfx.unit.conductivity": "W/(m·K)",
- "view_gfx.unit.specific_heat": "J/(kg·K)"
+ "view_gfx.unit.specific_heat": "J/(kg·K)",
+ "view_props.title": "뷰: {name}",
+ "view_props.scale": "축척",
+ "view_props.scale_tip": "뷰의 도면 축척: 텍스트, 태그, 선 두께의 크기를 정함. 시트는 이 축척으로 뷰를 배치",
+ "view_props.zoom": "확대/축소",
+ "view_props.detail": "상세 수준",
+ "view_props.crop": "자르기",
+ "view_props.crop_none": "없음",
+ "view_props.crop_plan_tip": "평면은 시트의 뷰포트로 잘림",
+ "view_props.far_clip": "원거리 클립",
+ "view_props.far_clip_tip": "뷰 깊이 너머의 요소 숨기기",
+ "view_props.far_depth": "뷰 깊이",
+ "view_props.section_box_tip": "상자로 3D 뷰를 자르기. 핸들을 끌어 크기 조정",
+ "view_props.template": "뷰 템플릿",
+ "view_props.template_none": "없음",
+ "view_props.template_tip": "템플릿은 일부 속성을 제어: “(템플릿)”으로 표시되며 템플릿에서 변경",
+ "view_props.by_template": "{value} (템플릿)",
+ "view_props.refused": "뷰 속성이 변경되지 않음: {why}"
 }

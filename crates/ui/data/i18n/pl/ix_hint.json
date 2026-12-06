@@ -56,5 +56,8 @@
  "ix.snap.param": "parametr",
  "ix.snap.free": "swobodnie",
  "ix.help.title": "Klawisze teraz: {tool}",
- "ix.now": "Teraz"
+ "ix.now": "Teraz",
+ "ix.hint.sec_start": "Początek linii przekroju",
+ "ix.hint.sec_end": "Koniec linii: dodaje przekrój",
+ "ix.hint.sec_flip": "Odwróć stronę widoku"
 }

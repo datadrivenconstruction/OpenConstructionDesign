@@ -38,5 +38,8 @@
  "ai_found.view.hidden": {
   "one": "# elemen disembunyikan",
   "other": "# elemen disembunyikan"
- }
+ },
+ "ai.tool.set_view_props": "Mengubah properti tampilan",
+ "ai.tool.create_section": "Membuat potongan",
+ "ai.tool.set_3d_view": "Menyesuaikan tampilan 3D"
 }

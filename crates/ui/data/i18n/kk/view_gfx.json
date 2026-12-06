@@ -167,5 +167,22 @@
  "view_gfx.mat.surface_reset": "Бетті сынып мәндеріне қайтару",
  "view_gfx.unit.density": "кг/м³",
  "view_gfx.unit.conductivity": "Вт/(м·К)",
- "view_gfx.unit.specific_heat": "Дж/(кг·К)"
+ "view_gfx.unit.specific_heat": "Дж/(кг·К)",
+ "view_props.title": "Көрініс: {name}",
+ "view_props.scale": "Масштаб",
+ "view_props.scale_tip": "Көріністің сызу масштабы: мәтін, белгілер мен сызық қалыңдығының өлшемін береді; парақтар көріністі осы масштабта орналастырады",
+ "view_props.zoom": "Ұлғайту",
+ "view_props.detail": "Деталь деңгейі",
+ "view_props.crop": "Қию",
+ "view_props.crop_none": "Жоқ",
+ "view_props.crop_plan_tip": "Жоспар парақтағы көрініс терезесімен қиылады",
+ "view_props.far_clip": "Алыс қию",
+ "view_props.far_clip_tip": "Көрініс тереңдігінен тыс нәрсені жасыру",
+ "view_props.far_depth": "Көрініс тереңдігі",
+ "view_props.section_box_tip": "3D көріністі қорапшамен қию; өлшемін өзгерту үшін тұтқаларын сүйреңіз",
+ "view_props.template": "Көрініс үлгісі",
+ "view_props.template_none": "Жоқ",
+ "view_props.template_tip": "Үлгі кейбір сипаттарды басқарады: олар «(үлгі)» болып көрінеді және үлгіде өзгертіледі",
+ "view_props.by_template": "{value} (үлгі)",
+ "view_props.refused": "Көрініс сипаттары өзгертілмеді: {why}"
 }

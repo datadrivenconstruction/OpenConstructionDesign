@@ -167,5 +167,22 @@
  "view_gfx.mat.surface_reset": "Obnovit povrch na hodnoty třídy",
  "view_gfx.unit.density": "kg/m³",
  "view_gfx.unit.conductivity": "W/(m·K)",
- "view_gfx.unit.specific_heat": "J/(kg·K)"
+ "view_gfx.unit.specific_heat": "J/(kg·K)",
+ "view_props.title": "Pohled: {name}",
+ "view_props.scale": "Měřítko",
+ "view_props.scale_tip": "Kreslicí měřítko pohledu: určuje velikost textu, popisků a tlouštěk čar; listy umístí pohled v tomto měřítku",
+ "view_props.zoom": "Zoom",
+ "view_props.detail": "Stupeň podrobnosti",
+ "view_props.crop": "Oříznutí",
+ "view_props.crop_none": "Žádné",
+ "view_props.crop_plan_tip": "Půdorys se na listu ořezává svým výřezem",
+ "view_props.far_clip": "Ořez do dálky",
+ "view_props.far_clip_tip": "Skrýt vše za hloubkou pohledu",
+ "view_props.far_depth": "Hloubka pohledu",
+ "view_props.section_box_tip": "Oříznout 3D pohled boxem; velikost změníte tažením jeho úchytů",
+ "view_props.template": "Šablona pohledu",
+ "view_props.template_none": "Žádná",
+ "view_props.template_tip": "Šablona řídí některé vlastnosti: zobrazují se jako „(šablona)“ a mění se v šabloně",
+ "view_props.by_template": "{value} (šablona)",
+ "view_props.refused": "Vlastnosti pohledu nebyly změněny: {why}"
 }

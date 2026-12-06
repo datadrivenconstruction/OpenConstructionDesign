@@ -56,5 +56,8 @@
  "ix.snap.param": "parameter",
  "ix.snap.free": "vrij",
  "ix.help.title": "Nu actieve toetsen: {tool}",
- "ix.now": "Nu"
+ "ix.now": "Nu",
+ "ix.hint.sec_start": "Begin van de doorsnedelijn",
+ "ix.hint.sec_end": "Einde van de lijn: voegt de doorsnede toe",
+ "ix.hint.sec_flip": "Zijde van de weergave omdraaien"
 }

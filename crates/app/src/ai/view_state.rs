@@ -220,6 +220,22 @@ pub fn apply(app: &mut EditorApp, cmd: &ViewCmd) -> Vec<ElKey> {
             color(lg.clone());
             vec![]
         }
+        ViewCmd::ThreeD { fit, section_box } => {
+            three_d(app, *fit, *section_box);
+            vec![]
+        }
+    }
+}
+
+/// The same commands the cube buttons and the ribbon run.
+fn three_d(app: &mut EditorApp, fit: bool, section_box: Option<bool>) {
+    app.view3d = true;
+    app.section = None;
+    if section_box.is_some_and(|on| on != app.view.section_box.is_some()) {
+        app.run("view.section_box");
+    }
+    if fit {
+        app.view.refit();
     }
 }
 
@@ -365,6 +381,26 @@ mod tests {
 
     fn base_layer() -> Arc<GfxLayer> {
         Arc::new(GfxLayer::default())
+    }
+
+    #[test]
+    fn set_3d_view_opens_3d_fits_and_sets_the_box() {
+        let (ed, _) = view_tools::tests::windows(2, &[]);
+        let mut app = app_of(ed);
+        let sc = app.ed.scene_all();
+        app.scene = sc;
+        app.view.keep_camera();
+        apply(&mut app, &ViewCmd::ThreeD { fit: false, section_box: Some(true) });
+        assert!(app.view3d && app.section.is_none());
+        assert!(app.view.section_box.is_some(), "the box is on");
+        assert!(!app.view.needs_fit(), "fit: false keeps the camera");
+        apply(&mut app, &ViewCmd::ThreeD { fit: true, section_box: Some(true) });
+        assert!(app.view.section_box.is_some(), "asked on, stays on");
+        assert!(app.view.needs_fit());
+        apply(&mut app, &ViewCmd::ThreeD { fit: false, section_box: Some(false) });
+        assert!(app.view.section_box.is_none());
+        apply(&mut app, &ViewCmd::ThreeD { fit: false, section_box: None });
+        assert!(app.view.section_box.is_none(), "None leaves it");
     }
 
     #[test]

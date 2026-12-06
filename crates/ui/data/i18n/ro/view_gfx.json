@@ -167,5 +167,22 @@
  "view_gfx.mat.surface_reset": "Resetează suprafața la valorile clasei",
  "view_gfx.unit.density": "kg/m³",
  "view_gfx.unit.conductivity": "W/(m·K)",
- "view_gfx.unit.specific_heat": "J/(kg·K)"
+ "view_gfx.unit.specific_heat": "J/(kg·K)",
+ "view_props.title": "Vedere: {name}",
+ "view_props.scale": "Scară",
+ "view_props.scale_tip": "Scara de desen a vederii: stabilește dimensiunea textelor, etichetelor și grosimilor de linie; planșele așază vederea la această scară",
+ "view_props.zoom": "Zoom",
+ "view_props.detail": "Nivel de detaliu",
+ "view_props.crop": "Decupare",
+ "view_props.crop_none": "Niciuna",
+ "view_props.crop_plan_tip": "Un plan este decupat de fereastra sa de vizualizare pe o planșă",
+ "view_props.far_clip": "Decupare în adâncime",
+ "view_props.far_clip_tip": "Ascunde ce se află dincolo de adâncimea vederii",
+ "view_props.far_depth": "Adâncimea vederii",
+ "view_props.section_box_tip": "Decupați vederea 3D cu o casetă; trageți mânerele pentru a o redimensiona",
+ "view_props.template": "Șablon de vedere",
+ "view_props.template_none": "Niciunul",
+ "view_props.template_tip": "Un șablon controlează unele proprietăți: apar ca „(șablon)” și se modifică în șablon",
+ "view_props.by_template": "{value} (șablon)",
+ "view_props.refused": "Proprietățile vederii nu au fost modificate: {why}"
 }

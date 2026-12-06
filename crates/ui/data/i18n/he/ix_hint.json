@@ -56,5 +56,8 @@
  "ix.snap.param": "פרמטר",
  "ix.snap.free": "חופשי",
  "ix.help.title": "מקשים כעת: {tool}",
- "ix.now": "עכשיו"
+ "ix.now": "עכשיו",
+ "ix.hint.sec_start": "תחילת קו החתך",
+ "ix.hint.sec_end": "סוף הקו: מוסיף את החתך",
+ "ix.hint.sec_flip": "הפוך את צד המבט"
 }

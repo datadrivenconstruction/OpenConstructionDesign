@@ -81,5 +81,6 @@
  "api.cmd.supply_fixtures": "Lập kế hoạch cấp và thoát nước cho mọi thiết bị vệ sinh",
  "api.cmd.power_devices": "Lập kế hoạch các mạch cấp điện cho thiết bị từ một tủ",
  "api.cmd.panel_schedule": "Các mạch của một tủ phân phối",
- "api.cmd.merge_copy": "Hợp nhất bản sao của đồng nghiệp"
+ "api.cmd.merge_copy": "Hợp nhất bản sao của đồng nghiệp",
+ "api.cmd.set_3d_view": "Vừa khít thu phóng góc nhìn 3D hoặc bật tắt hộp mặt cắt của nó"
 }

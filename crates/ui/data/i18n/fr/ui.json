@@ -130,7 +130,7 @@
  "hint.curtain.first": "Mur-rideau : choisissez le point de départ · Tab accrocher · Échap annuler",
  "hint.curtain.next": "Mur-rideau : choisissez le point final · Espace inverser · Échap terminer",
  "hint.opening.place": "Ouverture : survolez un mur et cliquez · saisissez un décalage · Espace côté · F charnière · Échap annuler",
- "hint.section.first": "Coupe : choisissez le début et la fin de la ligne · Espace inverser la vue · Échap annuler",
+ "hint.section.first": "Coupe : choisissez le début de la ligne · Échap annuler",
  "status.grid": "Trame {step} m",
  "status.input": "Saisie : {v}",
  "status.on": "activé",
@@ -191,5 +191,6 @@
   "=0": "Aucun avertissement",
   "one": "# avertissement",
   "other": "# avertissements"
- }
+ },
+ "hint.section.next": "Coupe : choisissez la fin de la ligne, la vue regarde à sa gauche · Espace inverser la vue · Échap abandonner le point"
 }

@@ -130,7 +130,7 @@
  "hint.curtain.first": "カーテンウォール: 始点を指定 · Tab スナップ · Esc キャンセル",
  "hint.curtain.next": "カーテンウォール: 終点を指定 · Space 反転 · Esc 完了",
  "hint.opening.place": "開口部: 壁の上にカーソルを置いてクリック · オフセットを入力 · Space 側 · F ヒンジ · Esc キャンセル",
- "hint.section.first": "断面: 線の始点と終点を指定 · Space ビューを反転 · Esc キャンセル",
+ "hint.section.first": "断面: 線の始点を指定 · Esc キャンセル",
  "status.grid": "グリッド {step} m",
  "status.input": "入力: {v}",
  "status.on": "オン",
@@ -191,5 +191,6 @@
   "=0": "警告なし",
   "one": "# 件の警告",
   "other": "# 件の警告"
- }
+ },
+ "hint.section.next": "断面: 線の終点を指定、ビューは線の左側を向く · Space ビューを反転 · Esc 点を破棄"
 }

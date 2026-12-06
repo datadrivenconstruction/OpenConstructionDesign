@@ -167,5 +167,22 @@
  "view_gfx.mat.surface_reset": "איפוס המשטח לערכי המחלקה",
  "view_gfx.unit.density": "kg/m³",
  "view_gfx.unit.conductivity": "W/(m·K)",
- "view_gfx.unit.specific_heat": "J/(kg·K)"
+ "view_gfx.unit.specific_heat": "J/(kg·K)",
+ "view_props.title": "מבט: {name}",
+ "view_props.scale": "קנה מידה",
+ "view_props.scale_tip": "קנה המידה של שרטוט המבט: קובע את גודל הטקסטים, התגיות ועובי הקווים; גיליונות מציבים את המבט בקנה מידה זה",
+ "view_props.zoom": "זום",
+ "view_props.detail": "רמת פירוט",
+ "view_props.crop": "חיתוך",
+ "view_props.crop_none": "ללא",
+ "view_props.crop_plan_tip": "תוכנית נחתכת על ידי חלון התצוגה שלה בגיליון",
+ "view_props.far_clip": "חיתוך רחוק",
+ "view_props.far_clip_tip": "הסתר את מה שמעבר לעומק המבט",
+ "view_props.far_depth": "עומק המבט",
+ "view_props.section_box_tip": "חתוך את המבט התלת-ממדי בתיבה; גרור את הידיות שלה לשינוי גודל",
+ "view_props.template": "תבנית מבט",
+ "view_props.template_none": "ללא",
+ "view_props.template_tip": "תבנית שולטת בכמה מאפיינים: הם מוצגים כ“(תבנית)” ומשתנים בתבנית",
+ "view_props.by_template": "{value} (תבנית)",
+ "view_props.refused": "מאפייני המבט לא שונו: {why}"
 }

@@ -132,7 +132,7 @@
  "hint.curtain.first": "Fațadă cortină: alegeți punctul de start · Tab snap · Esc anulează",
  "hint.curtain.next": "Fațadă cortină: alegeți punctul final · Space întoarce · Esc finalizează",
  "hint.opening.place": "Deschidere: treceți peste un perete și faceți clic · tastați un decalaj · Space latură · F balama · Esc anulează",
- "hint.section.first": "Secțiune: alegeți începutul și sfârșitul liniei · Space întoarce vederea · Esc anulează",
+ "hint.section.first": "Secțiune: alegeți începutul liniei · Esc anulează",
  "status.grid": "Grilă {step} m",
  "status.input": "Introdus: {v}",
  "status.on": "pornit",
@@ -194,5 +194,6 @@
   "one": "# avertisment",
   "few": "# avertismente",
   "other": "# de avertismente"
- }
+ },
+ "hint.section.next": "Secțiune: alegeți sfârșitul liniei, vederea privește spre stânga ei · Space întoarce vederea · Esc renunță la punct"
 }

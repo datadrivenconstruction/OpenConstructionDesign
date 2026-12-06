@@ -81,5 +81,6 @@
  "api.cmd.supply_fixtures": "Planifier eau et évacuations pour chaque appareil sanitaire",
  "api.cmd.power_devices": "Planifier les circuits alimentant les équipements depuis un tableau",
  "api.cmd.panel_schedule": "Circuits d’un tableau de distribution",
- "api.cmd.merge_copy": "Fusionner la copie d'un collègue"
+ "api.cmd.merge_copy": "Fusionner la copie d'un collègue",
+ "api.cmd.set_3d_view": "Ajuster la vue 3D au zoom ou activer ou désactiver sa boîte de coupe"
 }

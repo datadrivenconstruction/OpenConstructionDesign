@@ -167,5 +167,22 @@
  "view_gfx.mat.surface_reset": "รีเซ็ตพื้นผิวเป็นค่าของคลาส",
  "view_gfx.unit.density": "kg/m³",
  "view_gfx.unit.conductivity": "W/(m·K)",
- "view_gfx.unit.specific_heat": "J/(kg·K)"
+ "view_gfx.unit.specific_heat": "J/(kg·K)",
+ "view_props.title": "มุมมอง: {name}",
+ "view_props.scale": "มาตราส่วน",
+ "view_props.scale_tip": "มาตราส่วนการเขียนแบบของมุมมอง: กำหนดขนาดข้อความ แท็ก และน้ำหนักเส้น; แผ่นงานวางมุมมองด้วยมาตราส่วนนี้",
+ "view_props.zoom": "ซูม",
+ "view_props.detail": "ระดับรายละเอียด",
+ "view_props.crop": "ครอป",
+ "view_props.crop_none": "ไม่มี",
+ "view_props.crop_plan_tip": "แปลนถูกครอปด้วยวิวพอร์ตของมันบนแผ่นงาน",
+ "view_props.far_clip": "การตัดไกล",
+ "view_props.far_clip_tip": "ซ่อนสิ่งที่อยู่เลยความลึกของมุมมอง",
+ "view_props.far_depth": "ความลึกมุมมอง",
+ "view_props.section_box_tip": "ครอปมุมมอง 3D ด้วยกล่อง; ลากจุดจับเพื่อปรับขนาด",
+ "view_props.template": "แม่แบบมุมมอง",
+ "view_props.template_none": "ไม่มี",
+ "view_props.template_tip": "แม่แบบควบคุมบางคุณสมบัติ: แสดงเป็น “(แม่แบบ)” และเปลี่ยนในแม่แบบ",
+ "view_props.by_template": "{value} (แม่แบบ)",
+ "view_props.refused": "ไม่ได้เปลี่ยนคุณสมบัติมุมมอง: {why}"
 }

@@ -60,5 +60,6 @@
  "edit_panels.wt.arc_pts": "حدّد البداية والنهاية، ثم نصف القطر",
  "edit_panels.wt.first_pt": "حدّد نقطة البداية أولًا",
  "edit_panels.dim.min_refs": "حدّد مرجعين على الأقل",
- "edit_panels.dim.fail": "لم يُنشأ البُعد: {e}"
+ "edit_panels.dim.fail": "لم يُنشأ البُعد: {e}",
+ "edit_panels.sec.added_grips": "تمت إضافة “{name}”: اسحب السهم لتدوير الجهة والحافة المتقطعة لضبط العمق"
 }

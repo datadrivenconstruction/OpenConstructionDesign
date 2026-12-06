@@ -1,3 +1,5 @@
 {
- "plan.hud.fit": "Sığdır"
+ "plan.hud.fit": "Sığdır",
+ "plan.hud.scale_zoom": "Ölçek 1:{scale} · Yakınlaştırma {zoom}%",
+ "plan.hud.scale_tip": "Tıklayın: görünüm özellikleri (ölçek, aralık, detay)"
 }

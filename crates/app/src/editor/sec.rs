@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Sections and elevations in the editor: model view definitions (`view_def`), the "Section" tool
-//! (two clicks for the line, a third for depth and view side), plan mark grips, elevations by
-//! compass sides. Each change is one model operation (undo/redo like other commands).
+//! (two clicks for the line; depth and view side are then dragged on the mark's grips), plan mark
+//! grips, elevations by compass sides. Each change is one model operation (undo/redo like other commands).
 
 use super::{Cmd, Editor};
 use crate::status::Severity;
@@ -12,17 +12,18 @@ use ddc_model::{PlanView, SectionSpec, ViewKind};
 
 /// Smallest section depth, m.
 pub const MIN_DEPTH: f64 = 0.3;
-/// Depth while the line is being set (before the third click), m.
+/// Depth of a new section until its depth grip is dragged, m.
 pub const DEFAULT_DEPTH: f64 = 4.0;
 /// Offset of compass-side elevations from the model bounds, m.
 pub const COMPASS_MARGIN: f64 = 3.0;
 
-/// The "Section" tool: line start, end and cursor (world coordinates).
+/// The "Section" tool: line start and cursor (world coordinates); `flip` (Space) turns the
+/// view to the right of the line.
 #[derive(Clone, Debug, Default)]
 pub struct SectionTool {
     pub a: Option<V2>,
-    pub b: Option<V2>,
     pub cursor: Option<V2>,
+    pub flip: bool,
 }
 
 /// A view mark grip on the plan.
@@ -109,6 +110,13 @@ pub fn spec_from(name: &str, a: V2, b: V2, c: Option<V2>) -> Option<SectionSpec>
     Some(s)
 }
 
+/// A section from its line alone, as the tool's second click and the assistant's
+/// `create_section` make it: default depth, looking to the left of a->b (`flip`: to the right).
+pub fn section_two_points(name: &str, a: V2, b: V2, flip: bool) -> Option<SectionSpec> {
+    let s = spec_from(name, a, b, None)?;
+    Some(if flip { s.flipped() } else { s })
+}
+
 impl Editor {
     pub fn start_section(&mut self) {
         self.set_mode(Mode::Select);
@@ -139,14 +147,9 @@ impl Editor {
         self.section_spec(self.section_tool()?)
     }
 
-    /// The view the section tool `t` would add now.
+    /// The view the section tool `t` would add now: the line to the cursor.
     pub fn section_spec(&self, t: &SectionTool) -> Option<SectionSpec> {
-        let a = t.a?;
-        let name = self.next_section_name();
-        match t.b {
-            None => spec_from(&name, a, t.cursor?, None),
-            Some(b) => spec_from(&name, a, b, t.cursor),
-        }
+        section_two_points(&self.next_section_name(), t.a?, t.cursor?, t.flip)
     }
 
     fn snap_pt(&self, p: V2) -> V2 {
@@ -154,40 +157,36 @@ impl Editor {
         v2((p.x / g).round() * g, (p.y / g).round() * g)
     }
 
-    /// Input of the "Section" tool (its session keeps `t`); false when Esc ends the tool.
+    /// Input of the "Section" tool (its session keeps `t`); false when the tool ends: Esc
+    /// before the first point, or the second point, which adds the view.
     pub(crate) fn handle_section(&mut self, t: &mut SectionTool, e: Event) -> bool {
         match e {
             Event::Move(p) => t.cursor = Some(self.snap_pt(p)),
             Event::Click(p) => {
                 let p = self.snap_pt(p);
-                match (t.a, t.b) {
-                    (None, _) => {
+                match t.a {
+                    None => {
                         t.a = Some(p);
                         self.say(Severity::Info, crate::tr("edit_panels.sec.end", &[]));
                     }
-                    (Some(a), None) if (p - a).len() > 1e-3 => {
-                        t.b = Some(p);
-                        self.say(Severity::Info, crate::tr("edit_panels.sec.depth", &[]));
-                    }
-                    (Some(_), None) => {}
-                    (Some(_), Some(_)) => {
-                        if let Some(s) = self.section_spec(t) {
-                            self.add_view(&s);
-                        }
+                    Some(a) => {
+                        let Some(s) = section_two_points(&self.next_section_name(), a, p, t.flip)
+                        else {
+                            return true;
+                        };
                         *t = SectionTool::default();
+                        // the grips of the new mark take depth and side: the tool ends
+                        self.add_view_said(&s, "edit_panels.sec.added_grips");
+                        return false;
                     }
                 }
             }
-            Event::Key(Key::Escape) => match (t.a, t.b) {
-                (Some(_), Some(_)) => t.b = None,
-                (Some(_), None) => *t = SectionTool::default(),
-                _ => return false,
+            Event::Char(' ') => t.flip = !t.flip,
+            Event::Key(Key::Escape) => match t.a {
+                Some(_) => *t = SectionTool::default(),
+                None => return false,
             },
-            Event::Key(Key::Backspace) => {
-                if t.b.take().is_none() {
-                    t.a = None;
-                }
-            }
+            Event::Key(Key::Backspace) => t.a = None,
             _ => {}
         }
         true
@@ -285,13 +284,18 @@ impl Editor {
     }
 
     pub fn add_view(&mut self, s: &SectionSpec) -> Option<i64> {
+        self.add_view_said(s, "edit_panels.sec.added")
+    }
+
+    /// As [`Editor::add_view`], with the status line `key` (`{name}`) on success.
+    pub fn add_view_said(&mut self, s: &SectionSpec, key: &str) -> Option<i64> {
         match self
             .model
             .add_view_def(s)
             .and_then(|id| self.reload().map(|_| id))
         {
             Ok(id) => {
-                self.say(Severity::Info, crate::tr("edit_panels.sec.added", &[("name", display_name(s).as_str())]));
+                self.say(Severity::Info, crate::tr(key, &[("name", display_name(s).as_str())]));
                 self.push(Cmd::AddView(s.clone(), id));
                 Some(id)
             }
@@ -483,31 +487,66 @@ mod tests {
         }
     }
 
+    /// UX review G2: the second click adds the section and ends the tool; Space before it turns
+    /// the view; depth is then a grip; one undo step takes the view away.
     #[test]
-    fn section_tool_three_clicks_and_undo_redo() {
+    fn section_tool_two_clicks_then_grips_and_undo_redo() {
         crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let mut e = Editor::new_in_memory().unwrap();
         room(&mut e);
         e.tool.grid = 0.1;
+        e.tool.radius = 0.15;
         e.start_section();
         e.handle(Event::Click(v2(3.0, -1.0)));
-        e.handle(Event::Click(v2(3.0, 5.0)));
-        // the cursor is on the right (x > 3): looking east, the view is flipped, depth 2
-        e.handle(Event::Move(v2(5.0, 2.0)));
+        assert!(e.views.is_empty(), "one point makes no view");
+        e.handle(Event::Move(v2(3.0, 5.0)));
         let p = e.section_preview().unwrap();
-        assert_eq!(p.a, (3.0, 5.0));
-        assert!((p.depth - 2.0).abs() < 1e-9);
-        e.handle(Event::Click(v2(5.0, 2.0)));
-        assert_eq!(e.views.len(), 1);
-        assert_eq!(e.views[0].1.name, crate::app2_fx::fx("sec_name1"));
+        assert_eq!((p.a, p.b), ((3.0, -1.0), (3.0, 5.0)), "the draft follows the cursor");
+        // Space: the view looks east (to the right of the line drawn north)
+        e.handle(Event::Char(' '));
+        assert_eq!(e.section_preview().unwrap().a, (3.0, 5.0));
+        let undo = e.undo_len();
+        e.handle(Event::Click(v2(3.0, 5.0)));
+        assert_eq!(e.views.len(), 1, "the second click adds the view");
+        assert!(e.section_tool().is_none(), "the tool ends with the view");
+        assert_eq!(e.undo_len(), undo + 1, "one undo step");
         let id = e.views[0].0;
+        let s = e.view_spec(id).unwrap().clone();
+        assert_eq!(s.name, crate::app2_fx::fx("sec_name1"));
+        assert!(look(&s).x > 0.99, "looks east: {:?}", look(&s));
+        assert!((s.depth - DEFAULT_DEPTH).abs() < 1e-9);
         let pv = e.draw_view(id).unwrap();
         assert!(pv.count(|p| matches!(p, ddc_model::ViewPrim::SectionCut { .. })) >= 2);
         assert!(pv.count(|p| matches!(p, ddc_model::ViewPrim::Level { .. })) >= 1);
+        // the depth grip: dragged to x = 5 the view sees 2 m deep
+        let g = grips(&s, e.tool.radius / 12.0);
+        e.handle(Event::Press(g[2].1));
+        e.handle(Event::Move(v2(5.0, 2.0)));
+        e.handle(Event::Release(v2(5.0, 2.0)));
+        assert!((e.view_spec(id).unwrap().depth - 2.0).abs() < 1e-9);
+        e.undo();
         e.undo();
         assert!(e.views.is_empty());
         e.redo();
         assert_eq!(e.views.len(), 1);
+    }
+
+    /// Esc after the first point drops it and keeps the tool; Esc again ends it; a second
+    /// click on the first point adds nothing.
+    #[test]
+    fn section_tool_esc_steps_back_and_a_zero_line_waits() {
+        let mut e = Editor::new_in_memory().unwrap();
+        room(&mut e);
+        e.tool.grid = 0.1;
+        e.start_section();
+        e.handle(Event::Click(v2(1.0, 1.0)));
+        e.handle(Event::Click(v2(1.0, 1.0)));
+        assert!(e.views.is_empty() && e.section_tool().is_some_and(|t| t.a.is_some()));
+        e.handle(Event::Key(Key::Escape));
+        assert!(e.section_tool().is_some_and(|t| t.a.is_none()), "Esc drops the point");
+        e.handle(Event::Key(Key::Escape));
+        assert!(e.section_tool().is_none(), "the second Esc ends the tool");
+        assert!(e.views.is_empty());
     }
 
     #[test]

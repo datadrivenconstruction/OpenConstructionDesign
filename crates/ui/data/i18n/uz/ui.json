@@ -130,7 +130,7 @@
  "hint.curtain.first": "Parda devor: boshlang'ich nuqtani tanlang · Tab — tutish · Esc — bekor qilish",
  "hint.curtain.next": "Parda devor: oxirgi nuqtani tanlang · Space — ag'darish · Esc — yakunlash",
  "hint.opening.place": "Teshik: devorga o'tkazing va bosing · masofani kiriting · Space — tomon · F — sharnir · Esc — bekor qilish",
- "hint.section.first": "Kesim: chiziq boshi va oxirini tanlang · Space — ko'rinishni ag'darish · Esc — bekor qilish",
+ "hint.section.first": "Kesim: chiziq boshini tanlang · Esc bekor qilish",
  "status.grid": "To'r {step} m",
  "status.input": "Kiritish: {v}",
  "status.on": "yoqiq",
@@ -191,5 +191,6 @@
   "=0": "Ogohlantirish yo'q",
   "one": "# ta ogohlantirish",
   "other": "# ta ogohlantirish"
- }
+ },
+ "hint.section.next": "Kesim: chiziq oxirini tanlang, ko'rinish uning chap tomoniga qaraydi · Space ko'rinishni ag'darish · Esc nuqtani tashlash"
 }

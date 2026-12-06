@@ -167,5 +167,22 @@
  "view_gfx.mat.surface_reset": "I-reset ang ibabaw sa mga halaga ng klase",
  "view_gfx.unit.density": "kg/m³",
  "view_gfx.unit.conductivity": "W/(m·K)",
- "view_gfx.unit.specific_heat": "J/(kg·K)"
+ "view_gfx.unit.specific_heat": "J/(kg·K)",
+ "view_props.title": "View: {name}",
+ "view_props.scale": "Scale",
+ "view_props.scale_tip": "Drawing scale ng view: itinatakda ang laki ng teksto, tag at kapal ng linya; inilalagay ng mga sheet ang view sa scale na ito",
+ "view_props.zoom": "Zoom",
+ "view_props.detail": "Antas ng detalye",
+ "view_props.crop": "I-crop",
+ "view_props.crop_none": "Wala",
+ "view_props.crop_plan_tip": "Ang plan ay kino-crop ng viewport nito sa sheet",
+ "view_props.far_clip": "Far clip",
+ "view_props.far_clip_tip": "Itago ang nasa labas ng lalim ng view",
+ "view_props.far_depth": "Lalim ng view",
+ "view_props.section_box_tip": "I-crop ang 3D view gamit ang kahon; i-drag ang mga handle nito para baguhin ang laki",
+ "view_props.template": "Template ng view",
+ "view_props.template_none": "Wala",
+ "view_props.template_tip": "May kinokontrol na ilang katangian ang template: lumalabas ang mga ito bilang “(template)” at binabago sa template",
+ "view_props.by_template": "{value} (template)",
+ "view_props.refused": "Hindi nabago ang mga katangian ng view: {why}"
 }

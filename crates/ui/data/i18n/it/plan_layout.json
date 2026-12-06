@@ -1,3 +1,5 @@
 {
- "plan.hud.fit": "Adatta"
+ "plan.hud.fit": "Adatta",
+ "plan.hud.scale_zoom": "Scala 1:{scale} · Zoom {zoom}%",
+ "plan.hud.scale_tip": "Clic: proprietà della vista (scala, intervallo, dettaglio)"
 }

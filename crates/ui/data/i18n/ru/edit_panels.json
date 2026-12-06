@@ -60,5 +60,6 @@
  "edit_panels.wt.arc_pts": "укажите начало и конец, затем радиус",
  "edit_panels.wt.first_pt": "сначала укажите начальную точку",
  "edit_panels.dim.min_refs": "укажите не менее двух опор",
- "edit_panels.dim.fail": "размер не создан: {e}"
+ "edit_panels.dim.fail": "размер не создан: {e}",
+ "edit_panels.sec.added_grips": "«{name}» добавлен: потяните стрелку, чтобы повернуть сторону, и штриховую кромку, чтобы задать глубину"
 }

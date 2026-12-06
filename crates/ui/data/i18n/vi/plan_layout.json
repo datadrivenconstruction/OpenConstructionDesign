@@ -1,3 +1,5 @@
 {
- "plan.hud.fit": "Vừa"
+ "plan.hud.fit": "Vừa",
+ "plan.hud.scale_zoom": "Tỷ lệ 1:{scale} · Thu phóng {zoom}%",
+ "plan.hud.scale_tip": "Nhấp: thuộc tính góc nhìn (tỷ lệ, phạm vi, chi tiết)"
 }

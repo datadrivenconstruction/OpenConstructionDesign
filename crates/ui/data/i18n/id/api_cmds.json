@@ -81,5 +81,6 @@
  "api.cmd.supply_fixtures": "Rencanakan air dan limbah ke setiap fixture plambing",
  "api.cmd.power_devices": "Rencanakan sirkuit yang memasok perangkat dari panel",
  "api.cmd.panel_schedule": "Sirkuit dari panel distribusi",
- "api.cmd.merge_copy": "Gabungkan salinan rekan"
+ "api.cmd.merge_copy": "Gabungkan salinan rekan",
+ "api.cmd.set_3d_view": "Sesuaikan zoom tampilan 3D atau aktifkan dan nonaktifkan kotak potongannya"
 }

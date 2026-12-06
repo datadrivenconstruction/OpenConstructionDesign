@@ -1,3 +1,5 @@
 {
- "plan.hud.fit": "جا دادن"
+ "plan.hud.fit": "جا دادن",
+ "plan.hud.scale_zoom": "مقیاس 1:{scale} · بزرگ‌نمایی {zoom}%",
+ "plan.hud.scale_tip": "کلیک: ویژگی‌های نما (مقیاس، محدوده، جزئیات)"
 }

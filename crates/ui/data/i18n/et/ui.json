@@ -130,7 +130,7 @@
  "hint.curtain.first": "Kardinsein: vali alguspunkt · Tab haakumine · Esc tühista",
  "hint.curtain.next": "Kardinsein: vali lõpp-punkt · Tühik pööra · Esc lõpeta",
  "hint.opening.place": "Avaus: liiguta kursor seinale ja klõpsa · sisesta nihe · Tühik pool · F saranad · Esc tühista",
- "hint.section.first": "Lõige: vali joone algus ja lõpp · Tühik pööra vaadet · Esc tühista",
+ "hint.section.first": "Lõige: vali joone algus · Esc tühista",
  "status.grid": "Ruudustik {step} m",
  "status.input": "Sisend: {v}",
  "status.on": "sees",
@@ -191,5 +191,6 @@
   "=0": "Hoiatusi pole",
   "one": "# hoiatus",
   "other": "# hoiatust"
- }
+ },
+ "hint.section.next": "Lõige: vali joone lõpp, vaade vaatab sellest vasakule · Tühik pööra vaadet · Esc loobu punktist"
 }

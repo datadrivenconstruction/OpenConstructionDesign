@@ -38,5 +38,8 @@
  "ai_found.view.hidden": {
   "one": "# عنصر چھپا ہوا",
   "other": "# عناصر چھپے ہوئے"
- }
+ },
+ "ai.tool.set_view_props": "ویو کی خصوصیات بدلنا",
+ "ai.tool.create_section": "سیکشن بنانا",
+ "ai.tool.set_3d_view": "تھری ڈی ویو ایڈجسٹ کرنا"
 }

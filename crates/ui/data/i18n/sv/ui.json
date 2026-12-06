@@ -130,7 +130,7 @@
  "hint.curtain.first": "Glasvägg: välj startpunkten · Tab fångst · Esc avbryt",
  "hint.curtain.next": "Glasvägg: välj slutpunkten · Mellanslag vänd · Esc avsluta",
  "hint.opening.place": "Öppning: sväva över en vägg och klicka · skriv ett avstånd · Mellanslag sida · F gångjärn · Esc avbryt",
- "hint.section.first": "Sektion: välj linjens start och slut · Mellanslag vänd vy · Esc avbryt",
+ "hint.section.first": "Sektion: välj linjens start · Esc avbryt",
  "status.grid": "Rutnät {step} m",
  "status.input": "Inmatning: {v}",
  "status.on": "på",
@@ -191,5 +191,6 @@
   "=0": "Inga varningar",
   "one": "# varning",
   "other": "# varningar"
- }
+ },
+ "hint.section.next": "Sektion: välj linjens slut, vyn tittar åt vänster om den · Mellanslag vänd vy · Esc släpp punkten"
 }

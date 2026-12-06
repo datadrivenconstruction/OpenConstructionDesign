@@ -338,15 +338,15 @@ pub fn fit_camera(
     pane: Option<Rect>,
 ) {
     let Some(pane) = pane else {
-        cam.fit(b, aspect);
+        crate::viewport::frame_box(cam, b, aspect);
         return;
     };
     let free = free_part(pane);
     if free == pane || free.height() < 1.0 || pane.height() < 1.0 {
-        cam.fit(b, aspect);
+        crate::viewport::frame_box(cam, b, aspect);
         return;
     }
-    cam.fit(b, free.width() / free.height());
+    crate::viewport::frame_box(cam, b, free.width() / free.height());
     // the field of view is vertical: a shorter free part needs the model smaller
     cam.distance *= pane.height() / free.height();
     let d = free.center() - pane.center();

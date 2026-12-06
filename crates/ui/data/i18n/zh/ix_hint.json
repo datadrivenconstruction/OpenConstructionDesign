@@ -56,5 +56,8 @@
  "ix.snap.param": "参数",
  "ix.snap.free": "自由",
  "ix.help.title": "当前按键：{tool}",
- "ix.now": "当前"
+ "ix.now": "当前",
+ "ix.hint.sec_start": "剖面线起点",
+ "ix.hint.sec_end": "线终点：添加剖面",
+ "ix.hint.sec_flip": "翻转视图方向"
 }

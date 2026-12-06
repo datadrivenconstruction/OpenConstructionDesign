@@ -130,7 +130,7 @@
  "hint.curtain.first": "Parede-cortina: escolha o ponto inicial · Tab encaixe · Esc cancela",
  "hint.curtain.next": "Parede-cortina: escolha o ponto final · Espaço inverte · Esc conclui",
  "hint.opening.place": "Abertura: passe sobre uma parede e clique · digite um deslocamento · Espaço lado · F dobradiça · Esc cancela",
- "hint.section.first": "Corte: escolha o início e o fim da linha · Espaço inverte a vista · Esc cancela",
+ "hint.section.first": "Corte: escolha o início da linha · Esc cancela",
  "status.grid": "Grade {step} m",
  "status.input": "Entrada: {v}",
  "status.on": "ligado",
@@ -191,5 +191,6 @@
   "=0": "Nenhum aviso",
   "one": "# aviso",
   "other": "# avisos"
- }
+ },
+ "hint.section.next": "Corte: escolha o fim da linha, a vista olha para a sua esquerda · Espaço inverte a vista · Esc descarta o ponto"
 }

@@ -1,3 +1,5 @@
 {
- "plan.hud.fit": "Sesuaikan"
+ "plan.hud.fit": "Sesuaikan",
+ "plan.hud.scale_zoom": "Skala 1:{scale} · Zoom {zoom}%",
+ "plan.hud.scale_tip": "Klik: properti tampilan (skala, rentang, detail)"
 }

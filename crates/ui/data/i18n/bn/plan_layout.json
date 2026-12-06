@@ -1,3 +1,5 @@
 {
- "plan.hud.fit": "মানান"
+ "plan.hud.fit": "মানান",
+ "plan.hud.scale_zoom": "স্কেল 1:{scale} · জুম {zoom}%",
+ "plan.hud.scale_tip": "ক্লিক: ভিউয়ের বৈশিষ্ট্য (স্কেল, রেঞ্জ, ডিটেইল)"
 }
