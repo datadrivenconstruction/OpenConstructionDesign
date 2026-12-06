@@ -46,7 +46,8 @@ pub fn note(ctx: &egui::Context, mark: Mark, rect: Rect) {
 pub fn marks(ctx: &egui::Context) -> Vec<(Mark, Rect)> {
     let (id, pass) = (id(ctx), ctx.cumulative_pass_nr());
     let mut v = ctx.data(|d| d.get_temp::<Marks>(id)).filter(|(p, _)| *p + 1 >= pass).map(|(_, v)| v).unwrap_or_default();
-    let bar = ctx.data(|d| d.get_temp::<(u64, Rect)>(bar_id(ctx))).filter(|(p, _)| *p + 1 >= pass);
+    let bid = bar_id(ctx);
+    let bar = ctx.data(|d| d.get_temp::<(u64, Rect)>(bid)).filter(|(p, _)| *p + 1 >= pass);
     v.extend(bar.map(|(_, r)| (Mark::Row, r)));
     v
 }
@@ -59,8 +60,8 @@ fn bar_id(ctx: &egui::Context) -> Id {
 /// so it is kept apart from the views' marks, which each frame starts afresh.
 pub fn note_bar(ctx: &egui::Context, rect: Rect) {
     if rect.is_positive() {
-        let pass = ctx.cumulative_pass_nr();
-        ctx.data_mut(|d| d.insert_temp(bar_id(ctx), (pass, rect)));
+        let (id, pass) = (bar_id(ctx), ctx.cumulative_pass_nr());
+        ctx.data_mut(|d| d.insert_temp(id, (pass, rect)));
     }
 }
 
