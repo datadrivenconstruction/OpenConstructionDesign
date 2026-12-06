@@ -886,6 +886,16 @@ impl Drawings {
             .filter(move |(_, d)| d.level == level && d.visible)
     }
 
+    /// The drawing placed last (by `add`/`add_underlay`) is one undo step: Ctrl+Z takes the import
+    /// back as a whole, Ctrl+Y returns it.
+    pub fn record_import(&mut self) {
+        let Some(at) = self.list.len().checked_sub(1) else {
+            return;
+        };
+        let back = at.checked_sub(1).map(|k| self.list[k].id);
+        self.steps.push(Step::imported(self.list[at].id, at, back));
+    }
+
     /// Place a document on a level. `unit` is meters per unit (None: from the file).
     pub fn add(
         &mut self,

@@ -13,7 +13,7 @@ pub fn rows(app: &EditorApp) -> Vec<(usize, String, bool)> {
     let name = |depth: usize, kind: &str| -> String {
         match app.quick.labels.get(&depth) {
             Some((k, l)) if k == kind => l.clone(),
-            _ => c.t(kind),
+            _ => crate::editor::hist::title_of_key(kind),
         }
     };
     let mut v = vec![(0, c.t("quick.hist.start"), false)];

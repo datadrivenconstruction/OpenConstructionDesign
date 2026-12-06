@@ -38,7 +38,7 @@
  "hist.opening_add": "Отворът е добавен",
  "hist.opening_edit": "Отворът е променен",
  "hist.wall_edit": "Стената е променена",
- "hist.import": "Импорт",
+ "hist.import": "Моделът е импортиран",
  "hist.curtain_add": "Витринната стена е добавена",
  "hist.curtain_edit": "Витринната стена е променена",
  "hist.curtain_delete": "Витринната стена е изтрита",
@@ -51,8 +51,8 @@
  "hist.level_edit": "Нивото е променено",
  "hist.level_delete": "Нивото е изтрито",
  "hist.bulk": "Масова редакция",
- "hist.modify": "Редакция",
- "hist.edit": "Промяна",
+ "hist.modify": "Елементът е променен",
+ "hist.edit": "Моделът е променен",
  "quick.various": "<различава се>",
  "quick.cat.opening": "Отвори",
  "quick.cat.ramp": "Рампи",
@@ -144,5 +144,10 @@
  "quick.tips.prev": "Назад",
  "quick.tips.next": "Напред",
  "quick.tips.finish": "Готово",
- "quick.tips.never": "Не показвай отново"
+ "quick.tips.never": "Не показвай отново",
+ "hist.tool_add": "Добавено: {what}",
+ "hist.mass_step": "Маса: {what}",
+ "hist.slab_edit": "Плочата е променена",
+ "hist.roof_edit": "Покривът е променен",
+ "hist.reach": "Режимът на асистента е променен"
 }

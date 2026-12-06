@@ -38,7 +38,7 @@
  "hist.opening_add": "ओपनिंग जोड़ी गई",
  "hist.opening_edit": "ओपनिंग बदली गई",
  "hist.wall_edit": "दीवार बदली गई",
- "hist.import": "आयात",
+ "hist.import": "मॉडल आयात किया गया",
  "hist.curtain_add": "कर्टन वॉल जोड़ी गई",
  "hist.curtain_edit": "कर्टन वॉल बदली गई",
  "hist.curtain_delete": "कर्टन वॉल हटाई गई",
@@ -51,8 +51,8 @@
  "hist.level_edit": "लेवल बदला गया",
  "hist.level_delete": "लेवल हटाया गया",
  "hist.bulk": "थोक संपादन",
- "hist.modify": "संपादन",
- "hist.edit": "बदलाव",
+ "hist.modify": "तत्व बदला गया",
+ "hist.edit": "मॉडल बदला गया",
  "quick.various": "<भिन्न>",
  "quick.cat.opening": "ओपनिंग",
  "quick.cat.ramp": "रैंप",
@@ -144,5 +144,10 @@
  "quick.tips.prev": "पीछे",
  "quick.tips.next": "आगे",
  "quick.tips.finish": "हो गया",
- "quick.tips.never": "दोबारा न दिखाएँ"
+ "quick.tips.never": "दोबारा न दिखाएँ",
+ "hist.tool_add": "{what} जोड़ा गया",
+ "hist.mass_step": "द्रव्यमान: {what}",
+ "hist.slab_edit": "फ़र्श बदला गया",
+ "hist.roof_edit": "छत बदली गई",
+ "hist.reach": "सहायक मोड बदला गया"
 }

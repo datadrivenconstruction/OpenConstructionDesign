@@ -38,7 +38,7 @@
  "hist.opening_add": "Ойық қосылды",
  "hist.opening_edit": "Ойық өзгертілді",
  "hist.wall_edit": "Қабырға өзгертілді",
- "hist.import": "Импорт",
+ "hist.import": "Модель импортталды",
  "hist.curtain_add": "Шынылы қабырға қосылды",
  "hist.curtain_edit": "Шынылы қабырға өзгертілді",
  "hist.curtain_delete": "Шынылы қабырға жойылды",
@@ -51,8 +51,8 @@
  "hist.level_edit": "Деңгей өзгертілді",
  "hist.level_delete": "Деңгей жойылды",
  "hist.bulk": "Жаппай өңдеу",
- "hist.modify": "Өңдеу",
- "hist.edit": "Өзгерту",
+ "hist.modify": "Элемент өзгертілді",
+ "hist.edit": "Модель өзгертілді",
  "quick.various": "<әртүрлі>",
  "quick.cat.opening": "Ойықтар",
  "quick.cat.ramp": "Пандустар",
@@ -144,5 +144,10 @@
  "quick.tips.prev": "Артқа",
  "quick.tips.next": "Келесі",
  "quick.tips.finish": "Дайын",
- "quick.tips.never": "Қайта көрсетпеу"
+ "quick.tips.never": "Қайта көрсетпеу",
+ "hist.tool_add": "Қосылды: {what}",
+ "hist.mass_step": "Масса: {what}",
+ "hist.slab_edit": "Еден өзгертілді",
+ "hist.roof_edit": "Шатыр өзгертілді",
+ "hist.reach": "Көмекші режимі өзгертілді"
 }

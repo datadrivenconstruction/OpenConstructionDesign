@@ -38,7 +38,7 @@
  "hist.opening_add": "Nyílás hozzáadva",
  "hist.opening_edit": "Nyílás módosítva",
  "hist.wall_edit": "Fal módosítva",
- "hist.import": "Importálás",
+ "hist.import": "Modell importálva",
  "hist.curtain_add": "Függönyfal hozzáadva",
  "hist.curtain_edit": "Függönyfal módosítva",
  "hist.curtain_delete": "Függönyfal törölve",
@@ -51,8 +51,8 @@
  "hist.level_edit": "Szint módosítva",
  "hist.level_delete": "Szint törölve",
  "hist.bulk": "Tömeges szerkesztés",
- "hist.modify": "Szerkesztés",
- "hist.edit": "Módosítás",
+ "hist.modify": "Elem módosítva",
+ "hist.edit": "Modell módosítva",
  "quick.various": "<változó>",
  "quick.cat.opening": "Nyílások",
  "quick.cat.ramp": "Rámpák",
@@ -144,5 +144,10 @@
  "quick.tips.prev": "Vissza",
  "quick.tips.next": "Következő",
  "quick.tips.finish": "Kész",
- "quick.tips.never": "Ne mutassa újra"
+ "quick.tips.never": "Ne mutassa újra",
+ "hist.tool_add": "Hozzáadva: {what}",
+ "hist.mass_step": "Tömeg: {what}",
+ "hist.slab_edit": "Födém módosítva",
+ "hist.roof_edit": "Tető módosítva",
+ "hist.reach": "Az asszisztens módja módosítva"
 }

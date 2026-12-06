@@ -38,7 +38,7 @@
  "hist.opening_add": "Otvor dodan",
  "hist.opening_edit": "Otvor promijenjen",
  "hist.wall_edit": "Zid promijenjen",
- "hist.import": "Uvoz",
+ "hist.import": "Model uvezen",
  "hist.curtain_add": "Zastakljena fasada dodana",
  "hist.curtain_edit": "Zastakljena fasada promijenjena",
  "hist.curtain_delete": "Zastakljena fasada obrisana",
@@ -51,8 +51,8 @@
  "hist.level_edit": "Razina promijenjena",
  "hist.level_delete": "Razina obrisana",
  "hist.bulk": "Grupna izmjena",
- "hist.modify": "Uredi",
- "hist.edit": "Promjena",
+ "hist.modify": "Element promijenjen",
+ "hist.edit": "Model promijenjen",
  "quick.various": "<različito>",
  "quick.cat.opening": "Otvori",
  "quick.cat.ramp": "Rampe",
@@ -144,5 +144,10 @@
  "quick.tips.prev": "Natrag",
  "quick.tips.next": "Dalje",
  "quick.tips.finish": "Gotovo",
- "quick.tips.never": "Ne prikazuj ponovno"
+ "quick.tips.never": "Ne prikazuj ponovno",
+ "hist.tool_add": "Dodano: {what}",
+ "hist.mass_step": "Masa: {what}",
+ "hist.slab_edit": "Ploča promijenjena",
+ "hist.roof_edit": "Krov promijenjen",
+ "hist.reach": "Način asistenta promijenjen"
 }

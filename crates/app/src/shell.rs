@@ -1757,6 +1757,10 @@ impl EditorApp {
     }
 
     fn icon_cmd(&mut self, ui: &mut egui::Ui, id: &str, on: bool, enabled: bool) -> bool {
+        self.icon_cmd_resp(ui, id, on, enabled).clicked()
+    }
+
+    fn icon_cmd_resp(&mut self, ui: &mut egui::Ui, id: &str, on: bool, enabled: bool) -> egui::Response {
         let tip = match id {
             "edit.undo" => self.undo_redo_tip(true),
             "edit.redo" => self.undo_redo_tip(false),
@@ -1770,7 +1774,7 @@ impl EditorApp {
             .unwrap_or_default();
         let s = &mut self.sh;
         ui.add_enabled_ui(enabled, |ui| {
-            widgets::icon_button(ui, &mut s.icons, &s.theme, &icon, on, &tip).clicked()
+            widgets::icon_button(ui, &mut s.icons, &s.theme, &icon, on, &tip)
         })
         .inner
     }

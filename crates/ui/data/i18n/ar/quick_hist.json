@@ -38,7 +38,7 @@
  "hist.opening_add": "تمت إضافة فتحة",
  "hist.opening_edit": "تم تغيير الفتحة",
  "hist.wall_edit": "تم تغيير الجدار",
- "hist.import": "استيراد",
+ "hist.import": "تم استيراد النموذج",
  "hist.curtain_add": "تمت إضافة جدار ستائري",
  "hist.curtain_edit": "تم تغيير الجدار الستائري",
  "hist.curtain_delete": "تم حذف الجدار الستائري",
@@ -51,8 +51,8 @@
  "hist.level_edit": "تم تغيير المنسوب",
  "hist.level_delete": "تم حذف المنسوب",
  "hist.bulk": "تحرير جماعي",
- "hist.modify": "تحرير",
- "hist.edit": "تغيير",
+ "hist.modify": "تم تغيير العنصر",
+ "hist.edit": "تم تغيير النموذج",
  "quick.various": "<متعدد>",
  "quick.cat.opening": "الفتحات",
  "quick.cat.ramp": "المنحدرات",
@@ -145,5 +145,10 @@
  "quick.tips.prev": "السابق",
  "quick.tips.next": "التالي",
  "quick.tips.finish": "تم",
- "quick.tips.never": "عدم الإظهار مرة أخرى"
+ "quick.tips.never": "عدم الإظهار مرة أخرى",
+ "hist.tool_add": "تمت إضافة {what}",
+ "hist.mass_step": "الكتلة: {what}",
+ "hist.slab_edit": "تم تغيير البلاطة",
+ "hist.roof_edit": "تم تغيير السقف",
+ "hist.reach": "تم تغيير وضع المساعد"
 }

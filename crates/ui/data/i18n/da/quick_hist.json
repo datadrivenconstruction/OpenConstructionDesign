@@ -38,7 +38,7 @@
  "hist.opening_add": "Åbning tilføjet",
  "hist.opening_edit": "Åbning ændret",
  "hist.wall_edit": "Væg ændret",
- "hist.import": "Import",
+ "hist.import": "Model importeret",
  "hist.curtain_add": "Facadevæg tilføjet",
  "hist.curtain_edit": "Facadevæg ændret",
  "hist.curtain_delete": "Facadevæg slettet",
@@ -51,8 +51,8 @@
  "hist.level_edit": "Etage ændret",
  "hist.level_delete": "Etage slettet",
  "hist.bulk": "Massredigering",
- "hist.modify": "Redigér",
- "hist.edit": "Ændring",
+ "hist.modify": "Element ændret",
+ "hist.edit": "Model ændret",
  "quick.various": "<varierer>",
  "quick.cat.opening": "Åbninger",
  "quick.cat.ramp": "Ramper",
@@ -144,5 +144,10 @@
  "quick.tips.prev": "Tilbage",
  "quick.tips.next": "Næste",
  "quick.tips.finish": "Færdig",
- "quick.tips.never": "Vis ikke igen"
+ "quick.tips.never": "Vis ikke igen",
+ "hist.tool_add": "{what} tilføjet",
+ "hist.mass_step": "Masse: {what}",
+ "hist.slab_edit": "Gulv ændret",
+ "hist.roof_edit": "Tag ændret",
+ "hist.reach": "Assistenttilstand ændret"
 }

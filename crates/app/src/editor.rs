@@ -1717,6 +1717,13 @@ impl Editor {
             self.reset_draft();
             return;
         }
+        // a running edit tool (Move, Rotate...) takes back its own last pick first
+        if let Some(t) = crate::interact::sessions::modify::tool_mut(self) {
+            if !t.selecting && t.pts.pop().is_some() {
+                t.input.clear();
+                return;
+            }
+        }
         if crate::topo::undo_point(self) {
             return;
         }
@@ -1726,7 +1733,10 @@ impl Editor {
         };
         if let Cmd::Underlay(s) = &c {
             self.underlay_due.push(s.clone());
-            self.status = Some(crate::tr("dlg.dw.st.undone", &[]));
+            let done = hist::done_text(false, &hist::step_name(&c));
+            self.say(crate::status::Severity::Info, done);
+            self.status_cmd = Some("edit.redo");
+            self.status_entry = Some(entry);
             self.put_redo(entry, c);
             return;
         }
@@ -1902,11 +1912,17 @@ impl Editor {
                     self.status_cmd = Some("edit.undo");
                     self.status_entry = Some(entry);
                 }
+                let sev = if reload_failed.is_some() {
+                    crate::status::Severity::Error
+                } else {
+                    crate::status::Severity::Info
+                };
                 let s = match reload_failed {
                     Some(e) => crate::tr("elem.reload_failed", &[("e", &e.to_string())]),
                     None => hist::done_text(true, &hist::step_name(&done)),
                 };
-                self.status = Some(stale_join(s, redo_stale.as_deref()));
+                // `say` counts as a new status: Ctrl+Y always makes a toast, like Ctrl+Z
+                self.say(sev, stale_join(s, redo_stale.as_deref()));
                 self.put_undo(entry, done);
             }
             Err(e) => {

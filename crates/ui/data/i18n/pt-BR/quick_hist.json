@@ -38,7 +38,7 @@
  "hist.opening_add": "Abertura adicionada",
  "hist.opening_edit": "Abertura alterada",
  "hist.wall_edit": "Parede alterada",
- "hist.import": "Importação",
+ "hist.import": "Modelo importado",
  "hist.curtain_add": "Parede-cortina adicionada",
  "hist.curtain_edit": "Parede-cortina alterada",
  "hist.curtain_delete": "Parede-cortina excluída",
@@ -51,8 +51,8 @@
  "hist.level_edit": "Nível alterado",
  "hist.level_delete": "Nível excluído",
  "hist.bulk": "Edição em lote",
- "hist.modify": "Edição",
- "hist.edit": "Alteração",
+ "hist.modify": "Elemento alterado",
+ "hist.edit": "Modelo alterado",
  "quick.various": "<variados>",
  "quick.cat.opening": "Aberturas",
  "quick.cat.ramp": "Rampas",
@@ -144,5 +144,10 @@
  "quick.tips.prev": "Voltar",
  "quick.tips.next": "Próxima",
  "quick.tips.finish": "Concluído",
- "quick.tips.never": "Não mostrar novamente"
+ "quick.tips.never": "Não mostrar novamente",
+ "hist.tool_add": "Adicionado: {what}",
+ "hist.mass_step": "Massa: {what}",
+ "hist.slab_edit": "Laje alterada",
+ "hist.roof_edit": "Cobertura alterada",
+ "hist.reach": "Modo do assistente alterado"
 }
