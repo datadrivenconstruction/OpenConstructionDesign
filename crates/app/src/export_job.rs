@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Exports that read the whole model (glTF, STL, OBJ, STEP, 3MF) off the UI thread. The worker
-//! takes a consistent copy of the project, opens it in an editor of its own and writes the file,
-//! reporting through the shared [`Progress`]; the status bar and the task card show it with
-//! Cancel and Esc. The project itself is only read, so a Cancel leaves it as it was.
+//! Work that reads the whole model off the UI thread: exports (glTF, STL, OBJ, STEP, 3MF), the
+//! drawing set's layout, a BCF read. [`start_copy`] gives the worker a consistent copy of the
+//! project in an editor of its own; [`start_plain`] runs work that needs no model. Both report
+//! through the shared [`Progress`]; the status bar and the task card show them with Cancel and
+//! Esc, and the result comes back to the UI thread. The project is only read meanwhile, so a
+//! Cancel leaves it as it was.
 
 use std::any::Any;
 use std::path::PathBuf;
@@ -25,6 +27,7 @@ pub struct ExportJob {
     /// Copy of an in-memory project taken on the UI thread, removed when the job leaves.
     temp: Option<PathBuf>,
     file: Option<String>,
+    stages: &'static [&'static str],
 }
 
 fn temp_copy() -> PathBuf {
@@ -42,18 +45,44 @@ fn check(c: &Progress) -> Result<(), String> {
     }
 }
 
-/// Starts `work` on a copy of the project; `finish` gets its result on the UI thread. `file` is
-/// the name the card shows. False when another export or a file job runs (the status says so).
+/// An export: [`start_copy`] with the export's title and stages.
 pub fn start<T, W, F>(a: &mut EditorApp, file: Option<String>, work: W, finish: F) -> bool
 where
     T: Send + 'static,
     W: FnOnce(&mut Editor, &Arc<Progress>) -> Result<T, String> + Send + 'static,
     F: FnOnce(&mut EditorApp, Result<T, String>) + 'static,
 {
-    if a.export_job.is_some() || a.big.busy() {
+    start_copy(a, "job.title.export", STAGES, file, work, finish)
+}
+
+fn refused(a: &mut EditorApp) -> bool {
+    let busy = a.export_job.is_some() || a.big.busy();
+    if busy {
         a.ed.status = Some(a.sh.cat.t("job.busy"));
+    }
+    busy
+}
+
+/// Starts `work` on a copy of the project; `finish` gets its result on the UI thread. `title` and
+/// `stages` are catalog keys: the copy is the first stage, `work` runs in the second. `file` is
+/// the name the card shows. False when another such job or a file job runs (the status says so).
+pub fn start_copy<T, W, F>(
+    a: &mut EditorApp,
+    title: &'static str,
+    stages: &'static [&'static str],
+    file: Option<String>,
+    work: W,
+    finish: F,
+) -> bool
+where
+    T: Send + 'static,
+    W: FnOnce(&mut Editor, &Arc<Progress>) -> Result<T, String> + Send + 'static,
+    F: FnOnce(&mut EditorApp, Result<T, String>) + 'static,
+{
+    if refused(a) {
         return false;
     }
+    let (first, during) = (stages[0], stages.get(1).copied().unwrap_or("job.stage.kernel"));
     // a file project is copied by the worker; one in memory only this thread can reach
     let (source, temp) = match a.ed.project.work_path() {
         Some(w) => (Some(w.to_path_buf()), None),
@@ -72,10 +101,10 @@ where
     let ready = temp.clone();
     #[cfg(test)]
     let go = HOLD.with(|h| h.borrow_mut().take());
-    let job = Job::spawn("job.title.export", move |c: &Arc<Progress>| {
+    let job = Job::spawn(title, move |c: &Arc<Progress>| {
         crate::units::set_active_units(units);
         crate::units::set_ui_decimal_mark(mark);
-        c.phase("save.stage.snapshot", 0.0, 0.1);
+        c.phase(first, 0.0, 0.1);
         #[cfg(test)]
         hold(c, go);
         let own = match source {
@@ -99,7 +128,7 @@ where
             let mut ed = Editor::new_in_memory().map_err(|e| e.to_string())?;
             ed.replace_model(m).map_err(|e| e.to_string())?;
             ed.set_units(units_ed);
-            c.phase("job.stage.meshes", 0.1, 0.85);
+            c.phase(during, 0.1, 0.85);
             let r = work(&mut ed, c)?;
             c.finish();
             Ok(Box::new(r) as Box<dyn Any + Send>)
@@ -113,6 +142,18 @@ where
             out => out,
         }
     });
+    keep(a, job, finish, temp, file, stages);
+    true
+}
+
+fn keep<T: 'static>(
+    a: &mut EditorApp,
+    job: Job<Box<dyn Any + Send>>,
+    finish: impl FnOnce(&mut EditorApp, Result<T, String>) + 'static,
+    temp: Option<PathBuf>,
+    file: Option<String>,
+    stages: &'static [&'static str],
+) {
     let finish: Finish = Box::new(move |a: &mut EditorApp, r: Result<Box<dyn Any + Send>, String>| {
         let r = r.and_then(|v| v.downcast::<T>().map(|v| *v).map_err(|_| crate::jobs::internal_error()));
         finish(a, r);
@@ -122,7 +163,46 @@ where
         finish: Some(finish),
         temp,
         file,
+        stages,
     });
+}
+
+/// Starts `work`, which needs no model (a file read and parsed); `finish` gets its result on
+/// the UI thread. Same refusals as [`start_copy`].
+pub fn start_plain<T, W, F>(
+    a: &mut EditorApp,
+    title: &'static str,
+    stages: &'static [&'static str],
+    file: Option<String>,
+    work: W,
+    finish: F,
+) -> bool
+where
+    T: Send + 'static,
+    W: FnOnce(&Arc<Progress>) -> Result<T, String> + Send + 'static,
+    F: FnOnce(&mut EditorApp, Result<T, String>) + 'static,
+{
+    if refused(a) {
+        return false;
+    }
+    #[cfg(test)]
+    let go = HOLD.with(|h| h.borrow_mut().take());
+    let job = Job::spawn(title, move |c: &Arc<Progress>| {
+        c.phase(stages[0], 0.0, 1.0);
+        #[cfg(test)]
+        hold(c, go);
+        check(c)?;
+        let r = work(c);
+        match r {
+            Err(_) if c.is_cancelled() => Err(CANCELLED.to_string()),
+            Ok(v) => {
+                c.finish();
+                Ok(Box::new(v) as Box<dyn Any + Send>)
+            }
+            Err(e) => Err(e),
+        }
+    });
+    keep(a, job, finish, None, file, stages);
     true
 }
 
@@ -188,9 +268,14 @@ pub fn pump(a: &mut EditorApp) {
     }
 }
 
+/// A job with this title runs.
+pub fn runs(a: &EditorApp, title: &str) -> bool {
+    a.export_job.as_ref().is_some_and(|x| x.job.title == title)
+}
+
 pub fn view(a: &EditorApp) -> Option<JobView> {
     let x = a.export_job.as_ref()?;
-    Some(x.job.view(STAGES, x.file.clone()))
+    Some(x.job.view(x.stages, x.file.clone()))
 }
 
 pub fn cancel(a: &mut EditorApp) {

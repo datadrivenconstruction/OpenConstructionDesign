@@ -1064,8 +1064,37 @@ fn import(app: &mut EditorApp, st: &mut State) {
         return;
     };
     st.report.clear();
+    start_import(app, path);
+}
+
+/// Reads and parses the archive off the UI thread with its card and Cancel; the topics are
+/// written here once it is parsed. A Cancel writes nothing.
+pub(crate) fn start_import(app: &mut EditorApp, path: std::path::PathBuf) -> bool {
+    let project = app.ed.model.topic_project_tag();
+    let file = path.file_name().map(|n| n.to_string_lossy().into_owned());
+    crate::export_job::start_plain(
+        app,
+        "issues.bcf.import_title",
+        BCF_STAGES,
+        file,
+        move |c| {
+            let bytes = bcf::read_file(&path).map_err(|e| e.to_string())?;
+            c.phase(BCF_STAGES[1], 0.5, 1.0);
+            bcf::parse_archive(&bytes, &project).map_err(|e| e.to_string())
+        },
+        |app, parsed| {
+            let r = parsed.and_then(|p| bcf::import_parsed(&app.ed.model, p).map_err(|e| e.to_string()));
+            ST.with(|s| imported(app, &mut s.borrow_mut(), r));
+        },
+    )
+}
+
+/// Stages of a BCF import in the task card.
+pub const BCF_STAGES: &[&str] = &["job.stage.read", "job.stage.parse"];
+
+fn imported(app: &mut EditorApp, st: &mut State, r: Result<bcf::ImportReport, String>) {
     let c = &app.sh.cat;
-    match bcf::import_file(&app.ed.model, &path) {
+    match r {
         Ok(r) => {
             let n = r.created + r.updated;
             st.info = Some((
@@ -1099,7 +1128,7 @@ fn import(app: &mut EditorApp, st: &mut State) {
         Err(e) => {
             st.info = Some((
                 true,
-                c.tf("issues.bcf.import_failed", &[("error", &e.to_string())]),
+                c.tf("issues.bcf.import_failed", &[("error", &e)]),
             ));
         }
     }
@@ -1174,6 +1203,49 @@ pub(crate) fn layout_frame(app: &mut EditorApp, ctx: &egui::Context, form: bool)
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A BCF import is back at once with its card; done, its topics are in; cancelled, the
+    /// model is as it was.
+    #[test]
+    fn a_bcf_import_runs_off_the_ui_thread_and_a_cancel_writes_nothing() {
+        use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+        use std::sync::Arc;
+        use std::time::{Duration, Instant};
+        let src = ddc_model::Model::open(":memory:").unwrap();
+        src.topic_add(&ddc_model::Topic::new("crack in the slab")).unwrap();
+        let dir = std::env::temp_dir().join(format!("ddc-bcf-job-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("one.bcfzip");
+        bcf::export_file(&src, None, BcfVersion::V30, &file).unwrap();
+        for cancel in [true, false] {
+            let mut a = EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "test".into());
+            let before = (a.ed.model.content_hash().unwrap(), a.ed.model.change_head());
+            let go = Arc::new(AtomicBool::new(false));
+            crate::export_job::HOLD.with(|h| *h.borrow_mut() = Some(go.clone()));
+            let t = Instant::now();
+            assert!(start_import(&mut a, file.clone()));
+            assert!(t.elapsed() < Duration::from_millis(500), "the UI thread waited {:?}", t.elapsed());
+            let v = crate::shell::tasks_ui::current(&a).expect("the card shows the import");
+            assert_eq!((v.title, v.cancellable), ("issues.bcf.import_title", true));
+            if cancel {
+                crate::shell::tasks_ui::cancel(&mut a);
+            }
+            go.store(true, Relaxed);
+            while a.export_job.is_some() {
+                assert!(t.elapsed() < Duration::from_secs(60), "the import never ended");
+                crate::export_job::pump(&mut a);
+                std::thread::sleep(Duration::from_millis(2));
+            }
+            let n = a.ed.model.topic_list(None).unwrap().len();
+            if cancel {
+                assert_eq!(n, 0, "a cancel imports nothing");
+                assert_eq!((a.ed.model.content_hash().unwrap(), a.ed.model.change_head()), before);
+            } else {
+                assert_eq!(n, 1, "{:?}", ST.with(|s| s.borrow().info.clone()));
+            }
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     fn bx(lo: [f32; 3], hi: [f32; 3]) -> Aabb {
         Aabb {
