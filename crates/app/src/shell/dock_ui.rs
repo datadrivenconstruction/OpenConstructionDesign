@@ -486,6 +486,40 @@ impl EditorApp {
         }
     }
 
+    /// `sched-demo save|show|changed|sheet` for pictures: the walls tab stored as a view and
+    /// opened; then two walls selected, the sort changed, or the view placed on a new sheet.
+    pub(crate) fn sched_demo(&mut self, what: &str) -> Result<(), String> {
+        use crate::schedule::{views, Cat};
+        if views::list(&self.ed).is_empty() {
+            self.table.cat = Cat::Walls;
+            self.save_table_view();
+        }
+        let k = views::key(views::list(&self.ed).first().ok_or("no schedule view")?);
+        self.open_schedule_view(&k);
+        match what {
+            "save" => {}
+            "show" => {
+                self.ed.selection = self.ed.walls.iter().take(2).map(|w| crate::editor::Sel::Wall(w.id)).collect();
+            }
+            "changed" => {
+                let d = views::find(&self.ed, &k).ok_or("no schedule view")?;
+                let mut p = views::preset_of_def(&d).ok_or("not a table view")?;
+                p.sort = Some(("len".into(), false));
+                self.table.apply_preset(&self.ed, &p);
+            }
+            "sheet" => {
+                let name = crate::tr("schv.browser", &[]);
+                let s = ddc_model::SheetDef::new("A-601", &name);
+                let id = self.ed.model.add_sheet(&s).map_err(|e| e.to_string())?;
+                self.ed.reload().map_err(|e| e.to_string())?;
+                crate::sheet_view::place(&mut self.ed, id, &crate::sheet_view::Payload::Schedule(k), (40.0, 250.0), 0.0)?;
+                crate::sheet_view::open(id);
+            }
+            _ => return Err("sched-demo save|show|changed|sheet".into()),
+        }
+        Ok(())
+    }
+
     /// Writes the table's tab into the open view `key`.
     pub(crate) fn update_table_view(&mut self, key: &str) {
         use crate::schedule::views;
