@@ -39,8 +39,7 @@ jobs:
             done
           }
           scene tabs 'sched-demo save'
-          scene browser 'sched-demo browser
-fold left=1'
+          scene browser 'sched-demo browser\nfold left=1'
           ls shots
       - uses: actions/upload-artifact@v4
         if: always()
