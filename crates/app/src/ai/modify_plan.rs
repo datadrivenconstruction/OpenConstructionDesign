@@ -126,6 +126,8 @@ pub enum ToolAct {
     ViewVisibility { view: ddc_model::ViewKey, category: &'static str, visible: bool },
     /// A view's crop region; `None` clears it.
     ViewCrop { view: ddc_model::ViewKey, crop: Option<[f64; 4]> },
+    /// A view's phase and phase filter (`Model::set_view_phase`); `None` keeps the current one.
+    ViewPhase { view: ddc_model::ViewKey, phase: Option<i64>, filter: Option<ddc_model::PhaseFilter> },
     /// `None` keeps the current value.
     EditLevel { id: i64, name: Option<String>, elevation: Option<f64> },
     DeleteLevel { id: i64 },
@@ -209,6 +211,7 @@ pub enum ToolStep {
     EditCircuit { id: i64, spec: ddc_model::CircuitSpec },
     ViewVisibility { view: ddc_model::ViewKey, category: &'static str, visible: bool },
     ViewCrop { view: ddc_model::ViewKey, crop: Option<[f64; 4]> },
+    ViewPhase { view: ddc_model::ViewKey, to: ddc_model::ViewPhase },
     EditLevel { id: i64, name: String, elevation: f64 },
     DeleteLevel(i64),
     ViewProps { view: ddc_model::ViewKey, patch: crate::view_props::Patch },
@@ -592,6 +595,10 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
         }
         ToolStep::MassForm { mass, edit } => {
             m.edit_mass_form(*mass, |b| edit.form(b))?;
+            Ok(vec![])
+        }
+        ToolStep::ViewPhase { view, to } => {
+            m.set_view_phase(*view, *to)?;
             Ok(vec![])
         }
         ToolStep::Georef(e) => {
@@ -1149,6 +1156,18 @@ pub fn compile_tool(
             ToolStep::ViewVisibility { view: *view, category: *category, visible: *visible }
         }
         ToolAct::ViewCrop { view, crop } => ToolStep::ViewCrop { view: *view, crop: *crop },
+        ToolAct::ViewPhase { view, phase, filter } => {
+            let now = cx.ed.model.view_phase(*view)?;
+            let to = ddc_model::ViewPhase {
+                phase: phase.unwrap_or(now.phase),
+                filter: filter.unwrap_or(now.filter),
+            };
+            if to == now {
+                let why = "nothing to change: the view has that phase and filter already";
+                return Err(PlanError(CmdError::wire(ErrorCode::NoEffect, why.to_string())));
+            }
+            ToolStep::ViewPhase { view: *view, to }
+        }
         ToolAct::AddSystems(list) => ToolStep::AddSystems(list.clone()),
         ToolAct::SizeSystem { system, limit } => {
             let sizes = cx.ed.model.mep_plan_sizes(*system, *limit)?;
