@@ -92,16 +92,6 @@ pub(super) fn pset(c: &mut Ctx, project: u32, info: &ProjectInfo) {
     );
 }
 
-/// FILE_NAME name of an export: the project name as a file name.
-pub(super) fn file_name(model: &Model) -> String {
-    let info = load(model).unwrap_or_default();
-    let n: String = name(&info)
-        .chars()
-        .map(|c| if c.is_control() || r#"\/:*?"<>|"#.contains(c) { '_' } else { c })
-        .collect();
-    format!("{}.ifc", n.trim())
-}
-
 #[cfg(test)]
 mod tests {
     use crate::ifc::{export_ifc, import_ifc};

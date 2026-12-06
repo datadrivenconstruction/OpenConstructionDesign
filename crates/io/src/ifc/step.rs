@@ -15,10 +15,6 @@ use crate::job::{Progress, CANCELLED};
 /// End of every file, after the DATA section.
 pub(crate) const TRAILER: &str = "ENDSEC;\nEND-ISO-10303-21;\n";
 
-/// Name and version of the writer, in the header and the owner history of every file.
-pub(crate) const SOFTWARE: &str = "DDC OpenConstructionDesign";
-pub(crate) const VERSION: &str = env!("CARGO_PKG_VERSION");
-
 /// Everything before the first entity line.
 pub(crate) fn header(file_name: &str, schema: IfcSchema, stamp: &str) -> String {
     let view = if schema == IfcSchema::Ifc2x3 {
@@ -28,7 +24,6 @@ pub(crate) fn header(file_name: &str, schema: IfcSchema, stamp: &str) -> String 
     };
     let name = text(file_name);
     let schema = schema.header_name();
-    let app = format!("{SOFTWARE} {VERSION}");
     format!(
         "ISO-10303-21;\nHEADER;\n\
          FILE_DESCRIPTION(('ViewDefinition [{view}]'),'2;1');\n\
