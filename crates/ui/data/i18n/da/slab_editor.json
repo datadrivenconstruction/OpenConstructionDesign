@@ -1,0 +1,13 @@
+{
+ "tool.sketch.finish_tip": "Lukker omridset og opretter elementet (Enter)",
+ "tool.sketch.cancel_tip": "Kasserer hele omridset; værktøjet forbliver aktivt (Esc går ét punkt tilbage)",
+ "tool.sketch.cancel_none": "Intet tegnet endnu",
+ "tool.err.no_walls_picked": "Klik først på omridsets vægge",
+ "hint.floor.made": "Oprettet: Gulv · klik for den næste",
+ "hint.struct_slab.made": "Oprettet: Bærende dæk · klik for den næste",
+ "hint.ceiling.made": "Oprettet: Loft · klik for den næste",
+ "hint.roof.made": "Oprettet: Tag · klik for den næste",
+ "hint.ceiling.pick": "Loft: klik inden for en vægsløjfe · slå »Automatisk fra vægge« fra for at tegne omridset",
+ "cmd.arch.floor.gloss": "dæk på etagen",
+ "cmd.arch.ceiling.gloss": "nedhængt, under dækket"
+}
