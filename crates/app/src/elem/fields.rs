@@ -778,6 +778,8 @@ pub fn is_doc(table: &str) -> bool {
 
 #[path = "doc_fields.rs"]
 mod docs;
+#[path = "step_fields.rs"]
+mod steps;
 
 /// The property by its name, when element `id` has it.
 pub fn find(m: &Model, table: &str, id: i64, name: &str) -> Option<&'static Field> {
@@ -1089,6 +1091,8 @@ pub static FIELDS: &[Field] = &[
                 Ok(())
             })
         }),
+    // the history panel's step edits (arguments, suppression, order, removal, modifiers, marker)
+    field!("mass", "features", "list", "JSON of the timeline steps in their order and the roll-back marker", [], steps::features_get, steps::features_set),
     plain!("toposolid", "name", "text", "", ["name"], Model::toposolid, Model::update_toposolid, name),
     material!("toposolid", Model::toposolid, Model::update_toposolid),
     plain!("toposolid", "points", "path", "m", ["points"], Model::toposolid, Model::update_toposolid, points),
@@ -1129,6 +1133,8 @@ pub static FIELDS: &[Field] = &[
             comp_w(m, id, &s)
         }),
     plain!("comp", "mirror", "yesno", "", ["mirror"], Model::component, comp_w, mirror),
+    // the joints panel's actions: add, delete, limits, drive; one per call, one undo step each
+    field!("comp", "joints", "list", "JSON list of the joints of the component, angles in degrees, slides in m", [], steps::joints_get, steps::joints_set),
     plain!("rebar_set", "rtype", "int", "bar type id", ["rtype"], rebar_r, Model::update_rebar_set, rtype),
     plain!("rebar_set", "mark", "text", "", ["mark"], rebar_r, Model::update_rebar_set, mark),
     field!("analytical_adj", "start", "point", "m, offset of the axis start", ["dax", "day", "daz"],
