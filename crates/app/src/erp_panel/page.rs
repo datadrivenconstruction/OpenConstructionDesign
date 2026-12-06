@@ -131,7 +131,7 @@ fn head(a: &EditorApp, ui: &mut egui::Ui, acts: &mut Vec<Act>) {
     dock_ui::head(ui, |ui| {
         ui.label(th.rich(Role::PanelHeader, &c.t("erp_panel.title")));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if fold::fold_button(ui, th, false, &c.t("dock.fold"), &keys).clicked() {
+            if crate::shell::panel_fold::chevron(ui, th, c, &keys, "props", None) {
                 acts.push(Act::Fold);
             }
             let (label, tip) = (c.t("props.title"), c.t("erp_panel.to_props"));

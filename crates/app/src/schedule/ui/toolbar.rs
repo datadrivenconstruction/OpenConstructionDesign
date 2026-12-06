@@ -269,6 +269,9 @@ impl View {
         if bar_icon(ui, th, "close", true, &t("schv.close"), &t("schv.close_tip"), "").clicked() {
             acts.push(Action::Close);
         }
+        if crate::shell::panel_fold::chevron_tr(ui, th, "table") {
+            acts.push(Action::Fold);
+        }
         let show = bar_icon(ui, th, "zoom-sel", !rows.is_empty(), &t("schv.show"), &t("schv.show_tip"), &t("schv.show_none"));
         if show.clicked() {
             acts.push(Action::Show(rows));

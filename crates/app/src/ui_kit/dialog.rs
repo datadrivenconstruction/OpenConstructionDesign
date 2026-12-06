@@ -227,12 +227,18 @@ impl<'o> Dialog<'o> {
         let overflow_id = id.with("overflow");
         let overflowed = !scroll && ctx.data(|d| d.get_temp::<bool>(overflow_id)).unwrap_or(false);
         let saved = geom_get(&key);
+        // the tool windows collapse to their header: one control for every one of them
+        let foldable = title_bar && !collapsible && resizable && !hud && open.is_some();
+        let fold_key = format!("{key}#fold");
+        let folded = foldable && geom_get(&fold_key).is_some_and(|g| g[0] > 0.5);
+        let resizable = resizable && !folded;
         let mut is_open = open.as_deref().copied().unwrap_or(true);
         // one header for every window: title on the left, the close cross on the right; egui's
         // own bar centres its title, so only a collapsible window keeps it
         let own_header = title_bar && !collapsible;
         let header = own_header.then(|| (title.text().to_owned(), open.is_some()));
         let mut crossed = false;
+        let mut fold_clicked = false;
         let mut win = egui::Window::new(title)
             .id(id)
             .title_bar(title_bar && !own_header)
@@ -293,7 +299,12 @@ impl<'o> Dialog<'o> {
             // the header lives inside the width the class sets: it never widens the window
             let body = |ui: &mut egui::Ui| {
                 if let Some((text, closable)) = &header {
-                    crossed = dialog_header(ui, text, *closable, mirrored);
+                    let (x, f) = dialog_header(ui, text, *closable, mirrored, foldable.then_some(folded));
+                    crossed = x;
+                    fold_clicked = f;
+                }
+                if folded {
+                    return None;
                 }
                 if scroll || overflowed {
                     let top = ui.cursor().min.y;
@@ -329,9 +340,9 @@ impl<'o> Dialog<'o> {
                         mesh.add_triangle(0, 2, 3);
                         ui.painter().add(egui::Shape::mesh(mesh));
                     }
-                    out.inner
+                    Some(out.inner)
                 } else {
-                    add(ui)
+                    Some(add(ui))
                 }
             };
             let out = match (fixed_w, stable) {
@@ -371,12 +382,16 @@ impl<'o> Dialog<'o> {
             }
         }
         // a collapsed window has no body: its size is unknown and must not replace the saved one
-        if let (Some(r), Some(body), None) = (&resp, measured, anchor) {
+        if fold_clicked {
+            geom_put(&fold_key, [if folded { 0.0 } else { 1.0 }, 0.0, 0.0, 0.0]);
+            ctx.request_repaint();
+        }
+        if let (Some(r), Some(body), None, false) = (&resp, measured, anchor, folded) {
             let p = clamp_pos(r.response.rect.min, screen);
             let s = if resizable { body } else { Vec2::ZERO };
             remember_if_moved(ctx, id, &key, [p.x, p.y, s.x, s.y]);
         }
-        resp
+        resp.map(|r| egui::InnerResponse::new(r.inner.flatten(), r.response))
     }
 }
 
@@ -400,20 +415,34 @@ pub const CROSS: &str = "\u{2715}";
 
 /// Window header: the title on the left in the dialog-title style, elided to the room it has,
 /// the close cross on the right when the window can close, a rule below. True on the cross.
-pub fn dialog_header(ui: &mut egui::Ui, title: &str, closable: bool, mirrored: bool) -> bool {
+///
+/// `fold` is `Some(folded)` for a window that can collapse to this header: a chevron beside the
+/// cross and a double-click on the header flip it (the second result).
+pub fn dialog_header(
+    ui: &mut egui::Ui,
+    title: &str,
+    closable: bool,
+    mirrored: bool,
+    fold: Option<bool>,
+) -> (bool, bool) {
     let th = ddc_ui::theme::of(ui.ctx());
     let mut crossed = false;
+    let mut toggled = false;
     let layout = match mirrored {
         true => Layout::right_to_left(egui::Align::Center),
         false => Layout::left_to_right(egui::Align::Center),
     };
     let line = Vec2::new(ui.available_size_before_wrap().x, ui.spacing().interact_size.y);
+    if fold.is_some() {
+        let hit = crate::shell::panel_fold::head_hit(ui, "window", line.y);
+        toggled |= hit.double_clicked();
+    }
     ui.allocate_ui_with_layout(line, layout, |ui| {
         let cross_w = if closable {
             th.d().control + 4.0 + ui.spacing().item_spacing.x
         } else {
             0.0
-        };
+        } + if fold.is_some() { 24.0 + ui.spacing().item_spacing.x } else { 0.0 };
         let room = (ui.available_width() - cross_w).max(0.0);
         ui.allocate_ui(Vec2::new(room, th.d().control), |ui| {
             ui.set_min_width(room);
@@ -433,11 +462,18 @@ pub fn dialog_header(ui: &mut egui::Ui, title: &str, closable: bool, mirrored: b
                 let named = egui::WidgetInfo::labeled(egui::WidgetType::Button, true, CROSS);
                 b.widget_info(|| named.clone());
                 crossed = b.clicked();
+                if let Some(folded) = fold {
+                    toggled |= crate::shell::panel_fold::chevron_window(ui, &th, title, folded);
+                }
+            });
+        } else if let Some(folded) = fold {
+            ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
+                toggled |= crate::shell::panel_fold::chevron_window(ui, &th, title, folded);
             });
         }
     });
     ui.separator();
-    crossed
+    (crossed, toggled)
 }
 
 /// Runs the body in a child of exactly width `w`: a row wider than that is clipped at the frame

@@ -384,14 +384,25 @@ pub fn fold_button(
     title: &str,
     keys: &str,
 ) -> egui::Response {
+    fold_button_at(ui, th, vec2(if left { -1.0 } else { 1.0 }, 0.0), title, keys)
+}
+
+/// The same chevron pointing along the unit vector `to`.
+pub fn fold_button_at(
+    ui: &mut egui::Ui,
+    th: &Theme,
+    to: egui::Vec2,
+    title: &str,
+    keys: &str,
+) -> egui::Response {
     let (r, resp) = ui.allocate_exact_size(egui::Vec2::splat(24.0), Sense::click());
     let label = title.to_string();
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &label));
     let fg = widgets::paint_state(ui, th, r, &resp, false);
     let c = r.center();
-    let s = if left { 2.0 } else { -2.0 };
+    let side = vec2(-to.y, to.x);
     ui.painter().add(egui::Shape::line(
-        vec![c + vec2(s, -4.0), c + vec2(-s, 0.0), c + vec2(s, 4.0)],
+        vec![c - to * 2.0 + side * 4.0, c + to * 2.0, c - to * 2.0 - side * 4.0],
         egui::Stroke::new(1.5, fg),
     ));
     widgets::rich_tooltip(resp, th, title, "", keys)

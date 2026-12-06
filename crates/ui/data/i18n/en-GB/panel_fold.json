@@ -1,0 +1,8 @@
+{
+ "panel_fold.collapse": "Collapse {name}",
+ "panel_fold.expand": "Expand {name}",
+ "panel_fold.name.table": "Schedule table",
+ "cmd.ui.panel.fold.ai_chat": "Panel: collapse/expand AI assistant",
+ "cmd.ui.panel.fold.table": "Panel: collapse/expand Schedule table",
+ "cmd.ui.panel.fold.help": "Panel: collapse/expand Commands and keys"
+}
