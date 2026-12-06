@@ -26,6 +26,18 @@ pub fn note(ctx: &egui::Context, hud: &Hud) {
     });
 }
 
+/// A bar of the window (the tool options) stands where cards of the bottom corners would: they clear it.
+pub fn note_rect(ctx: &egui::Context, r: Rect) {
+    let pass = ctx.cumulative_pass_nr();
+    ctx.data_mut(|d| {
+        let v = d.get_temp_mut_or_default::<(u64, Vec<Rect>)>(id());
+        if v.0 != pass {
+            *v = (pass, vec![]);
+        }
+        v.1.push(r);
+    });
+}
+
 /// What was reported this frame or the last one; nothing once no such view is drawn.
 pub fn rects(ctx: &egui::Context) -> Vec<Rect> {
     let pass = ctx.cumulative_pass_nr();
@@ -186,5 +198,15 @@ mod tests {
         ddc_ui::frecency::note("view.zoom_fit");
         run(&mut a, &ctx, size, t);
         assert_clear(&ctx, &a, "ddc.quick.bar", area_of(&ctx, "ddc.quick.bar"));
+    }
+
+    /// T2.4: a bar of the window reported with `note_rect` keeps the recent-commands card off it.
+    #[test]
+    fn a_noted_bar_moves_the_card_above_it() {
+        let ctx = egui::Context::default();
+        note_rect(&ctx, Rect::from_min_max(egui::pos2(0.0, 560.0), egui::pos2(800.0, 600.0)));
+        let want = Rect::from_min_size(egui::pos2(10.0, 540.0), egui::vec2(200.0, 40.0));
+        assert!(rects(&ctx).iter().any(|r| r.intersects(want)));
+        assert!(bottom_for(want, &rects(&ctx)) <= 560.0 - STEP + 0.01);
     }
 }
