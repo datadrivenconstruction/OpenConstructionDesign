@@ -1,0 +1,13 @@
+{
+ "ai.plan.cut_apply_tip": "Inilalapat ngayon ang {n} tapos na pagbabago bilang isang hakbang ng undo; ang hindi naabot ng turn ay maiiwan.",
+ "ai.ask.go_msg": "Gawin na ang plano gamit ang mga sagot na ito, nang wala nang ibang tanong.",
+ "ai.ask.send_tip": "Ipinapadala ang mga markadong sagot; gagawin ng AI assistant ang plano mula rito.",
+ "ai.ask.send_off": "Pumili muna ng sagot o isulat ang sarili mong sagot.",
+ "ai.ask.next_tip": "Pupunta sa susunod na tanong; mananatili ang markadong sagot.",
+ "ai.ask.start_tip": "Ang AI assistant ang magpapasya sa mga bukas pa at sasabihin kung ano ang ipinalagay nito.",
+ "norms.param.Purpose": "Gamit",
+ "norms.param.Occupants": "Bilang ng tao",
+ "norms.param.EvacuationExit": "Labasang pang-evacuation",
+ "norms.param.Accessible": "Madaling ma-access",
+ "norms.param.Headroom": "Taas ng daanan"
+}

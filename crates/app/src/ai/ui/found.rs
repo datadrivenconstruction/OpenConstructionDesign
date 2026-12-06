@@ -47,6 +47,28 @@ pub fn headline(cat: &Catalog, f: &Found) -> String {
     cat.tf("ai_found.found.line", &[("what", &what), ("count", &count_line(cat, f))])
 }
 
+/// The filter as the person reads it: a category code (`comp`, `category=wall`) becomes the
+/// category's name in the interface language; the rest of the filter stays as written.
+pub fn what_text(cat: &Catalog, what: &str) -> String {
+    let named = |code: &str| {
+        if code.is_empty() || code == "other" {
+            return None;
+        }
+        ["ai.ctx.cat", "req.cat", "view_gfx.cat"].iter().find_map(|p| {
+            let key = format!("{p}.{code}");
+            let t = cat.t(&key);
+            (t != key).then_some(t)
+        })
+    };
+    what.split(' ')
+        .map(|w| {
+            let code = w.strip_prefix("category=").or_else(|| w.strip_prefix("cat=")).unwrap_or(w);
+            named(code).unwrap_or_else(|| w.to_string())
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 fn lit(keys: &[Key]) -> Vec<ElKey> {
     keys.iter().map(Key::el).collect()
 }
@@ -75,7 +97,8 @@ pub fn card(
                 .wrap(),
             );
             if !f.what.is_empty() {
-                kit::elided_label(ui, &f.what, th.font(Role::Caption), th.c("text.secondary"));
+                let what = what_text(cat, &f.what);
+                kit::elided_label(ui, &what, th.font(Role::Caption), th.c("text.secondary"));
             }
             if n == 0 {
                 kit::caption(ui, th, &cat.t("ai_found.found.none"));

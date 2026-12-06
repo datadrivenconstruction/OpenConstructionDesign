@@ -878,7 +878,7 @@ pub fn card(
     st.values.busy = f.busy;
     if !cx.palette_open && !confirm_open {
         // Ctrl+Enter follows the button: armed only while no reason holds Apply off
-        let why = apply_why(f, plan, stale, st.values.choosing(f.busy), st.cut_holds());
+        let why = apply_reason(st, cx, plan, f);
         keyboard(ui, st, plan, apply_armed(why), acts);
     }
     let top = ui.cursor().min;
@@ -957,8 +957,8 @@ pub fn card(
     }
 }
 
-/// A turn that a limit stopped left a plan that may lack parts: the card says so, offers to go
-/// on from here, and Apply waits until the person accepts the plan as it is.
+/// A turn that a limit stopped left a plan that may lack parts: the card says so and offers to go
+/// on from here; Apply waits for "Apply the plan as it is" beside it (`actions`).
 fn cut_note(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) {
     if !st.plan_cut {
         return;
@@ -976,7 +976,6 @@ fn cut_note(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) 
             }
         }
     });
-    kit::checkbox(ui, th, &mut st.plan_cut_ok, &cat.t("ai.plan.cut_accept"));
 }
 
 /// The files a delivery card writes after Apply: ticked as the assistant asked, the person's
@@ -1042,7 +1041,7 @@ pub fn actions(
     // the `ai.reject` command asked for the same question the button asks
     asking |= take_ask(f.plan_rev);
     let stale = draft_stale(cx, plan.compiled.base_head, f.stale);
-    let reason = apply_why(f, plan, stale, st.values.choosing(f.busy), st.cut_holds());
+    let reason = apply_reason(st, cx, plan, f);
     let reason_text = reason.map(|(key, tone)| (cat.t(key), tone));
     if asking {
         let hint = cat.t("ai.plan.reject_ask.hint");
@@ -1078,6 +1077,9 @@ pub fn actions(
                 .clicked()
             {
                 acts.push(Action::Apply);
+            }
+            if st.cut_holds() {
+                as_is_button(ui, cx, plan, f, stale, st.values.choosing(f.busy), acts);
             }
             if Button::quiet(&cat.t("ai.plan.reject"))
                 .show(ui, th)
@@ -1337,6 +1339,27 @@ fn apply_why_of(w: &WhyIn) -> Option<(&'static str, Tone)> {
         Some(("ai.state.recomputing", Tone::Muted))
     } else {
         None
+    }
+}
+
+/// Why Apply is off for the card on screen; the button, Ctrl+Enter and Enter on the canvas
+/// all read this one answer.
+pub(super) fn apply_reason(st: &PanelUi, cx: &Cx<'_>, plan: &PlanView, f: &Facts) -> Option<(&'static str, Tone)> {
+    let stale = draft_stale(cx, plan.compiled.base_head, f.stale);
+    apply_why(f, plan, stale, st.values.choosing(f.busy), st.cut_holds())
+}
+
+/// The explicit partial Apply of a plan a limit cut short: off only for the other reasons.
+fn as_is_button(ui: &mut Ui, cx: &Cx<'_>, plan: &PlanView, f: &Facts, stale: bool, choosing: bool, acts: &mut Vec<Action>) {
+    let (th, cat) = (cx.th, cx.cat);
+    let other = apply_why(f, plan, stale, choosing, false);
+    let n = review::accepted(&plan.items).0.to_string();
+    let tip = match other {
+        Some((key, _)) => cat.t(key),
+        None => cat.tf("ai.plan.cut_apply_tip", &[("n", &n)]),
+    };
+    if Button::secondary(&cat.t("ai.plan.cut_accept")).enabled(apply_armed(other)).tooltip(&tip, "").show(ui, th).clicked() {
+        acts.push(Action::ApplyAsIs);
     }
 }
 

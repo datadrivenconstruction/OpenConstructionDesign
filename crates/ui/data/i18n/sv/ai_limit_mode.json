@@ -20,7 +20,7 @@
  "ai.limit.name_filtered": "modelltjänstens filter",
  "ai.limit.name_empty": "ett tomt svar",
  "ai.plan.cut": "Planen är ofullständig: turen stoppade vid {what}. Allt som blev klart innan finns här, men delar saknas.",
- "ai.plan.cut_first": "Planen är ofullständig. Fortsätt härifrån eller bocka i ”Använd planen som den är”.",
+ "ai.plan.cut_first": "Planen är ofullständig. Fortsätt härifrån eller klicka på ”Använd planen som den är” bredvid den här knappen.",
  "ai.plan.cut_accept": "Använd planen som den är",
  "ai.err.limit_calls": "Stoppade vid gränsen på {n} verktygsanrop i en tur. Det som hittills gjorts finns kvar i chatten och i utkastet.",
  "ai.settings.project_cost": "Spendera högst, per projekt",

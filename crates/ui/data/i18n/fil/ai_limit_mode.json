@@ -20,7 +20,7 @@
  "ai.limit.name_filtered": "filter ng serbisyo ng modelo",
  "ai.limit.name_empty": "isang walang lamang sagot",
  "ai.plan.cut": "Hindi kumpleto ang plano: huminto ang turn sa {what}. Narito ang lahat ng natapos kanina, ngunit may kulang na bahagi.",
- "ai.plan.cut_first": "Hindi kumpleto ang plano. Magpatuloy mula rito, o lagyan ng tsek ang “Ilapat ang plano nang ganito”.",
+ "ai.plan.cut_first": "Hindi kumpleto ang plano. Magpatuloy mula rito, o i-click ang “Ilapat ang plano nang ganito” sa tabi ng button na ito.",
  "ai.plan.cut_accept": "Ilapat ang plano nang ganito",
  "ai.err.limit_calls": "Huminto sa limitasyon na {n} tawag sa tool sa isang turn. Ang nagawa na ay nananatili sa chat at sa draft.",
  "ai.settings.project_cost": "Gumastos nang hindi hihigit sa, bawat proyekto",

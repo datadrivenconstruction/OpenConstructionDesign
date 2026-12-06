@@ -38,7 +38,7 @@
  "ai.check.rule.unset": "Regel {1} konnte nicht angewendet werden: {2} ist nicht gesetzt",
  "norms.fields_missing": "Einige Regeln lesen Projektparameter, die dieses Projekt noch nicht hat: {names}.",
  "norms.fields_add": "Parameter hinzufügen",
- "norms.fields_add_tip": "Ergänzt für Räume Zweck und Belegung, für Türen FluchtausgangEvakuierung und Barrierefrei. Sie erscheinen im Eigenschaftenfenster. Ein Rückgängig-Schritt.",
+ "norms.fields_add_tip": "Ergänzt für Räume Zweck und Belegung, für Türen Fluchtausgang und Barrierefrei. Sie erscheinen im Eigenschaftenfenster. Ein Rückgängig-Schritt.",
  "norms.fields_added": "Normparameter ergänzt",
  "norms.building": "Gebäude (für die Regel zur Treppenbreite)",
  "norms.class_none": "Brandklasse nicht gesetzt",
