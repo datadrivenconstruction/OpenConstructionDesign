@@ -1,5 +1,6 @@
 {
  "undo.action": "בטל",
  "undo.action_keys": "בטל ({keys})",
- "undo.ai_applied": "השינויים הוחלו"
+ "undo.ai_applied": "השינויים הוחלו",
+ "undo.ai_step": "AI: {title}"
 }

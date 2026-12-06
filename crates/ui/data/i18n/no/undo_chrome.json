@@ -1,5 +1,6 @@
 {
  "undo.action": "Angre",
  "undo.action_keys": "Angre ({keys})",
- "undo.ai_applied": "Endringer brukt"
+ "undo.ai_applied": "Endringer brukt",
+ "undo.ai_step": "AI: {title}"
 }

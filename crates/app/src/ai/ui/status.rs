@@ -517,7 +517,7 @@ pub fn from_panel(
     let ready = !st.profiles.is_empty() && st.active_ready();
     Inputs {
         work,
-        asking: !f.busy && !super::asks::waiting(&st.log).is_empty(),
+        asking: !f.busy && !st.restored && !super::asks::waiting(&st.log).is_empty(),
         draft: f.plan.as_ref().is_some_and(|p| !p.items.is_empty() || !p.diff.is_empty()),
         key_rejected,
         connected: ready.then(|| {

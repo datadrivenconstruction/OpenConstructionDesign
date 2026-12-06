@@ -75,8 +75,23 @@ impl Editor {
 
     /// Name of the step Ctrl+Z (`undo`) or Ctrl+Y would take, `None` when that stack is empty.
     pub fn next_label(&self, undo: bool) -> Option<String> {
-        let c = if undo { self.undo.last() } else { self.redo.last() };
-        c.map(step_name)
+        let (c, id) = if undo {
+            (self.undo.last(), self.undo_ids.last())
+        } else {
+            (self.redo.last(), self.redo_ids.last())
+        };
+        let named = id.and_then(|i| self.step_names.iter().find(|(k, _)| k == i));
+        named.map(|(_, n)| n.clone()).or_else(|| c.map(step_name))
+    }
+
+    /// Gives the step on top of the undo stack its own name, shown as written.
+    pub fn name_top_step(&mut self, name: String) {
+        let Some(id) = self.top_entry() else {
+            return;
+        };
+        let (undo, redo) = (&self.undo_ids, &self.redo_ids);
+        self.step_names.retain(|(k, _)| *k != id && (undo.contains(k) || redo.contains(k)));
+        self.step_names.push((id, name));
     }
 
     /// The next Ctrl+Z takes back journal rows: no drag or drawing in progress cancels first,
