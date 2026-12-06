@@ -1,0 +1,11 @@
+{
+ "opt.wall_line": "Locatielijn",
+ "opt.wall_line.left": "Linkerzijde",
+ "opt.wall_line.centre": "Midden",
+ "opt.wall_line.right": "Rechterzijde",
+ "opt.wall_line.tip": "Welke lijn van de wand de getekende punten volgen",
+ "opt.wall_offset": "Verschuiving",
+ "opt.wall_offset.tip": "Zijdelingse verschuiving van de wand t.o.v. de lijn (positief naar links)",
+ "opt.wall_chain": "Keten",
+ "opt.wall_chain.tip": "Elke wand begint waar de vorige eindigt"
+}

@@ -1,0 +1,11 @@
+{
+ "opt.wall_line": "Linha de localização",
+ "opt.wall_line.left": "Face esquerda",
+ "opt.wall_line.centre": "Centro",
+ "opt.wall_line.right": "Face direita",
+ "opt.wall_line.tip": "Que linha da parede os pontos desenhados seguem",
+ "opt.wall_offset": "Deslocamento",
+ "opt.wall_offset.tip": "Deslocamento lateral da parede em relação à linha (positivo à esquerda)",
+ "opt.wall_chain": "Cadeia",
+ "opt.wall_chain.tip": "Cada parede começa onde a anterior terminou"
+}

@@ -1,0 +1,11 @@
+{
+ "opt.wall_line": "Helyvonal",
+ "opt.wall_line.left": "Bal oldal",
+ "opt.wall_line.centre": "Közép",
+ "opt.wall_line.right": "Jobb oldal",
+ "opt.wall_line.tip": "A fal melyik vonalát követik a rajzolt pontok",
+ "opt.wall_offset": "Eltolás",
+ "opt.wall_offset.tip": "A fal oldalirányú eltolása a helyvonaltól (balra pozitív)",
+ "opt.wall_chain": "Lánc",
+ "opt.wall_chain.tip": "Minden fal az előző végéről indul"
+}

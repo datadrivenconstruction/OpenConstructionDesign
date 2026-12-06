@@ -1,0 +1,11 @@
+{
+ "opt.wall_line": "خط جایابی",
+ "opt.wall_line.left": "وجه چپ",
+ "opt.wall_line.centre": "مرکز",
+ "opt.wall_line.right": "وجه راست",
+ "opt.wall_line.tip": "نقاط ترسیم‌شده کدام خط دیوار را دنبال می‌کنند",
+ "opt.wall_offset": "انحراف",
+ "opt.wall_offset.tip": "جابه‌جایی جانبی دیوار از خط جایابی (مثبت به چپ)",
+ "opt.wall_chain": "زنجیره",
+ "opt.wall_chain.tip": "هر دیوار از انتهای دیوار قبلی شروع می‌شود"
+}

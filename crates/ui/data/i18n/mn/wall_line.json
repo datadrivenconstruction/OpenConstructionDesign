@@ -1,0 +1,11 @@
+{
+ "opt.wall_line": "Байрлалын шугам",
+ "opt.wall_line.left": "Зүүн тал",
+ "opt.wall_line.centre": "Төв",
+ "opt.wall_line.right": "Баруун тал",
+ "opt.wall_line.tip": "Зурсан цэгүүд ханын аль шугамыг дагах вэ",
+ "opt.wall_offset": "Шилжилт",
+ "opt.wall_offset.tip": "Ханыг шугамаас хажуугийн шилжилт (зүүн тийш эерэг)",
+ "opt.wall_chain": "Гинж",
+ "opt.wall_chain.tip": "Хана бүр өмнөхийн төгсгөлөөс эхэлнэ"
+}

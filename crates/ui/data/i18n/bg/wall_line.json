@@ -1,0 +1,11 @@
+{
+ "opt.wall_line": "Линия на положение",
+ "opt.wall_line.left": "Лява страна",
+ "opt.wall_line.centre": "Център",
+ "opt.wall_line.right": "Дясна страна",
+ "opt.wall_line.tip": "Коя линия на стената следват начертаните точки",
+ "opt.wall_offset": "Отместване",
+ "opt.wall_offset.tip": "Странично отместване на стената от линията (положително наляво)",
+ "opt.wall_chain": "Верига",
+ "opt.wall_chain.tip": "Всяка стена започва от края на предишната"
+}

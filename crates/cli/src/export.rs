@@ -353,7 +353,8 @@ pub fn add_auto_sheets(m: &mut Model) -> Result<(), String> {
             let names: Vec<&str> = levels.iter().map(|l| l.1.as_str()).collect();
             return Err(format!("--view plan:{name}: no such level; the model has {}", names.join(", ")));
         };
-        let (_, ids) = m.add_plan_sheet_set("View", &tpl, &[l.0], 100.0, (176.4, 172.3)).map_err(|e| e.to_string())?;
+        let (scale, center) = fit_plans(m, &[l.0], &tpl)?;
+        let (_, ids) = m.add_plan_sheet_set("View", &tpl, &[l.0], scale, center).map_err(|e| e.to_string())?;
         *VIEW_SHEETS.lock().map_err(|e| e.to_string())? = Some(ids);
         return Ok(());
     }
@@ -368,9 +369,46 @@ pub fn add_auto_sheets(m: &mut Model) -> Result<(), String> {
     if levels.is_empty() {
         return Err("--auto-sheets: the model has no level to make a plan sheet from".into());
     }
-    m.add_plan_sheet_set("Plans", &tpl, &levels, 100.0, (176.4, 172.3)).map_err(|e| e.to_string())?;
+    let (scale, center) = fit_plans(m, &levels, &tpl)?;
+    m.add_plan_sheet_set("Plans", &tpl, &levels, scale, center).map_err(|e| e.to_string())?;
     Ok(())
 }
+
+/// Preferred plan scale denominators, finest first.
+const PLAN_SCALES: [f64; 20] = [
+    20.0, 25.0, 30.0, 40.0, 50.0, 60.0, 75.0, 100.0, 125.0, 150.0, 200.0, 250.0, 300.0, 400.0, 500.0, 600.0, 750.0, 1000.0, 1500.0, 2000.0,
+];
+
+/// Share of the free drawing area the largest plan may fill.
+pub const PLAN_FILL_MAX: f64 = 0.85;
+
+/// The finest scale at which the biggest level plan fills at most `PLAN_FILL_MAX` of the area
+/// above the title block, and the sheet point that centres the plan in that area.
+pub fn fit_plans(m: &Model, levels: &[i64], tpl: &ddc_model::SheetDef) -> Result<(f64, (f64, f64)), String> {
+    let reg = ddc_io::sheets::Region::of(&tpl.standard, &tpl.paper).map_err(|e| e.0)?;
+    let (x0, x1) = (reg.frame[0], reg.frame[2]);
+    let (y0, y1) = (reg.stamp[1], reg.frame[3]);
+    let (mut w, mut h) = (0.0f64, 0.0f64);
+    for l in levels {
+        let grids = m.grid_axes(Some(*l)).map_err(|e| e.to_string())?;
+        let v = m
+            .plan_view(&ddc_model::PlanViewSpec { level: *l, cut_height: ddc_model::DEFAULT_CUT, grids })
+            .map_err(|e| e.to_string())?;
+        let b = ddc_io::sheets::extent(&v);
+        w = w.max(b[2] - b[0]);
+        h = h.max(b[3] - b[1]);
+    }
+    let (aw, ah) = (x1 - x0 - 2.0 * PLAN_PAD, y1 - y0 - 2.0 * PLAN_PAD);
+    let scale = PLAN_SCALES
+        .iter()
+        .copied()
+        .find(|s| w * 1000.0 / s <= aw * PLAN_FILL_MAX.sqrt() && h * 1000.0 / s <= ah * PLAN_FILL_MAX.sqrt())
+        .unwrap_or(PLAN_SCALES[PLAN_SCALES.len() - 1]);
+    Ok((scale, ((x0 + x1) / 2.0, (y0 + y1) / 2.0)))
+}
+
+/// Margin kept between the plan and the frame, mm.
+const PLAN_PAD: f64 = 8.0;
 
 /// The sheets to write: the `--view` ones when given, else all.
 fn export_sheet_list(m: &Model) -> Result<Vec<(i64, ddc_model::SheetDef)>, String> {
@@ -459,4 +497,42 @@ fn svg_sheets(m: &Model, out: &Path, first: &Path, force: bool) -> Result<Vec<St
         }
     }
     Ok(warns)
+}
+
+#[cfg(test)]
+mod fit_tests {
+    use super::*;
+    use ddc_model::{LayerSpec, WallSpec};
+
+    fn box_model(w: f64, h: f64) -> (Model, i64) {
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("L1", 0.0).unwrap();
+        let wt = m.add_wall_type("w", &[LayerSpec { material: "brick".into(), thickness: 0.2 }]).unwrap();
+        let c = [(0.0, 0.0), (w, 0.0), (w, h), (0.0, h), (0.0, 0.0)];
+        for p in c.windows(2) {
+            let s = WallSpec { a: p[0], b: p[1], level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
+            m.add_wall(&s).unwrap();
+        }
+        (m, lv)
+    }
+
+    /// J2: a small and a large building both land on their sheet at a scale that fills 40-85 %
+    /// of the free area, centred above the title block.
+    #[test]
+    fn auto_sheet_scale_fits_the_plan_to_the_sheet() {
+        let tpl = ddc_model::SheetDef::new("A-101", "Plan");
+        let reg = ddc_io::sheets::Region::of(&tpl.standard, &tpl.paper).unwrap();
+        let area = (reg.frame[2] - reg.frame[0]) * (reg.frame[3] - reg.stamp[1]);
+        for (w, h) in [(6.0, 4.0), (30.0, 20.0), (120.0, 80.0)] {
+            let (m, lv) = box_model(w, h);
+            let (scale, c) = fit_plans(&m, &[lv], &tpl).unwrap();
+            let v = m
+                .plan_view(&ddc_model::PlanViewSpec { level: lv, cut_height: ddc_model::DEFAULT_CUT, grids: vec![] })
+                .unwrap();
+            let b = ddc_io::sheets::extent(&v);
+            let fill = (b[2] - b[0]) * (b[3] - b[1]) * 1e6 / (scale * scale) / area;
+            assert!((0.4..=PLAN_FILL_MAX).contains(&fill), "{w}x{h}: 1:{scale} fills {fill:.2}");
+            assert!(c.0 > reg.frame[0] && c.0 < reg.frame[2] && c.1 > reg.stamp[1] && c.1 < reg.frame[3], "{c:?}");
+        }
+    }
 }

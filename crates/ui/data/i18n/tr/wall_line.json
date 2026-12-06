@@ -1,0 +1,11 @@
+{
+ "opt.wall_line": "Konum çizgisi",
+ "opt.wall_line.left": "Sol yüz",
+ "opt.wall_line.centre": "Orta",
+ "opt.wall_line.right": "Sağ yüz",
+ "opt.wall_line.tip": "Çizilen noktaların duvarın hangi çizgisini izlediği",
+ "opt.wall_offset": "Öteleme",
+ "opt.wall_offset.tip": "Duvarın konum çizgisinden yan kayması (sola pozitif)",
+ "opt.wall_chain": "Zincir",
+ "opt.wall_chain.tip": "Her duvar bir öncekinin bittiği yerden başlar"
+}
