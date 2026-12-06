@@ -20,7 +20,7 @@
  "ai.limit.name_filtered": "el filtro del servicio del modelo",
  "ai.limit.name_empty": "una respuesta vacía",
  "ai.plan.cut": "Plan incompleto: el turno se detuvo en {what}. Todo lo terminado antes está aquí, pero faltan partes.",
- "ai.plan.cut_first": "El plan está incompleto. Continúa desde aquí o marca «Aplicar el plan tal cual».",
+ "ai.plan.cut_first": "El plan está incompleto. Continúa desde aquí o pulsa «Aplicar el plan tal cual» junto a este botón.",
  "ai.plan.cut_accept": "Aplicar el plan tal cual",
  "ai.err.limit_calls": "Se detuvo en el límite de {n} llamadas a herramientas en un turno. Lo hecho hasta ahora queda en el chat y en el borrador.",
  "ai.settings.project_cost": "Gastar como máximo, por proyecto",

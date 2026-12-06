@@ -1,0 +1,13 @@
+{
+ "ai.plan.cut_apply_tip": "Stosuje teraz {n} gotowych zmian jako jeden krok cofania; to, do czego tura nie dotarła, zostaje poza nim.",
+ "ai.ask.go_msg": "Zrób teraz plan z tymi odpowiedziami, bez dalszych pytań.",
+ "ai.ask.send_tip": "Wysyła zaznaczone odpowiedzi; asystent AI tworzy z nimi plan.",
+ "ai.ask.send_off": "Najpierw wybierz odpowiedź lub wpisz własną.",
+ "ai.ask.next_tip": "Przechodzi do następnego pytania; zaznaczona odpowiedź zostaje.",
+ "ai.ask.start_tip": "Asystent AI sam rozstrzyga to, co otwarte, i mówi, co założył.",
+ "norms.param.Purpose": "Przeznaczenie",
+ "norms.param.Occupants": "Liczba osób",
+ "norms.param.EvacuationExit": "Wyjście ewakuacyjne",
+ "norms.param.Accessible": "Dostępne",
+ "norms.param.Headroom": "Wysokość w świetle"
+}
