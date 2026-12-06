@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! The ERP page: its states, its fixes, its keys, its place on screen, and that looking sends nothing.
 
+use std::sync::mpsc::channel;
 use std::time::{Duration, Instant};
 
 use ddc_geom::v2;
@@ -324,9 +325,13 @@ fn the_first_note_closes_for_good_and_settings_can_bring_it_back() {
 fn states(lang: Lang) -> Vec<(&'static str, EditorApp)> {
     let mut v = vec![("empty model", app_in(lang)), ("not checked", house(lang)), ("ready", checked(lang))];
     let mut checking = house(lang);
-    let (tx, rx) = channel();
+    // a check that never ends while the page is drawn
+    let (tx, rx) = channel::<()>();
     std::mem::forget(tx);
-    checking.erp_page.job = Some(rx);
+    checking.erp_page.job = Some(crate::jobs::Job::spawn(super::TITLE, move |_| {
+        let _ = rx.recv();
+        Err(crate::jobs::CANCELLED.into())
+    }));
     v.push(("checking", checking));
     let mut stop = checked(lang);
     let el = walls(&stop)[0].clone();
@@ -543,4 +548,32 @@ fn the_source_of_the_page_holds_no_words_for_people() {
             assert!(!src.contains(s), "text outside the language files: {s}");
         }
     }
+}
+
+/// The ERP check (the estimate's readiness) is back at once and shows in the task card; a Cancel
+/// drops its result and leaves the model and the page as they were.
+#[test]
+fn the_erp_check_returns_at_once_and_a_cancel_leaves_everything_as_it_was() {
+    use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+    use std::sync::Arc;
+    let mut a = house(Lang::En);
+    let before = (a.ed.model.content_hash().unwrap(), a.ed.model.change_head(), a.ed.undo_len());
+    let go = Arc::new(AtomicBool::new(false));
+    HOLD.with(|h| *h.borrow_mut() = Some(go.clone()));
+    let t = Instant::now();
+    start_check(&mut a);
+    assert!(t.elapsed() < Duration::from_millis(500), "the UI thread waited {:?}", t.elapsed());
+    let v = crate::shell::tasks_ui::current(&a).expect("the card shows the check");
+    assert_eq!((v.title, v.cancellable), (TITLE, true));
+    crate::shell::tasks_ui::cancel(&mut a);
+    go.store(true, Relaxed);
+    let ctx = egui::Context::default();
+    while a.erp_page.checking() {
+        assert!(t.elapsed() < Duration::from_secs(60), "the check never ended");
+        std::thread::sleep(Duration::from_millis(2));
+        frame(&mut a, &ctx);
+    }
+    assert!(a.erp_page.report.is_none() && a.erp_page.failed.is_none(), "a cancel reports nothing");
+    let after = (a.ed.model.content_hash().unwrap(), a.ed.model.change_head(), a.ed.undo_len());
+    assert_eq!(after, before, "a cancel leaves the model as it was");
 }

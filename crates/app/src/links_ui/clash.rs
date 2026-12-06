@@ -2,12 +2,13 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Clashes of host elements with link elements (a standalone simple check; the general
 //! clash tool is separate). Host bodies are the 3D meshes of all levels (like `scene_all`),
-//! built from a model copy in a background thread together with the `ddc_model::links::clash` check;
-//! the editor (level, selection, revision) is not touched.
+//! built from a model copy off the UI thread together with the `ddc_model::links::clash` check,
+//! with the shared task card; the editor (level, selection, revision) is not touched.
 
 use std::collections::HashMap;
-use std::sync::mpsc::{channel, Receiver, TryRecvError};
 use std::sync::Arc;
+
+use ddc_io::job::Progress;
 
 use ddc_model::links::{clash, Body, Transform};
 use ddc_model::Model;
@@ -15,6 +16,7 @@ use ddc_model::Model;
 use super::derive::{append, body_in_host};
 use super::load::Elem;
 use crate::editor::{Editor, Sel};
+use crate::shell::EditorApp;
 
 /// Touch tolerance, m: a smaller overlap is not a clash.
 pub const TOL: f64 = 0.001;
@@ -39,45 +41,51 @@ pub struct ClashRow {
 pub fn host_bodies(model: Model) -> Result<(Vec<(Sel, i64)>, Vec<Body>), ddc_model::Error> {
     let mut ed = Editor::new_in_memory()?;
     ed.model = model;
+    host_bodies_in(&mut ed, None)
+}
+
+/// Same, on an editor of the worker's own; `ctl` counts levels and stops at a Cancel.
+pub fn host_bodies_in(
+    ed: &mut Editor,
+    ctl: Option<&Progress>,
+) -> Result<(Vec<(Sel, i64)>, Vec<Body>), ddc_model::Error> {
     ed.underlay_on = false;
     ed.reload()?;
     let mut items: Vec<(Sel, i64)> = vec![];
     let mut bodies: Vec<Body> = vec![];
     let mut at: HashMap<Sel, usize> = HashMap::new();
-    for (lv, _, _) in ed.levels() {
-        ed.level = lv;
-        if ed.reload().is_err() {
-            continue;
+    let levels = ed.levels();
+    if let Some(c) = ctl {
+        c.set_total(levels.len() as u64);
+    }
+    for (lv, name, _) in levels {
+        if let Some(c) = ctl {
+            if c.is_cancelled() {
+                return Err(ddc_model::Error::Invalid(crate::jobs::CANCELLED.into()));
+            }
+            c.set_detail(&name);
         }
-        let z = ed.elevation;
-        at.clear();
-        for m in ed.scene().meshes {
-            let Some(s) = ed.sel_of_element(m.element) else {
-                continue;
-            };
-            let i = *at.entry(s).or_insert_with(|| {
-                items.push((s, lv));
-                bodies.push(Body::default());
-                bodies.len() - 1
-            });
-            append(&mut bodies[i], &m, z);
+        ed.level = lv;
+        if ed.reload().is_ok() {
+            let z = ed.elevation;
+            at.clear();
+            for m in ed.scene().meshes {
+                let Some(s) = ed.sel_of_element(m.element) else {
+                    continue;
+                };
+                let i = *at.entry(s).or_insert_with(|| {
+                    items.push((s, lv));
+                    bodies.push(Body::default());
+                    bodies.len() - 1
+                });
+                append(&mut bodies[i], &m, z);
+            }
+        }
+        if let Some(c) = ctl {
+            c.add(1);
         }
     }
     Ok((items, bodies))
-}
-
-/// A copy of the host model for the thread (a database connection is not shared between threads).
-fn snapshot(ed: &Editor, link: i64) -> Result<std::path::PathBuf, String> {
-    let path = std::env::temp_dir().join(format!("ddc-clash-{}-{link}.db", std::process::id()));
-    if path.exists() {
-        std::fs::remove_file(&path).map_err(|e| e.to_string())?;
-    }
-    let p = path.to_string_lossy().into_owned();
-    ed.model
-        .sql()
-        .execute("VACUUM INTO ?1", [&p])
-        .map_err(|e| e.to_string())?;
-    Ok(path)
 }
 
 /// Host x link pairs (link elements are moved into the host world by placement `xf`).
@@ -117,47 +125,36 @@ fn compute(
     Ok(run(&items, &host, elems, xf))
 }
 
-pub struct ClashJob {
-    pub link: i64,
-    rx: Receiver<Result<Vec<ClashRow>, String>>,
+/// Title and stages of a link clash check in the task card.
+pub const TITLE: &str = "clash.title";
+pub const STAGES: &[&str] = &["save.stage.snapshot", "job.stage.meshes", "links.clash.running"];
+
+/// Starts the check on a copy of the host project off the UI thread, with its card, count of
+/// levels and Cancel; `done` gets the rows on the UI thread. The model is only read.
+pub fn start(
+    a: &mut EditorApp,
+    link: i64,
+    elems: Arc<Vec<Elem>>,
+    xf: Transform,
+    done: impl FnOnce(&mut EditorApp, i64, Result<Vec<ClashRow>, String>) + 'static,
+) -> bool {
+    crate::export_job::start_copy(
+        a,
+        TITLE,
+        STAGES,
+        None,
+        move |ed, c| {
+            let (items, host) = host_bodies_in(ed, Some(c)).map_err(|e| e.to_string())?;
+            c.phase(STAGES[2], 0.85, 1.0);
+            Ok(run(&items, &host, &elems, &xf))
+        },
+        move |a, r| done(a, link, r),
+    )
 }
 
-impl ClashJob {
-    /// On the UI thread only the database copy; host bodies and the check run in their own thread.
-    pub fn start(
-        ed: &Editor,
-        link: i64,
-        elems: Arc<Vec<Elem>>,
-        xf: Transform,
-    ) -> Result<Self, String> {
-        let path = snapshot(ed, link)?;
-        let (tx, rx) = channel();
-        let tx_panic = tx.clone();
-        let tmp = path.clone();
-        // works on a snapshot copy of the host database: the model is not touched
-        let _ = crate::jobs::spawn_guarded(
-            "link-clash",
-            move || {
-                let rows = compute(Model::open(&path.to_string_lossy()), &elems, &xf);
-                let _ = std::fs::remove_file(&path);
-                let _ = tx.send(rows);
-            },
-            move |msg| {
-                let _ = std::fs::remove_file(&tmp);
-                let _ = tx_panic.send(Err(msg));
-            },
-        );
-        Ok(Self { link, rx })
-    }
-
-    /// `Err` is a failure to open the copy, build bodies or run the thread: it is not "no clashes".
-    pub fn poll(&mut self) -> Option<Result<Vec<ClashRow>, String>> {
-        match self.rx.try_recv() {
-            Ok(r) => Some(r),
-            Err(TryRecvError::Empty) => None,
-            Err(TryRecvError::Disconnected) => Some(Err(crate::jobs::internal_error())),
-        }
-    }
+/// A link clash check runs.
+pub fn running(a: &EditorApp) -> bool {
+    crate::export_job::runs(a, TITLE)
 }
 
 #[cfg(test)]
@@ -193,10 +190,10 @@ mod tests {
     }
 
     #[test]
-    fn dropped_sender_is_error() {
-        let (tx, rx) = channel();
-        drop(tx);
-        let mut j = ClashJob { link: 1, rx };
-        assert!(matches!(j.poll(), Some(Err(_))));
+    fn a_cancel_between_levels_stops_the_bodies() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let c = Progress::new();
+        c.cancel();
+        assert!(host_bodies_in(&mut ed, Some(&c)).is_err());
     }
 }

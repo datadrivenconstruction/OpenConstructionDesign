@@ -766,8 +766,36 @@ pub fn parse(bytes: &[u8], project: &str) -> Result<(String, Vec<Topic>, Vec<Str
 
 /// Imports a BCF zip into the project: new guids are added, known ones replaced. Linked
 /// components are matched to elements by IFC guid; the rest are kept on the issue and listed.
+/// The topics of a BCF archive, read without the model: what [`import_parsed`] writes.
+pub struct Parsed {
+    pub version: String,
+    pub topics: Vec<Topic>,
+    pub warnings: Vec<String>,
+}
+
+/// Reads a BCF file whole, refusing one over the size limit.
+pub fn read_file(path: &std::path::Path) -> Result<Vec<u8>, BcfError> {
+    let len = std::fs::metadata(path)?.len();
+    if len > MAX_TOTAL_BYTES {
+        return Err(BcfError::TooLarge(path.display().to_string()));
+    }
+    Ok(std::fs::read(path)?)
+}
+
+/// Parses an archive without the model; `project` is the model's `topic_project_tag`.
+pub fn parse_archive(bytes: &[u8], project: &str) -> Result<Parsed, BcfError> {
+    let (version, topics, warnings) = parse(bytes, project)?;
+    Ok(Parsed { version, topics, warnings })
+}
+
 pub fn import_bytes(m: &Model, bytes: &[u8]) -> Result<ImportReport, BcfError> {
     let (version, topics, warnings) = parse(bytes, &m.topic_project_tag())?;
+    import_parsed(m, Parsed { version, topics, warnings })
+}
+
+/// Writes parsed topics into `m`, matching their elements.
+pub fn import_parsed(m: &Model, p: Parsed) -> Result<ImportReport, BcfError> {
+    let Parsed { version, topics, warnings } = p;
     let mut rep = ImportReport {
         version,
         warnings,
@@ -803,9 +831,5 @@ pub fn import_bytes(m: &Model, bytes: &[u8]) -> Result<ImportReport, BcfError> {
 }
 
 pub fn import_file(m: &Model, path: &std::path::Path) -> Result<ImportReport, BcfError> {
-    let len = std::fs::metadata(path)?.len();
-    if len > MAX_TOTAL_BYTES {
-        return Err(BcfError::TooLarge(path.display().to_string()));
-    }
-    import_bytes(m, &std::fs::read(path)?)
+    import_bytes(m, &read_file(path)?)
 }

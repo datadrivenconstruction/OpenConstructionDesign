@@ -210,6 +210,9 @@ pub struct Job<T> {
     rx: Receiver<Result<T, String>>,
     started: Instant,
     eta: Eta,
+    /// The browser has no threads: the work waits until a frame has shown its card, then runs.
+    #[cfg(target_arch = "wasm32")]
+    deferred: Option<(bool, Box<dyn FnOnce() + Send>)>,
 }
 
 impl<T: Send + 'static> Job<T> {
@@ -223,9 +226,18 @@ impl<T: Send + 'static> Job<T> {
         let c = ctl.clone();
         #[cfg(target_arch = "wasm32")]
         {
-            // no threads in the browser: the job runs now, its result waits in the channel
-            let _ = tx.send(work(&c));
-            return Self { title, ctl, rx, started: Instant::now(), eta: Eta::default() };
+            // no threads in the browser: the job runs on a later poll, once its card was drawn
+            let run = Box::new(move || {
+                let _ = tx.send(work(&c));
+            });
+            return Self {
+                title,
+                ctl,
+                rx,
+                started: Instant::now(),
+                eta: Eta::default(),
+                deferred: Some((false, run)),
+            };
         }
         #[cfg(not(target_arch = "wasm32"))]
         let tx_panic = tx.clone();
@@ -429,6 +441,15 @@ impl<T> Job<T> {
     }
 
     fn poll_with(&mut self, cancel_wins: bool) -> Poll<T> {
+        #[cfg(target_arch = "wasm32")]
+        if let Some((shown, run)) = self.deferred.take() {
+            if !shown {
+                // this frame draws the card; the work blocks the next one
+                self.deferred = Some((true, run));
+                return Poll::Running;
+            }
+            run();
+        }
         let t = self.elapsed();
         let f = self.fraction();
         self.eta.push(t, f);
