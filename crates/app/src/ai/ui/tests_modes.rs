@@ -418,6 +418,57 @@ fn apply_and_undo_from_each_tab_is_one_step() {
     }
 }
 
+/// "Just do it" picked in the panel, a request sent from it: the scripted model's wall is written
+/// with no Apply click, and one undo takes the whole turn back.
+#[test]
+fn just_do_it_from_the_panel_applies_the_plan_as_one_undo_step() {
+    use crate::ai::ask_level::AskLevel;
+    let mut sh = Shell::new(Lang::En, SIZES[1]);
+    connect();
+    sh.app.run(AiMode::Chat.command());
+    sh.settle();
+    let turns = vec![
+        vec![Script::Tool {
+            name: "create_elements".to_string(),
+            args: serde_json::json!({"title": "Wall", "cat": "wall", "items": [{"a": [0, 0], "b": [5, 0]}]}),
+        }],
+        vec![Script::Text("Built a wall. Assumed: height 3 m, level 1.".to_string())],
+    ];
+    let cfg = SessionCfg {
+        provider: ScriptedProvider::new(turns),
+        profile: fake::profile(),
+        limits: ddc_ai::Limits::default(),
+        session: "aiux1-just-do".to_string(),
+        allow_snapshots: Arc::new(AtomicBool::new(false)),
+        extra_generators: vec![],
+        extra_rules: vec![],
+        keep_text: false,
+        confirm_ttl: crate::ai::session::CONFIRM_TTL,
+        target: ddc_ai::catalog::Target::Main,
+        auto_replan: false,
+    };
+    let view = ViewCtx { view: "plan".to_string(), level: sh.app.ed.level, units: sh.app.ed.tool.units, ..ViewCtx::default() };
+    let mut s = UiSession::start(&sh.app.ed, cfg, view).unwrap();
+    assert!(s.wait_idle(&mut sh.app.ed, WAIT), "the session did not open");
+    with_session(|x| *x = Some(s));
+    // the panel sends on this session: same profile, a local host
+    with(|st| st.session_profile = fake::profile().id);
+    act(&mut sh.app, Action::AskLevel(AskLevel::JustDo));
+    let before = walls(&sh.app);
+    act(&mut sh.app, Action::Send("Draw a wall along the grid".to_string(), ddc_ai::Mode::Propose));
+    assert_eq!(walls(&sh.app), before, "the request wrote before the model answered");
+    let end = std::time::Instant::now() + WAIT;
+    while walls(&sh.app) == before && std::time::Instant::now() < end {
+        sh.settle();
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let busy = with_session(|x| x.as_ref().map(|u| u.is_busy()));
+    assert!(walls(&sh.app) > before, "the plan was not applied by itself; busy={busy:?} log={}", with(|st| st.log.len()));
+    sh.settle();
+    sh.app.ed.undo();
+    assert_eq!(walls(&sh.app), before, "one undo did not take the turn back");
+}
+
 #[test]
 fn the_build_form_reaches_the_generator_within_its_limits() {
     let _on = ddc_ai::toolset::generator_tools_scope(true); // this scenario drives the generator
