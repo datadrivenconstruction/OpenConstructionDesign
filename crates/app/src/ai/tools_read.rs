@@ -1329,7 +1329,7 @@ fn export_dwg(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
 fn el_text(k: &ElKey) -> String {
     // a run is `mep:N` whatever its domain, as the element tools take it
     let cat = match k.0.as_str() {
-        "duct" | "pipe" | "tray" | "cable_tray" | "conduit" => "mep",
+        "mep_run" | "duct" | "pipe" | "tray" | "cable_tray" | "conduit" => "mep",
         t => t,
     };
     format!("{cat}:{}", k.1)
