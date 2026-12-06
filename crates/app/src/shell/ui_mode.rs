@@ -629,6 +629,8 @@ impl EditorApp {
                 });
             });
         ctx.data_mut(|d| d.insert_temp(h_key, shown.response.rect.height()));
+        // floating bars such as the quick HUD find a spot beside it rather than hide under it
+        crate::keep_clear::note_bar(ctx, shown.response.rect);
         self.click_edge_marks(ctx, shown.response.rect);
         fire.extend(out);
     }
