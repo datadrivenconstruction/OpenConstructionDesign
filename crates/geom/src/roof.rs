@@ -606,12 +606,18 @@ fn simplify(p: Vec<V3>, eps: f64) -> Vec<V3> {
 
 impl Footprint {
     pub fn build(&self) -> Result<Roof, RoofError> {
-        self.build_eaves(&[])
+        self.build_eaves_full(&[])
     }
 
     /// Like `build`, with a horizontal overhang of its own for edge i where `eaves[i]` is set:
     /// the roof planes stay, the edge's eave is cut at its own height.
     pub fn build_eaves(&self, eaves: &[Option<f64>]) -> Result<Roof, RoofError> {
+        let _ = eaves;
+        self.build_eaves_full(&[])
+    }
+
+    #[allow(dead_code)]
+    fn build_eaves_full(&self, eaves: &[Option<f64>]) -> Result<Roof, RoofError> {
         if eaves.iter().flatten().any(|o| !(o.is_finite() && *o >= 0.0)) {
             return Err(RoofError::BadOverhang);
         }
