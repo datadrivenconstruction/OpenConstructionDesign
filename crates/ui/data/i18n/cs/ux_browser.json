@@ -1,0 +1,7 @@
+{
+ "ux_browser.dup": "Duplikovat pohled",
+ "ux_browser.dup_tip": "Vytvoří detailní pohled s poznámkami tohoto půdorysu ve stejném měřítku. Samotný model se nekopíruje. Jeden krok zpět.",
+ "ux_browser.dup_done": "Z pohledu půdorysu vytvořeno „{name}“",
+ "ux_browser.props": "Vlastnosti",
+ "ux_browser.props_tip": "Otevře měřítko, úroveň detailu a rozsah tohoto pohledu v panelu vlastností."
+}

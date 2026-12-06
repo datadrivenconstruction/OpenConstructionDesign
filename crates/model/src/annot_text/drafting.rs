@@ -195,6 +195,32 @@ impl Model {
         })
     }
 
+    /// Duplicate of a plan view: a drafting view named `name` that holds the plan's annotations at
+    /// the plan's scale (a plan is a level, so the model itself is not copied). One undo step.
+    pub fn duplicate_plan_view(&mut self, level: i64, name: &str) -> Result<i64, Error> {
+        let name = clean_name(name)?.to_string();
+        let scale = self.anno_scale(AnnoView::Plan(level))?;
+        self.op("anno_plan_duplicate", |db| {
+            let n: i64 = db.query_row("SELECT count(*) FROM level WHERE id=?1", [level], |r| r.get(0))?;
+            if n == 0 {
+                return Err(Error::Invalid(format!("no such level {level}")));
+            }
+            name_free(db, &name, None)?;
+            db.execute("INSERT INTO anno_drafting(name,scale) VALUES (?1,?2)", params![name, scale])?;
+            let new = db.last_insert_rowid();
+            db.execute(
+                "INSERT INTO anno(view_kind,view_id,kind,text_style,line_style,data)
+                 SELECT 'drafting',?2,kind,text_style,line_style,data FROM anno
+                 WHERE view_kind='plan' AND view_id=?1 ORDER BY id",
+                params![level, new],
+            )?;
+            let inv = Inv::default()
+                .sql("DELETE FROM anno WHERE view_kind='drafting' AND view_id=?1", vec![Sql::Integer(new)])
+                .delete("anno_drafting", "id", new);
+            Ok((new, new, inv))
+        })
+    }
+
     /// The view with its annotations and scale override; annotations of other views stay.
     pub fn delete_drafting(&mut self, id: i64) -> Result<(), Error> {
         self.op("anno_drafting_delete", |db| {
@@ -387,6 +413,32 @@ mod tests {
         assert_eq!(n, 0);
         assert!(m.duplicate_drafting(id, "Parapet").is_err());
         assert!(m.duplicate_drafting(id + 100, "Other").is_err());
+        m.assert_integrity();
+    }
+
+    #[test]
+    fn a_plan_view_duplicates_as_one_undo_step_with_its_annotations() {
+        let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
+        let v = AnnoView::Plan(lv);
+        m.add_anno(v, &line((0.0, 0.0), (1.0, 0.0)), None, None).unwrap();
+        m.add_anno(v, &AnnoShape::Text(TextNote::new((0.0, 0.5), "Note")), None, None).unwrap();
+        m.set_anno_scale(v, 50.0).unwrap();
+        let name = m.drafting_free_name("Plan copy").unwrap();
+        let r = m.duplicate_plan_view(lv, &name);
+        assert!(r.is_ok(), "{r:?}");
+        let copy = r.unwrap();
+        let d = m.drafting(copy).unwrap();
+        assert_eq!((d.name.as_str(), d.scale), ("Plan copy", 50.0));
+        assert_eq!(count(&m, AnnoView::Drafting(copy)), 2);
+        assert_eq!(count(&m, v), 2, "the plan keeps its annotations");
+        // the name is taken now: a second copy needs another one
+        assert!(m.duplicate_plan_view(lv, "Plan copy").is_err());
+        assert_eq!(m.drafting_free_name("Plan copy").unwrap(), "Plan copy 2");
+        assert!(m.duplicate_plan_view(lv + 1000, "Other").is_err());
+        m.undo().unwrap();
+        assert!(m.drafting(copy).is_err(), "one undo removes the copy");
+        assert_eq!(count(&m, AnnoView::Drafting(copy)), 0);
+        assert_eq!(count(&m, v), 2);
         m.assert_integrity();
     }
 
