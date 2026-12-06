@@ -1,4 +1,5 @@
 {
  "v3d.hint.nav": "Lohista — orbiit · Kesknupp — panoraam · Ratas — suum · F — mahuta kõik",
+ "v3d.cluster.off_empty": "3D-vaade on tühi: joonista või ava kõigepealt mudel",
  "plan.room.default": "Ruum {n}"
 }

@@ -1,4 +1,5 @@
 {
  "v3d.hint.nav": "Arrastrar — orbitar · Botón central — desplazar · Rueda — zoom · F — ver todo",
+ "v3d.cluster.off_empty": "La vista 3D está vacía: primero dibuja o abre un modelo",
  "plan.room.default": "Sala {n}"
 }
