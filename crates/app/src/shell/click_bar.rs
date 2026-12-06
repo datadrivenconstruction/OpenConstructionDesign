@@ -30,6 +30,8 @@ pub struct Bar {
     edges: Option<Vec<Option<f64>>>,
     /// Lists of a wall selection: what the top holds to, how each end joins.
     picks: Vec<ce::Pick>,
+    /// One stair: risers, treads, run length and its code checks.
+    stair: Option<(usize, usize, f64, Vec<crate::elem::fields::stair::Check>)>,
     levels: Vec<String>,
     /// Typed text per field name (`edge.N` for a roof edge).
     bufs: HashMap<String, String>,
@@ -87,6 +89,7 @@ impl Bar {
         self.types = ce::types(&ed.model, &self.items);
         self.edges = ce::roof_edges(&ed.model, &self.items);
         self.picks = ce::picks(&ed.model, &self.items);
+        self.stair = ce::stair_checks(&ed.model, &self.items);
         self.levels = crate::ai::modify_plan::levels(&ed.model).map(|v| v.into_iter().map(|l| l.1).collect()).unwrap_or_default();
         if !same_sel {
             // a preview of the last selection stays as its change: it is never taken back here
@@ -382,6 +385,28 @@ impl EditorApp {
         }
     }
 
+    /// Risers, treads and run of one stair, then each code check: the value with a pass or a
+    /// warning mark; the hover says what the limit is.
+    fn click_stair_checks(&mut self, ui: &mut egui::Ui, bar: &Bar) {
+        let Some((risers, treads, run, checks)) = &bar.stair else { return };
+        let th = self.sh.theme.clone();
+        let u = self.ed.tool.units;
+        let (r, t, l) = (risers.to_string(), treads.to_string(), crate::units::display_length(*run, u));
+        let head = tr("stair.check.counts", &[("risers", r.as_str()), ("treads", t.as_str()), ("run", l.as_str())]);
+        ui.label(th.rich(Role::Caption, &head).color(th.c("text.secondary")));
+        for c in checks {
+            let (v, lim) = (crate::units::display_length(c.value, u), crate::units::display_length(c.limit, u));
+            let name = tr(c.key, &[]);
+            let mark = if c.ok { "\u{2713}" } else { "\u{26a0}" };
+            let text = format!("{mark} {name} {v}");
+            let col = th.c(if c.ok { "success" } else { "warning" });
+            let r = ui.label(th.rich(Role::Caption, &text).color(col));
+            let tip = tr(c.tip, &[("limit", lim.as_str())]);
+            let state = tr(if c.ok { "stair.check.pass" } else { "stair.check.fail" }, &[]);
+            widgets::rich_tooltip(r, &th, &name, &format!("{tip} {state}"), "");
+        }
+    }
+
     /// A chip per kind of a mixed selection: a click keeps only that kind.
     fn click_kinds(&mut self, ui: &mut egui::Ui, bar: &Bar) {
         let th = self.sh.theme.clone();
@@ -452,6 +477,14 @@ impl EditorApp {
                         self.click_pick(ui, &mut bar, p);
                         ui.add_space(k::INSET);
                     }
+                });
+            }
+            // a stair's counts and code checks, read again after each change
+            if bar.stair.is_some() {
+                ui.allocate_ui_with_layout(row_h(ui), row(rtl), |ui| {
+                    ui.spacing_mut().item_spacing.x = k::INSET;
+                    ui.add_space(k::INSET);
+                    self.click_stair_checks(ui, &bar);
                 });
             }
             // a roof's edges get their own row: with the level picker one row outgrows a narrow canvas
