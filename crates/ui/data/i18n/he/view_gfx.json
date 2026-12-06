@@ -179,6 +179,7 @@
  "view_props.far_clip": "חיתוך רחוק",
  "view_props.far_clip_tip": "הסתר את מה שמעבר לעומק המבט",
  "view_props.far_depth": "עומק המבט",
+ "view_props.cut": "מישור חיתוך",
  "view_props.section_box_tip": "חתוך את המבט התלת-ממדי בתיבה; גרור את הידיות שלה לשינוי גודל",
  "view_props.template": "תבנית מבט",
  "view_props.template_none": "ללא",

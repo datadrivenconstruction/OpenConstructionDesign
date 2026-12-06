@@ -179,6 +179,7 @@
  "view_props.far_clip": "Decupare în adâncime",
  "view_props.far_clip_tip": "Ascunde ce se află dincolo de adâncimea vederii",
  "view_props.far_depth": "Adâncimea vederii",
+ "view_props.cut": "Secțiune",
  "view_props.section_box_tip": "Decupați vederea 3D cu o casetă; trageți mânerele pentru a o redimensiona",
  "view_props.template": "Șablon de vedere",
  "view_props.template_none": "Niciunul",

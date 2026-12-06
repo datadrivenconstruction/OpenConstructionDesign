@@ -179,6 +179,7 @@
  "view_props.far_clip": "Ritaglio lontano",
  "view_props.far_clip_tip": "Nascondi ciò che sta oltre la profondità della vista",
  "view_props.far_depth": "Profondità della vista",
+ "view_props.cut": "Taglio",
  "view_props.section_box_tip": "Ritaglia la vista 3D con un box; trascina le sue maniglie per ridimensionarlo",
  "view_props.template": "Modello di vista",
  "view_props.template_none": "Nessuno",

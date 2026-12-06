@@ -179,6 +179,7 @@
  "view_props.far_clip": "Odcięcie dalekie",
  "view_props.far_clip_tip": "Ukryj to, co leży poza głębokością widoku",
  "view_props.far_depth": "Głębokość widoku",
+ "view_props.cut": "Przekrój",
  "view_props.section_box_tip": "Przytnij widok 3D polem; przeciągnij jego uchwyty, aby zmienić rozmiar",
  "view_props.template": "Szablon widoku",
  "view_props.template_none": "Brak",
