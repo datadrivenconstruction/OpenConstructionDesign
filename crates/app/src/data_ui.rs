@@ -264,17 +264,7 @@ fn export_gltf(a: &mut EditorApp) {
     };
     let title = if name.is_empty() { stem.clone() } else { name };
     if web {
-        let e = match crate::gltf_export::build(&mut a.ed, &title) {
-            Ok(e) => e,
-            Err(e) => return status(a, "data_export.gltf.failed", &[("error", &e)]),
-        };
-        let shown = path.display().to_string();
-        let done = if e.gltf.nodes.is_empty() {
-            Err(String::new())
-        } else {
-            ddc_io::gltf::write_glb(&e.gltf).and_then(|b| crate::web_files::download(&shown, &b))
-        };
-        return gltf_done(a, &path, done.map(|()| e));
+        return web_gltf(a, path, title);
     }
     // every level's bodies are built on a worker: the window stays live, Esc stops it
     let file = path.file_name().map(|n| n.to_string_lossy().into_owned());
@@ -296,6 +286,48 @@ fn export_gltf(a: &mut EditorApp) {
 }
 
 /// The status line of a finished glTF export; an empty error is a model with nothing to export.
+/// Stages of a glTF export in the browser.
+pub const GLTF_STAGES: &[&str] = &["job.stage.meshes", "save.stage.write"];
+
+/// In the browser: bodies in one frame, the file in the next, each after the card has drawn.
+fn web_gltf(a: &mut EditorApp, path: PathBuf, title: String) {
+    use std::{cell::RefCell, rc::Rc};
+    let built = Rc::new(RefCell::new(None));
+    let (b1, b2, b3) = (built.clone(), built.clone(), built);
+    let shown = path.display().to_string();
+    let file = shown.clone();
+    let steps: Vec<crate::web_files::Step> = vec![
+        Box::new(move |a: &mut EditorApp| {
+            *b1.borrow_mut() = Some(crate::gltf_export::build(&mut a.ed, &title)?);
+            Ok(())
+        }),
+        Box::new(move |_a: &mut EditorApp| {
+            let b = b2.borrow();
+            let e = b.as_ref().ok_or("no bodies")?;
+            if e.gltf.nodes.is_empty() {
+                return Err(String::new());
+            }
+            ddc_io::gltf::write_glb(&e.gltf).and_then(|b| crate::web_files::download(&file, &b))
+        }),
+    ];
+    crate::web_files::run_steps(
+        a,
+        "job.title.export",
+        GLTF_STAGES,
+        shown,
+        steps,
+        Box::new(move |a: &mut EditorApp, done: Result<(), String>| {
+            let e = b3.borrow_mut().take();
+            // a failed build says so; after it the outcome is the one of a written file
+            match (done, e) {
+                (Err(e), None) => status(a, "data_export.gltf.failed", &[("error", &e)]),
+                (done, Some(e)) => gltf_done(a, &path, done.map(|()| e)),
+                (Ok(()), None) => {}
+            }
+        }),
+    );
+}
+
 fn gltf_done(a: &mut EditorApp, path: &std::path::Path, done: Result<crate::gltf_export::Export, String>) {
     let shown = path.display().to_string();
     match done {
