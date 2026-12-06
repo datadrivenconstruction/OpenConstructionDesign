@@ -1,0 +1,11 @@
+{
+ "opt.wall_line": "Linija položaja",
+ "opt.wall_line.left": "Lijeva strana",
+ "opt.wall_line.centre": "Sredina",
+ "opt.wall_line.right": "Desna strana",
+ "opt.wall_line.tip": "Koju liniju zida slijede nacrtane točke",
+ "opt.wall_offset": "Pomak",
+ "opt.wall_offset.tip": "Bočni pomak zida od linije (pozitivno ulijevo)",
+ "opt.wall_chain": "Lanac",
+ "opt.wall_chain.tip": "Svaki zid počinje gdje je prethodni završio"
+}
