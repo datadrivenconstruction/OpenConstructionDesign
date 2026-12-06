@@ -1,0 +1,23 @@
+{
+ "din277.cat.nuf1": "NUF 1 habitation et séjour",
+ "din277.cat.nuf2": "NUF 2 travail de bureau",
+ "din277.cat.nuf3": "NUF 3 production et recherche",
+ "din277.cat.nuf4": "NUF 4 stockage et vente",
+ "din277.cat.nuf5": "NUF 5 enseignement et culture",
+ "din277.cat.nuf6": "NUF 6 soins et santé",
+ "din277.cat.nuf7": "NUF 7 autres usages",
+ "din277.cat.tf": "TF surface technique",
+ "din277.cat.vf": "VF surface de circulation",
+ "din277.clear": "Retirer la catégorie",
+ "din277.col.category": "Catégorie",
+ "din277.col.total": "Bâtiment",
+ "din277.give_hint": "Cliquez une catégorie pour {n} pièces sélectionnées",
+ "din277.guessed": "{n} pièces classées d'après leur nom",
+ "din277.menu": "Plan des surfaces DIN 277 oui/non",
+ "din277.pick_rooms": "Sélectionnez des pièces, puis une catégorie",
+ "din277.sum.bgf": "BGF surface brute de plancher",
+ "din277.sum.kgf": "KGF surface de construction",
+ "din277.sum.nrf": "NRF surface nette des pièces",
+ "din277.sum.nuf": "NUF surface utile",
+ "din277.title": "Plan des surfaces DIN 277"
+}

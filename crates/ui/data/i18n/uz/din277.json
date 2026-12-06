@@ -1,0 +1,23 @@
+{
+ "din277.cat.nuf1": "NUF 1 yashash va turish",
+ "din277.cat.nuf2": "NUF 2 ofis ishi",
+ "din277.cat.nuf3": "NUF 3 ishlab chiqarish va tadqiqot",
+ "din277.cat.nuf4": "NUF 4 ombor va savdo",
+ "din277.cat.nuf5": "NUF 5 ta’lim va madaniyat",
+ "din277.cat.nuf6": "NUF 6 davolash va parvarish",
+ "din277.cat.nuf7": "NUF 7 boshqa foydalanish",
+ "din277.cat.tf": "TF texnik maydon",
+ "din277.cat.vf": "VF harakatlanish maydoni",
+ "din277.clear": "Toifani olib tashlash",
+ "din277.col.category": "Toifa",
+ "din277.col.total": "Bino",
+ "din277.give_hint": "Tanlangan {n} xona uchun toifani bosing",
+ "din277.guessed": "{n} xona nomiga ko‘ra sanaldi",
+ "din277.menu": "Maydonlar rejasi DIN 277 yoq./o‘ch.",
+ "din277.pick_rooms": "Xonalarni tanlang, so‘ng toifani bosing",
+ "din277.sum.bgf": "BGF umumiy maydon",
+ "din277.sum.kgf": "KGF konstruksiyalar maydoni",
+ "din277.sum.nrf": "NRF xonalarning sof maydoni",
+ "din277.sum.nuf": "NUF foydali maydon",
+ "din277.title": "Maydonlar rejasi DIN 277"
+}
