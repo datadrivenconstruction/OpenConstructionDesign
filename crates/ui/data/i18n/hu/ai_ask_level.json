@@ -1,0 +1,11 @@
+{
+ "ai.ask.just_do": "Csak csináld",
+ "ai.ask.balanced": "Kiegyensúlyozott",
+ "ai.ask.ask_more": "Kérdezz többet",
+ "ai.ask.just_do_tip": "Nincs kérdés: az asszisztens észszerű alapértékeket választ, minden feltevést felsorol a lépés összegzésében, és azonnal alkalmazza a tervet egyetlen visszavonható lépésként. A nagyon nagy változások továbbra is Önre várnak.",
+ "ai.ask.balanced_tip": "Csak akkor kérdez, ha egy kötelező érték hiányzik, és nincs biztonságos alapértéke. A törlő vagy sokat módosító tervek az Ön Alkalmaz gombjára várnak.",
+ "ai.ask.ask_more_tip": "Építés előtt rákérdez minden bizonytalanra, mindig megmutatja a tervet, és semmit sem alkalmaz a megerősítése nélkül.",
+ "ai.ask.project_off": "Ez a szint csak ehhez a projekthez",
+ "ai.ask.project_on": "Ennek a projektnek saját szintje van. Kattintson, hogy újra az alapértelmezését kövesse.",
+ "ai.ask.deciding": "Csak csináld: nincs kérdés, az asszisztens észszerű alapértékekkel dönt."
+}

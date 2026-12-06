@@ -1,0 +1,11 @@
+{
+ "ai.ask.just_do": "Po prostu zrób",
+ "ai.ask.balanced": "Zrównoważony",
+ "ai.ask.ask_more": "Pytaj więcej",
+ "ai.ask.just_do_tip": "Bez pytań: asystent wybiera rozsądne wartości domyślne, wymienia każde założenie w podsumowaniu kroku i od razu stosuje plan jako jeden krok cofania. Bardzo duże zmiany nadal czekają na Ciebie.",
+ "ai.ask.balanced_tip": "Pyta tylko, gdy brakuje wymaganej wartości bez bezpiecznej domyślnej. Plany, które usuwają lub dużo zmieniają, czekają na Twoje Zastosuj.",
+ "ai.ask.ask_more_tip": "Przed budowaniem pyta o wszystko, co niejasne, zawsze pokazuje plan i niczego nie stosuje bez Twojego potwierdzenia.",
+ "ai.ask.project_off": "Zachowaj ten poziom tylko dla tego projektu",
+ "ai.ask.project_on": "Ten projekt ma własny poziom. Kliknij, aby znów używać ustawienia domyślnego.",
+ "ai.ask.deciding": "Po prostu zrób: bez pytań, asystent decyduje, przyjmując rozsądne wartości domyślne."
+}

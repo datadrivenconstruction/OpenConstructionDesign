@@ -1,0 +1,11 @@
+{
+ "ai.ask.just_do": "Fă direct",
+ "ai.ask.balanced": "Echilibrat",
+ "ai.ask.ask_more": "Întreabă mai mult",
+ "ai.ask.just_do_tip": "Fără întrebări: asistentul alege valori implicite rezonabile, enumeră fiecare presupunere în rezumatul pasului și aplică planul imediat, ca un singur pas de anulare. Schimbările foarte mari vă așteaptă în continuare.",
+ "ai.ask.balanced_tip": "Întreabă doar când lipsește o valoare obligatorie fără o valoare implicită sigură. Planurile care șterg sau schimbă mult așteaptă să apăsați Aplică.",
+ "ai.ask.ask_more_tip": "Întreabă despre tot ce e neclar înainte de a construi, arată mereu planul și nu aplică nimic până nu confirmați.",
+ "ai.ask.project_off": "Păstrează acest nivel doar pentru acest proiect",
+ "ai.ask.project_on": "Acest proiect are propriul nivel. Faceți clic pentru a reveni la setarea implicită.",
+ "ai.ask.deciding": "Fă direct: fără întrebări, asistentul decide cu valori implicite rezonabile."
+}

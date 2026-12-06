@@ -1,0 +1,11 @@
+{
+ "ai.ask.just_do": "Gawin na",
+ "ai.ask.balanced": "Balanse",
+ "ai.ask.ask_more": "Magtanong pa",
+ "ai.ask.just_do_tip": "Walang tanong: pumipili ang assistant ng makatwirang default, inililista ang bawat palagay sa buod ng hakbang, at agad inilalapat ang plano bilang isang hakbang ng undo. Naghihintay pa rin sa iyo ang napakalalaking pagbabago.",
+ "ai.ask.balanced_tip": "Nagtatanong lang kapag may kulang na kailangang value na walang ligtas na default. Ang mga planong nagbubura o maraming binabago ay naghihintay sa iyong Ilapat.",
+ "ai.ask.ask_more_tip": "Nagtatanong tungkol sa lahat ng hindi malinaw bago bumuo, laging ipinapakita ang plano, at walang inilalapat hangga't hindi mo kinukumpirma.",
+ "ai.ask.project_off": "Panatilihin ang antas na ito para lang sa proyektong ito",
+ "ai.ask.project_on": "May sariling antas ang proyektong ito. I-click para sundin muli ang iyong default.",
+ "ai.ask.deciding": "Gawin na: walang tanong, nagpapasya ang assistant gamit ang makatwirang default."
+}

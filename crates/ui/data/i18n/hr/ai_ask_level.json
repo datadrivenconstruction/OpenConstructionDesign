@@ -1,0 +1,11 @@
+{
+ "ai.ask.just_do": "Samo napravi",
+ "ai.ask.balanced": "Uravnoteženo",
+ "ai.ask.ask_more": "Pitaj više",
+ "ai.ask.just_do_tip": "Bez pitanja: asistent bira razumne zadane vrijednosti, navodi svaku pretpostavku u sažetku koraka i odmah primjenjuje plan kao jedan korak poništavanja. Vrlo velike promjene i dalje čekaju vas.",
+ "ai.ask.balanced_tip": "Pita samo kad nedostaje obavezna vrijednost bez sigurne zadane. Planovi koji brišu ili mnogo mijenjaju čekaju vaše Primijeni.",
+ "ai.ask.ask_more_tip": "Prije gradnje pita o svemu nejasnom, uvijek prikazuje plan i ništa ne primjenjuje dok ne potvrdite.",
+ "ai.ask.project_off": "Zadrži ovu razinu samo za ovaj projekt",
+ "ai.ask.project_on": "Ovaj projekt ima vlastitu razinu. Kliknite da ponovno slijedite svoju zadanu.",
+ "ai.ask.deciding": "Samo napravi: bez pitanja, asistent odlučuje s razumnim zadanim vrijednostima."
+}

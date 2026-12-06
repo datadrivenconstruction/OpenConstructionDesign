@@ -1,0 +1,11 @@
+{
+ "ai.ask.just_do": "Cứ làm",
+ "ai.ask.balanced": "Cân bằng",
+ "ai.ask.ask_more": "Hỏi nhiều hơn",
+ "ai.ask.just_do_tip": "Không hỏi: trợ lý chọn giá trị mặc định hợp lý, liệt kê mọi giả định trong tóm tắt bước và áp dụng kế hoạch ngay, thành một bước hoàn tác. Thay đổi rất lớn vẫn chờ bạn.",
+ "ai.ask.balanced_tip": "Chỉ hỏi khi thiếu một giá trị bắt buộc không có mặc định an toàn. Kế hoạch xóa hoặc thay đổi nhiều sẽ chờ bạn nhấn Áp dụng.",
+ "ai.ask.ask_more_tip": "Hỏi về mọi điểm chưa rõ trước khi dựng, luôn hiển thị kế hoạch và không áp dụng gì cho đến khi bạn xác nhận.",
+ "ai.ask.project_off": "Chỉ giữ mức này cho dự án này",
+ "ai.ask.project_on": "Dự án này có mức riêng. Nhấp để theo lại mặc định của bạn.",
+ "ai.ask.deciding": "Cứ làm: không hỏi, trợ lý quyết định bằng giá trị mặc định hợp lý."
+}
