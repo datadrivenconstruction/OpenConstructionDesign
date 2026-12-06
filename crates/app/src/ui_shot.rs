@@ -473,7 +473,9 @@ pub fn run(
                         .add_plan_sheet_set(&name, &tpl, &[level], 100.0, (176.4, 172.3))
                         .map_err(|e| err(&e.to_string()))?;
                 }
-                if s.arg != "many" {
+                if s.arg == "many" {
+                    crate::file_pick::script_picks(vec![std::env::temp_dir().join("ddc-shot.dwg")]);
+                } else {
                     crate::dwg_export::request(None, Some(std::env::temp_dir().join("ddc-shot.dwg")));
                     app.run(crate::dwg_export::CMD);
                 }
@@ -516,7 +518,8 @@ pub fn run(
                 let hit = crate::shot::texts()
                     .into_iter()
                     .rev()
-                    .find(|(t, _)| t.contains(s.arg.as_str()) || t.contains(shaped.as_str()))
+                    .find(|(t, _)| *t == s.arg || *t == shaped)
+                    .or_else(|| crate::shot::texts().into_iter().rev().find(|(t, _)| t.contains(s.arg.as_str()) || t.contains(shaped.as_str())))
                     .ok_or_else(|| err("tap-text: no such text on the screen"))?;
                 let p = hit.1.center();
                 eprintln!("tap-text {:?} at {:?}", hit.0, hit.1);

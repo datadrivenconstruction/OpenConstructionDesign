@@ -49,7 +49,7 @@ fn turns(which: &str) -> Option<(&'static str, Vec<Vec<Script>>, ddc_ai::Mode)> 
             "Export the drawing sheets as a DWG file",
             vec![
                 vec![Script::Tool { name: "export_dwg".to_string(), args: serde_json::json!({}) }],
-                text("The sheets are ready to save as one DWG file. Press **Export to DWG** on the card."),
+                text("The sheets are ready to save as one DWG file. The card below lets you save it."),
             ],
             ddc_ai::Mode::Propose,
         )),
