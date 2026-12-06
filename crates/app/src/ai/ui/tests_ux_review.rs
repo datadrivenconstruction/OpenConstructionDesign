@@ -14,6 +14,29 @@ fn missing_family_plan(ed: &Editor, near: bool) -> Arc<PlanView> {
     Arc::new(p)
 }
 
+/// `drawn` carries `what`: as it is, or in right-to-left text as the drawing pass shapes it
+/// (letters joined, runs in visual order, wrapped lines), every word of it present.
+fn says(drawn: &str, what: &str, rtl: bool) -> bool {
+    if drawn.contains(what) {
+        return true;
+    }
+    if !rtl {
+        return false;
+    }
+    let bidi = |c: &char| matches!(c, '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}');
+    let words = |s: &str| -> Vec<String> {
+        s.split_whitespace().map(|w| w.chars().filter(|c| !bidi(c)).collect()).filter(|w: &String| !w.is_empty()).collect()
+    };
+    let mut have = words(drawn);
+    words(&ddc_ui::rtl::display_for(what, true)).iter().all(|w| match have.iter().position(|h| h == w) {
+        Some(i) => {
+            have.swap_remove(i);
+            true
+        }
+        None => false,
+    })
+}
+
 fn missing_family_is_said_once_with_its_ways_out(lang: ddc_ui::Lang) {
     let ed = Editor::new_in_memory().unwrap();
     let cat = ddc_ui::Catalog::new(lang);
@@ -25,7 +48,7 @@ fn missing_family_is_said_once_with_its_ways_out(lang: ddc_ui::Lang) {
     let o = render(&ed, &mut st, &f, lang, ddc_ui::Mode::Light);
     let tag = format!("{lang:?}");
     check(&tag, &o);
-    let n = o.texts.iter().filter(|(t, _, _)| t.contains(&what)).count();
+    let n = o.texts.iter().filter(|(t, _, _)| says(t, &what, lang.is_rtl())).count();
     assert_eq!(n, 1, "{tag}: {what:?} said {n} times");
     assert!(what.contains("Sliding door 2") && what.contains("Single door"), "{tag}: {what}");
     if lang != ddc_ui::Lang::En {
