@@ -3,7 +3,8 @@
 //! Design notes after a scene is built: clashes and the project's norm pack (stairs, egress,
 //! daylight, room sizes, doors), so the model hears about a dark bedroom or a steep stair while
 //! it still works on the draft. Broad programme advice (`generic.*`) stays out: it fires on
-//! sound houses too.
+//! sound houses too; so does advice without a measured number (a route not found on a part of a
+//! house built in steps).
 
 use ddc_model::checks::norm_kinds::{run_pack, PackCtx, PlanFacts};
 use ddc_model::checks::norm_pack::PackSet;
@@ -83,10 +84,11 @@ pub fn notes(m: &Model, made: &HashSet<ElKey>) -> Vec<String> {
         let found = run_pack(m, &pack, &CheckScope::All, &ctx)
             .map(|r| r.findings)
             .unwrap_or_default();
-        for f in found
-            .iter()
-            .filter(|f| !f.rule_id.starts_with("generic.") && mine(&f.elements))
-        {
+        for f in found.iter().filter(|f| {
+            !f.rule_id.starts_with("generic.")
+                && (f.hard || f.measured.is_some())
+                && mine(&f.elements)
+        }) {
             let text = pack
                 .rule(&f.rule_id)
                 .map(|r| r.text("en").to_string())
