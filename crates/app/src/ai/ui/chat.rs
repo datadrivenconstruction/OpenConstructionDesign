@@ -692,7 +692,7 @@ fn body(
     } else if greets(st, f, state) {
         suggestions(ui, st, cx, icons, acts);
     }
-    log(
+    let reply_top = log(
         ui,
         st,
         cx,
@@ -747,9 +747,11 @@ fn body(
         if left > 0 {
             ui.data_mut(|d| d.insert_temp(seen, (f.plan_rev, left - 1)));
             ui.ctx().request_repaint();
-            let lead = (PLAN_LEAD_LINES * ui.text_style_height(&egui::TextStyle::Body)).min(ui.clip_rect().height() / 3.0);
-            let top = ui.cursor().min - egui::vec2(0.0, lead.max(0.0));
-            card_top = Some(egui::Rect::from_min_size(top, egui::vec2(1.0, 1.0)));
+            // the model's closing words open with it when short; a long answer leaves its end
+            let line = ui.text_style_height(&egui::TextStyle::Body);
+            let here = ui.cursor().top();
+            let y = reply_top.filter(|t| here - t <= PLAN_LEAD_MAX * line).unwrap_or(here - PLAN_LEAD_LINES * line);
+            card_top = Some(egui::Rect::from_min_size(egui::pos2(ui.cursor().left(), y), egui::vec2(1.0, 1.0)));
         }
         plan_card::card(ui, st, cx, p, f, acts, hot);
         st.card_rev[0] = Some(f.plan_rev);
@@ -787,6 +789,8 @@ fn body(
 const PLAN_TOP_FRAMES: u8 = 3;
 /// Body lines of the talk kept in view above a new draft: the model's closing words.
 const PLAN_LEAD_LINES: f32 = 2.0;
+/// The longest closing reply, in body lines, that a new draft opens with in full.
+const PLAN_LEAD_MAX: f32 = 6.0;
 
 /// While an answer is on its way: what happens now, how long it took so far, and grey lines
 /// where the answer will stand.
@@ -1365,10 +1369,11 @@ fn log(
     (busy, plan): (bool, Option<&crate::ai::plan::PlanView>),
     acts: &mut Vec<Action>,
     hot: &mut Option<Vec<ElKey>>,
-) {
+) -> Option<f32> {
     let (th, cat) = (cx.th, cx.cat);
     let undo_top = super::receipt::undo_head(cx.ed);
     let items = &st.log;
+    let mut reply_top = None;
     let numbers = super::provenance::numbers(items);
     let link = super::steps::Link {
         prov: plan
@@ -1378,6 +1383,9 @@ fn log(
     };
     let mut i = 0;
     while i < items.len() {
+        if i + 1 == items.len() && matches!(items[i], Entry::Assistant(_)) {
+            reply_top = Some(ui.cursor().top());
+        }
         match &items[i] {
             Entry::Tool { .. } => {
                 let end = (i..items.len())
@@ -1611,6 +1619,7 @@ fn log(
         ui.add_space(gap);
         i += 1;
     }
+    reply_top
 }
 
 /// The assistant's name over its reply: the spark in the accent, then the name in a caption.
