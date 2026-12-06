@@ -42,6 +42,7 @@ mod spline_walls;
 mod stairs;
 mod structure;
 mod topo;
+mod units;
 mod userprops;
 
 const NONE: &str = "$";
@@ -297,6 +298,7 @@ pub fn export_ifc_with_warnings(model: &Model) -> Result<(String, Vec<String>), 
 }
 
 pub use post::{IfcOptions, IfcSchema};
+pub use units::LengthUnit;
 pub use ext_walls::{explicit as wall_flag_set, wall_flag_in, wall_flags};
 
 /// Export for exchange: schema from `opts` (IFC4 by default; IFC2X3 and IFC4X3 on request),

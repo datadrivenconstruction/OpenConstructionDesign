@@ -34,6 +34,8 @@ pub struct IfcOptions {
     /// FILE_NAME author and organization; `export_ifc_with` fills them from the project information.
     pub author: String,
     pub organization: String,
+    /// Length unit of the file; the writer's metres are rescaled when it is not the metre.
+    pub length_unit: super::units::LengthUnit,
 }
 
 /// Lines appended after the existing entities.
@@ -812,6 +814,12 @@ pub(super) fn apply(
         out.push('\n');
     }
     out.push_str(TRAILER);
+    if opts.length_unit != super::units::LengthUnit::Metre {
+        match super::units::convert(&out, opts.length_unit) {
+            Ok(t) => out = t,
+            Err(why) => notes.push(format!("length unit {:?} not applied, the file stays in metres: {why}", opts.length_unit)),
+        }
+    }
     Ok((out, notes))
 }
 

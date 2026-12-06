@@ -1,0 +1,391 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! The project length unit of an export. The writer works in metres; the IfcUnitAssignment of a
+//! file in another unit points to a new length unit, and every length that has no unit of its own
+//! (points, profile sizes, elevations, layer thicknesses ...) is rescaled here, in one place.
+//! Quantities and measures that name the metre unit explicitly stay as they are. A file with a
+//! real number in an entity this table does not know is left in metres and says which.
+
+use std::collections::BTreeSet;
+
+use super::super::step::{real, TRAILER};
+
+/// Length unit of the exported file.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum LengthUnit {
+    #[default]
+    Metre,
+    Millimetre,
+    Centimetre,
+    Foot,
+    Inch,
+}
+
+impl LengthUnit {
+    /// Metres in one unit.
+    pub fn metres(self) -> f64 {
+        match self {
+            Self::Metre => 1.0,
+            Self::Millimetre => 0.001,
+            Self::Centimetre => 0.01,
+            Self::Foot => 0.3048,
+            Self::Inch => 0.0254,
+        }
+    }
+
+    /// The units of one metre.
+    fn per_metre(self) -> f64 {
+        match self {
+            Self::Metre => 1.0,
+            Self::Millimetre => 1000.0,
+            Self::Centimetre => 100.0,
+            Self::Foot => 1.0 / 0.3048,
+            Self::Inch => 1.0 / 0.0254,
+        }
+    }
+}
+
+/// Which arguments of a class hold lengths in the project unit.
+enum Rule {
+    /// Positions of scalar lengths.
+    At(&'static [usize]),
+    /// Every number of the first argument (coordinate lists).
+    Coords,
+    /// Typed lengths in a property value without a unit of its own.
+    Prop,
+    /// The scale of the map conversion: map units per project unit.
+    Map,
+    /// Reals that are no lengths, or lengths with a unit of their own.
+    Plain,
+}
+
+fn rule(class: &str) -> Option<Rule> {
+    use Rule::*;
+    Some(match class {
+        "IFCCARTESIANPOINT" | "IFCCARTESIANPOINTLIST2D" | "IFCCARTESIANPOINTLIST3D" => Coords,
+        "IFCEXTRUDEDAREASOLID" | "IFCEXTRUDEDAREASOLIDTAPERED" => At(&[3]),
+        "IFCRECTANGLEPROFILEDEF" | "IFCCIRCLEHOLLOWPROFILEDEF" => At(&[3, 4]),
+        "IFCROUNDEDRECTANGLEPROFILEDEF" => At(&[3, 4, 5]),
+        "IFCCIRCLEPROFILEDEF" => At(&[3]),
+        "IFCISHAPEPROFILEDEF" | "IFCUSHAPEPROFILEDEF" | "IFCZSHAPEPROFILEDEF" => At(&[3, 4, 5, 6, 7, 8]),
+        "IFCLSHAPEPROFILEDEF" | "IFCCSHAPEPROFILEDEF" => At(&[3, 4, 5, 6, 7]),
+        "IFCTSHAPEPROFILEDEF" => At(&[3, 4, 5, 6, 7, 8, 9]),
+        "IFCCIRCLE" | "IFCVECTOR" => At(&[1]),
+        "IFCELLIPSE" | "IFCBOUNDINGBOX" => At(&[1, 2, 3]),
+        "IFCMATERIALLAYER" => At(&[1]),
+        "IFCMATERIALLAYERSETUSAGE" => At(&[3, 4]),
+        "IFCBUILDINGSTOREY" => At(&[9]),
+        "IFCSITE" => At(&[11]),
+        "IFCSPACE" => At(&[10]),
+        "IFCDOOR" | "IFCWINDOW" | "IFCDOORSTANDARDCASE" | "IFCWINDOWSTANDARDCASE" => At(&[8, 9]),
+        "IFCSTAIRFLIGHT" => At(&[10, 11]),
+        "IFCGEOMETRICREPRESENTATIONCONTEXT" => At(&[3]),
+        "IFCPROPERTYSINGLEVALUE" => Prop,
+        "IFCMAPCONVERSION" => Map,
+        // ratios, angles, colours, and quantities or measures naming their unit
+        "IFCDIRECTION" | "IFCCOLOURRGB" | "IFCSURFACESTYLERENDERING" | "IFCREVOLVEDAREASOLID"
+        | "IFCTRIMMEDCURVE" | "IFCQUANTITYLENGTH" | "IFCQUANTITYAREA" | "IFCQUANTITYVOLUME"
+        | "IFCQUANTITYCOUNT" | "IFCQUANTITYWEIGHT" | "IFCMEASUREWITHUNIT"
+        | "IFCCARTESIANTRANSFORMATIONOPERATOR2D" | "IFCSURFACESTYLESHADING" => Plain,
+        _ => return None,
+    })
+}
+
+/// (start, end, is_real) of every number outside strings, references, enums and names.
+fn numbers(s: &str) -> Vec<(usize, usize, bool)> {
+    let b = s.as_bytes();
+    let (mut i, mut out) = (0, vec![]);
+    while i < b.len() {
+        match b[i] {
+            b'\'' => {
+                i += 1;
+                while i < b.len() {
+                    if b[i] == b'\'' {
+                        if b.get(i + 1) == Some(&b'\'') {
+                            i += 2;
+                            continue;
+                        }
+                        break;
+                    }
+                    i += 1;
+                }
+                i += 1;
+            }
+            b'#' => {
+                i += 1;
+                while i < b.len() && b[i].is_ascii_digit() {
+                    i += 1;
+                }
+            }
+            b'.' if b.get(i + 1).is_some_and(u8::is_ascii_alphabetic) => {
+                i += 1;
+                while i < b.len() && b[i] != b'.' {
+                    i += 1;
+                }
+                i += 1;
+            }
+            c if c.is_ascii_alphabetic() || c == b'_' => {
+                while i < b.len() && (b[i].is_ascii_alphanumeric() || b[i] == b'_') {
+                    i += 1;
+                }
+            }
+            c if c.is_ascii_digit() || ((c == b'-' || c == b'+') && b.get(i + 1).is_some_and(u8::is_ascii_digit)) => {
+                let start = i;
+                i += 1;
+                let mut real = false;
+                while i < b.len() && b[i].is_ascii_digit() {
+                    i += 1;
+                }
+                if b.get(i) == Some(&b'.') {
+                    real = true;
+                    i += 1;
+                    while i < b.len() && b[i].is_ascii_digit() {
+                        i += 1;
+                    }
+                }
+                if matches!(b.get(i), Some(b'E' | b'e')) {
+                    let mut j = i + 1;
+                    if matches!(b.get(j), Some(b'+' | b'-')) {
+                        j += 1;
+                    }
+                    if b.get(j).is_some_and(u8::is_ascii_digit) {
+                        real = true;
+                        i = j;
+                        while i < b.len() && b[i].is_ascii_digit() {
+                            i += 1;
+                        }
+                    }
+                }
+                out.push((start, i, real));
+            }
+            _ => i += 1,
+        }
+    }
+    out
+}
+
+fn scaled(tok: &str, k: f64) -> String {
+    let v: f64 = tok.parse().unwrap_or(0.0) * k;
+    let r = (v * 1e9).round() / 1e9;
+    real(if (v - r).abs() < 1e-9 * v.abs().max(1.0) { r } else { v })
+}
+
+/// `s` with every number scaled.
+fn scale_all(s: &str, k: f64) -> String {
+    let mut out = String::with_capacity(s.len() + 8);
+    let mut at = 0;
+    for (a, z, _) in numbers(s) {
+        out.push_str(&s[at..a]);
+        out.push_str(&scaled(&s[a..z], k));
+        at = z;
+    }
+    out.push_str(&s[at..]);
+    out
+}
+
+/// `s` with the number of every typed length (`IFCLENGTHMEASURE(1.5)`) scaled.
+fn scale_typed(s: &str, k: f64) -> String {
+    let mut out = s.to_string();
+    for t in ["IFCNONNEGATIVELENGTHMEASURE(", "IFCPOSITIVELENGTHMEASURE(", "IFCLENGTHMEASURE("] {
+        let mut from = 0;
+        while let Some(p) = out[from..].find(t) {
+            let a = from + p + t.len();
+            let z = out[a..].find(')').map_or(out.len(), |e| a + e);
+            let inner = scale_all(&out[a..z], k);
+            out.replace_range(a..z, &inner);
+            from = a + inner.len();
+        }
+    }
+    out
+}
+
+/// Top-level arguments of an entity's parentheses, as (start, end) in `body`.
+fn split(body: &str) -> Vec<(usize, usize)> {
+    let b = body.as_bytes();
+    let (mut depth, mut from, mut out, mut i) = (0, 0, vec![], 0);
+    while i < b.len() {
+        match b[i] {
+            b'\'' => {
+                i += 1;
+                while i < b.len() {
+                    if b[i] == b'\'' {
+                        if b.get(i + 1) == Some(&b'\'') {
+                            i += 2;
+                            continue;
+                        }
+                        break;
+                    }
+                    i += 1;
+                }
+            }
+            b'(' => depth += 1,
+            b')' => depth -= 1,
+            b',' if depth == 0 => {
+                out.push((from, i));
+                from = i + 1;
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    out.push((from, b.len()));
+    out
+}
+
+/// `file` with its length unit changed to `unit`. `Err` lists the entity classes this does not
+/// know that carry real numbers; nothing is changed then.
+pub(super) fn convert(file: &str, unit: LengthUnit) -> Result<String, String> {
+    if unit == LengthUnit::Metre {
+        return Ok(file.to_string());
+    }
+    let k = unit.per_metre();
+    let (head, rest) = file.split_once("DATA;\n").ok_or("no DATA section")?;
+    let mut max = 0u32;
+    let mut unknown = BTreeSet::new();
+    let mut out = String::with_capacity(file.len() + 256);
+    out.push_str(head);
+    out.push_str("DATA;\n");
+    let mut assign: Option<String> = None;
+    let mut len_unit: Option<String> = None;
+    let mut body_out = String::with_capacity(rest.len());
+    for line in rest.split_inclusive('\n') {
+        let t = line.trim_end();
+        let Some((id, def)) = t.strip_prefix('#').and_then(|l| l.split_once('=')) else {
+            body_out.push_str(line);
+            continue;
+        };
+        max = max.max(id.parse().unwrap_or(0));
+        let Some(open) = def.find('(') else {
+            body_out.push_str(line);
+            continue;
+        };
+        let class = &def[..open];
+        let inner = &def[open + 1..def.rfind(");").unwrap_or(def.len())];
+        if class == "IFCSIUNIT" && inner.starts_with("*,.LENGTHUNIT.,$,.METRE.") {
+            len_unit = Some(format!("#{id}"));
+        }
+        if class == "IFCUNITASSIGNMENT" {
+            assign = Some(format!("#{id}"));
+        }
+        let new_args: Option<String> = match rule(class) {
+            None => {
+                if numbers(inner).iter().any(|n| n.2) {
+                    unknown.insert(class.to_string());
+                }
+                None
+            }
+            Some(Rule::Plain) => None,
+            Some(Rule::Coords) => Some(scale_all(inner, k)),
+            Some(Rule::At(ix)) => {
+                let args = split(inner);
+                let mut s = String::with_capacity(inner.len() + 8);
+                for (n, &(a, z)) in args.iter().enumerate() {
+                    if n > 0 {
+                        s.push(',');
+                    }
+                    let tok = &inner[a..z];
+                    s.push_str(&if ix.contains(&n) && numbers(tok).iter().any(|x| x.2) { scale_all(tok, k) } else { tok.to_string() });
+                }
+                Some(s)
+            }
+            Some(Rule::Prop) => {
+                let args = split(inner);
+                let own_unit = args.get(3).is_some_and(|&(a, z)| inner[a..z].trim() != "$");
+                (!own_unit).then(|| scale_typed(inner, k))
+            }
+            Some(Rule::Map) => {
+                let args = split(inner);
+                let mut s = String::with_capacity(inner.len() + 8);
+                for (n, &(a, z)) in args.iter().enumerate() {
+                    if n > 0 {
+                        s.push(',');
+                    }
+                    let tok = &inner[a..z];
+                    if n == 7 {
+                        // map units per project unit
+                        let v: f64 = if tok.trim() == "$" { 1.0 } else { tok.trim().parse().unwrap_or(1.0) };
+                        s.push_str(&real(v * unit.metres()));
+                    } else {
+                        s.push_str(tok);
+                    }
+                }
+                Some(s)
+            }
+        };
+        match new_args {
+            Some(a) => {
+                body_out.push_str(&format!("#{id}={class}({a});\n"));
+            }
+            None => body_out.push_str(line),
+        }
+    }
+    if !unknown.is_empty() {
+        let l: Vec<_> = unknown.into_iter().collect();
+        return Err(format!("these entities carry lengths this export cannot rescale: {}", l.join(", ")));
+    }
+    let (Some(assign), Some(len)) = (assign, len_unit) else {
+        return Err("the file has no length unit to replace".into());
+    };
+    // the new unit goes in the unit assignment only; quantities and map units keep the metre
+    let new = max + 1;
+    let def = match unit {
+        LengthUnit::Millimetre => "IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.)".to_string(),
+        LengthUnit::Centimetre => "IFCSIUNIT(*,.LENGTHUNIT.,.CENTI.,.METRE.)".to_string(),
+        LengthUnit::Foot | LengthUnit::Inch => {
+            let (name, m) = if unit == LengthUnit::Foot { ("FOOT", 0.3048) } else { ("INCH", 0.0254) };
+            body_out.push_str(&format!("#{}=IFCDIMENSIONALEXPONENTS(1,0,0,0,0,0,0);\n", new + 1));
+            body_out.push_str(&format!("#{}=IFCMEASUREWITHUNIT(IFCLENGTHMEASURE({}),{len});\n", new + 2, real(m)));
+            format!("IFCCONVERSIONBASEDUNIT(#{},.LENGTHUNIT.,'{name}',#{})", new + 1, new + 2)
+        }
+        LengthUnit::Metre => unreachable!(),
+    };
+    body_out.push_str(&format!("#{new}={def};\n"));
+    let marker = format!("#{}=IFCUNITASSIGNMENT(", &assign[1..]);
+    let at = body_out.find(&marker).ok_or("no unit assignment")?;
+    let end = at + body_out[at..].find(");").ok_or("bad unit assignment")?;
+    let list = body_out[at..end].replacen(&format!("{len},"), &format!("#{new},"), 1).replacen(&format!("{len})"), &format!("#{new})"), 1);
+    body_out.replace_range(at..end, &list);
+    out.push_str(&move_trailer(&body_out, TRAILER));
+    Ok(out)
+}
+
+/// `text` with the trailer, wherever the appended entities left it, at the end.
+fn move_trailer(text: &str, trailer: &str) -> String {
+    let body = text.replacen(trailer, "", 1);
+    format!("{body}{trailer}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const FILE: &str = "ISO-10303-21;\nHEADER;\nFILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;\n\
+#1=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);\n#2=IFCUNITASSIGNMENT((#1));\n\
+#3=IFCCARTESIANPOINT((1.5,2.,0.));\n#4=IFCDIRECTION((0.,1.,0.));\n\
+#5=IFCEXTRUDEDAREASOLID(#6,#7,#4,3.);\n#8=IFCPROPERTYSINGLEVALUE('H',$,IFCLENGTHMEASURE(2.5),$);\n\
+ENDSEC;\nEND-ISO-10303-21;\n";
+
+    #[test]
+    fn lengths_without_a_unit_of_their_own_are_scaled_and_directions_are_not() {
+        let t = convert(FILE, LengthUnit::Millimetre).unwrap();
+        assert!(t.contains("#3=IFCCARTESIANPOINT((1500.,2000.,0.));"), "{t}");
+        assert!(t.contains("#4=IFCDIRECTION((0.,1.,0.));"), "{t}");
+        assert!(t.contains("#5=IFCEXTRUDEDAREASOLID(#6,#7,#4,3000.);"), "{t}");
+        assert!(t.contains("IFCLENGTHMEASURE(2500.)"), "{t}");
+        assert!(t.contains("#2=IFCUNITASSIGNMENT((#9));"), "{t}");
+        assert!(t.contains("#9=IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.);"), "{t}");
+        assert!(t.ends_with("ENDSEC;\nEND-ISO-10303-21;\n"));
+    }
+
+    #[test]
+    fn a_class_the_table_does_not_know_stops_the_conversion() {
+        let f = FILE.replace("#4=IFCDIRECTION((0.,1.,0.));", "#4=IFCBSPLINECURVE(3,(#3),.UNSPECIFIED.,.F.,.F.,1.5);");
+        let e = convert(&f, LengthUnit::Millimetre).unwrap_err();
+        assert!(e.contains("IFCBSPLINECURVE"), "{e}");
+    }
+
+    #[test]
+    fn metres_are_left_alone() {
+        assert_eq!(convert(FILE, LengthUnit::Metre).unwrap(), FILE);
+    }
+}
