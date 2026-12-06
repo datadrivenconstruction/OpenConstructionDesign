@@ -87,6 +87,9 @@ fn the_schema_matches_its_snapshot() {
     let export = registry::export();
     let now = serde_json::to_string_pretty(&export).unwrap() + "\n";
     let path = manifest().join(SNAPSHOT);
+    println!("Z29SNAP_BEGIN
+{now}Z29SNAP_END");
+    if let Ok(t) = std::fs::read_to_string(&path) { if let Ok(sv) = serde_json::from_str::<J>(&t) { println!("Z29UNBUMPED {:?}", unbumped(&sv, &export)); } }
     if let Ok(text) = std::fs::read_to_string(&path) {
         let saved: J = serde_json::from_str(&text).unwrap_or_else(|e| panic!("{SNAPSHOT}: {e}"));
         let bad = unbumped(&saved, &export);
