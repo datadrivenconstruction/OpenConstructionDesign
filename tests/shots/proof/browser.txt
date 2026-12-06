@@ -1,0 +1,5 @@
+# browser panel open over the start view
+run ui.panel.browser
+frames 8
+wait 2
+shot browser.png
