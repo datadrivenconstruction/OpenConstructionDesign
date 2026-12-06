@@ -377,7 +377,16 @@ fn undecided_file(folder: &Path, project: Option<&Path>) -> PathBuf {
 pub fn mark_undecided(folder: &Path, project: Option<&Path>) -> std::io::Result<()> {
     std::fs::create_dir_all(folder)?;
     let text = project.map_or_else(String::new, |p| p.display().to_string());
-    std::fs::write(undecided_file(folder, project), text)
+    // the first line is the project; the second says which release left the promise
+    std::fs::write(undecided_file(folder, project), format!("{text}
+version {}
+", env!("CARGO_PKG_VERSION")))
+}
+
+/// The release that wrote the promise of a project's recovery; `None` for a file of an older release.
+pub fn undecided_version(folder: &Path, project: Option<&Path>) -> Option<String> {
+    let t = std::fs::read_to_string(undecided_file(folder, project)).ok()?;
+    t.lines().nth(1)?.strip_prefix("version ").map(str::to_string)
 }
 
 /// Projects with unresolved recovery (`None` means no file).
@@ -644,6 +653,19 @@ fn mid_gesture(ctx: &egui::Context) -> bool {
 /// Latest crash note in the folder (for the message in the recovery dialog).
 pub fn last_crash_note(folder: &Path) -> Option<PathBuf> {
     crash_notes(folder).pop()
+}
+
+/// How much newer than a crash note a snapshot may be and still come from that crash: the crash
+/// path waits for a background copy and then writes its own.
+const NOTE_SLACK_MS: u128 = 120_000;
+
+/// The crash note of the crash that left `snaps`. A note with a newer snapshot after it belongs to
+/// an earlier crash: the program has run since, and this time it was ended without a note.
+pub fn crash_note_for(folder: &Path, snaps: &[SnapInfo]) -> Option<PathBuf> {
+    let note = last_crash_note(folder)?;
+    let at: u128 = note.file_name()?.to_str()?.strip_prefix("crash-")?.strip_suffix(".txt")?.parse().ok()?;
+    let newest = snaps.iter().map(|s| s.ms).max();
+    newest.is_none_or(|n| at.saturating_add(NOTE_SLACK_MS) >= n).then_some(note)
 }
 
 /// Local time "DD.MM HH:MM".
@@ -1188,7 +1210,7 @@ impl EditorApp {
             self.chrome.recover_note = Some(
                 self.prefs
                     .autosave_folder()
-                    .and_then(|d| last_crash_note(&d)),
+                    .and_then(|d| crash_note_for(&d, &r.snaps)),
             );
         }
         let note = self.chrome.recover_note.clone().flatten();
@@ -1248,6 +1270,13 @@ impl EditorApp {
                         .color(th.c("text.secondary")),
                 )
                 .on_hover_text(n.display().to_string());
+            } else {
+                // no note of this crash: the program was ended from outside, nothing to report
+                ui.label(
+                    RichText::new(c.t("recover.killed"))
+                        .font(th.font(Role::Caption))
+                        .color(th.c("text.secondary")),
+                );
             }
             ui.add_space(space::MD);
             // the queue holds one dialog per project: say which one this is
@@ -2411,6 +2440,45 @@ mod tests {
         let archived = crash_notes(&d.join("_archive"));
         assert_eq!(archived.len() as u128, extra, "older notes moved, never deleted");
         assert_eq!(last_crash_note(&d), kept.last().cloned());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    fn snap_at(ms: u128) -> SnapInfo {
+        SnapInfo { path: PathBuf::from("a.ddc"), ms, bytes: 0, damage: None }
+    }
+
+    #[test]
+    fn a_crash_note_is_offered_only_for_its_own_crash() {
+        let d = scratch("note_for");
+        let t = 1_700_000_000_000u128;
+        write_crash_note(&d, t, "panic".into());
+        // the snapshot of the crash itself comes seconds after the note
+        assert!(crash_note_for(&d, &[snap_at(t + 3_000)]).is_some());
+        // a copy older than the note (the final copy failed) is still that crash
+        assert!(crash_note_for(&d, &[snap_at(t - 60_000)]).is_some());
+        // the program ran for an hour after that crash and was ended from outside
+        assert!(crash_note_for(&d, &[snap_at(t + 3_600_000), snap_at(t + 3_000)]).is_none());
+        // nothing to compare with: the note stands
+        assert!(crash_note_for(&d, &[]).is_some());
+        assert!(crash_note_for(&d.join("none"), &[snap_at(t)]).is_none());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn the_promise_of_a_recovery_names_its_release_and_keeps_its_project() {
+        let d = scratch("undecided_ver");
+        let p = d.join("a.ddc");
+        mark_undecided(&d, Some(&p)).unwrap();
+        mark_undecided(&d, None).unwrap();
+        assert_eq!(undecided_version(&d, Some(&p)).as_deref(), Some(env!("CARGO_PKG_VERSION")));
+        assert_eq!(undecided_version(&d, None).as_deref(), Some(env!("CARGO_PKG_VERSION")));
+        let mut all = undecided(&d);
+        all.sort();
+        assert_eq!(all, vec![None, Some(p.clone())], "the second line is no part of the project path");
+        // a file of an older release has no version line
+        std::fs::write(undecided_file(&d, Some(&p)), p.display().to_string()).unwrap();
+        assert_eq!(undecided_version(&d, Some(&p)), None);
+        assert!(undecided(&d).contains(&Some(p)));
         let _ = std::fs::remove_dir_all(&d);
     }
 
