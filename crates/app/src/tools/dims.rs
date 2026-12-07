@@ -482,6 +482,30 @@ pub struct DimSel {
     pub id: Option<i64>,
     /// (dimension, press point, current point), model coordinates.
     pub drag: Option<(i64, V2, V2)>,
+    /// The drag moves this measured point (0 or 1) of a linear dimension, not its line.
+    pub end: Option<usize>,
+}
+
+/// Measured point of the selected linear dimension under `p`.
+fn end_at(ed: &Editor, id: i64, p: V2, r: f64) -> Option<usize> {
+    let ddc_model::DimGeom::Linear(l) = find(ed, id)?.geom else {
+        return None;
+    };
+    [l.a, l.b].iter().position(|q| (*q - p).len() <= r)
+}
+
+/// The reference a measured point dropped at `p` takes: a wall end of the same kind
+/// (axis or face) as before, otherwise a free point.
+fn end_ref(ed: &Editor, old: &DimRef, p: V2, r: f64) -> DimRef {
+    let mut t = DimTool::new(DimMode::Linear);
+    t.attach = match old {
+        DimRef::AxisEnd { .. } => Attach::Axis,
+        _ => Attach::Face,
+    };
+    match old {
+        DimRef::Point(_) => DimRef::Point((p.x, p.y)),
+        _ => t.pick_ref(ed, p, r).map_or(DimRef::Point((p.x, p.y)), |x| x.0),
+    }
 }
 
 fn find(ed: &Editor, id: i64) -> Option<ddc_model::Annot> {
@@ -526,6 +550,15 @@ impl DimSel {
 
     /// Press on a dimension line or label selects it and starts the drag. True: taken.
     pub fn press(&mut self, ed: &mut Editor, p: V2, r: f64, elem: bool) -> bool {
+        self.end = None;
+        if let Some(id) = self.id {
+            // a measured point sits on a wall end, so its grip wins over the element there
+            if let Some(i) = end_at(ed, id, p, r) {
+                self.end = Some(i);
+                self.drag = Some((id, p, p));
+                return true;
+            }
+        }
         if elem {
             return false;
         }
@@ -555,6 +588,9 @@ impl DimSel {
             self.id = None;
             return Ok(false);
         };
+        if let Some(i) = self.end.take() {
+            return Self::move_end(ed, &a, i, to);
+        }
         let Some((_, offset)) = dragged(&a, from, to) else {
             return Ok(false);
         };
@@ -563,6 +599,25 @@ impl DimSel {
         }
         let mut spec = a.spec.clone();
         spec.offset = offset;
+        let f = OpFn(Arc::new(move |m| m.update_dim(id, &spec)));
+        ed.run_op(f).map(|_| true).map_err(op_err)
+    }
+
+    /// Re-anchors measured point `i` where it was dropped, as one undo step.
+    fn move_end(ed: &mut Editor, a: &ddc_model::Annot, i: usize, to: V2) -> Result<bool, String> {
+        let ddc_model::DimGeom::Linear(l) = &a.geom else {
+            return Ok(false);
+        };
+        let Some(old) = a.spec.refs.get(i) else {
+            return Ok(false);
+        };
+        let other = if i == 0 { l.b } else { l.a };
+        let mut spec = a.spec.clone();
+        spec.refs[i] = end_ref(ed, old, to, 0.15);
+        if spec.refs == a.spec.refs || (to - other).len() < 1e-6 {
+            return Ok(false);
+        }
+        let id = a.id;
         let f = OpFn(Arc::new(move |m| m.update_dim(id, &spec)));
         ed.run_op(f).map(|_| true).map_err(op_err)
     }
@@ -582,6 +637,7 @@ impl DimSel {
 
     /// Esc: cancels the drag first, then clears the selection. True: something was cleared.
     pub fn escape(&mut self) -> bool {
+        self.end = None;
         if self.drag.take().is_some() {
             return true;
         }
@@ -654,7 +710,7 @@ pub fn draw_selected(
     };
     let ov = t.ov();
     let geom = match sel.drag {
-        Some((d, from, to)) if d == id => dragged(&a, from, to).map_or(a.geom.clone(), |g| g.0),
+        Some((d, from, to)) if d == id && sel.end.is_none() => dragged(&a, from, to).map_or(a.geom.clone(), |g| g.0),
         _ => a.geom.clone(),
     };
     paint(p, &prims(&geom, &len_fn(ed)), to_s, ov.selection, 0.75, t);
@@ -662,8 +718,11 @@ pub fn draw_selected(
     let arrows = |n: V2| Grip::Arrows(egui::vec2(n.x as f32, -n.y as f32).normalized());
     match &geom {
         G::Linear(l) => {
-            for q in [l.a, l.b] {
-                grip(p, to_s(q), Grip::Square, false, ov);
+            for (i, q) in [l.a, l.b].into_iter().enumerate() {
+                match (sel.end, sel.drag) {
+                    (Some(e), Some((_, _, to))) if e == i => grip(p, to_s(to), Grip::Square, true, ov),
+                    _ => grip(p, to_s(q), Grip::Square, false, ov),
+                }
             }
             let (s, e) = l.line(0.0);
             grip(p, to_s((s + e) * 0.5), arrows(l.n), hot, ov);
@@ -932,6 +991,7 @@ mod tests {
         let mut s = DimSel {
             id: Some(id),
             drag: None,
+            end: None,
         };
         assert!(!s.press(&mut ed, p, r, elem), "the wall drag wins");
         assert!(!s.click(&mut ed, p, r, elem));
@@ -943,5 +1003,47 @@ mod tests {
         assert!(s.click(&mut ed, v2(2.0, 2.0), r, away));
         assert_eq!(s.id, Some(id));
         assert!(ed.selection.is_empty());
+    }
+
+    #[test]
+    fn a_measured_point_grip_moves_to_another_wall_or_a_free_point() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let id = linear_fixture(&mut ed, -1.0);
+        walls(&mut ed, &[((7.0, 0.0), (7.0, 4.0))]);
+        let w3 = ed.walls[2].id;
+        let lv = ed.level;
+        let r = 0.1;
+        let value = |ed: &Editor| ed.model.dims(lv).unwrap()[0].geom.value();
+        let mut s = DimSel {
+            id: Some(id),
+            ..DimSel::default()
+        };
+        // the grip sits on the wall end, so it wins over the wall there
+        assert!(s.press(&mut ed, v2(4.0, 0.0), r, true));
+        assert_eq!(s.end, Some(1));
+        s.moved(v2(7.0, 0.1));
+        let steps = ed.undo_len();
+        assert_eq!(s.release(&mut ed), Ok(true));
+        assert_eq!(ed.undo_len(), steps + 1, "one undo step");
+        let d = &ed.model.dims(lv).unwrap()[0];
+        assert_eq!(d.spec.refs[1], DimRef::AxisEnd { wall: w3, end: 0 });
+        assert!((value(&ed) - 7.0).abs() < 1e-9, "value {}", value(&ed));
+        // dropped on empty space: a free point
+        assert!(s.press(&mut ed, v2(0.0, 0.0), r, true));
+        assert_eq!(s.end, Some(0));
+        s.moved(v2(2.0, -3.0));
+        assert_eq!(s.release(&mut ed), Ok(true));
+        let d = &ed.model.dims(lv).unwrap()[0];
+        assert_eq!(d.spec.refs[0], DimRef::Point((2.0, -3.0)));
+        assert!((value(&ed) - 5.0).abs() < 1e-9, "value {}", value(&ed));
+        // onto the other measured point: nothing changes
+        let steps = ed.undo_len();
+        assert!(s.press(&mut ed, v2(2.0, -3.0), r, false));
+        s.moved(v2(7.0, 0.0));
+        assert_eq!(s.release(&mut ed), Ok(false));
+        assert_eq!(ed.undo_len(), steps);
+        ed.undo();
+        ed.undo();
+        assert!((value(&ed) - 4.0).abs() < 1e-9, "undo brings back the walls");
     }
 }
