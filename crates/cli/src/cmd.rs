@@ -63,6 +63,12 @@ pub fn run_job(job: &Job, inputs: &[&Path], quiet: bool) -> JobResult {
             allowed.retain(|(f, _)| !export::is_sheet_format(*f));
         }
     }
+    if let Err(e) = export::apply_crs(&mut loaded.model) {
+        for (f, _) in &allowed {
+            steps.push(Step::fail(&format!("export:{}", f.name()), Instant::now(), e.clone()));
+        }
+        allowed.clear();
+    }
     let mut doc = None;
     if job.info {
         doc = Some(info::document(&job.file.to_string_lossy(), &loaded));

@@ -167,6 +167,40 @@ fn open_exports_all_formats() {
 }
 
 #[test]
+fn open_exports_the_journal_as_json_and_csv() {
+    let d = tmp("journal");
+    let (ddc_file, _) = fixture(&d);
+    let (j, c) = (d.join("j.json"), d.join("j.csv"));
+    let o = ddc(&["open", s(&ddc_file), "--export", "journal", s(&j), "--export", "journal-csv", s(&c)]);
+    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
+    let rows: Value = serde_json::from_str(&std::fs::read_to_string(&j).unwrap()).unwrap();
+    let rows = rows.as_array().unwrap();
+    assert!(rows.iter().filter(|r| r["kind"] == "wall_add").count() >= 3, "{rows:?}");
+    assert!(rows.windows(2).all(|w| w[0]["seq"].as_i64() < w[1]["seq"].as_i64()));
+    let csv = std::fs::read_to_string(&c).unwrap();
+    assert!(csv.starts_with("seq,kind,element,name,actor,title,why
+"), "{csv}");
+    assert_eq!(csv.lines().count(), rows.len() + 1);
+}
+
+#[test]
+fn crs_flag_writes_the_map_conversion_into_ifc() {
+    let d = tmp("crs");
+    let (ddc_file, _) = fixture(&d);
+    let (plain, geo) = (d.join("a.ifc"), d.join("b.ifc"));
+    let o = ddc(&["open", s(&ddc_file), "--export", "ifc", s(&plain)]);
+    assert_eq!(o.status.code(), Some(0));
+    assert!(!std::fs::read_to_string(&plain).unwrap().contains("IFCMAPCONVERSION"));
+    let o = ddc(&["open", s(&ddc_file), "--crs", "EPSG:25832", "--export", "ifc", s(&geo)]);
+    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stdout));
+    let t = std::fs::read_to_string(&geo).unwrap();
+    assert!(t.contains("IFCPROJECTEDCRS('EPSG:25832'"), "no CRS");
+    assert!(t.contains("IFCMAPCONVERSION"));
+    let o = ddc(&["open", s(&ddc_file), "--crs", "bogus", "--export", "ifc", s(&geo)]);
+    assert_ne!(o.status.code(), Some(0));
+}
+
+#[test]
 fn open_exports_the_estimate_workbook() {
     let d = tmp("estimate");
     let (ddc_file, _) = fixture(&d);

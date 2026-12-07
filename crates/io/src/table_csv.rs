@@ -76,6 +76,9 @@ pub fn csv_full(m: &Model) -> Result<String, String> {
             guids.entry((k, id)).or_insert(g);
         }
     }
+    // the key every export names an element by (generator, script, imported, minted): the
+    // imported GlobalId above wins; an element with no key yet gets the one the next export mints
+    let keys = m.element_keys().map_err(|x| x.to_string())?;
     let mut props: HashMap<(String, i64), Vec<(String, String)>> = HashMap::new();
     if table_exists(m, "prop") {
         let mut st = m
@@ -188,17 +191,20 @@ pub fn csv_full(m: &Model) -> Result<String, String> {
     }
     out.push('\n');
     for r in &rows {
-        let mut guid = "";
+        let mut guid = String::new();
         let mut pv: HashMap<&str, &str> = HashMap::new();
         for k in kinds(r) {
             if guid.is_empty() {
-                guid = guids.get(&k).map_or("", String::as_str);
+                guid = guids.get(&k).or_else(|| keys.get(&k)).cloned().unwrap_or_default();
             }
             for (h, v) in props.get(&k).into_iter().flatten() {
                 pv.entry(h.as_str()).or_insert(v.as_str());
             }
         }
-        out += &format!("{},{},{},{}", r.cat, r.id, f(&r.level), f(guid));
+        if guid.is_empty() && r.cat != "level" {
+            guid = ddc_model::minted_key(r.table, r.id);
+        }
+        out += &format!("{},{},{},{}", r.cat, r.id, f(&r.level), f(&guid));
         for c in &cols {
             out.push(',');
             out += &r.cells.get(c).map(|v| f(v)).unwrap_or_default();
@@ -233,6 +239,24 @@ mod tests {
         }
         out.push(cur);
         out
+    }
+
+    #[test]
+    fn every_row_has_a_global_id_without_an_imported_one() {
+        let m = Model::open(":memory:").unwrap();
+        let db = m.sql();
+        db.execute("INSERT INTO level(id, name, elevation) VALUES (7, 'L1', 0.0)", []).unwrap();
+        db.execute(
+            "INSERT INTO mesh(id, level, category, name, positions, indices)              VALUES (3, 7, 'Footing', 'F', x'00', x'00')",
+            [],
+        )
+        .unwrap();
+        let csv = csv_full(&m).unwrap();
+        let row = cells(csv.lines().find(|l| l.starts_with("mesh,3,")).unwrap());
+        assert!(!row[3].is_empty(), "{row:?}");
+        assert_eq!(row[3], ddc_model::minted_key("mesh", 3));
+        let lv = cells(csv.lines().find(|l| l.starts_with("level,7,")).unwrap());
+        assert!(lv[3].is_empty(), "{lv:?}");
     }
 
     #[test]
