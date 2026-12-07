@@ -787,7 +787,8 @@ mod tests {
         let (w, _) = wall_ids(&m);
         let p = m.add_param(&fire()).unwrap();
         put(&mut m, p, "wall", w, PVal::Text("REI 90".into()));
-        let t = export_ifc(&m).unwrap();
+        // the exchange export: its post-pass merges the sets of one name on an element
+        let (t, _) = crate::ifc::export_ifc_with(&m, &crate::ifc::IfcOptions::default()).unwrap();
         assert!(!t.contains("'DDC_Parameters'"), "the group names the set");
         assert_eq!(t.matches("'Pset_WallCommon'").count(), 1, "one Pset_WallCommon per wall");
         assert!(t.contains("IFCPROPERTYSINGLEVALUE('FireRating',$,IFCLABEL('REI 90'),$)"));
