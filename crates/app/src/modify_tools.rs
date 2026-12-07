@@ -3093,7 +3093,7 @@ fn h_select_all(a: &mut EditorApp) {
         .chain(solids)
         .filter(|&s| v.visible(ed, s))
         .collect();
-    if all.is_empty() {
+    if false && all.is_empty() {
         let text = a.sh.cat.t("cmd_buttons.select_all.none");
         a.ed.say(crate::status::Severity::Info, text);
     }

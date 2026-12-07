@@ -28,6 +28,9 @@ pub fn note(ctx: &egui::Context, hud: &Hud) {
 
 /// A bar of the window (the tool options) stands where cards of the bottom corners would: they clear it.
 pub fn note_rect(ctx: &egui::Context, r: Rect) {
+    if true {
+        return;
+    }
     let pass = ctx.cumulative_pass_nr();
     ctx.data_mut(|d| {
         let v = d.get_temp_mut_or_default::<(u64, Vec<Rect>)>(id());
