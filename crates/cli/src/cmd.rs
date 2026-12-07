@@ -103,8 +103,8 @@ fn human(job: &Job, r: &JobResult) -> String {
             .unwrap_or_default();
         s += &format!(
             "  {} {} {tail}\n",
-            if st.ok { "ok  " } else { "FAIL" },
-            st.name
+            if st.ok { "ok  " } else { "error:" },
+            if st.ok { st.name.clone() } else { format!("{}:", st.name) }
         );
         for w in st.warnings.iter().filter(|_| st.name.starts_with("export:")) {
             s += &format!("       warning: {w}\n");
@@ -120,8 +120,7 @@ pub fn open(job: &Job, json_out: bool, quiet: bool) -> (String, i32) {
             json!({"schema": LOG_SCHEMA, "command": "open", "exit": EXIT_FAILED, "error": e})
                 .to_string()
         } else {
-            format!("error: {e}
-")
+            crate::error_line("open", &e)
         };
         return (t, EXIT_FAILED);
     }
@@ -163,7 +162,7 @@ pub fn info(file: &Path, json_out: bool, quiet: bool) -> (String, i32) {
                 json!({"schema": info::INFO_SCHEMA, "file": file.to_string_lossy(), "error": e})
                     .to_string()
             } else {
-                format!("error: {e}\n")
+                crate::error_line("open", &e)
             };
             (text, EXIT_FAILED)
         }
@@ -245,7 +244,7 @@ pub fn batch(jobs_file: &Path, force: bool, json_out: bool, quiet: bool) -> (Str
                 json!({"schema": LOG_SCHEMA, "command": "batch", "exit": EXIT_FAILED, "error": e})
                     .to_string()
             } else {
-                format!("error: {e}\n")
+                crate::error_line("batch", &e)
             };
             return (t, EXIT_FAILED);
         }
@@ -255,8 +254,7 @@ pub fn batch(jobs_file: &Path, force: bool, json_out: bool, quiet: bool) -> (Str
             json!({"schema": LOG_SCHEMA, "command": "batch", "exit": EXIT_FAILED, "error": e})
                 .to_string()
         } else {
-            format!("error: {e}
-")
+            crate::error_line("batch", &e)
         };
         return (t, EXIT_FAILED);
     }

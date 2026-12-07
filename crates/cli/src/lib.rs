@@ -200,7 +200,7 @@ impl Step {
             ok: false,
             ms: ms(t),
             out: None,
-            error: Some(error),
+            error: Some(english_os(&error)),
             warnings: vec![],
         }
     }
@@ -240,9 +240,44 @@ pub fn ms(t: web_time::Instant) -> f64 {
     (t.elapsed().as_secs_f64() * 1e5).round() / 100.0
 }
 
+/// One failure line, the same in every command: `error: <what>: <message>`.
+pub fn error_line(what: &str, msg: &str) -> String {
+    format!("error: {what}: {}\n", english_os(msg))
+}
+
+/// An OS error text is in the system's language; the output is English, so it is replaced
+/// by the kind of the error, keeping the code.
+pub fn english_os(msg: &str) -> String {
+    let Some(at) = msg.rfind("(os error ") else {
+        return msg.to_string();
+    };
+    let Some(code) = msg[at + 10..].strip_suffix(')').and_then(|n| n.parse::<i32>().ok()) else {
+        return msg.to_string();
+    };
+    let kind = std::io::Error::from_raw_os_error(code).kind();
+    // a prefix the program wrote ("x.ifc: ...") stays; only the OS sentence after it goes
+    let head = msg[..at].rfind(": ").map_or("", |i| &msg[..i + 2]);
+    format!("{head}{kind} (os error {code})")
+}
+
 /// Progress line on stderr unless quiet.
 pub fn progress(quiet: bool, msg: &str) {
     if !quiet {
         eprintln!("[ddc] {msg}");
+    }
+}
+
+#[cfg(test)]
+mod error_tests {
+    /// An OS sentence in the system's language gives way to the English kind; the prefix stays.
+    #[test]
+    fn an_os_error_reads_in_english() {
+        let code = std::fs::read("no_such_dir_ddc/x.ifc").unwrap_err().raw_os_error().unwrap();
+        let msg = format!("x.ifc: Das System kann den angegebenen Pfad nicht finden. (os error {code})");
+        let e = super::english_os(&msg);
+        assert!(e.starts_with("x.ifc: ") && !e.contains("Das System"), "{e}");
+        assert!(e.contains(&std::io::ErrorKind::NotFound.to_string()), "{e}");
+        assert_eq!(super::english_os("no code here"), "no code here");
+        assert_eq!(super::error_line("open", &msg), format!("error: open: {e}\n"));
     }
 }
