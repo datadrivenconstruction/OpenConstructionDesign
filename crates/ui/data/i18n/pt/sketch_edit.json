@@ -133,5 +133,7 @@
  "sketch_edit.seed_level2": "Nível 2",
  "sketch_edit.seed_floor_200": "Laje 200",
  "sketch_edit.seed_section1": "Corte 1",
- "sketch_edit.seed_section2": "Corte 2"
+ "sketch_edit.seed_section2": "Corte 2",
+ "sketch_edit.p_goes_to": "Os valores aparecem em Propriedades e nas tabelas de: {cats}.",
+ "sketch_edit.p_goes_ifc": "A exportação IFC escreve-os no conjunto de propriedades {pset}."
 }

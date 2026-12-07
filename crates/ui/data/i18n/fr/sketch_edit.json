@@ -133,5 +133,7 @@
  "sketch_edit.seed_level2": "Niveau 2",
  "sketch_edit.seed_floor_200": "Dalle 200",
  "sketch_edit.seed_section1": "Coupe 1",
- "sketch_edit.seed_section2": "Coupe 2"
+ "sketch_edit.seed_section2": "Coupe 2",
+ "sketch_edit.p_goes_to": "Les valeurs apparaissent dans Propriétés et dans les nomenclatures de : {cats}.",
+ "sketch_edit.p_goes_ifc": "L'export IFC les écrit dans le jeu de propriétés {pset}."
 }

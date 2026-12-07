@@ -133,5 +133,7 @@
  "sketch_edit.seed_level2": "Επίπεδο 2",
  "sketch_edit.seed_floor_200": "Δάπεδο 200",
  "sketch_edit.seed_section1": "Τομή 1",
- "sketch_edit.seed_section2": "Τομή 2"
+ "sketch_edit.seed_section2": "Τομή 2",
+ "sketch_edit.p_goes_to": "Οι τιμές εμφανίζονται στις Ιδιότητες και στους πίνακες για: {cats}.",
+ "sketch_edit.p_goes_ifc": "Η εξαγωγή IFC τις γράφει στο σύνολο ιδιοτήτων {pset}."
 }
