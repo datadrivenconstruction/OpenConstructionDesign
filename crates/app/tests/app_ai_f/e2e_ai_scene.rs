@@ -69,7 +69,8 @@ fn a_two_storey_house_is_one_call_and_one_undo_step() {
     let now = counts(&ed);
     // levels, walls (7 per storey: the shared wall once, the 10 m facades cut where it meets
     // them), openings, slabs, rooms, roof
-    assert_eq!(now[0], before[0] + 3, "{now:?}");
+    // the first storey takes the fresh project's empty level, so two levels are new
+    assert_eq!(now[0], before[0] + 2, "{now:?}");
     assert_eq!(now[1] - before[1], 14, "{now:?}");
     assert_eq!(now[2..6].to_vec(), vec![before[2] + 9, before[3] + 2, before[4] + 4, before[5] + 1]);
     let kitchen: (f64, String) = ed
