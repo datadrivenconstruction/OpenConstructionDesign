@@ -15,5 +15,8 @@
  "cmd_buttons.table.opened": "Кесте модель жанында ашылды",
  "cmd_buttons.circuits.tip": "Осы модельдің электр тізбектерінің тізімін ашу",
  "cmd_buttons.plan.already": "Сіз жоспар көрінісіндесіз",
- "cmd_buttons.table.already": "Кесте әлдеқашан ашық"
+ "cmd_buttons.table.already": "Кесте әлдеқашан ашық",
+ "cmd_buttons.select_all.none": "Таңдайтын ештеңе жоқ",
+ "cmd_buttons.level.above_none": "Жоғарыда деңгей жоқ",
+ "cmd_buttons.level.below_none": "Төменде деңгей жоқ"
 }

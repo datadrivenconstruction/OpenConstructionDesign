@@ -15,5 +15,8 @@
  "cmd_buttons.table.opened": "Tableau ouvert à côté du modèle",
  "cmd_buttons.circuits.tip": "Ouvrir la liste des circuits électriques de ce modèle",
  "cmd_buttons.plan.already": "Vous êtes déjà dans la vue en plan",
- "cmd_buttons.table.already": "Le tableau est déjà ouvert"
+ "cmd_buttons.table.already": "Le tableau est déjà ouvert",
+ "cmd_buttons.select_all.none": "Il n'y a rien à sélectionner",
+ "cmd_buttons.level.above_none": "Il n'y a pas de niveau au-dessus",
+ "cmd_buttons.level.below_none": "Il n'y a pas de niveau en dessous"
 }

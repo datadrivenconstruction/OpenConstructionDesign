@@ -858,8 +858,16 @@ impl EditorApp {
                 ed.redo();
                 self.plan.drawings.sync_undo(ed);
             }
-            "mod.delete" => crate::view_gfx_ui::delete_visible(self),
+            "mod.delete" => {
+                if self.ed.selection.is_empty() && !self.view3d {
+                    self.ed.say(crate::status::Severity::Info, crate::tr("clip.nothing_selected", &[]));
+                }
+                crate::view_gfx_ui::delete_visible(self);
+            }
             "edit.select_all" => {
+                if ed.walls.is_empty() {
+                    ed.say(crate::status::Severity::Info, self.sh.cat.t("cmd_buttons.select_all.none"));
+                }
                 ed.selection = ed.walls.iter().map(|w| Sel::Wall(w.id)).collect();
             }
             "view.plan" | "view.plan_here" => {

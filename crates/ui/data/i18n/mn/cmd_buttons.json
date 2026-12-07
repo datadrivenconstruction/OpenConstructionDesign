@@ -15,5 +15,8 @@
  "cmd_buttons.table.opened": "Хүснэгт загварын хажууд нээгдлээ",
  "cmd_buttons.circuits.tip": "Энэ загварын цахилгаан хэлхээний жагсаалтыг нээнэ",
  "cmd_buttons.plan.already": "Та аль хэдийн төлөвлөгөөний харагдацад байна",
- "cmd_buttons.table.already": "Хүснэгт аль хэдийн нээлттэй байна"
+ "cmd_buttons.table.already": "Хүснэгт аль хэдийн нээлттэй байна",
+ "cmd_buttons.select_all.none": "Сонгох зүйл алга",
+ "cmd_buttons.level.above_none": "Дээр түвшин алга",
+ "cmd_buttons.level.below_none": "Доор түвшин алга"
 }

@@ -15,5 +15,8 @@
  "cmd_buttons.table.opened": "הטבלה נפתחה לצד המודל",
  "cmd_buttons.circuits.tip": "פתח את רשימת מעגלי החשמל של המודל הזה",
  "cmd_buttons.plan.already": "אתם כבר בתצוגת תוכנית",
- "cmd_buttons.table.already": "הטבלה כבר פתוחה"
+ "cmd_buttons.table.already": "הטבלה כבר פתוחה",
+ "cmd_buttons.select_all.none": "אין מה לבחור",
+ "cmd_buttons.level.above_none": "אין מפלס מעל",
+ "cmd_buttons.level.below_none": "אין מפלס מתחת"
 }

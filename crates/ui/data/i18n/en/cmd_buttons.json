@@ -15,5 +15,8 @@
  "cmd_buttons.table.opened": "Table opened beside the model",
  "cmd_buttons.circuits.tip": "Open the list of electrical circuits of this model",
  "cmd_buttons.plan.already": "Already in the plan view",
- "cmd_buttons.table.already": "The table is already open"
+ "cmd_buttons.table.already": "The table is already open",
+ "cmd_buttons.select_all.none": "There is nothing to select",
+ "cmd_buttons.level.above_none": "There is no level above",
+ "cmd_buttons.level.below_none": "There is no level below"
 }

@@ -170,6 +170,9 @@ impl Editor {
         let j = i as i64 + dir as i64;
         if (0..ls.len() as i64).contains(&j) {
             self.set_level(ls[j as usize].0);
+        } else {
+            let key = if dir > 0 { "cmd_buttons.level.above_none" } else { "cmd_buttons.level.below_none" };
+            self.say(crate::status::Severity::Info, crate::tr(key, &[]));
         }
     }
 
