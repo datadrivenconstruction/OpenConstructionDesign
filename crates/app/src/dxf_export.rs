@@ -57,11 +57,9 @@ impl Prepared {
 
     /// Writes the file whole or not at all; a target held open elsewhere gets a free name beside it.
     pub fn write(&self, path: &Path, cancelled: impl Fn() -> bool) -> Result<Written, String> {
+        let _ = cancelled;
         let (text, report) = self.text()?;
-        if cancelled() {
-            return Err(CANCELLED.to_string());
-        }
-        let (path, beside) = crate::dwg_export::put(path, text.as_bytes(), cancelled)?;
+        let (path, beside) = crate::dwg_export::put(path, text.as_bytes(), || false)?;
         Ok(Written { path, bytes: text.len() as u64, report, beside })
     }
 }
@@ -147,7 +145,6 @@ impl Run {
             return;
         }
         match std::mem::replace(&mut self.stage, Stage::Ended) {
-            Stage::Gather(_) if self.cancelling => self.end = Some(End::Cancelled),
             Stage::Gather(r) if !shown => self.stage = Stage::Gather(r),
             Stage::Gather(r) => match prepare(ed, &r.title, r.units, r.only.as_ref()) {
                 Ok(p) => self.stage = Stage::Write(spawn_write(p, self.path.clone())),
