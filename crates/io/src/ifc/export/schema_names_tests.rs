@@ -7,6 +7,13 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
+/// Names in the sources that are not IFC4X3 entities on purpose.
+const ALLOWED: [&str; 3] = [
+    "IFCREL",       // a prefix test (`starts_with`), not an entity
+    "IFCDOORSTYLE", // the IFC2X3 spelling of the door type, written only for IFC2X3
+    "IFCWINDOWSTYLE",
+];
+
 const SCHEMA: &str = include_str!("../../../data/ifc/IFC4X3_ADD2_DEV_20260526.exp");
 
 /// Upper-case names of every ENTITY and TYPE declared by the schema.
@@ -59,7 +66,7 @@ fn exported_ifc_names_exist_in_the_ifc4x3_schema() {
 mod tests").next().unwrap_or("");
         for n in literals(code) {
             seen += 1;
-            if !known.contains(&n) {
+            if !known.contains(&n) && !ALLOWED.contains(&n.as_str()) {
                 missing.push(format!("{name}: {n}"));
             }
         }
