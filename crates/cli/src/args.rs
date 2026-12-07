@@ -12,6 +12,8 @@ pub enum Cmd {
     Help,
     /// The help of one command.
     Usage(&'static str),
+    /// `ddc <command> --help`: that command's part of the help.
+    HelpFor(String),
     Version,
     Open {
         file: PathBuf,
@@ -92,8 +94,9 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
             "--json" => json = true,
             "--quiet" | "-q" => quiet = true,
             "--help" | "-h" => {
+                let own = argv.first().and_then(|c| c.to_str()).and_then(crate::help_for);
                 return Ok(Parsed {
-                    cmd: Cmd::Help,
+                    cmd: own.map_or(Cmd::Help, Cmd::HelpFor),
                     json,
                     quiet,
                 })

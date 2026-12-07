@@ -162,6 +162,31 @@ pub fn help() -> String {
     format!("{HELP_HEAD}{link}{HELP_TAIL}")
 }
 
+/// `ddc <cmd> --help`: the entries of `cmd` from [`help`] (same words, so the two never
+/// disagree), then the shared input, options and exit codes. None for an unknown command.
+pub fn help_for(cmd: &str) -> Option<String> {
+    let full = help();
+    let (body, shared) = full.split_once("\nInput:")?;
+    let head = format!("  ddc {cmd} ");
+    let mut out = String::new();
+    let mut take = false;
+    for line in body.lines() {
+        if line.starts_with("  ddc ") {
+            take = line.starts_with(&head) || line == head.trim_end();
+        } else if line.is_empty() {
+            take = false;
+        }
+        if take {
+            out.push_str(line);
+            out.push('\n');
+        }
+    }
+    if out.is_empty() {
+        return None;
+    }
+    Some(format!("{out}\nInput:{shared}"))
+}
+
 /// One finished step of a command, for the log.
 #[derive(Clone, Debug)]
 pub struct Step {
