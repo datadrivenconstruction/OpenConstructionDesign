@@ -222,6 +222,7 @@ impl EditorApp {
                             self.props_or_erp(ui, t);
                             ui_kit::props_gutter_end(ui);
                         });
+                    ui_kit::mark_scroll(ui, &out);
                     ui_kit::set_props_scrolled(ui, out.content_size.y > out.inner_rect.height() + 0.5);
                 });
             });
