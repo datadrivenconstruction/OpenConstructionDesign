@@ -332,6 +332,7 @@ fn modify_scenario(id: &str, wall: i64, level: i64) -> Vec<Script> {
             return vec![tool(id, json!({"title": id, "levels": [format!("level:{level}")]}))];
         }
         "pin_elements" => json!({"pinned": true}),
+        "set_classification" => json!({"system": "DIN276", "code": "331"}),
         "join_elements" => {
             let both = [format!("wall:{wall}"), format!("wall:{}", wall + 1)];
             json!({"target": {"refs": both}, "action": "join"})
@@ -346,7 +347,7 @@ fn modify_scenario(id: &str, wall: i64, level: i64) -> Vec<Script> {
         _ => return vec![],
     };
     let mut a = json!({"title": id, "target": w});
-    if id.ends_with("_level") || id == "set_value_source" || id == "set_georef" {
+    if id.ends_with("_level") || id.starts_with("set_view_") || id == "set_value_source" || id == "set_georef" {
         a = json!({"title": id});
     }
     for (k, v) in args.as_object().unwrap() {

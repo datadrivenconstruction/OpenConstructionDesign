@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Classification of the built-in categories: walls, slabs and roofs get a DIN 276 cost group
-//! and a Uniclass 2015 system group (IfcClassification, IfcClassificationReference and one
+//! Classification of the built-in categories: each element gets a DIN 276 cost group and a
+//! Uniclass 2015 element or product code, read from the model (`Model::builtin_codes`, the one
+//! table, with its sources) (IfcClassification, IfcClassificationReference and one
 //! IfcRelAssociatesClassification per code). Other systems come in through bSDD.
 
 use std::collections::BTreeMap;
@@ -11,29 +12,6 @@ use super::{s, Ctx, NONE};
 
 const DIN: &str = "DIN 276";
 const UNICLASS: &str = "Uniclass 2015";
-
-/// (system, code, name) of the categories by (kind, external).
-fn codes(kind: &str, external: bool) -> Option<[(&'static str, &'static str, &'static str); 2]> {
-    Some(match (kind, external) {
-        ("wall", true) => [
-            (DIN, "330", "Außenwände / Vertikale Baukonstruktionen, außen"),
-            (UNICLASS, "Ss_25", "Wall and barrier systems"),
-        ],
-        ("wall", false) => [
-            (DIN, "340", "Innenwände / Vertikale Baukonstruktionen, innen"),
-            (UNICLASS, "Ss_25", "Wall and barrier systems"),
-        ],
-        ("slab", _) => [
-            (DIN, "350", "Decken / Horizontale Baukonstruktionen"),
-            (UNICLASS, "Ss_30", "Roof, floor and paving systems"),
-        ],
-        ("roof", _) => [
-            (DIN, "360", "Dächer"),
-            (UNICLASS, "Ss_30", "Roof, floor and paving systems"),
-        ],
-        _ => return None,
-    })
-}
 
 /// `Classification.<system>` properties of the project: (kind, id) -> system -> (code, name).
 fn user_codes(model: &ddc_model::Model) -> BTreeMap<(String, i64), BTreeMap<String, (String, String)>> {
@@ -66,10 +44,10 @@ pub(super) fn write(c: &mut Ctx, model: &ddc_model::Model, external: &BTreeMap<i
     let mut by: BTreeMap<(String, String, String), Vec<u32>> = BTreeMap::new();
     let keys: Vec<((String, i64), u32)> = c.prod.iter().map(|(k, &e)| (k.clone(), e)).collect();
     for ((kind, id), ent) in keys {
-        let ext = kind == "wall" && external.get(&id).copied().unwrap_or(false);
+        let ext = (kind == "wall").then(|| external.get(&id).copied()).flatten();
         let mut mine: BTreeMap<String, (String, String)> = user.get(&(kind.clone(), id)).cloned().unwrap_or_default();
-        for (sys, code, name) in codes(&kind, ext).into_iter().flatten() {
-            mine.entry(sys.to_string()).or_insert_with(|| (code.to_string(), name.to_string()));
+        for (sys, code, name) in model.builtin_codes(&kind, id, ext) {
+            mine.entry(sys.to_string()).or_insert((code, name));
         }
         for (sys, (code, name)) in mine {
             by.entry((sys, code, name)).or_default().push(ent);

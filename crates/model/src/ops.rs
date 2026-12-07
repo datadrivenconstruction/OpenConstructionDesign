@@ -503,6 +503,7 @@ impl Model {
         // before `settle`, which empties the row journal this reads
         let inv = crate::xlsx_rec::prune(&tx, rec_mark, inv)?;
         // the cascade of phases/parameters of deleted rows and the phase of new elements, in the same entry
+        let inv = crate::classify_auto::settle(&tx, inv)?;
         let inv = crate::phases::settle(&tx, inv)?;
         drop(passes);
         // regeneration overrides (fallback geometry behind hosts) are undone first

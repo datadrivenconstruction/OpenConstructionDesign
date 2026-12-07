@@ -16,6 +16,7 @@
  "api.cmd.edit_level": "Ein Geschoss umbenennen oder seine Kote ändern",
  "api.cmd.set_georef": "Georeferenz setzen: Basispunkt, Drehung, Maßstab, Koordinatenreferenzsystem",
  "api.cmd.set_view_phase": "Phase und Phasenfilter einer Ansicht setzen (Grundriss, Schnitt, 3D)",
+ "api.cmd.set_classification": "Klassifizierungscode (DIN 276, Uniclass, andere) an Elementen setzen oder löschen",
  "api.cmd.delete_level": "Ein Geschoss löschen",
  "api.cmd.place_rooms": "In jedem geschlossenen Bereich eines Geschosses einen Raum setzen",
  "api.cmd.join_elements": "Geometrien verbinden, trennen oder Verbindungen umschalten",
