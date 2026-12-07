@@ -63,6 +63,12 @@ impl WallType {
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Test probe: editor reloads on this thread.
+    pub(crate) static RELOADS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Wall {
     pub id: i64,
@@ -680,6 +686,8 @@ impl Editor {
     }
     /// Re-reads types, walls and quantities from the model; refreshes snaps and the plan.
     pub fn reload(&mut self) -> Result<(), ddc_model::Error> {
+        #[cfg(test)]
+        RELOADS.with(|n| n.set(n.get() + 1));
         self.scoped_key = None;
         self.reload_model()?;
         self.scoped_key = scoped::key(self);

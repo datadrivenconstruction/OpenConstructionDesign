@@ -389,6 +389,8 @@ struct Split {
     /// Node fillers come with every share near them: added once.
     seen: HashSet<Vec<u32>>,
     done_before: u64,
+    /// A level off view is built on a copy of the project, loaded once: the view stays as is.
+    copy: Option<Box<Editor>>,
 }
 
 fn wall_box(w: &crate::editor::Wall, grow: f64) -> [f64; 4] {
@@ -442,7 +444,7 @@ impl Split {
                 (keep, with, near)
             })
             .collect();
-        Self { shares, next: 0, seen: HashSet::new(), done_before }
+        Self { shares, next: 0, seen: HashSet::new(), done_before, copy: None }
     }
 }
 
@@ -501,6 +503,62 @@ impl Steps {
         self.levels.get(self.next).map(|l| l.1.as_str())
     }
 
+    /// The next level is past the share size: it is built in shares, not in a loop of levels.
+    fn big_next(&self, m: &Model) -> bool {
+        let Some(l) = self.levels.get(self.next) else { return false };
+        self.split_big
+            && m.sql()
+                .query_row("SELECT COUNT(*) FROM wall WHERE level = ?1", [l.0], |r| r.get::<_, i64>(0))
+                .is_ok_and(|n| n as usize > SHARE)
+    }
+
+    /// The project copy a level off view is built on: export view, on that level.
+    fn copy_on(ed: &Editor, level: i64) -> Result<Editor, String> {
+        let m = Model::from_bytes(&ed.model.to_bytes().map_err(err)?).map_err(err)?;
+        let mut c = Editor::new_in_memory().map_err(err)?;
+        // a plain swap: `replace_model` would reset the panels of the project on view
+        c.model = m;
+        c.underlay_on = false;
+        c.scene_providers = true;
+        c.rooms3d_pref = true;
+        c.level = level;
+        c.reload().map_err(err)?;
+        Ok(c)
+    }
+
+    /// Shares and the rest of a level off view, on its copy, until `budget` is spent; the last
+    /// level's copy also gives the model-wide part.
+    fn on_copy(&mut self, mut c: Box<Editor>, t: web_time::Instant, budget: std::time::Duration) -> Result<Option<Export>, String> {
+        loop {
+            let more = self.split.as_ref().is_some_and(|s| s.next < s.shares.len());
+            if more {
+                self.share(&mut c)?;
+            } else {
+                self.rest_of_split(&mut c)?;
+                if self.levels_done() {
+                    return self.finish(&c).map(Some);
+                }
+                return Ok(None);
+            }
+            if t.elapsed() >= budget {
+                break;
+            }
+        }
+        if let Some(s) = self.split.as_mut() {
+            s.copy = Some(c);
+        }
+        Ok(None)
+    }
+
+    /// Roof edges, curtain walls and solids of a split level, its parts; then the next level.
+    fn rest_of_split(&mut self, ed: &mut Editor) -> Result<(), String> {
+        let (mut meshes, mut problems) = (vec![], vec![]);
+        ed.rest_scene(&mut meshes, &mut problems);
+        self.issues.extend(problems);
+        self.emit(ed, meshes.iter(), |_, _| true);
+        self.level_end(ed)
+    }
+
     /// A share of walls of the level on view is next: it needs no change of the view.
     fn share_on_view(&self, ed: &Editor) -> bool {
         self.split.as_ref().is_some_and(|s| s.next < s.shares.len())
@@ -515,6 +573,17 @@ impl Steps {
         let on_view = self.levels.get(self.next).is_some_and(|l| l.0 == ed.level);
         if self.split.is_none() && self.split_big && on_view && ed.walls.len() > SHARE {
             self.split = Some(Split::new(&ed.walls, self.done));
+            return Ok(None);
+        }
+        if let Some(c) = self.split.as_mut().and_then(|s| s.copy.take()) {
+            return self.on_copy(c, t, budget);
+        }
+        if self.split.is_none() && !on_view && self.big_next(&ed.model) {
+            let id = self.levels[self.next].0;
+            let c = Self::copy_on(ed, id)?;
+            let mut sp = Split::new(&c.walls, self.done);
+            sp.copy = Some(Box::new(c));
+            self.split = Some(sp);
             return Ok(None);
         }
         if self.share_on_view(ed) {
@@ -538,6 +607,10 @@ impl Steps {
             }
             let mut fresh = false;
             while !self.levels_done() {
+                // a big level waits for the next frame: it goes in shares there
+                if self.split.is_none() && self.big_next(&ed.model) {
+                    break;
+                }
                 self.unit(ed, &mut fresh)?;
                 if t.elapsed() >= budget {
                     break;
@@ -574,13 +647,7 @@ impl Steps {
                 self.level_end(ed)
             }
             2 => self.share(ed),
-            _ => {
-                let (mut meshes, mut problems) = (vec![], vec![]);
-                ed.rest_scene(&mut meshes, &mut problems);
-                self.issues.extend(problems);
-                self.emit(ed, meshes.iter(), |_, _| true);
-                self.level_end(ed)
-            }
+            _ => self.rest_of_split(ed),
         }
     }
 

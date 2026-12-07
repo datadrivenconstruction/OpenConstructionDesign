@@ -508,6 +508,62 @@ mod tests {
         }
     }
 
+    /// A big level off view is built on a copy loaded once: the frames of its shares and of
+    /// its end reload nothing, and the bodies are those of a build in one go.
+    #[test]
+    fn a_big_level_off_view_is_loaded_once_not_every_frame() {
+        let mut ed = crate::editor::Editor::start_project().unwrap();
+        let (on_view, t) = (ed.level, ed.types[1].id);
+        let level = ed.model.add_level("Big", 3.0).unwrap();
+        let spec = |a: (f64, f64), b: (f64, f64)| ddc_model::WallSpec { a, b, level, base_offset: 0.0, height: 3.0, wall_type: t, offset0: None };
+        let mut specs = vec![];
+        for i in 0..31 {
+            for j in 0..30 {
+                let (x, y) = (i as f64 * 3.0, j as f64 * 3.0);
+                specs.push(spec((x, y), (x, y + 3.0)));
+                specs.push(spec((y, x), (y + 3.0, x)));
+            }
+        }
+        ed.model.add_walls(&specs).unwrap();
+        ed.reload().unwrap();
+        assert!(ed.walls.len() < 10, "the level on view is the small one");
+        let bytes = ed.model.to_bytes().unwrap();
+        let (one_go, _) = crate::mesh_io::mesh_set(&mut ed, "t", None).unwrap();
+        let triangles = one_go.triangle_count();
+        PLAY.with(|p| p.set(true));
+        GOT.with(|g| g.borrow_mut().clear());
+        let mut ed = crate::editor::Editor::start_project().unwrap();
+        ed.model = ddc_model::Model::from_bytes(&bytes).unwrap();
+        ed.level = on_view;
+        ed.reload().unwrap();
+        let mut a = EditorApp::new(ed, None, "test".into());
+        assert!(a.run("data.export_stl"));
+        if let Some(d) = a.data.mesh.take() {
+            crate::mesh_io::save_dialog(&mut a, &d);
+        }
+        let reloads = || crate::editor::RELOADS.with(|n| n.get());
+        let (mut frames, mut loading, mut build_frames) = (0, 0, 0);
+        while saving() {
+            let building = crate::shell::tasks_ui::current(&a).is_some_and(|v| v.stage == "job.stage.meshes");
+            let n = reloads();
+            pump(&mut a);
+            if building {
+                build_frames += 1;
+                loading += usize::from(reloads() > n);
+            }
+            frames += 1;
+            assert!(frames < 5000, "the export never ended");
+        }
+        PLAY.with(|p| p.set(false));
+        let got = GOT.with(|g| std::mem::take(&mut *g.borrow_mut()));
+        assert!(build_frames >= 3, "the walls took {build_frames} frames");
+        assert!(loading <= 2, "{loading} of {build_frames} build frames loaded a level");
+        assert_eq!((a.ed.level, a.ed.walls.len() < 10), (on_view, true), "the view is as it was");
+        assert_eq!(got.len(), 1, "{:?}", a.ed.status);
+        let n = u32::from_le_bytes(got[0].1[80..84].try_into().unwrap()) as usize;
+        assert_eq!(n, triangles, "the copy gives the bodies of a build in one go");
+    }
+
     /// A command that would open a system dialog says why nothing opened.
     #[test]
     fn a_dialog_the_browser_does_not_have_is_reported() {
