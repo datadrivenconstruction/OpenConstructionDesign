@@ -147,6 +147,10 @@ mod own_contract_tests;
 mod universal_edit_tests;
 
 #[cfg(test)]
+#[path = "comp_host_tests.rs"]
+mod comp_host_tests;
+
+#[cfg(test)]
 #[path = "probe_safety_tests.rs"]
 mod probe_safety_tests;
 
