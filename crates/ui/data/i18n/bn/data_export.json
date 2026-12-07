@@ -50,6 +50,7 @@
  "data_export.dwgpick.layer": "লেয়ার {layer}: নির্বাচিত প্রিমিটিভ {n}",
  "data_export.info.doc_lang_ui": "ইন্টারফেসের মতো",
  "data_export.info.doc_lang": "ড্রয়িংয়ের ভাষা",
+ "data_export.info.length_unit": "দৈর্ঘ্যের একক (IFC)",
  "data_export.info.scale": "মানচিত্রের স্কেল",
  "data_export.info.crs_code": "CRS কোড",
  "data_export.info.crs_name": "CRS নাম",

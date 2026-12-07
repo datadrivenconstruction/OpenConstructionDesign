@@ -50,6 +50,7 @@
  "data_export.dwgpick.layer": "Шар {layer}: вибрано примітивів {n}",
  "data_export.info.doc_lang_ui": "Як в інтерфейсі",
  "data_export.info.doc_lang": "Мова креслення",
+ "data_export.info.length_unit": "Одиниця довжини (IFC)",
  "data_export.info.scale": "Масштаб карти",
  "data_export.info.crs_code": "Код СК",
  "data_export.info.crs_name": "Назва СК",

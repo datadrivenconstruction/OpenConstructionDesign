@@ -309,6 +309,7 @@ pub fn export_ifc_with(
 ) -> Result<(String, Vec<String>), String> {
     let ((text, mut warnings), note) = adv::with_options(opts, || export_ifc_with_warnings(model))?;
     warnings.extend(note);
+    let opts = &units::with_project_unit(opts, model);
     let (out, more) = post::apply(&text, opts, "model.ifc", &post::project_salt(model))?;
     crate::ifc::check_step(&out)?;
     warnings.extend(more);

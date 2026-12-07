@@ -57,6 +57,14 @@ impl LengthUnit {
     }
 }
 
+/// `opts` with the length unit settled: the one asked for, else the project's.
+pub(super) fn with_project_unit(opts: &super::post::IfcOptions, model: &ddc_model::Model) -> super::post::IfcOptions {
+    let unit = opts.length_unit.unwrap_or_else(|| {
+        model.project_length_unit().ok().flatten().and_then(|u| LengthUnit::parse(&u)).unwrap_or_default()
+    });
+    super::post::IfcOptions { length_unit: Some(unit), ..opts.clone() }
+}
+
 /// Which arguments of a class hold lengths in the project unit.
 enum Rule {
     /// Positions of scalar lengths.

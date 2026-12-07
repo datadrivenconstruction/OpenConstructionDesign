@@ -50,6 +50,7 @@
  "data_export.dwgpick.layer": "Kiht {layer}: valitud joonisobjekte {n}",
  "data_export.info.doc_lang_ui": "Nagu liides",
  "data_export.info.doc_lang": "Joonise keel",
+ "data_export.info.length_unit": "Pikkusühik (IFC)",
  "data_export.info.scale": "Kaardi mõõtkava",
  "data_export.info.crs_code": "KRS-i kood",
  "data_export.info.crs_name": "KRS-i nimi",

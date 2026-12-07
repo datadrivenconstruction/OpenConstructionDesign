@@ -15,6 +15,7 @@
  "api.cmd.create_level": "Ein Geschoss auf einer Kote in Metern erstellen",
  "api.cmd.edit_level": "Ein Geschoss umbenennen oder seine Kote ändern",
  "api.cmd.set_georef": "Georeferenz setzen: Basispunkt, Drehung, Maßstab, Koordinatenreferenzsystem",
+ "api.cmd.set_project_units": "Längeneinheit des Projekts für IFC-Dateien setzen",
  "api.cmd.set_view_visibility": "Kategorie in einer Ansicht ein- oder ausblenden",
  "api.cmd.set_view_crop": "Zuschneidebereich einer Ansicht setzen oder entfernen",
  "api.cmd.delete_level": "Ein Geschoss löschen",

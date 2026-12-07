@@ -1070,6 +1070,14 @@ fn set_georef() -> Schema {
     ])
 }
 
+fn set_project_units() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("length_unit", desc("Length unit of the project's IFC files; m is the default", enum_(&ddc_model::LENGTH_UNITS))),
+    ])
+}
+
 fn create_terrain() -> Schema {
     let xy = || arr_max(num(), 2);
     obj(vec![
@@ -2544,6 +2552,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("place_footings", "Plan: a concrete pad footing 1.2 x 1.2 x 0.5 m under every column of a level that has none. None free: no_effect.", place_footings).plan_item(),
     propose("set_material", "Plan: set how a material looks in 3D: a library class (look), a colour #RRGGBB, a built-in texture with its tile in metres, and surface values roughness, metallic, opacity and ior. A new name becomes a project material. Assign it to elements by name in layers, create_geometry parts and fields. Already so: no_effect.", set_material).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("set_georef", "Plan: set the georeference of the project: base point (eastings, northings, height) in a coordinate system, true north rotation and scale. Only the values given change. It is written to IFC as IfcMapConversion and IfcProjectedCRS; without a crs nothing is written.", set_georef).plan_item().with_effect(Effect::Overwrites),
+    propose("set_project_units", "Plan: set the length unit of the project: the unit its IFC files are written in (m, mm, cm, ft, in), as the Project information window does. Lengths in the model stay in metres. Already so: no_effect.", set_project_units).plan_item().with_effect(Effect::Overwrites),
     propose("set_view_visibility", "Plan: show or hide a category in one view, as the visibility window does; the view keeps it and its sheets and prints follow. One undo step.", set_view_visibility).plan_item().with_effect(Effect::Overwrites),
     propose("set_view_crop", "Plan: set or clear the crop region of a plan or section view, as view properties and the crop frame on the plan do; the view, its sheets and prints show only what is inside. One undo step.", set_view_crop).plan_item().with_effect(Effect::Overwrites),
     propose(ELEM_SET, ELEM_SET_HELP, elem_set).plan_item().with_effect(Effect::Overwrites).at_version(3),
@@ -2918,6 +2927,7 @@ mod tests {
             // a material change replaces the look of what is there
             "set_material",
             "set_georef",
+            "set_project_units",
             "set_view_visibility",
             "set_view_crop",
             // a parameter or type change replaces the value that was there
@@ -3110,6 +3120,7 @@ mod tests {
             "delete_level",
             "set_value_source",
             "set_georef",
+            "set_project_units",
             "set_view_visibility",
             "set_view_crop",
             "place_rooms",
@@ -3241,6 +3252,8 @@ mod tests {
         ok("list_types", json!({ "cat": "door" }));
         ok("set_georef", json!({ "title": "Site", "eastings": 691000.0, "northings": 5335000.0, "height": 520.0, "rotation": 20.0, "scale": 1.0, "crs": "EPSG:32632" }));
         bad("set_georef", json!({ "title": "Site", "eastings": "east" }));
+        ok("set_project_units", json!({ "title": "Millimetres", "length_unit": "mm" }));
+        bad("set_project_units", json!({ "title": "Yards", "length_unit": "yd" }));
         ok("set_view_visibility", json!({ "title": "No ducts", "view": "L1", "category": "mep_run", "visible": false }));
         bad("set_view_visibility", json!({ "title": "No ducts", "view": "L1", "category": "mep_run" }));
         ok("set_view_crop", json!({ "title": "Core", "view": "level:1", "crop": [0.0, 0.0, 6.0, 6.0] }));

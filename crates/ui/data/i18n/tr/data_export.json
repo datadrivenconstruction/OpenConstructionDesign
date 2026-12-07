@@ -50,6 +50,7 @@
  "data_export.dwgpick.layer": "{layer} katmanı: seçilen öğeler {n}",
  "data_export.info.doc_lang_ui": "Arayüz gibi",
  "data_export.info.doc_lang": "Çizim dili",
+ "data_export.info.length_unit": "Uzunluk birimi (IFC)",
  "data_export.info.scale": "Harita ölçeği",
  "data_export.info.crs_code": "KRS kodu",
  "data_export.info.crs_name": "KRS adı",

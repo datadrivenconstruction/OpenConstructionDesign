@@ -50,6 +50,7 @@
  "data_export.dwgpick.layer": "{layer} qatlami: tanlangan primitivlar {n}",
  "data_export.info.doc_lang_ui": "Interfeys kabi",
  "data_export.info.doc_lang": "Chizma tili",
+ "data_export.info.length_unit": "Uzunlik birligi (IFC)",
  "data_export.info.scale": "Xarita masshtabi",
  "data_export.info.crs_code": "KT kodi",
  "data_export.info.crs_name": "KT nomi",
