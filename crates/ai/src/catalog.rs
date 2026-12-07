@@ -1208,7 +1208,8 @@ fn set_view_crop() -> Schema {
         ("why", why()),
         ("view", desc("A view: 3d, a level name or level:ID for its plan, a section or elevation name or view:ID; not 3d", str_max(120))),
         ("crop", opt(desc("[x0, y0, x1, y1] in metres, view coordinates (on a plan the model x and y); at least 0.1 m a side", arr_max(num(), 4)))),
-        ("clear", opt(desc("true removes the crop region; give crop or clear", bool_()))),
+        ("clear", opt(desc("true removes the crop region; give crop, clear or far", bool_()))),
+        ("far", opt(desc("A section or elevation: far clip depth in metres, beyond it nothing is drawn; 0 turns the far clip off", num()))),
     ])
 }
 
@@ -2870,7 +2871,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("set_project_units", "Plan: set the length unit of the project: the unit its IFC files are written in (m, mm, cm, ft, in). Lengths in the model stay in metres. Already so: no_effect.", set_project_units).plan_item().with_effect(Effect::Overwrites),
     propose("set_view_visibility", "Plan: show or hide a category in one view; the view keeps it and its sheets and prints follow. One undo step.", set_view_visibility).plan_item().with_effect(Effect::Overwrites),
     propose("save_view3d", "Plan: save a named 3D view with its camera (target, distance, heading, elevation, projection), visual style and optional section box, as Save view in the 3D view does; a name already saved is replaced, delete: true removes it. One undo step.", save_view3d).plan_item().with_effect(Effect::Overwrites),
-    propose("set_view_crop", "Plan: set or clear the crop region of a plan or section view; the view, its sheets and prints show only what is inside. One undo step.", set_view_crop).plan_item().with_effect(Effect::Overwrites),
+    propose("set_view_crop", "Plan: set or clear the crop region of a plan or section view, as view properties and the crop frame on the plan do; the view, its sheets and prints show only what is inside; a section or elevation also takes its far clip depth. One undo step.", set_view_crop).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose(ELEM_SET, ELEM_SET_HELP, elem_set).plan_item().with_effect(Effect::Overwrites).at_version(3),
     propose(ELEM_SET_TYPE, ELEM_SET_TYPE_HELP, elem_set_type).plan_item().with_effect(Effect::Overwrites),
     propose(EDIT_TYPE, EDIT_TYPE_HELP, edit_type).plan_item().with_effect(Effect::Overwrites),
@@ -3694,6 +3695,8 @@ mod tests {
         bad("set_view_visibility", json!({ "title": "No ducts", "view": "L1", "category": "mep_run" }));
         ok("set_view_crop", json!({ "title": "Core", "view": "level:1", "crop": [0.0, 0.0, 6.0, 6.0] }));
         ok("set_view_crop", json!({ "title": "Whole", "view": "L1", "clear": true }));
+        ok("set_view_crop", json!({ "title": "Near", "view": "view:3", "far": 4.5 }));
+        bad("set_view_crop", json!({ "title": "Near", "view": "view:3", "far": "deep" }));
         bad("set_view_crop", json!({ "title": "Core", "view": "L1", "crop": "small" }));
         ok("save_view3d", json!({ "title": "Corner", "name": "Corner", "target": [5.0, 4.0, 1.5], "distance": 14.0, "yaw": -125.0, "pitch": 30.0, "style": "xray" }));
         ok("save_view3d", json!({ "title": "Drop", "name": "Corner", "delete": true }));
