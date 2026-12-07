@@ -1,0 +1,14 @@
+{
+ "cmd.data.export_dxf": "Export DXF…",
+ "cmd.data.export_dxf.desc": "Saves the whole model or the selection as a DXF drawing: a plan for every level and two sections with hatched cuts and overall dimensions, the bodies as 3D faces (repeated bodies as blocks), one layer per category, with lineweights. Text of any script is kept.",
+ "fmenu.export.dxf": "DXF drawing (.dxf)",
+ "sheets.print.dxf": "DXF",
+ "api.cmd.export_dxf": "Export the model as DXF",
+ "dxf.title": "Export to DXF",
+ "dxf.stage.gather": "Gathering the model",
+ "dxf.stage.write": "Cutting plans and sections, writing the DXF file",
+ "dxf.done": "DXF saved: {path} (bodies: {n})",
+ "dxf.done_notes": "DXF saved: {path} (bodies: {n}, notes: {w}). First note: {first}",
+ "dxf.failed": "DXF export failed: {error}",
+ "dxf.cancelled": "DXF export cancelled, no file was written"
+}

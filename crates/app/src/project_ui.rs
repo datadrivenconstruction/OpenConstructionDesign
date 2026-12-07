@@ -1476,8 +1476,8 @@ pub fn menu_items(a: &EditorApp) -> MenuItems {
 }
 
 /// Save as / Export: every format the project leaves in, by its format name. Models leave as
-/// IFC, glTF binary, STL, OBJ, exact STEP or 3MF; sheets as PDF or SVG (the print dialog) or one DWG.
-pub const EXPORT_ROWS: [(&str, &str, &str); 9] = [
+/// IFC, glTF binary, STL, OBJ, exact STEP, 3MF or DXF; sheets as PDF, SVG or DXF (the print dialog) or one DWG.
+pub const EXPORT_ROWS: [(&str, &str, &str); 10] = [
     ("data.export_ifc4x3", "fmenu.export.ifc4x3", "ifc-out-4x3"),
     ("data.export_ifc2x3", "fmenu.export.ifc2x3", "ifc-out-2x3"),
     ("data.export_gltf", "fmenu.export.glb", "gltf-out"),
@@ -1485,6 +1485,7 @@ pub const EXPORT_ROWS: [(&str, &str, &str); 9] = [
     ("data.export_obj", "fmenu.export.obj", "obj-out"),
     ("data.export_step", "fmenu.export.step", "step-out"),
     ("data.export_3mf", "fmenu.export.3mf", "3mf-out"),
+    ("data.export_dxf", "fmenu.export.dxf", "dxf-out"),
     ("data.export_pdf", "fmenu.export.pdf", "pdf-out"),
     ("data.export_dwg", "fmenu.export.dwg", "dxf-out"),
 ];
@@ -1703,7 +1704,7 @@ mod ux57a_tests {
         }
     }
 
-    /// File > Save as / Export lists IFC 4.3, IFC 2x3, glTF binary, STL, OBJ and PDF, each a registered
+    /// File > Save as / Export lists IFC 4.3, IFC 2x3, glTF binary, STL, OBJ, STEP, 3MF, DXF and PDF, each a registered
     /// command with a handler, labelled in both languages.
     #[test]
     fn file_menu_has_save_as_export() {
@@ -1720,6 +1721,7 @@ mod ux57a_tests {
                 "data.export_obj",
                 "data.export_step",
                 "data.export_3mf",
+                "data.export_dxf",
                 "data.export_pdf",
                 "data.export_dwg",
             ]
@@ -1730,7 +1732,7 @@ mod ux57a_tests {
         let body = closure_body(SELF_SRC, "pub fn file_menu(");
         assert!(body.contains("&m.export_label") && body.contains("in &m.export"));
         let reg = ddc_ui::Registry::builtin();
-        for id in ["file.save_native_new", "file.save_source", "data.export_dxf"] {
+        for id in ["file.save_native_new", "file.save_source"] {
             assert!(reg.get(id).is_none(), "{id} is not in the public build");
         }
         for lang in [Lang::En, Lang::Ru] {

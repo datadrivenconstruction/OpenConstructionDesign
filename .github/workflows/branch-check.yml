@@ -209,6 +209,8 @@ jobs:
           CARGO_TERM_COLOR: never
           # the ddc-io writer tests leave their .dwg files here for the independent reader below
           DDC_DWG_SAMPLES: ${{ runner.temp }}/dwg
+          # and the DXF writer and app tests theirs, for the independent DXF reader
+          DDC_DXF_OUT: ${{ runner.temp }}/dxf
         run: |
           app_built=
           for p in $pkgs; do
@@ -274,6 +276,28 @@ jobs:
           tail -n 60 dwg_check.log
           cat dwg_check.log >> check.log; echo "[independent dwg reader] exit $rc" >> check.log
           [ "$rc" = 0 ] || echo "independent DWG reader: exit $rc, see check.log" >> build_errors.txt
+      # the .dxf files of our writers and of the app's export opened by ezdxf, an independent parser
+      # (audit, recover, render); a pinned test tool only, nothing of it is shipped
+      - name: independent DXF reader
+        if: matrix.side == 'with' && runner.os == 'Linux' && contains(format(' {0} ', matrix.pkgs), ' ddc-io ')
+        timeout-minutes: 10
+        shell: bash
+        env:
+          DXF_READER: "1.4.3"
+        run: |
+          d="$RUNNER_TEMP/dxf"; rc=0
+          {
+            echo "== independent DXF reader ezdxf $DXF_READER"
+            python -m pip install -q "ezdxf==$DXF_READER" &&
+            python tools/dxf_ezdxf_check.py "$d" &&
+            case " $app_filter " in
+              *dxf_export*) ls "$d"/app/*.dxf && python tools/dxf_ezdxf_check.py --files "$d"/app/*.dxf ;;
+              *) true ;;
+            esac
+          } > dxf_check.log 2>&1 || rc=$?
+          tail -n 60 dxf_check.log
+          cat dxf_check.log >> check.log; echo "[independent dxf reader] exit $rc" >> check.log
+          [ "$rc" = 0 ] || echo "independent DXF reader: exit $rc, see check.log" >> build_errors.txt
       - name: failures
         if: always()
         shell: bash
