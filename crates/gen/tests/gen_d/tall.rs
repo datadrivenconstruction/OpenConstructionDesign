@@ -127,11 +127,12 @@ fn tall_cores_get_more_lifts_and_pressurised_stairs() {
     let (_, tall) = built(office(48, json!({"lift": true})));
     assert!(tall.lifts.cars > 1, "{:?}", tall.lifts);
     assert!(tall.lifts.wanted >= tall.lifts.cars);
-    assert_eq!(tall.storeys[0].layout.shafts.len() as u32, tall.lifts.cars);
+    let lift_shafts = tall.storeys[0].layout.shafts.iter().filter(|x| x.kind == ddc_gen::ShaftKind::Lift).count();
+    assert_eq!(lift_shafts as u32, tall.lifts.cars);
     assert!(tall.fire.pressurised);
     let (_, asked) = built(office(6, json!({"lifts": 3})));
     assert_eq!(asked.lifts.cars, 3);
-    assert_eq!(asked.storeys[0].layout.shafts.len(), 3);
+    assert_eq!(asked.storeys[0].layout.shafts.iter().filter(|x| x.kind == ddc_gen::ShaftKind::Lift).count(), 3);
 }
 
 #[test]

@@ -17,7 +17,7 @@ fn built(v: &J) -> (ProjectSpec, GProject) {
 }
 
 fn tall_ground() -> J {
-    json!({"typology": "office", "floors": 4, "storey_heights": [8.0, null, null, 4.5]})
+    json!({"typology": "office", "floors": 4, "storey_heights": [8.0, null, null, 4.5], "design": {"structure": "frame"}})
 }
 
 #[test]
@@ -66,8 +66,8 @@ fn each_stair_rises_the_height_of_its_own_storey() {
     // the 8 m storey needs more risers than a 3.6 m one, the equal storeys the same number
     assert!(risers[0] > risers[1], "{risers:?}");
     assert_eq!(risers[1], risers[2], "{risers:?}");
-    // the top storey has no stair above it
-    assert!(p.storeys[3].layout.stairs.is_empty());
+    // the top storey has no stair above it unless the stairs run on to the roof
+    assert_eq!(p.storeys[3].layout.stairs.is_empty(), !ddc_gen::project::fire::stairs_to_roof(&s));
 }
 
 #[test]
@@ -115,7 +115,7 @@ fn a_tall_ground_storey_keeps_the_building_in_one_piece() {
 
 fn tall_theatre() -> J {
     json!({"typology": "office", "floors": 3, "storey_heights": [14.0, 4.0, 4.0],
-           "floor_height": 4.0, "design": {"facade": "curtain"}})
+           "floor_height": 4.0, "design": {"facade": "curtain", "structure": "frame"}})
 }
 
 #[test]
@@ -209,3 +209,4 @@ fn the_duct_band_of_a_tall_level_hangs_under_its_own_ceiling() {
     }
     assert!(seen || p.hvac.ducts.is_empty(), "the 10 m level's ducts hang near its own ceiling");
 }
+

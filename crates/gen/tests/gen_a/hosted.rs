@@ -92,7 +92,7 @@ fn the_origin_moves_columns_and_fixtures_once() {
 
 fn mixed(extra: J) -> J {
     let mut v = json!({"typology": "mixed_use", "floors": 7,
-        "design": {"massing": "u", "facade": "curtain"}});
+        "design": {"massing": "u", "facade": "curtain", "structure": "frame"}});
     ddc_gen::project::merge_patch(&mut v, &extra);
     v
 }
