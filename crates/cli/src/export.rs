@@ -224,8 +224,7 @@ pub fn journal_csv(m: &Model) -> Result<String, String> {
             f(e.why.as_deref().unwrap_or("")),
         ];
         out += &cells.join(",");
-        out.push('
-');
+        out.push('\n');
     }
     Ok(out)
 }
