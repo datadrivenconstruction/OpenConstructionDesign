@@ -133,5 +133,7 @@
  "sketch_edit.seed_level2": "2-деңгей",
  "sketch_edit.seed_floor_200": "Еден 200",
  "sketch_edit.seed_section1": "Кесінді 1",
- "sketch_edit.seed_section2": "Кесінді 2"
+ "sketch_edit.seed_section2": "Кесінді 2",
+ "sketch_edit.p_goes_to": "Мәндер Қасиеттерде және мына санаттардың кестелерінде көрінеді: {cats}.",
+ "sketch_edit.p_goes_ifc": "IFC экспорты оларды {pset} қасиеттер жиынына жазады."
 }

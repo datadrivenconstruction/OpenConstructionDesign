@@ -133,5 +133,7 @@
  "sketch_edit.seed_level2": "लेवल 2",
  "sketch_edit.seed_floor_200": "फ़्लोर 200",
  "sketch_edit.seed_section1": "सेक्शन 1",
- "sketch_edit.seed_section2": "सेक्शन 2"
+ "sketch_edit.seed_section2": "सेक्शन 2",
+ "sketch_edit.p_goes_to": "मान गुणों में और इन श्रेणियों की अनुसूचियों में दिखते हैं: {cats}।",
+ "sketch_edit.p_goes_ifc": "IFC निर्यात इन्हें प्रॉपर्टी सेट {pset} में लिखता है।"
 }

@@ -133,5 +133,7 @@
  "sketch_edit.seed_level2": "Kondygnacja 2",
  "sketch_edit.seed_floor_200": "Strop 200",
  "sketch_edit.seed_section1": "Przekrój 1",
- "sketch_edit.seed_section2": "Przekrój 2"
+ "sketch_edit.seed_section2": "Przekrój 2",
+ "sketch_edit.p_goes_to": "Wartości są widoczne we Właściwościach i w zestawieniach: {cats}.",
+ "sketch_edit.p_goes_ifc": "Eksport IFC zapisuje je w zestawie właściwości {pset}."
 }
