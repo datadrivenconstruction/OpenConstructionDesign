@@ -1671,9 +1671,9 @@ fn a_classification_set_on_an_element_replaces_the_built_in_code_of_its_system()
                 t.lines().any(|x| x.starts_with(&format!("#{id}=IFCCLASSIFICATIONREFERENCE(")) && x.contains(c))
             });
             if din {
-                let objs = l.split_once("((").map_or("", |x| x.1).split_once("))").map_or("", |x| x.0);
+                let objs = l.split_once(",(#").map_or("", |x| x.1).split_once("),#").map_or("", |x| x.0);
                 for o in objs.split(',') {
-                    *seen.entry(o.to_string()).or_default() += 1;
+                    *seen.entry(o.trim_start_matches('#').to_string()).or_default() += 1;
                 }
             }
         }
