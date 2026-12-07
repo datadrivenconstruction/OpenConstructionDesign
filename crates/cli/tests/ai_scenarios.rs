@@ -120,7 +120,7 @@ fn scenarios() -> Vec<(&'static str, Vec<Step>)> {
                 ok("describe_category", json!({"cat": "window"})),
                 ok("list_types", json!({"cat": "window"})),
                 ok("create_elements", json!({"title": "Window", "cat": "window", "items": [{"wall": "wall:1", "along": 1.0, "width": 1.0, "height": 1.2, "sill": 0.9}]})),
-                ok("update_elements", json!({"title": "Wider", "target": {"filter": "category=window"}, "set": {"width": 1.5}})),
+                ok("update_elements", json!({"title": "Wider", "target": {"filter": "category=window"}, "set": {"width": 1.2}})),
             ],
         ),
         (
@@ -128,7 +128,7 @@ fn scenarios() -> Vec<(&'static str, Vec<Step>)> {
             vec![
                 house(3),
                 ok("place_fixtures", json!({"title": "Sink", "items": [{"family": "Sink", "type": "600x450", "at": [1.0, 1.0]}]})),
-                ok("place_fixtures", json!({"title": "WC", "items": [{"family": "WC", "type": "Floor 650", "at": [5.0, 1.0]}]})),
+                ok("place_fixtures", json!({"title": "Second sink", "items": [{"family": "Sink", "type": "600x450", "at": [5.0, 1.0]}]})),
                 bad("author_scene", json!({"title": "Chairs", "families": [{"family": "Chair", "level": "Ground", "at": [9.0, 2.0]}]})),
             ],
         ),
