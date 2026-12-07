@@ -1172,20 +1172,6 @@ fn auto_host(
     at: (f64, f64, f64),
     rotation: f64,
 ) -> (CompHost, (f64, f64, f64), f64) {
-    let m = &cx.ed.model;
-    let fam = rows::sql_rows(m, &format!("SELECT family FROM comp_type WHERE id={ctype}"), |r| r.get::<_, i64>(0));
-    let Some(f) = fam.first().and_then(|f| m.family(*f).ok()) else { return (CompHost::None, at, rotation) };
-    use ddc_geom::component::Hosting;
-    if level == cx.ed.level && !matches!(f.hosting, Hosting::None | Hosting::Wall) {
-        let q = ddc_geom::v2(at.0, at.1);
-        let hint = crate::tools::component::HostHint::Auto;
-        if let Ok(s) = crate::tools::component::spec_for(cx.ed, level, rotation, q, &f.name, hint) {
-            return match s.host {
-                CompHost::Wall(_) => (s.host, (s.at.0, s.at.1, at.2), s.rotation),
-                h => (h, at, rotation),
-            };
-        }
-    }
     (floor_host(cx, level, ctype, at), at, rotation)
 }
 
