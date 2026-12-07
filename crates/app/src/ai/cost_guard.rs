@@ -8,7 +8,7 @@ use ddc_model::Model;
 
 /// What a project may spend on the assistant when it has not said otherwise, in the connection's
 /// currency. A working session of a few turns fits, a run that loops does not.
-pub const DEFAULT_CAP: f64 = 5.0;
+pub const DEFAULT_CAP: f64 = ddc_ai::limits::PROJECT_COST_CAP.f() / 100.0;
 
 /// A turn that was not sent because the project's money limit leaves no room for it.
 #[derive(Clone, Copy, Debug, PartialEq)]
