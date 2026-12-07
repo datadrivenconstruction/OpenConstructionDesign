@@ -20,6 +20,7 @@ pub enum Cmd {
     },
     Info {
         file: PathBuf,
+        verify: bool,
     },
     Batch {
         jobs: PathBuf,
@@ -81,6 +82,7 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
     let mut exports = vec![];
     let (mut out, mut level, mut allow_many) = (None, None, false);
     let (mut brief, mut force, mut allow_unreviewed) = (None, false, false);
+    let (mut in_place, mut verify) = (false, false);
     let mut metrics = None;
     let (mut sheets, mut ifc) = (false, false);
     let mut kv: Vec<(String, String)> = vec![];
@@ -114,6 +116,7 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
             "--out" | "-o" => out = Some(PathBuf::from(it.next().ok_or("--out needs a file")?)),
             "--level" => level = Some(it.next().ok_or("--level needs a name")?.to_string_lossy().into_owned()),
             "--allow-many" => allow_many = true,
+            "--verify" => verify = true,
             "--new" => fresh = true,
             "--levels" => {
                 let v = it.next().ok_or("--levels needs a number")?.to_string_lossy().into_owned();
@@ -124,6 +127,7 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
             "--metrics" => metrics = Some(PathBuf::from(it.next().ok_or("--metrics needs a file")?)),
             "--force" | "--overwrite" => force = true,
             "--allow-unreviewed" => allow_unreviewed = true,
+            "--in-place" => in_place = true,
             "--sheets" => sheets = true,
             "--auto-sheets" => crate::export::AUTO_SHEETS.store(true, std::sync::atomic::Ordering::Relaxed),
             "--view" => {
@@ -184,7 +188,7 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
         }
         "info" => {
             no_export()?;
-            Cmd::Info { file: one("file")? }
+            Cmd::Info { file: one("file")?, verify }
         }
         "batch" => {
             no_export()?;
@@ -249,6 +253,7 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
                     ifc,
                     force,
                     allow_unreviewed,
+                    in_place,
                     depth: get("depth"),
                     name: get("name"),
                     author: get("author"),
@@ -263,7 +268,7 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
             }
             #[cfg(not(feature = "link"))]
             {
-                let _ = (&brief, force, allow_unreviewed, sheets, ifc, &kv);
+                let _ = (&brief, force, allow_unreviewed, in_place, sheets, ifc, &kv);
                 return Err("publish: needs the ERP link, which this build leaves out; rebuild with `cargo build -p ddc-cli --features link`".into());
             }
         }
