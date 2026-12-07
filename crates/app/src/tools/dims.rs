@@ -488,10 +488,8 @@ pub struct DimSel {
 
 /// Measured point of the selected linear dimension under `p`.
 fn end_at(ed: &Editor, id: i64, p: V2, r: f64) -> Option<usize> {
-    let ddc_model::DimGeom::Linear(l) = find(ed, id)?.geom else {
-        return None;
-    };
-    [l.a, l.b].iter().position(|q| (*q - p).len() <= r)
+    let _ = (ed, id, p, r);
+    None
 }
 
 /// The reference a measured point dropped at `p` takes: a wall end of the same kind
