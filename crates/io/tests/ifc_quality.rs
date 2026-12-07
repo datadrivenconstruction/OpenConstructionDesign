@@ -1653,3 +1653,30 @@ fn the_built_in_classification_comes_back_on_the_elements() {
         assert!(!t2.contains("'Classification'"), "{schema:?}: classification went out as a property set");
     }
 }
+
+#[test]
+fn a_classification_set_on_an_element_replaces_the_built_in_code_of_its_system() {
+    let mut m = house();
+    let w: i64 = m.sql().query_row("SELECT MIN(id) FROM wall", [], |r| r.get(0)).unwrap();
+    let v = rusqlite::types::Value::Text("999 Custom group".into());
+    m.set_prop("wall", w, "Classification.DIN 276", Some((v, ""))).unwrap();
+    for schema in [IfcSchema::Ifc4, IfcSchema::Ifc2x3] {
+        let (t, _) = export_ifc_with(&m, &opts(schema)).unwrap();
+        assert!(t.contains("IFCCLASSIFICATIONREFERENCE($,'999','Custom group'"), "{schema:?}: the element's own code");
+        // one DIN 276 reference per element: the DIN relations name each wall once
+        let mut seen = std::collections::BTreeMap::<String, usize>::new();
+        for l in t.lines().filter(|l| l.contains("IFCRELASSOCIATESCLASSIFICATION(")) {
+            let din = ["'330'", "'340'", "'350'", "'360'", "'999'"].iter().any(|c| {
+                let id = l.rsplit(',').next().unwrap_or("").trim_end_matches(");").trim_start_matches('#').to_string();
+                t.lines().any(|x| x.starts_with(&format!("#{id}=IFCCLASSIFICATIONREFERENCE(")) && x.contains(c))
+            });
+            if din {
+                let objs = l.split_once("((").map_or("", |x| x.1).split_once("))").map_or("", |x| x.0);
+                for o in objs.split(',') {
+                    *seen.entry(o.to_string()).or_default() += 1;
+                }
+            }
+        }
+        assert!(!seen.is_empty() && seen.values().all(|&n| n == 1), "{schema:?}: {seen:?}");
+    }
+}
