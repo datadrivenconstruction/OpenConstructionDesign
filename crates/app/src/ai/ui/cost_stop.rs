@@ -36,29 +36,52 @@ fn busy() -> bool {
     super::with_session(|s| s.as_ref().is_some_and(|u| u.is_busy()))
 }
 
-/// One row under the status line: the spending of this project against its limit, and the
-/// button that changes the limit.
-pub fn meter(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) {
-    let (th, cat) = (cx.th, cx.cat);
+/// Spent and the limit when the project meter has something to say: nothing spent and no stop
+/// leaves it out, so an empty panel keeps its height for the conversation.
+fn reading(st: &PanelUi, cx: &Cx<'_>) -> Option<(f64, Option<f64>)> {
     let m = &cx.ed.model;
     let spent = super::connect::spent_of(m) + st.spent_pending;
-    let cap = cost_guard::effective_cap(m);
-    kit::row_wrapped(ui, |ui| {
-        let r = kit::say(ui, th, &meter_text(cat, spent, cap), Role::Numeric, meter_color(spent, cap));
-        r.on_hover_text(cat.t("ai.cost_limit.meter_tip"));
-        let b = Button::quiet(&cat.t("ai.cost_limit.change"))
-            .small()
-            .tooltip(&cat.t("ai.cost_limit.change_tip"), "")
-            .show(ui, th);
-        let id = egui::Id::new("ddc.ai.cost_cap.edit");
-        if b.clicked() {
-            ui.data_mut(|d| d.remove::<String>(id));
-        }
-        egui::Popup::menu(&b).id(id).show(|ui| {
-            ui.set_width(260.0_f32.min(ui.ctx().screen_rect().width() - 2.0 * space::MD));
-            edit(ui, cx, cap, id, acts);
-        });
+    (spent > 0.0 || st.cost_stop.is_some()).then(|| (spent, cost_guard::effective_cap(m)))
+}
+
+pub fn shows(st: &PanelUi, cx: &Cx<'_>) -> bool {
+    reading(st, cx).is_some()
+}
+
+/// Past four fifths of the limit (or stopped): the meter shows even with the cost detail off.
+pub fn near_limit(st: &PanelUi, cx: &Cx<'_>) -> bool {
+    reading(st, cx).is_some_and(|(spent, cap)| meter_color(spent, cap) != "text.secondary")
+}
+
+/// The project meter on its own row.
+pub fn meter(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) {
+    if shows(st, cx) {
+        kit::row_wrapped(ui, |ui| meter_items(ui, st, cx, acts));
+    }
+}
+
+/// The spending of this project against its limit and the button that changes the limit, in
+/// the row of the caller; true when drawn.
+pub fn meter_items(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) -> bool {
+    let Some((spent, cap)) = reading(st, cx) else {
+        return false;
+    };
+    let (th, cat) = (cx.th, cx.cat);
+    let r = kit::say(ui, th, &meter_text(cat, spent, cap), Role::Numeric, meter_color(spent, cap));
+    r.on_hover_text(cat.t("ai.cost_limit.meter_tip"));
+    let b = Button::quiet(&cat.t("ai.cost_limit.change"))
+        .small()
+        .tooltip(&cat.t("ai.cost_limit.change_tip"), "")
+        .show(ui, th);
+    let id = egui::Id::new("ddc.ai.cost_cap.edit");
+    if b.clicked() {
+        ui.data_mut(|d| d.remove::<String>(id));
+    }
+    egui::Popup::menu(&b).id(id).show(|ui| {
+        ui.set_width(260.0_f32.min(ui.ctx().screen_rect().width() - 2.0 * space::MD));
+        edit(ui, cx, cap, id, acts);
     });
+    true
 }
 
 /// The field and its Set button; zero is "no limit".
@@ -196,6 +219,19 @@ mod tests {
         });
         assert!(p.text.iter().any(|t| t == "AI assistant spend in this project: 1.20 of 5.00"), "{:?}", p.text);
         assert!(p.text.iter().any(|t| t == "Limit"), "{:?}", p.text);
+    }
+
+    #[test]
+    fn a_project_with_nothing_spent_draws_no_meter_row() {
+        let app = app();
+        let st = PanelUi::default();
+        let cat = Catalog::new(ddc_ui::Lang::En);
+        let th = ddc_ui::Theme::new(ddc_ui::Mode::Dark, ddc_ui::Density::Compact);
+        let cx = Cx { th: &th, cat: &cat, ed: &app.ed, view3d: false, palette_open: false };
+        let p = crate::layout_contract::probe("ai.cost_meter_empty", |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| meter(ui, &st, &cx, &mut Vec::new()));
+        });
+        assert!(p.text.is_empty(), "{:?}", p.text);
     }
 
     #[test]
