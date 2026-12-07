@@ -21,4 +21,5 @@ mod e2e_ai_scenarios;
 mod e2e_edit_cases;
 mod e2e_elem_type_cases;
 mod e2e_mep_us_gate;
+mod e2e_opening_corpus;
 mod e2e_uq;
