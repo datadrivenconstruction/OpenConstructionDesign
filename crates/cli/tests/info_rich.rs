@@ -51,3 +51,21 @@ fn info_has_units_extent_and_per_level_categories() {
     assert!(t.contains("units:"), "no units: {t}");
     assert!(t.contains("wall: 2"), "no wall count: {t}");
 }
+
+#[test]
+fn info_verify_checks_the_saved_checksum_and_leaves_the_file_as_it_is() {
+    let p = project();
+    let verify = |p: &PathBuf| {
+        let o = Command::new(env!("CARGO_BIN_EXE_ddc")).args(["info", p.to_str().unwrap(), "--verify", "--json", "--quiet"]).output().unwrap();
+        let v: Value = serde_json::from_slice(&o.stdout).unwrap();
+        (v["verify"]["status"].as_str().unwrap_or_default().to_string(), o.status.code())
+    };
+    let before = std::fs::read(&p).unwrap();
+    assert_eq!(verify(&p), ("ok".to_string(), Some(0)), "a save writes the checksum");
+    assert!(std::fs::read(&p).unwrap() == before, "--verify changed the file");
+    // an edit behind the program's back: the content no longer matches the checksum
+    let m = Model::open(p.to_str().unwrap()).unwrap();
+    m.sql().execute("UPDATE wall SET height = height + 1", []).unwrap();
+    drop(m);
+    assert_eq!(verify(&p), ("mismatch".to_string(), Some(2)));
+}

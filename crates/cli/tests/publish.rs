@@ -240,6 +240,23 @@ fn a_second_revision_carries_a_diff_keyed_by_element_key() {
 }
 
 #[test]
+fn publish_leaves_the_input_file_as_it_is_unless_in_place() {
+    let d = dir("in_place");
+    let (m, _) = model(&d, "m", |_| {});
+    let before = std::fs::read(&m).unwrap();
+    let (r1, r2) = (d.join("1.ddcrev"), d.join("2.ddcrev"));
+    let (log, code) = go(&args(&m, &r1));
+    assert_eq!((code, &log["keys_saved"]), (0, &json!(false)), "{log}");
+    assert!(std::fs::read(&m).unwrap() == before, "publish without --in-place changed {}", m.display());
+    let mut a = args(&m, &r2);
+    a.in_place = true;
+    let (log, code) = go(&a);
+    assert_eq!((code, &log["keys_saved"]), (0, &json!(true)), "{log}");
+    let keys = |r: &Path| rows(&open(r)).into_iter().map(|r| r.key).collect::<BTreeSet<_>>();
+    assert_eq!(keys(&r1), keys(&r2), "the package keys do not depend on where they are saved");
+}
+
+#[test]
 fn the_same_model_against_its_own_package_has_an_empty_diff() {
     let d = dir("same");
     let (m, _) = model(&d, "m", |_| {});

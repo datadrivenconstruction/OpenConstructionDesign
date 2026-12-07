@@ -30,6 +30,8 @@ pub struct PublishArgs {
     pub force: bool,
     /// Publish although the assistant filled values no person verified (they go out as notes).
     pub allow_unreviewed: bool,
+    /// Save keys minted for the package into the input file; otherwise it is left as it is.
+    pub in_place: bool,
     /// `D1`..`D5`; the model does not record it.
     pub depth: Option<String>,
     pub name: Option<String>,
@@ -375,7 +377,11 @@ fn assemble(
     // in memory (the page) the keys stay in the open model and the bytes come from it
     let (keys_saved, model_bytes) = match work {
         Some(work) => {
-            let saved = clean_on_open && ed.is_dirty() && !ed.project.read_only() && {
+            let minted = clean_on_open && ed.is_dirty();
+            if minted && !a.in_place {
+                notes.push(json!({"step": "model", "what": format!("element keys minted for the package only: {} is left as it is (--in-place saves them)", a.file.display())}));
+            }
+            let saved = minted && a.in_place && !ed.project.read_only() && {
                 ed.save_project().map_err(|e| PubError { kind: "output", msg: format!("saving the minted keys into {}: {e}", a.file.display()), details: None })?;
                 true
             };

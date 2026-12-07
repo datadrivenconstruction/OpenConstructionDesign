@@ -146,7 +146,9 @@ pub fn open(job: &Job, json_out: bool, quiet: bool) -> (String, i32) {
 }
 
 /// `info`: the info document (`--json`) or its text.
-pub fn info(file: &Path, json_out: bool, quiet: bool) -> (String, i32) {
+pub fn info(file: &Path, verify: bool, json_out: bool, quiet: bool) -> (String, i32) {
+    // read-only and before the load: the file as it lies on disk
+    let checked = verify.then(|| info::verify(file));
     let job = Job {
         id: None,
         file: file.into(),
@@ -156,9 +158,19 @@ pub fn info(file: &Path, json_out: bool, quiet: bool) -> (String, i32) {
         bad: None,
     };
     let r = run_job(&job, &[file], quiet);
-    match r.info {
-        Some(d) if json_out => (d.to_string(), EXIT_OK),
-        Some(d) => (info::text(&d), EXIT_OK),
+    let code = match &checked {
+        Some(v) if v["status"] != "ok" && v["status"] != "no_checksum" => EXIT_FAILED,
+        _ => EXIT_OK,
+    };
+    let with = |mut d: Value| {
+        if let Some(v) = &checked {
+            d["verify"] = v.clone();
+        }
+        d
+    };
+    match r.info.map(&with) {
+        Some(d) if json_out => (d.to_string(), code),
+        Some(d) => (info::text(&d), code),
         None => {
             let e = r
                 .steps
@@ -166,10 +178,10 @@ pub fn info(file: &Path, json_out: bool, quiet: bool) -> (String, i32) {
                 .and_then(|s| s.error.clone())
                 .unwrap_or_default();
             let text = if json_out {
-                json!({"schema": info::INFO_SCHEMA, "file": file.to_string_lossy(), "error": e})
+                with(json!({"schema": info::INFO_SCHEMA, "file": file.to_string_lossy(), "error": e}))
                     .to_string()
             } else {
-                format!("error: {e}\n")
+                format!("{}error: {e}\n", checked.as_ref().map(info::verify_text).unwrap_or_default())
             };
             (text, EXIT_FAILED)
         }

@@ -91,3 +91,20 @@ fn diamond_pattern_counts() {
     assert_eq!(count(&t, "IFCPLATE"), 14);
     assert_eq!(count(&t, "IFCCURTAINWALL"), 1);
 }
+
+#[test]
+fn each_schema_names_its_own_view_and_ifc2x3_quantities_are_base_quantities() {
+    let mut m = Model::open(":memory:").unwrap();
+    facade(&mut m, Pattern::Diamond);
+    let at = |schema| {
+        let opts = IfcOptions { schema, timestamp: Some("2026-01-01T00:00:00".into()), ..Default::default() };
+        export_ifc_with(&m, &opts).unwrap().0
+    };
+    let view = |t: &str| t.split("ViewDefinition [").nth(1).and_then(|v| v.split(']').next()).unwrap_or_default().to_string();
+    let (t4, t43, t2) = (at(IfcSchema::Ifc4), at(IfcSchema::Ifc4x3), at(IfcSchema::Ifc2x3));
+    assert_eq!((view(&t4).as_str(), view(&t43).as_str(), view(&t2).as_str()), ("ReferenceView_V1.2", "ReferenceView", "CoordinationView_V2.0"));
+    assert!(t4.contains("'Qto_PlateBaseQuantities'"), "IFC4 keeps its templates");
+    assert!(!t2.contains("'Qto_"), "IFC2X3 has no Qto_ templates");
+    assert_eq!(count(&t2, "IFCELEMENTQUANTITY"), count(&t4, "IFCELEMENTQUANTITY"));
+    assert!(t2.contains("IFCELEMENTQUANTITY(") && t2.contains("'BaseQuantities'"));
+}

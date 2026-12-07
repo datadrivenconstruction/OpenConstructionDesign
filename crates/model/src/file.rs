@@ -12,6 +12,44 @@ use rusqlite::{Connection, OpenFlags};
 
 use crate::{Error, Model};
 
+/// Meta key of the content checksum a project save writes; `ddc info --verify` recomputes it.
+pub const CHECKSUM_KEY: &str = "content_checksum";
+
+/// What [`verify_file`] found.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Verified {
+    Ok,
+    /// Saved by a release that wrote no checksum: only the integrity check ran.
+    NoChecksum,
+    Mismatch { stored: String, actual: String },
+}
+
+/// Writes the content checksum of the database file at `path` into its meta.
+pub(crate) fn stamp_checksum(path: &Path) -> Result<(), Error> {
+    let db = Connection::open(path)?;
+    let h = crate::compare::content_hash_db(&db)?;
+    db.execute(
+        "INSERT OR REPLACE INTO meta(key, value) VALUES(?1, ?2)",
+        rusqlite::params![CHECKSUM_KEY, format!("{h:016x}")],
+    )?;
+    Ok(())
+}
+
+/// Integrity check and content checksum of a `.ddc` on disk, read-only: the file is not changed.
+/// A damaged database is `Err(Error::Corrupt)`.
+pub fn verify_file(path: &Path) -> Result<Verified, Error> {
+    use rusqlite::OptionalExtension;
+    fs::metadata(path)?;
+    let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    integrity(&db)?;
+    let stored: Option<String> = db
+        .query_row("SELECT CAST(value AS TEXT) FROM meta WHERE key = ?1", [CHECKSUM_KEY], |r| r.get(0))
+        .optional()?;
+    let Some(stored) = stored else { return Ok(Verified::NoChecksum) };
+    let actual = format!("{:016x}", crate::compare::content_hash_db(&db)?);
+    Ok(if actual == stored { Verified::Ok } else { Verified::Mismatch { stored, actual } })
+}
+
 /// How many autosave snapshots to keep next to the file.
 pub const KEEP_SNAPSHOTS: usize = 3;
 
