@@ -79,8 +79,10 @@ ddc <command> [options]     batch work on model files, no window, no GPU
       first, so ifc carries IfcProjectedCRS and IfcMapConversion.
       ddc:1.6 or ddc:1.7 saves the project for that earlier release; each table or column it
       has no place for is printed as a warning with the rows it held.
-  ddc info <file> [--json]
-      Element counts by category, levels and import warnings.
+  ddc info <file> [--verify] [--json]
+      Element counts by category, levels and import warnings. --verify also runs the integrity
+      check of a .ddc and compares its content with the checksum its last save wrote, without
+      changing the file; exit 2 when they differ or the file is damaged.
   ddc batch <jobs.json>
       Run a list of independent jobs; a failed job does not stop the others.
       jobs.json: {\"jobs\": [{\"id\": \"a\", \"file\": \"in.ifc\", \"info\": true,
@@ -109,9 +111,11 @@ const HELP_LINK: &str = "\n  ddc gen --brief <brief.json> --out <model.ddc> [--m
   ddc publish <file.ddc> --out <rev.ddcrev> [--parent <prev.ddcrev>] [--sheets] [--ifc] [--brief <brief.json>]
          [--depth D1..D5] [--name <text>] [--author <text>] [--message <text>] [--project-id <uuid>]
          [--erp-url <url>] [--imported-from <file>] [--revision-id <uuid>] [--created-at <time>] [--force] [--allow-unreviewed]
+         [--in-place]
       (build with --features link) Write a revision package (ddc-erp-link/1): model, geometry.glb,
       elements.parquet, diff against --parent, optional sheets (PDF) and IFC, manifest with sha256
-      per file. Element keys that were missing are minted and saved into the .ddc. The package is
+      per file. Element keys that were missing are minted into the package; the .ddc is
+      left as it is unless --in-place saves them into it. The package is
       checked against the contract schemas and re-read before it replaces the output.
       Exit 0 written, 2 nothing written.
 ";
