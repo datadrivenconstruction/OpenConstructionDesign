@@ -457,34 +457,54 @@ pub fn frame(w: &mut MergeWin, a: &mut EditorApp, ctx: &egui::Context) {
         select(a, &t, id);
     }
     if applied.is_some() {
-        if let Stage::Review(r) = &mut w.stage {
-            match apply(a, r) {
-                Ok(rep) => {
-                    let msg = a.sh.cat.tf(
-                        "merge.done",
-                        &[
-                            ("added", &rep.added.to_string()),
-                            ("changed", &rep.changed.to_string()),
-                            ("deleted", &rep.deleted.to_string()),
-                            ("skipped", &rep.skipped.to_string()),
-                        ],
-                    );
-                    let msg = if rep.locked > 0 {
-                        let more = a.sh.cat.tf("merge.locked", &[("n", &rep.locked.to_string())]);
-                        format!("{msg} {more}")
-                    } else {
-                        msg
-                    };
-                    a.sh.toasts.push(Level::Info, msg, None);
-                    close = true;
-                }
-                Err(e) => r.error = Some(a.sh.cat.tf("merge.failed", &[("e", &e)])),
-            }
-        }
+        close |= press_apply(w, a);
     }
     if close {
         w.stage = Stage::Closed;
     }
+}
+
+/// Apply pressed on the review: one undo step, a toast, and true to close the window.
+pub(super) fn press_apply(w: &mut MergeWin, a: &mut EditorApp) -> bool {
+    let Stage::Review(r) = &mut w.stage else {
+        return false;
+    };
+    match apply(a, r) {
+        Ok(rep) => {
+            let msg = a.sh.cat.tf(
+                "merge.done",
+                &[
+                    ("added", &rep.added.to_string()),
+                    ("changed", &rep.changed.to_string()),
+                    ("deleted", &rep.deleted.to_string()),
+                    ("skipped", &rep.skipped.to_string()),
+                ],
+            );
+            let msg = if rep.locked > 0 {
+                let more = a.sh.cat.tf("merge.locked", &[("n", &rep.locked.to_string())]);
+                format!("{msg} {more}")
+            } else {
+                msg
+            };
+            a.sh.toasts.push(Level::Info, msg, None);
+            w.stage = Stage::Closed;
+            true
+        }
+        Err(e) => {
+            r.error = Some(a.sh.cat.tf("merge.failed", &[("e", &e)]));
+            false
+        }
+    }
+}
+
+/// The picks the review shows now, sorted (read-only view for e2e runs).
+pub(super) fn picks(w: &MergeWin) -> Vec<(String, i64, Pick)> {
+    let Stage::Review(r) = &w.stage else {
+        return vec![];
+    };
+    let mut v: Vec<_> = r.picks.iter().map(|((t, id), p)| (t.clone(), *id, *p)).collect();
+    v.sort_by(|x, y| (&x.0, x.1).cmp(&(&y.0, y.1)));
+    v
 }
 
 #[cfg(test)]
