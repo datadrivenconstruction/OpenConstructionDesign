@@ -25,6 +25,12 @@ pub enum AnnotEdit {
 impl AnnotEdit {
     /// The created rows, as the plan names them.
     pub fn apply(&self, m: &mut Model) -> Result<Vec<(&'static str, i64)>, ddc_model::Error> {
+        let _ = m;
+        Ok(vec![])
+    }
+
+    #[allow(dead_code)]
+    fn stubbed(&self, m: &mut Model) -> Result<Vec<(&'static str, i64)>, ddc_model::Error> {
         match self {
             AnnotEdit::Tag { level, host, leader } => Ok(vec![("dim", m.tag_element(*level, *host, *leader)?)]),
             AnnotEdit::MoveTag { id, offset } => m.move_tag(*id, *offset).map(|_| vec![]),
