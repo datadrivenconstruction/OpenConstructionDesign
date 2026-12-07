@@ -33,5 +33,8 @@
  "api.cmd.set_view_props": "Změnit měřítko, stupeň podrobnosti, rozsah pohledu, ořez do dálky nebo šablonu pohledu",
  "api.cmd.create_section": "Vytvořit pohled řezu podél čáry",
  "api.cmd.set_georef": "Nastavit georeferenci: základní bod, natočení, měřítko, souřadnicový systém",
- "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)"
+ "api.cmd.set_view_phase": "Nastavit fázi a filtr fází pohledu (půdorys, řez, 3D)",
+ "api.cmd.set_view_visibility": "Zobrazit nebo skrýt kategorii v pohledu",
+ "api.cmd.set_view_crop": "Nastavit nebo zrušit oblast oříznutí pohledu",
+ "api.cmd.set_classification": "Nastavit nebo smazat klasifikační kód (DIN 276, Uniclass, jiné) u prvků"
 }

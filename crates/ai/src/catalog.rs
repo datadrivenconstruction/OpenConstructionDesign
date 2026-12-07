@@ -845,6 +845,17 @@ fn demolish_elements() -> Schema {
     ])
 }
 
+fn set_classification() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("target", target()),
+        ("system", desc("Classification system: DIN276, Uniclass or any other name (parameter Classification.<system>)", str_max(100))),
+        ("code", opt(desc("The code, such as 331 or EF_25_10; give code or clear", str_max(120)))),
+        ("clear", opt(desc("true removes the code of the system", bool_()))),
+    ])
+}
+
 fn flip_openings() -> Schema {
     obj(vec![
         ("title", title()),
@@ -2700,6 +2711,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("distribute_openings", "Plan: copies of a door or window along its wall, as the Distribute tool lays them: count in all, equal spacing between the end margins or a fixed spacing. A slot past the wall end or on another opening stays empty. For an opening already in a distribution it sets the new count and spacing. `created` lists the new openings.", distribute_openings).plan_item().with_effect(Effect::Overwrites),
     propose("pin_elements", "Plan: pin or unpin a target; any element kind the model can pin, a level too (refs level:3, ids from list_levels: a pinned level keeps its elevation and cannot be deleted). Elements already in that state are left out; all of them: no_effect.", pin_elements).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("demolish_elements", "Plan: mark a target demolished in a phase, as the Demolish command does: the elements stay in the model, shown dashed, with their nested openings and hung parts. The phase defaults to the active view's. Refused when an element is created in a later phase.", demolish_elements).plan_item().with_effect(Effect::Overwrites),
+    propose("set_classification", "Plan: set or clear the classification code of a system (DIN276 cost group, Uniclass, any name) on the elements of the target; the codes new elements get by themselves are overridden this way. Nothing to change: no_effect.", set_classification).plan_item().with_effect(Effect::Overwrites),
     propose("flip_openings", "Plan: flip the hinge side or the facing of doors and windows in the target.", flip_openings).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("join_elements", "Plan: join, unjoin or switch the geometry joins among two or more elements of the target. Nothing to change: no_effect.", join_elements).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("create_level", "Plan: a new level with a unique name at an elevation in metres; the answer names it as level:ID.", create_level).plan_item(),
@@ -3091,6 +3103,7 @@ mod tests {
             "distribute_openings",
             "pin_elements",
             "demolish_elements",
+            "set_classification",
             "flip_openings",
             "join_elements",
             "edit_level",
@@ -3298,6 +3311,8 @@ mod tests {
         "align_line",
         "pin_elements",
         "demolish_elements",
+        "set_classification",
+        "set_view_phase",
         "flip_openings",
         "join_elements",
         "create_level",
