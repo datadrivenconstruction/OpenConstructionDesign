@@ -5,7 +5,7 @@
 
 use std::path::{Path, PathBuf};
 
-use ddc_io::ifc::{IfcOptions, IfcSchema};
+use ddc_io::ifc::{IfcOptions, IfcSchema, LengthUnit};
 use ddc_io::meshx::{MeshSet, Units};
 use ddc_io::step::write::Schema;
 use ddc_io::threemf::Unit;
@@ -13,8 +13,9 @@ use ddc_model::Model;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Format {
-    /// `None`: the schema of an IFC input, IFC4X3_ADD2 for any other input.
-    Ifc(Option<IfcSchema>),
+    /// `None`: the schema of an IFC input, IFC4X3_ADD2 for any other input; then the length
+    /// unit of the file (`ifc:mm`), the metre by default.
+    Ifc(Option<IfcSchema>, LengthUnit),
     Xlsx,
     Csv,
     /// Binary STL of the model-level bodies.
@@ -63,6 +64,19 @@ impl Format {
             let r = unit_text.as_deref().ok_or_else(want)?;
             return ddc_model::compat::release(r).map(Self::Ddc).ok_or_else(want);
         }
+        if let Some(schema) = match base.as_str() {
+            "ifc" => Some(None),
+            "ifc2x3" => Some(Some(IfcSchema::Ifc2x3)),
+            "ifc4" => Some(Some(IfcSchema::Ifc4)),
+            "ifc4x3" => Some(Some(IfcSchema::Ifc4x3)),
+            _ => None,
+        } {
+            let unit = match &unit_text {
+                None => LengthUnit::Metre,
+                Some(t) => LengthUnit::parse(t).ok_or_else(|| format!("unknown unit '{t}' in '{s}': expected m, mm, cm, ft or in"))?,
+            };
+            return Ok(Self::Ifc(schema, unit));
+        }
         if base == "3mf" {
             let u = match &unit_text {
                 None => Unit::default(),
@@ -82,14 +96,10 @@ impl Format {
             "obj" => return Ok(Self::Obj(u)),
             #[cfg(feature = "dxf-export")]
             "dxf" => return Ok(Self::Dxf(u)),
-            _ if unit.is_some() => return Err(format!("'{s}': only stl, obj, step, 3mf and dxf take a unit")),
+            _ if unit.is_some() => return Err(format!("'{s}': only ifc, stl, obj, step, 3mf and dxf take a unit")),
             _ => {}
         }
         match low.as_str() {
-            "ifc" => Ok(Self::Ifc(None)),
-            "ifc2x3" => Ok(Self::Ifc(Some(IfcSchema::Ifc2x3))),
-            "ifc4" => Ok(Self::Ifc(Some(IfcSchema::Ifc4))),
-            "ifc4x3" => Ok(Self::Ifc(Some(IfcSchema::Ifc4x3))),
             "xlsx" => Ok(Self::Xlsx),
             "csv" => Ok(Self::Csv),
             "estimate" => Ok(Self::Estimate),
@@ -108,7 +118,7 @@ impl Format {
     }
     pub fn name(self) -> &'static str {
         match self {
-            Self::Ifc(_) => "ifc",
+            Self::Ifc(..) => "ifc",
             Self::Xlsx => "xlsx",
             Self::Csv => "csv",
             Self::Estimate => "estimate",
@@ -253,12 +263,14 @@ pub fn write_from(
     let tmp = out.with_file_name(format!(".{name}.ddc-tmp"));
     let res = (|| -> Result<Vec<String>, String> {
         match fmt {
-            Format::Ifc(schema) => {
+            Format::Ifc(schema, length_unit) => {
                 let schema = schema.or_else(|| source.and_then(IfcSchema::of_file));
+                // another length unit is applied by the exchange export, in its default schema
+                let schema = schema.or((length_unit != LengthUnit::Metre).then_some(IfcSchema::Ifc4x3));
                 let (text, warns) = match schema {
                     None => ddc_io::ifc::export_ifc_with_warnings(m)?,
                     Some(schema) => {
-                        let o = IfcOptions { schema, ..Default::default() };
+                        let o = IfcOptions { schema, length_unit, ..Default::default() };
                         ddc_io::ifc::export_ifc_with(m, &o)?
                     }
                 };
