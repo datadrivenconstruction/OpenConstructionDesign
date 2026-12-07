@@ -865,9 +865,6 @@ impl EditorApp {
                 crate::view_gfx_ui::delete_visible(self);
             }
             "edit.select_all" => {
-                if ed.walls.is_empty() {
-                    ed.say(crate::status::Severity::Info, self.sh.cat.t("cmd_buttons.select_all.none"));
-                }
                 ed.selection = ed.walls.iter().map(|w| Sel::Wall(w.id)).collect();
             }
             "view.plan" | "view.plan_here" => {
