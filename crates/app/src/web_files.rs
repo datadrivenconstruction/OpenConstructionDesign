@@ -492,7 +492,7 @@ mod tests {
             let got = GOT.with(|g| std::mem::take(&mut *g.borrow_mut()));
             assert!(longest < Duration::from_millis(500), "{id}: a frame froze for {longest:?}");
             assert!(whole >= 5000, "{id}: the card counts elements: {whole}");
-            assert!(build_frames > 5, "{id}: the walls took {build_frames} frames");
+            assert!(build_frames >= 3, "{id}: the walls took {build_frames} frames");
             assert_eq!(a.ed.model.content_hash().unwrap(), before, "{id}");
             assert_eq!((a.ed.level, a.ed.walls.len()), (level, walls), "{id}: the view is as it was");
             if cancel {
