@@ -48,7 +48,7 @@ pub fn run(a: &Args, json_out: bool, quiet: bool) -> (String, i32) {
             s += &format!("ok: {} ({} bytes, revision {})\n", rep.out.display(), rep.bytes, rep.revision_id);
         }
         Err(e) => {
-            s += &format!("error: {}\n", e.msg);
+            s += &crate::error_line("publish", &e.msg);
             if let Some(Value::Array(d)) = &e.details {
                 for x in d.iter().take(20) {
                     // a check finding is an object: severity, rule, text

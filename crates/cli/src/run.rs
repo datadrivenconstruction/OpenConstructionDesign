@@ -260,7 +260,7 @@ pub fn run(a: &RunArgs, json_out: bool, quiet: bool) -> (String, i32) {
     }
     for st in &o.steps {
         if let Some(e) = &st.error {
-            s += &format!("error: {} failed: {e}\n", st.name);
+            s += &crate::error_line(&st.name, e);
         }
     }
     if let Some(se) = &o.script_error {

@@ -61,7 +61,7 @@ pub fn run(a: &GenArgs, json_out: bool, quiet: bool) -> (String, i32) {
             }
             s += &format!("ok: saved {}\n", a.out.display());
         }
-        Err((_, msg, _)) => s += &format!("error: {msg}\n"),
+        Err((_, msg, _)) => s += &crate::error_line("gen", msg),
     }
     (s, code)
 }

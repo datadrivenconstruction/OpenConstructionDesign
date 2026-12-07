@@ -284,7 +284,7 @@ pub fn run(a: &Args, json_out: bool, _quiet: bool) -> (String, i32) {
     match r {
         Ok((t, _)) => (t, code),
         Err(e) => (
-            format!("error: {}\n", ddc_ai::secret::scrub_known(&e)),
+            crate::error_line("ai-profile", &ddc_ai::secret::scrub_known(&e)),
             code,
         ),
     }
