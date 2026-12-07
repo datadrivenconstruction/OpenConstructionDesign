@@ -467,14 +467,17 @@ fn pvalue(
     }
 }
 
-/// One `DDC_Parameters` set per element from the project parameter values. Type parameters
-/// take the value of the element's type; no type objects are exported, so it lands on every
-/// instance of the type. Empty values are not written.
+/// Property sets per element from the project parameter values: a parameter whose group names
+/// an IFC set (`Pset_*`) goes into that set (merged with the element's other sets of that name
+/// by the post-pass), every other one into `DDC_Parameters`. Type parameters take the value of
+/// the element's type; no type objects are exported, so it lands on every instance of the type.
+/// Empty values are not written.
 fn params(c: &mut Ctx, model: &ddc_model::Model, base: [u32; 4], cache: &mut Cache) -> Result<(), String> {
     let e = |e: ddc_model::Error| format!("params: {e}");
     let defs = model.params().map_err(e)?;
-    let mut by: BTreeMap<(String, i64), Vec<u32>> = BTreeMap::new();
+    let mut by: BTreeMap<(String, i64, &str), Vec<u32>> = BTreeMap::new();
     for d in &defs {
+        let set = pset_of(&d.spec.group);
         let vals = model.param_values(d.id).map_err(e)?;
         if vals.is_empty() {
             continue;
@@ -507,14 +510,14 @@ fn params(c: &mut Ctx, model: &ddc_model::Model, base: [u32; 4], cache: &mut Cac
         }
         for (key, v) in got {
             if let Some(p) = pvalue(c, cache, base, d, &v) {
-                by.entry(key).or_default().push(p);
+                by.entry((key.0, key.1, set)).or_default().push(p);
             }
         }
     }
-    for ((k, id), ids) in by {
+    for ((k, id, set), ids) in by {
         let ent = target(c, &k, id);
-        let gk = format!("uparam-{k}");
-        let ps = c.rooted("IFCPROPERTYSET", &gk, id, "DDC_Parameters", &[list(&ids)]);
+        let gk = if set == DDC_SET { format!("uparam-{k}") } else { format!("uparam-{k}-{set}") };
+        let ps = c.rooted("IFCPROPERTYSET", &gk, id, set, &[list(&ids)]);
         c.rel(
             "IFCRELDEFINESBYPROPERTIES",
             &format!("{gk}-rel"),
@@ -525,8 +528,21 @@ fn params(c: &mut Ctx, model: &ddc_model::Model, base: [u32; 4], cache: &mut Cac
     Ok(())
 }
 
+const DDC_SET: &str = "DDC_Parameters";
+
+/// The property set of a parameter of group `group`: the group itself when it names an IFC set.
+pub(crate) fn pset_of(group: &str) -> &str {
+    let g = group.trim();
+    if g.len() > 5 && g.starts_with("Pset_") && !g.contains(['.', '\'']) {
+        g
+    } else {
+        DDC_SET
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use super::pset_of;
     use crate::ifc::{export_ifc, import_ifc};
     use ddc_model::{LayerSpec, Model, WallSpec};
     use rusqlite::types::Value;
@@ -760,6 +776,33 @@ mod tests {
             assert!(t.contains(want), "missing {want}");
         }
         assert!(!t.contains("'Blank'"), "empty value is not written");
+    }
+
+    #[test]
+    fn a_parameter_grouped_under_a_standard_set_goes_into_that_set_and_comes_back() {
+        let fire = || ParamSpec { group: "Pset_WallCommon".into(), ..spec("FireRating", ParamType::Text, false) };
+        let mut m = wall_model(&[]);
+        let (w, _) = wall_ids(&m);
+        let p = m.add_param(&fire()).unwrap();
+        put(&mut m, p, "wall", w, PVal::Text("REI 90".into()));
+        let t = export_ifc(&m).unwrap();
+        assert!(!t.contains("'DDC_Parameters'"), "the group names the set");
+        assert_eq!(t.matches("'Pset_WallCommon'").count(), 1, "one Pset_WallCommon per wall");
+        assert!(t.contains("IFCPROPERTYSINGLEVALUE('FireRating',$,IFCLABEL('REI 90'),$)"));
+        assert_eq!(pset_of(" Pset_WallCommon "), "Pset_WallCommon");
+        assert_eq!(pset_of("Identity Data"), "DDC_Parameters", "a UI group is not an IFC set");
+        assert_eq!(pset_of("Pset_"), "DDC_Parameters");
+
+        // a project with that parameter takes the value back as the parameter's value
+        let mut d = Model::open(":memory:").unwrap();
+        let dp = d.add_param(&fire()).unwrap();
+        import_ifc(&mut d, t.as_bytes()).unwrap();
+        let (dw, _) = wall_ids(&d);
+        assert_eq!(d.param_value(dp, "wall", dw).unwrap(), Some(PVal::Text("REI 90".into())));
+        // without it the value stays the standard set's property, no parameter is invented
+        let mut e = Model::open(":memory:").unwrap();
+        import_ifc(&mut e, t.as_bytes()).unwrap();
+        assert!(e.param_by_name("FireRating").unwrap().is_none());
     }
 
     #[test]

@@ -51,3 +51,17 @@ fn info_has_units_extent_and_per_level_categories() {
     assert!(t.contains("units:"), "no units: {t}");
     assert!(t.contains("wall: 2"), "no wall count: {t}");
 }
+
+#[test]
+fn a_room_without_a_closed_boundary_is_named_not_silent() {
+    let p = project();
+    let mut m = Model::open(p.to_str().unwrap()).unwrap();
+    let lv: i64 = m.sql().query_row("SELECT id FROM level WHERE name='L0'", [], |r| r.get(0)).unwrap();
+    let spec = ddc_model::RoomSpec { level: lv, name: "R".into(), number: "1".into(), point: (2.5, 2.0), height: 3.0 };
+    let room = m.add_room(&spec).unwrap();
+    drop(m);
+    let v: Value = serde_json::from_str(&run(&p, true)).unwrap();
+    assert_eq!(v["rooms_open"], serde_json::json!([room]), "the same room_open as the editor's checks");
+    let t = run(&p, false);
+    assert!(t.contains(&format!("rooms not enclosed (room_open): 1 ({room})")), "{t}");
+}

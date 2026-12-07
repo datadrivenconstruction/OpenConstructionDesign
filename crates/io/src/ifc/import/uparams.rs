@@ -17,9 +17,16 @@ use super::{PProp, PVal};
 
 pub(super) const PREFIX: &str = "DDC_Parameters.";
 
-/// True: `key` belongs to the `DDC_Parameters` set.
+/// True: `key` belongs to the `DDC_Parameters` set, or to an IFC set (`Pset_*`) that may hold
+/// a parameter of that group.
 pub(super) fn is_param(key: &str) -> bool {
-    key.strip_prefix(PREFIX).is_some_and(|n| !n.is_empty())
+    key.strip_prefix(PREFIX).is_some_and(|n| !n.is_empty()) || grouped(key).is_some()
+}
+
+/// (set, name) of `Pset_*.<name>`: the exporter writes a parameter of group `Pset_*` there.
+fn grouped(key: &str) -> Option<(&str, &str)> {
+    let (set, name) = key.split_once('.')?;
+    (set.len() > 5 && set.starts_with("Pset_") && !name.is_empty()).then_some((set, name))
 }
 
 /// Categories of a row of table `kind` (door/window by the opening kind); empty: not a category row.
@@ -212,20 +219,28 @@ pub(super) fn target(
     id: i64,
     p: &PProp,
 ) -> Result<Option<Target>, Error> {
-    let Some(name) = p.key.strip_prefix(PREFIX).filter(|n| !n.is_empty()) else {
-        return Ok(None);
+    let (name, set) = match p.key.strip_prefix(PREFIX).filter(|n| !n.is_empty()) {
+        Some(n) => (n, None),
+        None => match grouped(&p.key) {
+            Some((set, n)) => (n, Some(set)),
+            None => return Ok(None),
+        },
     };
     let cats = categories(db, kind, id)?;
     if cats.is_empty() {
         return Ok(None);
     }
+    // a standard set's property is a parameter only when a parameter of that group exists
     let found: Option<(i64, String, String, i64, String)> = db
         .query_row(
-            "SELECT id, name, ptype, per_type, unit FROM pparam WHERE name=?1 COLLATE NOCASE",
-            [name],
+            "SELECT id, name, ptype, per_type, unit FROM pparam WHERE name=?1 COLLATE NOCASE AND (?2 IS NULL OR grp=?2)",
+            params![name, set],
             |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
         )
         .optional()?;
+    if found.is_none() && set.is_some() {
+        return Ok(None);
+    }
     Ok(match found {
         Some((pid, stored, t, pt, u)) => fit(&t, &u, &p.value, &p.unit).map(|value| Target {
             pid: Some(pid),
