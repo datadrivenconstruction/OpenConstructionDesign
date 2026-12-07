@@ -81,5 +81,5 @@
  "api.cmd.supply_fixtures": "Planera vatten och avlopp till varje sanitetsarmatur",
  "api.cmd.power_devices": "Planera kretsar som matar enheter från en tavla",
  "api.cmd.panel_schedule": "Kretsar i en fördelningstavla",
- "api.cmd.merge_file": "Sammanfoga en kollegas kopia"
+ "api.cmd.merge_copy": "Sammanfoga en kollegas kopia"
 }

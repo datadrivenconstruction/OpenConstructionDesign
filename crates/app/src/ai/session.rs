@@ -350,7 +350,7 @@ pub enum FromWorker {
     Found(super::view_tools::Found),
     /// Information requirements the assistant read, or its report offered for saving.
     Req(ReqOffer),
-    /// `merge_file`: the merge window opens on this file with the assistant's picks.
+    /// `merge_copy`: the merge window opens on this file with the assistant's picks.
     Merge(crate::collab::MergeOffer),
     /// `undo_last` was called for the journal step `seq` (only a run without a window offers it).
     UndoAsked { seq: i64 },

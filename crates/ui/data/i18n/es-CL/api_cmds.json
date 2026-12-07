@@ -78,5 +78,5 @@
  "api.cmd.supply_fixtures": "Planificar agua y desagüe para cada aparato sanitario",
  "api.cmd.power_devices": "Planificar circuitos que alimentan dispositivos desde un cuadro",
  "api.cmd.panel_schedule": "Circuitos de un cuadro de distribución",
- "api.cmd.merge_file": "Combinar la copia de un colega"
+ "api.cmd.merge_copy": "Combinar la copia de un colega"
 }

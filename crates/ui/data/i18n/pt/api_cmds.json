@@ -81,5 +81,5 @@
  "api.cmd.supply_fixtures": "Planejar água e esgoto para todos os aparelhos hidráulicos",
  "api.cmd.power_devices": "Planejar circuitos alimentando dispositivos a partir de um quadro",
  "api.cmd.panel_schedule": "Circuitos de um quadro de distribuição",
- "api.cmd.merge_file": "Unir a cópia de um colega"
+ "api.cmd.merge_copy": "Unir a cópia de um colega"
 }

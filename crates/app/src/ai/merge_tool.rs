@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! `merge_file`: a colleague's copy of the project merged into this one. The tool previews the
+//! `merge_copy`: a colleague's copy of the project merged into this one. The tool previews the
 //! merge (what is added, changed, deleted, and every conflict with both values) and opens the
 //! merge window with its picks set; the person applies it there, as one undo step.
 
@@ -32,7 +32,7 @@ fn element_arg(r: &str) -> Option<(String, i64)> {
     Some((t.to_string(), id.parse().ok()?))
 }
 
-pub fn merge_file(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+pub fn merge_copy(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let p = a["path"].as_str().ok_or("path must name a .ddc project file")?;
     if !p.to_ascii_lowercase().ends_with(".ddc") {
         return Err("path must name a .ddc project file".into());

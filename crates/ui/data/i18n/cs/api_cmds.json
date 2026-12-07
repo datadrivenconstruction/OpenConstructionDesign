@@ -81,5 +81,5 @@
  "api.cmd.supply_fixtures": "Navrhnout vodu a odpad ke každému instalačnímu předmětu",
  "api.cmd.power_devices": "Navrhnout okruhy napájející zařízení z rozvaděče",
  "api.cmd.panel_schedule": "Okruhy rozvaděče",
- "api.cmd.merge_file": "Sloučit kopii kolegy"
+ "api.cmd.merge_copy": "Sloučit kopii kolegy"
 }

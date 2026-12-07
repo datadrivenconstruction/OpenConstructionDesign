@@ -81,5 +81,5 @@
  "api.cmd.supply_fixtures": "모든 위생 기구에 급수와 배수 계획",
  "api.cmd.power_devices": "분전반에서 기기로 가는 회로 계획",
  "api.cmd.panel_schedule": "분전반의 회로",
- "api.cmd.merge_file": "동료의 사본 병합"
+ "api.cmd.merge_copy": "동료의 사본 병합"
 }

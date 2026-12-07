@@ -81,5 +81,5 @@
  "api.cmd.supply_fixtures": "Her sıhhi tesisat donanımına su ve atık planla",
  "api.cmd.power_devices": "Bir panodan beslenen cihaz devrelerini planla",
  "api.cmd.panel_schedule": "Bir dağıtım panosunun devreleri",
- "api.cmd.merge_file": "Bir meslektaşın kopyasını birleştir"
+ "api.cmd.merge_copy": "Bir meslektaşın kopyasını birleştir"
 }

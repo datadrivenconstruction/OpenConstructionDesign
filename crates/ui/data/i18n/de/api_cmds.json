@@ -84,5 +84,5 @@
  "api.cmd.supply_fixtures": "Wasser und Abwasser zu jeder Sanitärausstattung planen",
  "api.cmd.power_devices": "Stromkreise planen, die Geräte aus einem Verteiler versorgen",
  "api.cmd.panel_schedule": "Stromkreise eines Verteilers",
- "api.cmd.merge_file": "Kopie eines Kollegen zusammenführen"
+ "api.cmd.merge_copy": "Kopie eines Kollegen zusammenführen"
 }
