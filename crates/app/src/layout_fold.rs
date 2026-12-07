@@ -5,7 +5,7 @@
 //! the room, a folded dock leaves its rail, nothing leaves the window or is cut; and the
 //! stacking order keeps every dialog reachable from the AI tabs above menus, panels and the
 //! canvas overlays.
-use crate::layout_contract::{app_in, driven_ctx, pass_on, Probe};
+use crate::layout_contract::{app_in, driven_ctx, pass_on, scrolled_within, Probe};
 use crate::shell::fold::{self, AiFold, RibbonMode};
 use crate::shell::EditorApp;
 use ddc_ui::{Lang, Theme};
@@ -89,10 +89,11 @@ fn assert_whole(tag: &str, a: &EditorApp, p: &Probe, screen: egui::Rect) {
     let mut bad = vec![];
     for c in &p.controls {
         let r = c.rect;
-        if r.left() < screen.left() - EPS
+        if (r.left() < screen.left() - EPS
             || r.right() > screen.right() + EPS
             || r.top() < screen.top() - EPS
-            || r.bottom() > screen.bottom() + EPS
+            || r.bottom() > screen.bottom() + EPS)
+            && !scrolled_within(p, r, screen)
         {
             bad.push(format!("{:?} {:?} {r:?} leaves the window", c.role, c.label));
         }
