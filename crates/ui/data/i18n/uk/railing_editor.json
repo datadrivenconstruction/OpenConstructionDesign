@@ -1,0 +1,10 @@
+{
+ "click.f.baluster_spacing": "Крок балясин",
+ "railing.check.height": "Огородження",
+ "railing.check.height_tip": "Висота огородження; не менше {limit}.",
+ "railing.check.gap": "Просвіт",
+ "railing.check.gap_tip": "Просвіт між балясинами; не більше {limit}, щоб не пролізла дитина.",
+ "railing.follows": "Слідує за сходами: сторони й рівень задаються на сходах",
+ "railing.select_stair": "Вибрати сходи",
+ "railing.select_stair_tip": "Вибрати сходи, за якими слідує огородження ({n}), щоб змінити сторони й рівень."
+}

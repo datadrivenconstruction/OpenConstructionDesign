@@ -1,0 +1,10 @@
+{
+ "click.f.baluster_spacing": "Балюстрын зай",
+ "railing.check.height": "Хашлага",
+ "railing.check.height_tip": "Хашлагын өндөр; хамгийн багадаа {limit}.",
+ "railing.check.gap": "Зай",
+ "railing.check.gap_tip": "Тулгуур хоорондын чөлөөт зай; хамгийн ихдээ {limit}, хүүхэд гарахгүй байх.",
+ "railing.follows": "Шатаа дагана: тал ба давхрыг шатан дээр тохируулна",
+ "railing.select_stair": "Шат сонгох",
+ "railing.select_stair_tip": "Тал ба давхрыг өөрчлөхийн тулд хашлагын дагадаг шатыг сонгоно уу ({n})."
+}

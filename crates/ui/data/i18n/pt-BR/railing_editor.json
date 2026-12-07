@@ -1,0 +1,10 @@
+{
+ "click.f.baluster_spacing": "Espaçamento dos balaústres",
+ "railing.check.height": "Guarda-corpo",
+ "railing.check.height_tip": "Altura do guarda-corpo; no mínimo {limit}.",
+ "railing.check.gap": "Vão",
+ "railing.check.gap_tip": "Vão livre entre balaústres; no máximo {limit}, para uma criança não passar.",
+ "railing.follows": "Segue a escada: lado e nível são definidos na escada",
+ "railing.select_stair": "Escolher escada",
+ "railing.select_stair_tip": "Escolher a escada que este guarda-corpo segue ({n}) para alterar os lados e o nível."
+}

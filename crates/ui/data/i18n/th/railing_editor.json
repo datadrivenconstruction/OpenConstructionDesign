@@ -1,0 +1,10 @@
+{
+ "click.f.baluster_spacing": "ระยะห่างราวลูกกรง",
+ "railing.check.height": "ราวกันตก",
+ "railing.check.height_tip": "ความสูงราวกันตก อย่างน้อย {limit}",
+ "railing.check.gap": "ช่องว่าง",
+ "railing.check.gap_tip": "ช่องว่างระหว่างลูกกรง ไม่เกิน {limit} เพื่อไม่ให้เด็กลอดผ่านได้",
+ "railing.follows": "ตามบันไดของมัน: ด้านและระดับตั้งที่บันได",
+ "railing.select_stair": "เลือกบันได",
+ "railing.select_stair_tip": "เลือกบันไดที่ราวกันตกนี้ตาม ({n}) เพื่อเปลี่ยนด้านและระดับ"
+}

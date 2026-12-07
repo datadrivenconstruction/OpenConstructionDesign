@@ -1,0 +1,10 @@
+{
+ "click.f.baluster_spacing": "Distanța dintre balustri",
+ "railing.check.height": "Balustradă",
+ "railing.check.height_tip": "Înălțimea balustradei; cel puțin {limit}.",
+ "railing.check.gap": "Gol",
+ "railing.check.gap_tip": "Golul liber între baluștri; cel mult {limit}, ca un copil să nu treacă.",
+ "railing.follows": "Urmează scara: partea și nivelul se stabilesc pe scară",
+ "railing.select_stair": "Alege scara",
+ "railing.select_stair_tip": "Alege scara pe care o urmează această balustradă ({n}) pentru a-i schimba părțile și nivelul."
+}

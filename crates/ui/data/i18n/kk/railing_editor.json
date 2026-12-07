@@ -1,0 +1,10 @@
+{
+ "click.f.baluster_spacing": "Балясиналар арасындағы қашықтық",
+ "railing.check.height": "Қоршау",
+ "railing.check.height_tip": "Қоршау биіктігі; кемінде {limit}.",
+ "railing.check.gap": "Саңылау",
+ "railing.check.gap_tip": "Балюстрадалар арасындағы саңылау; көбі {limit}, бала өтіп кетпеуі үшін.",
+ "railing.follows": "Баспалдағын ертеді: жағы мен деңгейі баспалдақта беріледі",
+ "railing.select_stair": "Баспалдақты таңдау",
+ "railing.select_stair_tip": "Жағы мен деңгейін өзгерту үшін қоршау ертетін баспалдақты таңдаңыз ({n})."
+}

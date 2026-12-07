@@ -1,0 +1,10 @@
+{
+ "click.f.baluster_spacing": "手すり子の間隔",
+ "railing.check.height": "手すり",
+ "railing.check.height_tip": "手すりの高さ。{limit}以上。",
+ "railing.check.gap": "すき間",
+ "railing.check.gap_tip": "手すり子の間の有効すき間。子どもが通り抜けないよう{limit}以下。",
+ "railing.follows": "階段に追従します。側と階は階段で設定します",
+ "railing.select_stair": "階段を選択",
+ "railing.select_stair_tip": "側と階を変更するため、この手すりが追従する階段を選択します ({n})。"
+}

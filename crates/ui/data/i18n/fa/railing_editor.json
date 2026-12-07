@@ -1,0 +1,10 @@
+{
+ "click.f.baluster_spacing": "فاصله میله‌های نرده",
+ "railing.check.height": "نرده",
+ "railing.check.height_tip": "ارتفاع نرده؛ دست‌کم {limit}.",
+ "railing.check.gap": "فاصله",
+ "railing.check.gap_tip": "فاصلهٔ آزاد میان میله‌ها؛ حداکثر {limit} تا کودک رد نشود.",
+ "railing.follows": "از پله خود پیروی می‌کند: سمت و تراز روی پله تنظیم می‌شود",
+ "railing.select_stair": "انتخاب پله",
+ "railing.select_stair_tip": "پله‌ای را که این نرده از آن پیروی می‌کند ({n}) برای تغییر سمت‌ها و تراز انتخاب کنید."
+}

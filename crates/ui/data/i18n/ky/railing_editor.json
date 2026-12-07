@@ -1,0 +1,10 @@
+{
+ "click.f.baluster_spacing": "Балясиналардын аралыгы",
+ "railing.check.height": "Тосмо",
+ "railing.check.height_tip": "Тосмонун бийиктиги; жок дегенде {limit}.",
+ "railing.check.gap": "Тешик",
+ "railing.check.gap_tip": "Балюстрадалардын ортосундагы ачык аралык; көп дегенде {limit}, бала өтүп кетпеши үчүн.",
+ "railing.follows": "Тепкичин ээрчийт: тарабы жана деңгээли тепкичте коюлат",
+ "railing.select_stair": "Тепкичти тандоо",
+ "railing.select_stair_tip": "Тарабын жана деңгээлин өзгөртүү үчүн тосмо ээрчиген тепкичти тандаңыз ({n})."
+}

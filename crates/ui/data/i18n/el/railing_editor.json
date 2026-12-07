@@ -1,0 +1,10 @@
+{
+ "click.f.baluster_spacing": "Απόσταση κολονακιών",
+ "railing.check.height": "Κιγκλίδωμα",
+ "railing.check.height_tip": "Ύψος κιγκλιδώματος· τουλάχιστον {limit}.",
+ "railing.check.gap": "Άνοιγμα",
+ "railing.check.gap_tip": "Ελεύθερο άνοιγμα ανάμεσα στους κάγκελους· το πολύ {limit}, ώστε να μην περνά παιδί.",
+ "railing.follows": "Ακολουθεί τη σκάλα του: η πλευρά και η στάθμη ορίζονται στη σκάλα",
+ "railing.select_stair": "Επιλογή σκάλας",
+ "railing.select_stair_tip": "Επιλέξτε τη σκάλα που ακολουθεί το κιγκλίδωμα ({n}) για να αλλάξετε πλευρές και στάθμη."
+}
