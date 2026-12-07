@@ -21,7 +21,7 @@ pub(crate) fn header(file_name: &str, schema: IfcSchema, stamp: &str) -> String 
     let view = match schema {
         IfcSchema::Ifc2x3 => "CoordinationView_V2.0",
         IfcSchema::Ifc4 => "ReferenceView_V1.2",
-        IfcSchema::Ifc4x3 => "ReferenceView",
+        IfcSchema::Ifc4x3 => "ReferenceView_V1.2",
     };
     let name = text(file_name);
     let schema = schema.header_name();
