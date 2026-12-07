@@ -2004,9 +2004,10 @@ fn status_line(
         buttons + stop_w + spinner_w,
         gap,
     );
-    super::cost_stop::meter(ui, st, cx, acts);
     if detail != super::cost_view::Detail::Off {
-        meter_row(ui, st, cx);
+        meter_row(ui, st, cx, acts);
+    } else if super::cost_stop::near_limit(st, cx) {
+        super::cost_stop::meter(ui, st, cx, acts);
     }
     if status_text.is_empty() && !row.incomplete && !more {
         return;
@@ -2071,7 +2072,7 @@ fn status_line(
 
 /// The turn's tokens and money as the provider reports them, and what the project's cap leaves
 /// against the costliest step. Plain text that changes with each reported step: nothing moves.
-fn meter_row(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>) {
+fn meter_row(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) {
     let (th, cat) = (cx.th, cx.cat);
     let m = &cx.ed.model;
     let spent = super::connect::spent_of(m) + st.spent_pending;
@@ -2079,10 +2080,12 @@ fn meter_row(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>) {
     let cap = super::cost_view::limit_view(cat, st.estimate.step_max, crate::ai::cost_guard::effective_cap(m), spent)
         .filter(|c| c.over);
     let meter = super::cost_view::meter(cat, &st.usage.turn, &st.journal.steps);
-    if meter.is_none() && cap.is_none() {
+    if meter.is_none() && cap.is_none() && !super::cost_stop::shows(st, cx) {
         return;
     }
+    // one row with the project meter, which alone would take a row of its own
     kit::row_wrapped(ui, |ui| {
+        super::cost_stop::meter_items(ui, st, cx, acts);
         if let Some(t) = &meter {
             let tip = super::cost_view::meter_tip(cat, &st.journal.steps);
             let r = kit::say(ui, th, t, Role::Numeric, "text.secondary");

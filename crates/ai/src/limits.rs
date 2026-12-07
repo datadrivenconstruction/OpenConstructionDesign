@@ -633,6 +633,9 @@ mod tests {
         "app/src/ai/ui/result_tabs.rs::BODY_MAX", // layout height of an open tab
         "app/src/ai/ui/result_tabs.rs::AUTO_MAX", // size up to which a result is checked without asking
         "app/src/ai/ui/result_tabs.rs::MAX_NEWER", // undo depth after which a result counts as history
+}
+
+        "app/src/ai/cost_guard.rs::DEFAULT_CAP", // money per project, kept in the project and set by the person
     ];
 
     #[test]
