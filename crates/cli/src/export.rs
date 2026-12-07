@@ -102,7 +102,10 @@ impl Format {
     }
     pub fn name(self) -> &'static str {
         match self {
-            Self::Ifc(_) => "ifc",
+            Self::Ifc(None) => "ifc",
+            Self::Ifc(Some(IfcSchema::Ifc2x3)) => "ifc2x3",
+            Self::Ifc(Some(IfcSchema::Ifc4)) => "ifc4",
+            Self::Ifc(Some(IfcSchema::Ifc4x3)) => "ifc4x3",
             Self::Xlsx => "xlsx",
             Self::Csv => "csv",
             Self::Estimate => "estimate",
@@ -184,6 +187,11 @@ pub fn write_from(
     source: Option<&Path>,
     force: bool,
 ) -> Result<Vec<String>, String> {
+    if matches!(fmt, Format::Xlsx | Format::Estimate | Format::Cobie)
+        && !out.extension().is_some_and(|e| e.eq_ignore_ascii_case("xlsx"))
+    {
+        return Err(format!("{} writes an Excel workbook: name the output with .xlsx, not {}", fmt.name(), out.display()));
+    }
     let mtl = out.with_extension("mtl");
     let companions: &[&Path] = if matches!(fmt, Format::Obj(_)) { &[&mtl] } else { &[] };
     check_new(out, companions, force)?;
