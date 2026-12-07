@@ -418,8 +418,8 @@ pub use drawing::{Entity, Style, Vertex};
 pub use family_edit::{CatalogLoad, DocSave, FamilyLoad, TypeOverwrite};
 pub use fastload::{with_bulk, Cached};
 pub use file::{
-    archive_snapshot, check_snapshot, snapshot_infos, snapshots_of, SnapInfo, TableDiff,
-    KEEP_SNAPSHOTS,
+    archive_snapshot, check_snapshot, snapshot_infos, snapshots_of, verify_file, SnapInfo,
+    TableDiff, Verified, CHECKSUM_KEY, KEEP_SNAPSHOTS,
 };
 pub use footings::{FootingSpec, RaftSpec, StripAxis, StripFootingSpec};
 pub use framing::{
