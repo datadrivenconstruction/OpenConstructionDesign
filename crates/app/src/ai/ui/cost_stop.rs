@@ -126,6 +126,7 @@ pub fn card(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) -> b
     };
     let (th, cat) = (cx.th, cx.cat);
     ui.add_space(space::SM);
+    let top = ui.cursor().min;
     kit::error_frame(ui, th, |ui| {
         kit::say(ui, th, &cat.t("ai.cost_limit.stop_title"), Role::BodyStrong, "error");
         kit::say(ui, th, &stop_text(cat, &s), Role::Label, "text.primary");
@@ -151,8 +152,23 @@ pub fn card(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) -> b
             }
         });
     });
+    // a new stop is read from its title: brought whole into view for its first frames
+    let seen = egui::Id::new("ddc.ai.cost_stop.seen");
+    let stamp = format!("{:.2}/{:.2}", s.spent, s.cap);
+    let left = match ui.data(|d| d.get_temp::<(String, u8)>(seen)) {
+        Some((k, n)) if k == stamp => n,
+        _ => STOP_TOP_FRAMES,
+    };
+    if left > 0 {
+        ui.data_mut(|d| d.insert_temp(seen, (stamp, left - 1)));
+        let r = egui::Rect::from_min_max(top, egui::pos2(top.x + 1.0, ui.cursor().min.y));
+        ui.scroll_to_rect_animation(r, Some(egui::Align::TOP), egui::style::ScrollAnimation::none());
+        ui.ctx().request_repaint();
+    }
     true
 }
+
+const STOP_TOP_FRAMES: u8 = 3;
 
 #[cfg(test)]
 mod tests {
