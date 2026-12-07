@@ -149,3 +149,32 @@ fn no_tool_name_stays_after_esc() {
         assert!(a.active_command().is_none(), "{id} still names itself after Esc: {:?}", a.active_command());
     }
 }
+
+/// T2.5 rendered: after Esc on Align the window shows no tool title or step hint of it.
+#[test]
+fn the_window_after_esc_on_align_shows_no_align_title_or_hint() {
+    use crate::wall_tool::{Event, Key};
+    let draw = |a: &mut EditorApp| {
+        let p = crate::layout_contract::probe_on(egui::Id::new("t25"), (1600.0, 900.0), |ctx| a.ui(ctx, None));
+        p.text
+    };
+    let mut a = crate::layout_contract::app_in(Lang::De);
+    a.prefs.path = None;
+    crate::layout_contract::select_room_walls(&mut a);
+    let name = a.label("mod.align");
+    let mut saved = a.ed.selection.clone();
+    let selected = draw(&mut a);
+    a.ed.selection.clear();
+    let before = draw(&mut a);
+    a.ed.selection = std::mem::take(&mut saved);
+    let _ = selected;
+    assert!(a.run("mod.align"));
+    let during = draw(&mut a);
+    assert!(during.iter().any(|t| t.starts_with(&format!("{name}:"))), "the step hint shows while the tool runs: {during:?}");
+    for _ in 0..4 {
+        a.ed.handle(Event::Key(Key::Escape));
+    }
+    let after = draw(&mut a);
+    let n = |v: &[String]| v.iter().filter(|t| t.starts_with(&name)).count();
+    assert_eq!(n(&after), n(&before), "'{name}' texts after Esc: {:?}", after.iter().filter(|t| t.starts_with(&name)).collect::<Vec<_>>());
+}
