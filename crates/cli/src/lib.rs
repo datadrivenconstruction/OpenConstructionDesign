@@ -246,3 +246,26 @@ pub fn progress(quiet: bool, msg: &str) {
         eprintln!("[ddc] {msg}");
     }
 }
+
+pub fn error_line(what: &str, msg: &str) -> String {
+    format!("error: {what}: {msg}")
+}
+
+pub fn english_os(msg: &str) -> String {
+    msg.to_string()
+}
+
+#[cfg(test)]
+mod error_tests {
+    /// An OS sentence in the system's language gives way to the English kind; the prefix stays.
+    #[test]
+    fn an_os_error_reads_in_english() {
+        let code = std::fs::read("no_such_dir_ddc/x.ifc").unwrap_err().raw_os_error().unwrap();
+        let msg = format!("x.ifc: Das System kann den angegebenen Pfad nicht finden. (os error {code})");
+        let e = super::english_os(&msg);
+        assert!(e.starts_with("x.ifc: ") && !e.contains("Das System"), "{e}");
+        assert!(e.contains(&std::io::ErrorKind::NotFound.to_string()), "{e}");
+        assert_eq!(super::english_os("no code here"), "no code here");
+        assert_eq!(super::error_line("open", &msg), format!("error: open: {e}\n"));
+    }
+}
