@@ -430,6 +430,84 @@ mod tests {
         }
     }
 
+    /// One level with 5100 joined walls (a 50 x 50 grid of rooms) in the browser: its walls
+    /// are built a share per frame, every frame stays under half a second, the count rises to
+    /// the whole, the file has as many triangles as a build in one go, and a Cancel in the
+    /// middle downloads nothing and changes nothing.
+    #[test]
+    fn one_big_level_is_built_a_share_of_walls_per_frame() {
+        use std::time::Duration;
+        use web_time::Instant;
+        let mut ed = crate::editor::Editor::start_project().unwrap();
+        let (level, t) = (ed.level, ed.types[1].id);
+        let spec = |a: (f64, f64), b: (f64, f64)| ddc_model::WallSpec { a, b, level, base_offset: 0.0, height: 3.0, wall_type: t, offset0: None };
+        let mut specs = vec![];
+        for i in 0..51 {
+            for j in 0..50 {
+                let (x, y) = (i as f64 * 3.0, j as f64 * 3.0);
+                specs.push(spec((x, y), (x, y + 3.0)));
+                specs.push(spec((y, x), (y + 3.0, x)));
+            }
+        }
+        ed.model.add_walls(&specs).unwrap();
+        ed.reload().unwrap();
+        assert!(ed.walls.len() >= 5000, "{} walls", ed.walls.len());
+        let bytes = ed.model.to_bytes().unwrap();
+        let (one_go, _) = crate::mesh_io::mesh_set(&mut ed, "t", None).unwrap();
+        let triangles = one_go.triangle_count();
+        for (id, cancel) in [("data.export_stl", false), ("data.export_gltf", false), ("data.export_gltf", true)] {
+            PLAY.with(|p| p.set(true));
+            GOT.with(|g| g.borrow_mut().clear());
+            let mut ed = crate::editor::Editor::start_project().unwrap();
+            ed.model = ddc_model::Model::from_bytes(&bytes).unwrap();
+            ed.level = level;
+            ed.reload().unwrap();
+            let mut a = EditorApp::new(ed, None, "test".into());
+            let (before, walls) = (a.ed.model.content_hash().unwrap(), a.ed.walls.len());
+            let mut longest = Duration::ZERO;
+            let t = Instant::now();
+            assert!(a.run(id), "{id}");
+            if let Some(d) = a.data.mesh.take() {
+                crate::mesh_io::save_dialog(&mut a, &d);
+            }
+            longest = longest.max(t.elapsed());
+            let (mut build_frames, mut last, mut whole, mut frames) = (0, 0, 0, 0);
+            while saving() {
+                let v = crate::shell::tasks_ui::current(&a).expect("the card shows the export");
+                if v.stage == "job.stage.meshes" {
+                    assert!(v.counts.0 >= last, "{id}: the count went back {} < {last}", v.counts.0);
+                    (last, whole) = (v.counts.0, v.counts.1);
+                    if cancel && last > 0 && last < whole {
+                        crate::shell::tasks_ui::cancel(&mut a);
+                    }
+                    build_frames += 1;
+                }
+                let t = Instant::now();
+                pump(&mut a);
+                longest = longest.max(t.elapsed());
+                frames += 1;
+                assert!(frames < 5000, "{id}: the export never ended");
+            }
+            PLAY.with(|p| p.set(false));
+            let got = GOT.with(|g| std::mem::take(&mut *g.borrow_mut()));
+            assert!(longest < Duration::from_millis(500), "{id}: a frame froze for {longest:?}");
+            assert!(whole >= 5000, "{id}: the card counts elements: {whole}");
+            assert!(build_frames > 5, "{id}: the walls took {build_frames} frames");
+            assert_eq!(a.ed.model.content_hash().unwrap(), before, "{id}");
+            assert_eq!((a.ed.level, a.ed.walls.len()), (level, walls), "{id}: the view is as it was");
+            if cancel {
+                assert!(got.is_empty(), "{id}: a cancel mid-build downloads nothing");
+                assert!(last < whole, "{id}: cancelled at {last} of {whole}");
+                continue;
+            }
+            assert_eq!(got.len(), 1, "{id}: {:?}", a.ed.status);
+            if id == "data.export_stl" {
+                let n = u32::from_le_bytes(got[0].1[80..84].try_into().unwrap()) as usize;
+                assert_eq!(n, triangles, "the shares give the bodies of a build in one go");
+            }
+        }
+    }
+
     /// A command that would open a system dialog says why nothing opened.
     #[test]
     fn a_dialog_the_browser_does_not_have_is_reported() {

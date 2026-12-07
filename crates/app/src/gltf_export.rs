@@ -311,6 +311,7 @@ pub fn build_ctl(ed: &mut Editor, name: &str, ctl: Option<&crate::jobs::Progress
         c.set_total(b.total);
     }
     with_export_view(ed, |ed| {
+        let mut fresh = false;
         while b.next < b.levels.len() {
             if let Some(c) = ctl {
                 if c.is_cancelled() {
@@ -319,7 +320,7 @@ pub fn build_ctl(ed: &mut Editor, name: &str, ctl: Option<&crate::jobs::Progress
                 c.set(b.done);
                 c.set_detail(&b.levels[b.next].1);
             }
-            b.level(ed)?;
+            b.unit(ed, &mut fresh)?;
         }
         b.finish(ed)
     })
@@ -335,7 +336,8 @@ pub fn web_share(
 ) -> Result<Option<Export>, String> {
     let mut s = cell.borrow_mut();
     if s.is_none() {
-        let b = Steps::new(&ed.model, name)?;
+        let mut b = Steps::new(&ed.model, name)?;
+        b.split_big = true;
         c.set_total(b.total);
         *s = Some(b);
     }
@@ -372,8 +374,80 @@ fn with_export_view<R>(ed: &mut Editor, f: impl FnOnce(&mut Editor) -> Result<R,
     Ok(out)
 }
 
-/// A glTF build that goes a level at a time, so a caller without threads (the browser) can
-/// spread it over frames; it counts elements.
+/// Walls on a level past this are built in shares of about this many.
+const SHARE: usize = 400;
+/// Walls nearer than this to a share's walls are cut with it: a body depends only on the walls
+/// it touches.
+const REACH: f64 = 2.0;
+
+/// A level whose walls are built in shares. Each share is cut together with every wall near it
+/// and keeps only its own bodies, so the joins come out as in one go.
+struct Split {
+    /// Ids of the walls kept, ids of the walls cut with, and the kept walls' boxes.
+    shares: Vec<(HashSet<i64>, HashSet<i64>, Vec<[f64; 4]>)>,
+    next: usize,
+    /// Node fillers come with every share near them: added once.
+    seen: HashSet<Vec<u32>>,
+    done_before: u64,
+}
+
+fn wall_box(w: &crate::editor::Wall, grow: f64) -> [f64; 4] {
+    // an arc bows out by at most its bulge times half the chord
+    let bow = w.bulge.abs() * (w.b.x - w.a.x).hypot(w.b.y - w.a.y) * 0.5;
+    let g = grow + bow;
+    [w.a.x.min(w.b.x) - g, w.a.y.min(w.b.y) - g, w.a.x.max(w.b.x) + g, w.a.y.max(w.b.y) + g]
+}
+
+fn overlap(a: &[f64; 4], b: &[f64; 4]) -> bool {
+    a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3]
+}
+
+impl Split {
+    /// Shares of nearby walls (sorted in strips across the plan) and what each is cut with.
+    fn new(walls: &[crate::editor::Wall], done_before: u64) -> Self {
+        let boxes: Vec<[f64; 4]> = walls.iter().map(|w| wall_box(w, REACH)).collect();
+        const CELL: f64 = 8.0;
+        let cells = |b: &[f64; 4]| {
+            let (x0, y0) = ((b[0] / CELL).floor() as i64, (b[1] / CELL).floor() as i64);
+            let (x1, y1) = ((b[2] / CELL).floor() as i64, (b[3] / CELL).floor() as i64);
+            (x0..=x1).flat_map(move |x| (y0..=y1).map(move |y| (x, y)))
+        };
+        let mut grid: HashMap<(i64, i64), Vec<usize>> = HashMap::new();
+        for (k, b) in boxes.iter().enumerate() {
+            for c in cells(b) {
+                grid.entry(c).or_default().push(k);
+            }
+        }
+        let mut order: Vec<usize> = (0..walls.len()).collect();
+        let mid = |k: usize| ((walls[k].a.x + walls[k].b.x) * 0.5, (walls[k].a.y + walls[k].b.y) * 0.5);
+        order.sort_by(|&p, &q| {
+            let (a, b) = (mid(p), mid(q));
+            ((a.1 / 20.0).floor(), a.0).partial_cmp(&((b.1 / 20.0).floor(), b.0)).unwrap_or(std::cmp::Ordering::Equal)
+        });
+        let shares = order
+            .chunks(SHARE)
+            .map(|part| {
+                let keep: HashSet<i64> = part.iter().map(|&k| walls[k].id).collect();
+                let mut with = keep.clone();
+                for &k in part {
+                    for c in cells(&boxes[k]) {
+                        for &n in grid.get(&c).into_iter().flatten() {
+                            if overlap(&boxes[k], &boxes[n]) {
+                                with.insert(walls[n].id);
+                            }
+                        }
+                    }
+                }
+                let near = part.iter().map(|&k| wall_box(&walls[k], 1.0)).collect();
+                (keep, with, near)
+            })
+            .collect();
+        Self { shares, next: 0, seen: HashSet::new(), done_before }
+    }
+}
+
+/// A glTF build that goes a level, or a share of a big level's walls, at a time, so a caller
+/// without threads (the browser) can spread it over frames; it counts elements.
 pub struct Steps {
     g: Gltf,
     mats: Mats,
@@ -383,6 +457,9 @@ pub struct Steps {
     /// Elements on each level, for the count.
     on_level: HashMap<i64, u64>,
     next: usize,
+    split: Option<Split>,
+    /// Big levels go in shares of walls (the browser); a worker builds a level in one go.
+    split_big: bool,
     pub done: u64,
     pub total: u64,
 }
@@ -407,6 +484,8 @@ impl Steps {
             loose,
             on_level,
             next: 0,
+            split: None,
+            split_big: false,
             done: 0,
             total,
         })
@@ -422,10 +501,32 @@ impl Steps {
         self.levels.get(self.next).map(|l| l.1.as_str())
     }
 
-    /// One frame's share: levels until `budget` is spent (one at least), or, once they are all
-    /// built, the model-wide part and the export. The editor is as it was between calls.
+    /// A share of walls of the level on view is next: it needs no change of the view.
+    fn share_on_view(&self, ed: &Editor) -> bool {
+        self.split.as_ref().is_some_and(|s| s.next < s.shares.len())
+            && self.levels.get(self.next).is_some_and(|l| l.0 == ed.level)
+    }
+
+    /// One frame's share: levels or wall shares until `budget` is spent (one at least), or, once
+    /// all are built, the model-wide part and the export. The editor is as it was between calls.
     pub fn some(&mut self, ed: &mut Editor, budget: std::time::Duration) -> Result<Option<Export>, String> {
         let t = web_time::Instant::now();
+        // a big level on view is split from the walls already loaded: no reload in this frame
+        let on_view = self.levels.get(self.next).is_some_and(|l| l.0 == ed.level);
+        if self.split.is_none() && self.split_big && on_view && ed.walls.len() > SHARE {
+            self.split = Some(Split::new(&ed.walls, self.done));
+            return Ok(None);
+        }
+        if self.share_on_view(ed) {
+            // the walls are swapped and put back: no reload, the frame stays short
+            while self.share_on_view(ed) {
+                self.share(ed)?;
+                if t.elapsed() >= budget {
+                    break;
+                }
+            }
+            return Ok(None);
+        }
         with_export_view(ed, |ed| {
             if self.levels_done() {
                 // the model-wide part sees the last level, as in one go
@@ -435,8 +536,9 @@ impl Steps {
                 }
                 return self.finish(ed).map(Some);
             }
+            let mut fresh = false;
             while !self.levels_done() {
-                self.level(ed)?;
+                self.unit(ed, &mut fresh)?;
                 if t.elapsed() >= budget {
                     break;
                 }
@@ -445,20 +547,89 @@ impl Steps {
         })
     }
 
-    /// The bodies of the next level; the editor must be in the export view.
-    fn level(&mut self, ed: &mut Editor) -> Result<(), String> {
-        let i = self.next;
-        let (id, lname, _) = self.levels[i].clone();
-        let (g, mats) = (&mut self.g, &self.mats);
-        ed.level = id;
-        ed.reload().map_err(err)?;
-        let dz = ed.elevation as f32;
-        let (scene, problems) = ed.scene_report();
+    /// The next piece of work in the export view: a whole level, the start of a big one, one
+    /// share of its walls, or the rest of it. `fresh`: the level was loaded in this view.
+    fn unit(&mut self, ed: &mut Editor, fresh: &mut bool) -> Result<(), String> {
+        let id = self.levels[self.next].0;
+        if ed.level != id || !*fresh {
+            ed.level = id;
+            ed.reload().map_err(err)?;
+            *fresh = true;
+        }
+        let state = match &self.split {
+            None if self.split_big && ed.walls.len() > SHARE => 0,
+            None => 1,
+            Some(s) if s.next < s.shares.len() => 2,
+            Some(_) => 3,
+        };
+        match state {
+            0 => {
+                self.split = Some(Split::new(&ed.walls, self.done));
+                Ok(())
+            }
+            1 => {
+                let (scene, problems) = ed.scene_report();
+                self.issues.extend(problems);
+                self.emit(ed, &scene.meshes, |_, _| true);
+                self.level_end(ed)
+            }
+            2 => self.share(ed),
+            _ => {
+                let (mut meshes, mut problems) = (vec![], vec![]);
+                ed.rest_scene(&mut meshes, &mut problems);
+                self.issues.extend(problems);
+                self.emit(ed, &meshes, |_, _| true);
+                self.level_end(ed)
+            }
+        }
+    }
+
+    /// One share of a big level's walls: cut with its neighbours, its own bodies kept.
+    fn share(&mut self, ed: &mut Editor) -> Result<(), String> {
+        let Some(sp) = self.split.as_mut() else { return Ok(()) };
+        let (keep, with, near) = std::mem::take(&mut sp.shares[sp.next]);
+        sp.next += 1;
+        let walls = std::mem::take(&mut ed.walls);
+        let ops = std::mem::take(&mut ed.openings);
+        ed.walls = walls.iter().filter(|w| with.contains(&w.id)).cloned().collect();
+        ed.openings = ops.iter().filter(|o| with.contains(&o.wall)).copied().collect();
+        let (meshes, problems) = ed.wall_scene();
+        let (nw, no) = (ed.walls.len(), ed.openings.len());
+        let mut seen = self.split.as_mut().map(|s| std::mem::take(&mut s.seen)).unwrap_or_default();
+        let keep_mesh = |ed: &Editor, m: &SceneMesh| {
+            let e = m.element as usize;
+            if e < nw {
+                return keep.contains(&ed.walls[e].id);
+            }
+            if e < nw + no {
+                return keep.contains(&ed.openings[e - nw].wall);
+            }
+            // a node filler: near a kept wall, and once
+            let mut b = [f64::MAX, f64::MAX, f64::MIN, f64::MIN];
+            for p in &m.positions {
+                b = [b[0].min(p[0] as f64), b[1].min(p[1] as f64), b[2].max(p[0] as f64), b[3].max(p[1] as f64)];
+            }
+            near.iter().any(|n| overlap(n, &b))
+                && seen.insert(m.positions.iter().flat_map(|p| p.map(f32::to_bits)).collect())
+        };
+        self.emit(ed, &meshes, keep_mesh);
+        if let Some(sp) = self.split.as_mut() {
+            sp.seen = seen;
+        }
         self.issues.extend(problems);
-        for m in &scene.meshes {
-            let m: &SceneMesh = m;
-            // solids of all levels come with every level's report: added once below
-            if (SOLID_BASE..SOLID_BASE + SOLID_SPAN).contains(&m.element) {
+        self.done += keep.len() as u64;
+        ed.walls = walls;
+        ed.openings = ops;
+        Ok(())
+    }
+
+    /// Adds the meshes `keep` lets through, as bodies of the next level.
+    fn emit(&mut self, ed: &Editor, meshes: &[SceneMesh], mut keep: impl FnMut(&Editor, &SceneMesh) -> bool) {
+        let lname = self.levels[self.next].1.clone();
+        let dz = ed.elevation as f32;
+        for m in meshes {
+            // solids of all levels come with every level's report: added once in `finish`
+            if (SOLID_BASE..SOLID_BASE + SOLID_SPAN).contains(&m.element) || !keep(ed, m) {
                 continue;
             }
             let sel = ed.sel_of_element(m.element);
@@ -473,16 +644,15 @@ impl Steps {
                 at: sel.and_then(sel_ref),
                 level: Some(lname.as_str()),
             };
-            add(
-                g,
-                &ed.model,
-                mats,
-                &o,
-                tag,
-                &lift(&m.positions, dz),
-                &m.triangles,
-            );
+            add(&mut self.g, &ed.model, &self.mats, &o, tag, &lift(&m.positions, dz), &m.triangles);
         }
+    }
+
+    /// The level's parts (slabs, rooms, imported meshes ...); then the next level.
+    fn level_end(&mut self, ed: &mut Editor) -> Result<(), String> {
+        let i = self.next;
+        let (id, lname, _) = self.levels[i].clone();
+        let dz = ed.elevation as f32;
         for (p, _) in scene3d::parts(ed, id, true, false) {
             let is_loose = p.target.cat == Cat::Mesh && self.loose.contains(&p.target.id);
             if p.target.cat == Cat::Ext(EXT_SOLID) || (is_loose && i > 0) {
@@ -495,11 +665,10 @@ impl Steps {
                 level: (!is_loose).then_some(lname.as_str()),
             };
             let pos: Vec<[f32; 3]> = p.pos.iter().map(|v| [v.x, v.y, v.z + dz]).collect();
-            add(g, &ed.model, mats, &o, p.tag, &pos, &p.tris);
+            add(&mut self.g, &ed.model, &self.mats, &o, p.tag, &pos, &p.tris);
         }
-        if let Some(n) = self.on_level.get(&id) {
-            self.done += n;
-        }
+        let before = self.split.take().map_or(self.done, |s| s.done_before);
+        self.done = before + self.on_level.get(&id).copied().unwrap_or(0);
         self.next += 1;
         Ok(())
     }

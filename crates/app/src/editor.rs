@@ -2401,6 +2401,14 @@ impl Editor {
 
     /// The scene and a problem list: a piece that could not be cut is shown without cuts.
     pub fn scene_report(&self) -> (Scene, Vec<String>) {
+        let (mut meshes, mut issues) = self.wall_scene();
+        self.rest_scene(&mut meshes, &mut issues);
+        (Scene::new(meshes), issues)
+    }
+
+    /// The walls' part of [`Editor::scene_report`]: joined and cut bodies, node fillers and
+    /// opening fills. A wall's body depends only on the walls it touches.
+    pub fn wall_scene(&self) -> (Vec<SceneMesh>, Vec<String>) {
         let tol = Tol::default();
         let strips: Vec<Strip> = self.walls.iter().map(|w| self.strip(w)).collect();
         let prefs = self.join_prefs();
@@ -2686,14 +2694,18 @@ impl Editor {
             }
         }
         drop(span);
+        (meshes, issues)
+    }
+
+    /// The rest of [`Editor::scene_report`]: roof edges, curtain walls, solids.
+    pub fn rest_scene(&self, meshes: &mut Vec<SceneMesh>, issues: &mut Vec<String>) {
         let _rest = ddc_model::perf::span("scene.rest");
-        crate::roof_edge_tools::scene_meshes(self, &mut meshes, &mut issues);
-        self.cw_meshes(&mut meshes, &mut issues);
+        crate::roof_edge_tools::scene_meshes(self, meshes, issues);
+        self.cw_meshes(meshes, issues);
         // with the providers the solid provider draws them (repeated ones as instances)
         if !(self.scene_providers && crate::edit3d::scene3d::provided("solid")) {
-            crate::solid_tools::scene_meshes(self, &mut meshes, &mut issues);
+            crate::solid_tools::scene_meshes(self, meshes, issues);
         }
-        (Scene::new(meshes), issues)
     }
 }
 
