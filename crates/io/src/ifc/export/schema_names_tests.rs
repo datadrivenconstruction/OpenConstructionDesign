@@ -55,7 +55,8 @@ fn exported_ifc_names_exist_in_the_ifc4x3_schema() {
         }
         let src = std::fs::read_to_string(&f).unwrap();
         // the unit tests inside a source file name things on purpose
-        let code = src.split("#[cfg(test)]").next().unwrap_or("");
+        let code = src.split("
+mod tests").next().unwrap_or("");
         for n in literals(code) {
             seen += 1;
             if !known.contains(&n) {
