@@ -24,6 +24,8 @@
  "api.cmd.mass_to_family": "Bir kütle zaman çizelgesinden bileşen ailesi oluştur",
  "api.cmd.set_georef": "Coğrafi referansı ayarla: taban noktası, dönüş, ölçek, koordinat sistemi",
  "api.cmd.set_project_units": "IFC dosyaları için proje uzunluk birimini ayarla",
+ "api.cmd.insert_mep_fitting": "Insert a fitting on a run: a transition to another size or an end cap",
+ "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
  "api.cmd.set_view_visibility": "Bir görünümde kategoriyi göster veya gizle",
  "api.cmd.set_view_crop": "Bir görünümün kırpma bölgesini ayarla veya kaldır",
  "api.cmd.set_view_props": "Bir görünümün ölçeğini, detay düzeyini, görünüm aralığını, uzak kırpmasını veya şablonunu değiştir",

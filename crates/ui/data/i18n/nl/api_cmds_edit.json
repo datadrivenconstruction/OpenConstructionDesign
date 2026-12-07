@@ -24,6 +24,8 @@
  "api.cmd.mass_to_family": "Maak een componentfamilie van een massatijdlijn",
  "api.cmd.set_georef": "Georeferentie instellen: basispunt, rotatie, schaal, coördinatenstelsel",
  "api.cmd.set_project_units": "Lengte-eenheid van het project voor IFC-bestanden instellen",
+ "api.cmd.insert_mep_fitting": "Insert a fitting on a run: a transition to another size or an end cap",
+ "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
  "api.cmd.set_view_visibility": "Een categorie in een weergave tonen of verbergen",
  "api.cmd.set_view_crop": "Het bijsnijdgebied van een weergave instellen of wissen",
  "api.cmd.set_view_props": "Schaal, detailniveau, weergavebereik, verre afkapping of sjabloon van een weergave wijzigen",

@@ -24,6 +24,8 @@
  "api.cmd.mass_to_family": "Crea una famiglia di componenti da una cronologia di volume",
  "api.cmd.set_georef": "Imposta il georiferimento: punto base, rotazione, scala, sistema di coordinate",
  "api.cmd.set_project_units": "Imposta l’unità di lunghezza del progetto per i file IFC",
+ "api.cmd.insert_mep_fitting": "Insert a fitting on a run: a transition to another size or an end cap",
+ "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
  "api.cmd.set_view_visibility": "Mostra o nascondi una categoria in una vista",
  "api.cmd.set_view_crop": "Imposta o rimuovi la regione di ritaglio di una vista",
  "api.cmd.set_view_props": "Cambia scala, livello di dettaglio, intervallo di vista, ritaglio lontano o modello di una vista",
