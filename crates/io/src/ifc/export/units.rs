@@ -109,7 +109,7 @@ fn rule(class: &str) -> Option<Rule> {
         "IFCSTRUCTURALSURFACEMEMBER" => At(&[8]),
         "IFCSITE" => At(&[11]),
         "IFCSPACE" => At(&[10]),
-        "IFCDOOR" | "IFCWINDOW" | "IFCDOORSTANDARDCASE" | "IFCWINDOWSTANDARDCASE" => At(&[8, 9]),
+        "IFCDOOR" | "IFCWINDOW" => At(&[8, 9]),
         "IFCSTAIRFLIGHT" => At(&[10, 11]),
         "IFCGEOMETRICREPRESENTATIONCONTEXT" => At(&[3]),
         "IFCPROPERTYSINGLEVALUE" | "IFCPROPERTYLISTVALUE" => Prop,
