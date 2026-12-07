@@ -20,6 +20,8 @@ pub enum Unit {
     Millis,
     Pixels,
     Metres,
+    /// Hundredths of the connection's currency.
+    Cents,
 }
 
 impl Unit {
@@ -33,6 +35,7 @@ impl Unit {
             Unit::Millis => "ms",
             Unit::Pixels => "px",
             Unit::Metres => "m",
+            Unit::Cents => "cents",
         }
     }
 }
@@ -195,6 +198,8 @@ limits! {
         tools: [], doc: "", src: [];
     WALL_S = "wall_s", 600, Seconds, project(10, 86_400), "a turn that never ends blocks the chat",
         tools: [], doc: "", src: [];
+    PROJECT_COST_CAP = "project_cost_cap", 500, Cents, project(0, 100_000_000), "AI requests cost money; the project stops before a request would pass it, 0 turns it off; changed with Limit in the AI panel, in project settings or by --project-cap-usd",
+        tools: [], doc: "", src: ["app/src/ai/cost_guard.rs::DEFAULT_CAP"];
     RESULT_CHARS = "result_chars", 6000, Chars, project(500, 1_000_000), "a tool result rides in every later request",
         tools: [], doc: "", src: [];
     PLAN_CONFIRM = "plan_confirm", 500, Count, project(1, 10_000_000), "a plan touching more elements asks for Allow large",
@@ -633,9 +638,6 @@ mod tests {
         "app/src/ai/ui/result_tabs.rs::BODY_MAX", // layout height of an open tab
         "app/src/ai/ui/result_tabs.rs::AUTO_MAX", // size up to which a result is checked without asking
         "app/src/ai/ui/result_tabs.rs::MAX_NEWER", // undo depth after which a result counts as history
-}
-
-        "app/src/ai/cost_guard.rs::DEFAULT_CAP", // money per project, kept in the project and set by the person
     ];
 
     #[test]
