@@ -16,8 +16,8 @@ pub mod gen;
 pub mod info;
 pub mod load;
 pub mod new;
-#[cfg(feature = "link")]
 pub mod check;
+#[cfg(feature = "link")]
 pub mod publish;
 pub mod run;
 #[cfg(feature = "ai")]
