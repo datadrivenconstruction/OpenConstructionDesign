@@ -28,7 +28,8 @@ def load(p):
     check(doc.header.get("$LWDISPLAY", 0) == 1, f"{p.name}: lineweights are not shown")
     ext = bbox.extents(doc.modelspace())
     check(ext.has_data and all(abs(v) < 1e9 for v in ext.extmax), f"{p.name}: extents {ext}")
-    for lay in doc.layers:
+    # ezdxf adds Defpoints on load when the file has none
+    for lay in (x for x in doc.layers if x.dxf.name != "Defpoints"):
         check(lay.dxf.lineweight >= 0, f"{p.name}: layer {lay.dxf.name} has no pen ({lay.dxf.lineweight})")
     return doc
 
@@ -65,7 +66,8 @@ def main(d):
     check(k.get("HATCH", 0) >= 4, "plan: no hatches")
     check(k.get("DIMENSION", 0) == 8, f"plan: {k.get('DIMENSION', 0)} dimensions")
     check(k.get("INSERT", 0) == 22, f"plan: {k.get('INSERT', 0)} inserts")
-    check(k.get("3DFACE", 0) > 0, "plan: no 3D faces")
+    faces = k.get("3DFACE", 0) + sum(len(b.query("3DFACE")) for b in plan.blocks)
+    check(faces > 0, "plan: no 3D faces in the model or its blocks")
     for h in plan.modelspace().query("HATCH"):
         check(h.dxf.pattern_name == "ANSI31" and not h.dxf.solid_fill, "plan: hatch is not ANSI31")
         check(len(h.paths) >= 1, "plan: hatch without a boundary")
@@ -85,7 +87,8 @@ def main(d):
     sheet = load(d / "sheet.dxf")
     k = kinds(sheet)
     print("sheet", k)
-    check(k.get("LWPOLYLINE", 0) == 2 and k.get("LINE", 0) == 2, f"sheet: {k}")
+    # dxf_samples.rs: two frames, one open two-point line, one text; the zero-length line is dropped
+    check(k.get("LWPOLYLINE", 0) == 2 and k.get("LINE", 0) == 1 and k.get("TEXT", 0) == 1, f"sheet: {k}")
     check(k.get("HATCH") == 1, "sheet: fill is not one hatch")
     h = sheet.modelspace().query("HATCH").first
     check(h.dxf.solid_fill == 1 and len(h.paths) == 2, "sheet: solid hatch with a hole expected")
