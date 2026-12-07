@@ -129,7 +129,7 @@ pub enum ToolAct {
     /// A category shown or hidden in one view, as the visibility window does.
     ViewVisibility { view: ddc_model::ViewKey, category: &'static str, visible: bool },
     /// A view's crop region; `None` clears it.
-    ViewCrop { view: ddc_model::ViewKey, crop: Option<[f64; 4]> },
+    ViewCrop { view: ddc_model::ViewKey, crop: Option<Option<[f64; 4]>>, far: Option<f64> },
     /// A saved 3D view added, or the one of that name replaced.
     View3dSave(Box<ddc_model::View3dSpec>),
     /// A saved 3D view deleted.
@@ -242,7 +242,7 @@ pub enum ToolStep {
     MepFitting(crate::fitting_insert::Fit),
     EditCircuit { id: i64, spec: ddc_model::CircuitSpec },
     ViewVisibility { view: ddc_model::ViewKey, category: &'static str, visible: bool },
-    ViewCrop { view: ddc_model::ViewKey, crop: Option<[f64; 4]> },
+    ViewCrop { view: ddc_model::ViewKey, crop: Option<Option<[f64; 4]>>, far: Option<f64> },
     View3dSave(Box<ddc_model::View3dSpec>),
     View3dDelete(i64),
     EditLevel { id: i64, name: String, elevation: f64 },
@@ -550,6 +550,23 @@ fn act(m: &mut Model, ts: &[Target], rows: &[(&'static str, i64)], a: &ModifyAct
     }))
 }
 
+/// The section with its far clip at `far` metres, or off at 0 (the depth then stays).
+pub fn with_far(mut s: ddc_model::SectionSpec, far: f64) -> ddc_model::SectionSpec {
+    if far > 0.0 {
+        s.depth = far;
+    }
+    s.far_clip = far > 0.0;
+    s
+}
+
+/// A section's far clip as `set_view_crop` gives it; a plan has none.
+fn set_far(m: &mut Model, view: ddc_model::ViewKey, far: Option<f64>) -> Result<(), Error> {
+    if let (Some(f), ddc_model::ViewKey::Section(id)) = (far, view) {
+        m.update_view_def(id, &with_far(m.view_def(id)?, f))?;
+    }
+    Ok(())
+}
+
 /// Runs the step's model call; the rows it created.
 pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
     match s {
@@ -687,8 +704,11 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             m.set_view_category_visible(*view, category, *visible)?;
             Ok(vec![])
         }
-        ToolStep::ViewCrop { view, crop } => {
-            m.set_view_crop(*view, *crop)?;
+        ToolStep::ViewCrop { view, crop, far } => {
+            if let Some(c) = crop {
+                m.set_view_crop(*view, *c)?;
+            }
+            set_far(m, *view, *far)?;
             Ok(vec![])
         }
         ToolStep::View3dSave(spec) => {
@@ -1367,7 +1387,7 @@ pub fn compile_tool(
         ToolAct::ViewVisibility { view, category, visible } => {
             ToolStep::ViewVisibility { view: *view, category: *category, visible: *visible }
         }
-        ToolAct::ViewCrop { view, crop } => ToolStep::ViewCrop { view: *view, crop: *crop },
+        ToolAct::ViewCrop { view, crop, far } => ToolStep::ViewCrop { view: *view, crop: *crop, far: *far },
         ToolAct::View3dSave(s) => ToolStep::View3dSave(s.clone()),
         ToolAct::View3dDelete(id) => ToolStep::View3dDelete(*id),
         ToolAct::TypeEdit { target, edit } => {
