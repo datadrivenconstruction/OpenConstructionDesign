@@ -482,7 +482,7 @@ impl Reach {
         match (self, l.key) {
             (Reach::Normal, _) => l.value,
             // deleting and spending stay guarded: the person changes those limits themselves
-            (Reach::Unlimited, "plan_delete" | "project_cost_cap") => l.value,
+            (Reach::Unlimited, "plan_delete") => l.value,
             (Reach::Unlimited, "result_chars") => 12_000,
             (Reach::Unlimited, _) => u64::MAX,
             (Reach::Large, "steps") => 120,
