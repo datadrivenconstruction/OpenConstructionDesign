@@ -777,59 +777,6 @@ fn convert(
     line(id, name, &a)
 }
 
-/// The map conversion and its projected CRS as the property sets the buildingSMART
-/// georeferencing guide gives for IFC2X3, on the site; RefLatitude/RefLongitude stay on it.
-fn georef_psets(f: &StepFile, e: &mut Emit, oh: u32) {
-    let first = |class: &str| f.iter().find(|(_, t)| *t == class).map(|(id, _)| id);
-    let (Some(map), Some(site)) = (first("IFCMAPCONVERSION"), first("IFCSITE")) else {
-        return;
-    };
-    let m = f.args(map);
-    let num = |i: usize| m.get(i).and_then(Value::as_f64);
-    let len = |x: f64| format!("IFCLENGTHMEASURE({})", real(x));
-    let mut props = vec![];
-    for (n, i) in [("Eastings", 2), ("Northings", 3), ("OrthogonalHeight", 4)] {
-        props.extend(num(i).map(|x| (n, len(x))));
-    }
-    for (n, i) in [("XAxisAbscissa", 5), ("XAxisOrdinate", 6)] {
-        props.extend(num(i).map(|x| (n, format!("IFCREAL({})", real(x)))));
-    }
-    // IFC: a missing scale is 1
-    props.push(("Scale", format!("IFCREAL({})", real(num(7).unwrap_or(1.0)))));
-    let Some(Value::Str(guid)) = f.args(site).first() else { return };
-    let own = format!("#{oh}");
-    add_pset(e, &own, &format!("pset:ePSet_MapConversion:{guid}"), "ePSet_MapConversion", &props, site);
-    if let Some(crs) = m.get(1).and_then(Value::as_ref) {
-        let c = f.args(crs);
-        let txt = |i: usize| match c.get(i) {
-            Some(Value::Str(v)) if !v.trim().is_empty() => Some(v.clone()),
-            _ => None,
-        };
-        let mut props = vec![];
-        for (n, i, ty) in [
-            ("Name", 0, "IFCLABEL"),
-            ("Description", 1, "IFCTEXT"),
-            ("GeodeticDatum", 2, "IFCIDENTIFIER"),
-            ("VerticalDatum", 3, "IFCIDENTIFIER"),
-            ("MapProjection", 4, "IFCIDENTIFIER"),
-            ("MapZone", 5, "IFCIDENTIFIER"),
-        ] {
-            props.extend(txt(i).map(|v| (n, format!("{ty}({})", text(&v)))));
-        }
-        if let Some(u) = c.get(6).and_then(Value::as_ref) {
-            let a = f.args(u);
-            let en = |i: usize| match a.get(i) {
-                Some(Value::Enum(v)) => v.clone(),
-                _ => String::new(),
-            };
-            if f.type_of(u) == Some("IFCSIUNIT") && !en(3).is_empty() {
-                props.push(("MapUnit", format!("IFCLABEL({})", text(&format!("{}{}", en(2), en(3))))));
-            }
-        }
-        add_pset(e, &own, &format!("pset:ePSet_ProjectedCRS:{guid}"), "ePSet_ProjectedCRS", &props, site);
-    }
-}
-
 /// Every entity of `f` as IFC2X3 text appended to `out`; what the conversion needs besides
 /// goes to `e`. `oh` is the owner history from [`owner_history`]; `notes` get what the
 /// conversion changed in meaning.
@@ -852,7 +799,6 @@ pub(super) fn downgrade(
         }
     }
     advanced(f, &mut facts);
-    georef_psets(f, e, oh);
     for (id, class) in f.iter() {
         if dropped(class) || e.dropped.contains(&id) || facts.gone.contains(&id) {
             continue;
