@@ -111,5 +111,9 @@
  "shv.fld.iso.document_type": "Dokumentumtípus",
  "shv.fld.iso.status": "Dokumentum állapota",
  "shv.fld.iso.revision": "Felülvizsgálat",
- "shv.fld.iso.issue_date": "Kiadás dátuma"
+ "shv.fld.iso.issue_date": "Kiadás dátuma",
+ "shv.no_sheets.make_plans": "Alaprajzlapok létrehozása",
+ "shv.no_sheets.new_sheet": "Új lap…",
+ "shv.no_sheets.why": "A nyomtatáshoz és a revíziókhoz lap kell. Hozzon létre egyszerre szintenként egy alaprajzlapot, vagy állítson be maga egy lapot.",
+ "shv.no_sheets.nothing": "Még egyik szinten sincs rajzolható elem"
 }

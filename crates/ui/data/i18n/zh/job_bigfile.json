@@ -42,5 +42,7 @@
  "job.dxf.kind.leader": "引线",
  "job.dxf.kind.solid": "实体",
  "job.dxf.kind.proxy": "代理对象",
- "job.dxf.kind.others": "其他图元"
+ "job.dxf.kind.others": "其他图元",
+ "job.title.export": "导出",
+ "job.stage.ai_tool": "正在运行助手工具"
 }

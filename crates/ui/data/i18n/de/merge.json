@@ -69,5 +69,6 @@
  "options.accepted": "Variante übernommen: {kept} Elemente behalten, {removed} entfernt.",
  "links.changed": "Die Datei hat sich geändert.",
  "links.changed_toast": "Verknüpfte Datei „{name}“ hat sich geändert. Bei Bedarf unter Verknüpfungen neu laden.",
- "links.later": "Später"
+ "links.later": "Später",
+ "merge.by_key": "Keine gemeinsame Historie: Elemente werden über die GlobalId zugeordnet, Löschungen werden nicht erkannt."
 }

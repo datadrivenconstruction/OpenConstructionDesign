@@ -18,6 +18,7 @@ use ddc_ui::i18n::Lang;
 use crate::grips::Kind;
 use crate::isolate::Part;
 use crate::shell::EditorApp;
+pub(crate) use merge_win::{offer, MergeOffer};
 pub(crate) use workdir::work_dir;
 
 #[derive(Default)]
@@ -47,6 +48,19 @@ pub enum WinProbe {
 /// State of the merge window and of the compare window.
 pub fn probe(a: &EditorApp) -> (WinProbe, WinProbe) {
     (merge_win::probe(&a.collab.merge), diff_view::probe(&a.collab.diff))
+}
+
+/// The merge window's current picks per conflict (read-only view for e2e runs).
+pub fn merge_picks(a: &EditorApp) -> Vec<(String, i64, ddc_model::source::Pick)> {
+    merge_win::picks(&a.collab.merge)
+}
+
+/// Presses Apply on the merge review, as the button does; true when it applied and closed.
+pub fn press_merge_apply(a: &mut EditorApp) -> bool {
+    let mut st = std::mem::take(&mut a.collab);
+    let done = merge_win::press_apply(&mut st.merge, a);
+    a.collab = st;
+    done
 }
 
 pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {

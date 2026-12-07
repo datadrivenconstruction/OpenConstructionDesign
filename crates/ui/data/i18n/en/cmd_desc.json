@@ -247,5 +247,6 @@
  "cmd.data.clash_report.desc": "Builds a report of the clashes found. Run the clash search first.",
  "cmd.mod.demolish.desc": "Marks the selected elements as demolished in the current phase. Select elements first.",
  "cmd.mgr.project_params.desc": "Opens project parameters: add and edit parameters for categories.",
- "cmd.app.messages.desc": "Opens the list of messages of this session: errors, warnings and results, newest first"
+ "cmd.app.messages.desc": "Opens the list of messages of this session: errors, warnings and results, newest first",
+ "cmd.view.plan_sheets.desc": "A floor plan sheet for every level with elements, in one step: the drawing set with plans only"
 }

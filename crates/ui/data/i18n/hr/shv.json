@@ -113,5 +113,9 @@
  "shv.fld.iso.document_type": "Vrsta dokumenta",
  "shv.fld.iso.status": "Status dokumenta",
  "shv.fld.iso.revision": "Revizija",
- "shv.fld.iso.issue_date": "Datum izdanja"
+ "shv.fld.iso.issue_date": "Datum izdanja",
+ "shv.no_sheets.make_plans": "Izradi listove tlocrta",
+ "shv.no_sheets.new_sheet": "Novi list…",
+ "shv.no_sheets.why": "Ispis i revizije trebaju list. Odmah izradite list tlocrta za svaku etažu ili sami pripremite list.",
+ "shv.no_sheets.nothing": "Nijedna etaža još nema elemenata za crtanje"
 }

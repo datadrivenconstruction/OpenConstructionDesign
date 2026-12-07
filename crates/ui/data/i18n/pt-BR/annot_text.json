@@ -27,7 +27,6 @@
  "annot_text.opt.boundary": "Limite",
  "annot_text.opt.next_ring": "Próximo contorno",
  "annot_text.opt.flip": "Inverter",
- "annot_text.opt.mark": "Marca",
  "annot_text.opt.edit_text": "Editar texto",
  "annot_text.opt.add_leader": "Adicionar chamada",
  "annot_text.opt.scale": "Escala da vista",
@@ -88,5 +87,7 @@
  "undo.anno.modify": "Editar anotações",
  "undo.sheet.items": "Editar folha",
  "annot_text.dim_no_straight": "Não há paredes retas para cotar",
- "annot_text.dim_done_skipped": "Cotas na vista: {n}; paredes ignoradas (não retas): {skipped}"
+ "annot_text.dim_done_skipped": "Cotas na vista: {n}; paredes ignoradas (não retas): {skipped}",
+ "annot_text.opt.revision": "Revisão",
+ "annot_text.opt.no_revision": "Ainda não há revisões: emita primeiro uma em uma folha"
 }

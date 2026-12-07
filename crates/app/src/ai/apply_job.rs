@@ -29,7 +29,13 @@ pub struct Handle {
     slot: Slot,
     /// Parts heard so far, in order.
     pub parts: Vec<Part>,
+    /// Rows written of the rows the card counted, as the task card shows them; its cancel stops
+    /// the write between steps, and the one journal entry takes back what was written.
+    pub watch: crate::jobs::Watch,
 }
+
+/// The stage list of an Apply in the task card.
+pub const STAGES: &[&str] = &["job.stage.commit"];
 
 /// The UI thread's stack is not the worker's default: nested geometry needs room.
 const STACK: usize = 64 << 20;
@@ -38,6 +44,11 @@ const STACK: usize = 64 << 20;
 /// must not be used until [`Handle::poll`] hands the model back. When no worker can start, the
 /// editor keeps its model and the write comes back.
 pub fn spawn(ed: &mut Editor, w: Write<'static>) -> Result<Handle, Write<'static>> {
+    spawn_counted(ed, w, 0)
+}
+
+/// [`spawn`] of a card that counted `rows` changes: the bar goes by rows written of those.
+pub fn spawn_counted(ed: &mut Editor, w: Write<'static>, rows: usize) -> Result<Handle, Write<'static>> {
     let Ok(away) = Model::open(":memory:") else {
         return Err(w);
     };
@@ -48,6 +59,10 @@ pub fn spawn(ed: &mut Editor, w: Write<'static>) -> Result<Handle, Write<'static
     let m = std::mem::replace(&mut ed.model, away);
     AWAY.with(|a| a.set(true));
     let (tx, rx) = channel();
+    let ctl = crate::jobs::Progress::new();
+    ctl.phase("job.stage.commit", 0.0, 1.0);
+    ctl.set_total(rows as u64);
+    let c = ctl.clone();
     let slot: Slot = Arc::new(Mutex::new(Some((m, w))));
     let taken = slot.clone();
     // numbers read on the worker as the UI thread reads them
@@ -65,12 +80,18 @@ pub fn spawn(ed: &mut Editor, w: Write<'static>) -> Result<Handle, Write<'static
             return;
         };
         let parts = tx.clone();
-        let sink = Box::new(move |p| {
+        let bar = c.clone();
+        let sink = Box::new(move |p: Part| {
+            // more rows than the card counted (derived rows): the total grows, the bar holds
+            let (_, t) = bar.counts();
+            bar.set_total(t.max(p.rows as u64 + u64::from(!p.last)));
+            bar.set(p.rows as u64);
             let _ = parts.send(Msg::Part(p));
         });
+        let tok = c.token();
         // the model comes back whatever happens to the write
         let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            super::exec::with_progress(sink, || w.run(&mut m))
+            ddc_geom::cancel::scope(&tok, || super::exec::with_progress(sink, || w.run(&mut m)))
         }))
         .unwrap_or_else(|_| Written::failed(STOPPED));
         let _ = tx.send(Msg::Done(Box::new((m, w, done))));
@@ -81,7 +102,12 @@ pub fn spawn(ed: &mut Editor, w: Write<'static>) -> Result<Handle, Write<'static
             return Err(w);
         }
     }
-    Ok(Handle { rx, slot, parts: vec![] })
+    Ok(Handle {
+        rx,
+        slot,
+        parts: vec![],
+        watch: crate::jobs::Watch::new("ai.apply.starting", ctl),
+    })
 }
 
 fn put_back(ed: &mut Editor, m: Model) {
@@ -177,7 +203,7 @@ pub fn start(ed: &mut Editor, mut job: ApplyJob, away: bool) -> Option<Finished>
         return Some((job, None, vec![]));
     };
     if away && cfg!(not(target_arch = "wasm32")) {
-        match spawn(ed, w) {
+        match spawn_counted(ed, w, job.rows()) {
             Ok(handle) => {
                 RUNNING.with(|r| *r.borrow_mut() = Some(Running { job, handle }));
                 return None;
@@ -209,6 +235,21 @@ pub fn step(app: &mut crate::shell::EditorApp) -> Option<Option<Part>> {
     RUNNING.with(|r| r.borrow().as_ref().map(|x| x.handle.last()))
 }
 
+/// Stops a running Apply at its next step; the write is taken back as one, the model comes back
+/// as it was and no undo step is added.
+pub fn cancel() {
+    RUNNING.with(|r| {
+        if let Some(x) = r.borrow().as_ref() {
+            x.handle.watch.ctl.cancel();
+        }
+    });
+}
+
+/// The running Apply as the task card shows it.
+pub fn view() -> Option<crate::jobs::JobView> {
+    RUNNING.with(|r| r.borrow().as_ref().map(|x| x.handle.watch.view(STAGES, None)))
+}
+
 /// Before the app ends outside a frame (a crash, a lost graphics device): waits for a running
 /// Apply and finishes it, so what is saved is the model and not its stand-in.
 pub fn settle(app: &mut crate::shell::EditorApp) {
@@ -222,36 +263,23 @@ pub fn settle(app: &mut crate::shell::EditorApp) {
 /// (true: the frame is drawn). The frame the Apply ends in finishes it and draws as usual.
 pub fn frame(app: &mut crate::shell::EditorApp, ctx: &egui::Context) -> bool {
     CTX.with(|c| *c.borrow_mut() = Some(ctx.clone()));
-    let Some(last) = step(app) else {
+    if step(app).is_none() {
         if CLOSE.with(|c| c.replace(false)) {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         }
         return false;
-    };
+    }
     // the Apply holds the model: the window waits for it to come back before it closes
     if ctx.input(|i| i.viewport().close_requested()) {
         ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
         CLOSE.with(|c| c.set(true));
     }
-    let text = match last {
-        Some(p) => crate::tr(
-            "ai.apply.running",
-            &[
-                ("rows", &p.rows.to_string()),
-                ("step", &p.step.to_string()),
-                ("steps", &p.steps.to_string()),
-            ],
-        ),
-        None => crate::tr("ai.apply.starting", &[]),
-    };
-    egui::CentralPanel::default().show(ctx, |ui| {
-        ui.centered_and_justified(|ui| {
-            ui.horizontal_centered(|ui| {
-                ui.spinner();
-                ui.label(text);
-            });
-        });
-    });
+    let view = RUNNING.with(|r| r.borrow().as_ref().map(|x| x.handle.watch.view(STAGES, None)));
+    if let Some(v) = view {
+        if crate::shell::tasks_ui::modal(app, ctx, &v) {
+            cancel();
+        }
+    }
     ctx.request_repaint_after(std::time::Duration::from_millis(100));
     true
 }

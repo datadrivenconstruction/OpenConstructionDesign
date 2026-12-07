@@ -197,7 +197,7 @@ fn sheet_list(m: &Model, set: Option<i64>, text: Text) -> Result<Table, SheetErr
     };
     let mut rows = vec![];
     for (id, d) in &sheets {
-        let revs = m.revisions(*id).map_err(me)?;
+        let revs = m.sheet_revision_rows(*id).map_err(me)?;
         let last = revs.last();
         rows.push(vec![
             d.number.clone(),

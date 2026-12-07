@@ -27,7 +27,6 @@
  "annot_text.opt.boundary": "Sınır",
  "annot_text.opt.next_ring": "Sonraki kontur",
  "annot_text.opt.flip": "Çevir",
- "annot_text.opt.mark": "İşaret",
  "annot_text.opt.edit_text": "Metni düzenle",
  "annot_text.opt.add_leader": "Çizgi ekle",
  "annot_text.opt.scale": "Görünüm ölçeği",
@@ -88,5 +87,7 @@
  "undo.anno.modify": "Açıklamaları düzenle",
  "undo.sheet.items": "Paftayı düzenle",
  "annot_text.dim_no_straight": "Ölçülendirilecek düz duvar yok",
- "annot_text.dim_done_skipped": "Görünümdeki ölçüler: {n}; düz olmadığı için atlanan duvarlar: {skipped}"
+ "annot_text.dim_done_skipped": "Görünümdeki ölçüler: {n}; düz olmadığı için atlanan duvarlar: {skipped}",
+ "annot_text.opt.revision": "Revizyon",
+ "annot_text.opt.no_revision": "Henüz revizyon yok: önce bir paftada revizyon yayınlayın"
 }

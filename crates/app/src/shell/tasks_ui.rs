@@ -153,6 +153,26 @@ pub const SOURCES: &[Source] = &[
         view: |a| a.clash.task_view(),
         cancel: |a| a.clash.cancel_job(),
     },
+    Source {
+        view: crate::export_job::view,
+        cancel: crate::export_job::cancel,
+    },
+    Source {
+        view: crate::ai::tool_progress::view,
+        cancel: crate::ai::tool_progress::cancel,
+    },
+    Source {
+        view: crate::erp_panel::view,
+        cancel: crate::erp_panel::cancel,
+    },
+    Source {
+        view: crate::sheet_view::dset_preview_view,
+        cancel: crate::sheet_view::dset_preview_cancel,
+    },
+    Source {
+        view: crate::web_files::save_view,
+        cancel: crate::web_files::save_cancel,
+    },
 ];
 
 /// The running task, if any, in the order of [`SOURCES`].
@@ -205,6 +225,15 @@ pub fn cancel(app: &mut EditorApp) {
 /// task unless a text field has focus or an overlay (palette, menu, mode window) takes keys.
 /// Returns whether Esc was taken.
 pub fn frame(app: &mut EditorApp, ctx: &egui::Context, overlay: bool) -> bool {
+    if app.export_job.is_some() {
+        ctx.request_repaint_after(Duration::from_millis(100));
+        crate::export_job::pump(app);
+    }
+    if crate::web_files::saving() {
+        // one stage per frame: the next frame comes at once
+        ctx.request_repaint();
+        crate::web_files::pump(app);
+    }
     if app.ed.heavy.is_some() {
         ctx.request_repaint_after(Duration::from_millis(50));
         if app.ed.pump_heavy().is_some() {
@@ -328,6 +357,38 @@ fn end_pill(
     act
 }
 
+/// A task that holds the model (an Apply on its worker): the window shows this card alone, in
+/// its middle, with the same stages, bar, counts, times and Cancel as the stage window; Esc
+/// cancels too. True when the person asked to stop.
+pub fn modal(app: &EditorApp, ctx: &egui::Context, v: &JobView) -> bool {
+    let (th, c) = (&app.sh.theme, &app.sh.cat);
+    let mut stop = v.cancellable
+        && !v.cancelling
+        && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+    // a context without the theme's fonts (a frame driven outside the app) gets a plain line
+    let fams = ctx.fonts(|f| f.families());
+    let bound = [Role::Body, Role::BodyStrong, Role::Caption, Role::Label, Role::Small, Role::Title, Role::Section]
+        .iter()
+        .all(|r| fams.contains(&th.font(*r).family));
+    if !bound {
+        egui::CentralPanel::default().show(ctx, |ui| {
+            ui.centered_and_justified(|ui| {
+                ui.label(format!("{} · {}", c.t(v.title), run_info(c, v)));
+            });
+        });
+        return stop;
+    }
+    egui::CentralPanel::default().show(ctx, |_| {});
+    let room = ctx.screen_rect().width() - 2.0 * ddc_ui::theme::space::MD;
+    crate::ui_kit::Dialog::hud("ddc_task_modal", c.t(v.title), egui::Align2::CENTER_CENTER, Vec2::ZERO)
+        .size([layout::TOAST_W.min(room), 0.0])
+        .stable()
+        .no_title_bar()
+        .show(ctx, |ui| body(ui, th, c, v, None, &mut stop));
+    ctx.request_repaint_after(Duration::from_millis(100));
+    stop
+}
+
 /// Per frame: keeps the elapsed clock of the current task and draws the stage window.
 pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
     app.chrome.tasks.window_h = 0.0;
@@ -335,7 +396,9 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
     let running = app.big.busy()
         || app.import_job.is_some()
         || app.ed.heavy.is_some()
-        || app.sview.regen_view().is_some();
+        || app.sview.regen_view().is_some()
+        || app.export_job.is_some()
+        || crate::ai::tool_progress::view(app).is_some();
     if !running {
         app.chrome.tasks.since = None;
         app.chrome.tasks.hidden = false;
@@ -431,6 +494,15 @@ pub(crate) fn body(
     ui.add_space(6.0);
     run_bar(ui, th, v);
     ui.add_space(6.0);
+    // stage, detail, counts and time left wrap onto more lines: a count is never cut off
+    ui.add(
+        egui::Label::new(
+            RichText::new(display(&run_info(c, v)))
+                .font(th.font(Role::Numeric))
+                .color(th.c("text.secondary")),
+        )
+        .wrap(),
+    );
     ui.horizontal(|ui| {
         let w = ui.available_width()
             - if v.cancellable {
@@ -438,12 +510,12 @@ pub(crate) fn body(
             } else {
                 0.0
             };
+        // how long it has run, so a slow stage is never a silent one
         crate::ui_kit::fixed_cell(ui, w, |ui| {
-            let info = run_info(c, v);
             ddc_ui::widgets::elided_label(
                 ui,
-                &info,
-                th.font(Role::Numeric),
+                &c.tf("load.elapsed", &[("t", crate::jobs::clock(v.elapsed).as_str())]),
+                th.font(Role::Caption),
                 th.c("text.secondary"),
             );
         });
@@ -516,6 +588,10 @@ pub(crate) fn run_bar(ui: &mut egui::Ui, th: &Theme, v: &JobView) {
 /// 2 min left». The bar beside it already shows the percent.
 pub(crate) fn run_info(c: &Catalog, v: &JobView) -> String {
     let mut parts = vec![c.t(v.stage)];
+    // what the stage works on now: a level, a file, an assistant tool
+    if !v.detail.is_empty() {
+        parts.push(super::load_win::detail_text(c, &v.detail));
+    }
     let (d, t) = v.counts;
     if t > 0 {
         // a byte-counting stage reads in MB, the others count entities, rows or files
@@ -524,11 +600,8 @@ pub(crate) fn run_info(c: &Catalog, v: &JobView) -> String {
         } else {
             ("job.of", d, t)
         };
-        parts.push(
-            c.t(key)
-                .replace("{d}", &d.to_string())
-                .replace("{t}", &t.to_string()),
-        );
+        let n = |x: u64| crate::jobs::count_text(c.lang, x);
+        parts.push(c.t(key).replace("{d}", &n(d.min(t))).replace("{t}", &n(t)));
     }
     if let Some(left) = v.eta {
         parts.push(time_left(c, left));
@@ -786,5 +859,94 @@ mod tests {
         let card_br = screen.right_bottom() + off;
         assert!(canvas.contains(card_br), "{card_br:?} outside {canvas:?}");
         assert!(card_br.x <= canvas.right() - 12.0 && card_br.y <= canvas.bottom() - CANVAS_FOOT);
+    }
+
+    #[test]
+    fn counts_use_the_thousands_mark_of_the_language() {
+        let mut v = job(5.0, false);
+        v.stage = "job.stage.plan";
+        v.counts = (12_400, 100_000);
+        let en = run_info(&Catalog::new(ddc_ui::Lang::En), &v);
+        assert!(en.contains("12,400 of 100,000"), "{en}");
+        let de = run_info(&Catalog::new(ddc_ui::Lang::De), &v);
+        assert!(de.contains("12.400") && de.contains("100.000"), "{de}");
+        // what the stage works on now is named between the stage and the counts
+        v.detail = "job.kind.wall".into();
+        let en = run_info(&Catalog::new(ddc_ui::Lang::En), &v);
+        assert!(en.starts_with("Reading elements · Walls · 12,400"), "{en}");
+    }
+
+    /// On a narrow card the stage, detail and counts wrap onto more lines; the counts are never
+    /// cut off, in German as in English.
+    #[test]
+    fn counts_on_a_narrow_card_wrap_and_are_never_cut_off() {
+        for lang in [ddc_ui::Lang::En, ddc_ui::Lang::De, ddc_ui::Lang::Ar] {
+            let a = crate::layout_contract::app_in(lang);
+            let (ctx, mut th) = crate::layout_contract::driven_ctx();
+            let mut v = job(40.0, true);
+            v.stage = "job.stage.meshes";
+            v.detail = "Level 3 with a long name the import gave it".into();
+            v.counts = (8, 12);
+            v.fraction = 0.6;
+            v.indeterminate = false;
+            let mut f = |c: &egui::Context| {
+                egui::CentralPanel::default().show(c, |ui| {
+                    // a card as narrow as on a phone
+                    ui.allocate_ui(egui::vec2(220.0, 600.0), |ui| {
+                        let mut stop = false;
+                        body(ui, &a.sh.theme, &a.sh.cat, &v, None, &mut stop);
+                    });
+                });
+            };
+            let id = egui::Id::new("narrow_card");
+            crate::layout_contract::pass(&ctx, &mut th, id, vec![], &mut f);
+            let probe = crate::layout_contract::pass(&ctx, &mut th, id, vec![], &mut f);
+            let info = run_info(&a.sh.cat, &v);
+            let is_info = |t: &str| [false, true].iter().any(|r| t == ddc_ui::rtl::display_for(&info, *r).as_ref());
+            // a galley keeps its whole text when cut: what tells is the ellipsis and the rows
+            assert!(!probe.elided.iter().any(|t| is_info(t)), "{lang:?}: {info} is cut off");
+            let line = probe.lines.iter().find(|l| is_info(&l.text)).expect("the counts are painted");
+            assert!(line.rows > 1, "{lang:?}: {info} did not wrap at 220 px");
+        }
+    }
+
+    /// A task that holds the model fills the window with its card: what it does, how far, how
+    /// long it has run, and Cancel; Esc asks to stop like the button.
+    #[test]
+    fn a_blocking_task_shows_its_card_with_elapsed_time_and_esc_stops_it() {
+        for lang in [ddc_ui::Lang::En, ddc_ui::Lang::De, ddc_ui::Lang::Ar] {
+            let a = crate::layout_contract::app_in(lang);
+            let (ctx, mut th) = crate::layout_contract::driven_ctx();
+            let mut v = job(12.0, false);
+            v.title = "ai.apply.starting";
+            v.stage = "job.stage.commit";
+            v.stages = &["job.stage.commit"];
+            v.counts = (4_000, 12_000);
+            v.fraction = 1.0 / 3.0;
+            v.indeterminate = false;
+            let id = egui::Id::new("ddc_task_modal");
+            let stop = std::cell::Cell::new(true);
+            let mut f = |c: &egui::Context| stop.set(modal(&a, c, &v));
+            crate::layout_contract::pass(&ctx, &mut th, id, vec![], &mut f);
+            let probe = crate::layout_contract::pass(&ctx, &mut th, id, vec![], &mut f);
+            assert!(!stop.get(), "{lang:?}: nothing asked yet");
+            let cat = &a.sh.cat;
+            let all = probe.text.join(" | ");
+            // right-to-left text is painted in display order
+            let shown = |w: &str| [false, true].iter().any(|r| all.contains(ddc_ui::rtl::display_for(w, *r).as_ref()));
+            let elapsed = cat.tf("load.elapsed", &[("t", "0:12")]);
+            for want in [cat.t("ai.apply.starting"), cat.t("job.stage.commit"), cat.t("job.cancel"), elapsed] {
+                assert!(shown(&want), "{lang:?}: {want} not in {all}");
+            }
+            let esc = egui::Event::Key {
+                key: egui::Key::Escape,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            };
+            crate::layout_contract::pass(&ctx, &mut th, id, vec![esc], &mut f);
+            assert!(stop.get(), "{lang:?}: Esc stops the task");
+        }
     }
 }

@@ -156,6 +156,42 @@ pub fn mark_prefix(lang: Lang) -> ddc_model::MarkPrefix {
     io::mark_prefix(&|k: &str| msg_in(lang, k, &[]))
 }
 
+/// Tags the levels the set draws and plans it on `m`; words in the document language `lang`.
+fn tag_and_plan(
+    m: &mut ddc_model::Model,
+    o: &DsetOptions,
+    lang: Lang,
+    tables: &[(String, io::Table)],
+    units: LengthUnits,
+) -> Result<ddc_model::DsetPlan, ddc_model::Error> {
+    tag(m, lang)?;
+    let text = |k: &str| msg_in(lang, k, &[]);
+    let sched = |k: &str| tables.iter().find(|t| t.0 == k).map(|t| t.1.clone());
+    let ctx = Ctx {
+        units,
+        schedules: &sched,
+        index: None,
+        paper: None,
+        text: &text,
+        refs: None,
+    };
+    Ok(io::plan_drawing_set(m, o, &ctx).map_err(sheet_error)?.plan)
+}
+
+fn tag(m: &mut ddc_model::Model, lang: Lang) -> Result<(), ddc_model::Error> {
+    let lv = io::tag_levels(m).map_err(sheet_error)?;
+    let text = |k: &str| msg_in(lang, k, &[]);
+    m.tag_for_drawings(&lv, &io::mark_prefix(&text)).map(|_| ())
+}
+
+/// The sheets of the set, in sheet order.
+fn set_ids(ed: &Editor) -> Result<Vec<i64>, String> {
+    let mut ids = ed.model.drawing_set_sheets().map_err(|e| e.to_string())?;
+    let order = ed.model.sheets().map_err(|e| e.to_string())?;
+    ids.sort_by_key(|(id, _)| order.iter().position(|s| s.0 == *id));
+    Ok(ids.into_iter().map(|(id, _)| id).collect())
+}
+
 /// Tags, plans and writes the set in one undo step; the sheet ids in order. Sheet words and
 /// tags in the project's document language (else `ui`); a refusal in the interface language `ui`.
 pub fn build_drawing_set(ed: &mut Editor, o: DsetOptions, ui: impl AsLang) -> Result<Vec<i64>, String> {
@@ -166,36 +202,92 @@ pub fn build_drawing_set(ed: &mut Editor, o: DsetOptions, ui: impl AsLang) -> Re
     let lang = crate::doc_lang::doc_lang_in(&ed.model, ui);
     op_in(ed, ru, move |m| {
         m.atomic("drawing_set", |m| {
-            let lv = io::tag_levels(m).map_err(sheet_error)?;
-            let text = |k: &str| msg_in(lang, k, &[]);
-            m.tag_for_drawings(&lv, &io::mark_prefix(&text))?;
-            let sched = |k: &str| tables.iter().find(|t| t.0 == k).map(|t| t.1.clone());
-            let ctx = Ctx {
-                units,
-                schedules: &sched,
-                index: None,
-                paper: None,
-                text: &text,
-                refs: None,
-            };
-            let p = io::plan_drawing_set(m, &o, &ctx).map_err(sheet_error)?;
-            m.apply_drawing_set(&p.plan)?;
+            let p = tag_and_plan(m, &o, lang, &tables, units)?;
+            m.apply_drawing_set(&p)?;
             Ok(())
         })
     })?;
-    let mut ids = ed.model.drawing_set_sheets().map_err(|e| e.to_string())?;
-    let order = ed.model.sheets().map_err(|e| e.to_string())?;
-    ids.sort_by_key(|(id, _)| order.iter().position(|s| s.0 == *id));
-    Ok(ids.into_iter().map(|(id, _)| id).collect())
+    set_ids(ed)
 }
 
-fn preview(
-    ed: &Editor,
-    d: &DsetDialog,
-    ui: Lang,
-) -> Result<(String, Vec<(String, String)>), String> {
+/// Stages of the dialog's Apply in the task card: the copy, then the layout on it.
+pub const DSET_STAGES: &[&str] = &["save.stage.snapshot", "job.stage.plan"];
+
+/// The dialog's Apply: the set is tagged and laid out on a copy of the project off the UI thread;
+/// the tags and sheets are then written here as one undo step. A Cancel or a model that changed
+/// meanwhile writes nothing. False when nothing started.
+pub(crate) fn start_drawing_set(app: &mut EditorApp, o: DsetOptions, marks: usize) -> bool {
+    let ui = app.sh.cat.lang;
     let ru = ui == Lang::Ru;
-    let p = plan_drawing_set_in(ed, &d.options(), crate::doc_lang::doc_lang_in(&ed.model, ui))?;
+    let base = app.ed.model.change_head();
+    crate::export_job::start_copy(
+        app,
+        "dset.dlg.title",
+        DSET_STAGES,
+        None,
+        move |ed, _c| {
+            let tables = set_tables(ed);
+            let units = lu(ed.tool.units);
+            let lang = crate::doc_lang::doc_lang_in(&ed.model, ui);
+            ed.model
+                .atomic("drawing_set", |m| tag_and_plan(m, &o, lang, &tables, units))
+                .map_err(|e| err_text(ru, &e))
+        },
+        move |app, r| write_planned(app, r, base, marks, ui),
+    )
+}
+
+fn write_planned(
+    app: &mut EditorApp,
+    planned: Result<ddc_model::DsetPlan, String>,
+    base: u64,
+    marks: usize,
+    ui: Lang,
+) {
+    let ru = ui == Lang::Ru;
+    let written = planned.and_then(|plan| {
+        if app.ed.model.change_head() != base {
+            return Err(crate::tr("job.stale", &[]));
+        }
+        let lang = crate::doc_lang::doc_lang_in(&app.ed.model, ui);
+        let plan = Arc::new(plan);
+        op_in(&mut app.ed, ru, move |m| {
+            m.atomic("drawing_set", |m| {
+                tag(m, lang)?;
+                m.apply_drawing_set(&plan)?;
+                Ok(())
+            })
+        })?;
+        set_ids(&app.ed)
+    });
+    match written {
+        Ok(ids) => set_done(app, ru, marks, &ids),
+        Err(e) => {
+            app.ed.status = Some(e.clone());
+            app.sh.toasts.push(Level::Warning, e, None);
+        }
+    }
+}
+
+fn set_done(app: &mut EditorApp, ru: bool, marks: usize, ids: &[i64]) {
+    let n = ids.len().to_string();
+    let mut m = msg(ru, "dset.dlg.done", &[("n", &n)]);
+    if marks > 0 {
+        let k = marks.to_string();
+        m = format!("{m}; {}", msg(ru, "dset.marks_assigned", &[("n", &k)]));
+    }
+    app.sh.toasts.push(Level::Info, m, None);
+    if let Some(&first) = ids.first() {
+        with(|s| open_sheet(s, first));
+    }
+}
+
+/// The preview: the summary line and the sheets' numbers and names.
+type Preview = Result<(String, Vec<(String, String)>), String>;
+
+fn preview(ed: &Editor, o: &DsetOptions, ui: Lang) -> Preview {
+    let ru = ui == Lang::Ru;
+    let p = plan_drawing_set_in(ed, o, crate::doc_lang::doc_lang_in(&ed.model, ui))?;
     let rows: Vec<(String, String)> = p
         .plan
         .sheets
@@ -236,7 +328,7 @@ impl DsetDialog {
     /// language, the sheet words take the document language.
     pub fn refresh(&mut self, ed: &Editor, ui: impl AsLang) {
         if self.preview.is_none() {
-            self.preview = Some(preview(ed, self, ui.lang()));
+            self.preview = Some(preview(ed, &self.options(), ui.lang()));
         }
     }
 
@@ -380,6 +472,70 @@ fn preview_ui(ui: &mut egui::Ui, ru: bool, d: &DsetDialog) {
     }
 }
 
+/// Stages of the preview in the task card: the copy, then the layout.
+pub const PREVIEW_STAGES: &[&str] = &["save.stage.snapshot", "job.stage.plan"];
+
+thread_local! {
+    /// The preview being laid out off the UI thread, with the options it was asked for.
+    static PREVIEW: std::cell::RefCell<Option<(DsetOptions, crate::jobs::Job<Preview>)>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// The dialog's preview: laid out on a copy of the project off the UI thread with the task card
+/// and Cancel; a change of the options drops a run for the old ones and starts anew.
+pub(crate) fn refresh_off_thread(app: &EditorApp, d: &mut DsetDialog) {
+    use crate::jobs::Poll;
+    let want = d.options();
+    let polled = PREVIEW.with(|p| {
+        let mut p = p.borrow_mut();
+        let stale = p.as_ref().is_some_and(|(o, _)| *o != want || d.preview.is_some());
+        if stale {
+            if let Some((_, j)) = p.take() {
+                j.cancel();
+            }
+        }
+        let r = match p.as_mut() {
+            None => return None,
+            Some((_, j)) => j.poll(),
+        };
+        if !matches!(r, Poll::Running) {
+            *p = None;
+        }
+        Some(r)
+    });
+    match polled {
+        Some(Poll::Running) => {}
+        Some(Poll::Done(r)) => d.preview = Some(r),
+        Some(Poll::Failed(e)) => d.preview = Some(Err(e)),
+        Some(Poll::Cancelled) => d.preview = Some(Err(crate::tr("job.cancelled", &[]))),
+        None if d.preview.is_none() => {
+            let ui = app.sh.cat.lang;
+            let o = want.clone();
+            match crate::export_job::copy_job(app, "dset.dlg.title", PREVIEW_STAGES, move |ed, _c| {
+                Ok(preview(ed, &o, ui))
+            }) {
+                Ok(j) => PREVIEW.with(|p| *p.borrow_mut() = Some((want, j))),
+                Err(e) => d.preview = Some(Err(e)),
+            }
+        }
+        None => {}
+    }
+}
+
+/// The running preview for the status bar and the task card.
+pub fn preview_view(_a: &EditorApp) -> Option<crate::jobs::JobView> {
+    PREVIEW.with(|p| p.borrow().as_ref().map(|(_, j)| j.view(PREVIEW_STAGES, None)))
+}
+
+/// Cancel on the card: the preview says so; a change of the options asks again.
+pub fn preview_cancel(_a: &mut EditorApp) {
+    PREVIEW.with(|p| {
+        if let Some((_, j)) = p.borrow().as_ref() {
+            j.cancel();
+        }
+    });
+}
+
 /// The dialog; false when it closes.
 pub(super) fn dset_window(
     ctx: &egui::Context,
@@ -399,7 +555,7 @@ pub(super) fn dset_window(
             d.pen_names = io::pen_sets(&app.ed.model).unwrap_or_default().into_iter().map(|p| p.name).collect();
         }
     }
-    d.refresh(&app.ed, app.sh.cat.lang);
+    refresh_off_thread(app, d);
     kit::Dialog::new(
         "drawing_set",
         msg(ru, "dset.dlg.title", &[]),
@@ -425,25 +581,20 @@ pub(super) fn dset_window(
         });
     });
     if apply {
-        let marks = marks_to_assign(&app.ed);
-        let built = marks.and_then(|k| {
-            build_drawing_set(&mut app.ed, d.options(), app.sh.cat.lang).map(|ids| (k, ids))
-        });
-        match built {
-            Ok((marks, ids)) => {
-                let n = ids.len().to_string();
-                let mut m = msg(ru, "dset.dlg.done", &[("n", &n)]);
-                if marks > 0 {
-                    let k = marks.to_string();
-                    m = format!("{m}; {}", msg(ru, "dset.marks_assigned", &[("n", &k)]));
+        // the layout runs off the UI thread with its card; the dialog closes once it started
+        match marks_to_assign(&app.ed) {
+            Ok(marks) => {
+                if start_drawing_set(app, d.options(), marks) {
+                    keep = false;
                 }
-                app.sh.toasts.push(Level::Info, m, None);
-                if let Some(&first) = ids.first() {
-                    with(|s| open_sheet(s, first));
-                }
-                keep = false;
             }
             Err(e) => d.err = e,
+        }
+    }
+    if !(keep && open) {
+        // a closed dialog wants no preview
+        if let Some((_, j)) = PREVIEW.with(|p| p.borrow_mut().take()) {
+            j.cancel();
         }
     }
     keep && open

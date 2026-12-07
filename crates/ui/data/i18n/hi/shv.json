@@ -111,5 +111,9 @@
  "shv.fld.iso.document_type": "दस्तावेज़ का प्रकार",
  "shv.fld.iso.status": "दस्तावेज़ की स्थिति",
  "shv.fld.iso.revision": "संशोधन",
- "shv.fld.iso.issue_date": "जारी करने की तिथि"
+ "shv.fld.iso.issue_date": "जारी करने की तिथि",
+ "shv.no_sheets.make_plans": "प्लान शीट बनाएँ",
+ "shv.no_sheets.new_sheet": "नई शीट…",
+ "shv.no_sheets.why": "प्रिंट और संशोधनों के लिए शीट चाहिए। हर स्तर की प्लान शीट एक साथ बनाएँ, या स्वयं शीट तैयार करें।",
+ "shv.no_sheets.nothing": "अभी किसी स्तर पर बनाने के लिए तत्व नहीं हैं"
 }

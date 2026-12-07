@@ -69,5 +69,6 @@
  "options.accepted": "Opsi diterima: {kept} elemen dipertahankan, {removed} dihapus.",
  "links.changed": "File telah berubah.",
  "links.changed_toast": "File tertaut \"{name}\" telah berubah. Muat ulang di Tautan jika sudah siap.",
- "links.later": "Nanti"
+ "links.later": "Nanti",
+ "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected."
 }

@@ -42,5 +42,7 @@
  "job.dxf.kind.leader": "odnośniki",
  "job.dxf.kind.solid": "bryły",
  "job.dxf.kind.proxy": "obiekty proxy",
- "job.dxf.kind.others": "inne obiekty"
+ "job.dxf.kind.others": "inne obiekty",
+ "job.title.export": "Eksport",
+ "job.stage.ai_tool": "Uruchamianie narzędzia asystenta"
 }

@@ -92,5 +92,8 @@
  "sheets.print.err_locked": "el archivo está abierto en otro programa: ciérrelo e imprima de nuevo",
  "sheets.print.err_denied": "sin permiso para escribir aquí",
  "sheets.print.err_full": "espacio libre insuficiente en el disco",
- "sheets.print.err_missing": "la carpeta no existe"
+ "sheets.print.err_missing": "la carpeta no existe",
+ "sheets.cloud.hint": "Nube de revisión: haga clic en puntos alrededor del cambio sobre una vista, Intro la coloca, Esc cancela",
+ "sheets.cloud.few": "Una nube necesita 3 o más puntos",
+ "sheets.cloud.no_view": "Empiece la nube sobre una vista colocada en la hoja"
 }

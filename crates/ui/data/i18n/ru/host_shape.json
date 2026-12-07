@@ -15,6 +15,7 @@
  "host_shape.status.select_slab": "выберите перекрытие",
  "host_shape.status.select_walls": "выберите стены",
  "host_shape.status.no_roof_or_level": "нет крыши и уровня выше",
+ "host_shape.status.dormer_needs_roof": "для мансардного окна нужна крыша на этом уровне: сначала нарисуйте крышу",
  "host_shape.status.top_attached": "верх стен присоединён",
  "host_shape.status.top_detached": "верх стен отсоединён",
  "host_shape.status.straight_wall": "нужна прямая стена",

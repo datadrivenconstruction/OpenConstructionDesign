@@ -15,6 +15,7 @@ use crate::{Error, Model};
 
 mod dset;
 pub(crate) mod output;
+mod rev_cloud;
 #[cfg(test)]
 mod tests;
 

@@ -3,6 +3,27 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 1.7.3 (2026-12-07)
+
+### Plans and sheets
+- Revision clouds name a revision of the project's list and reach the sheet table; the plan tool takes the latest revision.
+- Print, PDF export and revision issue without sheets offer plan sheets or a new sheet. Plan sheets open the first plan sheet, not the general sheet.
+
+### Country rules
+- Railing and stair defaults follow the project country, for the tools and the assistant: height, infill gap, riser, going and the 2R+G rule come from country data or the norm pack.
+- Ramp defaults follow the project country; a dormer without a roof is refused with its reason.
+
+### Export and import
+- Every hand-written IFC name is checked against the IFC4X3_ADD2 schema.
+- Export progress: glTF, STL, OBJ, STEP and 3MF exports report progress through one reporter; in the browser they run on the staged save card. The drawing set preview and ERP serialisation run off the UI thread.
+
+### Collaboration
+- A colleague's copy of a project that shares no history can be merged by GlobalId, by hand and through the assistant (merge_copy).
+
+### Build and security
+- Branch checks run the whole-app suites, the source and contract lints and one shots workflow.
+- serde_json is updated to 1.0.157 (RUSTSEC-2026-0649, RUSTSEC-2026-0650).
+
 ## 1.7.2 (2026-12-07)
 
 ### Assistant

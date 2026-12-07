@@ -28,5 +28,6 @@
  "sheets.err.cut": "Chiều cao cắt phải là số hữu hạn",
  "sheets.err.position": "Vị trí trên bản vẽ phải là số hữu hạn",
  "sheets.err.crop": "Vùng cắt phải là một hộp không rỗng",
- "sheets.err.single_view": "Khung nhìn phải hiển thị đúng một góc nhìn"
+ "sheets.err.single_view": "Khung nhìn phải hiển thị đúng một góc nhìn",
+ "cmd.view.plan_sheets": "Bản vẽ mặt bằng của mọi tầng"
 }

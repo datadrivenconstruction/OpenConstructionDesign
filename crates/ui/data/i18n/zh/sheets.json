@@ -28,5 +28,6 @@
  "sheets.err.cut": "剖切高度必须是有限数字",
  "sheets.err.position": "图纸上的位置必须是有限数字",
  "sheets.err.crop": "裁剪必须是非空矩形",
- "sheets.err.single_view": "视口必须只显示一个视图"
+ "sheets.err.single_view": "视口必须只显示一个视图",
+ "cmd.view.plan_sheets": "所有标高的平面图图纸"
 }

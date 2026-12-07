@@ -27,7 +27,6 @@
  "annot_text.opt.boundary": "Granica",
  "annot_text.opt.next_ring": "Następny kontur",
  "annot_text.opt.flip": "Odwróć",
- "annot_text.opt.mark": "Znak",
  "annot_text.opt.edit_text": "Edytuj tekst",
  "annot_text.opt.add_leader": "Dodaj odnośnik",
  "annot_text.opt.scale": "Skala widoku",
@@ -88,5 +87,7 @@
  "undo.anno.modify": "Edytuj adnotacje",
  "undo.sheet.items": "Edytuj arkusz",
  "annot_text.dim_no_straight": "Brak prostych ścian do wymiarowania",
- "annot_text.dim_done_skipped": "Wymiary w widoku: {n}; pominięto ściany nieprostoliniowe: {skipped}"
+ "annot_text.dim_done_skipped": "Wymiary w widoku: {n}; pominięto ściany nieprostoliniowe: {skipped}",
+ "annot_text.opt.revision": "Rewizja",
+ "annot_text.opt.no_revision": "Brak rewizji: najpierw wydaj rewizję na arkuszu"
 }

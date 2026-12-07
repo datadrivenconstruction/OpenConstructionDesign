@@ -69,5 +69,6 @@
  "options.accepted": "Opção aceita: {kept} elementos mantidos, {removed} removidos.",
  "links.changed": "O arquivo foi alterado.",
  "links.changed_toast": "O arquivo vinculado \"{name}\" foi alterado. Recarregue-o em Vínculos quando quiser.",
- "links.later": "Depois"
+ "links.later": "Depois",
+ "merge.by_key": "Sem histórico comum: os elementos são associados pelo GlobalId e as exclusões não são detectadas."
 }

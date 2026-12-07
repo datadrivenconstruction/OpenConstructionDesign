@@ -122,5 +122,8 @@
  "sheets.std.iso.approver": "اعتمد من",
  "sheets.std.gost.chief": "رئيس المهندسين",
  "sheets.std.gost.doc_no": "رقم المستند",
- "sheets.std.iso.document_type": "نوع المستند"
+ "sheets.std.iso.document_type": "نوع المستند",
+ "sheets.cloud.hint": "سحابة المراجعة: انقر نقاطاً حول التغيير فوق عرض، Enter يضعها، Esc يلغي",
+ "sheets.cloud.few": "تحتاج السحابة إلى 3 نقاط أو أكثر",
+ "sheets.cloud.no_view": "ابدأ السحابة فوق عرض موضوع على اللوحة"
 }

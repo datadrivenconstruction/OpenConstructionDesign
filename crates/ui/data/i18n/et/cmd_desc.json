@@ -246,5 +246,6 @@
  "cmd.ann.number.desc": "Nummerdab elemendid järjekorras. Klõpsa elemendid soovitud järjekorras.",
  "cmd.data.clash_report.desc": "Koostab leitud kokkupõrgete aruande. Käivita kõigepealt kokkupõrke otsing.",
  "cmd.mod.demolish.desc": "Märgib valitud elemendid praeguses etapis lammutatuks. Vali kõigepealt elemendid.",
- "cmd.mgr.project_params.desc": "Avab projekti parameetrid: lisa ja muuda kategooriate parameetreid."
+ "cmd.mgr.project_params.desc": "Avab projekti parameetrid: lisa ja muuda kategooriate parameetreid.",
+ "cmd.view.plan_sheets.desc": "Plaanileht igale elementidega korrusele, ühe sammuga: joonistekomplekt ainult plaanidega"
 }

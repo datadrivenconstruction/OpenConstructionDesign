@@ -42,5 +42,7 @@
  "job.dxf.kind.leader": "виноски",
  "job.dxf.kind.solid": "тіла",
  "job.dxf.kind.proxy": "проксі-об'єкти",
- "job.dxf.kind.others": "інші об'єкти"
+ "job.dxf.kind.others": "інші об'єкти",
+ "job.title.export": "Експорт",
+ "job.stage.ai_tool": "Виконується інструмент асистента"
 }

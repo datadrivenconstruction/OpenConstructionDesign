@@ -69,5 +69,6 @@
  "options.accepted": "已接受方案：保留 {kept} 个构件，移除 {removed} 个。",
  "links.changed": "文件已更改。",
  "links.changed_toast": "链接文件“{name}”已更改。准备好后请在“链接”中重新加载。",
- "links.later": "稍后"
+ "links.later": "稍后",
+ "merge.by_key": "没有共同历史：按 GlobalId 匹配元素，无法检测删除。"
 }

@@ -42,5 +42,7 @@
  "job.dxf.kind.leader": "引出線",
  "job.dxf.kind.solid": "ソリッド",
  "job.dxf.kind.proxy": "プロキシオブジェクト",
- "job.dxf.kind.others": "その他のエンティティ"
+ "job.dxf.kind.others": "その他のエンティティ",
+ "job.title.export": "エクスポート",
+ "job.stage.ai_tool": "アシスタントのツールを実行中"
 }

@@ -117,7 +117,6 @@ pub struct State {
     /// Placement fields: the placement they were filled with and the draft (applied by a button).
     edit: HashMap<i64, (Transform, Transform)>,
     icons: ddc_ui::icons::IconCache,
-    clash_job: Option<clash::ClashJob>,
     clash: Option<(i64, Vec<clash::ClashRow>)>,
     snaps_dirty: bool,
     /// Links waiting to load (autoload, "reload all").
@@ -303,7 +302,7 @@ fn sync(st: &mut State, a: &mut EditorApp, ctx: &egui::Context) {
             done.push((*id, r));
         }
     }
-    if !st.jobs.is_empty() || !st.queue.is_empty() || st.clash_job.is_some() {
+    if !st.jobs.is_empty() || !st.queue.is_empty() {
         ctx.request_repaint_after(Duration::from_millis(100));
     }
     for (id, r) in done {
@@ -395,21 +394,19 @@ fn sync(st: &mut State, a: &mut EditorApp, ctx: &egui::Context) {
         ctx.request_repaint();
     }
     sync_snaps(st, &mut a.ed);
-    if let Some(j) = &mut st.clash_job {
-        if let Some(res) = j.poll() {
-            let link = j.link;
-            st.clash_job = None;
-            match res {
-                Ok(rows) => {
-                    let n = rows.len();
-                    st.clash = Some((link, rows));
-                    a.ed.status = Some(format!("{}: {n}", a.sh.cat.t("links.clash.count")));
-                }
-                Err(e) => {
-                    st.clash = None;
-                    a.ed.status = Some(format!("{}: {e}", a.sh.cat.t("links.clash.failed")));
-                }
-            }
+}
+
+/// The finished link clash check, on the UI thread; a failure is never shown as "no clashes".
+pub(crate) fn clash_done(a: &mut EditorApp, link: i64, res: Result<Vec<clash::ClashRow>, String>) {
+    match res {
+        Ok(rows) => {
+            let n = rows.len();
+            a.links.clash = Some((link, rows));
+            a.ed.status = Some(format!("{}: {n}", a.sh.cat.t("links.clash.count")));
+        }
+        Err(e) => {
+            a.links.clash = None;
+            a.ed.status = Some(format!("{}: {e}", a.sh.cat.t("links.clash.failed")));
         }
     }
 }
@@ -700,6 +697,7 @@ fn intro(
 const NAME_SHARE: f32 = 0.45;
 
 fn window(st: &mut State, a: &EditorApp, ctx: &egui::Context) -> Vec<Act> {
+    let clashing = clash::running(a);
     let t = |k: &str| a.sh.cat.t(k);
     let mut acts = vec![];
     let mut open = st.open;
@@ -775,7 +773,7 @@ fn window(st: &mut State, a: &EditorApp, ctx: &egui::Context) -> Vec<Act> {
                                 if kit::secondary_button(ui, t("links.reload")).clicked() {
                                     acts.push(Act::Reload(l.id));
                                 }
-                                let can = st.loaded.contains_key(&l.id) && st.clash_job.is_none();
+                                let can = st.loaded.contains_key(&l.id) && !clashing;
                                 let clash = t("links.clash");
                                 if ui
                                     .add_enabled_ui(can, |ui| kit::secondary_button(ui, clash))
@@ -792,13 +790,6 @@ fn window(st: &mut State, a: &EditorApp, ctx: &egui::Context) -> Vec<Act> {
                         });
                     });
                     st.edit.insert(l.id, (l.xf, draft));
-                }
-                if st.clash_job.is_some() {
-                    ui.separator();
-                    ui.horizontal(|ui| {
-                        ui.spinner();
-                        ui.label(t("links.clash.running"));
-                    });
                 }
                 if let Some((lid, rows)) = &st.clash {
                     ui.separator();
@@ -928,10 +919,9 @@ fn apply(st: &mut State, a: &mut EditorApp, act: Act) {
                 return;
             };
             st.clash = None;
-            match clash::ClashJob::start(&a.ed, id, ld.data.elems.clone(), l.xf) {
-                Ok(j) => st.clash_job = Some(j),
-                Err(e) => a.ed.status = Some(format!("{}: {e}", a.sh.cat.t("links.err.failed"))),
-            }
+            // the check shows in the task card with Cancel; its rows land in `a.links`
+            let (elems, xf) = (ld.data.elems.clone(), l.xf);
+            clash::start(a, id, elems, xf, clash_done);
         }
         Act::Select(sel, level) => {
             if a.ed.level != level {

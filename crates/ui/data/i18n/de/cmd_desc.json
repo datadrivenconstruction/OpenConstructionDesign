@@ -247,5 +247,6 @@
  "cmd.data.clash_report.desc": "Erstellt einen Bericht der gefundenen Kollisionen. Zuerst die Kollisionssuche ausführen.",
  "cmd.mod.demolish.desc": "Markiert die gewählten Elemente in der aktuellen Phase zum Abbruch. Zuerst Elemente wählen.",
  "cmd.mgr.project_params.desc": "Öffnet die Projektparameter: Parameter für Kategorien hinzufügen und bearbeiten.",
- "cmd.app.messages.desc": "Öffnet die Liste der Meldungen dieser Sitzung: Fehler, Warnungen und Ergebnisse, die neuesten zuerst"
+ "cmd.app.messages.desc": "Öffnet die Liste der Meldungen dieser Sitzung: Fehler, Warnungen und Ergebnisse, die neuesten zuerst",
+ "cmd.view.plan_sheets.desc": "Ein Grundrissblatt für jedes Geschoss mit Elementen, in einem Schritt: der Plansatz nur mit Grundrissen"
 }

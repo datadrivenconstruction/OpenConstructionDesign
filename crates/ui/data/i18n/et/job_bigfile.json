@@ -42,5 +42,7 @@
  "job.dxf.kind.leader": "viitejooned",
  "job.dxf.kind.solid": "tahked",
  "job.dxf.kind.proxy": "proxy-objektid",
- "job.dxf.kind.others": "muud objektid"
+ "job.dxf.kind.others": "muud objektid",
+ "job.title.export": "Eksport",
+ "job.stage.ai_tool": "Assistendi tööriist töötab"
 }

@@ -1030,6 +1030,15 @@ fn edit_annotation() -> Schema {
         ("offset", opt(desc("move_tag: [dx, dy] of the head from the host point, metres; dim_offset: distance of the dimension line from what it measures, metres", one_of(vec![num(), arr_max(num(), 2)])))),
         ("mark", opt(desc("tag_text: number or mark of the door, window or room; empty clears it", str_max(64)))),
         ("name", opt(desc("tag_text: room name", str_max(200)))),
+
+fn add_revision_cloud() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("revision", desc("Revision of the project's list (issued on the sheets): its mark such as B, or its description", str_max(80))),
+        ("ring", desc("Outline around the change [[x, y], ...] m in the view, 3 or more points; the cloud's arcs bulge outward", arr_max(arr_max(num(), 2), 200))),
+        ("level", opt(level_ref())),
+        ("view", opt(desc("section:ID or drafting:ID for those views; default the plan of level", str_max(40)))),
     ])
 }
 
@@ -2077,6 +2086,17 @@ fn requirements_report() -> Schema {
     ])
 }
 
+fn merge_copy() -> Schema {
+    let pick = || desc("mine keeps this project's values, theirs takes the colleague's", enum_(&["mine", "theirs"]));
+    let each = obj(vec![("element", desc("A conflict as the preview lists it, wall:12", str_max(80))), ("pick", pick())]);
+    obj(vec![
+        ("text", desc("What the person asked for, in their words", str_max(400))),
+        ("path", desc("The colleague's copy of this project, a .ddc file the person named", str_max(1000))),
+        ("pick", opt(pick())),
+        ("picks", opt(desc("Per-conflict picks; they win over pick", arr_max(each, 500)))),
+    ])
+}
+
 fn load_requirements() -> Schema {
     let row = obj(vec![
         ("category", str_max(80)),
@@ -2558,6 +2578,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("edit_annotation", "Plan: edit one tag or dimension of a plan as the Annotate tools do: tag places a tag on a door, window, wall, room or component (one tag per host and level), move_tag sets the head offset as dragging it does, tag_leader turns the leader on or off, tag_text sets the number or mark (and a room name) as the inline tag edit does, dim_offset moves a dimension line, delete removes a tag or dimension by dim:ID. Dimensions are made with create_elements cat dim; tags of every untagged element with annotate_plans.", edit_annotation).plan_item().with_effect(Effect::Overwrites),
     propose("place_footings", "Plan: a concrete pad footing 1.2 x 1.2 x 0.5 m under every column of a level that has none. None free: no_effect.", place_footings).plan_item(),
     propose("set_material", "Plan: set how a material looks in 3D: a library class (look), a colour #RRGGBB, a built-in texture with its tile in metres, and surface values roughness, metallic, opacity and ior. A new name becomes a project material. Assign it to elements by name in layers, create_geometry parts and fields. Already so: no_effect.", set_material).plan_item().with_effect(Effect::Overwrites).at_version(2),
+    propose("add_revision_cloud", "Plan: a revision cloud around a change in a plan, section or drafting view, marked with a revision of the project's list as the Annotate tab's cloud does. It prints on every sheet that shows the view, and that sheet's revision table lists the revision. An unknown revision is refused with the names there are.", add_revision_cloud).plan_item(),
     propose("set_georef", "Plan: set the georeference of the project: base point (eastings, northings, height) in a coordinate system, true north rotation and scale. Only the values given change. It is written to IFC as IfcMapConversion and IfcProjectedCRS; without a crs nothing is written.", set_georef).plan_item().with_effect(Effect::Overwrites),
     propose("set_view_visibility", "Plan: show or hide a category in one view, as the visibility window does; the view keeps it and its sheets and prints follow. One undo step.", set_view_visibility).plan_item().with_effect(Effect::Overwrites),
     propose("set_view_crop", "Plan: set or clear the crop region of a plan or section view, as view properties and the crop frame on the plan do; the view, its sheets and prints show only what is inside. One undo step.", set_view_crop).plan_item().with_effect(Effect::Overwrites),
@@ -2606,6 +2627,7 @@ static CATALOG: &[ToolSpec] = &[
     read("family_validate", "Check a definition: report with codes and lines.", family_text_only),
     draft("family_draft", "Offer a checked draft to the family editor; after a refusal send only patch lines. Only the person loads it.", family_draft).at_version(2),
     draft("family_quick", "Make a family from a brief at low cost: one separate model request, checked, kept as a draft. Answers draft_id for load_family. Use it first; if it fails, write the text yourself.", family_quick),
+    propose("merge_copy", "Merge a colleague's copy of this project: lists what is added, changed and deleted and every conflict (an element both copies changed) with both values, then opens the merge window with the picks set (pick for all, picks per element; default mine). The person applies it there, one undo step. A copy without shared history is matched by GlobalId and deletions are not detected.", merge_copy),
     propose("load_requirements", "Read information requirements from a workbook path or from rows and offer them to the person, who saves them as the project's requirements. Every refused cell is listed with sheet, row and column; nothing is saved while any is refused.", load_requirements),
 ];
 
@@ -3001,170 +3023,178 @@ mod tests {
         schemas(mode, images).into_iter().map(|s| s.name).collect()
     }
 
+    // Every tool by access. The catalog totals are derived from these lists, so a new tool
+    // adds one line here and no shared count changes.
+    const CONTRACT_READS: &[&str] = &[
+        "elem_describe",
+        "render_sheet",
+        "mark_checkpoint",
+        "suggest_connections",
+        "check_connections",
+        "panel_schedule",
+        "get_context",
+        "list_levels",
+        "list_materials",
+        "list_types",
+        "list_params",
+        "describe_category",
+        "query_elements",
+        "page",
+        "view_snapshot",
+        "render_plan",
+        "render_3d",
+        "get_element",
+        "get_card",
+        "model_summary",
+        "quantities",
+        "schedule",
+        "export_schedule",
+        "run_checks",
+        "norms_lookup",
+        "norms_check",
+        "norms_programme",
+        "plan_semantics",
+        "list_rules",
+        "get_rule",
+        "explain",
+        "conflicts",
+        "compare_variants",
+        "clash",
+        "query_spatial",
+        "measure",
+        "measure_list",
+        "measure_eval",
+        "scope_get",
+        "get_reference",
+        "attachments_list",
+        "attachments_read",
+        "query_relations",
+        "query_topology",
+        "check_layout",
+        "get_plan",
+        "list_generators",
+        "describe_generator",
+        "script_recipes",
+        "list_options",
+        "show_elements",
+        "select_similar",
+        "isolate_elements",
+        "color_by",
+        "reset_view",
+        "create_schedule",
+        "list_issues",
+        "find_missing",
+        "check_requirements",
+        "requirements_report",
+        "family_find",
+        "family_read",
+        "family_validate",
+        "family_reference",
+        "history_recent",
+        "export_dwg",
+    ];
+    const CONTRACT_WRITES: &[&str] = &[
+        "update_elements",
+        "replace_type",
+        "create_elements",
+        "underlay_trace",
+        "plan_from_image",
+        "delete_elements",
+        "create_type",
+        "add_param",
+        "load_family",
+        "define_family",
+        "create_geometry",
+        "run_script",
+        "rerun_recipe",
+        "run_generator",
+        "generate_project",
+        "revise_project",
+        "generate_block",
+        "design_plant",
+        "plan_station",
+        "set_rule",
+        "lock",
+        "unlock",
+        "regenerate",
+        "generate_options",
+        "discard_option",
+        "apply_fix",
+        "define_rule",
+        "create_issue",
+        "edit_wall_type",
+        "copy_types_from",
+        "drop_item",
+        "replan_items",
+        "undo_step",
+        "redo_step",
+        "create_grids",
+        "connect_members",
+        "move_elements",
+        "copy_elements",
+        "rotate_elements",
+        "mirror_elements",
+        "scale_elements",
+        "array_elements",
+        "offset_wall",
+        "split_wall",
+        "trim_lines",
+        "extend_line",
+        "align_line",
+        "pin_elements",
+        "flip_openings",
+        "join_elements",
+        "create_level",
+        "edit_level",
+        "delete_level",
+        "set_value_source",
+        "set_georef",
+        "place_rooms",
+        "author_scene",
+        "create_room",
+        "place_footings",
+        "annotate_plans",
+        "edit_annotation",
+        "create_terrain",
+        "set_material",
+        "elem_set",
+        "elem_set_type",
+        "measure_save",
+        "scope_set_intent",
+        "scope_set_fact",
+        "edit_mass",
+        "mass_to_family",
+        "make_family",
+        "load_requirements",
+        "create_drawing_set",
+        "deliver_project",
+        "place_fixtures",
+        "route_mep",
+        "supply_fixtures",
+        "power_devices",
+        "mate_connectors",
+        "add_revision_cloud",
+        "set_view_crop",
+        "set_view_visibility",
+        "merge_copy",
+    ];
+    const CONTRACT_DRAFTS: &[&str] = &["family_draft", "family_quick"];
+
     #[test]
     fn contract_tools_are_all_present_with_their_access() {
-        let reads = [
-            "elem_describe",
-            "render_sheet",
-            "mark_checkpoint",
-            "suggest_connections",
-            "check_connections",
-            "panel_schedule",
-            "get_context",
-            "list_levels",
-            "list_materials",
-            "list_types",
-            "list_params",
-            "describe_category",
-            "query_elements",
-            "page",
-            "view_snapshot",
-            "render_plan",
-            "render_3d",
-            "get_element",
-            "get_card",
-            "model_summary",
-            "quantities",
-            "schedule",
-            "export_schedule",
-            "export_dwg",
-            "run_checks",
-            "norms_lookup",
-            "norms_check",
-            "norms_programme",
-            "plan_semantics",
-            "list_rules",
-            "get_rule",
-            "explain",
-            "conflicts",
-            "compare_variants",
-            "clash",
-            "query_spatial",
-            "measure",
-            "measure_list",
-            "measure_eval",
-            "scope_get",
-            "get_reference",
-            "attachments_list",
-            "attachments_read",
-            "query_relations",
-            "query_topology",
-            "check_layout",
-            "get_plan",
-            "list_generators",
-            "describe_generator",
-            "script_recipes",
-            "list_options",
-            "show_elements",
-            "select_similar",
-            "isolate_elements",
-            "color_by",
-            "reset_view",
-            "create_schedule",
-            "list_issues",
-            "find_missing",
-            "check_requirements",
-            "requirements_report",
-            "family_find",
-            "family_read",
-            "family_validate",
-            "family_reference",
-            "history_recent",
-        ];
-        let writes = [
-            "update_elements",
-            "replace_type",
-            "create_elements",
-            "underlay_trace",
-            "plan_from_image",
-            "delete_elements",
-            "create_type",
-            "add_param",
-            "load_family",
-            "define_family",
-            "create_geometry",
-            "run_script",
-            "rerun_recipe",
-            "run_generator",
-            "generate_project",
-            "revise_project",
-            "generate_block",
-            "design_plant",
-            "plan_station",
-            "set_rule",
-            "lock",
-            "unlock",
-            "regenerate",
-            "generate_options",
-            "discard_option",
-            "apply_fix",
-            "define_rule",
-            "create_issue",
-            "edit_wall_type",
-            "copy_types_from",
-            "drop_item",
-            "replan_items",
-            "undo_step",
-            "redo_step",
-            "create_grids",
-            "connect_members",
-            "move_elements",
-            "copy_elements",
-            "rotate_elements",
-            "mirror_elements",
-            "scale_elements",
-            "array_elements",
-            "offset_wall",
-            "split_wall",
-            "trim_lines",
-            "extend_line",
-            "align_line",
-            "pin_elements",
-            "flip_openings",
-            "join_elements",
-            "create_level",
-            "edit_level",
-            "delete_level",
-            "set_value_source",
-            "set_georef",
-            "set_view_visibility",
-            "set_view_crop",
-            "place_rooms",
-            "author_scene",
-            "create_room",
-            "place_footings",
-            "annotate_plans",
-            "edit_annotation",
-            "create_terrain",
-            "set_material",
-            "elem_set",
-            "elem_set_type",
-            "measure_save",
-            "scope_set_intent",
-            "scope_set_fact",
-            "edit_mass",
-            "mass_to_family",
-            "make_family",
-            "load_requirements",
-            "create_drawing_set",
-            "deliver_project",
-            "place_fixtures",
-            "route_mep",
-            "supply_fixtures",
-            "power_devices",
-            "mate_connectors",
-        ];
-        for n in reads {
+        for &n in CONTRACT_READS {
             assert_eq!(spec(n).access, Access::Read, "{n}");
         }
-        for n in writes {
+        for &n in CONTRACT_WRITES {
             assert_eq!(spec(n).access, Access::Propose, "{n}");
         }
-        let drafts = ["family_draft", "family_quick"];
-        for n in drafts {
+        for &n in CONTRACT_DRAFTS {
             assert_eq!(spec(n).access, Access::Draft, "{n}");
         }
-        assert_eq!(catalog().len(), reads.len() + writes.len() + drafts.len());
+        assert_eq!(
+            catalog().len(),
+            CONTRACT_READS.len() + CONTRACT_WRITES.len() + CONTRACT_DRAFTS.len()
+        );
     }
 
     /// The size is that of the family tools before `family_find` joined them.
@@ -3257,6 +3287,8 @@ mod tests {
         ok("get_context", json!({}));
         ok("list_types", json!({}));
         ok("list_types", json!({ "cat": "door" }));
+        ok("add_revision_cloud", json!({ "title": "Stair moved", "revision": "B", "ring": [[1.0, 1.0], [3.0, 1.0], [3.0, 3.0]], "level": "level:1" }));
+        bad("add_revision_cloud", json!({ "title": "t", "ring": [[1.0, 1.0], [3.0, 1.0], [3.0, 3.0]] }));
         ok("set_georef", json!({ "title": "Site", "eastings": 691000.0, "northings": 5335000.0, "height": 520.0, "rotation": 20.0, "scale": 1.0, "crs": "EPSG:32632" }));
         bad("set_georef", json!({ "title": "Site", "eastings": "east" }));
         ok("edit_annotation", json!({ "title": "Tag", "op": "tag", "ref": "door:5", "leader": true }));
@@ -3401,6 +3433,9 @@ mod tests {
             ] }),
         );
         ok("load_requirements", json!({ "text": "load it", "path": "C:/req.xlsx" }));
+        ok("merge_copy", json!({ "text": "merge Ben's copy", "path": "C:/p/house_ben.ddc", "pick": "theirs", "picks": [{ "element": "wall:12", "pick": "mine" }] }));
+        bad("merge_copy", json!({ "text": "merge", "path": "C:/p/b.ddc", "pick": "both" }));
+        bad("merge_copy", json!({ "text": "merge" }));
         ok(
             "edit_wall_type",
             json!({ "title": "t", "type": "wall_type:3", "action": "resize", "layer": 2, "thickness": 0.15, "align": "exterior" }),
@@ -3618,8 +3653,15 @@ mod tests {
         let reads = catalog().iter().filter(|s| s.access == Access::Read).count();
         let names: HashSet<_> = catalog().iter().map(|s| s.name).collect();
         assert_eq!(names.len(), catalog().len(), "duplicate tool name");
-        assert_eq!((reads, catalog().len() - reads), (66, 83));
-        assert_eq!(catalog().len(), 149);
+        let listed = |l: &[&str]| l.iter().collect::<HashSet<_>>().len();
+        let (r, w, d) = (listed(CONTRACT_READS), listed(CONTRACT_WRITES), listed(CONTRACT_DRAFTS));
+        assert_eq!(
+            (r, w, d),
+            (CONTRACT_READS.len(), CONTRACT_WRITES.len(), CONTRACT_DRAFTS.len()),
+            "a tool listed twice"
+        );
+        assert_eq!((reads, catalog().len() - reads), (r, w + d));
+        assert_eq!(catalog().len(), r + w + d);
     }
 
     #[test]

@@ -69,5 +69,6 @@
  "options.accepted": "Variant qabul qilindi: {kept} ta element saqlandi, {removed} ta o'chirildi.",
  "links.changed": "Fayl o'zgargan.",
  "links.changed_toast": "\"{name}\" bog'langan fayli o'zgargan. Tayyor bo'lganda Havolalar bo'limida qayta yuklang.",
- "links.later": "Keyinroq"
+ "links.later": "Keyinroq",
+ "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected."
 }

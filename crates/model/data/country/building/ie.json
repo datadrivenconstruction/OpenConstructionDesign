@@ -1,0 +1,48 @@
+{
+ "id": "ie",
+ "parent": "eu",
+ "level": "country",
+ "sources": {
+  "TGDK": {
+   "title": "Technical Guidance Document K, stairways, ladders, ramps and guards",
+   "edition": "2014",
+   "url": "https://assets.gov.ie/static/documents/technical-guidance-document-k-stairways-ladders-ramps-and-guards-2014.pdf",
+   "licence": "none stated in the document",
+   "attribution": "Source: Department of Housing, Local Government and Heritage, Ireland",
+   "read_on": "2026-12-06",
+   "may_ship": "lawyer_check"
+  }
+ },
+ "values": [],
+ "ask": [
+  {
+   "key": "guard.height_min",
+   "source": "TGDK"
+  },
+  {
+   "key": "guard.gap_max",
+   "source": "TGDK"
+  },
+  {
+   "key": "stair.riser_max",
+   "source": "TGDK"
+  },
+  {
+   "key": "stair.tread_min",
+   "source": "TGDK"
+  },
+  {
+   "key": "stair.step_sum_min",
+   "source": "TGDK"
+  },
+  {
+   "key": "stair.step_sum_max",
+   "source": "TGDK"
+  },
+  {
+   "key": "stair.step_sum_rec",
+   "source": "TGDK"
+  }
+ ],
+ "links": []
+}

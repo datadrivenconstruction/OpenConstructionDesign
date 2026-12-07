@@ -27,7 +27,6 @@
  "annot_text.opt.boundary": "Межа",
  "annot_text.opt.next_ring": "Наступний контур",
  "annot_text.opt.flip": "Перевернути",
- "annot_text.opt.mark": "Позначка",
  "annot_text.opt.edit_text": "Редагувати текст",
  "annot_text.opt.add_leader": "Додати виноску",
  "annot_text.opt.scale": "Масштаб виду",
@@ -88,5 +87,7 @@
  "undo.anno.modify": "Редагувати анотації",
  "undo.sheet.items": "Редагувати аркуш",
  "annot_text.dim_no_straight": "Немає прямих стін для розмірів",
- "annot_text.dim_done_skipped": "Розмірів у виді: {n}; стіни пропущено (не прямі): {skipped}"
+ "annot_text.dim_done_skipped": "Розмірів у виді: {n}; стіни пропущено (не прямі): {skipped}",
+ "annot_text.opt.revision": "Ревізія",
+ "annot_text.opt.no_revision": "Ревізій поки немає: спершу випустіть ревізію на аркуші"
 }

@@ -122,5 +122,8 @@
  "sheets.std.iso.approver": "Genehmigt von",
  "sheets.std.gost.chief": "Chefingenieur",
  "sheets.std.gost.doc_no": "Dok.-Nr.",
- "sheets.std.iso.document_type": "Dokumentenart"
+ "sheets.std.iso.document_type": "Dokumentenart",
+ "sheets.cloud.hint": "Revisionswolke: Punkte um die Änderung über einer Ansicht anklicken, Enter setzt sie, Esc bricht ab",
+ "sheets.cloud.few": "Eine Wolke braucht mindestens 3 Punkte",
+ "sheets.cloud.no_view": "Die Wolke über einer auf dem Plan platzierten Ansicht beginnen"
 }

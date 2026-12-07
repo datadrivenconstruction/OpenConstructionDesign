@@ -246,5 +246,6 @@
  "cmd.ann.number.desc": "Elementlarni tartib bilan raqamlaydi. Kerakli ketma-ketlikda elementlarni bosing.",
  "cmd.data.clash_report.desc": "Topilgan to'qnashuvlar hisobotini tuzadi. Avval to'qnashuv qidiruvini bajaring.",
  "cmd.mod.demolish.desc": "Tanlangan elementlarni joriy bosqichda buzilgan deb belgilaydi. Avval elementlarni tanlang.",
- "cmd.mgr.project_params.desc": "Loyiha parametrlarini ochadi: kategoriyalar uchun parametrlarni qo'shish va tahrirlash."
+ "cmd.mgr.project_params.desc": "Loyiha parametrlarini ochadi: kategoriyalar uchun parametrlarni qo'shish va tahrirlash.",
+ "cmd.view.plan_sheets.desc": "Elementlari bor har bir sath uchun bitta reja varag'i, bir qadamda: faqat rejalardan iborat chizmalar to'plami"
 }

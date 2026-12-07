@@ -42,5 +42,7 @@
  "job.dxf.kind.leader": "indicatoare",
  "job.dxf.kind.solid": "solide",
  "job.dxf.kind.proxy": "obiecte proxy",
- "job.dxf.kind.others": "alte entități"
+ "job.dxf.kind.others": "alte entități",
+ "job.title.export": "Export",
+ "job.stage.ai_tool": "Se rulează un instrument al asistentului"
 }

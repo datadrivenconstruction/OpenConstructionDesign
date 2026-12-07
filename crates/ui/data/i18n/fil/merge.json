@@ -69,5 +69,6 @@
  "options.accepted": "Natanggap ang option: {kept} elemento ang itinago, {removed} ang tinanggal.",
  "links.changed": "Nagbago ang file.",
  "links.changed_toast": "Nagbago ang naka-link na file na \"{name}\". I-reload ito sa Links kapag handa na.",
- "links.later": "Mamaya"
+ "links.later": "Mamaya",
+ "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected."
 }

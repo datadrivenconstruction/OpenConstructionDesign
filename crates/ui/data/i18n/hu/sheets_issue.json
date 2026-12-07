@@ -122,5 +122,8 @@
  "sheets.std.iso.approver": "Jóváhagyta",
  "sheets.std.gost.chief": "Fő tervező",
  "sheets.std.gost.doc_no": "Dok. sz.",
- "sheets.std.iso.document_type": "Dokumentumtípus"
+ "sheets.std.iso.document_type": "Dokumentumtípus",
+ "sheets.cloud.hint": "Revíziófelhő: kattintson pontokat a változás köré egy nézet fölött, Enter elhelyezi, Esc megszakítja",
+ "sheets.cloud.few": "A felhőhöz legalább 3 pont kell",
+ "sheets.cloud.no_view": "A felhőt a lapra helyezett nézet fölött kezdje"
 }

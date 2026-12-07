@@ -27,7 +27,6 @@
  "annot_text.opt.boundary": "Grense",
  "annot_text.opt.next_ring": "Neste kontur",
  "annot_text.opt.flip": "Snu",
- "annot_text.opt.mark": "Merke",
  "annot_text.opt.edit_text": "Rediger tekst",
  "annot_text.opt.add_leader": "Legg til pekelinje",
  "annot_text.opt.scale": "Visningsskala",
@@ -88,5 +87,7 @@
  "undo.anno.modify": "Rediger merknader",
  "undo.sheet.items": "Rediger ark",
  "annot_text.dim_no_straight": "Ingen rette vegger å sette mål på",
- "annot_text.dim_done_skipped": "Mål i visningen: {n}; vegger hoppet over (ikke rette): {skipped}"
+ "annot_text.dim_done_skipped": "Mål i visningen: {n}; vegger hoppet over (ikke rette): {skipped}",
+ "annot_text.opt.revision": "Revisjon",
+ "annot_text.opt.no_revision": "Ingen revisjoner ennå: utsted først én på et ark"
 }

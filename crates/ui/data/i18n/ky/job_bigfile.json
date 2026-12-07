@@ -42,5 +42,7 @@
  "job.dxf.kind.leader": "көрсөткүчтөр",
  "job.dxf.kind.solid": "катуу денелер",
  "job.dxf.kind.proxy": "прокси-объекттер",
- "job.dxf.kind.others": "башка объекттер"
+ "job.dxf.kind.others": "башка объекттер",
+ "job.title.export": "Экспорт",
+ "job.stage.ai_tool": "Жардамчынын куралы иштеп жатат"
 }

@@ -7,7 +7,7 @@ directly.
 
 1. You describe a change ("add a stair between level 1 and level 2").
 2. The assistant plans on a scratch copy of the model using the same editing tools you have:
-   one catalog of 144 tools, shared with MCP clients and `ddc tool`.
+   one catalog of tools, shared with MCP clients and `ddc tool`.
 3. You see a plan card, a preview and a diff of what would change.
 4. **Apply** merges the change into your model as a single undo step. **Discard** drops it.
 

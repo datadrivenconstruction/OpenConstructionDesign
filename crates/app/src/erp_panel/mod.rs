@@ -11,7 +11,7 @@ pub mod ready;
 #[cfg(test)]
 mod tests;
 
-use std::sync::mpsc::{channel, Receiver, TryRecvError};
+use crate::jobs::{Job, Poll};
 
 use ddc_model::ElKey;
 
@@ -30,6 +30,9 @@ pub type Changed = [usize; 3];
 struct Outcome {
     report: Report,
     changed: Option<Changed>,
+    /// The thread that serialised the model.
+    #[cfg(test)]
+    serialised_on: Option<std::thread::ThreadId>,
 }
 
 #[derive(Default)]
@@ -44,7 +47,10 @@ pub struct State {
     now: Option<Stand>,
     /// The model state the running check reads.
     next: Option<Stand>,
-    job: Option<Receiver<Result<Outcome, String>>>,
+    pub(crate) job: Option<Job<Outcome>>,
+    /// The thread that serialised the model for the last check.
+    #[cfg(test)]
+    pub(crate) serialised_on: Option<std::thread::ThreadId>,
     /// The list of what goes is open: the first of the two presses.
     pub review: bool,
     /// Presses on "Show more": each adds `page::ROWS` rows.
@@ -126,7 +132,24 @@ pub fn register(a: &mut EditorApp) {
     a.register_command(CMD_CHECK, h_check);
 }
 
-/// Checks a copy of the model on a worker. The open model is not changed and nothing is sent.
+/// Title and stage of the check in the task card.
+pub const TITLE: &str = "cmd.erp.check";
+pub const STAGES: &[&str] = &["save.stage.snapshot", "job.stage.check"];
+
+/// The running check for the status bar and the task card.
+pub fn view(a: &EditorApp) -> Option<crate::jobs::JobView> {
+    a.erp_page.job.as_ref().map(|j| j.view(STAGES, None))
+}
+
+/// Cancel: the check's result is dropped; the model was never changed.
+pub fn cancel(a: &mut EditorApp) {
+    if let Some(j) = &a.erp_page.job {
+        j.cancel();
+    }
+}
+
+/// Checks a copy of the model on a worker, with the shared task card and Cancel. The open model
+/// is not changed and nothing is sent.
 pub fn start_check(a: &mut EditorApp) {
     if a.erp_page.job.is_some() {
         return;
@@ -134,44 +157,36 @@ pub fn start_check(a: &mut EditorApp) {
     a.erp_page.failed = None;
     a.erp_page.review = false;
     a.erp_page.next = stand(&a.ed.model);
-    let bytes = match a.ed.model.to_bytes() {
-        Ok(b) => b,
-        Err(e) => {
-            a.erp_page.failed = Some(e.to_string());
-            return;
-        }
-    };
     let kept = kept_package(a);
-    let (tx, rx) = channel();
-    let work = move || run(&bytes, kept.as_deref());
-    // no threads in the browser: the check runs now, its result waits in the channel
-    #[cfg(target_arch = "wasm32")]
-    let started: std::io::Result<()> = {
-        let _ = tx.send(work());
-        Ok(())
-    };
-    #[cfg(not(target_arch = "wasm32"))]
-    let lost = tx.clone();
-    #[cfg(not(target_arch = "wasm32"))]
-    let started = crate::jobs::spawn_guarded(
-        "ddc-erp-ready",
-        move || {
-            let _ = tx.send(work());
-        },
-        move |why| {
-            let _ = lost.send(Err(why));
-        },
-    );
-    match started {
-        Ok(_) => a.erp_page.job = Some(rx),
-        Err(e) => a.erp_page.failed = Some(e.to_string()),
+    // the model is copied and serialised by the worker: this frame only starts it
+    let job = crate::export_job::copy_job(a, TITLE, STAGES, move |ed, c| {
+        let bytes = ed.model.to_bytes().map_err(|e| e.to_string())?;
+        if c.is_cancelled() {
+            return Err(crate::jobs::CANCELLED.into());
+        }
+        #[allow(unused_mut)]
+        let mut o = run(&bytes, kept.as_deref())?;
+        #[cfg(test)]
+        {
+            o.serialised_on = Some(std::thread::current().id());
+        }
+        Ok(o)
+    });
+    match job {
+        Ok(j) => a.erp_page.job = Some(j),
+        Err(e) => a.erp_page.failed = Some(e),
     }
 }
 
 fn run(bytes: &[u8], kept: Option<&std::path::Path>) -> Result<Outcome, String> {
     let (report, rows) = ready::check_rows(bytes)?;
     let changed = kept.and_then(|p| changed_since(p, &rows));
-    Ok(Outcome { report, changed })
+    Ok(Outcome {
+        report,
+        changed,
+        #[cfg(test)]
+        serialised_on: None,
+    })
 }
 
 #[cfg(feature = "link")]
@@ -212,17 +227,23 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     if a.erp_page.report.is_some() {
         a.erp_page.now = stand(&a.ed.model);
     }
-    let Some(rx) = &a.erp_page.job else {
+    let Some(j) = &mut a.erp_page.job else {
         auto_check(a);
         return;
     };
-    let done = match rx.try_recv() {
-        Ok(d) => d,
-        Err(TryRecvError::Empty) => {
+    let done = match j.poll() {
+        Poll::Running => {
             ctx.request_repaint_after(std::time::Duration::from_millis(150));
             return;
         }
-        Err(TryRecvError::Disconnected) => Err(String::new()),
+        Poll::Done(o) => Ok(o),
+        Poll::Failed(e) => Err(e),
+        Poll::Cancelled => {
+            a.erp_page.job = None;
+            a.erp_page.next = None;
+            a.ed.status = Some(a.sh.cat.t("job.cancelled"));
+            return;
+        }
     };
     a.erp_page.job = None;
     match done {
@@ -231,6 +252,10 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
             a.erp_page.at = a.erp_page.next.take();
             a.erp_page.now = stand(&a.ed.model);
             a.erp_page.changed = o.changed;
+            #[cfg(test)]
+            {
+                a.erp_page.serialised_on = o.serialised_on;
+            }
         }
         Err(e) => a.erp_page.failed = Some(e),
     }

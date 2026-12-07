@@ -27,7 +27,6 @@
  "annot_text.opt.boundary": "सीमा",
  "annot_text.opt.next_ring": "अगला कंटूर",
  "annot_text.opt.flip": "पलटें",
- "annot_text.opt.mark": "चिह्न",
  "annot_text.opt.edit_text": "टेक्स्ट संपादित करें",
  "annot_text.opt.add_leader": "लीडर जोड़ें",
  "annot_text.opt.scale": "दृश्य स्केल",
@@ -88,5 +87,7 @@
  "undo.anno.modify": "एनोटेशन संपादित करें",
  "undo.sheet.items": "शीट संपादित करें",
  "annot_text.dim_no_straight": "आयाम के लिए कोई सीधी दीवार नहीं",
- "annot_text.dim_done_skipped": "दृश्य में आयाम: {n}; दीवारें छोड़ी गईं (सीधी नहीं): {skipped}"
+ "annot_text.dim_done_skipped": "दृश्य में आयाम: {n}; दीवारें छोड़ी गईं (सीधी नहीं): {skipped}",
+ "annot_text.opt.revision": "संशोधन",
+ "annot_text.opt.no_revision": "अभी कोई संशोधन नहीं: पहले किसी शीट पर एक जारी करें"
 }

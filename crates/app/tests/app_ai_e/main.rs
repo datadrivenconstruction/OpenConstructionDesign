@@ -23,6 +23,7 @@ mod e2e_ai_view_settings;
 mod e2e_ai_h15_add_theatre;
 mod e2e_ai_live_iconic;
 mod e2e_ai_mep_net;
+mod e2e_ai_merge_copy;
 mod e2e_ai_registry;
 mod e2e_ai_route_sides;
 mod live_services;

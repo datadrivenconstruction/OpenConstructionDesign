@@ -11,6 +11,15 @@
    "attribution": "Source: Lovdata, NLOD 2.0",
    "read_on": "2026-12-03",
    "may_ship": "yes"
+  },
+  "TEKG": {
+   "title": "Guidance to TEK17 § 12-14, stairs (pre-accepted solutions)",
+   "edition": "page read",
+   "url": "https://www.dibk.no/regelverk/byggteknisk-forskrift-tek17/12/iii/12-14",
+   "licence": "none stated",
+   "attribution": "Source: Norwegian Building Authority (DiBK)",
+   "read_on": "2026-12-06",
+   "may_ship": "lawyer_check"
   }
  },
  "values": [
@@ -266,6 +275,19 @@
    "clause": "§ 12-7 (4) c"
   }
  ],
- "ask": [],
+ "ask": [
+  {
+   "key": "stair.step_sum_min",
+   "source": "TEKG"
+  },
+  {
+   "key": "stair.step_sum_max",
+   "source": "TEKG"
+  },
+  {
+   "key": "stair.step_sum_rec",
+   "source": "TEKG"
+  }
+ ],
  "links": []
 }

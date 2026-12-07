@@ -69,5 +69,6 @@
  "options.accepted": "Option acceptée : {kept} éléments conservés, {removed} supprimés.",
  "links.changed": "Le fichier a été modifié.",
  "links.changed_toast": "Le fichier lié « {name} » a été modifié. Rechargez-le dans Liens quand vous le souhaitez.",
- "links.later": "Plus tard"
+ "links.later": "Plus tard",
+ "merge.by_key": "Pas d'historique commun : les éléments sont appariés par GlobalId, les suppressions ne sont pas détectées."
 }
