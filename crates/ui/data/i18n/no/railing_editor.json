@@ -1,0 +1,10 @@
+{
+ "click.f.baluster_spacing": "Balusteravstand",
+ "railing.check.height": "Rekkverk",
+ "railing.check.height_tip": "Rekkverkets høyde; minst {limit}.",
+ "railing.check.gap": "Åpning",
+ "railing.check.gap_tip": "Fri åpning mellom spilene; høyst {limit}, slik at et barn ikke slipper igjennom.",
+ "railing.follows": "Følger trappen sin: side og nivå settes på trappen",
+ "railing.select_stair": "Velg trapp",
+ "railing.select_stair_tip": "Velg trappen dette rekkverket følger ({n}) for å endre sider og nivå."
+}

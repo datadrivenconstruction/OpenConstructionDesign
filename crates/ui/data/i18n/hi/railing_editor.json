@@ -1,0 +1,10 @@
+{
+ "click.f.baluster_spacing": "बालस्टर अंतराल",
+ "railing.check.height": "रेलिंग",
+ "railing.check.height_tip": "रेलिंग की ऊँचाई; कम से कम {limit}।",
+ "railing.check.gap": "खाली जगह",
+ "railing.check.gap_tip": "बलस्टरों के बीच खाली जगह; अधिकतम {limit}, ताकि बच्चा न निकल सके।",
+ "railing.follows": "यह अपनी सीढ़ी का अनुसरण करती है: ओर और स्तर सीढ़ी पर तय होते हैं",
+ "railing.select_stair": "सीढ़ी चुनें",
+ "railing.select_stair_tip": "ओर और स्तर बदलने के लिए वह सीढ़ी चुनें जिसका यह रेलिंग अनुसरण करती है ({n})।"
+}
