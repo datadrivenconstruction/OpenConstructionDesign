@@ -131,6 +131,13 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
                 let l = crate::export::parse_view(&v)?;
                 *crate::export::VIEW_LEVEL.lock().map_err(|e| e.to_string())? = Some(l);
             }
+            "--crs" => {
+                let v = it.next().ok_or("--crs needs AUTHORITY:CODE, for example EPSG:25832")?.to_string_lossy().into_owned();
+                if !ddc_model::crs_code_valid(&v) {
+                    return Err(format!("--crs {v}: expected AUTHORITY:CODE, for example EPSG:25832"));
+                }
+                *crate::export::CRS_CODE.lock().map_err(|e| e.to_string())? = Some(v);
+            }
             "--ifc" => ifc = true,
             o @ ("--parent" | "--depth" | "--name" | "--author" | "--message" | "--project-id" | "--erp-url" | "--revision-id"
             | "--created-at" | "--imported-from") => {
