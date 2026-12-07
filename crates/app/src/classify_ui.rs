@@ -8,7 +8,7 @@
 use crate::editor::{Editor, OpFn};
 use crate::shell::EditorApp;
 use crate::ui_kit as kit;
-use ddc_model::{PVal, ParamSet, ParamSpec, ParamType, PARAM_CATEGORIES};
+use ddc_model::PARAM_CATEGORIES;
 use ddc_ui::theme::space;
 use ddc_ui::widgets::{self, TextField};
 use ddc_ui::Catalog;
@@ -154,60 +154,13 @@ pub fn assign(
     if let Some(k) = refusal(system, code, ts) {
         return Err(k.to_string());
     }
-    let name = format!("{PREFIX}{}", system.trim());
+    let system = system.trim().to_string();
     let code = code.map(|c| c.trim().to_string());
     let ts: Vec<Target> = ts.to_vec();
-    let mut cats: Vec<String> = ts.iter().map(|t| t.2.to_string()).collect();
-    cats.sort();
-    cats.dedup();
-    if code.is_none() && ed.model.param_by_name(&name).ok().flatten().is_none() {
-        return Ok(0);
-    }
     let n = ts.len();
     let write = code.is_some();
-    // targets that are type rows need a type parameter, element targets a per-element one
-    let per_type = ts.iter().any(|t| ddc_model::PARAM_TYPE_OF.iter().any(|x| x.1 == t.0));
     ed.run_op(OpFn(Arc::new(move |m| {
-        let id = match m.param_by_name(&name)? {
-            Some(d) => {
-                if d.spec.ptype != ParamType::Text {
-                    return Err(ddc_model::Error::Invalid("cls.err.not_text".into()));
-                }
-                if d.spec.per_type != per_type {
-                    return Err(ddc_model::Error::Invalid("cls.err.scope_kind".into()));
-                }
-                let missing: Vec<String> =
-                    cats.iter().filter(|c| !d.spec.categories.contains(c)).cloned().collect();
-                if write && !missing.is_empty() {
-                    let mut spec = d.spec.clone();
-                    spec.categories.extend(missing);
-                    m.edit_param(d.id, &spec)?;
-                }
-                d.id
-            }
-            None => m.add_param(&ParamSpec {
-                name: name.clone(),
-                ptype: ParamType::Text,
-                per_type,
-                unit: String::new(),
-                group: "Classification".into(),
-                guid: None,
-                categories: cats.clone(),
-            })?,
-        };
-        let bound = m.params()?.into_iter().find(|d| d.id == id).map(|d| d.spec.categories);
-        let bound = bound.unwrap_or_default();
-        let sets: Vec<ParamSet> = ts
-            .iter()
-            .filter(|t| bound.iter().any(|c| c == t.2))
-            .map(|&(kind, id_el, _)| ParamSet {
-                param: id,
-                kind: kind.to_string(),
-                id: id_el,
-                value: code.clone().map(PVal::Text),
-            })
-            .collect();
-        m.set_param_values(&sets)
+        ddc_model::classify_write(m, &system, code.as_deref(), &ts).map(|_| ())
     })))
     .map_err(|e| match e {
         ddc_model::Error::Invalid(k) if k.starts_with("cls.") => k,
@@ -362,6 +315,7 @@ pub fn register(a: &mut EditorApp) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ddc_model::{ParamSpec, ParamType};
     use crate::editor::Sel;
     use ddc_ui::Lang;
 

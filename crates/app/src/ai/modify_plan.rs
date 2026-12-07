@@ -52,6 +52,8 @@ pub enum ModifyAct {
     Pin(bool),
     /// Marked demolished in the phase (`phase_ui::demolish_in_phase`).
     Demolish { phase: i64 },
+    /// The code of a classification system on the rows; `None` clears it.
+    Classify { system: String, code: Option<String> },
     /// Doors and windows: the hinge side (`hand`) or the facing.
     Flip { hand: bool },
     /// Geometry joins among two or more elements.
@@ -90,6 +92,7 @@ impl ModifyAct {
             ModifyAct::Pin(true) => "mod.pin",
             ModifyAct::Pin(false) => "mod.unpin",
             ModifyAct::Demolish { .. } => "mod.demolish",
+            ModifyAct::Classify { .. } => "data.classify",
             ModifyAct::Flip { hand: true } => "edit.flip_hand",
             ModifyAct::Flip { hand: false } => "edit.flip_facing",
             ModifyAct::Join(JoinMode::Join) => "mod.join",
@@ -463,6 +466,16 @@ fn act(m: &mut Model, ts: &[Target], rows: &[(&'static str, i64)], a: &ModifyAct
         }
         ModifyAct::Demolish { phase } => {
             crate::phase_ui::demolish_in_phase(m, rows, *phase)?;
+            vec![]
+        }
+        ModifyAct::Classify { system, code } => {
+            let mut ts: Vec<(&'static str, i64, &'static str)> = vec![];
+            for r in rows {
+                if let Some(cat) = m.category_of(r.0, r.1)? {
+                    ts.push((r.0, r.1, cat));
+                }
+            }
+            ddc_model::classify_write(m, system, code.as_deref(), &ts)?;
             vec![]
         }
         ModifyAct::Flip { hand } => {
@@ -863,6 +876,7 @@ pub fn compile(
     let make = matches!(a, ModifyAct::MakeFamily { .. });
     let pin = matches!(a, ModifyAct::Pin(_));
     let demolish = matches!(a, ModifyAct::Demolish { .. });
+    let classify = matches!(a, ModifyAct::Classify { .. });
     let two = matches!(
         a,
         ModifyAct::Trim { .. } | ModifyAct::Extend { .. } | ModifyAct::Align { .. }
@@ -873,6 +887,14 @@ pub fn compile(
     for k in &keys {
         // masses and solids have no modify target (the capture reads the rows); a pin needs no
         // move target either: every kind the model can pin is lockable, levels included
+        if classify {
+            if !ddc_model::PARAM_CATEGORIES.iter().any(|c| c.1 == k.table()) {
+                return Err(PlanError(format!("{} has no classification parameter", k.text())));
+            }
+            rows.push((k.table(), k.id));
+            cx.declared.insert((k.table().to_string(), k.id));
+            continue;
+        }
         if make || demolish || (pin && target_of(k).is_none() && cx.ed.model.can_pin(k.table())) {
             rows.push((k.table(), k.id));
             cx.declared.insert((k.table().to_string(), k.id));
@@ -925,6 +947,25 @@ pub fn compile(
             a.ui_command(),
             keys.len()
         )));
+    }
+    if let ModifyAct::Classify { system, code } = a {
+        let name = format!("{}{}", ddc_model::CLASSIFICATION_PREFIX, system.trim());
+        let def = cx.ed.model.param_by_name(&name)?;
+        let mut keep = vec![];
+        for (t, id) in rows {
+            let now = match &def {
+                Some(d) => cx.ed.model.param_value_of(d, t, id)?.map(|v| v.text()).filter(|v| !v.trim().is_empty()),
+                None => None,
+            };
+            if now.as_deref() != code.as_deref() {
+                keep.push((t, id));
+            }
+        }
+        if keep.is_empty() {
+            let why = "nothing to change: every element has that code already".to_string();
+            return Err(PlanError(CmdError::wire(ErrorCode::NoEffect, why)));
+        }
+        rows = keep;
     }
     if let ModifyAct::Pin(on) = a {
         let mut keep = vec![];

@@ -151,7 +151,7 @@ Every interactive command is one row below, with one of these kinds.
 | `data.check` | api | `run_checks` | runs model checks, shows results |
 | `data.clash` | api | `clash` | opens clash window |
 | `data.clash_report` | dialog |  | opens clash window (report) |
-| `data.classify` | gap |  | assign classification codes dialog |
+| `data.classify` | api | `set_classification` | classification window; assign or clear a code |
 | `data.compare` | dialog |  | alias of data.compare_version |
 | `data.compare_version` | dialog |  | opens version diff view |
 | `data.export_3mf` | file |  | exports 3MF file |
