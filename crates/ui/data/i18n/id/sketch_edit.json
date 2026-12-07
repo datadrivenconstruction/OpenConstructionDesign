@@ -133,5 +133,7 @@
  "sketch_edit.seed_level2": "Tingkat 2",
  "sketch_edit.seed_floor_200": "Lantai 200",
  "sketch_edit.seed_section1": "Potongan 1",
- "sketch_edit.seed_section2": "Potongan 2"
+ "sketch_edit.seed_section2": "Potongan 2",
+ "sketch_edit.p_goes_to": "Nilai tampil di Properti dan di jadwal untuk: {cats}.",
+ "sketch_edit.p_goes_ifc": "Ekspor IFC menuliskannya ke set properti {pset}."
 }

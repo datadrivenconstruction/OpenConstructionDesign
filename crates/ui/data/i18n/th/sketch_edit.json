@@ -133,5 +133,7 @@
  "sketch_edit.seed_level2": "ระดับ 2",
  "sketch_edit.seed_floor_200": "พื้น 200",
  "sketch_edit.seed_section1": "หน้าตัด 1",
- "sketch_edit.seed_section2": "หน้าตัด 2"
+ "sketch_edit.seed_section2": "หน้าตัด 2",
+ "sketch_edit.p_goes_to": "ค่าจะแสดงในคุณสมบัติและในตารางของ: {cats}",
+ "sketch_edit.p_goes_ifc": "การส่งออก IFC จะเขียนลงในชุดคุณสมบัติ {pset}"
 }

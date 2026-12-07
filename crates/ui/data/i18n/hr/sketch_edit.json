@@ -133,5 +133,7 @@
  "sketch_edit.seed_level2": "Razina 2",
  "sketch_edit.seed_floor_200": "Pod 200",
  "sketch_edit.seed_section1": "Presjek 1",
- "sketch_edit.seed_section2": "Presjek 2"
+ "sketch_edit.seed_section2": "Presjek 2",
+ "sketch_edit.p_goes_to": "Vrijednosti se prikazuju u Svojstvima i u popisima za: {cats}.",
+ "sketch_edit.p_goes_ifc": "IFC izvoz zapisuje ih u skup svojstava {pset}."
 }

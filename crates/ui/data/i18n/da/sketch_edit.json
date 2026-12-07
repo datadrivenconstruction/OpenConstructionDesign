@@ -133,5 +133,7 @@
  "sketch_edit.seed_level2": "Etage 2",
  "sketch_edit.seed_floor_200": "Gulv 200",
  "sketch_edit.seed_section1": "Snit 1",
- "sketch_edit.seed_section2": "Snit 2"
+ "sketch_edit.seed_section2": "Snit 2",
+ "sketch_edit.p_goes_to": "Værdier vises i Egenskaber og i skemaer for: {cats}.",
+ "sketch_edit.p_goes_ifc": "IFC-eksporten skriver dem til egenskabssættet {pset}."
 }

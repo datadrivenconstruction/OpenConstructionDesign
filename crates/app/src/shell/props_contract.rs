@@ -268,6 +268,13 @@ fn row_widgets(d: &Drawn) -> Vec<(String, egui::Rect)> {
     rows
 }
 
+/// The value column: the left edge most rows share (the rightmost on a tie). A row grown left
+/// into its key cell (the type row) is not the column, even when it comes first.
+fn value_column(rows: &[(String, egui::Rect)]) -> Option<f32> {
+    let n = |x: f32| rows.iter().filter(|(_, r)| (r.left() - x).abs() <= EPS).count();
+    rows.iter().map(|(_, r)| r.left()).max_by(|a, b| n(*a).cmp(&n(*b)).then(a.total_cmp(b)))
+}
+
 fn column_violations(d: &Drawn) -> Vec<String> {
     let mut bad = vec![];
     if (d.panel.width() - d.asked.max(ui_kit::PROPS_MIN_W)).abs() > 1.0 {
@@ -277,15 +284,15 @@ fn column_violations(d: &Drawn) -> Vec<String> {
     if rows.is_empty() {
         bad.push("no value widget was found next to a key".to_string());
     }
-    if let Some((_, first)) = rows.first() {
+    if let Some(col) = value_column(&rows) {
         for (k, r) in &rows {
             // `kv_widget_w` grows a list left into the free part of its own key cell so a long
             // name stays whole: allowed only while it keeps clear of that key's text
             let key_end = d.keys.iter().find(|(kk, ..)| kk == k).map(|(_, kr, ..)| kr.right());
-            let grown = r.left() < first.left()
+            let grown = r.left() < col
                 && key_end.is_some_and(|e| r.left() >= e + ddc_ui::theme::layout::PROP_GAP - EPS);
-            if (r.left() - first.left()).abs() > EPS && !grown {
-                bad.push(format!("{k:?} value starts at x {} (first row {})", r.left(), first.left()));
+            if (r.left() - col).abs() > EPS && !grown {
+                bad.push(format!("{k:?} value starts at x {} (column {col})", r.left()));
             }
         }
     }
@@ -425,7 +432,7 @@ fn every_group_shares_one_value_column() {
 fn ru_min_keys_end_left_of_the_value_column() {
     let d = draw(Pick::Level, Lang::Ru, MIN);
     let rows = row_widgets(&d);
-    let x = rows.first().map(|(_, r)| r.left()).unwrap_or(0.0);
+    let x = value_column(&rows).unwrap_or(0.0);
     for (k, kr, _, _) in &d.keys {
         assert!(kr.right() <= x + EPS, "{k:?} {kr:?} overlaps the value column at {x}");
     }

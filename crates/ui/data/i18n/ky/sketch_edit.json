@@ -133,5 +133,7 @@
  "sketch_edit.seed_level2": "2-кабат",
  "sketch_edit.seed_floor_200": "Пол 200",
  "sketch_edit.seed_section1": "Кесим 1",
- "sketch_edit.seed_section2": "Кесим 2"
+ "sketch_edit.seed_section2": "Кесим 2",
+ "sketch_edit.p_goes_to": "Маанилер Касиеттерде жана бул категориялардын тизмелеринде көрүнөт: {cats}.",
+ "sketch_edit.p_goes_ifc": "IFC экспорту аларды {pset} касиеттер топтомуна жазат."
 }

@@ -133,5 +133,7 @@
  "sketch_edit.seed_level2": "লেভেল ২",
  "sketch_edit.seed_floor_200": "ফ্লোর 200",
  "sketch_edit.seed_section1": "সেকশন ১",
- "sketch_edit.seed_section2": "সেকশন ২"
+ "sketch_edit.seed_section2": "সেকশন ২",
+ "sketch_edit.p_goes_to": "মানগুলো বৈশিষ্ট্যে এবং এই শ্রেণির তালিকায় দেখা যায়: {cats}।",
+ "sketch_edit.p_goes_ifc": "IFC রপ্তানি এগুলো বৈশিষ্ট্য সেট {pset}-এ লেখে।"
 }

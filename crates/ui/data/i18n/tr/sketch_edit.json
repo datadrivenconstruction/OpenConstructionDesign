@@ -133,5 +133,7 @@
  "sketch_edit.seed_level2": "Kat 2",
  "sketch_edit.seed_floor_200": "Döşeme 200",
  "sketch_edit.seed_section1": "Kesit 1",
- "sketch_edit.seed_section2": "Kesit 2"
+ "sketch_edit.seed_section2": "Kesit 2",
+ "sketch_edit.p_goes_to": "Değerler Özellikler'de ve şu kategorilerin çizelgelerinde görünür: {cats}.",
+ "sketch_edit.p_goes_ifc": "IFC dışa aktarımı bunları {pset} özellik kümesine yazar."
 }

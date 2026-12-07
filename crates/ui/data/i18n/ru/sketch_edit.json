@@ -133,5 +133,7 @@
  "sketch_edit.seed_level2": "Этаж 2",
  "sketch_edit.seed_floor_200": "Пол 200",
  "sketch_edit.seed_section1": "Разрез 1",
- "sketch_edit.seed_section2": "Разрез 2"
+ "sketch_edit.seed_section2": "Разрез 2",
+ "sketch_edit.p_goes_to": "Значения видны в Свойствах и в спецификациях категорий: {cats}.",
+ "sketch_edit.p_goes_ifc": "Экспорт IFC записывает их в набор свойств {pset}."
 }

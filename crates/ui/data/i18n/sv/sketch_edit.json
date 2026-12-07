@@ -133,5 +133,7 @@
  "sketch_edit.seed_level2": "Våning 2",
  "sketch_edit.seed_floor_200": "Golv 200",
  "sketch_edit.seed_section1": "Sektion 1",
- "sketch_edit.seed_section2": "Sektion 2"
+ "sketch_edit.seed_section2": "Sektion 2",
+ "sketch_edit.p_goes_to": "Värden visas i Egenskaper och i förteckningar för: {cats}.",
+ "sketch_edit.p_goes_ifc": "IFC-exporten skriver dem till egenskapsuppsättningen {pset}."
 }

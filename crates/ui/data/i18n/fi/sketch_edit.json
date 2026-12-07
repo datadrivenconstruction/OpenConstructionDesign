@@ -133,5 +133,7 @@
  "sketch_edit.seed_level2": "Taso 2",
  "sketch_edit.seed_floor_200": "Lattia 200",
  "sketch_edit.seed_section1": "Leikkaus 1",
- "sketch_edit.seed_section2": "Leikkaus 2"
+ "sketch_edit.seed_section2": "Leikkaus 2",
+ "sketch_edit.p_goes_to": "Arvot näkyvät Ominaisuuksissa ja luetteloissa: {cats}.",
+ "sketch_edit.p_goes_ifc": "IFC-vienti kirjoittaa ne ominaisuusjoukkoon {pset}."
 }

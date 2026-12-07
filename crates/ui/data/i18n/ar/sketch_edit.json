@@ -133,5 +133,7 @@
  "sketch_edit.seed_level2": "المستوى 2",
  "sketch_edit.seed_floor_200": "أرضية 200",
  "sketch_edit.seed_section1": "المقطع 1",
- "sketch_edit.seed_section2": "المقطع 2"
+ "sketch_edit.seed_section2": "المقطع 2",
+ "sketch_edit.p_goes_to": "تظهر القيم في الخصائص وفي جداول: {cats}.",
+ "sketch_edit.p_goes_ifc": "يكتبها تصدير IFC في مجموعة الخصائص {pset}."
 }

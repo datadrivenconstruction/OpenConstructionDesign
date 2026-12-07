@@ -133,5 +133,7 @@
  "sketch_edit.seed_level2": "تراز 2",
  "sketch_edit.seed_floor_200": "کف 200",
  "sketch_edit.seed_section1": "برش 1",
- "sketch_edit.seed_section2": "برش 2"
+ "sketch_edit.seed_section2": "برش 2",
+ "sketch_edit.p_goes_to": "مقادیر در ویژگی‌ها و در جدول‌های این دسته‌ها دیده می‌شوند: {cats}.",
+ "sketch_edit.p_goes_ifc": "خروجی IFC آن‌ها را در مجموعه ویژگی {pset} می‌نویسد."
 }

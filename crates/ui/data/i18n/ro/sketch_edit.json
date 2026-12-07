@@ -133,5 +133,7 @@
  "sketch_edit.seed_level2": "Nivelul 2",
  "sketch_edit.seed_floor_200": "Planșeu 200",
  "sketch_edit.seed_section1": "Secțiunea 1",
- "sketch_edit.seed_section2": "Secțiunea 2"
+ "sketch_edit.seed_section2": "Secțiunea 2",
+ "sketch_edit.p_goes_to": "Valorile apar în Proprietăți și în tabelele pentru: {cats}.",
+ "sketch_edit.p_goes_ifc": "Exportul IFC le scrie în setul de proprietăți {pset}."
 }

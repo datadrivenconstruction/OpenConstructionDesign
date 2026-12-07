@@ -133,5 +133,7 @@
  "sketch_edit.seed_level2": "Verdieping 2",
  "sketch_edit.seed_floor_200": "Vloer 200",
  "sketch_edit.seed_section1": "Doorsnede 1",
- "sketch_edit.seed_section2": "Doorsnede 2"
+ "sketch_edit.seed_section2": "Doorsnede 2",
+ "sketch_edit.p_goes_to": "Waarden verschijnen in Eigenschappen en in staten van: {cats}.",
+ "sketch_edit.p_goes_ifc": "De IFC-export schrijft ze in de eigenschappenset {pset}."
 }

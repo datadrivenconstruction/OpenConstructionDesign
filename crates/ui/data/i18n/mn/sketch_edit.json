@@ -133,5 +133,7 @@
  "sketch_edit.seed_level2": "Давхар 2",
  "sketch_edit.seed_floor_200": "Шал 200",
  "sketch_edit.seed_section1": "Огтлолт 1",
- "sketch_edit.seed_section2": "Огтлолт 2"
+ "sketch_edit.seed_section2": "Огтлолт 2",
+ "sketch_edit.p_goes_to": "Утгууд Шинж чанарт болон эдгээр ангиллын хүснэгтэд харагдана: {cats}.",
+ "sketch_edit.p_goes_ifc": "IFC экспорт тэдгээрийг {pset} шинж чанарын багцад бичнэ."
 }
