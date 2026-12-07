@@ -789,6 +789,44 @@ fn coordinate_system_survives_export_and_import() {
     assert_eq!(keep.site().unwrap().crs_code, "EPSG:2056");
 }
 
+#[test]
+fn ifc2x3_keeps_the_georeference_on_the_site_as_the_guide_for_ifc2x3_says() {
+    let t = export_ifc_with(&house(), &opts(IfcSchema::Ifc2x3)).unwrap().0;
+    assert!(!t.contains("IFCMAPCONVERSION(") && !t.contains("IFCPROJECTEDCRS("), "IFC4-only entities in IFC2X3");
+    let site = attrs(&t, "IFCSITE");
+    assert!(site[9].starts_with("(48,") && site[10].starts_with("(11,"), "RefLatitude/RefLongitude: {site:?}");
+    assert_eq!(site[11], "520.", "RefElevation");
+    let line_of = |id: &str| t.lines().find(|l| l.starts_with(&format!("{id}="))).unwrap_or_else(|| panic!("no {id}"));
+    let site_id = t.lines().find(|l| l.contains("=IFCSITE(")).unwrap().split('=').next().unwrap().to_string();
+    // property name -> value of one set, which must be related to the site
+    let set = |name: &str| -> Vec<(String, String)> {
+        let pset = t.lines().find(|l| l.contains("=IFCPROPERTYSET(") && l.contains(&format!("'{name}'"))).unwrap_or_else(|| panic!("no {name}"));
+        let pid = pset.split('=').next().unwrap();
+        let rel = t.lines().find(|l| l.contains("=IFCRELDEFINESBYPROPERTIES(") && l.trim_end().ends_with(&format!(",{pid});"))).unwrap();
+        assert!(rel.contains(&format!("({site_id})")), "{name} is not on the site: {rel}");
+        let ps = &pset[pset.rfind('(').unwrap() + 1..pset.rfind(')').unwrap() - 1];
+        ps.split(',')
+            .map(|id| {
+                let a = attrs(line_of(id), "IFCPROPERTYSINGLEVALUE");
+                (a[0].trim_matches('\'').to_string(), a[2].clone())
+            })
+            .collect()
+    };
+    let map = set("ePSet_MapConversion");
+    let val = |s: &[(String, String)], n: &str| s.iter().find(|(k, _)| k == n).map(|(_, v)| v.clone()).unwrap_or_else(|| panic!("no {n} in {s:?}"));
+    assert_eq!(val(&map, "Eastings"), "IFCLENGTHMEASURE(691000.)");
+    assert_eq!(val(&map, "Northings"), "IFCLENGTHMEASURE(5335000.)");
+    assert_eq!(val(&map, "OrthogonalHeight"), "IFCLENGTHMEASURE(520.)");
+    let num = |v: String| v[v.find('(').unwrap() + 1..v.len() - 1].parse::<f64>().unwrap();
+    let a = 20f64.to_radians();
+    assert!((num(val(&map, "XAxisAbscissa")) - a.cos()).abs() < 1e-6 && (num(val(&map, "XAxisOrdinate")) + a.sin()).abs() < 1e-6, "{map:?}");
+    assert_eq!(num(val(&map, "Scale")), 1.0);
+    let crs = set("ePSet_ProjectedCRS");
+    assert_eq!(val(&crs, "Name"), "IFCLABEL('EPSG:32632')");
+    assert_eq!(val(&crs, "Description"), "IFCTEXT('WGS 84 / UTM zone 32N')");
+    assert_eq!(val(&crs, "MapUnit"), "IFCLABEL('METRE')");
+}
+
 /// Top-level attributes of the STEP line that holds `class`.
 fn attrs(t: &str, class: &str) -> Vec<String> {
     let l = t
