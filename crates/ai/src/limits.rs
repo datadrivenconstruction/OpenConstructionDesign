@@ -20,6 +20,8 @@ pub enum Unit {
     Millis,
     Pixels,
     Metres,
+    /// Hundredths of the connection's currency.
+    Cents,
 }
 
 impl Unit {
@@ -33,6 +35,7 @@ impl Unit {
             Unit::Millis => "ms",
             Unit::Pixels => "px",
             Unit::Metres => "m",
+            Unit::Cents => "cents",
         }
     }
 }
@@ -195,6 +198,8 @@ limits! {
         tools: [], doc: "", src: [];
     WALL_S = "wall_s", 600, Seconds, project(10, 86_400), "a turn that never ends blocks the chat",
         tools: [], doc: "", src: [];
+    PROJECT_COST_CAP = "project_cost_cap", 500, Cents, project(0, 100_000_000), "AI requests cost money; the project stops before a request would pass it, 0 turns it off; changed with Limit in the AI panel, in project settings or by --project-cap-usd",
+        tools: [], doc: "", src: ["app/src/ai/cost_guard.rs::DEFAULT_CAP"];
     RESULT_CHARS = "result_chars", 6000, Chars, project(500, 1_000_000), "a tool result rides in every later request",
         tools: [], doc: "", src: [];
     PLAN_CONFIRM = "plan_confirm", 500, Count, project(1, 10_000_000), "a plan touching more elements asks for Allow large",
@@ -630,7 +635,6 @@ mod tests {
         "app/src/ai/mep_tools.rs::MAX_SIZE_MM",   // valid range of a pipe or duct size, not a reply cap
         "app/src/ai/mep_tools.rs::MAX_SLOPE_PCT", // valid range of a drain slope
         "app/src/ai/modify_cmds.rs::MAX_SHIFT_M", // a move longer than this is a unit mistake
-        "app/src/ai/cost_guard.rs::DEFAULT_CAP", // money per project, kept in the project and set by the person
     ];
 
     #[test]
