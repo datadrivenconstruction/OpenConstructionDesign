@@ -10,7 +10,7 @@ use ddc_model::{ViewKey, GFX_CATEGORIES};
 use serde_json::Value as J;
 
 use super::modify_cmds::{add_op, bad, finite};
-use super::modify_plan::{levels, ToolAct};
+use super::modify_plan::{levels, with_far, ToolAct};
 use super::plan::PlanOp;
 use super::session::{Core, Done};
 
@@ -66,7 +66,8 @@ pub fn set_view_visibility(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done,
     add_op(c, a, cx, PlanOp::Tool(ToolAct::ViewVisibility { view, category, visible }))
 }
 
-/// `set_view_crop`: a view's crop region set or cleared, as view properties and the frame on the plan do.
+/// `set_view_crop`: a view's crop region set or cleared, as view properties and the frame on the
+/// canvas do, and a section's far clip depth, as the V/V window sets it.
 pub fn set_view_crop(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let view = view_arg(c, a)?;
     if view == ViewKey::ThreeD {
@@ -76,9 +77,18 @@ pub fn set_view_crop(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
         J::Null => false,
         v => v.as_bool().ok_or_else(|| bad("clear", "needs true or false"))?,
     };
+    let far = match &a["far"] {
+        J::Null => None,
+        v => match (v.as_f64().filter(|f| f.is_finite() && *f >= 0.0), view) {
+            (None, _) => return Err(bad("far", "needs a depth in metres, 0 to turn the far clip off")),
+            (Some(_), ViewKey::Plan(_)) => return Err(bad("far", "only a section or elevation has a far clip")),
+            (Some(f), _) => Some(f),
+        },
+    };
     let crop = match (&a["crop"], clear) {
-        (J::Null, true) => None,
-        (J::Null, false) => return Err(bad("crop", "give crop [x0, y0, x1, y1] in metres, or clear: true")),
+        (J::Null, true) => Some(None),
+        (J::Null, false) if far.is_some() => None,
+        (J::Null, false) => return Err(bad("crop", "give crop [x0, y0, x1, y1] in metres, clear: true or far")),
         (_, true) => return Err(bad("clear", "give crop or clear, not both")),
         (v, false) => {
             let n: Option<Vec<f64>> = v.as_array().and_then(|x| x.iter().map(finite).collect());
@@ -88,14 +98,22 @@ pub fn set_view_crop(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
                     if b[2] - b[0] < ddc_model::drawq::MIN_CROP || b[3] - b[1] < ddc_model::drawq::MIN_CROP {
                         return Err(bad("crop", "needs a box at least 0.1 m a side"));
                     }
-                    Some(b)
+                    Some(Some(b))
                 }
                 _ => return Err(bad("crop", "needs [x0, y0, x1, y1] in metres")),
             }
         }
     };
-    if c.ed.model.view_crop(view).map_err(|e| e.to_string())? == crop {
-        return Err(CmdError::wire(ErrorCode::NoEffect, "that view has that crop region already"));
+    let now = c.ed.model.view_crop(view).map_err(|e| e.to_string())?;
+    let far_same = match (far, view) {
+        (Some(f), ViewKey::Section(id)) => {
+            let s = c.ed.model.view_def(id).map_err(|e| e.to_string())?;
+            with_far(s.clone(), f) == s
+        }
+        _ => true,
+    };
+    if crop.is_none_or(|x| x == now) && far_same {
+        return Err(CmdError::wire(ErrorCode::NoEffect, "that view has that crop region and far clip already"));
     }
-    add_op(c, a, cx, PlanOp::Tool(ToolAct::ViewCrop { view, crop }))
+    add_op(c, a, cx, PlanOp::Tool(ToolAct::ViewCrop { view, crop, far }))
 }

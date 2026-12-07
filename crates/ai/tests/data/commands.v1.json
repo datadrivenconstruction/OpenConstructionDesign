@@ -15752,7 +15752,7 @@
         "additionalProperties": false,
         "properties": {
           "clear": {
-            "description": "true removes the crop region; give crop or clear",
+            "description": "true removes the crop region; give crop, clear or far",
             "type": "boolean"
           },
           "crop": {
@@ -15762,6 +15762,10 @@
             },
             "maxItems": 4,
             "type": "array"
+          },
+          "far": {
+            "description": "A section or elevation: far clip depth in metres, beyond it nothing is drawn; 0 turns the far clip off",
+            "type": "number"
           },
           "title": {
             "description": "Item title, shown to the person",
@@ -15881,10 +15885,10 @@
           }
         ]
       },
-      "summary": "Plan: set or clear the crop region of a plan or section view, as view properties and the crop frame on the plan do; the view, its sheets and prints show only what is inside. One undo step.",
+      "summary": "Plan: set or clear the crop region of a plan or section view, as view properties and the crop frame on the plan do; the view, its sheets and prints show only what is inside; a section or elevation also takes its far clip depth. One undo step.",
       "surface": "all",
       "text": "api.cmd.set_view_crop",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": true,

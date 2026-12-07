@@ -1050,7 +1050,8 @@ fn set_view_crop() -> Schema {
         ("why", why()),
         ("view", desc("A view: 3d, a level name or level:ID for its plan, a section or elevation name or view:ID; not 3d", str_max(120))),
         ("crop", opt(desc("[x0, y0, x1, y1] in metres, view coordinates (on a plan the model x and y); at least 0.1 m a side", arr_max(num(), 4)))),
-        ("clear", opt(desc("true removes the crop region; give crop or clear", bool_()))),
+        ("clear", opt(desc("true removes the crop region; give crop, clear or far", bool_()))),
+        ("far", opt(desc("A section or elevation: far clip depth in metres, beyond it nothing is drawn; 0 turns the far clip off", num()))),
     ])
 }
 
@@ -2544,7 +2545,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("set_material", "Plan: set how a material looks in 3D: a library class (look), a colour #RRGGBB, a built-in texture with its tile in metres, and surface values roughness, metallic, opacity and ior. A new name becomes a project material. Assign it to elements by name in layers, create_geometry parts and fields. Already so: no_effect.", set_material).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("set_georef", "Plan: set the georeference of the project: base point (eastings, northings, height) in a coordinate system, true north rotation and scale. Only the values given change. It is written to IFC as IfcMapConversion and IfcProjectedCRS; without a crs nothing is written.", set_georef).plan_item().with_effect(Effect::Overwrites),
     propose("set_view_visibility", "Plan: show or hide a category in one view, as the visibility window does; the view keeps it and its sheets and prints follow. One undo step.", set_view_visibility).plan_item().with_effect(Effect::Overwrites),
-    propose("set_view_crop", "Plan: set or clear the crop region of a plan or section view, as view properties and the crop frame on the plan do; the view, its sheets and prints show only what is inside. One undo step.", set_view_crop).plan_item().with_effect(Effect::Overwrites),
+    propose("set_view_crop", "Plan: set or clear the crop region of a plan or section view, as view properties and the crop frame on the plan do; the view, its sheets and prints show only what is inside; a section or elevation also takes its far clip depth. One undo step.", set_view_crop).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose(ELEM_SET, ELEM_SET_HELP, elem_set).plan_item().with_effect(Effect::Overwrites).at_version(3),
     propose(ELEM_SET_TYPE, ELEM_SET_TYPE_HELP, elem_set_type).plan_item().with_effect(Effect::Overwrites),
     propose("create_terrain", "Plan: a terrain (toposolid) through survey points, or a plane over an outline at a height with a slope; the answer names it as toposolid:ID. generate_project with site.terrain \"model\" then sets the building on it.", create_terrain).plan_item().at_version(3),
@@ -3244,6 +3245,8 @@ mod tests {
         bad("set_view_visibility", json!({ "title": "No ducts", "view": "L1", "category": "mep_run" }));
         ok("set_view_crop", json!({ "title": "Core", "view": "level:1", "crop": [0.0, 0.0, 6.0, 6.0] }));
         ok("set_view_crop", json!({ "title": "Whole", "view": "L1", "clear": true }));
+        ok("set_view_crop", json!({ "title": "Near", "view": "view:3", "far": 4.5 }));
+        bad("set_view_crop", json!({ "title": "Near", "view": "view:3", "far": "deep" }));
         bad("set_view_crop", json!({ "title": "Core", "view": "L1", "crop": "small" }));
         ok("set_material", json!({ "title": "Steel", "name": "steel S355", "look": "steel", "color": "#8a9097", "texture": "metal", "tile": 1.0 }));
         ok("set_material", json!({ "title": "Rough", "name": "steel S355", "roughness": 0.8, "metallic": 0.0, "ior": 1.5 }));
