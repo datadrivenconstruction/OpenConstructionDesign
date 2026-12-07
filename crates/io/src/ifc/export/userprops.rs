@@ -41,8 +41,7 @@ fn standard(set: &str, name: &str) -> Option<Std> {
 }
 
 /// Derived from the file itself on import; writing them back would duplicate its sets.
-// the export writes the standard quantity sets itself: Qto_*, and BaseQuantities (all of IFC2X3)
-const SKIP: [&str; 5] = ["IFC.", "Material.", "DDC_", "Qto_", "BaseQuantities."];
+const SKIP: [&str; 4] = ["IFC.", "Material.", "DDC_", "Qto_"];
 
 enum Unit {
     /// Project unit, or a unit the reader takes from the measure type: `$`.
