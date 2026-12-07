@@ -14,6 +14,3 @@ ddc-io sample_wall_opening_keeps_the_source_data
 ddc-io style_a_ifc4_keeps_the_source_data
 ddc-io style_b_ifc2x3_keeps_the_source_data
 
-# 2026-12-06: IFC round trip: a slab type's property sets are folded into its slabs on import and
-# not written back on the type the model keeps under the file's id
-ddc-io type_objects_keep_their_property_sets
