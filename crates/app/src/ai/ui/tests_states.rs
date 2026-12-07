@@ -1684,6 +1684,7 @@ fn tall_draft(ed: &Editor) -> Facts {
             el: Some(("wall".to_string(), i)),
             text_key: "ai.issue.integrity",
             args: vec![],
+            names: vec![],
         })
         .collect();
     facts(Arc::new(p), true, false)
