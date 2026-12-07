@@ -208,8 +208,7 @@ pub fn parse_jobs(text: &str, base: &Path) -> Result<Vec<Job>, String> {
             Err(m) => (j["file"].as_str().map(path).unwrap_or_default(), vec![], Some(m)),
         };
         out.push(Job {
-            // a job without an id is named by its place, so its log line still says which job
-            id: Some(j["id"].as_str().map_or_else(|| format!("job-{n}"), String::from)),
+            id: j["id"].as_str().map(String::from),
             file,
             info: j["info"].as_bool().unwrap_or(false),
             exports,
