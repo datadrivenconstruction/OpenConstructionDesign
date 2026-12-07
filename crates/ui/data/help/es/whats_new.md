@@ -1,5 +1,28 @@
 # Novedades
 
+## 1.7.3
+- Los valores por defecto de barandillas, escaleras y rampas siguen el país del proyecto; las nubes de revisión llegan a la tabla de revisiones del plano.
+- Imprimir sin planos ofrece planos de planta o un plano nuevo.
+- Las exportaciones largas y los planes de IA muestran una tarjeta de tarea con el progreso y Cancelar; un plan cancelado deja el modelo como estaba.
+- La copia de un proyecto de un colega se puede fusionar, también con el asistente.
+- La exportación IFC comprueba cada nombre que escribe con el esquema IFC 4.3.
+
+## 1.7.2
+- Una sola vía de edición para las personas y el asistente: materiales, planos, vistas, ejes, uniones y parámetros de masa están al alcance de ambos.
+- Visibilidad y región de recorte por vista; recorridos de instalaciones en plantas y planos; las tablas de planificación son vistas del proyecto.
+- Un escritor DWG propio en Archivo > Exportar, en la ventana de planos y en el asistente, también en el navegador.
+- COBie recibe una hoja Contact; la georreferencia conserva la escala y los sistemas de coordenadas que solo tienen nombre.
+- Cada panel se pliega con un mismo control; la cinta se lee de derecha a izquierda en árabe.
+- Los avisos de deshacer y rehacer nombran la acción, y las importaciones son pasos de deshacer.
+
+## 1.7.1
+- Tras cada Aplicar se comprueban los elementos tocados y los hallazgos aparecen bajo el recibo; deshacer, rehacer y los pasos recientes funcionan con el asistente.
+- Las escaleras abren su hueco en el forjado en un solo paso de deshacer y ajustan contrahuella, huella y anchura al país del proyecto.
+- Los planos de planta reciben cotas y etiquetas de una sola herramienta, apartan las cifras de los círculos de ejes y dibujan cada trama de material.
+- La exportación IFC escribe cantidades base, tipos, colores y conjuntos de propiedades de cubiertas, techos, escaleras e instalaciones.
+- Los pinzamientos de instalaciones estiran los extremos de los recorridos y aceptan un ángulo final escrito; el mobiliario acepta el giro en grados.
+- El programa busca una versión más nueva en las publicaciones de GitHub y pregunta una vez antes de conectarse.
+
 ## 1.7.0
 - El primer inicio pregunta el idioma y las unidades, ajusta su ventana a la pantalla y conserva una pregunta hecha sin un modelo de IA hasta que se conecte el asistente.
 - Los menús, las indicaciones y la ayuda nombran las teclas de Mac en un Mac; la tarjeta de inicio conserva sus líneas en todos los idiomas, de derecha a izquierda donde el idioma se lee así.

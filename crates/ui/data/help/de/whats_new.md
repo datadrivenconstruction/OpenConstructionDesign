@@ -1,5 +1,28 @@
 # Neuigkeiten
 
+## 1.7.3
+- Standardwerte für Geländer, Treppen und Rampen folgen dem Land des Projekts; Revisionswolken erscheinen in der Revisionstabelle des Plans.
+- Drucken ohne Pläne bietet Grundrisspläne oder einen neuen Plan an.
+- Lange Exporte und KI-Pläne zeigen eine Aufgabenkarte mit Fortschritt und Abbrechen; ein abgebrochener Plan lässt das Modell unverändert.
+- Die Kopie eines Projekts von einem Kollegen kann zusammengeführt werden, auch über den Assistenten.
+- Der IFC-Export prüft jeden geschriebenen Namen gegen das IFC-4.3-Schema.
+
+## 1.7.2
+- Ein Bearbeitungsweg für Menschen und den Assistenten: Materialien, Pläne, Ansichten, Achsen, Verbindungen und Massenparameter sind für beide erreichbar.
+- Sichtbarkeit und Zuschnittbereich je Ansicht; Haustechnik-Leitungen in Grundrissen und Plänen; Bauteillisten sind Projektansichten.
+- Ein eigener DWG-Schreiber in Datei > Exportieren, im Planfenster und im Assistenten, auch im Browser.
+- COBie erhält ein Contact-Blatt; die Georeferenz behält Maßstab und Koordinatensysteme, die nur einen Namen haben.
+- Jedes Panel klappt über ein gemeinsames Element ein; das Menüband liest sich im Arabischen von rechts nach links.
+- Meldungen zu Rückgängig und Wiederholen nennen die Aktion, und Importe sind Rückgängig-Schritte.
+
+## 1.7.1
+- Nach jedem Anwenden werden die betroffenen Elemente geprüft und Befunde unter der Quittung gezeigt; Rückgängig, Wiederholen und letzte Schritte funktionieren über den Assistenten.
+- Treppen schneiden ihr Treppenloch in einem Rückgängig-Schritt in die Decke und passen Steigung, Auftritt und Breite an das Land des Projekts an.
+- Grundrisspläne erhalten Maße und Beschriftungen aus einem Werkzeug, halten Zahlen von Achsenkreisen fern und zeichnen jede Materialschraffur.
+- Der IFC-Export schreibt Basismengen, Typen, Farben und Eigenschaftssätze für Dächer, Decken, Treppen und Haustechnik.
+- Griffe an Leitungen strecken Leitungsenden und nehmen einen eingegebenen Endwinkel an; Möbel nehmen die Drehung in Grad an.
+- Das Programm sucht in den GitHub-Releases nach einer neueren Version und fragt einmal, bevor es sich verbindet.
+
 ## 1.7.0
 - Der erste Start fragt nach Sprache und Einheiten, passt sein Fenster an den Bildschirm an und merkt sich eine ohne KI-Modell gestellte Frage, bis der Assistent verbunden ist.
 - Menüs, Hinweise und Hilfe nennen auf einem Mac die Mac-Tasten; die Startkarte hält ihre Zeilen in jeder Sprache, von rechts nach links, wo die Sprache so gelesen wird.
