@@ -186,6 +186,15 @@ fn wizard_steps(lang: Lang) {
                 let raw = sh.settle();
                 let p = modal_part(raw, &blank);
                 let tag = format!("wizard {step} {} {lang:?} {size:?}", l.id);
+                if step == 3 {
+                    eprintln!("DIAG {tag}: inner {:?}", p.inner);
+                    for c in &p.controls {
+                        eprintln!("DIAG {tag} ctl {:?} {:?} {:?}", c.role, c.label, c.rect);
+                    }
+                    for (s, r) in &p.spans {
+                        eprintln!("DIAG {tag} span {:?} {r:?}", s.chars().take(40).collect::<String>());
+                    }
+                }
                 report(&tag, faults(&p, size), &mut all);
                 let cat = &sh.app.sh.cat;
                 let named = |label: &str| p.controls.iter().any(|c| c.label == label);
