@@ -50,6 +50,7 @@
  "data_export.dwgpick.layer": "{layer} катмары: тандалган примитивдер {n}",
  "data_export.info.doc_lang_ui": "Интерфейстей",
  "data_export.info.doc_lang": "Чийме тили",
+ "data_export.info.length_unit": "Узундук бирдиги (IFC)",
  "data_export.info.scale": "Картанын масштабы",
  "data_export.info.crs_code": "КС коду",
  "data_export.info.crs_name": "КС аталышы",

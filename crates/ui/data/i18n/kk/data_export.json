@@ -50,6 +50,7 @@
  "data_export.dwgpick.layer": "{layer} қабаты: таңдалған примитивтер {n}",
  "data_export.info.doc_lang_ui": "Интерфейс сияқты",
  "data_export.info.doc_lang": "Сызба тілі",
+ "data_export.info.length_unit": "Ұзындық бірлігі (IFC)",
  "data_export.info.scale": "Карта масштабы",
  "data_export.info.crs_code": "КЖ коды",
  "data_export.info.crs_name": "КЖ атауы",

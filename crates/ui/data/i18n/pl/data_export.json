@@ -50,6 +50,7 @@
  "data_export.dwgpick.layer": "Warstwa {layer}: zaznaczone prymitywy {n}",
  "data_export.info.doc_lang_ui": "Jak interfejs",
  "data_export.info.doc_lang": "Język rysunku",
+ "data_export.info.length_unit": "Jednostka długości (IFC)",
  "data_export.info.scale": "Skala mapy",
  "data_export.info.crs_code": "Kod układu współrzędnych",
  "data_export.info.crs_name": "Nazwa układu współrzędnych",

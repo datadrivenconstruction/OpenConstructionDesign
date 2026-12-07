@@ -23,6 +23,7 @@
  "api.cmd.edit_mass": "Lisab massile ajaloosammu: tõmme, mustand, kest, ümardus, faas, nihe või jagamine",
  "api.cmd.mass_to_family": "Loob massi ajajoonest komponendiperekonna",
  "api.cmd.set_georef": "Georeferentsi määramine: baaspunkt, pööre, mõõtkava, koordinaatsüsteem",
+ "api.cmd.set_project_units": "Projekti pikkusühiku määramine IFC-failidele",
  "api.cmd.set_view_visibility": "Kategooria kuvamine või peitmine vaates",
  "api.cmd.set_view_crop": "Vaate kärpimisala määramine või eemaldamine",
  "api.cmd.set_view_props": "Muuda vaate mõõtkava, detailsuse taset, vaate ulatust, kauget kärpimist või malli",

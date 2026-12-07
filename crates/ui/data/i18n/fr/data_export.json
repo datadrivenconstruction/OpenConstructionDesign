@@ -50,6 +50,7 @@
  "data_export.dwgpick.layer": "Calque {layer} : primitives sélectionnées {n}",
  "data_export.info.doc_lang_ui": "Comme l'interface",
  "data_export.info.doc_lang": "Langue du dessin",
+ "data_export.info.length_unit": "Unité de longueur (IFC)",
  "data_export.info.scale": "Échelle de la carte",
  "data_export.info.crs_code": "Code du SRC",
  "data_export.info.crs_name": "Nom du SRC",

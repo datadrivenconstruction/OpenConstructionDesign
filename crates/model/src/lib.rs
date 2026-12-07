@@ -517,7 +517,7 @@ pub use project::{
     autosave_file, open_project_copy, probe_project, remove_db_files, replace_file,
     save_project_file, LockError, OpenedCopy, ProjectError, ProjectLock, PROJECT_EXT, RENAME_WAIT,
 };
-pub use project_info::{read_info as read_project_info, write_in_batch as write_project_info_in_batch, ProjectInfo};
+pub use project_info::{read_info as read_project_info, write_in_batch as write_project_info_in_batch, ProjectInfo, LENGTH_UNITS};
 pub use project_logo::{png_size, MAX_LOGO_BYTES};
 pub use purge::{PurgeItem, PURGE_TABLES};
 pub use saved_filters::{LEGACY_FILTER_MARK, SAVED_FILTERS_KEY};

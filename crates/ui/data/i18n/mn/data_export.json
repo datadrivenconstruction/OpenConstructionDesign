@@ -50,6 +50,7 @@
  "data_export.dwgpick.layer": "Давхарга {layer}: сонгогдсон элемент {n}",
  "data_export.info.doc_lang_ui": "Интерфейсийн дагуу",
  "data_export.info.doc_lang": "Зургийн хэл",
+ "data_export.info.length_unit": "Уртын нэгж (IFC)",
  "data_export.info.scale": "Газрын зургийн масштаб",
  "data_export.info.crs_code": "КС код",
  "data_export.info.crs_name": "КС нэр",

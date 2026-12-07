@@ -210,6 +210,20 @@ pub fn set_georef(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     add_op(c, a, cx, PlanOp::Tool(ToolAct::Georef(edit)))
 }
 
+/// `set_project_units`: the project length unit through `set_project_length_unit`, the setter
+/// the Project information window calls too. The metre is stored as no unit.
+pub fn set_project_units(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    let u = a["length_unit"].as_str().map(str::trim).ok_or_else(|| bad("length_unit", "needs m, mm, cm, ft or in"))?;
+    if !ddc_model::LENGTH_UNITS.contains(&u) {
+        return Err(bad("length_unit", "needs m, mm, cm, ft or in"));
+    }
+    let unit = (u != "m").then(|| u.to_string());
+    if unit == c.ed.model.project_length_unit().map_err(|e| e.to_string())? {
+        return Err(bad("length_unit", "the project already has this unit"));
+    }
+    add_op(c, a, cx, PlanOp::Tool(ToolAct::LengthUnit(unit)))
+}
+
 /// `set_value_source`: where a value comes from: link, page, quote, confidence, attachment.
 pub fn set_value_source(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let r = a["ref"].as_str().map(str::trim).ok_or_else(|| bad("ref", "needs table:id, wall:5"))?;
