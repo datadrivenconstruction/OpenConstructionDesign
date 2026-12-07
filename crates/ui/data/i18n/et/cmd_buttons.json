@@ -15,5 +15,8 @@
  "cmd_buttons.table.opened": "Tabel avati mudeli kõrval",
  "cmd_buttons.circuits.tip": "Ava selle mudeli elektriahelate loend",
  "cmd_buttons.plan.already": "Olete juba plaanivaates",
- "cmd_buttons.table.already": "Tabel on juba avatud"
+ "cmd_buttons.table.already": "Tabel on juba avatud",
+ "cmd_buttons.select_all.none": "Valida pole midagi",
+ "cmd_buttons.level.above_none": "Ülemist korrust pole",
+ "cmd_buttons.level.below_none": "Alumist korrust pole"
 }
