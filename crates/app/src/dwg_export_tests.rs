@@ -153,3 +153,22 @@ fn put_is_atomic_and_cancel_leaves_the_old_file() {
     assert_eq!(std::fs::read(d.join("b.dwg")).unwrap(), b"one");
     let _ = std::fs::remove_dir_all(&d);
 }
+
+/// Windows: a target a CAD viewer holds open without sharing keeps its content; the export goes
+/// under a free name beside it.
+#[cfg(windows)]
+#[test]
+fn put_beside_a_target_held_open_keeps_the_old_file() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let d = dir("held");
+    let t = d.join("h.dwg");
+    std::fs::write(&t, b"old").unwrap();
+    let held = std::fs::OpenOptions::new().read(true).share_mode(0).open(&t).unwrap();
+    let (p, beside) = put(&t, b"new", || false).unwrap();
+    assert!(beside, "the held file is not replaced");
+    assert_ne!(p, t);
+    assert_eq!(std::fs::read(&p).unwrap(), b"new");
+    drop(held);
+    assert_eq!(std::fs::read(&t).unwrap(), b"old");
+    let _ = std::fs::remove_dir_all(&d);
+}
