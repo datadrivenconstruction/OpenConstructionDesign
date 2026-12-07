@@ -207,6 +207,7 @@ jobs:
         env:
           # the log is read by line patterns
           CARGO_TERM_COLOR: never
+          CI_TIER: generator
           # the ddc-io writer tests leave their .dwg files here for the independent reader below
           DDC_DWG_SAMPLES: ${{ runner.temp }}/dwg
         run: |
@@ -216,13 +217,13 @@ jobs:
               ddc-app|ddc-cli|ddc-web-editor) [ -n "${{ inputs.crates }}" ] || continue ;;
             esac
             echo "== cargo test -p $p" >> check.log
-            rc=0; python tools/known_tests.py run "$p" --out . -- --locked >> check.log 2>&1 || rc=$?; echo "[$p] exit $rc" >> check.log
+            rc=0; python tools/known_tests.py run "$p" --out . -- --locked --features generator >> check.log 2>&1 || rc=$?; echo "[$p] exit $rc" >> check.log
           done
           if [ -n "$app_filter" ]; then
             app_built=1
             echo "== cargo test -p ddc-app $app_filter" >> check.log
             # the filters are words: left unquoted on purpose
-            rc=0; python tools/known_tests.py run ddc-app --out . -- --locked -- $app_filter > app_tests.log 2>&1 || rc=$?
+            rc=0; python tools/known_tests.py run ddc-app --out . -- --locked --features generator -- $app_filter > app_tests.log 2>&1 || rc=$?
             cat app_tests.log >> check.log; echo "[ddc-app filter] exit $rc" >> check.log
             # a word that names no test (a typo, a renamed test) must not look like a green check
             skip=
