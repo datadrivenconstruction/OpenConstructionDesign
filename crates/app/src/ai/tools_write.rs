@@ -632,31 +632,22 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
     if matches!(cat, "wall" | "curtain") {
         if let (Ok(a), Ok(b)) = (p2(&o["a"], "a"), p2(&o["b"], "b")) {
             if (a.0 - b.0).hypot(a.1 - b.1) < 1e-6 {
-                return Err(CmdError::wire(ErrorCode::InvalidArgs, format!("a and b are the same point: a {cat} needs two different ends")));
+                return Err(CmdError::wire(ErrorCode::InvalidArgs, format!("a and b are the same point [{}, {}]: a {cat} needs two different points", a.0, a.1)));
             }
         }
     }
     let dl = c.view.level;
     let level = level_of(c, o, "level", dl)?;
     Ok(match cat {
-        "wall" => {
-            let (a, b) = (p2(&o["a"], "a")?, p2(&o["b"], "b")?);
-            if (a.0 - b.0).hypot(a.1 - b.1) < 1e-6 {
-                return Err(CmdError::wire(
-                    ErrorCode::InvalidArgs,
-                    format!("a wall needs two different points: a and b are both [{}, {}]", a.0, a.1),
-                ));
-            }
-            NewElem::Wall {
-                level,
-                a,
-                b,
-                base_offset: f(o, "base_offset", 0.0)?,
-                height: pos(o, "height", STOREY)?,
-                wtype: type_ref(c, o, "wall_type")?,
-                bulge: f(o, "bulge", 0.0)?,
-            }
-        }
+        "wall" => NewElem::Wall {
+            level,
+            a: p2(&o["a"], "a")?,
+            b: p2(&o["b"], "b")?,
+            base_offset: f(o, "base_offset", 0.0)?,
+            height: pos(o, "height", STOREY)?,
+            wtype: type_ref(c, o, "wall_type")?,
+            bulge: f(o, "bulge", 0.0)?,
+        },
         "door" | "window" => NewElem::Opening {
             wall: ElRef::parse(o["wall"].as_str().ok_or("wall must be a reference")?)
                 .map_err(|e| e.0)?,
@@ -731,27 +722,28 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
             outer: ring(&o["outer"], "outer")?,
             holes: rings(&o["holes"])?,
         },
-        "roof" => NewElem::Roof {
-            level,
-            stype: type_ref(c, o, "slab_type")?,
-            offset: f(o, "offset", super::scene_cmd::roof_offset_default(&c.ed.model, level))?,
-            overhang: f(o, "overhang", 0.0)?,
-            ring: ring(&o["ring"], "ring")?,
-            slope: match &o["slope"] {
+        "roof" => {
+            let stype = type_ref(c, o, "slab_type")?;
+            let slope = match &o["slope"] {
                 J::Null => None,
-                v => Some(
-                    v.as_f64()
-                        .filter(|x| x.is_finite())
-                        .ok_or("slope must be a number")?,
-                ),
-            },
-            edges: vec![],
-            vault: match &o["vault"] {
-                J::Null => None,
-                v => Some(super::lower::lift_vault(v)?),
-            },
-            eave: None,
-        },
+                v => Some(v.as_f64().filter(|x| x.is_finite()).ok_or("slope must be a number")?),
+            };
+            let on_walls = super::scene_cmd::roof_offset_default(&c.ed.model, level, &stype, slope);
+            NewElem::Roof {
+                level,
+                stype,
+                offset: f(o, "offset", on_walls)?,
+                overhang: f(o, "overhang", 0.0)?,
+                ring: ring(&o["ring"], "ring")?,
+                slope,
+                edges: vec![],
+                vault: match &o["vault"] {
+                    J::Null => None,
+                    v => Some(super::lower::lift_vault(v)?),
+                },
+                eave: None,
+            }
+        }
         "stair" => {
             let top_level = level_of(c, o, "top_level", dl)?;
             let origin = p2(&o["origin"], "origin")?;
