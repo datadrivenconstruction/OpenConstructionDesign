@@ -1220,6 +1220,21 @@
   "writes": true
  },
  {
+  "id": "distribute_openings",
+  "base": "house",
+  "calls": [
+   {
+    "tool": "distribute_openings",
+    "args": {
+     "title": "Distribute",
+     "opening": "door:{door}",
+     "count": 3
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
   "id": "flip_openings",
   "base": "house",
   "calls": [

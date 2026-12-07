@@ -813,6 +813,18 @@ fn align_line() -> Schema {
     ])
 }
 
+fn distribute_openings() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("opening", desc("The door or window the copies are made of, door:5", str_max(80))),
+        ("count", desc("Openings on the wall including this one", int_range(1, 200))),
+        ("margin", opt(desc("Metres kept free at each wall end, 0.6 when left out", num()))),
+        ("spacing", opt(desc("Fixed metres from one to the next; left out, they share the length equally", num()))),
+        ("linked", opt(desc("They stay one distribution that a longer wall or a new count respaces, true when left out", bool_()))),
+    ])
+}
+
 fn pin_elements() -> Schema {
     obj(vec![
         ("title", title()),
@@ -2595,6 +2607,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("trim_lines", "Plan: trim or extend two walls or line elements (the kinds of offset_wall) to their corner; the part at each point stays.", trim_lines).plan_item().with_effect(Effect::Overwrites),
     propose("extend_line", "Plan: trim or extend one wall or line element (the kinds of offset_wall) to a boundary; a boundary that crosses it keeps the part at the point.", extend_line).plan_item().with_effect(Effect::Overwrites),
     propose("align_line", "Plan: move one wall or line element (the kinds of offset_wall) across so that it lies on a parallel line.", align_line).plan_item().with_effect(Effect::Overwrites),
+    propose("distribute_openings", "Plan: copies of a door or window along its wall, as the Distribute tool lays them: count in all, equal spacing between the end margins or a fixed spacing. A slot past the wall end or on another opening stays empty. For an opening already in a distribution it sets the new count and spacing. `created` lists the new openings.", distribute_openings).plan_item().with_effect(Effect::Overwrites),
     propose("pin_elements", "Plan: pin or unpin a target; any element kind the model can pin, a level too (refs level:3, ids from list_levels: a pinned level keeps its elevation and cannot be deleted). Elements already in that state are left out; all of them: no_effect.", pin_elements).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("flip_openings", "Plan: flip the hinge side or the facing of doors and windows in the target.", flip_openings).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("join_elements", "Plan: join, unjoin or switch the geometry joins among two or more elements of the target. Nothing to change: no_effect.", join_elements).plan_item().with_effect(Effect::Overwrites).at_version(2),
@@ -2979,6 +2992,7 @@ mod tests {
             "trim_lines",
             "extend_line",
             "align_line",
+            "distribute_openings",
             "pin_elements",
             "flip_openings",
             "join_elements",
@@ -3128,6 +3142,7 @@ mod tests {
         "export_dwg",
     ];
     const CONTRACT_WRITES: &[&str] = &[
+        "distribute_openings",
         "set_view_props",
         "create_section",
         "update_elements",
