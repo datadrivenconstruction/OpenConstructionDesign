@@ -2,8 +2,9 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Room tags of the plan: fit the text into the room, cache the layout per zoom bucket.
 //!
-//! `fit_room_label` is pure (text measuring is injected). Priority of the lines: name, then
-//! number, then area; whatever does not fit is dropped, nothing is drawn outside the room box.
+//! `fit_room_label` is pure (text measuring is injected). The number is kept whole (an area
+//! plan and its schedule are read by it), the name is shortened beside it, then the area line;
+//! whatever does not fit is dropped, nothing is drawn outside the room box.
 
 use crate::editor::cw::inside;
 use crate::editor::levels::RoomItem;
@@ -92,8 +93,16 @@ pub fn fit_room_label(
     let full = format!("{number} {name}").trim().to_string();
     let title = if !name.is_empty() && measure(&full, Face::Title) <= iw {
         Some(full)
+    } else if number.is_empty() {
+        elide(name, iw, measure)
+    } else if measure(number, Face::Title) <= iw {
+        let rest = iw - measure(&format!("{number} "), Face::Title);
+        match elide(name, rest, measure) {
+            Some(n) => Some(format!("{number} {n}")),
+            None => Some(number.to_string()),
+        }
     } else {
-        elide(name, iw, measure).or_else(|| elide(number, iw, measure))
+        None
     };
     let Some(title) = title else {
         return Fit { dot, ..Fit::default() };
@@ -337,9 +346,9 @@ mod tests {
     }
 
     #[test]
-    fn narrow_room_drops_number_before_name() {
+    fn narrow_room_keeps_the_number_and_drops_the_name() {
         let f = fit("101", "Office", "24.0 m2", 44.0, 60.0);
-        assert_eq!(f.title.as_deref(), Some("Office"));
+        assert_eq!(f.title.as_deref(), Some("101"));
         assert_eq!(f.area, None); // 42 px of area text do not fit in 38 px
     }
 
@@ -360,6 +369,14 @@ mod tests {
         assert!(mw(&t, Face::Title) <= 94.0, "{t}");
         // the longest prefix that fits is used: one more char would overflow
         assert!(t.chars().count() >= 14, "{t}");
+    }
+
+    #[test]
+    fn the_name_gives_way_beside_the_whole_number() {
+        assert_eq!(fit("08", "Office", "", 50.0, 30.0).title.as_deref(), Some("08 Off\u{2026}"));
+        assert_eq!(fit("08", "Office", "", 60.0, 30.0).title.as_deref(), Some("08 Office"));
+        // a number wider than the room is not cut into a wrong one
+        assert_eq!(fit("12345", "Office", "", 30.0, 30.0).title, None);
     }
 
     #[test]
