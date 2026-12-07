@@ -15354,6 +15354,181 @@
       "version": 1
     },
     {
+      "destructive": true,
+      "id": "edit_annotation",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "leader": {
+            "description": "tag, tag_leader: a leader line from the head to the host",
+            "type": "boolean"
+          },
+          "level": {
+            "description": "tag: level of the plan the tag sits in; default the current level",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "mark": {
+            "description": "tag_text: number or mark of the door, window or room; empty clears it",
+            "maxLength": 64,
+            "type": "string"
+          },
+          "name": {
+            "description": "tag_text: room name",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "offset": {
+            "description": "move_tag: [dx, dy] of the head from the host point, metres; dim_offset: distance of the dimension line from what it measures, metres",
+            "oneOf": [
+              {
+                "type": "number"
+              },
+              {
+                "items": {
+                  "type": "number"
+                },
+                "maxItems": 2,
+                "type": "array"
+              }
+            ]
+          },
+          "op": {
+            "enum": [
+              "tag",
+              "move_tag",
+              "tag_leader",
+              "tag_text",
+              "dim_offset",
+              "delete"
+            ],
+            "type": "string"
+          },
+          "ref": {
+            "description": "tag, tag_text: the host such as door:5, window:7, wall:3, room:2 or comp:4; the others: dim:ID of the tag or dimension",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "title": {
+            "description": "Item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "why": {
+            "description": "One-sentence reason, for the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "op",
+          "ref"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: edit one tag or dimension of a plan as the Annotate tools do: tag places a tag on a door, window, wall, room or component (one tag per host and level), move_tag sets the head offset as dragging it does, tag_leader turns the leader on or off, tag_text sets the number or mark (and a room name) as the inline tag edit does, dim_offset moves a dimension line, delete removes a tag or dimension by dim:ID. Dimensions are made with create_elements cat dim; tags of every untagged element with annotate_plans.",
+      "surface": "all",
+      "text": "api.cmd.edit_annotation",
+      "version": 1
+    },
+    {
       "destructive": false,
       "id": "place_footings",
       "input": {

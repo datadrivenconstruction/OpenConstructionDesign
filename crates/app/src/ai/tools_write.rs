@@ -53,6 +53,7 @@ pub const HANDLERS: [(&str, Handler); 66] = [
     ("create_room", super::room_cmd::create_room),
     ("place_footings", super::modify_cmds::place_footings),
     ("annotate_plans", super::modify_cmds::annotate_plans),
+    ("edit_annotation", super::annot_edit::edit_annotation),
     ("create_terrain", super::modify_cmds::create_terrain),
     ("set_material", super::modify_cmds::set_material),
     (ddc_ai::catalog::ELEM_SET, super::elem_tools::elem_set),

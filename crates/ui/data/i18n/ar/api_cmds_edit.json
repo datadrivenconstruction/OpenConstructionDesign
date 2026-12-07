@@ -22,6 +22,7 @@
  "api.cmd.join_elements": "وصل العناصر أو فصلها أو تبديل وصلات الهندسة",
  "api.cmd.place_footings": "وضع قاعدة تحت كل عمود في مستوى",
  "api.cmd.annotate_plans": "وضع الأبعاد والوسوم على المساقط الأفقية",
+ "api.cmd.edit_annotation": "تحرير وسم أو بُعد",
  "api.cmd.create_terrain": "إنشاء تضاريس من نقاط المسح أو من مستوٍ مائل",
  "api.cmd.set_material": "ضبط مظهر مادة في العرض ثلاثي الأبعاد",
  "api.cmd.script_recipes": "قراءة كتل النصوص البرمجية ووصفاتها للإنشاءات الحرة",

@@ -1019,6 +1019,20 @@ fn annotate_plans() -> Schema {
     ])
 }
 
+fn edit_annotation() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("op", enum_(&["tag", "move_tag", "tag_leader", "tag_text", "dim_offset", "delete"])),
+        ("ref", desc("tag, tag_text: the host such as door:5, window:7, wall:3, room:2 or comp:4; the others: dim:ID of the tag or dimension", str_max(80))),
+        ("level", opt(desc("tag: level of the plan the tag sits in; default the current level", level_ref()))),
+        ("leader", opt(desc("tag, tag_leader: a leader line from the head to the host", bool_()))),
+        ("offset", opt(desc("move_tag: [dx, dy] of the head from the host point, metres; dim_offset: distance of the dimension line from what it measures, metres", one_of(vec![num(), arr_max(num(), 2)])))),
+        ("mark", opt(desc("tag_text: number or mark of the door, window or room; empty clears it", str_max(64)))),
+        ("name", opt(desc("tag_text: room name", str_max(200)))),
+    ])
+}
+
 fn set_material() -> Schema {
     obj(vec![
         ("title", title()),
@@ -2541,6 +2555,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("place_rooms", "Plan: a room in every closed wall region of a level that has no room yet; numbers continue the level's sequence; kind sets the room kind. None free: no_effect.", place_rooms).plan_item().at_version(2),
     propose("create_room", CREATE_ROOM_HELP, create_room).plan_item(),
     propose("annotate_plans", "Plan: dimension and tag floor plans as Auto dimensions and Tag all do: chains along the outer walls with openings, axes and overall sizes (a rerun replaces them), and a tag on every untagged room, door and window, clear of walls, other tags and the dimension figures, with a leader when moved away. Nothing new: no_effect. For printed sheets use create_drawing_set, which places tags again at the sheet scale.", annotate_plans).plan_item(),
+    propose("edit_annotation", "Plan: edit one tag or dimension of a plan as the Annotate tools do: tag places a tag on a door, window, wall, room or component (one tag per host and level), move_tag sets the head offset as dragging it does, tag_leader turns the leader on or off, tag_text sets the number or mark (and a room name) as the inline tag edit does, dim_offset moves a dimension line, delete removes a tag or dimension by dim:ID. Dimensions are made with create_elements cat dim; tags of every untagged element with annotate_plans.", edit_annotation).plan_item().with_effect(Effect::Overwrites),
     propose("place_footings", "Plan: a concrete pad footing 1.2 x 1.2 x 0.5 m under every column of a level that has none. None free: no_effect.", place_footings).plan_item(),
     propose("set_material", "Plan: set how a material looks in 3D: a library class (look), a colour #RRGGBB, a built-in texture with its tile in metres, and surface values roughness, metallic, opacity and ior. A new name becomes a project material. Assign it to elements by name in layers, create_geometry parts and fields. Already so: no_effect.", set_material).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("set_georef", "Plan: set the georeference of the project: base point (eastings, northings, height) in a coordinate system, true north rotation and scale. Only the values given change. It is written to IFC as IfcMapConversion and IfcProjectedCRS; without a crs nothing is written.", set_georef).plan_item().with_effect(Effect::Overwrites),
@@ -2915,6 +2930,8 @@ mod tests {
             "edit_level",
             "delete_level",
             "set_value_source",
+            // a delete removes the tag or dimension
+            "edit_annotation",
             // a material change replaces the look of what is there
             "set_material",
             "set_georef",
@@ -3117,6 +3134,7 @@ mod tests {
             "create_room",
             "place_footings",
             "annotate_plans",
+            "edit_annotation",
             "create_terrain",
             "set_material",
             "elem_set",
@@ -3241,6 +3259,8 @@ mod tests {
         ok("list_types", json!({ "cat": "door" }));
         ok("set_georef", json!({ "title": "Site", "eastings": 691000.0, "northings": 5335000.0, "height": 520.0, "rotation": 20.0, "scale": 1.0, "crs": "EPSG:32632" }));
         bad("set_georef", json!({ "title": "Site", "eastings": "east" }));
+        ok("edit_annotation", json!({ "title": "Tag", "op": "tag", "ref": "door:5", "leader": true }));
+        bad("edit_annotation", json!({ "title": "Tag", "op": "paint", "ref": "door:5" }));
         ok("set_view_visibility", json!({ "title": "No ducts", "view": "L1", "category": "mep_run", "visible": false }));
         bad("set_view_visibility", json!({ "title": "No ducts", "view": "L1", "category": "mep_run" }));
         ok("set_view_crop", json!({ "title": "Core", "view": "level:1", "crop": [0.0, 0.0, 6.0, 6.0] }));
@@ -3598,8 +3618,8 @@ mod tests {
         let reads = catalog().iter().filter(|s| s.access == Access::Read).count();
         let names: HashSet<_> = catalog().iter().map(|s| s.name).collect();
         assert_eq!(names.len(), catalog().len(), "duplicate tool name");
-        assert_eq!((reads, catalog().len() - reads), (66, 82));
-        assert_eq!(catalog().len(), 148);
+        assert_eq!((reads, catalog().len() - reads), (66, 83));
+        assert_eq!(catalog().len(), 149);
     }
 
     #[test]

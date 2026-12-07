@@ -1294,6 +1294,22 @@
   "writes": true
  },
  {
+  "id": "edit_annotation",
+  "base": "house",
+  "calls": [
+   {
+    "tool": "edit_annotation",
+    "args": {
+     "title": "Door tag",
+     "op": "tag",
+     "ref": "door:{door}",
+     "leader": true
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
   "id": "set_georef",
   "base": "house",
   "calls": [

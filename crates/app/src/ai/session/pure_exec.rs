@@ -146,6 +146,10 @@ mod own_contract_tests;
 mod universal_edit_tests;
 
 #[cfg(test)]
+#[path = "annot_edit_tests.rs"]
+mod annot_edit_tests;
+
+#[cfg(test)]
 #[path = "probe_safety_tests.rs"]
 mod probe_safety_tests;
 

@@ -103,6 +103,8 @@ pub enum ToolAct {
     AddLevel { name: String, elevation: f64 },
     /// The georeference (`Model::edit_georef`); a value left out stays.
     Georef(ddc_model::GeoEdit),
+    /// A tag or dimension edit as the plan tools make it.
+    Annot(super::annot_edit::AnnotEdit),
     /// A category shown or hidden in one view, as the visibility window does.
     ViewVisibility { view: ddc_model::ViewKey, category: &'static str, visible: bool },
     /// A view's crop region; `None` clears it.
@@ -174,6 +176,7 @@ pub enum ToolStep {
     Act { targets: Vec<Target>, rows: Vec<(&'static str, i64)>, act: ModifyAct },
     AddLevel { name: String, elevation: f64 },
     Georef(ddc_model::GeoEdit),
+    Annot(super::annot_edit::AnnotEdit),
     ViewVisibility { view: ddc_model::ViewKey, category: &'static str, visible: bool },
     ViewCrop { view: ddc_model::ViewKey, crop: Option<[f64; 4]> },
     EditLevel { id: i64, name: String, elevation: f64 },
@@ -542,6 +545,7 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             m.edit_georef(e)?;
             Ok(vec![])
         }
+        ToolStep::Annot(e) => Ok(e.apply(m)?),
         ToolStep::ViewVisibility { view, category, visible } => {
             m.set_view_category_visible(*view, category, *visible)?;
             Ok(vec![])
@@ -1015,6 +1019,7 @@ pub fn compile_tool(
             ToolStep::ElemType { table: *table, id: *id, to: *to, new_name: new_name.clone() }
         }
         ToolAct::Georef(e) => ToolStep::Georef(e.clone()),
+        ToolAct::Annot(e) => ToolStep::Annot(e.clone()),
         ToolAct::ViewVisibility { view, category, visible } => {
             ToolStep::ViewVisibility { view: *view, category: *category, visible: *visible }
         }
