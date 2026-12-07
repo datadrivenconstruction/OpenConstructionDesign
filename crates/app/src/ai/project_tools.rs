@@ -17,7 +17,7 @@ use serde_json::{json, Value as J};
 use std::collections::BTreeMap;
 use web_time::Instant;
 
-pub const HANDLERS: [(&str, Handler); 3] = [
+pub const HANDLERS: &[(&str, Handler)] = &[
     ("generate_project", generate_project),
     ("revise_project", revise_project),
     ("generate_block", generate_block),

@@ -87,7 +87,7 @@ fn export_args() -> Schema {
     )])
 }
 
-static ONLY_HERE: [ToolSpec; 11] = [
+static ONLY_HERE: &[ToolSpec] = &[
     session(CHANGESET_BEGIN, "Start a group of writes in your draft. Pass the returned handle to each following call. A failed write answers op_failed with its own error and leaves nothing; earlier writes stay. Pass atomic: true to take the whole group out on any failure.", begin).at_version(2),
     // a commit may carry a deletion
     session(CHANGESET_COMMIT, "Close the group: its writes stay queued in your draft until the person presses Apply. Answers queued with the draft number and pending_user.", commit).with_effect(Effect::Overwrites),
@@ -103,7 +103,7 @@ static ONLY_HERE: [ToolSpec; 11] = [
 ];
 
 pub fn only_here() -> &'static [ToolSpec] {
-    &ONLY_HERE
+    ONLY_HERE
 }
 
 pub fn find(name: &str) -> Option<&'static ToolSpec> {

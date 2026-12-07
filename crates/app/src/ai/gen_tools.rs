@@ -16,7 +16,7 @@ use ddc_ai::CallCx;
 use ddc_gen::project::{merge_patch, rules, variants};
 use serde_json::{json, Value as J};
 
-pub const HANDLERS: [(&str, Handler); 10] = [
+pub const HANDLERS: &[(&str, Handler)] = &[
     ("list_rules", list_rules),
     ("get_rule", get_rule),
     ("set_rule", set_rule),

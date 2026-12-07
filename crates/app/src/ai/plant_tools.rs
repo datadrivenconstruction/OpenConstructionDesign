@@ -16,7 +16,7 @@ use ddc_ai::CallCx;
 use ddc_gen::plant;
 use serde_json::{json, Value as J};
 
-pub const HANDLERS: [(&str, Handler); 1] = [("design_plant", design_plant)];
+pub const HANDLERS: &[(&str, Handler)] = &[("design_plant", design_plant)];
 
 /// What the answer carries beside the summary.
 const SHOW: [&str; 5] = ["summary", "equipment", "lines", "why", "all"];

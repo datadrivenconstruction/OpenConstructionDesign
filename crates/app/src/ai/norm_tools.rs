@@ -15,7 +15,7 @@ use ddc_model::checks::Severity;
 use ddc_model::country_profile::{rules::checkable, CountryField, CountryValue, Layer, Topic};
 use serde_json::{json, Value as J};
 
-pub const HANDLERS: [(&str, Handler); 3] = [
+pub const HANDLERS: &[(&str, Handler)] = &[
     ("norms_lookup", norms_lookup),
     ("norms_check", norms_check),
     ("norms_programme", norms_programme),
