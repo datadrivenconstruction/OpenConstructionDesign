@@ -41,6 +41,10 @@ pub enum Format {
     Dwg,
     /// Binary glTF of the model-level bodies.
     Glb,
+    /// The operation journal, oldest first: JSON array of entries.
+    Journal,
+    /// The operation journal, oldest first, one CSV row per entry.
+    JournalCsv,
     /// The project in the format of an earlier release (`ddc:1.6`); what that release has no
     /// place for is listed as warnings.
     Ddc(&'static ddc_model::compat::Release),
@@ -94,8 +98,10 @@ impl Format {
             "pdf" => Ok(Self::Pdf),
             "dwg" => Ok(Self::Dwg),
             "glb" => Ok(Self::Glb),
+            "journal" => Ok(Self::Journal),
+            "journal-csv" => Ok(Self::JournalCsv),
             o => Err(format!(
-                "unknown export format '{o}': expected ifc, ifc2x3, ifc4, ifc4x3, xlsx, estimate, cobie, csv, stl, obj, step, step242, 3mf, svg, pdf, dwg, glb or ddc:<release>{}",
+                "unknown export format '{o}': expected ifc, ifc2x3, ifc4, ifc4x3, xlsx, estimate, cobie, csv, stl, obj, step, step242, 3mf, svg, pdf, dwg, glb, journal, journal-csv or ddc:<release>{}",
                 if cfg!(feature = "dxf-export") { " or dxf" } else { "" }
             )),
         }
@@ -118,6 +124,8 @@ impl Format {
             Self::Pdf => "pdf",
             Self::Dwg => "dwg",
             Self::Glb => "glb",
+            Self::Journal => "journal",
+            Self::JournalCsv => "journal-csv",
             Self::Ddc(_) => "ddc",
         }
     }
@@ -170,6 +178,58 @@ pub fn csv_text(m: &Model) -> Result<String, String> {
     ddc_io::table_csv::csv_full(m)
 }
 
+/// The journal oldest first: the model's own read, so the CLI and the interface list the same.
+fn journal_rows(m: &Model) -> Result<Vec<ddc_model::JournalEntry>, String> {
+    let n = m.journal_len().map_err(|e| e.to_string())?;
+    let mut rows = m.journal(n).map_err(|e| e.to_string())?;
+    rows.sort_by_key(|r| r.seq);
+    Ok(rows)
+}
+
+fn actor_kind(e: &ddc_model::JournalEntry) -> String {
+    e.actor
+        .as_ref()
+        .and_then(|a| serde_json::to_value(a).ok())
+        .and_then(|v| v["kind"].as_str().map(String::from))
+        .unwrap_or_default()
+}
+
+/// JSON array: `seq, kind, element, name, actor, title, why`, one object per journal entry.
+pub fn journal_json(m: &Model) -> Result<String, String> {
+    let rows: Vec<serde_json::Value> = journal_rows(m)?
+        .iter()
+        .map(|e| {
+            serde_json::json!({
+                "seq": e.seq, "kind": e.kind, "element": e.element, "name": e.name,
+                "actor": actor_kind(e), "title": e.title, "why": e.why,
+            })
+        })
+        .collect();
+    serde_json::to_string_pretty(&rows).map_err(|e| e.to_string())
+}
+
+/// CSV with the columns of [`journal_json`]; an empty cell is no value.
+pub fn journal_csv(m: &Model) -> Result<String, String> {
+    let f = |s: &str| ddc_geom::csv::field(s, ',').into_owned();
+    let mut out = String::from("seq,kind,element,name,actor,title,why
+");
+    for e in journal_rows(m)? {
+        let cells = [
+            e.seq.to_string(),
+            f(&e.kind),
+            e.element.to_string(),
+            f(e.name.as_deref().unwrap_or("")),
+            f(&actor_kind(&e)),
+            f(e.title.as_deref().unwrap_or("")),
+            f(e.why.as_deref().unwrap_or("")),
+        ];
+        out += &cells.join(",");
+        out.push('
+');
+    }
+    Ok(out)
+}
+
 /// Writes `fmt` of `m` to `out`; returns export warnings.
 pub fn write(m: &Model, fmt: Format, out: &Path, force: bool) -> Result<Vec<String>, String> {
     write_from(m, fmt, out, None, force)
@@ -212,6 +272,12 @@ pub fn write_from(
             Format::Estimate => ddc_io::takeoff::write_estimate_xlsx(m, &tmp)
                 .map(|e| e.note(&ddc_io::words::model_lang(m, "en")).into_iter().collect()),
             Format::Cobie => ddc_io::cobie::write_cobie_xlsx(m, &tmp).map(|_| vec![]),
+            Format::Journal => std::fs::write(&tmp, journal_json(m)?)
+                .map(|_| vec![])
+                .map_err(|e| e.to_string()),
+            Format::JournalCsv => std::fs::write(&tmp, journal_csv(m)?)
+                .map(|_| vec![])
+                .map_err(|e| e.to_string()),
             Format::Csv => std::fs::write(&tmp, csv_text(m)?)
                 .map(|_| vec![])
                 .map_err(|e| e.to_string()),
@@ -338,6 +404,21 @@ pub fn write_from(
 pub static AUTO_SHEETS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// `--view plan:<level>`: svg and pdf write one plan sheet of this level instead of the sheets.
+/// `--crs`: coordinate system the private copy is given before export, so IFC carries the
+/// IfcProjectedCRS / IfcMapConversion and the site's latitude and longitude.
+pub static CRS_CODE: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+/// Sets the stored site's coordinate system to the `--crs` value; the same `edit_georef` the
+/// interface and the AI tools use. Nothing happens without the flag.
+pub fn apply_crs(m: &mut Model) -> Result<(), String> {
+    let Some(code) = CRS_CODE.lock().map_err(|e| e.to_string())?.clone() else { return Ok(()) };
+    if !ddc_model::crs_code_valid(&code) {
+        return Err(format!("--crs {code}: expected AUTHORITY:CODE, for example EPSG:25832"));
+    }
+    let e = ddc_model::GeoEdit { crs_code: Some(code), ..Default::default() };
+    m.edit_georef(&e).map(|_| ()).map_err(|e| e.to_string())
+}
+
 pub static VIEW_LEVEL: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
 /// Sheets made for `--view`: the only ones written.
