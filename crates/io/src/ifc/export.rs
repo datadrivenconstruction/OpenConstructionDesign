@@ -32,6 +32,8 @@ mod panel_system;
 mod post;
 mod projinfo;
 mod provenance;
+#[cfg(test)]
+mod schema_names_tests;
 mod ramps;
 mod rebar;
 mod roof_edge;
