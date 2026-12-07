@@ -893,9 +893,9 @@ impl ModTool {
         typed_length(&self.input, ed.tool.units, self.mark).ok()
     }
 
-    /// This tool can edit the element (a mass only by a plain move).
+    /// This tool can edit the element (a mass moves and copies, it never turns).
     fn handled(&self, s: Sel) -> bool {
-        let moves_mass = self.op == Op::Move && !self.opts.copy;
+        let moves_mass = matches!(self.op, Op::Move | Op::Copy);
         // annotations follow the transforms only (see `annot_text::tool_step`)
         let annos = self.op.needs_selection() && matches!(s, Sel::Anno(_));
         target(s).is_some() || (moves_mass && matches!(s, Sel::Mass(_))) || annos
@@ -1119,6 +1119,8 @@ impl ModTool {
         if !copy && !masses.is_empty() {
             return self.move_masses(ed, ts, masses, v);
         }
+        let mut ts = ts;
+        ts.extend(masses.into_iter().map(Target::Mass));
         let elems = !ts.is_empty();
         let f = if copy {
             op_fn(move |m| m.copy_elements(&ts, &[(v.x, v.y)]).map(|_| ()))
