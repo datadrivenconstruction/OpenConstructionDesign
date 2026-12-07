@@ -10,6 +10,7 @@
   "api.cmd.trim_lines": "Trim two lines to their corner",
   "api.cmd.extend_line": "Extend a line to a boundary",
   "api.cmd.align_line": "Align a line with another line",
+  "api.cmd.distribute_openings": "Distribute doors or windows along their wall",
   "api.cmd.pin_elements": "Pin or unpin elements",
   "api.cmd.flip_openings": "Flip the hinge side or facing of doors and windows",
   "api.cmd.create_level": "Create a level at an elevation in metres",

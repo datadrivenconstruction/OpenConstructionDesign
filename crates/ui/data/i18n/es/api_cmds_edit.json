@@ -10,6 +10,7 @@
  "api.cmd.trim_lines": "Recortar dos líneas hasta su esquina",
  "api.cmd.extend_line": "Extender una línea hasta un límite",
  "api.cmd.align_line": "Alinear una línea con otra",
+ "api.cmd.distribute_openings": "Distribuir puertas o ventanas a lo largo de su muro",
  "api.cmd.pin_elements": "Fijar o liberar elementos",
  "api.cmd.flip_openings": "Invertir el lado de bisagra o el sentido de puertas y ventanas",
  "api.cmd.create_level": "Crear una planta a una cota en metros",

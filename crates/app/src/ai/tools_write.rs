@@ -38,6 +38,7 @@ pub const HANDLERS: [(&str, Handler); 66] = [
     ("trim_lines", super::modify_cmds::trim_lines),
     ("extend_line", super::modify_cmds::extend_line),
     ("align_line", super::modify_cmds::align_line),
+    ("distribute_openings", super::modify_cmds::distribute_openings),
     ("pin_elements", super::modify_cmds::pin_elements),
     ("flip_openings", super::modify_cmds::flip_openings),
     ("join_elements", super::modify_cmds::join_elements),

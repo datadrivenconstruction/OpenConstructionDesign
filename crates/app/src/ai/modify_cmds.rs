@@ -134,6 +134,33 @@ pub fn flip_openings(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
     add(c, a, cx, ModifyAct::Flip { hand })
 }
 
+/// `distribute_openings`: copies of a door or window along its wall at equal spacing between
+/// the end margins, or at a fixed spacing; the Distribute tool's step with its defaults.
+pub fn distribute_openings(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    let r = a["opening"].as_str().map(str::trim).ok_or_else(|| bad("opening", "needs a door or window, door:5"))?;
+    let (cat, opening) = super::qspatial::parse_ref(r).map_err(|e| bad("opening", &e))?;
+    if !matches!(cat, "door" | "window" | "opening") {
+        return Err(bad("opening", "needs a door or window, door:5"));
+    }
+    let n = match a["count"].as_u64() {
+        Some(n) if (1..=200).contains(&n) => n as usize,
+        _ => return Err(bad("count", "needs a whole number 1..=200")),
+    };
+    let margin = match &a["margin"] {
+        J::Null => 0.6,
+        v => finite(v).filter(|x| *x >= 0.0).ok_or_else(|| bad("margin", "metres, 0 or more"))?,
+    };
+    let mode = match &a["spacing"] {
+        J::Null => ddc_model::DistMode::Equal { margin },
+        v => {
+            let step = finite(v).filter(|x| *x > 0.0).ok_or_else(|| bad("spacing", "metres above 0"))?;
+            ddc_model::DistMode::Step { margin, step }
+        }
+    };
+    let link = flag(a, "linked", true)?;
+    add_op(c, a, cx, PlanOp::Tool(ToolAct::Distribute { opening, n, mode, link }))
+}
+
 pub fn join_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let mode = match a["action"].as_str() {
         Some("join") => JoinMode::Join,

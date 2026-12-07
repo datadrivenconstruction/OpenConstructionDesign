@@ -3,11 +3,11 @@
 Generated from `crates/ai/data/ui_coverage.tsv` by `crates/ai/tests/ui_coverage.rs`;
 edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 
-585 commands: 135 with an API tool, 321 UI-only, 129 model edits without an API form yet.
+585 commands: 139 with an API tool, 321 UI-only, 125 model edits without an API form yet.
 
 | Kind | Meaning | Commands |
 |---|---|---|
-| api | an API tool does the same | 135 |
+| api | an API tool does the same | 139 |
 | view | UI-only: changes the view or the display, not the model | 109 |
 | nav | UI-only: moves around the project: views, levels, tabs | 36 |
 | dialog | UI-only: opens a window; its edits are their own commands | 85 |
@@ -15,7 +15,7 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | file | UI-only: opens, saves or exchanges files on the person's disk | 25 |
 | session | UI-only: drives the editor session: tool state, undo, chat, panels | 49 |
 | clipboard | UI-only: the system clipboard, which the API replaces with copy_elements | 3 |
-| gap | edits the model, no API form yet | 129 |
+| gap | edits the model, no API form yet | 125 |
 
 | Command | Kind | API tool or model call | Note |
 |---|---|---|---|
@@ -335,7 +335,7 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `mgr.units` | view |  | toggles display units, not model |
 | `mgr.warnings` | dialog |  | warnings window (alias view.warnings) |
 | `mgr.workplane` | view |  | no handler; work plane |
-| `mod.align` | gap | `m.align` | align wall to line |
+| `mod.align` | api | `align_line` | align wall to line |
 | `mod.apply_hide` | view |  | make temp hide permanent in view |
 | `mod.array` | api | `array_elements` | linear/radial array |
 | `mod.change_type` | dialog |  | opens types browser |
@@ -346,10 +346,10 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `mod.cut_geom` | gap | `m.cut_geometry` | alias mass.cut |
 | `mod.delete` | api | `delete_elements` | delete selection |
 | `mod.demolish` | gap | `m.demolish` | mark selection demolished in view phase |
-| `mod.distribute` | gap | `m.distribute/set_distribution` | distribute openings along wall |
+| `mod.distribute` | api | `distribute_openings` | distribute openings along wall |
 | `mod.divide` | api | `split_wall` | divide wall into equal parts (parts) |
 | `mod.explain` | session |  | no handler; explain element |
-| `mod.extend` | gap | `m.trim_to_at` | extend wall to boundary |
+| `mod.extend` | api | `extend_line` | extend wall to boundary |
 | `mod.family_cancel` | session |  | cancel family edit in place |
 | `mod.family_edit` | session |  | enter family edit in place; staged until finish |
 | `mod.family_finish` | api | `load_family` | family_read, then load_family with the changed text; every instance updates |
@@ -385,7 +385,7 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `mod.select_similar_project` | api | `select_similar` | same type in project (scope project) |
 | `mod.split` | api | `split_wall` | split wall at point; slab by a cut line (at, to) |
 | `mod.switch_join` | api | `join_elements` | switch wall join order |
-| `mod.trim` | gap | `m.trim_corner_at/trim_to_at` | trim/extend walls to reference |
+| `mod.trim` | api | `trim_lines` | trim/extend walls to reference |
 | `mod.ungroup` | gap | `m.group_ungroup_many` | ungroup selected groups |
 | `mod.unjoin` | api | `join_elements` | unjoin selected elements |
 | `mod.unpin` | api | `pin_elements` | unpin selected elements |

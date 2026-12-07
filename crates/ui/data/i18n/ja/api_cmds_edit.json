@@ -10,6 +10,7 @@
  "api.cmd.trim_lines": "2本の線を角までトリム",
  "api.cmd.extend_line": "線を境界まで延長",
  "api.cmd.align_line": "線を別の線に揃える",
+ "api.cmd.distribute_openings": "ドアや窓を壁に沿って配置する",
  "api.cmd.pin_elements": "要素を固定または固定解除",
  "api.cmd.flip_openings": "扉と窓のヒンジ側または向きを反転",
  "api.cmd.create_level": "標高（メートル）でレベルを作成",
