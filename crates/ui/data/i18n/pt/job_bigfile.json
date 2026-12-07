@@ -42,5 +42,7 @@
  "job.dxf.kind.leader": "linhas de chamada",
  "job.dxf.kind.solid": "sólidos",
  "job.dxf.kind.proxy": "objetos proxy",
- "job.dxf.kind.others": "outras entidades"
+ "job.dxf.kind.others": "outras entidades",
+ "job.title.export": "Exportar",
+ "job.stage.ai_tool": "A executar uma ferramenta do assistente"
 }

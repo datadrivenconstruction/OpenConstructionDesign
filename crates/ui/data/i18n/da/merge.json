@@ -69,5 +69,6 @@
  "options.accepted": "Variant accepteret: {kept} elementer beholdt, {removed} fjernet.",
  "links.changed": "Filen er ændret.",
  "links.changed_toast": "Den linkede fil „{name}“ er ændret. Genindlæs den under Links, når det passer.",
- "links.later": "Senere"
+ "links.later": "Senere",
+ "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected."
 }

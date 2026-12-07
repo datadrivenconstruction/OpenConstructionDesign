@@ -246,5 +246,6 @@
  "cmd.ann.number.desc": "Numerira elemente redom. Kliknite elemente redoslijedom koji želite.",
  "cmd.data.clash_report.desc": "Izrađuje izvješće o pronađenim sukobima. Najprije pokrenite pretragu sukoba.",
  "cmd.mod.demolish.desc": "Označava odabrane elemente kao srušene u trenutnoj fazi. Najprije odaberite elemente.",
- "cmd.mgr.project_params.desc": "Otvara parametre projekta: dodavanje i uređivanje parametara za kategorije."
+ "cmd.mgr.project_params.desc": "Otvara parametre projekta: dodavanje i uređivanje parametara za kategorije.",
+ "cmd.view.plan_sheets.desc": "List tlocrta za svaku etažu s elementima, u jednom koraku: komplet nacrta samo s tlocrtima"
 }

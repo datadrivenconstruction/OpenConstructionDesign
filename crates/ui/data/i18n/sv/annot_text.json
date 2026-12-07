@@ -27,7 +27,6 @@
  "annot_text.opt.boundary": "Gräns",
  "annot_text.opt.next_ring": "Nästa kontur",
  "annot_text.opt.flip": "Vänd",
- "annot_text.opt.mark": "Märkning",
  "annot_text.opt.edit_text": "Redigera text",
  "annot_text.opt.add_leader": "Lägg till ledare",
  "annot_text.opt.scale": "Vyskala",
@@ -88,5 +87,7 @@
  "undo.anno.modify": "Redigera annoteringar",
  "undo.sheet.items": "Redigera blad",
  "annot_text.dim_no_straight": "Inga raka väggar att måttsätta",
- "annot_text.dim_done_skipped": "Mått i vyn: {n}; väggar överhoppade (inte raka): {skipped}"
+ "annot_text.dim_done_skipped": "Mått i vyn: {n}; väggar överhoppade (inte raka): {skipped}",
+ "annot_text.opt.revision": "Revision",
+ "annot_text.opt.no_revision": "Inga revisioner än: utfärda först en på ett ark"
 }

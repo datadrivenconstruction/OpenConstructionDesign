@@ -27,7 +27,6 @@
  "annot_text.opt.boundary": "Biên",
  "annot_text.opt.next_ring": "Đường bao tiếp theo",
  "annot_text.opt.flip": "Lật",
- "annot_text.opt.mark": "Ký hiệu",
  "annot_text.opt.edit_text": "Sửa chữ",
  "annot_text.opt.add_leader": "Thêm đường dẫn",
  "annot_text.opt.scale": "Tỷ lệ góc nhìn",
@@ -88,5 +87,7 @@
  "undo.anno.modify": "Sửa chú thích",
  "undo.sheet.items": "Sửa bản vẽ",
  "annot_text.dim_no_straight": "Không có tường thẳng để ghi kích thước",
- "annot_text.dim_done_skipped": "Kích thước trong góc nhìn: {n}; bỏ qua tường (không thẳng): {skipped}"
+ "annot_text.dim_done_skipped": "Kích thước trong góc nhìn: {n}; bỏ qua tường (không thẳng): {skipped}",
+ "annot_text.opt.revision": "Bản sửa đổi",
+ "annot_text.opt.no_revision": "Chưa có bản sửa đổi: hãy phát hành một bản trên bản vẽ trước"
 }

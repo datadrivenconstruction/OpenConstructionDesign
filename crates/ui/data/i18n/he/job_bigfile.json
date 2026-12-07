@@ -42,5 +42,7 @@
  "job.dxf.kind.leader": "מסמנים",
  "job.dxf.kind.solid": "מוצקים",
  "job.dxf.kind.proxy": "אובייקטי proxy",
- "job.dxf.kind.others": "ישויות אחרות"
+ "job.dxf.kind.others": "ישויות אחרות",
+ "job.title.export": "ייצוא",
+ "job.stage.ai_tool": "מריץ כלי של העוזר"
 }

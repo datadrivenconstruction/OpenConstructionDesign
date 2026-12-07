@@ -111,5 +111,9 @@
  "shv.fld.iso.document_type": "Uri ng dokumento",
  "shv.fld.iso.status": "Status ng dokumento",
  "shv.fld.iso.revision": "Rebisyon",
- "shv.fld.iso.issue_date": "Petsa ng paglabas"
+ "shv.fld.iso.issue_date": "Petsa ng paglabas",
+ "shv.no_sheets.make_plans": "Gumawa ng mga plan sheet",
+ "shv.no_sheets.new_sheet": "Bagong sheet…",
+ "shv.no_sheets.why": "Kailangan ng sheet para sa pag-print at mga rebisyon. Gumawa agad ng plan sheet bawat level, o ihanda mo mismo ang isang sheet.",
+ "shv.no_sheets.nothing": "Wala pang level na may elementong iguguhit"
 }

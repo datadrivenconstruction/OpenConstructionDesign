@@ -28,5 +28,6 @@
  "sheets.err.cut": "Snitthöjden måste vara ett ändligt tal",
  "sheets.err.position": "Positionen på bladet måste vara ett ändligt tal",
  "sheets.err.crop": "Beskärningen måste vara en icke-tom ruta",
- "sheets.err.single_view": "Visningsfönstret måste visa exakt en vy"
+ "sheets.err.single_view": "Visningsfönstret måste visa exakt en vy",
+ "cmd.view.plan_sheets": "Planblad för alla våningsplan"
 }

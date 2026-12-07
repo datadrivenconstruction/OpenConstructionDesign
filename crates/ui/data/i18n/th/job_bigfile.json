@@ -42,5 +42,7 @@
  "job.dxf.kind.leader": "เส้นชี้",
  "job.dxf.kind.solid": "ของแข็ง",
  "job.dxf.kind.proxy": "วัตถุตัวแทน",
- "job.dxf.kind.others": "องค์ประกอบอื่น ๆ"
+ "job.dxf.kind.others": "องค์ประกอบอื่น ๆ",
+ "job.title.export": "ส่งออก",
+ "job.stage.ai_tool": "กำลังเรียกใช้เครื่องมือของผู้ช่วย"
 }

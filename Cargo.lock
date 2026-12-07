@@ -485,7 +485,7 @@ checksum = "72b3254f16251a8381aa12e40e3c4d2f0199f8c6508fbecb9d91f575e0fbb8c6"
 
 [[package]]
 name = "bigfile-bench"
-version = "1.7.2"
+version = "1.7.3"
 dependencies = [
  "ddc-io",
  "ddc-model",
@@ -1079,7 +1079,7 @@ checksum = "be1e0bca6c3637f992fc1cc7cbc52a78c1ef6db076dbf1059c4323d6a2048376"
 
 [[package]]
 name = "ddc-ai"
-version = "1.7.2"
+version = "1.7.3"
 dependencies = [
  "base64",
  "ddc-gen",
@@ -1099,7 +1099,7 @@ dependencies = [
 
 [[package]]
 name = "ddc-app"
-version = "1.7.2"
+version = "1.7.3"
 dependencies = [
  "arboard",
  "calamine",
@@ -1145,11 +1145,11 @@ dependencies = [
 
 [[package]]
 name = "ddc-bridge-proto"
-version = "1.7.2"
+version = "1.7.3"
 
 [[package]]
 name = "ddc-calc"
-version = "1.7.2"
+version = "1.7.3"
 dependencies = [
  "ddc-fem",
  "ddc-geom",
@@ -1160,7 +1160,7 @@ dependencies = [
 
 [[package]]
 name = "ddc-cli"
-version = "1.7.2"
+version = "1.7.3"
 dependencies = [
  "ddc-ai",
  "ddc-app",
@@ -1177,11 +1177,11 @@ dependencies = [
 
 [[package]]
 name = "ddc-fem"
-version = "1.7.2"
+version = "1.7.3"
 
 [[package]]
 name = "ddc-gen"
-version = "1.7.2"
+version = "1.7.3"
 dependencies = [
  "ddc-geom",
  "ddc-model",
@@ -1193,7 +1193,7 @@ dependencies = [
 
 [[package]]
 name = "ddc-geom"
-version = "1.7.2"
+version = "1.7.3"
 dependencies = [
  "base64",
  "criterion",
@@ -1207,7 +1207,7 @@ dependencies = [
 
 [[package]]
 name = "ddc-io"
-version = "1.7.2"
+version = "1.7.3"
 dependencies = [
  "base64",
  "bytes",
@@ -1240,7 +1240,7 @@ dependencies = [
 
 [[package]]
 name = "ddc-link"
-version = "1.7.2"
+version = "1.7.3"
 dependencies = [
  "ddc-io",
  "keyring",
@@ -1255,7 +1255,7 @@ dependencies = [
 
 [[package]]
 name = "ddc-model"
-version = "1.7.2"
+version = "1.7.3"
 dependencies = [
  "ddc-geom",
  "ddc-ops",
@@ -1272,7 +1272,7 @@ dependencies = [
 
 [[package]]
 name = "ddc-ops"
-version = "1.7.2"
+version = "1.7.3"
 dependencies = [
  "schemars",
  "serde",
@@ -1282,7 +1282,7 @@ dependencies = [
 
 [[package]]
 name = "ddc-render"
-version = "1.7.2"
+version = "1.7.3"
 dependencies = [
  "bytemuck",
  "ddc-geom",
@@ -1295,7 +1295,7 @@ dependencies = [
 
 [[package]]
 name = "ddc-script"
-version = "1.7.2"
+version = "1.7.3"
 dependencies = [
  "ddc-fem",
  "ddc-geom",
@@ -1311,11 +1311,11 @@ dependencies = [
 
 [[package]]
 name = "ddc-solver"
-version = "1.7.2"
+version = "1.7.3"
 
 [[package]]
 name = "ddc-ui"
-version = "1.7.2"
+version = "1.7.3"
 dependencies = [
  "eframe",
  "egui",
@@ -1331,7 +1331,7 @@ dependencies = [
 
 [[package]]
 name = "ddc-web-editor"
-version = "1.7.2"
+version = "1.7.3"
 dependencies = [
  "ddc-app",
 ]
@@ -3891,9 +3891,9 @@ dependencies = [
 
 [[package]]
 name = "serde_json"
-version = "1.0.154"
+version = "1.0.157"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e7e9cc8b1b85264074fbcc02a88680c4096b1e47df8f739dceb03bf482f04bd6"
+checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
 dependencies = [
  "itoa",
  "memchr",

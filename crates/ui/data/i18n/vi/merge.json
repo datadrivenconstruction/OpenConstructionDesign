@@ -69,5 +69,6 @@
  "options.accepted": "Đã chấp nhận phương án: giữ {kept} phần tử, xóa {removed}.",
  "links.changed": "Tệp đã thay đổi.",
  "links.changed_toast": "Tệp liên kết “{name}” đã thay đổi. Hãy tải lại trong Liên kết khi sẵn sàng.",
- "links.later": "Để sau"
+ "links.later": "Để sau",
+ "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected."
 }

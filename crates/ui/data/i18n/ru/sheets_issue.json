@@ -122,5 +122,8 @@
  "sheets.std.iso.approver": "Утвердил",
  "sheets.std.gost.chief": "ГИП",
  "sheets.std.gost.doc_no": "№ док.",
- "sheets.std.iso.document_type": "Тип документа"
+ "sheets.std.iso.document_type": "Тип документа",
+ "sheets.cloud.hint": "Облако изменений: щёлкайте точки вокруг изменения над видом, Enter ставит облако, Esc отменяет",
+ "sheets.cloud.few": "Облаку нужно не меньше 3 точек",
+ "sheets.cloud.no_view": "Начните облако над видом, размещённым на листе"
 }

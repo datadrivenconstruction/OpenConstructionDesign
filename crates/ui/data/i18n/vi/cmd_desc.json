@@ -246,5 +246,6 @@
  "cmd.ann.number.desc": "Đánh số cấu kiện theo thứ tự. Nhấp các cấu kiện theo trình tự bạn muốn.",
  "cmd.data.clash_report.desc": "Lập báo cáo các va chạm đã tìm thấy. Chạy tìm kiếm va chạm trước.",
  "cmd.mod.demolish.desc": "Đánh dấu các cấu kiện đã chọn là đã phá dỡ trong giai đoạn hiện tại. Chọn cấu kiện trước.",
- "cmd.mgr.project_params.desc": "Mở tham số dự án: thêm và chỉnh sửa tham số cho các danh mục."
+ "cmd.mgr.project_params.desc": "Mở tham số dự án: thêm và chỉnh sửa tham số cho các danh mục.",
+ "cmd.view.plan_sheets.desc": "Một bản vẽ mặt bằng cho mỗi tầng có cấu kiện, trong một bước: bộ bản vẽ chỉ gồm mặt bằng"
 }

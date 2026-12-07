@@ -42,5 +42,7 @@
  "job.dxf.kind.leader": "خطوط إرشادية",
  "job.dxf.kind.solid": "مجسّمات",
  "job.dxf.kind.proxy": "كائنات وكيلة",
- "job.dxf.kind.others": "عناصر أخرى"
+ "job.dxf.kind.others": "عناصر أخرى",
+ "job.title.export": "تصدير",
+ "job.stage.ai_tool": "تشغيل أداة المساعد"
 }

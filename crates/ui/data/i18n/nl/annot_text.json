@@ -27,7 +27,6 @@
  "annot_text.opt.boundary": "Grens",
  "annot_text.opt.next_ring": "Volgende contour",
  "annot_text.opt.flip": "Omkeren",
- "annot_text.opt.mark": "Markering",
  "annot_text.opt.edit_text": "Tekst bewerken",
  "annot_text.opt.add_leader": "Verwijslijn toevoegen",
  "annot_text.opt.scale": "Weergaveschaal",
@@ -88,5 +87,7 @@
  "undo.anno.modify": "Annotaties bewerken",
  "undo.sheet.items": "Blad bewerken",
  "annot_text.dim_no_straight": "Geen rechte wanden om te meten",
- "annot_text.dim_done_skipped": "Maten in weergave: {n}; wanden overgeslagen (niet recht): {skipped}"
+ "annot_text.dim_done_skipped": "Maten in weergave: {n}; wanden overgeslagen (niet recht): {skipped}",
+ "annot_text.opt.revision": "Revisie",
+ "annot_text.opt.no_revision": "Nog geen revisies: geef eerst een revisie uit op een blad"
 }

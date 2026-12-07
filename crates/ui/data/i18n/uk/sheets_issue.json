@@ -122,5 +122,8 @@
  "sheets.std.iso.approver": "Затвердив",
  "sheets.std.gost.chief": "ГІП",
  "sheets.std.gost.doc_no": "№ док.",
- "sheets.std.iso.document_type": "Тип документа"
+ "sheets.std.iso.document_type": "Тип документа",
+ "sheets.cloud.hint": "Хмара змін: клацайте точки навколо зміни над видом, Enter ставить хмару, Esc скасовує",
+ "sheets.cloud.few": "Хмарі потрібно щонайменше 3 точки",
+ "sheets.cloud.no_view": "Почніть хмару над видом, розміщеним на аркуші"
 }

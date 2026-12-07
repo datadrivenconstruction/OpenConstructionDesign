@@ -252,6 +252,13 @@ impl Written {
     }
 }
 
+impl Written {
+    /// The write stopped on a Cancel and was taken back: nothing of it is in the model.
+    pub fn cancelled(&self) -> bool {
+        matches!(self.wrote.wrote, Err(ddc_model::Error::Cancelled))
+    }
+}
+
 impl Write<'_> {
     pub fn run(&self, m: &mut Model) -> Written {
         let wrote = crate::editor::op_write(m, &self.op);

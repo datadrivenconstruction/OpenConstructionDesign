@@ -210,6 +210,9 @@ pub struct Job<T> {
     rx: Receiver<Result<T, String>>,
     started: Instant,
     eta: Eta,
+    /// The browser has no threads: the work waits until a frame has shown its card, then runs.
+    #[cfg(target_arch = "wasm32")]
+    deferred: Option<(bool, Box<dyn FnOnce() + Send>)>,
 }
 
 impl<T: Send + 'static> Job<T> {
@@ -223,9 +226,18 @@ impl<T: Send + 'static> Job<T> {
         let c = ctl.clone();
         #[cfg(target_arch = "wasm32")]
         {
-            // no threads in the browser: the job runs now, its result waits in the channel
-            let _ = tx.send(work(&c));
-            return Self { title, ctl, rx, started: Instant::now(), eta: Eta::default() };
+            // no threads in the browser: the job runs on a later poll, once its card was drawn
+            let run = Box::new(move || {
+                let _ = tx.send(work(&c));
+            });
+            return Self {
+                title,
+                ctl,
+                rx,
+                started: Instant::now(),
+                eta: Eta::default(),
+                deferred: Some((false, run)),
+            };
         }
         #[cfg(not(target_arch = "wasm32"))]
         let tx_panic = tx.clone();
@@ -246,12 +258,15 @@ impl<T: Send + 'static> Job<T> {
             // the receiver sees a closed channel and reports the failure
             log_spawn(&e);
         }
+        #[allow(unreachable_code)]
         Self {
             title,
             ctl,
             rx,
             started: Instant::now(),
             eta: Eta::default(),
+            #[cfg(target_arch = "wasm32")]
+            deferred: None,
         }
     }
 }
@@ -429,6 +444,15 @@ impl<T> Job<T> {
     }
 
     fn poll_with(&mut self, cancel_wins: bool) -> Poll<T> {
+        #[cfg(target_arch = "wasm32")]
+        if let Some((shown, run)) = self.deferred.take() {
+            if !shown {
+                // this frame draws the card; the work blocks the next one
+                self.deferred = Some((true, run));
+                return Poll::Running;
+            }
+            run();
+        }
         let t = self.elapsed();
         let f = self.fraction();
         self.eta.push(t, f);
@@ -452,26 +476,78 @@ impl<T> Job<T> {
 
     /// This frame's picture of the job.
     pub fn view(&self, stages: &'static [&'static str], file: Option<String>) -> JobView {
-        let counts = self.ctl.counts();
-        let fraction = self.fraction();
-        JobView {
-            title: self.title,
-            stage: self.stage(),
-            stages,
-            fraction,
-            indeterminate: counts.1 == 0,
-            elapsed: self.elapsed(),
-            eta: if fraction >= 0.1 { self.eta() } else { None },
-            counts,
-            cancelling: self.ctl.is_cancelled(),
-            cancellable: true,
-            file,
-            end: None,
-            size: None,
-            detail: self.ctl.detail(),
-            bytes: self.ctl.is_bytes(),
+        view_of(self.title, &self.ctl, self.elapsed(), self.eta(), stages, file)
+    }
+}
+
+/// The picture of a reporter `ctl` running for `elapsed` s: shared by [`Job`] and [`Watch`].
+fn view_of(
+    title: &'static str,
+    ctl: &Progress,
+    elapsed: f64,
+    eta: Option<f64>,
+    stages: &'static [&'static str],
+    file: Option<String>,
+) -> JobView {
+    let counts = ctl.counts();
+    let fraction = ctl.fraction();
+    JobView {
+        title,
+        stage: ctl.stage(),
+        stages,
+        fraction,
+        indeterminate: counts.1 == 0,
+        elapsed,
+        eta: if fraction >= 0.1 { eta } else { None },
+        counts,
+        cancelling: ctl.is_cancelled(),
+        cancellable: true,
+        file,
+        end: None,
+        size: None,
+        detail: ctl.detail(),
+        bytes: ctl.is_bytes(),
+    }
+}
+
+/// A reporter that is not a [`Job`]'s own, seen from the UI thread with its start and ETA:
+/// an Apply that took the model to a worker, an assistant tool on the session's worker.
+pub struct Watch {
+    pub title: &'static str,
+    pub ctl: Arc<Progress>,
+    started: Instant,
+    eta: std::sync::Mutex<Eta>,
+}
+
+impl Watch {
+    pub fn new(title: &'static str, ctl: Arc<Progress>) -> Self {
+        Self {
+            title,
+            ctl,
+            started: Instant::now(),
+            eta: std::sync::Mutex::new(Eta::default()),
         }
     }
+
+    pub fn elapsed(&self) -> f64 {
+        self.started.elapsed().as_secs_f64()
+    }
+
+    /// This frame's picture; each call also feeds the time-left estimate.
+    pub fn view(&self, stages: &'static [&'static str], file: Option<String>) -> JobView {
+        let (t, f) = (self.elapsed(), self.ctl.fraction());
+        let eta = self.eta.lock().ok().and_then(|mut e| {
+            e.push(t, f);
+            e.left()
+        });
+        view_of(self.title, &self.ctl, t, eta, stages, file)
+    }
+}
+
+/// A count with the thousands mark of `lang`: «12,400» in English, «12.400» in German.
+pub fn count_text(lang: ddc_ui::Lang, n: u64) -> String {
+    let nf = ddc_ui::widgets::NumberFormat::for_lang(lang);
+    ddc_ui::widgets::field::format_number(n as f64, 0, nf)
 }
 
 #[cfg(test)]

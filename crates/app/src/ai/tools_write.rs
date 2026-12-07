@@ -20,7 +20,7 @@ use serde_json::{json, Value as J};
 const DEFAULT_VARIANTS: u64 = 3;
 const STOREY: f64 = 3.0;
 
-pub const HANDLERS: [(&str, Handler); 67] = [
+pub const HANDLERS: [(&str, Handler); 69] = [
     ("define_family", define_family),
     ("create_geometry", create_geometry),
     ("run_script", super::script_tools::run_script),
@@ -54,6 +54,7 @@ pub const HANDLERS: [(&str, Handler); 67] = [
     ("place_footings", super::modify_cmds::place_footings),
     ("annotate_plans", super::modify_cmds::annotate_plans),
     ("edit_annotation", super::annot_edit::edit_annotation),
+    ("add_revision_cloud", super::modify_cmds::add_revision_cloud),
     ("create_terrain", super::modify_cmds::create_terrain),
     ("set_material", super::modify_cmds::set_material),
     (ddc_ai::catalog::ELEM_SET, super::elem_tools::elem_set),
@@ -85,6 +86,7 @@ pub const HANDLERS: [(&str, Handler); 67] = [
     ("replan_items", super::replan::replan_items),
     ("undo_step", super::history::undo_step),
     ("redo_step", super::history::redo_step),
+    ("merge_copy", super::merge_tool::merge_copy),
     ("load_requirements", load_requirements),
     ("create_drawing_set", super::dset_tool::create_drawing_set),
     ("deliver_project", super::deliver_tool::deliver_project),

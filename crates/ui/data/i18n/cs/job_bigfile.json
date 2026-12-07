@@ -42,5 +42,7 @@
  "job.dxf.kind.leader": "odkazové čáry",
  "job.dxf.kind.solid": "tělesa",
  "job.dxf.kind.proxy": "proxy objekty",
- "job.dxf.kind.others": "ostatní entity"
+ "job.dxf.kind.others": "ostatní entity",
+ "job.title.export": "Export",
+ "job.stage.ai_tool": "Spouští se nástroj asistenta"
 }

@@ -122,5 +122,8 @@
  "sheets.std.iso.approver": "Бекиткен",
  "sheets.std.gost.chief": "Башкы инженер",
  "sheets.std.gost.doc_no": "Док. №",
- "sheets.std.iso.document_type": "Документ түрү"
+ "sheets.std.iso.document_type": "Документ түрү",
+ "sheets.cloud.hint": "Өзгөртүү булуту: көрүнүштүн үстүндө өзгөртүүнүн айланасындагы чекиттерди басыңыз, Enter коёт, Esc жокко чыгарат",
+ "sheets.cloud.few": "Булутка кеминде 3 чекит керек",
+ "sheets.cloud.no_view": "Булутту баракка коюлган көрүнүштүн үстүнөн баштаңыз"
 }

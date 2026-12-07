@@ -246,5 +246,6 @@
  "cmd.ann.number.desc": "Nilalagyan ng numero ang mga elemento ayon sa pagkakasunod. I-click ang mga elemento sa gustong pagkakasunod.",
  "cmd.data.clash_report.desc": "Gumagawa ng ulat ng mga nahanap na clash. Patakbuhin muna ang clash search.",
  "cmd.mod.demolish.desc": "Minamarkahan ang napiling mga elemento bilang na-demolish sa kasalukuyang phase. Pumili muna ng mga elemento.",
- "cmd.mgr.project_params.desc": "Binubuksan ang project parameters: magdagdag at mag-edit ng parameter para sa mga kategorya."
+ "cmd.mgr.project_params.desc": "Binubuksan ang project parameters: magdagdag at mag-edit ng parameter para sa mga kategorya.",
+ "cmd.view.plan_sheets.desc": "Isang plan sheet para sa bawat level na may elemento, sa isang hakbang: ang drawing set na mga plano lang"
 }

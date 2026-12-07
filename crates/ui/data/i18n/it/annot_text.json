@@ -27,7 +27,6 @@
  "annot_text.opt.boundary": "Contorno",
  "annot_text.opt.next_ring": "Contorno successivo",
  "annot_text.opt.flip": "Inverti",
- "annot_text.opt.mark": "Contrassegno",
  "annot_text.opt.edit_text": "Modifica testo",
  "annot_text.opt.add_leader": "Aggiungi linea di riferimento",
  "annot_text.opt.scale": "Scala della vista",
@@ -88,5 +87,7 @@
  "undo.anno.modify": "Modifica annotazioni",
  "undo.sheet.items": "Modifica tavola",
  "annot_text.dim_no_straight": "Nessun muro rettilineo da quotare",
- "annot_text.dim_done_skipped": "Quote nella vista: {n}; muri saltati (non rettilinei): {skipped}"
+ "annot_text.dim_done_skipped": "Quote nella vista: {n}; muri saltati (non rettilinei): {skipped}",
+ "annot_text.opt.revision": "Revisione",
+ "annot_text.opt.no_revision": "Ancora nessuna revisione: emetterne prima una su una tavola"
 }

@@ -69,5 +69,6 @@
  "options.accepted": "گزینه پذیرفته شد: {kept} عنصر نگه داشته شد، {removed} حذف شد.",
  "links.changed": "فایل تغییر کرده است.",
  "links.changed_toast": "فایل پیوندی «{name}» تغییر کرده است. وقتی آماده بودید در بخش پیوندها دوباره بارگذاری کنید.",
- "links.later": "بعداً"
+ "links.later": "بعداً",
+ "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected."
 }

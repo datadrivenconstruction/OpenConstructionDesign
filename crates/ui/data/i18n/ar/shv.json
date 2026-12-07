@@ -119,5 +119,9 @@
  "shv.fld.iso.document_type": "نوع الوثيقة",
  "shv.fld.iso.status": "حالة الوثيقة",
  "shv.fld.iso.revision": "المراجعة",
- "shv.fld.iso.issue_date": "تاريخ الإصدار"
+ "shv.fld.iso.issue_date": "تاريخ الإصدار",
+ "shv.no_sheets.make_plans": "إنشاء أوراق المساقط",
+ "shv.no_sheets.new_sheet": "ورقة جديدة…",
+ "shv.no_sheets.why": "الطباعة والمراجعات تحتاج إلى ورقة. أنشئ ورقة مسقط لكل طابق دفعة واحدة، أو جهّز ورقة بنفسك.",
+ "shv.no_sheets.nothing": "لا يحتوي أي طابق على عناصر للرسم بعد"
 }

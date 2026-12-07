@@ -298,13 +298,12 @@ pub fn detail_text(c: &Catalog, detail: &str) -> String {
 
 /// `5,230 of 12,480`, `12.4 MB of 186.0 MB read`, or what was done when the total is unknown.
 pub fn counts_text(c: &Catalog, v: &JobView) -> String {
-    let ru = c.lang == Lang::Ru;
     let (d, t) = v.counts;
     let n = |x: u64| {
         if v.bytes {
             fmt_size(c, x)
         } else {
-            crate::open::summary::grp(x as usize, ru)
+            crate::jobs::count_text(c.lang, x)
         }
     };
     if t > 0 {

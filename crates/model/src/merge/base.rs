@@ -95,6 +95,8 @@ pub struct Lineage {
     chain: Vec<(i64, u64)>,
     /// (row, peer file seq, its hash) of past merges, newest first.
     peers: Vec<(i64, i64, i64)>,
+    /// Element keys (GlobalIds) of this model: a copy with no shared history needs one in common.
+    keys: std::collections::HashSet<String>,
 }
 
 impl Model {
@@ -109,6 +111,7 @@ impl Model {
             uid: uid(&self.db)?,
             chain: chain(&self.db)?,
             peers,
+            keys: crate::keys::load_keys(&self.db, "main")?.into_values().collect(),
         })
     }
 }
@@ -129,26 +132,73 @@ pub fn prepare_merge(mine: &Lineage, source: &Path, work: &Path) -> Result<Prepa
     let their = work.join("their.ddc");
     let base = work.join("base.ddc");
     let m = Model::open_snapshot(source, &their)?;
-    if mine.uid == 0 || uid(&m.db)? != mine.uid {
-        return Err(MergeError::NoCommonBase);
-    }
     let theirs = chain(&m.db)?;
+    let by_key = mine.uid == 0 || uid(&m.db)? != mine.uid;
+    if by_key {
+        let keys = crate::keys::load_keys(&m.db, "main")?;
+        if !keys.values().any(|k| mine.keys.contains(k)) {
+            return Err(MergeError::NoCommonBase);
+        }
+    }
     let (tip_seq, tip) = theirs.last().copied().unwrap_or((0, FNV_START));
     // an earlier merge with this history: the base is its state at that time
     let peer = mine
         .peers
         .iter()
         .find(|(_, s, h)| has_link(&theirs, *s, *h));
-    let shared = mine
+    let shared = if by_key { 0 } else { shared(mine, &theirs) };
+    let base_seq = peer.map_or(shared, |p| p.1);
+    let reverse = if by_key { vec![] } else { reverse(&m.db, mine)? };
+    m.snapshot_to(&base)?;
+    drop(m);
+    let mut db = Connection::open(&base)?;
+    if by_key && peer.is_none() {
+        empty(&db)?;
+    } else {
+        crate::ops::rewind(&mut db, base_seq)?;
+    }
+    drop(db);
+    Ok(Prepared {
+        source: source.to_path_buf(),
+        their,
+        base,
+        peer: peer.map(|p| p.0),
+        base_seq,
+        tip_seq,
+        tip_hash: tip as i64,
+        reverse,
+        by_key,
+        at: web_time::SystemTime::now()
+            .duration_since(web_time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs() as i64),
+    })
+}
+
+/// No shared history: a base with no merged rows, so nothing reads as deleted on either side.
+fn empty(db: &Connection) -> Result<(), Error> {
+    let names: Vec<String> = db
+        .prepare("SELECT name FROM main.sqlite_master WHERE type='table'")?
+        .query_map([], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    db.execute_batch("PRAGMA foreign_keys=OFF")?;
+    for n in names.iter().filter(|n| !super::tables::skipped(n)) {
+        db.execute(&format!("DELETE FROM main.\"{}\"", n.replace('"', "\"\"")), [])?;
+    }
+    Ok(())
+}
+
+fn shared(mine: &Lineage, theirs: &[(i64, u64)]) -> i64 {
+    mine
         .chain
         .iter()
-        .zip(&theirs)
+        .zip(theirs)
         .take_while(|(a, b)| a == b)
         .last()
-        .map_or(0, |(a, _)| a.0);
-    let base_seq = peer.map_or(shared, |p| p.1);
-    let reverse: Vec<i64> =
-        m.db.prepare("SELECT id, their_seq, their_hash FROM main.merge_peer")?
+        .map_or(0, |(a, _)| a.0)
+}
+
+fn reverse(db: &Connection, mine: &Lineage) -> Result<Vec<i64>, Error> {
+    Ok(db.prepare("SELECT id, their_seq, their_hash FROM main.merge_peer")?
             .query_map([], |r| {
                 Ok((
                     r.get::<_, i64>(0)?,
@@ -160,23 +210,5 @@ pub fn prepare_merge(mine: &Lineage, source: &Path, work: &Path) -> Result<Prepa
             .into_iter()
             .filter(|(_, s, h)| has_link(&mine.chain, *s, *h))
             .map(|x| x.0)
-            .collect();
-    m.snapshot_to(&base)?;
-    drop(m);
-    let mut db = Connection::open(&base)?;
-    crate::ops::rewind(&mut db, base_seq)?;
-    drop(db);
-    Ok(Prepared {
-        source: source.to_path_buf(),
-        their,
-        base,
-        peer: peer.map(|p| p.0),
-        base_seq,
-        tip_seq,
-        tip_hash: tip as i64,
-        reverse,
-        at: web_time::SystemTime::now()
-            .duration_since(web_time::UNIX_EPOCH)
-            .map_or(0, |d| d.as_secs() as i64),
-    })
+            .collect())
 }

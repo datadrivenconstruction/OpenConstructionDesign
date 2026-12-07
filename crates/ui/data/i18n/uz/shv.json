@@ -111,5 +111,9 @@
  "shv.fld.iso.document_type": "Hujjat turi",
  "shv.fld.iso.status": "Hujjat holati",
  "shv.fld.iso.revision": "Reviziya",
- "shv.fld.iso.issue_date": "Chiqarilgan sana"
+ "shv.fld.iso.issue_date": "Chiqarilgan sana",
+ "shv.no_sheets.make_plans": "Reja varaqlarini yaratish",
+ "shv.no_sheets.new_sheet": "Yangi varaq…",
+ "shv.no_sheets.why": "Chop etish va reviziyalar uchun varaq kerak. Har bir sath uchun reja varag'ini birdaniga yarating yoki varaqni o'zingiz sozlang.",
+ "shv.no_sheets.nothing": "Hali birorta sathda chiziladigan element yo'q"
 }

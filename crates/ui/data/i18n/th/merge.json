@@ -69,5 +69,6 @@
  "options.accepted": "ยอมรับตัวเลือกแล้ว: เก็บ {kept} ส่วนประกอบ ลบ {removed}",
  "links.changed": "ไฟล์มีการเปลี่ยนแปลง",
  "links.changed_toast": "ไฟล์ที่เชื่อมโยง \"{name}\" มีการเปลี่ยนแปลง โหลดใหม่ในส่วนลิงก์เมื่อพร้อม",
- "links.later": "ภายหลัง"
+ "links.later": "ภายหลัง",
+ "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected."
 }
