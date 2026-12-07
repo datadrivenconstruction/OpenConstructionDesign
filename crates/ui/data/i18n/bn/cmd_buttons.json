@@ -18,5 +18,6 @@
  "cmd_buttons.table.already": "টেবিলটি ইতিমধ্যে খোলা",
  "cmd_buttons.select_all.none": "নির্বাচন করার কিছু নেই",
  "cmd_buttons.level.above_none": "উপরে কোনো লেভেল নেই",
- "cmd_buttons.level.below_none": "নিচে কোনো লেভেল নেই"
+ "cmd_buttons.level.below_none": "নিচে কোনো লেভেল নেই",
+ "cmd_buttons.layout.same": "এই লেআউট ইতিমধ্যে খোলা"
 }

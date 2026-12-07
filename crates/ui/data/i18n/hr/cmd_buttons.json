@@ -18,5 +18,6 @@
  "cmd_buttons.table.already": "Tablica je već otvorena",
  "cmd_buttons.select_all.none": "Nema što odabrati",
  "cmd_buttons.level.above_none": "Nema razine iznad",
- "cmd_buttons.level.below_none": "Nema razine ispod"
+ "cmd_buttons.level.below_none": "Nema razine ispod",
+ "cmd_buttons.layout.same": "Ovaj raspored je već otvoren"
 }

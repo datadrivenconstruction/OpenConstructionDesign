@@ -162,6 +162,7 @@
 "cmd.ui.icons.monoline.desc": "f3d19460",
 "cmd.ui.icons.ribbon": "3a1ee2af",
 "cmd.ui.icons.ribbon.desc": "f3d19460",
+"cmd_buttons.layout.same": "d15e73c0",
 "cmd_buttons.level.above_none": "1a4e0ed9",
 "cmd_buttons.level.below_none": "ed2b640e",
 "cmd_buttons.plan.already": "3a84e23d",

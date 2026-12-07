@@ -18,5 +18,6 @@
  "cmd_buttons.table.already": "الجدول مفتوح بالفعل",
  "cmd_buttons.select_all.none": "لا يوجد ما يمكن تحديده",
  "cmd_buttons.level.above_none": "لا يوجد مستوى أعلى",
- "cmd_buttons.level.below_none": "لا يوجد مستوى أسفل"
+ "cmd_buttons.level.below_none": "لا يوجد مستوى أسفل",
+ "cmd_buttons.layout.same": "هذا التخطيط مفتوح بالفعل"
 }

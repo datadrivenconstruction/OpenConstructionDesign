@@ -18,5 +18,6 @@
  "cmd_buttons.table.already": "A táblázat már meg van nyitva",
  "cmd_buttons.select_all.none": "Nincs mit kijelölni",
  "cmd_buttons.level.above_none": "Nincs fölötte szint",
- "cmd_buttons.level.below_none": "Nincs alatta szint"
+ "cmd_buttons.level.below_none": "Nincs alatta szint",
+ "cmd_buttons.layout.same": "Ez az elrendezés már nyitva van"
 }

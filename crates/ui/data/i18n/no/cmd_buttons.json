@@ -18,5 +18,6 @@
  "cmd_buttons.table.already": "Tabellen er allerede åpen",
  "cmd_buttons.select_all.none": "Det er ingenting å velge",
  "cmd_buttons.level.above_none": "Det er ikke noe nivå over",
- "cmd_buttons.level.below_none": "Det er ikke noe nivå under"
+ "cmd_buttons.level.below_none": "Det er ikke noe nivå under",
+ "cmd_buttons.layout.same": "Dette oppsettet er allerede åpent"
 }

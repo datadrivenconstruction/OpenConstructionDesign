@@ -18,5 +18,6 @@
  "cmd_buttons.table.already": "Tabelul este deja deschis",
  "cmd_buttons.select_all.none": "Nu există nimic de selectat",
  "cmd_buttons.level.above_none": "Nu există un nivel deasupra",
- "cmd_buttons.level.below_none": "Nu există un nivel dedesubt"
+ "cmd_buttons.level.below_none": "Nu există un nivel dedesubt",
+ "cmd_buttons.layout.same": "Această aranjare este deja deschisă"
 }

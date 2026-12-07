@@ -18,5 +18,6 @@
  "cmd_buttons.table.already": "Tabel on juba avatud",
  "cmd_buttons.select_all.none": "Valida pole midagi",
  "cmd_buttons.level.above_none": "Ülemist korrust pole",
- "cmd_buttons.level.below_none": "Alumist korrust pole"
+ "cmd_buttons.level.below_none": "Alumist korrust pole",
+ "cmd_buttons.layout.same": "See paigutus on juba avatud"
 }

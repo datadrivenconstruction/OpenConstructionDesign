@@ -18,5 +18,6 @@
  "cmd_buttons.table.already": "Tablo zaten açık",
  "cmd_buttons.select_all.none": "Seçilecek bir şey yok",
  "cmd_buttons.level.above_none": "Üstte kat yok",
- "cmd_buttons.level.below_none": "Altta kat yok"
+ "cmd_buttons.level.below_none": "Altta kat yok",
+ "cmd_buttons.layout.same": "Bu düzen zaten açık"
 }

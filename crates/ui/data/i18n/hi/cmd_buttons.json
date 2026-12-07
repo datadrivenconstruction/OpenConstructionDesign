@@ -18,5 +18,6 @@
  "cmd_buttons.table.already": "तालिका पहले से खुली है",
  "cmd_buttons.select_all.none": "चुनने के लिए कुछ नहीं है",
  "cmd_buttons.level.above_none": "ऊपर कोई स्तर नहीं है",
- "cmd_buttons.level.below_none": "नीचे कोई स्तर नहीं है"
+ "cmd_buttons.level.below_none": "नीचे कोई स्तर नहीं है",
+ "cmd_buttons.layout.same": "यह लेआउट पहले से खुला है"
 }

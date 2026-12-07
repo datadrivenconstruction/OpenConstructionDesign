@@ -18,5 +18,6 @@
  "cmd_buttons.table.already": "Таблица уже открыта",
  "cmd_buttons.select_all.none": "Нечего выделять",
  "cmd_buttons.level.above_none": "Выше нет уровня",
- "cmd_buttons.level.below_none": "Ниже нет уровня"
+ "cmd_buttons.level.below_none": "Ниже нет уровня",
+ "cmd_buttons.layout.same": "Эта раскладка уже открыта"
 }
