@@ -100,7 +100,10 @@ fn job_json(job: &Job, r: &JobResult) -> Value {
 }
 
 fn human(job: &Job, r: &JobResult) -> String {
-    let mut s = format!("{} {}\n", status(&r.steps), job.file.display());
+    let mut s = match &job.id {
+        Some(id) => format!("{} [{id}] {}\n", status(&r.steps), job.file.display()),
+        None => format!("{} {}\n", status(&r.steps), job.file.display()),
+    };
     for st in &r.steps {
         let tail = st
             .out
@@ -211,7 +214,12 @@ pub fn parse_jobs(text: &str, base: &Path) -> Result<Vec<Job>, String> {
             Err(m) => (j["file"].as_str().map(path).unwrap_or_default(), vec![], Some(m)),
         };
         out.push(Job {
-            id: j["id"].as_str().map(String::from),
+            // a number is an id too; a job without one is named by its place in the file
+            id: Some(match &j["id"] {
+                Value::String(t) if !t.trim().is_empty() => t.clone(),
+                Value::Number(x) => x.to_string(),
+                _ => n.to_string(),
+            }),
             file,
             info: j["info"].as_bool().unwrap_or(false),
             exports,

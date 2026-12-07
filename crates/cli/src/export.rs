@@ -108,7 +108,10 @@ impl Format {
     }
     pub fn name(self) -> &'static str {
         match self {
-            Self::Ifc(_) => "ifc",
+            Self::Ifc(None) => "ifc",
+            Self::Ifc(Some(IfcSchema::Ifc2x3)) => "ifc2x3",
+            Self::Ifc(Some(IfcSchema::Ifc4)) => "ifc4",
+            Self::Ifc(Some(IfcSchema::Ifc4x3)) => "ifc4x3",
             Self::Xlsx => "xlsx",
             Self::Csv => "csv",
             Self::Estimate => "estimate",
@@ -229,6 +232,23 @@ pub fn journal_csv(m: &Model) -> Result<String, String> {
     Ok(out)
 }
 
+/// A workbook format refuses an output not named `.xlsx`: spreadsheet programs open a file by
+/// its extension, so `cobie.csv` holding a zip would not open.
+fn check_extension(fmt: Format, out: &Path) -> Result<(), String> {
+    if !matches!(fmt, Format::Xlsx | Format::Cobie | Format::Estimate) {
+        return Ok(());
+    }
+    let ext = out.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
+    if ext == "xlsx" {
+        return Ok(());
+    }
+    Err(format!(
+        "{} writes an XLSX workbook: name the output .xlsx, not {}",
+        fmt.name(),
+        if ext.is_empty() { "without an extension".to_string() } else { format!(".{ext}") }
+    ))
+}
+
 /// Writes `fmt` of `m` to `out`; returns export warnings.
 pub fn write(m: &Model, fmt: Format, out: &Path, force: bool) -> Result<Vec<String>, String> {
     write_from(m, fmt, out, None, force)
@@ -246,6 +266,7 @@ pub fn write_from(
     let mtl = out.with_extension("mtl");
     let companions: &[&Path] = if matches!(fmt, Format::Obj(_)) { &[&mtl] } else { &[] };
     check_new(out, companions, force)?;
+    check_extension(fmt, out)?;
     let name = out
         .file_name()
         .ok_or("output has no file name")?
