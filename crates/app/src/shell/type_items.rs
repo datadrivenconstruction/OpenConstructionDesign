@@ -69,15 +69,6 @@ pub(crate) fn picker_w(ui: &egui::Ui, th: &ddc_ui::Theme, cell: f32) -> f32 {
     cell - th.d().control - 4.0 - ui.spacing().item_spacing.x
 }
 
-/// Cell width `name` would need to show whole beside the button.
-#[cfg(test)]
-fn props_type_want(ui: &egui::Ui, th: &ddc_ui::Theme, name: &str) -> f32 {
-    use ddc_ui::theme::{space, Role};
-    // measured as the picker draws it (bidi display order, the same font)
-    let text = ddc_ui::widgets::text::elide(ui, name, th.font(Role::Body), ui.visuals().text_color(), f32::MAX).size().x;
-    text + 2.0 * space::SM + space::LG + 1.0 + (crate::ui_kit::WIDGET_W - picker_w(ui, th, crate::ui_kit::WIDGET_W))
-}
-
 /// The Properties type row: label, a picker in the shared value column and the one Edit type
 /// button; a name wider than the cell is elided with a tooltip. Returns the pick and whether the
 /// button was clicked.
@@ -338,8 +329,16 @@ mod tests {
         assert!(!panels.contains("Pick::EditType"));
     }
 
-    /// The Properties type row widens into its label cell so a usual name shows whole; a name
-    /// longer than the panel stays inside it (the picker elides it and shows it as a tooltip).
+    /// Cell width `name` would need to show whole beside the button.
+    fn props_type_want(ui: &egui::Ui, th: &ddc_ui::Theme, name: &str) -> f32 {
+        use ddc_ui::theme::{space, Role};
+        // measured as the picker draws it (bidi display order, the same font)
+        let text = ddc_ui::widgets::text::elide(ui, name, th.font(Role::Body), ui.visuals().text_color(), f32::MAX).size().x;
+        text + 2.0 * space::SM + space::LG + 1.0 + (crate::ui_kit::WIDGET_W - picker_w(ui, th, crate::ui_kit::WIDGET_W))
+    }
+
+    /// The Properties type row keeps the shared value column; a name longer than the cell is
+    /// elided (the picker shows it whole as a tooltip).
     #[test]
     fn properties_type_row_keeps_the_value_column() {
         let th = ddc_ui::Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Compact);
