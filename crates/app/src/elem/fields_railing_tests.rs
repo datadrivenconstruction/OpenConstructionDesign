@@ -75,7 +75,8 @@ fn a_railing_on_a_stair_follows_it_and_the_action_selects_the_stair() {
     assert_eq!(host_stairs(&ed.model, &[l]), vec![st]);
 
     ed.selection = both.iter().filter_map(|&(k, id)| crate::editor::structx::sel(k, id)).collect();
-    ce::select_stairs(&mut ed, &ce::railing_hosts(&ed.model, &ce::items(&ed.selection)));
+    let hosts = ce::railing_hosts(&ed.model, &ce::items(&ed.selection));
+    ce::select_stairs(&mut ed, &hosts);
     assert_eq!(ce::items(&ed.selection), vec![("stair", st)]);
 }
 
