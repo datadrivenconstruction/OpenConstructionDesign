@@ -508,7 +508,8 @@ fn working_rect(poly: &[(f64, f64)]) -> Option<R> {
         return None;
     }
     let u = super::anygeo::usable::usable_rect(poly, (1.0, 0.0), 0.0)?;
-    (u.w > 0.6 && u.h > 0.6).then_some([u.lo.0, u.lo.1, u.lo.0 + u.w, u.lo.1 + u.h])
+    let min = rule("services.room_min");
+    (u.w > min && u.h > min).then_some([u.lo.0, u.lo.1, u.lo.0 + u.w, u.lo.1 + u.h])
 }
 
 /// Rooms of a storey with their working rectangle, its sides and openings; orthogonal
