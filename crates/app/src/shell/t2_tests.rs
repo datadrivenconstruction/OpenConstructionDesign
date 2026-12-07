@@ -120,8 +120,8 @@ const FLIPS_A_SETTING: &[&str] = &[
     "view.ortho_toggle", "view.snap_toggle", "view.section_caps", "view.reveal_3d", "view.zoom_fit",
 ];
 
-/// Still silent when pressed with nothing to switch (T2.2 open): the layout commands.
-const STILL_SILENT: &[&str] = &["ui.layout.back", "ui.layout.set.1"];
+/// No command may stay silent without a reason: this list is empty on purpose.
+const STILL_SILENT: &[&str] = &[];
 
 /// A command with something to act on and nothing to say about it: the sweep's state.
 #[test]
@@ -131,5 +131,21 @@ fn the_empty_commands_answer_in_a_model_with_nothing_to_act_on() {
         let before = a.ed.status_seq;
         assert!(a.run(id), "{id}");
         assert_ne!(a.ed.status_seq, before, "{id} says why it did nothing");
+    }
+}
+
+/// T2.5: after Esc the options bar must not keep the name of a tool that has ended.
+#[test]
+fn no_tool_name_stays_after_esc() {
+    use crate::wall_tool::{Event, Key};
+    for id in ["mod.align", "mod.move", "mod.copy", "mod.rotate", "mod.mirror", "mod.offset", "mod.trim"] {
+        let mut a = crate::layout_contract::app_in(Lang::En);
+        if !a.run(id) {
+            continue;
+        }
+        for _ in 0..4 {
+            a.ed.handle(Event::Key(Key::Escape));
+        }
+        assert!(a.active_command().is_none(), "{id} still names itself after Esc: {:?}", a.active_command());
     }
 }
