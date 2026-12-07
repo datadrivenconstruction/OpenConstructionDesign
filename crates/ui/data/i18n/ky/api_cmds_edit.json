@@ -33,5 +33,8 @@
  "api.cmd.set_view_props": "Көрүнүштүн масштабын, деталдык деңгээлин, диапазонун, алыс кесүүнү же шаблонун өзгөртүү",
  "api.cmd.create_section": "Сызык боюнча кесим көрүнүшүн түзүү",
  "api.cmd.set_georef": "Геореференцияны коюу: базалык чекит, буруу, масштаб, координаттар системасы",
- "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)"
+ "api.cmd.set_view_phase": "Көрүнүштүн фазасын жана фаза чыпкасын коюу (план, кесим, 3D)",
+ "api.cmd.set_view_visibility": "Көрүнүштө категорияны көрсөтүү же жашыруу",
+ "api.cmd.set_view_crop": "Көрүнүштүн кесүү аймагын коюу же алып салуу",
+ "api.cmd.set_classification": "Элементтерге классификация кодун (DIN 276, Uniclass, башка) коюу же өчүрүү"
 }
