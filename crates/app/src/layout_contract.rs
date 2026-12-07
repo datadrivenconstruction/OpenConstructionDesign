@@ -3181,6 +3181,7 @@ fn data_window(lang: Lang, which: &str) {
         user: vec![],
         scrolls: vec![],
         hscrolls: vec![],
+        scroll_bars: vec![],
     };
     assert_language(&tag, &chrome, lang);
     // footer: the quiet way out is always there, named in the dialog's language
