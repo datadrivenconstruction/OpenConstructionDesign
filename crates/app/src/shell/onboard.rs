@@ -652,6 +652,12 @@ impl EditorApp {
             }
         });
         ui.add_space(space::LG);
+    }
+
+    /// The update question: in the column beside the menu rows, so the step fits a low window.
+    fn ob_updates(&mut self, ui: &mut egui::Ui, act: &mut Option<Act>) {
+        let th = &self.sh.theme;
+        let c = &self.sh.cat;
         ui.label(th.rich(Role::BodyStrong, &c.t("onb.updates")).color(th.c("text.primary")));
         ui.add_space(space::XS);
         let (yes, no) = (c.t("update_check.ask.yes.short"), c.t("update_check.ask.no.short"));
@@ -678,7 +684,7 @@ impl EditorApp {
         let w = ui.available_width();
         let left = (w * 0.46).clamp(300.0, 440.0);
         ui.horizontal_top(|ui| {
-            ui.vertical(|ui| {
+            let rows = ui.vertical(|ui| {
                 ui.set_width(left);
                 let th = &self.sh.theme;
                 let c = &self.sh.cat;
@@ -718,9 +724,16 @@ impl EditorApp {
             });
             ui.add_space(space::XL);
             let pw = ui.available_width();
-            let ph = (pw * 0.62).min(ui.available_height().max(220.0));
-            let (r, _) = ui.allocate_exact_size(Vec2::new(pw, ph), Sense::hover());
-            self.menu_preview(ui, r);
+            ui.vertical(|ui| {
+                ui.set_width(pw);
+                let top = ui.cursor().min.y;
+                self.ob_updates(ui, act);
+                // the preview ends with the rows beside it, never lower than they reach
+                let room = rows.response.rect.height() - (ui.cursor().min.y - top);
+                let ph = (pw * 0.62).min(room.max(160.0));
+                let (r, _) = ui.allocate_exact_size(Vec2::new(pw, ph), Sense::hover());
+                self.menu_preview(ui, r);
+            });
         });
     }
 
