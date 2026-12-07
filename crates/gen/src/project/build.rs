@@ -50,13 +50,13 @@ pub(super) fn shaft_of(c: &super::lift::Class) -> (f64, f64) {
     (rule("core.lift_shaft_w").max(w), rule("core.lift_shaft_d").max(d))
 }
 
-/// Floor area of one storey the lift traffic is sized for, m2; 0 when the footprint is not
-/// known before the plan is made.
+/// Floor area of one storey the lift traffic is sized for, m2. Without a footprint in the brief
+/// it is the net area of the rooms of a middle storey, which the plan is made from.
 fn plate_area(spec: &ProjectSpec) -> f64 {
     match (spec.width, spec.depth) {
         (Some(w), Some(d)) => w * d,
         (Some(w), None) => w * (2.0 * spec.band_depth + spec.corridor),
-        _ => 0.0,
+        _ => spec.storey_rooms(spec.floors as usize / 2).iter().map(|r| r.area * f64::from(r.count)).sum(),
     }
 }
 
