@@ -15,7 +15,7 @@ fn declared() -> BTreeSet<String> {
         .lines()
         .filter_map(|l| {
             let rest = l.strip_prefix("ENTITY ").or_else(|| l.strip_prefix("TYPE "))?;
-            let end = rest.find(|c: char| !c.is_ascii_alphanumeric())?;
+            let end = rest.find(|c: char| !c.is_ascii_alphanumeric()).unwrap_or(rest.len());
             Some(rest[..end].to_ascii_uppercase())
         })
         .collect()
