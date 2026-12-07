@@ -21164,6 +21164,89 @@
       "surface": "agent",
       "text": "api.cmd.export_ifc",
       "version": 1
+    },
+    {
+      "destructive": false,
+      "id": "export_dxf",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "file": {
+            "description": "Plain file name ending in .dxf, no folders. It is written into the project's exports folder",
+            "maxLength": 120,
+            "type": "string"
+          },
+          "units": {
+            "description": "Drawing units: mm (default) or m",
+            "maxLength": 2,
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "type": "object"
+      },
+      "kind": "export",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Write the model as a DXF drawing into the project's exports folder (next to the saved project): a plan per level and two sections as lines with hatched cuts and overall dimensions, the bodies as 3D faces (repeated bodies as blocks), one layer per category. Only a plain file name is accepted; the model does not change.",
+      "surface": "agent",
+      "text": "api.cmd.export_dxf",
+      "version": 1
     }
   ],
   "error": {
