@@ -377,7 +377,7 @@ pub(super) fn write(
             );
         }
     }
-    classify(c, &classes);
+    classify(c, &classes, wall_ext);
     params(c, model, base, &mut cache)?;
     depth(c, model)
 }
@@ -484,12 +484,17 @@ type Classes = BTreeMap<String, (Option<String>, Option<serde_json::Value>)>;
 
 /// `Classification.<system>` codes as IfcClassificationReference: the file's references when the
 /// code is still the one they show, else one reference with the code as its identification.
-fn classify(c: &mut Ctx, classes: &BTreeMap<(String, i64), Classes>) {
+fn classify(c: &mut Ctx, classes: &BTreeMap<(String, i64), Classes>, wall_ext: &BTreeMap<i64, bool>) {
     let mut systems: BTreeMap<(String, String, String), u32> = BTreeMap::new();
     for ((k, id), by) in classes {
         let ent = target(c, k, *id);
+        let auto = super::classify_auto::codes(k, k == "wall" && wall_ext.get(id).copied().unwrap_or(false));
         for (sys, (code, parts)) in by {
             let Some(code) = code.as_deref().map(str::trim).filter(|s| !s.is_empty()) else { continue };
+            // the built-in classification writes this one itself, shared with the other elements
+            if auto.is_some_and(|a| a.iter().any(|(s, c, _)| s == sys && code.split_whitespace().next() == Some(c))) {
+                continue;
+            }
             let p = parts.as_ref();
             let txt = |v: Option<&serde_json::Value>| v.and_then(|v| v.as_str()).map(str::to_string);
             let file_refs: Vec<[Option<String>; 3]> = p
