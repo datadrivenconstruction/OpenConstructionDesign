@@ -22,7 +22,7 @@ pub struct Prefs {
     pub ai_profile: String,
     /// The connection of the quick family; empty: the chat's own.
     pub ai_quick_profile: String,
-    /// `ai.generator_tools`: the assistant and the menus reach the project generator. Off by default.
+    /// `ai.generator_on`: the assistant and the menus reach the project generator. On by default; the key was renamed so stored 0 values from the old default are dropped.
     pub ai_generator_tools: bool,
     pub area_decimals: usize,
     pub volume_decimals: usize,
@@ -182,7 +182,7 @@ impl Default for Prefs {
             ai_panel_open: false,
             ai_profile: String::new(),
             ai_quick_profile: String::new(),
-            ai_generator_tools: false,
+            ai_generator_tools: true,
             area_decimals: AREA_DECIMALS,
             volume_decimals: VOLUME_DECIMALS,
             frac_denominator: units::DEFAULT_FRAC,
@@ -283,7 +283,7 @@ impl Prefs {
                 "ai_panel_open" => p.ai_panel_open = v == "1",
                 "ai_profile" => p.ai_profile = v.to_string(),
                 "ai_quick_profile" => p.ai_quick_profile = v.to_string(),
-                "ai.generator_tools" => p.ai_generator_tools = v == "1",
+                "ai.generator_on" => p.ai_generator_tools = v == "1",
                 "area_decimals" => p.area_decimals = v.parse().unwrap_or(p.area_decimals),
                 "frac_denominator" => {
                     p.frac_denominator = units::clamp_frac(v.parse().unwrap_or(0))
@@ -453,7 +453,7 @@ impl Prefs {
             self.layout,
             u8::from(self.first_run_done)
         ) + &format!(
-            "\nai_panel_w={:.0}\nai_panel_open={}\nai_profile={}\nai_quick_profile={}\nai.generator_tools={}\nxlsx_open_after={}\nhint_card={}\n",
+            "\nai_panel_w={:.0}\nai_panel_open={}\nai_profile={}\nai_quick_profile={}\nai.generator_on={}\nxlsx_open_after={}\nhint_card={}\n",
             self.ai_panel_w,
             u8::from(self.ai_panel_open),
             self.ai_profile,
@@ -910,4 +910,17 @@ mod disk_tests {
         let b = Prefs::load_from(Some(path));
         assert_eq!((b.start_units.as_str(), b.theme.as_str()), ("imperial", "dark"));
     }
+}
+
+#[cfg(test)]
+#[test]
+fn a_fresh_prefs_file_offers_the_generator_tools() {
+    assert!(Prefs::default().ai_generator_tools);
+    assert!(Prefs::parse("theme=dark\n").ai_generator_tools, "a file without the key");
+    // files written while the default was off carry the old key; it must not switch the tools off
+    assert!(Prefs::parse("ai.generator_tools=0\n").ai_generator_tools);
+    assert!(!Prefs::parse("ai.generator_on=0\n").ai_generator_tools, "the new key still switches them off");
+    let mut p = Prefs::default();
+    p.ai_generator_tools = false;
+    assert!(!Prefs::parse(&p.text()).ai_generator_tools);
 }
