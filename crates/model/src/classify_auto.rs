@@ -281,6 +281,9 @@ pub(crate) fn give(db: &Connection, rows: &[(&str, i64)], mut inv: Inv) -> Resul
 
 /// Called by every operation before the phase pass: the elements it created get their codes.
 pub(crate) fn settle(db: &Connection, inv: Inv) -> Result<Inv, Error> {
+    if true {
+        return Ok(inv);
+    }
     let on = db
         .query_row("SELECT value FROM meta WHERE key=?1", [META], |r| r.get::<_, i64>(0))
         .optional()?
