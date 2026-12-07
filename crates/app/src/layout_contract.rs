@@ -82,6 +82,8 @@ pub(crate) struct Probe {
     pub scrolls: Vec<egui::Rect>,
     /// Viewports of sideways scrolling areas (`ui_kit::mark_hscroll_viewport`).
     pub hscrolls: Vec<egui::Rect>,
+    /// Vertical bars the kit scroll areas drew because their content is taller (`ui_kit::mark_scroll`).
+    pub scroll_bars: Vec<egui::Rect>,
 }
 
 /// One painted galley of the last frame.
@@ -266,6 +268,7 @@ pub(crate) fn pass_on(
         ctx.data_mut(|d| d.remove::<Vec<String>>(crate::ui_kit::user_text_id()));
         ctx.data_mut(|d| d.remove::<Vec<egui::Rect>>(crate::ui_kit::scroll_viewport_id()));
         ctx.data_mut(|d| d.remove::<Vec<egui::Rect>>(crate::ui_kit::hscroll_viewport_id()));
+        ctx.data_mut(|d| d.remove::<Vec<egui::Rect>>(crate::ui_kit::scroll_bar_id()));
         let out = ctx.run(raw, |ctx| {
             let _ = th.apply(ctx);
             frame(ctx);
@@ -280,6 +283,9 @@ pub(crate) fn pass_on(
             .unwrap_or_default();
         seen.hscrolls = ctx
             .data(|d| d.get_temp::<Vec<egui::Rect>>(crate::ui_kit::hscroll_viewport_id()))
+            .unwrap_or_default();
+        seen.scroll_bars = ctx
+            .data(|d| d.get_temp::<Vec<egui::Rect>>(crate::ui_kit::scroll_bar_id()))
             .unwrap_or_default();
         seen.inner = egui::AreaState::load(ctx, id).map(|a| {
             let r = a.rect();
@@ -394,6 +400,20 @@ fn has_scroll_viewport(p: &Probe) -> bool {
     // rows can end exactly on the viewport edge, so the next row shows nothing: only a clip that
     // is a recorded scroll viewport may hide it; any other nested clip that cuts a row is a fault
     part || p.controls.iter().any(|c| viewport_clip(p, c.rect).is_some_and(|k| is_scroll_clip(p, k)))
+}
+
+/// `r` runs past the top or bottom of a recorded scroll area in whose column it stands, and that
+/// area really scrolls (its bar is drawn: the content is taller) and lies whole inside `screen`:
+/// the cut part is reached by scrolling. An area that itself sticks out of the screen hides nothing.
+pub(crate) fn scrolled_within(p: &Probe, r: egui::Rect, screen: egui::Rect) -> bool {
+    p.scrolls.iter().any(|v| {
+        let column = r.left() >= v.left() - EPS && r.right() <= v.right() + EPS;
+        let cut = r.top() < v.top() - EPS || r.bottom() > v.bottom() + EPS;
+        let bar = p.scroll_bars.iter().any(|b| {
+            (b.top() - v.top()).abs() <= 1.0 && (b.bottom() - v.bottom()).abs() <= 1.0 && b.left() >= v.left()
+        });
+        column && cut && bar && screen.expand(EPS).contains_rect(*v)
+    })
 }
 
 /// `clip` is the content clip of a recorded scroll viewport: it lies within it vertically, ends

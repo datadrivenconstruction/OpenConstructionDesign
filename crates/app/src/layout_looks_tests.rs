@@ -6,7 +6,7 @@
 //! probe) — in the main window, each wizard step, each settings page and the dialogs; each
 //! focus builds its workspace; settings, mode layouts and the wizard's state survive a restart.
 use crate::ai::ui::tests_modes::{Shell, SIZES};
-use crate::layout_contract::{row_faults, violations, Probe};
+use crate::layout_contract::{row_faults, scrolled_within, violations, Probe};
 use crate::prefs::Prefs;
 use crate::shell::mode_layout::{Layout, WorkMode};
 use crate::shell::onboard::{self, Focus, STEPS};
@@ -51,7 +51,7 @@ fn whole(p: &Probe, size: (f32, f32)) -> Vec<String> {
     let sr = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(size.0, size.1));
     let mut bad = vec![];
     for c in &p.controls {
-        if !sr.expand(EPS).contains_rect(c.rect) {
+        if !sr.expand(EPS).contains_rect(c.rect) && !scrolled_within(p, c.rect, sr) {
             bad.push(format!("{:?} {:?} {:?} leaves the window", c.role, c.label, c.rect));
         }
     }
@@ -62,6 +62,35 @@ fn whole(p: &Probe, size: (f32, f32)) -> Vec<String> {
     }
     bad.extend(overlaps(p));
     bad
+}
+
+/// A row below the fold of a pinned panel passes only when the panel's scroll area lies whole
+/// in the window and really scrolls; an area sticking out of the window, or one without a bar
+/// (nothing to scroll), leaves the row off screen.
+#[test]
+fn a_row_below_the_fold_passes_only_in_a_scrolling_area_inside_the_window() {
+    use crate::layout_contract::Control;
+    let r = |x0: f32, y0: f32, x1: f32, y1: f32| egui::Rect::from_min_max((x0, y0).into(), (x1, y1).into());
+    let size = (1280.0, 800.0);
+    let row = Control {
+        role: egui::accesskit::Role::RadioButton,
+        label: "All levels".into(),
+        rect: r(994.0, 786.0, 1070.0, 806.0),
+        id: 1,
+        clipped_out: false,
+    };
+    let probe = |area: egui::Rect, bar: bool| Probe {
+        controls: vec![row.clone()],
+        scrolls: vec![area],
+        scroll_bars: if bar { vec![r(area.right() - 6.0, area.top(), area.right(), area.bottom())] } else { vec![] },
+        ..Probe::default()
+    };
+    let inside = r(980.0, 120.0, 1280.0, 780.0);
+    assert!(whole(&probe(inside, true), size).is_empty(), "scrolled within the window");
+    let out = whole(&probe(r(980.0, 120.0, 1280.0, 830.0), true), size);
+    assert!(out.iter().any(|b| b.contains("leaves the window")), "area sticks out of the window: {out:?}");
+    let still = whole(&probe(inside, false), size);
+    assert!(still.iter().any(|b| b.contains("leaves the window")), "area that does not scroll: {still:?}");
 }
 
 /// What the modal window itself drew: everything the app drew without it removed.
