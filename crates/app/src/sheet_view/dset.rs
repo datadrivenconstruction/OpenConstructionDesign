@@ -556,6 +556,11 @@ pub(super) fn dset_window(
         }
     }
     refresh_off_thread(app, d);
+    // the pen editor is a step of this dialog: it stands in its place until Save or Cancel,
+    // so the taller form behind never shows its edges and buttons around the editor
+    if d.editor.is_some() {
+        return true;
+    }
     kit::Dialog::new(
         "drawing_set",
         msg(ru, "dset.dlg.title", &[]),
