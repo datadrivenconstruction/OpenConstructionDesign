@@ -1483,3 +1483,92 @@ fn a_file_without_a_georeference_stays_without_one() {
     let again = exported(&back);
     assert_eq!((count(&again, "IFCMAPCONVERSION"), count(&again, "IFCPROJECTEDCRS")), (0, 0));
 }
+
+/// Geometry of a model in metres, rounded to a tenth of a millimetre, as sorted text rows.
+fn geometry_rows(m: &Model) -> Vec<String> {
+    let q = |what: &str, sql: &str| -> Vec<String> {
+        let mut st = m.sql().prepare(sql).unwrap();
+        let n = st.column_count();
+        let mut rows: Vec<String> = st
+            .query_map([], |r| {
+                Ok((0..n)
+                    .map(|i| match r.get_ref(i).unwrap() {
+                        rusqlite::types::ValueRef::Real(v) => format!("{:.4}", v),
+                        rusqlite::types::ValueRef::Integer(v) => v.to_string(),
+                        rusqlite::types::ValueRef::Text(t) => String::from_utf8_lossy(t).into_owned(),
+                        _ => String::new(),
+                    })
+                    .collect::<Vec<_>>()
+                    .join(" "))
+            })
+            .unwrap()
+            .map(|r| format!("{what}: {}", r.unwrap()))
+            .collect();
+        rows.sort();
+        rows
+    };
+    let mut out = q("level", "SELECT name, elevation FROM level");
+    out.extend(q("wall", "SELECT ax, ay, bx, by, base_offset, height FROM wall"));
+    out.extend(q("opening", "SELECT along, width, sill, height, kind FROM opening"));
+    out.extend(q("slab", "SELECT x, y FROM slab_vertex"));
+    out.push(format!("room area: {:.3}", room_area(m)));
+    out
+}
+
+#[test]
+fn a_project_in_another_length_unit_has_the_same_geometry_after_import() {
+    use ddc_io::ifc::LengthUnit;
+    let src = house();
+    let metres = {
+        let (t, _) = export_ifc_with(&src, &opts(IfcSchema::Ifc4)).unwrap();
+        let mut back = Model::open(":memory:").unwrap();
+        import_ifc(&mut back, t.as_bytes()).unwrap();
+        geometry_rows(&back)
+    };
+    let mut bad = vec![];
+    for (unit, declared) in [
+        (LengthUnit::Millimetre, ".MILLI.,.METRE."),
+        (LengthUnit::Centimetre, ".CENTI.,.METRE."),
+        (LengthUnit::Foot, "'FOOT'"),
+        (LengthUnit::Inch, "'INCH'"),
+    ] {
+        for schema in [IfcSchema::Ifc4x3, IfcSchema::Ifc4, IfcSchema::Ifc2x3] {
+            let o = IfcOptions { length_unit: unit, ..opts(schema) };
+            let (t, notes) = export_ifc_with(&src, &o).unwrap();
+            if let Some(n) = notes.iter().find(|n| n.contains("length unit")) {
+                bad.push(format!("{unit:?} {schema:?}: {n}"));
+                continue;
+            }
+            if !t.contains(declared) {
+                bad.push(format!("{unit:?} {schema:?}: the unit {declared} is not declared"));
+            }
+            let mut back = Model::open(":memory:").unwrap();
+            import_ifc(&mut back, t.as_bytes()).unwrap();
+            let got = geometry_rows(&back);
+            if got != metres {
+                let diff: Vec<_> = got.iter().zip(&metres).filter(|(a, b)| a != b).take(4).collect();
+                bad.push(format!("{unit:?} {schema:?}: geometry differs: {diff:?} ({} vs {} rows)", got.len(), metres.len()));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+#[test]
+fn the_metre_export_is_unchanged_by_the_length_unit_option() {
+    use ddc_io::ifc::LengthUnit;
+    let src = house();
+    for schema in [IfcSchema::Ifc4x3, IfcSchema::Ifc4, IfcSchema::Ifc2x3] {
+        let (plain, n1) = export_ifc_with(&src, &opts(schema)).unwrap();
+        let (metre, n2) = export_ifc_with(&src, &IfcOptions { length_unit: LengthUnit::Metre, ..opts(schema) }).unwrap();
+        assert!(plain == metre && n1 == n2, "{schema:?}: the metre option changed the file");
+        assert!(plain.contains("IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.)"), "{schema:?}");
+        let (mm, _) = export_ifc_with(&src, &IfcOptions { length_unit: LengthUnit::Millimetre, ..opts(schema) }).unwrap();
+        // the unit assignment names the new unit and the metre stays only for named quantities
+        let assign = mm.lines().find(|l| l.contains("IFCUNITASSIGNMENT(")).unwrap();
+        let id = |needle: &str| mm.lines().find(|l| l.contains(needle)).and_then(|l| l.split('=').next()).unwrap().to_string();
+        let milli = id("IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.)");
+        assert!(assign.contains(&format!("{milli},")) || assign.contains(&format!("{milli})")), "{schema:?}: {assign}");
+        assert!(!assign.contains(&format!("{},", id("IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.)"))), "{schema:?}: {assign}");
+    }
+}

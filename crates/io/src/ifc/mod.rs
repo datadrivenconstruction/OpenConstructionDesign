@@ -30,7 +30,7 @@ pub use export::sink::{
 pub use export::comp_types::type_class as component_type_class;
 pub use export::{wall_flag_in, wall_flag_set, wall_flags};
 pub use export::{
-    export_ifc, export_ifc_with, export_ifc_with_warnings, write_ifc_file, IfcOptions, IfcSchema,
+    export_ifc, export_ifc_with, export_ifc_with_warnings, write_ifc_file, IfcOptions, IfcSchema, LengthUnit,
 };
 pub use validate::{validate_ifc, IfcIssue, IfcReport, RULES};
 pub use import::{
