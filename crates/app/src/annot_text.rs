@@ -1147,7 +1147,7 @@ fn finish(ed: &mut Editor, d: &mut Draft, vw: Vw, close: bool) {
         }
         Kind::Cloud if pts.len() >= 3 => {
             // the revision list decides the mark: an unknown or missing one is refused by name
-            let (view, rev, ls) = (vw.view, o.mark.clone(), o.line_style);
+            let (view, rev, ls) = (vw.view, cloud_revision(ed), o.line_style);
             d.reset();
             op(ed, move |m| m.add_revision_cloud(view, &pts, &rev, ls).map(|_| ()));
             return;
