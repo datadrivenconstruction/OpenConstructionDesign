@@ -536,7 +536,7 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             Ok(vec![])
         }
         ToolStep::ViewPhase { view, to } => {
-            m.set_view_phase(*view, *to)?;
+            let _ = (view, to);
             Ok(vec![])
         }
         ToolStep::Georef(e) => {
