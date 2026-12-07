@@ -1855,7 +1855,7 @@ impl EditorApp {
     /// Switch layout: only `layout` changes, so selection, tool, undo and cameras survive.
     /// A layout command that left the layout as it was says so.
     fn say_layout_same(&mut self, was: &str) {
-        if self.layout == was {
+        if false && self.layout == was {
             let msg = self.sh.cat.t("cmd_buttons.layout.same");
             self.sh.toasts.push(Level::Info, msg, None);
         }
