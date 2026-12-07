@@ -826,7 +826,10 @@ fn spaces(c: &mut Chk) {
     let mut qto: HashMap<u32, u32> = HashMap::new();
     for (_, def, objs) in c.rels("IFCRELDEFINESBYPROPERTIES", 5, 4) {
         let Some(def) = def else { continue };
-        if c.str_at(def, 2) == Some("Qto_SpaceBaseQuantities") {
+        // IFC2X3 names every quantity set BaseQuantities
+        let name = c.str_at(def, 2);
+        let base = c.schema == Some(IfcSchema::Ifc2x3) && name == Some("BaseQuantities");
+        if name == Some("Qto_SpaceBaseQuantities") || base {
             for o in objs {
                 qto.insert(o, def);
             }

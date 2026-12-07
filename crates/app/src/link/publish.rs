@@ -340,6 +340,7 @@ fn assemble(
 ) -> Result<Packed, PubError> {
     let internal = |m: String| PubError { kind: "internal", msg: m, details: None };
     let clean_on_open = !ed.is_dirty();
+    let journal_top = ed.model.op_top().map_err(|e| internal(e.to_string()))?;
     // checks before anything is built: quantities of a model that fails them must not reach the ERP
     let t = Instant::now();
     let (stop, rest) = super::qa::run(&ed.model, a.allow_unreviewed).map_err(|e| internal(format!("checks: {e}")))?;
@@ -387,6 +388,12 @@ fn assemble(
             };
             let copy = work.join("model.ddc");
             ed.save_project_as(&copy).map_err(|e| PubError { kind: "output", msg: format!("model copy: {e}"), details: None })?;
+            if minted && !saved {
+                // the journal entries of the keys carry random stamps: fixed ones keep the package of
+                // an unchanged file the same from run to run
+                let m = ddc_model::Model::open(&copy.to_string_lossy()).map_err(|e| internal(format!("model copy: {e}")))?;
+                m.sql().execute("UPDATE op SET stamp = seq WHERE seq > ?1", [journal_top]).map_err(|e| internal(format!("model copy: {e}")))?;
+            }
             (saved, std::fs::read(&copy).map_err(|e| internal(format!("model copy: {e}")))?)
         }
         None => (false, ed.model.to_bytes().map_err(|e| internal(format!("model: {e}")))?),
