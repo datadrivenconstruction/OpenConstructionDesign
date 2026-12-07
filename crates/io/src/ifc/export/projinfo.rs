@@ -93,6 +93,7 @@ pub(super) fn pset(c: &mut Ctx, project: u32, info: &ProjectInfo) {
 }
 
 /// FILE_NAME name of an export: the project name as a file name.
+#[allow(dead_code)]
 pub(super) fn file_name(model: &Model) -> String {
     let info = load(model).unwrap_or_default();
     let n: String = name(&info)
@@ -103,6 +104,7 @@ pub(super) fn file_name(model: &Model) -> String {
 }
 
 /// `opts` with the author and organization of the project information, unless set.
+#[allow(dead_code)]
 pub(super) fn with_author(model: &Model, opts: &super::post::IfcOptions) -> super::post::IfcOptions {
     let mut o = opts.clone();
     if let Ok(info) = load(model) {
