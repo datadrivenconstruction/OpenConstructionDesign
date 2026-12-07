@@ -18,5 +18,6 @@
  "cmd_buttons.table.already": "表格已打开",
  "cmd_buttons.select_all.none": "没有可选择的内容",
  "cmd_buttons.level.above_none": "上方没有楼层",
- "cmd_buttons.level.below_none": "下方没有楼层"
+ "cmd_buttons.level.below_none": "下方没有楼层",
+ "cmd_buttons.layout.same": "此布局已打开"
 }

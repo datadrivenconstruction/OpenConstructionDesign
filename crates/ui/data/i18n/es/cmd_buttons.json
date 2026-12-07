@@ -18,5 +18,6 @@
  "cmd_buttons.table.already": "La tabla ya está abierta",
  "cmd_buttons.select_all.none": "No hay nada que seleccionar",
  "cmd_buttons.level.above_none": "No hay ningún nivel superior",
- "cmd_buttons.level.below_none": "No hay ningún nivel inferior"
+ "cmd_buttons.level.below_none": "No hay ningún nivel inferior",
+ "cmd_buttons.layout.same": "Este diseño ya está abierto"
 }

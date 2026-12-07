@@ -950,9 +950,11 @@ impl EditorApp {
             "ui.layout.settings" => self.open_settings(1),
             // the literal, not `chrome::LAYOUT_BACK`: the stub check reads the ids in this match
             "ui.layout.back" => {
+                let was = self.layout.clone();
                 if let Some(prev) = self.layout_prev.clone() {
                     self.set_layout(&prev);
                 }
+                self.say_layout_same(&was);
             }
             "ui.layout.next" | "ui.layout.prev" => {
                 let ids = workspace::PRESET_IDS;
@@ -963,13 +965,17 @@ impl EditorApp {
                 } else {
                     (i + n - 1) % n
                 };
+                let was = self.layout.clone();
                 self.set_layout(ids[j]);
+                self.say_layout_same(&was);
             }
             _ if id.starts_with("ui.layout.set.") => {
                 let key = workspace::parse_layout_value(&id["ui.layout.set.".len()..]);
+                let was = self.layout.clone();
                 if let Some(k) = key {
                     self.set_layout(&k);
                 }
+                self.say_layout_same(&was);
             }
             "mgr.import_cad" => self.import_open = true,
             "edit.copy"
@@ -1854,6 +1860,14 @@ impl EditorApp {
     }
 
     /// Switch layout: only `layout` changes, so selection, tool, undo and cameras survive.
+    /// A layout command that left the layout as it was says so.
+    fn say_layout_same(&mut self, was: &str) {
+        if self.layout == was {
+            let msg = self.sh.cat.t("cmd_buttons.layout.same");
+            self.sh.toasts.push(Level::Info, msg, None);
+        }
+    }
+
     pub fn set_layout(&mut self, id: &str) {
         if id == self.layout || !self.layouts.iter().any(|w| w.id == id) {
             return;

@@ -18,5 +18,6 @@
  "cmd_buttons.table.already": "표가 이미 열려 있습니다",
  "cmd_buttons.select_all.none": "선택할 항목이 없습니다",
  "cmd_buttons.level.above_none": "위에 레벨이 없습니다",
- "cmd_buttons.level.below_none": "아래에 레벨이 없습니다"
+ "cmd_buttons.level.below_none": "아래에 레벨이 없습니다",
+ "cmd_buttons.layout.same": "이 레이아웃은 이미 열려 있습니다"
 }

@@ -18,5 +18,6 @@
  "cmd_buttons.table.already": "Tabellen är redan öppen",
  "cmd_buttons.select_all.none": "Det finns inget att markera",
  "cmd_buttons.level.above_none": "Det finns ingen nivå ovanför",
- "cmd_buttons.level.below_none": "Det finns ingen nivå under"
+ "cmd_buttons.level.below_none": "Det finns ingen nivå under",
+ "cmd_buttons.layout.same": "Den här layouten är redan öppen"
 }

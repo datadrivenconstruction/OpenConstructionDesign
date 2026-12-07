@@ -18,5 +18,6 @@
  "cmd_buttons.table.already": "Taulukko on jo auki",
  "cmd_buttons.select_all.none": "Ei valittavaa",
  "cmd_buttons.level.above_none": "Ylempää tasoa ei ole",
- "cmd_buttons.level.below_none": "Alempaa tasoa ei ole"
+ "cmd_buttons.level.below_none": "Alempaa tasoa ei ole",
+ "cmd_buttons.layout.same": "Tämä asettelu on jo auki"
 }

@@ -18,5 +18,6 @@
  "cmd_buttons.table.already": "Jadval allaqachon ochiq",
  "cmd_buttons.select_all.none": "Tanlash uchun hech narsa yo'q",
  "cmd_buttons.level.above_none": "Yuqorida sath yo'q",
- "cmd_buttons.level.below_none": "Pastda sath yo'q"
+ "cmd_buttons.level.below_none": "Pastda sath yo'q",
+ "cmd_buttons.layout.same": "Bu joylashuv allaqachon ochiq"
 }
