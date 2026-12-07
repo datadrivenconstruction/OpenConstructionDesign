@@ -57,10 +57,12 @@ fn fingerprint(a: &mut EditorApp) -> String {
             (a.import_open, a.settings_open, a.warnings_open, a.autosave_open, a.xlsx_offer, a.force_chooser),
             a.sh.palette.open,
             (a.ed.selection.len(), a.ed.level, a.ed.underlay_on, a.ed.tool.units),
-            a.ed.is_busy(),
-            a.ed.model_tool().is_some(),
-            (crate::sheet_view::active(), crate::drafting_view::active()),
-            a.chrome.full,
+            (
+                a.ed.is_busy(),
+                a.ed.model_tool().is_some(),
+                (crate::sheet_view::active(), crate::drafting_view::active()),
+                a.chrome.full,
+            ),
         )
     )
 }
