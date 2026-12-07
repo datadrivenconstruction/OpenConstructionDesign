@@ -174,6 +174,22 @@ mod tests {
     }
 
     #[test]
+    fn the_no_limits_mode_keeps_the_cost_cap_and_still_stops_the_run() {
+        use ddc_ai::limits::{Reach, PROJECT_COST_CAP};
+        assert_eq!(Reach::Unlimited.value(&PROJECT_COST_CAP), PROJECT_COST_CAP.value, "a mode does not lift money");
+        let mut ed = editor();
+        connect::set_reach(&ed.model, Reach::Unlimited).unwrap();
+        connect::add_spent(&ed.model, 5.2);
+        let p = scripted();
+        let mut q = request(p.clone());
+        q.unlimited = true;
+        let r = crate::ai::headless::run(&mut ed, &q);
+        let s = r.cost_stop.expect("no limits still stops at the money cap");
+        assert_eq!((s.spent, s.cap), (5.2, DEFAULT_CAP));
+        assert!(p.requests().is_empty(), "nothing is sent to the provider");
+    }
+
+    #[test]
     fn an_earlier_turns_cost_stops_a_run_that_would_pass_the_limit() {
         let mut ed = editor();
         ed.model.set_ai_policy(connect::PROJECT_COST_KEY, "5").unwrap();
