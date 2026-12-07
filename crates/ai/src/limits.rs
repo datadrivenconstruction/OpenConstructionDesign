@@ -630,6 +630,7 @@ mod tests {
         "app/src/ai/mep_tools.rs::MAX_SIZE_MM",   // valid range of a pipe or duct size, not a reply cap
         "app/src/ai/mep_tools.rs::MAX_SLOPE_PCT", // valid range of a drain slope
         "app/src/ai/modify_cmds.rs::MAX_SHIFT_M", // a move longer than this is a unit mistake
+        "app/src/ai/cost_guard.rs::DEFAULT_CAP", // money per project, kept in the project and set by the person
     ];
 
     #[test]
