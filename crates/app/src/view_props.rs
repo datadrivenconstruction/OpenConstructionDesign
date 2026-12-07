@@ -248,7 +248,7 @@ pub fn panel(ui: &mut egui::Ui, ed: &mut Editor, v: ViewKey, shown: &Shown) -> O
             }
             (None, ViewKey::ThreeD) => {
                 let mut on = shown.section_box;
-                let label = tr("cmd.view.section_box");
+                let label = tr("view_props.section_box_label");
                 let r = ui_kit::kv_widget(ui, &tr("view_props.crop"), |ui| ddc_ui::widgets::checkbox(ui, &th, &mut on, &label));
                 r.on_hover_text(tr("view_props.section_box_tip"));
                 if on != shown.section_box {
@@ -272,7 +272,7 @@ pub fn panel(ui: &mut egui::Ui, ed: &mut Editor, v: ViewKey, shown: &Shown) -> O
             patch.template = Some(picked);
         }
     });
-    let (label, desc) = (tr("cmd.view.zoom_fit"), tr("cmd.view.zoom_fit.desc"));
+    let (label, desc) = (tr("view_props.fit_label"), tr("cmd.view.zoom_fit.desc"));
     let fit = ddc_ui::widgets::Button::quiet(&label).small().tooltip(&desc, "ZF, Ctrl+0");
     if fit.show(ui, &th).clicked() {
         act = Some(Act::Fit);

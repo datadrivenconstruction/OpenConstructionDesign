@@ -175,6 +175,8 @@
  "view_props.detail": "Ниво на детайлност",
  "view_props.crop": "Изрязване",
  "view_props.crop_none": "Няма",
+ "view_props.section_box_label": "Кутия за разрез",
+ "view_props.fit_label": "Побиране на изгледа",
  "view_props.crop_plan_tip": "Планът се изрязва от своя прозорец на лист",
  "view_props.far_clip": "Далечно отрязване",
  "view_props.far_clip_tip": "Скриване на всичко отвъд дълбочината на изгледа",

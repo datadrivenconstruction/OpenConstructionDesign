@@ -1,6 +1,6 @@
 # الواجهات وتخطيطات اللوحات
 @tags واجهة, تخطيط, مساحة عمل, لوحات, interface, layout, workspace
-@context ui.layout.settings ui.layout.next ui.layout.prev ui.layout.set.1 ui.layout.set.2 ui.layout.set.3 ui.layout.set.4 ui.layout.set.5 view.ui
+@context ui.layout.settings ui.layout.next ui.layout.prev ui.layout.set.1 ui.layout.set.2 ui.layout.set.3 ui.layout.set.4 ui.layout.set.5 view.ui ui.layout.back
 @commands ui.layout.settings ui.layout.next ui.layout.prev ui.layout.set.1 ui.layout.set.2 ui.layout.set.3 ui.layout.set.4 ui.layout.set.5
 @see interface shortcuts
 

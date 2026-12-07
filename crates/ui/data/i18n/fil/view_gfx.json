@@ -175,6 +175,8 @@
  "view_props.detail": "Antas ng detalye",
  "view_props.crop": "I-crop",
  "view_props.crop_none": "Wala",
+ "view_props.section_box_label": "Kahon ng seksyon",
+ "view_props.fit_label": "I-zoom para magkasya",
  "view_props.crop_plan_tip": "Ang plan ay kino-crop ng viewport nito sa sheet",
  "view_props.far_clip": "Far clip",
  "view_props.far_clip_tip": "Itago ang nasa labas ng lalim ng view",

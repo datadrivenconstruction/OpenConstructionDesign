@@ -175,6 +175,8 @@
  "view_props.detail": "विवरण स्तर",
  "view_props.crop": "क्रॉप",
  "view_props.crop_none": "कोई नहीं",
+ "view_props.section_box_label": "सेक्शन बॉक्स",
+ "view_props.fit_label": "फ़िट करने के लिए ज़ूम",
  "view_props.crop_plan_tip": "शीट पर प्लान को उसके व्यूपोर्ट से क्रॉप किया जाता है",
  "view_props.far_clip": "दूर की क्लिप",
  "view_props.far_clip_tip": "व्यू की गहराई से आगे की चीज़ें छिपाएँ",

@@ -175,6 +175,8 @@
  "view_props.detail": "Detaljnivå",
  "view_props.crop": "Beskär",
  "view_props.crop_none": "Ingen",
+ "view_props.section_box_label": "Sektionslåda",
+ "view_props.fit_label": "Zooma till passning",
  "view_props.crop_plan_tip": "En plan beskärs av sin vyruta på ett ark",
  "view_props.far_clip": "Fjärrbeskärning",
  "view_props.far_clip_tip": "Dölj det som ligger bortom vydjupet",

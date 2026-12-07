@@ -175,6 +175,8 @@
  "view_props.detail": "Livello di dettaglio",
  "view_props.crop": "Ritaglio",
  "view_props.crop_none": "Nessuno",
+ "view_props.section_box_label": "Box di sezione",
+ "view_props.fit_label": "Adatta alla finestra",
  "view_props.crop_plan_tip": "Una pianta viene ritagliata dal suo viewport su un foglio",
  "view_props.far_clip": "Ritaglio lontano",
  "view_props.far_clip_tip": "Nascondi ciò che sta oltre la profondità della vista",

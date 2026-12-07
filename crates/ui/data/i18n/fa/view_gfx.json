@@ -175,6 +175,8 @@
  "view_props.detail": "سطح جزئیات",
  "view_props.crop": "برش‌دادن",
  "view_props.crop_none": "هیچ",
+ "view_props.section_box_label": "جعبهٔ برش",
+ "view_props.fit_label": "بزرگ‌نمایی تا اندازه",
  "view_props.crop_plan_tip": "پلان با پنجره نمایش خود در برگه بریده می‌شود",
  "view_props.far_clip": "برش دور",
  "view_props.far_clip_tip": "پنهان‌کردن آنچه فراتر از عمق نما است",

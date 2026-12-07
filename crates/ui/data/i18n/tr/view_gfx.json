@@ -175,6 +175,8 @@
  "view_props.detail": "Detay düzeyi",
  "view_props.crop": "Kırpma",
  "view_props.crop_none": "Yok",
+ "view_props.section_box_label": "Kesit kutusu",
+ "view_props.fit_label": "Sığdır",
  "view_props.crop_plan_tip": "Bir plan, paftadaki görünüm penceresiyle kırpılır",
  "view_props.far_clip": "Uzak kırpma",
  "view_props.far_clip_tip": "Görünüm derinliğinin ötesindekileri gizle",

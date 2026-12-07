@@ -175,6 +175,8 @@
  "view_props.detail": "Detaljeniveau",
  "view_props.crop": "Beskær",
  "view_props.crop_none": "Ingen",
+ "view_props.section_box_label": "Snitboks",
+ "view_props.fit_label": "Zoom til alt",
  "view_props.crop_plan_tip": "En plan beskæres af sit visningsvindue på et ark",
  "view_props.far_clip": "Fjern beskæring",
  "view_props.far_clip_tip": "Skjul det, der ligger bag visningens dybde",

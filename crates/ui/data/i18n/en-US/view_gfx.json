@@ -162,6 +162,8 @@
  "view_props.detail": "Detail level",
  "view_props.crop": "Crop",
  "view_props.crop_none": "None",
+ "view_props.section_box_label": "Section box",
+ "view_props.fit_label": "Zoom to fit",
  "view_props.crop_plan_tip": "A plan is cropped by its viewport on a sheet",
  "view_props.far_clip": "Far clip",
  "view_props.far_clip_tip": "Hide what lies beyond the view depth",

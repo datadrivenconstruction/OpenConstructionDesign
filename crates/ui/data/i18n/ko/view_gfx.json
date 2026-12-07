@@ -175,6 +175,8 @@
  "view_props.detail": "상세 수준",
  "view_props.crop": "자르기",
  "view_props.crop_none": "없음",
+ "view_props.section_box_label": "단면 상자",
+ "view_props.fit_label": "맞춤 확대",
  "view_props.crop_plan_tip": "평면은 시트의 뷰포트로 잘림",
  "view_props.far_clip": "원거리 클립",
  "view_props.far_clip_tip": "뷰 깊이 너머의 요소 숨기기",

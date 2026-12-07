@@ -3001,7 +3001,11 @@ mod tests {
             let found = |i: &Item| matches!(i, Item::Extra(k) if p.extras[*k].key.starts_with("@q:"));
             assert!(found(&it[1]), "{lang:?}: the walls are not right below the tool");
             orders.push(it.iter().take(5).map(|i| match i {
-                Item::Extra(k) => p.extras[*k].key.clone(),
+                // the typed name is in the key of a query row: the order is what must not depend on it
+                Item::Extra(k) => {
+                    let key = &p.extras[*k].key;
+                    key.strip_prefix("@q:").map(|_| "@q:").or_else(|| key.strip_prefix("@save:").map(|_| "@save:")).unwrap_or(key).to_string()
+                }
                 Item::Cmd(id) => id.clone(),
             }).collect::<Vec<_>>());
             let enter = |pressed| egui::Event::Key {

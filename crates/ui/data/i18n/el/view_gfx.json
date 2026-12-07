@@ -175,6 +175,8 @@
  "view_props.detail": "Επίπεδο λεπτομέρειας",
  "view_props.crop": "Περικοπή",
  "view_props.crop_none": "Καμία",
+ "view_props.section_box_label": "Κουτί τομής",
+ "view_props.fit_label": "Εφαρμογή στην οθόνη",
  "view_props.crop_plan_tip": "Μια κάτοψη περικόπτεται από το παράθυρο προβολής της σε φύλλο",
  "view_props.far_clip": "Μακρινή αποκοπή",
  "view_props.far_clip_tip": "Απόκρυψη όσων βρίσκονται πέρα από το βάθος της προβολής",

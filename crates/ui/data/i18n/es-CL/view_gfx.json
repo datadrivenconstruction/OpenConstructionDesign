@@ -162,6 +162,8 @@
  "view_props.detail": "Nivel de detalle",
  "view_props.crop": "Recorte",
  "view_props.crop_none": "Ninguno",
+ "view_props.section_box_label": "Caja de sección",
+ "view_props.fit_label": "Ajustar a la ventana",
  "view_props.crop_plan_tip": "Una planta se recorta con su ventana gráfica en una hoja",
  "view_props.far_clip": "Recorte lejano",
  "view_props.far_clip_tip": "Ocultar lo que queda más allá de la profundidad de la vista",

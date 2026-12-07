@@ -176,6 +176,8 @@
  "view_props.detail": "Детализация",
  "view_props.crop": "Обрезка",
  "view_props.crop_none": "Нет",
+ "view_props.section_box_label": "Секущий бокс",
+ "view_props.fit_label": "Вписать в окно",
  "view_props.crop_plan_tip": "План обрезается своим видовым экраном на листе",
  "view_props.far_clip": "Дальняя отсечка",
  "view_props.far_clip_tip": "Скрыть всё, что лежит за глубиной вида",

@@ -109,6 +109,7 @@ view.3d | P R A | - | 0 | once | run |
 view.section | P R M | - | 0 | tool | run |
 view.plan | P R D | - | 0 | once | run |
 view.schedule | P R D | - | ? | ? | todo |
+view.schedule.close | P R | - | ? | ? | todo |
 view.elevation | P R | - | 1 | once | run | adds the compass elevations
 view.tabs | P R | - | ? | ? | todo |
 view.tile | P R | - | ? | ? | todo |
@@ -205,12 +206,12 @@ app.history | P A | - | ? | ? | todo |
 panel.browser | P A T | - | ? | ? | todo |
 panel.properties | P A T | - | ? | ? | todo |
 panel.issues | P A T | - | ? | ? | todo |
-ui.layout.set.1 | P A | - | ? | ? | todo |
+ui.layout.set.1 | P A R | - | ? | ? | todo |
 ui.layout.set.2 | P A | - | ? | ? | todo |
-ui.layout.set.3 | P A | - | ? | ? | todo |
-ui.layout.set.4 | P A | - | ? | ? | todo |
+ui.layout.set.3 | P A R | - | ? | ? | todo |
+ui.layout.set.4 | P A R | - | ? | ? | todo |
 ui.layout.set.5 | P A | - | ? | ? | todo |
-ui.layout.next | P A | - | ? | ? | todo |
+ui.layout.next | P A R | - | ? | ? | todo |
 ui.layout.prev | P A | - | ? | ? | todo |
 ui.layout.settings | P A | - | ? | ? | todo |
 app.help | P A | - | ? | ? | todo |
@@ -443,7 +444,7 @@ data.issue_new | P | - | 0 | once | skip | screenshot capture over several frame
 mod.demolish | P R C | wall,door,window,curtain,floor | 1 | once | run |
 mgr.project_params | P R | - | ? | ? | todo |
 elem.panel_select_wall | P | - | ? | ? | todo |
-ui.layout.back | P A | - | 0 | once | todo |
+ui.layout.back | P A R | - | 0 | once | todo |
 view.grid_toggle | P | - | 0 | once | todo |
 view.snap_toggle | P | - | 0 | once | todo |
 view.ortho_toggle | P | - | 0 | once | todo |
@@ -575,10 +576,10 @@ ui.icons.monoline | P | - | 0 | once | run |
 ui.ribbon.full | P | - | ? | ? | todo |
 ui.ribbon.tabs | P | - | ? | ? | todo |
 ui.ribbon.toolbar | P | - | ? | ? | todo |
-ui.layout.mode.reset | P | - | ? | ? | todo |
-ui.layout.mode.save_as | P | - | ? | ? | skip | opens a dialog needing input
-ui.layout.mode.export | P | - | ? | ? | skip | opens a dialog needing input
-ui.layout.mode.import | P | - | ? | ? | skip | opens a dialog needing input
+ui.layout.mode.reset | P R | - | ? | ? | todo |
+ui.layout.mode.save_as | P R | - | ? | ? | skip | opens a dialog needing input
+ui.layout.mode.export | P R | - | ? | ? | skip | opens a dialog needing input
+ui.layout.mode.import | P R | - | ? | ? | skip | opens a dialog needing input
 ui.onboarding | P R A | - | ? | ? | skip | opens a dialog needing input
 ui.focus.ai | P | - | ? | ? | todo |
 ui.focus.drawings | P | - | ? | ? | todo |

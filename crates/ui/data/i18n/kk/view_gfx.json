@@ -175,6 +175,8 @@
  "view_props.detail": "Деталь деңгейі",
  "view_props.crop": "Қию",
  "view_props.crop_none": "Жоқ",
+ "view_props.section_box_label": "Кесу қорабы",
+ "view_props.fit_label": "Барлығына сыйдыру",
  "view_props.crop_plan_tip": "Жоспар парақтағы көрініс терезесімен қиылады",
  "view_props.far_clip": "Алыс қию",
  "view_props.far_clip_tip": "Көрініс тереңдігінен тыс нәрсені жасыру",

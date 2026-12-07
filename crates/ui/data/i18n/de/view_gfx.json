@@ -175,6 +175,8 @@
  "view_props.detail": "Detailgrad",
  "view_props.crop": "Zuschneiden",
  "view_props.crop_none": "Kein",
+ "view_props.section_box_label": "Schnittbox",
+ "view_props.fit_label": "Auf Fenster zoomen",
  "view_props.crop_plan_tip": "Ein Grundriss wird durch seinen Ansichtsausschnitt auf einem Plan zugeschnitten",
  "view_props.far_clip": "Ferne Begrenzung",
  "view_props.far_clip_tip": "Alles jenseits der Ansichtstiefe ausblenden",

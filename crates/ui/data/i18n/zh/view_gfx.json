@@ -175,6 +175,8 @@
  "view_props.detail": "详细程度",
  "view_props.crop": "裁剪",
  "view_props.crop_none": "无",
+ "view_props.section_box_label": "剖切框",
+ "view_props.fit_label": "缩放至全部显示",
  "view_props.crop_plan_tip": "平面图在图纸上由其视口裁剪",
  "view_props.far_clip": "远裁剪",
  "view_props.far_clip_tip": "隐藏视图深度之外的内容",

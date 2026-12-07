@@ -175,6 +175,8 @@
  "view_props.detail": "Nivel de detaliu",
  "view_props.crop": "Decupare",
  "view_props.crop_none": "Niciuna",
+ "view_props.section_box_label": "Cutie de secțiune",
+ "view_props.fit_label": "Încadrează la fereastră",
  "view_props.crop_plan_tip": "Un plan este decupat de fereastra sa de vizualizare pe o planșă",
  "view_props.far_clip": "Decupare în adâncime",
  "view_props.far_clip_tip": "Ascunde ce se află dincolo de adâncimea vederii",

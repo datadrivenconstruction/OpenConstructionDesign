@@ -175,6 +175,8 @@
  "view_props.detail": "مستوى التفاصيل",
  "view_props.crop": "القص",
  "view_props.crop_none": "بلا",
+ "view_props.section_box_label": "صندوق المقطع",
+ "view_props.fit_label": "تكبير لملاءمة الكل",
  "view_props.crop_plan_tip": "تُقص المساقط الأفقية بإطار عرضها على اللوحة",
  "view_props.far_clip": "القص البعيد",
  "view_props.far_clip_tip": "إخفاء ما يقع خلف عمق المنظر",

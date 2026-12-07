@@ -175,6 +175,8 @@
  "view_props.detail": "Razina detalja",
  "view_props.crop": "Obrezivanje",
  "view_props.crop_none": "Nema",
+ "view_props.section_box_label": "Okvir presjeka",
+ "view_props.fit_label": "Uklopi u prozor",
  "view_props.crop_plan_tip": "Tlocrt se na listu obrezuje svojim prikaznim okvirom",
  "view_props.far_clip": "Daleko obrezivanje",
  "view_props.far_clip_tip": "Sakrij ono što je iza dubine pogleda",

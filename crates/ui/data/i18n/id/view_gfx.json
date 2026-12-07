@@ -175,6 +175,8 @@
  "view_props.detail": "Tingkat detail",
  "view_props.crop": "Pangkas",
  "view_props.crop_none": "Tidak ada",
+ "view_props.section_box_label": "Kotak potongan",
+ "view_props.fit_label": "Zoom ke seluruhnya",
  "view_props.crop_plan_tip": "Denah dipangkas oleh viewport-nya pada lembar",
  "view_props.far_clip": "Pangkas jauh",
  "view_props.far_clip_tip": "Sembunyikan yang berada di luar kedalaman tampilan",

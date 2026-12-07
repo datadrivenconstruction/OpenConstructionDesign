@@ -175,6 +175,8 @@
  "view_props.detail": "Detal darajasi",
  "view_props.crop": "Qirqish",
  "view_props.crop_none": "Yo'q",
+ "view_props.section_box_label": "Kesim qutisi",
+ "view_props.fit_label": "Hammasini ekranga moslash",
  "view_props.crop_plan_tip": "Reja varaqda o'z ko'rinish oynasi bilan qirqiladi",
  "view_props.far_clip": "Uzoq qirqish",
  "view_props.far_clip_tip": "Ko'rinish chuqurligidan nariga o'tganini yashirish",

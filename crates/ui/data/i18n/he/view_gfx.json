@@ -175,6 +175,8 @@
  "view_props.detail": "רמת פירוט",
  "view_props.crop": "חיתוך",
  "view_props.crop_none": "ללא",
+ "view_props.section_box_label": "קופסת חתך",
+ "view_props.fit_label": "התאם לחלון",
  "view_props.crop_plan_tip": "תוכנית נחתכת על ידי חלון התצוגה שלה בגיליון",
  "view_props.far_clip": "חיתוך רחוק",
  "view_props.far_clip_tip": "הסתר את מה שמעבר לעומק המבט",
