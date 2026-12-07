@@ -234,7 +234,7 @@ fn type_class_in(class: &str, schema: IfcSchema) -> Option<String> {
 /// Attributes of a type object of `class` with nothing but its id and name: optional
 /// attributes unset, a required enumeration NOTDEFINED (or false). None when a required
 /// attribute has no such default.
-fn bare_type(class: &str, schema: IfcSchema, guid: &str, own: &str, name: &str) -> Option<Vec<String>> {
+pub(super) fn bare_type(class: &str, schema: IfcSchema, guid: &str, own: &str, name: &str) -> Option<Vec<String>> {
     use super::super::schema_spec::{attrs, Kind};
     let attrs = attrs(class, schema.column())??;
     let mut a = vec![format!("'{guid}'"), own.to_string(), text(name)];
