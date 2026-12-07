@@ -32,6 +32,9 @@ pub struct Bar {
     picks: Vec<ce::Pick>,
     /// One stair: risers, treads, run length and its code checks.
     stair: Option<(usize, usize, f64, Vec<crate::elem::fields::stair::Check>)>,
+    /// Selected railings: the guard checks, and the stairs they follow.
+    railing: Option<Vec<crate::elem::fields::stair::Check>>,
+    railing_hosts: Vec<i64>,
     /// Overhang per roof edge (None: the roof's) and the roof's overhang.
     eaves: Option<(Vec<Option<f64>>, f64)>,
     levels: Vec<String>,
@@ -92,6 +95,8 @@ impl Bar {
         self.edges = ce::roof_edges(&ed.model, &self.items);
         self.picks = ce::picks(&ed.model, &self.items);
         self.stair = ce::stair_checks(&ed.model, &self.items);
+        self.railing = ce::railing_checks(&ed.model, &self.items);
+        self.railing_hosts = ce::railing_hosts(&ed.model, &self.items);
         self.eaves = ce::roof_eaves(&ed.model, &self.items);
         self.levels = crate::ai::modify_plan::levels(&ed.model).map(|v| v.into_iter().map(|l| l.1).collect()).unwrap_or_default();
         if !same_sel {
@@ -433,6 +438,13 @@ impl EditorApp {
         let (r, t, l) = (risers.to_string(), treads.to_string(), crate::units::display_length(*run, u));
         let head = tr("stair.check.counts", &[("risers", r.as_str()), ("treads", t.as_str()), ("run", l.as_str())]);
         ui.label(th.rich(Role::Caption, &head).color(th.c("text.secondary")));
+        self.click_check_chips(ui, checks);
+    }
+
+    /// One chip per code check: the value with a pass or a warning mark; the hover has the limit.
+    fn click_check_chips(&mut self, ui: &mut egui::Ui, checks: &[crate::elem::fields::stair::Check]) {
+        let th = self.sh.theme.clone();
+        let u = self.ed.tool.units;
         for c in checks {
             let (v, lim) = (crate::units::display_length(c.value, u), crate::units::display_length(c.limit, u));
             let name = tr(c.key, &[]);
@@ -443,6 +455,25 @@ impl EditorApp {
             let tip = tr(c.tip, &[("limit", lim.as_str())]);
             let state = tr(if c.ok { "stair.check.pass" } else { "stair.check.fail" }, &[]);
             widgets::rich_tooltip(r, &th, &name, &format!("{tip} {state}"), "");
+        }
+    }
+
+    /// A railing's guard checks; one that follows a stair says so and offers that stair.
+    fn click_railing(&mut self, ui: &mut egui::Ui, bar: &Bar) {
+        let th = self.sh.theme.clone();
+        if let Some(checks) = &bar.railing {
+            self.click_check_chips(ui, checks);
+        }
+        if !bar.railing_hosts.is_empty() {
+            let text = tr("railing.follows", &[]);
+            ui.label(th.rich(Role::Caption, &text).color(th.c("text.secondary")));
+            let label = tr("railing.select_stair", &[]);
+            let r = ui.add(egui::Button::new(th.rich(Role::Label, &label)).small().frame(true));
+            let n = bar.railing_hosts.len().to_string();
+            let r = widgets::rich_tooltip(r, &th, &label, &tr("railing.select_stair_tip", &[("n", n.as_str())]), "");
+            if r.clicked() {
+                ce::select_stairs(&mut self.ed, &bar.railing_hosts);
+            }
         }
     }
 
@@ -524,6 +555,13 @@ impl EditorApp {
                     ui.spacing_mut().item_spacing.x = k::INSET;
                     ui.add_space(k::INSET);
                     self.click_stair_checks(ui, &bar);
+                });
+            }
+            if bar.railing.is_some() || !bar.railing_hosts.is_empty() {
+                ui.allocate_ui_with_layout(row_h(ui), row(rtl), |ui| {
+                    ui.spacing_mut().item_spacing.x = k::INSET;
+                    ui.add_space(k::INSET);
+                    self.click_railing(ui, &bar);
                 });
             }
             // a roof's edges get their own row: with the level picker one row outgrows a narrow canvas

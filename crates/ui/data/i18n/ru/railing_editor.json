@@ -1,0 +1,10 @@
+{
+ "click.f.baluster_spacing": "Шаг балясин",
+ "railing.check.height": "Ограждение",
+ "railing.check.height_tip": "Высота ограждения; не менее {limit}.",
+ "railing.check.gap": "Просвет",
+ "railing.check.gap_tip": "Просвет между балясинами; не более {limit}, чтобы не пролез ребёнок.",
+ "railing.follows": "Следует за лестницей: стороны и уровень задаются у лестницы",
+ "railing.select_stair": "Выбрать лестницу",
+ "railing.select_stair_tip": "Выбрать лестницу, за которой следует ограждение ({n}), чтобы изменить стороны и уровень."
+}

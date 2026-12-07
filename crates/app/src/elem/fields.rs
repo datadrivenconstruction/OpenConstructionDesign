@@ -1364,6 +1364,13 @@ mod wall;
 #[path = "fields_stair.rs"]
 pub mod stair;
 
+#[path = "fields_railing.rs"]
+pub mod railing;
+
+#[cfg(test)]
+#[path = "fields_railing_tests.rs"]
+mod railing_tests;
+
 #[cfg(test)]
 #[path = "fields_stair_tests.rs"]
 mod stair_tests;

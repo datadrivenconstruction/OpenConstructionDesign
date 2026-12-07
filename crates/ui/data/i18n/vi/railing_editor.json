@@ -1,0 +1,10 @@
+{
+ "click.f.baluster_spacing": "Khoảng cách con tiện",
+ "railing.check.height": "Lan can",
+ "railing.check.height_tip": "Chiều cao lan can; tối thiểu {limit}.",
+ "railing.check.gap": "Khe hở",
+ "railing.check.gap_tip": "Khe hở giữa các thanh con tiện; tối đa {limit} để trẻ không chui lọt.",
+ "railing.follows": "Đi theo cầu thang của nó: bên và tầng được đặt trên cầu thang",
+ "railing.select_stair": "Chọn cầu thang",
+ "railing.select_stair_tip": "Chọn cầu thang mà lan can này đi theo ({n}) để đổi bên và tầng."
+}

@@ -1,0 +1,10 @@
+{
+ "click.f.baluster_spacing": "Vardade vahe",
+ "railing.check.height": "Käsipuu",
+ "railing.check.height_tip": "Käsipuu kõrgus; vähemalt {limit}.",
+ "railing.check.gap": "Vahe",
+ "railing.check.gap_tip": "Pulkade vaba vahe; kuni {limit}, et laps läbi ei mahuks.",
+ "railing.follows": "Järgib oma treppi: külg ja korrus seatakse trepil",
+ "railing.select_stair": "Vali trepp",
+ "railing.select_stair_tip": "Vali trepp, mida see käsipuu järgib ({n}), et muuta külgi ja korrust."
+}

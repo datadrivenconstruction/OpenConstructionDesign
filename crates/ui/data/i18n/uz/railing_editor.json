@@ -1,0 +1,10 @@
+{
+ "click.f.baluster_spacing": "Balyasinalar orasidagi masofa",
+ "railing.check.height": "To'siq",
+ "railing.check.height_tip": "To'siq balandligi; kamida {limit}.",
+ "railing.check.gap": "Oraliq",
+ "railing.check.gap_tip": "Tayanchlar orasidagi ochiq oraliq; ko'pi bilan {limit}, bola o'tib ketmasligi uchun.",
+ "railing.follows": "Zinasiga ergashadi: tomon va qavat zinada belgilanadi",
+ "railing.select_stair": "Zinani tanlash",
+ "railing.select_stair_tip": "Tomon va qavatni o'zgartirish uchun to'siq ergashgan zinani tanlang ({n})."
+}

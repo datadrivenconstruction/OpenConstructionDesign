@@ -1,0 +1,10 @@
+{
+ "click.f.baluster_spacing": "تباعد القضبان",
+ "railing.check.height": "الدرابزين",
+ "railing.check.height_tip": "ارتفاع الدرابزين؛ لا يقل عن {limit}.",
+ "railing.check.gap": "الفتحة",
+ "railing.check.gap_tip": "الفتحة الصافية بين القضبان؛ لا تزيد عن {limit} حتى لا يمر طفل.",
+ "railing.follows": "يتبع درجه: يُحدَّد الجانب والمستوى على الدرج",
+ "railing.select_stair": "اختيار الدرج",
+ "railing.select_stair_tip": "اختر الدرج الذي يتبعه هذا الدرابزين ({n}) لتغيير جوانبه ومستواه."
+}

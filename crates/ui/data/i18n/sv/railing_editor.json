@@ -1,0 +1,10 @@
+{
+ "click.f.baluster_spacing": "Balusteravstånd",
+ "railing.check.height": "Räcke",
+ "railing.check.height_tip": "Räckets höjd; minst {limit}.",
+ "railing.check.gap": "Glapp",
+ "railing.check.gap_tip": "Fritt avstånd mellan spjälorna; högst {limit}, så att inget barn slinker igenom.",
+ "railing.follows": "Följer sin trappa: sida och plan ställs in på trappan",
+ "railing.select_stair": "Välj trappa",
+ "railing.select_stair_tip": "Välj trappan som detta räcke följer ({n}) för att ändra sidor och plan."
+}

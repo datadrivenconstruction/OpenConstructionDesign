@@ -1,0 +1,10 @@
+{
+ "click.f.baluster_spacing": "Entraxe des balustres",
+ "railing.check.height": "Garde-corps",
+ "railing.check.height_tip": "Hauteur du garde-corps ; au moins {limit}.",
+ "railing.check.gap": "Vide",
+ "railing.check.gap_tip": "Vide entre les barreaux ; au plus {limit}, pour qu'un enfant ne passe pas.",
+ "railing.follows": "Suit son escalier : le côté et le niveau se règlent sur l'escalier",
+ "railing.select_stair": "Choisir l'escalier",
+ "railing.select_stair_tip": "Choisir l'escalier que suit ce garde-corps ({n}) pour changer ses côtés et son niveau."
+}

@@ -1,0 +1,10 @@
+{
+ "click.f.baluster_spacing": "Jarak baluster",
+ "railing.check.height": "Pagar pengaman",
+ "railing.check.height_tip": "Tinggi pagar pengaman; minimal {limit}.",
+ "railing.check.gap": "Celah",
+ "railing.check.gap_tip": "Celah bersih antar balustrade; maksimal {limit} agar anak tidak lolos.",
+ "railing.follows": "Mengikuti tangganya: sisi dan level diatur pada tangga",
+ "railing.select_stair": "Pilih tangga",
+ "railing.select_stair_tip": "Pilih tangga yang diikuti pagar ini ({n}) untuk mengubah sisi dan levelnya."
+}

@@ -1,0 +1,10 @@
+{
+ "click.f.baluster_spacing": "Tremmeafstand",
+ "railing.check.height": "Gelænder",
+ "railing.check.height_tip": "Gelænderets højde; mindst {limit}.",
+ "railing.check.gap": "Åbning",
+ "railing.check.gap_tip": "Fri åbning mellem sprosserne; højst {limit}, så et barn ikke kan slippe igennem.",
+ "railing.follows": "Følger sin trappe: side og niveau sættes på trappen",
+ "railing.select_stair": "Vælg trappe",
+ "railing.select_stair_tip": "Vælg den trappe, gelænderet følger ({n}), for at ændre sider og niveau."
+}

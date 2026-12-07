@@ -1,0 +1,10 @@
+{
+ "click.f.baluster_spacing": "מרווח סורגים",
+ "railing.check.height": "מעקה",
+ "railing.check.height_tip": "גובה המעקה; לפחות {limit}.",
+ "railing.check.gap": "רווח",
+ "railing.check.gap_tip": "רווח פנוי בין הסורגים; לכל היותר {limit}, כדי שילד לא יעבור.",
+ "railing.follows": "עוקב אחר המדרגות שלו: הצד והמפלס נקבעים במדרגות",
+ "railing.select_stair": "בחירת המדרגות",
+ "railing.select_stair_tip": "בחרו את המדרגות שהמעקה עוקב אחריהן ({n}) כדי לשנות צדדים ומפלס."
+}

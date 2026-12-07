@@ -1,0 +1,10 @@
+{
+ "click.f.baluster_spacing": "Rozestup sloupků",
+ "railing.check.height": "Zábradlí",
+ "railing.check.height_tip": "Výška zábradlí; nejméně {limit}.",
+ "railing.check.gap": "Mezera",
+ "railing.check.gap_tip": "Světlá mezera mezi sloupky; nejvýše {limit}, aby neprošlo dítě.",
+ "railing.follows": "Sleduje své schodiště: strana a podlaží se nastavují na schodišti",
+ "railing.select_stair": "Vybrat schodiště",
+ "railing.select_stair_tip": "Vybrat schodiště, které zábradlí sleduje ({n}), a změnit strany a podlaží."
+}

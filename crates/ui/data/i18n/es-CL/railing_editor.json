@@ -1,0 +1,10 @@
+{
+ "click.f.baluster_spacing": "Separación de balaustres",
+ "railing.check.height": "Barandilla",
+ "railing.check.height_tip": "Altura de la barandilla; al menos {limit}.",
+ "railing.check.gap": "Hueco",
+ "railing.check.gap_tip": "Hueco libre entre balaustres; como máximo {limit}, para que un niño no pase.",
+ "railing.follows": "Sigue a su escalera: el lado y el nivel se fijan en la escalera",
+ "railing.select_stair": "Elegir escalera",
+ "railing.select_stair_tip": "Elegir la escalera que sigue esta barandilla ({n}) para cambiar sus lados y su nivel."
+}

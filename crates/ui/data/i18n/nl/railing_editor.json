@@ -1,0 +1,10 @@
+{
+ "click.f.baluster_spacing": "Spijlafstand",
+ "railing.check.height": "Leuning",
+ "railing.check.height_tip": "Hoogte van de leuning; minimaal {limit}.",
+ "railing.check.gap": "Spleet",
+ "railing.check.gap_tip": "Vrije ruimte tussen de spijlen; maximaal {limit}, zodat een kind er niet doorheen past.",
+ "railing.follows": "Volgt zijn trap: zijde en niveau stel je op de trap in",
+ "railing.select_stair": "Trap kiezen",
+ "railing.select_stair_tip": "Kies de trap die deze leuning volgt ({n}) om zijden en niveau te wijzigen."
+}

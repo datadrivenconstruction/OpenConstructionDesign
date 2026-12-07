@@ -1,0 +1,10 @@
+{
+ "click.f.baluster_spacing": "Razmak balustara",
+ "railing.check.height": "Ograda",
+ "railing.check.height_tip": "Visina ograde; najmanje {limit}.",
+ "railing.check.gap": "Razmak",
+ "railing.check.gap_tip": "Slobodan razmak među šipkama; najviše {limit}, da dijete ne prođe.",
+ "railing.follows": "Prati svoje stubište: strana i razina postavljaju se na stubištu",
+ "railing.select_stair": "Odaberi stubište",
+ "railing.select_stair_tip": "Odaberite stubište koje ova ograda prati ({n}) za promjenu strana i razine."
+}
