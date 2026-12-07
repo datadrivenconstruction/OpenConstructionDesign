@@ -68,7 +68,9 @@ ddc <command> [options]     batch work on model files, no window, no GPU
       step (AP214) and step242 write exact faces of the solids, the other bodies as planar
       faces; millimetres by default (step:m). 3mf checks every body is watertight and takes
       um, mm (default), cm, in, ft or m: 3mf:cm. svg writes every sheet, the first at <out>,
-      the others as <out stem>-<sheet number>.svg. pdf writes every sheet as a page of one file.
+      the others as <out stem>-<sheet number>.svg. dxf-sheets writes the same set as DXF files
+      (layers, lineweights, hatches, text of any script); dxf writes the model as plans, two
+      sections and 3D faces. pdf writes every sheet as a page of one file.
       --auto-sheets: a model without sheets gets one plan sheet per level (A3, 1:100) in the
       private copy first, so svg and pdf work on any project. --view plan:<level> writes only
       one plan sheet of that level. glb holds the bodies the model itself builds (like stl).

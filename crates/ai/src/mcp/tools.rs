@@ -17,6 +17,7 @@ pub const OPS_DRY_RUN: &str = "ops_dry_run";
 pub const OPS_PROPOSE: &str = "ops_propose";
 pub const PROJECT_INFO: &str = "project_info";
 pub const EXPORT_IFC: &str = "export_ifc";
+pub const EXPORT_DXF: &str = "export_dxf";
 pub const DRAFT_STATUS: &str = "draft_status";
 pub const DISCARD_DRAFT: &str = "discard_draft";
 pub const REQUEST_APPLY: &str = "request_apply";
@@ -87,7 +88,23 @@ fn export_args() -> Schema {
     )])
 }
 
-static ONLY_HERE: [ToolSpec; 11] = [
+fn export_dxf_args() -> Schema {
+    obj(vec![
+        (
+            "file",
+            desc(
+                "Plain file name ending in .dxf, no folders. It is written into the project's exports folder",
+                str_max(120),
+            ),
+        ),
+        (
+            "units",
+            opt(desc("Drawing units: mm (default) or m", str_max(2))),
+        ),
+    ])
+}
+
+static ONLY_HERE: [ToolSpec; 12] = [
     session(CHANGESET_BEGIN, "Start a group of writes in your draft. Pass the returned handle to each following call. A failed write answers op_failed with its own error and leaves nothing; earlier writes stay. Pass atomic: true to take the whole group out on any failure.", begin).at_version(2),
     // a commit may carry a deletion
     session(CHANGESET_COMMIT, "Close the group: its writes stay queued in your draft until the person presses Apply. Answers queued with the draft number and pending_user.", commit).with_effect(Effect::Overwrites),
@@ -100,6 +117,7 @@ static ONLY_HERE: [ToolSpec; 11] = [
     propose(OPS_PROPOSE, "Dry-run an ops envelope and leave it on a plan card for the person. It is applied only when the person presses Apply; this tool never writes. Follow it with plan_status.", envelope),
     read(PROJECT_INFO, "Project file name, units, levels with element counts, and model totals.", status),
     propose(EXPORT_IFC, "Write the project as an IFC file into the project's exports folder (next to the saved project). Only a plain file name is accepted; the model does not change.", export_args).as_kind(Kind::Export),
+    propose(EXPORT_DXF, "Write the model as a DXF drawing into the project's exports folder (next to the saved project): a plan per level and two sections as lines with hatched cuts and overall dimensions, the bodies as 3D faces (repeated bodies as blocks), one layer per category. Only a plain file name is accepted; the model does not change.", export_dxf_args).as_kind(Kind::Export),
 ];
 
 pub fn only_here() -> &'static [ToolSpec] {

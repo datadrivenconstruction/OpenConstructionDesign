@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Mesh exchange in the editor: STL/OBJ (and, in builds with
-//! `dxf-export`, DXF) export of the whole model or the selection from the glTF export bodies,
+//! Mesh exchange in the editor: STL/OBJ/STEP/3MF and DXF (`dxf-export`, on in every product build)
+//! export of the whole model or the selection from the glTF export bodies,
 //! and reading glTF/STEP/STL/OBJ files on a worker for the open and import paths.
 
 use std::collections::HashSet;
@@ -50,6 +50,13 @@ impl Fmt {
             "3mf" => Some(Fmt::ThreeMf),
             _ => None,
         }
+    }
+
+    fn is_dxf(self) -> bool {
+        #[cfg(feature = "dxf-export")]
+        return self == Fmt::Dxf;
+        #[cfg(not(feature = "dxf-export"))]
+        false
     }
 
     fn label(self) -> &'static str {
@@ -152,8 +159,11 @@ pub fn write_with(
                 .into_iter()
                 .map(|l| (l.1, l.2))
                 .collect();
-            let o = ddc_io::mesh_dxf::DxfOptions::standard(&set, &levels, units);
-            ddc_io::mesh_dxf::write_file(&set, &o, path)?;
+            let o = ddc_io::mesh_dxf::DxfOptions::standard(&set, &levels, units).with_blocks();
+            let st = ddc_io::mesh_dxf::write_file(&set, &o, path)?;
+            if st.lines == 0 {
+                issues.push("no plan or section line: the cuts miss every body".into());
+            }
         }
         Fmt::Step => {
             let w = ddc_io::step::write::WriteOptions {
@@ -227,7 +237,21 @@ pub fn bytes_with(
             }
         }
         #[cfg(feature = "dxf-export")]
-        Fmt::Dxf => return Err("DXF is written to a file only".into()),
+        Fmt::Dxf => {
+            let levels: Vec<(String, f64)> = ed
+                .model
+                .level_list()
+                .map_err(|e| e.to_string())?
+                .into_iter()
+                .map(|l| (l.1, l.2))
+                .collect();
+            let o = ddc_io::mesh_dxf::DxfOptions::standard(&set, &levels, units).with_blocks();
+            let (text, st) = ddc_io::mesh_dxf::write_string(&set, &o)?;
+            if st.lines == 0 {
+                issues.push("no plan or section line: the cuts miss every body".into());
+            }
+            text.into_bytes()
+        }
         Fmt::Step => {
             let w = ddc_io::step::write::WriteOptions { schema: x.schema, units, stamp: String::new() };
             let o = ddc_io::exact::build::Opts::default();
@@ -265,6 +289,8 @@ pub fn register(a: &mut EditorApp) {
     a.register_command("data.export_obj", open_obj);
     a.register_command("data.export_step", |a| open(a, Fmt::Step));
     a.register_command("data.export_3mf", |a| open(a, Fmt::ThreeMf));
+    #[cfg(feature = "dxf-export")]
+    a.register_command("data.export_dxf", |a| open(a, Fmt::Dxf));
 }
 
 fn open_stl(a: &mut EditorApp) {
@@ -280,7 +306,7 @@ fn open(a: &mut EditorApp, fmt: Fmt) {
     // STL, STEP and 3MF go to fabrication and printing, which count in millimetres
     a.data.mesh = Some(Dlg {
         fmt,
-        mm: matches!(fmt, Fmt::Stl | Fmt::Step | Fmt::ThreeMf),
+        mm: matches!(fmt, Fmt::Stl | Fmt::Step | Fmt::ThreeMf) || fmt.is_dxf(),
         selection,
         extra: Extra::default(),
     });

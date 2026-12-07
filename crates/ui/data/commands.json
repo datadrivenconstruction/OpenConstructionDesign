@@ -2239,6 +2239,20 @@
   "priority": 3
  },
  {
+  "id": "data.export_dxf",
+  "dialog": true,
+  "icon": "dxf-out",
+  "mnemonic": "XD",
+  "shortcuts": [],
+  "tab": "data",
+  "surfaces": [
+   "R"
+  ],
+  "stage": "M2",
+  "group": "exchange",
+  "priority": 3
+ },
+ {
   "id": "data.table",
   "icon": "table-open",
   "mnemonic": "TD",

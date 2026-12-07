@@ -1,0 +1,7 @@
+{
+ "cmd.data.export_dxf": "Exportar DXF…",
+ "cmd.data.export_dxf.desc": "Guarda todo el modelo o la selección como dibujo DXF: una planta por nivel y dos secciones con sombreado de corte y cotas generales, los cuerpos como caras 3D (los repetidos como bloques), una capa por categoría y grosores de línea. El texto de cualquier escritura se conserva.",
+ "fmenu.export.dxf": "Dibujo DXF (.dxf)",
+ "sheets.print.dxf": "DXF",
+ "api.cmd.export_dxf": "Exportar el modelo a DXF"
+}

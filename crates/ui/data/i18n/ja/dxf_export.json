@@ -1,0 +1,7 @@
+{
+ "cmd.data.export_dxf": "DXFを書き出し…",
+ "cmd.data.export_dxf.desc": "モデル全体または選択範囲を DXF 図面として保存します。各レベルの平面図と 2 つの断面（切断部のハッチングと全体寸法つき）、立体は 3D 面（繰り返す立体はブロック）、カテゴリごとに 1 レイヤー、線の太さつき。どの文字体系のテキストも保持されます。",
+ "fmenu.export.dxf": "DXF 図面 (.dxf)",
+ "sheets.print.dxf": "DXF",
+ "api.cmd.export_dxf": "モデルを DXF に書き出す"
+}

@@ -29,6 +29,7 @@ pub(super) struct OutItem {
     label: String,
     pdf: Option<PathBuf>,
     svg: Option<PathBuf>,
+    dxf: Option<PathBuf>,
 }
 
 /// Where the issue is written. Built before writing so that file replacement can be confirmed.
@@ -70,6 +71,7 @@ pub(super) fn plan_outputs(ed: &Editor, p: &Print, ids: &[i64], target: &Path) -
             label: format!("{} {}", def.number, def.name),
             pdf: (p.pdf && p.separate).then(|| path("pdf")),
             svg: p.svg.then(|| path("svg")),
+            dxf: p.dxf.then(|| path("dxf")),
         });
     }
     OutPlan {
@@ -86,7 +88,7 @@ impl OutPlan {
     pub(super) fn existing(&self) -> Vec<PathBuf> {
         self.items
             .iter()
-            .flat_map(|i| i.pdf.iter().chain(&i.svg))
+            .flat_map(|i| i.pdf.iter().chain(&i.svg).chain(&i.dxf))
             .filter(|p| p.exists())
             .cloned()
             .collect()
@@ -206,6 +208,7 @@ struct Work {
     drawing: io::SheetDrawing,
     pdf: Option<PathBuf>,
     svg: Option<PathBuf>,
+    dxf: Option<PathBuf>,
 }
 
 enum ToWorker {
@@ -217,6 +220,8 @@ enum Event {
     Sheet { ok: bool },
     File,
     Failed(String),
+    /// The sheet is written, with something left out.
+    Warn(String),
     IoFailed {
         label: String,
         kind: IoKind,
@@ -302,7 +307,7 @@ fn write_sheet(w: &Work, book: &mut Option<Book>, ev: &Sender<Event>) {
             let _ = ev.send(io_failure(&w.label, &e));
         }
     };
-    if w.pdf.is_some() || w.svg.is_some() || book.is_some() {
+    if w.pdf.is_some() || w.svg.is_some() || w.dxf.is_some() || book.is_some() {
         let page = w.drawing.to_pdf_sheet();
         if let Some(path) = &w.svg {
             let o = ddc_io::svg::Options {
@@ -311,6 +316,17 @@ fn write_sheet(w: &Work, book: &mut Option<Book>, ev: &Sender<Event>) {
             };
             match ddc_io::svg::write(&page, &o) {
                 Ok(s) => put(path, s.as_bytes()),
+                Err(e) => fail(e),
+            }
+        }
+        if let Some(path) = &w.dxf {
+            match ddc_io::sheet_dxf::write_string(&page) {
+                Ok((s, st)) => {
+                    put(path, s.as_bytes());
+                    if st.images_skipped > 0 {
+                        let _ = ev.send(Event::Warn(format!("{}: DXF: {} logo image(s) left out", w.label, st.images_skipped)));
+                    }
+                }
                 Err(e) => fail(e),
             }
         }
@@ -560,6 +576,7 @@ impl PrintJob {
                 }
                 Ok(Event::File) => self.out.files += 1,
                 Ok(Event::Failed(e)) => self.out.failures.push(Failure::Text(e)),
+                Ok(Event::Warn(w)) => self.out.warnings.push(w),
                 Ok(Event::IoFailed { label, kind, raw }) => {
                     self.out.failures.push(Failure::Io { label, kind, raw });
                 }
@@ -621,6 +638,7 @@ impl PrintJob {
                     drawing: c.drawing,
                     pdf: item.pdf.clone(),
                     svg: item.svg.clone(),
+                    dxf: item.dxf.clone(),
                 })));
             }
             Err(e) => {

@@ -37,6 +37,9 @@ pub enum Format {
     Svg,
     /// Every sheet as one page of a single PDF.
     Pdf,
+    /// One DXF per sheet like `Svg`: layers, lineweights, hatches, text of any script.
+    #[cfg(feature = "dxf-export")]
+    DxfSheets,
     /// Binary glTF of the model-level bodies.
     Glb,
 }
@@ -80,11 +83,13 @@ impl Format {
             "estimate" => Ok(Self::Estimate),
             "cobie" => Ok(Self::Cobie),
             "svg" => Ok(Self::Svg),
+            #[cfg(feature = "dxf-export")]
+            "dxf-sheets" | "dxfsheets" => Ok(Self::DxfSheets),
             "pdf" => Ok(Self::Pdf),
             "glb" => Ok(Self::Glb),
             o => Err(format!(
                 "unknown export format '{o}': expected ifc, ifc2x3, ifc4, ifc4x3, xlsx, estimate, cobie, csv, stl, obj, step, step242, 3mf, svg, pdf or glb{}",
-                if cfg!(feature = "dxf-export") { " or dxf" } else { "" }
+                if cfg!(feature = "dxf-export") { " or dxf or dxf-sheets" } else { "" }
             )),
         }
     }
@@ -103,6 +108,8 @@ impl Format {
             Self::Step(Schema::Ap242, _) => "step242",
             Self::ThreeMf(_) => "3mf",
             Self::Svg => "svg",
+            #[cfg(feature = "dxf-export")]
+            Self::DxfSheets => "dxf-sheets",
             Self::Pdf => "pdf",
             Self::Glb => "glb",
         }
@@ -227,7 +234,7 @@ pub fn write_from(
                     .into_iter()
                     .map(|l| (l.1, l.2))
                     .collect();
-                let o = ddc_io::mesh_dxf::DxfOptions::standard(&set, &levels, u);
+                let o = ddc_io::mesh_dxf::DxfOptions::standard(&set, &levels, u).with_blocks();
                 let st = ddc_io::mesh_dxf::write_file(&set, &o, &tmp)?;
                 if st.lines == 0 {
                     warns.push("no plan or section line: the cuts miss every body".into());
@@ -265,7 +272,17 @@ pub fn write_from(
                 }
                 Ok(warns)
             }
-            Format::Svg => svg_sheets(m, out, &tmp, force),
+            Format::Svg => sheet_files(m, out, &tmp, force, "svg", |def, sheet| {
+                let o = ddc_io::svg::Options {
+                    title: format!("{} {}", def.number, def.name).trim().to_string(),
+                    ..Default::default()
+                };
+                ddc_io::svg::write(sheet, &o)
+            }),
+            #[cfg(feature = "dxf-export")]
+            Format::DxfSheets => sheet_files(m, out, &tmp, force, "dxf", |_, sheet| {
+                ddc_io::sheet_dxf::write_string(sheet).map(|(s, _)| s)
+            }),
             Format::Pdf => {
                 let (sheets, warns) = compose_sheets(m)?;
                 let pages: Vec<_> = sheets.into_iter().map(|(_, s)| s).collect();
@@ -326,6 +343,10 @@ pub fn parse_view(v: &str) -> Result<String, String> {
 }
 
 pub fn is_sheet_format(f: Format) -> bool {
+    #[cfg(feature = "dxf-export")]
+    if f == Format::DxfSheets {
+        return true;
+    }
     matches!(f, Format::Svg | Format::Pdf)
 }
 
@@ -415,24 +436,27 @@ fn compose_sheets(m: &Model) -> Result<Composed, String> {
     Ok((out, warns))
 }
 
-/// Every sheet as SVG: the first to `first` (the temporary output), the others beside `out`
-/// as `<stem>-<number>.svg`.
-fn svg_sheets(m: &Model, out: &Path, first: &Path, force: bool) -> Result<Vec<String>, String> {
+/// Every sheet as one text file (`render`): the first to `first` (the temporary output), the
+/// others beside `out` as `<stem>-<number>.<ext>`.
+fn sheet_files(
+    m: &Model,
+    out: &Path,
+    first: &Path,
+    force: bool,
+    ext: &str,
+    render: impl Fn(&ddc_model::SheetDef, &ddc_io::pdf::Sheet) -> Result<String, String>,
+) -> Result<Vec<String>, String> {
     use ddc_io::sheets::file_name;
     let (sheets, warns) = compose_sheets(m)?;
     let stem = out.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let beside = |number: &str, name: &str| {
-        out.with_file_name(file_name("{stem}-{number}", number, name, "svg").replace("{stem}", &stem))
+        out.with_file_name(file_name("{stem}-{number}", number, name, ext).replace("{stem}", &stem))
     };
     let others: Vec<PathBuf> = sheets.iter().skip(1).map(|(d, _)| beside(&d.number, &d.name)).collect();
     let others: Vec<&Path> = others.iter().map(|p| p.as_path()).collect();
     check_new(out, &others, force)?;
     for (i, (def, sheet)) in sheets.iter().enumerate() {
-        let o = ddc_io::svg::Options {
-            title: format!("{} {}", def.number, def.name).trim().to_string(),
-            ..Default::default()
-        };
-        let svg = ddc_io::svg::write(sheet, &o)?;
+        let svg = render(def, sheet)?;
         if i == 0 {
             std::fs::write(first, svg).map_err(|e| e.to_string())?;
         } else {

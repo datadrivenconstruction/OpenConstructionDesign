@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Export
+- DXF export is in every build: File > Export > DXF, a DXF per sheet in the print window, `ddc open <project> --export dxf` (model) and `--export dxf-sheets` (sheets), and the `export_dxf` tool of the assistant.
+- The drawing has a layer per category with lineweights, hatched cuts and overall dimensions in every plan and section, repeated bodies as blocks, and text in any script (Arabic, Japanese and others) in a style that carries it.
+- CI opens the exported files with ezdxf, an independent parser.
+
 ## 1.7.0 (2026-12-04)
 
 ### First start
