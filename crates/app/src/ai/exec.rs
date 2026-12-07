@@ -229,42 +229,17 @@ pub struct PropSet {
     pub value: Option<(rusqlite::types::Value, String)>,
 }
 
-/// Applies a script step and lists the rows it made with their category, in the order the
-/// step created them: geometry and elements (`wall{}`) alike.
-fn script_rows(
-    m: &mut Model,
-    env: &ddc_ops::Envelope,
-    slot0: u32,
-    item: &super::script_tools::ScriptItem,
-) -> Result<Vec<(ddc_ops::Cat, i64)>, Error> {
-    let r = m
-        .apply_envelope_step(env)
-        .map_err(|r| Error::Invalid(r.to_string()))?;
-    let parts = super::script_tools::parts_of(item, slot0, &r.created);
-    let version = ddc_script::STD_VERSION as i64;
-    match item.recipe {
-        None => {
-            let rec = ddc_model::Recipe {
-                id: 0,
-                name: item.name.clone(),
-                script: item.script.clone(),
-                params_json: item.params_json.clone(),
-                hash: item.hash.clone(),
-                version,
-            };
-            m.recipe_add(&rec, &parts)?;
-        }
-        Some(id) => {
-            m.recipe_update(id, &item.params_json, &item.hash, version, &item.gone, &parts, &item.refit)?
-        }
-    }
-    Ok(r.created
+/// Categories of the rows the envelope creates, in op order (the ops that carry a slot).
+fn geometry_cats(env: &ddc_ops::Envelope) -> Vec<ddc_ops::Cat> {
+    use ddc_ops::Op;
+    env.groups
         .iter()
-        .filter_map(|(_, rf)| match rf {
-            ddc_ops::Ref::Id { cat, id } => Some((*cat, *id)),
+        .flat_map(|g| g.ops.iter())
+        .filter_map(|o| match o {
+            Op::Geometry(g) => g.made_cat(),
             _ => None,
         })
-        .collect())
+        .collect()
 }
 
 /// Applies the envelope as one step and lists every row it made: first the ones that carry
@@ -441,7 +416,42 @@ fn run(m: &mut Model, s: &ModelStep) -> Result<Vec<i64>, Error> {
             geometry_rows(m, env)?.into_iter().map(|k| k.1).collect()
         }
         ModelStep::Script { env, slot0, item, .. } => {
-            script_rows(m, env, *slot0, item)?.into_iter().map(|k| k.1).collect()
+            let r = m
+                .apply_envelope_step(env)
+                .map_err(|r| Error::Invalid(r.to_string()))?;
+            let parts = super::script_tools::parts_of(item, *slot0, &r.created);
+            let version = ddc_script::STD_VERSION as i64;
+            match item.recipe {
+                None => {
+                    let rec = ddc_model::Recipe {
+                        id: 0,
+                        name: item.name.clone(),
+                        script: item.script.clone(),
+                        params_json: item.params_json.clone(),
+                        hash: item.hash.clone(),
+                        version,
+                    };
+                    m.recipe_add(&rec, &parts)?;
+                }
+                Some(id) => {
+                    m.recipe_update(
+                    id,
+                    &item.params_json,
+                    &item.hash,
+                    version,
+                    &item.gone,
+                    &parts,
+                    &item.refit,
+                )?
+                }
+            }
+            r.created
+                .iter()
+                .filter_map(|(_, rf)| match rf {
+                    ddc_ops::Ref::Id { id, .. } => Some(*id),
+                    _ => None,
+                })
+                .collect()
         }
         ModelStep::Mep { build, .. } => {
             // links read the placement of components created earlier in the held run
@@ -620,11 +630,6 @@ pub fn fill(m: &mut Model, s: &mut ModelStep) -> Result<Vec<i64>, Error> {
         *made = geometry_rows(m, env)?;
         return Ok(made.iter().map(|k| k.1).collect());
     }
-    if let ModelStep::Script { env, slot0, item, made } = s {
-        let rows = script_rows(m, env, *slot0, item)?;
-        *made = rows.iter().map(|(cat, id)| (made_table(*cat), *id)).collect();
-        return Ok(rows.into_iter().map(|k| k.1).collect());
-    }
     let ids = run(m, s)?;
     match s {
         ModelStep::Walls { expect, .. }
@@ -639,6 +644,10 @@ pub fn fill(m: &mut Model, s: &mut ModelStep) -> Result<Vec<i64>, Error> {
         | ModelStep::SteelConns { expect, .. }
         | ModelStep::Splines { expect, .. } => expect.clone_from(&ids),
         ModelStep::Add { expect, .. } => *expect = ids.first().copied().unwrap_or(0),
+        ModelStep::Script { env, made, .. } => {
+            let cats = geometry_cats(env);
+            *made = cats.into_iter().map(made_table).zip(ids.iter().copied()).collect();
+        }
         _ => {}
     }
     Ok(ids)
