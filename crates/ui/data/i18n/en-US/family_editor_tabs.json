@@ -161,5 +161,13 @@
  "fe.clash.title": "Draft name is taken",
  "fe.clash.body": "A draft named “{name}” already exists. Replace that draft with this one, or go back and save under a new name. Nothing has been saved yet.",
  "fe.clash.rename": "Save under a new name",
- "fe.clash.replace": "Replace that draft"
+ "fe.clash.replace": "Replace that draft",
+ "fe.start.title": "Open a family or start a new one",
+ "fe.start.new": "New family…",
+ "fe.start.recent": "Recent",
+ "fe.name.title": "New family",
+ "fe.name.label": "Name of the family",
+ "fe.name.create": "Create",
+ "fe.name.cancel": "Cancel",
+ "fe.name.empty": "Type a name"
 }

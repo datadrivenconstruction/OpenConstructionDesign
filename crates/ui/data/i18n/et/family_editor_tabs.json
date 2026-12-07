@@ -161,5 +161,13 @@
  "fe.clash.title": "Mustandi nimi on hõivatud",
  "fe.clash.body": "Mustand nimega “{name}” on juba olemas. Asenda see mustand selle omaga või mine tagasi ja salvesta uue nime all. Midagi pole veel salvestatud.",
  "fe.clash.rename": "Salvesta uue nime all",
- "fe.clash.replace": "Asenda see mustand"
+ "fe.clash.replace": "Asenda see mustand",
+ "fe.start.title": "Ava perekond või alusta uut",
+ "fe.start.new": "Uus perekond…",
+ "fe.start.recent": "Hiljutised",
+ "fe.name.title": "Uus perekond",
+ "fe.name.label": "Perekonna nimi",
+ "fe.name.create": "Loo",
+ "fe.name.cancel": "Tühista",
+ "fe.name.empty": "Sisesta nimi"
 }

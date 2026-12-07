@@ -161,5 +161,13 @@
  "fe.clash.title": "Nome della bozza già in uso",
  "fe.clash.body": "Esiste già una bozza chiamata “{name}”. Sostituisci quella bozza con questa, oppure torna indietro e salva con un nuovo nome. Non è ancora stato salvato nulla.",
  "fe.clash.rename": "Salva con un nuovo nome",
- "fe.clash.replace": "Sostituisci quella bozza"
+ "fe.clash.replace": "Sostituisci quella bozza",
+ "fe.start.title": "Apri una famiglia o creane una nuova",
+ "fe.start.new": "Nuova famiglia…",
+ "fe.start.recent": "Recenti",
+ "fe.name.title": "Nuova famiglia",
+ "fe.name.label": "Nome della famiglia",
+ "fe.name.create": "Crea",
+ "fe.name.cancel": "Annulla",
+ "fe.name.empty": "Inserisci un nome"
 }

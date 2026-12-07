@@ -382,6 +382,8 @@ pub struct State {
     /// Project lists and the model revision they were read at (no SQL on every frame).
     pub project: Project,
     pub project_rev: Option<(u64, u64)>,
+    /// The name typed for a new family; `Some` while its dialog is open.
+    pub naming: Option<String>,
 }
 
 thread_local! {
@@ -774,20 +776,9 @@ pub fn parse_num(s: &str) -> Result<f64, String> {
         .map(|q| q.v)
 }
 
-fn open_editor(app: &mut EditorApp) {
-    let m = &app.ed.model;
-    let fam = m.families().ok().and_then(|v| v.first().map(|f| f.0));
-    with(|s| {
-        s.open = true;
-        if !s.docs.is_empty() {
-            return;
-        }
-        let doc = fam
-            .and_then(|id| m.family_def(id).ok().map(|d| (FamDoc::new(d), Some(id))))
-            .unwrap_or_else(|| (blank(&app.sh.cat), None));
-        s.docs.push(Session::new(doc.0, doc.1));
-        s.active = 0;
-    });
+/// Opens the window; with no document open it offers recent families, open and new.
+fn open_editor(_app: &mut EditorApp) {
+    with(|s| s.open = true);
 }
 
 /// Opens the project family `id` in the family editor (its open tab if there is one).
@@ -806,19 +797,97 @@ pub(crate) fn open_family(app: &mut EditorApp, id: i64) {
     });
 }
 
-fn blank(cat: &Catalog) -> FamDoc {
-    let name = cat.t("fe.new_name").replace(char::is_whitespace, "_");
-    FamDoc::blank(&name, Category::Generic, Hosting::None)
+/// A blank family by the typed name (spaces become `_`); `None` for an empty name.
+fn blank_named(name: &str) -> Option<FamDoc> {
+    let name = name.trim().replace(char::is_whitespace, "_");
+    (!name.is_empty()).then(|| FamDoc::blank(&name, Category::Generic, Hosting::None))
 }
 
-fn new_family(app: &mut EditorApp) {
-    let d = blank(&app.sh.cat);
+/// Asks for the name first; the document opens once it is given.
+fn ask_name(st: &mut State) {
+    st.naming = Some(String::new());
+}
+
+/// The new family by `name` as the active document; false for an empty name.
+fn create_named(st: &mut State, name: &str) -> bool {
+    let Some(d) = blank_named(name) else {
+        return false;
+    };
+    st.naming = None;
+    st.docs.push(Session::new(d, None));
+    st.active = st.docs.len() - 1;
+    true
+}
+
+fn new_family(_app: &mut EditorApp) {
     with(|s| {
         s.open = true;
-        s.docs.push(Session::new(d, None));
-        s.active = s.docs.len() - 1;
+        ask_name(s);
     });
 }
+
+/// The name dialog of a new family.
+fn name_modal(ctx: &egui::Context, th: &Theme, cat: &Catalog, st: &mut State) {
+    let Some(mut name) = st.naming.take() else {
+        return;
+    };
+    let mut done = None;
+    let m = kit::modal_dialog("fe.name", ctx, |ui| {
+        ui.set_width(ddc_ui::theme::layout::DIALOG_TOOL);
+        kit::modal_title(ui, cat.t("fe.name.title"));
+        ui.label(RichText::new(cat.t("fe.name.label")).color(th.c("text.secondary")));
+        let r = ui.add(egui::TextEdit::singleline(&mut name).id(egui::Id::new("fe.name.edit")).desired_width(f32::INFINITY));
+        if !r.has_focus() && !r.lost_focus() {
+            r.request_focus();
+        }
+        let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+        let empty = blank_named(&name).is_none();
+        let why = cat.t("fe.name.empty");
+        kit::dialog_footer(ui, |ui| {
+            if kit::primary_action(ui, cat.t("fe.name.create"), empty.then_some(why.as_str())) || enter && !empty {
+                done = Some(true);
+            }
+            if kit::cancel_button(ui, cat.t("fe.name.cancel")).clicked() {
+                done = Some(false);
+            }
+        });
+    });
+    if done.is_none() && m.should_close() {
+        done = Some(false);
+    }
+    match done {
+        Some(true) => {
+            create_named(st, &name);
+        }
+        Some(false) => {}
+        None => st.naming = Some(name),
+    }
+}
+
+/// With no document open: the project's families and drafts, newest first, and a new family.
+fn start(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, project: &Project, acts: &mut Vec<Action>) {
+    ui.add_space(ddc_ui::theme::space::SM);
+    kit::modal_title(ui, cat.t("fe.start.title"));
+    if Button::primary(&cat.t("fe.start.new")).show(ui, th).clicked() {
+        acts.push(Action::New);
+    }
+    if project.families.is_empty() && project.drafts.is_empty() {
+        kit::empty_note(ui, cat.t("fe.empty"), None);
+        return;
+    }
+    ui.add_space(ddc_ui::theme::space::SM);
+    ui.label(RichText::new(cat.t("fe.start.recent")).font(th.font(Role::Caption)).color(th.c("text.secondary")));
+    let drafts = project.drafts.iter().rev().map(|(id, n, _)| (Action::OpenDraft(*id), n));
+    let families = project.families.iter().rev().map(|(id, n)| (Action::OpenFamily(*id), n));
+    for (a, n) in drafts.chain(families).take(START_ROWS) {
+        if Button::quiet(n).show(ui, th).clicked() {
+            acts.push(a);
+        }
+    }
+}
+
+/// Rows of the start list; the rest is in the open menu of the tab strip.
+const START_ROWS: usize = 8;
 
 fn open_flex(app: &mut EditorApp) {
     open_editor(app);
@@ -832,6 +901,11 @@ fn open_flex(app: &mut EditorApp) {
 #[cfg(test)]
 pub(crate) fn open_for_layout(app: &mut EditorApp) {
     open_editor(app);
+    with(|s| {
+        if s.docs.is_empty() {
+            create_named(s, &app.sh.cat.t("fe.new_name"));
+        }
+    });
 }
 
 #[cfg(test)]
@@ -980,6 +1054,7 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
             confirm_overwrite(&mut st, q, yes, &mut |d, w| load_set::load_set(ed, cat, d, w));
         }
     }
+    name_modal(ctx, &app.sh.theme, &app.sh.cat, &mut st);
     if let Some(replace) = clash_modal(ctx, &app.sh.theme, &app.sh.cat, &mut st) {
         if let Some(sn) = st.clash.take() {
             if let Some(i) = pos(&st, sn) {
@@ -1006,7 +1081,7 @@ fn body(
     chrome::doc_tabs(ui, th, cat, &st.docs, &mut st.active, project, acts);
     st.active = st.active.min(st.docs.len().saturating_sub(1));
     let Some(s) = st.docs.get_mut(st.active) else {
-        kit::empty_note(ui, cat.t("fe.empty"), None);
+        start(ui, th, cat, project, acts);
         return;
     };
     s.refresh();
@@ -1309,10 +1384,7 @@ fn clash_modal(ctx: &egui::Context, th: &Theme, cat: &Catalog, st: &mut State) -
 
 fn act(ed: &mut Editor, cat: &Catalog, st: &mut State, a: Action) {
     match a {
-        Action::New => {
-            st.docs.push(Session::new(blank(cat), None));
-            st.active = st.docs.len() - 1;
-        }
+        Action::New => ask_name(st),
         Action::Close(i) => close_tab(st, i),
         Action::OpenFamily(id) => {
             if let Some(k) = st.docs.iter().position(|d| d.family == Some(id)) {
@@ -1755,4 +1827,68 @@ pub(crate) fn answer_overwrite_for_test(ed: &mut Editor, cat: &Catalog, yes: boo
 #[cfg(test)]
 pub(crate) fn overwrite_text_for_test(cat: &Catalog) -> Option<String> {
     with(|st| st.ow.as_ref().map(|q| overwrite::body(cat, q)))
+}
+
+/// The editor opens on a choice, and a new family is named before it opens.
+#[cfg(test)]
+mod start_tests {
+    use super::*;
+    use crate::layout_contract::{app_in, driven_ctx, pass_on, Probe};
+
+    fn frames(app: &mut EditorApp, ctx: &egui::Context, th: &mut Theme, ev: Vec<Vec<egui::Event>>) -> Probe {
+        let mut p = Probe::default();
+        for e in ev {
+            p = pass_on(ctx, th, egui::Id::new("fe.start"), (1280.0, 800.0), e, &mut |c| windows(c, app));
+        }
+        p
+    }
+
+    #[test]
+    fn the_editor_offers_recent_open_and_new_instead_of_the_last_family() {
+        with(|s| *s = State::default());
+        let mut app = app_in(ddc_ui::Lang::En);
+        let mut s = Session::new(FamDoc::new(OW_BOX.to_string()), None);
+        assert!(load_doc(&mut app.ed, &app.sh.cat, &mut s), "the project family loads");
+        assert!(app.run("mgr.family_editor"));
+        assert!(with(|s| s.open && s.docs.is_empty()), "no family opens by itself");
+        let (ctx, mut th) = driven_ctx();
+        let p = frames(&mut app, &ctx, &mut th, vec![vec![]; 4]);
+        let new = app.sh.cat.t("fe.start.new");
+        assert!(p.text.contains(&new), "{:?}", p.text);
+        let row = p.spans.iter().find(|s| s.0 == "Crate").map(|s| s.1).unwrap_or_else(|| panic!("no recent row in {:?}", p.text));
+        let b = |pressed| egui::Event::PointerButton {
+            pos: row.center(),
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        frames(&mut app, &ctx, &mut th, vec![vec![egui::Event::PointerMoved(row.center())], vec![b(true)], vec![b(false)], vec![]]);
+        assert_eq!(with(|s| s.docs.iter().map(|d| d.family).collect::<Vec<_>>()), vec![s.family], "the picked family opens");
+        with(|s| *s = State::default());
+    }
+
+    #[test]
+    fn a_new_family_asks_for_its_name_first() {
+        with(|s| *s = State::default());
+        let mut app = app_in(ddc_ui::Lang::En);
+        assert!(app.run("mgr.family_new"));
+        let (ctx, mut th) = driven_ctx();
+        let p = frames(&mut app, &ctx, &mut th, vec![vec![]; 4]);
+        assert!(with(|s| s.docs.is_empty()), "nothing opens before the name");
+        let title = app.sh.cat.t("fe.name.title");
+        assert!(p.text.contains(&title), "{:?}", p.text);
+        let enter = |pressed| egui::Event::Key {
+            key: egui::Key::Enter,
+            physical_key: None,
+            pressed,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        };
+        frames(&mut app, &ctx, &mut th, vec![vec![enter(true)], vec![enter(false)], vec![]]);
+        assert!(with(|s| s.docs.is_empty()), "an empty name creates nothing");
+        let typed = vec![vec![egui::Event::Text("Pump housing".into())], vec![enter(true)], vec![enter(false)], vec![]];
+        frames(&mut app, &ctx, &mut th, typed);
+        assert_eq!(with(|s| s.docs.iter().map(|d| d.name()).collect::<Vec<_>>()), vec!["Pump_housing".to_string()]);
+        with(|s| *s = State::default());
+    }
 }

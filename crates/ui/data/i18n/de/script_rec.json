@@ -4,5 +4,7 @@
  "script_rec.skipped": "Änderungen durch Werkzeuge ohne Skriptform wurden nicht aufgenommen: {k}.",
  "script_rec.nothing": "Aufnahme beendet: keine Änderungen zum Speichern.",
  "script_rec.failed": "Die Aufnahme wurde nicht gespeichert: {why}",
- "script_rec.no_folder": "kein Einstellungsordner für Skripte"
+ "script_rec.no_folder": "kein Einstellungsordner für Skripte",
+ "script_rec.on": "Aufnahme läuft",
+ "script_rec.stop": "Aufnahme beenden"
 }

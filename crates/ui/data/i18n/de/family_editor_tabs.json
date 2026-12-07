@@ -161,5 +161,13 @@
  "fe.clash.title": "Entwurfsname ist vergeben",
  "fe.clash.body": "Ein Entwurf namens „{name}“ existiert bereits. Diesen Entwurf durch den neuen ersetzen oder zurückgehen und unter einem neuen Namen speichern. Noch nichts wurde gespeichert.",
  "fe.clash.rename": "Unter neuem Namen speichern",
- "fe.clash.replace": "Diesen Entwurf ersetzen"
+ "fe.clash.replace": "Diesen Entwurf ersetzen",
+ "fe.start.title": "Familie öffnen oder neue beginnen",
+ "fe.start.new": "Neue Familie…",
+ "fe.start.recent": "Zuletzt",
+ "fe.name.title": "Neue Familie",
+ "fe.name.label": "Name der Familie",
+ "fe.name.create": "Erstellen",
+ "fe.name.cancel": "Abbrechen",
+ "fe.name.empty": "Namen eingeben"
 }

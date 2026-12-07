@@ -4,5 +4,7 @@
  "script_rec.skipped": "Alterações feitas por ferramentas sem formulário de script não foram gravadas: {k}.",
  "script_rec.nothing": "Gravação parada: não há alterações para guardar.",
  "script_rec.failed": "A gravação não foi guardada: {why}",
- "script_rec.no_folder": "não existe pasta de definições para scripts"
+ "script_rec.no_folder": "não existe pasta de definições para scripts",
+ "script_rec.on": "A gravar",
+ "script_rec.stop": "Parar gravação"
 }

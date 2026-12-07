@@ -161,5 +161,13 @@
  "fe.clash.title": "Nom de brouillon déjà utilisé",
  "fe.clash.body": "Un brouillon nommé « {name} » existe déjà. Remplacez ce brouillon par celui-ci, ou revenez en arrière et enregistrez sous un nouveau nom. Rien n'a encore été enregistré.",
  "fe.clash.rename": "Enregistrer sous un nouveau nom",
- "fe.clash.replace": "Remplacer ce brouillon"
+ "fe.clash.replace": "Remplacer ce brouillon",
+ "fe.start.title": "Ouvrir une famille ou en créer une",
+ "fe.start.new": "Nouvelle famille…",
+ "fe.start.recent": "Récentes",
+ "fe.name.title": "Nouvelle famille",
+ "fe.name.label": "Nom de la famille",
+ "fe.name.create": "Créer",
+ "fe.name.cancel": "Annuler",
+ "fe.name.empty": "Saisissez un nom"
 }

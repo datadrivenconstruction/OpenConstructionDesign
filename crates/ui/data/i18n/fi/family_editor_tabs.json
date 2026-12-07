@@ -161,5 +161,13 @@
  "fe.clash.title": "Luonnoksen nimi on varattu",
  "fe.clash.body": "Luonnos nimeltä ”{name}” on jo olemassa. Korvaa se tällä luonnoksella tai palaa ja tallenna uudella nimellä. Mitään ei ole vielä tallennettu.",
  "fe.clash.rename": "Tallenna uudella nimellä",
- "fe.clash.replace": "Korvaa tuo luonnos"
+ "fe.clash.replace": "Korvaa tuo luonnos",
+ "fe.start.title": "Avaa perhe tai aloita uusi",
+ "fe.start.new": "Uusi perhe…",
+ "fe.start.recent": "Viimeisimmät",
+ "fe.name.title": "Uusi perhe",
+ "fe.name.label": "Perheen nimi",
+ "fe.name.create": "Luo",
+ "fe.name.cancel": "Peruuta",
+ "fe.name.empty": "Kirjoita nimi"
 }

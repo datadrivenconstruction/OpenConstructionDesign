@@ -161,5 +161,13 @@
  "fe.clash.title": "اسم المسودة مستخدم",
  "fe.clash.body": "توجد مسودة باسم «{name}» بالفعل. استبدل تلك المسودة بهذه، أو ارجع واحفظ باسم جديد. لم يتم حفظ أي شيء بعد.",
  "fe.clash.rename": "حفظ باسم جديد",
- "fe.clash.replace": "استبدال تلك المسودة"
+ "fe.clash.replace": "استبدال تلك المسودة",
+ "fe.start.title": "افتح عائلة أو ابدأ عائلة جديدة",
+ "fe.start.new": "عائلة جديدة…",
+ "fe.start.recent": "الأخيرة",
+ "fe.name.title": "عائلة جديدة",
+ "fe.name.label": "اسم العائلة",
+ "fe.name.create": "إنشاء",
+ "fe.name.cancel": "إلغاء",
+ "fe.name.empty": "اكتب اسمًا"
 }

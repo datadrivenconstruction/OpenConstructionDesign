@@ -161,5 +161,13 @@
  "fe.clash.title": "Okupado na ang pangalan ng draft",
  "fe.clash.body": "May draft na nagngangalang “{name}” na. Palitan ang draft na iyon ng ito, o bumalik at i-save sa bagong pangalan. Wala pang na-save.",
  "fe.clash.rename": "I-save sa bagong pangalan",
- "fe.clash.replace": "Palitan ang draft na iyon"
+ "fe.clash.replace": "Palitan ang draft na iyon",
+ "fe.start.title": "Magbukas ng family o magsimula ng bago",
+ "fe.start.new": "Bagong family…",
+ "fe.start.recent": "Kamakailan",
+ "fe.name.title": "Bagong family",
+ "fe.name.label": "Pangalan ng family",
+ "fe.name.create": "Gumawa",
+ "fe.name.cancel": "Kanselahin",
+ "fe.name.empty": "Mag-type ng pangalan"
 }

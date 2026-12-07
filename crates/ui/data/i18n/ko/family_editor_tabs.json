@@ -161,5 +161,13 @@
  "fe.clash.title": "초안 이름이 사용 중입니다",
  "fe.clash.body": "“{name}” 초안이 이미 있습니다. 그 초안을 이것으로 바꾸거나, 돌아가서 새 이름으로 저장하세요. 아직 아무것도 저장되지 않았습니다.",
  "fe.clash.rename": "새 이름으로 저장",
- "fe.clash.replace": "그 초안 바꾸기"
+ "fe.clash.replace": "그 초안 바꾸기",
+ "fe.start.title": "패밀리를 열거나 새로 시작하세요",
+ "fe.start.new": "새 패밀리…",
+ "fe.start.recent": "최근",
+ "fe.name.title": "새 패밀리",
+ "fe.name.label": "패밀리 이름",
+ "fe.name.create": "만들기",
+ "fe.name.cancel": "취소",
+ "fe.name.empty": "이름을 입력하세요"
 }

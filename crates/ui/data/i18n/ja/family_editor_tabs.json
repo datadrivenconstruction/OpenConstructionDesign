@@ -161,5 +161,13 @@
  "fe.clash.title": "下書きの名前が使われています",
  "fe.clash.body": "「{name}」という下書きは既に存在します。この下書きで置き換えるか、戻って新しい名前で保存してください。まだ何も保存されていません。",
  "fe.clash.rename": "新しい名前で保存",
- "fe.clash.replace": "その下書きを置き換える"
+ "fe.clash.replace": "その下書きを置き換える",
+ "fe.start.title": "ファミリを開くか新規作成します",
+ "fe.start.new": "新しいファミリ…",
+ "fe.start.recent": "最近",
+ "fe.name.title": "新しいファミリ",
+ "fe.name.label": "ファミリ名",
+ "fe.name.create": "作成",
+ "fe.name.cancel": "キャンセル",
+ "fe.name.empty": "名前を入力してください"
 }

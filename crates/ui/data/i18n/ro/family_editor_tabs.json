@@ -161,5 +161,13 @@
  "fe.clash.title": "Numele ciornei este ocupat",
  "fe.clash.body": "Există deja o ciornă numită „{name}”. Înlocuiți ciorna cu aceasta sau reveniți și salvați sub un nume nou. Nu s-a salvat încă nimic.",
  "fe.clash.rename": "Salvează sub un nume nou",
- "fe.clash.replace": "Înlocuiește ciorna"
+ "fe.clash.replace": "Înlocuiește ciorna",
+ "fe.start.title": "Deschideți o familie sau începeți una nouă",
+ "fe.start.new": "Familie nouă…",
+ "fe.start.recent": "Recente",
+ "fe.name.title": "Familie nouă",
+ "fe.name.label": "Numele familiei",
+ "fe.name.create": "Creează",
+ "fe.name.cancel": "Anulează",
+ "fe.name.empty": "Introduceți un nume"
 }

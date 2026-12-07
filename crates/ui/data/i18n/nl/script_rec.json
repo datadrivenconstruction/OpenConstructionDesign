@@ -4,5 +4,7 @@
  "script_rec.skipped": "{k} wijzigingen door hulpmiddelen zonder scriptvorm zijn niet opgenomen.",
  "script_rec.nothing": "Opname gestopt: er zijn geen wijzigingen om op te slaan.",
  "script_rec.failed": "De opname is niet opgeslagen: {why}",
- "script_rec.no_folder": "geen instellingenmap voor scripts"
+ "script_rec.no_folder": "geen instellingenmap voor scripts",
+ "script_rec.on": "Opname loopt",
+ "script_rec.stop": "Opname stoppen"
 }

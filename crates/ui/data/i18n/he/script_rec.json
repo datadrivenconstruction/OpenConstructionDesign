@@ -4,5 +4,7 @@
  "script_rec.skipped": "עריכות של כלים שאין להם צורה סקריפטית לא נרשמו: {k}.",
  "script_rec.nothing": "ההקלטה נעצרה: אין עריכות לשמור.",
  "script_rec.failed": "ההקלטה לא נשמרה: {why}",
- "script_rec.no_folder": "אין תיקיית הגדרות לסקריפטים"
+ "script_rec.no_folder": "אין תיקיית הגדרות לסקריפטים",
+ "script_rec.on": "מקליט",
+ "script_rec.stop": "עצור הקלטה"
 }

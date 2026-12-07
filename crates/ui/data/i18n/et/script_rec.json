@@ -4,5 +4,7 @@
  "script_rec.skipped": "Skriptivormita tööriistade {k} muudatust ei salvestatud.",
  "script_rec.nothing": "Salvestamine peatatud: salvestada pole midagi.",
  "script_rec.failed": "Salvestist ei salvestatud: {why}",
- "script_rec.no_folder": "skriptide seadete kausta pole"
+ "script_rec.no_folder": "skriptide seadete kausta pole",
+ "script_rec.on": "Salvestamine",
+ "script_rec.stop": "Lõpeta salvestamine"
 }

@@ -161,5 +161,13 @@
  "fe.clash.title": "Nome de rascunho já utilizado",
  "fe.clash.body": "Já existe um rascunho com o nome “{name}”. Substitua esse rascunho por este ou volte atrás e guarde com um novo nome. Ainda nada foi guardado.",
  "fe.clash.rename": "Guardar com novo nome",
- "fe.clash.replace": "Substituir esse rascunho"
+ "fe.clash.replace": "Substituir esse rascunho",
+ "fe.start.title": "Abra uma família ou comece uma nova",
+ "fe.start.new": "Nova família…",
+ "fe.start.recent": "Recentes",
+ "fe.name.title": "Nova família",
+ "fe.name.label": "Nome da família",
+ "fe.name.create": "Criar",
+ "fe.name.cancel": "Cancelar",
+ "fe.name.empty": "Escreva um nome"
 }

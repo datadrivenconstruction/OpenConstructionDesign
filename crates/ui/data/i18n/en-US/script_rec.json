@@ -4,5 +4,7 @@
  "script_rec.skipped": "{k} edits made by tools without a script form were not recorded.",
  "script_rec.nothing": "Recording stopped: no edits to save.",
  "script_rec.failed": "The recording was not saved: {why}",
- "script_rec.no_folder": "no settings folder for scripts"
+ "script_rec.no_folder": "no settings folder for scripts",
+ "script_rec.on": "Recording",
+ "script_rec.stop": "Stop recording"
 }

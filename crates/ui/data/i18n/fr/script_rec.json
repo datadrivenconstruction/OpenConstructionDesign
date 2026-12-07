@@ -4,5 +4,7 @@
  "script_rec.skipped": "Modifications faites par des outils sans formulaire de script, non enregistrées : {k}.",
  "script_rec.nothing": "Enregistrement arrêté : aucune modification à enregistrer.",
  "script_rec.failed": "L'enregistrement n'a pas été sauvegardé : {why}",
- "script_rec.no_folder": "aucun dossier de réglages pour les scripts"
+ "script_rec.no_folder": "aucun dossier de réglages pour les scripts",
+ "script_rec.on": "Enregistrement",
+ "script_rec.stop": "Arrêter l’enregistrement"
 }

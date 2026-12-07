@@ -161,5 +161,13 @@
  "fe.clash.title": "Nama draf sudah dipakai",
  "fe.clash.body": "Draf bernama “{name}” sudah ada. Ganti draf itu dengan yang ini, atau kembali dan simpan dengan nama baru. Belum ada yang disimpan.",
  "fe.clash.rename": "Simpan dengan nama baru",
- "fe.clash.replace": "Ganti draf itu"
+ "fe.clash.replace": "Ganti draf itu",
+ "fe.start.title": "Buka family atau mulai yang baru",
+ "fe.start.new": "Family baru…",
+ "fe.start.recent": "Terbaru",
+ "fe.name.title": "Family baru",
+ "fe.name.label": "Nama family",
+ "fe.name.create": "Buat",
+ "fe.name.cancel": "Batal",
+ "fe.name.empty": "Ketik nama"
 }

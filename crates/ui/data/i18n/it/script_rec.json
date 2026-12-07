@@ -4,5 +4,7 @@
  "script_rec.skipped": "Modifiche fatte da strumenti senza forma di script non registrate: {k}.",
  "script_rec.nothing": "Registrazione interrotta: nessuna modifica da salvare.",
  "script_rec.failed": "Registrazione non salvata: {why}",
- "script_rec.no_folder": "nessuna cartella delle impostazioni per gli script"
+ "script_rec.no_folder": "nessuna cartella delle impostazioni per gli script",
+ "script_rec.on": "Registrazione",
+ "script_rec.stop": "Interrompi registrazione"
 }

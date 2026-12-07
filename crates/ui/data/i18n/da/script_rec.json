@@ -4,5 +4,7 @@
  "script_rec.skipped": "{k} ændringer foretaget af værktøjer uden scriptform blev ikke optaget.",
  "script_rec.nothing": "Optagelsen er stoppet: der er ingen ændringer at gemme.",
  "script_rec.failed": "Optagelsen blev ikke gemt: {why}",
- "script_rec.no_folder": "ingen indstillingsmappe til scripts"
+ "script_rec.no_folder": "ingen indstillingsmappe til scripts",
+ "script_rec.on": "Optager",
+ "script_rec.stop": "Stop optagelse"
 }

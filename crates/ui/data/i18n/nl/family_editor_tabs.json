@@ -161,5 +161,13 @@
  "fe.clash.title": "Conceptnaam is al in gebruik",
  "fe.clash.body": "Er bestaat al een concept met de naam “{name}”. Vervang dat concept door dit, of ga terug en sla op onder een nieuwe naam. Er is nog niets opgeslagen.",
  "fe.clash.rename": "Opslaan onder een nieuwe naam",
- "fe.clash.replace": "Dat concept vervangen"
+ "fe.clash.replace": "Dat concept vervangen",
+ "fe.start.title": "Open een familie of begin een nieuwe",
+ "fe.start.new": "Nieuwe familie…",
+ "fe.start.recent": "Recent",
+ "fe.name.title": "Nieuwe familie",
+ "fe.name.label": "Naam van de familie",
+ "fe.name.create": "Maken",
+ "fe.name.cancel": "Annuleren",
+ "fe.name.empty": "Typ een naam"
 }

@@ -4,5 +4,7 @@
  "script_rec.skipped": "Không ghi {k} chỉnh sửa do công cụ không có dạng lệnh.",
  "script_rec.nothing": "Đã dừng ghi: không có chỉnh sửa nào để lưu.",
  "script_rec.failed": "Bản ghi chưa được lưu: {why}",
- "script_rec.no_folder": "không có thư mục cài đặt cho tập lệnh"
+ "script_rec.no_folder": "không có thư mục cài đặt cho tập lệnh",
+ "script_rec.on": "Đang ghi",
+ "script_rec.stop": "Dừng ghi"
 }

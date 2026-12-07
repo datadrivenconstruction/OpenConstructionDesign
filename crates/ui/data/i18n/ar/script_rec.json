@@ -4,5 +4,7 @@
  "script_rec.skipped": "لم تُسجَّل تعديلات الأدوات التي ليس لها شكل برمجي: {k}.",
  "script_rec.nothing": "أُوقف التسجيل: لا توجد تعديلات لحفظها.",
  "script_rec.failed": "لم يُحفظ التسجيل: {why}",
- "script_rec.no_folder": "لا يوجد مجلد إعدادات للنصوص البرمجية"
+ "script_rec.no_folder": "لا يوجد مجلد إعدادات للنصوص البرمجية",
+ "script_rec.on": "جارٍ التسجيل",
+ "script_rec.stop": "إيقاف التسجيل"
 }

@@ -4,5 +4,7 @@
  "script_rec.skipped": "{k} endringer gjort med verktøy uten skriptskjema ble ikke tatt opp.",
  "script_rec.nothing": "Opptaket stoppet: ingen endringer å lagre.",
  "script_rec.failed": "Opptaket ble ikke lagret: {why}",
- "script_rec.no_folder": "ingen innstillingsmappe for skript"
+ "script_rec.no_folder": "ingen innstillingsmappe for skript",
+ "script_rec.on": "Tar opp",
+ "script_rec.stop": "Stopp opptak"
 }

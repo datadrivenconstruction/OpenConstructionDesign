@@ -4,5 +4,7 @@
  "script_rec.skipped": "Modificările făcute de unelte fără formă de script nu au fost înregistrate: {k}.",
  "script_rec.nothing": "Înregistrare oprită: nu sunt modificări de salvat.",
  "script_rec.failed": "Înregistrarea nu a fost salvată: {why}",
- "script_rec.no_folder": "nu există un dosar de setări pentru scripturi"
+ "script_rec.no_folder": "nu există un dosar de setări pentru scripturi",
+ "script_rec.on": "Înregistrare",
+ "script_rec.stop": "Oprește înregistrarea"
 }

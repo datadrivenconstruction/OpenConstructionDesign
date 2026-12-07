@@ -4,5 +4,7 @@
  "script_rec.skipped": "{k} perubahan dari alat tanpa bentuk skrip tidak direkam.",
  "script_rec.nothing": "Rekaman dihentikan: tidak ada perubahan untuk disimpan.",
  "script_rec.failed": "Rekaman tidak disimpan: {why}",
- "script_rec.no_folder": "tidak ada folder pengaturan untuk skrip"
+ "script_rec.no_folder": "tidak ada folder pengaturan untuk skrip",
+ "script_rec.on": "Merekam",
+ "script_rec.stop": "Hentikan rekaman"
 }

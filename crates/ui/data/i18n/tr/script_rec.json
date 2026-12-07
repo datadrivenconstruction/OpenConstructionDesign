@@ -4,5 +4,7 @@
  "script_rec.skipped": "Betik formu olmayan araçlarla yapılan {k} düzenleme kaydedilmedi.",
  "script_rec.nothing": "Kayıt durduruldu: kaydedilecek düzenleme yok.",
  "script_rec.failed": "Kayıt kaydedilmedi: {why}",
- "script_rec.no_folder": "betikler için ayar klasörü yok"
+ "script_rec.no_folder": "betikler için ayar klasörü yok",
+ "script_rec.on": "Kaydediliyor",
+ "script_rec.stop": "Kaydı durdur"
 }

@@ -4,5 +4,7 @@
  "script_rec.skipped": "스크립트 양식이 없는 도구로 한 수정 {k}건은 기록되지 않았습니다.",
  "script_rec.nothing": "녹화 중지됨: 저장할 수정이 없습니다.",
  "script_rec.failed": "녹화가 저장되지 않았습니다: {why}",
- "script_rec.no_folder": "스크립트용 설정 폴더가 없습니다"
+ "script_rec.no_folder": "스크립트용 설정 폴더가 없습니다",
+ "script_rec.on": "기록 중",
+ "script_rec.stop": "기록 중지"
 }

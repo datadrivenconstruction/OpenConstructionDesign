@@ -4,5 +4,7 @@
  "script_rec.skipped": "Szkriptes űrlap nélküli eszközökkel végzett {k} szerkesztés nem lett rögzítve.",
  "script_rec.nothing": "A felvétel leállt: nincs menteni való szerkesztés.",
  "script_rec.failed": "A felvétel nem lett mentve: {why}",
- "script_rec.no_folder": "nincs beállítási mappa a szkriptekhez"
+ "script_rec.no_folder": "nincs beállítási mappa a szkriptekhez",
+ "script_rec.on": "Felvétel",
+ "script_rec.stop": "Felvétel leállítása"
 }

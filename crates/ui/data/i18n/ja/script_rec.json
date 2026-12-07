@@ -4,5 +4,7 @@
  "script_rec.skipped": "スクリプト形式のないツールによる編集 {k} 件は記録されませんでした。",
  "script_rec.nothing": "記録を停止しました: 保存する編集がありません。",
  "script_rec.failed": "記録は保存されませんでした: {why}",
- "script_rec.no_folder": "スクリプト用の設定フォルダがありません"
+ "script_rec.no_folder": "スクリプト用の設定フォルダがありません",
+ "script_rec.on": "記録中",
+ "script_rec.stop": "記録を停止"
 }

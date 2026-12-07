@@ -161,5 +161,13 @@
  "fe.clash.title": "Taslak adı kullanımda",
  "fe.clash.body": "“{name}” adında bir taslak zaten var. Bu taslağın yerine bunu koyabilir veya geri dönüp yeni bir adla kaydedebilirsiniz. Henüz hiçbir şey kaydedilmedi.",
  "fe.clash.rename": "Yeni bir adla kaydet",
- "fe.clash.replace": "Bu taslağın yerine koy"
+ "fe.clash.replace": "Bu taslağın yerine koy",
+ "fe.start.title": "Bir aile açın veya yeni bir tane başlatın",
+ "fe.start.new": "Yeni aile…",
+ "fe.start.recent": "Son kullanılanlar",
+ "fe.name.title": "Yeni aile",
+ "fe.name.label": "Ailenin adı",
+ "fe.name.create": "Oluştur",
+ "fe.name.cancel": "İptal",
+ "fe.name.empty": "Bir ad yazın"
 }

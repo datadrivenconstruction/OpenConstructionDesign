@@ -4,5 +4,7 @@
  "script_rec.skipped": "Zmiany narzędzi bez formy skryptowej nie zostały zapisane: {k}.",
  "script_rec.nothing": "Nagrywanie zatrzymane: brak zmian do zapisania.",
  "script_rec.failed": "Nagranie nie zostało zapisane: {why}",
- "script_rec.no_folder": "brak folderu ustawień dla skryptów"
+ "script_rec.no_folder": "brak folderu ustawień dla skryptów",
+ "script_rec.on": "Nagrywanie",
+ "script_rec.stop": "Zatrzymaj nagrywanie"
 }

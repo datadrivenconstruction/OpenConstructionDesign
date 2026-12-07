@@ -161,5 +161,13 @@
  "fe.clash.title": "Název konceptu je obsazen",
  "fe.clash.body": "Koncept s názvem „{name}“ už existuje. Nahraďte jej tímto konceptem, nebo se vraťte a uložte pod novým názvem. Zatím nic uloženo nebylo.",
  "fe.clash.rename": "Uložit pod novým názvem",
- "fe.clash.replace": "Nahradit tento koncept"
+ "fe.clash.replace": "Nahradit tento koncept",
+ "fe.start.title": "Otevřete rodinu nebo začněte novou",
+ "fe.start.new": "Nová rodina…",
+ "fe.start.recent": "Nedávné",
+ "fe.name.title": "Nová rodina",
+ "fe.name.label": "Název rodiny",
+ "fe.name.create": "Vytvořit",
+ "fe.name.cancel": "Zrušit",
+ "fe.name.empty": "Zadejte název"
 }

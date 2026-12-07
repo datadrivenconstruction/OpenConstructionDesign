@@ -161,5 +161,13 @@
  "fe.clash.title": "השם של הטיוטה תפוס",
  "fe.clash.body": "טיוטה בשם “{name}” כבר קיימת. החליפו אותה בטיוטה זו, או חזרו ושמרו בשם חדש. עדיין לא נשמר דבר.",
  "fe.clash.rename": "שמירה בשם חדש",
- "fe.clash.replace": "החלפת הטיוטה"
+ "fe.clash.replace": "החלפת הטיוטה",
+ "fe.start.title": "פתח משפחה או התחל חדשה",
+ "fe.start.new": "משפחה חדשה…",
+ "fe.start.recent": "אחרונות",
+ "fe.name.title": "משפחה חדשה",
+ "fe.name.label": "שם המשפחה",
+ "fe.name.create": "צור",
+ "fe.name.cancel": "ביטול",
+ "fe.name.empty": "הקלד שם"
 }

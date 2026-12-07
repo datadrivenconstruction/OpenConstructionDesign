@@ -161,5 +161,13 @@
  "fe.clash.title": "Naziv nacrta je zauzet",
  "fe.clash.body": "Nacrt pod nazivom “{name}” već postoji. Zamijenite taj nacrt ovim ili se vratite i spremite pod novim nazivom. Još ništa nije spremljeno.",
  "fe.clash.rename": "Spremi pod novim nazivom",
- "fe.clash.replace": "Zamijeni taj nacrt"
+ "fe.clash.replace": "Zamijeni taj nacrt",
+ "fe.start.title": "Otvorite obitelj ili započnite novu",
+ "fe.start.new": "Nova obitelj…",
+ "fe.start.recent": "Nedavno",
+ "fe.name.title": "Nova obitelj",
+ "fe.name.label": "Naziv obitelji",
+ "fe.name.create": "Stvori",
+ "fe.name.cancel": "Odustani",
+ "fe.name.empty": "Upišite naziv"
 }

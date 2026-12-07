@@ -161,5 +161,13 @@
  "fe.clash.title": "Qoralama nomi band",
  "fe.clash.body": "“{name}” nomli qoralama allaqachon mavjud. Shu qoralamani almashtiring yoki orqaga qaytib, yangi nom bilan saqlang. Hali hech narsa saqlanmadi.",
  "fe.clash.rename": "Yangi nom bilan saqlash",
- "fe.clash.replace": "Shu qoralamani almashtirish"
+ "fe.clash.replace": "Shu qoralamani almashtirish",
+ "fe.start.title": "Oilani oching yoki yangisini boshlang",
+ "fe.start.new": "Yangi oila…",
+ "fe.start.recent": "So‘nggilar",
+ "fe.name.title": "Yangi oila",
+ "fe.name.label": "Oila nomi",
+ "fe.name.create": "Yaratish",
+ "fe.name.cancel": "Bekor qilish",
+ "fe.name.empty": "Nom kiriting"
 }

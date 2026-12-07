@@ -4,5 +4,7 @@
  "script_rec.skipped": "Muokkauksia, jotka tehtiin työkaluilla ilman skriptilomaketta, ei tallennettu: {k}.",
  "script_rec.nothing": "Tallennus pysäytetty: tallennettavia muokkauksia ei ole.",
  "script_rec.failed": "Tallennusta ei tehty: {why}",
- "script_rec.no_folder": "ei asetuskansiota skripteille"
+ "script_rec.no_folder": "ei asetuskansiota skripteille",
+ "script_rec.on": "Tallennetaan",
+ "script_rec.stop": "Lopeta tallennus"
 }

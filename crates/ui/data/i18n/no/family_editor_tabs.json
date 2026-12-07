@@ -161,5 +161,13 @@
  "fe.clash.title": "Utkastnavnet er i bruk",
  "fe.clash.body": "Et utkast med navnet “{name}” finnes allerede. Erstatt utkastet med dette, eller gå tilbake og lagre under et nytt navn. Ingenting er lagret ennå.",
  "fe.clash.rename": "Lagre under nytt navn",
- "fe.clash.replace": "Erstatt utkastet"
+ "fe.clash.replace": "Erstatt utkastet",
+ "fe.start.title": "Åpne en familie eller start en ny",
+ "fe.start.new": "Ny familie…",
+ "fe.start.recent": "Nylige",
+ "fe.name.title": "Ny familie",
+ "fe.name.label": "Familiens navn",
+ "fe.name.create": "Opprett",
+ "fe.name.cancel": "Avbryt",
+ "fe.name.empty": "Skriv et navn"
 }

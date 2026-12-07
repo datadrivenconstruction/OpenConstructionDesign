@@ -161,5 +161,13 @@
  "fe.clash.title": "A vázlatnév foglalt",
  "fe.clash.body": "„{name}” nevű vázlat már létezik. Cserélje le ezt a vázlatot erre, vagy térjen vissza, és mentsen új néven. Még semmi nem lett mentve.",
  "fe.clash.rename": "Mentés új néven",
- "fe.clash.replace": "Vázlat cseréje"
+ "fe.clash.replace": "Vázlat cseréje",
+ "fe.start.title": "Nyisson meg egy családot, vagy kezdjen újat",
+ "fe.start.new": "Új család…",
+ "fe.start.recent": "Legutóbbiak",
+ "fe.name.title": "Új család",
+ "fe.name.label": "A család neve",
+ "fe.name.create": "Létrehozás",
+ "fe.name.cancel": "Mégse",
+ "fe.name.empty": "Adjon meg egy nevet"
 }

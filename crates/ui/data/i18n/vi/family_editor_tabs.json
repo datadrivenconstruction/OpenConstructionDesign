@@ -161,5 +161,13 @@
  "fe.clash.title": "Tên bản nháp đã được dùng",
  "fe.clash.body": "Bản nháp tên “{name}” đã tồn tại. Thay bản nháp đó bằng bản này, hoặc quay lại và lưu với tên mới. Chưa có gì được lưu.",
  "fe.clash.rename": "Lưu với tên mới",
- "fe.clash.replace": "Thay bản nháp đó"
+ "fe.clash.replace": "Thay bản nháp đó",
+ "fe.start.title": "Mở một họ hoặc bắt đầu họ mới",
+ "fe.start.new": "Họ mới…",
+ "fe.start.recent": "Gần đây",
+ "fe.name.title": "Họ mới",
+ "fe.name.label": "Tên họ",
+ "fe.name.create": "Tạo",
+ "fe.name.cancel": "Hủy",
+ "fe.name.empty": "Nhập tên"
 }

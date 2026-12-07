@@ -4,5 +4,7 @@
  "script_rec.skipped": "{k} redigeringar gjorda med verktyg utan skriptform spelades inte in.",
  "script_rec.nothing": "Inspelningen stoppad: inget att spara.",
  "script_rec.failed": "Inspelningen sparades inte: {why}",
- "script_rec.no_folder": "ingen inställningsmapp för skript"
+ "script_rec.no_folder": "ingen inställningsmapp för skript",
+ "script_rec.on": "Spelar in",
+ "script_rec.stop": "Stoppa inspelning"
 }

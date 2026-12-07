@@ -161,5 +161,13 @@
  "fe.clash.title": "Nazwa szkicu jest zajęta",
  "fe.clash.body": "Szkic o nazwie „{name}” już istnieje. Zastąp go tym, albo wróć i zapisz pod nową nazwą. Nic jeszcze nie zostało zapisane.",
  "fe.clash.rename": "Zapisz pod nową nazwą",
- "fe.clash.replace": "Zastąp ten szkic"
+ "fe.clash.replace": "Zastąp ten szkic",
+ "fe.start.title": "Otwórz rodzinę lub zacznij nową",
+ "fe.start.new": "Nowa rodzina…",
+ "fe.start.recent": "Ostatnie",
+ "fe.name.title": "Nowa rodzina",
+ "fe.name.label": "Nazwa rodziny",
+ "fe.name.create": "Utwórz",
+ "fe.name.cancel": "Anuluj",
+ "fe.name.empty": "Wpisz nazwę"
 }

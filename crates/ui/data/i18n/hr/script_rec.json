@@ -4,5 +4,7 @@
  "script_rec.skipped": "Promjene alata bez skriptnog oblika nisu zabilježene: {k}.",
  "script_rec.nothing": "Snimanje zaustavljeno: nema promjena za spremanje.",
  "script_rec.failed": "Snimka nije spremljena: {why}",
- "script_rec.no_folder": "nema mape postavki za skripte"
+ "script_rec.no_folder": "nema mape postavki za skripte",
+ "script_rec.on": "Snimanje",
+ "script_rec.stop": "Zaustavi snimanje"
 }

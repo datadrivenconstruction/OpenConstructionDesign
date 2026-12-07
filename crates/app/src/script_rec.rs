@@ -157,6 +157,35 @@ fn h_record(a: &mut EditorApp) {
     }
 }
 
+/// While a recording runs: a mark at the top of the window that says so, with its stop.
+pub(crate) fn indicator(ctx: &egui::Context, a: &mut EditorApp) {
+    if !recording() {
+        return;
+    }
+    let (th, c) = (&a.sh.theme, &a.sh.cat);
+    let mut stop = false;
+    egui::Area::new(egui::Id::new(INDICATOR))
+        .order(egui::Order::Foreground)
+        .anchor(egui::Align2::CENTER_TOP, egui::vec2(0.0, 56.0))
+        .show(ctx, |ui| {
+            egui::Frame::popup(ui.style()).show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    let (r, _) = ui.allocate_exact_size(egui::vec2(12.0, 12.0), egui::Sense::hover());
+                    ui.painter().circle_filled(r.center(), 5.0, th.c("error"));
+                    ui.label(c.t("script_rec.on"));
+                    let label = c.t("script_rec.stop");
+                    stop = ddc_ui::widgets::Button::secondary(&label).small().show(ui, th).clicked();
+                });
+            });
+        });
+    if stop {
+        h_record(a);
+    }
+}
+
+/// Id of the recording mark.
+pub(crate) const INDICATOR: &str = "script_rec.on";
+
 /// Registration in the shell (`shell::REGISTER`).
 pub fn register(app: &mut EditorApp) {
     app.register_command("mgr.record", h_record);
@@ -176,6 +205,44 @@ mod tests {
     fn wall(a: &mut EditorApp, x: f64) {
         let env = a.ed.wall_envelope(&[(v2(x, 0.0), v2(x + 4.0, 0.0))]).unwrap();
         a.ed.run_ops(env).unwrap();
+    }
+
+    /// While a recording runs the window shows it, and its stop ends the recording.
+    #[test]
+    fn a_running_recording_shows_in_the_window_with_its_stop() {
+        use crate::layout_contract::{app_in, driven_ctx, pass_on};
+        crate::editor::ops_run::set_thread_exec(Some(Arc::new(crate::ops_exec::ModelExec)));
+        let mut a = app_in(ddc_ui::Lang::En);
+        let (ctx, mut th) = driven_ctx();
+        let mut run = |a: &mut EditorApp, ev: Vec<egui::Event>| {
+            pass_on(&ctx, &mut th, egui::Id::new("rec.on"), (1280.0, 800.0), ev, &mut |c| a.ui(c, None))
+        };
+        let (on, stop) = (a.sh.cat.t("script_rec.on"), a.sh.cat.t("script_rec.stop"));
+        for _ in 0..3 {
+            run(&mut a, vec![]);
+        }
+        assert!(!run(&mut a, vec![]).text.contains(&on), "no mark without a recording");
+        assert!(a.run("mgr.record") && recording());
+        for _ in 0..3 {
+            run(&mut a, vec![]);
+        }
+        let p = run(&mut a, vec![]);
+        assert!(p.text.contains(&on), "{:?}", p.text);
+        let r = p.spans.iter().find(|s| s.0 == stop).map(|s| s.1).unwrap_or_else(|| panic!("no stop in {:?}", p.text));
+        let b = |pressed| egui::Event::PointerButton {
+            pos: r.center(),
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        for ev in [vec![egui::Event::PointerMoved(r.center())], vec![b(true)], vec![b(false)]] {
+            run(&mut a, ev);
+        }
+        assert!(!recording(), "the stop ends the recording");
+        for _ in 0..2 {
+            run(&mut a, vec![]);
+        }
+        assert!(!run(&mut a, vec![]).text.contains(&on), "the mark goes with the recording");
     }
 
     #[test]

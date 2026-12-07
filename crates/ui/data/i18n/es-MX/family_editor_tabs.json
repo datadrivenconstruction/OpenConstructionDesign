@@ -161,5 +161,13 @@
  "fe.clash.title": "El nombre del borrador ya está en uso",
  "fe.clash.body": "Ya existe un borrador llamado «{name}». Sustituya ese borrador por este o vuelva atrás y guarde con otro nombre. Todavía no se ha guardado nada.",
  "fe.clash.rename": "Guardar con otro nombre",
- "fe.clash.replace": "Sustituir ese borrador"
+ "fe.clash.replace": "Sustituir ese borrador",
+ "fe.start.title": "Abra una familia o empiece una nueva",
+ "fe.start.new": "Nueva familia…",
+ "fe.start.recent": "Recientes",
+ "fe.name.title": "Nueva familia",
+ "fe.name.label": "Nombre de la familia",
+ "fe.name.create": "Crear",
+ "fe.name.cancel": "Cancelar",
+ "fe.name.empty": "Escriba un nombre"
 }
