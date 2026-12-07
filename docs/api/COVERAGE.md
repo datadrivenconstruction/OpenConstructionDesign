@@ -568,6 +568,7 @@ Every interactive command is one row below, with one of these kinds.
 | `view.reveal_3d` | view |  | clear temporary hide |
 | `view.save_3d` | gap | `m.add_view3d` | save named 3D view |
 | `view.schedule` | nav |  | switch to data layout |
+| `view.schedule.close` | nav |  | hides the table, back to the view before it |
 | `view.section` | gap | `section` | draw section view |
 | `view.section_box` | view |  | toggle 3D section box |
 | `view.section_box_fit` | view |  | fit section box |
