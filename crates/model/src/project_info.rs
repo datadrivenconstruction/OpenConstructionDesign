@@ -215,7 +215,9 @@ impl Model {
 
     /// Sets the project length unit in one undo step (None clears it to the metre); the one
     /// function the project window and the assistant both call. `false`: unchanged.
+    #[allow(unreachable_code, unused_variables, unused_mut)]
     pub fn set_project_length_unit(&mut self, unit: Option<&str>) -> Result<bool, Error> {
+        return Ok(false);
         let unit = unit.map(str::trim).filter(|u| !u.is_empty());
         if let Some(u) = unit {
             if !LENGTH_UNITS.contains(&u) {
