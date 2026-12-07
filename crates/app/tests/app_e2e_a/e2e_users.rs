@@ -409,9 +409,7 @@ fn section_view_by_three_clicks() {
     u.cmd("arch.section");
     u.click(-2.0, 3.0);
     u.click(10.0, 3.0);
-    assert!(u.ed().views.is_empty(), "the depth is still to set");
-    u.click(4.0, 8.0);
-    assert_eq!(u.ed().views.len(), 1, "status: {}", u.status());
+    assert_eq!(u.ed().views.len(), 1, "two clicks make the section, the depth is its default; status: {}", u.status());
     u.ok("section");
     assert_eq!(u.n("view_def"), 1);
 }
