@@ -100,8 +100,7 @@ jobs:
             [ -z "$CRATES" ] || pk="$CRATES"
             [ "$GATE" != true ] || pk="ddc-ui ddc-ai"
             pk=$(echo $pk)
-            # Windows only for Windows code, on the branch side; the side without the fix always runs on
-            # ubuntu (half the runner time), its new tests that only build on Windows count as red there
+            # Windows only for Windows code; both sides of a pair run on the same OS
             os=ubuntu-latest
             changed=$(git diff --name-only --diff-filter=d "$main_sha" HEAD 2>/dev/null)
             if [ "$OS" = windows ]; then os=windows-latest
@@ -113,7 +112,7 @@ jobs:
             echo "$b: crates $pk; without $w; $os"
             sides="$sides,{\"side\":\"with\",\"branch\":\"$b\",\"ref\":\"$b\",\"pkgs\":\"$pk\",\"sfx\":\"$sfx\",\"os\":\"$os\"}"
             if [ "$w" != - ]; then
-              sides="$sides,{\"side\":\"without\",\"branch\":\"$b\",\"ref\":\"$w\",\"pkgs\":\"$pk\",\"sfx\":\"$sfx\",\"os\":\"ubuntu-latest\"}"
+              sides="$sides,{\"side\":\"without\",\"branch\":\"$b\",\"ref\":\"$w\",\"pkgs\":\"$pk\",\"sfx\":\"$sfx\",\"os\":\"$os\"}"
               pairs="$pairs,{\"branch\":\"$b\",\"without\":\"$w\",\"sfx\":\"$sfx\"}"
             fi
           done
@@ -283,11 +282,6 @@ jobs:
           REF: ${{ matrix.ref }}
         run: |
           touch check.log build_errors.txt
-          # test functions the branch adds: the side without the fix may not build them on its OS
-          if [ "$SIDE" = with ]; then
-            git diff "$main_sha" HEAD -- '*.rs' | sed -nE 's/^\+[[:space:]]*(pub(\([a-z]+\))? )?(async )?fn ([A-Za-z0-9_]+).*/\4/p' | sort -u > new_fns.txt
-          fi
-          touch new_fns.txt
           for f in failures unfinished_failed timing_failed; do touch $f.txt; sort -u -o $f.txt $f.txt; done
           if [ "$SIDE" = with ]; then
             { echo "branch: $BRANCH"; echo "branch_sha: $branch_sha"; echo "main_sha: $main_sha"; echo "pkgs: $pkgs"; } > meta.txt
@@ -304,7 +298,6 @@ jobs:
           path: |
             meta.txt
             failures.txt
-            new_fns.txt
             unfinished_failed.txt
             timing_failed.txt
             build_errors.txt
@@ -348,12 +341,7 @@ jobs:
           for f in failures unfinished_failed timing_failed build_errors; do touch $f.txt; sort -u -o $f.txt $f.txt; done
           sed -nE 's/^test (.+) \.\.\. ok\r?$/\1/p' ../with/check.log | sed -E 's/ - should panic$//' | sort -u > green_with_fix.txt
           comm -12 failures.txt green_with_fix.txt > red_only_without.txt
-          # a new test green with the fix that never ran here (Windows-only code on ubuntu, or no build) is red too
-          touch ../with/new_fns.txt
-          sed -nE 's/^test (.+) \.\.\. (ok|FAILED|ignored).*$/\1/p' check.log | sed -E 's/ - should panic$//' | sort -u > ran_without.txt
-          comm -23 green_with_fix.txt ran_without.txt | awk -F'::' 'NR==FNR { if ($0 != "") n[$0]=1; next } ($NF in n)' ../with/new_fns.txt - > new_not_run.txt
-          sort -u red_only_without.txt new_not_run.txt -o red_only_without.txt
-          { echo "### without the fix"; echo; cat meta.txt; echo; echo "failed tests: $(wc -l < failures.txt), of them green with the fix: $(wc -l < red_only_without.txt) (new tests that did not run here: $(wc -l < new_not_run.txt))"; echo; head -50 red_only_without.txt; echo; cat build_errors.txt; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "### without the fix"; echo; cat meta.txt; echo; echo "failed tests: $(wc -l < failures.txt), of them green with the fix: $(wc -l < red_only_without.txt)"; echo; head -50 red_only_without.txt; echo; cat build_errors.txt; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: failures-without${{ matrix.sfx }}
