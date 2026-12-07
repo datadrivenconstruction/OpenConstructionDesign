@@ -1030,6 +1030,8 @@ fn edit_annotation() -> Schema {
         ("offset", opt(desc("move_tag: [dx, dy] of the head from the host point, metres; dim_offset: distance of the dimension line from what it measures, metres", one_of(vec![num(), arr_max(num(), 2)])))),
         ("mark", opt(desc("tag_text: number or mark of the door, window or room; empty clears it", str_max(64)))),
         ("name", opt(desc("tag_text: room name", str_max(200)))),
+    ])
+}
 
 fn add_revision_cloud() -> Schema {
     obj(vec![
