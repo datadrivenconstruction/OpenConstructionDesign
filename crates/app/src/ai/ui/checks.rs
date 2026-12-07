@@ -6,7 +6,7 @@ use super::kit::{self, space, Button, Tone};
 use super::{Action, Cx, PanelUi};
 use crate::editor::Editor;
 use crate::units::{self, DecimalMark, Units};
-use ddc_model::checks::{run_all, CheckScope, Finding, Severity};
+use ddc_model::checks::{run_with_build, CheckScope, Finding, Severity};
 use ddc_model::{ElKey, Model};
 use ddc_ui::theme::Role;
 use ddc_ui::{Catalog, Lang};
@@ -119,7 +119,7 @@ impl Checks {
 
     /// `run`, and the result counts as the state of the model.
     pub fn run_on(&mut self, ed: &Editor) {
-        match run_all(&ed.model, None, &CheckScope::All, usize::MAX) {
+        match run_with_build(&ed.model, None, &CheckScope::All, usize::MAX) {
             Ok(all) => {
                 keep(Stamp::of(ed), all);
                 self.take_last();
@@ -131,7 +131,7 @@ impl Checks {
     pub fn run(&mut self, m: &Model) {
         self.ran = true;
         // Errors sort first, so cutting the sorted list keeps the most important ones.
-        match run_all(m, None, &CheckScope::All, usize::MAX) {
+        match run_with_build(m, None, &CheckScope::All, usize::MAX) {
             Ok(mut f) => {
                 self.total = f.len();
                 f.truncate(FINDINGS_MAX);
@@ -410,7 +410,7 @@ fn issue_draft(f: &Finding, text: &str) -> crate::issues_ui::Draft {
     }
 }
 
-fn row(
+pub(super) fn row(
     ui: &mut Ui,
     th: &ddc_ui::Theme,
     cat: &Catalog,
@@ -448,6 +448,7 @@ fn row(
             .inner
         },
         |ui, acts| {
+            kit::row_wrapped(ui, |ui| {
             if Button::quiet(&cat.t("ai_modes.check.explain"))
                 .small()
                 .show(ui, th)
@@ -477,6 +478,7 @@ fn row(
             {
                 acts.push(Action::NewIssue(Box::new(issue_draft(f, &text))));
             }
+            });
         },
     );
 }
@@ -576,6 +578,21 @@ mod tests {
         assert!(s.contains("measured 2'-6\", limit 3'-0\""), "{s}");
         assert!(!s.contains("mm"), "{s}");
     }
+
+    /// A clash text numbers its slots: both element ids must reach the receipt.
+    #[test]
+    fn clash_message_names_both_elements() {
+        let f = Finding {
+            msg_key: "ai.check.clash",
+            args: vec![("a", "wall:7".to_string()), ("b", "duct:9".to_string())],
+            ..measured(0.06, 0.0, "m3")
+        };
+        for lang in [Lang::En, Lang::De, Lang::Ja] {
+            let s = message(&Catalog::new(lang), &f, Units::Metric);
+            assert!(s.contains("wall:7") && s.contains("duct:9") && !s.contains("{0}") && !s.contains("{1}"), "{s}");
+        }
+    }
+
 
     #[test]
     fn numbered_gaps_are_filled_and_categories_are_named() {
