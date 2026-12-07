@@ -279,13 +279,15 @@ jobs:
       # the .dxf files of our writers and of the app's export opened by ezdxf, an independent parser
       # (audit, recover, render); a pinned test tool only, nothing of it is shipped
       - name: independent DXF reader
-        if: matrix.side == 'with' && runner.os == 'Linux' && contains(format(' {0} ', matrix.pkgs), ' ddc-io ')
+        if: matrix.side == 'with' && contains(format(' {0} ', matrix.pkgs), ' ddc-io ')
         timeout-minutes: 10
         shell: bash
         env:
           DXF_READER: "1.4.3"
+          PYTHONIOENCODING: utf-8
         run: |
-          d="$RUNNER_TEMP/dxf"; rc=0
+          # a pure-Python parser: the same on the Windows and the Linux runner
+          d="$(cygpath -u "$RUNNER_TEMP" 2>/dev/null || echo "$RUNNER_TEMP")/dxf"; rc=0
           {
             echo "== independent DXF reader ezdxf $DXF_READER"
             python -m pip install -q "ezdxf==$DXF_READER" &&
