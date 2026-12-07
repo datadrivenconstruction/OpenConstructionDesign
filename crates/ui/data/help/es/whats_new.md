@@ -1,0 +1,66 @@
+# Novedades
+
+## 1.7.0
+- El primer inicio pregunta el idioma y las unidades, ajusta su ventana a la pantalla y conserva una pregunta hecha sin un modelo de IA hasta que se conecte el asistente.
+- Los menús, las indicaciones y la ayuda nombran las teclas de Mac en un Mac; la tarjeta de inicio conserva sus líneas en todos los idiomas, de derecha a izquierda donde el idioma se lee así.
+- Una capa de muro conserva su función (estructura, aislamiento, acabado) al añadir, quitar, reordenar o copiar capas.
+- Instalaciones: las montantes atraviesan plantas sin losas, los trazados separan la impulsión de la extracción, una ventana de Valores de diseño ofrece valores de calefacción, ventilación y refrigeración para 17 países, y los proyectos nuevos dimensionan los cables según IEC 60364-5-52.
+- Los tiradores cambian secciones de columnas, zapatas aisladas y jambas de puertas y ventanas; dividir, recortar, extender, desfasar y alinear funcionan con vigas, tuberías, conductos, barandillas y más.
+- En una sección se puede seleccionar y modificar cada tipo de elemento dibujado; en un modelo grande las advertencias se comprueban en segundo plano.
+- El asistente recorta, extiende y alinea líneas, da los ángulos de escalera en grados y responde a un nombre de familia inexacto con los nombres más cercanos.
+- El cajetín ISO es el predeterminado en todos los idiomas.
+- La versión incluye un paquete para Linux ARM64 (beta).
+
+## 1.6.2
+- El asistente puede crear, mover y eliminar todo tipo de elementos, elevar los tipos que tienen altura y cambiar propiedades almacenadas; una propiedad que no se puede cambiar indica el motivo.
+- Las longitudes con unidad (500 mm, 6") se leen en todos los campos de longitud; un texto ambiguo como 1,5 se rechaza en lugar de adivinarse.
+- Los desagües se reajustan en pendiente desde la salida hacia arriba, o se rechazan indicando el motivo.
+- Las letras árabes se enlazan en los paneles, el árbol del proyecto y la barra superior.
+- El editor en el navegador exporta IFC, glTF, STL, OBJ, STEP y 3MF como descargas.
+- Un dispositivo movido por el asistente arrastra consigo sus tuberías y conductos.
+- Los textos de inicio prometen solo lo que el programa tiene, y los ajustes de IA se abren en los interruptores de privacidad.
+- Cuando no hay idioma definido, el programa usa inglés. Una sección nueva y un nivel nuevo creado al importar un dibujo reciben un nombre en el idioma de la interfaz.
+- Exportación de elementos: el peso de un muro de varias capas es la suma de sus capas; si falta una densidad, se nombra la capa que lo impide.
+
+## 1.6.1
+- Trabajo deseado: escribe con tus propias palabras qué debe hacerse con el proyecto, una zona, un grupo, un tipo o un elemento; los elementos lo heredan.
+- Los hechos llevan su fuente; los hechos supuestos y extraídos esperan a que una persona los confirme.
+- Exportación de elementos: cada cantidad vacía indica por qué está vacía, y los conjuntos de armadura son filas con número de barras, longitud, volumen y peso.
+- Asistente de IA: las puertas y ventanas se mueven a lo largo de su muro, las habitaciones se pueden nombrar por tipo, y las negativas dicen qué hacer en su lugar.
+
+## 1.6.0
+- El chat de IA parte de palabras libres: una sola entrada, preguntas como respuestas pulsables y un plan escrito en palabras.
+- Un plan de IA grande se aplica por partes con progreso y un solo paso de deshacer.
+- Crea una familia a partir de la selección y edita una familia en el lugar; las familias tienen parámetros y una tabla de tipos.
+- Mover, girar, escalar y reflejar funcionan en la vista 3D; el desplazamiento con dos dedos mueve y el pellizco hace zoom en un panel táctil.
+- Un modo gráfico Lite para tarjetas gráficas integradas.
+- La herramienta de muros se ajusta a los ejes de la rejilla y a los planos de referencia.
+
+## 2026.11
+- Ayuda integrada: `F1` abre el tema de la herramienta activa, del elemento seleccionado o de la vista; búsqueda de temas y enlaces de comandos en los que se puede hacer clic.
+- Tutorial interactivo "Primeros pasos" y una casa de ejemplo de dos plantas: ve un modelo terminado de inmediato.
+- Formas: una pestaña de 24 comandos: extrusión, revolución, barrido, mezcla, formas de vacío, booleanas, redondeo, chaflán, cáscara.
+- Empujar/Tirar en 3D: resaltado de cara, arrastre con vista previa en vivo y escritura de una distancia.
+- Muros, losas, cubiertas y muros cortina sobre las caras de las formas con etiquetas de cara estables: los elementos siguen a la forma cuando cambia.
+- Edición de muros: variantes de unión (a tope, inglete), prioridades de capas, muros compuestos, perfiles, ranuras y vinculación de la parte superior a una cubierta o losa.
+- Edición de muros cortina: segmentos de la retícula, montantes anclados, tipos de panel, uniones en esquina, inclinación y arco.
+- Cubiertas por extrusión, buhardillas y huecos de cubierta, además de patinillos que cortan todas las losas, cubiertas y techos que atraviesan.
+- Importación de IFC: cualquier producto con geometría se convierte en un elemento nativo o una malla editable; la reimportación actualiza los elementos por GlobalId.
+- Consulta en la paleta `Ctrl+K`: `doors width>900 -> width=width+100` modifica el resultado en una sola operación que se puede deshacer.
+- Toposolid: a partir de puntos y de un archivo de levantamiento, límite, subregiones, plataforma de edificio con desmonte y relleno, suavizado, curvas de nivel.
+- Estructura: zapatas de columna, corridas y de losa, arriostramientos, cerchas, sistemas de vigas.
+- Cubiertas: a dos aguas, a cuatro aguas, mansarda y otras formas, uniones de cubierta, alero, canalones, remates de muro y cornisas.
+- Vista 3D: estilos visuales, recorrer y volar, vistas 3D guardadas, cuadro de sección a partir de la selección, ocultamiento temporal de categorías.
+- Los archivos grandes se abren en segundo plano; la caché de mallas acelera el 3D de las mallas importadas.
+
+## 2026.10
+- Intercambio `.xlsx`: exportación e importación de todas las categorías con vista previa de diferencias, unidades en los encabezados y un solo `Ctrl+Z` para revertir.
+- Hojas e impresión: tamaños A0-A4 y ANSI, ventanas gráficas, juegos de hojas, hojas por nivel, salida a PDF y SVG.
+- Secciones con corte exacto y líneas más allá del plano, alzados por cada orientación cardinal, un cuadro de sección en 3D.
+- Sombras solares, sombreado suave de esquinas, siluetas y ordenación correcta del vidrio en 3D.
+- Estructura: zapatas, sistemas de vigas, arriostramientos, cerchas, armadura con tabla de despiece, el modelo analítico.
+- Instalaciones MEP: conductos, tuberías, bandejas, equipos, sistemas, trazado automático y comprobación de conectividad.
+- Detección de interferencias con informe; comprobaciones basadas en reglas y comparación de versiones en 3D.
+- Importación de DWG, DXF y PDF como referencias subyacentes; lector de DWG propio.
+- Cotas: lineales, angulares, radiales, cadena automática de muro, cotas temporales sobre la selección.
+- Cinco interfaces predefinidas (`Ctrl+Alt+1...5`), autoguardado y recuperación tras fallos.
