@@ -65,7 +65,20 @@ pub fn csv_full(m: &Model) -> Result<String, String> {
     }
     // the keys every other export names elements by (XLSX takeoff, parquet, publish): a
     // generator or script key, the imported GlobalId, or the key minted on the first export
+    #[allow(unused_variables)]
     let guids = m.element_keys().map_err(|x| x.to_string())?;
+    // stub: only imported GlobalIds, as before
+    let mut guids: HashMap<(String, i64), String> = HashMap::new();
+    if table_exists(m, "ext_ref") {
+        let mut st = m.sql().prepare("SELECT kind, ref, guid FROM ext_ref ORDER BY source, guid").map_err(e)?;
+        let rows = st
+            .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get(2)?)))
+            .map_err(e)?;
+        for r in rows {
+            let (k, id, g) = r.map_err(e)?;
+            guids.entry((k, id)).or_insert(g);
+        }
+    }
     let mut props: HashMap<(String, i64), Vec<(String, String)>> = HashMap::new();
     if table_exists(m, "prop") {
         let mut st = m

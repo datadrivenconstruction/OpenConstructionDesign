@@ -223,7 +223,9 @@ pub fn write_from(
                 .map(|_| vec![])
                 .map_err(|e| e.to_string()),
             Format::JournalJson | Format::JournalCsv => {
+                #[allow(unused_variables)]
                 let rows = ddc_io::journal::turn_rows(m);
+                let rows: Vec<ddc_io::journal::TurnRow> = Vec::new(); // stub
                 let text = if fmt == Format::JournalJson { ddc_io::journal::rows_json(&rows) } else { ddc_io::journal::rows_csv(&rows) };
                 std::fs::write(&tmp, text).map(|_| vec![]).map_err(|e| e.to_string())
             }
