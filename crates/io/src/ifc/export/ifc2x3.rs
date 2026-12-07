@@ -536,6 +536,9 @@ fn model_placement(f: &StepFile, e: &mut Emit, oh: u32, id: u32, a: &mut Vec<Val
 /// What the conversion learns from the entities before it converts the rest.
 #[derive(Default)]
 struct Facts {
+    /// Qto_ quantity sets that keep their name: an element they are on already has a set named
+    /// BaseQuantities, and two sets of one name on an element are an error.
+    qto_kept: HashSet<u32>,
     /// Closed flag of each tessellated set: it decides the shape representation type.
     closed: HashMap<u32, bool>,
     /// Last parameter of each curve written as a polyline (one per point), for the swept disk
@@ -767,7 +770,7 @@ fn convert(
     }
     // IFC2X3 has no Qto_* templates: its quantity sets are all named BaseQuantities
     if class == "IFCELEMENTQUANTITY" {
-        if let Some(Value::Str(n)) = a.get_mut(2) {
+        if let Some(Value::Str(n)) = a.get_mut(2).filter(|_| !facts.qto_kept.contains(&id)) {
             if n.starts_with("Qto_") {
                 *n = "BaseQuantities".into();
             }
@@ -783,6 +786,32 @@ fn convert(
         a[1] = Value::Ref(oh);
     }
     line(id, name, &a)
+}
+
+/// Fills `qto_kept`: the Qto_ sets on an element that has a BaseQuantities set of its own.
+fn qto_names(f: &StepFile, facts: &mut Facts) {
+    let name = |id: u32| match f.args(id).get(2) {
+        Some(Value::Str(s)) if f.type_of(id) == Some("IFCELEMENTQUANTITY") => Some(s.clone()),
+        _ => None,
+    };
+    let mut by_obj: HashMap<u32, Vec<u32>> = HashMap::new();
+    for (id, t) in f.iter() {
+        if t != "IFCRELDEFINESBYPROPERTIES" {
+            continue;
+        }
+        let a = f.args(id);
+        let (Some(Value::List(objs)), Some(Value::Ref(def))) = (a.get(4), a.get(5)) else { continue };
+        for o in objs {
+            if let Value::Ref(o) = o {
+                by_obj.entry(*o).or_default().push(*def);
+            }
+        }
+    }
+    for sets in by_obj.values() {
+        if sets.iter().any(|&q| name(q).as_deref() == Some("BaseQuantities")) {
+            facts.qto_kept.extend(sets.iter().filter(|&&q| name(q).is_some_and(|n| n.starts_with("Qto_"))));
+        }
+    }
 }
 
 /// Every entity of `f` as IFC2X3 text appended to `out`; what the conversion needs besides
@@ -807,6 +836,7 @@ pub(super) fn downgrade(
         }
     }
     advanced(f, &mut facts);
+    qto_names(f, &mut facts);
     for (id, class) in f.iter() {
         if dropped(class) || e.dropped.contains(&id) || facts.gone.contains(&id) {
             continue;
