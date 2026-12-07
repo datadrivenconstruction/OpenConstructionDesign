@@ -289,6 +289,8 @@ pub(super) fn write(
         }
     }
     let mut cache = Cache::new();
+    // project parameter values, in the set their group names (DDC_Parameters without one)
+    let mut pvals = params(c, model, base, &mut cache)?;
     for ((k, id), sets) in by {
         let ent = target(c, &k, id);
         let qs = qsets.get(&(k.clone(), id));
@@ -297,8 +299,11 @@ pub(super) fn write(
                 quantities(c, &k, id, ent, &set, &props);
                 continue;
             }
-            let ids: Vec<u32> = props
+            // a parameter of the same name in this set wins over the stored property
+            let ps = pvals.remove(&(k.clone(), id, set.clone())).unwrap_or_default();
+            let mut ids: Vec<u32> = props
                 .iter()
+                .filter(|(n, ..)| !ps.iter().any(|(pn, _)| pn.eq_ignore_ascii_case(n)))
                 .filter_map(|(n, v, u)| {
                     let computed = set == super::ext_walls::COMPUTED_SET
                         && n == super::ext_walls::COMPUTED_NAME;
@@ -333,6 +338,7 @@ pub(super) fn write(
                     }
                 })
                 .collect();
+            ids.extend(ps.iter().map(|p| p.1));
             if ids.is_empty() {
                 continue;
             }
@@ -346,9 +352,18 @@ pub(super) fn write(
             );
         }
     }
-    params(c, model, base, &mut cache)?;
+    for ((k, id, set), ps) in pvals {
+        let ent = target(c, &k, id);
+        let gk = if set == PARAM_SET { format!("uparam-{k}") } else { format!("uprop-{k}-{set}") };
+        let ids: Vec<u32> = ps.iter().map(|p| p.1).collect();
+        let s = c.rooted("IFCPROPERTYSET", &gk, id, &set, &[list(&ids)]);
+        c.rel("IFCRELDEFINESBYPROPERTIES", &format!("{gk}-rel"), id, &[list(&[ent]), r(s)]);
+    }
     depth(c, model)
 }
+
+/// The set of the project parameters that name no group of their own.
+const PARAM_SET: &str = "DDC_Parameters";
 
 /// A quantity set read from a file, written back as one: the kind of each quantity follows its
 /// unit label (values are stored in metres, kilograms and seconds).
@@ -467,14 +482,21 @@ fn pvalue(
     }
 }
 
-/// One `DDC_Parameters` set per element from the project parameter values. Type parameters
-/// take the value of the element's type; no type objects are exported, so it lands on every
-/// instance of the type. Empty values are not written.
-fn params(c: &mut Ctx, model: &ddc_model::Model, base: [u32; 4], cache: &mut Cache) -> Result<(), String> {
+/// Property values of the project parameters per (element, set): the set is the parameter's
+/// group (`Pset_WallCommon`), `DDC_Parameters` without one. Type parameters take the value of
+/// the element's type; no type objects are exported, so it lands on every instance of the type.
+/// Empty values are not written.
+type PVals = BTreeMap<(String, i64, String), Vec<(String, u32)>>;
+
+fn params(c: &mut Ctx, model: &ddc_model::Model, base: [u32; 4], cache: &mut Cache) -> Result<PVals, String> {
     let e = |e: ddc_model::Error| format!("params: {e}");
     let defs = model.params().map_err(e)?;
-    let mut by: BTreeMap<(String, i64), Vec<u32>> = BTreeMap::new();
+    let mut by = PVals::new();
     for d in &defs {
+        let set = match d.spec.group.trim() {
+            "" => PARAM_SET.to_string(),
+            g => g.to_string(),
+        };
         let vals = model.param_values(d.id).map_err(e)?;
         if vals.is_empty() {
             continue;
@@ -505,24 +527,13 @@ fn params(c: &mut Ctx, model: &ddc_model::Model, base: [u32; 4], cache: &mut Cac
             // param_values is a HashMap: without this the entity numbering differs per export
             got.sort_by(|a, b| a.0.cmp(&b.0));
         }
-        for (key, v) in got {
+        for ((k, id), v) in got {
             if let Some(p) = pvalue(c, cache, base, d, &v) {
-                by.entry(key).or_default().push(p);
+                by.entry((k, id, set.clone())).or_default().push((d.spec.name.clone(), p));
             }
         }
     }
-    for ((k, id), ids) in by {
-        let ent = target(c, &k, id);
-        let gk = format!("uparam-{k}");
-        let ps = c.rooted("IFCPROPERTYSET", &gk, id, "DDC_Parameters", &[list(&ids)]);
-        c.rel(
-            "IFCRELDEFINESBYPROPERTIES",
-            &format!("{gk}-rel"),
-            id,
-            &[list(&[ent]), r(ps)],
-        );
-    }
-    Ok(())
+    Ok(by)
 }
 
 #[cfg(test)]
@@ -760,6 +771,36 @@ mod tests {
             assert!(t.contains(want), "missing {want}");
         }
         assert!(!t.contains("'Blank'"), "empty value is not written");
+    }
+
+    #[test]
+    fn a_parameter_with_a_group_goes_into_that_set_and_comes_back_onto_the_parameter() {
+        let grouped = |n: &str, t: ParamType| ParamSpec { group: "Pset_WallCommon".into(), ..spec(n, t, false) };
+        let mut m = wall_model(&[("Pset_WallCommon.Combustible", Value::Integer(0), "")]);
+        let (w, _) = wall_ids(&m);
+        let fire = m.add_param(&grouped("FireRating", ParamType::Text)).unwrap();
+        let plain = m.add_param(&spec("Mark", ParamType::Text, false)).unwrap();
+        put(&mut m, fire, "wall", w, PVal::Text("REI 90".into()));
+        put(&mut m, plain, "wall", w, PVal::Text("W-01".into()));
+        let t = export_ifc(&m).unwrap();
+        // one Pset_WallCommon holds the stored property, IsExternal and the parameter
+        assert_eq!(t.matches("'Pset_WallCommon'").count(), 1, "{t}");
+        let set = t.lines().find(|l| l.contains("'Pset_WallCommon'")).unwrap();
+        let fire_line = t.lines().find(|l| l.contains("'FireRating'")).expect("FireRating written");
+        let fire_id = fire_line.split('=').next().unwrap();
+        assert!(set.contains(fire_id), "{set} lacks {fire_id}");
+        assert_eq!(t.matches("'DDC_Parameters'").count(), 1, "the ungrouped Mark stays there");
+        let p = back(&t);
+        assert!(p.iter().any(|x| x.0 == "Pset_WallCommon.FireRating" && x.1 == Value::Text("REI 90".into())), "{p:?}");
+        // a model that has the parameter takes the value back onto it, not as a stored property
+        let mut d = Model::open(":memory:").unwrap();
+        d.add_param(&grouped("FireRating", ParamType::Text)).unwrap();
+        import_ifc(&mut d, t.as_bytes()).unwrap();
+        let (dw, _) = wall_ids(&d);
+        let df = d.param_by_name("FireRating").unwrap().unwrap();
+        assert_eq!(d.param_value(df.id, "wall", dw).unwrap(), Some(PVal::Text("REI 90".into())));
+        let dp = d.props("wall", dw).unwrap();
+        assert!(dp.iter().all(|x| x.0 != "Pset_WallCommon.FireRating"), "{dp:?}");
     }
 
     #[test]

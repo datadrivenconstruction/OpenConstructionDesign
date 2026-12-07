@@ -166,6 +166,40 @@ pub fn csv_full(m: &Model) -> Result<String, String> {
             rows.push(row);
         }
     }
+    // project parameter values: a column each, `Group.Name` where the parameter names a group
+    for d in m.params().unwrap_or_default() {
+        let vals = m.param_values(d.id).map_err(|x| x.to_string())?;
+        if vals.is_empty() {
+            continue;
+        }
+        let head = match d.spec.group.trim() {
+            "" => d.spec.name.clone(),
+            g => format!("{g}.{}", d.spec.name),
+        };
+        for r in &rows {
+            for k in kinds(r) {
+                let at = if d.spec.per_type {
+                    match m.type_of(&k.0, k.1).map_err(|x| x.to_string())? {
+                        Some((t, id)) => (t.to_string(), id),
+                        None => continue,
+                    }
+                } else {
+                    k.clone()
+                };
+                let Some(v) = vals.get(&at) else { continue };
+                let v = match v {
+                    ddc_model::PVal::Text(t) if t.is_empty() => continue,
+                    ddc_model::PVal::Text(t) => t.clone(),
+                    ddc_model::PVal::Int(i) => i.to_string(),
+                    ddc_model::PVal::Num(x) => x.to_string(),
+                    ddc_model::PVal::Bool(b) => b.to_string(),
+                };
+                let list = props.entry(k).or_default();
+                list.retain(|(h, _)| *h != head);
+                list.push((head.clone(), v));
+            }
+        }
+    }
     let mut heads = BTreeSet::new();
     for r in &rows {
         for k in kinds(r) {
@@ -272,6 +306,46 @@ mod tests {
         assert_eq!(&lvl[..3], &["level", "7", "L1"]);
         assert_eq!(lvl.len(), head.len());
         assert_eq!(csv.lines().count(), 3);
+    }
+
+    #[test]
+    fn a_project_parameter_is_a_column_named_by_its_group() {
+        use ddc_model::{ParamSet, ParamSpec, ParamType, PVal};
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("L1", 0.0).unwrap();
+        let wt = m
+            .add_wall_type("ext", &[ddc_model::LayerSpec { material: "brick".into(), thickness: 0.2 }])
+            .unwrap();
+        let w = m
+            .add_wall(&ddc_model::WallSpec {
+                a: (0.0, 0.0),
+                b: (4.0, 0.0),
+                level: lv,
+                base_offset: 0.0,
+                height: 3.0,
+                wall_type: wt,
+                offset0: None,
+            })
+            .unwrap();
+        let p = m
+            .add_param(&ParamSpec {
+                name: "FireRating".into(),
+                ptype: ParamType::Text,
+                per_type: false,
+                unit: String::new(),
+                group: "Pset_WallCommon".into(),
+                guid: None,
+                categories: vec!["wall".into()],
+            })
+            .unwrap();
+        m.set_param_values(&[ParamSet { param: p, kind: "wall".into(), id: w, value: Some(PVal::Text("REI 90".into())) }])
+            .unwrap();
+        let csv = csv_full(&m).unwrap();
+        let mut lines = csv.lines();
+        let head = cells(lines.next().unwrap());
+        let at = head.iter().position(|h| h == "Pset_WallCommon.FireRating").expect("parameter column");
+        let row = lines.map(cells).find(|r| r[0] == "wall").unwrap();
+        assert_eq!(row[at], "REI 90");
     }
 
     #[test]
