@@ -65,7 +65,7 @@ fn m_(name: &str, v: f64) -> Field {
 fn wall(lua: &Lua, t: Option<Table>) -> LResult<ElH> {
     let o = Opts::new("wall", t, lua)?;
     // a and b as in create_elements; from and to stay as older names
-    let (Some(a), Some(b)) = (o.opt_point_or("a", "from")?, o.opt_point_or("b", "to")?) else {
+    let (Some(a), Some(b)) = (o.opt_point("from")?, o.opt_point("to")?) else {
         return err("wall: needs a and b, e.g. wall{a = vec3(0, 0, 0), b = vec3(6, 0, 0), height = 3}");
     };
     let h = o.len_in("height", 3.0, 0.1, 1000.0)?;
