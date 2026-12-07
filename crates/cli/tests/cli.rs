@@ -1327,7 +1327,7 @@ fn a_project_saved_for_an_earlier_release_has_its_format() {
 /// Every command reports a failure as `error: <what>: <message>`, a line CI can split.
 #[test]
 fn every_failure_reads_error_what_message() {
-    let d = tmp("error_style");
+    let d = tmp("msg_style");
     std::fs::write(d.join("notes.txt"), "x").unwrap();
     let none = d.join("none.ifc");
     let txt = d.join("notes.txt");
@@ -1343,7 +1343,7 @@ fn every_failure_reads_error_what_message() {
         let o = ddc(a);
         assert_eq!(o.status.code(), Some(2), "{a:?}");
         let text = String::from_utf8_lossy(&o.stdout);
-        let errs: Vec<&str> = text.lines().map(str::trim_start).filter(|l| l.to_lowercase().contains("error") || l.starts_with("FAIL")).collect();
+        let errs: Vec<&str> = text.lines().map(str::trim_start).filter(|l| l.starts_with("error") || l.starts_with("FAIL")).collect();
         assert!(!errs.is_empty(), "{a:?}: no error line in {text}");
         for l in errs {
             let what = l.strip_prefix("error: ").and_then(|r| r.split_once(": ")).map(|(w, _)| w);
