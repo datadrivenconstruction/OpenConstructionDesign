@@ -99,14 +99,10 @@ pub fn fields(word: &str) -> Option<J> {
             "units": "numbers in metres",
         }));
     }
-    let mut edit = vec!["elem_set: any parameter elem_describe lists", "move, copy, rotate, mirror, delete"];
-    if kind(word) == Some("railing") {
-        edit.insert(1, "railing fields: height, post_spacing, baluster_spacing, post, baluster, rail_w, rail_h, material");
-    }
     Some(json!({
         "create": create,
         "level": "level id or name, default the current level",
-        "edit": edit,
+        "edit": ["elem_set: any parameter elem_describe lists", "move, copy, rotate, mirror, delete"],
         "note": "any other field is a parameter of the element, set after it is placed",
         "units": "numbers in metres, z above the level",
     }))
