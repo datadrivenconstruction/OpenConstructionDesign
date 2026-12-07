@@ -133,5 +133,7 @@
  "sketch_edit.seed_level2": "מפלס 2",
  "sketch_edit.seed_floor_200": "רצפה 200",
  "sketch_edit.seed_section1": "חתך 1",
- "sketch_edit.seed_section2": "חתך 2"
+ "sketch_edit.seed_section2": "חתך 2",
+ "sketch_edit.p_goes_to": "הערכים מופיעים במאפיינים ובטבלאות של: {cats}.",
+ "sketch_edit.p_goes_ifc": "ייצוא IFC כותב אותם לקבוצת המאפיינים {pset}."
 }
