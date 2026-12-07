@@ -17,6 +17,8 @@
  "api.cmd.edit_level": "Ein Geschoss umbenennen oder seine Kote ändern",
  "api.cmd.set_georef": "Georeferenz setzen: Basispunkt, Drehung, Maßstab, Koordinatenreferenzsystem",
  "api.cmd.set_project_units": "Längeneinheit des Projekts für IFC-Dateien setzen",
+ "api.cmd.insert_mep_fitting": "Insert a fitting on a run: a transition to another size or an end cap",
+ "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
  "api.cmd.set_view_visibility": "Kategorie in einer Ansicht ein- oder ausblenden",
  "api.cmd.set_view_crop": "Zuschneidebereich einer Ansicht setzen oder entfernen",
  "api.cmd.delete_level": "Ein Geschoss löschen",

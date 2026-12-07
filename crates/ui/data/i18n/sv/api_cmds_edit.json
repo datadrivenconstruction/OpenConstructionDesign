@@ -24,6 +24,8 @@
  "api.cmd.mass_to_family": "Skapa en komponentfamilj från en volyms tidslinje",
  "api.cmd.set_georef": "Ange georeferensen: baspunkt, rotation, skala, koordinatsystem",
  "api.cmd.set_project_units": "Ange projektets längdenhet för IFC-filer",
+ "api.cmd.insert_mep_fitting": "Insert a fitting on a run: a transition to another size or an end cap",
+ "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
  "api.cmd.set_view_visibility": "Visa eller dölj en kategori i en vy",
  "api.cmd.set_view_crop": "Ange eller ta bort beskärningsområdet för en vy",
  "api.cmd.set_view_props": "Ändra en vys skala, detaljnivå, vyområde, fjärrbeskärning eller mall",

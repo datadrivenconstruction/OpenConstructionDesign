@@ -34,7 +34,7 @@
     {"name": "steel", "about": "structural connections of any material (steel, timber, concrete, mixed): plates, bolts, screws, dowels, welds, brackets, seats",
      "tools": ["connect_members", "suggest_connections", "check_connections"]},
     {"name": "mep", "about": "fixtures, routed ducts and pipes, water supply, power circuits, panel schedules",
-     "tools": ["place_fixtures", "route_mep", "supply_fixtures", "power_devices", "panel_schedule", "mate_connectors"]},
+     "tools": ["place_fixtures", "route_mep", "supply_fixtures", "power_devices", "panel_schedule", "mate_connectors", "insert_mep_fitting", "edit_circuit"]},
     {"name": "drawings", "about": "a printable drawing set, plan dimensions and tags, DWG export of the sheets",
      "tools": ["create_drawing_set", "render_sheet", "annotate_plans", "add_revision_cloud", "export_dwg"]},
     {"name": "delivery", "about": "a new building from a brief through to PDF and IFC files",

@@ -24,6 +24,8 @@
  "api.cmd.mass_to_family": "Създаване на фамилия компоненти от времева линия на маса",
  "api.cmd.set_georef": "Задаване на геореференцията: базова точка, завъртане, мащаб, координатна система",
  "api.cmd.set_project_units": "Задаване на мерната единица за дължина на проекта във файловете IFC",
+ "api.cmd.insert_mep_fitting": "Insert a fitting on a run: a transition to another size or an end cap",
+ "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
  "api.cmd.set_view_visibility": "Показване или скриване на категория в изглед",
  "api.cmd.set_view_crop": "Задаване или изчистване на областта на изрязване на изглед",
  "api.cmd.set_view_props": "Промяна на мащаба, нивото на детайлност, обхвата, далечното отрязване или шаблона на изглед",

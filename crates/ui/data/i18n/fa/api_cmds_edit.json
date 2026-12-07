@@ -24,6 +24,8 @@
  "api.cmd.mass_to_family": "ساخت خانواده مؤلفه از خط زمانی یک توده",
  "api.cmd.set_georef": "تنظیم مرجع‌گذاری جغرافیایی: نقطه مبنا، چرخش، مقیاس، سامانه مختصات",
  "api.cmd.set_project_units": "تنظیم واحد طول پروژه برای فایل‌های IFC",
+ "api.cmd.insert_mep_fitting": "Insert a fitting on a run: a transition to another size or an end cap",
+ "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
  "api.cmd.set_view_visibility": "نمایش یا پنهان کردن یک دسته در یک نما",
  "api.cmd.set_view_crop": "تنظیم یا حذف ناحیه برش یک نما",
  "api.cmd.set_view_props": "تغییر مقیاس، سطح جزئیات، محدوده نما، برش دور یا الگوی یک نما",

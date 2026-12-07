@@ -24,6 +24,8 @@
  "api.cmd.mass_to_family": "Izradi obitelj komponenti iz vremenske crte mase",
  "api.cmd.set_georef": "Postavi georeferencu: osnovna točka, rotacija, mjerilo, koordinatni sustav",
  "api.cmd.set_project_units": "Postavi jedinicu duljine projekta za IFC datoteke",
+ "api.cmd.insert_mep_fitting": "Insert a fitting on a run: a transition to another size or an end cap",
+ "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
  "api.cmd.set_view_visibility": "Prikaži ili sakrij kategoriju u pogledu",
  "api.cmd.set_view_crop": "Postavi ili ukloni područje obrezivanja pogleda",
  "api.cmd.set_view_props": "Promijeni mjerilo, razinu detalja, raspon pogleda, daleko obrezivanje ili predložak pogleda",

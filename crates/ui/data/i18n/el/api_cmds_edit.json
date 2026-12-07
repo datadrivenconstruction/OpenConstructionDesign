@@ -24,6 +24,8 @@
  "api.cmd.mass_to_family": "Δημιουργία οικογένειας στοιχείων από χρονολόγιο όγκου",
  "api.cmd.set_georef": "Ορισμός γεωαναφοράς: βασικό σημείο, περιστροφή, κλίμακα, σύστημα συντεταγμένων",
  "api.cmd.set_project_units": "Ορισμός μονάδας μήκους του έργου για αρχεία IFC",
+ "api.cmd.insert_mep_fitting": "Insert a fitting on a run: a transition to another size or an end cap",
+ "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
  "api.cmd.set_view_visibility": "Εμφάνιση ή απόκρυψη κατηγορίας σε προβολή",
  "api.cmd.set_view_crop": "Ορισμός ή κατάργηση της περιοχής περικοπής μιας προβολής",
  "api.cmd.set_view_props": "Αλλαγή κλίμακας, επιπέδου λεπτομέρειας, εύρους προβολής, μακρινής αποκοπής ή προτύπου μιας προβολής",

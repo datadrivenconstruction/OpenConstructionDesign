@@ -23,6 +23,8 @@
  "api.cmd.mass_to_family": "Crear una familia de componentes a partir de la línea de tiempo de una masa",
  "api.cmd.set_georef": "Definir la georreferencia: punto base, giro, escala, sistema de coordenadas",
  "api.cmd.set_project_units": "Definir la unidad de longitud del proyecto para los archivos IFC",
+ "api.cmd.insert_mep_fitting": "Insert a fitting on a run: a transition to another size or an end cap",
+ "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
  "api.cmd.set_view_visibility": "Mostrar u ocultar una categoría en una vista",
  "api.cmd.set_view_crop": "Definir o quitar la región de recorte de una vista",
  "api.cmd.set_view_props": "Cambiar la escala, el nivel de detalle, el rango de vista, el recorte lejano o la plantilla de una vista",

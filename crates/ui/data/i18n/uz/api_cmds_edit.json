@@ -24,6 +24,8 @@
  "api.cmd.mass_to_family": "Massa xronologiyasidan komponentlar oilasini yaratish",
  "api.cmd.set_georef": "Georeferensni o‘rnatish: asosiy nuqta, burilish, masshtab, koordinatalar tizimi",
  "api.cmd.set_project_units": "IFC fayllari uchun loyiha uzunlik birligini o‘rnatish",
+ "api.cmd.insert_mep_fitting": "Insert a fitting on a run: a transition to another size or an end cap",
+ "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
  "api.cmd.set_view_visibility": "Ko‘rinishda toifani ko‘rsatish yoki yashirish",
  "api.cmd.set_view_crop": "Ko‘rinishning kesish hududini belgilash yoki olib tashlash",
  "api.cmd.set_view_props": "Ko'rinish masshtabi, detal darajasi, diapazoni, uzoq qirqishi yoki shablonini o'zgartirish",
