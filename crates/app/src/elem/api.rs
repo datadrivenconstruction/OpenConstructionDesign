@@ -53,6 +53,37 @@ pub fn type_row(table: &str, f: &fields::Field) -> Option<Row> {
         .find(|r| r.kind == table && matches!(r.unit, Unit::Type(_)) && r.fields == f.cols)
 }
 
+/// Kinds whose `type` in update_elements is the panel's type pick, by name or id.
+const PANEL_TYPE: &[&str] = &["col", "beam", "roof", "ceiling"];
+
+/// The panel's type pick that `name` (`type` or its stored column) means on `table`.
+fn panel_type(table: &str, name: &str) -> Option<Row> {
+    if !PANEL_TYPE.contains(&table) {
+        return None;
+    }
+    let n = name.trim();
+    rows().into_iter().find(|r| {
+        r.kind == table && r.in_panel && matches!(r.unit, Unit::Type(_)) && (n == "type" || r.fields.contains(&n))
+    })
+}
+
+/// The id of the type `text` names, from the list the panel offers.
+fn panel_type_id(m: &Model, r: &Row, id: i64, text: &str) -> Result<f64, Error> {
+    let Unit::Type(tt) = r.unit else {
+        return Err(Error::Invalid(format!("{} {id}: not a type pick", r.kind)));
+    };
+    let opts = crate::geom_props::type_options(m, tt);
+    let t = text.trim();
+    let hit = opts.iter().find(|o| o.1.eq_ignore_ascii_case(t) || t.parse::<i64>().ok() == Some(o.0));
+    match hit {
+        Some(o) => Ok(o.0 as f64),
+        None => {
+            let have: Vec<&str> = opts.iter().map(|o| o.1.as_str()).collect();
+            Err(Error::Invalid(format!("no type '{t}' for {} {id}: use one of {}", r.kind, have.join(", "))))
+        }
+    }
+}
+
 /// Every parameter of element `id` of `table`.
 pub fn describe(m: &Model, table: &str, id: i64) -> Result<Vec<ParamRow>, Error> {
     // a material, sheet or view has no element parameters: its own values only
@@ -150,6 +181,18 @@ pub fn listed_name(m: &Model, table: &str, id: i64, name: &str) -> Option<String
 
 /// The listed, settable own property (not a type, family or project one) that `name` means.
 pub fn own_name(m: &Model, table: &str, id: i64, name: &str) -> Option<ParamRow> {
+    if let Some(r) = panel_type(table, name) {
+        return Some(ParamRow {
+            name: "type".into(),
+            kind: "type",
+            unit: String::new(),
+            instance: true,
+            editable: true,
+            formula: false,
+            origin: ParamOrigin::Native,
+            value: (r.get)(m, id).ok().map(|v| (v as i64).to_string()),
+        });
+    }
     let n = listed_name(m, table, id, name)?;
     let list = describe(m, table, id).ok()?;
     list.into_iter().find(|r| r.name == n && r.editable && r.origin == ParamOrigin::Native)
@@ -198,6 +241,10 @@ pub fn unlisted_why(m: &Model, table: &str, name: &str) -> Option<&'static str> 
 /// Sets one parameter from text in SI units (angles in degrees): a panel value through the
 /// panel's own edit, anything else through the model API. One undo step.
 pub fn set(m: &mut Model, table: &str, id: i64, name: &str, value: &str, scope: &TypeScope) -> Result<(), Error> {
+    if let Some(r) = panel_type(table, name) {
+        let v = panel_type_id(m, &r, id, value)?;
+        return (r.set)(m, id, v);
+    }
     if let Some(r) = native_rows(table).into_iter().find(|r| native_name(r) == name) {
         let v = parse_native(&r, value)?;
         return (r.set)(m, id, v);
