@@ -1,5 +1,13 @@
 # What's new
 
+## 1.7.2
+- One edit path for people and the assistant: materials, sheets, views, axes, joints and mass parameters are reachable by both.
+- Per-view visibility and a crop region; MEP runs on plans and sheets; schedules are project views.
+- A native DWG writer in File > Export, the sheets window and the assistant, also in the browser.
+- COBie gets a Contact sheet; georeference keeps scale and name-only coordinate systems.
+- Every panel collapses from one shared control; the ribbon reads right to left in Arabic.
+- Undo and redo toasts name the action, and imports are undo steps.
+
 ## 1.7.1
 - After each Apply the touched elements are checked and findings show under the receipt; undo, redo and recent steps work through the assistant.
 - Stairs cut their well in the floor in one undo step and fit the riser, tread and width of the project's country.

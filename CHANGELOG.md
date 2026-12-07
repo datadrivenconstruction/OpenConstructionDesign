@@ -3,6 +3,46 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 1.7.2 (2026-12-07)
+
+### Assistant
+- One edit path for people and the assistant: materials, sheets, viewports, views, analytical axes, component joints, mass parameters, a run's system, a bar type and a rebar host can all be set through the assistant, and a sweep test keeps every property a person edits reachable by it.
+- Unsafe bulk targets and silently wrong names are refused. Read questions are answered in one read-only request, and a missing family is named once with its ways out.
+- Design notes name only what the scene call built, and only findings with a number or a verified rule. A checkpoint comparison no longer clears a finding with a rule that did not run.
+- Undo and redo toasts name the category and the action; Ctrl+Z steps a running tool; imports are undo steps.
+- Plan cards count a group head only for elements of its own kind; clash findings name their elements.
+- The chat opens a new draft at the model's closing words, in every tab.
+
+### Views and plans
+- Per-view visibility and a crop region, one command for hand and assistant.
+- Level plans and sheets draw MEP runs as the plan canvas does: outlines, a thin axis and risers.
+- Schedules are project views: they show in the browser and on sheets, can be closed and shown in the model. Schedule tabs scroll instead of cutting their names.
+- Dimension tool: live joins on every move, temporary dimensions for openings, and picks.
+- Walls move along their own axis the whole way; joined walls follow a moved wall.
+- Pen sets: line weights per scale for drawing set sheets.
+- Table windows may use 95 percent of the screen height.
+
+### Export and import
+- A native DWG (AC1015, R2000) writer: File > Export, the sheets window and the assistant. Layouts per sheet, right-to-left text shaped for display, checked by an independent reader on every branch check.
+- DWG export in the browser: an in-memory snapshot and a download; a desktop export reads a snapshot of the model taken at its start.
+- COBie gets a Contact sheet from the project information and the issue people.
+- IFC4X3 entities come from the vendored EXPRESS schema. IFC import commits through the statement cache, so large files open faster.
+- Georeference: scale, name-only coordinate systems and one edit function; a set_georef tool. Map scale is schema step 59, with texts in all 45 languages.
+- PDF export embeds script subsets and shapes right-to-left text.
+- Estimates show a layer without a rate as "no rate" instead of dropping it.
+- Country type libraries are norm-pack data.
+
+### Interface
+- Every panel collapses and expands from one shared control; the floating assistant and the window size are restored.
+- The ribbon reads right to left in Arabic, shows whole menu names, and keeps an open tab open.
+- Properties: Edit type is a button beside the type picker. Rooms: the label is edited in place, with volume and finishes in the panel.
+- Library: family files load off the UI thread, and family refusals name the closest family.
+- The palette and Where is share one vocabulary; loose matches are shown as a guess.
+
+### Install and speed
+- An unsigned Windows installer, a macOS dmg and a winget template; the uninstaller removes its empty key.
+- Offline generator tests run only with the generator feature.
+
 ## 1.7.1 (2026-12-05)
 
 ### Assistant

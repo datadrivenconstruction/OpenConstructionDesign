@@ -44,7 +44,7 @@ built-in assistant, connect an agent over MCP or script it from the command line
 arrives as a preview, and nothing touches your model until you press **Apply**.
 
 > [!NOTE]
-> Latest release: **v1.7.1** ([release notes](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/tag/v1.7.1),
+> Latest release: **v1.7.2** ([release notes](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/tag/v1.7.2),
 > [changelog](CHANGELOG.md)). The project format, APIs and interface can still change between
 > releases. Keep the originals of the files you open and an IFC export for long-term storage.
 
@@ -52,7 +52,7 @@ arrives as a preview, and nothing touches your model until you press **Apply**.
 
 ### Desktop
 
-Download from the [v1.7.1 release](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/tag/v1.7.1),
+Download from the [v1.7.2 release](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/tag/v1.7.2),
 unpack and start `ddc-app`. Each package also holds the `ddc` command-line tool.
 
 <p align="center">
@@ -83,7 +83,7 @@ looks broken, start `ddc-app --safe-graphics`.
   sample projects, nothing to install.
 - **Inside [OpenConstructionERP](https://github.com/datadrivenconstruction/OpenConstructionERP)**:
   the ERP downloads the signed browser bundle
-  ([v1.7.1-web.1](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/tag/v1.7.1-web.1))
+  ([v1.7.2-web.1](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/tag/v1.7.2-web.1))
   by itself, checks its SHA-256 and minisign signature and opens the editor next to the estimate.
 - **On your own machine**: build it with `bash tools/web/build_bundle.sh`; see [docs/BROWSER.md](docs/BROWSER.md).
 
