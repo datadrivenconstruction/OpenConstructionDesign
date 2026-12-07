@@ -774,6 +774,36 @@ fn drawn(s: &egui::Shape, clip: Rect, out: &mut Vec<(String, Rect, Rect)>) {
 }
 
 #[test]
+fn the_cost_stop_card_shows_its_title_and_numbers_whole() {
+    for lang in [ddc_ui::Lang::En, ddc_ui::Lang::De] {
+        let ctx = font_ctx();
+        let mut a = crate::layout_contract::app_in(lang);
+        let mut t = 0.0;
+        let none = egui::Modifiers::NONE;
+        for _ in 0..3 {
+            window_frame_at(900.0, &ctx, &mut a, &mut t, vec![], none);
+        }
+        super::demo::seed(&mut a, "cost-stop").unwrap();
+        // as soon as the shot takes it: the card is read from its first frames
+        for _ in 0..3 {
+            window_frame_at(900.0, &ctx, &mut a, &mut t, vec![], none);
+        }
+        let mut texts = vec![];
+        for s in window_frame_at(900.0, &ctx, &mut a, &mut t, vec![], none).shapes {
+            drawn(&s.shape, s.clip_rect, &mut texts);
+        }
+        let title = a.sh.cat.t("ai.cost_limit.stop_title");
+        let (_, r, clip) = texts.iter().find(|(s, ..)| *s == title).unwrap_or_else(|| panic!("{lang:?}: no stop card"));
+        assert!(clip.contains_rect(*r), "{lang:?}: the stop title is scrolled away {r:?} in {clip:?}");
+        let stop = super::with(|st| st.cost_stop).expect("the question was held back");
+        let want = super::cost_stop::stop_text(&a.sh.cat, &stop);
+        let all: Vec<&String> = texts.iter().map(|x| &x.0).collect();
+        let body = texts.iter().find(|(s, ..)| *s == want).unwrap_or_else(|| panic!("{lang:?}: no {want:?} in {all:?}"));
+        assert!(body.2.contains_rect(body.1), "{lang:?}: the stop numbers are cut {:?} in {:?}", body.1, body.2);
+    }
+}
+
+#[test]
 fn an_empty_card_shows_all_its_examples_whole() {
     use ddc_ui::Lang::{De, En, Es};
     for lang in [En, De, Es] {
