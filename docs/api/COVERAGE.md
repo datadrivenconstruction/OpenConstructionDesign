@@ -3,7 +3,7 @@
 Generated from `crates/ai/data/ui_coverage.tsv` by `crates/ai/tests/ui_coverage.rs`;
 edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 
-584 commands: 135 with an API tool, 320 UI-only, 129 model edits without an API form yet.
+584 commands: 136 with an API tool, 320 UI-only, 128 model edits without an API form yet.
 
 | Kind | Meaning | Commands |
 |---|---|---|
