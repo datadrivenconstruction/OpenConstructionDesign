@@ -103,6 +103,20 @@ pub enum ToolAct {
     AddLevel { name: String, elevation: f64 },
     /// The georeference (`Model::edit_georef`); a value left out stays.
     Georef(ddc_model::GeoEdit),
+    /// A fitting on one run as the "Insert fitting" window makes it; `dn` is the catalog DN of
+    /// a pipe after the cut, `on` overrides the cap toggle.
+    MepFitting {
+        run: i64,
+        kind: crate::fitting_insert::Kind,
+        at: f64,
+        dn: Option<u32>,
+        w: f64,
+        h: f64,
+        end: u8,
+        on: Option<bool>,
+    },
+    /// A circuit edit as the circuits window applies it.
+    EditCircuit { id: i64, change: crate::circuit_edit::Change },
     /// A category shown or hidden in one view, as the visibility window does.
     ViewVisibility { view: ddc_model::ViewKey, category: &'static str, visible: bool },
     /// A view's crop region; `None` clears it.
@@ -176,6 +190,8 @@ pub enum ToolStep {
     Act { targets: Vec<Target>, rows: Vec<(&'static str, i64)>, act: ModifyAct },
     AddLevel { name: String, elevation: f64 },
     Georef(ddc_model::GeoEdit),
+    MepFitting(crate::fitting_insert::Fit),
+    EditCircuit { id: i64, spec: ddc_model::CircuitSpec },
     ViewVisibility { view: ddc_model::ViewKey, category: &'static str, visible: bool },
     ViewCrop { view: ddc_model::ViewKey, crop: Option<[f64; 4]> },
     EditLevel { id: i64, name: String, elevation: f64 },
@@ -546,6 +562,13 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
         }
         ToolStep::Georef(e) => {
             m.edit_georef(e)?;
+            Ok(vec![])
+        }
+        ToolStep::MepFitting(f) => {
+            Ok(crate::fitting_insert::insert(m, f)?.map(|r| vec![("mep_run", r)]).unwrap_or_default())
+        }
+        ToolStep::EditCircuit { id, spec } => {
+            m.update_circuit(*id, spec)?;
             Ok(vec![])
         }
         ToolStep::ViewVisibility { view, category, visible } => {
@@ -1024,6 +1047,30 @@ pub fn compile_tool(
             ToolStep::ElemType { table: *table, id: *id, to: *to, new_name: new_name.clone() }
         }
         ToolAct::Georef(e) => ToolStep::Georef(e.clone()),
+        ToolAct::MepFitting { run, kind, at, dn, w, h, end, on } => {
+            use crate::fitting_insert::{fit_of, other_dns, Fit, Win};
+            let s = cx.ed.model.mep_run(*run)?;
+            let dn = match dn {
+                Some(d) => other_dns(&s)
+                    .iter()
+                    .position(|x| x == d)
+                    .ok_or_else(|| PlanError(format!("DN {d} is not another catalog size of mep:{run}")))?,
+                None => 0,
+            };
+            let win = Win { run: *run, kind: *kind, at: *at, dn, w: *w, h: *h, end: *end, ..Default::default() };
+            let mut f = fit_of(&s, &win)?;
+            if let (Fit::Cap { on: o, .. }, Some(v)) = (&mut f, on) {
+                *o = *v;
+            }
+            cx.declared.insert(("mep_run".to_string(), *run));
+            ToolStep::MepFitting(f)
+        }
+        ToolAct::EditCircuit { id, change } => {
+            let d = crate::circuit_edit::draft_in(&cx.ed.model, *id)?;
+            let spec = change.spec(d).map_err(PlanError)?;
+            cx.declared.insert(("elec_circuit".to_string(), *id));
+            ToolStep::EditCircuit { id: *id, spec }
+        }
         ToolAct::ViewVisibility { view, category, visible } => {
             ToolStep::ViewVisibility { view: *view, category: *category, visible: *visible }
         }

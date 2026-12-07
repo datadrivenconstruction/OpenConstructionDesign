@@ -23,6 +23,8 @@
  "api.cmd.edit_mass": "Adicionar uma etapa de histórico a uma massa: extrudar, rascunho, casca, arredondar, chanfrar, deslocar ou dividir",
  "api.cmd.mass_to_family": "Criar uma família de componentes a partir da linha do tempo de uma massa",
  "api.cmd.set_georef": "Definir a georreferenciação: ponto de base, rotação, escala, sistema de coordenadas",
+ "api.cmd.insert_mep_fitting": "Insert a fitting on a run: a transition to another size or an end cap",
+ "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
  "api.cmd.set_view_visibility": "Mostrar ou ocultar uma categoria em uma vista",
  "api.cmd.set_view_crop": "Definir ou limpar a região de recorte de uma vista"
 }

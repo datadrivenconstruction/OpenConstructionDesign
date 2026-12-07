@@ -23,6 +23,8 @@
  "api.cmd.edit_mass": "Tilføj et historiktrin til en masse: skub/træk, kladde, skal, afrunding, affasning, forskydning eller opdeling",
  "api.cmd.mass_to_family": "Lav en komponentfamilie ud fra en massetidslinje",
  "api.cmd.set_georef": "Angiv georeferencen: basispunkt, rotation, skala, koordinatsystem",
+ "api.cmd.insert_mep_fitting": "Insert a fitting on a run: a transition to another size or an end cap",
+ "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
  "api.cmd.set_view_visibility": "Vis eller skjul en kategori i en visning",
  "api.cmd.set_view_crop": "Angiv eller fjern beskæringsområdet for en visning"
 }

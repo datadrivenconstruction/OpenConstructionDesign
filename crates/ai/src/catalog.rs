@@ -1081,6 +1081,41 @@ fn set_georef() -> Schema {
     ])
 }
 
+fn insert_mep_fitting() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("run", desc("The duct, pipe, tray or conduit run, mep:5", str_max(40))),
+        ("kind", desc("transition: cut the run and give the rest another size; cap: close an open end", enum_(&["transition", "cap"]))),
+        ("at", opt(desc("Transition: distance from the run start, m, clear of both ends", num()))),
+        ("dn", opt(desc("Transition on a pipe: catalog DN of the part after the cut, another size of the same material", int()))),
+        ("width", opt(desc("Transition on a duct, tray or conduit: new diameter of a round section, else new width, m", num()))),
+        ("height", opt(desc("Transition on a rectangular or oval section: new height, m", num()))),
+        ("end", opt(desc("Cap: which end; default end", enum_(&["start", "end"])))),
+        ("capped", opt(desc("Cap: true closes, false opens; default toggles", bool_()))),
+    ])
+}
+
+fn edit_circuit() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("panel", desc("The distribution board, comp:5", str_max(40))),
+        ("number", desc("Circuit number as panel_schedule shows it", int())),
+        ("name", opt(str_max(80))),
+        ("poles", opt(desc("1 (230 V) or 3 (400 V); the voltage follows", int_range(1, 3)))),
+        ("load_type", opt(desc("Load type of the cable table; its power factor is taken", str_max(40)))),
+        ("cos_phi", opt(desc("Power factor, above 0 and at most 1", num()))),
+        ("breaker_a", opt(desc("Breaker rating, A", num()))),
+        ("cable_mm2", opt(desc("Conductor cross-section, mm2", num()))),
+        ("max_drop_pct", opt(desc("Highest voltage drop allowed, %", num()))),
+        ("ambient_c", opt(desc("Ambient temperature along the cable, C", num()))),
+        ("grouped", opt(desc("Circuits laid bunched together, this one included", int_range(1, 100)))),
+        ("rcd", opt(desc("Residual current device, as RCD1 4P 40A 30mA; empty removes it", str_max(80)))),
+        ("loads", opt(desc("Device loads in panel_schedule order", arr_max(obj(vec![("device", int()), ("load_w", num())]), 200)))),
+    ])
+}
+
 fn create_terrain() -> Schema {
     let xy = || arr_max(num(), 2);
     obj(vec![
@@ -2607,6 +2642,8 @@ static CATALOG: &[ToolSpec] = &[
     read("suggest_connections", "Typed connections for members (any material: steel, timber, concrete, mixed), the selection or a level: topology (base, embedded, bearing, end_to_face, hanger, end_to_end, crossing, bracing), the family and params connect_members takes, and the reason. Monolithic concrete nodes come with type null and say why.", suggest_connections),
     read("check_connections", "Rule findings of placed connections (ids, a level or all) or of one proposed connection (type, members, params): bolt and fastener spacing, end and edge distances (EN 1993-1-8, EN 1995-1-1, concrete minimums), plate thickness against fastener size and clashes, each with rule, severity, part and a hint to fix it. Geometry only, no force check.", check_connections),
     propose("mate_connectors", MATE_CONNECTORS_HELP, mate_connectors).plan_item().with_effect(Effect::Overwrites),
+    propose("insert_mep_fitting", "Plan: a fitting on one duct, pipe, tray or conduit run as the Insert fitting window makes it: a transition cuts the run and gives the rest another size (a catalog DN for a pipe), a cap closes or opens an end. The network refuses a fitting that does not fit.", insert_mep_fitting).plan_item().with_effect(Effect::Overwrites),
+    propose("edit_circuit", "Plan: edit a circuit of a panel as the circuits window does: name, poles (the voltage follows), load type (its power factor follows), cos phi, breaker, cable section, voltage drop limit, ambient temperature, grouping, RCD, device loads. Only the values given change.", edit_circuit).plan_item().with_effect(Effect::Overwrites),
     read("panel_schedule", "Circuits of a panel: devices, load, current, breaker, cable, length, voltage drop and findings, with totals and a table in the person's language.", panel_schedule).at_version(2),
     read("family_find", "Look here first: known families and parameters.", family_find),
     read("family_read", "Text of a project family, to edit as a draft.", family_name_only),
@@ -2942,6 +2979,8 @@ mod tests {
             // a material change replaces the look of what is there
             "set_material",
             "set_georef",
+            "insert_mep_fitting",
+            "edit_circuit",
             "set_view_visibility",
             "set_view_crop",
             // a parameter or type change replaces the value that was there
@@ -3134,6 +3173,8 @@ mod tests {
         "delete_level",
         "set_value_source",
         "set_georef",
+        "insert_mep_fitting",
+        "edit_circuit",
         "place_rooms",
         "author_scene",
         "create_room",
@@ -3275,6 +3316,11 @@ mod tests {
         bad("add_revision_cloud", json!({ "title": "t", "ring": [[1.0, 1.0], [3.0, 1.0], [3.0, 3.0]] }));
         ok("set_georef", json!({ "title": "Site", "eastings": 691000.0, "northings": 5335000.0, "height": 520.0, "rotation": 20.0, "scale": 1.0, "crs": "EPSG:32632" }));
         bad("set_georef", json!({ "title": "Site", "eastings": "east" }));
+        ok("insert_mep_fitting", json!({ "title": "Reducer", "run": "mep:4", "kind": "transition", "at": 2.5, "width": 0.25 }));
+        ok("insert_mep_fitting", json!({ "title": "Cap", "run": "mep:4", "kind": "cap", "end": "start" }));
+        bad("insert_mep_fitting", json!({ "title": "Cap", "run": "mep:4", "kind": "plug" }));
+        ok("edit_circuit", json!({ "title": "Kitchen", "panel": "comp:3", "number": 2, "poles": 3, "breaker_a": 20.0, "loads": [{ "device": 0, "load_w": 450.0 }] }));
+        bad("edit_circuit", json!({ "title": "Kitchen", "panel": "comp:3" }));
         ok("set_view_visibility", json!({ "title": "No ducts", "view": "L1", "category": "mep_run", "visible": false }));
         bad("set_view_visibility", json!({ "title": "No ducts", "view": "L1", "category": "mep_run" }));
         ok("set_view_crop", json!({ "title": "Core", "view": "level:1", "crop": [0.0, 0.0, 6.0, 6.0] }));

@@ -35,7 +35,7 @@ fn put(ed: &mut Editor, family: &str, ty: &str, x: f64, z: f64) -> i64 {
 }
 
 /// `walls()` with a WC and a washbasin, a distribution board and three sockets.
-fn rooms_with_fixtures() -> (Editor, i64) {
+pub(crate) fn rooms_with_fixtures() -> (Editor, i64) {
     let mut ed = walls();
     put(&mut ed, "WC", "Floor 650", 2.0, 0.0);
     put(&mut ed, "Washbasin", "500", 3.5, 0.8);
@@ -44,6 +44,29 @@ fn rooms_with_fixtures() -> (Editor, i64) {
         put(&mut ed, "Socket Outlet", "Single", x, 0.3);
     }
     (ed, panel)
+}
+
+/// A supply air system and an 8 m round duct of 0.4 m at 3 m on the level: the run.
+pub(crate) fn duct(ed: &mut Editor) -> i64 {
+    use ddc_geom::mep::{Domain, Section, Shape, SystemKind};
+    let sa = ed.model.add_mep_system("SA", SystemKind::SupplyAir).unwrap();
+    let sec = Section::new(Domain::Duct, Shape::Round { d: 0.4 });
+    let spec = ddc_model::RunSpec::new(sa, ed.level, sec, vec![(0.0, 0.0, 3.0), (8.0, 0.0, 3.0)]);
+    let r = ed.model.add_mep_run(&spec).unwrap();
+    ed.reload().unwrap();
+    r
+}
+
+/// Circuit 1 of `panel`: the three sockets `rooms_with_fixtures` puts after it.
+pub(crate) fn circuit(ed: &mut Editor, panel: i64) -> i64 {
+    let devices = (1..=3)
+        .map(|k| ddc_model::CircuitDevice { comp: panel + k, connector: "Power".into(), load: None })
+        .collect();
+    let mut s = ddc_model::CircuitSpec::new(panel, ddc_model::CircuitKind::Power, devices);
+    s.name = "Sockets".into();
+    let id = ed.model.add_circuit(&s).unwrap();
+    ed.reload().unwrap();
+    id
 }
 
 /// The model a scenario of `id` starts from; the second value is a scenario's own element id
@@ -55,6 +78,16 @@ fn fixture(id: &str) -> (Editor, i64) {
             let (mut ed, _) = rooms_with_fixtures();
             let washer = put(&mut ed, "Washing Machine", "600", 5.0, 0.0);
             (ed, washer)
+        }
+        "insert_mep_fitting" => {
+            let mut ed = walls();
+            let r = duct(&mut ed);
+            (ed, r)
+        }
+        "edit_circuit" => {
+            let (mut ed, panel) = rooms_with_fixtures();
+            circuit(&mut ed, panel);
+            (ed, panel)
         }
         "edit_mass" | "mass_to_family" | "make_family" => {
             let (ed, plain, _) = masses();
@@ -253,6 +286,15 @@ fn scenario(id: &str, ed: &Editor, panel: i64) -> Vec<Script> {
         "supply_fixtures" => vec![tool(
             "supply_fixtures",
             json!({"title": "Water", "riser": [8.0, 4.0]}),
+        )],
+        "insert_mep_fitting" => vec![tool(
+            id,
+            json!({"title": "Reducer", "run": format!("mep:{panel}"), "kind": "transition", "at": 5.0, "width": 0.25}),
+        )],
+        "edit_circuit" => vec![tool(
+            id,
+            json!({"title": "Three phase", "panel": format!("comp:{panel}"), "number": 1, "poles": 3,
+                   "load_type": "workshop", "breaker_a": 20.0, "loads": [{"device": 0, "load_w": 450.0}]}),
         )],
         "power_devices" => vec![tool(
             "power_devices",

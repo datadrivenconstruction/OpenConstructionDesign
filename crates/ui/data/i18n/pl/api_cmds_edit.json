@@ -23,6 +23,8 @@
  "api.cmd.edit_mass": "Dodaj krok historii do bryły: wyciągnięcie, szkic, powłoka, zaokrąglenie, fazowanie, odsunięcie lub podział",
  "api.cmd.mass_to_family": "Utwórz rodzinę komponentów z osi czasu bryły",
  "api.cmd.set_georef": "Ustaw georeferencję: punkt bazowy, obrót, skala, układ współrzędnych",
+ "api.cmd.insert_mep_fitting": "Insert a fitting on a run: a transition to another size or an end cap",
+ "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
  "api.cmd.set_view_visibility": "Pokaż lub ukryj kategorię w widoku",
  "api.cmd.set_view_crop": "Ustaw lub usuń obszar kadrowania widoku"
 }

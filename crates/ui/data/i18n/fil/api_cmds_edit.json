@@ -23,6 +23,8 @@
  "api.cmd.edit_mass": "Magdagdag ng hakbang sa history ng mass: push, draft, shell, fillet, chamfer, offset o split",
  "api.cmd.mass_to_family": "Gumawa ng component family mula sa timeline ng mass",
  "api.cmd.set_georef": "Itakda ang georeference: base point, pag-ikot, sukat, coordinate system",
+ "api.cmd.insert_mep_fitting": "Insert a fitting on a run: a transition to another size or an end cap",
+ "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
  "api.cmd.set_view_visibility": "Ipakita o itago ang isang kategorya sa isang view",
  "api.cmd.set_view_crop": "Itakda o alisin ang crop region ng isang view"
 }

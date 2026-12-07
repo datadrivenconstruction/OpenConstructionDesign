@@ -135,6 +135,93 @@ impl Draft {
     }
 }
 
+/// The draft of circuit `id` as the window opens it.
+pub fn draft_in(m: &Model, id: i64) -> Result<Draft, ddc_model::Error> {
+    let c = m
+        .circuits(None)?
+        .into_iter()
+        .find(|c| c.id == id)
+        .ok_or_else(|| ddc_model::Error::Invalid(format!("no circuit {id}")))?;
+    let loads = m.circuit_device_loads(&c)?;
+    Ok(Draft {
+        id,
+        spec: c.spec.clone(),
+        loads: loads.iter().map(|l| l.0).collect(),
+        fam: loads.iter().map(|l| l.1).collect(),
+        orig: c.spec,
+    })
+}
+
+/// Fields of a circuit edit made outside the window (AI tool `edit_circuit`); `None` keeps.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Change {
+    pub name: Option<String>,
+    pub poles: Option<u32>,
+    pub load_type: Option<String>,
+    pub cos_phi: Option<f64>,
+    pub breaker: Option<f64>,
+    pub cable: Option<f64>,
+    pub max_drop: Option<f64>,
+    pub ambient_c: Option<f64>,
+    pub grouped: Option<u32>,
+    pub rcd: Option<String>,
+    /// (device index, load W).
+    pub loads: Vec<(usize, f64)>,
+}
+
+impl Change {
+    /// The spec Apply would save after the same field edits the window makes; `Err` says the
+    /// first problem that blocks Apply, or that nothing would change.
+    pub fn spec(&self, mut d: Draft) -> Result<CircuitSpec, String> {
+        if let Some(n) = &self.name {
+            d.spec.name = n.clone();
+        }
+        if let Some(p) = self.poles {
+            if p != 1 && p != 3 {
+                return Err("poles: 1 or 3".into());
+            }
+            d.set_poles(p);
+        }
+        if let Some(t) = &self.load_type {
+            if CableRules::shared().cos_phi_of(t).is_none() {
+                return Err(format!("load_type: no load type {t}"));
+            }
+            d.set_load_type(t);
+        }
+        let set = |v: Option<f64>, to: &mut f64| v.into_iter().for_each(|v| *to = v);
+        set(self.cos_phi, &mut d.spec.cos_phi);
+        set(self.breaker, &mut d.spec.breaker);
+        set(self.cable, &mut d.spec.cable);
+        set(self.max_drop, &mut d.spec.max_drop);
+        set(self.ambient_c, &mut d.spec.ambient_c);
+        if let Some(g) = self.grouped {
+            d.spec.grouped = g;
+        }
+        if let Some(r) = &self.rcd {
+            d.spec.rcd = r.trim().to_string();
+        }
+        for (k, v) in &self.loads {
+            *d.loads.get_mut(*k).ok_or_else(|| format!("loads: no device {k}"))? = *v;
+        }
+        if let Some(p) = d.problems().first() {
+            return Err(match *p {
+                "ce.err.name" => "name must not be empty",
+                "ce.err.positive" => "breaker_a, cable_mm2 and max_drop_pct must be above 0",
+                "ce.err.three_poles" => "three poles need 380..420 V",
+                "ce.err.cos" => "cos_phi must be above 0 and at most 1",
+                "ce.err.ambient" => "ambient_c must be -40..100 and grouped at least 1",
+                "ce.err.load" => "a load must be 0 W or more",
+                k => k,
+            }
+            .to_string());
+        }
+        if !d.dirty() {
+            return Err("nothing changes".into());
+        }
+        Ok(d.to_spec())
+    }
+}
+
 pub fn register(a: &mut EditorApp) {
     a.register_command("mep.circuits", |a| a.circuit_edit.open = true);
 }
@@ -617,6 +704,13 @@ mod tests {
         let (rows, _) = load_rows(&ed.model).unwrap();
         let row = rows.into_iter().find(|r| r.circuit.id == id).unwrap();
         (Draft::new(&row), row)
+    }
+
+    #[test]
+    fn the_draft_outside_the_window_is_the_window_s_own() {
+        let (ed, id) = with_circuit();
+        assert_eq!(draft_in(&ed.model, id).unwrap(), draft_of(&ed, id).0);
+        assert!(draft_in(&ed.model, id + 99).is_err());
     }
 
     #[test]

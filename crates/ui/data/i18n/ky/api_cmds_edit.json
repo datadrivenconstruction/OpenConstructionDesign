@@ -23,6 +23,8 @@
  "api.cmd.edit_mass": "Массага тарых кадамын кошуу: түртүү, долбоор, кабык, тегиздөө, фаска, жылдыруу же бөлүү",
  "api.cmd.mass_to_family": "Масса убакыт сызыгынан компоненттер үй-бүлөсүн түзүү",
  "api.cmd.set_georef": "Геореференцияны коюу: базалык чекит, буруу, масштаб, координаттар системасы",
+ "api.cmd.insert_mep_fitting": "Insert a fitting on a run: a transition to another size or an end cap",
+ "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
  "api.cmd.set_view_visibility": "Көрүнүштө категорияны көрсөтүү же жашыруу",
  "api.cmd.set_view_crop": "Көрүнүштүн кесүү аймагын коюу же алып салуу"
 }

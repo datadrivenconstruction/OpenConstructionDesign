@@ -210,6 +210,107 @@ pub fn set_georef(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     add_op(c, a, cx, PlanOp::Tool(ToolAct::Georef(edit)))
 }
 
+/// `insert_mep_fitting`: a transition or an end cap on one run, as the "Insert fitting" window.
+pub fn insert_mep_fitting(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    use crate::fitting_insert::{other_dns, Kind};
+    use ddc_geom::mep::{Domain, Shape};
+    let r = a["run"].as_str().map(str::trim).ok_or_else(|| bad("run", "needs mep:ID"))?;
+    let run = match super::qspatial::parse_ref(r) {
+        Ok(("mep", id)) => id,
+        _ => return Err(bad("run", "needs mep:ID")),
+    };
+    let s = c.ed.model.mep_run(run).map_err(|_| {
+        CmdError::wire(ErrorCode::NotFound, format!("no run mep:{run}; query_elements category mep lists them"))
+    })?;
+    let kind = match a["kind"].as_str() {
+        Some("transition") => Kind::Transition,
+        Some("cap") => Kind::Cap,
+        _ => return Err(bad("kind", "needs transition or cap")),
+    };
+    let end = match a["end"].as_str() {
+        None | Some("end") => 1,
+        Some("start") => 0,
+        _ => return Err(bad("end", "needs start or end")),
+    };
+    let on = match &a["capped"] {
+        J::Null => None,
+        v => Some(v.as_bool().ok_or_else(|| bad("capped", "needs true or false"))?),
+    };
+    let (mut at, mut dn, mut w, mut h) = (0.0, None, 0.0, 0.0);
+    if kind == Kind::Transition {
+        at = number(a, "at", "metres from the run start")?;
+        if s.section.domain == Domain::Pipe {
+            let dns = other_dns(&s);
+            let d = a["dn"].as_u64().map(|d| d as u32).filter(|d| dns.contains(d));
+            dn = Some(d.ok_or_else(|| bad("dn", &format!("needs another catalog DN of this pipe, one of {dns:?}")))?);
+        } else {
+            let why = if matches!(s.section.shape, Shape::Round { .. }) { "metres, the new diameter" } else { "metres" };
+            w = number(a, "width", why)?;
+            h = match s.section.shape {
+                Shape::Round { .. } => w,
+                _ => number(a, "height", "metres")?,
+            };
+            if !(w > 0.0 && h > 0.0) {
+                return Err(bad("width", "needs sizes above 0"));
+            }
+        }
+    }
+    add_op(c, a, cx, PlanOp::Tool(ToolAct::MepFitting { run, kind, at, dn, w, h, end, on }))
+}
+
+/// `edit_circuit`: circuit properties as the circuits window edits them; a value left out stays.
+pub fn edit_circuit(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    let p = a["panel"].as_str().map(str::trim).ok_or_else(|| bad("panel", "needs comp:ID"))?;
+    let panel = match super::qspatial::parse_ref(p) {
+        Ok(("comp", id)) => id,
+        _ => return Err(bad("panel", "needs comp:ID")),
+    };
+    let n = a["number"].as_u64().ok_or_else(|| bad("number", "needs the circuit number of panel_schedule"))?;
+    let id = c
+        .ed
+        .model
+        .circuits(Some(panel))
+        .map_err(|e| e.to_string())?
+        .into_iter()
+        .find(|k| k.spec.number as u64 == n)
+        .map(|k| k.id)
+        .ok_or_else(|| CmdError::wire(ErrorCode::NotFound, format!("comp:{panel} has no circuit {n}; panel_schedule lists them")))?;
+    let num = |k: &str, unit: &str| match &a[k] {
+        J::Null => Ok(None),
+        _ => number(a, k, unit).map(Some),
+    };
+    let whole = |k: &str| match &a[k] {
+        J::Null => Ok(None),
+        v => v.as_u64().map(|v| Some(v as u32)).ok_or_else(|| bad(k, "needs a whole number")),
+    };
+    let text = |k: &str| match &a[k] {
+        J::Null => Ok(None),
+        v => v.as_str().map(|t| Some(t.trim().to_string())).ok_or_else(|| bad(k, "needs text")),
+    };
+    let mut loads = vec![];
+    for (k, v) in a["loads"].as_array().into_iter().flatten().enumerate() {
+        let dev = v["device"].as_u64().ok_or_else(|| bad(&format!("loads.{k}.device"), "needs the device index"))?;
+        let w = finite(&v["load_w"]).ok_or_else(|| bad(&format!("loads.{k}.load_w"), "needs watts"))?;
+        loads.push((dev as usize, w));
+    }
+    let change = crate::circuit_edit::Change {
+        name: name_arg(a, "name")?,
+        poles: whole("poles")?,
+        load_type: text("load_type")?,
+        cos_phi: num("cos_phi", "0..1")?,
+        breaker: num("breaker_a", "amperes")?,
+        cable: num("cable_mm2", "mm2")?,
+        max_drop: num("max_drop_pct", "percent")?,
+        ambient_c: num("ambient_c", "degrees C")?,
+        grouped: whole("grouped")?,
+        rcd: text("rcd")?,
+        loads,
+    };
+    let d = crate::circuit_edit::draft_in(&c.ed.model, id).map_err(|e| e.to_string())?;
+    change.spec(d).map_err(|e| bad("circuit", &e))?;
+    add_op(c, a, cx, PlanOp::Tool(ToolAct::EditCircuit { id, change }))
+}
+
 /// `set_value_source`: where a value comes from: link, page, quote, confidence, attachment.
 pub fn set_value_source(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let r = a["ref"].as_str().map(str::trim).ok_or_else(|| bad("ref", "needs table:id, wall:5"))?;

@@ -23,6 +23,8 @@
  "api.cmd.edit_mass": "เพิ่มขั้นตอนประวัติให้มวล: ดัน ร่าง เปลือก ฟิลเลต แชมเฟอร์ ออฟเซ็ต หรือแยก",
  "api.cmd.mass_to_family": "สร้างแฟมิลีส่วนประกอบจากไทม์ไลน์มวล",
  "api.cmd.set_georef": "ตั้งค่าการอ้างอิงเชิงภูมิศาสตร์: จุดฐาน การหมุน มาตราส่วน ระบบพิกัด",
+ "api.cmd.insert_mep_fitting": "Insert a fitting on a run: a transition to another size or an end cap",
+ "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
  "api.cmd.set_view_visibility": "แสดงหรือซ่อนหมวดหมู่ในมุมมอง",
  "api.cmd.set_view_crop": "ตั้งหรือล้างพื้นที่ครอบตัดของมุมมอง"
 }

@@ -143,7 +143,7 @@ Every interactive command is one row below, with one of these kinds.
 | `ctx.floor.link_unlink` | gap | `m.unlink_boundary_edges` | unlinks slab boundary edges |
 | `ctx.floor.shape` | gap | `m.set_slab_shape` | edits slab shape |
 | `ctx.floor.sketch` | gap | `sketch_mode` | edits slab boundary sketch |
-| `ctx.mep.fitting` | gap |  | no handler registered |
+| `ctx.mep.fitting` | api | `insert_mep_fitting` | transition or end cap on one run |
 | `ctx.shaft.clean_outline` | gap | `m.apply_shaft_outline_cleanup` | cleans shaft outline after preview |
 | `ctx.wall.attach` | gap | `m.attach_wall_top` | attaches wall top to roof/level |
 | `ctx.wall.detach` | gap | `m.detach_wall_top` | detaches wall top |
@@ -281,7 +281,7 @@ Every interactive command is one row below, with one of these kinds.
 | `mass.wall_by_face` | gap | `m.wall_by_face` | mass tool; pick then commit |
 | `mep.browser` | dialog |  | MEP browser window |
 | `mep.check_system` | dialog |  | system check window |
-| `mep.circuits` | dialog |  | circuit editor window |
+| `mep.circuits` | api | `edit_circuit` | circuit editor window; property edits |
 | `mep.conduit` | api | `create_elements:mep` | draw conduit run |
 | `mep.connect` | gap | `m.mep_attach/mep_connect_end` | connect run end |
 | `mep.device` | gap | `m.mep_place` | place device on run |

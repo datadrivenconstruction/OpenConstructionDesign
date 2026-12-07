@@ -18,6 +18,8 @@
  "api.cmd.create_terrain": "Create a terrain from survey points or a sloped plane",
  "api.cmd.script_recipes": "Read the script building blocks and recipes of freeform structures",
  "api.cmd.set_georef": "Set the georeference: base point, rotation, scale, coordinate system",
+ "api.cmd.insert_mep_fitting": "Insert a fitting on a run: a transition to another size or an end cap",
+ "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
  "api.cmd.set_view_visibility": "Show or hide a category in a view",
  "api.cmd.set_view_crop": "Set or clear the crop region of a view"
 }

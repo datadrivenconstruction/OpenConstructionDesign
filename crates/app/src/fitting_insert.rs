@@ -83,28 +83,44 @@ pub fn new_shape(old: Shape, w: f64, h: f64) -> Shape {
     }
 }
 
-/// Inserts what the window describes as one undo step.
-pub fn apply(ed: &mut Editor, w: &Win) -> Result<(), Error> {
-    let s = ed.model.mep_run(w.run)?;
+/// A fitting resolved on one run: what the window and the AI tool `insert_mep_fitting` write.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Fit {
+    Cap { run: i64, end: u8, on: bool },
+    Transition { run: i64, at: f64, size: MepNewSize },
+}
+
+/// The fitting the window describes on run `s`; a cap toggles the chosen end.
+pub fn fit_of(s: &RunSpec, w: &Win) -> Result<Fit, Error> {
     let run = w.run;
-    match w.kind {
-        Kind::Cap => {
-            let (end, on) = (w.end, !if w.end == 0 { s.caps.0 } else { s.caps.1 });
-            ed.run_op(OpFn(Arc::new(move |m| m.mep_cap_end(run, end, on))))
-        }
+    Ok(match w.kind {
+        Kind::Cap => Fit::Cap { run, end: w.end, on: !if w.end == 0 { s.caps.0 } else { s.caps.1 } },
         Kind::Transition => {
             let size = if s.section.domain == Domain::Pipe {
-                let dn = *other_dns(&s)
+                let dn = *other_dns(s)
                     .get(w.dn)
                     .ok_or_else(|| Error::Invalid("mep.err.no_size".into()))?;
                 MepNewSize::Dn(dn)
             } else {
                 MepNewSize::Shape(new_shape(s.section.shape, w.w, w.h))
             };
-            let at = w.at;
-            ed.run_op(OpFn(Arc::new(move |m| m.mep_insert_transition(run, at, size).map(drop))))
+            Fit::Transition { run, at: w.at, size }
         }
+    })
+}
+
+/// Writes the fitting; a transition answers the new run after the cut.
+pub fn insert(m: &mut ddc_model::Model, f: &Fit) -> Result<Option<i64>, Error> {
+    match *f {
+        Fit::Cap { run, end, on } => m.mep_cap_end(run, end, on).map(|_| None),
+        Fit::Transition { run, at, size } => m.mep_insert_transition(run, at, size).map(Some),
     }
+}
+
+/// Inserts what the window describes as one undo step.
+pub fn apply(ed: &mut Editor, w: &Win) -> Result<(), Error> {
+    let f = fit_of(&ed.model.mep_run(w.run)?, w)?;
+    ed.run_op(OpFn(Arc::new(move |m| insert(m, &f).map(drop))))
 }
 
 fn say_error(cat: &Catalog, e: &Error) -> String {
