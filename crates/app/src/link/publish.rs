@@ -314,6 +314,21 @@ fn build(
     })
 }
 
+/// The keys minted into a copy are journal entries stamped at random. Stamps from the revision id
+/// and the entry, and a rebuilt file without the stale bytes of the random ones, make the copy of
+/// an unchanged input with a fixed identity the same bytes on every run.
+fn fix_key_stamps(copy: &Path, top: i64, revision_id: &str) -> Result<(), ddc_model::Error> {
+    let m = ddc_model::Model::open(&copy.to_string_lossy())?;
+    let seqs: Vec<i64> = m.sql().prepare("SELECT seq FROM op WHERE seq > ?1")?.query_map([top], |r| r.get(0))?.collect::<Result<_, _>>()?;
+    for seq in seqs {
+        // FNV-1a: the same in every build, unlike the std hasher
+        let h = format!("{revision_id}|{seq}").bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3));
+        m.sql().execute("UPDATE op SET stamp = ?1 WHERE seq = ?2", [(h >> 1) as i64 | 1, seq])?;
+    }
+    m.sql().execute_batch("VACUUM")?;
+    Ok(())
+}
+
 /// A package built in memory, before anything is written.
 struct Packed {
     zip: Vec<u8>,
@@ -389,10 +404,7 @@ fn assemble(
             let copy = work.join("model.ddc");
             ed.save_project_as(&copy).map_err(|e| PubError { kind: "output", msg: format!("model copy: {e}"), details: None })?;
             if minted && !saved {
-                // the journal entries of the keys carry random stamps: fixed ones keep the package of
-                // an unchanged file the same from run to run
-                let m = ddc_model::Model::open(&copy.to_string_lossy()).map_err(|e| internal(format!("model copy: {e}")))?;
-                m.sql().execute("UPDATE op SET stamp = seq WHERE seq > ?1", [journal_top]).map_err(|e| internal(format!("model copy: {e}")))?;
+                fix_key_stamps(&copy, journal_top, revision_id).map_err(|e| internal(format!("model copy: {e}")))?;
             }
             (saved, std::fs::read(&copy).map_err(|e| internal(format!("model copy: {e}")))?)
         }
