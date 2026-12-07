@@ -111,5 +111,9 @@
  "shv.fld.iso.document_type": "Вид документ",
  "shv.fld.iso.status": "Статус на документа",
  "shv.fld.iso.revision": "Ревизия",
- "shv.fld.iso.issue_date": "Дата на издаване"
+ "shv.fld.iso.issue_date": "Дата на издаване",
+ "shv.no_sheets.make_plans": "Създай листове с планове",
+ "shv.no_sheets.new_sheet": "Нов лист…",
+ "shv.no_sheets.why": "Печатът и ревизиите изискват лист. Създайте наведнъж по лист с план за всяко ниво или подгответе лист сами.",
+ "shv.no_sheets.nothing": "Още никое ниво няма елементи за чертане"
 }

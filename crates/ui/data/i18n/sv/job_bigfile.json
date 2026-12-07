@@ -42,5 +42,7 @@
  "job.dxf.kind.leader": "hänvisningar",
  "job.dxf.kind.solid": "solider",
  "job.dxf.kind.proxy": "proxyobjekt",
- "job.dxf.kind.others": "övriga objekt"
+ "job.dxf.kind.others": "övriga objekt",
+ "job.title.export": "Export",
+ "job.stage.ai_tool": "Kör ett assistentverktyg"
 }

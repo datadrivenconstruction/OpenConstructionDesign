@@ -122,5 +122,8 @@
  "sheets.std.iso.approver": "Goedgekeurd door",
  "sheets.std.gost.chief": "Hoofdingenieur",
  "sheets.std.gost.doc_no": "Doc.nr.",
- "sheets.std.iso.document_type": "Documenttype"
+ "sheets.std.iso.document_type": "Documenttype",
+ "sheets.cloud.hint": "Revisiewolk: klik punten rond de wijziging boven een aanzicht, Enter plaatst hem, Esc annuleert",
+ "sheets.cloud.few": "Een wolk heeft minstens 3 punten nodig",
+ "sheets.cloud.no_view": "Begin de wolk boven een aanzicht dat op het blad staat"
 }

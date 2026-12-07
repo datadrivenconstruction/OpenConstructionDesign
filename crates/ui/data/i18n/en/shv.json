@@ -105,5 +105,9 @@
  "shv.fld.iso.document_type": "Document type",
  "shv.fld.iso.status": "Document status",
  "shv.fld.iso.revision": "Revision",
- "shv.fld.iso.issue_date": "Date of issue"
+ "shv.fld.iso.issue_date": "Date of issue",
+ "shv.no_sheets.make_plans": "Make plan sheets",
+ "shv.no_sheets.new_sheet": "New sheet…",
+ "shv.no_sheets.why": "Printing and revisions need a sheet. Make a plan sheet per level at once, or set up a sheet yourself.",
+ "shv.no_sheets.nothing": "No level has elements to draw yet"
 }

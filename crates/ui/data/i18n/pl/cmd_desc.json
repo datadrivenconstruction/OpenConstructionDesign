@@ -246,5 +246,6 @@
  "cmd.ann.number.desc": "Numeruje elementy po kolei. Klikaj elementy w żądanej kolejności.",
  "cmd.data.clash_report.desc": "Tworzy raport znalezionych kolizji. Najpierw uruchom wyszukiwanie kolizji.",
  "cmd.mod.demolish.desc": "Oznacza zaznaczone elementy jako rozebrane w bieżącej fazie. Najpierw zaznacz elementy.",
- "cmd.mgr.project_params.desc": "Otwiera parametry projektu — dodawanie i edycja parametrów dla kategorii."
+ "cmd.mgr.project_params.desc": "Otwiera parametry projektu: dodawanie i edycja parametrów dla kategorii.",
+ "cmd.view.plan_sheets.desc": "Arkusz rzutu dla każdej kondygnacji z elementami, w jednym kroku: zestaw rysunków tylko z rzutami"
 }

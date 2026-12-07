@@ -42,11 +42,15 @@ mod print;
 mod print_job;
 mod print_view;
 mod props;
+pub mod rev_cloud;
 #[cfg(test)]
 mod ux56c_tests;
+#[cfg(test)]
+mod no_sheets_tests;
 
 pub use dset::{
-    build_drawing_set, mark_prefix, marks_to_assign, plan_drawing_set, plan_drawing_set_in, project_standard, DsetDialog,
+    build_drawing_set, mark_prefix, marks_to_assign, plan_drawing_set, plan_drawing_set_in, preview_cancel as dset_preview_cancel,
+    preview_view as dset_preview_view, project_standard, DsetDialog,
 };
 pub use pens_ui::{delete as delete_pen_set, import_text as import_pen_set_text, save as save_pen_set, PenEditor};
 use print::print_window;
@@ -124,6 +128,8 @@ pub struct Sheets {
     refs: Option<((u64, u64), Vec<ViewPlacement>)>,
     /// Sheet delete waiting for the user's answer.
     del_ask: Option<DelAsk>,
+    /// A revision cloud being drawn: its points on the sheet, mm.
+    cloud: Option<Vec<[f64; 2]>>,
 }
 
 /// Confirmation card of a sheet delete: what goes away with the sheet.
@@ -265,6 +271,7 @@ pub fn deactivate() {
         s.sel.clear();
         s.drag = None;
         s.crop = None;
+        s.cloud = None;
     });
 }
 
@@ -948,6 +955,11 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
         ]
     };
 
+    // a revision cloud being drawn owns the clicks and keys
+    if st.cloud.is_some() {
+        rev_cloud::canvas(ui, ed, st, &resp, &c.placed, &vps, &to_m, &to_s, &painter, t.accent, ru);
+        return;
+    }
     let press = ui.input(|i| i.pointer.press_origin());
     if resp.drag_started_by(egui::PointerButton::Primary) {
         st.pan = false;
@@ -2626,9 +2638,7 @@ fn cmd_place_legend(app: &mut EditorApp) {
 
 fn cmd_issue(app: &mut EditorApp) {
     if app.ed.model.sheets().map(|v| v.is_empty()).unwrap_or(true) {
-        let ru = app.sh.cat.lang == Lang::Ru;
-        let m = tr(ru, "shv.the_project_has_no_sheets");
-        app.sh.toasts.push(Level::Warning, m, None);
+        offer_sheets(app);
         return;
     }
     let i = issue::Issue::new(&app.ed, active());
@@ -2692,12 +2702,51 @@ fn cmd_sets(app: &mut EditorApp) {
 
 fn cmd_print(app: &mut EditorApp) {
     if app.ed.model.sheets().map(|v| v.is_empty()).unwrap_or(true) {
-        let ru = app.sh.cat.lang == Lang::Ru;
-        let m = tr(ru, "shv.the_project_has_no_sheets");
-        app.sh.toasts.push(Level::Warning, m, None);
+        offer_sheets(app);
         return;
     }
     with(|s| s.print = Some(Print::new(s.active)));
+}
+
+/// Plan sheets for every level with elements, at once: the assistant's `create_drawing_set`
+/// with plans only, the same options and the same build.
+pub const PLAN_SHEETS_CMD: &str = "view.plan_sheets";
+
+/// The sheet ids `PLAN_SHEETS_CMD` made, in order; one undo step.
+pub fn plan_sheets_now(ed: &mut Editor, ui: Lang) -> Result<Vec<i64>, String> {
+    let a = serde_json::json!({ "sections": false, "elevations": false, "schedules": false });
+    let (o, _) = crate::ai::dset_tool::options_for(&ed.model, &a, ui.code())?;
+    build_drawing_set(ed, o, ui)
+}
+
+/// Print or a revision with no sheet to take: a way on instead of a dead end.
+fn offer_sheets(app: &mut EditorApp) {
+    let c = &app.sh.cat;
+    let acts = vec![
+        ddc_ui::notify::ToastAction::new(c.t("shv.no_sheets.make_plans"), PLAN_SHEETS_CMD, true),
+        ddc_ui::notify::ToastAction::new(c.t("shv.no_sheets.new_sheet"), "view.sheet", false),
+    ];
+    let (title, why) = (c.t("shv.the_project_has_no_sheets"), c.t("shv.no_sheets.why"));
+    app.sh.toasts.push_choice(Level::Warning, title, Some(why), acts);
+}
+
+fn cmd_plan_sheets(app: &mut EditorApp) {
+    let made = plan_sheets_now(&mut app.ed, app.sh.cat.lang);
+    let (c, toasts) = (&app.sh.cat, &mut app.sh.toasts);
+    match made {
+        Ok(ids) if !ids.is_empty() => {
+            // the plans were asked for: the first plan sheet, not the set's general sheet
+            let plan = |i: &i64| {
+                app.ed.model.viewports(*i).is_ok_and(|v| v.iter().any(|(_, d)| matches!(d.view, ViewRef::Plan { .. })))
+            };
+            let first = ids.iter().copied().find(plan).unwrap_or(ids[0]);
+            with(|st| open_sheet(st, first));
+            let m = format!("{}: {}", c.t("shv.sheets_created"), ids.len());
+            toasts.push_cmd(Level::Success, m, c.t("cmd.view.print_sheets"), "view.print_sheets");
+        }
+        Ok(_) => toasts.push(Level::Warning, c.t("shv.no_sheets.nothing"), None),
+        Err(e) => toasts.push(Level::Error, e, None),
+    }
 }
 
 pub fn register(app: &mut EditorApp) {
@@ -2711,6 +2760,7 @@ pub fn register(app: &mut EditorApp) {
     app.register_command("view.print_sheets", cmd_print);
     app.register_command("data.export_pdf", cmd_print);
     app.register_command("view.issue_revision", cmd_issue);
+    app.register_command(PLAN_SHEETS_CMD, cmd_plan_sheets);
     app.register_command("view.place_sheet_list", cmd_place_sheet_list);
     app.register_command("view.place_legend", cmd_place_legend);
 }
@@ -2815,6 +2865,9 @@ pub fn demo(app: &mut EditorApp, what: &str) -> Result<(), String> {
             _ => {}
         }
     });
+    if what == "cloud" || what == "cloud_draw" {
+        demo_cloud(&mut app.ed, a, what == "cloud_draw")?;
+    }
     match what {
         "props" => {
             let d = app.ed.model.sheet(a).map_err(|e| e.to_string())?;
@@ -2828,6 +2881,39 @@ pub fn demo(app: &mut EditorApp, what: &str) -> Result<(), String> {
         _ => {}
     }
     Ok(())
+}
+
+/// The demo sheet with revisions A and B and a B cloud in its first plan view; `drawing` leaves a
+/// cloud half drawn on the sheet instead.
+fn demo_cloud(ed: &mut Editor, sheet: i64, drawing: bool) -> Result<(), String> {
+    let rev = |mark: &str, date: &str, d: &str| ddc_model::Revision {
+        mark: mark.into(),
+        date: date.into(),
+        description: d.into(),
+        author: "AB".into(),
+    };
+    let revs = vec![rev("A", "01.12.26", "Issue"), rev("B", "06.12.26", "Stair moved")];
+    op_in(ed, false, move |m| m.set_revisions(sheet, &revs))?;
+    let vps = ed.model.viewports(sheet).map_err(|e| e.to_string())?;
+    let Some((_, def)) = vps.into_iter().find(|v| matches!(v.1.view, ViewRef::Plan { .. })) else {
+        return Ok(());
+    };
+    let ViewRef::Plan { level, .. } = def.view else { return Ok(()) };
+    let e = io::view_drawing(&ed.model, &def).map(|d| io::extent(&d)).map_err(|e| e.to_string())?;
+    let (w, h) = (e[2] - e[0], e[3] - e[1]);
+    let ring = vec![
+        (e[0] + w * 0.35, e[1] + h * 0.3),
+        (e[0] + w * 0.65, e[1] + h * 0.3),
+        (e[0] + w * 0.65, e[1] + h * 0.7),
+        (e[0] + w * 0.35, e[1] + h * 0.7),
+    ];
+    if drawing {
+        let (cx, cy) = (def.center.0, def.center.1);
+        with(|st| st.cloud = Some(vec![[cx - 20.0, cy - 15.0], [cx + 20.0, cy - 15.0], [cx + 20.0, cy + 15.0]]));
+        return Ok(());
+    }
+    let view = ddc_model::AnnoView::Plan(level);
+    op_in(ed, false, move |m| m.add_revision_cloud(view, &ring, "B", None).map(|_| ()))
 }
 
 /// Builds demo sheets with names from `names`; returns the first sheet, the set and the first view.

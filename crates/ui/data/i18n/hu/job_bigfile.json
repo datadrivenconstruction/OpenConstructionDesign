@@ -42,5 +42,7 @@
  "job.dxf.kind.leader": "kihúzóvonalak",
  "job.dxf.kind.solid": "testek",
  "job.dxf.kind.proxy": "proxy objektumok",
- "job.dxf.kind.others": "egyéb elemek"
+ "job.dxf.kind.others": "egyéb elemek",
+ "job.title.export": "Exportálás",
+ "job.stage.ai_tool": "Az asszisztens eszköze fut"
 }

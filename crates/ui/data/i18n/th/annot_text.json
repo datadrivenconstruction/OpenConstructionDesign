@@ -27,7 +27,6 @@
  "annot_text.opt.boundary": "ขอบเขต",
  "annot_text.opt.next_ring": "เส้นชั้นถัดไป",
  "annot_text.opt.flip": "พลิก",
- "annot_text.opt.mark": "เครื่องหมาย",
  "annot_text.opt.edit_text": "แก้ไขข้อความ",
  "annot_text.opt.add_leader": "เพิ่มเส้นชี้",
  "annot_text.opt.scale": "มาตราส่วนมุมมอง",
@@ -88,5 +87,7 @@
  "undo.anno.modify": "แก้ไขคำอธิบายประกอบ",
  "undo.sheet.items": "แก้ไขชีต",
  "annot_text.dim_no_straight": "ไม่มีผนังตรงให้ใส่ขนาด",
- "annot_text.dim_done_skipped": "ขนาดในมุมมอง: {n}; ข้ามผนังที่ไม่ตรง: {skipped}"
+ "annot_text.dim_done_skipped": "ขนาดในมุมมอง: {n}; ข้ามผนังที่ไม่ตรง: {skipped}",
+ "annot_text.opt.revision": "การแก้ไข",
+ "annot_text.opt.no_revision": "ยังไม่มีการแก้ไข: ออกการแก้ไขบนแผ่นงานก่อน"
 }

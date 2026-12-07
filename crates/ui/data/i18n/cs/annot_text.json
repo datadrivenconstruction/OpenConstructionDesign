@@ -27,7 +27,6 @@
  "annot_text.opt.boundary": "Hranice",
  "annot_text.opt.next_ring": "Další kontura",
  "annot_text.opt.flip": "Překlopit",
- "annot_text.opt.mark": "Značka",
  "annot_text.opt.edit_text": "Upravit text",
  "annot_text.opt.add_leader": "Přidat odkaz",
  "annot_text.opt.scale": "Měřítko pohledu",
@@ -88,5 +87,7 @@
  "undo.anno.modify": "Upravit anotace",
  "undo.sheet.items": "Upravit list",
  "annot_text.dim_no_straight": "Žádné přímé stěny ke kótování",
- "annot_text.dim_done_skipped": "Kóty v pohledu: {n}; stěny přeskočeny (nejsou přímé): {skipped}"
+ "annot_text.dim_done_skipped": "Kóty v pohledu: {n}; stěny přeskočeny (nejsou přímé): {skipped}",
+ "annot_text.opt.revision": "Revize",
+ "annot_text.opt.no_revision": "Zatím žádné revize: nejprve vydejte revizi na výkresovém listu"
 }

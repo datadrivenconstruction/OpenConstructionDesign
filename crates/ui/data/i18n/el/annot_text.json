@@ -27,7 +27,6 @@
  "annot_text.opt.boundary": "Όριο",
  "annot_text.opt.next_ring": "Επόμενο περίγραμμα",
  "annot_text.opt.flip": "Αναστροφή",
- "annot_text.opt.mark": "Σήμανση",
  "annot_text.opt.edit_text": "Επεξεργασία κειμένου",
  "annot_text.opt.add_leader": "Προσθήκη γραμμής υπόδειξης",
  "annot_text.opt.scale": "Κλίμακα προβολής",
@@ -88,5 +87,7 @@
  "undo.anno.modify": "Επεξεργασία σχολίων",
  "undo.sheet.items": "Επεξεργασία φύλλου",
  "annot_text.dim_no_straight": "Δεν υπάρχουν ευθύγραμμοι τοίχοι για διαστάσεις",
- "annot_text.dim_done_skipped": "Διαστάσεις στην προβολή: {n}· τοίχοι που παραλείφθηκαν (μη ευθύγραμμοι): {skipped}"
+ "annot_text.dim_done_skipped": "Διαστάσεις στην προβολή: {n}· τοίχοι που παραλείφθηκαν (μη ευθύγραμμοι): {skipped}",
+ "annot_text.opt.revision": "Αναθεώρηση",
+ "annot_text.opt.no_revision": "Δεν υπάρχουν ακόμη αναθεωρήσεις: εκδώστε πρώτα μία σε φύλλο"
 }

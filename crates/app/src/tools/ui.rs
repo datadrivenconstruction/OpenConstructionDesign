@@ -631,8 +631,8 @@ fn stair_preview(
     let o = stair::origin(a, p0, cur);
     let n = v2(-u.y, u.x) * (a.opts.width / 2.0);
     let (placed, total) = stair::count(a, len);
-    let run = (placed.saturating_sub(1)) as f64 * stair::TREAD;
-    let full = (total.saturating_sub(1)) as f64 * stair::TREAD;
+    let run = (placed.saturating_sub(1)) as f64 * a.opts.tread;
+    let full = (total.saturating_sub(1)) as f64 * a.opts.tread;
     let ghost = [o + n, o + n + u * full, o - n + u * full, o - n];
     p.add(egui::Shape::closed_line(
         ghost.iter().map(|q| to_s(*q)).collect(),
@@ -641,7 +641,7 @@ fn stair_preview(
     let body = [o + n, o + n + u * run, o - n + u * run, o - n];
     poly(p, body.iter().map(|q| to_s(*q)).collect(), fill, st);
     for k in 1..placed {
-        let x = o + u * (k as f64 * stair::TREAD);
+        let x = o + u * (k as f64 * a.opts.tread);
         p.line_segment([to_s(x + n), to_s(x - n)], Stroke::new(1.0, st.color));
     }
     p.arrow(

@@ -7,7 +7,7 @@ use crate::checks::norm_pack::NormPack;
 use crate::checks::{CheckScope, NormLocale};
 use crate::{LayerSpec, OpeningSpec, RailingHost, RailingSpec, WallSpec};
 
-const TODAY: &str = "2026-12-03";
+const TODAY: &str = "2026-12-06";
 const LICENCES: [&str; 14] = [
     "BOE legal notice, reuse licence of 27 Jun 2024",
     "CC BY 4.0",

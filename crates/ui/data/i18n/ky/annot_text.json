@@ -27,7 +27,6 @@
  "annot_text.opt.boundary": "Чек",
  "annot_text.opt.next_ring": "Кийинки контур",
  "annot_text.opt.flip": "Оодаруу",
- "annot_text.opt.mark": "Белги",
  "annot_text.opt.edit_text": "Текстти түзөтүү",
  "annot_text.opt.add_leader": "Жетектөөчү сызык кошуу",
  "annot_text.opt.scale": "Көрүнүш масштаби",
@@ -88,5 +87,7 @@
  "undo.anno.modify": "Аннотацияларды түзөтүү",
  "undo.sheet.items": "Варакты түзөтүү",
  "annot_text.dim_no_straight": "Өлчөө үчүн түз дубалдар жок",
- "annot_text.dim_done_skipped": "Көрүнүштөгү өлчөмдөр: {n}; түз эмес дубалдар өткөрүлдү: {skipped}"
+ "annot_text.dim_done_skipped": "Көрүнүштөгү өлчөмдөр: {n}; түз эмес дубалдар өткөрүлдү: {skipped}",
+ "annot_text.opt.revision": "Ревизия",
+ "annot_text.opt.no_revision": "Азырынча ревизия жок: адегенде баракта ревизия чыгарыңыз"
 }

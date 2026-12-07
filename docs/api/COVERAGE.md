@@ -2,20 +2,19 @@
 
 Generated from `crates/ai/data/ui_coverage.tsv` by `crates/ai/tests/ui_coverage.rs`;
 edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
+Every interactive command is one row below, with one of these kinds.
 
-585 commands: 139 with an API tool, 321 UI-only, 125 model edits without an API form yet.
-
-| Kind | Meaning | Commands |
-|---|---|---|
-| api | an API tool does the same | 139 |
-| view | UI-only: changes the view or the display, not the model | 109 |
-| nav | UI-only: moves around the project: views, levels, tabs | 36 |
-| dialog | UI-only: opens a window; its edits are their own commands | 85 |
-| select | UI-only: changes the selection, which the API names by reference instead | 14 |
-| file | UI-only: opens, saves or exchanges files on the person's disk | 25 |
-| session | UI-only: drives the editor session: tool state, undo, chat, panels | 49 |
-| clipboard | UI-only: the system clipboard, which the API replaces with copy_elements | 3 |
-| gap | edits the model, no API form yet | 125 |
+| Kind | Meaning |
+|---|---|
+| api | an API tool does the same |
+| view | UI-only: changes the view or the display, not the model |
+| nav | UI-only: moves around the project: views, levels, tabs |
+| dialog | UI-only: opens a window; its edits are their own commands |
+| select | UI-only: changes the selection, which the API names by reference instead |
+| file | UI-only: opens, saves or exchanges files on the person's disk |
+| session | UI-only: drives the editor session: tool state, undo, chat, panels |
+| clipboard | UI-only: the system clipboard, which the API replaces with copy_elements |
+| gap | edits the model, no API form yet |
 
 | Command | Kind | API tool or model call | Note |
 |---|---|---|---|
@@ -43,7 +42,7 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `ai.settings` | dialog |  | opens AI settings |
 | `ai.show_draft` | view |  | shows draft preview in scene |
 | `ai.what_sent` | dialog |  | shows data sent to model |
-| `ann.cloud` | gap | `m.add_anno` | revision cloud annotation |
+| `ann.cloud` | api | `add_revision_cloud` | revision cloud annotation |
 | `ann.detail` | gap | `m.add_anno` | detail region annotation |
 | `ann.detail_line` | gap | `m.add_anno` | detail line annotation |
 | `ann.dim` | gap | `m.add_dims` | linear dimension tool |
@@ -562,6 +561,7 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `view.place_sheet_list` | gap | `m.add_viewport` | place sheet list on sheet |
 | `view.plan` | nav |  | switch to plan |
 | `view.plan_here` | nav |  | switch to plan |
+| `view.plan_sheets` | api | `create_drawing_set` | plan sheets for all levels; the drawing set with plans only |
 | `view.print_sheets` | dialog |  | opens print window |
 | `view.projection` | view |  | ortho/perspective camera |
 | `view.range` | dialog |  | opens view range window |

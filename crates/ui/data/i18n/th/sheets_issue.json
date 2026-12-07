@@ -122,5 +122,8 @@
  "sheets.std.iso.approver": "อนุมัติโดย",
  "sheets.std.gost.chief": "วิศวกรหลัก",
  "sheets.std.gost.doc_no": "เลขที่เอกสาร",
- "sheets.std.iso.document_type": "ประเภทเอกสาร"
+ "sheets.std.iso.document_type": "ประเภทเอกสาร",
+ "sheets.cloud.hint": "เมฆการแก้ไข: คลิกจุดรอบการเปลี่ยนแปลงบนมุมมอง Enter เพื่อวาง Esc เพื่อยกเลิก",
+ "sheets.cloud.few": "เมฆต้องมีอย่างน้อย 3 จุด",
+ "sheets.cloud.no_view": "เริ่มเมฆบนมุมมองที่วางไว้บนแผ่นงาน"
 }

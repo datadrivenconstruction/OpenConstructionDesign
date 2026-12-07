@@ -27,7 +27,6 @@
  "annot_text.opt.boundary": "Контур",
  "annot_text.opt.next_ring": "Следующий контур",
  "annot_text.opt.flip": "Отразить",
- "annot_text.opt.mark": "Метка",
  "annot_text.opt.edit_text": "Изменить текст",
  "annot_text.opt.add_leader": "Добавить выноску",
  "annot_text.opt.scale": "Масштаб вида",
@@ -88,5 +87,7 @@
  "undo.anno.modify": "Правка аннотаций",
  "undo.sheet.items": "Правка листа",
  "annot_text.dim_no_straight": "Нет прямых стен для размеров",
- "annot_text.dim_done_skipped": "Размеров на виде: {n}; пропущено стен (не прямые): {skipped}"
+ "annot_text.dim_done_skipped": "Размеров на виде: {n}; пропущено стен (не прямые): {skipped}",
+ "annot_text.opt.revision": "Ревизия",
+ "annot_text.opt.no_revision": "Ревизий пока нет: сначала выпустите ревизию на листе"
 }

@@ -42,5 +42,7 @@
  "job.dxf.kind.leader": "vodilice",
  "job.dxf.kind.solid": "tijela",
  "job.dxf.kind.proxy": "proxy objekti",
- "job.dxf.kind.others": "ostali entiteti"
+ "job.dxf.kind.others": "ostali entiteti",
+ "job.title.export": "Izvoz",
+ "job.stage.ai_tool": "Pokreće se alat asistenta"
 }

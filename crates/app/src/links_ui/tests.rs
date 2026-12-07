@@ -392,3 +392,51 @@ fn read_only_note_uses_the_secondary_text_token() {
     assert!(!body.contains("ui.weak("), "weak text for the read-only note");
     assert!(body.contains("text_secondary"));
 }
+
+/// A link clash check is back at once with its card, levels counted and Cancel; done, its rows
+/// are on the page; cancelled, nothing is reported and the model is as it was.
+#[test]
+fn a_link_clash_runs_off_the_ui_thread_and_a_cancel_reports_nothing() {
+    use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+    use std::time::Instant;
+    let d = link_model(&[((2.5, -2.0), (2.5, 2.0))]);
+    for cancel in [true, false] {
+        let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+        walls(&mut a.ed, &[((0.0, 0.0), (5.0, 0.0))]);
+        let before = (a.ed.model.content_hash().unwrap(), a.ed.model.change_head(), a.ed.undo_len());
+        let go = Arc::new(AtomicBool::new(false));
+        crate::export_job::HOLD.with(|h| *h.borrow_mut() = Some(go.clone()));
+        let t = Instant::now();
+        assert!(clash::start(&mut a, 7, d.elems.clone(), Transform::default(), clash_done));
+        assert!(t.elapsed() < Duration::from_millis(500), "the UI thread waited {:?}", t.elapsed());
+        let v = crate::shell::tasks_ui::current(&a).expect("the card shows the check");
+        assert_eq!((v.title, v.cancellable), (clash::TITLE, true));
+        assert!(clash::running(&a));
+        if cancel {
+            crate::shell::tasks_ui::cancel(&mut a);
+        }
+        go.store(true, Relaxed);
+        while a.export_job.is_some() {
+            assert!(t.elapsed() < Duration::from_secs(60), "the check never ended");
+            crate::export_job::pump(&mut a);
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        let after = (a.ed.model.content_hash().unwrap(), a.ed.model.change_head(), a.ed.undo_len());
+        assert_eq!(after, before, "the check only reads the model");
+        if cancel {
+            assert!(a.links.clash.is_none(), "a cancel reports no clashes");
+        } else {
+            let (link, rows) = a.links.clash.as_ref().expect("rows");
+            assert_eq!((*link, rows.len()), (7, 1));
+        }
+    }
+}
+
+/// A failed check is a failure, never "no clashes".
+#[test]
+fn a_failed_link_clash_is_not_an_empty_list() {
+    let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+    clash_done(&mut a, 7, Err(crate::jobs::internal_error()));
+    assert!(a.links.clash.is_none());
+    assert!(a.ed.status.as_deref().unwrap_or("").starts_with(&a.sh.cat.t("links.clash.failed")));
+}

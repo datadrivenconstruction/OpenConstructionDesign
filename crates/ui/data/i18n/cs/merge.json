@@ -69,5 +69,6 @@
  "options.accepted": "Varianta přijata: ponecháno {kept} prvků, odstraněno {removed}.",
  "links.changed": "Soubor se změnil.",
  "links.changed_toast": "Propojený soubor „{name}“ se změnil. Až budete připraveni, načtěte ho znovu v Odkazy.",
- "links.later": "Později"
+ "links.later": "Později",
+ "merge.by_key": "Žádná společná historie: prvky se párují podle GlobalId, smazání se nerozpozná."
 }

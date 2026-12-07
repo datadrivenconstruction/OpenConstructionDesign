@@ -69,5 +69,6 @@
  "options.accepted": "Opcja zaakceptowana: zachowano {kept} elementów, usunięto {removed}.",
  "links.changed": "Plik się zmienił.",
  "links.changed_toast": "Połączony plik „{name}” się zmienił. Wczytaj go ponownie w Powiązaniach, gdy będziesz gotów.",
- "links.later": "Później"
+ "links.later": "Później",
+ "merge.by_key": "Brak wspólnej historii: elementy dopasowano po GlobalId, usunięcia nie są wykrywane."
 }

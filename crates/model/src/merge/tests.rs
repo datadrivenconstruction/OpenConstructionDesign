@@ -614,3 +614,62 @@ fn work_wanted_by_the_colleague_arrives_with_its_place_and_fact() {
     assert_eq!(e.facts[0].value.spec.value, "2");
     mine.assert_integrity();
 }
+
+#[test]
+fn a_copy_without_shared_history_merges_by_global_id_and_deletes_nothing() {
+    let d = Dir::new();
+    let (mut mine, theirs, c) = start_with(&d, |m, c| {
+        for w in c.walls {
+            m.ensure_element_key("wall", w).unwrap();
+        }
+    });
+    drop(theirs);
+    // the colleague's copy came another way: another project tag and no journal
+    {
+        let db = rusqlite::Connection::open(d.file("theirs.ddc")).unwrap();
+        db.execute_batch("UPDATE meta SET value=value+1 WHERE key='project_uid'; DELETE FROM op;").unwrap();
+    }
+    let mut theirs = open(&d.file("theirs.ddc"));
+    let w = c.walls[0];
+    mine.set_wall_type(w, c.types.1).unwrap();
+    set_len(&mut theirs, w, 0.0, 7.0);
+    theirs.add_wall(&wall_spec(60.0, c.level, c.types.0)).unwrap();
+    theirs.delete_wall(c.walls[2]).unwrap();
+    drop(theirs);
+
+    let p = prepare(&mine, &d);
+    assert!(p.by_key);
+    let plan = mine.merge_preview(&p).unwrap();
+    let cf: Vec<_> = plan.conflicts.iter().filter(|x| x.table == "wall").collect();
+    assert_eq!(cf.iter().map(|x| x.id).collect::<Vec<_>>(), [w], "only the wall both copies changed: {plan:?}");
+    assert_eq!(cf[0].case, MergeCase::AddAdd);
+    assert_eq!(plan.deleted, 0, "no common history: a deletion there is not detected");
+    let walls = count(&mine, "wall");
+    let head = super::head(&mine.db).unwrap();
+    let rep = mine.merge_apply(&p, &plan, &[("wall".into(), w, Pick::Theirs)]).unwrap();
+    assert_eq!(rep.took_theirs, 1);
+    assert_eq!(count(&mine, "wall"), walls + 1, "the new wall added, the one deleted there kept");
+    assert_eq!(axis_b(&mine, w), Some((7.0, 0.0)));
+    assert!(axis_b(&mine, c.walls[2]).is_some());
+    mine.undo().unwrap();
+    assert_eq!(count(&mine, "wall"), walls, "one undo step");
+    assert_eq!(super::head(&mine.db).unwrap(), head);
+}
+
+#[test]
+fn an_unrelated_file_with_no_key_in_common_is_still_refused() {
+    let d = Dir::new();
+    let mut mine = open(&d.file("mine.ddc"));
+    let l = mine.add_level("L1", 0.0).unwrap();
+    let t = mine.add_wall_type("t", &[LayerSpec { material: "brick".into(), thickness: 0.2 }]).unwrap();
+    let w = mine.add_wall(&wall_spec(0.0, l, t)).unwrap();
+    mine.ensure_element_key("wall", w).unwrap();
+    let mut other = open(&d.file("theirs.ddc"));
+    let l2 = other.add_level("L1", 0.0).unwrap();
+    let t2 = other.add_wall_type("t", &[LayerSpec { material: "brick".into(), thickness: 0.2 }]).unwrap();
+    let w2 = other.add_wall(&wall_spec(5.0, l2, t2)).unwrap();
+    other.set_prop("wall", w2, crate::keys::MINTED_PROP, Some((rusqlite::types::Value::Text("x/other".into()), ""))).unwrap();
+    drop(other);
+    let r = prepare_merge(&mine.merge_lineage().unwrap(), &d.file("theirs.ddc"), &d.file("work"));
+    assert!(matches!(r, Err(MergeError::NoCommonBase)), "{r:?}");
+}

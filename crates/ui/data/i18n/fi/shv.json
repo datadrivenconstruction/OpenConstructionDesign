@@ -111,5 +111,9 @@
  "shv.fld.iso.document_type": "Asiakirjatyyppi",
  "shv.fld.iso.status": "Asiakirjan tila",
  "shv.fld.iso.revision": "Revisio",
- "shv.fld.iso.issue_date": "Julkaisupäivä"
+ "shv.fld.iso.issue_date": "Julkaisupäivä",
+ "shv.no_sheets.make_plans": "Luo pohjapiirustuslehdet",
+ "shv.no_sheets.new_sheet": "Uusi lehti…",
+ "shv.no_sheets.why": "Tulostus ja revisiot tarvitsevat lehden. Luo heti pohjapiirustuslehti kullekin kerrokselle tai valmistele lehti itse.",
+ "shv.no_sheets.nothing": "Missään kerroksessa ei vielä ole piirrettäviä elementtejä"
 }

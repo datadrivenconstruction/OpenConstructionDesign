@@ -69,5 +69,6 @@
  "options.accepted": "Változat elfogadva: {kept} elem megtartva, {removed} eltávolítva.",
  "links.changed": "A fájl megváltozott.",
  "links.changed_toast": "A(z) „{name}” csatolt fájl megváltozott. Ha készen áll, töltse újra a Hivatkozások panelen.",
- "links.later": "Később"
+ "links.later": "Később",
+ "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected."
 }

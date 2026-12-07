@@ -1,0 +1,36 @@
+{
+ "id": "ca",
+ "parent": "generic",
+ "level": "country",
+ "sources": {
+  "NBC": {
+   "title": "National Building Code of Canada 2020, volume 2 (part 9, housing and small buildings)",
+   "edition": "2020, second printing",
+   "url": "https://nrc-publications.canada.ca/eng/view/ft/?id=515340b5-f4e0-4798-be69-692e4ec423e8",
+   "licence": "Crown copyright, free download",
+   "attribution": "Source: National Research Council of Canada",
+   "read_on": "2026-12-06",
+   "may_ship": "lawyer_check"
+  }
+ },
+ "values": [],
+ "ask": [
+  {
+   "key": "guard.height_min",
+   "source": "NBC"
+  },
+  {
+   "key": "guard.gap_max",
+   "source": "NBC"
+  },
+  {
+   "key": "stair.riser_max",
+   "source": "NBC"
+  },
+  {
+   "key": "stair.tread_min",
+   "source": "NBC"
+  }
+ ],
+ "links": []
+}

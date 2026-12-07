@@ -69,5 +69,6 @@
  "options.accepted": "Вариантът е приет: запазени {kept} елемента, премахнати {removed}.",
  "links.changed": "Файлът е променен.",
  "links.changed_toast": "Свързаният файл „{name}“ е променен. Презаредете го в Връзки, когато сте готови.",
- "links.later": "По-късно"
+ "links.later": "По-късно",
+ "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected."
 }

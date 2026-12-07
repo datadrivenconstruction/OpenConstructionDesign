@@ -44,7 +44,7 @@ built-in assistant, connect an agent over MCP or script it from the command line
 arrives as a preview, and nothing touches your model until you press **Apply**.
 
 > [!NOTE]
-> Latest release: **v1.7.2** ([release notes](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/tag/v1.7.2),
+> Latest release: **v1.7.3** ([release notes](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/tag/v1.7.3),
 > [changelog](CHANGELOG.md)). The project format, APIs and interface can still change between
 > releases. Keep the originals of the files you open and an IFC export for long-term storage.
 
@@ -52,7 +52,7 @@ arrives as a preview, and nothing touches your model until you press **Apply**.
 
 ### Desktop
 
-Download from the [v1.7.2 release](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/tag/v1.7.2),
+Download from the [v1.7.3 release](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/tag/v1.7.3),
 unpack and start `ddc-app`. Each package also holds the `ddc` command-line tool.
 
 <p align="center">
@@ -83,7 +83,7 @@ looks broken, start `ddc-app --safe-graphics`.
   sample projects, nothing to install.
 - **Inside [OpenConstructionERP](https://github.com/datadrivenconstruction/OpenConstructionERP)**:
   the ERP downloads the signed browser bundle
-  ([v1.7.2-web.1](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/tag/v1.7.2-web.1))
+  ([v1.7.3-web.1](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/tag/v1.7.3-web.1))
   by itself, checks its SHA-256 and minisign signature and opens the editor next to the estimate.
 - **On your own machine**: build it with `bash tools/web/build_bundle.sh`; see [docs/BROWSER.md](docs/BROWSER.md).
 
@@ -95,7 +95,7 @@ view only.
 
 ```sh
 ddc new house.ddc --levels 2                      # an empty project
-ddc tool list                                     # the 144 tools of the assistant's catalog
+ddc tool list                                     # every tool of the assistant's catalog
 ddc tool create_elements @walls.json --project house.ddc --out house2.ddc
 ddc open house2.ddc --export ifc4 house.ifc --export xlsx house.xlsx
 ddc gen --brief crates/io/contract/examples/brief.de-residential.json --out housing.ddc
@@ -157,8 +157,8 @@ undo step and saved to `--out`, never over the input. `ddc run` executes a Lua s
 ## One set of tools for people and AI
 
 Every element is editable by hand and by AI through the same tools. The assistant in the editor,
-an external agent over MCP and `ddc tool` on the command line all call **one catalog of 144
-tools** (65 read, 79 write); there is no second, hidden way into the model. What the AI builds is
+an external agent over MCP and `ddc tool` on the command line all call **one catalog of
+tools** (`ddc tool list` prints it); there is no second, hidden way into the model. What the AI builds is
 ordinary walls, rooms and stairs that you select, move and change by hand, and your hand edits
 are what the AI reads next.
 

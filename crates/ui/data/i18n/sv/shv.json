@@ -111,5 +111,9 @@
  "shv.fld.iso.document_type": "Dokumenttyp",
  "shv.fld.iso.status": "Dokumentstatus",
  "shv.fld.iso.revision": "Ändringsnr",
- "shv.fld.iso.issue_date": "Utgivningsdatum"
+ "shv.fld.iso.issue_date": "Utgivningsdatum",
+ "shv.no_sheets.make_plans": "Skapa planblad",
+ "shv.no_sheets.new_sheet": "Nytt blad…",
+ "shv.no_sheets.why": "Utskrift och revisioner kräver ett blad. Skapa direkt ett planblad per våningsplan, eller ställ in ett blad själv.",
+ "shv.no_sheets.nothing": "Inget våningsplan har element att rita än"
 }

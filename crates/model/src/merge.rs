@@ -7,6 +7,9 @@
 //! set operations over attached files (ATTACH); only elements changed on both sides are loaded into
 //! Rust; the per-field decision is [`crate::source::decide`], the conflict choice is
 //! [`crate::source::Pick`] (same as re-import).
+//! A copy with no shared history (another project tag) is merged by element key, the GlobalId
+//! ([`crate::keys`]): the base is empty, so elements known on both sides and different are
+//! conflicts, the peer's other elements are added, and deletions are not detected.
 //! Preview writes nothing; apply is a single journal operation (one undo).
 //! The peer's new elements get fresh ids in this file; the mapping is stored in `merge_map`, so
 //! merging again creates no copies. Not merged: `src_*`, `geom_join`, `clash_item`, view state
@@ -47,6 +50,8 @@ pub struct Prepared {
     pub tip_hash: i64,
     /// `merge_peer` rows of the peer's file that this model continues.
     pub reverse: Vec<i64>,
+    /// No shared history: elements are matched by key and nothing is deleted.
+    pub by_key: bool,
     /// When the file was prepared (unix s): the merge point is stamped with it, so a redo
     /// replays the same value.
     pub at: i64,

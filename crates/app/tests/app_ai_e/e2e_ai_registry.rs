@@ -67,6 +67,7 @@ fn fixture(id: &str) -> (Editor, i64) {
             let door = add_door(&mut ed, wall, 2.0);
             (ed, door)
         }
+        "add_revision_cloud" => (revised(walls()), 0),
         "trim_lines" | "extend_line" | "align_line" => {
             let mut ed = walls();
             let level = ed.level;
@@ -79,6 +80,15 @@ fn fixture(id: &str) -> (Editor, i64) {
         }
         _ => (walls(), 0),
     }
+}
+
+/// `ed` with a sheet that issued revisions A and B: the list a revision cloud names.
+fn revised(mut ed: Editor) -> Editor {
+    let m = &mut ed.model;
+    let s = m.add_sheet(&ddc_model::SheetDef::new("A-101", "Plan")).unwrap();
+    let rev = |mark: &str, d: &str| ddc_model::Revision { mark: mark.into(), description: d.into(), ..Default::default() };
+    m.set_revisions(s, &[rev("A", "Issue"), rev("B", "Stair moved")]).unwrap();
+    ed
 }
 
 fn code_of(text: &str) -> ErrorCode {
@@ -159,6 +169,7 @@ const NOT_AN_UNDO_STEP: &[&str] = &[
     "discard_option",
     "create_issue",
     "load_requirements",
+    "merge_copy",
 ];
 
 /// One scenario per edit command proved here: its tool calls on the fixture of `walls()`.
@@ -339,6 +350,10 @@ fn modify_scenario(id: &str, wall: i64, level: i64) -> Vec<Script> {
         }
         "annotate_plans" => {
             return vec![tool(id, json!({"title": id, "levels": [format!("level:{level}")]}))];
+        }
+        "add_revision_cloud" => {
+            let ring = json!([[1.0, 1.0], [3.0, 1.0], [3.0, 3.0], [1.0, 3.0]]);
+            return vec![tool(id, json!({"title": id, "revision": "B", "ring": ring, "level": format!("level:{level}")}))];
         }
         "pin_elements" => json!({"pinned": true}),
         "join_elements" => {

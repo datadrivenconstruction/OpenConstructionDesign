@@ -69,5 +69,6 @@
  "options.accepted": "Option accepted: {kept} elements kept, {removed} removed.",
  "links.changed": "The file has changed.",
  "links.changed_toast": "Linked file \"{name}\" has changed. Reload it in Links when ready.",
- "links.later": "Later"
+ "links.later": "Later",
+ "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected."
 }

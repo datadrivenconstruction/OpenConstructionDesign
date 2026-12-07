@@ -1,0 +1,44 @@
+{
+ "id": "cz",
+ "parent": "eu",
+ "level": "country",
+ "sources": {
+  "V146": {
+   "title": "Decree 146/2024 Sb. on the requirements for building works; the numbers stand in ČSN 73 4130 and ČSN 74 3305, which it names",
+   "edition": "2024",
+   "url": "https://www.e-sbirka.cz/sb/2024/146",
+   "licence": "CC BY 4.0",
+   "attribution": "Source: e-Sbírka, Ministry of the Interior of the Czech Republic, CC BY 4.0",
+   "read_on": "2026-12-06",
+   "may_ship": "lawyer_check"
+  }
+ },
+ "values": [],
+ "ask": [
+  {
+   "key": "guard.height_min",
+   "source": "V146"
+  },
+  {
+   "key": "guard.gap_max",
+   "source": "V146"
+  },
+  {
+   "key": "stair.riser_max",
+   "source": "V146"
+  },
+  {
+   "key": "stair.tread_min",
+   "source": "V146"
+  },
+  {
+   "key": "stair.step_sum_min",
+   "source": "V146"
+  },
+  {
+   "key": "stair.step_sum_max",
+   "source": "V146"
+  }
+ ],
+ "links": []
+}

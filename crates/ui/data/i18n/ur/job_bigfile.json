@@ -42,5 +42,7 @@
  "job.dxf.kind.leader": "لیڈرز",
  "job.dxf.kind.solid": "ٹھوس",
  "job.dxf.kind.proxy": "پراکسی آبجیکٹس",
- "job.dxf.kind.others": "دیگر عناصر"
+ "job.dxf.kind.others": "دیگر عناصر",
+ "job.title.export": "برآمد",
+ "job.stage.ai_tool": "معاون کا ٹول چل رہا ہے"
 }

@@ -28,5 +28,6 @@
  "sheets.err.cut": "Kesish balandligi chekli son bo'lishi kerak",
  "sheets.err.position": "Varaqdagi o'rin chekli son bo'lishi kerak",
  "sheets.err.crop": "Kesish bo'sh bo'lmagan quti bo'lishi kerak",
- "sheets.err.single_view": "Viewport aynan bitta ko'rinishni ko'rsatishi kerak"
+ "sheets.err.single_view": "Viewport aynan bitta ko'rinishni ko'rsatishi kerak",
+ "cmd.view.plan_sheets": "Barcha sathlarning reja varaqlari"
 }
