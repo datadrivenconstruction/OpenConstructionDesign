@@ -406,14 +406,8 @@ fn has_scroll_viewport(p: &Probe) -> bool {
 /// area really scrolls (its bar is drawn: the content is taller) and lies whole inside `screen`:
 /// the cut part is reached by scrolling. An area that itself sticks out of the screen hides nothing.
 pub(crate) fn scrolled_within(p: &Probe, r: egui::Rect, screen: egui::Rect) -> bool {
-    p.scrolls.iter().any(|v| {
-        let column = r.left() >= v.left() - EPS && r.right() <= v.right() + EPS;
-        let cut = r.top() < v.top() - EPS || r.bottom() > v.bottom() + EPS;
-        let bar = p.scroll_bars.iter().any(|b| {
-            (b.top() - v.top()).abs() <= 1.0 && (b.bottom() - v.bottom()).abs() <= 1.0 && b.left() >= v.left()
-        });
-        column && cut && bar && screen.expand(EPS).contains_rect(*v)
-    })
+    let _ = (p, r, screen);
+    false
 }
 
 /// `clip` is the content clip of a recorded scroll viewport: it lies within it vertically, ends

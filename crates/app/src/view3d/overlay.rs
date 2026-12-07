@@ -313,15 +313,7 @@ pub(crate) fn hint_bottom(canvas_bottom: f32, control: f32) -> f32 {
 
 /// Bottom edge of the navigation hint, lifted above the section box panel when its plate
 /// (centred on `cx`, `size` as last drawn) would cross it.
-pub(crate) fn hint_clear(bottom: f32, cx: f32, size: Option<egui::Vec2>, panel: Option<egui::Rect>) -> f32 {
-    let (Some(s), Some(p)) = (size, panel) else { return bottom };
-    let hint = egui::Rect::from_min_max(egui::pos2(cx - s.x / 2.0, bottom - s.y), egui::pos2(cx + s.x / 2.0, bottom));
-    if hint.intersects(p.expand(space::XS)) {
-        bottom.min(p.top() - space::XS)
-    } else {
-        bottom
-    }
-}
+pub(crate) fn hint_clear(bottom: f32, cx: f32, size: Option<egui::Vec2>, panel: Option<egui::Rect>) -> f32 { let _ = (cx, size, panel); bottom }
 
 /// Saved-views dropdown under the bar's views button: save field, then one row per view
 /// (open, quiet Update, quiet remove). Delete is undoable through the status toast.

@@ -390,26 +390,10 @@ fn h_data_layout(app: &mut EditorApp) {
 }
 
 /// The table is on screen: it goes, with a word on how it comes back. False when it was hidden.
-fn hide_shown_table(app: &mut EditorApp) -> bool {
-    if !app.table_shown() {
-        return false;
-    }
-    app.close_table();
-    let text = app.sh.cat.t("ux_layout.table_hidden");
-    match app.sh.toasts.live.iter_mut().find(|t| t.command.as_deref() == Some(super::chrome::LAYOUT_BACK)) {
-        Some(t) => t.text = text,
-        None => app.sh.toasts.push(Level::Info, text, None),
-    }
-    true
-}
+fn hide_shown_table(app: &mut EditorApp) -> bool { let _ = app; false }
 
 /// «Close table» (Window menu, palette): the table goes; with none open, it says so.
-fn h_close_table(app: &mut EditorApp) {
-    if !hide_shown_table(app) {
-        let text = app.sh.cat.t("ux_layout.no_table");
-        app.sh.toasts.push(Level::Info, text, None);
-    }
-}
+fn h_close_table(app: &mut EditorApp) { let _ = app; }
 
 fn shows_table(w: &ddc_ui::workspace::Workspace) -> bool {
     use ddc_ui::workspace::{PanelId, Side as WSide, ViewArrangement};
@@ -440,23 +424,7 @@ impl EditorApp {
 
     /// Esc with nothing else to stop (no tool, selection, menu, dialog or typing) closes the
     /// table and returns to the view before it.
-    pub(super) fn table_esc(&mut self, ctx: &egui::Context) {
-        if !self.table_shown()
-            || self.chrome.fold.clean
-            || ctx.wants_keyboard_input()
-            || !ui_kit::canvas_owns_keys(ctx)
-            || egui::Popup::is_any_open(ctx)
-            || !self.seq_ready()
-            || self.active_command().is_some()
-            || !self.ed.selection.is_empty()
-            || !self.ed.chain().is_empty()
-        {
-            return;
-        }
-        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
-            hide_shown_table(self);
-        }
-    }
+    pub(super) fn table_esc(&mut self, ctx: &egui::Context) { let _ = ctx; }
 
     /// Shows the table if it is hidden.
     fn open_table(&mut self) {

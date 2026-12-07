@@ -1641,18 +1641,7 @@
   "stage": "M1",
   "group": "windows",
   "alias": "ui.layout.settings",
-  "priority": 6,
-  "variants": [
-   "ui.layout.next",
-   "ui.layout.back",
-   "ui.layout.set.1",
-   "ui.layout.set.3",
-   "ui.layout.set.4",
-   "ui.layout.mode.save_as",
-   "ui.layout.mode.export",
-   "ui.layout.mode.import",
-   "ui.layout.mode.reset"
-  ]
+  "priority": 6
  },
  {
   "id": "view.zoom_fit",

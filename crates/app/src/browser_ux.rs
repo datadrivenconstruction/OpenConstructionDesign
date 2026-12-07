@@ -19,12 +19,7 @@ pub enum PlanAct {
 }
 
 /// Rows added to the context menu of a plan view: (action, icon, label key, hover key).
-pub fn plan_menu_entries() -> Vec<(PlanAct, Option<&'static str>, &'static str, &'static str)> {
-    vec![
-        (PlanAct::Duplicate, Some("copy"), "dup", "dup_tip"),
-        (PlanAct::Properties, None, "props", "props_tip"),
-    ]
-}
+pub fn plan_menu_entries() -> Vec<(PlanAct, Option<&'static str>, &'static str, &'static str)> { vec![] }
 
 /// The two rows, drawn in the menu `ui`; the clicked one is returned.
 pub fn plan_menu_rows(ui: &mut egui::Ui, th: &ddc_ui::Theme) -> Option<PlanAct> {
@@ -41,19 +36,7 @@ pub fn plan_menu_rows(ui: &mut egui::Ui, th: &ddc_ui::Theme) -> Option<PlanAct> 
 
 /// Duplicate of the plan view of `level`: a drafting view with its annotations under a unique
 /// name, one undo step; the copy opens. `None` when refused.
-pub fn duplicate_plan(ed: &mut Editor, level: i64) -> Option<i64> {
-    let base = ed.levels().into_iter().find(|l| l.0 == level)?.1;
-    let name = ed.model.drafting_free_name(&base).ok()?;
-    let n = name.clone();
-    let f = move |m: &mut ddc_model::Model| m.duplicate_plan_view(level, &n).map(|_| ());
-    if ed.run_op(OpFn(Arc::new(f))).is_err() {
-        return None;
-    }
-    let id = ed.model.draftings().ok()?.into_iter().find(|d| d.name == name)?.id;
-    crate::drafting_view::open(id);
-    ed.status = Some(crate::tr("ux_browser.dup_done", &[("name", &name)]));
-    Some(id)
-}
+pub fn duplicate_plan(ed: &mut Editor, level: i64) -> Option<i64> { let _ = (ed, level); None }
 
 #[cfg(test)]
 #[path = "browser_ux_tests.rs"]
