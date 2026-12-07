@@ -21,8 +21,7 @@
    "unit": "m",
    "bound": ">=",
    "source": "NCCH",
-   "clause": "11.3.4 (2) (b) (i)",
-   "note": "landing, balcony, deck or verandah of a Class 1 building"
+   "clause": "11.3.4 (2) (b) (i)"
   },
   {
    "key": "guard.height_min",
@@ -31,8 +30,7 @@
    "unit": "m",
    "bound": ">=",
    "source": "NCCH",
-   "clause": "11.3.4 (2) (a)",
-   "note": "along a flight or ramp, above the nosings"
+   "clause": "11.3.4 (2) (a)"
   },
   {
    "key": "guard.gap_max",
@@ -40,8 +38,7 @@
    "unit": "m",
    "bound": "<=",
    "source": "NCCH",
-   "clause": "11.3.4 (4)",
-   "note": "a 125 mm sphere does not pass"
+   "clause": "11.3.4 (4)"
   }
  ],
  "ask": [],

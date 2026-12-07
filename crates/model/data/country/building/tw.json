@@ -235,8 +235,7 @@
    "unit": "m",
    "bound": "<=",
    "source": "TBR",
-   "clause": "Art. 38 para. 2",
-   "note": "no opening a 10 cm object passes; the listed uses include dwellings (H-2)"
+   "clause": "Art. 38 para. 2"
   },
   {
    "key": "ramp.slope_max",
