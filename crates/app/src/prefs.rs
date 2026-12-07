@@ -911,3 +911,16 @@ mod disk_tests {
         assert_eq!((b.start_units.as_str(), b.theme.as_str()), ("imperial", "dark"));
     }
 }
+
+#[cfg(test)]
+#[test]
+fn a_fresh_prefs_file_offers_the_generator_tools() {
+    assert!(Prefs::default().ai_generator_tools);
+    assert!(Prefs::parse("theme=dark\n").ai_generator_tools, "a file without the key");
+    // files written while the default was off carry the old key; it must not switch the tools off
+    assert!(Prefs::parse("ai.generator_tools=0\n").ai_generator_tools);
+    assert!(!Prefs::parse("ai.generator_on=0\n").ai_generator_tools, "the new key still switches them off");
+    let mut p = Prefs::default();
+    p.ai_generator_tools = false;
+    assert!(!Prefs::parse(&p.text()).ai_generator_tools);
+}
