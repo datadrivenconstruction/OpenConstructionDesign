@@ -1802,8 +1802,32 @@ fn compile_replace(
     let to_table = type_table(&to.cat)?;
     let mut insts = vec![];
     let mut comps = vec![];
+    let mut elems = vec![];
     for k in &keys {
         let table = k.table();
+        // stairs, railings and curtain walls: the properties panel's own type change
+        if let Some(kind) = ddc_model::elem_types::KINDS.iter().copied().find(|x| *x == table) {
+            if to_table != "elem_type" {
+                return Err(PlanError(format!("{} is a {to_table}, {} needs a {kind} type", to.text(), k.cat)));
+            }
+            let of: Option<String> = rusqlite::OptionalExtension::optional(cx.ed.model.sql().query_row(
+                "SELECT kind FROM elem_type WHERE id=?1",
+                [to_id],
+                |r| r.get(0),
+            ))?;
+            match of {
+                None => return Err(PlanError(format!("no type {}", to.text()))),
+                Some(o) if o != kind => {
+                    return Err(PlanError(format!("{} is a {o} type, {} needs a {kind} type", to.text(), k.cat)))
+                }
+                _ => {}
+            }
+            cx.declared.insert(k.el());
+            if cx.ed.model.elem_type_of(kind, k.id)?.map(|t| t.id) != Some(to_id) {
+                elems.push((kind, k.id));
+            }
+            continue;
+        }
         let Some((tt, _)) = type_of_table(table) else {
             return Err(PlanError(format!(
                 "{} has no types: use a parameter or set its size",
@@ -1851,6 +1875,10 @@ fn compile_replace(
             push(cx, out, ModelStep::Comp { id, spec })?;
         }
     }
+    for (table, id) in elems {
+        let step = super::modify_plan::ToolStep::ElemType { table, id, to: Some(to_id), new_name: None };
+        push(cx, out, ModelStep::Tool { step, expect: vec![] })?;
+    }
     Ok(())
 }
 
@@ -1861,6 +1889,7 @@ pub fn type_table(cat: &str) -> Result<&'static str, PlanError> {
         "slab_type" | "floor_type" | "roof_type" | "ceiling_type" => "slab_type",
         "member_type" | "column_type" | "beam_type" => "member_type",
         "comp_type" | "door_type" | "window_type" | "family_type" => "comp_type",
+        "elem_type" | "stair_type" | "railing_type" | "curtain_wall_type" | "curtain_type" => "elem_type",
         other => {
             return Err(PlanError(format!(
                 "not a type reference: {}",
@@ -2595,6 +2624,13 @@ fn compile_type(
                 "comp_type",
             )
         }
+        "stair" | "railing" | "curtain" => (
+            NewResolved::ElemType {
+                kind: if cat == "curtain" { "curtain_wall" } else { cat },
+                name: t.name.clone(),
+            },
+            "elem_type",
+        ),
         other => return Err(PlanError(format!("{other} has no types"))),
     };
     let ids = push(

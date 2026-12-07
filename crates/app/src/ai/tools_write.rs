@@ -1278,6 +1278,7 @@ fn plan_type_with(
         "floor" | "roof" | "ceiling" => "slab_type",
         "column" | "beam" => "member_type",
         "comp" => "comp_type",
+        "stair" | "railing" | "curtain" => "elem_type",
         other => return Err(format!("{other} has no types")),
     };
     let fields = &a["fields"];

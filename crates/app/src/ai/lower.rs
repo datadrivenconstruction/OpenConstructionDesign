@@ -225,6 +225,9 @@ pub fn lower_op_in(
                 fields,
             }]
         }
+        PlanOp::ReplaceType { to, .. } if plan::type_table(&to.cat).ok() == Some("elem_type") => {
+            return Err("a stair, railing or curtain wall type change has no v1 form yet".into())
+        }
         PlanOp::ReplaceType { target, to } => vec![Op::SetType {
             target: lower_targets(target, sets)?,
             to: lower_ref(to)?,
@@ -839,6 +842,9 @@ fn new_type_table(cat: &str) -> Option<&'static str> {
 const LAYER_ROLES: &str = "layer_roles";
 
 fn lower_type(t: &NewType, roles: &[Option<ddc_model::LayerFn>]) -> Result<Op, String> {
+    if matches!(norm_cat(&t.cat), Some("stair" | "railing" | "curtain")) {
+        return Err("a stair, railing or curtain wall type has no v1 form yet".into());
+    }
     let table = new_type_table(&t.cat)
         .ok_or_else(|| format!("{} has no types", super::fmt::text(&t.cat)))?;
     let from = match &t.family {

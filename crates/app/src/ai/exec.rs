@@ -54,6 +54,11 @@ pub enum NewResolved {
         name: String,
         values: Vec<(String, ParamValue)>,
     },
+    /// A stair, railing or curtain wall type (`elem_types::KINDS`): a name only.
+    ElemType {
+        kind: &'static str,
+        name: String,
+    },
 }
 
 #[derive(Clone)]
@@ -325,6 +330,7 @@ fn add_one(m: &mut Model, e: &NewResolved) -> Result<i64, Error> {
             name,
             values,
         } => m.add_comp_type(*family, name, values),
+        NewResolved::ElemType { kind, name } => m.elem_type_add(kind, name),
     }
 }
 
@@ -578,6 +584,7 @@ pub fn created_keys(s: &ModelStep) -> Vec<ElKey> {
             NewResolved::SlabType { .. } => "slab_type",
             NewResolved::MemberType { .. } => "member_type",
             NewResolved::CompType { .. } => "comp_type",
+            NewResolved::ElemType { .. } => "elem_type",
         },
         _ => return vec![],
     };
