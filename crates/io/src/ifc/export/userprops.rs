@@ -763,6 +763,36 @@ mod tests {
     }
 
     #[test]
+    fn a_parameter_with_a_group_goes_into_that_set_and_comes_back_onto_the_parameter() {
+        let grouped = |n: &str, t: ParamType| ParamSpec { group: "Pset_WallCommon".into(), ..spec(n, t, false) };
+        let mut m = wall_model(&[("Pset_WallCommon.Combustible", Value::Integer(0), "")]);
+        let (w, _) = wall_ids(&m);
+        let fire = m.add_param(&grouped("FireRating", ParamType::Text)).unwrap();
+        let plain = m.add_param(&spec("Mark", ParamType::Text, false)).unwrap();
+        put(&mut m, fire, "wall", w, PVal::Text("REI 90".into()));
+        put(&mut m, plain, "wall", w, PVal::Text("W-01".into()));
+        let t = export_ifc(&m).unwrap();
+        // one Pset_WallCommon holds the stored property, IsExternal and the parameter
+        assert_eq!(t.matches("'Pset_WallCommon'").count(), 1, "{t}");
+        let set = t.lines().find(|l| l.contains("'Pset_WallCommon'")).unwrap();
+        let fire_line = t.lines().find(|l| l.contains("'FireRating'")).expect("FireRating written");
+        let fire_id = fire_line.split('=').next().unwrap();
+        assert!(set.contains(fire_id), "{set} lacks {fire_id}");
+        assert_eq!(t.matches("'DDC_Parameters'").count(), 1, "the ungrouped Mark stays there");
+        let p = back(&t);
+        assert!(p.iter().any(|x| x.0 == "Pset_WallCommon.FireRating" && x.1 == Value::Text("REI 90".into())), "{p:?}");
+        // a model that has the parameter takes the value back onto it, not as a stored property
+        let mut d = Model::open(":memory:").unwrap();
+        d.add_param(&grouped("FireRating", ParamType::Text)).unwrap();
+        import_ifc(&mut d, t.as_bytes()).unwrap();
+        let (dw, _) = wall_ids(&d);
+        let df = d.param_by_name("FireRating").unwrap().unwrap();
+        assert_eq!(d.param_value(df.id, "wall", dw).unwrap(), Some(PVal::Text("REI 90".into())));
+        let dp = d.props("wall", dw).unwrap();
+        assert!(dp.iter().all(|x| x.0 != "Pset_WallCommon.FireRating"), "{dp:?}");
+    }
+
+    #[test]
     fn ifc_roundtrip_keeps_user_param_value() {
         let mut m = wall_model(&[]);
         let (w, _) = wall_ids(&m);

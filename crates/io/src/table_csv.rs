@@ -275,6 +275,46 @@ mod tests {
     }
 
     #[test]
+    fn a_project_parameter_is_a_column_named_by_its_group() {
+        use ddc_model::{ParamSet, ParamSpec, ParamType, PVal};
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("L1", 0.0).unwrap();
+        let wt = m
+            .add_wall_type("ext", &[ddc_model::LayerSpec { material: "brick".into(), thickness: 0.2 }])
+            .unwrap();
+        let w = m
+            .add_wall(&ddc_model::WallSpec {
+                a: (0.0, 0.0),
+                b: (4.0, 0.0),
+                level: lv,
+                base_offset: 0.0,
+                height: 3.0,
+                wall_type: wt,
+                offset0: None,
+            })
+            .unwrap();
+        let p = m
+            .add_param(&ParamSpec {
+                name: "FireRating".into(),
+                ptype: ParamType::Text,
+                per_type: false,
+                unit: String::new(),
+                group: "Pset_WallCommon".into(),
+                guid: None,
+                categories: vec!["wall".into()],
+            })
+            .unwrap();
+        m.set_param_values(&[ParamSet { param: p, kind: "wall".into(), id: w, value: Some(PVal::Text("REI 90".into())) }])
+            .unwrap();
+        let csv = csv_full(&m).unwrap();
+        let mut lines = csv.lines();
+        let head = cells(lines.next().unwrap());
+        let at = head.iter().position(|h| h == "Pset_WallCommon.FireRating").expect("parameter column");
+        let row = lines.map(cells).find(|r| r[0] == "wall").unwrap();
+        assert_eq!(row[at], "REI 90");
+    }
+
+    #[test]
     fn solids_carry_volume_and_area() {
         let mut m = Model::open(":memory:").unwrap();
         let lv = m.add_level("L0", 0.0).unwrap();
