@@ -17,9 +17,10 @@ use super::{PProp, PVal};
 
 pub(super) const PREFIX: &str = "DDC_Parameters.";
 
-/// True: `key` belongs to the `DDC_Parameters` set.
+/// True: `key` may be a project parameter value: one of the `DDC_Parameters` set, or `Set.Name`
+/// of a parameter whose group is that set (`target` decides).
 pub(super) fn is_param(key: &str) -> bool {
-    key.strip_prefix(PREFIX).is_some_and(|n| !n.is_empty())
+    key.split_once('.').is_some_and(|(s, n)| !s.is_empty() && !n.is_empty())
 }
 
 /// Categories of a row of table `kind` (door/window by the opening kind); empty: not a category row.
@@ -204,28 +205,36 @@ impl Target {
     }
 }
 
-/// Target of property `p` on row (kind, id); None: not a `DDC_Parameters` value this element
-/// can hold as a parameter (kept as a generic property). Reads only.
+/// Target of property `p` on row (kind, id); None: not a parameter value this element can
+/// hold (kept as a generic property). Only `DDC_Parameters` creates a missing parameter. Reads only.
 pub(super) fn target(
     db: &Connection,
     kind: &str,
     id: i64,
     p: &PProp,
 ) -> Result<Option<Target>, Error> {
-    let Some(name) = p.key.strip_prefix(PREFIX).filter(|n| !n.is_empty()) else {
+    let Some((set, name)) = p.key.split_once('.').filter(|(s, n)| !s.is_empty() && !n.is_empty()) else {
         return Ok(None);
     };
+    // another set holds a parameter only where the parameter names it as its group
+    let grouped = format!("{set}.") != PREFIX;
+    // cached: every property of a large file asks once
+    let found: Option<(i64, String, String, i64, String)> = db
+        .prepare_cached(
+            "SELECT id, name, ptype, per_type, unit FROM pparam WHERE name=?1 COLLATE NOCASE
+             AND (?2 = '' OR grp = ?2 COLLATE NOCASE)",
+        )?
+        .query_row(params![name, if grouped { set } else { "" }], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
+        })
+        .optional()?;
+    if grouped && found.is_none() {
+        return Ok(None);
+    }
     let cats = categories(db, kind, id)?;
     if cats.is_empty() {
         return Ok(None);
     }
-    let found: Option<(i64, String, String, i64, String)> = db
-        .query_row(
-            "SELECT id, name, ptype, per_type, unit FROM pparam WHERE name=?1 COLLATE NOCASE",
-            [name],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
-        )
-        .optional()?;
     Ok(match found {
         Some((pid, stored, t, pt, u)) => fit(&t, &u, &p.value, &p.unit).map(|value| Target {
             pid: Some(pid),
