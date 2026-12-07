@@ -1253,7 +1253,7 @@ fn dialogs(a: &mut EditorApp, ctx: &egui::Context) {
                 let r = ui.text_edit_singleline(name);
                 // focus once: a field that takes it back every frame keeps Esc from closing the window
                 let fid = egui::Id::new("clip.group_name.focused");
-                if !ui.data(|d| d.get_temp::<bool>(fid)).unwrap_or(false) {
+                if !r.has_focus() {
                     r.request_focus();
                     ui.data_mut(|d| d.insert_temp(fid, true));
                 }
