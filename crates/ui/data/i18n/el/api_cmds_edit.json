@@ -34,5 +34,8 @@
  "api.cmd.create_section": "Δημιουργία προβολής τομής κατά μήκος γραμμής",
  "api.cmd.create_views": "Δημιουργία όψεων ανά προσανατολισμό ή αντιγράφου φύλλου",
  "api.cmd.set_georef": "Ορισμός γεωαναφοράς: βασικό σημείο, περιστροφή, κλίμακα, σύστημα συντεταγμένων",
- "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)"
+ "api.cmd.set_view_phase": "Ορισμός φάσης και φίλτρου φάσεων μιας προβολής (κάτοψη, τομή, 3D)",
+ "api.cmd.set_view_visibility": "Εμφάνιση ή απόκρυψη κατηγορίας σε προβολή",
+ "api.cmd.set_view_crop": "Ορισμός ή κατάργηση της περιοχής περικοπής μιας προβολής",
+ "api.cmd.set_classification": "Ορισμός ή διαγραφή κωδικού ταξινόμησης (DIN 276, Uniclass, άλλα) σε στοιχεία"
 }

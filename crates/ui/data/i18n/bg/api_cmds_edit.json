@@ -34,5 +34,8 @@
  "api.cmd.create_section": "Създаване на изглед на разрез по линия",
  "api.cmd.create_views": "Създаване на фасадите по посоките или копие на лист",
  "api.cmd.set_georef": "Задаване на геореференцията: базова точка, завъртане, мащаб, координатна система",
- "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)"
+ "api.cmd.set_view_phase": "Задаване на фаза и филтър на фазите на изглед (план, разрез, 3D)",
+ "api.cmd.set_view_visibility": "Показване или скриване на категория в изглед",
+ "api.cmd.set_view_crop": "Задаване или изчистване на областта на изрязване на изглед",
+ "api.cmd.set_classification": "Задаване или изчистване на код за класификация (DIN 276, Uniclass, други) на елементи"
 }

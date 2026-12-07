@@ -749,6 +749,7 @@ impl Editor {
         };
         let mut e = Self::seeded(m)?;
         crate::logo_ui::apply_default(&mut e.model, app_dir().as_deref());
+        e.model.start_auto_classify()?;
         e.project.work = Some(work);
         e.project.mark_clean(&e.model);
         Ok(e)
@@ -762,6 +763,7 @@ impl Editor {
         };
         let mut fresh = Self::seeded(m)?;
         crate::logo_ui::apply_default(&mut fresh.model, app_dir().as_deref());
+        fresh.model.start_auto_classify()?;
         self.set_mode(Mode::Select);
         self.swap_model(fresh.model, Some(fresh.level))?;
         self.current_type = fresh.current_type;

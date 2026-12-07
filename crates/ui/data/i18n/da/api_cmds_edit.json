@@ -34,5 +34,8 @@
  "api.cmd.create_section": "Opret en snitvisning langs en linje",
  "api.cmd.create_views": "Opret facader mod verdenshjørnerne eller en kopi af et ark",
  "api.cmd.set_georef": "Angiv georeferencen: basispunkt, rotation, skala, koordinatsystem",
- "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)"
+ "api.cmd.set_view_phase": "Angiv fase og fasefilter for en visning (plan, snit, 3D)",
+ "api.cmd.set_view_visibility": "Vis eller skjul en kategori i en visning",
+ "api.cmd.set_view_crop": "Angiv eller fjern beskæringsområdet for en visning",
+ "api.cmd.set_classification": "Angiv eller fjern en klassifikationskode (DIN 276, Uniclass, andre) på elementer"
 }

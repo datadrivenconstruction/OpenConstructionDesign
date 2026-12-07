@@ -34,5 +34,8 @@
  "api.cmd.create_section": "Gumawa ng section view sa kahabaan ng linya",
  "api.cmd.create_views": "Gumawa ng mga elevation ayon sa direksyon o kopya ng sheet",
  "api.cmd.set_georef": "Itakda ang georeference: base point, pag-ikot, sukat, coordinate system",
- "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)"
+ "api.cmd.set_view_phase": "Itakda ang phase at phase filter ng isang view (plan, section, 3D)",
+ "api.cmd.set_view_visibility": "Ipakita o itago ang isang kategorya sa isang view",
+ "api.cmd.set_view_crop": "Itakda o alisin ang crop region ng isang view",
+ "api.cmd.set_classification": "Magtakda o magtanggal ng classification code (DIN 276, Uniclass, iba pa) sa mga elemento"
 }

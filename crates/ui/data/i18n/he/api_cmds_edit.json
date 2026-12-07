@@ -34,5 +34,8 @@
  "api.cmd.create_section": "צור מבט חתך לאורך קו",
  "api.cmd.create_views": "יצירת חזיתות לפי כיווני המצפן או העתק של גיליון",
  "api.cmd.set_georef": "הגדרת הצמדה גיאוגרפית: נקודת בסיס, סיבוב, קנה מידה, מערכת קואורדינטות",
- "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)"
+ "api.cmd.set_view_phase": "הגדרת השלב ומסנן השלבים של תצוגה (תוכנית, חתך, תלת־ממד)",
+ "api.cmd.set_view_visibility": "הצגה או הסתרה של קטגוריה בתצוגה",
+ "api.cmd.set_view_crop": "הגדרה או ניקוי של אזור החיתוך של תצוגה",
+ "api.cmd.set_classification": "הגדרה או מחיקה של קוד סיווג (DIN 276, Uniclass, אחרים) באלמנטים"
 }

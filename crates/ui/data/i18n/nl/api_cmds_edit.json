@@ -34,5 +34,8 @@
  "api.cmd.create_section": "Een doorsnedeweergave langs een lijn maken",
  "api.cmd.create_views": "Gevelaanzichten per windrichting of een kopie van een blad maken",
  "api.cmd.set_georef": "Georeferentie instellen: basispunt, rotatie, schaal, coördinatenstelsel",
- "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)"
+ "api.cmd.set_view_phase": "Fase en fasefilter van een weergave instellen (plattegrond, doorsnede, 3D)",
+ "api.cmd.set_view_visibility": "Een categorie in een weergave tonen of verbergen",
+ "api.cmd.set_view_crop": "Het bijsnijdgebied van een weergave instellen of wissen",
+ "api.cmd.set_classification": "Een classificatiecode (DIN 276, Uniclass, andere) op elementen instellen of wissen"
 }

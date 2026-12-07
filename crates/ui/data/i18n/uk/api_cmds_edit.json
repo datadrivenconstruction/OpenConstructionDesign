@@ -34,5 +34,8 @@
  "api.cmd.create_section": "Створити вид розрізу вздовж лінії",
  "api.cmd.create_views": "Створити фасади за сторонами світу або копію аркуша",
  "api.cmd.set_georef": "Задати геореференцію: базова точка, поворот, масштаб, система координат",
- "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)"
+ "api.cmd.set_view_phase": "Задати фазу та фільтр фаз виду (план, розріз, 3D)",
+ "api.cmd.set_view_visibility": "Показати або сховати категорію у виді",
+ "api.cmd.set_view_crop": "Задати або прибрати область обрізання виду",
+ "api.cmd.set_classification": "Задати або зняти код класифікації (DIN 276, Uniclass, інші) в елементів"
 }

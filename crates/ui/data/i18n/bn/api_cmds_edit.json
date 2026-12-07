@@ -34,5 +34,8 @@
  "api.cmd.create_section": "রেখা বরাবর সেকশন ভিউ তৈরি করুন",
  "api.cmd.create_views": "চার দিকের এলিভেশন তৈরি বা একটি শিট অনুলিপি",
  "api.cmd.set_georef": "জিওরেফারেন্স নির্ধারণ: ভিত্তিবিন্দু, ঘূর্ণন, স্কেল, স্থানাঙ্ক ব্যবস্থা",
- "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)"
+ "api.cmd.set_view_phase": "একটি ভিউয়ের পর্যায় ও পর্যায় ফিল্টার সেট করুন (প্ল্যান, সেকশন, 3D)",
+ "api.cmd.set_view_visibility": "একটি ভিউতে একটি বিভাগ দেখান বা লুকান",
+ "api.cmd.set_view_crop": "একটি ভিউয়ের ক্রপ অঞ্চল সেট বা মুছুন",
+ "api.cmd.set_classification": "এলিমেন্টে শ্রেণিবিন্যাস কোড (DIN 276, Uniclass, অন্যান্য) সেট বা মুছুন"
 }
