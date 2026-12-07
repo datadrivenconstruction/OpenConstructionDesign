@@ -135,6 +135,24 @@ pub(crate) mod tests {
             ed.handle(Event::Key(crate::wall_tool::Key::Escape));
         }
         assert!(ed.model_tool().is_none());
+        // every area tag on the plan carries its number, the narrow cut-off part too
+        let id_of = |id: i64| ed.rooms.iter().find(|r| r.id == id).unwrap().number.clone();
+        let nums: Vec<String> = ed.rooms.iter().map(|r| r.number.clone()).collect();
+        assert!(nums.iter().all(|n| !n.is_empty()) && nums[0] != nums[1], "{nums:?}");
+        let centres: Vec<(ddc_geom::V2, f64)> = crate::plan_view::rooms(&ed).iter().map(|&(c, a, _)| (c, a)).collect();
+        let m = crate::room_label_fit::Metrics { title_h: 14.0, area_h: 12.0, gap: 6.0, pad: 3.0, dot_min: 8.0 };
+        let mut mw = |s: &str, _: crate::room_label_fit::Face| s.chars().count() as f32 * 7.0;
+        for px_per_m in [16.0, 24.0, 40.0, 80.0] {
+            let b = crate::room_label_fit::zoom_bucket(px_per_m);
+            let tags = crate::room_label_fit::build_layout(&centres, &ed.rooms, &|a| format!("{a:.2} m2"), b, &m, &mut mw);
+            assert_eq!(tags.len(), 2, "{px_per_m} px/m");
+            assert!(tags.iter().any(|t| t.fit.title.is_some()), "{px_per_m} px/m: some tag has words");
+            // a room too small for words gets a dot, never a tag without its number
+            for t in tags.iter().filter(|t| t.fit.title.is_some()) {
+                let title = t.fit.title.as_deref().unwrap_or_default();
+                assert!(title.starts_with(&id_of(t.id)), "{px_per_m} px/m: the tag {title:?} shows its number {}", id_of(t.id));
+            }
+        }
         ed.undo();
         assert!(ed.model.room_seps(ed.level).unwrap().is_empty());
         assert_eq!(ed.area_plan.clone().unwrap().fills.len(), 1);
