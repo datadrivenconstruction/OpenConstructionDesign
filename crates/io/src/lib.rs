@@ -33,6 +33,8 @@ pub mod requirements;
 pub mod ru_fixtures;
 pub mod revision;
 pub mod sheets;
+#[cfg(any(test, feature = "dxf-write"))]
+pub mod sheet_dxf;
 pub mod step;
 pub mod stl;
 pub mod svg;

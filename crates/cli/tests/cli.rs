@@ -1264,3 +1264,26 @@ fn a_project_saved_for_an_earlier_release_has_its_format() {
     let o = ddc(&["open", s(&proj), "--export", "ddc:1.4", s(&d.join("y.ddc"))]);
     assert_eq!(o.status.code(), Some(2));
 }
+
+#[test]
+fn dxf_is_in_the_public_build_for_the_model_and_for_sheets() {
+    let d = tmp("dxfout");
+    let (proj, _) = fixture(&d);
+    let o = ddc(&["open", s(&proj), "--export", "dxf", s(&d.join("m.dxf"))]);
+    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
+    let doc = ddc_io::dxf::read_str(&std::fs::read_to_string(d.join("m.dxf")).unwrap()).unwrap();
+    assert_eq!(doc.insunits(), 4, "millimetres by default");
+    assert!(doc.layers.iter().any(|l| l.name == "VIEW-TITLES"), "{:?}", doc.layers.iter().map(|l| &l.name).collect::<Vec<_>>());
+    let pens = doc.layers.iter().filter(|l| l.extra.iter().any(|p| p.code == 370)).count();
+    assert_eq!(pens, doc.layers.len(), "every layer has a lineweight");
+    assert!(doc.entities.iter().any(|e| matches!(e, ddc_io::dxf::Entity::Line(_))));
+
+    let sh = d.join("s.dxf");
+    let o = ddc(&["open", s(&proj), "--export", "dxf-sheets", s(&sh)]);
+    assert_eq!(o.status.code(), Some(2), "no sheet without the flag");
+    let o = ddc(&["open", s(&proj), "--export", "dxf-sheets", s(&sh), "--auto-sheets"]);
+    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
+    assert!(d.join("s-A-102.dxf").is_file(), "one sheet per level");
+    let doc = ddc_io::dxf::read_str(&std::fs::read_to_string(&sh).unwrap()).unwrap();
+    assert!(doc.entities.len() > 10, "{} entities", doc.entities.len());
+}

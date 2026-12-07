@@ -1,0 +1,14 @@
+{
+ "cmd.data.export_dxf": "تصدير DXF…",
+ "cmd.data.export_dxf.desc": "يحفظ النموذج كاملاً أو التحديد كرسم DXF: مسقط لكل مستوى ومقطعان مع تهشير القطع والأبعاد الكلية، والأجسام كأسطح ثلاثية الأبعاد (الأجسام المتكررة ككتل)، وطبقة لكل فئة مع سماكات الخطوط. يُحفظ النص بأي كتابة.",
+ "fmenu.export.dxf": "رسم DXF (.dxf)",
+ "sheets.print.dxf": "DXF",
+ "api.cmd.export_dxf": "تصدير النموذج إلى DXF",
+ "dxf.title": "التصدير إلى DXF",
+ "dxf.stage.gather": "جارٍ جمع النموذج",
+ "dxf.stage.write": "جارٍ رسم المساقط والمقاطع وكتابة ملف DXF",
+ "dxf.done": "تم حفظ DXF: {path} (الأجسام: {n})",
+ "dxf.done_notes": "تم حفظ DXF: {path} (الأجسام: {n}، الملاحظات: {w}). أول ملاحظة: {first}",
+ "dxf.failed": "فشل تصدير DXF: {error}",
+ "dxf.cancelled": "أُلغي تصدير DXF ولم يُكتب أي ملف"
+}

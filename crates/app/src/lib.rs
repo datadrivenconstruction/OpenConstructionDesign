@@ -105,6 +105,8 @@ pub mod gfx_ui;
 pub mod gltf_export;
 pub mod mesh_io;
 pub mod dwg_export;
+#[cfg(feature = "dxf-export")]
+pub mod dxf_export;
 pub mod grid_set;
 pub mod grid_set_ui;
 pub mod grips;

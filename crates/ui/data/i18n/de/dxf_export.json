@@ -1,0 +1,14 @@
+{
+ "cmd.data.export_dxf": "DXF exportieren…",
+ "cmd.data.export_dxf.desc": "Speichert das ganze Modell oder die Auswahl als DXF-Zeichnung: ein Grundriss je Geschoss und zwei Schnitte mit Schraffur und Gesamtmaßen, die Körper als 3D-Flächen (wiederholte Körper als Blöcke), eine Ebene je Kategorie, mit Linienstärken. Text in jeder Schrift bleibt erhalten.",
+ "fmenu.export.dxf": "DXF-Zeichnung (.dxf)",
+ "sheets.print.dxf": "DXF",
+ "api.cmd.export_dxf": "Modell als DXF exportieren",
+ "dxf.title": "Als DXF exportieren",
+ "dxf.stage.gather": "Modell wird gesammelt",
+ "dxf.stage.write": "Grundrisse und Schnitte werden erzeugt, DXF-Datei wird geschrieben",
+ "dxf.done": "DXF gespeichert: {path} (Körper: {n})",
+ "dxf.done_notes": "DXF gespeichert: {path} (Körper: {n}, Hinweise: {w}). Erster Hinweis: {first}",
+ "dxf.failed": "DXF-Export fehlgeschlagen: {error}",
+ "dxf.cancelled": "DXF-Export abgebrochen, es wurde keine Datei geschrieben"
+}

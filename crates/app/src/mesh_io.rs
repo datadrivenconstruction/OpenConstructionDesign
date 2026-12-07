@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Mesh exchange in the editor: STL/OBJ (and, in builds with
-//! `dxf-export`, DXF) export of the whole model or the selection from the glTF export bodies,
+//! Mesh exchange in the editor: STL/OBJ/STEP/3MF and DXF (`dxf-export`, on in every product build)
+//! export of the whole model or the selection from the glTF export bodies,
 //! and reading glTF/STEP/STL/OBJ files on a worker for the open and import paths.
 
 use std::collections::HashSet;
@@ -50,6 +50,13 @@ impl Fmt {
             "3mf" => Some(Fmt::ThreeMf),
             _ => None,
         }
+    }
+
+    fn is_dxf(self) -> bool {
+        #[cfg(feature = "dxf-export")]
+        return self == Fmt::Dxf;
+        #[cfg(not(feature = "dxf-export"))]
+        false
     }
 
     fn label(self) -> &'static str {
@@ -129,6 +136,11 @@ pub fn write_with(
     only: Option<&HashSet<String>>,
     x: Extra,
 ) -> Result<Report, String> {
+    #[cfg(feature = "dxf-export")]
+    if fmt == Fmt::Dxf {
+        let p = crate::dxf_export::prepare(ed, title, units, only)?;
+        return p.write(path, || false).map(|w| w.report);
+    }
     let (set, mut issues) = mesh_set(ed, title, only)?;
     let (mut exact, mut faceted) = (0, vec![]);
     if set.parts.is_empty() {
@@ -144,17 +156,7 @@ pub fn write_with(
             ddc_io::obj::write_file(&set, path, o)?
         }
         #[cfg(feature = "dxf-export")]
-        Fmt::Dxf => {
-            let levels: Vec<(String, f64)> = ed
-                .model
-                .level_list()
-                .map_err(|e| e.to_string())?
-                .into_iter()
-                .map(|l| (l.1, l.2))
-                .collect();
-            let o = ddc_io::mesh_dxf::DxfOptions::standard(&set, &levels, units);
-            ddc_io::mesh_dxf::write_file(&set, &o, path)?;
-        }
+        Fmt::Dxf => return Err("DXF is written by dxf_export".into()),
         Fmt::Step => {
             let w = ddc_io::step::write::WriteOptions {
                 schema: x.schema,
@@ -200,6 +202,11 @@ pub fn bytes_with(
     only: Option<&HashSet<String>>,
     x: Extra,
 ) -> Result<(String, Vec<u8>, Report), String> {
+    #[cfg(feature = "dxf-export")]
+    if fmt == Fmt::Dxf {
+        let (text, r) = crate::dxf_export::prepare(ed, title, units, only)?.text()?;
+        return Ok((format!("{stem}.dxf"), text.into_bytes(), r));
+    }
     let (set, mut issues) = mesh_set(ed, title, only)?;
     if set.parts.is_empty() {
         return Err(match only {
@@ -227,7 +234,7 @@ pub fn bytes_with(
             }
         }
         #[cfg(feature = "dxf-export")]
-        Fmt::Dxf => return Err("DXF is written to a file only".into()),
+        Fmt::Dxf => return Err("DXF is written by dxf_export".into()),
         Fmt::Step => {
             let w = ddc_io::step::write::WriteOptions { schema: x.schema, units, stamp: String::new() };
             let o = ddc_io::exact::build::Opts::default();
@@ -265,6 +272,8 @@ pub fn register(a: &mut EditorApp) {
     a.register_command("data.export_obj", open_obj);
     a.register_command("data.export_step", |a| open(a, Fmt::Step));
     a.register_command("data.export_3mf", |a| open(a, Fmt::ThreeMf));
+    #[cfg(feature = "dxf-export")]
+    a.register_command("data.export_dxf", |a| open(a, Fmt::Dxf));
 }
 
 fn open_stl(a: &mut EditorApp) {
@@ -280,7 +289,7 @@ fn open(a: &mut EditorApp, fmt: Fmt) {
     // STL, STEP and 3MF go to fabrication and printing, which count in millimetres
     a.data.mesh = Some(Dlg {
         fmt,
-        mm: matches!(fmt, Fmt::Stl | Fmt::Step | Fmt::ThreeMf),
+        mm: matches!(fmt, Fmt::Stl | Fmt::Step | Fmt::ThreeMf) || fmt.is_dxf(),
         selection,
         extra: Extra::default(),
     });
@@ -391,6 +400,11 @@ fn save(a: &mut EditorApp, d: &Dlg) {
     let only = d.selection.then(|| selection_keys(&a.ed));
     let units = if d.mm { Units::Millimetre } else { Units::Metre };
     let title = if name.is_empty() { stem.clone() } else { name };
+    #[cfg(feature = "dxf-export")]
+    if d.fmt == Fmt::Dxf && !web {
+        a.data.dxf = Some(crate::dxf_export::Run::start(title, units, only, path));
+        return;
+    }
     let fmt = d.fmt.label();
     let done = if web {
         bytes_with(&mut a.ed, &title, &stem, d.fmt, units, only.as_ref(), d.extra).and_then(|(file, b, r)| {

@@ -29,6 +29,8 @@ pub struct Print {
     pub pdf: bool,
     /// An SVG per sheet as well (beside the PDF, or in the chosen folder).
     pub svg: bool,
+    /// A DXF per sheet as well: layers, pens, hatches and text, millimetres on paper.
+    pub dxf: bool,
     msg: String,
     /// Preview page, zoom (1.0 = whole page) and pan from the area centre.
     page: usize,
@@ -99,6 +101,7 @@ impl Print {
             pattern: "{number} - {name}".into(),
             pdf: true,
             svg: false,
+            dxf: false,
             msg: String::new(),
             page: 0,
             zoom: 1.0,
@@ -165,7 +168,7 @@ pub fn print_to(
     if ids.is_empty() {
         return Err(msg(ru, "sheets.print.none", &[]));
     }
-    if !p.pdf && !p.svg {
+    if !p.pdf && !p.svg && !p.dxf {
         return Err(msg(ru, "sheets.print.no_format", &[]));
     }
     let mut run = PrintRun::start(ed, p, ids, target);
@@ -315,6 +318,7 @@ fn options(ui: &mut egui::Ui, ru: bool, p: &mut Print, lists: &PrintLists, ids: 
     field_label(ui, &th, tr(ru, "shv.output"));
     widgets::checkbox(ui, &th, &mut p.pdf, &msg(ru, "sheets.print.pdf", &[]));
     widgets::checkbox(ui, &th, &mut p.svg, &msg(ru, "sheets.print.svg", &[]));
+    widgets::checkbox(ui, &th, &mut p.dxf, &msg(ru, "sheets.print.dxf", &[]));
     ui.add_space(space::XS);
     let modes = [
         tr(ru, "shv.one_pdf_a_page_per_sheet"),
@@ -509,7 +513,7 @@ fn controls(
             }
         },
         |ui| {
-            let ready = !ids.is_empty() && (p.pdf || p.svg);
+            let ready = !ids.is_empty() && (p.pdf || p.svg || p.dxf);
             let label = super::msg_n(ru, "sheet_tools.print.save", ids.len() as u64);
             if kit::primary_button(ui, label, ready).clicked() {
                 *go = true;

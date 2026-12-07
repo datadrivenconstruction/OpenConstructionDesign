@@ -1,0 +1,14 @@
+{
+ "cmd.data.export_dxf": "Exportar DXF…",
+ "cmd.data.export_dxf.desc": "Guarda todo el modelo o la selección como dibujo DXF: una planta por nivel y dos secciones con sombreado de corte y cotas generales, los cuerpos como caras 3D (los repetidos como bloques), una capa por categoría y grosores de línea. El texto de cualquier escritura se conserva.",
+ "fmenu.export.dxf": "Dibujo DXF (.dxf)",
+ "sheets.print.dxf": "DXF",
+ "api.cmd.export_dxf": "Exportar el modelo a DXF",
+ "dxf.title": "Exportar a DXF",
+ "dxf.stage.gather": "Reuniendo el modelo",
+ "dxf.stage.write": "Cortando plantas y secciones, escribiendo el archivo DXF",
+ "dxf.done": "DXF guardado: {path} (cuerpos: {n})",
+ "dxf.done_notes": "DXF guardado: {path} (cuerpos: {n}, avisos: {w}). Primer aviso: {first}",
+ "dxf.failed": "Falló la exportación a DXF: {error}",
+ "dxf.cancelled": "Exportación a DXF cancelada, no se escribió ningún archivo"
+}

@@ -1,0 +1,14 @@
+{
+ "cmd.data.export_dxf": "DXFを書き出し…",
+ "cmd.data.export_dxf.desc": "モデル全体または選択範囲を DXF 図面として保存します。各レベルの平面図と 2 つの断面（切断部のハッチングと全体寸法つき）、立体は 3D 面（繰り返す立体はブロック）、カテゴリごとに 1 レイヤー、線の太さつき。どの文字体系のテキストも保持されます。",
+ "fmenu.export.dxf": "DXF 図面 (.dxf)",
+ "sheets.print.dxf": "DXF",
+ "api.cmd.export_dxf": "モデルを DXF に書き出す",
+ "dxf.title": "DXF にエクスポート",
+ "dxf.stage.gather": "モデルを集めています",
+ "dxf.stage.write": "平面と断面を作成し、DXF ファイルを書き込んでいます",
+ "dxf.done": "DXF を保存しました：{path}（ボディ数：{n}）",
+ "dxf.done_notes": "DXF を保存しました：{path}（ボディ数：{n}、注記：{w}）。最初の注記：{first}",
+ "dxf.failed": "DXF のエクスポートに失敗しました：{error}",
+ "dxf.cancelled": "DXF のエクスポートをキャンセルしました。ファイルは書き込まれていません"
+}

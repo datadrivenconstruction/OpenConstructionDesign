@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! `project_info` and `export_ifc` for MCP clients. The export writes a new file into one folder
+//! `project_info`, `export_ifc` and `export_dxf` for MCP clients. The export writes a new file into one folder
 //! next to the saved project and nothing else: a client never names a path.
 
 use super::mcp_core::reply;
@@ -32,6 +32,11 @@ pub(super) fn export_dir(project: &Path) -> Option<PathBuf> {
 
 /// `dir/file` when `file` is one plain name ending in .ifc; nothing that could leave `dir`.
 pub(super) fn target_in(dir: &Path, file: &str) -> Result<PathBuf, String> {
+    target_ext(dir, file, "ifc")
+}
+
+/// [`target_in`] for any one extension.
+pub(super) fn target_ext(dir: &Path, file: &str, ext: &str) -> Result<PathBuf, String> {
     let bad = file.is_empty()
         || file.len() > 120
         || file.starts_with('.')
@@ -43,9 +48,9 @@ pub(super) fn target_in(dir: &Path, file: &str) -> Result<PathBuf, String> {
     }
     let ok_ext = Path::new(file)
         .extension()
-        .is_some_and(|e| e.eq_ignore_ascii_case("ifc"));
-    if !ok_ext || file.len() <= 4 {
-        return Err("file must end in .ifc".to_string());
+        .is_some_and(|e| e.eq_ignore_ascii_case(ext));
+    if !ok_ext || file.len() <= ext.len() + 1 {
+        return Err(format!("file must end in .{ext}"));
     }
     Ok(dir.join(file))
 }
@@ -125,6 +130,57 @@ impl Core {
             ("file", json!(file)),
             ("folder", json!(dir.file_name().map(|n| n.to_string_lossy().into_owned()))),
             ("bytes", json!(bytes)),
+        ]))
+    }
+}
+
+impl Core {
+    /// `export_dxf`: the model as a DXF drawing, a new file in the exports folder.
+    pub(super) fn export_dxf_tool(&mut self, args: &J) -> ToolOutcome {
+        let refuse = |why: &str| {
+            ToolOutcome::ok(reply(&[("status", json!("refused")), ("reason", json!(why))]))
+        };
+        let units = match args["units"].as_str().unwrap_or("mm") {
+            "mm" => ddc_io::meshx::Units::Millimetre,
+            "m" => ddc_io::meshx::Units::Metre,
+            _ => return refuse("units must be mm or m"),
+        };
+        let Some(proj) = project() else {
+            return refuse("save the project first: the export goes into a folder next to it");
+        };
+        let Some(dir) = export_dir(&proj) else {
+            return refuse("no exports folder for this project");
+        };
+        let file = args["file"].as_str().unwrap_or_default();
+        let target = match target_ext(&dir, file, "dxf") {
+            Ok(t) => t,
+            Err(e) => return refuse(&e),
+        };
+        if std::fs::create_dir_all(&dir).is_err() {
+            return refuse("the exports folder cannot be created");
+        }
+        if target.exists() {
+            return refuse("a file with this name already exists");
+        }
+        let tmp = dir.join(format!(".{file}.part"));
+        let title = Path::new(file).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+        let done = crate::mesh_io::write(&mut self.ed, &title, &tmp, crate::mesh_io::Fmt::Dxf, units, None)
+            .and_then(|r| std::fs::rename(&tmp, &target).map(|_| r).map_err(|e| e.to_string()));
+        let rep = match done {
+            Ok(r) => r,
+            Err(e) => {
+                let _ = std::fs::remove_file(&tmp);
+                return refuse(&e);
+            }
+        };
+        let bytes = std::fs::metadata(&target).map_or(0, |m| m.len());
+        ToolOutcome::ok(reply(&[
+            ("status", json!("exported")),
+            ("file", json!(file)),
+            ("folder", json!(dir.file_name().map(|n| n.to_string_lossy().into_owned()))),
+            ("bytes", json!(bytes)),
+            ("bodies", json!(rep.parts)),
+            ("notes", json!(rep.issues)),
         ]))
     }
 }

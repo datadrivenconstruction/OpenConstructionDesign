@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! DXF ASCII: reader and an own in-memory document (independent of the model crate).
-//! The text writer is test-fixture support only (`dxf-write`): the product never writes DXF.
+//! The text writer is behind `dxf-write` (on in every product build through `dxf-export`).
 
 pub(crate) mod annot;
 mod bridge;
 pub(crate) mod codepage;
 #[cfg(any(test, feature = "dxf-write"))]
 mod comp_blocks;
+#[cfg(any(test, feature = "dxf-write"))]
+pub mod emit;
 mod entities;
 mod expand;
 mod ltypes;
