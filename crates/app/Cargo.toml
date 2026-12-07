@@ -80,14 +80,14 @@ default = ["desktop"]
 # window and GPU (desktop and browser); off for the headless `ddc` CLI
 gui = ["dep:eframe", "dep:pollster", "ddc-render/gpu"]
 # the full desktop product: window, ERP link, scripts, OS dialogs, clipboard key wiping
-desktop = ["gui", "link", "ddc-script/lua", "dep:rfd", "dep:arboard"]
+desktop = ["gui", "link", "dxf-export", "ddc-script/lua", "dep:rfd", "dep:arboard"]
 # browser build (wasm32-unknown-unknown): the JS entry in `web`; see docs/BROWSER.md
-web = ["gui", "ddc-ui/external-assets"]
+web = ["gui", "dxf-export", "ddc-ui/external-assets"]
 # SQL statement counter of the model for tests/frame_budget.rs
 test-hooks = ["ddc-model/test-hooks"]
 # ERP link: in `desktop` and in the browser build; contacts nothing until the user connects
 link = ["ddc-io/link", "dep:getrandom", "dep:zip", "dep:ddc-link"]
-# DXF export (menu-less: headless --export .dxf); off in the public build
+# DXF export: File > Export, the sheet print dialog, headless --export .dxf and the AI export tool; in every build
 dxf-export = ["ddc-io/dxf-write"]
 
 [build-dependencies]
@@ -125,7 +125,7 @@ required-features = ["link"]
 name = "web_draft_undo"
 required-features = ["link"]
 
-# drawing edits written out with Drawings::export_into, which the public build leaves out
+# drawing edits written out with Drawings::export_into
 [[test]]
 name = "e2e_dwg_edit"
 required-features = ["dxf-export"]

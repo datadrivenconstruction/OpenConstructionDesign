@@ -3,6 +3,14 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## Unreleased
+
+### Export
+- DXF export is in every build: File > Export > DXF, a DXF per sheet in the print window, `ddc open <project> --export dxf` (model) and `--export dxf-sheets` (sheets), and the `export_dxf` tool of the assistant.
+- The drawing has a layer per category with lineweights, hatched cuts and overall dimensions in every plan and section, repeated bodies as blocks, and text in any script (Arabic, Japanese and others) in a style that carries it.
+- File > Export > DXF runs in the background with a window showing the phase, the time and Cancel; a cancelled export writes no file and keeps the old one. The assistant tool writes the same file.
+- The branch check opens the exported files, the sample drawings and the app export alike, with ezdxf, an independent parser.
+
 ## 1.7.2 (2026-12-07)
 
 ### Assistant

@@ -15,9 +15,9 @@ path = "src/main.rs"
 
 [features]
 # `ddc ai` ships in every build: it compiles without the window
-default = ["ai"]
-# DXF export: off in the public build
-dxf-export = ["ddc-io/dxf-write"]
+default = ["ai", "dxf-export"]
+# DXF export (`ddc export --format dxf`, sheets as DXF); in every build
+dxf-export = ["ddc-io/dxf-write", "ddc-app?/dxf-export"]
 # ERP link commands (`ddc gen`, `ddc publish`); pulls in the editor crate, off by default
 link = ["dep:ddc-app", "ddc-app/link"]
 # `ddc ai`: the editor's assistant without the window; pulls in the editor crate

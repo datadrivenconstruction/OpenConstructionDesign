@@ -413,6 +413,7 @@ fn assemble(
             p.separate = true;
             p.pdf = true;
             p.svg = false;
+            p.dxf = false;
             let done = crate::headless_file::print_run(&ed, &p, &ids, &dir);
             if !done.clean || done.files == 0 {
                 return fail("output", format!("sheets: {}", done.report));

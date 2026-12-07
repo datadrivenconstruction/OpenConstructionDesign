@@ -31,6 +31,12 @@ pub struct State {
     pub mesh: Option<crate::mesh_io::Dlg>,
     /// The running DWG export of the sheets, while its window is up.
     pub dwg: Option<crate::dwg_export::Run>,
+    /// The running DXF export of the model, while its window is up.
+    #[cfg(feature = "dxf-export")]
+    pub dxf: Option<crate::dxf_export::Run>,
+    /// Its window has been drawn once, so the bodies are gathered behind it.
+    #[cfg(feature = "dxf-export")]
+    pub dxf_shown: bool,
 }
 
 /// The purge plan size for one model state and one set of ticks.
@@ -356,6 +362,10 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     }
     if a.data.dwg.is_some() {
         crate::dwg_export::window(a, ctx);
+    }
+    #[cfg(feature = "dxf-export")]
+    if a.data.dxf.is_some() {
+        crate::dxf_export::window(a, ctx);
     }
 }
 
