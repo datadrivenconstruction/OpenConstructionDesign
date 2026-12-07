@@ -133,5 +133,7 @@
  "sketch_edit.seed_level2": "Livello 2",
  "sketch_edit.seed_floor_200": "Pavimento 200",
  "sketch_edit.seed_section1": "Sezione 1",
- "sketch_edit.seed_section2": "Sezione 2"
+ "sketch_edit.seed_section2": "Sezione 2",
+ "sketch_edit.p_goes_to": "I valori compaiono in Proprietà e negli abachi di: {cats}.",
+ "sketch_edit.p_goes_ifc": "L'esportazione IFC li scrive nel gruppo di proprietà {pset}."
 }

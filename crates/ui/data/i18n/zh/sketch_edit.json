@@ -133,5 +133,7 @@
  "sketch_edit.seed_level2": "标高 2",
  "sketch_edit.seed_floor_200": "楼板 200",
  "sketch_edit.seed_section1": "剖面 1",
- "sketch_edit.seed_section2": "剖面 2"
+ "sketch_edit.seed_section2": "剖面 2",
+ "sketch_edit.p_goes_to": "这些值显示在属性中以及以下类别的明细表中：{cats}。",
+ "sketch_edit.p_goes_ifc": "IFC 导出将其写入属性集 {pset}。"
 }

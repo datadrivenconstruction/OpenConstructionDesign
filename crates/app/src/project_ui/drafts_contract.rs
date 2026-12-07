@@ -32,6 +32,8 @@ const REGISTERED: &[(&str, &str)] = &[
     ("ai/ui/checks.rs", "crate::ai::ui::checks::last"),
     // The AI status reads each frame's state and holds no edit; drafts.rs says why it asks nothing.
     ("ai/ui/status.rs", "crate::ai::ui::status::latest"),
+    // The units dialog keeps one pick until OK; drafts.rs says why it asks nothing.
+    ("shell/units_win.rs", "crate::shell::units_win::is_open"),
 ];
 
 /// Modules whose drafts Discard and Save all reach (`crate::<module>::{discard,save}_drafts`).
