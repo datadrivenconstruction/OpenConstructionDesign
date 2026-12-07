@@ -1,6 +1,7 @@
 {
  "services.gap": 0.01,
  "services.void": 0.4,
+ "services.room_min": 0.6,
  "services.branch_dn_fallback": 50.0,
  "services.bend_min": 5.0,
  "services.terminal_below": 0.05,
