@@ -417,10 +417,34 @@ pub fn fill(template: &str, args: &[String]) -> String {
     out
 }
 
-/// Text of a finding; templates name their arguments (`{run}`) or number them (`{0}`).
+/// The clash rule says "duct" or "column" where the element table is `mep_run` or `col`.
+fn category(v: &str) -> &str {
+    match v {
+        "duct" | "pipe" | "tray" | "conduit" => "mep_run",
+        "column" => "col",
+        _ => v,
+    }
+}
+
+/// Text of a finding; templates name their arguments (`{run}`) or number them (`{0}`), and an
+/// element category is named, not shown as a table.
 pub fn finding_text(cat: &Catalog, f: &ddc_model::checks::Finding) -> String {
-    let named: Vec<(&str, &str)> = f.args.iter().map(|a| (a.0, a.1.as_str())).collect();
-    let args: Vec<String> = f.args.iter().map(|a| a.1.clone()).collect();
+    let args: Vec<String> = f
+        .args
+        .iter()
+        .map(|(k, v)| match *k {
+            "a" | "b" | "table" => {
+                let t = category(v);
+                if crate::ai::rows::ELEMENT_TABLES.contains(&t) {
+                    super::ctx_chips::cat_name(cat, t)
+                } else {
+                    v.clone()
+                }
+            }
+            _ => v.clone(),
+        })
+        .collect();
+    let named: Vec<(&str, &str)> = f.args.iter().zip(&args).map(|(a, v)| (a.0, v.as_str())).collect();
     fill(&cat.tf(f.msg_key, &named), &args)
 }
 

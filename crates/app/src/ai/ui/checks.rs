@@ -193,34 +193,8 @@ pub(super) fn fmt_value(cat: &Catalog, v: f64, unit: &str, u: Units) -> String {
     }
 }
 
-/// The clash rule says "duct" or "column" where the element table is `mep_run` or `col`.
-fn category(v: &str) -> &str {
-    match v {
-        "duct" | "pipe" | "tray" | "conduit" => "mep_run",
-        "column" => "col",
-        _ => v,
-    }
-}
-
 pub(super) fn message(cat: &Catalog, f: &Finding, u: Units) -> String {
-    // rule texts number their gaps ({0}); an element category is named, not shown as a table
-    let args: Vec<String> = f
-        .args
-        .iter()
-        .map(|(k, v)| match *k {
-            "a" | "b" | "table" => {
-                let t = category(v);
-                if crate::ai::rows::ELEMENT_TABLES.contains(&t) {
-                    super::ctx_chips::cat_name(cat, t)
-                } else {
-                    v.clone()
-                }
-            }
-            _ => v.clone(),
-        })
-        .collect();
-    let named: Vec<(&str, &str)> = f.args.iter().zip(&args).map(|(a, v)| (a.0, v.as_str())).collect();
-    let text = super::logic::fill(&cat.tf(f.msg_key, &named), &args);
+    let text = super::logic::finding_text(cat, f);
     let Some(ms) = f.measure else { return text };
     let (value, limit) = (
         fmt_value(cat, ms.value, ms.unit, u),
