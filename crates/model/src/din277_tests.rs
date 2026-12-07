@@ -116,7 +116,7 @@ fn an_area_plan_fills_its_rooms_by_category() {
 }
 
 fn areas(m: &Model) -> Vec<(i64, String, f64, Option<Din277>)> {
-    m.area_rooms(None).unwrap().into_iter().map(|r| (r.room, r.name.clone(), r.area, m.area_category(r.id).unwrap())).collect()
+    m.area_rooms(None).unwrap().into_iter().map(|r| (r.room, r.name.clone(), r.area, m.area_category(r.room).unwrap())).collect()
 }
 
 #[test]

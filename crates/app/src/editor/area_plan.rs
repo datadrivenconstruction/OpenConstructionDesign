@@ -130,7 +130,13 @@ pub(crate) mod tests {
         assert!(shown.fills.iter().any(|f| f.0 == room));
         assert!((shown.totals.nrf() - whole).abs() < 1e-6, "the parts make up the whole");
         assert_eq!(shown.totals.rooms, 2);
+        // the chained tool lets go first, as after any drawing
+        for _ in 0..2 {
+            ed.handle(Event::Key(crate::wall_tool::Key::Escape));
+        }
+        assert!(ed.model_tool().is_none());
         ed.undo();
+        assert!(ed.model.room_seps(ed.level).unwrap().is_empty());
         assert_eq!(ed.area_plan.clone().unwrap().fills.len(), 1);
     }
 }
