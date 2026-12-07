@@ -191,6 +191,11 @@ jobs:
             echo "cross_targets=$(grep -E '^ddc-' tests/cross.txt | tr -s ' ' ':' | paste -sd ' ')" >> "$GITHUB_ENV"
           fi
           app_filter=$(echo $app_filter)
+          # the gate's rule: the tests of tests/generator.txt need the generator feature, which these runs do not build
+          if [ -n "$app_filter" ]; then
+            gen_skip=$(python -c "import sys; sys.path.insert(0, 'tools'); import ci_tiers; print(' '.join(x for s in ci_tiers.load('generator').get('ddc-app', []) for x in ('--skip', s)))")
+            app_filter="$app_filter $gen_skip"
+          fi
           echo "app_filter=$app_filter" >> "$GITHUB_ENV"
           echo "app filter: $app_filter"
       - name: name lint
