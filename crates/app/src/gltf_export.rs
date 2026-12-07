@@ -570,7 +570,7 @@ impl Steps {
             1 => {
                 let (scene, problems) = ed.scene_report();
                 self.issues.extend(problems);
-                self.emit(ed, &scene.meshes, |_, _| true);
+                self.emit(ed, scene.meshes.iter().map(|m| &**m), |_, _| true);
                 self.level_end(ed)
             }
             2 => self.share(ed),
@@ -578,7 +578,7 @@ impl Steps {
                 let (mut meshes, mut problems) = (vec![], vec![]);
                 ed.rest_scene(&mut meshes, &mut problems);
                 self.issues.extend(problems);
-                self.emit(ed, &meshes, |_, _| true);
+                self.emit(ed, meshes.iter(), |_, _| true);
                 self.level_end(ed)
             }
         }
@@ -612,7 +612,7 @@ impl Steps {
             near.iter().any(|n| overlap(n, &b))
                 && seen.insert(m.positions.iter().flat_map(|p| p.map(f32::to_bits)).collect())
         };
-        self.emit(ed, &meshes, keep_mesh);
+        self.emit(ed, meshes.iter(), keep_mesh);
         if let Some(sp) = self.split.as_mut() {
             sp.seen = seen;
         }
@@ -624,7 +624,7 @@ impl Steps {
     }
 
     /// Adds the meshes `keep` lets through, as bodies of the next level.
-    fn emit(&mut self, ed: &Editor, meshes: &[SceneMesh], mut keep: impl FnMut(&Editor, &SceneMesh) -> bool) {
+    fn emit<'m>(&mut self, ed: &Editor, meshes: impl Iterator<Item = &'m SceneMesh>, mut keep: impl FnMut(&Editor, &SceneMesh) -> bool) {
         let lname = self.levels[self.next].1.clone();
         let dz = ed.elevation as f32;
         for m in meshes {
