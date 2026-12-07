@@ -178,6 +178,44 @@ mod tests {
         a.ed.run_ops(env).unwrap();
     }
 
+    /// While a recording runs the window shows it, and its stop ends the recording.
+    #[test]
+    fn a_running_recording_shows_in_the_window_with_its_stop() {
+        use crate::layout_contract::{app_in, driven_ctx, pass_on};
+        crate::editor::ops_run::set_thread_exec(Some(Arc::new(crate::ops_exec::ModelExec)));
+        let mut a = app_in(ddc_ui::Lang::En);
+        let (ctx, mut th) = driven_ctx();
+        let mut run = |a: &mut EditorApp, ev: Vec<egui::Event>| {
+            pass_on(&ctx, &mut th, egui::Id::new("rec.on"), (1280.0, 800.0), ev, &mut |c| a.ui(c, None))
+        };
+        let (on, stop) = (a.sh.cat.t("script_rec.on"), a.sh.cat.t("script_rec.stop"));
+        for _ in 0..3 {
+            run(&mut a, vec![]);
+        }
+        assert!(!run(&mut a, vec![]).text.contains(&on), "no mark without a recording");
+        assert!(a.run("mgr.record") && recording());
+        for _ in 0..3 {
+            run(&mut a, vec![]);
+        }
+        let p = run(&mut a, vec![]);
+        assert!(p.text.contains(&on), "{:?}", p.text);
+        let r = p.spans.iter().find(|s| s.0 == stop).map(|s| s.1).unwrap_or_else(|| panic!("no stop in {:?}", p.text));
+        let b = |pressed| egui::Event::PointerButton {
+            pos: r.center(),
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        for ev in [vec![egui::Event::PointerMoved(r.center())], vec![b(true)], vec![b(false)]] {
+            run(&mut a, ev);
+        }
+        assert!(!recording(), "the stop ends the recording");
+        for _ in 0..2 {
+            run(&mut a, vec![]);
+        }
+        assert!(!run(&mut a, vec![]).text.contains(&on), "the mark goes with the recording");
+    }
+
     #[test]
     fn records_envelope_edits_and_runs_them_again() {
         let dir = std::env::temp_dir().join(format!("ddc_rec1_{}", std::process::id()));

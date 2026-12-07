@@ -1756,3 +1756,66 @@ pub(crate) fn answer_overwrite_for_test(ed: &mut Editor, cat: &Catalog, yes: boo
 pub(crate) fn overwrite_text_for_test(cat: &Catalog) -> Option<String> {
     with(|st| st.ow.as_ref().map(|q| overwrite::body(cat, q)))
 }
+/// The editor opens on a choice, and a new family is named before it opens.
+#[cfg(test)]
+mod start_tests {
+    use super::*;
+    use crate::layout_contract::{app_in, driven_ctx, pass_on, Probe};
+
+    fn frames(app: &mut EditorApp, ctx: &egui::Context, th: &mut Theme, ev: Vec<Vec<egui::Event>>) -> Probe {
+        let mut p = Probe::default();
+        for e in ev {
+            p = pass_on(ctx, th, egui::Id::new("fe.start"), (1280.0, 800.0), e, &mut |c| windows(c, app));
+        }
+        p
+    }
+
+    #[test]
+    fn the_editor_offers_recent_open_and_new_instead_of_the_last_family() {
+        with(|s| *s = State::default());
+        let mut app = app_in(ddc_ui::Lang::En);
+        let mut s = Session::new(FamDoc::new(OW_BOX.to_string()), None);
+        assert!(load_doc(&mut app.ed, &app.sh.cat, &mut s), "the project family loads");
+        assert!(app.run("mgr.family_editor"));
+        assert!(with(|s| s.open && s.docs.is_empty()), "no family opens by itself");
+        let (ctx, mut th) = driven_ctx();
+        let p = frames(&mut app, &ctx, &mut th, vec![vec![]; 4]);
+        let new = app.sh.cat.t("fe.start.new");
+        assert!(p.text.contains(&new), "{:?}", p.text);
+        let row = p.spans.iter().find(|s| s.0 == "Crate").map(|s| s.1).unwrap_or_else(|| panic!("no recent row in {:?}", p.text));
+        let b = |pressed| egui::Event::PointerButton {
+            pos: row.center(),
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        frames(&mut app, &ctx, &mut th, vec![vec![egui::Event::PointerMoved(row.center())], vec![b(true)], vec![b(false)], vec![]]);
+        assert_eq!(with(|s| s.docs.iter().map(|d| d.family).collect::<Vec<_>>()), vec![s.family], "the picked family opens");
+        with(|s| *s = State::default());
+    }
+
+    #[test]
+    fn a_new_family_asks_for_its_name_first() {
+        with(|s| *s = State::default());
+        let mut app = app_in(ddc_ui::Lang::En);
+        assert!(app.run("mgr.family_new"));
+        let (ctx, mut th) = driven_ctx();
+        let p = frames(&mut app, &ctx, &mut th, vec![vec![]; 4]);
+        assert!(with(|s| s.docs.is_empty()), "nothing opens before the name");
+        let title = app.sh.cat.t("fe.name.title");
+        assert!(p.text.contains(&title), "{:?}", p.text);
+        let enter = |pressed| egui::Event::Key {
+            key: egui::Key::Enter,
+            physical_key: None,
+            pressed,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        };
+        frames(&mut app, &ctx, &mut th, vec![vec![enter(true)], vec![enter(false)], vec![]]);
+        assert!(with(|s| s.docs.is_empty()), "an empty name creates nothing");
+        let typed = vec![vec![egui::Event::Text("Pump housing".into())], vec![enter(true)], vec![enter(false)], vec![]];
+        frames(&mut app, &ctx, &mut th, typed);
+        assert_eq!(with(|s| s.docs.iter().map(|d| d.name()).collect::<Vec<_>>()), vec!["Pump_housing".to_string()]);
+        with(|s| *s = State::default());
+    }
+}
