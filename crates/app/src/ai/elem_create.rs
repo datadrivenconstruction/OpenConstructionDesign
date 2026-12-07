@@ -13,7 +13,7 @@ use super::tools_write::{f, level_of, p2, p3, pos, ring, rings, text_field};
 use ddc_ai::CallCx;
 use ddc_model::{
     AnnoShape, AnnoView, BeamLayout, BeamSystemSpec, BraceSpec, DimKind, DimRef, DimSpec, Error,
-    FootingSpec, FootingStep, Just, Model, RaftSpec, RailingHost, RailingSpec, RampSpec, RebarFaces,
+    FootingSpec, FootingStep, Just, Model, RaftSpec, RailingHost, RailingSpec, RebarFaces,
     RebarHook, RebarLayout, RebarPath, RebarPos, RebarSetSpec, RebarShape, RegionFill, SepSpec,
     StripFootingSpec, TextNote, TrussChord, TrussSpec, TrussWeb, TypeScope, ZoneSpec,
 };
@@ -425,7 +425,9 @@ fn place(m: &mut Model, table: &str, o: &J) -> Result<i64, Error> {
                     up.map(|l| l.0).ok_or_else(|| bad("a ramp needs top_level: no level stands above its own".into()))?
                 }
             };
-            m.add_ramp(&RampSpec::new(level, Some(top), outline("path")?))
+            // the tool's ramp: its sizes and the country's slope, landing and run
+            let s = crate::tools::ramp_tool_spec(m, level, top, outline("path")?);
+            m.add_ramp(&s)
         }
         "iso_footing" => {
             let column = o["column"].as_i64();

@@ -630,3 +630,40 @@ fn a_refused_lift_names_the_host() {
     assert!(o.is_error && o.text.contains(&format!("lift stair {stair} instead")), "{}", o.text);
     assert_eq!(rows_of(&ed, "railing"), before);
 }
+
+/// A ramp the assistant creates is the ramp the tool draws: the tool's sizes and the slope,
+/// landing and run of the project's country (Germany: 6 %, not the 1:12 of no country).
+#[test]
+fn an_assistant_ramp_is_the_ramp_of_the_tool_in_the_projects_country() {
+    use crate::wall_tool::{Event, Key};
+    let mut ed = Editor::new_in_memory().unwrap();
+    ed.model.add_level("Ramp top", 1.0).unwrap();
+    assert!(ed.model.set_project_country("de").unwrap());
+    ed.reload().unwrap();
+    let cols = "level, top_level, base_offset, top_offset, width, slope, thickness, landing, max_run, material";
+    let row = |ed: &Editor, id: i64| -> String {
+        ed.model
+            .sql()
+            .query_row(&format!("SELECT {cols} FROM ramp WHERE id=?1"), [id], |r| {
+                Ok((0..10).map(|i| format!("{:?}", r.get::<_, rusqlite::types::Value>(i).unwrap())).collect::<Vec<_>>().join(" "))
+            })
+            .unwrap()
+    };
+    crate::tools::arm(&mut ed, crate::tools::Kind::Ramp, ddc_ui::i18n::Lang::En);
+    ed.model_tool_mut().unwrap().opts.to_top = true;
+    for (x, y) in [(0.0, 0.0), (4.0, 0.0)] {
+        ed.handle(Event::Move(ddc_geom::v2(x, y)));
+        ed.handle(Event::Click(ddc_geom::v2(x, y)));
+    }
+    ed.handle(Event::Key(Key::Enter));
+    let hand: i64 = ed.model.sql().query_row("SELECT max(id) FROM ramp", [], |r| r.get(0)).unwrap();
+    let mut r = PureRun::of_editor(&ed, "ramp_parity");
+    let item = json!({"path": [[0, 10], [4, 10]], "top_level": "Ramp top"});
+    let o = r.call("create_elements", &json!({"title": "t", "cat": "ramp", "items": [item]}));
+    assert!(!o.is_error, "{}", o.text);
+    applied(&r, &mut ed);
+    let ai: i64 = ed.model.sql().query_row("SELECT max(id) FROM ramp", [], |r| r.get(0)).unwrap();
+    assert!(ai > hand, "the assistant added a ramp");
+    assert!((num(&ed, "SELECT slope FROM ramp WHERE id=?1", hand) - 0.06).abs() < 1e-9, "the tool keeps the German 6 %");
+    assert_eq!(row(&ed, ai), row(&ed, hand), "{cols}");
+}
