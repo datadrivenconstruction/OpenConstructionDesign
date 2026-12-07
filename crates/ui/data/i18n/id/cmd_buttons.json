@@ -15,5 +15,8 @@
  "cmd_buttons.table.opened": "Tabel dibuka di samping model",
  "cmd_buttons.circuits.tip": "Buka daftar sirkuit listrik model ini",
  "cmd_buttons.plan.already": "Anda sudah di tampilan denah",
- "cmd_buttons.table.already": "Tabel sudah terbuka"
+ "cmd_buttons.table.already": "Tabel sudah terbuka",
+ "cmd_buttons.select_all.none": "Tidak ada yang dapat dipilih",
+ "cmd_buttons.level.above_none": "Tidak ada level di atas",
+ "cmd_buttons.level.below_none": "Tidak ada level di bawah"
 }

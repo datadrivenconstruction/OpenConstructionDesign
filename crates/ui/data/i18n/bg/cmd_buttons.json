@@ -15,5 +15,8 @@
  "cmd_buttons.table.opened": "Таблицата е отворена до модела",
  "cmd_buttons.circuits.tip": "Отваря списъка с електрически вериги на този модел",
  "cmd_buttons.plan.already": "Вече сте в изглед План",
- "cmd_buttons.table.already": "Таблицата вече е отворена"
+ "cmd_buttons.table.already": "Таблицата вече е отворена",
+ "cmd_buttons.select_all.none": "Няма какво да се избере",
+ "cmd_buttons.level.above_none": "Няма ниво отгоре",
+ "cmd_buttons.level.below_none": "Няма ниво отдолу"
 }

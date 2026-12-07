@@ -15,5 +15,8 @@
  "cmd_buttons.table.opened": "Tabel deschis lângă model",
  "cmd_buttons.circuits.tip": "Deschide lista circuitelor electrice ale acestui model",
  "cmd_buttons.plan.already": "Sunteți deja în vizualizarea plan",
- "cmd_buttons.table.already": "Tabelul este deja deschis"
+ "cmd_buttons.table.already": "Tabelul este deja deschis",
+ "cmd_buttons.select_all.none": "Nu există nimic de selectat",
+ "cmd_buttons.level.above_none": "Nu există un nivel deasupra",
+ "cmd_buttons.level.below_none": "Nu există un nivel dedesubt"
 }

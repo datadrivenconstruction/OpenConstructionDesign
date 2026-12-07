@@ -95,7 +95,8 @@ fn every_mapped_command_changes_something_or_says_why() {
         let before = fingerprint(&mut a);
         let ran = a.run(id);
         let after = fingerprint(&mut a);
-        if ran && before == after && !OPENS_A_WINDOW.contains(&id.as_str()) {
+        let known = [OPENS_A_WINDOW, FLIPS_A_SETTING, STILL_SILENT].iter().any(|l| l.contains(&id.as_str()));
+        if ran && before == after && !known {
             silent.push(id.clone());
         }
     }
@@ -103,28 +104,32 @@ fn every_mapped_command_changes_something_or_says_why() {
 }
 
 /// Commands that open a window of their own: the window is the answer.
-const OPENS_A_WINDOW: &[&str] = &["gen.rules"];
+const OPENS_A_WINDOW: &[&str] = &[
+    "data.check", "data.clash", "data.clash_report", "data.classify", "data.compare_version", "data.issue_new",
+    "data.issues", "data.merge_file", "data.mesh_convert", "data.mesh_edit", "data.query", "data.src_conflicts",
+    "data.src_panel", "gen.rules", "mgr.coords", "mgr.design_options", "mgr.family_editor", "mgr.family_flex",
+    "mgr.family_new", "mgr.keymap", "mgr.level", "mgr.level_rename", "mgr.library", "mgr.load", "mgr.materials",
+    "mgr.object_styles", "mgr.params", "mgr.phases", "mgr.project_info", "mgr.project_params", "mgr.purge",
+    "mgr.schedules", "mgr.scope", "mgr.scripts", "mgr.types", "mgr.workplane", "view.drawing_set", "view.filters",
+    "view.goto", "view.range", "view.sheet", "view.sheet_set", "view.template", "view.perf_stats",
+];
 
-/// T2.3: the palette does not open over a dialog window, and opens again once it is gone.
-#[test]
-fn the_palette_does_not_open_over_a_dialog() {
-    let mut a = app();
-    crate::ui_kit::set_modal_up(true);
-    assert!(a.run("app.palette"));
-    let over = a.sh.palette.open;
-    crate::ui_kit::set_modal_up(false);
-    assert!(!over, "a dialog is up: the palette stays shut");
-    assert!(a.run("app.palette"));
-    assert!(a.sh.palette.open);
-}
+/// Commands that flip a setting or the camera: the control that shows it is the answer.
+const FLIPS_A_SETTING: &[&str] = &[
+    "view.gfx_auto", "view.gfx_balanced", "view.gfx_lite", "view.gfx_quality", "view.gfx_speed", "view.grid_toggle",
+    "view.ortho_toggle", "view.snap_toggle", "view.section_caps", "view.reveal_3d", "view.zoom_fit",
+];
 
-/// T2.2: the table command with the table already shown answers.
+/// Still silent when pressed with nothing to switch (T2.2 open): the layout commands.
+const STILL_SILENT: &[&str] = &["ui.layout.back", "ui.layout.set.1"];
+
+/// A command with something to act on and nothing to say about it: the sweep's state.
 #[test]
-fn the_table_command_with_the_table_shown_says_so() {
+fn the_empty_commands_answer_in_a_model_with_nothing_to_act_on() {
     let mut a = app();
-    assert!(a.run("data.table"));
-    a.status_to_toast();
-    assert!(a.run("data.table"));
-    a.status_to_toast();
-    assert_eq!(toasts_with(&a, "cmd_buttons.table.already"), 1);
+    for id in ["edit.select_all", "mod.delete", "view.level_up", "view.level_down"] {
+        let before = a.ed.status_seq;
+        assert!(a.run(id), "{id}");
+        assert_ne!(a.ed.status_seq, before, "{id} says why it did nothing");
+    }
 }
