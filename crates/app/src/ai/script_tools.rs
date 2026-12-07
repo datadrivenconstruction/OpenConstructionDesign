@@ -107,8 +107,9 @@ fn slots_of(env: &Envelope) -> Vec<u32> {
         .iter()
         .flat_map(|g| g.ops.iter())
         .filter_map(|o| match o {
-            // the rows the step lists come in this order (`exec::geometry_cats`)
+            // the rows the step lists come in this order (`exec::script_rows`)
             Op::Geometry(g) if g.made_cat().is_some() => o.slot(),
+            Op::Create { slot, .. } => Some(*slot),
             _ => None,
         })
         .collect()
@@ -117,7 +118,8 @@ fn slots_of(env: &Envelope) -> Vec<u32> {
 fn shift(v: &mut J, by: u32) {
     match v {
         J::Object(o) => {
-            let new_ref = o.get("by").and_then(|b| b.as_str()) == Some("new");
+            // a ref to a new element and the element itself (`wall{}`) move together
+            let new_ref = matches!(o.get("by").or(o.get("op")).and_then(|b| b.as_str()), Some("new" | "create"));
             let maker = matches!(
                 o.get("action").and_then(|a| a.as_str()),
                 Some("solid" | "mass" | "gridshell" | "member" | "plate")
