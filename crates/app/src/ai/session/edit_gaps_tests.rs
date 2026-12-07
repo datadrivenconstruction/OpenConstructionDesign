@@ -443,3 +443,50 @@ fn an_element_changes_its_level_by_the_assistant_as_by_the_panel() {
         assert_eq!(rows(&a.core.ed.model), rows(&fx.ed.model), "{t}.{name}");
     }
 }
+
+/// The assistant reshapes an element (wall and beam ends, arc, outline and path vertices,
+/// an outline edge) to the very geometry a grip drag gives, and the element comes out the same.
+#[test]
+fn the_assistant_reshapes_every_kind_as_its_grip_does() {
+    use crate::grips::{Kind, Role};
+    let cases = [
+        (Kind::Wall, "wall", "wall", Role::End(1), "b"),
+        (Kind::Wall, "wall", "wall", Role::Bulge, "bulge"),
+        (Kind::Beam, "beam", "beam", Role::End(0), "a"),
+        (Kind::Brace, "brace", "brace", Role::End(1), "b"),
+        (Kind::Slab, "slab", "floor", Role::Vertex(1), "outer"),
+        (Kind::Slab, "slab", "floor", Role::Edge(0), "outer"),
+        (Kind::Roof, "roof", "roof", Role::Vertex(2), "ring"),
+        (Kind::Ceiling, "ceiling", "ceiling", Role::Vertex(0), "outer"),
+        (Kind::Railing, "railing", "railing", Role::Vertex(1), "path"),
+        (Kind::Mep, "mep_run", "mep", Role::Vertex(1), "points"),
+    ];
+    for (kind, t, cat, role, name) in cases {
+        let mut fx = fixture();
+        let id = fx.ids[t];
+        if role == Role::Bulge {
+            // an arc wall has the bulge grip; a straight one gets it after this
+            fx.ed.model.set_wall_bulge(id, 0.3).unwrap();
+            fx.ed.reload().unwrap();
+        }
+        let mut a = PureRun::of_editor(&fx.ed, "reshape");
+        let g = crate::grips::grips(&fx.ed.model, kind, id)
+            .unwrap()
+            .into_iter()
+            .find(|g| g.role == role)
+            .unwrap_or_else(|| panic!("{t}: no grip {role:?}"));
+        let to = g.pos + ddc_geom::v2(0.3, 0.2);
+        let op = crate::editor::OpFn(std::sync::Arc::new(move |m: &mut ddc_model::Model| crate::grips::apply(m, &g, to)));
+        fx.ed.run_op(op).unwrap_or_else(|e| panic!("{t} {role:?}: {e}"));
+        let f = crate::elem::fields::of(t).find(|f| f.name == name).unwrap_or_else(|| panic!("{t}.{name}"));
+        let text = (f.get)(&fx.ed.model, id).unwrap();
+        let value = serde_json::from_str::<J>(&text).unwrap_or(J::String(text.clone()));
+        let mut set = serde_json::Map::new();
+        set.insert(name.to_string(), value);
+        set_by_tool(&mut a, format!("{cat}:{id}"), J::Object(set));
+        let rows = |m: &ddc_model::Model| {
+            crate::elem::api::describe(m, t, id).unwrap().into_iter().map(|r| (r.name, r.value)).collect::<Vec<_>>()
+        };
+        assert_eq!(rows(&a.core.ed.model), rows(&fx.ed.model), "{t} {role:?} -> {name} = {text}");
+    }
+}
