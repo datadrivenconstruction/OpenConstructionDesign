@@ -80,7 +80,7 @@ fn the_assistant_offers_a_no_history_copy_and_apply_is_one_undo_step() {
     let el = format!("wall:{}", walls[0]);
     let (s, p) = ai::run(
         &mut ed,
-        vec![ai::tool("merge_copy", json!({"path": path, "picks": [{"element": el, "pick": "theirs"}]}))],
+        vec![ai::tool("merge_copy", json!({"text": "merge the colleague's copy", "path": path, "picks": [{"element": el, "pick": "theirs"}]}))],
     );
     let r = ai::tool_results(&p);
     assert!(r.len() == 1 && !r[0].1, "{r:?}");
