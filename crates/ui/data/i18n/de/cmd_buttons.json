@@ -18,5 +18,6 @@
  "cmd_buttons.table.already": "Die Tabelle ist bereits geöffnet",
  "cmd_buttons.select_all.none": "Es gibt nichts auszuwählen",
  "cmd_buttons.level.above_none": "Es gibt keine Ebene darüber",
- "cmd_buttons.level.below_none": "Es gibt keine Ebene darunter"
+ "cmd_buttons.level.below_none": "Es gibt keine Ebene darunter",
+ "cmd_buttons.layout.same": "Dieses Layout ist bereits offen"
 }

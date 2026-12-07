@@ -18,5 +18,6 @@
  "cmd_buttons.table.already": "Таблицата вече е отворена",
  "cmd_buttons.select_all.none": "Няма какво да се избере",
  "cmd_buttons.level.above_none": "Няма ниво отгоре",
- "cmd_buttons.level.below_none": "Няма ниво отдолу"
+ "cmd_buttons.level.below_none": "Няма ниво отдолу",
+ "cmd_buttons.layout.same": "Този изглед вече е отворен"
 }

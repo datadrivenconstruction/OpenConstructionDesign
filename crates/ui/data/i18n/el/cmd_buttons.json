@@ -18,5 +18,6 @@
  "cmd_buttons.table.already": "Ο πίνακας είναι ήδη ανοιχτός",
  "cmd_buttons.select_all.none": "Δεν υπάρχει τίποτα για επιλογή",
  "cmd_buttons.level.above_none": "Δεν υπάρχει επίπεδο πάνω",
- "cmd_buttons.level.below_none": "Δεν υπάρχει επίπεδο κάτω"
+ "cmd_buttons.level.below_none": "Δεν υπάρχει επίπεδο κάτω",
+ "cmd_buttons.layout.same": "Αυτή η διάταξη είναι ήδη ανοιχτή"
 }

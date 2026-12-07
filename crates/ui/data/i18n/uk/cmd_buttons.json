@@ -18,5 +18,6 @@
  "cmd_buttons.table.already": "Таблицю вже відкрито",
  "cmd_buttons.select_all.none": "Нічого вибирати",
  "cmd_buttons.level.above_none": "Вище немає рівня",
- "cmd_buttons.level.below_none": "Нижче немає рівня"
+ "cmd_buttons.level.below_none": "Нижче немає рівня",
+ "cmd_buttons.layout.same": "Це розташування вже відкрите"
 }

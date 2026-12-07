@@ -18,5 +18,6 @@
  "cmd_buttons.table.already": "Bukas na ang talahanayan",
  "cmd_buttons.select_all.none": "Walang mapipili",
  "cmd_buttons.level.above_none": "Walang antas sa itaas",
- "cmd_buttons.level.below_none": "Walang antas sa ibaba"
+ "cmd_buttons.level.below_none": "Walang antas sa ibaba",
+ "cmd_buttons.layout.same": "Bukas na ang layout na ito"
 }

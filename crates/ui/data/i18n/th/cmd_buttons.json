@@ -18,5 +18,6 @@
  "cmd_buttons.table.already": "ตารางเปิดอยู่แล้ว",
  "cmd_buttons.select_all.none": "ไม่มีสิ่งที่จะเลือก",
  "cmd_buttons.level.above_none": "ไม่มีระดับด้านบน",
- "cmd_buttons.level.below_none": "ไม่มีระดับด้านล่าง"
+ "cmd_buttons.level.below_none": "ไม่มีระดับด้านล่าง",
+ "cmd_buttons.layout.same": "เลย์เอาต์นี้เปิดอยู่แล้ว"
 }

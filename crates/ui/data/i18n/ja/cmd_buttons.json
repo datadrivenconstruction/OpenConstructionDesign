@@ -18,5 +18,6 @@
  "cmd_buttons.table.already": "表はすでに開いています",
  "cmd_buttons.select_all.none": "選択できるものがありません",
  "cmd_buttons.level.above_none": "上の階はありません",
- "cmd_buttons.level.below_none": "下の階はありません"
+ "cmd_buttons.level.below_none": "下の階はありません",
+ "cmd_buttons.layout.same": "このレイアウトはすでに開いています"
 }

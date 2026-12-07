@@ -18,5 +18,6 @@
  "cmd_buttons.table.already": "جدول از قبل باز است",
  "cmd_buttons.select_all.none": "چیزی برای انتخاب وجود ندارد",
  "cmd_buttons.level.above_none": "تراز بالاتری وجود ندارد",
- "cmd_buttons.level.below_none": "تراز پایین‌تری وجود ندارد"
+ "cmd_buttons.level.below_none": "تراز پایین‌تری وجود ندارد",
+ "cmd_buttons.layout.same": "این چیدمان از قبل باز است"
 }
