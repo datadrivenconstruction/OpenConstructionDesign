@@ -30,6 +30,7 @@ mod ifc2x3;
 mod matdef;
 mod mep;
 mod panel_system;
+mod parents;
 mod post;
 mod projinfo;
 mod provenance;
@@ -1393,6 +1394,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         &storey_pls,
         &mut storey_walls,
     )?;
+    parents::write(&mut c, model, &mut storey_walls)?;
     if !storeys.is_empty() {
         c.rel(
             "IFCRELAGGREGATES",

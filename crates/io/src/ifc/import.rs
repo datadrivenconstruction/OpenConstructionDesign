@@ -29,7 +29,7 @@ pub use types::{type_drafts, TypeDraft};
 pub(crate) use types::item_parts;
 mod uparams;
 
-pub(in crate::ifc) use props::{units as file_units, Units, CLASS_REFS, QSETS, TYPE_GID, TYPE_SETS, TYPE_VALUE, VALUE_TYPES, LIBRARIES, BUILDING};
+pub(in crate::ifc) use props::{units as file_units, Units, CLASS_REFS, QSETS, TYPE_GID, TYPE_SETS, TYPE_VALUE, VALUE_TYPES, LIBRARIES, BUILDING, PARENT};
 
 /// Prefix of the stair flight common set a stair keeps from its first flight.
 pub(in crate::ifc) const FLIGHT_SET: &str = "Pset_StairFlightCommon.";
@@ -1540,6 +1540,26 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
             let flight = kids_of.get(&id).into_iter().flatten().copied().filter(|k| f.type_of(*k) == Some("IFCSTAIRFLIGHT")).min();
             let set = flight.map(|k| ctx.element(k)).unwrap_or_default();
             props.extend(set.into_iter().filter(|p| p.key.starts_with(FLIGHT_SET)));
+        }
+        // the roof a slab belongs to has no element of its own: the exporter writes it back
+        if let Some(pe) = aggregated.get(&id).and_then(|p| f.get(*p)).filter(|_| aggregated.get(&id).is_some_and(|p| f.type_of(*p) == Some("IFCROOF"))) {
+            let mut put = |k: &str, v: Option<&str>| {
+                if let Some(v) = v.filter(|v| !v.is_empty()) {
+                    props.push(PProp { key: format!("{}{k}", props::PARENT), value: PVal::Text(v.to_string()), unit: String::new() });
+                }
+            };
+            put("Class", Some("IFCROOF"));
+            put("GlobalId", Rd::arg(pe, 0).as_str());
+            put("Name", Rd::arg(pe, 2).as_str());
+            put("Predefined", Rd::arg(pe, 8).as_enum());
+            // its own classification travels with it
+            if let Some(&pid) = aggregated.get(&id) {
+                for q in ctx.element(pid) {
+                    if q.key.starts_with("Classification.") || q.key.starts_with(CLASS_REFS) {
+                        props.push(PProp { key: format!("{}{}", props::PARENT, q.key), ..q });
+                    }
+                }
+            }
         }
         let parts = part_ids(f, &kids_of, id);
         pl.elems.push(PElem {

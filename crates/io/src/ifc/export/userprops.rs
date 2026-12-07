@@ -276,6 +276,17 @@ pub(super) fn write(
             Some(rest) if k == "project" => ("building".to_string(), 0, rest.to_string()),
             _ => (k, id, key),
         };
+        // classification of the parent a part was aggregated into, on the first part only
+        let (k, id, key) = match key.strip_prefix(crate::ifc::import::PARENT) {
+            Some(rest) if rest.starts_with("Classification.") || rest.starts_with(crate::ifc::import::CLASS_REFS) => {
+                if c.prod.contains_key(&(super::parents::PARENT_KIND.to_string(), id)) {
+                    (super::parents::PARENT_KIND.to_string(), id, rest.to_string())
+                } else {
+                    continue;
+                }
+            }
+            _ => (k, id, key),
+        };
         if key == crate::ifc::import::TYPE_SETS {
             if let (Value::Text(t), true) = (&v, c.type_sets_on_type.contains(&(k.clone(), id))) {
                 on_type.insert((k, id), t.split(';').map(str::to_string).collect());

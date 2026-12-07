@@ -636,6 +636,8 @@ pub fn site_crs(f: &StepFile, u: &Units) -> Option<ddc_model::SiteProps> {
 /// `IFC.ProjectLibraries` on the project: the file's IfcProjectLibrary entities, as JSON
 /// `[{"g": GlobalId, "n": name}]`, so an export writes them back.
 /// Prefix of a building property kept on the project.
+/// Prefix of the properties of the aggregate (roof) an element was a part of.
+pub const PARENT: &str = "IFC.Parent.";
 pub const BUILDING: &str = "Building.";
 pub const LIBRARIES: &str = "IFC.ProjectLibraries";
 
