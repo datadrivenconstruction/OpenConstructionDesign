@@ -80,7 +80,7 @@ impl Format {
             "stl" => return Ok(Self::Stl(u)),
             "obj" => return Ok(Self::Obj(u)),
             #[cfg(feature = "dxf-export")]
-            "dxf" => return Ok(Self::Dxf(u)),
+            "dxf" => return Ok(Self::Dxf(unit.unwrap_or(Units::Millimetre))),
             _ if unit.is_some() => return Err(format!("'{s}': only stl, obj, step, 3mf and dxf take a unit")),
             _ => {}
         }
