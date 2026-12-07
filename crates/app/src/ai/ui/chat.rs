@@ -500,8 +500,7 @@ pub(super) fn dialog(
             let mut area = egui::ScrollArea::vertical().auto_shrink([false, false]).stick_to_bottom(
                 pending.is_none()
                     && !st.log.is_empty()
-                    && super::asks::waiting(&st.log).is_empty()
-                    && st.cost_stop.is_none(),
+                    && super::asks::waiting(&st.log).is_empty(),
             );
             if st.card.in_card {
                 // a low card: the area keeps to its room, or it would run on under the rows below
