@@ -3055,7 +3055,6 @@ mod tests {
             "view_snapshot",
         ];
         let writes = [
-            "add_param",
             "align_line",
             "annotate_plans",
             "apply_fix",
@@ -3135,6 +3134,7 @@ mod tests {
             "undo_step",
             "unlock",
             "update_elements",
+            "add_param",
         ];
         for n in reads {
             assert_eq!(spec(n).access, Access::Read, "{n}");
