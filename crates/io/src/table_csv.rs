@@ -201,9 +201,6 @@ pub fn csv_full(m: &Model) -> Result<String, String> {
                 pv.entry(h.as_str()).or_insert(v.as_str());
             }
         }
-        if guid.is_empty() && r.cat != "level" {
-            guid = ddc_model::minted_key(r.table, r.id);
-        }
         out += &format!("{},{},{},{}", r.cat, r.id, f(&r.level), f(&guid));
         for c in &cols {
             out.push(',');
