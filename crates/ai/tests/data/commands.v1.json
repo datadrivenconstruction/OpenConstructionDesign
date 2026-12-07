@@ -20204,7 +20204,7 @@
     },
     {
       "destructive": false,
-      "id": "merge_file",
+      "id": "merge_copy",
       "input": {
         "additionalProperties": false,
         "properties": {
@@ -20319,7 +20319,7 @@
       },
       "summary": "Merge a colleague's copy of this project: lists what is added, changed and deleted and every conflict (an element both copies changed) with both values, then opens the merge window with the picks set (pick for all, picks per element; default mine). The person applies it there, one undo step. A copy without shared history is matched by GlobalId and deletions are not detected.",
       "surface": "all",
-      "text": "api.cmd.merge_file",
+      "text": "api.cmd.merge_copy",
       "version": 1
     },
     {

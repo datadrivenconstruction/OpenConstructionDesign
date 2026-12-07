@@ -84,5 +84,5 @@
  "api.cmd.supply_fixtures": "تخطيط المياه والصرف لكل تركيبة صحية",
  "api.cmd.power_devices": "تخطيط دوائر تغذي الأجهزة من لوحة",
  "api.cmd.panel_schedule": "دوائر لوحة توزيع",
- "api.cmd.merge_file": "دمج نسخة الزميل"
+ "api.cmd.merge_copy": "دمج نسخة الزميل"
 }

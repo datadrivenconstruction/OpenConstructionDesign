@@ -81,5 +81,5 @@
  "api.cmd.supply_fixtures": "Planeeri vesi ja kanalisatsioon igale sanitaartehnika seadmele",
  "api.cmd.power_devices": "Planeeri kilbist seadmeid toitvad ahelad",
  "api.cmd.panel_schedule": "Jaotuskilbi ahelad",
- "api.cmd.merge_file": "Ühenda kolleegi koopia"
+ "api.cmd.merge_copy": "Ühenda kolleegi koopia"
 }

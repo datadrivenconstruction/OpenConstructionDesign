@@ -81,5 +81,5 @@
  "api.cmd.supply_fixtures": "Planifier eau et évacuations pour chaque appareil sanitaire",
  "api.cmd.power_devices": "Planifier les circuits alimentant les équipements depuis un tableau",
  "api.cmd.panel_schedule": "Circuits d’un tableau de distribution",
- "api.cmd.merge_file": "Fusionner la copie d'un collègue"
+ "api.cmd.merge_copy": "Fusionner la copie d'un collègue"
 }

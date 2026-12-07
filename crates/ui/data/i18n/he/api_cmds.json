@@ -81,5 +81,5 @@
  "api.cmd.supply_fixtures": "תכנן מים וביוב לכל כלי סניטרי",
  "api.cmd.power_devices": "תכנן מעגלים שמזינים התקנים מלוח",
  "api.cmd.panel_schedule": "מעגלים של לוח חלוקה",
- "api.cmd.merge_file": "מיזוג העותק של עמית"
+ "api.cmd.merge_copy": "מיזוג העותק של עמית"
 }

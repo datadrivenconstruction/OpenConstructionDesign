@@ -81,5 +81,5 @@
  "api.cmd.supply_fixtures": "हर प्लंबिंग फ़िक्स्चर तक पानी और अपशिष्ट की योजना",
  "api.cmd.power_devices": "पैनल से डिवाइस को बिजली देने वाले सर्किट की योजना",
  "api.cmd.panel_schedule": "वितरण पैनल के सर्किट",
- "api.cmd.merge_file": "सहकर्मी की प्रति मिलाएँ"
+ "api.cmd.merge_copy": "सहकर्मी की प्रति मिलाएँ"
 }

@@ -86,5 +86,5 @@
  "api.cmd.supply_fixtures": "План: вода и канализация ко всем приборам",
  "api.cmd.power_devices": "План: цепи питания устройств от щита",
  "api.cmd.panel_schedule": "Цепи распределительного щита",
- "api.cmd.merge_file": "Объединить копию коллеги"
+ "api.cmd.merge_copy": "Объединить копию коллеги"
 }

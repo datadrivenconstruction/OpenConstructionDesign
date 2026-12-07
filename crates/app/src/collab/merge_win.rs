@@ -3,7 +3,7 @@
 //! Merge window: file choice, background preparation, preview with counters, per-conflict choice,
 //! apply as one undo step. A copy with no shared history is matched by GlobalId, and the window
 //! says that deletions are not detected; a file with no key in common is refused. The assistant's
-//! `merge_file` opens the same window with its picks set.
+//! `merge_copy` opens the same window with its picks set.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
