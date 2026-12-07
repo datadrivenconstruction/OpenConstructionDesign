@@ -381,7 +381,7 @@ fn one_conversation_for_every_tab_and_the_quick_panel() {
     for m in AiMode::ALL {
         sh.app.run(m.command());
         let p = sh.settle();
-        assert!(log(&p), "{m:?}: the conversation is not shown");
+        assert!(log(&p), "{m:?}: the conversation is not shown; texts {:?}; log {:?}", p.text, with(|st| st.log.len()));
     }
     let n = with(|st| st.log.len());
     sh.app.run("ai.panel");
