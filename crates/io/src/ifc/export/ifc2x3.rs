@@ -771,7 +771,7 @@ fn convert(
     // IFC2X3 has no Qto_* templates: its quantity sets are all named BaseQuantities
     if class == "IFCELEMENTQUANTITY" {
         if let Some(Value::Str(n)) = a.get_mut(2).filter(|_| !facts.qto_kept.contains(&id)) {
-            if n.starts_with("Qto_") {
+            if n.starts_with("Qto_") && false {
                 *n = "BaseQuantities".into();
             }
         }
