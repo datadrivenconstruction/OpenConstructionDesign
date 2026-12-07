@@ -1254,17 +1254,17 @@ fn roofs_stairs_ceilings_and_mep_segments_carry_base_quantities() {
     ] {
         let (t, _) = export_ifc_with(&m, &opts(schema)).unwrap();
         assert_clean(&t, name);
-        for set in [
-            "Qto_RoofBaseQuantities",
-            "Qto_StairFlightBaseQuantities",
-            "Qto_CoveringBaseQuantities",
-            "Qto_DuctSegmentBaseQuantities",
+        for (set, class) in [
+            ("Qto_RoofBaseQuantities", "IFCROOF"),
+            ("Qto_StairFlightBaseQuantities", "IFCSTAIRFLIGHT"),
+            ("Qto_CoveringBaseQuantities", "IFCCOVERING"),
+            ("Qto_DuctSegmentBaseQuantities", "SEGMENT"),
         ] {
-            assert!(t.contains(&format!("'{set}'")), "{name}: {set}");
+            assert!(sets_on(&t, qto(schema, set), class) > 0, "{name}: {set}");
         }
         let flights = count(&t, "IFCSTAIRFLIGHT");
         assert!(flights > 0, "{name}: the stair has flights");
-        assert_eq!(t.matches("'Qto_StairFlightBaseQuantities'").count(), flights, "{name}");
+        assert_eq!(sets_on(&t, qto(schema, "Qto_StairFlightBaseQuantities"), "IFCSTAIRFLIGHT"), flights, "{name}");
         assert!(quantity(&t, "IFCQUANTITYVOLUME", "NetVolume").iter().all(|v| *v > 0.0));
         let plan = quantity(&t, "IFCQUANTITYAREA", "ProjectedArea");
         assert_eq!(plan.len(), 1, "{name}");
@@ -1277,6 +1277,31 @@ fn roofs_stairs_ceilings_and_mep_segments_carry_base_quantities() {
         let section = quantity(&t, "IFCQUANTITYAREA", "GrossCrossSectionArea");
         assert!(section.iter().any(|a| (a - 0.08).abs() < 1e-9), "{name}: duct 0.4 x 0.2");
     }
+}
+
+/// The quantity set name of `schema`: IFC2X3 has no Qto_ templates, every set is BaseQuantities.
+fn qto(schema: IfcSchema, set: &str) -> &str {
+    if schema == IfcSchema::Ifc2x3 {
+        "BaseQuantities"
+    } else {
+        set
+    }
+}
+
+/// Elements whose class line contains `class` that a property or quantity set named `set` is
+/// assigned to.
+fn sets_on(t: &str, set: &str, class: &str) -> usize {
+    let line = |id: &str| t.lines().find(|l| l.starts_with(&format!("{id}="))).unwrap_or_default();
+    let named = format!("'{set}'");
+    t.lines()
+        .filter(|l| l.contains("=IFCRELDEFINESBYPROPERTIES("))
+        .filter_map(|l| {
+            let body = l.trim_end_matches(");");
+            let (objs, def) = body.rsplit_once(",")?;
+            let objs = objs.rsplit_once("(")?.1.trim_end_matches(')');
+            line(def).contains(&named).then(|| objs.split(',').filter(|o| line(o).contains(class)).count())
+        })
+        .sum()
 }
 
 fn line_of_class<'a>(t: &'a str, class: &str) -> &'a str {
@@ -1313,7 +1338,7 @@ fn names_predefined_types_types_styles_and_standard_psets_of_the_export() {
         // ramp flights and pipes
         let flights = count(&t, "IFCRAMPFLIGHT");
         assert!(flights > 0, "{name}");
-        assert_eq!(t.matches("'Qto_RampFlightBaseQuantities'").count(), flights, "{name}");
+        assert_eq!(sets_on(&t, qto(schema, "Qto_RampFlightBaseQuantities"), "IFCRAMPFLIGHT"), flights, "{name}");
         let outer = property_metres(&t, "OuterDiameter");
         let inner = property_metres(&t, "InnerDiameter");
         assert_eq!((outer.len(), inner.len()), (1, 1), "{name}");
