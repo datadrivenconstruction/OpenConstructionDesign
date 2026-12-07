@@ -369,3 +369,77 @@ fn room_finishes_are_set_by_the_assistant_as_the_panel_sets_them() {
         assert_eq!(get(&a.core.ed.model, f), get(&fx.ed.model, f), "{f}");
     }
 }
+
+/// Every column of every opening row, in id order.
+fn opening_rows(m: &ddc_model::Model) -> Vec<String> {
+    let mut st = m.sql().prepare("SELECT * FROM opening ORDER BY id").unwrap();
+    let n = st.column_count();
+    let rows = st.query_map([], |r| Ok((0..n).map(|i| format!("{:?}", r.get_ref(i).unwrap())).collect::<Vec<_>>().join("|")));
+    rows.unwrap().map(Result::unwrap).collect()
+}
+
+/// The assistant lays copies of a window along its wall as the Distribute tool lays them:
+/// the same openings and the same linked rule, at a fixed spacing and at equal spacing.
+#[test]
+fn the_assistant_distributes_openings_as_the_tool_does() {
+    use crate::modify_tools::distribute::DistTool;
+    for (args, equal, step, margin) in [
+        (json!({"count": 3, "spacing": 2.0}), false, 2.0, 0.6),
+        (json!({"count": 4, "margin": 0.5}), true, 1.5, 0.5),
+    ] {
+        let mut fx = fixture();
+        let id = fx.ids["opening"];
+        let mut a = PureRun::of_editor(&fx.ed, "distribute");
+        let mut call = args.clone();
+        call["title"] = json!("Spread");
+        call["opening"] = json!(format!("window:{id}"));
+        let o = a.call("distribute_openings", &call);
+        assert!(!o.is_error, "{}", o.text);
+        let mut t = DistTool::new(&fx.ed);
+        t.pick(&fx.ed, id);
+        (t.n, t.equal, t.step, t.margin) = (args["count"].as_u64().unwrap() as usize, equal, step, margin);
+        assert!(matches!(t.commit(&mut fx.ed), crate::modify_tools::distribute::DistOut::Done(_)));
+        let (got, want) = (&a.core.ed.model, &fx.ed.model);
+        assert!(opening_rows(want).len() > 1, "the tool placed copies");
+        assert_eq!(opening_rows(got), opening_rows(want), "{args}");
+        let rule = |m: &ddc_model::Model| m.distribution_of(ddc_model::Target::Opening(id)).unwrap();
+        assert!(rule(want).is_some());
+        assert_eq!(rule(got), rule(want), "{args}");
+    }
+}
+
+/// An element moves to another level, and a column takes another top level, through the
+/// assistant as through the properties panel.
+#[test]
+fn an_element_changes_its_level_by_the_assistant_as_by_the_panel() {
+    let mut fx = fixture();
+    fx.ed.model.add_level("E2", 6.0).unwrap();
+    let cases = [
+        ("wall", "wall", "level", "E1 top"),
+        ("beam", "beam", "level", "E1 top"),
+        ("slab", "floor", "level", "E1 top"),
+        ("roof", "roof", "level", "E1 top"),
+        ("ceiling", "ceiling", "level", "E1 top"),
+        ("mep_run", "mep", "level", "E1 top"),
+        ("strip_footing", "strip_footing", "level", "E1 top"),
+        ("curtain_wall", "curtain", "level", "E1 top"),
+        ("col", "column", "top_level", "E2"),
+    ];
+    let mut a = PureRun::of_editor(&fx.ed, "level_by_tool");
+    for (t, cat, name, to) in cases {
+        let mut set = serde_json::Map::new();
+        set.insert(name.to_string(), json!(to));
+        set_by_tool(&mut a, format!("{cat}:{}", fx.ids[t]), J::Object(set));
+    }
+    for (t, _, name, to) in cases {
+        let f = crate::elem::fields::of(t).find(|f| f.name == name).unwrap_or_else(|| panic!("{t}.{name}"));
+        crate::geom_props::commit_text(&mut fx.ed, f, fx.ids[t], to.to_string());
+    }
+    for (t, _, name, to) in cases {
+        let f = crate::elem::fields::of(t).find(|f| f.name == name).unwrap();
+        let id = fx.ids[t];
+        assert_eq!((f.get)(&fx.ed.model, id).unwrap(), to, "the panel moved {t}");
+        let rows = |m: &ddc_model::Model| crate::elem::api::describe(m, t, id).unwrap().into_iter().map(|r| (r.name, r.value)).collect::<Vec<_>>();
+        assert_eq!(rows(&a.core.ed.model), rows(&fx.ed.model), "{t}.{name}");
+    }
+}

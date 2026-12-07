@@ -10,6 +10,7 @@
  "api.cmd.trim_lines": "قص خطين حتى زاويتهما المشتركة",
  "api.cmd.extend_line": "تمديد خط حتى حد",
  "api.cmd.align_line": "محاذاة خط مع خط آخر",
+ "api.cmd.distribute_openings": "توزيع الأبواب أو النوافذ على طول جدارها",
  "api.cmd.pin_elements": "تثبيت العناصر أو إلغاء تثبيتها",
  "api.cmd.flip_openings": "قلب جهة مفصلة الأبواب والنوافذ أو وجهها",
  "api.cmd.create_level": "إنشاء مستوى على منسوب بالمتر",

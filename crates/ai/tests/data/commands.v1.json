@@ -13227,6 +13227,154 @@
     },
     {
       "destructive": true,
+      "id": "distribute_openings",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "description": "Openings on the wall including this one",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "linked": {
+            "description": "They stay one distribution that a longer wall or a new count respaces, true when left out",
+            "type": "boolean"
+          },
+          "margin": {
+            "description": "Metres kept free at each wall end, 0.6 when left out",
+            "type": "number"
+          },
+          "opening": {
+            "description": "The door or window the copies are made of, door:5",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "spacing": {
+            "description": "Fixed metres from one to the next; left out, they share the length equally",
+            "type": "number"
+          },
+          "title": {
+            "description": "Item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "why": {
+            "description": "One-sentence reason, for the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "opening",
+          "count"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: copies of a door or window along its wall, as the Distribute tool lays them: count in all, equal spacing between the end margins or a fixed spacing. A slot past the wall end or on another opening stays empty. For an opening already in a distribution it sets the new count and spacing. `created` lists the new openings.",
+      "surface": "all",
+      "text": "api.cmd.distribute_openings",
+      "version": 1
+    },
+    {
+      "destructive": true,
       "id": "pin_elements",
       "input": {
         "additionalProperties": false,

@@ -62,6 +62,12 @@ fn fixture(id: &str) -> (Editor, i64) {
         }
         "scope_set_intent" => work(),
         "add_revision_cloud" => (revised(walls()), 0),
+        "distribute_openings" => {
+            let mut ed = walls();
+            let wall: i64 = ed.model.sql().query_row("SELECT id FROM wall ORDER BY id", [], |r| r.get(0)).unwrap();
+            let door = add_door(&mut ed, wall, 2.0);
+            (ed, door)
+        }
         "trim_lines" | "extend_line" | "align_line" => {
             let mut ed = walls();
             let level = ed.level;
@@ -311,6 +317,9 @@ fn scenario(id: &str, ed: &Editor, panel: i64) -> Vec<Script> {
             id,
             json!({"title": "Own type", "ref": format!("wall:{wall}"), "new_type_name": "Wall own"}),
         )],
+        "distribute_openings" => {
+            vec![tool(id, json!({"title": "Spread", "opening": format!("door:{panel}"), "count": 3}))]
+        }
         _ => modify_scenario(id, wall, ed.level),
     }
 }
