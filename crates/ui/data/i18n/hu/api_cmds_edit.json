@@ -24,5 +24,8 @@
  "api.cmd.mass_to_family": "Építőelem-család készítése egy tömeg idővonalából",
  "api.cmd.set_georef": "Georeferencia beállítása: alappont, elforgatás, méretarány, koordináta-rendszer",
  "api.cmd.set_georef": "Georeferencia beállítása: alappont, elforgatás, méretarány, koordináta-rendszer",
- "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)"
+ "api.cmd.set_view_phase": "Nézet fázisának és fázisszűrőjének beállítása (alaprajz, metszet, 3D)",
+ "api.cmd.set_view_visibility": "Kategória megjelenítése vagy elrejtése egy nézetben",
+ "api.cmd.set_view_crop": "Nézet kivágási területének beállítása vagy törlése",
+ "api.cmd.set_classification": "Besorolási kód (DIN 276, Uniclass, egyéb) beállítása vagy törlése elemeken"
 }

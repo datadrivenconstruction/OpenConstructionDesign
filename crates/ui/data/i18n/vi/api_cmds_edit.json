@@ -24,5 +24,8 @@
  "api.cmd.mass_to_family": "Tạo họ cấu kiện từ dòng thời gian của khối",
  "api.cmd.set_georef": "Đặt tham chiếu địa lý: điểm gốc, góc xoay, tỷ lệ, hệ tọa độ",
  "api.cmd.set_georef": "Đặt tham chiếu địa lý: điểm gốc, góc xoay, tỷ lệ, hệ tọa độ",
- "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)"
+ "api.cmd.set_view_phase": "Đặt giai đoạn và bộ lọc giai đoạn của một khung nhìn (mặt bằng, mặt cắt, 3D)",
+ "api.cmd.set_view_visibility": "Hiện hoặc ẩn một danh mục trong khung nhìn",
+ "api.cmd.set_view_crop": "Đặt hoặc xóa vùng cắt của khung nhìn",
+ "api.cmd.set_classification": "Đặt hoặc xóa mã phân loại (DIN 276, Uniclass, khác) của các phần tử"
 }

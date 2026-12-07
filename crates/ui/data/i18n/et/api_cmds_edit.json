@@ -24,5 +24,8 @@
  "api.cmd.mass_to_family": "Loob massi ajajoonest komponendiperekonna",
  "api.cmd.set_georef": "Georeferentsi määramine: baaspunkt, pööre, mõõtkava, koordinaatsüsteem",
  "api.cmd.set_georef": "Georeferentsi määramine: baaspunkt, pööre, mõõtkava, koordinaatsüsteem",
- "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)"
+ "api.cmd.set_view_phase": "Määra vaate faas ja faasifilter (plaan, lõige, 3D)",
+ "api.cmd.set_view_visibility": "Kategooria kuvamine või peitmine vaates",
+ "api.cmd.set_view_crop": "Vaate kärpimisala määramine või eemaldamine",
+ "api.cmd.set_classification": "Määra või eemalda elementide klassifikatsioonikood (DIN 276, Uniclass, muud)"
 }

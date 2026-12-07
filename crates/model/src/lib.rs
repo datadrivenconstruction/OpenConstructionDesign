@@ -158,6 +158,7 @@ pub use opening_comp::OpeningTypeRow;
 mod ops_apply;
 mod opt_metrics;
 mod options;
+mod classify_auto;
 mod params;
 pub mod num_text;
 mod outline_spikes;
@@ -371,6 +372,10 @@ pub use family_inplace::InPlace;
 pub use family_part::{Driven, PartDim, PartDimInfo, PartScope};
 pub use family_define::{family_def_from_json, Defined};
 pub use family_params::{parse_types_table, CompPlane, PlaneRule, TypeColumn, TypeRow, TypesTable};
+pub use classify_auto::{
+    suggest as classify_suggest, write_code as classify_write, DIN276 as CLASSIFY_DIN276,
+    UNICLASS as CLASSIFY_UNICLASS,
+};
 pub use comp_export::{
     resolved_params, unit_of, value_text, CompParam, CompRecord, CLASSIFICATION_PREFIX,
 };

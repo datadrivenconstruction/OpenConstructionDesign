@@ -346,6 +346,7 @@ pub(super) fn write(
             );
         }
     }
+    classify(c, &param_classes(c, model)?);
     params(c, model, base, &mut cache)?;
     depth(c, model)
 }
@@ -467,6 +468,97 @@ fn pvalue(
     }
 }
 
+/// The element rows that carry a value of parameter `d`, with the value: its own, or the one of
+/// its type for a type parameter. In a fixed order, so the entity numbering is stable.
+fn param_got(
+    c: &Ctx,
+    model: &ddc_model::Model,
+    d: &ddc_model::ParamDef,
+) -> Result<Vec<((String, i64), ddc_model::PVal)>, String> {
+    let e = |e: ddc_model::Error| format!("params: {e}");
+    let vals = model.param_values(d.id).map_err(e)?;
+    if vals.is_empty() {
+        return Ok(vec![]);
+    }
+    let mut got: Vec<((String, i64), ddc_model::PVal)> = vec![];
+    if d.spec.per_type {
+        let tables: Vec<&str> = ddc_model::PARAM_CATEGORIES
+            .iter()
+            .filter(|x| d.spec.categories.iter().any(|k| k == x.0))
+            .map(|x| x.1)
+            .collect();
+        for (k, id) in c.prod.keys() {
+            if !tables.contains(&k.as_str()) {
+                continue;
+            }
+            if let Some((tt, tid)) = model.type_of(k, *id).map_err(e)? {
+                if let Some(v) = vals.get(&(tt.to_string(), tid)) {
+                    got.push(((k.clone(), *id), v.clone()));
+                }
+            }
+        }
+    } else {
+        for (key, v) in &vals {
+            if c.prod.contains_key(key) {
+                got.push((key.clone(), v.clone()));
+            }
+        }
+        // param_values is a HashMap: without this the entity numbering differs per export
+        got.sort_by(|a, b| a.0.cmp(&b.0));
+    }
+    Ok(got)
+}
+
+const CLASS: &str = "Classification.";
+
+/// One IfcClassification per system and one IfcClassificationReference per element code.
+fn classify(c: &mut Ctx, classes: &BTreeMap<(String, i64), BTreeMap<String, String>>) {
+    let mut systems: BTreeMap<String, u32> = BTreeMap::new();
+    for ((k, id), by) in classes {
+        let ent = target(c, k, *id);
+        for (sys, code) in by {
+            let cls = match systems.get(sys) {
+                Some(&x) => x,
+                None => {
+                    // Source is required in IFC2X3; the system name is all we know of a publisher
+                    let x = c.s.add(
+                        "IFCCLASSIFICATION",
+                        &[text(sys), text(""), s(NONE), text(sys), s(NONE), s(NONE), s(NONE)],
+                    );
+                    systems.insert(sys.clone(), x);
+                    x
+                }
+            };
+            let refe = c.s.add(
+                "IFCCLASSIFICATIONREFERENCE",
+                &[s(NONE), text(code), s(NONE), r(cls), s(NONE), s(NONE)],
+            );
+            c.rel(
+                "IFCRELASSOCIATESCLASSIFICATION",
+                &format!("uclass-{k}-{sys}"),
+                *id,
+                &[list(&[ent]), r(refe)],
+            );
+        }
+    }
+}
+
+/// `Classification.<system>` text parameters as codes of the elements, for IfcClassificationReference.
+fn param_classes(c: &Ctx, model: &ddc_model::Model) -> Result<BTreeMap<(String, i64), BTreeMap<String, String>>, String> {
+    let mut out: BTreeMap<(String, i64), BTreeMap<String, String>> = BTreeMap::new();
+    let defs = model.params().map_err(|e| format!("params: {e}"))?;
+    for d in defs.iter().filter(|d| d.spec.ptype == ddc_model::ParamType::Text) {
+        let Some(sys) = d.spec.name.strip_prefix(CLASS).filter(|s| !s.is_empty()) else { continue };
+        for (key, v) in param_got(c, model, d)? {
+            let code = v.text();
+            if !code.trim().is_empty() {
+                out.entry(key).or_default().insert(sys.to_string(), code.trim().to_string());
+            }
+        }
+    }
+    Ok(out)
+}
+
 /// One `DDC_Parameters` set per element from the project parameter values. Type parameters
 /// take the value of the element's type; no type objects are exported, so it lands on every
 /// instance of the type. Empty values are not written.
@@ -475,36 +567,7 @@ fn params(c: &mut Ctx, model: &ddc_model::Model, base: [u32; 4], cache: &mut Cac
     let defs = model.params().map_err(e)?;
     let mut by: BTreeMap<(String, i64), Vec<u32>> = BTreeMap::new();
     for d in &defs {
-        let vals = model.param_values(d.id).map_err(e)?;
-        if vals.is_empty() {
-            continue;
-        }
-        let mut got: Vec<((String, i64), ddc_model::PVal)> = vec![];
-        if d.spec.per_type {
-            let tables: Vec<&str> = ddc_model::PARAM_CATEGORIES
-                .iter()
-                .filter(|x| d.spec.categories.iter().any(|k| k == x.0))
-                .map(|x| x.1)
-                .collect();
-            for (k, id) in c.prod.keys() {
-                if !tables.contains(&k.as_str()) {
-                    continue;
-                }
-                if let Some((tt, tid)) = model.type_of(k, *id).map_err(e)? {
-                    if let Some(v) = vals.get(&(tt.to_string(), tid)) {
-                        got.push(((k.clone(), *id), v.clone()));
-                    }
-                }
-            }
-        } else {
-            for (key, v) in &vals {
-                if c.prod.contains_key(key) {
-                    got.push((key.clone(), v.clone()));
-                }
-            }
-            // param_values is a HashMap: without this the entity numbering differs per export
-            got.sort_by(|a, b| a.0.cmp(&b.0));
-        }
+        let got = param_got(c, model, d)?;
         for (key, v) in got {
             if let Some(p) = pvalue(c, cache, base, d, &v) {
                 by.entry(key).or_default().push(p);
