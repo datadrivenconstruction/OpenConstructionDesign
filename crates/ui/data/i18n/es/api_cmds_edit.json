@@ -15,6 +15,7 @@
  "api.cmd.create_level": "Crear una planta a una cota en metros",
  "api.cmd.edit_level": "Renombrar una planta o cambiar su cota",
  "api.cmd.set_georef": "Definir la georreferencia: punto base, giro, escala, sistema de coordenadas",
+ "api.cmd.set_project_units": "Definir la unidad de longitud del proyecto para los archivos IFC",
  "api.cmd.set_view_visibility": "Mostrar u ocultar una categoría en una vista",
  "api.cmd.set_view_crop": "Definir o quitar la región de recorte de una vista",
  "api.cmd.delete_level": "Eliminar una planta",

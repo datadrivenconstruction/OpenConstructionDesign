@@ -23,6 +23,7 @@
  "api.cmd.edit_mass": "Přidat krok historie do hmoty: vytažení, návrh, skořepina, zaoblení, zkosení, odsazení nebo rozdělení",
  "api.cmd.mass_to_family": "Vytvořit rodinu komponent z časové osy hmoty",
  "api.cmd.set_georef": "Nastavit georeferenci: základní bod, natočení, měřítko, souřadnicový systém",
+ "api.cmd.set_project_units": "Nastavit jednotku délky projektu pro soubory IFC",
  "api.cmd.set_view_visibility": "Zobrazit nebo skrýt kategorii v pohledu",
  "api.cmd.set_view_crop": "Nastavit nebo zrušit oblast oříznutí pohledu",
  "api.cmd.set_view_props": "Změnit měřítko, stupeň podrobnosti, rozsah pohledu, ořez do dálky nebo šablonu pohledu",

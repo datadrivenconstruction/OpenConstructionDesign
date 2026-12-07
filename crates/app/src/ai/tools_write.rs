@@ -48,6 +48,7 @@ pub const HANDLERS: [(&str, Handler); 70] = [
     ("delete_level", super::modify_cmds::delete_level),
     ("set_value_source", super::modify_cmds::set_value_source),
     ("set_georef", super::modify_cmds::set_georef),
+    ("set_project_units", super::modify_cmds::set_project_units),
     ("set_view_visibility", super::view_cmds::set_view_visibility),
     ("set_view_crop", super::view_cmds::set_view_crop),
     ("place_rooms", super::modify_cmds::place_rooms),

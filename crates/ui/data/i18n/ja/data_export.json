@@ -55,5 +55,6 @@
  "data_export.dwgpick.box_rings": "選択したプリミティブ: {n}、閉じた輪郭: {rings}",
  "data_export.dwgpick.layer": "レイヤー {layer}: 選択したプリミティブ {n}",
  "data_export.info.doc_lang_ui": "インターフェースに合わせる",
- "data_export.info.doc_lang": "図面の言語"
+ "data_export.info.doc_lang": "図面の言語",
+ "data_export.info.length_unit": "長さの単位 (IFC)"
 }

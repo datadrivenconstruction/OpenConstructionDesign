@@ -15,6 +15,7 @@
  "api.cmd.create_level": "標高（メートル）でレベルを作成",
  "api.cmd.edit_level": "レベルの名前または立面高さを変更",
  "api.cmd.set_georef": "ジオリファレンスを設定: 基準点、回転、縮尺、座標系",
+ "api.cmd.set_project_units": "IFC ファイルのプロジェクト長さ単位を設定",
  "api.cmd.set_view_visibility": "ビューでカテゴリを表示または非表示",
  "api.cmd.set_view_crop": "ビューのトリミング領域を設定または解除",
  "api.cmd.delete_level": "レベルを削除",

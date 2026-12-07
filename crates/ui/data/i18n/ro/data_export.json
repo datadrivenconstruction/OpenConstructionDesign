@@ -50,6 +50,7 @@
  "data_export.dwgpick.layer": "Stratul {layer}: primitive selectate {n}",
  "data_export.info.doc_lang_ui": "Ca interfața",
  "data_export.info.doc_lang": "Limba desenului",
+ "data_export.info.length_unit": "Unitate de lungime (IFC)",
  "data_export.info.scale": "Scara hărții",
  "data_export.info.crs_code": "Cod SRC",
  "data_export.info.crs_name": "Nume SRC",

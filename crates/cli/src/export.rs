@@ -14,8 +14,8 @@ use ddc_model::Model;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Format {
     /// `None`: the schema of an IFC input, IFC4X3_ADD2 for any other input; then the length
-    /// unit of the file (`ifc:mm`), the metre by default.
-    Ifc(Option<IfcSchema>, LengthUnit),
+    /// unit of the file (`ifc:mm`); without one the project's, the metre when it has none.
+    Ifc(Option<IfcSchema>, Option<LengthUnit>),
     Xlsx,
     Csv,
     /// Binary STL of the model-level bodies.
@@ -72,8 +72,8 @@ impl Format {
             _ => None,
         } {
             let unit = match &unit_text {
-                None => LengthUnit::Metre,
-                Some(t) => LengthUnit::parse(t).ok_or_else(|| format!("unknown unit '{t}' in '{s}': expected m, mm, cm, ft or in"))?,
+                None => None,
+                Some(t) => Some(LengthUnit::parse(t).ok_or_else(|| format!("unknown unit '{t}' in '{s}': expected m, mm, cm, ft or in"))?),
             };
             return Ok(Self::Ifc(schema, unit));
         }
@@ -266,7 +266,9 @@ pub fn write_from(
             Format::Ifc(schema, length_unit) => {
                 let schema = schema.or_else(|| source.and_then(IfcSchema::of_file));
                 // another length unit is applied by the exchange export, in its default schema
-                let schema = schema.or((length_unit != LengthUnit::Metre).then_some(IfcSchema::Ifc4x3));
+                let project = m.project_length_unit().ok().flatten().and_then(|u| LengthUnit::parse(&u));
+                let other = length_unit.or(project).is_some_and(|u| u != LengthUnit::Metre);
+                let schema = schema.or(other.then_some(IfcSchema::Ifc4x3));
                 let (text, warns) = match schema {
                     None => ddc_io::ifc::export_ifc_with_warnings(m)?,
                     Some(schema) => {

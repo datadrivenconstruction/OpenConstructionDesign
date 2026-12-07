@@ -23,6 +23,7 @@
  "api.cmd.edit_mass": "Tilføj et historiktrin til en masse: skub/træk, kladde, skal, afrunding, affasning, forskydning eller opdeling",
  "api.cmd.mass_to_family": "Lav en komponentfamilie ud fra en massetidslinje",
  "api.cmd.set_georef": "Angiv georeferencen: basispunkt, rotation, skala, koordinatsystem",
+ "api.cmd.set_project_units": "Angiv projektets længdeenhed for IFC-filer",
  "api.cmd.set_view_visibility": "Vis eller skjul en kategori i en visning",
  "api.cmd.set_view_crop": "Angiv eller fjern beskæringsområdet for en visning",
  "api.cmd.set_view_props": "Ændr en visnings målestok, detaljeniveau, visningsområde, fjernbeskæring eller skabelon",

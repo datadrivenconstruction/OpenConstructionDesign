@@ -50,6 +50,7 @@
  "data_export.dwgpick.layer": "图层 {layer}:已选择图元 {n}",
  "data_export.info.doc_lang_ui": "与界面一致",
  "data_export.info.doc_lang": "图纸语言",
+ "data_export.info.length_unit": "长度单位 (IFC)",
  "data_export.info.scale": "地图比例",
  "data_export.info.crs_code": "坐标系代码",
  "data_export.info.crs_name": "坐标系名称",

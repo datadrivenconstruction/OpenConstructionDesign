@@ -15,6 +15,10 @@ const KIND: &str = "project_info";
 const MAX_LEN: usize = 500;
 /// Property of the document language; not one of `fields()`, so the info form keeps its rows.
 const DOC_LANG: &str = "doc_lang";
+/// Property of the project length unit, one of [`LENGTH_UNITS`].
+const LENGTH_UNIT: &str = "length_unit";
+/// Length units a project can be kept in: the unit of its exchange files (IFC).
+pub const LENGTH_UNITS: [&str; 5] = ["m", "mm", "cm", "ft", "in"];
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ProjectInfo {
@@ -201,6 +205,39 @@ impl Model {
         })
     }
 
+    /// Length unit of the project's exchange files, one of [`LENGTH_UNITS`]; None: the metre.
+    pub fn project_length_unit(&self) -> Result<Option<String>, Error> {
+        Ok(self.props(KIND, 0)?.into_iter().find(|p| p.0 == LENGTH_UNIT).and_then(|p| match p.1 {
+            Value::Text(t) if LENGTH_UNITS.contains(&t.as_str()) => Some(t),
+            _ => None,
+        }))
+    }
+
+    /// Sets the project length unit in one undo step (None clears it to the metre); the one
+    /// function the project window and the assistant both call. `false`: unchanged.
+    pub fn set_project_length_unit(&mut self, unit: Option<&str>) -> Result<bool, Error> {
+        let unit = unit.map(str::trim).filter(|u| !u.is_empty());
+        if let Some(u) = unit {
+            if !LENGTH_UNITS.contains(&u) {
+                return Err(Error::Invalid(format!("length unit '{u}': expected {}", LENGTH_UNITS.join(", "))));
+            }
+        }
+        if unit.map(str::to_string) == self.project_length_unit()? {
+            return Ok(false);
+        }
+        self.op("project_info", |db| {
+            let inv = crate::imported::prop_restore(db, KIND, 0, LENGTH_UNIT)?;
+            db.execute("DELETE FROM prop WHERE kind=?1 AND ref=0 AND key=?2", rusqlite::params![KIND, LENGTH_UNIT])?;
+            if let Some(u) = unit {
+                db.execute(
+                    "INSERT INTO prop(kind,ref,key,value,unit) VALUES (?1,0,?2,?3,'')",
+                    rusqlite::params![KIND, LENGTH_UNIT, u],
+                )?;
+            }
+            Ok((true, 0, inv))
+        })
+    }
+
     /// Fields and site in one operation: one undo step, nothing written on a refusal.
     /// `false` — nothing differs, no journal entry.
     pub fn set_project_data(
@@ -284,6 +321,27 @@ mod tests {
         m.undo().unwrap();
         m.undo().unwrap();
         assert_eq!(m.document_lang().unwrap(), None);
+    }
+
+    #[test]
+    fn the_project_length_unit_survives_save_and_open_and_undoes() {
+        let d = std::env::temp_dir().join(format!("ddc-len-unit-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let f = d.join("p.ddc");
+        {
+            let mut m = Model::open(":memory:").unwrap();
+            assert_eq!(m.project_length_unit().unwrap(), None);
+            assert!(m.set_project_length_unit(Some("mm")).unwrap());
+            assert!(!m.set_project_length_unit(Some(" mm ")).unwrap());
+            assert!(m.set_project_length_unit(Some("yard")).is_err());
+            m.save_project_to(&f, &mut |_, _| Ok(())).unwrap();
+            m.undo().unwrap();
+            assert_eq!(m.project_length_unit().unwrap(), None);
+        }
+        let m = Model::open(f.to_str().unwrap()).unwrap();
+        assert_eq!(m.project_length_unit().unwrap().as_deref(), Some("mm"));
+        drop(m);
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]

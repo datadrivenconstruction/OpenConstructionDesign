@@ -1533,7 +1533,7 @@ fn a_project_in_another_length_unit_has_the_same_geometry_after_import() {
         (LengthUnit::Inch, "'INCH'"),
     ] {
         for schema in [IfcSchema::Ifc4x3, IfcSchema::Ifc4, IfcSchema::Ifc2x3] {
-            let o = IfcOptions { length_unit: unit, ..opts(schema) };
+            let o = IfcOptions { length_unit: Some(unit), ..opts(schema) };
             let (t, notes) = export_ifc_with(&src, &o).unwrap();
             if let Some(n) = notes.iter().find(|n| n.contains("length unit")) {
                 bad.push(format!("{unit:?} {schema:?}: {n}"));
@@ -1560,10 +1560,10 @@ fn the_metre_export_is_unchanged_by_the_length_unit_option() {
     let src = house();
     for schema in [IfcSchema::Ifc4x3, IfcSchema::Ifc4, IfcSchema::Ifc2x3] {
         let (plain, n1) = export_ifc_with(&src, &opts(schema)).unwrap();
-        let (metre, n2) = export_ifc_with(&src, &IfcOptions { length_unit: LengthUnit::Metre, ..opts(schema) }).unwrap();
+        let (metre, n2) = export_ifc_with(&src, &IfcOptions { length_unit: Some(LengthUnit::Metre), ..opts(schema) }).unwrap();
         assert!(plain == metre && n1 == n2, "{schema:?}: the metre option changed the file");
         assert!(plain.contains("IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.)"), "{schema:?}");
-        let (mm, _) = export_ifc_with(&src, &IfcOptions { length_unit: LengthUnit::Millimetre, ..opts(schema) }).unwrap();
+        let (mm, _) = export_ifc_with(&src, &IfcOptions { length_unit: Some(LengthUnit::Millimetre), ..opts(schema) }).unwrap();
         // the unit assignment names the new unit and the metre stays only for named quantities
         let assign = mm.lines().find(|l| l.contains("IFCUNITASSIGNMENT(")).unwrap();
         let id = |needle: &str| mm.lines().find(|l| l.contains(needle)).and_then(|l| l.split('=').next()).unwrap().to_string();
@@ -1571,4 +1571,22 @@ fn the_metre_export_is_unchanged_by_the_length_unit_option() {
         assert!(assign.contains(&format!("{milli},")) || assign.contains(&format!("{milli})")), "{schema:?}: {assign}");
         assert!(!assign.contains(&format!("{},", id("IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.)"))), "{schema:?}: {assign}");
     }
+}
+
+#[test]
+fn the_export_takes_the_project_length_unit_unless_one_is_asked_for() {
+    use ddc_io::ifc::LengthUnit;
+    let mut src = house();
+    let metres = export_ifc_with(&src, &opts(IfcSchema::Ifc4)).unwrap().0;
+    src.set_project_length_unit(Some("mm")).unwrap();
+    let (t, notes) = export_ifc_with(&src, &opts(IfcSchema::Ifc4)).unwrap();
+    assert!(t.contains("IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.)"), "{notes:?}");
+    let mut back = Model::open(":memory:").unwrap();
+    import_ifc(&mut back, t.as_bytes()).unwrap();
+    let mut m0 = Model::open(":memory:").unwrap();
+    import_ifc(&mut m0, metres.as_bytes()).unwrap();
+    assert_eq!(geometry_rows(&back), geometry_rows(&m0));
+    // an explicit unit wins over the project's
+    let (t, _) = export_ifc_with(&src, &IfcOptions { length_unit: Some(LengthUnit::Metre), ..opts(IfcSchema::Ifc4) }).unwrap();
+    assert!(t.contains("IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.)") && !t.contains(".MILLI.,.METRE."));
 }

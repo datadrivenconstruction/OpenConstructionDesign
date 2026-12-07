@@ -23,6 +23,7 @@
  "api.cmd.edit_mass": "Magdagdag ng hakbang sa history ng mass: push, draft, shell, fillet, chamfer, offset o split",
  "api.cmd.mass_to_family": "Gumawa ng component family mula sa timeline ng mass",
  "api.cmd.set_georef": "Itakda ang georeference: base point, pag-ikot, sukat, coordinate system",
+ "api.cmd.set_project_units": "Itakda ang yunit ng haba ng proyekto para sa mga IFC file",
  "api.cmd.set_view_visibility": "Ipakita o itago ang isang kategorya sa isang view",
  "api.cmd.set_view_crop": "Itakda o alisin ang crop region ng isang view",
  "api.cmd.set_view_props": "Baguhin ang scale, antas ng detalye, view range, far clip o template ng isang view",

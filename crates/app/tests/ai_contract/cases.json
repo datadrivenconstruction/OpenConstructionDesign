@@ -1359,6 +1359,20 @@
   "writes": true
  },
  {
+  "id": "set_project_units",
+  "base": "house",
+  "calls": [
+   {
+    "tool": "set_project_units",
+    "args": {
+     "title": "Millimetres",
+     "length_unit": "mm"
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
   "id": "set_view_visibility",
   "base": "house",
   "calls": [

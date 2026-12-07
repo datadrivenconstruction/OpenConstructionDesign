@@ -44,6 +44,8 @@ struct InfoBuf {
     site: SiteProps,
     /// Locale of the drawings and schedules; None — the interface language.
     doc_lang: Option<String>,
+    /// Length unit of the exchange files; None: the metre.
+    length_unit: Option<String>,
     /// The close question is open; the typed values stay until it is answered.
     asking: bool,
     /// The question was drawn before this frame (its opening Esc is not an answer).
@@ -101,7 +103,7 @@ pub(crate) fn info_draft_at(m: &Model, key: (u64, u64)) -> bool {
             draft.seen = Some((key, info, m.site().unwrap_or_default(), lang));
         }
         let Some((_, info, site, lang)) = draft.seen.as_ref() else { return false };
-        draft.info.trimmed() != *info || draft.site != *site || draft.doc_lang != *lang || country_changed(m)
+        draft.info.trimmed() != *info || draft.site != *site || draft.doc_lang != *lang || unit_changed(m, &draft.length_unit) || country_changed(m)
     })
 }
 
@@ -148,6 +150,7 @@ pub(crate) fn seed_draft_for_test(ed: &Editor) {
         info,
         site,
         doc_lang: m.document_lang().unwrap_or_default(),
+        length_unit: m.project_length_unit().unwrap_or_default(),
         asking: false,
         asked_before: false,
         seen: None,
@@ -195,6 +198,7 @@ fn info_changed(m: &Model, b: &InfoBuf) -> bool {
     b.info.trimmed() != m.project_info().unwrap_or_default().trimmed()
         || b.site != m.site().unwrap_or_default()
         || b.doc_lang != m.document_lang().unwrap_or_default()
+        || unit_changed(m, &b.length_unit)
         || country_changed(m)
 }
 
@@ -365,6 +369,7 @@ fn open_info(a: &mut EditorApp) {
         info: m.project_info().unwrap_or_default(),
         site: m.site().unwrap_or_default(),
         doc_lang: m.document_lang().unwrap_or_default(),
+        length_unit: m.project_length_unit().unwrap_or_default(),
         asking: false,
         asked_before: false,
         seen: None,
@@ -451,6 +456,7 @@ fn info_window(a: &mut EditorApp, ctx: &egui::Context) {
                 .map(|k| cat.t(&format!("data_export.info.{k}")))
                 .collect();
             let (logo, lang) = (cat.t("branding.title"), cat.t("data_export.info.doc_lang"));
+            let unit_name = cat.t("data_export.info.length_unit");
             let country = cat.t("hvac_values.country_label");
             let deg = cat.t("data_export.unit.deg");
             let len_unit = site_len_unit(u, ru);
@@ -459,7 +465,7 @@ fn info_window(a: &mut EditorApp, ctx: &egui::Context) {
                 .chain(&site_names)
                 .chain(&crs_names)
                 .map(String::as_str)
-                .chain([logo.as_str(), lang.as_str(), country.as_str()])
+                .chain([logo.as_str(), lang.as_str(), unit_name.as_str(), country.as_str()])
                 .collect();
             let form = Form::new(ui, th, &labels, &[deg.as_str(), len_unit]);
             ui_kit::section_title(ui, cat.t("data_export.info.project"));
@@ -490,6 +496,7 @@ fn info_window(a: &mut EditorApp, ctx: &egui::Context) {
                 }
             });
             doc_lang_row(ui, th, cat, &form, &mut buf.doc_lang);
+            length_unit_row(ui, th, &unit_name, &form, &mut buf.length_unit);
             let stored = a.ed.model.project_country().unwrap_or_default();
             country_row(ui, th, cat, &form, &stored);
             form.row(ui, th, "", |ui, _, _| {
@@ -613,6 +620,22 @@ fn doc_lang_row(ui: &mut egui::Ui, th: &ddc_ui::Theme, cat: &ddc_ui::Catalog, fo
     });
 }
 
+/// The project length unit differs from `typed`.
+fn unit_changed(m: &Model, typed: &Option<String>) -> bool {
+    *typed != m.project_length_unit().unwrap_or_default()
+}
+
+/// Length unit of the project's exchange files: the unit symbols, the metre first.
+fn length_unit_row(ui: &mut egui::Ui, th: &ddc_ui::Theme, name: &str, form: &Form, v: &mut Option<String>) {
+    form.row(ui, th, name, |ui, _, w| {
+        let units = ddc_model::LENGTH_UNITS;
+        let mut sel = v.as_deref().and_then(|u| units.iter().position(|x| *x == u)).unwrap_or(0);
+        if widgets::dropdown(ui, th, "data_export.info.length_unit", &mut sel, &units, Some(w)).changed() {
+            *v = (sel > 0).then(|| units[sel].to_string());
+        }
+    });
+}
+
 /// Country of the project: "none" and every country the program has rules for, by name.
 fn country_row(ui: &mut egui::Ui, th: &ddc_ui::Theme, cat: &ddc_ui::Catalog, form: &Form, stored: &str) {
     let name = cat.t("hvac_values.country_label");
@@ -638,10 +661,12 @@ fn apply_info(ed: &mut Editor, b: &InfoBuf) -> Result<bool, ddc_model::Error> {
     let info = b.info.trimmed();
     let site = b.site.clone();
     let lang = b.doc_lang.clone();
+    let unit = b.length_unit.clone();
     let m = &ed.model;
     if info == m.project_info().unwrap_or_default()
         && site == m.site().unwrap_or_default()
         && lang == m.document_lang().unwrap_or_default()
+        && !unit_changed(m, &unit)
         && !country_changed(m)
     {
         return Ok(false);
@@ -657,6 +682,8 @@ fn apply_info(ed: &mut Editor, b: &InfoBuf) -> Result<bool, ddc_model::Error> {
             if let Some(c) = &country {
                 m.set_project_country(c)?;
             }
+            // the length unit goes through the one setter the assistant's tool uses too
+            m.set_project_length_unit(unit.as_deref())?;
             m.set_document_lang(lang.as_deref()).map(|_| ())
         })
     }));
@@ -977,6 +1004,25 @@ mod tests {
     }
 
     #[test]
+    fn the_length_unit_row_stores_the_project_unit_as_one_step() {
+        let mut a = app();
+        open_info(&mut a);
+        let steps = a.ed.undo_len();
+        let mut b = take_info().unwrap();
+        assert_eq!(b.length_unit, None);
+        b.length_unit = Some("mm".into());
+        assert!(info_changed(&a.ed.model, &b));
+        assert!(save_info(&mut a, &b));
+        assert_eq!(a.ed.undo_len(), steps + 1);
+        // the value the assistant's set_project_units writes for "mm" (e2e_ai_georef)
+        assert_eq!(a.ed.model.project_length_unit().unwrap().as_deref(), Some("mm"));
+        open_info(&mut a);
+        assert_eq!(take_info().unwrap().length_unit.as_deref(), Some("mm"));
+        a.ed.undo();
+        assert_eq!(a.ed.model.project_length_unit().unwrap(), None);
+    }
+
+    #[test]
     fn a_refused_value_adds_no_step_and_keeps_the_text() {
         let mut a = app();
         open_info(&mut a);
@@ -1223,6 +1269,7 @@ mod tests {
             info: b.info.clone(),
             site: b.site.clone(),
             doc_lang: b.doc_lang.clone(),
+            length_unit: b.length_unit.clone(),
             asking: false,
             asked_before: false,
             seen: None,

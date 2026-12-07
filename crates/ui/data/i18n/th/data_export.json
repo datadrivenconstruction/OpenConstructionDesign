@@ -50,6 +50,7 @@
  "data_export.dwgpick.layer": "เลเยอร์ {layer}: เลือกองค์ประกอบ {n}",
  "data_export.info.doc_lang_ui": "ตามอินเทอร์เฟซ",
  "data_export.info.doc_lang": "ภาษาของแบบ",
+ "data_export.info.length_unit": "หน่วยความยาว (IFC)",
  "data_export.info.scale": "มาตราส่วนแผนที่",
  "data_export.info.crs_code": "รหัส CRS",
  "data_export.info.crs_name": "ชื่อ CRS",

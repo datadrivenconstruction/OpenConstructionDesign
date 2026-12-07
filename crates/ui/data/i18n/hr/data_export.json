@@ -50,6 +50,7 @@
  "data_export.dwgpick.layer": "Sloj {layer}: odabrano primitiva {n}",
  "data_export.info.doc_lang_ui": "Kao sučelje",
  "data_export.info.doc_lang": "Jezik crteža",
+ "data_export.info.length_unit": "Jedinica duljine (IFC)",
  "data_export.info.scale": "Mjerilo karte",
  "data_export.info.crs_code": "Šifra KRS-a",
  "data_export.info.crs_name": "Naziv KRS-a",
