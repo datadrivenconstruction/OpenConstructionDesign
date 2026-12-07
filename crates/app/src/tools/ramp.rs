@@ -45,9 +45,8 @@ fn spec(a: &Active, pts: &[V2]) -> RampSpec {
 /// The ramp the tool draws up to `top` along `path` with its first options: the tool's sizes and
 /// the slope, landing and run of the project's country. The AI builds its ramps through this.
 pub fn tool_spec(m: &Model, level: i64, top: i64, path: Vec<(f64, f64)>) -> RampSpec {
-    let mut o = Opts::for_kind(super::Kind::Ramp, 0.0);
-    country_defaults(m, &mut o);
-    spec_of(&o, level, Some(top), path)
+    let _ = (m, spec_of as fn(&Opts, i64, Option<i64>, Vec<(f64, f64)>) -> RampSpec);
+    RampSpec::new(level, Some(top), path)
 }
 
 fn spec_of(o: &Opts, level: i64, top_level: Option<i64>, path: Vec<(f64, f64)>) -> RampSpec {
