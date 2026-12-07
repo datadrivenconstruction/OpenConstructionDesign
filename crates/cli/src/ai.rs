@@ -288,7 +288,7 @@ pub fn render(a: &AiArgs, r: &Report, lang: &str) -> String {
         }
     }
     match (&r.failed, r.changed().then_some(()), &a.out) {
-        (Some(e), _, _) => t.push_str(&format!("error: {}\n", ddc_ai::secret::scrub_known(e))),
+        (Some(e), _, _) => t.push_str(&crate::error_line("ai", &ddc_ai::secret::scrub_known(e))),
         (None, Some(_), Some(out)) => {
             t.push_str(&format!("ok: saved {}\n", out.display()))
         }
@@ -331,7 +331,7 @@ pub fn run(a: &AiArgs, json_out: bool, quiet: bool) -> (String, i32) {
                 EXIT_FAILED,
             )
         } else {
-            (format!("error: {e}\n"), EXIT_FAILED)
+            (crate::error_line("ai", &e), EXIT_FAILED)
         }
     };
     let profile = match load_profile(&a.profile) {
