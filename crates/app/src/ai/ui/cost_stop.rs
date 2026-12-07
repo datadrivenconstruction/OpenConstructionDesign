@@ -157,7 +157,7 @@ pub fn card(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) -> b
     let stamp = format!("{:.2}/{:.2}", s.spent, s.cap);
     let left = match ui.data(|d| d.get_temp::<(String, u8)>(seen)) {
         Some((k, n)) if k == stamp => n,
-        _ => STOP_TOP_FRAMES,
+        _ => 0,
     };
     if left > 0 {
         ui.data_mut(|d| d.insert_temp(seen, (stamp, left - 1)));
