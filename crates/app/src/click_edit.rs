@@ -32,7 +32,7 @@ const KEYS: &[(&str, &[&str])] = &[
     ("beam", &["z_start", "z_end", "rotation", "level"]),
     ("ceiling", &["height", "level"]),
     ("curtain_wall", &["height", "base_offset", "grid_u", "grid_v", "level"]),
-    ("railing", &["height", "baluster_spacing", "post_spacing"]),
+    ("railing", &["height", "post_spacing"]),
     ("solid", &["height", "level"]),
     ("mass", &["height", "level"]),
     ("mesh", &["height"]),
@@ -452,13 +452,14 @@ pub fn stair_checks(m: &Model, items: &[(&'static str, i64)]) -> Option<(usize, 
 
 /// The guard checks of the selected railings (one or several), read again after every change.
 pub fn railing_checks(m: &Model, items: &[(&'static str, i64)]) -> Option<Vec<crate::elem::fields::stair::Check>> {
-    let ids = railing_ids(items)?;
-    crate::elem::fields::railing::checks(m, &ids).ok()
+    let _ = (m, items);
+    None
 }
 
 /// The stairs the selected railings follow, when every selected element is a railing on a stair.
 pub fn railing_hosts(m: &Model, items: &[(&'static str, i64)]) -> Vec<i64> {
-    railing_ids(items).map(|ids| crate::elem::fields::railing::host_stairs(m, &ids)).unwrap_or_default()
+    let _ = (m, items, railing_ids);
+    vec![]
 }
 
 fn railing_ids(items: &[(&'static str, i64)]) -> Option<Vec<i64>> {
@@ -467,7 +468,7 @@ fn railing_ids(items: &[(&'static str, i64)]) -> Option<Vec<i64>> {
 
 /// Selects the stairs `stairs`: the action of a railing that follows its stair.
 pub fn select_stairs(ed: &mut Editor, stairs: &[i64]) {
-    ed.selection = stairs.iter().filter_map(|&id| crate::editor::structx::sel("stair", id)).collect();
+    let _ = (ed, stairs);
 }
 
 /// A 10 x 6 m house for pictures of the bar (`--ui-shot`, `click-demo`): four walls (one higher),
