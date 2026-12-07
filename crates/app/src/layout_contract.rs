@@ -2328,6 +2328,23 @@ fn links_ru() {
     links(Lang::Ru);
 }
 
+fn units_win(lang: Lang) {
+    let mut app = app_in(lang);
+    crate::units_win::open(&app.ed);
+    let p = probe("units_win", |ctx| crate::units_win::frame(&mut app, ctx));
+    assert_contract(&format!("units_win {lang:?}"), &p, false);
+}
+
+#[test]
+fn units_win_en() {
+    units_win(Lang::En);
+}
+
+#[test]
+fn units_win_ru() {
+    units_win(Lang::Ru);
+}
+
 #[test]
 fn sources_en() {
     sources(Lang::En);

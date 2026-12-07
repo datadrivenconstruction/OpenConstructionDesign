@@ -10,6 +10,8 @@
 //! result the checks can make again, not an edit: Close, New and Open ask nothing about it.
 //! The AI status (`crate::ai::ui::status::latest`) is per thread as well: it reads the state of
 //! each frame and holds no edit, so it asks nothing either.
+//! The project units dialog (`crate::shell::units_win::is_open`) keeps the unit picked until
+//! its OK: one click to pick again, so Close, New and Open drop it with the dialog.
 
 use ddc_model::Model;
 use ddc_ui::{Catalog, Lang};

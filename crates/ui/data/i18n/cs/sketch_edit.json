@@ -133,5 +133,7 @@
  "sketch_edit.seed_level2": "Podlaží 2",
  "sketch_edit.seed_floor_200": "Podlaha 200",
  "sketch_edit.seed_section1": "Řez 1",
- "sketch_edit.seed_section2": "Řez 2"
+ "sketch_edit.seed_section2": "Řez 2",
+ "sketch_edit.p_goes_to": "Hodnoty se zobrazují ve Vlastnostech a ve výkazech: {cats}.",
+ "sketch_edit.p_goes_ifc": "Export IFC je zapisuje do sady vlastností {pset}."
 }

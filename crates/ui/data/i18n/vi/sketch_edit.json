@@ -133,5 +133,7 @@
  "sketch_edit.seed_level2": "Cao độ 2",
  "sketch_edit.seed_floor_200": "Sàn 200",
  "sketch_edit.seed_section1": "Mặt cắt 1",
- "sketch_edit.seed_section2": "Mặt cắt 2"
+ "sketch_edit.seed_section2": "Mặt cắt 2",
+ "sketch_edit.p_goes_to": "Giá trị hiện trong Thuộc tính và trong bảng thống kê của: {cats}.",
+ "sketch_edit.p_goes_ifc": "Xuất IFC ghi chúng vào bộ thuộc tính {pset}."
 }

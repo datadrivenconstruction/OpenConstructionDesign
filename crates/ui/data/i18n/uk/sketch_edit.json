@@ -133,5 +133,7 @@
  "sketch_edit.seed_level2": "Рівень 2",
  "sketch_edit.seed_floor_200": "Підлога 200",
  "sketch_edit.seed_section1": "Розріз 1",
- "sketch_edit.seed_section2": "Розріз 2"
+ "sketch_edit.seed_section2": "Розріз 2",
+ "sketch_edit.p_goes_to": "Значення видно у Властивостях і в специфікаціях категорій: {cats}.",
+ "sketch_edit.p_goes_ifc": "Експорт IFC записує їх у набір властивостей {pset}."
 }
