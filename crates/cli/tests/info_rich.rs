@@ -9,7 +9,10 @@ use ddc_model::{LayerSpec, Model, WallSpec};
 use serde_json::Value;
 
 fn project() -> PathBuf {
-    let d = std::env::temp_dir().join(format!("ddc-cli-info-{}", std::process::id()));
+    // one folder per call: tests of one process run in parallel
+    static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let d = std::env::temp_dir().join(format!("ddc-cli-info-{}-{n}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     let mut m = Model::open(":memory:").unwrap();
