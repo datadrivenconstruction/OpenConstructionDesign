@@ -565,6 +565,18 @@ fn press(k: egui::Key, modifiers: egui::Modifiers) -> Vec<egui::Event> {
     vec![key(k, modifiers), up]
 }
 
+fn diag(ctx: &egui::Context, tag: &str) {
+    let ppp = ctx.pixels_per_point();
+    let (rows, w) = ctx.fonts(|f| {
+        let fams = [egui::FontFamily::Proportional, ddc_ui::theme::family(ddc_ui::theme::W_MEDIUM), ddc_ui::theme::family(ddc_ui::theme::W_SEMIBOLD)];
+        let rows: Vec<String> = fams.iter().filter(|fam| f.families().contains(fam)).map(|fam| format!("{fam:?}:{:.2}", f.row_height(&egui::FontId::new(14.0, fam.clone())))).collect();
+        let g = f.layout_no_wrap("Check the model and show the main findings".into(), egui::FontId::proportional(14.0), egui::Color32::WHITE);
+        (rows, g.size())
+    });
+    let sp = ctx.style().spacing.clone();
+    eprintln!("DIAG {tag}: ppp={ppp} lang={:?} rows={rows:?} text14={w:?} item={:?} interact={:?} families={:?}", ddc_ui::i18n::current(), sp.item_spacing, sp.interact_size, ctx.fonts(|f| f.families()));
+}
+
 fn font_ctx() -> egui::Context {
     let ctx = egui::Context::default();
     ddc_ui::theme::install_fonts(&ctx);
@@ -804,6 +816,10 @@ fn examples_whole(lang: ddc_ui::Lang) {
             texts.iter().find(|(s, ..)| *s == want).unwrap_or_else(|| panic!("{k} is not drawn"))
         })
         .collect();
+    diag(&ctx, &format!("examples {lang:?} tall={tall} cover={:?}", cover()));
+    for (s, r, clip) in &texts {
+        eprintln!("DIAG text {:?} at {r:?} clip {clip:?}", s.chars().take(40).collect::<String>());
+    }
     for (s, r, clip) in boxes {
         // with the frame of the row around the text
         let row = r.expand2(vec2(0.0, super::kit::space::SM - 1.0));
@@ -1438,6 +1454,12 @@ fn the_way_to_the_end_of_the_talk_never_lies_on_text() {
         for _ in 0..24 {
             let over = p.drawn.iter().map(|(_, at, clip)| at.intersect(*clip)).filter(|r| r.is_positive());
             let on = p.drawn.iter().filter(|t| t.0.contains("enough words")).map(|(_, at, clip)| at.intersect(*clip)).find(|r| r.is_positive());
+            if on.is_none() {
+                diag(&p.ctx, &format!("talk {w} {h} {lang:?}"));
+                for (s, r, clip) in &p.drawn {
+                    eprintln!("DIAG text {:?} at {r:?} clip {clip:?}", s.chars().take(40).collect::<String>());
+                }
+            }
             let on = on.unwrap_or_else(|| panic!("{w} {h} {lang:?}: no text of the talk in sight, {:?}", over.collect::<Vec<_>>()));
             let _ = p.frame(vec![egui::Event::PointerMoved(on.center()), wheel.clone()]);
             p.settle();
