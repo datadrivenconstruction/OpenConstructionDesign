@@ -17,6 +17,9 @@ pub enum Format {
     Ifc(Option<IfcSchema>),
     Xlsx,
     Csv,
+    /// The project's journal of assistant turns, as the app exports it.
+    JournalJson,
+    JournalCsv,
     /// Binary STL of the model-level bodies.
     Stl(Units),
     /// OBJ with an MTL next to it, one group per element.
@@ -88,6 +91,8 @@ impl Format {
             "ifc4x3" => Ok(Self::Ifc(Some(IfcSchema::Ifc4x3))),
             "xlsx" => Ok(Self::Xlsx),
             "csv" => Ok(Self::Csv),
+            "journal-json" => Ok(Self::JournalJson),
+            "journal-csv" => Ok(Self::JournalCsv),
             "estimate" => Ok(Self::Estimate),
             "cobie" => Ok(Self::Cobie),
             "svg" => Ok(Self::Svg),
@@ -95,7 +100,7 @@ impl Format {
             "dwg" => Ok(Self::Dwg),
             "glb" => Ok(Self::Glb),
             o => Err(format!(
-                "unknown export format '{o}': expected ifc, ifc2x3, ifc4, ifc4x3, xlsx, estimate, cobie, csv, stl, obj, step, step242, 3mf, svg, pdf, dwg, glb or ddc:<release>{}",
+                "unknown export format '{o}': expected ifc, ifc2x3, ifc4, ifc4x3, xlsx, estimate, cobie, csv, journal-json, journal-csv, stl, obj, step, step242, 3mf, svg, pdf, dwg, glb or ddc:<release>{}",
                 if cfg!(feature = "dxf-export") { " or dxf" } else { "" }
             )),
         }
@@ -105,6 +110,8 @@ impl Format {
             Self::Ifc(_) => "ifc",
             Self::Xlsx => "xlsx",
             Self::Csv => "csv",
+            Self::JournalJson => "journal-json",
+            Self::JournalCsv => "journal-csv",
             Self::Estimate => "estimate",
             Self::Cobie => "cobie",
             Self::Stl(_) => "stl",
@@ -215,6 +222,11 @@ pub fn write_from(
             Format::Csv => std::fs::write(&tmp, csv_text(m)?)
                 .map(|_| vec![])
                 .map_err(|e| e.to_string()),
+            Format::JournalJson | Format::JournalCsv => {
+                let rows = ddc_io::journal::turn_rows(m);
+                let text = if fmt == Format::JournalJson { ddc_io::journal::rows_json(&rows) } else { ddc_io::journal::rows_csv(&rows) };
+                std::fs::write(&tmp, text).map(|_| vec![]).map_err(|e| e.to_string())
+            }
             Format::Stl(u) => {
                 let (set, warns) = MeshSet::from_model(m)?;
                 ddc_io::stl::write_file(&set, u, &tmp)?;

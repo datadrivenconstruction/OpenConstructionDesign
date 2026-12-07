@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Every element as one CSV row: `category,id,level,global_id`, then the row's own columns and
+//! Every element as one CSV row: `category,id,level,global_id` (the element key, see
+//! [`ddc_model::Model::element_key`]), then the row's own columns and
 //! its properties, one column each. Geometry blobs are left out; empty cell = no value.
 
 use std::collections::{BTreeSet, HashMap};
@@ -62,20 +63,9 @@ pub fn csv_full(m: &Model) -> Result<String, String> {
             levels.insert(id, n);
         }
     }
-    let mut guids: HashMap<(String, i64), String> = HashMap::new();
-    if table_exists(m, "ext_ref") {
-        let mut st = m
-            .sql()
-            .prepare("SELECT kind, ref, guid FROM ext_ref ORDER BY source, guid")
-            .map_err(e)?;
-        let rows = st
-            .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get(2)?)))
-            .map_err(e)?;
-        for r in rows {
-            let (k, id, g) = r.map_err(e)?;
-            guids.entry((k, id)).or_insert(g);
-        }
-    }
+    // the keys every other export names elements by (XLSX takeoff, parquet, publish): a
+    // generator or script key, the imported GlobalId, or the key minted on the first export
+    let guids = m.element_keys().map_err(|x| x.to_string())?;
     let mut props: HashMap<(String, i64), Vec<(String, String)>> = HashMap::new();
     if table_exists(m, "prop") {
         let mut st = m
@@ -272,6 +262,40 @@ mod tests {
         assert_eq!(&lvl[..3], &["level", "7", "L1"]);
         assert_eq!(lvl.len(), head.len());
         assert_eq!(csv.lines().count(), 3);
+    }
+
+    #[test]
+    fn global_id_is_the_element_key_the_takeoff_workbook_and_publish_use() {
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("L0", 0.0).unwrap();
+        let layers = [ddc_model::LayerSpec { material: "masonry".into(), thickness: 0.2 }];
+        let wt = m.add_wall_type("W200", &layers).unwrap();
+        let wall = |a: (f64, f64), b: (f64, f64)| ddc_model::WallSpec {
+            a,
+            b,
+            level: lv,
+            base_offset: 0.0,
+            height: 3.0,
+            wall_type: wt,
+            offset0: None,
+        };
+        let w1 = m.add_wall(&wall((0.0, 0.0), (5.0, 0.0))).unwrap();
+        let w2 = m.add_wall(&wall((5.0, 0.0), (5.0, 4.0))).unwrap();
+        m.set_prop("wall", w2, ddc_model::KEY_PROP, Some((rusqlite::types::Value::Text("gen/w2".into()), "")))
+            .unwrap();
+        let gid = |m: &Model, id: i64| {
+            let csv = csv_full(m).unwrap();
+            cells(csv.lines().find(|l| l.starts_with(&format!("wall,{id},"))).unwrap())[3].clone()
+        };
+        assert_eq!(gid(&m, w1), "", "no key before any export: nothing is invented");
+        assert_eq!(gid(&m, w2), "gen/w2", "a generator key is the element's key");
+        // what a publish or the estimate workbook does first: every element gets its key
+        let rows = crate::takeoff::collect_layers(&mut m).unwrap();
+        let key_of = |id: i64| rows.iter().find(|r| r.0 == ("wall".to_string(), id)).unwrap().1.element_key.clone();
+        assert!(!key_of(w1).is_empty());
+        assert_eq!(gid(&m, w1), key_of(w1), "the CSV names the element as the workbook does");
+        assert_eq!(gid(&m, w2), key_of(w2));
+        assert_eq!(gid(&m, w1), m.element_key("wall", w1).unwrap().unwrap().0);
     }
 
     #[test]

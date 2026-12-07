@@ -167,6 +167,43 @@ fn open_exports_all_formats() {
 }
 
 #[test]
+fn open_exports_the_project_journal_as_json_and_csv() {
+    let d = tmp("journal");
+    let m = Model::open(":memory:").unwrap();
+    let turn = |model: &str, tok_in: u64, cost: Option<f64>, plan: Option<&str>| ddc_model::AuditEntry {
+        actor: "user".into(),
+        event: "turn".into(),
+        model: Some(model.into()),
+        tok_in,
+        tok_out: 3,
+        cost,
+        status: "ok".into(),
+        plan: plan.map(str::to_string),
+        ..ddc_model::AuditEntry::default()
+    };
+    m.audit_append(&turn("p/a, b", 40, Some(0.5), Some("ms=2500"))).unwrap();
+    m.audit_append(&ddc_model::AuditEntry { event: "plan".into(), ..turn("x", 0, None, None) }).unwrap();
+    m.audit_append(&turn("p/c", 60, None, None)).unwrap();
+    let file = d.join("j.ddc");
+    m.save_project_to(&file, &mut |_, _| Ok(())).unwrap();
+    let (j, c) = (d.join("journal.json"), d.join("journal.csv"));
+    let o = ddc(&["open", s(&file), "--export", "journal-json", s(&j), "--export", "journal-csv", s(&c), "--json"]);
+    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
+    let v: Value = serde_json::from_str(&std::fs::read_to_string(&j).unwrap()).unwrap();
+    let turns = v["turns"].as_array().unwrap();
+    assert_eq!(turns.len(), 2, "only turns, not plans: {v}");
+    assert_eq!((turns[0]["model"].as_str(), turns[0]["seconds"].as_u64()), (Some("p/a, b"), Some(2)));
+    assert!(turns[1]["cost"].is_null(), "an unknown price stays unknown: {v}");
+    assert_eq!((v["totals"]["tokens"].as_u64(), v["totals"]["cost"].as_f64()), (Some(106), Some(0.5)));
+    let csv = std::fs::read_to_string(&c).unwrap();
+    let lines: Vec<&str> = csv.lines().collect();
+    assert_eq!(lines[0], "time_unix,model,tokens_in,tokens_out,cost,status,seconds");
+    assert!(lines[1].ends_with(",\"p/a, b\",40,3,0.500000,ok,2"), "{csv}");
+    assert!(lines[2].ends_with(",p/c,60,3,,ok,"), "{csv}");
+    assert_eq!(lines.len(), 3, "{csv}");
+}
+
+#[test]
 fn open_exports_the_estimate_workbook() {
     let d = tmp("estimate");
     let (ddc_file, _) = fixture(&d);

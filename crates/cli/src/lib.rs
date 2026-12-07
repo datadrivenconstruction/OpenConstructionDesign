@@ -57,11 +57,12 @@ pub fn decode_json_text(b: &[u8]) -> std::io::Result<String> {
 const HELP_HEAD: &str = "\
 ddc <command> [options]     batch work on model files, no window, no GPU
 
-  ddc open <file> --export <ifc|xlsx|estimate|cobie|csv|stl|obj|step|3mf|svg|pdf|dwg> <out> [--export <fmt> <out> ...]
+  ddc open <file> --export <ifc|xlsx|estimate|cobie|csv|journal-json|journal-csv|stl|obj|step|3mf|svg|pdf|dwg> <out> [--export <fmt> <out> ...]
       Open a file and write the exports. The input file is never overwritten, and an existing
       output is kept unless --force (alias --overwrite).
       ifc keeps the schema of an IFC input (IFC4X3_ADD2 otherwise); ifc2x3, ifc4 and ifc4x3
-      choose it. csv: one row per element with its columns, GlobalId and properties.
+      choose it. csv: one row per element with its columns, element key (GlobalId) and
+      properties. journal-json, journal-csv: the assistant turns the project logged.
       stl (binary) and obj (+ .mtl, a group per element key) take a unit: stl:mm, obj:m
       (metres by default). They hold the bodies the model itself builds; doors, windows and
       components need the editor's export (ddc-app --file <in> --export <out>).
