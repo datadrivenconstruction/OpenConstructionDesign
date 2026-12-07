@@ -139,6 +139,8 @@ fn dropped(class: &str) -> bool {
     matches!(
         class,
         "IFCMAPCONVERSION"
+            | "IFCPROJECTLIBRARY"
+            | "IFCRELDECLARES"
             | "IFCPROJECTEDCRS"
             | "IFCMATERIALPROPERTIES"
             | "IFCCARTESIANPOINTLIST2D"

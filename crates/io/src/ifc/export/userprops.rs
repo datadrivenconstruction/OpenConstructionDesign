@@ -271,6 +271,11 @@ pub(super) fn write(
     let mut vtypes: BTreeMap<(String, i64), BTreeMap<String, String>> = BTreeMap::new();
     let mut on_type: BTreeMap<(String, i64), Vec<String>> = BTreeMap::new();
     for (k, id, key, v, u) in rows {
+        // classification of the building, kept on the project
+        let (k, id, key) = match key.strip_prefix(crate::ifc::import::BUILDING) {
+            Some(rest) if k == "project" => ("building".to_string(), 0, rest.to_string()),
+            _ => (k, id, key),
+        };
         if key == crate::ifc::import::TYPE_SETS {
             if let (Value::Text(t), true) = (&v, c.type_sets_on_type.contains(&(k.clone(), id))) {
                 on_type.insert((k, id), t.split(';').map(str::to_string).collect());
@@ -578,6 +583,46 @@ fn as_type(ty: &str, v: &Value, unit: &str) -> Option<String> {
 
 /// A quantity set read from a file, written back as one: the kind of each quantity follows its
 /// unit label (values are stored in metres, kilograms and seconds).
+/// The quantities of the imported file by (set, element id), for sets of its own.
+pub(super) fn file_quantities(model: &ddc_model::Model) -> BTreeMap<(String, i64), Vec<(String, f64, &'static str)>> {
+    let mut out: BTreeMap<(String, i64), Vec<(String, f64, &'static str)>> = BTreeMap::new();
+    let Ok(mut st) = model.sql().prepare("SELECT kind, ref, key, value FROM prop WHERE key=?1") else { return out };
+    let sets: Vec<(String, i64, String)> = st
+        .query_map([crate::ifc::import::QSETS], |r| Ok((r.get(0)?, r.get(1)?, r.get::<_, String>(3)?)))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .collect();
+    let Ok(mut q) = model.sql().prepare("SELECT key, value, unit FROM prop WHERE kind=?1 AND ref=?2 AND key LIKE ?3 ORDER BY key") else { return out };
+    for (kind, id, names) in sets {
+        for set in names.split(';').filter(|s| !s.is_empty()) {
+            let rows = q.query_map(rusqlite::params![kind, id, format!("{set}.%")], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, Value>(1)?, r.get::<_, String>(2)?))
+            });
+            for (key, v, u) in rows.into_iter().flatten().flatten() {
+                let x = match v {
+                    Value::Real(x) => x,
+                    Value::Integer(i) => i as f64,
+                    _ => continue,
+                };
+                let class = match u.as_str() {
+                    "m" => "IFCQUANTITYLENGTH",
+                    "m2" => "IFCQUANTITYAREA",
+                    "m3" => "IFCQUANTITYVOLUME",
+                    "kg" => "IFCQUANTITYWEIGHT",
+                    "s" => "IFCQUANTITYTIME",
+                    "" => "IFCQUANTITYCOUNT",
+                    _ => continue,
+                };
+                if x.is_finite() {
+                    out.entry((set.to_string(), id)).or_default().push((key[set.len() + 1..].to_string(), x, class));
+                }
+            }
+        }
+    }
+    out
+}
+
 fn quantities(c: &mut Ctx, kind: &str, id: i64, ent: u32, set: &str, props: &[(String, Value, String)]) {
     let ids: Vec<u32> = props
         .iter()

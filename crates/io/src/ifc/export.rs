@@ -94,6 +94,8 @@ struct Ctx {
     /// sets a file brought are not written twice beside the computed ones.
     qto_name: HashMap<u32, String>,
     qto_done: HashSet<(u32, String)>,
+    /// Quantities of the imported file by (set, element id): the ones the exporter does not compute.
+    file_q: BTreeMap<(String, i64), Vec<(String, f64, &'static str)>>,
     /// Elements whose type-only sets (`IFC.TypeSets`) went on their kept type object.
     type_sets_on_type: HashSet<(String, i64)>,
 }
@@ -140,6 +142,23 @@ impl Ctx {
         };
         let mut a = vec![g, NONE.into(), text(label), NONE.into()];
         a.extend_from_slice(rest);
+        if name == "IFCELEMENTQUANTITY" {
+            // the file's quantities of this set that were not computed join it
+            let ids: Vec<u32> = rest
+                .get(1)
+                .map(|x| x.trim_matches(|ch| ch == '(' || ch == ')').split(',').filter_map(|x| x.trim().strip_prefix('#')?.parse().ok()).collect())
+                .unwrap_or_default();
+            let have: Vec<String> = ids.iter().filter_map(|i| self.s.take_quantity_name(*i)).collect();
+            if let Some(extra) = self.file_q.remove(&(label.to_string(), id)) {
+                let mut ids = ids;
+                for (n, v, class) in extra.iter().filter(|e| !have.contains(&e.0)) {
+                    ids.push(self.s.add(class, &[text(n), NONE.into(), NONE.into(), real(*v), NONE.into()]));
+                }
+                if ids.len() > have.len() {
+                    a[5] = list(&ids);
+                }
+            }
+        }
         let ent = self.s.add(name, &a);
         if name == "IFCELEMENTQUANTITY" {
             self.qto_name.insert(ent, label.to_string());
@@ -366,6 +385,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         mat_ctx: 0,
         qto_name: HashMap::new(),
         qto_done: HashSet::new(),
+        file_q: userprops::file_quantities(model),
         type_sets_on_type: HashSet::new(),
     };
 
@@ -418,6 +438,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         &[obj_type, long_name, phase, list(&[ctx]), r(units)],
     );
     projinfo::pset(&mut c, project, &info);
+    projinfo::libraries(&mut c, model, project);
     let addr = projinfo::address(&mut c, &info);
 
     // --- site, building
@@ -460,6 +481,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             addr,
         ],
     );
+    c.prod.insert(("building".to_string(), 0), building);
     c.rel(
         "IFCRELAGGREGATES",
         "agg-project",

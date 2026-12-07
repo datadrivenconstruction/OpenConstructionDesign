@@ -10,7 +10,6 @@
 # flue IfcDistributionSystem, IfcProjectLibrary, the building's CCI classification
 ddc-io sample_architecture_keeps_the_source_data
 ddc-io sample_hvac_keeps_the_source_data
-ddc-io sample_wall_opening_keeps_the_source_data
 ddc-io style_a_ifc4_keeps_the_source_data
 ddc-io style_b_ifc2x3_keeps_the_source_data
 

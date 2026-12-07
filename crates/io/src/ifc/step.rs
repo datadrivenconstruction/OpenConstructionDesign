@@ -57,6 +57,8 @@ pub struct Step {
     lines: Vec<String>,
     next: u32,
     sink: Option<Sink>,
+    /// Names of quantities written and not yet put into a set (see `Step::take_quantity_name`).
+    qnames: HashMap<u32, String>,
 }
 
 impl Step {
@@ -65,6 +67,7 @@ impl Step {
             lines: Vec::new(),
             next: 0,
             sink: Some(sink),
+            qnames: HashMap::new(),
         }
     }
 
@@ -83,11 +86,21 @@ impl Step {
             line.push_str(a);
         }
         line.push_str(");");
+        if name.starts_with("IFCQUANTITY") {
+            if let Some(a) = args.first() {
+                self.qnames.insert(n, a.trim_matches('\'').to_string());
+            }
+        }
         match &mut self.sink {
             Some(s) => s.line(n, args.first().map(String::as_str), &line),
             None => self.lines.push(line),
         }
         n
+    }
+
+    /// The name of quantity `n`, once: the set that takes it up asks for it.
+    pub(crate) fn take_quantity_name(&mut self, n: u32) -> Option<String> {
+        self.qnames.remove(&n)
     }
 
     /// Entities whose first argument is one of `guids` (as written by [`guid`]): one pass.

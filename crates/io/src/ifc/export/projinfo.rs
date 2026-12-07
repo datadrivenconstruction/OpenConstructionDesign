@@ -92,6 +92,30 @@ pub(super) fn pset(c: &mut Ctx, project: u32, info: &ProjectInfo) {
     );
 }
 
+/// The file's IfcProjectLibrary entities, declared by the project, under the ids they had.
+pub(super) fn libraries(c: &mut Ctx, model: &Model, project: u32) {
+    let json: Option<String> = model
+        .sql()
+        .query_row(
+            "SELECT value FROM prop WHERE kind='project' AND ref=0 AND key=?1",
+            [crate::ifc::import::LIBRARIES],
+            |r| r.get(0),
+        )
+        .ok();
+    let Some(serde_json::Value::Array(libs)) = json.and_then(|j| serde_json::from_str(&j).ok()) else { return };
+    let mut made = vec![];
+    for l in libs {
+        let (Some(g), name) = (l["g"].as_str(), l["n"].as_str().unwrap_or_default()) else { continue };
+        if crate::ifc::step::is_global_id(g) && c.g.claim(g) {
+            let none = || super::NONE.to_string();
+            made.push(c.rooted_as("IFCPROJECTLIBRARY", g, name, &[none(), none(), none(), none(), none()]));
+        }
+    }
+    if !made.is_empty() {
+        c.rel("IFCRELDECLARES", "project-libraries", 0, &[crate::ifc::step::r(project), crate::ifc::step::list(&made)]);
+    }
+}
+
 /// FILE_NAME name of an export: the project name as a file name.
 pub(super) fn file_name(model: &Model) -> String {
     let info = load(model).unwrap_or_default();

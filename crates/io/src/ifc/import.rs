@@ -29,7 +29,7 @@ pub use types::{type_drafts, TypeDraft};
 pub(crate) use types::item_parts;
 mod uparams;
 
-pub(in crate::ifc) use props::{units as file_units, Units, CLASS_REFS, QSETS, TYPE_GID, TYPE_SETS, TYPE_VALUE, VALUE_TYPES};
+pub(in crate::ifc) use props::{units as file_units, Units, CLASS_REFS, QSETS, TYPE_GID, TYPE_SETS, TYPE_VALUE, VALUE_TYPES, LIBRARIES, BUILDING};
 
 /// Prefix of the stair flight common set a stair keeps from its first flight.
 pub(in crate::ifc) const FLIGHT_SET: &str = "Pset_StairFlightCommon.";
@@ -1615,6 +1615,15 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
         });
     }
     pl.project_props = props::georef(f, &units);
+    pl.project_props.extend(props::libraries(f));
+    // classification of the building: the exporter writes it back on its IfcBuilding
+    if let Some((bid, _)) = f.iter().find(|(_, ty)| *ty == "IFCBUILDING") {
+        for p in ctx.element(bid) {
+            if p.key.starts_with(props::CLASS_REFS) || p.key.starts_with("Classification.") {
+                pl.project_props.push(PProp { key: format!("{}{}", props::BUILDING, p.key), ..p });
+            }
+        }
+    }
     pl.project_info = project::read(f);
     pl.site_crs = props::site_crs(f, &units);
     // storey of a product: its container, else the container of the assembly it belongs to

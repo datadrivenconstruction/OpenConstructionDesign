@@ -633,6 +633,28 @@ pub fn site_crs(f: &StepFile, u: &Units) -> Option<ddc_model::SiteProps> {
     })
 }
 
+/// `IFC.ProjectLibraries` on the project: the file's IfcProjectLibrary entities, as JSON
+/// `[{"g": GlobalId, "n": name}]`, so an export writes them back.
+/// Prefix of a building property kept on the project.
+pub const BUILDING: &str = "Building.";
+pub const LIBRARIES: &str = "IFC.ProjectLibraries";
+
+pub fn libraries(f: &StepFile) -> Vec<PProp> {
+    let libs: Vec<serde_json::Value> = f
+        .iter()
+        .filter(|(_, ty)| *ty == "IFCPROJECTLIBRARY")
+        .filter_map(|(id, _)| {
+            let e = f.get(id)?;
+            let g = Rd::arg(e, 0).as_str()?;
+            Some(serde_json::json!({"g": g, "n": Rd::arg(e, 2).as_str().unwrap_or_default()}))
+        })
+        .collect();
+    if libs.is_empty() {
+        return vec![];
+    }
+    vec![PProp { key: LIBRARIES.into(), value: PVal::Text(serde_json::Value::Array(libs).to_string()), unit: String::new() }]
+}
+
 /// Project georeferencing: map conversion, CRS, true north, site reference point.
 pub fn georef(f: &StepFile, u: &Units) -> Vec<PProp> {
     let mut o = Out(vec![], Default::default());
