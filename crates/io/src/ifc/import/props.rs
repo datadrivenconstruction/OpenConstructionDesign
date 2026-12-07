@@ -203,6 +203,8 @@ pub const VALUE_TYPES: &str = "IFC.ValueTypes";
 pub const TYPE_GID: &str = "IFC.TypeGlobalId";
 /// `Set.Property` keys (`;`-separated) the element has only from its type object.
 pub const TYPE_SETS: &str = "IFC.TypeSets";
+/// `IFC.TypeValue.<Set.Property>`: the type's value of a property the element overrides.
+pub const TYPE_VALUE: &str = "IFC.TypeValue.";
 
 /// Properties, and the IFC value type of each single value ("Set.Name" -> type).
 struct Out(Vec<PProp>, std::collections::BTreeMap<String, String>);
@@ -481,6 +483,7 @@ impl Ctx<'_> {
         o.text("IFC.ObjectType", Rd::arg(e, 4).as_str());
         o.text("IFC.Tag", Rd::arg(e, 7).as_str());
         o.text("IFC.PredefinedType", Rd::arg(e, 8).as_enum());
+        let mut type_vals: Vec<(String, PVal, String)> = vec![];
         if let Some(t) = self.typed.get(&id) {
             o.text("IFC.Type", self.name_of(*t, 2).as_deref());
             o.text("IFC.TypeClass", f.type_of(*t));
@@ -492,6 +495,9 @@ impl Ctx<'_> {
                 }
                 // properties only the type has: the exporter writes them back on the type
                 let own = self.set_keys(self.props.get(&id).into_iter().flatten().copied());
+                // values the type gave a property the element states again with its own
+                let from_type = self.set_keys(Rd::refs(te, 5).into_iter());
+                type_vals = o.0.iter().filter(|p| from_type.contains(&p.key) && own.contains(&p.key)).map(|p| (p.key.clone(), p.value.clone(), p.unit.clone())).collect();
                 let only: Vec<String> = self
                     .set_keys(Rd::refs(te, 5).into_iter())
                     .into_iter()
@@ -504,6 +510,12 @@ impl Ctx<'_> {
         }
         for ps in self.props.get(&id).into_iter().flatten() {
             self.set(&mut o, *ps);
+        }
+        for (key, value, unit) in type_vals {
+            let now = o.0.iter().find(|p| p.key == key).map(|p| text_of(&p.value));
+            if now.is_some_and(|n| n != text_of(&value)) {
+                o.put(format!("{TYPE_VALUE}{key}"), value, &unit);
+            }
         }
         if let Some(m) = self.material_of(id) {
             let (mut names, mut layers) = (vec![], vec![]);
