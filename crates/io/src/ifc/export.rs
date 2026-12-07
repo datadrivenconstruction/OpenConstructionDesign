@@ -1404,7 +1404,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
     solids::assemblies(&mut c, &solid_asm, &level_ids, &storey_pls, &mut storey_walls);
     comp_types::write(&mut c, model, &comp_type_out)?;
     let comp_typed: std::collections::HashSet<u32> = comp_type_out.values().flat_map(|t| t.members.iter().copied()).collect();
-    classify_auto::write(&mut c, &wall_ext);
+    classify_auto::write(&mut c, model, &wall_ext);
     elem_types::write(&mut c, model, [len_u, area_u, vol_u, ang_u], &comp_typed)?;
     c.s.alive()?;
     for (k, (storey, sp)) in storey_spaces.iter().enumerate() {
