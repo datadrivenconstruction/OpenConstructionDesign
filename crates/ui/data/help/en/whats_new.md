@@ -1,11 +1,11 @@
 # What's new
 
 ## 1.7.3
-- Revision clouds name a revision of the project's list; printing without sheets offers plan sheets or a new sheet.
-- Railing, stair and ramp defaults follow the project country.
-- Every IFC name is checked against the IFC4X3 schema on export.
-- Long exports show progress; a colleague's copy of a project can be merged by GlobalId.
-- serde_json is updated for two security advisories.
+- Railing, stair and ramp defaults follow the project country; revision clouds reach the sheet's revision table.
+- Printing without sheets offers plan sheets or a new sheet.
+- Long exports and AI plans show a task card with progress and Cancel; a cancelled plan leaves the model as it was.
+- A colleague's copy of a project can be merged, also through the assistant.
+- IFC export checks every name it writes against the IFC 4.3 schema.
 
 ## 1.7.2
 - One edit path for people and the assistant: materials, sheets, views, axes, joints and mass parameters are reachable by both.

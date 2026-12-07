@@ -5,24 +5,26 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ## 1.7.3 (2026-12-07)
 
-### Plans and sheets
-- Revision clouds name a revision of the project's list and reach the sheet table; the plan tool takes the latest revision.
-- Print, PDF export and revision issue without sheets offer plan sheets or a new sheet. Plan sheets open the first plan sheet, not the general sheet.
+### Editing
+- Railing and stair defaults follow the project country: height, infill gap, riser, going and the step rule come from that country's norms. The ramp tool takes its slope, landings and run length from them too.
+- Adding a dormer on a level without a roof is refused with the reason.
+- Revision clouds belong to a revision from the project's list and show in the sheet's revision table; the plan tool uses the latest revision.
+- Print, PDF export and revision issue in a project without sheets offer plan sheets or a new sheet. Plan sheets open on the first plan sheet.
 
-### Country rules
-- Railing and stair defaults follow the project country, for the tools and the assistant: height, infill gap, riser, going and the 2R+G rule come from country data or the norm pack.
-- Ramp defaults follow the project country; a dormer without a roof is refused with its reason.
+### AI
+- The assistant can merge a colleague's copy of the project and add revision clouds.
+- Applying an AI plan shows a task card with the stage, the rows done and the time left, and can be cancelled: the model goes back to how it was.
+- Assistant tool calls show their progress in the status bar.
 
-### Export and import
-- Every hand-written IFC name is checked against the IFC4X3_ADD2 schema.
-- Export progress: glTF, STL, OBJ, STEP and 3MF exports report progress through one reporter; in the browser they run on the staged save card. The drawing set preview and ERP serialisation run off the UI thread.
+### Import and export
+- glTF, STL, OBJ, STEP and 3MF exports run in the background with stages, counts and Cancel; in the browser they use the same save card.
+- The drawing set, BCF import, the ERP check and link clashes run on the task card; the drawing set preview no longer freezes the window.
+- A colleague's copy of a project that shares no history with yours can be merged, element by element by GlobalId.
+- IFC export checks every entity and type name it writes against the IFC 4.3 schema.
 
-### Collaboration
-- A colleague's copy of a project that shares no history can be merged by GlobalId, by hand and through the assistant (merge_copy).
-
-### Build and security
-- Branch checks run the whole-app suites, the source and contract lints and one shots workflow.
-- serde_json is updated to 1.0.157 (RUSTSEC-2026-0649, RUSTSEC-2026-0650).
+### Fixes
+- Progress counts use the thousands separator of the language, and progress bars fill from the right in right-to-left languages.
+- A security update of a JSON library.
 
 ## 1.7.2 (2026-12-07)
 
