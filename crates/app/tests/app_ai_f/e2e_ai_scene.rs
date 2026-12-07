@@ -62,6 +62,13 @@ fn house() -> J {
 fn a_two_storey_house_is_one_call_and_one_undo_step() {
     let mut ed = Editor::new_in_memory().unwrap();
     let before = counts(&ed);
+    let names = |ed: &Editor| -> Vec<String> {
+        let mut st = ed.model.sql().prepare("SELECT name FROM level ORDER BY elevation, id").unwrap();
+        let all: Vec<String> = st.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+        all
+    };
+    let fresh = names(&ed);
+    assert_eq!(fresh.len(), 1, "a fresh project has one empty level: {fresh:?}");
     let (mut s, reply, err) = call(&mut ed, house());
     assert!(!err, "{reply}");
     assert!(reply.get("achieved").is_none(), "the step holds what was asked: {reply}");
@@ -69,7 +76,9 @@ fn a_two_storey_house_is_one_call_and_one_undo_step() {
     let now = counts(&ed);
     // levels, walls (7 per storey: the shared wall once, the 10 m facades cut where it meets
     // them), openings, slabs, rooms, roof
-    assert_eq!(now[0], before[0] + 3, "{now:?}");
+    // the fresh project's empty level at 0 becomes Ground: no unnamed level stands beside it
+    assert_eq!(now[0], before[0] + 2, "{now:?}");
+    assert_eq!(names(&ed), ["Ground", "First", "Roof"]);
     assert_eq!(now[1] - before[1], 14, "{now:?}");
     assert_eq!(now[2..6].to_vec(), vec![before[2] + 9, before[3] + 2, before[4] + 4, before[5] + 1]);
     let kitchen: (f64, String) = ed
@@ -88,6 +97,7 @@ fn a_two_storey_house_is_one_call_and_one_undo_step() {
     assert!(areas.iter().all(|a| *a > 15.0 && *a < 30.0), "every room is closed by its own walls: {areas:?}");
     ed.undo();
     assert_eq!(counts(&ed), before, "one undo takes the whole house back");
+    assert_eq!(names(&ed), fresh, "the reused level gets its name back");
 }
 
 #[test]

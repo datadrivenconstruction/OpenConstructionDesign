@@ -1546,14 +1546,19 @@ fn compile_assign(
             crate::opening_tool::PlaceError::Hosts { .. } => "wall",
             _ => "opening",
         };
-        if kept.is_empty() {
-            if let Some((id, why)) = refused.first() {
-                return Err(PlanError(format!(
-                    "{} {id} cannot take this size: {}",
-                    what(why),
-                    why.text(false, cx.ed.tool.units)
-                )));
-            }
+        if kept.is_empty() && !refused.is_empty() {
+            let m = &cx.ed.model;
+            let each: Vec<String> = refused
+                .iter()
+                .take(REFUSED_SHOWN)
+                .map(|(id, why)| {
+                    let el = if what(why) == "wall" { format!("wall {id}") } else { opening_ref(m, *id) };
+                    format!("{el} cannot take this size: {}", place_why(m, why, cx.ed.tool.units))
+                })
+                .collect();
+            let more = refused.len().saturating_sub(REFUSED_SHOWN);
+            let more = if more > 0 { format!("; {more} more") } else { String::new() };
+            return Err(PlanError(CmdError::wire(ErrorCode::InvalidArgs, format!("{}{more}", each.join("; ")))));
         }
         for (id, why) in &refused {
             let text = why.text(crate::ui_is_ru(), cx.ed.tool.units);
@@ -2022,6 +2027,30 @@ fn type_or_first(cx: &CompileCx<'_>, r: &Option<ElRef>, table: &str) -> Result<i
             id_of(cx.slots, r)
         }
         None => first_id(cx, table),
+    }
+}
+
+/// Elements an all-refused size edit names one by one.
+const REFUSED_SHOWN: usize = 4;
+
+/// An opening as a call names it: door:12, window:7.
+fn opening_ref(m: &ddc_model::Model, id: i64) -> String {
+    let kind = m
+        .sql()
+        .query_row("SELECT kind FROM opening WHERE id=?1", [id], |r| r.get::<_, String>(0))
+        .unwrap_or_default()
+        .to_lowercase();
+    let cat = if kind.contains("door") { "door" } else if kind.contains("window") { "window" } else { "opening" };
+    format!("{cat}:{id}")
+}
+
+/// Why an opening size does not fit, with the opening it would overlap named as a reference.
+fn place_why(m: &ddc_model::Model, why: &crate::opening_tool::PlaceError, u: crate::units::Units) -> String {
+    match why {
+        crate::opening_tool::PlaceError::Overlap { other } if *other > 0 => {
+            format!("it would overlap {} on the same wall", opening_ref(m, *other))
+        }
+        _ => why.text(false, u),
     }
 }
 

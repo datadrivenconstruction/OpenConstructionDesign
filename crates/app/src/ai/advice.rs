@@ -191,7 +191,7 @@ fn host_wall(c: &Core, d: &mut Draft, i: usize, o: &J) {
 }
 
 /// The place of a plan point on a wall: metres along it, to its left, and the distance.
-fn on_wall(p: (f64, f64), a: (f64, f64), b: (f64, f64)) -> (f64, f64, f64) {
+pub(super) fn on_wall(p: (f64, f64), a: (f64, f64), b: (f64, f64)) -> (f64, f64, f64) {
     let (dx, dy) = (b.0 - a.0, b.1 - a.1);
     let len = dx.hypot(dy).max(1e-9);
     let (u, q) = ((dx / len, dy / len), (p.0 - a.0, p.1 - a.1));

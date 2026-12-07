@@ -273,6 +273,13 @@ fn place_fixtures(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
         // z is above the level: the level's elevation is added when the fixture is placed
         place.at.2 = n(2).unwrap_or(0.0);
         place.rotation = o["rotation_deg"].as_f64().unwrap_or(0.0).to_radians();
+        let on_wall = known
+            .iter()
+            .find(|k| k.fam.name == family)
+            .is_some_and(|k| matches!(k.fam.hosting, ddc_geom::component::Hosting::Wall));
+        if on_wall {
+            on_nearest_wall(&c.ed.model, &family, &mut place)?;
+        }
         let system = match o["system"].as_str() {
             None => None,
             Some(s) => match ElRef::parse(s).map_err(|e| e.0)?.id {
@@ -302,6 +309,45 @@ fn place_fixtures(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
 }
 
 const NEAR_SHOWN: usize = 8;
+/// How far from a wall's axis a wall-hung fixture's point may be and still find its wall, m.
+const WALL_REACH: f64 = 1.5;
+
+/// A wall-hung fixture given by a plan point: hosted on the nearest straight wall of its level,
+/// against the face on the point's side and facing into that side.
+fn on_nearest_wall(m: &Model, family: &str, place: &mut CompSpec) -> Result<(), String> {
+    let (x, y) = (place.at.0, place.at.1);
+    let q = "SELECT w.id, w.ax, w.ay, w.bx, w.by,              COALESCE((SELECT SUM(thickness) FROM wall_type_layer WHERE wtype=w.wtype), 0)              FROM wall w WHERE w.level=?1 AND COALESCE(w.bulge, 0)=0 ORDER BY w.id";
+    let walls: Vec<(i64, (f64, f64), (f64, f64), f64)> = {
+        let mut st = m.sql().prepare(q).map_err(|e| e.to_string())?;
+        let rows = st
+            .query_map([place.level], |r| {
+                Ok((r.get(0)?, (r.get(1)?, r.get(2)?), (r.get(3)?, r.get(4)?), r.get(5)?))
+            })
+            .map_err(|e| e.to_string())?;
+        rows.collect::<Result<_, _>>().map_err(|e| e.to_string())?
+    };
+    let near = walls
+        .iter()
+        .map(|w| (w, super::advice::on_wall((x, y), w.1, w.2)))
+        .min_by(|p, q| p.1 .2.total_cmp(&q.1 .2))
+        .filter(|w| w.1 .2 <= WALL_REACH);
+    let Some(((id, _, _, thick), (along, left, _))) = near else {
+        return Err(CmdError::wire(
+            ErrorCode::InvalidArgs,
+            format!(
+                "{} hangs on a wall and no straight wall of its level is within {WALL_REACH} m of [{x}, {y}]:                  give at next to a wall",
+                fmt::text(family)
+            ),
+        ));
+    };
+    let side = if left < 0.0 { -1.0 } else { 1.0 };
+    place.host = ddc_model::CompHost::Wall(*id);
+    place.at = (along, side * thick / 2.0, place.at.2);
+    if side < 0.0 {
+        place.rotation += std::f64::consts::PI;
+    }
+    Ok(())
+}
 
 /// The refusal of a family name nothing answers to, with the names near it.
 pub(super) fn no_family(known: &[super::fam_find::Known], want: &str) -> String {
