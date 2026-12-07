@@ -627,6 +627,7 @@ mod tests {
         "app/src/ai/apply_verify_tests.rs::LIMIT", // test fixture
         "ai/src/limits.rs::NOT_LIMITS",
         "app/src/ai/history.rs::DEFAULT_LIMIT", // default page size of history_recent, not a cap
+        "app/src/ai/cost_guard.rs::DEFAULT_CAP", // money per project, kept in the project and set by the person
     ];
 
     #[test]
