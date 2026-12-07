@@ -64,14 +64,15 @@ fn m_(name: &str, v: f64) -> Field {
 
 fn wall(lua: &Lua, t: Option<Table>) -> LResult<ElH> {
     let o = Opts::new("wall", t, lua)?;
-    let (Some(a), Some(b)) = (o.opt_point("from")?, o.opt_point("to")?) else {
-        return err("wall: needs from and to, e.g. wall{from = vec3(0, 0, 0), to = vec3(6, 0, 0), height = 3}");
+    // a and b as in create_elements; from and to stay as older names
+    let (Some(a), Some(b)) = (o.opt_point_or("a", "from")?, o.opt_point_or("b", "to")?) else {
+        return err("wall: needs a and b, e.g. wall{a = vec3(0, 0, 0), b = vec3(6, 0, 0), height = 3}");
     };
     let h = o.len_in("height", 3.0, 0.1, 1000.0)?;
     let ty = type_ref(&o, Cat::WallType)?;
     o.done()?;
     if b.sub(a).len() < 0.01 {
-        return err("wall: from and to are the same point");
+        return err("wall: a and b are the same point");
     }
     let level = level(lua, "wall")?;
     make(lua, "wall", Cat::Wall, NewEl::Wall { level, a: at(a), b: at(b), height: Len::m(h), top: None, ty, fields: vec![] })

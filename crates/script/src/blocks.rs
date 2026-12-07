@@ -192,6 +192,14 @@ impl Opts {
         }
     }
 
+    /// A point under its name `k` or under the older name `old`, not both.
+    pub fn opt_point_or(&self, k: &'static str, old: &'static str) -> LResult<Option<V3>> {
+        match (self.opt_point(k)?, self.opt_point(old)?) {
+            (Some(_), Some(_)) => err(format!("{}: give {k} or {old}, not both", self.f)),
+            (p, q) => Ok(p.or(q)),
+        }
+    }
+
     pub fn points(&self, k: &'static str) -> LResult<Option<Vec<V3>>> {
         match self.raw(k)? {
             Value::Nil => Ok(None),

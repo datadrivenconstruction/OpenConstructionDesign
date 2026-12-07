@@ -563,5 +563,40 @@ mod tests {
         let short = log_out(&log[..3]);
         assert_eq!(short.as_array().unwrap().len(), 3, "a short output arrives whole");
     }
-}
 
+    /// Walls of a fresh model after one agent call, applied as the plan card's Apply does.
+    fn walls_after(call: &str, args: J) -> Result<Vec<[i64; 5]>, String> {
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        ed.reload().unwrap();
+        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&ed, "wall_args");
+        let o = run.call(call, &args);
+        if o.is_error {
+            return Err(o.text);
+        }
+        crate::ai::exec::apply(&mut ed, &run.compiled()).unwrap();
+        let mut st = ed.model.sql().prepare("SELECT ax, ay, bx, by, height FROM wall ORDER BY id").unwrap();
+        let mm = |r: &rusqlite::Row, i| r.get::<_, f64>(i).map(|x| (x * 1000.0).round() as i64);
+        let rows = st.query_map([], |r| Ok([mm(r, 0)?, mm(r, 1)?, mm(r, 2)?, mm(r, 3)?, mm(r, 4)?])).unwrap();
+        Ok(rows.map(Result::unwrap).collect())
+    }
+
+    fn lua(script: &str) -> Result<Vec<[i64; 5]>, String> {
+        walls_after("run_script", json!({"title": "wall", "script": script}))
+    }
+
+    #[test]
+    fn a_lua_wall_and_the_create_elements_wall_take_the_same_a_and_b() {
+        let tool = walls_after(
+            "create_elements",
+            json!({"title": "wall", "cat": "wall", "items": [{"a": [1, 2], "b": [7, 2], "height": 3}]}),
+        )
+        .unwrap();
+        assert_eq!(tool, vec![[1000, 2000, 7000, 2000, 3000]]);
+        let new = lua("wall{a = vec3(1, 2, 0), b = vec3(7, 2, 0), height = 3}").unwrap();
+        assert_eq!(new, tool, "Lua a and b give the element the tool gives");
+        let old = lua("wall{from = vec3(1, 2, 0), to = vec3(7, 2, 0), height = 3}").unwrap();
+        assert_eq!(old, tool, "from and to stay as older names");
+        let both = lua("wall{a = vec3(1, 2, 0), from = vec3(1, 2, 0), b = vec3(7, 2, 0), height = 3}").unwrap_err();
+        assert!(both.contains("a or from"), "{both}");
+    }
+}
