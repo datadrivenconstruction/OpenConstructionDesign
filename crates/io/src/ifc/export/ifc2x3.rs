@@ -765,6 +765,14 @@ fn convert(
             }
         }
     }
+    // IFC2X3 has no Qto_* templates: its quantity sets are all named BaseQuantities
+    if class == "IFCELEMENTQUANTITY" {
+        if let Some(Value::Str(n)) = a.get_mut(2) {
+            if n.starts_with("Qto_") {
+                *n = "BaseQuantities".into();
+            }
+        }
+    }
     if class == "IFCPROPERTYSET" {
         if let (Some(add), Some(Value::List(l))) = (e.extend.get(&id), a.get_mut(4)) {
             l.extend(add.iter().map(|&p| Value::Ref(p)));

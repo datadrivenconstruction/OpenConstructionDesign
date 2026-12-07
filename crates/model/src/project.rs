@@ -253,6 +253,9 @@ fn safe_write(
     let tmp = file::tmp_path(dst);
     let mut res = backup_into(src, &tmp, true, &mut *on_step);
     if res.is_ok() {
+        res = file::stamp_checksum(&tmp);
+    }
+    if res.is_ok() {
         res = replace(&tmp, dst, on_step);
     }
     if res.is_err() {

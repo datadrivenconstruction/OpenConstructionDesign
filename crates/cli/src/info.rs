@@ -72,6 +72,29 @@ pub fn document(file: &str, l: &Loaded) -> Value {
     })
 }
 
+/// `--verify`: integrity check and content checksum of the file on disk, read-only.
+/// `status`: ok, no_checksum (saved before checksums; the integrity check passed), mismatch, damaged.
+pub fn verify(file: &std::path::Path) -> Value {
+    use ddc_model::Verified;
+    match ddc_model::verify_file(file) {
+        Ok(Verified::Ok) => json!({"status": "ok"}),
+        Ok(Verified::NoChecksum) => json!({"status": "no_checksum"}),
+        Ok(Verified::Mismatch { stored, actual }) => json!({"status": "mismatch", "stored": stored, "actual": actual}),
+        Err(e) => json!({"status": "damaged", "message": e.to_string()}),
+    }
+}
+
+/// The line `--verify` prints.
+pub fn verify_text(v: &Value) -> String {
+    let s = |k: &str| v[k].as_str().unwrap_or_default().to_string();
+    match s("status").as_str() {
+        "ok" => "  verify: ok, the content matches the checksum of the last save\n".into(),
+        "no_checksum" => "  verify: integrity ok; no checksum (saved by an earlier release)\n".into(),
+        "mismatch" => format!("  verify: MISMATCH, the content changed after the last save (checksum {}, content {})\n", s("stored"), s("actual")),
+        _ => format!("  verify: DAMAGED, {}\n", s("message")),
+    }
+}
+
 pub fn text(d: &Value) -> String {
     let mut s = format!(
         "{} ({})\n",
@@ -115,5 +138,8 @@ pub fn text(d: &Value) -> String {
         }
     }
     s += &format!("  warnings: {}\n", d["warnings_total"]);
+    if d["verify"].is_object() {
+        s += &verify_text(&d["verify"]);
+    }
     s
 }

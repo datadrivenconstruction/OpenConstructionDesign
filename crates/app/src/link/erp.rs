@@ -368,6 +368,8 @@ impl PublishJob {
             out: out.clone(),
             parent,
             force: true,
+            // the open project keeps the keys its revisions are sent under
+            in_place: true,
             depth: self.depth.clone(),
             name: Some(self.project_name.clone()),
             author: self.author.clone(),

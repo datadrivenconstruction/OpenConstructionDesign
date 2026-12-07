@@ -374,35 +374,40 @@ impl Model {
     /// identity and import bookkeeping there are left out ([`content_meta_key`]).
     /// Equal hashes mean byte-for-byte equal content.
     pub fn content_hash(&self) -> Result<u64, Error> {
-        let s = tables::load(&self.db, &[])?;
-        let names = s
-            .tables
-            .iter()
-            .map(|t| t.name.as_str())
-            .chain(s.children.iter().map(|c| c.spec.table))
-            .chain(["merge_peer", "merge_map", "view_phase", "view_option", "calc_settings"]);
-        let mut h = crate::source::fnv(b"");
-        for n in names {
-            let mut st = self.db.prepare(&format!("SELECT rowid, * FROM {} ORDER BY rowid", q(n)))?;
-            let width = st.column_count();
-            let mut rows = st.query([])?;
-            while let Some(r) = rows.next()? {
-                let mut text = format!("{h}|{n}");
-                for i in 0..width {
-                    let v: rusqlite::types::Value = r.get(i)?;
-                    text += &format!("|{v:?}");
-                }
-                h = crate::source::fnv(text.as_bytes());
-            }
-        }
-        // by key, not rowid: an INSERT OR REPLACE of a view key moves the rowids of the rest
-        for (k, v) in crate::changes::user_meta(&self.db, "main")? {
-            if content_meta_key(&k) {
-                h = crate::source::fnv(format!("{h}|meta|{k}|{v:?}").as_bytes());
-            }
-        }
-        Ok(h)
+        content_hash_db(&self.db)
     }
+}
+
+/// [`Model::content_hash`] of a database on its own connection.
+pub(crate) fn content_hash_db(db: &rusqlite::Connection) -> Result<u64, Error> {
+    let s = tables::load(db, &[])?;
+    let names = s
+        .tables
+        .iter()
+        .map(|t| t.name.as_str())
+        .chain(s.children.iter().map(|c| c.spec.table))
+        .chain(["merge_peer", "merge_map", "view_phase", "view_option", "calc_settings"]);
+    let mut h = crate::source::fnv(b"");
+    for n in names {
+        let mut st = db.prepare(&format!("SELECT rowid, * FROM {} ORDER BY rowid", q(n)))?;
+        let width = st.column_count();
+        let mut rows = st.query([])?;
+        while let Some(r) = rows.next()? {
+            let mut text = format!("{h}|{n}");
+            for i in 0..width {
+                let v: rusqlite::types::Value = r.get(i)?;
+                text += &format!("|{v:?}");
+            }
+            h = crate::source::fnv(text.as_bytes());
+        }
+    }
+    // by key, not rowid: an INSERT OR REPLACE of a view key moves the rowids of the rest
+    for (k, v) in crate::changes::user_meta(db, "main")? {
+        if content_meta_key(&k) {
+            h = crate::source::fnv(format!("{h}|meta|{k}|{v:?}").as_bytes());
+        }
+    }
+    Ok(h)
 }
 
 /// A `meta` key whose value is project content. Not content: view state (`view:`, `pref:`,
@@ -411,7 +416,13 @@ impl Model {
 pub(crate) fn content_meta_key(k: &str) -> bool {
     let state = matches!(
         k,
-        "phase_current" | "project_uid" | "schema_version" | "min_reader" | "min_reader_for" | "view3d.style"
+        "phase_current"
+            | "project_uid"
+            | "schema_version"
+            | "min_reader"
+            | "min_reader_for"
+            | "view3d.style"
+            | crate::file::CHECKSUM_KEY
     );
     !state && !k.starts_with("view:") && !k.starts_with("pref:") && !k.starts_with("src_shared_")
 }
