@@ -444,7 +444,7 @@ pub(super) fn type_sets(c: &mut Ctx, model: &ddc_model::Model, base: [u32; 4], k
             )
             .ok()
     };
-    let Some(names) = get(crate::ifc::import::TYPE_SETS) else { return vec![] };
+    let names = get(crate::ifc::import::TYPE_SETS).unwrap_or_default();
     let vt: Option<BTreeMap<String, String>> = get(crate::ifc::import::VALUE_TYPES)
         .and_then(|t| match serde_json::from_str(&t) {
             Ok(serde_json::Value::Object(m)) => Some(m.into_iter().filter_map(|(k, t)| Some((k, t.as_str()?.to_string()))).collect()),
@@ -458,7 +458,14 @@ pub(super) fn type_sets(c: &mut Ctx, model: &ddc_model::Model, base: [u32; 4], k
         let v: Vec<(String, Value, String)> = rows.into_iter().flatten().flatten().collect();
         v
     };
-    let keys: Vec<&str> = names.split(';').collect();
+    let over: BTreeMap<String, (Value, String)> = all
+        .iter()
+        .filter_map(|(k, v, u)| Some((k.strip_prefix(crate::ifc::import::TYPE_VALUE)?.to_string(), (v.clone(), u.clone()))))
+        .collect();
+    let keys: Vec<String> = names.split(';').filter(|s| !s.is_empty()).map(str::to_string).chain(over.keys().cloned()).collect();
+    if keys.is_empty() {
+        return vec![];
+    }
     let mut sets: Vec<&str> = keys.iter().filter_map(|k| k.split_once('.').map(|x| x.0)).collect();
     sets.dedup();
     let mut cache = Cache::new();
@@ -466,8 +473,11 @@ pub(super) fn type_sets(c: &mut Ctx, model: &ddc_model::Model, base: [u32; 4], k
     for set in sets {
         let props: Vec<(String, Value, String)> = all
             .iter()
-            .filter(|(k, _, _)| keys.contains(&k.as_str()))
-            .filter_map(|(k, v, u)| Some((k.strip_prefix(set)?.strip_prefix('.')?.to_string(), v.clone(), u.clone())))
+            .filter(|(k, _, _)| keys.contains(k))
+            .filter_map(|(k, v, u)| {
+                let (v, u) = over.get(k).cloned().unwrap_or((v.clone(), u.clone()));
+                Some((k.strip_prefix(set)?.strip_prefix('.')?.to_string(), v, u))
+            })
             .collect();
         let ids = values(c, &mut cache, base, set, &props, vt.as_ref());
         if !ids.is_empty() {

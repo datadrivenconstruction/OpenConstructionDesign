@@ -131,6 +131,50 @@ pub(super) fn write(c: &mut Ctx, model: &Model, base: [u32; 4]) -> Result<(), St
             );
         }
     }
+    other_kept(c, model, base)
+}
+
+/// Elements of other tables (meshes of a foreign file) keep the type object of the file with
+/// the sets only that type had: the type is written here, with the sets, for the elements
+/// that carry any; the schema pass writes the others bare.
+fn other_kept(c: &mut Ctx, model: &Model, base: [u32; 4]) -> Result<(), String> {
+    let sql = "SELECT t.kind, t.ref, c.value, t.value, COALESCE(n.value, '') FROM prop t          JOIN prop c ON c.kind=t.kind AND c.ref=t.ref AND c.key='IFC.TypeClass'          JOIN prop s ON s.kind=t.kind AND s.ref=t.ref AND s.key=?2          LEFT JOIN prop n ON n.kind=t.kind AND n.ref=t.ref AND n.key='IFC.Type'          WHERE t.key=?1 ORDER BY t.kind, t.ref";
+    let rows: Vec<(String, i64, String, String, String)> = {
+        let mut q = model.sql().prepare(sql).map_err(|e| e.to_string())?;
+        let v = q
+            .query_map(
+                rusqlite::params![crate::ifc::import::TYPE_GID, crate::ifc::import::TYPE_SETS],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+            )
+            .map_err(|e| e.to_string())?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())?;
+        v
+    };
+    let mut by: BTreeMap<String, (String, String, Vec<(String, i64, u32)>)> = BTreeMap::new();
+    for (kind, el, class, guid, name) in rows {
+        if SPECS.iter().any(|sp| sp.kind == kind) || !crate::ifc::step::is_global_id(&guid) {
+            continue;
+        }
+        if let Some(&ent) = c.prod.get(&(kind.clone(), el)) {
+            by.entry(guid).or_insert_with(|| (class.to_ascii_uppercase(), name, vec![])).2.push((kind, el, ent));
+        }
+    }
+    for (k, (guid, (class, name, els))) in by.into_iter().enumerate() {
+        let Some(mut a) = super::post::bare_type(&class, crate::ifc::schema_spec::IfcSchema::Ifc4, &guid, NONE, &name) else {
+            continue;
+        };
+        let (kind, el, _) = &els[0];
+        let sets = super::userprops::type_sets(c, model, base, kind, *el);
+        if sets.is_empty() || a.len() < 6 || !c.g.claim(&guid) {
+            continue;
+        }
+        a[5] = list(&sets);
+        c.type_sets_on_type.extend(els.iter().map(|(kd, e, _)| (kd.clone(), *e)));
+        let obj = c.rooted_as(&class, &guid, &name, &a[4..]);
+        let members: Vec<u32> = els.iter().map(|e| e.2).collect();
+        c.rel("IFCRELDEFINESBYTYPE", "other-kept-type-rel", 1_000_000 + k as i64, &[list(&members), r(obj)]);
+    }
     Ok(())
 }
 
