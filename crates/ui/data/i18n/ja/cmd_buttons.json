@@ -15,5 +15,8 @@
  "cmd_buttons.table.opened": "モデルの横に表を開きました",
  "cmd_buttons.circuits.tip": "このモデルの電気回路の一覧を開きます",
  "cmd_buttons.plan.already": "すでに平面ビューです",
- "cmd_buttons.table.already": "表はすでに開いています"
+ "cmd_buttons.table.already": "表はすでに開いています",
+ "cmd_buttons.select_all.none": "選択できるものがありません",
+ "cmd_buttons.level.above_none": "上の階はありません",
+ "cmd_buttons.level.below_none": "下の階はありません"
 }

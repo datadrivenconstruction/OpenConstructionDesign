@@ -15,5 +15,8 @@
  "cmd_buttons.table.opened": "모델 옆에 테이블이 열렸습니다",
  "cmd_buttons.circuits.tip": "이 모델의 전기 회로 목록을 엽니다",
  "cmd_buttons.plan.already": "이미 평면도 보기입니다",
- "cmd_buttons.table.already": "표가 이미 열려 있습니다"
+ "cmd_buttons.table.already": "표가 이미 열려 있습니다",
+ "cmd_buttons.select_all.none": "선택할 항목이 없습니다",
+ "cmd_buttons.level.above_none": "위에 레벨이 없습니다",
+ "cmd_buttons.level.below_none": "아래에 레벨이 없습니다"
 }

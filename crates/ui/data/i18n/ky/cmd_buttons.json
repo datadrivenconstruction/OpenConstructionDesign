@@ -15,5 +15,8 @@
  "cmd_buttons.table.opened": "Таблица модель жанында ачылды",
  "cmd_buttons.circuits.tip": "Бул модельдин электр схемаларынын тизмесин ачат",
  "cmd_buttons.plan.already": "Сиз план көрүнүшүндөсүз",
- "cmd_buttons.table.already": "Таблица мурунтан эле ачык"
+ "cmd_buttons.table.already": "Таблица мурунтан эле ачык",
+ "cmd_buttons.select_all.none": "Тандай турган эч нерсе жок",
+ "cmd_buttons.level.above_none": "Жогоруда деңгээл жок",
+ "cmd_buttons.level.below_none": "Төмөндө деңгээл жок"
 }
