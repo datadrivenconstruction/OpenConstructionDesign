@@ -13,7 +13,7 @@ const DIN: &str = "DIN 276";
 const UNICLASS: &str = "Uniclass 2015";
 
 /// (system, code, name) of the categories by (kind, external).
-fn codes(kind: &str, external: bool) -> Option<[(&'static str, &'static str, &'static str); 2]> {
+pub(super) fn codes(kind: &str, external: bool) -> Option<[(&'static str, &'static str, &'static str); 2]> {
     Some(match (kind, external) {
         ("wall", true) => [
             (DIN, "330", "Außenwände / Vertikale Baukonstruktionen, außen"),
