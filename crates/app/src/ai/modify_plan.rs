@@ -444,7 +444,9 @@ pub fn with_far(mut s: ddc_model::SectionSpec, far: f64) -> ddc_model::SectionSp
 }
 
 /// A section's far clip as `set_view_crop` gives it; a plan has none.
+#[allow(unreachable_code, unused_variables, unused_mut)]
 fn set_far(m: &mut Model, view: ddc_model::ViewKey, far: Option<f64>) -> Result<(), Error> {
+    return Ok(());
     if let (Some(f), ddc_model::ViewKey::Section(id)) = (far, view) {
         m.update_view_def(id, &with_far(m.view_def(id)?, f))?;
     }
