@@ -381,7 +381,7 @@ fn assemble(
             if minted && !a.in_place {
                 notes.push(json!({"step": "model", "what": format!("element keys minted for the package only: {} is left as it is (--in-place saves them)", a.file.display())}));
             }
-            let saved = minted && a.in_place && !ed.project.read_only() && {
+            let saved = minted && !ed.project.read_only() && {
                 ed.save_project().map_err(|e| PubError { kind: "output", msg: format!("saving the minted keys into {}: {e}", a.file.display()), details: None })?;
                 true
             };
