@@ -121,6 +121,7 @@ fn mep_run() -> (Editor, i64) {
     let sys = ed.model.add_mep_system("s", SystemKind::ColdWater).unwrap();
     let mut run = RunSpec::pipe(sys, level, PipeMaterial::Steel, 50, vec![(0.0, 0.0, 2.75), (6.0, 0.0, 2.75)]).unwrap();
     run.section.insulation = 0.03125;
+    ed.model.add_mep_system("s2", SystemKind::HotWater).unwrap();
     let id = ed.model.add_mep_run(&run).unwrap();
     ed.reload().unwrap();
     (ed, id)
@@ -193,8 +194,14 @@ fn a_mep_run_edited_by_the_panel_and_by_the_ai_is_the_same() {
         "mep_run",
         "mep",
         &[
+            ("mep.row.angle", "angle", 30f64.to_radians(), json!(30)),
+            ("mep.row.elevation", "elevation", 3.0, json!(3.0)),
             ("geom.height", "height", 0.06, json!(0.06)),
             ("geom.insulation", "insulation", 0.04, json!(0.04)),
+            ("mep.row.length", "length", 5.0, json!(5.0)),
+            ("mep.row.material", "material", 2.0, json!("copper")),
+            ("mep.row.slope", "slope", 1.0, json!(1)),
+            ("mep.row.system", "system", 2.0, json!(2)),
             ("geom.width", "width", 0.07, json!(0.07)),
         ],
     );
