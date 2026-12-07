@@ -93,16 +93,8 @@ pub fn fit_room_label(
     let full = format!("{number} {name}").trim().to_string();
     let title = if !name.is_empty() && measure(&full, Face::Title) <= iw {
         Some(full)
-    } else if number.is_empty() {
-        elide(name, iw, measure)
-    } else if measure(number, Face::Title) <= iw {
-        let rest = iw - measure(&format!("{number} "), Face::Title);
-        match elide(name, rest, measure) {
-            Some(n) => Some(format!("{number} {n}")),
-            None => Some(number.to_string()),
-        }
     } else {
-        None
+        elide(name, iw, measure).or_else(|| elide(number, iw, measure))
     };
     let Some(title) = title else {
         return Fit { dot, ..Fit::default() };
