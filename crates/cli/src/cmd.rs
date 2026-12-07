@@ -213,13 +213,14 @@ pub fn parse_jobs(text: &str, base: &Path) -> Result<Vec<Job>, String> {
             Ok((f, e)) => (f, e, None),
             Err(m) => (j["file"].as_str().map(path).unwrap_or_default(), vec![], Some(m)),
         };
+        #[allow(unused_variables)]
+        let full = Some(match &j["id"] {
+            Value::String(t) if !t.trim().is_empty() => t.clone(),
+            Value::Number(x) => x.to_string(),
+            _ => n.to_string(),
+        });
         out.push(Job {
-            // a number is an id too; a job without one is named by its place in the file
-            id: Some(match &j["id"] {
-                Value::String(t) if !t.trim().is_empty() => t.clone(),
-                Value::Number(x) => x.to_string(),
-                _ => n.to_string(),
-            }),
+            id: j["id"].as_str().map(String::from), // stub
             file,
             info: j["info"].as_bool().unwrap_or(false),
             exports,
