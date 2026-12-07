@@ -481,7 +481,8 @@ impl Reach {
     pub fn value(self, l: &Limit) -> u64 {
         match (self, l.key) {
             (Reach::Normal, _) => l.value,
-            (Reach::Unlimited, "plan_delete") => l.value,
+            // deleting and spending stay guarded: the person changes those limits themselves
+            (Reach::Unlimited, "plan_delete" | "project_cost_cap") => l.value,
             (Reach::Unlimited, "result_chars") => 12_000,
             (Reach::Unlimited, _) => u64::MAX,
             (Reach::Large, "steps") => 120,
@@ -738,7 +739,7 @@ mod tests {
             assert_eq!(Reach::Normal.value(l), l.value);
             let (lg, un) = (Reach::Large.value(l), Reach::Unlimited.value(l));
             assert!(lg >= l.value && un >= lg, "{}", l.key);
-            assert_eq!(un == u64::MAX, !["plan_delete", "result_chars"].contains(&l.key), "{}", l.key);
+            assert_eq!(un == u64::MAX, !["plan_delete", "result_chars", "project_cost_cap"].contains(&l.key), "{}", l.key);
         }
     }
 
