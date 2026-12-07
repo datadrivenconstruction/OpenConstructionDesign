@@ -1,0 +1,10 @@
+{
+ "click.f.baluster_spacing": "Korlátoszlop-távolság",
+ "railing.check.height": "Korlát",
+ "railing.check.height_tip": "A korlát magassága; legalább {limit}.",
+ "railing.check.gap": "Rés",
+ "railing.check.gap_tip": "Szabad rés a bábok között; legfeljebb {limit}, hogy gyerek ne férjen át.",
+ "railing.follows": "Követi a lépcsőt: az oldalt és a szintet a lépcsőn kell beállítani",
+ "railing.select_stair": "Lépcső kijelölése",
+ "railing.select_stair_tip": "Jelölje ki a lépcsőt, amelyet a korlát követ ({n}), az oldalak és a szint módosításához."
+}

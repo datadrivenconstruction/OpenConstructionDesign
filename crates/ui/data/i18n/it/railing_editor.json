@@ -1,0 +1,10 @@
+{
+ "click.f.baluster_spacing": "Interasse balaustre",
+ "railing.check.height": "Parapetto",
+ "railing.check.height_tip": "Altezza del parapetto; almeno {limit}.",
+ "railing.check.gap": "Luce",
+ "railing.check.gap_tip": "Luce libera tra i montanti; al massimo {limit}, perché un bambino non passi.",
+ "railing.follows": "Segue la sua scala: lato e livello si impostano sulla scala",
+ "railing.select_stair": "Scegli scala",
+ "railing.select_stair_tip": "Scegli la scala che questo parapetto segue ({n}) per cambiarne lati e livello."
+}

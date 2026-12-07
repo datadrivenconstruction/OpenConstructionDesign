@@ -1,0 +1,10 @@
+{
+ "click.f.baluster_spacing": "Baluster spacing",
+ "railing.check.height": "Guard",
+ "railing.check.height_tip": "Height of the guard; at least {limit}.",
+ "railing.check.gap": "Gap",
+ "railing.check.gap_tip": "Clear gap between balusters; at most {limit}, so a child cannot slip through.",
+ "railing.follows": "Follows its stair: sides and level are set on the stair",
+ "railing.select_stair": "Select stair",
+ "railing.select_stair_tip": "Select the stair this railing follows ({n}) to edit its sides and level."
+}

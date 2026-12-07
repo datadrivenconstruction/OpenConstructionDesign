@@ -1,0 +1,10 @@
+{
+ "click.f.baluster_spacing": "栏杆间距",
+ "railing.check.height": "栏杆",
+ "railing.check.height_tip": "栏杆高度，不小于 {limit}。",
+ "railing.check.gap": "间距",
+ "railing.check.gap_tip": "栏杆立柱间的净距，不大于 {limit}，以免儿童钻过。",
+ "railing.follows": "跟随其楼梯：侧别和楼层在楼梯上设置",
+ "railing.select_stair": "选择楼梯",
+ "railing.select_stair_tip": "选择此栏杆跟随的楼梯 ({n})，以修改侧别和楼层。"
+}

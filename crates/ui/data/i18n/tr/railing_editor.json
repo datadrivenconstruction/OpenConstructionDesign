@@ -1,0 +1,10 @@
+{
+ "click.f.baluster_spacing": "Parmaklık aralığı",
+ "railing.check.height": "Korkuluk",
+ "railing.check.height_tip": "Korkuluk yüksekliği; en az {limit}.",
+ "railing.check.gap": "Aralık",
+ "railing.check.gap_tip": "Dikmeler arası net aralık; en çok {limit}, çocuk geçemesin diye.",
+ "railing.follows": "Merdivenini izler: taraf ve kat merdivenden ayarlanır",
+ "railing.select_stair": "Merdiveni seç",
+ "railing.select_stair_tip": "Taraf ve katı değiştirmek için bu korkuluğun izlediği merdiveni seçin ({n})."
+}
