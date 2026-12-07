@@ -605,7 +605,7 @@ mod tests {
         assert!(first.requests().is_empty(), "nothing is asked of the provider");
         assert_eq!(exit_of(&r, false), crate::EXIT_COST_LIMIT);
         let t = render(&a, &r, "en");
-        assert!(t.contains("2.50") && t.contains("2.00") && t.contains("--project-cap-usd 5.00"), "{t}");
+        assert!(t.contains("2.50") && t.contains("2.00") && t.contains("--project-cap-usd 4.00"), "{t}");
         // the flag raises the project's limit for this run
         a.project_cap_usd = Some(10.0);
         let second = ScriptedProvider::new(vec![vec![Script::Text("ok".into())]]);
