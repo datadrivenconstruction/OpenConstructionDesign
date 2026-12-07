@@ -32,6 +32,7 @@ mod panel_system;
 mod post;
 mod projinfo;
 mod provenance;
+const _UNKNOWN: &str = "IFCNOSUCHENTITY";
 #[cfg(test)]
 mod schema_names_tests;
 mod ramps;
