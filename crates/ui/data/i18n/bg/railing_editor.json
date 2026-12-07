@@ -1,0 +1,10 @@
+{
+ "click.f.baluster_spacing": "Разстояние между балюстри",
+ "railing.check.height": "Парапет",
+ "railing.check.height_tip": "Височина на парапета; поне {limit}.",
+ "railing.check.gap": "Просвет",
+ "railing.check.gap_tip": "Свободен просвет между балюстрадите; най-много {limit}, за да не премине дете.",
+ "railing.follows": "Следва стълбата си: страната и нивото се задават на стълбата",
+ "railing.select_stair": "Избор на стълба",
+ "railing.select_stair_tip": "Изберете стълбата, която парапетът следва ({n}), за да смените страните и нивото."
+}

@@ -1,0 +1,10 @@
+{
+ "click.f.baluster_spacing": "Tankojen väli",
+ "railing.check.height": "Kaide",
+ "railing.check.height_tip": "Kaiteen korkeus; vähintään {limit}.",
+ "railing.check.gap": "Väli",
+ "railing.check.gap_tip": "Pystytukien vapaa väli; enintään {limit}, jotta lapsi ei mahdu läpi.",
+ "railing.follows": "Seuraa portaitaan: puoli ja taso asetetaan portaissa",
+ "railing.select_stair": "Valitse portaat",
+ "railing.select_stair_tip": "Valitse portaat, joita tämä kaide seuraa ({n}), muuttaaksesi puolia ja tasoa."
+}

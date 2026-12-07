@@ -1,0 +1,10 @@
+{
+ "click.f.baluster_spacing": "بالسٹر کا فاصلہ",
+ "railing.check.height": "جنگلا",
+ "railing.check.height_tip": "جنگلے کی اونچائی؛ کم از کم {limit}۔",
+ "railing.check.gap": "خلا",
+ "railing.check.gap_tip": "سلاخوں کے درمیان کھلا فاصلہ؛ زیادہ سے زیادہ {limit}، تاکہ بچہ نہ گزر سکے۔",
+ "railing.follows": "اپنی سیڑھی کے ساتھ چلتا ہے: طرف اور منزل سیڑھی پر طے ہوتی ہے",
+ "railing.select_stair": "سیڑھی منتخب کریں",
+ "railing.select_stair_tip": "طرفیں اور منزل بدلنے کے لیے وہ سیڑھی منتخب کریں جس کا یہ جنگلا پیچھا کرتا ہے ({n})۔"
+}

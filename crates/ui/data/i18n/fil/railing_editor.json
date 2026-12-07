@@ -1,0 +1,10 @@
+{
+ "click.f.baluster_spacing": "Pagitan ng baluster",
+ "railing.check.height": "Barandilya",
+ "railing.check.height_tip": "Taas ng barandilya; hindi bababa sa {limit}.",
+ "railing.check.gap": "Puwang",
+ "railing.check.gap_tip": "Malinaw na puwang sa pagitan ng mga baluster; hindi hihigit sa {limit} para hindi makalusot ang bata.",
+ "railing.follows": "Sumusunod sa hagdan nito: ang gilid at antas ay itinatakda sa hagdan",
+ "railing.select_stair": "Piliin ang hagdan",
+ "railing.select_stair_tip": "Piliin ang hagdang sinusundan ng barandilyang ito ({n}) para baguhin ang mga gilid at antas."
+}

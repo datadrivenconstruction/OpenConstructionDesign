@@ -1,0 +1,10 @@
+{
+ "click.f.baluster_spacing": "Rozstaw słupków balustrady",
+ "railing.check.height": "Balustrada",
+ "railing.check.height_tip": "Wysokość balustrady; co najmniej {limit}.",
+ "railing.check.gap": "Prześwit",
+ "railing.check.gap_tip": "Prześwit między tralkami; najwyżej {limit}, aby dziecko się nie prześlizgnęło.",
+ "railing.follows": "Podąża za schodami: strony i poziom ustawia się na schodach",
+ "railing.select_stair": "Wybierz schody",
+ "railing.select_stair_tip": "Wybierz schody, za którymi podąża balustrada ({n}), aby zmienić strony i poziom."
+}

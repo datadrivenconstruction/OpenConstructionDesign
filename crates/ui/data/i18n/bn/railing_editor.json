@@ -1,0 +1,10 @@
+{
+ "click.f.baluster_spacing": "বালাস্টারের ব্যবধান",
+ "railing.check.height": "রেলিং",
+ "railing.check.height_tip": "রেলিংয়ের উচ্চতা; কমপক্ষে {limit}।",
+ "railing.check.gap": "ফাঁক",
+ "railing.check.gap_tip": "বালাস্টারের মধ্যে ফাঁক; সর্বোচ্চ {limit}, যাতে শিশু গলে না যায়।",
+ "railing.follows": "নিজের সিঁড়ি অনুসরণ করে: দিক ও স্তর সিঁড়িতে ঠিক হয়",
+ "railing.select_stair": "সিঁড়ি নির্বাচন",
+ "railing.select_stair_tip": "দিক ও স্তর বদলাতে এই রেলিং যে সিঁড়ি অনুসরণ করে ({n}) তা নির্বাচন করুন।"
+}
