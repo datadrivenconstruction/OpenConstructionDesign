@@ -18,5 +18,6 @@
  "cmd_buttons.table.already": "Tabulka je už otevřená",
  "cmd_buttons.select_all.none": "Není co vybrat",
  "cmd_buttons.level.above_none": "Nad tímto není žádné podlaží",
- "cmd_buttons.level.below_none": "Pod tímto není žádné podlaží"
+ "cmd_buttons.level.below_none": "Pod tímto není žádné podlaží",
+ "cmd_buttons.layout.same": "Toto rozvržení je již otevřené"
 }

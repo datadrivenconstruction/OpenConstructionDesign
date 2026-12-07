@@ -18,5 +18,6 @@
  "cmd_buttons.table.already": "De tabel is al geopend",
  "cmd_buttons.select_all.none": "Er is niets te selecteren",
  "cmd_buttons.level.above_none": "Er is geen niveau erboven",
- "cmd_buttons.level.below_none": "Er is geen niveau eronder"
+ "cmd_buttons.level.below_none": "Er is geen niveau eronder",
+ "cmd_buttons.layout.same": "Deze indeling is al geopend"
 }

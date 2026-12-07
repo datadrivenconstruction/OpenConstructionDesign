@@ -18,5 +18,6 @@
  "cmd_buttons.table.already": "جدول پہلے ہی کھلا ہے",
  "cmd_buttons.select_all.none": "منتخب کرنے کے لیے کچھ نہیں",
  "cmd_buttons.level.above_none": "اوپر کوئی سطح نہیں",
- "cmd_buttons.level.below_none": "نیچے کوئی سطح نہیں"
+ "cmd_buttons.level.below_none": "نیچے کوئی سطح نہیں",
+ "cmd_buttons.layout.same": "یہ لے آؤٹ پہلے سے کھلا ہے"
 }

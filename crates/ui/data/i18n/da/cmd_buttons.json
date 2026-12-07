@@ -18,5 +18,6 @@
  "cmd_buttons.table.already": "Tabellen er allerede åben",
  "cmd_buttons.select_all.none": "Der er intet at markere",
  "cmd_buttons.level.above_none": "Der er intet niveau over",
- "cmd_buttons.level.below_none": "Der er intet niveau under"
+ "cmd_buttons.level.below_none": "Der er intet niveau under",
+ "cmd_buttons.layout.same": "Dette layout er allerede åbent"
 }

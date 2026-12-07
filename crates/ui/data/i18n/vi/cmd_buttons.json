@@ -18,5 +18,6 @@
  "cmd_buttons.table.already": "Bảng đã được mở",
  "cmd_buttons.select_all.none": "Không có gì để chọn",
  "cmd_buttons.level.above_none": "Không có tầng phía trên",
- "cmd_buttons.level.below_none": "Không có tầng phía dưới"
+ "cmd_buttons.level.below_none": "Không có tầng phía dưới",
+ "cmd_buttons.layout.same": "Bố cục này đã được mở"
 }

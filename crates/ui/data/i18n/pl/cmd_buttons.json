@@ -18,5 +18,6 @@
  "cmd_buttons.table.already": "Tabela jest już otwarta",
  "cmd_buttons.select_all.none": "Nie ma czego zaznaczyć",
  "cmd_buttons.level.above_none": "Nie ma wyższego poziomu",
- "cmd_buttons.level.below_none": "Nie ma niższego poziomu"
+ "cmd_buttons.level.below_none": "Nie ma niższego poziomu",
+ "cmd_buttons.layout.same": "Ten układ jest już otwarty"
 }
