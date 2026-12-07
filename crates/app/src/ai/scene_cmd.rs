@@ -64,17 +64,37 @@ pub fn level_is_empty(m: &Model, level: i64) -> bool {
     })
 }
 
-/// The roof offset a roof without one gets: the storey height when the level has walls, else 0.
-pub fn roof_offset_default(m: &Model, level: i64) -> f64 {
-    let walls: i64 =
-        m.sql().query_row("SELECT count(*) FROM wall WHERE level=?1", [level], |r| r.get(0)).unwrap_or(0);
-    if walls == 0 {
-        return 0.0;
-    }
-    let all = levels(m).unwrap_or_default();
-    let Some(z) = all.iter().find(|l| l.0 == level).map(|l| l.2) else { return 0.0 };
-    let next = all.iter().map(|l| l.2).filter(|x| *x > z + 1e-6).fold(f64::INFINITY, f64::min);
-    if next.is_finite() { next - z } else { STOREY }
+/// The roof offset a roof without one gets: on a level with walls the roof bears on their
+/// highest top (plus the roof's own plumb depth, as its plane is its top), else 0.
+pub fn roof_offset_default(m: &Model, level: i64, stype: &Option<ElRef>, slope: Option<f64>) -> f64 {
+    walls_top(m, level).map_or(0.0, |top| top + roof_depth(m, stype, slope))
+}
+
+/// The highest wall top of a level above its elevation; `None` without walls.
+pub fn walls_top(m: &Model, level: i64) -> Option<f64> {
+    let q = "SELECT max(base_offset + height) FROM wall WHERE level=?1";
+    m.sql().query_row(q, [level], |r| r.get::<_, Option<f64>>(0)).ok().flatten()
+}
+
+/// Plumb depth of a roof of slab type `stype` (the type a roof without one gets when `None`)
+/// at `slope` degrees: the drop from its top plane to its underside.
+pub fn roof_depth(m: &Model, stype: &Option<ElRef>, slope: Option<f64>) -> f64 {
+    let q = |sql: &str| m.sql().query_row(sql, [], |r| r.get::<_, Option<i64>>(0)).ok().flatten();
+    let id = match stype {
+        Some(ElRef { id: IdOrNew::Id(id), .. }) => Some(*id),
+        Some(_) => None,
+        None => q("SELECT min(id) FROM slab_type WHERE name LIKE 'Gen Flat Roof%'")
+            .or_else(|| q("SELECT min(id) FROM slab_type")),
+    };
+    let t = match id {
+        Some(id) => m
+            .sql()
+            .query_row("SELECT COALESCE(SUM(thickness), 0.0) FROM slab_type_layer WHERE stype=?1", [id], |r| r.get::<_, f64>(0))
+            .unwrap_or(0.0),
+        None => ddc_model::standard_slab_type().1.iter().map(|l| l.thickness).sum::<f64>(),
+    };
+    let cos = slope.unwrap_or(0.0).clamp(0.0, 85.0).to_radians().cos();
+    t / cos
 }
 
 /// One problem of the description: argument path and what is wrong.
@@ -887,15 +907,24 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
             p.add(format!("{path}.overhang"), "needs 0..=3 metres");
         }
         let offset = number(r, "offset", &path, &mut p).unwrap_or(0.0);
-        let (Some((lv, storey)), Some(ring)) = (lv, outer) else { continue };
+        let (Some((lv, _)), Some(ring)) = (lv, outer) else { continue };
         // no offset given: a roof on a level with walls goes on top of them, not at the floor
-        let walled = items.iter().any(|e| matches!(e, NewElem::Wall { level, .. } if *level == lv.id()))
-            || matches!(lv, Lv::Old(id) if m
-                .sql()
-                .query_row("SELECT count(*) FROM wall WHERE level=?1", [id], |r| r.get::<_, i64>(0))
-                .unwrap_or(0)
-                > 0);
-        let offset = if r["offset"].is_null() && walled && storey > 0.0 { storey } else { offset };
+        let planned = items
+            .iter()
+            .filter_map(|e| match e {
+                NewElem::Wall { level, base_offset, height, .. } if *level == lv.id() => Some(base_offset + height),
+                _ => None,
+            })
+            .fold(None, |acc: Option<f64>, z| Some(acc.map_or(z, |acc| acc.max(z))));
+        let built = match lv {
+            Lv::Old(id) if !replaced.contains(&id) => walls_top(m, id),
+            _ => None,
+        };
+        let top = match (planned, built) {
+            (Some(a), Some(b)) => Some(a.max(b)),
+            (a, b) => a.or(b),
+        };
+        let on_walls = if r["offset"].is_null() { top } else { None };
         let kind = r["kind"].as_str().map_or(Some("gable"), |s| super::modify_cmds::word_of(s, ROOF_KINDS, ROOF_NEAR));
         let (slope, edges) = match kind.unwrap_or("") {
             "flat" => (None, vec![]),
@@ -914,6 +943,7 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
                 continue;
             }
         };
+        let offset = on_walls.map_or(offset, |top| top + roof_depth(m, &None, slope));
         items.push(NewElem::Roof { level: lv.id(), stype: None, offset, overhang, ring, slope, edges, vault: None, eave: None });
     }
     // structure
