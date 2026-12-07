@@ -1485,7 +1485,7 @@ pub const EXPORT_ROWS: [(&str, &str, &str); 10] = [
     ("data.export_obj", "fmenu.export.obj", "obj-out"),
     ("data.export_step", "fmenu.export.step", "step-out"),
     ("data.export_3mf", "fmenu.export.3mf", "3mf-out"),
-    ("data.export_dxf", "fmenu.export.dxf", "dxf-out"),
+    ("data.export_dxf", "fmenu.export.dxf", "dxf-model-out"),
     ("data.export_pdf", "fmenu.export.pdf", "pdf-out"),
     ("data.export_dwg", "fmenu.export.dwg", "dxf-out"),
 ];

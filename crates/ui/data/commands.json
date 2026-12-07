@@ -2252,8 +2252,8 @@
  {
   "id": "data.export_dxf",
   "dialog": true,
-  "icon": "dxf-out",
-  "mnemonic": "XD",
+  "icon": "dxf-model-out",
+  "mnemonic": "XF",
   "shortcuts": [],
   "tab": "data",
   "surfaces": [
