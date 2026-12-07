@@ -1,1 +1,1 @@
-{"calib_secs": null, "note": "median of calib_cpu on the reference machine; null = no scaling. The gate prints the measured value."}
+{"calib_secs": 0.026388, "note": "median of calib_cpu on the reference machine (ubuntu-latest runner, ci run 47920199326); null = no scaling. The gate prints the measured value."}

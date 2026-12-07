@@ -35,4 +35,7 @@ jobs:
           cache-workspace-crates: true
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: budgets
+        # one run of every budget takes about 17 min on ubuntu-latest, after a 32 min build
+        env:
+          PERF_DEADLINE_MIN: "100"
         run: python tools/perf_gate.py --runs 3
