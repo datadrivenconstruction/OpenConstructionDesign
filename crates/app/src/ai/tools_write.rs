@@ -634,7 +634,7 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
     if matches!(cat, "wall" | "curtain") {
         if let (Ok(a), Ok(b)) = (p2(&o["a"], "a"), p2(&o["b"], "b")) {
             if (a.0 - b.0).hypot(a.1 - b.1) < 1e-6 {
-                return Err(CmdError::wire(ErrorCode::InvalidArgs, format!("a and b are the same point: a {cat} needs two different ends")));
+                return Err(CmdError::wire(ErrorCode::InvalidArgs, format!("a and b are the same point: a {cat} needs two different points")));
             }
         }
     }
