@@ -15,6 +15,7 @@
  "host_shape.status.select_slab": "zaznacz płytę stropową",
  "host_shape.status.select_walls": "zaznacz ściany",
  "host_shape.status.no_roof_or_level": "brak dachu lub poziomu powyżej",
+ "host_shape.status.dormer_needs_roof": "a dormer needs a roof on this level: draw a roof first",
  "host_shape.status.top_attached": "górne krawędzie ścian połączone",
  "host_shape.status.top_detached": "górne krawędzie ścian odłączone",
  "host_shape.status.straight_wall": "wymagana prosta ściana",
