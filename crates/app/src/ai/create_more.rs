@@ -52,6 +52,7 @@ fn type_word(cat: &str) -> &str {
         "wall" => "wall",
         "floor" | "roof" | "ceiling" => "slab",
         "column" | "beam" => "member",
+        "stair" | "railing" | "curtain" => "elem",
         _ => "comp",
     }
 }
