@@ -24,6 +24,8 @@
  "api.cmd.mass_to_family": "Luo komponenttiperhe massan aikajanasta",
  "api.cmd.set_georef": "Aseta georeferenssi: peruspiste, kierto, mittakaava, koordinaattijärjestelmä",
  "api.cmd.set_project_units": "Aseta projektin pituusyksikkö IFC-tiedostoille",
+ "api.cmd.insert_mep_fitting": "Insert a fitting on a run: a transition to another size or an end cap",
+ "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
  "api.cmd.set_view_visibility": "Näytä tai piilota luokka näkymässä",
  "api.cmd.set_view_crop": "Aseta tai poista näkymän rajausalue",
  "api.cmd.set_view_props": "Muuta näkymän mittakaavaa, detaljitasoa, näkymäaluetta, takaleikkausta tai mallia",

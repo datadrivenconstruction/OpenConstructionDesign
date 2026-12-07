@@ -116,6 +116,8 @@ fn lower_tool(act: &ToolAct) -> Result<Vec<Op>, String> {
         ToolAct::SetMaterial { .. } => return Err("a material look has no v1 form yet".into()),
         ToolAct::Georef(_) => return Err("a georeference change has no v1 form yet".into()),
         ToolAct::LengthUnit(_) => return Err("a project unit change has no v1 form yet".into()),
+        ToolAct::MepFitting { .. } => return Err("a fitting insert has no v1 form yet".into()),
+        ToolAct::EditCircuit { .. } => return Err("a circuit edit has no v1 form yet".into()),
         ToolAct::ViewVisibility { .. } | ToolAct::ViewCrop { .. } => {
             return Err("a view setting has no v1 form yet".into())
         }
