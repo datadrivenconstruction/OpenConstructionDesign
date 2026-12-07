@@ -140,19 +140,7 @@
  ],
  "ask": [
   {
-   "key": "guard.height_min",
-   "source": "OIB4"
-  },
-  {
    "key": "guard.gap_max",
-   "source": "OIB4"
-  },
-  {
-   "key": "stair.riser_max",
-   "source": "OIB4"
-  },
-  {
-   "key": "stair.tread_min",
    "source": "OIB4"
   },
   {
