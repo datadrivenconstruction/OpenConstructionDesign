@@ -822,6 +822,17 @@ fn pin_elements() -> Schema {
     ])
 }
 
+fn set_classification() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("target", target()),
+        ("system", desc("Classification system: DIN276, Uniclass or any other name (parameter Classification.<system>)", str_max(100))),
+        ("code", opt(desc("The code, such as 331 or EF_25_10; give code or clear", str_max(120)))),
+        ("clear", opt(desc("true removes the code of the system", bool_()))),
+    ])
+}
+
 fn flip_openings() -> Schema {
     obj(vec![
         ("title", title()),
@@ -2546,6 +2557,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("extend_line", "Plan: trim or extend one wall or line element (the kinds of offset_wall) to a boundary; a boundary that crosses it keeps the part at the point.", extend_line).plan_item().with_effect(Effect::Overwrites),
     propose("align_line", "Plan: move one wall or line element (the kinds of offset_wall) across so that it lies on a parallel line.", align_line).plan_item().with_effect(Effect::Overwrites),
     propose("pin_elements", "Plan: pin or unpin a target; any element kind the model can pin, a level too (refs level:3, ids from list_levels: a pinned level keeps its elevation and cannot be deleted). Elements already in that state are left out; all of them: no_effect.", pin_elements).plan_item().with_effect(Effect::Overwrites).at_version(2),
+    propose("set_classification", "Plan: set or clear the classification code of a system (DIN276 cost group, Uniclass, any name) on the elements of the target; the codes new elements get by themselves are overridden this way. Nothing to change: no_effect.", set_classification).plan_item().with_effect(Effect::Overwrites),
     propose("flip_openings", "Plan: flip the hinge side or the facing of doors and windows in the target.", flip_openings).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("join_elements", "Plan: join, unjoin or switch the geometry joins among two or more elements of the target. Nothing to change: no_effect.", join_elements).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("create_level", "Plan: a new level with a unique name at an elevation in metres; the answer names it as level:ID.", create_level).plan_item(),
@@ -2926,6 +2938,7 @@ mod tests {
             "extend_line",
             "align_line",
             "pin_elements",
+            "set_classification",
             "flip_openings",
             "join_elements",
             "edit_level",
@@ -3120,6 +3133,7 @@ mod tests {
             "extend_line",
             "align_line",
             "pin_elements",
+            "set_classification",
             "flip_openings",
             "join_elements",
             "create_level",
@@ -3618,8 +3632,8 @@ mod tests {
         let reads = catalog().iter().filter(|s| s.access == Access::Read).count();
         let names: HashSet<_> = catalog().iter().map(|s| s.name).collect();
         assert_eq!(names.len(), catalog().len(), "duplicate tool name");
-        assert_eq!((reads, catalog().len() - reads), (66, 83));
-        assert_eq!(catalog().len(), 149);
+        assert_eq!((reads, catalog().len() - reads), (66, 84));
+        assert_eq!(catalog().len(), 150);
     }
 
     #[test]

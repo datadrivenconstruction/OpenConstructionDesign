@@ -122,7 +122,7 @@ ctx.wall.profile	gap	-	no handler registered
 data.check	api	run_checks	runs model checks, shows results
 data.clash	api	clash	opens clash window
 data.clash_report	dialog	-	opens clash window (report)
-data.classify	gap	-	no handler registered
+data.classify	api	set_classification	classification window; assign or clear a code
 data.compare	dialog	-	alias of data.compare_version
 data.compare_version	dialog	-	opens version diff view
 data.export_gltf	file	-	exports glTF file

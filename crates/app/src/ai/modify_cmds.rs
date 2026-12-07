@@ -134,6 +134,20 @@ pub fn flip_openings(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
     add(c, a, cx, ModifyAct::Flip { hand })
 }
 
+/// `set_classification`: a classification code on the target, or none, through
+/// `classify_write`, the function the classification window uses.
+pub fn set_classification(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    let system = name_arg(a, "system")?.ok_or_else(|| bad("system", "needs DIN276, Uniclass or another system name"))?;
+    if system.chars().count() > 100 {
+        return Err(bad("system", "at most 100 characters"));
+    }
+    let code = name_arg(a, "code")?;
+    if code.is_some() == flag(a, "clear", false)? {
+        return Err(bad("code", "give a code, or clear: true, not both and not neither"));
+    }
+    add(c, a, cx, ModifyAct::Classify { system, code })
+}
+
 pub fn join_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let mode = match a["action"].as_str() {
         Some("join") => JoinMode::Join,

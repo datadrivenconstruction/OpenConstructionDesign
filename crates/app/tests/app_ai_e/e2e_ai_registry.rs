@@ -332,6 +332,7 @@ fn modify_scenario(id: &str, wall: i64, level: i64) -> Vec<Script> {
             return vec![tool(id, json!({"title": id, "levels": [format!("level:{level}")]}))];
         }
         "pin_elements" => json!({"pinned": true}),
+        "set_classification" => json!({"system": "DIN276", "code": "331"}),
         "join_elements" => {
             let both = [format!("wall:{wall}"), format!("wall:{}", wall + 1)];
             json!({"target": {"refs": both}, "action": "join"})

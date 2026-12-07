@@ -25,5 +25,6 @@
  "api.cmd.set_georef": "Геореференцияны орнату: базалық нүкте, бұру, масштаб, координаттар жүйесі",
  "api.cmd.set_view_visibility": "Көріністе санатты көрсету не жасыру",
  "api.cmd.set_view_crop": "Көріністің қию аймағын орнату не алып тастау",
- "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)"
+ "api.cmd.set_view_phase": "Көріністің фазасы мен фаза сүзгісін орнату (жоспар, қима, 3D)",
+ "api.cmd.set_classification": "Элементтерге жіктеу кодын (DIN 276, Uniclass, басқа) орнату немесе алып тастау"
 }

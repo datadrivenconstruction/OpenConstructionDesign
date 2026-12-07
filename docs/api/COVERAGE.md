@@ -3,11 +3,11 @@
 Generated from `crates/ai/data/ui_coverage.tsv` by `crates/ai/tests/ui_coverage.rs`;
 edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 
-585 commands: 136 with an API tool, 320 UI-only, 129 model edits without an API form yet.
+585 commands: 137 with an API tool, 320 UI-only, 128 model edits without an API form yet.
 
 | Kind | Meaning | Commands |
 |---|---|---|
-| api | an API tool does the same | 136 |
+| api | an API tool does the same | 137 |
 | view | UI-only: changes the view or the display, not the model | 109 |
 | nav | UI-only: moves around the project: views, levels, tabs | 36 |
 | dialog | UI-only: opens a window; its edits are their own commands | 84 |
@@ -15,7 +15,7 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | file | UI-only: opens, saves or exchanges files on the person's disk | 25 |
 | session | UI-only: drives the editor session: tool state, undo, chat, panels | 49 |
 | clipboard | UI-only: the system clipboard, which the API replaces with copy_elements | 3 |
-| gap | edits the model, no API form yet | 129 |
+| gap | edits the model, no API form yet | 128 |
 
 | Command | Kind | API tool or model call | Note |
 |---|---|---|---|
@@ -152,7 +152,7 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `data.check` | api | `run_checks` | runs model checks, shows results |
 | `data.clash` | api | `clash` | opens clash window |
 | `data.clash_report` | dialog |  | opens clash window (report) |
-| `data.classify` | gap |  | no handler registered |
+| `data.classify` | api | `set_classification` | classification window; assign or clear a code |
 | `data.compare` | dialog |  | alias of data.compare_version |
 | `data.compare_version` | dialog |  | opens version diff view |
 | `data.export_3mf` | file |  | exports 3MF file |

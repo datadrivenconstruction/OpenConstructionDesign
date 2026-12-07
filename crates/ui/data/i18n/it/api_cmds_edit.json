@@ -25,5 +25,6 @@
  "api.cmd.set_georef": "Imposta il georiferimento: punto base, rotazione, scala, sistema di coordinate",
  "api.cmd.set_view_visibility": "Mostra o nascondi una categoria in una vista",
  "api.cmd.set_view_crop": "Imposta o rimuovi la regione di ritaglio di una vista",
- "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)"
+ "api.cmd.set_view_phase": "Imposta la fase e il filtro fasi di una vista (pianta, sezione, 3D)",
+ "api.cmd.set_classification": "Imposta o cancella un codice di classificazione (DIN 276, Uniclass, altri) sugli elementi"
 }

@@ -25,5 +25,6 @@
  "api.cmd.set_georef": "ตั้งค่าการอ้างอิงเชิงภูมิศาสตร์: จุดฐาน การหมุน มาตราส่วน ระบบพิกัด",
  "api.cmd.set_view_visibility": "แสดงหรือซ่อนหมวดหมู่ในมุมมอง",
  "api.cmd.set_view_crop": "ตั้งหรือล้างพื้นที่ครอบตัดของมุมมอง",
- "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)"
+ "api.cmd.set_view_phase": "ตั้งค่าเฟสและตัวกรองเฟสของมุมมอง (แปลน, รูปตัด, 3D)",
+ "api.cmd.set_classification": "ตั้งค่าหรือลบรหัสการจัดประเภท (DIN 276, Uniclass, อื่น ๆ) ของชิ้นส่วน"
 }

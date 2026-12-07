@@ -25,5 +25,6 @@
  "api.cmd.set_georef": "جیو ریفرنس طے کریں: بنیادی نقطہ، گردش، پیمانہ، نظامِ محدد",
  "api.cmd.set_view_visibility": "کسی ویو میں زمرہ دکھائیں یا چھپائیں",
  "api.cmd.set_view_crop": "کسی ویو کا کراپ ریجن سیٹ کریں یا ہٹائیں",
- "api.cmd.set_view_phase": "Set the phase and phase filter of a view (plan, section, 3D)"
+ "api.cmd.set_view_phase": "کسی منظر کا مرحلہ اور مرحلہ فلٹر سیٹ کریں (پلان، سیکشن، 3D)",
+ "api.cmd.set_classification": "عناصر پر درجہ بندی کوڈ (DIN 276، Uniclass، دیگر) سیٹ یا حذف کریں"
 }

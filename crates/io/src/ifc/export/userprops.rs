@@ -377,6 +377,13 @@ pub(super) fn write(
             );
         }
     }
+    // codes written in the classification window or given to new elements by themselves
+    for (key, by) in param_classes(c, model)? {
+        let e = classes.entry(key).or_default();
+        for (sys, v) in by {
+            e.entry(sys).or_insert(v);
+        }
+    }
     classify(c, &classes);
     params(c, model, base, &mut cache)?;
     depth(c, model)
@@ -678,6 +685,63 @@ fn pvalue(
     }
 }
 
+/// The element rows that carry a value of parameter `d`, with the value: its own, or the one of
+/// its type for a type parameter. In a fixed order, so the entity numbering is stable.
+fn param_got(
+    c: &Ctx,
+    model: &ddc_model::Model,
+    d: &ddc_model::ParamDef,
+) -> Result<Vec<((String, i64), ddc_model::PVal)>, String> {
+    let e = |e: ddc_model::Error| format!("params: {e}");
+    let vals = model.param_values(d.id).map_err(e)?;
+    if vals.is_empty() {
+        return Ok(vec![]);
+    }
+    let mut got: Vec<((String, i64), ddc_model::PVal)> = vec![];
+    if d.spec.per_type {
+        let tables: Vec<&str> = ddc_model::PARAM_CATEGORIES
+            .iter()
+            .filter(|x| d.spec.categories.iter().any(|k| k == x.0))
+            .map(|x| x.1)
+            .collect();
+        for (k, id) in c.prod.keys() {
+            if !tables.contains(&k.as_str()) {
+                continue;
+            }
+            if let Some((tt, tid)) = model.type_of(k, *id).map_err(e)? {
+                if let Some(v) = vals.get(&(tt.to_string(), tid)) {
+                    got.push(((k.clone(), *id), v.clone()));
+                }
+            }
+        }
+    } else {
+        for (key, v) in &vals {
+            if c.prod.contains_key(key) {
+                got.push((key.clone(), v.clone()));
+            }
+        }
+        // param_values is a HashMap: without this the entity numbering differs per export
+        got.sort_by(|a, b| a.0.cmp(&b.0));
+    }
+    Ok(got)
+}
+
+/// `Classification.<system>` text parameters as codes of the elements, for IfcClassificationReference.
+fn param_classes(c: &Ctx, model: &ddc_model::Model) -> Result<BTreeMap<(String, i64), Classes>, String> {
+    let mut out: BTreeMap<(String, i64), Classes> = BTreeMap::new();
+    let defs = model.params().map_err(|e| format!("params: {e}"))?;
+    for d in defs.iter().filter(|d| d.spec.ptype == ddc_model::ParamType::Text) {
+        let Some(sys) = d.spec.name.strip_prefix(CLASS).filter(|s| !s.is_empty()) else { continue };
+        for (key, v) in param_got(c, model, d)? {
+            let code = v.text();
+            if !code.trim().is_empty() {
+                out.entry(key).or_default().entry(sys.to_string()).or_default().0 = Some(code);
+            }
+        }
+    }
+    Ok(out)
+}
+
 /// One `DDC_Parameters` set per element from the project parameter values. Type parameters
 /// take the value of the element's type; no type objects are exported, so it lands on every
 /// instance of the type. Empty values are not written.
@@ -686,36 +750,7 @@ fn params(c: &mut Ctx, model: &ddc_model::Model, base: [u32; 4], cache: &mut Cac
     let defs = model.params().map_err(e)?;
     let mut by: BTreeMap<(String, i64), Vec<u32>> = BTreeMap::new();
     for d in &defs {
-        let vals = model.param_values(d.id).map_err(e)?;
-        if vals.is_empty() {
-            continue;
-        }
-        let mut got: Vec<((String, i64), ddc_model::PVal)> = vec![];
-        if d.spec.per_type {
-            let tables: Vec<&str> = ddc_model::PARAM_CATEGORIES
-                .iter()
-                .filter(|x| d.spec.categories.iter().any(|k| k == x.0))
-                .map(|x| x.1)
-                .collect();
-            for (k, id) in c.prod.keys() {
-                if !tables.contains(&k.as_str()) {
-                    continue;
-                }
-                if let Some((tt, tid)) = model.type_of(k, *id).map_err(e)? {
-                    if let Some(v) = vals.get(&(tt.to_string(), tid)) {
-                        got.push(((k.clone(), *id), v.clone()));
-                    }
-                }
-            }
-        } else {
-            for (key, v) in &vals {
-                if c.prod.contains_key(key) {
-                    got.push((key.clone(), v.clone()));
-                }
-            }
-            // param_values is a HashMap: without this the entity numbering differs per export
-            got.sort_by(|a, b| a.0.cmp(&b.0));
-        }
+        let got = param_got(c, model, d)?;
         for (key, v) in got {
             if let Some(p) = pvalue(c, cache, base, d, &v) {
                 by.entry(key).or_default().push(p);
