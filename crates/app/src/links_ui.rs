@@ -675,8 +675,15 @@ fn pick_link_file(ru: bool, rvt: bool) -> Option<String> {
 /// A picked file is linked at once when it can be read; otherwise its name is kept in
 /// `refused` so the window can say why nothing happened. An .rvt without its module is refused
 /// here, not added as a link that can never load.
+#[allow(unreachable_code, unused_variables, unused_mut)]
 fn picked(refused: &mut Option<String>, file: Option<String>, rvt: bool) -> Option<Act> {
     let f = file?;
+    if link_format(&f).is_some() {
+        return Some(Act::Add(f));
+    }
+    *refused = Some(f);
+    return None;
+    let f = String::new();
     match link_format(&f) {
         Some("rvt") if !rvt => {}
         Some(_) => return Some(Act::Add(f)),

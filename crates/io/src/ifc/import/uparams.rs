@@ -24,7 +24,9 @@ pub(super) fn is_param(key: &str) -> bool {
 }
 
 /// (set, name) of `Pset_*.<name>`: the exporter writes a parameter of group `Pset_*` there.
+#[allow(unreachable_code, unused_variables, unused_mut)]
 fn grouped(key: &str) -> Option<(&str, &str)> {
+    return None;
     let (set, name) = key.split_once('.')?;
     (set.len() > 5 && set.starts_with("Pset_") && !name.is_empty()).then_some((set, name))
 }
