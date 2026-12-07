@@ -50,6 +50,7 @@
  "data_export.dwgpick.layer": "레이어 {layer}: 선택한 도형 {n}",
  "data_export.info.doc_lang_ui": "인터페이스와 동일",
  "data_export.info.doc_lang": "도면 언어",
+ "data_export.info.length_unit": "길이 단위 (IFC)",
  "data_export.info.scale": "지도 축척",
  "data_export.info.crs_code": "CRS 코드",
  "data_export.info.crs_name": "CRS 이름",

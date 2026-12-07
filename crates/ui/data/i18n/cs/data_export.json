@@ -50,6 +50,7 @@
  "data_export.dwgpick.layer": "Vrstva {layer}: vybráno prvků {n}",
  "data_export.info.doc_lang_ui": "Jako rozhraní",
  "data_export.info.doc_lang": "Jazyk výkresu",
+ "data_export.info.length_unit": "Jednotka délky (IFC)",
  "data_export.info.scale": "Měřítko mapy",
  "data_export.info.crs_code": "Kód SSR",
  "data_export.info.crs_name": "Název SSR",

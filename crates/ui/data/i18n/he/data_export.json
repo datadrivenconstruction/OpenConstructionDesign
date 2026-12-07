@@ -50,6 +50,7 @@
  "data_export.dwgpick.layer": "שכבה {layer}: אלמנטים שנבחרו {n}",
  "data_export.info.doc_lang_ui": "כמו הממשק",
  "data_export.info.doc_lang": "שפת השרטוט",
+ "data_export.info.length_unit": "יחידת אורך (IFC)",
  "data_export.info.scale": "קנה מידה של המפה",
  "data_export.info.crs_code": "קוד CRS",
  "data_export.info.crs_name": "שם CRS",

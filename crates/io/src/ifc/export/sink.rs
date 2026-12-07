@@ -297,6 +297,7 @@ pub fn export_ifc_file_with(
         stats.warnings.extend(note);
         let text = std::fs::read_to_string(&part).map_err(|e| e.to_string())?;
         let salt = super::post::project_salt(model);
+        let opts = &super::units::with_project_unit(opts, model);
         let (out, more) = super::post::apply(&text, opts, file_name, &salt)?;
         stats.warnings.extend(more);
         crate::ifc::check_step(&out)?;

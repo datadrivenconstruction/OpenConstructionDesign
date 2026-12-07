@@ -50,6 +50,7 @@
  "data_export.dwgpick.layer": "{layer} réteg: kijelölt elemek {n}",
  "data_export.info.doc_lang_ui": "Mint a felület",
  "data_export.info.doc_lang": "Rajznyelv",
+ "data_export.info.length_unit": "Hosszegység (IFC)",
  "data_export.info.scale": "Térképi méretarány",
  "data_export.info.crs_code": "KRR-kód",
  "data_export.info.crs_name": "KRR-név",
