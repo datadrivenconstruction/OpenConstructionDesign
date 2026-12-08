@@ -3218,6 +3218,21 @@ pub fn split_reused(diff: Vec<ElemDiff>, reused: &HashSet<ElKey>) -> Vec<ElemDif
     out
 }
 
+/// A clip kept in a row (a group's definition) names the model it was cut from, and the draft's
+/// copy is another model than the live one: that name is not a difference.
+fn unname_model(s: &str) -> String {
+    const KEY: &str = "\"project\":\"mem-";
+    let mut out = s.to_string();
+    let mut at = 0;
+    while let Some(i) = out[at..].find(KEY) {
+        let from = at + i + KEY.len() - 4;
+        let to = out[from..].find('"').map_or(out.len(), |e| from + e);
+        out.replace_range(from..to, "mem");
+        at = from;
+    }
+    out
+}
+
 /// A stable, order-free form: the test of "preview equals applied" compares these. A reused id
 /// the card split into gone and new is one changed row again; cell texts as the card shows them.
 pub fn fingerprint(
@@ -3227,7 +3242,7 @@ pub fn fingerprint(
     RowKind,
     Vec<(String, Option<String>, Option<String>)>,
 )> {
-    let clean = |s: &Option<String>| s.as_deref().map(super::fmt::visible);
+    let clean = |s: &Option<String>| s.as_deref().map(|t| unname_model(&super::fmt::visible(t)));
     let mut merged: Vec<ElemDiff> = Vec::with_capacity(diff.len());
     for e in diff {
         let split = merged
