@@ -600,18 +600,16 @@ pub fn delete_elems(ed: &mut Editor, es: &[Elem]) -> bool {
 
 // ---------------------------------------------------------------- registration
 
+/// A roof form tool on the selected roof; `elem_set` roof.form makes the same call.
+pub fn apply_preset(ed: &mut Editor, p: Preset) -> bool {
+    let Some(roof) = need_roof(ed) else {
+        return false;
+    };
+    run(ed, "roof_edge.done", move |m| crate::elem::fields::roof_form_apply(m, roof, p))
+}
+
 fn preset(app: &mut EditorApp, p: Preset) {
-    let Some(roof) = need_roof(&mut app.ed) else {
-        return;
-    };
-    let (slope, upper, brk) = match p {
-        Preset::Mansard => (70.0, Some(25.0), 1.5),
-        Preset::Gambrel => (60.0, Some(25.0), 1.5),
-        _ => (30.0, None, 0.0),
-    };
-    run(&mut app.ed, "roof_edge.done", move |m| {
-        m.apply_roof_preset(roof, p, slope, upper, brk)
-    });
+    apply_preset(&mut app.ed, p);
 }
 
 fn h_join(app: &mut EditorApp) {

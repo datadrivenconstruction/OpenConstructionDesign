@@ -69,13 +69,13 @@ arch.roof	api	create_elements:roof	roof by loop
 arch.roof_barrel	gap	m.add_barrel_roof	barrel roof dialog
 arch.roof_edges	dialog	-	roof edge elements list/properties
 arch.roof_extrusion	gap	m.add_roof	roof by extrusion over wall
-arch.roof_gable	gap	m.apply_roof_preset	applies gable preset to roof
-arch.roof_gambrel	gap	m.apply_roof_preset	applies gambrel preset to roof
-arch.roof_hip	gap	m.apply_roof_preset	applies hip preset to roof
+arch.roof_gable	api	elem_set:roof.form	applies gable preset to roof (form gable)
+arch.roof_gambrel	api	elem_set:roof.form	applies gambrel preset to roof (form gambrel)
+arch.roof_hip	api	elem_set:roof.form	applies hip preset to roof (form hip)
 arch.roof_join	gap	m.join_roof	joins roof to target roof
-arch.roof_mansard	gap	m.apply_roof_preset	applies mansard preset to roof
+arch.roof_mansard	api	elem_set:roof.form	applies mansard preset to roof (form mansard)
 arch.roof_opening	api	create_elements:host_opening	roof opening by sketch
-arch.roof_shed	gap	m.apply_roof_preset	applies shed preset to roof
+arch.roof_shed	api	elem_set:roof.form	applies shed preset to roof (form shed)
 arch.roof_taper	api	elem_set:slab.tapers	tapered insulation on slab (a tapers row, drains included)
 arch.roof_unjoin	gap	m.unjoin_roof	unjoins roofs
 arch.room	api	create_elements:room	room by point

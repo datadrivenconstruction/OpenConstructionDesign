@@ -13,6 +13,7 @@ use ddc_model::{
     RebarHook, RebarLayout, RebarPath, RebarPos, RebarShape, RoofKind, SlabSlope, SolidIfc, StairShape, Swing,
     TrussChord, TrussWeb, WallSpec,
 };
+use ddc_geom::roof_shape::{self, Preset};
 use serde_json::{json, Value as J};
 
 type P2 = (f64, f64);
@@ -980,6 +981,45 @@ fn roof_mansard_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
     m.update_roof(id, &s)
 }
 
+/// Slope, upper slope and break height of a roof form preset, the same for the tools and `form`.
+pub fn roof_form_args(p: Preset) -> (f64, Option<f64>, f64) {
+    match p {
+        Preset::Mansard => (70.0, Some(25.0), 1.5),
+        Preset::Gambrel => (60.0, Some(25.0), 1.5),
+        _ => (30.0, None, 0.0),
+    }
+}
+
+/// The one model call of a roof form preset (the ribbon tools and `elem_set` roof.form).
+pub fn roof_form_apply(m: &mut Model, id: i64, p: Preset) -> Result<(), Error> {
+    let (slope, upper, brk) = roof_form_args(p);
+    m.apply_roof_preset(id, p, slope, upper, brk)
+}
+
+/// The preset whose slopes and mansard the roof has exactly, else custom.
+fn roof_form_get(m: &Model, id: i64) -> Result<String, Error> {
+    let spec = m.roof(id)?;
+    let RoofKind::Footprint { ring, slopes, mansard } = &spec.kind else {
+        return none("form");
+    };
+    let pts: Vec<_> = ring.iter().map(|p| ddc_geom::v2(p.0, p.1)).collect();
+    let made = |p: Preset| {
+        let (slope, upper, brk) = roof_form_args(p);
+        roof_shape::preset(&pts, p, slope, upper, brk) == (slopes.clone(), *mansard)
+    };
+    Ok(Preset::ALL.into_iter().find(|p| made(*p)).map_or("custom", |p| p.name()).into())
+}
+
+fn roof_form_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
+    if !matches!(m.roof(id)?.kind, RoofKind::Footprint { .. }) {
+        return none("form");
+    }
+    match t.trim().to_lowercase().as_str() {
+        "custom" => Ok(()),
+        _ => roof_form_apply(m, id, word(t, &Preset::ALL, Preset::name)?),
+    }
+}
+
 fn stair_first_get(m: &Model, id: i64) -> Result<String, Error> {
     match &m.stair(id)?.shape {
         StairShape::L { first, .. } | StairShape::U { first, .. } => Ok(first.text()),
@@ -1191,6 +1231,8 @@ pub static FIELDS: &[Field] = &[
         }),
     field!("roof", "mansard", "list", "[height m, upper slope deg or none]", ["mansard_h", "mansard_deg"],
         roof_mansard_get, roof_mansard_set),
+    field!("roof", "form", "choice", "gable, hip, shed, mansard or gambrel as the roof form tools set it; custom keeps the slopes", [],
+        roof_form_get, roof_form_set),
     inside!("roof", "a", "point", "m", ["ax", "ay"], Model::roof, Model::update_roof, kind, RoofKind::Extrusion { a, .. } => a),
     inside!("roof", "b", "point", "m", ["bx", "by"], Model::roof, Model::update_roof, kind, RoofKind::Extrusion { b, .. } => b),
     inside!("roof", "profile", "ring", "m", [], Model::roof, Model::update_roof, kind, RoofKind::Extrusion { profile, .. } => profile),
