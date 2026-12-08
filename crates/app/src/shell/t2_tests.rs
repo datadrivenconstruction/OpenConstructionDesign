@@ -86,7 +86,8 @@ fn every_mapped_command_changes_something_or_says_why() {
         probe
             .handlers
             .keys()
-            .filter(|k| ["view.", "data.", "gen.", "mgr."].iter().any(|p| k.starts_with(p)))
+            // by the part before the dot: a "gen." literal would count every gen.* text as used
+            .filter(|k| matches!(k.split('.').next(), Some("view" | "data" | "gen" | "mgr")))
             .cloned(),
     );
     ids.sort();
