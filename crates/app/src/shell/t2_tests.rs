@@ -86,7 +86,7 @@ fn every_mapped_command_changes_something_or_says_why() {
         probe
             .handlers
             .keys()
-            // by the part before the dot: a "gen." literal would count every gen.* text as used
+            // by the part before the dot: a gen-dot prefix literal would count every gen.* text as used
             .filter(|k| matches!(k.split('.').next(), Some("view" | "data" | "gen" | "mgr")))
             .cloned(),
     );
