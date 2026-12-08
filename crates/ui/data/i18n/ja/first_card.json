@@ -5,5 +5,12 @@
  "first_card.card.step3": "XLSX スプレッドシート で編集し、プレビューを確認して適用",
  "first_card.card.spreadsheet": "XLSX スプレッドシート で編集",
  "first_card.card.skip": "スキップ",
- "first_card.card.done": "完了: モデルとワークブックが一致しています"
+ "first_card.card.done": "完了: モデルとワークブックが一致しています",
+ "first_card.card.pdf": "図面を PDF に",
+ "first_card.card.pdf_hint": "図面 1(1 階平面図)を PDF ファイルとして保存",
+ "first_card.card.estimate": "見積を XLSX に",
+ "first_card.card.estimate_hint": "全レイヤーの概算費用と階ごとの数量を XLSX ブックとして保存",
+ "first_card.card.estimate_file": "見積",
+ "first_card.card.saved": "{file} を保存しました",
+ "first_card.card.failed": "保存できませんでした: {e}"
 }

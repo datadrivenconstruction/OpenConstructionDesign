@@ -16,6 +16,7 @@ failed tests with tools/known_tests.py (lists tests/unfinished.txt and tests/tim
 binary `tests/<dir>/main.rs` weighs its own entry, else the sum of its member files' entries.
 """
 import json
+import math
 import os
 import re
 import subprocess
@@ -54,6 +55,23 @@ WEIGHTS = {
     },
 }
 DEFAULT_MIN = {"ddc-gen": 3.0, "ddc-app": 1.5}
+
+# Measured seconds and test counts per unit of the last green gate (tools/ci_timing.py writes it);
+# a unit listed there weighs its measured minutes, any other unit its entry in WEIGHTS above.
+TIMING_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ci_timing.json")
+# A unit measured above SPLIT_MIN minutes is cut into parts of about that size (at most MAX_PARTS)
+# when the shards of an archive are planned; tools/ci_archive.py cuts it by test module.
+SPLIT_MIN, MAX_PARTS = 4.0, 4
+SPLIT_KINDS = ("lib", "lib-rest", "test")
+
+
+def timing(crate):
+    """{unit key: {"s": seconds, "tests": count}} measured for a crate; empty without the file."""
+    try:
+        with open(TIMING_FILE, encoding="utf-8") as f:
+            return json.load(f).get(crate, {})
+    except OSError:
+        return {}
 
 # Lib test-name filters (substring match, as libtest does); one unit per group plus a rest unit.
 # A group skips the filters of other groups that are longer forms of its own.
@@ -150,18 +168,37 @@ def members(src):
     return mods
 
 
-def assign(pkg, n, tier="all"):
+def parts_of(minutes):
+    return min(MAX_PARTS, math.ceil(minutes / SPLIT_MIN)) if minutes > SPLIT_MIN else 1
+
+
+def base_key(key):
+    """`lib:rest#2/4` -> `lib:rest`."""
+    return key.partition("#")[0]
+
+
+def assign(pkg, n, tier="all", split=False):
+    """Shards of n: units largest first onto the least loaded shard. With split, a unit measured
+    long is replaced by parts `key#i/p` of equal weight (units run whole otherwise)."""
     crate, w = pkg["name"], WEIGHTS.get(pkg["name"], {})
-    default = DEFAULT_MIN.get(crate, 1.0)
+    default, measured = DEFAULT_MIN.get(crate, 1.0), timing(crate)
     groups = {t["name"]: m for t in pkg["targets"] if "test" in t["kind"]
               for m in [members(t["src_path"])] if m}
     def weight(key):
+        key, _, part = key.partition("#")
+        div = int(part.split("/")[1]) if part else 1
+        if key in measured:
+            return measured[key]["s"] / 60 / div
         if key in groups and key not in w:
-            return sum(w.get(m, default) for m in groups[key])
-        return w.get(key, 10 if key == "filtered" else 0.2 if key in ("doc", "examples") or key.startswith("bin:") else default)
+            return sum(w.get(m, default) for m in groups[key]) / div
+        return w.get(key, 10 if key == "filtered" else 0.2 if key in ("doc", "examples") or key.startswith("bin:") else default) / div
+    todo = []
+    for u in tier_units(pkg, tier):
+        p = parts_of(weight(u[0])) if split and u[1] in SPLIT_KINDS and u[0] in measured else 1
+        todo += [(f"{u[0]}#{i}/{p}", u[1], u[2]) for i in range(1, p + 1)] if p > 1 else [u]
     shards = [[] for _ in range(n)]
     load = [0.0] * n
-    for u in sorted(tier_units(pkg, tier), key=lambda u: (-weight(u[0]), u[0])):
+    for u in sorted(todo, key=lambda u: (-weight(u[0]), u[0])):
         i = min(range(n), key=lambda j: (load[j], j))
         shards[i].append(u)
         load[i] += weight(u[0])
@@ -201,6 +238,16 @@ def check(pkg, n):
     shards, load = assign(pkg, n)
     got = [u for s in shards for u in s]
     assert sorted(got) == sorted(all_units) and len(got) == len(set(got)), "shards differ from targets"
+    cut, _ = assign(pkg, n, "all", split=True)
+    cut = [u for s in cut for u in s]
+    assert len(cut) == len(set(cut)), "a part runs twice"
+    whole = {}
+    for key, kind, arg in cut:
+        whole.setdefault((base_key(key), kind, arg), []).append(key.partition("#")[2])
+    for (key, kind, arg), ps in whole.items():
+        want = [f"{i}/{len(ps)}" for i in range(1, len(ps) + 1)] if ps != [""] else [""]
+        assert sorted(ps) == sorted(want), f"{key}: parts {ps}"
+    assert sorted(whole) == sorted(all_units), "split shards differ from targets"
     groups = LIB_GROUPS.get(pkg["name"], {})
     rest = [u for u in all_units if u[1] == "lib-rest"]
     assert not groups or (len(rest) == 1 and sorted(rest[0][2]) == sorted(s for f in groups.values() for s in f))

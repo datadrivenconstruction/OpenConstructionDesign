@@ -20,7 +20,7 @@ use serde_json::{json, Value as J};
 const DEFAULT_VARIANTS: u64 = 3;
 const STOREY: f64 = 3.0;
 
-pub const HANDLERS: [(&str, Handler); 77] = [
+pub const HANDLERS: [(&str, Handler); 78] = [
     ("define_family", define_family),
     ("create_geometry", create_geometry),
     ("run_script", super::script_tools::run_script),
@@ -67,6 +67,7 @@ pub const HANDLERS: [(&str, Handler); 77] = [
     ("set_material", super::modify_cmds::set_material),
     (ddc_ai::catalog::ELEM_SET, super::elem_tools::elem_set),
     (ddc_ai::catalog::ELEM_SET_TYPE, super::elem_tools::elem_set_type),
+    (ddc_ai::catalog::EDIT_TYPE, super::elem_tools::edit_type),
     (ddc_ai::catalog::MEASURE_SAVE, super::form_cmds::measure_save),
     (ddc_ai::catalog::SCOPE_SET_INTENT, super::scope_tools::scope_set_intent),
     (ddc_ai::catalog::SCOPE_SET_FACT, super::scope_tools::scope_set_fact),
@@ -922,7 +923,7 @@ pub(super) fn create_raw(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<(u32, A
     let cat = norm_cat(word).ok_or_else(|| format!("unknown category: {}", fmt::text(word)))?;
     let list = a["items"].as_array().ok_or("items must be a list")?;
     if list.is_empty() {
-        return Err("items is empty".to_string());
+        return Err(super::create_more::EMPTY_ITEMS.to_string());
     }
     let items = list
         .iter()

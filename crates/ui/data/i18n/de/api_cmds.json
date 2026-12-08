@@ -72,6 +72,9 @@
  "api.cmd.measure": "Abstände, Winkel und Flächen zwischen Bezugsgrößen messen",
  "api.cmd.measure_list": "Gespeicherte Messungen",
  "api.cmd.measure_eval": "Messung auswerten",
+ "api.cmd.list_versions": "Gespeicherte Projektversionen auflisten",
+ "api.cmd.compare_versions": "Zwei gespeicherte Versionen vergleichen",
+ "api.cmd.restore_version": "Wiederherstellen einer Version anfragen",
  "api.cmd.get_reference": "Die Bezugsgröße, die die Person am Bildschirm gewählt hat",
  "api.cmd.define_family": "Eine aus strukturierten Daten definierte Familie planen",
  "api.cmd.create_geometry": "Volumenkörper und Massen aus Geometrieoperationen planen",
@@ -86,5 +89,6 @@
  "api.cmd.power_devices": "Stromkreise planen, die Geräte aus einem Verteiler versorgen",
  "api.cmd.panel_schedule": "Stromkreise eines Verteilers",
  "api.cmd.merge_copy": "Kopie eines Kollegen zusammenführen",
- "api.cmd.set_3d_view": "3D-Ansicht einpassen oder ihre Schnittbox ein- oder ausschalten"
+ "api.cmd.set_3d_view": "3D-Ansicht einpassen oder ihre Schnittbox ein- oder ausschalten",
+ "api.cmd.open_sample": "Beispielprojekt öffnen"
 }

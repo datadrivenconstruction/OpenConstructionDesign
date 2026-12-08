@@ -582,6 +582,7 @@ fn view_of(app: &EditorApp) -> ViewCtx {
         units: app.ed.tool.units,
         selection: app.ed.selection.clone(),
         bounds: None,
+        project: app.ed.project.path().map(std::path::Path::to_path_buf),
         ..ViewCtx::default()
     }
 }

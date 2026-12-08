@@ -14,7 +14,10 @@ It writes DIR/<group>.json (what was built) and DIR/<group>.tar (the test binari
 the tests start, the build script outputs), with paths relative to the checkout, so a runner with the same checkout path unpacks them into place.
 
 `run` unpacks the tar and runs shard k of n: a crate with weights in tools/ci_shard.py is cut into
-its units exactly as ci_shard.py cuts it, every other crate is one unit. Each binary runs with the
+its units exactly as ci_shard.py cuts it, every other crate is one unit. Units that tools/ci_timing.json
+measures above ci_shard.SPLIT_MIN minutes are cut into parts `key#i/p`: the shard lists the tests of the
+binary (`--list`) and runs the test modules of its part as name filters (split_filters); modules that a
+substring filter cannot tell apart share a part, and a unit that cannot be cut runs whole in part 1. Each binary runs with the
 arguments, the working directory and the environment `cargo test` gives it, and its output is judged
 by tools/known_tests.py as before. Before the tests of a crate a line `==== tests of <crate> ====`
 names it for log readers.
@@ -25,6 +28,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import zlib
 
 import ci_shard
 import ci_tiers
@@ -157,7 +161,7 @@ def shard_of(manifest, k, n, tier):
         (crate,) = sharded
         pkg = manifest[crate]["pkg"]
         ci_shard.check(pkg, n)
-        shards, load = ci_shard.assign(pkg, n, tier)
+        shards, load = ci_shard.assign(pkg, n, tier, split=True)
         units = [u for u in shards[k - 1] if u[1] not in ("doc", "examples")]
         print(f"shard {k}/{n} of {crate}, about {load[k - 1]:.0f} min: " + " ".join(u[0] for u in units))
         return [(crate, units)]
@@ -170,28 +174,123 @@ def shard_of(manifest, k, n, tier):
     return [(u[0], [(u[1], u[2], u[3])]) for u in shards[k - 1]]
 
 
-def calls(entry, units, crate, tier):
+def hits(name, pos, skip):
+    """Whether libtest runs `name` for these filters (substring match) and `--skip` strings."""
+    return (not pos or any(f in name for f in pos)) and not any(f in name for f in skip)
+
+
+def group_key(name, depth):
+    mods = name.split("::")[:-1]
+    return "::".join(mods[:depth]) + "::" if mods else name
+
+
+def split_filters(names, args, p, per_test=1.0, weights=None):
+    """Cut the tests that libtest arguments `args` select out of `names` (every test of the binary)
+    into p parts by test module. Returns the filters of each part (a part may get none), to run
+    with the `--skip` strings of `args` and without its positive filters, or None when no module
+    depth gives filters that run only selected tests. A filter is a substring, so a module path
+    can match a test of another module: such modules go into the same part.
+    A module weighs its seconds in `weights` (tools/ci_timing.json), else its test count times
+    `per_test`; the heaviest goes first onto the lightest part, ties by crc32 of the module name."""
+    pos, skip, i = [], [], 0
+    while i < len(args):
+        if args[i] == "--skip" and i + 1 < len(args):
+            skip.append(args[i + 1])
+            i += 2
+        elif args[i].startswith("-"):
+            return None
+        else:
+            pos.append(args[i])
+            i += 1
+    picked = {n for n in names if hits(n, pos, skip)}
+    if not picked:
+        return None
+    weights = weights or {}
+    for depth in range(1, 7):
+        groups = {}
+        for n in sorted(picked):
+            groups.setdefault(group_key(n, depth), []).append(n)
+        if len(groups) < 4 * p and any(n.count("::") > depth for n in picked):
+            continue
+        root = {g: g for g in groups}
+        def find(g):
+            while root[g] != g:
+                root[g] = root[root[g]]
+                g = root[g]
+            return g
+        of = {n: g for g, ns in groups.items() for n in ns}
+        for g in groups:
+            ran = [n for n in names if g in n and not any(f in n for f in skip)]
+            if not picked.issuperset(ran):
+                break
+            for n in ran:
+                root[find(of[n])] = find(g)
+        else:
+            comps = {}
+            for g in groups:
+                comps.setdefault(find(g), []).append(g)
+            w = {c: sum(weights.get(g, len(groups[g]) * per_test) for g in gs) for c, gs in comps.items()}
+            load, parts = [0.0] * p, [[] for _ in range(p)]
+            for c in sorted(comps, key=lambda c: (-w[c], zlib.crc32(c.encode()), c)):
+                j = min(range(p), key=lambda j: (load[j], j))
+                parts[j] += comps[c]
+                load[j] += w[c]
+            return [sorted(f) for f in parts]
+    return None
+
+
+def listed(entry, exe):
+    """Names of the tests in a test binary (`--list`, as libtest prints them)."""
+    env, cwd = env_for(entry, exe)
+    out = subprocess.run([os.path.join(ROOT, exe["path"]), "--list", "--format", "terse"], cwd=cwd, env=env,
+                         capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if out.returncode:
+        sys.exit(f"ci_archive: {exe['path']} --list failed: {out.stderr[-500:]}")
+    return [x[:-6] for x in out.stdout.splitlines() if x.endswith(": test")]
+
+
+def part_args(entry, exe, args, key, lister):
+    """libtest arguments of one part `key#i/p` of a unit that runs `args`; None: nothing to run.
+    A unit that cannot be cut exactly runs whole in its first part (and prints why)."""
+    crate = entry["pkg"]["name"]
+    i, p = (int(x) for x in key.partition("#")[2].split("/"))
+    if lister is None:
+        return [*args, f"<part {i}/{p}>"]
+    t = ci_shard.timing(crate).get(key.partition("#")[0], {})
+    cut = split_filters(lister(entry, exe), args, p, t["s"] / max(t["tests"], 1) if t else 1.0)
+    if cut is None:
+        print(f"ci_archive: {key} cannot be cut by test module, it runs whole in part 1/{p}", flush=True)
+        return list(args) if i == 1 else None
+    skip = [x for j in range(1, len(args)) if args[j - 1] == "--skip" for x in ("--skip", args[j])]
+    return [*cut[i - 1], *skip] if cut[i - 1] else None
+
+
+def calls(entry, units, crate, tier, lister=listed):
     """(binary, libtest arguments) as `cargo test` of ci_shard.commands / known_tests would run them."""
     cut = ci_tiers.skips(crate, tier)
     exes = entry["exes"]
     def of(kind, name=None):
         return [e for e in exes if e["kind"] == kind and (name is None or e["name"] == name)]
     out = []
-    for _, kind, arg in units:
+    for key, kind, arg in units:
+        got = []
         if kind == "crate":
             cut2 = ci_tiers.skips(crate, tier) or ci_tiers.filters(crate, tier)
-            out += [(e, list(cut2)) for e in exes]
+            got = [(e, list(cut2)) for e in exes]
         elif kind == "lib":
-            out += [(e, [*(arg or ()), *cut]) for e in of("lib")]
+            got = [(e, [*(arg or ()), *cut]) for e in of("lib")]
         elif kind == "lib-rest":
-            out += [(e, [x for s in arg for x in ("--skip", s)] + cut) for e in of("lib")]
+            got = [(e, [x for s in arg for x in ("--skip", s)] + cut) for e in of("lib")]
         elif kind == "filtered":
-            out += [(e, list(arg)) for e in exes if e["kind"] in ("lib", "bin", "test")]
+            got = [(e, list(arg)) for e in exes if e["kind"] in ("lib", "bin", "test")]
         elif kind in ("test", "bin"):
             found = of(kind, arg)
             if not found:
                 sys.exit(f"ci_archive: no binary for {kind} {arg} of {crate}")
-            out += [(e, list(cut)) for e in found]
+            got = [(e, list(cut)) for e in found]
+        if "#" in key and kind in ci_shard.SPLIT_KINDS:
+            got = [(e, a) for e, a in ((e, part_args(entry, e, a, key, lister)) for e, a in got) if a is not None]
+        out += got
     return out
 
 
@@ -245,7 +344,7 @@ def run(group, k, n, d, tier, mode):
     plan = shard_of(manifest, k, n, tier)
     if mode == "plan":
         for crate, units in plan:
-            for exe, args in calls(manifest[crate], units, crate, tier):
+            for exe, args in calls(manifest[crate], units, crate, tier, None):
                 print(f"{crate} {exe['path']} {' '.join(args)}")
         return 0
     with tarfile.open(os.path.join(d, group + ".tar")) as tf:

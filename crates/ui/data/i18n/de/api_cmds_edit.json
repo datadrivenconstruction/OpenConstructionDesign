@@ -38,5 +38,6 @@
  "api.cmd.add_revision_cloud": "Revisionswolke",
  "api.cmd.set_view_props": "Maßstab, Detailgrad, Ansichtsbereich, ferne Begrenzung oder Vorlage einer Ansicht ändern",
  "api.cmd.create_section": "Eine Schnittansicht entlang einer Linie erstellen",
+ "api.cmd.edit_type": "Typ bearbeiten: Kopie, Name, Schichten, Umschlag, Parameter oder TGA-Größen",
  "api.cmd.replace_text": "Text im Modell suchen und ersetzen"
 }

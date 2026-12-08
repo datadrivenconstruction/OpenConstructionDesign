@@ -105,6 +105,8 @@ pub struct ViewCtx {
     /// Chips the person took out of the context: the note of the turn leaves them out.
     pub hide_view: bool,
     pub hide_level: bool,
+    /// The saved project file, for the version history tools; never part of the prompt.
+    pub project: Option<PathBuf>,
 }
 
 /// `Done`: the project lives in memory, so the UI already made the copy with `snapshot_to`.
@@ -501,6 +503,7 @@ fn handler(name: &str) -> Option<Handler> {
         .chain(super::fam_tools::HANDLERS.iter())
         .chain(super::plant_tools::HANDLERS.iter())
         .chain(super::station_tool::HANDLERS.iter())
+        .chain(super::version_tools::HANDLERS.iter())
         .find(|h| h.0 == name)
         .map(|h| h.1)
 }
@@ -1131,6 +1134,11 @@ impl Core {
         issues
     }
 
+    /// Rows the draft changed on the copy (this session's plan items).
+    pub fn draft_changes(&self) -> ddc_model::Changes {
+        self.ed.model.changes_since(self.copy_head)
+    }
+
     /// The plan checks on the copy as it stands after a draft step; empty before a baseline.
     pub fn check_issues(&self) -> Vec<PlanIssue> {
         let Some(b) = self.baseline.as_ref().filter(|_| !self.broken) else {
@@ -1573,13 +1581,13 @@ impl Core {
             Ok(Done { reply, mut images }) => {
                 self.flagged += reply.flagged;
                 let mut text = reply.text;
-                if critic_hook::is_draft_tool(name) {
+                if critic_hook::is_checked_tool(name) {
                     if let Some(note) = critic_hook::critic_note(self) {
                         text = critic_hook::with_note(&text, &note);
                     }
-                    if can_see {
-                        images.extend(critic_hook::snapshots(self));
-                    }
+                }
+                if critic_hook::is_draft_tool(name) && can_see {
+                    images.extend(critic_hook::snapshots(self));
                 }
                 ToolOutcome {
                     text,

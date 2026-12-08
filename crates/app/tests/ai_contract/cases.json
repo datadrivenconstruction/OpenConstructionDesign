@@ -769,6 +769,21 @@
   "writes": true
  },
  {
+  "id": "edit_type",
+  "base": "walls",
+  "calls": [
+   {
+    "tool": "edit_type",
+    "args": {
+     "title": "edit_type",
+     "ref": "wall:{wall1}",
+     "name": "Renamed wall type"
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
   "id": "pin_elements",
   "base": "walls",
   "calls": [
