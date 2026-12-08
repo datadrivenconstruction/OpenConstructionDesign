@@ -7,7 +7,7 @@
 //! model's, so the importer reads it back. Elements whose imported type object had its own
 //! GlobalId (`IFC.TypeGlobalId`) get a type under that id, one per id.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 use ddc_model::Model;
 
@@ -75,7 +75,7 @@ fn kept_type(model: &Model, kind: &str, el: i64) -> Option<String> {
         .ok()
 }
 
-pub(super) fn write(c: &mut Ctx, model: &Model, base: [u32; 4]) -> Result<(), String> {
+pub(super) fn write(c: &mut Ctx, model: &Model, base: [u32; 4], comp_typed: &HashSet<u32>) -> Result<(), String> {
     for sp in &SPECS {
         let mut q = model.sql().prepare(sp.sql).map_err(|e| e.to_string())?;
         let rows = q
@@ -131,13 +131,14 @@ pub(super) fn write(c: &mut Ctx, model: &Model, base: [u32; 4]) -> Result<(), St
             );
         }
     }
-    other_kept(c, model, base)
+    other_kept(c, model, base, comp_typed)
 }
 
 /// Elements of other tables (meshes of a foreign file) keep the type object of the file with
 /// the sets only that type had: the type is written here, with the sets, for the elements
-/// that carry any; the schema pass writes the others bare.
-fn other_kept(c: &mut Ctx, model: &Model, base: [u32; 4]) -> Result<(), String> {
+/// that carry any; the schema pass writes the others bare. Elements a component type already
+/// types (`comp_typed`) keep that one.
+fn other_kept(c: &mut Ctx, model: &Model, base: [u32; 4], comp_typed: &HashSet<u32>) -> Result<(), String> {
     let sql = "SELECT t.kind, t.ref, c.value, t.value, COALESCE(n.value, '') FROM prop t          JOIN prop c ON c.kind=t.kind AND c.ref=t.ref AND c.key='IFC.TypeClass'          JOIN prop s ON s.kind=t.kind AND s.ref=t.ref AND s.key=?2          LEFT JOIN prop n ON n.kind=t.kind AND n.ref=t.ref AND n.key='IFC.Type'          WHERE t.key=?1 ORDER BY t.kind, t.ref";
     let rows: Vec<(String, i64, String, String, String)> = {
         let mut q = model.sql().prepare(sql).map_err(|e| e.to_string())?;
@@ -156,7 +157,7 @@ fn other_kept(c: &mut Ctx, model: &Model, base: [u32; 4]) -> Result<(), String> 
         if SPECS.iter().any(|sp| sp.kind == kind) || !crate::ifc::step::is_global_id(&guid) {
             continue;
         }
-        if let Some(&ent) = c.prod.get(&(kind.clone(), el)) {
+        if let Some(&ent) = c.prod.get(&(kind.clone(), el)).filter(|e| !comp_typed.contains(*e)) {
             by.entry(guid).or_insert_with(|| (class.to_ascii_uppercase(), name, vec![])).2.push((kind, el, ent));
         }
     }
