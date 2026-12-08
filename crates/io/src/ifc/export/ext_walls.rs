@@ -262,7 +262,7 @@ mod tests {
     fn wall_flags_grow_in_step_with_the_walls() {
         let time = |levels, n| {
             let (m, count) = grid_model(levels, n);
-            let t = std::time::Instant::now();
+            let t = web_time::Instant::now();
             let all = super::wall_flags(&m).unwrap();
             let took = t.elapsed();
             assert_eq!(all.len(), count);
