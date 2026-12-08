@@ -1353,6 +1353,7 @@ pub static FIELDS: &[Field] = &[
         slab_slope_set),
     field!("slab", "tapers", "list", roof_edge::TAPERS, [], roof_edge::tapers_get, roof_edge::tapers_set),
     field!("slab", "shape", "shape", slab_shape::SHAPE, [], slab_shape::get, slab_shape::set),
+    field!("slab", "edges", "list", roof_edge::SLAB_EDGES, [], roof_edge::slab_edges_get, roof_edge::slab_edges_set),
     level!("ceiling", ceiling_spec, ceiling_w),
     plain!("ceiling", "outer", "ring", "m", ["outer"], ceiling_spec, ceiling_w, outer),
     plain!("ceiling", "holes", "rings", "m", ["holes"], ceiling_spec, ceiling_w, holes),

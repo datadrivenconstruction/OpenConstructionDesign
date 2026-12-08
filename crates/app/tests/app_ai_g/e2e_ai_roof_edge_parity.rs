@@ -128,6 +128,38 @@ fn a_skylight_by_the_tool_and_by_the_assistant_is_the_same() {
 }
 
 #[test]
+fn a_slab_edge_by_the_tool_and_by_the_assistant_is_the_same() {
+    same("sweep", "floor", "edges", r#"[["slab_edge_200x450",0,0,0]]"#, 1, |ed, _, slab| {
+        ed.selection = vec![Sel::Slab(slab)];
+        assert!(exec(ed, Cmd::SlabEdge, &params()));
+    });
+}
+
+/// A slab's edges read back, the same list writes nothing, a left-out row is deleted, and a
+/// wrong list changes nothing.
+#[test]
+fn slab_edges_read_back_and_a_wrong_list_changes_nothing() {
+    let (mut ed, _, slab) = fixture();
+    let set = |ed: &mut Editor, v: &str| api::set(&mut ed.model, "slab", slab, "edges", v, &TypeScope::Auto);
+    let get = |ed: &Editor| api::own_value(&ed.model, "slab", slab, "edges").and_then(|r| r.value).expect("slab.edges");
+    assert_eq!(get(&ed), "[]");
+    let two = r#"[["slab_edge_200x450",0,0,0],["slab_edge_200x450",-0.1,0.05,0]]"#;
+    set(&mut ed, two).unwrap();
+    assert_eq!(get(&ed), two);
+    assert_eq!(rows(&ed, "sweep"), 2);
+    let ops = journal_len(&ed.model);
+    set(&mut ed, two).unwrap();
+    assert_eq!(journal_len(&ed.model), ops, "the same edges write nothing");
+    set(&mut ed, r#"[["slab_edge_200x450"]]"#).unwrap();
+    assert_eq!(get(&ed), r#"[["slab_edge_200x450",0,0,0]]"#, "a left-out row is deleted, a short row takes zeros");
+    let ops = journal_len(&ed.model);
+    for bad in [r#"[[]]"#, r#"[["slab_edge_200x450","x"]]"#, r#"[["slab_edge_200x450",0,0,0,0]]"#, "edge"] {
+        assert!(set(&mut ed, bad).is_err(), "{bad} is refused");
+        assert_eq!(journal_len(&ed.model), ops, "{bad} changed the model");
+    }
+}
+
+#[test]
 fn a_wedge_with_a_drain_by_the_tool_and_by_the_assistant_is_the_same() {
     same("roof_taper", "floor", "tapers", r#"[[0.02,0.05,[[25,4]]]]"#, 2, |ed, _, slab| {
         ed.selection = vec![Sel::Slab(slab)];
