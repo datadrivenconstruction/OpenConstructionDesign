@@ -145,7 +145,6 @@ pub(crate) fn skipped(n: &str) -> bool {
                 | "issue_comment"
                 | "issue_doc"
                 | "merge_peer"
-                | "gid_gen"
                 | "merge_map"
                 | "view_phase"
                 | "view_option"

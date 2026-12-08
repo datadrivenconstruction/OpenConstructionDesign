@@ -264,15 +264,6 @@ pub(super) fn write(
             .or_default()
             .push((name.to_string(), v, u));
     }
-    let pvals = param_values(c, model)?;
-    // a parameter grouped under a standard set joins that set; its value replaces a stored one
-    for ((k, id), held) in &pvals {
-        for (d, _) in held {
-            let Some(set) = param_set(d) else { continue };
-            let props = by.entry((k.clone(), *id)).or_default().entry(set.to_string()).or_default();
-            props.retain(|x| x.0 != d.spec.name);
-        }
-    }
     // one Pset_WallCommon per wall: IsExternal is merged into it, replacing a stored value
     for (id, ext) in wall_ext {
         if !c.prod.contains_key(&("wall".to_string(), *id)) {
@@ -283,13 +274,8 @@ pub(super) fn write(
             .or_default()
             .entry(WALL_COMMON.to_string())
             .or_default();
-        let held = pvals.get(&("wall".to_string(), *id)).is_some_and(|l| {
-            l.iter().any(|(d, _)| param_set(d) == Some(WALL_COMMON) && d.spec.name == IS_EXTERNAL)
-        });
-        if !held {
-            props.retain(|x| x.0 != IS_EXTERNAL);
-            props.push((IS_EXTERNAL.to_string(), Value::Integer(i64::from(*ext)), String::new()));
-        }
+        props.retain(|x| x.0 != IS_EXTERNAL);
+        props.push((IS_EXTERNAL.to_string(), Value::Integer(i64::from(*ext)), String::new()));
         if super::ext_walls::explicit(model, *id).is_none() {
             by.entry(("wall".to_string(), *id))
                 .or_default()
@@ -311,7 +297,7 @@ pub(super) fn write(
                 quantities(c, &k, id, ent, &set, &props);
                 continue;
             }
-            let mut ids: Vec<u32> = props
+            let ids: Vec<u32> = props
                 .iter()
                 .filter_map(|(n, v, u)| {
                     let computed = set == super::ext_walls::COMPUTED_SET
@@ -347,11 +333,6 @@ pub(super) fn write(
                     }
                 })
                 .collect();
-            for (d, v) in pvals.get(&(k.clone(), id)).into_iter().flatten() {
-                if param_set(d) == Some(set.as_str()) {
-                    ids.extend(pvalue(c, &mut cache, base, d, v));
-                }
-            }
             if ids.is_empty() {
                 continue;
             }
@@ -365,7 +346,7 @@ pub(super) fn write(
             );
         }
     }
-    params(c, &pvals, base, &mut cache);
+    params(c, model, base, &mut cache)?;
     depth(c, model)
 }
 
@@ -486,15 +467,13 @@ fn pvalue(
     }
 }
 
-/// Project parameter values of the exported elements, by element. Type parameters take the
-/// value of the element's type; no type objects are exported, so it lands on every instance of
-/// the type. Empty values are not written.
-type PValues = BTreeMap<(String, i64), Vec<(ddc_model::ParamDef, ddc_model::PVal)>>;
-
-fn param_values(c: &Ctx, model: &ddc_model::Model) -> Result<PValues, String> {
+/// One `DDC_Parameters` set per element from the project parameter values. Type parameters
+/// take the value of the element's type; no type objects are exported, so it lands on every
+/// instance of the type. Empty values are not written.
+fn params(c: &mut Ctx, model: &ddc_model::Model, base: [u32; 4], cache: &mut Cache) -> Result<(), String> {
     let e = |e: ddc_model::Error| format!("params: {e}");
     let defs = model.params().map_err(e)?;
-    let mut by: PValues = BTreeMap::new();
+    let mut by: BTreeMap<(String, i64), Vec<u32>> = BTreeMap::new();
     for d in &defs {
         let vals = model.param_values(d.id).map_err(e)?;
         if vals.is_empty() {
@@ -527,41 +506,23 @@ fn param_values(c: &Ctx, model: &ddc_model::Model) -> Result<PValues, String> {
             got.sort_by(|a, b| a.0.cmp(&b.0));
         }
         for (key, v) in got {
-            by.entry(key).or_default().push((d.clone(), v));
+            if let Some(p) = pvalue(c, cache, base, d, &v) {
+                by.entry(key).or_default().push(p);
+            }
         }
     }
-    Ok(by)
-}
-
-/// Property set a parameter value goes to: the standard set its group names (`Pset_WallCommon`),
-/// merged with the element's other values of that set; any other group: `DDC_Parameters`.
-fn param_set(d: &ddc_model::ParamDef) -> Option<&str> {
-    let g = d.spec.group.trim();
-    (g.len() > 5 && g.starts_with("Pset_")).then_some(g)
-}
-
-/// One `DDC_Parameters` set per element from the project parameter values left after the
-/// standard sets took theirs.
-fn params(c: &mut Ctx, vals: &PValues, base: [u32; 4], cache: &mut Cache) {
-    for ((k, id), held) in vals {
-        let ids: Vec<u32> = held
-            .iter()
-            .filter(|(d, _)| param_set(d).is_none())
-            .filter_map(|(d, v)| pvalue(c, cache, base, d, v))
-            .collect();
-        if ids.is_empty() {
-            continue;
-        }
-        let ent = target(c, k, *id);
+    for ((k, id), ids) in by {
+        let ent = target(c, &k, id);
         let gk = format!("uparam-{k}");
-        let ps = c.rooted("IFCPROPERTYSET", &gk, *id, "DDC_Parameters", &[list(&ids)]);
+        let ps = c.rooted("IFCPROPERTYSET", &gk, id, "DDC_Parameters", &[list(&ids)]);
         c.rel(
             "IFCRELDEFINESBYPROPERTIES",
             &format!("{gk}-rel"),
-            *id,
+            id,
             &[list(&[ent]), r(ps)],
         );
     }
+    Ok(())
 }
 
 #[cfg(test)]

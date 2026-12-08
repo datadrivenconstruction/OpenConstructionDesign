@@ -51,8 +51,6 @@ fn kinds(r: &Row) -> Vec<(String, i64)> {
 /// The CSV text of `m`. Columns: [`FIXED`], then table columns in first-seen order (one that
 /// repeats a fixed name gets its table as prefix), then property columns sorted (`key [unit]`;
 /// a key that is also a column name gets `prop:`).
-/// `global_id` is the GlobalId an IFC export of `m` writes for the row (the same text on every
-/// export); rows the IFC export leaves out keep the id of the source they were imported from.
 pub fn csv_full(m: &Model) -> Result<String, String> {
     let e = |x: rusqlite::Error| x.to_string();
     let mut levels: HashMap<i64, String> = HashMap::new();

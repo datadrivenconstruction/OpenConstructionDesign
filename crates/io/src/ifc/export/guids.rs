@@ -121,32 +121,7 @@ pub(super) struct Guids {
     /// parts written so far per (parent kind, parent row, class): the next part key's number
     part_no: HashMap<(String, i64, String), usize>,
     used: HashSet<String>,
-    /// (table, row) -> generation of a row created under an id a deleted row had (`gid_gen`)
-    gens: HashMap<(String, i64), (i64, i64)>,
     pub warnings: Vec<String>,
-}
-
-/// Table of the row an entity is keyed by: an element (its `ext_ref` kind) and the property
-/// and quantity sets written for that element alone. None: keyed otherwise.
-fn row_table(kind: &str) -> Option<&'static str> {
-    let own = match kind.split_once('-') {
-        Some(("uprop" | "uparam", rest)) => rest.split('-').next().unwrap_or_default(),
-        Some(("qto", "fill")) => "door",
-        _ => kind,
-    };
-    if own == "fill" {
-        return Some("opening");
-    }
-    link_table(ext_kind(own)?)
-}
-
-/// Table of the row an `ext_ref.kind` links to; None: not a row with an id generation.
-fn link_table(kind: &str) -> Option<&'static str> {
-    match kind {
-        "opening_fill" => Some("opening"),
-        "room_sep" | "site" | "building" | "project" => None,
-        t => TABLES.into_iter().find(|x| *x == t),
-    }
 }
 
 impl Guids {
@@ -160,37 +135,16 @@ impl Guids {
                 |r| r.get(0),
             )
             .map_err(e)?;
-        // (table, row) of an id a deleted row had -> (generation, last source link of the old row)
-        let mut gens: HashMap<(String, i64), (i64, i64)> = HashMap::new();
-        // a store from before generations has no such table
-        if let Ok(mut st) = sql.prepare("SELECT tbl, id, gen, ext_upto FROM gid_gen WHERE gen>0") {
-            let it = st
-                .query_map([], |r| Ok(((r.get(0)?, r.get(1)?), (r.get(2)?, r.get(3)?))))
-                .map_err(e)?;
-            for r in it {
-                let (k, g) = r.map_err(e)?;
-                gens.insert(k, g);
-            }
-        }
         let mut rows: Vec<(String, String, String, i64)> = vec![];
         if has > 0 {
             let mut st = sql
-                .prepare("SELECT source, guid, kind, ref, rowid FROM ext_ref ORDER BY source, guid")
+                .prepare("SELECT source, guid, kind, ref FROM ext_ref ORDER BY source, guid")
                 .map_err(e)?;
             let it = st
-                .query_map([], |r| {
-                    Ok(((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?), r.get::<_, i64>(4)?))
-                })
+                .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
                 .map_err(e)?;
             for r in it {
-                let (row, rowid): ((String, String, String, i64), i64) = r.map_err(e)?;
-                // the source link of a deleted element whose id a new element took
-                let stale = link_table(&row.2)
-                    .and_then(|t| gens.get(&(t.to_string(), row.3)))
-                    .is_some_and(|(_, upto)| rowid <= *upto);
-                if !stale {
-                    rows.push(row);
-                }
+                rows.push(r.map_err(e)?);
             }
         }
         // main project = the IFC source with the most linked rows (ties: smallest name)
@@ -280,7 +234,6 @@ impl Guids {
             parts,
             part_no: HashMap::new(),
             used: HashSet::new(),
-            gens,
             warnings: vec![],
         })
     }
@@ -344,14 +297,6 @@ impl Guids {
             } else {
                 format!("{}|{kind}:{id}", self.seed)
             };
-            // a row under an id a deleted element had: never the deleted element's id
-            let gen = (!self.gens.is_empty())
-                .then(|| row_table(kind))
-                .flatten()
-                .and_then(|t| self.gens.get(&(t.to_string(), id)));
-            if let Some((g, _)) = gen {
-                key.push_str(&format!("~g{g}"));
-            }
             if salt > 0 {
                 key.push_str(&format!("|#{salt}"));
             }

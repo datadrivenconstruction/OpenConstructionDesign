@@ -142,7 +142,6 @@ impl Model {
                 if taken > 0 {
                     return invalid("a level with this name already exists");
                 }
-                crate::types::refuse_name_like(db, "level", "level", name, id)?;
             }
             let inv = Inv::default().sql(
                 "UPDATE level SET name=?2, elevation=?3 WHERE id=?1",
