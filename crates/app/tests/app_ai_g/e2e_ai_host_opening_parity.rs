@@ -262,8 +262,7 @@ fn one_set_adds_moves_and_deletes_in_one_undo_step() {
     draw(&mut ed, h, &rect(h, 0.0), false);
     draw(&mut ed, h, &rect(h, 3.0), false);
     let start = rows(&ed);
-    let (keep, gone) = (start[0].0, start[1].0);
-    assert_ne!(keep, gone);
+    let keep = start[0].0;
     let ops = journal_len(&ed.model);
     let added = [(22.0, 5.0), (24.0, 5.0), (24.0, 6.0), (22.0, 6.0)];
     let value = json!([{"id": keep, "ring": json_ring(&rect(h, 5.0))}, {"ring": json_ring(&added)}]).to_string();
@@ -271,7 +270,8 @@ fn one_set_adds_moves_and_deletes_in_one_undo_step() {
     assert_eq!(journal_len(&ed.model), ops + 1, "one entry for the delete, the move and the add");
     let now = rows(&ed);
     assert_eq!(now.len(), 2);
-    assert!(now.iter().all(|r| r.0 != gone), "the opening left out is gone");
+    // (a new row may take the freed id: the outline tells)
+    assert!(now.iter().all(|r| r.4 != start[1].4), "the opening left out is gone");
     assert!(now.iter().any(|r| r.0 == keep && r.4 != start[0].4), "the listed one moved");
     ed.model.undo().unwrap();
     assert_eq!(rows(&ed), start, "one undo takes all three back");
