@@ -10,8 +10,8 @@ use ddc_app::elem::rebar::{axis_key, commit_axis, edit_set, Edit, Field};
 use ddc_app::geom_props;
 use ddc_app::scene_ids::{EXT_ANALYTICAL, EXT_REBAR};
 use ddc_model::{
-    AnRelease, AnalyticalAdj, BeamJoin, BeamSpec, Just, Model, RebarHook, RebarLayout, RebarPos,
-    RebarSetSpec, RebarShape,
+    AnRelease, AnalyticalAdj, BeamJoin, BeamSpec, Just, Model, RebarHook, RebarLayout, RebarPath,
+    RebarPos, RebarSetSpec, RebarShape,
 };
 use serde_json::{json, Value as J};
 
@@ -115,6 +115,35 @@ fn a_rebar_set_made_by_the_ai_matches_the_bar_set_form() {
         let spec = long_bars(&ed.model, i.beam, 2);
         ed.model.add_rebar_sets(&[spec]).unwrap();
     });
+}
+
+#[test]
+fn stirrups_made_by_the_ai_take_every_spacing_rule_of_the_bar_set_form() {
+    let rules = [
+        (json!({"rule": "spacing", "spacing": 0.15}), RebarPath::Spacing(0.15)),
+        (
+            json!({"rule": "zones", "spacing": 0.2, "end_zone": 0.6, "end_spacing": 0.1}),
+            RebarPath::Zones { end: 0.6, end_s: 0.1, mid_s: 0.2 },
+        ),
+        (json!({"rule": "fixed", "count": 7}), RebarPath::Fixed(7)),
+    ];
+    for (extra, rule) in rules {
+        let args = |i: Ids| {
+            let (ed, _) = fixture();
+            let ty = ed.model.rebar_types().unwrap()[0].name.clone();
+            let mut item = json!({"host": format!("beam:{}", i.beam), "layout": "stirrup", "type": ty});
+            for (k, v) in extra.as_object().unwrap() {
+                item[k] = v.clone();
+            }
+            json!({"title": "Stirrups", "cat": "rebar_set", "items": [item]})
+        };
+        same_as_hand("create_elements", args, |ed, i| {
+            let rtype = ed.model.rebar_types().unwrap()[0].id;
+            let layout = RebarLayout::Stirrup { rule: rule.clone(), hook: RebarHook::H135 };
+            let spec = RebarSetSpec { host_kind: "beam".into(), host: i.beam, rtype, layout, mark: None };
+            ed.model.add_rebar_sets(&[spec]).unwrap();
+        });
+    }
 }
 
 #[test]
