@@ -15,7 +15,6 @@
  "cmd_buttons.table.opened": "Tabellen öppnades bredvid modellen",
  "cmd_buttons.circuits.tip": "Öppna listan över elkretsar i den här modellen",
  "cmd_buttons.plan.already": "Du är redan i planvyn",
- "cmd_buttons.table.already": "Tabellen är redan öppen",
  "cmd_buttons.select_all.none": "Det finns inget att markera",
  "cmd_buttons.level.above_none": "Det finns ingen nivå ovanför",
  "cmd_buttons.level.below_none": "Det finns ingen nivå under",

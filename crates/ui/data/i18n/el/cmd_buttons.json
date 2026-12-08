@@ -15,7 +15,6 @@
  "cmd_buttons.table.opened": "Ο πίνακας άνοιξε δίπλα στο μοντέλο",
  "cmd_buttons.circuits.tip": "Άνοιγμα της λίστας των ηλεκτρικών κυκλωμάτων του μοντέλου",
  "cmd_buttons.plan.already": "Είστε ήδη στην προβολή κάτοψης",
- "cmd_buttons.table.already": "Ο πίνακας είναι ήδη ανοιχτός",
  "cmd_buttons.select_all.none": "Δεν υπάρχει τίποτα για επιλογή",
  "cmd_buttons.level.above_none": "Δεν υπάρχει επίπεδο πάνω",
  "cmd_buttons.level.below_none": "Δεν υπάρχει επίπεδο κάτω",

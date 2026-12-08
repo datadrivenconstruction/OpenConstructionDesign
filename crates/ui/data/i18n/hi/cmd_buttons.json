@@ -15,7 +15,6 @@
  "cmd_buttons.table.opened": "टेबल मॉडल के साथ खुल गई",
  "cmd_buttons.circuits.tip": "इस मॉडल की विद्युत सर्किट सूची खोलें",
  "cmd_buttons.plan.already": "आप पहले से प्लान दृश्य में हैं",
- "cmd_buttons.table.already": "तालिका पहले से खुली है",
  "cmd_buttons.select_all.none": "चुनने के लिए कुछ नहीं है",
  "cmd_buttons.level.above_none": "ऊपर कोई स्तर नहीं है",
  "cmd_buttons.level.below_none": "नीचे कोई स्तर नहीं है",
