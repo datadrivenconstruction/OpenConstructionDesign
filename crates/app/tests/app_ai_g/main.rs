@@ -41,6 +41,7 @@ mod e2e_ai_opening_along;
 mod e2e_ai_parity_em27;
 mod e2e_ai_roof_edge_parity;
 mod e2e_ai_plant;
+mod e2e_ai_slab_arrow_parity;
 mod e2e_ai_sheet_eye;
 mod e2e_ai_steel;
 mod e2e_ai_tool_fuzz;
