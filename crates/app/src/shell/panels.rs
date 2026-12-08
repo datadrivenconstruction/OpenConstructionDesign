@@ -2076,7 +2076,8 @@ enum Tab {
 }
 
 /// Tab strip over the view area: plan, 3D and open sections/elevations. Tabs that do not fit go
-/// to an overflow menu, long names are elided with a tooltip, a context menu closes tabs.
+/// to an overflow menu, long names are elided with a tooltip only when the strip is short, a
+/// context menu closes tabs.
 /// Returns the remaining rectangle and the requested action.
 /// Height of the view tab strip at the top of the viewport panel.
 pub(crate) fn view_tabs_h() -> f32 {
@@ -2126,16 +2127,24 @@ fn view_tabs(
         .iter()
         .map(|(_, n)| p.layout_no_wrap(n.clone(), font.clone(), t.text).size().x)
         .collect();
-    let widths: Vec<f32> = items
-        .iter()
-        .zip(&natural)
-        .map(|((tab, _), nat)| {
-            let cw = if matches!(tab, Tab::View(_)) { close_w } else { 0.0 };
-            ts::tab_width(ts::name_width(*nat, name_max), space::MD, cw)
-        })
-        .collect();
+    let widths_at = |cap: f32| -> Vec<f32> {
+        items
+            .iter()
+            .zip(&natural)
+            .map(|((tab, _), nat)| {
+                let cw = if matches!(tab, Tab::View(_)) { close_w } else { 0.0 };
+                ts::tab_width(ts::name_width(*nat, cap), space::MD, cw)
+            })
+            .collect()
+    };
     let active = items.iter().position(|(tab, _)| *tab == cur).unwrap_or(0);
-    let fit = ts::tab_fit(&widths, gap, right - left, more_w, active);
+    // whole names while every tab fits; the cap only makes room when the strip is short
+    let mut widths = widths_at(f32::INFINITY);
+    let mut fit = ts::tab_fit(&widths, gap, right - left, more_w, active);
+    if !fit.hidden.is_empty() {
+        widths = widths_at(name_max);
+        fit = ts::tab_fit(&widths, gap, right - left, more_w, active);
+    }
     let limit = if fit.hidden.is_empty() { right } else { right - more_w - gap };
     let mut x = left;
     let mut out = None;
