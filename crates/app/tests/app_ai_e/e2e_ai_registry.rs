@@ -356,6 +356,7 @@ fn modify_scenario(id: &str, wall: i64, level: i64) -> Vec<Script> {
             return vec![tool(id, json!({"title": id, "revision": "B", "ring": ring, "level": format!("level:{level}")}))];
         }
         "pin_elements" => json!({"pinned": true}),
+        "demolish_elements" => json!({}),
         "join_elements" => {
             let both = [format!("wall:{wall}"), format!("wall:{}", wall + 1)];
             json!({"target": {"refs": both}, "action": "join"})
