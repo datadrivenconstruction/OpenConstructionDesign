@@ -96,6 +96,9 @@ struct Ctx {
     /// sets a file brought are not written twice beside the computed ones.
     qto_name: HashMap<u32, String>,
     qto_done: HashSet<(u32, String)>,
+    /// Quantity names (as written) of every quantity set entity, and of every product.
+    qto_items: HashMap<u32, Vec<String>>,
+    qto_names_on: HashMap<u32, HashSet<String>>,
     /// Elements whose type-only sets (`IFC.TypeSets`) went on their kept type object.
     type_sets_on_type: HashSet<(String, i64)>,
 }
@@ -145,12 +148,21 @@ impl Ctx {
         let ent = self.s.add(name, &a);
         if name == "IFCELEMENTQUANTITY" {
             self.qto_name.insert(ent, label.to_string());
+            let items = rest.get(1).map_or("", |x| x.trim_matches(|ch| ch == '(' || ch == ')'));
+            let names = items
+                .split(',')
+                .filter_map(|x| x.trim().strip_prefix('#')?.parse::<u32>().ok())
+                .filter_map(|q| self.s.quantity_name(q).map(str::to_string))
+                .collect();
+            self.qto_items.insert(ent, names);
         } else if name == "IFCRELDEFINESBYPROPERTIES" {
             let set = rest.get(1).and_then(|x| x.strip_prefix('#')?.parse::<u32>().ok());
             if let Some(q) = set.and_then(|q| self.qto_name.get(&q)).cloned() {
                 let owners = rest.first().map_or("", |x| x.trim_matches(|ch| ch == '(' || ch == ')'));
+                let names = set.and_then(|q| self.qto_items.get(&q)).cloned().unwrap_or_default();
                 for o in owners.split(',').filter_map(|x| x.trim().strip_prefix('#')?.parse::<u32>().ok()) {
                     self.qto_done.insert((o, q.clone()));
+                    self.qto_names_on.entry(o).or_default().extend(names.iter().cloned());
                 }
             }
         }
@@ -392,6 +404,8 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         mat_ctx: 0,
         qto_name: HashMap::new(),
         qto_done: HashSet::new(),
+        qto_items: HashMap::new(),
+        qto_names_on: HashMap::new(),
         type_sets_on_type: HashSet::new(),
     };
 
@@ -1366,7 +1380,8 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
     let level_ids: Vec<i64> = levels.iter().map(|l| l.0).collect();
     solids::assemblies(&mut c, &solid_asm, &level_ids, &storey_pls, &mut storey_walls);
     comp_types::write(&mut c, model, &comp_type_out)?;
-    elem_types::write(&mut c, model, [len_u, area_u, vol_u, ang_u])?;
+    let comp_typed: std::collections::HashSet<u32> = comp_type_out.values().flat_map(|t| t.members.iter().copied()).collect();
+    elem_types::write(&mut c, model, [len_u, area_u, vol_u, ang_u], &comp_typed)?;
     c.s.alive()?;
     for (k, (storey, sp)) in storey_spaces.iter().enumerate() {
         if !sp.is_empty() {
