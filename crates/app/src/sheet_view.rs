@@ -493,11 +493,16 @@ pub(crate) fn err_text(ru: bool, e: &ddc_model::Error) -> String {
     msg(ru, s.key(), &args)
 }
 
+/// The word a sheet copy's name ends with; the assistant's `create_views` uses the same.
+pub(crate) fn dup_copy_word(ru: bool) -> String {
+    msg(ru, "sheets.dup.copy", &[])
+}
+
 /// Sheet copy as one undo step; returns the new sheet id.
 fn dup_op(ed: &mut Editor, ru: bool, src: i64, with_views: bool) -> Result<i64, String> {
     let out = Arc::new(std::sync::atomic::AtomicI64::new(0));
     let o = out.clone();
-    let copy = msg(ru, "sheets.dup.copy", &[]);
+    let copy = dup_copy_word(ru);
     op_in(ed, ru, move |m| {
         o.store(
             m.duplicate_sheet(src, with_views, &copy)?,
@@ -2646,6 +2651,11 @@ fn cmd_issue(app: &mut EditorApp) {
 }
 
 /// The copy opens; the message says revisions are not copied.
+/// "Duplicate sheet" on sheet `src`, as the command does on the open sheet: one undo step.
+pub fn duplicate(ed: &mut Editor, src: i64, with_views: bool) -> Result<i64, String> {
+    dup_op(ed, crate::ui_is_ru(), src, with_views)
+}
+
 fn duplicate_active(app: &mut EditorApp, with_views: bool) {
     let ru = app.sh.cat.lang == Lang::Ru;
     let Some(src) = active() else {

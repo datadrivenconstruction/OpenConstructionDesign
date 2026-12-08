@@ -47,6 +47,7 @@ pub const HANDLERS: [(&str, Handler); 77] = [
     ("edit_level", super::modify_cmds::edit_level),
     ("set_view_props", super::modify_cmds::set_view_props),
     ("create_section", super::modify_cmds::create_section),
+    (ddc_ai::catalog::CREATE_VIEWS, super::views_cmds::create_views),
     ("delete_level", super::modify_cmds::delete_level),
     ("set_value_source", super::modify_cmds::set_value_source),
     ("set_georef", super::modify_cmds::set_georef),

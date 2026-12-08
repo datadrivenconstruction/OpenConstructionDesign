@@ -110,7 +110,7 @@ Every interactive command is one row below, with one of these kinds.
 | `arch.room` | api | `create_elements:room` | room by point |
 | `arch.room_auto` | api | `place_rooms` | places rooms in all closed loops |
 | `arch.room_sep` | gap | `m.add_room_sep` | room separator line |
-| `arch.section` | gap | `ed.model.add_view_def` | section view definition |
+| `arch.section` | api | `create_section` | section view definition |
 | `arch.shaft` | api | `create_elements:shaft` | shaft by loop |
 | `arch.skylight` | api | `elem_set:roof.edges` | skylight on roof (an edges row) |
 | `arch.soffit` | api | `elem_set:roof.edges` | soffit under roof (an edges row) |
@@ -532,7 +532,7 @@ Every interactive command is one row below, with one of these kinds.
 | `view.drafting_new` | gap | `m.add_drafting` | new drafting view |
 | `view.drafting_open` | dialog |  | drafting views manager |
 | `view.drawing_set` | api | `create_drawing_set` | drawing set window; creates the sheets |
-| `view.elevation` | gap | `m.add_compass_elevations` | create compass elevations |
+| `view.elevation` | api | `create_views:elevations` | create compass elevations |
 | `view.filters` | dialog |  | opens view filters window |
 | `view.gfx_auto` | view |  | graphics performance level |
 | `view.gfx_balanced` | view |  | graphics performance level |
@@ -570,15 +570,15 @@ Every interactive command is one row below, with one of these kinds.
 | `view.save_3d` | gap | `m.add_view3d` | save named 3D view |
 | `view.schedule` | nav |  | switch to data layout |
 | `view.schedule.close` | nav |  | hides the table, back to the view before it |
-| `view.section` | gap | `section` | draw section view |
+| `view.section` | api | `create_section` | draw section view |
 | `view.section_box` | view |  | toggle 3D section box |
 | `view.section_box_fit` | view |  | fit section box |
 | `view.section_caps` | view |  | toggle section caps |
 | `view.section_here` | nav |  | no handler found |
 | `view.section_plane` | view |  | toggle temporary 3D section plane |
 | `view.sheet` | dialog |  | opens new sheet dialog |
-| `view.sheet_duplicate` | gap | `m.duplicate_sheet` | duplicate active sheet with views |
-| `view.sheet_duplicate_title` | gap | `m.duplicate_sheet` | duplicate sheet without views |
+| `view.sheet_duplicate` | api | `create_views:duplicate_sheet` | duplicate active sheet with views |
+| `view.sheet_duplicate_title` | api | `create_views:duplicate_sheet` | duplicate sheet without views |
 | `view.sheet_set` | dialog |  | sheet sets window |
 | `view.sheets_for_levels` | gap | `m.add_plan_sheet_set` | create plan sheets per level |
 | `view.snap_toggle` | view |  | toggle snaps |
