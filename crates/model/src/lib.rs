@@ -330,7 +330,9 @@ pub use ai_plan::{
     fnv1a, fnv1a_more, is_memory_copy, CellDiff, CopyStore, DiffScan, MaterialQty, MemCopies, ModelDiff,
     PlanCopies, RowDiff, RowKind, FNV1A_SEED, PLAN_IGNORED,
 };
-pub use analytical::{AnIssue, AnMember, AnPanel, AnSection, AnSupport, Analytical, AnalyticalAdj};
+pub use analytical::{
+    AnIssue, AnMember, AnPanel, AnSection, AnSupport, Analytical, AnalyticalAdj, ADJ_KINDS,
+};
 pub use analytical_keys::{member_key, node_anchor, panel_key, station, OverrideUse};
 pub use measure::{
     Anchor as MeasureAnchor, MeasureInfo, MeasureKind, MeasureSpec, MeasureState, Pin as MeasurePin, Side as MeasureSide,

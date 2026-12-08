@@ -61,7 +61,7 @@ pub fn axis_key(m: &Model, row: i64) -> Option<i64> {
 }
 
 /// Row id of the adjustment of a host, if it has one.
-fn adjustment_row(m: &Model, kind: &str, host: i64) -> Option<i64> {
+pub(crate) fn adjustment_row(m: &Model, kind: &str, host: i64) -> Option<i64> {
     m.sql()
         .query_row(
             "SELECT id FROM analytical_adj WHERE kind=?1 AND ref=?2",
