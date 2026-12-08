@@ -26,18 +26,6 @@ pub fn note(ctx: &egui::Context, hud: &Hud) {
     });
 }
 
-/// A bar of the window (the tool options) stands where cards of the bottom corners would: they clear it.
-pub fn note_rect(ctx: &egui::Context, r: Rect) {
-    let pass = ctx.cumulative_pass_nr();
-    ctx.data_mut(|d| {
-        let v = d.get_temp_mut_or_default::<(u64, Vec<Rect>)>(id());
-        if v.0 != pass {
-            *v = (pass, vec![]);
-        }
-        v.1.push(r);
-    });
-}
-
 /// What was reported this frame or the last one; nothing once no such view is drawn.
 pub fn rects(ctx: &egui::Context) -> Vec<Rect> {
     let pass = ctx.cumulative_pass_nr();

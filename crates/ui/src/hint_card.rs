@@ -24,18 +24,7 @@ pub struct ValueRow {
 
 /// Draw the card; returns its rect. Empty input draws nothing.
 pub fn draw(ui: &mut Ui, rows: &[HintRow], values: &[ValueRow], refusal: Option<&str>) -> Option<egui::Rect> {
-    draw_step(ui, None, rows, values, refusal)
-}
-
-/// The card with the line of the current step of the tool on top of the key rows.
-pub fn draw_step(
-    ui: &mut Ui,
-    step: Option<&str>,
-    rows: &[HintRow],
-    values: &[ValueRow],
-    refusal: Option<&str>,
-) -> Option<egui::Rect> {
-    if rows.is_empty() && values.is_empty() && refusal.is_none() && step.is_none() {
+    if rows.is_empty() && values.is_empty() && refusal.is_none() {
         return None;
     }
     let v = ui.visuals().clone();
@@ -49,9 +38,6 @@ pub fn draw_step(
             ui.set_max_width(MAX_W - 16.0);
             if let Some(t) = refusal {
                 ui.label(RichText::new(t).color(v.error_fg_color).strong());
-            }
-            if let Some(t) = step {
-                ui.label(RichText::new(t).strong());
             }
             for h in rows {
                 ui.horizontal_wrapped(|ui| {
