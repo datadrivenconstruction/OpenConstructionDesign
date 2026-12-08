@@ -63,6 +63,7 @@ mod room_fixed;
 pub mod scene_cmd;
 pub mod form_cmds;
 pub mod terrain_cmds;
+pub mod roof_cmds;
 pub mod scope_tools;
 pub mod mcp_bridge;
 pub mod mep_gate;

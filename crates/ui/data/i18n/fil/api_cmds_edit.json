@@ -18,6 +18,7 @@
  "api.cmd.place_footings": "Maglagay ng footing sa ilalim ng bawat column ng antas",
  "api.cmd.create_terrain": "Gumawa ng terrain mula sa mga survey point o sloped na eroplano",
  "api.cmd.edit_terrain": "I-edit ang terrain: magdagdag, maglipat o magbura ng mga survey point, o itakda ang hangganan nito",
+ "api.cmd.edit_roof": "Baguhin ang bubong: ilapat ang preset ng hilig, o idugtong o ihiwalay ito",
  "api.cmd.set_material": "Itakda ang hitsura ng material sa 3D",
  "api.cmd.script_recipes": "Basahin ang mga building block at recipe ng script para sa malayang konstruksyon",
  "api.cmd.generate_block": "Magplano ng bloke ng mga gusali sa mga lote na may magkakabahaging patakaran ng site",

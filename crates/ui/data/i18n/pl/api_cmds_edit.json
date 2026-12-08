@@ -18,6 +18,7 @@
  "api.cmd.place_footings": "Umieść stopę fundamentową pod każdym słupem poziomu",
  "api.cmd.create_terrain": "Utwórz teren z punktów pomiarowych lub z nachylonej płaszczyzny",
  "api.cmd.edit_terrain": "Edytuj teren: dodaj, przesuń lub usuń punkty pomiarowe albo ustaw jego granicę",
+ "api.cmd.edit_roof": "Zmień dach: zastosuj szablon spadków albo go połącz lub rozłącz",
  "api.cmd.set_material": "Ustaw wygląd materiału w 3D",
  "api.cmd.script_recipes": "Przeczytaj bloki skryptów i przepisy swobodnych konstrukcji",
  "api.cmd.generate_block": "Zaplanuj kwartał budynków na działkach ze wspólnymi regułami zagospodarowania",

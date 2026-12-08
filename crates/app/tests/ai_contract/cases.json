@@ -1362,6 +1362,22 @@
   "writes": true
  },
  {
+  "id": "edit_roof",
+  "base": "roof",
+  "calls": [
+   {
+    "tool": "edit_roof",
+    "args": {
+     "title": "Gable",
+     "roof": "roof:{roof}",
+     "action": "preset",
+     "preset": "gable"
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
   "id": "place_footings",
   "base": "house",
   "calls": [

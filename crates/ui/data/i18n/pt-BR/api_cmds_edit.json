@@ -18,6 +18,7 @@
  "api.cmd.place_footings": "Posicionar uma sapata sob cada pilar de um pavimento",
  "api.cmd.create_terrain": "Criar terreno a partir de pontos de levantamento ou de um plano inclinado",
  "api.cmd.edit_terrain": "Editar um terreno: adicionar, mover ou excluir pontos de levantamento, ou definir seu limite",
+ "api.cmd.edit_roof": "Alterar um telhado: aplicar uma predefinição de inclinações, ou uni-lo ou separá-lo",
  "api.cmd.set_material": "Definir a aparência de um material em 3D",
  "api.cmd.script_recipes": "Ler os blocos de script e as receitas de construções livres",
  "api.cmd.generate_block": "Planejar um quarteirão de edifícios em lotes com regras de implantação compartilhadas",

@@ -18,6 +18,7 @@
  "api.cmd.place_footings": "Alap elhelyezése a szint minden pillére alatt",
  "api.cmd.create_terrain": "Terep létrehozása felmérési pontokból vagy lejtős síkból",
  "api.cmd.edit_terrain": "Terep szerkesztése: felmérési pontok hozzáadása, áthelyezése vagy törlése, illetve a határ megadása",
+ "api.cmd.edit_roof": "Tető módosítása: lejtéssablon alkalmazása, vagy csatlakoztatás és leválasztás",
  "api.cmd.set_material": "Anyag 3D megjelenésének beállítása",
  "api.cmd.script_recipes": "Szabad szerkezetek szkriptelemeinek és receptjeinek elolvasása",
  "api.cmd.generate_block": "Épületblokk tervezése telkeken, közös telekszabályokkal",

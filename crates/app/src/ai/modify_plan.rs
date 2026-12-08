@@ -151,6 +151,8 @@ pub enum ToolAct {
     Terrain(TopoSpec),
     /// Survey points or boundary of a toposolid, as the terrain tools edit them.
     TopoEdit { topo: i64, edit: super::terrain_cmds::TopoEdit },
+    /// A roof preset, join or unjoin, as the roof commands make it.
+    RoofEdit(super::roof_cmds::RoofStep),
     /// A saved measurement; the pins resolve on the copy.
     Measure { kind: MeasureKind, view: ViewKey, anchors: Vec<MeasureAnchor>, label: String },
     /// The work wanted or a fact it needs (`scope_tools`).
@@ -221,6 +223,7 @@ pub enum ToolStep {
     RevisionCloud { view: ddc_model::AnnoView, ring: Vec<(f64, f64)>, revision: String },
     AddTerrain(TopoSpec),
     TopoEdit { topo: i64, step: super::terrain_cmds::TopoStep },
+    RoofEdit(super::roof_cmds::RoofStep),
     AddMeasure(MeasureSpec),
     Scope(super::scope_tools::ScopeEdit),
     MassForm { mass: i64, edit: FormEdit },
@@ -581,6 +584,10 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
         ToolStep::AddTerrain(spec) => Ok(vec![("toposolid", m.add_toposolid(spec)?)]),
         ToolStep::TopoEdit { topo, step } => {
             step.run(m, *topo)?;
+            Ok(vec![])
+        }
+        ToolStep::RoofEdit(step) => {
+            step.run(m)?;
             Ok(vec![])
         }
         ToolStep::AddMeasure(spec) => {
@@ -1072,6 +1079,11 @@ pub fn compile_tool(
             let step = edit.resolve(&cx.ed.model, *topo).map_err(PlanError)?;
             cx.declared.insert(("toposolid".to_string(), *topo));
             ToolStep::TopoEdit { topo: *topo, step }
+        }
+        // the model checks the roof on the copy: a refusal leaves the plan item out
+        ToolAct::RoofEdit(step) => {
+            cx.declared.insert(("roof".to_string(), step.roof()));
+            ToolStep::RoofEdit(step.clone())
         }
         ToolAct::Measure { kind, view, anchors, label } => {
             let pins = cx.ed.model.measure_pins(anchors)?;

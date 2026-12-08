@@ -18,6 +18,7 @@
  "api.cmd.place_footings": "Paiguta iga taseme posti alla vundament",
  "api.cmd.create_terrain": "Loo maastik mõõdistuspunktidest või kaldpinnast",
  "api.cmd.edit_terrain": "Muuda maapinda: lisa, liiguta või kustuta mõõdistuspunkte või määra selle piir",
+ "api.cmd.edit_roof": "Muuda katust: rakenda kallete eelseadistus või ühenda või lahuta see",
  "api.cmd.set_material": "Määrab materjali välimuse 3D-s",
  "api.cmd.script_recipes": "Loe vabade konstruktsioonide skriptiplokke ja retsepte",
  "api.cmd.generate_block": "Kavandab hoonekvartali kruntidele ühiste kruntimisreeglitega",

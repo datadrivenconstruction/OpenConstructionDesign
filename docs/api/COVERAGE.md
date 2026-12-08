@@ -98,15 +98,15 @@ Every interactive command is one row below, with one of these kinds.
 | `arch.roof_barrel` | gap | `m.add_barrel_roof` | barrel roof dialog |
 | `arch.roof_edges` | dialog |  | roof edge elements list/properties |
 | `arch.roof_extrusion` | gap | `m.add_roof` | roof by extrusion over wall |
-| `arch.roof_gable` | gap | `m.apply_roof_preset` | applies gable preset to roof |
-| `arch.roof_gambrel` | gap | `m.apply_roof_preset` | applies gambrel preset to roof |
-| `arch.roof_hip` | gap | `m.apply_roof_preset` | applies hip preset to roof |
-| `arch.roof_join` | gap | `m.join_roof` | joins roof to target roof |
-| `arch.roof_mansard` | gap | `m.apply_roof_preset` | applies mansard preset to roof |
+| `arch.roof_gable` | api | `edit_roof:preset` | applies gable preset to roof |
+| `arch.roof_gambrel` | api | `edit_roof:preset` | applies gambrel preset to roof |
+| `arch.roof_hip` | api | `edit_roof:preset` | applies hip preset to roof |
+| `arch.roof_join` | api | `edit_roof:join` | joins roof to target roof |
+| `arch.roof_mansard` | api | `edit_roof:preset` | applies mansard preset to roof |
 | `arch.roof_opening` | api | `create_elements:host_opening` | roof opening by sketch |
-| `arch.roof_shed` | gap | `m.apply_roof_preset` | applies shed preset to roof |
+| `arch.roof_shed` | api | `edit_roof:preset` | applies shed preset to roof |
 | `arch.roof_taper` | api | `elem_set:slab.tapers` | tapered insulation on slab (a tapers row, drains included) |
-| `arch.roof_unjoin` | gap | `m.unjoin_roof` | unjoins roofs |
+| `arch.roof_unjoin` | api | `edit_roof:unjoin` | unjoins roofs |
 | `arch.room` | api | `create_elements:room` | room by point |
 | `arch.room_auto` | api | `place_rooms` | places rooms in all closed loops |
 | `arch.room_sep` | gap | `m.add_room_sep` | room separator line |

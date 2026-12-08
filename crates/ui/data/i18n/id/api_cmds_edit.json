@@ -18,6 +18,7 @@
  "api.cmd.place_footings": "Tempatkan pondasi di setiap kolom pada level",
  "api.cmd.create_terrain": "Buat medan dari titik survei atau bidang miring",
  "api.cmd.edit_terrain": "Edit medan: tambah, pindahkan, atau hapus titik survei, atau tetapkan batasnya",
+ "api.cmd.edit_roof": "Ubah atap: terapkan preset kemiringan, atau sambungkan atau lepaskan",
  "api.cmd.set_material": "Atur tampilan material dalam 3D",
  "api.cmd.script_recipes": "Baca blok skrip dan resep konstruksi bebas",
  "api.cmd.generate_block": "Rencanakan blok bangunan pada persil dengan aturan tapak bersama",

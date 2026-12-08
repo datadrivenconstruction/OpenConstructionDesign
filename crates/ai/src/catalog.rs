@@ -1216,6 +1216,24 @@ fn edit_terrain() -> Schema {
     ])
 }
 
+pub const EDIT_ROOF: &str = "edit_roof";
+pub const ROOF_PRESETS: [&str; 5] = ["gable", "hip", "shed", "mansard", "gambrel"];
+const EDIT_ROOF_HELP: &str = "Plan: change an existing roof as the roof commands do. preset sets the edge slopes of a roof drawn by its outline (gable, hip, shed, mansard, gambrel) with the slopes of the preset buttons unless slope, upper_slope or break_height are given; join makes the far end of an extruded roof follow the top of target; unjoin lets it go. Already so: no_effect. get_element shows the slopes.";
+
+fn edit_roof() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("roof", desc("roof:ID of an existing roof (query_elements with cat roof)", str_max(40))),
+        ("action", desc("preset: the edge slopes of an outline roof; join: the far end of an extruded roof follows the top of target; unjoin: it stops following", enum_(&["preset", "join", "unjoin"]))),
+        ("preset", opt(desc("preset only: gable, hip, shed, mansard (steep up to a break, flatter above) or gambrel (the same on two sides, gable ends)", enum_(&ROOF_PRESETS)))),
+        ("slope", opt(desc("preset only: slope of the eave edges in degrees, above 0 up to 85; default 30, mansard 70, gambrel 60", num()))),
+        ("upper_slope", opt(desc("mansard and gambrel only: slope above the break in degrees, default 25", num()))),
+        ("break_height", opt(desc("mansard and gambrel only: height of the break above the eaves in metres, default 1.5", num()))),
+        ("target", opt(desc("join only: roof:ID of the roof the far end follows", str_max(40)))),
+    ])
+}
+
 fn replace_type() -> Schema {
     obj(vec![
         ("title", title()),
@@ -2707,6 +2725,7 @@ static CATALOG: &[ToolSpec] = &[
     propose(ELEM_SET_TYPE, ELEM_SET_TYPE_HELP, elem_set_type).plan_item().with_effect(Effect::Overwrites),
     propose("create_terrain", "Plan: a terrain (toposolid) through survey points, or a plane over an outline at a height with a slope; the answer names it as toposolid:ID. generate_project with site.terrain \"model\" then sets the building on it.", create_terrain).plan_item().at_version(3),
     propose(EDIT_TERRAIN, EDIT_TERRAIN_HELP, edit_terrain).plan_item().with_effect(Effect::Overwrites),
+    propose(EDIT_ROOF, EDIT_ROOF_HELP, edit_roof).plan_item().with_effect(Effect::Overwrites),
     propose(MEASURE_SAVE, MEASURE_SAVE_HELP, measure_save).plan_item(),
     propose(SCOPE_SET_INTENT, SCOPE_SET_INTENT_HELP, scope_set_intent).plan_item().with_effect(Effect::Overwrites),
     propose(SCOPE_SET_FACT, SCOPE_SET_FACT_HELP, scope_set_fact).plan_item().with_effect(Effect::Overwrites),
@@ -3091,6 +3110,8 @@ mod tests {
             "elem_set_type",
             // a terrain edit moves or removes survey points and replaces the boundary
             "edit_terrain",
+            // a preset replaces the slopes the roof had; a join replaces its far end
+            "edit_roof",
             // a place may lose its own setting; a fact replaces the one before
             "scope_set_intent",
             "scope_set_fact",
@@ -3297,6 +3318,7 @@ mod tests {
         "annotate_plans",
         "create_terrain",
         "edit_terrain",
+        "edit_roof",
         "set_material",
         "elem_set",
         "elem_set_type",

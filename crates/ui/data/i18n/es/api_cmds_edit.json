@@ -29,6 +29,7 @@
  "api.cmd.annotate_plans": "Acotar y etiquetar las plantas",
  "api.cmd.create_terrain": "Crear un terreno a partir de puntos de levantamiento o de un plano inclinado",
  "api.cmd.edit_terrain": "Editar un terreno: añadir, mover o eliminar puntos topográficos, o definir su contorno",
+ "api.cmd.edit_roof": "Cambiar una cubierta: aplicar un ajuste de pendientes, o unirla o separarla",
  "api.cmd.set_material": "Define el aspecto de un material en 3D",
  "api.cmd.script_recipes": "Leer los bloques de script y las recetas de estructuras libres",
  "api.cmd.generate_block": "Planificar una manzana de edificios en parcelas con reglas de emplazamiento compartidas",

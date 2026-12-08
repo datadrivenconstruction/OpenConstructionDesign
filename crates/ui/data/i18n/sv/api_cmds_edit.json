@@ -18,6 +18,7 @@
  "api.cmd.place_footings": "Placera en grund under varje pelare på en våning",
  "api.cmd.create_terrain": "Skapa terräng från mätpunkter eller ett lutande plan",
  "api.cmd.edit_terrain": "Redigera en terräng: lägg till, flytta eller ta bort mätpunkter, eller ange dess gräns",
+ "api.cmd.edit_roof": "Ändra ett tak: använd en lutningsmall, eller anslut eller lossa det",
  "api.cmd.set_material": "Ange hur ett material ser ut i 3D",
  "api.cmd.script_recipes": "Läs skriptbyggstenar och recept för fria konstruktioner",
  "api.cmd.generate_block": "Planera ett kvarter med byggnader på tomter med gemensamma platsregler",

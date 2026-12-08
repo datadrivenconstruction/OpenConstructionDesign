@@ -18,6 +18,7 @@
  "api.cmd.place_footings": "Sijoita perustus jokaisen tason pilarin alle",
  "api.cmd.create_terrain": "Luo maasto mittauspisteistä tai kaltevasta tasosta",
  "api.cmd.edit_terrain": "Muokkaa maastoa: lisää, siirrä tai poista mittauspisteitä tai aseta sen raja",
+ "api.cmd.edit_roof": "Muuta kattoa: käytä kaltevuuspohjaa tai liitä tai irrota se",
  "api.cmd.set_material": "Aseta materiaalin ulkoasu 3D:ssä",
  "api.cmd.script_recipes": "Lue vapaiden rakenteiden skriptilohkot ja reseptit",
  "api.cmd.generate_block": "Suunnittele rakennuskortteli tonteille yhteisillä tonttisäännöillä",

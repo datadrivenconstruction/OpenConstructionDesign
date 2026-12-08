@@ -29,6 +29,7 @@
  "api.cmd.annotate_plans": "Grundrisse bemaßen und beschriften",
  "api.cmd.create_terrain": "Gelände aus Vermessungspunkten oder einer geneigten Ebene erstellen",
  "api.cmd.edit_terrain": "Gelände bearbeiten: Vermessungspunkte hinzufügen, verschieben oder löschen oder die Begrenzung festlegen",
+ "api.cmd.edit_roof": "Dach ändern: eine Neigungsvorlage anwenden oder das Dach anschließen oder lösen",
  "api.cmd.set_material": "Darstellung eines Materials in 3D festlegen",
  "api.cmd.script_recipes": "Bausteine und Rezepte freier Konstruktionen aus Skripten lesen",
  "api.cmd.generate_block": "Gebäudeblock auf Grundstücken mit gemeinsamen Grundstücksregeln planen",

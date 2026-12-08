@@ -600,18 +600,37 @@ pub fn delete_elems(ed: &mut Editor, es: &[Elem]) -> bool {
 
 // ---------------------------------------------------------------- registration
 
-fn preset(app: &mut EditorApp, p: Preset) {
-    let Some(roof) = need_roof(&mut app.ed) else {
-        return;
-    };
-    let (slope, upper, brk) = match p {
+/// Slope, upper slope and break height of a preset button; the assistant's `edit_roof` uses the same.
+pub fn preset_defaults(p: Preset) -> (f64, Option<f64>, f64) {
+    match p {
         Preset::Mansard => (70.0, Some(25.0), 1.5),
         Preset::Gambrel => (60.0, Some(25.0), 1.5),
         _ => (30.0, None, 0.0),
-    };
-    run(&mut app.ed, "roof_edge.done", move |m| {
+    }
+}
+
+/// A preset button on `roof`: one undo step.
+pub fn apply_preset(ed: &mut Editor, roof: i64, p: Preset) -> bool {
+    let (slope, upper, brk) = preset_defaults(p);
+    run(ed, "roof_edge.done", move |m| {
         m.apply_roof_preset(roof, p, slope, upper, brk)
-    });
+    })
+}
+
+/// The far end of extruded `roof` follows the top of `target`, as the join click does: one undo step.
+pub fn join(ed: &mut Editor, roof: i64, target: i64) -> bool {
+    run(ed, "roof_edge.done", move |m| m.join_roof(roof, target))
+}
+
+/// The unjoin button on `roof`: one undo step.
+pub fn unjoin(ed: &mut Editor, roof: i64) -> bool {
+    run(ed, "roof_edge.done", move |m| m.unjoin_roof(roof))
+}
+
+fn preset(app: &mut EditorApp, p: Preset) {
+    if let Some(roof) = need_roof(&mut app.ed) {
+        apply_preset(&mut app.ed, roof, p);
+    }
 }
 
 fn h_join(app: &mut EditorApp) {
@@ -622,7 +641,7 @@ fn h_join(app: &mut EditorApp) {
 
 fn h_unjoin(app: &mut EditorApp) {
     if let Some(roof) = need_roof(&mut app.ed) {
-        run(&mut app.ed, "roof_edge.done", move |m| m.unjoin_roof(roof));
+        unjoin(&mut app.ed, roof);
     }
 }
 
@@ -735,7 +754,7 @@ fn click(ed: &mut Editor, st: &mut State, p: V2) -> bool {
                 ed.say(Severity::Refusal, t("roof_edge.need_roof"));
                 return true;
             };
-            !run(ed, "roof_edge.done", move |m| m.join_roof(roof, target))
+            !join(ed, roof, target)
         }
         Pending::Skylight => {
             let Some(roof) = roof_at(ed, p, None) else {

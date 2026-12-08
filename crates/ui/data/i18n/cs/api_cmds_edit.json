@@ -18,6 +18,7 @@
  "api.cmd.place_footings": "Umístit patku pod každý sloup podlaží",
  "api.cmd.create_terrain": "Vytvořit terén z bodů měření nebo ze šikmé roviny",
  "api.cmd.edit_terrain": "Upravit terén: přidat, přesunout nebo odstranit body zaměření, případně nastavit hranici",
+ "api.cmd.edit_roof": "Upravit střechu: použít předvolbu sklonů nebo ji připojit či odpojit",
  "api.cmd.set_material": "Nastavit vzhled materiálu ve 3D",
  "api.cmd.script_recipes": "Přečíst stavební bloky skriptů a postupy volných konstrukcí",
  "api.cmd.generate_block": "Naplánovat blok budov na pozemcích se společnými pravidly lokality",

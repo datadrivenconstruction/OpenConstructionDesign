@@ -17826,6 +17826,173 @@
       "version": 1
     },
     {
+      "destructive": true,
+      "id": "edit_roof",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "description": "preset: the edge slopes of an outline roof; join: the far end of an extruded roof follows the top of target; unjoin: it stops following",
+            "enum": [
+              "preset",
+              "join",
+              "unjoin"
+            ],
+            "type": "string"
+          },
+          "break_height": {
+            "description": "mansard and gambrel only: height of the break above the eaves in metres, default 1.5",
+            "type": "number"
+          },
+          "preset": {
+            "description": "preset only: gable, hip, shed, mansard (steep up to a break, flatter above) or gambrel (the same on two sides, gable ends)",
+            "enum": [
+              "gable",
+              "hip",
+              "shed",
+              "mansard",
+              "gambrel"
+            ],
+            "type": "string"
+          },
+          "roof": {
+            "description": "roof:ID of an existing roof (query_elements with cat roof)",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "slope": {
+            "description": "preset only: slope of the eave edges in degrees, above 0 up to 85; default 30, mansard 70, gambrel 60",
+            "type": "number"
+          },
+          "target": {
+            "description": "join only: roof:ID of the roof the far end follows",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "title": {
+            "description": "Item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "upper_slope": {
+            "description": "mansard and gambrel only: slope above the break in degrees, default 25",
+            "type": "number"
+          },
+          "why": {
+            "description": "One-sentence reason, for the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "roof",
+          "action"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: change an existing roof as the roof commands do. preset sets the edge slopes of a roof drawn by its outline (gable, hip, shed, mansard, gambrel) with the slopes of the preset buttons unless slope, upper_slope or break_height are given; join makes the far end of an extruded roof follow the top of target; unjoin lets it go. Already so: no_effect. get_element shows the slopes.",
+      "surface": "all",
+      "text": "api.cmd.edit_roof",
+      "version": 1
+    },
+    {
       "destructive": false,
       "id": "measure_save",
       "input": {
