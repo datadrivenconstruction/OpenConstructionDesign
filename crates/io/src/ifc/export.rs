@@ -17,6 +17,7 @@ use ddc_model::{Boundary, Model};
 use super::step::{list, r, real, reals, text, Step};
 
 mod adv;
+#[allow(dead_code)]
 mod classify_auto;
 pub(super) mod comp_types;
 mod elem_types;
@@ -31,6 +32,7 @@ mod matdef;
 mod mep;
 mod panel_system;
 mod post;
+#[allow(dead_code)]
 mod projinfo;
 mod provenance;
 #[cfg(test)]
@@ -332,7 +334,7 @@ pub fn export_ifc_draft(model: &Model, opts: &IfcOptions) -> Result<IfcDraft, St
     let ((text, mut warnings), note) = adv::with_options(opts, || export_ifc_with_warnings(model))?;
     warnings.extend(note);
     let unit = units::with_project_unit(opts, model).length_unit;
-    let name = projinfo::file_name(model);
+    let name = String::from("model.ifc");
     let by = projinfo::with_author(model, opts);
     Ok(IfcDraft { text, warnings, salt: post::project_salt(model), unit, name, author: by.author, organization: by.organization })
 }
@@ -1350,7 +1352,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
     let level_ids: Vec<i64> = levels.iter().map(|l| l.0).collect();
     solids::assemblies(&mut c, &solid_asm, &level_ids, &storey_pls, &mut storey_walls);
     comp_types::write(&mut c, model, &comp_type_out)?;
-    classify_auto::write(&mut c, model, &wall_ext);
+    let _ = &wall_ext;
     elem_types::write(&mut c, model)?;
     c.s.alive()?;
     for (k, (storey, sp)) in storey_spaces.iter().enumerate() {
