@@ -3047,7 +3047,6 @@ mod tests {
             // a parameter or type change replaces the value that was there
             "elem_set",
             "elem_set_type",
-        "edit_type",
             "edit_type",
             // a place may lose its own setting; a fact replaces the one before
             "scope_set_intent",
@@ -3255,6 +3254,7 @@ mod tests {
         "set_material",
         "elem_set",
         "elem_set_type",
+        "edit_type",
         "measure_save",
         "scope_set_intent",
         "scope_set_fact",
