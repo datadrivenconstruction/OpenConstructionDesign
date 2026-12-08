@@ -7,6 +7,7 @@
 
 use crate::edit3d::grips::{ceiling_spec, opening_row, wall_spec};
 use crate::geom_props::{ceiling_edit, curtain_edit, room_spec, wall_edit};
+use crate::struct_props::truss_panels;
 use ddc_model::{
     AnnoShape, BeamJoin, BeamLayout, CompHost, Error, FootingStep, Just, MepShape, Model, RailingHost, RebarFaces,
     RebarHook, RebarLayout, RebarPath, RebarPos, RebarShape, RoofKind, SlabSlope, SolidIfc, StairShape, Swing,
@@ -1008,10 +1009,19 @@ pub static FIELDS: &[Field] = &[
     field!("brace", "b", "point", "m", ["bx", "by", "bz"], |m, id| Ok(m.brace(id)?.b.text()), |m, id, t| brace_end(m, id, t, false)),
     level!("truss", Model::truss, Model::update_truss),
     choice!("truss", "web", WEBS, Model::truss, Model::update_truss, web),
-    choice!("truss", "chord", CHORDS, Model::truss, Model::update_truss, chord),
+    field!("truss", "chord", "choice", "", ["chord"], |m, id| Ok(m.truss(id)?.chord.text().to_string()), |m, id, t| {
+        let mut s = m.truss(id)?;
+        s.chord = word(t, CHORDS, |x| x.text())?;
+        s.panels = truss_panels(s.panels, s.chord);
+        m.update_truss(id, &s)
+    }),
     plain!("truss", "a", "point", "m", ["a", "ax", "ay", "az"], Model::truss, Model::update_truss, a),
     plain!("truss", "b", "point", "m", ["b", "bx", "by", "bz"], Model::truss, Model::update_truss, b),
-    plain!("truss", "panels", "int", "", ["panels"], Model::truss, Model::update_truss, panels),
+    field!("truss", "panels", "int", "", ["panels"], |m, id| Ok(m.truss(id)?.panels.text()), |m, id, t| {
+        let mut s = m.truss(id)?;
+        s.panels = truss_panels(read(t)?, s.chord);
+        m.update_truss(id, &s)
+    }),
     plain!("truss", "chord_type", "int", "member type id", ["chord_type"], Model::truss, Model::update_truss, chord_type),
     plain!("truss", "web_type", "int", "member type id", ["web_type"], Model::truss, Model::update_truss, web_type),
     level!("beam_system", Model::beam_system, Model::update_beam_system),
