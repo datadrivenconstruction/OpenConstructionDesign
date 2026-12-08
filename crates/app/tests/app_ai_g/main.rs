@@ -37,6 +37,7 @@ mod e2e_ai_opening_array;
 mod e2e_ai_mesh_rotate;
 mod e2e_ai_modify;
 mod e2e_ai_modify_mass;
+mod e2e_ai_mep_link_parity;
 mod e2e_ai_opening_along;
 mod e2e_ai_parity_em27;
 mod e2e_ai_roof_edge_parity;
