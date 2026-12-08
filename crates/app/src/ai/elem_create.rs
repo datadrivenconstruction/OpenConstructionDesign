@@ -12,7 +12,7 @@ use super::session::{Core, Done};
 use super::tools_write::{f, level_of, p2, p3, pos, ring, rings, text_field};
 use ddc_ai::CallCx;
 use ddc_model::{
-    AnnoShape, AnnoView, BeamLayout, BeamSystemSpec, BraceSpec, DimKind, DimRef, DimSpec, Error,
+    AnalyticalAdj, AnnoShape, AnnoView, BeamLayout, BeamSystemSpec, BraceSpec, DimKind, DimRef, DimSpec, Error,
     FootingSpec, FootingStep, Just, Model, RaftSpec, RailingHost, RailingSpec, RampSpec, RebarFaces,
     RebarHook, RebarLayout, RebarPath, RebarPos, RebarSetSpec, RebarShape, RegionFill, SepSpec,
     StripFootingSpec, TextNote, TrussChord, TrussSpec, TrussWeb, TypeScope, ZoneSpec,
@@ -41,8 +41,12 @@ const KINDS: &[(&str, &[&str])] = &[
     ),
     (
         "anno",
-        &["kind", "at", "text", "points", "closed", "ring", "holes", "fill", "boundary", "gray", "deg", "step_mm", "mark"],
+        &[
+            "kind", "at", "text", "points", "closed", "ring", "holes", "fill", "boundary", "gray", "deg", "step_mm", "mark",
+            "def", "to", "rotation", "flip", "head",
+        ],
     ),
+    ("analytical_adj", &["member", "member_kind", "start", "end", "release_start", "release_end"]),
     ("dim", &["kind", "refs", "dir", "side", "offset"]),
 ];
 
@@ -79,10 +83,18 @@ pub fn fields(word: &str) -> Option<J> {
             "free: a [x,y,z], b [x,y,z] in the axes of the host, hooks",
         ],
         "anno" => &[
-            "kind text|line|region|cloud (text), drawn in the plan of the level",
+            "kind text|line|region|cloud|detail|spot_elev|spot_coord (text), drawn in the plan of the level",
             "text: at [x,y], text", "line: points [[x,y],...], closed",
             "region: ring, holes, fill solid|mask|hatch (solid), gray 0-255 (128), deg (45), step_mm (2), boundary",
             "cloud: ring, mark",
+            "detail: def (detail component name or id, default the first), at [x,y]; a fixed one: rotation degrees (0); a stretched or repeated one: to [x,y], its end; flip",
+            "spot_elev, spot_coord: at [x,y] the point, head [x,y] where the label sits",
+        ],
+        "analytical_adj" => &[
+            "member ref: column, beam, brace, wall or floor",
+            "start [dx,dy,dz], end [dx,dy,dz]: offsets of the axis ends (0)",
+            "release_start, release_end: default|fixed|pinned (default)",
+            "a member has one adjustment: a new one replaces it",
         ],
         "dim" => &[
             "kind linear|angular|radial|arc|spot (linear)",
@@ -163,6 +175,14 @@ pub fn resolved(cx: &CompileCx<'_>, items: &[Map<String, J>]) -> Result<Vec<Map<
             o.insert("host_kind".into(), json!(word));
             o.insert("host".into(), json!(k.id));
         }
+        if let Some(J::String(s)) = o.get("member").cloned() {
+            let k = resolve_ref(cx, &ElRef::parse(&s)?)?;
+            let Some(kind) = adj_kind(k.table()) else {
+                return Err(PlanError(format!("{s} has no analytical axis: name a column, beam, brace, wall or floor")));
+            };
+            o.insert("member_kind".into(), json!(kind));
+            o.insert("member".into(), json!(k.id));
+        }
         if let Some(J::Array(refs)) = o.get_mut("refs") {
             for r in refs.iter_mut().filter_map(J::as_object_mut) {
                 for k in ["wall", "opening", "grid"] {
@@ -174,6 +194,18 @@ pub fn resolved(cx: &CompileCx<'_>, items: &[Map<String, J>]) -> Result<Vec<Map<
         }
     }
     Ok(out)
+}
+
+/// The analytical kind of an element table (`set_analytical_adj` names columns `column`).
+fn adj_kind(table: &str) -> Option<&'static str> {
+    Some(match table {
+        "col" => "column",
+        "beam" => "beam",
+        "brace" => "brace",
+        "wall" => "wall",
+        "slab" => "slab",
+        _ => return None,
+    })
 }
 
 /// Creates the items; their rows.
@@ -313,7 +345,7 @@ fn note(at: (f64, f64), text: &str) -> TextNote {
     n
 }
 
-fn anno(o: &J) -> Result<AnnoShape, Error> {
+fn anno(m: &Model, o: &J) -> Result<AnnoShape, Error> {
     let outline = |k: &str| ring(&o[k], k).map_err(Error::Invalid);
     Ok(match word(o, "kind", "text")? {
         "text" => AnnoShape::Text(note(p2(&o["at"], "at").map_err(Error::Invalid)?, o["text"].as_str().unwrap_or_default())),
@@ -337,8 +369,58 @@ fn anno(o: &J) -> Result<AnnoShape, Error> {
             AnnoShape::Region { rings: all, fill, boundary: o["boundary"].as_bool().unwrap_or(true) }
         }
         "cloud" => AnnoShape::Cloud { ring: outline("ring")?, mark: text_field(o, "mark").map_err(Error::Invalid)? },
-        w => return Err(unknown("kind", w, "text, line, region, cloud")),
+        k @ ("spot_elev" | "spot_coord") => {
+            let at = p2(&o["at"], "at").map_err(Error::Invalid)?;
+            let head = if o["head"].is_null() { at } else { p2(&o["head"], "head").map_err(Error::Invalid)? };
+            crate::annot_text::spot_shape(k == "spot_elev", at, head)
+        }
+        "detail" => detail(m, o)?,
+        w => return Err(unknown("kind", w, "text, line, region, cloud, detail, spot_elev, spot_coord")),
     })
+}
+
+/// A detail component as the detail tool places it: one point for a fixed one, two for the others.
+fn detail(m: &Model, o: &J) -> Result<AnnoShape, Error> {
+    let defs = m.detail_defs()?;
+    let want = match &o["def"] {
+        J::Null => None,
+        J::String(s) => {
+            let t = s.trim();
+            let id = t.strip_prefix("detail:").unwrap_or(t).parse::<i64>().ok();
+            let d = defs.iter().find(|d| Some(d.id) == id || d.name.trim().eq_ignore_ascii_case(t));
+            let names: Vec<&str> = defs.iter().map(|d| d.name.as_str()).take(30).collect();
+            Some(d.ok_or_else(|| Error::Invalid(format!("no detail component {t}: use one of {}", names.join(", "))))?.id)
+        }
+        v => Some(v.as_i64().ok_or_else(|| Error::Invalid("def must be a detail component name or id".into()))?),
+    };
+    let def = crate::annot_text::chosen_def(&defs, want)
+        .filter(|d| want.is_none_or(|w| d.id == w))
+        .ok_or_else(|| Error::Invalid("no such detail component".into()))?;
+    let at = p2(&o["at"], "at").map_err(Error::Invalid)?;
+    let to = if o["to"].is_null() { None } else { Some(p2(&o["to"], "to").map_err(Error::Invalid)?) };
+    let rot = f(o, "rotation", 0.0).map_err(Error::Invalid)?;
+    let flip = o["flip"].as_bool().unwrap_or(false);
+    crate::annot_text::detail_shape(def, at, to, rot, flip).ok_or_else(|| {
+        Error::Invalid(format!("{} is stretched or repeated: give to [x,y], its end, away from at", def.name))
+    })
+}
+
+/// The axis adjustment of one member, through the axis panel's own call; its row.
+fn axis(m: &mut Model, o: &J) -> Result<i64, Error> {
+    let bad = Error::Invalid;
+    let kind = o["member_kind"].as_str().ok_or_else(|| bad("member must name a column, beam, brace, wall or floor".into()))?;
+    let host = o["member"].as_i64().ok_or_else(|| bad("member must be a reference".into()))?;
+    let off = |k: &str| if o[k].is_null() { Ok((0.0, 0.0, 0.0)) } else { p3(&o[k], k).map_err(Error::Invalid) };
+    let rel = |k: &str| match &o[k] {
+        J::Null => Ok(None),
+        v => crate::elem::fields::an_release_read(v.as_str().ok_or_else(|| bad(format!("{k} must be text")))?),
+    };
+    let adj = AnalyticalAdj { start: off("start")?, end: off("end")?, release_start: rel("release_start")?, release_end: rel("release_end")? };
+    if adj == AnalyticalAdj::default() {
+        return Err(bad("this adjustment changes nothing: give start, end or a release".into()));
+    }
+    crate::elem::rebar::put_axis(m, kind, host, adj)?;
+    Ok(m.sql().query_row("SELECT id FROM analytical_adj WHERE kind=?1 AND ref=?2", rusqlite::params![kind, host], |r| r.get(0))?)
 }
 
 fn dim_ref(r: &J) -> Result<DimRef, Error> {
@@ -545,7 +627,11 @@ fn place(m: &mut Model, table: &str, o: &J) -> Result<i64, Error> {
             let s = rebar_set(m, o)?;
             m.add_rebar_sets(&[s])?.first().copied().ok_or_else(|| bad("no rebar set was made".into()))
         }
-        "anno" => m.add_anno(AnnoView::Plan(level), &anno(o)?, None, None),
+        "anno" => {
+            let shape = anno(m, o)?;
+            crate::annot_text::put(m, AnnoView::Plan(level), &shape, None, None)
+        }
+        "analytical_adj" => axis(m, o),
         "dim" => m.add_dims(&[dim(o, level)?])?.first().copied().ok_or_else(|| bad("no dimension was made".into())),
         other => Err(bad(format!("{other} cannot be created here"))),
     }

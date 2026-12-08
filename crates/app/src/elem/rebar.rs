@@ -551,13 +551,16 @@ fn release_row(
 /// One change of the axis of a host as one undo step; an empty adjustment puts the axis back on
 /// its host.
 pub fn commit_axis(ed: &mut Editor, kind: &'static str, host: i64, adj: AnalyticalAdj) {
-    let op = OpFn(Arc::new(move |m: &mut Model| {
-        m.set_analytical_adj(kind, &[host], adj)
-    }));
+    let op = OpFn(Arc::new(move |m: &mut Model| put_axis(m, kind, host, adj)));
     ed.status = Some(match ed.run_op(op) {
         Ok(()) => tr("geom.changed", &[]),
         Err(e) => tr("geom.not_changed", &[("e", e.to_string().as_str())]),
     });
+}
+
+/// Stores the axis adjustment of one host, as the axis panel commits it.
+pub fn put_axis(m: &mut Model, kind: &str, host: i64, adj: AnalyticalAdj) -> Result<(), ddc_model::Error> {
+    m.set_analytical_adj(kind, &[host], adj)
 }
 
 /// Panel part of a selected analytical member: offsets of its two ends and their releases.

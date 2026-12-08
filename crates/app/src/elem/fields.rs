@@ -383,7 +383,7 @@ fn an_release(r: Option<ddc_model::AnRelease>) -> String {
     r.map_or("default", |r| r.name()).to_string()
 }
 
-fn an_release_read(t: &str) -> Result<Option<ddc_model::AnRelease>, Error> {
+pub(crate) fn an_release_read(t: &str) -> Result<Option<ddc_model::AnRelease>, Error> {
     match t.trim() {
         "default" => Ok(None),
         w => ddc_model::AnRelease::parse(w)

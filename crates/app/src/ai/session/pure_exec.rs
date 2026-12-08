@@ -164,3 +164,7 @@ mod create_type_v1_tests;
 #[cfg(test)]
 #[path = "read_args_tests.rs"]
 mod read_args_tests;
+
+#[cfg(test)]
+#[path = "create_rest_tests.rs"]
+mod create_rest_tests;

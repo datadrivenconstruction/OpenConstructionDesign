@@ -18,7 +18,7 @@ ai.settings	dialog	-	opens AI settings
 ai.show_draft	view	-	shows draft preview in scene
 ai.what_sent	dialog	-	shows data sent to model
 ann.cloud	api	add_revision_cloud	revision cloud annotation
-ann.detail	gap	m.add_anno	detail region annotation
+ann.detail	api	create_elements:anno	detail region annotation
 ann.detail_line	gap	m.add_anno	detail line annotation
 ann.dim	gap	m.add_dims	linear dimension tool
 ann.dim_angular	gap	m.add_dims	angular dimension tool
@@ -29,8 +29,8 @@ ann.leader	gap	m.add_anno	leader annotation
 ann.legend	dialog	-	opens legends window; edits inside via add_legend
 ann.number	gap	m.set_mark	assigns element mark numbers
 ann.region	gap	m.add_anno	filled region annotation
-ann.spot_coord	gap	m.add_anno	spot coordinate annotation
-ann.spot_elev	gap	m.add_anno	spot elevation annotation
+ann.spot_coord	api	create_elements:anno	spot coordinate annotation
+ann.spot_elev	api	create_elements:anno	spot elevation annotation
 ann.tag	gap	m.tag_element	tags element
 ann.tag_all	api	annotate_plans	tags all elements by category
 ann.text	gap	m.add_anno	text note annotation
