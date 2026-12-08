@@ -32,5 +32,8 @@
  "api.cmd.set_view_crop": "Angi eller fjern beskjæringsområdet for en visning",
  "api.cmd.set_view_props": "Endre målestokk, detaljnivå, visningsområde, fjernbeskjæring eller mal for en visning",
  "api.cmd.create_section": "Opprett en snittvisning langs en linje",
- "api.cmd.create_views": "Opprett fasader mot himmelretningene eller en kopi av et ark"
+ "api.cmd.create_views": "Opprett fasader mot himmelretningene eller en kopi av et ark",
+ "api.cmd.add_dims": "Legg til mål",
+ "api.cmd.tag_elements": "Merk elementer",
+ "api.cmd.add_annotation": "Legg til en merknad eller annotasjon"
 }

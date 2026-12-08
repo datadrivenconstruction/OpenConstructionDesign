@@ -26,5 +26,8 @@
  "api.cmd.set_view_crop": "Set or clear the crop region of a view",
  "api.cmd.set_view_props": "Change a view's scale, detail level, view range, far clip or template",
  "api.cmd.create_section": "Create a section view along a line",
- "api.cmd.create_views": "Create the compass elevations or a copy of a sheet"
+ "api.cmd.create_views": "Create the compass elevations or a copy of a sheet",
+ "api.cmd.add_dims": "Add dimensions",
+ "api.cmd.tag_elements": "Tag elements",
+ "api.cmd.add_annotation": "Add a note or annotation"
 }

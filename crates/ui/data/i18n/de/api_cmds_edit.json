@@ -39,5 +39,8 @@
  "api.cmd.set_view_props": "Maßstab, Detailgrad, Ansichtsbereich, ferne Begrenzung oder Vorlage einer Ansicht ändern",
  "api.cmd.create_section": "Eine Schnittansicht entlang einer Linie erstellen",
  "api.cmd.edit_type": "Typ bearbeiten: Kopie, Name, Schichten, Umschlag, Parameter oder TGA-Größen",
- "api.cmd.create_views": "Ansichten nach Himmelsrichtungen oder eine Kopie eines Plans erstellen"
+ "api.cmd.create_views": "Ansichten nach Himmelsrichtungen oder eine Kopie eines Plans erstellen",
+ "api.cmd.add_dims": "Bemaßung hinzufügen",
+ "api.cmd.tag_elements": "Elemente beschriften",
+ "api.cmd.add_annotation": "Notiz oder Beschriftung hinzufügen"
 }

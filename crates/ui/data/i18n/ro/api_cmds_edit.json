@@ -32,5 +32,8 @@
  "api.cmd.set_view_crop": "Setează sau elimină regiunea de decupare a unei vederi",
  "api.cmd.set_view_props": "Modifică scara, nivelul de detaliu, intervalul vederii, decuparea în adâncime sau șablonul unei vederi",
  "api.cmd.create_section": "Creează o vedere de secțiune de-a lungul unei linii",
- "api.cmd.create_views": "Creați fațadele pe puncte cardinale sau o copie a unei planșe"
+ "api.cmd.create_views": "Creați fațadele pe puncte cardinale sau o copie a unei planșe",
+ "api.cmd.add_dims": "Adaugă cote",
+ "api.cmd.tag_elements": "Etichetează elemente",
+ "api.cmd.add_annotation": "Adaugă o notă sau o adnotare"
 }

@@ -199,6 +199,8 @@ pub enum ToolAct {
     /// Copies of a door or window along its wall, as the Distribute tool lays them
     /// (`modify_tools::distribute::apply`).
     Distribute { opening: i64, n: usize, mode: ddc_model::DistMode, link: bool },
+    /// Dimensions, tags and notes (`draft_cmds`).
+    Draft(super::draft_cmds::DraftAct),
 }
 
 /// A resolved step: every value fixed on the copy, so Apply replays exactly the preview.
@@ -256,6 +258,7 @@ pub enum ToolStep {
     },
     RenameType { kind: ddc_model::TypeKind, id: i64, name: String },
     Distribute { opening: i64, n: usize, mode: ddc_model::DistMode, link: bool },
+    Draft(super::draft_cmds::DraftStep),
 }
 
 /// The model target of a plan key; `None` for a category the modify tools do not change.
@@ -642,6 +645,7 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             crate::modify_tools::distribute::apply(m, *opening, *n, *mode, *link)?;
             Ok(ids(m)?.into_iter().filter(|id| !before.contains(id)).map(|id| ("opening", id)).collect())
         }
+        ToolStep::Draft(s) => super::draft_cmds::run(m, s),
         ToolStep::TimelineFamily { mass, name } => {
             Ok(vec![("comp_family", crate::elem::history::to_family(m, *mass, name)?.0)])
         }
@@ -1120,6 +1124,7 @@ pub fn compile_tool(
             cx.declared.insert(("opening".to_string(), *opening));
             ToolStep::Distribute { opening: *opening, n: *n, mode: *mode, link: *link }
         }
+        ToolAct::Draft(d) => ToolStep::Draft(super::draft_cmds::resolve(cx, d)?),
         ToolAct::SetMaterial { name, look, color, texture, surface } => {
             material_step(&cx.ed.model, name, look.as_deref(), *color, texture.as_ref(), surface)?
         }
