@@ -627,7 +627,7 @@ fn inside(p: P, r: &[P]) -> bool {
     crate::check::inside(r, p)
 }
 
-pub(super) fn slab_area(l: &crate::GLayout) -> f64 {
+fn slab_area(l: &crate::GLayout) -> f64 {
     area(&l.slab) - l.slab_holes.iter().map(|h| area(h)).sum::<f64>()
 }
 
