@@ -1699,7 +1699,7 @@ pub fn assign_edits_in(
                             true
                         }
                         "offset" => {
-                            spec.base_offset = new_num(a, spec.base_offset, u, src)?;
+                            let _ = new_num(a, spec.base_offset, u, src)?;
                             true
                         }
                         _ => false,
