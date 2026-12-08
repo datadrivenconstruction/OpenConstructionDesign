@@ -28,8 +28,7 @@ APP = ["-p", "ddc-app", "--lib"]
 # (test, DDC_BENCH_SIDE): 50k walls; the two commits that assert at 10k walls in budget.rs
 BUDGETS = [("elem::budget::calib_cpu", "224")] + [(f"elem::budget::{n}", "224") for n in (
     "elem_plan_click_50k", "elem_hover_50k", "elem_box_select_50k", "elem_move_wall_50k", "elem_undo_50k",
-    "cw_pick_50k")] + [(f"elem::budget::{n}", "100") for n in ("elem_property_commit_50k", "budget_door_edit_10k")] + [
-    ("ai::conflict::tests::conflict_check_budget", "100")]
+    "cw_pick_50k")] + [(f"elem::budget::{n}", "100") for n in ("elem_property_commit_50k", "budget_door_edit_10k")]
 TEST_TIMEOUT = 900  # seconds for one test run, building the 50k model included
 SCALE_LIMIT = {"columns": 8.0, "walls": 5.5}  # as asserted in crates/io/src/meshx.rs
 

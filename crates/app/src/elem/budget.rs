@@ -57,7 +57,7 @@ fn big() -> (Editor, i64) {
 }
 
 /// `bench.ps1` reads `bench_secs=`: the median leaves out building the model.
-pub(crate) fn report(name: &str, target_ms: f64, mut samples: Vec<f64>) {
+fn report(name: &str, target_ms: f64, mut samples: Vec<f64>) {
     samples.sort_by(f64::total_cmp);
     let secs = samples[samples.len() / 2];
     println!("{name}: min {:.3} max {:.3} ms", samples[0] * 1e3, samples[samples.len() - 1] * 1e3);

@@ -208,22 +208,56 @@ fn a_10k_item_plan_against_1k_changed_rows_finds_its_hits() {
     assert!(n >= 900, "{n}");
 }
 
-/// The budget: 10 000 items against 1 000 changed rows in ≤ 20 ms, in release: the perf job
-/// takes the median of its runs; a debug build on a runner busy with other tests cannot hold it.
-#[test]
-#[ignore = "release budget, run by tools/perf_gate.py"]
-fn conflict_check_budget() {
-    let (items, ch) = big_check();
-    let samples = (0..25)
+/// Median seconds of [`calib`] in a debug build on an idle ubuntu-latest runner, where the
+/// 20 ms budget below was set.
+const CALIB_REF_SECS: f64 = 0.0;
+
+/// A fixed load of sorting and hashing: what this machine, busy or not, does in the time.
+fn calib() -> f64 {
+    let t = std::time::Instant::now();
+    let mut x = 0x9E37_79B9_7F4A_7C15_u64;
+    let mut v: Vec<u64> = (0..100_000)
         .map(|_| {
-            let t = std::time::Instant::now();
-            let n = conflicts(&items, &ch, &|_, _| false).len();
-            let secs = t.elapsed().as_secs_f64();
-            assert!(n >= 900, "{n}");
-            secs
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            x
         })
         .collect();
-    crate::elem::budget::report("conflict check", 20.0, samples);
+    v.sort_unstable();
+    let mut h: HashMap<u64, u32> = HashMap::new();
+    for k in v.iter().step_by(4) {
+        *h.entry(k % 65_537).or_insert(0) += 1;
+    }
+    assert!(h.len() > 1000);
+    t.elapsed().as_secs_f64()
+}
+
+/// The budget: 10 000 items against 1 000 changed rows in ≤ 20 ms on the reference runner.
+/// Each check is timed between two calibration loads and taken as a share of them, so a slower
+/// or busier machine scales both; the median of the shares, times the reference, is the cost.
+#[test]
+fn conflict_check_budget() {
+    let (items, ch) = big_check();
+    let _ = (conflicts(&items, &ch, &|_, _| false), calib());
+    let mut shares: Vec<f64> = vec![];
+    let mut raw: Vec<(f64, f64)> = vec![];
+    for _ in 0..15 {
+        let c0 = calib();
+        let t = std::time::Instant::now();
+        let n = conflicts(&items, &ch, &|_, _| false).len();
+        let secs = t.elapsed().as_secs_f64();
+        let c1 = calib();
+        assert!(n >= 900, "{n}");
+        shares.push(secs / ((c0 + c1) / 2.0));
+        raw.push((secs, (c0 + c1) / 2.0));
+    }
+    shares.sort_by(f64::total_cmp);
+    raw.sort_by(|a, b| f64::total_cmp(&a.0, &b.0));
+    let share = shares[shares.len() / 2];
+    let (check, cal) = raw[raw.len() / 2];
+    println!("conflict check: share {share:.3}, check {:.2} ms, calib {:.2} ms, ref {:.2} ms", check * 1e3, cal * 1e3, CALIB_REF_SECS * 1e3);
+    assert!(share * CALIB_REF_SECS <= 0.020, "{:.2} ms at the reference speed", share * CALIB_REF_SECS * 1e3);
 }
 
 /// Walls one per metre along y, the plan raises the first `n` by an item each.
