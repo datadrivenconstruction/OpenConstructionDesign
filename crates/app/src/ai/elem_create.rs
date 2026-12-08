@@ -104,12 +104,6 @@ pub fn fields(word: &str) -> Option<J> {
             "detail: def (detail component name or id, default the first), at [x,y]; a fixed one: rotation degrees (0); a stretched or repeated one: to [x,y], its end; flip",
             "spot_elev, spot_coord: at [x,y] the point, head [x,y] where the label sits",
         ],
-        "analytical_adj" => &[
-            "member ref: column, beam, brace, wall or floor",
-            "start [dx,dy,dz], end [dx,dy,dz]: offsets of the axis ends (0)",
-            "release_start, release_end: default|fixed|pinned (default)",
-            "a member has one adjustment: a new one replaces it",
-        ],
         "dim" => &[
             "kind linear|angular|radial|arc|spot (linear)",
             "refs: [x,y], or {wall, end 0|1, face 0|1 (no face: the axis)}, {opening, edge 0|1, face}, {grid, wall}, {wall} (its axis), {wall, face} (an arc wall), {wall, top true|false}",
