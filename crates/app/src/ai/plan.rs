@@ -1675,7 +1675,9 @@ fn route_fam_params<'a>(
                 continue;
             };
             let key = a.key.trim().to_lowercase();
-            let Some(p) = f.params.iter().find(|p| p.name.to_lowercase() == key) else {
+            // the key arrives canonical (Tag reads as mark): match the name, then its canonical form
+            let p = f.params.iter().find(|p| p.name.to_lowercase() == key);
+            let Some(p) = p.or_else(|| f.params.iter().find(|p| query::canon(&p.name) == key)) else {
                 rest = true;
                 continue;
             };
