@@ -332,7 +332,6 @@ impl Viewport {
             )
             .with_accent(crate::overlay::rgb(ov.selection))
             .with_hover(crate::overlay::rgb(ov.hover))
-            .with_grid(ov.grid3d[0].to_srgba_unmultiplied(), ov.grid3d[1].to_srgba_unmultiplied())
             .with_theme(self.dark)
             .with_sky(
                 [self.bg[0].r(), self.bg[0].g(), self.bg[0].b()],
