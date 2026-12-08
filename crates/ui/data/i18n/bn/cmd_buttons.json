@@ -5,7 +5,6 @@
  "cmd_buttons.change_type.none": "আগে দেয়াল নির্বাচন করুন: একটি ধাপে তাদের টাইপ বদলাবে",
  "cmd_buttons.units.metric": "একক: মেট্রিক",
  "cmd_buttons.units.imperial": "একক: ফুট ও ইঞ্চি",
- "cmd_buttons.units.back": "ফিরে যান",
  "cmd_buttons.underlay.on": "আন্ডারলে চালু: নিচের লেভেল ফিকে করে দেখানো হচ্ছে",
  "cmd_buttons.underlay.off": "আন্ডারলে বন্ধ",
  "cmd_buttons.underlay.none": "আন্ডারলে চালু, কিন্তু নিচের লেভেলে দেখানোর কিছু নেই",

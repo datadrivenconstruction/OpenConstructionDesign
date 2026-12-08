@@ -5,7 +5,6 @@
  "cmd_buttons.change_type.none": "पहले दीवारें चुनें: उनका प्रकार एक चरण में बदलता है",
  "cmd_buttons.units.metric": "इकाइयाँ: मीट्रिक",
  "cmd_buttons.units.imperial": "इकाइयाँ: फ़ुट और इंच",
- "cmd_buttons.units.back": "वापस",
  "cmd_buttons.underlay.on": "अंडरले चालू: नीचे का तल धुंधला दिखता है",
  "cmd_buttons.underlay.off": "अंडरले बंद",
  "cmd_buttons.underlay.none": "अंडरले चालू है, लेकिन नीचे के तल पर दिखाने को कुछ नहीं है",

@@ -5,7 +5,6 @@
  "cmd_buttons.change_type.none": "Najprije odaberite zidove: njihova vrsta mijenja se u jednom koraku",
  "cmd_buttons.units.metric": "Jedinice: metričke",
  "cmd_buttons.units.imperial": "Jedinice: stope i palci",
- "cmd_buttons.units.back": "Vrati prebacivanje",
  "cmd_buttons.underlay.on": "Podloga uključena: razina ispod prikazana je zatamnjeno",
  "cmd_buttons.underlay.off": "Podloga isključena",
  "cmd_buttons.underlay.none": "Podloga uključena, ali razina ispod nema što prikazati",

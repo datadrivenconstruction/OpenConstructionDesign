@@ -5,7 +5,6 @@
  "cmd_buttons.change_type.none": "Pumili muna ng mga pader: magbabago ang type nila sa isang hakbang",
  "cmd_buttons.units.metric": "Mga unit: metric",
  "cmd_buttons.units.imperial": "Mga unit: feet at inches",
- "cmd_buttons.units.back": "Bumalik",
  "cmd_buttons.underlay.on": "Naka-on ang underlay: ipinapakitang malabo ang level sa ibaba",
  "cmd_buttons.underlay.off": "Naka-off ang underlay",
  "cmd_buttons.underlay.none": "Naka-on ang underlay, pero walang maipapakita ang level sa ibaba",

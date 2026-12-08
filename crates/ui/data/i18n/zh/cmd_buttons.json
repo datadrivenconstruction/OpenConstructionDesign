@@ -5,7 +5,6 @@
  "cmd_buttons.change_type.none": "请先选择墙：其类型将在一步内更改",
  "cmd_buttons.units.metric": "单位：公制",
  "cmd_buttons.units.imperial": "单位：英尺和英寸",
- "cmd_buttons.units.back": "切换回去",
  "cmd_buttons.underlay.on": "底图已开启：下方标高以淡色显示",
  "cmd_buttons.underlay.off": "底图已关闭",
  "cmd_buttons.underlay.none": "底图已开启，但下方标高没有可显示的内容",

@@ -5,7 +5,6 @@
  "cmd_buttons.change_type.none": "Сначала выберите стены: их тип меняется одним шагом",
  "cmd_buttons.units.metric": "Единицы: метрические",
  "cmd_buttons.units.imperial": "Единицы: футы и дюймы",
- "cmd_buttons.units.back": "Вернуть",
  "cmd_buttons.underlay.on": "Подложка включена: нижний уровень показан бледно",
  "cmd_buttons.underlay.off": "Подложка выключена",
  "cmd_buttons.underlay.none": "Подложка включена, но на нижнем уровне нечего показывать",

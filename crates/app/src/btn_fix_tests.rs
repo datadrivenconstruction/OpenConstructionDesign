@@ -62,14 +62,15 @@ fn change_type_works_on_the_selection_not_on_the_type_editor() {
 }
 
 #[test]
-fn units_press_says_what_it_did_and_the_toast_switches_back() {
+fn units_press_opens_the_dialog_and_changes_nothing_yet() {
     let mut a = app();
-    let before = a.ed.tool.units;
+    let (before, steps, toasts) = (a.ed.tool.units, a.ed.undo_len(), a.sh.toasts.live.len());
+    assert!(!crate::units_win::is_open());
     assert!(a.run("mgr.units"));
-    assert_ne!(a.ed.tool.units, before);
-    assert!(toast_has(&a, "cmd_buttons.units.imperial") || toast_has(&a, "cmd_buttons.units.metric"));
-    let t = a.sh.toasts.live.iter().find(|t| t.command.as_deref() == Some("mgr.units"));
-    assert!(t.is_some(), "the toast offers the way back");
+    assert!(crate::units_win::is_open(), "the press opens the project units dialog");
+    assert_eq!(a.ed.tool.units, before, "only the dialog's OK switches the whole project");
+    assert_eq!((a.ed.undo_len(), a.sh.toasts.live.len()), (steps, toasts));
+    // a second press keeps the dialog and the units
     assert!(a.run("mgr.units"));
     assert_eq!(a.ed.tool.units, before);
 }

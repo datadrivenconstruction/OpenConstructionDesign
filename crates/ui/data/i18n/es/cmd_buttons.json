@@ -5,7 +5,6 @@
  "cmd_buttons.change_type.none": "Seleccione primero muros: su tipo cambia en un solo paso",
  "cmd_buttons.units.metric": "Unidades: métricas",
  "cmd_buttons.units.imperial": "Unidades: pies y pulgadas",
- "cmd_buttons.units.back": "Volver",
  "cmd_buttons.underlay.on": "Subyacente activado: el nivel inferior se muestra atenuado",
  "cmd_buttons.underlay.off": "Subyacente desactivado",
  "cmd_buttons.underlay.none": "Subyacente activado, pero el nivel inferior no tiene nada que mostrar",

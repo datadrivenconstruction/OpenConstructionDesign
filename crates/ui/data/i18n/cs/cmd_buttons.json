@@ -5,7 +5,6 @@
  "cmd_buttons.change_type.none": "Nejprve vyberte stěny: jejich typ se změní jedním krokem",
  "cmd_buttons.units.metric": "Jednotky: metrické",
  "cmd_buttons.units.imperial": "Jednotky: stopy a palce",
- "cmd_buttons.units.back": "Přepnout zpět",
  "cmd_buttons.underlay.on": "Podklad zapnut: podlaží pod ním je zobrazeno ztlumeně",
  "cmd_buttons.underlay.off": "Podklad vypnut",
  "cmd_buttons.underlay.none": "Podklad zapnut, ale podlaží pod ním nemá co zobrazit",

@@ -5,7 +5,6 @@
  "cmd_buttons.change_type.none": "Najpierw zaznacz ściany: ich typ zmienia się jednym krokiem",
  "cmd_buttons.units.metric": "Jednostki: metryczne",
  "cmd_buttons.units.imperial": "Jednostki: stopy i cale",
- "cmd_buttons.units.back": "Przełącz z powrotem",
  "cmd_buttons.underlay.on": "Podkład włączony: kondygnacja poniżej jest pokazana przyciemniona",
  "cmd_buttons.underlay.off": "Podkład wyłączony",
  "cmd_buttons.underlay.none": "Podkład włączony, ale kondygnacja poniżej nie ma nic do pokazania",

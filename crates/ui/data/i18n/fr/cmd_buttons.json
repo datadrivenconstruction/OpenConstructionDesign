@@ -5,7 +5,6 @@
  "cmd_buttons.change_type.none": "Sélectionnez d'abord des murs : leur type change en une seule étape",
  "cmd_buttons.units.metric": "Unités : métriques",
  "cmd_buttons.units.imperial": "Unités : pieds et pouces",
- "cmd_buttons.units.back": "Revenir",
  "cmd_buttons.underlay.on": "Fond de plan activé : le niveau inférieur est affiché en grisé",
  "cmd_buttons.underlay.off": "Fond de plan désactivé",
  "cmd_buttons.underlay.none": "Fond de plan activé, mais le niveau inférieur n'a rien à afficher",

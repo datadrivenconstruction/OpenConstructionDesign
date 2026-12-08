@@ -5,7 +5,6 @@
  "cmd_buttons.change_type.none": "Адегенде дубалдарды тандаңыз: алардын түрү бир кадамда өзгөрөт",
  "cmd_buttons.units.metric": "Бирликтер: метрикалык",
  "cmd_buttons.units.imperial": "Бирликтер: фут жана дюйм",
- "cmd_buttons.units.back": "Кайра которулуу",
  "cmd_buttons.underlay.on": "Астыңкы катман күйүк: төмөнкү кабат ачык көрсөтүлөт",
  "cmd_buttons.underlay.off": "Астыңкы катман өчүк",
  "cmd_buttons.underlay.none": "Астыңкы катман күйүк, бирок төмөнкү кабатта көрсөтүүчү эч нерсе жок",

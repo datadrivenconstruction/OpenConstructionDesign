@@ -5,7 +5,6 @@
  "cmd_buttons.change_type.none": "Vælg først vægge: deres type ændres i ét trin",
  "cmd_buttons.units.metric": "Enheder: metrisk",
  "cmd_buttons.units.imperial": "Enheder: fod og tommer",
- "cmd_buttons.units.back": "Skift tilbage",
  "cmd_buttons.underlay.on": "Underlag til: etagen under vises nedtonet",
  "cmd_buttons.underlay.off": "Underlag fra",
  "cmd_buttons.underlay.none": "Underlag til, men etagen under har intet at vise",

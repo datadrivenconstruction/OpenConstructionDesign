@@ -5,7 +5,6 @@
  "cmd_buttons.change_type.none": "Önce duvarları seçin: tipleri tek adımda değişir",
  "cmd_buttons.units.metric": "Birimler: metrik",
  "cmd_buttons.units.imperial": "Birimler: fit ve inç",
- "cmd_buttons.units.back": "Geri dön",
  "cmd_buttons.underlay.on": "Alt katman açık: alttaki kat soluk gösterilir",
  "cmd_buttons.underlay.off": "Alt katman kapalı",
  "cmd_buttons.underlay.none": "Alt katman açık, ancak alttaki katta gösterilecek bir şey yok",
