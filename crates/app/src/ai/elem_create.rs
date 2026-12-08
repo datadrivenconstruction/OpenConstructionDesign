@@ -696,6 +696,6 @@ fn place(m: &mut Model, table: &str, o: &J) -> Result<i64, Error> {
         }
         "analytical_adj" => axis(m, o),
         "dim" => m.add_dims(&[dim(o, level)?])?.first().copied().ok_or_else(|| bad("no dimension was made".into())),
-        other => Err(bad(format!("{other} cannot be created here"))),
+        other => Err(bad(format!("{other} cannot be created here: the cat field of create_elements lists what can be made"))),
     }
 }
