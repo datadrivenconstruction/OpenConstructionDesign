@@ -313,14 +313,23 @@ fn wall_area_is_the_face_and_a_layered_floor_counts_once_per_level() {
     assert!((t.slab_area - 20.0).abs() < 1e-9);
 }
 
-/// Walls of two types whose DIN 276 cost groups sit on the types.
+/// Walls of two types whose DIN 276 cost groups sit on the types; on the current level
+/// (all a schedule lists): W200 5 m and 3 m, W300 4 m.
 fn coded() -> Editor {
     use ddc_model::{PVal, ParamSet, ParamSpec, ParamType};
     let (mut ed, _) = model();
     let w200: i64 = ed.model.sql().query_row("SELECT id FROM wall_type WHERE name='W200'", [], |r| r.get(0)).unwrap();
     let w300 = ed.model.add_wall_type("W300", &concrete(0.3)).unwrap();
-    let wall = WallSpec { a: (0.0, 30.0), b: (4.0, 30.0), level: ed.level, base_offset: 0.0, height: 3.0, wall_type: w300, offset0: None };
-    ed.model.add_walls(&[wall]).unwrap();
+    let wall = |x: f64, wall_type, y| WallSpec {
+        a: (0.0, y),
+        b: (x, y),
+        level: ed.level,
+        base_offset: 0.0,
+        height: 3.0,
+        wall_type,
+        offset0: None,
+    };
+    ed.model.add_walls(&[wall(4.0, w300, 30.0), wall(3.0, w200, 40.0)]).unwrap();
     let spec = ParamSpec {
         name: "Classification.DIN276".into(),
         ptype: ParamType::Text,
@@ -359,16 +368,19 @@ fn grouping_by_a_classification_is_the_same_from_the_menu_and_from_the_assistant
     assert_eq!(ui.group.len(), 1, "one level: the codes");
     let tb = v.table.clone().unwrap();
     assert_eq!(v.group_lines(), made.lay(&tb, ed.tool.units).lines.as_slice(), "the same groups and subtotals");
-    let heads: Vec<String> = v
-        .group_lines()
-        .iter()
-        .filter_map(|l| match l {
-            Line::Head { text, .. } => Some(text.rsplit(": ").next().unwrap_or_default().to_string()),
-            _ => None,
-        })
-        .collect();
-    assert_eq!(heads, ["331", "332"], "one group per DIN 276 code, in code order");
-    assert!(v.group_lines().iter().any(|l| matches!(l, Line::Sub { .. })), "subtotals per code");
+    let w200 = |w: &&ddc_app::editor::Wall| ed.types.iter().any(|t| t.id == w.wall_type && t.name == "W200");
+    assert_eq!(ed.walls.iter().filter(w200).count(), 2, "both W200 walls on this level");
+    let len = tb.cols.iter().position(|c| c.key == "len").unwrap();
+    let (mut heads, mut subs) = (vec![], vec![]);
+    for l in v.group_lines() {
+        match l {
+            Line::Head { text, n, .. } => heads.push((text.rsplit(": ").next().unwrap_or_default().to_string(), *n)),
+            Line::Sub { tot, n, .. } => subs.push((*n, (tot[len].unwrap() * 1000.0).round() / 1000.0)),
+            _ => {}
+        }
+    }
+    assert_eq!(heads, [("331".to_string(), 2), ("332".to_string(), 1)], "a row per wall");
+    assert_eq!(subs, [(2, 8.0), (1, 4.0)], "per code: walls and their summed length");
 }
 
 #[test]
