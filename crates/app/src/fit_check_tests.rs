@@ -490,3 +490,55 @@ fn ai_wall_height_that_drops_a_door_is_refused() {
     drop(scratch);
     let _ = std::fs::remove_file(&snap);
 }
+
+#[test]
+fn ai_new_window_over_a_door_gets_the_manual_tools_refusal() {
+    use crate::ai::plan::{compile_one, CompileCx, ElRef, NewElem, PlanOp};
+    let f = fx("ai_new");
+    let (w, d) = (f.walls[0], f.doors[0]);
+    let t = OpeningType::window();
+    // the manual window tool at 0.5 m on the first wall: the door at 1 m is in the way
+    let fit = Fit::load(&f.ed.model).unwrap();
+    let manual = validate(&fit.walls[&w], &fit.placed, None, 0.5, &t).unwrap_err();
+    assert_eq!(manual, PlaceError::Overlap { other: d });
+    let snap = std::env::temp_dir().join(format!("ddc-fit-ai-new-{}.db", std::process::id()));
+    f.ed.model.snapshot_to(&snap).unwrap();
+    let mut scratch = Editor::new_in_memory().unwrap();
+    scratch.replace_model(ddc_model::Model::open_copy(&snap.to_string_lossy()).unwrap()).unwrap();
+    scratch.set_level(f.ed.level);
+    let sets = crate::ai::sets::Sets::default();
+    let mut slots = std::collections::HashMap::new();
+    let mut cx = CompileCx {
+        ed: &mut scratch,
+        slots: &mut slots,
+        sets: &sets,
+        gens: &[],
+        rules: &[],
+        declared: std::collections::HashSet::new(),
+        skips: vec![],
+    };
+    let win = |along: f64| NewElem::Opening {
+        wall: ElRef::parse(&format!("wall:{w}")).unwrap(),
+        along,
+        width: t.width,
+        height: t.height,
+        sill: t.sill,
+        kind: "window".into(),
+    };
+    let op = |items: Vec<NewElem>| PlanOp::Create { slot0: 1, items };
+    let Err(crate::ai::plan::PlanError(err)) = compile_one(&mut cx, &op(vec![win(0.5)])) else {
+        panic!("a window over the door compiled");
+    };
+    let why = manual.text(false, cx.ed.tool.units);
+    assert!(err.starts_with("invalid_args: ") && err.contains(&why), "{err}");
+    assert!(err.contains(&format!("door:{d}")), "the door is named as a reference: {err}");
+    // two new windows over each other: the second names the first
+    let Err(crate::ai::plan::PlanError(err)) = compile_one(&mut cx, &op(vec![win(4.2), win(4.5)])) else {
+        panic!("two overlapping new windows compiled");
+    };
+    assert!(err.contains("items[1]") && err.contains("items[0] of this call"), "{err}");
+    // clear of both doors (1..1.9 and 3..3.9 m) it is made
+    assert!(compile_one(&mut cx, &op(vec![win(4.2)])).is_ok());
+    drop(scratch);
+    let _ = std::fs::remove_file(&snap);
+}
