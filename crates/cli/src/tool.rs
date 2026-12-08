@@ -360,7 +360,7 @@ fn show(name: &str, json_out: bool) -> (String, i32) {
         let t = if json_out {
             json!({"schema": LOG_SCHEMA, "command": "tool show", "exit": EXIT_FAILED, "error": e}).to_string()
         } else {
-            format!("error: {e}\n")
+            crate::error_line("tool", &e)
         };
         return (t, EXIT_FAILED);
     };
@@ -401,9 +401,10 @@ fn help(args: &Value, json_out: bool) -> (String, i32) {
         .and_then(|v| v.as_object().filter(|o| o.len() == 1).and_then(|o| o.values().next().cloned()))
         .and_then(|v| v.as_str().map(String::from))
         .unwrap_or(r.text);
-    let lead = if r.is_error { "error: " } else { "" };
-    (format!("{lead}{body}
-"), code)
+    match r.is_error {
+        true => (crate::error_line("tool", &body), code),
+        false => (format!("{body}\n"), code),
+    }
 }
 
 /// Before any project is opened: the tool must exist and the arguments must fit its schema.
@@ -440,7 +441,7 @@ fn batch(a: &ToolArgs, json_out: bool) -> (String, i32) {
             let list: Vec<Value> = bad.iter().map(|(i, e)| json!({"call": i, "error": e})).collect();
             json!({"schema": LOG_SCHEMA, "command": "tool batch", "exit": EXIT_FAILED, "error": true, "rejected": list}).to_string()
         } else {
-            bad.iter().map(|(i, e)| format!("error: call {i}: {e}\n")).collect()
+            bad.iter().map(|(i, e)| crate::error_line("tool", &format!("call {i}: {e}"))).collect()
         };
         return (t, EXIT_FAILED);
     }
@@ -471,7 +472,7 @@ fn batch(a: &ToolArgs, json_out: bool) -> (String, i32) {
         s += &format!("[{}] {n}: {state}\n{}\n", i + 1, c.text);
     }
     if let Some(e) = &r.error {
-        s += &format!("error: {e}\n");
+        s += &crate::error_line("tool", e);
     } else if r.saved {
         s += &format!("applied {} item(s) as one step, saved {}\n", r.items, a.out.as_ref().map(|o| o.display().to_string()).unwrap_or_default());
     } else if r.items > 0 && !failed {
@@ -492,7 +493,7 @@ pub fn run(a: &ToolArgs, json_out: bool, _quiet: bool) -> (String, i32) {
         let t = if json_out {
             json!({"schema": LOG_SCHEMA, "command": "tool", "exit": EXIT_FAILED, "tool": a.name, "error": true, "result": e}).to_string()
         } else {
-            format!("error: {e}\n")
+            crate::error_line("tool", &e)
         };
         return (t, EXIT_FAILED);
     }
@@ -509,7 +510,7 @@ pub fn run(a: &ToolArgs, json_out: bool, _quiet: bool) -> (String, i32) {
         return (v.to_string(), code);
     }
     let mut s = if r.is_error {
-        format!("error: {}\n", r.text)
+        crate::error_line("tool", &r.text)
     } else {
         format!("{}\n", r.text)
     };
