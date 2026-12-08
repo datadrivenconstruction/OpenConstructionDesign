@@ -1366,3 +1366,25 @@ fn every_failure_reads_error_what_message() {
     let text = String::from_utf8_lossy(&ddc(&["info", s(&txt)]).stdout).to_string();
     assert!(text.contains(".ifc") && text.contains(".ddc"), "the readable formats are named: {text}");
 }
+
+#[test]
+fn every_command_help_is_its_own_text() {
+    let cmds = ["open", "info", "batch", "new", "run", "tool", "ai", "ai-profile"];
+    let all = String::from_utf8_lossy(&ddc(&["--help"]).stdout).to_string();
+    let mut seen: Vec<String> = vec![];
+    for c in cmds {
+        for flag in ["--help", "-h"] {
+            let o = ddc(&[c, flag]);
+            let t = String::from_utf8_lossy(&o.stdout).to_string();
+            assert_eq!(o.status.code(), Some(0), "{c} {flag}: {t}{}", String::from_utf8_lossy(&o.stderr));
+            assert!(t.contains(&format!("ddc {c}")), "{c} {flag} does not name its command: {t}");
+            assert_ne!(t.trim(), all.trim(), "{c} {flag} prints the whole help");
+            for other in cmds.iter().filter(|o| **o != c && !o.starts_with(c) && !c.starts_with(**o)) {
+                assert!(!t.contains(&format!("  ddc {other} ")), "{c} {flag} shows the help of {other}: {t}");
+            }
+        }
+        let t = String::from_utf8_lossy(&ddc(&[c, "--help"]).stdout).to_string();
+        assert!(!seen.contains(&t), "{c} --help is the same text as another command");
+        seen.push(t);
+    }
+}

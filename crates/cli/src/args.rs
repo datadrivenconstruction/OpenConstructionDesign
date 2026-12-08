@@ -11,7 +11,7 @@ use crate::export::Format;
 pub enum Cmd {
     Help,
     /// The help of one command.
-    Usage(&'static str),
+    Usage(String),
     Version,
     Open {
         file: PathBuf,
@@ -48,14 +48,21 @@ pub struct Parsed {
 
 pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
     // commands with their own options parse the rest themselves
+    let asks_help = argv.get(1..).unwrap_or_default().iter().any(|w| w == "--help" || w == "-h");
     match argv.first().and_then(|a| a.to_str()) {
+        Some("ai-profile") if asks_help => {
+            return Ok(Parsed { cmd: Cmd::Usage(crate::ai_profile::USAGE.into()), json: false, quiet: false });
+        }
+        Some(c) if asks_help && crate::help_of(c).is_some() && !matches!(c, "ai" | "tool") => {
+            return Ok(Parsed { cmd: Cmd::Usage(crate::help_of(c).unwrap_or_default()), json: false, quiet: false });
+        }
         Some("ai-profile") => {
             let (a, json, quiet) = crate::ai_profile::parse(&argv[1..])?;
             return Ok(Parsed { cmd: Cmd::AiProfile(a), json, quiet });
         }
         #[cfg(feature = "ai")]
         Some("ai") if argv[1..].iter().any(|w| w == "--help" || w == "-h") => {
-            return Ok(Parsed { cmd: Cmd::Usage(crate::ai::USAGE), json: false, quiet: false });
+            return Ok(Parsed { cmd: Cmd::Usage(crate::ai::USAGE.into()), json: false, quiet: false });
         }
         #[cfg(feature = "ai")]
         Some("ai") => {
@@ -64,7 +71,7 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
         }
         #[cfg(feature = "ai")]
         Some("tool") if argv[1..].iter().any(|w| w == "--help" || w == "-h") => {
-            return Ok(Parsed { cmd: Cmd::Usage(crate::tool::USAGE), json: false, quiet: false });
+            return Ok(Parsed { cmd: Cmd::Usage(crate::tool::USAGE.into()), json: false, quiet: false });
         }
         #[cfg(feature = "ai")]
         Some("tool") => {
