@@ -122,6 +122,41 @@ fn marks_are_the_same_whatever_storey_is_read_first() {
 }
 
 #[test]
+fn a_type_on_several_storeys_keeps_one_mark_and_a_top_change_keeps_the_lower_marks() {
+    let (_, p) = built(&json!({"typology": "apartment_section", "floors": 5, "basements": 1}));
+    assert!(!p.basements.is_empty(), "the case has a basement");
+    let mut by_type: std::collections::BTreeMap<(String, i64, i64, i64), (String, usize)> = Default::default();
+    let mut storeys_of_type = 0;
+    for (k, st) in p.basements.iter().chain(&p.storeys).enumerate() {
+        for o in &st.layout.openings {
+            let t = o.ty.as_ref().unwrap();
+            let key = (t.catalogue.clone(), (o.width * 1000.0).round() as i64, (o.height * 1000.0).round() as i64, (o.sill * 1000.0).round() as i64);
+            let first = by_type.entry(key).or_insert_with(|| (t.mark.clone(), k));
+            assert_eq!(first.0, t.mark, "the same type has another mark on storey {k}");
+            storeys_of_type += usize::from(first.1 != k);
+        }
+    }
+    assert!(storeys_of_type > 0, "no type occurs on more than one storey");
+    // marks are given in order of first appearance from the lowest storey up: a mark new on a
+    // storey is the next number of its class, so a change above never renumbers what is below
+    let mut seen: std::collections::BTreeSet<String> = Default::default();
+    let mut lv: Vec<&PStorey> = p.basements.iter().chain(&p.storeys).collect();
+    lv.sort_by(|a, b| a.elevation.total_cmp(&b.elevation));
+    for (k, st) in lv.iter().enumerate() {
+        let row: Vec<String> = st.layout.openings.iter().filter_map(|o| o.ty.as_ref().map(|t| t.mark.clone())).collect();
+        let mut fresh: Vec<&String> = row.iter().filter(|m| !seen.contains(*m)).collect();
+        fresh.sort();
+        fresh.dedup();
+        for m in fresh {
+            let class = &m[..1];
+            let n = seen.iter().filter(|x| x.starts_with(class)).count() + 1;
+            assert_eq!(*m, format!("{class}{n:02}"), "storey {k}: {m} is not the next mark");
+            seen.insert(m.clone());
+        }
+    }
+}
+
+#[test]
 fn exit_doors_open_outward_and_stair_doors_with_the_escape_direction() {
     let (mut exits, mut stairs_in, mut stairs_out) = (0, 0, 0);
     for (name, _, p) in bench_projects() {

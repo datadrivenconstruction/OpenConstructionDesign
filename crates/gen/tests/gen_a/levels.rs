@@ -3,7 +3,7 @@
 //! Storeys of different heights: a tall level under normal ones. Elevations add up the heights
 //! below, every stair rises its own storey, and each storey's structure stands at its height.
 
-use ddc_gen::project::{build_project, parse_spec, GProject, ProjectSpec};
+use ddc_gen::project::{build_project, parse_spec, GProject, ProjectSpec, SvcSys};
 use serde_json::{json, Value as J};
 
 fn spec(v: &J) -> ProjectSpec {
@@ -157,6 +157,13 @@ fn horizontal_runs_and_risers_follow_the_levels() {
     for r in runs {
         let (lo, hi) = (p.storeys[r.storey].elevation, p.storeys[r.storey].elevation + p.storeys[r.storey].height);
         let flat = r.points.windows(2).all(|w| (w[0].2 - w[1].2).abs() < 1e-9);
+        // the supply entries and the building drain run under the ground slab and out to the site
+        // and the sewer: buried, never in the band of a level, but within a drain's depth
+        let buried = r.storey == 0 && matches!(r.sys, SvcSys::Sanitary | SvcSys::Cold | SvcSys::Hot) && r.points.iter().any(|q| q.2 < 0.0);
+        if buried {
+            assert!(r.points.iter().all(|q| q.2 > -3.0), "a buried run deeper than 3 m: {:?}", r.points);
+            continue;
+        }
         for q in &r.points {
             assert!(q.2 > -1.0 && q.2 < top + 1.0, "z {} outside the building", q.2);
             if flat {
@@ -209,4 +216,3 @@ fn the_duct_band_of_a_tall_level_hangs_under_its_own_ceiling() {
     }
     assert!(seen || p.hvac.ducts.is_empty(), "the 10 m level's ducts hang near its own ceiling");
 }
-
