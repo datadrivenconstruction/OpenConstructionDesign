@@ -12,7 +12,7 @@ use super::session::{Core, Done};
 use super::tools_write::{f, level_of, p2, p3, pos, ring, rings, text_field};
 use ddc_ai::CallCx;
 use ddc_model::{
-    AnnoShape, AnnoView, BeamLayout, BeamSystemSpec, BraceSpec, DimKind, DimRef, DimSpec, Error,
+    AnalyticalAdj, AnnoShape, AnnoView, BeamLayout, BeamSystemSpec, BraceSpec, DimKind, DimRef, DimSpec, Error,
     FootingSpec, FootingStep, Just, Model, RaftSpec, RailingHost, RailingSpec, RampSpec, RebarFaces,
     RebarHook, RebarLayout, RebarPath, RebarPos, RebarSetSpec, RebarShape, RegionFill, SepSpec,
     StripFootingSpec, TextNote, TrussChord, TrussSpec, TrussWeb, TypeScope,
@@ -39,6 +39,7 @@ const KINDS: &[(&str, &[&str])] = &[
             "spacing", "hook", "faces", "angle", "minor_type", "minor_spacing", "a", "b",
         ],
     ),
+    ("analytical_adj", &["member", "member_kind", "start", "end", "release_start", "release_end"]),
     (
         "anno",
         &["kind", "at", "text", "points", "closed", "ring", "holes", "fill", "boundary", "gray", "deg", "step_mm", "mark"],
@@ -77,6 +78,11 @@ pub fn fields(word: &str) -> Option<J> {
             "stirrup: spacing (0.2) or count, hook deg (135)",
             "area: faces both|top|bottom (both), angle degrees (0), spacing (0.2), minor_type, minor_spacing",
             "free: a [x,y,z], b [x,y,z] in the axes of the host, hooks",
+        ],
+        "analytical_adj" => &[
+            "member ref: column, beam, brace, wall or floor; its axis gets the adjustment",
+            "start [x,y,z], end [x,y,z]: offsets of the axis ends, m (within 10)",
+            "release_start, release_end: default, fixed or pinned",
         ],
         "anno" => &[
             "kind text|line|region|cloud (text), drawn in the plan of the level",
@@ -162,6 +168,14 @@ pub fn resolved(cx: &CompileCx<'_>, items: &[Map<String, J>]) -> Result<Vec<Map<
             };
             o.insert("host_kind".into(), json!(word));
             o.insert("host".into(), json!(k.id));
+        }
+        if let Some(J::String(s)) = o.get("member").cloned() {
+            let k = resolve_ref(cx, &ElRef::parse(&s)?)?;
+            let Some(word) = ddc_model::ADJ_KINDS.iter().find(|a| a.1 == k.table()).map(|a| a.0) else {
+                return Err(PlanError(format!("{s} has no analytical axis: name a column, beam, brace, wall or floor")));
+            };
+            o.insert("member_kind".into(), json!(word));
+            o.insert("member".into(), json!(k.id));
         }
         if let Some(J::Array(refs)) = o.get_mut("refs") {
             for r in refs.iter_mut().filter_map(J::as_object_mut) {
@@ -390,6 +404,31 @@ fn dim(o: &J, level: i64) -> Result<DimSpec, Error> {
     })
 }
 
+/// The adjustment of a member axis, written as the axis panel commits it; its row.
+fn axis(m: &mut Model, o: &J) -> Result<i64, Error> {
+    use crate::elem::fields::{an_point, an_release_read};
+    let (Some(kind), Some(host)) = (o["member_kind"].as_str(), o["member"].as_i64()) else {
+        return Err(Error::Invalid("an axis adjustment needs member, a column, beam, brace, wall or floor".into()));
+    };
+    let mut adj = AnalyticalAdj::default();
+    for (k, at) in [("start", &mut adj.start), ("end", &mut adj.end)] {
+        if !o[k].is_null() {
+            *at = an_point(&o[k].to_string()).map_err(|e| Error::Invalid(format!("{k}: {e}")))?;
+        }
+    }
+    for (k, at) in [("release_start", &mut adj.release_start), ("release_end", &mut adj.release_end)] {
+        if let Some(t) = o[k].as_str() {
+            *at = an_release_read(t).map_err(|e| Error::Invalid(format!("{k}: {e}")))?;
+        }
+    }
+    if adj == AnalyticalAdj::default() {
+        return Err(Error::Invalid("give start, end, release_start or release_end".into()));
+    }
+    m.set_analytical_adj(kind, &[host], adj)?;
+    crate::elem::rebar::adjustment_row(m, kind, host)
+        .ok_or_else(|| Error::Invalid("no axis adjustment was made".into()))
+}
+
 fn place(m: &mut Model, table: &str, o: &J) -> Result<i64, Error> {
     let bad = Error::Invalid;
     let level = o["level"].as_i64().ok_or_else(|| bad("no level".into()))?;
@@ -551,6 +590,7 @@ fn place(m: &mut Model, table: &str, o: &J) -> Result<i64, Error> {
             let s = rebar_set(m, o)?;
             m.add_rebar_sets(&[s])?.first().copied().ok_or_else(|| bad("no rebar set was made".into()))
         }
+        "analytical_adj" => axis(m, o),
         "anno" => m.add_anno(AnnoView::Plan(level), &anno(o)?, None, None),
         "dim" => m.add_dims(&[dim(o, level)?])?.first().copied().ok_or_else(|| bad("no dimension was made".into())),
         other => Err(bad(format!("{other} cannot be created here"))),

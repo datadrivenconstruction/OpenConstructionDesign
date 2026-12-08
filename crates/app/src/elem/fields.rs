@@ -376,7 +376,7 @@ fn an_put(m: &mut Model, id: i64, f: impl FnOnce(&mut ddc_model::AnalyticalAdj))
     m.set_analytical_adj(&kind, &[host], a)
 }
 
-fn an_point(t: &str) -> Result<(f64, f64, f64), Error> {
+pub(crate) fn an_point(t: &str) -> Result<(f64, f64, f64), Error> {
     serde_json::from_str::<(f64, f64, f64)>(t).map_err(|_| Error::Invalid("an offset is [x, y, z] m".into()))
 }
 
@@ -384,7 +384,7 @@ fn an_release(r: Option<ddc_model::AnRelease>) -> String {
     r.map_or("default", |r| r.name()).to_string()
 }
 
-fn an_release_read(t: &str) -> Result<Option<ddc_model::AnRelease>, Error> {
+pub(crate) fn an_release_read(t: &str) -> Result<Option<ddc_model::AnRelease>, Error> {
     match t.trim() {
         "default" => Ok(None),
         w => ddc_model::AnRelease::parse(w)
