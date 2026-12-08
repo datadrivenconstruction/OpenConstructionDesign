@@ -11,10 +11,10 @@ use ddc_app::ai::UiSession;
 use ddc_app::annot_text::{arm, Kind};
 use ddc_app::editor::Editor;
 use ddc_app::modify_tools::dims::{Attach, DimMode, DimOut, DimTool};
-use ddc_app::modify_tools::tags::{AnnMode, AnnOut, AnnTool};
+use ddc_app::modify_tools::tags::{AnnMode, AnnOut, AnnTool, NumCat};
 use ddc_app::wall_tool::{Event, Key, Mode};
 use ddc_geom::v2;
-use ddc_model::{AnnoShape, AnnoView, DimRef, Leader, LeaderHead, RegionFill, TagCat, TagHost, TextNote, WallSpec};
+use ddc_model::{AnnoShape, AnnoView, DimRef, Leader, LeaderHead, RegionFill, TagCat, RoomSpec, TagHost, TextNote, WallSpec};
 use ddc_ui::i18n::Lang;
 use e2e_ai_common::*;
 use e2e_common::{assert_same, dump_except};
@@ -300,8 +300,14 @@ fn a_detail_line_from_the_assistant_is_the_detail_line_tool_s() {
         "the tool's line: {:?}",
         drawn.iter().map(|n| &n.shape).collect::<Vec<_>>()
     );
+    // a closed line: the same tool, ended with Close
+    arm(&mut twin, Kind::DetailLine, Lang::En);
+    clicks(&mut twin, &[(4.0, 1.0), (5.0, 1.0), (5.0, 2.0)]);
+    twin.handle(Event::Key(Key::Close));
+    twin.set_mode(Mode::Select);
     let closed = AnnoShape::Line { pts: vec![(4.0, 1.0), (5.0, 1.0), (5.0, 2.0)], closed: true };
-    twin.model.add_anno(AnnoView::Plan(level), &closed, None, None).unwrap();
+    let drawn = twin.model.annos(AnnoView::Plan(level)).unwrap();
+    assert!(drawn.len() == 2 && drawn[1].shape == closed, "the tool's closed line: {:?}", drawn.iter().map(|n| &n.shape).collect::<Vec<_>>());
     same(&ed, &twin, "detail lines");
 
     let t = refused(&mut ed, "add_annotation", json!({"title": "x", "kind": "line", "points": [[0.0, 0.0]]}));
@@ -309,4 +315,44 @@ fn a_detail_line_from_the_assistant_is_the_detail_line_tool_s() {
     let two = json!([[0.0, 0.0], [1.0, 0.0]]);
     let t = refused(&mut ed, "add_annotation", json!({"title": "x", "kind": "line", "points": two, "closed": true}));
     assert!(t.contains("3 or more"), "{t}");
+}
+
+/// The 6 x 4 room split by walls at x = 2 and 4 into three rooms; the third is numbered 102.
+fn three_rooms() -> (Editor, [i64; 3], i64) {
+    let (mut ed, ids) = room();
+    let level = ed.level;
+    for x in [2.0, 4.0] {
+        add_wall(&mut ed, level, (x, 0.0), (x, 4.0));
+    }
+    let r = [(1.0, "", ""), (3.0, "", ""), (5.0, "Store", "102")].map(|(x, name, number)| {
+        let spec = RoomSpec { level, name: name.into(), number: number.into(), point: (x, 2.0), height: 2.7 };
+        ed.model.add_room(&spec).unwrap()
+    });
+    ed.reload().unwrap();
+    assert_eq!(ed.rooms.len(), 3, "three closed rooms");
+    (ed, r, ids[0])
+}
+
+#[test]
+fn room_numbering_from_the_assistant_is_the_number_tool_s() {
+    let (mut ed, r, _) = three_rooms();
+    let target = json!({"refs": [format!("room:{}", r[0]), format!("room:{}", r[1])]});
+    let a = apply(&mut ed, "tag_elements", json!({"title": "Rooms", "mode": "number", "target": target, "start": "101"}));
+    let want = json!([
+        {"host": format!("room:{}", r[0]), "mark": "101"},
+        {"host": format!("room:{}", r[1]), "mark": "103"},
+    ]);
+    assert_eq!(a["marks"], want, "102 is in use, so the second room takes 103: {a}");
+
+    // the Number tool on rooms: start 101, click inside the two rooms
+    let (mut twin, rt, _) = three_rooms();
+    let mut t = AnnTool::new(AnnMode::Number);
+    t.cat = NumCat::Room;
+    t.next = "101".into();
+    for x in [1.0, 3.0] {
+        assert!(matches!(t.click(&mut twin, v2(x, 2.0), 0.1), AnnOut::Done(_)));
+    }
+    assert_eq!(t.next, "104");
+    assert_eq!(twin.model.mark(TagHost::Room(rt[1])).unwrap(), "103");
+    same(&ed, &twin, "room numbering");
 }
