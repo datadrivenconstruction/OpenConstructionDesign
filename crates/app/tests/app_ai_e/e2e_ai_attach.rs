@@ -59,11 +59,12 @@ fn walls_are_traced_from_a_dxf_underlay_and_applied() {
     let traced = parsed(&results[2].0);
     // `created` names refs as runs ("wall:n1..n5"); the count is in `changes`.
     assert!(traced["created"].as_array().is_some_and(|a| !a.is_empty()), "{traced}");
-    assert_eq!(traced["changes"]["created"], json!(5), "4 outer walls and a partition: {traced}");
+    // 4 outer walls and a partition, then the two doors, two windows and two rooms the plan shows
+    assert_eq!(traced["changes"]["created"], json!(11), "{traced}");
     assert_eq!(count(&ed.model, "wall"), 0, "nothing reaches the live model before Apply");
 
     apply_and_check(&mut s, &mut ed);
-    assert_eq!(count(&ed.model, "wall"), 5);
+    assert_eq!((count(&ed.model, "wall"), count(&ed.model, "opening"), count(&ed.model, "room")), (5, 4, 2));
     let q = |sql: &str| -> f64 { ed.model.sql().query_row(sql, [], |r| r.get(0)).unwrap() };
     assert!(q("SELECT min(min(ax, bx)) FROM wall").abs() < 0.02);
     assert!((q("SELECT max(max(ax, bx)) FROM wall") - 12.0).abs() < 0.02);
