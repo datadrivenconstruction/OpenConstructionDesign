@@ -2991,6 +2991,35 @@ mod tests {
         find(name).unwrap_or_else(|| panic!("no tool {name}"))
     }
 
+    /// A field without a description leaves the model to guess what it takes and in what form.
+    #[test]
+    fn every_input_field_says_what_it_takes() {
+        // Core, gen-group and author_scene fields stay bare under their token budgets.
+        // The list only shrinks.
+        const BARE: &[&str] = &[
+            "list_types.cat", "describe_category.cat", "query_elements.limit", "page.set",
+            "view_snapshot.max_px", "render_3d.camera", "render_3d.max_px", "run_checks.rules",
+            "run_checks.scope", "measure.kind", "create_elements.level", "generate_project.spec",
+            "list_rules.group", "get_rule.id", "lock.targets", "unlock.all", "unlock.targets",
+            "compare_variants.n", "compare_variants.seed", "compare_variants.vary",
+            "regenerate.seed", "regenerate.vary", "drop_item.item", "author_scene.families",
+            "author_scene.grids", "author_scene.levels", "author_scene.roofs",
+            "author_scene.rooms", "author_scene.slabs", "author_scene.structure",
+            "author_scene.walls",
+        ];
+        let mut bare = vec![];
+        for t in catalog() {
+            let v = (t.input)().to_json();
+            for (k, p) in v["properties"].as_object().into_iter().flatten() {
+                if p.get("description").is_none() {
+                    bare.push(format!("{}.{k}", t.name));
+                }
+            }
+        }
+        let new: Vec<&String> = bare.iter().filter(|b| !BARE.contains(&b.as_str())).collect();
+        assert!(new.is_empty(), "fields without a description: {new:?}");
+    }
+
     #[test]
     fn the_author_scene_schema_stays_small() {
         let n = (spec("author_scene").input)().to_json().to_string().len()
