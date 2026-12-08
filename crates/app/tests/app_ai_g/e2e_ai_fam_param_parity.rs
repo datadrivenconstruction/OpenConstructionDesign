@@ -79,7 +79,21 @@ fn a_wrong_typed_family_value_is_refused_by_the_panel_and_the_ai() {
         assert_eq!(stored(&a), before);
 
         let (mut b, _, _) = model();
-        assert!(by_ai(&mut b, id, name, json!(bad)).is_some(), "{name}: the AI refuses");
+        let why = by_ai(&mut b, id, name, json!(bad));
+        assert!(why.as_deref().is_some_and(|e| e.contains(name)), "{name}: the AI refuses naming it: {why:?}");
         assert_eq!(stored(&b), before, "{name}: nothing changed");
     }
+}
+
+#[test]
+fn a_bare_length_from_the_ai_is_in_the_tool_unit_not_the_display_unit() {
+    let (mut a, fid, id) = model();
+    commit_param(&mut a.model, id, fid, "Width", "900mm").unwrap();
+    // the screen shows feet; the assistant's bare 0.9 is still 0.9 m, as for every other length
+    ddc_app::units::set_active_units(ddc_app::units::Units::Imperial);
+    let (mut b, _, _) = model();
+    let r = by_ai(&mut b, id, "Width", json!(0.9));
+    ddc_app::units::set_active_units(ddc_app::units::Units::Metric);
+    assert_eq!(r, None);
+    assert_eq!(stored(&b), stored(&a), "0.9 from the AI is 900 mm whatever the display unit");
 }
