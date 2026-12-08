@@ -1173,6 +1173,7 @@ pub static FIELDS: &[Field] = &[
         |m, id| Ok(m.slab_slope(id)?.map(|p| vec![p.p0.x, p.p0.y, p.gx, p.gy]).text()),
         slab_slope_set),
     field!("slab", "tapers", "list", roof_edge::TAPERS, [], roof_edge::tapers_get, roof_edge::tapers_set),
+    field!("slab", "edges", "list", roof_edge::SLAB_EDGES, [], roof_edge::slab_edges_get, roof_edge::slab_edges_set),
     level!("ceiling", ceiling_spec, ceiling_w),
     plain!("ceiling", "outer", "ring", "m", ["outer"], ceiling_spec, ceiling_w, outer),
     plain!("ceiling", "holes", "rings", "m", ["holes"], ceiling_spec, ceiling_w, holes),
