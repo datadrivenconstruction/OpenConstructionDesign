@@ -44,8 +44,12 @@ const KINDS: &[(&str, &[&str])] = &[
     ("analytical_adj", &["member", "member_kind", "start", "end", "release_start", "release_end"]),
     (
         "anno",
-        &["kind", "at", "text", "points", "closed", "ring", "holes", "fill", "boundary", "gray", "deg", "step_mm", "mark"],
+        &[
+            "kind", "at", "text", "points", "closed", "ring", "holes", "fill", "boundary", "gray", "deg", "step_mm", "mark",
+            "def", "to", "rotation", "flip", "head",
+        ],
     ),
+    ("analytical_adj", &["member", "member_kind", "start", "end", "release_start", "release_end"]),
     ("dim", &["kind", "refs", "dir", "side", "offset"]),
     ("host_opening", &["floor", "roof", "ceiling", "ring"]),
 ];
@@ -88,10 +92,18 @@ pub fn fields(word: &str) -> Option<J> {
             "release_start, release_end: default, fixed or pinned",
         ],
         "anno" => &[
-            "kind text|line|region|cloud (text), drawn in the plan of the level",
+            "kind text|line|region|cloud|detail|spot_elev|spot_coord (text), drawn in the plan of the level",
             "text: at [x,y], text", "line: points [[x,y],...], closed",
             "region: ring, holes, fill solid|mask|hatch (solid), gray 0-255 (128), deg (45), step_mm (2), boundary",
             "cloud: ring, mark",
+            "detail: def (detail component name or id, default the first), at [x,y]; a fixed one: rotation degrees (0); a stretched or repeated one: to [x,y], its end; flip",
+            "spot_elev, spot_coord: at [x,y] the point, head [x,y] where the label sits",
+        ],
+        "analytical_adj" => &[
+            "member ref: column, beam, brace, wall or floor",
+            "start [dx,dy,dz], end [dx,dy,dz]: offsets of the axis ends (0)",
+            "release_start, release_end: default|fixed|pinned (default)",
+            "a member has one adjustment: a new one replaces it",
         ],
         "dim" => &[
             "kind linear|angular|radial|arc|spot (linear)",
@@ -352,7 +364,7 @@ fn note(at: (f64, f64), text: &str) -> TextNote {
     n
 }
 
-fn anno(o: &J) -> Result<AnnoShape, Error> {
+fn anno(m: &Model, o: &J) -> Result<AnnoShape, Error> {
     let outline = |k: &str| ring(&o[k], k).map_err(Error::Invalid);
     Ok(match word(o, "kind", "text")? {
         "text" => AnnoShape::Text(note(p2(&o["at"], "at").map_err(Error::Invalid)?, o["text"].as_str().unwrap_or_default())),
@@ -376,7 +388,39 @@ fn anno(o: &J) -> Result<AnnoShape, Error> {
             AnnoShape::Region { rings: all, fill, boundary: o["boundary"].as_bool().unwrap_or(true) }
         }
         "cloud" => AnnoShape::Cloud { ring: outline("ring")?, mark: text_field(o, "mark").map_err(Error::Invalid)? },
-        w => return Err(unknown("kind", w, "text, line, region, cloud")),
+        k @ ("spot_elev" | "spot_coord") => {
+            let at = p2(&o["at"], "at").map_err(Error::Invalid)?;
+            let head = if o["head"].is_null() { at } else { p2(&o["head"], "head").map_err(Error::Invalid)? };
+            crate::annot_text::spot_shape(k == "spot_elev", at, head)
+        }
+        "detail" => detail(m, o)?,
+        w => return Err(unknown("kind", w, "text, line, region, cloud, detail, spot_elev, spot_coord")),
+    })
+}
+
+/// A detail component as the detail tool places it: one point for a fixed one, two for the others.
+fn detail(m: &Model, o: &J) -> Result<AnnoShape, Error> {
+    let defs = m.detail_defs()?;
+    let want = match &o["def"] {
+        J::Null => None,
+        J::String(s) => {
+            let t = s.trim();
+            let id = t.strip_prefix("detail:").unwrap_or(t).parse::<i64>().ok();
+            let d = defs.iter().find(|d| Some(d.id) == id || d.name.trim().eq_ignore_ascii_case(t));
+            let names: Vec<&str> = defs.iter().map(|d| d.name.as_str()).take(30).collect();
+            Some(d.ok_or_else(|| Error::Invalid(format!("no detail component {t}: use one of {}", names.join(", "))))?.id)
+        }
+        v => Some(v.as_i64().ok_or_else(|| Error::Invalid("def must be a detail component name or id".into()))?),
+    };
+    let def = crate::annot_text::chosen_def(&defs, want)
+        .filter(|d| want.is_none_or(|w| d.id == w))
+        .ok_or_else(|| Error::Invalid("no such detail component".into()))?;
+    let at = p2(&o["at"], "at").map_err(Error::Invalid)?;
+    let to = if o["to"].is_null() { None } else { Some(p2(&o["to"], "to").map_err(Error::Invalid)?) };
+    let rot = f(o, "rotation", 0.0).map_err(Error::Invalid)?;
+    let flip = o["flip"].as_bool().unwrap_or(false);
+    crate::annot_text::detail_shape(def, at, to, rot, flip).ok_or_else(|| {
+        Error::Invalid(format!("{} is stretched or repeated: give to [x,y], its end, away from at", def.name))
     })
 }
 
@@ -625,8 +669,11 @@ fn place(m: &mut Model, table: &str, o: &J) -> Result<i64, Error> {
             let s = rebar_set(m, o)?;
             m.add_rebar_sets(&[s])?.first().copied().ok_or_else(|| bad("no rebar set was made".into()))
         }
+        "anno" => {
+            let shape = anno(m, o)?;
+            crate::annot_text::put(m, AnnoView::Plan(level), &shape, None, None)
+        }
         "analytical_adj" => axis(m, o),
-        "anno" => m.add_anno(AnnoView::Plan(level), &anno(o)?, None, None),
         "dim" => m.add_dims(&[dim(o, level)?])?.first().copied().ok_or_else(|| bad("no dimension was made".into())),
         other => Err(bad(format!("{other} cannot be created here"))),
     }
