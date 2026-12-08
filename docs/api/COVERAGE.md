@@ -580,7 +580,7 @@ Every interactive command is one row below, with one of these kinds.
 | `view.sheet_duplicate` | api | `create_views:duplicate_sheet` | duplicate active sheet with views |
 | `view.sheet_duplicate_title` | api | `create_views:duplicate_sheet` | duplicate sheet without views |
 | `view.sheet_set` | dialog |  | sheet sets window |
-| `view.sheets_for_levels` | gap | `m.add_plan_sheet_set` | create plan sheets per level |
+| `view.sheets_for_levels` | api | `create_views` | create plan sheets per level; action level_sheets |
 | `view.snap_toggle` | view |  | toggle snaps |
 | `view.style` | view |  | cycle visual style |
 | `view.style_consistent` | view |  | visual style |
