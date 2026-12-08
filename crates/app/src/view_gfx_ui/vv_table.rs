@@ -122,7 +122,8 @@ pub(super) fn show(
     let mut lefts = Vec::with_capacity(n);
     let mut next = hr.left();
     for (i, w) in widths.iter().enumerate() {
-        let left = rel.as_ref().map_or(next, |r| hr.left() + r[i]);
+        // the grid guesses its columns on its first frame: never narrower than the name
+        let left = rel.as_ref().map_or(next, |r| (hr.left() + r[i]).max(next));
         lefts.push(left);
         next = left + w + gap;
     }
