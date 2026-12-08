@@ -169,7 +169,7 @@ fn problems(lang: Lang, screen: (f32, f32), id: Option<&str>) -> BTreeSet<String
         // but the skip is reported with the window, so a dialog wrongly over a panel shows
         let Some(at) = at else {
             let cover = ctx.layer_id_at(clip.center());
-            let order: Vec<egui::LayerId> = ctx.memory(|m| m.areas().order().to_vec());
+            let order: Vec<egui::LayerId> = ctx.memory(|m| m.layer_ids().collect());
             for l in order {
                 let st = egui::AreaState::load(&ctx, l.id);
                 eprintln!("QALAREA {l:?} rect={:?}", st.map(|a| a.rect()));
