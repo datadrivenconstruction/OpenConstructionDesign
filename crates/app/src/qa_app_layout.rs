@@ -102,6 +102,18 @@ fn problems(lang: Lang, screen: (f32, f32), id: Option<&str>) -> BTreeSet<String
                 .copied()
         };
         let clip = viewport_clip(&p, r).or_else(|| c.clipped_out.then(culled).flatten());
+        // nested clips can meet upside down (a row's clip below the viewport's bottom): the
+        // area that scrolls is then the recorded viewport that ends on that bottom
+        let clip = clip.map(|k| {
+            if k.height() > 0.0 {
+                return k;
+            }
+            p.scrolls
+                .iter()
+                .find(|v| v.x_range().contains(r.center().x) && (v.bottom() - k.bottom()).abs() <= 1.0)
+                .copied()
+                .unwrap_or(k)
+        });
         match clip {
             None => {
                 out.insert(format!(
@@ -124,8 +136,35 @@ fn problems(lang: Lang, screen: (f32, f32), id: Option<&str>) -> BTreeSet<String
             })
         };
         let mut seen = false;
+        // the wheel goes where a person puts it: a point of the viewport that scrolls this
+        // control, not one another window covers; the centre first
+        let at_of = |p: &Probe| p.controls.iter().find(|c| c.id == cid).map(|c| c.rect);
+        let inner = clip.shrink(4.0);
+        let mut points = vec![clip.center()];
+        for i in 0..5 {
+            for j in 0..5 {
+                let (fx, fy) = ((i as f32 + 0.5) / 5.0, (j as f32 + 0.5) / 5.0);
+                points.push(egui::pos2(inner.left() + inner.width() * fx, inner.top() + inner.height() * fy));
+            }
+        }
+        let mut at = clip.center();
+        for pt in points {
+            let before = at_of(&p);
+            p = step(&mut app, &ctx, &mut th, screen, wheel(pt));
+            if on_screen(&p) {
+                seen = true;
+                break;
+            }
+            if at_of(&p) != before {
+                at = pt;
+                break;
+            }
+        }
         for _ in 0..200 {
-            p = step(&mut app, &ctx, &mut th, screen, wheel(clip.center()));
+            if seen {
+                break;
+            }
+            p = step(&mut app, &ctx, &mut th, screen, wheel(at));
             if on_screen(&p) {
                 seen = true;
                 break;
