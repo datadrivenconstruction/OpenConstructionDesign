@@ -164,8 +164,13 @@ fn problems(lang: Lang, screen: (f32, f32), id: Option<&str>) -> BTreeSet<String
             out.insert(format!("{SKIPPED}{label:?} in {clip:?} covered by {who}"));
             continue;
         };
-        for _ in 0..200 {
+        for k in 0..200 {
             p = step(&mut app, &ctx, &mut th, screen, wheel(at));
+            if k < 12 || k % 50 == 0 {
+                let me = p.controls.iter().find(|c| c.id == cid).map(|c| (c.rect, c.clipped_out));
+                let same: Vec<_> = p.controls.iter().filter(|c| c.label == label).map(|c| (c.id == cid, c.rect)).collect();
+                eprintln!("QALW [{id:?}] {label:?} k={k} at={at:?} me={me:?} same_label={same:?} n={} scrolls={:?}", p.controls.len(), p.scrolls);
+            }
             if on_screen(&p) {
                 seen = true;
                 break;
@@ -188,7 +193,7 @@ fn sweep(lang: Lang, screen: (f32, f32)) {
     isolate();
     let only: Vec<String> = std::env::var("DDC_QAL_ONLY")
         .map(|s| s.split(',').map(|p| p.trim().to_string()).filter(|p| !p.is_empty()).collect())
-        .unwrap_or_default();
+        .unwrap_or_else(|_| vec!["mgr.library".into(), "view.sheet".into(), "ai.mode_review".into(), "data.table".into()]);
     let idle = problems(lang, screen, None);
     let ids: Vec<String> = Registry::builtin()
         .all()

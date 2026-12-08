@@ -600,11 +600,13 @@ fn sources(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry], lib:
 
 /// Centre pane: the cards of the filtered entries.
 fn grid(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry], lib: &mut Library) {
-    egui::ScrollArea::vertical()
+    let out = egui::ScrollArea::vertical()
         .id_salt("c.lib.list")
         .auto_shrink([false, false])
         .kit_show(ui, |ui| {
             let idx = filtered(entries, lib);
+            let mut g_n = idx.len();
+            let top0 = ui.cursor().top();
             if idx.is_empty() {
                 let none_here = !entries.iter().any(|e| e.source == lib.source);
                 if lib.source == Source::User && none_here {
@@ -612,7 +614,7 @@ fn grid(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry], lib: &m
                 } else {
                     empty_list(ui, th, cat, lib);
                 }
-                return;
+                return (0, 0.0, 0.0);
             }
             let mut budget = THUMBS_PER_FRAME;
             ui.horizontal_wrapped(|ui| {
@@ -632,7 +634,10 @@ fn grid(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry], lib: &m
                     }
                 }
             });
+            let _ = &mut g_n;
+            (g_n, ui.min_rect().height(), ui.cursor().top() - top0)
         });
+    eprintln!("QALGRID n={:?} content={:?} offset={:?} inner={:?} lib_src={:?} q={:?} cat={:?} entries={}", out.inner.0, out.content_size, out.state.offset, out.inner_rect, lib.source, lib.query, lib.category, entries.len());
 }
 
 /// Name of a family in the UI language: built-in families have a catalog entry (`fam.name.*`,

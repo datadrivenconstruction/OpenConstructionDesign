@@ -1005,6 +1005,7 @@ pub fn pinned_footer(ui: &mut egui::Ui, mut add: impl FnMut(&mut egui::Ui, bool)
             let out = egui::ScrollArea::vertical()
                 .auto_shrink([false, false])
                 .show(ui, |ui| add(ui, false));
+            eprintln!("QALPIN content={:?} offset={:?} inner={:?}", out.content_size, out.state.offset, out.inner_rect);
             super::mark_scroll(ui, &out);
         });
     });

@@ -717,6 +717,7 @@ fn review(
         egui::vec2(r.width(), grip),
     );
     let bottom = egui::Rect::from_min_max(egui::pos2(r.left(), line.bottom()), r.max);
+    eprintln!("QALREV r={r:?} top={top:?} bottom={bottom:?} room={room} split={}", st.modes.review_split);
     let mut up = ui.new_child(UiBuilder::new().max_rect(top));
     up.set_clip_rect(top.intersect(ui.clip_rect()));
     checks::tab(&mut up, st, cx, acts, hot);
