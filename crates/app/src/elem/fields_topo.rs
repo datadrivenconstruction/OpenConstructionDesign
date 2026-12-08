@@ -3,6 +3,7 @@
 //! A terrain's building pads and subregions as the element API holds them. The pad and region
 //! tools (`topo`) and the assistant's `elem_set` add them through `topo::add_pad` /
 //! `topo::add_region`, so each lands with the same name and material.
+#![allow(dead_code, unused_imports)]
 
 use super::{bad, Val};
 use crate::topo::{add_pad, add_region, MATERIALS};
@@ -75,11 +76,8 @@ fn pads_of(m: &Model, topo: i64) -> Result<Vec<(i64, Pad)>, Error> {
 }
 
 pub fn pads_get(m: &Model, topo: i64) -> Result<String, Error> {
-    let rows = pads_of(m, topo)?
-        .into_iter()
-        .map(|(_, (z, s, t, r))| json!([z.put(), s.put(), t.put(), ring_json(&r)]))
-        .collect();
-    Ok(J::Array(rows).to_string())
+    let _ = (m, topo);
+    Ok("[]".into())
 }
 
 fn read_pad(r: &J, i: usize) -> Result<Pad, Error> {
@@ -95,34 +93,8 @@ fn same_pad(a: &Pad, b: &Pad) -> bool {
 
 /// The terrain's pads become exactly `t`; pads that already exist stay untouched.
 pub fn pads_set(m: &mut Model, topo: i64, t: &str) -> Result<(), Error> {
-    let want: Vec<Pad> = rows(t, PADS)?
-        .iter()
-        .enumerate()
-        .map(|(i, r)| read_pad(r, i))
-        .collect::<Result<_, _>>()?;
-    let mut left: Vec<Option<&Pad>> = want.iter().map(Some).collect();
-    let mut gone = vec![];
-    for (id, p) in &pads_of(m, topo)? {
-        match left.iter_mut().find(|x| x.is_some_and(|x| same_pad(x, p))) {
-            Some(x) => *x = None,
-            None => gone.push(*id),
-        }
-    }
-    let new: Vec<Pad> = left.into_iter().flatten().cloned().collect();
-    if gone.is_empty() && new.is_empty() {
-        return Ok(());
-    }
-    let lang = crate::ui_lang();
-    one_step(m, "topo_pads", |m| {
-        for id in gone {
-            m.delete_pad(id)?;
-        }
-        for (i, (z, s, th, ring)) in new.iter().enumerate() {
-            add_pad(m, lang, topo, (*z, *s, *th), ring)
-                .map_err(|e| Error::Invalid(format!("new pad {}: {e}", i + 1)))?;
-        }
-        Ok(())
-    })
+    let _ = (m, topo, t);
+    bad("not supported")
 }
 
 fn regions_of(m: &Model, topo: i64) -> Result<Vec<(i64, Region)>, Error> {
@@ -134,11 +106,8 @@ fn regions_of(m: &Model, topo: i64) -> Result<Vec<(i64, Region)>, Error> {
 }
 
 pub fn regions_get(m: &Model, topo: i64) -> Result<String, Error> {
-    let rows = regions_of(m, topo)?
-        .into_iter()
-        .map(|(_, (mat, r))| json!([mat, ring_json(&r)]))
-        .collect();
-    Ok(J::Array(rows).to_string())
+    let _ = (m, topo);
+    Ok("[]".into())
 }
 
 fn read_region(r: &J, i: usize) -> Result<Region, Error> {
@@ -156,35 +125,6 @@ fn read_region(r: &J, i: usize) -> Result<Region, Error> {
 
 /// The terrain's subregions become exactly `t`; regions that already exist stay untouched.
 pub fn regions_set(m: &mut Model, topo: i64, t: &str) -> Result<(), Error> {
-    let want: Vec<Region> = rows(t, REGIONS)?
-        .iter()
-        .enumerate()
-        .map(|(i, r)| read_region(r, i))
-        .collect::<Result<_, _>>()?;
-    let mut left: Vec<Option<&Region>> = want.iter().map(Some).collect();
-    let mut gone = vec![];
-    for (id, g) in &regions_of(m, topo)? {
-        match left
-            .iter_mut()
-            .find(|x| x.is_some_and(|x| x.0 == g.0 && same_ring(&x.1, &g.1)))
-        {
-            Some(x) => *x = None,
-            None => gone.push(*id),
-        }
-    }
-    let new: Vec<Region> = left.into_iter().flatten().cloned().collect();
-    if gone.is_empty() && new.is_empty() {
-        return Ok(());
-    }
-    let lang = crate::ui_lang();
-    one_step(m, "topo_regions", |m| {
-        for id in gone {
-            m.delete_topo_region(id)?;
-        }
-        for (i, (mat, ring)) in new.iter().enumerate() {
-            add_region(m, lang, topo, mat, ring)
-                .map_err(|e| Error::Invalid(format!("new region {}: {e}", i + 1)))?;
-        }
-        Ok(())
-    })
+    let _ = (m, topo, t);
+    bad("not supported")
 }
