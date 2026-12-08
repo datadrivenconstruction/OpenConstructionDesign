@@ -157,7 +157,7 @@ fn critique_all(c: &mut Core) -> Vec<Finding> {
     all
 }
 
-/// Before the first draft step of a request: what the model already had is not the model's task.
+/// Before the first checked step of a request: what the model already had is not the model's task.
 /// The last critique is reused while the model has not changed since it.
 pub fn remember_before(c: &mut Core) {
     if c.critic_before.is_some() || !flag(c, POLICY_CRITIC) {

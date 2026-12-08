@@ -1578,7 +1578,7 @@ impl Core {
             return CmdError::from_text(&format!("unknown tool: {}", name.chars().take(64).collect::<String>())).outcome();
         };
         let can_see = images;
-        if critic_hook::is_draft_tool(name) {
+        if critic_hook::is_checked_tool(name) {
             critic_hook::remember_before(self);
         }
         let ctl = super::tool_progress::begin(&self.tools_now, name);
