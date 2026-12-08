@@ -1105,7 +1105,7 @@ fn schedule_rows<'a>(
     cx: &CallCx<'_>,
 ) -> Result<Vec<&'a Row>, String> {
     let w = str_arg(a, "cat")?;
-    let cat = super::sets::ref_cat(w).ok_or_else(|| format!("unknown category: {}", fmt::text(w)))?;
+    let cat = norm_cat(w).ok_or_else(|| format!("unknown category: {}", fmt::text(w)))?;
     let env = query::Env::tool(&c.ed);
     let filter = match a["filter"].as_str() {
         Some(t) => {

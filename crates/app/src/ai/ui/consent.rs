@@ -123,15 +123,7 @@ const OLD_SCHEDULE_CATS: [&str; 15] =
 /// The old words, then the table of every registry family with a schedule that no old word
 /// reaches.
 pub fn schedule_cats() -> Vec<&'static str> {
-    let mut v = OLD_SCHEDULE_CATS.to_vec();
-    for f in crate::elem::FAMILIES {
-        if let crate::elem::Cap::Yes(c) = f.schedule {
-            if !OLD_SCHEDULE_CATS.iter().any(|w| old_schedule_cat(w) == Some(c)) {
-                v.push(f.table);
-            }
-        }
-    }
-    v
+    OLD_SCHEDULE_CATS.to_vec()
 }
 
 /// The refusal of a category without a schedule: the nearest word and every valid one.
@@ -148,10 +140,7 @@ pub fn no_schedule(name: &str) -> String {
 }
 
 pub fn schedule_cat(name: &str) -> Option<Cat> {
-    old_schedule_cat(name).or_else(|| match crate::elem::by_table(name)?.schedule {
-        crate::elem::Cap::Yes(c) => Some(c),
-        crate::elem::Cap::No(_) => None,
-    })
+    old_schedule_cat(name)
 }
 
 fn old_schedule_cat(name: &str) -> Option<Cat> {
