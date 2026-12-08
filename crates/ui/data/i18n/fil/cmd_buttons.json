@@ -15,7 +15,6 @@
  "cmd_buttons.table.opened": "Nabuksan ang table sa tabi ng model",
  "cmd_buttons.circuits.tip": "Buksan ang listahan ng mga electrical circuit ng model na ito",
  "cmd_buttons.plan.already": "Nasa plan view ka na",
- "cmd_buttons.table.already": "Bukas na ang talahanayan",
  "cmd_buttons.select_all.none": "Walang mapipili",
  "cmd_buttons.level.above_none": "Walang antas sa itaas",
  "cmd_buttons.level.below_none": "Walang antas sa ibaba",
