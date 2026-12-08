@@ -216,7 +216,20 @@ fn assign_of(
         }
         other => query::Val::Lit(lit(other)),
     };
-    Ok(query::Assign { key: k, val })
+    // Tag names a family parameter; the own field it would alias still answers to mark
+    let raw = key.trim();
+    let key = match raw.to_lowercase() != k && fam_param_named(&c.ed.model, raw) {
+        true => raw.to_string(),
+        false => k,
+    };
+    Ok(query::Assign { key, val })
+}
+
+fn fam_param_named(m: &ddc_model::Model, name: &str) -> bool {
+    let fams = m.families().unwrap_or_default();
+    fams.iter().filter_map(|(id, _)| m.family(*id).ok()).any(|f| {
+        f.params.iter().any(|p| p.name.eq_ignore_ascii_case(name))
+    })
 }
 
 /// The tool result of a plan item.

@@ -1519,7 +1519,7 @@ fn compile_assign(
     for a in mats {
         compile_material(cx, &keys, a, out)?;
     }
-    // a family parameter named like an own field (Tag, Mark) is the family's on a component
+    // family parameters of a component first; one named like an own field is family.<Name>
     let mut routed = Routed::new();
     let fields = route_fam_params(cx, &keys, fields, &mut routed, out)?;
     let (fields, routed) = route_fields(cx, &keys, fields, routed, out)?;
@@ -1626,9 +1626,11 @@ fn route_fields<'a>(
                 continue;
             }
             let table = k.table();
-            let row = match typed_field(table, &a.key) {
+            // a family parameter's name (Tag) reaches an element without that family as its field
+            let key = query::canon(&a.key);
+            let row = match typed_field(table, &key) {
                 true => None,
-                false => crate::elem::api::own_name(&cx.ed.model, table, k.id, &a.key),
+                false => crate::elem::api::own_name(&cx.ed.model, table, k.id, &key),
             };
             let Some(row) = row else {
                 rest = true;
@@ -1647,7 +1649,7 @@ fn route_fields<'a>(
                 query::Val::Metres(x) if row.kind == "length" => x.to_string(),
                 _ if row.kind == "length" => {
                     query::check_tool_numbers(text).map_err(PlanError)?;
-                    query::tool_metres(&a.key, text, cx.ed.tool.units).unwrap_or_else(|| text.clone())
+                    query::tool_metres(&key, text, cx.ed.tool.units).unwrap_or_else(|| text.clone())
                 }
                 _ => text.clone(),
             };
@@ -1685,10 +1687,18 @@ fn route_fam_params<'a>(
                 rest = true;
                 continue;
             };
+            // the panel lists both: an own field keeps its name, family.<Name> is the family's
             let key = a.key.trim().to_lowercase();
-            // the key arrives canonical (Tag reads as mark): match the name, then its canonical form
+            let (key, own) = match key.strip_prefix("family.") {
+                Some(n) => (n.to_string(), false),
+                None => {
+                    let own = crate::elem::api::own_name(&cx.ed.model, "comp", k.id, &key).is_some();
+                    (key, own)
+                }
+            };
             let p = f.params.iter().find(|p| p.name.to_lowercase() == key);
-            let Some(p) = p.or_else(|| f.params.iter().find(|p| query::canon(&p.name) == key)) else {
+            let p = p.or_else(|| f.params.iter().find(|p| query::canon(&p.name) == key));
+            let Some(p) = p.filter(|_| !own) else {
                 rest = true;
                 continue;
             };
