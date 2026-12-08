@@ -99,6 +99,22 @@ fn plan_sheets_per_level_match_the_sheets_per_level_command() {
     });
 }
 
+#[test]
+fn a_drafting_view_matches_the_new_drafting_view_command() {
+    same_as_hand(walls, "drafting", json!({"title": "Detail", "action": "drafting"}), |ed| {
+        ddc_app::drafting_view::create(ed).expect("a drafting view");
+    });
+    // a second one is numbered on, as the command numbers it
+    let one = || {
+        let mut ed = walls();
+        ddc_app::drafting_view::create(&mut ed).expect("a drafting view");
+        ed
+    };
+    same_as_hand(one, "second drafting", json!({"title": "Detail", "action": "drafting"}), |ed| {
+        ddc_app::drafting_view::create(ed).expect("a drafting view");
+    });
+}
+
 fn code_of(text: &str) -> ErrorCode {
     registry::error_of(&ToolOutcome::error(text)).expect("an error").code
 }
@@ -117,6 +133,9 @@ fn calls_that_cannot_apply_are_coded_and_leave_the_model_alone() {
         (walls, json!({"action": "duplicate_sheet"}), ErrorCode::InvalidArgs, Some("args.sheet")),
         (with_sheet, json!({"action": "print"}), ErrorCode::InvalidArgs, Some("args.action")),
         (with_sheet, json!({"action": "level_sheets"}), ErrorCode::NoEffect, None),
+        (walls, json!({"action": "drafting", "views": true}), ErrorCode::InvalidArgs, Some("args.views")),
+        (walls, json!({"action": "drafting", "name": " "}), ErrorCode::InvalidArgs, Some("args.name")),
+        (with_sheet, json!({"action": "duplicate_sheet", "name": "Copy"}), ErrorCode::InvalidArgs, Some("args.name")),
         (walls, json!({"action": "level_sheets", "views": false}), ErrorCode::InvalidArgs, Some("args.views")),
         (two_levels, json!({"action": "level_sheets", "sheet": "Z-999"}), ErrorCode::InvalidArgs, Some("args.sheet")),
     ];
