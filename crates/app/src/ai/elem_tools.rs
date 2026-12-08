@@ -134,7 +134,7 @@ pub fn elem_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     if a["driven"].is_string() {
         return Err("driven goes with a family part size such as Top z[1]".into());
     }
-    let Cap::Yes(_) = f.set_param else { return Err(format!("{} parameters cannot be set", f.table)) };
+    let Cap::Yes(_) = f.set_param else { return Err(format!("{} parameters cannot be set: change its fields with update_elements", f.table)) };
     if let Some(n) = listed {
         name = n;
     }

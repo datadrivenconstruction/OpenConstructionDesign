@@ -125,7 +125,7 @@ pub(super) fn new_elem(c: &Core, cat: &str, o: &J, level: i64) -> Result<NewElem
             NewElem::Grid { name, a, b }
         }
         "steel_conn" => steel_conn(c, o)?,
-        other => return Err(format!("{other} cannot be created here")),
+        other => return Err(format!("{other} cannot be created here: the cat field of create_elements lists what can be made")),
     })
 }
 
@@ -169,7 +169,7 @@ fn steel_conn(c: &Core, o: &J) -> Result<NewElem, String> {
 pub(super) fn create_types(c: &mut Core, a: &J, table: &str, cx: &CallCx<'_>) -> Result<Done, String> {
     let list = a["items"].as_array().ok_or("items must be a list")?;
     if list.is_empty() {
-        return Err("items is empty".to_string());
+        return Err("items is empty: give at least one item".to_string());
     }
     if list.len() > MAX_TYPES_PER_CALL {
         return Err(format!("at most {MAX_TYPES_PER_CALL} types per call"));

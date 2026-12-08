@@ -145,7 +145,7 @@ pub fn fields(word: &str) -> Option<J> {
 pub fn create(c: &mut Core, a: &J, table: &'static str, cx: &CallCx<'_>) -> Result<Done, String> {
     let list = a["items"].as_array().ok_or("items must be a list")?;
     if list.is_empty() {
-        return Err("items is empty".to_string());
+        return Err("items is empty: give at least one item".to_string());
     }
     // an item without its own level takes the call's, as every other category does
     let call_level = level_of(c, a, "level", c.view.level)?;
@@ -675,6 +675,6 @@ fn place(m: &mut Model, table: &str, o: &J) -> Result<i64, Error> {
         }
         "analytical_adj" => axis(m, o),
         "dim" => m.add_dims(&[dim(o, level)?])?.first().copied().ok_or_else(|| bad("no dimension was made".into())),
-        other => Err(bad(format!("{other} cannot be created here"))),
+        other => Err(bad(format!("{other} cannot be created here: the cat field of create_elements lists what can be made"))),
     }
 }

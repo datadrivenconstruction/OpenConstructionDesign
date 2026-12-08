@@ -977,3 +977,13 @@ fn a_slanted_column_keeps_its_top_point() {
     assert_eq!(tops(&ed), vec![(Some(42.0), Some(3.0))], "the envelope executor");
     crate::editor::ops_run::set_thread_exec(None);
 }
+
+/// A wrong reference says which read tool gives the right one.
+#[test]
+fn a_wrong_level_or_type_ref_names_the_tool_that_lists_them() {
+    let wall = Ref::Id { cat: Cat::Wall, id: 3 };
+    let e = lift_level(&wall).unwrap_err();
+    assert!(e.contains("list_levels"), "{e}");
+    let e = lift_type_ref(&wall, None, &HashMap::new()).unwrap_err();
+    assert!(e.contains("list_types"), "{e}");
+}

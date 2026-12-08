@@ -921,7 +921,7 @@ pub(super) fn create_raw(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<(u32, A
     let cat = norm_cat(word).ok_or_else(|| format!("unknown category: {}", fmt::text(word)))?;
     let list = a["items"].as_array().ok_or("items must be a list")?;
     if list.is_empty() {
-        return Err("items is empty".to_string());
+        return Err("items is empty: give at least one item".to_string());
     }
     let items = list
         .iter()
