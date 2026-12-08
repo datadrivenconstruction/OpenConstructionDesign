@@ -1513,7 +1513,8 @@ fn compile_assign(
     for a in mats {
         compile_material(cx, &keys, a, out)?;
     }
-    let (fields, routed) = route_fields(cx, &keys, fields, out)?;
+    let (fields, mut routed) = route_fields(cx, &keys, fields, out)?;
+    let fields = route_fam_params(cx, &keys, fields, &mut routed, out)?;
     if !fields.is_empty() {
         let mut sels = Vec::with_capacity(keys.len());
         for k in &keys {
@@ -1643,6 +1644,65 @@ fn route_fields<'a>(
         }
     }
     Ok((left, routed))
+}
+
+/// Family parameters of components, written through the Properties panel's own setter.
+fn route_fam_params<'a>(
+    cx: &mut CompileCx<'_>,
+    keys: &[Key],
+    fields: Vec<&'a query::Assign>,
+    routed: &mut Routed,
+    out: &mut Vec<ModelStep>,
+) -> Result<Vec<&'a query::Assign>, PlanError> {
+    let mut left = vec![];
+    for a in fields {
+        let mut rest = false;
+        for k in keys {
+            if routed.contains(&(k.el(), a.key.clone())) {
+                continue;
+            }
+            let fam = (k.table() == "comp")
+                .then(|| crate::fam_params_ui::family_of(&cx.ed.model, k.id))
+                .flatten()
+                .and_then(|fid| Some((fid, cx.ed.model.family(fid).ok()?)));
+            let Some((fid, f)) = fam else {
+                rest = true;
+                continue;
+            };
+            let key = a.key.trim().to_lowercase();
+            let Some(p) = f.params.iter().find(|p| p.name.to_lowercase() == key) else {
+                rest = true;
+                continue;
+            };
+            let val = a.val.in_units(cx.ed.tool.units);
+            let query::Val::Lit(text) = &val else {
+                return Err(PlanError(format!(
+                    "parameter {} takes the new value itself, not a relative one",
+                    super::fmt::text(&p.name)
+                )));
+            };
+            let text = match (p.kind.is_text(), a.val.clone()) {
+                (true, _) => text.clone(),
+                (false, query::Val::Metres(x)) => format!("{x}m"),
+                (false, _) => {
+                    query::check_tool_numbers(text).map_err(PlanError)?;
+                    match p.kind == ddc_geom::component::Kind::Length {
+                        true => query::tool_metres("width", text, cx.ed.tool.units)
+                            .map_or_else(|| text.clone(), |m| format!("{m}m")),
+                        false => text.clone(),
+                    }
+                }
+            };
+            let step = super::modify_plan::ToolStep::FamParam { inst: k.id, fid, name: p.name.clone(), text };
+            push(cx, out, ModelStep::Tool { step, expect: vec![] })?;
+            cx.declared.insert(k.el());
+            routed.insert((k.el(), a.key.clone()));
+        }
+        if rest {
+            left.push(a);
+        }
+    }
+    Ok(left)
 }
 
 fn elem_step(

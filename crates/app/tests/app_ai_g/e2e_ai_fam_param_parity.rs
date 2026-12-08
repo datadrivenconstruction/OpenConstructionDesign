@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! A family parameter of a component set by the Properties panel's setter and by update_elements
+//! on a twin: the stored model is the same, one undo step each; a value of the wrong type is
+//! refused by both and changes nothing.
+
+use crate::{e2e_ai_common, e2e_common};
+
+use ddc_app::editor::Editor;
+use ddc_app::fam_params_ui::{commit_param, family_of};
+use ddc_model::CompSpec;
+use e2e_ai_common::*;
+use e2e_common::{dump_except, journal_len};
+use serde_json::json;
+
+const DEF: &str = "family Board\ncategory furniture\nparam Width length type 800mm\n\
+    param Tag text instance \"A\"\nparam Count number instance 1\n\
+    extrude Plate rect(0, 0, Width, 20mm) z(0, 20mm)\ntype \"T1\" Width=800mm\n";
+
+fn model() -> (Editor, i64, i64) {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let level = ed.level;
+    let fid = ed.model.load_family(DEF).unwrap();
+    let t = ed.model.comp_type_id(fid, "T1").unwrap().unwrap();
+    let id = ed.model.add_component(&CompSpec::at(level, t, 1.0, 2.0)).unwrap();
+    ed.reload().unwrap();
+    (ed, fid, id)
+}
+
+fn stored(ed: &Editor) -> Vec<e2e_common::TableRows> {
+    dump_except(&ed.model, NOT_MODEL)
+}
+
+fn by_ai(ed: &mut Editor, id: i64, name: &str, v: serde_json::Value) -> Option<String> {
+    let (mut s, provider) = run(
+        ed,
+        vec![tool(
+            "update_elements",
+            json!({"title": "Family parameter", "target": {"refs": [format!("comp:{id}")]}, "set": {name: v}}),
+        )],
+    );
+    let r = tool_results(&provider);
+    assert_eq!(r.len(), 1, "{r:?}");
+    if r[0].1 {
+        return Some(r[0].0.clone());
+    }
+    apply_and_check(&mut s, ed);
+    None
+}
+
+#[test]
+fn a_family_parameter_set_by_the_panel_and_by_the_ai_is_the_same() {
+    for (name, panel, ai) in [
+        ("Tag", "B", json!("B")),
+        ("Count", "3", json!(3)),
+        ("Width", "900mm", json!("900mm")),
+    ] {
+        let (mut a, fid, id) = model();
+        assert_eq!(family_of(&a.model, id), Some(fid));
+        let ops = journal_len(&a.model);
+        commit_param(&mut a.model, id, fid, name, panel).unwrap();
+        assert_eq!(journal_len(&a.model), ops + 1, "{name}: one undo step in the panel");
+
+        let (mut b, _, twin) = model();
+        assert_eq!(id, twin);
+        let ops = journal_len(&b.model);
+        assert_eq!(by_ai(&mut b, id, name, ai), None, "{name}");
+        assert_eq!(journal_len(&b.model), ops + 1, "{name}: one undo step by the AI");
+        assert_eq!(stored(&b), stored(&a), "{name}: the AI stores what the panel stores");
+    }
+}
+
+#[test]
+fn a_wrong_typed_family_value_is_refused_by_the_panel_and_the_ai() {
+    for (name, bad) in [("Count", "many"), ("Width", "wide")] {
+        let (mut a, fid, id) = model();
+        let before = stored(&a);
+        assert!(commit_param(&mut a.model, id, fid, name, bad).is_err(), "{name}: the panel refuses");
+        assert_eq!(stored(&a), before);
+
+        let (mut b, _, _) = model();
+        assert!(by_ai(&mut b, id, name, json!(bad)).is_some(), "{name}: the AI refuses");
+        assert_eq!(stored(&b), before, "{name}: nothing changed");
+    }
+}
