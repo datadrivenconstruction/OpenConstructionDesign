@@ -15,6 +15,8 @@
  "ai_modes.setup.connect": "Poveži model",
  "ai_modes.setup.mcp": "Poveži druge aplikacije",
  "ai_modes.setup.privacy": "Ključevi ostaju u sigurnoj pohrani sustava. Ništa se ne šalje dok ne pošalješ zahtjev.",
+ "ai_modes.privacy.local": "Zahtjevi ostaju na ovom računalu i u lokalnoj mreži. Aplikacija ne šalje podatke o korištenju.",
+ "ai_modes.privacy.cloud": "Ovoj usluzi idu samo vaši zahtjevi. Aplikacija ne šalje podatke o korištenju i ne uči na vašim datotekama.",
  "ai_modes.status.off": "Model nije povezan",
  "ai_modes.status.local": "Lokalni model povezan",
  "ai_modes.status.cloud": "Model povezan",

@@ -15,6 +15,8 @@
  "ai_modes.setup.connect": "Modelni ulash",
  "ai_modes.setup.mcp": "Boshqa ilovalarni ulash",
  "ai_modes.setup.privacy": "Kalitlar tizimning xavfsiz omborida qoladi. So'rov yubormaguningizcha hech narsa yuborilmaydi.",
+ "ai_modes.privacy.local": "So'rovlar shu kompyuter va mahalliy tarmoqda qoladi. Ilova foydalanish ma'lumotlarini yubormaydi.",
+ "ai_modes.privacy.cloud": "Bu xizmatga faqat sizning so'rovlaringiz yuboriladi. Ilova foydalanish ma'lumotlarini yubormaydi va fayllaringizda o'qitilmaydi.",
  "ai_modes.status.off": "Model ulanmagan",
  "ai_modes.status.local": "Mahalliy model ulangan",
  "ai_modes.status.cloud": "Model ulangan",
