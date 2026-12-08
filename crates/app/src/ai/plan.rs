@@ -1580,6 +1580,7 @@ fn route_fields<'a>(
     for a in fields {
         let mut rest = false;
         if a.key == "top" { continue; }
+        if a.key == "sweeps" { continue; }
         for k in keys {
             let table = k.table();
             let row = match typed_field(table, &a.key) {
