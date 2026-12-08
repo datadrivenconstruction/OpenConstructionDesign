@@ -1926,5 +1926,37 @@
    }
   ],
   "writes": true
+ },
+ {
+  "id": "roof_edges_fascia_soffit_skylight",
+  "base": "roof",
+  "calls": [
+   {
+    "tool": "elem_set",
+    "args": {
+     "title": "Roof edges",
+     "ref": "roof:{roof}",
+     "name": "edges",
+     "value": "[[\"fascia\",\"fascia_200\"],[\"soffit\",0,0.02],[\"skylight\",4,1.5,0.78,1.18,0.15]]"
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
+  "id": "slab_taper_with_a_drain",
+  "base": "roof",
+  "calls": [
+   {
+    "tool": "elem_set",
+    "args": {
+     "title": "Taper",
+     "ref": "floor:{slab}",
+     "name": "tapers",
+     "value": "[[0.02,0.05,[[16,3]]]]"
+    }
+   }
+  ],
+  "writes": true
  }
 ]

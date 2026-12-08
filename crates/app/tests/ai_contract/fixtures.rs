@@ -18,6 +18,21 @@ fn house() -> (Editor, i64, i64) {
     (ed, door, upper)
 }
 
+/// The house under a hip roof, with a flat slab beside it.
+fn roofed() -> (Editor, i64, i64) {
+    let (mut ed, _, _) = house();
+    let (m, level) = (&mut ed.model, ed.level);
+    let layer = ddc_model::LayerSpec { material: "Deck".into(), thickness: 0.2 };
+    let st = m.add_slab_type("Deck", &[layer]).unwrap();
+    let ring = vec![(0.0, 0.0), (8.0, 0.0), (8.0, 6.0), (0.0, 6.0)];
+    let kind = ddc_model::RoofKind::Footprint { ring, slopes: vec![Some(30.0); 4], mansard: None };
+    let roof = m.add_roof(&ddc_model::RoofSpec { level, slab_type: st, offset: 3.0, overhang: 0.5, fascia: 0.0, kind }).unwrap();
+    let outer = vec![(12.0, 0.0), (20.0, 0.0), (20.0, 6.0), (12.0, 6.0)];
+    let slab = m.add_slab(&ddc_model::SlabSpec { level, slab_type: st, offset: 0.0, outer, holes: vec![] }).unwrap();
+    ed.reload().unwrap();
+    (ed, roof, slab)
+}
+
 /// A library component: free-standing at (x, 1.0), or on the first wall when its family is wall-hosted.
 fn put(ed: &mut Editor, family: &str, ty: &str, x: f64, z: f64) -> i64 {
     let m = &mut ed.model;
@@ -90,6 +105,12 @@ pub fn open(base: &str) -> (Editor, BTreeMap<&'static str, String>) {
             (ed, 0)
         }
         "mep" => rooms_with_fixtures(),
+        "roof" => {
+            let (ed, roof, slab) = roofed();
+            extra.insert("roof", roof.to_string());
+            extra.insert("slab", slab.to_string());
+            (ed, 0)
+        }
         "mate" => {
             let (mut ed, panel) = rooms_with_fixtures();
             let washer = put(&mut ed, "Washing Machine", "600", 5.0, 0.0);

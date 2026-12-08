@@ -817,12 +817,14 @@ pub static FIELDS: &[Field] = &[
     field!("slab", "slope", "slope", "[x,y,rise per m in x,rise per m in y]", ["slope"],
         |m, id| Ok(m.slab_slope(id)?.map(|p| vec![p.p0.x, p.p0.y, p.gx, p.gy]).text()),
         slab_slope_set),
+    field!("slab", "tapers", "list", roof_edge::TAPERS, [], roof_edge::tapers_get, roof_edge::tapers_set),
     level!("ceiling", ceiling_spec, ceiling_w),
     plain!("ceiling", "outer", "ring", "m", ["outer"], ceiling_spec, ceiling_w, outer),
     plain!("ceiling", "holes", "rings", "m", ["holes"], ceiling_spec, ceiling_w, holes),
     level!("roof", Model::roof, Model::update_roof),
     plain!("roof", "fascia", "length", "m", ["fascia"], Model::roof, Model::update_roof, fascia),
     field!("roof", "slope", "angle", "deg", [], roof_slope_text, roof_slope_put),
+    field!("roof", "edges", "list", roof_edge::EDGES, [], roof_edge::edges_get, roof_edge::edges_set),
     field!("roof", "ring", "ring", "m", [], roof_ring_get, roof_ring_set),
     inside!("roof", "slopes", "list", "deg per edge, none for a gable", [], Model::roof, Model::update_roof, kind,
         RoofKind::Footprint { slopes, .. } => slopes),
@@ -1360,6 +1362,9 @@ pub fn points_text(pts: &[(f64, f64)]) -> String {
 
 #[path = "fields_wall.rs"]
 mod wall;
+
+#[path = "fields_roof_edge.rs"]
+pub mod roof_edge;
 
 #[path = "fields_stair.rs"]
 pub mod stair;
