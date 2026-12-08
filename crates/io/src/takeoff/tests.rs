@@ -340,6 +340,64 @@ fn a_layer_without_a_rate_shows_as_no_rate_and_flags_the_total() {
 }
 
 #[test]
+fn layers_carry_their_classification_code_and_the_estimate_sums_by_code() {
+    use calamine::{open_workbook, Data, Reader, Xlsx};
+    use ddc_model::{MaterialRate, PVal, ParamSet, ParamSpec, ParamType};
+    let mut m = wall_model(true);
+    m.set_material_rate("brick", Some(&MaterialRate { value: 200.0, unit: "m3".into() })).unwrap();
+    let q = |m: &Model, sql: &str| -> i64 { m.sql().query_row(sql, [], |r| r.get(0)).unwrap() };
+    let (level, wt) = (q(&m, "SELECT level FROM wall"), q(&m, "SELECT id FROM wall_type WHERE name='ext'"));
+    let st = m.add_slab_type("deck", &[layer("concrete", 0.2)]).unwrap();
+    let outer = vec![(0.0, 1.0), (4.0, 1.0), (4.0, 4.0), (0.0, 4.0)];
+    m.add_slab(&SlabSpec { level, slab_type: st, offset: 0.0, outer, holes: vec![] }).unwrap();
+    let spec = ParamSpec {
+        name: "Classification.DIN276".into(),
+        ptype: ParamType::Text,
+        per_type: true,
+        unit: String::new(),
+        group: "Classification".into(),
+        guid: None,
+        categories: vec!["wall".into()],
+    };
+    let p = m.add_param(&spec).unwrap();
+    m.set_param_values(&[ParamSet { param: p, kind: "wall_type".into(), id: wt, value: Some(PVal::Text("331".into())) }]).unwrap();
+    let dir = std::env::temp_dir().join(format!("ddc-est-class-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("estimate.xlsx");
+    let est = write_estimate_xlsx(&m, &path).unwrap();
+    let mut wb: Xlsx<_> = open_workbook(&path).unwrap();
+    assert_eq!(wb.sheet_names(), ["Summary", "Quantities", "Layers", "Classification"]);
+    let layers = wb.worksheet_range("Layers").unwrap();
+    assert_eq!(layers.get((0, 18)).map(|d| d.to_string()).as_deref(), Some("Classification.DIN276"));
+    let rows: Vec<Vec<String>> = layers.rows().skip(1).map(|r| r.iter().map(|d| d.to_string()).collect()).collect();
+    for r in &rows {
+        let want = if r[1] == "Wall" { "331" } else { "" };
+        assert_eq!(r.get(18).map(String::as_str).unwrap_or(""), want, "{r:?}");
+    }
+    let c = wb.worksheet_range("Classification").unwrap();
+    let by: Vec<Vec<String>> = c.rows().skip(1).map(|r| r.iter().map(|d| d.to_string()).collect()).collect();
+    assert_eq!(by.iter().map(|r| (r[0].as_str(), r[1].as_str(), r[6].as_str())).collect::<Vec<_>>(), [("DIN276", "", "1"), ("DIN276", "331", "3")]);
+    let wall_area: f64 = rows.iter().filter(|r| r[1] == "Wall").map(|r| r[8].parse::<f64>().unwrap()).sum();
+    assert!(matches!(c.get((2, 2)), Some(Data::Float(x)) if near(*x, wall_area)), "{:?}", c.get((2, 2)));
+    assert!(matches!(c.get((2, 5)), Some(Data::Float(x)) if near(*x, est.total)), "the wall's code carries the priced brick");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn an_estimate_without_classification_parameters_keeps_its_three_sheets() {
+    use calamine::{open_workbook, Reader, Xlsx};
+    let m = wall_model(false);
+    let dir = std::env::temp_dir().join(format!("ddc-est-noclass-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("estimate.xlsx");
+    write_estimate_xlsx(&m, &path).unwrap();
+    let mut wb: Xlsx<_> = open_workbook(&path).unwrap();
+    assert_eq!(wb.sheet_names(), ["Summary", "Quantities", "Layers"]);
+    assert_eq!(wb.worksheet_range("Layers").unwrap().width(), 18);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn a_complete_estimate_says_so_and_a_model_in_german_gets_german_words() {
     use calamine::{open_workbook, Reader, Xlsx};
     use ddc_model::MaterialRate;
