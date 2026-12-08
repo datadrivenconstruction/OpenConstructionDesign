@@ -2489,10 +2489,26 @@ fn browser_in(
     }
 }
 
-/// "Sheets per level": a sheet for each level that has no plan on any sheet, modelled on the open sheet.
-fn sheets_for_levels(app: &mut EditorApp) {
-    let ru = app.sh.cat.lang == Lang::Ru;
-    let ed = &mut app.ed;
+/// What "Sheets per level" adds: a plan sheet for each level whose plan is on no sheet, modelled
+/// on sheet `model` (the open one for the command); the assistant's `create_views` adds the same.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LevelSheets {
+    pub levels: Vec<i64>,
+    pub tpl: SheetDef,
+    pub scale: f64,
+    pub center: (f64, f64),
+    pub set: String,
+}
+
+impl LevelSheets {
+    /// The model call of the command: one undo step; the new sheets.
+    pub fn add(&self, m: &mut ddc_model::Model) -> Result<Vec<i64>, ddc_model::Error> {
+        Ok(m.add_plan_sheets_to_set(&self.set, &self.tpl, &self.levels, self.scale, self.center)?.1)
+    }
+}
+
+/// The sheets "Sheets per level" would add now; None when every level's plan is on a sheet.
+pub fn level_sheets(ed: &Editor, ru: bool, model: Option<i64>) -> Option<LevelSheets> {
     let levels: Vec<i64> = ed
         .levels()
         .into_iter()
@@ -2508,11 +2524,9 @@ fn sheets_for_levels(app: &mut EditorApp) {
         })
         .collect();
     if levels.is_empty() {
-        let m = tr(ru, "shv.every_level_plan_is_already_on_a_s");
-        app.sh.toasts.push(Level::Info, m, None);
-        return;
+        return None;
     }
-    let mut tpl = Props::new_with(ed, ru, active()).def;
+    let mut tpl = Props::new_with(ed, ru, model).def;
     tpl.name = tr(ru, "shv.plan").into();
     let paper = io::paper_size(&tpl.paper, tpl.landscape).unwrap_or((420.0, 297.0));
     let scale = levels
@@ -2529,7 +2543,16 @@ fn sheets_for_levels(app: &mut EditorApp) {
         })
         .fold(0.0, f64::max);
     let center = free_center(paper.0, paper.1);
-    let n = levels.len();
+    let set = msg(ru, "sheets.levels_set", &[]);
+    Some(LevelSheets { levels, tpl, scale, center, set })
+}
+
+/// "Sheets per level" modelled on sheet `model`, as one undo step; the new sheets (empty when
+/// every level's plan is on a sheet already).
+pub fn add_level_sheets(ed: &mut Editor, ru: bool, model: Option<i64>) -> Result<Vec<i64>, String> {
+    let Some(plan) = level_sheets(ed, ru, model) else {
+        return Ok(vec![]);
+    };
     let before: Vec<i64> = ed
         .model
         .sheets()
@@ -2537,23 +2560,28 @@ fn sheets_for_levels(app: &mut EditorApp) {
         .into_iter()
         .map(|s| s.0)
         .collect();
-    let set_name = msg(ru, "sheets.levels_set", &[]);
-    match op_in(ed, ru, move |m| {
-        m.add_plan_sheets_to_set(&set_name, &tpl, &levels, scale, center)
-            .map(|_| ())
-    }) {
-        Ok(()) => {
-            let sheets = ed.model.sheets().unwrap_or_default();
-            let first = sheets
-                .into_iter()
-                .map(|s| s.0)
-                .find(|i| !before.contains(i));
-            if let Some(id) = first {
-                with(|st| open_sheet(st, id));
-            }
+    op_in(ed, ru, move |m| plan.add(m).map(|_| ()))?;
+    let sheets = ed.model.sheets().unwrap_or_default();
+    Ok(sheets.into_iter().map(|s| s.0).filter(|i| !before.contains(i)).collect())
+}
+
+/// "Sheets per level": a sheet for each level that has no plan on any sheet, modelled on the open sheet.
+fn sheets_for_levels(app: &mut EditorApp) {
+    let ru = app.sh.cat.lang == Lang::Ru;
+    let scale = level_sheets(&app.ed, ru, active()).map(|p| p.scale);
+    match add_level_sheets(&mut app.ed, ru, active()) {
+        Ok(new) if new.is_empty() => {
+            let m = tr(ru, "shv.every_level_plan_is_already_on_a_s");
+            app.sh.toasts.push(Level::Info, m, None);
+        }
+        Ok(new) => {
+            let first = new[0];
+            with(|st| open_sheet(st, first));
             let m = format!(
-                "{}: {n} · 1:{scale}",
-                tr(ru, "shv.sheets_created")
+                "{}: {} · 1:{}",
+                tr(ru, "shv.sheets_created"),
+                new.len(),
+                scale.unwrap_or_default()
             );
             app.sh.toasts.push(Level::Success, m, None);
         }
