@@ -331,6 +331,7 @@ Every interactive command is one row below, with one of these kinds.
 | `mgr.settings` | dialog |  | settings window |
 | `mgr.snaps` | view |  | snap toggle (alias view.snap_toggle) |
 | `mgr.types` | dialog |  | types browser |
+| `mgr.underlays` | dialog |  | underlay window: import, show, layers |
 | `mgr.units` | view |  | units dialog: display units, not model |
 | `mgr.warnings` | dialog |  | warnings window (alias view.warnings) |
 | `mgr.workplane` | view |  | no handler; work plane |
