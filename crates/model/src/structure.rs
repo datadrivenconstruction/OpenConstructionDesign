@@ -230,7 +230,6 @@ fn beam_row(r: &rusqlite::Row) -> rusqlite::Result<(i64, BeamSpec)> {
     Ok((
         r.get(0)?,
         BeamSpec {
-            top_level: None,
             level: r.get(1)?,
             member_type: r.get(2)?,
             a: (r.get(3)?, r.get(4)?, r.get(5)?),
