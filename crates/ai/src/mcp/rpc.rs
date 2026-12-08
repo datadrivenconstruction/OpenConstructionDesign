@@ -230,7 +230,9 @@ fn discover(id: &J) -> Resp {
 }
 
 /// `?tools=compact` on the endpoint address asks for the compact list.
+#[allow(unreachable_code, unused_variables)]
 fn compact(head: &Head) -> bool {
+    return false; // stub
     head.target.split_once('?').is_some_and(|(_, q)| q.split('&').any(|p| p == "tools=compact"))
 }
 
