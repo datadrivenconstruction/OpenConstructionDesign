@@ -1,0 +1,15 @@
+{
+ "cmd.ui.layout.ai": "AI ish maydoni",
+ "cmd.ui.layout.ai.desc": "Oynani AI yordamchisi bilan loyihalash uchun moslaydi. Oldingi joylashuvga qaytish uchun yana bosing.",
+ "cmd.ui.panel.fold.ai_results": "AI natijalarini yig‘ish/yoyish",
+ "workspace.name.ai": "AI ish maydoni",
+ "workspace.purpose.ai": "Model atrofida chat, reja va tekshiruvlar; faqat asosiy vositalar.",
+ "workspace.view.ai": "AI",
+ "workspace.view.ai.tip": "AI ish maydoni",
+ "workspace.view.ai.desc": "Chat o‘ngda, asosiy vositalar chapda, tekshiruvlar pastda. Qaytish uchun yana bosing.",
+ "ai_ws.results": "AI natijalari",
+ "ai_ws.back.ribbon": "To‘liq lentaga qaytish",
+ "ai_ws.back.layout": "AI ish maydonidan chiqish",
+ "ai_ws.why.select": "Avval elementlarni tanlang",
+ "ai_ws.why.history": "Bekor qilish yoki qaytarish uchun hech narsa yo‘q"
+}

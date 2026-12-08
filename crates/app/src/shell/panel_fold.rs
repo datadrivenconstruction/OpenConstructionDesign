@@ -107,6 +107,14 @@ pub const PANELS: &[PanelDef] = &[
         own: None,
     },
     PanelDef {
+        id: "ai_results",
+        name_key: "ai_ws.results",
+        icon: "ai-review",
+        place: Place::Bottom,
+        cmd: "ui.panel.fold.ai_results",
+        own: None,
+    },
+    PanelDef {
         id: "table",
         name_key: "panel_fold.name.table",
         icon: "table-open",
@@ -435,6 +443,7 @@ macro_rules! handlers {
 
 handlers! {
     h_ai_chat => "ai_chat",
+    h_ai_results => "ai_results",
     h_table => "table",
     h_help => "help",
 }

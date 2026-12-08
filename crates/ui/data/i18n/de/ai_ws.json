@@ -1,0 +1,15 @@
+{
+ "cmd.ui.layout.ai": "KI-Arbeitsbereich",
+ "cmd.ui.layout.ai.desc": "Richtet das Fenster für das Entwerfen mit dem KI-Assistenten ein. Erneut drücken, um zum vorherigen Layout zurückzukehren.",
+ "cmd.ui.panel.fold.ai_results": "KI-Ergebnisse ein-/ausklappen",
+ "workspace.name.ai": "KI-Arbeitsbereich",
+ "workspace.purpose.ai": "Chat, Plan und Prüfungen rund um das Modell; nur die wichtigsten Werkzeuge.",
+ "workspace.view.ai": "KI",
+ "workspace.view.ai.tip": "KI-Arbeitsbereich",
+ "workspace.view.ai.desc": "Chat rechts, wichtige Werkzeuge links, Prüfungen unten. Erneut klicken, um zurückzukehren.",
+ "ai_ws.results": "KI-Ergebnisse",
+ "ai_ws.back.ribbon": "Zurück zum vollen Menüband",
+ "ai_ws.back.layout": "KI-Arbeitsbereich verlassen",
+ "ai_ws.why.select": "Zuerst Elemente auswählen",
+ "ai_ws.why.history": "Nichts rückgängig zu machen oder zu wiederholen"
+}

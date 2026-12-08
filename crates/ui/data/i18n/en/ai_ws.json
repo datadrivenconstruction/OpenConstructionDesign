@@ -1,0 +1,15 @@
+{
+ "cmd.ui.layout.ai": "AI workspace",
+ "cmd.ui.layout.ai.desc": "Arranges the window for designing through the AI assistant. Press again to return to the previous layout.",
+ "cmd.ui.panel.fold.ai_results": "Collapse/expand AI results",
+ "workspace.name.ai": "AI workspace",
+ "workspace.purpose.ai": "Chat, plan and checks around the model; essential tools only.",
+ "workspace.view.ai": "AI",
+ "workspace.view.ai.tip": "AI workspace",
+ "workspace.view.ai.desc": "Chat on the right, essential tools on the left, checks below. Click again to return.",
+ "ai_ws.results": "AI results",
+ "ai_ws.back.ribbon": "Back to full ribbon",
+ "ai_ws.back.layout": "Leave AI workspace",
+ "ai_ws.why.select": "Select elements first",
+ "ai_ws.why.history": "Nothing to undo or redo"
+}

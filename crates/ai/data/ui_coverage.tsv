@@ -391,6 +391,7 @@ str.strip_footing	api	create_elements:strip_footing	strip footing under walls
 str.truss	gap	m.add_truss	create truss
 str.wall	api	create_elements:wall	structural wall tool
 struct.beam_pick	api	create_elements:beam	beams from picked linework
+ui.layout.ai	nav	-	enters or leaves the AI workspace
 ui.layout.back	nav	-	layout history back
 ui.layout.next	nav	-	next layout
 ui.layout.prev	nav	-	previous layout
@@ -404,6 +405,7 @@ ui.pane.next	nav	-	focus next pane
 ui.pane.prev	nav	-	focus previous pane
 ui.panel.browser	dialog	-	toggle browser panel
 ui.panel.fold.ai_chat	session	-	collapse or expand the assistant panel
+ui.panel.fold.ai_results	session	-	collapse or expand the AI results strip
 ui.panel.fold.help	session	-	collapse or expand the help panel
 ui.panel.fold.table	session	-	collapse or expand the schedule table
 ui.panel.props	dialog	-	toggle properties panel

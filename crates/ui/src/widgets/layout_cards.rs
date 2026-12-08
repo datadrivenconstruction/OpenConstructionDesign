@@ -399,6 +399,9 @@ pub fn view_segments(
             let pos = pos2(ic.right() + space::XS, r.center().y - g.size().y / 2.0);
             ui.painter().galley(pos, g, fg);
         }
+        // named for assistive technology and the layout probes: the segment's tip title
+        let enabled = ui.is_enabled();
+        resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, enabled, on, s.title));
         let resp = rich_tooltip(resp, th, s.title, s.desc, s.keys);
         if resp.clicked() && !on {
             out = Some(i);

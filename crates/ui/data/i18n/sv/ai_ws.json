@@ -1,0 +1,15 @@
+{
+ "cmd.ui.layout.ai": "AI-arbetsyta",
+ "cmd.ui.layout.ai.desc": "Ordnar fönstret för att projektera med AI-assistenten. Tryck igen för att återgå till föregående layout.",
+ "cmd.ui.panel.fold.ai_results": "Fäll ihop/ut AI-resultat",
+ "workspace.name.ai": "AI-arbetsyta",
+ "workspace.purpose.ai": "Chatt, plan och kontroller runt modellen; bara de viktigaste verktygen.",
+ "workspace.view.ai": "AI",
+ "workspace.view.ai.tip": "AI-arbetsyta",
+ "workspace.view.ai.desc": "Chatt till höger, viktiga verktyg till vänster, kontroller nedtill. Klicka igen för att återgå.",
+ "ai_ws.results": "AI-resultat",
+ "ai_ws.back.ribbon": "Tillbaka till hela menyfliksområdet",
+ "ai_ws.back.layout": "Lämna AI-arbetsytan",
+ "ai_ws.why.select": "Välj element först",
+ "ai_ws.why.history": "Inget att ångra eller göra om"
+}

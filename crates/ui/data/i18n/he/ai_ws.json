@@ -1,0 +1,15 @@
+{
+ "cmd.ui.layout.ai": "סביבת עבודה של AI",
+ "cmd.ui.layout.ai.desc": "מסדר את החלון לתכנון עם עוזר ה-AI. לחצו שוב כדי לחזור לפריסה הקודמת.",
+ "cmd.ui.panel.fold.ai_results": "כיווץ/הרחבה של תוצאות AI",
+ "workspace.name.ai": "סביבת עבודה של AI",
+ "workspace.purpose.ai": "צ'אט, תוכנית ובדיקות סביב המודל; רק הכלים החיוניים.",
+ "workspace.view.ai": "AI",
+ "workspace.view.ai.tip": "סביבת עבודה של AI",
+ "workspace.view.ai.desc": "צ'אט מימין, כלים חיוניים משמאל, בדיקות למטה. לחצו שוב כדי לחזור.",
+ "ai_ws.results": "תוצאות AI",
+ "ai_ws.back.ribbon": "חזרה לרצועת הכלים המלאה",
+ "ai_ws.back.layout": "יציאה מסביבת העבודה של AI",
+ "ai_ws.why.select": "בחרו רכיבים תחילה",
+ "ai_ws.why.history": "אין מה לבטל או לבצע שוב"
+}

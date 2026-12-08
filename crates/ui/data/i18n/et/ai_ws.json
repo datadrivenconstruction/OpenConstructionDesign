@@ -1,0 +1,15 @@
+{
+ "cmd.ui.layout.ai": "Tehisintellekti tööala",
+ "cmd.ui.layout.ai.desc": "Seab akna kujundamiseks tehisintellekti assistendiga. Vajutage uuesti, et naasta eelmisele paigutusele.",
+ "cmd.ui.panel.fold.ai_results": "Ahenda/laienda TI tulemused",
+ "workspace.name.ai": "Tehisintellekti tööala",
+ "workspace.purpose.ai": "Vestlus, plaan ja kontrollid mudeli ümber; ainult olulised tööriistad.",
+ "workspace.view.ai": "TI",
+ "workspace.view.ai.tip": "Tehisintellekti tööala",
+ "workspace.view.ai.desc": "Vestlus paremal, olulised tööriistad vasakul, kontrollid all. Naasmiseks klõpsake uuesti.",
+ "ai_ws.results": "TI tulemused",
+ "ai_ws.back.ribbon": "Tagasi täislindile",
+ "ai_ws.back.layout": "Lahku TI tööalast",
+ "ai_ws.why.select": "Valige kõigepealt elemendid",
+ "ai_ws.why.history": "Pole midagi tagasi võtta ega uuesti teha"
+}

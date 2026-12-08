@@ -1,0 +1,15 @@
+{
+ "cmd.ui.layout.ai": "Radni prostor AI",
+ "cmd.ui.layout.ai.desc": "Uređuje prozor za projektiranje s AI asistentom. Pritisnite ponovno za povratak na prethodni raspored.",
+ "cmd.ui.panel.fold.ai_results": "Sažmi/proširi AI rezultate",
+ "workspace.name.ai": "Radni prostor AI",
+ "workspace.purpose.ai": "Chat, plan i provjere oko modela; samo osnovni alati.",
+ "workspace.view.ai": "AI",
+ "workspace.view.ai.tip": "Radni prostor AI",
+ "workspace.view.ai.desc": "Chat desno, osnovni alati lijevo, provjere dolje. Kliknite ponovno za povratak.",
+ "ai_ws.results": "AI rezultati",
+ "ai_ws.back.ribbon": "Natrag na punu vrpcu",
+ "ai_ws.back.layout": "Napusti radni prostor AI",
+ "ai_ws.why.select": "Najprije odaberite elemente",
+ "ai_ws.why.history": "Nema ničega za poništiti ili ponoviti"
+}

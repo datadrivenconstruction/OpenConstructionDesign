@@ -1,0 +1,15 @@
+{
+ "cmd.ui.layout.ai": "AI ажлын орчин",
+ "cmd.ui.layout.ai.desc": "Цонхыг AI туслахтай зураг төсөл хийхэд тохируулна. Өмнөх байрлалд буцахын тулд дахин дарна уу.",
+ "cmd.ui.panel.fold.ai_results": "AI үр дүнг хураах/дэлгэх",
+ "workspace.name.ai": "AI ажлын орчин",
+ "workspace.purpose.ai": "Загварын эргэн тойронд чат, төлөвлөгөө, шалгалт; зөвхөн үндсэн хэрэгслүүд.",
+ "workspace.view.ai": "AI",
+ "workspace.view.ai.tip": "AI ажлын орчин",
+ "workspace.view.ai.desc": "Чат баруун талд, үндсэн хэрэгслүүд зүүн талд, шалгалт доор. Буцахын тулд дахин дарна уу.",
+ "ai_ws.results": "AI үр дүн",
+ "ai_ws.back.ribbon": "Бүтэн тууз руу буцах",
+ "ai_ws.back.layout": "AI ажлын орчноос гарах",
+ "ai_ws.why.select": "Эхлээд элементүүдийг сонгоно уу",
+ "ai_ws.why.history": "Буцаах эсвэл давтах зүйл алга"
+}

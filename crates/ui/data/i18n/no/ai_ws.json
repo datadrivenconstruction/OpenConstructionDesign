@@ -1,0 +1,15 @@
+{
+ "cmd.ui.layout.ai": "AI-arbeidsområde",
+ "cmd.ui.layout.ai.desc": "Ordner vinduet for prosjektering med AI-assistenten. Trykk igjen for å gå tilbake til forrige oppsett.",
+ "cmd.ui.panel.fold.ai_results": "Skjul/vis AI-resultater",
+ "workspace.name.ai": "AI-arbeidsområde",
+ "workspace.purpose.ai": "Chat, plan og kontroller rundt modellen; bare de viktigste verktøyene.",
+ "workspace.view.ai": "AI",
+ "workspace.view.ai.tip": "AI-arbeidsområde",
+ "workspace.view.ai.desc": "Chat til høyre, viktige verktøy til venstre, kontroller nederst. Klikk igjen for å gå tilbake.",
+ "ai_ws.results": "AI-resultater",
+ "ai_ws.back.ribbon": "Tilbake til hele båndet",
+ "ai_ws.back.layout": "Forlat AI-arbeidsområdet",
+ "ai_ws.why.select": "Velg elementer først",
+ "ai_ws.why.history": "Ingenting å angre eller gjøre om"
+}

@@ -1,0 +1,15 @@
+{
+ "cmd.ui.layout.ai": "Pracovní prostor AI",
+ "cmd.ui.layout.ai.desc": "Uspořádá okno pro navrhování s asistentem AI. Stiskněte znovu pro návrat k předchozímu rozvržení.",
+ "cmd.ui.panel.fold.ai_results": "Sbalit/rozbalit výsledky AI",
+ "workspace.name.ai": "Pracovní prostor AI",
+ "workspace.purpose.ai": "Chat, plán a kontroly kolem modelu; jen základní nástroje.",
+ "workspace.view.ai": "AI",
+ "workspace.view.ai.tip": "Pracovní prostor AI",
+ "workspace.view.ai.desc": "Chat vpravo, základní nástroje vlevo, kontroly dole. Klikněte znovu pro návrat.",
+ "ai_ws.results": "Výsledky AI",
+ "ai_ws.back.ribbon": "Zpět na celý pás karet",
+ "ai_ws.back.layout": "Opustit pracovní prostor AI",
+ "ai_ws.why.select": "Nejprve vyberte prvky",
+ "ai_ws.why.history": "Není co vrátit ani opakovat"
+}

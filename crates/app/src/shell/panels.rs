@@ -1324,7 +1324,11 @@ impl EditorApp {
             let rail = pl.collapsed.contains(&d.panel);
             match d.panel {
                 PanelId::CommandSurface if ws.surface == Surface::Toolbar && !rail => {
-                    self.panel_toolbar(ctx, d.size, fire)
+                    if ws.id == workspace::AI_ID {
+                        self.panel_ai_toolbar(ctx, d.size, fire)
+                    } else {
+                        self.panel_toolbar(ctx, d.size, fire)
+                    }
                 }
                 PanelId::Browser => self.dock_browser(ctx, rail),
                 PanelId::Inspector => self.dock_props(ctx, t, rail || shown.props_auto),

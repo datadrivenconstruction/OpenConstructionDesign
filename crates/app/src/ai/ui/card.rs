@@ -52,7 +52,7 @@ pub enum Mode {
 }
 
 impl Mode {
-    fn key(self) -> &'static str {
+    pub(crate) fn key(self) -> &'static str {
         match self {
             Mode::Pinned => "pinned",
             Mode::Card => "card",
@@ -60,7 +60,7 @@ impl Mode {
         }
     }
 
-    fn of(s: &str) -> Mode {
+    pub(crate) fn of(s: &str) -> Mode {
         match s {
             "pinned" => Mode::Pinned,
             "collapsed" => Mode::Collapsed,

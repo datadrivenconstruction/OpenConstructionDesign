@@ -1,0 +1,15 @@
+{
+ "cmd.ui.layout.ai": "MI-munkaterület",
+ "cmd.ui.layout.ai.desc": "Az ablakot az MI-asszisztenssel való tervezéshez rendezi el. Nyomja meg újra az előző elrendezéshez való visszatéréshez.",
+ "cmd.ui.panel.fold.ai_results": "MI-eredmények be-/kicsukása",
+ "workspace.name.ai": "MI-munkaterület",
+ "workspace.purpose.ai": "Csevegés, terv és ellenőrzések a modell körül; csak a legfontosabb eszközök.",
+ "workspace.view.ai": "MI",
+ "workspace.view.ai.tip": "MI-munkaterület",
+ "workspace.view.ai.desc": "Csevegés jobbra, fontos eszközök balra, ellenőrzések alul. Kattintson újra a visszatéréshez.",
+ "ai_ws.results": "MI-eredmények",
+ "ai_ws.back.ribbon": "Vissza a teljes menüszalaghoz",
+ "ai_ws.back.layout": "Kilépés az MI-munkaterületről",
+ "ai_ws.why.select": "Először jelöljön ki elemeket",
+ "ai_ws.why.history": "Nincs mit visszavonni vagy megismételni"
+}

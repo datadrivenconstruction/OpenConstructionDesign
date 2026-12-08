@@ -3,7 +3,7 @@
 //! Saved workspaces: user-named copies of the current layout (`custom:<slug>` in
 //! `workspaces.json`), rename, remove and quick switch. Pure list edits; the shell persists
 //! the result with [`crate::workspace::save_custom`].
-use crate::workspace::{Workspace, PRESET_IDS};
+use crate::workspace::{Workspace, AI_ID, PRESET_IDS};
 
 /// Longest name kept; longer input is refused rather than cut.
 pub const MAX_NAME: usize = 40;
@@ -32,7 +32,7 @@ impl NameError {
 }
 
 pub fn is_preset(id: &str) -> bool {
-    PRESET_IDS.contains(&id)
+    PRESET_IDS.contains(&id) || id == AI_ID
 }
 
 fn clean(name: &str) -> Result<String, NameError> {

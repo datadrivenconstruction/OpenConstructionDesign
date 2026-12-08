@@ -25,6 +25,12 @@ impl Fold {
     pub fn folded(&self) -> bool {
         self.folded
     }
+
+    /// Nothing owed, the assistant seen `open`: a layout that set the panels itself (the AI
+    /// workspace) is not folded again or given back by this module.
+    pub fn settled(open: bool) -> Self {
+        Self { seen_open: open, ..Self::default() }
+    }
 }
 
 /// Width left for the views with the assistant `ai_w` wide and the docks as in `p`.

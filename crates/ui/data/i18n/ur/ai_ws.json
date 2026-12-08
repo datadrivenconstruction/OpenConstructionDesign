@@ -1,0 +1,15 @@
+{
+ "cmd.ui.layout.ai": "AI کا ورک اسپیس",
+ "cmd.ui.layout.ai.desc": "کھڑکی کو AI کے معاون کے ساتھ ڈیزائن کے لیے ترتیب دیتا ہے۔ پچھلی ترتیب پر واپس جانے کے لیے دوبارہ دبائیں۔",
+ "cmd.ui.panel.fold.ai_results": "AI کے نتائج سمیٹیں/پھیلائیں",
+ "workspace.name.ai": "AI کا ورک اسپیس",
+ "workspace.purpose.ai": "ماڈل کے گرد چیٹ، منصوبہ اور جانچ؛ صرف ضروری ٹولز۔",
+ "workspace.view.ai": "AI",
+ "workspace.view.ai.tip": "AI کا ورک اسپیس",
+ "workspace.view.ai.desc": "چیٹ دائیں، ضروری ٹولز بائیں، جانچ نیچے۔ واپس جانے کے لیے دوبارہ کلک کریں۔",
+ "ai_ws.results": "AI کے نتائج",
+ "ai_ws.back.ribbon": "مکمل ربن پر واپس جائیں",
+ "ai_ws.back.layout": "AI کا ورک اسپیس چھوڑیں",
+ "ai_ws.why.select": "پہلے عناصر منتخب کریں",
+ "ai_ws.why.history": "کالعدم یا دوبارہ کرنے کو کچھ نہیں"
+}

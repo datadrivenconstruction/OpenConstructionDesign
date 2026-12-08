@@ -11,7 +11,7 @@ use super::EditorApp;
 use ddc_ui::notify::Level;
 use ddc_ui::theme::space;
 use ddc_ui::widgets::layout_cards::{self as lc, PickOut, Picker, TitleFit};
-use ddc_ui::workspace::{ViewArrangement, Workspace, PRESET_IDS};
+use ddc_ui::workspace::{ViewArrangement, Workspace, AI_ID, PRESET_IDS};
 use ddc_ui::Lang;
 
 /// Command behind the layout toast's button and `Shift+F4`.
@@ -62,12 +62,12 @@ pub struct TitleGeom {
     pub button: egui::Rect,
 }
 
-/// Strings of the work-mode group, built once per frame.
+/// Strings of the work-mode group, built once per frame: the AI workspace, then the views.
 pub struct ModeText {
-    label: [String; 3],
-    title: [String; 3],
-    desc: [String; 3],
-    keys: [String; 3],
+    label: [String; 4],
+    title: [String; 4],
+    desc: [String; 4],
+    keys: [String; 4],
     icon: String,
     tip: String,
     tip_desc: String,
@@ -75,8 +75,8 @@ pub struct ModeText {
 }
 
 impl ModeText {
-    fn segs(&self) -> [lc::Seg<'_>; 3] {
-        let icons = ["plan-view", "3d-view", "layout-split"];
+    fn segs(&self) -> [lc::Seg<'_>; 4] {
+        let icons = [super::ai_ws::ICON, "plan-view", "3d-view", "layout-split"];
         std::array::from_fn(|i| lc::Seg {
             icon: icons[i],
             label: &self.label[i],
@@ -149,7 +149,7 @@ impl EditorApp {
     }
 
     fn layout_purpose(&self, ws: &Workspace) -> String {
-        if PRESET_IDS.contains(&ws.id.as_str()) {
+        if PRESET_IDS.contains(&ws.id.as_str()) || ws.id == AI_ID {
             self.sh.cat.t(&format!("workspace.purpose.{}", ws.id))
         } else {
             self.sh.cat.t("workspace.purpose.custom")
@@ -157,6 +157,9 @@ impl EditorApp {
     }
 
     fn layout_icon(&self, ws: &Workspace) -> String {
+        if ws.id == AI_ID {
+            return super::ai_ws::ICON.into();
+        }
         Self::preset_of(ws)
             .and_then(|i| self.sh.reg.get(&format!("ui.layout.set.{}", i + 1)))
             .map(|c| c.icon.clone())
@@ -167,6 +170,7 @@ impl EditorApp {
     fn layout_keys(&self, ws: &Workspace) -> String {
         match PRESET_IDS.iter().position(|p| *p == ws.id) {
             Some(i) => crate::quick::keys_text(self, &format!("ui.layout.set.{}", i + 1)),
+            None if ws.id == AI_ID => crate::quick::keys_text(self, super::ai_ws::CMD),
             None => String::new(),
         }
     }
@@ -193,11 +197,23 @@ impl EditorApp {
         let name = self.layout_name(&ws);
         let k = |id: &str| crate::quick::keys_text(self, id);
         ModeText {
-            label: ["workspace.view.plan", "workspace.view.3d", "workspace.view.split"].map(|x| c.t(x)),
-            title: ["workspace.view.plan.tip", "workspace.view.3d.tip", "workspace.view.split.tip"].map(|x| c.t(x)),
-            desc: ["workspace.view.plan.desc", "workspace.view.3d.desc", "workspace.view.split.desc"]
+            label: ["workspace.view.ai", "workspace.view.plan", "workspace.view.3d", "workspace.view.split"]
                 .map(|x| c.t(x)),
-            keys: [k("view.plan"), k("view.3d"), k("ui.layout.set.3")],
+            title: [
+                "workspace.view.ai.tip",
+                "workspace.view.plan.tip",
+                "workspace.view.3d.tip",
+                "workspace.view.split.tip",
+            ]
+            .map(|x| c.t(x)),
+            desc: [
+                "workspace.view.ai.desc",
+                "workspace.view.plan.desc",
+                "workspace.view.3d.desc",
+                "workspace.view.split.desc",
+            ]
+            .map(|x| c.t(x)),
+            keys: [k(super::ai_ws::CMD), k("view.plan"), k("view.3d"), k("ui.layout.set.3")],
             icon: self.layout_icon(&ws),
             tip: c.tf("workspace.layout.tip", &[("name", &name)]),
             tip_desc: c.t("workspace.layout.desc"),
@@ -230,7 +246,8 @@ impl EditorApp {
         fire: &mut Vec<String>,
     ) {
         let segs = t.segs();
-        let sel = self.view_mode();
+        // segment 0 is the AI workspace; the views follow at `view_mode() + 1`
+        let sel = if self.in_ai_workspace() { 0 } else { self.view_mode() + 1 };
         let open = self.chrome.mode.open;
         let enabled = !self.project_ui.modal();
         let btn = lc::LayoutBtn {
@@ -252,7 +269,11 @@ impl EditorApp {
                 button = g.button.rect;
             });
         });
-        if let Some(cmd) = view.and_then(|i| self.pick_view(i)) {
+        let pick = view.and_then(|i| match i.checked_sub(1) {
+            None => Some(super::ai_ws::CMD),
+            Some(v) => self.pick_view(v),
+        });
+        if let Some(cmd) = pick {
             fire.push(cmd.into());
         }
         if clicked {
@@ -276,6 +297,9 @@ impl EditorApp {
     pub fn pick_view(&mut self, i: usize) -> Option<&'static str> {
         match i {
             0 | 1 => {
+                if self.in_ai_workspace() {
+                    self.toggle_ai_workspace();
+                }
                 self.leave_split();
                 Some(if i == 0 { "view.plan" } else { "view.3d" })
             }

@@ -1,0 +1,15 @@
+{
+ "cmd.ui.layout.ai": "AI-werkruimte",
+ "cmd.ui.layout.ai.desc": "Richt het venster in voor ontwerpen met de AI-assistent. Druk nogmaals om terug te gaan naar de vorige indeling.",
+ "cmd.ui.panel.fold.ai_results": "AI-resultaten in-/uitklappen",
+ "workspace.name.ai": "AI-werkruimte",
+ "workspace.purpose.ai": "Chat, plan en controles rond het model; alleen de belangrijkste gereedschappen.",
+ "workspace.view.ai": "AI",
+ "workspace.view.ai.tip": "AI-werkruimte",
+ "workspace.view.ai.desc": "Chat rechts, belangrijkste gereedschappen links, controles onder. Klik nogmaals om terug te gaan.",
+ "ai_ws.results": "AI-resultaten",
+ "ai_ws.back.ribbon": "Terug naar het volledige lint",
+ "ai_ws.back.layout": "AI-werkruimte verlaten",
+ "ai_ws.why.select": "Selecteer eerst elementen",
+ "ai_ws.why.history": "Niets om ongedaan te maken of opnieuw te doen"
+}

@@ -1,0 +1,15 @@
+{
+ "cmd.ui.layout.ai": "Tekoälytyötila",
+ "cmd.ui.layout.ai.desc": "Järjestää ikkunan suunnitteluun tekoälyavustajan kanssa. Paina uudelleen palataksesi edelliseen asetteluun.",
+ "cmd.ui.panel.fold.ai_results": "Kutista/laajenna tekoälyn tulokset",
+ "workspace.name.ai": "Tekoälytyötila",
+ "workspace.purpose.ai": "Keskustelu, suunnitelma ja tarkistukset mallin ympärillä; vain tärkeimmät työkalut.",
+ "workspace.view.ai": "Tekoäly",
+ "workspace.view.ai.tip": "Tekoälytyötila",
+ "workspace.view.ai.desc": "Keskustelu oikealla, tärkeimmät työkalut vasemmalla, tarkistukset alhaalla. Napsauta uudelleen palataksesi.",
+ "ai_ws.results": "Tekoälyn tulokset",
+ "ai_ws.back.ribbon": "Takaisin koko valintanauhaan",
+ "ai_ws.back.layout": "Poistu tekoälytyötilasta",
+ "ai_ws.why.select": "Valitse ensin elementtejä",
+ "ai_ws.why.history": "Ei mitään kumottavaa tai uudelleen tehtävää"
+}
