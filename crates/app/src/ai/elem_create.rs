@@ -487,7 +487,8 @@ fn place(m: &mut Model, table: &str, o: &J) -> Result<i64, Error> {
         "brace" => {
             let (a, b) = (at3("a")?, at3("b")?);
             let member_type = member(m, o, "type", STEEL)?;
-            m.add_brace(&BraceSpec { level, member_type, a, b, start: None, end: None, rotation: 0.0 })
+            let tool = crate::tools::structx::brace_spec(m, level, a, b, crate::tools::structx::BRACE_SNAP);
+            m.add_brace(&BraceSpec { member_type, ..tool })
         }
         "truss" => {
             let (a, b) = (at3("a")?, at3("b")?);
@@ -504,15 +505,16 @@ fn place(m: &mut Model, table: &str, o: &J) -> Result<i64, Error> {
             let height = size("height", 1.5)?;
             let chord_type = member(m, o, "type", STEEL)?;
             let web_type = if o["web_type"].is_null() { chord_type } else { member(m, o, "web_type", STEEL)? };
+            let chord = TrussChord::parse(&chord);
             m.add_truss(&TrussSpec {
                 level,
                 web: TrussWeb::parse(&web),
-                chord: TrussChord::parse(&chord),
+                chord,
                 a,
                 b,
                 height,
                 heel: 0.0,
-                panels: panels as usize,
+                panels: crate::struct_props::truss_panels(panels as usize, chord),
                 chord_type,
                 web_type,
             })
