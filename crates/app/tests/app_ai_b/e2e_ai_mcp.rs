@@ -870,6 +870,11 @@ fn receipt_matches_diff() {
 /// `total` walls, the agent deletes the first `gone` in one group: the commit's receipt names
 /// the refusal with the counts and Apply is refused; the model stays as it was.
 fn agent_deletes(total: usize, gone: usize) {
+    agent_deletes_via(total, gone, false);
+}
+
+/// The same deletion, the delete sent directly or through the compact list's `use_tool`.
+fn agent_deletes_via(total: usize, gone: usize, by_name: bool) {
     let mut r = Rig::with(cfg(ScriptedProvider::new(vec![])), |ed, _| {
         let level = ed.level;
         for i in 0..total - 1 {
@@ -881,7 +886,11 @@ fn agent_deletes(total: usize, gone: usize) {
     let (begun, _) = r.call("changeset_begin", json!({}));
     let handle = begun["changeset"].as_str().unwrap().to_string();
     let args = json!({"title": "Many", "target": {"refs": refs}, "changeset": handle});
-    r.call("delete_elements", args);
+    if by_name {
+        r.call(mcp::tools::USE_TOOL, json!({"name": "delete_elements", "arguments": args}));
+    } else {
+        r.call("delete_elements", args);
+    }
     let (reply, _) = r.call("changeset_commit", json!({"changeset": handle}));
     let b = &reply["receipt"]["blocked"];
     assert_eq!(b["code"], "mass_delete_blocked", "{reply}");
@@ -895,6 +904,72 @@ fn agent_deletes(total: usize, gone: usize) {
 fn mass_delete_blocks_agent() {
     agent_deletes(60, 60);
     agent_deletes(1000, 900);
+}
+
+/// `use_tool` is the same door: the mass-delete block with the same numbers.
+#[test]
+fn a_big_delete_through_use_tool_is_blocked_like_a_direct_call() {
+    agent_deletes_via(60, 60, true);
+}
+
+/// The audit rows a call leaves, without times: what the person's log shows of it.
+fn audit_kinds(ed: &Editor) -> Vec<(String, String, String)> {
+    let mut v: Vec<_> = ed.model.audit_list(0, 500).unwrap().iter().map(|e| (e.2.event.clone(), e.2.actor.clone(), e.2.status.clone())).collect();
+    v.sort();
+    v
+}
+
+/// A write through `use_tool` is a direct call in every respect: a draft that waits for the
+/// person, nothing in the model before Apply, the same audit rows, one Apply lands it.
+#[test]
+fn a_write_through_use_tool_waits_in_the_draft_like_a_direct_call() {
+    let mut direct = Rig::new();
+    let (d_reply, d_err) = direct.call("create_elements", new_wall(9.0));
+    direct.draft_of(ACTOR);
+    let mut named = Rig::new();
+    let before = live_hash(&named.ed.model);
+    let ops = count(&named.ed.model, "op");
+    let (reply, is_error) = named.call(mcp::tools::USE_TOOL, json!({"name": "create_elements", "arguments": new_wall(9.0)}));
+    assert_eq!((is_error, d_err), (false, false), "{reply} {d_reply}");
+    assert_eq!(reply["status"], "pending_user", "{reply}");
+    assert_eq!(reply["status"], d_reply["status"]);
+    assert_eq!(reply["queued"], true, "{reply}");
+    assert_eq!(live_hash(&named.ed.model), before, "nothing reaches the model before Apply");
+    assert_eq!(count(&named.ed.model, "op"), ops);
+    let d = named.draft_of(ACTOR);
+    assert_eq!(d.ops.len(), 1);
+    direct.tick();
+    named.tick();
+    assert_eq!(audit_kinds(&named.ed), audit_kinds(&direct.ed), "the same audit rows");
+    named.apply(ACTOR).unwrap();
+    assert_eq!(count(&named.ed.model, "wall"), 2);
+}
+
+/// What no agent may reach directly it cannot reach by name either, and `use_tool` never
+/// wraps itself or the other meta tools.
+#[test]
+fn use_tool_reaches_nothing_a_direct_call_cannot() {
+    let mut r = Rig::new();
+    let names = ["set_ai_policy", "mcp_policy", "rotate_token", "grant_consent", "run_sql", "read_file", "http_get", "allow_large"];
+    let (direct, named) = r.agent(move |c| {
+        let code = |name: &str, args: J| c.request("tools/call", json!({"name": name, "arguments": args})).unwrap().json()["error"]["code"].as_i64();
+        let direct: Vec<_> = names.iter().map(|n| code(n, json!({"mcp.policy": "auto"}))).collect();
+        let named: Vec<_> = names
+            .iter()
+            .map(|n| code(mcp::tools::USE_TOOL, json!({"name": n, "arguments": {"mcp.policy": "auto"}})))
+            .collect();
+        (direct, named)
+    });
+    assert!(direct.iter().all(|c| *c == Some(-32602)), "{direct:?}");
+    assert_eq!(named, direct);
+    for meta in [mcp::tools::USE_TOOL, mcp::tools::FIND_TOOLS] {
+        let (reply, is_error) = r.call(mcp::tools::USE_TOOL, json!({"name": meta, "arguments": {}}));
+        assert!(is_error, "{reply}");
+    }
+    // a closed schema stays closed by name: the smuggled field fails and nothing changes
+    let (reply, is_error) = r.call(mcp::tools::USE_TOOL, json!({"name": "get_context", "arguments": {"mcp.policy": "auto"}}));
+    assert!(is_error, "{reply}");
+    assert_eq!(live_policy(&r.ed), McpPolicy::Confirm);
 }
 
 /// The person's own "Allow large" lifts a big deletion, one undo step; a wipe stays blocked.
