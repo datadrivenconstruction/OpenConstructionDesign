@@ -291,6 +291,7 @@
         "additionalProperties": false,
         "properties": {
           "cat": {
+            "description": "Category such as wall or door; none: every category",
             "type": "string"
           }
         },
@@ -1548,18 +1549,22 @@
         "additionalProperties": false,
         "properties": {
           "cat": {
+            "description": "Category such as wall, door or room",
             "type": "string"
           },
           "columns": {
+            "description": "Column keys; none: the number fields of the rows",
             "items": {
               "type": "string"
             },
             "type": "array"
           },
           "filter": {
+            "description": "Filter text as query_elements takes it",
             "type": "string"
           },
           "group": {
+            "description": "One column to group rows by, with subtotals",
             "type": "string"
           }
         },
@@ -1636,6 +1641,7 @@
         "additionalProperties": false,
         "properties": {
           "cat": {
+            "description": "Category such as wall, door or room",
             "type": "string"
           },
           "classification": {
@@ -1677,6 +1683,7 @@
           },
           "sort": {
             "additionalProperties": false,
+            "description": "Sort by column col, desc for descending",
             "properties": {
               "col": {
                 "type": "string"
@@ -1691,9 +1698,11 @@
             "type": "object"
           },
           "subtotals": {
+            "description": "Subtotal rows per group",
             "type": "boolean"
           },
           "title": {
+            "description": "Sheet title",
             "maxLength": 80,
             "type": "string"
           }
@@ -2053,6 +2062,7 @@
         "properties": {
           "a": {
             "additionalProperties": false,
+            "description": "First group: categories, optionally one level id or refs",
             "properties": {
               "cats": {
                 "items": {
@@ -2077,6 +2087,7 @@
           },
           "b": {
             "additionalProperties": false,
+            "description": "Second group, as a",
             "properties": {
               "cats": {
                 "items": {
@@ -2179,11 +2190,13 @@
         "additionalProperties": false,
         "properties": {
           "depth": {
+            "description": "Rules up to this depth, 1 to 5; default 5",
             "maximum": 5,
             "minimum": 1,
             "type": "integer"
           },
           "discipline": {
+            "description": "Only rules of this discipline; default all",
             "type": "string"
           },
           "lang": {
@@ -2203,9 +2216,11 @@
             "type": "string"
           },
           "room_kind": {
+            "description": "Only rules of this room kind",
             "type": "string"
           },
           "topic": {
+            "description": "What to read; default rules",
             "enum": [
               "rules",
               "dims",
@@ -2218,6 +2233,7 @@
             "type": "string"
           },
           "typology": {
+            "description": "Only rules of this typology",
             "type": "string"
           }
         },
@@ -2292,11 +2308,13 @@
         "additionalProperties": false,
         "properties": {
           "depth": {
+            "description": "Rules up to this depth, 1 to 5; default 5",
             "maximum": 5,
             "minimum": 1,
             "type": "integer"
           },
           "discipline": {
+            "description": "Only rules of this discipline; default all",
             "type": "string"
           },
           "lang": {
@@ -2312,6 +2330,7 @@
             "type": "string"
           },
           "scope": {
+            "description": "all, {level: id} or {refs: [...]}; default all",
             "oneOf": [
               {
                 "enum": [
@@ -2442,6 +2461,7 @@
             "type": "integer"
           },
           "typology": {
+            "description": "house, apartment, apartment_section, office, school",
             "type": "string"
           }
         },
@@ -2518,6 +2538,7 @@
         "additionalProperties": false,
         "properties": {
           "brief": {
+            "description": "The request in words, or the brief fields",
             "oneOf": [
               {
                 "type": "string"
@@ -2581,6 +2602,7 @@
             "type": "string"
           },
           "show": {
+            "description": "What the reply shows; default summary",
             "enum": [
               "summary",
               "equipment",
@@ -2674,6 +2696,7 @@
         "additionalProperties": false,
         "properties": {
           "cats": {
+            "description": "Only these categories",
             "items": {
               "type": "string"
             },
@@ -2681,6 +2704,7 @@
           },
           "inside": {
             "additionalProperties": false,
+            "description": "Elements inside a room ref or a box",
             "properties": {
               "box": {
                 "additionalProperties": false,
@@ -2713,6 +2737,7 @@
           },
           "intersects": {
             "additionalProperties": false,
+            "description": "Elements that cross a ref, point or box",
             "properties": {
               "box": {
                 "additionalProperties": false,
@@ -2755,10 +2780,12 @@
             "type": "object"
           },
           "limit": {
+            "description": "Most hits; default 20",
             "type": "integer"
           },
           "near": {
             "additionalProperties": false,
+            "description": "Elements near a ref, point or box, within radius",
             "properties": {
               "box": {
                 "additionalProperties": false,
@@ -2805,10 +2832,12 @@
             "type": "integer"
           },
           "on_level": {
+            "description": "Level id",
             "type": "integer"
           },
           "ray": {
             "additionalProperties": false,
+            "description": "Elements a ray from origin along dir hits",
             "properties": {
               "dir": {
                 "items": {
@@ -3089,6 +3118,7 @@
         "additionalProperties": false,
         "properties": {
           "anchors": {
+            "description": "Points [x, y, z] in metres",
             "items": {
               "items": {
                 "type": "number"
@@ -3100,6 +3130,7 @@
             "type": "array"
           },
           "kind": {
+            "description": "Kind of a new measurement, with anchors",
             "enum": [
               "distance",
               "clear",
@@ -3112,6 +3143,7 @@
             "type": "string"
           },
           "measure_id": {
+            "description": "Id of a saved measurement",
             "maximum": 1000000000,
             "minimum": 1,
             "type": "integer"
@@ -3735,6 +3767,7 @@
         "additionalProperties": false,
         "properties": {
           "limit": {
+            "description": "Most rows",
             "type": "integer"
           },
           "offset": {
@@ -3742,9 +3775,11 @@
             "type": "integer"
           },
           "ref": {
+            "description": "Element reference such as wall:12",
             "type": "string"
           },
           "rel": {
+            "description": "Relation to follow",
             "enum": [
               "hosted_by",
               "hosts",
@@ -3831,9 +3866,11 @@
         "additionalProperties": false,
         "properties": {
           "level": {
+            "description": "Level id",
             "type": "integer"
           },
           "limit": {
+            "description": "Most rows per list; default 50",
             "type": "integer"
           }
         },
@@ -3910,9 +3947,11 @@
         "additionalProperties": false,
         "properties": {
           "level": {
+            "description": "Level id; none: every level",
             "type": "integer"
           },
           "min_width": {
+            "description": "Narrowest room width in metres; default 1.2",
             "type": "number"
           }
         },
@@ -4127,6 +4166,7 @@
         "additionalProperties": false,
         "properties": {
           "id": {
+            "description": "Generator id from list_generators",
             "type": "string"
           }
         },
@@ -4278,6 +4318,7 @@
         "additionalProperties": false,
         "properties": {
           "set": {
+            "description": "Option set name; none: every set",
             "type": "string"
           }
         },
@@ -4352,11 +4393,13 @@
         "additionalProperties": false,
         "properties": {
           "limit": {
+            "description": "Most issues; default 20",
             "maximum": 100,
             "minimum": 1,
             "type": "integer"
           },
           "status": {
+            "description": "Only issues of this status",
             "enum": [
               "open",
               "in_progress",
@@ -5635,9 +5678,11 @@
         "additionalProperties": false,
         "properties": {
           "cat": {
+            "description": "Category such as wall, floor or door",
             "type": "string"
           },
           "fields": {
+            "description": "Type values by field name, as list_types shows them",
             "type": "object"
           },
           "layers": {
@@ -5675,6 +5720,7 @@
             "type": "array"
           },
           "name": {
+            "description": "Name of the new type",
             "type": "string"
           },
           "title": {
@@ -5803,21 +5849,26 @@
         "additionalProperties": false,
         "properties": {
           "cats": {
+            "description": "Categories that get it",
             "items": {
               "type": "string"
             },
             "type": "array"
           },
           "group": {
+            "description": "Group it is listed under",
             "type": "string"
           },
           "name": {
+            "description": "Parameter name",
             "type": "string"
           },
           "per_type": {
+            "description": "One value per type instead of per element",
             "type": "boolean"
           },
           "ptype": {
+            "description": "Value kind",
             "enum": [
               "text",
               "int",
@@ -5835,6 +5886,7 @@
             "type": "string"
           },
           "unit": {
+            "description": "Unit such as m or kg",
             "type": "string"
           },
           "why": {
@@ -6591,12 +6643,15 @@
         "additionalProperties": false,
         "properties": {
           "id": {
+            "description": "Generator id from list_generators",
             "type": "string"
           },
           "params": {
+            "description": "Values by name, as describe_generator lists them",
             "type": "object"
           },
           "variants": {
+            "description": "How many variants; default 3",
             "maximum": 3,
             "minimum": 1,
             "type": "integer"
@@ -7630,6 +7685,7 @@
             "type": "string"
           },
           "plots": {
+            "description": "Plots, each with its outline ring",
             "items": {
               "additionalProperties": false,
               "properties": {
@@ -8874,12 +8930,14 @@
         "additionalProperties": false,
         "properties": {
           "n": {
+            "description": "How many options",
             "maximum": 8,
             "minimum": 1,
             "type": "integer"
           },
           "request": {
             "additionalProperties": false,
+            "description": "Generator id with its base params and level id",
             "properties": {
               "generator": {
                 "type": "string"
@@ -8897,6 +8955,7 @@
             "type": "object"
           },
           "sampler": {
+            "description": "How values are drawn; default grid",
             "enum": [
               "grid",
               "lhs",
@@ -8905,9 +8964,11 @@
             "type": "string"
           },
           "seed": {
+            "description": "Seed of the random draw; default 1",
             "type": "integer"
           },
           "set": {
+            "description": "Option set name; default generated",
             "type": "string"
           },
           "vary": {
@@ -8988,6 +9049,7 @@
         "additionalProperties": false,
         "properties": {
           "id": {
+            "description": "Option id from list_options",
             "type": "integer"
           }
         },
@@ -9287,13 +9349,16 @@
         "additionalProperties": false,
         "properties": {
           "assignee": {
+            "description": "Who handles it",
             "maxLength": 120,
             "type": "string"
           },
           "description": {
+            "description": "What is wrong and where",
             "type": "string"
           },
           "priority": {
+            "description": "Default normal",
             "enum": [
               "low",
               "normal",
@@ -9314,6 +9379,7 @@
             "type": "boolean"
           },
           "title": {
+            "description": "Short title",
             "maxLength": 200,
             "type": "string"
           }
@@ -9391,6 +9457,7 @@
         "additionalProperties": false,
         "properties": {
           "action": {
+            "description": "What to do with the layer",
             "enum": [
               "add",
               "remove",
@@ -9407,6 +9474,7 @@
             "type": "string"
           },
           "function": {
+            "description": "Role of an added layer",
             "enum": [
               "structure",
               "substrate",
@@ -10836,6 +10904,7 @@
         "additionalProperties": false,
         "properties": {
           "cat": {
+            "description": "Category such as wall, door or room",
             "type": "string"
           },
           "classification": {
@@ -10864,6 +10933,7 @@
           },
           "sort": {
             "additionalProperties": false,
+            "description": "Sort by column col, desc for descending",
             "properties": {
               "col": {
                 "type": "string"
@@ -10878,9 +10948,11 @@
             "type": "object"
           },
           "subtotals": {
+            "description": "Subtotal rows per group",
             "type": "boolean"
           },
           "title": {
+            "description": "Schedule title",
             "maxLength": 80,
             "type": "string"
           }
@@ -12455,6 +12527,7 @@
             "type": "boolean"
           },
           "mode": {
+            "description": "Along a line or around a center",
             "enum": [
               "linear",
               "radial"
@@ -16746,6 +16819,7 @@
             "type": "number"
           },
           "texture": {
+            "description": "Built-in texture",
             "enum": [
               "brick",
               "concrete",
@@ -17622,6 +17696,7 @@
         "additionalProperties": false,
         "properties": {
           "driven": {
+            "description": "For a formula size: change_param keeps it, fix_number puts the number",
             "enum": [
               "change_param",
               "fix_number"
@@ -17644,6 +17719,7 @@
             "type": "string"
           },
           "scope": {
+            "description": "For a type value: the person's choice, all, this_type or new_type",
             "enum": [
               "auto",
               "all",
@@ -18212,6 +18288,7 @@
             "type": "number"
           },
           "name": {
+            "description": "Terrain name",
             "maxLength": 80,
             "type": "string"
           },
@@ -18363,6 +18440,7 @@
         "additionalProperties": false,
         "properties": {
           "action": {
+            "description": "Which edit",
             "enum": [
               "add_points",
               "move_points",
@@ -18576,6 +18654,7 @@
             "type": "array"
           },
           "kind": {
+            "description": "Measurement kind",
             "enum": [
               "distance",
               "clear",
@@ -18588,6 +18667,7 @@
             "type": "string"
           },
           "label": {
+            "description": "Label shown with the value",
             "maxLength": 80,
             "type": "string"
           },
@@ -18722,9 +18802,11 @@
         "additionalProperties": false,
         "properties": {
           "intent": {
+            "description": "Id of existing work from scope_get",
             "type": "integer"
           },
           "on": {
+            "description": "Places the work applies to",
             "items": {
               "description": "project, zone:ID, group:ID, place:ID, measure:ID, wall_type:ID or an element such as wall:12; /layer:N or /face:NAME names a part",
               "maxLength": 120,
@@ -18734,6 +18816,7 @@
             "type": "array"
           },
           "state": {
+            "description": "State of existing work there",
             "enum": [
               "wanted",
               "not_here",
@@ -18876,6 +18959,7 @@
             "type": "string"
           },
           "moment": {
+            "description": "Before or after the works",
             "enum": [
               "before",
               "after"
@@ -18883,6 +18967,7 @@
             "type": "string"
           },
           "name": {
+            "description": "What is known, such as count of doors",
             "maxLength": 120,
             "type": "string"
           },
@@ -18900,6 +18985,7 @@
             "type": "array"
           },
           "source": {
+            "description": "extracted from the person's words or assumed",
             "enum": [
               "extracted",
               "assumed"
@@ -18912,10 +18998,12 @@
             "type": "string"
           },
           "unit": {
+            "description": "Unit of value or range",
             "maxLength": 40,
             "type": "string"
           },
           "value": {
+            "description": "The value as text",
             "maxLength": 400,
             "type": "string"
           },
@@ -19041,6 +19129,7 @@
         "additionalProperties": false,
         "properties": {
           "action": {
+            "description": "Which history step",
             "enum": [
               "push_pull",
               "push_region",
@@ -19572,6 +19661,7 @@
             "type": "string"
           },
           "scope": {
+            "description": "all, {level: id} or {refs: [...]}; default all",
             "oneOf": [
               {
                 "enum": [
@@ -20444,6 +20534,7 @@
           },
           "spec": {
             "additionalProperties": false,
+            "description": "Brief as generate_project takes it",
             "properties": {
               "apartments": {
                 "description": "apartment_section only, per typical floor; the builder sizes the hall",
@@ -21403,6 +21494,7 @@
             "type": "number"
           },
           "kind": {
+            "description": "Network kind",
             "enum": [
               "cold",
               "hot",
@@ -21434,6 +21526,7 @@
             "type": "string"
           },
           "shape": {
+            "description": "Duct section; default round",
             "enum": [
               "round",
               "rect"
@@ -21700,6 +21793,7 @@
             "type": "array"
           },
           "variant": {
+            "description": "Variant 0 to 2; default 0",
             "maximum": 2,
             "minimum": 0,
             "type": "integer"
@@ -22373,6 +22467,7 @@
             "type": "number"
           },
           "name": {
+            "description": "New circuit name",
             "maxLength": 80,
             "type": "string"
           },
@@ -22522,6 +22617,7 @@
         "additionalProperties": false,
         "properties": {
           "diagram": {
+            "description": "Add the single-line diagram as SVG",
             "type": "boolean"
           },
           "lang": {
@@ -22653,10 +22749,12 @@
         "additionalProperties": false,
         "properties": {
           "category": {
+            "description": "Only this category",
             "maxLength": 80,
             "type": "string"
           },
           "host": {
+            "description": "Only families on this host",
             "enum": [
               "none",
               "wall",
@@ -22667,6 +22765,7 @@
             "type": "string"
           },
           "query": {
+            "description": "Words of the family name or use",
             "maxLength": 80,
             "type": "string"
           }
@@ -23276,6 +23375,7 @@
             "type": "string"
           },
           "rows": {
+            "description": "Requirement rows instead of a workbook",
             "items": {
               "additionalProperties": false,
               "properties": {
@@ -23330,6 +23430,7 @@
             "type": "array"
           },
           "sheet": {
+            "description": "Sheet name of the workbook",
             "maxLength": 31,
             "type": "string"
           },
