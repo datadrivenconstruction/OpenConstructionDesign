@@ -43,7 +43,11 @@ mod e2e_ai_roof_join_parity;
 mod e2e_ai_railing_host_parity;
 mod e2e_ai_parity_em27;
 mod e2e_ai_roof_edge_parity;
+<<<<<<< HEAD
 mod e2e_ai_roof_form_parity;
+=======
+mod e2e_ai_roof_walls_parity;
+>>>>>>> cf1876dc1 (Attach walls from the roof side in one step)
 mod e2e_ai_plant;
 mod e2e_ai_sheet_eye;
 mod e2e_ai_slab_shape_parity;
