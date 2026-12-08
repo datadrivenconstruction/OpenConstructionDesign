@@ -1547,13 +1547,13 @@ fn compile_assign(
             let m = &cx.ed.model;
             let each: Vec<String> = refused
                 .iter()
-                .take(REFUSED_SHOWN)
+                .take(SIZE_NAMED)
                 .map(|(id, why)| {
                     let el = if what(why) == "wall" { format!("wall {id}") } else { opening_ref(m, *id) };
                     format!("{el} cannot take this size: {}", place_why(m, why, cx.ed.tool.units))
                 })
                 .collect();
-            let more = refused.len().saturating_sub(REFUSED_SHOWN);
+            let more = refused.len().saturating_sub(SIZE_NAMED);
             let more = if more > 0 { format!("; {more} more") } else { String::new() };
             return Err(PlanError(CmdError::wire(ErrorCode::InvalidArgs, format!("{}{more}", each.join("; ")))));
         }
@@ -1964,7 +1964,7 @@ fn type_or_first(cx: &CompileCx<'_>, r: &Option<ElRef>, table: &str) -> Result<i
 }
 
 /// Elements an all-refused size edit names one by one.
-const REFUSED_SHOWN: usize = 4;
+const SIZE_NAMED: usize = 4;
 
 /// An opening as a call names it: door:12, window:7.
 fn opening_ref(m: &ddc_model::Model, id: i64) -> String {
