@@ -20,10 +20,12 @@ fn toasts_with(a: &EditorApp, key: &str) -> usize {
 #[test]
 fn units_and_underlay_show_one_toast_each() {
     let mut a = app();
+    // the units command opens its window: the window is the answer, not a toast
     assert!(a.run("mgr.units"));
     a.status_to_toast();
+    assert!(super::units_win::is_open(), "units: its window opens");
     let n: usize = ["cmd_buttons.units.imperial", "cmd_buttons.units.metric"].iter().map(|k| toasts_with(&a, k)).sum();
-    assert_eq!(n, 1, "units: one toast");
+    assert_eq!(n, 0, "units: no toast besides the window");
     assert!(a.run("view.underlay"));
     a.status_to_toast();
     assert_eq!(toasts_with(&a, "cmd_buttons.underlay.off"), 1, "underlay: one toast");
@@ -107,7 +109,7 @@ fn every_mapped_command_changes_something_or_says_why() {
 const OPENS_A_WINDOW: &[&str] = &[
     "data.check", "data.clash", "data.clash_report", "data.classify", "data.compare_version", "data.issue_new",
     "data.issues", "data.merge_file", "data.mesh_convert", "data.mesh_edit", "data.query", "data.src_conflicts",
-    "data.src_panel", "gen.rules", "mgr.coords", "mgr.design_options", "mgr.family_editor", "mgr.family_flex",
+    "data.src_panel", "gen.rules", "mgr.coords", "mgr.units", "mgr.design_options", "mgr.family_editor", "mgr.family_flex",
     "mgr.family_new", "mgr.keymap", "mgr.level", "mgr.level_rename", "mgr.library", "mgr.load", "mgr.materials",
     "mgr.object_styles", "mgr.params", "mgr.phases", "mgr.project_info", "mgr.project_params", "mgr.purge",
     "mgr.schedules", "mgr.scope", "mgr.scripts", "mgr.types", "mgr.workplane", "view.drawing_set", "view.filters",
@@ -150,6 +152,8 @@ fn no_tool_name_stays_after_esc() {
     }
 }
 
+const ALIGN: &str = "mod.align";
+
 /// T2.5 rendered: after Esc on Align the window shows no tool title or step hint of it.
 #[test]
 fn the_window_after_esc_on_align_shows_no_align_title_or_hint() {
@@ -161,19 +165,21 @@ fn the_window_after_esc_on_align_shows_no_align_title_or_hint() {
     let mut a = crate::layout_contract::app_in(Lang::De);
     a.prefs.path = None;
     crate::layout_contract::select_room_walls(&mut a);
-    let name = a.label("mod.align");
+    let name = a.label(ALIGN);
     let mut saved = a.ed.selection.clone();
     let selected = draw(&mut a);
     a.ed.selection.clear();
     let before = draw(&mut a);
     a.ed.selection = std::mem::take(&mut saved);
     let _ = selected;
-    assert!(a.run("mod.align"));
+    assert!(a.run(ALIGN));
     let during = draw(&mut a);
     assert!(during.iter().any(|t| t.starts_with(&format!("{name}:"))), "the step hint shows while the tool runs: {during:?}");
     for _ in 0..4 {
         a.ed.handle(Event::Key(Key::Escape));
     }
+    // the recent-commands strip names the command for a few seconds: that is not the tool's text
+    a.sbar.recent = Default::default();
     let after = draw(&mut a);
     let n = |v: &[String]| v.iter().filter(|t| t.starts_with(&name)).count();
     assert_eq!(n(&after), n(&before), "'{name}' texts after Esc: {:?}", after.iter().filter(|t| t.starts_with(&name)).collect::<Vec<_>>());

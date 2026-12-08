@@ -15,7 +15,6 @@
  "cmd_buttons.table.opened": "เปิดตารางข้างโมเดลแล้ว",
  "cmd_buttons.circuits.tip": "เปิดรายการวงจรไฟฟ้าของโมเดลนี้",
  "cmd_buttons.plan.already": "คุณอยู่ในมุมมองแปลนแล้ว",
- "cmd_buttons.table.already": "ตารางเปิดอยู่แล้ว",
  "cmd_buttons.select_all.none": "ไม่มีสิ่งที่จะเลือก",
  "cmd_buttons.level.above_none": "ไม่มีระดับด้านบน",
  "cmd_buttons.level.below_none": "ไม่มีระดับด้านล่าง",

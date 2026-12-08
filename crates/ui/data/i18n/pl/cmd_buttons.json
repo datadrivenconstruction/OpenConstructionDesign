@@ -15,7 +15,6 @@
  "cmd_buttons.table.opened": "Tabela otwarta obok modelu",
  "cmd_buttons.circuits.tip": "Otwórz listę obwodów elektrycznych tego modelu",
  "cmd_buttons.plan.already": "Jesteś już w widoku rzutu",
- "cmd_buttons.table.already": "Tabela jest już otwarta",
  "cmd_buttons.select_all.none": "Nie ma czego zaznaczyć",
  "cmd_buttons.level.above_none": "Nie ma wyższego poziomu",
  "cmd_buttons.level.below_none": "Nie ma niższego poziomu",

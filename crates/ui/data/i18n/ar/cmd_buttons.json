@@ -15,7 +15,6 @@
  "cmd_buttons.table.opened": "فُتح الجدول بجانب النموذج",
  "cmd_buttons.circuits.tip": "افتح قائمة الدوائر الكهربائية لهذا النموذج",
  "cmd_buttons.plan.already": "أنت بالفعل في عرض المخطط",
- "cmd_buttons.table.already": "الجدول مفتوح بالفعل",
  "cmd_buttons.select_all.none": "لا يوجد ما يمكن تحديده",
  "cmd_buttons.level.above_none": "لا يوجد مستوى أعلى",
  "cmd_buttons.level.below_none": "لا يوجد مستوى أسفل",
