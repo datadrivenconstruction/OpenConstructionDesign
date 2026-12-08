@@ -400,10 +400,9 @@ pub fn underlay_trace(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
     let off = a["offset"].as_array().map_or([0.0, 0.0], |v| {
         [v.first().and_then(J::as_f64).unwrap_or(0.0), v.get(1).and_then(J::as_f64).unwrap_or(0.0)]
     });
-    let items: Vec<J> = wp
-        .walls
+    let kept: Vec<&ddc_io::drawing_model::WallCand> = wp.walls.iter().filter(|w| w.confidence >= min).collect();
+    let items: Vec<J> = kept
         .iter()
-        .filter(|w| w.confidence >= min)
         .map(|w| {
             let mut o = json!({
                 "a": [w.a.0 + off[0], w.a.1 + off[1]],
@@ -436,11 +435,52 @@ pub fn underlay_trace(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
         ));
     }
     let title = a["title"].as_str().filter(|t| !t.trim().is_empty()).map_or_else(|| format!("Walls from {}", f.name), str::to_string);
-    let mut args = json!({"title": title, "cat": "wall", "items": items});
-    if let Some(w) = a["why"].as_str() {
-        args["why"] = json!(w);
+    let why = a["why"].as_str();
+    let call = |title: String, cat: &str, items: Vec<J>| {
+        let mut args = json!({"title": title, "cat": cat, "items": items});
+        if let Some(w) = why {
+            args["why"] = json!(w);
+        }
+        args
+    };
+    // the doors, windows and rooms the drawing shows follow the walls as their own items, made
+    // the way the door, window and room tools make them
+    let (slot0, walls) = super::tools_write::create_raw(c, &call(title.clone(), "wall", items), cx)?;
+    let mut added = vec![walls];
+    for kind in ["door", "window"] {
+        let ops: Vec<J> = wp
+            .openings
+            .iter()
+            .filter(|o| o.kind == kind && o.confidence >= min)
+            .filter_map(|o| {
+                let host = kept.iter().position(|w| w.id == o.wall)?;
+                Some(json!({"wall": format!("wall:n{}", slot0 + host as u32), "along": o.along,
+                    "width": o.width, "height": o.height, "sill": o.sill}))
+            })
+            .take(ddc_ai::catalog::MAX_CREATE_ITEMS)
+            .collect();
+        if !ops.is_empty() {
+            added.push(super::tools_write::create_raw(c, &call(format!("{title}: {kind}s"), kind, ops), cx)?.1);
+        }
     }
-    super::tools_write::create_elements(c, &args, cx)
+    let rooms: Vec<J> = wp
+        .rooms
+        .iter()
+        .filter(|r| r.confidence >= min)
+        .map(|r| {
+            let mut o = json!({"point": [r.point.0 + off[0], r.point.1 + off[1]], "name": r.name, "number": r.number});
+            if let Some(l) = a["level"].as_i64() {
+                o["level"] = json!(l);
+            }
+            o
+        })
+        .take(ddc_ai::catalog::MAX_CREATE_ITEMS)
+        .collect();
+    if !rooms.is_empty() {
+        added.push(super::tools_write::create_raw(c, &call(format!("{title}: rooms"), "room", rooms), cx)?.1);
+    }
+    let all = super::tools_write::merged(added).ok_or("nothing traced")?;
+    Ok(super::tools_write::reply(c, &all))
 }
 
 #[cfg(test)]

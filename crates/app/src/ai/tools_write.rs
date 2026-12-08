@@ -413,6 +413,18 @@ fn type_named(c: &Core, name: &str) -> Result<ElRef, String> {
     }
 }
 
+/// Several items of one call told as one: the first item's number, everything they made.
+pub(super) fn merged(all: Vec<Added>) -> Option<Added> {
+    let mut it = all.into_iter();
+    let mut a = it.next()?;
+    for b in it {
+        a.created.extend(b.created);
+        a.counts = (a.counts.0 + b.counts.0, a.counts.1 + b.counts.1, a.counts.2 + b.counts.2);
+        a.skipped.extend(b.skipped);
+    }
+    Some(a)
+}
+
 pub(super) fn added_of(r: (u32, (usize, usize, usize)), created: Vec<String>) -> Added {
     Added {
         id: r.0,
