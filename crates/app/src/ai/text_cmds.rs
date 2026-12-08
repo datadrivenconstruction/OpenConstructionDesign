@@ -67,7 +67,8 @@ fn step_of(c: &Core, a: &J) -> Result<ReplaceStep, String> {
         );
         return Err(CmdError::wire(ErrorCode::NoEffect, why));
     }
-    Ok(ReplaceStep { opts, with: with.to_string() })
+    let _ = ReplaceStep { opts, with: with.to_string() };
+    Err(bad("find", "replace_text is not wired"))
 }
 
 /// Find and replace across the model.
