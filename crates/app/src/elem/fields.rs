@@ -1132,6 +1132,56 @@ fn roof_walls_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
     m.set_roof_walls(id, &ws)
 }
 
+const RUN_LINK: &str = "run <id> of the same system the end meets (it extends to it), nearest, or open to pull the end free";
+
+/// The run of the same system an end of run `id` lies on (0 start, 1 end), if any.
+fn run_link(m: &Model, id: i64, end: u8) -> Result<Option<i64>, Error> {
+    let s = m.mep_run(id)?;
+    let Some(&e) = (if end == 0 { s.points.first() } else { s.points.last() }) else { return Ok(None) };
+    let on = |a: (f64, f64, f64), b: (f64, f64, f64)| {
+        let (dx, dy, dz) = (b.0 - a.0, b.1 - a.1, b.2 - a.2);
+        let l2 = dx * dx + dy * dy + dz * dz;
+        let t = if l2 < 1e-12 { 0.0 } else { (((e.0 - a.0) * dx + (e.1 - a.1) * dy + (e.2 - a.2) * dz) / l2).clamp(0.0, 1.0) };
+        let (x, y, z) = (a.0 + dx * t - e.0, a.1 + dy * t - e.1, a.2 + dz * t - e.2);
+        (x * x + y * y + z * z).sqrt() < 1e-4
+    };
+    for o in m.mep_runs(Some(s.system))? {
+        if o != id && m.mep_run(o)?.points.windows(2).any(|w| on(w[0], w[1])) {
+            return Ok(Some(o));
+        }
+    }
+    Ok(None)
+}
+
+fn run_link_get(m: &Model, id: i64, end: u8) -> Result<String, Error> {
+    Ok(run_link(m, id, end)?.map_or_else(|| "open".into(), |o| format!("run {o}")))
+}
+
+fn run_link_set(m: &mut Model, id: i64, end: u8, t: &str) -> Result<(), Error> {
+    let t = t.trim().to_lowercase();
+    let now = run_link(m, id, end)?;
+    match t.as_str() {
+        "open" if now.is_none() => Ok(()),
+        "open" => m.mep_detach_end(id, end),
+        "nearest" if now.is_some() => Ok(()),
+        "nearest" => m.mep_connect_end(id, end, None),
+        _ => {
+            let n = t.strip_prefix("run").map(|r| r.trim_start_matches([' ', ':'])).unwrap_or(t.as_str());
+            let o: i64 = n.trim().parse().map_err(|_| Error::Invalid(format!("'{t}': {RUN_LINK}")))?;
+            if now == Some(o) {
+                return Ok(());
+            }
+            if o == id || !m.mep_runs(Some(m.mep_run(id)?.system))?.contains(&o) {
+                return bad(format!("no run {o} in the system of run {id}: {RUN_LINK}"));
+            }
+            if now.is_some() {
+                return bad(format!("the end meets run {} already: set it open first", now.unwrap_or_default()));
+            }
+            m.mep_connect_end(id, end, Some(o))
+        }
+    }
+}
+
 fn run_dn_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
     let mut s = m.mep_run(id)?;
     let dn: u32 = read(t)?;
@@ -1449,6 +1499,8 @@ pub static FIELDS: &[Field] = &[
     plain!("mep_run", "points", "path", "m", ["points"], Model::mep_run, run_w, points),
     plain!("mep_run", "cap_start", "yesno", "", ["caps", "cap0"], Model::mep_run, run_w, caps.0),
     plain!("mep_run", "cap_end", "yesno", "", ["caps", "cap1"], Model::mep_run, run_w, caps.1),
+    field!("mep_run", "link_start", "text", RUN_LINK, [], |m, id| run_link_get(m, id, 0), |m, id, t| run_link_set(m, id, 0, t)),
+    field!("mep_run", "link_end", "text", RUN_LINK, [], |m, id| run_link_get(m, id, 1), |m, id, t| run_link_set(m, id, 1, t)),
     plain!("mep_run", "wall", "length", "m", ["wall"], Model::mep_run, run_w, section.wall),
     plain!("mep_run", "lining", "length", "m", ["lining"], Model::mep_run, run_w, section.lining),
     field!("mep_run", "section_shape", "choice", "round, rect or oval", ["shape"], run_shape_get, run_shape_set),

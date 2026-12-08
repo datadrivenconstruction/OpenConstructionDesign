@@ -10,7 +10,11 @@ use std::path::{Path, PathBuf};
 
 /// Model edits still without an API form. It may only go down: a new edit command comes with
 /// its tool, and covering a listed one lowers it.
+<<<<<<< HEAD
 const GAP_CEILING: usize = 85;
+=======
+const GAP_CEILING: usize = 100;
+>>>>>>> ddcb3c8ed (MEP run end connect and disconnect through the element API)
 
 /// Why a command is UI-only.
 const UI_ONLY: &[(&str, &str)] = &[
