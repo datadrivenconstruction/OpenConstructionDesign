@@ -1056,9 +1056,12 @@ fn create_room() -> Schema {
         obj(vec![
             ("wall_side", opt(desc("Boundary side that hosts it: the edge facing that way (+y north); the longest of equals", enum_(&["north", "south", "east", "west"])))),
             ("wall_index", opt(desc("Instead of wall_side: the edge from point i to point i+1 of the outline (rect: 0 south, 1 east, 2 north, 3 west)", int_range(0, 63)))),
+            ("edge", opt(desc("Same as wall_index, as author_scene names it", int_range(0, 63)))),
             ("preset", opt(desc(presets, enum_(names)))),
             ("width", opt(desc("Width in metres instead of the preset's", num()))),
             ("offset", opt(desc(what, num()))),
+            ("height", opt(desc("Height in metres instead of the preset's", num()))),
+            ("sill", opt(desc("Sill in metres instead of the preset's", num()))),
         ])
     };
     let at = "Centre distance in metres from the edge's first point; default the edge's middle; kept 0.25 m clear of both corners";
@@ -2782,7 +2785,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("set_value_source", "Plan: record where a value comes from: link, page, quote, confidence 0..1, attached document; clear removes it. Needs url, quote or attachment. In a family text use the source statement instead.", set_value_source).plan_item().with_effect(Effect::Overwrites),
     propose("author_scene", AUTHOR_SCENE_HELP, author_scene).plan_item().at_version(2),
     propose("place_rooms", "Plan: a room in every closed wall region of a level that has no room yet; numbers continue the level's sequence; kind sets the room kind. None free: no_effect.", place_rooms).plan_item().at_version(2),
-    propose("create_room", CREATE_ROOM_HELP, create_room).plan_item().at_version(2),
+    propose("create_room", CREATE_ROOM_HELP, create_room).plan_item().at_version(3),
     propose("annotate_plans", "Plan: dimension and tag floor plans as Auto dimensions and Tag all do: chains along the outer walls with openings, axes and overall sizes (a rerun replaces them), and a tag on every untagged room, door and window, clear of walls, other tags and the dimension figures, with a leader when moved away. Nothing new: no_effect. For printed sheets use create_drawing_set, which places tags again at the sheet scale.", annotate_plans).plan_item(),
     propose("place_footings", "Plan: a concrete pad footing 1.2 x 1.2 x 0.5 m under every column of a level that has none. None free: no_effect.", place_footings).plan_item(),
     propose("set_material", "Plan: set how a material looks in 3D: a library class (look), a colour #RRGGBB, a built-in texture with its tile in metres, and surface values roughness, metallic, opacity and ior. A new name becomes a project material. Assign it to elements by name in layers, create_geometry parts and fields. Already so: no_effect.", set_material).plan_item().with_effect(Effect::Overwrites).at_version(2),
@@ -3140,6 +3143,15 @@ mod tests {
         }
         let route = (spec("route_mep").input)().to_json();
         assert!(route["properties"]["level"]["oneOf"].is_array(), "{}", route["properties"]["level"]);
+    }
+
+    /// One door vocabulary: a create_room opening takes author_scene's edge, height and sill.
+    #[test]
+    fn create_room_openings_take_the_author_scene_words() {
+        let v = json!({ "title": "t", "level": "L1", "rect": [0.0, 0.0, 4.0, 4.0],
+            "doors": [{ "edge": 0, "offset": 1.0, "width": 0.9, "height": 2.1 }],
+            "windows": [{ "edge": 2, "width": 1.2, "height": 1.4, "sill": 0.9 }] });
+        assert_eq!(validate(spec("create_room"), &v), Ok(()));
     }
 
     #[test]
