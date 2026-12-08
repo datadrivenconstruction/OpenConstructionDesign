@@ -22,7 +22,7 @@ impl Editor {
             if len < 1e-9 {
                 continue;
             }
-            let s = self.strip_of(t.id, a, b, 0.0, self.height);
+            let s = self.strip_of(t.id, a, b, 0.0, self.height, None);
             let width: f64 = s.layers.iter().map(|l| l.thickness).sum();
             if width <= 0.0 {
                 continue;
