@@ -48,6 +48,7 @@ mod e2e_ai_roof_form_parity;
 mod e2e_ai_roof_walls_parity;
 mod e2e_ai_topo_pad_parity;
 mod e2e_ai_plant;
+mod e2e_ai_slab_arrow_parity;
 mod e2e_ai_sheet_eye;
 <<<<<<< HEAD
 mod e2e_ai_slab_shape_parity;

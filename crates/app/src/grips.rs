@@ -106,7 +106,13 @@ pub enum Role {
     /// Size: a side of a column section or a footing (0 = local x, then every 90 degrees), or
     /// jamb 0/1 of a door or window.
     Side(u8),
+    /// Head of a sloped slab's arrow (from its tail, the pivot): turns the rise toward the cursor; the
+    /// rise per m stays.
+    SlopeHead,
 }
+
+/// Plan length of a slab's slope arrow, m.
+pub const SLOPE_ARROW: f64 = 1.5;
 
 /// The grip fires on a click (no dragging).
 pub fn is_click(r: &Role) -> bool {
@@ -146,6 +152,7 @@ pub enum Change {
     Wall(i64, V2, V2),
     Slab(i64, Vec<V2>, Vec<Vec<(f64, f64)>>),
     Ceiling(i64, CeilingSpec),
+    SlabSlope(i64, ddc_model::SlabSlope),
     Roof(i64, RoofSpec),
     Column(i64, ColumnSpec),
     Beam(i64, BeamSpec),
@@ -488,6 +495,12 @@ pub fn grips_in(m: &Model, kind: Kind, id: i64, view: &str) -> Result<Vec<Grip>,
             ring_grips(kind, id, &ring, &mut out);
             insert_grips(kind, id, &ring, &mut out);
             hole_grips(kind, id, r.get(1..).unwrap_or(&[]), &mut out);
+            if let Some(p) = m.slab_slope(id)? {
+                let k = p.gx.hypot(p.gy);
+                if k > 1e-12 {
+                    out.push(g(Role::SlopeHead, p.p0 + v2(p.gx, p.gy) * (SLOPE_ARROW / k)));
+                }
+            }
         }
         Kind::Ceiling => {
             let s = ceiling_spec(m, id)?;
@@ -866,6 +879,18 @@ fn compute_raw(m: &Model, g: &Grip, to: V2) -> Result<Change, Error> {
                 }
                 _ => return Err(bad()),
             }
+        }
+        Kind::Slab if g.role == Role::SlopeHead => {
+            let mut p = m.slab_slope(id)?.ok_or_else(|| Error::Invalid("the slab has no slope".into()))?;
+            let (dir, k) = (to - p.p0, p.gx.hypot(p.gy));
+            if dir.len() < 1e-6 {
+                return Err(Error::Invalid("the arrow needs a direction: drag the head away from the tail".into()));
+            }
+            // the rise turns toward the cursor; the tail and the rise per m stay
+            let u = dir * (1.0 / dir.len());
+            p.gx = u.x * k;
+            p.gy = u.y * k;
+            Change::SlabSlope(id, p)
         }
         Kind::Slab => {
             let mut rings = m.slab_rings(id)?;
@@ -1248,6 +1273,7 @@ pub fn write(m: &mut Model, c: &Change) -> Result<(), Error> {
             m.set_slab_boundary(*id, &o, holes)
         }
         Change::Ceiling(id, s) => m.update_ceiling(*id, s),
+        Change::SlabSlope(id, p) => m.set_slab_slope(*id, Some(*p)),
         Change::Roof(id, s) => m.update_roof(*id, s),
         Change::Column(id, s) => m.update_column(*id, s),
         Change::Beam(id, s) => m.update_beam(*id, s),
@@ -1304,6 +1330,10 @@ pub fn outline(c: &Change) -> Vec<Vec<V2>> {
         Change::Wall(_, a, b) => vec![vec![*a, *b]],
         Change::Slab(_, r, _) => vec![closed(r.clone())],
         Change::Ceiling(_, s) => vec![closed(s.outer.iter().map(|&p| pv(p)).collect())],
+        Change::SlabSlope(_, p) => {
+            let k = p.gx.hypot(p.gy).max(1e-12);
+            vec![vec![p.p0, p.p0 + v2(p.gx, p.gy) * (SLOPE_ARROW / k)]]
+        }
         Change::Roof(_, s) => match &s.kind {
             RoofKind::Footprint { ring, .. } | RoofKind::Arrow { ring, .. } => {
                 vec![closed(ring.iter().map(|&p| pv(p)).collect())]
