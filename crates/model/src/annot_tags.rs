@@ -175,10 +175,7 @@ fn host_info(cx: &mut Ctx, h: TagHost) -> Result<Option<HostInfo>, Error> {
                 along: d,
                 outward: exterior_side(cx, level, wall)?,
                 text: TagText {
-                    mark: match mark_of(db, id)? {
-                        m if m.is_empty() => crate::keynotes::keynote_code(db, "opening", id)?.unwrap_or_default(),
-                        m => m,
-                    },
+                    mark: mark_of(db, id)?,
                     ..Default::default()
                 },
             })
@@ -205,7 +202,7 @@ fn host_info(cx: &mut Ctx, h: TagHost) -> Result<Option<HostInfo>, Error> {
                 along: d,
                 outward: 0.0,
                 text: TagText {
-                    mark: crate::keynotes::keynote_code(db, "wall", id)?.unwrap_or(name),
+                    mark: name,
                     ..Default::default()
                 },
             })
@@ -260,7 +257,7 @@ fn host_info(cx: &mut Ctx, h: TagHost) -> Result<Option<HostInfo>, Error> {
                 outward: 0.0,
                 along: v2(1.0, 0.0),
                 text: TagText {
-                    mark: crate::keynotes::keynote_code(db, "comp", id)?.unwrap_or(name),
+                    mark: name,
                     ..Default::default()
                 },
             })
