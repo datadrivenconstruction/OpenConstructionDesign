@@ -77,7 +77,7 @@ Every interactive command is one row below, with one of these kinds.
 | `app.tips` | session |  | reopens tips card |
 | `app.where_is` | session |  | no handler; command locator |
 | `arch.ceiling` | api | `create_elements:ceiling` | ceiling by loop |
-| `arch.ceiling_opening` | gap | `m.add_host_opening` | ceiling opening by sketch |
+| `arch.ceiling_opening` | api | `create_elements:host_opening` | ceiling opening by sketch |
 | `arch.column` | api | `create_elements:column` | column placement |
 | `arch.component` | api | `create_elements:comp` | component placement |
 | `arch.curtain_wall` | api | `create_elements:curtain` | curtain wall by line |
@@ -103,7 +103,7 @@ Every interactive command is one row below, with one of these kinds.
 | `arch.roof_hip` | gap | `m.apply_roof_preset` | applies hip preset to roof |
 | `arch.roof_join` | gap | `m.join_roof` | joins roof to target roof |
 | `arch.roof_mansard` | gap | `m.apply_roof_preset` | applies mansard preset to roof |
-| `arch.roof_opening` | gap | `m.add_host_opening` | roof opening by sketch |
+| `arch.roof_opening` | api | `create_elements:host_opening` | roof opening by sketch |
 | `arch.roof_shed` | gap | `m.apply_roof_preset` | applies shed preset to roof |
 | `arch.roof_taper` | gap | `m.add_taper_on_slab` | tapered insulation on slab |
 | `arch.roof_unjoin` | gap | `m.unjoin_roof` | unjoins roofs |
@@ -436,7 +436,7 @@ Every interactive command is one row below, with one of these kinds.
 | `str.refplane` | gap | `m.add_ref_plane` | alias arch.refplane; reference plane |
 | `str.slab` | api | `create_elements:floor` | structural slab from sketch |
 | `str.slab_edge` | gap | `m.add_sweep` | slab edge sweep |
-| `str.slab_opening` | api | `create_elements:opening` | opening in slab via sketch |
+| `str.slab_opening` | api | `create_elements:host_opening` | opening in slab via sketch |
 | `str.strip_footing` | gap | `m.add_strip_footings` | strip footing under walls |
 | `str.truss` | gap | `m.add_truss` | create truss |
 | `str.wall` | api | `create_elements:wall` | structural wall tool |
