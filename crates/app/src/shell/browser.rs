@@ -2277,7 +2277,7 @@ mod tests {
         let c = Catalog::new(Lang::En);
         let g = build_groups(&ed, &c, "");
         let row = g.iter().flat_map(|g| g.rows.iter()).find(|f| f.act == Act::Underlays).expect("row");
-        assert_eq!(row.label, "Underlays…");
+        assert_eq!(row.label, "Underlaysâ€¦");
         assert_ne!(c.t("browser.group.underlays"), "browser.group.underlays");
     }
 
