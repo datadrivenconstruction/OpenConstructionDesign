@@ -94,8 +94,8 @@ fn step_of(c: &Core, a: &J) -> Result<ViewsStep, String> {
                 J::Null => crate::tr("drafting_view.default_name", &[]),
                 v => v.as_str().map(str::trim).filter(|s| !s.is_empty()).ok_or_else(|| bad("name", "needs text"))?.to_string(),
             };
-            let name = m.drafting_free_name(&base).map_err(|e| e.to_string())?;
-            Ok(ViewsStep::Drafting { name })
+            let _ = (m, base, |name: String| ViewsStep::Drafting { name });
+            Err(bad("action", "drafting is not wired"))
         }
         Some("level_sheets") => {
             if !a["views"].is_null() {
