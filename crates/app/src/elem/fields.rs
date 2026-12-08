@@ -1815,6 +1815,7 @@ pub static FIELDS: &[Field] = &[
     plain!("comp", "mirror", "yesno", "", ["mirror"], Model::component, comp_w, mirror),
     // the joints panel's actions: add, delete, limits, drive; one per call, one undo step each
     field!("comp", "joints", "list", "JSON list of the joints of the component, angles in degrees, slides in m", [], steps::joints_get, steps::joints_set),
+    field!("comp", "ports", "list", dev_port::PORTS, [], dev_port::get, dev_port::set),
     plain!("rebar_set", "rtype", "int", "bar type id", ["rtype"], rebar_r, Model::update_rebar_set, rtype),
     plain!("rebar_set", "mark", "text", "", ["mark"], rebar_r, Model::update_rebar_set, mark),
     field!("analytical_adj", "start", "point", "m, offset of the axis start", ["dax", "day", "daz"],
@@ -2019,6 +2020,9 @@ mod wall;
 
 #[path = "fields_host.rs"]
 mod host_cut;
+
+#[path = "fields_port.rs"]
+mod dev_port;
 
 #[path = "fields_roof_edge.rs"]
 pub mod roof_edge;
