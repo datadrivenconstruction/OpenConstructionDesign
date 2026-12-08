@@ -518,6 +518,14 @@ impl Model {
                         inv = snap(db, inv, &mut seen, "comp", "host_wall", *id)?;
                         exec(db, "DELETE FROM comp WHERE host_wall=?1", [id])?;
                         changed(exec(db, "DELETE FROM wall WHERE id=?1", [id])?, "wall", *id)?;
+                        // what the wall owns goes as on Delete by hand: joints, sweeps, stack, pins, sketch
+                        if crate::mesh_edit::has_table(db, "wall_spline_piece")? {
+                            inv = inv.restore(db, "wall_spline_piece", "wall", *id)?;
+                            exec(db, "DELETE FROM wall_spline_piece WHERE wall=?1", [id])?;
+                        }
+                        inv = crate::constraints::drop_for_wall(db, inv, *id)?;
+                        inv = crate::wall_edit::drop_wall(db, inv, *id)?;
+                        inv = crate::sketch::drop_owned(db, inv, "wall", *id)?;
                         gone_walls.push(*id);
                     }
                     "slab" => {
