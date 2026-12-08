@@ -24,5 +24,9 @@
  "ai.check.rule.count": "Pravidlo {1}: {3} prvků, povoleno {4}",
  "ai.check.rule.clearance": "Pravidlo {1}: vzdálenost {3} m, vyžadováno nejméně {4} m",
  "ai.check.rule.unsupported": "Pravidlo {1} nelze zkontrolovat: tato kategorie není podporována",
+ "ai.check.rule.zoning_coverage": "Pravidlo {1}: přízemí zastavuje {3} pozemku, povoleno nejvýše {4}",
+ "ai.check.rule.zoning_far": "Pravidlo {1}: koeficient podlažních ploch {3}, povoleno nejvýše {4}",
+ "ai.check.rule.zoning_height": "Pravidlo {1}: budova je {3} m nad terénem, povoleno nejvýše {4} m",
+ "ai.check.rule.zoning_setback": "Pravidlo {1}: {3} m od hranice pozemku, vyžadováno nejméně {4} m",
  "ai.check.din276_bad": "Parametr {0}: „{1}“ není nákladová skupina DIN 276 (tři číslice, 100 až 899) u {2} prvků"
 }

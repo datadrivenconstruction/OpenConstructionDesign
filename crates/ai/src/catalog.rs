@@ -919,6 +919,20 @@ fn replace_text() -> Schema {
     ])
 }
 
+pub const CREATE_VIEWS: &str = "create_views";
+
+const CREATE_VIEWS_HELP: &str = "Plan: views and sheets as the view commands make them. elevations adds the missing compass elevations (north, east, south, west) around the walls; duplicate_sheet copies a sheet under the next number, with its views unless views is false. Already so: no_effect. The answer names the new view_def or sheet.";
+
+fn create_views() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("action", desc("elevations: the compass elevations that are missing; duplicate_sheet: a copy of sheet", enum_(&["elevations", "duplicate_sheet"]))),
+        ("sheet", opt(desc("duplicate_sheet only: sheet id, number such as A-101, or name; default the only sheet", one_of(vec![int(), str_()])))),
+        ("views", opt(desc("duplicate_sheet only: copy its views, schedules and legends too (default true); false copies the sheet and title block only", bool_()))),
+    ])
+}
+
 fn create_section() -> Schema {
     obj(vec![
         ("title", title()),
@@ -2219,7 +2233,7 @@ fn rule_def() -> Schema {
         (
             "check",
             desc(
-                "What must hold, by kind: {kind:\"param_present\", param}; {kind:\"param_range\", param,                  min?, max?} (lengths in metres); {kind:\"param_in\", param, allowed:[text]};                  {kind:\"count\", min?, max?}; {kind:\"compare\", a, op:\"<\"|\"<=\"|\">\"|\">=\", b, factor>0};                  {kind:\"unique\", param, case_sensitive?}; {kind:\"clearance\", other:[cats], min_m};                  {kind:\"cases\", value, require?, cases:[{if:[{param, eq|in|not_in|op+value}], min?, max?}]};                  {kind:\"param_value\", param, required, rule, phase?}",
+                "What must hold, by kind: {kind:\"param_present\", param}; {kind:\"param_range\", param,                  min?, max?} (lengths in metres); {kind:\"param_in\", param, allowed:[text]};                  {kind:\"count\", min?, max?}; {kind:\"compare\", a, op:\"<\"|\"<=\"|\">\"|\">=\", b, factor>0};                  {kind:\"unique\", param, case_sensitive?}; {kind:\"clearance\", other:[cats], min_m};                  {kind:\"cases\", value, require?, cases:[{if:[{param, eq|in|not_in|op+value}], min?, max?}]};                  {kind:\"param_value\", param, required, rule, phase?}; {kind:\"zoning\", plot:[[x,y]], setback_min?, coverage_max?, far_max?, height_max?, ground?} (plot limits of the whole model, metres; coverage and far as ratios)",
                 map(),
             ),
         ),
@@ -2774,6 +2788,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("delete_level", "Plan: delete a level; the last level is refused.", delete_level).plan_item().with_effect(Effect::Overwrites),
     propose("set_view_props", "Plan: change a view's drawing scale, detail level, plan view range, section far clip or view template, as the Properties panel does with nothing selected. Fields a template controls are refused until it is unlinked.", set_view_props).plan_item().with_effect(Effect::Overwrites),
     propose("create_section", "Plan: a section view along a line on the current level, looking to its left (flip: right), with a view depth in metres; the answer names it as view_def:ID, which set_view_props takes as its view.", create_section).plan_item(),
+    propose(CREATE_VIEWS, CREATE_VIEWS_HELP, create_views).plan_item(),
     propose(REPLACE_TEXT, REPLACE_TEXT_HELP, replace_text).plan_item().with_effect(Effect::Overwrites),
     propose("set_value_source", "Plan: record where a value comes from: link, page, quote, confidence 0..1, attached document; clear removes it. Needs url, quote or attachment. In a family text use the source statement instead.", set_value_source).plan_item().with_effect(Effect::Overwrites),
     propose("author_scene", AUTHOR_SCENE_HELP, author_scene).plan_item().at_version(2),
@@ -3323,6 +3338,7 @@ mod tests {
         "distribute_openings",
         "set_view_props",
         "create_section",
+        "create_views",
         "replace_text",
         "update_elements",
         "replace_type",

@@ -119,8 +119,9 @@ fn scenarios() -> Vec<(&'static str, Vec<Step>)> {
                 house(3),
                 ok("describe_category", json!({"cat": "window"})),
                 ok("list_types", json!({"cat": "window"})),
-                ok("create_elements", json!({"title": "Window", "cat": "window", "items": [{"wall": "wall:1", "along": 1.0, "width": 1.0, "height": 1.2, "sill": 0.9}]})),
-                ok("update_elements", json!({"title": "Wider", "target": {"refs": ["window:2"]}, "set": {"width": 1.3}})),
+                bad("create_elements", json!({"title": "Window", "cat": "window", "items": [{"wall": "wall:1", "along": 1.0, "width": 1.0, "height": 1.2, "sill": 0.9}]})),
+                ok("create_elements", json!({"title": "Window", "cat": "window", "items": [{"wall": "wall:1", "along": 0.4, "width": 1.0, "height": 1.2, "sill": 0.9}]})),
+                ok("update_elements", json!({"title": "Wider", "target": {"refs": ["window:2"]}, "set": {"width": 1.1}})),
                 bad("update_elements", json!({"title": "Wider", "target": {"filter": "category=window"}, "set": {"width": 1.5}})),
             ],
         ),
@@ -390,7 +391,11 @@ fn a_roof_without_an_offset_on_a_walled_level_sits_on_top_of_the_walls_by_either
 #[test]
 fn widening_every_window_is_refused_naming_each_window_and_what_it_hits() {
     let (d, house) = fresh("wide");
-    let w = json!({"title": "Window", "cat": "window", "items": [{"wall": "wall:1", "along": 1.0, "width": 1.0, "height": 1.2, "sill": 0.9}]});
+    let over = json!({"title": "Window", "cat": "window", "items": [{"wall": "wall:1", "along": 1.0, "width": 1.0, "height": 1.2, "sill": 0.9}]});
+    let (v, saved) = call(&d, "over", "create_elements", over, Some(&house));
+    assert!(saved.is_none() && code(&v) == "invalid_args", "a window over the door is refused: {v}");
+    assert!(text(&v).contains("overlaps opening #1 (door:1)"), "the manual tool's reason, the door named: {v}");
+    let w = json!({"title": "Window", "cat": "window", "items": [{"wall": "wall:1", "along": 0.4, "width": 1.0, "height": 1.2, "sill": 0.9}]});
     let (v, one) = call(&d, "one", "create_elements", w, Some(&house));
     let one = one.unwrap_or_else(|| panic!("{v}"));
     let wide = json!({"title": "Wider", "target": {"filter": "category=window"}, "set": {"width": 1.5}});

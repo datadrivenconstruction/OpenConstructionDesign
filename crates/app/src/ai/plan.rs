@@ -2054,6 +2054,39 @@ fn place_why(m: &ddc_model::Model, why: &crate::opening_tool::PlaceError, u: cra
     }
 }
 
+/// A new opening that overlaps one the model holds is refused with the manual opening tool's
+/// rule (`opening_tool::validate`) and reason. Size and wall-end misfits keep their own refusal
+/// at apply; new openings of one call may overlap each other (a screen pattern does).
+fn refuse_misfit_openings(cx: &CompileCx<'_>, opens: &[(i64, OpeningSpec, Swing)]) -> Result<(), PlanError> {
+    use crate::opening_tool::PlaceError;
+    if opens.is_empty() {
+        return Ok(());
+    }
+    let fit = crate::fit_check::Fit::load(&cx.ed.model).unwrap_or_else(|_| crate::fit_check::Fit::of_editor(cx.ed));
+    let edits: Vec<Edit> = opens
+        .iter()
+        .map(|(wall, spec, swing)| Edit::NewOpening { wall: *wall, spec: spec.clone(), swing: *swing })
+        .collect();
+    let refused = crate::fit_check::screen(&fit, &edits);
+    let Some(r) = refused.iter().find(|r| matches!(r.why, PlaceError::Overlap { other } if other > 0)) else {
+        return Ok(());
+    };
+    let PlaceError::Overlap { other } = r.why else { return Ok(()) };
+    let (wall, spec, _) = &opens[r.index];
+    let u = cx.ed.tool.units;
+    Err(PlanError(CmdError::wire(
+        ErrorCode::InvalidArgs,
+        format!(
+            "items[{}]: a {} at along {} on wall:{wall} cannot be placed: {} ({}); give an along clear of it",
+            r.index,
+            spec.kind,
+            crate::unit_text::len(spec.along, false, u),
+            r.why.text(false, u),
+            opening_ref(&cx.ed.model, other)
+        ),
+    )))
+}
+
 /// The type of a roof that names none: the project's flat-roof build-up, else the first slab
 /// type.
 fn roof_type_or_default(cx: &CompileCx<'_>, r: &Option<ElRef>) -> Result<i64, PlanError> {
@@ -2557,6 +2590,7 @@ pub(super) fn resolve_group(
             }
         }
     }
+    refuse_misfit_openings(cx, &opens)?;
     Ok(if bulges.iter().any(|k| *k != 0.0) {
         ModelStep::ArcWalls {
             specs: walls,

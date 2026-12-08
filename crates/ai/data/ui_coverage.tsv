@@ -69,19 +69,19 @@ arch.roof	api	create_elements:roof	roof by loop
 arch.roof_barrel	gap	m.add_barrel_roof	barrel roof dialog
 arch.roof_edges	dialog	-	roof edge elements list/properties
 arch.roof_extrusion	gap	m.add_roof	roof by extrusion over wall
-arch.roof_gable	gap	m.apply_roof_preset	applies gable preset to roof
-arch.roof_gambrel	gap	m.apply_roof_preset	applies gambrel preset to roof
-arch.roof_hip	gap	m.apply_roof_preset	applies hip preset to roof
-arch.roof_join	gap	m.join_roof	joins roof to target roof
-arch.roof_mansard	gap	m.apply_roof_preset	applies mansard preset to roof
+arch.roof_gable	api	elem_set:roof.form	applies gable preset to roof (form gable)
+arch.roof_gambrel	api	elem_set:roof.form	applies gambrel preset to roof (form gambrel)
+arch.roof_hip	api	elem_set:roof.form	applies hip preset to roof (form hip)
+arch.roof_join	api	elem_set:roof.join	joins roof to target roof (join roof <id>)
+arch.roof_mansard	api	elem_set:roof.form	applies mansard preset to roof (form mansard)
 arch.roof_opening	api	create_elements:host_opening	roof opening by sketch
-arch.roof_shed	gap	m.apply_roof_preset	applies shed preset to roof
+arch.roof_shed	api	elem_set:roof.form	applies shed preset to roof (form shed)
 arch.roof_taper	api	elem_set:slab.tapers	tapered insulation on slab (a tapers row, drains included)
-arch.roof_unjoin	gap	m.unjoin_roof	unjoins roofs
+arch.roof_unjoin	api	elem_set:roof.join	unjoins roofs (join none)
 arch.room	api	create_elements:room	room by point
 arch.room_auto	api	place_rooms	places rooms in all closed loops
 arch.room_sep	gap	m.add_room_sep	room separator line
-arch.section	gap	ed.model.add_view_def	section view definition
+arch.section	api	create_section	section view definition
 arch.shaft	api	create_elements:shaft	shaft by loop
 arch.skylight	api	elem_set:roof.edges	skylight on roof (an edges row)
 arch.soffit	api	elem_set:roof.edges	soffit under roof (an edges row)
@@ -112,7 +112,7 @@ ctx.ceiling.clean_outline	gap	m.apply_ceiling_outline_cleanup	cleans ceiling out
 ctx.floor.clean_outline	gap	m.apply_slab_outline_cleanup	cleans slab outline after preview
 ctx.floor.link_accept	gap	m.accept_lost_edges	accepts lost boundary links
 ctx.floor.link_unlink	gap	m.unlink_boundary_edges	unlinks slab boundary edges
-ctx.floor.shape	gap	m.set_slab_shape	edits slab shape
+ctx.floor.shape	api	elem_set:slab.shape	edits slab shape (vertex, point and line elevations, drain)
 ctx.floor.sketch	gap	sketch_mode	edits slab boundary sketch
 ctx.mep.fitting	api	insert_mep_fitting	transition or end cap on one run
 ctx.shaft.clean_outline	gap	m.apply_shaft_outline_cleanup	cleans shaft outline after preview
@@ -235,9 +235,9 @@ mep.browser	dialog	-	MEP browser window
 mep.check_system	dialog	-	system check window
 mep.circuits	api	edit_circuit	circuit editor window; property edits
 mep.conduit	api	create_elements:mep	draw conduit run
-mep.connect	gap	m.mep_attach/mep_connect_end	connect run end
+mep.connect	api	elem_set:mep_run.link_end	connect run end (link_start or link_end; a device port by the tool)
 mep.device	gap	m.mep_place	place device on run
-mep.disconnect	gap	m.mep_detach/mep_detach_end	disconnect run end
+mep.disconnect	api	elem_set:mep_run.link_end	disconnect run end (link_start or link_end open; a device port by the tool)
 mep.duct	api	create_elements:mep	draw duct run
 mep.equipment	api	create_elements:comp	place equipment component
 mep.fitting	select	-	selects fittings touching selected runs
@@ -373,13 +373,13 @@ str.beam	api	create_elements:beam	draw structural beam
 str.beam_system	gap	m.add_beam_system	create beam system
 str.brace	gap	m.add_brace	draw brace
 str.column	api	create_elements:column	place structural column
-str.footing	gap	m.add_footing	place isolated footing
+str.footing	api	create_elements:iso_footing	place isolated footing
 str.footing_all	api	place_footings	footings under all columns
 str.grid	api	create_elements:grid	alias arch.grid; draw grid
 str.level	api	create_level	alias arch.level; add level
-str.raft	gap	m.add_raft	create raft foundation
+str.raft	api	create_elements:raft	create raft foundation
 str.rebar	gap	m.add_rebar_sets	add rebar via form
-str.rebar_delete	gap	m.delete_rebar/delete_host_rebar	delete rebar sets
+str.rebar_delete	api	delete_elements	delete rebar sets
 str.rebar_host	session	-	starts the pick of another host for bar sets
 str.rebar_schedule	dialog	-	opens rebar schedule window
 str.rebar_toggle	view	-	show/hide rebar
@@ -387,7 +387,7 @@ str.refplane	gap	m.add_ref_plane	alias arch.refplane; reference plane
 str.slab	api	create_elements:floor	structural slab from sketch
 str.slab_edge	gap	m.add_sweep	slab edge sweep
 str.slab_opening	api	create_elements:host_opening	opening in slab via sketch
-str.strip_footing	gap	m.add_strip_footings	strip footing under walls
+str.strip_footing	api	create_elements:strip_footing	strip footing under walls
 str.truss	gap	m.add_truss	create truss
 str.wall	api	create_elements:wall	structural wall tool
 struct.beam_pick	api	create_elements:beam	beams from picked linework
@@ -418,7 +418,7 @@ view.detail_level	gap	m.edit_view_gfx	per-view detail level
 view.diff	dialog	-	alias data.compare_version
 view.drafting_new	gap	m.add_drafting	new drafting view
 view.drafting_open	dialog	-	drafting views manager
-view.elevation	gap	m.add_compass_elevations	create compass elevations
+view.elevation	api	create_views:elevations	create compass elevations
 view.filters	dialog	-	opens view filters window
 view.gfx_auto	view	-	graphics performance level
 view.gfx_balanced	view	-	graphics performance level
@@ -453,15 +453,15 @@ view.reveal_3d	view	-	clear temporary hide
 view.save_3d	gap	m.add_view3d	save named 3D view
 view.schedule	nav	-	switch to data layout
 view.schedule.close	nav	-	hides the table, back to the view before it
-view.section	gap	section	draw section view
+view.section	api	create_section	draw section view
 view.section_box	view	-	toggle 3D section box
 view.section_box_fit	view	-	fit section box
 view.section_plane	view	-	toggle temporary 3D section plane
 view.section_caps	view	-	toggle section caps
 view.section_here	nav	-	no handler found
 view.sheet	dialog	-	opens new sheet dialog
-view.sheet_duplicate	gap	m.duplicate_sheet	duplicate active sheet with views
-view.sheet_duplicate_title	gap	m.duplicate_sheet	duplicate sheet without views
+view.sheet_duplicate	api	create_views:duplicate_sheet	duplicate active sheet with views
+view.sheet_duplicate_title	api	create_views:duplicate_sheet	duplicate sheet without views
 view.sheet_set	dialog	-	sheet sets window
 view.sheets_for_levels	gap	m.add_plan_sheet_set	create plan sheets per level
 view.snap_toggle	view	-	toggle snaps

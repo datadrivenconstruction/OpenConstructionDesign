@@ -584,6 +584,34 @@ impl Model {
         })
     }
 
+    /// Moves a railing to another host in one operation, keeping its id and its parameters: a
+    /// stair edge (the railing takes the stair's level), or a sketch path; an empty path keeps the
+    /// railing where it stands now.
+    pub fn set_railing_host(&mut self, id: i64, host: RailingHost) -> Result<(), Error> {
+        let mut s = self.railing(id)?;
+        s.host = match host {
+            RailingHost::Path(p) if p.is_empty() => {
+                let z = elev(&self.db, s.level)?;
+                let now = spec_railing(&self.db, &s)?.path;
+                RailingHost::Path(now.iter().map(|q| (q.x, q.y, q.z - z)).collect())
+            }
+            RailingHost::Stair { stair, side } => {
+                s.level = load(&self.db, stair)?.level;
+                RailingHost::Stair { stair, side: side.min(1) }
+            }
+            h => h,
+        };
+        spec_railing(&self.db, &s)?;
+        self.op("railing_host", |db| {
+            let inv = Inv::default()
+                .delete("railing_vertex", "railing", id)
+                .restore(db, "railing", "id", id)?
+                .restore(db, "railing_vertex", "railing", id)?;
+            put_railing(db, &s, Some(id))?;
+            Ok(((), id, inv))
+        })
+    }
+
     /// Path points of a sketch railing (empty means the railing follows the stair).
     /// Stored railing parameters; the path or host is reported, not derived.
     pub fn railing(&self, id: i64) -> Result<RailingSpec, Error> {

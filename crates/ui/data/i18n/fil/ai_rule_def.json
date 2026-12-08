@@ -24,5 +24,9 @@
  "ai.check.rule.count": "Panuntunan {1}: {3} elemento, pinapayagan {4}",
  "ai.check.rule.clearance": "Panuntunan {1}: distansya {3} m, kailangan ng hindi bababa sa {4} m",
  "ai.check.rule.unsupported": "Hindi nasuri ang panuntunang {1}: hindi suportado ang kategoryang ito",
+ "ai.check.rule.zoning_coverage": "Panuntunan {1}: sinasakop ng ground floor ang {3} ng lote, hanggang {4} lang ang pinapayagan",
+ "ai.check.rule.zoning_far": "Panuntunan {1}: floor-area ratio {3}, hanggang {4} lang ang pinapayagan",
+ "ai.check.rule.zoning_height": "Panuntunan {1}: {3} m ang taas ng gusali mula sa lupa, hanggang {4} m lang ang pinapayagan",
+ "ai.check.rule.zoning_setback": "Panuntunan {1}: {3} m mula sa hangganan ng lote, kailangan ng hindi bababa sa {4} m",
  "ai.check.din276_bad": "Parameter {0}: ang \"{1}\" ay hindi cost group ng DIN 276 (tatlong digit, 100 hanggang 899) sa {2} elemento"
 }

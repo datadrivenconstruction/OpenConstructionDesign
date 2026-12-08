@@ -27,7 +27,7 @@ const KINDS: &[(&str, &[&str])] = &[
     ("ramp", &["path", "top_level"]),
     ("iso_footing", &["at", "column", "size", "top_offset"]),
     ("strip_footing", &["a", "b", "wall", "width", "depth", "top_offset"]),
-    ("raft", &["ring", "thickness", "top_offset"]),
+    ("raft", &["ring", "thickness", "edge_width", "edge_depth", "top_offset"]),
     ("brace", &["a", "b", "type"]),
     ("truss", &["a", "b", "type", "web_type", "height", "panels", "web", "chord"]),
     ("beam_system", &["ring", "holes", "type", "z", "spacing"]),
@@ -74,9 +74,9 @@ pub fn fields(word: &str) -> Option<J> {
     let create: &[&str] = match kind(word)? {
         "railing" => &["path [[x,y,z],...], or stair ref and side left|right"],
         "ramp" => &["path [[x,y],...] from bottom to top", "top_level (default the next level up)"],
-        "iso_footing" => &["at [x,y]", "column ref (at is then the offset from it)", "size [width, length, height] (1.2, 1.2, 0.5)", "top_offset (0)"],
-        "strip_footing" => &["a [x,y]", "b [x,y]", "or wall ref", "width (0.6)", "depth (0.4)", "top_offset (0)"],
-        "raft" => &["ring [[x,y],...]", "thickness (0.4)", "top_offset (0)"],
+        "iso_footing" => &["at [x,y]", "column ref (at is then the offset from it; without at and top_offset the top is at the column base, as the footing tool)", "size [width, length, height] (1.2, 1.2, 0.5)", "top_offset (0)"],
+        "strip_footing" => &["a [x,y]", "b [x,y]", "or wall ref alone (along its mid-thickness, top at its base, as the strip tool)", "width (0.6)", "depth (0.4)", "top_offset (0)"],
+        "raft" => &["ring [[x,y],...]", "thickness (0.4)", "edge_width, edge_depth: edge beam (0, 0)", "top_offset (0)"],
         "brace" => &["a [x,y,z]", "b [x,y,z]", "type member type name"],
         "truss" => &["a [x,y,z]", "b [x,y,z]", "type chord member type name", "web_type", "height (1.5)", "panels (6)", "web pratt|howe|warren", "chord flat|pitched"],
         "beam_system" => &["ring [[x,y],...]", "holes", "type member type name", "z (0)", "spacing (1)"],
@@ -551,7 +551,7 @@ fn place(m: &mut Model, table: &str, o: &J) -> Result<i64, Error> {
                 None => Ok(d),
                 Some(v) => v.as_f64().filter(|x| *x > 0.0).ok_or_else(|| bad("size must be above zero".into())),
             };
-            m.add_footing(&FootingSpec {
+            let spec = FootingSpec {
                 level,
                 column,
                 at: if column.is_some() && o["at"].is_null() { (0.0, 0.0) } else { at2("at")? },
@@ -560,28 +560,35 @@ fn place(m: &mut Model, table: &str, o: &J) -> Result<i64, Error> {
                 steps: vec![FootingStep { w: side(0, 1.2)?, l: side(1, 1.2)?, h: side(2, 0.5)? }],
                 top_offset: num("top_offset", 0.0)?,
                 material,
-            })
+            };
+            match column {
+                // the footing tool's click on a column: level and top from the column, one per column
+                Some(c) if o["at"].is_null() && o["top_offset"].is_null() => m
+                    .footings_under_columns(&[c], &spec)?
+                    .first()
+                    .copied()
+                    .ok_or_else(|| bad(format!("column {c} has a footing already"))),
+                _ => m.add_footing(&spec),
+            }
         }
         "strip_footing" => {
-            let wall = o["wall"].as_i64();
-            let (a, b) = match wall {
-                Some(w) => m.sql().query_row("SELECT ax,ay,bx,by FROM wall WHERE id=?1", [w], |r| {
-                    Ok(((r.get(0)?, r.get(1)?), (r.get(2)?, r.get(3)?)))
-                })?,
-                None => (at2("a")?, at2("b")?),
-            };
-            let bulge = match wall {
-                Some(w) => m.wall_bulge(w)?,
-                None => 0.0,
-            };
+            let (width, depth) = (size("width", 0.6)?, size("depth", 0.4)?);
+            if let Some(w) = o["wall"].as_i64() {
+                if ["a", "b", "top_offset"].iter().any(|k| !o[*k].is_null()) {
+                    return Err(bad("a strip under a wall takes its axis and top from the wall: leave out a, b and top_offset".into()));
+                }
+                // the strip tool's pick: mid-thickness axis, a piece per spline segment
+                let ids = m.strip_footings_under_walls(&[w], width, depth, &material)?;
+                return ids.first().copied().ok_or_else(|| bad(format!("wall {w} has a strip footing already")));
+            }
             let spec = StripFootingSpec {
                 level,
-                wall,
-                a,
-                b,
-                bulge,
-                width: size("width", 0.6)?,
-                depth: size("depth", 0.4)?,
+                wall: None,
+                a: at2("a")?,
+                b: at2("b")?,
+                bulge: 0.0,
+                width,
+                depth,
                 ecc: 0.0,
                 top_offset: num("top_offset", 0.0)?,
                 material,
@@ -598,15 +605,24 @@ fn place(m: &mut Model, table: &str, o: &J) -> Result<i64, Error> {
             // the call the sketch tool makes on Finish, with the outline drawn as lines
             m.add_host_opening(host, &outline_sketch(&outline("ring")?), false)
         }
-        "raft" => m.add_raft(&RaftSpec {
-            level,
-            ring: outline("ring")?,
-            thickness: size("thickness", 0.4)?,
-            edge_width: 0.0,
-            edge_depth: 0.0,
-            top_offset: num("top_offset", 0.0)?,
-            material,
-        }),
+        "raft" => {
+            // counter-clockwise as the raft tool stores it, so edge beams fall inside
+            let mut pts: Vec<V2> = outline("ring")?.into_iter().map(|p| v2(p.0, p.1)).collect();
+            crate::tools::ccw(&mut pts);
+            let edge = |k: &str| match &o[k] {
+                J::Null => Ok(0.0),
+                _ => size(k, 0.0),
+            };
+            m.add_raft(&RaftSpec {
+                level,
+                ring: pts.into_iter().map(|p| (p.x, p.y)).collect(),
+                thickness: size("thickness", 0.4)?,
+                edge_width: edge("edge_width")?,
+                edge_depth: edge("edge_depth")?,
+                top_offset: num("top_offset", 0.0)?,
+                material,
+            })
+        }
         "brace" => {
             let (a, b) = (at3("a")?, at3("b")?);
             let member_type = member(m, o, "type", STEEL)?;

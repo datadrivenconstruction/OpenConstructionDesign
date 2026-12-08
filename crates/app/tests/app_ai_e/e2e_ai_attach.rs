@@ -134,3 +134,60 @@ fn a_pdf_without_a_scale_asks_for_one() {
     let results = tool_results(&provider);
     assert!(results[0].1 && results[0].0.contains("scale"), "{results:?}");
 }
+
+/// Closed outline through `pts` (metres at 1:100) as PDF path operators in points.
+fn pdf_outline(pts: &[(f64, f64)]) -> String {
+    let pt = |m: f64| m * 1000.0 / 100.0 / 25.4 * 72.0;
+    let mut s = String::new();
+    for (i, p) in pts.iter().enumerate() {
+        s += &format!("{:.4} {:.4} {} ", pt(p.0) + 50.0, pt(p.1) + 50.0, if i == 0 { "m" } else { "l" });
+    }
+    s + "h S\n"
+}
+
+#[test]
+fn walls_are_traced_from_a_vector_pdf_plan_and_applied() {
+    let (mut ed, outer, _) = editor();
+    // a 6 x 4 m room with 300 mm walls, drawn at 1:100 as its outer and inner outline
+    let rect = |x0: f64, y0: f64, x1: f64, y1: f64| pdf_outline(&[(x0, y0), (x1, y0), (x1, y1), (x0, y1)]);
+    let page = format!("0.5 w\n{}{}", rect(0.0, 0.0, 6.0, 4.0), rect(0.3, 0.3, 5.7, 3.7));
+    let d = attach::from_bytes("plan.pdf", pdf_page(&page), 5).unwrap();
+    let provider = ScriptedProvider::new(script(vec![tool(
+        "underlay_trace",
+        json!({"title": "Walls from the PDF", "id": 5, "scale": 100}),
+    )]));
+    let mut s = start(&mut ed, cfg(provider.clone()));
+    s.set_attachments(vec![Arc::new(d)], vec![]);
+    turn(&mut s, &mut ed, "build the walls of the attached PDF plan", Mode::Propose);
+    let results = tool_results(&provider);
+    assert!(!results[0].1, "{results:?}");
+    let traced = parsed(&results[0].0);
+    assert_eq!(traced["changes"]["created"], json!(4), "four walls of the room: {traced}");
+    assert_eq!(count(&ed.model, "wall"), 0, "nothing reaches the live model before Apply");
+
+    apply_and_check(&mut s, &mut ed);
+    let walls: Vec<(f64, f64, f64, f64, i64)> = {
+        let mut st = ed.model.sql().prepare("SELECT ax, ay, bx, by, wtype FROM wall").unwrap();
+        st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect()
+    };
+    assert_eq!(walls.len(), 4, "{walls:?}");
+    let mut lens: Vec<f64> = walls.iter().map(|w| (w.2 - w.0).hypot(w.3 - w.1)).collect();
+    lens.sort_by(f64::total_cmp);
+    // axes run mid-thickness: 5.7 x 3.7 m, or up to the outer corners when the ends are joined
+    for (l, (lo, hi)) in lens.iter().zip([(3.6, 4.05), (3.6, 4.05), (5.6, 6.05), (5.6, 6.05)]) {
+        assert!((lo..=hi).contains(l), "wall lengths {lens:?}");
+    }
+    assert!(walls.iter().all(|w| w.4 == outer), "the 300 mm type is taken: {walls:?}");
+    let thick: f64 = ed
+        .model
+        .sql()
+        .query_row("SELECT sum(thickness) FROM wall_type_layer WHERE wtype=?1", [outer], |r| r.get(0))
+        .unwrap();
+    assert!((thick - 0.3).abs() < 1e-6);
+    // the room sits where the sheet put it, 50 pt in from the page corner at 1:100
+    let x0 = walls.iter().map(|w| w.0.min(w.2)).fold(f64::MAX, f64::min);
+    assert!(x0 > 1.6 && x0 < 2.0, "{walls:?}");
+}

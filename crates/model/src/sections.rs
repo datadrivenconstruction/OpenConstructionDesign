@@ -368,6 +368,25 @@ impl Model {
         Ok(bb[0].is_finite().then_some(bb))
     }
 
+    /// Scene solids in plan (walls with their thickness and arcs, slabs, curtain walls, stairs):
+    /// element table and id, outline points, and the highest point of the top, m.
+    pub(crate) fn plan_solids(&self) -> Result<Vec<(&'static str, i64, Vec<V2>, f64)>, Error> {
+        let sc = self.scene()?;
+        Ok(sc
+            .prisms
+            .iter()
+            .zip(&sc.meta)
+            .map(|(p, (el, _, t))| {
+                let pts: Vec<V2> = p.rings.iter().flatten().copied().collect();
+                let top = pts
+                    .iter()
+                    .map(|&q| zfn_at(&p.top, q))
+                    .fold(f64::NEG_INFINITY, f64::max);
+                (*t, *el, pts, top)
+            })
+            .collect())
+    }
+
     /// Solids of shapes, columns, beams, roofs and walls/slabs cut by joints, in a section:
     /// the plane cut and the edges in the view depth (prisms of the cut elements are replaced).
     fn cut_section_prims(
@@ -818,6 +837,21 @@ fn boxp_rings(rings: Vec<Vec<V2>>, z0: f64, z1: f64) -> Prism {
         top: Zfn::flat(z1),
         voids: vec![],
     }
+}
+
+/// Value of `f` at plan point `p` (the profile is level beyond its ends).
+fn zfn_at(f: &Zfn, p: V2) -> f64 {
+    let u = (p - f.o).dot(f.dir);
+    let h = match (f.prof.first(), f.prof.last()) {
+        (Some(a), _) if u <= a.0 => a.1,
+        (_, Some(b)) if u >= b.0 => b.1,
+        _ => f
+            .prof
+            .windows(2)
+            .find(|w| u >= w[0].0 && u <= w[1].0 && w[1].0 > w[0].0)
+            .map_or(0.0, |w| w[0].1 + (w[1].1 - w[0].1) * (u - w[0].0) / (w[1].0 - w[0].0)),
+    };
+    f.z + f.grad.dot(p - f.o) + h
 }
 
 fn boxp(r: Vec<V2>, z0: f64, z1: f64) -> Prism {

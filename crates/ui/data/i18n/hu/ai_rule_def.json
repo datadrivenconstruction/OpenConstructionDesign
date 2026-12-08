@@ -24,5 +24,9 @@
  "ai.check.rule.count": "{1}. szabály: {3} elem, megengedett: {4}",
  "ai.check.rule.clearance": "{1}. szabály: távolság {3} m, legalább {4} m szükséges",
  "ai.check.rule.unsupported": "A(z) {1}. szabályt nem lehetett ellenőrizni: ez a kategória nem támogatott",
+ "ai.check.rule.zoning_coverage": "{1}. szabály: a földszint a telek {3} részét fedi le, legfeljebb {4} megengedett",
+ "ai.check.rule.zoning_far": "{1}. szabály: szintterületi mutató {3}, legfeljebb {4} megengedett",
+ "ai.check.rule.zoning_height": "{1}. szabály: az épület {3} m magas a terepszint felett, legfeljebb {4} m megengedett",
+ "ai.check.rule.zoning_setback": "{1}. szabály: {3} m a telekhatártól, legalább {4} m szükséges",
  "ai.check.din276_bad": "{0} paraméter: a(z) \"{1}\" nem DIN 276 költségcsoport (három számjegy, 100–899) {2} elemen"
 }

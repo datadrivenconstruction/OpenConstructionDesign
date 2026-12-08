@@ -20,7 +20,7 @@ use serde_json::{json, Value as J};
 const DEFAULT_VARIANTS: u64 = 3;
 const STOREY: f64 = 3.0;
 
-pub const HANDLERS: [(&str, Handler); 78] = [
+pub const HANDLERS: [(&str, Handler); 79] = [
     ("define_family", define_family),
     ("create_geometry", create_geometry),
     ("run_script", super::script_tools::run_script),
@@ -48,6 +48,7 @@ pub const HANDLERS: [(&str, Handler); 78] = [
     ("set_view_props", super::modify_cmds::set_view_props),
     (ddc_ai::catalog::REPLACE_TEXT, super::text_cmds::replace_text),
     ("create_section", super::modify_cmds::create_section),
+    (ddc_ai::catalog::CREATE_VIEWS, super::views_cmds::create_views),
     ("delete_level", super::modify_cmds::delete_level),
     ("set_value_source", super::modify_cmds::set_value_source),
     ("set_georef", super::modify_cmds::set_georef),
@@ -2488,6 +2489,25 @@ mod tests {
             assert!(o.text.contains(field), "{field}: {}", o.text);
         }
         let o = run.call("define_rule", &rule("error", json!(["window"]), range));
+        assert!(!o.is_error, "{}", o.text);
+        assert!(o.text.contains("awaiting_confirmation"), "{}", o.text);
+    }
+
+    /// Plot limits are a company rule like any other: the agent drafts them through the same
+    /// definition the Checks tab saves, and a plot without area goes back as its argument to fix.
+    #[test]
+    fn define_rule_takes_plot_limits_and_refuses_a_plot_without_area() {
+        let ed = crate::editor::Editor::new_in_memory().unwrap();
+        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&ed, "define_rule");
+        let rule = |plot: J| {
+            json!({"text": "coverage at most 40 %, 3 m from the boundary", "rule": {"id": "plot",
+                "title": "Plot limits", "severity": "error", "scope": {"cats": []},
+                "check": {"kind": "zoning", "plot": plot, "setback_min": 3.0, "coverage_max": 0.4}}})
+        };
+        let o = run.call("define_rule", &rule(json!([[0.0, 0.0], [10.0, 0.0], [20.0, 0.0]])));
+        assert!(o.is_error, "{}", o.text);
+        assert!(o.text.contains("plot"), "{}", o.text);
+        let o = run.call("define_rule", &rule(json!([[0.0, 0.0], [30.0, 0.0], [30.0, 20.0], [0.0, 20.0]])));
         assert!(!o.is_error, "{}", o.text);
         assert!(o.text.contains("awaiting_confirmation"), "{}", o.text);
     }
