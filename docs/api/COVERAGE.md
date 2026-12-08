@@ -283,9 +283,9 @@ Every interactive command is one row below, with one of these kinds.
 | `mep.check_system` | dialog |  | system check window |
 | `mep.circuits` | api | `edit_circuit` | circuit editor window; property edits |
 | `mep.conduit` | api | `create_elements:mep` | draw conduit run |
-| `mep.connect` | gap | `m.mep_attach/mep_connect_end` | connect run end |
+| `mep.connect` | api | `elem_set:mep_run.link_end` | connect run end (link_start or link_end; a device port by the tool) |
 | `mep.device` | gap | `m.mep_place` | place device on run |
-| `mep.disconnect` | gap | `m.mep_detach/mep_detach_end` | disconnect run end |
+| `mep.disconnect` | api | `elem_set:mep_run.link_end` | disconnect run end (link_start or link_end open; a device port by the tool) |
 | `mep.duct` | api | `create_elements:mep` | draw duct run |
 | `mep.equipment` | api | `create_elements:comp` | place equipment component |
 | `mep.fitting` | select |  | selects fittings touching selected runs |
