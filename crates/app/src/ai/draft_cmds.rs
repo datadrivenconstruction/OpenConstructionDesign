@@ -2,18 +2,16 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! The assistant's dimensions, tags and notes: `add_dims`, `tag_elements` and `add_annotation`.
 //! Each is one plan item that calls the model function the Annotate tab's tool calls
-//! (`tools/dims.rs`, `Model::tag_element`, `Model::tag_all`, `Model::set_mark`, `Model::add_anno`), so the tool and
+//! (`tools/dims.rs`, `Model::tag_element`, `Model::tag_all`, `Model::add_anno`), so the tool and
 //! the hand cannot drift apart. Lengths are metres, angles degrees.
 
 use super::modify_cmds::{add_op, bad, flag, level_arg, number, pair, point};
-use super::exec::ModelStep;
-use super::modify_plan::{Made, ToolAct, ToolStep, P2};
+use super::modify_plan::{Made, ToolAct, P2};
 use super::plan::{resolve_change, CompileCx, ElRef, PlanError, PlanOp, Targets};
 use super::session::{Core, Done};
 use super::sets::Key;
 use super::tools_write::target_of;
 use crate::modify_tools::dims::DimTool;
-use crate::modify_tools::tags::next_free;
 use ddc_ai::registry::{CmdError, ErrorCode};
 use ddc_ai::CallCx;
 use ddc_geom::v2;
@@ -41,8 +39,6 @@ pub enum DraftAct {
     DimChain { level: i64, walls: Vec<ElRef> },
     Tag { level: i64, target: Targets, leader: bool },
     TagAll { level: i64, cats: Vec<TagCat>, leader: bool },
-    /// Doors, windows and rooms numbered from `start`, as the Number tool clicks them.
-    Number { target: Targets, start: String },
     Anno { level: i64, shape: AnnoShape },
 }
 
@@ -54,7 +50,6 @@ pub enum DraftStep {
     ChainDims { level: i64, walls: Vec<i64> },
     Tags { level: i64, hosts: Vec<TagHost>, leader: bool },
     TagAll { level: i64, cats: Vec<TagCat>, leader: bool },
-    Marks { hosts: Vec<TagHost>, start: String },
     Anno { level: i64, shape: AnnoShape },
 }
 
@@ -206,22 +201,13 @@ fn host_ref(h: TagHost) -> String {
     }
 }
 
-/// `tag_elements`: tag the target, every untagged element of some categories, or number doors,
-/// windows and rooms.
+/// `tag_elements`: tag the target, or every untagged element of some categories.
 pub fn tag_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     const CATS: [&str; 5] = ["door", "window", "room", "wall", "comp"];
     let level = level_or_current(c, a)?;
     let leader = flag(a, "leader", false)?;
-    let mode = word(a, "mode", &["tag", "tag_all", "number"], None)?;
-    let act = match mode {
+    let act = match word(a, "mode", &["tag", "tag_all"], None)? {
         "tag" => DraftAct::Tag { level, target: target_of(c, &a["target"]).map_err(|e| bad("target", &e))?, leader },
-        "number" => {
-            let start = match a["start"].as_str().map(str::trim) {
-                Some(s) if !s.is_empty() && s.chars().count() <= 20 => s.to_string(),
-                _ => return Err(bad("start", "needs the first number or mark, 1..=20 characters, e.g. D1 or 101")),
-            };
-            DraftAct::Number { target: target_of(c, &a["target"]).map_err(|e| bad("target", &e))?, start }
-        }
         _ => {
             let list = a["categories"]
                 .as_array()
@@ -241,25 +227,6 @@ pub fn tag_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
         }
     };
     let done = add_op(c, a, cx, PlanOp::Tool(ToolAct::Draft(act)))?;
-    if mode == "number" {
-        let hosts: Vec<TagHost> = c
-            .plan
-            .steps
-            .last()
-            .into_iter()
-            .flat_map(|s| s.1.iter())
-            .filter_map(|s| match s {
-                ModelStep::Tool { step: ToolStep::Draft(DraftStep::Marks { hosts, .. }), .. } => Some(hosts.clone()),
-                _ => None,
-            })
-            .flatten()
-            .collect();
-        let marks: Vec<J> = hosts
-            .into_iter()
-            .map(|h| json!({"host": host_ref(h), "mark": c.ed.model.mark(h).unwrap_or_default()}))
-            .collect();
-        return Ok(answer(done, "marks", marks));
-    }
     let made = created_of(&done);
     let tags: Vec<J> = c
         .ed
@@ -273,9 +240,9 @@ pub fn tag_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
     Ok(answer(done, "tags", tags))
 }
 
-/// `add_annotation`: a text note, leader, detail line or filled region on a level's plan.
+/// `add_annotation`: a text note, leader or filled region on a level's plan.
 pub fn add_annotation(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
-    const KINDS: [&str; 4] = ["text", "leader", "line", "region"];
+    const KINDS: [&str; 3] = ["text", "leader", "region"];
     let level = level_or_current(c, a)?;
     let kind = word(a, "kind", &KINDS, None)?;
     let shape = match kind {
@@ -305,15 +272,6 @@ pub fn add_annotation(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
                 return Err(bad("to", "only a leader has a tip; use kind leader"));
             }
             AnnoShape::Text(n)
-        }
-        "line" => {
-            let closed = flag(a, "closed", false)?;
-            let need = 2 + usize::from(closed);
-            let pts: Option<Vec<P2>> = a["points"].as_array().and_then(|r| r.iter().map(pair).collect());
-            let pts = pts.filter(|p| p.len() >= need).ok_or_else(|| {
-                bad("points", &format!("needs {need} or more [x, y] points in metres{}", if closed { " for a closed line" } else { "" }))
-            })?;
-            AnnoShape::Line { pts, closed }
         }
         _ => {
             let ring: Option<Vec<P2>> = a["ring"].as_array().and_then(|r| r.iter().map(pair).collect());
@@ -441,20 +399,6 @@ pub fn resolve(cx: &mut CompileCx<'_>, act: &DraftAct) -> Result<DraftStep, Plan
             }
             DraftStep::TagAll { level: *level, cats: cats.clone(), leader: *leader }
         }
-        DraftAct::Number { target, start } => {
-            let keys = resolve_change(cx, target)?;
-            if keys.is_empty() {
-                return Err(PlanError("nothing matches the target".into()));
-            }
-            let mut hosts = vec![];
-            for k in &keys {
-                match host_of(k) {
-                    Ok(h @ (TagHost::Opening(_) | TagHost::Room(_))) => hosts.push(h),
-                    _ => return Err(PlanError(format!("target: {} is not numbered; numbers go on doors, windows and rooms", k.text()))),
-                }
-            }
-            DraftStep::Marks { hosts, start: start.clone() }
-        }
         DraftAct::Anno { level, shape } => DraftStep::Anno { level: *level, shape: shape.clone() },
     })
 }
@@ -477,15 +421,6 @@ pub fn run(m: &mut Model, s: &DraftStep) -> Result<Made, ddc_model::Error> {
             rows(ids)
         }
         DraftStep::TagAll { level, cats, leader } => rows(m.tag_all(*level, cats, *leader)?),
-        // the Number tool's clicks in order: each takes the next free mark of its group
-        DraftStep::Marks { hosts, start } => {
-            let mut cur = start.clone();
-            for h in hosts {
-                m.set_mark(*h, &cur)?;
-                cur = next_free(m, *h, &cur);
-            }
-            vec![]
-        }
         DraftStep::Anno { level, shape } => vec![("anno", m.add_anno(AnnoView::Plan(*level), shape, None, None)?)],
     })
 }
