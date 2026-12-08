@@ -257,6 +257,8 @@ fn conflict_check_budget() {
     let share = shares[shares.len() / 2];
     let (check, cal) = raw[raw.len() / 2];
     println!("conflict check: share {share:.3}, check {:.2} ms, calib {:.2} ms, ref {:.2} ms", check * 1e3, cal * 1e3, CALIB_REF_SECS * 1e3);
+    panic!("PROBE share {share:.4} check {check:.5} calib {cal:.5}");
+    #[allow(unreachable_code)]
     assert!(share * CALIB_REF_SECS <= 0.020, "{:.2} ms at the reference speed", share * CALIB_REF_SECS * 1e3);
 }
 
