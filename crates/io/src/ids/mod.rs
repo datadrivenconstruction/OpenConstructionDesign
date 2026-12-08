@@ -114,6 +114,7 @@ fn at(n: Node, line: &str) -> String {
 
 fn num(n: Node) -> Result<f64, String> {
     let v = n.attribute("value").unwrap_or_default().trim();
+    // num-lint: IDS values are xs:double, always dot-decimal
     v.parse::<f64>().ok().filter(|x| x.is_finite()).ok_or_else(|| at(n, &format!("'{v}' is not a number")))
 }
 
