@@ -11,7 +11,7 @@ use ddc_app::ai::UiSession;
 use ddc_app::editor::Editor;
 use ddc_app::modify_tools::dims::{Attach, DimMode, DimOut, DimTool};
 use ddc_geom::v2;
-use ddc_model::{AnnoShape, AnnoView, DimRef, Leader, LeaderHead, RegionFill, SpotKind, TagCat, TagHost, TextNote};
+use ddc_model::{AnnoShape, AnnoView, DimRef, Leader, LeaderHead, RegionFill, TagCat, TagHost, TextNote};
 use e2e_ai_common::*;
 use e2e_common::{assert_same, dump_except};
 use serde_json::{json, Value as J};
@@ -158,12 +158,10 @@ fn notes_from_the_assistant_are_the_annotate_tools_notes() {
         json!({"title": "Note", "kind": "text", "text": "Fire door", "at": [1.0, 2.0], "align": "center"}),
         json!({"title": "Leader", "kind": "leader", "text": "Check", "at": [2.0, 3.0], "to": [1.0, 1.0], "elbow": [1.5, 2.0], "head": "dot"}),
         json!({"title": "Region", "kind": "region", "ring": [[0.0, 0.0], [2.0, 0.0], [2.0, 2.0]], "fill": "solid", "gray": 200}),
-        json!({"title": "Spot", "kind": "spot_elevation", "at": [1.0, 1.0], "label_at": [2.0, 2.0]}),
-        json!({"title": "Coord", "kind": "spot_coordinate", "at": [1.0, 1.0], "label_at": [3.0, 2.0]}),
     ];
     let answers: Vec<J> = calls.into_iter().map(|c| apply(&mut ed, "add_annotation", c)).collect();
     assert_eq!(answers[0]["annotations"][0]["text"], "Fire door", "{}", answers[0]);
-    assert_eq!(ed.model.annos(AnnoView::Plan(level)).unwrap().len(), 5);
+    assert_eq!(ed.model.annos(AnnoView::Plan(level)).unwrap().len(), 3);
 
     let (mut twin, _) = room();
     let mut note = TextNote::new((1.0, 2.0), "Fire door");
@@ -175,8 +173,6 @@ fn notes_from_the_assistant_are_the_annotate_tools_notes() {
         AnnoShape::Text(note),
         AnnoShape::Text(lead),
         AnnoShape::Region { rings: vec![vec![(0.0, 0.0), (2.0, 0.0), (2.0, 2.0)]], fill: RegionFill::Solid { gray: 200 }, boundary: true },
-        AnnoShape::Spot { kind: SpotKind::Elevation, at: (1.0, 1.0), head: (2.0, 2.0) },
-        AnnoShape::Spot { kind: SpotKind::Coordinate, at: (1.0, 1.0), head: (3.0, 2.0) },
     ];
     for s in &shapes {
         twin.model.add_anno(AnnoView::Plan(level), s, None, None).unwrap();
@@ -184,7 +180,7 @@ fn notes_from_the_assistant_are_the_annotate_tools_notes() {
     same(&ed, &twin, "annotations");
 
     let t = refused(&mut ed, "add_annotation", json!({"title": "x", "kind": "arrow"}));
-    assert!(t.contains("text, leader, region, spot_elevation, spot_coordinate"), "{t}");
+    assert!(t.contains("text, leader, region"), "{t}");
     let t = refused(&mut ed, "add_annotation", json!({"title": "x", "kind": "region", "ring": [[0.0, 0.0], [1.0, 0.0]]}));
     assert!(t.contains("3 or more"), "{t}");
     let t = refused(&mut ed, "add_annotation", json!({"title": "x", "kind": "text", "at": [0.0, 0.0], "text": "a", "head": "star"}));
