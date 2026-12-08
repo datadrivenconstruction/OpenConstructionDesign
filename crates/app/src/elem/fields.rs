@@ -435,6 +435,11 @@ fn cw_section_json(s: &ddc_model::MullionSection) -> J {
 
 /// Profiles of single grid lines or segments that differ from the wall's own mullion.
 fn cw_mullions_get(m: &Model, id: i64) -> Result<String, Error> {
+    if m.curtain_edit(id)?.is_some() {
+        let w = curtain_window(m, id)?;
+        let v: Vec<J> = w.e.mullion.iter().map(|(&(vert, k, g), sec)| json!([cw_dir(vert), k, g, cw_section_json(sec)])).collect();
+        return Ok(J::Array(v).to_string());
+    }
     let s = curtain_r(m, id)?;
     let mut v = vec![];
     for (d, over) in [("u", &s.lines.u), ("v", &s.lines.v)] {
@@ -445,6 +450,9 @@ fn cw_mullions_get(m: &Model, id: i64) -> Result<String, Error> {
 
 /// The wall edit the panel's mullion rows make: the listed lines change, the others stay.
 fn cw_mullions_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
+    if m.curtain_edit(id)?.is_some() {
+        return cw_mullions_in_edit(m, id, t);
+    }
     let want = json_list(t, MULLION_FORM)?;
     curtain_edit(m, id, |s| {
         for e in &want {
@@ -456,19 +464,7 @@ fn cw_mullions_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
                 None | Some(J::Null) => None,
                 Some(g) => Some(g.as_u64().ok_or_else(|| Error::Invalid(format!("not a segment: {g}")))? as usize),
             };
-            let pos = |x: f64| x.is_finite() && x > 0.0;
-            let sec = match sec {
-                J::String(w) if w == "default" => None,
-                J::String(w) if w == "none" => Some(ddc_model::MullionSection::None),
-                J::Array(a) => match a.iter().map(J::as_f64).collect::<Vec<_>>().as_slice() {
-                    [Some(w), Some(d)] if pos(*w) && pos(*d) => Some(ddc_model::MullionSection::Rect { w: *w, d: *d }),
-                    _ => return bad(format!("not a section: {sec}; give [w,d], a diameter, none or default")),
-                },
-                J::Number(n) if n.as_f64().is_some_and(pos) => {
-                    Some(ddc_model::MullionSection::Circle { d: n.as_f64().unwrap_or(0.0) })
-                }
-                _ => return bad(format!("not a section: {sec}; give [w,d], a diameter, none or default")),
-            };
+            let sec = cw_section(sec)?;
             let over = match d {
                 "u" => &mut s.lines.u,
                 "v" => &mut s.lines.v,
@@ -477,6 +473,221 @@ fn cw_mullions_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
             over.retain(|x| !(x.0 == k as usize && x.1 == seg));
             if let Some(sec) = sec {
                 over.push((k as usize, seg, sec));
+            }
+        }
+        Ok(())
+    })
+}
+
+fn cw_section(sec: &J) -> Result<Option<ddc_model::MullionSection>, Error> {
+    let pos = |x: f64| x.is_finite() && x > 0.0;
+    Ok(match sec {
+        J::String(w) if w == "default" => None,
+        J::String(w) if w == "none" => Some(ddc_model::MullionSection::None),
+        J::Array(a) => match a.iter().map(J::as_f64).collect::<Vec<_>>().as_slice() {
+            [Some(w), Some(d)] if pos(*w) && pos(*d) => Some(ddc_model::MullionSection::Rect { w: *w, d: *d }),
+            _ => return bad(format!("not a section: {sec}; give [w,d], a diameter, none or default")),
+        },
+        J::Number(n) if n.as_f64().is_some_and(pos) => Some(ddc_model::MullionSection::Circle { d: n.as_f64().unwrap_or(0.0) }),
+        _ => return bad(format!("not a section: {sec}; give [w,d], a diameter, none or default")),
+    })
+}
+
+fn cw_dir(vertical: bool) -> &'static str {
+    if vertical { "u" } else { "v" }
+}
+
+fn cw_dir_of(x: Option<&J>) -> Result<bool, Error> {
+    match x.and_then(J::as_str).map(str::trim) {
+        Some("u") => Ok(true),
+        Some("v") => Ok(false),
+        _ => bad(format!("not a grid direction: {}; give u or v", x.cloned().unwrap_or(J::Null))),
+    }
+}
+
+/// The curtain window as it opens on the wall now; a wall it never edited starts from its grid.
+fn curtain_window(m: &Model, id: i64) -> Result<crate::curtain_edit::CurtainEditor, Error> {
+    let l = m.curtain_layout(id)?;
+    let (axis, e) = crate::edit_bind::curtain_start(m.curtain_edit(id)?, &l)
+        .ok_or_else(|| Error::Invalid(format!("curtain wall {id} has no axis")))?;
+    Ok(crate::curtain_edit::CurtainEditor { axis, e, sel: vec![], sel_seg: None, status: None })
+}
+
+/// Runs `f` on the curtain window and saves its edit as the window does, if anything changed.
+fn in_curtain_window(
+    m: &mut Model,
+    id: i64,
+    f: impl FnOnce(&mut crate::curtain_edit::CurtainEditor) -> Result<(), String>,
+) -> Result<(), Error> {
+    let mut w = curtain_window(m, id)?;
+    let start = w.e.clone();
+    f(&mut w).map_err(Error::Invalid)?;
+    if w.e == start {
+        return Ok(());
+    }
+    m.save_curtain_edit(id, &w.e)
+}
+
+const SEGMENT_FORM: &str = "[[u|v,line,segment],...]";
+
+/// Grid segments the curtain window has removed (the panels on both sides are one).
+fn cw_segments_get(m: &Model, id: i64) -> Result<String, Error> {
+    let w = curtain_window(m, id)?;
+    let v: Vec<J> = w.e.removed.iter().map(|&(vert, k, g)| json!([cw_dir(vert), k, g])).collect();
+    Ok(J::Array(v).to_string())
+}
+
+/// The listed segments end up removed and the others present, by the window's own clicks.
+fn cw_segments_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
+    let mut want = std::collections::BTreeSet::new();
+    for x in json_list(t, SEGMENT_FORM)? {
+        let (Some(k), Some(g)) = (x.get(1).and_then(J::as_u64), x.get(2).and_then(J::as_u64)) else {
+            return bad(format!("not a segment: {x}; give {SEGMENT_FORM}"));
+        };
+        want.insert((cw_dir_of(x.get(0))?, k as usize, g as usize));
+    }
+    in_curtain_window(m, id, |w| {
+        let back: Vec<_> = w.e.removed.difference(&want).copied().collect();
+        for s in back {
+            w.click(crate::curtain_edit::Hit::Seg(s), false)?;
+        }
+        for &s in &want {
+            if !w.e.removed.contains(&s) {
+                w.click(crate::curtain_edit::Hit::Seg(s), false)?;
+            }
+        }
+        Ok(())
+    })
+}
+
+const MERGE_FORM: &str = "[[[u,v],[u,v],...],...] adjacent cells per panel";
+
+/// Panels of more than one cell, each as its cells.
+fn cw_merged_get(m: &Model, id: i64) -> Result<String, Error> {
+    let w = curtain_window(m, id)?;
+    let v: Vec<J> = w
+        .e
+        .panels(&w.axis)
+        .into_iter()
+        .filter(|p| p.cells.len() > 1)
+        .map(|p| J::Array(p.cells.iter().map(|&(i, j)| json!([i, j])).collect()))
+        .collect();
+    Ok(J::Array(v).to_string())
+}
+
+/// Each listed group is selected and merged as the window's Merge button does; the first cell's
+/// kind stays.
+fn cw_merged_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
+    let mut groups = vec![];
+    for g in json_list(t, MERGE_FORM)? {
+        let cells: Option<Vec<(usize, usize)>> = g.as_array().and_then(|a| {
+            a.iter()
+                .map(|c| Some((c.get(0)?.as_u64()? as usize, c.get(1)?.as_u64()? as usize)))
+                .collect::<Option<Vec<_>>>()
+        });
+        match cells {
+            Some(c) if !c.is_empty() => groups.push(c),
+            _ => return bad(format!("not a cell group: {g}; give {MERGE_FORM}")),
+        }
+    }
+    in_curtain_window(m, id, |w| {
+        for g in groups {
+            w.sel = g;
+            w.merge_selected()?;
+        }
+        Ok(())
+    })
+}
+
+/// Inner grid lines the window has pinned (the border lines are always pinned).
+fn cw_pins_get(m: &Model, id: i64) -> Result<String, Error> {
+    let w = curtain_window(m, id)?;
+    let mut v = vec![];
+    for (vert, pins) in [(true, &w.e.pin_u), (false, &w.e.pin_v)] {
+        let n = pins.len();
+        v.extend((1..n.saturating_sub(1)).filter(|&k| pins[k]).map(|k| json!([cw_dir(vert), k])));
+    }
+    Ok(J::Array(v).to_string())
+}
+
+/// The listed inner lines end up pinned and the others free.
+fn cw_pins_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
+    let mut want = std::collections::BTreeSet::new();
+    for x in json_list(t, "[[u|v,line],...]")? {
+        let Some(k) = x.get(1).and_then(J::as_u64) else {
+            return bad(format!("not a line: {x}; give [[u|v,line],...]"));
+        };
+        want.insert((cw_dir_of(x.get(0))?, k as usize));
+    }
+    in_curtain_window(m, id, |w| {
+        for &(vert, k) in &want {
+            w.e.pin(vert, k, true)?;
+        }
+        for vert in [true, false] {
+            let n = if vert { w.e.pin_u.len() } else { w.e.pin_v.len() };
+            for k in 1..n.saturating_sub(1) {
+                if !want.contains(&(vert, k)) {
+                    w.e.pin(vert, k, false)?;
+                }
+            }
+        }
+        Ok(())
+    })
+}
+
+/// Directions whose free lines already stand at equal steps between the pinned ones.
+fn cw_even_get(m: &Model, id: i64) -> Result<String, Error> {
+    let w = curtain_window(m, id)?;
+    let v: Vec<J> = [true, false]
+        .into_iter()
+        .filter(|&vert| {
+            let mut e = w.e.clone();
+            e.even_out(vert);
+            e == w.e
+        })
+        .map(|vert| json!(cw_dir(vert)))
+        .collect();
+    Ok(J::Array(v).to_string())
+}
+
+/// Even spacing of the window for each listed direction.
+fn cw_even_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
+    let mut dirs = vec![];
+    for x in json_list(t, "[u|v,...]")? {
+        dirs.push(cw_dir_of(Some(&x))?);
+    }
+    in_curtain_window(m, id, |w| {
+        for vert in dirs {
+            w.e.even_out(vert);
+        }
+        Ok(())
+    })
+}
+
+/// Mullions of a window-edited wall go through the window's `set_mullion`; a null segment is the
+/// whole line, default drops the segment's own profile.
+fn cw_mullions_in_edit(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
+    let mut want = vec![];
+    for x in json_list(t, MULLION_FORM)? {
+        let (Some(k), Some(sec)) = (x.get(1).and_then(J::as_u64), x.get(3)) else {
+            return bad(format!("not a mullion: {x}; give {MULLION_FORM}"));
+        };
+        let seg = match x.get(2) {
+            None | Some(J::Null) => None,
+            Some(g) => Some(g.as_u64().ok_or_else(|| Error::Invalid(format!("not a segment: {g}")))? as usize),
+        };
+        want.push((cw_dir_of(x.get(0))?, k as usize, seg, cw_section(sec)?));
+    }
+    in_curtain_window(m, id, |w| {
+        for (vert, k, seg, sec) in want {
+            let n = if vert { w.e.v.len() } else { w.e.u.len() }.saturating_sub(1);
+            for g in seg.map_or(0..n, |g| g..g + 1) {
+                match sec.clone() {
+                    Some(sec) => w.e.set_mullion((vert, k, g), sec)?,
+                    None => {
+                        w.e.mullion.remove(&(vert, k, g));
+                    }
+                }
             }
         }
         Ok(())
@@ -1084,6 +1295,10 @@ pub static FIELDS: &[Field] = &[
     field!("curtain_wall", "panels", "list", "[[u,v,kind],...], cells from 0", ["panels"], cw_panels_get, cw_panels_set),
     field!("curtain_wall", "mullions", "list", "[[u|v,line,segment,section],...]", ["lines", "mullion_lines"],
         cw_mullions_get, cw_mullions_set),
+    field!("curtain_wall", "segments_removed", "list", SEGMENT_FORM, [], cw_segments_get, cw_segments_set),
+    field!("curtain_wall", "merged", "list", MERGE_FORM, [], cw_merged_get, cw_merged_set),
+    field!("curtain_wall", "pinned_lines", "list", "[[u|v,line],...] inner lines", [], cw_pins_get, cw_pins_set),
+    field!("curtain_wall", "even_spacing", "list", "[u|v,...] directions", [], cw_even_get, cw_even_set),
     level!("mep_run", Model::mep_run, run_w),
     plain!("mep_run", "system", "int", "system id", ["system"], Model::mep_run, run_w, system),
     field!("mep_run", "dn", "int", "mm", ["dn"],
