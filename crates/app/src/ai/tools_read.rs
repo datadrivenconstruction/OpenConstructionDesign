@@ -1758,7 +1758,7 @@ fn check_layout(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     o.put("by_rule", &json!(by_rule));
     o.list("findings", &list);
     if found.is_empty() {
-        o.put_own("note", &json!("no layout findings; this covers only door clearance, entrance reachability and room width"));
+        o.put_own("note", &json!("no layout findings; this covers door clearance, entrance reachability, room width, overlapping rooms, rooms without a door, wall ends that meet nothing and a stair to every storey"));
     }
     Ok(o.finish().into())
 }
