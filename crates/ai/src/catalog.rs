@@ -1022,11 +1022,11 @@ fn author_scene() -> Schema {
 }
 
 fn create_room() -> Schema {
-    let opening = |what: &'static str, presets: &'static str| {
+    let opening = |what: &'static str, presets: &'static str, names: &'static [&'static str]| {
         obj(vec![
             ("wall_side", opt(desc("Boundary side that hosts it: the edge facing that way (+y north); the longest of equals", enum_(&["north", "south", "east", "west"])))),
             ("wall_index", opt(desc("Instead of wall_side: the edge from point i to point i+1 of the outline (rect: 0 south, 1 east, 2 north, 3 west)", int_range(0, 63)))),
-            ("preset", opt(desc(presets, str_max(20)))),
+            ("preset", opt(desc(presets, enum_(names)))),
             ("width", opt(desc("Width in metres instead of the preset's", num()))),
             ("offset", opt(desc(what, num()))),
         ])
@@ -1041,8 +1041,8 @@ fn create_room() -> Schema {
         ("height", opt(desc("Wall and room height in metres; default the storey height", num()))),
         ("name", opt(desc("Room name; default the room word and its number", str_max(80)))),
         ("use", opt(desc("Room kind, stored as its RoomKind property: office, living, bedroom, kitchen, bath, wc, corridor, storage, ...", str_max(40)))),
-        ("doors", opt(desc("Doors", arr_max(opening(at, "single (0.9 x 2.1, default), narrow, entry, double, sliding"), 32)))),
-        ("windows", opt(desc("Windows", arr_max(opening(at, "standard (1.2 x 1.4, sill 0.9, default), wide, tall, small, ribbon"), 32)))),
+        ("doors", opt(desc("Doors", arr_max(opening(at, "single (0.9 x 2.1, default), narrow, entry, double, sliding", &["single", "narrow", "entry", "double", "sliding"]), 32)))),
+        ("windows", opt(desc("Windows", arr_max(opening(at, "standard (1.2 x 1.4, sill 0.9, default), wide, tall, small, ribbon", &["standard", "wide", "tall", "small", "ribbon"]), 32)))),
     ])
 }
 
@@ -2619,7 +2619,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("set_value_source", "Plan: record where a value comes from: link, page, quote, confidence 0..1, attached document; clear removes it. Needs url, quote or attachment. In a family text use the source statement instead.", set_value_source).plan_item().with_effect(Effect::Overwrites),
     propose("author_scene", AUTHOR_SCENE_HELP, author_scene).plan_item(),
     propose("place_rooms", "Plan: a room in every closed wall region of a level that has no room yet; numbers continue the level's sequence; kind sets the room kind. None free: no_effect.", place_rooms).plan_item().at_version(2),
-    propose("create_room", CREATE_ROOM_HELP, create_room).plan_item(),
+    propose("create_room", CREATE_ROOM_HELP, create_room).plan_item().at_version(2),
     propose("annotate_plans", "Plan: dimension and tag floor plans as Auto dimensions and Tag all do: chains along the outer walls with openings, axes and overall sizes (a rerun replaces them), and a tag on every untagged room, door and window, clear of walls, other tags and the dimension figures, with a leader when moved away. Nothing new: no_effect. For printed sheets use create_drawing_set, which places tags again at the sheet scale.", annotate_plans).plan_item(),
     propose("place_footings", "Plan: a concrete pad footing 1.2 x 1.2 x 0.5 m under every column of a level that has none. None free: no_effect.", place_footings).plan_item(),
     propose("set_material", "Plan: set how a material looks in 3D: a library class (look), a colour #RRGGBB, a built-in texture with its tile in metres, and surface values roughness, metallic, opacity and ior. A new name becomes a project material. Assign it to elements by name in layers, create_geometry parts and fields. Already so: no_effect.", set_material).plan_item().with_effect(Effect::Overwrites).at_version(2),

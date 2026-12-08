@@ -133,6 +133,13 @@ impl Problems {
     }
 }
 
+const ROOF_KINDS: &[&str] = &["flat", "gable", "hip"];
+/// Roof words a model writes for the three kinds.
+const ROOF_NEAR: &[(&str, &str)] = &[
+    ("gabled", "gable"), ("pitched", "gable"), ("saddle", "gable"), ("dual pitch", "gable"),
+    ("hipped", "hip"), ("pyramid", "hip"),
+];
+
 fn finite(v: &J) -> Option<f64> {
     v.as_f64().filter(|x| x.is_finite())
 }
@@ -503,10 +510,11 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
             p.add(format!("{path}.name"), format!("level {name:?} is given twice"));
             continue;
         }
-        let replace = match l["mode"].as_str() {
-            None | Some("merge") => false,
-            Some("replace") => true,
-            Some(_) => {
+        let mode = l["mode"].as_str().map(|s| super::modify_cmds::word_of(s, &["merge", "replace"], &[("add", "merge")]));
+        let replace = match mode {
+            None | Some(Some("merge")) => false,
+            Some(Some(_)) => true,
+            Some(None) => {
                 p.add(format!("{path}.mode"), "needs merge or replace");
                 false
             }
@@ -795,7 +803,8 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
         }
         let offset = number(r, "offset", &path, &mut p).unwrap_or(0.0);
         let (Some((lv, _)), Some(ring)) = (lv, outer) else { continue };
-        let (slope, edges) = match r["kind"].as_str().unwrap_or("gable") {
+        let kind = r["kind"].as_str().map_or(Some("gable"), |s| super::modify_cmds::word_of(s, ROOF_KINDS, ROOF_NEAR));
+        let (slope, edges) = match kind.unwrap_or("") {
             "flat" => (None, vec![]),
             "hip" => (Some(slope), vec![]),
             "gable" if ring.len() == 4 => {
