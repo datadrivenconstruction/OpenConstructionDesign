@@ -10,6 +10,7 @@ mod e2e_common;
 
 mod e2e_ai_body_height;
 mod e2e_ai_bulk;
+mod e2e_ai_curtain_parity;
 mod e2e_ai_edit_parity;
 mod e2e_ai_em28;
 mod e2e_ai_parity_em28;
