@@ -73,7 +73,8 @@ fn the_critic_hands_back_what_this_request_made_not_what_was_there() {
     turn(&mut s, &mut ed, "another box higher up", ddc_ai::Mode::Propose);
     let results = tool_results(&provider);
     assert_eq!(results.len(), 2, "{results:?}");
-    let thin = |t: &str| t.matches("no part is thinner").count();
+    // realism tasks only: the plan checks list the draft as a whole
+    let thin = |t: &str| t.split("- [").filter(|l| l.starts_with("realism]") && l.contains("no part is thinner")).count();
     assert_eq!(thin(&results[0].0), 1, "{}", results[0].0);
     // the first request's sliver is already in the draft: only the new one is a task
     assert!(results[1].0.contains("critic cycle 1/3"), "{}", results[1].0);
