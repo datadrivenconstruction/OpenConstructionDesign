@@ -7,7 +7,7 @@
 use std::cell::RefCell;
 
 use ddc_model::drawq::{
-    HatchFamily, HatchLib, HatchPattern, LinePattern, PatternLib, Seg,
+    parse_pat, write_pat, HatchFamily, HatchLib, HatchPattern, LinePattern, PatImport, PatternLib, Seg,
 };
 use ddc_ui::theme::{control, radius, space, stroke, Role};
 use ddc_ui::widgets::{self, Button, RowState};
@@ -308,6 +308,8 @@ struct State {
     asked: bool,
     /// Bumped on every switch so a field half-typed in one entry never lands in the next.
     gen: u32,
+    /// What the last `.pat` import or export did.
+    pat_note: Option<String>,
 }
 
 thread_local! {
@@ -460,6 +462,76 @@ fn save_hatch(ed: &mut Editor, st: &mut State, hats: &mut HatchLib) -> bool {
         return true;
     }
     false
+}
+
+/// Adds every valid pattern of a `.pat` text to the hatch library in one undo step; a pattern
+/// with the name of one already there replaces it.
+fn import_pat(ed: &mut Editor, hats: &mut HatchLib, text: &str) -> PatImport {
+    let mut r = parse_pat(text);
+    if r.patterns.is_empty() {
+        return r;
+    }
+    let mut lib = hats.clone();
+    for p in &r.patterns {
+        lib.set(p.clone());
+    }
+    if run(ed, {
+        let lib = lib.clone();
+        move |m| m.set_drawq_hatches(&lib)
+    }) {
+        *hats = lib;
+    } else {
+        let lost: Vec<_> = r.patterns.drain(..).map(|p| (p.name, "not stored")).collect();
+        r.skipped.extend(lost);
+    }
+    r
+}
+
+/// Every hatch of the library, built-in and the user's, as `.pat` text.
+fn export_pat(hats: &HatchLib) -> String {
+    let all: Vec<HatchPattern> = hats.names().iter().filter_map(|n| hats.get(n)).collect();
+    write_pat(&all)
+}
+
+fn pat_note(ru: bool, r: &PatImport) -> String {
+    let n = r.patterns.len().to_string();
+    let mut s = crate::tr_lang(ru, "draw_quality.lib.pat_imported", &[("n", &n)]);
+    if !r.skipped.is_empty() {
+        let list: Vec<String> = r.skipped.iter().map(|(n, w)| format!("{n} ({w})")).collect();
+        s.push('
+');
+        s.push_str(&crate::tr_lang(ru, "draw_quality.lib.pat_skipped", &[("list", &list.join(", "))]));
+    }
+    s
+}
+
+fn pat_buttons(ui: &mut egui::Ui, th: &Theme, ru: bool, ed: &mut Editor, st: &mut State, hats: &mut HatchLib) {
+    if button(ui, th, &t(ru, "draw_quality.lib.pat_import"), Some("import"), true).clicked() {
+        if let Some(path) = crate::file_pick::Dlg::new().add_filter("PAT", &["pat"]).pick_file() {
+            st.pat_note = Some(match std::fs::read(&path) {
+                Ok(b) => pat_note(ru, &import_pat(ed, hats, &String::from_utf8_lossy(&b))),
+                Err(e) => e.to_string(),
+            });
+        }
+    }
+    if button(ui, th, &t(ru, "draw_quality.lib.pat_export"), Some("open"), true).clicked() {
+        if let Some(path) = crate::file_pick::Dlg::new()
+            .add_filter("PAT", &["pat"])
+            .set_file_name("hatches.pat")
+            .save_file()
+        {
+            st.pat_note = Some(match std::fs::write(&path, export_pat(hats)) {
+                Ok(()) => crate::tr_lang(ru, "draw_quality.lib.pat_exported", &[("path", &path.display().to_string())]),
+                Err(e) => e.to_string(),
+            });
+        }
+    }
+    if let Some(n) = &st.pat_note {
+        ui.add(
+            egui::Label::new(egui::RichText::new(n).font(th.font(Role::Caption)).color(th.sem().text_secondary))
+                .wrap(),
+        );
+    }
 }
 
 fn save_pick(ed: &mut Editor, st: &mut State, pats: &mut PatternLib, hats: &mut HatchLib) -> bool {
@@ -665,6 +737,8 @@ pub fn show(ui: &mut egui::Ui, ed: &mut Editor, pats: &mut PatternLib, hats: &mu
                     st.pending = Some(p);
                 }
             }
+            ui.add_space(space::SM);
+            pat_buttons(ui, &th, ru, ed, &mut st, hats);
         });
         ui.separator();
         let cx = Cx {
@@ -1271,6 +1345,32 @@ mod tests {
         ed.undo();
         assert!(ed.model.drawq_patterns().unwrap().get("mine2").is_none());
         assert!(!ed.can_undo(), "one step");
+    }
+
+    #[test]
+    fn a_pat_file_joins_the_hatch_library_in_one_undo_step_and_exports_back() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let mut hats = ed.model.drawq_hatches().unwrap();
+        let r = import_pat(&mut ed, &mut hats, "*ANSI31, iron
+45, 0,0, 0,3.175
+*BAD
+0, 0
+");
+        assert_eq!(r.patterns.len(), 1);
+        assert_eq!(r.skipped.len(), 1);
+        assert!(pat_note(false, &r).contains("BAD"), "{}", pat_note(false, &r));
+        assert!(hats.get("ANSI31").is_some());
+        assert!(ed.model.drawq_hatches().unwrap().get("ANSI31").is_some(), "stored in the project");
+        let back = parse_pat(&export_pat(&hats));
+        assert!(back.skipped.is_empty(), "{:?}", back.skipped);
+        assert_eq!(back.patterns.len(), hats.names().len(), "built-in and own hatches");
+        ed.undo();
+        assert!(ed.model.drawq_hatches().unwrap().get("ANSI31").is_none());
+        assert!(!ed.can_undo(), "one step");
+        let mut hats = ed.model.drawq_hatches().unwrap();
+        let r = import_pat(&mut ed, &mut hats, "not a pattern file");
+        assert!(r.patterns.is_empty());
+        assert!(!ed.can_undo(), "nothing valid stores nothing");
     }
 
     #[test]

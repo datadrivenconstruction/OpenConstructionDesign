@@ -7,6 +7,7 @@
 
 mod bands;
 mod hatch;
+mod hatch_pat;
 mod pattern;
 mod pens;
 mod range;
@@ -27,6 +28,7 @@ use crate::{Error, Model};
 
 pub use bands::{ElemBand, Extent};
 pub use hatch::{HatchError, HatchFamily, HatchLib, HatchPattern};
+pub use hatch_pat::{parse_pat, write_pat, PatImport};
 pub use pattern::{LinePattern, PatternLib, Seg};
 pub use pens::{
     default_style, halftone, resolve, screen_px, LineStyle, Pen, PenTable, ResolvedLine,
