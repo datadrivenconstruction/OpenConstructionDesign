@@ -112,6 +112,10 @@ fn human(job: &Job, r: &JobResult) -> String {
             if st.ok { "ok  " } else { "error:" },
             if st.ok { st.name.clone() } else { format!("{}:", st.name) }
         );
+        if !st.ok {
+            let cmd = st.name.split(':').next().unwrap_or("open");
+            s += &format!("  hint: {}\n", crate::hint_for(cmd));
+        }
         for w in st.warnings.iter().filter(|_| st.name.starts_with("export:")) {
             s += &format!("       warning: {w}\n");
         }
