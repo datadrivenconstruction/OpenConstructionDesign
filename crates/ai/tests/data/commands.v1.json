@@ -15527,7 +15527,13 @@
                 },
                 "preset": {
                   "description": "single (0.9 x 2.1, default), narrow, entry, double, sliding",
-                  "maxLength": 20,
+                  "enum": [
+                    "single",
+                    "narrow",
+                    "entry",
+                    "double",
+                    "sliding"
+                  ],
                   "type": "string"
                 },
                 "wall_index": {
@@ -15618,7 +15624,13 @@
                 },
                 "preset": {
                   "description": "standard (1.2 x 1.4, sill 0.9, default), wide, tall, small, ribbon",
-                  "maxLength": 20,
+                  "enum": [
+                    "standard",
+                    "wide",
+                    "tall",
+                    "small",
+                    "ribbon"
+                  ],
                   "type": "string"
                 },
                 "wall_index": {
@@ -15754,7 +15766,7 @@
       "summary": "Plan: one whole room as one undo step: boundary walls joined at the corners (an edge an existing wall of the level already covers reuses that wall), the floor slab, the room and its doors and windows from presets, centred on their edge unless offset is given and kept clear of the corners. Give polygon or rect.",
       "surface": "all",
       "text": "api.cmd.create_room",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,

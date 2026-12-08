@@ -31,6 +31,14 @@ fn numbers(v: &J) -> Option<Vec<f64>> {
     v.as_array()?.iter().map(finite).collect()
 }
 
+/// A word of `words` in any case, or a near miss a model writes (`near`: "gabled" for gable),
+/// so the call is not refused for its spelling.
+pub(crate) fn word_of<'a>(s: &str, words: &[&'a str], near: &[(&str, &'a str)]) -> Option<&'a str> {
+    let s = s.trim().to_lowercase().replace(['_', '-'], " ");
+    let s = s.strip_suffix(" roof").unwrap_or(s.as_str());
+    words.iter().copied().find(|w| *w == s).or_else(|| near.iter().find(|n| n.0 == s).map(|n| n.1))
+}
+
 pub(super) fn pair(v: &J) -> Option<P2> {
     match numbers(v)?.as_slice() {
         [x, y] => Some((*x, *y)),
