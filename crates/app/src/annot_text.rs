@@ -652,9 +652,18 @@ fn place(
     text_style: Option<i64>,
     line_style: Option<i64>,
 ) {
-    op(ed, move |m| {
-        m.add_anno(view, &shape, text_style, line_style).map(|_| ())
-    });
+    op(ed, move |m| put(m, view, &shape, text_style, line_style).map(|_| ()));
+}
+
+/// Adds one annotation to a view as the placement tools do; its id.
+pub fn put(
+    m: &mut Model,
+    view: AnnoView,
+    shape: &AnnoShape,
+    text_style: Option<i64>,
+    line_style: Option<i64>,
+) -> Result<i64, ddc_model::Error> {
+    m.add_anno(view, shape, text_style, line_style)
 }
 
 // ---------- commands ----------
@@ -1037,16 +1046,7 @@ fn click(ed: &mut Editor, d: &mut Draft, vw: Vw) -> bool {
         Kind::SpotElev | Kind::SpotCoord => {
             d.pts.push(d.cur);
             if d.pts.len() == 2 {
-                let kind = if d.kind == Kind::SpotElev {
-                    SpotKind::Elevation
-                } else {
-                    SpotKind::Coordinate
-                };
-                let shape = AnnoShape::Spot {
-                    kind,
-                    at: (d.pts[0].x, d.pts[0].y),
-                    head: p,
-                };
+                let shape = spot_shape(d.kind == Kind::SpotElev, (d.pts[0].x, d.pts[0].y), p);
                 place(ed, vw.view, shape, o.text_style, o.line_style);
                 d.pts.clear();
             }
@@ -1082,37 +1082,55 @@ fn click_detail(ed: &mut Editor, d: &mut Draft, vw: Vw, o: &Opts) {
     let Some(def) = chosen_def(&defs, o.def) else {
         return;
     };
-    let id = def.id;
+    let cur = (d.cur.x, d.cur.y);
     let shape = if def.fit == DetailFit::Fixed {
-        AnnoShape::Detail {
-            def: id,
-            at: (d.cur.x, d.cur.y),
-            rot_deg: o.rot_deg,
-            length: None,
-            flip: o.flip,
-        }
+        detail_shape(def, cur, None, o.rot_deg, o.flip)
     } else {
         let Some(a) = d.pts.first().copied() else {
             d.pts.push(d.cur);
             return;
         };
-        let along = d.cur - a;
-        if along.len() < 1e-6 {
-            return;
-        }
-        AnnoShape::Detail {
-            def: id,
-            at: (a.x, a.y),
-            rot_deg: along.y.atan2(along.x).to_degrees(),
-            length: Some(along.len()),
-            flip: o.flip,
-        }
+        detail_shape(def, (a.x, a.y), Some(cur), o.rot_deg, o.flip)
     };
+    let Some(shape) = shape else { return };
     d.pts.clear();
     place(ed, vw.view, shape, o.text_style, o.line_style);
 }
 
-fn chosen_def(defs: &[DetailDef], want: Option<i64>) -> Option<&DetailDef> {
+/// Tool options a test places with, as the tool bar sets them.
+#[cfg(test)]
+pub(crate) fn test_opts(def: Option<i64>, rot_deg: f64, flip: bool) {
+    with(|s| {
+        s.opts.def = def;
+        s.opts.rot_deg = rot_deg;
+        s.opts.flip = flip;
+    });
+}
+
+/// A spot elevation or coordinate: its point and where its label sits.
+pub fn spot_shape(elev: bool, at: P, head: P) -> AnnoShape {
+    let kind = if elev { SpotKind::Elevation } else { SpotKind::Coordinate };
+    AnnoShape::Spot { kind, at, head }
+}
+
+/// A detail component: a fixed one at `at` turned by `rot_deg`; a stretched or repeated one runs
+/// from `at` to `to` (None when `to` is missing or on `at`).
+pub fn detail_shape(def: &DetailDef, at: P, to: Option<P>, rot_deg: f64, flip: bool) -> Option<AnnoShape> {
+    if def.fit == DetailFit::Fixed {
+        return Some(AnnoShape::Detail { def: def.id, at, rot_deg, length: None, flip });
+    }
+    let to = to?;
+    let along = (to.0 - at.0, to.1 - at.1);
+    let len = along.0.hypot(along.1);
+    if len < 1e-6 {
+        return None;
+    }
+    let rot_deg = along.1.atan2(along.0).to_degrees();
+    Some(AnnoShape::Detail { def: def.id, at, rot_deg, length: Some(len), flip })
+}
+
+/// The definition a detail tool places: the one asked for, else the first of the project.
+pub fn chosen_def(defs: &[DetailDef], want: Option<i64>) -> Option<&DetailDef> {
     want.and_then(|i| defs.iter().find(|x| x.id == i))
         .or(defs.first())
 }
