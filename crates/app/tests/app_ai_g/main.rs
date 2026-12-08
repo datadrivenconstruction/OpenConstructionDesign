@@ -21,6 +21,7 @@ mod e2e_roof_eaves;
 mod e2e_ai_em29;
 mod e2e_ai_em31;
 mod e2e_ai_parity_em29;
+mod e2e_ai_parity_em31;
 mod e2e_ai_family;
 mod e2e_ai_free;
 mod e2e_ai_layout;
