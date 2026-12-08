@@ -52,27 +52,6 @@ pub(super) fn material(c: &mut Ctx, kind: &str, id: i64, name: &str, ents: &[u32
     );
 }
 
-/// A size of the stair as the file it came from gave it in `set` (`Pset_StairCommon.`), when
-/// the stair still has it to the half mm a file states it with; else the model's own value.
-fn as_stored(model: &Model, id: i64, set: &str, key: &str, v: f64) -> f64 {
-    let stored: Option<f64> = model
-        .sql()
-        .query_row(
-            "SELECT value FROM prop WHERE kind='stair' AND ref=?1 AND key=?2",
-            rusqlite::params![id, format!("{set}{key}")],
-            |r| r.get::<_, rusqlite::types::Value>(0),
-        )
-        .ok()
-        .and_then(|x| match x {
-            rusqlite::types::Value::Real(f) => Some(f),
-            rusqlite::types::Value::Integer(i) => Some(i as f64),
-            rusqlite::types::Value::Text(t) => t.trim().parse().ok(),
-            _ => None,
-        });
-    // files state these to a whole mm (RiserHeight 176 / 176.5 for 3 m in 17 risers, 176.47)
-    stored.filter(|x| x.is_finite() && (x - v).abs() <= 5e-4).unwrap_or(v)
-}
-
 /// Identity placement of one stair part, relative to the stair's own placement.
 pub(super) fn part_placement(c: &mut Ctx, parent: u32) -> u32 {
     let o = c.point3(0.0, 0.0, 0.0);
@@ -133,12 +112,6 @@ pub(super) fn stairs(
             &[s(NONE), r(pl), own, s(NONE), s(predefined(&l.shape))],
         );
         let mut all = vec![ent];
-        const COMMON: &str = "Pset_StairCommon.";
-        const FLIGHT: &str = crate::ifc::import::FLIGHT_SET;
-        let (riser, tread) = (as_stored(model, id, COMMON, "RiserHeight", q.riser), as_stored(model, id, COMMON, "TreadLength", q.tread));
-        let (f_riser, f_tread) = (as_stored(model, id, FLIGHT, "RiserHeight", q.riser), as_stored(model, id, FLIGHT, "TreadLength", q.tread));
-        let len = |v: f64| format!("IFCPOSITIVELENGTHMEASURE({})", real(v));
-        let mut flight_ents = vec![];
         if split {
             let mut kids = Vec::with_capacity(parts.len());
             for (k, part) in parts.iter().enumerate() {
@@ -194,15 +167,13 @@ pub(super) fn stairs(
                     let key = format!("{kind}-qto{k}");
                     super::qto(c, g, &key, id, "Qto_StairFlightBaseQuantities", kid, &q);
                 }
-                if kind == "stair-flight" {
-                    flight_ents.push((kid, l.flights[k / per].risers));
-                }
                 kids.push(kid);
             }
             c.rel("IFCRELAGGREGATES", "stair-parts", id, &[r(ent), list(&kids)]);
             all.extend(kids);
         }
         material(c, "stair", id, &sp.material, &all);
+        let len = |v: f64| format!("IFCPOSITIVELENGTHMEASURE({})", real(v));
         pset(
             c,
             "stair-common",
@@ -210,27 +181,12 @@ pub(super) fn stairs(
             "Pset_StairCommon",
             ent,
             vec![
-                ("NumberOfRiser", format!("IFCCOUNTMEASURE({})", q.risers)),
-                ("NumberOfTreads", format!("IFCCOUNTMEASURE({})", q.treads)),
-                ("RiserHeight", len(riser)),
-                ("TreadLength", len(tread)),
+                ("NumberOfRiser", format!("IFCINTEGER({})", q.risers)),
+                ("NumberOfTreads", format!("IFCINTEGER({})", q.treads)),
+                ("RiserHeight", len(q.riser)),
+                ("TreadLength", len(q.tread)),
             ],
         );
-        for (fi, (fe, n)) in flight_ents.into_iter().enumerate() {
-            pset(
-                c,
-                "stair-flight-common",
-                id * 1_000 + fi as i64,
-                "Pset_StairFlightCommon",
-                fe,
-                vec![
-                    ("NumberOfRiser", format!("IFCCOUNTMEASURE({n})")),
-                    ("NumberOfTreads", format!("IFCCOUNTMEASURE({})", n.saturating_sub(1))),
-                    ("RiserHeight", len(f_riser)),
-                    ("TreadLength", len(f_tread)),
-                ],
-            );
-        }
         let (kind, left, first, gap) = match sp.shape {
             Shape::Straight => ("straight", false, None, 0.0),
             Shape::L { left, first } => ("l", left, first, 0.0),
