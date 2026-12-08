@@ -4,13 +4,11 @@
 //! `Quantities` (material by storey) and `Layers` (one row per layer). Quantities and costs are
 //! written as numbers; empty cells stay empty. A layer without a usable rate shows "no rate" in
 //! its rate and cost cells and the total is marked incomplete. The model is only read.
-//! With project parameters `Classification.<system>` (DIN 276, Uniclass...) every layer row
-//! carries the element's code per system and the sheet `Classification` sums by code.
 
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use ddc_model::{Model, CLASSIFICATION_PREFIX};
+use ddc_model::Model;
 use rust_xlsxwriter::{Format, Workbook, Worksheet};
 
 use super::{collect_layers_ro, estimate, Estimate, LayerRow, LAYERS_FORMAT};
@@ -43,27 +41,8 @@ fn header(ws: &mut Worksheet, cols: &[&str]) -> Result<(), String> {
 }
 
 /// Writes the workbook of `m` to `path` and returns the estimate it contains.
-/// Classification systems of the project and each layer's code per system (own value, else its type's).
-fn layer_codes(m: &Model, owned: &[super::layers::ElementLayer]) -> Result<(Vec<String>, Vec<Vec<Option<String>>>), String> {
-    let mut defs: Vec<_> = m.params().map_err(err)?.into_iter().filter(|d| d.spec.name.starts_with(CLASSIFICATION_PREFIX)).collect();
-    defs.sort_by(|a, b| a.spec.name.cmp(&b.spec.name));
-    let systems = defs.iter().map(|d| d.spec.name[CLASSIFICATION_PREFIX.len()..].to_string()).collect();
-    let mut codes = vec![];
-    for ((table, id), _) in owned {
-        let mut row = vec![];
-        for d in &defs {
-            let v = m.param_value_of(d, table, *id).map_err(err)?;
-            row.push(v.map(|v| v.text().trim().to_string()).filter(|t| !t.is_empty()));
-        }
-        codes.push(row);
-    }
-    Ok((systems, codes))
-}
-
 pub fn write_estimate_xlsx(m: &Model, path: &Path) -> Result<Estimate, String> {
-    let owned = collect_layers_ro(m)?;
-    let (systems, codes) = layer_codes(m, &owned)?;
-    let layers: Vec<LayerRow> = owned.into_iter().map(|x| x.1).collect();
+    let layers: Vec<LayerRow> = collect_layers_ro(m)?.into_iter().map(|x| x.1).collect();
     let est = estimate(m, &layers)?;
     let lang = crate::words::model_lang(m, "en");
     let w = |k: &str| crate::words::text(&lang, k);
@@ -146,9 +125,6 @@ pub fn write_estimate_xlsx(m: &Model, path: &Path) -> Result<Estimate, String> {
             "Mass kg", "Cost code", "Cost item", "Cost unit", "Cost qty", "Rate", "Rate unit", "Cost",
         ],
     )?;
-    for (j, sys) in systems.iter().enumerate() {
-        text(ws, 0, 18 + j as u16, &format!("{CLASSIFICATION_PREFIX}{sys}"))?;
-    }
     for (k, l) in layers.iter().enumerate() {
         let r = k as u32 + 1;
         text(ws, r, 0, &l.element_key)?;
@@ -176,38 +152,8 @@ pub fn write_estimate_xlsx(m: &Model, path: &Path) -> Result<Estimate, String> {
             text(ws, r, 15, &no_rate)?;
             text(ws, r, 17, &no_rate)?;
         }
-        for (j, c) in codes[k].iter().enumerate() {
-            text(ws, r, 18 + j as u16, c.as_deref().unwrap_or(""))?;
-        }
     }
     ws.set_column_width(5, 20).map_err(err)?;
-
-    if !systems.is_empty() {
-        // [area, volume, mass, cost, layers]; a layer without a code sums under an empty code
-        let mut by: BTreeMap<(usize, String), [f64; 5]> = BTreeMap::new();
-        for (k, l) in layers.iter().enumerate() {
-            for (j, c) in codes[k].iter().enumerate() {
-                let a = by.entry((j, c.clone().unwrap_or_default())).or_default();
-                a[0] += l.area_net_m2;
-                a[1] += l.volume_m3;
-                a[2] += l.mass_kg.unwrap_or(0.0);
-                a[3] += priced.get(&(l.element_key.as_str(), l.layer_index)).map_or(0.0, |p| p.3);
-                a[4] += 1.0;
-            }
-        }
-        let ws = wb.add_worksheet();
-        ws.set_name("Classification").map_err(err)?;
-        header(ws, &["System", "Code", "Net area m2", "Volume m3", "Mass kg", "Cost", "Layers"])?;
-        for (k, ((j, code), a)) in by.iter().enumerate() {
-            let r = k as u32 + 1;
-            text(ws, r, 0, &systems[*j])?;
-            text(ws, r, 1, code)?;
-            for (c, v) in a.iter().enumerate() {
-                num(ws, r, 2 + c as u16, Some(*v))?;
-            }
-        }
-        ws.set_column_width(0, 16).map_err(err)?;
-    }
 
     wb.save(path).map_err(err)?;
     Ok(est)
