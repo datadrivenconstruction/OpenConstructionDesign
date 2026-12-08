@@ -2,7 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! `check_layout`: read-only circulation and clearance findings over the scratch copy.
 //! Doors whose leaf or landing is blocked by walls, furniture or columns; rooms that no door
-//! chain connects to an entrance; rooms narrower than a minimum. Lengths are metres.
+//! chain connects to an entrance; rooms narrower than a minimum; rooms that overlap; rooms with no
+//! door; wall ends that meet nothing; storeys no stair reaches. Lengths are metres.
 
 use super::qspatial::{inside_ring, El, Room, Space};
 use crate::editor::Editor;
@@ -15,6 +16,10 @@ type P = (f64, f64);
 const LANDING: f64 = 0.6;
 /// Metres: the narrowest a room may be unless the call says otherwise.
 pub const MIN_WIDTH: f64 = 1.2;
+/// Square metres: two rooms overlapping by less than this are a drawing tolerance, not a finding.
+const OVERLAP_MIN: f64 = 0.5;
+/// Metres: how far from a wall's axis or a column a wall end still counts as meeting it.
+const JOIN_TOL: f64 = 0.05;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Wl {
@@ -369,6 +374,19 @@ fn check_level(p: &Plan, level: i64, min_width: f64, out: &mut Vec<Finding>) {
             });
         }
     }
+    if seeds.is_empty() {
+        // with an entrance, a room without a door is already unreachable
+        let doored: BTreeSet<i64> = edges.iter().flat_map(|e| [e.0, e.1]).flatten().collect();
+        for r in rooms.iter().filter(|r| !doored.contains(&r.id)) {
+            out.push(Finding {
+                rule: "room_no_door",
+                error: false,
+                level,
+                refs: vec![format!("room:{}", r.id)],
+                text: format!("room:{} on {lname} has no door", r.id),
+            });
+        }
+    }
     for r in &rooms {
         let (w, step) = room_width(r);
         if w + step < min_width {
@@ -381,18 +399,204 @@ fn check_level(p: &Plan, level: i64, min_width: f64, out: &mut Vec<Finding>) {
             });
         }
     }
+    for (a, b, area) in room_overlaps(&rooms) {
+        out.push(Finding {
+            rule: "room_overlap",
+            error: true,
+            level,
+            refs: vec![format!("room:{a}"), format!("room:{b}")],
+            text: format!("room:{a} and room:{b} on {lname} overlap by {area:.1} m2"),
+        });
+    }
+    for (id, end) in free_wall_ends(p, level) {
+        out.push(Finding {
+            rule: "wall_end_free",
+            error: false,
+            level,
+            refs: vec![format!("wall:{id}")],
+            text: format!("wall:{id} on {lname} ends at ({:.2}, {:.2}) against no wall or column", end.0, end.1),
+        });
+    }
+}
+
+fn ring_box(r: &Room) -> Option<(P, P)> {
+    let ring = r.rings.first().filter(|g| g.len() >= 3)?;
+    let (mut lo, mut hi) = ((f64::MAX, f64::MAX), (f64::MIN, f64::MIN));
+    for p in ring {
+        lo = (lo.0.min(p.0), lo.1.min(p.1));
+        hi = (hi.0.max(p.0), hi.1.max(p.1));
+    }
+    Some((lo, hi))
+}
+
+/// Pairs of rooms that share floor area of at least `OVERLAP_MIN`, with that area (cell sampling;
+/// a pair with no common bounding box costs nothing). Sorted by room ids.
+fn room_overlaps(rooms: &[&Room]) -> Vec<(i64, i64, f64)> {
+    let boxes: Vec<Option<(P, P)>> = rooms.iter().map(|r| ring_box(r)).collect();
+    let mut out = vec![];
+    for (i, (ra, ba)) in rooms.iter().zip(&boxes).enumerate() {
+        let Some((alo, ahi)) = *ba else { continue };
+        for (rb, bb) in rooms.iter().zip(&boxes).skip(i + 1) {
+            let Some((blo, bhi)) = *bb else { continue };
+            let (lo, hi) = ((alo.0.max(blo.0), alo.1.max(blo.1)), (ahi.0.min(bhi.0), ahi.1.min(bhi.1)));
+            if hi.0 - lo.0 < 0.1 || hi.1 - lo.1 < 0.1 || (hi.0 - lo.0) * (hi.1 - lo.1) < OVERLAP_MIN {
+                continue;
+            }
+            let step = ((hi.0 - lo.0).max(hi.1 - lo.1) / 80.0).clamp(0.05, 0.25);
+            let mut n = 0u64;
+            let mut y = lo.1 + step / 2.0;
+            while y < hi.1 {
+                let mut x = lo.0 + step / 2.0;
+                while x < hi.0 {
+                    if inside_ring(&ra.rings, x, y) && inside_ring(&rb.rings, x, y) {
+                        n += 1;
+                    }
+                    x += step;
+                }
+                y += step;
+            }
+            let area = n as f64 * step * step;
+            if area >= OVERLAP_MIN {
+                let (a, b) = (ra.id, rb.id);
+                out.push((a.min(b), a.max(b), area));
+            }
+        }
+    }
+    out.sort_by_key(|o| (o.0, o.1));
+    out
+}
+
+/// Wall ends on `level` that touch neither another wall's body nor a column: `(wall id, end)`.
+fn free_wall_ends(p: &Plan, level: i64) -> Vec<(i64, P)> {
+    const CELL: f64 = 2.0;
+    let walls: Vec<&Wl> = p.walls.iter().filter(|w| w.level == level).collect();
+    // walls by grid cell, each over its box grown by its half thickness and the tolerance
+    let mut grid: BTreeMap<(i64, i64), Vec<usize>> = BTreeMap::new();
+    for (i, w) in walls.iter().enumerate() {
+        let g = w.thick / 2.0 + JOIN_TOL;
+        let cell = |v: f64| (v / CELL).floor() as i64;
+        for cx in cell(w.a.0.min(w.b.0) - g)..=cell(w.a.0.max(w.b.0) + g) {
+            for cy in cell(w.a.1.min(w.b.1) - g)..=cell(w.a.1.max(w.b.1) + g) {
+                grid.entry((cx, cy)).or_default().push(i);
+            }
+        }
+    }
+    let columns: Vec<&El> = p.space.els.iter().filter(|e| e.cat == "column" && e.level == level).collect();
+    let mut out = vec![];
+    for (i, w) in walls.iter().enumerate() {
+        let len = ((w.b.0 - w.a.0).powi(2) + (w.b.1 - w.a.1).powi(2)).sqrt();
+        if len < 0.05 {
+            continue;
+        }
+        for end in [w.a, w.b] {
+            let key = ((end.0 / CELL).floor() as i64, (end.1 / CELL).floor() as i64);
+            let on_wall = grid.get(&key).is_some_and(|c| {
+                c.iter().any(|&k| k != i && seg_dist(end, walls[k].a, walls[k].b) <= walls[k].thick / 2.0 + JOIN_TOL)
+            });
+            let on_column = columns.iter().any(|e| {
+                end.0 >= e.lo[0] - JOIN_TOL && end.0 <= e.hi[0] + JOIN_TOL && end.1 >= e.lo[1] - JOIN_TOL && end.1 <= e.hi[1] + JOIN_TOL
+            });
+            if !on_wall && !on_column {
+                out.push((w.id, end));
+            }
+        }
+    }
+    out
 }
 
 /// Findings of one level, or of every level that has walls or rooms.
 pub fn check(p: &Plan, level: Option<i64>, min_width: f64) -> Vec<Finding> {
     let mut levels: BTreeSet<i64> = p.walls.iter().map(|w| w.level).collect();
     levels.extend(p.space.rooms.iter().map(|r| r.level));
+    let all = levels.clone();
     if let Some(l) = level {
         levels.retain(|x| *x == l);
     }
+    // the lowest level with content is entered from outside; every other one by a stair
+    let lowest = p.levels.iter().map(|l| l.0).find(|l| all.contains(l)).or_else(|| all.iter().next().copied());
     let mut out = vec![];
     for l in levels {
         check_level(p, l, min_width, &mut out);
+        if Some(l) != lowest && !p.stairs.iter().any(|s| s.0 == l || s.1 == l) {
+            out.push(Finding {
+                rule: "level_no_stair",
+                error: false,
+                level: l,
+                refs: vec![],
+                text: format!("{} has walls or rooms but no stair reaches it", name_of(p, l)),
+            });
+        }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn wl(id: i64, level: i64, a: P, b: P) -> Wl {
+        Wl { id, level, a, b, thick: 0.2 }
+    }
+
+    fn rect(id: i64, x0: f64, y0: f64, x1: f64, y1: f64) -> Room {
+        Room { id, level: 1, rings: vec![vec![(x0, y0), (x1, y0), (x1, y1), (x0, y1)]] }
+    }
+
+    fn square(gap: bool) -> Plan {
+        let c = [(0.0, 0.0), (4.0, 0.0), (4.0, 4.0), (0.0, 4.0)];
+        let n = if gap { 3 } else { 4 };
+        Plan { walls: (0..n).map(|i| wl(i as i64 + 1, 1, c[i], c[(i + 1) % 4])).collect(), ..Plan::default() }
+    }
+
+    #[test]
+    fn a_closed_square_has_no_free_wall_end_and_a_gap_has_two() {
+        assert!(free_wall_ends(&square(false), 1).is_empty());
+        let free = free_wall_ends(&square(true), 1);
+        assert_eq!(free, vec![(1, (0.0, 0.0)), (3, (0.0, 4.0))], "{free:?}");
+    }
+
+    #[test]
+    fn a_wall_ending_on_another_wall_or_a_column_is_joined_and_one_ending_short_is_free() {
+        let mut p = Plan { walls: vec![wl(1, 1, (0.0, 0.0), (6.0, 0.0)), wl(2, 1, (3.0, 0.0), (3.0, 4.0))], ..Plan::default() };
+        // the long wall's two ends and the tee's far end are free; the tee's foot sits on the long wall
+        let ids = |p: &Plan| free_wall_ends(p, 1).iter().map(|f| f.0).collect::<Vec<_>>();
+        assert_eq!(ids(&p), vec![1, 1, 2]);
+        p.walls[1].a = (3.0, 0.6);
+        assert_eq!(ids(&p), vec![1, 1, 2, 2], "an end 0.6 m off the wall is free");
+        p.space.els.push(El { cat: "column", id: 9, level: 1, lo: [2.8, 0.5, 0.0], hi: [3.2, 0.9, 3.0], axis: None });
+        assert_eq!(ids(&p), vec![1, 1, 2], "a column under the end joins it");
+        assert!(free_wall_ends(&p, 2).is_empty(), "another level");
+    }
+
+    #[test]
+    fn rooms_sharing_floor_area_overlap_and_neighbours_do_not() {
+        let (a, b, c, d) = (rect(1, 0.0, 0.0, 4.0, 4.0), rect(2, 2.0, 2.0, 6.0, 6.0), rect(3, 4.0, 0.0, 8.0, 4.0), rect(4, 3.9, 0.0, 8.0, 4.0));
+        let o = room_overlaps(&[&a, &b]);
+        assert_eq!(o.len(), 1, "{o:?}");
+        assert_eq!((o[0].0, o[0].1), (1, 2));
+        assert!((o[0].2 - 4.0).abs() < 0.3, "{o:?}");
+        assert!(room_overlaps(&[&a, &c]).is_empty(), "rooms that only touch");
+        assert!(room_overlaps(&[&a, &d]).is_empty(), "a 0.4 m2 sliver is a tolerance");
+        assert_eq!(room_overlaps(&[&a, &a]).len(), 1, "the same ring twice");
+    }
+
+    #[test]
+    fn a_storey_no_stair_reaches_is_named_and_a_stair_ends_it() {
+        let mut p = square(false);
+        p.walls.extend(square(false).walls.into_iter().map(|w| Wl { id: w.id + 10, level: 2, ..w }));
+        p.levels = vec![(1, "Ground".into()), (2, "First".into())];
+        let named = |p: &Plan| {
+            check(p, None, MIN_WIDTH).into_iter().filter(|f| f.rule == "level_no_stair").map(|f| f.level).collect::<Vec<_>>()
+        };
+        assert_eq!(named(&p), vec![2]);
+        p.stairs = vec![(1, 2)];
+        assert!(named(&p).is_empty());
+    }
+
+    #[test]
+    fn a_room_with_no_door_and_no_entrance_is_named_beside_the_missing_entrance() {
+        let p = Plan { space: Space { rooms: vec![rect(1, 0.0, 0.0, 4.0, 4.0)], ..Space::default() }, ..Plan::default() };
+        let rules: Vec<&str> = check(&p, None, MIN_WIDTH).iter().map(|f| f.rule).collect();
+        assert_eq!(rules, vec!["no_entrance", "room_no_door"]);
+    }
 }
