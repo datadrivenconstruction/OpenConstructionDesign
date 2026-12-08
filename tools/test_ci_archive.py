@@ -13,6 +13,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ci_archive as a  # noqa: E402
 import ci_shard  # noqa: E402
+import ci_timing  # noqa: E402
 import known_tests  # noqa: E402
 
 
@@ -52,6 +53,14 @@ def cargo_pairs(crate, shard, tier, exes):
 
 
 class Shards(unittest.TestCase):
+    def setUp(self):
+        # without measured times a unit is never cut: the shards run what cargo runs
+        self.file = ci_shard.TIMING_FILE
+        ci_shard.TIMING_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "no_such_timing.json")
+
+    def tearDown(self):
+        ci_shard.TIMING_FILE = self.file
+
     def test_sharded_crate_runs_what_cargo_ran(self):
         man = {"ddc-app": {"pkg": APP, "exes": EXES, "bins": {}}}
         for tier in ("fast", "heavy", "all"):
@@ -78,6 +87,109 @@ class Shards(unittest.TestCase):
         got = a.calls(entry, [("ddc-io", "crate", None)], "ddc-io", "fast")
         self.assertEqual([e["path"] for e, _ in got], [e["path"] for e in EXES[:3]])
         self.assertEqual({tuple(x) for _, x in got}, {tuple(a.ci_tiers.skips("ddc-io", "fast"))})
+
+
+def fake_names(exe):
+    """Test names of a fake binary: modules of uneven size, a name inside another one, a loose test."""
+    if exe["kind"] == "lib":
+        names = [f"{m}::t{i}" for m, n in [("ai", 40), ("ai::eval", 30), ("ai::eval::tests_h01", 20), ("shell::menu", 25),
+                                           ("shell::bar::tests", 25), ("tools", 12), ("editor::levels", 60),
+                                           ("editor::walls::tests", 50), ("layout_fold", 9), ("x::ai", 5)] for i in range(n)]
+        return names + ["a_split_project_parts_its_slabs_and_roof_on_the_line", "loose_a", "loose_a_more"]
+    return [f"{m}::t{i}" for m, n in [("flow", 30), ("flow::deep", 20), ("other", 10)] for i in range(n)] + ["one"]
+
+
+def libtest(names, args):
+    """The names libtest runs for these arguments: any filter, none of the skips, as substrings."""
+    pos, skip = [], []
+    it = iter(args)
+    for x in it:
+        (skip if x == "--skip" else pos).append(next(it) if x == "--skip" else x)
+    return {n for n in names if (not pos or any(f in n for f in pos)) and not any(f in n for f in skip)}
+
+
+class Split(unittest.TestCase):
+    """A unit measured long is cut into parts that together run exactly the tests of the whole unit."""
+    MAN = {"ddc-app": {"pkg": APP, "exes": EXES, "bins": {}}}
+
+    def runs(self, n, split):
+        """{binary path: [set of tests of each run]} over every shard of n."""
+        out = {}
+        for k in range(1, n + 1):
+            if split:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    units = a.shard_of(self.MAN, k, n, "fast")[0][1]
+            else:
+                units = [u for u in ci_shard.tier_units(APP, "fast") if u[1] not in ("doc", "examples")] if k == 1 else []
+            for exe, args in a.calls(self.MAN["ddc-app"], units, "ddc-app", "fast", lambda entry, e: fake_names(e)):
+                out.setdefault(exe["path"], []).append(libtest(fake_names(exe), args))
+        return out
+
+    def test_parts_run_every_test_once(self):
+        whole = self.runs(1, False)
+        for n in (2, 6):
+            got = self.runs(n, True)
+            self.assertGreater(sum(map(len, got.values())), sum(map(len, whole.values())), "no unit was cut")
+            for path, sets in got.items():
+                want = set().union(*whole[path])
+                self.assertEqual(sum(len(x) for x in sets), len(want), (n, path))  # no test twice
+                self.assertEqual(set().union(*sets), want, (n, path))  # none lost
+
+    def test_the_cut_is_even_and_does_not_depend_on_the_order(self):
+        names = fake_names(EXES[0])
+        cut = a.split_filters(names, [], 4)
+        self.assertEqual(cut, a.split_filters(list(reversed(names)), [], 4))
+        sizes = [len(libtest(names, f)) for f in cut]
+        self.assertEqual(sum(sizes), len(names))
+        self.assertLess(max(sizes) - min(sizes), len(names) // 4)
+
+    def test_a_timed_module_weighs_its_seconds(self):
+        names = [f"big::t{i}" for i in range(2)] + [f"small{j}::t" for j in range(8)]
+        cut = a.split_filters(names, [], 2, weights={"big::": 100.0})
+        self.assertEqual(sorted(len(libtest(names, f)) for f in cut), [2, 8])
+
+    def test_modules_that_a_substring_cannot_tell_apart_share_a_part(self):
+        names = ["a::b::t1", "a::b::t2", "z::a::b::t3", "y::t4"]
+        cut = a.split_filters(names, [], 2)
+        self.assertEqual(sorted(sum(len(libtest(names, f)) for f in [x]) for x in cut), [1, 3])
+
+    def test_a_unit_that_cannot_be_cut_runs_whole_in_part_one(self):
+        names = ["m::a_t", "m::b"]  # the filter `m::` would also run `m::b`, which the unit does not select
+        self.assertIsNone(a.split_filters(names, ["a_t"], 2))
+        entry, exe = {"pkg": {"name": "ddc-app"}}, {"kind": "lib", "path": "x"}
+        with contextlib.redirect_stdout(io.StringIO()):
+            parts = [a.part_args(entry, exe, ["a_t", "--skip", "q"], f"lib:rest#{i}/2", lambda *_: names) for i in (1, 2)]
+        self.assertEqual(parts, [["a_t", "--skip", "q"], None])
+
+    def test_every_part_of_a_measured_unit_is_planned_once(self):
+        ci_shard.check(APP, 6)
+
+
+LOG = "﻿" + r"""2026-12-05T07:43:31.7077770Z ==== tests of ddc-app ====
+2026-12-05T07:43:31.7458408Z      Running lib ddc_app (target/debug/deps/ddc_app-1.exe)
+2026-12-05T07:43:31.7483445Z + D:\a\x\ddc_app-1.exe shell:: --skip ai::eval::tests_h01::
+2026-12-05T07:50:32.1175754Z test result: ok. 1050 passed; 0 failed; 4 ignored; 0 measured; 5910 filtered out; finished in 420.29s
+2026-12-05T07:50:32.2809279Z      Running test app_e2e_b (target/debug/deps/app_e2e_b-2.exe)
+2026-12-05T07:50:32.2831266Z + D:\a\x\app_e2e_b-2.exe --skip ai::eval::tests_h01::
+2026-12-05T07:57:35.7527892Z test result: ok. 62 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 423.42s
+2026-12-05T07:57:35.8243154Z      Running lib ddc_app (target/debug/deps/ddc_app-1.exe)
+2026-12-05T07:57:35.8262665Z + D:\a\x\ddc_app-1.exe --skip shell:: --skip tools::
+2026-12-05T07:57:45.8262665Z test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.00s
+"""
+
+
+class Timing(unittest.TestCase):
+    def test_units_are_timed_from_their_start_to_their_result_line(self):
+        got = ci_timing.parse(LOG)["ddc-app"]
+        self.assertEqual(got, {"lib:shell": {"s": 420, "tests": 1050}, "app_e2e_b": {"s": 423, "tests": 62},
+                               "lib:rest": {"s": 10, "tests": 5}})
+
+    def test_the_big_units_are_measured(self):
+        units = ci_shard.timing("ddc-app")
+        self.assertTrue(units)
+        for key in ("lib:rest", "lib:ai", "lib:shell", "app_e2e_b"):
+            self.assertGreater(units[key]["s"], 0, key)
+            self.assertGreater(units[key]["tests"], 0, key)
 
 
 class Matrix(unittest.TestCase):

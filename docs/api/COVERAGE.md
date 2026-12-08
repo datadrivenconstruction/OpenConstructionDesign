@@ -239,11 +239,12 @@ Every interactive command is one row below, with one of these kinds.
 | `file.save_copy` | file |  | save copy |
 | `file.save_ifc` | api | `export_ifc` | export IFC |
 | `file.save_ifc_as` | api | `export_ifc` | export IFC as |
+| `file.versions` | dialog |  | opens version history |
 | `gen.rules` | dialog |  | opens generation rules window; edits go through rule tools |
 | `help.check_update` | session |  | check for update |
 | `help.licenses` | session |  | licenses window |
 | `help.reference` | session |  | toggle reference dock |
-| `help.sample` | file |  | opens sample project |
+| `help.sample` | api | `open_sample` | opens sample project |
 | `help.shortcuts` | session |  | shortcut sheet |
 | `help.tutorial` | session |  | start tour |
 | `help.whats_new` | session |  | news window |

@@ -57,5 +57,6 @@
  },
  "ai.tool.set_view_props": "تغيير خصائص المنظر",
  "ai.tool.create_section": "إنشاء مقطع",
- "ai.tool.set_3d_view": "ضبط المنظر ثلاثي الأبعاد"
+ "ai.tool.set_3d_view": "ضبط المنظر ثلاثي الأبعاد",
+ "ai.tool.open_sample": "جارٍ فتح المشروع النموذجي"
 }

@@ -53,5 +53,6 @@
  "tut.docs.title": "Dimensions and views",
  "tut.docs.1": "Place a dimension: pick two points or a wall.",
  "tut.docs.2": "Create a section: draw the section line across the building.",
- "tut.docs.3": "Place a tag: click a door, a window or a room."
+ "tut.docs.3": "Place a tag: click a door, a window or a room.",
+ "help.sample.no_sheet": "The project has no sheet to print"
 }

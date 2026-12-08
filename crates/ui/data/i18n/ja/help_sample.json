@@ -23,5 +23,18 @@
  "help_sample.garage_mass": "ガレージのマス",
  "help_sample.landscaping": "外構",
  "help_sample.fire_rating": "耐火性能",
- "help_sample.other": "その他"
+ "help_sample.other": "その他",
+ "help_sample.sheet_elevations": "立面図",
+ "help_sample.sheet_section": "断面図",
+ "help_sample.sheet_schedules": "集計表",
+ "help_sample.elev_north": "北立面",
+ "help_sample.elev_south": "南立面",
+ "help_sample.elev_east": "東立面",
+ "help_sample.elev_west": "西立面",
+ "help_sample.issue_1": "玄関脇の外壁仕上げのひび",
+ "help_sample.issue_1_text": "玄関ドア脇の外壁仕上げにヘアクラック。まぐさを確認し、塗装前にひびを補修すること。",
+ "help_sample.issue_2": "キッチン窓の腰高",
+ "help_sample.issue_2_text": "腰高が 0.9 m で、計画中の調理台と同じ高さ。腰高を 1.05 m に上げるか、調理台を移動すること。",
+ "help_sample.issue_3": "テラス柱の基礎",
+ "help_sample.issue_3_text": "テラス柱の基礎がまだモデルにない。構造設計者と寸法を決めること。"
 }
