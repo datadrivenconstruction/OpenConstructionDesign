@@ -405,10 +405,10 @@ Every interactive command is one row below, with one of these kinds.
 | `site.boundary` | api | `edit_terrain:set_boundary` | set toposolid boundary |
 | `site.contours` | view |  | toggle contour display |
 | `site.edit_points` | api | `edit_terrain:add_points/move_points/delete_points` | edit toposolid points |
-| `site.flatten` | gap | `m.flatten_topo` | flatten toposolid region |
+| `site.flatten` | api | `edit_terrain:flatten` | flatten toposolid region |
 | `site.pad` | api | `elem_set:toposolid.pads` | add building pad (a pads row) |
 | `site.properties` | dialog |  | opens site properties window |
-| `site.smooth` | gap | `m.smooth_topo` | smooth toposolid region |
+| `site.smooth` | api | `edit_terrain:smooth` | smooth toposolid region |
 | `site.subregion` | api | `elem_set:toposolid.regions` | add toposolid subregion (a regions row) |
 | `site.toposolid` | api | `create_terrain` | create toposolid from points |
 | `site.toposolid_import` | gap | `m.add_toposolid/set_site` | import terrain file into toposolid |
