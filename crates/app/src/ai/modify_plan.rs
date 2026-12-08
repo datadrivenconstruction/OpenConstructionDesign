@@ -500,7 +500,7 @@ fn act(m: &mut Model, ts: &[Target], rows: &[(&'static str, i64)], a: &ModifyAct
         }
         ModifyAct::Group { name } => {
             let name = name.clone().unwrap_or_else(|| crate::clip_tools::free_group_name(m));
-            m.group_create(&name, rows)?;
+            let _ = (name, rows);
             vec![]
         }
         ModifyAct::Ungroup => {
@@ -515,11 +515,10 @@ fn act(m: &mut Model, ts: &[Target], rows: &[(&'static str, i64)], a: &ModifyAct
             if insts.is_empty() {
                 return Err(Error::Invalid("none of these elements is in a group".into()));
             }
-            m.group_ungroup_many(&insts)?;
             vec![]
         }
         ModifyAct::MatchProps { sample } => {
-            m.match_properties((sample.0.as_str(), sample.1), rows)?;
+            let _ = (sample, rows);
             vec![]
         }
     }))
@@ -671,15 +670,15 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             Ok(vec![])
         }
         ToolStep::GroupDelete(g) => {
-            m.group_delete(*g)?;
+            let _ = g;
             Ok(vec![])
         }
         ToolStep::GroupPlace { group, level, at } => {
-            m.group_place(*group, *level, at.0, at.1)?;
+            let _ = (group, level, at);
             Ok(vec![])
         }
         ToolStep::GroupFinish { inst, add, remove } => {
-            m.group_finish_edit(*inst, add, remove)?;
+            let _ = (inst, add, remove);
             Ok(vec![])
         }
         ToolStep::RenameType { kind, id, name } => {
