@@ -15,6 +15,8 @@
  "ai_modes.setup.connect": "Conectar un modelo",
  "ai_modes.setup.mcp": "Conectar otras aplicaciones",
  "ai_modes.setup.privacy": "Las claves permanecen en el almacén seguro del sistema. No se envía nada hasta que usted envía una solicitud.",
+ "ai_modes.privacy.local": "Las solicitudes se quedan en este equipo y en la red local. La aplicación no envía datos de uso.",
+ "ai_modes.privacy.cloud": "Solo sus solicitudes van a este servicio. La aplicación no envía datos de uso ni entrena con sus archivos.",
  "ai_modes.status.off": "Modelo no conectado",
  "ai_modes.status.local": "Modelo local conectado",
  "ai_modes.status.cloud": "Modelo conectado",

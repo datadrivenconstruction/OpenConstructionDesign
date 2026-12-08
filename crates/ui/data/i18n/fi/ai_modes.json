@@ -15,6 +15,8 @@
  "ai_modes.setup.connect": "Yhdistä malli",
  "ai_modes.setup.mcp": "Yhdistä muita sovelluksia",
  "ai_modes.setup.privacy": "Avaimet pysyvät järjestelmän suojatussa tallennustilassa. Mitään ei lähetetä ennen kuin lähetät pyynnön.",
+ "ai_modes.privacy.local": "Pyynnöt pysyvät tällä tietokoneella ja lähiverkossa. Sovellus ei lähetä käyttötietoja.",
+ "ai_modes.privacy.cloud": "Tähän palveluun menevät vain pyyntösi. Sovellus ei lähetä käyttötietoja eikä opi tiedostoistasi.",
  "ai_modes.status.off": "Mallia ei ole yhdistetty",
  "ai_modes.status.local": "Paikallinen malli yhdistetty",
  "ai_modes.status.cloud": "Malli yhdistetty",

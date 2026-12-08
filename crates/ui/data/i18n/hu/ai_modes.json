@@ -15,6 +15,8 @@
  "ai_modes.setup.connect": "Modell csatlakoztatása",
  "ai_modes.setup.mcp": "Más alkalmazások csatlakoztatása",
  "ai_modes.setup.privacy": "A kulcsok a rendszer biztonságos tárolójában maradnak. Semmi nem megy el, amíg nem küld kérést.",
+ "ai_modes.privacy.local": "A kérések ezen a számítógépen és a helyi hálózaton maradnak. Az alkalmazás nem küld használati adatokat.",
+ "ai_modes.privacy.cloud": "Ehhez a szolgáltatáshoz csak a kérései jutnak el. Az alkalmazás nem küld használati adatokat, és nem tanul a fájljaiból.",
  "ai_modes.status.off": "Modell nincs csatlakoztatva",
  "ai_modes.status.local": "Helyi modell csatlakoztatva",
  "ai_modes.status.cloud": "Modell csatlakoztatva",

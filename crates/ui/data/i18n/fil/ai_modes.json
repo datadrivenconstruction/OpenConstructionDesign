@@ -15,6 +15,8 @@
  "ai_modes.setup.connect": "Ikonekta ang model",
  "ai_modes.setup.mcp": "Ikonekta ang ibang app",
  "ai_modes.setup.privacy": "Nananatili ang mga key sa secure store ng sistema. Walang ipinapadala hangga't hindi ka nagpapadala ng kahilingan.",
+ "ai_modes.privacy.local": "Nananatili ang mga kahilingan sa computer na ito at sa lokal na network. Hindi nagpapadala ang app ng data ng paggamit.",
+ "ai_modes.privacy.cloud": "Ang mga kahilingan mo lang ang napupunta sa serbisyong ito. Hindi nagpapadala ang app ng data ng paggamit at hindi ito nagsasanay gamit ang mga file mo.",
  "ai_modes.status.off": "Hindi konektado ang model",
  "ai_modes.status.local": "Konektado ang lokal na model",
  "ai_modes.status.cloud": "Konektado ang model",

@@ -371,6 +371,35 @@ fn one_setup_card_for_the_whole_panel() {
     }
 }
 
+/// A connected panel says where requests go: a local model keeps them on this computer and
+/// the local network, a hosted one only gets the requests; the setup card has its own line.
+#[test]
+fn the_status_says_where_requests_go() {
+    for lang in [Lang::En, Lang::Ru] {
+        let cat = Catalog::new(lang);
+        let (local, cloud) = (cat.t("ai_modes.privacy.local"), cat.t("ai_modes.privacy.cloud"));
+        assert_ne!(local, cloud);
+        let p = tab_in(lang, AiMode::Chat, State::Setup).settle();
+        let shown = has_text(&p, &local) || has_text(&p, &cloud);
+        assert!(!shown, "{lang:?}: a privacy line without a model");
+        for m in AiMode::ALL {
+            let mut sh = tab_in(lang, m, State::Idle);
+            let p = sh.settle();
+            assert!(has_text(&p, &local), "{lang:?} {m:?}: no line for the local model");
+            assert!(!has_text(&p, &cloud), "{lang:?} {m:?}: the hosted line for a local model");
+            with(|st| {
+                let mut hosted = fake::profile();
+                hosted.base_url = "https://models.example.com/v1".to_string();
+                st.profiles = vec![hosted];
+                st.profile = 0;
+            });
+            let p = sh.settle();
+            assert!(has_text(&p, &cloud), "{lang:?} {m:?}: no line for the hosted model");
+            assert!(!has_text(&p, &local), "{lang:?} {m:?}: the local line for a hosted model");
+        }
+    }
+}
+
 #[test]
 fn one_conversation_for_every_tab_and_the_quick_panel() {
     let _on = ddc_ai::toolset::generator_tools_scope(true); // this scenario drives the generator
