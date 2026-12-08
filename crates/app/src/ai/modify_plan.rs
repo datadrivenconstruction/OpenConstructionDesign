@@ -182,6 +182,8 @@ pub enum ToolAct {
     Views(super::views_cmds::ViewsStep),
     /// A saved measurement; the pins resolve on the copy.
     Measure { kind: MeasureKind, view: ViewKey, anchors: Vec<MeasureAnchor>, label: String },
+    /// Replace all of Find and replace.
+    ReplaceText(super::text_cmds::ReplaceStep),
     /// The work wanted or a fact it needs (`scope_tools`).
     Scope(super::scope_tools::ScopeEdit),
     /// One history step on a mass; the faces resolve on the copy.
@@ -290,6 +292,7 @@ pub enum ToolStep {
     TopoEdit { topo: i64, step: super::terrain_cmds::TopoStep },
     Views(super::views_cmds::ViewsStep),
     AddMeasure(MeasureSpec),
+    ReplaceText(super::text_cmds::ReplaceStep),
     Scope(super::scope_tools::ScopeEdit),
     MassForm { mass: i64, edit: FormEdit },
     MassMake { mass: i64, args: MassMakeArgs, tag: Option<u32> },
@@ -738,6 +741,7 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
         ToolStep::AddMeasure(spec) => {
             Ok(m.add_measures(std::slice::from_ref(spec))?.into_iter().map(|id| ("measure", id)).collect())
         }
+        ToolStep::ReplaceText(step) => step.run(m),
         ToolStep::Scope(edit) => {
             edit.run(m)?;
             Ok(vec![])
@@ -1396,6 +1400,7 @@ pub fn compile_tool(
             ToolStep::AddMeasure(MeasureSpec { kind: *kind, view: *view, pins, label: label.clone() })
         }
         ToolAct::Scope(edit) => ToolStep::Scope(edit.clone()),
+        ToolAct::ReplaceText(step) => ToolStep::ReplaceText(step.clone()),
         ToolAct::MassEdit { mass, args } => {
             let edit = args.resolve(&cx.ed.model, *mass).map_err(PlanError)?;
             cx.declared.insert(("mass".to_string(), *mass));

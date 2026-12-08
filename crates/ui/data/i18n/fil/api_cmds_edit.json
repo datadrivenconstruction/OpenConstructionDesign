@@ -41,5 +41,6 @@
  "api.cmd.create_views": "Gumawa ng mga elevation ayon sa direksyon o kopya ng sheet",
  "api.cmd.edit_groups": "Gumawa, maglagay, mag-ungroup, magbago o magbura ng mga grupo ng elemento",
  "api.cmd.edit_boundary_links": "Pasundan sa mga pader ang mga gilid ng balangkas ng sahig, bubong, kisame o shaft, o palayain",
- "api.cmd.tag_elements": "Lagyan ng tag ang mga elemento o lagyan ng numero nang sunod-sunod ang mga pinto, bintana at silid"
+ "api.cmd.tag_elements": "Lagyan ng tag ang mga elemento o lagyan ng numero nang sunod-sunod ang mga pinto, bintana at silid",
+ "api.cmd.replace_text": "Hanapin at palitan ang teksto sa modelo"
 }

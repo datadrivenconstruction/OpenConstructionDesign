@@ -511,29 +511,54 @@ impl Model {
         if changes.is_empty() {
             return Ok(rep);
         }
-        let (replaced, elements, refused) = self.atomic("find_replace", |m| {
-            let mut done = 0;
-            let mut rows = HashSet::new();
-            let mut refused = 0;
-            for (h, new) in &changes {
-                // each write is a savepoint: a refused one leaves no trace
-                match m.write_hit(h, new) {
-                    Ok(()) => {
-                        done += h.spans.len();
-                        rows.insert((h.table.clone(), h.id));
-                    }
-                    Err(_) => refused += 1,
-                }
-            }
-            if done == 0 {
-                return Err(Error::Invalid("find: no value could be replaced".into()));
-            }
-            Ok((done, rows.len(), refused))
-        })?;
+        let (replaced, elements, refused) =
+            self.atomic("find_replace", |m| m.write_changes(&changes))?;
         rep.replaced = replaced;
         rep.elements = elements;
         rep.invalid += refused;
         Ok(rep)
+    }
+
+    /// [`Model::replace_text`] inside a transaction the caller holds (an assistant plan's Apply).
+    pub fn replace_text_in(
+        &mut self,
+        o: &FindOpts,
+        with: &str,
+        only: Option<&[HitKey]>,
+    ) -> Result<ReplaceReport, Error> {
+        let (changes, mut rep) = self.replace_changes(o, with, only)?;
+        if changes.is_empty() {
+            return Ok(rep);
+        }
+        let (replaced, elements, refused) = self.write_changes(&changes)?;
+        rep.replaced = replaced;
+        rep.elements = elements;
+        rep.invalid += refused;
+        Ok(rep)
+    }
+
+    /// Writes the planned values; (occurrences, rows, refused). Nothing written is an error.
+    fn write_changes(
+        &mut self,
+        changes: &[(FindHit, String)],
+    ) -> Result<(usize, usize, usize), Error> {
+        let mut done = 0;
+        let mut rows = HashSet::new();
+        let mut refused = 0;
+        for (h, new) in changes {
+            // each write is a savepoint: a refused one leaves no trace
+            match self.write_hit(h, new) {
+                Ok(()) => {
+                    done += h.spans.len();
+                    rows.insert((h.table.clone(), h.id));
+                }
+                Err(_) => refused += 1,
+            }
+        }
+        if done == 0 {
+            return Err(Error::Invalid("find: no value could be replaced".into()));
+        }
+        Ok((done, rows.len(), refused))
     }
 
     fn write_hit(&mut self, h: &FindHit, new: &str) -> Result<(), Error> {

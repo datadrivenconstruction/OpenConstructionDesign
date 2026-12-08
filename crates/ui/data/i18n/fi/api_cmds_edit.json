@@ -41,5 +41,6 @@
  "api.cmd.create_views": "Luo ilmansuuntien julkisivut tai piirustuslehden kopio",
  "api.cmd.edit_groups": "Luo, sijoita, pura, muuta tai poista elementtiryhmiä",
  "api.cmd.edit_boundary_links": "Laatan, katon, alakaton tai kuilun reunaviivat seuraamaan seiniä tai vapaiksi",
- "api.cmd.tag_elements": "Merkitse elementit tai numeroi ovien, ikkunoiden ja tilojen tunnukset järjestyksessä"
+ "api.cmd.tag_elements": "Merkitse elementit tai numeroi ovien, ikkunoiden ja tilojen tunnukset järjestyksessä",
+ "api.cmd.replace_text": "Etsi ja korvaa tekstiä mallissa"
 }

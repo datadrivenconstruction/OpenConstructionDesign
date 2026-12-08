@@ -62,7 +62,9 @@
     {"name": "links", "on_demand": true, "about": "outline edges of floors, roofs, ceilings and shafts that follow walls: list, link, unlink, accept lost",
      "tools": ["list_boundary_links", "edit_boundary_links"]},
     {"name": "tags", "on_demand": true, "about": "a tag on single elements, door, window and room marks numbered in order",
-     "tools": ["tag_elements"]}
+     "tools": ["tag_elements"]},
+    {"name": "text", "on_demand": true, "about": "find and replace text across the model: notes, room names and numbers, marks, text parameters",
+     "tools": ["replace_text"]}
   ],
   "intents": [
     {"groups": ["station"], "words": ["metro", "subway", "underground station", "station box", "platform", "concourse",

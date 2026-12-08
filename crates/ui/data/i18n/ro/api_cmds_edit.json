@@ -41,5 +41,6 @@
  "api.cmd.create_views": "Creați fațadele pe puncte cardinale sau o copie a unei planșe",
  "api.cmd.edit_groups": "Creare, plasare, degrupare, modificare sau ștergere a grupurilor de elemente",
  "api.cmd.edit_boundary_links": "Muchiile conturului plăcii, acoperișului, tavanului sau puțului să urmeze pereți, sau eliberate",
- "api.cmd.tag_elements": "Etichetarea elementelor sau numerotarea în ordine a marcajelor de uși, ferestre și încăperi"
+ "api.cmd.tag_elements": "Etichetarea elementelor sau numerotarea în ordine a marcajelor de uși, ferestre și încăperi",
+ "api.cmd.replace_text": "Găsește și înlocuiește text în model"
 }

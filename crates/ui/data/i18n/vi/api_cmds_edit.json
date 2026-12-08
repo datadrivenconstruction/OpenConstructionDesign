@@ -41,5 +41,6 @@
  "api.cmd.create_views": "Tạo các mặt đứng theo hướng hoặc bản sao của một bản vẽ",
  "api.cmd.edit_groups": "Tạo, đặt, tách nhóm, thay đổi hoặc xóa nhóm phần tử",
  "api.cmd.edit_boundary_links": "Cho cạnh đường bao của sàn, mái, trần hoặc hộp kỹ thuật bám theo tường, hoặc tách ra",
- "api.cmd.tag_elements": "Gắn thẻ phần tử hoặc đánh số theo thứ tự ký hiệu cửa đi, cửa sổ và phòng"
+ "api.cmd.tag_elements": "Gắn thẻ phần tử hoặc đánh số theo thứ tự ký hiệu cửa đi, cửa sổ và phòng",
+ "api.cmd.replace_text": "Tìm và thay thế văn bản trong mô hình"
 }

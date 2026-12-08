@@ -28,6 +28,7 @@ mod e2e_ai_parity_em29;
 mod e2e_ai_parity_em31;
 mod e2e_ai_parity_gap_next;
 mod e2e_ai_family;
+mod e2e_ai_find_replace;
 mod e2e_ai_fam_param_parity;
 mod e2e_ai_foundations;
 mod e2e_ai_free;
