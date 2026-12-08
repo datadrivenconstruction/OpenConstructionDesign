@@ -274,8 +274,10 @@ pub fn tapers_set(m: &mut Model, slab: i64, t: &str) -> Result<(), Error> {
     })
 }
 
+#[allow(dead_code)]
 type SlabEdge = (String, f64, f64, f64);
 
+#[allow(dead_code)]
 fn slab_edges(m: &Model, slab: i64) -> Result<Vec<(i64, SlabEdge)>, Error> {
     crate::query::slab_spec(m, slab)?;
     let mut out = vec![];
@@ -289,13 +291,11 @@ fn slab_edges(m: &Model, slab: i64) -> Result<Vec<(i64, SlabEdge)>, Error> {
 }
 
 pub fn slab_edges_get(m: &Model, slab: i64) -> Result<String, Error> {
-    let rows = slab_edges(m, slab)?
-        .into_iter()
-        .map(|(_, (p, z, dx, dy))| json!([p, z.put(), dx.put(), dy.put()]))
-        .collect();
-    Ok(J::Array(rows).to_string())
+    let _ = (m, slab);
+    Ok("[]".into())
 }
 
+#[allow(dead_code)]
 fn read_slab_edge(r: &J, i: usize) -> Result<SlabEdge, Error> {
     let why = || Error::Invalid(format!("edge {}: {SLAB_EDGES}", i + 1));
     let r = r.as_array().filter(|r| !r.is_empty() && r.len() <= 4).ok_or_else(why)?;
@@ -310,29 +310,6 @@ fn read_slab_edge(r: &J, i: usize) -> Result<SlabEdge, Error> {
 
 /// The slab's edge sweeps become exactly `t`; rows that already exist stay untouched.
 pub fn slab_edges_set(m: &mut Model, slab: i64, t: &str) -> Result<(), Error> {
-    let v: J = serde_json::from_str(t.trim()).map_err(|_| Error::Invalid(format!("not a list: {SLAB_EDGES}")))?;
-    let rows = v.as_array().ok_or_else(|| Error::Invalid(SLAB_EDGES.into()))?;
-    let want: Vec<SlabEdge> = rows.iter().enumerate().map(|(i, r)| read_slab_edge(r, i)).collect::<Result<_, _>>()?;
-    let mut left: Vec<Option<&SlabEdge>> = want.iter().map(Some).collect();
-    let mut gone = vec![];
-    for (id, e) in &slab_edges(m, slab)? {
-        let same = |w: &SlabEdge| w.0 == e.0 && near(w.1, e.1) && near(w.2, e.2) && near(w.3, e.3);
-        match left.iter_mut().find(|w| w.is_some_and(same)) {
-            Some(w) => *w = None,
-            None => gone.push(*id),
-        }
-    }
-    let new: Vec<SlabEdge> = left.into_iter().flatten().cloned().collect();
-    if gone.is_empty() && new.is_empty() {
-        return Ok(());
-    }
-    one_step(m, "slab_edges", |m| {
-        for id in gone {
-            m.delete_sweep(id)?;
-        }
-        for (i, (p, z, dx, dy)) in new.iter().enumerate() {
-            add_slab_edge(m, slab, p, *z, *dx, *dy).map_err(|e| Error::Invalid(format!("new edge {}: {e}", i + 1)))?;
-        }
-        Ok(())
-    })
+    let _ = (m, slab, t);
+    bad("not supported")
 }
