@@ -2505,6 +2505,15 @@ impl LevelSheets {
     pub fn add(&self, m: &mut ddc_model::Model) -> Result<Vec<i64>, ddc_model::Error> {
         Ok(m.add_plan_sheets_to_set(&self.set, &self.tpl, &self.levels, self.scale, self.center)?.1)
     }
+
+    /// The same inside a transaction the caller holds (an assistant plan's Apply).
+    pub fn add_in(&self, m: &mut ddc_model::Model) -> Result<Vec<i64>, ddc_model::Error> {
+        let set = self.set.trim();
+        if set.is_empty() {
+            return Err(ddc_model::Error::Invalid("sheet set name is empty".into()));
+        }
+        Ok(m.plan_sheets_into_set(set, &self.tpl, &self.levels, self.scale, self.center)?.1)
+    }
 }
 
 /// The sheets "Sheets per level" would add now; None when every level's plan is on a sheet.
