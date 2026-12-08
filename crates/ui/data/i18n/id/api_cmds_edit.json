@@ -40,5 +40,6 @@
  "api.cmd.create_section": "Buat tampilan potongan sepanjang garis",
  "api.cmd.create_views": "Buat tampak sesuai arah mata angin atau salinan lembar",
  "api.cmd.edit_groups": "Buat, tempatkan, pisahkan, ubah, atau hapus grup elemen",
- "api.cmd.edit_boundary_links": "Tepi garis batas pelat, atap, plafon, atau shaft mengikuti dinding, atau dilepas"
+ "api.cmd.edit_boundary_links": "Tepi garis batas pelat, atap, plafon, atau shaft mengikuti dinding, atau dilepas",
+ "api.cmd.replace_text": "Cari dan ganti teks dalam model"
 }

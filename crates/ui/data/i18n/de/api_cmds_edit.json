@@ -47,5 +47,6 @@
  "api.cmd.edit_type": "Typ bearbeiten: Kopie, Name, Schichten, Umschlag, Parameter oder TGA-Größen",
  "api.cmd.create_views": "Ansichten nach Himmelsrichtungen oder eine Kopie eines Plans erstellen",
  "api.cmd.edit_groups": "Elementgruppen erstellen, platzieren, auflösen, ändern oder löschen",
- "api.cmd.edit_boundary_links": "Umrisskanten von Decken, Dächern, Unterdecken oder Schächten an Wände binden oder lösen"
+ "api.cmd.edit_boundary_links": "Umrisskanten von Decken, Dächern, Unterdecken oder Schächten an Wände binden oder lösen",
+ "api.cmd.replace_text": "Text im Modell suchen und ersetzen"
 }

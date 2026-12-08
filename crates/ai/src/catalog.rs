@@ -903,6 +903,23 @@ fn list_boundary_links() -> Schema {
     obj(vec![("host", sketch_host())])
 }
 
+pub const REPLACE_TEXT: &str = "replace_text";
+
+const REPLACE_TEXT_HELP: &str = "Plan: find and replace text across the model as Find and replace does with Replace all: notes, room names and numbers, marks, comments and text parameters. Pinned elements and locked values are left alone. Nothing to replace: no_effect.";
+
+fn replace_text() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("find", desc("The text to find", str_max(200))),
+        ("with", desc("The new text; empty removes what was found", str_max(200))),
+        ("match_case", opt(desc("Match upper and lower case (default false)", bool_()))),
+        ("whole_word", opt(desc("Whole words only (default false)", bool_()))),
+        ("category", opt(desc("Only this category: annotation or a parameter category such as wall, door, window, room", str_max(40)))),
+        ("level", opt(desc("Only elements and notes of this level: level:ID or the exact level name", str_max(80)))),
+    ])
+}
+
 fn list_groups() -> Schema {
     obj(vec![("group", opt(desc("group:ID or a name: only this group", str_max(80))))])
 }
@@ -2976,6 +2993,7 @@ static CATALOG: &[ToolSpec] = &[
     read("list_groups", "Element groups: id, name, and each instance with its level, centre and members (group_inst:ID, wall:5).", list_groups),
     read("list_boundary_links", "Edges of the outline sketch of a floor, roof, ceiling or shaft: index, ends, and for an edge that follows a wall its wall, offset and state (linked, source_lost, cannot_follow).", list_boundary_links),
     propose("edit_boundary_links", "Plan: outline edges that follow walls, as Pick walls, Whole loop, Re-pick and Unlink edge in the sketch and the floor's Unlink and Accept lost do. One undo step.", edit_boundary_links).plan_item().with_effect(Effect::Overwrites),
+    propose(REPLACE_TEXT, REPLACE_TEXT_HELP, replace_text).plan_item().with_effect(Effect::Overwrites),
     propose("edit_groups", "Plan: element groups as the Group commands make them: create, place an instance, ungroup, change the members of one instance (the others follow), delete a group without instances. One undo step.", edit_groups).plan_item().with_effect(Effect::Overwrites),
     propose("save_view3d", "Plan: save a named 3D view with its camera (target, distance, heading, elevation, projection), visual style and optional section box, as Save view in the 3D view does; a name already saved is replaced, delete: true removes it. One undo step.", save_view3d).plan_item().with_effect(Effect::Overwrites),
     propose("set_view_crop", "Plan: set or clear the crop region of a plan or section view, as view properties and the crop frame on the plan do; the view, its sheets and prints show only what is inside; a section or elevation also takes its far clip depth. One undo step.", set_view_crop).plan_item().with_effect(Effect::Overwrites).at_version(2),
@@ -3456,6 +3474,7 @@ mod tests {
             "set_project_units",
             "set_view_visibility",
             "edit_boundary_links",
+            "replace_text",
             "edit_groups",
             "save_view3d",
             "set_view_crop",
@@ -3713,6 +3732,7 @@ mod tests {
         "save_view3d",
         "edit_groups",
         "edit_boundary_links",
+        "replace_text",
         "merge_copy",
         "source_reimport",
     ];
