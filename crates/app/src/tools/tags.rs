@@ -71,12 +71,12 @@ pub fn host_at(ed: &Editor, p: V2, r: f64) -> Option<TagHost> {
 }
 
 /// Used numbers: opening tags or room numbers (host group of `h`).
-fn taken_marks(m: &ddc_model::Model, h: TagHost) -> std::collections::BTreeSet<String> {
+fn taken_marks(ed: &Editor, h: TagHost) -> std::collections::BTreeSet<String> {
     let sql = match h {
         TagHost::Room(_) => "SELECT number FROM room",
         _ => "SELECT CAST(value AS TEXT) FROM prop WHERE kind='opening' AND key='mark'",
     };
-    let Ok(mut st) = m.sql().prepare(sql) else {
+    let Ok(mut st) = ed.model.sql().prepare(sql) else {
         return Default::default();
     };
     let taken = st
@@ -89,20 +89,6 @@ fn taken_marks(m: &ddc_model::Model, h: TagHost) -> std::collections::BTreeSet<S
         })
         .unwrap_or_default();
     taken
-}
-
-/// The mark after `s` once `h` carries it: used numbers of the same group (openings / rooms)
-/// are skipped. The Number tool and the assistant's numbering share it.
-pub fn next_free(m: &ddc_model::Model, h: TagHost, s: &str) -> String {
-    let taken = taken_marks(m, h);
-    let mut next = ddc_model::next_mark(s);
-    for _ in 0..10_000 {
-        if !taken.contains(&next) {
-            break;
-        }
-        next = ddc_model::next_mark(&next);
-    }
-    next
 }
 
 /// Inline edit of a tag head (double click): the number/mark of a door, window or room, plus
@@ -464,7 +450,16 @@ impl AnnTool {
                 let f = OpFn(Arc::new(move |m| m.set_mark(h, &v)));
                 match ed.run_op(f) {
                     Ok(()) => {
-                        self.next = next_free(&ed.model, h, &s);
+                        // used numbers of the same group (openings / rooms) are skipped
+                        let taken = taken_marks(ed, h);
+                        let mut next = ddc_model::next_mark(&s);
+                        for _ in 0..10_000 {
+                            if !taken.contains(&next) {
+                                break;
+                            }
+                            next = ddc_model::next_mark(&next);
+                        }
+                        self.next = next;
                         AnnOut::Done(crate::tr(
                             "sketch_edit.num_ok",
                             &[("s", &s), ("next", &self.next)],
