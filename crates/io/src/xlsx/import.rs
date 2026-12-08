@@ -1467,8 +1467,6 @@ fn materials_edits(model: &Model, tab: &Tab, rep: &mut Report) -> Vec<Edit> {
         rowless.keys().filter(|n| !blank_names.contains(*n)).map(String::as_str).collect();
     gone.sort_unstable();
     let mut seen_rowless: HashSet<String> = HashSet::new();
-    // names this book creates: a second row of the same name is not made twice
-    let mut created: HashSet<String> = HashSet::new();
     let mut seen: HashSet<i64> = HashSet::new();
     let mut pend: Vec<Pending> = vec![];
     let dups = dup::Dups::plan(tab, &KeyDecisions::default());
@@ -1484,8 +1482,6 @@ fn materials_edits(model: &Model, tab: &Tab, rep: &mut Report) -> Vec<Edit> {
         if !dups.route(&mut row, rep, &mut seen) {
             continue;
         }
-        // a row without an id and without a material of its name: a new material
-        let mut fresh = false;
         let (id, old) = match id {
             Some(id) => {
                 let Some(old) = cur.get(&id) else {
@@ -1522,20 +1518,9 @@ fn materials_edits(model: &Model, tab: &Tab, rep: &mut Report) -> Vec<Edit> {
                     let why = super::msg::fill_template(super::msg::MAT_RENAMED.1, &args);
                     row.reject(rep, "name", why);
                     continue;
-                } else if name.is_empty() || name.chars().count() > 120 {
-                    row.reject(rep, "name", "material name must be 1..120 characters");
-                    continue;
-                } else if !created.insert(name.clone()) {
-                    let why = format!("material {name} is listed twice; row ignored");
-                    row.skip(rep, "name", why);
-                    continue;
                 } else {
-                    // read like an edit of the class defaults: a blank cell keeps the default,
-                    // a bad cell refuses the whole row (nothing half made)
-                    fresh = true;
-                    row.changed(rep, "id", String::new(), CREATED.into());
-                    row.changed(rep, "name", String::new(), name.clone());
-                    (0, ddc_model::material_defaults(&name))
+                    row.reject(rep, "id", "creating materials from a workbook is not supported");
+                    continue;
                 }
             }
         };
@@ -1552,7 +1537,7 @@ fn materials_edits(model: &Model, tab: &Tab, rep: &mut Report) -> Vec<Edit> {
             row.bad(rep, "name", "material name must be 1..120 characters");
             new.name = old.name.clone();
         }
-        if row.has("color") && !(fresh && row.cell("color").is_none()) {
+        if row.has("color") {
             if let Ok(t) = row.parse_text(rep, "color") {
                 match parse_color(&t.unwrap_or_default()) {
                     Err(why) => row.bad(rep, "color", why),
@@ -1567,7 +1552,7 @@ fn materials_edits(model: &Model, tab: &Tab, rep: &mut Report) -> Vec<Edit> {
                 }
             }
         }
-        if row.has("hatch") && !(fresh && row.cell("hatch").is_none()) {
+        if row.has("hatch") {
             if let Ok(t) = row.parse_text(rep, "hatch") {
                 // built-in keys in any case; a library hatch keeps its name as written
                 let t = t.map(|h| {
@@ -1602,9 +1587,6 @@ fn materials_edits(model: &Model, tab: &Tab, rep: &mut Report) -> Vec<Edit> {
         ];
         let mut vals = [new.density, new.conductivity, new.specific_heat];
         for (i, (key, cv)) in props.into_iter().enumerate() {
-            if fresh && row.cell(key).is_none() {
-                continue;
-            }
             let nv = row.num_opt(rep, key, cv, true);
             if nv != cv {
                 if let Some(v) = nv.filter(|v| *v < 0.0) {
