@@ -187,9 +187,8 @@ fn meta_change_all_stale() {
     assert!(ed.model.plan_changes(h).all);
 }
 
-/// The budget: 10 000 items against 1 000 changed rows in ≤ 20 ms.
-#[test]
-fn conflict_check_budget() {
+/// 10 000 items against 1 000 changed rows.
+fn big_check() -> (Vec<PlanItem>, Changes) {
     let items: Vec<PlanItem> = (0..10_000u32)
         .map(|i| {
             let ids: Vec<i64> = (0..3).map(|k| i64::from(i) * 3 + k).collect();
@@ -199,17 +198,30 @@ fn conflict_check_budget() {
         })
         .collect();
     let changed: Vec<i64> = (0..1_000i64).map(|k| (k * 7_919) % 30_000).collect();
-    let ch = changes(&[("wall", &changed), ("wall_qty", &changed)]);
+    (items, changes(&[("wall", &changed), ("wall_qty", &changed)]))
+}
+
+#[test]
+fn a_10k_item_plan_against_1k_changed_rows_finds_its_hits() {
+    let (items, ch) = big_check();
+    let n = conflicts(&items, &ch, &|_, _| false).len();
+    assert!(n >= 900, "{n}");
+}
+
+/// The budget: 10 000 items against 1 000 changed rows in ≤ 20 ms, best of 25, in a release
+/// build: the gate's release budgets job of ci.yml runs it.
+#[cfg(not(debug_assertions))]
+#[test]
+fn conflict_check_budget() {
+    let (items, ch) = big_check();
     let mut best = std::time::Duration::MAX;
-    let mut n = 0;
-    // the test binary runs other heavy tests on every core: the least of many samples is the
-    // cost of the check itself, a slower check raises every sample
     for _ in 0..25 {
         let t = std::time::Instant::now();
-        n = conflicts(&items, &ch, &|_, _| false).len();
+        let n = conflicts(&items, &ch, &|_, _| false).len();
         best = best.min(t.elapsed());
+        assert!(n >= 900, "{n}");
     }
-    assert!(n >= 900, "{n}");
+    println!("conflict check: best {best:?} of 25, budget 20 ms");
     assert!(best <= std::time::Duration::from_millis(20), "{best:?}");
 }
 

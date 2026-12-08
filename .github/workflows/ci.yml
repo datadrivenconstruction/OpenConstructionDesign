@@ -297,6 +297,36 @@ jobs:
           python tools/test_bundle_manifest.py
           python tools/test_web_entry.py
 
+  # Speed budgets the gate holds in a release build, best of their samples: one test binary.
+  release-budgets:
+    name: release budgets
+    needs: plan
+    if: needs.plan.outputs.done != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: toolchain
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+      - name: system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: perf-release
+          cache-workspace-crates: true
+          save-if: false
+      - name: conflict check budget
+        shell: bash
+        # an --exact filter that matches nothing passes: the run must name the test as ok
+        run: |
+          set -o pipefail
+          cargo test --locked --release -p ddc-app --lib -- --exact ai::conflict::tests::conflict_check_budget --nocapture 2>&1 | tee budget.log | tail -n 20
+          grep -q "^test ai::conflict::tests::conflict_check_budget ... ok" budget.log
+
   uq:
     name: uq quality bench (advisory)
     needs: plan
@@ -391,7 +421,7 @@ jobs:
   gate-ok:
     name: gate ok
     if: always()
-    needs: [plan, names, build, test, clippy, supply, wasm]
+    needs: [plan, names, build, test, clippy, supply, wasm, release-budgets]
     runs-on: ubuntu-latest
     steps:
       - shell: bash
@@ -402,7 +432,7 @@ jobs:
           # the long jobs are skipped together, and only when plan found the same commit green
           want=success
           if [ "${{ needs.plan.outputs.done }}" = true ]; then want=skipped; echo "already green, see plan"; fi
-          for r in "${{ needs.build.result }}" "${{ needs.test.result }}" "${{ needs.clippy.result }}" "${{ needs.wasm.result }}"; do
+          for r in "${{ needs.build.result }}" "${{ needs.test.result }}" "${{ needs.clippy.result }}" "${{ needs.wasm.result }}" "${{ needs.release-budgets.result }}"; do
             [ "$r" = "$want" ] || { echo "gate: $r"; exit 1; }
           done
 
