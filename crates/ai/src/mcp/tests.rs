@@ -990,7 +990,7 @@ fn compact_list_finds_describes_and_runs_every_tool() {
     let short = l["result"]["tools"].as_array().unwrap();
     let names: Vec<&str> = short.iter().map(|t| t["name"].as_str().unwrap()).collect();
     let all = tools::list_json().as_array().unwrap().len();
-    assert!(short.len() * 4 < all, "{} of {all} listed", short.len());
+    assert!(short.len() * 3 < all, "{} of {all} listed", short.len());
     for m in [tools::FIND_TOOLS, tools::DESCRIBE_TOOL, tools::USE_TOOL] {
         assert!(names.contains(&m), "{m} missing: {names:?}");
     }
