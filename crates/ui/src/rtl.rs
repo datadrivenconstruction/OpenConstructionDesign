@@ -113,15 +113,22 @@ fn mirror(c: char) -> char {
 const LRI: char = '\u{2066}';
 const PDI: char = '\u{2069}';
 
-/// Puts every number (digits with `- . / : ,` between them: a date, a time, a decimal, a range) into a
-/// left-to-right isolate. After an Arabic letter the bidi rules turn digits into Arabic numerals and the
-/// separators between them into neutrals, which then read right to left: 2020-01-10 came out as 10-01-2020.
+/// Puts a number that follows Arabic text (digits with `- . / : ,` between them: a date, a time, a decimal,
+/// a range) into a left-to-right isolate. After an Arabic letter the bidi rules turn digits into Arabic numerals and
+/// the separators between them into neutrals, which then read right to left: 2020-01-10 came out as 10-01-2020.
+/// After Hebrew or Latin the standard rules keep a number whole, and its place in the line stays theirs.
 fn isolate_numbers(line: &str) -> String {
     let cs: Vec<char> = line.chars().collect();
     let mut out = String::with_capacity(line.len() + 8);
-    let mut i = 0;
+    use unicode_bidi::{bidi_class, BidiClass};
+    let (mut i, mut after_arabic) = (0, false);
     while i < cs.len() {
-        if !cs[i].is_ascii_digit() {
+        if !cs[i].is_ascii_digit() || !after_arabic {
+            match bidi_class(cs[i]) {
+                BidiClass::AL => after_arabic = true,
+                BidiClass::L | BidiClass::R => after_arabic = false,
+                _ => {}
+            }
             out.push(cs[i]);
             i += 1;
             continue;
@@ -332,8 +339,9 @@ mod tests {
 
     #[test]
     fn a_sign_or_text_around_digits_is_not_swallowed() {
-        assert_eq!(isolate_numbers("a-5 b"), format!("a-{LRI}5{PDI} b"));
-        assert_eq!(isolate_numbers("5- x"), format!("{LRI}5{PDI}- x"));
+        assert_eq!(isolate_numbers("ب-5 b"), format!("ب-{LRI}5{PDI} b"));
+        assert_eq!(isolate_numbers("ب 5- x"), format!("ب {LRI}5{PDI}- x"));
+        assert_eq!(isolate_numbers("ب x 5"), "ب x 5", "a Latin word between ends the Arabic context");
         assert_eq!(isolate_numbers("no digits"), "no digits");
     }
 }
