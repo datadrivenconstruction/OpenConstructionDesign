@@ -372,6 +372,8 @@ pub fn edit_circuit(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
     let d = crate::circuit_edit::draft_in(&c.ed.model, id).map_err(|e| e.to_string())?;
     change.spec(d).map_err(|e| bad("circuit", &e))?;
     add_op(c, a, cx, PlanOp::Tool(ToolAct::EditCircuit { id, change }))
+}
+
 /// `set_view_phase`: the phase and phase filter of one view, through `Model::set_view_phase`,
 /// the call the phase window makes. A view or phase that is not there is refused by name.
 pub fn set_view_phase(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
