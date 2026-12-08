@@ -910,8 +910,22 @@ impl EditorApp {
                 self.view.refit();
                 self.sview.refit();
             }
-            // the whole project's units change only by the dialog's OK, never by the press
-            "mgr.units" => crate::units_win::open(ed),
+            "mgr.units" => {
+                let u = match ed.tool.units {
+                    Units::Metric => Units::Imperial,
+                    Units::Imperial => Units::Metric,
+                };
+                ed.set_units(u);
+                let key = match u {
+                    Units::Metric => "cmd_buttons.units.metric",
+                    Units::Imperial => "cmd_buttons.units.imperial",
+                };
+                let msg = self.sh.cat.t(key);
+                ed.status = Some(msg.clone());
+                // the toast's button switches back: the press is never a one-way door
+                let back = self.sh.cat.t("cmd_buttons.units.back");
+                self.sh.toasts.push_cmd(Level::Info, msg, back, "mgr.units");
+            }
             "mgr.autosave" => self.autosave_open = !self.autosave_open,
             "mgr.settings" => {
                 self.settings_open = true;
@@ -1199,7 +1213,6 @@ impl EditorApp {
         self.clean_screen_esc(ctx);
         self.table_esc(ctx);
         crate::clip_tools::frame(self, ctx);
-        crate::units_win::frame(self, ctx);
         crate::family_inplace::frame(self, ctx);
         crate::family_part_ask::frame(self, ctx);
         crate::ai::pump(self, ctx);
