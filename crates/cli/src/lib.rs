@@ -169,6 +169,25 @@ pub fn help() -> String {
     format!("{HELP_HEAD}{link}{HELP_TAIL}")
 }
 
+/// `ddc <cmd> --help`: that command's part of `help()`, so each command prints its own text.
+pub fn help_of(cmd: &str) -> Option<String> {
+    let all = help();
+    let head = format!("  ddc {cmd} ");
+    let (mut out, mut inside) = (String::new(), false);
+    for l in all.lines() {
+        if l.starts_with("  ddc ") {
+            inside = l.starts_with(&head);
+        } else if !l.starts_with("    ") {
+            inside = false;
+        }
+        if inside {
+            out += l;
+            out.push('\n');
+        }
+    }
+    (!out.is_empty()).then(|| format!("{out}\nOptions: --json, --quiet. `ddc --help` lists every command and the exit codes.\n"))
+}
+
 /// One finished step of a command, for the log.
 #[derive(Clone, Debug)]
 pub struct Step {
