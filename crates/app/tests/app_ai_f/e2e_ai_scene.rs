@@ -337,7 +337,7 @@ fn a_stair_in_the_scene_joins_the_storeys_and_opens_the_floor_above() {
 
 /// Every column of every row of `table`, as text.
 fn rows(ed: &Editor, table: &str) -> Vec<String> {
-    let mut st = ed.model.sql().prepare(&format!("SELECT * FROM {table} ORDER BY id")).unwrap();
+    let mut st = ed.model.sql().prepare(&format!("SELECT * FROM {table} ORDER BY rowid")).unwrap();
     let n = st.column_count();
     st.query_map([], |r| Ok((0..n).map(|i| format!("{:?}", r.get_ref(i).unwrap())).collect::<Vec<_>>().join("|")))
         .unwrap()
@@ -355,7 +355,7 @@ fn a_roof_or_mode_word_a_model_writes_builds_what_the_listed_word_builds() {
         let (mut s, reply, err) = call(&mut ed, h);
         assert!(!err, "{kind}, {mode}: {reply}");
         apply_and_check(&mut s, &mut ed);
-        (rows(&ed, "roof"), counts(&ed))
+        ([rows(&ed, "roof"), rows(&ed, "roof_vertex")].concat(), counts(&ed))
     };
     let want = built("gable", "merge");
     assert_eq!(built("Gabled", "Merge"), want);
