@@ -8,6 +8,7 @@ mod e2e_ai_common;
 #[path = "../e2e_common/mod.rs"]
 mod e2e_common;
 
+mod e2e_ai_body_height;
 mod e2e_ai_bulk;
 mod e2e_ai_edit_parity;
 mod e2e_ai_edit_parity_2;
