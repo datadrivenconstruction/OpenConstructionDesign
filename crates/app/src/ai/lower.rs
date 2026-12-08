@@ -1911,8 +1911,8 @@ fn lift_param(
 
 /// Section height of a run in millimetres: a positive finite number.
 fn run_height_mm(s: &str) -> Result<f64, String> {
-    match s.trim().parse::<f64>() {
-        Ok(h) if h.is_finite() && h > 0.0 => Ok(h),
+    match ddc_ui::numparse::parse(s.trim(), crate::units::ui_decimal_mark()) {
+        Ok(h) if h > 0.0 => Ok(h),
         _ => Err(format!("bad height_mm: {}; give a positive number of millimetres, such as 200", super::fmt::text(s))),
     }
 }
