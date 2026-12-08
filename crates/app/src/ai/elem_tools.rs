@@ -293,6 +293,7 @@ fn part_set(c: &mut Core, a: &J, cx: &CallCx<'_>, inst: i64, dim: PartDim) -> Re
 }
 
 fn mm_pair(field: &str, s: &str) -> Result<(f64, f64), String> {
+    // num-lint: millimetres typed in a tool call, dot-decimal
     let num = |t: &str| t.trim().parse::<f64>().map_err(|_| format!("{field} is '{s}'; give millimetres such as 200 (round) or 300x200"));
     match s.split_once(['x', 'X', '×']) {
         Some((w, h)) => Ok((num(w)?, num(h)?)),

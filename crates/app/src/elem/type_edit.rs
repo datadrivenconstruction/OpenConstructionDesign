@@ -206,6 +206,7 @@ fn value_of(s: &str) -> Option<Value> {
     if s.is_empty() {
         return None;
     }
+    // num-lint: a value typed in a tool call, dot-decimal
     Some(match s.parse::<f64>() {
         Ok(x) if x.is_finite() => Value::Real(x),
         _ => Value::Text(s.to_string()),
