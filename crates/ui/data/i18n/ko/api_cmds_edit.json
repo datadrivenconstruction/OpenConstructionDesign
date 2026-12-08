@@ -7,6 +7,7 @@
  "api.cmd.array_elements": "요소의 선형 또는 방사형 배열",
  "api.cmd.offset_wall": "지정한 거리만큼 벽을 평행 복사 (미터)",
  "api.cmd.split_wall": "한 점에서 벽을 둘로 분할",
+ "api.cmd.demolish_elements": "단계에서 요소 철거",
  "api.cmd.pin_elements": "요소 고정 또는 고정 해제",
  "api.cmd.flip_openings": "문과 창의 경첩 쪽 또는 여닫는 면 뒤집기",
  "api.cmd.create_level": "미터 단위 표고에 레벨 만들기",

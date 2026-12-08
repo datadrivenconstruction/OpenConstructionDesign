@@ -7,6 +7,7 @@
  "api.cmd.array_elements": "מערך לינארי או רדיאלי של אלמנטים",
  "api.cmd.offset_wall": "העתק מקביל של קיר במרחק במטרים",
  "api.cmd.split_wall": "פיצול קיר לשניים בנקודה",
+ "api.cmd.demolish_elements": "הריסת רכיבים בשלב",
  "api.cmd.pin_elements": "נעיצה או ביטול נעיצה של אלמנטים",
  "api.cmd.flip_openings": "היפוך צד הציר או כיוון הפתיחה של דלתות וחלונות",
  "api.cmd.create_level": "צור מפלס בגובה, במטרים",

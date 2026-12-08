@@ -7,6 +7,7 @@
  "api.cmd.array_elements": "Linjär eller radiell upprepning av element",
  "api.cmd.offset_wall": "Parallellkopia av en vägg på ett avstånd i meter",
  "api.cmd.split_wall": "Dela en vägg i två vid en punkt",
+ "api.cmd.demolish_elements": "Riv element i en fas",
  "api.cmd.pin_elements": "Lås eller lås upp element",
  "api.cmd.flip_openings": "Vänd gångjärnssidan eller vändningen på dörrar och fönster",
  "api.cmd.create_level": "Skapa en nivå på en höjd i meter",

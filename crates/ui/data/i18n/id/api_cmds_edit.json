@@ -7,6 +7,7 @@
  "api.cmd.array_elements": "Array linier atau radial dari elemen",
  "api.cmd.offset_wall": "Salinan sejajar dinding pada jarak dalam meter",
  "api.cmd.split_wall": "Bagi dinding menjadi dua di satu titik",
+ "api.cmd.demolish_elements": "Bongkar elemen dalam satu fase",
  "api.cmd.pin_elements": "Kunci atau lepas kunci elemen",
  "api.cmd.flip_openings": "Balik sisi engsel atau arah hadap pintu dan jendela",
  "api.cmd.create_level": "Buat level pada elevasi dalam meter",
