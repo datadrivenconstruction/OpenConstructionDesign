@@ -75,6 +75,8 @@ pub(crate) struct Probe {
     /// Another layer covers the control's centre (same order as `controls`): it does not show
     /// there, and the text at that place is the cover's.
     pub covered: Vec<bool>,
+    /// The layer each control is drawn on (same order as `controls`); None when not measured.
+    pub ctl_layer: Vec<Option<egui::LayerId>>,
     /// A person's own names drawn with a whole-text tooltip (`ui_kit::user_text_tip`): the
     /// only captions an ellipsis may cut.
     pub user: Vec<String>,
@@ -354,6 +356,7 @@ pub(crate) fn pass_on(
             l.hidden = fills.iter().any(|(n, r)| *n > i && r.contains(c));
         }
         seen.ctl_top = seen.controls.iter().map(|c| ctx.layer_id_at(c.rect.center())).collect();
+        seen.ctl_layer = seen.controls.iter().map(|c| layers.get(&c.id).map(|(own, _)| *own)).collect();
         seen.covered = std::iter::zip(&seen.controls, &seen.ctl_top)
             .map(|(c, top)| {
                 layers.get(&c.id).is_some_and(|(own, shown)| {
@@ -3195,6 +3198,7 @@ fn data_window(lang: Lang, which: &str) {
         canvas: vec![],
         ctl_top: vec![],
         covered: vec![],
+        ctl_layer: vec![],
         user: vec![],
         scrolls: vec![],
         hscrolls: vec![],
