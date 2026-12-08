@@ -340,6 +340,59 @@ fn curtain_w(m: &mut Model, id: i64, s: &ddc_model::CurtainSpec) -> Result<(), E
     })
 }
 
+/// The curtain window's edit of the wall as it opens now.
+fn curtain_now(m: &Model, id: i64) -> Result<ddc_geom::curtain_edit::CurtainEdit, Error> {
+    let l = m.curtain_layout(id)?;
+    crate::edit_bind::curtain_start(m.curtain_edit(id)?, &l)
+        .map(|x| x.1)
+        .ok_or_else(|| Error::Invalid(format!("curtain wall {id} has no axis")))
+}
+
+/// Panels that are not glazed, `i j type` by their first (bottom-left) cell.
+fn curtain_panels_r(m: &Model, id: i64) -> Result<String, Error> {
+    use ddc_geom::curtain_edit::PanelType;
+    let e = curtain_now(m, id)?;
+    let roots = e.cell_kinds();
+    let list: Vec<String> = e
+        .panel
+        .iter()
+        .filter(|(c, t)| **t != PanelType::Glazed && roots.get(c) == Some(t) && e.kind_of(**c) == **t)
+        .map(|(c, t)| format!("{} {} {}", c.0, c.1, t.as_str()))
+        .collect();
+    Ok(list.join("; "))
+}
+
+/// Sets every panel the list names, the others glazed, as the curtain window's type list does
+/// (`set_panel`, one saved edit).
+fn curtain_panels_w(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
+    use ddc_geom::curtain_edit::PanelType;
+    let start = curtain_now(m, id)?;
+    let mut want = vec![];
+    for item in t.split(';').map(str::trim).filter(|s| !s.is_empty() && *s != "none") {
+        let w: Vec<&str> = item.split_whitespace().collect();
+        let (Some(i), Some(j), Some(k)) = (
+            w.first().and_then(|x| x.parse::<usize>().ok()),
+            w.get(1).and_then(|x| x.parse::<usize>().ok()),
+            w.get(2).and_then(|x| PanelType::parse(&x.to_lowercase())),
+        ) else {
+            return bad(format!("{item}: give `column row type`, the type one of glazed, solid, empty, door, window"));
+        };
+        want.push(((i, j), k));
+    }
+    let mut e = start.clone();
+    let old: Vec<(usize, usize)> = e.panel.iter().filter(|(_, k)| **k != PanelType::Glazed).map(|(c, _)| *c).collect();
+    for c in old {
+        e.set_panel(c, PanelType::Glazed).map_err(Error::Invalid)?;
+    }
+    for (c, k) in want {
+        e.set_panel(c, k).map_err(|x| Error::Invalid(format!("{} {}: {x}", c.0, c.1)))?;
+    }
+    if e.cell_kinds() == start.cell_kinds() {
+        return Ok(());
+    }
+    m.save_curtain_edit(id, &e)
+}
+
 fn ceiling_w(m: &mut Model, id: i64, s: &ddc_model::CeilingSpec) -> Result<(), Error> {
     ceiling_edit(m, id, |x| *x = s.clone())
 }
@@ -936,6 +989,7 @@ pub static FIELDS: &[Field] = &[
     plain!("curtain_wall", "b", "point", "m", ["b", "bx", "by"], curtain_r, curtain_w, b),
     plain!("curtain_wall", "bulge", "number", ARC, ["bulge"], curtain_r, curtain_w, bulge),
     plain!("curtain_wall", "top", "path", "m, [along,height]", ["top", "top_profile"], curtain_r, curtain_w, top),
+    field!("curtain_wall", "panels", "list", "column row type; ... (glazed, solid, empty, door, window)", [], curtain_panels_r, curtain_panels_w),
     level!("mep_run", Model::mep_run, run_w),
     plain!("mep_run", "system", "int", "system id", ["system"], Model::mep_run, run_w, system),
     field!("mep_run", "dn", "int", "mm", ["dn"],

@@ -490,3 +490,30 @@ fn the_assistant_reshapes_every_kind_as_its_grip_does() {
         assert_eq!(rows(&a.core.ed.model), rows(&fx.ed.model), "{t} {role:?} -> {name} = {text}");
     }
 }
+
+#[test]
+fn curtain_panels_set_by_the_assistant_are_the_curtain_windows_edit() {
+    use ddc_geom::curtain_edit::PanelType;
+    let fx = fixture();
+    let id = fx.ids["curtain_wall"];
+    // by hand: the curtain window, a door at the bottom left, a solid panel above it, Apply
+    let mut p = crate::edit_bind::CurtainPanel::for_curtain(&fx.ed, id).expect("the curtain window opens");
+    p.edit.e.set_panel((0, 0), PanelType::Door).unwrap();
+    p.edit.e.set_panel((0, 1), PanelType::Solid).unwrap();
+    let mut hand = fixture().ed;
+    assert_eq!(p.flush(&mut hand).unwrap(), 1);
+    let want = hand.model.curtain_edit(id).unwrap().expect("the window saved its edit");
+
+    let mut r = PureRun::of_editor(&fx.ed, "curtain_panels");
+    set_one(&mut r, format!("curtain_wall:{id}"), "panels", "0 0 door; 0 1 Solid");
+    let m = &r.core.ed.model;
+    assert_eq!(m.curtain_edit(id).unwrap(), Some(want), "the same saved edit as the window");
+    let f = crate::elem::fields::FIELDS.iter().find(|f| f.table == "curtain_wall" && f.name == "panels").unwrap();
+    let text = (f.get)(m, id).unwrap();
+    assert_eq!(text, "0 0 door; 0 1 solid");
+
+    // a door that does not reach the bottom is refused with the window's reason
+    let mut r = PureRun::of_editor(&fx.ed, "curtain_door_up");
+    let o = r.call("elem_set", &json!({"title": "t", "ref": format!("curtain_wall:{id}"), "name": "panels", "value": "0 1 door"}));
+    assert!(o.is_error && o.text.contains("bottom"), "{}", o.text);
+}
