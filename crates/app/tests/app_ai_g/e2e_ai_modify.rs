@@ -11,7 +11,31 @@ use ddc_ai::ToolOutcome;
 use ddc_app::editor::Editor;
 use ddc_model::{Model, Spacing, Target};
 use e2e_ai_common::*;
-use e2e_common::{assert_same, dump_except};
+use e2e_common::{assert_same as assert_same_raw, dump_except, TableRows};
+
+/// A group keeps the clip of its elements, which names the model it was made in: masked here.
+fn mask_token(rows: Vec<TableRows>) -> Vec<TableRows> {
+    rows.into_iter()
+        .map(|(t, r)| {
+            let r = r
+                .into_iter()
+                .map(|mut x| {
+                    while let Some(i) = x.find("\\\"project\\\":\\\"mem-") {
+                        let from = i + "\\\"project\\\":\\\"".len();
+                        let to = x[from..].find("\\\"").map_or(x.len(), |e| from + e);
+                        x.replace_range(from..to, "mem");
+                    }
+                    x
+                })
+                .collect();
+            (t, r)
+        })
+        .collect()
+}
+
+fn assert_same(now: &[TableRows], want: &[TableRows], ctx: &str) {
+    assert_same_raw(&mask_token(now.to_vec()), &mask_token(want.to_vec()), ctx);
+}
 use serde_json::{json, Value as J};
 
 /// Two joined walls and one free wall; the ids are the same in every fixture.
@@ -441,6 +465,15 @@ fn grp_match_group_matches_the_group_command_and_ungroup_takes_it_back() {
 fn grp_match_match_properties_matches_the_command() {
     let prep = |m: &mut Model| {
         m.sql().execute("UPDATE wall SET height=5.0 WHERE id=2", []).unwrap();
+        // the raw write leaves the derived quantities behind: an axis edit rebuilds them
+        let (a, b): ((f64, f64), (f64, f64)) = m
+            .sql()
+            .query_row("SELECT ax,ay,bx,by FROM wall WHERE id=2", [], |r| {
+                Ok(((r.get(0)?, r.get(1)?), (r.get(2)?, r.get(3)?)))
+            })
+            .unwrap();
+        m.set_wall_axis(2, a, (b.0 + 1.0, b.1)).unwrap();
+        m.set_wall_axis(2, a, b).unwrap();
     };
     let height = |m: &Model| -> f64 {
         m.sql().query_row("SELECT height FROM wall WHERE id=2", [], |r| r.get(0)).unwrap()
