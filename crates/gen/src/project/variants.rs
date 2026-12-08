@@ -306,6 +306,25 @@ pub fn pair_min(axes: &[Axis], c: &[Variant]) -> Option<f64> {
     m
 }
 
+/// One variant's plain figures for a side-by-side table: floors, the ground floor and gross
+/// floor area (slab less its holes, as the site ratios count them), apartments, and the plot's
+/// coverage and floor-area ratio when the brief has a plot.
+fn figures(p: &GProject) -> J {
+    let m2 = |x: f64| (x * 10.0).round() / 10.0;
+    let slab = |s: &super::PStorey| super::site::slab_area(&s.layout);
+    let ground = p.storeys.first().map_or(0.0, slab);
+    let gross: f64 = p.storeys.iter().map(slab).sum();
+    let mut o = json!({"storeys": p.storeys.len(), "basements": p.basements.len(),
+                       "ground_floor_area_m2": m2(ground), "gross_floor_area_m2": m2(gross),
+                       "apartments": p.apartments});
+    for (k, v) in &p.metrics {
+        if matches!(*k, "coverage" | "floor_area_ratio") {
+            o[*k] = json!((v * 10_000.0).round() / 10_000.0);
+        }
+    }
+    o
+}
+
 /// The comparison the user and the assistant read: each variant's rule values, penalty per
 /// tier, the rules it changes against the best, and why it ranks lower (the goals that cost it
 /// more than the best).
@@ -335,7 +354,7 @@ pub fn compare(v: &Variants) -> J {
             let set: Map<String, J> = x.set.iter().cloned().collect();
             json!({"variant": i + 1, "rules": set, "changes_vs_best": differs,
                    "score": x.score.to_json()["tiers"], "penalty": x.score.to_json()["penalty"],
-                   "why_not_best": why_not})
+                   "why_not_best": why_not, "figures": figures(&x.project)})
         })
         .collect();
     json!({"variants": rows, "tried": v.tried, "refused": v.failed.len(),

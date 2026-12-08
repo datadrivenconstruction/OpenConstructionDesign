@@ -80,3 +80,30 @@ fn the_comparison_says_what_differs_and_why_it_ranks_lower() {
         assert!(r["why_not_best"].is_array() && r["score"]["strong"].is_number(), "{r}");
     }
 }
+
+#[test]
+fn the_comparison_gives_each_variant_its_floor_areas_and_site_ratios() {
+    let v = variants(&json!({"typology": "office", "floors": 2}), &VaryCfg::default()).unwrap();
+    let j = compare(&v);
+    for (r, c) in j["variants"].as_array().unwrap().iter().zip(&v.chosen) {
+        let f = &r["figures"];
+        assert_eq!(f["storeys"].as_u64(), Some(c.project.storeys.len() as u64), "{r}");
+        let ground = f["ground_floor_area_m2"].as_f64().unwrap_or(0.0);
+        let gross = f["gross_floor_area_m2"].as_f64().unwrap_or(0.0);
+        assert!(ground > 0.0 && gross > ground, "{f}");
+        assert!(f.get("floor_area_ratio").is_none(), "no plot, no ratio: {f}");
+    }
+    // a 60 x 40 m plot: the ratios are the areas over 2400 m2
+    let plot = json!({"typology": "office", "floors": 4,
+        "footprint": {"plot": [[0, 0], [60, 0], [60, 40], [0, 40]]},
+        "site": {"setbacks": [6, 3, 8, 3], "build_to": [0]}});
+    let v = variants(&plot, &VaryCfg { n: 1, ..VaryCfg::default() }).unwrap();
+    let f = &compare(&v)["variants"][0]["figures"];
+    let ground = f["ground_floor_area_m2"].as_f64().unwrap();
+    let gross = f["gross_floor_area_m2"].as_f64().unwrap();
+    let near = |ratio: &str, area: f64| {
+        (f[ratio].as_f64().unwrap() * 2400.0 - area).abs() <= 0.5 + area * 1e-3
+    };
+    assert!(near("coverage", ground) && near("floor_area_ratio", gross), "{f}");
+    assert_eq!(f["storeys"].as_u64(), Some(4), "{f}");
+}
