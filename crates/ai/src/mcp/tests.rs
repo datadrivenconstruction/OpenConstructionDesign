@@ -977,3 +977,47 @@ fn mcp_resources_list_read() {
         )]
     );
 }
+
+/// `?tools=compact`: a short list whose three meta tools reach every other tool; the plain
+/// address keeps the full list.
+#[test]
+fn compact_list_finds_describes_and_runs_every_tool() {
+    let (_h, mut c, seen) = start();
+    let full = c.request("tools/list", json!({})).unwrap().json();
+    assert_eq!(&full["result"]["tools"], tools::list_json());
+    c.path = "/mcp?tools=compact".to_string();
+    let l = c.request("tools/list", json!({})).unwrap().json();
+    let short = l["result"]["tools"].as_array().unwrap();
+    let names: Vec<&str> = short.iter().map(|t| t["name"].as_str().unwrap()).collect();
+    let all = tools::list_json().as_array().unwrap().len();
+    assert!(short.len() * 4 < all, "{} of {all} listed", short.len());
+    for m in [tools::FIND_TOOLS, tools::DESCRIBE_TOOL, tools::USE_TOOL] {
+        assert!(names.contains(&m), "{m} missing: {names:?}");
+    }
+    for n in &names {
+        assert!(tools::is_meta(n) || tools::find(n).is_some(), "{n} is not a tool");
+    }
+
+    let (found, is_error) = c.tool(tools::FIND_TOOLS, json!({"query": "door width"}));
+    assert!(!is_error, "{found}");
+    let hits = found["tools"].as_array().unwrap();
+    assert!(!hits.is_empty() && hits.len() <= crate::limits::MCP_FIND.us(), "{found}");
+    assert!(hits.iter().all(|h| tools::find(h["name"].as_str().unwrap()).is_some()), "{found}");
+    let (groups, _) = c.tool(tools::FIND_TOOLS, json!({}));
+    assert_eq!(groups["groups"].as_array().unwrap().len(), crate::toolset::groups().len());
+
+    let (d, is_error) = c.tool(tools::DESCRIBE_TOOL, json!({"name": "create_elements"}));
+    assert!(!is_error, "{d}");
+    assert_eq!(Some(&d["tool"]), tools::list_json().as_array().unwrap().iter().find(|t| t["name"] == "create_elements"));
+    let (_, is_error) = c.tool(tools::DESCRIBE_TOOL, json!({"name": "no_such_tool"}));
+    assert!(is_error);
+
+    let before = seen.load(Ordering::SeqCst);
+    let (r, is_error) = c.tool(tools::USE_TOOL, json!({"name": "get_context", "arguments": {}}));
+    assert!(!is_error, "{r}");
+    assert_eq!(r["tool"], "get_context", "the editor ran the named tool");
+    assert_eq!(seen.load(Ordering::SeqCst), before + 1);
+    let (_, is_error) = c.tool(tools::USE_TOOL, json!({"name": tools::USE_TOOL}));
+    assert!(is_error, "use_tool never runs itself");
+    assert_eq!(seen.load(Ordering::SeqCst), before + 1);
+}
