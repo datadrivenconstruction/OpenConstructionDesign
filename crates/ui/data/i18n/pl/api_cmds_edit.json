@@ -31,5 +31,8 @@
  "api.cmd.set_view_visibility": "Pokaż lub ukryj kategorię w widoku",
  "api.cmd.set_view_crop": "Ustaw lub usuń obszar kadrowania widoku",
  "api.cmd.set_view_props": "Zmień skalę, poziom szczegółowości, zasięg widoku, odcięcie dalekie lub szablon widoku",
- "api.cmd.create_section": "Utwórz widok przekroju wzdłuż linii"
+ "api.cmd.create_section": "Utwórz widok przekroju wzdłuż linii",
+ "api.cmd.add_dims": "Dodaj wymiary",
+ "api.cmd.tag_elements": "Oznacz elementy etykietami",
+ "api.cmd.add_annotation": "Dodaj notatkę lub adnotację"
 }

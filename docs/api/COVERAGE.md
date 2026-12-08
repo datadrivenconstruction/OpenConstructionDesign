@@ -45,24 +45,24 @@ Every interactive command is one row below, with one of these kinds.
 | `ann.cloud` | api | `add_revision_cloud` | revision cloud annotation |
 | `ann.detail` | api | `create_elements:anno` | detail region annotation |
 | `ann.detail_line` | gap | `m.add_anno` | detail line annotation |
-| `ann.dim` | gap | `m.add_dims` | linear dimension tool |
-| `ann.dim_angular` | gap | `m.add_dims` | angular dimension tool |
+| `ann.dim` | api | `add_dims` | linear dimension tool |
+| `ann.dim_angular` | api | `add_dims` | angular dimension tool |
 | `ann.dim_auto` | api | `annotate_plans` | auto dimensions for walls |
-| `ann.dim_chain` | gap | `m.add_dims` | dimension chain from walls |
-| `ann.dim_radial` | gap | `m.add_dims` | radial dimension tool |
-| `ann.leader` | gap | `m.add_anno` | leader annotation |
+| `ann.dim_chain` | api | `add_dims` | dimension chain from walls |
+| `ann.dim_radial` | api | `add_dims` | radial dimension tool |
+| `ann.leader` | api | `add_annotation` | leader annotation |
 | `ann.legend` | dialog |  | opens legends window; edits inside via add_legend |
 | `ann.measure_angle` | api | `measure_save:angle` | view measure tool; saves an angle |
 | `ann.measure_area` | api | `measure_save:area` | view measure tool; saves an area |
 | `ann.measure_distance` | api | `measure_save:distance` | view measure tool; saves a distance |
 | `ann.measure_gap` | api | `measure_save:clear` | view measure tool; saves a clearance |
 | `ann.number` | gap | `m.set_mark` | assigns element mark numbers |
-| `ann.region` | gap | `m.add_anno` | filled region annotation |
+| `ann.region` | api | `add_annotation` | filled region annotation |
 | `ann.spot_coord` | api | `create_elements:anno` | spot coordinate annotation |
 | `ann.spot_elev` | api | `create_elements:anno` | spot elevation annotation |
-| `ann.tag` | gap | `m.tag_element` | tags element |
+| `ann.tag` | api | `tag_elements` | tags element |
 | `ann.tag_all` | api | `annotate_plans` | tags all elements by category |
-| `ann.text` | gap | `m.add_anno` | text note annotation |
+| `ann.text` | api | `add_annotation` | text note annotation |
 | `app.ctx_tips` | session |  | toggles contextual tips |
 | `app.find` | dialog |  | opens find bar |
 | `app.help` | dialog |  | opens help |
