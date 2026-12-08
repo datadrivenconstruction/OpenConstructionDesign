@@ -68,7 +68,7 @@ pub fn cost_group(cat: &str, exterior: Option<bool>) -> &'static str {
         ("door" | "window", Some(true)) => "334",
         ("door" | "window", Some(false)) => "344",
         ("door" | "window", None) => "330",
-        ("slab", _) => "351",
+        ("slab", _) => "350",
         ("roof", _) => "361",
         ("ceiling", _) => "354",
         _ => "350",
