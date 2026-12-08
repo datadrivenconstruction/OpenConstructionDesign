@@ -194,12 +194,7 @@ pub(crate) fn geometry(db: &Connection, s: &RoofSpec) -> Result<Roof, Error> {
             r.get(0)
         })
         .map_err(|_| Error::Invalid(format!("roof: no level {}", s.level)))?;
-    let g = |e: ddc_geom::roof::RoofError| match e {
-        ddc_geom::roof::RoofError::BadSlope { edge } => Error::Geom(format!(
-            "roof: the slope of edge {edge} must be above 0 and below 89 degrees; leave the slope out for a flat edge"
-        )),
-        e => Error::Geom(format!("roof: {e:?}")),
-    };
+    let g = |e| Error::Geom(format!("roof: {e:?}"));
     match &s.kind {
         RoofKind::Footprint {
             ring,
