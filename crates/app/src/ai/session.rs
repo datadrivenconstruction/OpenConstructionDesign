@@ -585,6 +585,8 @@ pub struct Core {
     /// Realism findings the model had before this request's first draft step; the critic does not
     /// hand them back as tasks.
     pub critic_before: Option<critic_hook::Seen>,
+    /// The last whole-model critique by the change head it was taken at.
+    pub critic_seen: Option<(u64, critic_hook::Seen)>,
     /// The write, check, fix loop of family drafts; fresh at every request.
     pub fam_repair: ddc_ai::family_repair::RepairBook,
     /// Set while an external agent's `family_draft` runs: the draft is queued for the person.
@@ -2239,6 +2241,7 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
         critic_cycles: 0,
         critic_left: 0,
         critic_before: None,
+        critic_seen: None,
         fam_repair: Default::default(),
         fam_from_agent: false,
         quick: quick_of,
