@@ -50,11 +50,8 @@ mod e2e_ai_topo_pad_parity;
 mod e2e_ai_plant;
 mod e2e_ai_slab_arrow_parity;
 mod e2e_ai_sheet_eye;
-<<<<<<< HEAD
 mod e2e_ai_slab_shape_parity;
-=======
 mod e2e_ai_wall_location_parity;
->>>>>>> f88c448e0 (Wall location line through the element API and the bar)
 mod e2e_ai_steel;
 mod e2e_ai_tool_fuzz;
 mod e2e_ai_views_sheets;
