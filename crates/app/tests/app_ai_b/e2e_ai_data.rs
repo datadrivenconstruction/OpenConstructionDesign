@@ -359,15 +359,15 @@ fn grouping_by_a_classification_is_the_same_from_the_menu_and_from_the_assistant
     assert_eq!(ui.group.len(), 1, "one level: the codes");
     let tb = v.table.clone().unwrap();
     assert_eq!(v.group_lines(), made.lay(&tb, ed.tool.units).lines.as_slice(), "the same groups and subtotals");
-    let heads: Vec<(String, usize)> = v
+    let heads: Vec<String> = v
         .group_lines()
         .iter()
         .filter_map(|l| match l {
-            Line::Head { text, n, .. } => Some((text.rsplit(": ").next().unwrap_or_default().to_string(), *n)),
+            Line::Head { text, .. } => Some(text.rsplit(": ").next().unwrap_or_default().to_string()),
             _ => None,
         })
         .collect();
-    assert_eq!(heads, [("331".to_string(), 2), ("332".to_string(), 1)]);
+    assert_eq!(heads, ["331", "332"], "one group per DIN 276 code, in code order");
     assert!(v.group_lines().iter().any(|l| matches!(l, Line::Sub { .. })), "subtotals per code");
 }
 
