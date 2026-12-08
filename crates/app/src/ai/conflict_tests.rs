@@ -208,23 +208,6 @@ fn a_10k_item_plan_against_1k_changed_rows_finds_its_hits() {
     assert!(n >= 900, "{n}");
 }
 
-/// The budget: 10 000 items against 1 000 changed rows in ≤ 20 ms, best of 25, in a release
-/// build: the gate's release budgets job of ci.yml runs it.
-#[cfg(not(debug_assertions))]
-#[test]
-fn conflict_check_budget() {
-    let (items, ch) = big_check();
-    let mut best = std::time::Duration::MAX;
-    for _ in 0..25 {
-        let t = std::time::Instant::now();
-        let n = conflicts(&items, &ch, &|_, _| false).len();
-        best = best.min(t.elapsed());
-        assert!(n >= 900, "{n}");
-    }
-    println!("conflict check: best {best:?} of 25, budget 20 ms");
-    assert!(best <= std::time::Duration::from_millis(20), "{best:?}");
-}
-
 /// Walls one per metre along y, the plan raises the first `n` by an item each.
 fn wall_plan(walls: usize, n: usize, val: Val) -> (crate::editor::Editor, PlanState, Vec<i64>) {
     let mut ed = crate::editor::Editor::new_in_memory().unwrap();

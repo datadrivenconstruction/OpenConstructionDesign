@@ -297,7 +297,8 @@ jobs:
           python tools/test_bundle_manifest.py
           python tools/test_web_entry.py
 
-  # Speed budgets the gate holds in a release build, best of their samples: one test binary.
+  # Speed budgets the gate holds in a release build, best of their samples: only the test binary
+  # tests/release_budgets.rs is built, beside the other jobs.
   release-budgets:
     name: release budgets
     needs: plan
@@ -321,11 +322,11 @@ jobs:
           save-if: false
       - name: conflict check budget
         shell: bash
-        # an --exact filter that matches nothing passes: the run must name the test as ok
+        # a binary without the test passes: the run must name the test as ok
         run: |
           set -o pipefail
-          cargo test --locked --release -p ddc-app --lib -- --exact ai::conflict::tests::conflict_check_budget --nocapture 2>&1 | tee budget.log | tail -n 20
-          grep -q "^test ai::conflict::tests::conflict_check_budget ... ok" budget.log
+          cargo test --locked --release -p ddc-app --test release_budgets -- --nocapture 2>&1 | tee budget.log | tail -n 20
+          grep -q "^test release::conflict_check_budget ... ok" budget.log
 
   uq:
     name: uq quality bench (advisory)
