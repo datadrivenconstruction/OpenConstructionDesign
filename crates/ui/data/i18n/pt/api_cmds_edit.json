@@ -40,5 +40,6 @@
  "api.cmd.create_section": "Criar uma vista de corte ao longo de uma linha",
  "api.cmd.create_views": "Criar os alçados por orientação ou uma cópia de uma folha",
  "api.cmd.edit_groups": "Criar, colocar, desagrupar, alterar ou eliminar grupos de elementos",
- "api.cmd.edit_boundary_links": "Fazer as arestas do contorno de lajes, coberturas, tetos ou courettes seguir paredes, ou libertá-las"
+ "api.cmd.edit_boundary_links": "Fazer as arestas do contorno de lajes, coberturas, tetos ou courettes seguir paredes, ou libertá-las",
+ "api.cmd.replace_text": "Localizar e substituir texto no modelo"
 }

@@ -40,5 +40,6 @@
  "api.cmd.create_section": "Crea una vista di sezione lungo una linea",
  "api.cmd.create_views": "Creare i prospetti per orientamento o una copia di una tavola",
  "api.cmd.edit_groups": "Crea, posiziona, separa, modifica o elimina gruppi di elementi",
- "api.cmd.edit_boundary_links": "Far seguire i muri ai bordi del contorno di solai, tetti, controsoffitti o cavedi, o liberarli"
+ "api.cmd.edit_boundary_links": "Far seguire i muri ai bordi del contorno di solai, tetti, controsoffitti o cavedi, o liberarli",
+ "api.cmd.replace_text": "Trova e sostituisci testo nel modello"
 }

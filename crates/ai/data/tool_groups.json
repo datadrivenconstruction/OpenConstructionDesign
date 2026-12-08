@@ -58,7 +58,9 @@
     {"name": "groups", "on_demand": true, "about": "element groups: list, create, place, ungroup, change members, delete",
      "tools": ["list_groups", "edit_groups"]},
     {"name": "links", "on_demand": true, "about": "outline edges of floors, roofs, ceilings and shafts that follow walls: list, link, unlink, accept lost",
-     "tools": ["list_boundary_links", "edit_boundary_links"]}
+     "tools": ["list_boundary_links", "edit_boundary_links"]},
+    {"name": "text", "on_demand": true, "about": "find and replace text across the model: notes, room names and numbers, marks, text parameters",
+     "tools": ["replace_text"]}
   ],
   "intents": [
     {"groups": ["station"], "words": ["metro", "subway", "underground station", "station box", "platform", "concourse",

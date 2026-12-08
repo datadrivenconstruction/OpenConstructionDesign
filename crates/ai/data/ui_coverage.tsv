@@ -173,7 +173,7 @@ e3d.unjoin	api	join_geometry:unjoin	3D pick; unjoins two elements
 edit.copy	clipboard	-	copy selection to clipboard
 edit.copy_params	clipboard	-	copy wall/opening params to clip
 edit.cut	api	delete_elements	clip copy then delete selection
-edit.find_replace	gap	m.replace_text	dialog; confirm replaces text in model
+edit.find_replace	api	replace_text	dialog; confirm replaces text in model
 edit.flip_facing	api	flip_openings	flip opening facing side
 edit.flip_hand	api	flip_openings	flip opening hand
 edit.paste	api	copy_elements	paste clipboard elements at cursor
