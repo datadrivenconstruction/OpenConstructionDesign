@@ -378,3 +378,61 @@ fn shots_ai_workspace() {
         }
     }
 }
+
+/// The way-back hint shows over the model, top centre, clear of the chat; no toast in the
+/// chat's corner; gone once its time is up.
+#[test]
+fn the_way_back_hint_sits_over_the_model_and_hides() {
+    let mut bad = vec![];
+    for size in SIZES {
+        let mut s = Shell::new(Lang::En, size);
+        s.settle();
+        s.app.run(CMD);
+        let p = s.settle();
+        let a = &s.app;
+        let back = super::super::chrome::LAYOUT_BACK;
+        if a.sh.toasts.live.iter().any(|t| t.command.as_deref() == Some(back)) {
+            bad.push(format!("{size:?}: the layout toast is up in the chat's corner"));
+        }
+        let name = a.layout_name(&a.workspace());
+        let model = a.chrome.fold.canvas.expect("model drawn");
+        let chat_left = size.0 - fit(egui::vec2(size.0, size.1)).chat_w;
+        match p.spans.iter().find(|(t, _)| t.contains(&name)) {
+            None => bad.push(format!("{size:?}: no hint naming {name:?}")),
+            Some((_, r)) => {
+                if (r.center().x - model.center().x).abs() > model.width() / 4.0 || r.top() > model.top() + 64.0 {
+                    bad.push(format!("{size:?}: hint {r:?} not at the top centre of {model:?}"));
+                }
+                if r.right() > chat_left || !model.contains_rect(*r) {
+                    bad.push(format!("{size:?}: hint {r:?} leaves the model {model:?}"));
+                }
+            }
+        }
+        // its time is up
+        s.app.chrome.ai_hint = Some(0.0);
+        let p = s.settle();
+        if s.app.chrome.ai_hint.is_some() || p.spans.iter().any(|(t, _)| t.contains(&name)) {
+            bad.push(format!("{size:?}: hint still shown after {HINT_S} s"));
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// The checks have the strip under the model: the chat offers no Checks tab there, and gets it
+/// back on leaving.
+#[test]
+fn the_chat_drops_its_checks_tab_in_the_workspace() {
+    let mut s = Shell::new(Lang::En, (1920.0, 1080.0));
+    crate::ai::ui::tests_modes::connect();
+    s.settle();
+    let (checks, dialog) = (s.app.sh.cat.t("ai.tab.checks"), s.app.sh.cat.t("ai.tab.dialog"));
+    let named = |p: &Probe, l: &str| p.spans.iter().any(|(t, r)| t == l && r.left() > 1920.0 - 520.0);
+    s.app.run(CMD);
+    let p = s.settle();
+    assert!(named(&p, &dialog), "the chat has its tabs");
+    assert!(!named(&p, &checks), "Checks tab twice");
+    s.app.run(CMD);
+    crate::ai::ui::ws_leave(&mut s.app, "pinned", true);
+    let p = s.settle();
+    assert!(named(&p, &checks), "Checks tab back outside the workspace");
+}

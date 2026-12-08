@@ -484,6 +484,8 @@ const MAX_AUTO_CONTINUES: u32 = ddc_ai::limits::AUTO_CONTINUES.u32v();
 #[derive(Default)]
 pub struct PanelUi {
     init: bool,
+    /// The AI workspace shows the checks in its strip under the model: the chat drops that tab.
+    pub checks_strip: bool,
     /// The floating card: place, mode and what it draws this frame.
     pub card: card::CardUi,
     /// Point-and-ask mode: a pick in a view fills its context, the next question carries it.
@@ -2455,6 +2457,7 @@ pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
     let mut hot: Option<Vec<ElKey>> = None;
     let strip;
     let width = app.prefs.ai_panel_w.clamp(PANEL_W.0, PANEL_W.1);
+    st.checks_strip = app.in_ai_workspace();
     let palette_open = app.sh.palette.open;
     let view3d = app.view3d;
     // any canvas tool (plan builders, dimensions, sections, 3D edits) keeps its own Esc
