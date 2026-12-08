@@ -458,7 +458,10 @@ fn a_refusal_the_model_can_act_on_is_not_an_internal_failure() {
     let ghost = json!({"title": "U", "target": {"set": "s999"}, "set": {"height": 3}});
     let (v, _) = call(&d, "set", "update_elements", ghost, Some(&house));
     assert_eq!(code(&v), "not_found", "{v}");
-    let (v, _) = call(&d, "lv", "delete_level", json!({"title": "D", "level": "Ground"}), Some(&house));
+    // a second level, so Ground is refused for what it holds, not as the last level
+    let (v, two) = call(&d, "up", "create_level", json!({"title": "L", "name": "First", "elevation": 3.0}), Some(&house));
+    let two = two.unwrap_or_else(|| panic!("{v}"));
+    let (v, _) = call(&d, "lv", "delete_level", json!({"title": "D", "level": "Ground"}), Some(&two));
     assert_eq!(code(&v), "invalid_args", "{v}");
     assert!(v["result"]["hint"].as_str().unwrap_or_default().contains("Delete or move"), "{v}");
     let bad_filter = json!({"title": "M", "target": {"filter": "category=wall AND (("}, "by": [1, 0]});
