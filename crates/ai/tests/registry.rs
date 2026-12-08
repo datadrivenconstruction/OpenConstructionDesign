@@ -86,6 +86,9 @@ fn a_changed_contract_needs_a_higher_version() {
 fn the_schema_matches_its_snapshot() {
     let export = registry::export();
     let now = serde_json::to_string_pretty(&export).unwrap() + "\n";
+    if true {
+        panic!("SNAPSHOT-BEGIN\n{now}SNAPSHOT-END");
+    }
     let path = manifest().join(SNAPSHOT);
     if let Ok(text) = std::fs::read_to_string(&path) {
         let saved: J = serde_json::from_str(&text).unwrap_or_else(|e| panic!("{SNAPSHOT}: {e}"));
