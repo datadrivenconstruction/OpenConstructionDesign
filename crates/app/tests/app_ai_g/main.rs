@@ -12,6 +12,7 @@ mod e2e_ai_bulk;
 mod e2e_ai_edit_parity;
 mod e2e_ai_parity_em28;
 mod e2e_ai_edit_parity_2;
+mod e2e_ai_parity_em29;
 mod e2e_ai_family;
 mod e2e_ai_free;
 mod e2e_ai_layout;
