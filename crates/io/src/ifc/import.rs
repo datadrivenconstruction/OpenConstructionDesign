@@ -8,6 +8,7 @@
 mod circuits;
 mod commit;
 mod fit;
+mod foreign;
 mod gsolid;
 pub use gsolid::PSolid;
 mod host_voids;
@@ -428,6 +429,8 @@ pub struct PZone {
 
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct Plan {
+    /// Source entities and relations the plan has no place for.
+    pub foreign: Vec<crate::ifc::foreign::Unit>,
     /// Materials with a colour or physical values; they become rows only when the name is new.
     pub materials: Vec<PMaterial>,
     pub levels: Vec<PLevel>,
@@ -2400,6 +2403,7 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
     pl.report.ramps = pl.ramps.len();
     pl.report.railings = pl.railings.len();
     pl.report.footings = pl.footings.len() + pl.strip_footings.len();
+    pl.foreign = foreign::collect(f, &mut rd, &units, &pl);
     Ok(pl)
 }
 

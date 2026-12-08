@@ -695,12 +695,15 @@ impl Pass<'_> {
             let Some(set) = a.get(5).and_then(Value::as_ref) else {
                 continue;
             };
-            if f.type_of(set) != Some("IFCPROPERTYSET") {
+            let quantities = f.type_of(set) == Some("IFCELEMENTQUANTITY");
+            if f.type_of(set) != Some("IFCPROPERTYSET") && !quantities {
                 continue;
             }
             let Some(name) = f.str_at(set, 2) else {
                 continue;
             };
+            // a quantity set never merges with a property set of the same name
+            let name = if quantities { format!("Q:{name}") } else { name.to_string() };
             let owners = refs_of(a.get(4));
             let exclusive = owners.len() == 1 && uses[&set] == 1;
             for o in owners {
@@ -709,7 +712,7 @@ impl Pass<'_> {
                     rel,
                     exclusive,
                 };
-                table.entry((o, name.to_string())).or_default().push(u);
+                table.entry((o, name.clone())).or_default().push(u);
             }
         }
         for v in table.values_mut() {
@@ -783,12 +786,15 @@ impl Pass<'_> {
         }
     }
 
+    /// The properties of a property set, the quantities of a quantity set.
+    fn members(&self, set: u32) -> Vec<u32> {
+        let ix = if self.f.type_of(set) == Some("IFCELEMENTQUANTITY") { 5 } else { 4 };
+        refs_of(self.f.args(set).get(ix))
+    }
+
     /// Names of the properties of property set `set`.
     fn prop_names(&self, set: u32) -> HashSet<&str> {
-        refs_of(self.f.args(set).get(4))
-            .into_iter()
-            .filter_map(|p| self.f.str_at(p, 0))
-            .collect()
+        self.members(set).into_iter().filter_map(|p| self.f.str_at(p, 0)).collect()
     }
 
     /// Several sets of one name that one element owns alone become one: the lowest id keeps
@@ -803,7 +809,7 @@ impl Pass<'_> {
             };
             let mut names = self.prop_names(keep);
             for u in own {
-                for p in refs_of(f.args(u.set).get(4)) {
+                for p in self.members(u.set) {
                     match f.str_at(p, 0) {
                         Some(n) if names.insert(n) => e.extend.entry(keep).or_default().push(p),
                         _ => {
@@ -942,7 +948,7 @@ pub(super) fn apply(
     file_name: &str,
     salt: &str,
 ) -> Result<(String, Vec<String>), String> {
-    apply_kept(text_in, opts, file_name, salt, &Kept::new())
+    apply_kept(text_in, opts, file_name, salt, &Kept::new(), &[])
 }
 
 /// [`apply`]; imported elements get back the types of their file (`kept`).
@@ -952,7 +958,10 @@ pub(super) fn apply_kept(
     file_name: &str,
     salt: &str,
     kept: &Kept,
+    foreign: &[crate::ifc::foreign::Unit],
 ) -> Result<(String, Vec<String>), String> {
+    let merged = super::foreign::apply(text_in, foreign)?;
+    let text_in: &str = &merged;
     let f = StepFile::parse(text_in.as_bytes()).map_err(|e| format!("post-pass: {e}"))?;
     let body = text_in
         .strip_suffix(TRAILER)

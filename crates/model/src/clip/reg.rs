@@ -198,6 +198,7 @@ pub(super) const EXCLUDED: &[(&str, &str)] = &[
     ("ext_ref", "a copy has no source identity"),
     ("ext_ref_v7", "a copy has no source identity"),
     ("ext_part", "a copy has no source identity"),
+    ("ifc_foreign", "a copy has no source identity"),
     ("src_base", "source provenance"),
     ("src_base_prev", "source provenance"),
     ("src_batch", "source provenance"),

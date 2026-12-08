@@ -210,6 +210,10 @@ CREATE TABLE IF NOT EXISTS ext_ref(source TEXT NOT NULL DEFAULT '', guid TEXT NO
 -- GlobalId of its parent element and a part key; the exporter writes them back.
 CREATE TABLE IF NOT EXISTS ext_part(source TEXT NOT NULL, parent TEXT NOT NULL, part TEXT NOT NULL,
     guid TEXT NOT NULL, PRIMARY KEY(source, parent, part));
+-- Source entities and relations the model has no rows for (see io::ifc::foreign), kept as JSON
+-- and written back on export.
+CREATE TABLE IF NOT EXISTS ifc_foreign(source TEXT NOT NULL, key TEXT NOT NULL, kind TEXT NOT NULL,
+    body TEXT NOT NULL, PRIMARY KEY(source, key));
 CREATE TABLE IF NOT EXISTS mesh(id INTEGER PRIMARY KEY, level INTEGER, category TEXT NOT NULL,
     name TEXT NOT NULL, positions BLOB NOT NULL, indices BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS prop(kind TEXT NOT NULL, ref INTEGER NOT NULL, key TEXT NOT NULL,
