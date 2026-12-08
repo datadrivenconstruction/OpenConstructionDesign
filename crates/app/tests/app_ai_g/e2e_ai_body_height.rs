@@ -66,17 +66,7 @@ fn add_mesh(ed: &mut Editor) -> i64 {
         [3, 4, 7],
     ];
     let mesh = Mesh { face_of: vec![0; triangles.len()], positions, triangles };
-    let (pb, ib) = ddc_model::mesh_blobs(&mesh);
-    let level = ed.level;
-    ed.model
-        .batch_walls("e2e_body_height_mesh", |db| {
-            db.execute(
-                "INSERT INTO mesh(level,category,name,positions,indices) VALUES (?1,'generic','m',?2,?3)",
-                (level, pb, ib),
-            )?;
-            Ok(db.last_insert_rowid())
-        })
-        .unwrap()
+    ed.model.add_mesh(Some(ed.level), "generic", "m", &mesh).unwrap()
 }
 
 fn fixture(build: fn(&mut Editor) -> i64) -> (Editor, i64) {
