@@ -36,7 +36,7 @@ applied as one undo step and saved to --out (never over --project).
                queued. Each call's answer is reported. With --out the whole list is applied as one
                undo step; if any call fails nothing is applied or saved.
   where        ddc tool list marks every tool: cli (runs here) or window (needs the images of the
-               open window; not available in ddc tool)
+               open window, or only changes its view: show, isolate, color; not available in ddc tool)
 
 Element filter: a tool argument named filter (or target) takes one text, the same words as
 the editor's search box:
@@ -197,7 +197,9 @@ fn batch_calls(text: &str) -> Result<Vec<Value>, String> {
 /// tier a command-line call reaches.
 pub fn where_runs(s: &ToolSpec) -> &'static str {
     let ceiling = ddc_ai::registry::mode_ceiling(Mode::Propose);
-    if catalog::allowed_at(s, ceiling, false) {
+    if s.kind == catalog::Kind::View {
+        "window"
+    } else if catalog::allowed_at(s, ceiling, false) {
         "cli"
     } else if catalog::allowed_at(s, ceiling, true) {
         "window"
@@ -207,10 +209,9 @@ pub fn where_runs(s: &ToolSpec) -> &'static str {
 }
 
 /// The tools a command-line call reaches: the chat's catalog at the proposing tier, without
-/// the tools that need images.
+/// the tools that need images or only change what the open window shows.
 fn tools() -> Vec<&'static ToolSpec> {
-    let ceiling = ddc_ai::registry::mode_ceiling(Mode::Propose);
-    catalog::catalog().iter().filter(|s| catalog::allowed_at(s, ceiling, false)).collect()
+    catalog::catalog().iter().filter(|s| where_runs(s) == "cli").collect()
 }
 
 fn is_read(s: &ToolSpec) -> bool {
@@ -314,8 +315,14 @@ const CHAT_ONLY: &str = "makes an image, so it runs in the chat only; sheets on 
 /// A catalog tool above the tier a command line runs at.
 const NOT_HERE: &str = "not offered by ddc tool, it runs in the chat only";
 
+/// What a command line does instead of a tool that only changes the open window's view.
+const VIEW_ONLY: &str = "only changes what the open window shows (selection, hiding, colors), which a command line has no window for; to find the elements use: ddc tool query_elements";
+
 /// Why a catalog tool is missing from `tools()`.
 fn why_not_here(name: &str) -> &'static str {
+    if catalog::find(name).is_some_and(|s| s.kind == catalog::Kind::View) {
+        return VIEW_ONLY;
+    }
     let images = [catalog::VIEW_SNAPSHOT, catalog::RENDER_PLAN, catalog::RENDER_3D, catalog::RENDER_SHEET, catalog::GET_REFERENCE];
     if images.contains(&name) {
         CHAT_ONLY
