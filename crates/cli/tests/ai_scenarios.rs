@@ -120,7 +120,8 @@ fn scenarios() -> Vec<(&'static str, Vec<Step>)> {
                 ok("describe_category", json!({"cat": "window"})),
                 ok("list_types", json!({"cat": "window"})),
                 ok("create_elements", json!({"title": "Window", "cat": "window", "items": [{"wall": "wall:1", "along": 1.0, "width": 1.0, "height": 1.2, "sill": 0.9}]})),
-                ok("update_elements", json!({"title": "Wider", "target": {"filter": "category=window"}, "set": {"width": 1.5}})),
+                ok("update_elements", json!({"title": "Wider", "target": {"refs": ["window:2"]}, "set": {"width": 1.3}})),
+                bad("update_elements", json!({"title": "Wider", "target": {"filter": "category=window"}, "set": {"width": 1.5}})),
             ],
         ),
         (
@@ -339,22 +340,85 @@ fn wall_volume(project: &Path) -> f64 {
     g.as_array().unwrap().iter().find(|x| x["key"] == "wall").map(|x| x["volume"].as_f64().unwrap()).unwrap_or(-1.0)
 }
 
+/// Volume of each wall of the project, by reference.
+fn wall_volumes(project: &Path) -> Vec<(String, f64)> {
+    let p = project.to_string_lossy().into_owned();
+    let (v, _) = ddc(&["tool", "query_elements", r#"{"filter":"category=wall","limit":200}"#, "--project", &p]);
+    let rows = v["result"]["rows"].as_array().unwrap_or_else(|| panic!("{v}")).clone();
+    rows.iter()
+        .map(|r| {
+            let id = r[0].as_str().unwrap().to_string();
+            let q = json!({"group_by": "category", "target": {"refs": [id]}}).to_string();
+            let (v, _) = ddc(&["tool", "quantities", &q, "--project", &p]);
+            (id, v["result"]["groups"][0]["volume"].as_f64().unwrap_or_else(|| panic!("{v}")))
+        })
+        .collect()
+}
+
 #[test]
 fn a_roof_without_an_offset_on_a_walled_level_sits_on_top_of_the_walls_by_either_tool() {
     let (d, house) = fresh("roof");
     let before = wall_volume(&house);
     assert!(before > 5.0, "{before}");
+    let each = wall_volumes(&house);
+    // a roof on the walls takes no wall below its own top; the facades under the eaves keep
+    // theirs exactly, and walls under the slope may rise to it (the roof trim rule)
+    let not_cut = |saved: &Path, tool: &str| {
+        let now = wall_volumes(saved);
+        assert_eq!(now.len(), each.len(), "{tool}: {now:?}");
+        for ((id, b), (_, a)) in each.iter().zip(&now) {
+            assert!(*a >= b - 1e-6, "{tool}: the roof cut {id}: {b} -> {a}");
+        }
+        let kept = each.iter().zip(&now).filter(|(b, a)| (a.1 - b.1).abs() < 1e-6).count();
+        assert!(kept >= 4, "{tool}: the eave walls carry the roof unchanged: {each:?} -> {now:?}");
+    };
     let scene = json!({"title": "Roof", "roofs": [{"level": "Ground", "polygon": rect(0.0, 0.0, 12.0, 4.0)}]});
     let (v, saved) = call(&d, "scene", "author_scene", scene, Some(&house));
     let saved = saved.unwrap_or_else(|| panic!("{v}"));
-    assert!((wall_volume(&saved) - before).abs() < 1e-6, "the roof cut the walls");
+    assert!(wall_volume(&saved) >= before - 1e-6, "the roof cut the walls");
+    not_cut(&saved, "author_scene");
     let one = json!({"title": "Roof", "cat": "roof", "level": "Ground", "items": [{"ring": rect(0.0, 0.0, 12.0, 4.0), "slope": 30}]});
     let (v, saved) = call(&d, "one", "create_elements", one, Some(&house));
     let saved = saved.unwrap_or_else(|| panic!("{v}"));
-    assert!((wall_volume(&saved) - before).abs() < 1e-6, "the roof cut the walls");
+    assert!(wall_volume(&saved) >= before - 1e-6, "the roof cut the walls");
+    not_cut(&saved, "create_elements");
     let low = json!({"title": "Roof", "cat": "roof", "level": "Ground", "items": [{"ring": rect(0.0, 0.0, 12.0, 4.0), "slope": 30, "offset": 0}]});
     let (_, saved) = call(&d, "low", "create_elements", low, Some(&house));
     assert!(wall_volume(&saved.unwrap()) < before - 1.0, "an offset given is kept");
+}
+
+#[test]
+fn widening_every_window_is_refused_naming_each_window_and_what_it_hits() {
+    let (d, house) = fresh("wide");
+    let w = json!({"title": "Window", "cat": "window", "items": [{"wall": "wall:1", "along": 1.0, "width": 1.0, "height": 1.2, "sill": 0.9}]});
+    let (v, one) = call(&d, "one", "create_elements", w, Some(&house));
+    let one = one.unwrap_or_else(|| panic!("{v}"));
+    let wide = json!({"title": "Wider", "target": {"filter": "category=window"}, "set": {"width": 1.5}});
+    let (v, saved) = call(&d, "wide", "update_elements", wide, Some(&one));
+    assert!(saved.is_none() && code(&v) == "invalid_args", "{v}");
+    let t = text(&v);
+    assert!(t.contains("window:2 cannot take this size") && t.contains("past the wall"), "{v}");
+    assert!(t.contains("it would overlap door:1"), "the neighbour is named as a reference: {v}");
+}
+
+#[test]
+fn a_wall_hung_fixture_is_hosted_on_the_nearest_wall() {
+    let (d, house) = fresh("wc");
+    let wc = json!({"title": "WC", "items": [{"family": "WC", "type": "Floor 650", "at": [5.0, 1.0]}]});
+    let (v, saved) = call(&d, "wc", "place_fixtures", wc, Some(&house));
+    let saved = saved.unwrap_or_else(|| panic!("{v}"));
+    let made = v["result"]["created"][0].as_str().unwrap_or_else(|| panic!("{v}")).to_string();
+    let p = saved.to_string_lossy().into_owned();
+    let (e, _) = ddc(&["tool", "get_element", &json!({"ref": made}).to_string(), "--project", &p]);
+    let (lo, hi) = (&e["result"]["bbox"]["min"], &e["result"]["bbox"]["max"]);
+    let n = |v: &Value, i: usize| v[i].as_f64().unwrap_or_else(|| panic!("{e}"));
+    // the walls by (5, 1): the facade y=0 and the partition x=4, both 0.1 m thick
+    let on_facade = (n(lo, 1) - 0.05).abs() < 0.02 && n(lo, 0) > 4.0 && n(hi, 0) < 8.0;
+    let on_partition = (n(lo, 0) - 4.05).abs() < 0.02 && n(lo, 1) > 0.0 && n(hi, 1) < 4.0;
+    assert!(on_facade || on_partition, "the WC stands against a wall face: {e}");
+    let far = json!({"title": "WC", "items": [{"family": "WC", "type": "Floor 650", "at": [30.0, 30.0]}]});
+    let (v, saved) = call(&d, "far", "place_fixtures", far, Some(&house));
+    assert!(saved.is_none() && code(&v) == "invalid_args" && text(&v).contains("hangs on a wall"), "{v}");
 }
 
 #[test]
@@ -394,7 +458,10 @@ fn a_refusal_the_model_can_act_on_is_not_an_internal_failure() {
     let ghost = json!({"title": "U", "target": {"set": "s999"}, "set": {"height": 3}});
     let (v, _) = call(&d, "set", "update_elements", ghost, Some(&house));
     assert_eq!(code(&v), "not_found", "{v}");
-    let (v, _) = call(&d, "lv", "delete_level", json!({"title": "D", "level": "Ground"}), Some(&house));
+    // a second level, so Ground is refused for what it holds, not as the last level
+    let (v, two) = call(&d, "up", "create_level", json!({"title": "L", "name": "First", "elevation": 3.0}), Some(&house));
+    let two = two.unwrap_or_else(|| panic!("{v}"));
+    let (v, _) = call(&d, "lv", "delete_level", json!({"title": "D", "level": "Ground"}), Some(&two));
     assert_eq!(code(&v), "invalid_args", "{v}");
     assert!(v["result"]["hint"].as_str().unwrap_or_default().contains("Delete or move"), "{v}");
     let bad_filter = json!({"title": "M", "target": {"filter": "category=wall AND (("}, "by": [1, 0]});
