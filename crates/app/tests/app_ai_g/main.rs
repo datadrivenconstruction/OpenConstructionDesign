@@ -25,6 +25,7 @@ mod e2e_ai_em31;
 mod e2e_ai_parity_em29;
 mod e2e_ai_parity_em31;
 mod e2e_ai_family;
+mod e2e_ai_fam_param_parity;
 mod e2e_ai_free;
 mod e2e_ai_layout;
 mod e2e_ai_lines;

@@ -231,6 +231,8 @@ pub enum ToolStep {
     ElemCreate { table: &'static str, items: Vec<serde_json::Map<String, serde_json::Value>> },
     ElemSet { table: &'static str, id: i64, name: String, value: String, scope: ddc_model::TypeScope },
     ElemType { table: &'static str, id: i64, to: Option<i64>, new_name: Option<String> },
+    /// A family parameter of component `inst`, written as the Properties panel writes it.
+    FamParam { inst: i64, fid: i64, name: String, text: String },
     Mate { a: (i64, String), b: (i64, String) },
     AddSystems(Vec<(String, ddc_model::SystemKind)>),
     SizeSystem { system: i64, sizes: Vec<ddc_model::MepSize> },
@@ -642,6 +644,10 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
         ToolStep::ElemCreate { table, items } => super::elem_create::run(m, *table, items),
         ToolStep::ElemSet { table, id, name, value, scope } => {
             crate::elem::api::set(m, table, *id, name, value, scope)?;
+            Ok(vec![])
+        }
+        ToolStep::FamParam { inst, fid, name, text } => {
+            crate::fam_params_ui::commit_param(m, *inst, *fid, name, text)?;
             Ok(vec![])
         }
         ToolStep::ElemType { table, id, to, new_name } => {

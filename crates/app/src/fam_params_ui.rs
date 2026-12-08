@@ -31,14 +31,19 @@ struct View {
     types: TypesTable,
 }
 
-fn read(m: &Model, id: i64) -> Option<View> {
-    let s = m.component(id).ok()?;
-    let fid = m
-        .families()
+/// The family of a component instance.
+pub fn family_of(m: &Model, id: i64) -> Option<i64> {
+    let ctype = m.component(id).ok()?.ctype;
+    m.families()
         .ok()?
         .into_iter()
         .map(|f| f.0)
-        .find(|f| m.comp_types(*f).is_ok_and(|t| t.iter().any(|t| t.0 == s.ctype)))?;
+        .find(|f| m.comp_types(*f).is_ok_and(|t| t.iter().any(|t| t.0 == ctype)))
+}
+
+fn read(m: &Model, id: i64) -> Option<View> {
+    let s = m.component(id).ok()?;
+    let fid = family_of(m, id)?;
     Some(View {
         fid,
         ctype: s.ctype,
