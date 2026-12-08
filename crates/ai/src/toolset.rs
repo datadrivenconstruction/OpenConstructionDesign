@@ -519,7 +519,62 @@ pub fn chat_schemas(mode: Mode, images: bool, loaded: &BTreeSet<String>) -> Vec<
     // single tools come last: a loaded one only appends
     let single = |s: &&ToolSpec| loaded.contains(s.name) && group_of(s.name).is_some_and(|g| !loaded.contains(g));
     out.extend(catalog::catalog().iter().filter(ok).filter(single).map(wire));
+    share_repeats(&mut out);
     out
+}
+
+/// A sub-schema of at least this many characters that an earlier tool of the request already
+/// carries is sent once; `help <tool>` still returns every schema whole.
+const SHARE_MIN: usize = 200;
+
+/// Replaces each large sub-schema that repeats one of an earlier tool (the `target` selector of
+/// twenty tools, the `spec` of generate_project and deliver_project) by a pointer to it. Only
+/// earlier tools are pointed to, so a group loaded later never changes what came before.
+fn share_repeats(tools: &mut [ToolSchema]) {
+    fn walk(n: &mut J, path: &str, seen: &mut BTreeMap<String, String>) {
+        let Some(o) = n.as_object() else {
+            return;
+        };
+        let sized = o.contains_key("properties") || o.contains_key("items") || o.contains_key("oneOf");
+        if sized {
+            let key = n.to_string();
+            if key.len() >= SHARE_MIN {
+                if let Some(first) = seen.get(&key) {
+                    let mut r = serde_json::Map::new();
+                    if let Some(t) = n.get("type") {
+                        r.insert("type".into(), t.clone());
+                    }
+                    r.insert("description".into(), J::String(format!("Same as {first}")));
+                    *n = J::Object(r);
+                    return;
+                }
+                seen.insert(key, path.to_string());
+            }
+        }
+        if let Some(p) = n.get_mut("properties").and_then(J::as_object_mut) {
+            for (k, x) in p.iter_mut() {
+                walk(x, &format!("{path}.{k}"), seen);
+            }
+        }
+        if let Some(x) = n.get_mut("items") {
+            walk(x, &format!("{path}[]"), seen);
+        }
+        if let Some(a) = n.get_mut("oneOf").and_then(J::as_array_mut) {
+            for (i, x) in a.iter_mut().enumerate() {
+                walk(x, &format!("{path}#{i}"), seen);
+            }
+        }
+    }
+    let mut seen = BTreeMap::new();
+    for t in tools.iter_mut().filter(|t| !is_meta(&t.name)) {
+        let name = t.name.clone();
+        // the top object of a tool is never replaced; its fields are
+        if let Some(p) = t.input_schema.get_mut("properties").and_then(J::as_object_mut) {
+            for (k, x) in p.iter_mut() {
+                walk(x, &format!("{name}.{k}"), &mut seen);
+            }
+        }
+    }
 }
 
 /// The schema of `undo_last`; not part of the catalog, so agents outside never see it.
