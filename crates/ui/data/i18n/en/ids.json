@@ -11,7 +11,7 @@
  "ids.load": "Load IDS…",
  "ids.load_tip": "Read a buildingSMART IDS 1.0 file (.ids); it is kept with the project",
  "ids.loaded": "IDS: {name}",
- "ids.more": "and {n} more; ask the assistant for the full list",
+ "ids.more": "and {n} more; ask the AI assistant for the full list",
  "ids.none": "No IDS loaded",
  "ids.none_required": "The IDS requires such elements, but the model has none",
  "ids.pass": "Pass",

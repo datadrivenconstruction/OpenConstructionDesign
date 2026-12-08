@@ -10,7 +10,7 @@ use ddc_io::ids::{self, Ids, Report, SpecResult};
 use serde_json::{json, Value as J};
 
 /// Failing elements listed per specification unless the call asks otherwise.
-const LIMIT: usize = 20;
+const LIMIT: usize = ddc_ai::limits::IDS_FAILS.us();
 
 pub const BASIS: &str = "IDS checks only that the listed information is present and well-formed \
 on the elements as the IFC export names them. Passing is not proof of code compliance.";
