@@ -25,6 +25,9 @@ mod e2e_ai_materials;
 mod e2e_ai_opening_array;
 mod e2e_ai_modify;
 mod e2e_ai_modify_mass;
+}
+
+mod e2e_ai_opening_along;
 mod e2e_ai_plant;
 mod e2e_ai_sheet_eye;
 mod e2e_ai_steel;
