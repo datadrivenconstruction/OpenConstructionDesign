@@ -1252,8 +1252,18 @@ impl Core {
         for q in &mut qty {
             q.key = fmt::visible(&q.key);
         }
-        // no visible change means no undo step: the run_op would have nothing to record
-        let compiled = if diff.is_empty() {
+        // no visible change means no undo step: the run_op would have nothing to record; a
+        // verified mark is such a write that the card has no row for (`value_src` is not diffed)
+        let marks = self.plan.steps.iter().flat_map(|s| s.1.iter()).any(|s| {
+            matches!(
+                s,
+                super::exec::ModelStep::Tool {
+                    step: super::modify_plan::ToolStep::Cover(super::cover_cmds::CoverOp::Verify { .. }),
+                    ..
+                }
+            )
+        });
+        let compiled = if diff.is_empty() && !marks {
             CompiledPlan {
                 base_head: self.live_head,
                 steps: Arc::new(vec![]),

@@ -10,7 +10,7 @@ use ddc_ai::registry::{self, ErrorCode};
 use ddc_ai::ToolOutcome;
 use ddc_app::editor::Editor;
 use ddc_model::value_src::{SrcKind, ValueSrc};
-use ddc_model::{Model, ParamSpec, ParamType, RailingHost, RailingSpec, RampSpec, RoomSpec, SepSpec, ZoneSpec};
+use ddc_model::{Model, PVal, ParamSet, ParamSpec, ParamType, RailingHost, RailingSpec, RampSpec, RoomSpec, SepSpec, ZoneSpec};
 use e2e_ai_common::*;
 use e2e_common::{assert_same, dump_except};
 use serde_json::{json, Value as J};
@@ -158,7 +158,10 @@ fn a_lock_is_set_read_back_refused_twice_and_undone() {
 #[test]
 fn verify_marks_the_assistant_values_and_has_no_effect_when_none_is_left() {
     let (mut ed, _) = fixture();
-    with_param(&mut ed);
+    let param = with_param(&mut ed);
+    // a mark counts only while the cell holds a value
+    let set = ParamSet { param, kind: "wall".into(), id: 1, value: Some(PVal::Text("EI 60".into())) };
+    ed.model.set_param_values(&[set]).unwrap();
     let src = ValueSrc::ai(SrcKind::Ai, 100, "s1", "s1#1", "set the fire rating");
     ed.model.record_value_src(&[("wall", 1, "Fire")], &src).unwrap();
     assert_eq!(ed.model.unverified_ai().unwrap().len(), 1);
