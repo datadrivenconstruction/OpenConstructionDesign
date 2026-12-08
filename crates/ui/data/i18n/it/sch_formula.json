@@ -118,6 +118,7 @@
  "sch.ui.groups_n": "Gruppi: {n}",
  "sch.ui.group_by": "Raggruppa per (l'ordine di selezione definisce i livelli)",
  "sch.ui.subtotals": "Subtotali",
+ "sch.ui.group_by_class": "Per classificazione, con subtotali",
  "sch.ui.ungroup": "Rimuovi raggruppamento",
  "sch.ui.formulas": "Formule",
  "sch.ui.formula_help": "Colonna = espressione: [Length] * [Height], round(x; 2), if(a > b, 1, 0)",

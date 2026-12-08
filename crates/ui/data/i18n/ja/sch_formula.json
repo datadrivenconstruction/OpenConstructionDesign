@@ -118,6 +118,7 @@
  "sch.ui.groups_n": "グループ: {n}",
  "sch.ui.group_by": "グループ化 (チェックした順にレベルが決まります)",
  "sch.ui.subtotals": "小計",
+ "sch.ui.group_by_class": "分類ごと(小計付き)",
  "sch.ui.ungroup": "グループ化を解除",
  "sch.ui.formulas": "数式",
  "sch.ui.formula_help": "列 = 式: [Length] * [Height], round(x; 2), if(a > b, 1, 0)",

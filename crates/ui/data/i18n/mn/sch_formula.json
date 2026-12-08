@@ -118,6 +118,7 @@
  "sch.ui.groups_n": "Бүлэг: {n}",
  "sch.ui.group_by": "Бүлэглэх (тэмдэглэсэн дараалал түвшинг тогтооно)",
  "sch.ui.subtotals": "Дэд нийлбэр",
+ "sch.ui.group_by_class": "Ангиллаар, завсрын дүнтэй",
  "sch.ui.ungroup": "Бүлэглэлтийг арилгах",
  "sch.ui.formulas": "Томьёо",
  "sch.ui.formula_help": "Багана = илэрхийлэл: [Урт] * [Өндөр], round(x; 2), if(a > b, 1, 0)",

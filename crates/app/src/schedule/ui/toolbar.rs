@@ -459,8 +459,19 @@ impl View {
         let ti = self.cat.index();
         let t = &mut self.tabs[ti];
         let mut regroup = false;
+        let systems = crate::schedule::extra::classification_cols(cols);
+        let mut by_class: Option<String> = None;
         keep_open_menu(resp).show(|ui| {
             ui.set_min_width(control::DROPDOWN_W);
+            if !systems.is_empty() {
+                ui.label(th.rich(ddc_ui::theme::Role::Section, &crate::tr("sch.ui.group_by_class", &[])));
+                for (sys, _) in &systems {
+                    if widgets::menu_item(ui, th, sys, "", MenuTone::Normal, true).clicked() {
+                        by_class = Some(sys.clone());
+                    }
+                }
+                widgets::menu_divider(ui, th);
+            }
             ui.label(th.rich(
                 ddc_ui::theme::Role::Section,
                 &crate::tr("sch.ui.group_by", &[]),
@@ -499,6 +510,10 @@ impl View {
         });
         if regroup {
             self.dirty = true;
+        }
+        if let Some(sys) = by_class {
+            // the menu lists only systems the table has
+            let _ = self.group_by_classification(&sys, u);
         }
     }
 

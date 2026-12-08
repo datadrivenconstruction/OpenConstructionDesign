@@ -118,6 +118,7 @@
  "sch.ui.groups_n": "گروه‌ها: {n}",
  "sch.ui.group_by": "گروه‌بندی بر اساس (ترتیب تیک زدن سطوح را مشخص می‌کند)",
  "sch.ui.subtotals": "جمع‌های جزئی",
+ "sch.ui.group_by_class": "بر اساس طبقه‌بندی، با جمع‌های جزء",
  "sch.ui.ungroup": "حذف گروه‌بندی",
  "sch.ui.formulas": "فرمول‌ها",
  "sch.ui.formula_help": "ستون = عبارت: [Length] * [Height]، round(x; 2)، if(a > b, 1, 0)",

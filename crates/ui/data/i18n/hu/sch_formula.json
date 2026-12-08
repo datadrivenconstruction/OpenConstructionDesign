@@ -118,6 +118,7 @@
  "sch.ui.groups_n": "Csoportok: {n}",
  "sch.ui.group_by": "Csoportosítás (a bejelölés sorrendje adja a szinteket)",
  "sch.ui.subtotals": "Részösszegek",
+ "sch.ui.group_by_class": "Osztályozás szerint, részösszegekkel",
  "sch.ui.ungroup": "Csoportosítás megszüntetése",
  "sch.ui.formulas": "Képletek",
  "sch.ui.formula_help": "Oszlop = kifejezés: [Hossz] * [Magasság], round(x; 2), if(a > b, 1, 0)",

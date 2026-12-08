@@ -118,6 +118,7 @@
  "sch.ui.groups_n": "Mga grupo: {n}",
  "sch.ui.group_by": "Pagpangkatin ayon sa (ang pagkakasunod ng pagtsek ang magtatakda ng mga antas)",
  "sch.ui.subtotals": "Mga subtotal",
+ "sch.ui.group_by_class": "Ayon sa klasipikasyon, may mga subtotal",
  "sch.ui.ungroup": "Alisin ang pagpapangkat",
  "sch.ui.formulas": "Mga formula",
  "sch.ui.formula_help": "Column = ekspresyon: [Length] * [Height], round(x; 2), if(a > b, 1, 0)",

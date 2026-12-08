@@ -42,6 +42,35 @@ pub fn param_kind(t: ParamType) -> (K, E) {
     }
 }
 
+/// Classification systems that are columns of a table, from project parameters
+/// `Classification.<system>`: (system, column key), in column order.
+pub fn classification_cols(cols: &[super::Col]) -> Vec<(String, String)> {
+    cols.iter()
+        .filter(|c| c.key.starts_with("p:"))
+        .filter_map(|c| {
+            let rest = c.title.strip_prefix(ddc_model::CLASSIFICATION_PREFIX)?;
+            // the title may end in a unit or "(per type)"
+            let sys = rest.split([',', '(']).next().unwrap_or(rest).trim();
+            (!sys.is_empty()).then(|| (sys.to_string(), c.key.clone()))
+        })
+        .collect()
+}
+
+/// The column of `system` (case and spaces ignored); an empty `system` takes the first one.
+pub fn classification_col(cols: &[super::Col], system: &str) -> Result<String, String> {
+    let all = classification_cols(cols);
+    let norm = |s: &str| s.chars().filter(|c| !c.is_whitespace()).collect::<String>().to_lowercase();
+    let want = norm(system.strip_prefix(ddc_model::CLASSIFICATION_PREFIX).unwrap_or(system));
+    if let Some((_, k)) = all.iter().find(|(s, _)| want.is_empty() || norm(s) == want) {
+        return Ok(k.clone());
+    }
+    if all.is_empty() {
+        return Err("no classification here: add a project parameter Classification.<system> (DIN276, Uniclass...) for this category".into());
+    }
+    let have: Vec<&str> = all.iter().map(|(s, _)| s.as_str()).collect();
+    Err(format!("no classification {system} here; present: {}", have.join(", ")))
+}
+
 pub fn param_title(d: &ParamDef, ru: impl AsLang) -> String {
     let mut s = d.spec.name.clone();
     if d.spec.ptype == ParamType::Number && !d.spec.unit.trim().is_empty() {

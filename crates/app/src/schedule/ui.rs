@@ -247,6 +247,19 @@ impl View {
             .map_or(vec![], |tb| totals(tb, &self.ord));
     }
 
+    /// One click of the groups menu: rows grouped by the codes of a classification `system`,
+    /// with subtotals per code. The assistant's `create_schedule` `classification` lays out the same.
+    pub fn group_by_classification(&mut self, system: &str, u: Units) -> Result<(), String> {
+        let tb = self.table.as_ref().filter(|tb| tb.cat == self.cat).ok_or("no schedule table")?;
+        let key = super::extra::classification_col(&tb.cols, system)?;
+        let t = &mut self.tabs[self.cat.index()];
+        t.group = vec![key];
+        t.subtotals = true;
+        self.dirty = true;
+        self.reorder(u);
+        Ok(())
+    }
+
     pub fn visible_cols(&self) -> Vec<usize> {
         let t = &self.tabs[self.cat.index()];
         let n = self.table.as_ref().map_or(0, |tb| tb.cols.len());

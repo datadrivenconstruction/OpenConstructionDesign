@@ -118,6 +118,7 @@
  "sch.ui.groups_n": "समूह: {n}",
  "sch.ui.group_by": "समूह बनाएँ (चिह्नित करने का क्रम स्तर तय करता है)",
  "sch.ui.subtotals": "उप-कुल",
+ "sch.ui.group_by_class": "वर्गीकरण के अनुसार, उप-योग सहित",
  "sch.ui.ungroup": "समूहन हटाएँ",
  "sch.ui.formulas": "फ़ॉर्मूले",
  "sch.ui.formula_help": "कॉलम = व्यंजक: [Length] * [Height], round(x; 2), if(a > b, 1, 0)",

@@ -118,6 +118,7 @@
  "sch.ui.groups_n": "Rühmi: {n}",
  "sch.ui.group_by": "Rühmita (märkimise järjekord määrab tasemed)",
  "sch.ui.subtotals": "Vahesummad",
+ "sch.ui.group_by_class": "Klassifikatsiooni järgi, vahesummadega",
  "sch.ui.ungroup": "Eemalda rühmitus",
  "sch.ui.formulas": "Valemid",
  "sch.ui.formula_help": "Veerg = avaldis: [Length] * [Height], round(x; 2), if(a > b, 1, 0)",

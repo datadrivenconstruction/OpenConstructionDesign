@@ -118,6 +118,7 @@
  "sch.ui.groups_n": "קבוצות: {n}",
  "sch.ui.group_by": "קיבוץ לפי (סדר הסימון קובע את הרמות)",
  "sch.ui.subtotals": "תתי־סיכומים",
+ "sch.ui.group_by_class": "לפי סיווג, עם סיכומי ביניים",
  "sch.ui.ungroup": "הסרת קיבוץ",
  "sch.ui.formulas": "נוסחאות",
  "sch.ui.formula_help": "עמודה = ביטוי: [Length] * [Height], round(x; 2), if(a > b, 1, 0)",

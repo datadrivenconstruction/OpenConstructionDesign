@@ -118,6 +118,7 @@
  "sch.ui.groups_n": "Топтор: {n}",
  "sch.ui.group_by": "Топтоо (белгилөө тартиби деңгээлдерди түзөт)",
  "sch.ui.subtotals": "Аралык жыйынтыктар",
+ "sch.ui.group_by_class": "Классификация боюнча, аралык жыйынтыктар менен",
  "sch.ui.ungroup": "Топтоону алып салуу",
  "sch.ui.formulas": "Формулалар",
  "sch.ui.formula_help": "Мамыча = туюнтма: [Length] * [Height], round(x; 2), if(a > b, 1, 0)",

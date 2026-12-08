@@ -118,6 +118,7 @@
  "sch.ui.groups_n": "Групи: {n}",
  "sch.ui.group_by": "Групиране по (редът на отметките определя нивата)",
  "sch.ui.subtotals": "Междинни суми",
+ "sch.ui.group_by_class": "По класификация, с междинни суми",
  "sch.ui.ungroup": "Премахване на групирането",
  "sch.ui.formulas": "Формули",
  "sch.ui.formula_help": "Колона = израз: [Length] * [Height], round(x; 2), if(a > b, 1, 0)",

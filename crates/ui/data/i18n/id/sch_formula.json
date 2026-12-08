@@ -118,6 +118,7 @@
  "sch.ui.groups_n": "Grup: {n}",
  "sch.ui.group_by": "Kelompokkan menurut (urutan centang menentukan tingkatnya)",
  "sch.ui.subtotals": "Subtotal",
+ "sch.ui.group_by_class": "Menurut klasifikasi, dengan subtotal",
  "sch.ui.ungroup": "Hapus pengelompokan",
  "sch.ui.formulas": "Formula",
  "sch.ui.formula_help": "Kolom = ekspresi: [Length] * [Height], round(x; 2), if(a > b, 1, 0)",

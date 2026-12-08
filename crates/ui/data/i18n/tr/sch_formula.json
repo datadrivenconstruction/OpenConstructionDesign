@@ -118,6 +118,7 @@
  "sch.ui.groups_n": "Grup: {n}",
  "sch.ui.group_by": "Grupla (işaretleme sırası düzeyleri belirler)",
  "sch.ui.subtotals": "Ara toplamlar",
+ "sch.ui.group_by_class": "Sınıflandırmaya göre, ara toplamlarla",
  "sch.ui.ungroup": "Gruplamayı kaldır",
  "sch.ui.formulas": "Formüller",
  "sch.ui.formula_help": "Kolon = ifade: [Uzunluk] * [Yükseklik], round(x; 2), if(a > b, 1, 0)",

@@ -264,6 +264,7 @@ fn export_schedule() -> Schema {
         ("columns", opt(desc("Column keys or titles; none: all", arr_max(str_(), 24)))),
         ("group", opt(desc("One group column; for more levels use group_by", str_()))),
         ("group_by", opt(desc("Up to three group levels, outermost first", arr_max(str_(), 3)))),
+        ("classification", opt(desc("Classification system to group by, outermost, with subtotals, as the groups menu does: DIN276, Uniclass...; empty: the first one", str_()))),
         ("sort", opt(obj(vec![("col", str_()), ("desc", opt(bool_()))]))),
         ("filters", opt(desc("Column to the text typed in that column's filter row: wood, >=2, !x", map()))),
         ("subtotals", opt(bool_())),
@@ -474,6 +475,7 @@ fn create_schedule() -> Schema {
         ("title", opt(str_max(80))),
         ("columns", opt(desc("Column keys or titles to show; none: all", arr_max(str_(), 24)))),
         ("group_by", opt(desc("Up to three group levels, outermost first", arr_max(str_(), 3)))),
+        ("classification", opt(desc("Classification system to group by, outermost, with subtotals, as the groups menu does: DIN276, Uniclass...; empty: the first one", str_()))),
         ("sort", opt(obj(vec![("col", str_()), ("desc", opt(bool_()))]))),
         ("filters", opt(desc("Column to the text typed in that column's filter row: wood, >=2, !x", map()))),
         ("subtotals", opt(bool_())),
@@ -3471,6 +3473,7 @@ mod tests {
             "schedule",
             json!({ "cat": "door", "columns": ["type"], "group": "level" }),
         );
+        ok("create_schedule", json!({ "cat": "wall", "classification": "DIN276" }));
         ok(
             "run_checks",
             json!({ "rules": ["integrity"], "scope": "all" }),

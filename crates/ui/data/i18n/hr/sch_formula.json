@@ -118,6 +118,7 @@
  "sch.ui.groups_n": "Grupe: {n}",
  "sch.ui.group_by": "Grupiraj po (redoslijed označavanja određuje razine)",
  "sch.ui.subtotals": "Međuzbrojevi",
+ "sch.ui.group_by_class": "Prema klasifikaciji, s međuzbrojevima",
  "sch.ui.ungroup": "Ukloni grupiranje",
  "sch.ui.formulas": "Formule",
  "sch.ui.formula_help": "Stupac = izraz: [Length] * [Height], round(x; 2), if(a > b, 1, 0)",

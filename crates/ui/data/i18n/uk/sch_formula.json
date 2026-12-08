@@ -118,6 +118,7 @@
  "sch.ui.groups_n": "Груп: {n}",
  "sch.ui.group_by": "Групувати за (порядок вибору задає рівні)",
  "sch.ui.subtotals": "Проміжні підсумки",
+ "sch.ui.group_by_class": "За класифікацією, з проміжними підсумками",
  "sch.ui.ungroup": "Прибрати групування",
  "sch.ui.formulas": "Формули",
  "sch.ui.formula_help": "Колонка = вираз: [Length] * [Height], round(x; 2), if(a > b, 1, 0)",

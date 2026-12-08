@@ -118,6 +118,7 @@
  "sch.ui.groups_n": "그룹: {n}",
  "sch.ui.group_by": "그룹화 기준 (선택한 순서가 단계가 됩니다)",
  "sch.ui.subtotals": "소계",
+ "sch.ui.group_by_class": "분류별, 소계 포함",
  "sch.ui.ungroup": "그룹 해제",
  "sch.ui.formulas": "수식",
  "sch.ui.formula_help": "열 = 식: [Length] * [Height], round(x; 2), if(a > b, 1, 0)",

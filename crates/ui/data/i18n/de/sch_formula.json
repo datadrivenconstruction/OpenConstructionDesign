@@ -118,6 +118,7 @@
  "sch.ui.groups_n": "Gruppen: {n}",
  "sch.ui.group_by": "Gruppieren nach (die Reihenfolge der Auswahl legt die Ebenen fest)",
  "sch.ui.subtotals": "Zwischensummen",
+ "sch.ui.group_by_class": "Nach Klassifikation, mit Zwischensummen",
  "sch.ui.ungroup": "Gruppierung entfernen",
  "sch.ui.formulas": "Formeln",
  "sch.ui.formula_help": "Spalte = Ausdruck: [Länge] * [Höhe], round(x; 2), if(a > b; 1; 0)",

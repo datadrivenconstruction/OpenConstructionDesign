@@ -118,6 +118,7 @@
  "sch.ui.groups_n": "Nhóm: {n}",
  "sch.ui.group_by": "Nhóm theo (thứ tự tích chọn xác định các cấp)",
  "sch.ui.subtotals": "Tổng phụ",
+ "sch.ui.group_by_class": "Theo phân loại, kèm tổng phụ",
  "sch.ui.ungroup": "Bỏ nhóm",
  "sch.ui.formulas": "Công thức",
  "sch.ui.formula_help": "Cột = biểu thức: [Length] * [Height], round(x; 2), if(a > b, 1, 0)",

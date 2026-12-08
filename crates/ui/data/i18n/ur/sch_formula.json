@@ -118,6 +118,7 @@
  "sch.ui.groups_n": "گروپس: {n}",
  "sch.ui.group_by": "گروپ بندی (نشان لگانے کی ترتیب سے سطحیں طے ہوتی ہیں)",
  "sch.ui.subtotals": "ذیلی کل",
+ "sch.ui.group_by_class": "درجہ بندی کے لحاظ سے، ذیلی میزان کے ساتھ",
  "sch.ui.ungroup": "گروپ بندی ہٹائیں",
  "sch.ui.formulas": "فارمولے",
  "sch.ui.formula_help": "کالم = اظہار: [Length] * [Height], round(x; 2), if(a > b, 1, 0)",

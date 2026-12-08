@@ -118,6 +118,7 @@
  "sch.ui.groups_n": "分组：{n}",
  "sch.ui.group_by": "分组依据（勾选顺序即为层级顺序）",
  "sch.ui.subtotals": "小计",
+ "sch.ui.group_by_class": "按分类,含小计",
  "sch.ui.ungroup": "取消分组",
  "sch.ui.formulas": "公式",
  "sch.ui.formula_help": "列 = 表达式：[长度] * [高度]，round(x; 2)，if(a > b, 1, 0)",
