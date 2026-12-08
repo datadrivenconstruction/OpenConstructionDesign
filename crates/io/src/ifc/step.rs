@@ -42,8 +42,6 @@ pub struct Step {
     lines: Vec<String>,
     next: u32,
     sink: Option<Sink>,
-    /// Name argument of every quantity entity written, by its id.
-    qnames: HashMap<u32, String>,
 }
 
 impl Step {
@@ -52,7 +50,6 @@ impl Step {
             lines: Vec::new(),
             next: 0,
             sink: Some(sink),
-            qnames: HashMap::new(),
         }
     }
 
@@ -71,21 +68,11 @@ impl Step {
             line.push_str(a);
         }
         line.push_str(");");
-        if name.starts_with("IFCQUANTITY") {
-            if let Some(q) = args.first() {
-                self.qnames.insert(n, q.clone());
-            }
-        }
         match &mut self.sink {
             Some(s) => s.line(n, args.first().map(String::as_str), &line),
             None => self.lines.push(line),
         }
         n
-    }
-
-    /// Name argument (as written) of quantity entity `id`.
-    pub(crate) fn quantity_name(&self, id: u32) -> Option<&str> {
-        self.qnames.get(&id).map(String::as_str)
     }
 
     /// Entities whose first argument is one of `guids` (as written by [`guid`]): one pass.
