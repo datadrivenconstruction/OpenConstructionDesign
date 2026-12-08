@@ -397,10 +397,10 @@ fn call_tool(shared: &Shared, id: &J, era: Era, client: String, params: &J, lang
             };
             return result(id, era, outcome_result(registry::localize(out, lang)));
         }
-        tools::CALL_TOOL => {
+        tools::USE_TOOL => {
             let inner = args_in["name"].as_str().unwrap_or("");
             if inner.is_empty() || tools::is_meta(inner) {
-                let out = CmdError::new(registry::ErrorCode::InvalidArgs, "call_tool needs the name of an editor tool").outcome();
+                let out = CmdError::new(registry::ErrorCode::InvalidArgs, "use_tool needs the name of an editor tool").outcome();
                 return result(id, era, outcome_result(registry::localize(out, lang)));
             }
             inner_params = json!({"name": inner, "arguments": args_in.get("arguments").cloned().unwrap_or(J::Null)});
