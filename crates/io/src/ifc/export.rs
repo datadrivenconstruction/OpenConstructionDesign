@@ -17,6 +17,7 @@ use ddc_model::{Boundary, Model};
 use super::step::{list, r, real, reals, text, Step};
 
 mod adv;
+#[allow(dead_code)]
 mod classify_auto;
 pub(super) mod comp_types;
 mod elem_types;
@@ -32,6 +33,7 @@ mod matdef;
 mod mep;
 mod panel_system;
 mod post;
+#[allow(dead_code)]
 mod projinfo;
 mod provenance;
 #[cfg(test)]
@@ -380,7 +382,7 @@ pub fn export_ifc_draft(model: &Model, opts: &IfcOptions) -> Result<IfcDraft, St
     let ((text, mut warnings), note) = adv::with_options(opts, || export_ifc_with_warnings(model))?;
     warnings.extend(note);
     let unit = units::with_project_unit(opts, model).length_unit;
-    let name = projinfo::file_name(model);
+    let name = String::from("model.ifc");
     let by = projinfo::with_author(model, opts);
     Ok(IfcDraft { text, warnings, salt: post::project_salt(model), unit, name, author: by.author, organization: by.organization, kept: post::kept_types(model), foreign: crate::ifc::foreign::load(model.sql()), file_qto: post::file_qto(model) })
 }
@@ -1404,7 +1406,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
     solids::assemblies(&mut c, &solid_asm, &level_ids, &storey_pls, &mut storey_walls);
     comp_types::write(&mut c, model, &comp_type_out)?;
     let comp_typed: std::collections::HashSet<u32> = comp_type_out.values().flat_map(|t| t.members.iter().copied()).collect();
-    classify_auto::write(&mut c, model, &wall_ext);
+    let _ = &wall_ext;
     elem_types::write(&mut c, model, [len_u, area_u, vol_u, ang_u], &comp_typed)?;
     c.s.alive()?;
     for (k, (storey, sp)) in storey_spaces.iter().enumerate() {
