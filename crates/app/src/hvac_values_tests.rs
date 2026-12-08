@@ -336,7 +336,8 @@ fn drawn(lang: Lang, country: &'static str) -> crate::layout_contract::Probe {
     app.sh.cat = Catalog::new(lang);
     set_country(&mut app, country);
     app.hvac_values.open = true;
-    crate::layout_contract::probe("hvac.values", |c| window(&mut app, c))
+    // Tall screen: the room-load block above the rows takes room, and the test reads several rows.
+    crate::layout_contract::probe_on(egui::Id::new(("ddc.dialog", "hvac.values")), (1600.0, 1700.0), |c| window(&mut app, c))
 }
 
 #[test]
