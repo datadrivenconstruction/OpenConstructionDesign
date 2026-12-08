@@ -118,6 +118,7 @@
  "sch.ui.groups_n": "المجموعات: {n}",
  "sch.ui.group_by": "التجميع حسب (ترتيب التحديد يحدد المستويات)",
  "sch.ui.subtotals": "المجاميع الفرعية",
+ "sch.ui.group_by_class": "حسب التصنيف، مع مجاميع فرعية",
  "sch.ui.ungroup": "إزالة التجميع",
  "sch.ui.formulas": "الصيغ",
  "sch.ui.formula_help": "العمود = تعبير: [Length] * [Height]، round(x; 2)، if(a > b, 1, 0)",

@@ -118,6 +118,7 @@
  "sch.ui.groups_n": "Groupes : {n}",
  "sch.ui.group_by": "Regrouper par (l'ordre de cochage définit les niveaux)",
  "sch.ui.subtotals": "Sous-totaux",
+ "sch.ui.group_by_class": "Par classification, avec sous-totaux",
  "sch.ui.ungroup": "Supprimer le regroupement",
  "sch.ui.formulas": "Formules",
  "sch.ui.formula_help": "Colonne = expression : [Longueur] * [Hauteur], round(x; 2), if(a > b; 1; 0)",

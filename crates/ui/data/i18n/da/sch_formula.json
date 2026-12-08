@@ -118,6 +118,7 @@
  "sch.ui.groups_n": "Grupper: {n}",
  "sch.ui.group_by": "Gruppér efter (rækkefølgen af markeringer angiver niveauerne)",
  "sch.ui.subtotals": "Delsummer",
+ "sch.ui.group_by_class": "Efter klassifikation, med subtotaler",
  "sch.ui.ungroup": "Fjern gruppering",
  "sch.ui.formulas": "Formler",
  "sch.ui.formula_help": "Kolonne = udtryk: [Length] * [Height], round(x; 2), if(a > b, 1, 0)",

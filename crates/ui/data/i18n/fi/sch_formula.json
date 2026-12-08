@@ -118,6 +118,7 @@
  "sch.ui.groups_n": "Ryhmiä: {n}",
  "sch.ui.group_by": "Ryhmittele (valintajärjestys määrää tasot)",
  "sch.ui.subtotals": "Välisummat",
+ "sch.ui.group_by_class": "Luokituksen mukaan, välisummin",
  "sch.ui.ungroup": "Poista ryhmittely",
  "sch.ui.formulas": "Kaavat",
  "sch.ui.formula_help": "Sarake = lauseke: [Pituus] * [Korkeus], round(x; 2), if(a > b, 1, 0)",
