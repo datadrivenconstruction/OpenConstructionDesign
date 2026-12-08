@@ -1327,21 +1327,30 @@ mod tests {
         with(|s| s.dialog = Some(Dialog::GroupName("Group 1".into())));
         let ctx = ddc_ui::theme::headless_ctx();
         ctx.set_fonts(ddc_ui::theme::font_definitions());
-        let esc = egui::Event::Key {
-            key: egui::Key::Escape,
-            physical_key: None,
-            pressed: true,
-            repeat: false,
-            modifiers: egui::Modifiers::NONE,
-        };
-        for events in [vec![], vec![], vec![esc.clone()], vec![], vec![esc]] {
+        // press and release: a second press while the key is still down is a repeat to egui
+        let esc: Vec<egui::Event> = [true, false]
+            .map(|pressed| egui::Event::Key {
+                key: egui::Key::Escape,
+                physical_key: None,
+                pressed,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            })
+            .to_vec();
+        let mut open_after = vec![];
+        for events in [vec![], vec![], esc.clone(), vec![], esc] {
             let input = egui::RawInput {
-                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 720.0))),
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(1280.0, 720.0),
+                )),
                 events,
                 ..Default::default()
             };
             let _ = ctx.run(input, |c| dialogs(&mut a, c));
+            open_after.push(with(|s| s.dialog.is_some()));
         }
+        assert!(open_after[2], "the first Esc only leaves the name field");
         assert!(with(|s| s.dialog.is_none()), "two Esc presses close the window");
     }
     use ddc_model::{LayerSpec, WallSpec};
