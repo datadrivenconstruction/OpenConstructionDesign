@@ -177,6 +177,10 @@ pub fn apply(app: &mut EditorApp, cmd: &ViewCmd) -> Vec<ElKey> {
             reset(app);
             vec![]
         }
+        ViewCmd::AskRestore(p) => {
+            crate::collab::versions_win::ask_restore(app, p.clone());
+            vec![]
+        }
         ViewCmd::Show { keys, level } => {
             remember(app);
             if let Some(l) = level {
@@ -222,6 +226,10 @@ pub fn apply(app: &mut EditorApp, cmd: &ViewCmd) -> Vec<ElKey> {
         }
         ViewCmd::ThreeD { fit, section_box } => {
             three_d(app, *fit, *section_box);
+            vec![]
+        }
+        ViewCmd::OpenSample => {
+            crate::help::open_sample(app);
             vec![]
         }
     }

@@ -5,5 +5,12 @@
  "first_card.card.step3": "Правка в табличном редакторе, предпросмотр, Применить",
  "first_card.card.spreadsheet": "Править в табличном редакторе",
  "first_card.card.skip": "Пропустить",
- "first_card.card.done": "Готово: модель и книга совпадают"
+ "first_card.card.done": "Готово: модель и книга совпадают",
+ "first_card.card.pdf": "Лист в PDF",
+ "first_card.card.pdf_hint": "Сохранить лист 1, план первого этажа, в файл PDF",
+ "first_card.card.estimate": "Смета в XLSX",
+ "first_card.card.estimate_hint": "Сохранить смету по всем слоям с объёмами по этажам в книгу XLSX",
+ "first_card.card.estimate_file": "Смета",
+ "first_card.card.saved": "Сохранено: {file}",
+ "first_card.card.failed": "Не удалось сохранить: {e}"
 }

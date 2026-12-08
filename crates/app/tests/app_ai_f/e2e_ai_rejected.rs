@@ -34,6 +34,19 @@ fn rejected_bathroom_is_a_room_kind() {
 }
 
 #[test]
+fn rejected_category_words_name_the_tool_that_makes_them() {
+    let r = one(("create_elements", json!({"title": "Level", "cat": "level", "items": [{"name": "L2", "elevation": 3}]})));
+    assert!(r.1 && r.0.contains("create_level"), "{r:?}");
+    let r = one(("create_elements", json!({"title": "Body", "cat": "solid", "items": [{"at": [0, 0]}]})));
+    assert!(r.1 && r.0.contains("create_geometry"), "{r:?}");
+    let r = one(("create_elements", json!({"title": "Walls", "cat": "wall", "items": []})));
+    assert!(r.1 && r.0.contains("describe_category"), "{r:?}");
+    for t in ["create_level", "create_geometry", "describe_category"] {
+        assert!(ddc_ai::catalog::find(t).is_some(), "{t} is no tool");
+    }
+}
+
+#[test]
 fn rejected_fixture_names_say_what_there_is() {
     let r = one(("place_fixtures", json!({"title": "Heads", "items": [{"family": "Sprinkler", "type": "Standard", "at": [3, 3]}]})));
     assert!(r.1 && r.0.contains("Sprinkler Head"), "{r:?}");

@@ -1314,6 +1314,48 @@ const ELEM_SET_HELP: &str = "Plan: set one parameter of one element of any kind,
 const MATE_CONNECTORS_HELP: &str = "Plan: join two components at their connectors. Component b moves and turns so its connector meets a's with the axes opposed (a pump's Discharge to a valve's Inlet), and a rigid assembly joint ties them. Connector kind, system and size must match; a size mismatch is refused with the types of b's family that fit.";
 const ELEM_SET_TYPE_HELP: &str = "Plan: give one element another type of its kind (type: name or id from elem_describe), or with new_type_name a copy of its current type that only this element uses. A kind without types is refused.";
 
+pub const EDIT_TYPE: &str = "edit_type";
+const EDIT_TYPE_HELP: &str = "Plan: edit a system type as the type dialog does, in one undo step: duplicate_as (edit a copy, instances keep the original), name, the whole layer list (material, thickness_mm, function and wrap; walls, floors, roofs, ceilings), wrap at inserts and ends (walls), type parameters, or route sizes of an MEP system. Every instance of the edited type changes. Thicknesses and sizes in millimetres. A pinned instance stops a layer change unless allow_pinned is true or duplicate_as is set. Refusals name the allowed values.";
+
+fn edit_type() -> Schema {
+    let layer = obj(vec![
+        ("material", desc("Material name (list_materials)", str_max(128))),
+        ("thickness_mm", desc("Millimetres, 0.1 to 5000", num())),
+        ("function", opt(desc("Wall layers only; omitted: guessed from the material", enum_(LAYER_FUNCTIONS)))),
+        ("wrap", opt(desc("Wall layers only: the layer wraps at inserts and ends", bool_()))),
+    ]);
+    let param = obj(vec![
+        ("name", desc("Type parameter name", str_max(128))),
+        ("value", desc("Value as text; a number is stored as a number; empty removes it", str_max(1000))),
+    ]);
+    let size = obj(vec![
+        ("domain", desc("Route domain as the system lists it, such as duct or pipe", str_max(40))),
+        ("shape", desc("round or rect", enum_(&["round", "rect"]))),
+        ("from", desc("Current section in millimetres: 200 (round) or 300x200", str_max(40))),
+        ("to", desc("New section in millimetres, same form", str_max(40))),
+    ]);
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        (
+            "type",
+            opt(desc(
+                "wall_type:N, slab_type:N, member_type:N, stair_type:N, railing_type:N, curtain_type:N or mep_system:N",
+                str_max(80),
+            )),
+        ),
+        ("ref", opt(desc("Instead of type: an element such as wall:12 whose type is edited", str_max(80)))),
+        ("duplicate_as", opt(desc("Edit a copy of the type under this name (1 to 128 characters)", str_max(128)))),
+        ("name", opt(desc("New name of the edited type (1 to 128 characters, any script)", str_max(128)))),
+        ("layers", opt(desc("The whole layer list, exterior or top first, 1 to 32", arr_max(layer, 32)))),
+        ("wrap_inserts", opt(desc("Wall types: layers wrap at doors and windows", enum_(&["none", "ext", "int", "both"])))),
+        ("wrap_ends", opt(desc("Wall types: layers wrap at free ends", enum_(&["none", "ext", "int", "both"])))),
+        ("params", opt(desc("Type parameters to set, up to 50", arr_max(param, 50)))),
+        ("sizes", opt(desc("mep_system only: route sizes to change, up to 50", arr_max(size, 50)))),
+        ("allow_pinned", opt(desc("Let pinned instances change with their type", bool_()))),
+    ])
+}
+
 fn elem_ref() -> Schema {
     desc("Element reference such as wall:12, door:5 or comp:n3 (new in the plan)", str_max(80))
 }
@@ -1439,6 +1481,26 @@ fn measure_eval() -> Schema {
         ("kind", opt(enum_(&SAVED_KINDS))),
         ("anchors", opt(arr_max(arr_max(num(), 3), 64))),
     ])
+}
+
+const LIST_VERSIONS_HELP: &str = "Versions of the project file that its saves kept (newest first): id, time, size in bytes and element counts by table. A save that changed nothing keeps none; older ones are thinned to one a day. When versions cannot be kept, cannot_keep says why.";
+const COMPARE_VERSIONS_HELP: &str = "Compare two kept versions, or one with the open model: changes from `from` to `to` (omit `to` for the open model), as counts by table and the changed elements with their changed fields. Reading only.";
+const RESTORE_VERSION_HELP: &str = "Ask the person to restore a kept version: the Version history window opens with the question. Nothing changes until they confirm; the current file is then kept as a version first, so restoring that one undoes it.";
+/// Version ids are the times they were kept, in ms since 1970.
+const VERSION_ID_MAX: i64 = 9_999_999_999_999;
+
+fn compare_versions() -> Schema {
+    obj(vec![
+        ("from", desc("Id of the older version, from list_versions", int_range(0, VERSION_ID_MAX))),
+        (
+            "to",
+            opt(desc("Id of the newer version; omit it to compare with the open model", int_range(0, VERSION_ID_MAX))),
+        ),
+    ])
+}
+
+fn restore_version() -> Schema {
+    obj(vec![("id", desc("Id of the version to restore, from list_versions", int_range(0, VERSION_ID_MAX)))])
 }
 
 fn measure() -> Schema {
@@ -2614,6 +2676,9 @@ static CATALOG: &[ToolSpec] = &[
     read(MEASURE, MEASURE_HELP, measure),
     read(MEASURE_LIST, MEASURE_LIST_HELP, no_args),
     read(MEASURE_EVAL, MEASURE_EVAL_HELP, measure_eval),
+    read("list_versions", LIST_VERSIONS_HELP, no_args),
+    read("compare_versions", COMPARE_VERSIONS_HELP, compare_versions),
+    read("restore_version", RESTORE_VERSION_HELP, restore_version).as_kind(Kind::View),
     read(SCOPE_GET, SCOPE_GET_HELP, scope_get),
     read(GET_REFERENCE, GET_REFERENCE_HELP, no_args),
     read(ATTACHMENTS_LIST, ATTACHMENTS_LIST_HELP, no_args),
@@ -2674,6 +2739,7 @@ static CATALOG: &[ToolSpec] = &[
     read("color_by", "Temporary colors by a property of a target (default all elements), with a legend of value, color and count. The model is not changed; reset_view undoes it.", color_by).as_kind(Kind::View).at_version(2),
     read("reset_view", "Bring back the view as it was before the show, isolate and color tools changed it.", no_args).as_kind(Kind::View),
     read("set_3d_view", "Open the 3D view and zoom it to fit the model, or turn its section box on or off. The model is not changed.", set_3d_view).as_kind(Kind::View),
+    read("open_sample", "Open the built-in sample house as a new untitled project, exactly as the start screen's Open sample does: two storeys, sheets with plans, elevations, a section and schedules, three issues and rated materials. Unsaved edits are asked about first; files on disk are not changed.", no_args).as_kind(Kind::View),
     read("create_schedule", "Lay a schedule out for the person: columns, up to three group levels, sorting, column filters. It opens from the chat card as a real schedule they can edit, and saves to XLSX from there. Returns row count, groups and totals; the model is not changed.", create_schedule),
     read("find_missing", "Elements of a category with no value of a parameter: N of M, ids, and a frozen set id. Fill them with update_elements on {\"set\": id}; the person verifies the values.", find_missing),
     propose("create_grids", "Plan: create grid lines from a count, spacing, angle, origin and labelling (numbers one way, letters the other); a second family may lean for a skewed grid. One item for the whole set.", create_grids).plan_item(),
@@ -2723,6 +2789,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("set_view_crop", "Plan: set or clear the crop region of a plan or section view, as view properties and the crop frame on the plan do; the view, its sheets and prints show only what is inside. One undo step.", set_view_crop).plan_item().with_effect(Effect::Overwrites),
     propose(ELEM_SET, ELEM_SET_HELP, elem_set).plan_item().with_effect(Effect::Overwrites).at_version(3),
     propose(ELEM_SET_TYPE, ELEM_SET_TYPE_HELP, elem_set_type).plan_item().with_effect(Effect::Overwrites),
+    propose(EDIT_TYPE, EDIT_TYPE_HELP, edit_type).plan_item().with_effect(Effect::Overwrites),
     propose("create_terrain", "Plan: a terrain (toposolid) through survey points, or a plane over an outline at a height with a slope; the answer names it as toposolid:ID. generate_project with site.terrain \"model\" then sets the building on it.", create_terrain).plan_item().at_version(3),
     propose(EDIT_TERRAIN, EDIT_TERRAIN_HELP, edit_terrain).plan_item().with_effect(Effect::Overwrites),
     propose(MEASURE_SAVE, MEASURE_SAVE_HELP, measure_save).plan_item(),
@@ -3096,8 +3163,8 @@ mod tests {
             "join_elements",
             "edit_level",
             "delete_level",
-            "replace_text",
             "set_view_props",
+            "replace_text",
             "set_value_source",
             // a material change replaces the look of what is there
             "set_material",
@@ -3108,6 +3175,8 @@ mod tests {
             // a parameter or type change replaces the value that was there
             "elem_set",
             "elem_set_type",
+            // a type edit replaces what the type held
+            "edit_type",
             // a terrain edit moves or removes survey points and replaces the boundary
             "edit_terrain",
             // a place may lose its own setting; a fact replaces the one before
@@ -3179,6 +3248,7 @@ mod tests {
     const CONTRACT_READS: &[&str] = &[
         "set_3d_view",
         "check_ids",
+        "open_sample",
         "elem_describe",
         "render_sheet",
         "mark_checkpoint",
@@ -3217,6 +3287,9 @@ mod tests {
         "measure",
         "measure_list",
         "measure_eval",
+        "list_versions",
+        "compare_versions",
+        "restore_version",
         "scope_get",
         "get_reference",
         "attachments_list",
@@ -3320,6 +3393,7 @@ mod tests {
         "set_material",
         "elem_set",
         "elem_set_type",
+        "edit_type",
         "measure_save",
         "scope_set_intent",
         "scope_set_fact",
@@ -3628,6 +3702,9 @@ mod tests {
         ok("elem_set", json!({ "title": "t", "ref": "wall:2", "name": "Fire", "value": "EI60", "scope": "new_type", "new_type_name": "W EI60" }));
         ok("elem_set_type", json!({ "title": "t", "ref": "col:7", "type": "C 400x400" }));
         ok("elem_set_type", json!({ "title": "t", "ref": "col:7", "new_type_name": "C 400x400 b" }));
+        ok("edit_type", json!({ "title": "t", "type": "wall_type:3", "duplicate_as": "W 300", "layers": [{ "material": "concrete", "thickness_mm": 200, "function": "structure" }, { "material": "insulation", "thickness_mm": 100, "wrap": true }], "wrap_inserts": "both" }));
+        ok("edit_type", json!({ "title": "t", "type": "mep_system:2", "sizes": [{ "domain": "duct", "shape": "rect", "from": "300x200", "to": "400x200" }] }));
+        ok("edit_type", json!({ "title": "t", "ref": "stair:4", "name": "St 180", "params": [{ "name": "Riser max", "value": "180" }] }));
         ok("discard_option", json!({ "id": 3 }));
     }
 
@@ -3639,6 +3716,8 @@ mod tests {
         bad("elem_set", json!({ "title": "t", "ref": "wall:2", "name": "Fire" }));
         bad("elem_set", json!({ "title": "t", "ref": "wall:2", "name": "Fire", "value": "x", "scope": "some" }));
         bad("elem_set_type", json!({ "title": "t", "type": "A" }));
+        bad("edit_type", json!({ "title": "t", "type": "wall_type:3", "layers": [{ "material": "x", "thickness_mm": 10, "function": "bearing" }] }));
+        bad("edit_type", json!({ "title": "t", "type": "wall_type:3", "wrap_ends": "all" }));
         bad("discard_option", json!({}));
         bad("load_requirements", json!({ "text": "t", "rows": [{ "category": "door" }] }));
         bad("requirements_report", json!({ "limit": 500 }));
@@ -3837,7 +3916,7 @@ mod tests {
     fn view_tools_are_reads_in_both_modes_and_validate() {
         let ok = |n: &str, v: J| assert_eq!(validate(spec(n), &v), Ok(()), "{n} {v}");
         let bad = |n: &str, v: J| assert!(validate(spec(n), &v).is_err(), "{n} {v}");
-        for n in ["show_elements", "select_similar", "isolate_elements", "color_by", "reset_view"] {
+        for n in ["show_elements", "select_similar", "isolate_elements", "color_by", "reset_view", "open_sample"] {
             assert_eq!(spec(n).access, Access::Read, "{n}");
             assert!(names(Mode::ReadOnly, false).contains(n), "{n}");
         }
@@ -3846,6 +3925,8 @@ mod tests {
         ok("color_by", json!({ "by": "fire_rating" }));
         ok("color_by", json!({ "by": "level", "target": { "refs": ["wall:3"] } }));
         ok("reset_view", json!({}));
+        ok("open_sample", json!({}));
+        bad("open_sample", json!({ "path": "x.ddc" }));
         bad("show_elements", json!({}));
         ok("select_similar", json!({ "target": { "refs": ["wall:3"] }, "scope": "level" }));
         bad("select_similar", json!({ "target": { "refs": ["wall:3"] }, "match": "colour" }));
