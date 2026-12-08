@@ -524,3 +524,39 @@ fn curtain_panels_of_a_window_edited_wall_go_through_the_window_edit() {
     let o = r.call("elem_set", &json!({"title": "t", "ref": format!("curtain_wall:{id}"), "name": "panels", "value": r#"[[0, 1, "door"]]"#}));
     assert!(o.is_error && o.text.contains("bottom"), "{}", o.text);
 }
+
+#[test]
+fn curtain_grid_edits_by_the_assistant_are_the_ones_the_curtain_window_makes() {
+    use crate::curtain_edit::Hit;
+    use ddc_geom::curtain::Section;
+    let start = || {
+        let fx = fixture();
+        let id = fx.ids["curtain_wall"];
+        (fx, id)
+    };
+    // by hand: merge two cells, click a segment away, a round mullion, pin a line, even spacing
+    let (mut hand, id) = start();
+    let mut p = crate::edit_bind::CurtainPanel::for_curtain(&hand.ed, id).expect("the curtain window opens");
+    p.edit.sel = vec![(0, 0), (1, 0)];
+    assert_eq!(p.edit.merge_selected().unwrap(), 1);
+    p.edit.click(Hit::Seg((false, 1, 2)), false).unwrap();
+    p.edit.e.set_mullion((true, 2, 1), Section::Circle { d: 0.1 }).unwrap();
+    p.edit.click(Hit::Pin(true, 1), false).unwrap();
+    p.edit.e.even_out(true);
+    assert_eq!(p.flush(&mut hand.ed).unwrap(), 1);
+    let want = hand.ed.model.curtain_edit(id).unwrap().expect("the window saved its edit");
+
+    let (fx, _) = start();
+    let mut r = PureRun::of_editor(&fx.ed, "curtain_grid");
+    let t = format!("curtain_wall:{id}");
+    set_one(&mut r, t.clone(), "merged", "[[[0, 0], [1, 0]]]");
+    set_one(&mut r, t.clone(), "segments_removed", r#"[["u", 1, 0], ["v", 1, 2]]"#);
+    set_one(&mut r, t.clone(), "mullions", r#"[["u", 2, 1, 0.1]]"#);
+    set_one(&mut r, t.clone(), "pinned_lines", r#"[["u", 1]]"#);
+    set_one(&mut r, t.clone(), "even_spacing", r#"["u"]"#);
+    assert_eq!(r.core.ed.model.curtain_edit(id).unwrap(), Some(want), "the same saved edit as the window");
+
+    // a border segment cannot go, with the window's reason
+    let o = r.call("elem_set", &json!({"title": "t", "ref": t, "name": "segments_removed", "value": r#"[["u", 0, 0]]"#}));
+    assert!(o.is_error && o.text.contains("border"), "{}", o.text);
+}
