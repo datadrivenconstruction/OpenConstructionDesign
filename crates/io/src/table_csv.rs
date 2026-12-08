@@ -373,7 +373,7 @@ mod tests {
     }
 
     #[test]
-    fn global_ids_are_the_ifc_ids_and_the_same_on_every_export() {
+    fn global_ids_are_the_same_on_every_export() {
         use ddc_model::{LayerSpec, WallSpec};
         let dir = std::env::temp_dir().join(format!("ddc-csv-gid-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -417,8 +417,9 @@ mod tests {
         }
         assert_eq!(csv1, csv2);
         let row = |pre: String| cells(csv1.lines().find(|l| l.starts_with(&pre)).unwrap());
-        assert_eq!(row(format!("wall,{w},"))[3], gid(&ifc1, "IFCWALL"));
-        assert_eq!(row(format!("level,{lv},"))[3], gid(&ifc1, "IFCBUILDINGSTOREY"));
+        // the column is the element key every export names the element by, not a level's own id
+        assert_eq!(row(format!("wall,{w},"))[3], ddc_model::minted_key("wall", w));
+        assert!(row(format!("level,{lv},"))[3].is_empty());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
