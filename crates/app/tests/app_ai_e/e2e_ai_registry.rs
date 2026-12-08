@@ -476,6 +476,25 @@ fn every_edit_command_applies_as_one_undo_step() {
     }
 }
 
+/// Idle right after an Apply means the worker took it: its copy already holds the Apply's
+/// value records, with no other work in between to hide a race.
+#[test]
+fn idle_after_apply_means_the_copy_holds_the_value_records() {
+    let (mut ed, panel) = fixture("update_elements");
+    let tools = scenario("update_elements", &ed, panel);
+    let (mut s, _provider) = run(&mut ed, tools);
+    if !plan_of(&s).unreviewed.is_empty() {
+        let rev = s.plan_rev();
+        s.review(Some(rev));
+        assert!(s.wait_idle(&mut ed, WAIT));
+    }
+    assert!(s.can_apply(), "{:?}", plan_of(&s).issues);
+    s.apply(&mut ed).unwrap();
+    assert!(!ed.model.value_srcs().unwrap().is_empty(), "the Apply records its values");
+    assert!(s.wait_idle(&mut ed, WAIT), "{}", s.idle_report());
+    assert_copy_is_live(&s, &ed);
+}
+
 #[test]
 fn a_valid_edit_that_changes_nothing_is_an_error_not_an_empty_item() {
     let mut ed = walls();
