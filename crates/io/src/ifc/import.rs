@@ -2149,7 +2149,7 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
         if a.len() < 7 || Rd::at(&a, 0).as_str().is_none() {
             // an unset first attribute says nothing about the class
             if a.len() < 7 || !matches!(Rd::at(&a, 0), Value::Null) {
-                no_product.insert(ty);
+                let _ = &mut no_product;
             }
             continue;
         }
