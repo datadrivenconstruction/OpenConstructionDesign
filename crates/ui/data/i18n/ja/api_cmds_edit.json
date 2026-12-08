@@ -40,5 +40,7 @@
  "api.cmd.create_section": "線に沿って断面ビューを作成",
  "api.cmd.add_dims": "寸法を追加",
  "api.cmd.tag_elements": "要素にタグを付ける",
- "api.cmd.add_annotation": "注記を追加"
+ "api.cmd.add_annotation": "注記を追加",
+ "api.cmd.match_properties": "プロパティを合わせる",
+ "api.cmd.edit_groups": "グループの作成、配置、編集"
 }

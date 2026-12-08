@@ -34,5 +34,7 @@
  "api.cmd.create_section": "Chiziq bo'ylab kesim ko'rinishini yaratish",
  "api.cmd.add_dims": "O‘lchamlar qo‘shish",
  "api.cmd.tag_elements": "Elementlarga yorliq qo‘yish",
- "api.cmd.add_annotation": "Izoh yoki annotatsiya qo‘shish"
+ "api.cmd.add_annotation": "Izoh yoki annotatsiya qo‘shish",
+ "api.cmd.match_properties": "Xususiyatlarni moslashtirish",
+ "api.cmd.edit_groups": "Guruhlarni yaratish, joylashtirish yoki tahrirlash"
 }

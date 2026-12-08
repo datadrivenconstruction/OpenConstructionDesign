@@ -34,5 +34,7 @@
  "api.cmd.create_section": "Шугамын дагуу огтлолын харагдац үүсгэх",
  "api.cmd.add_dims": "Хэмжээс нэмэх",
  "api.cmd.tag_elements": "Элементэд шошго тавих",
- "api.cmd.add_annotation": "Тэмдэглэл эсвэл тайлбар нэмэх"
+ "api.cmd.add_annotation": "Тэмдэглэл эсвэл тайлбар нэмэх",
+ "api.cmd.match_properties": "Шинж чанарыг тааруулах",
+ "api.cmd.edit_groups": "Бүлэг үүсгэх, байрлуулах эсвэл засах"
 }

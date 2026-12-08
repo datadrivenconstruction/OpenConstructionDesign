@@ -34,5 +34,7 @@
  "api.cmd.create_section": "ایجاد نمای برش در امتداد یک خط",
  "api.cmd.add_dims": "افزودن اندازه‌گذاری",
  "api.cmd.tag_elements": "برچسب‌گذاری عناصر",
- "api.cmd.add_annotation": "افزودن یادداشت یا حاشیه‌نویسی"
+ "api.cmd.add_annotation": "افزودن یادداشت یا حاشیه‌نویسی",
+ "api.cmd.match_properties": "تطبیق ویژگی‌ها",
+ "api.cmd.edit_groups": "ایجاد، قرار دادن یا ویرایش گروه‌ها"
 }

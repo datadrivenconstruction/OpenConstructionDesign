@@ -111,6 +111,22 @@ fn fixture(id: &str) -> (Editor, i64) {
             add_wall(&mut ed, level, a, b);
             (ed, 0)
         }
+        // a third wall 4.5 m high: matching it onto the first changes the first
+        "match_properties" => {
+            let mut ed = walls();
+            let spec = ddc_model::WallSpec {
+                a: (0.0, 6.0),
+                b: (10.0, 6.0),
+                level: ed.level,
+                base_offset: 0.0,
+                height: 4.5,
+                wall_type: ed.types[0].id,
+                offset0: None,
+            };
+            ed.model.add_walls(&[spec]).unwrap();
+            ed.reload().unwrap();
+            (ed, 0)
+        }
         _ => (walls(), 0),
     }
 }
@@ -407,6 +423,13 @@ fn modify_scenario(id: &str, wall: i64, level: i64) -> Vec<Script> {
         }
         "add_annotation" => {
             return vec![tool(id, json!({"title": id, "kind": "text", "text": "Note", "at": [2.0, 2.0]}))];
+        }
+        "match_properties" => {
+            let a = json!({"title": id, "sample": format!("wall:{}", wall + 2), "target": w});
+            return vec![tool(id, a)];
+        }
+        "edit_groups" => {
+            return vec![tool(id, json!({"title": id, "mode": "create", "target": w, "name": "Pair"}))];
         }
         "pin_elements" => json!({"pinned": true}),
         "demolish_elements" => json!({}),

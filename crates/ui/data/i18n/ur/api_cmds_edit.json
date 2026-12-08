@@ -34,5 +34,7 @@
  "api.cmd.create_section": "لائن کے ساتھ سیکشن ویو بنائیں",
  "api.cmd.add_dims": "پیمائشیں شامل کریں",
  "api.cmd.tag_elements": "عناصر پر ٹیگ لگائیں",
- "api.cmd.add_annotation": "نوٹ یا حاشیہ شامل کریں"
+ "api.cmd.add_annotation": "نوٹ یا حاشیہ شامل کریں",
+ "api.cmd.match_properties": "خصوصیات ملائیں",
+ "api.cmd.edit_groups": "گروپ بنائیں، رکھیں یا ترمیم کریں"
 }

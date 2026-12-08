@@ -34,5 +34,7 @@
  "api.cmd.create_section": "Créer une vue en coupe le long d'une ligne",
  "api.cmd.add_dims": "Ajouter des cotes",
  "api.cmd.tag_elements": "Étiqueter des éléments",
- "api.cmd.add_annotation": "Ajouter une note ou une annotation"
+ "api.cmd.add_annotation": "Ajouter une note ou une annotation",
+ "api.cmd.match_properties": "Reporter les propriétés",
+ "api.cmd.edit_groups": "Créer, placer ou modifier des groupes"
 }

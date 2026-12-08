@@ -34,5 +34,7 @@
  "api.cmd.create_section": "Gumawa ng section view sa kahabaan ng linya",
  "api.cmd.add_dims": "Magdagdag ng mga dimensyon",
  "api.cmd.tag_elements": "Lagyan ng tag ang mga elemento",
- "api.cmd.add_annotation": "Magdagdag ng tala o anotasyon"
+ "api.cmd.add_annotation": "Magdagdag ng tala o anotasyon",
+ "api.cmd.match_properties": "Itugma ang mga katangian",
+ "api.cmd.edit_groups": "Gumawa, maglagay o mag-edit ng mga grupo"
 }

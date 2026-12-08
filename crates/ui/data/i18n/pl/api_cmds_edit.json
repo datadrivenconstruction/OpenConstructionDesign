@@ -34,5 +34,7 @@
  "api.cmd.create_section": "Utwórz widok przekroju wzdłuż linii",
  "api.cmd.add_dims": "Dodaj wymiary",
  "api.cmd.tag_elements": "Oznacz elementy etykietami",
- "api.cmd.add_annotation": "Dodaj notatkę lub adnotację"
+ "api.cmd.add_annotation": "Dodaj notatkę lub adnotację",
+ "api.cmd.match_properties": "Dopasuj właściwości",
+ "api.cmd.edit_groups": "Twórz, umieszczaj lub edytuj grupy"
 }

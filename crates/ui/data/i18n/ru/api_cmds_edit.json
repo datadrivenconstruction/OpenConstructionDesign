@@ -50,5 +50,7 @@
  "api.cmd.create_section": "Создать вид разреза вдоль линии",
  "api.cmd.add_dims": "Проставить размеры",
  "api.cmd.tag_elements": "Поставить марки элементам",
- "api.cmd.add_annotation": "Добавить надпись или аннотацию"
+ "api.cmd.add_annotation": "Добавить надпись или аннотацию",
+ "api.cmd.match_properties": "Перенести свойства",
+ "api.cmd.edit_groups": "Создать, разместить или изменить группы"
 }

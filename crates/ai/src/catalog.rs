@@ -861,6 +861,33 @@ fn join_elements() -> Schema {
     ])
 }
 
+fn match_properties() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("sample", desc("The element whose type and parameters are copied, e.g. wall:12", str_max(40))),
+        ("target", target()),
+    ])
+}
+
+fn edit_groups() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("mode", desc("create: a group of the target (its first instance); place: a new instance at a point; ungroup: the target's instances become plain elements; delete: a group with no instances; edit: add or remove members of the instance of member", enum_(&["create", "place", "ungroup", "delete", "edit"]))),
+        ("target", opt(target())),
+        ("name", opt(desc("create: the group's name; default the next free Group N", str_max(80)))),
+        ("group", opt(desc("place, delete: the group's name", str_max(80)))),
+        ("level", level_field()),
+        ("at", opt(xy("place: where the group's centre goes [x, y] metres"))),
+        ("rotation", opt(desc("place: degrees counter-clockwise (default 0)", num()))),
+        ("mirror", opt(desc("place: flip across the vertical axis through at first (default false)", bool_()))),
+        ("member", opt(desc("edit: any member of the instance to edit, e.g. wall:12", str_max(40)))),
+        ("add", opt(target())),
+        ("remove", opt(target())),
+    ])
+}
+
 fn level_ref() -> Schema {
     desc("level:ID or the exact level name", str_max(80))
 }
@@ -2737,6 +2764,8 @@ static CATALOG: &[ToolSpec] = &[
     propose("demolish_elements", "Plan: mark a target demolished in a phase, as the Demolish command does: the elements stay in the model, shown dashed, with their nested openings and hung parts. The phase defaults to the active view's. Refused when an element is created in a later phase.", demolish_elements).plan_item().with_effect(Effect::Overwrites),
     propose("flip_openings", "Plan: flip the hinge side or the facing of doors and windows in the target.", flip_openings).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("join_elements", "Plan: join, unjoin or switch the geometry joins among two or more elements of the target. Nothing to change: no_effect.", join_elements).plan_item().with_effect(Effect::Overwrites).at_version(2),
+    propose("match_properties", "Plan: copy the type and parameters of a sample onto the target's elements of the same kind, as Match properties does (others are left alone). The values there are replaced.", match_properties).plan_item().with_effect(Effect::Overwrites),
+    propose("edit_groups", "Plan: create, place, ungroup, delete or edit groups as the Modify tab's group commands do. A placed instance copies the members and follows later edits of the group. `group` in the answer names the group and its instances.", edit_groups).plan_item().with_effect(Effect::Overwrites),
     propose("create_level", "Plan: a new level with a unique name at an elevation in metres; the answer names it as level:ID.", create_level).plan_item(),
     propose("edit_level", "Plan: rename a level or move it to a new elevation in metres.", edit_level).plan_item().with_effect(Effect::Overwrites),
     propose("delete_level", "Plan: delete a level; the last level is refused.", delete_level).plan_item().with_effect(Effect::Overwrites),
@@ -3130,6 +3159,9 @@ mod tests {
             "demolish_elements",
             "flip_openings",
             "join_elements",
+            // matching replaces values; ungroup and delete remove groups
+            "match_properties",
+            "edit_groups",
             "edit_level",
             "delete_level",
             "set_view_props",
@@ -3338,6 +3370,8 @@ mod tests {
         "demolish_elements",
         "flip_openings",
         "join_elements",
+        "match_properties",
+        "edit_groups",
         "create_level",
         "edit_level",
         "delete_level",
@@ -3485,6 +3519,11 @@ mod tests {
         let ok = |n: &str, v: J| assert_eq!(validate(spec(n), &v), Ok(()), "{n} {v}");
         let bad = |n: &str, v: J| assert!(validate(spec(n), &v).is_err(), "{n} {v}");
         ok("get_context", json!({}));
+        ok("match_properties", json!({ "title": "Match", "sample": "wall:3", "target": { "refs": ["wall:4", "wall:5"] } }));
+        bad("match_properties", json!({ "title": "t", "sample": 3, "target": { "refs": ["wall:4"] } }));
+        ok("edit_groups", json!({ "title": "Flat", "mode": "create", "target": { "refs": ["wall:3", "door:7"] }, "name": "Flat A" }));
+        ok("edit_groups", json!({ "title": "Copy", "mode": "place", "group": "Flat A", "at": [12.0, 0.0], "rotation": 90.0 }));
+        bad("edit_groups", json!({ "title": "t", "mode": "explode" }));
         ok("list_types", json!({}));
         ok("list_types", json!({ "cat": "door" }));
         ok("add_revision_cloud", json!({ "title": "Stair moved", "revision": "B", "ring": [[1.0, 1.0], [3.0, 1.0], [3.0, 3.0]], "level": "level:1" }));

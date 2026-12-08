@@ -34,5 +34,7 @@
  "api.cmd.create_section": "Сызық бойымен кесінді көрінісін жасау",
  "api.cmd.add_dims": "Өлшемдер қосу",
  "api.cmd.tag_elements": "Элементтерге белгі қою",
- "api.cmd.add_annotation": "Ескертпе немесе аннотация қосу"
+ "api.cmd.add_annotation": "Ескертпе немесе аннотация қосу",
+ "api.cmd.match_properties": "Қасиеттерді сәйкестендіру",
+ "api.cmd.edit_groups": "Топтарды құру, орналастыру немесе өңдеу"
 }

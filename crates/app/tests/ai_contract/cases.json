@@ -2130,5 +2130,44 @@
    }
   ],
   "writes": true
+ },
+ {
+  "id": "match_properties",
+  "base": "walls",
+  "calls": [
+   {
+    "tool": "update_elements",
+    "args": {
+     "title": "Taller",
+     "target": {"refs": ["wall:{wall1}"]},
+     "set": {"height": "+1.5 m"}
+    }
+   },
+   {
+    "tool": "match_properties",
+    "args": {
+     "title": "Match",
+     "sample": "wall:{wall1}",
+     "target": {"refs": ["wall:{wall2}"]}
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
+  "id": "edit_groups",
+  "base": "walls",
+  "calls": [
+   {
+    "tool": "edit_groups",
+    "args": {
+     "title": "Group",
+     "mode": "create",
+     "target": {"refs": ["wall:{wall1}", "wall:{wall2}"]},
+     "name": "Corner"
+    }
+   }
+  ],
+  "writes": true
  }
 ]

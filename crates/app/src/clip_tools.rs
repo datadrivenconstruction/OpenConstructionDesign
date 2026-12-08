@@ -888,7 +888,7 @@ fn group_delete_cmd(a: &mut EditorApp) {
 }
 
 /// Default name "Group N" (localized), free in the model.
-fn free_group_name(m: &Model) -> String {
+pub(crate) fn free_group_name(m: &Model) -> String {
     let have = m.groups().unwrap_or_default();
     let base = t("clip.group_default");
     let mut n = have.len() + 1;

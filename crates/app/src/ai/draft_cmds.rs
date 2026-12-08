@@ -58,7 +58,7 @@ pub enum DraftStep {
     Anno { level: i64, shape: AnnoShape },
 }
 
-fn level_or_current(c: &Core, a: &J) -> Result<i64, String> {
+pub(super) fn level_or_current(c: &Core, a: &J) -> Result<i64, String> {
     if a["level"].is_null() {
         Ok(c.ed.level)
     } else {
@@ -79,7 +79,7 @@ fn els(a: &J, k: &str) -> Result<Vec<ElRef>, String> {
 }
 
 /// `a[k]` as one of `allowed`; `default` when it is left out.
-fn word<'a>(a: &'a J, k: &str, allowed: &[&'a str], default: Option<&'a str>) -> Result<&'a str, String> {
+pub(super) fn word<'a>(a: &'a J, k: &str, allowed: &[&'a str], default: Option<&'a str>) -> Result<&'a str, String> {
     let w = match (a[k].as_str(), default) {
         (Some(w), _) => w.trim(),
         (None, Some(d)) => d,

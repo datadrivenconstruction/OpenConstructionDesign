@@ -40,5 +40,7 @@
  "api.cmd.create_section": "إنشاء منظر مقطع على امتداد خط",
  "api.cmd.add_dims": "إضافة أبعاد",
  "api.cmd.tag_elements": "وسم العناصر",
- "api.cmd.add_annotation": "إضافة ملاحظة أو تعليق توضيحي"
+ "api.cmd.add_annotation": "إضافة ملاحظة أو تعليق توضيحي",
+ "api.cmd.match_properties": "مطابقة الخصائص",
+ "api.cmd.edit_groups": "إنشاء المجموعات أو وضعها أو تعديلها"
 }

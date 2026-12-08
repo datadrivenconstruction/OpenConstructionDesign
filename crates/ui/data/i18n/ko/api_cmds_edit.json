@@ -34,5 +34,7 @@
  "api.cmd.create_section": "선을 따라 단면 뷰 만들기",
  "api.cmd.add_dims": "치수 추가",
  "api.cmd.tag_elements": "요소에 태그 지정",
- "api.cmd.add_annotation": "주석 추가"
+ "api.cmd.add_annotation": "주석 추가",
+ "api.cmd.match_properties": "속성 일치",
+ "api.cmd.edit_groups": "그룹 만들기, 배치 또는 편집"
 }

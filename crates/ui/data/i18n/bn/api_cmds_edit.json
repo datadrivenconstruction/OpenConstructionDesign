@@ -34,5 +34,7 @@
  "api.cmd.create_section": "রেখা বরাবর সেকশন ভিউ তৈরি করুন",
  "api.cmd.add_dims": "মাত্রা যোগ করুন",
  "api.cmd.tag_elements": "উপাদানে ট্যাগ দিন",
- "api.cmd.add_annotation": "নোট বা টীকা যোগ করুন"
+ "api.cmd.add_annotation": "নোট বা টীকা যোগ করুন",
+ "api.cmd.match_properties": "বৈশিষ্ট্য মেলান",
+ "api.cmd.edit_groups": "গ্রুপ তৈরি, স্থাপন বা সম্পাদনা করুন"
 }

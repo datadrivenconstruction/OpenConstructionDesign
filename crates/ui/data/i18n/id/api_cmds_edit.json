@@ -34,5 +34,7 @@
  "api.cmd.create_section": "Buat tampilan potongan sepanjang garis",
  "api.cmd.add_dims": "Tambah dimensi",
  "api.cmd.tag_elements": "Beri tag elemen",
- "api.cmd.add_annotation": "Tambah catatan atau anotasi"
+ "api.cmd.add_annotation": "Tambah catatan atau anotasi",
+ "api.cmd.match_properties": "Samakan properti",
+ "api.cmd.edit_groups": "Buat, tempatkan, atau edit grup"
 }

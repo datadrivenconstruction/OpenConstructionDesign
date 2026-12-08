@@ -28,5 +28,7 @@
  "api.cmd.create_section": "Create a section view along a line",
  "api.cmd.add_dims": "Add dimensions",
  "api.cmd.tag_elements": "Tag elements",
- "api.cmd.add_annotation": "Add a note or annotation"
+ "api.cmd.add_annotation": "Add a note or annotation",
+ "api.cmd.match_properties": "Match properties",
+ "api.cmd.edit_groups": "Create, place or edit groups"
 }

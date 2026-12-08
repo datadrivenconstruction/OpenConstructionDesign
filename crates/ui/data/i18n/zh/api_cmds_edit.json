@@ -34,5 +34,7 @@
  "api.cmd.create_section": "沿线创建剖面视图",
  "api.cmd.add_dims": "添加尺寸标注",
  "api.cmd.tag_elements": "为构件添加标记",
- "api.cmd.add_annotation": "添加注释"
+ "api.cmd.add_annotation": "添加注释",
+ "api.cmd.match_properties": "匹配属性",
+ "api.cmd.edit_groups": "创建、放置或编辑组"
 }

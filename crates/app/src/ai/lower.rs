@@ -126,6 +126,7 @@ fn lower_tool(act: &ToolAct) -> Result<Vec<Op>, String> {
         ToolAct::RenameType { .. } => return Err("a type rename has no v1 form yet".into()),
         ToolAct::Distribute { .. } => return Err("a distribution has no v1 form yet".into()),
         ToolAct::Draft(_) => return Err("dimensions, tags and notes have no v1 form yet".into()),
+        ToolAct::Group(_) => return Err("match properties and groups have no v1 form yet".into()),
         ToolAct::Measure { .. } => return Err("a saved measurement has no v1 form yet".into()),
         ToolAct::Scope(_) => return Err("work wanted has no v1 form yet".into()),
         ToolAct::MassEdit { .. } => return Err("a mass history step has no v1 form yet".into()),

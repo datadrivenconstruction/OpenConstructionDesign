@@ -40,5 +40,7 @@
  "api.cmd.create_section": "Eine Schnittansicht entlang einer Linie erstellen",
  "api.cmd.add_dims": "Bemaßung hinzufügen",
  "api.cmd.tag_elements": "Elemente beschriften",
- "api.cmd.add_annotation": "Notiz oder Beschriftung hinzufügen"
+ "api.cmd.add_annotation": "Notiz oder Beschriftung hinzufügen",
+ "api.cmd.match_properties": "Eigenschaften übertragen",
+ "api.cmd.edit_groups": "Gruppen erstellen, platzieren oder bearbeiten"
 }

@@ -34,5 +34,7 @@
  "api.cmd.create_section": "Opret en snitvisning langs en linje",
  "api.cmd.add_dims": "Tilføj mål",
  "api.cmd.tag_elements": "Mærk elementer",
- "api.cmd.add_annotation": "Tilføj en note eller annotation"
+ "api.cmd.add_annotation": "Tilføj en note eller annotation",
+ "api.cmd.match_properties": "Overfør egenskaber",
+ "api.cmd.edit_groups": "Opret, placer eller rediger grupper"
 }

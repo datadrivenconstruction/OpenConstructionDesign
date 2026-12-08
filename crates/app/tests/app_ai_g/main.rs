@@ -9,6 +9,7 @@ mod e2e_ai_common;
 mod e2e_common;
 
 mod e2e_ai_annot_tools;
+mod e2e_ai_groups;
 mod e2e_ai_body_height;
 mod e2e_ai_bulk;
 mod e2e_ai_curtain_parity;

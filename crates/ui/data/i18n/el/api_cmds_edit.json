@@ -34,5 +34,7 @@
  "api.cmd.create_section": "Δημιουργία προβολής τομής κατά μήκος γραμμής",
  "api.cmd.add_dims": "Προσθήκη διαστάσεων",
  "api.cmd.tag_elements": "Ετικέτες στοιχείων",
- "api.cmd.add_annotation": "Προσθήκη σημείωσης ή σχολίου"
+ "api.cmd.add_annotation": "Προσθήκη σημείωσης ή σχολίου",
+ "api.cmd.match_properties": "Αντιστοίχιση ιδιοτήτων",
+ "api.cmd.edit_groups": "Δημιουργία, τοποθέτηση ή επεξεργασία ομάδων"
 }

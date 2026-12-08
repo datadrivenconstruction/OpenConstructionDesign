@@ -34,5 +34,7 @@
  "api.cmd.create_section": "Tạo góc nhìn mặt cắt dọc theo một đường",
  "api.cmd.add_dims": "Thêm kích thước",
  "api.cmd.tag_elements": "Gắn thẻ phần tử",
- "api.cmd.add_annotation": "Thêm ghi chú hoặc chú thích"
+ "api.cmd.add_annotation": "Thêm ghi chú hoặc chú thích",
+ "api.cmd.match_properties": "Khớp thuộc tính",
+ "api.cmd.edit_groups": "Tạo, đặt hoặc sửa nhóm"
 }

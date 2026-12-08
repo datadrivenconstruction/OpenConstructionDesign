@@ -34,5 +34,7 @@
  "api.cmd.create_section": "Creează o vedere de secțiune de-a lungul unei linii",
  "api.cmd.add_dims": "Adaugă cote",
  "api.cmd.tag_elements": "Etichetează elemente",
- "api.cmd.add_annotation": "Adaugă o notă sau o adnotare"
+ "api.cmd.add_annotation": "Adaugă o notă sau o adnotare",
+ "api.cmd.match_properties": "Potrivește proprietățile",
+ "api.cmd.edit_groups": "Creează, plasează sau editează grupuri"
 }

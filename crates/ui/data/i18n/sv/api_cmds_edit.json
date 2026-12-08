@@ -34,5 +34,7 @@
  "api.cmd.create_section": "Skapa en sektionsvy längs en linje",
  "api.cmd.add_dims": "Lägg till mått",
  "api.cmd.tag_elements": "Märk element",
- "api.cmd.add_annotation": "Lägg till en anteckning eller annotering"
+ "api.cmd.add_annotation": "Lägg till en anteckning eller annotering",
+ "api.cmd.match_properties": "Överför egenskaper",
+ "api.cmd.edit_groups": "Skapa, placera eller redigera grupper"
 }
