@@ -93,8 +93,6 @@ pub enum ViewCmd {
     Reset,
     /// Open 3D, fit the model, and turn the section box on or off (`None`: as it is).
     ThreeD { fit: bool, section_box: Option<bool> },
-    /// Opens Version history with the question to restore this kept version.
-    AskRestore(std::path::PathBuf),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

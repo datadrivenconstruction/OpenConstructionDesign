@@ -21,44 +21,15 @@ fn path_text(p: &Path) -> Result<&str, Error> {
         .ok_or_else(|| Error::Invalid("non-UTF-8 path".into()))
 }
 
-/// Derived tables: rebuilt from the rest, never counted or compared.
-const NOT_COUNTED: [&str; 6] = ["mesh_proto", "mesh_geo", "param_lock", "calc_run", "calc_blob", "value_src"];
-
-/// Rows of each table with an `id` column in the project file `path` (derived and empty tables
-/// left out), by table name. Read only.
-pub fn table_rows(path: &Path) -> Result<Vec<(String, u64)>, Error> {
-    let db = Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
-    let names: Vec<String> = db
-        .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")?
-        .query_map([], |r| r.get(0))?
-        .collect::<Result<_, _>>()?;
-    let mut out = vec![];
-    for t in names.into_iter().filter(|t| !NOT_COUNTED.contains(&t.as_str())) {
-        let id: i64 = db.query_row(
-            "SELECT count(*) FROM pragma_table_info(?1) WHERE name='id'",
-            [&t],
-            |r| r.get(0),
-        )?;
-        if id == 0 {
-            continue;
-        }
-        let n: i64 = db.query_row(&format!("SELECT count(*) FROM {}", q(&t)), [], |r| r.get(0))?;
-        if n > 0 {
-            out.push((t, n as u64));
-        }
-    }
-    Ok(out)
-}
-
 pub(crate) fn table_counts(db: &Connection, snap: &Path) -> Result<Vec<TableDiff>, Error> {
     db.execute("ATTACH DATABASE ?1 AS snap", [path_text(snap)?])?;
     let res = (|| -> Result<Vec<TableDiff>, Error> {
-        let derived = NOT_COUNTED.map(|t| format!("'{t}'")).join(", ");
-        let mut st = db.prepare(&format!(
+        let mut st = db.prepare(
             "SELECT m.name FROM main.sqlite_master m JOIN snap.sqlite_master s \
              ON s.name=m.name AND s.type='table' WHERE m.type='table' \
-             AND m.name NOT LIKE 'sqlite_%' AND m.name NOT IN ({derived}) ORDER BY m.name"
-        ))?;
+             AND m.name NOT LIKE 'sqlite_%' AND m.name NOT IN ('mesh_proto', 'mesh_geo', \
+             'param_lock', 'calc_run', 'calc_blob', 'value_src') ORDER BY m.name",
+        )?;
         let names: Vec<String> = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
         let mut out = vec![];
         for t in names {
@@ -383,17 +354,6 @@ fn diff_on(db: &Connection, copy: &Path) -> Result<VersionDiff, Error> {
     let mut d = res?;
     d.tables = tables_diff;
     Ok(d)
-}
-
-/// Differences of the project file `newer` from the project file `older`: `newer` stands where
-/// the open model stands in [`compare_file`] (added = only in `newer`). Both are only read; the
-/// migrated copies go to `work`.
-pub fn compare_versions(newer: &Path, older: &Path, work: &Path) -> Result<VersionDiff, Error> {
-    std::fs::create_dir_all(work)?;
-    let here = work.join("newer.ddc");
-    drop(Model::open_snapshot(newer, &here)?);
-    let copy = prepare_compare(older, work)?;
-    compare_file(path_text(&here)?, &copy)
 }
 
 /// Comparison on a separate connection to the model file (for a background thread).

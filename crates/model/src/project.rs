@@ -245,7 +245,7 @@ fn replace(
     Ok(())
 }
 
-pub(crate) fn safe_write(
+fn safe_write(
     src: &Connection,
     dst: &Path,
     on_step: &mut dyn FnMut(u64, u64) -> Result<(), Error>,
