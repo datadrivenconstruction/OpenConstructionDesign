@@ -1513,7 +1513,7 @@ fn compile_assign(
     for a in mats {
         compile_material(cx, &keys, a, out)?;
     }
-    let (fields, routed) = route_fields(cx, &keys, fields, out)?;
+    let (fields, routed) = route_fields(cx, &keys, fields, Routed::new(), out)?;
     if !fields.is_empty() {
         let mut sels = Vec::with_capacity(keys.len());
         for k in &keys {
@@ -1601,13 +1601,16 @@ fn route_fields<'a>(
     cx: &mut CompileCx<'_>,
     keys: &[Key],
     fields: Vec<&'a query::Assign>,
+    mut routed: Routed,
     out: &mut Vec<ModelStep>,
 ) -> Result<(Vec<&'a query::Assign>, Routed), PlanError> {
-    let mut routed = Routed::new();
     let mut left = vec![];
     for a in fields {
         let mut rest = false;
         for k in keys {
+            if routed.contains(&(k.el(), a.key.clone())) {
+                continue;
+            }
             let table = k.table();
             let row = match typed_field(table, &a.key) {
                 true => None,
