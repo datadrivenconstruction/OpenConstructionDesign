@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Lets an agent that speaks only stdio talk to the running editor.
 //! Port: `--port N` or `DDC_MCP_PORT`. Token: `DDC_MCP_TOKEN`, otherwise the OS key store.
-//! `--compact`: list only the core tools and find_tools, describe_tool, call_tool.
+//! `--compact`: list only the core tools and find_tools, describe_tool, use_tool.
 
 use ddc_ai::mcp::load_token;
 use ddc_ai::mcp::stdio::{run, StdioConfig};
@@ -66,7 +66,7 @@ fn main() -> ExitCode {
 /// `?tools=compact`: a short list whose three meta tools reach every other tool; the plain
 /// address keeps the full list.
 #[test]
-fn compact_list_finds_describes_and_calls_every_tool() {
+fn compact_list_finds_describes_and_runs_every_tool() {
     let (_h, mut c, seen) = start();
     let full = c.request("tools/list", json!({})).unwrap().json();
     assert_eq!(&full["result"]["tools"], tools::list_json());
@@ -76,7 +76,7 @@ fn compact_list_finds_describes_and_calls_every_tool() {
     let names: Vec<&str> = short.iter().map(|t| t["name"].as_str().unwrap()).collect();
     let all = tools::list_json().as_array().unwrap().len();
     assert!(short.len() * 4 < all, "{} of {all} listed", short.len());
-    for m in [tools::FIND_TOOLS, tools::DESCRIBE_TOOL, tools::CALL_TOOL] {
+    for m in [tools::FIND_TOOLS, tools::DESCRIBE_TOOL, tools::USE_TOOL] {
         assert!(names.contains(&m), "{m} missing: {names:?}");
     }
     for n in &names {
@@ -98,11 +98,11 @@ fn compact_list_finds_describes_and_calls_every_tool() {
     assert!(is_error);
 
     let before = seen.load(Ordering::SeqCst);
-    let (r, is_error) = c.tool(tools::CALL_TOOL, json!({"name": "get_context", "arguments": {}}));
+    let (r, is_error) = c.tool(tools::USE_TOOL, json!({"name": "get_context", "arguments": {}}));
     assert!(!is_error, "{r}");
     assert_eq!(r["tool"], "get_context", "the editor ran the named tool");
     assert_eq!(seen.load(Ordering::SeqCst), before + 1);
-    let (_, is_error) = c.tool(tools::CALL_TOOL, json!({"name": tools::CALL_TOOL}));
-    assert!(is_error, "call_tool never calls itself");
+    let (_, is_error) = c.tool(tools::USE_TOOL, json!({"name": tools::USE_TOOL}));
+    assert!(is_error, "use_tool never runs itself");
     assert_eq!(seen.load(Ordering::SeqCst), before + 1);
 }

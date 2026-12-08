@@ -136,11 +136,11 @@ fn with_handle(mut schema: J) -> J {
 /// exist only here, and three that find, describe and call every other one by name.
 pub const FIND_TOOLS: &str = "find_tools";
 pub const DESCRIBE_TOOL: &str = "describe_tool";
-pub const CALL_TOOL: &str = "call_tool";
+pub const USE_TOOL: &str = "use_tool";
 const FIND_MAX: usize = crate::limits::MCP_FIND.us();
 
 pub fn is_meta(name: &str) -> bool {
-    [FIND_TOOLS, DESCRIBE_TOOL, CALL_TOOL].contains(&name)
+    [FIND_TOOLS, DESCRIBE_TOOL, USE_TOOL].contains(&name)
 }
 
 pub fn compact_list_json() -> &'static J {
@@ -158,14 +158,14 @@ pub fn compact_list_json() -> &'static J {
             .collect();
         let read = json!({"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false});
         tools.push(json!({"name": FIND_TOOLS,
-            "description": format!("Find editor tools by words of the task (wall, door width, schedule, IFC); at most {FIND_MAX} names with a summary each. Without words: the tool groups. Then describe_tool for the inputs and call_tool to run it."),
+            "description": format!("Find editor tools by words of the task (wall, door width, schedule, IFC); at most {FIND_MAX} names with a summary each. Without words: the tool groups. Then describe_tool for the inputs and use_tool to run it."),
             "inputSchema": {"type": "object", "properties": {"query": {"type": "string", "maxLength": 200}}, "additionalProperties": false},
             "annotations": read}));
         tools.push(json!({"name": DESCRIBE_TOOL,
             "description": "The full description, input schema and hints of one editor tool by name.",
             "inputSchema": {"type": "object", "properties": {"name": {"type": "string", "maxLength": 80}}, "required": ["name"], "additionalProperties": false},
             "annotations": read}));
-        tools.push(json!({"name": CALL_TOOL,
+        tools.push(json!({"name": USE_TOOL,
             "description": "Run one editor tool by name with its arguments, exactly as if it were listed: the same checks, drafts and refusals.",
             "inputSchema": {"type": "object", "properties": {"name": {"type": "string", "maxLength": 80}, "arguments": {"type": "object"}}, "required": ["name"], "additionalProperties": false},
             "annotations": {"readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": false}}));
