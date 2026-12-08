@@ -15,7 +15,7 @@ use ddc_model::{
     AnnoShape, AnnoView, BeamLayout, BeamSystemSpec, BraceSpec, DimKind, DimRef, DimSpec, Error,
     FootingSpec, FootingStep, Just, Model, RaftSpec, RailingHost, RailingSpec, RampSpec, RebarFaces,
     RebarHook, RebarLayout, RebarPath, RebarPos, RebarSetSpec, RebarShape, RegionFill, SepSpec,
-    StripFootingSpec, TextNote, TrussChord, TrussSpec, TrussWeb, TypeScope, ZoneSpec,
+    StripFootingSpec, TextNote, TrussChord, TrussSpec, TrussWeb, TypeScope,
 };
 use serde_json::{json, Map, Value as J};
 
@@ -67,8 +67,8 @@ pub fn fields(word: &str) -> Option<J> {
         "brace" => &["a [x,y,z]", "b [x,y,z]", "type member type name"],
         "truss" => &["a [x,y,z]", "b [x,y,z]", "type chord member type name", "web_type", "height (1.5)", "panels (6)", "web pratt|howe|warren", "chord flat|pitched"],
         "beam_system" => &["ring [[x,y],...]", "holes", "type member type name", "z (0)", "spacing (1)"],
-        "zone" => &["name", "rooms [room refs]"],
-        "ref_plane" => &["name", "a [x,y]", "b [x,y]"],
+        "zone" => &["name (empty: numbered as the zone tool does)", "rooms [room refs]"],
+        "ref_plane" => &["name (empty: numbered as the tool does)", "a [x,y]", "b [x,y]"],
         "rebar_set" => &[
             "host ref: column, beam, wall, floor, iso_footing or raft",
             "layout long|stirrup (column, beam), area (the others) or free",
@@ -535,11 +535,15 @@ fn place(m: &mut Model, table: &str, o: &J) -> Result<i64, Error> {
                 zjust: Just::Center,
             })
         }
-        "ref_plane" => m.add_ref_plane(&text_field(o, "name").map_err(Error::Invalid)?, at2("a")?, at2("b")?),
+        "ref_plane" => match text_field(o, "name").map_err(Error::Invalid)?.trim() {
+            "" => crate::tools::refplane::place(m, &crate::tr("tool.refplane", &[]), at2("a")?, at2("b")?),
+            name => m.add_ref_plane(name, at2("a")?, at2("b")?),
+        },
         "room_sep" => m.add_room_sep(&SepSpec { level, a: at2("a")?, b: at2("b")? }),
         "zone" => {
             let rooms = o["rooms"].as_array().map(|v| v.iter().filter_map(J::as_i64).collect()).unwrap_or_default();
-            m.add_zone(&ZoneSpec { name: text_field(o, "name").map_err(Error::Invalid)?, rooms })
+            let name = text_field(o, "name").map_err(Error::Invalid)?;
+            crate::tools::zone::place(m, &crate::tr("tool.zone.name", &[]), &name, rooms)
         }
         "rebar_set" => {
             let s = rebar_set(m, o)?;
