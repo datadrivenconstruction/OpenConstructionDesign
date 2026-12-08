@@ -128,14 +128,41 @@ fn edit(ui: &mut Ui, cx: &Cx<'_>, cap: Option<f64>, id: egui::Id, acts: &mut Vec
     }
 }
 
-/// The card of a turn that was not sent. True when it was drawn (nothing else is said then).
-pub fn card(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) -> bool {
-    let Some(s) = st.cost_stop else {
+fn foot_id() -> egui::Id {
+    egui::Id::new("ddc.ai.cost_stop.foot")
+}
+
+/// The stop card above the input it holds back, out of the conversation's scroll: a low panel
+/// would show only a slice of it there. True when it was drawn.
+pub fn foot(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) -> bool {
+    if st.cost_stop.is_none() {
         return false;
+    }
+    let pass = ui.ctx().cumulative_pass_nr();
+    ui.ctx().data_mut(|d| d.insert_temp(foot_id(), pass));
+    draw(ui, st, cx, acts);
+    true
+}
+
+/// The card of a turn that was not sent, in the conversation when the input is not drawn. True
+/// when the stop is shown, here or above the input (nothing else is said then).
+pub fn card(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) -> bool {
+    if st.cost_stop.is_none() {
+        return false;
+    }
+    let pass = ui.ctx().cumulative_pass_nr();
+    if ui.ctx().data(|d| d.get_temp::<u64>(foot_id())) != Some(pass) {
+        ui.add_space(space::SM);
+        draw(ui, st, cx, acts);
+    }
+    true
+}
+
+fn draw(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) {
+    let Some(s) = st.cost_stop else {
+        return;
     };
     let (th, cat) = (cx.th, cx.cat);
-    ui.add_space(space::SM);
-    let top = ui.cursor().min;
     kit::error_frame(ui, th, |ui| {
         kit::say(ui, th, &cat.t("ai.cost_limit.stop_title"), Role::BodyStrong, "error");
         kit::say(ui, th, &stop_text(cat, &s), Role::Label, "text.primary");
@@ -161,23 +188,7 @@ pub fn card(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) -> b
             }
         });
     });
-    // a new stop is read from its title: brought whole into view for its first frames
-    let seen = egui::Id::new("ddc.ai.cost_stop.seen");
-    let stamp = format!("{:.2}/{:.2}", s.spent, s.cap);
-    let left = match ui.data(|d| d.get_temp::<(String, u8)>(seen)) {
-        Some((k, n)) if k == stamp => n,
-        _ => STOP_TOP_FRAMES,
-    };
-    if left > 0 {
-        ui.data_mut(|d| d.insert_temp(seen, (stamp, left - 1)));
-        let r = egui::Rect::from_min_max(top, egui::pos2(top.x + 1.0, ui.cursor().min.y));
-        ui.scroll_to_rect_animation(r, Some(egui::Align::TOP), egui::style::ScrollAnimation::none());
-        ui.ctx().request_repaint();
-    }
-    true
 }
-
-const STOP_TOP_FRAMES: u8 = 3;
 
 #[cfg(test)]
 mod tests {
