@@ -82,6 +82,7 @@ impl Report {
 }
 
 fn num(s: &str) -> Option<f64> {
+    // num-lint: IDS values are xs:double, always dot-decimal
     s.trim().parse::<f64>().ok().filter(|x| x.is_finite())
 }
 
