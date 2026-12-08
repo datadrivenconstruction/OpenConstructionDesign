@@ -56,7 +56,7 @@ fn the_wall_location_line_puts_the_axis_on_a_face_or_the_centre() {
         click(&mut e, 5.0, 0.0);
         e.handle(Event::Key(Key::Escape));
         assert_eq!(e.walls.len(), 1, "{line:?}: one wall");
-        let ys: Vec<f64> = e.plan[0].iter().flatten().flatten().map(|p| p.y).collect();
+        let ys: Vec<f64> = e.plan[0].iter().flatten().map(|p| p.y).collect();
         let (lo, hi) = ys.iter().fold((f64::MAX, f64::MIN), |a, y| (a.0.min(*y), a.1.max(*y)));
         assert!(hi - lo > 0.05, "{line:?}: the wall has a thickness");
         span.push((lo, hi));
@@ -78,7 +78,7 @@ fn the_wall_offset_shifts_the_body_and_chain_off_ends_each_wall() {
     click(&mut e, 0.0, 0.0);
     click(&mut e, 5.0, 0.0);
     e.handle(Event::Key(Key::Escape));
-    let ys: Vec<f64> = e.plan[0].iter().flatten().flatten().map(|p| p.y).collect();
+    let ys: Vec<f64> = e.plan[0].iter().flatten().map(|p| p.y).collect();
     let mid = (ys.iter().cloned().fold(f64::MAX, f64::min) + ys.iter().cloned().fold(f64::MIN, f64::max)) / 2.0;
     assert!((mid - 1.0).abs() < 1e-6, "centre line shifted 1 m to the left: {mid}");
 
