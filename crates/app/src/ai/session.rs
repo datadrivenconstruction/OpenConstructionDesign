@@ -578,6 +578,9 @@ pub struct Core {
     pub critic_cycles: u8,
     /// Findings the last critic round left open; the card shows them with the round count.
     pub critic_left: usize,
+    /// Realism findings the model had before this request's first draft step; the critic does not
+    /// hand them back as tasks.
+    pub critic_before: Option<critic_hook::Seen>,
     /// The write, check, fix loop of family drafts; fresh at every request.
     pub fam_repair: ddc_ai::family_repair::RepairBook,
     /// Set while an external agent's `family_draft` runs: the draft is queued for the person.
@@ -1565,6 +1568,9 @@ impl Core {
             return CmdError::from_text(&format!("unknown tool: {}", name.chars().take(64).collect::<String>())).outcome();
         };
         let can_see = images;
+        if critic_hook::is_draft_tool(name) {
+            critic_hook::remember_before(self);
+        }
         let ctl = super::tool_progress::begin(&self.tools_now, name);
         // kernel loops of the tool see a Cancel from the task card
         let ran = ddc_geom::cancel::scope(&ctl.token(), || run(self, args, cx));
@@ -1699,6 +1705,7 @@ impl Core {
         let mut last = None;
         self.critic_cycles = 0;
         self.critic_left = 0;
+        self.critic_before = None;
         self.fam_repair.reset_all();
         self.measured.clear();
         self.reads = Default::default();
@@ -2222,6 +2229,7 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
         proposals: mcp_ops::Proposals::default(),
         critic_cycles: 0,
         critic_left: 0,
+        critic_before: None,
         fam_repair: Default::default(),
         fam_from_agent: false,
         quick: quick_of,
