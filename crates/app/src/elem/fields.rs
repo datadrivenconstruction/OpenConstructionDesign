@@ -1281,7 +1281,6 @@ pub static FIELDS: &[Field] = &[
     plain!("col", "structural", "yesno", "", ["structural"], Model::column, Model::update_column, structural),
     plain!("col", "top_at", "point", "m, none is upright", ["top_at", "tx", "ty"], Model::column, Model::update_column, top_at),
     level!("beam", Model::beam, Model::update_beam),
-    opt_level!("beam", "top_level", top_level, Model::beam, Model::update_beam),
     plain!("beam", "a", "point", "m", ["ax", "ay", "az"], Model::beam, Model::update_beam, a),
     plain!("beam", "b", "point", "m", ["bx", "by", "bz"], Model::beam, Model::update_beam, b),
     plain!("beam", "bulge", "number", ARC, ["bulge"], Model::beam, Model::update_beam, bulge),
@@ -1629,7 +1628,6 @@ pub const COVERED: &[(&str, &[&str], &str)] = &[
     ("mep_run", &["h"], "height"),
     ("beam_system", &["z"], "struct_rows.ref_z"),
     ("strip_footing", &["ecc"], "offset"),
-    ("beam", &["top_offset"], "b"),
 ];
 
 const HOSTED: &str = "a component stays on its host: use move_elements, or place it on the other host";

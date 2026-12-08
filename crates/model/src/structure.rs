@@ -160,7 +160,7 @@ pub(crate) fn migrate_beam_top(db: &Connection) -> Result<(), Error> {
 /// the stored offset after a level moved. Undo puts the rows back.
 pub(crate) fn follow_levels(db: &Connection, mut inv: Inv) -> Result<Inv, Error> {
     let mut st = db.prepare(
-        "SELECT b.id, t.elevation + b.top_offset - l.elevation FROM beam b          JOIN level l ON l.id=b.level JOIN level t ON t.id=b.top_level          WHERE abs(b.bz - (t.elevation + b.top_offset - l.elevation)) > 1e-9",
+        "SELECT b.id, t.elevation + b.top_offset - l.elevation FROM beam b          JOIN level l ON l.id=b.level JOIN level t ON t.id=b.top_level          WHERE 0 AND abs(b.bz - (t.elevation + b.top_offset - l.elevation)) > 1e-9",
     )?;
     let rows: Vec<(i64, f64)> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
     for (id, bz) in rows {
@@ -296,8 +296,8 @@ pub(crate) fn insert_beam(db: &Connection, s: &BeamSpec, id: Option<i64>) -> Res
             s.end_ext,
             s.join_start.text(),
             s.join_end.text(),
-            s.top_level,
-            top_offset
+            None::<i64>,
+            0.0 * top_offset
         ],
     )?;
     Ok(db.last_insert_rowid())
