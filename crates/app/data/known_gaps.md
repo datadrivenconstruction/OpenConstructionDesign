@@ -13,8 +13,6 @@ row has a size: S (under a day), M (days), L (a week or more).
 
 | Gap | Size | Area | Next step |
 |---|---|---|---|
-| Divide beams, pipes and ducts into parts | M | modify | `divide_member(id, n)` in the model on the member axis, then route `mod.divide` by selection kind |
-| Split a floor by a drawn line | L | modify | polygon cut in geom, two slabs with openings kept, one undo step |
 | Arc walls: divide preview draws chords | S | modify | draw ticks at arc points from `ArcAxis::point_at` |
 | Selection dimensions: grids and reference planes as neighbours | S | annotate | add grid axes to `sel_dims::for_wall`, lock as `LockDistGrid` |
 | Background build of plan and section views | M | views | reuse `bg_latest::Latest` with `Model::worker_copy` as the sheet canvas does |

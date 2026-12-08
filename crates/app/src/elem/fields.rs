@@ -13,6 +13,7 @@ use ddc_model::{
     RebarHook, RebarLayout, RebarPath, RebarPos, RebarShape, RoofKind, SlabSlope, SolidIfc, StairShape, Swing,
     TrussChord, TrussWeb, WallSpec,
 };
+use ddc_geom::roof_shape::{self, Preset};
 use serde_json::{json, Value as J};
 
 type P2 = (f64, f64);
@@ -924,6 +925,35 @@ pub(super) fn slopes_on(old: &[P2], slopes: &[Option<f64>], new: &[P2]) -> Vec<O
         .collect()
 }
 
+/// The roof an extruded roof is joined to (its end runs into that roof), as the join tool sets it.
+fn roof_join_get(m: &Model, id: i64) -> Result<String, Error> {
+    if !matches!(m.roof(id)?.kind, RoofKind::Extrusion { .. }) {
+        return none("join");
+    }
+    Ok(m.roof_ext(id)?.and_then(|e| e.2).map_or("none".into(), |r| format!("roof {r}")))
+}
+
+/// The join and unjoin tools' model calls: `join_roof` / `unjoin_roof`.
+fn roof_join_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
+    let now = roof_join_get(m, id)?;
+    let t = t.trim().to_lowercase().replace(':', " ");
+    match t.split_whitespace().collect::<Vec<_>>().as_slice() {
+        [] | ["none"] if now == "none" => Ok(()),
+        [] | ["none"] => m.unjoin_roof(id),
+        ["roof", r] => {
+            let r: i64 = read(r)?;
+            if m.roof(r).is_err() {
+                return bad(format!("no roof {r}: give the id of the roof to run into"));
+            }
+            if now == format!("roof {r}") {
+                return Ok(());
+            }
+            m.join_roof(id, r)
+        }
+        _ => bad("join is roof <id> or none"),
+    }
+}
+
 fn roof_ring_get(m: &Model, id: i64) -> Result<String, Error> {
     match &m.roof(id)?.kind {
         RoofKind::Footprint { ring, .. } | RoofKind::Arrow { ring, .. } => Ok(ring.text()),
@@ -980,6 +1010,45 @@ fn roof_mansard_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
     m.update_roof(id, &s)
 }
 
+/// Slope, upper slope and break height of a roof form preset, the same for the tools and `form`.
+pub fn roof_form_args(p: Preset) -> (f64, Option<f64>, f64) {
+    match p {
+        Preset::Mansard => (70.0, Some(25.0), 1.5),
+        Preset::Gambrel => (60.0, Some(25.0), 1.5),
+        _ => (30.0, None, 0.0),
+    }
+}
+
+/// The one model call of a roof form preset (the ribbon tools and `elem_set` roof.form).
+pub fn roof_form_apply(m: &mut Model, id: i64, p: Preset) -> Result<(), Error> {
+    let (slope, upper, brk) = roof_form_args(p);
+    m.apply_roof_preset(id, p, slope, upper, brk)
+}
+
+/// The preset whose slopes and mansard the roof has exactly, else custom.
+fn roof_form_get(m: &Model, id: i64) -> Result<String, Error> {
+    let spec = m.roof(id)?;
+    let RoofKind::Footprint { ring, slopes, mansard } = &spec.kind else {
+        return none("form");
+    };
+    let pts: Vec<_> = ring.iter().map(|p| ddc_geom::v2(p.0, p.1)).collect();
+    let made = |p: Preset| {
+        let (slope, upper, brk) = roof_form_args(p);
+        roof_shape::preset(&pts, p, slope, upper, brk) == (slopes.clone(), *mansard)
+    };
+    Ok(Preset::ALL.into_iter().find(|p| made(*p)).map_or("custom", |p| p.name()).into())
+}
+
+fn roof_form_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
+    if !matches!(m.roof(id)?.kind, RoofKind::Footprint { .. }) {
+        return none("form");
+    }
+    match t.trim().to_lowercase().as_str() {
+        "custom" => Ok(()),
+        _ => roof_form_apply(m, id, word(t, &Preset::ALL, Preset::name)?),
+    }
+}
+
 fn stair_first_get(m: &Model, id: i64) -> Result<String, Error> {
     match &m.stair(id)?.shape {
         StairShape::L { first, .. } | StairShape::U { first, .. } => Ok(first.text()),
@@ -1000,6 +1069,116 @@ fn railing_path_get(m: &Model, id: i64) -> Result<String, Error> {
     match &m.railing(id)?.host {
         RailingHost::Path(p) => Ok(p.text()),
         RailingHost::Stair { .. } => none("path: the railing follows its stair"),
+    }
+}
+
+const RAILING_HOST: &str = "stair <id> left or right to follow that stair edge, or path to keep it where it stands as a sketch";
+
+fn railing_host_get(m: &Model, id: i64) -> Result<String, Error> {
+    Ok(match m.railing(id)?.host {
+        RailingHost::Stair { stair, side } => format!("stair {stair} {}", ["left", "right"][usize::from(side.min(1))]),
+        RailingHost::Path(_) => "path".into(),
+    })
+}
+
+fn railing_host_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
+    let t = t.trim().to_lowercase();
+    if t == railing_host_get(m, id)? {
+        return Ok(());
+    }
+    if t == "path" {
+        return m.set_railing_host(id, RailingHost::Path(vec![]));
+    }
+    let w: Vec<&str> = t.split(|c: char| c.is_whitespace() || c == ':').filter(|w| !w.is_empty()).collect();
+    let (["stair", n, side] | [n, side]) = w.as_slice() else {
+        return bad(RAILING_HOST);
+    };
+    let stair: i64 = n.parse().map_err(|_| Error::Invalid(RAILING_HOST.into()))?;
+    let side = match *side {
+        "left" => 0,
+        "right" => 1,
+        _ => return bad(RAILING_HOST),
+    };
+    m.stair(stair)?;
+    m.set_railing_host(id, RailingHost::Stair { stair, side })
+}
+
+const ROOF_WALLS: &str = "wall <id>, wall <id> ... whose tops follow the roof underside, or none; walls left out detach";
+
+fn roof_walls_get(m: &Model, id: i64) -> Result<String, Error> {
+    m.roof(id)?;
+    let mut st = m.sql().prepare("SELECT id FROM wall WHERE top_roof=?1 ORDER BY id")?;
+    let ws: Vec<i64> = st.query_map([id], |r| r.get(0))?.collect::<Result<_, _>>()?;
+    Ok(if ws.is_empty() { "none".into() } else { ws.iter().map(|w| format!("wall {w}")).collect::<Vec<_>>().join(", ") })
+}
+
+fn roof_walls_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
+    let t = t.trim().to_lowercase();
+    let mut ws: Vec<i64> = vec![];
+    if t != "none" {
+        for w in t.split(|c: char| c == ',' || c == ':' || c.is_whitespace()).filter(|w| !w.is_empty() && *w != "wall") {
+            let w: i64 = w.parse().map_err(|_| Error::Invalid(format!("'{w}': {ROOF_WALLS}")))?;
+            if m.sql().query_row("SELECT count(*) FROM wall WHERE id=?1", [w], |r| r.get::<_, i64>(0))? == 0 {
+                return bad(format!("no wall {w}: {ROOF_WALLS}"));
+            }
+            if !ws.contains(&w) {
+                ws.push(w);
+            }
+        }
+        if ws.is_empty() {
+            return bad(ROOF_WALLS);
+        }
+    }
+    m.set_roof_walls(id, &ws)
+}
+
+const RUN_LINK: &str = "run <id> of the same system the end meets (it extends to it), nearest, or open to pull the end free";
+
+/// The run of the same system an end of run `id` lies on (0 start, 1 end), if any.
+fn run_link(m: &Model, id: i64, end: u8) -> Result<Option<i64>, Error> {
+    let s = m.mep_run(id)?;
+    let Some(&e) = (if end == 0 { s.points.first() } else { s.points.last() }) else { return Ok(None) };
+    let on = |a: (f64, f64, f64), b: (f64, f64, f64)| {
+        let (dx, dy, dz) = (b.0 - a.0, b.1 - a.1, b.2 - a.2);
+        let l2 = dx * dx + dy * dy + dz * dz;
+        let t = if l2 < 1e-12 { 0.0 } else { (((e.0 - a.0) * dx + (e.1 - a.1) * dy + (e.2 - a.2) * dz) / l2).clamp(0.0, 1.0) };
+        let (x, y, z) = (a.0 + dx * t - e.0, a.1 + dy * t - e.1, a.2 + dz * t - e.2);
+        (x * x + y * y + z * z).sqrt() < 1e-4
+    };
+    for o in m.mep_runs(Some(s.system))? {
+        if o != id && m.mep_run(o)?.points.windows(2).any(|w| on(w[0], w[1])) {
+            return Ok(Some(o));
+        }
+    }
+    Ok(None)
+}
+
+fn run_link_get(m: &Model, id: i64, end: u8) -> Result<String, Error> {
+    Ok(run_link(m, id, end)?.map_or_else(|| "open".into(), |o| format!("run {o}")))
+}
+
+fn run_link_set(m: &mut Model, id: i64, end: u8, t: &str) -> Result<(), Error> {
+    let t = t.trim().to_lowercase();
+    let now = run_link(m, id, end)?;
+    match t.as_str() {
+        "open" if now.is_none() => Ok(()),
+        "open" => m.mep_detach_end(id, end),
+        "nearest" if now.is_some() => Ok(()),
+        "nearest" => m.mep_connect_end(id, end, None),
+        _ => {
+            let n = t.strip_prefix("run").map(|r| r.trim_start_matches([' ', ':'])).unwrap_or(t.as_str());
+            let o: i64 = n.trim().parse().map_err(|_| Error::Invalid(format!("'{t}': {RUN_LINK}")))?;
+            if now == Some(o) {
+                return Ok(());
+            }
+            if o == id || !m.mep_runs(Some(m.mep_run(id)?.system))?.contains(&o) {
+                return bad(format!("no run {o} in the system of run {id}: {RUN_LINK}"));
+            }
+            if now.is_some() {
+                return bad(format!("the end meets run {} already: set it open first", now.unwrap_or_default()));
+            }
+            m.mep_connect_end(id, end, Some(o))
+        }
     }
 }
 
@@ -1173,6 +1352,7 @@ pub static FIELDS: &[Field] = &[
         |m, id| Ok(m.slab_slope(id)?.map(|p| vec![p.p0.x, p.p0.y, p.gx, p.gy]).text()),
         slab_slope_set),
     field!("slab", "tapers", "list", roof_edge::TAPERS, [], roof_edge::tapers_get, roof_edge::tapers_set),
+    field!("slab", "shape", "shape", slab_shape::SHAPE, [], slab_shape::get, slab_shape::set),
     level!("ceiling", ceiling_spec, ceiling_w),
     plain!("ceiling", "outer", "ring", "m", ["outer"], ceiling_spec, ceiling_w, outer),
     plain!("ceiling", "holes", "rings", "m", ["holes"], ceiling_spec, ceiling_w, holes),
@@ -1181,6 +1361,7 @@ pub static FIELDS: &[Field] = &[
     field!("roof", "slope", "angle", "deg", [], roof_slope_text, roof_slope_put),
     field!("roof", "edges", "list", roof_edge::EDGES, [], roof_edge::edges_get, roof_edge::edges_set),
     field!("roof", "ring", "ring", "m", [], roof_ring_get, roof_ring_set),
+    field!("roof", "walls", "text", ROOF_WALLS, [], roof_walls_get, roof_walls_set),
     inside!("roof", "slopes", "list", "deg per edge, none for a gable", [], Model::roof, Model::update_roof, kind,
         RoofKind::Footprint { slopes, .. } => slopes),
     field!("roof", "overhangs", "list", "m per edge, none for the roof overhang", [],
@@ -1191,6 +1372,8 @@ pub static FIELDS: &[Field] = &[
         }),
     field!("roof", "mansard", "list", "[height m, upper slope deg or none]", ["mansard_h", "mansard_deg"],
         roof_mansard_get, roof_mansard_set),
+    field!("roof", "form", "choice", "gable, hip, shed, mansard or gambrel as the roof form tools set it; custom keeps the slopes", [],
+        roof_form_get, roof_form_set),
     inside!("roof", "a", "point", "m", ["ax", "ay"], Model::roof, Model::update_roof, kind, RoofKind::Extrusion { a, .. } => a),
     inside!("roof", "b", "point", "m", ["bx", "by"], Model::roof, Model::update_roof, kind, RoofKind::Extrusion { b, .. } => b),
     inside!("roof", "profile", "ring", "m", [], Model::roof, Model::update_roof, kind, RoofKind::Extrusion { profile, .. } => profile),
@@ -1198,6 +1381,7 @@ pub static FIELDS: &[Field] = &[
     inside!("roof", "tail", "point", "m", ["ax", "ay"], Model::roof, Model::update_roof, kind, RoofKind::Arrow { tail, .. } => tail),
     inside!("roof", "head", "point", "m", ["bx", "by"], Model::roof, Model::update_roof, kind, RoofKind::Arrow { head, .. } => head),
     inside!("roof", "rise", "length", "m", ["depth"], Model::roof, Model::update_roof, kind, RoofKind::Arrow { rise, .. } => rise),
+    field!("roof", "join", "text", "roof <id> an extruded roof runs into, or none", [], roof_join_get, roof_join_set),
     level!("stair", Model::stair, Model::update_stair),
     level!("stair", "top_level", top_level, Model::stair, Model::update_stair),
     plain!("stair", "origin", "point", "m", ["origin", "x", "y"], Model::stair, Model::update_stair, origin),
@@ -1223,6 +1407,7 @@ pub static FIELDS: &[Field] = &[
             let p: Vec<P3> = read(t)?;
             m.set_railing_path(id, &p)
         }),
+    field!("railing", "host", "text", RAILING_HOST, [], railing_host_get, railing_host_set),
     material!("railing", Model::railing, Model::update_railing),
     level!("wall", wall_spec, wall_w),
     field!("wall", "a", "point", "m", ["a", "ax", "ay"],
@@ -1314,6 +1499,8 @@ pub static FIELDS: &[Field] = &[
     plain!("mep_run", "points", "path", "m", ["points"], Model::mep_run, run_w, points),
     plain!("mep_run", "cap_start", "yesno", "", ["caps", "cap0"], Model::mep_run, run_w, caps.0),
     plain!("mep_run", "cap_end", "yesno", "", ["caps", "cap1"], Model::mep_run, run_w, caps.1),
+    field!("mep_run", "link_start", "text", RUN_LINK, [], |m, id| run_link_get(m, id, 0), |m, id, t| run_link_set(m, id, 0, t)),
+    field!("mep_run", "link_end", "text", RUN_LINK, [], |m, id| run_link_get(m, id, 1), |m, id, t| run_link_set(m, id, 1, t)),
     plain!("mep_run", "wall", "length", "m", ["wall"], Model::mep_run, run_w, section.wall),
     plain!("mep_run", "lining", "length", "m", ["lining"], Model::mep_run, run_w, section.lining),
     field!("mep_run", "section_shape", "choice", "round, rect or oval", ["shape"], run_shape_get, run_shape_set),
@@ -1644,8 +1831,7 @@ pub const DERIVED: &[(&str, &str, &str)] = &[
     ("roof", "kind", "a roof keeps the way it is made: set ring, slopes, profile or rise, or make a new roof"),
     ("railing", "level", "a railing stays on its level: give path points other heights, or make it on the other level"),
     ("railing", "stair", "the railing follows its stair: edit the stair"),
-    ("railing", "side", "the railing follows its stair: delete it and place it on the other side"),
-    ("railing", "host", "set path; a railing on a stair follows the stair"),
+    ("railing", "side", "set host: stair <id> left or right"),
     ("wall", "top_auto", "computed: says whether the top follows the roof; set top_roof, or top_profile to shape it by hand"),
     ("wall", "top_core", "computed from top_profile"),
     ("opening", "wall", "an opening stays on its wall: set along, or delete it and place it on the other wall"),
@@ -1734,6 +1920,9 @@ mod wall;
 
 #[path = "fields_roof_edge.rs"]
 pub mod roof_edge;
+
+#[path = "fields_slab_shape.rs"]
+pub mod slab_shape;
 
 #[path = "fields_stair.rs"]
 pub mod stair;

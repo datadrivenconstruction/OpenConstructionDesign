@@ -24,5 +24,9 @@
  "ai.check.rule.count": "Regel {1}: {3} elementer, tillatt {4}",
  "ai.check.rule.clearance": "Regel {1}: avstand {3} m, minst {4} m kreves",
  "ai.check.rule.unsupported": "Regel {1} kunne ikke kontrolleres: kategorien støttes ikke",
+ "ai.check.rule.zoning_coverage": "Regel {1}: første etasje dekker {3} av tomten, høyst {4} er tillatt",
+ "ai.check.rule.zoning_far": "Regel {1}: utnyttelsesgrad som forhold {3}, høyst {4} er tillatt",
+ "ai.check.rule.zoning_height": "Regel {1}: bygget er {3} m høyt over terrenget, høyst {4} m er tillatt",
+ "ai.check.rule.zoning_setback": "Regel {1}: {3} m fra tomtegrensen, minst {4} m kreves",
  "ai.check.din276_bad": "Parameter {0}: «{1}» er ikke en DIN 276-kostnadsgruppe (tre sifre, 100 til 899) på {2} elementer"
 }

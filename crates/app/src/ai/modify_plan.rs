@@ -151,6 +151,8 @@ pub enum ToolAct {
     Terrain(TopoSpec),
     /// Survey points or boundary of a toposolid, as the terrain tools edit them.
     TopoEdit { topo: i64, edit: super::terrain_cmds::TopoEdit },
+    /// Compass elevations or a sheet copy, as the view commands make them.
+    Views(super::views_cmds::ViewsStep),
     /// A saved measurement; the pins resolve on the copy.
     Measure { kind: MeasureKind, view: ViewKey, anchors: Vec<MeasureAnchor>, label: String },
     /// Replace all of Find and replace.
@@ -225,6 +227,7 @@ pub enum ToolStep {
     RevisionCloud { view: ddc_model::AnnoView, ring: Vec<(f64, f64)>, revision: String },
     AddTerrain(TopoSpec),
     TopoEdit { topo: i64, step: super::terrain_cmds::TopoStep },
+    Views(super::views_cmds::ViewsStep),
     AddMeasure(MeasureSpec),
     ReplaceText(super::text_cmds::ReplaceStep),
     Scope(super::scope_tools::ScopeEdit),
@@ -589,6 +592,7 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             step.run(m, *topo)?;
             Ok(vec![])
         }
+        ToolStep::Views(step) => step.run(m),
         ToolStep::AddMeasure(spec) => {
             Ok(m.add_measures(std::slice::from_ref(spec))?.into_iter().map(|id| ("measure", id)).collect())
         }
@@ -1087,6 +1091,7 @@ pub fn compile_tool(
             cx.declared.insert(("toposolid".to_string(), *topo));
             ToolStep::TopoEdit { topo: *topo, step }
         }
+        ToolAct::Views(step) => ToolStep::Views(step.clone()),
         ToolAct::Measure { kind, view, anchors, label } => {
             let pins = cx.ed.model.measure_pins(anchors)?;
             ToolStep::AddMeasure(MeasureSpec { kind: *kind, view: *view, pins, label: label.clone() })

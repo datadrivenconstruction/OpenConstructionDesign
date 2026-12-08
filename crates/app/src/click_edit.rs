@@ -32,7 +32,7 @@ const KEYS: &[(&str, &[&str])] = &[
     ("beam", &["z_start", "z_end", "rotation", "level"]),
     ("ceiling", &["height", "level"]),
     ("curtain_wall", &["height", "base_offset", "grid_u", "grid_v", "level"]),
-    ("railing", &["height", "baluster_spacing", "post_spacing"]),
+    ("railing", &["height", "baluster_spacing", "post_spacing", "host"]),
     ("solid", &["height", "level"]),
     ("mass", &["height", "level"]),
     ("mesh", &["height"]),

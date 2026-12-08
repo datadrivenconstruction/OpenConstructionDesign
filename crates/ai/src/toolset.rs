@@ -1030,6 +1030,22 @@ mod tests {
     }
 
     #[test]
+    fn a_building_request_loads_the_scene_group() {
+        for text in [
+            "Build a two-storey house with three bedrooms and a garage",
+            "A four storey office building with a core and open floors",
+            "Ein Einfamilienhaus mit zwei Geschossen und Satteldach",
+            "Une maison de deux étages avec garage",
+            "Una casa de dos plantas con garaje",
+            ru("house").as_str(),
+            "\u{4E24}\u{5C42}\u{7684}\u{4F4F}\u{5B85}\u{FF0C}\u{4E09}\u{4E2A}\u{5367}\u{5BA4}",
+        ] {
+            assert!(intent_groups(text).contains("scene"), "{text}: no scene");
+        }
+        assert!(!intent_groups("Move the door one metre to the left").contains("scene"));
+    }
+
+    #[test]
     fn subjects_load_their_groups_at_word_starts() {
         let _on = generator_tools_scope(true);
         let g = intent_groups("Route the supply DUCT to every fan coil");

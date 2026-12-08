@@ -24,5 +24,9 @@
  "ai.check.rule.count": "Regra {1}: {3} elementos, permitido {4}",
  "ai.check.rule.clearance": "Regra {1}: distância {3} m, é necessário pelo menos {4} m",
  "ai.check.rule.unsupported": "Rule {1} could not be checked: this category is not supported",
+ "ai.check.rule.zoning_coverage": "Regra {1}: o rés-do-chão ocupa {3} do lote, é permitido no máximo {4}",
+ "ai.check.rule.zoning_far": "Regra {1}: índice de construção {3}, é permitido no máximo {4}",
+ "ai.check.rule.zoning_height": "Regra {1}: o edifício tem {3} m acima do terreno, são permitidos no máximo {4} m",
+ "ai.check.rule.zoning_setback": "Regra {1}: {3} m do limite do lote, é necessário pelo menos {4} m",
  "ai.check.din276_bad": "Parâmetro {0}: \"{1}\" não é um grupo de custos DIN 276 (três dígitos, 100 a 899) em {2} elementos"
 }

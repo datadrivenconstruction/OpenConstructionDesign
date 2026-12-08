@@ -4,7 +4,6 @@
 # Whole units of tools/ci_shard.py (qa, layout, ai_tower, app_ai_b, frame budgets) are in HEAVY_UNITS.
 
 # 2026-12-01: wall-clock budgets that a shared runner cannot hold.
-ddc-app conflict_check_budget
 ddc-app readset_overhead_of_a_1000_item_plan
 ddc-model journal_walk_budget_500_ops_on_10k_walls
 ddc-render frame_with_timeline_costs_at_most_a_tenth_more

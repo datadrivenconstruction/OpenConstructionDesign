@@ -24,5 +24,9 @@
  "ai.check.rule.count": "规则 {1}：{3} 个元素，允许 {4}",
  "ai.check.rule.clearance": "规则 {1}：距离 {3} m，至少需要 {4} m",
  "ai.check.rule.unsupported": "无法检查规则 {1}：不支持此类别",
+ "ai.check.rule.zoning_coverage": "规则 {1}：首层覆盖地块的 {3}，最多允许 {4}",
+ "ai.check.rule.zoning_far": "规则 {1}：容积率 {3}，最多允许 {4}",
+ "ai.check.rule.zoning_height": "规则 {1}：建筑高出地面 {3} m，最多允许 {4} m",
+ "ai.check.rule.zoning_setback": "规则 {1}：距地块边界 {3} m，至少需要 {4} m",
  "ai.check.din276_bad": "参数 {0}：“{1}”不是 DIN 276 成本组（三位数字，100 至 899），涉及 {2} 个构件"
 }

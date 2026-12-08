@@ -24,5 +24,9 @@
  "ai.check.rule.count": "Kural {1}: {3} eleman, izin verilen {4}",
  "ai.check.rule.clearance": "Kural {1}: mesafe {3} m, en az {4} m gerekli",
  "ai.check.rule.unsupported": "Kural {1} denetlenemedi: bu kategori desteklenmiyor",
+ "ai.check.rule.zoning_coverage": "Kural {1}: zemin kat parselin {3} kadarını kaplıyor, en fazla {4} izinli",
+ "ai.check.rule.zoning_far": "Kural {1}: emsal {3}, en fazla {4} izinli",
+ "ai.check.rule.zoning_height": "Kural {1}: bina zeminden {3} m yüksekte, en fazla {4} m izinli",
+ "ai.check.rule.zoning_setback": "Kural {1}: parsel sınırından {3} m, en az {4} m gerekli",
  "ai.check.din276_bad": "{0} parametresi: \"{1}\", {2} elemanda geçerli bir DIN 276 maliyet grubu değil (üç basamak, 100–899)"
 }

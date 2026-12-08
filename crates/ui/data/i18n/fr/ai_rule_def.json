@@ -24,5 +24,9 @@
  "ai.check.rule.count": "Règle {1} : {3} éléments, {4} autorisés",
  "ai.check.rule.clearance": "Règle {1} : distance {3} m, au moins {4} m requis",
  "ai.check.rule.unsupported": "La règle {1} n'a pas pu être vérifiée : cette catégorie n'est pas prise en charge",
+ "ai.check.rule.zoning_coverage": "Règle {1} : le rez-de-chaussée couvre {3} de la parcelle, au plus {4} autorisé",
+ "ai.check.rule.zoning_far": "Règle {1} : coefficient d'occupation des sols {3}, au plus {4} autorisé",
+ "ai.check.rule.zoning_height": "Règle {1} : le bâtiment s'élève à {3} m au-dessus du sol, au plus {4} m autorisés",
+ "ai.check.rule.zoning_setback": "Règle {1} : {3} m de la limite de la parcelle, au moins {4} m requis",
  "ai.check.din276_bad": "Paramètre {0} : « {1} » n’est pas un groupe de coûts DIN 276 (trois chiffres, de 100 à 899) sur {2} éléments"
 }

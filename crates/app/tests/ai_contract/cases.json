@@ -885,6 +885,20 @@
   "writes": true
  },
  {
+  "id": "create_views",
+  "base": "walls",
+  "calls": [
+   {
+    "tool": "create_views",
+    "args": {
+     "title": "Elevations",
+     "action": "elevations"
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
   "id": "replace_text",
   "base": "noted",
   "calls": [
