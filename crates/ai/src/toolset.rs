@@ -33,6 +33,8 @@ pub struct Group {
 struct Intent {
     groups: Vec<String>,
     words: Vec<String>,
+    /// Only while the generator tools are off: with them on, generate_project builds these.
+    nogen: bool,
 }
 
 struct Data {
@@ -79,6 +81,7 @@ fn data() -> &'static Data {
                 .map(|i| Intent {
                     groups: strings(&i["groups"]),
                     words: strings(&i["words"]).iter().map(|w| w.to_lowercase()).collect(),
+                    nogen: i["nogen"].as_bool().unwrap_or(false),
                 })
                 .collect(),
             short: text_map(&v["short"]),
@@ -215,7 +218,11 @@ pub fn intent_groups(text: &str) -> BTreeSet<&'static str> {
     let t = text.to_lowercase();
     let mut out = BTreeSet::new();
     let active = active_groups();
+    let gen = generator_tools();
     for i in &data().intents {
+        if i.nogen && gen {
+            continue;
+        }
         if i.words.iter().any(|w| at_word_start(&t, w)) {
             out.extend(i.groups.iter().map(String::as_str).filter(|g| active.iter().any(|a| a.name == *g)));
         }
@@ -1236,6 +1243,33 @@ mod tests {
         for t in ["author_scene", "create_elements", "copy_elements"] {
             assert!(catalog::find(t).is_some_and(|s| tool_on(s.name)), "{t}");
         }
+    }
+
+    #[test]
+    fn building_requests_load_the_scene_group_while_generators_are_off() {
+        let _off = generator_tools_scope(false);
+        for (lang, text) in [
+            ("en", "Build a two-storey house with three bedrooms"),
+            ("en", "A 5-storey office building with a core"),
+            ("de", "Entwirf ein Einfamilienhaus mit zwei Geschossen"),
+            ("es", "Diseña una vivienda de dos plantas"),
+            ("fr", "Dessine une maison sur deux étages"),
+            ("pt", "Projete um sobrado de dois pavimentos"),
+            ("ar", "صمم منزلا من طابقين"),
+            ("ja", "2階建ての住宅を設計して"),
+            ("zh", "设计一栋两层住宅"),
+            ("ko", "2층짜리 주택을 설계해줘"),
+            ("tr", "İki katlı bir müstakil ev tasarla"),
+            ("hi", "दो मंजिला मकान बनाओ"),
+        ] {
+            assert!(intent_groups(text).contains("scene"), "{lang}: {text}");
+        }
+        assert!(intent_groups(&ru("apartment9")).contains("scene"), "ru");
+        for text in ["Route the supply duct to every fan coil", "Remove the old note", "Find the clashes between the beams"] {
+            assert!(!intent_groups(text).contains("scene"), "{text}");
+        }
+        let _on = generator_tools_scope(true);
+        assert!(!intent_groups("Build a two-storey house").contains("scene"), "generate_project builds it then");
     }
 
     #[test]

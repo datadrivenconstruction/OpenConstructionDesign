@@ -72,6 +72,9 @@
  "api.cmd.measure": "قياس المسافات والزوايا والمساحات بين المراجع",
  "api.cmd.measure_list": "القياسات المحفوظة",
  "api.cmd.measure_eval": "تقييم قياس",
+ "api.cmd.list_versions": "سرد إصدارات المشروع المحفوظة",
+ "api.cmd.compare_versions": "مقارنة إصدارين محفوظين",
+ "api.cmd.restore_version": "طلب استعادة إصدار محفوظ",
  "api.cmd.get_reference": "المرجع الذي حدده الشخص على الشاشة",
  "api.cmd.define_family": "تخطيط عائلة معرَّفة ببيانات منظَّمة",
  "api.cmd.create_geometry": "تخطيط المجسمات والكتل بعمليات الهندسة",
@@ -86,5 +89,6 @@
  "api.cmd.power_devices": "تخطيط دوائر تغذي الأجهزة من لوحة",
  "api.cmd.panel_schedule": "دوائر لوحة توزيع",
  "api.cmd.merge_copy": "دمج نسخة الزميل",
- "api.cmd.set_3d_view": "ملاءمة تكبير المنظر ثلاثي الأبعاد أو تشغيل صندوق المقطع أو إيقافه"
+ "api.cmd.set_3d_view": "ملاءمة تكبير المنظر ثلاثي الأبعاد أو تشغيل صندوق المقطع أو إيقافه",
+ "api.cmd.open_sample": "فتح المشروع النموذجي"
 }

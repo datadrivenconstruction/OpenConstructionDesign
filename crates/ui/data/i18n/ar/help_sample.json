@@ -23,5 +23,18 @@
  "help_sample.garage_mass": "كتلة المرآب",
  "help_sample.landscaping": "تنسيق الموقع",
  "help_sample.fire_rating": "مقاومة الحريق",
- "help_sample.other": "أخرى"
+ "help_sample.other": "أخرى",
+ "help_sample.sheet_elevations": "الواجهات",
+ "help_sample.sheet_section": "المقطع",
+ "help_sample.sheet_schedules": "الجداول",
+ "help_sample.elev_north": "الواجهة الشمالية",
+ "help_sample.elev_south": "الواجهة الجنوبية",
+ "help_sample.elev_east": "الواجهة الشرقية",
+ "help_sample.elev_west": "الواجهة الغربية",
+ "help_sample.issue_1": "شرخ في اللياسة بجوار المدخل",
+ "help_sample.issue_1_text": "شرخ شعري في اللياسة بجوار باب المدخل. افحص العتبة العلوية وأغلق الشرخ قبل الطلاء.",
+ "help_sample.issue_2": "ارتفاع جلسة نافذة المطبخ",
+ "help_sample.issue_2_text": "الجلسة على ارتفاع 0.9 م، وهو ارتفاع سطح العمل المخطط نفسه. ارفع الجلسة إلى 1.05 م أو انقل سطح العمل.",
+ "help_sample.issue_3": "قواعد أعمدة الشرفة",
+ "help_sample.issue_3_text": "لا توجد قواعد لأعمدة الشرفة في النموذج بعد. حدد أبعادها مع المهندس الإنشائي."
 }

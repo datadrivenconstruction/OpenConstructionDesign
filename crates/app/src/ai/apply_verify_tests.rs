@@ -659,3 +659,19 @@ fn a_worker_that_panics_at_its_start_hands_the_model_back() {
 fn a_check_that_panics_on_the_worker_takes_the_write_back() {
     stopped_worker(Stop::CheckPanics);
 }
+
+#[test]
+fn a_check_that_panics_is_taken_back_and_says_where_and_why() {
+    let mut fx = fixture("panic_check", 2);
+    let (p, _, _) = draft(&fx, vec![set_height(&fx, 0, 5.0)]);
+    let s0 = state(&fx.live);
+    let check: Check<'_> = Box::new(|_: &Model, _: u64| -> Result<(), Divergence> { panic!("row 7 vanished") });
+    let (pending, w) = begin(&mut fx.live, &p, None, None, &fx.base, check, &audit(), false).unwrap();
+    let done = w.run(&mut fx.live.model);
+    let msg = match finish(&mut fx.live, pending, &w, done, &p, &audit(), false) {
+        Err(AiError::Diverged(m)) => m,
+        other => panic!("not taken back: {other:?}"),
+    };
+    assert!(msg.contains("internal error in the apply check: row 7 vanished"), "{msg}");
+    assert_eq!(state(&fx.live), s0, "the write is taken back");
+}

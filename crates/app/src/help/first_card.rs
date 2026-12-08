@@ -3,6 +3,8 @@
 //! Three-step card shown once on the sample project: select a wall, change a property, then
 //! take it through XLSX (edit, preview, Apply). Skippable; once finished or dismissed it never
 //! comes back (`Prefs::first_card_done`). The step logic is plain data so it is testable.
+//! Two quick outputs sit on the card from the start: sheet 1 as PDF and the estimate as XLSX,
+//! so the sample gives both within three clicks of the start screen.
 use crate::prefs::Prefs;
 use crate::shell::EditorApp;
 use ddc_ui::theme::{space, stroke, Role};
@@ -194,7 +196,11 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
         .map(|i| c.t(&format!("first_card.card.step{}", i + 1)))
         .collect();
     let finish_text = c.t("first_card.card.done");
-    let (mut skipped, mut xlsx) = (false, false);
+    let outs = [
+        (c.t("first_card.card.pdf"), c.t("first_card.card.pdf_hint")),
+        (c.t("first_card.card.estimate"), c.t("first_card.card.estimate_hint")),
+    ];
+    let (mut skipped, mut xlsx, mut out) = (false, false, None);
     if card.active {
         let th = ddc_ui::theme::of(ctx);
         let pos = anchor(ctx.screen_rect(), crate::shell::status_bar::BAR_H);
@@ -218,6 +224,16 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
                             step_row(ui, &th, mark_of(i, cur), text);
                             ui.add_space(space::XS);
                         }
+                        ui.add_space(space::SM);
+                        // wraps instead of cutting a long translation
+                        ui.horizontal_wrapped(|ui| {
+                            for (i, (label, hint)) in outs.iter().enumerate() {
+                                let b = Button::secondary(label).small().tooltip(hint, "");
+                                if b.show(ui, &th).clicked() {
+                                    out = Some(i);
+                                }
+                            }
+                        });
                         ui.add_space(space::SM);
                         ui.horizontal(|ui| {
                             if cur == 2 && Button::primary(&xlsx_btn).small().show(ui, &th).clicked() {
@@ -248,6 +264,11 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
     CARD.with(|c| *c.borrow_mut() = card);
     if xlsx {
         app.xlsx_export();
+    }
+    match out {
+        Some(0) => super::save_sheet_pdf(app),
+        Some(_) => super::save_estimate_xlsx(app),
+        None => {}
     }
 }
 
@@ -320,6 +341,22 @@ mod tests {
             let t = std::fs::read_to_string(format!("{dir}{lang}/first_card.json")).unwrap();
             for k in ["title", "step1", "step2", "step3", "spreadsheet", "skip", "done"] {
                 assert!(t.contains(&format!("\"first_card.card.{k}\"")), "{lang}: first_card.card.{k}");
+            }
+        }
+    }
+
+    /// The quick outputs of the card are named with a hover hint in every language written here.
+    #[test]
+    fn first_card_outputs_have_labels_and_hints() {
+        use ddc_ui::i18n::Lang;
+        for lang in [Lang::En, Lang::De, Lang::Es, Lang::Ar, Lang::Ja, Lang::Ru] {
+            for k in ["pdf", "pdf_hint", "estimate", "estimate_hint", "saved", "failed"] {
+                let key = format!("first_card.card.{k}");
+                let t = crate::tr_in(lang, &key, &[]);
+                assert!(!t.trim().is_empty() && t != key, "{lang:?}: {key}");
+                if lang != Lang::En {
+                    assert_ne!(t, crate::tr_in(Lang::En, &key, &[]), "{lang:?}: {key} is English");
+                }
             }
         }
     }
