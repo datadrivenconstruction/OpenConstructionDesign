@@ -31,5 +31,8 @@
  "api.cmd.set_view_visibility": "Mostrar ou ocultar uma categoria numa vista",
  "api.cmd.set_view_crop": "Definir ou limpar a região de recorte de uma vista",
  "api.cmd.set_view_props": "Alterar a escala, o nível de detalhe, o intervalo de vista, o recorte distante ou o modelo de uma vista",
- "api.cmd.create_section": "Criar uma vista de corte ao longo de uma linha"
+ "api.cmd.create_section": "Criar uma vista de corte ao longo de uma linha",
+ "api.cmd.add_dims": "Adicionar cotas",
+ "api.cmd.tag_elements": "Etiquetar elementos",
+ "api.cmd.add_annotation": "Adicionar uma nota ou anotação"
 }

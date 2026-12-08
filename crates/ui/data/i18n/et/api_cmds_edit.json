@@ -31,5 +31,8 @@
  "api.cmd.set_view_visibility": "Kategooria kuvamine või peitmine vaates",
  "api.cmd.set_view_crop": "Vaate kärpimisala määramine või eemaldamine",
  "api.cmd.set_view_props": "Muuda vaate mõõtkava, detailsuse taset, vaate ulatust, kauget kärpimist või malli",
- "api.cmd.create_section": "Loo lõikevaade piki joont"
+ "api.cmd.create_section": "Loo lõikevaade piki joont",
+ "api.cmd.add_dims": "Lisa mõõtmed",
+ "api.cmd.tag_elements": "Märgista elemendid",
+ "api.cmd.add_annotation": "Lisa märkus või annotatsioon"
 }

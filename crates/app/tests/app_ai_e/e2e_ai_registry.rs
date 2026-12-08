@@ -412,6 +412,16 @@ fn modify_scenario(id: &str, wall: i64, level: i64) -> Vec<Script> {
             let ring = json!([[1.0, 1.0], [3.0, 1.0], [3.0, 3.0], [1.0, 3.0]]);
             return vec![tool(id, json!({"title": id, "revision": "B", "ring": ring, "level": format!("level:{level}")}))];
         }
+        "add_dims" => {
+            let both = [format!("wall:{wall}"), format!("wall:{}", wall + 1)];
+            return vec![tool(id, json!({"title": id, "mode": "angular", "walls": both}))];
+        }
+        "tag_elements" => {
+            return vec![tool(id, json!({"title": id, "mode": "tag", "target": {"refs": [format!("wall:{wall}")]}}))];
+        }
+        "add_annotation" => {
+            return vec![tool(id, json!({"title": id, "kind": "text", "text": "Note", "at": [2.0, 2.0]}))];
+        }
         "pin_elements" => json!({"pinned": true}),
         "demolish_elements" => json!({}),
         "join_elements" => {
