@@ -82,6 +82,24 @@ fn the_critic_hands_back_what_this_request_made_not_what_was_there() {
 }
 
 #[test]
+fn plan_checks_hand_back_what_this_request_made_not_what_was_there() {
+    use ddc_ai::fake::ScriptedProvider;
+    let mut ed = Editor::new_in_memory().unwrap();
+    let l = add_level(&mut ed, "L1", 0.0);
+    let done = || vec![Script::Text("done".to_string())];
+    let provider = ScriptedProvider::new(vec![vec![box_and_sliver(l, 0.0)], done(), vec![box_and_sliver(l, 10.0)], done()]);
+    let mut s = start(&mut ed, cfg(provider.clone()));
+    turn(&mut s, &mut ed, "a box", ddc_ai::Mode::Propose);
+    turn(&mut s, &mut ed, "another box higher up", ddc_ai::Mode::Propose);
+    let results = tool_results(&provider);
+    assert_eq!(results.len(), 2, "{results:?}");
+    let thin = |t: &str| t.split("- [").filter(|l| l.starts_with("check") && l.contains("no part is thinner")).count();
+    assert_eq!(thin(&results[0].0), 1, "{}", results[0].0);
+    // the first request's sliver is already in the draft: only the new one is a task
+    assert_eq!(thin(&results[1].0), 1, "{}", results[1].0);
+}
+
+#[test]
 fn every_measured_number_names_its_source() {
     let mut ed = Editor::new_in_memory().unwrap();
     let ask = |kind: &str| {
