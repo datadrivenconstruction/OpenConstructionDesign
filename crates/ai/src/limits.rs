@@ -442,6 +442,10 @@ limits! {
         tools: [], doc: "", src: ["app/src/ai/ui/requirements.rs::MANUAL_MAX"];
     REQ_ERRORS = "req_errors", 20, Count, G, "requirement errors shown",
         tools: [], doc: "", src: ["app/src/ai/ui/requirements.rs::ERRORS_MAX"];
+    IDS_FAILS = "ids_fails", 20, Count, G, "failing elements listed per IDS specification in a reply",
+        tools: [], doc: "", src: ["app/src/ai/ids_tool.rs::LIMIT"];
+    IDS_FAILS_UI = "ids_fails_ui", 50, Count, G, "failing elements drawn per IDS specification",
+        tools: [], doc: "", src: ["app/src/ai/ui/ids.rs::ELEMS_MAX"];
     RETRY_TRIES = "retry_tries", 3, Count, G, "a failed step is retried only so often",
         tools: [], doc: "", src: ["app/src/ai/ui/retry.rs::MAX_TRIES"];
     RETRY_WAIT_UI = "retry_wait_ui", 120, Seconds, G, "the longest wait before a retry",

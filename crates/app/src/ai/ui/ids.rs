@@ -16,7 +16,7 @@ use egui::Ui;
 use std::path::Path;
 
 /// Failing elements listed under an opened specification; the assistant lists more.
-const ELEMS_MAX: usize = 50;
+const ELEMS_MAX: usize = ddc_ai::limits::IDS_FAILS_UI.us();
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Do {
