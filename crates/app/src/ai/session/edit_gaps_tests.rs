@@ -529,12 +529,19 @@ fn curtain_panels_of_a_window_edited_wall_go_through_the_window_edit() {
 fn curtain_grid_edits_by_the_assistant_are_the_ones_the_curtain_window_makes() {
     use crate::curtain_edit::Hit;
     use ddc_geom::curtain::Section;
+    // a wall the window has edited once: its first inner line moved off the even step (and so pinned)
     let start = || {
-        let fx = fixture();
+        let mut fx = fixture();
         let id = fx.ids["curtain_wall"];
+        let mut p = crate::edit_bind::CurtainPanel::for_curtain(&fx.ed, id).expect("the curtain window opens");
+        let u = p.edit.e.u.clone();
+        p.edit.e.move_line(true, 1, u[1] + (u[2] - u[1]) * 0.3).unwrap();
+        assert_eq!(p.flush(&mut fx.ed).unwrap(), 1);
+        fx.ed.reload().unwrap();
         (fx, id)
     };
-    // by hand: merge two cells, click a segment away, a round mullion, pin a line, even spacing
+    // by hand: merge two cells, click a segment away, a round mullion, free the moved line and pin the
+    // next, even spacing
     let (mut hand, id) = start();
     let mut p = crate::edit_bind::CurtainPanel::for_curtain(&hand.ed, id).expect("the curtain window opens");
     p.edit.sel = vec![(0, 0), (1, 0)];
@@ -542,9 +549,11 @@ fn curtain_grid_edits_by_the_assistant_are_the_ones_the_curtain_window_makes() {
     p.edit.click(Hit::Seg((false, 1, 2)), false).unwrap();
     p.edit.e.set_mullion((true, 2, 1), Section::Circle { d: 0.1 }).unwrap();
     p.edit.click(Hit::Pin(true, 1), false).unwrap();
+    p.edit.click(Hit::Pin(true, 2), false).unwrap();
     p.edit.e.even_out(true);
     assert_eq!(p.flush(&mut hand.ed).unwrap(), 1);
     let want = hand.ed.model.curtain_edit(id).unwrap().expect("the window saved its edit");
+    assert!((want.u[1] - (want.u[0] + want.u[2]) / 2.0).abs() < 1e-9, "even spacing moved the line back");
 
     let (fx, _) = start();
     let mut r = PureRun::of_editor(&fx.ed, "curtain_grid");
@@ -552,7 +561,7 @@ fn curtain_grid_edits_by_the_assistant_are_the_ones_the_curtain_window_makes() {
     set_one(&mut r, t.clone(), "merged", "[[[0, 0], [1, 0]]]");
     set_one(&mut r, t.clone(), "segments_removed", r#"[["u", 1, 0], ["v", 1, 2]]"#);
     set_one(&mut r, t.clone(), "mullions", r#"[["u", 2, 1, 0.1]]"#);
-    set_one(&mut r, t.clone(), "pinned_lines", r#"[["u", 1]]"#);
+    set_one(&mut r, t.clone(), "pinned_lines", r#"[["u", 2]]"#);
     set_one(&mut r, t.clone(), "even_spacing", r#"["u"]"#);
     assert_eq!(r.core.ed.model.curtain_edit(id).unwrap(), Some(want), "the same saved edit as the window");
 
