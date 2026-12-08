@@ -598,26 +598,14 @@ fn commit_loop(ed: &mut Editor, tool: Tool) {
     let r = match tool {
         Tool::Boundary => ed.run_op(op(move |m| m.set_topo_boundary(id, &ring))),
         Tool::Region => {
-            let mat = MATERIALS[o.material.min(MATERIALS.len() - 1)].to_string();
-            let name = ed.topo.t(&format!("topo.mat.{mat}"));
-            ed.run_op(op(move |m| {
-                m.add_topo_region(id, &name, &mat, &ring).map(|_| ())
-            }))
+            let mat = MATERIALS[o.material.min(MATERIALS.len() - 1)];
+            let lang = ed.topo.lang.unwrap_or_else(crate::ui_lang);
+            ed.run_op(op(move |m| add_region(m, lang, id, mat, &ring).map(|_| ())))
         }
         Tool::Pad => {
-            let name = ed.topo.t("topo.pad_name");
-            ed.run_op(op(move |m| {
-                m.add_pad(&ddc_model::PadSpec {
-                    topo: id,
-                    name: name.clone(),
-                    elevation: o.pad_elevation,
-                    slope: o.slope,
-                    thickness: o.pad_thickness,
-                    material: PAD_MATERIAL.to_string(),
-                    outline: ring.clone(),
-                })
-                .map(|_| ())
-            }))
+            let lang = ed.topo.lang.unwrap_or_else(crate::ui_lang);
+            let pad = (o.pad_elevation, o.slope, o.pad_thickness);
+            ed.run_op(op(move |m| add_pad(m, lang, id, pad, &ring).map(|_| ())))
         }
         Tool::Smooth | Tool::Flatten => {
             let (n, z, smooth) = (o.passes, o.flat_z, tool == Tool::Smooth);
@@ -659,6 +647,39 @@ fn commit_loop(ed: &mut Editor, tool: Tool) {
         }
         Err(e) => say_err(ed, &e),
     }
+}
+
+/// The subregion the region tool adds, named by its material; the assistant's
+/// `toposolid.regions` adds it the same way.
+pub(crate) fn add_region(
+    m: &mut Model,
+    lang: Lang,
+    topo: i64,
+    material: &str,
+    ring: &[(f64, f64)],
+) -> Result<i64, ddc_model::Error> {
+    let name = Catalog::new(lang).t(&format!("topo.mat.{material}"));
+    m.add_topo_region(topo, &name, material, ring)
+}
+
+/// The building pad the pad tool adds: `(elevation, slope run per rise, thickness)` over the
+/// outline; the assistant's `toposolid.pads` adds it the same way.
+pub(crate) fn add_pad(
+    m: &mut Model,
+    lang: Lang,
+    topo: i64,
+    (elevation, slope, thickness): (f64, f64, f64),
+    outline: &[(f64, f64)],
+) -> Result<i64, ddc_model::Error> {
+    m.add_pad(&ddc_model::PadSpec {
+        topo,
+        name: Catalog::new(lang).t("topo.pad_name"),
+        elevation,
+        slope,
+        thickness,
+        material: PAD_MATERIAL.to_string(),
+        outline: outline.to_vec(),
+    })
 }
 
 /// Status after a pad: cut/fill of the terrain's last pad.
