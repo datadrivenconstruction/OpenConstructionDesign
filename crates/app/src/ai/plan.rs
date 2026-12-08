@@ -2054,6 +2054,37 @@ fn place_why(m: &ddc_model::Model, why: &crate::opening_tool::PlaceError, u: cra
     }
 }
 
+/// New openings pass the manual opening tool's rule (`opening_tool::validate`) against the
+/// draft and each other, and a refusal gives that tool's reason.
+fn refuse_misfit_openings(cx: &CompileCx<'_>, opens: &[(i64, OpeningSpec, Swing)]) -> Result<(), PlanError> {
+    use crate::opening_tool::PlaceError;
+    if opens.is_empty() {
+        return Ok(());
+    }
+    let fit = crate::fit_check::Fit::load(&cx.ed.model).unwrap_or_else(|_| crate::fit_check::Fit::of_editor(cx.ed));
+    let edits: Vec<Edit> = opens
+        .iter()
+        .map(|(wall, spec, swing)| Edit::NewOpening { wall: *wall, spec: spec.clone(), swing: *swing })
+        .collect();
+    let refused = crate::fit_check::screen(&fit, &edits);
+    // a wall made later in the same call is checked when the opening is made
+    let Some(r) = refused.iter().find(|r| !matches!(r.why, PlaceError::NoWall)) else { return Ok(()) };
+    let (wall, spec, _) = &opens[r.index];
+    let named = match r.why {
+        PlaceError::Overlap { other } if other > 0 => format!(" ({})", opening_ref(&cx.ed.model, other)),
+        PlaceError::Overlap { other } => format!(" (items[{}] of this call)", -other - 1),
+        _ => String::new(),
+    };
+    let u = cx.ed.tool.units;
+    Err(PlanError(CmdError::wire(
+        ErrorCode::InvalidArgs,
+        format!(
+            "items[{}]: a {} at along {} on wall:{wall} cannot be placed: {}{named}; give an along where it fits",
+            r.index, spec.kind, crate::unit_text::len(spec.along, false, u), r.why.text(false, u)
+        ),
+    )))
+}
+
 /// The type of a roof that names none: the project's flat-roof build-up, else the first slab
 /// type.
 fn roof_type_or_default(cx: &CompileCx<'_>, r: &Option<ElRef>) -> Result<i64, PlanError> {
@@ -2557,6 +2588,7 @@ pub(super) fn resolve_group(
             }
         }
     }
+    refuse_misfit_openings(cx, &opens)?;
     Ok(if bulges.iter().any(|k| *k != 0.0) {
         ModelStep::ArcWalls {
             specs: walls,
