@@ -393,6 +393,28 @@ fn distribute_plan(
     Ok((n, out))
 }
 
+/// Height at plan distance `d` along the path: linear in plan length within each segment.
+fn path_height(path: &[(P, f64)], zs: &[f64], closed: bool, d: f64) -> Result<f64, Error> {
+    let n = path.len();
+    let count = if closed { n } else { n.saturating_sub(1) };
+    let mut acc = 0.0;
+    let mut last = zs[0];
+    for i in 0..count {
+        let pair = [path[i], path[(i + 1) % n]];
+        let l: f64 = segments(&pair, false)?.iter().map(Seg::len).sum();
+        if l <= 0.0 {
+            continue;
+        }
+        let (z0, z1) = (zs[i], zs[(i + 1) % n]);
+        last = z1;
+        if d <= acc + l {
+            return Ok(z0 + (z1 - z0) * ((d - acc) / l).clamp(0.0, 1.0));
+        }
+        acc += l;
+    }
+    Ok(last)
+}
+
 fn lift_one(
     db: &Connection,
     s: &mut Snapshots,
@@ -438,19 +460,60 @@ impl Model {
         mode: PathCount,
         align: bool,
     ) -> Result<Vec<Target>, Error> {
-        self.modify("array_path", |db, s| {
+        self.array_path_z(ts, anchor, path, &[], closed, mode, align)
+    }
+
+    /// `array_path` along a path that rises: `zs` holds one height per vertex (empty for a flat
+    /// path). Each copy is lifted by the height at its placement relative to the start, as
+    /// `array_surface` lifts; walls and what has no height of its own are refused on a rise.
+    #[allow(clippy::too_many_arguments)]
+    pub fn array_path_z(
+        &mut self,
+        ts: &[Target],
+        anchor: P,
+        path: &[(P, f64)],
+        zs: &[f64],
+        closed: bool,
+        mode: PathCount,
+        align: bool,
+    ) -> Result<Vec<Target>, Error> {
+        let body = |t: &Target| matches!(t, Target::Solid(_) | Target::Mass(_) | Target::Topo(_));
+        let kind = if zs.is_empty() || ts.iter().all(body) { "array_path" } else { "wall_array_path" };
+        self.modify(kind, |db, s| {
             validate(db, ts)?;
+            if !zs.is_empty() && (zs.len() != path.len() || zs.iter().any(|z| !z.is_finite())) {
+                return invalid("path heights must be one finite value per vertex");
+            }
             let pv = path_preview(path, closed, mode)?;
             let p0 = pv.placements[0];
+            let n = pv.placements.len();
+            let step = match mode {
+                PathCount::Count(_) => pv.length / if closed { n } else { n - 1 } as f64,
+                PathCount::Step(d) => d,
+            };
             let mut out = vec![];
-            for p in &pv.placements[1..] {
+            for (i, p) in pv.placements.iter().enumerate().skip(1) {
                 let mut xf = if align {
                     Xf::rotate(anchor, p.yaw - p0.yaw)
                 } else {
                     Xf::translate((0.0, 0.0))
                 };
                 xf.t = add(xf.t, (p.pos[0] - p0.pos[0], p.pos[1] - p0.pos[1]));
-                out.extend(apply(db, s, ts, xf, true)?);
+                let copies = apply(db, s, ts, xf, true)?;
+                if !zs.is_empty() {
+                    let d = if !closed && matches!(mode, PathCount::Count(_)) && i + 1 == n {
+                        pv.length
+                    } else {
+                        step * i as f64
+                    };
+                    let dz = path_height(path, zs, closed, d)? - zs[0];
+                    if dz.abs() > EDGE {
+                        for &t in &ordered(&copies) {
+                            lift_one(db, s, t, &copies, dz)?;
+                        }
+                    }
+                }
+                out.extend(copies);
             }
             Ok(out)
         })
@@ -737,6 +800,56 @@ mod tests {
         assert!(e.to_string().contains("zero length"), "{e}");
         assert_eq!(f.count("wall"), before);
         assert!(path_preview(&[((0.0, 0.0), 0.0)], true, PathCount::Count(3)).is_err());
+    }
+
+    #[test]
+    fn path_array_lifts_copies_on_rising_path() {
+        use crate::mass::{Form, MassSpec};
+        let mut f = fx();
+        let mass = f
+            .m
+            .add_mass(&MassSpec {
+                level: f.lv,
+                name: "M".into(),
+                void: false,
+                inplace: false,
+                form: Form::Cuboid { lo: (0.0, 0.0, 0.0), hi: (1.0, 1.0, 1.0) },
+            })
+            .unwrap();
+        let path = [((0.0, 0.0), 0.0), ((8.0, 0.0), 0.0)];
+        let out = f
+            .m
+            .array_path_z(
+                &[Target::Mass(mass)],
+                (0.0, 0.0),
+                &path,
+                &[1.0, 5.0],
+                false,
+                PathCount::Count(3),
+                false,
+            )
+            .unwrap();
+        assert_eq!(out.len(), 2);
+        let (x, _, z) = mass_min(&f, out[0]);
+        assert!(near(x, 4.0) && near(z, 2.0), "{x} {z}");
+        let (x, _, z) = mass_min(&f, out[1]);
+        assert!(near(x, 8.0) && near(z, 4.0), "{x} {z}");
+        f.m.undo().unwrap();
+        assert!(f.m.mass_body(id_of(out[0])).is_err() || f.m.mass_body(id_of(out[0])).unwrap().bbox().is_none());
+        // a wall cannot ride a rise: refused, nothing changes
+        let w = f.wall((0.0, 0.0), (1.0, 0.0));
+        let before = f.count("wall");
+        let e = f.m.array_path_z(
+            &[Target::Wall(w)],
+            (0.0, 0.0),
+            &path,
+            &[0.0, 2.0],
+            false,
+            PathCount::Count(3),
+            false,
+        );
+        assert!(e.is_err());
+        assert_eq!(f.count("wall"), before);
     }
 
     fn mass_min(f: &Fx, t: Target) -> (f64, f64, f64) {

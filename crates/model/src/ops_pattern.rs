@@ -103,10 +103,10 @@ pub(super) fn pattern(
                 (None, Some(d)) => PathCount::Step(d.to_m()),
                 _ => return Err(bad_value("along a curve needs exactly one of count and spacing")),
             };
-            let (pts, closed) = plan_path(m, run, path)?;
+            let (pts, zs, closed) = plan_path(m, run, path)?;
             let anchor = pts[0].0;
             let tangent = *align == CurveAlign::Tangent;
-            m.array_path(&ts, anchor, &pts, closed, mode, tangent).map_err(model_err)?
+            m.array_path_z(&ts, anchor, &pts, &zs, closed, mode, tangent).map_err(model_err)?
         }
         Pattern::OnSurface { face, u, v, align } => {
             let nu = grid_div(u);
@@ -152,8 +152,11 @@ fn grid_div(d: &Div) -> GridDiv {
     }
 }
 
-/// Plan path as `(point, bulge of the segment from it)` and closedness.
-fn plan_path(m: &Model, run: &Run, p: &Path) -> Result<(Vec<((f64, f64), f64)>, bool), Fail> {
+/// Plan path as `(point, bulge of the segment from it)`, the height of each point (empty when
+/// the path is level) and closedness.
+type PlanPath = (Vec<((f64, f64), f64)>, Vec<f64>, bool);
+
+fn plan_path(m: &Model, run: &Run, p: &Path) -> Result<PlanPath, Fail> {
     match p {
         Path::Polyline { pts, bulges, closed } => {
             if pts.len() < 2 {
@@ -164,14 +167,16 @@ fn plan_path(m: &Model, run: &Run, p: &Path) -> Result<(Vec<((f64, f64), f64)>, 
             }
             let z0 = pts[0].to_m()[2];
             let mut out = Vec::with_capacity(pts.len());
+            let mut zs = Vec::with_capacity(pts.len());
             for (i, q) in pts.iter().enumerate() {
                 let [x, y, z] = q.to_m();
-                if (z - z0).abs() > EPS {
-                    return Err(unsupported("a path that rises is not lowered yet"));
-                }
+                zs.push(z - z0);
                 out.push(((x, y), bulges.get(i).copied().unwrap_or(0.0)));
             }
-            Ok((out, *closed))
+            if zs.iter().all(|z| z.abs() <= EPS) {
+                zs.clear();
+            }
+            Ok((out, zs, *closed))
         }
         Path::Ref { of } => {
             let base = match of {
@@ -187,7 +192,7 @@ fn plan_path(m: &Model, run: &Run, p: &Path) -> Result<(Vec<((f64, f64), f64)>, 
                 [id],
                 |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
             )?;
-            Ok((vec![((ax, ay), bulge), ((bx, by), 0.0)], false))
+            Ok((vec![((ax, ay), bulge), ((bx, by), 0.0)], vec![], false))
         }
     }
 }
@@ -555,6 +560,49 @@ mod tests {
 
     fn walls(m: &Model) -> i64 {
         m.sql().query_row("SELECT count(*) FROM wall", [], |r| r.get(0)).unwrap()
+    }
+
+    #[test]
+    fn envelope_array_along_rising_path_lifts_copies() {
+        let (mut m, lv, _) = model();
+        let mass = m
+            .add_mass(&crate::mass::MassSpec {
+                level: lv,
+                name: "M".into(),
+                void: false,
+                inplace: false,
+                form: crate::mass::Form::Cuboid { lo: (0.0, 0.0, 0.0), hi: (1.0, 1.0, 1.0) },
+            })
+            .unwrap();
+        let path = Path::Polyline {
+            pts: vec![P3::m(0.0, 0.0, 0.0), P3::m(8.0, 0.0, 4.0)],
+            bulges: vec![],
+            closed: false,
+        };
+        let p = Pattern::AlongCurve {
+            path,
+            count: Some(3),
+            spacing: None,
+            align: CurveAlign::Fixed,
+            start_offset: Len::m(0.0),
+        };
+        let op = Op::Pattern {
+            source: Targets::Refs { refs: vec![Ref::id(Cat::Mass, mass)] },
+            pattern: p,
+            out: PatternOut::Copies,
+        };
+        let r = m.apply_envelope(&one(op)).unwrap();
+        assert_eq!(r.copied.len(), 2, "{r:?}");
+        let zs: Vec<f64> = r
+            .copied
+            .iter()
+            .map(|c| {
+                let Ref::Id { cat: Cat::Mass, id } = c else { panic!("{c:?}") };
+                m.mass_body(*id).unwrap().bbox().unwrap().0.z
+            })
+            .collect();
+        assert!((zs[0] - 2.0).abs() < 1e-6 && (zs[1] - 4.0).abs() < 1e-6, "{zs:?}");
+        m.undo().unwrap();
     }
 
     #[test]
