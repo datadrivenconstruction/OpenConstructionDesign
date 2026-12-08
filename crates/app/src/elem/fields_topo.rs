@@ -132,21 +132,14 @@ pub fn pads_set(m: &mut Model, topo: i64, t: &str) -> Result<(), Error> {
 /// unmatched pads take the unmatched rows in order.
 fn pad_changes(have: &[(i64, Pad)], want: &[Pad]) -> (Vec<(i64, Pad)>, Vec<i64>, Vec<Pad>) {
     let mut left: Vec<Option<&Pad>> = want.iter().map(Some).collect();
-    let mut free = vec![];
+    let mut gone = vec![];
     for (id, p) in have {
         match left.iter_mut().find(|x| x.is_some_and(|x| same_pad(x, p))) {
             Some(x) => *x = None,
-            None => free.push(*id),
+            None => gone.push(*id),
         }
     }
-    let mut rest = left.into_iter().flatten().cloned();
-    let moved: Vec<(i64, Pad)> = free
-        .iter()
-        .zip(rest.by_ref())
-        .map(|(id, p)| (*id, p))
-        .collect();
-    let gone = free[moved.len()..].to_vec();
-    (moved, gone, rest.collect())
+    (vec![], gone, left.into_iter().flatten().cloned().collect())
 }
 
 fn regions_of(m: &Model, topo: i64) -> Result<Vec<(i64, Region)>, Error> {

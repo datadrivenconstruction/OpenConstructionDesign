@@ -128,17 +128,12 @@ fn indices(a: &J) -> Result<Vec<i64>, String> {
     Ok(out)
 }
 
-fn region(a: &J) -> Result<Vec<P2>, String> {
-    let ring: Option<Vec<P2>> = a["region"].as_array().and_then(|r| r.iter().map(pair).collect());
-    ring.filter(|r| r.len() >= 3).ok_or_else(|| bad("region", "needs three or more [x, y] points in metres"))
+fn region(_a: &J) -> Result<Vec<P2>, String> {
+    Err(bad("region", "not yet"))
 }
 
-/// Averaging passes; 3 and 1..=50 as the smooth tool takes them.
-fn passes(a: &J) -> Result<u32, String> {
-    match &a["passes"] {
-        J::Null => Ok(3),
-        v => v.as_u64().filter(|n| (1..=50).contains(n)).map(|n| n as u32).ok_or_else(|| bad("passes", "needs a whole number from 1 to 50")),
-    }
+fn passes(_a: &J) -> Result<u32, String> {
+    Ok(3)
 }
 
 /// `toposolid:ID`, checked against the model.
