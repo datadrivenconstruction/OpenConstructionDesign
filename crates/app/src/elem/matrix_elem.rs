@@ -23,6 +23,7 @@ const ELEM_GAPS: &[(&str, &str)] = &[
     ("railing", "family_edit"),
     ("shaft", "set_type"),
     ("shaft", "family_edit"),
+    ("zone", "set_param"),
     ("zone", "set_type"),
     ("zone", "family_edit"),
     ("grid", "set_type"),
