@@ -17202,7 +17202,7 @@
       "version": 1
     },
     {
-      "destructive": false,
+      "destructive": true,
       "id": "tag_elements",
       "input": {
         "additionalProperties": false,
@@ -17226,11 +17226,17 @@
             "type": "string"
           },
           "mode": {
-            "description": "tag: tag the target; tag_all: tag every untagged element of the categories on the level",
+            "description": "tag: tag the target; tag_all: tag every untagged element of the categories on the level; number: number the target doors, windows and rooms from start in order, skipping numbers in use",
             "enum": [
               "tag",
-              "tag_all"
+              "tag_all",
+              "number"
             ],
+            "type": "string"
+          },
+          "start": {
+            "description": "number: the first number or mark, e.g. D1 or 101; an existing mark is replaced",
+            "maxLength": 20,
             "type": "string"
           },
           "target": {
@@ -17415,7 +17421,7 @@
           }
         ]
       },
-      "summary": "Plan: tag elements (door, window, room, wall, component) as the Tag tool does, or every untagged element of some categories as Tag all does. `tags` in the answer reads the tags back.",
+      "summary": "Plan: tag elements (door, window, room, wall, component) as the Tag tool does, or every untagged element of some categories as Tag all does, or number doors, windows and rooms as the Number tool does (marks it replaces are overwritten). `tags` or `marks` in the answer read the result back.",
       "surface": "all",
       "text": "api.cmd.tag_elements",
       "version": 1
@@ -17449,6 +17455,10 @@
           },
           "boundary": {
             "description": "region: draw its outline (default true)",
+            "type": "boolean"
+          },
+          "closed": {
+            "description": "line: join the last point to the first (default false)",
             "type": "boolean"
           },
           "elbow": {
@@ -17485,10 +17495,11 @@
             "type": "string"
           },
           "kind": {
-            "description": "text: a note; leader: a note with a line to a point; region: a filled area",
+            "description": "text: a note; leader: a note with a line to a point; line: a detail line through points; region: a filled area",
             "enum": [
               "text",
               "leader",
+              "line",
               "region"
             ],
             "type": "string"
@@ -17497,6 +17508,18 @@
             "description": "Level id (level:3) or exact name; default the current level",
             "maxLength": 80,
             "type": "string"
+          },
+          "points": {
+            "description": "line: 2 or more points [x, y] in metres (3 or more when closed)",
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 2,
+              "type": "array"
+            },
+            "maxItems": 500,
+            "type": "array"
           },
           "ring": {
             "description": "region: 3 or more corners [x, y] in metres",
@@ -17644,7 +17667,7 @@
           }
         ]
       },
-      "summary": "Plan: a text note, leader or filled region on a level's plan, as the Annotate tab's tools place them (spot marks and detail components: create_elements anno). `annotations` in the answer lists the notes.",
+      "summary": "Plan: a text note, leader, detail line or filled region on a level's plan, as the Annotate tab's tools place them (spot marks and detail components: create_elements anno). `annotations` in the answer lists the notes.",
       "surface": "all",
       "text": "api.cmd.add_annotation",
       "version": 1

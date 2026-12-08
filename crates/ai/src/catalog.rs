@@ -1116,10 +1116,11 @@ fn tag_elements() -> Schema {
     obj(vec![
         ("title", title()),
         ("why", why()),
-        ("mode", desc("tag: tag the target; tag_all: tag every untagged element of the categories on the level", enum_(&["tag", "tag_all"]))),
+        ("mode", desc("tag: tag the target; tag_all: tag every untagged element of the categories on the level; number: number the target doors, windows and rooms from start in order, skipping numbers in use", enum_(&["tag", "tag_all", "number"]))),
         ("level", level_field()),
         ("target", opt(target())),
         ("categories", opt(desc("tag_all: door, window, room, wall, comp", arr_max(str_max(10), 5)))),
+        ("start", opt(desc("number: the first number or mark, e.g. D1 or 101; an existing mark is replaced", str_max(20)))),
         ("leader", opt(desc("Draw a leader line from the tag to its element (default false)", bool_()))),
     ])
 }
@@ -1128,7 +1129,7 @@ fn add_annotation() -> Schema {
     obj(vec![
         ("title", title()),
         ("why", why()),
-        ("kind", desc("text: a note; leader: a note with a line to a point; region: a filled area", enum_(&["text", "leader", "region"]))),
+        ("kind", desc("text: a note; leader: a note with a line to a point; line: a detail line through points; region: a filled area", enum_(&["text", "leader", "line", "region"]))),
         ("level", level_field()),
         ("text", opt(desc("text, leader: the note, up to 2000 characters; lines split at \\n", str_max(2000)))),
         ("at", opt(xy("text, leader: where the note stands [x, y] metres"))),
@@ -1137,6 +1138,8 @@ fn add_annotation() -> Schema {
         ("head", opt(desc("text, leader: end of the leader line", enum_(&["arrow", "dot", "tick", "none"])))),
         ("align", opt(desc("text, leader: alignment at the point", enum_(&["left", "center", "right"])))),
         ("rotation", opt(desc("text, leader: degrees counter-clockwise", num()))),
+        ("points", opt(desc("line: 2 or more points [x, y] in metres (3 or more when closed)", arr_max(arr_max(num(), 2), 500)))),
+        ("closed", opt(desc("line: join the last point to the first (default false)", bool_()))),
         ("ring", opt(desc("region: 3 or more corners [x, y] in metres", arr_max(arr_max(num(), 2), 500)))),
         ("fill", opt(desc("region: fill (default solid)", enum_(&["solid", "mask", "hatch"])))),
         ("gray", opt(desc("region solid: 0 black to 255 white (default 128)", int_range(0, 255)))),
@@ -2825,8 +2828,8 @@ static CATALOG: &[ToolSpec] = &[
     propose("set_material", "Plan: set how a material looks in 3D: a library class (look), a colour #RRGGBB, a built-in texture with its tile in metres, and surface values roughness, metallic, opacity and ior. A new name becomes a project material. Assign it to elements by name in layers, create_geometry parts and fields. Already so: no_effect.", set_material).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("add_revision_cloud", "Plan: a revision cloud around a change in a plan, section or drafting view, marked with a revision of the project's list as the Annotate tab's cloud does. It prints on every sheet that shows the view, and that sheet's revision table lists the revision. An unknown revision is refused with the names there are.", add_revision_cloud).plan_item(),
     propose("add_dims", "Plan: dimensions as the dimension tools make them: linear through wall ends or points, angular between two walls, radial on an arc wall, chains and automatic dimensions. `dims` in the answer reads the values back (metres, degrees for angular).", add_dims).plan_item(),
-    propose("tag_elements", "Plan: tag elements (door, window, room, wall, component) as the Tag tool does, or every untagged element of some categories as Tag all does. `tags` in the answer reads the tags back.", tag_elements).plan_item(),
-    propose("add_annotation", "Plan: a text note, leader or filled region on a level's plan, as the Annotate tab's tools place them (spot marks and detail components: create_elements anno). `annotations` in the answer lists the notes.", add_annotation).plan_item(),
+    propose("tag_elements", "Plan: tag elements (door, window, room, wall, component) as the Tag tool does, or every untagged element of some categories as Tag all does, or number doors, windows and rooms as the Number tool does (marks it replaces are overwritten). `tags` or `marks` in the answer read the result back.", tag_elements).plan_item().with_effect(Effect::Overwrites),
+    propose("add_annotation", "Plan: a text note, leader, detail line or filled region on a level's plan, as the Annotate tab's tools place them (spot marks and detail components: create_elements anno). `annotations` in the answer lists the notes.", add_annotation).plan_item(),
     propose("set_georef", "Plan: set the georeference of the project: base point (eastings, northings, height) in a coordinate system, true north rotation and scale. Only the values given change. It is written to IFC as IfcMapConversion and IfcProjectedCRS; without a crs nothing is written.", set_georef).plan_item().with_effect(Effect::Overwrites),
     propose("set_project_units", "Plan: set the length unit of the project: the unit its IFC files are written in (m, mm, cm, ft, in), as the Project information window does. Lengths in the model stay in metres. Already so: no_effect.", set_project_units).plan_item().with_effect(Effect::Overwrites),
     propose("set_view_visibility", "Plan: show or hide a category in one view, as the visibility window does; the view keeps it and its sheets and prints follow. One undo step.", set_view_visibility).plan_item().with_effect(Effect::Overwrites),
@@ -3316,6 +3319,8 @@ mod tests {
             "set_value_source",
             // a material change replaces the look of what is there
             "set_material",
+            // numbering replaces the marks that were there
+            "tag_elements",
             "set_georef",
             "set_project_units",
             "set_view_visibility",
@@ -3692,9 +3697,13 @@ mod tests {
         ok("add_dims", json!({ "title": "Angle", "mode": "angular", "walls": ["wall:1", "wall:2"], "level": "level:1" }));
         bad("add_dims", json!({ "title": "t", "mode": "diagonal" }));
         ok("tag_elements", json!({ "title": "Doors", "mode": "tag_all", "categories": ["door", "window"], "leader": true }));
-        bad("tag_elements", json!({ "title": "t", "mode": "number" }));
+        bad("tag_elements", json!({ "title": "t", "mode": "renumber" }));
+        ok("tag_elements", json!({ "title": "Doors", "mode": "number", "target": { "refs": ["door:5", "door:6"] }, "start": "D1" }));
+        bad("tag_elements", json!({ "title": "t", "mode": "number", "start": 1 }));
         ok("add_annotation", json!({ "title": "Note", "kind": "leader", "text": "Fire door", "at": [1.0, 2.0], "to": [0.5, 0.5], "head": "dot" }));
         bad("add_annotation", json!({ "title": "t", "kind": "region", "gray": 300 }));
+        ok("add_annotation", json!({ "title": "Line", "kind": "line", "points": [[0.0, 0.0], [2.0, 0.0], [2.0, 1.0]], "closed": true }));
+        bad("add_annotation", json!({ "title": "t", "kind": "line", "closed": "yes" }));
         ok("set_georef", json!({ "title": "Site", "eastings": 691000.0, "northings": 5335000.0, "height": 520.0, "rotation": 20.0, "scale": 1.0, "crs": "EPSG:32632" }));
         bad("set_georef", json!({ "title": "Site", "eastings": "east" }));
         ok("set_project_units", json!({ "title": "Millimetres", "length_unit": "mm" }));

@@ -44,7 +44,7 @@ Every interactive command is one row below, with one of these kinds.
 | `ai.what_sent` | dialog |  | shows data sent to model |
 | `ann.cloud` | api | `add_revision_cloud` | revision cloud annotation |
 | `ann.detail` | api | `create_elements:anno` | detail region annotation |
-| `ann.detail_line` | gap | `m.add_anno` | detail line annotation |
+| `ann.detail_line` | api | `add_annotation` | detail line annotation |
 | `ann.dim` | api | `add_dims` | linear dimension tool |
 | `ann.dim_angular` | api | `add_dims` | angular dimension tool |
 | `ann.dim_auto` | api | `annotate_plans` | auto dimensions for walls |
@@ -56,7 +56,7 @@ Every interactive command is one row below, with one of these kinds.
 | `ann.measure_area` | api | `measure_save:area` | view measure tool; saves an area |
 | `ann.measure_distance` | api | `measure_save:distance` | view measure tool; saves a distance |
 | `ann.measure_gap` | api | `measure_save:clear` | view measure tool; saves a clearance |
-| `ann.number` | gap | `m.set_mark` | assigns element mark numbers |
+| `ann.number` | api | `tag_elements` | assigns element mark numbers |
 | `ann.region` | api | `add_annotation` | filled region annotation |
 | `ann.spot_coord` | api | `create_elements:anno` | spot coordinate annotation |
 | `ann.spot_elev` | api | `create_elements:anno` | spot elevation annotation |
