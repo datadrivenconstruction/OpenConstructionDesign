@@ -401,9 +401,12 @@ fn outline(a: &J) -> Result<Vec<P2>, String> {
 /// One entry of `doors` or `windows`.
 fn opening(o: &J, at: &str, kind: &'static str, presets: &[Preset], poly: &[P2]) -> Result<OpeningReq, String> {
     let no = |field: &str, why: String| Err(bad(&format!("{at}.{field}"), &why));
-    let (side, index, word) = (&o["wall_side"], &o["wall_index"], &o["preset"]);
-    if side.is_null() == index.is_null() {
-        return no("wall_side", format!("give one of wall_side ({}) and wall_index", SIDES.join(", ")));
+    // `edge` is author_scene's word for wall_index: one door vocabulary for both tools
+    let (side, word) = (&o["wall_side"], &o["preset"]);
+    let index = if o["wall_index"].is_null() { &o["edge"] } else { &o["wall_index"] };
+    let given = [side, &o["wall_index"], &o["edge"]].iter().filter(|v| !v.is_null()).count();
+    if given != 1 {
+        return no("wall_side", format!("give one of wall_side ({}), wall_index and edge", SIDES.join(", ")));
     }
     let edge = if index.is_null() {
         side.as_str().and_then(|s| edge_of_side(poly, s))
@@ -418,7 +421,7 @@ fn opening(o: &J, at: &str, kind: &'static str, presets: &[Preset], poly: &[P2])
         };
     };
     let pick = if word.is_null() { presets.first() } else { presets.iter().find(|p| word.as_str() == Some(p.0)) };
-    let Some(&(_, usual, height, sill)) = pick else {
+    let Some(&(_, usual, usual_height, usual_sill)) = pick else {
         let names: Vec<&str> = presets.iter().map(|p| p.0).collect();
         return no("preset", format!("needs one of {}", names.join(", ")));
     };
@@ -432,6 +435,14 @@ fn opening(o: &J, at: &str, kind: &'static str, presets: &[Preset], poly: &[P2])
     let width = metres("width")?.unwrap_or(usual);
     if !(0.3..=6.0).contains(&width) {
         return no("width", "needs 0.3..=6 metres".to_string());
+    }
+    let height = metres("height")?.unwrap_or(usual_height);
+    if !(0.3..=6.0).contains(&height) {
+        return no("height", "needs 0.3..=6 metres".to_string());
+    }
+    let sill = metres("sill")?.unwrap_or(usual_sill);
+    if !(0.0..=4.0).contains(&sill) {
+        return no("sill", "needs 0..=4 metres".to_string());
     }
     Ok(OpeningReq { kind, edge, offset: metres("offset")?, width, height, sill })
 }
@@ -470,6 +481,7 @@ pub fn create_room(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     fn door(offset: Option<f64>) -> OpeningReq {
         OpeningReq { kind: "door", edge: 0, offset, width: 0.9, height: 2.1, sill: 0.0 }
@@ -492,6 +504,21 @@ mod tests {
         // a window high above a door shares its place
         let above = Taken { edge: 0, along: (1.0, 2.0), up: (2.4, 3.0) };
         assert!(place(6.0, &door(Some(1.5)), &parts, &[above]).is_ok());
+    }
+
+    /// create_room takes author_scene's door words: edge, height and sill.
+    #[test]
+    fn an_opening_takes_the_author_scene_words_too() {
+        let sq = [(0.0, 0.0), (4.0, 0.0), (4.0, 4.0), (0.0, 4.0)];
+        let w = opening(&json!({"edge": 2, "width": 1.0, "height": 1.2, "sill": 1.1}), "windows[0]", "window", WINDOW_PRESETS, &sq).unwrap();
+        assert_eq!((w.edge, w.width, w.height, w.sill), (2, 1.0, 1.2, 1.1));
+        let d = opening(&json!({"edge": 1, "offset": 1.5}), "doors[0]", "door", DOOR_PRESETS, &sq).unwrap();
+        let p = opening(&json!({"wall_index": 1, "offset": 1.5}), "doors[0]", "door", DOOR_PRESETS, &sq).unwrap();
+        assert_eq!((d.edge, d.offset, d.height, d.sill), (p.edge, p.offset, p.height, p.sill));
+        let both = opening(&json!({"edge": 1, "wall_index": 2}), "doors[0]", "door", DOOR_PRESETS, &sq);
+        assert!(both.is_err());
+        let high = opening(&json!({"edge": 0, "height": 9.0}), "doors[0]", "door", DOOR_PRESETS, &sq);
+        assert!(high.unwrap_err().contains("doors[0].height"));
     }
 
     #[test]

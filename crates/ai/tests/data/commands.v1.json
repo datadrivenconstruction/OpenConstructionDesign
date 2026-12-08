@@ -15727,6 +15727,16 @@
             "items": {
               "additionalProperties": false,
               "properties": {
+                "edge": {
+                  "description": "Same as wall_index, as author_scene names it",
+                  "maximum": 63,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "height": {
+                  "description": "Height in metres instead of the preset's",
+                  "type": "number"
+                },
                 "offset": {
                   "description": "Centre distance in metres from the edge's first point; default the edge's middle; kept 0.25 m clear of both corners",
                   "type": "number"
@@ -15741,6 +15751,10 @@
                     "sliding"
                   ],
                   "type": "string"
+                },
+                "sill": {
+                  "description": "Sill in metres instead of the preset's",
+                  "type": "number"
                 },
                 "wall_index": {
                   "description": "Instead of wall_side: the edge from point i to point i+1 of the outline (rect: 0 south, 1 east, 2 north, 3 west)",
@@ -15824,6 +15838,16 @@
             "items": {
               "additionalProperties": false,
               "properties": {
+                "edge": {
+                  "description": "Same as wall_index, as author_scene names it",
+                  "maximum": 63,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "height": {
+                  "description": "Height in metres instead of the preset's",
+                  "type": "number"
+                },
                 "offset": {
                   "description": "Centre distance in metres from the edge's first point; default the edge's middle; kept 0.25 m clear of both corners",
                   "type": "number"
@@ -15838,6 +15862,10 @@
                     "ribbon"
                   ],
                   "type": "string"
+                },
+                "sill": {
+                  "description": "Sill in metres instead of the preset's",
+                  "type": "number"
                 },
                 "wall_index": {
                   "description": "Instead of wall_side: the edge from point i to point i+1 of the outline (rect: 0 south, 1 east, 2 north, 3 west)",
@@ -15972,7 +16000,7 @@
       "summary": "Plan: one whole room as one undo step: boundary walls joined at the corners (an edge an existing wall of the level already covers reuses that wall), the floor slab, the room and its doors and windows from presets, centred on their edge unless offset is given and kept clear of the corners. Give polygon or rect.",
       "surface": "all",
       "text": "api.cmd.create_room",
-      "version": 2
+      "version": 3
     },
     {
       "destructive": false,
