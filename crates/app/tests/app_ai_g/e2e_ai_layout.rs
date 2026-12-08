@@ -121,6 +121,23 @@ fn an_unknown_level_is_refused() {
     assert!(err && text.contains("no level"), "{text}");
 }
 
+/// The level is named the way create_elements takes it: id, level:ID or the full name.
+#[test]
+fn a_level_given_by_name_or_level_ref_checks_that_level() {
+    let mut f = flat(false);
+    let (id, name) = {
+        let l = f.ed.model.level_list().unwrap().into_iter().find(|l| l.0 == f.ed.level).unwrap();
+        (l.0, l.1)
+    };
+    let by_id = rules(&check(&mut f.ed, json!({"level": id})));
+    assert!(by_id.contains(&"room_unreachable".to_string()), "{by_id:?}");
+    assert_eq!(rules(&check(&mut f.ed, json!({"level": name}))), by_id);
+    assert_eq!(rules(&check(&mut f.ed, json!({"level": format!("level:{id}")}))), by_id);
+    let (_s, provider) = run(&mut f.ed, vec![tool("check_layout", json!({"level": "No such floor"}))]);
+    let (text, err) = tool_results(&provider).remove(0);
+    assert!(err && text.contains("list_levels"), "{text}");
+}
+
 /// Width and depth of the body of a placed component, m.
 fn extent(ed: &Editor, id: i64) -> (f64, f64) {
     let b = ed.model.clash_element_bounds(&[("comp".to_string(), id)]).unwrap().remove(0).expect("a body");

@@ -447,7 +447,7 @@ fn query_relations() -> Schema {
 
 fn check_layout() -> Schema {
     obj(vec![
-        ("level", opt(desc("Level id; none: every level", int()))),
+        ("level", opt(desc("Level id, level:ID or full name; none: every level", one_of(vec![int(), str_()])))),
         ("min_width", opt(desc("Narrowest room width in metres; default 1.2", num()))),
     ])
 }
@@ -2433,7 +2433,7 @@ const MEP_KINDS: &[&str] = &[
 ];
 
 fn level_opt() -> Schema {
-    opt(desc("Level id; default the current level", int()))
+    opt(desc("Level id, level:ID or full name; default the current level", one_of(vec![int(), str_()])))
 }
 
 fn mep_targets() -> Schema {
@@ -2686,7 +2686,7 @@ static CATALOG: &[ToolSpec] = &[
     read(ATTACHMENTS_READ, ATTACHMENTS_READ_HELP, attachments_read),
     read("query_relations", "Relations of one element: hosted_by, hosts, joined_to (L/T/X with end), bounds_room, in_room, on_grid, constrained_with. Lengths in metres. Rows sorted by category then id, cut to limit (default 20); `more` counts the rest.", query_relations).at_version(2),
     read("query_topology", "Wall graph of one level (nodes, edges, open ends) and room adjacency through shared walls. Lengths in metres. Each list is cut to limit (default 50); `*_more` counts the rest.", query_topology),
-    read("check_layout", "Layout findings: doors blocked by walls or furniture, rooms unreachable from an entrance, narrow rooms. Metres.", check_layout),
+    read("check_layout", "Layout findings: doors blocked by walls or furniture, rooms unreachable from an entrance, narrow rooms. Metres.", check_layout).at_version(2),
     read("get_plan", "The current plan: items, exact differences, issues.", no_args).as_kind(Kind::Session),
     read("list_generators", "Available generators. Their results are schematic starting points with valid geometry, never a checked or code-compliant design.", no_args),
     read("describe_generator", "Parameters of one generator.", describe_generator),
@@ -2822,10 +2822,10 @@ static CATALOG: &[ToolSpec] = &[
         deliver_project,
     )
     .at_version(7),
-    propose("place_fixtures", "Plan: place fixtures and devices from the library (WC, Washbasin, Bathtub, Sink, Radiator, Supply Diffuser, Exhaust Grille, Ceiling Light, Socket Outlet, Light Switch, Distribution Board, Air Handling Unit) with their connectors. Replies with the new comp refs.", place_fixtures),
-    propose("route_mep", "Plan: route a whole network from a source to target connectors. The router keeps clear of structure and other runs, cuts sleeves and slab holes, gives drains their fall, sizes every piece by flow and adds the fittings. Replies with the metrics of three variants. State the intent: never hand-place points. Air ducts: friction_pa_m sizes by equal friction and the metrics carry the critical path loss.", route_mep).at_version(3),
-    propose("supply_fixtures", "Plan: cold water, hot water and waste from a riser group to every plumbing fixture of a level or room, as one item.", supply_fixtures),
-    propose("power_devices", "Plan: feed devices (sockets, lights, switches) from a panel: conduits routed, devices grouped into circuits within the breaker, voltage drop checked. Replies with the circuits.", power_devices),
+    propose("place_fixtures", "Plan: place fixtures and devices from the library (WC, Washbasin, Bathtub, Sink, Radiator, Supply Diffuser, Exhaust Grille, Ceiling Light, Socket Outlet, Light Switch, Distribution Board, Air Handling Unit) with their connectors. Replies with the new comp refs.", place_fixtures).at_version(2),
+    propose("route_mep", "Plan: route a whole network from a source to target connectors. The router keeps clear of structure and other runs, cuts sleeves and slab holes, gives drains their fall, sizes every piece by flow and adds the fittings. Replies with the metrics of three variants. State the intent: never hand-place points. Air ducts: friction_pa_m sizes by equal friction and the metrics carry the critical path loss.", route_mep).at_version(4),
+    propose("supply_fixtures", "Plan: cold water, hot water and waste from a riser group to every plumbing fixture of a level or room, as one item.", supply_fixtures).at_version(2),
+    propose("power_devices", "Plan: feed devices (sockets, lights, switches) from a panel: conduits routed, devices grouped into circuits within the breaker, voltage drop checked. Replies with the circuits.", power_devices).at_version(2),
     read("suggest_connections", "Typed connections for members (any material: steel, timber, concrete, mixed), the selection or a level: topology (base, embedded, bearing, end_to_face, hanger, end_to_end, crossing, bracing), the family and params connect_members takes, and the reason. Monolithic concrete nodes come with type null and say why.", suggest_connections),
     read("check_connections", "Rule findings of placed connections (ids, a level or all) or of one proposed connection (type, members, params): bolt and fastener spacing, end and edge distances (EN 1993-1-8, EN 1995-1-1, concrete minimums), plate thickness against fastener size and clashes, each with rule, severity, part and a hint to fix it. Geometry only, no force check.", check_connections),
     propose("mate_connectors", MATE_CONNECTORS_HELP, mate_connectors).plan_item().with_effect(Effect::Overwrites),
@@ -3116,6 +3116,27 @@ mod tests {
             assert!(e.contains("at least 2"), "{short}: {e}");
         }
         assert!(validate(s, &call(json!([0, 0, 0]))).is_err());
+    }
+
+    /// One level vocabulary: the MEP tools and check_layout take an id, level:ID or a name too.
+    #[test]
+    fn mep_and_layout_tools_take_a_level_by_name() {
+        let mep = json!([{ "family": "WC", "at": [1.0, 1.0] }]);
+        let calls = [
+            ("check_layout", json!({})),
+            ("place_fixtures", json!({ "title": "t", "items": mep })),
+            ("supply_fixtures", json!({ "title": "t", "riser": [0.0, 0.0] })),
+            ("power_devices", json!({ "title": "t", "panel": "comp:3" })),
+        ];
+        for (tool, args) in calls {
+            for level in [json!(2), json!("level:2"), json!("Ground floor")] {
+                let mut a = args.clone();
+                a["level"] = level.clone();
+                assert_eq!(validate(spec(tool), &a), Ok(()), "{tool} {level}");
+            }
+        }
+        let route = (spec("route_mep").input)().to_json();
+        assert!(route["properties"]["level"]["oneOf"].is_array(), "{}", route["properties"]["level"]);
     }
 
     #[test]
