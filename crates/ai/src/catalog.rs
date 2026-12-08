@@ -1042,6 +1042,27 @@ fn create_type() -> Schema {
     ])
 }
 
+fn classification_lookup() -> Schema {
+    obj(vec![
+        ("system", opt(desc("Uniclass, OmniClass, DIN 276, CCI or CoClass", str_max(80)))),
+        ("query", opt(desc("Words or a code prefix to find in the loaded table", str_max(200)))),
+        ("code", opt(desc("A code to check against the system", str_max(80)))),
+        ("limit", opt(int_range(1, 50))),
+    ])
+}
+
+fn set_classification() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("target", target()),
+        ("system", desc("Uniclass, OmniClass, DIN 276, CCI, CoClass, or another system name", str_max(80))),
+        ("code", opt(desc("The code to put on", str_max(80)))),
+        ("clear", opt(desc("True clears the code of this system instead", bool_()))),
+        ("on_type", opt(desc("Put the code on the types of the elements", bool_()))),
+    ])
+}
+
 fn add_param() -> Schema {
     obj(vec![
         ("title", title()),
@@ -2348,6 +2369,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("delete_elements", "Plan: delete a target.", delete_elements).plan_item().with_effect(Effect::Overwrites),
     propose("create_type", "Plan: add a type to a category with a name and optional fields. Check list_types first so a copy is not made.", create_type).plan_item().at_version(2),
     propose("add_param", "Plan: add a parameter.", add_param).plan_item(),
+    propose("set_classification", "Plan: put a classification code (Uniclass 2015, OmniClass, DIN 276, CCI, CoClass) on elements or their types; the code is checked against the loaded table or the system's form, and the Classification.<system> parameter is added when missing.", set_classification).plan_item().with_effect(Effect::Overwrites),
     propose("load_family", LOAD_FAMILY_HELP, load_family).plan_item().at_version(3),
     propose("define_family", DEFINE_FAMILY_HELP, define_family).plan_item(),
     propose("create_geometry", CREATE_GEOMETRY_HELP, create_geometry).plan_item(),
@@ -2428,6 +2450,7 @@ static CATALOG: &[ToolSpec] = &[
     propose(EDIT_MASS, EDIT_MASS_HELP, edit_mass).plan_item().with_effect(Effect::Overwrites),
     propose(MASS_TO_FAMILY, MASS_TO_FAMILY_HELP, mass_to_family).plan_item(),
     propose(MAKE_FAMILY, MAKE_FAMILY_HELP, make_family).plan_item().with_effect(Effect::Overwrites),
+    read("classification_lookup", "Classification systems with their licences and loaded code tables; with system, search the loaded table (query) or check a code. No table ships: the person loads the official one as CSV.", classification_lookup),
     read("check_requirements", "Check the loaded information requirements: per category how many elements comply (198 of 202) and what is missing or invalid, with finding references for apply_fix. Only presence and form of values are checked: passing is not proof of code compliance.", check_requirements),
     read("requirements_report", "The loaded information requirements and the failing elements per category and parameter; `export` offers the report as a workbook the person saves. Passing is not proof of code compliance.", requirements_report),
     propose(
@@ -2914,6 +2937,7 @@ mod tests {
             "find_missing",
             "check_requirements",
             "requirements_report",
+            "classification_lookup",
             "family_find",
             "family_read",
             "family_validate",
@@ -2928,6 +2952,7 @@ mod tests {
             "delete_elements",
             "create_type",
             "add_param",
+            "set_classification",
             "load_family",
             "define_family",
             "create_geometry",
@@ -3152,6 +3177,12 @@ mod tests {
             "add_param",
             json!({ "title": "t", "name": "Code", "ptype": "text", "cats": ["door"] }),
         );
+        ok(
+            "set_classification",
+            json!({ "title": "t", "target": { "selection": true }, "system": "DIN 276", "code": "331", "on_type": true }),
+        );
+        ok("set_classification", json!({ "title": "t", "target": { "refs": ["wall:3"] }, "system": "Uniclass", "clear": true }));
+        ok("classification_lookup", json!({ "system": "Uniclass", "query": "walls", "limit": 10 }));
         ok(
             "run_generator",
             json!({ "id": "typical_floor", "params": { "apartments": 8 }, "variants": 3 }),

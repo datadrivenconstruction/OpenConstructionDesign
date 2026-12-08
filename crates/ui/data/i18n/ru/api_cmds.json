@@ -33,6 +33,8 @@
  "api.cmd.create_elements": "Создать элементы одной категории",
  "api.cmd.delete_elements": "Удалить элементы",
  "api.cmd.create_type": "Добавить тип",
+ "api.cmd.set_classification": "Задать код классификации",
+ "api.cmd.classification_lookup": "Найти коды классификации",
  "api.cmd.add_param": "Добавить параметр",
  "api.cmd.load_family": "Загрузить определение семейства",
  "api.cmd.run_generator": "Запустить генератор с вариантами",

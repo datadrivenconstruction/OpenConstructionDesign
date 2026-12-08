@@ -41,7 +41,25 @@ fn header(ws: &mut Worksheet, cols: &[&str]) -> Result<(), String> {
 
 /// Writes the workbook of `m` to `path` and returns the estimate it contains.
 pub fn write_estimate_xlsx(m: &Model, path: &Path) -> Result<Estimate, String> {
-    let layers: Vec<LayerRow> = collect_layers_ro(m)?.into_iter().map(|x| x.1).collect();
+    let all = collect_layers_ro(m)?;
+    // classification codes per element (own over type); a column per system the project uses
+    let mut codes: BTreeMap<String, Vec<(String, String)>> = BTreeMap::new();
+    for ((kind, id), l) in &all {
+        if !codes.contains_key(&l.element_key) {
+            codes.insert(l.element_key.clone(), m.codes_of(kind, *id).map_err(err)?);
+        }
+    }
+    let systems: Vec<String> = codes
+        .values()
+        .flatten()
+        .map(|c| c.0.clone())
+        .collect::<std::collections::BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    let code_of = |key: &str, sys: &str| -> String {
+        codes.get(key).and_then(|v| v.iter().find(|c| c.0 == sys)).map(|c| c.1.clone()).unwrap_or_default()
+    };
+    let layers: Vec<LayerRow> = all.into_iter().map(|x| x.1).collect();
     let est = estimate(m, &layers)?;
     let priced: BTreeMap<(&str, i64), (f64, &str, f64, f64)> =
         est.lines.iter().map(|l| ((l.layer.element_key.as_str(), l.layer.layer_index), (l.rate, l.unit.as_str(), l.qty, l.cost))).collect();
@@ -92,15 +110,48 @@ pub fn write_estimate_xlsx(m: &Model, path: &Path) -> Result<Estimate, String> {
     }
     ws.set_column_width(1, 24).map_err(err)?;
 
+    // quantities per classification code: one block per system, uncoded layers under an empty code
+    if !systems.is_empty() {
+        let ws = wb.add_worksheet();
+        ws.set_name("Classification").map_err(err)?;
+        header(ws, &["System", "Code", "Title", "Net area m2", "Volume m3", "Mass kg", "Cost"])?;
+        let mut r = 1u32;
+        for sys in &systems {
+            let titles = ddc_model::classification::system(sys)
+                .and_then(|s| m.class_table(s).ok().flatten())
+                .unwrap_or_default();
+            let mut by: BTreeMap<String, [f64; 4]> = BTreeMap::new();
+            for l in &layers {
+                let a = by.entry(code_of(&l.element_key, sys)).or_default();
+                a[0] += l.area_net_m2;
+                a[1] += l.volume_m3;
+                a[2] += l.mass_kg.unwrap_or(0.0);
+                if let Some(p) = priced.get(&(l.element_key.as_str(), l.layer_index)) {
+                    a[3] += p.3;
+                }
+            }
+            for (code, a) in &by {
+                text(ws, r, 0, sys)?;
+                text(ws, r, 1, code)?;
+                text(ws, r, 2, titles.iter().find(|t| &t.code == code).map_or("", |t| t.title.as_str()))?;
+                for (j, v) in a.iter().enumerate() {
+                    num(ws, r, 3 + j as u16, Some(*v))?;
+                }
+                r += 1;
+            }
+        }
+        ws.set_column_width(2, 30).map_err(err)?;
+    }
+
     let ws = wb.add_worksheet();
     ws.set_name("Layers").map_err(err)?;
-    header(
-        ws,
-        &[
-            "Element", "Type", "Storey", "Type name", "Layer", "Material", "Function", "Thickness m", "Net area m2", "Volume m3",
-            "Mass kg", "Cost code", "Cost item", "Cost unit", "Cost qty", "Rate", "Rate unit", "Cost",
-        ],
-    )?;
+    let mut cols: Vec<&str> = vec![
+        "Element", "Type", "Storey", "Type name", "Layer", "Material", "Function", "Thickness m", "Net area m2", "Volume m3",
+        "Mass kg", "Cost code", "Cost item", "Cost unit", "Cost qty", "Rate", "Rate unit", "Cost",
+    ];
+    let first_code = cols.len() as u16;
+    cols.extend(systems.iter().map(String::as_str));
+    header(ws, &cols)?;
     for (k, l) in layers.iter().enumerate() {
         let r = k as u32 + 1;
         text(ws, r, 0, &l.element_key)?;
@@ -124,6 +175,9 @@ pub fn write_estimate_xlsx(m: &Model, path: &Path) -> Result<Estimate, String> {
             num(ws, r, 15, Some(*rate))?;
             text(ws, r, 16, unit)?;
             num(ws, r, 17, Some(*cost))?;
+        }
+        for (j, sys) in systems.iter().enumerate() {
+            text(ws, r, first_code + j as u16, &code_of(&l.element_key, sys))?;
         }
     }
     ws.set_column_width(5, 20).map_err(err)?;

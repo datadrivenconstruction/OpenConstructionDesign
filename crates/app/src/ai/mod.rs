@@ -19,6 +19,7 @@ pub mod fam_find;
 pub mod fam_tools;
 pub mod quick_family;
 pub mod fix;
+pub mod classify_tool;
 pub mod fmt;
 pub mod freeze;
 pub mod gen_arcs;

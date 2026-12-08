@@ -31,6 +31,8 @@
  "api.cmd.create_elements": "1 つのカテゴリの要素を作成",
  "api.cmd.delete_elements": "要素を削除",
  "api.cmd.create_type": "タイプを追加",
+ "api.cmd.set_classification": "分類コードを設定",
+ "api.cmd.classification_lookup": "分類コードを検索",
  "api.cmd.add_param": "パラメータを追加",
  "api.cmd.load_family": "ファミリ定義を読み込む",
  "api.cmd.run_generator": "ジェネレータをバリアントとして実行",

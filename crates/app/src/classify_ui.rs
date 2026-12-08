@@ -112,7 +112,7 @@ fn ids_of(ed: &Editor, table: &str) -> Vec<i64> {
 
 /// Codes of `system` on `ts`: (code, count) by count, then the count without a code.
 pub fn codes(ed: &Editor, system: &str, ts: &[Target]) -> (Vec<(String, usize)>, usize) {
-    let def = ed.model.param_by_name(&format!("{PREFIX}{}", system.trim())).ok().flatten();
+    let def = ed.model.param_by_name(&ddc_model::classification::param_of(system)).ok().flatten();
     let mut by: BTreeMap<String, usize> = BTreeMap::new();
     let mut none = 0;
     for &(table, id, _) in ts {
@@ -154,66 +154,27 @@ pub fn assign(
     if let Some(k) = refusal(system, code, ts) {
         return Err(k.to_string());
     }
-    let name = format!("{PREFIX}{}", system.trim());
-    let code = code.map(|c| c.trim().to_string());
-    let ts: Vec<Target> = ts.to_vec();
-    let mut cats: Vec<String> = ts.iter().map(|t| t.2.to_string()).collect();
-    cats.sort();
-    cats.dedup();
-    if code.is_none() && ed.model.param_by_name(&name).ok().flatten().is_none() {
-        return Ok(0);
-    }
-    let n = ts.len();
+    // the same check and change as the assistant's set_classification
+    let rows: Vec<ddc_model::classification::ClassRow> =
+        ts.iter().map(|&(k, id, c)| (k.to_string(), id, c.to_string())).collect();
+    let (system, code) = (system.to_string(), code.map(str::to_string));
     let write = code.is_some();
-    // targets that are type rows need a type parameter, element targets a per-element one
-    let per_type = ts.iter().any(|t| ddc_model::PARAM_TYPE_OF.iter().any(|x| x.1 == t.0));
-    ed.run_op(OpFn(Arc::new(move |m| {
-        let id = match m.param_by_name(&name)? {
-            Some(d) => {
-                if d.spec.ptype != ParamType::Text {
-                    return Err(ddc_model::Error::Invalid("cls.err.not_text".into()));
-                }
-                if d.spec.per_type != per_type {
-                    return Err(ddc_model::Error::Invalid("cls.err.scope_kind".into()));
-                }
-                let missing: Vec<String> =
-                    cats.iter().filter(|c| !d.spec.categories.contains(c)).cloned().collect();
-                if write && !missing.is_empty() {
-                    let mut spec = d.spec.clone();
-                    spec.categories.extend(missing);
-                    m.edit_param(d.id, &spec)?;
-                }
-                d.id
-            }
-            None => m.add_param(&ParamSpec {
-                name: name.clone(),
-                ptype: ParamType::Text,
-                per_type,
-                unit: String::new(),
-                group: "Classification".into(),
-                guid: None,
-                categories: cats.clone(),
-            })?,
-        };
-        let bound = m.params()?.into_iter().find(|d| d.id == id).map(|d| d.spec.categories);
-        let bound = bound.unwrap_or_default();
-        let sets: Vec<ParamSet> = ts
-            .iter()
-            .filter(|t| bound.iter().any(|c| c == t.2))
-            .map(|&(kind, id_el, _)| ParamSet {
-                param: id,
-                kind: kind.to_string(),
-                id: id_el,
-                value: code.clone().map(PVal::Text),
-            })
-            .collect();
-        m.set_param_values(&sets)
-    })))
-    .map_err(|e| match e {
+    let n = ts.len();
+    let mut written = 0;
+    ed.model.classify_plan(&system, code.as_deref(), &rows).map_err(err_key)?;
+    if write || ed.model.param_by_name(&ddc_model::classification::param_of(&system)).ok().flatten().is_some() {
+        ed.run_op(OpFn(Arc::new(move |m| m.classify(&system, code.as_deref(), &rows).map(|_| ()))))
+            .map_err(err_key)?;
+        written = n;
+    }
+    Ok(if write { written } else { 0 })
+}
+
+fn err_key(e: ddc_model::Error) -> String {
+    match e {
         ddc_model::Error::Invalid(k) if k.starts_with("cls.") => k,
         e => e.to_string(),
-    })?;
-    Ok(if write { n } else { 0 })
+    }
 }
 
 /// Plural label of a parameter category ("Walls").
@@ -487,5 +448,19 @@ mod tests {
                 assert_ne!(cat.t(k), k, "{lang:?} {k}");
             }
         }
+    }
+
+    #[test]
+    fn known_systems_are_checked_like_the_assistant_checks_them() {
+        let mut ed = room_editor();
+        ed.selection = vec![Sel::Wall(ed.walls[0].id)];
+        let ts = targets(&ed, Scope::Selection);
+        for k in ["cls.err.bad_code", "cls.err.not_in_table"] {
+            assert!(!Catalog::new(ddc_ui::Lang::En).t(k).contains("cls."), "{k}");
+        }
+        assert_eq!(assign(&mut ed, "DIN 276", Some("931"), &ts).unwrap_err(), "cls.err.bad_code");
+        assert_eq!(assign(&mut ed, "DIN 276", Some("KG 331"), &ts).unwrap(), 1);
+        assert_eq!(codes(&ed, "DIN 276", &ts).0, vec![("331".to_string(), 1)]);
+        assert_eq!(systems(&ed), vec!["DIN276".to_string()]);
     }
 }

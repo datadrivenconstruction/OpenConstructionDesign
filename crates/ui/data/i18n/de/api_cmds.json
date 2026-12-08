@@ -31,6 +31,8 @@
  "api.cmd.create_elements": "Elemente einer Kategorie erstellen",
  "api.cmd.delete_elements": "Elemente löschen",
  "api.cmd.create_type": "Einen Typ hinzufügen",
+ "api.cmd.set_classification": "Klassifikationscode setzen",
+ "api.cmd.classification_lookup": "Klassifikationscodes nachschlagen",
  "api.cmd.add_param": "Parameter hinzufügen",
  "api.cmd.load_family": "Eine Familiendefinition laden",
  "api.cmd.run_generator": "Einen Generator als Varianten ausführen",

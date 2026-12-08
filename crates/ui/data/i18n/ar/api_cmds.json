@@ -31,6 +31,8 @@
  "api.cmd.create_elements": "إنشاء عناصر من فئة واحدة",
  "api.cmd.delete_elements": "حذف عناصر",
  "api.cmd.create_type": "إضافة نوع",
+ "api.cmd.set_classification": "تعيين رمز التصنيف",
+ "api.cmd.classification_lookup": "البحث عن رموز التصنيف",
  "api.cmd.add_param": "إضافة معلمة",
  "api.cmd.load_family": "تحميل تعريف عائلة",
  "api.cmd.run_generator": "تشغيل مولِّد كمتغيرات",

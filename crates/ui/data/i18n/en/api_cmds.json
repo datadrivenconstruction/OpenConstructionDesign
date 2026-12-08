@@ -33,6 +33,8 @@
   "api.cmd.create_elements": "Create elements of one category",
   "api.cmd.delete_elements": "Delete elements",
   "api.cmd.create_type": "Add a type",
+  "api.cmd.set_classification": "Set a classification code",
+  "api.cmd.classification_lookup": "Look up classification codes",
   "api.cmd.add_param": "Add a parameter",
   "api.cmd.load_family": "Load a family definition",
   "api.cmd.run_generator": "Run a generator as variants",

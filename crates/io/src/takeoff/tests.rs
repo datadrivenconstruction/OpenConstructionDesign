@@ -299,3 +299,30 @@ fn a_role_an_older_release_stored_is_marked_stored_only_when_it_differs_from_the
     let old = [pair("structure", "guessed"), pair("membrane", "stored"), pair("insulation", "guessed")];
     assert_eq!(word_and_source(&mut m), old);
 }
+
+#[test]
+fn the_estimate_workbook_carries_classification_codes() {
+    use calamine::{open_workbook, Data, Reader, Xlsx};
+    let mut m = wall_model(true);
+    let wall: i64 = m.sql().query_row("SELECT id FROM wall", [], |r| r.get(0)).unwrap();
+    let rows = m.class_rows(&[("wall".into(), wall)], true).unwrap();
+    m.classify("DIN 276", Some("KG 331"), &rows).unwrap();
+    m.classify("Uniclass", Some("Xx_25_10"), &rows).unwrap();
+    let dir = std::env::temp_dir().join(format!("ddc-est-cls-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let p = dir.join("estimate.xlsx");
+    write_estimate_xlsx(&m, &p).unwrap();
+    let mut wb: Xlsx<_> = open_workbook(&p).unwrap();
+    assert_eq!(wb.sheet_names(), ["Summary", "Quantities", "Classification", "Layers"]);
+    let l = wb.worksheet_range("Layers").unwrap();
+    assert_eq!(l.get((0, 18)).map(|d| d.to_string()).as_deref(), Some("DIN276"));
+    assert_eq!(l.get((0, 19)).map(|d| d.to_string()).as_deref(), Some("Uniclass"));
+    for r in 1..l.height() {
+        assert_eq!(l.get((r, 18)).map(|d| d.to_string()).as_deref(), Some("331"), "row {r}");
+    }
+    let c = wb.worksheet_range("Classification").unwrap();
+    assert_eq!(c.get((1, 0)).map(|d| d.to_string()).as_deref(), Some("DIN276"));
+    assert_eq!(c.get((1, 1)).map(|d| d.to_string()).as_deref(), Some("331"));
+    assert!(matches!(c.get((1, 3)), Some(Data::Float(x)) if *x > 0.0));
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -66,6 +66,8 @@
  "cls.err.no_code": "Type the code to assign.",
  "cls.err.not_text": "A parameter with this name exists and does not hold text per element. Choose another system name.",
  "cls.err.scope_kind": "This system holds codes of the other kind (elements or types). Choose another system name.",
+ "cls.err.bad_code": "The code does not have the form of this system.",
+ "cls.err.not_in_table": "The code is not in the loaded table of this system.",
  "cls.err.other": "The codes were not written: {e}",
  "wprof.lead": "The wall's outline seen from its start side: along the wall from its start, height above its base. Drag the points or type them.",
  "wprof.rect": "Rectangle",

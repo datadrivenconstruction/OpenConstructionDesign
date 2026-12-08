@@ -55,8 +55,11 @@ const SPECS: [Spec; 5] = [
     },
 ];
 
-pub(super) fn write(c: &mut Ctx, model: &Model) -> Result<(), String> {
+/// Writes the type objects; returns them by (type table, type id) for the classification codes.
+pub(super) fn write(c: &mut Ctx, model: &Model) -> Result<BTreeMap<(String, i64), u32>, String> {
+    let mut out = BTreeMap::new();
     for sp in &SPECS {
+        let table = sp.sql.split(" JOIN ").nth(1).and_then(|t| t.split_whitespace().next()).unwrap_or_default();
         let mut q = model.sql().prepare(sp.sql).map_err(|e| e.to_string())?;
         let rows = q
             .query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?)))
@@ -86,9 +89,10 @@ pub(super) fn write(c: &mut Ctx, model: &Model) -> Result<(), String> {
                 ty,
                 &[list(&members), r(obj)],
             );
+            out.insert((table.to_string(), ty), obj);
         }
     }
-    Ok(())
+    Ok(out)
 }
 
 #[cfg(test)]

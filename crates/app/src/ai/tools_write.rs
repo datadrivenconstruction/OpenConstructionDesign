@@ -62,6 +62,7 @@ pub const HANDLERS: [(&str, Handler); 60] = [
     ("edit_wall_type", super::type_lib_tools::edit_wall_type),
     ("copy_types_from", super::type_lib_tools::copy_types_from),
     ("update_elements", update_elements),
+    ("set_classification", super::classify_tool::set_classification),
     ("replace_type", replace_type),
     ("create_elements", create_elements),
     (ddc_ai::catalog::UNDERLAY_TRACE, super::attach::underlay_trace),

@@ -17,6 +17,7 @@ use ddc_model::{Boundary, Model};
 use super::step::{list, r, real, reals, text, Step};
 
 mod adv;
+mod classes;
 pub(super) mod comp_types;
 mod elem_types;
 mod ext_walls;
@@ -88,6 +89,8 @@ struct Ctx {
     mat_ent: BTreeMap<String, u32>,
     /// Context of the material style representations.
     mat_ctx: u32,
+    /// IfcClassification by system name: one per system for types and elements alike.
+    class_sys: BTreeMap<String, u32>,
 }
 
 impl Ctx {
@@ -330,6 +333,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         mat_look: matdef::looks(model)?,
         mat_ent: BTreeMap::new(),
         mat_ctx: 0,
+        class_sys: BTreeMap::new(),
     };
 
     // --- context, units, project
@@ -1301,7 +1305,8 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
     let level_ids: Vec<i64> = levels.iter().map(|l| l.0).collect();
     solids::assemblies(&mut c, &solid_asm, &level_ids, &storey_pls, &mut storey_walls);
     comp_types::write(&mut c, model, &comp_type_out)?;
-    elem_types::write(&mut c, model)?;
+    let elem_type_objs = elem_types::write(&mut c, model)?;
+    classes::write(&mut c, model, &elem_type_objs)?;
     c.s.alive()?;
     for (k, (storey, sp)) in storey_spaces.iter().enumerate() {
         if !sp.is_empty() {

@@ -5587,6 +5587,206 @@
       "version": 1
     },
     {
+      "destructive": true,
+      "id": "set_classification",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "clear": {
+            "description": "True clears the code of this system instead",
+            "type": "boolean"
+          },
+          "code": {
+            "description": "The code to put on",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "on_type": {
+            "description": "Put the code on the types of the elements",
+            "type": "boolean"
+          },
+          "system": {
+            "description": "Uniclass, OmniClass, DIN 276, CCI, CoClass, or another system name",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "target": {
+            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection",
+            "oneOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "filter": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "filter"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "set": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "set"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "refs": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 200,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "refs"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "selection": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "selection"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "title": {
+            "description": "Item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "why": {
+            "description": "One-sentence reason, for the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "target",
+          "system"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: put a classification code (Uniclass 2015, OmniClass, DIN 276, CCI, CoClass) on elements or their types; the code is checked against the loaded table or the system's form, and the Classification.<system> parameter is added when missing.",
+      "surface": "all",
+      "text": "api.cmd.set_classification",
+      "version": 1
+    },
+    {
       "destructive": false,
       "id": "load_family",
       "input": {
@@ -16421,6 +16621,97 @@
       "summary": "Plan: the target's component instances, masses, solids and imported meshes become one component family, and the target becomes one instance of it at the same place, as Make family on the ribbon does. Walls, floors and other system elements are refused: use a group for them. The family takes the shared category of the instances, else generic, and a free name unless name is given. Edit the family later with family_read and load_family: every instance updates.",
       "surface": "all",
       "text": "api.cmd.make_family",
+      "version": 1
+    },
+    {
+      "destructive": false,
+      "id": "classification_lookup",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "description": "A code to check against the system",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "limit": {
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "query": {
+            "description": "Words or a code prefix to find in the loaded table",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "system": {
+            "description": "Uniclass, OmniClass, DIN 276, CCI or CoClass",
+            "maxLength": 80,
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "kind": "query",
+      "read_only": true,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Classification systems with their licences and loaded code tables; with system, search the loaded table (query) or check a code. No table ships: the person loads the official one as CSV.",
+      "surface": "all",
+      "text": "api.cmd.classification_lookup",
       "version": 1
     },
     {

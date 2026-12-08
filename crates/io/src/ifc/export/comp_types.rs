@@ -104,7 +104,6 @@ pub(super) fn write(
     model: &Model,
     types: &BTreeMap<i64, Members>,
 ) -> Result<(), String> {
-    let mut systems: BTreeMap<String, u32> = BTreeMap::new();
     for (&ctype, t) in types {
         if t.members.is_empty() {
             continue;
@@ -169,18 +168,7 @@ pub(super) fn write(
             &[list(&t.members), r(ty)],
         );
         for (sys, code) in classify::type_codes(&fam, &res) {
-            let cls = match systems.get(&sys) {
-                Some(&x) => x,
-                None => {
-                    // Source is required in IFC2X3; the system name is all we know of its publisher
-                    let x = c.s.add(
-                        "IFCCLASSIFICATION",
-                        &[text(&sys), text(""), s(NONE), text(&sys), s(NONE), s(NONE), s(NONE)],
-                    );
-                    systems.insert(sys.clone(), x);
-                    x
-                }
-            };
+            let cls = super::classes::system(c, &sys);
             let refe = c.s.add(
                 "IFCCLASSIFICATIONREFERENCE",
                 &[s(NONE), text(&code), s(NONE), r(cls), s(NONE), s(NONE)],

@@ -72,6 +72,7 @@ pub mod refusal;
 mod ai_option;
 mod ai_plan;
 mod analytical;
+pub mod classification;
 mod analytical_keys;
 mod annot;
 mod measure;
