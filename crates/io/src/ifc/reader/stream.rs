@@ -155,6 +155,8 @@ pub(in crate::ifc) struct Lazy {
     /// Entities handed out by [`StepFile::get`]; boxed so their address survives map growth.
     pinned: RefCell<IdMap<Box<Entity>>>,
     leaves: RefCell<Leaves>,
+    /// Leaf reads asked for, served from a pin, the cache or a decode.
+    reads: Cell<u64>,
 }
 
 fn read_at(f: &File, buf: &mut [u8], off: u64) -> std::io::Result<()> {
@@ -198,6 +200,7 @@ impl Lazy {
             failed: Cell::new(0),
             ctl,
             pinned: RefCell::new(IdMap::default()),
+            reads: Cell::new(0),
             leaves: RefCell::new(Leaves {
                 cap: opt.leaves.max(1),
                 ..Default::default()
@@ -300,6 +303,7 @@ impl Lazy {
     }
 
     pub(super) fn leaf(&self, id: u32, s: &Slot) -> Option<super::Args<'_>> {
+        self.reads.set(self.reads.get() + 1);
         if let Some(e) = self.pinned(id) {
             return Some(super::Args::Borrowed(e.args()));
         }
@@ -893,6 +897,11 @@ impl StepFile {
     /// disk after indexing, and those entities looked missing to the caller.
     pub fn decode_failures(&self) -> u64 {
         self.lazy.as_ref().map_or(0, |l| l.failed.get())
+    }
+
+    /// Leaf reads of a streamed file so far.
+    pub fn leaf_reads(&self) -> u64 {
+        self.lazy.as_ref().map_or(0, |l| l.reads.get())
     }
 
     /// (entities pinned by `get`, leaf entries cached) of a streamed file.
