@@ -490,3 +490,37 @@ fn the_assistant_reshapes_every_kind_as_its_grip_does() {
         assert_eq!(rows(&a.core.ed.model), rows(&fx.ed.model), "{t} {role:?} -> {name} = {text}");
     }
 }
+
+#[test]
+fn curtain_panels_of_a_window_edited_wall_go_through_the_window_edit() {
+    use ddc_geom::curtain_edit::PanelType;
+    // a wall the curtain window has edited once: its panels come from that edit
+    let edited = || {
+        let mut fx = fixture();
+        let id = fx.ids["curtain_wall"];
+        let mut p = crate::edit_bind::CurtainPanel::for_curtain(&fx.ed, id).expect("the curtain window opens");
+        p.edit.e.set_panel((2, 0), PanelType::Empty).unwrap();
+        assert_eq!(p.flush(&mut fx.ed).unwrap(), 1);
+        fx.ed.reload().unwrap();
+        (fx, id)
+    };
+    // by hand: the window again, a door at the bottom left and a solid panel above it
+    let (mut hand, id) = edited();
+    let mut p = crate::edit_bind::CurtainPanel::for_curtain(&hand.ed, id).unwrap();
+    p.edit.e.set_panel((0, 0), PanelType::Door).unwrap();
+    p.edit.e.set_panel((0, 1), PanelType::Solid).unwrap();
+    assert_eq!(p.flush(&mut hand.ed).unwrap(), 1);
+    let want = hand.ed.model.curtain_edit(id).unwrap();
+
+    let (fx, _) = edited();
+    let mut r = PureRun::of_editor(&fx.ed, "curtain_panels");
+    set_one(&mut r, format!("curtain_wall:{id}"), "panels", r#"[[0, 0, "door"], [0, 1, "Solid"]]"#);
+    assert_eq!(r.core.ed.model.curtain_edit(id).unwrap(), want, "the same saved edit as the window");
+    let kinds: Vec<_> = r.core.ed.model.curtain_layout(id).unwrap().panels.iter().map(|p| p.kind.as_str()).collect();
+    assert!(kinds.contains(&"door") && kinds.contains(&"solid"), "the wall shows them: {kinds:?}");
+
+    // a door that does not reach the bottom is refused with the window's reason
+    let mut r = PureRun::of_editor(&fx.ed, "curtain_door_up");
+    let o = r.call("elem_set", &json!({"title": "t", "ref": format!("curtain_wall:{id}"), "name": "panels", "value": r#"[[0, 1, "door"]]"#}));
+    assert!(o.is_error && o.text.contains("bottom"), "{}", o.text);
+}
