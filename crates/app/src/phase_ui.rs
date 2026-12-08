@@ -244,6 +244,11 @@ fn run(
     }
 }
 
+/// The model call behind "Demolish" and the assistant's `demolish_elements`.
+pub fn demolish_in_phase(m: &mut ddc_model::Model, items: &[(&str, i64)], phase: i64) -> Result<(), ddc_model::Error> {
+    m.demolish(items, phase).map(|_| ())
+}
+
 /// "Demolish": the selection (with nested openings, components, railings) is demolished in the
 /// plan view's phase; the element stays in the model. One operation, Ctrl+Z.
 pub fn demolish_selected(ed: &mut Editor, ru: bool) {
@@ -261,7 +266,7 @@ pub fn demolish_selected(ed: &mut Editor, ru: bool) {
         return;
     };
     let n = items.len();
-    if run(ed, ru, move |m| m.demolish(&items, vp.phase).map(|_| ())) {
+    if run(ed, ru, move |m| demolish_in_phase(m, &items, vp.phase)) {
         let d = ed.model.demolition(vp.phase).unwrap_or_default();
         let v = vol_text(d.volume, ru);
         let vu = crate::schedule::Kind::Vol.unit(ed.tool.units);

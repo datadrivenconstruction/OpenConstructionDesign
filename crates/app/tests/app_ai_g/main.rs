@@ -16,6 +16,7 @@ mod e2e_ai_em28;
 mod e2e_ai_parity_em28;
 mod e2e_ai_edit_terrain;
 mod e2e_ai_edit_parity_2;
+mod e2e_ai_demolish_parity;
 mod e2e_click_edit;
 mod e2e_wall_editor;
 mod e2e_stair_editor;
