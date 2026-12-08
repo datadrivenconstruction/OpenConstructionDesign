@@ -12,7 +12,15 @@ use web_time::Instant;
 /// A foreign file of `n` products: every 4th a wall (extruded rectangle), the others furniture
 /// placed from one shared representation map, each with a property set.
 fn foreign(n: usize) -> String {
+    foreign_with(n, 0)
+}
+
+/// [`foreign`] with `extra` colour records, a class that is no product.
+fn foreign_with(n: usize, extra: usize) -> String {
     let mut b = B::new();
+    for k in 0..extra {
+        b.add(&format!("IFCCOLOURRGB('c{k}',0.1,0.2,0.3)"));
+    }
     let t = b.tri_cube();
     let mr = b.rep("Body", "Tessellation", &[t]);
     let mo = b.axis3([0.0; 3], None, None);
@@ -198,4 +206,39 @@ fn open_time_of_big_files_per_stage_within_budget() {
         std::io::stderr(),
         "OPEN-TIME fixtures generated in {gen:.2} s and {gen2:.2} s; foreign rows (wall, mesh, comp) {rows:?}"
     );
+}
+
+/// A real file given by `DDC_OPEN_TIME_IFC`, stage by stage; such files are not in the tree.
+#[test]
+#[ignore = "needs DDC_OPEN_TIME_IFC"]
+fn open_time_of_a_local_file_per_stage() {
+    let p = std::env::var("DDC_OPEN_TIME_IFC").expect("DDC_OPEN_TIME_IFC");
+    let src = std::fs::read_to_string(&p).unwrap();
+    let o = open("local", &src);
+    report("local", src.len() as f64 / 1e6, &o);
+}
+
+/// Leaf reads of planning `src` from disk, as the app streams it.
+fn plan_reads(name: &str, src: &str) -> u64 {
+    let p = std::env::temp_dir().join(format!("ddc-open-reads-{}-{name}.ifc", std::process::id()));
+    std::fs::write(&p, src).unwrap();
+    let opt = crate::ifc::StreamOptions {
+        tolerant: true,
+        ..Default::default()
+    };
+    let f = crate::ifc::StepFile::open_with(&p, &opt, None).unwrap();
+    plan(&f).unwrap();
+    let n = f.leaf_reads();
+    drop(f);
+    let _ = std::fs::remove_file(&p);
+    n
+}
+
+#[test]
+fn records_of_a_class_that_is_no_product_are_not_read_one_by_one() {
+    // the class answers once: a big file's styles, quantities and curves are not decoded again
+    let base = plan_reads("base", &foreign_with(200, 0));
+    let more = plan_reads("more", &foreign_with(200, 20_000));
+    assert!(base > 0, "the file is streamed");
+    assert!(more - base < 100, "20000 colour records cost {} more leaf reads", more - base);
 }

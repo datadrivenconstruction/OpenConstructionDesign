@@ -2139,15 +2139,20 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
     crate::ifc::laps::mark("components");
     // every other product with geometry: a type's family instance, else a generic mesh
     let mut type_fams = types::Types::default();
+    // the schema fixes a class's arity and first attribute: one record of a class that is no
+    // product answers for all of them, and the rest are not decoded at all
+    let mut no_product: HashSet<&str> = HashSet::new();
     for (id, ty) in f.iter() {
-        if is_resource(ty) || done.contains(&id) || never_mesh(ty) {
+        if is_resource(ty) || done.contains(&id) || never_mesh(ty) || no_product.contains(ty) {
             continue;
         }
         // most of what is left is geometry and resources: look before pinning them decoded
-        let rooted = f
-            .leaf(id)
-            .is_some_and(|a| a.len() >= 7 && Rd::at(&a, 0).as_str().is_some());
-        if !rooted {
+        let Some(a) = f.leaf(id) else { continue };
+        if a.len() < 7 || Rd::at(&a, 0).as_str().is_none() {
+            // an unset first attribute says nothing about the class
+            if a.len() < 7 || !matches!(Rd::at(&a, 0), Value::Null) {
+                no_product.insert(ty);
+            }
             continue;
         }
         let Some(e) = f.get(id) else { continue };
