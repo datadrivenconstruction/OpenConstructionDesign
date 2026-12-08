@@ -229,9 +229,15 @@ fn discover(id: &J) -> Resp {
     result(id, Era::Modern, object(body))
 }
 
-fn list_tools(id: &J, era: Era) -> Resp {
+/// `?tools=compact` on the endpoint address asks for the compact list.
+fn compact(head: &Head) -> bool {
+    head.target.split_once('?').is_some_and(|(_, q)| q.split('&').any(|p| p == "tools=compact"))
+}
+
+fn list_tools(id: &J, era: Era, compact: bool) -> Resp {
     let mut body = Map::new();
-    body.insert("tools".to_string(), tools::list_json().clone());
+    let list = if compact { tools::compact_list_json() } else { tools::list_json() };
+    body.insert("tools".to_string(), list.clone());
     if era == Era::Modern {
         body.insert("ttlMs".to_string(), json!(LIST_TTL_MS));
         body.insert("cacheScope".to_string(), json!("private"));
@@ -371,6 +377,37 @@ fn call_tool(shared: &Shared, id: &J, era: Era, client: String, params: &J, lang
             "tools/call needs a name",
         );
     };
+    let empty = json!({});
+    let args_in = params.get("arguments").filter(|a| a.is_object()).unwrap_or(&empty);
+    let data = |v: J| {
+        let body = v.to_string();
+        ToolOutcome::ok(format!("{},{}", tools::FENCE, &body[1..]))
+    };
+    let inner_params: J;
+    let (name, params) = match name {
+        tools::FIND_TOOLS => {
+            let q = args_in["query"].as_str().unwrap_or("");
+            return result(id, era, outcome_result(data(tools::find_tools(q))));
+        }
+        tools::DESCRIBE_TOOL => {
+            let n = args_in["name"].as_str().unwrap_or("");
+            let out = match tools::describe_tool(n) {
+                Some(t) => data(json!({"tool": t})),
+                None => CmdError::new(registry::ErrorCode::NotFound, format!("no tool named {n}; find_tools lists them")).outcome(),
+            };
+            return result(id, era, outcome_result(registry::localize(out, lang)));
+        }
+        tools::CALL_TOOL => {
+            let inner = args_in["name"].as_str().unwrap_or("");
+            if inner.is_empty() || tools::is_meta(inner) {
+                let out = CmdError::new(registry::ErrorCode::InvalidArgs, "call_tool needs the name of an editor tool").outcome();
+                return result(id, era, outcome_result(registry::localize(out, lang)));
+            }
+            inner_params = json!({"name": inner, "arguments": args_in.get("arguments").cloned().unwrap_or(J::Null)});
+            (inner, &inner_params)
+        }
+        _ => (name, params),
+    };
     if let Some(r) = catalog::retired_refusal(&catalog::RETIRED, name) {
         let out = registry::localize(CmdError::refused(r).outcome(), lang);
         return result(id, era, outcome_result(out));
@@ -454,7 +491,7 @@ pub(crate) fn dispatch(shared: &Shared, head: &Head, body: &[u8]) -> Resp {
                 "server/discover" => discover(id),
                 "tools/list" => {
                     shared.note_client(&client);
-                    list_tools(id, era)
+                    list_tools(id, era, compact(head))
                 }
                 "tools/call" => call_tool(shared, id, era, client, params, agent_lang(head, params)),
                 "resources/list" => {
@@ -486,7 +523,7 @@ pub(crate) fn dispatch(shared: &Shared, head: &Head, body: &[u8]) -> Resp {
                 "ping" => result(id, era, Map::new()),
                 "tools/list" => {
                     shared.note_client(&client);
-                    list_tools(id, era)
+                    list_tools(id, era, compact(head))
                 }
                 "tools/call" => call_tool(shared, id, era, client, params, agent_lang(head, params)),
                 "resources/list" => {

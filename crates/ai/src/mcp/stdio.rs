@@ -20,6 +20,8 @@ const BRIDGE_ERROR: i64 = -31000;
 pub struct StdioConfig {
     pub port: u16,
     pub token: Secret,
+    /// Ask for the compact tool list: core tools plus find, describe and call.
+    pub compact: bool,
 }
 
 struct Bridge {
@@ -57,7 +59,7 @@ impl Bridge {
             .build();
         Bridge {
             agent,
-            url: format!("http://127.0.0.1:{}/mcp", cfg.port),
+            url: format!("http://127.0.0.1:{}/mcp{}", cfg.port, if cfg.compact { "?tools=compact" } else { "" }),
             bearer: format!("Bearer {}", cfg.token.expose()),
             session: None,
             version: None,
