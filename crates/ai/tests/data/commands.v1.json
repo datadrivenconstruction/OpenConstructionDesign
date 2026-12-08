@@ -22749,12 +22749,10 @@
         "additionalProperties": false,
         "properties": {
           "category": {
-            "description": "Only this category",
             "maxLength": 80,
             "type": "string"
           },
           "host": {
-            "description": "Only families on this host",
             "enum": [
               "none",
               "wall",
@@ -22765,7 +22763,6 @@
             "type": "string"
           },
           "query": {
-            "description": "Words of the family name or use",
             "maxLength": 80,
             "type": "string"
           }
