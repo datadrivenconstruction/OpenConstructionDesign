@@ -293,6 +293,7 @@ Every interactive command is one row below, with one of these kinds.
 | `mep.fixture` | gap | `m.mep_place` | place fixture on run |
 | `mep.light` | gap | `m.mep_place` | place light on run |
 | `mep.pipe` | api | `create_elements:mep` | draw pipe run |
+| `mep.room_loads` | api | `room_loads` | room heating and cooling loads as room parameters |
 | `mep.route` | api | `route_mep` | auto-route MEP network with sizing and variants |
 | `mep.system` | dialog |  | system manager window |
 | `mep.terminal` | api | `place_fixtures` | place air terminal or device with connectors |
