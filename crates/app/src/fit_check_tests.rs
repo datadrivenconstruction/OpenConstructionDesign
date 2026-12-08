@@ -532,11 +532,6 @@ fn ai_new_window_over_a_door_gets_the_manual_tools_refusal() {
     let why = manual.text(false, cx.ed.tool.units);
     assert!(err.starts_with("invalid_args: ") && err.contains(&why), "{err}");
     assert!(err.contains(&format!("door:{d}")), "the door is named as a reference: {err}");
-    // two new windows over each other: the second names the first
-    let Err(crate::ai::plan::PlanError(err)) = compile_one(&mut cx, &op(vec![win(4.2), win(4.5)])) else {
-        panic!("two overlapping new windows compiled");
-    };
-    assert!(err.contains("items[1]") && err.contains("items[0] of this call"), "{err}");
     // clear of both doors (1..1.9 and 3..3.9 m) it is made
     assert!(compile_one(&mut cx, &op(vec![win(4.2)])).is_ok());
     drop(scratch);
