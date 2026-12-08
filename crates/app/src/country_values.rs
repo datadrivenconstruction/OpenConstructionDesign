@@ -210,8 +210,6 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
                 w.cache = None;
             }
             Act::Url(u) => ctx.open_url(egui::OpenUrl::new_tab(u)),
-            // room loads run from the Design values window only
-            Act::RoomLoads => {}
         }
     }
     app.country_values = w;
