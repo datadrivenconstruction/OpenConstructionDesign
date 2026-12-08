@@ -2083,5 +2083,52 @@
    }
   ],
   "writes": true
+ },
+ {
+  "id": "add_dims",
+  "base": "walls",
+  "calls": [
+   {
+    "tool": "add_dims",
+    "args": {
+     "title": "Corner angle",
+     "mode": "angular",
+     "walls": ["wall:{wall1}", "wall:{wall2}"]
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
+  "id": "tag_elements",
+  "base": "walls",
+  "calls": [
+   {
+    "tool": "tag_elements",
+    "args": {
+     "title": "Wall tag",
+     "mode": "tag",
+     "target": {"refs": ["wall:{wall1}"]}
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
+  "id": "add_annotation",
+  "base": "walls",
+  "calls": [
+   {
+    "tool": "add_annotation",
+    "args": {
+     "title": "Note",
+     "kind": "leader",
+     "text": "Check the corner",
+     "at": [4.0, 3.0],
+     "to": [10.0, 0.0]
+    }
+   }
+  ],
+  "writes": true
  }
 ]

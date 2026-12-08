@@ -46,7 +46,7 @@ pub(super) fn pair(v: &J) -> Option<P2> {
     }
 }
 
-fn point(a: &J, k: &str) -> Result<P2, String> {
+pub(super) fn point(a: &J, k: &str) -> Result<P2, String> {
     pair(&a[k]).ok_or_else(|| bad(k, "needs [x, y] in metres"))
 }
 
@@ -54,7 +54,7 @@ pub(super) fn number(a: &J, k: &str, unit: &str) -> Result<f64, String> {
     finite(&a[k]).ok_or_else(|| bad(k, &format!("needs a number in {unit}")))
 }
 
-fn flag(a: &J, k: &str, default: bool) -> Result<bool, String> {
+pub(super) fn flag(a: &J, k: &str, default: bool) -> Result<bool, String> {
     match &a[k] {
         J::Null => Ok(default),
         v => v.as_bool().ok_or_else(|| bad(k, "needs true or false")),
