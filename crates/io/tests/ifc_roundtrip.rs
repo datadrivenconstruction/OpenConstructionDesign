@@ -117,6 +117,7 @@ fn building() -> Model {
     }
     for (a, b) in [((2.0, 3.0), (6.0, 3.0)), ((2.0, 1.0), (2.0, 5.0))] {
         m.add_beam(&BeamSpec {
+            top_level: None,
             level: l1,
             member_type: beam,
             a: (a.0, a.1, 3.0),
@@ -134,6 +135,7 @@ fn building() -> Model {
     }
     // a vertical hanger is still a beam
     m.add_beam(&BeamSpec {
+        top_level: None,
         level: l1,
         member_type: beam,
         a: (7.0, 5.0, 0.5),

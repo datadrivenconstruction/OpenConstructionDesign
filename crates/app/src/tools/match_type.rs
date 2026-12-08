@@ -426,6 +426,7 @@ mod tests {
     fn beam(ed: &mut Editor, mt: i64, y: f64) -> i64 {
         ed.model
             .add_beam(&BeamSpec {
+                top_level: None,
                 level: ed.level,
                 member_type: mt,
                 a: (0.0, y, 3.0),

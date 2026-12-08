@@ -194,6 +194,7 @@ fn b_beam(m: &mut Model, i: &Ids) {
         )
         .unwrap();
     m.add_beam(&BeamSpec {
+        top_level: None,
         level: i.l1,
         member_type: t,
         a: (0.0, 0.0, 3.0),

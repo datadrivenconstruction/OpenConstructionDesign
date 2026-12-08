@@ -44,6 +44,7 @@ const REFS: [(&str, &str, &str); 105] = [
     ("col", "top_level", "level"),
     ("col", "mtype", "member_type"),
     ("beam", "level", "level"),
+    ("beam", "top_level", "level"),
     ("beam", "mtype", "member_type"),
     ("roof", "level", "level"),
     ("roof", "stype", "slab_type"),

@@ -7,7 +7,9 @@ use ddc_geom::V2;
 use ddc_model::{BeamJoin, BeamSpec, Just};
 
 pub fn spec(a: &Active, s: V2, e: V2) -> BeamSpec {
+    top_level: None,
     BeamSpec {
+        top_level: None,
         level: a.level,
         member_type: 0,
         a: (s.x, s.y, a.opts.z),
@@ -36,6 +38,7 @@ pub(crate) fn pick_rec(level: i64, z: f64, name: String, lines: Vec<(V2, V2)>) -
         let specs: Vec<BeamSpec> = lines
             .iter()
             .map(|&(s, e)| BeamSpec {
+                top_level: None,
                 level,
                 member_type: t,
                 a: (s.x, s.y, z),

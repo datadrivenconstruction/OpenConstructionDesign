@@ -1008,6 +1008,7 @@ fn a_rising_copy_lifts_beams_runs_and_components() {
     let beam = f
         .m
         .add_beam(&BeamSpec {
+            top_level: None,
             level: f.lv,
             member_type: mt,
             a: (0.0, 0.0, 3.0),

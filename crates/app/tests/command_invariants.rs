@@ -214,6 +214,7 @@ fn build_compact(m: &mut Model) {
     })
     .unwrap();
     m.add_beam(&BeamSpec {
+        top_level: None,
         level: l2,
         member_type: bt,
         a: (0.0, 3.0, 0.0),

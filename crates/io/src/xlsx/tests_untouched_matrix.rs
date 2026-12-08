@@ -90,6 +90,7 @@ fn model(params: bool) -> Model {
         })
         .unwrap();
     m.add_beam(&BeamSpec {
+        top_level: None,
         level: lv,
         member_type: mt,
         a: (0.0, 0.0, 3.0),

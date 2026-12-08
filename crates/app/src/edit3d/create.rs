@@ -161,6 +161,7 @@ impl Create {
                 let (level, za) = c.on(a.z.min(p.z) as f64);
                 let e = a.z.min(p.z) as f64 - za;
                 Ok(Step::Done(New::Beam(BeamSpec {
+                    top_level: None,
                     level,
                     member_type: 0,
                     a: (a.x as f64, a.y as f64, a.z as f64 - e),

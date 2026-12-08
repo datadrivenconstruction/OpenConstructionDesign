@@ -734,6 +734,7 @@ pub(crate) fn convert_one(
         } => {
             // nodes are not trimmed: the imported shape is already final
             let s = BeamSpec {
+                top_level: None,
                 level,
                 member_type: member_type(db, shape)?,
                 a: (a.x, a.y, a.z - elev),

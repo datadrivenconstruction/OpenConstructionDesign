@@ -73,6 +73,7 @@ fn beam(t: &mut T) -> i64 {
     let id =
         t.ed.model
             .add_beam(&BeamSpec {
+                top_level: None,
                 level,
                 member_type: t.mt,
                 a: (0.0, 0.0, 3.0),

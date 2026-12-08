@@ -51,6 +51,7 @@ pub(super) fn lower(m: &mut Model, run: &mut Run, g: &GeoOp) -> Result<(), Fail>
             let (pa, pb) = ((a[0], a[1], a[2] - elev), (b[0], b[1], b[2] - elev));
             if *role == MemberRole::Beam {
                 let id = m.add_beam(&BeamSpec {
+                    top_level: None,
                     level,
                     member_type,
                     a: pa,

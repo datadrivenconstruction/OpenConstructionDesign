@@ -507,6 +507,7 @@ mod tests {
         let b = ed
             .model
             .add_beam(&BeamSpec {
+                top_level: None,
                 level: ed.level,
                 member_type: mt,
                 a: (3.0, 2.0, 2.8),

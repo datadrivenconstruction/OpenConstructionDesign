@@ -743,6 +743,7 @@ pub(crate) mod tests {
 
     pub(crate) fn beam(t: &mut T, a: (f64, f64, f64), b: (f64, f64, f64)) -> i64 {
         t.m.add_beam(&BeamSpec {
+            top_level: None,
             level: t.lv,
             member_type: t.mt,
             a,

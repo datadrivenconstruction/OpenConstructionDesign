@@ -175,7 +175,9 @@ fn column(b: &Base, at: (f64, f64)) -> ColumnSpec {
 }
 
 fn beam(b: &Base, a: (f64, f64), to: (f64, f64)) -> BeamSpec {
+    top_level: None,
     BeamSpec {
+        top_level: None,
         level: b.l2,
         member_type: b.bt,
         a: (a.0, a.1, 0.0),

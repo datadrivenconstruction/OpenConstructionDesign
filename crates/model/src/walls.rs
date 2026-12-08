@@ -156,6 +156,7 @@ impl Model {
                 params![id, name, elevation],
             )?;
             let inv = inv.then(crate::constraints::propagate_levels(db, id)?);
+            let inv = crate::structure::follow_levels(db, inv)?;
             Ok(((), id, inv))
         })
     }
