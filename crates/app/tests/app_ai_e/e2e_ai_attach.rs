@@ -134,3 +134,106 @@ fn a_pdf_without_a_scale_asks_for_one() {
     let results = tool_results(&provider);
     assert!(results[0].1 && results[0].0.contains("scale"), "{results:?}");
 }
+
+/// A 1:100 sheet of a 6 x 4 m room (axes, 200 mm walls) set 1 m in from the sheet corner: a
+/// 0.9 m door with its leaf and swing in the bottom wall, a 1.2 m window in the right one, and
+/// the room's name and number.
+fn room_sheet() -> Vec<u8> {
+    use ddc_io::pdf::{export_pdf, Item, Sheet, SheetLayer};
+    let at = |p: [f64; 2]| [(p[0] + 1.0) * 10.0, (p[1] + 1.0) * 10.0];
+    let line = |pts: Vec<[f64; 2]>| Item::Polyline {
+        pts: pts.into_iter().map(at).collect(),
+        closed: false,
+        weight_mm: 0.25,
+        rgb: [0, 0, 0],
+        layer: 0,
+    };
+    let segs: [([f64; 2], [f64; 2]); 18] = [
+        ([-0.1, -0.1], [2.0, -0.1]),
+        ([2.9, -0.1], [6.1, -0.1]),
+        ([0.1, 0.1], [2.0, 0.1]),
+        ([2.9, 0.1], [5.9, 0.1]),
+        ([2.0, -0.1], [2.0, 0.1]),
+        ([2.9, -0.1], [2.9, 0.1]),
+        ([-0.1, -0.1], [-0.1, 4.1]),
+        ([0.1, 0.1], [0.1, 3.9]),
+        ([-0.1, 4.1], [6.1, 4.1]),
+        ([0.1, 3.9], [5.9, 3.9]),
+        ([6.1, -0.1], [6.1, 1.5]),
+        ([6.1, 2.7], [6.1, 4.1]),
+        ([5.9, 0.1], [5.9, 1.5]),
+        ([5.9, 2.7], [5.9, 3.9]),
+        ([5.9, 1.5], [6.1, 1.5]),
+        ([5.9, 2.7], [6.1, 2.7]),
+        ([5.97, 1.5], [5.97, 2.7]),
+        ([6.03, 1.5], [6.03, 2.7]),
+    ];
+    let mut items: Vec<Item> = segs.iter().map(|(a, b)| line(vec![*a, *b])).collect();
+    let swing = (0..=16).map(|i| {
+        let t = (90.0 * i as f64 / 16.0_f64).to_radians();
+        [2.0 + 0.9 * t.cos(), 0.1 + 0.9 * t.sin()]
+    });
+    items.push(line(swing.collect()));
+    items.push(line(vec![[2.0, 0.1], [2.0, 1.0]]));
+    for (p, s) in [([2.2, 2.0], "Kitchen"), ([2.6, 1.6], "101")] {
+        items.push(Item::Text { pos: at(p), height_mm: 2.5, rotation: 0.0, string: s.into(), rgb: [0, 0, 0], layer: 0 });
+    }
+    let sheet = Sheet {
+        width_mm: 420.0,
+        height_mm: 297.0,
+        layers: vec![SheetLayer { name: "A-WALL".into(), visible: true }],
+        items,
+    };
+    export_pdf(&[sheet]).unwrap()
+}
+
+#[test]
+fn doors_windows_and_rooms_of_a_vector_pdf_plan_are_traced_with_its_walls() {
+    let (mut ed, _, inner) = editor();
+    let d = attach::from_bytes("room.pdf", room_sheet(), 6).unwrap();
+    let provider = ScriptedProvider::new(script(vec![tool(
+        "underlay_trace",
+        json!({"title": "Room from the PDF", "id": 6, "scale": 100}),
+    )]));
+    let mut s = start(&mut ed, cfg(provider.clone()));
+    s.set_attachments(vec![Arc::new(d)], vec![]);
+    turn(&mut s, &mut ed, "build the attached PDF plan", Mode::Propose);
+    let results = tool_results(&provider);
+    assert!(!results[0].1, "{results:?}");
+    let traced = parsed(&results[0].0);
+    assert_eq!(traced["changes"]["created"], json!(7), "4 walls, a door, a window, a room: {traced}");
+    for t in ["wall", "opening", "room"] {
+        assert_eq!(count(&ed.model, t), 0, "no {t} reaches the live model before Apply");
+    }
+
+    apply_and_check(&mut s, &mut ed);
+    assert_eq!((count(&ed.model, "wall"), count(&ed.model, "opening"), count(&ed.model, "room")), (4, 2, 1));
+    let q = |sql: &str| -> f64 { ed.model.sql().query_row(sql, [], |r| r.get(0)).unwrap() };
+    let off_type: i64 = ed.model.sql().query_row("SELECT count(*) FROM wall WHERE wtype <> ?1", [inner], |r| r.get(0)).unwrap();
+    assert_eq!(off_type, 0, "the 200 mm type is taken for every wall");
+    let (x0, y0) = (q("SELECT min(min(ax, bx)) FROM wall"), q("SELECT min(min(ay, by)) FROM wall"));
+    assert!((x0 - 1.0).abs() < 0.12 && (y0 - 1.0).abs() < 0.12, "the room sits 1 m in: {x0} {y0}");
+    // each opening: kind, width, and where it starts on the plan
+    let ops: Vec<(String, f64, f64, f64)> = {
+        let sql = "SELECT o.kind, o.width, w.ax + (w.bx - w.ax) * o.along / w.len, w.ay + (w.by - w.ay) * o.along / w.len \
+                   FROM opening o JOIN (SELECT id, ax, ay, bx, by, sqrt((bx-ax)*(bx-ax) + (by-ay)*(by-ay)) AS len FROM wall) w ON w.id = o.wall ORDER BY o.kind";
+        let mut st = ed.model.sql().prepare(sql).unwrap();
+        st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).unwrap().map(Result::unwrap).collect()
+    };
+    assert_eq!(ops.len(), 2, "{ops:?}");
+    let (door, win) = (&ops[0], &ops[1]);
+    assert!(door.0.to_lowercase().contains("door") && win.0.to_lowercase().contains("window"), "{ops:?}");
+    assert!((door.1 - 0.9).abs() < 0.03 && (win.1 - 1.2).abs() < 0.03, "widths: {ops:?}");
+    // the door spans x 2.0..2.9 of the bottom wall, the window y 1.5..2.7 of the right one
+    let door_x = door.2 - 1.0;
+    assert!((door_x - 2.0).abs() < 0.1 || (door_x - 2.9).abs() < 0.1, "door at {ops:?}");
+    assert!((door.3 - 1.0).abs() < 0.12, "door on the bottom wall: {ops:?}");
+    assert!((win.2 - 7.0).abs() < 0.12, "window on the right wall: {ops:?}");
+    let win_y = win.3 - 1.0;
+    assert!((win_y - 1.5).abs() < 0.1 || (win_y - 2.7).abs() < 0.1, "window at {ops:?}");
+    let (name, number): (String, String) =
+        ed.model.sql().query_row("SELECT name, number FROM room", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+    assert_eq!((name.as_str(), number.as_str()), ("Kitchen", "101"));
+    let (px, py) = (q("SELECT px FROM room"), q("SELECT py FROM room"));
+    assert!((1.0..7.0).contains(&px) && (1.0..5.0).contains(&py), "the room point is inside: {px} {py}");
+}
