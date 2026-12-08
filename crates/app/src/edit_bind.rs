@@ -337,21 +337,27 @@ pub struct CurtainPanel {
     pub rev: u64,
 }
 
+/// The edit the curtain window opens on: the saved one fitted to the wall as it is now (edits
+/// made before a resize carry over), or the wall's own grid.
+pub fn curtain_start(saved: Option<CurtainEdit>, c: &ddc_model::CurtainLayout) -> Option<(Axis, CurtainEdit)> {
+    let s = &c.spec;
+    let axis = Axis::new(v2(s.a.0, s.a.1), v2(s.b.0, s.b.1), s.bulge).ok()?;
+    let e = match saved {
+        Some(e) => e.fit(axis.length(), s.height),
+        None => {
+            let l = &c.layout;
+            let z = l.v.first().copied().unwrap_or(0.0);
+            let v = l.v.iter().map(|x| x - z).collect();
+            CurtainEdit::new(l.u.clone(), v, s.interior.clone(), s.border.clone())
+        }
+    };
+    Some((axis, e))
+}
+
 impl CurtainPanel {
     pub fn for_curtain(ed: &Editor, id: i64) -> Option<Self> {
         let c = ed.curtains.iter().find(|c| c.id == id)?;
-        let s = c.spec();
-        let axis = Axis::new(v2(s.a.0, s.a.1), v2(s.b.0, s.b.1), s.bulge).ok()?;
-        // edits made after the wall is resized are carried over to the new length/height
-        let e = match ed.model.curtain_edit(id).ok().flatten() {
-            Some(e) => e.fit(axis.length(), s.height),
-            None => {
-                let l = &c.layout.layout;
-                let z = l.v.first().copied().unwrap_or(0.0);
-                let v = l.v.iter().map(|x| x - z).collect();
-                CurtainEdit::new(l.u.clone(), v, s.interior.clone(), s.border.clone())
-            }
-        };
+        let (axis, e) = curtain_start(ed.model.curtain_edit(id).ok().flatten(), &c.layout)?;
         Some(CurtainPanel {
             cw: id,
             rev: ed.revision,

@@ -365,8 +365,41 @@ fn cw_panels_get(m: &Model, id: i64) -> Result<String, Error> {
     Ok(J::Array(v).to_string())
 }
 
+/// The curtain window's edit of the wall as it opens now.
+fn curtain_now(m: &Model, id: i64, saved: ddc_geom::curtain_edit::CurtainEdit) -> Result<ddc_geom::curtain_edit::CurtainEdit, Error> {
+    let l = m.curtain_layout(id)?;
+    crate::edit_bind::curtain_start(Some(saved), &l)
+        .map(|x| x.1)
+        .ok_or_else(|| Error::Invalid(format!("curtain wall {id} has no axis")))
+}
+
+/// A wall the curtain window has edited takes its panels from that edit: the kinds go through
+/// the window's own `set_panel` (a door must reach the bottom) and are saved as the window saves.
+fn cw_panels_in_edit(m: &mut Model, id: i64, saved: ddc_geom::curtain_edit::CurtainEdit, t: &str) -> Result<(), Error> {
+    use ddc_geom::curtain_edit::PanelType;
+    let start = curtain_now(m, id, saved)?;
+    let mut e = start.clone();
+    for x in json_list(t, PANEL_FORM)? {
+        let (Some(i), Some(j), Some(kind)) =
+            (x.get(0).and_then(J::as_u64), x.get(1).and_then(J::as_u64), x.get(2).and_then(J::as_str))
+        else {
+            return bad(format!("not a panel: {x}; give {PANEL_FORM}"));
+        };
+        let kind = PanelType::parse(&kind.trim().to_lowercase())
+            .ok_or_else(|| Error::Invalid(format!("'{kind}' is not a panel kind: glazed, solid, door, window, empty")))?;
+        e.set_panel((i as usize, j as usize), kind).map_err(|why| Error::Invalid(format!("panel {i},{j}: {why}")))?;
+    }
+    if e == start {
+        return Ok(());
+    }
+    m.save_curtain_edit(id, &e)
+}
+
 /// The same write as the panel's type row: the cell keeps its name and door swing.
 fn cw_panels_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
+    if let Some(saved) = m.curtain_edit(id)? {
+        return cw_panels_in_edit(m, id, saved, t);
+    }
     let l = m.curtain_layout(id)?;
     // a cell named twice keeps its last kind
     let mut edits = std::collections::BTreeMap::new();
