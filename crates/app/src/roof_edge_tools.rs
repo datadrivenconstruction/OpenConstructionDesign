@@ -13,12 +13,12 @@ use std::sync::Arc;
 use ddc_geom::roof_shape::Preset;
 use ddc_geom::sweep::SweepKind;
 use ddc_geom::{v2, V2};
-use ddc_model::{Error, Model, SweepHost, SweepSpec};
+use ddc_model::{Error, Model};
 use ddc_render::{SceneMesh, TAG_GLASS, TAG_SLAB, TAG_WINDOW};
 
 use crate::editor::levels::OTHER_LEVEL;
 use crate::editor::{Editor, OpFn, Sel};
-use crate::elem::fields::roof_edge::{add_edge, add_taper, Edge};
+use crate::elem::fields::roof_edge::{add_edge, add_slab_edge, add_taper, Edge};
 use crate::roof_edge_ui as dlg;
 use crate::shell::EditorApp;
 use crate::status::Severity;
@@ -482,7 +482,7 @@ fn sweep_cmd(ed: &mut Editor, cmd: Cmd, p: &Params) -> bool {
         return false;
     };
     let sp = p.sweeps[i].clone();
-    let (host, z, side) = match cmd {
+    match cmd {
         Cmd::Fascia | Cmd::Gutter => {
             let Some(roof) = need_roof(ed) else {
                 return false;
@@ -495,13 +495,14 @@ fn sweep_cmd(ed: &mut Editor, cmd: Cmd, p: &Params) -> bool {
                 dx: sp.dx,
                 dy: sp.dy,
             };
-            return run(ed, "roof_edge.done", move |m| add_edge(m, roof, &e).map(|_| ()));
+            run(ed, "roof_edge.done", move |m| add_edge(m, roof, &e).map(|_| ()))
         }
         Cmd::SlabEdge => {
             let Some(slab) = need_slab(ed) else {
                 return false;
             };
-            (SweepHost::Slab(slab), sp.z, -1)
+            let (profile, z, dx, dy) = (sp.profile.clone(), sp.z, sp.dx, sp.dy);
+            run(ed, "roof_edge.done", move |m| add_slab_edge(m, slab, &profile, z, dx, dy).map(|_| ()))
         }
         _ => {
             let walls = selected_walls(ed);
@@ -525,26 +526,15 @@ fn sweep_cmd(ed: &mut Editor, cmd: Cmd, p: &Params) -> bool {
                 sp.dy,
                 walls
             ]);
-            return run(ed, "roof_edge.done", move |m| {
+            run(ed, "roof_edge.done", move |m| {
                 let have = crate::elem::api::own_value(m, "wall", w0, "sweeps").and_then(|r| r.value).unwrap_or_default();
                 let mut list: Vec<serde_json::Value> = serde_json::from_str(&have).unwrap_or_default();
                 list.push(row.clone());
                 let value = serde_json::Value::Array(list).to_string();
                 crate::elem::api::set(m, "wall", w0, "sweeps", &value, &ddc_model::TypeScope::Auto)
-            });
+            })
         }
-    };
-    let s = SweepSpec {
-        kind,
-        profile: sp.profile,
-        host,
-        side,
-        z,
-        dx: sp.dx,
-        dy: sp.dy,
-        material: None,
-    };
-    run(ed, "roof_edge.done", move |m| m.add_sweep(&s).map(|_| ()))
+    }
 }
 
 fn taper(ed: &mut Editor, p: &Params) -> bool {
