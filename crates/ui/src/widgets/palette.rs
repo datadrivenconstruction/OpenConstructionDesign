@@ -439,7 +439,7 @@ impl Palette {
                                         p.text(
                                             right - Vec2::new(kw + d.gap * 2.0, 0.0),
                                             Align2::RIGHT_CENTER,
-                                            crate::rtl::display(path),
+                                            path,
                                             th.font(crate::theme::Role::Caption),
                                             th.c("text.secondary"),
                                         )
