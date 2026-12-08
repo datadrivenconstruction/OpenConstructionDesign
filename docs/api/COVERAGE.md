@@ -402,9 +402,9 @@ Every interactive command is one row below, with one of these kinds.
 | `sel.sets` | select |  | selection sets list |
 | `set.lang` | session |  | UI language |
 | `set.theme` | session |  | UI theme |
-| `site.boundary` | gap | `m.set_topo_boundary` | set toposolid boundary |
+| `site.boundary` | api | `edit_terrain:set_boundary` | set toposolid boundary |
 | `site.contours` | view |  | toggle contour display |
-| `site.edit_points` | gap | `m.move_topo_point(s)/delete_topo_points/add_topo_points` | edit toposolid points |
+| `site.edit_points` | api | `edit_terrain:add_points/move_points/delete_points` | edit toposolid points |
 | `site.flatten` | gap | `m.flatten_topo` | flatten toposolid region |
 | `site.pad` | gap | `m.add_pad` | add building pad |
 | `site.properties` | dialog |  | opens site properties window |

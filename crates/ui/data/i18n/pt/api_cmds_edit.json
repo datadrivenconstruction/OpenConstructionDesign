@@ -16,6 +16,7 @@
  "api.cmd.join_elements": "Unir, separar ou alternar junções de geometria",
  "api.cmd.place_footings": "Posicionar uma sapata sob cada pilar de um pavimento",
  "api.cmd.create_terrain": "Criar terreno a partir de pontos de levantamento ou de um plano inclinado",
+ "api.cmd.edit_terrain": "Editar um terreno: adicionar, mover ou eliminar pontos de levantamento, ou definir o seu limite",
  "api.cmd.set_material": "Definir o aspeto de um material em 3D",
  "api.cmd.script_recipes": "Ler os blocos de script e as receitas de construções livres",
  "api.cmd.generate_block": "Planificar um quarteirão de edifícios em lotes com regras de implantação partilhadas",

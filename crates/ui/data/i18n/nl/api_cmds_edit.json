@@ -16,6 +16,7 @@
  "api.cmd.join_elements": "Geometrieverbindingen samenvoegen, opheffen of wisselen",
  "api.cmd.place_footings": "Een funderingspunt plaatsen onder elke kolom van een verdieping",
  "api.cmd.create_terrain": "Maak een terrein van meetpunten of een hellend vlak",
+ "api.cmd.edit_terrain": "Terrein bewerken: meetpunten toevoegen, verplaatsen of verwijderen, of de begrenzing instellen",
  "api.cmd.set_material": "Stel in hoe een materiaal er in 3D uitziet",
  "api.cmd.script_recipes": "Lees de bouwblokken en recepten van scripts voor vrije constructies",
  "api.cmd.generate_block": "Plan een bouwblok met gebouwen op percelen met gedeelde terreinregels",

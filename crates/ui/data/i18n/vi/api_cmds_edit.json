@@ -16,6 +16,7 @@
  "api.cmd.join_elements": "Nối, tách nối hoặc đổi kiểu nối hình học",
  "api.cmd.place_footings": "Đặt móng dưới mọi cột của một cao độ",
  "api.cmd.create_terrain": "Tạo địa hình từ các điểm khảo sát hoặc mặt phẳng dốc",
+ "api.cmd.edit_terrain": "Sửa địa hình: thêm, di chuyển hoặc xóa điểm khảo sát, hoặc đặt ranh giới",
  "api.cmd.set_material": "Đặt giao diện của vật liệu trong 3D",
  "api.cmd.script_recipes": "Đọc các khối lệnh và công thức của kết cấu tự do",
  "api.cmd.generate_block": "Lập kế hoạch một dãy công trình trên các lô đất với quy tắc công trường chung",

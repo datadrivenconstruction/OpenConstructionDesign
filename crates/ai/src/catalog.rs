@@ -1150,6 +1150,25 @@ fn create_terrain() -> Schema {
     ])
 }
 
+pub const EDIT_TERRAIN: &str = "edit_terrain";
+pub const TERRAIN_EDITS: [&str; 4] = ["add_points", "move_points", "delete_points", "set_boundary"];
+const EDIT_TERRAIN_HELP: &str = "Plan: edit the survey points or the boundary of an existing terrain (toposolid:ID), as the terrain tools do; point numbers stay, the terrain keeps its id. add_points adds points [x, y, z]; move_points moves the points numbered in indices to new positions (to, one per index) or by one offset (by [dx, dy] keeps the height, [dx, dy, dz] also lifts); delete_points removes them (3 points must stay); set_boundary replaces the plan outline. Like the tools, points outside the boundary are taken. Points are numbered from 0 in the order they were added and a deleted number is not reused; elem_describe on the terrain lists them.";
+
+fn edit_terrain() -> Schema {
+    let pts = |max: usize| arr_max(arr_max(num(), 3), max);
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("terrain", desc("toposolid:ID", str_max(40))),
+        ("action", enum_(&TERRAIN_EDITS)),
+        ("points", opt(desc("add_points: survey points [[x, y, z], ...] m", pts(crate::limits::TERRAIN_POINTS.hi() as usize)))),
+        ("indices", opt(desc("move_points, delete_points: point numbers", arr_max(int_range(0, u32::MAX as i64), crate::limits::TERRAIN_POINTS.hi() as usize)))),
+        ("to", opt(desc("move_points: new positions [[x, y, z], ...] m, one per index", pts(crate::limits::TERRAIN_POINTS.hi() as usize)))),
+        ("by", opt(desc("move_points: offset [dx, dy] or [dx, dy, dz] m for every index", arr_max(num(), 3)))),
+        ("boundary", opt(desc("set_boundary: plan outline [[x, y], ...] m, 3 or more", arr_max(arr_max(num(), 2), 500)))),
+    ])
+}
+
 fn replace_type() -> Schema {
     obj(vec![
         ("title", title()),
@@ -2631,6 +2650,7 @@ static CATALOG: &[ToolSpec] = &[
     propose(ELEM_SET, ELEM_SET_HELP, elem_set).plan_item().with_effect(Effect::Overwrites).at_version(3),
     propose(ELEM_SET_TYPE, ELEM_SET_TYPE_HELP, elem_set_type).plan_item().with_effect(Effect::Overwrites),
     propose("create_terrain", "Plan: a terrain (toposolid) through survey points, or a plane over an outline at a height with a slope; the answer names it as toposolid:ID. generate_project with site.terrain \"model\" then sets the building on it.", create_terrain).plan_item().at_version(3),
+    propose(EDIT_TERRAIN, EDIT_TERRAIN_HELP, edit_terrain).plan_item().with_effect(Effect::Overwrites),
     propose(MEASURE_SAVE, MEASURE_SAVE_HELP, measure_save).plan_item(),
     propose(SCOPE_SET_INTENT, SCOPE_SET_INTENT_HELP, scope_set_intent).plan_item().with_effect(Effect::Overwrites),
     propose(SCOPE_SET_FACT, SCOPE_SET_FACT_HELP, scope_set_fact).plan_item().with_effect(Effect::Overwrites),
@@ -3009,6 +3029,8 @@ mod tests {
             // a parameter or type change replaces the value that was there
             "elem_set",
             "elem_set_type",
+            // a terrain edit moves or removes survey points and replaces the boundary
+            "edit_terrain",
             // a place may lose its own setting; a fact replaces the one before
             "scope_set_intent",
             "scope_set_fact",
@@ -3207,6 +3229,7 @@ mod tests {
         "place_footings",
         "annotate_plans",
         "create_terrain",
+        "edit_terrain",
         "set_material",
         "elem_set",
         "elem_set_type",

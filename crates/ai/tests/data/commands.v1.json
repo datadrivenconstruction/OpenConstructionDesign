@@ -17407,6 +17407,199 @@
       "version": 3
     },
     {
+      "destructive": true,
+      "id": "edit_terrain",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "add_points",
+              "move_points",
+              "delete_points",
+              "set_boundary"
+            ],
+            "type": "string"
+          },
+          "boundary": {
+            "description": "set_boundary: plan outline [[x, y], ...] m, 3 or more",
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 2,
+              "type": "array"
+            },
+            "maxItems": 500,
+            "type": "array"
+          },
+          "by": {
+            "description": "move_points: offset [dx, dy] or [dx, dy, dz] m for every index",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 3,
+            "type": "array"
+          },
+          "indices": {
+            "description": "move_points, delete_points: point numbers",
+            "items": {
+              "maximum": 4294967295,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "maxItems": 100000,
+            "type": "array"
+          },
+          "points": {
+            "description": "add_points: survey points [[x, y, z], ...] m",
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 3,
+              "type": "array"
+            },
+            "maxItems": 100000,
+            "type": "array"
+          },
+          "terrain": {
+            "description": "toposolid:ID",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "title": {
+            "description": "Item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "to": {
+            "description": "move_points: new positions [[x, y, z], ...] m, one per index",
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 3,
+              "type": "array"
+            },
+            "maxItems": 100000,
+            "type": "array"
+          },
+          "why": {
+            "description": "One-sentence reason, for the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "terrain",
+          "action"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: edit the survey points or the boundary of an existing terrain (toposolid:ID), as the terrain tools do; point numbers stay, the terrain keeps its id. add_points adds points [x, y, z]; move_points moves the points numbered in indices to new positions (to, one per index) or by one offset (by [dx, dy] keeps the height, [dx, dy, dz] also lifts); delete_points removes them (3 points must stay); set_boundary replaces the plan outline. Like the tools, points outside the boundary are taken. Points are numbered from 0 in the order they were added and a deleted number is not reused; elem_describe on the terrain lists them.",
+      "surface": "all",
+      "text": "api.cmd.edit_terrain",
+      "version": 1
+    },
+    {
       "destructive": false,
       "id": "measure_save",
       "input": {

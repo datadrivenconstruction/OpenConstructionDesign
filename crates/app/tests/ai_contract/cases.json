@@ -1292,6 +1292,56 @@
    }
   ],
   "writes": true
+ },
+ {
+  "id": "edit_terrain",
+  "base": "terrain",
+  "calls": [
+   {
+    "tool": "edit_terrain",
+    "args": {
+     "title": "Ground",
+     "terrain": "toposolid:{topo}",
+     "action": "add_points",
+     "points": [
+      [
+       5.0,
+       5.0,
+       2.0
+      ],
+      [
+       15.0,
+       5.0,
+       1.5
+      ]
+     ]
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
+  "id": "edit_terrain_move",
+  "base": "terrain",
+  "calls": [
+   {
+    "tool": "edit_terrain",
+    "args": {
+     "title": "Raise",
+     "terrain": "toposolid:{topo}",
+     "action": "move_points",
+     "indices": [
+      4
+     ],
+     "by": [
+      0.0,
+      0.0,
+      1.5
+     ]
+    }
+   }
+  ],
+  "writes": true
  },
  {
   "id": "place_footings",

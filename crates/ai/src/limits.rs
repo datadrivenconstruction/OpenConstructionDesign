@@ -172,7 +172,7 @@ limits! {
     COPIES = "copies", 200, Count, set(2, 5000), "one call cannot flood the model with copies",
         tools: ["copy_elements", "array_elements"], doc: "at most {n} copies per call; split larger arrays", src: [];
     TERRAIN_POINTS = "terrain_points", 5000, Count, set(100, 100_000), "the surface is meshed in one step",
-        tools: ["create_terrain"], doc: "at most {n} points per terrain", src: [];
+        tools: ["create_terrain", "edit_terrain"], doc: "at most {n} points per terrain", src: [];
     PREVIEW_ELEMENTS = "preview_elements", 5000, Count, set(500, 50_000), "the plan preview is drawn every frame",
         tools: [], doc: "", src: [];
     CRITIC_CYCLES = "critic_cycles", 3, Count, set(0, 10), "each review cycle costs a model step",
