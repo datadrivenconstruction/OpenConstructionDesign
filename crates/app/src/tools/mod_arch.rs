@@ -43,7 +43,7 @@ mod railing;
 #[path = "ramp.rs"]
 mod ramp;
 #[path = "refplane.rs"]
-mod refplane;
+pub(crate) mod refplane;
 #[path = "roof.rs"]
 mod roof;
 #[path = "room.rs"]
@@ -80,7 +80,7 @@ mod tests_slab_ed;
 #[path = "ui.rs"]
 mod ui;
 #[path = "zone.rs"]
-mod zone;
+pub(crate) mod zone;
 
 pub use core_items::{core_rows, footprints as core_footprints, CoreEdit};
 pub(crate) use core_items::{zone_anchor, MARK as ZONE_MARK};
