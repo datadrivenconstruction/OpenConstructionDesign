@@ -3676,7 +3676,15 @@
         "additionalProperties": false,
         "properties": {
           "level": {
-            "type": "integer"
+            "description": "Level id, level:ID or full name; none: every level",
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ]
           },
           "min_width": {
             "type": "number"
@@ -3744,7 +3752,7 @@
       "summary": "Layout findings: doors blocked by walls or furniture, rooms unreachable from an entrance, narrow rooms. Metres.",
       "surface": "all",
       "text": "api.cmd.check_layout",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,
@@ -20579,8 +20587,15 @@
             "type": "array"
           },
           "level": {
-            "description": "Level id; default the current level",
-            "type": "integer"
+            "description": "Level id, level:ID or full name; default the current level",
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ]
           },
           "title": {
             "description": "Item title, shown to the person",
@@ -20658,7 +20673,7 @@
       "summary": "Plan: place fixtures and devices from the library (WC, Washbasin, Bathtub, Sink, Radiator, Supply Diffuser, Exhaust Grille, Ceiling Light, Socket Outlet, Light Switch, Distribution Board, Air Handling Unit) with their connectors. Replies with the new comp refs.",
       "surface": "all",
       "text": "api.cmd.place_fixtures",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,
@@ -20694,8 +20709,15 @@
             "type": "string"
           },
           "level": {
-            "description": "Level id; default the current level",
-            "type": "integer"
+            "description": "Level id, level:ID or full name; default the current level",
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ]
           },
           "plenum": {
             "description": "Air ducts: [ceiling_z, top_z] absolute m; mains stay in the ceiling void, drops reach the terminals",
@@ -20819,7 +20841,7 @@
       "summary": "Plan: route a whole network from a source to target connectors. The router keeps clear of structure and other runs, cuts sleeves and slab holes, gives drains their fall, sizes every piece by flow and adds the fittings. Replies with the metrics of three variants. State the intent: never hand-place points. Air ducts: friction_pa_m sizes by equal friction and the metrics carry the critical path loss.",
       "surface": "all",
       "text": "api.cmd.route_mep",
-      "version": 3
+      "version": 4
     },
     {
       "destructive": false,
@@ -20828,8 +20850,15 @@
         "additionalProperties": false,
         "properties": {
           "level": {
-            "description": "Level id; default the current level",
-            "type": "integer"
+            "description": "Level id, level:ID or full name; default the current level",
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ]
           },
           "riser": {
             "description": "[x, y] of the riser group: cold here, hot 0.3 m east, waste 0.5 m west",
@@ -20942,7 +20971,7 @@
       "summary": "Plan: cold water, hot water and waste from a riser group to every plumbing fixture of a level or room, as one item.",
       "surface": "all",
       "text": "api.cmd.supply_fixtures",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,
@@ -20951,8 +20980,15 @@
         "additionalProperties": false,
         "properties": {
           "level": {
-            "description": "Level id; default the current level",
-            "type": "integer"
+            "description": "Level id, level:ID or full name; default the current level",
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ]
           },
           "panel": {
             "description": "The distribution board, comp:5",
@@ -21051,7 +21087,7 @@
       "summary": "Plan: feed devices (sockets, lights, switches) from a panel: conduits routed, devices grouped into circuits within the breaker, voltage drop checked. Replies with the circuits.",
       "surface": "all",
       "text": "api.cmd.power_devices",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,
