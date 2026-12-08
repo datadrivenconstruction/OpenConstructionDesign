@@ -56,5 +56,8 @@
  "api.cmd.add_railing": "Add a railing along a path or on a stair",
  "api.cmd.add_ramp": "Add a ramp along a path with a slope in percent",
  "api.cmd.edit_keynotes": "Edit the keynote table, keynotes on elements and their tags",
- "api.cmd.edit_phases": "Add or rename phases and set element build and demolition phases"
+ "api.cmd.edit_phases": "Add or rename phases and set element build and demolition phases",
+ "api.cmd.add_dims": "Add dimensions",
+ "api.cmd.tag_elements": "Tag elements",
+ "api.cmd.add_annotation": "Add a note or annotation"
 }

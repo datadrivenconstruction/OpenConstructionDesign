@@ -1096,6 +1096,57 @@ fn add_revision_cloud() -> Schema {
     ])
 }
 
+fn level_field() -> Schema {
+    opt(desc("Level id (level:3) or exact name; default the current level", str_max(80)))
+}
+
+fn add_dims() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("mode", desc("linear: a chain through refs; angular: between two wall axes; radial: radius of an arc wall; auto: every wall of the level, or only the given walls; chain: exterior chain along the given walls", enum_(&["linear", "angular", "radial", "auto", "chain"]))),
+        ("level", level_field()),
+        ("refs", opt(desc("linear: 2 to 50 references in order, each [x, y] in metres or {wall: wall:3, end: start|end, face: axis|left|right (default axis)}", arr_max(one_of(vec![arr_max(num(), 2), map()]), 50)))),
+        ("at", opt(xy("linear: [x, y] in metres the dimension line passes through; its side and distance follow from it"))),
+        ("walls", opt(desc("angular: 2 walls; radial: 1 arc wall; chain: 1 or more; auto: optional, wall:3 each", arr_max(str_max(80), 500)))),
+    ])
+}
+
+fn tag_elements() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("mode", desc("tag: tag the target; tag_all: tag every untagged element of the categories on the level", enum_(&["tag", "tag_all"]))),
+        ("level", level_field()),
+        ("target", opt(target())),
+        ("categories", opt(desc("tag_all: door, window, room, wall, comp", arr_max(str_max(10), 5)))),
+        ("leader", opt(desc("Draw a leader line from the tag to its element (default false)", bool_()))),
+    ])
+}
+
+fn add_annotation() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("kind", desc("text: a note; leader: a note with a line to a point; region: a filled area; spot_elevation or spot_coordinate: a mark at a point with its label elsewhere", enum_(&["text", "leader", "region", "spot_elevation", "spot_coordinate"]))),
+        ("level", level_field()),
+        ("text", opt(desc("text, leader: the note, up to 2000 characters; lines split at \\n", str_max(2000)))),
+        ("at", opt(xy("text, leader: where the note stands [x, y] metres; spot: the measured point"))),
+        ("to", opt(xy("leader: the point the line ends on [x, y] metres"))),
+        ("elbow", opt(xy("leader: optional bend [x, y] metres"))),
+        ("label_at", opt(xy("spot: where the label stands [x, y] metres"))),
+        ("head", opt(desc("text, leader: end of the leader line", enum_(&["arrow", "dot", "tick", "none"])))),
+        ("align", opt(desc("text, leader: alignment at the point", enum_(&["left", "center", "right"])))),
+        ("rotation", opt(desc("text, leader: degrees counter-clockwise", num()))),
+        ("ring", opt(desc("region: 3 or more corners [x, y] in metres", arr_max(arr_max(num(), 2), 500)))),
+        ("fill", opt(desc("region: fill (default solid)", enum_(&["solid", "mask", "hatch"])))),
+        ("gray", opt(desc("region solid: 0 black to 255 white (default 128)", int_range(0, 255)))),
+        ("angle", opt(desc("region hatch: degrees (default 45)", num()))),
+        ("spacing_mm", opt(desc("region hatch: distance between lines, millimetres on the sheet (default 2)", num()))),
+        ("boundary", opt(desc("region: draw its outline (default true)", bool_()))),
+    ])
+}
+
 fn set_material() -> Schema {
     obj(vec![
         ("title", title()),
@@ -2774,6 +2825,9 @@ static CATALOG: &[ToolSpec] = &[
     propose("place_footings", "Plan: a concrete pad footing 1.2 x 1.2 x 0.5 m under every column of a level that has none. None free: no_effect.", place_footings).plan_item(),
     propose("set_material", "Plan: set how a material looks in 3D: a library class (look), a colour #RRGGBB, a built-in texture with its tile in metres, and surface values roughness, metallic, opacity and ior. A new name becomes a project material. Assign it to elements by name in layers, create_geometry parts and fields. Already so: no_effect.", set_material).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("add_revision_cloud", "Plan: a revision cloud around a change in a plan, section or drafting view, marked with a revision of the project's list as the Annotate tab's cloud does. It prints on every sheet that shows the view, and that sheet's revision table lists the revision. An unknown revision is refused with the names there are.", add_revision_cloud).plan_item(),
+    propose("add_dims", "Plan: dimensions as the dimension tools make them: linear through wall ends or points, angular between two walls, radial on an arc wall, chains and automatic dimensions. `dims` in the answer reads the values back (metres, degrees for angular).", add_dims).plan_item(),
+    propose("tag_elements", "Plan: tag elements (door, window, room, wall, component) as the Tag tool does, or every untagged element of some categories as Tag all does. `tags` in the answer reads the tags back.", tag_elements).plan_item(),
+    propose("add_annotation", "Plan: a text note, leader, filled region or spot elevation or coordinate on a level's plan, as the Annotate tab's tools place them. `annotations` in the answer lists the notes.", add_annotation).plan_item(),
     propose("set_georef", "Plan: set the georeference of the project: base point (eastings, northings, height) in a coordinate system, true north rotation and scale. Only the values given change. It is written to IFC as IfcMapConversion and IfcProjectedCRS; without a crs nothing is written.", set_georef).plan_item().with_effect(Effect::Overwrites),
     propose("set_project_units", "Plan: set the length unit of the project: the unit its IFC files are written in (m, mm, cm, ft, in), as the Project information window does. Lengths in the model stay in metres. Already so: no_effect.", set_project_units).plan_item().with_effect(Effect::Overwrites),
     propose("set_view_visibility", "Plan: show or hide a category in one view, as the visibility window does; the view keeps it and its sheets and prints follow. One undo step.", set_view_visibility).plan_item().with_effect(Effect::Overwrites),
@@ -3509,6 +3563,9 @@ mod tests {
         "power_devices",
         "mate_connectors",
         "add_revision_cloud",
+        "add_dims",
+        "tag_elements",
+        "add_annotation",
         "set_view_crop",
         "set_view_visibility",
         "merge_copy",
@@ -3632,6 +3689,13 @@ mod tests {
         ok("list_types", json!({ "cat": "door" }));
         ok("add_revision_cloud", json!({ "title": "Stair moved", "revision": "B", "ring": [[1.0, 1.0], [3.0, 1.0], [3.0, 3.0]], "level": "level:1" }));
         bad("add_revision_cloud", json!({ "title": "t", "ring": [[1.0, 1.0], [3.0, 1.0], [3.0, 3.0]] }));
+        ok("add_dims", json!({ "title": "Chain", "mode": "linear", "refs": [[0.0, 0.0], { "wall": "wall:3", "end": "start" }], "at": [1.0, -1.0] }));
+        ok("add_dims", json!({ "title": "Angle", "mode": "angular", "walls": ["wall:1", "wall:2"], "level": "level:1" }));
+        bad("add_dims", json!({ "title": "t", "mode": "diagonal" }));
+        ok("tag_elements", json!({ "title": "Doors", "mode": "tag_all", "categories": ["door", "window"], "leader": true }));
+        bad("tag_elements", json!({ "title": "t", "mode": "number" }));
+        ok("add_annotation", json!({ "title": "Note", "kind": "leader", "text": "Fire door", "at": [1.0, 2.0], "to": [0.5, 0.5], "head": "dot" }));
+        bad("add_annotation", json!({ "title": "t", "kind": "region", "gray": 300 }));
         ok("set_georef", json!({ "title": "Site", "eastings": 691000.0, "northings": 5335000.0, "height": 520.0, "rotation": 20.0, "scale": 1.0, "crs": "EPSG:32632" }));
         bad("set_georef", json!({ "title": "Site", "eastings": "east" }));
         ok("set_project_units", json!({ "title": "Millimetres", "length_unit": "mm" }));

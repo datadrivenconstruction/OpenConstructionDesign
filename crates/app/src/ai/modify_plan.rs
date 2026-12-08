@@ -201,6 +201,8 @@ pub enum ToolAct {
     Cover(super::cover_cmds::CoverOp),
     /// Heating and cooling loads written to these rooms (all when `None`).
     RoomLoads { rooms: Option<Vec<i64>> },
+    /// Dimensions, tags and notes (`draft_cmds`).
+    Draft(super::draft_cmds::DraftAct),
 }
 
 /// A resolved step: every value fixed on the copy, so Apply replays exactly the preview.
@@ -259,6 +261,7 @@ pub enum ToolStep {
     Distribute { opening: i64, n: usize, mode: ddc_model::DistMode, link: bool },
     Cover(super::cover_cmds::CoverOp),
     RoomLoads { rooms: Option<Vec<i64>> },
+    Draft(super::draft_cmds::DraftStep),
 }
 
 /// The model target of a plan key; `None` for a category the modify tools do not change.
@@ -649,6 +652,7 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             crate::room_loads::write(m, rooms.as_deref())?;
             Ok(vec![])
         }
+        ToolStep::Draft(s) => super::draft_cmds::run(m, s),
         ToolStep::TimelineFamily { mass, name } => {
             Ok(vec![("comp_family", crate::elem::history::to_family(m, *mass, name)?.0)])
         }
@@ -1132,6 +1136,7 @@ pub fn compile_tool(
             }
             ToolStep::RoomLoads { rooms: rooms.clone() }
         }
+        ToolAct::Draft(d) => ToolStep::Draft(super::draft_cmds::resolve(cx, d)?),
         ToolAct::SetMaterial { name, look, color, texture, surface } => {
             material_step(&cx.ed.model, name, look.as_deref(), *color, texture.as_ref(), surface)?
         }
