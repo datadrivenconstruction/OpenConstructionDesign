@@ -373,7 +373,8 @@ impl CurtainEditor {
         child.horizontal_wrapped(|ui| {
             for (vert, key) in [(true, "curtain_edit.cwe.line_v"), (false, "curtain_edit.cwe.line_h")] {
                 let on = self.line == Some(vert);
-                if ui.selectable_label(on, crate::tr(key, &[])).clicked() {
+                // design-lint: widget (this window draws with Tokens and has no Theme for the kit)
+                if ui.selectable_label(on, crate::tr(key, &[])).clicked() { // design-lint: widget
                     self.line = if on { None } else { Some(vert) };
                 }
             }
