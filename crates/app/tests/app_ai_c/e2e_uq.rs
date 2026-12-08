@@ -828,7 +828,124 @@ const REAL_CASES: &[Real] = &[
         prompt: "Make a concrete frame of 4 columns 400 x 400 mm at (0, 0), (6, 0), (6, 5), (0, 5), 3.5 m high, with 300 x 500 mm beams on top, and reinforce each beam-column joint with dowel bars.",
         checks: &[("cols", "SELECT count(*) FROM col", 4.0, 4.0), ("beams", "SELECT count(*) FROM beam", 4.0, BIG),
             ("rebar", "SELECT count(*) FROM rebar_set", 4.0, BIG), ("on_cols", BEAMS_ON_COLS, 0.7, 1.0)] },
+    // edits of an existing model; each has a reference solution in SOLUTIONS that CI proves
+    Real { id: "move_partition", area: "edit", base: "flat",
+        prompt: "Move the wall between the rooms 0.5 m north, keeping both of its doors.",
+        checks: &[("moved", "SELECT count(*) FROM wall WHERE abs(ay-3.5)<1e-6 AND abs(by-3.5)<1e-6", 1.0, 1.0),
+            ("doors_kept", "SELECT count(*) FROM opening o JOIN wall w ON w.id=o.wall WHERE abs(w.ay-3.5)<1e-6 AND o.kind='door'", 2.0, 2.0),
+            ("walls", "SELECT count(*) FROM wall", 5.0, 5.0)] },
+    Real { id: "drop_right_door", area: "edit", base: "flat",
+        prompt: "Remove the right-hand door of the wall between the rooms; keep the other doors.",
+        checks: &[("left_kept", "SELECT count(*) FROM opening o JOIN wall w ON w.id=o.wall WHERE w.ay=3 AND abs(o.along-1.0)<1e-6", 1.0, 1.0),
+            ("right_gone", "SELECT count(*) FROM opening o JOIN wall w ON w.id=o.wall WHERE w.ay=3 AND abs(o.along-5.0)<1e-6", 0.0, 0.0),
+            ("entrance_kept", "SELECT count(*) FROM opening o JOIN wall w ON w.id=o.wall WHERE w.ay=0 AND w.by=0", 1.0, 1.0)] },
+    Real { id: "slide_door", area: "edit", base: "flat",
+        prompt: "Slide the left door of the wall between the rooms 1 m to the east.",
+        checks: &[("slid", "SELECT count(*) FROM opening o JOIN wall w ON w.id=o.wall WHERE w.ay=3 AND abs(o.along-2.0)<1e-6", 1.0, 1.0),
+            ("other_kept", "SELECT count(*) FROM opening o JOIN wall w ON w.id=o.wall WHERE w.ay=3 AND abs(o.along-5.0)<1e-6", 1.0, 1.0)] },
+    Real { id: "wider_entrance", area: "edit", base: "flat",
+        prompt: "Make the entrance door 1.2 m wide, keeping its centre where it is.",
+        checks: &[("width", "SELECT count(*) FROM opening o JOIN wall w ON w.id=o.wall WHERE w.ay=0 AND w.by=0 AND abs(o.width-1.2)<1e-6", 1.0, 1.0),
+            ("centre", "SELECT count(*) FROM opening o JOIN wall w ON w.id=o.wall WHERE w.ay=0 AND w.by=0 AND abs(o.along+o.width/2-2.5)<1e-6", 1.0, 1.0),
+            ("inner_kept", "SELECT count(*) FROM opening WHERE abs(width-0.8)<1e-6", 2.0, 2.0)] },
+    Real { id: "open_plan", area: "edit", base: "flat",
+        prompt: "Take out the wall between the rooms together with its doors, to make one open space.",
+        checks: &[("walls", "SELECT count(*) FROM wall", 4.0, 4.0), ("doors", "SELECT count(*) FROM opening", 1.0, 1.0),
+            ("outer_kept", "SELECT count(*) FROM wall WHERE NOT (ay=3 AND by=3)", 4.0, 4.0)] },
+    Real { id: "partition_type", area: "edit", base: "flat",
+        prompt: "Give the wall between the rooms a new 100 mm gypsum partition type; leave the outer walls as they are.",
+        checks: &[("thin", "SELECT count(*) FROM wall w WHERE w.ay=3 AND w.by=3 AND (SELECT sum(thickness) FROM wall_type_layer l WHERE l.wtype=w.wtype) BETWEEN 0.099 AND 0.101", 1.0, 1.0),
+            ("outer_kept", "SELECT count(*) FROM wall w WHERE NOT (w.ay=3 AND w.by=3) AND w.wtype=(SELECT min(wtype) FROM wall)", 4.0, 4.0)] },
+    Real { id: "second_partition", area: "edit", base: "flat",
+        prompt: "Add a second wall parallel to the wall between the rooms, 1.5 m south of it.",
+        checks: &[("added", "SELECT count(*) FROM wall WHERE abs(ay-1.5)<1e-6 AND abs(by-1.5)<1e-6", 1.0, 1.0),
+            ("walls", "SELECT count(*) FROM wall", 6.0, 6.0)] },
+    Real { id: "turn_flat", area: "edit", base: "flat",
+        prompt: "Rotate the whole flat 90 degrees counter-clockwise about the point (0, 0).",
+        checks: &[("west", "SELECT count(*) FROM wall WHERE max(ax,bx) > 1e-6", 0.0, 0.0),
+            ("north", "SELECT count(*) FROM wall WHERE min(ay,by) < -1e-6", 0.0, 0.0),
+            ("kept", "SELECT (SELECT count(*) FROM wall) * 10 + (SELECT count(*) FROM opening)", 53.0, 53.0)] },
+    Real { id: "twin_flat", area: "edit", base: "flat",
+        prompt: "Make a mirrored twin of the flat to the east, mirrored about the line x = 9.",
+        checks: &[("walls", "SELECT count(*) FROM wall", 10.0, 10.0), ("openings", "SELECT count(*) FROM opening", 6.0, 6.0),
+            ("east", "SELECT count(*) FROM wall WHERE min(ax,bx) > 10-1e-6", 5.0, 5.0)] },
+    Real { id: "raise_upper", area: "edit", base: "house",
+        prompt: "Raise the Upper level to 3.3 m.",
+        checks: &[("raised", "SELECT count(*) FROM level WHERE name='Upper' AND abs(elevation-3.3)<1e-6", 1.0, 1.0)] },
+    Real { id: "rename_upper", area: "edit", base: "house",
+        prompt: "Rename the Upper level to First floor.",
+        checks: &[("renamed", "SELECT count(*) FROM level WHERE name='First floor'", 1.0, 1.0),
+            ("old_gone", "SELECT count(*) FROM level WHERE name='Upper'", 0.0, 0.0)] },
 ];
+
+/// Reference solutions of the edit tasks, as calls; `{q:SQL}` is the first value the query gives
+/// on the task's base, `INNER` the query of the flat's wall between the rooms. They prove each edit task can be done with the offered tools.
+const SOLUTIONS: &[(&str, &str)] = &[
+    ("doors_90", r#"[["update_elements",{"title":"90 cm","target":{"refs":["door:{q:SELECT id FROM opening WHERE wall=(INNER) ORDER BY along LIMIT 1}","door:{q:SELECT id FROM opening WHERE wall=(INNER) ORDER BY along DESC LIMIT 1}"]},"set":{"width":0.9}}]]"#),
+    ("window_each_side", r#"[["create_elements",{"title":"Windows","cat":"window","items":[
+        {"wall":"wall:{q:SELECT id FROM wall ORDER BY id LIMIT 1}","along":5.0,"width":1.2,"sill":0.9},
+        {"wall":"wall:{q:SELECT id FROM wall ORDER BY id LIMIT 1 OFFSET 1}","along":2.0,"width":1.2,"sill":0.9},
+        {"wall":"wall:{q:SELECT id FROM wall ORDER BY id LIMIT 1 OFFSET 2}","along":2.0,"width":1.2,"sill":0.9},
+        {"wall":"wall:{q:SELECT id FROM wall ORDER BY id LIMIT 1 OFFSET 3}","along":2.0,"width":1.2,"sill":0.9}]}]]"#),
+    ("wall_heights", r#"[["update_elements",{"title":"3.2 m","target":{"filter":"category=wall"},"set":{"height":3.2}}]]"#),
+    ("move_partition", r#"[["move_elements",{"title":"North","target":{"refs":["wall:{q:INNER}"]},"by":[0.0,0.5]}]]"#),
+    ("drop_right_door", r#"[["delete_elements",{"title":"Door","target":{"refs":["door:{q:SELECT id FROM opening WHERE wall=(INNER) ORDER BY along DESC LIMIT 1}"]}}]]"#),
+    ("slide_door", r#"[["move_elements",{"title":"East","target":{"refs":["door:{q:SELECT id FROM opening WHERE wall=(INNER) ORDER BY along LIMIT 1}"]},"by":[1.0,0.0]}]]"#),
+    ("wider_entrance", r#"[["update_elements",{"title":"1.2 m","target":{"refs":["door:{q:SELECT o.id FROM opening o JOIN wall w ON w.id=o.wall WHERE w.ay=0 AND w.by=0}"]},"set":{"width":1.2}}],
+        ["move_elements",{"title":"Centre","target":{"refs":["door:{q:SELECT o.id FROM opening o JOIN wall w ON w.id=o.wall WHERE w.ay=0 AND w.by=0}"]},"by":[-0.1,0.0]}]]"#),
+    ("open_plan", r#"[["delete_elements",{"title":"Open","target":{"refs":["wall:{q:INNER}"]}}]]"#),
+    ("partition_type", r#"[["create_type",{"title":"Type","cat":"wall","name":"Partition 100","fields":{"layers":[{"material":"Gypsum","thickness":0.1}]}}],
+        ["replace_type",{"title":"Retype","target":{"refs":["wall:{q:INNER}"]},"to":"wall_type:n1"}]]"#),
+    ("second_partition", r#"[["offset_wall",{"title":"Offset","target":{"refs":["wall:{q:INNER}"]},"distance":1.5,"side":"right"}]]"#),
+    ("turn_flat", r#"[["rotate_elements",{"title":"Turn","target":{"all":true},"center":[0.0,0.0],"angle":90.0}]]"#),
+    ("twin_flat", r#"[["mirror_elements",{"title":"Twin","target":{"all":true},"a":[9.0,0.0],"b":[9.0,6.0],"copy":true}]]"#),
+    ("raise_upper", r#"[["edit_level",{"title":"Raise","level":"level:{q:SELECT id FROM level WHERE name='Upper'}","elevation":3.3}]]"#),
+    ("rename_upper", r#"[["edit_level",{"title":"Rename","level":"level:{q:SELECT id FROM level WHERE name='Upper'}","name":"First floor"}]]"#),
+];
+
+/// The calls of a reference solution with each `{q:SQL}` replaced by its value on `m`.
+fn fill(text: &str, m: &Model) -> Result<String, String> {
+    let mut out = String::new();
+    let mut rest = text.replace("INNER", "SELECT id FROM wall WHERE ay=3 AND by=3");
+    while let Some(i) = rest.find("{q:") {
+        let j = rest[i..].find('}').ok_or("unclosed {q:")? + i;
+        let v: i64 = m.sql().query_row(&rest[i + 3..j], [], |r| r.get(0)).map_err(|e| format!("{}: {e}", &rest[i + 3..j]))?;
+        out.push_str(&rest[..i]);
+        out.push_str(&v.to_string());
+        rest = rest[j + 1..].to_string();
+    }
+    out.push_str(&rest);
+    Ok(out)
+}
+
+/// Runs a reference solution on the task's base as the chat would: every call taken, Apply
+/// clean and undoable, no new blocking finding, every check in range.
+fn solve(c: &Real, calls: &str) -> Result<(), String> {
+    let (mut ed, _) = real_base(c.base);
+    let errors_before = blocking_findings(&ed.model).unwrap_or(usize::MAX);
+    let text = fill(calls, &ed.model)?;
+    let list: Vec<(String, J)> = serde_json::from_str(&text).map_err(|e| format!("calls: {e}"))?;
+    let (mut s, p) = run(&mut ed, list.into_iter().map(|(n, a)| tool(&n, a)).collect());
+    let refused: Vec<String> = tool_results(&p).into_iter().filter(|r| r.1).map(|r| r.0.chars().take(200).collect()).collect();
+    if !refused.is_empty() {
+        return Err(format!("refused: {refused:?}"));
+    }
+    apply(&mut s, &mut ed)?;
+    match blocking_findings(&ed.model) {
+        Ok(n) if n <= errors_before => {}
+        Ok(n) => return Err(format!("{} new blocking findings", n - errors_before)),
+        Err(e) => return Err(e),
+    }
+    let mut bad = vec![];
+    for (name, sql, lo, hi) in c.checks {
+        match q(&ed.model, sql) {
+            Ok(v) if v >= *lo - 1e-9 && v <= *hi + 1e-9 => {}
+            Ok(v) => bad.push(format!("{name} = {v}, want {lo}..{hi}")),
+            Err(e) => bad.push(format!("{name}: {e}")),
+        }
+    }
+    if bad.is_empty() { Ok(()) } else { Err(bad.join("; ")) }
+}
 
 /// Extra fixtures of the real tasks; the rest come from `fixtures::open`.
 fn real_base(base: &str) -> (Editor, Vars) {
@@ -987,6 +1104,8 @@ fn real_bench(live: &Live, at: u64, rev: &str) {
     let (mut got, mut max, mut errors, mut steps) = (0usize, 0usize, 0usize, 0u64);
     let mut sum = Tokens::default();
     let mut areas: BTreeMap<&str, (usize, usize)> = BTreeMap::new();
+    // tasks with every check passed, per area: the success rate the bench publishes
+    let mut solved: BTreeMap<&str, (usize, usize)> = BTreeMap::new();
     let mut runs = vec![];
     let cap: f64 = std::env::var("UQ_CAP").ok().and_then(|v| v.parse().ok()).unwrap_or(f64::INFINITY);
     let mut dropped = vec![];
@@ -1005,6 +1124,9 @@ fn real_bench(live: &Live, at: u64, rev: &str) {
         let a = areas.entry(c.area).or_default();
         a.0 += n;
         a.1 += sc.pass.len();
+        let t = solved.entry(c.area).or_default();
+        t.0 += usize::from(n == sc.pass.len());
+        t.1 += 1;
         errors += usize::from(!sc.pass["calls"]);
         steps += tk.requests;
         sum.input += tk.input;
@@ -1022,12 +1144,13 @@ fn real_bench(live: &Live, at: u64, rev: &str) {
     }
     let cost = live.cost(sum.input, sum.cache_read, sum.cache_write, sum.output);
     let by_area: BTreeMap<&str, String> = areas.iter().map(|(k, v)| (*k, format!("{}/{}", v.0, v.1))).collect();
+    let solved: BTreeMap<&str, String> = solved.iter().map(|(k, v)| (*k, format!("{}/{}", v.0, v.1))).collect();
     println!(
-        "UQ LIVE {} {got}/{max} {by_area:?} tool-error cases {errors} steps {steps} in {} cache_read {} out {} cost ${:.3}",
+        "UQ LIVE {} {got}/{max} {by_area:?} solved {solved:?} tool-error cases {errors} steps {steps} in {} cache_read {} out {} cost ${:.3}",
         live.profile.model, sum.input, sum.cache_read, sum.output, cost.unwrap_or(0.0)
     );
     let line = json!({"at": at, "rev": rev, "set": "real", "provider": "live", "model": live.profile.model,
-        "label": std::env::var("UQ_LABEL").unwrap_or_default(), "score": got, "max": max, "areas": by_area,
+        "label": std::env::var("UQ_LABEL").unwrap_or_default(), "score": got, "max": max, "areas": by_area, "solved": solved,
         "dropped": dropped, "tool_error_cases": errors, "steps": steps, "in": sum.input, "cache_read": sum.cache_read,
         "cache_write": sum.cache_write, "out": sum.output, "cost": cost, "ms": t.elapsed().as_millis(), "scenarios": runs});
     let path = live_ledger();
@@ -1128,6 +1251,29 @@ fn uq_bench() {
 }
 
 /// The `doors_90` start is built through the journal, so one undo restores it.
+/// The live edit track is fair: every edit task has a reference solution, and it passes.
+#[test]
+fn edit_tasks_have_reference_solutions_that_pass() {
+    let edits: Vec<&Real> = REAL_CASES.iter().filter(|c| c.area == "edit").collect();
+    assert!(edits.len() >= 14, "edit tasks: {}", edits.len());
+    let mut bad = vec![];
+    for c in &edits {
+        assert!(!c.checks.is_empty(), "{}: an edit task needs checks", c.id);
+        match SOLUTIONS.iter().find(|s| s.0 == c.id) {
+            None => bad.push(format!("{}: no reference solution", c.id)),
+            Some((_, calls)) => match catch_unwind(AssertUnwindSafe(|| solve(c, calls))) {
+                Ok(Ok(())) => {}
+                Ok(Err(e)) => bad.push(format!("{}: {e}", c.id)),
+                Err(e) => bad.push(format!("{}: {}", c.id, panic_text(&e))),
+            },
+        }
+    }
+    for (id, _) in SOLUTIONS {
+        assert!(edits.iter().any(|c| c.id == *id), "{id}: a solution with no edit task");
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
 #[test]
 fn doors_fixture_survives_apply_undo_redo() {
     let (mut ed, _) = real_base("flat");
