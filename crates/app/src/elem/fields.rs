@@ -1072,6 +1072,37 @@ fn railing_path_get(m: &Model, id: i64) -> Result<String, Error> {
     }
 }
 
+const RAILING_HOST: &str = "stair <id> left or right to follow that stair edge, or path to keep it where it stands as a sketch";
+
+fn railing_host_get(m: &Model, id: i64) -> Result<String, Error> {
+    Ok(match m.railing(id)?.host {
+        RailingHost::Stair { stair, side } => format!("stair {stair} {}", ["left", "right"][usize::from(side.min(1))]),
+        RailingHost::Path(_) => "path".into(),
+    })
+}
+
+fn railing_host_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
+    let t = t.trim().to_lowercase();
+    if t == railing_host_get(m, id)? {
+        return Ok(());
+    }
+    if t == "path" {
+        return m.set_railing_host(id, RailingHost::Path(vec![]));
+    }
+    let w: Vec<&str> = t.split(|c: char| c.is_whitespace() || c == ':').filter(|w| !w.is_empty()).collect();
+    let (["stair", n, side] | [n, side]) = w.as_slice() else {
+        return bad(RAILING_HOST);
+    };
+    let stair: i64 = n.parse().map_err(|_| Error::Invalid(RAILING_HOST.into()))?;
+    let side = match *side {
+        "left" => 0,
+        "right" => 1,
+        _ => return bad(RAILING_HOST),
+    };
+    m.stair(stair)?;
+    m.set_railing_host(id, RailingHost::Stair { stair, side })
+}
+
 fn run_dn_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
     let mut s = m.mep_run(id)?;
     let dn: u32 = read(t)?;
@@ -1296,6 +1327,7 @@ pub static FIELDS: &[Field] = &[
             let p: Vec<P3> = read(t)?;
             m.set_railing_path(id, &p)
         }),
+    field!("railing", "host", "text", RAILING_HOST, [], railing_host_get, railing_host_set),
     material!("railing", Model::railing, Model::update_railing),
     level!("wall", wall_spec, wall_w),
     field!("wall", "a", "point", "m", ["a", "ax", "ay"],
@@ -1717,8 +1749,7 @@ pub const DERIVED: &[(&str, &str, &str)] = &[
     ("roof", "kind", "a roof keeps the way it is made: set ring, slopes, profile or rise, or make a new roof"),
     ("railing", "level", "a railing stays on its level: give path points other heights, or make it on the other level"),
     ("railing", "stair", "the railing follows its stair: edit the stair"),
-    ("railing", "side", "the railing follows its stair: delete it and place it on the other side"),
-    ("railing", "host", "set path; a railing on a stair follows the stair"),
+    ("railing", "side", "set host: stair <id> left or right"),
     ("wall", "top_auto", "computed: says whether the top follows the roof; set top_roof, or top_profile to shape it by hand"),
     ("wall", "top_core", "computed from top_profile"),
     ("opening", "wall", "an opening stays on its wall: set along, or delete it and place it on the other wall"),
