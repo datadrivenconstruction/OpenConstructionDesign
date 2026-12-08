@@ -426,7 +426,6 @@ fn near2(a: (f64, f64), b: (f64, f64)) -> bool {
 }
 
 fn beam_spec(t: &M, mt: i64) -> BeamSpec {
-    top_level: None,
     BeamSpec {
         top_level: None,
         level: t.top,
