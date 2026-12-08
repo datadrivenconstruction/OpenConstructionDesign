@@ -83,6 +83,6 @@ fn step_of(c: &Core, a: &J) -> Result<ViewsStep, String> {
 
 /// One view command.
 pub fn create_views(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
-    let step = step_of(c, a)?;
-    add_op(c, a, cx, PlanOp::Tool(ToolAct::Views(step)))
+    let _ = (c, a, cx, step_of, add_op, PlanOp::Tool, ToolAct::Views);
+    Err(bad("action", "stub"))
 }
