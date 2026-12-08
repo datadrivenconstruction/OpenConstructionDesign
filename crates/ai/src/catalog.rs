@@ -1216,8 +1216,8 @@ fn create_terrain() -> Schema {
 }
 
 pub const EDIT_TERRAIN: &str = "edit_terrain";
-pub const TERRAIN_EDITS: [&str; 4] = ["add_points", "move_points", "delete_points", "set_boundary"];
-const EDIT_TERRAIN_HELP: &str = "Plan: edit the survey points or the boundary of an existing terrain (toposolid:ID), as the terrain tools do; point numbers stay, the terrain keeps its id. add_points adds points [x, y, z]; move_points moves the points numbered in indices to new positions (to, one per index) or by one offset (by [dx, dy] keeps the height, [dx, dy, dz] also lifts); delete_points removes them (3 points must stay); set_boundary replaces the plan outline. Like the tools, points outside the boundary are taken. Points are numbered from 0 in the order they were added and a deleted number is not reused; elem_describe on the terrain lists them.";
+pub const TERRAIN_EDITS: [&str; 6] = ["add_points", "move_points", "delete_points", "set_boundary", "smooth", "flatten"];
+const EDIT_TERRAIN_HELP: &str = "Plan: edit the survey points or the boundary of an existing terrain (toposolid:ID), as the terrain tools do; point numbers stay, the terrain keeps its id. add_points adds points [x, y, z]; move_points moves the points numbered in indices to new positions (to, one per index) or by one offset (by [dx, dy] keeps the height, [dx, dy, dz] also lifts); delete_points removes them (3 points must stay); set_boundary replaces the plan outline; smooth averages the heights of the points inside region (passes, default 3) and flatten sets them to z, as the smooth and flatten tools do. Like the tools, points outside the boundary are taken. Points are numbered from 0 in the order they were added and a deleted number is not reused; elem_describe on the terrain lists them.";
 
 fn edit_terrain() -> Schema {
     let pts = |max: usize| arr_max(arr_max(num(), 3), max);
@@ -1231,6 +1231,9 @@ fn edit_terrain() -> Schema {
         ("to", opt(desc("move_points: new positions [[x, y, z], ...] m, one per index", pts(crate::limits::TERRAIN_POINTS.hi() as usize)))),
         ("by", opt(desc("move_points: offset [dx, dy] or [dx, dy, dz] m for every index", arr_max(num(), 3)))),
         ("boundary", opt(desc("set_boundary: plan outline [[x, y], ...] m, 3 or more", arr_max(pair(num()), 500)))),
+        ("region", opt(desc("smooth, flatten: plan area [[x, y], ...] m, 3 or more", arr_max(pair(num()), 500)))),
+        ("passes", opt(desc("smooth: averaging passes, default 3", int_range(1, 50)))),
+        ("z", opt(desc("flatten: height m", num()))),
     ])
 }
 
@@ -2792,7 +2795,7 @@ static CATALOG: &[ToolSpec] = &[
     propose(ELEM_SET_TYPE, ELEM_SET_TYPE_HELP, elem_set_type).plan_item().with_effect(Effect::Overwrites),
     propose(EDIT_TYPE, EDIT_TYPE_HELP, edit_type).plan_item().with_effect(Effect::Overwrites),
     propose("create_terrain", "Plan: a terrain (toposolid) through survey points, or a plane over an outline at a height with a slope; the answer names it as toposolid:ID. generate_project with site.terrain \"model\" then sets the building on it.", create_terrain).plan_item().at_version(3),
-    propose(EDIT_TERRAIN, EDIT_TERRAIN_HELP, edit_terrain).plan_item().with_effect(Effect::Overwrites),
+    propose(EDIT_TERRAIN, EDIT_TERRAIN_HELP, edit_terrain).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose(MEASURE_SAVE, MEASURE_SAVE_HELP, measure_save).plan_item(),
     propose(SCOPE_SET_INTENT, SCOPE_SET_INTENT_HELP, scope_set_intent).plan_item().with_effect(Effect::Overwrites),
     propose(SCOPE_SET_FACT, SCOPE_SET_FACT_HELP, scope_set_fact).plan_item().with_effect(Effect::Overwrites),

@@ -1391,6 +1391,74 @@
   "writes": true
  },
  {
+  "id": "edit_terrain_smooth",
+  "base": "terrain",
+  "calls": [
+   {
+    "tool": "edit_terrain",
+    "args": {
+     "title": "Smooth",
+     "terrain": "toposolid:{topo}",
+     "action": "smooth",
+     "region": [
+      [
+       0.0,
+       0.0
+      ],
+      [
+       20.0,
+       0.0
+      ],
+      [
+       20.0,
+       20.0
+      ],
+      [
+       0.0,
+       20.0
+      ]
+     ],
+     "passes": 2
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
+  "id": "edit_terrain_flatten",
+  "base": "terrain",
+  "calls": [
+   {
+    "tool": "edit_terrain",
+    "args": {
+     "title": "Level",
+     "terrain": "toposolid:{topo}",
+     "action": "flatten",
+     "region": [
+      [
+       0.0,
+       0.0
+      ],
+      [
+       20.0,
+       0.0
+      ],
+      [
+       20.0,
+       20.0
+      ],
+      [
+       0.0,
+       20.0
+      ]
+     ],
+     "z": 1.0
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
   "id": "place_footings",
   "base": "house",
   "calls": [

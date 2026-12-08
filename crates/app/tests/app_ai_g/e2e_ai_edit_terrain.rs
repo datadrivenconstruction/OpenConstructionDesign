@@ -9,6 +9,9 @@ use crate::e2e_common::{assert_same, dump_except};
 use ddc_ai::registry::{self, ErrorCode};
 use ddc_ai::ToolOutcome;
 use ddc_app::editor::Editor;
+use ddc_app::topo::{arm, handle, Tool};
+use ddc_app::wall_tool::{Event, Key};
+use ddc_geom::v2;
 use ddc_model::TopoSpec;
 use serde_json::{json, Value as J};
 
@@ -106,6 +109,39 @@ fn setting_the_boundary_matches_the_boundary_tool() {
     });
 }
 
+/// The smooth or flatten tool draws `REGION` on the terrain and closes it with Enter.
+fn by_tool(ed: &mut Editor, tool: Tool, set: impl FnOnce(&mut Editor)) {
+    ed.reload().unwrap();
+    arm(ed, tool, ddc_app::ui_lang());
+    assert_eq!(ed.topo.tool, Some(tool), "the tool is armed on the terrain");
+    set(ed);
+    for p in REGION {
+        assert!(handle(ed, Event::Click(v2(p.0, p.1))));
+    }
+    assert!(handle(ed, Event::Key(Key::Enter)));
+}
+
+/// Around the middle point only.
+const REGION: [(f64, f64); 4] = [(5.0, 5.0), (15.0, 5.0), (15.0, 15.0), (5.0, 15.0)];
+
+fn region() -> J {
+    J::from(REGION.iter().map(|p| json!([p.0, p.1])).collect::<Vec<_>>())
+}
+
+#[test]
+fn smoothing_a_region_matches_the_smooth_tool() {
+    let extra = json!({"action": "smooth", "region": region()});
+    same_as_hand("smooth default passes", extra, |ed, _| by_tool(ed, Tool::Smooth, |_| {}));
+    let extra = json!({"action": "smooth", "region": region(), "passes": 7});
+    same_as_hand("smooth 7 passes", extra, |ed, _| by_tool(ed, Tool::Smooth, |ed| ed.topo.opts.passes = 7));
+}
+
+#[test]
+fn flattening_a_region_matches_the_flatten_tool() {
+    let extra = json!({"action": "flatten", "region": region(), "z": 1.25});
+    same_as_hand("flatten", extra, |ed, _| by_tool(ed, Tool::Flatten, |ed| ed.topo.opts.flat_z = 1.25));
+}
+
 fn code_of(text: &str) -> ErrorCode {
     registry::error_of(&ToolOutcome::error(text)).expect("an error").code
 }
@@ -114,8 +150,9 @@ fn path_of(text: &str) -> Option<String> {
     registry::error_of(&ToolOutcome::error(text)).and_then(|e| e.path)
 }
 
-/// Unknown terrain, unknown point, too few points left or in the boundary: a coded
-/// `invalid_args` naming the argument, no item, the model untouched.
+/// Unknown terrain, unknown point, too few points left, a short boundary or region, passes out
+/// of range or no height to flatten to: a coded `invalid_args` naming the argument, no item,
+/// the model untouched.
 #[test]
 fn bad_terrain_edits_are_coded_and_name_the_argument() {
     let cases: Vec<(J, &str)> = vec![
@@ -127,6 +164,11 @@ fn bad_terrain_edits_are_coded_and_name_the_argument() {
         (json!({"action": "delete_points", "indices": [0, 1, 2]}), "args.indices"),
         (json!({"action": "set_boundary", "boundary": [[0.0, 0.0], [20.0, 0.0]]}), "args.boundary"),
         (json!({"action": "add_points", "points": []}), "args.points"),
+        (json!({"action": "smooth", "region": [[0.0, 0.0], [5.0, 0.0]]}), "args.region"),
+        (json!({"action": "smooth", "region": region(), "passes": 0}), "args.passes"),
+        (json!({"action": "smooth", "region": region(), "passes": 51}), "args.passes"),
+        (json!({"action": "flatten", "region": region()}), "args.z"),
+        (json!({"action": "flatten", "z": 1.0}), "args.region"),
     ];
     for (extra, path) in cases {
         let (mut ed, id) = fixture();

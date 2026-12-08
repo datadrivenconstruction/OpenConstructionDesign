@@ -18452,7 +18452,9 @@
               "add_points",
               "move_points",
               "delete_points",
-              "set_boundary"
+              "set_boundary",
+              "smooth",
+              "flatten"
             ],
             "type": "string"
           },
@@ -18486,6 +18488,12 @@
             "maxItems": 100000,
             "type": "array"
           },
+          "passes": {
+            "description": "smooth: averaging passes, default 3",
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          },
           "points": {
             "description": "add_points: survey points [[x, y, z], ...] m",
             "items": {
@@ -18496,6 +18504,18 @@
               "type": "array"
             },
             "maxItems": 100000,
+            "type": "array"
+          },
+          "region": {
+            "description": "smooth, flatten: plan area [[x, y], ...] m, 3 or more",
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 2,
+              "type": "array"
+            },
+            "maxItems": 500,
             "type": "array"
           },
           "terrain": {
@@ -18524,6 +18544,10 @@
             "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
+          },
+          "z": {
+            "description": "flatten: height m",
+            "type": "number"
           }
         },
         "required": [
@@ -18629,10 +18653,10 @@
           }
         ]
       },
-      "summary": "Plan: edit the survey points or the boundary of an existing terrain (toposolid:ID), as the terrain tools do; point numbers stay, the terrain keeps its id. add_points adds points [x, y, z]; move_points moves the points numbered in indices to new positions (to, one per index) or by one offset (by [dx, dy] keeps the height, [dx, dy, dz] also lifts); delete_points removes them (3 points must stay); set_boundary replaces the plan outline. Like the tools, points outside the boundary are taken. Points are numbered from 0 in the order they were added and a deleted number is not reused; elem_describe on the terrain lists them.",
+      "summary": "Plan: edit the survey points or the boundary of an existing terrain (toposolid:ID), as the terrain tools do; point numbers stay, the terrain keeps its id. add_points adds points [x, y, z]; move_points moves the points numbered in indices to new positions (to, one per index) or by one offset (by [dx, dy] keeps the height, [dx, dy, dz] also lifts); delete_points removes them (3 points must stay); set_boundary replaces the plan outline; smooth averages the heights of the points inside region (passes, default 3) and flatten sets them to z, as the smooth and flatten tools do. Like the tools, points outside the boundary are taken. Points are numbered from 0 in the order they were added and a deleted number is not reused; elem_describe on the terrain lists them.",
       "surface": "all",
       "text": "api.cmd.edit_terrain",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,
