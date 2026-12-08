@@ -636,6 +636,45 @@ impl Model {
         })
     }
 
+    /// The walls whose tops follow `roof`, set from the roof in one operation: each listed wall
+    /// attaches to its underside (a top the rule set becomes a hand one), every other wall on it
+    /// now detaches. A refusal leaves the model as it was.
+    pub fn set_roof_walls(&mut self, roof: i64, walls: &[i64]) -> Result<(), Error> {
+        load(&self.db, roof)?;
+        let head = |m: &Model| -> Result<i64, Error> {
+            Ok(m.db.query_row("SELECT COALESCE(MAX(seq),0) FROM op", [], |r| r.get(0))?)
+        };
+        let before = head(self)?;
+        match self.roof_walls_in(roof, walls) {
+            Ok(()) => crate::ops::merge_ops(&mut self.db, "roof_walls", before),
+            Err(e) => {
+                while head(self)? > before {
+                    self.undo()?;
+                }
+                Err(e)
+            }
+        }
+    }
+
+    fn roof_walls_in(&mut self, roof: i64, walls: &[i64]) -> Result<(), Error> {
+        let now: Vec<(i64, i64)> = {
+            let mut st = self.db.prepare("SELECT id, top_auto FROM wall WHERE top_roof=?1 ORDER BY id")?;
+            let v = st.query_map([roof], |r| Ok((r.get(0)?, r.get::<_, Option<i64>>(1)?.unwrap_or(0))))?.collect::<Result<_, _>>()?;
+            v
+        };
+        for &(w, _) in &now {
+            if !walls.contains(&w) {
+                self.detach_wall_top(w)?;
+            }
+        }
+        for &w in walls {
+            if !now.iter().any(|&(n, auto)| n == w && auto != 1) {
+                self.attach_wall_top(w, roof)?;
+            }
+        }
+        Ok(())
+    }
+
     /// Removes the attachment: the top is flat again at `height`.
     pub fn detach_wall_top(&mut self, wall: i64) -> Result<(), Error> {
         self.op("wall_detach", |db| {

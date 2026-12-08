@@ -1003,6 +1003,35 @@ fn railing_path_get(m: &Model, id: i64) -> Result<String, Error> {
     }
 }
 
+const ROOF_WALLS: &str = "wall <id>, wall <id> ... whose tops follow the roof underside, or none; walls left out detach";
+
+fn roof_walls_get(m: &Model, id: i64) -> Result<String, Error> {
+    m.roof(id)?;
+    let mut st = m.sql().prepare("SELECT id FROM wall WHERE top_roof=?1 ORDER BY id")?;
+    let ws: Vec<i64> = st.query_map([id], |r| r.get(0))?.collect::<Result<_, _>>()?;
+    Ok(if ws.is_empty() { "none".into() } else { ws.iter().map(|w| format!("wall {w}")).collect::<Vec<_>>().join(", ") })
+}
+
+fn roof_walls_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
+    let t = t.trim().to_lowercase();
+    let mut ws: Vec<i64> = vec![];
+    if t != "none" {
+        for w in t.split(|c: char| c == ',' || c == ':' || c.is_whitespace()).filter(|w| !w.is_empty() && *w != "wall") {
+            let w: i64 = w.parse().map_err(|_| Error::Invalid(format!("'{w}': {ROOF_WALLS}")))?;
+            if m.sql().query_row("SELECT count(*) FROM wall WHERE id=?1", [w], |r| r.get::<_, i64>(0))? == 0 {
+                return bad(format!("no wall {w}: {ROOF_WALLS}"));
+            }
+            if !ws.contains(&w) {
+                ws.push(w);
+            }
+        }
+        if ws.is_empty() {
+            return bad(ROOF_WALLS);
+        }
+    }
+    m.set_roof_walls(id, &ws)
+}
+
 fn run_dn_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
     let mut s = m.mep_run(id)?;
     let dn: u32 = read(t)?;
@@ -1181,6 +1210,7 @@ pub static FIELDS: &[Field] = &[
     field!("roof", "slope", "angle", "deg", [], roof_slope_text, roof_slope_put),
     field!("roof", "edges", "list", roof_edge::EDGES, [], roof_edge::edges_get, roof_edge::edges_set),
     field!("roof", "ring", "ring", "m", [], roof_ring_get, roof_ring_set),
+    field!("roof", "walls", "text", ROOF_WALLS, [], roof_walls_get, roof_walls_set),
     inside!("roof", "slopes", "list", "deg per edge, none for a gable", [], Model::roof, Model::update_roof, kind,
         RoofKind::Footprint { slopes, .. } => slopes),
     field!("roof", "overhangs", "list", "m per edge, none for the roof overhang", [],
