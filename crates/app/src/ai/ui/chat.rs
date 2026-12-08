@@ -480,6 +480,9 @@ pub(super) fn dialog(
                     ui.add_space(space::XS);
                 }
                 if !connect {
+                    if super::cost_stop::foot(ui, st, cx, acts) {
+                        ui.add_space(space::XS);
+                    }
                     if !hero {
                         input_group(ui, st, cx, icons, f, acts, hot);
                     }
@@ -496,11 +499,8 @@ pub(super) fn dialog(
         .show_inside(ui, |ui| {
             let text_w = ui.available_width() - ui.spacing().scroll.allocated_width();
             // a draft is read from its headline down: only the conversation follows its end
-            // a cost stop is read from its title, as a draft is: the end would cut it in a low panel
             let mut area = egui::ScrollArea::vertical().auto_shrink([false, false]).stick_to_bottom(
-                pending.is_none()
-                    && !st.log.is_empty()
-                    && super::asks::waiting(&st.log).is_empty(),
+                pending.is_none() && !st.log.is_empty() && super::asks::waiting(&st.log).is_empty(),
             );
             if st.card.in_card {
                 // a low card: the area keeps to its room, or it would run on under the rows below
