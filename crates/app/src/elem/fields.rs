@@ -1445,13 +1445,16 @@ pub static FIELDS: &[Field] = &[
     field!("slab", "tapers", "list", roof_edge::TAPERS, [], roof_edge::tapers_get, roof_edge::tapers_set),
     field!("slab", "shape", "shape", slab_shape::SHAPE, [], slab_shape::get, slab_shape::set),
     field!("slab", "edges", "list", roof_edge::SLAB_EDGES, [], roof_edge::slab_edges_get, roof_edge::slab_edges_set),
+    field!("slab", "openings", "list", host_cut::OPENINGS, [], |m, id| host_cut::get(m, "slab", id), |m, id, t| host_cut::set(m, "slab", id, t)),
     level!("ceiling", ceiling_spec, ceiling_w),
     plain!("ceiling", "outer", "ring", "m", ["outer"], ceiling_spec, ceiling_w, outer),
     plain!("ceiling", "holes", "rings", "m", ["holes"], ceiling_spec, ceiling_w, holes),
+    field!("ceiling", "openings", "list", host_cut::OPENINGS, [], |m, id| host_cut::get(m, "ceiling", id), |m, id, t| host_cut::set(m, "ceiling", id, t)),
     level!("roof", Model::roof, Model::update_roof),
     plain!("roof", "fascia", "length", "m", ["fascia"], Model::roof, Model::update_roof, fascia),
     field!("roof", "slope", "angle", "deg", [], roof_slope_text, roof_slope_put),
     field!("roof", "edges", "list", roof_edge::EDGES, [], roof_edge::edges_get, roof_edge::edges_set),
+    field!("roof", "openings", "list", host_cut::OPENINGS, [], |m, id| host_cut::get(m, "roof", id), |m, id, t| host_cut::set(m, "roof", id, t)),
     field!("roof", "ring", "ring", "m", [], roof_ring_get, roof_ring_set),
     field!("roof", "walls", "text", ROOF_WALLS, [], roof_walls_get, roof_walls_set),
     inside!("roof", "slopes", "list", "deg per edge, none for a gable", [], Model::roof, Model::update_roof, kind,
@@ -2013,6 +2016,9 @@ pub fn points_text(pts: &[(f64, f64)]) -> String {
 
 #[path = "fields_wall.rs"]
 mod wall;
+
+#[path = "fields_host.rs"]
+mod host_cut;
 
 #[path = "fields_roof_edge.rs"]
 pub mod roof_edge;
