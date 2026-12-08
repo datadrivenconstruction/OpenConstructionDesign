@@ -93,6 +93,10 @@ pub fn preset_of(en: &Table, ru: &Table, a: &J) -> Result<Preset, String> {
         columns.push(key("column", n)?);
     }
     let mut group = vec![];
+    // one click of the schedule's groups menu: the codes of a classification system, outermost
+    if let Some(sys) = a["classification"].as_str() {
+        group.push(schedule::extra::classification_col(&en.cols, sys)?);
+    }
     for n in names("group_by").iter().take(MAX_GROUPS) {
         let k = key("group column", n)?;
         if !group.contains(&k) {

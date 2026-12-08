@@ -118,6 +118,7 @@
  "sch.ui.groups_n": "Groups: {n}",
  "sch.ui.group_by": "Group by (the order of ticking sets the levels)",
  "sch.ui.subtotals": "Subtotals",
+ "sch.ui.group_by_class": "By classification, with subtotals",
  "sch.ui.ungroup": "Remove grouping",
  "sch.ui.formulas": "Formulas",
  "sch.ui.formula_help": "Column = expression: [Length] * [Height], round(x; 2), if(a > b, 1, 0)",

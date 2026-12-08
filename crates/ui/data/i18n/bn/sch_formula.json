@@ -118,6 +118,7 @@
  "sch.ui.groups_n": "গ্রুপ: {n}",
  "sch.ui.group_by": "গ্রুপ করুন (টিক দেওয়ার ক্রম স্তর ঠিক করে)",
  "sch.ui.subtotals": "উপমোট",
+ "sch.ui.group_by_class": "শ্রেণিবিন্যাস অনুযায়ী, উপ-মোটসহ",
  "sch.ui.ungroup": "গ্রুপ সরান",
  "sch.ui.formulas": "সূত্র",
  "sch.ui.formula_help": "কলাম = রাশি: [Length] * [Height], round(x; 2), if(a > b, 1, 0)",

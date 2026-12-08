@@ -1638,6 +1638,10 @@
           "cat": {
             "type": "string"
           },
+          "classification": {
+            "description": "Classification system to group by, outermost, with subtotals, as the groups menu does: DIN276, Uniclass...; empty: the first one",
+            "type": "string"
+          },
           "columns": {
             "description": "Column keys or titles; none: all",
             "items": {
@@ -10528,6 +10532,10 @@
         "additionalProperties": false,
         "properties": {
           "cat": {
+            "type": "string"
+          },
+          "classification": {
+            "description": "Classification system to group by, outermost, with subtotals, as the groups menu does: DIN276, Uniclass...; empty: the first one",
             "type": "string"
           },
           "columns": {

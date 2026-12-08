@@ -118,6 +118,7 @@
  "sch.ui.groups_n": "กลุ่ม: {n}",
  "sch.ui.group_by": "จัดกลุ่มตาม (ลำดับที่เลือกกำหนดระดับ)",
  "sch.ui.subtotals": "ยอดรวมย่อย",
+ "sch.ui.group_by_class": "ตามการจำแนก พร้อมยอดรวมย่อย",
  "sch.ui.ungroup": "ลบการจัดกลุ่ม",
  "sch.ui.formulas": "สูตร",
  "sch.ui.formula_help": "คอลัมน์ = นิพจน์: [ความยาว] * [ความสูง], round(x; 2), if(a > b, 1, 0)",

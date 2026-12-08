@@ -118,6 +118,7 @@
  "sch.ui.groups_n": "Grupy: {n}",
  "sch.ui.group_by": "Grupuj według (kolejność zaznaczania ustala poziomy)",
  "sch.ui.subtotals": "Sumy częściowe",
+ "sch.ui.group_by_class": "Według klasyfikacji, z sumami częściowymi",
  "sch.ui.ungroup": "Usuń grupowanie",
  "sch.ui.formulas": "Formuły",
  "sch.ui.formula_help": "Kolumna = wyrażenie: [Length] * [Height], round(x; 2), if(a > b, 1, 0)",

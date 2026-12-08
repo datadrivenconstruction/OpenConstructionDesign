@@ -312,3 +312,71 @@ fn wall_area_is_the_face_and_a_layered_floor_counts_once_per_level() {
     assert!((r["groups"][0]["area"].as_f64().unwrap() - 20.0).abs() < 0.01, "{r}");
     assert!((t.slab_area - 20.0).abs() < 1e-9);
 }
+
+/// Walls of two types whose DIN 276 cost groups sit on the types.
+fn coded() -> Editor {
+    use ddc_model::{PVal, ParamSet, ParamSpec, ParamType};
+    let (mut ed, _) = model();
+    let w200: i64 = ed.model.sql().query_row("SELECT id FROM wall_type WHERE name='W200'", [], |r| r.get(0)).unwrap();
+    let w300 = ed.model.add_wall_type("W300", &concrete(0.3)).unwrap();
+    let wall = WallSpec { a: (0.0, 30.0), b: (4.0, 30.0), level: ed.level, base_offset: 0.0, height: 3.0, wall_type: w300, offset0: None };
+    ed.model.add_walls(&[wall]).unwrap();
+    let spec = ParamSpec {
+        name: "Classification.DIN276".into(),
+        ptype: ParamType::Text,
+        per_type: true,
+        unit: String::new(),
+        group: "Classification".into(),
+        guid: None,
+        categories: vec!["wall".into()],
+    };
+    let p = ed.model.add_param(&spec).unwrap();
+    let set = |id: i64, code: &str| ParamSet { param: p, kind: "wall_type".into(), id, value: Some(PVal::Text(code.into())) };
+    ed.model.set_param_values(&[set(w200, "331"), set(w300, "332")]).unwrap();
+    ed.reload().unwrap();
+    ed
+}
+
+#[test]
+fn grouping_by_a_classification_is_the_same_from_the_menu_and_from_the_assistant() {
+    use ddc_app::schedule::{group::Line, ui::View, Cat};
+    let mut ed = coded();
+    let (text, err, events) = one_call_raw(&mut ed, "create_schedule", json!({"cat": "wall", "classification": "din 276"}));
+    assert!(!err, "{text}");
+    let made = events
+        .iter()
+        .find_map(|e| match e {
+            UiEvent::ScheduleMade(m) => Some(m.preset.clone()),
+            _ => None,
+        })
+        .expect("a schedule");
+    let mut v = View::default();
+    v.cat = Cat::Walls;
+    v.sync(&ed);
+    v.group_by_classification("DIN276", ed.tool.units).unwrap();
+    let ui = v.preset_of(Cat::Walls);
+    assert_eq!((&ui.group, ui.subtotals), (&made.group, made.subtotals));
+    assert_eq!(ui.group.len(), 1, "one level: the codes");
+    let tb = v.table.clone().unwrap();
+    assert_eq!(v.group_lines(), made.lay(&tb, ed.tool.units).lines.as_slice(), "the same groups and subtotals");
+    let heads: Vec<(String, usize)> = v
+        .group_lines()
+        .iter()
+        .filter_map(|l| match l {
+            Line::Head { text, n, .. } => Some((text.rsplit(": ").next().unwrap_or_default().to_string(), *n)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(heads, [("331".to_string(), 2), ("332".to_string(), 1)]);
+    assert!(v.group_lines().iter().any(|l| matches!(l, Line::Sub { .. })), "subtotals per code");
+}
+
+#[test]
+fn a_classification_the_category_lacks_is_refused_with_the_ones_present() {
+    let mut ed = coded();
+    let (text, err, _) = one_call_raw(&mut ed, "create_schedule", json!({"cat": "wall", "classification": "Uniclass"}));
+    assert!(err && text.contains("present: DIN276"), "{text}");
+    let mut v = ddc_app::schedule::ui::View::default();
+    v.sync(&ed);
+    assert!(v.group_by_classification("Uniclass", ed.tool.units).is_err());
+}

@@ -118,6 +118,7 @@
  "sch.ui.groups_n": "Ομάδες: {n}",
  "sch.ui.group_by": "Ομαδοποίηση κατά (η σειρά επιλογής ορίζει τα επίπεδα)",
  "sch.ui.subtotals": "Υποσύνολα",
+ "sch.ui.group_by_class": "Κατά ταξινόμηση, με μερικά σύνολα",
  "sch.ui.ungroup": "Κατάργηση ομαδοποίησης",
  "sch.ui.formulas": "Τύποι",
  "sch.ui.formula_help": "Στήλη = έκφραση: [Length] * [Height], round(x; 2), if(a > b, 1, 0)",

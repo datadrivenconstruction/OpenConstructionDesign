@@ -118,6 +118,7 @@
  "sch.ui.groups_n": "Guruhlar: {n}",
  "sch.ui.group_by": "Guruhlash (belgilash tartibi darajalarni belgilaydi)",
  "sch.ui.subtotals": "Oraliq jamilar",
+ "sch.ui.group_by_class": "Tasnif bo‘yicha, oraliq jamlar bilan",
  "sch.ui.ungroup": "Guruhlashni olib tashlash",
  "sch.ui.formulas": "Formulalar",
  "sch.ui.formula_help": "Ustun = ifoda: [Length] * [Height], round(x; 2), if(a > b, 1, 0)",

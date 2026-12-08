@@ -118,6 +118,7 @@
  "sch.ui.groups_n": "Groepen: {n}",
  "sch.ui.group_by": "Groeperen op (de volgorde van aanvinken bepaalt de niveaus)",
  "sch.ui.subtotals": "Subtotalen",
+ "sch.ui.group_by_class": "Per classificatie, met subtotalen",
  "sch.ui.ungroup": "Groepering opheffen",
  "sch.ui.formulas": "Formules",
  "sch.ui.formula_help": "Kolom = expressie: [Lengte] * [Hoogte], round(x; 2), if(a > b, 1, 0)",
