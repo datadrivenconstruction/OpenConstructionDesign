@@ -1682,7 +1682,9 @@ fn walls_carry_the_nine_base_quantities_the_author_and_the_built_in_classificati
     m.set_project_info(&info).unwrap();
     for schema in [IfcSchema::Ifc4, IfcSchema::Ifc4x3, IfcSchema::Ifc2x3] {
         let (t, _) = export_ifc_with(&m, &opts(schema)).unwrap();
-        let sets = t.matches("'Qto_WallBaseQuantities'").count();
+        // IFC2X3 has no Qto_ templates: its quantity sets are named BaseQuantities
+        let set = if schema == IfcSchema::Ifc2x3 { "'BaseQuantities'" } else { "'Qto_WallBaseQuantities'" };
+        let sets = t.matches(set).count();
         assert!(sets > 0, "{schema:?}: no wall quantities");
         for q in [
             "Length", "Width", "Height", "GrossFootprintArea", "NetFootprintArea", "GrossSideArea",
