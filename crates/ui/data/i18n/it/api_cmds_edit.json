@@ -41,5 +41,6 @@
  "api.cmd.create_views": "Creare i prospetti per orientamento o una copia di una tavola",
  "api.cmd.edit_groups": "Crea, posiziona, separa, modifica o elimina gruppi di elementi",
  "api.cmd.edit_boundary_links": "Far seguire i muri ai bordi del contorno di solai, tetti, controsoffitti o cavedi, o liberarli",
- "api.cmd.tag_elements": "Etichettare elementi o numerare in ordine porte, finestre e locali"
+ "api.cmd.tag_elements": "Etichettare elementi o numerare in ordine porte, finestre e locali",
+ "api.cmd.replace_text": "Trova e sostituisci testo nel modello"
 }

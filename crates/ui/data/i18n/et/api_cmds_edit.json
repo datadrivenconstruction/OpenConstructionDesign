@@ -41,5 +41,6 @@
  "api.cmd.create_views": "Loo ilmakaarte vaated või lehe koopia",
  "api.cmd.edit_groups": "Elemendirühmade loomine, paigutamine, lahutamine, muutmine või kustutamine",
  "api.cmd.edit_boundary_links": "Plaadi, katuse, lae või šahti kontuuri servad seinte järgi või vabaks",
- "api.cmd.tag_elements": "Elementide sildistamine või uste, akende ja ruumide tähiste järjestikune nummerdamine"
+ "api.cmd.tag_elements": "Elementide sildistamine või uste, akende ja ruumide tähiste järjestikune nummerdamine",
+ "api.cmd.replace_text": "Leia ja asenda tekst mudelis"
 }

@@ -193,6 +193,7 @@ const APPLY_ELSEWHERE: &[(&str, &str)] = &[
     ("create_room", "e2e_ai_room: a_rectangular_room_is_one_undo_step"),
     ("place_footings", "e2e_ai_levels: place_footings"),
     ("room_loads", "e2e_ai_levels: room_loads"),
+    ("replace_text", "e2e_ai_find_replace: replace_all_matches_the_find_and_replace_dialog"),
     ("create_terrain", "e2e_ai_levels: create_terrain"),
     ("edit_terrain", "e2e_ai_edit_terrain: adding_points_matches_the_points_tool"),
     ("create_views", "e2e_ai_views_sheets: elevations_match_the_compass_command"),

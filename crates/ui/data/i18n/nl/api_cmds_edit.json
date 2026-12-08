@@ -41,5 +41,6 @@
  "api.cmd.create_views": "Gevelaanzichten per windrichting of een kopie van een blad maken",
  "api.cmd.edit_groups": "Elementgroepen maken, plaatsen, opheffen, wijzigen of verwijderen",
  "api.cmd.edit_boundary_links": "Contourranden van vloer, dak, plafond of schacht muren laten volgen, of loskoppelen",
- "api.cmd.tag_elements": "Elementen labelen of deur-, raam- en ruimtemerken op volgorde nummeren"
+ "api.cmd.tag_elements": "Elementen labelen of deur-, raam- en ruimtemerken op volgorde nummeren",
+ "api.cmd.replace_text": "Tekst in het model zoeken en vervangen"
 }
