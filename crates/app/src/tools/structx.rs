@@ -14,7 +14,8 @@ use ddc_geom::arc::ArcAxis;
 use ddc_geom::{v2, Tol, V2};
 use ddc_model::{
     BeamLayout, BeamSystemSpec, BraceSpec, FootingSpec, FootingStep, GridForm, GridKind,
-    GridPattern, GridShellSpec, Just, RaftSpec, StripFootingSpec, TrussChord, TrussSpec, TrussWeb,
+    GridPattern, GridShellSpec, Just, Model, RaftSpec, StripFootingSpec, TrussChord, TrussSpec,
+    TrussWeb,
 };
 use egui::{self, Color32, Pos2, Stroke};
 
@@ -386,25 +387,31 @@ pub fn raft(a: &Active, pts: &[V2]) -> Result<Rec, String> {
     }))
 }
 
+type P3 = (f64, f64, f64);
+
+/// Least reach of a brace end to the column or beam it holds on to, m.
+pub const BRACE_SNAP: f64 = 0.3;
+
+/// A brace from `a` to `b` (z from the level) whose ends within `radius` of a column or beam
+/// are anchored to it; the brace tool and the assistant both place this.
+pub fn brace_spec(m: &Model, level: i64, a: P3, b: P3, radius: f64) -> BraceSpec {
+    let at = |p: P3| m.brace_anchor(level, (p.0, p.1), p.2, radius).ok().flatten();
+    BraceSpec {
+        level,
+        member_type: 0,
+        a,
+        b,
+        start: at(a),
+        end: at(b),
+        rotation: 0.0,
+    }
+}
+
 /// Brace: bottom at `opts.z`, top at `opts.height` from the level; ends at columns/beams are anchors.
 pub fn brace(ed: &Editor, a: &Active, s: V2, e: V2) -> Result<Rec, String> {
-    let rad = ed.tool.radius.max(0.3);
+    let rad = ed.tool.radius.max(BRACE_SNAP);
     let (za, zb) = (a.opts.z, a.opts.height);
-    let at = |p: V2, z: f64| {
-        ed.model
-            .brace_anchor(a.level, tup(p), z, rad)
-            .ok()
-            .flatten()
-    };
-    let sp = BraceSpec {
-        level: a.level,
-        member_type: 0,
-        a: (s.x, s.y, za),
-        b: (e.x, e.y, zb),
-        start: at(s, za),
-        end: at(e, zb),
-        rotation: 0.0,
-    };
+    let sp = brace_spec(&ed.model, a.level, (s.x, s.y, za), (e.x, e.y, zb), rad);
     let name = a.type_name().to_string();
     Ok(Rec::new("brace", move |m| {
         let (t, n) = column::ensure_member(m, &name)?;
@@ -424,10 +431,7 @@ pub fn truss(a: &Active, s: V2, e: V2) -> Result<Rec, String> {
     } else {
         TrussChord::Flat
     };
-    let mut panels = o.panels.clamp(2, 200);
-    if o.pitched && panels % 2 == 1 {
-        panels += 1;
-    }
+    let panels = crate::struct_props::truss_panels(o.panels, chord);
     let sp = TrussSpec {
         level: a.level,
         web: WEBS[o.web as usize % 3],

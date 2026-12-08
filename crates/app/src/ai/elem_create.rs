@@ -15,7 +15,7 @@ use ddc_model::{
     AnalyticalAdj, AnnoShape, AnnoView, BeamLayout, BeamSystemSpec, BraceSpec, DimKind, DimRef, DimSpec, Error,
     FootingSpec, FootingStep, Just, Model, RaftSpec, RailingHost, RailingSpec, RampSpec, RebarFaces,
     RebarHook, RebarLayout, RebarPath, RebarPos, RebarSetSpec, RebarShape, RegionFill, SepSpec,
-    StripFootingSpec, TextNote, TrussChord, TrussSpec, TrussWeb, TypeScope, ZoneSpec,
+    StripFootingSpec, TextNote, TrussChord, TrussSpec, TrussWeb, TypeScope,
 };
 use serde_json::{json, Map, Value as J};
 
@@ -39,6 +39,7 @@ const KINDS: &[(&str, &[&str])] = &[
             "spacing", "hook", "faces", "angle", "minor_type", "minor_spacing", "a", "b",
         ],
     ),
+    ("analytical_adj", &["member", "member_kind", "start", "end", "release_start", "release_end"]),
     (
         "anno",
         &[
@@ -46,7 +47,6 @@ const KINDS: &[(&str, &[&str])] = &[
             "def", "to", "rotation", "flip", "head",
         ],
     ),
-    ("analytical_adj", &["member", "member_kind", "start", "end", "release_start", "release_end"]),
     ("dim", &["kind", "refs", "dir", "side", "offset"]),
 ];
 
@@ -71,8 +71,8 @@ pub fn fields(word: &str) -> Option<J> {
         "brace" => &["a [x,y,z]", "b [x,y,z]", "type member type name"],
         "truss" => &["a [x,y,z]", "b [x,y,z]", "type chord member type name", "web_type", "height (1.5)", "panels (6)", "web pratt|howe|warren", "chord flat|pitched"],
         "beam_system" => &["ring [[x,y],...]", "holes", "type member type name", "z (0)", "spacing (1)"],
-        "zone" => &["name", "rooms [room refs]"],
-        "ref_plane" => &["name", "a [x,y]", "b [x,y]"],
+        "zone" => &["name (empty: numbered as the zone tool does)", "rooms [room refs]"],
+        "ref_plane" => &["name (empty: numbered as the tool does)", "a [x,y]", "b [x,y]"],
         "rebar_set" => &[
             "host ref: column, beam, wall, floor, iso_footing or raft",
             "layout long|stirrup (column, beam), area (the others) or free",
@@ -82,6 +82,11 @@ pub fn fields(word: &str) -> Option<J> {
             "area: faces both|top|bottom (both), angle degrees (0), spacing (0.2), minor_type, minor_spacing",
             "free: a [x,y,z], b [x,y,z] in the axes of the host, hooks",
         ],
+        "analytical_adj" => &[
+            "member ref: column, beam, brace, wall or floor; its axis gets the adjustment",
+            "start [x,y,z], end [x,y,z]: offsets of the axis ends, m (within 10)",
+            "release_start, release_end: default, fixed or pinned",
+        ],
         "anno" => &[
             "kind text|line|region|cloud|detail|spot_elev|spot_coord (text), drawn in the plan of the level",
             "text: at [x,y], text", "line: points [[x,y],...], closed",
@@ -89,12 +94,6 @@ pub fn fields(word: &str) -> Option<J> {
             "cloud: ring, mark",
             "detail: def (detail component name or id, default the first), at [x,y]; a fixed one: rotation degrees (0); a stretched or repeated one: to [x,y], its end; flip",
             "spot_elev, spot_coord: at [x,y] the point, head [x,y] where the label sits",
-        ],
-        "analytical_adj" => &[
-            "member ref: column, beam, brace, wall or floor",
-            "start [dx,dy,dz], end [dx,dy,dz]: offsets of the axis ends (0)",
-            "release_start, release_end: default|fixed|pinned (default)",
-            "a member has one adjustment: a new one replaces it",
         ],
         "dim" => &[
             "kind linear|angular|radial|arc|spot (linear)",
@@ -177,10 +176,10 @@ pub fn resolved(cx: &CompileCx<'_>, items: &[Map<String, J>]) -> Result<Vec<Map<
         }
         if let Some(J::String(s)) = o.get("member").cloned() {
             let k = resolve_ref(cx, &ElRef::parse(&s)?)?;
-            let Some(kind) = adj_kind(k.table()) else {
+            let Some(word) = ddc_model::ADJ_KINDS.iter().find(|a| a.1 == k.table()).map(|a| a.0) else {
                 return Err(PlanError(format!("{s} has no analytical axis: name a column, beam, brace, wall or floor")));
             };
-            o.insert("member_kind".into(), json!(kind));
+            o.insert("member_kind".into(), json!(word));
             o.insert("member".into(), json!(k.id));
         }
         if let Some(J::Array(refs)) = o.get_mut("refs") {
@@ -194,18 +193,6 @@ pub fn resolved(cx: &CompileCx<'_>, items: &[Map<String, J>]) -> Result<Vec<Map<
         }
     }
     Ok(out)
-}
-
-/// The analytical kind of an element table (`set_analytical_adj` names columns `column`).
-fn adj_kind(table: &str) -> Option<&'static str> {
-    Some(match table {
-        "col" => "column",
-        "beam" => "beam",
-        "brace" => "brace",
-        "wall" => "wall",
-        "slab" => "slab",
-        _ => return None,
-    })
 }
 
 /// Creates the items; their rows.
@@ -405,24 +392,6 @@ fn detail(m: &Model, o: &J) -> Result<AnnoShape, Error> {
     })
 }
 
-/// The axis adjustment of one member, through the axis panel's own call; its row.
-fn axis(m: &mut Model, o: &J) -> Result<i64, Error> {
-    let bad = Error::Invalid;
-    let kind = o["member_kind"].as_str().ok_or_else(|| bad("member must name a column, beam, brace, wall or floor".into()))?;
-    let host = o["member"].as_i64().ok_or_else(|| bad("member must be a reference".into()))?;
-    let off = |k: &str| if o[k].is_null() { Ok((0.0, 0.0, 0.0)) } else { p3(&o[k], k).map_err(Error::Invalid) };
-    let rel = |k: &str| match &o[k] {
-        J::Null => Ok(None),
-        v => crate::elem::fields::an_release_read(v.as_str().ok_or_else(|| bad(format!("{k} must be text")))?),
-    };
-    let adj = AnalyticalAdj { start: off("start")?, end: off("end")?, release_start: rel("release_start")?, release_end: rel("release_end")? };
-    if adj == AnalyticalAdj::default() {
-        return Err(bad("this adjustment changes nothing: give start, end or a release".into()));
-    }
-    crate::elem::rebar::put_axis(m, kind, host, adj)?;
-    Ok(m.sql().query_row("SELECT id FROM analytical_adj WHERE kind=?1 AND ref=?2", rusqlite::params![kind, host], |r| r.get(0))?)
-}
-
 fn dim_ref(r: &J) -> Result<DimRef, Error> {
     if r.is_array() {
         return Ok(DimRef::Point(p2(r, "refs").map_err(Error::Invalid)?));
@@ -470,6 +439,31 @@ fn dim(o: &J, level: i64) -> Result<DimSpec, Error> {
         tier: -1,
         auto: false,
     })
+}
+
+/// The adjustment of a member axis, written as the axis panel commits it; its row.
+fn axis(m: &mut Model, o: &J) -> Result<i64, Error> {
+    use crate::elem::fields::{an_point, an_release_read};
+    let (Some(kind), Some(host)) = (o["member_kind"].as_str(), o["member"].as_i64()) else {
+        return Err(Error::Invalid("an axis adjustment needs member, a column, beam, brace, wall or floor".into()));
+    };
+    let mut adj = AnalyticalAdj::default();
+    for (k, at) in [("start", &mut adj.start), ("end", &mut adj.end)] {
+        if !o[k].is_null() {
+            *at = an_point(&o[k].to_string()).map_err(|e| Error::Invalid(format!("{k}: {e}")))?;
+        }
+    }
+    for (k, at) in [("release_start", &mut adj.release_start), ("release_end", &mut adj.release_end)] {
+        if let Some(t) = o[k].as_str() {
+            *at = an_release_read(t).map_err(|e| Error::Invalid(format!("{k}: {e}")))?;
+        }
+    }
+    if adj == AnalyticalAdj::default() {
+        return Err(Error::Invalid("give start, end, release_start or release_end".into()));
+    }
+    m.set_analytical_adj(kind, &[host], adj)?;
+    crate::elem::rebar::adjustment_row(m, kind, host)
+        .ok_or_else(|| Error::Invalid("no axis adjustment was made".into()))
 }
 
 fn place(m: &mut Model, table: &str, o: &J) -> Result<i64, Error> {
@@ -569,7 +563,8 @@ fn place(m: &mut Model, table: &str, o: &J) -> Result<i64, Error> {
         "brace" => {
             let (a, b) = (at3("a")?, at3("b")?);
             let member_type = member(m, o, "type", STEEL)?;
-            m.add_brace(&BraceSpec { level, member_type, a, b, start: None, end: None, rotation: 0.0 })
+            let tool = crate::tools::structx::brace_spec(m, level, a, b, crate::tools::structx::BRACE_SNAP);
+            m.add_brace(&BraceSpec { member_type, ..tool })
         }
         "truss" => {
             let (a, b) = (at3("a")?, at3("b")?);
@@ -586,15 +581,16 @@ fn place(m: &mut Model, table: &str, o: &J) -> Result<i64, Error> {
             let height = size("height", 1.5)?;
             let chord_type = member(m, o, "type", STEEL)?;
             let web_type = if o["web_type"].is_null() { chord_type } else { member(m, o, "web_type", STEEL)? };
+            let chord = TrussChord::parse(&chord);
             m.add_truss(&TrussSpec {
                 level,
                 web: TrussWeb::parse(&web),
-                chord: TrussChord::parse(&chord),
+                chord,
                 a,
                 b,
                 height,
                 heel: 0.0,
-                panels: panels as usize,
+                panels: crate::struct_props::truss_panels(panels as usize, chord),
                 chord_type,
                 web_type,
             })
@@ -617,21 +613,25 @@ fn place(m: &mut Model, table: &str, o: &J) -> Result<i64, Error> {
                 zjust: Just::Center,
             })
         }
-        "ref_plane" => m.add_ref_plane(&text_field(o, "name").map_err(Error::Invalid)?, at2("a")?, at2("b")?),
+        "ref_plane" => match text_field(o, "name").map_err(Error::Invalid)?.trim() {
+            "" => crate::tools::refplane::place(m, &crate::tr("tool.refplane", &[]), at2("a")?, at2("b")?),
+            name => m.add_ref_plane(name, at2("a")?, at2("b")?),
+        },
         "room_sep" => m.add_room_sep(&SepSpec { level, a: at2("a")?, b: at2("b")? }),
         "zone" => {
             let rooms = o["rooms"].as_array().map(|v| v.iter().filter_map(J::as_i64).collect()).unwrap_or_default();
-            m.add_zone(&ZoneSpec { name: text_field(o, "name").map_err(Error::Invalid)?, rooms })
+            let name = text_field(o, "name").map_err(Error::Invalid)?;
+            crate::tools::zone::place(m, &crate::tr("tool.zone.name", &[]), &name, rooms)
         }
         "rebar_set" => {
             let s = rebar_set(m, o)?;
             m.add_rebar_sets(&[s])?.first().copied().ok_or_else(|| bad("no rebar set was made".into()))
         }
+        "analytical_adj" => axis(m, o),
         "anno" => {
             let shape = anno(m, o)?;
             crate::annot_text::put(m, AnnoView::Plan(level), &shape, None, None)
         }
-        "analytical_adj" => axis(m, o),
         "dim" => m.add_dims(&[dim(o, level)?])?.first().copied().ok_or_else(|| bad("no dimension was made".into())),
         other => Err(bad(format!("{other} cannot be created here"))),
     }

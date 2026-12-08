@@ -3,7 +3,7 @@
 //! Storeys of different heights: a tall level under normal ones. Elevations add up the heights
 //! below, every stair rises its own storey, and each storey's structure stands at its height.
 
-use ddc_gen::project::{build_project, parse_spec, GProject, ProjectSpec};
+use ddc_gen::project::{build_project, parse_spec, GProject, ProjectSpec, SvcSys};
 use serde_json::{json, Value as J};
 
 fn spec(v: &J) -> ProjectSpec {
@@ -17,7 +17,7 @@ fn built(v: &J) -> (ProjectSpec, GProject) {
 }
 
 fn tall_ground() -> J {
-    json!({"typology": "office", "floors": 4, "storey_heights": [8.0, null, null, 4.5]})
+    json!({"typology": "office", "floors": 4, "storey_heights": [8.0, null, null, 4.5], "design": {"structure": "frame"}})
 }
 
 #[test]
@@ -66,8 +66,8 @@ fn each_stair_rises_the_height_of_its_own_storey() {
     // the 8 m storey needs more risers than a 3.6 m one, the equal storeys the same number
     assert!(risers[0] > risers[1], "{risers:?}");
     assert_eq!(risers[1], risers[2], "{risers:?}");
-    // the top storey has no stair above it
-    assert!(p.storeys[3].layout.stairs.is_empty());
+    // the top storey has no stair above it unless the stairs run on to the roof
+    assert_eq!(p.storeys[3].layout.stairs.is_empty(), !ddc_gen::project::fire::stairs_to_roof(&s));
 }
 
 #[test]
@@ -115,7 +115,7 @@ fn a_tall_ground_storey_keeps_the_building_in_one_piece() {
 
 fn tall_theatre() -> J {
     json!({"typology": "office", "floors": 3, "storey_heights": [14.0, 4.0, 4.0],
-           "floor_height": 4.0, "design": {"facade": "curtain"}})
+           "floor_height": 4.0, "design": {"facade": "curtain", "structure": "frame"}})
 }
 
 #[test]
@@ -157,6 +157,13 @@ fn horizontal_runs_and_risers_follow_the_levels() {
     for r in runs {
         let (lo, hi) = (p.storeys[r.storey].elevation, p.storeys[r.storey].elevation + p.storeys[r.storey].height);
         let flat = r.points.windows(2).all(|w| (w[0].2 - w[1].2).abs() < 1e-9);
+        // the supply entries and the building drain run under the ground slab and out to the site
+        // and the sewer: buried, never in the band of a level, but within a drain's depth
+        let buried = r.storey == 0 && matches!(r.sys, SvcSys::Sanitary | SvcSys::Cold | SvcSys::Hot) && r.points.iter().any(|q| q.2 < 0.0);
+        if buried {
+            assert!(r.points.iter().all(|q| q.2 > -3.0), "a buried run deeper than 3 m: {:?}", r.points);
+            continue;
+        }
         for q in &r.points {
             assert!(q.2 > -1.0 && q.2 < top + 1.0, "z {} outside the building", q.2);
             if flat {

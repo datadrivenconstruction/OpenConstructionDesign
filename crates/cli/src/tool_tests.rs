@@ -101,6 +101,23 @@ fn a_window_only_tool_is_refused_with_its_reason_not_as_unknown() {
 }
 
 #[test]
+fn view_tools_are_marked_window_only_and_refused_with_the_reason() {
+    let (json, _) = list(true);
+    let rows: Value = serde_json::from_str(&json).unwrap();
+    let rows = rows["tools"].as_array().unwrap();
+    let (listed, _) = list(false);
+    for n in ["show_elements", "isolate_elements", "color_by", "select_similar", "reset_view"] {
+        let r = rows.iter().find(|r| r["name"] == n).unwrap_or_else(|| panic!("{n} is not listed"));
+        assert_eq!(r["where"], "window", "{n}");
+        let line = listed.lines().find(|l| l.starts_with(n)).unwrap();
+        assert!(line.contains("window only"), "{line}");
+        let e = check(n, &json!({})).unwrap_err();
+        assert!(e.starts_with(&format!("{n}: ")) && e.contains("open window") && e.contains("query_elements") && !e.contains("the tools are"), "{e}");
+    }
+    assert!(tools().iter().all(|s| s.kind != catalog::Kind::View), "a view tool runs in ddc tool");
+}
+
+#[test]
 fn a_batch_file_is_a_list_of_named_calls_with_object_args() {
     let ok = batch_calls(r#"[{"tool":"query_elements","args":{"filter":"wall"}},{"tool":"model_summary"}]"#).unwrap();
     assert_eq!(ok.len(), 2);

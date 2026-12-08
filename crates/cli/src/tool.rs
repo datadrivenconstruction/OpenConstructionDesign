@@ -36,7 +36,7 @@ applied as one undo step and saved to --out (never over --project).
                queued. Each call's answer is reported. With --out the whole list is applied as one
                undo step; if any call fails nothing is applied or saved.
   where        ddc tool list marks every tool: cli (runs here) or window (needs the images of the
-               open window; not available in ddc tool)
+               open window, or only changes its view: show, isolate, color; not available in ddc tool)
 
 Element filter: a tool argument named filter (or target) takes one text, the same words as
 the editor's search box:
@@ -197,7 +197,9 @@ fn batch_calls(text: &str) -> Result<Vec<Value>, String> {
 /// tier a command-line call reaches.
 pub fn where_runs(s: &ToolSpec) -> &'static str {
     let ceiling = ddc_ai::registry::mode_ceiling(Mode::Propose);
-    if catalog::allowed_at(s, ceiling, false) {
+    if s.kind == catalog::Kind::View {
+        "window"
+    } else if catalog::allowed_at(s, ceiling, false) {
         "cli"
     } else if catalog::allowed_at(s, ceiling, true) {
         "window"
@@ -207,10 +209,9 @@ pub fn where_runs(s: &ToolSpec) -> &'static str {
 }
 
 /// The tools a command-line call reaches: the chat's catalog at the proposing tier, without
-/// the tools that need images.
+/// the tools that need images or only change what the open window shows.
 fn tools() -> Vec<&'static ToolSpec> {
-    let ceiling = ddc_ai::registry::mode_ceiling(Mode::Propose);
-    catalog::catalog().iter().filter(|s| catalog::allowed_at(s, ceiling, false)).collect()
+    catalog::catalog().iter().filter(|s| where_runs(s) == "cli").collect()
 }
 
 fn is_read(s: &ToolSpec) -> bool {
@@ -314,8 +315,14 @@ const CHAT_ONLY: &str = "makes an image, so it runs in the chat only; sheets on 
 /// A catalog tool above the tier a command line runs at.
 const NOT_HERE: &str = "not offered by ddc tool, it runs in the chat only";
 
+/// What a command line does instead of a tool that only changes the open window's view.
+const VIEW_ONLY: &str = "only changes what the open window shows (selection, hiding, colors), which a command line has no window for; to find the elements use: ddc tool query_elements";
+
 /// Why a catalog tool is missing from `tools()`.
 fn why_not_here(name: &str) -> &'static str {
+    if catalog::find(name).is_some_and(|s| s.kind == catalog::Kind::View) {
+        return VIEW_ONLY;
+    }
     let images = [catalog::VIEW_SNAPSHOT, catalog::RENDER_PLAN, catalog::RENDER_3D, catalog::RENDER_SHEET, catalog::GET_REFERENCE];
     if images.contains(&name) {
         CHAT_ONLY
@@ -360,7 +367,7 @@ fn show(name: &str, json_out: bool) -> (String, i32) {
         let t = if json_out {
             json!({"schema": LOG_SCHEMA, "command": "tool show", "exit": EXIT_FAILED, "error": e}).to_string()
         } else {
-            format!("error: {e}\n")
+            crate::error_line("tool", &e)
         };
         return (t, EXIT_FAILED);
     };
@@ -401,9 +408,10 @@ fn help(args: &Value, json_out: bool) -> (String, i32) {
         .and_then(|v| v.as_object().filter(|o| o.len() == 1).and_then(|o| o.values().next().cloned()))
         .and_then(|v| v.as_str().map(String::from))
         .unwrap_or(r.text);
-    let lead = if r.is_error { "error: " } else { "" };
-    (format!("{lead}{body}
-"), code)
+    match r.is_error {
+        true => (crate::error_line("tool", &body), code),
+        false => (format!("{body}\n"), code),
+    }
 }
 
 /// Before any project is opened: the tool must exist and the arguments must fit its schema.
@@ -440,7 +448,7 @@ fn batch(a: &ToolArgs, json_out: bool) -> (String, i32) {
             let list: Vec<Value> = bad.iter().map(|(i, e)| json!({"call": i, "error": e})).collect();
             json!({"schema": LOG_SCHEMA, "command": "tool batch", "exit": EXIT_FAILED, "error": true, "rejected": list}).to_string()
         } else {
-            bad.iter().map(|(i, e)| format!("error: call {i}: {e}\n")).collect()
+            bad.iter().map(|(i, e)| crate::error_line("tool", &format!("call {i}: {e}"))).collect()
         };
         return (t, EXIT_FAILED);
     }
@@ -471,7 +479,7 @@ fn batch(a: &ToolArgs, json_out: bool) -> (String, i32) {
         s += &format!("[{}] {n}: {state}\n{}\n", i + 1, c.text);
     }
     if let Some(e) = &r.error {
-        s += &format!("error: {e}\n");
+        s += &crate::error_line("tool", e);
     } else if r.saved {
         s += &format!("applied {} item(s) as one step, saved {}\n", r.items, a.out.as_ref().map(|o| o.display().to_string()).unwrap_or_default());
     } else if r.items > 0 && !failed {
@@ -492,7 +500,7 @@ pub fn run(a: &ToolArgs, json_out: bool, _quiet: bool) -> (String, i32) {
         let t = if json_out {
             json!({"schema": LOG_SCHEMA, "command": "tool", "exit": EXIT_FAILED, "tool": a.name, "error": true, "result": e}).to_string()
         } else {
-            format!("error: {e}\n")
+            crate::error_line("tool", &e)
         };
         return (t, EXIT_FAILED);
     }
@@ -509,7 +517,7 @@ pub fn run(a: &ToolArgs, json_out: bool, _quiet: bool) -> (String, i32) {
         return (v.to_string(), code);
     }
     let mut s = if r.is_error {
-        format!("error: {}\n", r.text)
+        crate::error_line("tool", &r.text)
     } else {
         format!("{}\n", r.text)
     };

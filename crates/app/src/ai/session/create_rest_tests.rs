@@ -116,7 +116,7 @@ fn ai_axis_adjustment_matches_the_axis_panel() {
     assert_eq!(ed.model.analytical_adj("beam", beam).unwrap(), None);
     for (item, why) in [
         (json!({"member": format!("room:{}", ids["room"]), "start": [0, 0, 0.1]}), "no analytical axis"),
-        (json!({"member": format!("beam:{beam}")}), "changes nothing"),
+        (json!({"member": format!("beam:{beam}")}), "give start"),
         (json!({"member": format!("beam:{beam}"), "release_start": "glued"}), "release"),
     ] {
         refused(&mut ed, "analytical_adj", item, why);
