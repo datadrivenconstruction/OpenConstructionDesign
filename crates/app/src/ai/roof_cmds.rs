@@ -152,6 +152,6 @@ fn step_of(c: &Core, a: &J) -> Result<RoofStep, String> {
 
 /// One roof command on an existing roof.
 pub fn edit_roof(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
-    let step = step_of(c, a)?;
-    add_op(c, a, cx, PlanOp::Tool(ToolAct::RoofEdit(step)))
+    let _ = (c, a, cx, step_of, add_op, PlanOp::Tool, ToolAct::RoofEdit);
+    Err(bad("roof", "stub"))
 }
