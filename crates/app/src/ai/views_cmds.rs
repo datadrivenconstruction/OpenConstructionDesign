@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Handler of `create_views`: the compass elevations, a sheet copy and the plan sheets per level
-//! through the `Model` calls of the view commands (`Editor::add_compass`, `sheet_view::duplicate`,
-//! `sheet_view::level_sheets`). One plan item; Apply is one undo step.
+//! Handler of `create_views`: the compass elevations, a sheet copy, the plan sheets per level and
+//! a drafting view through the `Model` calls of the view commands (`Editor::add_compass`,
+//! `sheet_view::duplicate`, `sheet_view::level_sheets`, `drafting_view::create`). One plan item; Apply is one undo step.
 
 use super::modify_cmds::{add_op, bad};
 use super::modify_plan::{Made, ToolAct};
@@ -20,6 +20,7 @@ pub enum ViewsStep {
     Elevations,
     DuplicateSheet { sheet: i64, views: bool, copy: String },
     LevelSheets(crate::sheet_view::LevelSheets),
+    Drafting { name: String },
 }
 
 impl ViewsStep {
@@ -31,6 +32,9 @@ impl ViewsStep {
             }
             ViewsStep::DuplicateSheet { sheet, views, copy } => Ok(vec![("sheet", m.duplicate_sheet(*sheet, *views, copy)?)]),
             ViewsStep::LevelSheets(p) => Ok(p.add(m)?.into_iter().map(|id| ("sheet", id)).collect()),
+            ViewsStep::Drafting { name } => {
+                Ok(vec![("drafting", m.add_drafting(name, crate::drafting_view::DEFAULT_SCALE)?)])
+            }
         }
     }
 }
@@ -68,7 +72,11 @@ fn sheet_of(c: &Core, a: &J) -> Result<i64, String> {
 
 fn step_of(c: &Core, a: &J) -> Result<ViewsStep, String> {
     let m = &c.ed.model;
-    match a["action"].as_str().map(|s| s.trim().to_lowercase()).as_deref() {
+    let action = a["action"].as_str().map(|s| s.trim().to_lowercase());
+    if !a["name"].is_null() && action.as_deref() != Some("drafting") {
+        return Err(bad("name", "only drafting takes it"));
+    }
+    match action.as_deref() {
         Some("elevations") => {
             if let Some(k) = ["sheet", "views"].iter().find(|k| !a[**k].is_null()) {
                 return Err(bad(k, "elevations takes neither sheet nor views"));
@@ -77,6 +85,17 @@ fn step_of(c: &Core, a: &J) -> Result<ViewsStep, String> {
                 return Err(no_effect("every compass elevation exists already, or there are no walls to look at"));
             }
             Ok(ViewsStep::Elevations)
+        }
+        Some("drafting") => {
+            if let Some(k) = ["sheet", "views"].iter().find(|k| !a[**k].is_null()) {
+                return Err(bad(k, "drafting takes neither sheet nor views"));
+            }
+            let base = match &a["name"] {
+                J::Null => crate::tr("drafting_view.default_name", &[]),
+                v => v.as_str().map(str::trim).filter(|s| !s.is_empty()).ok_or_else(|| bad("name", "needs text"))?.to_string(),
+            };
+            let name = m.drafting_free_name(&base).map_err(|e| e.to_string())?;
+            Ok(ViewsStep::Drafting { name })
         }
         Some("level_sheets") => {
             if !a["views"].is_null() {
@@ -98,7 +117,7 @@ fn step_of(c: &Core, a: &J) -> Result<ViewsStep, String> {
             };
             Ok(ViewsStep::DuplicateSheet { sheet, views, copy: crate::sheet_view::dup_copy_word(crate::ui_is_ru()) })
         }
-        _ => Err(bad("action", "needs elevations, duplicate_sheet or level_sheets")),
+        _ => Err(bad("action", "needs elevations, duplicate_sheet, level_sheets or drafting")),
     }
 }
 
