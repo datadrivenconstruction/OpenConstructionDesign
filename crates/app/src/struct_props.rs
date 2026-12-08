@@ -246,6 +246,16 @@ pub(crate) fn rename_datum(m: &mut Model, kind: &str, id: i64, name: &str) -> Re
     }
 }
 
+/// Panels a truss is built with: 2 to 200, even under a pitched chord so it has a ridge node.
+pub fn truss_panels(panels: usize, chord: TrussChord) -> usize {
+    let n = panels.clamp(2, 200);
+    if chord == TrussChord::Pitched && n % 2 == 1 {
+        n + 1
+    } else {
+        n
+    }
+}
+
 fn idx(v: f64) -> usize {
     v.round().max(0.0) as usize
 }
@@ -295,11 +305,7 @@ pub fn apply(m: &mut Model, kind: &str, id: i64, v: &[f64]) -> Result<(), Error>
             } else {
                 TrussChord::Flat
             };
-            let mut panels = idx(v[2]).clamp(2, 200);
-            if s.chord == TrussChord::Pitched && panels % 2 == 1 {
-                panels += 1;
-            }
-            s.panels = panels;
+            s.panels = truss_panels(idx(v[2]), s.chord);
             m.update_truss(id, &s)
         }
         "ramp" => {
