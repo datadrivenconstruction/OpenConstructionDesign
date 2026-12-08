@@ -230,6 +230,35 @@ fn flag(c: &Core, key: &str) -> bool {
 mod tests {
     use super::*;
 
+    /// Critique spans of one call, the baseline's and the step's alike.
+    fn critiques(run: &mut crate::ai::session::pure_exec::PureRun, args: &serde_json::Value) -> u64 {
+        let (o, phases) = ddc_model::perf::scoped(|| run.call("create_geometry", args));
+        assert!(!o.is_error, "{}", o.text);
+        phases.iter().filter(|p| p.name.starts_with("ai.critic.realism") || p.name == "ai.critic.before").map(|p| p.calls).sum()
+    }
+
+    #[test]
+    fn a_second_request_on_an_unchanged_model_reuses_the_last_critique() {
+        use serde_json::json;
+        let fx = crate::geom_props::tests::fixture();
+        let lv: i64 = fx.ed.model.sql().query_row("SELECT id FROM level ORDER BY id LIMIT 1", [], |r| r.get(0)).unwrap();
+        let rect = json!({"shape": "rect", "w": {"v": 2.0, "unit": "m"}, "h": {"v": 1.0, "unit": "m"}});
+        let solid = |z: f64| {
+            json!({"title": "A box", "ops": [{"action": "solid", "level": {"by": "id", "cat": "level", "id": lv},
+                "form": {"kind": "extrude", "profile": rect,
+                    "frame": {"origin": {"x": 0, "y": 0, "z": 0, "unit": "m"}, "x": {"x": 1, "y": 0, "z": 0}, "z": {"x": 0, "y": 0, "z": 1}},
+                    "start": {"v": z, "unit": "m"}, "end": {"v": z + 2.0, "unit": "m"}}}]})
+        };
+        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&fx.ed, "critic_cache");
+        // the first request has nothing to reuse: the baseline and the step's review
+        assert_eq!(critiques(&mut run, &solid(50.0)), 2);
+        // a new request on the model the last review saw: only the step's review runs
+        let c = run.core_mut();
+        c.critic_cycles = 0;
+        c.critic_before = None;
+        assert_eq!(critiques(&mut run, &solid(60.0)), 1);
+    }
+
     #[test]
     fn a_json_reply_stays_one_object_with_the_note() {
         let note = "critic cycle 1/3: fix these\n- [check] \"a\"";
