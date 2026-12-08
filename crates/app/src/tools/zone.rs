@@ -6,7 +6,7 @@ use super::ui::poly_any;
 use super::{Active, Opts, Rec};
 use crate::editor::Editor;
 use ddc_geom::V2;
-use ddc_model::ZoneSpec;
+use ddc_model::{Error, Model, ZoneSpec};
 use ddc_ui::i18n::Catalog;
 use egui::{self, Color32, Pos2, Stroke};
 
@@ -31,22 +31,23 @@ pub fn rec(a: &Active) -> Result<Rec, String> {
     if a.picked.is_empty() {
         return Err(a.t("hint.zone.place"));
     }
-    let mut rooms = a.picked.clone();
-    rooms.sort_unstable();
-    let name = a.opts.name.trim().to_string();
+    let rooms = a.picked.clone();
+    let name = a.opts.name.clone();
     let base = a.t("tool.zone.name");
     Ok(Rec::new("zone", move |m| {
-        let name = if name.is_empty() {
-            format!("{base} {}", m.next_zone_number(&base)?)
-        } else {
-            name.clone()
-        };
-        m.add_zone(&ZoneSpec {
-            name,
-            rooms: rooms.clone(),
-        })?;
+        place(m, &base, &name, rooms.clone())?;
         Ok(1)
     }))
+}
+
+/// The zone the tool makes: an empty name becomes "`base` N". The AI makes its zones here too.
+pub(crate) fn place(m: &mut Model, base: &str, name: &str, mut rooms: Vec<i64>) -> Result<i64, Error> {
+    rooms.sort_unstable();
+    let name = match name.trim() {
+        "" => format!("{base} {}", m.next_zone_number(base)?),
+        n => n.to_string(),
+    };
+    m.add_zone(&ZoneSpec { name, rooms })
 }
 
 /// Collected rooms and the room under the cursor.

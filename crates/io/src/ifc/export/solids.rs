@@ -335,9 +335,7 @@ pub(super) fn solids(
     let rows = model.solids(Some(level)).map_err(|e| e.to_string())?;
     let mut mats: BTreeMap<String, Vec<u32>> = BTreeMap::new();
     for (id, sp) in rows {
-        let Some(q) = model.solid_quantities(id).map_err(|e| e.to_string())? else {
-            continue; // a body with a geometry error is not exported
-        };
+        let q = model.solid_quantities(id).map_err(|e| e.to_string())?;
         let hosts: Vec<(String, i64)> = if sp.void {
             model
                 .solid_cuts(id)
@@ -351,7 +349,23 @@ pub(super) fn solids(
         if sp.void && hosts.is_empty() {
             continue;
         }
-        let (item, rtype) = body(c, model, id, &sp.frame, &sp.form, elev)?;
+        let who = if sp.name.is_empty() { format!("solid {id}") } else { format!("solid {id} '{}'", sp.name) };
+        let (item, rtype, fallback) = if q.is_some() {
+            let (item, rtype) = body(c, model, id, &sp.frame, &sp.form, elev)?;
+            if rtype == "Tessellation" {
+                c.g.warnings.push(format!(
+                    "{who}: parametric form cannot be written exactly, exported as a faceted mesh body"
+                ));
+            }
+            (item, rtype, None)
+        } else {
+            let why = model.solid_error(id).map_err(|e| e.to_string())?.unwrap_or_default();
+            let (item, kind) = fallback_body(c, model, id, &sp);
+            c.g.warnings.push(format!(
+                "{who}: geometry error ({why}), exported with the {kind} fallback body"
+            ));
+            (item, "Tessellation", Some((kind, why)))
+        };
         let rep = c.s.add(
             "IFCSHAPEREPRESENTATION",
             &[r(g.body_ctx), text("Body"), text(rtype), list(&[item])],
@@ -458,19 +472,32 @@ pub(super) fn solids(
             let set = c.rooted("IFCPROPERTYSET", "solid-role-pset", id, "DDC_ComponentRole", &[list(&[p])]);
             c.rel("IFCRELDEFINESBYPROPERTIES", "solid-role-rel", id, &[list(&[ent]), r(set)]);
         }
-        qto(
-            c,
-            g,
-            "solid-qto",
-            id,
-            "BaseQuantities",
-            ent,
-            &[
-                ("GrossVolume", 2, q.volume),
-                ("NetVolume", 2, q.net_volume),
-                ("GrossSurfaceArea", 1, q.area),
-            ],
-        );
+        if let Some(q) = q {
+            qto(
+                c,
+                g,
+                "solid-qto",
+                id,
+                "BaseQuantities",
+                ent,
+                &[
+                    ("GrossVolume", 2, q.volume),
+                    ("NetVolume", 2, q.net_volume),
+                    ("GrossSurfaceArea", 1, q.area),
+                ],
+            );
+        }
+        if let Some((kind, why)) = fallback {
+            let ps: Vec<u32> = [("OCD_GeometryFallback", kind.to_string()), ("GeometryError", why)]
+                .into_iter()
+                .map(|(n, v)| {
+                    let v = format!("IFCLABEL({})", text(&v));
+                    c.s.add("IFCPROPERTYSINGLEVALUE", &[text(n), s(NONE), v, s(NONE)])
+                })
+                .collect();
+            let set = c.rooted("IFCPROPERTYSET", "solid-fb-pset", id, "OCD_GeometryFallback", &[list(&ps)]);
+            c.rel("IFCRELDEFINESBYPROPERTIES", "solid-fb-rel", id, &[list(&[ent]), r(set)]);
+        }
     }
     // every body carries its material as a real association, a proxy included
     for (m, ents) in mats {
@@ -483,6 +510,39 @@ pub(super) fn solids(
         );
     }
     Ok(())
+}
+
+/// Body of a solid whose geometry failed: its mesh where one still builds ("LastMesh"), else the
+/// extent of an extrusion ("BoundingBox") or a 0.1 m marker cube at its origin ("Marker").
+fn fallback_body(c: &mut Ctx, model: &Model, id: i64, sp: &ddc_model::SolidSpec) -> (u32, &'static str) {
+    if let Ok(m) = model.solid_mesh(id) {
+        let m = super::mep::finite_part(&m);
+        if !m.triangles.is_empty() {
+            return (super::adv::face_set(c, &m.positions, &m.triangles, 0.0), "LastMesh");
+        }
+    }
+    let f = &sp.frame;
+    let world = |p: V2, z: f64| f.o + f.x * p.x + f.y * p.y + f.z * z;
+    let (corners, kind): (Vec<V3>, &str) = match &sp.form {
+        SolidForm::Extrusion { profile, start, end } if !profile.outer.pts.is_empty() => (
+            profile.outer.pts.iter().flat_map(|p| [world(*p, *start), world(*p, *end)]).collect(),
+            "BoundingBox",
+        ),
+        _ => (vec![f.o - v3(0.05, 0.05, 0.05), f.o + v3(0.05, 0.05, 0.05)], "Marker"),
+    };
+    let (mut lo, mut hi) = (corners[0], corners[0]);
+    for p in &corners {
+        lo = v3(lo.x.min(p.x), lo.y.min(p.y), lo.z.min(p.z));
+        hi = v3(hi.x.max(p.x), hi.y.max(p.y), hi.z.max(p.z));
+    }
+    let pos: Vec<V3> = (0..8)
+        .map(|k| v3(if k & 1 == 0 { lo.x } else { hi.x }, if k & 2 == 0 { lo.y } else { hi.y }, if k & 4 == 0 { lo.z } else { hi.z }))
+        .collect();
+    let tris: Vec<[u32; 3]> = vec![
+        [0, 2, 3], [0, 3, 1], [4, 5, 7], [4, 7, 6], [0, 1, 5], [0, 5, 4],
+        [2, 6, 7], [2, 7, 3], [0, 4, 6], [0, 6, 2], [1, 3, 7], [1, 7, 5],
+    ];
+    (super::adv::face_set(c, &pos, &tris, 0.0), kind)
 }
 
 /// IFC class and predefined type: a smooth sweep carries the role of the element it stands for.
@@ -515,7 +575,7 @@ fn plane_text(f: &SolidFrame) -> String {
 mod tests {
     use super::super::export_ifc;
     use ddc_geom::{v2, V2};
-    use ddc_model::{LayerSpec, Model, SolidForm, SolidFrame, SolidSection, SolidSpec, WallSpec};
+    use ddc_model::{form_json, LayerSpec, Model, SolidForm, SolidFrame, SolidSection, SolidSpec, WallSpec};
 
     fn rect(x0: f64, y0: f64, x1: f64, y1: f64) -> Vec<V2> {
         vec![v2(x0, y0), v2(x1, y0), v2(x1, y1), v2(x0, y1)]
@@ -1093,6 +1153,140 @@ extrude Marker rect(-Size, -Size, Size, Size) z(0, Size)
         bar.twist = Law::Linear(0.0, PI / 2.0);
         smooth_solid(&mut m, l, SolidSection::polygon(rect(-0.1, -0.05, 0.1, 0.05)), bar);
         m
+    }
+
+    /// A twisted bar has no exact IFC form: it goes out as a faceted mesh body, the log names
+    /// it, and an import brings back one mesh element of the same volume and extent.
+    #[test]
+    fn an_unsupported_solid_falls_back_to_a_named_mesh_that_round_trips() {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        let mut bar = Smooth::new(v3(0.0, 10.0, 1.0), vec![Seg::Line { to: v3(5.0, 10.0, 1.0) }]);
+        bar.twist = Law::Linear(0.0, PI / 2.0);
+        let id = smooth_solid(&mut m, l, SolidSection::polygon(rect(-0.1, -0.05, 0.1, 0.05)), bar);
+        m.add_solid(&SolidSpec {
+            level: l,
+            name: "plain".into(),
+            void: false,
+            material: "steel".into(),
+            ifc: None,
+            frame: SolidFrame::default(),
+            form: SolidForm::Extrusion { profile: SolidSection::polygon(rect(0.0, 0.0, 1.0, 1.0)), start: 0.0, end: 2.0 },
+        })
+        .unwrap();
+        let q = m.solid_quantities(id).unwrap().expect("the bar has a body");
+        let (t, warnings) = super::super::export_ifc_with_warnings(&m).unwrap();
+        let named: Vec<_> = warnings.iter().filter(|w| w.contains("faceted mesh body")).collect();
+        assert_eq!(named.len(), 1, "{warnings:?}");
+        assert!(named[0].contains(&format!("solid {id}")), "{named:?}");
+        assert!(!warnings.iter().any(|w| w.contains("plain")), "the exact solid is not a fallback");
+        assert_eq!(count(&t, "IFCBUILDINGELEMENTPROXY"), 2);
+        let mut back = Model::open(":memory:").unwrap();
+        let rep = crate::ifc::import_ifc(&mut back, t.as_bytes()).unwrap();
+        // elements in = elements out: the exact solid and the bar both come back
+        let imported = back.imported_meshes(None).unwrap();
+        let solids = back.solids(None).unwrap();
+        assert_eq!(imported.len() + solids.len(), 2, "{rep:?}");
+        assert!(rep.skipped.is_empty(), "{:?}", rep.skipped);
+        // volume and extent of each element that came back, as a mesh or as a re-read solid
+        let mut back_qty: Vec<(f64, [f64; 6])> = vec![];
+        for x in &imported {
+            let (mut lo, mut hi) = ([f64::MAX; 3], [f64::MIN; 3]);
+            for p in &x.mesh.positions {
+                for (k, v) in [p.x, p.y, p.z].into_iter().enumerate() {
+                    lo[k] = lo[k].min(v);
+                    hi[k] = hi[k].max(v);
+                }
+            }
+            back_qty.push((x.mesh.volume().abs(), [lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]]));
+        }
+        for (sid, _) in &solids {
+            if let Some(b) = back.solid_quantities(*sid).unwrap() {
+                back_qty.push((b.volume, b.bbox));
+            }
+        }
+        let (_, bb) = back_qty
+            .iter()
+            .find(|(v, _)| (v - q.volume).abs() < 1e-6 * q.volume.max(1.0))
+            .unwrap_or_else(|| panic!("no element of volume {}: {back_qty:?}", q.volume));
+        for k in 0..6 {
+            assert!((bb[k] - q.bbox[k]).abs() < 1e-6, "extent {k}: {bb:?} vs {:?}", q.bbox);
+        }
+    }
+
+    fn broken_pair(profile: Vec<V2>) -> (Model, i64) {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        let mut add = |name: &str, profile: Vec<V2>| {
+            m.add_solid(&SolidSpec {
+                level: l,
+                name: name.into(),
+                void: false,
+                material: "oak".into(),
+                ifc: None,
+                frame: SolidFrame::default(),
+                form: SolidForm::Extrusion { profile: SolidSection::polygon(profile), start: 0.0, end: 2.0 },
+            })
+            .unwrap()
+        };
+        add("good part", rect(0.0, 0.0, 1.0, 1.0));
+        let bad = add("broken part", profile);
+        // the geometry of `bad` fails: no quantities, an error row
+        m.sql()
+            .execute("UPDATE solid_qty SET error='forced geometry error', volume=0, area=0, net_volume=0, x0=0, y0=0, z0=0, x1=0, y1=0, z1=0 WHERE solid=?1", [bad])
+            .unwrap();
+        assert!(m.solid_quantities(bad).unwrap().is_none());
+        (m, bad)
+    }
+
+    fn fallback_round_trip(m: &Model, bad: i64, kind: &str) {
+        let (t, warnings) = super::super::export_ifc_with_warnings(m).unwrap();
+        let line = t
+            .lines()
+            .find(|x| x.contains("IFCBUILDINGELEMENTPROXY(") && x.contains("'broken part'"))
+            .expect("the failed solid is still exported");
+        let guid = line.split('\'').nth(1).unwrap();
+        assert_eq!(guid.len(), 22, "its GUID: {line}");
+        assert_eq!(count(&t, "IFCBUILDINGELEMENTPROXY"), 2, "elements in = elements out");
+        assert!(t.contains("DDC_GenericSolid") && t.contains("IFCLABEL('oak')"), "its property set");
+        assert!(t.contains("OCD_GeometryFallback") && t.contains(&format!("IFCLABEL('{kind}')")), "{kind}");
+        assert!(
+            warnings.iter().any(|w| w.contains(&format!("solid {bad} 'broken part'")) && w.contains(kind)),
+            "{warnings:?}"
+        );
+        // the same GUID again after a second export
+        let (t2, _) = super::super::export_ifc_with_warnings(m).unwrap();
+        assert!(t2.contains(&format!("'{guid}'")));
+        let mut back = Model::open(":memory:").unwrap();
+        crate::ifc::import_ifc(&mut back, t.as_bytes()).unwrap();
+        let n = back.imported_meshes(None).unwrap().len() + back.solids(None).unwrap().len();
+        assert_eq!(n, 2, "elements back");
+    }
+
+    /// A solid whose geometry failed is not lost: same class, GUID and properties, its mesh
+    /// where one still builds, and the log names it.
+    #[test]
+    fn a_solid_that_fails_geometry_keeps_its_guid_properties_and_last_mesh() {
+        let (m, bad) = broken_pair(rect(3.0, 0.0, 4.0, 1.0));
+        assert!(m.solid_mesh(bad).is_ok());
+        fallback_round_trip(&m, bad, "LastMesh");
+    }
+
+    /// With no mesh left, the extent of the form goes out, flagged in a property set.
+    #[test]
+    fn a_solid_without_any_mesh_gets_a_flagged_bounding_box() {
+        let (m, bad) = broken_pair(rect(3.0, 0.0, 4.0, 1.0));
+        // the stored definition decays to a profile without area: the form no longer builds
+        let flat = SolidForm::Extrusion {
+            profile: SolidSection::polygon(vec![v2(3.0, 0.0), v2(4.0, 0.0), v2(5.0, 0.0)]),
+            start: 0.0,
+            end: 2.0,
+        };
+        m.sql()
+            .execute("UPDATE solid SET def=?1 WHERE id=?2", rusqlite::params![form_json(&flat).to_string(), bad])
+            .unwrap();
+        assert!(m.solid_mesh(bad).is_err(), "no mesh is left");
+        fallback_round_trip(&m, bad, "BoundingBox");
     }
 
     #[test]

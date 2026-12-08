@@ -258,12 +258,17 @@ pub fn run(a: &RunArgs, json_out: bool, quiet: bool) -> (String, i32) {
     for l in &o.log {
         s += &format!("print: {l}\n");
     }
+    // the script's own hint, when it has one, is the next step of the failed step
+    let script_hint = o.script_error.as_ref().map(|e| e.hint.clone()).filter(|h| !h.is_empty());
+    let hint = script_hint.unwrap_or_else(|| crate::hint_for("run"));
+    let mut failed = false;
     for st in &o.steps {
         if let Some(e) = &st.error {
-            s += &format!("error: {} failed: {e}\n", st.name);
+            s += &crate::error_hint(&st.name, e, &hint);
+            failed = true;
         }
     }
-    if let Some(se) = &o.script_error {
+    if let Some(se) = o.script_error.as_ref().filter(|_| !failed) {
         if !se.hint.is_empty() {
             s += &format!("hint: {}\n", se.hint);
         }

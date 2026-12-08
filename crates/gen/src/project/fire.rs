@@ -1278,13 +1278,22 @@ pub fn protect_stairs(spec: &ProjectSpec, p: &mut GProject) {
             .filter(|(m, g)| m.kind == RoomKind::Stair || g.name == SMOKE_LOBBY)
             .map(|(_, g)| g.polygon.clone())
             .collect();
-        for w in st.layout.walls.iter_mut() {
+        // a corridor wall the plan did not split runs past the stair room: it is rated whole
+        // when a door of the stair room stands in it
+        let door_walls: std::collections::HashSet<usize> = st
+            .layout
+            .openings
+            .iter()
+            .filter(|o| o.door && centre(&st.layout, o).is_some_and(|c| stairs.iter().any(|s| on_outline(s, c))))
+            .map(|o| o.wall)
+            .collect();
+        for (i, w) in st.layout.walls.iter_mut().enumerate() {
             if w.role == WallRole::Exterior || w.bulge != 0.0 {
                 continue;
             }
             let mid = ((w.a.0 + w.b.0) / 2.0, (w.a.1 + w.b.1) / 2.0);
             let near = |q: P| stairs.iter().any(|s| on_outline(s, q));
-            let encloses = near(mid) && near(w.a) && near(w.b);
+            let encloses = (near(mid) && near(w.a) && near(w.b)) || door_walls.contains(&i);
             if !encloses {
                 continue;
             }

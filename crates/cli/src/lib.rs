@@ -172,6 +172,25 @@ pub fn help() -> String {
     format!("{HELP_HEAD}{link}{HELP_TAIL}")
 }
 
+/// `ddc <cmd> --help`: that command's part of `help()`, so each command prints its own text.
+pub fn help_of(cmd: &str) -> Option<String> {
+    let all = help();
+    let head = format!("  ddc {cmd} ");
+    let (mut out, mut inside) = (String::new(), false);
+    for l in all.lines() {
+        if l.starts_with("  ddc ") {
+            inside = l.starts_with(&head);
+        } else if !l.starts_with("    ") {
+            inside = false;
+        }
+        if inside {
+            out += l;
+            out.push('\n');
+        }
+    }
+    (!out.is_empty()).then(|| format!("{out}\nOptions: --json, --quiet. `ddc --help` lists every command and the exit codes.\n"))
+}
+
 /// One finished step of a command, for the log.
 #[derive(Clone, Debug)]
 pub struct Step {
@@ -210,7 +229,7 @@ impl Step {
             ok: false,
             ms: ms(t),
             out: None,
-            error: Some(error),
+            error: Some(english_os(&error)),
             warnings: vec![],
         }
     }
@@ -250,9 +269,65 @@ pub fn ms(t: web_time::Instant) -> f64 {
     (t.elapsed().as_secs_f64() * 1e5).round() / 100.0
 }
 
+/// One failure, the same in every command: `error: <what>: <message>`, then the next step.
+pub fn error_line(what: &str, msg: &str) -> String {
+    error_hint(what, msg, &hint_for(what))
+}
+
+/// As `error_line` with its own next step.
+pub fn error_hint(what: &str, msg: &str, hint: &str) -> String {
+    let msg = english_os(msg);
+    // a long message (usage text) follows the hint, so the hint stays next to the error
+    match msg.trim_end().split_once('\n') {
+        Some((head, rest)) => format!("error: {what}: {head}\nhint: {hint}\n{rest}\n"),
+        None => format!("error: {what}: {}\nhint: {hint}\n", msg.trim_end()),
+    }
+}
+
+/// The next step after a failure of the command `cmd`.
+pub fn hint_for(cmd: &str) -> String {
+    match cmd {
+        "ai" | "tool" => format!("check the profile with `ddc ai-profile`, then run `ddc {cmd} --help`"),
+        "open" | "info" | "batch" => "check the file path and its format, then run `ddc --help`".into(),
+        "usage" => "run `ddc --help` for the commands and options".into(),
+        _ => format!("run `ddc --help` for the arguments of `{cmd}`"),
+    }
+}
+
+/// An OS error text is in the system's language; the output is English, so it is replaced
+/// by the kind of the error, keeping the code.
+pub fn english_os(msg: &str) -> String {
+    let Some(at) = msg.rfind("(os error ") else {
+        return msg.to_string();
+    };
+    let Some(code) = msg[at + 10..].strip_suffix(')').and_then(|n| n.parse::<i32>().ok()) else {
+        return msg.to_string();
+    };
+    let kind = std::io::Error::from_raw_os_error(code).kind();
+    // a prefix the program wrote ("x.ifc: ...") stays; only the OS sentence after it goes
+    let head = msg[..at].rfind(": ").map_or("", |i| &msg[..i + 2]);
+    format!("{head}{kind} (os error {code})")
+}
+
 /// Progress line on stderr unless quiet.
 pub fn progress(quiet: bool, msg: &str) {
     if !quiet {
         eprintln!("[ddc] {msg}");
+    }
+}
+
+#[cfg(test)]
+mod error_tests {
+    /// An OS sentence in the system's language gives way to the English kind; the prefix stays.
+    #[test]
+    fn an_os_error_reads_in_english() {
+        let code = std::fs::read("no_such_dir_ddc/x.ifc").unwrap_err().raw_os_error().unwrap();
+        let msg = format!("x.ifc: Das System kann den angegebenen Pfad nicht finden. (os error {code})");
+        let e = super::english_os(&msg);
+        assert!(e.starts_with("x.ifc: ") && !e.contains("Das System"), "{e}");
+        assert!(e.contains(&std::io::ErrorKind::NotFound.to_string()), "{e}");
+        assert_eq!(super::english_os("no code here"), "no code here");
+        let hint = super::hint_for("open");
+        assert_eq!(super::error_line("open", &msg), format!("error: open: {e}\nhint: {hint}\n"));
     }
 }

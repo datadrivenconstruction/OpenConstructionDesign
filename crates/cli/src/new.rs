@@ -86,7 +86,7 @@ pub fn run(a: &NewArgs, json_out: bool, quiet: bool) -> (String, i32) {
         return (j.to_string(), code);
     }
     match &step.error {
-        Some(e) => (format!("error: new failed: {e}\n"), code),
+        Some(e) => (crate::error_line("new", e), code),
         None => (format!("ok: empty project with {} levels, saved {}\n", a.levels, a.out.display()), code),
     }
 }

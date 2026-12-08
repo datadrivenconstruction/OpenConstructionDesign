@@ -47,7 +47,10 @@ pub fn load(path: &Path) -> Result<Loaded, String> {
         "ifc" | "ifczip" => load_ifc(path),
         "rvt" => load_rvt(path),
         e if ddc_io::meshx::READ_EXTS.contains(&e) => load_mesh(path),
-        e => Err(format!("unsupported input format: .{e}")),
+        e => Err(format!(
+            "unsupported input format: .{e} (reads .ddc, .ifc, .ifczip, .rvt, {})",
+            ddc_io::meshx::READ_EXTS.map(|x| format!(".{x}")).join(", ")
+        )),
     }
 }
 
