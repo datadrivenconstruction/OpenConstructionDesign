@@ -294,7 +294,7 @@ mod.curtain_edit	dialog	-	curtain panel editor window
 mod.cut	gap	m.delete_items	alias edit.cut
 mod.cut_geom	gap	m.cut_geometry	alias mass.cut
 mod.delete	api	delete_elements	delete selection
-mod.demolish	gap	m.demolish	mark selection demolished in view phase
+mod.demolish	api	demolish_elements	mark selection demolished in view phase
 mod.distribute	api	distribute_openings	distribute openings along wall
 mod.divide	api	split_wall	divide wall into equal parts (parts)
 mod.explain	session	-	no handler; explain element

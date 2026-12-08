@@ -50,6 +50,8 @@ pub enum ModifyAct {
     /// The first line moves across onto the second.
     Align { at: (P2, P2) },
     Pin(bool),
+    /// Marked demolished in the phase (`phase_ui::demolish_in_phase`).
+    Demolish { phase: i64 },
     /// Doors and windows: the hinge side (`hand`) or the facing.
     Flip { hand: bool },
     /// Geometry joins among two or more elements.
@@ -87,6 +89,7 @@ impl ModifyAct {
             ModifyAct::Align { .. } => "mod.align",
             ModifyAct::Pin(true) => "mod.pin",
             ModifyAct::Pin(false) => "mod.unpin",
+            ModifyAct::Demolish { .. } => "mod.demolish",
             ModifyAct::Flip { hand: true } => "edit.flip_hand",
             ModifyAct::Flip { hand: false } => "edit.flip_facing",
             ModifyAct::Join(JoinMode::Join) => "mod.join",
@@ -426,6 +429,10 @@ fn act(m: &mut Model, ts: &[Target], rows: &[(&'static str, i64)], a: &ModifyAct
             } else {
                 m.unpin(rows)?;
             }
+            vec![]
+        }
+        ModifyAct::Demolish { phase } => {
+            crate::phase_ui::demolish_in_phase(m, rows, *phase)?;
             vec![]
         }
         ModifyAct::Flip { hand } => {
@@ -798,6 +805,7 @@ pub fn compile(
     let mut rows = vec![];
     let make = matches!(a, ModifyAct::MakeFamily { .. });
     let pin = matches!(a, ModifyAct::Pin(_));
+    let demolish = matches!(a, ModifyAct::Demolish { .. });
     let two = matches!(
         a,
         ModifyAct::Trim { .. } | ModifyAct::Extend { .. } | ModifyAct::Align { .. }
@@ -808,7 +816,7 @@ pub fn compile(
     for k in &keys {
         // masses and solids have no modify target (the capture reads the rows); a pin needs no
         // move target either: every kind the model can pin is lockable, levels included
-        if make || (pin && target_of(k).is_none() && cx.ed.model.can_pin(k.table())) {
+        if make || demolish || (pin && target_of(k).is_none() && cx.ed.model.can_pin(k.table())) {
             rows.push((k.table(), k.id));
             cx.declared.insert((k.table().to_string(), k.id));
             continue;
