@@ -390,6 +390,24 @@ fn need_roof(ed: &mut Editor) -> Option<i64> {
     r
 }
 
+/// Join tool: the roof runs into the roof clicked next (`handle`); `elem_set` roof.join makes
+/// the same `join_roof` call.
+pub fn begin_join(ed: &mut Editor) -> bool {
+    let Some(roof) = need_roof(ed) else {
+        return false;
+    };
+    arm(ed, Pending::Join(roof), "roof_edge.hint.join");
+    true
+}
+
+/// Unjoin tool; `elem_set` roof.join none makes the same `unjoin_roof` call.
+pub fn unjoin(ed: &mut Editor) -> bool {
+    let Some(roof) = need_roof(ed) else {
+        return false;
+    };
+    run(ed, "roof_edge.done", move |m| m.unjoin_roof(roof))
+}
+
 fn need_slab(ed: &mut Editor) -> Option<i64> {
     let s = selected_slab(ed);
     if s.is_none() {
@@ -613,15 +631,11 @@ fn preset(app: &mut EditorApp, p: Preset) {
 }
 
 fn h_join(app: &mut EditorApp) {
-    if let Some(roof) = need_roof(&mut app.ed) {
-        arm(&mut app.ed, Pending::Join(roof), "roof_edge.hint.join");
-    }
+    begin_join(&mut app.ed);
 }
 
 fn h_unjoin(app: &mut EditorApp) {
-    if let Some(roof) = need_roof(&mut app.ed) {
-        run(&mut app.ed, "roof_edge.done", move |m| m.unjoin_roof(roof));
-    }
+    unjoin(&mut app.ed);
 }
 
 pub fn register(app: &mut EditorApp) {
