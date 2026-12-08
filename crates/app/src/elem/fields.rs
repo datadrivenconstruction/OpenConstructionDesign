@@ -924,6 +924,35 @@ pub(super) fn slopes_on(old: &[P2], slopes: &[Option<f64>], new: &[P2]) -> Vec<O
         .collect()
 }
 
+/// The roof an extruded roof is joined to (its end runs into that roof), as the join tool sets it.
+fn roof_join_get(m: &Model, id: i64) -> Result<String, Error> {
+    if !matches!(m.roof(id)?.kind, RoofKind::Extrusion { .. }) {
+        return none("join");
+    }
+    Ok(m.roof_ext(id)?.and_then(|e| e.2).map_or("none".into(), |r| format!("roof {r}")))
+}
+
+/// The join and unjoin tools' model calls: `join_roof` / `unjoin_roof`.
+fn roof_join_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
+    let now = roof_join_get(m, id)?;
+    let t = t.trim().to_lowercase().replace(':', " ");
+    match t.split_whitespace().collect::<Vec<_>>().as_slice() {
+        [] | ["none"] if now == "none" => Ok(()),
+        [] | ["none"] => m.unjoin_roof(id),
+        ["roof", r] => {
+            let r: i64 = read(r)?;
+            if m.roof(r).is_err() {
+                return bad(format!("no roof {r}: give the id of the roof to run into"));
+            }
+            if now == format!("roof {r}") {
+                return Ok(());
+            }
+            m.join_roof(id, r)
+        }
+        _ => bad("join is roof <id> or none"),
+    }
+}
+
 fn roof_ring_get(m: &Model, id: i64) -> Result<String, Error> {
     match &m.roof(id)?.kind {
         RoofKind::Footprint { ring, .. } | RoofKind::Arrow { ring, .. } => Ok(ring.text()),
@@ -1198,6 +1227,7 @@ pub static FIELDS: &[Field] = &[
     inside!("roof", "tail", "point", "m", ["ax", "ay"], Model::roof, Model::update_roof, kind, RoofKind::Arrow { tail, .. } => tail),
     inside!("roof", "head", "point", "m", ["bx", "by"], Model::roof, Model::update_roof, kind, RoofKind::Arrow { head, .. } => head),
     inside!("roof", "rise", "length", "m", ["depth"], Model::roof, Model::update_roof, kind, RoofKind::Arrow { rise, .. } => rise),
+    field!("roof", "join", "text", "roof <id> an extruded roof runs into, or none", [], roof_join_get, roof_join_set),
     level!("stair", Model::stair, Model::update_stair),
     level!("stair", "top_level", top_level, Model::stair, Model::update_stair),
     plain!("stair", "origin", "point", "m", ["origin", "x", "y"], Model::stair, Model::update_stair, origin),

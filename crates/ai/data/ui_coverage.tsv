@@ -72,12 +72,12 @@ arch.roof_extrusion	gap	m.add_roof	roof by extrusion over wall
 arch.roof_gable	gap	m.apply_roof_preset	applies gable preset to roof
 arch.roof_gambrel	gap	m.apply_roof_preset	applies gambrel preset to roof
 arch.roof_hip	gap	m.apply_roof_preset	applies hip preset to roof
-arch.roof_join	gap	m.join_roof	joins roof to target roof
+arch.roof_join	api	elem_set:roof.join	joins roof to target roof (join roof <id>)
 arch.roof_mansard	gap	m.apply_roof_preset	applies mansard preset to roof
 arch.roof_opening	api	create_elements:host_opening	roof opening by sketch
 arch.roof_shed	gap	m.apply_roof_preset	applies shed preset to roof
 arch.roof_taper	api	elem_set:slab.tapers	tapered insulation on slab (a tapers row, drains included)
-arch.roof_unjoin	gap	m.unjoin_roof	unjoins roofs
+arch.roof_unjoin	api	elem_set:roof.join	unjoins roofs (join none)
 arch.room	api	create_elements:room	room by point
 arch.room_auto	api	place_rooms	places rooms in all closed loops
 arch.room_sep	gap	m.add_room_sep	room separator line
