@@ -4005,6 +4005,22 @@ fn project_overwrite(lang: Lang) {
 
 en_ru!(project_overwrite, project_overwrite_en, project_overwrite_ru);
 
+/// The name question of a new family: its field and both buttons read in full.
+fn family_name_ask(lang: Lang) {
+    crate::family_editor::with(|s| *s = Default::default());
+    let cat = Catalog::new(lang);
+    let p = probe_id(modal_id("fe.name"), |ctx| crate::family_editor::layout_name_modal(ctx, &cat));
+    let tag = format!("fe.name {lang:?}");
+    assert_contract(&tag, &p, false);
+    assert_language(&tag, &p, lang);
+    for t in [cat.t("fe.name.title"), cat.t("fe.name.create"), cat.t("fe.name.cancel")] {
+        assert!(has_text(&p, &t), "{tag}: {t:?} not drawn in {:?}", p.text);
+    }
+    crate::family_editor::with(|s| *s = Default::default());
+}
+
+en_ru!(family_name_ask, family_name_ask_en, family_name_ask_ru);
+
 /// Default window sizes of the main screen; the Properties panel is about 300 points wide.
 const MAIN_SCREENS: [(f32, f32); 2] = [(1280.0, 720.0), (1600.0, 900.0)];
 const PROPS_WIDTHS: [f32; 2] = [280.0, 300.0];

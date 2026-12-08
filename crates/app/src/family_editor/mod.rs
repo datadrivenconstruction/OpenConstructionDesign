@@ -911,6 +911,16 @@ pub(crate) fn open_for_layout(app: &mut EditorApp) {
 #[cfg(test)]
 pub(crate) use overwrite::layout_project_modal;
 
+/// The name question of a new family alone, for the layout contract.
+#[cfg(test)]
+pub(crate) fn layout_name_modal(ctx: &egui::Context, cat: &Catalog) {
+    let th = ddc_ui::theme::of(ctx);
+    with(|st| {
+        st.naming.get_or_insert_with(String::new);
+        name_modal(ctx, &th, cat, st);
+    });
+}
+
 pub fn register(app: &mut EditorApp) {
     app.register_command("mgr.family_editor", open_editor);
     app.register_command("mgr.family_new", new_family);
