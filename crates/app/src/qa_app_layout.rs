@@ -151,8 +151,19 @@ fn problems(lang: Lang, screen: (f32, f32), id: Option<&str>) -> BTreeSet<String
             None => Some(clip.center()),
             Some(l) => points.into_iter().find(|pt| ctx.layer_id_at(*pt) == Some(l)),
         };
-        // a window the command opened lies over the whole viewport: nothing there to scroll
-        let Some(at) = at else { continue };
+        // a window the command opened lies over the whole viewport: nothing there to scroll,
+        // but the skip is reported with the window, so a dialog wrongly over a panel shows
+        let Some(at) = at else {
+            let cover = ctx.layer_id_at(clip.center());
+            let who = p
+                .controls
+                .iter()
+                .zip(&p.ctl_layer)
+                .find(|(_, l)| l.is_some() && **l == cover)
+                .map_or_else(|| format!("{cover:?}"), |(c, _)| format!("{:?} ({cover:?})", c.label));
+            out.insert(format!("{SKIPPED}{label:?} in {clip:?} covered by {who}"));
+            continue;
+        };
         for _ in 0..200 {
             p = step(&mut app, &ctx, &mut th, screen, wheel(at));
             if on_screen(&p) {
@@ -169,6 +180,10 @@ fn problems(lang: Lang, screen: (f32, f32), id: Option<&str>) -> BTreeSet<String
     out
 }
 
+/// Prefix of a scroll area the check could not reach because a window covers it: reported, not
+/// counted as a problem.
+const SKIPPED: &str = "skipped: ";
+
 fn sweep(lang: Lang, screen: (f32, f32)) {
     isolate();
     let only: Vec<String> = std::env::var("DDC_QAL_ONLY")
@@ -181,6 +196,17 @@ fn sweep(lang: Lang, screen: (f32, f32)) {
         .map(|c| c.id.clone())
         .filter(|id| !SKIP.contains(&id.as_str()))
         .filter(|id| only.is_empty() || only.iter().any(|p| id.starts_with(p.as_str())))
+        .collect();
+    let mut skipped: Vec<String> = vec![];
+    let idle: BTreeSet<String> = idle
+        .into_iter()
+        .filter(|s| {
+            let skip = s.starts_with(SKIPPED);
+            if skip {
+                skipped.push(format!("[idle] {s}"));
+            }
+            !skip
+        })
         .collect();
     let mut bad: Vec<String> = idle.iter().map(|s| format!("[idle] {s}")).collect();
     for id in &ids {
@@ -199,7 +225,11 @@ fn sweep(lang: Lang, screen: (f32, f32)) {
         match rx.recv_timeout(CMD_LIMIT) {
             Ok(set) => {
                 for s in set.difference(&idle) {
-                    bad.push(format!("[{id}] {s}"));
+                    if s.starts_with(SKIPPED) {
+                        skipped.push(format!("[{id}] {s}"));
+                    } else {
+                        bad.push(format!("[{id}] {s}"));
+                    }
                 }
             }
             Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
@@ -209,8 +239,23 @@ fn sweep(lang: Lang, screen: (f32, f32)) {
             Err(_) => bad.push(format!("[{id}] panicked")),
         }
     }
-    eprintln!("qa layout {lang:?} {screen:?}: {} commands, idle {} notes", ids.len(), idle.len());
-    assert!(bad.is_empty(), "{} problems:\n{}", bad.len(), bad.join("\n"));
+    eprintln!(
+        "qa layout {lang:?} {screen:?}: {} commands, idle {} notes, {} skipped",
+        ids.len(),
+        idle.len(),
+        skipped.len()
+    );
+    for s in &skipped {
+        eprintln!("{s}");
+    }
+    assert!(
+        bad.is_empty(),
+        "{} problems ({} skipped):\n{}\n{}",
+        bad.len(),
+        skipped.len(),
+        bad.join("\n"),
+        skipped.join("\n")
+    );
 }
 
 #[test]
