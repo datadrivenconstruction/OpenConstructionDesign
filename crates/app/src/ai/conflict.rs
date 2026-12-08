@@ -200,7 +200,7 @@ fn direct(
     // a table written whole: its rows changed, whether or not any were added
     let mut whole = false;
     for &Touched { t, ids, ref sorted, whole: all_rows, model: w } in touched {
-        if reads.tables.contains(t) {
+        if has_table(reads, t) {
             whole |= all_rows;
             tables.push(t);
             for id in ch.ids(t).filter(|id| gone(t, *id)) {
@@ -209,8 +209,8 @@ fn direct(
             continue;
         }
         if all_rows {
-            let any = reads.rows.get(t).is_some_and(|r| !r.is_empty())
-                || (w && (writes.tables.contains(t) || writes.rows.contains_key(t)));
+            let any = rows_of(reads, t).is_some_and(|r| !r.is_empty())
+                || (w && (has_table(writes, t) || rows_of(writes, t).is_some()));
             if any {
                 whole = true;
                 tables.push(t);
@@ -219,11 +219,11 @@ fn direct(
         }
         // the smaller side is walked: a plan of 10 000 items against 1 000 changed rows
         for set in [Some(reads), w.then_some(writes)].into_iter().flatten() {
-            if set.tables.contains(t) {
+            if has_table(set, t) {
                 tables.push(t);
                 continue;
             }
-            let Some(mine) = set.rows.get(t) else {
+            let Some(mine) = rows_of(set, t) else {
                 continue;
             };
             if mine.len() < ids.len() {
@@ -254,6 +254,21 @@ fn direct(
         via: None,
         all: false,
     })
+}
+
+/// The table is read whole. An item reads few tables: the empty set is the common answer.
+fn has_table(set: &ReadSet, t: &str) -> bool {
+    !set.tables.is_empty() && set.tables.contains(t)
+}
+
+/// The rows of `t` the set names. An item names a few tables: a scan beats hashing the name,
+/// which a plan of 10 000 items against every changed table would do 40 000 times.
+fn rows_of<'s>(set: &'s ReadSet, t: &str) -> Option<&'s BTreeSet<i64>> {
+    match set.rows.len() {
+        0 => None,
+        1..=6 => set.rows.iter().find(|(k, _)| **k == t).map(|(_, r)| r),
+        _ => set.rows.get(t),
+    }
 }
 
 /// The row is not in `conn`'s model.
