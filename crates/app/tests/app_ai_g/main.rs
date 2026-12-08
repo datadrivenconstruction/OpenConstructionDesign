@@ -17,6 +17,7 @@ mod e2e_ai_layout;
 mod e2e_ai_lines;
 mod e2e_ai_h03_plant;
 mod e2e_ai_materials;
+mod e2e_ai_mesh_rotate;
 mod e2e_ai_modify;
 mod e2e_ai_plant;
 mod e2e_ai_sheet_eye;
