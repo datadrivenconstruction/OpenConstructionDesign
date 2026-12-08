@@ -40,6 +40,8 @@ const CHAT_W: (f32, f32) = (360.0, 480.0);
 const RESULTS_SHARE: f32 = 0.24;
 const RESULTS_H: (f32, f32) = (120.0, 260.0);
 const RESULTS_OPEN_FROM: f32 = 1200.0;
+/// Seconds the way-back hint stays over the model.
+pub const HINT_S: f64 = 6.0;
 /// Project browser width in the workspace (its narrowest).
 pub const BROWSER_W: f32 = super::dock_ui::BROWSER_MIN_W;
 
@@ -167,6 +169,55 @@ impl EditorApp {
         set_listed(&mut self.prefs.panels_collapsed, RESULTS, false);
         crate::ai::ui::ws_leave(self, &b.card, b.layout.ai_panel_open);
         self.prefs.save();
+    }
+
+    /// After entering: the way back at the top centre of the model, gone after `HINT_S`.
+    pub(super) fn ai_hint(&mut self, ctx: &egui::Context, area: egui::Rect, fire: &mut Vec<String>) {
+        let Some(until) = self.chrome.ai_hint else {
+            return;
+        };
+        let now = ctx.input(|i| i.time);
+        let until = if until.is_nan() { now + HINT_S } else { until };
+        if !self.in_ai_workspace() || now >= until {
+            self.chrome.ai_hint = None;
+            return;
+        }
+        self.chrome.ai_hint = Some(until);
+        ctx.request_repaint_after(std::time::Duration::from_secs_f64(until - now));
+        let name = self.layout_name(&self.workspace());
+        let back = crate::quick::keys_text(self, super::chrome::LAYOUT_BACK);
+        let c = &self.sh.cat;
+        let text = if back.is_empty() {
+            c.tf("workspace.toast", &[("name", &name)])
+        } else {
+            c.tf("workspace.toast_keys", &[("name", &name), ("keys", &back)])
+        };
+        let label = c.t("workspace.back");
+        let th = &self.sh.theme;
+        let mut clicked = false;
+        egui::Area::new(egui::Id::new("ddc.ai_ws.hint"))
+            .order(egui::Order::Foreground)
+            .pivot(egui::Align2::CENTER_TOP)
+            .fixed_pos(egui::pos2(area.center().x, area.top() + 8.0))
+            .constrain_to(area)
+            .show(ctx, |ui| {
+                ui.set_max_width((area.width() - 32.0).max(120.0));
+                egui::Frame::new()
+                    .fill(th.c("bg.panel"))
+                    .stroke(egui::Stroke::new(1.0, th.c("border.subtle")))
+                    .corner_radius(th.radius("md"))
+                    .inner_margin(egui::Margin::symmetric(10, 6))
+                    .show(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            ui.label(egui::RichText::new(text).color(th.c("text.primary")));
+                            clicked = widgets::Button::secondary(&label).small().show(ui, th).clicked();
+                        });
+                    });
+            });
+        if clicked {
+            self.chrome.ai_hint = None;
+            fire.push(super::chrome::LAYOUT_BACK.into());
+        }
     }
 
     /// Label key of the column's last button: where it leads.

@@ -1324,6 +1324,7 @@ impl EditorApp {
         self.chrome.fold.canvas = Some(area);
         crate::ai::ui::overlay(self, ctx, area);
         crate::ai::ui::draft_badge::run_picked(self);
+        self.ai_hint(ctx, area, &mut fire);
         crate::ai::ui::card::frame(self, ctx, area);
         crate::quick::frame(self, ctx, area, &mut fire);
         self.panel_overlays(ctx, &ws, area, &t, &mut fire);

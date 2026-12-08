@@ -53,6 +53,8 @@ pub struct Chrome {
     pub onboard: super::onboard::Wizard,
     /// The floating rail of the Rail interface mode.
     pub rail: super::ui_mode::RailState,
+    /// The AI workspace's way-back hint over the model: the time it hides (NaN: not drawn yet).
+    pub ai_hint: Option<f64>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -411,6 +413,12 @@ impl EditorApp {
             c.tf("workspace.toast_keys", &[("name", &name), ("keys", &back)])
         };
         let label = c.t("workspace.back");
+        if self.in_ai_workspace() {
+            // the toast corner is the chat's: the hint shows over the model instead
+            self.chrome.ai_hint = Some(f64::NAN);
+            return;
+        }
+        self.chrome.ai_hint = None;
         self.sh
             .toasts
             .live

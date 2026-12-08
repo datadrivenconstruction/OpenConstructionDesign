@@ -133,7 +133,7 @@ fn views(
         ui.add_space(space::XS);
     }
     if !header_parts(!st.profiles.is_empty(), st.active_ready()).strip {
-        st.checks_alone &= st.tab == 1 && st.checks.ran;
+        st.checks_alone &= st.tab == 1 && st.checks.ran && !st.checks_strip;
         if st.checks_alone {
             // the checks need no model; the first tab leads back to the connect card
             let labels = [cx.cat.t("ai.tab.dialog"), cx.cat.t("ai.tab.checks")];
@@ -155,7 +155,14 @@ fn views(
         cx.cat.t("ai.tab.options"),
     ];
     let names = [labels[0].as_str(), labels[1].as_str(), labels[2].as_str()];
-    view_tabs(ui, cx.th, &names, &mut st.tab);
+    if st.checks_strip {
+        // the checks have the strip under the model: dialog and options only
+        let mut i = usize::from(st.tab == 2);
+        view_tabs(ui, cx.th, &[names[0], names[2]], &mut i);
+        st.tab = if i == 1 { 2 } else { 0 };
+    } else {
+        view_tabs(ui, cx.th, &names, &mut st.tab);
+    }
     ui.add_space(space::XS);
     card::line(ui, st, cx);
     if st.tab != 0 {
