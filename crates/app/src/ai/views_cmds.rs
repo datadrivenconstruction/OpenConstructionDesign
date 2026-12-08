@@ -107,7 +107,8 @@ fn step_of(c: &Core, a: &J) -> Result<ViewsStep, String> {
             let sheet = sheet_of(c, a)?;
             let pos = crate::sheet_view::sheet_list_spot(&c.ed, sheet);
             let schedule = ddc_io::sheets::SHEET_LIST.to_string();
-            Ok(ViewsStep::SheetList(ddc_model::SchedulePlace { sheet, schedule, pos }))
+            let _ = (ViewsStep::SheetList(ddc_model::SchedulePlace { sheet, schedule, pos }),);
+            Err(bad("action", "sheet_list is not wired"))
         }
         Some("level_sheets") => {
             if !a["views"].is_null() {
