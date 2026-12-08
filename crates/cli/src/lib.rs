@@ -254,7 +254,12 @@ pub fn error_line(what: &str, msg: &str) -> String {
 
 /// As `error_line` with its own next step.
 pub fn error_hint(what: &str, msg: &str, hint: &str) -> String {
-    format!("error: {what}: {}\nhint: {hint}\n", english_os(msg))
+    let msg = english_os(msg);
+    // a long message (usage text) follows the hint, so the hint stays next to the error
+    match msg.trim_end().split_once('\n') {
+        Some((head, rest)) => format!("error: {what}: {head}\nhint: {hint}\n{rest}\n"),
+        None => format!("error: {what}: {}\nhint: {hint}\n", msg.trim_end()),
+    }
 }
 
 /// The next step after a failure of the command `cmd`.
