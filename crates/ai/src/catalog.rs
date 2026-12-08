@@ -813,6 +813,18 @@ fn align_line() -> Schema {
     ])
 }
 
+fn distribute_openings() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("opening", desc("The door or window the copies are made of, door:5", str_max(80))),
+        ("count", desc("Openings on the wall including this one", int_range(1, 200))),
+        ("margin", opt(desc("Metres kept free at each wall end, 0.6 when left out", num()))),
+        ("spacing", opt(desc("Fixed metres from one to the next; left out, they share the length equally", num()))),
+        ("linked", opt(desc("They stay one distribution that a longer wall or a new count respaces, true when left out", bool_()))),
+    ])
+}
+
 fn pin_elements() -> Schema {
     obj(vec![
         ("title", title()),
@@ -1112,6 +1124,14 @@ fn set_georef() -> Schema {
         ("crs", opt(desc("Coordinate system code AUTHORITY:CODE such as EPSG:25832; empty removes it", str_max(64)))),
         ("crs_name", opt(desc("Readable name of the coordinate system", str_max(200)))),
         ("vertical_datum", opt(desc("Vertical datum code such as EPSG:5783; empty removes it", str_max(64)))),
+    ])
+}
+
+fn set_project_units() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("length_unit", desc("Length unit of the project's IFC files; m is the default", enum_(&ddc_model::LENGTH_UNITS))),
     ])
 }
 
@@ -2587,6 +2607,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("trim_lines", "Plan: trim or extend two walls or line elements (the kinds of offset_wall) to their corner; the part at each point stays.", trim_lines).plan_item().with_effect(Effect::Overwrites),
     propose("extend_line", "Plan: trim or extend one wall or line element (the kinds of offset_wall) to a boundary; a boundary that crosses it keeps the part at the point.", extend_line).plan_item().with_effect(Effect::Overwrites),
     propose("align_line", "Plan: move one wall or line element (the kinds of offset_wall) across so that it lies on a parallel line.", align_line).plan_item().with_effect(Effect::Overwrites),
+    propose("distribute_openings", "Plan: copies of a door or window along its wall, as the Distribute tool lays them: count in all, equal spacing between the end margins or a fixed spacing. A slot past the wall end or on another opening stays empty. For an opening already in a distribution it sets the new count and spacing. `created` lists the new openings.", distribute_openings).plan_item().with_effect(Effect::Overwrites),
     propose("pin_elements", "Plan: pin or unpin a target; any element kind the model can pin, a level too (refs level:3, ids from list_levels: a pinned level keeps its elevation and cannot be deleted). Elements already in that state are left out; all of them: no_effect.", pin_elements).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("flip_openings", "Plan: flip the hinge side or the facing of doors and windows in the target.", flip_openings).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("join_elements", "Plan: join, unjoin or switch the geometry joins among two or more elements of the target. Nothing to change: no_effect.", join_elements).plan_item().with_effect(Effect::Overwrites).at_version(2),
@@ -2604,6 +2625,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("set_material", "Plan: set how a material looks in 3D: a library class (look), a colour #RRGGBB, a built-in texture with its tile in metres, and surface values roughness, metallic, opacity and ior. A new name becomes a project material. Assign it to elements by name in layers, create_geometry parts and fields. Already so: no_effect.", set_material).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("add_revision_cloud", "Plan: a revision cloud around a change in a plan, section or drafting view, marked with a revision of the project's list as the Annotate tab's cloud does. It prints on every sheet that shows the view, and that sheet's revision table lists the revision. An unknown revision is refused with the names there are.", add_revision_cloud).plan_item(),
     propose("set_georef", "Plan: set the georeference of the project: base point (eastings, northings, height) in a coordinate system, true north rotation and scale. Only the values given change. It is written to IFC as IfcMapConversion and IfcProjectedCRS; without a crs nothing is written.", set_georef).plan_item().with_effect(Effect::Overwrites),
+    propose("set_project_units", "Plan: set the length unit of the project: the unit its IFC files are written in (m, mm, cm, ft, in), as the Project information window does. Lengths in the model stay in metres. Already so: no_effect.", set_project_units).plan_item().with_effect(Effect::Overwrites),
     propose("set_view_visibility", "Plan: show or hide a category in one view, as the visibility window does; the view keeps it and its sheets and prints follow. One undo step.", set_view_visibility).plan_item().with_effect(Effect::Overwrites),
     propose("set_view_crop", "Plan: set or clear the crop region of a plan or section view, as view properties and the crop frame on the plan do; the view, its sheets and prints show only what is inside. One undo step.", set_view_crop).plan_item().with_effect(Effect::Overwrites),
     propose(ELEM_SET, ELEM_SET_HELP, elem_set).plan_item().with_effect(Effect::Overwrites).at_version(3),
@@ -2970,6 +2992,7 @@ mod tests {
             "trim_lines",
             "extend_line",
             "align_line",
+            "distribute_openings",
             "pin_elements",
             "flip_openings",
             "join_elements",
@@ -2980,6 +3003,7 @@ mod tests {
             // a material change replaces the look of what is there
             "set_material",
             "set_georef",
+            "set_project_units",
             "set_view_visibility",
             "set_view_crop",
             // a parameter or type change replaces the value that was there
@@ -3118,6 +3142,7 @@ mod tests {
         "export_dwg",
     ];
     const CONTRACT_WRITES: &[&str] = &[
+        "distribute_openings",
         "set_view_props",
         "create_section",
         "update_elements",
@@ -3175,6 +3200,7 @@ mod tests {
         "delete_level",
         "set_value_source",
         "set_georef",
+        "set_project_units",
         "place_rooms",
         "author_scene",
         "create_room",
@@ -3316,6 +3342,8 @@ mod tests {
         bad("add_revision_cloud", json!({ "title": "t", "ring": [[1.0, 1.0], [3.0, 1.0], [3.0, 3.0]] }));
         ok("set_georef", json!({ "title": "Site", "eastings": 691000.0, "northings": 5335000.0, "height": 520.0, "rotation": 20.0, "scale": 1.0, "crs": "EPSG:32632" }));
         bad("set_georef", json!({ "title": "Site", "eastings": "east" }));
+        ok("set_project_units", json!({ "title": "Millimetres", "length_unit": "mm" }));
+        bad("set_project_units", json!({ "title": "Yards", "length_unit": "yd" }));
         ok("set_view_visibility", json!({ "title": "No ducts", "view": "L1", "category": "mep_run", "visible": false }));
         bad("set_view_visibility", json!({ "title": "No ducts", "view": "L1", "category": "mep_run" }));
         ok("set_view_crop", json!({ "title": "Core", "view": "level:1", "crop": [0.0, 0.0, 6.0, 6.0] }));

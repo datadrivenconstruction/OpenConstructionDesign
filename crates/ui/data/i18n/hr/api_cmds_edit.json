@@ -23,6 +23,7 @@
  "api.cmd.edit_mass": "Dodaj korak povijesti masi: izvlačenje, nacrt, ljuska, zaobljenje, skošenje, odmak ili podjela",
  "api.cmd.mass_to_family": "Izradi obitelj komponenti iz vremenske crte mase",
  "api.cmd.set_georef": "Postavi georeferencu: osnovna točka, rotacija, mjerilo, koordinatni sustav",
+ "api.cmd.set_project_units": "Postavi jedinicu duljine projekta za IFC datoteke",
  "api.cmd.set_view_visibility": "Prikaži ili sakrij kategoriju u pogledu",
  "api.cmd.set_view_crop": "Postavi ili ukloni područje obrezivanja pogleda",
  "api.cmd.set_view_props": "Promijeni mjerilo, razinu detalja, raspon pogleda, daleko obrezivanje ili predložak pogleda",

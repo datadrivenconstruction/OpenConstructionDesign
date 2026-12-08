@@ -8,8 +8,9 @@ use std::process::Command;
 use ddc_model::{LayerSpec, Model, WallSpec};
 use serde_json::Value;
 
-fn project() -> PathBuf {
-    let d = std::env::temp_dir().join(format!("ddc-cli-info-{}", std::process::id()));
+// one folder per test: the tests run in parallel and each rebuilds its folder
+fn project(test: &str) -> PathBuf {
+    let d = std::env::temp_dir().join(format!("ddc-cli-info-{}-{test}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     let mut m = Model::open(":memory:").unwrap();
@@ -36,7 +37,7 @@ fn run(p: &PathBuf, json: bool) -> String {
 
 #[test]
 fn info_has_units_extent_and_per_level_categories() {
-    let p = project();
+    let p = project("units");
     let v: Value = serde_json::from_str(&run(&p, true)).unwrap();
     assert_eq!(v["units"]["length"], "m");
     let size = v["bbox"]["size"].as_array().expect("bbox of the walls");
@@ -50,4 +51,22 @@ fn info_has_units_extent_and_per_level_categories() {
     assert!(t.contains("bbox:"), "no bbox: {t}");
     assert!(t.contains("units:"), "no units: {t}");
     assert!(t.contains("wall: 2"), "no wall count: {t}");
+}
+
+#[test]
+fn info_verify_checks_the_saved_checksum_and_leaves_the_file_as_it_is() {
+    let p = project("verify");
+    let verify = |p: &PathBuf| {
+        let o = Command::new(env!("CARGO_BIN_EXE_ddc")).args(["info", p.to_str().unwrap(), "--verify", "--json", "--quiet"]).output().unwrap();
+        let v: Value = serde_json::from_slice(&o.stdout).unwrap();
+        (v["verify"]["status"].as_str().unwrap_or_default().to_string(), o.status.code())
+    };
+    let before = std::fs::read(&p).unwrap();
+    assert_eq!(verify(&p), ("ok".to_string(), Some(0)), "a save writes the checksum");
+    assert!(std::fs::read(&p).unwrap() == before, "--verify changed the file");
+    // an edit behind the program's back: the content no longer matches the checksum
+    let m = Model::open(p.to_str().unwrap()).unwrap();
+    m.sql().execute("UPDATE wall SET height = height + 1", []).unwrap();
+    drop(m);
+    assert_eq!(verify(&p), ("mismatch".to_string(), Some(2)));
 }

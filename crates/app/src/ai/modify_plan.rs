@@ -103,6 +103,8 @@ pub enum ToolAct {
     AddLevel { name: String, elevation: f64 },
     /// The georeference (`Model::edit_georef`); a value left out stays.
     Georef(ddc_model::GeoEdit),
+    /// The project length unit (`Model::set_project_length_unit`); None: the metre.
+    LengthUnit(Option<String>),
     /// A category shown or hidden in one view, as the visibility window does.
     ViewVisibility { view: ddc_model::ViewKey, category: &'static str, visible: bool },
     /// A view's crop region; `None` clears it.
@@ -171,6 +173,9 @@ pub enum ToolAct {
     },
     /// A type's new name; its instances stay on it.
     RenameType { kind: ddc_model::TypeKind, id: i64, name: String },
+    /// Copies of a door or window along its wall, as the Distribute tool lays them
+    /// (`modify_tools::distribute::apply`).
+    Distribute { opening: i64, n: usize, mode: ddc_model::DistMode, link: bool },
 }
 
 /// A resolved step: every value fixed on the copy, so Apply replays exactly the preview.
@@ -180,6 +185,7 @@ pub enum ToolStep {
     Act { targets: Vec<Target>, rows: Vec<(&'static str, i64)>, act: ModifyAct },
     AddLevel { name: String, elevation: f64 },
     Georef(ddc_model::GeoEdit),
+    LengthUnit(Option<String>),
     ViewVisibility { view: ddc_model::ViewKey, category: &'static str, visible: bool },
     ViewCrop { view: ddc_model::ViewKey, crop: Option<[f64; 4]> },
     EditLevel { id: i64, name: String, elevation: f64 },
@@ -219,6 +225,7 @@ pub enum ToolStep {
         driven: ddc_model::Driven,
     },
     RenameType { kind: ddc_model::TypeKind, id: i64, name: String },
+    Distribute { opening: i64, n: usize, mode: ddc_model::DistMode, link: bool },
 }
 
 /// The model target of a plan key; `None` for a category the modify tools do not change.
@@ -559,6 +566,10 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             m.edit_georef(e)?;
             Ok(vec![])
         }
+        ToolStep::LengthUnit(u) => {
+            m.set_project_length_unit(u.as_deref())?;
+            Ok(vec![])
+        }
         ToolStep::ViewVisibility { view, category, visible } => {
             m.set_view_category_visible(*view, category, *visible)?;
             Ok(vec![])
@@ -574,6 +585,16 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
         ToolStep::RenameType { kind, id, name } => {
             m.rename_type(ddc_model::TypeRef::new(*kind, *id), name)?;
             Ok(vec![])
+        }
+        ToolStep::Distribute { opening, n, mode, link } => {
+            let ids = |m: &Model| -> Result<Vec<i64>, Error> {
+                let mut st = m.sql().prepare("SELECT id FROM opening")?;
+                let v = st.query_map([], |r| r.get(0))?.collect::<Result<Vec<i64>, _>>()?;
+                Ok(v)
+            };
+            let before = ids(m)?;
+            crate::modify_tools::distribute::apply(m, *opening, *n, *mode, *link)?;
+            Ok(ids(m)?.into_iter().filter(|id| !before.contains(id)).map(|id| ("opening", id)).collect())
         }
         ToolStep::TimelineFamily { mass, name } => {
             Ok(vec![("comp_family", crate::elem::history::to_family(m, *mass, name)?.0)])
@@ -1029,6 +1050,12 @@ pub fn compile_tool(
             cx.declared.insert((kind.table().to_string(), *id));
             ToolStep::RenameType { kind: *kind, id: *id, name: name.clone() }
         }
+        ToolAct::Distribute { opening, n, mode, link } => {
+            // the template and the slots as the tool previews them: a wrong one stops here
+            cx.ed.model.distribution_preview(Target::Opening(*opening), *n, *mode)?;
+            cx.declared.insert(("opening".to_string(), *opening));
+            ToolStep::Distribute { opening: *opening, n: *n, mode: *mode, link: *link }
+        }
         ToolAct::SetMaterial { name, look, color, texture, surface } => {
             material_step(&cx.ed.model, name, look.as_deref(), *color, texture.as_ref(), surface)?
         }
@@ -1044,6 +1071,7 @@ pub fn compile_tool(
             ToolStep::ElemType { table: *table, id: *id, to: *to, new_name: new_name.clone() }
         }
         ToolAct::Georef(e) => ToolStep::Georef(e.clone()),
+        ToolAct::LengthUnit(u) => ToolStep::LengthUnit(u.clone()),
         ToolAct::ViewVisibility { view, category, visible } => {
             ToolStep::ViewVisibility { view: *view, category: *category, visible: *visible }
         }

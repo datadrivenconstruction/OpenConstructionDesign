@@ -1254,17 +1254,17 @@ fn roofs_stairs_ceilings_and_mep_segments_carry_base_quantities() {
     ] {
         let (t, _) = export_ifc_with(&m, &opts(schema)).unwrap();
         assert_clean(&t, name);
-        for set in [
-            "Qto_RoofBaseQuantities",
-            "Qto_StairFlightBaseQuantities",
-            "Qto_CoveringBaseQuantities",
-            "Qto_DuctSegmentBaseQuantities",
+        for (set, class) in [
+            ("Qto_RoofBaseQuantities", "IFCROOF"),
+            ("Qto_StairFlightBaseQuantities", "IFCSTAIRFLIGHT"),
+            ("Qto_CoveringBaseQuantities", "IFCCOVERING"),
+            ("Qto_DuctSegmentBaseQuantities", "SEGMENT"),
         ] {
-            assert!(t.contains(&format!("'{set}'")), "{name}: {set}");
+            assert!(sets_on(&t, qto(schema, set), class) > 0, "{name}: {set}");
         }
         let flights = count(&t, "IFCSTAIRFLIGHT");
         assert!(flights > 0, "{name}: the stair has flights");
-        assert_eq!(t.matches("'Qto_StairFlightBaseQuantities'").count(), flights, "{name}");
+        assert_eq!(sets_on(&t, qto(schema, "Qto_StairFlightBaseQuantities"), "IFCSTAIRFLIGHT"), flights, "{name}");
         assert!(quantity(&t, "IFCQUANTITYVOLUME", "NetVolume").iter().all(|v| *v > 0.0));
         let plan = quantity(&t, "IFCQUANTITYAREA", "ProjectedArea");
         assert_eq!(plan.len(), 1, "{name}");
@@ -1277,6 +1277,31 @@ fn roofs_stairs_ceilings_and_mep_segments_carry_base_quantities() {
         let section = quantity(&t, "IFCQUANTITYAREA", "GrossCrossSectionArea");
         assert!(section.iter().any(|a| (a - 0.08).abs() < 1e-9), "{name}: duct 0.4 x 0.2");
     }
+}
+
+/// The quantity set name of `schema`: IFC2X3 has no Qto_ templates, every set is BaseQuantities.
+fn qto(schema: IfcSchema, set: &str) -> &str {
+    if schema == IfcSchema::Ifc2x3 {
+        "BaseQuantities"
+    } else {
+        set
+    }
+}
+
+/// Elements whose class line contains `class` that a property or quantity set named `set` is
+/// assigned to.
+fn sets_on(t: &str, set: &str, class: &str) -> usize {
+    let line = |id: &str| t.lines().find(|l| l.starts_with(&format!("{id}="))).unwrap_or_default();
+    let named = format!("'{set}'");
+    t.lines()
+        .filter(|l| l.contains("=IFCRELDEFINESBYPROPERTIES("))
+        .filter_map(|l| {
+            let body = l.trim_end_matches(");");
+            let (objs, def) = body.rsplit_once(",")?;
+            let objs = objs.rsplit_once("(")?.1.trim_end_matches(')');
+            line(def).contains(&named).then(|| objs.split(',').filter(|o| line(o).contains(class)).count())
+        })
+        .sum()
 }
 
 fn line_of_class<'a>(t: &'a str, class: &str) -> &'a str {
@@ -1313,7 +1338,7 @@ fn names_predefined_types_types_styles_and_standard_psets_of_the_export() {
         // ramp flights and pipes
         let flights = count(&t, "IFCRAMPFLIGHT");
         assert!(flights > 0, "{name}");
-        assert_eq!(t.matches("'Qto_RampFlightBaseQuantities'").count(), flights, "{name}");
+        assert_eq!(sets_on(&t, qto(schema, "Qto_RampFlightBaseQuantities"), "IFCRAMPFLIGHT"), flights, "{name}");
         let outer = property_metres(&t, "OuterDiameter");
         let inner = property_metres(&t, "InnerDiameter");
         assert_eq!((outer.len(), inner.len()), (1, 1), "{name}");
@@ -1482,4 +1507,111 @@ fn a_file_without_a_georeference_stays_without_one() {
     assert_eq!((s.base, s.north_deg, s.scale), ((0.0, 0.0, 0.0), 0.0, 1.0));
     let again = exported(&back);
     assert_eq!((count(&again, "IFCMAPCONVERSION"), count(&again, "IFCPROJECTEDCRS")), (0, 0));
+}
+
+/// Geometry of a model in metres, rounded to a tenth of a millimetre, as sorted text rows.
+fn geometry_rows(m: &Model) -> Vec<String> {
+    let q = |what: &str, sql: &str| -> Vec<String> {
+        let mut st = m.sql().prepare(sql).unwrap();
+        let n = st.column_count();
+        let mut rows: Vec<String> = st
+            .query_map([], |r| {
+                Ok((0..n)
+                    .map(|i| match r.get_ref(i).unwrap() {
+                        rusqlite::types::ValueRef::Real(v) => format!("{:.4}", v),
+                        rusqlite::types::ValueRef::Integer(v) => v.to_string(),
+                        rusqlite::types::ValueRef::Text(t) => String::from_utf8_lossy(t).into_owned(),
+                        _ => String::new(),
+                    })
+                    .collect::<Vec<_>>()
+                    .join(" "))
+            })
+            .unwrap()
+            .map(|r| format!("{what}: {}", r.unwrap()))
+            .collect();
+        rows.sort();
+        rows
+    };
+    let mut out = q("level", "SELECT name, elevation FROM level");
+    out.extend(q("wall", "SELECT ax, ay, bx, by, base_offset, height FROM wall"));
+    out.extend(q("opening", "SELECT along, width, sill, height, kind FROM opening"));
+    out.extend(q("slab", "SELECT x, y FROM slab_vertex"));
+    out.push(format!("room area: {:.3}", room_area(m)));
+    out
+}
+
+#[test]
+fn a_project_in_another_length_unit_has_the_same_geometry_after_import() {
+    use ddc_io::ifc::LengthUnit;
+    let src = house();
+    let metres = {
+        let (t, _) = export_ifc_with(&src, &opts(IfcSchema::Ifc4)).unwrap();
+        let mut back = Model::open(":memory:").unwrap();
+        import_ifc(&mut back, t.as_bytes()).unwrap();
+        geometry_rows(&back)
+    };
+    let mut bad = vec![];
+    for (unit, declared) in [
+        (LengthUnit::Millimetre, ".MILLI.,.METRE."),
+        (LengthUnit::Centimetre, ".CENTI.,.METRE."),
+        (LengthUnit::Foot, "'FOOT'"),
+        (LengthUnit::Inch, "'INCH'"),
+    ] {
+        for schema in [IfcSchema::Ifc4x3, IfcSchema::Ifc4, IfcSchema::Ifc2x3] {
+            let o = IfcOptions { length_unit: Some(unit), ..opts(schema) };
+            let (t, notes) = export_ifc_with(&src, &o).unwrap();
+            if let Some(n) = notes.iter().find(|n| n.contains("length unit")) {
+                bad.push(format!("{unit:?} {schema:?}: {n}"));
+                continue;
+            }
+            if !t.contains(declared) {
+                bad.push(format!("{unit:?} {schema:?}: the unit {declared} is not declared"));
+            }
+            let mut back = Model::open(":memory:").unwrap();
+            import_ifc(&mut back, t.as_bytes()).unwrap();
+            let got = geometry_rows(&back);
+            if got != metres {
+                let diff: Vec<_> = got.iter().zip(&metres).filter(|(a, b)| a != b).take(4).collect();
+                bad.push(format!("{unit:?} {schema:?}: geometry differs: {diff:?} ({} vs {} rows)", got.len(), metres.len()));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+#[test]
+fn the_metre_export_is_unchanged_by_the_length_unit_option() {
+    use ddc_io::ifc::LengthUnit;
+    let src = house();
+    for schema in [IfcSchema::Ifc4x3, IfcSchema::Ifc4, IfcSchema::Ifc2x3] {
+        let (plain, n1) = export_ifc_with(&src, &opts(schema)).unwrap();
+        let (metre, n2) = export_ifc_with(&src, &IfcOptions { length_unit: Some(LengthUnit::Metre), ..opts(schema) }).unwrap();
+        assert!(plain == metre && n1 == n2, "{schema:?}: the metre option changed the file");
+        assert!(plain.contains("IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.)"), "{schema:?}");
+        let (mm, _) = export_ifc_with(&src, &IfcOptions { length_unit: Some(LengthUnit::Millimetre), ..opts(schema) }).unwrap();
+        // the unit assignment names the new unit and the metre stays only for named quantities
+        let assign = mm.lines().find(|l| l.contains("IFCUNITASSIGNMENT(")).unwrap();
+        let id = |needle: &str| mm.lines().find(|l| l.contains(needle)).and_then(|l| l.split('=').next()).unwrap().to_string();
+        let milli = id("IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.)");
+        assert!(assign.contains(&format!("{milli},")) || assign.contains(&format!("{milli})")), "{schema:?}: {assign}");
+        assert!(!assign.contains(&format!("{},", id("IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.)"))), "{schema:?}: {assign}");
+    }
+}
+
+#[test]
+fn the_export_takes_the_project_length_unit_unless_one_is_asked_for() {
+    use ddc_io::ifc::LengthUnit;
+    let mut src = house();
+    let metres = export_ifc_with(&src, &opts(IfcSchema::Ifc4)).unwrap().0;
+    src.set_project_length_unit(Some("mm")).unwrap();
+    let (t, notes) = export_ifc_with(&src, &opts(IfcSchema::Ifc4)).unwrap();
+    assert!(t.contains("IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.)"), "{notes:?}");
+    let mut back = Model::open(":memory:").unwrap();
+    import_ifc(&mut back, t.as_bytes()).unwrap();
+    let mut m0 = Model::open(":memory:").unwrap();
+    import_ifc(&mut m0, metres.as_bytes()).unwrap();
+    assert_eq!(geometry_rows(&back), geometry_rows(&m0));
+    // an explicit unit wins over the project's
+    let (t, _) = export_ifc_with(&src, &IfcOptions { length_unit: Some(LengthUnit::Metre), ..opts(IfcSchema::Ifc4) }).unwrap();
+    assert!(t.contains("IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.)") && !t.contains(".MILLI.,.METRE."));
 }

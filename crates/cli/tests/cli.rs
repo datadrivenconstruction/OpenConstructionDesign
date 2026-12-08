@@ -455,6 +455,31 @@ fn ifc_export_keeps_input_schema_or_the_chosen_one() {
 }
 
 #[test]
+fn ifc_export_takes_the_length_unit_of_the_file() {
+    let d = tmp("ifc_unit");
+    let (ddc_file, _) = fixture(&d);
+    let out = |n: &str| d.join(n);
+    let o = ddc(&["open", s(&ddc_file), "--export", "ifc:mm", s(&out("mm.ifc"))]);
+    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stdout));
+    let t = std::fs::read_to_string(out("mm.ifc")).unwrap();
+    assert!(t.contains("IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.)"), "no millimetre unit");
+    assert!(t.contains("5000.,4000."), "the 5 x 4 m corner is not in millimetres");
+    // the file reads back to the same walls
+    let o = ddc(&["info", s(&out("mm.ifc")), "--json"]);
+    assert_eq!(o.status.code(), Some(0));
+    let v = json(&o);
+    assert_eq!(v["counts"]["wall"], 3, "{v}");
+    assert_eq!(v["levels"][1]["elevation"], 3.0, "{v}");
+    let o = ddc(&["open", s(&ddc_file), "--export", "ifc4:ft", s(&out("ft.ifc"))]);
+    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stdout));
+    assert!(std::fs::read_to_string(out("ft.ifc")).unwrap().contains("'FOOT'"));
+    let o = ddc(&["open", s(&ddc_file), "--export", "ifc:yard", s(&out("y.ifc"))]);
+    assert_eq!(o.status.code(), Some(2));
+    let said = format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr));
+    assert!(said.contains("expected m, mm, cm, ft or in"), "{said}");
+}
+
+#[test]
 fn refuses_to_overwrite_input() {
     let d = tmp("refuse");
     let (ddc_file, ifc) = fixture(&d);

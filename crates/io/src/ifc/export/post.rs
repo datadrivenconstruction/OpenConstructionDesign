@@ -31,6 +31,9 @@ pub struct IfcOptions {
     pub tessellate: bool,
     /// Mass forms as IfcBuildingElementProxy with the form kind as ObjectType.
     pub mass_forms: bool,
+    /// Length unit of the file; the writer's metres are rescaled when it is not the metre.
+    /// `None`: the project's length unit (the metre when it has none).
+    pub length_unit: Option<super::units::LengthUnit>,
 }
 
 /// Lines appended after the existing entities.
@@ -809,6 +812,13 @@ pub(super) fn apply(
         out.push('\n');
     }
     out.push_str(TRAILER);
+    let unit = opts.length_unit.unwrap_or_default();
+    if unit != super::units::LengthUnit::Metre {
+        match super::units::convert(&out, unit) {
+            Ok(t) => out = t,
+            Err(why) => notes.push(format!("length unit {unit:?} not applied, the file stays in metres: {why}")),
+        }
+    }
     Ok((out, notes))
 }
 

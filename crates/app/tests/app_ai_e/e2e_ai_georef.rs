@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! The georeference through the assistant: `set_georef` is a draft until Apply, Apply is one
+//! The georeference and the project unit through the assistant: `set_georef` is a draft until Apply, Apply is one
 //! undo step, the edit reaches the exported IFC, and a refused value changes nothing.
 
 use crate::e2e_ai_common::*;
@@ -69,4 +69,23 @@ fn a_value_the_model_refuses_or_that_changes_nothing_is_an_error() {
     assert_eq!(results.len(), 3, "{results:?}");
     assert!(results.iter().all(|r| r.1), "{results:?}");
     assert!(ed.model.site().unwrap().crs_code.is_empty());
+}
+
+#[test]
+fn the_project_unit_through_the_tool_is_the_one_the_window_stores_and_ifc_follows_it() {
+    let mut ed = walls();
+    assert!(!ifc(&ed.model).contains(".MILLI.,.METRE."), "metres to begin with");
+    let (mut s, provider) = run(&mut ed, vec![tool("set_project_units", json!({"title": "Millimetres", "length_unit": "mm"}))]);
+    let results = tool_results(&provider);
+    assert!(results.iter().all(|r| !r.1), "{results:?}");
+    assert_eq!(ed.model.project_length_unit().unwrap(), None, "a draft never touches the model");
+    apply_and_check(&mut s, &mut ed);
+    // the same stored value the Project information row writes (data_ui tests)
+    assert_eq!(ed.model.project_length_unit().unwrap().as_deref(), Some("mm"));
+    let t = ifc(&ed.model);
+    assert!(t.contains("IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.)"), "the export without a unit takes the project's");
+    ed.undo();
+    assert!(!ifc(&ed.model).contains(".MILLI.,.METRE."));
+    let (_, provider) = run(&mut ed, vec![tool("set_project_units", json!({"title": "Same", "length_unit": "m"}))]);
+    assert!(tool_results(&provider).iter().all(|r| r.1), "the unit the project has is refused");
 }

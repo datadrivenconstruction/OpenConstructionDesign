@@ -34,6 +34,15 @@ pub struct DistTool {
     pub cursor: V2,
 }
 
+/// The tool's one model step, for the hand and the assistant alike: a new distribution from the
+/// template `src`, or the new count and mode of the linked one it belongs to.
+pub fn apply(m: &mut ddc_model::Model, src: i64, n: usize, mode: DistMode, link: bool) -> Result<(), ddc_model::Error> {
+    match m.distribution_of(Target::Opening(src))? {
+        Some(r) => m.set_distribution(r.id, n, mode),
+        None => m.distribute(Target::Opening(src), n, mode, link).map(|_| ()),
+    }
+}
+
 /// Opening under the point: centre on the axis within half-width (or pick radius `r`).
 pub fn opening_at(ed: &Editor, p: V2, r: f64) -> Option<i64> {
     ed.openings
@@ -169,14 +178,7 @@ impl DistTool {
         let skipped = self
             .preview(ed)
             .map_or(0, |p| p.2.iter().filter(|s| s.conflict.is_some()).count());
-        let f = match self.rule {
-            Some(rule) => OpFn(Arc::new(move |m| m.set_distribution(rule, n, mode))),
-            None => OpFn(Arc::new(move |m| {
-                m.distribute(Target::Opening(src), n, mode, link)
-                    .map(|_| ())
-            })),
-        };
-        match ed.run_op(f) {
+        match ed.run_op(OpFn(Arc::new(move |m| apply(m, src, n, mode, link)))) {
             Ok(()) => {
                 // editing the rule leaves conflicting slots empty — count live members
                 let placed = match self.rule {

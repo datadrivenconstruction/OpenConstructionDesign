@@ -8,10 +8,12 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 /// Names in the sources that are not IFC4X3 entities on purpose.
-const ALLOWED: [&str; 3] = [
+const ALLOWED: [&str; 5] = [
     "IFCREL",       // a prefix test (`starts_with`), not an entity
     "IFCDOORSTYLE", // the IFC2X3 spelling of the door type, written only for IFC2X3
     "IFCWINDOWSTYLE",
+    "IFCDOORSTANDARDCASE", // IFC4 spellings the unit rescaler also meets in files it re-reads
+    "IFCWINDOWSTANDARDCASE",
 ];
 
 const SCHEMA: &str = include_str!("../../../data/ifc/IFC4X3_ADD2_DEV_20260526.exp");

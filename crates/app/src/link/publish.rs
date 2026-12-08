@@ -30,6 +30,8 @@ pub struct PublishArgs {
     pub force: bool,
     /// Publish although the assistant filled values no person verified (they go out as notes).
     pub allow_unreviewed: bool,
+    /// Save keys minted for the package into the input file; otherwise it is left as it is.
+    pub in_place: bool,
     /// `D1`..`D5`; the model does not record it.
     pub depth: Option<String>,
     pub name: Option<String>,
@@ -312,6 +314,21 @@ fn build(
     })
 }
 
+/// The keys minted into a copy are journal entries stamped at random. Stamps from the revision id
+/// and the entry, and a rebuilt file without the stale bytes of the random ones, make the copy of
+/// an unchanged input with a fixed identity the same bytes on every run.
+fn fix_key_stamps(copy: &Path, top: i64, revision_id: &str) -> Result<(), ddc_model::Error> {
+    let m = ddc_model::Model::open(&copy.to_string_lossy())?;
+    let seqs: Vec<i64> = m.sql().prepare("SELECT seq FROM op WHERE seq > ?1")?.query_map([top], |r| r.get(0))?.collect::<Result<_, _>>()?;
+    for seq in seqs {
+        // FNV-1a: the same in every build, unlike the std hasher
+        let h = format!("{revision_id}|{seq}").bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3));
+        m.sql().execute("UPDATE op SET stamp = ?1 WHERE seq = ?2", [(h >> 1) as i64 | 1, seq])?;
+    }
+    m.sql().execute_batch("VACUUM")?;
+    Ok(())
+}
+
 /// A package built in memory, before anything is written.
 struct Packed {
     zip: Vec<u8>,
@@ -338,6 +355,7 @@ fn assemble(
 ) -> Result<Packed, PubError> {
     let internal = |m: String| PubError { kind: "internal", msg: m, details: None };
     let clean_on_open = !ed.is_dirty();
+    let journal_top = ed.model.op_top().map_err(|e| internal(e.to_string()))?;
     // checks before anything is built: quantities of a model that fails them must not reach the ERP
     let t = Instant::now();
     let (stop, rest) = super::qa::run(&ed.model, a.allow_unreviewed).map_err(|e| internal(format!("checks: {e}")))?;
@@ -375,12 +393,19 @@ fn assemble(
     // in memory (the page) the keys stay in the open model and the bytes come from it
     let (keys_saved, model_bytes) = match work {
         Some(work) => {
-            let saved = clean_on_open && ed.is_dirty() && !ed.project.read_only() && {
+            let minted = clean_on_open && ed.is_dirty();
+            if minted && !a.in_place {
+                notes.push(json!({"step": "model", "what": format!("element keys minted for the package only: {} is left as it is (--in-place saves them)", a.file.display())}));
+            }
+            let saved = minted && a.in_place && !ed.project.read_only() && {
                 ed.save_project().map_err(|e| PubError { kind: "output", msg: format!("saving the minted keys into {}: {e}", a.file.display()), details: None })?;
                 true
             };
             let copy = work.join("model.ddc");
             ed.save_project_as(&copy).map_err(|e| PubError { kind: "output", msg: format!("model copy: {e}"), details: None })?;
+            if minted && !saved {
+                fix_key_stamps(&copy, journal_top, revision_id).map_err(|e| internal(format!("model copy: {e}")))?;
+            }
             (saved, std::fs::read(&copy).map_err(|e| internal(format!("model copy: {e}")))?)
         }
         None => (false, ed.model.to_bytes().map_err(|e| internal(format!("model: {e}")))?),

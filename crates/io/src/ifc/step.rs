@@ -17,10 +17,11 @@ pub(crate) const TRAILER: &str = "ENDSEC;\nEND-ISO-10303-21;\n";
 
 /// Everything before the first entity line.
 pub(crate) fn header(file_name: &str, schema: IfcSchema, stamp: &str) -> String {
-    let view = if schema == IfcSchema::Ifc2x3 {
-        "CoordinationView_V2.0"
-    } else {
-        "ReferenceView_V1.2"
+    // Reference View 1.2 is an IFC4 view: IFC4.3 names its own
+    let view = match schema {
+        IfcSchema::Ifc2x3 => "CoordinationView_V2.0",
+        IfcSchema::Ifc4 => "ReferenceView_V1.2",
+        IfcSchema::Ifc4x3 => "ReferenceView",
     };
     let name = text(file_name);
     let schema = schema.header_name();

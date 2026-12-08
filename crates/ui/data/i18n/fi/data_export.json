@@ -50,6 +50,7 @@
  "data_export.dwgpick.layer": "Taso {layer}: valittuja kohteita {n}",
  "data_export.info.doc_lang_ui": "Kuten käyttöliittymä",
  "data_export.info.doc_lang": "Piirustuksen kieli",
+ "data_export.info.length_unit": "Pituusyksikkö (IFC)",
  "data_export.info.scale": "Kartan mittakaava",
  "data_export.info.crs_code": "KJ-koodi",
  "data_export.info.crs_name": "KJ-nimi",

@@ -62,6 +62,12 @@ fn fixture(id: &str) -> (Editor, i64) {
         }
         "scope_set_intent" => work(),
         "add_revision_cloud" => (revised(walls()), 0),
+        "distribute_openings" => {
+            let mut ed = walls();
+            let wall: i64 = ed.model.sql().query_row("SELECT id FROM wall ORDER BY id", [], |r| r.get(0)).unwrap();
+            let door = add_door(&mut ed, wall, 2.0);
+            (ed, door)
+        }
         "trim_lines" | "extend_line" | "align_line" => {
             let mut ed = walls();
             let level = ed.level;
@@ -311,6 +317,9 @@ fn scenario(id: &str, ed: &Editor, panel: i64) -> Vec<Script> {
             id,
             json!({"title": "Own type", "ref": format!("wall:{wall}"), "new_type_name": "Wall own"}),
         )],
+        "distribute_openings" => {
+            vec![tool(id, json!({"title": "Spread", "opening": format!("door:{panel}"), "count": 3}))]
+        }
         _ => modify_scenario(id, wall, ed.level),
     }
 }
@@ -362,6 +371,7 @@ fn modify_scenario(id: &str, wall: i64, level: i64) -> Vec<Script> {
         "edit_level" => json!({"level": format!("level:{level}"), "elevation": 0.5}),
         "set_georef" => json!({"eastings": 500000.0, "northings": 5600000.0, "rotation": 15.0,
             "scale": 0.9996, "crs": "EPSG:25832"}),
+        "set_project_units" => json!({"length_unit": "ft"}),
         "set_view_visibility" => json!({"view": format!("level:{level}"), "category": "wall", "visible": false}),
         "set_view_crop" => json!({"view": format!("level:{level}"), "crop": [0.0, 0.0, 5.0, 5.0]}),
         "set_value_source" => json!({"ref": format!("level:{level}"), "name": "elevation",
@@ -369,7 +379,7 @@ fn modify_scenario(id: &str, wall: i64, level: i64) -> Vec<Script> {
         _ => return vec![],
     };
     let mut a = json!({"title": id, "target": w});
-    if id.ends_with("_level") || id.starts_with("set_view_") || id == "set_value_source" || id == "set_georef" {
+    if id.ends_with("_level") || id.starts_with("set_view_") || id == "set_value_source" || id == "set_georef" || id == "set_project_units" {
         a = json!({"title": id});
     }
     for (k, v) in args.as_object().unwrap() {

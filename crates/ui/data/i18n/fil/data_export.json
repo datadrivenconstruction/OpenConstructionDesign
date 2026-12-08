@@ -50,6 +50,7 @@
  "data_export.dwgpick.layer": "Layer {layer}: napiling primitive {n}",
  "data_export.info.doc_lang_ui": "Gaya ng interface",
  "data_export.info.doc_lang": "Wika ng drawing",
+ "data_export.info.length_unit": "Yunit ng haba (IFC)",
  "data_export.info.scale": "Sukat ng mapa",
  "data_export.info.crs_code": "Code ng CRS",
  "data_export.info.crs_name": "Pangalan ng CRS",

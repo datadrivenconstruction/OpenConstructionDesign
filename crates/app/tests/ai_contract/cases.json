@@ -1220,6 +1220,21 @@
   "writes": true
  },
  {
+  "id": "distribute_openings",
+  "base": "house",
+  "calls": [
+   {
+    "tool": "distribute_openings",
+    "args": {
+     "title": "Distribute",
+     "opening": "door:{door}",
+     "count": 3
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
   "id": "flip_openings",
   "base": "house",
   "calls": [
@@ -1353,6 +1368,20 @@
      "northings": 5335000.0,
      "rotation": 20.0,
      "crs": "EPSG:32632"
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
+  "id": "set_project_units",
+  "base": "house",
+  "calls": [
+   {
+    "tool": "set_project_units",
+    "args": {
+     "title": "Millimetres",
+     "length_unit": "mm"
     }
    }
   ],
