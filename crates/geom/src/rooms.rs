@@ -58,7 +58,9 @@ impl Snap {
         let mut best: Option<(f64, u32)> = None;
         for dx in -1..=1 {
             for dy in -1..=1 {
-                for &i in self.grid.get(&(kx + dx, ky + dy)).into_iter().flatten() {
+                // a far-off point saturates its key at the i64 range
+                let cell = (kx.saturating_add(dx), ky.saturating_add(dy));
+                for &i in self.grid.get(&cell).into_iter().flatten() {
                     let d = (self.pts[i as usize] - p).len();
                     if d <= self.tol && best.is_none_or(|b| (d, i) < b) {
                         best = Some((d, i));
@@ -406,6 +408,15 @@ fn faces(pts: &[V2], edges: &[(u32, u32)], walls: &[&Vec<V2>], t: f64) -> Arrang
 mod tests {
     use super::*;
     use crate::layered::{join, layer_footprints, Layer, Strip};
+
+    #[test]
+    fn a_far_off_point_snaps_without_overflow() {
+        let mut s = Snap { pts: vec![], grid: HashMap::new(), tol: 0.001 };
+        let far = v2(1e300, -1e300);
+        assert_eq!(s.id(far), 0);
+        assert_eq!(s.id(far), 0);
+        assert_eq!(s.id(v2(0.0, 0.0)), 1);
+    }
 
     #[test]
     fn separator_splits_region_and_spur_is_ignored() {
