@@ -83,6 +83,20 @@ fn problems(lang: Lang, screen: (f32, f32), id: Option<&str>) -> BTreeSet<String
             None => out.insert(format!("elided {t:?}")),
         };
     }
+    if !p.elided.is_empty() {
+        // diagnostic only: does the cut go away once the frame settles?
+        let mut q = step(&mut app, &ctx, &mut th, screen, vec![]);
+        for _ in 0..10 {
+            q = step(&mut app, &ctx, &mut th, screen, vec![]);
+        }
+        for t in &p.elided {
+            let span = p.spans.iter().find(|(s, _)| s == t).map(|(_, r)| *r);
+            let clip = p.clips.iter().find(|(b, _)| span.is_some_and(|r| r.expand(1.0).contains_rect(*b))).map(|(_, c)| *c);
+            let later = q.elided.contains(t);
+            let span2 = q.spans.iter().find(|(s, _)| s == t).map(|(_, r)| *r);
+            eprintln!("QALDIAG elided [{id:?}] {t:?} span={span:?} clip={clip:?} after13={later} span13={span2:?}");
+        }
+    }
     // the bottom-most control of each scroll viewport: if scrolling reaches it, all above do
     let mut deepest: Vec<(egui::Rect, u64, String, egui::Rect)> = vec![];
     for c in &p.controls {
