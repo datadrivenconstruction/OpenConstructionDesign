@@ -12,6 +12,7 @@ mod e2e_ai_body_height;
 mod e2e_ai_bulk;
 mod e2e_ai_edit_parity;
 mod e2e_ai_em28;
+mod e2e_ai_parity_em28;
 mod e2e_ai_edit_parity_2;
 mod e2e_click_edit;
 mod e2e_wall_editor;
