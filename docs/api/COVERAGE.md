@@ -141,7 +141,7 @@ Every interactive command is one row below, with one of these kinds.
 | `ctx.floor.clean_outline` | gap | `m.apply_slab_outline_cleanup` | cleans slab outline after preview |
 | `ctx.floor.link_accept` | gap | `m.accept_lost_edges` | accepts lost boundary links |
 | `ctx.floor.link_unlink` | gap | `m.unlink_boundary_edges` | unlinks slab boundary edges |
-| `ctx.floor.shape` | gap | `m.set_slab_shape` | edits slab shape |
+| `ctx.floor.shape` | api | `elem_set:slab.shape` | edits slab shape (vertex, point and line elevations, drain) |
 | `ctx.floor.sketch` | gap | `sketch_mode` | edits slab boundary sketch |
 | `ctx.mep.fitting` | api | `insert_mep_fitting` | transition or end cap on one run |
 | `ctx.shaft.clean_outline` | gap | `m.apply_shaft_outline_cleanup` | cleans shaft outline after preview |
