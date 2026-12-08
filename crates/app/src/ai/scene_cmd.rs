@@ -488,6 +488,17 @@ fn names_of(m: &Model, sql: &str, level: i64) -> Vec<String> {
     st.query_map([level], |r| r.get(0)).map(|r| r.flatten().collect()).unwrap_or_default()
 }
 
+/// Rooms on a level: id, name, point and the sketched outline when there is one.
+fn old_rooms(m: &Model, level: i64) -> Vec<(i64, String, P2, Option<Vec<P2>>)> {
+    let q = "SELECT id, COALESCE(name, ''), px, py FROM room WHERE level=?1 ORDER BY id";
+    let Ok(mut st) = m.sql().prepare(q) else { return vec![] };
+    let rows: Vec<(i64, String, P2)> = st
+        .query_map([level], |r| Ok((r.get(0)?, r.get(1)?, (r.get(2)?, r.get(3)?))))
+        .map(|r| r.flatten().collect())
+        .unwrap_or_default();
+    rows.into_iter().map(|(id, name, at)| (id, name, at, m.room_outline(id).ok().flatten())).collect()
+}
+
 fn old_walls(m: &Model, level: i64) -> Vec<(i64, P2, P2)> {
     let q = "SELECT id, ax, ay, bx, by FROM wall WHERE level=?1 AND COALESCE(bulge, 0)=0 ORDER BY id";
     let Ok(mut st) = m.sql().prepare(q) else { return vec![] };
@@ -720,6 +731,25 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
                     a.idx
                 );
                 p.add(format!("rooms[{}].polygon", b.idx), why);
+            }
+        }
+    }
+    // rooms already on a merged level: by their sketched outline, else by their point
+    for r in &rooms {
+        let Lv::Old(id) = r.lv else { continue };
+        if replaced.contains(&id) {
+            continue;
+        }
+        for (rid, name, at, outline) in old_rooms(m, id) {
+            let hit = match &outline {
+                Some(o) => overlap(&r.polygon, o),
+                None => strictly_inside(&r.polygon, at),
+            };
+            if hit {
+                let why = format!(
+                    "overlaps room {name:?} (room:{rid}) already on the level: share its edge instead, or replace the level"
+                );
+                p.add(format!("rooms[{}].polygon", r.idx), why);
             }
         }
     }
