@@ -2139,6 +2139,14 @@ fn merge_copy() -> Schema {
     ])
 }
 
+fn check_ids() -> Schema {
+    obj(vec![
+        ("path", opt(desc("A .ids file; without it the IDS loaded on the Checks tab", str_max(1000)))),
+        ("spec", opt(desc("One specification only, by its name", str_max(500)))),
+        ("limit", opt(desc("Failing elements listed per specification", int_range(0, 200)))),
+    ])
+}
+
 fn load_requirements() -> Schema {
     let row = obj(vec![
         ("category", str_max(80)),
@@ -2638,6 +2646,7 @@ static CATALOG: &[ToolSpec] = &[
     propose(MASS_TO_FAMILY, MASS_TO_FAMILY_HELP, mass_to_family).plan_item(),
     propose(MAKE_FAMILY, MAKE_FAMILY_HELP, make_family).plan_item().with_effect(Effect::Overwrites).at_version(2),
     read("check_requirements", "Check the loaded information requirements: per category how many elements comply (198 of 202) and what is missing or invalid, with finding references for apply_fix. Only presence and form of values are checked: passing is not proof of code compliance.", check_requirements),
+    read("check_ids", "Check the model against a buildingSMART IDS 1.0 file (entity, attribute, property, classification, material and partOf facets with enumeration, pattern, bounds and length restrictions): per specification how many applicable elements pass, and per failing element which requirement is missing, wrong or prohibited. Elements are seen as the IFC export names them. Passing is not proof of code compliance.", check_ids),
     read("requirements_report", "The loaded information requirements and the failing elements per category and parameter; `export` offers the report as a workbook the person saves. Passing is not proof of code compliance.", requirements_report),
     propose(
         "create_drawing_set",
@@ -3074,6 +3083,7 @@ mod tests {
     // adds one line here and no shared count changes.
     const CONTRACT_READS: &[&str] = &[
         "set_3d_view",
+        "check_ids",
         "elem_describe",
         "render_sheet",
         "mark_checkpoint",
@@ -3476,6 +3486,8 @@ mod tests {
         ok("find_missing", json!({ "category": "door", "param": "Fire rating" }));
         ok("check_requirements", json!({ "scope": { "level": 2 }, "cat": "window" }));
         ok("requirements_report", json!({ "limit": 20, "export": true }));
+        ok("check_ids", json!({ "path": "client.ids", "spec": "Walls", "limit": 10 }));
+        bad("check_ids", json!({ "limit": 500 }));
         ok(
             "load_requirements",
             json!({ "text": "windows need a rating", "rows": [

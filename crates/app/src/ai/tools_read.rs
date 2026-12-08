@@ -75,6 +75,7 @@ pub const HANDLERS: &[(&str, Handler)] = &[
     ("find_missing", find_missing),
     ("check_requirements", check_requirements),
     ("requirements_report", requirements_report),
+    ("check_ids", super::ids_tool::check_ids),
 ];
 
 /// "N of M lack X": the gaps as refs and a frozen set, which the fill targets as `{"set": id}`.

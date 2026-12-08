@@ -96,6 +96,7 @@ pub struct Checks {
     failed: bool,
     pub reqs: super::requirements::Reqs,
     pub norms: super::norms::Norms,
+    pub ids: super::ids::IdsState,
 }
 
 impl Checks {
@@ -250,6 +251,8 @@ pub fn tab(
                 ui.separator();
                 super::norms::section(ui, &mut st.checks.norms, cx, acts, hot);
                 ui.separator();
+                super::ids::section(ui, &mut st.checks.ids, cx, acts, hot);
+                ui.separator();
                 view(ui, &st.checks, cx.th, cx.cat, units::active_units(), acts, hot)
             })
             .inner;
@@ -267,6 +270,8 @@ pub fn tab(
             super::requirements::section(ui, &mut st.checks.reqs, cx, acts, hot);
             ui.separator();
             super::norms::section(ui, &mut st.checks.norms, cx, acts, hot);
+            ui.separator();
+            super::ids::section(ui, &mut st.checks.ids, cx, acts, hot);
         });
     ui.separator();
     if view(
