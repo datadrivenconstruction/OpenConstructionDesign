@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Handler of `create_views`: the compass elevations, a sheet copy, the plan sheets per level and
-//! a drafting view through the `Model` calls of the view commands (`Editor::add_compass`,
-//! `sheet_view::duplicate`, `sheet_view::level_sheets`, `drafting_view::create`). One plan item; Apply is one undo step.
+//! Handler of `create_views`: the compass elevations, a sheet copy, the plan sheets per level, a
+//! drafting view and the sheet list through the `Model` calls of the view commands
+//! (`Editor::add_compass`, `sheet_view::duplicate`, `sheet_view::level_sheets`,
+//! `drafting_view::create`, Place sheet list). One plan item; Apply is one undo step.
 
 use super::modify_cmds::{add_op, bad};
 use super::modify_plan::{Made, ToolAct};
@@ -21,6 +22,7 @@ pub enum ViewsStep {
     DuplicateSheet { sheet: i64, views: bool, copy: String },
     LevelSheets(crate::sheet_view::LevelSheets),
     Drafting { name: String },
+    SheetList(ddc_model::SchedulePlace),
 }
 
 impl ViewsStep {
@@ -32,6 +34,7 @@ impl ViewsStep {
             }
             ViewsStep::DuplicateSheet { sheet, views, copy } => Ok(vec![("sheet", m.duplicate_sheet(*sheet, *views, copy)?)]),
             ViewsStep::LevelSheets(p) => Ok(p.add_in(m)?.into_iter().map(|id| ("sheet", id)).collect()),
+            ViewsStep::SheetList(p) => Ok(vec![("schedule_place", m.add_schedule_place(p)?)]),
             ViewsStep::Drafting { name } => {
                 Ok(vec![("drafting", m.add_drafting(name, crate::drafting_view::DEFAULT_SCALE)?)])
             }
@@ -97,6 +100,15 @@ fn step_of(c: &Core, a: &J) -> Result<ViewsStep, String> {
             let name = m.drafting_free_name(&base).map_err(|e| e.to_string())?;
             Ok(ViewsStep::Drafting { name })
         }
+        Some("sheet_list") => {
+            if !a["views"].is_null() {
+                return Err(bad("views", "only duplicate_sheet takes it"));
+            }
+            let sheet = sheet_of(c, a)?;
+            let pos = crate::sheet_view::sheet_list_spot(&c.ed, sheet);
+            let schedule = ddc_io::sheets::SHEET_LIST.to_string();
+            Ok(ViewsStep::SheetList(ddc_model::SchedulePlace { sheet, schedule, pos }))
+        }
         Some("level_sheets") => {
             if !a["views"].is_null() {
                 return Err(bad("views", "only duplicate_sheet takes it"));
@@ -117,7 +129,7 @@ fn step_of(c: &Core, a: &J) -> Result<ViewsStep, String> {
             };
             Ok(ViewsStep::DuplicateSheet { sheet, views, copy: crate::sheet_view::dup_copy_word(crate::ui_is_ru()) })
         }
-        _ => Err(bad("action", "needs elevations, duplicate_sheet, level_sheets or drafting")),
+        _ => Err(bad("action", "needs elevations, duplicate_sheet, level_sheets, drafting or sheet_list")),
     }
 }
 

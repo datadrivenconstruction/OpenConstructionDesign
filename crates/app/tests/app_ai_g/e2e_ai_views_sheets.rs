@@ -115,6 +115,18 @@ fn a_drafting_view_matches_the_new_drafting_view_command() {
     });
 }
 
+#[test]
+fn the_sheet_list_matches_place_sheet_list() {
+    let sheet = sheet_of(&with_sheet());
+    for args in [json!({"title": "List", "action": "sheet_list", "sheet": "B-101"}), json!({"title": "List", "action": "sheet_list"})] {
+        same_as_hand(with_sheet, "sheet list", args, |ed| {
+            let at = sheet_view::sheet_list_spot(ed, sheet);
+            let list = sheet_view::Payload::Schedule(ddc_io::sheets::SHEET_LIST.to_string());
+            sheet_view::place(ed, sheet, &list, at, 0.0).unwrap();
+        });
+    }
+}
+
 fn code_of(text: &str) -> ErrorCode {
     registry::error_of(&ToolOutcome::error(text)).expect("an error").code
 }
@@ -134,6 +146,9 @@ fn calls_that_cannot_apply_are_coded_and_leave_the_model_alone() {
         (with_sheet, json!({"action": "print"}), ErrorCode::InvalidArgs, Some("args.action")),
         (with_sheet, json!({"action": "level_sheets"}), ErrorCode::NoEffect, None),
         (walls, json!({"action": "drafting", "views": true}), ErrorCode::InvalidArgs, Some("args.views")),
+        (walls, json!({"action": "sheet_list"}), ErrorCode::InvalidArgs, Some("args.sheet")),
+        (with_sheet, json!({"action": "sheet_list", "sheet": "Z-999"}), ErrorCode::InvalidArgs, Some("args.sheet")),
+        (with_sheet, json!({"action": "sheet_list", "views": true}), ErrorCode::InvalidArgs, Some("args.views")),
         (walls, json!({"action": "drafting", "name": " "}), ErrorCode::InvalidArgs, Some("args.name")),
         (with_sheet, json!({"action": "duplicate_sheet", "name": "Copy"}), ErrorCode::InvalidArgs, Some("args.name")),
         (walls, json!({"action": "level_sheets", "views": false}), ErrorCode::InvalidArgs, Some("args.views")),

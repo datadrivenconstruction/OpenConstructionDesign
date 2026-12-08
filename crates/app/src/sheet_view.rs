@@ -2649,17 +2649,21 @@ fn free_spot(w: f64, h: f64, placed: &[[f64; 4]]) -> (f64, f64) {
     (30.0, h - 15.0)
 }
 
-fn cmd_place_sheet_list(app: &mut EditorApp) {
-    let Some(sheet) = active_or_new(app) else {
-        return;
-    };
-    let ru = app.sh.cat.lang == Lang::Ru;
-    let ed = &mut app.ed;
+/// Where "Place sheet list" puts the list on `sheet`: the first free spot from the top left.
+pub fn sheet_list_spot(ed: &Editor, sheet: i64) -> (f64, f64) {
     let paper = paper_of(ed, sheet);
     let placed: Vec<[f64; 4]> = with(|st| composed(st, ed, sheet))
         .map(|c| c.placed.iter().map(|p| p.rect).collect())
         .unwrap_or_default();
-    let at = free_spot(paper.0, paper.1, &placed);
+    free_spot(paper.0, paper.1, &placed)
+}
+
+fn cmd_place_sheet_list(app: &mut EditorApp) {
+    let Some(sheet) = active_or_new(app) else {
+        return;
+    };
+    let ed = &mut app.ed;
+    let at = sheet_list_spot(ed, sheet);
     let item = Payload::Schedule(io::SHEET_LIST.to_string());
     if let Err(e) = place(ed, sheet, &item, at, 0.0) {
         app.sh.toasts.push(Level::Error, e, None);
