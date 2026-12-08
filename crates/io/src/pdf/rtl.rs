@@ -112,10 +112,52 @@ fn mirror(c: char) -> char {
     }
 }
 
+const LRI: char = '\u{2066}';
+const PDI: char = '\u{2069}';
+
+/// Puts a number that follows Arabic text (digits with `- . / : ,` between them: a date, a time, a decimal,
+/// a range) into a left-to-right isolate. After an Arabic letter the bidi rules turn digits into Arabic numerals and
+/// the separators between them into neutrals, which then read right to left: 2020-01-10 came out as 10-01-2020.
+/// After Hebrew or Latin the standard rules keep a number whole, and its place in the line stays theirs.
+fn isolate_numbers(line: &str) -> String {
+    let cs: Vec<char> = line.chars().collect();
+    let mut out = String::with_capacity(line.len() + 8);
+    use unicode_bidi::{bidi_class, BidiClass};
+    let (mut i, mut after_arabic) = (0, false);
+    while i < cs.len() {
+        if !cs[i].is_ascii_digit() || !after_arabic {
+            match bidi_class(cs[i]) {
+                BidiClass::AL => after_arabic = true,
+                BidiClass::L | BidiClass::R => after_arabic = false,
+                _ => {}
+            }
+            out.push(cs[i]);
+            i += 1;
+            continue;
+        }
+        let mut j = i;
+        while j < cs.len() {
+            let joins = matches!(cs[j], '-' | '.' | '/' | ':' | ',') && cs.get(j + 1).is_some_and(|c| c.is_ascii_digit());
+            if cs[j].is_ascii_digit() || joins {
+                j += 1;
+            } else {
+                break;
+            }
+        }
+        out.push(LRI);
+        out.extend(&cs[i..j]);
+        out.push(PDI);
+        i = j;
+    }
+    out
+}
+
 /// Visual (left-to-right drawing) order of one line of logical text; `base_rtl` is the paragraph direction.
 pub fn reorder_line(line: &str, base_rtl: bool) -> String {
     use unicode_bidi::{BidiInfo, Level};
     let level = if base_rtl { Level::rtl() } else { Level::ltr() };
+    let isolated = isolate_numbers(line);
+    let line = isolated.as_str();
     let info = BidiInfo::new(line, Some(level));
     let mut out = String::with_capacity(line.len());
     for para in &info.paragraphs {
@@ -123,13 +165,14 @@ pub fn reorder_line(line: &str, base_rtl: bool) -> String {
         for run in runs {
             let seg = &line[run.clone()];
             if !levels[run.start].is_rtl() {
-                out.push_str(seg);
+                out.extend(seg.chars().filter(|c| !matches!(*c, LRI | PDI)));
                 continue;
             }
             // reverse clusters, not code points: a mark must stay after its base letter
             let mut clusters: Vec<String> = Vec::new();
             for c in seg.chars() {
                 match clusters.last_mut() {
+                    _ if matches!(c, LRI | PDI) => {}
                     Some(last) if is_mark(c) => last.push(c),
                     _ => clusters.push(mirror(c).to_string()),
                 }
