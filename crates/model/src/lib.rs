@@ -595,8 +595,8 @@ pub use area_std::{AreaMethod, AreaReport, RoomArea, StoreyArea, UseArea};
 pub use finishes::{FinishSource, RoomFinish, FINISH_PARAMS};
 pub use views3d::{CategoryRule, View3dCamera, View3dSpec};
 pub use walls::{
-    check_bulge, join_tolerant, parse_top_profile, top_profile_text, ElementWarning, LayerSpec,
-    Lean, OpeningSpec, Swing, WallSpec,
+    check_bulge, join_tolerant, parse_top_profile, top_profile_text, wall_offset0_or_centred, ElementWarning,
+    LayerSpec, Lean, OpeningSpec, Swing, WallSpec,
 };
 pub use wall_spline::{SplineLayerQty, SplineWallSpec, MAX_PIECES, SPLINE_TOL, SPLINE_TOL_RANGE};
 pub use zones::ZoneSpec;

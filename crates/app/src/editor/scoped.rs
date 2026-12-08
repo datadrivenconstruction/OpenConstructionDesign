@@ -144,10 +144,10 @@ impl Editor {
     /// Axis box of a straight wall widened by half its thickness (the strip is centred on the
     /// axis) and `PAD`.
     fn wall_box(&self, w: &Wall) -> [f64; 4] {
-        let r = self
-            .type_by_id(w.wall_type)
-            .map_or(0.05, |t| t.thickness() / 2.0)
-            + PAD;
+        // the body lies where its location line and offset put it, not always around the axis
+        let total = self.type_by_id(w.wall_type).map_or(0.1, |t| t.thickness());
+        let off = ddc_model::wall_offset0_or_centred(w.offset0, total);
+        let r = off.abs().max((off + total).abs()) + PAD;
         [
             w.a.x.min(w.b.x) - r,
             w.a.y.min(w.b.y) - r,
