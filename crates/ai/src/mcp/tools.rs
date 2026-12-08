@@ -132,6 +132,85 @@ fn with_handle(mut schema: J) -> J {
 }
 
 /// Stable order, so that clients can keep it in a prompt cache.
+/// The compact list (`?tools=compact` on the endpoint): the chat's core tools, the tools that
+/// exist only here, and three that find, describe and call every other one by name.
+pub const FIND_TOOLS: &str = "find_tools";
+pub const DESCRIBE_TOOL: &str = "describe_tool";
+pub const CALL_TOOL: &str = "call_tool";
+const FIND_MAX: usize = crate::limits::MCP_FIND.us();
+
+pub fn is_meta(name: &str) -> bool {
+    [FIND_TOOLS, DESCRIBE_TOOL, CALL_TOOL].contains(&name)
+}
+
+pub fn compact_list_json() -> &'static J {
+    static LIST: OnceLock<J> = OnceLock::new();
+    LIST.get_or_init(|| {
+        let all = list_json().as_array().expect("the list is an array");
+        let core = crate::toolset::core();
+        let mut tools: Vec<J> = all
+            .iter()
+            .filter(|t| {
+                let n = t["name"].as_str().unwrap_or("");
+                core.iter().any(|c| c == n) || ONLY_HERE.iter().any(|s| s.name == n)
+            })
+            .cloned()
+            .collect();
+        let read = json!({"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false});
+        tools.push(json!({"name": FIND_TOOLS,
+            "description": format!("Find editor tools by words of the task (wall, door width, schedule, IFC); at most {FIND_MAX} names with a summary each. Without words: the tool groups. Then describe_tool for the inputs and call_tool to run it."),
+            "inputSchema": {"type": "object", "properties": {"query": {"type": "string", "maxLength": 200}}, "additionalProperties": false},
+            "annotations": read}));
+        tools.push(json!({"name": DESCRIBE_TOOL,
+            "description": "The full description, input schema and hints of one editor tool by name.",
+            "inputSchema": {"type": "object", "properties": {"name": {"type": "string", "maxLength": 80}}, "required": ["name"], "additionalProperties": false},
+            "annotations": read}));
+        tools.push(json!({"name": CALL_TOOL,
+            "description": "Run one editor tool by name with its arguments, exactly as if it were listed: the same checks, drafts and refusals.",
+            "inputSchema": {"type": "object", "properties": {"name": {"type": "string", "maxLength": 80}, "arguments": {"type": "object"}}, "required": ["name"], "additionalProperties": false},
+            "annotations": {"readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": false}}));
+        J::Array(tools)
+    })
+}
+
+/// `find_tools`: tools whose name, summary or group match most words of the query.
+pub fn find_tools(query: &str) -> J {
+    let words: Vec<String> = query
+        .to_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| w.len() > 1)
+        .map(str::to_string)
+        .collect();
+    if words.is_empty() {
+        let groups: Vec<J> = crate::toolset::groups()
+            .iter()
+            .map(|g| json!({"group": g.name, "about": g.about, "tools": g.tools.len()}))
+            .collect();
+        return json!({"groups": groups});
+    }
+    let mut hits: Vec<(usize, &str, J)> = vec![];
+    for t in list_json().as_array().expect("the list is an array") {
+        let name = t["name"].as_str().unwrap_or("");
+        let summary = t["description"].as_str().unwrap_or("");
+        let group = crate::toolset::group_of(name).unwrap_or("");
+        let hay = format!("{} {} {}", name.replace('_', " "), summary, group).to_lowercase();
+        let score = words.iter().filter(|w| hay.contains(w.as_str())).count();
+        if score > 0 {
+            let short: String = summary.split(". ").next().unwrap_or(summary).chars().take(160).collect();
+            hits.push((score, name, json!({"name": name, "group": group, "summary": short})));
+        }
+    }
+    hits.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(b.1)));
+    let total = hits.len();
+    let tools: Vec<J> = hits.into_iter().take(FIND_MAX).map(|h| h.2).collect();
+    json!({"tools": tools, "matched": total})
+}
+
+/// `describe_tool`: the entry the full list has for this name.
+pub fn describe_tool(name: &str) -> Option<J> {
+    list_json().as_array()?.iter().find(|t| t["name"] == name).cloned()
+}
+
 pub fn list_json() -> &'static J {
     static LIST: OnceLock<J> = OnceLock::new();
     LIST.get_or_init(|| {

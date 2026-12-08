@@ -36,6 +36,8 @@ pub struct Client {
     pub port: u16,
     pub token: String,
     pub name: String,
+    /// The endpoint with its query, `/mcp` unless a test asks for another list.
+    pub path: String,
 }
 
 impl Client {
@@ -44,6 +46,7 @@ impl Client {
             port,
             token: token.into(),
             name: "test-agent".to_string(),
+            path: "/mcp".to_string(),
         }
     }
 
@@ -109,7 +112,7 @@ impl Client {
         if let Some(name) = params["name"].as_str() {
             headers.push(("Mcp-Name".to_string(), name.to_string()));
         }
-        self.raw("POST", "/mcp", &headers, body.as_bytes())
+        self.raw("POST", &self.path, &headers, body.as_bytes())
     }
 
     /// `(parsed reply text, isError)`; panics on anything but a tool result.

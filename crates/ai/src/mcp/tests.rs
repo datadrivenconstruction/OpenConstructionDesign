@@ -818,6 +818,7 @@ fn the_stdio_bridge_carries_both_eras_and_needs_the_token() {
         &StdioConfig {
             port: c.port,
             token: Secret::new(TOKEN),
+            compact: false,
         },
         &mut input.as_bytes(),
         &mut out,
@@ -846,6 +847,7 @@ fn the_stdio_bridge_carries_both_eras_and_needs_the_token() {
     let wrong = StdioConfig {
         port: c.port,
         token: Secret::new("wrong"),
+        compact: false,
     };
     run(&wrong, &mut format!("{discover}\n").as_bytes(), &mut out).unwrap();
     let reply: J = serde_json::from_slice(&out).unwrap();
@@ -868,6 +870,7 @@ fn the_stdio_bridge_reports_an_editor_that_is_off() {
         &StdioConfig {
             port,
             token: Secret::new(TOKEN),
+            compact: false,
         },
         &mut line.as_bytes(),
         &mut out,
