@@ -145,3 +145,52 @@ fn a_types_call_adds_all_its_types_or_none_and_reads_the_offered_fields() {
     assert_eq!(scalar(&ed, base), 1200);
     assert_eq!(scalar(&ed, "SELECT count(*) FROM member_type WHERE name = 'Pier'"), 1);
 }
+
+/// The opening rows and their outline sketch, as the model stores them.
+fn host_openings(ed: &Editor) -> Vec<(String, i64, i64, String)> {
+    let q = "SELECT o.host_kind, o.host, o.dormer, s.data FROM host_opening o \
+             JOIN sketch s ON s.host_kind = 'host_opening' AND s.host = o.id ORDER BY o.id";
+    let mut st = ed.model.sql().prepare(q).unwrap();
+    st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap()
+}
+
+fn with_floor() -> (Editor, i64) {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let floor = json!({"title": "Deck", "cat": "floor", "items": [{"outer": [[0, 0], [10, 0], [10, 10], [0, 10]]}]});
+    let (mut s, _) = run(&mut ed, vec![tool("create_elements", floor)]);
+    apply_and_check(&mut s, &mut ed);
+    let id = scalar(&ed, "SELECT max(id) FROM slab");
+    (ed, id)
+}
+
+#[test]
+fn a_floor_opening_by_the_assistant_is_the_one_the_sketch_tool_cuts() {
+    use ddc_geom::math::v2;
+    use ddc_geom::sketch::{Sketch, SketchCurve};
+    let ring = [(2.0, 2.0), (5.0, 2.0), (5.0, 4.0), (2.0, 4.0)];
+
+    // by hand: the floor opening tool on the floor, the outline drawn, Finish
+    let (mut hand, slab) = with_floor();
+    ddc_app::sketch_mode::begin_opening(&mut hand, ddc_model::OpeningHost::Slab(slab), false);
+    let p: Vec<_> = ring.iter().map(|q| v2(q.0, q.1)).collect();
+    hand.sketch.as_mut().unwrap().sketch =
+        Sketch { curves: (0..4).map(|i| SketchCurve::Line { a: p[i], b: p[(i + 1) % 4] }).collect() };
+    ddc_app::sketch_mode::finish_now(&mut hand);
+    let want = host_openings(&hand);
+    assert_eq!(want.len(), 1, "the sketch tool cut the floor: {:?}", hand.status);
+
+    // by the assistant: the same floor, the same outline
+    let (mut ed, same) = with_floor();
+    assert_eq!(same, slab);
+    let pts: Vec<_> = ring.iter().map(|q| json!([q.0, q.1])).collect();
+    let call = json!({"title": "Floor opening", "cat": "host_opening",
+                      "items": [{"floor": format!("floor:{slab}"), "ring": pts}]});
+    let (mut s, provider) = run(&mut ed, vec![tool("create_elements", call)]);
+    let res = tool_results(&provider);
+    assert!(!res.is_empty() && !res[0].1, "{res:?}");
+    apply_and_check(&mut s, &mut ed);
+    assert_eq!(host_openings(&ed), want, "the same opening row and outline as the sketch tool");
+}

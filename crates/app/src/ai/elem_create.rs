@@ -11,9 +11,11 @@ use super::plan::{resolve_ref, CompileCx, ElRef, PlanError, PlanOp};
 use super::session::{Core, Done};
 use super::tools_write::{f, level_of, p2, p3, pos, ring, rings, text_field};
 use ddc_ai::CallCx;
+use ddc_geom::math::{v2, V2};
+use ddc_geom::sketch::{Sketch, SketchCurve};
 use ddc_model::{
     AnalyticalAdj, AnnoShape, AnnoView, BeamLayout, BeamSystemSpec, BraceSpec, DimKind, DimRef, DimSpec, Error,
-    FootingSpec, FootingStep, Just, Model, RaftSpec, RailingHost, RailingSpec, RampSpec, RebarFaces,
+    FootingSpec, FootingStep, Just, Model, OpeningHost, RaftSpec, RailingHost, RailingSpec, RampSpec, RebarFaces,
     RebarHook, RebarLayout, RebarPath, RebarPos, RebarSetSpec, RebarShape, RegionFill, SepSpec,
     StripFootingSpec, TextNote, TrussChord, TrussSpec, TrussWeb, TypeScope,
 };
@@ -45,10 +47,11 @@ const KINDS: &[(&str, &[&str])] = &[
         &["kind", "at", "text", "points", "closed", "ring", "holes", "fill", "boundary", "gray", "deg", "step_mm", "mark"],
     ),
     ("dim", &["kind", "refs", "dir", "side", "offset"]),
+    ("host_opening", &["floor", "roof", "ceiling", "ring"]),
 ];
 
 /// Fields holding an element reference.
-const REFS: [&str; 3] = ["stair", "column", "wall"];
+const REFS: [&str; 6] = ["stair", "column", "wall", "floor", "roof", "ceiling"];
 const STEEL: &str = "IPE 200";
 const CONCRETE: &str = "Concrete";
 
@@ -96,8 +99,16 @@ pub fn fields(word: &str) -> Option<J> {
             "linear: refs [from, to]; angular: two wall axes; radial: one arc wall; arc: two ends on one arc wall; spot: {wall, top} and a point",
             "dir [x,y] measuring direction, default along the points", "side 1 left or -1 right (1)", "offset (0.5)",
         ],
+        "host_opening" => &["floor, roof or ceiling ref: the one host it cuts", "ring [[x,y],...] inside the host outline"],
         _ => &["a [x,y]", "b [x,y]"],
     };
+    if kind(word) == Some("host_opening") {
+        return Some(json!({
+            "create": create,
+            "edit": ["delete; its outline by the sketch tools"],
+            "units": "numbers in metres",
+        }));
+    }
     if kind(word) == Some("dim") {
         return Some(json!({
             "create": create,
@@ -144,7 +155,11 @@ pub fn resolved(cx: &CompileCx<'_>, items: &[Map<String, J>]) -> Result<Vec<Map<
     let id = |v: &J, what: &str| -> Result<J, PlanError> {
         let s = v.as_str().ok_or_else(|| PlanError(format!("{what} must be a reference")))?;
         let k = resolve_ref(cx, &ElRef::parse(s)?)?;
-        let want = if what == "column" { "col" } else { what };
+        let want = match what {
+            "column" => "col",
+            "floor" => "slab",
+            w => w,
+        };
         if k.table() != want {
             return Err(PlanError(format!("{s} is not a {what}")));
         }
@@ -210,6 +225,16 @@ pub fn run(m: &mut Model, table: &'static str, items: &[Map<String, J>]) -> Resu
         made.push((table, id));
     }
     Ok(made)
+}
+
+/// A closed outline as the line curves the sketch tool draws; a repeated first point is dropped.
+fn outline_sketch(r: &[(f64, f64)]) -> Sketch {
+    let mut p: Vec<V2> = r.iter().map(|q| v2(q.0, q.1)).collect();
+    if p.len() > 1 && (p[0] - p[p.len() - 1]).len() < 1e-9 {
+        p.pop();
+    }
+    let n = p.len();
+    Sketch { curves: (0..n).map(|i| SketchCurve::Line { a: p[i], b: p[(i + 1) % n] }).collect() }
 }
 
 /// A member type by name, `member_type:ID`, or the default one; a catalogue section is added.
@@ -513,6 +538,16 @@ fn place(m: &mut Model, table: &str, o: &J) -> Result<i64, Error> {
                 material,
             };
             m.add_strip_footings(&[spec])?.first().copied().ok_or_else(|| bad("no footing was made".into()))
+        }
+        "host_opening" => {
+            let host = match (o["floor"].as_i64(), o["roof"].as_i64(), o["ceiling"].as_i64()) {
+                (Some(i), None, None) => OpeningHost::Slab(i),
+                (None, Some(i), None) => OpeningHost::Roof(i),
+                (None, None, Some(i)) => OpeningHost::Ceiling(i),
+                _ => return Err(bad("a host opening names one host: floor, roof or ceiling".into())),
+            };
+            // the call the sketch tool makes on Finish, with the outline drawn as lines
+            m.add_host_opening(host, &outline_sketch(&outline("ring")?), false)
         }
         "raft" => m.add_raft(&RaftSpec {
             level,
