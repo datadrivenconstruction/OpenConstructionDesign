@@ -1474,7 +1474,7 @@ fn compile_assign(
                     param: d.spec.name.clone(),
                     kind: table.to_string(),
                     id: k.id,
-                    value: v,
+                    value: v.and(None::<ddc_model::PVal>),
                 });
             }
             cx.declared.insert(k.el());
