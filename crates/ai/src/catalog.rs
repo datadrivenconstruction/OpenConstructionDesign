@@ -904,15 +904,15 @@ fn set_view_props() -> Schema {
 
 pub const CREATE_VIEWS: &str = "create_views";
 
-const CREATE_VIEWS_HELP: &str = "Plan: views and sheets as the view commands make them. elevations adds the missing compass elevations (north, east, south, west) around the walls; duplicate_sheet copies a sheet under the next number, with its views unless views is false; level_sheets adds a plan sheet for each level whose plan is on no sheet, in the levels sheet set, formatted like sheet when given; drafting adds an empty drafting view at 1:10 under a free name. Already so: no_effect. The answer names the new view_def, sheet or drafting view.";
+const CREATE_VIEWS_HELP: &str = "Plan: views and sheets as the view commands make them. elevations adds the missing compass elevations (north, east, south, west) around the walls; duplicate_sheet copies a sheet under the next number, with its views unless views is false; level_sheets adds a plan sheet for each level whose plan is on no sheet, in the levels sheet set, formatted like sheet when given; drafting adds an empty drafting view at 1:10 under a free name; sheet_list places the sheet list on sheet at the first free spot. Already so: no_effect. The answer names the new view_def, sheet, drafting view or schedule_place.";
 
 fn create_views() -> Schema {
     obj(vec![
         ("title", title()),
         ("why", why()),
-        ("action", desc("elevations: the compass elevations that are missing; duplicate_sheet: a copy of sheet; level_sheets: plan sheets for the levels with none; drafting: an empty drafting view", enum_(&["elevations", "duplicate_sheet", "level_sheets", "drafting"]))),
+        ("action", desc("elevations: the compass elevations that are missing; duplicate_sheet: a copy of sheet; level_sheets: plan sheets for the levels with none; drafting: an empty drafting view; sheet_list: the list of sheets placed on sheet", enum_(&["elevations", "duplicate_sheet", "level_sheets", "drafting", "sheet_list"]))),
         ("name", opt(desc("drafting only: the view's name, numbered on when taken; default the drafting command's name", str_max(80)))),
-        ("sheet", opt(desc("duplicate_sheet: the sheet to copy, default the only sheet; level_sheets: the sheet whose paper and title block the new sheets take, default a blank one. Sheet id, number such as A-101, or name", one_of(vec![int(), str_()])))),
+        ("sheet", opt(desc("duplicate_sheet: the sheet to copy, default the only sheet; level_sheets: the sheet whose paper and title block the new sheets take, default a blank one; sheet_list: the sheet it goes on, default the only sheet. Sheet id, number such as A-101, or name", one_of(vec![int(), str_()])))),
         ("views", opt(desc("duplicate_sheet only: copy its views, schedules and legends too (default true); false copies the sheet and title block only", bool_()))),
     ])
 }
