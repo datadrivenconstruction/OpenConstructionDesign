@@ -258,6 +258,8 @@ fn conflict_check_budget() {
     let (check, cal) = raw[raw.len() / 2];
     let at_ref = |x: f64| x * CALIB_REF_SECS * 1e3;
     println!("conflict check: least {:.2} ms, median {:.2} ms at the reference; here check {:.2} ms, calib {:.2} ms", at_ref(share), at_ref(median), check * 1e3, cal * 1e3);
+    panic!("PROBE least {:.4} median {:.4} max {:.4} check {check:.5} best {:.5} calib {cal:.5}", share, median, shares[14], raw[0].0);
+    #[allow(unreachable_code)]
     assert!(at_ref(share) <= 20.0, "{:.2} ms at the reference speed (median {:.2})", at_ref(share), at_ref(median));
 }
 
