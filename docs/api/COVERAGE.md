@@ -526,9 +526,9 @@ Every interactive command is one row below, with one of these kinds.
 | `view.3d` | nav |  | switch to 3D view |
 | `view.axes_full` | view |  | full axes in plan HUD |
 | `view.close` | nav |  | no handler found; close view |
-| `view.detail_level` | gap | `m.edit_view_gfx` | per-view detail level |
+| `view.detail_level` | api | `set_view_props` | per-view detail level |
 | `view.diff` | dialog |  | alias data.compare_version |
-| `view.drafting_new` | gap | `m.add_drafting` | new drafting view |
+| `view.drafting_new` | api | `create_views` | new drafting view |
 | `view.drafting_open` | dialog |  | drafting views manager |
 | `view.drawing_set` | api | `create_drawing_set` | drawing set window; creates the sheets |
 | `view.elevation` | api | `create_views:elevations` | create compass elevations |
@@ -540,7 +540,7 @@ Every interactive command is one row below, with one of these kinds.
 | `view.gfx_speed` | view |  | graphics performance level |
 | `view.goto` | nav |  | no handler found; go to view |
 | `view.grid_toggle` | view |  | toggle plan grid |
-| `view.hide_cat` | gap | `m.edit_view_gfx` | hide category in view graphics |
+| `view.hide_cat` | api | `set_view_visibility` | hide category in view graphics |
 | `view.hide_cat_3d` | view |  | temporary 3D category hide |
 | `view.home_3d` | nav |  | 3D home camera |
 | `view.isolate_cat_3d` | view |  | temporary 3D category isolate |
