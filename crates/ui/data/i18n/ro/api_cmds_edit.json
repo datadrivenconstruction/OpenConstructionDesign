@@ -7,6 +7,7 @@
  "api.cmd.array_elements": "Matrice liniară sau radială de elemente",
  "api.cmd.offset_wall": "Copie paralelă a unui perete la o distanță în metri",
  "api.cmd.split_wall": "Împarte un perete în două într-un punct",
+ "api.cmd.demolish_elements": "Demolează elemente într-o fază",
  "api.cmd.pin_elements": "Fixează sau eliberează elementele",
  "api.cmd.flip_openings": "Inversează partea balamalei sau fața ușilor și ferestrelor",
  "api.cmd.create_level": "Creează un nivel la o cotă în metri",

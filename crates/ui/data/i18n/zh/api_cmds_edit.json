@@ -7,6 +7,7 @@
  "api.cmd.array_elements": "线性或环形阵列构件",
  "api.cmd.offset_wall": "按距离（米）平行复制墙体",
  "api.cmd.split_wall": "在一点处将墙体拆分为两段",
+ "api.cmd.demolish_elements": "在阶段中拆除构件",
  "api.cmd.pin_elements": "固定或取消固定构件",
  "api.cmd.flip_openings": "翻转门窗的开启侧或朝向",
  "api.cmd.create_level": "按标高（米）创建楼层",

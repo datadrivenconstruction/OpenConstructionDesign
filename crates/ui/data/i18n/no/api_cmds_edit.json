@@ -7,6 +7,7 @@
  "api.cmd.array_elements": "Lineær eller radial rekke av elementer",
  "api.cmd.offset_wall": "Parallell kopi av en vegg i en avstand i meter",
  "api.cmd.split_wall": "Del en vegg i to i et punkt",
+ "api.cmd.demolish_elements": "Riv elementer i en fase",
  "api.cmd.pin_elements": "Lås eller lås opp elementer",
  "api.cmd.flip_openings": "Snu hengselsiden eller vendingen på dører og vinduer",
  "api.cmd.create_level": "Opprett en etasje på en kote i meter",

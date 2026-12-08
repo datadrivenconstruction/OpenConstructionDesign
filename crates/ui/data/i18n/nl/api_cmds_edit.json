@@ -7,6 +7,7 @@
  "api.cmd.array_elements": "Lineaire of radiale reeks elementen",
  "api.cmd.offset_wall": "Parallelle kopie van een wand op een afstand in meter",
  "api.cmd.split_wall": "Een wand in twee delen splitsen op een punt",
+ "api.cmd.demolish_elements": "Elementen slopen in een fase",
  "api.cmd.pin_elements": "Elementen vastzetten of losmaken",
  "api.cmd.flip_openings": "Scharnierzijde of kant van deuren en ramen omdraaien",
  "api.cmd.create_level": "Een verdieping aanmaken op een hoogteligging in meters",

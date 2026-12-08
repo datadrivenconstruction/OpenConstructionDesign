@@ -7,6 +7,7 @@
  "api.cmd.array_elements": "عناصر کی خطی یا شعاعی ترتیب",
  "api.cmd.offset_wall": "میٹر میں فاصلے پر دیوار کی متوازی نقل",
  "api.cmd.split_wall": "نقطے پر دیوار کو دو حصوں میں تقسیم کریں",
+ "api.cmd.demolish_elements": "کسی مرحلے میں عناصر منہدم کریں",
  "api.cmd.pin_elements": "اجزا پن کریں یا پن ہٹائیں",
  "api.cmd.flip_openings": "دروازوں اور کھڑکیوں کی کھولنے کی سمت یا رخ پلٹیں",
  "api.cmd.create_level": "ایک بلندی پر (میٹر میں) منزل بنائیں",

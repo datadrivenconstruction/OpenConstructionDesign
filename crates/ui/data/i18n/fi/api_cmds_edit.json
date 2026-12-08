@@ -7,6 +7,7 @@
  "api.cmd.array_elements": "Elementtien lineaarinen tai säteittäinen toisto",
  "api.cmd.offset_wall": "Seinän yhdensuuntainen kopio metreinä ilmoitetulla etäisyydellä",
  "api.cmd.split_wall": "Jaa seinä kahteen osaan pisteessä",
+ "api.cmd.demolish_elements": "Pura elementit vaiheessa",
  "api.cmd.pin_elements": "Lukitse tai vapauta elementtejä",
  "api.cmd.flip_openings": "Käännä ovien ja ikkunoiden saranapuoli tai suunta",
  "api.cmd.create_level": "Luo taso metreinä ilmoitettuun korkeuteen",
