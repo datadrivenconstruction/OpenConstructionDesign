@@ -369,17 +369,12 @@ fn anno(m: &Model, o: &J) -> Result<AnnoShape, Error> {
             AnnoShape::Region { rings: all, fill, boundary: o["boundary"].as_bool().unwrap_or(true) }
         }
         "cloud" => AnnoShape::Cloud { ring: outline("ring")?, mark: text_field(o, "mark").map_err(Error::Invalid)? },
-        k @ ("spot_elev" | "spot_coord") => {
-            let at = p2(&o["at"], "at").map_err(Error::Invalid)?;
-            let head = if o["head"].is_null() { at } else { p2(&o["head"], "head").map_err(Error::Invalid)? };
-            crate::annot_text::spot_shape(k == "spot_elev", at, head)
-        }
-        "detail" => detail(m, o)?,
-        w => return Err(unknown("kind", w, "text, line, region, cloud, detail, spot_elev, spot_coord")),
+        w => return Err(unknown("kind", w, "text, line, region, cloud")),
     })
 }
 
 /// A detail component as the detail tool places it: one point for a fixed one, two for the others.
+#[allow(dead_code)]
 fn detail(m: &Model, o: &J) -> Result<AnnoShape, Error> {
     let defs = m.detail_defs()?;
     let want = match &o["def"] {
@@ -631,7 +626,7 @@ fn place(m: &mut Model, table: &str, o: &J) -> Result<i64, Error> {
             let shape = anno(m, o)?;
             crate::annot_text::put(m, AnnoView::Plan(level), &shape, None, None)
         }
-        "analytical_adj" => axis(m, o),
+        "analytical_adj" if false => axis(m, o),
         "dim" => m.add_dims(&[dim(o, level)?])?.first().copied().ok_or_else(|| bad("no dimension was made".into())),
         other => Err(bad(format!("{other} cannot be created here"))),
     }
