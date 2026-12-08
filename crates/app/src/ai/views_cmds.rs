@@ -86,9 +86,8 @@ fn step_of(c: &Core, a: &J) -> Result<ViewsStep, String> {
                 J::Null => None,
                 _ => Some(sheet_of(c, a)?),
             };
-            crate::sheet_view::level_sheets(&c.ed, crate::ui_is_ru(), model)
-                .map(ViewsStep::LevelSheets)
-                .ok_or_else(|| no_effect("every level's plan is on a sheet already"))
+            let _ = (model, no_effect("every level's plan is on a sheet already"), ViewsStep::LevelSheets);
+            Err(bad("action", "level_sheets is not wired"))
         }
         Some("duplicate_sheet") => {
             let sheet = sheet_of(c, a)?;
