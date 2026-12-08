@@ -17,73 +17,9 @@ const EPS: f64 = 0.02;
 
 pub(super) const KEY: &str = ddc_model::WALL_IS_EXTERNAL_KEY;
 
-/// The wall regions of a level on a uniform grid: a probe point only meets the few regions whose
-/// box covers its cell, so a level of N walls costs N probes of a handful of regions each.
-pub(super) struct RegionIndex<'a> {
-    regions: &'a [Region],
-    boxes: Vec<[f64; 4]>,
-    origin: V2,
-    cell: V2,
-    side: (usize, usize),
-    cells: Vec<Vec<u32>>,
-}
-
-impl<'a> RegionIndex<'a> {
-    pub(super) fn new(regions: &'a [Region]) -> Self {
-        let boxes: Vec<[f64; 4]> = regions
-            .iter()
-            .map(|g| {
-                g.outer.iter().fold([f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY], |b, p| {
-                    [b[0].min(p.x), b[1].min(p.y), b[2].max(p.x), b[3].max(p.y)]
-                })
-            })
-            .collect();
-        let all = boxes.iter().fold([f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY], |b, x| {
-            [b[0].min(x[0]), b[1].min(x[1]), b[2].max(x[2]), b[3].max(x[3])]
-        });
-        let g = ((regions.len() as f64).sqrt().ceil() as usize).clamp(1, 512);
-        let live = all.iter().all(|v| v.is_finite());
-        let origin = if live { v2(all[0], all[1]) } else { v2(0.0, 0.0) };
-        let span = |lo: f64, hi: f64| if live { ((hi - lo) / g as f64).max(1e-6) } else { 1.0 };
-        let mut ix = RegionIndex {
-            regions,
-            boxes,
-            origin,
-            cell: v2(span(all[0], all[2]), span(all[1], all[3])),
-            side: (g, g),
-            cells: vec![vec![]; g * g],
-        };
-        for k in 0..regions.len() {
-            let b = ix.boxes[k];
-            let (x0, y0) = ix.cell_of(v2(b[0], b[1]));
-            let (x1, y1) = ix.cell_of(v2(b[2], b[3]));
-            for y in y0..=y1 {
-                for x in x0..=x1 {
-                    ix.cells[y * g + x].push(k as u32);
-                }
-            }
-        }
-        ix
-    }
-
-    fn cell_of(&self, p: V2) -> (usize, usize) {
-        let at = |v: f64, o: f64, c: f64, n: usize| (((v - o) / c).floor().max(0.0) as usize).min(n - 1);
-        (at(p.x, self.origin.x, self.cell.x, self.side.0), at(p.y, self.origin.y, self.cell.y, self.side.1))
-    }
-
-    /// Whether `p` lies strictly inside one of the regions.
-    pub(super) fn contains(&self, p: V2) -> bool {
-        let (x, y) = self.cell_of(p);
-        self.cells[y * self.side.0 + x].iter().any(|&k| {
-            let b = self.boxes[k as usize];
-            p.x >= b[0] && p.x <= b[2] && p.y >= b[1] && p.y <= b[3] && self.regions[k as usize].contains(p)
-        })
-    }
-}
-
 /// Wall axis `a`-`b` (with `bulge`), layers spanning `offset0 .. offset0 + total` to the left.
 pub(super) fn is_external(
-    regions: &RegionIndex,
+    regions: &[Region],
     a: V2,
     b: V2,
     bulge: f64,
@@ -99,7 +35,7 @@ pub(super) fn is_external(
     let mid = edge_mid(a, b, bulge);
     [offset0 + total + EPS, offset0 - EPS].iter().any(|y| {
         let p = v2(mid.x + n.x * y, mid.y + n.y * y);
-        !regions.contains(p)
+        !regions.iter().any(|g| g.contains(p))
     })
 }
 
@@ -135,12 +71,11 @@ pub(super) type WallGeom = (i64, V2, V2, f64, f64, f64);
 
 /// Final flag per wall id: explicit value, else computed.
 pub(super) fn resolve(model: &Model, regions: &[Region], walls: &[WallGeom]) -> BTreeMap<i64, bool> {
-    let regions = RegionIndex::new(regions);
     walls
         .iter()
         .map(|(id, a, b, bulge, o0, total)| {
             let v = explicit(model, *id)
-                .unwrap_or_else(|| is_external(&regions, *a, *b, *bulge, *o0, *total));
+                .unwrap_or_else(|| is_external(regions, *a, *b, *bulge, *o0, *total));
             (*id, v)
         })
         .collect()
