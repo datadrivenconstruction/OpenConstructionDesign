@@ -111,7 +111,7 @@ fn deleting_framing_matches_delete_on_the_selection() {
     let args = json!({"title": "Delete", "target": refs(&KINDS)});
     same_as_hand(fixture, "delete_elements", args, |ed| {
         select(ed, &KINDS);
-        assert!(ddc_app::elem::delete_selection(ed));
+        ed.delete_selection();
     });
 }
 

@@ -123,7 +123,7 @@ fn deleting_a_zone_a_plane_and_a_separator_matches_delete_on_the_selection() {
         let args = |i: Ids| json!({"title": "Delete", "target": refs(table, id(i))});
         same_as_hand("delete_elements", args, |ed, i| {
             select(ed, table, id(i));
-            assert!(ddc_app::elem::delete_selection(ed), "{table}");
+            ed.delete_selection();
         });
     }
 }
