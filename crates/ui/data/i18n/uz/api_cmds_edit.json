@@ -16,6 +16,7 @@
  "api.cmd.join_elements": "Elementlarni birlashtirish, ajratish yoki geometriya ulanishini almashtirish",
  "api.cmd.place_footings": "Qavatdagi har bir ustun ostiga poydevor joylashtirish",
  "api.cmd.create_terrain": "Geodezik nuqtalar yoki qiya tekislik asosida relyef yaratish",
+ "api.cmd.edit_terrain": "Relyefni tahrirlash: syomka nuqtalarini qo‘shish, ko‘chirish yoki o‘chirish yoxud chegarasini belgilash",
  "api.cmd.set_material": "Materialning 3D da ko'rinishini sozlash",
  "api.cmd.script_recipes": "Erkin konstruksiyalarning skript bloklari va retseptlarini o'qish",
  "api.cmd.generate_block": "Umumiy uchastka qoidalari bilan uchastkalardagi binolar kvartalini rejalash",

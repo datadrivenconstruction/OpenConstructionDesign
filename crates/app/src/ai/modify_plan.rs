@@ -146,6 +146,8 @@ pub enum ToolAct {
     RevisionCloud { view: ddc_model::AnnoView, ring: Vec<(f64, f64)>, revision: String },
     /// A toposolid through survey points, as the terrain tool makes it.
     Terrain(TopoSpec),
+    /// Survey points or boundary of a toposolid, as the terrain tools edit them.
+    TopoEdit { topo: i64, edit: super::terrain_cmds::TopoEdit },
     /// A saved measurement; the pins resolve on the copy.
     Measure { kind: MeasureKind, view: ViewKey, anchors: Vec<MeasureAnchor>, label: String },
     /// The work wanted or a fact it needs (`scope_tools`).
@@ -215,6 +217,7 @@ pub enum ToolStep {
     Annotate { levels: Vec<i64>, dims: bool, cats: Vec<ddc_model::TagCat>, leader: bool },
     RevisionCloud { view: ddc_model::AnnoView, ring: Vec<(f64, f64)>, revision: String },
     AddTerrain(TopoSpec),
+    TopoEdit { topo: i64, step: super::terrain_cmds::TopoStep },
     AddMeasure(MeasureSpec),
     Scope(super::scope_tools::ScopeEdit),
     MassForm { mass: i64, edit: FormEdit },
@@ -567,6 +570,10 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             Ok(vec![("anno", m.add_revision_cloud(*view, ring, revision, None)?)])
         }
         ToolStep::AddTerrain(spec) => Ok(vec![("toposolid", m.add_toposolid(spec)?)]),
+        ToolStep::TopoEdit { topo, step } => {
+            step.run(m, *topo)?;
+            Ok(vec![])
+        }
         ToolStep::AddMeasure(spec) => {
             Ok(m.add_measures(std::slice::from_ref(spec))?.into_iter().map(|id| ("measure", id)).collect())
         }
@@ -1047,6 +1054,11 @@ pub fn compile_tool(
         }
         // the model checks the surface on the copy: a refusal leaves the plan item out
         ToolAct::Terrain(spec) => ToolStep::AddTerrain(spec.clone()),
+        ToolAct::TopoEdit { topo, edit } => {
+            let step = edit.resolve(&cx.ed.model, *topo).map_err(PlanError)?;
+            cx.declared.insert(("toposolid".to_string(), *topo));
+            ToolStep::TopoEdit { topo: *topo, step }
+        }
         ToolAct::Measure { kind, view, anchors, label } => {
             let pins = cx.ed.model.measure_pins(anchors)?;
             ToolStep::AddMeasure(MeasureSpec { kind: *kind, view: *view, pins, label: label.clone() })

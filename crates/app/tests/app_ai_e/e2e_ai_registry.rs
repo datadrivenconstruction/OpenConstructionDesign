@@ -191,6 +191,7 @@ const APPLY_ELSEWHERE: &[(&str, &str)] = &[
     ("create_room", "e2e_ai_room: a_rectangular_room_is_one_undo_step"),
     ("place_footings", "e2e_ai_levels: place_footings"),
     ("create_terrain", "e2e_ai_levels: create_terrain"),
+    ("edit_terrain", "e2e_ai_edit_terrain: adding_points_matches_the_points_tool"),
     // an undo or redo takes back or brings back an existing step; it needs a step applied first
     ("undo_step", "e2e_ai_mcp: an_agent_undo_and_redo_wait_for_the_persons_apply_and_name_the_persons_steps"),
     ("redo_step", "e2e_ai_mcp: an_agent_undo_and_redo_wait_for_the_persons_apply_and_name_the_persons_steps"),

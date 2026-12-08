@@ -153,6 +153,20 @@ pub fn open(base: &str) -> (Editor, BTreeMap<&'static str, String>) {
             extra.insert("tl_mass", tl.to_string());
             (ed, 0)
         }
+        "terrain" => {
+            let mut ed = walls();
+            let spec = ddc_model::TopoSpec {
+                name: "Ground".into(),
+                thickness: 2.0,
+                material: "Earth".into(),
+                points: vec![(0.0, 0.0, 0.0), (20.0, 0.0, 1.0), (20.0, 20.0, 2.0), (0.0, 20.0, 1.0), (10.0, 10.0, 3.0)],
+                breaklines: vec![],
+                boundary: vec![],
+            };
+            let topo = ed.model.add_toposolid(&spec).unwrap();
+            extra.insert("topo", topo.to_string());
+            (ed, 0)
+        }
         "work" => {
             let (ed, intent) = work();
             assert_eq!(intent, 1, "cases.json names it");

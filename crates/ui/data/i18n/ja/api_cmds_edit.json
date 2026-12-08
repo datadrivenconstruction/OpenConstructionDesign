@@ -27,6 +27,7 @@
  "api.cmd.place_footings": "レベル内のすべての柱の下に基礎を配置",
  "api.cmd.annotate_plans": "平面図に寸法とタグを付ける",
  "api.cmd.create_terrain": "測量点または傾斜面から地形を作成",
+ "api.cmd.edit_terrain": "地形を編集: 測量点の追加、移動、削除、または境界の設定",
  "api.cmd.set_material": "マテリアルの3D表示を設定",
  "api.cmd.script_recipes": "自由形状の構造のスクリプト部品とレシピを読む",
  "api.cmd.generate_block": "共通の敷地ルールで区画上の街区を計画",

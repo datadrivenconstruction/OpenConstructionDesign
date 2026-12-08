@@ -16,6 +16,7 @@
  "api.cmd.join_elements": "Spoji, odspoji ili zamijeni spojeve geometrije",
  "api.cmd.place_footings": "Postavi temelj ispod svakog stupa razine",
  "api.cmd.create_terrain": "Stvori teren od točaka snimanja ili nagnute ravnine",
+ "api.cmd.edit_terrain": "Uredi teren: dodaj, pomakni ili izbriši geodetske točke ili postavi njegovu granicu",
  "api.cmd.set_material": "Postavi izgled materijala u 3D-u",
  "api.cmd.script_recipes": "Pročitaj gradivne blokove skripti i recepte slobodnih konstrukcija",
  "api.cmd.generate_block": "Planiraj blok zgrada na parcelama sa zajedničkim pravilima lokacije",
