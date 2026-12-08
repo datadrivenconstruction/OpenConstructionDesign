@@ -77,6 +77,7 @@ pub enum Schema {
     Enum(Vec<&'static str>),
     Arr {
         item: Box<Schema>,
+        min: Option<usize>,
         max: Option<usize>,
     },
     Obj(Vec<(&'static str, Schema)>),
@@ -135,6 +136,7 @@ pub fn enum_(values: &[&'static str]) -> Schema {
 pub fn arr(item: Schema) -> Schema {
     Schema::Arr {
         item: Box::new(item),
+        min: None,
         max: None,
     }
 }
@@ -142,7 +144,17 @@ pub fn arr(item: Schema) -> Schema {
 pub fn arr_max(item: Schema, max: usize) -> Schema {
     Schema::Arr {
         item: Box::new(item),
+        min: None,
         max: Some(max),
+    }
+}
+
+/// Exactly two values: a point [x, y], a range [low, high], a shift [dx, dy].
+pub fn pair(item: Schema) -> Schema {
+    Schema::Arr {
+        item: Box::new(item),
+        min: Some(2),
+        max: Some(2),
     }
 }
 
@@ -195,7 +207,8 @@ impl Schema {
             }
             Schema::Bool => json!({ "type": "boolean" }),
             Schema::Enum(values) => json!({ "type": "string", "enum": values }),
-            Schema::Arr { item, max } => {
+            // the least count is checked, not shown: a point reads as [x, y] in its description
+            Schema::Arr { item, max, .. } => {
                 let mut v = json!({ "type": "array", "items": item.to_json() });
                 if let Some(m) = max {
                     v["maxItems"] = json!(m);
@@ -261,10 +274,13 @@ impl Schema {
                 Some(s) if values.iter().any(|x| *x == s) => Ok(()),
                 _ => Err(format!("{path}: expected one of {}", values.join(", "))),
             },
-            Schema::Arr { item, max } => {
+            Schema::Arr { item, min, max } => {
                 let Some(items) = v.as_array() else {
                     return mismatch("array");
                 };
+                if let Some(n) = min.filter(|n| items.len() < *n) {
+                    return Err(format!("{path}: at least {n} items, got {}", items.len()));
+                }
                 let m = max.unwrap_or(MAX_ITEMS);
                 if items.len() > m {
                     return Err(format!("{path}: at most {m} items, got {}", items.len()));
