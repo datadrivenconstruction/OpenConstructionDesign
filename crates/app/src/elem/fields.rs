@@ -1679,6 +1679,8 @@ pub static FIELDS: &[Field] = &[
     plain!("toposolid", "points", "path", "m", ["points"], Model::toposolid, Model::update_toposolid, points),
     plain!("toposolid", "breaklines", "rings", "m", ["breaklines"], Model::toposolid, Model::update_toposolid, breaklines),
     plain!("toposolid", "boundary", "ring", "m", ["boundary"], Model::toposolid, Model::update_toposolid, boundary),
+    field!("toposolid", "pads", "list", topo::PADS, [], topo::pads_get, topo::pads_set),
+    field!("toposolid", "regions", "list", topo::REGIONS, [], topo::regions_get, topo::regions_set),
     plain!("grid", "name", "text", "", ["name"], grid_r, Model::update_grid, name),
     plain!("grid", "a", "point", "m", ["a", "ax", "ay"], grid_r, Model::update_grid, a),
     plain!("grid", "b", "point", "m", ["bx", "by"], grid_r, Model::update_grid, b),
@@ -1926,6 +1928,9 @@ pub mod slab_shape;
 
 #[path = "fields_stair.rs"]
 pub mod stair;
+
+#[path = "fields_topo.rs"]
+pub mod topo;
 
 #[path = "fields_railing.rs"]
 pub mod railing;
