@@ -455,25 +455,28 @@ fn cat_index(id: &str) -> usize {
     catalogue().iter().position(|c| c.id == id).unwrap_or(usize::MAX)
 }
 
-/// Marks: `D01`, `W01`, ... one per distinct type in catalogue order and size, so the same
-/// project always gets the same marks whatever storey is read first.
+/// Marks: `D01`, `W01`, ... one per distinct type, numbered storey by storey from the lowest elevation up, basements included,
+/// and, within a storey, in catalogue order and size. The same project always gets the same
+/// marks, and a change on an upper storey leaves the marks of the storeys below it as they were.
 fn number(p: &mut GProject) {
     let mut keys: BTreeMap<(usize, i64, i64, i64), String> = BTreeMap::new();
-    let all = |p: &GProject| -> Vec<(usize, i64, i64, i64)> {
-        p.blocks()
-            .flat_map(|(_, st)| st.layout.openings.iter())
-            .filter_map(|o| o.ty.as_ref().map(|t| key(cat_index(&t.catalogue), o)))
-            .collect()
-    };
-    for k in all(p) {
-        keys.insert(k, String::new());
-    }
     let (mut doors, mut windows) = (0, 0);
-    for (k, mark) in keys.iter_mut() {
-        let door = catalogue().get(k.0).is_none_or(|c| c.door);
-        let n = if door { &mut doors } else { &mut windows };
-        *n += 1;
-        *mark = format!("{}{:02}", if door { 'D' } else { 'W' }, n);
+    let mut levels: Vec<&super::PStorey> = p.basements.iter().chain(&p.storeys).collect();
+    levels.sort_by(|a, b| a.elevation.total_cmp(&b.elevation));
+    let per_storey: Vec<std::collections::BTreeSet<(usize, i64, i64, i64)>> = levels
+        .into_iter()
+        .map(|st| st.layout.openings.iter().filter_map(|o| o.ty.as_ref().map(|t| key(cat_index(&t.catalogue), o))).collect())
+        .collect();
+    for set in per_storey {
+        for k in set {
+            if keys.contains_key(&k) {
+                continue;
+            }
+            let door = catalogue().get(k.0).is_none_or(|c| c.door);
+            let n = if door { &mut doors } else { &mut windows };
+            *n += 1;
+            keys.insert(k, format!("{}{:02}", if door { 'D' } else { 'W' }, n));
+        }
     }
     for st in p.storeys.iter_mut().chain(p.basements.iter_mut()) {
         for o in &mut st.layout.openings {
