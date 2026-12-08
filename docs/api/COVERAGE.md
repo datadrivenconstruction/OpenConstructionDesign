@@ -422,14 +422,14 @@ Every interactive command is one row below, with one of these kinds.
 | `str.beam_system` | gap | `m.add_beam_system` | create beam system |
 | `str.brace` | gap | `m.add_brace` | draw brace |
 | `str.column` | api | `create_elements:column` | place structural column |
-| `str.footing` | gap | `m.add_footing` | place isolated footing |
+| `str.footing` | api | `create_elements:iso_footing` | place isolated footing |
 | `str.footing_all` | api | `place_footings` | footings under all columns |
 | `str.grid` | api | `create_elements:grid` | alias arch.grid; draw grid |
 | `str.gridshell` | api | `ops_propose:geometry.gridshell` | gridshell on a surface |
 | `str.level` | api | `create_level` | alias arch.level; add level |
-| `str.raft` | gap | `m.add_raft` | create raft foundation |
+| `str.raft` | api | `create_elements:raft` | create raft foundation |
 | `str.rebar` | gap | `m.add_rebar_sets` | add rebar via form |
-| `str.rebar_delete` | gap | `m.delete_rebar/delete_host_rebar` | delete rebar sets |
+| `str.rebar_delete` | api | `delete_elements` | delete rebar sets |
 | `str.rebar_host` | session |  | starts the pick of another host for bar sets |
 | `str.rebar_schedule` | dialog |  | opens rebar schedule window |
 | `str.rebar_toggle` | view |  | show/hide rebar |
@@ -437,7 +437,7 @@ Every interactive command is one row below, with one of these kinds.
 | `str.slab` | api | `create_elements:floor` | structural slab from sketch |
 | `str.slab_edge` | gap | `m.add_sweep` | slab edge sweep |
 | `str.slab_opening` | api | `create_elements:host_opening` | opening in slab via sketch |
-| `str.strip_footing` | gap | `m.add_strip_footings` | strip footing under walls |
+| `str.strip_footing` | api | `create_elements:strip_footing` | strip footing under walls |
 | `str.truss` | gap | `m.add_truss` | create truss |
 | `str.wall` | api | `create_elements:wall` | structural wall tool |
 | `struct.beam_pick` | api | `create_elements:beam` | beams from picked linework |
