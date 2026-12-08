@@ -124,6 +124,9 @@ fn lower_tool(act: &ToolAct) -> Result<Vec<Op>, String> {
             return Err("a view setting has no v1 form yet".into())
         }
         ToolAct::SetValueSource { .. } => return Err("a value source has no v1 form yet".into()),
+        ToolAct::GroupDelete { .. } | ToolAct::GroupPlace { .. } | ToolAct::GroupFinish { .. } => {
+            return Err("a group edit has no v1 form yet".into())
+        }
         ToolAct::RenameType { .. } => return Err("a type rename has no v1 form yet".into()),
         ToolAct::Distribute { .. } => return Err("a distribution has no v1 form yet".into()),
         ToolAct::Measure { .. } => return Err("a saved measurement has no v1 form yet".into()),

@@ -193,6 +193,9 @@ const APPLY_ELSEWHERE: &[(&str, &str)] = &[
     ("create_terrain", "e2e_ai_levels: create_terrain"),
     ("edit_terrain", "e2e_ai_edit_terrain: adding_points_matches_the_points_tool"),
     ("create_views", "e2e_ai_views_sheets: elevations_match_the_compass_command"),
+    ("group_elements", "e2e_ai_modify: grp_match_group_matches_the_group_command_and_ungroup_takes_it_back"),
+    ("match_properties", "e2e_ai_modify: grp_match_match_properties_matches_the_command"),
+    ("edit_groups", "e2e_ai_modify: grp_match_place_delete_and_finish_match_the_group_commands"),
     // an undo or redo takes back or brings back an existing step; it needs a step applied first
     ("undo_step", "e2e_ai_mcp: an_agent_undo_and_redo_wait_for_the_persons_apply_and_name_the_persons_steps"),
     ("redo_step", "e2e_ai_mcp: an_agent_undo_and_redo_wait_for_the_persons_apply_and_name_the_persons_steps"),

@@ -354,19 +354,19 @@ Every interactive command is one row below, with one of these kinds.
 | `mod.family_edit` | session |  | enter family edit in place; staged until finish |
 | `mod.family_finish` | api | `load_family` | family_read, then load_family with the changed text; every instance updates |
 | `mod.family_make` | api | `make_family` | selected instances and bodies become one family instance |
-| `mod.group` | gap | `m.group_create` | name dialog then creates group |
+| `mod.group` | api | `group_elements:group` | name dialog then creates group |
 | `mod.group_add` | session |  | stages member for group edit |
 | `mod.group_cancel` | session |  | cancel group edit |
-| `mod.group_delete` | gap | `m.group_delete` | dialog; deletes group definition |
+| `mod.group_delete` | api | `edit_groups:delete` | dialog; deletes group definition |
 | `mod.group_edit` | session |  | enter group edit; staged until finish |
-| `mod.group_finish` | gap | `m.group_finish_edit` | commit group member changes |
-| `mod.group_place` | gap | `m.group_place` | place group instance on click |
+| `mod.group_finish` | api | `edit_groups:finish` | commit group member changes |
+| `mod.group_place` | api | `edit_groups:place` | place group instance on click |
 | `mod.group_remove` | session |  | stages member removal for group edit |
 | `mod.group_select` | select |  | select all group members |
 | `mod.hide` | view |  | temporary hide on screen |
 | `mod.isolate` | view |  | temporary isolate on screen |
 | `mod.join` | api | `join_elements` | join or unjoin toggle |
-| `mod.match` | gap | `m.match_properties` | match properties to targets |
+| `mod.match` | api | `match_properties` | match properties to targets |
 | `mod.match_type` | api | `replace_type` | match type from source element |
 | `mod.measure` | view |  | alias e3d.measure; measuring only |
 | `mod.mirror` | api | `mirror_elements` | mirror about picked axis |
@@ -386,7 +386,7 @@ Every interactive command is one row below, with one of these kinds.
 | `mod.split` | api | `split_wall` | split wall at point; slab by a cut line (at, to) |
 | `mod.switch_join` | api | `join_elements` | switch wall join order |
 | `mod.trim` | api | `trim_lines` | trim/extend walls to reference |
-| `mod.ungroup` | gap | `m.group_ungroup_many` | ungroup selected groups |
+| `mod.ungroup` | api | `group_elements:ungroup` | ungroup selected groups |
 | `mod.unjoin` | api | `join_elements` | unjoin selected elements |
 | `mod.unpin` | api | `pin_elements` | unpin selected elements |
 | `mod.wall_edit` | dialog |  | toggles wall edit panel |

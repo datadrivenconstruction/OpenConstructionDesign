@@ -193,6 +193,101 @@ pub fn make_family(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     add(c, a, cx, ModifyAct::MakeFamily { name })
 }
 
+/// `group_elements`: the Group command (`group`) or Ungroup (`ungroup`) on the target.
+pub fn group_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    match a["action"].as_str() {
+        Some("group") => add(c, a, cx, ModifyAct::Group { name: name_arg(a, "name")? }),
+        Some("ungroup") => add(c, a, cx, ModifyAct::Ungroup),
+        _ => Err(bad("action", "needs group or ungroup")),
+    }
+}
+
+/// An element reference of the model as it is now: its category and id.
+fn existing_ref(s: &str, k: &str) -> Result<ElRef, String> {
+    let r = ElRef::parse(s).map_err(|e| bad(k, &e.0))?;
+    match r.id {
+        super::plan::IdOrNew::Id(_) => Ok(r),
+        super::plan::IdOrNew::New(_) => Err(bad(k, "needs an element that is in the model, such as wall:3")),
+    }
+}
+
+/// `match_properties`: the Match properties command; type and values of `source` onto the target.
+pub fn match_properties(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    let s = a["source"].as_str().ok_or_else(|| bad("source", "needs a reference such as wall:3"))?;
+    let r = existing_ref(s, "source")?;
+    let super::plan::IdOrNew::Id(id) = r.id else { return Err(bad("source", "needs an element id")) };
+    add(c, a, cx, ModifyAct::MatchProps { sample: (r.cat, id) })
+}
+
+/// A group of the model by id, by `group:ID` or by its exact name.
+fn group_arg(c: &Core, a: &J, k: &str) -> Result<i64, String> {
+    let all = c.ed.model.groups().map_err(|e| e.to_string())?;
+    let v = &a[k];
+    let want = v.as_i64().or_else(|| {
+        let s = v.as_str()?.trim();
+        s.strip_prefix("group:").unwrap_or(s).trim().parse::<i64>().ok()
+    });
+    let hit = match want {
+        Some(id) => all.iter().find(|g| g.id == id),
+        None => v.as_str().map(str::trim).and_then(|s| all.iter().find(|g| g.name == s)),
+    };
+    hit.map(|g| g.id).ok_or_else(|| {
+        let names: Vec<String> = all.iter().take(12).map(|g| format!("group:{} {}", g.id, super::fmt::text(&g.name))).collect();
+        let why = format!("{}: no such group; the groups are: {}", bad(k, "needs group:ID or the exact name"), names.join(", "));
+        CmdError::wire(ErrorCode::NotFound, why)
+    })
+}
+
+/// A metre value written as a number or as text in the person's decimal mark.
+fn metres(v: &J) -> Option<f64> {
+    match v {
+        J::String(s) => ddc_ui::numparse::parse(s.trim(), crate::units::ui_decimal_mark()).ok(),
+        other => finite(other),
+    }
+}
+
+fn refs_arg(a: &J, k: &str) -> Result<Vec<ElRef>, String> {
+    match &a[k] {
+        J::Null => Ok(vec![]),
+        J::Array(l) => l
+            .iter()
+            .map(|v| existing_ref(v.as_str().ok_or_else(|| bad(k, "needs references such as wall:3"))?, k))
+            .collect(),
+        _ => Err(bad(k, "needs a list of references such as wall:3")),
+    }
+}
+
+/// `edit_groups`: the group commands that name a group instead of a selection: `delete` the
+/// definition, `place` a new instance at a point of a level, `finish` an edit of the group a
+/// member element is in, with the members to `add` and `remove`.
+pub fn edit_groups(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    let act = match a["action"].as_str() {
+        Some("delete") => ToolAct::GroupDelete { group: group_arg(c, a, "group")? },
+        Some("place") => {
+            let group = group_arg(c, a, "group")?;
+            let level = level_arg(c, a, "level")?;
+            let at = match a["at"].as_array().map(Vec::as_slice) {
+                Some([x, y]) => metres(x).zip(metres(y)),
+                _ => None,
+            };
+            let at = at.ok_or_else(|| bad("at", "needs [x, y] in metres"))?;
+            ToolAct::GroupPlace { group, level, at }
+        }
+        Some("finish") => {
+            let m = a["member"].as_str().ok_or_else(|| bad("member", "needs an element of the group, such as wall:3"))?;
+            let r = existing_ref(m, "member")?;
+            let super::plan::IdOrNew::Id(id) = r.id else { return Err(bad("member", "needs an element id")) };
+            let table = super::sets::table_of(&r.cat);
+            let inst = c.ed.model.group_of(table, id).map_err(|e| e.to_string())?;
+            let inst = inst.ok_or_else(|| bad("member", &format!("{}:{id} is in no group", r.cat)))?;
+            let (add, remove) = (refs_arg(a, "add")?, refs_arg(a, "remove")?);
+            ToolAct::GroupFinish { inst, add, remove }
+        }
+        _ => return Err(bad("action", "needs delete, place or finish")),
+    };
+    add_op(c, a, cx, PlanOp::Tool(act))
+}
+
 pub fn create_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let name = name_arg(a, "name")?.ok_or_else(|| bad("name", "needs a name"))?;
     let elevation = number(a, "elevation", "metres")?;

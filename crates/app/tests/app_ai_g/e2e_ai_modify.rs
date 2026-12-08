@@ -379,3 +379,117 @@ fn a_move_the_duct_cannot_follow_is_refused_in_words() {
     assert_eq!(live_hash(&ed.model), before);
     assert!(joined(&ed.model, comp, stub));
 }
+
+/// The fixture with walls 1 and 3 grouped as "Pair"; `prep` readies both the draft side and the twin.
+fn grouped(prep: &impl Fn(&mut Model, (i64, i64))) -> (Editor, [i64; 3], (i64, i64)) {
+    let (mut ed, ids) = fixture();
+    let g = ed.model.group_create("Pair", &[("wall", ids[0]), ("wall", ids[2])]).unwrap();
+    prep(&mut ed.model, g);
+    (ed, ids, g)
+}
+
+/// `same_as_ui` on the grouped fixture.
+fn grouped_same(
+    name: &str,
+    args: J,
+    prep: impl Fn(&mut Model, (i64, i64)),
+    ui: impl Fn(&mut Model, [i64; 3], (i64, i64)),
+) -> J {
+    let (mut ed, ids, g) = grouped(&prep);
+    let before = live_hash(&ed.model);
+    let (mut s, provider) = run(&mut ed, vec![tool(name, args)]);
+    let results = tool_results(&provider);
+    assert_eq!(results.len(), 1, "{name}: {results:?}");
+    assert!(!results[0].1, "{name}: {}", results[0].0);
+    assert_eq!(live_hash(&ed.model), before, "{name}: a draft never touches the model");
+    apply_and_check(&mut s, &mut ed);
+    let (mut twin, tids, tg) = grouped(&prep);
+    assert_eq!((ids, g), (tids, tg));
+    ui(&mut twin.model, tids, tg);
+    assert_same(&dump_except(&ed.model, NOT_MODEL), &dump_except(&twin.model, NOT_MODEL), name);
+    parsed(&results[0].0)
+}
+
+#[test]
+fn grp_match_group_matches_the_group_command_and_ungroup_takes_it_back() {
+    let args = json!({"title": "Group", "target": target(&[1, 3]), "action": "group", "name": "Pair"});
+    same_as_ui("group_elements", with_ids(args), |m, [a, _, c]| {
+        m.group_create("Pair", &[("wall", a), ("wall", c)]).unwrap();
+    });
+    // without a name the next free "Group N" of the command is taken
+    let args = json!({"title": "Group", "target": target(&[2]), "action": "group"});
+    same_as_ui("group_elements", with_ids(args), |m, [_, b, _]| {
+        let name = ddc_app::clip_tools::free_group_name(m);
+        m.group_create(&name, &[("wall", b)]).unwrap();
+    });
+    let args = json!({"title": "Ungroup", "target": target(&[3]), "action": "ungroup"});
+    grouped_same("group_elements", args, |_, _| {}, |m, [a, _, _], _| {
+        let inst = m.group_of("wall", a).unwrap().unwrap();
+        m.group_ungroup_many(&[inst]).unwrap();
+    });
+    // nothing grouped: refused in words, the model untouched
+    let (mut ed, _) = fixture();
+    let before = live_hash(&ed.model);
+    let call = tool("group_elements", json!({"title": "Ungroup", "target": target(&[2]), "action": "ungroup"}));
+    let (_s, provider) = run(&mut ed, vec![call]);
+    let results = tool_results(&provider);
+    assert!(results[0].1, "{}", results[0].0);
+    assert_eq!(live_hash(&ed.model), before);
+}
+
+#[test]
+fn grp_match_match_properties_matches_the_command() {
+    let prep = |m: &mut Model| {
+        m.sql().execute("UPDATE wall SET height=5.0 WHERE id=2", []).unwrap();
+    };
+    let height = |m: &Model| -> f64 {
+        m.sql().query_row("SELECT height FROM wall WHERE id=2", [], |r| r.get(0)).unwrap()
+    };
+    let (mut ed, _) = fixture();
+    prep(&mut ed.model);
+    let before = live_hash(&ed.model);
+    let args = json!({"title": "Match", "target": target(&[2]), "source": "wall:1"});
+    let (mut s, provider) = run(&mut ed, vec![tool("match_properties", args)]);
+    let results = tool_results(&provider);
+    assert!(!results[0].1, "{}", results[0].0);
+    assert_eq!(live_hash(&ed.model), before, "a draft never touches the model");
+    apply_and_check(&mut s, &mut ed);
+    let (mut twin, _) = fixture();
+    prep(&mut twin.model);
+    twin.model.match_properties(("wall", 1), &[("wall", 2)]).unwrap();
+    assert_same(&dump_except(&ed.model, NOT_MODEL), &dump_except(&twin.model, NOT_MODEL), "match_properties");
+    assert_ne!(height(&ed.model), 5.0, "wall 2 took the height of wall 1");
+    // a source that is not an element of the model is refused
+    let bad = json!({"title": "Match", "target": target(&[2]), "source": "wall:n1"});
+    let (_s, provider) = run(&mut ed, vec![tool("match_properties", bad)]);
+    assert!(tool_results(&provider)[0].1);
+}
+
+#[test]
+fn grp_match_place_delete_and_finish_match_the_group_commands() {
+    let (ed, _) = fixture();
+    let level = ed.level;
+    let place = json!({"title": "Place", "action": "place", "group": "Pair",
+        "level": format!("level:{level}"), "at": [3.0, "4.5"]});
+    grouped_same("edit_groups", place, |_, _| {}, move |m, _, (g, _)| {
+        m.group_place(g, level, 3.0, 4.5).unwrap();
+    });
+    let delete = json!({"title": "Delete", "action": "delete", "group": "Pair"});
+    grouped_same(
+        "edit_groups",
+        delete,
+        |m, (_, inst)| m.group_ungroup_many(&[inst]).unwrap(),
+        |m, _, (g, _)| m.group_delete(g).unwrap(),
+    );
+    let finish = json!({"title": "Finish", "action": "finish", "member": "wall:1", "add": ["wall:2"]});
+    grouped_same("edit_groups", finish, |_, _| {}, |m, [_, b, _], (_, inst)| {
+        m.group_finish_edit(inst, &[("wall", b)], &[]).unwrap();
+    });
+    // a group that does not exist is named in the refusal
+    let (mut ed, _) = fixture();
+    let call = tool("edit_groups", json!({"title": "Delete", "action": "delete", "group": "Nope"}));
+    let (_s, provider) = run(&mut ed, vec![call]);
+    let results = tool_results(&provider);
+    assert!(results[0].1, "{}", results[0].0);
+    assert_eq!(code_of(&results[0].0), ErrorCode::NotFound, "{}", results[0].0);
+}

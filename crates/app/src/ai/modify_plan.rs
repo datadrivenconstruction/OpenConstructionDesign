@@ -8,7 +8,7 @@
 //! drift apart. Lengths are metres, angles degrees counter-clockwise.
 
 use super::exec::ModelStep;
-use super::plan::{push, resolve_change, CompileCx, PlanError, Targets};
+use super::plan::{push, resolve_change, CompileCx, ElRef, PlanError, Targets};
 use super::sets::Key;
 use ddc_ai::registry::{CmdError, ErrorCode};
 use super::form_cmds::{FormEdit, MassEditArgs};
@@ -59,6 +59,12 @@ pub enum ModifyAct {
     /// Instances, masses, solids and meshes become one family and one instance of it; the name
     /// is fixed on the copy.
     MakeFamily { name: Option<String> },
+    /// The target becomes one group (`Model::group_create`); no name: "Group N" as the command says.
+    Group { name: Option<String> },
+    /// The groups the target's elements belong to dissolve (`Model::group_ungroup_many`).
+    Ungroup,
+    /// Type and values of the `sample` row (table, id) copy onto the target (`Model::match_properties`).
+    MatchProps { sample: (String, i64) },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -96,6 +102,9 @@ impl ModifyAct {
             ModifyAct::Join(JoinMode::Unjoin) => "mod.unjoin",
             ModifyAct::Join(JoinMode::Switch) => "mod.switch_join",
             ModifyAct::MakeFamily { .. } => "mod.family_make",
+            ModifyAct::Group { .. } => "mod.group",
+            ModifyAct::Ungroup => "mod.ungroup",
+            ModifyAct::MatchProps { .. } => "mod.match",
         }
     }
 }
@@ -186,6 +195,12 @@ pub enum ToolAct {
     SizeSystem { system: i64, limit: ddc_model::MepLimit },
     /// Citation of value `name` on row (`table`, `id`); `None` clears it.
     SetValueSource { table: String, id: i64, name: String, src: Option<ddc_model::value_source::Source> },
+    /// A group definition without instances goes (`Model::group_delete`).
+    GroupDelete { group: i64 },
+    /// A new instance of a group, its centre at `at` on `level` (`Model::group_place`).
+    GroupPlace { group: i64, level: i64, at: P2 },
+    /// The edit of group instance `inst` ends with the amendments (`Model::group_finish_edit`).
+    GroupFinish { inst: i64, add: Vec<ElRef>, remove: Vec<ElRef> },
     /// One size of a family part from instance `inst` (`family_part`), value in metres.
     FamilyPart {
         inst: i64,
@@ -246,6 +261,9 @@ pub enum ToolStep {
     AddSystems(Vec<(String, ddc_model::SystemKind)>),
     SizeSystem { system: i64, sizes: Vec<ddc_model::MepSize> },
     SetValueSource { table: String, id: i64, name: String, src: Option<ddc_model::value_source::Source> },
+    GroupDelete(i64),
+    GroupPlace { group: i64, level: i64, at: P2 },
+    GroupFinish { inst: i64, add: Vec<(&'static str, i64)>, remove: Vec<(&'static str, i64)> },
     /// One size of a family part from instance `inst` (`family_part`), value in metres.
     FamilyPart {
         inst: i64,
@@ -480,6 +498,30 @@ fn act(m: &mut Model, ts: &[Target], rows: &[(&'static str, i64)], a: &ModifyAct
             let cat = crate::family_make::category_of(m, rows);
             vec![Target::Component(m.family_capture(&name, cat, rows)?.1)]
         }
+        ModifyAct::Group { name } => {
+            let name = name.clone().unwrap_or_else(|| crate::clip_tools::free_group_name(m));
+            m.group_create(&name, rows)?;
+            vec![]
+        }
+        ModifyAct::Ungroup => {
+            let mut insts: Vec<i64> = vec![];
+            for &(table, id) in rows {
+                if let Some(i) = m.group_of(table, id)? {
+                    if !insts.contains(&i) {
+                        insts.push(i);
+                    }
+                }
+            }
+            if insts.is_empty() {
+                return Err(Error::Invalid("none of these elements is in a group".into()));
+            }
+            m.group_ungroup_many(&insts)?;
+            vec![]
+        }
+        ModifyAct::MatchProps { sample } => {
+            m.match_properties((sample.0.as_str(), sample.1), rows)?;
+            vec![]
+        }
     }))
 }
 
@@ -626,6 +668,18 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
         }
         ToolStep::SetValueSource { table, id, name, src } => {
             m.set_value_source(table, *id, name, src.as_ref())?;
+            Ok(vec![])
+        }
+        ToolStep::GroupDelete(g) => {
+            m.group_delete(*g)?;
+            Ok(vec![])
+        }
+        ToolStep::GroupPlace { group, level, at } => {
+            m.group_place(*group, *level, at.0, at.1)?;
+            Ok(vec![])
+        }
+        ToolStep::GroupFinish { inst, add, remove } => {
+            m.group_finish_edit(*inst, add, remove)?;
             Ok(vec![])
         }
         ToolStep::RenameType { kind, id, name } => {
@@ -856,6 +910,7 @@ pub fn compile(
     let make = matches!(a, ModifyAct::MakeFamily { .. });
     let pin = matches!(a, ModifyAct::Pin(_));
     let demolish = matches!(a, ModifyAct::Demolish { .. });
+    let plain = matches!(a, ModifyAct::Group { .. } | ModifyAct::Ungroup | ModifyAct::MatchProps { .. });
     let two = matches!(
         a,
         ModifyAct::Trim { .. } | ModifyAct::Extend { .. } | ModifyAct::Align { .. }
@@ -866,7 +921,7 @@ pub fn compile(
     for k in &keys {
         // masses and solids have no modify target (the capture reads the rows); a pin needs no
         // move target either: every kind the model can pin is lockable, levels included
-        if make || demolish || (pin && target_of(k).is_none() && cx.ed.model.can_pin(k.table())) {
+        if make || demolish || plain || (pin && target_of(k).is_none() && cx.ed.model.can_pin(k.table())) {
             rows.push((k.table(), k.id));
             cx.declared.insert((k.table().to_string(), k.id));
             continue;
@@ -937,6 +992,16 @@ pub fn compile(
     let a = match a {
         ModifyAct::MakeFamily { name: None } => {
             ModifyAct::MakeFamily { name: Some(crate::family_make::free_name(&cx.ed.model)) }
+        }
+        ModifyAct::Group { name: None } => {
+            ModifyAct::Group { name: Some(crate::clip_tools::free_group_name(&cx.ed.model)) }
+        }
+        ModifyAct::MatchProps { sample } => {
+            let table = super::sets::table_of(&sample.0);
+            if table.is_empty() {
+                return Err(PlanError(format!("args.source: {}:{} is not an element kind", sample.0, sample.1)));
+            }
+            ModifyAct::MatchProps { sample: (table.to_string(), sample.1) }
         }
         other => other.clone(),
     };
@@ -1109,6 +1174,23 @@ pub fn compile_tool(
         }
         ToolAct::SetValueSource { table, id, name, src } => {
             source_step(&cx.ed.model, table, *id, name, src.as_ref())?
+        }
+        ToolAct::GroupDelete { group } => ToolStep::GroupDelete(*group),
+        ToolAct::GroupPlace { group, level: lv, at } => {
+            level(*lv)?;
+            ToolStep::GroupPlace { group: *group, level: *lv, at: *at }
+        }
+        ToolAct::GroupFinish { inst, add, remove } => {
+            let mut rows = |refs: &[ElRef]| -> Result<Vec<(&'static str, i64)>, PlanError> {
+                if refs.is_empty() {
+                    return Ok(vec![]);
+                }
+                let keys = resolve_change(cx, &Targets::Refs(refs.to_vec()))?;
+                Ok(keys.iter().map(|k| (k.table(), k.id)).collect())
+            };
+            let add = rows(add)?;
+            let remove = rows(remove)?;
+            ToolStep::GroupFinish { inst: *inst, add, remove }
         }
         ToolAct::RenameType { kind, id, name } => {
             cx.declared.insert((kind.table().to_string(), *id));

@@ -863,6 +863,39 @@ fn join_elements() -> Schema {
     ])
 }
 
+fn group_elements() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("target", target()),
+        ("action", desc("group: the target becomes one group; ungroup: the groups its elements belong to dissolve into loose elements", enum_(&["group", "ungroup"]))),
+        ("name", opt(desc("group: the group's name, 1..=80 characters; left out, the next free Group N", str_max(80)))),
+    ])
+}
+
+fn match_properties() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("target", target()),
+        ("source", desc("The element whose type and values the target takes, such as wall:3", str_max(80))),
+    ])
+}
+
+fn edit_groups() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("action", desc("delete: remove a group without instances; place: a new instance at a point; finish: end the edit of the group a member is in, with members added and removed", enum_(&["delete", "place", "finish"]))),
+        ("group", opt(desc("delete, place: group:ID, its number or its exact name", one_of(vec![int(), str_()])))),
+        ("level", opt(desc("place: level:ID or the exact level name", str_max(80)))),
+        ("at", opt(desc("place: [x, y] in metres, the centre of the group", arr_max(one_of(vec![num(), str_()]), 2)))),
+        ("member", opt(desc("finish: an element of the group, such as wall:3", str_max(80)))),
+        ("add", opt(desc("finish: elements that join the group, such as wall:5", arr_max(str_max(80), 200)))),
+        ("remove", opt(desc("finish: elements that leave the group", arr_max(str_max(80), 200)))),
+    ])
+}
+
 fn level_ref() -> Schema {
     desc("level:ID or the exact level name", str_max(80))
 }
@@ -2766,6 +2799,9 @@ static CATALOG: &[ToolSpec] = &[
     propose("demolish_elements", "Plan: mark a target demolished in a phase, as the Demolish command does: the elements stay in the model, shown dashed, with their nested openings and hung parts. The phase defaults to the active view's. Refused when an element is created in a later phase.", demolish_elements).plan_item().with_effect(Effect::Overwrites),
     propose("flip_openings", "Plan: flip the hinge side or the facing of doors and windows in the target.", flip_openings).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("join_elements", "Plan: join, unjoin or switch the geometry joins among two or more elements of the target. Nothing to change: no_effect.", join_elements).plan_item().with_effect(Effect::Overwrites).at_version(2),
+    propose("group_elements", "Plan: group the target as the Group command does, or ungroup the groups its elements belong to. The name defaults to the next free Group N. Nothing to ungroup: an error.", group_elements).plan_item().with_effect(Effect::Overwrites),
+    propose("match_properties", "Plan: copy the type and values of a source element onto the target of the same category, as Match properties does. Elements of another category are left alone.", match_properties).plan_item().with_effect(Effect::Overwrites),
+    propose("edit_groups", "Plan: delete a group definition that has no instances, place a new instance of a group at a point of a level, or finish the edit of the group a member element is in with members added and removed, as the group commands do.", edit_groups).plan_item().with_effect(Effect::Overwrites),
     propose("create_level", "Plan: a new level with a unique name at an elevation in metres; the answer names it as level:ID.", create_level).plan_item(),
     propose("edit_level", "Plan: rename a level or move it to a new elevation in metres.", edit_level).plan_item().with_effect(Effect::Overwrites),
     propose("delete_level", "Plan: delete a level; the last level is refused.", delete_level).plan_item().with_effect(Effect::Overwrites),
@@ -3158,6 +3194,9 @@ mod tests {
             "demolish_elements",
             "flip_openings",
             "join_elements",
+            "group_elements",
+            "match_properties",
+            "edit_groups",
             "edit_level",
             "delete_level",
             "set_view_props",
@@ -3371,6 +3410,9 @@ mod tests {
         "demolish_elements",
         "flip_openings",
         "join_elements",
+        "group_elements",
+        "match_properties",
+        "edit_groups",
         "create_level",
         "edit_level",
         "delete_level",
