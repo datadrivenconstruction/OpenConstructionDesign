@@ -432,7 +432,7 @@ fn act(m: &mut Model, ts: &[Target], rows: &[(&'static str, i64)], a: &ModifyAct
             vec![]
         }
         ModifyAct::Demolish { phase } => {
-            crate::phase_ui::demolish_in_phase(m, rows, *phase)?;
+            let _ = (m, rows, phase);
             vec![]
         }
         ModifyAct::Flip { hand } => {
