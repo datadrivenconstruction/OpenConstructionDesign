@@ -20919,6 +20919,373 @@
       "version": 1
     },
     {
+      "destructive": true,
+      "id": "insert_mep_fitting",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "description": "Transition: distance from the run start, m, clear of both ends",
+            "type": "number"
+          },
+          "capped": {
+            "description": "Cap: true closes, false opens; default toggles",
+            "type": "boolean"
+          },
+          "dn": {
+            "description": "Transition on a pipe: catalog DN of the part after the cut, another size of the same material",
+            "type": "integer"
+          },
+          "end": {
+            "description": "Cap: which end; default end",
+            "enum": [
+              "start",
+              "end"
+            ],
+            "type": "string"
+          },
+          "height": {
+            "description": "Transition on a rectangular or oval section: new height, m",
+            "type": "number"
+          },
+          "kind": {
+            "description": "transition: cut the run and give the rest another size; cap: close an open end",
+            "enum": [
+              "transition",
+              "cap"
+            ],
+            "type": "string"
+          },
+          "run": {
+            "description": "The duct, pipe, tray or conduit run, mep:5",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "title": {
+            "description": "Item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "why": {
+            "description": "One-sentence reason, for the history",
+            "maxLength": 300,
+            "type": "string"
+          },
+          "width": {
+            "description": "Transition on a duct, tray or conduit: new diameter of a round section, else new width, m",
+            "type": "number"
+          }
+        },
+        "required": [
+          "title",
+          "run",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: a fitting on one duct, pipe, tray or conduit run as the Insert fitting window makes it: a transition cuts the run and gives the rest another size (a catalog DN for a pipe), a cap closes or opens an end. The network refuses a fitting that does not fit.",
+      "surface": "all",
+      "text": "api.cmd.insert_mep_fitting",
+      "version": 1
+    },
+    {
+      "destructive": true,
+      "id": "edit_circuit",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "ambient_c": {
+            "description": "Ambient temperature along the cable, C",
+            "type": "number"
+          },
+          "breaker_a": {
+            "description": "Breaker rating, A",
+            "type": "number"
+          },
+          "cable_mm2": {
+            "description": "Conductor cross-section, mm2",
+            "type": "number"
+          },
+          "cos_phi": {
+            "description": "Power factor, above 0 and at most 1",
+            "type": "number"
+          },
+          "grouped": {
+            "description": "Circuits laid bunched together, this one included",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "load_type": {
+            "description": "Load type of the cable table; its power factor is taken",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "loads": {
+            "description": "Device loads in panel_schedule order",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "device": {
+                  "type": "integer"
+                },
+                "load_w": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "device",
+                "load_w"
+              ],
+              "type": "object"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "max_drop_pct": {
+            "description": "Highest voltage drop allowed, %",
+            "type": "number"
+          },
+          "name": {
+            "maxLength": 80,
+            "type": "string"
+          },
+          "number": {
+            "description": "Circuit number as panel_schedule shows it",
+            "type": "integer"
+          },
+          "panel": {
+            "description": "The distribution board, comp:5",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "poles": {
+            "description": "1 (230 V) or 3 (400 V); the voltage follows",
+            "maximum": 3,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "rcd": {
+            "description": "Residual current device, as RCD1 4P 40A 30mA; empty removes it",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "title": {
+            "description": "Item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "why": {
+            "description": "One-sentence reason, for the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "panel",
+          "number"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: edit a circuit of a panel as the circuits window does: name, poles (the voltage follows), load type (its power factor follows), cos phi, breaker, cable section, voltage drop limit, ambient temperature, grouping, RCD, device loads. Only the values given change.",
+      "surface": "all",
+      "text": "api.cmd.edit_circuit",
+      "version": 1
+    },
+    {
       "destructive": false,
       "id": "panel_schedule",
       "input": {
