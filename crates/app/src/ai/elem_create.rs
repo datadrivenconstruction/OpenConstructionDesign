@@ -491,7 +491,7 @@ fn axis(m: &mut Model, o: &J) -> Result<i64, Error> {
         }
     }
     if adj == AnalyticalAdj::default() {
-        return Err(Error::Invalid("give start, end, release_start or release_end".into()));
+        return Err(Error::Invalid("this adjustment changes nothing: give start, end, release_start or release_end".into()));
     }
     m.set_analytical_adj(kind, &[host], adj)?;
     crate::elem::rebar::adjustment_row(m, kind, host)

@@ -751,6 +751,24 @@
   "writes": true
  },
  {
+  "id": "demolish_elements",
+  "base": "walls",
+  "calls": [
+   {
+    "tool": "demolish_elements",
+    "args": {
+     "title": "demolish_elements",
+     "target": {
+      "refs": [
+       "wall:{wall1}"
+      ]
+     }
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
   "id": "pin_elements",
   "base": "walls",
   "calls": [
