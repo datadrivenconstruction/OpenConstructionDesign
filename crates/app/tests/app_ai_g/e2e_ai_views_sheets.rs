@@ -21,6 +21,13 @@ fn with_sheet() -> Editor {
     ed
 }
 
+/// `with_sheet()` and a second level whose plan is on no sheet.
+fn two_levels() -> Editor {
+    let mut ed = with_sheet();
+    add_level(&mut ed, "Floor 2", 3.0);
+    ed
+}
+
 fn empty() -> Editor {
     Editor::new_in_memory().unwrap()
 }
@@ -79,6 +86,19 @@ fn a_sheet_copy_matches_duplicate_sheet_with_and_without_views() {
     });
 }
 
+#[test]
+fn plan_sheets_per_level_match_the_sheets_per_level_command() {
+    same_as_hand(walls, "level sheets", json!({"title": "Sheets", "action": "level_sheets"}), |ed| {
+        assert_eq!(sheet_view::add_level_sheets(ed, false, None).unwrap().len(), 1);
+    });
+    // only the level without a plan sheet gets one, formatted like the sheet named
+    let args = json!({"title": "Sheets", "action": "level_sheets", "sheet": "B-101"});
+    same_as_hand(two_levels, "level sheets like B-101", args, |ed| {
+        let b101 = sheet_of(ed);
+        assert_eq!(sheet_view::add_level_sheets(ed, false, Some(b101)).unwrap().len(), 1);
+    });
+}
+
 fn code_of(text: &str) -> ErrorCode {
     registry::error_of(&ToolOutcome::error(text)).expect("an error").code
 }
@@ -96,6 +116,9 @@ fn calls_that_cannot_apply_are_coded_and_leave_the_model_alone() {
         (with_sheet, json!({"action": "duplicate_sheet", "sheet": "Z-999"}), ErrorCode::InvalidArgs, Some("args.sheet")),
         (walls, json!({"action": "duplicate_sheet"}), ErrorCode::InvalidArgs, Some("args.sheet")),
         (with_sheet, json!({"action": "print"}), ErrorCode::InvalidArgs, Some("args.action")),
+        (with_sheet, json!({"action": "level_sheets"}), ErrorCode::NoEffect, None),
+        (walls, json!({"action": "level_sheets", "views": false}), ErrorCode::InvalidArgs, Some("args.views")),
+        (two_levels, json!({"action": "level_sheets", "sheet": "Z-999"}), ErrorCode::InvalidArgs, Some("args.sheet")),
     ];
     for (fixture, extra, code, path) in cases {
         let mut ed = fixture();

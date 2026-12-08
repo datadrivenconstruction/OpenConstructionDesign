@@ -14912,15 +14912,16 @@
         "additionalProperties": false,
         "properties": {
           "action": {
-            "description": "elevations: the compass elevations that are missing; duplicate_sheet: a copy of sheet",
+            "description": "elevations: the compass elevations that are missing; duplicate_sheet: a copy of sheet; level_sheets: plan sheets for the levels with none",
             "enum": [
               "elevations",
-              "duplicate_sheet"
+              "duplicate_sheet",
+              "level_sheets"
             ],
             "type": "string"
           },
           "sheet": {
-            "description": "duplicate_sheet only: sheet id, number such as A-101, or name; default the only sheet",
+            "description": "duplicate_sheet: the sheet to copy, default the only sheet; level_sheets: the sheet whose paper and title block the new sheets take, default a blank one. Sheet id, number such as A-101, or name",
             "oneOf": [
               {
                 "type": "integer"
@@ -15047,7 +15048,7 @@
           }
         ]
       },
-      "summary": "Plan: views and sheets as the view commands make them. elevations adds the missing compass elevations (north, east, south, west) around the walls; duplicate_sheet copies a sheet under the next number, with its views unless views is false. Already so: no_effect. The answer names the new view_def or sheet.",
+      "summary": "Plan: views and sheets as the view commands make them. elevations adds the missing compass elevations (north, east, south, west) around the walls; duplicate_sheet copies a sheet under the next number, with its views unless views is false; level_sheets adds a plan sheet for each level whose plan is on no sheet, in the levels sheet set, formatted like sheet when given. Already so: no_effect. The answer names the new view_def or sheet.",
       "surface": "all",
       "text": "api.cmd.create_views",
       "version": 1

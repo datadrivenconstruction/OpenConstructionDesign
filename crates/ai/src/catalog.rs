@@ -904,14 +904,14 @@ fn set_view_props() -> Schema {
 
 pub const CREATE_VIEWS: &str = "create_views";
 
-const CREATE_VIEWS_HELP: &str = "Plan: views and sheets as the view commands make them. elevations adds the missing compass elevations (north, east, south, west) around the walls; duplicate_sheet copies a sheet under the next number, with its views unless views is false. Already so: no_effect. The answer names the new view_def or sheet.";
+const CREATE_VIEWS_HELP: &str = "Plan: views and sheets as the view commands make them. elevations adds the missing compass elevations (north, east, south, west) around the walls; duplicate_sheet copies a sheet under the next number, with its views unless views is false; level_sheets adds a plan sheet for each level whose plan is on no sheet, in the levels sheet set, formatted like sheet when given. Already so: no_effect. The answer names the new view_def or sheet.";
 
 fn create_views() -> Schema {
     obj(vec![
         ("title", title()),
         ("why", why()),
-        ("action", desc("elevations: the compass elevations that are missing; duplicate_sheet: a copy of sheet", enum_(&["elevations", "duplicate_sheet"]))),
-        ("sheet", opt(desc("duplicate_sheet only: sheet id, number such as A-101, or name; default the only sheet", one_of(vec![int(), str_()])))),
+        ("action", desc("elevations: the compass elevations that are missing; duplicate_sheet: a copy of sheet; level_sheets: plan sheets for the levels with none", enum_(&["elevations", "duplicate_sheet", "level_sheets"]))),
+        ("sheet", opt(desc("duplicate_sheet: the sheet to copy, default the only sheet; level_sheets: the sheet whose paper and title block the new sheets take, default a blank one. Sheet id, number such as A-101, or name", one_of(vec![int(), str_()])))),
         ("views", opt(desc("duplicate_sheet only: copy its views, schedules and legends too (default true); false copies the sheet and title block only", bool_()))),
     ])
 }

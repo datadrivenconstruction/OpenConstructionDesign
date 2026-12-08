@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Handler of `create_views`: the compass elevations and a sheet copy through the `Model` calls
-//! of the view commands (`Editor::add_compass`, `sheet_view::duplicate`). One plan item; Apply
-//! is one undo step.
+//! Handler of `create_views`: the compass elevations, a sheet copy and the plan sheets per level
+//! through the `Model` calls of the view commands (`Editor::add_compass`, `sheet_view::duplicate`,
+//! `sheet_view::level_sheets`). One plan item; Apply is one undo step.
 
 use super::modify_cmds::{add_op, bad};
 use super::modify_plan::{Made, ToolAct};
@@ -19,6 +19,7 @@ use serde_json::Value as J;
 pub enum ViewsStep {
     Elevations,
     DuplicateSheet { sheet: i64, views: bool, copy: String },
+    LevelSheets(crate::sheet_view::LevelSheets),
 }
 
 impl ViewsStep {
@@ -29,6 +30,7 @@ impl ViewsStep {
                 Ok(m.add_compass_elevations(COMPASS_MARGIN)?.into_iter().map(|id| ("view_def", id)).collect())
             }
             ViewsStep::DuplicateSheet { sheet, views, copy } => Ok(vec![("sheet", m.duplicate_sheet(*sheet, *views, copy)?)]),
+            ViewsStep::LevelSheets(p) => Ok(p.add(m)?.into_iter().map(|id| ("sheet", id)).collect()),
         }
     }
 }
@@ -50,34 +52,53 @@ fn missing_elevations(m: &Model) -> Result<usize, String> {
     Ok(specs.iter().filter(|s| !have.contains(&s.name)).count())
 }
 
+/// `sheet` by id, number or name; the only sheet when it is left out.
+fn sheet_of(c: &Core, a: &J) -> Result<i64, String> {
+    let sheets: Vec<(i64, String, String)> = c
+        .ed
+        .model
+        .sheets()
+        .map_err(|e| e.to_string())?
+        .into_iter()
+        .map(|(id, d)| (id, d.number, d.name))
+        .collect();
+    let only_sheet = serde_json::json!({ "sheet": a["sheet"] });
+    Ok(super::render_req::parse_sheet(&only_sheet, &sheets).map_err(|e| bad("sheet", &e))?.sheet)
+}
+
 fn step_of(c: &Core, a: &J) -> Result<ViewsStep, String> {
     let m = &c.ed.model;
     match a["action"].as_str().map(|s| s.trim().to_lowercase()).as_deref() {
         Some("elevations") => {
             if let Some(k) = ["sheet", "views"].iter().find(|k| !a[**k].is_null()) {
-                return Err(bad(k, "only duplicate_sheet takes it"));
+                return Err(bad(k, "elevations takes neither sheet nor views"));
             }
             if missing_elevations(m)? == 0 {
                 return Err(no_effect("every compass elevation exists already, or there are no walls to look at"));
             }
             Ok(ViewsStep::Elevations)
         }
+        Some("level_sheets") => {
+            if !a["views"].is_null() {
+                return Err(bad("views", "only duplicate_sheet takes it"));
+            }
+            let model = match a["sheet"] {
+                J::Null => None,
+                _ => Some(sheet_of(c, a)?),
+            };
+            crate::sheet_view::level_sheets(&c.ed, crate::ui_is_ru(), model)
+                .map(ViewsStep::LevelSheets)
+                .ok_or_else(|| no_effect("every level's plan is on a sheet already"))
+        }
         Some("duplicate_sheet") => {
-            let sheets: Vec<(i64, String, String)> = m
-                .sheets()
-                .map_err(|e| e.to_string())?
-                .into_iter()
-                .map(|(id, d)| (id, d.number, d.name))
-                .collect();
-            let only_sheet = serde_json::json!({ "sheet": a["sheet"] });
-            let sheet = super::render_req::parse_sheet(&only_sheet, &sheets).map_err(|e| bad("sheet", &e))?.sheet;
+            let sheet = sheet_of(c, a)?;
             let views = match &a["views"] {
                 J::Null => true,
                 v => v.as_bool().ok_or_else(|| bad("views", "needs true or false"))?,
             };
             Ok(ViewsStep::DuplicateSheet { sheet, views, copy: crate::sheet_view::dup_copy_word(crate::ui_is_ru()) })
         }
-        _ => Err(bad("action", "needs elevations or duplicate_sheet")),
+        _ => Err(bad("action", "needs elevations, duplicate_sheet or level_sheets")),
     }
 }
 
