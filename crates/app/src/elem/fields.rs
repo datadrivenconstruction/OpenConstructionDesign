@@ -510,7 +510,7 @@ fn curtain_window(m: &Model, id: i64) -> Result<crate::curtain_edit::CurtainEdit
     let l = m.curtain_layout(id)?;
     let (axis, e) = crate::edit_bind::curtain_start(m.curtain_edit(id)?, &l)
         .ok_or_else(|| Error::Invalid(format!("curtain wall {id} has no axis")))?;
-    Ok(crate::curtain_edit::CurtainEditor { axis, e, sel: vec![], sel_seg: None, status: None })
+    Ok(crate::curtain_edit::CurtainEditor { axis, e, sel: vec![], sel_seg: None, status: None, line: None })
 }
 
 /// Runs `f` on the curtain window and saves its edit as the window does, if anything changed.
@@ -629,6 +629,49 @@ fn cw_pins_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
                 if !want.contains(&(vert, k)) {
                     w.e.pin(vert, k, false)?;
                 }
+            }
+        }
+        Ok(())
+    })
+}
+
+const LINES_FORM: &str =
+    "[[u|v,at m],...] inner grid lines, u along the wall from its start, v up from its base; one left out is removed, a new one added over the whole wall";
+
+/// Inner grid lines of the curtain window, by direction and position.
+fn cw_lines_get(m: &Model, id: i64) -> Result<String, Error> {
+    let w = curtain_window(m, id)?;
+    let mut v = vec![];
+    for (vert, l) in [(true, &w.e.u), (false, &w.e.v)] {
+        let n = l.len();
+        v.extend(l.iter().take(n.saturating_sub(1)).skip(1).map(|x| json!([cw_dir(vert), x.put()])));
+    }
+    Ok(J::Array(v).to_string())
+}
+
+/// The window's inner lines become the listed ones, removed and added as its line tool does.
+fn cw_lines_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
+    let mut want: Vec<(bool, f64)> = vec![];
+    for x in json_list(t, LINES_FORM)? {
+        let Some(at) = x.get(1).and_then(J::as_f64).filter(|a| a.is_finite()) else {
+            return bad(format!("not a grid line: {x}; give {LINES_FORM}"));
+        };
+        want.push((cw_dir_of(x.get(0))?, at));
+    }
+    let near = |a: f64, b: f64| (a - b).abs() < 1e-4;
+    in_curtain_window(m, id, |w| {
+        for vert in [true, false] {
+            let l = if vert { w.e.u.clone() } else { w.e.v.clone() };
+            for k in (1..l.len().saturating_sub(1)).rev() {
+                if !want.iter().any(|&(v, a)| v == vert && near(a, l[k])) {
+                    w.remove_grid_line(vert, k)?;
+                }
+            }
+        }
+        for &(vert, at) in &want {
+            let l = if vert { &w.e.u } else { &w.e.v };
+            if !l.iter().any(|&x| near(x, at)) {
+                w.add_grid_line(vert, at)?;
             }
         }
         Ok(())
@@ -1299,6 +1342,7 @@ pub static FIELDS: &[Field] = &[
     field!("curtain_wall", "merged", "list", MERGE_FORM, [], cw_merged_get, cw_merged_set),
     field!("curtain_wall", "pinned_lines", "list", "[[u|v,line],...] inner lines", [], cw_pins_get, cw_pins_set),
     field!("curtain_wall", "even_spacing", "list", "[u|v,...] directions", [], cw_even_get, cw_even_set),
+    field!("curtain_wall", "grid_lines", "list", LINES_FORM, [], cw_lines_get, cw_lines_set),
     level!("mep_run", Model::mep_run, run_w),
     plain!("mep_run", "system", "int", "system id", ["system"], Model::mep_run, run_w, system),
     field!("mep_run", "dn", "int", "mm", ["dn"],
