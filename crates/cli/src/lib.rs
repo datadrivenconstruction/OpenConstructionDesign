@@ -16,6 +16,7 @@ pub mod gen;
 pub mod info;
 pub mod load;
 pub mod new;
+pub mod check;
 #[cfg(feature = "link")]
 pub mod publish;
 pub mod run;
@@ -85,6 +86,8 @@ ddc <command> [options]     batch work on model files, no window, no GPU
       Element counts by category, levels and import warnings. --verify also runs the integrity
       check of a .ddc and compares its content with the checksum its last save wrote, without
       changing the file; exit 2 when they differ or the file is damaged.
+  ddc check <file> [--fail-on error|warning|never] [--json]
+      Run the model checks; exit 1 when a finding reaches the --fail-on level (default error).
   ddc batch <jobs.json>
       Run a list of independent jobs; a failed job does not stop the others.
       jobs.json: {\"jobs\": [{\"id\": \"a\", \"file\": \"in.ifc\", \"info\": true,
