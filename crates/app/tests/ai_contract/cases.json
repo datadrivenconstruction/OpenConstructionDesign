@@ -803,6 +803,26 @@
   "writes": true
  },
  {
+  "id": "set_classification",
+  "base": "walls",
+  "calls": [
+   {
+    "tool": "set_classification",
+    "args": {
+     "title": "Cost group",
+     "target": {
+      "refs": [
+       "wall:{wall1}"
+      ]
+     },
+     "system": "DIN276",
+     "code": "331"
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
   "id": "join_elements",
   "base": "walls",
   "calls": [
@@ -1339,7 +1359,8 @@
    }
   ],
   "writes": true
- },
+ },
+
  {
   "id": "edit_terrain",
   "base": "terrain",
