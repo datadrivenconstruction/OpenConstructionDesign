@@ -31,7 +31,7 @@ impl ViewsStep {
                 Ok(m.add_compass_elevations(COMPASS_MARGIN)?.into_iter().map(|id| ("view_def", id)).collect())
             }
             ViewsStep::DuplicateSheet { sheet, views, copy } => Ok(vec![("sheet", m.duplicate_sheet(*sheet, *views, copy)?)]),
-            ViewsStep::LevelSheets(p) => Ok(p.add(m)?.into_iter().map(|id| ("sheet", id)).collect()),
+            ViewsStep::LevelSheets(p) => Ok(p.add_in(m)?.into_iter().map(|id| ("sheet", id)).collect()),
             ViewsStep::Drafting { name } => {
                 Ok(vec![("drafting", m.add_drafting(name, crate::drafting_view::DEFAULT_SCALE)?)])
             }
