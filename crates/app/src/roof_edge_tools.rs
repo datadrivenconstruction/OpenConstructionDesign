@@ -13,11 +13,12 @@ use std::sync::Arc;
 use ddc_geom::roof_shape::Preset;
 use ddc_geom::sweep::SweepKind;
 use ddc_geom::{v2, V2};
-use ddc_model::{Error, Model, SkylightSpec, SweepHost, SweepSpec};
+use ddc_model::{Error, Model, SweepHost, SweepSpec};
 use ddc_render::{SceneMesh, TAG_GLASS, TAG_SLAB, TAG_WINDOW};
 
 use crate::editor::levels::OTHER_LEVEL;
 use crate::editor::{Editor, OpFn, Sel};
+use crate::elem::fields::roof_edge::{add_edge, add_taper, Edge};
 use crate::roof_edge_ui as dlg;
 use crate::shell::EditorApp;
 use crate::status::Severity;
@@ -443,7 +444,7 @@ pub fn exec(ed: &mut Editor, cmd: Cmd, p: &Params) -> bool {
             };
             let (dh, th) = p.soffit;
             run(ed, "roof_edge.done", move |m| {
-                m.add_soffit(roof, dh, th, None).map(|_| ())
+                add_edge(m, roof, &Edge::Soffit { drop: dh, thickness: th }).map(|_| ())
             })
         }
         Cmd::Taper => taper(ed, p),
@@ -468,14 +469,15 @@ fn sweep_cmd(ed: &mut Editor, cmd: Cmd, p: &Params) -> bool {
             let Some(roof) = need_roof(ed) else {
                 return false;
             };
-            (
-                SweepHost::Roof {
-                    roof,
-                    rakes: sp.rakes,
-                },
-                sp.z,
-                -1,
-            )
+            let e = Edge::Sweep {
+                gutter: cmd == Cmd::Gutter,
+                profile: sp.profile.clone(),
+                z: sp.z,
+                rakes: sp.rakes,
+                dx: sp.dx,
+                dy: sp.dy,
+            };
+            return run(ed, "roof_edge.done", move |m| add_edge(m, roof, &e).map(|_| ()));
         }
         Cmd::SlabEdge => {
             let Some(slab) = need_slab(ed) else {
@@ -533,7 +535,7 @@ fn taper(ed: &mut Editor, p: &Params) -> bool {
     };
     let (slope, tmin) = p.taper;
     if !run(ed, "roof_edge.hint.drains", move |m| {
-        m.add_taper_on_slab(slab, slope, tmin).map(|_| ())
+        add_taper(m, slab, slope, tmin, &[]).map(|_| ())
     }) {
         return false;
     }
@@ -741,15 +743,14 @@ fn click(ed: &mut Editor, st: &mut State, p: V2) -> bool {
                 return true;
             };
             let (width, length, curb) = prm.sky;
-            let k = SkylightSpec {
-                roof,
+            let k = Edge::Skylight {
                 center: (p.x, p.y),
                 width,
                 length,
                 curb,
             };
             run(ed, "roof_edge.hint.skylight_next", move |m| {
-                m.add_skylight(&k).map(|_| ())
+                add_edge(m, roof, &k).map(|_| ())
             });
             true
         }
