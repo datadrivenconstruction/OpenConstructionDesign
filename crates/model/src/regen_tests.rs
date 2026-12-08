@@ -114,7 +114,6 @@ fn column(r: &mut Rng, b: &Base) -> ColumnSpec {
 }
 
 fn beam(r: &mut Rng, b: &Base) -> BeamSpec {
-    top_level: None,
     let a = node(r);
     // on the grid, endpoints often land on the axes of other beams (T joints)
     let e = match r.below(3) {

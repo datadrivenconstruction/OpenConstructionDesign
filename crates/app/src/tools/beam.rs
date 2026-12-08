@@ -7,7 +7,6 @@ use ddc_geom::V2;
 use ddc_model::{BeamJoin, BeamSpec, Just};
 
 pub fn spec(a: &Active, s: V2, e: V2) -> BeamSpec {
-    top_level: None,
     BeamSpec {
         top_level: None,
         level: a.level,
