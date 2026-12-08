@@ -181,6 +181,8 @@ const SAME_TOOL: &[(&str, &str)] = &[
     ("help.check_update", "help.whats_new"),
     // the Help panel opens the same key list as the Manage tab
     ("help.shortcuts", "mgr.keymap"),
+    // the underlay window and the switch that shows underlays are one feature
+    ("mgr.underlays", "view.underlay"),
     // the assistant: its panel and "ask" are one tool
     ("ai.panel", "ai.ask"),
     // folding a panel is the glyph of the panel
