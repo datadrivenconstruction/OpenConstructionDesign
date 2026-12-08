@@ -368,6 +368,7 @@ impl CurtainPanel {
                 sel: vec![],
                 sel_seg: None,
                 status: None,
+                line: None,
             },
         })
     }

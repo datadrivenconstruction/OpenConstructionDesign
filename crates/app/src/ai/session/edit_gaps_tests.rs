@@ -569,3 +569,38 @@ fn curtain_grid_edits_by_the_assistant_are_the_ones_the_curtain_window_makes() {
     let o = r.call("elem_set", &json!({"title": "t", "ref": t, "name": "segments_removed", "value": r#"[["u", 0, 0]]"#}));
     assert!(o.is_error && o.text.contains("border"), "{}", o.text);
 }
+
+#[test]
+fn curtain_grid_lines_by_the_assistant_are_the_ones_the_line_tool_makes() {
+    // by hand: the window's line tool adds a vertical line in the first cell and a horizontal one
+    // in the top row, and removes the second inner vertical line by clicking it
+    let mut hand = fixture();
+    let id = hand.ids["curtain_wall"];
+    let mut p = crate::edit_bind::CurtainPanel::for_curtain(&hand.ed, id).expect("the curtain window opens");
+    let (u, v) = (p.edit.e.u.clone(), p.edit.e.v.clone());
+    assert!(u.len() >= 4 && v.len() >= 3, "{u:?} {v:?}");
+    let (su, zv, low) = ((u[0] + u[1]) / 2.0, (v[v.len() - 2] + v[v.len() - 1]) / 2.0, (v[0] + v[1]) / 2.0);
+    p.edit.line_click(true, su, low, 1e-3).unwrap();
+    p.edit.line_click(false, (u[1] + u[2]) / 2.0, zv, 1e-3).unwrap();
+    p.edit.line_click(true, u[2], low, 1e-3).unwrap();
+    assert_eq!(p.edit.e.u.len(), u.len(), "one vertical line in, one out");
+    assert_eq!(p.edit.e.v.len(), v.len() + 1);
+    assert_eq!(p.flush(&mut hand.ed).unwrap(), 1);
+    let want = hand.ed.model.curtain_edit(id).unwrap().expect("the window saved its edit");
+
+    let fx = fixture();
+    let mut r = PureRun::of_editor(&fx.ed, "curtain_lines");
+    let t = format!("curtain_wall:{id}");
+    let mut rows: Vec<J> = vec![json!(["u", su])];
+    rows.extend(u[1..u.len() - 1].iter().filter(|&&x| x != u[2]).map(|x| json!(["u", x])));
+    rows.extend(v[1..v.len() - 1].iter().map(|x| json!(["v", x])));
+    rows.push(json!(["v", zv]));
+    set_one(&mut r, t.clone(), "grid_lines", &J::Array(rows).to_string());
+    assert_eq!(r.core.ed.model.curtain_edit(id).unwrap(), Some(want), "the same saved edit as the line tool");
+
+    // outside the wall and a wrong direction are refused, nothing changes
+    for bad in [format!(r#"[["u", {}]]"#, u[u.len() - 1] + 1.0), r#"[["w", 1.0]]"#.to_string()] {
+        let o = r.call("elem_set", &json!({"title": "t", "ref": t, "name": "grid_lines", "value": bad}));
+        assert!(o.is_error, "{bad}: {}", o.text);
+    }
+}

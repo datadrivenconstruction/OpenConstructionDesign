@@ -25,6 +25,8 @@ pub struct CurtainEditor {
     pub sel: Vec<(usize, usize)>,
     pub sel_seg: Option<Seg>,
     pub status: Option<String>,
+    /// Grid line tool: `Some(true)` adds vertical (u) lines, `Some(false)` horizontal (v) ones.
+    pub line: Option<bool>,
 }
 
 pub const MULLION: Section = Section::Rect { w: 0.06, d: 0.15 };
@@ -53,6 +55,7 @@ impl CurtainEditor {
             sel: vec![(4, 0)],
             sel_seg: Some((true, 4, 2)),
             status: None,
+            line: None,
         }
     }
 
@@ -98,6 +101,33 @@ impl CurtainEditor {
                 let on = !self.e.pin_u.get(k).copied().unwrap_or(true);
                 self.e.pin(vert, k, on)
             }
+        }
+    }
+
+    /// New grid line over the whole wall at `at` (along the wall for u, up for v); the window's
+    /// line tool and `curtain_wall.grid_lines` both add through here. Returns its number.
+    pub fn add_grid_line(&mut self, vertical: bool, at: f64) -> Result<usize, String> {
+        let k = self.e.add_line(vertical, at)?;
+        self.sel.clear();
+        self.sel_seg = None;
+        Ok(k)
+    }
+
+    /// Removes inner grid line `k`; the cells on both sides become one.
+    pub fn remove_grid_line(&mut self, vertical: bool, k: usize) -> Result<(), String> {
+        self.e.remove_line(vertical, k)?;
+        self.sel.clear();
+        self.sel_seg = None;
+        Ok(())
+    }
+
+    /// Line tool click at `(s, z)`: on a line it removes that line, in a cell it adds a line of
+    /// the tool's direction there.
+    pub fn line_click(&mut self, vertical: bool, s: f64, z: f64, tol: f64) -> Result<(), String> {
+        match self.hit(s, z, tol) {
+            Some(Hit::Seg((v, k, _))) => self.remove_grid_line(v, k),
+            Some(Hit::Cell(..)) => self.add_grid_line(vertical, if vertical { s } else { z }).map(|_| ()),
+            _ => Ok(()),
         }
     }
 
@@ -278,7 +308,9 @@ impl CurtainEditor {
         if resp.clicked() {
             if let Some(pos) = resp.interact_pointer_pos() {
                 let (s, z) = (((pos.x - o.x) / k) as f64, ((o.y - pos.y) / k) as f64);
-                if let Some(h) = self.hit(s, z, 6.0 / k as f64) {
+                if let Some(vert) = self.line {
+                    self.status = self.line_click(vert, s, z, 6.0 / k as f64).err().map(|e| cwe_err(&e));
+                } else if let Some(h) = self.hit(s, z, 6.0 / k as f64) {
                     let add = ui.input(|i| i.modifiers.shift);
                     self.status = self.click(h, add).err().map(|e| cwe_err(&e));
                 }
@@ -337,6 +369,17 @@ impl CurtainEditor {
         }
         if child.button(crate::tr("curtain_edit.cwe.even", &[])).clicked() {
             self.e.even_out(true);
+        }
+        child.horizontal_wrapped(|ui| {
+            for (vert, key) in [(true, "curtain_edit.cwe.line_v"), (false, "curtain_edit.cwe.line_h")] {
+                let on = self.line == Some(vert);
+                if ui.selectable_label(on, crate::tr(key, &[])).clicked() {
+                    self.line = if on { None } else { Some(vert) };
+                }
+            }
+        });
+        if self.line.is_some() {
+            child.label(crate::tr("curtain_edit.cwe.line_hint", &[]));
         }
         if let Some(s) = self.sel_seg {
             child.separator();
