@@ -54,6 +54,7 @@
  "api.cmd.find_missing": "Elementos con un parámetro vacío",
  "api.cmd.create_grids": "Crear un conjunto de ejes de rejilla",
  "api.cmd.check_requirements": "Comprobar requisitos de información",
+ "api.cmd.check_ids": "Comprobar el modelo con un IDS",
  "api.cmd.requirements_report": "Informe sobre requisitos de información",
  "api.cmd.load_requirements": "Cargar requisitos de información",
  "api.cmd.changeset_begin": "Iniciar un grupo de escrituras",

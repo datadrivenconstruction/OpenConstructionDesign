@@ -18733,6 +18733,93 @@
     },
     {
       "destructive": false,
+      "id": "check_ids",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "description": "Failing elements listed per specification",
+            "maximum": 200,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "path": {
+            "description": "A .ids file; without it the IDS loaded on the Checks tab",
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "spec": {
+            "description": "One specification only, by its name",
+            "maxLength": 500,
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "kind": "query",
+      "read_only": true,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Check the model against a buildingSMART IDS 1.0 file (entity, attribute, property, classification, material and partOf facets with enumeration, pattern, bounds and length restrictions): per specification how many applicable elements pass, and per failing element which requirement is missing, wrong or prohibited. Elements are seen as the IFC export names them. Passing is not proof of code compliance.",
+      "surface": "all",
+      "text": "api.cmd.check_ids",
+      "version": 1
+    },
+    {
+      "destructive": false,
       "id": "requirements_report",
       "input": {
         "additionalProperties": false,

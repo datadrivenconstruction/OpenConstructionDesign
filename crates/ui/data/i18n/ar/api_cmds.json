@@ -54,6 +54,7 @@
  "api.cmd.find_missing": "العناصر ذات المعلمات الفارغة",
  "api.cmd.create_grids": "إنشاء مجموعة خطوط شبكية",
  "api.cmd.check_requirements": "فحص متطلبات المعلومات",
+ "api.cmd.check_ids": "فحص النموذج وفق IDS",
  "api.cmd.requirements_report": "تقرير عن متطلبات المعلومات",
  "api.cmd.load_requirements": "تحميل متطلبات المعلومات",
  "api.cmd.changeset_begin": "بدء مجموعة من عمليات الكتابة",

@@ -20,6 +20,7 @@ pub mod fam_tools;
 pub mod quick_family;
 pub mod fix;
 pub mod fmt;
+pub mod ids_tool;
 pub mod freeze;
 pub mod gen_arcs;
 pub mod gen_import;
