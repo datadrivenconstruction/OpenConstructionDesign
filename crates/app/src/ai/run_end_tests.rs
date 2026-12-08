@@ -464,3 +464,66 @@ fn answer_language_is_the_request_or_for_short_and_mixed_ones_the_interface() {
     let japanese = answer_language_for("\u{58c1}\u{3092}\u{524a}\u{9664}", ui);
     assert_eq!(japanese, "Japanese", "a short request in its own script is clear");
 }
+
+fn rect(x0: f64, y0: f64, x1: f64, y1: f64) -> J {
+    json!([[x0, y0], [x1, y0], [x1, y1], [x0, y1]])
+}
+
+/// `n` storeys named L0, L1, ... of one room and one slab each, a stair from every storey but the top.
+fn storeys(n: usize) -> J {
+    let levels: Vec<J> = (0..n)
+        .map(|i| {
+            let mut l = json!({"name": format!("L{i}"), "elevation": 3.0 * i as f64, "height": 3.0});
+            if i + 1 < n {
+                l["stair"] = json!([1.5, 0.4, 1.5, 4.0]);
+            }
+            l
+        })
+        .collect();
+    let rooms: Vec<J> = (0..n)
+        .map(|i| {
+            json!({"level": format!("L{i}"), "name": format!("Room {i}"), "use": "living",
+                   "polygon": rect(0.0, 0.0, 8.0, 6.0), "doors": [{"edge": 0}], "windows": [{"edge": 2}]})
+        })
+        .collect();
+    let slabs: Vec<J> = (0..n).map(|i| json!({"level": format!("L{i}"), "polygon": rect(0.0, 0.0, 8.0, 6.0)})).collect();
+    json!({"title": "Building", "levels": levels, "rooms": rooms, "slabs": slabs})
+}
+
+fn walls_in(ed: &Editor) -> i64 {
+    ed.model.sql().query_row("SELECT count(*) FROM wall", [], |r| r.get(0)).unwrap()
+}
+
+/// Recorded-shape write replays: the steps a model takes to build a house, an office, a tower and
+/// an extension (reads, load the scene group, one author_scene, the answer) run through the loop,
+/// apply in one undo step, and no request grows past a budget. Only read steps were replayed before.
+#[test]
+fn write_replays_of_a_house_an_office_a_tower_and_an_extension_apply_in_one_step() {
+    let _off = ddc_ai::toolset::generator_tools_scope(false);
+    let mut reno = editor();
+    wall(&mut reno);
+    let name = reno.level_name();
+    let extension = json!({"title": "Study", "rooms": [{"level": name, "name": "Study", "use": "living",
+        "polygon": rect(0.0, 2.0, 5.0, 7.0), "doors": [{"edge": 0}], "windows": [{"edge": 2}]}]});
+    let tasks = [("house", editor(), storeys(2)), ("office", editor(), storeys(3)), ("tower", editor(), storeys(12)), ("extension", reno, extension)];
+    for (task, mut ed, scene) in tasks {
+        let before = walls_in(&ed);
+        let turns = vec![
+            call("get_context", json!({})),
+            call("load_tools", json!({"groups": ["scene"]})),
+            call("author_scene", scene),
+            say("The plan is ready."),
+        ];
+        let (q, p) = req(&format!("build the {task}"), turns);
+        let r = run_with(&mut ed, &q, Extras::default());
+        let sizes: Vec<usize> = p.requests().iter().map(now_tokens).collect();
+        println!("write replay {task}: request tokens {sizes:?}");
+        assert_eq!((r.limit, r.failed.as_deref(), r.held_partial), (None, None, false), "{task}: {}", r.answer);
+        assert_eq!(p.remaining(), 0, "{task}: the turn ran to its answer");
+        assert!(r.applied.is_some(), "{task}: {}", r.answer);
+        assert!(walls_in(&ed) > before, "{task}: the walls are in");
+        assert!(sizes.iter().all(|n| *n < 25_000), "{task}: a request grew past 25000 tokens: {sizes:?}");
+        ed.undo();
+        assert_eq!(walls_in(&ed), before, "{task}: one undo takes it all back");
+    }
+}
