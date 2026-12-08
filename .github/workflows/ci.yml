@@ -259,11 +259,11 @@ jobs:
           tier: heavy
 
   # Speed budgets at 50k elements and the scaling checks, release profile, median of 3 runs; red on a
-  # miss with a table of measured value and limit. Full tier only, not part of gate ok.
+  # miss. Only tier=perf by hand (perf.yml also runs nightly): never in the gate, the full tier or pairs.
   perf:
     name: perf budgets
     needs: plan
-    if: (needs.plan.outputs.done != 'true' && needs.plan.outputs.full == 'true') || inputs.tier == 'perf'
+    if: inputs.tier == 'perf'
     uses: ./.github/workflows/perf.yml
 
   wasm:

@@ -1,8 +1,10 @@
 name: perf
 # Speed budgets at 50k elements (crates/app/src/elem/budget.rs) and the superlinear checks of
 # MeshSet::from_model, in release: median of 3 runs, machine-speed calibration (tools/perf_gate.py).
-# Called by ci.yml in the full tier (the 3-hourly run and tier=full); by hand for one branch.
+# Nightly on main, by hand for one branch, or from ci.yml with tier=perf; never in the gate.
 on:
+  schedule:
+    - cron: '40 1 * * *'
   workflow_dispatch:
   workflow_call:
 permissions:
