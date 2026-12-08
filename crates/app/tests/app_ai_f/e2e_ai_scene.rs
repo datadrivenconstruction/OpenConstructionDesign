@@ -278,6 +278,26 @@ fn overlapping_rooms_are_refused_with_the_room_they_overlap() {
     assert_eq!(counts(&ed), before, "nothing is written");
 }
 
+/// A merged level's rooms count in the overlap check, not only the rooms of the call.
+#[test]
+fn a_room_over_a_room_already_on_a_merged_level_is_refused() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let level: String = ed.model.sql().query_row("SELECT name FROM level WHERE id=?1", [ed.level], |r| r.get(0)).unwrap();
+    let first = json!({"title": "A", "levels": [{"name": level}],
+        "rooms": [{"name": "A", "polygon": rect(0.0, 0.0, 4.0, 4.0)}]});
+    let (mut s, reply, err) = call(&mut ed, first);
+    assert!(!err, "{reply}");
+    apply_and_check(&mut s, &mut ed);
+    let a: i64 = ed.model.sql().query_row("SELECT id FROM room", [], |r| r.get(0)).unwrap();
+    let before = counts(&ed);
+    let over = json!({"title": "B", "levels": [{"name": level, "mode": "merge"}],
+        "rooms": [{"name": "B", "polygon": rect(-1.0, -1.0, 5.0, 5.0)}]});
+    let (_s, reply, err) = call(&mut ed, over);
+    let text = reply.to_string();
+    assert!(err && text.contains("args.rooms[0].polygon") && text.contains(&format!("room:{a}")), "{text}");
+    assert_eq!(counts(&ed), before);
+}
+
 #[test]
 fn the_reply_lists_what_the_building_still_lacks() {
     let mut ed = Editor::new_in_memory().unwrap();
