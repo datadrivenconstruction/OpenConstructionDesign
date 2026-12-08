@@ -75,7 +75,7 @@ Every interactive command is one row below, with one of these kinds.
 | `app.repeat` | session |  | repeats last command (meta) |
 | `app.report` | dialog |  | opens report window |
 | `app.tips` | session |  | reopens tips card |
-| `app.where_is` | session |  | command locator |
+| `app.where_is` | session |  | no handler; command locator |
 | `arch.ceiling` | api | `create_elements:ceiling` | ceiling by loop |
 | `arch.ceiling_opening` | api | `create_elements:host_opening` | ceiling opening by sketch |
 | `arch.column` | api | `create_elements:column` | column placement |
@@ -151,7 +151,7 @@ Every interactive command is one row below, with one of these kinds.
 | `data.check` | api | `run_checks` | runs model checks, shows results |
 | `data.clash` | api | `clash` | opens clash window |
 | `data.clash_report` | dialog |  | opens clash window (report) |
-| `data.classify` | gap |  | assign classification codes dialog |
+| `data.classify` | gap |  | no handler registered |
 | `data.compare` | dialog |  | alias of data.compare_version |
 | `data.compare_version` | dialog |  | opens version diff view |
 | `data.export_3mf` | file |  | exports 3MF file |
@@ -172,7 +172,7 @@ Every interactive command is one row below, with one of these kinds.
 | `data.merge_file` | gap | `m.merge_apply` | merges another project file |
 | `data.mesh_convert` | gap | `m.convert_meshes` | opens window converting meshes to elements |
 | `data.mesh_edit` | dialog |  | opens mesh edit window |
-| `data.query` | dialog |  | query panel |
+| `data.query` | dialog |  | no handler; query panel |
 | `data.src_conflicts` | dialog |  | shows source conflicts window |
 | `data.src_delta` | file |  | exports delta xlsx |
 | `data.src_ifc` | file |  | exports IFC copy of source |
@@ -307,7 +307,7 @@ Every interactive command is one row below, with one of these kinds.
 | `mgr.family_new` | dialog |  | new blank family doc in editor |
 | `mgr.grid` | api | `create_grids` | grid draw tool |
 | `mgr.import_cad` | file |  | opens CAD/project import window |
-| `mgr.import_pdf` | dialog |  | opens the PDF underlay import form |
+| `mgr.import_pdf` | dialog |  | no handler registered; PDF underlay |
 | `mgr.keymap` | dialog |  | key map window |
 | `mgr.level` | api | `create_level` | level window; add or edit level |
 | `mgr.level_delete` | api | `delete_level` | delete current level |
@@ -326,16 +326,16 @@ Every interactive command is one row below, with one of these kinds.
 | `mgr.project_info` | dialog |  | project info window |
 | `mgr.project_params` | dialog |  | project parameters window |
 | `mgr.purge` | dialog |  | purge list dialog; purge_unused data_ui.rs:956 inside |
-| `mgr.record` | session |  | record actions to script |
+| `mgr.record` | session |  | no handler; record actions to script |
 | `mgr.schedules` | dialog |  | schedules window |
 | `mgr.scope` | dialog |  | work wanted window; the assistant uses scope_get, scope_set_intent, scope_set_fact |
-| `mgr.scripts` | dialog |  | scripts window |
+| `mgr.scripts` | dialog |  | no handler; scripts window |
 | `mgr.settings` | dialog |  | settings window |
 | `mgr.snaps` | view |  | snap toggle (alias view.snap_toggle) |
 | `mgr.types` | dialog |  | types browser |
 | `mgr.units` | view |  | units dialog: display units, not model |
 | `mgr.warnings` | dialog |  | warnings window (alias view.warnings) |
-| `mgr.workplane` | view |  | work plane |
+| `mgr.workplane` | view |  | no handler; work plane |
 | `mod.align` | api | `align_line` | align wall to line |
 | `mod.apply_hide` | view |  | make temp hide permanent in view |
 | `mod.array` | api | `array_elements` | linear/radial array |
@@ -349,7 +349,7 @@ Every interactive command is one row below, with one of these kinds.
 | `mod.demolish` | api | `demolish_elements` | mark selection demolished in view phase |
 | `mod.distribute` | api | `distribute_openings` | distribute openings along wall |
 | `mod.divide` | api | `split_wall` | divide wall into equal parts (parts) |
-| `mod.explain` | session |  | explain element |
+| `mod.explain` | session |  | no handler; explain element |
 | `mod.extend` | api | `extend_line` | extend wall to boundary |
 | `mod.family_cancel` | session |  | cancel family edit in place |
 | `mod.family_edit` | session |  | enter family edit in place; staged until finish |
@@ -527,7 +527,7 @@ Every interactive command is one row below, with one of these kinds.
 | `ui.theme.light` | view |  | switches light or dark theme |
 | `view.3d` | nav |  | switch to 3D view |
 | `view.axes_full` | view |  | full axes in plan HUD |
-| `view.close` | nav |  | close view |
+| `view.close` | nav |  | no handler found; close view |
 | `view.detail_level` | gap | `m.edit_view_gfx` | per-view detail level |
 | `view.diff` | dialog |  | alias data.compare_version |
 | `view.drafting_new` | gap | `m.add_drafting` | new drafting view |
@@ -540,7 +540,7 @@ Every interactive command is one row below, with one of these kinds.
 | `view.gfx_lite` | view |  | graphics performance level |
 | `view.gfx_quality` | view |  | graphics performance level |
 | `view.gfx_speed` | view |  | graphics performance level |
-| `view.goto` | nav |  | go to view |
+| `view.goto` | nav |  | no handler found; go to view |
 | `view.grid_toggle` | view |  | toggle plan grid |
 | `view.hide_cat` | gap | `m.edit_view_gfx` | hide category in view graphics |
 | `view.hide_cat_3d` | view |  | temporary 3D category hide |
@@ -551,7 +551,7 @@ Every interactive command is one row below, with one of these kinds.
 | `view.level_down` | nav |  | step level down |
 | `view.level_up` | nav |  | step level up |
 | `view.maximize` | nav |  | maximize pane |
-| `view.next` | nav |  | next view |
+| `view.next` | nav |  | no handler found; next view |
 | `view.orbit_auto` | nav |  | camera orbits the model by itself, toggle |
 | `view.orbit_center` | nav |  | orbit drag turns about the model centre, toggle |
 | `view.ortho_toggle` | view |  | toggle ortho |
@@ -575,7 +575,7 @@ Every interactive command is one row below, with one of these kinds.
 | `view.section_box` | view |  | toggle 3D section box |
 | `view.section_box_fit` | view |  | fit section box |
 | `view.section_caps` | view |  | toggle section caps |
-| `view.section_here` | nav |  | section view at the cursor |
+| `view.section_here` | nav |  | no handler found |
 | `view.section_plane` | view |  | toggle temporary 3D section plane |
 | `view.sheet` | dialog |  | opens new sheet dialog |
 | `view.sheet_duplicate` | gap | `m.duplicate_sheet` | duplicate active sheet with views |
@@ -591,11 +591,11 @@ Every interactive command is one row below, with one of these kinds.
 | `view.style_shaded_plain` | view |  | visual style |
 | `view.style_wireframe` | view |  | visual style |
 | `view.style_xray` | view |  | visual style |
-| `view.sync_sel` | select |  | syncs the selection across views |
-| `view.tabs` | nav |  | view tabs |
+| `view.sync_sel` | select |  | no handler found |
+| `view.tabs` | nav |  | no handler found |
 | `view.template` | dialog |  | opens view template window |
 | `view.thin_lines` | view |  | thin lines toggle, app state |
-| `view.tile` | nav |  | tiles the open views |
+| `view.tile` | nav |  | no handler found |
 | `view.ui` | dialog |  | alias ui.layout.settings |
 | `view.underlay` | view |  | toggle underlay display |
 | `view.vg_3d` | dialog |  | 3D visibility panel |

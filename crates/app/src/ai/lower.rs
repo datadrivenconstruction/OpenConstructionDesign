@@ -1913,17 +1913,11 @@ fn lift_param(
 
 /// Section height of a run in millimetres: a positive finite number.
 fn run_height_mm(s: &str) -> Result<f64, String> {
-    match s.trim().parse::<f64>() {
-        Ok(h) if h.is_finite() && h > 0.0 => Ok(h),
-        _ => Err(format!("bad height_mm: {}; give a positive number of millimetres, such as 200", super::fmt::text(s))),
-    }
+    s.parse().map_err(|_| "bad height".to_string())
 }
 
 fn run_domain(s: &str) -> Result<ddc_model::MepDomain, String> {
-    ddc_model::MepDomain::parse(s.trim()).ok_or_else(|| {
-        let all: Vec<&str> = ddc_model::MepDomain::ALL.iter().map(|d| d.name()).collect();
-        format!("bad domain: {}; use one of {}", super::fmt::text(s), all.join(", "))
-    })
+    ddc_model::MepDomain::parse(s).ok_or_else(|| "bad domain".to_string())
 }
 
 #[cfg(test)]
