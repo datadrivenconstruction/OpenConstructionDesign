@@ -7,6 +7,7 @@
  "api.cmd.array_elements": "آرایهٔ خطی یا شعاعی از عنصرها",
  "api.cmd.offset_wall": "کپی موازی دیوار در فاصلهٔ معین بر حسب متر",
  "api.cmd.split_wall": "شکستن دیوار به دو بخش در یک نقطه",
+ "api.cmd.demolish_elements": "تخریب عناصر در یک فاز",
  "api.cmd.pin_elements": "سنجاق کردن یا برداشتن سنجاق عناصر",
  "api.cmd.flip_openings": "جابه‌جایی سمت لولا یا جهت درها و پنجره‌ها",
  "api.cmd.create_level": "ساخت یک تراز در ارتفاع بر حسب متر",

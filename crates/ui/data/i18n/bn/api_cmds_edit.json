@@ -7,6 +7,7 @@
  "api.cmd.array_elements": "উপাদানের লিনিয়ার বা বৃত্তাকার অ্যারে",
  "api.cmd.offset_wall": "মিটারে দূরত্বে দেয়ালের সমান্তরাল কপি",
  "api.cmd.split_wall": "একটি বিন্দুতে দেয়াল দুই ভাগে ভাগ করুন",
+ "api.cmd.demolish_elements": "একটি পর্যায়ে উপাদান ভাঙুন",
  "api.cmd.pin_elements": "উপাদান পিন বা আনপিন করুন",
  "api.cmd.flip_openings": "দরজা ও জানালার কবজার দিক বা মুখ উল্টান",
  "api.cmd.create_level": "উচ্চতায় মিটারে একটি লেভেল তৈরি করুন",

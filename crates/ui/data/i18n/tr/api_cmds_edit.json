@@ -7,6 +7,7 @@
  "api.cmd.array_elements": "Elemanların doğrusal veya dairesel dizisi",
  "api.cmd.offset_wall": "Bir duvarın paralel kopyasını metre cinsinden bir mesafede oluştur",
  "api.cmd.split_wall": "Bir duvarı bir noktada ikiye böl",
+ "api.cmd.demolish_elements": "Bir evrede öğeleri yık",
  "api.cmd.pin_elements": "Elemanları sabitle veya sabitlemeyi kaldır",
  "api.cmd.flip_openings": "Kapı ve pencerelerin menteşe tarafını veya yönünü çevir",
  "api.cmd.create_level": "Metre cinsinden bir kotta kat oluştur",

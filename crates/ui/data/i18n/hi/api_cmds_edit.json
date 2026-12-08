@@ -7,6 +7,7 @@
  "api.cmd.array_elements": "तत्वों का रेखीय या रेडियल ऐरे",
  "api.cmd.offset_wall": "मीटर में दूरी पर दीवार की समानांतर कॉपी",
  "api.cmd.split_wall": "एक बिंदु पर दीवार को दो भागों में बाँटें",
+ "api.cmd.demolish_elements": "किसी चरण में तत्व ध्वस्त करें",
  "api.cmd.pin_elements": "तत्व पिन या अनपिन करें",
  "api.cmd.flip_openings": "दरवाज़ों और खिड़कियों की कब्ज़ा-दिशा या सामना पलटें",
  "api.cmd.create_level": "मीटर में ऊँचाई पर लेवल बनाएँ",

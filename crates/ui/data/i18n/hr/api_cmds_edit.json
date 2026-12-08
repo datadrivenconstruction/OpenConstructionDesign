@@ -7,6 +7,7 @@
  "api.cmd.array_elements": "Linearni ili radijalni niz elemenata",
  "api.cmd.offset_wall": "Paralelna kopija zida na zadanoj udaljenosti u metrima",
  "api.cmd.split_wall": "Podijeli zid na dva dijela u točki",
+ "api.cmd.demolish_elements": "Srušiti elemente u fazi",
  "api.cmd.pin_elements": "Zaključaj ili otključaj elemente",
  "api.cmd.flip_openings": "Okreni stranu šarki ili smjer vrata i prozora",
  "api.cmd.create_level": "Stvori razinu na visini u metrima",

@@ -7,6 +7,7 @@
  "api.cmd.array_elements": "Mảng tuyến tính hoặc xuyên tâm của phần tử",
  "api.cmd.offset_wall": "Sao chép song song tường ở khoảng cách tính bằng mét",
  "api.cmd.split_wall": "Tách tường thành hai đoạn tại một điểm",
+ "api.cmd.demolish_elements": "Phá dỡ cấu kiện trong một giai đoạn",
  "api.cmd.pin_elements": "Ghim hoặc bỏ ghim phần tử",
  "api.cmd.flip_openings": "Lật phía bản lề hoặc hướng mở của cửa đi và cửa sổ",
  "api.cmd.create_level": "Tạo cao độ tại độ cao tính bằng mét",

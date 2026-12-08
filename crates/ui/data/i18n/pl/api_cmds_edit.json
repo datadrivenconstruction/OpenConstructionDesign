@@ -7,6 +7,7 @@
  "api.cmd.array_elements": "Układ liniowy lub promienisty elementów",
  "api.cmd.offset_wall": "Równoległa kopia ściany w odległości w metrach",
  "api.cmd.split_wall": "Podziel ścianę na dwie w punkcie",
+ "api.cmd.demolish_elements": "Wyburz elementy w fazie",
  "api.cmd.pin_elements": "Zablokuj lub odblokuj elementy",
  "api.cmd.flip_openings": "Odwróć stronę zawiasów lub kierunek otwierania drzwi i okien",
  "api.cmd.create_level": "Utwórz poziom na rzędnej w metrach",
