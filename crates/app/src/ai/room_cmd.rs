@@ -470,6 +470,7 @@ pub fn create_room(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     fn door(offset: Option<f64>) -> OpeningReq {
         OpeningReq { kind: "door", edge: 0, offset, width: 0.9, height: 2.1, sill: 0.0 }
@@ -492,6 +493,21 @@ mod tests {
         // a window high above a door shares its place
         let above = Taken { edge: 0, along: (1.0, 2.0), up: (2.4, 3.0) };
         assert!(place(6.0, &door(Some(1.5)), &parts, &[above]).is_ok());
+    }
+
+    /// create_room takes author_scene's door words: edge, height and sill.
+    #[test]
+    fn an_opening_takes_the_author_scene_words_too() {
+        let sq = [(0.0, 0.0), (4.0, 0.0), (4.0, 4.0), (0.0, 4.0)];
+        let w = opening(&json!({"edge": 2, "width": 1.0, "height": 1.2, "sill": 1.1}), "windows[0]", "window", WINDOW_PRESETS, &sq).unwrap();
+        assert_eq!((w.edge, w.width, w.height, w.sill), (2, 1.0, 1.2, 1.1));
+        let d = opening(&json!({"edge": 1, "offset": 1.5}), "doors[0]", "door", DOOR_PRESETS, &sq).unwrap();
+        let p = opening(&json!({"wall_index": 1, "offset": 1.5}), "doors[0]", "door", DOOR_PRESETS, &sq).unwrap();
+        assert_eq!((d.edge, d.offset, d.height, d.sill), (p.edge, p.offset, p.height, p.sill));
+        let both = opening(&json!({"edge": 1, "wall_index": 2}), "doors[0]", "door", DOOR_PRESETS, &sq);
+        assert!(both.is_err());
+        let high = opening(&json!({"edge": 0, "height": 9.0}), "doors[0]", "door", DOOR_PRESETS, &sq);
+        assert!(high.unwrap_err().contains("doors[0].height"));
     }
 
     #[test]

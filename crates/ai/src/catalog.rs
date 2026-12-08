@@ -2991,6 +2991,15 @@ mod tests {
         find(name).unwrap_or_else(|| panic!("no tool {name}"))
     }
 
+    /// One door vocabulary: a create_room opening takes author_scene's edge, height and sill.
+    #[test]
+    fn create_room_openings_take_the_author_scene_words() {
+        let v = json!({ "title": "t", "level": "L1", "rect": [0.0, 0.0, 4.0, 4.0],
+            "doors": [{ "edge": 0, "offset": 1.0, "width": 0.9, "height": 2.1 }],
+            "windows": [{ "edge": 2, "width": 1.2, "height": 1.4, "sill": 0.9 }] });
+        assert_eq!(validate(spec("create_room"), &v), Ok(()));
+    }
+
     #[test]
     fn the_author_scene_schema_stays_small() {
         let n = (spec("author_scene").input)().to_json().to_string().len()
