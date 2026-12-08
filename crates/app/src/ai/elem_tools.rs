@@ -19,7 +19,7 @@ const ELEM_VALUE_MAX: usize = ddc_ai::limits::ELEM_VALUE.us();
 /// `wall:12`, `door:5` or `n3` style references of any family: the family and the row id.
 /// The id after the colon: a whole number, or `nK` for the K-th element of this plan.
 pub(super) fn bad_id(n: &str) -> String {
-    format!("bad id: {}; after the colon give a whole number such as wall:12, or nK such as n1 for an element of this plan", fmt::text(n))
+    format!("bad id: {}", fmt::text(n))
 }
 
 pub(super) fn elem_of(c: &Core, a: &J) -> Result<(&'static Family, i64), String> {
