@@ -7,6 +7,7 @@
  "api.cmd.array_elements": "Réseau linéaire ou radial d’éléments",
  "api.cmd.offset_wall": "Copie parallèle d’un mur à une distance en mètres",
  "api.cmd.split_wall": "Couper un mur en deux en un point",
+ "api.cmd.demolish_elements": "Démolir des éléments dans une phase",
  "api.cmd.pin_elements": "Épingler ou désépingler des éléments",
  "api.cmd.flip_openings": "Inverser le sens d’ouverture ou la face des portes et fenêtres",
  "api.cmd.create_level": "Créer un niveau à une cote en mètres",

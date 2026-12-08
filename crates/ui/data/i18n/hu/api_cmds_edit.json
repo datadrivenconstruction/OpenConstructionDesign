@@ -7,6 +7,7 @@
  "api.cmd.array_elements": "Elemek lineáris vagy sugaras tömbje",
  "api.cmd.offset_wall": "Fal párhuzamos másolása méterben megadott távolságra",
  "api.cmd.split_wall": "Fal kettéosztása egy pontban",
+ "api.cmd.demolish_elements": "Elemek bontása egy fázisban",
  "api.cmd.pin_elements": "Elemek rögzítése vagy rögzítés feloldása",
  "api.cmd.flip_openings": "Ajtók és ablakok zsanéroldalának vagy nyílásirányának megfordítása",
  "api.cmd.create_level": "Szint létrehozása méterben megadott magasságon",

@@ -7,6 +7,7 @@
  "api.cmd.array_elements": "Elementlarning chiziqli yoki radial massivi",
  "api.cmd.offset_wall": "Devorning parallel nusxasini metrda berilgan masofada yaratish",
  "api.cmd.split_wall": "Devorni nuqtada ikkiga bo'lish",
+ "api.cmd.demolish_elements": "Bosqichda elementlarni buzish",
  "api.cmd.pin_elements": "Elementlarni mahkamlash yoki mahkamlashni bekor qilish",
  "api.cmd.flip_openings": "Eshik va derazalarning ochilish tomonini yoki yuzini almashtirish",
  "api.cmd.create_level": "Metrda balandlikda qavat yaratish",

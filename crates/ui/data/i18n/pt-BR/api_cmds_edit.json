@@ -7,6 +7,7 @@
  "api.cmd.array_elements": "Matriz linear ou radial de elementos",
  "api.cmd.offset_wall": "Cópia paralela de uma parede a uma distância em metros",
  "api.cmd.split_wall": "Dividir uma parede em duas em um ponto",
+ "api.cmd.demolish_elements": "Demolir elementos em uma fase",
  "api.cmd.pin_elements": "Fixar ou desafixar elementos",
  "api.cmd.flip_openings": "Inverter o lado de abertura ou a face de portas e janelas",
  "api.cmd.create_level": "Criar um pavimento em uma cota, em metros",

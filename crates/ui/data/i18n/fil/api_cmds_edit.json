@@ -7,6 +7,7 @@
  "api.cmd.array_elements": "Linear o radial na array ng mga elemento",
  "api.cmd.offset_wall": "Parallel na kopya ng pader sa layong nasa metro",
  "api.cmd.split_wall": "Hatiin sa dalawa ang pader sa isang punto",
+ "api.cmd.demolish_elements": "Gibain ang mga elemento sa isang yugto",
  "api.cmd.pin_elements": "I-pin o i-unpin ang mga elemento",
  "api.cmd.flip_openings": "I-flip ang panig ng bisagra o harap ng mga pinto at bintana",
  "api.cmd.create_level": "Gumawa ng level sa elevation sa metro",
