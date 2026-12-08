@@ -778,7 +778,8 @@ fn house_from_a_scanned_pdf_to_sheets() {
     assert!(near(&areas, &[25.73, 25.73, 36.88], 0.8), "areas {areas:?}");
     let names: Vec<String> = ed.model.drawing_set_sheets().unwrap().iter().map(|(id, _)| ed.model.sheet(*id).unwrap().name).collect();
     // one level: general data, its plan, sections and elevations
-    assert_eq!(names.len(), 4, "{names:?}");
+    let set = names.len();
+    assert_eq!(set, 4, "{names:?}");
     for want in ["plan", "Sections", "Elevations"] {
         assert!(names.iter().any(|n| n.contains(want)), "no {want} sheet: {names:?}");
     }
