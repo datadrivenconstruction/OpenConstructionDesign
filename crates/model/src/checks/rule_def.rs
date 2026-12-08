@@ -798,6 +798,7 @@ pub(super) fn run_rules(
                     super::rule_cases::run(m, r, cat, &w, &mut s)?;
                 }
             }
+            RuleCheck::Zoning(z) => super::rule_zoning::run(m, r, z, scope, &mut s)?,
             _ => {
                 for cat in &cats {
                     run_param(m, r, cat, &w, &mut s)?;

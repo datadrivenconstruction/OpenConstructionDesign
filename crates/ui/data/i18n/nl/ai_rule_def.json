@@ -24,5 +24,9 @@
  "ai.check.rule.count": "Regel {1}: {3} elementen, toegestaan {4}",
  "ai.check.rule.clearance": "Regel {1}: afstand {3} m, minimaal {4} m vereist",
  "ai.check.rule.unsupported": "Regel {1} kon niet worden gecontroleerd: deze categorie wordt niet ondersteund",
+ "ai.check.rule.zoning_coverage": "Regel {1}: de begane grond bedekt {3} van het perceel, maximaal {4} toegestaan",
+ "ai.check.rule.zoning_far": "Regel {1}: vloerindex {3}, maximaal {4} toegestaan",
+ "ai.check.rule.zoning_height": "Regel {1}: het gebouw is {3} m hoog boven maaiveld, maximaal {4} m toegestaan",
+ "ai.check.rule.zoning_setback": "Regel {1}: {3} m van de perceelgrens, minimaal {4} m vereist",
  "ai.check.din276_bad": "Parameter {0}: \"{1}\" is geen DIN 276-kostengroep (drie cijfers, 100 tot 899) bij {2} elementen"
 }

@@ -23,5 +23,9 @@
  "ai.check.rule.param_in": "Rule {1}: {2} = {3}, allowed {4}",
  "ai.check.rule.count": "Rule {1}: {3} elements, allowed {4}",
  "ai.check.rule.clearance": "Rule {1}: distance {3} m, at least {4} m is required",
- "ai.check.rule.unsupported": "Rule {1} could not be checked: this category is not supported"
+ "ai.check.rule.unsupported": "Rule {1} could not be checked: this category is not supported",
+ "ai.check.rule.zoning_coverage": "Rule {1}: the ground floor covers {3} of the plot, at most {4} is allowed",
+ "ai.check.rule.zoning_far": "Rule {1}: floor-area ratio {3}, at most {4} is allowed",
+ "ai.check.rule.zoning_height": "Rule {1}: the building is {3} m high above ground, at most {4} m is allowed",
+ "ai.check.rule.zoning_setback": "Rule {1}: {3} m from the plot boundary, at least {4} m is required"
 }

@@ -24,5 +24,9 @@
  "ai.check.rule.count": "Qoida {1}: {3} ta element, ruxsat etilgan {4}",
  "ai.check.rule.clearance": "Qoida {1}: masofa {3} m, kamida {4} m talab qilinadi",
  "ai.check.rule.unsupported": "Qoida {1} tekshirilmadi: bu kategoriya qo'llab-quvvatlanmaydi",
+ "ai.check.rule.zoning_coverage": "Qoida {1}: birinchi qavat yer uchastkasining {3} qismini egallaydi, ko'pi bilan {4} ruxsat etiladi",
+ "ai.check.rule.zoning_far": "Qoida {1}: qavatlar maydoni koeffitsiyenti {3}, ko'pi bilan {4} ruxsat etiladi",
+ "ai.check.rule.zoning_height": "Qoida {1}: bino yerdan {3} m baland, ko'pi bilan {4} m ruxsat etiladi",
+ "ai.check.rule.zoning_setback": "Qoida {1}: uchastka chegarasidan {3} m, kamida {4} m talab qilinadi",
  "ai.check.din276_bad": "{0} parametri: \"{1}\" DIN 276 xarajat guruhi emas (uch raqam, 100 dan 899 gacha), {2} ta elementda"
 }

@@ -24,5 +24,9 @@
  "ai.check.rule.count": "Reegel {1}: {3} elementi, lubatud {4}",
  "ai.check.rule.clearance": "Reegel {1}: kaugus {3} m, nõutav vähemalt {4} m",
  "ai.check.rule.unsupported": "Reeglit {1} ei saanud kontrollida: seda kategooriat ei toetata",
+ "ai.check.rule.zoning_coverage": "Reegel {1}: esimene korrus katab {3} kinnistust, lubatud kuni {4}",
+ "ai.check.rule.zoning_far": "Reegel {1}: korruspinna suhe {3}, lubatud kuni {4}",
+ "ai.check.rule.zoning_height": "Reegel {1}: hoone on maapinnast {3} m kõrge, lubatud kuni {4} m",
+ "ai.check.rule.zoning_setback": "Reegel {1}: {3} m krundi piirist, nõutav vähemalt {4} m",
  "ai.check.din276_bad": "Parameeter {0}: \"{1}\" ei ole DIN 276 kulurühm (kolm numbrit, 100 kuni 899) {2} elemendil"
 }

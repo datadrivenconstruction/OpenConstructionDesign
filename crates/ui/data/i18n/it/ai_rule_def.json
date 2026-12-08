@@ -24,5 +24,9 @@
  "ai.check.rule.count": "Regola {1}: {3} elementi, ammessi {4}",
  "ai.check.rule.clearance": "Regola {1}: distanza {3} m, ne servono almeno {4} m",
  "ai.check.rule.unsupported": "Impossibile controllare la regola {1}: questa categoria non è supportata",
+ "ai.check.rule.zoning_coverage": "Regola {1}: il piano terra copre {3} del lotto, al massimo {4} consentito",
+ "ai.check.rule.zoning_far": "Regola {1}: indice di utilizzazione {3}, al massimo {4} consentito",
+ "ai.check.rule.zoning_height": "Regola {1}: l'edificio è alto {3} m dal suolo, al massimo {4} m consentiti",
+ "ai.check.rule.zoning_setback": "Regola {1}: {3} m dal confine del lotto, ne servono almeno {4} m",
  "ai.check.din276_bad": "Parametro {0}: \"{1}\" non è un gruppo di costo DIN 276 (tre cifre, da 100 a 899) su {2} elementi"
 }
