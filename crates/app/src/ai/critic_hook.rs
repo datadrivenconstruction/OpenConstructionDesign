@@ -104,15 +104,28 @@ fn seen_key(f: &Finding) -> (&'static str, &'static str, Vec<ElKey>) {
     (f.rule, f.msg_key, f.elements.clone())
 }
 
-/// The whole-model critique; its findings are kept by the change head they were taken at.
-fn critique_all(c: &mut Core) -> Vec<Finding> {
-    let _s = ddc_model::perf::span("ai.critic.realism");
-    let all = realism::critique(&c.ed.model, &CheckScope::All).unwrap_or_default();
-    c.critic_seen = Some((c.ed.model.change_head(), all.iter().map(seen_key).collect()));
-    all
+fn check_key(i: &PlanIssue) -> (&'static str, &'static str, Vec<ElKey>) {
+    ("plan check", i.text_key, i.el.iter().cloned().collect())
 }
 
-/// Before the first draft step of a request: what the model already had is not the model's task.
+/// The whole-model critique and the plan checks; what they found is kept by the change head
+/// they were taken at.
+fn critique_all(c: &mut Core) -> (Vec<Finding>, Vec<PlanIssue>) {
+    let all = {
+        let _s = ddc_model::perf::span("ai.critic.realism");
+        realism::critique(&c.ed.model, &CheckScope::All).unwrap_or_default()
+    };
+    let checks = {
+        let _s = ddc_model::perf::span("ai.critic.checks");
+        c.check_issues()
+    };
+    let seen = all.iter().map(seen_key).chain(checks.iter().map(check_key)).collect();
+    c.critic_seen = Some((c.ed.model.change_head(), seen));
+    (all, checks)
+}
+
+/// Before the first draft step of a request: what the model already had, by the critic or the
+/// plan checks, is not the model's task.
 /// The last critique is reused while the model has not changed since it.
 pub fn remember_before(c: &mut Core) {
     if c.critic_before.is_some() || !flag(c, POLICY_CRITIC) {
@@ -122,7 +135,10 @@ pub fn remember_before(c: &mut Core) {
     let cached = c.critic_seen.as_ref().filter(|x| x.0 == head).map(|x| x.1.clone());
     let had = match cached {
         Some(seen) => seen,
-        None => critique_all(c).iter().map(seen_key).collect(),
+        None => {
+            critique_all(c);
+            c.critic_seen.as_ref().map(|x| x.1.clone()).unwrap_or_default()
+        }
     };
     c.critic_before = Some(had);
 }
@@ -133,17 +149,11 @@ pub fn critic_note(c: &mut Core) -> Option<String> {
         return None;
     }
     let _s = ddc_model::perf::span("ai.critic");
-    let realism = {
-        let mut all = critique_all(c);
-        if let Some(had) = &c.critic_before {
-            all.retain(|f| !had.contains(&seen_key(f)));
-        }
-        all
-    };
-    let checks = {
-        let _s = ddc_model::perf::span("ai.critic.checks");
-        c.check_issues()
-    };
+    let (mut realism, mut checks) = critique_all(c);
+    if let Some(had) = &c.critic_before {
+        realism.retain(|f| !had.contains(&seen_key(f)));
+        checks.retain(|i| !had.contains(&check_key(i)));
+    }
     let cat = Catalog::new(Lang::En);
     let v = review(&realism, &checks, c.critic_cycles, max_cycles(), &cat);
     note(c, v)
