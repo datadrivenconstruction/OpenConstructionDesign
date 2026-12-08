@@ -335,7 +335,9 @@ pub(super) fn solids(
     let rows = model.solids(Some(level)).map_err(|e| e.to_string())?;
     let mut mats: BTreeMap<String, Vec<u32>> = BTreeMap::new();
     for (id, sp) in rows {
-        let q = model.solid_quantities(id).map_err(|e| e.to_string())?;
+        let Some(q) = model.solid_quantities(id).map_err(|e| e.to_string())? else {
+            continue; // a body with a geometry error is not exported
+        };
         let hosts: Vec<(String, i64)> = if sp.void {
             model
                 .solid_cuts(id)
@@ -349,23 +351,7 @@ pub(super) fn solids(
         if sp.void && hosts.is_empty() {
             continue;
         }
-        let who = if sp.name.is_empty() { format!("solid {id}") } else { format!("solid {id} '{}'", sp.name) };
-        let (item, rtype, fallback) = if q.is_some() {
-            let (item, rtype) = body(c, model, id, &sp.frame, &sp.form, elev)?;
-            if rtype == "Tessellation" {
-                c.g.warnings.push(format!(
-                    "{who}: parametric form cannot be written exactly, exported as a faceted mesh body"
-                ));
-            }
-            (item, rtype, None)
-        } else {
-            let why = model.solid_error(id).map_err(|e| e.to_string())?.unwrap_or_default();
-            let (item, kind) = fallback_body(c, model, id, &sp);
-            c.g.warnings.push(format!(
-                "{who}: geometry error ({why}), exported with the {kind} fallback body"
-            ));
-            (item, "Tessellation", Some((kind, why)))
-        };
+        let (item, rtype) = body(c, model, id, &sp.frame, &sp.form, elev)?;
         let rep = c.s.add(
             "IFCSHAPEREPRESENTATION",
             &[r(g.body_ctx), text("Body"), text(rtype), list(&[item])],
@@ -472,32 +458,19 @@ pub(super) fn solids(
             let set = c.rooted("IFCPROPERTYSET", "solid-role-pset", id, "DDC_ComponentRole", &[list(&[p])]);
             c.rel("IFCRELDEFINESBYPROPERTIES", "solid-role-rel", id, &[list(&[ent]), r(set)]);
         }
-        if let Some(q) = q {
-            qto(
-                c,
-                g,
-                "solid-qto",
-                id,
-                "BaseQuantities",
-                ent,
-                &[
-                    ("GrossVolume", 2, q.volume),
-                    ("NetVolume", 2, q.net_volume),
-                    ("GrossSurfaceArea", 1, q.area),
-                ],
-            );
-        }
-        if let Some((kind, why)) = fallback {
-            let ps: Vec<u32> = [("OCD_GeometryFallback", kind.to_string()), ("GeometryError", why)]
-                .into_iter()
-                .map(|(n, v)| {
-                    let v = format!("IFCLABEL({})", text(&v));
-                    c.s.add("IFCPROPERTYSINGLEVALUE", &[text(n), s(NONE), v, s(NONE)])
-                })
-                .collect();
-            let set = c.rooted("IFCPROPERTYSET", "solid-fb-pset", id, "OCD_GeometryFallback", &[list(&ps)]);
-            c.rel("IFCRELDEFINESBYPROPERTIES", "solid-fb-rel", id, &[list(&[ent]), r(set)]);
-        }
+        qto(
+            c,
+            g,
+            "solid-qto",
+            id,
+            "BaseQuantities",
+            ent,
+            &[
+                ("GrossVolume", 2, q.volume),
+                ("NetVolume", 2, q.net_volume),
+                ("GrossSurfaceArea", 1, q.area),
+            ],
+        );
     }
     // every body carries its material as a real association, a proxy included
     for (m, ents) in mats {
@@ -510,39 +483,6 @@ pub(super) fn solids(
         );
     }
     Ok(())
-}
-
-/// Body of a solid whose geometry failed: its mesh where one still builds ("LastMesh"), else the
-/// extent of an extrusion ("BoundingBox") or a 0.1 m marker cube at its origin ("Marker").
-fn fallback_body(c: &mut Ctx, model: &Model, id: i64, sp: &ddc_model::SolidSpec) -> (u32, &'static str) {
-    if let Ok(m) = model.solid_mesh(id) {
-        let m = super::mep::finite_part(&m);
-        if !m.triangles.is_empty() {
-            return (super::adv::face_set(c, &m.positions, &m.triangles, 0.0), "LastMesh");
-        }
-    }
-    let f = &sp.frame;
-    let world = |p: V2, z: f64| f.o + f.x * p.x + f.y * p.y + f.z * z;
-    let (corners, kind): (Vec<V3>, &str) = match &sp.form {
-        SolidForm::Extrusion { profile, start, end } if !profile.outer.pts.is_empty() => (
-            profile.outer.pts.iter().flat_map(|p| [world(*p, *start), world(*p, *end)]).collect(),
-            "BoundingBox",
-        ),
-        _ => (vec![f.o - v3(0.05, 0.05, 0.05), f.o + v3(0.05, 0.05, 0.05)], "Marker"),
-    };
-    let (mut lo, mut hi) = (corners[0], corners[0]);
-    for p in &corners {
-        lo = v3(lo.x.min(p.x), lo.y.min(p.y), lo.z.min(p.z));
-        hi = v3(hi.x.max(p.x), hi.y.max(p.y), hi.z.max(p.z));
-    }
-    let pos: Vec<V3> = (0..8)
-        .map(|k| v3(if k & 1 == 0 { lo.x } else { hi.x }, if k & 2 == 0 { lo.y } else { hi.y }, if k & 4 == 0 { lo.z } else { hi.z }))
-        .collect();
-    let tris: Vec<[u32; 3]> = vec![
-        [0, 2, 3], [0, 3, 1], [4, 5, 7], [4, 7, 6], [0, 1, 5], [0, 5, 4],
-        [2, 6, 7], [2, 7, 3], [0, 4, 6], [0, 6, 2], [1, 3, 7], [1, 7, 5],
-    ];
-    (super::adv::face_set(c, &pos, &tris, 0.0), kind)
 }
 
 /// IFC class and predefined type: a smooth sweep carries the role of the element it stands for.

@@ -58,9 +58,7 @@ impl Snap {
         let mut best: Option<(f64, u32)> = None;
         for dx in -1..=1 {
             for dy in -1..=1 {
-                // a far-off point saturates its key at the i64 range
-                let cell = (kx.saturating_add(dx), ky.saturating_add(dy));
-                for &i in self.grid.get(&cell).into_iter().flatten() {
+                for &i in self.grid.get(&(kx + dx, ky + dy)).into_iter().flatten() {
                     let d = (self.pts[i as usize] - p).len();
                     if d <= self.tol && best.is_none_or(|b| (d, i) < b) {
                         best = Some((d, i));
