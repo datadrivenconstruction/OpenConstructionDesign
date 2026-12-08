@@ -16,7 +16,7 @@ use ddc_ai::registry::{CmdError, ErrorCode};
 use ddc_ai::CallCx;
 use ddc_geom::v2;
 use ddc_model::{
-    AnnoShape, AnnoView, DimGeom, DimRef, DimSpec, Leader, LeaderHead, Model, RegionFill, SpotKind,
+    AnnoShape, AnnoView, DimGeom, DimRef, DimSpec, Leader, LeaderHead, Model, RegionFill,
     TagCat, TagHost, TextAlign, TextNote,
 };
 use serde_json::{json, Value as J};
@@ -240,9 +240,9 @@ pub fn tag_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
     Ok(answer(done, "tags", tags))
 }
 
-/// `add_annotation`: a text note, leader, filled region or spot mark on a level's plan.
+/// `add_annotation`: a text note, leader or filled region on a level's plan.
 pub fn add_annotation(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
-    const KINDS: [&str; 5] = ["text", "leader", "region", "spot_elevation", "spot_coordinate"];
+    const KINDS: [&str; 3] = ["text", "leader", "region"];
     let level = level_or_current(c, a)?;
     let kind = word(a, "kind", &KINDS, None)?;
     let shape = match kind {
@@ -273,7 +273,7 @@ pub fn add_annotation(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
             }
             AnnoShape::Text(n)
         }
-        "region" => {
+        _ => {
             let ring: Option<Vec<P2>> = a["ring"].as_array().and_then(|r| r.iter().map(pair).collect());
             let ring = ring.filter(|r| r.len() >= 3).ok_or_else(|| bad("ring", "needs 3 or more [x, y] points in metres"))?;
             let fill = match word(a, "fill", &["solid", "mask", "hatch"], Some("solid"))? {
@@ -291,11 +291,6 @@ pub fn add_annotation(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
             };
             AnnoShape::Region { rings: vec![ring], fill, boundary: flag(a, "boundary", true)? }
         }
-        _ => AnnoShape::Spot {
-            kind: if kind == "spot_elevation" { SpotKind::Elevation } else { SpotKind::Coordinate },
-            at: point(a, "at")?,
-            head: point(a, "label_at")?,
-        },
     };
     let done = add_op(c, a, cx, PlanOp::Tool(ToolAct::Draft(DraftAct::Anno { level, shape })))?;
     let made = created_of(&done);
