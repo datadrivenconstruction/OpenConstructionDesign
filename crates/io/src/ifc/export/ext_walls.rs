@@ -257,7 +257,7 @@ mod tests {
     }
 
     /// `wall_flags` as the assistant's reads call it must grow in step with the model: ten
-    /// thousand walls on one level take about three times as long as a third of them.
+    /// thousand walls on one level take at most about twenty times as long as 840 of them.
     #[test]
     fn wall_flags_grow_in_step_with_the_walls() {
         let time = |levels, n| {
@@ -272,11 +272,11 @@ mod tests {
             eprintln!("WALLFLAGS {levels} levels x {count} walls: {took:?}");
             took.as_secs_f64()
         };
-        let small = time(1, 40);
+        let small = time(1, 20);
         let big = time(1, 70);
         let spread = time(10, 22);
         assert!(big < 20.0 && spread < 20.0, "10 000 walls took {big} s on one level, {spread} s on 10 levels");
-        assert!(big < small * 6.0 + 0.05, "3 times the walls took {:.1} times as long: {small} s, {big} s", big / small);
+        assert!(big < small * 20.0 + 0.05, "12 times the walls took {:.1} times as long: {small} s, {big} s", big / small);
     }
 
     /// 6 x 4 box of 0.2 m walls, ids in order bottom, right, top, left; one room inside.
