@@ -894,7 +894,7 @@ const SOLUTIONS: &[(&str, &str)] = &[
     ("wider_entrance", r#"[["update_elements",{"title":"1.2 m","target":{"refs":["door:{q:SELECT o.id FROM opening o JOIN wall w ON w.id=o.wall WHERE w.ay=0 AND w.by=0}"]},"set":{"width":1.2}}],
         ["move_elements",{"title":"Centre","target":{"refs":["door:{q:SELECT o.id FROM opening o JOIN wall w ON w.id=o.wall WHERE w.ay=0 AND w.by=0}"]},"by":[-0.1,0.0]}]]"#),
     ("open_plan", r#"[["delete_elements",{"title":"Open","target":{"refs":["wall:{q:INNER}"]}}]]"#),
-    ("partition_type", r#"[["create_type",{"title":"Type","cat":"wall","name":"Partition 100","fields":{"layers":[{"material":"Gypsum","thickness":0.1}]}}],
+    ("partition_type", r#"[["create_type",{"title":"Type","cat":"wall","name":"Gypsum partition 100 mm","fields":{"layers":[{"material":"Gypsum","thickness":0.1}]}}],
         ["replace_type",{"title":"Retype","target":{"refs":["wall:{q:INNER}"]},"to":"wall_type:n1"}]]"#),
     ("second_partition", r#"[["offset_wall",{"title":"Offset","target":{"refs":["wall:{q:INNER}"]},"distance":1.5,"side":"right"}]]"#),
     ("turn_flat", r#"[["rotate_elements",{"title":"Turn","target":{"all":true},"center":[0.0,0.0],"angle":90.0}]]"#),
