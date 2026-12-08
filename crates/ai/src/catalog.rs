@@ -2992,6 +2992,18 @@ mod tests {
     }
 
     #[test]
+    fn a_point_is_refused_unless_it_has_both_coordinates() {
+        let s = spec("create_section");
+        let call = |a: J| json!({"title": "t", "a": a, "b": [5, 0]});
+        assert_eq!(validate(s, &call(json!([0, 0]))), Ok(()));
+        for short in [json!([0]), json!([])] {
+            let e = validate(s, &call(short.clone())).expect_err("a short point is refused");
+            assert!(e.contains("at least 2"), "{short}: {e}");
+        }
+        assert!(validate(s, &call(json!([0, 0, 0]))).is_err());
+    }
+
+    #[test]
     fn the_author_scene_schema_stays_small() {
         let n = (spec("author_scene").input)().to_json().to_string().len()
             + AUTHOR_SCENE_HELP.len();
