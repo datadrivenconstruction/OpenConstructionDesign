@@ -383,11 +383,39 @@ fn delete(m: &mut Model, table: &str, id: i64) -> Result<(), Error> {
     }
 }
 
+/// The edits in order. An opening that stays on its wall goes through `update_opening`, the
+/// call of the Properties rows, so its door or window fill follows it as it does by hand.
+fn apply_edits_as_panel(m: &mut Model, edits: &[Edit]) -> Result<(), Error> {
+    let host = |m: &Model, id: i64| -> Option<i64> {
+        m.sql().query_row("SELECT wall FROM opening WHERE id=?1", [id], |r| r.get(0)).ok()
+    };
+    let by_panel = |m: &Model, e: &Edit| matches!(e, Edit::Opening { id, wall, .. } if host(m, *id) == Some(*wall));
+    if !edits.iter().any(|e| by_panel(&*m, e)) {
+        return m.apply_edits(edits);
+    }
+    let mut batch: Vec<Edit> = vec![];
+    for e in edits {
+        match e {
+            Edit::Opening { id, spec, .. } if by_panel(&*m, e) => {
+                if !batch.is_empty() {
+                    m.apply_edits(&std::mem::take(&mut batch))?;
+                }
+                m.update_opening(*id, spec)?;
+            }
+            _ => batch.push(e.clone()),
+        }
+    }
+    if !batch.is_empty() {
+        m.apply_edits(&batch)?;
+    }
+    Ok(())
+}
+
 /// Runs a step; the ids it created, in spec order.
 fn run(m: &mut Model, s: &ModelStep) -> Result<Vec<i64>, Error> {
     Ok(match s {
         ModelStep::Edits(e) => {
-            m.apply_edits(e)?;
+            apply_edits_as_panel(m, e)?;
             vec![]
         }
         ModelStep::Walls { specs, .. } => m.add_walls(specs)?,
