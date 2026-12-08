@@ -305,3 +305,32 @@ fn an_unknown_family_names_a_tool_that_lists_them() {
     let tool = text.split("in the project: ").nth(1).and_then(|t| t.split_whitespace().next()).unwrap_or_default();
     assert!(ddc_ai::catalog::find(tool).is_some(), "{tool:?} is no tool: {text}");
 }
+
+#[test]
+fn a_stair_in_the_scene_joins_the_storeys_and_opens_the_floor_above() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let before = (count(&ed, "stair"), count(&ed, "shaft"), counts(&ed));
+    let mut args = house();
+    args["levels"][0]["stair"] = json!([1.5, 0.4, 1.5, 4.0]);
+    let (mut s, reply, err) = call(&mut ed, args);
+    assert!(!err, "{reply}");
+    assert!(reply.get("achieved").is_none(), "the step holds what was asked: {reply}");
+    let lacks: Vec<&str> = reply["lacks"].as_array().map(|a| a.iter().filter_map(J::as_str).collect()).unwrap_or_default();
+    assert!(!lacks.iter().any(|l| l.starts_with("no stair")), "the scene's stair joins the storeys: {lacks:?}");
+    apply_and_check(&mut s, &mut ed);
+    assert_eq!(count(&ed, "stair"), before.0 + 1);
+    assert!(count(&ed, "shaft") > before.1, "the floor above gets the stair's well");
+    let q = "SELECT a.name, b.name FROM stair s JOIN level a ON a.id=s.level JOIN level b ON b.id=s.top_level";
+    let got: (String, String) = ed.model.sql().query_row(q, [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+    assert_eq!(got, ("Ground".to_string(), "First".to_string()));
+    let angle: f64 = ed.model.sql().query_row("SELECT angle FROM stair", [], |r| r.get(0)).unwrap();
+    assert!((angle - std::f64::consts::FRAC_PI_2).abs() < 1e-9, "it climbs toward the second point: {angle}");
+    ed.undo();
+    assert_eq!((count(&ed, "stair"), count(&ed, "shaft"), counts(&ed)), before, "one undo takes the stair and its well back too");
+    // the top level has nothing above it to climb to: refused with its path, nothing written
+    let mut args = house();
+    args["levels"][2]["stair"] = json!([1.5, 0.4, 1.5, 4.0]);
+    let (_s, reply, err) = call(&mut ed, args);
+    assert!(err && reply.to_string().contains("levels[2].stair"), "{reply}");
+    assert_eq!(counts(&ed), before.2, "nothing is written");
+}
