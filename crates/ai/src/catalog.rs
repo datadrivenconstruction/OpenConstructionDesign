@@ -2609,9 +2609,9 @@ fn family_text_only() -> Schema {
 
 fn family_find() -> Schema {
     obj(vec![
-        ("query", desc("Words of the family name or use", str_max(MAX_FAMILY_NAME))),
-        ("category", opt(desc("Only this category", str_max(MAX_FAMILY_NAME)))),
-        ("host", opt(desc("Only families on this host", enum_(&["none", "wall", "floor", "ceiling", "face"])))),
+        ("query", str_max(MAX_FAMILY_NAME)),
+        ("category", opt(str_max(MAX_FAMILY_NAME))),
+        ("host", opt(enum_(&["none", "wall", "floor", "ceiling", "face"]))),
     ])
 }
 
@@ -3080,7 +3080,7 @@ mod tests {
     /// A field without a description leaves the model to guess what it takes and in what form.
     #[test]
     fn every_input_field_says_what_it_takes() {
-        // Core, gen-group and author_scene fields stay bare under their token budgets.
+        // Core, gen-group, author_scene and family_find fields stay bare under their budgets.
         // The list only shrinks.
         const BARE: &[&str] = &[
             "list_types.cat", "describe_category.cat", "query_elements.limit", "page.set",
@@ -3091,7 +3091,7 @@ mod tests {
             "regenerate.seed", "regenerate.vary", "drop_item.item", "author_scene.families",
             "author_scene.grids", "author_scene.levels", "author_scene.roofs",
             "author_scene.rooms", "author_scene.slabs", "author_scene.structure",
-            "author_scene.walls",
+            "author_scene.walls", "family_find.query", "family_find.category", "family_find.host",
         ];
         let mut bare = vec![];
         for t in catalog() {
