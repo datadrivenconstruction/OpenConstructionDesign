@@ -114,11 +114,11 @@ fn port_values_read_back_and_a_wrong_one_changes_nothing() {
     let (mut a, comp, sa) = fixture(false);
     let set = |ed: &mut Editor, v: &str| api::set(&mut ed.model, "comp", comp, "ports", v, &TypeScope::Auto);
     assert_eq!(ports(&a.ed, comp), r#"[{"port":"Air","system":null}]"#);
+    let cw = a.ed.model.add_mep_system("CW", SystemKind::ColdWater).unwrap();
     let (start, ops) = (stored(&a.ed), journal_len(&a.ed.model));
     set(&mut a.ed, r#"[{"port": "Air", "system": "open"}]"#).unwrap();
     set(&mut a.ed, "[]").unwrap();
     assert_eq!(journal_len(&a.ed.model), ops, "open on an open point and an empty list write nothing");
-    let cw = a.ed.model.add_mep_system("CW", SystemKind::ColdWater).unwrap();
     let bad = [
         json!([{"port": "Water", "system": sa}]).to_string(),
         json!([{"port": "Air", "system": cw}]).to_string(),
