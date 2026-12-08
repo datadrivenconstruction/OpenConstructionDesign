@@ -132,6 +132,13 @@ fn problems(lang: Lang, screen: (f32, f32), id: Option<&str>) -> BTreeSet<String
             }
         }
         if !seen {
+            // diagnostic only (pick branch, never merged)
+            let last = p.controls.iter().find(|c| c.id == cid).map(|c| c.rect);
+            let near: Vec<egui::Rect> = p.scrolls.iter().filter(|v| v.x_range().contains(r0.center().x)).copied().collect();
+            let bars: Vec<egui::Rect> = p.scroll_bars.clone();
+            let cl: Vec<(egui::Rect, egui::Rect)> = p.clips.iter().filter(|(b, _)| r0.expand(1.0).contains_rect(*b)).copied().collect();
+            let under = ctx.layer_id_at(clip.center());
+            eprintln!("QALDIAG [{id:?}] {label:?} r0={r0:?} last={last:?} clip={clip:?} under={under:?} scrolls={near:?} bars={bars:?} clips={cl:?}");
             out.insert(format!(
                 "{label:?} {r0:?} cannot be scrolled into view inside {clip:?}"
             ));
