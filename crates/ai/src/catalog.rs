@@ -2812,14 +2812,6 @@ static CATALOG: &[ToolSpec] = &[
     propose("mate_connectors", MATE_CONNECTORS_HELP, mate_connectors).plan_item().with_effect(Effect::Overwrites),
     propose("insert_mep_fitting", "Plan: a fitting on one duct, pipe, tray or conduit run as the Insert fitting window makes it: a transition cuts the run and gives the rest another size (a catalog DN for a pipe), a cap closes or opens an end. The network refuses a fitting that does not fit.", insert_mep_fitting).plan_item().with_effect(Effect::Overwrites),
     propose("edit_circuit", "Plan: edit a circuit of a panel as the circuits window does: name, poles (the voltage follows), load type (its power factor follows), cos phi, breaker, cable section, voltage drop limit, ambient temperature, grouping, RCD, device loads. Only the values given change.", edit_circuit).plan_item().with_effect(Effect::Overwrites),
-    propose("add_room_separator", "Plan: a room separator, a line that closes a room where there is no wall; coordinates in metres on a level. The answer lists the level's separators.", add_room_separator).plan_item(),
-    propose("edit_zones", "Plan: a zone of rooms: create (rooms, name, kind), update (name, rooms, kind) or delete; kind is fire, climate, acoustic, security or other. A room is in one zone. The answer reads the zone back.", edit_zones).plan_item().with_effect(Effect::Overwrites),
-    propose("lock_param", "Plan: lock or unlock one project parameter's value on elements; an assistant edit, import or mass edit of a locked value is refused and says so. Already so: no_effect.", lock_param).plan_item().with_effect(Effect::Overwrites),
-    propose("verify_values", "Plan: mark the values the assistant wrote as checked by a person, on given elements (and their types) or all with all: true. None unverified: no_effect.", verify_values).plan_item().with_effect(Effect::Overwrites),
-    propose("add_railing", "Plan: a railing along a path of points in metres (z above the level), or on a stair's edge (stair, side left, right or both); height in metres, default 0.9.", add_railing).plan_item(),
-    propose("add_ramp", "Plan: a ramp along an axis of points in metres, up to a top level or a rise in metres, with its slope in percent (default 8.33, 1:12). The answer says whether it builds and names the problem.", add_ramp).plan_item(),
-    propose("edit_keynotes", "Plan: the keynote table (define, remove), the code on elements (assign, clear) and its tag on the plan (tag). An unknown code names the table's codes.", edit_keynotes).plan_item().with_effect(Effect::Overwrites),
-    propose("edit_phases", "Plan: add or rename a phase, or set the phase of building and of demolition of elements; demolished none clears it. Unknown phase names the phases.", edit_phases).plan_item().with_effect(Effect::Overwrites),
     read("panel_schedule", "Circuits of a panel: devices, load, current, breaker, cable, length, voltage drop and findings, with totals and a table in the person's language.", panel_schedule).at_version(2),
     read("family_find", "Look here first: known families and parameters.", family_find),
     read("family_read", "Text of a project family, to edit as a draft.", family_name_only),
@@ -3056,103 +3048,6 @@ pub fn op_tool_schemas() -> Vec<ToolSchema> {
     ]
 }
 
-fn add_room_separator() -> Schema {
-    obj(vec![
-        ("title", title()),
-        ("why", why()),
-        ("from", desc("Start [x, y] in metres", arr_max(num(), 2))),
-        ("to", desc("End [x, y] in metres, at least 0.01 m from the start", arr_max(num(), 2))),
-        ("level", opt(desc("level:ID or the exact name; default the current level", str_max(80)))),
-    ])
-}
-
-fn edit_zones() -> Schema {
-    obj(vec![
-        ("title", title()),
-        ("why", why()),
-        ("action", desc("create, update or delete", enum_(&["create", "update", "delete"]))),
-        ("zone", opt(desc("update, delete: zone:ID or the zone's name", str_max(80)))),
-        ("name", opt(desc("Zone name; create default Zone N", str_max(80)))),
-        ("rooms", opt(desc("Rooms of the zone, room:ID, at most 500; a room is in one zone; update replaces the list", arr_max(str_max(40), 500)))),
-        ("kind", opt(desc("Zone type: fire, climate, acoustic, security, other; none clears it", str_max(20)))),
-    ])
-}
-
-fn lock_param() -> Schema {
-    obj(vec![
-        ("title", title()),
-        ("why", why()),
-        ("refs", desc("Elements, such as wall:5, at most 200", arr_max(str_max(40), 200))),
-        ("param", desc("The project parameter's exact name", str_max(80))),
-        ("lock", opt(desc("true locks (default), false unlocks", bool_()))),
-    ])
-}
-
-fn verify_values() -> Schema {
-    obj(vec![
-        ("title", title()),
-        ("why", why()),
-        ("refs", opt(desc("Elements, such as wall:5, and their types; their unverified assistant values are marked checked", arr_max(str_max(40), 200)))),
-        ("all", opt(desc("true marks every unverified assistant value of the project when refs is absent", bool_()))),
-        ("param", opt(desc("Only this parameter", str_max(80)))),
-    ])
-}
-
-fn add_railing() -> Schema {
-    obj(vec![
-        ("title", title()),
-        ("why", why()),
-        ("path", opt(desc("Points [x, y] or [x, y, z] in metres, 2 to 500; z is above the level", arr_max(arr_max(num(), 3), 500)))),
-        ("stair", opt(desc("Instead of a path: stair:ID, the railing follows its edge", str_max(40)))),
-        ("side", opt(desc("With stair: left, right or both (default both), as seen going up", str_max(10)))),
-        ("level", opt(desc("With path: level:ID or the exact name; default the current level", str_max(80)))),
-        ("height_m", opt(desc("Rail height in metres, above 0 to 3; default 0.9", num()))),
-    ])
-}
-
-fn add_ramp() -> Schema {
-    obj(vec![
-        ("title", title()),
-        ("why", why()),
-        ("path", desc("Axis from the bottom to the top, [x, y] points in metres, 2 to 500", arr_max(arr_max(num(), 2), 500))),
-        ("level", opt(desc("Bottom level: level:ID or the exact name; default the current level", str_max(80)))),
-        ("top_level", opt(desc("Top level, level:ID or name; give this or rise_m", str_max(80)))),
-        ("rise_m", opt(desc("Height above the bottom in metres; give this or top_level", num()))),
-        ("slope_pct", opt(desc("Slope in percent, above 0 to 100; default 8.33 (1:12)", num()))),
-        ("width_m", opt(desc("Width in metres; default 1.2", num()))),
-        ("thickness_m", opt(desc("Slab thickness in metres; default 0.2", num()))),
-        ("landing_m", opt(desc("Landing length in metres; default 1.5", num()))),
-        ("max_run_m", opt(desc("Longest run between landings in metres; default 9", num()))),
-        ("base_offset_m", opt(desc("Bottom offset from the level in metres; default 0", num()))),
-    ])
-}
-
-fn edit_keynotes() -> Schema {
-    obj(vec![
-        ("title", title()),
-        ("why", why()),
-        ("action", desc("define: add or change a table row; remove: delete it and clear it from elements; assign: put a code on elements; clear: take the code off; tag: put a keynote tag on the plan", enum_(&["define", "remove", "assign", "clear", "tag"]))),
-        ("code", opt(desc("Keynote code, 1 to 20 characters, such as 09.21; define, remove, assign", str_max(20)))),
-        ("text", opt(desc("Note text, 1 to 300 characters; define", str_max(300)))),
-        ("refs", opt(desc("Elements, at most 500: wall, door, window, floor, roof, ceiling, column, beam, comp; tag takes wall, door, window, comp", arr_max(str_max(40), 500)))),
-        ("leader", opt(desc("tag: draw a leader line; default false", bool_()))),
-    ])
-}
-
-fn edit_phases() -> Schema {
-    obj(vec![
-        ("title", title()),
-        ("why", why()),
-        ("action", desc("add a phase, rename one, or set the phase of elements", enum_(&["add", "rename", "set"]))),
-        ("name", opt(desc("add, rename: the phase name, at most 80 characters", str_max(80)))),
-        ("after", opt(desc("add: the phase it follows, name or phase:ID; default last", str_max(80)))),
-        ("phase", opt(desc("rename: the phase, name or phase:ID", str_max(80)))),
-        ("refs", opt(desc("set: elements, such as wall:5, at most 500", arr_max(str_max(40), 500)))),
-        ("created", opt(desc("set: the phase in which they are built, name or phase:ID", str_max(80)))),
-        ("demolished", opt(desc("set: the phase in which they are demolished, name or phase:ID; none clears it", str_max(80)))),
-    ])
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -3277,11 +3172,6 @@ mod tests {
             // a fitting cuts or caps the run; a circuit edit replaces its values
             "insert_mep_fitting",
             "edit_circuit",
-            "edit_zones",
-            "lock_param",
-            "verify_values",
-            "edit_keynotes",
-            "edit_phases",
         ];
         let marked: Vec<&str> =
             catalog().iter().filter(|s| s.destructive()).map(|s| s.name).collect();
@@ -3502,14 +3392,6 @@ mod tests {
         "set_view_crop",
         "set_view_visibility",
         "merge_copy",
-        "add_room_separator",
-        "edit_zones",
-        "lock_param",
-        "verify_values",
-        "add_railing",
-        "add_ramp",
-        "edit_keynotes",
-        "edit_phases",
     ];
     const CONTRACT_DRAFTS: &[&str] = &["family_draft", "family_quick"];
 

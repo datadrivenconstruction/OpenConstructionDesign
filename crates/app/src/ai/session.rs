@@ -496,7 +496,6 @@ fn handler(name: &str) -> Option<Handler> {
         .chain(tools_write::HANDLERS.iter())
         .chain(super::view_tools::HANDLERS.iter())
         .chain(super::mep_tools::HANDLERS.iter())
-        .chain(super::cover_cmds::HANDLERS.iter())
         .chain(super::conn_tools::HANDLERS.iter())
         .chain(super::project_tools::HANDLERS.iter())
         .chain(super::gen_tools::HANDLERS.iter())
@@ -1260,18 +1259,8 @@ impl Core {
         for q in &mut qty {
             q.key = fmt::visible(&q.key);
         }
-        // no visible change means no undo step: the run_op would have nothing to record; a
-        // verified mark is such a write that the card has no row for (`value_src` is not diffed)
-        let marks = self.plan.steps.iter().flat_map(|s| s.1.iter()).any(|s| {
-            matches!(
-                s,
-                super::exec::ModelStep::Tool {
-                    step: super::modify_plan::ToolStep::Cover(super::cover_cmds::CoverOp::Verify { .. }),
-                    ..
-                }
-            )
-        });
-        let compiled = if diff.is_empty() && !marks {
+        // no visible change means no undo step: the run_op would have nothing to record
+        let compiled = if diff.is_empty() {
             CompiledPlan {
                 base_head: self.live_head,
                 steps: Arc::new(vec![]),
