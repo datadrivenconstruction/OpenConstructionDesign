@@ -15,6 +15,8 @@
  "ai_modes.setup.connect": "Połącz model",
  "ai_modes.setup.mcp": "Połącz inne aplikacje",
  "ai_modes.setup.privacy": "Klucze zostają w bezpiecznym magazynie systemu. Nic nie jest wysyłane, dopóki nie wyślesz zapytania.",
+ "ai_modes.privacy.local": "Zapytania zostają na tym komputerze i w sieci lokalnej. Aplikacja nie wysyła danych o użyciu.",
+ "ai_modes.privacy.cloud": "Do tej usługi trafiają tylko twoje zapytania. Aplikacja nie wysyła danych o użyciu i nie uczy się na twoich plikach.",
  "ai_modes.status.off": "Model niepołączony",
  "ai_modes.status.local": "Lokalny model połączony",
  "ai_modes.status.cloud": "Model połączony",

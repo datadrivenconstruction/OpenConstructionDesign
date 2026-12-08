@@ -228,13 +228,14 @@ fn work(
     }
 }
 
-/// The connection and what this session cost so far.
+/// The connection, where its requests go, and what this session cost so far.
 fn status(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, connected: bool) {
     let (th, cat) = (cx.th, cx.cat);
+    let local = st.profiles.get(st.profile).is_some_and(super::connect::is_local);
     ui.horizontal_wrapped(|ui| {
         let (key, tone) = if !connected {
             ("ai_modes.status.off", Tone::Warning)
-        } else if st.profiles.get(st.profile).is_some_and(super::connect::is_local) {
+        } else if local {
             ("ai_modes.status.local", Tone::Success)
         } else {
             ("ai_modes.status.cloud", Tone::Accent)
@@ -245,6 +246,10 @@ fn status(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, connected: bool) {
             kit::caption(ui, th, &chat::usage_line(cat, used, st.usage.cost));
         }
     });
+    if connected {
+        let key = if local { "ai_modes.privacy.local" } else { "ai_modes.privacy.cloud" };
+        kit::caption(ui, th, &cat.t(key));
+    }
 }
 
 /// The chat's quick requests under the cards: change the request of a waiting draft, the
