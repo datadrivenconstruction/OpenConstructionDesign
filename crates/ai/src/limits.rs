@@ -630,6 +630,9 @@ mod tests {
         "app/src/ai/mep_tools.rs::MAX_SIZE_MM",   // valid range of a pipe or duct size, not a reply cap
         "app/src/ai/mep_tools.rs::MAX_SLOPE_PCT", // valid range of a drain slope
         "app/src/ai/modify_cmds.rs::MAX_SHIFT_M", // a move longer than this is a unit mistake
+        "app/src/ai/ui/result_tabs.rs::BODY_MAX", // layout height of an open tab
+        "app/src/ai/ui/result_tabs.rs::AUTO_MAX", // size up to which a result is checked without asking
+        "app/src/ai/ui/result_tabs.rs::MAX_NEWER", // undo depth after which a result counts as history
     ];
 
     #[test]

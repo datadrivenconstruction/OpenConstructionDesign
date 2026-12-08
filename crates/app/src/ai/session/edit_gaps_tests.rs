@@ -441,6 +441,7 @@ fn an_element_changes_its_level_by_the_assistant_as_by_the_panel() {
         assert_eq!((f.get)(&fx.ed.model, id).unwrap(), to, "the panel moved {t}");
         let rows = |m: &ddc_model::Model| crate::elem::api::describe(m, t, id).unwrap().into_iter().map(|r| (r.name, r.value)).collect::<Vec<_>>();
         assert_eq!(rows(&a.core.ed.model), rows(&fx.ed.model), "{t}.{name}");
+    }
 }
 
 /// The assistant reshapes an element (wall and beam ends, arc, outline and path vertices,
