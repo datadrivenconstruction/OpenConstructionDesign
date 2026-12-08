@@ -777,8 +777,11 @@ fn house_from_a_scanned_pdf_to_sheets() {
     // clear areas between the faces: 6.79 x 3.79 twice, 4.79 x 7.7
     assert!(near(&areas, &[25.73, 25.73, 36.88], 0.8), "areas {areas:?}");
     let names: Vec<String> = ed.model.drawing_set_sheets().unwrap().iter().map(|(id, _)| ed.model.sheet(*id).unwrap().name).collect();
-    let set = names.len();
-    assert!(set >= 5, "{set} sheets: {names:?}");
+    // one level: general data, its plan, sections and elevations
+    assert_eq!(names.len(), 4, "{names:?}");
+    for want in ["plan", "Sections", "Elevations"] {
+        assert!(names.iter().any(|n| n.contains(want)), "no {want} sheet: {names:?}");
+    }
     for (k, n) in [("rooms", 3), ("doors", 3), ("windows", 4)] {
         assert_eq!(ddc_app::sheet_view::schedule_table(&ed, k).unwrap().rows.len(), n, "{k} schedule");
     }
