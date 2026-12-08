@@ -243,9 +243,24 @@ pub fn ms(t: web_time::Instant) -> f64 {
     (t.elapsed().as_secs_f64() * 1e5).round() / 100.0
 }
 
-/// One failure line, the same in every command: `error: <what>: <message>`.
+/// One failure, the same in every command: `error: <what>: <message>`, then the next step.
 pub fn error_line(what: &str, msg: &str) -> String {
-    format!("error: {what}: {}\n", english_os(msg))
+    error_hint(what, msg, &hint_for(what))
+}
+
+/// As `error_line` with its own next step.
+pub fn error_hint(what: &str, msg: &str, hint: &str) -> String {
+    format!("error: {what}: {}\nhint: {hint}\n", english_os(msg))
+}
+
+/// The next step after a failure of the command `cmd`.
+pub fn hint_for(cmd: &str) -> String {
+    match cmd {
+        "ai" | "tool" => format!("check the profile with `ddc ai-profile`, then run `ddc {cmd} --help`"),
+        "open" | "info" | "batch" => "check the file path and its format, then run `ddc --help`".into(),
+        "usage" => "run `ddc --help` for the commands and options".into(),
+        _ => format!("run `ddc --help` for the arguments of `{cmd}`"),
+    }
 }
 
 /// An OS error text is in the system's language; the output is English, so it is replaced
@@ -281,6 +296,7 @@ mod error_tests {
         assert!(e.starts_with("x.ifc: ") && !e.contains("Das System"), "{e}");
         assert!(e.contains(&std::io::ErrorKind::NotFound.to_string()), "{e}");
         assert_eq!(super::english_os("no code here"), "no code here");
-        assert_eq!(super::error_line("open", &msg), format!("error: open: {e}\n"));
+        let hint = super::hint_for("open");
+        assert_eq!(super::error_line("open", &msg), format!("error: open: {e}\nhint: {hint}\n"));
     }
 }
