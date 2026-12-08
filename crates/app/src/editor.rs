@@ -115,6 +115,8 @@ pub struct Wall {
     pub base: Option<Vec<(f64, f64)>>,
     /// Lean and taper the geometry uses (plain under a top profile).
     pub lean: ddc_geom::wall_lean::Lean,
+    /// Stored offset of the right face from the axis; None is the centred wall.
+    pub offset0: Option<f64>,
 }
 
 #[derive(Clone, Debug)]
@@ -1321,9 +1323,9 @@ impl Editor {
         }
     }
 
-    fn strip_of(&self, wtype: i64, a: V2, b: V2, base: f64, height: f64) -> Strip {
+    fn strip_of(&self, wtype: i64, a: V2, b: V2, base: f64, height: f64, off0: Option<f64>) -> Strip {
         let flags = self.model.wall_layer_flags(wtype).unwrap_or_default();
-        self.strip_flags(&flags, wtype, a, b, base, height)
+        self.strip_flags(&flags, wtype, a, b, base, height, off0)
     }
 
     /// Strips of `ws`: the layer flags are read once per wall type, not once per wall.
@@ -1334,7 +1336,7 @@ impl Editor {
                 let f = flags.entry(w.wall_type).or_insert_with(|| {
                     self.model.wall_layer_flags(w.wall_type).unwrap_or_default()
                 });
-                self.strip_flags(f, w.wall_type, w.a, w.b, w.base_offset, w.height)
+                self.strip_flags(f, w.wall_type, w.a, w.b, w.base_offset, w.height, w.offset0)
             })
             .collect()
     }
@@ -1347,6 +1349,7 @@ impl Editor {
         b: V2,
         base: f64,
         height: f64,
+        off0: Option<f64>,
     ) -> Strip {
         let layers: Vec<Layer> = self
             .type_by_id(wtype)
@@ -1362,14 +1365,14 @@ impl Editor {
             a,
             b,
             layers,
-            offset0: -total / 2.0,
+            offset0: ddc_model::wall_offset0_or_centred(off0, total),
             base,
             height,
         }
     }
 
     fn strip(&self, w: &Wall) -> Strip {
-        self.strip_of(w.wall_type, w.a, w.b, w.base_offset, w.height)
+        self.strip_of(w.wall_type, w.a, w.b, w.base_offset, w.height, w.offset0)
     }
 
     /// Wall joint edits (in `walls` order).
@@ -1478,9 +1481,11 @@ impl Editor {
                     .any(|&x| (closest_on_segment(x, a, b).0 - x).len() < 1.0)
             })
         };
+        // the draft lies where the wall will: on the chosen location line and offset
+        let draft_off0 = self.wall_line.offset0(t.thickness(), self.wall_offset);
         let mut strips: Vec<Strip> = draft
             .iter()
-            .map(|&(a, b)| self.strip_of(t.id, a, b, 0.0, self.height))
+            .map(|&(a, b)| self.strip_of(t.id, a, b, 0.0, self.height, draft_off0))
             .collect();
         let n = strips.len();
         let mut bulges = vec![0.0; n];
@@ -2794,7 +2799,7 @@ fn opening_row(r: &rusqlite::Row) -> rusqlite::Result<Placed> {
 const WALL_SQL: &str = "SELECT w.id, w.wtype, w.ax, w.ay, w.bx, w.by, w.height, w.bulge, \
      COALESCE((SELECT SUM(plan_area) FROM wall_qty q WHERE q.wall=w.id),0), \
      COALESCE((SELECT SUM(volume) FROM wall_qty q WHERE q.wall=w.id),0), w.top_profile, \
-     w.base_offset, w.lean, w.top_scale FROM wall w";
+     w.base_offset, w.lean, w.top_scale, w.offset0 FROM wall w";
 
 fn wall_row(r: &rusqlite::Row) -> rusqlite::Result<Wall> {
     let top: Option<Vec<(f64, f64)>> = r
@@ -2821,6 +2826,7 @@ fn wall_row(r: &rusqlite::Row) -> rusqlite::Result<Wall> {
         volume: r.get(9)?,
         top,
         base: None,
+        offset0: r.get(14)?,
     })
 }
 
