@@ -10,7 +10,7 @@ use super::session::Core;
 use super::validate::{IssueLevel, PlanIssue};
 use ddc_ai::ImageData;
 use ddc_model::checks::{realism, CheckScope, Finding};
-use ddc_model::Changes;
+use ddc_model::{Changes, ElKey};
 use ddc_ui::{Catalog, Lang};
 use std::sync::atomic::Ordering;
 
@@ -142,6 +142,33 @@ pub fn review(realism: &[Finding], checks: &[PlanIssue], done: u8, cap: u8, cat:
     Verdict::Fix { cycle: done + 1, lines, count }
 }
 
+/// Findings by rule, message and elements.
+pub type Seen = std::collections::HashSet<(&'static str, &'static str, Vec<ElKey>)>;
+
+fn seen_key(f: &Finding) -> (&'static str, &'static str, Vec<ElKey>) {
+    (f.rule, f.msg_key, f.elements.clone())
+}
+
+/// Before the first draft step of a request: what the model already had is not the model's task.
+pub fn remember_before(c: &mut Core) {
+    if c.critic_before.is_some() || !flag(c, POLICY_CRITIC) {
+        return;
+    }
+    let _s = ddc_model::perf::span("ai.critic.before");
+    let had = realism::critique(&c.ed.model, &CheckScope::All).unwrap_or_default();
+    c.critic_before = Some(had.iter().map(seen_key).collect());
+}
+
+/// The findings the request made, and the count of those it found already there.
+fn not_before(c: &Core, mut mine: Vec<Finding>) -> (Vec<Finding>, usize) {
+    let n = mine.len();
+    if let Some(had) = &c.critic_before {
+        mine.retain(|f| !had.contains(&seen_key(f)));
+    }
+    let gone = n - mine.len();
+    (mine, gone)
+}
+
 /// The text appended to the tool reply, or `None` when the draft is clean or the critic is off.
 pub fn critic_note(c: &mut Core) -> Option<String> {
     if !flag(c, POLICY_CRITIC) {
@@ -161,7 +188,9 @@ pub fn critic_note(c: &mut Core) -> Option<String> {
         } else {
             mine
         };
-        (mine, older_line(older, capped))
+        // what an earlier request of this draft left is older too
+        let (mine, earlier) = not_before(c, mine);
+        (mine, older_line(older + earlier, capped))
     };
     let checks = {
         let _s = ddc_model::perf::span("ai.critic.checks");
