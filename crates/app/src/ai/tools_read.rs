@@ -1732,10 +1732,10 @@ fn clash(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
 
 fn check_layout(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     use super::layout_check as lc;
-    let level = a["level"].as_i64();
-    if let Some(l) = level.filter(|l| !c.ed.levels().iter().any(|x| x.0 == *l)) {
-        return Err(format!("no level {l}"));
-    }
+    let level = match &a["level"] {
+        J::Null => None,
+        _ => Some(super::tools_write::level_of(c, a, "level", 0)?),
+    };
     let min = match a.get("min_width") {
         None | Some(J::Null) => lc::MIN_WIDTH,
         Some(v) => v.as_f64().filter(|w| (0.1..=20.0).contains(w)).ok_or("min_width must be 0.1 to 20 metres")?,

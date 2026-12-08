@@ -48,11 +48,9 @@ fn title_of(a: &J, dflt: &str) -> String {
     }
 }
 
+/// `level`: an id, `level:ID` or a full name, as create_elements takes it.
 fn level_of(c: &Core, a: &J) -> Result<i64, String> {
-    match &a["level"] {
-        J::Null => Ok(c.view.level),
-        v => v.as_i64().ok_or_else(|| "level must be a level id".to_string()),
-    }
+    super::tools_write::level_of(c, a, "level", c.view.level)
 }
 
 /// `comp:12`: the component id.
