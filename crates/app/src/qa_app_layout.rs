@@ -75,6 +75,20 @@ fn problems(lang: Lang, screen: (f32, f32), id: Option<&str>) -> BTreeSet<String
     for _ in 0..3 {
         p = step(&mut app, &ctx, &mut th, screen, vec![]);
     }
+    fn dump(s: &egui::Shape, p: &Probe, id: Option<&str>) {
+        match s {
+            egui::Shape::Text(t) if t.galley.elided => {
+                let r = t.galley.rect.translate(t.pos.to_vec2());
+                let near: Vec<_> = p.controls.iter().filter(|c| c.rect.intersects(r.expand(30.0))).map(|c| (c.label.clone(), c.rect)).collect();
+                eprintln!("QALEL [{id:?}] {:?} max_w={} rect={r:?} rows={} near={near:?}", t.galley.text(), t.galley.job.wrap.max_width, t.galley.rows.len());
+            }
+            egui::Shape::Vec(v) => v.iter().for_each(|x| dump(x, p, id)),
+            _ => {}
+        }
+    }
+    for sh in &p.shapes {
+        dump(sh, &p, id);
+    }
     let mut out = BTreeSet::new();
     for t in &p.elided {
         let boxed = p.spans.iter().find(|(s, _)| s == t).map(|(_, r)| r.width());
@@ -199,7 +213,7 @@ fn sweep(lang: Lang, screen: (f32, f32)) {
     isolate();
     let only: Vec<String> = std::env::var("DDC_QAL_ONLY")
         .map(|s| s.split(',').map(|p| p.trim().to_string()).filter(|p| !p.is_empty()).collect())
-        .unwrap_or_else(|_| vec!["data.table".into(), "view.schedule".into()]);
+        .unwrap_or_else(|_| vec!["data.table".into(), "view.schedule".into(), "mgr.types".into(), "arch.roof".into(), "str.truss".into(), "ann.region".into(), "mass.push_region".into()]);
     let idle = problems(lang, screen, None);
     let ids: Vec<String> = Registry::builtin()
         .all()
