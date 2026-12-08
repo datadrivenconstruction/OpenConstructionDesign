@@ -798,6 +798,7 @@ pub(in crate::ifc) fn commit_with_ctl(
             )?;
         }
     }
+    crate::ifc::foreign::store(db, &lk.source, &pl.foreign)?;
     let ty = pl
         .types
         .iter()
