@@ -51,6 +51,7 @@
  "api.cmd.find_missing": "空のパラメータを持つ要素",
  "api.cmd.create_grids": "グリッド線のセットを作成",
  "api.cmd.check_requirements": "情報要件をチェック",
+ "api.cmd.check_ids": "IDS でモデルをチェック",
  "api.cmd.requirements_report": "情報要件のレポート",
  "api.cmd.load_requirements": "情報要件を読み込む",
  "api.cmd.changeset_begin": "書き込みのグループを開始",

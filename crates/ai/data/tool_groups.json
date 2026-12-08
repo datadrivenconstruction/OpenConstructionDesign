@@ -26,7 +26,7 @@
     {"name": "data", "about": "schedules, spatial and relation queries, clashes, check checkpoints, saved measures, work wanted and its facts, norms, requirements, rules, issues",
      "tools": ["clash", "check_layout", "norms_programme", "plan_semantics", "list_params", "schedule", "export_schedule", "create_schedule", "query_spatial",
                "query_relations", "query_topology", "measure_list", "measure_eval", "measure_save", "scope_get", "scope_set_intent", "scope_set_fact", "find_missing", "norms_lookup", "norms_check",
-               "check_requirements", "requirements_report", "load_requirements", "apply_fix",
+               "check_requirements", "requirements_report", "check_ids", "load_requirements", "apply_fix",
                "define_rule", "create_issue", "list_issues", "mark_checkpoint"]},
     {"name": "scripts", "about": "geometry scripts and recipes, families, generators, design options",
      "tools": ["run_script", "rerun_recipe", "script_recipes", "define_family", "family_find", "family_read", "family_validate", "family_reference", "family_draft", "family_quick", "load_family", "list_generators",

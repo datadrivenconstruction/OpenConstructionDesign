@@ -15,6 +15,7 @@ pub mod elements_parquet;
 pub mod exact;
 pub mod fsutil;
 pub mod gltf;
+pub mod ids;
 pub mod ifc;
 pub mod import_summary;
 pub mod words;

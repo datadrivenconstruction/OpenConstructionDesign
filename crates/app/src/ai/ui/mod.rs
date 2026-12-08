@@ -23,6 +23,7 @@ pub mod demo;
 pub mod depth_chip;
 pub mod first_frame;
 pub mod found;
+pub mod ids;
 pub mod keys;
 pub mod kit;
 pub mod logic;
@@ -388,6 +389,8 @@ pub enum Action {
     Req(requirements::Do),
     /// Norm checks: export the findings on show.
     Norms(norms::Do),
+    /// buildingSMART IDS: load a file, check the model.
+    Ids(ids::Do),
     /// An app command from an AI tab (the build tab's drawings and files).
     Command(&'static str),
     /// The AI tab's preview pane shows plan, 3D or the first sheet (its id).
@@ -2030,6 +2033,7 @@ impl PanelUi {
             }
             Action::Req(d) => requirements::act(self, app, d),
             Action::Norms(d) => norms::act(self, app, d),
+            Action::Ids(d) => ids::act(self, app, d),
             Action::DiscardOption(id) => match self.cmp.cache.discard(&app.ed.model, id, option_dir(app).as_deref()) {
                 Ok(()) => {
                     let text = app.sh.cat.t("ai.cmp.discarded");

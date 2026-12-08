@@ -51,6 +51,7 @@
  "api.cmd.find_missing": "Elemente mit leerem Parameter",
  "api.cmd.create_grids": "Eine Achsengruppe erstellen",
  "api.cmd.check_requirements": "Informationsanforderungen prüfen",
+ "api.cmd.check_ids": "Modell gegen eine IDS prüfen",
  "api.cmd.requirements_report": "Bericht über Informationsanforderungen",
  "api.cmd.load_requirements": "Informationsanforderungen laden",
  "api.cmd.changeset_begin": "Eine Gruppe von Schreibvorgängen beginnen",

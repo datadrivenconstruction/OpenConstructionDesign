@@ -53,6 +53,7 @@
   "api.cmd.find_missing": "Elements with an empty parameter",
   "api.cmd.create_grids": "Create a set of grid lines",
   "api.cmd.check_requirements": "Check information requirements",
+  "api.cmd.check_ids": "Check the model against an IDS",
   "api.cmd.requirements_report": "Report on information requirements",
   "api.cmd.load_requirements": "Load information requirements",
   "api.cmd.changeset_begin": "Start a group of writes",

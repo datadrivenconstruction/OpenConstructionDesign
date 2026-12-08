@@ -73,14 +73,14 @@ impl Reqs {
     }
 }
 
-fn wrapped(ui: &mut Ui, th: &Theme, text: &str, role: Role, color: &str) -> egui::Response {
+pub(super) fn wrapped(ui: &mut Ui, th: &Theme, text: &str, role: Role, color: &str) -> egui::Response {
     ui.add(
         egui::Label::new(RichText::new(text).font(th.font(role)).color(th.c(color))).wrap(),
     )
 }
 
 /// A row that shows its elements on hover and selects them on click.
-fn hot_row(
+pub(super) fn hot_row(
     ui: &mut Ui,
     (th, cat): (&Theme, &Catalog),
     text: &str,
