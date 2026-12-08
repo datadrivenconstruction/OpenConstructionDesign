@@ -878,6 +878,38 @@ impl Model {
         })
     }
 
+    /// New outline of opening `id`; the host, the dormer flag and the id stay. The outline must
+    /// lie within the host outline like a new one.
+    pub fn update_host_opening(&mut self, id: i64, sk: &Sketch) -> Result<(), Error> {
+        let ring = opening_ring(sk)?;
+        let text = sketch_text(sk);
+        self.op("host_opening_edit", |db| {
+            let Some((kind, hid)) = db
+                .query_row("SELECT host_kind, host FROM host_opening WHERE id=?1", [id], |r| {
+                    Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))
+                })
+                .optional()?
+            else {
+                return invalid(format!("no such opening {id}"));
+            };
+            check_ring_in(db, &kind, hid, &ring)?;
+            let old: String = db.query_row(
+                "SELECT data FROM sketch WHERE host_kind='host_opening' AND host=?1",
+                [id],
+                |r| r.get(0),
+            )?;
+            let inv = Inv::default().sql(
+                "INSERT OR REPLACE INTO sketch(host_kind, host, data) VALUES ('host_opening', ?1, ?2)",
+                vec![id.into(), old.into()],
+            );
+            db.execute(
+                "INSERT OR REPLACE INTO sketch(host_kind, host, data) VALUES ('host_opening', ?1, ?2)",
+                params![id, text],
+            )?;
+            Ok(((), id, inv))
+        })
+    }
+
     pub fn host_openings(&self, host: OpeningHost) -> Result<Vec<HostOpening>, Error> {
         let (k, id) = host.key();
         openings_of(&self.db, k, id)

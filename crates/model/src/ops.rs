@@ -429,7 +429,7 @@ impl Model {
         // a slab above a wall and a roof cutout (dormer, shaft, lantern) also affect wall tops
         let inv = if matches!(
             kind,
-            "level_edit" | "material_edit" | "material_replace" | "host_opening_add" | "host_opening_delete" | "shaft_add" | "shaft_edit" | "roof_skylight"
+            "level_edit" | "material_edit" | "material_replace" | "host_opening_add" | "host_opening_edit" | "host_opening_delete" | "shaft_add" | "shaft_edit" | "roof_skylight"
                 | "roof_ext" | "roof_join"
         ) || kind.starts_with("slab_")
             || kind.starts_with("shell_")
