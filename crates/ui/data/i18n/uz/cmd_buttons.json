@@ -5,7 +5,6 @@
  "cmd_buttons.change_type.none": "Avval devorlarni tanlang: ularning turi bir qadamda o'zgaradi",
  "cmd_buttons.units.metric": "Birliklar: metrik",
  "cmd_buttons.units.imperial": "Birliklar: fut va dyuym",
- "cmd_buttons.units.back": "Qaytish",
  "cmd_buttons.underlay.on": "Tagqatlam yoqilgan: pastki qavat xira ko'rsatiladi",
  "cmd_buttons.underlay.off": "Tagqatlam o'chirilgan",
  "cmd_buttons.underlay.none": "Tagqatlam yoqilgan, lekin pastki qavatda ko'rsatiladigan narsa yo'q",

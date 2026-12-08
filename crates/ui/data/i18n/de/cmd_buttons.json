@@ -5,7 +5,6 @@
  "cmd_buttons.change_type.none": "Zuerst Wände wählen: ihr Typ wird in einem Schritt geändert",
  "cmd_buttons.units.metric": "Einheiten: metrisch",
  "cmd_buttons.units.imperial": "Einheiten: Fuß und Zoll",
- "cmd_buttons.units.back": "Zurückschalten",
  "cmd_buttons.underlay.on": "Unterlage an: das Geschoss darunter wird abgeblendet angezeigt",
  "cmd_buttons.underlay.off": "Unterlage aus",
  "cmd_buttons.underlay.none": "Unterlage an, aber das Geschoss darunter hat nichts anzuzeigen",

@@ -5,7 +5,6 @@
  "cmd_buttons.change_type.none": "Pilih dinding dulu: tipenya berubah dalam satu langkah",
  "cmd_buttons.units.metric": "Satuan: metrik",
  "cmd_buttons.units.imperial": "Satuan: kaki dan inci",
- "cmd_buttons.units.back": "Kembali beralih",
  "cmd_buttons.underlay.on": "Underlay aktif: level di bawahnya ditampilkan redup",
  "cmd_buttons.underlay.off": "Underlay nonaktif",
  "cmd_buttons.underlay.none": "Underlay aktif, tetapi level di bawah tidak punya yang bisa ditampilkan",

@@ -5,7 +5,6 @@
  "cmd_buttons.change_type.none": "Selecteer eerst wanden: hun type wijzigt in één stap",
  "cmd_buttons.units.metric": "Eenheden: metrisch",
  "cmd_buttons.units.imperial": "Eenheden: voet en inch",
- "cmd_buttons.units.back": "Terugschakelen",
  "cmd_buttons.underlay.on": "Onderlaag aan: de verdieping eronder wordt gedimd getoond",
  "cmd_buttons.underlay.off": "Onderlaag uit",
  "cmd_buttons.underlay.none": "Onderlaag aan, maar de verdieping eronder heeft niets om te tonen",

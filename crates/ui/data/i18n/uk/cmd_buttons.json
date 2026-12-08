@@ -5,7 +5,6 @@
  "cmd_buttons.change_type.none": "Спершу виберіть стіни: їх тип змінюється одним кроком",
  "cmd_buttons.units.metric": "Одиниці: метричні",
  "cmd_buttons.units.imperial": "Одиниці: фути й дюйми",
- "cmd_buttons.units.back": "Повернутися",
  "cmd_buttons.underlay.on": "Підкладка увімкнена: нижній рівень показано блідо",
  "cmd_buttons.underlay.off": "Підкладка вимкнена",
  "cmd_buttons.underlay.none": "Підкладка увімкнена, але на нижньому рівні немає що показувати",

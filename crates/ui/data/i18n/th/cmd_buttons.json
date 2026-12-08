@@ -5,7 +5,6 @@
  "cmd_buttons.change_type.none": "เลือกผนังก่อน: ชนิดจะเปลี่ยนในขั้นตอนเดียว",
  "cmd_buttons.units.metric": "หน่วย: เมตริก",
  "cmd_buttons.units.imperial": "หน่วย: ฟุตและนิ้ว",
- "cmd_buttons.units.back": "สลับกลับ",
  "cmd_buttons.underlay.on": "เปิดพื้นหลัง: แสดงระดับด้านล่างแบบจาง",
  "cmd_buttons.underlay.off": "ปิดพื้นหลัง",
  "cmd_buttons.underlay.none": "เปิดพื้นหลังแล้ว แต่ระดับด้านล่างไม่มีอะไรให้แสดง",

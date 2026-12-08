@@ -5,7 +5,6 @@
  "cmd_buttons.change_type.none": "Vali esmalt seinad: nende tüüp muutub ühe sammuga",
  "cmd_buttons.units.metric": "Ühikud: meetermõõdustik",
  "cmd_buttons.units.imperial": "Ühikud: jalad ja tollid",
- "cmd_buttons.units.back": "Lülitu tagasi",
  "cmd_buttons.underlay.on": "Alusjoonis sees: alumine korrus on näidatud hämardatult",
  "cmd_buttons.underlay.off": "Alusjoonis väljas",
  "cmd_buttons.underlay.none": "Alusjoonis sees, kuid alumisel korrusel pole midagi näidata",

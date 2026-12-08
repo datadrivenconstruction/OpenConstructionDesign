@@ -5,7 +5,6 @@
  "cmd_buttons.change_type.none": "پہلے دیواریں منتخب کریں: ان کی قسم ایک قدم میں بدلتی ہے",
  "cmd_buttons.units.metric": "اکائیاں: میٹرک",
  "cmd_buttons.units.imperial": "اکائیاں: فٹ اور انچ",
- "cmd_buttons.units.back": "واپس بدلیں",
  "cmd_buttons.underlay.on": "انڈرلے آن ہے: نیچے کا لیول مدھم دکھایا جاتا ہے",
  "cmd_buttons.underlay.off": "انڈرلے آف ہے",
  "cmd_buttons.underlay.none": "انڈرلے آن ہے، مگر نیچے کے لیول پر دکھانے کے لیے کچھ نہیں",

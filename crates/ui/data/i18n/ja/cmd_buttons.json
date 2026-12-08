@@ -5,7 +5,6 @@
  "cmd_buttons.change_type.none": "先に壁を選択してください: 種類が一度に変更されます",
  "cmd_buttons.units.metric": "単位: メートル法",
  "cmd_buttons.units.imperial": "単位: フィートとインチ",
- "cmd_buttons.units.back": "切り替えを戻す",
  "cmd_buttons.underlay.on": "下敷きをオン: 下のレベルが薄く表示されます",
  "cmd_buttons.underlay.off": "下敷きをオフ",
  "cmd_buttons.underlay.none": "下敷きはオンですが、下のレベルに表示するものがありません",

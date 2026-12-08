@@ -5,7 +5,6 @@
  "cmd_buttons.change_type.none": "Select walls first: their type changes in one step",
  "cmd_buttons.units.metric": "Units: metric",
  "cmd_buttons.units.imperial": "Units: feet and inches",
- "cmd_buttons.units.back": "Switch back",
  "cmd_buttons.underlay.on": "Underlay on: the level below is shown dimmed",
  "cmd_buttons.underlay.off": "Underlay off",
  "cmd_buttons.underlay.none": "Underlay on, but the level below has nothing to show",

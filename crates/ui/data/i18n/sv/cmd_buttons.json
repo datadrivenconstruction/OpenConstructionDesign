@@ -5,7 +5,6 @@
  "cmd_buttons.change_type.none": "Markera väggar först: deras typ ändras i ett steg",
  "cmd_buttons.units.metric": "Enheter: metriska",
  "cmd_buttons.units.imperial": "Enheter: fot och tum",
- "cmd_buttons.units.back": "Byt tillbaka",
  "cmd_buttons.underlay.on": "Underlag på: våningen under visas nedtonad",
  "cmd_buttons.underlay.off": "Underlag av",
  "cmd_buttons.underlay.none": "Underlag på, men våningen under har inget att visa",

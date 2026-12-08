@@ -5,7 +5,6 @@
  "cmd_buttons.change_type.none": "Velg vegger først: typen deres endres i ett trinn",
  "cmd_buttons.units.metric": "Enheter: metrisk",
  "cmd_buttons.units.imperial": "Enheter: fot og tommer",
- "cmd_buttons.units.back": "Bytt tilbake",
  "cmd_buttons.underlay.on": "Underlag på: etasjen under vises nedtonet",
  "cmd_buttons.underlay.off": "Underlag av",
  "cmd_buttons.underlay.none": "Underlag på, men etasjen under har ingenting å vise",
