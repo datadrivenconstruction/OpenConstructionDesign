@@ -22,7 +22,6 @@ pub enum Cmd {
         file: PathBuf,
         verify: bool,
     },
-    Check(crate::check::CheckArgs),
     Batch {
         jobs: PathBuf,
         force: bool,
@@ -53,9 +52,6 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
     match argv.first().and_then(|a| a.to_str()) {
         Some("ai-profile") if asks_help => {
             return Ok(Parsed { cmd: Cmd::Usage(crate::ai_profile::USAGE.into()), json: false, quiet: false });
-        }
-        Some("check") if asks_help => {
-            return Ok(Parsed { cmd: Cmd::Usage(crate::check::USAGE.into()), json: false, quiet: false });
         }
         Some(c) if asks_help && crate::help_of(c).is_some() && !matches!(c, "ai" | "tool") => {
             return Ok(Parsed { cmd: Cmd::Usage(crate::help_of(c).unwrap_or_default()), json: false, quiet: false });
@@ -99,7 +95,6 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
     let mut kv: Vec<(String, String)> = vec![];
     let mut params = vec![];
     let (mut levels, mut fresh) = (None, false);
-    let mut fail_on = crate::check::FailOn::Error;
     let mut it = argv.iter();
     while let Some(a) = it.next() {
         match a.to_str().unwrap_or_default() {
@@ -127,7 +122,6 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
             }
             "--out" | "-o" => out = Some(PathBuf::from(it.next().ok_or("--out needs a file")?)),
             "--level" => level = Some(it.next().ok_or("--level needs a name")?.to_string_lossy().into_owned()),
-            "--fail-on" => fail_on = crate::check::FailOn::parse(&it.next().ok_or("--fail-on needs error, warning or never")?.to_string_lossy())?,
             "--allow-many" => allow_many = true,
             "--verify" => verify = true,
             "--new" => fresh = true,
@@ -202,10 +196,6 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
         "info" => {
             no_export()?;
             Cmd::Info { file: one("file")?, verify }
-        }
-        "check" => {
-            no_export()?;
-            Cmd::Check(crate::check::CheckArgs { file: one("file")?, fail_on })
         }
         "batch" => {
             no_export()?;
