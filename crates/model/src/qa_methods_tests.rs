@@ -367,7 +367,9 @@ use crate::{BeamJoin, BeamSpec, ColumnSpec, RoofKind, RoofSpec, SkylightSpec, Ta
 use crate::BraceSpec;
 
 fn beam_at(f: &Fx, mt: i64) -> BeamSpec {
+    top_level: None,
     BeamSpec {
+        top_level: None,
         level: f.l2,
         member_type: mt,
         a: (0.0, 0.0, 0.0),

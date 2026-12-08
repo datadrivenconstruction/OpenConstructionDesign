@@ -239,6 +239,7 @@ fn move_in_3d_points_on_the_height_of_the_element() {
         .ed
         .model
         .add_beam(&BeamSpec {
+            top_level: None,
             level: r.ed.level,
             member_type: mt,
             a: (0.0, 0.0, 4.8),
@@ -289,6 +290,7 @@ fn rotate_in_3d_turns_about_the_center_seen_on_the_element() {
             .ed
             .model
             .add_beam(&BeamSpec {
+                top_level: None,
                 level: r.ed.level,
                 member_type: mt,
                 a: (0.0, 0.0, 4.8),

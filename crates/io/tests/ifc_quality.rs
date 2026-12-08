@@ -132,6 +132,7 @@ fn house() -> Model {
         .add_member_type("B30", &MemberShape::Rect { b: 0.2, h: 0.4 }, "concrete")
         .unwrap();
     m.add_beam(&BeamSpec {
+        top_level: None,
         level: l2,
         member_type: bt,
         a: (0.0, 3.0, 3.0),
@@ -1103,6 +1104,7 @@ fn frame_with_bars() -> Model {
     }
     let b = m
         .add_beam(&BeamSpec {
+            top_level: None,
             level: l0,
             member_type: bt,
             a: (0.0, 0.0, 3.0),

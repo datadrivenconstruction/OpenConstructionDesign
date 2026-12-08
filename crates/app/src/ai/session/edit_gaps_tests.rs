@@ -408,7 +408,7 @@ fn the_assistant_distributes_openings_as_the_tool_does() {
     }
 }
 
-/// An element moves to another level, and a column takes another top level, through the
+/// An element moves to another level, and a column or a beam takes another top level, through the
 /// assistant as through the properties panel.
 #[test]
 fn an_element_changes_its_level_by_the_assistant_as_by_the_panel() {
@@ -424,6 +424,7 @@ fn an_element_changes_its_level_by_the_assistant_as_by_the_panel() {
         ("strip_footing", "strip_footing", "level", "E1 top"),
         ("curtain_wall", "curtain", "level", "E1 top"),
         ("col", "column", "top_level", "E2"),
+        ("beam", "beam", "top_level", "E2"),
     ];
     let mut a = PureRun::of_editor(&fx.ed, "level_by_tool");
     for (t, cat, name, to) in cases {

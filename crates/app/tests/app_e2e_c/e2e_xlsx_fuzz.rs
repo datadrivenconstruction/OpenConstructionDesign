@@ -225,6 +225,7 @@ fn fixture(seed: u64) -> Editor {
             })
             .unwrap();
             m.add_beam(&BeamSpec {
+                top_level: None,
                 level: l1,
                 member_type: if i % 2 == 0 { ipe } else { rect },
                 a: (x, 700.0, 2.75),

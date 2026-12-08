@@ -1130,6 +1130,7 @@ mod tests {
 
     fn beam(m: &mut Model, l0: i64, t: i64, a: (f64, f64), b: (f64, f64)) {
         m.add_beam(&BeamSpec {
+            top_level: None,
             level: l0,
             member_type: t,
             a: (a.0, a.1, 3.0),
@@ -1347,6 +1348,7 @@ mod tests {
         for i in 0..4 {
             let (a, b) = (ring[i], ring[(i + 1) % 4]);
             m.add_beam(&BeamSpec {
+                top_level: None,
                 level: l1,
                 member_type: gt,
                 a: (a.0, a.1, 3.0),

@@ -790,6 +790,7 @@ fn update(
         NewElem::Beam { level, mtype, a, b } => vec![Edit::Beam {
             id,
             spec: ddc_model::BeamSpec {
+                top_level: None,
                 level: *level,
                 member_type: ref_id(mtype)?,
                 a: *a,

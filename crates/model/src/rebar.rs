@@ -2230,6 +2230,7 @@ mod tests {
             .add_member_type("RC 300x500", &Shape::Rect { b: 0.3, h: 0.5 }, "Concrete")
             .unwrap();
         let s = BeamSpec {
+            top_level: None,
             level: l0,
             member_type: t,
             a: (0.0, 0.0, 3.0),

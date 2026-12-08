@@ -83,6 +83,7 @@ fn source() -> Model {
         )
         .unwrap();
     m.add_beam(&BeamSpec {
+        top_level: None,
         level: l1,
         member_type: bt,
         a: (0.0, 0.0, 3.0),

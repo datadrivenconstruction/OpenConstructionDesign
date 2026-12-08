@@ -63,6 +63,7 @@ impl Fx {
     fn beam(&mut self, a: P, b: P, bulge: f64) -> i64 {
         self.m
             .add_beam(&BeamSpec {
+                top_level: None,
                 level: self.lv,
                 member_type: self.mt,
                 a: (a.0, a.1, 3.0),

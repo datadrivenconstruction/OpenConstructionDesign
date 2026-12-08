@@ -66,7 +66,7 @@ impl BeamJoin {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Default)]
 pub struct BeamSpec {
     pub level: i64,
     pub member_type: i64,
@@ -83,6 +83,9 @@ pub struct BeamSpec {
     pub end_ext: f64,
     pub join_start: BeamJoin,
     pub join_end: BeamJoin,
+    /// Level the end `b` is attached to: the end keeps its height over that level (as a column's
+    /// top does) and follows it when it moves. `b.2` stays the height over `level`.
+    pub top_level: Option<i64>,
 }
 
 /// Member quantities: net volume = gross - deductions.
@@ -130,9 +133,49 @@ pub(crate) fn check_column(db: &Connection, s: &ColumnSpec) -> Result<(), Error>
     Ok(())
 }
 
+/// Height of end `b` over the attached top level (0 without one): the stored attachment.
+fn beam_top_offset(db: &Connection, s: &BeamSpec) -> Result<f64, Error> {
+    Ok(match s.top_level {
+        Some(t) => s.b.2 - (elevation(db, t)? - elevation(db, s.level)?),
+        None => 0.0,
+    })
+}
+
+/// Adds the top-level columns to beams of older files; they come last, as in a new file.
+pub(crate) fn migrate_beam_top(db: &Connection) -> Result<(), Error> {
+    for (col, def) in [("top_level", "INTEGER"), ("top_offset", "REAL NOT NULL DEFAULT 0")] {
+        let n: i64 = db.query_row(
+            "SELECT count(*) FROM pragma_table_info('beam') WHERE name=?1",
+            [col],
+            |r| r.get(0),
+        )?;
+        if n == 0 {
+            db.execute_batch(&format!("ALTER TABLE beam ADD COLUMN {col} {def}"))?;
+        }
+    }
+    Ok(())
+}
+
+/// Beams attached to a top level follow it: their `bz` is brought to the level's elevation plus
+/// the stored offset after a level moved. Undo puts the rows back.
+pub(crate) fn follow_levels(db: &Connection, mut inv: Inv) -> Result<Inv, Error> {
+    let mut st = db.prepare(
+        "SELECT b.id, t.elevation + b.top_offset - l.elevation FROM beam b          JOIN level l ON l.id=b.level JOIN level t ON t.id=b.top_level          WHERE abs(b.bz - (t.elevation + b.top_offset - l.elevation)) > 1e-9",
+    )?;
+    let rows: Vec<(i64, f64)> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+    for (id, bz) in rows {
+        inv = inv.restore(db, "beam", "id", id)?;
+        db.execute("UPDATE beam SET bz=?2 WHERE id=?1", params![id, bz])?;
+    }
+    Ok(inv)
+}
+
 pub(crate) fn check_beam(db: &Connection, s: &BeamSpec) -> Result<(), Error> {
     if !exists(db, "member_type", s.member_type)? {
         return invalid(format!("beam: no member type {}", s.member_type));
+    }
+    if let Some(t) = s.top_level {
+        elevation(db, t)?;
     }
     elevation(db, s.level)?;
     let v = [
@@ -181,12 +224,13 @@ fn col_row(r: &rusqlite::Row) -> rusqlite::Result<(i64, ColumnSpec)> {
 
 const COL_SEL: &str =
     "SELECT id,level,top_level,mtype,structural,x,y,base_offset,top_offset,rotation,tx,ty FROM col";
-const BEAM_SEL: &str = "SELECT id,level,mtype,ax,ay,az,bx,by,bz,bulge,yjust,zjust,rotation,start_ext,end_ext,join_start,join_end FROM beam";
+const BEAM_SEL: &str = "SELECT id,level,mtype,ax,ay,az,bx,by,bz,bulge,yjust,zjust,rotation,start_ext,end_ext,join_start,join_end,top_level FROM beam";
 
 fn beam_row(r: &rusqlite::Row) -> rusqlite::Result<(i64, BeamSpec)> {
     Ok((
         r.get(0)?,
         BeamSpec {
+            top_level: None,
             level: r.get(1)?,
             member_type: r.get(2)?,
             a: (r.get(3)?, r.get(4)?, r.get(5)?),
@@ -199,6 +243,7 @@ fn beam_row(r: &rusqlite::Row) -> rusqlite::Result<(i64, BeamSpec)> {
             end_ext: r.get(14)?,
             join_start: BeamJoin::parse(&r.get::<_, String>(15)?),
             join_end: BeamJoin::parse(&r.get::<_, String>(16)?),
+            top_level: r.get(17)?,
         },
     ))
 }
@@ -230,9 +275,10 @@ pub(crate) fn insert_column(
 }
 
 pub(crate) fn insert_beam(db: &Connection, s: &BeamSpec, id: Option<i64>) -> Result<i64, Error> {
+    let top_offset = beam_top_offset(db, s)?;
     db.execute(
         "INSERT OR REPLACE INTO beam(id,level,mtype,ax,ay,az,bx,by,bz,bulge,yjust,zjust,rotation,\
-         start_ext,end_ext,join_start,join_end) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17)",
+         start_ext,end_ext,join_start,join_end,top_level,top_offset) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19)",
         params![
             id,
             s.level,
@@ -250,7 +296,9 @@ pub(crate) fn insert_beam(db: &Connection, s: &BeamSpec, id: Option<i64>) -> Res
             s.start_ext,
             s.end_ext,
             s.join_start.text(),
-            s.join_end.text()
+            s.join_end.text(),
+            s.top_level,
+            top_offset
         ],
     )?;
     Ok(db.last_insert_rowid())
@@ -1297,7 +1345,9 @@ mod tests {
     }
 
     fn beam(level: i64, t: i64, a: (f64, f64, f64), b: (f64, f64, f64)) -> BeamSpec {
+        top_level: None,
         BeamSpec {
+            top_level: None,
             level,
             member_type: t,
             a,

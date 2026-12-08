@@ -90,6 +90,7 @@ impl Model {
                     top_at: ((hi.x - lo.x).abs() + (hi.y - lo.y).abs() > 1e-6).then_some((hi.x, hi.y)),
                 }),
                 MemRole::Beam | MemRole::Girder => beams.push(BeamSpec {
+                    top_level: None,
                     level,
                     member_type: t,
                     a: (a.x, a.y, a.z),

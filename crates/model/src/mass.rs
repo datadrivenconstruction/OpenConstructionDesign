@@ -3057,6 +3057,7 @@ mod tests {
         let c0 = m.add_column(&col((3.0, 0.0))).unwrap();
         let c1 = m.add_column(&col((3.0, 4.0))).unwrap();
         m.add_beam(&crate::BeamSpec {
+            top_level: None,
             level: lv[0],
             member_type: mt,
             a: (3.0, 0.0, 3.0),

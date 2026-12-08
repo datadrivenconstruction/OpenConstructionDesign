@@ -35,6 +35,7 @@ fn fixture(kind: &str) -> (Editor, i64) {
         "beam" => {
             let member_type = m.add_member_type("R test", &shape, "Concrete").unwrap();
             m.add_beam(&BeamSpec {
+                top_level: None,
                 level,
                 member_type,
                 a: (a.0, a.1, 3.0),

@@ -29,6 +29,7 @@ fn fixture() -> (Editor, i64, i64) {
     };
     let col = m.add_column(&col).unwrap();
     let beam = BeamSpec {
+        top_level: None,
         level,
         member_type: mt,
         a: (5.0, 0.0, 2.75),

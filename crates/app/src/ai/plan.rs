@@ -2232,6 +2232,7 @@ pub(super) fn resolve_group(
                 top_at: *top_at,
             }),
             NewElem::Beam { level, mtype, a, b } => beams.push(BeamSpec {
+                top_level: None,
                 level: *level,
                 member_type: type_or_first(cx, mtype, "member_type")?,
                 a: *a,

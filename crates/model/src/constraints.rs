@@ -496,7 +496,7 @@ fn apply_tops(db: &Connection, mut inv: Inv) -> Result<Inv, Error> {
         )?;
         inv = crate::roof_auto::sync(db, inv, Some(&[w]))?;
     }
-    Ok(inv)
+    crate::structure::follow_levels(db, inv)
 }
 
 /// Check without solving: all walls are pinned. "Modify" edits (move, rotate, mirror,

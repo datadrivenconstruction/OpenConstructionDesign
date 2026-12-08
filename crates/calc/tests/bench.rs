@@ -38,6 +38,7 @@ impl B {
     pub fn beam(&mut self, t: i64, a: (f64, f64, f64), b: (f64, f64, f64)) -> i64 {
         self.m
             .add_beam(&BeamSpec {
+                top_level: None,
                 level: self.l0,
                 member_type: t,
                 a,

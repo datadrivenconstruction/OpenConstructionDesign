@@ -104,6 +104,7 @@ fn scene(ed: &mut Editor, id: &str) -> Option<(Grip, V2)> {
             let b = ed
                 .model
                 .add_beam(&BeamSpec {
+                    top_level: None,
                     level: ed.level,
                     member_type: mt,
                     a: (0.0, 0.0, 2.8),

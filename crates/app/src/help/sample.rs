@@ -284,6 +284,7 @@ pub fn build_in(lang: ddc_ui::i18n::Lang) -> Result<Model, Error> {
     }
     for (a, b) in [(0.0, 4.5), (4.5, d)] {
         m.add_beam(&BeamSpec {
+            top_level: None,
             level: l2,
             member_type: beam_t,
             a: (15.0, a, 0.0),

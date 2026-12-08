@@ -740,6 +740,7 @@ mod tests {
             .unwrap();
         let b = m
             .add_beam(&crate::BeamSpec {
+                top_level: None,
                 level: l0,
                 member_type: t,
                 a: (0.0, 0.0, 3.0),

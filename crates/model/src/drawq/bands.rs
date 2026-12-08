@@ -305,6 +305,7 @@ mod tests {
         })
         .unwrap();
         m.add_beam(&BeamSpec {
+            top_level: None,
             level: l1,
             member_type: mt,
             a: (0.0, 3.0, 2.8),

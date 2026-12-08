@@ -104,6 +104,7 @@ pub const ELSEWHERE: &[(&str, &str, &str)] = &[
     ("col", "structural", "classification, not geometry"),
     ("col", "top_at", "end grip of a slanted column"),
     ("beam", "level", "formula bar"),
+    ("beam", "top_level", "formula bar"),
     ("beam", "bulge", "arc grip"),
     ("beam", "join_start", "joins are resolved automatically"),
     ("beam", "join_end", "joins are resolved automatically"),
