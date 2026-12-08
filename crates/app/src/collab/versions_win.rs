@@ -176,10 +176,8 @@ pub(crate) fn load_now(a: &mut EditorApp) {
 
 fn folder_stamp(project: &Path) -> Option<SystemTime> {
     std::fs::metadata(versions::versions_dir(project))
-        .and_then(|m| m.modified())
+        .and_then(|m| ddc_model::wtime::modified(&m))
         .ok()
-        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-        .map(|d| UNIX_EPOCH + d)
 }
 
 /// Reads the list again when the project changed or a save added a version.
