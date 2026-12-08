@@ -23,7 +23,7 @@ fn units_and_underlay_show_one_toast_each() {
     // the units command opens its window: the window is the answer, not a toast
     assert!(a.run("mgr.units"));
     a.status_to_toast();
-    assert!(super::units_win::is_open(), "units: its window opens");
+    assert!(crate::units_win::is_open(), "units: its window opens");
     let n: usize = ["cmd_buttons.units.imperial", "cmd_buttons.units.metric"].iter().map(|k| toasts_with(&a, k)).sum();
     assert_eq!(n, 0, "units: no toast besides the window");
     assert!(a.run("view.underlay"));
