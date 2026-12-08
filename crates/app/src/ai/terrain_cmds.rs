@@ -8,6 +8,7 @@ use super::modify_cmds::{add_op, bad, finite, pair};
 use super::modify_plan::{ToolAct, P2};
 use super::plan::PlanOp;
 use super::session::{Core, Done};
+use crate::topo::Grade;
 use ddc_ai::CallCx;
 use ddc_model::{Error, Model};
 use serde_json::Value as J;
@@ -25,6 +26,8 @@ pub enum TopoEdit {
     MoveBy(Vec<i64>, P3),
     Delete(Vec<i64>),
     Boundary(Vec<P2>),
+    /// Smooth or flatten the points inside a plan region (smooth and flatten tools).
+    Grade(Vec<P2>, Grade),
 }
 
 /// A resolved edit: every value fixed, as the model call takes it.
@@ -34,6 +37,7 @@ pub enum TopoStep {
     Move(Vec<(i64, P3)>),
     Delete(Vec<i64>),
     Boundary(Vec<P2>),
+    Grade(Vec<P2>, Grade),
 }
 
 impl TopoEdit {
@@ -76,6 +80,7 @@ impl TopoEdit {
                 TopoStep::Delete(idx.clone())
             }
             TopoEdit::Boundary(r) => TopoStep::Boundary(r.clone()),
+            TopoEdit::Grade(r, g) => TopoStep::Grade(r.clone(), *g),
         })
     }
 }
@@ -89,6 +94,7 @@ impl TopoStep {
             TopoStep::Move(mv) => m.move_topo_points(topo, mv),
             TopoStep::Delete(idx) => m.delete_topo_points(topo, idx),
             TopoStep::Boundary(r) => m.set_topo_boundary(topo, r),
+            TopoStep::Grade(r, g) => crate::topo::grade(m, topo, r, *g).map(|_| ()),
         }
     }
 }
@@ -120,6 +126,19 @@ fn indices(a: &J) -> Result<Vec<i64>, String> {
         out.push(n);
     }
     Ok(out)
+}
+
+fn region(a: &J) -> Result<Vec<P2>, String> {
+    let ring: Option<Vec<P2>> = a["region"].as_array().and_then(|r| r.iter().map(pair).collect());
+    ring.filter(|r| r.len() >= 3).ok_or_else(|| bad("region", "needs three or more [x, y] points in metres"))
+}
+
+/// Averaging passes; 3 and 1..=50 as the smooth tool takes them.
+fn passes(a: &J) -> Result<u32, String> {
+    match &a["passes"] {
+        J::Null => Ok(3),
+        v => v.as_u64().filter(|n| (1..=50).contains(n)).map(|n| n as u32).ok_or_else(|| bad("passes", "needs a whole number from 1 to 50")),
+    }
 }
 
 /// `toposolid:ID`, checked against the model.
@@ -172,7 +191,12 @@ fn edit_of(a: &J) -> Result<TopoEdit, String> {
                 _ => return Err(bad("boundary", "needs three or more [x, y] points in metres")),
             }
         }
-        _ => return Err(bad("action", "needs add_points, move_points, delete_points or set_boundary")),
+        "smooth" => TopoEdit::Grade(region(a)?, Grade::Smooth(passes(a)?)),
+        "flatten" => {
+            let z = finite(&a["z"]).ok_or_else(|| bad("z", "needs the height in metres"))?;
+            TopoEdit::Grade(region(a)?, Grade::Flatten(z))
+        }
+        _ => return Err(bad("action", "needs add_points, move_points, delete_points, set_boundary, smooth or flatten")),
     })
 }
 

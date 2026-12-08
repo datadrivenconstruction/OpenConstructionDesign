@@ -173,3 +173,37 @@ fn pads_and_regions_read_back_and_a_wrong_list_changes_nothing() {
     set(&mut ed, "regions", "[]").unwrap();
     assert!(ed.model.topo_regions(topo).unwrap().is_empty());
 }
+
+/// A changed row edits its pad in place: the ids, names and materials stay, in one operation;
+/// a row left out next to a changed one deletes only the left-out pad.
+#[test]
+fn an_edited_pad_keeps_its_id() {
+    let (mut ed, topo) = fixture();
+    let set = |ed: &mut Editor, v: &str| {
+        api::set(&mut ed.model, "toposolid", topo, "pads", v, &TypeScope::Auto)
+    };
+    let two = "[[0,1.5,0.3,[[5,5],[15,5],[15,15]]],[1,1.5,0.3,[[20,20],[30,20],[30,30],[20,30]]]]";
+    set(&mut ed, two).unwrap();
+    let before = ed.model.pads(topo).unwrap();
+    let ops = journal_len(&ed.model);
+    let edited = "[[0.5,2,0.3,[[5,5],[16,5],[15,15]]],[1,1.5,0.3,[[20,20],[30,20],[30,30],[20,30]]]]";
+    set(&mut ed, edited).unwrap();
+    assert_eq!(journal_len(&ed.model), ops + 1, "one model operation");
+    assert_eq!(value(&ed, topo, "pads"), edited);
+    let after = ed.model.pads(topo).unwrap();
+    let key = |p: &[(i64, ddc_model::PadSpec)]| -> Vec<(i64, String, String)> {
+        p.iter()
+            .map(|(id, s)| (*id, s.name.clone(), s.material.clone()))
+            .collect()
+    };
+    assert_eq!(key(&after), key(&before), "ids, names and materials stay");
+    let one = "[[2,1.5,0.3,[[5,5],[16,5],[15,15]]]]";
+    set(&mut ed, one).unwrap();
+    let left = ed.model.pads(topo).unwrap();
+    assert_eq!(
+        left.iter().map(|p| p.0).collect::<Vec<_>>(),
+        vec![before[0].0],
+        "the first pad is edited, the second deleted"
+    );
+    assert_eq!(value(&ed, topo, "pads"), one);
+}

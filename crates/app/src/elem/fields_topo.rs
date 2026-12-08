@@ -93,27 +93,30 @@ fn same_pad(a: &Pad, b: &Pad) -> bool {
     near(a.0, b.0) && near(a.1, b.1) && near(a.2, b.2) && same_ring(&a.3, &b.3)
 }
 
-/// The terrain's pads become exactly `t`; pads that already exist stay untouched.
+/// The terrain's pads become exactly `t`: equal pads stay untouched, a changed row edits a pad
+/// that no row matches in place (its id, name and material stay), the rest are added or deleted.
 pub fn pads_set(m: &mut Model, topo: i64, t: &str) -> Result<(), Error> {
     let want: Vec<Pad> = rows(t, PADS)?
         .iter()
         .enumerate()
         .map(|(i, r)| read_pad(r, i))
         .collect::<Result<_, _>>()?;
-    let mut left: Vec<Option<&Pad>> = want.iter().map(Some).collect();
-    let mut gone = vec![];
-    for (id, p) in &pads_of(m, topo)? {
-        match left.iter_mut().find(|x| x.is_some_and(|x| same_pad(x, p))) {
-            Some(x) => *x = None,
-            None => gone.push(*id),
-        }
-    }
-    let new: Vec<Pad> = left.into_iter().flatten().cloned().collect();
-    if gone.is_empty() && new.is_empty() {
+    let (moved, gone, new) = pad_changes(&pads_of(m, topo)?, &want);
+    if moved.is_empty() && gone.is_empty() && new.is_empty() {
         return Ok(());
     }
+    let have = m.pads(topo)?;
     let lang = crate::ui_lang();
     one_step(m, "topo_pads", |m| {
+        for (id, (z, s, th, ring)) in moved {
+            let mut p = have
+                .iter()
+                .find(|x| x.0 == id)
+                .map(|x| x.1.clone())
+                .ok_or_else(|| Error::Invalid(format!("no such pad {id}")))?;
+            (p.elevation, p.slope, p.thickness, p.outline) = (z, s, th, ring);
+            m.update_pad(id, &p)?;
+        }
         for id in gone {
             m.delete_pad(id)?;
         }
@@ -123,6 +126,27 @@ pub fn pads_set(m: &mut Model, topo: i64, t: &str) -> Result<(), Error> {
         }
         Ok(())
     })
+}
+
+/// Pads edited in place (id, new row), deleted, and added: equal rows match first, then the
+/// unmatched pads take the unmatched rows in order.
+fn pad_changes(have: &[(i64, Pad)], want: &[Pad]) -> (Vec<(i64, Pad)>, Vec<i64>, Vec<Pad>) {
+    let mut left: Vec<Option<&Pad>> = want.iter().map(Some).collect();
+    let mut free = vec![];
+    for (id, p) in have {
+        match left.iter_mut().find(|x| x.is_some_and(|x| same_pad(x, p))) {
+            Some(x) => *x = None,
+            None => free.push(*id),
+        }
+    }
+    let mut rest = left.into_iter().flatten().cloned();
+    let moved: Vec<(i64, Pad)> = free
+        .iter()
+        .zip(rest.by_ref())
+        .map(|(id, p)| (*id, p))
+        .collect();
+    let gone = free[moved.len()..].to_vec();
+    (moved, gone, rest.collect())
 }
 
 fn regions_of(m: &Model, topo: i64) -> Result<Vec<(i64, Region)>, Error> {

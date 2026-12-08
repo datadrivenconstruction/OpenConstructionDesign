@@ -608,7 +608,8 @@ fn commit_loop(ed: &mut Editor, tool: Tool) {
             ed.run_op(op(move |m| add_pad(m, lang, id, pad, &ring).map(|_| ())))
         }
         Tool::Smooth | Tool::Flatten => {
-            let (n, z, smooth) = (o.passes, o.flat_z, tool == Tool::Smooth);
+            let smooth = tool == Tool::Smooth;
+            let g = if smooth { Grade::Smooth(o.passes) } else { Grade::Flatten(o.flat_z) };
             // nothing changed — no model operation and no undo step
             let changed = Arc::new(AtomicUsize::new(0));
             let seen = changed.clone();
@@ -618,11 +619,7 @@ fn commit_loop(ed: &mut Editor, tool: Tool) {
                 "topo_flatten"
             };
             let rec = crate::tools::Rec::new(label, move |m| {
-                let k = if smooth {
-                    m.smooth_topo(id, &ring, n)?
-                } else {
-                    m.flatten_topo(id, &ring, z)?
-                };
+                let k = grade(m, id, &ring, g)?;
                 seen.store(k, Ordering::Relaxed);
                 Ok(usize::from(k > 0))
             });
@@ -660,6 +657,24 @@ pub(crate) fn add_region(
 ) -> Result<i64, ddc_model::Error> {
     let name = Catalog::new(lang).t(&format!("topo.mat.{material}"));
     m.add_topo_region(topo, &name, material, ring)
+}
+
+/// What the smooth and flatten tools do to the survey points inside a plan region.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Grade {
+    /// Averaging passes.
+    Smooth(u32),
+    /// Every point to this height, m.
+    Flatten(f64),
+}
+
+/// The smooth or flatten tool's model call; the assistant's `edit_terrain` runs the same.
+/// Answers how many points changed.
+pub(crate) fn grade(m: &mut Model, topo: i64, ring: &[(f64, f64)], g: Grade) -> Result<usize, ddc_model::Error> {
+    match g {
+        Grade::Smooth(passes) => m.smooth_topo(topo, ring, passes),
+        Grade::Flatten(z) => m.flatten_topo(topo, ring, z),
+    }
 }
 
 /// The building pad the pad tool adds: `(elevation, slope run per rise, thickness)` over the
