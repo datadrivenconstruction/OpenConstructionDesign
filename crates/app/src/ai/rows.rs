@@ -95,6 +95,12 @@ pub fn listed(ed: &Editor) -> Rc<Vec<Row>> {
     r
 }
 
+/// Rows of every element kind of the registry (`elem::FAMILIES`): what the AI's summary,
+/// schedules and pointing read. The old [`rows`] list is the model totals' only.
+pub fn of_every_kind(ed: &Editor) -> Rc<Vec<Row>> {
+    listed(ed)
+}
+
 pub fn key_of(r: &Row) -> Key {
     Key {
         cat: r.cat,

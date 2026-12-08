@@ -940,7 +940,7 @@ fn model_summary(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> 
         .as_u64()
         .map_or(card::SUMMARY_TOKENS, |n| n.min(1_000_000) as usize);
     let max = card::budget_chars(tokens, c.max_chars);
-    let all = rows::rows(&c.ed);
+    let all = rows::of_every_kind(&c.ed);
     let mut per_level: HashMap<i64, usize> = HashMap::new();
     let mut cats: BTreeMap<String, usize> = BTreeMap::new();
     let mut types: BTreeMap<(String, String), usize> = BTreeMap::new();
@@ -1105,7 +1105,7 @@ fn schedule_rows<'a>(
     cx: &CallCx<'_>,
 ) -> Result<Vec<&'a Row>, String> {
     let w = str_arg(a, "cat")?;
-    let cat = norm_cat(w).ok_or_else(|| format!("unknown category: {}", fmt::text(w)))?;
+    let cat = super::sets::ref_cat(w).ok_or_else(|| format!("unknown category: {}", fmt::text(w)))?;
     let env = query::Env::tool(&c.ed);
     let filter = match a["filter"].as_str() {
         Some(t) => {
@@ -1153,7 +1153,7 @@ fn no_rooms_reply(c: &mut Core, cat: &str) -> Option<Done> {
 }
 
 fn schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
-    let all = rows::rows(&c.ed);
+    let all = rows::of_every_kind(&c.ed);
     let hits = schedule_rows(c, &all, a, cx)?;
     if hits.is_empty() {
         if let Some(d) = no_rooms_reply(c, a["cat"].as_str().unwrap_or_default()) {
@@ -1244,7 +1244,7 @@ fn export_schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
         group = None;
         opts.preset = Some(preset);
     } else {
-        let all = rows::rows(&c.ed);
+        let all = rows::of_every_kind(&c.ed);
         total = schedule_rows(c, &all, a, cx)?.len();
         super::ui::consent::check_export(&c.ed, &cat, &columns, group.as_deref())?;
     }

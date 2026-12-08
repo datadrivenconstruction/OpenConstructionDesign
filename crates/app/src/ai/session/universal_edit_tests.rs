@@ -630,3 +630,75 @@ fn a_refused_lift_names_the_host() {
     assert!(o.is_error && o.text.contains(&format!("lift stair {stair} instead")), "{}", o.text);
     assert_eq!(rows_of(&ed, "railing"), before);
 }
+
+/// Registry families the fixture holds no element of, with the reason.
+const NO_FIXTURE_ROW: [&str; 0] = [];
+
+/// One row per registry family: the family table and a row of it.
+fn row_per_kind(ed: &Editor) -> Vec<(&'static str, crate::query::Row)> {
+    let all = crate::ai::rows::listed(ed);
+    let mut out = vec![];
+    for f in crate::elem::FAMILIES.iter().filter(|f| !NO_FIXTURE_ROW.contains(&f.table)) {
+        let r = all
+            .iter()
+            .find(|r| crate::ai::sets::table_of(r.cat) == f.table)
+            .unwrap_or_else(|| panic!("{}: no row in the fixture", f.table));
+        out.push((f.table, r.clone()));
+    }
+    out
+}
+
+#[test]
+fn model_summary_counts_every_registry_kind() {
+    let (ed, _) = every_kind();
+    for (t, row) in row_per_kind(&ed) {
+        let mut r = PureRun::of_editor(&ed, "kinds_summary");
+        let o = r.call("model_summary", &json!({"budget": 1_000_000}));
+        assert!(!o.is_error, "{t}: {}", o.text);
+        let v: serde_json::Value = serde_json::from_str(&o.text).unwrap();
+        assert!(v["cats"][row.cat].as_u64().is_some_and(|n| n > 0), "{t} ({}): {}", row.cat, o.text);
+    }
+}
+
+#[test]
+fn schedule_lists_every_registry_kind() {
+    let (ed, _) = every_kind();
+    for (t, row) in row_per_kind(&ed) {
+        for word in [t, row.cat] {
+            let mut r = PureRun::of_editor(&ed, "kinds_schedule");
+            let o = r.call("schedule", &json!({"cat": word}));
+            assert!(!o.is_error, "{word}: {}", o.text);
+            let v: serde_json::Value = serde_json::from_str(&o.text).unwrap();
+            assert!(v["total"].as_u64().is_some_and(|n| n > 0), "{word}: {}", o.text);
+        }
+    }
+}
+
+#[test]
+fn every_scheduled_family_has_a_schedule_word() {
+    use crate::ai::ui::consent::{schedule_cat, schedule_cats};
+    for f in crate::elem::FAMILIES {
+        let crate::elem::Cap::Yes(c) = f.schedule else { continue };
+        // a synonym of an old word (slab, door, window) may answer for the table
+        assert!(schedule_cat(f.table).is_some() || schedule_cats().iter().any(|w| schedule_cat(w) == Some(c)), "{}", f.table);
+        assert!(schedule_cats().iter().any(|w| schedule_cat(w) == Some(c)), "{}: not in the refusal's list", f.table);
+    }
+}
+
+#[test]
+fn pointing_reaches_every_registry_kind() {
+    use crate::ai::point::{collect, PointInput, ViewKind, ViewRef};
+    let (ed, _) = every_kind();
+    for (t, row) in row_per_kind(&ed) {
+        let input = PointInput {
+            view: ViewRef { kind: ViewKind::Plan, name: "v".into(), level: None },
+            hits: vec![(row.sel, [0.0, 0.0, 0.0])],
+            region: None,
+            pose: None,
+            crop: None,
+        };
+        let ctx = collect(&ed, &input);
+        assert_eq!(ctx.targets.len(), 1, "{t}");
+        assert_eq!(ctx.targets[0].family, row.cat, "{t}");
+    }
+}

@@ -203,7 +203,7 @@ fn el_ref(r: &Row) -> ElRef {
 
 /// The context of a pointing action. Reads the model only.
 pub fn collect(ed: &Editor, input: &PointInput) -> PointCtx {
-    let all = rows::rows(ed);
+    let all = rows::of_every_kind(ed);
     let by_sel: HashMap<Sel, &Row> = all.iter().map(|r| (r.sel, r)).collect();
     let mut rooms: HashMap<i64, Rings> = HashMap::new();
     let mut seen: Vec<Sel> = Vec::new();

@@ -117,23 +117,44 @@ pub(super) fn clip(text: &str, max: usize) -> &str {
 
 /// The tool's category names, which are the query's.
 /// Category words that have a schedule, in the order of [`schedule_cat`].
-pub const SCHEDULE_CATS: [&str; 15] =
+const OLD_SCHEDULE_CATS: [&str; 15] =
     ["wall", "door", "window", "curtain", "panel", "floor", "room", "column", "beam", "roof", "ceiling", "stair", "railing", "mep", "comp"];
+
+/// The old words, then the table of every registry family with a schedule that no old word
+/// reaches.
+pub fn schedule_cats() -> Vec<&'static str> {
+    let mut v = OLD_SCHEDULE_CATS.to_vec();
+    for f in crate::elem::FAMILIES {
+        if let crate::elem::Cap::Yes(c) = f.schedule {
+            if !OLD_SCHEDULE_CATS.iter().any(|w| old_schedule_cat(w) == Some(c)) {
+                v.push(f.table);
+            }
+        }
+    }
+    v
+}
 
 /// The refusal of a category without a schedule: the nearest word and every valid one.
 pub fn no_schedule(name: &str) -> String {
-    let near = ddc_ai::schema::closest_name(name, &SCHEDULE_CATS).map(|n| format!("did you mean {n}? ")).unwrap_or_default();
+    let near = ddc_ai::schema::closest_name(name, &schedule_cats()).map(|n| format!("did you mean {n}? ")).unwrap_or_default();
     ddc_ai::registry::CmdError::wire(
         ddc_ai::registry::ErrorCode::InvalidArgs,
         format!(
             "no schedule for category {}: {near}schedules exist for {}",
             crate::ai::fmt::text(&crate::ai::fmt::clip(name, 40)),
-            SCHEDULE_CATS.join(", ")
+            schedule_cats().join(", ")
         ),
     )
 }
 
 pub fn schedule_cat(name: &str) -> Option<Cat> {
+    old_schedule_cat(name).or_else(|| match crate::elem::by_table(name)?.schedule {
+        crate::elem::Cap::Yes(c) => Some(c),
+        crate::elem::Cap::No(_) => None,
+    })
+}
+
+fn old_schedule_cat(name: &str) -> Option<Cat> {
     Some(match name {
         "wall" => Cat::Walls,
         "door" => Cat::Doors,
