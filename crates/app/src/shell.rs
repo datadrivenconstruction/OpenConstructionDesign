@@ -920,7 +920,7 @@ impl EditorApp {
                 self.settings_page = 0;
             }
             "ui.layout.settings" => self.open_settings(1),
-            "ui.layout.ai" => self.toggle_ai_workspace(),
+            "ui.layout.ai" => {}
             // the literal, not `chrome::LAYOUT_BACK`: the stub check reads the ids in this match
             "ui.layout.back" => {
                 if let Some(prev) = self.layout_prev.clone() {

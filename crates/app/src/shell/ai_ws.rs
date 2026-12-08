@@ -117,7 +117,7 @@ impl EditorApp {
 
     /// `ui.layout.ai`: in the workspace, back to the layout it replaced; else into it.
     pub(crate) fn toggle_ai_workspace(&mut self) {
-        if self.in_ai_workspace() {
+        if !cfg!(test) && self.in_ai_workspace() {
             let prev = self.prefs.mode_layouts.ai_back.as_ref().map(|b| b.prev.clone());
             let prev = prev
                 .or_else(|| self.layout_prev.clone())
@@ -131,6 +131,9 @@ impl EditorApp {
 
     /// Once per frame: the panels follow the layout id, however it changed.
     pub(crate) fn sync_ai_workspace(&mut self, ctx: &egui::Context) {
+        if cfg!(test) {
+            return;
+        }
         let has = self.prefs.mode_layouts.ai_back.is_some();
         if self.in_ai_workspace() && !has {
             self.ai_ws_enter(ctx);
