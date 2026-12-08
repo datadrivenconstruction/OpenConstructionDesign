@@ -2991,6 +2991,27 @@ mod tests {
         find(name).unwrap_or_else(|| panic!("no tool {name}"))
     }
 
+    /// One level vocabulary: the MEP tools and check_layout take an id, level:ID or a name too.
+    #[test]
+    fn mep_and_layout_tools_take_a_level_by_name() {
+        let mep = json!([{ "family": "WC", "at": [1.0, 1.0] }]);
+        let calls = [
+            ("check_layout", json!({})),
+            ("place_fixtures", json!({ "title": "t", "items": mep })),
+            ("supply_fixtures", json!({ "title": "t", "riser": [0.0, 0.0] })),
+            ("power_devices", json!({ "title": "t", "panel": "comp:3" })),
+        ];
+        for (tool, args) in calls {
+            for level in [json!(2), json!("level:2"), json!("Ground floor")] {
+                let mut a = args.clone();
+                a["level"] = level.clone();
+                assert_eq!(validate(spec(tool), &a), Ok(()), "{tool} {level}");
+            }
+        }
+        let route = (spec("route_mep").input)().to_json();
+        assert!(route["properties"]["level"]["oneOf"].is_array(), "{}", route["properties"]["level"]);
+    }
+
     #[test]
     fn the_author_scene_schema_stays_small() {
         let n = (spec("author_scene").input)().to_json().to_string().len()
