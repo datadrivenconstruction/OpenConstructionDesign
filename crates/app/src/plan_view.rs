@@ -733,7 +733,8 @@ impl PlanView {
         // an Esc that takes the focus from a text field (the click bar) is the field's alone
         let typed_id = egui::Id::new("plan.typed_last_frame");
         let typed_before = ui.ctx().data(|d| d.get_temp::<bool>(typed_id)).unwrap_or(false);
-        ui.ctx().data_mut(|d| d.insert_temp(typed_id, ui.ctx().wants_keyboard_input()));
+        let typing_now = ui.ctx().wants_keyboard_input();
+        ui.ctx().data_mut(|d| d.insert_temp(typed_id, typing_now));
         if free && !ui.ctx().wants_keyboard_input() && !self.b.active() {
             if let Some(m) = self.drawings.grip_keys(ui) {
                 ed.status = Some(m);
