@@ -136,9 +136,9 @@ fn problems(lang: Lang, screen: (f32, f32), id: Option<&str>) -> BTreeSet<String
             })
         };
         let mut seen = false;
-        // the wheel goes where a person puts it: a point of the viewport that scrolls this
-        // control, not one another window covers; the centre first
-        let at_of = |p: &Probe| p.controls.iter().find(|c| c.id == cid).map(|c| c.rect);
+        // the wheel goes where a person puts it: the centre, or else the first point of the
+        // viewport where the control's own layer is on top (no window of the command over it)
+        let own = p.controls.iter().position(|c| c.id == cid).and_then(|i| p.ctl_layer.get(i).copied().flatten());
         let inner = clip.shrink(4.0);
         let mut points = vec![clip.center()];
         for i in 0..5 {
@@ -147,23 +147,13 @@ fn problems(lang: Lang, screen: (f32, f32), id: Option<&str>) -> BTreeSet<String
                 points.push(egui::pos2(inner.left() + inner.width() * fx, inner.top() + inner.height() * fy));
             }
         }
-        let mut at = clip.center();
-        for pt in points {
-            let before = at_of(&p);
-            p = step(&mut app, &ctx, &mut th, screen, wheel(pt));
-            if on_screen(&p) {
-                seen = true;
-                break;
-            }
-            if at_of(&p) != before {
-                at = pt;
-                break;
-            }
-        }
+        let at = match own {
+            None => Some(clip.center()),
+            Some(l) => points.into_iter().find(|pt| ctx.layer_id_at(*pt) == Some(l)),
+        };
+        // a window the command opened lies over the whole viewport: nothing there to scroll
+        let Some(at) = at else { continue };
         for _ in 0..200 {
-            if seen {
-                break;
-            }
             p = step(&mut app, &ctx, &mut th, screen, wheel(at));
             if on_screen(&p) {
                 seen = true;
