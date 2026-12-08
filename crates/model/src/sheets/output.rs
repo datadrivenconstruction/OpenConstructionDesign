@@ -318,18 +318,31 @@ impl Model {
             return Err(Error::Invalid("sheet set name is empty".into()));
         }
         self.atomic("sheet_add_plan_set", |m| {
-            let sheets = m.add_plan_sheets(tpl, levels, scale, center)?;
-            let found = m.sheet_sets()?.into_iter().find(|s| s.1 == name);
-            let set = match found {
-                Some((id, n, mut all)) => {
-                    all.extend(&sheets);
-                    m.update_sheet_set(id, &n, &all)?;
-                    id
-                }
-                None => m.add_sheet_set(&name, &sheets)?,
-            };
-            Ok((set, sheets))
+            m.plan_sheets_into_set(&name, tpl, levels, scale, center)
         })
+    }
+
+    /// The body of `add_plan_sheets_to_set` without its own transaction, for a caller that holds
+    /// one already (an assistant plan's Apply).
+    pub fn plan_sheets_into_set(
+        &mut self,
+        name: &str,
+        tpl: &SheetDef,
+        levels: &[i64],
+        scale: f64,
+        center: (f64, f64),
+    ) -> Result<(i64, Vec<i64>), Error> {
+        let sheets = self.add_plan_sheets(tpl, levels, scale, center)?;
+        let found = self.sheet_sets()?.into_iter().find(|s| s.1 == name);
+        let set = match found {
+            Some((id, n, mut all)) => {
+                all.extend(&sheets);
+                self.update_sheet_set(id, &n, &all)?;
+                id
+            }
+            None => self.add_sheet_set(name, &sheets)?,
+        };
+        Ok((set, sheets))
     }
 
     /// Project fields for the stamp: the same `prop` records the project-information dialog writes; they have
