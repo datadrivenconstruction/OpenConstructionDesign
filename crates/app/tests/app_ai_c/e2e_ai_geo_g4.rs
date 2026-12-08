@@ -49,6 +49,56 @@ fn the_critic_answers_a_step_and_its_findings_show_on_the_card() {
     );
 }
 
+/// A box and a sliver, each at its own height.
+fn box_and_sliver(level: i64, z: f64) -> Script {
+    let lv = json!({"by": "id", "cat": "level", "id": level});
+    tool(
+        "create_geometry",
+        json!({"title": "Box and a sliver", "ops": [
+            {"action": "solid", "level": lv, "form": extrude(2.0, 1.0, z, z + 2.0)},
+            {"action": "solid", "level": lv, "form": extrude(2.0, 0.003, z + 3.0, z + 4.0)}
+        ]}),
+    )
+}
+
+#[test]
+fn the_critic_hands_back_what_this_request_made_not_what_was_there() {
+    use ddc_ai::fake::ScriptedProvider;
+    let mut ed = Editor::new_in_memory().unwrap();
+    let l = add_level(&mut ed, "L1", 0.0);
+    let done = || vec![Script::Text("done".to_string())];
+    let provider = ScriptedProvider::new(vec![vec![box_and_sliver(l, 0.0)], done(), vec![box_and_sliver(l, 10.0)], done()]);
+    let mut s = start(&mut ed, cfg(provider.clone()));
+    turn(&mut s, &mut ed, "a box", ddc_ai::Mode::Propose);
+    turn(&mut s, &mut ed, "another box higher up", ddc_ai::Mode::Propose);
+    let results = tool_results(&provider);
+    assert_eq!(results.len(), 2, "{results:?}");
+    // realism tasks only: the plan checks list the draft as a whole
+    let thin = |t: &str| t.split("- [").filter(|l| l.starts_with("realism]") && l.contains("no part is thinner")).count();
+    assert_eq!(thin(&results[0].0), 1, "{}", results[0].0);
+    // the first request's sliver is already in the draft: only the new one is a task
+    assert!(results[1].0.contains("critic cycle 1/3"), "{}", results[1].0);
+    assert_eq!(thin(&results[1].0), 1, "{}", results[1].0);
+}
+
+#[test]
+fn plan_checks_hand_back_what_this_request_made_not_what_was_there() {
+    use ddc_ai::fake::ScriptedProvider;
+    let mut ed = Editor::new_in_memory().unwrap();
+    let l = add_level(&mut ed, "L1", 0.0);
+    let done = || vec![Script::Text("done".to_string())];
+    let provider = ScriptedProvider::new(vec![vec![box_and_sliver(l, 0.0)], done(), vec![box_and_sliver(l, 10.0)], done()]);
+    let mut s = start(&mut ed, cfg(provider.clone()));
+    turn(&mut s, &mut ed, "a box", ddc_ai::Mode::Propose);
+    turn(&mut s, &mut ed, "another box higher up", ddc_ai::Mode::Propose);
+    let results = tool_results(&provider);
+    assert_eq!(results.len(), 2, "{results:?}");
+    let thin = |t: &str| t.split("- [").filter(|l| l.starts_with("check") && l.contains("no part is thinner")).count();
+    assert_eq!(thin(&results[0].0), 1, "{}", results[0].0);
+    // the first request's sliver is already in the draft: only the new one is a task
+    assert_eq!(thin(&results[1].0), 1, "{}", results[1].0);
+}
+
 #[test]
 fn every_measured_number_names_its_source() {
     let mut ed = Editor::new_in_memory().unwrap();
