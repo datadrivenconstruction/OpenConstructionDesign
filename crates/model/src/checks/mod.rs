@@ -590,52 +590,8 @@ fn check_from(v: &J) -> Result<RuleCheck, Error> {
 }
 
 fn zoning_from(v: &J) -> Result<Zoning, Error> {
-    let Some(list) = v["plot"].as_array() else {
-        return bad("plot");
-    };
-    let mut plot = Vec::with_capacity(list.len());
-    for p in list {
-        match (p[0].as_f64(), p[1].as_f64()) {
-            (Some(x), Some(y)) if x.is_finite() && y.is_finite() => plot.push([x, y]),
-            _ => return bad("plot point"),
-        }
-    }
-    let twice: f64 = (0..plot.len())
-        .map(|i| {
-            let (a, b) = (plot[i], plot[(i + 1) % plot.len()]);
-            a[0] * b[1] - b[0] * a[1]
-        })
-        .sum();
-    if plot.len() < 3 || twice.abs() / 2.0 < 1.0 {
-        return bad("plot of at least three points and 1 m2");
-    }
-    let limit = |k: &str, positive: bool| -> Result<Option<f64>, Error> {
-        match opt_f64(v, k)? {
-            Some(x) if x.is_finite() && (x > 0.0 || (!positive && x == 0.0)) => Ok(Some(x)),
-            Some(_) => bad(k),
-            None => Ok(None),
-        }
-    };
-    let z = Zoning {
-        plot,
-        setback_min: limit("setback_min", false)?,
-        coverage_max: limit("coverage_max", true)?,
-        far_max: limit("far_max", true)?,
-        height_max: limit("height_max", true)?,
-        ground: match opt_f64(v, "ground")? {
-            Some(g) if g.is_finite() => g,
-            Some(_) => return bad("ground"),
-            None => 0.0,
-        },
-    };
-    if z.coverage_max.is_some_and(|c| c > 1.0) {
-        return bad("coverage_max above 1");
-    }
-    let none = [z.setback_min, z.coverage_max, z.far_max, z.height_max].iter().all(Option::is_none);
-    if none {
-        return bad("zoning without a limit");
-    }
-    Ok(z)
+    let _ = v;
+    bad("zoning")
 }
 
 fn cond_json(k: &Cond) -> J {
