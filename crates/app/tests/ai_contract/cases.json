@@ -870,6 +870,21 @@
   "writes": true
  },
  {
+  "id": "replace_text",
+  "base": "noted",
+  "calls": [
+   {
+    "tool": "replace_text",
+    "args": {
+     "title": "Final",
+     "find": "Draft",
+     "with": "Final"
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
   "id": "changeset_of_three",
   "base": "walls",
   "calls": [

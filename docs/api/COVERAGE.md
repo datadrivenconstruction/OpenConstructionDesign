@@ -169,7 +169,7 @@ Every interactive command is one row below, with one of these kinds.
 | `data.import_xlsx` | api | `update_elements` | applies XLSX edits to model |
 | `data.issue_new` | api | `create_issue` | creates issue topic |
 | `data.issues` | dialog |  | opens issues list |
-| `data.merge_file` | gap | `m.merge_apply` | merges another project file |
+| `data.merge_file` | api | `merge_copy` | merges another project file |
 | `data.mesh_convert` | gap | `m.convert_meshes` | opens window converting meshes to elements |
 | `data.mesh_edit` | dialog |  | opens mesh edit window |
 | `data.query` | dialog |  | no handler; query panel |
@@ -212,7 +212,7 @@ Every interactive command is one row below, with one of these kinds.
 | `edit.copy` | clipboard |  | copy selection to clipboard |
 | `edit.copy_params` | clipboard |  | copy wall/opening params to clip |
 | `edit.cut` | gap | `m.delete_items` | clip copy then delete selection |
-| `edit.find_replace` | gap | `m.replace_text` | dialog; confirm replaces text in model |
+| `edit.find_replace` | api | `replace_text` | dialog; confirm replaces text in model |
 | `edit.flip_facing` | api | `flip_openings` | flip opening facing side |
 | `edit.flip_hand` | api | `flip_openings` | flip opening hand |
 | `edit.paste` | gap | `m.clip_paste` | paste clipboard elements at cursor |

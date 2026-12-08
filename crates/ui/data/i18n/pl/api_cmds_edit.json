@@ -31,5 +31,6 @@
  "api.cmd.set_view_visibility": "Pokaż lub ukryj kategorię w widoku",
  "api.cmd.set_view_crop": "Ustaw lub usuń obszar kadrowania widoku",
  "api.cmd.set_view_props": "Zmień skalę, poziom szczegółowości, zasięg widoku, odcięcie dalekie lub szablon widoku",
- "api.cmd.create_section": "Utwórz widok przekroju wzdłuż linii"
+ "api.cmd.create_section": "Utwórz widok przekroju wzdłuż linii",
+ "api.cmd.replace_text": "Znajdź i zamień tekst w modelu"
 }

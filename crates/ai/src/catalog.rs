@@ -902,6 +902,23 @@ fn set_view_props() -> Schema {
     ])
 }
 
+pub const REPLACE_TEXT: &str = "replace_text";
+
+const REPLACE_TEXT_HELP: &str = "Plan: find and replace text across the model as Find and replace does with Replace all: notes, room names and numbers, marks, comments and text parameters. Pinned elements and locked values are left alone. Nothing to replace: no_effect.";
+
+fn replace_text() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("find", desc("The text to find", str_max(200))),
+        ("with", desc("The new text; empty removes what was found", str_max(200))),
+        ("match_case", opt(desc("Match upper and lower case (default false)", bool_()))),
+        ("whole_word", opt(desc("Whole words only (default false)", bool_()))),
+        ("category", opt(desc("Only this category: annotation or a parameter category such as wall, door, window, room", str_max(40)))),
+        ("level", opt(desc("Only elements and notes of this level: level:ID or the exact level name", str_max(80)))),
+    ])
+}
+
 fn create_section() -> Schema {
     obj(vec![
         ("title", title()),
@@ -2691,6 +2708,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("delete_level", "Plan: delete a level; the last level is refused.", delete_level).plan_item().with_effect(Effect::Overwrites),
     propose("set_view_props", "Plan: change a view's drawing scale, detail level, plan view range, section far clip or view template, as the Properties panel does with nothing selected. Fields a template controls are refused until it is unlinked.", set_view_props).plan_item().with_effect(Effect::Overwrites),
     propose("create_section", "Plan: a section view along a line on the current level, looking to its left (flip: right), with a view depth in metres; the answer names it as view_def:ID, which set_view_props takes as its view.", create_section).plan_item(),
+    propose(REPLACE_TEXT, REPLACE_TEXT_HELP, replace_text).plan_item().with_effect(Effect::Overwrites),
     propose("set_value_source", "Plan: record where a value comes from: link, page, quote, confidence 0..1, attached document; clear removes it. Needs url, quote or attachment. In a family text use the source statement instead.", set_value_source).plan_item().with_effect(Effect::Overwrites),
     propose("author_scene", AUTHOR_SCENE_HELP, author_scene).plan_item().at_version(2),
     propose("place_rooms", "Plan: a room in every closed wall region of a level that has no room yet; numbers continue the level's sequence; kind sets the room kind. None free: no_effect.", place_rooms).plan_item().at_version(2),
@@ -3078,6 +3096,7 @@ mod tests {
             "join_elements",
             "edit_level",
             "delete_level",
+            "replace_text",
             "set_view_props",
             "set_value_source",
             // a material change replaces the look of what is there
@@ -3231,6 +3250,7 @@ mod tests {
         "distribute_openings",
         "set_view_props",
         "create_section",
+        "replace_text",
         "update_elements",
         "replace_type",
         "create_elements",

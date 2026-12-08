@@ -25,5 +25,6 @@
  "api.cmd.set_view_visibility": "Show or hide a category in a view",
  "api.cmd.set_view_crop": "Set or clear the crop region of a view",
  "api.cmd.set_view_props": "Change a view's scale, detail level, view range, far clip or template",
- "api.cmd.create_section": "Create a section view along a line"
+ "api.cmd.create_section": "Create a section view along a line",
+ "api.cmd.replace_text": "Find and replace text in the model"
 }

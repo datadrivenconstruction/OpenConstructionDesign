@@ -20,7 +20,7 @@ use serde_json::{json, Value as J};
 const DEFAULT_VARIANTS: u64 = 3;
 const STOREY: f64 = 3.0;
 
-pub const HANDLERS: [(&str, Handler); 76] = [
+pub const HANDLERS: [(&str, Handler); 77] = [
     ("define_family", define_family),
     ("create_geometry", create_geometry),
     ("run_script", super::script_tools::run_script),
@@ -46,6 +46,7 @@ pub const HANDLERS: [(&str, Handler); 76] = [
     ("create_level", super::modify_cmds::create_level),
     ("edit_level", super::modify_cmds::edit_level),
     ("set_view_props", super::modify_cmds::set_view_props),
+    (ddc_ai::catalog::REPLACE_TEXT, super::text_cmds::replace_text),
     ("create_section", super::modify_cmds::create_section),
     ("delete_level", super::modify_cmds::delete_level),
     ("set_value_source", super::modify_cmds::set_value_source),

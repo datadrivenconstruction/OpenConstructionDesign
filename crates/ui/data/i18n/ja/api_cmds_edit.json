@@ -37,5 +37,6 @@
  "api.cmd.mass_to_family": "マスのタイムラインからコンポーネントファミリを作成",
  "api.cmd.add_revision_cloud": "改訂雲マーク",
  "api.cmd.set_view_props": "ビューの縮尺、詳細度、ビュー範囲、遠方クリップ、テンプレートを変更",
- "api.cmd.create_section": "線に沿って断面ビューを作成"
+ "api.cmd.create_section": "線に沿って断面ビューを作成",
+ "api.cmd.replace_text": "モデル内のテキストを検索して置換"
 }

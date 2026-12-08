@@ -7,6 +7,18 @@ use crate::e2e_common;
 use ddc_app::editor::Editor;
 use std::collections::BTreeMap;
 
+/// `walls()` with two text notes on its plan, both saying "Draft".
+fn noted() -> Editor {
+    let mut ed = walls();
+    let level = ed.level;
+    for (at, text) in [((1.0, 3.0), "Draft note"), ((4.0, 3.0), "Draft")] {
+        let note = ddc_model::AnnoShape::Text(ddc_model::TextNote::new(at, text));
+        ed.model.add_anno(ddc_model::AnnoView::Plan(level), &note, None, None).unwrap();
+    }
+    ed.reload().unwrap();
+    ed
+}
+
 /// A closed 8 x 6 house on the ground level with a door, and an upper level.
 fn house() -> (Editor, i64, i64) {
     let mut ed = Editor::new_in_memory().unwrap();
@@ -91,6 +103,7 @@ pub fn open(base: &str) -> (Editor, BTreeMap<&'static str, String>) {
     let mut extra = BTreeMap::new();
     let (ed, panel) = match base {
         "walls" => (walls(), 0),
+        "noted" => (noted(), 0),
         "house" => {
             let (ed, door, upper) = house();
             extra.insert("door", door.to_string());
