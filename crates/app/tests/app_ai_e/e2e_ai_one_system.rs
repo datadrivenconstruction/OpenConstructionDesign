@@ -67,3 +67,50 @@ fn without_a_name_the_route_joins_the_system_it_starts_at() {
     assert_eq!(all.iter().map(|s| s.name.as_str()).collect::<Vec<_>>(), ["North"]);
     assert!(ed.model.mep_runs(Some(all[0].id)).unwrap().len() > 1);
 }
+
+fn rect(x0: f64, y0: f64, x1: f64, y1: f64) -> serde_json::Value {
+    json!([[x0, y0], [x1, y0], [x1, y1], [x0, y1]])
+}
+
+/// Two storeys with a stair in the ground floor room.
+fn scene_with_stair() -> serde_json::Value {
+    json!({
+        "title": "House",
+        "levels": [
+            {"name": "Ground", "elevation": 0, "height": 3, "stair": [1.5, 0.4, 1.5, 4.0]},
+            {"name": "First", "elevation": 3, "height": 3}
+        ],
+        "rooms": [
+            {"level": "Ground", "name": "Living", "use": "living", "polygon": rect(0.0, 0.0, 6.0, 5.0),
+             "doors": [{"edge": 0}], "windows": [{"edge": 3}]},
+            {"level": "First", "name": "Bedroom", "use": "bedroom", "polygon": rect(0.0, 0.0, 6.0, 5.0),
+             "doors": [{"edge": 1, "offset": 1.5}], "windows": [{"edge": 2}]}
+        ],
+        "slabs": [
+            {"level": "Ground", "polygon": rect(0.0, 0.0, 6.0, 5.0)},
+            {"level": "First", "polygon": rect(0.0, 0.0, 6.0, 5.0)}
+        ]
+    })
+}
+
+fn stairs(ed: &Editor) -> i64 {
+    ed.model.sql().query_row("SELECT count(*) FROM stair", [], |r| r.get(0)).unwrap()
+}
+
+#[test]
+fn a_scene_with_a_stair_and_a_duct_branch_in_one_session_are_one_undo_step() {
+    let (mut ed, run_id, c) = duct();
+    let call = branch(&ed, run_id, c, None);
+    let (mut s, provider) = run(&mut ed, vec![tool("author_scene", scene_with_stair()), call]);
+    let results = tool_results(&provider);
+    assert_eq!(results.len(), 2, "{results:?}");
+    assert!(results.iter().all(|r| !r.1), "{results:?}");
+    // the journal row, the preview and the exact undo are checked for the whole session
+    apply_and_check(&mut s, &mut ed);
+    assert_eq!(stairs(&ed), 1, "the scene's stair is in");
+    let system = ed.model.mep_systems().unwrap()[0].id;
+    assert!(ed.model.mep_runs(Some(system)).unwrap().len() > 1, "the branch is in");
+    ed.undo();
+    assert_eq!(stairs(&ed), 0, "one undo takes the stair back");
+    assert_eq!(ed.model.mep_runs(Some(system)).unwrap().len(), 1, "and the branch with it");
+}
