@@ -28,7 +28,6 @@
 //!   onboard STEP      the first-start wizard on that step (0-based)
 //!   sheet-demo canvas|active|print|props|sets     demo sheets with a title block
 //!   update-demo toast|dialog|news|card|mark|ask|hidden  a newer release announced, or the question
-//!   issues-demo list|detail|form|bad   issues with assignees and due dates in the issues window
 //!   open-sheet N      the project's N-th sheet (1-based) in the view area
 //!   sched-demo save|show|changed|sheet|browser   the walls tab as a schedule view, rows selected,
 //!                     a changed sort, the view on a new sheet, or two views in the browser
@@ -81,7 +80,6 @@ const ACTIONS: &[&str] = &[
     "open-sheet",
     "onboard",
     "sheet-demo",
-    "issues-demo",
     "update-demo",
     "sched-demo",
     "reset",
@@ -683,7 +681,6 @@ pub fn run(
                 app.open_onboarding(n);
             }
             "sheet-demo" => crate::sheet_view::demo(&mut app, &s.arg)?,
-            "issues-demo" => crate::issues_ui::demo(&mut app, &s.arg)?,
             "open-sheet" => {
                 let n: usize = s.arg.parse().map_err(|_| err("open-sheet N"))?;
                 let all = app.ed.model.sheets().map_err(|e| err(&e.to_string()))?;
