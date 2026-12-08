@@ -8,7 +8,7 @@ fn main() {
     let p = match parse(&argv) {
         Ok(p) => p,
         Err(e) => {
-            eprintln!("error: {e}\nrun `ddc --help` for the commands and options");
+            eprint!("{}", ddc_cli::error_line("usage", &e.to_string()));
             std::process::exit(EXIT_FAILED);
         }
     };
