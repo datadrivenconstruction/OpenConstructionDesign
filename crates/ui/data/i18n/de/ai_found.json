@@ -41,6 +41,5 @@
  },
  "ai.tool.set_view_props": "Ansichtseigenschaften ändern",
  "ai.tool.create_section": "Schnitt erstellen",
- "ai.tool.set_3d_view": "3D-Ansicht anpassen",
- "ai.tool.open_sample": "Beispielprojekt wird geöffnet"
+ "ai.tool.set_3d_view": "3D-Ansicht anpassen"
 }
