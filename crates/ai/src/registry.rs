@@ -310,7 +310,7 @@ impl CmdError {
         }
         if let Some((head, rest)) = text.split_once(": ") {
             if let Some(code) = ErrorCode::parse(head) {
-                return CmdError::new(code, rest);
+                return CmdError::new(code, rest).way_out();
             }
         }
         if let Some(code) = ErrorCode::parse(text) {
@@ -343,14 +343,18 @@ impl CmdError {
         } else {
             ErrorCode::Failed
         };
-        let mut e = CmdError::new(code, text);
-        // the model's own words name the refusal but not the way out
-        if lower.contains(" is still referenced by ") {
-            e.hint = Some("Delete or move the elements named in the error first (or give them another type), then repeat the call".into());
+        CmdError::new(code, text).way_out()
+    }
+
+    /// The hint for a refusal whose words name what blocks it but not the way out.
+    fn way_out(mut self) -> CmdError {
+        let lower = self.message.to_lowercase();
+        if lower.contains(" is still referenced by ") || lower.contains(" still holds ") {
+            self.hint = Some("Delete or move the elements named in the error first (or give them another type), then repeat the call".into());
         } else if lower.contains("zerolength") {
-            e.hint = Some("Two points of one wall or line are the same point: give a start and an end that differ".into());
+            self.hint = Some("Two points of one wall or line are the same point: give a start and an end that differ".into());
         }
-        e
+        self
     }
 
     /// The wire form, at most `ERROR_REPLY` bytes: a longer one has its long texts cut, each cut
