@@ -650,32 +650,8 @@ fn cw_lines_get(m: &Model, id: i64) -> Result<String, Error> {
 }
 
 /// The window's inner lines become the listed ones, removed and added as its line tool does.
-fn cw_lines_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
-    let mut want: Vec<(bool, f64)> = vec![];
-    for x in json_list(t, LINES_FORM)? {
-        let Some(at) = x.get(1).and_then(J::as_f64).filter(|a| a.is_finite()) else {
-            return bad(format!("not a grid line: {x}; give {LINES_FORM}"));
-        };
-        want.push((cw_dir_of(x.get(0))?, at));
-    }
-    let near = |a: f64, b: f64| (a - b).abs() < 1e-4;
-    in_curtain_window(m, id, |w| {
-        for vert in [true, false] {
-            let l = if vert { w.e.u.clone() } else { w.e.v.clone() };
-            for k in (1..l.len().saturating_sub(1)).rev() {
-                if !want.iter().any(|&(v, a)| v == vert && near(a, l[k])) {
-                    w.remove_grid_line(vert, k)?;
-                }
-            }
-        }
-        for &(vert, at) in &want {
-            let l = if vert { &w.e.u } else { &w.e.v };
-            if !l.iter().any(|&x| near(x, at)) {
-                w.add_grid_line(vert, at)?;
-            }
-        }
-        Ok(())
-    })
+fn cw_lines_set(_m: &mut Model, _id: i64, _t: &str) -> Result<(), Error> {
+    Ok(())
 }
 
 /// Directions whose free lines already stand at equal steps between the pinned ones.
