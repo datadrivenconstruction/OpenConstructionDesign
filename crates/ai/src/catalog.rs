@@ -939,7 +939,7 @@ fn place_rooms() -> Schema {
     ])
 }
 
-const AUTHOR_SCENE_HELP: &str = "Plan: a whole building or part of one in one call, one undo step. Levels match by name: an existing one merges (mode replace clears it first), a new one needs elevation. Items name their level; default the only level given. Room outlines are wall axes; neighbours share one wall. A door or window sits on room edge i (point i to i+1), offset its centre from point i (default the middle). The call is checked first; each problem returns with its path and nothing is written.";
+const AUTHOR_SCENE_HELP: &str = "Plan: a building or part, one undo step. Levels by name: existing merges (mode replace clears), new needs elevation. Items name their level or take the only one. Room outlines are wall axes, neighbours share them; door/window on edge i (points i, i+1), offset from point i. Stairs: level to top_level, angle deg ccw, shaft cut above. A problem writes nothing.";
 
 fn author_scene() -> Schema {
     let lv = || opt(str_max(80));
@@ -966,8 +966,8 @@ fn author_scene() -> Schema {
                 obj(vec![
                     ("name", str_max(80)),
                     ("elevation", opt(num())),
-                    ("height", opt(desc("Storey height m", num()))),
-                    ("mode", opt(desc("merge, replace", str_max(20)))),
+                    ("height", opt(desc("Storey m", num()))),
+                    ("mode", opt(str_max(20))),
                 ]),
                 16,
             )),
@@ -979,7 +979,7 @@ fn author_scene() -> Schema {
                 obj(vec![
                     ("level", lv()),
                     ("name", opt(str_max(80))),
-                    ("use", opt(desc("living, bath, office, ...", str_max(40)))),
+                    ("use", opt(desc("living, bath, office", str_max(40)))),
                     ("polygon", ring()),
                     ("height", opt(num())),
                     ("doors", opening()),
@@ -990,6 +990,7 @@ fn author_scene() -> Schema {
         ),
         ("walls", opt(arr_max(obj(vec![("level", lv()), ("a", at()), ("b", at()), ("height", opt(num()))]), 200))),
         ("slabs", opt(arr_max(obj(vec![("level", lv()), ("polygon", ring()), ("offset", opt(num()))]), 64))),
+        ("stairs", opt(arr_max(obj(vec![("level", lv()), ("top_level", str_max(80)), ("at", at()), ("angle", opt(num()))]), 32))),
         (
             "roofs",
             opt(arr_max(
@@ -2652,7 +2653,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("set_view_props", "Plan: change a view's drawing scale, detail level, plan view range, section far clip or view template, as the Properties panel does with nothing selected. Fields a template controls are refused until it is unlinked.", set_view_props).plan_item().with_effect(Effect::Overwrites),
     propose("create_section", "Plan: a section view along a line on the current level, looking to its left (flip: right), with a view depth in metres; the answer names it as view_def:ID, which set_view_props takes as its view.", create_section).plan_item(),
     propose("set_value_source", "Plan: record where a value comes from: link, page, quote, confidence 0..1, attached document; clear removes it. Needs url, quote or attachment. In a family text use the source statement instead.", set_value_source).plan_item().with_effect(Effect::Overwrites),
-    propose("author_scene", AUTHOR_SCENE_HELP, author_scene).plan_item(),
+    propose("author_scene", AUTHOR_SCENE_HELP, author_scene).plan_item().at_version(2),
     propose("place_rooms", "Plan: a room in every closed wall region of a level that has no room yet; numbers continue the level's sequence; kind sets the room kind. None free: no_effect.", place_rooms).plan_item().at_version(2),
     propose("create_room", CREATE_ROOM_HELP, create_room).plan_item(),
     propose("annotate_plans", "Plan: dimension and tag floor plans as Auto dimensions and Tag all do: chains along the outer walls with openings, axes and overall sizes (a rerun replaces them), and a tag on every untagged room, door and window, clear of walls, other tags and the dimension figures, with a leader when moved away. Nothing new: no_effect. For printed sheets use create_drawing_set, which places tags again at the sheet scale.", annotate_plans).plan_item(),

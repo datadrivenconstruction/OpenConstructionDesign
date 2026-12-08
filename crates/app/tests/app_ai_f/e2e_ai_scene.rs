@@ -305,3 +305,40 @@ fn an_unknown_family_names_a_tool_that_lists_them() {
     let tool = text.split("in the project: ").nth(1).and_then(|t| t.split_whitespace().next()).unwrap_or_default();
     assert!(ddc_ai::catalog::find(tool).is_some(), "{tool:?} is no tool: {text}");
 }
+
+#[test]
+fn a_stair_in_the_scene_joins_the_storeys_and_opens_the_floor_above() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let before = (count(&ed, "stair"), count(&ed, "shaft"), counts(&ed));
+    let mut args = house();
+    args["stairs"] = json!([{"level": "Ground", "top_level": "First", "at": [1.5, 0.4], "angle": 90}]);
+    let (mut s, reply, err) = call(&mut ed, args);
+    assert!(!err, "{reply}");
+    assert!(reply.get("achieved").is_none(), "the step holds what was asked: {reply}");
+    let lacks: Vec<&str> = reply["lacks"].as_array().map(|a| a.iter().filter_map(J::as_str).collect()).unwrap_or_default();
+    assert!(!lacks.iter().any(|l| l.starts_with("no stair")), "the scene's stair joins the storeys: {lacks:?}");
+    apply_and_check(&mut s, &mut ed);
+    assert_eq!((count(&ed, "stair"), count(&ed, "shaft")), (before.0 + 1, before.1 + 1));
+    let q = "SELECT a.name, b.name FROM {t} s JOIN level a ON a.id=s.level JOIN level b ON b.id=s.top_level";
+    for t in ["stair", "shaft"] {
+        let got: (String, String) = ed.model.sql().query_row(&q.replace("{t}", t), [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        assert_eq!(got, ("Ground".to_string(), "First".to_string()), "{t}");
+    }
+    // the shaft covers the whole run and stays inside the living room it stands in
+    let ring: Vec<(f64, f64)> = {
+        let mut st = ed.model.sql().prepare("SELECT x, y FROM shaft_vertex ORDER BY idx").unwrap();
+        st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(Result::unwrap).collect()
+    };
+    let run = ed.model.stair_quantities(ed.model.sql().query_row("SELECT id FROM stair", [], |r| r.get(0)).unwrap()).unwrap().run_length;
+    let (ys, xs): (Vec<f64>, Vec<f64>) = (ring.iter().map(|p| p.1).collect(), ring.iter().map(|p| p.0).collect());
+    let span = |v: &[f64]| v.iter().cloned().fold(f64::NEG_INFINITY, f64::max) - v.iter().cloned().fold(f64::INFINITY, f64::min);
+    assert!(span(&ys) >= run - 1e-6 && span(&xs) >= 1.0, "{ring:?} run {run}");
+    assert!(ring.iter().all(|p| (-1e-6..=6.0 + 1e-6).contains(&p.0) && (-1e-6..=5.0 + 1e-6).contains(&p.1)), "{ring:?}");
+    ed.undo();
+    assert_eq!((count(&ed, "stair"), count(&ed, "shaft"), counts(&ed)), before, "one undo takes the stair and its shaft back too");
+    // a stair that climbs down is refused with its path, nothing written
+    let mut args = house();
+    args["stairs"] = json!([{"level": "First", "top_level": "Ground", "at": [1.5, 0.4]}]);
+    let (_s, reply, err) = call(&mut ed, args);
+    assert!(err && reply.to_string().contains("stairs[0].top_level"), "{reply}");
+}

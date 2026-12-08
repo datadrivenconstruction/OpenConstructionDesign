@@ -24,6 +24,9 @@ pub const STOREY: f64 = 3.0;
 /// Most problems one refusal lists.
 pub const PROBLEMS_MOST: usize = 60;
 const ON_LINE: f64 = 1e-3;
+/// A stair's shaft starts this far above its base level, so the floor the stair stands on keeps
+/// its slab whole (a shaft touching a slab face cuts it).
+const SHAFT_BASE: f64 = 0.01;
 const EPS: f64 = 1e-6;
 
 /// What replace deletes; openings go with their walls.
@@ -749,6 +752,74 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
             items.push(NewElem::Slab { level: lv.id(), stype: None, offset, outer, holes: vec![] });
         }
     }
+    // stairs, each with a shaft above its run that opens the floors it climbs through
+    let elev = |lv: Lv| match lv {
+        Lv::New(k) => new_levels[k].1,
+        Lv::Old(id) => all.iter().find(|l| l.0 == id).map_or(0.0, |l| l.2),
+    };
+    let mut joined: Vec<(f64, f64)> = vec![];
+    for (i, st) in list(&a["stairs"], "stairs", &mut p).iter().enumerate() {
+        let path = format!("stairs[{i}]");
+        let lv = level_of(st, "level", &path, &mut p);
+        let top = if st["top_level"].is_null() {
+            p.add(format!("{path}.top_level"), "needs the level the stair climbs to");
+            None
+        } else {
+            level_of(st, "top_level", &path, &mut p)
+        };
+        let at = pair(&st["at"]);
+        if at.is_none() {
+            p.add(format!("{path}.at"), "needs [x, y] in metres: the middle of the first riser");
+        }
+        let angle = number(st, "angle", &path, &mut p).unwrap_or(0.0).to_radians();
+        let (Some((lv, _)), Some((top, _)), Some(at)) = (lv, top, at) else { continue };
+        let (z0, z1) = (elev(lv), elev(top));
+        if z1 <= z0 + EPS {
+            p.add(format!("{path}.top_level"), format!("needs a level above the stair's base: {z1} m is not above {z0} m"));
+            continue;
+        }
+        let spec = m.country_stair(lv.id(), top.id(), at, angle);
+        let def = ddc_geom::stair::StairDef {
+            origin: ddc_geom::math::v2(at.0, at.1),
+            angle,
+            base_z: z0,
+            height: z1 - z0,
+            width: spec.width,
+            max_riser: spec.max_riser,
+            tread: spec.tread,
+            landing: spec.landing,
+            thickness: spec.thickness,
+            stringer: spec.stringer,
+            shape: spec.shape,
+        };
+        let run = match def.layout() {
+            Ok(run) => run,
+            Err(e) => {
+                p.add(path.clone(), format!("the stair does not work between these levels: {e:?}"));
+                continue;
+            }
+        };
+        let rings = run.flights.iter().map(|f| f.ring(run.tread)).chain(run.landings.iter().map(|l| l.ring.clone()));
+        joined.push((z0, z1));
+        items.push(NewElem::GenStair {
+            level: lv.id(),
+            top_level: top.id(),
+            top_offset: 0.0,
+            origin: at,
+            angle,
+            shape: spec.shape,
+            width: spec.width,
+            max_riser: spec.max_riser,
+            landing: spec.landing,
+        });
+        items.push(NewElem::Shaft {
+            level: lv.id(),
+            top_level: top.id(),
+            base_offset: SHAFT_BASE,
+            top_offset: 0.0,
+            ring: footprint(rings.flatten().map(|v| (v.x, v.y)), angle),
+        });
+    }
     // rooms, numbered on from what each level holds
     let mut taken_numbers: Vec<(Lv, Vec<String>)> = vec![];
     let base = crate::tr("tool.room.name", &[]);
@@ -882,15 +953,28 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
     }
     items.extend(grids);
     if p.0.is_empty() && items.is_empty() && new_levels.is_empty() && replaced.is_empty() {
-        p.add("rooms", "the scene is empty: give rooms, walls, slabs, roofs, structure, families, grids or levels");
+        p.add("rooms", "the scene is empty: give rooms, walls, slabs, stairs, roofs, structure, families, grids or levels");
     }
     if !p.0.is_empty() {
         return Err(p.0);
     }
-    let notes = lacks(m, &all, &new_levels, &rooms, &doors, &floored, &replaced);
+    let notes = lacks(m, &all, &new_levels, &rooms, &doors, &floored, &replaced, &joined);
     let mut replace: Vec<i64> = replaced.into_iter().collect();
     replace.sort_unstable();
     Ok((Scene { new_levels, replace, slot0, items }, notes))
+}
+
+/// The rectangle, turned by `angle`, around the points of a stair's plan: its shaft outline.
+fn footprint(pts: impl Iterator<Item = P2>, angle: f64) -> Vec<P2> {
+    let (c, s) = (angle.cos(), angle.sin());
+    let (mut lo, mut hi) = ((f64::INFINITY, f64::INFINITY), (f64::NEG_INFINITY, f64::NEG_INFINITY));
+    for q in pts {
+        let (u, v) = (q.0 * c + q.1 * s, -q.0 * s + q.1 * c);
+        lo = (lo.0.min(u), lo.1.min(v));
+        hi = (hi.0.max(u), hi.1.max(v));
+    }
+    let back = |u: f64, v: f64| (u * c - v * s, u * s + v * c);
+    vec![back(lo.0, lo.1), back(hi.0, lo.1), back(hi.0, hi.1), back(lo.0, hi.1)]
 }
 
 /// Most notes one reply lists.
@@ -906,6 +990,7 @@ fn lacks(
     doors: &[(Lv, P2, P2)],
     floored: &[Lv],
     replaced: &HashSet<i64>,
+    joined: &[(f64, f64)],
 ) -> Vec<String> {
     let level = |lv: Lv| -> (String, f64) {
         match lv {
@@ -948,9 +1033,10 @@ fn lacks(
     let q = "SELECT count(*) FROM stair s JOIN level a ON a.id=s.level JOIN level b ON b.id=s.top_level WHERE a.elevation<=?1 AND b.elevation>=?2";
     for w in storeys.windows(2) {
         let n: i64 = m.sql().query_row(q, [w[0].0 + 1e-6, w[1].0 - 1e-6], |r| r.get(0)).unwrap_or(0);
-        if n == 0 {
+        let here = joined.iter().any(|j| j.0 <= w[0].0 + 1e-6 && j.1 >= w[1].0 - 1e-6);
+        if n == 0 && !here {
             out.push(format!(
-                "no stair joins levels {:?} and {:?}: add one with create_elements (cat stair, level, top_level) inside a room, with a shaft or slab opening above it",
+                "no stair joins levels {:?} and {:?}: add stairs [{{level, top_level, at}}] inside a room (its shaft is cut too), or one with create_elements (cat stair) and a shaft above it",
                 w[0].1, w[1].1
             ));
         }
@@ -1035,6 +1121,8 @@ fn cat_table(e: &NewElem) -> &'static str {
         NewElem::Roof { .. } => "roof",
         NewElem::Comp { .. } => "comp",
         NewElem::Grid { .. } => "grid",
+        NewElem::GenStair { .. } => "stair",
+        NewElem::Shaft { .. } => "shaft",
         _ => "",
     }
 }
@@ -1130,6 +1218,13 @@ pub fn differences(m: &Model, s: &Scene, slots: &HashMap<u32, i64>) -> Vec<Probl
                 nums.extend([("ax", a.0), ("ay", a.1), ("bx", b.0), ("by", b.1)]);
                 words.push(("name", name));
             }
+            NewElem::GenStair { top_level, origin, angle, .. } => {
+                nums.extend([("top_level", *top_level as f64), ("x", origin.0), ("y", origin.1), ("angle", *angle)]);
+            }
+            NewElem::Shaft { top_level, base_offset, ring, .. } => {
+                nums.extend([("top_level", *top_level as f64), ("base_offset", *base_offset)]);
+                outline = Some((ring.clone(), points("SELECT x, y FROM shaft_vertex WHERE shaft=?1 ORDER BY idx", id)));
+            }
             _ => {}
         }
         for (k, want) in nums {
@@ -1172,7 +1267,9 @@ fn level_of_item(e: &NewElem) -> Option<i64> {
         | NewElem::Column { level, .. }
         | NewElem::Beam { level, .. }
         | NewElem::Roof { level, .. }
-        | NewElem::Comp { level, .. } => Some(*level),
+        | NewElem::Comp { level, .. }
+        | NewElem::GenStair { level, .. }
+        | NewElem::Shaft { level, .. } => Some(*level),
         _ => None,
     }
 }
@@ -1241,6 +1338,10 @@ pub fn with_levels(items: &[NewElem], ids: &[i64]) -> Vec<NewElem> {
                 if let Some(t) = top_level {
                     fix(t);
                 }
+            }
+            NewElem::GenStair { level, top_level, .. } | NewElem::Shaft { level, top_level, .. } => {
+                fix(level);
+                fix(top_level);
             }
             _ => {}
         }
