@@ -56,6 +56,7 @@ pub mod panel_rule;
 pub mod caps;
 
 pub mod api;
+pub mod type_edit;
 
 pub mod fields;
 

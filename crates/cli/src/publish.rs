@@ -71,7 +71,7 @@ fn execute(a: &Args, quiet: bool) -> Result<Report, ddc_app::link::publish::PubE
         return Err(PubError { kind: "parent", msg: format!("the parent {} is the output file", p.display()), details: None });
     }
     // a build that panics is an error of the run, not a crash
-    match crate::guarded(|| Ok(publish(a, &mut |s| progress(quiet, s)))) {
+    match crate::guarded_in("publish", || Ok(publish(a, &mut |s| progress(quiet, s)))) {
         Ok(r) => r,
         Err(e) => Err(PubError { kind: "internal", msg: e, details: None }),
     }
