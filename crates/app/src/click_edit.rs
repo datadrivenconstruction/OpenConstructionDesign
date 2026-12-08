@@ -22,7 +22,7 @@ pub const FIELDS_MAX: usize = 5;
 /// level where the element API moves it (an opening follows its wall, a railing its path).
 const KEYS: &[(&str, &[&str])] = &[
     ("roof", &["slope", "overhang", "offset", "level"]),
-    ("wall", &["height", "base_offset", "level"]),
+    ("wall", &["height", "base_offset", "location", "level"]),
     ("opening", &["width", "height", "sill", "along"]),
     ("slab", &["offset", "level"]),
     ("stair", &["risers", "tread", "width", "landing", "top_offset", "level"]),
