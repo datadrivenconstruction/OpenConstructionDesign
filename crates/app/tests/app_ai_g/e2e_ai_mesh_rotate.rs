@@ -7,7 +7,7 @@ use crate::e2e_ai_common::*;
 use crate::e2e_common::{assert_same, dump_except};
 use ddc_app::editor::bodies::BodyKind;
 use ddc_app::editor::{Editor, Sel};
-use ddc_app::wall_tool::Event;
+use ddc_app::wall_tool::{Event, Key};
 use ddc_geom::mesh::Mesh;
 use ddc_geom::{v2, v3};
 use serde_json::json;
@@ -49,7 +49,11 @@ fn turning_an_imported_mesh_matches_the_rotate_tool() {
     assert!(ddc_app::interact::script::arm(&mut twin, "RO"));
     twin.handle(Event::Click(v2(0.0, 0.0)));
     twin.handle(Event::Click(v2(1.0, 0.0)));
-    twin.handle(Event::Click(v2(0.0, 1.0)));
+    // the angle typed, as the assistant gives it: a third click turns by atan2, a few ulps away
+    for c in "90".chars() {
+        twin.handle(Event::Char(c));
+    }
+    twin.handle(Event::Key(Key::Enter));
     assert_ne!(live_hash(&twin.model), untouched, "the hand path changed nothing");
     assert_same(&dump_except(&ed.model, NOT_MODEL), &dump_except(&twin.model, NOT_MODEL), "turn");
 }
