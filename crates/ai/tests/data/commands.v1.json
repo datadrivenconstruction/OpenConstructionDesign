@@ -14942,16 +14942,25 @@
                   "type": "number"
                 },
                 "height": {
-                  "description": "Storey m",
+                  "description": "Storey height m",
                   "type": "number"
                 },
                 "mode": {
+                  "description": "merge, replace",
                   "maxLength": 20,
                   "type": "string"
                 },
                 "name": {
                   "maxLength": 80,
                   "type": "string"
+                },
+                "stair": {
+                  "description": "[x0,y0,x1,y1] m: stair up to the next level, foot x0,y0, climbing to x1,y1",
+                  "items": {
+                    "type": "number"
+                  },
+                  "maxItems": 4,
+                  "type": "array"
                 }
               },
               "required": [
@@ -15062,7 +15071,7 @@
                   "type": "array"
                 },
                 "use": {
-                  "description": "living, bath, office",
+                  "description": "living, bath, office, ...",
                   "maxLength": 40,
                   "type": "string"
                 },
@@ -15134,38 +15143,6 @@
               "type": "object"
             },
             "maxItems": 64,
-            "type": "array"
-          },
-          "stairs": {
-            "items": {
-              "additionalProperties": false,
-              "properties": {
-                "angle": {
-                  "type": "number"
-                },
-                "at": {
-                  "items": {
-                    "type": "number"
-                  },
-                  "maxItems": 2,
-                  "type": "array"
-                },
-                "level": {
-                  "maxLength": 80,
-                  "type": "string"
-                },
-                "top_level": {
-                  "maxLength": 80,
-                  "type": "string"
-                }
-              },
-              "required": [
-                "top_level",
-                "at"
-              ],
-              "type": "object"
-            },
-            "maxItems": 32,
             "type": "array"
           },
           "structure": {
@@ -15385,7 +15362,7 @@
           }
         ]
       },
-      "summary": "Plan: a building or part, one undo step. Levels by name: existing merges (mode replace clears), new needs elevation. Items name their level or take the only one. Room outlines are wall axes, neighbours share them; door/window on edge i (points i, i+1), offset from point i. Stairs: level to top_level, angle deg ccw, shaft cut above. A problem writes nothing.",
+      "summary": "Plan: a building or part, one undo step. Levels by name: existing merges (mode replace clears it), new needs elevation. Items name their level, default the only one given. Room outlines are wall axes, neighbours share them; door/window on edge i (point i to i+1), offset = centre from point i. Checked first; a problem writes nothing.",
       "surface": "all",
       "text": "api.cmd.author_scene",
       "version": 2

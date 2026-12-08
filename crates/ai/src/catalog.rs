@@ -939,7 +939,7 @@ fn place_rooms() -> Schema {
     ])
 }
 
-const AUTHOR_SCENE_HELP: &str = "Plan: a building or part, one undo step. Levels by name: existing merges (mode replace clears), new needs elevation. Items name their level or take the only one. Room outlines are wall axes, neighbours share them; door/window on edge i (points i, i+1), offset from point i. Stairs: level to top_level, angle deg ccw, shaft cut above. A problem writes nothing.";
+const AUTHOR_SCENE_HELP: &str = "Plan: a building or part, one undo step. Levels by name: existing merges (mode replace clears it), new needs elevation. Items name their level, default the only one given. Room outlines are wall axes, neighbours share them; door/window on edge i (point i to i+1), offset = centre from point i. Checked first; a problem writes nothing.";
 
 fn author_scene() -> Schema {
     let lv = || opt(str_max(80));
@@ -966,8 +966,9 @@ fn author_scene() -> Schema {
                 obj(vec![
                     ("name", str_max(80)),
                     ("elevation", opt(num())),
-                    ("height", opt(desc("Storey m", num()))),
-                    ("mode", opt(str_max(20))),
+                    ("height", opt(desc("Storey height m", num()))),
+                    ("mode", opt(desc("merge, replace", str_max(20)))),
+                    ("stair", opt(desc("[x0,y0,x1,y1] m: stair up to the next level, foot x0,y0, climbing to x1,y1", arr_max(num(), 4)))),
                 ]),
                 16,
             )),
@@ -979,7 +980,7 @@ fn author_scene() -> Schema {
                 obj(vec![
                     ("level", lv()),
                     ("name", opt(str_max(80))),
-                    ("use", opt(desc("living, bath, office", str_max(40)))),
+                    ("use", opt(desc("living, bath, office, ...", str_max(40)))),
                     ("polygon", ring()),
                     ("height", opt(num())),
                     ("doors", opening()),
@@ -990,7 +991,6 @@ fn author_scene() -> Schema {
         ),
         ("walls", opt(arr_max(obj(vec![("level", lv()), ("a", at()), ("b", at()), ("height", opt(num()))]), 200))),
         ("slabs", opt(arr_max(obj(vec![("level", lv()), ("polygon", ring()), ("offset", opt(num()))]), 64))),
-        ("stairs", opt(arr_max(obj(vec![("level", lv()), ("top_level", str_max(80)), ("at", at()), ("angle", opt(num()))]), 32))),
         (
             "roofs",
             opt(arr_max(
@@ -2954,7 +2954,7 @@ mod tests {
     fn the_author_scene_schema_stays_small() {
         let n = (spec("author_scene").input)().to_json().to_string().len()
             + AUTHOR_SCENE_HELP.len();
-        // Measured 4491 (~1120 tokens). The limit only goes down.
+        // Measured 4488 (~1120 tokens). The limit only goes down.
         assert!(n <= 4500, "{n}");
     }
 
