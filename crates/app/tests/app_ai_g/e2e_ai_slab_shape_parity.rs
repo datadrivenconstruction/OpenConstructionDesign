@@ -15,7 +15,7 @@ use e2e_ai_common::*;
 use e2e_common::{dump_except, journal_len};
 use serde_json::json;
 
-/// An editor with a 10x6 slab, 0.2 m thick, with a 2x1 hole.
+/// An editor with a 10x6 slab, 0.2 m thick, with a 1x0.8 hole clear of the drain lines from (5,3).
 fn fixture() -> (Editor, i64) {
     let mut ed = Editor::new_in_memory().unwrap();
     let level = ed.level;
@@ -30,7 +30,7 @@ fn fixture() -> (Editor, i64) {
             slab_type: st,
             offset: 0.0,
             outer: vec![(0.0, 0.0), (10.0, 0.0), (10.0, 6.0), (0.0, 6.0)],
-            holes: vec![vec![(7.0, 4.0), (9.0, 4.0), (9.0, 5.0), (7.0, 5.0)]],
+            holes: vec![vec![(1.0, 2.6), (2.0, 2.6), (2.0, 3.4), (1.0, 3.4)]],
         })
         .unwrap();
     ed.reload().unwrap();
@@ -108,7 +108,7 @@ fn vertex_point_and_line_elevations_by_the_editor_and_by_the_assistant_are_the_s
         let at = |r: usize, p: (f64, f64)| rings[r].iter().position(|q| *q == p).expect("a vertex of the fixture");
         json!({
             "mode": "constant",
-            "vertices": [[0, at(0, (0.0, 0.0)), -0.05], [1, at(1, (9.0, 5.0)), -0.01]],
+            "vertices": [[0, at(0, (0.0, 0.0)), -0.05], [1, at(1, (2.0, 3.4)), -0.01]],
             "points": [[3, 4, -0.03]],
             "lines": [[1, 1, 6, 3, -0.02, -0.02]],
         })
@@ -123,7 +123,7 @@ fn vertex_point_and_line_elevations_by_the_editor_and_by_the_assistant_are_the_s
         pick(ed, ShapeTool::Modify, -0.05);
         click(ed, 0.0, 0.0);
         pick(ed, ShapeTool::Modify, -0.01);
-        click(ed, 9.0, 5.0);
+        click(ed, 2.0, 3.4);
         pick(ed, ShapeTool::AddPoint, -0.03);
         click(ed, 3.0, 4.0);
         press(ed, Event::Key(Key::Tab));
