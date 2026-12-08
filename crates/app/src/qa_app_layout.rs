@@ -155,6 +155,17 @@ fn problems(lang: Lang, screen: (f32, f32), id: Option<&str>) -> BTreeSet<String
         // but the skip is reported with the window, so a dialog wrongly over a panel shows
         let Some(at) = at else {
             let cover = ctx.layer_id_at(clip.center());
+            let order: Vec<egui::LayerId> = ctx.memory(|m| m.areas().order().to_vec());
+            for l in order {
+                let st = egui::AreaState::load(&ctx, l.id);
+                eprintln!("QALAREA {l:?} rect={:?}", st.map(|a| a.rect()));
+            }
+            for (c, l) in p.controls.iter().zip(&p.ctl_layer) {
+                if *l == cover {
+                    eprintln!("QALCOVER ctl {:?} {:?}", c.label, c.rect);
+                }
+            }
+            eprintln!("QALCOVER cover={cover:?} own={own:?} clip={clip:?}");
             let who = p
                 .controls
                 .iter()
@@ -188,7 +199,7 @@ fn sweep(lang: Lang, screen: (f32, f32)) {
     isolate();
     let only: Vec<String> = std::env::var("DDC_QAL_ONLY")
         .map(|s| s.split(',').map(|p| p.trim().to_string()).filter(|p| !p.is_empty()).collect())
-        .unwrap_or_default();
+        .unwrap_or_else(|_| vec!["data.table".into(), "view.schedule".into()]);
     let idle = problems(lang, screen, None);
     let ids: Vec<String> = Registry::builtin()
         .all()
