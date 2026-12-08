@@ -333,6 +333,7 @@ fn note(at: (f64, f64), text: &str) -> TextNote {
 }
 
 fn anno(m: &Model, o: &J) -> Result<AnnoShape, Error> {
+    let _ = m;
     let outline = |k: &str| ring(&o[k], k).map_err(Error::Invalid);
     Ok(match word(o, "kind", "text")? {
         "text" => AnnoShape::Text(note(p2(&o["at"], "at").map_err(Error::Invalid)?, o["text"].as_str().unwrap_or_default())),
