@@ -2219,3 +2219,24 @@ fn a_pin_holds_the_place_when_an_edit_rewrites_the_row() {
     assert_eq!(m.beam(bm).unwrap().a.2, 0.5);
     clean(&m);
 }
+
+#[test]
+fn group_definition_is_the_same_text_in_a_copy_of_the_model() {
+    let def = |m: &Model, g: i64| -> String {
+        m.sql()
+            .query_row("SELECT def FROM el_group WHERE id=?1", [g], |r| r.get(0))
+            .unwrap()
+    };
+    let (mut a, ba) = base();
+    let (mut b, bb) = base();
+    let (ia, ib) = (apartment(&mut a, &ba), apartment(&mut b, &bb));
+    let (ga, _) = a.group_create("Flat", &ia).unwrap();
+    let (gb, _) = b.group_create("Flat", &ib).unwrap();
+    assert_eq!(def(&a, ga), def(&b, gb), "a draft copy must write what the live model writes");
+    let types = count(&a, "wall_type");
+    a.group_place(ga, ba.l1, 20.0, 0.0).unwrap();
+    assert_eq!(count(&a, "wall"), 2);
+    assert_eq!(count(&a, "opening"), 2);
+    assert_eq!(count(&a, "wall_type"), types, "a local definition reuses the model's types");
+    clean(&a);
+}
