@@ -559,7 +559,7 @@ Every interactive command is one row below, with one of these kinds.
 | `view.perf_stats` | view |  | performance stats overlay |
 | `view.place` | dialog |  | opens place-on-sheet dialog |
 | `view.place_legend` | dialog |  | opens place dialog on legend |
-| `view.place_sheet_list` | gap | `m.add_viewport` | place sheet list on sheet |
+| `view.place_sheet_list` | api | `create_views` | place sheet list on sheet |
 | `view.plan` | nav |  | switch to plan |
 | `view.plan_here` | nav |  | switch to plan |
 | `view.plan_sheets` | api | `create_drawing_set` | plan sheets for all levels; the drawing set with plans only |

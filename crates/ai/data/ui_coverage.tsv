@@ -443,7 +443,7 @@ view.ortho_toggle	view	-	toggle ortho
 view.perf_stats	view	-	performance stats overlay
 view.place	dialog	-	opens place-on-sheet dialog
 view.place_legend	dialog	-	opens place dialog on legend
-view.place_sheet_list	gap	m.add_viewport	place sheet list on sheet
+view.place_sheet_list	api	create_views	place sheet list on sheet
 view.plan	nav	-	switch to plan
 view.plan_here	nav	-	switch to plan
 view.print_sheets	dialog	-	opens print window
