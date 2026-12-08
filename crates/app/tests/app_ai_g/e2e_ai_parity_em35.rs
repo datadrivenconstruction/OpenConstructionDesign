@@ -81,7 +81,7 @@ fn deleting_a_stacked_wall_matches_delete_on_the_selection() {
     let args = |w: i64| json!({"title": "Delete", "target": {"refs": [format!("wall:{w}")]}});
     same_as_hand(true, "delete_elements", args, |ed, w, _| {
         ed.selection = vec![Sel::Wall(w)];
-        assert!(ddc_app::elem::delete_selection(ed));
+        ed.delete_selection();
     });
 }
 
