@@ -111,7 +111,7 @@ fn sample(s: &Schema, full: bool) -> J {
         }
         Schema::Bool => json!(true),
         Schema::Enum(values) => json!(values.first().copied().unwrap_or("")),
-        Schema::Arr { item, .. } => json!([sample(item, full)]),
+        Schema::Arr { item, min, .. } => J::Array(vec![sample(item, full); min.unwrap_or(1).max(1)]),
         Schema::Obj(fields) => {
             let mut m = Map::new();
             for (name, f) in fields {
