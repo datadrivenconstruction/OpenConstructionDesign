@@ -18,9 +18,13 @@ const DEF: &str = "family Board\ncategory furniture\nparam Width length type 800
     extrude Plate rect(0, 0, Width, 20mm) z(0, 20mm)\ntype \"T1\" Width=800mm\n";
 
 fn model() -> (Editor, i64, i64) {
+    model_of(DEF)
+}
+
+fn model_of(def: &str) -> (Editor, i64, i64) {
     let mut ed = Editor::new_in_memory().unwrap();
     let level = ed.level;
-    let fid = ed.model.load_family(DEF).unwrap();
+    let fid = ed.model.load_family(def).unwrap();
     let t = ed.model.comp_type_id(fid, "T1").unwrap().unwrap();
     let id = ed.model.add_component(&CompSpec::at(level, t, 1.0, 2.0)).unwrap();
     ed.reload().unwrap();
@@ -96,4 +100,29 @@ fn a_bare_length_from_the_ai_is_in_the_tool_unit_not_the_display_unit() {
     ddc_app::units::set_active_units(ddc_app::units::Units::Metric);
     assert_eq!(r, None);
     assert_eq!(stored(&b), stored(&a), "0.9 from the AI is 900 mm whatever the display unit");
+}
+
+#[test]
+fn an_own_field_stays_reachable_when_a_family_parameter_has_its_name() {
+    let def = DEF.replace("param Count number instance 1", "param Mirror text instance \"no\"");
+    // the own mirror field by its name, as the panel's own row sets it
+    let (mut a, fid, id) = model_of(&def);
+    ddc_app::elem::api::set(&mut a.model, "comp", id, "mirror", "1", &ddc_model::TypeScope::Auto).unwrap();
+    let (mut b, _, _) = model_of(&def);
+    assert_eq!(by_ai(&mut b, id, "mirror", json!(true)), None);
+    assert_eq!(stored(&b), stored(&a), "mirror is the own field, the family's Mirror is untouched");
+
+    // the family's Mirror by family.<Name>, as the panel's family row sets it
+    let (mut a, _, _) = model_of(&def);
+    commit_param(&mut a.model, id, fid, "Mirror", "yes").unwrap();
+    let (mut b, _, _) = model_of(&def);
+    assert_eq!(by_ai(&mut b, id, "family.Mirror", json!("yes")), None);
+    assert_eq!(stored(&b), stored(&a), "family.Mirror is the family parameter");
+
+    // Tag aliases the mark field: the family's Tag still takes it by its own name
+    let (mut a, _, _) = model_of(&def);
+    commit_param(&mut a.model, id, fid, "Tag", "B").unwrap();
+    let (mut b, _, _) = model_of(&def);
+    assert_eq!(by_ai(&mut b, id, "Tag", json!("B")), None);
+    assert_eq!(stored(&b), stored(&a));
 }
