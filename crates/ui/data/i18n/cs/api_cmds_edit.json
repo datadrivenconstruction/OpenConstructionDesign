@@ -41,5 +41,6 @@
  "api.cmd.create_views": "Vytvořit pohledy podle světových stran nebo kopii výkresu",
  "api.cmd.edit_groups": "Vytvořit, umístit, rozdělit, změnit nebo smazat skupiny prvků",
  "api.cmd.edit_boundary_links": "Hrany obrysu desky, střechy, podhledu nebo šachty navázat na stěny nebo uvolnit",
- "api.cmd.tag_elements": "Označit prvky nebo postupně číslovat značky dveří, oken a místností"
+ "api.cmd.tag_elements": "Označit prvky nebo postupně číslovat značky dveří, oken a místností",
+ "api.cmd.replace_text": "Najít a nahradit text v modelu"
 }

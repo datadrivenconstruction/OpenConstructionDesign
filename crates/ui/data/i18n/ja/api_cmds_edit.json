@@ -48,5 +48,6 @@
  "api.cmd.create_views": "方位別の立面図またはシートのコピーを作成",
  "api.cmd.edit_groups": "要素グループの作成、配置、解除、変更、削除",
  "api.cmd.edit_boundary_links": "床・屋根・天井・シャフトの輪郭エッジを壁に追従させる、または解除する",
- "api.cmd.tag_elements": "要素にタグを付ける、またはドア・窓・部屋の記号を順に番号付け"
+ "api.cmd.tag_elements": "要素にタグを付ける、またはドア・窓・部屋の記号を順に番号付け",
+ "api.cmd.replace_text": "モデル内のテキストを検索して置換"
 }

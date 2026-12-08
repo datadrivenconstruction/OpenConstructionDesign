@@ -59,6 +59,7 @@ pub mod lower;
 pub mod merge_tool;
 pub mod materials;
 pub mod modify_cmds;
+pub mod text_cmds;
 pub mod view_cmds;
 pub mod views_cmds;
 pub mod modify_plan;

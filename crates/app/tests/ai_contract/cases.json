@@ -1610,6 +1610,21 @@
   "writes": true
  },
  {
+  "id": "replace_text",
+  "base": "noted",
+  "calls": [
+   {
+    "tool": "replace_text",
+    "args": {
+     "title": "Final",
+     "find": "Draft",
+     "with": "Final"
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
   "id": "set_view_crop",
   "base": "house",
   "calls": [

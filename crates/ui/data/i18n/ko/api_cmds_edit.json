@@ -41,5 +41,6 @@
  "api.cmd.create_views": "방위별 입면도 또는 시트 사본 만들기",
  "api.cmd.edit_groups": "요소 그룹 만들기, 배치, 그룹 해제, 변경 또는 삭제",
  "api.cmd.edit_boundary_links": "바닥, 지붕, 천장, 샤프트 윤곽 모서리를 벽에 따르게 하거나 해제",
- "api.cmd.tag_elements": "요소에 태그를 달거나 문, 창, 실 기호를 순서대로 번호 매기기"
+ "api.cmd.tag_elements": "요소에 태그를 달거나 문, 창, 실 기호를 순서대로 번호 매기기",
+ "api.cmd.replace_text": "모델에서 텍스트 찾기 및 바꾸기"
 }

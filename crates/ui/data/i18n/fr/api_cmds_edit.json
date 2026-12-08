@@ -41,5 +41,6 @@
  "api.cmd.create_views": "Créer les élévations par orientation ou une copie d'une feuille",
  "api.cmd.edit_groups": "Créer, placer, dissocier, modifier ou supprimer des groupes d'éléments",
  "api.cmd.edit_boundary_links": "Faire suivre les murs aux arêtes du contour d'une dalle, toiture, plafond ou gaine, ou les libérer",
- "api.cmd.tag_elements": "Étiqueter des éléments ou numéroter dans l'ordre portes, fenêtres et locaux"
+ "api.cmd.tag_elements": "Étiqueter des éléments ou numéroter dans l'ordre portes, fenêtres et locaux",
+ "api.cmd.replace_text": "Rechercher et remplacer du texte dans le modèle"
 }

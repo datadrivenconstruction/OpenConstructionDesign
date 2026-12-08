@@ -41,5 +41,6 @@
  "api.cmd.create_views": "Izradi pročelja prema stranama svijeta ili kopiju lista",
  "api.cmd.edit_groups": "Stvaranje, postavljanje, razgrupiranje, promjena ili brisanje grupa elemenata",
  "api.cmd.edit_boundary_links": "Rubovi obrisa ploče, krova, stropa ili okna prate zidove ili se oslobađaju",
- "api.cmd.tag_elements": "Označavanje elemenata ili redom numeriranje oznaka vrata, prozora i prostorija"
+ "api.cmd.tag_elements": "Označavanje elemenata ili redom numeriranje oznaka vrata, prozora i prostorija",
+ "api.cmd.replace_text": "Pronađi i zamijeni tekst u modelu"
 }

@@ -41,5 +41,6 @@
  "api.cmd.create_views": "Utwórz elewacje według stron świata lub kopię arkusza",
  "api.cmd.edit_groups": "Tworzenie, wstawianie, rozgrupowanie, zmiana lub usuwanie grup elementów",
  "api.cmd.edit_boundary_links": "Krawędzie obrysu stropu, dachu, sufitu lub szachtu mają podążać za ścianami lub zostać zwolnione",
- "api.cmd.tag_elements": "Oznaczanie elementów lub kolejne numerowanie oznaczeń drzwi, okien i pomieszczeń"
+ "api.cmd.tag_elements": "Oznaczanie elementów lub kolejne numerowanie oznaczeń drzwi, okien i pomieszczeń",
+ "api.cmd.replace_text": "Znajdź i zamień tekst w modelu"
 }
