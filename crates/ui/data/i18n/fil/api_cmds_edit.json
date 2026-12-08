@@ -29,5 +29,8 @@
  "api.cmd.set_view_visibility": "Ipakita o itago ang isang kategorya sa isang view",
  "api.cmd.set_view_crop": "Itakda o alisin ang crop region ng isang view",
  "api.cmd.set_view_props": "Baguhin ang scale, antas ng detalye, view range, far clip o template ng isang view",
- "api.cmd.create_section": "Gumawa ng section view sa kahabaan ng linya"
+ "api.cmd.create_section": "Gumawa ng section view sa kahabaan ng linya",
+ "api.cmd.add_dims": "Magdagdag ng mga dimensyon",
+ "api.cmd.tag_elements": "Lagyan ng tag ang mga elemento",
+ "api.cmd.add_annotation": "Magdagdag ng tala o anotasyon"
 }

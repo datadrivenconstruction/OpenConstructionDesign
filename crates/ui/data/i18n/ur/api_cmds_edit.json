@@ -29,5 +29,8 @@
  "api.cmd.set_view_visibility": "کسی ویو میں زمرہ دکھائیں یا چھپائیں",
  "api.cmd.set_view_crop": "کسی ویو کا کراپ ریجن سیٹ کریں یا ہٹائیں",
  "api.cmd.set_view_props": "ویو کا اسکیل، تفصیل کی سطح، ویو رینج، دور کا کلپ یا ٹیمپلیٹ بدلیں",
- "api.cmd.create_section": "لائن کے ساتھ سیکشن ویو بنائیں"
+ "api.cmd.create_section": "لائن کے ساتھ سیکشن ویو بنائیں",
+ "api.cmd.add_dims": "پیمائشیں شامل کریں",
+ "api.cmd.tag_elements": "عناصر پر ٹیگ لگائیں",
+ "api.cmd.add_annotation": "نوٹ یا حاشیہ شامل کریں"
 }

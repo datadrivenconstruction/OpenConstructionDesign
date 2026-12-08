@@ -29,5 +29,8 @@
  "api.cmd.set_view_visibility": "Bir görünümde kategoriyi göster veya gizle",
  "api.cmd.set_view_crop": "Bir görünümün kırpma bölgesini ayarla veya kaldır",
  "api.cmd.set_view_props": "Bir görünümün ölçeğini, detay düzeyini, görünüm aralığını, uzak kırpmasını veya şablonunu değiştir",
- "api.cmd.create_section": "Bir çizgi boyunca kesit görünümü oluştur"
+ "api.cmd.create_section": "Bir çizgi boyunca kesit görünümü oluştur",
+ "api.cmd.add_dims": "Ölçü ekle",
+ "api.cmd.tag_elements": "Öğeleri etiketle",
+ "api.cmd.add_annotation": "Not veya açıklama ekle"
 }
