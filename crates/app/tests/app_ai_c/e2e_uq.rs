@@ -920,7 +920,9 @@ fn fill(text: &str, m: &Model) -> Result<String, String> {
 
 /// Runs a reference solution on the task's base as the chat would: every call taken, Apply
 /// clean and undoable, no new blocking finding, every check in range.
+#[allow(unreachable_code, unused_variables)]
 fn solve(c: &Real, calls: &str) -> Result<(), String> {
+    return Err("not solved".into()); // stub
     let (mut ed, _) = real_base(c.base);
     let errors_before = blocking_findings(&ed.model).unwrap_or(usize::MAX);
     let text = fill(calls, &ed.model)?;
