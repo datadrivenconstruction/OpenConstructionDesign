@@ -328,6 +328,8 @@ limits! {
         tools: [], doc: "", src: ["app/src/ai/elem_tools.rs::ELEM_VALUE_MAX"];
     MCP_LINE = "mcp_line", 4 << 20, Bytes, G, "one tool server message is held in memory",
         tools: [], doc: "", src: ["ai/src/mcp/stdio.rs::MAX_LINE"];
+    MCP_FIND = "mcp_find", 20, Count, G, "tools a search lists in the compact tool list",
+        tools: [], doc: "", src: ["ai/src/mcp/tools.rs::FIND_MAX"];
     MCP_REPLY = "mcp_reply", 64 << 20, Bytes, G, "one tool server reply is held in memory",
         tools: [], doc: "", src: ["ai/src/mcp/stdio.rs::MAX_REPLY"];
     MCP_CONNECT_TIMEOUT = "mcp_connect_timeout", 5, Seconds, G, "a tool server that does not start fails fast",
