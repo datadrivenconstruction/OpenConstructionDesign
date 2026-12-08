@@ -1513,8 +1513,10 @@ fn compile_assign(
     for a in mats {
         compile_material(cx, &keys, a, out)?;
     }
-    let (fields, mut routed) = route_fields(cx, &keys, fields, out)?;
+    // a family parameter named like an own field (Tag, Mark) is the family's on a component
+    let mut routed = Routed::new();
     let fields = route_fam_params(cx, &keys, fields, &mut routed, out)?;
+    let (fields, routed) = route_fields(cx, &keys, fields, routed, out)?;
     if !fields.is_empty() {
         let mut sels = Vec::with_capacity(keys.len());
         for k in &keys {
@@ -1602,13 +1604,16 @@ fn route_fields<'a>(
     cx: &mut CompileCx<'_>,
     keys: &[Key],
     fields: Vec<&'a query::Assign>,
+    mut routed: Routed,
     out: &mut Vec<ModelStep>,
 ) -> Result<(Vec<&'a query::Assign>, Routed), PlanError> {
-    let mut routed = Routed::new();
     let mut left = vec![];
     for a in fields {
         let mut rest = false;
         for k in keys {
+            if routed.contains(&(k.el(), a.key.clone())) {
+                continue;
+            }
             let table = k.table();
             let row = match typed_field(table, &a.key) {
                 true => None,
