@@ -339,116 +339,6 @@ fn curtain_w(m: &mut Model, id: i64, s: &ddc_model::CurtainSpec) -> Result<(), E
     })
 }
 
-const PANEL_FORM: &str = "[[u,v,kind],...] with kind glazed|solid|door|window|empty";
-const MULLION_FORM: &str = "[[u|v,line,segment or null,section],...] with section [w,d], a diameter, none or default";
-
-fn json_list(t: &str, form: &str) -> Result<Vec<J>, Error> {
-    let shown: String = t.trim().chars().take(60).collect();
-    match serde_json::from_str::<J>(t.trim()) {
-        Ok(J::Array(v)) => Ok(v),
-        _ => bad(format!("not a value: '{shown}'; give {form}")),
-    }
-}
-
-/// Panels that are not plain glass, by their cell (u, v) in the grid.
-fn cw_panels_get(m: &Model, id: i64) -> Result<String, Error> {
-    let l = m.curtain_layout(id)?;
-    let v: Vec<J> = l
-        .layout
-        .cells
-        .iter()
-        .zip(&l.panels)
-        .filter(|(_, p)| p.kind != ddc_model::PanelKind::default())
-        .map(|(c, p)| json!([c.i, c.j, p.kind.as_str()]))
-        .collect();
-    Ok(J::Array(v).to_string())
-}
-
-/// The same write as the panel's type row: the cell keeps its name and door swing.
-fn cw_panels_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
-    let l = m.curtain_layout(id)?;
-    // a cell named twice keeps its last kind
-    let mut edits = std::collections::BTreeMap::new();
-    for e in json_list(t, PANEL_FORM)? {
-        let (Some(i), Some(j), Some(kind)) =
-            (e.get(0).and_then(J::as_u64), e.get(1).and_then(J::as_u64), e.get(2).and_then(J::as_str))
-        else {
-            return bad(format!("not a panel: {e}; give {PANEL_FORM}"));
-        };
-        let kind = ddc_model::PanelKind::parse(&kind.trim().to_lowercase())
-            .ok_or_else(|| Error::Invalid(format!("'{kind}' is not a panel kind: glazed, solid, door, window, empty")))?;
-        let at = l
-            .layout
-            .cells
-            .iter()
-            .position(|c| c.i as u64 == i && c.j as u64 == j)
-            .ok_or_else(|| Error::Invalid(format!("curtain wall {id}: no cell {i},{j}")))?;
-        let mut p = l.panels[at].clone();
-        p.kind = kind;
-        edits.insert((i as u32, j as u32), (at, p));
-    }
-    let edits: Vec<_> = edits.into_iter().filter(|(_, (at, p))| l.panels[*at] != *p).map(|((i, j), (_, p))| (i, j, p)).collect();
-    m.set_curtain_panels(id, &edits)
-}
-
-fn cw_section_json(s: &ddc_model::MullionSection) -> J {
-    match *s {
-        ddc_model::MullionSection::None => json!("none"),
-        ddc_model::MullionSection::Rect { w, d } => json!([w, d]),
-        ddc_model::MullionSection::Circle { d } => json!(d),
-    }
-}
-
-/// Profiles of single grid lines or segments that differ from the wall's own mullion.
-fn cw_mullions_get(m: &Model, id: i64) -> Result<String, Error> {
-    let s = curtain_r(m, id)?;
-    let mut v = vec![];
-    for (d, over) in [("u", &s.lines.u), ("v", &s.lines.v)] {
-        v.extend(over.iter().map(|(k, seg, sec)| json!([d, k, seg, cw_section_json(sec)])));
-    }
-    Ok(J::Array(v).to_string())
-}
-
-/// The wall edit the panel's mullion rows make: the listed lines change, the others stay.
-fn cw_mullions_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
-    let want = json_list(t, MULLION_FORM)?;
-    curtain_edit(m, id, |s| {
-        for e in &want {
-            let (Some(d), Some(k), Some(sec)) = (e.get(0).and_then(J::as_str), e.get(1).and_then(J::as_u64), e.get(3))
-            else {
-                return bad(format!("not a mullion: {e}; give {MULLION_FORM}"));
-            };
-            let seg = match e.get(2) {
-                None | Some(J::Null) => None,
-                Some(g) => Some(g.as_u64().ok_or_else(|| Error::Invalid(format!("not a segment: {g}")))? as usize),
-            };
-            let pos = |x: f64| x.is_finite() && x > 0.0;
-            let sec = match sec {
-                J::String(w) if w == "default" => None,
-                J::String(w) if w == "none" => Some(ddc_model::MullionSection::None),
-                J::Array(a) => match a.iter().map(J::as_f64).collect::<Vec<_>>().as_slice() {
-                    [Some(w), Some(d)] if pos(*w) && pos(*d) => Some(ddc_model::MullionSection::Rect { w: *w, d: *d }),
-                    _ => return bad(format!("not a section: {sec}; give [w,d], a diameter, none or default")),
-                },
-                J::Number(n) if n.as_f64().is_some_and(pos) => {
-                    Some(ddc_model::MullionSection::Circle { d: n.as_f64().unwrap_or(0.0) })
-                }
-                _ => return bad(format!("not a section: {sec}; give [w,d], a diameter, none or default")),
-            };
-            let over = match d {
-                "u" => &mut s.lines.u,
-                "v" => &mut s.lines.v,
-                _ => return bad(format!("'{d}' is not a grid direction: u or v")),
-            };
-            over.retain(|x| !(x.0 == k as usize && x.1 == seg));
-            if let Some(sec) = sec {
-                over.push((k as usize, seg, sec));
-            }
-        }
-        Ok(())
-    })
-}
-
 fn ceiling_w(m: &mut Model, id: i64, s: &ddc_model::CeilingSpec) -> Result<(), Error> {
     ceiling_edit(m, id, |x| *x = s.clone())
 }
@@ -1045,9 +935,6 @@ pub static FIELDS: &[Field] = &[
     plain!("curtain_wall", "b", "point", "m", ["b", "bx", "by"], curtain_r, curtain_w, b),
     plain!("curtain_wall", "bulge", "number", ARC, ["bulge"], curtain_r, curtain_w, bulge),
     plain!("curtain_wall", "top", "path", "m, [along,height]", ["top", "top_profile"], curtain_r, curtain_w, top),
-    field!("curtain_wall", "panels", "list", "[[u,v,kind],...], cells from 0", ["panels"], cw_panels_get, cw_panels_set),
-    field!("curtain_wall", "mullions", "list", "[[u|v,line,segment,section],...]", ["lines", "mullion_lines"],
-        cw_mullions_get, cw_mullions_set),
     level!("mep_run", Model::mep_run, run_w),
     plain!("mep_run", "system", "int", "system id", ["system"], Model::mep_run, run_w, system),
     field!("mep_run", "dn", "int", "mm", ["dn"],
@@ -1405,6 +1292,8 @@ pub const DERIVED: &[(&str, &str, &str)] = &[
     ("roof", "mansard_h", "only a footprint roof has it"),
     ("roof", "mansard_deg", "only a footprint roof has it"),
     ("room", "outline", "walls close this room: move them"),
+    ("curtain_wall", "lines", "set for one line at a time with the curtain tools"),
+    ("curtain_wall", "mullion_lines", "set for one line at a time with the curtain tools"),
     ("mep_run", "domain", "a pipe stays a pipe: draw a run of the other kind"),
     ("mep_run", "dn", "a run without a material has no size list: set mep.row.material first, or the width"),
     ("comp", "x", HOSTED),
