@@ -1,0 +1,15 @@
+{
+ "cmd.ui.layout.ai": "AI কর্মক্ষেত্র",
+ "cmd.ui.layout.ai.desc": "AI সহকারীর সাথে নকশা করার জন্য উইন্ডোটি সাজায়। আগের বিন্যাসে ফিরতে আবার চাপুন।",
+ "cmd.ui.panel.fold.ai_results": "AI ফলাফল সংকুচিত/প্রসারিত করুন",
+ "workspace.name.ai": "AI কর্মক্ষেত্র",
+ "workspace.purpose.ai": "মডেলের চারপাশে চ্যাট, পরিকল্পনা ও যাচাই; শুধু প্রয়োজনীয় সরঞ্জাম।",
+ "workspace.view.ai": "AI",
+ "workspace.view.ai.tip": "AI কর্মক্ষেত্র",
+ "workspace.view.ai.desc": "ডানে চ্যাট, বামে প্রয়োজনীয় সরঞ্জাম, নিচে যাচাই। ফিরতে আবার ক্লিক করুন।",
+ "ai_ws.results": "AI ফলাফল",
+ "ai_ws.back.ribbon": "পূর্ণ রিবনে ফিরুন",
+ "ai_ws.back.layout": "AI কর্মক্ষেত্র ছাড়ুন",
+ "ai_ws.why.select": "প্রথমে উপাদান নির্বাচন করুন",
+ "ai_ws.why.history": "পূর্বাবস্থায় ফেরানো বা পুনরায় করার কিছু নেই"
+}

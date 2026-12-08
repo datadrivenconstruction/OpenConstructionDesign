@@ -1,0 +1,27 @@
+[
+ {
+  "id": "ui.layout.ai",
+  "icon": "spark",
+  "mnemonic": null,
+  "shortcuts": [
+   "Ctrl+Alt+0"
+  ],
+  "tab": null,
+  "surfaces": [
+   "A"
+  ],
+  "stage": "M1"
+ },
+ {
+  "id": "ui.panel.fold.ai_results",
+  "icon": "ai-review",
+  "mnemonic": null,
+  "shortcuts": [],
+  "tab": null,
+  "surfaces": [
+   "A"
+  ],
+  "stage": "M1",
+  "group": "view"
+ }
+]

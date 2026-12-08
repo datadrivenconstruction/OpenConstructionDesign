@@ -1,0 +1,15 @@
+{
+ "cmd.ui.layout.ai": "Espace IA",
+ "cmd.ui.layout.ai.desc": "Organise la fenêtre pour concevoir avec l'assistant IA. Appuyez de nouveau pour revenir à la disposition précédente.",
+ "cmd.ui.panel.fold.ai_results": "Réduire/développer les résultats IA",
+ "workspace.name.ai": "Espace IA",
+ "workspace.purpose.ai": "Chat, plan et vérifications autour du modèle ; outils essentiels uniquement.",
+ "workspace.view.ai": "IA",
+ "workspace.view.ai.tip": "Espace IA",
+ "workspace.view.ai.desc": "Chat à droite, outils essentiels à gauche, vérifications en bas. Cliquez de nouveau pour revenir.",
+ "ai_ws.results": "Résultats IA",
+ "ai_ws.back.ribbon": "Retour au ruban complet",
+ "ai_ws.back.layout": "Quitter l'espace IA",
+ "ai_ws.why.select": "Sélectionnez d'abord des éléments",
+ "ai_ws.why.history": "Rien à annuler ou rétablir"
+}

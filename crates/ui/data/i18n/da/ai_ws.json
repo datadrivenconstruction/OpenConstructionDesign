@@ -1,0 +1,15 @@
+{
+ "cmd.ui.layout.ai": "AI-arbejdsområde",
+ "cmd.ui.layout.ai.desc": "Indretter vinduet til at projektere med AI-assistenten. Tryk igen for at vende tilbage til det forrige layout.",
+ "cmd.ui.panel.fold.ai_results": "Fold AI-resultater ind/ud",
+ "workspace.name.ai": "AI-arbejdsområde",
+ "workspace.purpose.ai": "Chat, plan og kontroller omkring modellen; kun de vigtigste værktøjer.",
+ "workspace.view.ai": "AI",
+ "workspace.view.ai.tip": "AI-arbejdsområde",
+ "workspace.view.ai.desc": "Chat til højre, vigtige værktøjer til venstre, kontroller nederst. Klik igen for at vende tilbage.",
+ "ai_ws.results": "AI-resultater",
+ "ai_ws.back.ribbon": "Tilbage til hele båndet",
+ "ai_ws.back.layout": "Forlad AI-arbejdsområdet",
+ "ai_ws.why.select": "Vælg elementer først",
+ "ai_ws.why.history": "Intet at fortryde eller gentage"
+}

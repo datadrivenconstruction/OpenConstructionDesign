@@ -1,0 +1,15 @@
+{
+ "cmd.ui.layout.ai": "Obszar roboczy AI",
+ "cmd.ui.layout.ai.desc": "Układa okno do projektowania z asystentem AI. Naciśnij ponownie, aby wrócić do poprzedniego układu.",
+ "cmd.ui.panel.fold.ai_results": "Zwiń/rozwiń wyniki AI",
+ "workspace.name.ai": "Obszar roboczy AI",
+ "workspace.purpose.ai": "Czat, plan i sprawdzenia wokół modelu; tylko niezbędne narzędzia.",
+ "workspace.view.ai": "AI",
+ "workspace.view.ai.tip": "Obszar roboczy AI",
+ "workspace.view.ai.desc": "Czat po prawej, niezbędne narzędzia po lewej, sprawdzenia na dole. Kliknij ponownie, aby wrócić.",
+ "ai_ws.results": "Wyniki AI",
+ "ai_ws.back.ribbon": "Powrót do pełnej wstążki",
+ "ai_ws.back.layout": "Opuść obszar roboczy AI",
+ "ai_ws.why.select": "Najpierw zaznacz elementy",
+ "ai_ws.why.history": "Nie ma czego cofnąć ani ponowić"
+}

@@ -1,0 +1,15 @@
+{
+ "cmd.ui.layout.ai": "Không gian làm việc AI",
+ "cmd.ui.layout.ai.desc": "Sắp xếp cửa sổ để thiết kế cùng trợ lý AI. Nhấn lại để quay về bố cục trước.",
+ "cmd.ui.panel.fold.ai_results": "Thu gọn/mở rộng kết quả AI",
+ "workspace.name.ai": "Không gian làm việc AI",
+ "workspace.purpose.ai": "Trò chuyện, kế hoạch và kiểm tra quanh mô hình; chỉ các công cụ thiết yếu.",
+ "workspace.view.ai": "AI",
+ "workspace.view.ai.tip": "Không gian làm việc AI",
+ "workspace.view.ai.desc": "Trò chuyện bên phải, công cụ thiết yếu bên trái, kiểm tra bên dưới. Nhấp lại để quay về.",
+ "ai_ws.results": "Kết quả AI",
+ "ai_ws.back.ribbon": "Quay lại dải băng đầy đủ",
+ "ai_ws.back.layout": "Rời không gian làm việc AI",
+ "ai_ws.why.select": "Hãy chọn phần tử trước",
+ "ai_ws.why.history": "Không có gì để hoàn tác hoặc làm lại"
+}

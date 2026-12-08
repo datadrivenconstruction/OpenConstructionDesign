@@ -1,0 +1,15 @@
+{
+ "cmd.ui.layout.ai": "AI कार्यक्षेत्र",
+ "cmd.ui.layout.ai.desc": "AI सहायक के साथ डिज़ाइन के लिए विंडो को व्यवस्थित करता है। पिछले लेआउट पर लौटने के लिए फिर से दबाएँ।",
+ "cmd.ui.panel.fold.ai_results": "AI परिणाम संक्षिप्त/विस्तृत करें",
+ "workspace.name.ai": "AI कार्यक्षेत्र",
+ "workspace.purpose.ai": "मॉडल के चारों ओर चैट, योजना और जाँच; केवल आवश्यक उपकरण।",
+ "workspace.view.ai": "AI",
+ "workspace.view.ai.tip": "AI कार्यक्षेत्र",
+ "workspace.view.ai.desc": "चैट दाईं ओर, आवश्यक उपकरण बाईं ओर, जाँच नीचे। लौटने के लिए फिर से क्लिक करें।",
+ "ai_ws.results": "AI परिणाम",
+ "ai_ws.back.ribbon": "पूरे रिबन पर वापस जाएँ",
+ "ai_ws.back.layout": "AI कार्यक्षेत्र छोड़ें",
+ "ai_ws.why.select": "पहले तत्व चुनें",
+ "ai_ws.why.history": "पूर्ववत या फिर से करने के लिए कुछ नहीं"
+}

@@ -676,8 +676,118 @@ pub(crate) fn card_folded() -> Option<bool> {
     with(|st| st.floating().then(|| st.card.prefs.mode == card::Mode::Collapsed))
 }
 
+/// How the assistant is shown: `pinned`, `card` or `collapsed`; tests set it with `card_set`.
+#[cfg(test)]
+pub(crate) fn card_key() -> String {
+    with(|st| st.card.prefs.mode.key().to_string())
+}
+
+#[cfg(test)]
+pub(crate) fn card_set(key: &str) {
+    with(|st| {
+        let n = st.log.len();
+        let cmd = match card::Mode::of(key) {
+            card::Mode::Pinned => card::Cmd::Pin,
+            card::Mode::Card => card::Cmd::Unpin,
+            card::Mode::Collapsed => card::Cmd::Collapse,
+        };
+        st.card.apply(cmd, n);
+    })
+}
+
 fn with<R>(f: impl FnOnce(&mut PanelUi) -> R) -> R {
     PANEL.with(|p| f(&mut p.borrow_mut()))
+}
+
+/// The AI workspace takes the assistant as its docked chat: open, pinned, out of the AI tabs.
+/// Returns how it was shown before (`card::Mode` key), for [`ws_leave`].
+pub(crate) fn ws_enter(a: &mut EditorApp) -> String {
+    with(|st| {
+        st.init(a);
+        if st.modes.cur.is_some() {
+            st.modes.leave();
+        }
+        let was = st.card.prefs.mode.key().to_string();
+        if !st.card.pinned() {
+            let n = st.log.len();
+            st.card.apply(card::Cmd::Pin, n);
+        }
+        st.open = true;
+        st.fold = dock_fold::Fold::settled(true);
+        was
+    })
+}
+
+/// Leaving the AI workspace: the assistant shown as it was (`card` from [`ws_enter`]).
+pub(crate) fn ws_leave(a: &mut EditorApp, card: &str, open: bool) {
+    with(|st| {
+        st.init(a);
+        let cmd = match card::Mode::of(card) {
+            card::Mode::Pinned => card::Cmd::Pin,
+            card::Mode::Card => card::Cmd::Unpin,
+            card::Mode::Collapsed => card::Cmd::Collapse,
+        };
+        if st.card.prefs.mode != card::Mode::of(card) {
+            let n = st.log.len();
+            st.card.apply(cmd, n);
+        }
+        st.open = open;
+        st.fold = dock_fold::Fold::settled(open);
+    })
+}
+
+/// The AI workspace's strip under the model: requirements, norms and findings of the checks,
+/// the same tab the chat has, folded to a bar by its chevron or `ui.panel.fold.ai_results`.
+pub fn results_strip(app: &mut EditorApp, ctx: &egui::Context) {
+    use crate::shell::{ai_ws, panel_fold};
+    if !app.in_ai_workspace() || app.chrome_clean() {
+        return;
+    }
+    if panel_fold::collapsed(&app.prefs, ai_ws::RESULTS) {
+        if panel_fold::strip(ctx, app, ai_ws::RESULTS) {
+            panel_fold::toggle(app, ai_ws::RESULTS);
+        }
+        return;
+    }
+    let mut st = PANEL.with(|p| std::mem::take(&mut *p.borrow_mut()));
+    st.init(app);
+    let fit = ai_ws::fit(ctx.screen_rect().size());
+    let keys = app.fold_keys("ui.panel.fold.ai_results");
+    let (mut acts, mut hot, mut fold) = (Vec::new(), None, false);
+    {
+        let (th, cat) = (&app.sh.theme, &app.sh.cat);
+        let cx = Cx {
+            th,
+            cat,
+            ed: &app.ed,
+            view3d: app.view3d,
+            palette_open: app.sh.palette.open,
+        };
+        egui::TopBottomPanel::bottom("ddc.panel.ai_results")
+            .resizable(true)
+            .default_height(fit.results_h)
+            .height_range(panel_fold::STRIP_H * 4.0..=fit.results_h * 2.0)
+            .frame(panel_frame(th))
+            .show(ctx, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(egui::RichText::new(cat.t("ai_ws.results")).font(th.font(ddc_ui::theme::Role::Label)));
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        fold = panel_fold::chevron(ui, th, cat, &keys, ai_ws::RESULTS, None);
+                    });
+                });
+                checks::tab(ui, &mut st, &cx, &mut acts, &mut hot);
+            });
+    }
+    PANEL.with(|p| *p.borrow_mut() = st);
+    if fold {
+        panel_fold::toggle(app, ai_ws::RESULTS);
+    }
+    if let Some(k) = hot {
+        preview::set_hot(logic::hot_set(k.into_iter()));
+    }
+    for a in acts {
+        act(app, a);
+    }
 }
 
 /// Opens the checks tab on the findings of the last kept run.
@@ -2375,6 +2485,8 @@ pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
                 .frame(frame)
                 .show(ctx, |ui| {
                     crate::shell::pane_focus::anchor(ui, crate::shell::pane_focus::Pane::Chat);
+                    // the panel keeps the width it was given; a short conversation does not narrow it
+                    ui.set_min_width(ui.available_width());
                     chat::panel(ui, &mut st, &cx, icons, &facts, &mut acts, &mut hot)
                 });
             let w = r.response.rect.width();

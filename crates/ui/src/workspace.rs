@@ -10,6 +10,9 @@ use std::path::{Path, PathBuf};
 pub const WORKSPACES_FILE: &str = "workspaces.json";
 pub const WORKSPACES_VERSION: u32 = 1;
 pub const PRESET_IDS: [&str; 5] = ["classic", "context", "split", "focus", "data"];
+/// The AI workspace: first in the title bar's mode group, outside the numbered presets so
+/// `Ctrl+Alt+1..5` and `--layout 1..5` keep their layouts.
+pub const AI_ID: &str = "ai";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -281,16 +284,40 @@ pub fn presets() -> Vec<Workspace> {
 }
 
 pub fn preset(id: &str) -> Option<Workspace> {
+    if id == AI_ID {
+        return Some(ai_preset());
+    }
     presets().into_iter().find(|w| w.id == id)
 }
 
-/// `--layout N|id` / `layout=` value → workspace key (`classic`.. or `custom:<name>`).
+/// Designing through the assistant: the essential tools in a column on the left, the project
+/// context (browser) beside it, no inspector; the chat docks on the right outside `arrange()`.
+pub fn ai_preset() -> Workspace {
+    Workspace {
+        id: AI_ID.into(),
+        name: "AI".into(),
+        base: None,
+        surface: Surface::Toolbar,
+        docks: vec![
+            dock(PanelId::CommandSurface, Side::Left, 48.0, 0),
+            dock(PanelId::Browser, Side::Left, 240.0, 1),
+            dock(PanelId::Inspector, Side::Hidden, 320.0, 2),
+        ],
+        views: ViewArrangement::Single,
+        status: true,
+        tokens: TokenOverrides::default(),
+        ribbon_order: Vec::new(),
+        hidden_groups: Vec::new(),
+    }
+}
+
+/// `--layout N|id` / `layout=` value → workspace key (`classic`.., `ai` or `custom:<name>`).
 pub fn parse_layout_value(v: &str) -> Option<String> {
     let v = v.trim();
     if let Ok(n) = v.parse::<usize>() {
         return PRESET_IDS.get(n.checked_sub(1)?).map(|s| s.to_string());
     }
-    if PRESET_IDS.contains(&v) {
+    if PRESET_IDS.contains(&v) || v == AI_ID {
         return Some(v.to_string());
     }
     v.strip_prefix("custom:")
@@ -752,6 +779,23 @@ mod tests {
         assert_eq!(layout_from_args(&["--layout", "6"]), None);
         assert_eq!(layout_from_args(&["--layout"]), None);
         assert_eq!(PanelId::Inspector.egui_id(), "ddc.panel.inspector");
+    }
+
+    #[test]
+    fn the_ai_workspace_has_an_id_but_no_number() {
+        assert_eq!(parse_layout_value(AI_ID).as_deref(), Some(AI_ID));
+        assert_eq!(layout_from_args(&["--layout", "ai"]).as_deref(), Some(AI_ID));
+        assert!(!PRESET_IDS.contains(&AI_ID) && presets().iter().all(|w| w.id != AI_ID));
+        let ai = preset(AI_ID).expect("known by id");
+        assert_eq!((ai.surface, ai.views), (Surface::Toolbar, ViewArrangement::Single));
+        for (w, h) in [(1280.0, 720.0), (1920.0, 1080.0)] {
+            let screen = Rect::from_min_size(egui::Pos2::ZERO, vec2(w, h));
+            let p = arrange(&ai, screen, &bp());
+            assert!(p.get(PanelId::Inspector).is_none(), "{w}: no inspector");
+            assert!(p.get(PanelId::CommandSurface).is_some(), "{w}: the tool column");
+            let view = p.get(PanelId::ViewHost).expect("view");
+            assert!(view.width() >= 0.7 * w, "{w}: view {view:?}");
+        }
     }
 
     #[test]

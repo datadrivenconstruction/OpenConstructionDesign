@@ -1,0 +1,15 @@
+{
+ "cmd.ui.layout.ai": "AI 工作区",
+ "cmd.ui.layout.ai.desc": "为借助 AI 助手进行设计而布置窗口。再次按下可返回之前的布局。",
+ "cmd.ui.panel.fold.ai_results": "折叠/展开 AI 结果",
+ "workspace.name.ai": "AI 工作区",
+ "workspace.purpose.ai": "模型周围是对话、方案和检查；只保留必要工具。",
+ "workspace.view.ai": "AI",
+ "workspace.view.ai.tip": "AI 工作区",
+ "workspace.view.ai.desc": "右侧为对话，左侧为必要工具，下方为检查。再次点击即可返回。",
+ "ai_ws.results": "AI 结果",
+ "ai_ws.back.ribbon": "返回完整功能区",
+ "ai_ws.back.layout": "退出 AI 工作区",
+ "ai_ws.why.select": "请先选择构件",
+ "ai_ws.why.history": "没有可撤销或重做的操作"
+}

@@ -1,0 +1,15 @@
+{
+ "cmd.ui.layout.ai": "Ruang kerja AI",
+ "cmd.ui.layout.ai.desc": "Menata jendela untuk mendesain bersama asisten AI. Tekan lagi untuk kembali ke tata letak sebelumnya.",
+ "cmd.ui.panel.fold.ai_results": "Ciutkan/bentangkan hasil AI",
+ "workspace.name.ai": "Ruang kerja AI",
+ "workspace.purpose.ai": "Obrolan, rencana, dan pemeriksaan di sekitar model; hanya alat penting.",
+ "workspace.view.ai": "AI",
+ "workspace.view.ai.tip": "Ruang kerja AI",
+ "workspace.view.ai.desc": "Obrolan di kanan, alat penting di kiri, pemeriksaan di bawah. Klik lagi untuk kembali.",
+ "ai_ws.results": "Hasil AI",
+ "ai_ws.back.ribbon": "Kembali ke pita lengkap",
+ "ai_ws.back.layout": "Keluar dari ruang kerja AI",
+ "ai_ws.why.select": "Pilih elemen terlebih dahulu",
+ "ai_ws.why.history": "Tidak ada yang bisa diurungkan atau diulang"
+}

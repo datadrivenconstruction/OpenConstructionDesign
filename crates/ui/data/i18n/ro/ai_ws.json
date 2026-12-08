@@ -1,0 +1,15 @@
+{
+ "cmd.ui.layout.ai": "Spațiu de lucru AI",
+ "cmd.ui.layout.ai.desc": "Aranjează fereastra pentru proiectare cu asistentul AI. Apăsați din nou pentru a reveni la aspectul anterior.",
+ "cmd.ui.panel.fold.ai_results": "Restrânge/extinde rezultatele AI",
+ "workspace.name.ai": "Spațiu de lucru AI",
+ "workspace.purpose.ai": "Chat, plan și verificări în jurul modelului; doar instrumentele esențiale.",
+ "workspace.view.ai": "AI",
+ "workspace.view.ai.tip": "Spațiu de lucru AI",
+ "workspace.view.ai.desc": "Chat în dreapta, instrumente esențiale în stânga, verificări jos. Faceți clic din nou pentru a reveni.",
+ "ai_ws.results": "Rezultate AI",
+ "ai_ws.back.ribbon": "Înapoi la panglica completă",
+ "ai_ws.back.layout": "Ieșire din spațiul de lucru AI",
+ "ai_ws.why.select": "Selectați mai întâi elemente",
+ "ai_ws.why.history": "Nimic de anulat sau refăcut"
+}

@@ -1,0 +1,15 @@
+{
+ "cmd.ui.layout.ai": "Yapay zeka çalışma alanı",
+ "cmd.ui.layout.ai.desc": "Pencereyi yapay zeka asistanıyla tasarım için düzenler. Önceki düzene dönmek için yeniden basın.",
+ "cmd.ui.panel.fold.ai_results": "Yapay zeka sonuçlarını daralt/genişlet",
+ "workspace.name.ai": "Yapay zeka çalışma alanı",
+ "workspace.purpose.ai": "Modelin çevresinde sohbet, plan ve denetimler; yalnızca temel araçlar.",
+ "workspace.view.ai": "YZ",
+ "workspace.view.ai.tip": "Yapay zeka çalışma alanı",
+ "workspace.view.ai.desc": "Sohbet sağda, temel araçlar solda, denetimler altta. Geri dönmek için yeniden tıklayın.",
+ "ai_ws.results": "Yapay zeka sonuçları",
+ "ai_ws.back.ribbon": "Tam şeride geri dön",
+ "ai_ws.back.layout": "Yapay zeka çalışma alanından çık",
+ "ai_ws.why.select": "Önce öğe seçin",
+ "ai_ws.why.history": "Geri alınacak veya yinelenecek bir şey yok"
+}

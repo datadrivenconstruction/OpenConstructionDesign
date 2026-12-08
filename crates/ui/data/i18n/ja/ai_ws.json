@@ -1,0 +1,15 @@
+{
+ "cmd.ui.layout.ai": "AI ワークスペース",
+ "cmd.ui.layout.ai.desc": "AI アシスタントで設計するためにウィンドウを配置します。もう一度押すと前のレイアウトに戻ります。",
+ "cmd.ui.panel.fold.ai_results": "AI の結果を折りたたむ/展開する",
+ "workspace.name.ai": "AI ワークスペース",
+ "workspace.purpose.ai": "モデルの周りにチャット、プラン、チェック。必要なツールだけ。",
+ "workspace.view.ai": "AI",
+ "workspace.view.ai.tip": "AI ワークスペース",
+ "workspace.view.ai.desc": "右にチャット、左に必要なツール、下にチェック。もう一度クリックすると戻ります。",
+ "ai_ws.results": "AI の結果",
+ "ai_ws.back.ribbon": "フルリボンに戻る",
+ "ai_ws.back.layout": "AI ワークスペースを終了",
+ "ai_ws.why.select": "先に要素を選択してください",
+ "ai_ws.why.history": "元に戻す/やり直す操作はありません"
+}

@@ -213,6 +213,7 @@ ui.layout.set.5 | P A | - | ? | ? | todo |
 ui.layout.next | P A | - | ? | ? | todo |
 ui.layout.prev | P A | - | ? | ? | todo |
 ui.layout.settings | P A | - | ? | ? | todo |
+ui.layout.ai | P A | - | 0 | once | run |
 app.help | P A | - | ? | ? | todo |
 app.repeat | P A | - | ? | ? | todo |
 ai.panel | P P | - | ? | ? | todo |
@@ -260,6 +261,7 @@ mass.roof_by_face | P R M | - | ? | ? | todo |
 mass.floors | P R M | - | ? | ? | todo |
 ui.panel.browser | P A | - | ? | ? | todo |
 ui.panel.fold.ai_chat | P A | - | 0 | once | run |
+ui.panel.fold.ai_results | P A | - | 0 | once | run |
 ui.panel.fold.help | P A | - | 0 | once | run |
 ui.panel.fold.table | P A | - | 0 | once | run |
 ui.panel.props | P A | - | ? | ? | todo |

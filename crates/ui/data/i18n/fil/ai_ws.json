@@ -1,0 +1,15 @@
+{
+ "cmd.ui.layout.ai": "AI workspace",
+ "cmd.ui.layout.ai.desc": "Inaayos ang window para sa pagdidisenyo kasama ang AI assistant. Pindutin muli para bumalik sa dating layout.",
+ "cmd.ui.panel.fold.ai_results": "I-collapse/i-expand ang mga resulta ng AI",
+ "workspace.name.ai": "AI workspace",
+ "workspace.purpose.ai": "Chat, plano at mga pagsusuri sa paligid ng modelo; mga pangunahing tool lamang.",
+ "workspace.view.ai": "AI",
+ "workspace.view.ai.tip": "AI workspace",
+ "workspace.view.ai.desc": "Chat sa kanan, mga pangunahing tool sa kaliwa, mga pagsusuri sa ibaba. I-click muli para bumalik.",
+ "ai_ws.results": "Mga resulta ng AI",
+ "ai_ws.back.ribbon": "Bumalik sa buong ribbon",
+ "ai_ws.back.layout": "Umalis sa AI workspace",
+ "ai_ws.why.select": "Pumili muna ng mga elemento",
+ "ai_ws.why.history": "Walang ia-undo o ire-redo"
+}

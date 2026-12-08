@@ -1,0 +1,15 @@
+{
+ "cmd.ui.layout.ai": "Área de trabalho de IA",
+ "cmd.ui.layout.ai.desc": "Organiza a janela para projetar com o assistente de IA. Prima novamente para voltar ao esquema anterior.",
+ "cmd.ui.panel.fold.ai_results": "Recolher/expandir resultados de IA",
+ "workspace.name.ai": "Área de trabalho de IA",
+ "workspace.purpose.ai": "Chat, plano e verificações à volta do modelo; apenas as ferramentas essenciais.",
+ "workspace.view.ai": "IA",
+ "workspace.view.ai.tip": "Área de trabalho de IA",
+ "workspace.view.ai.desc": "Chat à direita, ferramentas essenciais à esquerda, verificações em baixo. Clique novamente para voltar.",
+ "ai_ws.results": "Resultados de IA",
+ "ai_ws.back.ribbon": "Voltar ao friso completo",
+ "ai_ws.back.layout": "Sair da área de trabalho de IA",
+ "ai_ws.why.select": "Selecione primeiro os elementos",
+ "ai_ws.why.history": "Nada para anular ou refazer"
+}

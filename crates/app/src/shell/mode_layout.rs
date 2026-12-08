@@ -181,6 +181,8 @@ impl Layout {
 pub struct Store {
     pub modes: BTreeMap<WorkMode, Layout>,
     pub saved: Vec<(String, Layout)>,
+    /// What the AI workspace changed, given back when it is left (`ws.ai_back`).
+    pub ai_back: Option<super::ai_ws::Back>,
 }
 
 /// Longest saved-layout name, characters.
@@ -200,6 +202,10 @@ impl Store {
             }
             return true;
         }
+        if k == super::ai_ws::PREF_KEY {
+            self.ai_back = serde_json::from_str::<Value>(v).ok().and_then(|j| super::ai_ws::Back::from_json(&j));
+            return true;
+        }
         if k == "ws.saved" {
             if let Ok(Value::Array(a)) = serde_json::from_str::<Value>(v) {
                 self.saved = saved_from(&a);
@@ -216,6 +222,9 @@ impl Store {
         }
         if !self.saved.is_empty() {
             s += &format!("ws.saved={}\n", Value::Array(self.saved_json()));
+        }
+        if let Some(b) = &self.ai_back {
+            s += &format!("{}={}\n", super::ai_ws::PREF_KEY, b.to_json());
         }
         s
     }
@@ -322,7 +331,7 @@ impl EditorApp {
         self.chrome.fold = Default::default();
         self.chrome.dock = Default::default();
         ctx.memory_mut(|m| {
-            for id in ["ddc-browser", "ddc-props"] {
+            for id in ["ddc-browser", "ddc-props", "ddc.panel.ai"] {
                 m.data.remove::<egui::panel::PanelState>(egui::Id::new(id));
             }
             m.data.remove::<egui::panel::PanelState>(

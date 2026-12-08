@@ -479,6 +479,7 @@ Every interactive command is one row below, with one of these kinds.
 | `ui.icons.outline_duotone` | view |  | switches the icon style |
 | `ui.icons.ribbon` | view |  | switches the icon style |
 | `ui.icons.studio` | view |  | switches the icon style |
+| `ui.layout.ai` | nav |  | enters or leaves the AI workspace |
 | `ui.layout.back` | nav |  | layout history back |
 | `ui.layout.mode.export` | file |  | writes the layout preset to a file |
 | `ui.layout.mode.import` | file |  | reads a layout preset from a file |
@@ -505,6 +506,7 @@ Every interactive command is one row below, with one of these kinds.
 | `ui.pane.prev` | nav |  | focus previous pane |
 | `ui.panel.browser` | dialog |  | toggle browser panel |
 | `ui.panel.fold.ai_chat` | session |  | collapse or expand the assistant panel |
+| `ui.panel.fold.ai_results` | session |  | collapse or expand the AI results strip |
 | `ui.panel.fold.help` | session |  | collapse or expand the help panel |
 | `ui.panel.fold.table` | session |  | collapse or expand the schedule table |
 | `ui.panel.props` | dialog |  | toggle properties panel |

@@ -23,6 +23,7 @@ use ddc_ui::{widgets, Density, Lang, Shell, Theme};
 use egui::{self, RichText};
 use crate::RenderState;
 
+pub mod ai_ws;
 pub mod chrome;
 pub mod clash_win;
 pub mod dock_ui;
@@ -244,6 +245,7 @@ pub const WIRED: &[&str] = &[
     "ui.layout.prev",
     "ui.layout.back",
     "ui.layout.settings",
+    "ui.layout.ai",
 ];
 
 /// Canvas colours derived from the shared theme tokens.
@@ -929,6 +931,7 @@ impl EditorApp {
                 self.settings_page = 0;
             }
             "ui.layout.settings" => self.open_settings(1),
+            "ui.layout.ai" => self.toggle_ai_workspace(),
             // the literal, not `chrome::LAYOUT_BACK`: the stub check reads the ids in this match
             "ui.layout.back" => {
                 if let Some(prev) = self.layout_prev.clone() {
@@ -1176,6 +1179,7 @@ impl EditorApp {
             return;
         }
         self.sync_mode_layout(ctx);
+        self.sync_ai_workspace(ctx);
         if let Some(l) = self.chrome.settings.apply_layout.take() {
             self.apply_mode_layout(ctx, &l);
         }
@@ -1319,6 +1323,7 @@ impl EditorApp {
         crate::ai::mcp_bridge::frame(self, ctx);
         crate::ai::ui::show(self, ctx);
         self.panel_docks(ctx, &ws, &pl, &t, shown, &mut fire);
+        crate::ai::ui::results_strip(self, ctx);
         if let Some(r) = pl.get(PanelId::DataTable).filter(|_| shown.docks) {
             self.panel_table(ctx, r.height());
         }
@@ -1822,7 +1827,7 @@ impl EditorApp {
 
     /// Switch layout: only `layout` changes, so selection, tool, undo and cameras survive.
     pub fn set_layout(&mut self, id: &str) {
-        if id == self.layout || !self.layouts.iter().any(|w| w.id == id) {
+        if id == self.layout || (id != workspace::AI_ID && !self.layouts.iter().any(|w| w.id == id)) {
             return;
         }
         let shape = |a: &Self| std::mem::discriminant(&a.workspace().views);

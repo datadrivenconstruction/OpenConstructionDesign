@@ -1,0 +1,15 @@
+{
+ "cmd.ui.layout.ai": "พื้นที่ทำงาน AI",
+ "cmd.ui.layout.ai.desc": "จัดหน้าต่างสำหรับการออกแบบร่วมกับผู้ช่วย AI กดอีกครั้งเพื่อกลับไปยังเค้าโครงก่อนหน้า",
+ "cmd.ui.panel.fold.ai_results": "ยุบ/ขยายผลลัพธ์ AI",
+ "workspace.name.ai": "พื้นที่ทำงาน AI",
+ "workspace.purpose.ai": "แชต แผน และการตรวจสอบรอบโมเดล เฉพาะเครื่องมือที่จำเป็น",
+ "workspace.view.ai": "AI",
+ "workspace.view.ai.tip": "พื้นที่ทำงาน AI",
+ "workspace.view.ai.desc": "แชตด้านขวา เครื่องมือที่จำเป็นด้านซ้าย การตรวจสอบด้านล่าง คลิกอีกครั้งเพื่อกลับ",
+ "ai_ws.results": "ผลลัพธ์ AI",
+ "ai_ws.back.ribbon": "กลับไปที่ริบบอนเต็ม",
+ "ai_ws.back.layout": "ออกจากพื้นที่ทำงาน AI",
+ "ai_ws.why.select": "เลือกองค์ประกอบก่อน",
+ "ai_ws.why.history": "ไม่มีอะไรให้เลิกทำหรือทำซ้ำ"
+}

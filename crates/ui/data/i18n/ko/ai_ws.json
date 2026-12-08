@@ -1,0 +1,15 @@
+{
+ "cmd.ui.layout.ai": "AI 작업 공간",
+ "cmd.ui.layout.ai.desc": "AI 도우미와 함께 설계하도록 창을 배치합니다. 다시 누르면 이전 레이아웃으로 돌아갑니다.",
+ "cmd.ui.panel.fold.ai_results": "AI 결과 접기/펼치기",
+ "workspace.name.ai": "AI 작업 공간",
+ "workspace.purpose.ai": "모델 주위에 채팅, 계획, 검사. 필수 도구만.",
+ "workspace.view.ai": "AI",
+ "workspace.view.ai.tip": "AI 작업 공간",
+ "workspace.view.ai.desc": "오른쪽에 채팅, 왼쪽에 필수 도구, 아래에 검사. 다시 클릭하면 돌아갑니다.",
+ "ai_ws.results": "AI 결과",
+ "ai_ws.back.ribbon": "전체 리본으로 돌아가기",
+ "ai_ws.back.layout": "AI 작업 공간 나가기",
+ "ai_ws.why.select": "먼저 요소를 선택하세요",
+ "ai_ws.why.history": "실행 취소하거나 다시 실행할 항목이 없습니다"
+}
