@@ -37,5 +37,6 @@
  "api.cmd.mass_to_family": "Bauteilfamilie aus dem Verlauf einer Masse erstellen",
  "api.cmd.add_revision_cloud": "Revisionswolke",
  "api.cmd.set_view_props": "Maßstab, Detailgrad, Ansichtsbereich, ferne Begrenzung oder Vorlage einer Ansicht ändern",
- "api.cmd.create_section": "Eine Schnittansicht entlang einer Linie erstellen"
+ "api.cmd.create_section": "Eine Schnittansicht entlang einer Linie erstellen",
+ "api.cmd.create_views": "Ansichten nach Himmelsrichtungen oder eine Kopie eines Plans erstellen"
 }

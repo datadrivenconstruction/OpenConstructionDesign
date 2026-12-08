@@ -57,6 +57,7 @@ pub mod merge_tool;
 pub mod materials;
 pub mod modify_cmds;
 pub mod view_cmds;
+pub mod views_cmds;
 pub mod modify_plan;
 pub mod room_cmd;
 mod room_fixed;

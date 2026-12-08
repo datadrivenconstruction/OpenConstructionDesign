@@ -31,5 +31,6 @@
  "api.cmd.set_view_visibility": "نمایش یا پنهان کردن یک دسته در یک نما",
  "api.cmd.set_view_crop": "تنظیم یا حذف ناحیه برش یک نما",
  "api.cmd.set_view_props": "تغییر مقیاس، سطح جزئیات، محدوده نما، برش دور یا الگوی یک نما",
- "api.cmd.create_section": "ایجاد نمای برش در امتداد یک خط"
+ "api.cmd.create_section": "ایجاد نمای برش در امتداد یک خط",
+ "api.cmd.create_views": "ایجاد نماهای چهار جهت یا رونوشت یک برگه"
 }
