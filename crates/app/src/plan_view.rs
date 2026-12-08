@@ -730,11 +730,15 @@ impl PlanView {
                 self.dims.escape();
             }
         }
+        // an Esc that takes the focus from a text field (the click bar) is the field's alone
+        let typed_id = egui::Id::new("plan.typed_last_frame");
+        let typed_before = ui.ctx().data(|d| d.get_temp::<bool>(typed_id)).unwrap_or(false);
+        ui.ctx().data_mut(|d| d.insert_temp(typed_id, ui.ctx().wants_keyboard_input()));
         if free && !ui.ctx().wants_keyboard_input() && !self.b.active() {
             if let Some(m) = self.drawings.grip_keys(ui) {
                 ed.status = Some(m);
             }
-            self.keys(ui, ed);
+            self.keys(ui, ed, typed_before);
         }
 
         let full = ui.painter_at(rect);
@@ -1803,7 +1807,7 @@ impl PlanView {
         false
     }
 
-    fn keys(&self, ui: &mut egui::Ui, ed: &mut Editor) {
+    fn keys(&self, ui: &mut egui::Ui, ed: &mut Editor, field_esc: bool) {
         let evs = ui.input_mut(|i| {
             // Tab cycles snaps, not focus
             let tab = i.consume_key(egui::Modifiers::NONE, egui::Key::Tab);
@@ -1846,6 +1850,7 @@ impl PlanView {
                         // Ctrl+Z/Y and other shortcuts go through the shell's command registry
                         _ if cmd => {}
                         egui::Key::Enter => ed.handle(Event::Key(Key::Enter)),
+                        egui::Key::Escape if field_esc => {}
                         egui::Key::Escape => ed.handle(Event::Key(Key::Escape)),
                         egui::Key::Backspace => ed.handle(Event::Key(Key::Backspace)),
                         // Delete and nudges act on the selection, never under a running session

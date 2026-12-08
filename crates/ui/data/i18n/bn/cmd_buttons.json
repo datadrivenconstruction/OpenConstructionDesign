@@ -15,7 +15,6 @@
  "cmd_buttons.table.opened": "মডেলের পাশে টেবিল খোলা হয়েছে",
  "cmd_buttons.circuits.tip": "এই মডেলের বৈদ্যুতিক সার্কিটের তালিকা খুলুন",
  "cmd_buttons.plan.already": "আপনি ইতিমধ্যে প্ল্যান ভিউতে আছেন",
- "cmd_buttons.table.already": "টেবিলটি ইতিমধ্যে খোলা",
  "cmd_buttons.select_all.none": "নির্বাচন করার কিছু নেই",
  "cmd_buttons.level.above_none": "উপরে কোনো লেভেল নেই",
  "cmd_buttons.level.below_none": "নিচে কোনো লেভেল নেই",

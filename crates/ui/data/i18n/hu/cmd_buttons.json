@@ -15,7 +15,6 @@
  "cmd_buttons.table.opened": "Táblázat megnyitva a modell mellett",
  "cmd_buttons.circuits.tip": "Ennek a modellnek az elektromos áramköreinek listájának megnyitása",
  "cmd_buttons.plan.already": "Már az alaprajzi nézetben van",
- "cmd_buttons.table.already": "A táblázat már meg van nyitva",
  "cmd_buttons.select_all.none": "Nincs mit kijelölni",
  "cmd_buttons.level.above_none": "Nincs fölötte szint",
  "cmd_buttons.level.below_none": "Nincs alatta szint",
