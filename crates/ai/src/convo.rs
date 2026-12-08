@@ -875,7 +875,6 @@ impl Conversation {
             Ok(TurnEnd::Cancelled) => "cancelled".to_string(),
             Err(_) => "failed".to_string(),
         });
-        self.journal.error = r.as_ref().err().map(ProviderError::journal_line);
     }
 
     /// A turn of exactly one model request with its own messages and no tools, at the chat's

@@ -91,7 +91,6 @@ impl TaskJournal {
             "version": JOURNAL_VERSION,
             "task": self.task,
             "end": self.end,
-            "error": self.error,
             "totals": self.totals(),
             "steps": self.steps,
         })

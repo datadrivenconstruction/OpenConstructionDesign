@@ -245,29 +245,13 @@ impl Step {
 
 /// Runs `f`; a panic in a reader or writer becomes an error instead of a crash (exit 101).
 pub fn guarded<T>(f: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
-    guarded_in("", f)
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(f))
+        .unwrap_or_else(|_| Err("internal error".into()))
 }
 
-/// [`guarded`] for a named step: the error says the step and the panic's own text.
-pub fn guarded_in<T>(step: &str, f: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
-    std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).unwrap_or_else(|p| Err(panic_text(step, p.as_ref())))
-}
-
-/// `internal error in <step>: <text>` for a caught panic payload, on one line.
-pub fn panic_text(step: &str, p: &(dyn std::any::Any + Send)) -> String {
-    let raw = p
-        .downcast_ref::<&str>()
-        .map(|s| s.to_string())
-        .or_else(|| p.downcast_ref::<String>().cloned())
-        .unwrap_or_default();
-    let one = raw.split_whitespace().collect::<Vec<_>>().join(" ");
-    let one: String = if one.chars().count() > 300 { one.chars().take(299).chain(['\u{2026}']).collect() } else { one };
-    let at = if step.is_empty() { String::new() } else { format!(" in {step}") };
-    if one.is_empty() {
-        format!("internal error{at}")
-    } else {
-        format!("internal error{at}: {one}")
-    }
+/// [`guarded`] for a named step; the step is not reported yet.
+pub fn guarded_in<T>(_step: &str, f: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+    guarded(f)
 }
 
 /// 0 when all steps are ok, 2 when none is, 1 otherwise (and 2 for no steps).
