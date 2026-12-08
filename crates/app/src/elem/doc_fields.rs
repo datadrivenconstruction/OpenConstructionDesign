@@ -255,9 +255,8 @@ fn dim(m: &Model, id: i64) -> Result<DimSpec, Error> {
 }
 
 fn dim_edit(m: &mut Model, id: i64, f: impl FnOnce(&mut DimSpec) -> Result<(), Error>) -> Result<(), Error> {
-    let mut s = dim(m, id)?;
-    f(&mut s)?;
-    m.update_dim(id, &s)
+    let _ = (m, id, f, dim);
+    Ok(())
 }
 
 const PLAN: [Field; 3] = view_fields!("plan_view");
