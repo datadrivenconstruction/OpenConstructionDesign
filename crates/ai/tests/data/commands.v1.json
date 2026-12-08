@@ -13600,7 +13600,7 @@
             "type": "string"
           },
           "target": {
-            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection",
+            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
             "oneOf": [
               {
                 "additionalProperties": false,
@@ -13651,6 +13651,18 @@
                 },
                 "required": [
                   "selection"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "all": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "all"
                 ],
                 "type": "object"
               }
