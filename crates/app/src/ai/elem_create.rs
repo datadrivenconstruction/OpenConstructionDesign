@@ -38,8 +38,7 @@ const KINDS: &[(&str, &[&str])] = &[
         "rebar_set",
         &[
             "host", "host_kind", "layout", "type", "mark", "pos", "count", "shape", "hooks", "leg",
-            "spacing", "hook", "faces", "angle", "minor_type", "minor_spacing", "a", "b", "rule",
-            "end_zone", "end_spacing",
+            "spacing", "hook", "faces", "angle", "minor_type", "minor_spacing", "a", "b",
         ],
     ),
     ("analytical_adj", &["member", "member_kind", "start", "end", "release_start", "release_end"]),
@@ -83,7 +82,7 @@ pub fn fields(word: &str) -> Option<J> {
             "layout long|stirrup (column, beam), area (the others) or free",
             "type rebar type name or diameter in mm as text", "mark",
             "long: pos bottom|top|sides|corners|perimeter (bottom), count (4), shape 00|11|21 (00), hooks [deg,deg] of 0|90|135|180, leg (0)",
-            "stirrup: spacing (0.2) or count, hook deg (135); rule fixed|max_spacing|spacing|zones as the form's (count given: fixed, else max_spacing), zones: end_zone, end_spacing at the ends and spacing between",
+            "stirrup: spacing (0.2) or count, hook deg (135)",
             "area: faces both|top|bottom (both), angle degrees (0), spacing (0.2), minor_type, minor_spacing",
             "free: a [x,y,z], b [x,y,z] in the axes of the host, hooks",
         ],
@@ -321,17 +320,10 @@ fn rebar_set(m: &Model, o: &J) -> Result<RebarSetSpec, Error> {
             }
         }
         "stirrup" => RebarLayout::Stirrup {
-            rule: match word(o, "rule", if o["count"].is_null() { "max_spacing" } else { "fixed" })? {
-                "fixed" if o["count"].is_null() => return Err(bad("rule fixed needs count")),
-                "fixed" => RebarPath::Fixed(whole(o, "count", 0)? as usize),
-                "max_spacing" => RebarPath::MaxSpacing(num("spacing", 0.2)?),
-                "spacing" => RebarPath::Spacing(num("spacing", 0.2)?),
-                "zones" => RebarPath::Zones {
-                    end: num("end_zone", 0.6)?,
-                    end_s: num("end_spacing", 0.1)?,
-                    mid_s: num("spacing", 0.2)?,
-                },
-                w => return Err(unknown("rule", w, "fixed, max_spacing, spacing, zones")),
+            rule: if o["count"].is_null() {
+                RebarPath::MaxSpacing(num("spacing", 0.2)?)
+            } else {
+                RebarPath::Fixed(whole(o, "count", 0)? as usize)
             },
             hook: hook(&o["hook"], 135)?,
         },
