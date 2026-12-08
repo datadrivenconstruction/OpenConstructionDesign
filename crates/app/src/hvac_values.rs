@@ -165,18 +165,18 @@ fn body(ui: &mut egui::Ui, cx: &Cx, w: &mut HvacValues, acts: &mut Vec<Act>) {
     ui.separator();
     let revision = w.cache.as_ref().map_or(0, |c| c.0);
     egui::ScrollArea::vertical().id_salt("hvac_values").auto_shrink([false, false]).show(ui, |ui| {
-        let mut run_it = false;
-        crate::room_loads::section(ui, cx, &w.loads, revision, &mut run_it);
-        if run_it {
-            acts.push(Act::RoomLoads);
-        }
-        ui.separator();
         for (k, f) in data.fields.iter().enumerate() {
             if let Some(text) = w.texts.get_mut(k) {
                 row(ui, cx, f, text, &mut w.msg, acts);
             }
             ui.separator();
         }
+        let mut run_it = false;
+        crate::room_loads::section(ui, cx, &w.loads, revision, &mut run_it);
+        if run_it {
+            acts.push(Act::RoomLoads);
+        }
+        ui.separator();
         footer(ui, cx, &data);
     });
 }
