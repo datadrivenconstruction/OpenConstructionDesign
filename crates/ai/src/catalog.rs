@@ -3041,8 +3041,6 @@ mod tests {
             "set_material",
             "set_georef",
             "set_project_units",
-            "insert_mep_fitting",
-            "edit_circuit",
             "set_view_visibility",
             "set_view_crop",
             // a parameter or type change replaces the value that was there
@@ -3057,6 +3055,9 @@ mod tests {
             "make_family",
             // the second component is moved onto the first
             "mate_connectors",
+            // a fitting cuts or caps the run; a circuit edit replaces its values
+            "insert_mep_fitting",
+            "edit_circuit",
         ];
         let marked: Vec<&str> =
             catalog().iter().filter(|s| s.destructive()).map(|s| s.name).collect();

@@ -1926,5 +1926,62 @@
    }
   ],
   "writes": true
+ },
+ {
+  "id": "insert_mep_fitting_transition",
+  "base": "duct",
+  "calls": [
+   {
+    "tool": "insert_mep_fitting",
+    "args": {
+     "title": "Reducer",
+     "run": "mep:{run}",
+     "kind": "transition",
+     "at": 5.0,
+     "width": 0.25
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
+  "id": "insert_mep_fitting_cap",
+  "base": "duct",
+  "calls": [
+   {
+    "tool": "insert_mep_fitting",
+    "args": {
+     "title": "Cap",
+     "run": "mep:{run}",
+     "kind": "cap",
+     "end": "start"
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
+  "id": "edit_circuit",
+  "base": "circuit",
+  "calls": [
+   {
+    "tool": "edit_circuit",
+    "args": {
+     "title": "Workshop",
+     "panel": "comp:{panel}",
+     "number": 1,
+     "poles": 3,
+     "load_type": "workshop",
+     "breaker_a": 20.0,
+     "loads": [
+      {
+       "device": 0,
+       "load_w": 450.0
+      }
+     ]
+    }
+   }
+  ],
+  "writes": true
  }
 ]

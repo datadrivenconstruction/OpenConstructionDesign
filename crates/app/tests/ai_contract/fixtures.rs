@@ -99,6 +99,28 @@ pub fn open(base: &str) -> (Editor, BTreeMap<&'static str, String>) {
             extra.insert("basin", basin.to_string());
             (ed, panel)
         }
+        "duct" => {
+            use ddc_geom::mep::{Domain, Section, Shape, SystemKind};
+            let mut ed = walls();
+            let sa = ed.model.add_mep_system("SA", SystemKind::SupplyAir).unwrap();
+            let sec = Section::new(Domain::Duct, Shape::Round { d: 0.4 });
+            let spec = ddc_model::RunSpec::new(sa, ed.level, sec, vec![(0.0, 0.0, 3.0), (8.0, 0.0, 3.0)]);
+            let run = ed.model.add_mep_run(&spec).unwrap();
+            ed.reload().unwrap();
+            extra.insert("run", run.to_string());
+            (ed, 0)
+        }
+        "circuit" => {
+            let (mut ed, panel) = rooms_with_fixtures();
+            let devices = (1..=3)
+                .map(|k| ddc_model::CircuitDevice { comp: panel + k, connector: "Power".into(), load: None })
+                .collect();
+            let mut s = ddc_model::CircuitSpec::new(panel, ddc_model::CircuitKind::Power, devices);
+            s.name = "Sockets".into();
+            ed.model.add_circuit(&s).unwrap();
+            ed.reload().unwrap();
+            (ed, panel)
+        }
         "shelf" => {
             let (ed, a) = shelves();
             extra.insert("shelf", a.to_string());
