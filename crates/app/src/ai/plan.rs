@@ -2511,6 +2511,7 @@ pub(super) fn compile_delete(
                     .unwrap_or("comp");
                 late.push(ModelStep::Delete { table, id: *id });
             }
+            "dim" => late.push(ModelStep::Delete { table: "dim", id: *id }),
             other => match crate::elem::by_table(other).map(|f| (f.table, f.xf.delete)) {
                 Some((table, crate::elem::Cap::Yes(()))) => {
                     late.push(ModelStep::Delete { table, id: *id })

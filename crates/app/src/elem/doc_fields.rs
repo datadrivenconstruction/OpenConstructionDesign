@@ -1,20 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Editable things that are not elements of the scene: materials, sheets, viewports and views.
+//! Editable things that are not elements of the scene: materials, sheets, viewports, views and
+//! dimensions.
 //! Each value is written by the same model call as its editor (materials window, sheet view,
 //! visibility/graphics window), so `elem_set` meets the same checks and makes one undo step.
 //! Refs: `material:<id>`, `sheet:<id>`, `viewport:<id>`, `plan_view:<level id>`,
-//! `section_view:<view id>`, `view_3d:0`.
+//! `section_view:<view id>`, `view_3d:0`, `dim:<id>`.
 
 use super::Field;
 use ddc_model::{
-    DetailLevel, Error, MaterialSpec, MaterialTexture, Model, PhaseFilter, SheetDef, TextureSource, ViewGfx, ViewKey,
+    DetailLevel, DimSpec, Error, MaterialSpec, MaterialTexture, Model, PhaseFilter, SheetDef, TextureSource, ViewGfx, ViewKey,
     ViewPhase, ViewRange, ViewportDef,
 };
 use serde_json::{json, Value as J};
 
 /// Tables of this module: `elem_describe` and `elem_set` take them as refs.
-pub const DOC_TABLES: [&str; 6] = ["material", "sheet", "viewport", "plan_view", "section_view", "view_3d"];
+pub const DOC_TABLES: [&str; 7] = ["material", "sheet", "viewport", "plan_view", "section_view", "view_3d", "dim"];
 
 fn bad<T>(msg: impl Into<String>) -> Result<T, Error> {
     Err(Error::Invalid(msg.into()))
@@ -243,6 +244,22 @@ macro_rules! view_fields {
     };
 }
 
+// ---- dim: the dimension tool (a drag of its line writes the spec through update_dim)
+
+fn dim(m: &Model, id: i64) -> Result<DimSpec, Error> {
+    let level: i64 = m
+        .sql()
+        .query_row("SELECT level FROM dim WHERE id=?1", [id], |r| r.get(0))
+        .map_err(|_| Error::Invalid(format!("no dimension {id}")))?;
+    m.dims(level)?.into_iter().find(|a| a.id == id).map(|a| a.spec).ok_or_else(|| Error::Invalid(format!("no dimension {id}")))
+}
+
+fn dim_edit(m: &mut Model, id: i64, f: impl FnOnce(&mut DimSpec) -> Result<(), Error>) -> Result<(), Error> {
+    let mut s = dim(m, id)?;
+    f(&mut s)?;
+    m.update_dim(id, &s)
+}
+
 const PLAN: [Field; 3] = view_fields!("plan_view");
 const SECTION: [Field; 3] = view_fields!("section_view");
 const THREE_D: [Field; 3] = view_fields!("view_3d");
@@ -406,4 +423,21 @@ pub static FIELDS: &[Field] = &[
     PLAN[0], PLAN[1], PLAN[2],
     SECTION[0], SECTION[1], SECTION[2],
     THREE_D[0], THREE_D[1], THREE_D[2],
+    field!("dim", "offset", "length", "m", [], |m, id| Ok(show(dim(m, id)?.offset)), |m, id, t| {
+        let v = num(t)?;
+        dim_edit(m, id, |s| {
+            s.offset = v;
+            Ok(())
+        })
+    }),
+    field!("dim", "side", "number", "1 puts the line left of its direction, -1 right", [], |m, id| Ok(show(dim(m, id)?.side)), |m, id, t| {
+        let v = num(t)?;
+        if v != 1.0 && v != -1.0 {
+            return bad("side is 1 or -1");
+        }
+        dim_edit(m, id, |s| {
+            s.side = v;
+            Ok(())
+        })
+    }),
 ];

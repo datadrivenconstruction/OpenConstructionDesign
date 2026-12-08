@@ -133,7 +133,7 @@ const NOT_ELEMENTS: &[(&str, &str)] = &[
     ("sketch", "part of an element"),
     ("elem_phase", "phase of an element"),
     ("datum_extent", "part of a grid or level"),
-    ("dim", "annotation, handled by its own tools"),
+    ("dim", "annotation, edited as dim:ID like a material or a sheet (doc_fields)"),
     ("constraint_rule", "relation between elements"),
     ("geom_join", "relation between elements"),
     ("zone_room", "relation of a zone"),

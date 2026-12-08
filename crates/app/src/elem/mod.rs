@@ -648,15 +648,16 @@ pub const FAMILIES: &[Family] = &[
     },
 ];
 
-/// Materials, sheets, viewports and views for the element tools only: their values are listed and
-/// set like an element's (`fields::is_doc`), nothing of the scene applies to them.
-static DOC_FAMILIES: [Family; 6] = [
+/// Materials, sheets, viewports, views and dimensions for the element tools only: their values
+/// are listed and set like an element's (`fields::is_doc`), nothing of the scene applies to them.
+static DOC_FAMILIES: [Family; 7] = [
     Family { table: "material", ..LEGACY },
     Family { table: "sheet", ..LEGACY },
     Family { table: "viewport", ..LEGACY },
     Family { table: "plan_view", ..LEGACY },
     Family { table: "section_view", ..LEGACY },
     Family { table: "view_3d", ..LEGACY },
+    Family { table: "dim", ..LEGACY },
 ];
 
 /// The element tools' entry of a material, sheet, viewport or view table.

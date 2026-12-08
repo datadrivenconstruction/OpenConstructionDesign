@@ -35,9 +35,10 @@ const DOC_EDITS: &[(&str, &[&str])] = &[
     ("plan_view", &["detail", "graphics", "phase", "range"]),
     ("section_view", &["detail", "graphics", "phase"]),
     ("view_3d", &["detail", "graphics", "phase"]),
+    ("dim", &["offset", "side"]),
 ];
 
-/// One of each: a material, a sheet with a viewport of the plan, a section; ids by table.
+/// One of each: a material, a sheet with a viewport of the plan, a section, a dimension; ids by table.
 fn doc_fixture() -> (ddc_model::Model, Vec<(&'static str, i64)>) {
     let mut m = ddc_model::Model::open(":memory:").unwrap();
     let level = m.add_level("L0", 0.0).unwrap();
@@ -63,7 +64,19 @@ fn doc_fixture() -> (ddc_model::Model, Vec<(&'static str, i64)>) {
             far_clip: false,
         })
         .unwrap();
-    let ids = [("material", material), ("sheet", sheet), ("viewport", viewport), ("plan_view", level), ("section_view", section), ("view_3d", 0)];
+    let dim = m
+        .add_dims(&[ddc_model::DimSpec {
+            level,
+            kind: ddc_model::DimKind::Linear,
+            refs: vec![ddc_model::DimRef::Point((0.0, 0.0)), ddc_model::DimRef::Point((3.0, 0.0))],
+            dir: (0.0, 0.0),
+            side: 1.0,
+            offset: 0.5,
+            tier: -1,
+            auto: false,
+        }])
+        .unwrap()[0];
+    let ids = [("material", material), ("sheet", sheet), ("viewport", viewport), ("plan_view", level), ("section_view", section), ("view_3d", 0), ("dim", dim)];
     (m, ids.to_vec())
 }
 

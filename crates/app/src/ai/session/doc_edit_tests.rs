@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Materials, sheets, viewports, views and analytical axes through `elem_set`: the value changes as
-//! its window writes it, and one undo puts it back.
+//! Materials, sheets, viewports, views, dimensions and analytical axes through `elem_set`: the
+//! value changes as its window or tool writes it, and one undo puts it back.
 use super::*;
 use crate::editor::Editor;
 use crate::geom_props::tests::fixture;
@@ -91,4 +91,47 @@ fn an_analytical_axis_is_edited_by_elem_set_as_the_axis_panel_commits_it() {
     assert_eq!(set_undo(&mut fx.ed, &r, "end", "[0, 0, 0.2]", move |m| adj(m).end).1, (0.0, 0.0, 0.2));
     let r = t(&fx.ed.model);
     assert_eq!(set_undo(&mut fx.ed, &r, "release_start", "pinned", move |m| adj(m).release_start).1, Some(AnRelease::Pinned));
+}
+
+#[test]
+fn a_dimension_is_found_set_and_deleted_by_the_ai_as_the_dimension_tool_does() {
+    use ddc_model::{DimKind, DimRef, DimSpec};
+    let mut fx = fixture();
+    let level = fx.ed.model.add_level("Doc D", 15.0).unwrap();
+    let spec = DimSpec {
+        level,
+        kind: DimKind::Linear,
+        refs: vec![DimRef::Point((0.0, 0.0)), DimRef::Point((4.0, 0.0))],
+        dir: (0.0, 0.0),
+        side: 1.0,
+        offset: 0.5,
+        tier: -1,
+        auto: false,
+    };
+    let id = fx.ed.model.add_dims(&[spec]).unwrap()[0];
+    let read = move |m: &Model| m.dims(level).unwrap().into_iter().find(|a| a.id == id).map(|a| (a.spec.offset, a.spec.side));
+    let t = format!("dim:{id}");
+    let mut r = PureRun::of_editor(&fx.ed, "dim_describe");
+    let o = r.call("elem_describe", &json!({"ref": t}));
+    assert!(!o.is_error && o.text.contains("offset") && o.text.contains("side"), "{}", o.text);
+    let o = r.call("get_element", &json!({"ref": t}));
+    assert!(!o.is_error, "{}", o.text);
+    assert_eq!(set_undo(&mut fx.ed, &t, "offset", "1.25", read).1, Some((1.25, 1.0)));
+    assert_eq!(set_undo(&mut fx.ed, &t, "side", "-1", read).1, Some((0.5, -1.0)));
+
+    let mut r = PureRun::of_editor(&fx.ed, "dim_update");
+    let o = r.call("update_elements", &json!({"title": "t", "target": {"refs": [t]}, "set": {"offset": 2}}));
+    assert!(!o.is_error, "{}", o.text);
+    r.apply(&mut fx.ed, &ddc_model::ValueSrc::new(ddc_model::SrcKind::Ai, 1_700_000_000)).unwrap();
+    assert_eq!(read(&fx.ed.model), Some((2.0, 1.0)), "update_elements moves the line");
+    fx.ed.model.undo().unwrap();
+    assert_eq!(read(&fx.ed.model), Some((0.5, 1.0)), "one undo puts the line back");
+
+    let mut r = PureRun::of_editor(&fx.ed, "dim_delete");
+    let o = r.call("delete_elements", &json!({"title": "t", "target": {"refs": [t]}}));
+    assert!(!o.is_error, "{}", o.text);
+    r.apply(&mut fx.ed, &ddc_model::ValueSrc::new(ddc_model::SrcKind::Ai, 1_700_000_000)).unwrap();
+    assert_eq!(read(&fx.ed.model), None, "the dimension is deleted");
+    fx.ed.model.undo().unwrap();
+    assert_eq!(read(&fx.ed.model), Some((0.5, 1.0)), "one undo brings it back");
 }
