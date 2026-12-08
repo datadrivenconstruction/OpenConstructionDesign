@@ -1,6 +1,7 @@
 [
  {
   "id": "mgr.underlays",
+  "dialog": true,
   "icon": "underlay",
   "mnemonic": null,
   "shortcuts": [],
