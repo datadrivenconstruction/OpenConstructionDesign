@@ -777,7 +777,11 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
             let q0 = (s.0 + d.0 * (centre - o.width / 2.0), s.1 + d.1 * (centre - o.width / 2.0));
             let q1 = (s.0 + d.0 * (centre + o.width / 2.0), s.1 + d.1 * (centre + o.width / 2.0));
             let line = lines.iter().find(|l| l.lv == r.lv && on_line(l.u, l.c, q0) && on_line(l.u, l.c, q1));
-            let Some(line) = line else { continue };
+            let Some(line) = line else {
+                let why = format!("no wall holds it: edge {} runs off the wall line it joins; align its ends", o.edge);
+                p.add(format!("{}.edge", o.path), why);
+                continue;
+            };
             let (t0, t1) = (dot(q0, line.u).min(dot(q1, line.u)), dot(q0, line.u).max(dot(q1, line.u)));
             let Some(piece) = line.pieces.iter().find(|pc| pc.0 <= t0 + EPS && t1 <= pc.1 + EPS) else {
                 p.add(format!("{}.offset", o.path), "it spans the joint of two walls: move it along the edge");

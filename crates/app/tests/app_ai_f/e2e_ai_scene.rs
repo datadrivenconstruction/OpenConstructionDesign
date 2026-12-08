@@ -278,6 +278,25 @@ fn overlapping_rooms_are_refused_with_the_room_they_overlap() {
     assert_eq!(counts(&ed), before, "nothing is written");
 }
 
+/// A door on an edge that merged into another wall line but runs off it is named, not dropped.
+#[test]
+fn a_door_whose_wall_line_is_not_found_is_a_problem() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let before = counts(&ed);
+    // B's south edge leans 0.9e-6 and starts 1.5 mm above y = 0: it joins A's line y = 0
+    // (angle and offset at its start within tolerance) while its middle lies off that line
+    let (y0, y1) = (0.0015, 0.0015 + 4.0 * 0.9e-6);
+    let b = json!([[1000.0, y0], [1004.0, y1], [1004.0, 4.0], [1000.0, 4.0]]);
+    let args = json!({"title": "Lean", "rooms": [
+        {"name": "A", "polygon": rect(0.0, 0.0, 4.0, 4.0)},
+        {"name": "B", "polygon": b, "doors": [{"edge": 0}]}
+    ]});
+    let (_s, reply, err) = call(&mut ed, args);
+    let text = reply.to_string();
+    assert!(err && text.contains("rooms[1].doors[0].edge"), "{text}");
+    assert_eq!(counts(&ed), before);
+}
+
 #[test]
 fn the_reply_lists_what_the_building_still_lacks() {
     let mut ed = Editor::new_in_memory().unwrap();
