@@ -803,6 +803,7 @@ fn start_save(a: &mut EditorApp, target: Option<PathBuf>) -> bool {
         return match r {
             Ok(()) => {
                 save_thumb(&target, &lines, logo.as_ref());
+                crate::collab::versions_win::after_save(&target);
                 finish_save(a, &target, lock, mark);
                 true
             }
@@ -825,6 +826,7 @@ fn start_save(a: &mut EditorApp, target: Option<PathBuf>) -> bool {
         })?;
         crate::drawing::store::check_file(&to, want, &missing)?;
         save_thumb(&to, &lines, logo.as_ref());
+        crate::collab::versions_win::after_save(&to);
         Ok(())
     });
     a.project_ui.job = Some(Running::Save(SaveJob {
@@ -1942,6 +1944,28 @@ mod tests {
         p
     }
 
+    /// Each save that changed the project keeps a version beside it; a save of the same content
+    /// keeps none.
+    #[test]
+    fn a_save_keeps_a_version_and_an_unchanged_save_none() {
+        let (mut a, d) = app("versions");
+        let p = saved_project(&mut a, &d, "project.ddc");
+        let one = ddc_model::versions::list(&p).unwrap();
+        assert_eq!(one.len(), 1, "the first save is kept");
+        assert!(one[0].path.starts_with(d.join(ddc_model::versions::BACKUP_DIR)));
+        assert!(start_save(&mut a, Some(p.clone())));
+        wait_for_job(&mut a);
+        assert_eq!(ddc_model::versions::list(&p).unwrap(), one, "same content: no second version");
+        add_level(&mut a, "mine", 3.0);
+        assert!(start_save(&mut a, None));
+        wait_for_job(&mut a);
+        let two = ddc_model::versions::list(&p).unwrap();
+        assert_eq!(two.len(), 2, "{two:?}");
+        assert_eq!(two[1], one[0]);
+        assert_eq!(two[0].hash, Some(ddc_model::versions::file_hash(&p).unwrap()));
+        let _ = std::fs::remove_dir_all(d);
+    }
+
     #[test]
     fn request_build_busy_returns_false() {
         let (mut a, _d) = app("buildbusy");
@@ -1984,6 +2008,28 @@ mod tests {
         assert!(a.project_ui.prompt.is_none());
         assert!(a.ed.walls.len() > 0);
         let _ = std::fs::remove_dir_all(d);
+    }
+
+    /// The assistant's open_sample runs the start screen's function: it asks over unsaved work
+    /// and, with nothing to lose, opens the whole sample (sheets, issues, rates).
+    #[test]
+    fn the_assistant_opens_the_sample_through_the_start_screen_function() {
+        use crate::ai::view_tools::ViewCmd;
+        let (mut a, d) = app("sample_ai");
+        add_level(&mut a, "mine", 3.0);
+        assert!(crate::ai::view_state::apply(&mut a, &ViewCmd::OpenSample).is_empty());
+        assert_eq!(a.project_ui.prompt, Some(Pending::Sample), "asks first");
+        assert!(has_level(&a, "mine"), "nothing replaced before the answer");
+        a.project_ui.prompt = None;
+        forget_pending(&mut a);
+        let (mut b, d0) = app("sample_ai0");
+        crate::ai::view_state::apply(&mut b, &ViewCmd::OpenSample);
+        assert!(b.project_ui.prompt.is_none());
+        assert_eq!(b.ed.model.topic_all().unwrap().len(), 3);
+        assert!(b.ed.model.sheets().unwrap().len() >= 5);
+        assert!(!b.ed.is_dirty() && b.ed.project.path().is_none());
+        let _ = std::fs::remove_dir_all(d);
+        let _ = std::fs::remove_dir_all(d0);
     }
 
     /// The sample during a background save: refused, so the save cannot bind it to the file.

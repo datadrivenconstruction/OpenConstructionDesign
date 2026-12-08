@@ -23,5 +23,18 @@
  "help_sample.garage_mass": "Garage mass",
  "help_sample.landscaping": "Landscaping",
  "help_sample.fire_rating": "Fire rating",
- "help_sample.other": "Other"
+ "help_sample.other": "Other",
+ "help_sample.sheet_elevations": "Elevations",
+ "help_sample.sheet_section": "Section",
+ "help_sample.sheet_schedules": "Schedules",
+ "help_sample.elev_north": "North elevation",
+ "help_sample.elev_south": "South elevation",
+ "help_sample.elev_east": "East elevation",
+ "help_sample.elev_west": "West elevation",
+ "help_sample.issue_1": "Render crack by the entrance",
+ "help_sample.issue_1_text": "Hairline crack in the render beside the entrance door. Check the lintel and seal the crack before painting.",
+ "help_sample.issue_2": "Kitchen window sill height",
+ "help_sample.issue_2_text": "The sill is at 0.9 m, the same height as the planned worktop. Raise the sill to 1.05 m or move the worktop.",
+ "help_sample.issue_3": "Terrace column footings",
+ "help_sample.issue_3_text": "The terrace columns have no footings in the model yet. Size them with the structural engineer."
 }

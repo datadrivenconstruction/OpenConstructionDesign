@@ -5,5 +5,12 @@
  "first_card.card.step3": "In XLSX-Tabelle bearbeiten, Vorschau prüfen, Anwenden",
  "first_card.card.spreadsheet": "In XLSX-Tabelle bearbeiten",
  "first_card.card.skip": "Überspringen",
- "first_card.card.done": "Erledigt: Modell und Arbeitsmappe stimmen überein"
+ "first_card.card.done": "Erledigt: Modell und Arbeitsmappe stimmen überein",
+ "first_card.card.pdf": "Blatt als PDF",
+ "first_card.card.pdf_hint": "Blatt 1, den Grundriss Erdgeschoss, als PDF-Datei speichern",
+ "first_card.card.estimate": "Kalkulation als XLSX",
+ "first_card.card.estimate_hint": "Die Kostenschätzung aller Schichten mit Mengen je Geschoss als XLSX-Arbeitsmappe speichern",
+ "first_card.card.estimate_file": "Kalkulation",
+ "first_card.card.saved": "{file} gespeichert",
+ "first_card.card.failed": "Speichern nicht möglich: {e}"
 }
