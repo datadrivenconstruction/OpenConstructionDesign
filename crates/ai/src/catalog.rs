@@ -3156,10 +3156,10 @@ mod tests {
             // a parameter or type change replaces the value that was there
             "elem_set",
             "elem_set_type",
-            // a terrain edit moves or removes survey points and replaces the boundary
-            "edit_terrain",
             // a type edit replaces what the type held
             "edit_type",
+            // a terrain edit moves or removes survey points and replaces the boundary
+            "edit_terrain",
             // a place may lose its own setting; a fact replaces the one before
             "scope_set_intent",
             "scope_set_fact",

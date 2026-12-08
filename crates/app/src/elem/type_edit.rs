@@ -206,9 +206,9 @@ fn value_of(s: &str) -> Option<Value> {
     if s.is_empty() {
         return None;
     }
-    Some(match s.parse::<f64>() {
-        Ok(x) if x.is_finite() => Value::Real(x),
-        _ => Value::Text(s.to_string()),
+    Some(match ddc_ui::numparse::parse(s, crate::units::ui_decimal_mark()) {
+        Ok(x) => Value::Real(x),
+        Err(_) => Value::Text(s.to_string()),
     })
 }
 
