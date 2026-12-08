@@ -6,7 +6,7 @@
 use crate::convo::Mode;
 use crate::provider::ToolSchema;
 use crate::schema::{
-    arr, arr_max, bool_, desc, enum_, int, int_range, map, num, obj, one_of, opt, shown, str_,
+    arr, arr_max, bool_, desc, enum_, int, int_range, map, num, obj, one_of, opt, pair, shown, str_,
     str_max, Schema,
 };
 use ddc_gen::project::{self, limits::*};
@@ -689,7 +689,7 @@ fn connect_members() -> Schema {
 }
 
 fn xy(what: &'static str) -> Schema {
-    desc(what, arr_max(num(), 2))
+    desc(what, pair(num()))
 }
 
 fn copy_flag() -> Schema {
@@ -968,8 +968,8 @@ const AUTHOR_SCENE_HELP: &str = "Plan: a building or part, one undo step. Levels
 
 fn author_scene() -> Schema {
     let lv = || opt(str_max(80));
-    let ring = || arr_max(arr_max(num(), 2), 64);
-    let at = || arr_max(num(), 2);
+    let ring = || arr_max(pair(num()), 64);
+    let at = || pair(num());
     let opening = || {
         opt(arr_max(
             obj(vec![
@@ -1096,7 +1096,7 @@ fn add_revision_cloud() -> Schema {
         ("title", title()),
         ("why", why()),
         ("revision", desc("Revision of the project's list (issued on the sheets): its mark such as B, or its description", str_max(80))),
-        ("ring", desc("Outline around the change [[x, y], ...] m in the view, 3 or more points; the cloud's arcs bulge outward", arr_max(arr_max(num(), 2), 200))),
+        ("ring", desc("Outline around the change [[x, y], ...] m in the view, 3 or more points; the cloud's arcs bulge outward", arr_max(pair(num()), 200))),
         ("level", opt(level_ref())),
         ("view", opt(desc("section:ID or drafting:ID for those views; default the plan of level", str_max(40)))),
     ])
@@ -1197,7 +1197,7 @@ fn edit_circuit() -> Schema {
 }
 
 fn create_terrain() -> Schema {
-    let xy = || arr_max(num(), 2);
+    let xy = || pair(num());
     obj(vec![
         ("title", title()),
         ("why", why()),
@@ -1226,7 +1226,7 @@ fn edit_terrain() -> Schema {
         ("indices", opt(desc("move_points, delete_points: point numbers", arr_max(int_range(0, u32::MAX as i64), crate::limits::TERRAIN_POINTS.hi() as usize)))),
         ("to", opt(desc("move_points: new positions [[x, y, z], ...] m, one per index", pts(crate::limits::TERRAIN_POINTS.hi() as usize)))),
         ("by", opt(desc("move_points: offset [dx, dy] or [dx, dy, dz] m for every index", arr_max(num(), 3)))),
-        ("boundary", opt(desc("set_boundary: plan outline [[x, y], ...] m, 3 or more", arr_max(arr_max(num(), 2), 500)))),
+        ("boundary", opt(desc("set_boundary: plan outline [[x, y], ...] m, 3 or more", arr_max(pair(num()), 500)))),
     ])
 }
 
@@ -1412,7 +1412,7 @@ fn attachments_read() -> Schema {
         ("id", desc("Attachment id from attachments_list", int())),
         ("page", opt(desc("First page, 1-based", int_range(1, 100_000)))),
         ("pages", opt(desc("How many pages from `page`", int_range(1, 10)))),
-        ("rows", opt(desc("Table rows [from, to], 1-based, at most 500", arr_max(int(), 2)))),
+        ("rows", opt(desc("Table rows [from, to], 1-based, at most 500", pair(int())))),
     ])
 }
 
@@ -1424,7 +1424,7 @@ fn underlay_trace() -> Schema {
         ("page", opt(desc("PDF page, 1-based", int_range(1, 100_000)))),
         ("scale", opt(desc("N of the sheet scale 1:N (PDF only)", num()))),
         ("level", opt(desc("Level id; the current level when left out", int()))),
-        ("offset", opt(desc("[x, y] shift in metres", arr_max(num(), 2)))),
+        ("offset", opt(desc("[x, y] shift in metres", pair(num())))),
         ("min_confidence", opt(desc("Skip walls traced with less confidence, 0..1 (default 0.5)", num()))),
     ])
 }
@@ -1461,10 +1461,10 @@ fn plan_from_image() -> Schema {
         ("plan", opt(desc("Your reading, in metres: origin at the axis of the lower-left outer corner, x right, y up", plan_reading()))),
         ("rooms", opt(desc(
             "Room labels read on the picture",
-            arr_max(obj(vec![("name", str_max(100)), ("number", opt(str_max(20))), ("at", arr_max(num(), 2))]), 200),
+            arr_max(obj(vec![("name", str_max(100)), ("number", opt(str_max(20))), ("at", pair(num()))]), 200),
         ))),
         ("level", opt(desc("Level id; the current level when left out", int()))),
-        ("offset", opt(desc("[x, y] shift in metres", arr_max(num(), 2)))),
+        ("offset", opt(desc("[x, y] shift in metres", pair(num())))),
         ("min_confidence", opt(desc("Leave reads with less confidence to check, 0..1 (default 0.5)", num()))),
     ])
 }
@@ -1560,7 +1560,7 @@ fn scope_set_fact() -> Schema {
         ("on", scope_place()),
         ("name", str_max(120)),
         ("value", opt(str_max(400))),
-        ("range", opt(desc("[low, high] when only a range is known", arr_max(num(), 2)))),
+        ("range", opt(desc("[low, high] when only a range is known", pair(num())))),
         ("unit", opt(str_max(40))),
         ("moment", opt(enum_(&["before", "after"]))),
         ("source", enum_(&["extracted", "assumed"])),
@@ -1910,7 +1910,7 @@ fn project_spec() -> Schema {
                 ]),
             )),
         ),
-        ("origin", opt(desc("[x, y] of the south-west corner, m", arr_max(num(), 2)))),
+        ("origin", opt(desc("[x, y] of the south-west corner, m", pair(num())))),
         ("design", opt(desc("Architectural intent; fill it for a contemporary result; field notes: help design_fields", design()))),
         (
             "features",
@@ -1952,7 +1952,7 @@ fn design() -> Schema {
     let level = obj(vec![
         ("from", int()),
         ("setback", num_in("Inset, m", &fpd::LEVEL_SETBACK)),
-        ("offset", opt(desc(format!("[dx, dy] m {}", fpd::LEVEL_OFFSET.range()), arr_max(num(), 2)))),
+        ("offset", opt(desc(format!("[dx, dy] m {}", fpd::LEVEL_OFFSET.range()), pair(num())))),
         ("rotation", opt(desc("deg ccw", num()))),
     ]);
     obj(vec![
@@ -2036,7 +2036,7 @@ fn plan_station() -> Schema {
 }
 
 fn generate_block() -> Schema {
-    let ring = || arr_max(arr_max(num(), 2), 64);
+    let ring = || arr_max(pair(num()), 64);
     let plot = obj(vec![
         ("id", opt(desc("Plot name such as A3; default its number", str_()))),
         ("ring", desc("Plot outline [[x, y], ...] m", ring())),
@@ -2093,7 +2093,7 @@ fn lock_targets() -> Schema {
         ("rule", opt(str_())),
         ("storey", opt(int_range(0, 39))),
         ("room", opt(desc("Room number on the storey", str_()))),
-        ("zone", opt(desc("[[x, y], ...] m on the storey", arr_max(arr_max(num(), 2), 64)))),
+        ("zone", opt(desc("[[x, y], ...] m on the storey", arr_max(pair(num()), 64)))),
         ("keep", opt(enum_(&["geometry", "program"]))),
     ]);
     arr_max(t, 20)
@@ -2480,7 +2480,7 @@ fn route_mep() -> Schema {
         ("variant", opt(desc("0 shortest, 1 fewest fittings, 2 along grid axes; default the best", int_range(0, 2)))),
         ("friction_pa_m", opt(desc("Air ducts: size by equal friction at this rate, Pa/m (typ. 0.8-1.2); default by velocity", num()))),
         ("insulation_mm", opt(desc("Air ducts: insulation thickness, mm; widens the clearance", num()))),
-        ("plenum", opt(desc("Air ducts: [ceiling_z, top_z] absolute m; mains stay in the ceiling void, drops reach the terminals", arr_max(num(), 2)))),
+        ("plenum", opt(desc("Air ducts: [ceiling_z, top_z] absolute m; mains stay in the ceiling void, drops reach the terminals", pair(num())))),
     ])
 }
 
@@ -3071,6 +3071,18 @@ mod tests {
 
     fn spec(name: &str) -> &'static ToolSpec {
         find(name).unwrap_or_else(|| panic!("no tool {name}"))
+    }
+
+    #[test]
+    fn a_point_is_refused_unless_it_has_both_coordinates() {
+        let s = spec("create_section");
+        let call = |a: J| json!({"title": "t", "a": a, "b": [5, 0]});
+        assert_eq!(validate(s, &call(json!([0, 0]))), Ok(()));
+        for short in [json!([0]), json!([])] {
+            let e = validate(s, &call(short.clone())).expect_err("a short point is refused");
+            assert!(e.contains("at least 2"), "{short}: {e}");
+        }
+        assert!(validate(s, &call(json!([0, 0, 0]))).is_err());
     }
 
     #[test]
