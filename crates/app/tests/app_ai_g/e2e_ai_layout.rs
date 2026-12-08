@@ -114,6 +114,36 @@ fn a_narrow_room_is_flagged_by_min_width() {
 }
 
 #[test]
+fn a_wall_that_meets_nothing_is_named_at_both_ends() {
+    let mut f = flat(true);
+    let l = f.ed.level;
+    let loose = add_wall(&mut f.ed, l, (10.0, 0.0), (12.0, 0.0));
+    let r = check(&mut f.ed, json!({}));
+    let ends: Vec<&J> = r["findings"].as_array().unwrap().iter().filter(|x| x["rule"] == "wall_end_free").collect();
+    assert_eq!(ends.len(), 2, "{r}");
+    assert!(ends.iter().all(|x| x["refs"] == json!([format!("wall:{loose}")])), "{r}");
+    assert_eq!(r["total"], json!(2), "only the loose wall is found: {r}");
+}
+
+#[test]
+fn a_storey_without_a_stair_is_named_and_a_stair_ends_the_finding() {
+    let mut f = flat(true);
+    let up = add_level(&mut f.ed, "Up", 3.0);
+    for (p, q) in [((0.0, 0.0), (4.0, 0.0)), ((4.0, 0.0), (4.0, 4.0)), ((4.0, 4.0), (0.0, 4.0)), ((0.0, 4.0), (0.0, 0.0))] {
+        add_wall(&mut f.ed, up, p, q);
+    }
+    let r = check(&mut f.ed, json!({}));
+    let named: Vec<&J> = r["findings"].as_array().unwrap().iter().filter(|x| x["rule"] == "level_no_stair").collect();
+    assert_eq!(named.len(), 1, "{r}");
+    assert_eq!(named[0]["level"], json!(up), "{r}");
+    let ground = f.ed.level;
+    f.ed.model.add_stair(&ddc_model::StairSpec::straight(ground, up, (1.0, 1.0), 0.0)).unwrap();
+    f.ed.reload().unwrap();
+    let r = check(&mut f.ed, json!({}));
+    assert!(!rules(&r).contains(&"level_no_stair".to_string()), "{r}");
+}
+
+#[test]
 fn an_unknown_level_is_refused() {
     let mut ed = Editor::new_in_memory().unwrap();
     let (_s, provider) = run(&mut ed, vec![tool("check_layout", json!({"level": 9999}))]);
