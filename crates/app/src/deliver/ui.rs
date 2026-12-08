@@ -349,14 +349,13 @@ fn review_body(ui: &mut egui::Ui, ru: bool, r: &mut Review, acts: &mut Vec<Act>)
     ui.add_space(space::SM);
     let dir = r.target.dir.display().to_string();
     widgets::prop_row(ui, &th, &t("deliver.folder"), |ui| {
-        ui.horizontal(|ui| {
-            if Button::quiet(&t("deliver.change")).small().show(ui, &th).clicked() {
-                acts.push(Act::Pick);
-            }
-            let c = th.sem().text_primary;
-            widgets::elided_label(ui, &dir, th.font(Role::Body), c);
-        });
+        if Button::quiet(&t("deliver.change")).small().show(ui, &th).clicked() {
+            acts.push(Act::Pick);
+        }
     });
+    // the whole path on its own lines: a cut one hides which folder gets the files
+    let path = RichText::new(&dir).font(th.font(Role::Body)).color(th.sem().text_primary);
+    ui.add(egui::Label::new(path).wrap());
     let old = r.target.replaces(&r.outputs);
     if !old.is_empty() {
         let names: Vec<String> = old
