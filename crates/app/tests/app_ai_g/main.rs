@@ -22,6 +22,7 @@ mod e2e_ai_layout;
 mod e2e_ai_lines;
 mod e2e_ai_h03_plant;
 mod e2e_ai_materials;
+mod e2e_ai_opening_array;
 mod e2e_ai_modify;
 mod e2e_ai_modify_mass;
 mod e2e_ai_plant;
