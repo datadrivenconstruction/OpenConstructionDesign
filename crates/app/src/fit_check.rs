@@ -196,19 +196,6 @@ pub fn screen(fit: &Fit, edits: &[Edit]) -> Vec<Refused> {
     }
 }
 
-/// A wall edit alone, checked as the batch screen checks it: refused when a hosted opening
-/// would no longer fit. The Properties rows and the assistant refuse the same sizes.
-pub fn refuse_misfit(m: &Model, e: &Edit) -> Result<(), ddc_model::Error> {
-    let Ok(fit) = Fit::load(m) else { return Ok(()) };
-    match screen(&fit, std::slice::from_ref(e)).into_iter().next() {
-        Some(r) => {
-            let why = r.why.text(crate::ui_is_ru(), crate::units::active_units());
-            Err(ddc_model::Error::Invalid(format!("wall {}: {why}", r.id)))
-        }
-        None => Ok(()),
-    }
-}
-
 /// Whether the batch has an edit these checks look at.
 pub fn touches(edits: &[Edit]) -> bool {
     edits

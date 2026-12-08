@@ -251,9 +251,7 @@ pub(crate) fn wall_edit(m: &mut Model, id: i64, f: impl FnOnce(&mut WallSpec)) -
     let mut spec = wall_spec(m, id)?;
     f(&mut spec);
     let bulge = m.wall_bulge(id)?;
-    let edit = Edit::Wall { id, spec, bulge };
-    crate::fit_check::refuse_misfit(m, &edit)?;
-    m.apply_edits(&[edit])
+    m.apply_edits(&[Edit::Wall { id, spec, bulge }])
 }
 
 fn opening_edit(m: &mut Model, id: i64, f: impl FnOnce(&mut OpeningSpec)) -> Result<(), Error> {
