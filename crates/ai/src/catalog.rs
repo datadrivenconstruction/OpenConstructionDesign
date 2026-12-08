@@ -3373,6 +3373,7 @@ mod tests {
         "set_material",
         "elem_set",
         "elem_set_type",
+        "edit_type",
         "measure_save",
         "scope_set_intent",
         "scope_set_fact",
