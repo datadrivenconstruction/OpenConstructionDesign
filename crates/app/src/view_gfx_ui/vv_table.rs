@@ -335,6 +335,35 @@ mod tests {
         edges_match(&FILTER_COLS, "t.flts", true);
     }
 
+    fn elided(s: &egui::Shape, out: &mut Vec<String>) {
+        match s {
+            egui::Shape::Text(t) if t.galley.elided => out.push(t.galley.text().to_string()),
+            egui::Shape::Vec(v) => v.iter().for_each(|x| elided(x, out)),
+            _ => {}
+        }
+    }
+
+    /// The grid knows its column widths only from the frame before; the header must not take
+    /// the first frame's guessed edges and cut its names in the frames that follow.
+    #[test]
+    fn no_header_name_is_cut_in_any_frame() {
+        for (cols, tag) in [(&CAT_COLS[..], "t.cut.cats"), (&FILTER_COLS[..], "t.cut.flts")] {
+            for ru in [false, true] {
+                let ctx = crate::layout_contract::font_ctx();
+                let mut th = Theme::new(Mode::Dark, Density::Compact);
+                for frame in 0..4 {
+                    let out = ctx.run(screen(), |c| {
+                        let _ = th.apply(c);
+                        draw(c, tag, cols, ru, 30);
+                    });
+                    let mut cut = vec![];
+                    out.shapes.iter().for_each(|c| elided(&c.shape, &mut cut));
+                    assert!(cut.is_empty(), "{tag} ru={ru} frame {frame}: cut {cut:?}");
+                }
+            }
+        }
+    }
+
     fn texts(s: &egui::Shape, out: &mut Vec<String>) {
         match s {
             egui::Shape::Text(t) => out.push(t.galley.text().to_string()),
