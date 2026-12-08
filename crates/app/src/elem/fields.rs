@@ -1182,6 +1182,54 @@ fn run_link_set(m: &mut Model, id: i64, end: u8, t: &str) -> Result<(), Error> {
     }
 }
 
+const WALL_LOCATION: &str = "center, exterior or interior: the face (exterior is the first layer) the axis runs on, or the first layer's offset from the axis in m; the wall stays where it is, its axis moves";
+
+/// Total thickness of the wall's layers and its first-layer offset (None is centred).
+fn wall_location_of(m: &Model, id: i64) -> Result<(WallSpec, f64, f64), Error> {
+    let s = wall_spec(m, id)?;
+    let total: f64 = m.wall_type_layers_full(s.wall_type)?.iter().map(|l| l.thickness).sum();
+    let o = s.offset0.unwrap_or(-total / 2.0);
+    Ok((s, total, o))
+}
+
+fn wall_location_get(m: &Model, id: i64) -> Result<String, Error> {
+    let (_, total, o) = wall_location_of(m, id)?;
+    Ok(match o {
+        o if (o + total / 2.0).abs() < 1e-9 => "center".into(),
+        o if o.abs() < 1e-9 => "exterior".into(),
+        o if (o + total).abs() < 1e-9 => "interior".into(),
+        o => o.text(),
+    })
+}
+
+fn wall_location_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
+    let (s, total, o) = wall_location_of(m, id)?;
+    let to = match t.trim().to_lowercase().as_str() {
+        "center" | "centre" => -total / 2.0,
+        "exterior" => 0.0,
+        "interior" => -total,
+        _ => read::<f64>(t).map_err(|_| Error::Invalid(format!("'{}': {WALL_LOCATION}", t.trim())))?,
+    };
+    if (to - o).abs() < 1e-9 {
+        return Ok(());
+    }
+    if m.wall_bulge(id)?.abs() > 1e-12 {
+        return bad("an arc wall keeps its location line: straighten it first");
+    }
+    let (dx, dy) = (s.b.0 - s.a.0, s.b.1 - s.a.1);
+    let len = dx.hypot(dy);
+    if len < 1e-9 {
+        return bad("a wall without length has no location line");
+    }
+    // the body stays: the axis moves along the left normal by the old offset less the new one
+    let (nx, ny) = (-dy / len * (o - to), dx / len * (o - to));
+    wall_edit(m, id, |w| {
+        w.a = (w.a.0 + nx, w.a.1 + ny);
+        w.b = (w.b.0 + nx, w.b.1 + ny);
+        w.offset0 = Some(to);
+    })
+}
+
 fn run_dn_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
     let mut s = m.mep_run(id)?;
     let dn: u32 = read(t)?;
@@ -1436,6 +1484,7 @@ pub static FIELDS: &[Field] = &[
             m.set_wall_top_profile(id, top.as_deref())
         }),
     field!("wall", "top", "text", wall::TOP, [], wall::top_get, wall::top_set),
+    field!("wall", "location", "text", WALL_LOCATION, [], wall_location_get, wall_location_set),
     field!("wall", "top_offset", "length", "m above the top level", [], wall::top_offset_get, wall::top_offset_set),
     field!("wall", "base", "text", "level, or slab <id> the base stands on", [], wall::base_get, wall::base_set),
     field!("wall", "profile", "ring", "m, [[along,height],...] in the wall's elevation; none; gable or slope with a rise in m", [],
