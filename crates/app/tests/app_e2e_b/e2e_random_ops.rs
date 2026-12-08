@@ -586,8 +586,10 @@ fn column(r: &mut Rng, fx: &Fx) -> ColumnSpec {
 }
 
 fn beam(r: &mut Rng, fx: &Fx) -> BeamSpec {
+    top_level: None,
     let a = pt(r);
     BeamSpec {
+        top_level: None,
         level: fx.l2,
         member_type: fx.bt,
         a: (a.0, a.1, 0.0),

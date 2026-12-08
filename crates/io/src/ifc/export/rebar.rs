@@ -402,6 +402,7 @@ mod tests {
             .add_member_type("B", &MemberShape::Rect { b: 0.3, h: 0.5 }, "Concrete")
             .unwrap();
         m.add_beam(&BeamSpec {
+            top_level: None,
             level: l0,
             member_type: bt,
             a: (0.0, 0.0, 3.0),
@@ -455,6 +456,7 @@ mod tests {
         }
         let b = m
             .add_beam(&BeamSpec {
+                top_level: None,
                 level: l0,
                 member_type: bt,
                 a: (0.0, 0.0, 3.0),

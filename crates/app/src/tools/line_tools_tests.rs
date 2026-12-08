@@ -27,6 +27,7 @@ fn add(ed: &mut Editor, kind: &'static str, a: P, b: P, wall: Option<i64>) -> i6
             "beam" => {
                 let member_type = m.add_member_type("R test", &shape, "Concrete")?;
                 m.add_beam(&BeamSpec {
+                    top_level: None,
                     level,
                     member_type,
                     a: (a.0, a.1, 3.0),

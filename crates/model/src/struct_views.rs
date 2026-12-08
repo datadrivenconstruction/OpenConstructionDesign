@@ -341,6 +341,7 @@ mod tests {
         let bt = m.add_catalog_member_type("IPE 300").unwrap();
         let b = m
             .add_beam(&BeamSpec {
+                top_level: None,
                 level: l,
                 member_type: bt,
                 a: (0.0, 0.0, 3.0),

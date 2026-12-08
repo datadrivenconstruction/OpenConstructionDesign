@@ -212,6 +212,7 @@ fn gen(r: &mut Rng, m: &Model, b: &Base) -> Op {
     let beam = |r: &mut Rng| {
         let a = p(r);
         BeamSpec {
+            top_level: None,
             level: b.l2,
             member_type: b.bt,
             a: (a.0, a.1, 0.0),

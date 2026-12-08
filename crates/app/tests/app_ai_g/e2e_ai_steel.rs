@@ -39,6 +39,7 @@ fn gazebo() -> (Editor, i64, Vec<i64>, Vec<i64>) {
         .collect();
     let cols = m.add_columns(&cs).unwrap();
     let beam = |t: i64, a: (f64, f64, f64), b: (f64, f64, f64)| BeamSpec {
+        top_level: None,
         level: l0,
         member_type: t,
         a,
@@ -148,6 +149,7 @@ fn mixed() -> (Editor, i64, Vec<i64>, Vec<i64>) {
     };
     let cols = m.add_columns(&[col(post_t, (0.0, 0.0)), col(col_t, (8.0, 0.0)), col(post_t, (0.0, 6.0))]).unwrap();
     let beam = |t: i64, a: (f64, f64, f64), b: (f64, f64, f64)| BeamSpec {
+        top_level: None,
         level: l0,
         member_type: t,
         a,

@@ -54,7 +54,9 @@ fn portal() -> Portal {
 }
 
 fn beam(level: i64, t: i64, a: (f64, f64, f64), b: (f64, f64, f64)) -> BeamSpec {
+    top_level: None,
     BeamSpec {
+        top_level: None,
         level,
         member_type: t,
         a,

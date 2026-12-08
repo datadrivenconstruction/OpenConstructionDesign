@@ -1264,6 +1264,7 @@ pub(in crate::ifc) fn commit_with_ctl(
             }
             None => {
                 let s = ddc_model::BeamSpec {
+                    top_level: None,
                     level: lv[m.level],
                     member_type: mt,
                     a: (m.a[0], m.a[1], m.a[2] - elev),

@@ -209,6 +209,7 @@ fn rich(m: &mut Model) -> Rich {
     let col = m.add_column(&column(lv, mt, 20.0, 20.0)).unwrap();
     let beam = m
         .add_beam(&BeamSpec {
+            top_level: None,
             level: lv,
             member_type: mt,
             a: (30.0, 0.0, 3.0),

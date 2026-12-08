@@ -248,6 +248,7 @@ const SPECS: &[Spec] = &[
         t: "beam",
         id: ID,
         levels: L,
+        tops: &["top_level"],
         dicts: &[("mtype", "member_type")],
         xy: AB,
         ..B

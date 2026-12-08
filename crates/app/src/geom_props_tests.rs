@@ -213,6 +213,7 @@ pub(crate) fn fixture() -> Fx {
     };
     ids.insert("col", m.add_column(&column).unwrap());
     let beam = BeamSpec {
+        top_level: None,
         level: lv,
         member_type: mt,
         a: (44.0, 0.0, 2.75),

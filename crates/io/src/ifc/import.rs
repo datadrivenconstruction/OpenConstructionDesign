@@ -3765,6 +3765,7 @@ fn exact_member(
             )
         }
         "beam" if v.len() == 12 => MemberExact::Beam(BeamSpec {
+            top_level: None,
             level: 0,
             member_type: 0,
             a: (req(0)?, req(1)?, req(2)?),

@@ -29,6 +29,7 @@ fn frame() -> (Model, i64) {
     };
     m.add_columns(&[col(post_t, (0.0, 0.0)), col(col_t, (8.0, 0.0))]).unwrap();
     let beam = |t: i64, a: (f64, f64, f64), b: (f64, f64, f64)| BeamSpec {
+        top_level: None,
         level: l0,
         member_type: t,
         a,

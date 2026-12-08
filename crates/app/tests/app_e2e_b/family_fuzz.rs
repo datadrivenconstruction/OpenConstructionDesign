@@ -120,7 +120,9 @@ fn setup(ed: &mut Editor) -> Setup {
 }
 
 fn beam_spec(level: i64, mt: i64, x: f64, y: f64) -> BeamSpec {
+    top_level: None,
     BeamSpec {
+        top_level: None,
         level,
         member_type: mt,
         a: (x, y, 2.75),

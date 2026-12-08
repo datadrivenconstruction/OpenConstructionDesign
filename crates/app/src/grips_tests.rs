@@ -158,6 +158,7 @@ fn column_beam_move_rotate_ends() {
     assert!((s.rotation - std::f64::consts::FRAC_PI_2).abs() < 1e-12);
     let b =
         t.m.add_beam(&BeamSpec {
+            top_level: None,
             level: t.top,
             member_type: mt,
             a: (0.0, 0.0, 0.0),
@@ -425,7 +426,9 @@ fn near2(a: (f64, f64), b: (f64, f64)) -> bool {
 }
 
 fn beam_spec(t: &M, mt: i64) -> BeamSpec {
+    top_level: None,
     BeamSpec {
+        top_level: None,
         level: t.top,
         member_type: mt,
         a: (0.0, 0.0, 0.0),

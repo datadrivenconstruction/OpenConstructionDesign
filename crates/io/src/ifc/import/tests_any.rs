@@ -1475,6 +1475,7 @@ fn export_writes_members_roofs_ceilings_and_meshes_and_reimports_them_exactly() 
     };
     m.add_column(&col).unwrap();
     let beam = BeamSpec {
+        top_level: None,
         level,
         member_type: ibeam,
         a: (0.0, 0.0, 3.0),

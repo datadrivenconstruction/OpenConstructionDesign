@@ -208,6 +208,7 @@ fn structure(ed: &mut Editor) -> Result<(), String> {
         .map_err(e)?;
     }
     let beam = |a: (f64, f64), b: (f64, f64)| BeamSpec {
+        top_level: None,
         level,
         member_type: bt,
         a: (a.0, a.1, 3.6),

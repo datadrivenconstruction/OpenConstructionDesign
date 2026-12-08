@@ -76,6 +76,7 @@ fn fixture() -> (Model, Fx) {
         .unwrap();
     let beam = m
         .add_beam(&BeamSpec {
+            top_level: None,
             level: l2,
             member_type: mt,
             a: (0.0, 2.0, 0.0),

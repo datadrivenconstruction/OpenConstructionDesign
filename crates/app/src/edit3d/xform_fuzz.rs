@@ -129,6 +129,7 @@ impl Fx {
         let beam = ed
             .model
             .add_beam(&BeamSpec {
+                top_level: None,
                 level,
                 member_type: mt,
                 a: (p.0, p.1, 3.0),

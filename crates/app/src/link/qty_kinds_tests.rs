@@ -197,6 +197,7 @@ fn quantities_of_the_kinds_the_editor_makes() {
         .collect();
     make!("steel columns", m.add_columns(&cs));
     let beam = |t: i64, a: (f64, f64, f64), b: (f64, f64, f64)| BeamSpec {
+        top_level: None,
         level: lv,
         member_type: t,
         a,

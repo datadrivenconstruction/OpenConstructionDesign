@@ -128,6 +128,7 @@ mod tests {
             .unwrap();
         let beam = m
             .add_beam(&BeamSpec {
+                top_level: None,
                 level: l0,
                 member_type: t,
                 a: (0.0, 0.0, 3.0),

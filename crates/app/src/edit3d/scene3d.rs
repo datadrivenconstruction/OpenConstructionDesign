@@ -1267,6 +1267,7 @@ mod tests {
     #[test]
     fn beam_fallback_body_follows_roll() {
         let spec = ddc_model::BeamSpec {
+            top_level: None,
             level: 1,
             member_type: 0,
             a: (0.0, 0.0, 3.0),

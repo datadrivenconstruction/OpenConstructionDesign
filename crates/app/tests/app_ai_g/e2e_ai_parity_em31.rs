@@ -41,6 +41,7 @@ fn fixture() -> (Editor, Ids) {
     let m = &mut ed.model;
     let mt = m.add_catalog_member_type("R 400x400").unwrap();
     let beam = BeamSpec {
+        top_level: None,
         level,
         member_type: mt,
         a: (5.0, 0.0, 2.75),

@@ -237,7 +237,9 @@ fn column() -> ColumnSpec {
 }
 
 fn beam() -> BeamSpec {
+    top_level: None,
     BeamSpec {
+        top_level: None,
         level: 1,
         member_type: 1,
         a: (0., 0., 3.),
