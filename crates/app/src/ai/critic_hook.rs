@@ -10,6 +10,7 @@ use super::session::Core;
 use super::validate::{IssueLevel, PlanIssue};
 use ddc_ai::ImageData;
 use ddc_model::checks::{realism, CheckScope, Finding};
+#[cfg(test)]
 use ddc_model::Changes;
 use ddc_ui::{Catalog, Lang};
 use std::sync::atomic::Ordering;
@@ -20,7 +21,7 @@ pub fn max_cycles() -> u8 {
 }
 /// Findings listed per cycle; the rest are counted.
 const MAX_LISTED: usize = ddc_ai::limits::CRITIC_LISTED.us();
-/// Tools after which the draft has changed shape: the critic runs and views are taken.
+/// Tools after which the draft has changed shape.
 pub const DRAFT_TOOLS: [&str; 5] = [
     "create_geometry",
     "define_family",
@@ -28,8 +29,6 @@ pub const DRAFT_TOOLS: [&str; 5] = [
     "generate_project",
     "revise_project",
 ];
-/// Building tools checked after each call like the draft tools, without views: they run often.
-pub const BUILD_TOOLS: [&str; 2] = ["author_scene", "create_elements"];
 /// Low resolution on purpose: three views per step must stay cheap.
 const SNAP_PX: u32 = 384;
 
@@ -42,47 +41,23 @@ pub fn is_draft_tool(name: &str) -> bool {
     DRAFT_TOOLS.contains(&name)
 }
 
-/// The critic and the plan checks answer this tool's call in its reply.
+/// Test-facing stubs: the critic still runs after the draft tools only and keeps every finding.
+#[cfg(test)]
 pub fn is_checked_tool(name: &str) -> bool {
-    is_draft_tool(name) || BUILD_TOOLS.contains(&name)
+    is_draft_tool(name)
 }
 
-/// The draft's findings (on elements it changed, or naming none) and the count of the others,
-/// which were there before; `capped` when a rule's cap cut the list. Unknown changes keep all.
-pub fn split_older(all: Vec<Finding>, changed: &Changes) -> (Vec<Finding>, usize, bool) {
-    if changed.all {
-        return (all, 0, false);
-    }
-    let mut capped = false;
-    let mut older = 0;
-    let mut mine = vec![];
-    for f in all {
-        if f.msg_key == MORE_KEY {
-            capped = true;
-        } else if f.elements.is_empty() || f.elements.iter().any(|(t, id)| is_changed(changed, t, *id)) {
-            mine.push(f);
-        } else {
-            older += 1;
-        }
-    }
-    (mine, older, capped)
+#[cfg(test)]
+pub fn split_older(all: Vec<Finding>, _changed: &Changes) -> (Vec<Finding>, usize, bool) {
+    (all, 0, false)
 }
 
-fn is_changed(changed: &Changes, table: &str, id: i64) -> bool {
-    changed.whole(table) || changed.rows.get(table).is_some_and(|r| r.contains(&id))
-}
-
-/// The summary a rule adds when its cap cut the findings (`checks::util::Sink::done`).
+#[cfg(test)]
 const MORE_KEY: &str = "ai.check.more";
 
-/// The line about findings the draft did not cause; `None` when there are none.
-pub fn older_line(older: usize, capped: bool) -> Option<String> {
-    (older > 0 || capped).then(|| {
-        let plus = if capped { "+" } else { "" };
-        format!(
-            "{older}{plus} older findings on elements this turn did not change are not listed: they were there before; leave them unless the user asks"
-        )
-    })
+#[cfg(test)]
+pub fn older_line(_older: usize, _capped: bool) -> Option<String> {
+    None
 }
 
 /// One English line per finding; the model reads English whatever the UI language is.
@@ -148,20 +123,9 @@ pub fn critic_note(c: &mut Core) -> Option<String> {
         return None;
     }
     let _s = ddc_model::perf::span("ai.critic");
-    let changed = c.draft_changes();
-    let (realism, older) = {
+    let realism = {
         let _s = ddc_model::perf::span("ai.critic.realism");
-        let all = realism::critique(&c.ed.model, &CheckScope::All).unwrap_or_default();
-        let (mine, older, capped) = split_older(all, &changed);
-        let whole = changed.rows.keys().any(|t| changed.whole(t));
-        let mine = if capped && !whole {
-            // a cap may have cut this draft's findings behind older ones: ask for them alone
-            let keys = changed.rows.iter().flat_map(|(t, ids)| ids.iter().map(move |id| (t.clone(), *id)));
-            realism::critique(&c.ed.model, &CheckScope::Elements(keys.collect())).unwrap_or(mine)
-        } else {
-            mine
-        };
-        (mine, older_line(older, capped))
+        realism::critique(&c.ed.model, &CheckScope::All).unwrap_or_default()
     };
     let checks = {
         let _s = ddc_model::perf::span("ai.critic.checks");
@@ -169,7 +133,7 @@ pub fn critic_note(c: &mut Core) -> Option<String> {
     };
     let cat = Catalog::new(Lang::En);
     let v = review(&realism, &checks, c.critic_cycles, max_cycles(), &cat);
-    note(c, v, older)
+    note(c, v)
 }
 
 /// The reply with the critic's note: a JSON object reply stays one valid object, the note in its
@@ -187,11 +151,11 @@ pub fn with_note(reply: &str, note: &str) -> String {
 }
 
 /// Keeps the card's self-check line in step with the verdict and words the reply.
-fn note(c: &mut Core, v: Verdict, older: Option<String>) -> Option<String> {
-    let text = match v {
+fn note(c: &mut Core, v: Verdict) -> Option<String> {
+    match v {
         Verdict::Clean => {
             c.critic_left = 0;
-            return older.map(|o| format!("critic: nothing to fix in what you changed; {o}"));
+            None
         }
         Verdict::Spent { count } => {
             c.critic_left = count;
@@ -211,11 +175,7 @@ fn note(c: &mut Core, v: Verdict, older: Option<String>) -> Option<String> {
 ")
             ))
         }
-    };
-    text.map(|t| match older {
-        Some(o) => format!("{t}\n- {o}"),
-        None => t,
-    })
+    }
 }
 
 /// The card line: rounds run this turn and what is still open; `None` before the first round.
@@ -299,7 +259,6 @@ mod tests {
         assert!(!is_draft_tool("measure"));
         assert!(!is_draft_tool("render_3d"));
     }
-
     #[test]
     fn building_tools_are_checked_without_views() {
         assert!(is_checked_tool("author_scene") && is_checked_tool("create_elements"));

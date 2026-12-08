@@ -33,8 +33,6 @@ pub struct Group {
 struct Intent {
     groups: Vec<String>,
     words: Vec<String>,
-    /// Only while the generator tools are off: with them on, generate_project builds these.
-    nogen: bool,
 }
 
 struct Data {
@@ -81,7 +79,6 @@ fn data() -> &'static Data {
                 .map(|i| Intent {
                     groups: strings(&i["groups"]),
                     words: strings(&i["words"]).iter().map(|w| w.to_lowercase()).collect(),
-                    nogen: i["nogen"].as_bool().unwrap_or(false),
                 })
                 .collect(),
             short: text_map(&v["short"]),
@@ -218,11 +215,7 @@ pub fn intent_groups(text: &str) -> BTreeSet<&'static str> {
     let t = text.to_lowercase();
     let mut out = BTreeSet::new();
     let active = active_groups();
-    let gen = generator_tools();
     for i in &data().intents {
-        if i.nogen && gen {
-            continue;
-        }
         if i.words.iter().any(|w| at_word_start(&t, w)) {
             out.extend(i.groups.iter().map(String::as_str).filter(|g| active.iter().any(|a| a.name == *g)));
         }
