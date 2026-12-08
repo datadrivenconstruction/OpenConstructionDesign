@@ -2184,7 +2184,7 @@ pub(crate) struct Paster<'a> {
     clip: &'a Clip,
     dx: f64,
     dy: f64,
-    same_project: bool,
+    pub(crate) same_project: bool,
     /// Paste without a move: a reference to a live element outside the snapshot stays valid.
     in_place: bool,
     /// The same levels of the same model: optional references to live elements are kept.
@@ -2211,7 +2211,8 @@ pub(crate) struct Paster<'a> {
 
 impl<'a> Paster<'a> {
     pub(crate) fn new(db: &'a Connection, clip: &'a Clip, o: &PasteOpts) -> Result<Self, Error> {
-        let same_project = clip.project == project_token(db)?;
+        // an empty project: a group definition stored in this model
+        let same_project = clip.project.is_empty() || clip.project == project_token(db)?;
         let mut p = Paster {
             db,
             clip,

@@ -625,7 +625,17 @@ pub(crate) fn paste_instances(
         if new.is_empty() {
             continue;
         }
-        let grp = ensure_group(db, &ci.group, &ci.def)?;
+        // a definition local to the source model names that model once it lands in another
+        let foreign;
+        let def = match Clip::from_text(&ci.def) {
+            Some(mut d) if d.project.is_empty() && !p.same_project => {
+                d.project.clone_from(&clip.project);
+                foreign = d.to_text();
+                &foreign
+            }
+            _ => &ci.def,
+        };
+        let grp = ensure_group(db, &ci.group, def)?;
         db.execute(
             "INSERT INTO group_inst(grp,level,x,y,rot,mirror) VALUES (?1,?2,?3,?4,?5,?6)",
             params![grp, level, ci.at.0 + o.dx, ci.at.1 + o.dy, ci.rot, ci.mirror as i64],
@@ -724,7 +734,7 @@ impl Model {
         if taken > 0 {
             return invalid("group: this name is taken");
         }
-        let def = clip::snapshot(&self.db, items, SnapOpts { relations: false })?;
+        let mut def = clip::snapshot(&self.db, items, SnapOpts { relations: false })?;
         if !def.unsupported.is_empty() {
             return invalid("group: some of these elements cannot be grouped");
         }
@@ -738,6 +748,8 @@ impl Model {
             }
         }
         let at = def.center();
+        // no file path in the stored definition: a copy of the model writes the same text
+        def.project.clear();
         let text = def.to_text();
         self.op("group_add", |db| {
             db.execute(
@@ -965,6 +977,7 @@ impl Model {
         let c = def.center();
         let c_old = old_def.center();
         let base = def.base_level;
+        def.project.clear();
         let text = def.to_text();
         let turn_of = |i: i64| turned.iter().find(|t| t.inst == i);
         let own_items: Vec<(String, i64)> = items.iter().map(|i| (i.0.to_string(), i.1)).collect();
