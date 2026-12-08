@@ -159,6 +159,9 @@ pub(crate) fn migrate_beam_top(db: &Connection) -> Result<(), Error> {
 /// Beams attached to a top level follow it: their `bz` is brought to the level's elevation plus
 /// the stored offset after a level moved. Undo puts the rows back.
 pub(crate) fn follow_levels(db: &Connection, mut inv: Inv) -> Result<Inv, Error> {
+    if inv.is_empty_stub() {
+        return Ok(inv);
+    }
     let mut st = db.prepare(
         "SELECT b.id, t.elevation + b.top_offset - l.elevation FROM beam b          JOIN level l ON l.id=b.level JOIN level t ON t.id=b.top_level          WHERE abs(b.bz - (t.elevation + b.top_offset - l.elevation)) > 1e-9",
     )?;
@@ -297,8 +300,8 @@ pub(crate) fn insert_beam(db: &Connection, s: &BeamSpec, id: Option<i64>) -> Res
             s.end_ext,
             s.join_start.text(),
             s.join_end.text(),
-            s.top_level,
-            top_offset
+            None::<i64>,
+            0.0 * top_offset
         ],
     )?;
     Ok(db.last_insert_rowid())
