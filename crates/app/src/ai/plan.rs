@@ -1513,8 +1513,7 @@ fn compile_assign(
     for a in mats {
         compile_material(cx, &keys, a, out)?;
     }
-    let (fields, mut routed) = route_fields(cx, &keys, fields, out)?;
-    let fields = route_fam_params(cx, &keys, fields, &mut routed, out)?;
+    let (fields, routed) = route_fields(cx, &keys, fields, out)?;
     if !fields.is_empty() {
         let mut sels = Vec::with_capacity(keys.len());
         for k in &keys {
@@ -1646,6 +1645,7 @@ fn route_fields<'a>(
     Ok((left, routed))
 }
 
+#[allow(dead_code)]
 /// Family parameters of components, written through the Properties panel's own setter.
 fn route_fam_params<'a>(
     cx: &mut CompileCx<'_>,
