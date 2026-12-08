@@ -455,8 +455,13 @@ impl Ctx<'_> {
         }
     }
 
-    /// A length quantity of the element (`set`.`name`), in metres.
+    /// A length quantity of the element (`set`.`name`), in metres; IFC2X3 names every
+    /// quantity set BaseQuantities.
     pub fn length_quantity(&self, id: u32, set: &str, name: &str) -> Option<f64> {
+        self.length_in(id, set, name).or_else(|| self.length_in(id, "BaseQuantities", name))
+    }
+
+    fn length_in(&self, id: u32, set: &str, name: &str) -> Option<f64> {
         let f = self.f;
         for &qs in self.props.get(&id).into_iter().flatten() {
             if f.type_of(qs) != Some("IFCELEMENTQUANTITY") || f.str_at(qs, 2) != Some(set) {
@@ -464,7 +469,14 @@ impl Ctx<'_> {
             }
             for q in refs_of(f.args(qs).get(5)) {
                 if f.type_of(q) == Some("IFCQUANTITYLENGTH") && f.str_at(q, 0) == Some(name) {
-                    return f.args(q).get(3).and_then(Value::as_f64).map(|v| v * self.u.length).filter(|v| v.is_finite());
+                    // a quantity that names its own unit is in that unit, not the project's
+                    let k = f
+                        .args(q)
+                        .get(2)
+                        .and_then(Value::as_ref)
+                        .and_then(|u| unit_k(f, u, "METRE", 1, 0))
+                        .unwrap_or(self.u.length);
+                    return f.args(q).get(3).and_then(Value::as_f64).map(|v| v * k).filter(|v| v.is_finite());
                 }
             }
         }

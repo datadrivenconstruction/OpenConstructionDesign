@@ -355,7 +355,12 @@ pub(super) fn write(
                 continue;
             }
             if qs.is_some_and(|q| q.contains(&set)) {
-                if !c.qto_done.contains(&(ent, set.clone())) {
+                // an IFC2X3 BaseQuantities set holds the standard ones the export writes itself
+                let props: Vec<_> = match (set.as_str(), c.qto_names_on.get(&ent)) {
+                    ("BaseQuantities", Some(done)) => props.into_iter().filter(|p| !done.contains(&text(&p.0))).collect(),
+                    _ => props,
+                };
+                if !props.is_empty() && !c.qto_done.contains(&(ent, set.clone())) {
                     quantities(c, &k, id, ent, &set, &props);
                 }
                 continue;
