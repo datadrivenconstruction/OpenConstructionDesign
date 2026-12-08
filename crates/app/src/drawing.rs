@@ -1011,8 +1011,7 @@ impl Drawings {
             rot: 0.0,
             layers,
             visible: true,
-            // a reference drawing reads lighter than the model (Review Y1)
-            halftone: true,
+            halftone: false,
             idx,
             cur_layer: String::new(),
             dirty: false,

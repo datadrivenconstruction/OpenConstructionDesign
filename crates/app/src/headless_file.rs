@@ -331,7 +331,7 @@ pub struct Loaded {
     pub drawings: Drawings,
 }
 
-fn place_underlay(dr: &mut Drawings, ed: &mut Editor, path: &Path) -> Result<Value, String> {
+fn place_underlay(dr: &mut Drawings, ed: &Editor, path: &Path) -> Result<Value, String> {
     let doc = read_drawing(path)?;
     let name = path
         .file_name()
@@ -346,9 +346,6 @@ fn place_underlay(dr: &mut Drawings, ed: &mut Editor, path: &Path) -> Result<Val
         Origin::MinToZero,
         v2(0.0, 0.0),
     );
-    // the same undo step as the UI import: the AI path takes it back with the same Ctrl+Z
-    dr.record_import();
-    dr.sync_undo(ed);
     let d = dr.list.last().ok_or("underlay was not placed")?;
     Ok(underlay_json(std::slice::from_ref(d), name))
 }
@@ -752,7 +749,7 @@ fn execute(
             r?;
             underlay = stored_underlays(&mut dr, &ed)?;
         }
-        _ => underlay = place_underlay(&mut dr, &mut ed, &a.file)?,
+        _ => underlay = place_underlay(&mut dr, &ed, &a.file)?,
     }
     let import_ms = ms(t);
     rep.insert("import_ms".into(), json!(import_ms));
@@ -761,7 +758,7 @@ fn execute(
         if !is_drawing(&ext(u)) {
             return Err(format!("--underlay {}: expected .dwg or .dxf", u.display()));
         }
-        underlay = place_underlay(&mut dr, &mut ed, u)?;
+        underlay = place_underlay(&mut dr, &ed, u)?;
     }
     rep.insert("underlay".into(), underlay);
     // findings of the model check are reported, never fatal: the imported model is still usable

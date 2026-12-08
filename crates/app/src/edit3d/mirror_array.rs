@@ -911,11 +911,7 @@ impl Edit3d {
         let typed = self.ma_typed(ed);
         if let Err(e) = typed {
             // refused text is never replaced by the cursor or the count field: nothing applies
-            let why = tr(self.ru, e.key());
-            let msg = match e {
-                TypedErr::Length => crate::units::named_reason(self.ru, &tr(self.ru, crate::units::UnitField::Distance.key()), &why),
-                _ => why,
-            };
+            let msg = tr(self.ru, e.key());
             if let Some(p) = pointer {
                 paint::label(painter, p + Vec2::new(16.0, 16.0), &msg, fg, bg, Some(ov.snap));
             }

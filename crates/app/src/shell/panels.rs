@@ -554,9 +554,6 @@ impl EditorApp {
                         );
                         let more =
                             browser::lane_c(ui, &s.theme, &mut s.icons, &s.cat, &mut self.ed);
-                        if browser::take_underlays_ask() {
-                            self.plan.drawings.layers_open = true;
-                        }
                         browser_sec::end(ui, &s.theme);
                         if crate::empty_kind::browser_search(searching, hits, more).is_some() {
                             clear_query = tree_ux::empty_search(ui);
@@ -697,8 +694,7 @@ impl EditorApp {
         let wall_opts = self.ed.model_tool().is_none()
             && !crate::interact::sessions::modify::running(&self.ed)
             && self.plan.b.dim.is_none()
-            && !crate::annot_text::armed()
-            && !tool_opts::other_tool_owns_bar(&self.ed);
+            && !crate::annot_text::armed();
         let opening = self.ed.opening_mode.then_some(self.ed.otool.ty.kind);
         let groups = tool_opts::opt_groups(
             self.ed.wall_mode(),
@@ -1011,7 +1007,7 @@ impl EditorApp {
                 parse_edit_length(s, u).ok_or_else(|| {
                     parse_length(s.trim(), u).err().map_or_else(
                         || c.t("units.err.invalid"),
-                        |e| crate::expr_field::error_text_in(c, &e, crate::units::UnitField::Value),
+                        |e| crate::expr_field::error_text(c, &e),
                     )
                 })
             };

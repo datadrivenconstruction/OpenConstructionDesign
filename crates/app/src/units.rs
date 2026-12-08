@@ -63,44 +63,6 @@ impl InputError {
     }
 }
 
-/// The fields a typed length or angle goes into; each has a catalog name (`unit_fmt.field.*`).
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum UnitField {
-    Distance,
-    Elevation,
-    Offset,
-    Value,
-}
-
-impl UnitField {
-    pub const ALL: [UnitField; 4] = [Self::Distance, Self::Elevation, Self::Offset, Self::Value];
-    pub fn key(self) -> &'static str {
-        match self {
-            Self::Distance => "unit_fmt.field.distance",
-            Self::Elevation => "unit_fmt.field.elevation",
-            Self::Offset => "unit_fmt.field.offset",
-            Self::Value => "unit_fmt.field.value",
-        }
-    }
-}
-
-/// "{field}: {why}": the one shape of a refusal that names the field it belongs to.
-pub fn named_reason(ru: bool, field: &str, why: &str) -> String {
-    crate::tr_lang(ru, "unit_fmt.units.in_field", &[("field", field), ("why", why)])
-}
-
-impl InputError {
-    /// The one text of a refused typed value: the field it was typed into, then the reason.
-    /// Every input path shows its refusals through this (or names the field in its own sentence).
-    pub fn in_field(&self, field: &str, ru: bool) -> String {
-        named_reason(ru, field, &self.text(ru))
-    }
-
-    pub fn in_unit_field(&self, f: UnitField, ru: bool) -> String {
-        self.in_field(&crate::tr_lang(ru, f.key(), &[]), ru)
-    }
-}
-
 impl fmt::Display for InputError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.text(crate::ui_is_ru()))

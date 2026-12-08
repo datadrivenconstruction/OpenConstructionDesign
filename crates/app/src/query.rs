@@ -1534,8 +1534,7 @@ pub fn summary(rows: &[&Row], ru: bool) -> String {
 // ---------- bulk edit ----------
 
 fn length_or_num(key: &str, s: &str, u: Units, src: NumIn) -> Result<f64, QErr> {
-    qnum_in(key, s, u, src)
-        .ok_or_else(|| QErr::new("query.err.nan").with("s", crate::units::named_reason(false, key, s)))
+    qnum_in(key, s, u, src).ok_or_else(|| QErr::new("query.err.nan").with("s", s))
 }
 
 pub(crate) fn new_num(a: &Assign, cur: f64, u: Units, src: NumIn) -> Result<f64, QErr> {

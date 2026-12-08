@@ -137,11 +137,6 @@ pub(super) enum ToolKind {
     Opening { sill: bool, typed: bool },
 }
 
-/// Another tool owns the option bar (terrain): the wall type and height must not show in it.
-pub(super) fn other_tool_owns_bar(ed: &crate::editor::Editor) -> bool {
-    crate::topo::command(ed).is_some()
-}
-
 pub(super) fn tool_kind(
     mode: Mode,
     curtain: bool,
@@ -203,8 +198,7 @@ pub(super) fn opt_groups(
         push(GroupId::Opening, items);
     }
     push(GroupId::Level, vec![Item::Level]);
-    // a curtain wall has its own fields: the wall type and height are not its options (Review S3)
-    if kind == ToolKind::Wall {
+    if matches!(kind, ToolKind::Wall | ToolKind::Curtain) {
         push(
             GroupId::Wall,
             vec![Item::WallType, Item::Num(Field::WallH)],
