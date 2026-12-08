@@ -2202,7 +2202,7 @@ fn rule_def() -> Schema {
         (
             "check",
             desc(
-                "What must hold, by kind: {kind:\"param_present\", param}; {kind:\"param_range\", param,                  min?, max?} (lengths in metres); {kind:\"param_in\", param, allowed:[text]};                  {kind:\"count\", min?, max?}; {kind:\"compare\", a, op:\"<\"|\"<=\"|\">\"|\">=\", b, factor>0};                  {kind:\"unique\", param, case_sensitive?}; {kind:\"clearance\", other:[cats], min_m};                  {kind:\"cases\", value, require?, cases:[{if:[{param, eq|in|not_in|op+value}], min?, max?}]};                  {kind:\"param_value\", param, required, rule, phase?}",
+                "What must hold, by kind: {kind:\"param_present\", param}; {kind:\"param_range\", param,                  min?, max?} (lengths in metres); {kind:\"param_in\", param, allowed:[text]};                  {kind:\"count\", min?, max?}; {kind:\"compare\", a, op:\"<\"|\"<=\"|\">\"|\">=\", b, factor>0};                  {kind:\"unique\", param, case_sensitive?}; {kind:\"clearance\", other:[cats], min_m};                  {kind:\"cases\", value, require?, cases:[{if:[{param, eq|in|not_in|op+value}], min?, max?}]};                  {kind:\"param_value\", param, required, rule, phase?}; {kind:\"zoning\", plot:[[x,y]], setback_min?, coverage_max?, far_max?, height_max?, ground?} (plot limits of the whole model, metres; coverage and far as ratios)",
                 map(),
             ),
         ),

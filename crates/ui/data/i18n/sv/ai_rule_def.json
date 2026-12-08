@@ -24,5 +24,9 @@
  "ai.check.rule.count": "Regel {1}: {3} element, tillåtna {4}",
  "ai.check.rule.clearance": "Regel {1}: avstånd {3} m, minst {4} m krävs",
  "ai.check.rule.unsupported": "Regel {1} kunde inte kontrolleras: kategorin stöds inte",
+ "ai.check.rule.zoning_coverage": "Regel {1}: bottenvåningen täcker {3} av tomten, högst {4} tillåts",
+ "ai.check.rule.zoning_far": "Regel {1}: exploateringstal {3}, högst {4} tillåts",
+ "ai.check.rule.zoning_height": "Regel {1}: byggnaden är {3} m hög över mark, högst {4} m tillåts",
+ "ai.check.rule.zoning_setback": "Regel {1}: {3} m från tomtgränsen, minst {4} m krävs",
  "ai.check.din276_bad": "Parameter {0}: \"{1}\" är inte en DIN 276-kostnadsgrupp (tre siffror, 100 till 899) på {2} element"
 }

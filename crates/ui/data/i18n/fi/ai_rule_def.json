@@ -24,5 +24,9 @@
  "ai.check.rule.count": "Sääntö {1}: {3} elementtiä, sallittu {4}",
  "ai.check.rule.clearance": "Sääntö {1}: etäisyys {3} m, vaaditaan vähintään {4} m",
  "ai.check.rule.unsupported": "Sääntöä {1} ei voitu tarkistaa: tätä luokkaa ei tueta",
+ "ai.check.rule.zoning_coverage": "Sääntö {1}: maantasokerros kattaa {3} tontista, enintään {4} sallitaan",
+ "ai.check.rule.zoning_far": "Sääntö {1}: tehokkuusluku {3}, enintään {4} sallitaan",
+ "ai.check.rule.zoning_height": "Sääntö {1}: rakennus on {3} m maanpinnan yläpuolella, enintään {4} m sallitaan",
+ "ai.check.rule.zoning_setback": "Sääntö {1}: {3} m tontin rajasta, vaaditaan vähintään {4} m",
  "ai.check.din276_bad": "Parametri {0}: \"{1}\" ei ole DIN 276 -kustannusryhmä (kolme numeroa, 100–899) {2} elementillä"
 }
