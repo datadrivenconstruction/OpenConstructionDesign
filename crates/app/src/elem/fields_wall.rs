@@ -575,3 +575,25 @@ pub(super) fn sweeps_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
 #[cfg(test)]
 #[path = "fields_wall_tests.rs"]
 mod tests;
+
+/// The stacked type the wall editor's Stack list picks: its name, or none.
+pub(super) fn stack_get(m: &Model, id: i64) -> Result<String, Error> {
+    let Some(st) = m.wall_stack(id)? else {
+        return Ok("none".into());
+    };
+    let name = m.stack_types()?.into_iter().find(|s| s.0 == st).map(|s| s.1);
+    Ok(name.unwrap_or_else(|| st.to_string()))
+}
+
+pub(super) fn stack_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
+    let t = t.trim();
+    if t.is_empty() || t.eq_ignore_ascii_case("none") {
+        return m.set_wall_stack(id, None);
+    }
+    let types = m.stack_types()?;
+    let Some(st) = types.iter().find(|s| s.1.eq_ignore_ascii_case(t) || s.0.to_string() == t) else {
+        let names: Vec<&str> = types.iter().map(|s| s.1.as_str()).collect();
+        return bad(format!("no stacked type {t}; the model has: {}", names.join(", ")));
+    };
+    m.set_wall_stack(id, Some(st.0))
+}

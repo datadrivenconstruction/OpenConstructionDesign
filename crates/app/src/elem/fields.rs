@@ -1260,6 +1260,8 @@ pub static FIELDS: &[Field] = &[
     field!("wall", "join_b", "text", wall::JOINS, [], |m, id| wall::join_get(m, id, 1), |m, id, t| wall::join_set(m, id, 1, t)),
     field!("wall", "openings", "list", "[[id, kind, along, width, sill, height],...]; a row without id is new; one left out is deleted", [],
         wall::openings_get, wall::openings_set),
+    field!("wall", "stack", "text", "stacked type by name or id (tiers bottom to top); none removes it", [],
+        wall::stack_get, wall::stack_set),
     field!("wall", "sweeps", "list", "[[sweep or reveal, profile, left or right, height m],...]; one left out is deleted", [],
         wall::sweeps_get, wall::sweeps_set),
     field!("opening", "swing_side", "yesno", "yes: right of the wall direction", ["swing_side"],
