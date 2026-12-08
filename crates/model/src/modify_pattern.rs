@@ -477,6 +477,7 @@ impl Model {
         mode: PathCount,
         align: bool,
     ) -> Result<Vec<Target>, Error> {
+        let zs: &[f64] = &[];
         let body = |t: &Target| matches!(t, Target::Solid(_) | Target::Mass(_) | Target::Topo(_));
         let kind = if zs.is_empty() || ts.iter().all(body) { "array_path" } else { "wall_array_path" };
         self.modify(kind, |db, s| {

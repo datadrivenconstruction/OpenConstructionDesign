@@ -176,7 +176,8 @@ fn plan_path(m: &Model, run: &Run, p: &Path) -> Result<PlanPath, Fail> {
             if zs.iter().all(|z| z.abs() <= EPS) {
                 zs.clear();
             }
-            Ok((out, zs, *closed))
+            let _ = zs;
+            Ok((out, vec![], *closed))
         }
         Path::Ref { of } => {
             let base = match of {
