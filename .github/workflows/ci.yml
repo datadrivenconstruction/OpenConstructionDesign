@@ -28,7 +28,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}${{ inputs.selfhosted && '-pc2' || '' }}
   # a run on main always finishes, so main has a verdict
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 env:
