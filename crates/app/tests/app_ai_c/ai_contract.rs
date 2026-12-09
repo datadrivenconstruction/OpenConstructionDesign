@@ -17,6 +17,7 @@ const CASES: &str = include_str!("../ai_contract/cases.json");
 /// script host that the two fixture projects do not carry.
 const ELSEWHERE: &[(&str, &str)] = &[
     ("generate_project", "e2e_ai_project"),
+    ("clean_outline", "e2e_ai_modify"),
     ("join_geometry", "e2e_ai_modify"),
     ("rename_view", "e2e_ai_modify"),
     ("convert_meshes", "e2e_ai_modify"),
