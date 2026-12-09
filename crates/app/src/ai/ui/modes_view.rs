@@ -303,7 +303,6 @@ fn chip(ui: &mut Ui, th: &ddc_ui::Theme, b: Button<'_>) -> bool {
     b.show(ui, th).clicked()
 }
 
-/// No connection and nothing to decide: what the assistant does and the two ways in.
 /// The connect prompt in one line, for the tab whose work needs no model.
 fn setup_line(ui: &mut Ui, cx: &Cx<'_>, acts: &mut Vec<Action>) {
     let (th, cat) = (cx.th, cx.cat);
@@ -319,6 +318,7 @@ fn setup_line(ui: &mut Ui, cx: &Cx<'_>, acts: &mut Vec<Action>) {
     });
 }
 
+/// No connection and nothing to decide: what the assistant does and the two ways in.
 fn setup(ui: &mut Ui, cx: &Cx<'_>, acts: &mut Vec<Action>) {
     let (th, cat) = (cx.th, cx.cat);
     let key = "ai_modes.setup";
@@ -735,6 +735,7 @@ fn review(
         egui::vec2(r.width(), grip),
     );
     let bottom = egui::Rect::from_min_max(egui::pos2(r.left(), line.bottom()), r.max);
+    eprintln!("DBGR r {r:?} top {top:?} bottom {bottom:?} clip {:?}", ui.clip_rect());
     let mut up = ui.new_child(UiBuilder::new().max_rect(top));
     up.set_clip_rect(top.intersect(ui.clip_rect()));
     checks::tab(&mut up, st, cx, acts, hot);
