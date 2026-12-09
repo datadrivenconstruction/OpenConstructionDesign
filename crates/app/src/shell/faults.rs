@@ -473,4 +473,48 @@ mod tests {
         f.level_name.clear();
         assert_eq!(f.path(), "Wall > #5");
     }
+
+        fn finding(sev: ddc_model::checks::Severity) -> ddc_model::checks::Finding {
+        ddc_model::checks::Finding {
+            rule: "t",
+            severity: sev,
+            elements: vec![("wall".into(), 1)],
+            at: None,
+            measure: None,
+            msg_key: "k",
+            args: vec![],
+            fix: ddc_model::checks::Fix::None,
+        }
+    }
+
+    /// The status bar, the assistant's status and the windows read one counter: a finding of the
+    /// last check run is in it, and a click on it opens the list.
+    #[test]
+    fn one_counter_holds_check_findings_and_opens_the_list() {
+        use ddc_model::checks::Severity as Sv;
+        let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+        assert_eq!(super::super::status_bar::fault_total(&a), 0);
+        let all = vec![finding(Sv::Warning), finding(Sv::Warning), finding(Sv::Info)];
+        crate::ai::ui::checks::keep(crate::ai::ui::checks::Stamp::of(&a.ed), all);
+        assert_eq!(super::super::status_bar::fault_total(&a), 2);
+        a.fault_click(Tone::Warning);
+        assert!(a.faults.open, "the click opens the list that holds the findings");
+        // a model that moved on: the old findings no longer count
+        a.ed.revision += 1;
+        assert_eq!(super::super::status_bar::fault_total(&a), 0);
+    }
+
+    /// The same problem seen by the model and by the checks counts once.
+    #[test]
+    fn a_fault_and_a_finding_on_the_same_element_count_once() {
+        use ddc_model::checks::Severity as Sv;
+        let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+        a.faults.list = vec![fault(Tone::Warning, "wall", 1, None)];
+        let mut other = finding(Sv::Warning);
+        other.elements = vec![("wall".into(), 2)];
+        // wall 1 twice (fault and finding), wall 2 once
+        let all = vec![finding(Sv::Warning), other];
+        crate::ai::ui::checks::keep(crate::ai::ui::checks::Stamp::of(&a.ed), all);
+        assert_eq!(super::super::status_bar::fault_total(&a), 2);
+    }
 }
