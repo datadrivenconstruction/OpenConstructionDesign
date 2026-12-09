@@ -159,3 +159,33 @@ fn a_ceiling_light_placed_by_the_ai_matches_the_light_tool() {
 fn a_floor_fixture_placed_by_the_ai_matches_the_fixture_tool() {
     mep_point(Kind::Fixture, &[CompCategory::Plumbing], Hosting::Floor, roofed);
 }
+
+/// A floor or ceiling family placed outside every slab and ceiling is placed free, and the reply
+/// says there is no host and what to do.
+fn unhosted_says_so(cats: &[CompCategory], host: Hosting, word: &str) {
+    let lib = ddc_model::library().unwrap_or_default();
+    let f = lib
+        .iter()
+        .filter(|f| cats.contains(&f.category))
+        .find(|f| std::mem::discriminant(&f.hosting) == std::mem::discriminant(&host) && !f.types.is_empty())
+        .expect("a family with that hosting in the library");
+    let (mut ed, _, _) = roofed();
+    let args = json!({"title": "Place", "items": [{"family": f.name, "type": f.types[0].name, "at": [40.0, 40.0, 0.0]}]});
+    let (_, provider) = run(&mut ed, vec![tool("place_fixtures", args)]);
+    let results = tool_results(&provider);
+    assert_eq!(results.len(), 1, "{results:?}");
+    assert!(!results[0].1, "{}", results[0].0);
+    let text = &results[0].0;
+    assert!(text.contains("has no host") && text.contains(&format!("no {word} of level")), "{text}");
+    assert!(text.contains(&format!("create the {word} first")), "the reply names the fix: {text}");
+}
+
+#[test]
+fn a_light_outside_every_ceiling_says_it_has_no_host() {
+    unhosted_says_so(&[CompCategory::Lighting], Hosting::Ceiling, "ceiling");
+}
+
+#[test]
+fn a_fixture_outside_every_slab_says_it_has_no_host() {
+    unhosted_says_so(&[CompCategory::Plumbing], Hosting::Floor, "slab");
+}
