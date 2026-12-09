@@ -156,14 +156,10 @@ impl Editor {
         ]
     }
 
-    fn snap_wall(&self, w: &Wall) -> SnapWall {
-        SnapWall {
-            a: w.a,
-            b: w.b,
-            half: self
-                .type_by_id(w.wall_type)
-                .map_or(0.0, |t| t.thickness() / 2.0),
-        }
+    /// The wall as the snaps see it: faces where its location line and offset put them.
+    pub(crate) fn snap_wall(&self, w: &Wall) -> SnapWall {
+        let total = self.type_by_id(w.wall_type).map_or(0.0, |t| t.thickness());
+        SnapWall::body(w.a, w.b, total, w.offset0)
     }
 
     /// The scoped reload; false: not applicable, the editor is untouched.
