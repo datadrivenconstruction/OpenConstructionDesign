@@ -924,9 +924,9 @@ fn join_geometry() -> Schema {
     obj(vec![
         ("title", title()),
         ("why", why()),
-        ("action", desc("join: the two share one body and the higher category wins; unjoin: take their join away; cut: the first cuts the second", enum_(&["join", "unjoin", "cut"]))),
-        ("first", desc("An element of the model such as slab:3 or mass:2; for cut the cutter, a void mass cuts anything", str_max(80))),
-        ("second", desc("The other element, such as wall:5", str_max(80))),
+        ("action", desc("cut: first cuts second", enum_(&["join", "unjoin", "cut"]))),
+        ("first", desc("Element such as slab:3; the cutter for cut", str_max(80))),
+        ("second", desc("The other element", str_max(80))),
     ])
 }
 
@@ -934,8 +934,8 @@ fn rename_view() -> Schema {
     obj(vec![
         ("title", title()),
         ("why", why()),
-        ("view", desc("section:ID or view_def:ID of a section or elevation; a level is renamed by edit_level", str_max(80))),
-        ("name", desc("The new name, 1..=80 characters", str_max(80))),
+        ("view", desc("section:ID", str_max(80))),
+        ("name", desc("New name", str_max(80))),
     ])
 }
 
@@ -943,10 +943,10 @@ fn convert_meshes() -> Schema {
     obj(vec![
         ("title", title()),
         ("why", why()),
-        ("meshes", opt(desc("Meshes to convert: mesh:ID or the id; default every mesh of the level, or of the model", arr_max(one_of(vec![int(), str_()]), 200)))),
-        ("level", opt(desc("Convert only the meshes of this level when meshes is left out", str_max(80)))),
-        ("min_confidence", opt(desc("0.3 to 1: a mesh is converted when its best fit matches its category and is at least this sure; default 0.6", num()))),
-        ("keep_source", opt(desc("Keep the source meshes (default true); false replaces each converted mesh by its element", bool_()))),
+        ("meshes", opt(desc("mesh:ID list; default all of level or model", arr_max(one_of(vec![int(), str_()]), 200)))),
+        ("level", opt(desc("Only this level's meshes", str_max(80)))),
+        ("min_confidence", opt(desc("0.3 to 1, default 0.6", num()))),
+        ("keep_source", opt(desc("Keep source meshes, default true", bool_()))),
     ])
 }
 
@@ -2805,9 +2805,9 @@ static CATALOG: &[ToolSpec] = &[
     propose("delete_level", "Plan: delete a level; the last level is refused.", delete_level).plan_item().with_effect(Effect::Overwrites),
     propose("set_view_props", "Plan: change a view's drawing scale, detail level, plan view range, section far clip or view template, as the Properties panel does with nothing selected. Fields a template controls are refused until it is unlinked.", set_view_props).plan_item().with_effect(Effect::Overwrites),
     propose("create_section", "Plan: a section view along a line on the current level, looking to its left (flip: right), with a view depth in metres; the answer names it as view_def:ID, which set_view_props takes as its view.", create_section).plan_item(),
-    propose("join_geometry", "Plan: join, unjoin or cut the geometry of two elements, as the 3D join and cut tools and the mass tools do: slabs, walls, columns, beams, roofs and masses. Unjoined pairs: an error.", join_geometry).plan_item().with_effect(Effect::Overwrites),
-    propose("rename_view", "Plan: rename a section or elevation, as Rename does on its row in the project browser. The same name: no_effect.", rename_view).plan_item().with_effect(Effect::Overwrites),
-    propose("convert_meshes", "Plan: turn imported meshes into native walls, slabs, columns and beams, as the mesh conversion window does with its ticked rows: only a fit that matches the mesh category and reaches min_confidence is converted; the others stay meshes. Nothing fits: no_effect.", convert_meshes).plan_item().with_effect(Effect::Overwrites),
+    propose("join_geometry", "Plan: join, unjoin or cut the geometry of two elements, as the 3D and mass join tools do.", join_geometry).plan_item().with_effect(Effect::Overwrites),
+    propose("rename_view", "Plan: rename a section or elevation.", rename_view).plan_item().with_effect(Effect::Overwrites),
+    propose("convert_meshes", "Plan: turn imported meshes into native elements by their best fit; the rest stay meshes.", convert_meshes).plan_item().with_effect(Effect::Overwrites),
     propose(CREATE_VIEWS, CREATE_VIEWS_HELP, create_views).plan_item(),
     propose("set_value_source", "Plan: record where a value comes from: link, page, quote, confidence 0..1, attached document; clear removes it. Needs url, quote or attachment. In a family text use the source statement instead.", set_value_source).plan_item().with_effect(Effect::Overwrites),
     propose("author_scene", AUTHOR_SCENE_HELP, author_scene).plan_item().at_version(2),

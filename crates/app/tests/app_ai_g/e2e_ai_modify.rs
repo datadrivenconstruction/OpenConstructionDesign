@@ -474,6 +474,20 @@ fn cover_convert_meshes_matches_the_conversion_window() {
         assert_eq!(walls(&ed.model), walls_before + 1);
         assert_eq!(ed.model.mesh_info(id).is_ok(), keep, "the source stays only when asked");
     }
+    // a mesh with no fit stays a mesh and the reply counts it
+    let (mut ed, id) = with_wall_mesh();
+    let flat = ddc_geom::mesh::Mesh {
+        face_of: vec![0],
+        positions: vec![ddc_geom::v3(0.0, 0.0, 0.0), ddc_geom::v3(1.0, 0.0, 0.0), ddc_geom::v3(0.0, 1.0, 0.0)],
+        triangles: vec![[0, 1, 2]],
+    };
+    let flat_id = ed.model.add_mesh(Some(ed.level), "Walls", "Flat", &flat).unwrap();
+    let args = json!({"title": "Convert", "meshes": [id, flat_id]});
+    let (_s, provider) = run(&mut ed, vec![tool("convert_meshes", args)]);
+    let results = tool_results(&provider);
+    assert!(!results[0].1, "{}", results[0].0);
+    let reply = parsed(&results[0].0);
+    assert!(reply["warnings"].as_str().is_some_and(|w| w.starts_with("1 of 2 meshes")), "{reply}");
     // no list: every mesh of the model
     let (mut ed, _) = with_wall_mesh();
     let (mut s, provider) = run(&mut ed, vec![tool("convert_meshes", json!({"title": "Convert all"}))]);
