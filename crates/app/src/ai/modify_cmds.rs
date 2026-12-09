@@ -955,3 +955,59 @@ pub fn create_section(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
     }
     add_op(c, a, cx, PlanOp::Tool(ToolAct::CreateSection { a: pa, b: pb, flip, depth }))
 }
+
+/// `rename_view`: Rename on the browser row of a section or elevation.
+pub fn rename_view(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    let id = match view_arg(c, a)? {
+        ddc_model::ViewKey::Section(id) => id,
+        _ => return Err(bad("view", "needs section:ID or view_def:ID; a level is renamed by edit_level")),
+    };
+    let name = name_arg(a, "name")?.ok_or_else(|| bad("name", "needs a name"))?;
+    add_op(c, a, cx, PlanOp::Tool(ToolAct::RenameView { id, name }))
+}
+
+/// `convert_meshes`: the mesh conversion window's Convert on the meshes named, or on every mesh of a
+/// level or of the model.
+pub fn convert_meshes(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    let level = match &a["level"] {
+        J::Null => None,
+        _ => Some(level_arg(c, a, "level")?),
+    };
+    let have: Vec<i64> = c.ed.model.mesh_rows(level, None).map_err(|e| e.to_string())?.iter().map(|r| r.id).collect();
+    let meshes: Vec<i64> = match &a["meshes"] {
+        J::Null => have,
+        J::Array(l) => {
+            let all: Vec<i64> = c.ed.model.mesh_rows(None, None).map_err(|e| e.to_string())?.iter().map(|r| r.id).collect();
+            let mut ids = Vec::with_capacity(l.len());
+            for v in l {
+                let id = v.as_i64().or_else(|| {
+                    let s = v.as_str()?.trim();
+                    s.strip_prefix("mesh:").unwrap_or(s).trim().parse::<i64>().ok()
+                });
+                let id = id.filter(|id| all.contains(id)).ok_or_else(|| {
+                    CmdError::wire(ErrorCode::NotFound, format!("{}: no such mesh; give mesh:ID", bad("meshes", &v.to_string())))
+                })?;
+                if !ids.contains(&id) {
+                    ids.push(id);
+                }
+            }
+            ids
+        }
+        _ => return Err(bad("meshes", "needs a list of mesh:ID")),
+    };
+    if meshes.is_empty() {
+        return Err(CmdError::wire(ErrorCode::NoEffect, "the model has no mesh to convert".to_string()).into());
+    }
+    if meshes.len() > 200 {
+        return Err(bad("meshes", "at most 200 meshes in one call; name a level or a list"));
+    }
+    let min_conf = match &a["min_confidence"] {
+        J::Null => 0.6,
+        _ => number(a, "min_confidence", "0.3 to 1")?,
+    };
+    if !(0.3..=1.0).contains(&min_conf) {
+        return Err(bad("min_confidence", "needs a number from 0.3 to 1"));
+    }
+    let keep = flag(a, "keep_source", true)?;
+    add_op(c, a, cx, PlanOp::Tool(ToolAct::ConvertMeshes { meshes, min_conf, keep }))
+}

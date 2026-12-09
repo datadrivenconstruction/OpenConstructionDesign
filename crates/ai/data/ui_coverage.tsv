@@ -107,7 +107,7 @@ arch.window	api	create_elements:window	window on wall click
 arch.zone	gap	m.add_zone	zone from rooms
 browser.row_delete	api	delete_elements	deletes level/view/element row
 browser.row_open	nav	-	opens level/view/tab from browser
-browser.row_rename	gap	m.update_level	renames level/view/type row
+browser.row_rename	api	rename_view	rename a section or elevation row; level rows edit_level, type rows update_elements
 ctx.ceiling.clean_outline	gap	m.apply_ceiling_outline_cleanup	cleans ceiling outline after preview
 ctx.floor.clean_outline	gap	m.apply_slab_outline_cleanup	cleans slab outline after preview
 ctx.floor.link_accept	gap	m.accept_lost_edges	accepts lost boundary links
@@ -138,7 +138,7 @@ data.import_xlsx	api	update_elements	applies XLSX edits to model
 data.issue_new	api	create_issue	creates issue topic
 data.issues	dialog	-	opens issues list
 data.merge_file	gap	m.merge_apply	merges another project file
-data.mesh_convert	gap	m.convert_meshes	opens window converting meshes to elements
+data.mesh_convert	api	convert_meshes	meshes become native elements by the best fit that matches the category
 data.mesh_edit	dialog	-	opens mesh edit window
 data.query	dialog	-	query panel
 data.src_conflicts	dialog	-	shows source conflicts window
