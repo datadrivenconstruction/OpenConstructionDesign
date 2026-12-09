@@ -1978,10 +1978,10 @@ fn bar_check(ui: &mut egui::Ui, th: &Theme, c: &Catalog, key: &str, v: &mut bool
 
 fn bar_button(ui: &mut egui::Ui, th: &Theme, c: &Catalog, key: &str, tip_key: &str) -> bool {
     let (label, tip) = (c.t(key), c.t(tip_key));
-    widgets::Button::secondary(&label)
-        .tooltip(&tip, "")
-        .show(ui, th)
-        .clicked()
+    // the bar scrolls sideways: the button keeps its whole label whatever is left in view
+    let b = widgets::Button::secondary(&label).tooltip(&tip, "");
+    let w = b.width(ui, th);
+    b.min_width(w).show(ui, th).clicked()
 }
 
 fn draft_opts(
