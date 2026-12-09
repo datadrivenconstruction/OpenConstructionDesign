@@ -1,4 +1,6 @@
 {
+ "type_cat.kind.ramp": "Ramp",
+ "type_cat.kind.footing": "Pondasi telapak",
  "cmd.wall_types.library": "Pustaka tipe dinding",
  "cmd.wall_types.library.desc": "Tipe dinding beserta jumlah pemakaiannya: edit, salin dari proyek lain, arsipkan yang tidak dipakai.",
  "cmd.wall_types.swap": "Tukar tipe dinding",

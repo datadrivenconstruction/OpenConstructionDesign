@@ -1,4 +1,6 @@
 {
+ "type_cat.kind.ramp": "Pandused",
+ "type_cat.kind.footing": "Üksikvundamendid",
  "cmd.wall_types.library": "Seinatüüpide raamatukogu",
  "cmd.wall_types.library.desc": "Seinatüübid koos kasutuskordadega: muuda, kopeeri teisest projektist, arhiveeri kasutamata.",
  "cmd.wall_types.swap": "Vaheta seinatüüpi",

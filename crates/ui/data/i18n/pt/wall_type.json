@@ -1,4 +1,6 @@
 {
+ "type_cat.kind.ramp": "Rampas",
+ "type_cat.kind.footing": "Sapatas isoladas",
  "cmd.wall_types.library": "Biblioteca de tipos de parede",
  "cmd.wall_types.library.desc": "Tipos de parede com o número de utilizações: editar, copiar de outro projeto, arquivar os não utilizados.",
  "cmd.wall_types.swap": "Trocar tipo de parede",

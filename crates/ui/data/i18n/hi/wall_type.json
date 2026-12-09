@@ -1,4 +1,6 @@
 {
+ "type_cat.kind.ramp": "रैंप",
+ "type_cat.kind.footing": "अलग नींव",
  "cmd.wall_types.library": "दीवार प्रकार लाइब्रेरी",
  "cmd.wall_types.library.desc": "उपयोग-गणना के साथ दीवार प्रकार: संपादित करें, दूसरे प्रोजेक्ट से कॉपी करें, अप्रयुक्त आर्काइव करें।",
  "cmd.wall_types.swap": "दीवार प्रकार बदलें",

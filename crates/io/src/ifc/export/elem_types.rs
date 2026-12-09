@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Type objects of walls, slabs, ceilings, stairs, railings and curtain walls: one IfcWallType, IfcSlabType,
-//! IfcStairType, IfcRailingType or IfcCurtainWallType per type that has an exported element,
+//! IfcStairType, IfcRailingType, IfcCurtainWallType, IfcRampType or IfcFootingType per type that has an exported element,
 //! with IfcRelDefinesByType to those elements. Walls and slabs take theirs from `wall_type` and
 //! `slab_type`, the others from `elem_type` (`ddc_model::elem_types`). The type name is the
 //! model's, so the importer reads it back.
@@ -22,7 +22,7 @@ struct Spec {
     predefined: &'static str,
 }
 
-const SPECS: [Spec; 6] = [
+const SPECS: [Spec; 8] = [
     // a ceiling always has a slab type, which is its model type
     Spec {
         kind: "ceiling",
@@ -60,6 +60,19 @@ const SPECS: [Spec; 6] = [
         class: "IFCCURTAINWALLTYPE",
         predefined: ".NOTDEFINED.",
     },
+    Spec {
+        kind: "ramp",
+        sql: "SELECT t.id, t.name, e.id FROM ramp e JOIN elem_type t ON t.id=e.etype ORDER BY t.id, e.id",
+        class: "IFCRAMPTYPE",
+        predefined: ".NOTDEFINED.",
+    },
+    // the footing's parts are the products (`Ctx::footing_parts`), its rows are `iso_footing`
+    Spec {
+        kind: "iso_footing",
+        sql: "SELECT t.id, t.name, e.id FROM iso_footing e JOIN elem_type t ON t.id=e.etype ORDER BY t.id, e.id",
+        class: "IFCFOOTINGTYPE",
+        predefined: ".PAD_FOOTING.",
+    },
 ];
 
 pub(super) fn write(c: &mut Ctx, model: &Model) -> Result<(), String> {
@@ -73,9 +86,13 @@ pub(super) fn write(c: &mut Ctx, model: &Model) -> Result<(), String> {
         // only elements that were exported take part; a type with none is not written
         let mut by: BTreeMap<i64, (String, Vec<u32>)> = BTreeMap::new();
         for (ty, name, el) in rows {
-            if let Some(&ent) = c.prod.get(&(sp.kind.to_string(), el)) {
-                let e = by.entry(ty).or_insert_with(|| (name, vec![]));
-                e.1.push(ent);
+            let ents: Vec<u32> = if sp.kind == "iso_footing" {
+                c.footing_parts.get(&el).cloned().unwrap_or_default()
+            } else {
+                c.prod.get(&(sp.kind.to_string(), el)).copied().into_iter().collect()
+            };
+            if !ents.is_empty() {
+                by.entry(ty).or_insert_with(|| (name, vec![])).1.extend(ents);
             }
         }
         for (ty, (name, members)) in by {

@@ -152,3 +152,39 @@ fn untyped_elements_get_no_type_object() {
     assert_eq!(count(&text, "IFCSTAIRTYPE"), 0);
     assert_eq!(count(&text, "IFCRELDEFINESBYTYPE"), 0);
 }
+
+#[test]
+fn ramp_and_footing_types_survive_a_round_trip() {
+    use ddc_model::{FootingSpec, FootingStep, RampSpec};
+    let mut m = Model::open(":memory:").unwrap();
+    let l1 = m.add_level("L1", 0.0).unwrap();
+    let top = m.add_level("Top", 0.5).unwrap();
+    let ramp_t = m.elem_type_add("ramp", "Car ramp").unwrap();
+    let foot_t = m.elem_type_add("iso_footing", "Pad 1200").unwrap();
+    let r = m.add_ramp(&RampSpec::new(l1, Some(top), vec![(0.0, 0.0), (12.0, 0.0)])).unwrap();
+    m.set_elem_type("ramp", r, Some(ramp_t)).unwrap();
+    for i in 0..2 {
+        let f = m
+            .add_footing(&FootingSpec {
+                level: l1,
+                column: None,
+                at: (30.0 + i as f64 * 5.0, 0.0),
+                rotation: 0.0,
+                round: false,
+                steps: vec![FootingStep { w: 1.2, l: 1.2, h: 0.5 }],
+                top_offset: 0.0,
+                material: "Concrete".into(),
+            })
+            .unwrap();
+        m.set_elem_type("iso_footing", f, Some(foot_t)).unwrap();
+    }
+    let text = export_ifc(&m).unwrap();
+    assert_eq!(count(&text, "IFCRAMPTYPE"), 1);
+    assert_eq!(count(&text, "IFCFOOTINGTYPE"), 1);
+    assert_eq!(count(&text, "IFCRELDEFINESBYTYPE"), 2);
+    let mut d = Model::open(":memory:").unwrap();
+    import_ifc(&mut d, text.as_bytes()).unwrap();
+    for kind in ["ramp", "iso_footing"] {
+        assert_eq!(typed(&d, kind), typed(&m, kind), "{kind}");
+    }
+}
