@@ -32,6 +32,7 @@
  "api.cmd.set_view_crop": "设置或清除视图的裁剪区域",
  "api.cmd.set_view_props": "更改视图的比例、详细程度、视图范围、远裁剪或样板",
  "api.cmd.join_geometry": "连接、分离或切割两个构件的几何",
+ "api.cmd.clean_outline": "移除楼板、天花板或竖井轮廓上的尖刺",
  "api.cmd.rename_view": "重命名剖面或立面",
  "api.cmd.convert_meshes": "将导入的网格转换为原生构件",
  "api.cmd.create_section": "沿线创建剖面视图",

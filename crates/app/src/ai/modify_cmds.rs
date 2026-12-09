@@ -956,6 +956,20 @@ pub fn create_section(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
     add_op(c, a, cx, PlanOp::Tool(ToolAct::CreateSection { a: pa, b: pb, flip, depth }))
 }
 
+/// `clean_outline`: the clean-up of a slab, ceiling or shaft outline the context menu offers.
+pub fn clean_outline(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    let s = a["element"].as_str().ok_or_else(|| bad("element", "needs slab:3, ceiling:2 or shaft:1"))?;
+    let r = ElRef::parse(s).map_err(|e| bad("element", &e.0))?;
+    let super::plan::IdOrNew::Id(id) = r.id else {
+        return Err(bad("element", "needs an element that is in the model"));
+    };
+    let table = super::sets::table_of(&r.cat);
+    if !matches!(table, "slab" | "ceiling" | "shaft") {
+        return Err(bad("element", "needs a slab, ceiling or shaft such as slab:3"));
+    }
+    add_op(c, a, cx, PlanOp::Tool(ToolAct::CleanOutline { table: table.to_string(), id }))
+}
+
 /// `join_geometry`: the 3D tools' join, unjoin and cut of two elements and the mass tools' commit.
 pub fn join_geometry(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     use super::modify_plan::GeomOp;

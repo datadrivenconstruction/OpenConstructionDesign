@@ -916,6 +916,14 @@ fn create_views() -> Schema {
     ])
 }
 
+fn clean_outline() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("element", desc("slab:3, ceiling:2 or shaft:1", str_max(80))),
+    ])
+}
+
 fn join_geometry() -> Schema {
     obj(vec![
         ("title", title()),
@@ -2801,6 +2809,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("delete_level", "Plan: delete a level; the last level is refused.", delete_level).plan_item().with_effect(Effect::Overwrites),
     propose("set_view_props", "Plan: change a view's drawing scale, detail level, plan view range, section far clip or view template, as the Properties panel does with nothing selected. Fields a template controls are refused until it is unlinked.", set_view_props).plan_item().with_effect(Effect::Overwrites),
     propose("create_section", "Plan: a section view along a line on the current level, looking to its left (flip: right), with a view depth in metres; the answer names it as view_def:ID, which set_view_props takes as its view.", create_section).plan_item(),
+    propose("clean_outline", "Plan: drop the spikes from the outline of a slab, ceiling or shaft. No spike: no_effect.", clean_outline).plan_item().with_effect(Effect::Overwrites),
     propose("join_geometry", "Plan: join, unjoin or cut the geometry of two elements, as the 3D and mass join tools do.", join_geometry).plan_item().with_effect(Effect::Overwrites),
     propose("rename_view", "Plan: rename a section or elevation.", rename_view).plan_item().with_effect(Effect::Overwrites),
     propose("convert_meshes", "Plan: turn imported meshes into native elements by their best fit; the rest stay meshes.", convert_meshes).plan_item().with_effect(Effect::Overwrites),
@@ -3194,6 +3203,7 @@ mod tests {
             "edit_level",
             "delete_level",
             "set_view_props",
+            "clean_outline",
             "join_geometry",
             "rename_view",
             "convert_meshes",
@@ -3355,6 +3365,7 @@ mod tests {
         "distribute_openings",
         "set_view_props",
         "create_section",
+        "clean_outline",
         "join_geometry",
         "rename_view",
         "convert_meshes",
