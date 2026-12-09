@@ -7,5 +7,9 @@
  "opt.wall_offset": "Pomak",
  "opt.wall_offset.tip": "Bočni pomak zida od linije (pozitivno ulijevo)",
  "opt.wall_chain": "Lanac",
- "opt.wall_chain.tip": "Svaki zid počinje gdje je prethodni završio"
+ "opt.wall_chain.tip": "Svaki zid počinje gdje je prethodni završio",
+ "opt.wall_line.left.short": "Lijevo",
+ "opt.wall_line.centre.short": "Sredina",
+ "opt.wall_line.right.short": "Desno",
+ "opt.wall_more": "Više opcija zida (pomak, lanac)"
 }

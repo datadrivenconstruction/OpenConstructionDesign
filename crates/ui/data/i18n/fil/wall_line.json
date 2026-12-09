@@ -7,5 +7,9 @@
  "opt.wall_offset": "Offset",
  "opt.wall_offset.tip": "Gilid na paglipat ng pader mula sa linya (positibo sa kaliwa)",
  "opt.wall_chain": "Kadena",
- "opt.wall_chain.tip": "Bawat pader ay nagsisimula kung saan natapos ang nauna"
+ "opt.wall_chain.tip": "Bawat pader ay nagsisimula kung saan natapos ang nauna",
+ "opt.wall_line.left.short": "Kaliwa",
+ "opt.wall_line.centre.short": "Gitna",
+ "opt.wall_line.right.short": "Kanan",
+ "opt.wall_more": "Higit pang opsyon ng pader (offset, kadena)"
 }

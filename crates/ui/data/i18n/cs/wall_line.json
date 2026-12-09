@@ -7,5 +7,9 @@
  "opt.wall_offset": "Odsazení",
  "opt.wall_offset.tip": "Boční posun zdi od linie umístění (kladný doleva)",
  "opt.wall_chain": "Řetěz",
- "opt.wall_chain.tip": "Každá zeď začíná tam, kde skončila předchozí"
+ "opt.wall_chain.tip": "Každá zeď začíná tam, kde skončila předchozí",
+ "opt.wall_line.left.short": "Vlevo",
+ "opt.wall_line.centre.short": "Střed",
+ "opt.wall_line.right.short": "Vpravo",
+ "opt.wall_more": "Další volby zdi (odsazení, řetězení)"
 }
