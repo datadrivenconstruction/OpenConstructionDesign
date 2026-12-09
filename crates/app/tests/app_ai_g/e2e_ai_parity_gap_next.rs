@@ -275,3 +275,28 @@ fn matched_properties_made_by_the_ai_match_the_match_command() {
     assert_eq!(n, 1, "the match command changed nothing");
     assert_same(&dump_except(&ed.model, NOT_MODEL), &dump_except(&twin.model, NOT_MODEL), "match");
 }
+
+#[test]
+fn a_copy_to_another_level_made_by_the_ai_matches_paste_to_levels() {
+    let build = || {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let l1 = add_level(&mut ed, "L1", 0.0);
+        let l2 = add_level(&mut ed, "L2", 3.0);
+        ed.level = l1;
+        let a = add_wall(&mut ed, l1, (0.0, 0.0), (5.0, 0.0));
+        (ed, l2, a)
+    };
+    let (mut ed, _, a) = build();
+    let args = json!({"title": "Up", "target": {"filter": format!("wall id={a}")}, "offsets": [[0.0, 0.0, 3.0]]});
+    let (mut s, provider) = run(&mut ed, vec![tool("copy_elements", args)]);
+    let results = tool_results(&provider);
+    assert!(!results[0].1, "{}", results[0].0);
+    apply_and_check(&mut s, &mut ed);
+
+    let (mut twin, l2, ta) = build();
+    let level = twin.level;
+    let clip = twin.model.clip_copy_at(&[("wall", ta)], level).unwrap();
+    twin.model.clip_paste_levels(&clip, &[l2]).unwrap();
+    assert_eq!(count(&twin.model, "wall"), 2, "the paste made no wall");
+    assert_same(&dump_except(&ed.model, NOT_MODEL), &dump_except(&twin.model, NOT_MODEL), "paste to levels");
+}
