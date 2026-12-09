@@ -21,6 +21,10 @@ on:
         description: "print the preview tag that would be created; create nothing"
         type: boolean
         default: false
+      selfhosted:
+        description: "run the Windows build and test jobs on the self-hosted runners labelled ocd-pc2"
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -112,7 +116,7 @@ jobs:
     name: ${{ matrix.title }} (${{ matrix.os }})
     needs: plan
     if: needs.plan.outputs.done != 'true'
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ (inputs.selfhosted && matrix.os == 'windows-latest') && fromJSON('["self-hosted","ocd-pc2"]') || matrix.os }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -168,7 +172,7 @@ jobs:
     needs: [plan, build]
     # a red ddc-cli in the build job must not hide the other tests; a missing archive fails here
     if: ${{ !cancelled() && needs.plan.outputs.done != 'true' }}
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ (inputs.selfhosted && matrix.os == 'windows-latest') && fromJSON('["self-hosted","ocd-pc2"]') || matrix.os }}
     timeout-minutes: 40
     strategy:
       fail-fast: false
