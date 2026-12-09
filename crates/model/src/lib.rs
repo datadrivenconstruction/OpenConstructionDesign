@@ -638,6 +638,9 @@ pub(crate) fn derives(kind: &str) -> bool {
         "mass",
         "host_opening",
         "footing",
+        // type assignment only: the other ramp and iso_footing ops keep their derive behaviour
+        "ramp_type_assign",
+        "iso_footing_type_assign",
         "solid",
         "steel_conn",
         // both move instances
