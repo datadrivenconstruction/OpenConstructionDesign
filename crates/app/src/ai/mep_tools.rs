@@ -280,6 +280,21 @@ fn place_fixtures(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
         if on_wall {
             on_nearest_wall(&c.ed.model, &family, &mut place)?;
         }
+        // a floor or ceiling family sits on the slab or ceiling under its point, as the tool places it
+        let hosting = known.iter().find(|k| k.fam.name == family).map(|k| k.fam.hosting);
+        match hosting {
+            Some(ddc_geom::component::Hosting::Floor) => {
+                if let Some(id) = host_under(&c.ed.model, "slab", level, (x, y)) {
+                    place.host = ddc_model::CompHost::Floor(id);
+                }
+            }
+            Some(ddc_geom::component::Hosting::Ceiling) => {
+                if let Some(id) = host_under(&c.ed.model, "ceiling", level, (x, y)) {
+                    place.host = ddc_model::CompHost::Ceiling(id);
+                }
+            }
+            _ => {}
+        }
         let system = match o["system"].as_str() {
             None => None,
             Some(s) => match ElRef::parse(s).map_err(|e| e.0)?.id {
@@ -306,6 +321,28 @@ fn place_fixtures(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
         out.put(k, v);
     }
     Ok(super::tools_write::with_warnings(out.finish().into(), &warn))
+}
+
+/// The first slab or ceiling of the level whose outline holds the point.
+fn host_under(m: &Model, table: &str, level: i64, at: (f64, f64)) -> Option<i64> {
+    let p = ddc_geom::v2(at.0, at.1);
+    let ids: Vec<i64> = {
+        let mut st = m.sql().prepare(&format!("SELECT id FROM {table} WHERE level=?1 ORDER BY id")).ok()?;
+        let rows = st.query_map([level], |r| r.get(0)).ok()?;
+        rows.filter_map(Result::ok).collect()
+    };
+    ids.into_iter().find(|id| {
+        let rings: Vec<Vec<(f64, f64)>> = if table == "slab" {
+            m.slab_rings(*id).unwrap_or_default()
+        } else {
+            let q = "SELECT x, y FROM ceiling_vertex WHERE ceiling=?1 AND ring=0 ORDER BY idx";
+            let Ok(mut st) = m.sql().prepare(q) else { return false };
+            let Ok(rows) = st.query_map([id], |r| Ok((r.get(0)?, r.get(1)?))) else { return false };
+            vec![rows.filter_map(Result::ok).collect()]
+        };
+        let rs: Vec<Vec<ddc_geom::V2>> = rings.iter().map(|r| r.iter().map(|q| ddc_geom::v2(q.0, q.1)).collect()).collect();
+        crate::mass_tools::inside_rings(&rs, p)
+    })
 }
 
 const NEAR_SHOWN: usize = 8;
