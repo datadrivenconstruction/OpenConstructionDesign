@@ -15,6 +15,7 @@ use ddc_model::ElKey;
 use ddc_ui::icons::IconCache;
 use ddc_ui::sem::stroke;
 use ddc_ui::theme::Role;
+use crate::ui_kit::KitScroll;
 use ddc_ui::widgets::form::Form;
 use ddc_ui::widgets::{self, NumberField, NumberFormat};
 use egui::{self, Key, Modifiers, RichText, Ui, UiBuilder};
@@ -719,7 +720,15 @@ fn review(
     let bottom = egui::Rect::from_min_max(egui::pos2(r.left(), line.bottom()), r.max);
     let mut up = ui.new_child(UiBuilder::new().max_rect(top));
     up.set_clip_rect(top.intersect(ui.clip_rect()));
-    checks::tab(&mut up, st, cx, acts, hot);
+    if room < 2.0 * PART_MIN {
+        // a panel too low for two halves: the checks keep their own height and scroll in theirs
+        egui::ScrollArea::vertical().id_salt("ai.review.top").auto_shrink([false, false]).kit_show(&mut up, |ui| {
+            ui.set_height(PART_MIN);
+            checks::tab(ui, st, cx, acts, hot);
+        });
+    } else {
+        checks::tab(&mut up, st, cx, acts, hot);
+    }
     let resp = ui
         .interact(line, ui.id().with("aiux1.review.grip"), egui::Sense::drag())
         .on_hover_cursor(egui::CursorIcon::ResizeVertical);

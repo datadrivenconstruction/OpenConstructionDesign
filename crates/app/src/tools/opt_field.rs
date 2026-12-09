@@ -294,6 +294,19 @@ pub fn pick(
     widgets::field::dropdown(ui, &th, ("ux50b.pick", salt), sel, &refs, w)
 }
 
+/// Dropdown of the tool's types: wide enough for its longest name whole (a steel truss reads
+/// «chord / web»), never wider than 260 points.
+pub fn pick_type(ui: &mut egui::Ui, salt: &str, sel: &mut usize, items: &[String]) -> egui::Response {
+    let th = theme(ui);
+    let refs: Vec<&str> = items.iter().map(String::as_str).collect();
+    // the closed control also spends its padding and the arrow beside the text
+    let w = (widgets::field::dropdown_want(ui, &th, &refs, control::DROPDOWN_W) + 2.0 * space::SM).min(260.0);
+    if ui.available_width() < w {
+        ui.end_row();
+    }
+    widgets::field::dropdown(ui, &th, ("ux50b.pick", salt), sel, &refs, Some(w))
+}
+
 /// Dropdown whose choice is a small index (`u8` option fields).
 pub fn pick_u8(
     ui: &mut egui::Ui,
