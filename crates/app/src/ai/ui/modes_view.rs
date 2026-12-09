@@ -10,6 +10,7 @@ use super::modes::{
 use super::{chat, checks, logic, preview, Action, Cx, Facts, PanelUi, PANEL};
 use super::modes::AiFold;
 use crate::shell::{fold, EditorApp};
+use crate::ui_kit::KitScroll;
 use ddc_ai::Mode;
 use ddc_model::ElKey;
 use ddc_ui::icons::IconCache;
@@ -43,6 +44,8 @@ const CARD_MAX: f32 = 640.0;
 const BRIEF_ID: &str = "ddc.ai.modes.brief";
 /// Smallest part of the review column (checks or answers).
 const PART_MIN: f32 = 160.0;
+/// What the review chat needs under its caption: a few talk rows and the composer.
+const CHAT_MIN: f32 = 300.0;
 
 /// What the app offers an AI tab this frame: registered commands with their labels.
 pub(super) struct Offer {
@@ -692,7 +695,8 @@ fn next_card(
 }
 
 /// Counters, then the checks (rule sets, findings with Explain and Fix), then the answers and
-/// the fix drafts; the line between them drags.
+/// the fix drafts; the line between them drags. A panel too low for both halves at their
+/// minimum scrolls as one, so the chat is never drawn past the end of its own area.
 #[allow(clippy::too_many_arguments)]
 fn review(
     ui: &mut Ui,
@@ -704,41 +708,43 @@ fn review(
     hot: &mut Option<Vec<ElKey>>,
 ) {
     let th = cx.th;
-    if let Some(n) = st.checks.counts() {
-        counters(ui, cx, n);
-        ui.add_space(space::XS);
-    }
-    let r = ui.available_rect_before_wrap();
     let grip = space::SM;
-    let room = (r.height() - grip).max(0.0);
-    let top_h = if room >= 2.0 * PART_MIN {
-        (room * st.modes.review_split).clamp(PART_MIN, room - PART_MIN)
-    } else {
-        room / 2.0
-    };
-    let top = egui::Rect::from_min_size(r.min, egui::vec2(r.width(), top_h));
-    let line = egui::Rect::from_min_size(
-        egui::pos2(r.left(), top.bottom()),
-        egui::vec2(r.width(), grip),
-    );
-    let bottom = egui::Rect::from_min_max(egui::pos2(r.left(), line.bottom()), r.max);
-    let mut up = ui.new_child(UiBuilder::new().max_rect(top));
-    up.set_clip_rect(top.intersect(ui.clip_rect()));
-    checks::tab(&mut up, st, cx, acts, hot);
-    let resp = ui
-        .interact(line, ui.id().with("aiux1.review.grip"), egui::Sense::drag())
-        .on_hover_cursor(egui::CursorIcon::ResizeVertical);
-    if resp.dragged() && room > 0.0 {
-        let y = resp.interact_pointer_pos().map_or(line.center().y, |p| p.y);
-        st.modes.review_split = ((y - r.top()) / room).clamp(0.1, 0.9);
-    }
-    let c = if resp.hovered() || resp.dragged() { th.c("accent") } else { th.c("border.subtle") };
-    ui.painter().hline(line.x_range(), line.center().y, egui::Stroke::new(stroke::HAIRLINE, c));
-    let mut down = ui.new_child(UiBuilder::new().max_rect(bottom));
-    down.set_clip_rect(bottom.intersect(ui.clip_rect()));
-    kit::caption(&mut down, th, &cx.cat.t("ai_modes.review.ask"));
-    chat::dialog(&mut down, st, cx, icons, f, acts, hot, true, None);
-    ui.advance_cursor_after_rect(r);
+    let whole = ui.available_height();
+    egui::ScrollArea::vertical().id_salt("ai.review.all").auto_shrink([false, false]).kit_show(ui, |ui| {
+        let top0 = ui.cursor().top();
+        if let Some(n) = st.checks.counts() {
+            counters(ui, cx, n);
+            ui.add_space(space::XS);
+        }
+        // what the counters left, or both halves at their minimum when that is more
+        let left = (whole - (ui.cursor().top() - top0)).floor();
+        let h = left.max(PART_MIN + grip + CHAT_MIN);
+        let (_, r) = ui.allocate_space(egui::vec2(ui.available_width(), h));
+        let room = h - grip;
+        let top_h = (room * st.modes.review_split).min(room - CHAT_MIN).max(PART_MIN);
+        let top = egui::Rect::from_min_size(r.min, egui::vec2(r.width(), top_h));
+        let line = egui::Rect::from_min_size(
+            egui::pos2(r.left(), top.bottom()),
+            egui::vec2(r.width(), grip),
+        );
+        let bottom = egui::Rect::from_min_max(egui::pos2(r.left(), line.bottom()), r.max);
+        let mut up = ui.new_child(UiBuilder::new().max_rect(top));
+        up.set_clip_rect(top.intersect(ui.clip_rect()));
+        checks::tab(&mut up, st, cx, acts, hot);
+        let resp = ui
+            .interact(line, ui.id().with("aiux1.review.grip"), egui::Sense::drag())
+            .on_hover_cursor(egui::CursorIcon::ResizeVertical);
+        if resp.dragged() && room > 0.0 {
+            let y = resp.interact_pointer_pos().map_or(line.center().y, |p| p.y);
+            st.modes.review_split = ((y - r.top()) / room).clamp(0.1, 0.9);
+        }
+        let c = if resp.hovered() || resp.dragged() { th.c("accent") } else { th.c("border.subtle") };
+        ui.painter().hline(line.x_range(), line.center().y, egui::Stroke::new(stroke::HAIRLINE, c));
+        let mut down = ui.new_child(UiBuilder::new().max_rect(bottom));
+        down.set_clip_rect(bottom.intersect(ui.clip_rect()));
+        kit::caption(&mut down, th, &cx.cat.t("ai_modes.review.ask"));
+        chat::dialog(&mut down, st, cx, icons, f, acts, hot, true, None);
+    });
 }
 
 /// Errors, warnings and notes of the last model check as three figures.
