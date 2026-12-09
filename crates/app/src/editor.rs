@@ -10,7 +10,7 @@ use crate::opening_tool::{
     snap_along, symbol, validate, Flip, HostWall, Kind, OpOutcome, OpeningTool, OpeningType,
     PlaceError, Placed, Preview, Symbol,
 };
-use crate::snap::{closest_on_segment, dot, SnapWall};
+use crate::snap::{closest_on_segment, dot};
 use crate::status::Severity;
 use crate::units::Units;
 use crate::wall_tool::{Event, Key, Mode, Outcome, WallTool};
@@ -44,6 +44,8 @@ pub mod structx;
 #[cfg(test)]
 mod addcommit;
 pub(crate) mod scoped;
+#[cfg(test)]
+mod wall_off_tests;
 mod scoped_more;
 #[cfg(test)]
 mod import_steps;
@@ -811,13 +813,7 @@ impl Editor {
         self.tool.walls = self
             .walls
             .iter()
-            .map(|w| SnapWall {
-                a: w.a,
-                b: w.b,
-                half: self
-                    .type_by_id(w.wall_type)
-                    .map_or(0.0, |t| t.thickness() / 2.0),
-            })
+            .map(|w| self.snap_wall(w))
             .collect();
         let mut strips = self.strips(&self.walls);
         let cut_rel = crate::plan_range::range(self).cut;

@@ -17,12 +17,14 @@ impl Editor {
             return out;
         };
         let z = self.elevation;
+        // the band lies where the wall will: on the chosen location line and offset
+        let off0 = self.wall_line.offset0(t.thickness(), self.wall_offset);
         for (a, b) in self.draft_preview() {
             let len = (b - a).len();
             if len < 1e-9 {
                 continue;
             }
-            let s = self.strip_of(t.id, a, b, 0.0, self.height, None);
+            let s = self.strip_of(t.id, a, b, 0.0, self.height, off0);
             let width: f64 = s.layers.iter().map(|l| l.thickness).sum();
             if width <= 0.0 {
                 continue;
