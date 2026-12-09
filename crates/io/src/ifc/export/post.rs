@@ -972,7 +972,7 @@ pub(super) fn apply_kept(
     foreign: &[crate::ifc::foreign::Unit],
     file_qto: &HashSet<String>,
 ) -> Result<(String, Vec<String>), String> {
-    let merged = super::foreign::apply(text_in, foreign)?;
+    let merged = super::foreign::apply(text_in, foreign, kept)?;
     let text_in: &str = &merged;
     let f = StepFile::parse(text_in.as_bytes()).map_err(|e| format!("post-pass: {e}"))?;
     let body = text_in
