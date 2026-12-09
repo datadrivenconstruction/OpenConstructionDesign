@@ -15,6 +15,7 @@
  "api.cmd.delete_level": "ลบระดับ",
  "api.cmd.place_rooms": "วางห้องในทุกพื้นที่ปิดของระดับ",
  "api.cmd.join_elements": "เชื่อม ยกเลิกการเชื่อม หรือสลับการเชื่อมรูปทรง",
+ "api.cmd.repeat_storey": "Repeat a storey onto new levels",
  "api.cmd.place_footings": "วางฐานรากใต้เสาทุกต้นของระดับ",
  "api.cmd.create_terrain": "สร้างภูมิประเทศจากจุดสำรวจหรือระนาบลาด",
  "api.cmd.edit_terrain": "แก้ไขภูมิประเทศ: เพิ่ม ย้าย หรือลบจุดสำรวจ หรือกำหนดขอบเขต",

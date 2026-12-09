@@ -25,6 +25,7 @@
  "api.cmd.delete_level": "レベルを削除",
  "api.cmd.place_rooms": "レベル内のすべての閉じた領域に部屋を配置",
  "api.cmd.join_elements": "形状の結合を作成、解除、または切り替え",
+ "api.cmd.repeat_storey": "1つの階を新しいレベルに繰り返す",
  "api.cmd.place_footings": "レベル内のすべての柱の下に基礎を配置",
  "api.cmd.annotate_plans": "平面図に寸法とタグを付ける",
  "api.cmd.create_terrain": "測量点または傾斜面から地形を作成",

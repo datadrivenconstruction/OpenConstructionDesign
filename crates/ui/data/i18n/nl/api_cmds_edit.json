@@ -15,6 +15,7 @@
  "api.cmd.delete_level": "Verdieping verwijderen",
  "api.cmd.place_rooms": "Een ruimte plaatsen in elk gesloten gebied van een verdieping",
  "api.cmd.join_elements": "Geometrieverbindingen samenvoegen, opheffen of wisselen",
+ "api.cmd.repeat_storey": "Repeat a storey onto new levels",
  "api.cmd.place_footings": "Een funderingspunt plaatsen onder elke kolom van een verdieping",
  "api.cmd.create_terrain": "Maak een terrein van meetpunten of een hellend vlak",
  "api.cmd.edit_terrain": "Terrein bewerken: meetpunten toevoegen, verplaatsen of verwijderen, of de begrenzing instellen",
