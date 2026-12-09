@@ -5,6 +5,8 @@
  "xlsx_scope.base_level": "Aktive Ebene",
  "xlsx_scope.base_selection": "Auswahl",
  "xlsx_scope.categories": "Kategorien",
+ "xlsx_scope.all": "Alle",
+ "xlsx_scope.none": "Keine",
  "xlsx_scope.cat_walls": "Wände",
  "xlsx_scope.cat_openings": "Türen",
  "xlsx_scope.cat_rooms": "Räume",
