@@ -15,7 +15,6 @@ use ddc_model::ElKey;
 use ddc_ui::icons::IconCache;
 use ddc_ui::sem::stroke;
 use ddc_ui::theme::Role;
-use crate::ui_kit::KitScroll;
 use ddc_ui::widgets::form::Form;
 use ddc_ui::widgets::{self, NumberField, NumberFormat};
 use egui::{self, Key, Modifiers, RichText, Ui, UiBuilder};
@@ -687,6 +686,40 @@ fn next_card(
     });
 }
 
+/// Panel height under which the checks and the chat do not fit stacked: one shows at a time.
+const REVIEW_TABS_BELOW: f32 = 420.0;
+
+/// A column too low for both halves: a «Checks | Chat» switch and one section under it. The
+/// last choice stays; before any choice the chat shows while the assistant works.
+#[allow(clippy::too_many_arguments)]
+fn review_tabs(
+    ui: &mut Ui,
+    st: &mut PanelUi,
+    cx: &Cx<'_>,
+    icons: &mut IconCache,
+    f: &Facts,
+    acts: &mut Vec<Action>,
+    hot: &mut Option<Vec<ElKey>>,
+) {
+    let items = [cx.cat.t("ai_modes.review.tab_checks"), cx.cat.t("ai_modes.review.tab_chat")];
+    let refs: Vec<&str> = items.iter().map(String::as_str).collect();
+    let chat = st.modes.review_chat.unwrap_or(f.busy);
+    if let Some(i) = widgets::segmented(ui, cx.th, &refs, usize::from(chat)) {
+        st.modes.review_chat = Some(i == 1);
+    }
+    ui.add_space(space::XS);
+    let chat = st.modes.review_chat.unwrap_or(f.busy);
+    let r = ui.available_rect_before_wrap();
+    let mut body = ui.new_child(UiBuilder::new().max_rect(r));
+    body.set_clip_rect(r.intersect(ui.clip_rect()));
+    if chat {
+        chat::dialog(&mut body, st, cx, icons, f, acts, hot, true, None);
+    } else {
+        checks::tab(&mut body, st, cx, acts, hot);
+    }
+    ui.advance_cursor_after_rect(r);
+}
+
 /// Counters, then the checks (rule sets, findings with Explain and Fix), then the answers and
 /// the fix drafts; the line between them drags.
 #[allow(clippy::too_many_arguments)]
@@ -707,11 +740,11 @@ fn review(
     let r = ui.available_rect_before_wrap();
     let grip = space::SM;
     let room = (r.height() - grip).max(0.0);
-    let top_h = if room >= 2.0 * PART_MIN {
-        (room * st.modes.review_split).clamp(PART_MIN, room - PART_MIN)
-    } else {
-        room / 2.0
-    };
+    if room < REVIEW_TABS_BELOW {
+        review_tabs(ui, st, cx, icons, f, acts, hot);
+        return;
+    }
+    let top_h = (room * st.modes.review_split).clamp(PART_MIN, room - PART_MIN);
     let top = egui::Rect::from_min_size(r.min, egui::vec2(r.width(), top_h));
     let line = egui::Rect::from_min_size(
         egui::pos2(r.left(), top.bottom()),
@@ -720,15 +753,7 @@ fn review(
     let bottom = egui::Rect::from_min_max(egui::pos2(r.left(), line.bottom()), r.max);
     let mut up = ui.new_child(UiBuilder::new().max_rect(top));
     up.set_clip_rect(top.intersect(ui.clip_rect()));
-    if room < 2.0 * PART_MIN {
-        // a panel too low for two halves: the checks keep their own height and scroll in theirs
-        egui::ScrollArea::vertical().id_salt("ai.review.top").auto_shrink([false, false]).kit_show(&mut up, |ui| {
-            ui.set_height(PART_MIN);
-            checks::tab(ui, st, cx, acts, hot);
-        });
-    } else {
-        checks::tab(&mut up, st, cx, acts, hot);
-    }
+    checks::tab(&mut up, st, cx, acts, hot);
     let resp = ui
         .interact(line, ui.id().with("aiux1.review.grip"), egui::Sense::drag())
         .on_hover_cursor(egui::CursorIcon::ResizeVertical);

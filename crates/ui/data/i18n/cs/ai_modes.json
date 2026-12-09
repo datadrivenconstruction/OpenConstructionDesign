@@ -62,6 +62,8 @@
  "ai_modes.review.errors": "chyb",
  "ai_modes.review.warnings": "upozornění",
  "ai_modes.review.notes": "poznámek",
+ "ai_modes.review.tab_checks": "Kontroly",
+ "ai_modes.review.tab_chat": "Chat",
  "ai_modes.preview.draft": "Náhled návrhu",
  "ai_modes.preview.model": "Model",
  "ai_modes.preview.plan": "Půdorys",

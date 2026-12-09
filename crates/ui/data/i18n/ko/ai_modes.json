@@ -62,6 +62,8 @@
  "ai_modes.review.errors": "오류",
  "ai_modes.review.warnings": "경고",
  "ai_modes.review.notes": "참고",
+ "ai_modes.review.tab_checks": "검사",
+ "ai_modes.review.tab_chat": "채팅",
  "ai_modes.preview.draft": "초안 미리보기",
  "ai_modes.preview.model": "모델",
  "ai_modes.preview.plan": "평면",

@@ -62,6 +62,8 @@
  "ai_modes.review.errors": "σφάλματα",
  "ai_modes.review.warnings": "προειδοποιήσεις",
  "ai_modes.review.notes": "σημειώσεις",
+ "ai_modes.review.tab_checks": "Έλεγχοι",
+ "ai_modes.review.tab_chat": "Συνομιλία",
  "ai_modes.preview.draft": "Προεπισκόπηση προσχεδίου",
  "ai_modes.preview.model": "Μοντέλο",
  "ai_modes.preview.plan": "Κάτοψη",

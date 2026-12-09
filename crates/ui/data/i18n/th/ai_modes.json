@@ -62,6 +62,8 @@
  "ai_modes.review.errors": "ข้อผิดพลาด",
  "ai_modes.review.warnings": "คำเตือน",
  "ai_modes.review.notes": "หมายเหตุ",
+ "ai_modes.review.tab_checks": "การตรวจสอบ",
+ "ai_modes.review.tab_chat": "แชท",
  "ai_modes.preview.draft": "ตัวอย่างฉบับร่าง",
  "ai_modes.preview.model": "โมเดล",
  "ai_modes.preview.plan": "แปลน",

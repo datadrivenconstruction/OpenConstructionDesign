@@ -62,6 +62,8 @@
  "ai_modes.review.errors": "خطاها",
  "ai_modes.review.warnings": "هشدارها",
  "ai_modes.review.notes": "یادداشت‌ها",
+ "ai_modes.review.tab_checks": "بررسی‌ها",
+ "ai_modes.review.tab_chat": "گفتگو",
  "ai_modes.preview.draft": "پیش‌نمایش پیش‌نویس",
  "ai_modes.preview.model": "مدل",
  "ai_modes.preview.plan": "پلان",

@@ -62,6 +62,8 @@
  "ai_modes.review.errors": "lỗi",
  "ai_modes.review.warnings": "cảnh báo",
  "ai_modes.review.notes": "ghi chú",
+ "ai_modes.review.tab_checks": "Kiểm tra",
+ "ai_modes.review.tab_chat": "Trò chuyện",
  "ai_modes.preview.draft": "Xem trước bản nháp",
  "ai_modes.preview.model": "Mô hình",
  "ai_modes.preview.plan": "Mặt bằng",

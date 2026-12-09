@@ -62,6 +62,8 @@
  "ai_modes.review.errors": "غلطیاں",
  "ai_modes.review.warnings": "انتباہات",
  "ai_modes.review.notes": "نوٹس",
+ "ai_modes.review.tab_checks": "جانچ",
+ "ai_modes.review.tab_chat": "چیٹ",
  "ai_modes.preview.draft": "مسودے کا پیش نظارہ",
  "ai_modes.preview.model": "ماڈل",
  "ai_modes.preview.plan": "پلان",

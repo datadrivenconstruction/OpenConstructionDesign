@@ -62,6 +62,8 @@
  "ai_modes.review.errors": "greške",
  "ai_modes.review.warnings": "upozorenja",
  "ai_modes.review.notes": "napomene",
+ "ai_modes.review.tab_checks": "Provjere",
+ "ai_modes.review.tab_chat": "Chat",
  "ai_modes.preview.draft": "Pregled nacrta",
  "ai_modes.preview.model": "Model",
  "ai_modes.preview.plan": "Tlocrt",

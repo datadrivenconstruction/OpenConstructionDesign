@@ -62,6 +62,8 @@
  "ai_modes.review.errors": "fel",
  "ai_modes.review.warnings": "varningar",
  "ai_modes.review.notes": "anteckningar",
+ "ai_modes.review.tab_checks": "Kontroller",
+ "ai_modes.review.tab_chat": "Chatt",
  "ai_modes.preview.draft": "Förhandsvisning av utkast",
  "ai_modes.preview.model": "Modell",
  "ai_modes.preview.plan": "Planvy",

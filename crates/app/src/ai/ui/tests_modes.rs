@@ -631,6 +631,23 @@ pub(crate) fn contract(lang: Lang) {
     assert!(fails.is_empty(), "{} faults:\n{}", fails.len(), fails.join("\n"));
 }
 
+/// A review column too low for the checks and the chat together shows a «Checks | Chat» switch and
+/// one section under it; the chat is the section while the assistant works.
+#[test]
+fn a_low_review_column_switches_between_checks_and_chat() {
+    let lang = Lang::En;
+    let cat = Catalog::new(lang);
+    let mut sh = tab_in(lang, AiMode::Review, State::Checked);
+    sh.resize((1280.0, 520.0));
+    let p = sh.settle();
+    let pill = |p: &Probe, key: &str| {
+        let t = cat.t(key);
+        p.controls.iter().any(|c| c.label == t && c.role == egui::accesskit::Role::RadioButton)
+    };
+    assert!(pill(&p, "ai_modes.review.tab_checks"), "no Checks switch in a low column");
+    assert!(pill(&p, "ai_modes.review.tab_chat"), "no Chat switch in a low column");
+}
+
 /// A question asked with no model connected: no settings window opens over the work, the question
 /// stays in the chat, the connect card and a line about the kept question stand under it.
 #[test]

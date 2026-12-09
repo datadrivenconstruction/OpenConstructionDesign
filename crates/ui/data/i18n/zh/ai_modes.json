@@ -62,6 +62,8 @@
  "ai_modes.review.errors": "错误",
  "ai_modes.review.warnings": "警告",
  "ai_modes.review.notes": "备注",
+ "ai_modes.review.tab_checks": "检查",
+ "ai_modes.review.tab_chat": "聊天",
  "ai_modes.preview.draft": "草稿预览",
  "ai_modes.preview.model": "模型",
  "ai_modes.preview.plan": "平面",

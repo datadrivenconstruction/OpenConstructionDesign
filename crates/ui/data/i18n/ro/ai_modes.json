@@ -62,6 +62,8 @@
  "ai_modes.review.errors": "erori",
  "ai_modes.review.warnings": "avertismente",
  "ai_modes.review.notes": "note",
+ "ai_modes.review.tab_checks": "Verificări",
+ "ai_modes.review.tab_chat": "Chat",
  "ai_modes.preview.draft": "Previzualizare a ciornei",
  "ai_modes.preview.model": "Model",
  "ai_modes.preview.plan": "Plan",

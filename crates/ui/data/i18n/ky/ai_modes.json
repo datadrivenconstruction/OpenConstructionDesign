@@ -62,6 +62,8 @@
  "ai_modes.review.errors": "каталар",
  "ai_modes.review.warnings": "эскертүүлөр",
  "ai_modes.review.notes": "эскертмелер",
+ "ai_modes.review.tab_checks": "Текшерүүлөр",
+ "ai_modes.review.tab_chat": "Чат",
  "ai_modes.preview.draft": "Черновиктин алдын ала көрүнүшү",
  "ai_modes.preview.model": "Модель",
  "ai_modes.preview.plan": "План",

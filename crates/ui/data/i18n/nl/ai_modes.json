@@ -62,6 +62,8 @@
  "ai_modes.review.errors": "fouten",
  "ai_modes.review.warnings": "waarschuwingen",
  "ai_modes.review.notes": "opmerkingen",
+ "ai_modes.review.tab_checks": "Controles",
+ "ai_modes.review.tab_chat": "Chat",
  "ai_modes.preview.draft": "Voorbeeld van concept",
  "ai_modes.preview.model": "Model",
  "ai_modes.preview.plan": "Plattegrond",

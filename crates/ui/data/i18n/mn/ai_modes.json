@@ -62,6 +62,8 @@
  "ai_modes.review.errors": "алдаа",
  "ai_modes.review.warnings": "анхааруулга",
  "ai_modes.review.notes": "тэмдэглэл",
+ "ai_modes.review.tab_checks": "Шалгалтууд",
+ "ai_modes.review.tab_chat": "Чат",
  "ai_modes.preview.draft": "Ноорогын урьдчилсан харагдац",
  "ai_modes.preview.model": "Загвар",
  "ai_modes.preview.plan": "План",

@@ -62,6 +62,8 @@
  "ai_modes.review.errors": "virheet",
  "ai_modes.review.warnings": "varoitukset",
  "ai_modes.review.notes": "huomautukset",
+ "ai_modes.review.tab_checks": "Tarkistukset",
+ "ai_modes.review.tab_chat": "Keskustelu",
  "ai_modes.preview.draft": "Luonnoksen esikatselu",
  "ai_modes.preview.model": "Malli",
  "ai_modes.preview.plan": "Pohjapiirros",

@@ -64,6 +64,8 @@
  "ai_modes.review.errors": "エラー",
  "ai_modes.review.warnings": "警告",
  "ai_modes.review.notes": "注記",
+ "ai_modes.review.tab_checks": "チェック",
+ "ai_modes.review.tab_chat": "チャット",
  "ai_modes.preview.draft": "ドラフトのプレビュー",
  "ai_modes.preview.model": "モデル",
  "ai_modes.preview.plan": "平面図",

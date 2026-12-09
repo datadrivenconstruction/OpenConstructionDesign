@@ -62,6 +62,8 @@
  "ai_modes.review.errors": "błędy",
  "ai_modes.review.warnings": "ostrzeżenia",
  "ai_modes.review.notes": "uwagi",
+ "ai_modes.review.tab_checks": "Kontrole",
+ "ai_modes.review.tab_chat": "Czat",
  "ai_modes.preview.draft": "Podgląd szkicu",
  "ai_modes.preview.model": "Model",
  "ai_modes.preview.plan": "Rzut",

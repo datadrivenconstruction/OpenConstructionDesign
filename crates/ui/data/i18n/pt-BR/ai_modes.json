@@ -62,6 +62,8 @@
  "ai_modes.review.errors": "erros",
  "ai_modes.review.warnings": "avisos",
  "ai_modes.review.notes": "observações",
+ "ai_modes.review.tab_checks": "Verificações",
+ "ai_modes.review.tab_chat": "Conversa",
  "ai_modes.preview.draft": "Pré-visualização do rascunho",
  "ai_modes.preview.model": "Modelo",
  "ai_modes.preview.plan": "Planta",

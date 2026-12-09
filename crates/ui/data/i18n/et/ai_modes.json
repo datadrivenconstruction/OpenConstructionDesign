@@ -62,6 +62,8 @@
  "ai_modes.review.errors": "vead",
  "ai_modes.review.warnings": "hoiatused",
  "ai_modes.review.notes": "märkused",
+ "ai_modes.review.tab_checks": "Kontrollid",
+ "ai_modes.review.tab_chat": "Vestlus",
  "ai_modes.preview.draft": "Mustandi eelvaade",
  "ai_modes.preview.model": "Mudel",
  "ai_modes.preview.plan": "Plaan",

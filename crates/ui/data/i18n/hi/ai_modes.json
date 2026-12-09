@@ -62,6 +62,8 @@
  "ai_modes.review.errors": "त्रुटियाँ",
  "ai_modes.review.warnings": "चेतावनियाँ",
  "ai_modes.review.notes": "नोट्स",
+ "ai_modes.review.tab_checks": "जाँच",
+ "ai_modes.review.tab_chat": "चैट",
  "ai_modes.preview.draft": "ड्राफ़्ट पूर्वावलोकन",
  "ai_modes.preview.model": "मॉडल",
  "ai_modes.preview.plan": "प्लान",

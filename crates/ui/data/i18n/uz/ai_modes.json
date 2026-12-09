@@ -62,6 +62,8 @@
  "ai_modes.review.errors": "xatolar",
  "ai_modes.review.warnings": "ogohlantirishlar",
  "ai_modes.review.notes": "izohlar",
+ "ai_modes.review.tab_checks": "Tekshiruvlar",
+ "ai_modes.review.tab_chat": "Chat",
  "ai_modes.preview.draft": "Qoralama oldindan ko'rinishi",
  "ai_modes.preview.model": "Model",
  "ai_modes.preview.plan": "Reja",

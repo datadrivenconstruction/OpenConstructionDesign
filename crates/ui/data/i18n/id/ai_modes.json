@@ -62,6 +62,8 @@
  "ai_modes.review.errors": "galat",
  "ai_modes.review.warnings": "peringatan",
  "ai_modes.review.notes": "catatan",
+ "ai_modes.review.tab_checks": "Pemeriksaan",
+ "ai_modes.review.tab_chat": "Obrolan",
  "ai_modes.preview.draft": "Pratinjau draf",
  "ai_modes.preview.model": "Model",
  "ai_modes.preview.plan": "Denah",

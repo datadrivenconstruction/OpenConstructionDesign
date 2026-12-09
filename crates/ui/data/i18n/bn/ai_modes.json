@@ -62,6 +62,8 @@
  "ai_modes.review.errors": "ত্রুটি",
  "ai_modes.review.warnings": "সতর্কতা",
  "ai_modes.review.notes": "নোট",
+ "ai_modes.review.tab_checks": "যাচাই",
+ "ai_modes.review.tab_chat": "চ্যাট",
  "ai_modes.preview.draft": "ড্রাফট প্রিভিউ",
  "ai_modes.preview.model": "মডেল",
  "ai_modes.preview.plan": "প্ল্যান",

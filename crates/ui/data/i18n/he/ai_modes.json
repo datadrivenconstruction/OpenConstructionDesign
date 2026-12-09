@@ -62,6 +62,8 @@
  "ai_modes.review.errors": "שגיאות",
  "ai_modes.review.warnings": "אזהרות",
  "ai_modes.review.notes": "הערות",
+ "ai_modes.review.tab_checks": "בדיקות",
+ "ai_modes.review.tab_chat": "צ׳אט",
  "ai_modes.preview.draft": "תצוגה מקדימה של טיוטה",
  "ai_modes.preview.model": "מודל",
  "ai_modes.preview.plan": "תוכנית",

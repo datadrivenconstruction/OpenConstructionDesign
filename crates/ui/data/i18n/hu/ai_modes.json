@@ -62,6 +62,8 @@
  "ai_modes.review.errors": "hibák",
  "ai_modes.review.warnings": "figyelmeztetések",
  "ai_modes.review.notes": "megjegyzések",
+ "ai_modes.review.tab_checks": "Ellenőrzések",
+ "ai_modes.review.tab_chat": "Csevegés",
  "ai_modes.preview.draft": "Vázlat előnézete",
  "ai_modes.preview.model": "Modell",
  "ai_modes.preview.plan": "Alaprajz",

@@ -62,6 +62,8 @@
  "ai_modes.review.errors": "error",
  "ai_modes.review.warnings": "babala",
  "ai_modes.review.notes": "tala",
+ "ai_modes.review.tab_checks": "Mga pagsusuri",
+ "ai_modes.review.tab_chat": "Chat",
  "ai_modes.preview.draft": "Preview ng draft",
  "ai_modes.preview.model": "Modelo",
  "ai_modes.preview.plan": "Plano",

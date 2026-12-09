@@ -64,6 +64,8 @@
  "ai_modes.review.errors": "أخطاء",
  "ai_modes.review.warnings": "تحذيرات",
  "ai_modes.review.notes": "ملاحظات",
+ "ai_modes.review.tab_checks": "الفحوصات",
+ "ai_modes.review.tab_chat": "المحادثة",
  "ai_modes.preview.draft": "معاينة المسودة",
  "ai_modes.preview.model": "النموذج",
  "ai_modes.preview.plan": "المسقط",

@@ -64,6 +64,8 @@
  "ai_modes.review.errors": "Fehler",
  "ai_modes.review.warnings": "Warnungen",
  "ai_modes.review.notes": "Hinweise",
+ "ai_modes.review.tab_checks": "Prüfungen",
+ "ai_modes.review.tab_chat": "Chat",
  "ai_modes.preview.draft": "Entwurfsvorschau",
  "ai_modes.preview.model": "Modell",
  "ai_modes.preview.plan": "Grundriss",

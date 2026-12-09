@@ -62,6 +62,8 @@
  "ai_modes.review.errors": "грешки",
  "ai_modes.review.warnings": "предупреждения",
  "ai_modes.review.notes": "бележки",
+ "ai_modes.review.tab_checks": "Проверки",
+ "ai_modes.review.tab_chat": "Чат",
  "ai_modes.preview.draft": "Преглед на черновата",
  "ai_modes.preview.model": "Модел",
  "ai_modes.preview.plan": "План",

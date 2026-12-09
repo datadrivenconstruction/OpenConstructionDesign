@@ -206,6 +206,8 @@ pub struct Modes {
     pub split: f32,
     /// Share of the review column the checks take; the answers get the rest.
     pub review_split: f32,
+    /// The section a low review column shows: the chat (true) or the checks; None until chosen.
+    pub review_chat: Option<bool>,
     pub preview: Preview,
     pub brief: String,
     pub form: BuildForm,
@@ -221,6 +223,7 @@ impl Default for Modes {
             base: Base::default(),
             split: 0.5,
             review_split: 0.5,
+            review_chat: None,
             preview: Preview::Plan,
             brief: String::new(),
             form: BuildForm::default(),
