@@ -218,16 +218,15 @@ pub(super) fn kept_types(model: &ddc_model::Model) -> Kept {
     out
 }
 
-/// The file the model came from named its quantity sets `Qto_*`: they keep the name in IFC2X3.
-pub(super) fn file_qto(model: &ddc_model::Model) -> bool {
-    model
-        .sql()
-        .query_row(
-            "SELECT 1 FROM prop WHERE key=?1 AND value LIKE '%Qto%' LIMIT 1",
-            [crate::ifc::import::QSETS],
-            |_| Ok(()),
-        )
-        .is_ok()
+/// GlobalIds of the elements whose source file carried `Qto_*` quantity sets: those sets keep
+/// their name in IFC2X3, the sets the editor computes are named BaseQuantities.
+pub(super) fn file_qto(model: &ddc_model::Model) -> HashSet<String> {
+    let sql = "SELECT g.value FROM prop g JOIN prop q ON q.kind=g.kind AND q.ref=g.ref          AND q.key=?1 AND q.value LIKE '%Qto%' WHERE g.key='IFC.GlobalId'";
+    let Ok(mut st) = model.sql().prepare(sql) else {
+        return HashSet::new();
+    };
+    let rows = st.query_map([crate::ifc::import::QSETS], |r| r.get::<_, String>(0));
+    rows.into_iter().flatten().flatten().collect()
 }
 
 /// The type class of `class` in the written schema: IFC2X3 holds door and window types as
@@ -960,7 +959,7 @@ pub(super) fn apply(
     file_name: &str,
     salt: &str,
 ) -> Result<(String, Vec<String>), String> {
-    apply_kept(text_in, opts, file_name, salt, &Kept::new(), &[], false)
+    apply_kept(text_in, opts, file_name, salt, &Kept::new(), &[], &HashSet::new())
 }
 
 /// [`apply`]; imported elements get back the types of their file (`kept`).
@@ -971,7 +970,7 @@ pub(super) fn apply_kept(
     salt: &str,
     kept: &Kept,
     foreign: &[crate::ifc::foreign::Unit],
-    file_qto: bool,
+    file_qto: &HashSet<String>,
 ) -> Result<(String, Vec<String>), String> {
     let merged = super::foreign::apply(text_in, foreign)?;
     let text_in: &str = &merged;
