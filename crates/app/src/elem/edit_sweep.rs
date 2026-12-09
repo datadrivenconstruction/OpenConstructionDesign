@@ -154,7 +154,14 @@ fn panel_row(c: &mut Ctx, f: &Family, r: &Row) -> Result<(), String> {
     let Cap::Yes(set) = f.set_param else { return Err("no elem_set for the kind".into()) };
     let name = row_name(r);
     // the panel shows only the rows whose getter succeeds: an error is a row this element lacks
-    let Ok(cur) = (r.get)(&c.ed.model, c.id) else { return Ok(()) };
+    let Ok(cur) = (r.get)(&c.ed.model, c.id) else {
+        // the skip is only for a row the element truly lacks: describe must not list it either
+        if list(c, f)?.iter().any(|p| p.name == name) {
+            return Err("listed by elem_describe, but the panel getter has no value".into());
+        }
+        return Ok(());
+    };
+    CHECKED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     if !list(c, f)?.iter().any(|p| p.name == name && p.editable) {
         return Err("not listed as editable by elem_describe".into());
     }
@@ -213,7 +220,12 @@ fn stored(c: &mut Ctx, f: &Family, field: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Probes started and panel rows really checked (not skipped), printed by the sweep.
+static PROBES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static CHECKED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
 fn probe(found: &mut Found, c: &mut Option<Ctx>, f: &Family, key: String, run: impl FnOnce(&mut Ctx) -> Result<(), String>) {
+    PROBES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let cx = c.get_or_insert_with(|| ctx(f.table));
     let head = cx.ed.model.change_head();
     let r = catch_unwind(AssertUnwindSafe(|| run(cx))).unwrap_or_else(|_| Err("panicked".into()));
@@ -328,6 +340,11 @@ fn offenders() -> Found {
 #[test]
 fn every_editable_property_is_reachable_by_the_ai_tools() {
     let found = offenders();
+    eprintln!(
+        "SWEEP_COUNT probes={} checked={}",
+        PROBES.load(std::sync::atomic::Ordering::Relaxed),
+        CHECKED.load(std::sync::atomic::Ordering::Relaxed)
+    );
     let list: Vec<String> = found.iter().map(|(k, v)| format!("{k} -> {}", v.replace('\n', " "))).collect();
     assert!(
         list.is_empty(),
