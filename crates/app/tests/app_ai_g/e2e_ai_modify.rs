@@ -379,3 +379,53 @@ fn a_move_the_duct_cannot_follow_is_refused_in_words() {
     assert_eq!(live_hash(&ed.model), before);
     assert!(joined(&ed.model, comp, stub));
 }
+
+fn repeat_args(count: u32) -> J {
+    json!({"title": "Repeat", "target": target(&[1, 2, 3]), "count": count, "step": 3.2, "name": "Storey {n}"})
+}
+
+#[test]
+fn repeat_storey_matches_paste_to_levels_and_builds_n_storeys() {
+    // the panel's way: a level per storey, the storey copied from its level, pasted onto them
+    same_as_ui("repeat_storey", repeat_args(4), |m, [a, b, c]| {
+        let (base, _, z) = m.level_list().unwrap()[0].clone();
+        let made: Vec<i64> = (1..=4)
+            .map(|k| m.add_level(&format!("Storey {}", k + 1), z + 3.2 * k as f64).unwrap())
+            .collect();
+        let clip = m.clip_copy_at(&[("wall", a), ("wall", b), ("wall", c)], base).unwrap();
+        m.clip_paste_levels(&clip, &made).unwrap();
+    });
+}
+
+#[test]
+fn repeat_storey_one_call_makes_thirty_storeys_in_one_undo_step() {
+    let (mut ed, _) = fixture();
+    let (mut s, provider) = run(&mut ed, vec![tool("repeat_storey", repeat_args(29))]);
+    let results = tool_results(&provider);
+    assert!(!results[0].1, "{}", results[0].0);
+    // apply_and_check also takes the one step back and compares the whole model
+    apply_and_check(&mut s, &mut ed);
+    let count = |t: &str| -> i64 {
+        ed.model.sql().query_row(&format!("SELECT count(*) FROM {t}"), [], |r| r.get(0)).unwrap()
+    };
+    assert_eq!(count("level"), 30);
+    assert_eq!(count("wall"), 90);
+    let top: f64 = ed.model.sql().query_row("SELECT max(elevation) FROM level", [], |r| r.get(0)).unwrap();
+    assert!((top - 29.0 * 3.2).abs() < 1e-9, "{top}");
+}
+
+#[test]
+fn repeat_storey_refuses_what_the_panel_could_not_do() {
+    let (mut ed, _) = fixture();
+    let before = live_hash(&ed.model);
+    let mut bad = |args: J| {
+        let shown = args.to_string();
+        let (_s, provider) = run(&mut ed, vec![tool("repeat_storey", args)]);
+        assert!(tool_results(&provider)[0].1, "{shown} must be refused");
+    };
+    bad(repeat_args(0));
+    bad(repeat_args(201));
+    bad(json!({"title": "R", "target": target(&[1]), "count": 2, "step": 3.2, "name": "Storey"}));
+    bad(json!({"title": "R", "target": target(&[1]), "count": 2, "step": 0.0}));
+    assert_eq!(live_hash(&ed.model), before);
+}
