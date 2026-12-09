@@ -3227,7 +3227,10 @@ pub fn fingerprint(
     RowKind,
     Vec<(String, Option<String>, Option<String>)>,
 )> {
-    let clean = |s: &Option<String>| s.as_deref().map(|t| ddc_model::unname_model(&super::fmt::visible(t)));
+    let clean = |table: &str, col: &str, s: &Option<String>| {
+        s.as_deref()
+            .map(|t| ddc_model::unname_cell(table, col, &super::fmt::visible(t)).into_owned())
+    };
     let mut merged: Vec<ElemDiff> = Vec::with_capacity(diff.len());
     for e in diff {
         let split = merged
@@ -3251,8 +3254,8 @@ pub fn fingerprint(
                 .map(|c| {
                     (
                         super::fmt::visible(&c.col),
-                        clean(&c.before),
-                        clean(&c.after),
+                        clean(&e.key.0, &c.col, &c.before),
+                        clean(&e.key.0, &c.col, &c.after),
                     )
                 })
                 .collect();
