@@ -660,20 +660,6 @@ pub(crate) fn contract(lang: Lang) {
     assert!(fails.is_empty(), "{} faults:\n{}", fails.len(), fails.join("\n"));
 }
 
-/// The review tab with no model connected: the connect card does not eat the column, so the
-/// checks stand on the screen and not below it.
-#[test]
-fn the_review_tab_without_a_model_keeps_its_checks_on_screen() {
-    let lang = Lang::En;
-    let cat = Catalog::new(lang);
-    let mut sh = Shell::new(lang, SIZES[0]);
-    sh.app.run(AiMode::Review.command());
-    let p = sh.settle();
-    let run = cat.t("norms.run");
-    let c = p.controls.iter().find(|c| c.label == run).expect("no Run norm checks button");
-    assert!(c.rect.bottom() <= SIZES[0].1, "the checks start below the screen: {:?}", c.rect);
-}
-
 /// A question asked with no model connected: no settings window opens over the work, the question
 /// stays in the chat, the connect card and a line about the kept question stand under it.
 #[test]

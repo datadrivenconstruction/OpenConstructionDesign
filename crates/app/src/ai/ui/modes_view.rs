@@ -4,6 +4,7 @@
 //! the whole app in hand, from the one `PanelUi`; the actions run after the draw.
 
 use super::kit::{self, space, Button, Tone};
+use crate::ui_kit::KitScroll;
 use super::modes::{
     build_step, AiMode, BuildForm, BuildStep, Layout, Preview, OUTPUTS,
 };
@@ -200,12 +201,18 @@ fn work(
     // one card under the panel name, the same in every mode
     if !connected && !pending {
         chat::header(ui, st, cx, icons, acts, &cx.cat.t("cmd.ai.panel"), false);
-        // the norm and requirement checks are judged by code: they run without a model, so
-        // the tall card gives way to one line and the checks keep the column's height
         if mode == AiMode::Review {
-            setup_line(ui, cx, acts);
-            ui.add_space(space::SM);
-            review(ui, st, cx, icons, f, false, acts, hot);
+            // the norm and requirement checks are judged by code: they run without a model, so
+            // the card and the checks scroll as one column (the card alone fills a low window)
+            egui::ScrollArea::vertical().id_salt("ai.review.offline").auto_shrink([false, false]).kit_show(ui, |ui| {
+                setup(ui, cx, acts);
+                ui.add_space(space::MD);
+                if let Some(n) = st.checks.counts() {
+                    counters(ui, cx, n);
+                    ui.add_space(space::XS);
+                }
+                checks::tab(ui, st, cx, acts, hot);
+            });
         } else {
             setup(ui, cx, acts);
         }
@@ -228,7 +235,7 @@ fn work(
             chat::dialog(ui, st, cx, icons, f, acts, hot, true, Some(&mut row));
         }
         AiMode::Build => build(ui, st, cx, icons, f, offer, pending, acts, hot),
-        AiMode::Review => review(ui, st, cx, icons, f, true, acts, hot),
+        AiMode::Review => review(ui, st, cx, icons, f, acts, hot),
     }
 }
 
@@ -307,21 +314,6 @@ fn chip(ui: &mut Ui, th: &ddc_ui::Theme, b: Button<'_>) -> bool {
         ui.end_row();
     }
     b.show(ui, th).clicked()
-}
-
-/// The connect prompt in one line, for the tab whose work needs no model.
-fn setup_line(ui: &mut Ui, cx: &Cx<'_>, acts: &mut Vec<Action>) {
-    let (th, cat) = (cx.th, cx.cat);
-    ui.add_space(space::SM);
-    ui.horizontal_wrapped(|ui| {
-        let t = RichText::new(cat.t("ai_modes.setup.title"))
-            .font(th.font(Role::Body))
-            .color(th.c("text.secondary"));
-        ui.add(egui::Label::new(t).wrap());
-        if Button::primary(&cat.t("ai_modes.setup.connect")).show(ui, th).clicked() {
-            acts.push(Action::OpenSettings);
-        }
-    });
 }
 
 /// No connection and nothing to decide: what the assistant does and the two ways in.
@@ -719,7 +711,6 @@ fn review(
     cx: &Cx<'_>,
     icons: &mut IconCache,
     f: &Facts,
-    ask: bool,
     acts: &mut Vec<Action>,
     hot: &mut Option<Vec<ElKey>>,
 ) {
@@ -729,14 +720,6 @@ fn review(
         ui.add_space(space::XS);
     }
     let r = ui.available_rect_before_wrap();
-    if !ask {
-        // no model: the question box would only repeat the connect prompt, the checks get the column
-        let mut up = ui.new_child(UiBuilder::new().max_rect(r));
-        up.set_clip_rect(r.intersect(ui.clip_rect()));
-        checks::tab(&mut up, st, cx, acts, hot);
-        ui.advance_cursor_after_rect(r);
-        return;
-    }
     let grip = space::SM;
     let room = (r.height() - grip).max(0.0);
     let top_h = if room >= 2.0 * PART_MIN {
