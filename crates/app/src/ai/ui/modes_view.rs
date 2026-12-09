@@ -4,7 +4,6 @@
 //! the whole app in hand, from the one `PanelUi`; the actions run after the draw.
 
 use super::kit::{self, space, Button, Tone};
-use crate::ui_kit::KitScroll;
 use super::modes::{
     build_step, AiMode, BuildForm, BuildStep, Layout, Preview, OUTPUTS,
 };
