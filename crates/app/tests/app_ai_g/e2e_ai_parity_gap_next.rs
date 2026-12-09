@@ -236,3 +236,42 @@ fn a_paste_made_by_the_ai_matches_the_paste_command() {
     assert_eq!(count(&twin.model, "wall"), 3, "the paste made no wall");
     assert_same(&dump_except(&ed.model, NOT_MODEL), &dump_except(&twin.model, NOT_MODEL), "paste");
 }
+
+/// A sample wall (second type, height 3.0, raised 0.5) and a target wall (first type, height 4.0, on the floor).
+fn sample_and_target() -> (Editor, i64, i64) {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let level = add_level(&mut ed, "L1", 0.0);
+    ed.level = level;
+    assert!(ed.types.len() > 1, "the match test needs two wall types");
+    let wall = |y: f64, base_offset: f64, height: f64, ty: usize, ed: &Editor| ddc_model::WallSpec {
+        a: (0.0, y),
+        b: (5.0, y),
+        level,
+        base_offset,
+        height,
+        wall_type: ed.types[ty].id,
+        offset0: None,
+    };
+    let specs = [wall(0.0, 0.5, 3.0, 1, &ed), wall(4.0, 0.0, 4.0, 0, &ed)];
+    let ids = ed.model.add_walls(&specs).unwrap();
+    ed.reload().unwrap();
+    (ed, ids[0], ids[1])
+}
+
+#[test]
+fn matched_properties_made_by_the_ai_match_the_match_command() {
+    let (mut ed, a, c) = sample_and_target();
+    let sample_type = ed.types[1].name.clone();
+    let args = json!({"title": "Match", "target": {"refs": [format!("wall:{c}")]},
+        "set": {"type": sample_type, "height": 3.0, "base_offset": 0.5}});
+    let (mut s, provider) = run(&mut ed, vec![tool("update_elements", args)]);
+    let results = tool_results(&provider);
+    assert!(!results[0].1, "{}", results[0].0);
+    apply_and_check(&mut s, &mut ed);
+
+    let (mut twin, ta, tc) = sample_and_target();
+    assert_eq!((a, c), (ta, tc));
+    let n = twin.model.match_properties(("wall", ta), &[("wall", tc)]).unwrap();
+    assert_eq!(n, 1, "the match command changed nothing");
+    assert_same(&dump_except(&ed.model, NOT_MODEL), &dump_except(&twin.model, NOT_MODEL), "match");
+}
