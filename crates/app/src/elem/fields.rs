@@ -11,7 +11,7 @@ use crate::struct_props::truss_panels;
 use ddc_model::{
     AnnoShape, BeamJoin, BeamLayout, CompHost, Error, FootingStep, Just, MepShape, Model, RailingHost, RebarFaces,
     RebarHook, RebarLayout, RebarPath, RebarPos, RebarShape, RoofKind, SlabSlope, SolidIfc, StairShape, Swing,
-    TrussChord, TrussWeb, WallSpec,
+    TextAlign, TextNote, TrussChord, TrussWeb, WallSpec,
 };
 use ddc_geom::roof_shape::{self, Preset};
 use serde_json::{json, Value as J};
@@ -1391,6 +1391,134 @@ fn anno_closed_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
     m.update_anno(id, &s)
 }
 
+const ALIGNS: &[TextAlign] = &[TextAlign::Left, TextAlign::Center, TextAlign::Right];
+
+fn align_word(a: TextAlign) -> &'static str {
+    match a {
+        TextAlign::Left => "left",
+        TextAlign::Center => "center",
+        TextAlign::Right => "right",
+    }
+}
+
+fn anno_note(m: &Model, id: i64) -> Result<TextNote, Error> {
+    match m.anno(id)?.shape {
+        AnnoShape::Text(n) => Ok(n),
+        _ => none("only a text note has it"),
+    }
+}
+
+/// The note's option bar writes the same `update_anno`.
+fn anno_note_set(m: &mut Model, id: i64, f: impl FnOnce(&mut TextNote) -> Result<(), Error>) -> Result<(), Error> {
+    let mut n = anno_note(m, id)?;
+    f(&mut n)?;
+    m.update_anno(id, &AnnoShape::Text(n))
+}
+
+fn anno_text_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
+    if t.trim().is_empty() {
+        return bad("a note needs text: delete the note to remove it");
+    }
+    anno_note_set(m, id, |n| {
+        n.text = t.to_string();
+        Ok(())
+    })
+}
+
+fn anno_mark_get(m: &Model, id: i64) -> Result<String, Error> {
+    match m.anno(id)?.shape {
+        AnnoShape::Cloud { mark, .. } => Ok(mark),
+        _ => none("only a revision cloud has it"),
+    }
+}
+
+fn anno_mark_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
+    let mut s = m.anno(id)?.shape;
+    match &mut s {
+        AnnoShape::Cloud { mark, .. } => *mark = t.trim().to_string(),
+        _ => return none("only a revision cloud has it"),
+    }
+    m.update_anno(id, &s)
+}
+
+fn anno_boundary_get(m: &Model, id: i64) -> Result<String, Error> {
+    match m.anno(id)?.shape {
+        AnnoShape::Region { boundary, .. } => Ok(boundary.text()),
+        _ => none("only a filled region has it"),
+    }
+}
+
+fn anno_boundary_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
+    let mut s = m.anno(id)?.shape;
+    match &mut s {
+        AnnoShape::Region { boundary, .. } => *boundary = read(t)?,
+        _ => return none("only a filled region has it"),
+    }
+    m.update_anno(id, &s)
+}
+
+/// A text note and a spot take a text style; every other note a line style.
+fn anno_texty(m: &Model, id: i64) -> Result<bool, Error> {
+    Ok(matches!(m.anno(id)?.shape, AnnoShape::Text(_) | AnnoShape::Spot { .. }))
+}
+
+/// A style by name in any case or by id; `none` is the project's default style.
+fn style_of(all: &[(i64, String)], t: &str, what: &str) -> Result<Option<i64>, Error> {
+    let t = t.trim();
+    if t.is_empty() || t == "none" {
+        return Ok(None);
+    }
+    let id = t.parse::<i64>().ok();
+    all.iter().find(|s| s.1.eq_ignore_ascii_case(t) || Some(s.0) == id).map(|s| Some(s.0)).ok_or_else(|| {
+        let have: Vec<&str> = all.iter().map(|s| s.1.as_str()).collect();
+        Error::Invalid(format!("no {what} '{t}'; the styles are: none, {}", have.join(", ")))
+    })
+}
+
+fn style_name(all: &[(i64, String)], id: Option<i64>) -> String {
+    id.and_then(|id| all.iter().find(|s| s.0 == id)).map_or_else(|| "none".into(), |s| s.1.clone())
+}
+
+fn text_styles(m: &Model) -> Result<Vec<(i64, String)>, Error> {
+    Ok(m.text_styles()?.into_iter().map(|s| (s.id, s.name)).collect())
+}
+
+fn line_styles(m: &Model) -> Result<Vec<(i64, String)>, Error> {
+    Ok(m.line_styles()?.into_iter().map(|s| (s.id, s.name)).collect())
+}
+
+fn anno_ts_get(m: &Model, id: i64) -> Result<String, Error> {
+    if !anno_texty(m, id)? {
+        return none("only a text note or a spot has it");
+    }
+    Ok(style_name(&text_styles(m)?, m.anno(id)?.text_style))
+}
+
+fn anno_ts_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
+    if !anno_texty(m, id)? {
+        return none("only a text note or a spot has it");
+    }
+    let ts = style_of(&text_styles(m)?, t, "text style")?;
+    let ls = m.anno(id)?.line_style;
+    m.set_anno_styles(id, ts, ls)
+}
+
+fn anno_ls_get(m: &Model, id: i64) -> Result<String, Error> {
+    if anno_texty(m, id)? {
+        return none("a text note or a spot has a text style");
+    }
+    Ok(style_name(&line_styles(m)?, m.anno(id)?.line_style))
+}
+
+fn anno_ls_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
+    if anno_texty(m, id)? {
+        return none("a text note or a spot has a text style");
+    }
+    let ls = style_of(&line_styles(m)?, t, "line style")?;
+    let ts = m.anno(id)?.text_style;
+    m.set_anno_styles(id, ts, ls)
+}
+
 /// Every property of `table`.
 pub fn of(table: &str) -> impl Iterator<Item = &'static Field> + '_ {
     FIELDS.iter().chain(docs::FIELDS).filter(move |f| f.table == table)
@@ -1898,6 +2026,14 @@ pub static FIELDS: &[Field] = &[
     bars!("b", "point", "m, in the axes of the host", ["bx", "by", "bz"], RebarLayout::Free { b: x, .. } => x),
     field!("anno", "points", "path", "m", ["pts"], anno_pts_get, anno_pts_set),
     field!("anno", "closed", "yesno", "", ["closed"], anno_closed_get, anno_closed_set),
+    field!("anno", "text", "text", "lines split by \n", [], |m, id| Ok(anno_note(m, id)?.text), anno_text_set),
+    field!("anno", "align", "choice", "left, center or right", [],
+        |m, id| Ok(align_word(anno_note(m, id)?.align).to_string()),
+        |m, id, t| { let v = word(t, ALIGNS, align_word)?; anno_note_set(m, id, |n| { n.align = v; Ok(()) }) }),
+    field!("anno", "mark", "text", "", [], anno_mark_get, anno_mark_set),
+    field!("anno", "boundary", "yesno", "", [], anno_boundary_get, anno_boundary_set),
+    field!("anno", "text_style", "text", "style name or none", ["text_style"], anno_ts_get, anno_ts_set),
+    field!("anno", "line_style", "text", "style name or none", ["line_style"], anno_ls_get, anno_ls_set),
 ];
 
 /// Stored columns shown under another name.
@@ -1926,7 +2062,6 @@ const LONG: &str = "only a set of long bars has it";
 const STIRRUP: &str = "only a set of stirrups has it: in other sets set rebar_spacing or rebar_count";
 const AREA: &str = "only an area mesh has it";
 const FREE: &str = "only a free bar has it";
-const STYLE: &str = "use the style list of the note";
 
 /// Stored values that are not set on their own: the reason, and what to do instead.
 pub const DERIVED: &[(&str, &str, &str)] = &[
@@ -2007,9 +2142,9 @@ pub const DERIVED: &[(&str, &str, &str)] = &[
     ("anno", "view_kind", "a note stays in its view: draw it in the other view"),
     ("anno", "view_id", "a note stays in its view: draw it in the other view"),
     ("anno", "kind", "a note keeps its kind: draw the other one"),
-    ("anno", "text_style", STYLE),
-    ("anno", "line_style", STYLE),
-    ("anno", "data", "set points and closed, or edit the note on the plan"),
+    ("anno", "text_style", "only a text note or a spot has it: set line_style"),
+    ("anno", "line_style", "a text note or a spot has a text style: set text_style"),
+    ("anno", "data", "set text, align, mark, boundary, points or closed, or edit the note on the plan"),
 ];
 
 /// A point list as the element API writes it: what a caller compares with a value it read.

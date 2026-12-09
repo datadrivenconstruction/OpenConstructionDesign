@@ -605,3 +605,51 @@ fn curtain_grid_lines_by_the_assistant_are_the_ones_the_line_tool_makes() {
         assert!(o.is_error, "{bad}: {}", o.text);
     }
 }
+
+/// Notes: the assistant's update_elements writes text, alignment, styles, cloud mark and region
+/// edge through the calls of the note's option bar, one undo step each.
+#[test]
+fn a_note_is_edited_by_the_assistant_as_its_option_bar_edits_it() {
+    use ddc_model::{AnnoShape, AnnoView, LineStyle, RegionFill, TextAlign, TextNote, TextStyle};
+    let mut fx = fixture();
+    let lv = fx.ed.level;
+    let m = &mut fx.ed.model;
+    let style = TextStyle { id: 0, name: "Big note".into(), height_mm: 5.0, bold: true, underline: false, frame: false };
+    let big = m.add_text_style(&style).unwrap();
+    let line = LineStyle { id: 0, name: "Dash note".into(), weight_mm: 0.35, dash: vec![2.0, 1.0] };
+    let dash = m.add_line_style(&line).unwrap();
+    let view = AnnoView::Plan(lv);
+    let note = m.add_anno(view, &AnnoShape::Text(TextNote::new((1.0, 1.0), "Old")), None, None).unwrap();
+    let ring = vec![(0.0, 0.0), (2.0, 0.0), (2.0, 2.0)];
+    let marked = |mark: &str| AnnoShape::Cloud { ring: ring.clone(), mark: mark.into() };
+    let cloud = m.add_anno(view, &marked("A"), None, None).unwrap();
+    let fill = RegionFill::Solid { gray: 128 };
+    let region_shape = AnnoShape::Region { rings: vec![ring.clone()], fill, boundary: true };
+    let region = m.add_anno(view, &region_shape, None, None).unwrap();
+    fx.ed.reload().unwrap();
+    let mut r = PureRun::of_editor(&fx.ed, "note_props");
+    let text = "Fire exit\nkeep clear";
+    set_by_tool(&mut r, format!("anno:{note}"), json!({"text": text, "align": "center", "text_style": "big note"}));
+    set_by_tool(&mut r, format!("anno:{cloud}"), json!({"mark": "B2", "line_style": "Dash note"}));
+    set_one(&mut r, format!("anno:{region}"), "boundary", "no");
+    let m = &r.core.ed.model;
+    let a = m.anno(note).unwrap();
+    let AnnoShape::Text(n) = &a.shape else { panic!("{:?}", a.shape) };
+    assert_eq!((n.text.as_str(), n.align, a.text_style), (text, TextAlign::Center, Some(big)));
+    let c = m.anno(cloud).unwrap();
+    assert_eq!((c.shape, c.line_style), (marked("B2"), Some(dash)));
+    assert!(matches!(m.anno(region).unwrap().shape, AnnoShape::Region { boundary: false, .. }));
+    // refusals name the way out and change nothing
+    for (target, name, value) in
+        [(note, "text", " "), (note, "line_style", "Dash note"), (cloud, "text", "x"), (note, "text_style", "Nope")]
+    {
+        let args = json!({"title": "t", "ref": format!("anno:{target}"), "name": name, "value": value});
+        let o = r.call("elem_set", &args);
+        assert!(o.is_error, "{name}={value}: {}", o.text);
+    }
+    let AnnoShape::Text(n) = r.core.ed.model.anno(note).unwrap().shape else { unreachable!() };
+    assert_eq!(n.text, text);
+    // one undo takes the region edge back, the next the cloud style
+    r.core.ed.model.undo().unwrap();
+    assert!(matches!(r.core.ed.model.anno(region).unwrap().shape, AnnoShape::Region { boundary: true, .. }));
+}
