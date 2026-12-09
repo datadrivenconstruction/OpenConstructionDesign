@@ -733,6 +733,13 @@ pub(crate) fn tup(p: V2) -> (f64, f64) {
     (p.x, p.y)
 }
 
+/// Slope as a fraction, landing and longest flight of a new ramp, as the ramp tool starts.
+pub(crate) fn ramp_numbers(m: &Model) -> (f64, f64, f64) {
+    let mut o = Opts::for_kind(Kind::Ramp, 0.0);
+    ramp::country_defaults(m, &mut o);
+    (o.slope / 100.0, o.landing, o.max_run)
+}
+
 pub(crate) fn ccw(ring: &mut [V2]) {
     let a: f64 = (0..ring.len())
         .map(|i| ring[i].cross(ring[(i + 1) % ring.len()]))

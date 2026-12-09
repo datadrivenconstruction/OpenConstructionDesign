@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! A railing on a path made by the assistant end as the tool makes
-//! it: the model of the assistant's Apply equals the model a twin gets from the tool's clicks.
+//! A railing on a path, a ramp and a beam system made by the assistant end as the tools make
+//! them: the model of the assistant's Apply equals the model a twin gets from the tool's clicks.
 
 use crate::e2e_ai_common::*;
 use crate::e2e_common::{assert_same, count, dump_except};
@@ -56,4 +56,42 @@ fn a_railing_on_a_path_made_by_the_ai_matches_the_railing_tool() {
         click(ed, 6.0, 6.0);
         ed.handle(Event::Key(Key::Enter));
     });
+}
+
+#[test]
+fn a_ramp_made_by_the_ai_matches_the_ramp_tool() {
+    same_as_tool("ramp", |_, l1| json!({"path": [[1.0, 6.0], [6.0, 6.0]], "top_level": l1}), |ed| {
+        arm(ed, Kind::Ramp, Lang::En);
+        ed.model_tool_mut().unwrap().opts.to_top = true;
+        click(ed, 1.0, 6.0);
+        click(ed, 6.0, 6.0);
+        ed.handle(Event::Key(Key::Enter));
+    });
+}
+
+fn beam_system(item: J, layout: Option<u8>) {
+    same_as_tool("beam_system", move |_, _| item.clone(), |ed| {
+        arm(ed, Kind::BeamSystem, Lang::En);
+        let a = ed.model_tool_mut().unwrap();
+        a.opts.z = 3.0;
+        if let Some(l) = layout {
+            a.opts.layout = l;
+        }
+        for (x, y) in [(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)] {
+            click(ed, x, y);
+        }
+        ed.handle(Event::Key(Key::Enter));
+    });
+}
+
+#[test]
+fn a_beam_system_made_by_the_ai_matches_the_beam_system_tool() {
+    let ring = json!([[0.0, 0.0], [6.0, 0.0], [6.0, 4.0], [0.0, 4.0]]);
+    beam_system(json!({"ring": ring, "z": 3.0}), None);
+}
+
+#[test]
+fn a_beam_system_layout_matches_the_tools_layout_choice() {
+    let ring = json!([[0.0, 0.0], [6.0, 0.0], [6.0, 4.0], [0.0, 4.0]]);
+    beam_system(json!({"ring": ring, "z": 3.0, "layout": "fixed_center"}), Some(1));
 }
