@@ -20,6 +20,8 @@ mod rows;
 mod writer;
 
 #[cfg(all(test, feature = "link"))]
+mod erp_gap_tests;
+#[cfg(all(test, feature = "link"))]
 mod facts_tests;
 #[cfg(all(test, feature = "link"))]
 mod qty_tests;
