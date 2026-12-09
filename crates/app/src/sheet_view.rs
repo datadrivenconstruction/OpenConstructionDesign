@@ -614,6 +614,11 @@ pub fn place(
 }
 
 /// Everything that can be placed: level plans, sections/elevations, schedules.
+/// What the group header counts: drawing views only, not schedules, sheet lists or legends.
+pub fn placeable_view_count(items: &[(Payload, String, String)]) -> usize {
+    items.iter().filter(|i| matches!(i.0, Payload::View(..))).count()
+}
+
 pub fn place_items(ed: &Editor, ru: bool) -> Vec<(Payload, String, String)> {
     let mut out = vec![];
     let sheets = ed.model.sheets().unwrap_or_default();
@@ -2396,7 +2401,7 @@ fn browser_in(
             th,
             &head,
             &head,
-            Some(items.len()),
+            Some(placeable_view_count(&items)),
             None,
         );
         if sec.open {
@@ -3113,6 +3118,17 @@ mod tests {
         p.range = 3;
         p.set = Some(s);
         assert_eq!(p.ids(&ed), vec![b]);
+    }
+
+    #[test]
+    fn place_group_counts_views_not_schedules() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        ed.model.add_level("L1", 0.0).unwrap();
+        ed.reload().unwrap();
+        let items = place_items(&ed, false);
+        let views = items.iter().filter(|i| matches!(i.0, Payload::View(..))).count();
+        assert!(views >= 1 && views < items.len(), "schedules and legends are listed too");
+        assert_eq!(placeable_view_count(&items), views);
     }
 
     #[test]
