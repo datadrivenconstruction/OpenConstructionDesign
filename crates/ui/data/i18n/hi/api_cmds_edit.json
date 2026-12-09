@@ -15,7 +15,7 @@
  "api.cmd.delete_level": "लेवल हटाएँ",
  "api.cmd.place_rooms": "लेवल के हर बंद क्षेत्र में एक कमरा रखें",
  "api.cmd.join_elements": "तत्वों को जोड़ें, अलग करें या ज्यामिति जोड़ बदलें",
- "api.cmd.repeat_storey": "Repeat a storey onto new levels",
+ "api.cmd.repeat_storey": "एक मंज़िल को नए स्तरों पर दोहराएँ",
  "api.cmd.place_footings": "लेवल के हर कॉलम के नीचे नींव रखें",
  "api.cmd.create_terrain": "सर्वे बिंदुओं या ढलानदार समतल से भूभाग बनाएँ",
  "api.cmd.edit_terrain": "भूभाग संपादित करें: सर्वेक्षण बिंदु जोड़ें, खिसकाएँ या हटाएँ, या उसकी सीमा तय करें",

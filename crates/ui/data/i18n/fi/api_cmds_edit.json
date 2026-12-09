@@ -15,7 +15,7 @@
  "api.cmd.delete_level": "Poista taso",
  "api.cmd.place_rooms": "Sijoita huone tason jokaiseen suljettuun alueeseen",
  "api.cmd.join_elements": "Yhdistä, irrota tai vaihda geometrian liitoksia",
- "api.cmd.repeat_storey": "Repeat a storey onto new levels",
+ "api.cmd.repeat_storey": "Toista kerros uusille tasoille",
  "api.cmd.place_footings": "Sijoita perustus jokaisen tason pilarin alle",
  "api.cmd.create_terrain": "Luo maasto mittauspisteistä tai kaltevasta tasosta",
  "api.cmd.edit_terrain": "Muokkaa maastoa: lisää, siirrä tai poista mittauspisteitä tai aseta sen raja",

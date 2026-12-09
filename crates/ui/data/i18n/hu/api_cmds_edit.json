@@ -15,7 +15,7 @@
  "api.cmd.delete_level": "Szint törlése",
  "api.cmd.place_rooms": "Helyiség elhelyezése a szint minden zárt területén",
  "api.cmd.join_elements": "Elemek csatlakozásának összekapcsolása, szétválasztása vagy átállítása",
- "api.cmd.repeat_storey": "Repeat a storey onto new levels",
+ "api.cmd.repeat_storey": "Egy szint ismétlése új szinteken",
  "api.cmd.place_footings": "Alap elhelyezése a szint minden pillére alatt",
  "api.cmd.create_terrain": "Terep létrehozása felmérési pontokból vagy lejtős síkból",
  "api.cmd.edit_terrain": "Terep szerkesztése: felmérési pontok hozzáadása, áthelyezése vagy törlése, illetve a határ megadása",
