@@ -103,5 +103,7 @@
  "type_cat.pick": "タイプを選択",
  "type_cat.rename": "名前を変更",
  "type_cat.replace": "タイプを置換",
+ "type_cat.kind.ramp": "スロープ",
+ "type_cat.kind.footing": "独立基礎",
  "type_cat.search": "タイプを検索"
 }
