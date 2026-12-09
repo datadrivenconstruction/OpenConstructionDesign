@@ -1,4 +1,6 @@
 {
+ "type_cat.kind.ramp": "Rampy",
+ "type_cat.kind.footing": "Stopy fundamentowe",
  "cmd.wall_types.library": "Biblioteka typów ścian",
  "cmd.wall_types.library.desc": "Typy ścian z liczbą użyć, edycja, kopiowanie z innego projektu, archiwizacja nieużywanych.",
  "cmd.wall_types.swap": "Zamień typ ściany",
