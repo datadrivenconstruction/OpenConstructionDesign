@@ -198,6 +198,11 @@ pub fn preview_line(ru: bool, r: &xlsx::Report) -> Option<String> {
     (!r.scope.is_empty()).then(|| crate::tr_lang(ru, "xlsx_scope.preview_scope", &[("scope", &r.scope)]))
 }
 
+/// Ticks or unticks every category at once.
+pub fn set_all(card: &mut ScopeCard, on: bool) {
+    card.cats = [on; 5];
+}
+
 /// Draws the card body; true when a base or category was changed.
 pub fn show(ui: &mut egui::Ui, card: &mut ScopeCard, ru: bool) {
     let t = |k: &'static str| crate::tr_str(ru, k);
@@ -209,7 +214,15 @@ pub fn show(ui: &mut egui::Ui, card: &mut ScopeCard, ru: bool) {
         ui.selectable_value(&mut card.base, b, t(k));
     }
     ui.add_space(6.0);
-    ui.label(t("xlsx_scope.categories"));
+    ui.horizontal(|ui| {
+        ui.label(t("xlsx_scope.categories"));
+        if ui.small_button(t("xlsx_scope.all")).clicked() {
+            set_all(card, true);
+        }
+        if ui.small_button(t("xlsx_scope.none")).clicked() {
+            set_all(card, false);
+        }
+    });
     for ((_, k), on) in CATS.iter().zip(card.cats.iter_mut()) {
         ui.checkbox(on, t(k));
     }
@@ -223,6 +236,16 @@ mod tests {
         let mut ed = Editor::new_in_memory().unwrap();
         ed.level = ed.model.add_level("Level 2", 3.0).unwrap();
         ed
+    }
+
+    #[test]
+    fn all_and_none_set_every_category() {
+        let mut c = ScopeCard::default();
+        set_all(&mut c, false);
+        assert_eq!(c.cats, [false; 5]);
+        assert!(build(&c, &ed(), false).is_err());
+        set_all(&mut c, true);
+        assert_eq!(build(&c, &ed(), false).unwrap(), None);
     }
 
     #[test]
