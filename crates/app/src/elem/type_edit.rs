@@ -20,8 +20,17 @@ pub const MAX_SIZES: usize = 50;
 /// Wrap keys at inserts and at ends, as the wall structure stores them.
 pub const WRAPS: [&str; 4] = ["none", "ext", "int", "both"];
 /// Reference prefixes of the targets, as `type` takes them.
-pub const PREFIXES: [&str; 7] =
-    ["wall_type", "slab_type", "member_type", "stair_type", "railing_type", "curtain_type", "mep_system"];
+pub const PREFIXES: [&str; 9] = [
+    "wall_type",
+    "slab_type",
+    "member_type",
+    "stair_type",
+    "railing_type",
+    "curtain_type",
+    "mep_system",
+    "ramp_type",
+    "footing_type",
+];
 
 /// What a type edit changes: a type, or the route sizes of an MEP system.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -105,6 +114,8 @@ pub fn parse_target(s: &str) -> Result<Target, String> {
         "stair_type" => TypeKind::Stair,
         "railing_type" => TypeKind::Railing,
         "curtain_type" => TypeKind::Curtain,
+        "ramp_type" => TypeKind::Ramp,
+        "footing_type" => TypeKind::IsoFooting,
         "mep_system" => return Ok(Target::Mep(id)),
         _ => return Err(allowed()),
     };
@@ -123,6 +134,8 @@ pub fn target_text(t: Target) -> String {
                 TypeKind::Stair => "stair_type",
                 TypeKind::Railing => "railing_type",
                 TypeKind::Curtain => "curtain_type",
+                TypeKind::Ramp => "ramp_type",
+                TypeKind::IsoFooting => "footing_type",
                 TypeKind::Comp => "comp_type",
             };
             format!("{p}:{}", r.id)
