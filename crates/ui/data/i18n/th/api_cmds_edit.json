@@ -30,6 +30,7 @@
  "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
  "api.cmd.set_view_visibility": "แสดงหรือซ่อนหมวดหมู่ในมุมมอง",
  "api.cmd.set_view_crop": "ตั้งหรือล้างพื้นที่ครอบตัดของมุมมอง",
+ "api.cmd.save_view3d": "บันทึกมุมมอง 3 มิติที่ตั้งชื่อพร้อมกล้อง สไตล์ และกล่องหน้าตัด หรือลบมุมมองนั้น",
  "api.cmd.set_view_props": "เปลี่ยนมาตราส่วน ระดับรายละเอียด ช่วงมุมมอง การตัดไกล หรือแม่แบบของมุมมอง",
  "api.cmd.create_section": "สร้างมุมมองหน้าตัดตามแนวเส้น",
  "api.cmd.create_views": "สร้างรูปด้านตามทิศหรือสำเนาของแผ่นงาน"

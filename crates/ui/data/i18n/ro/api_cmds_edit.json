@@ -30,6 +30,7 @@
  "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
  "api.cmd.set_view_visibility": "Afișează sau ascunde o categorie într-o vedere",
  "api.cmd.set_view_crop": "Setează sau elimină regiunea de decupare a unei vederi",
+ "api.cmd.save_view3d": "Salvează o vedere 3D denumită cu cameră, stil și casetă de secțiune sau șterge-o",
  "api.cmd.set_view_props": "Modifică scara, nivelul de detaliu, intervalul vederii, decuparea în adâncime sau șablonul unei vederi",
  "api.cmd.create_section": "Creează o vedere de secțiune de-a lungul unei linii",
  "api.cmd.create_views": "Creați fațadele pe puncte cardinale sau o copie a unei planșe"
