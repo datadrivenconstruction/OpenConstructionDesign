@@ -5,6 +5,8 @@
  "xlsx_scope.base_level": "アクティブなレベル",
  "xlsx_scope.base_selection": "選択",
  "xlsx_scope.categories": "カテゴリ",
+ "xlsx_scope.all": "すべて",
+ "xlsx_scope.none": "なし",
  "xlsx_scope.cat_walls": "壁",
  "xlsx_scope.cat_openings": "ドア",
  "xlsx_scope.cat_rooms": "部屋",
