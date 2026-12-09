@@ -7,5 +7,9 @@
  "opt.wall_offset": "Ығысу",
  "opt.wall_offset.tip": "Қабырғаның сызықтан бүйірлік ығысуы (солға оң)",
  "opt.wall_chain": "Тізбек",
- "opt.wall_chain.tip": "Әр қабырға алдыңғысының соңынан басталады"
+ "opt.wall_chain.tip": "Әр қабырға алдыңғысының соңынан басталады",
+ "opt.wall_line.left.short": "Сол",
+ "opt.wall_line.centre.short": "Орталық",
+ "opt.wall_line.right.short": "Оң",
+ "opt.wall_more": "Қабырғаның қосымша опциялары (ығысу, тізбек)"
 }

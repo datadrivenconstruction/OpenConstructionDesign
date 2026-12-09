@@ -7,5 +7,9 @@
  "opt.wall_offset": "Eltolás",
  "opt.wall_offset.tip": "A fal oldalirányú eltolása a helyvonaltól (balra pozitív)",
  "opt.wall_chain": "Lánc",
- "opt.wall_chain.tip": "Minden fal az előző végéről indul"
+ "opt.wall_chain.tip": "Minden fal az előző végéről indul",
+ "opt.wall_line.left.short": "Bal",
+ "opt.wall_line.centre.short": "Közép",
+ "opt.wall_line.right.short": "Jobb",
+ "opt.wall_more": "További falbeállítások (eltolás, lánc)"
 }

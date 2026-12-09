@@ -7,5 +7,9 @@
  "opt.wall_offset": "Offset",
  "opt.wall_offset.tip": "Pergeseran samping dinding dari garis (positif ke kiri)",
  "opt.wall_chain": "Rantai",
- "opt.wall_chain.tip": "Setiap dinding mulai dari ujung yang sebelumnya"
+ "opt.wall_chain.tip": "Setiap dinding mulai dari ujung yang sebelumnya",
+ "opt.wall_line.left.short": "Kiri",
+ "opt.wall_line.centre.short": "Tengah",
+ "opt.wall_line.right.short": "Kanan",
+ "opt.wall_more": "Opsi dinding lainnya (offset, rantai)"
 }

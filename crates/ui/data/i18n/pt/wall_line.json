@@ -7,5 +7,9 @@
  "opt.wall_offset": "Desvio",
  "opt.wall_offset.tip": "Deslocamento lateral da parede em relação à linha (positivo à esquerda)",
  "opt.wall_chain": "Cadeia",
- "opt.wall_chain.tip": "Cada parede começa onde a anterior terminou"
+ "opt.wall_chain.tip": "Cada parede começa onde a anterior terminou",
+ "opt.wall_line.left.short": "Esquerda",
+ "opt.wall_line.centre.short": "Centro",
+ "opt.wall_line.right.short": "Direita",
+ "opt.wall_more": "Mais opções da parede (deslocamento, cadeia)"
 }
