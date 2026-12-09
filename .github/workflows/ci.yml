@@ -119,7 +119,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.done != 'true'
     runs-on: ${{ (inputs.selfhosted && matrix.os == 'windows-latest') && fromJSON('["self-hosted","ocd-pc2"]') || matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: ${{ inputs.selfhosted && 150 || 60 }}
     strategy:
       fail-fast: false
       matrix:
