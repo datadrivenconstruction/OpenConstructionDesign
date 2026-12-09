@@ -32,6 +32,7 @@
  "api.cmd.set_view_crop": "Atur atau hapus wilayah potong tampilan",
  "api.cmd.set_view_props": "Ubah skala, tingkat detail, rentang tampilan, pangkas jauh, atau templat sebuah tampilan",
  "api.cmd.join_geometry": "Gabungkan, pisahkan, atau potong geometri dua elemen",
+ "api.cmd.clean_outline": "Hapus lancipan dari kontur pelat, plafon, atau poros",
  "api.cmd.rename_view": "Ganti nama potongan atau tampak",
  "api.cmd.convert_meshes": "Ubah mesh yang diimpor menjadi elemen native",
  "api.cmd.create_section": "Buat tampilan potongan sepanjang garis",

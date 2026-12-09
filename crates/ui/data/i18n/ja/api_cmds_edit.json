@@ -38,6 +38,7 @@
  "api.cmd.add_revision_cloud": "改訂雲マーク",
  "api.cmd.set_view_props": "ビューの縮尺、詳細度、ビュー範囲、遠方クリップ、テンプレートを変更",
  "api.cmd.join_geometry": "2つの要素のジオメトリを結合、分離、またはカット",
+ "api.cmd.clean_outline": "スラブ、天井、シャフトの輪郭からスパイクを除去",
  "api.cmd.rename_view": "断面または立面の名前を変更",
  "api.cmd.convert_meshes": "読み込んだメッシュをネイティブ要素に変換",
  "api.cmd.create_section": "線に沿って断面ビューを作成",

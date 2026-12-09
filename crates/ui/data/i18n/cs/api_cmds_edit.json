@@ -32,6 +32,7 @@
  "api.cmd.set_view_crop": "Nastavit nebo zrušit oblast oříznutí pohledu",
  "api.cmd.set_view_props": "Změnit měřítko, stupeň podrobnosti, rozsah pohledu, ořez do dálky nebo šablonu pohledu",
  "api.cmd.join_geometry": "Spojit, rozpojit nebo vyříznout geometrii dvou prvků",
+ "api.cmd.clean_outline": "Odstranit špičky z obrysu desky, stropu nebo šachty",
  "api.cmd.rename_view": "Přejmenovat řez nebo pohled",
  "api.cmd.convert_meshes": "Převést importované sítě na nativní prvky",
  "api.cmd.create_section": "Vytvořit pohled řezu podél čáry",
