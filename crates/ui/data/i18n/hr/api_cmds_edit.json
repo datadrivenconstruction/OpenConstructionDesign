@@ -15,7 +15,7 @@
  "api.cmd.delete_level": "Obriši razinu",
  "api.cmd.place_rooms": "Postavi prostoriju u svako zatvoreno područje razine",
  "api.cmd.join_elements": "Spoji, odspoji ili zamijeni spojeve geometrije",
- "api.cmd.repeat_storey": "Repeat a storey onto new levels",
+ "api.cmd.repeat_storey": "Ponovi etažu na novim razinama",
  "api.cmd.place_footings": "Postavi temelj ispod svakog stupa razine",
  "api.cmd.create_terrain": "Stvori teren od točaka snimanja ili nagnute ravnine",
  "api.cmd.edit_terrain": "Uredi teren: dodaj, pomakni ili izbriši geodetske točke ili postavi njegovu granicu",

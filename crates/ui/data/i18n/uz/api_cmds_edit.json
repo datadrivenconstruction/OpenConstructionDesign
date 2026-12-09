@@ -15,7 +15,7 @@
  "api.cmd.delete_level": "Qavatni o'chirish",
  "api.cmd.place_rooms": "Qavatning har bir yopiq maydoniga xona joylashtirish",
  "api.cmd.join_elements": "Elementlarni birlashtirish, ajratish yoki geometriya ulanishini almashtirish",
- "api.cmd.repeat_storey": "Repeat a storey onto new levels",
+ "api.cmd.repeat_storey": "Qavatni yangi sathlarda takrorlash",
  "api.cmd.place_footings": "Qavatdagi har bir ustun ostiga poydevor joylashtirish",
  "api.cmd.create_terrain": "Geodezik nuqtalar yoki qiya tekislik asosida relyef yaratish",
  "api.cmd.edit_terrain": "Relyefni tahrirlash: syomka nuqtalarini qo‘shish, ko‘chirish yoki o‘chirish yoxud chegarasini belgilash",

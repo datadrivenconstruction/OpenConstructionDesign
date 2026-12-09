@@ -15,7 +15,7 @@
  "api.cmd.delete_level": "Usuń poziom",
  "api.cmd.place_rooms": "Umieść pomieszczenie w każdym zamkniętym obszarze poziomu",
  "api.cmd.join_elements": "Połącz, rozłącz lub zamień połączenia geometrii",
- "api.cmd.repeat_storey": "Repeat a storey onto new levels",
+ "api.cmd.repeat_storey": "Powtórz kondygnację na nowych poziomach",
  "api.cmd.place_footings": "Umieść stopę fundamentową pod każdym słupem poziomu",
  "api.cmd.create_terrain": "Utwórz teren z punktów pomiarowych lub z nachylonej płaszczyzny",
  "api.cmd.edit_terrain": "Edytuj teren: dodaj, przesuń lub usuń punkty pomiarowe albo ustaw jego granicę",
