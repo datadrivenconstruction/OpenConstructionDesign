@@ -45,8 +45,6 @@ const ELEM_GAPS: &[(&str, &str)] = &[
     ("beam_system", "family_edit"),
     ("ramp", "set_type"),
     ("ramp", "family_edit"),
-    ("rebar_set", "params"),
-    ("rebar_set", "set_param"),
     ("rebar_set", "set_type"),
     ("rebar_set", "family_edit"),
     ("analytical_adj", "set_param"),
@@ -101,12 +99,13 @@ fn value_of(c: &Ctx, f: &Family, name: &str) -> Result<Option<String>, String> {
 /// A panel value moved by its test step, else a project text parameter of the category.
 fn set_param(c: &mut Ctx, f: &Family) -> Probe {
     let Cap::Yes(set) = f.set_param else { return Err("no parameter edit".into()) };
+    // a value this element has: counted bars have no spacing
     let native = rows()
         .into_iter()
-        .find(|r| r.kind == f.table && r.delta != 0.0 && matches!(r.unit, Unit::Len | Unit::Pct | Unit::Count));
+        .filter(|r| r.kind == f.table && r.delta != 0.0 && matches!(r.unit, Unit::Len | Unit::Pct | Unit::Count))
+        .find_map(|r| (r.get)(&c.ed.model, c.id).ok().map(|cur| (r, cur)));
     let (name, text) = match native {
-        Some(r) => {
-            let cur = (r.get)(&c.ed.model, c.id).map_err(err)?;
+        Some((r, cur)) => {
             let name = r.key.strip_prefix("geom.").unwrap_or(r.key).to_string();
             (name, ddc_model::PVal::Num(cur + r.delta).text())
         }
