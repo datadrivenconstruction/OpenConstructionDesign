@@ -103,5 +103,7 @@
  "type_cat.pick": "Typ wählen",
  "type_cat.rename": "Umbenennen",
  "type_cat.replace": "Typ ersetzen",
+ "type_cat.kind.ramp": "Rampen",
+ "type_cat.kind.footing": "Einzelfundamente",
  "type_cat.search": "Typen suchen"
 }

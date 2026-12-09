@@ -51,6 +51,8 @@ fn kind_key(k: TypeKind) -> &'static str {
         TypeKind::Stair => "type_cat.kind.stair",
         TypeKind::Railing => "type_cat.kind.railing",
         TypeKind::Curtain => "type_cat.kind.curtain",
+        TypeKind::Ramp => "type_cat.kind.ramp",
+        TypeKind::IsoFooting => "type_cat.kind.footing",
     }
 }
 
