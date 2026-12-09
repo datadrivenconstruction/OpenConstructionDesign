@@ -330,7 +330,7 @@ pub use ai_option::{materialize_options, Lower, OptionCopy, OptionMode, OptionRe
 pub use stage::{clean_stale_stages, stage_copy, stage_path, StageMarks};
 pub use names::free_name;
 pub use ai_plan::{
-    fnv1a, fnv1a_more, is_memory_copy, CellDiff, CopyStore, DiffScan, MaterialQty, MemCopies, ModelDiff,
+    fnv1a, fnv1a_more, is_memory_copy, unname_model, CellDiff, CopyStore, DiffScan, MaterialQty, MemCopies, ModelDiff,
     PlanCopies, RowDiff, RowKind, FNV1A_SEED, PLAN_IGNORED,
 };
 pub use analytical::{
