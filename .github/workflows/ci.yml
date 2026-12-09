@@ -311,7 +311,7 @@ jobs:
     name: release budgets
     needs: plan
     if: needs.plan.outputs.done != 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.selfhosted && fromJSON('["self-hosted","ocd-pc2"]') || 'ubuntu-latest' }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
@@ -320,6 +320,7 @@ jobs:
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
           rustup default "$RUST_TOOLCHAIN"
       - name: system libraries
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1
@@ -366,7 +367,7 @@ jobs:
     name: clippy (warnings allowed)
     needs: plan
     if: needs.plan.outputs.done != 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.selfhosted && fromJSON('["self-hosted","ocd-pc2"]') || 'ubuntu-latest' }}
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
@@ -376,6 +377,7 @@ jobs:
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal -c clippy
           rustup default "$RUST_TOOLCHAIN"
       - name: system libraries
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev
@@ -431,7 +433,7 @@ jobs:
     name: gate ok
     if: always()
     needs: [plan, names, build, test, clippy, supply, wasm, release-budgets]
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.selfhosted && fromJSON('["self-hosted","ocd-pc2"]') || 'ubuntu-latest' }}
     steps:
       - shell: bash
         run: |
