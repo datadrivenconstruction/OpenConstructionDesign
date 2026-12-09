@@ -320,6 +320,8 @@ limits! {
         tools: [], doc: "", src: ["ai/src/mcp/server.rs::WRITE_TIMEOUT"];
     MCP_REFUSE_TIMEOUT = "mcp_refuse_timeout", 200, Millis, G, "a refused connection is not waited on",
         tools: [], doc: "", src: ["ai/src/mcp/server.rs::REFUSE_WRITE_TIMEOUT"];
+    LOCAL_DETECT_TIMEOUT = "local_detect_timeout", 800, Millis, G, "a local model server that does not answer is skipped",
+        tools: [], doc: "", src: ["app/src/ai/ui/simple.rs::DETECT_TIMEOUT"];
     MCP_CLIENTS = "mcp_clients", 64, Count, G, "open agent connections",
         tools: [], doc: "", src: ["ai/src/mcp/server.rs::MAX_CLIENTS"];
     MCP_SESSIONS = "mcp_sessions", 32, Count, G, "agent sessions kept",

@@ -294,7 +294,7 @@ pub fn detect_with(
         .collect()
 }
 
-const DETECT_TIMEOUT: Duration = Duration::from_millis(800);
+const DETECT_TIMEOUT: Duration = ddc_ai::limits::LOCAL_DETECT_TIMEOUT.dur();
 
 /// One GET to the loopback address: nothing leaves this computer.
 pub fn loopback_get(port: u16, path: &str) -> Option<Vec<u8>> {
