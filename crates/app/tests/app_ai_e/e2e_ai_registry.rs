@@ -160,6 +160,68 @@ fn an_edit_is_a_draft_and_apply_is_one_undo_step() {
     apply_and_check(&mut s, &mut ed);
 }
 
+fn rect(x0: f64, y0: f64, x1: f64, y1: f64) -> J {
+    json!([[x0, y0], [x1, y0], [x1, y1], [x0, y1]])
+}
+
+/// A session of several tools (a storey pair from `author_scene`, a sink, a stair joining the
+/// storeys, the water run to the sink) is one draft: one Apply is one journal row, and one undo
+/// takes back the house, the stair and the pipes together.
+#[test]
+fn a_session_of_several_tools_applies_as_one_step_and_undoes_whole() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let ground = ed.level;
+    let top: i64 = ed.model.sql().query_row("SELECT MAX(id) FROM level", [], |r| r.get(0)).unwrap();
+    // author_scene keeps the empty level at 0 as Ground and adds First, then Roof
+    let first = top + 1;
+    let tables = ["level", "wall", "room", "slab", "stair", "comp", "mep_run"];
+    let before: Vec<i64> = tables.iter().map(|t| e2e_common::count(&ed.model, t)).collect();
+    let house = json!({
+        "title": "House",
+        "levels": [
+            {"name": "Ground", "elevation": 0, "height": 3},
+            {"name": "First", "elevation": 3, "height": 3},
+            {"name": "Roof", "elevation": 6}
+        ],
+        "rooms": [
+            {"level": "Ground", "name": "Living", "use": "living", "polygon": rect(0.0, 0.0, 6.0, 5.0),
+             "doors": [{"edge": 0}, {"edge": 1, "offset": 2.5}]},
+            {"level": "Ground", "name": "Kitchen", "use": "kitchen", "polygon": rect(6.0, 0.0, 10.0, 5.0)},
+            {"level": "First", "name": "Bedroom", "use": "bedroom", "polygon": rect(0.0, 0.0, 6.0, 5.0),
+             "doors": [{"edge": 1, "offset": 1.5}]},
+            {"level": "First", "name": "Bath", "use": "bath", "polygon": rect(6.0, 0.0, 10.0, 5.0)}
+        ],
+        "slabs": [
+            {"level": "Ground", "polygon": rect(0.0, 0.0, 10.0, 5.0)},
+            {"level": "First", "polygon": rect(0.0, 0.0, 10.0, 5.0)}
+        ]
+    });
+    let stair = json!({"title": "Stair", "cat": "stair", "items": [{"origin": [1.0, 1.0], "angle": 0, "shape": "straight",
+        "level": format!("level:{ground}"), "top_level": format!("level:{first}")}]});
+    let (mut s, provider) = run(
+        &mut ed,
+        vec![
+            tool("author_scene", house),
+            tool("place_fixtures", json!({"title": "Sink", "items": [{"family": "Sink", "type": "600x450", "at": [8.0, 4.0]}]})),
+            tool("create_elements", stair),
+            tool("route_mep", json!({"title": "Cold", "kind": "cold", "level": format!("level:{ground}"), "from": {"riser": [9.5, 0.5]}})),
+        ],
+    );
+    let results = tool_results(&provider);
+    assert_eq!(results.len(), 4, "{results:?}");
+    for (text, is_error) in &results {
+        assert!(!is_error, "{text}");
+    }
+    apply_and_check(&mut s, &mut ed);
+    let now: Vec<i64> = tables.iter().map(|t| e2e_common::count(&ed.model, t)).collect();
+    for (i, t) in tables.iter().enumerate() {
+        assert!(now[i] > before[i], "{t}: {} before, {} after the Apply", before[i], now[i]);
+    }
+    ed.undo();
+    let back: Vec<i64> = tables.iter().map(|t| e2e_common::count(&ed.model, t)).collect();
+    assert_eq!(back, before, "one undo takes the whole session back: {tables:?}");
+}
+
 /// Edit commands whose Apply is proved in another suite, with the test that proves it.
 const APPLY_ELSEWHERE: &[(&str, &str)] = &[
     ("run_generator", "e2e_ai_create: generate"),
