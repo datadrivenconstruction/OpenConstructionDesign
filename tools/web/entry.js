@@ -1222,6 +1222,14 @@ export async function mount(element, host) {
   });
   const onHide = () => onPageHide();
   window.addEventListener("pagehide", onHide);
+  // closing the tab or leaving the ERP page with unsaved edits: the copy is taken now and the browser asks first
+  const onLeave = (e) => {
+    if (e?.type !== "beforeunload" || st.gone || !st.dirty || !editable()) return;
+    onPageHide();
+    e.preventDefault();
+    e.returnValue = "";
+  };
+  window.addEventListener("beforeunload", onLeave);
   const onResize = () => {
     if (st.open && !st.loading) applyMode();
     drawSheet();
@@ -1283,6 +1291,7 @@ export async function mount(element, host) {
       stopTouch();
       st.sheet?.box.remove();
       window.removeEventListener("pagehide", onHide);
+      window.removeEventListener("beforeunload", onLeave);
       st.asking?.remove();
       for (const resolve of st.waiting.values()) resolve({ ok: false, status: "failed", error: { code: "other", message: "unmounted" } });
       st.waiting.clear();
