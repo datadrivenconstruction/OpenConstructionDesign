@@ -410,12 +410,54 @@ function aiReply(m, call, tools) {
   }
 }
 
+const WASM_FILE = "ddc_web_editor_bg.wasm";
+const WASM_CACHE = "ddc-web-editor";
+const wasmResponse = (bytes) => new Response(bytes, { headers: { "content-type": "application/wasm" } });
+
+/** The editor's wasm, kept in this browser's Cache Storage under its manifest SHA-256: the next open
+ * downloads nothing and works offline. Fresh bytes that do not match the manifest are refused. */
+async function wasmSource(url, manifest) {
+  let cache = null;
+  try {
+    cache = await globalThis.caches.open(WASM_CACHE);
+  } catch {
+    // Cache Storage blocked (private mode, insecure origin): the network as before
+  }
+  const f = (await manifest)?.files?.find((x) => x.path === WASM_FILE);
+  const key = f ? `${url}?sha256=${f.sha256}` : null;
+  // offline the manifest does not arrive: the copy kept last time is the bundle
+  const hit = cache && (await (key ? cache.match(key) : cache.match(url, { ignoreSearch: true })).catch(() => null));
+  if (hit) return hit;
+  const r = await fetch(url, { credentials: "omit" });
+  if (!key || !r.ok) return r;
+  const bytes = new Uint8Array(await r.arrayBuffer());
+  if (bytes.length !== f.bytes || (await sha256Hex(bytes)) !== f.sha256) throw new Error(`${WASM_FILE} does not match the bundle manifest`);
+  if (cache) {
+    try {
+      for (const old of await cache.keys()) await cache.delete(old);
+      await cache.put(key, wasmResponse(bytes));
+    } catch {
+      // storage full: this open still works, the next one downloads again
+    }
+  }
+  return wasmResponse(bytes);
+}
+
 export async function mount(element, host) {
   const post = (msg, transfer) => host.post({ bridge: BRIDGE, ...msg }, transfer);
   // first message, before the wasm loads: the host may refuse at once
   post({ type: "ready", versions: [BRIDGE], editor: { name: NAME, version: VERSION } });
-  wasmReady ??= init({ module_or_path: new URL("./ddc_web_editor_bg.wasm", import.meta.url) });
-  await wasmReady;
+  const manifest = fetch(new URL("./manifest.json", import.meta.url), { credentials: "omit" })
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null);
+  const wasmUrl = new URL(`./${WASM_FILE}`, import.meta.url);
+  wasmReady ??= init({ module_or_path: globalThis.caches ? wasmSource(wasmUrl.href, manifest) : wasmUrl });
+  try {
+    await wasmReady;
+  } catch (e) {
+    wasmReady = null; // the next mount tries again
+    throw e;
+  }
 
   const canvas = document.createElement("canvas");
   canvas.id = `ddc-editor-${++seq}`;
@@ -794,9 +836,6 @@ export async function mount(element, host) {
 
   // locale catalogs and script fonts come from this bundle when the language needs them; each is
   // checked against the bundle's manifest. A file that does not arrive leaves English / Latin faces.
-  const manifest = fetch(new URL("./manifest.json", import.meta.url), { credentials: "omit" })
-    .then((r) => (r.ok ? r.json() : null))
-    .catch(() => null);
   async function loadAsset(path) {
     const f = (await manifest)?.files?.find((x) => x.path === path && x.load === "on_demand");
     if (!f) return;

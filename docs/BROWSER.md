@@ -32,6 +32,10 @@ The ERP taking the draft removes the copy. At the next open the editor asks "Res
 work?" (English, German, Spanish, Arabic, Japanese and more) and changes nothing before the answer.
 Where IndexedDB is blocked, nothing is kept locally.
 
+The editor's wasm is kept in the browser's Cache Storage under the SHA-256 that the bundle manifest
+names; bytes that do not match are refused. The next open downloads nothing, and opens without
+network take the kept copy. A new bundle replaces it.
+
 The editor itself (model, drawing, recalculation) runs on the page's one thread, so a long step
 holds the page for its length. What can leave that thread does: the check of a draft package
 (SHA-256 of up to 64 MiB) runs in a Web Worker, which reports its progress and takes a stop.
