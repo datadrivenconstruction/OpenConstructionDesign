@@ -1,0 +1,4 @@
+{
+ "ai.check.rooms_overlap": "{a} ба {b} өрөө {area} м² давхцаж байна",
+ "ai.check.storey_no_stair": "{level} түвшинд өрөө байгаа ч тийш хүрэх шат алга"
+}

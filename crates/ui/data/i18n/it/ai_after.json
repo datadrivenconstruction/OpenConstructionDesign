@@ -1,0 +1,4 @@
+{
+ "ai.check.rooms_overlap": "I locali {a} e {b} si sovrappongono per {area} m²",
+ "ai.check.storey_no_stair": "Il livello {level} ha locali ma nessuna scala lo raggiunge"
+}

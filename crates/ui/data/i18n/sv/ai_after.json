@@ -1,0 +1,4 @@
+{
+ "ai.check.rooms_overlap": "Rummen {a} och {b} överlappar med {area} m²",
+ "ai.check.storey_no_stair": "Våning {level} har rum men ingen trappa når dit"
+}

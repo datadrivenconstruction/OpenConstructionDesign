@@ -1,0 +1,4 @@
+{
+ "ai.check.rooms_overlap": "החדרים {a} ו-{b} חופפים ב-{area} מ\"ר",
+ "ai.check.storey_no_stair": "במפלס {level} יש חדרים אך אף מדרגות אינן מגיעות אליו"
+}

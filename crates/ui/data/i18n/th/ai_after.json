@@ -1,0 +1,4 @@
+{
+ "ai.check.rooms_overlap": "ห้อง {a} และ {b} ซ้อนทับกัน {area} ตร.ม.",
+ "ai.check.storey_no_stair": "ระดับ {level} มีห้องแต่ไม่มีบันไดขึ้นถึง"
+}

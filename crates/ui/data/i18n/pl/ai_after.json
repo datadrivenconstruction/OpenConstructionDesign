@@ -1,0 +1,4 @@
+{
+ "ai.check.rooms_overlap": "Pomieszczenia {a} i {b} nakładają się na {area} m²",
+ "ai.check.storey_no_stair": "Poziom {level} ma pomieszczenia, ale nie prowadzą na niego żadne schody"
+}

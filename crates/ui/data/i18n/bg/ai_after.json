@@ -1,0 +1,4 @@
+{
+ "ai.check.rooms_overlap": "Помещенията {a} и {b} се застъпват с {area} м²",
+ "ai.check.storey_no_stair": "Нивото {level} има помещения, но до него не води стълба"
+}

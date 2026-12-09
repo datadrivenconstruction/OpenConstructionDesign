@@ -2,7 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Rules that judge a finished build, run by the editor on what an Apply wrote and by the Checks
 //! tab: wall ends joined to nothing, enclosed rooms without a door, wall-hosted components away
-//! from their wall, plan sheets without a dimension. All of them only report; a person decides.
+//! from their wall, plan sheets without a dimension, rooms of one level that overlap, storeys
+//! above the ground one that no stair reaches. All of them only report; a person decides.
 
 use std::collections::HashMap;
 
@@ -18,6 +19,8 @@ const JOIN_GAP: f64 = 0.05;
 const HOST_GAP: f64 = 0.3;
 /// Rooms smaller than this, m², are shafts and ducts: no door is expected.
 const ROOM_MIN_AREA: f64 = 2.0;
+/// Shared area, m², under which two rooms only touch along a common edge.
+const OVERLAP_MIN: f64 = 0.05;
 /// Grid cell of the end lookup, m.
 const CELL: f64 = 4.0;
 /// A wall spanning more cells than this is checked against every end instead.
@@ -287,6 +290,114 @@ impl CheckRule for SheetNoDims {
                 None,
                 "ai.check.sheet_no_dims",
                 vec![("sheet", number)],
+                Fix::None,
+                Measure::count(0, 1),
+            );
+        }
+        s.done();
+        Ok(())
+    }
+}
+
+pub(super) struct RoomsOverlap;
+
+impl CheckRule for RoomsOverlap {
+    fn id(&self) -> &'static str {
+        "rooms_overlap"
+    }
+    fn finished_only(&self) -> bool {
+        true
+    }
+    fn run(&self, m: &Model, scope: &CheckScope, out: &mut Vec<Finding>) -> Result<(), Error> {
+        use ddc_geom::{poly, v2, V2};
+        let w = Within::new(scope);
+        let rows: Vec<(i64, i64, String)> = {
+            let mut st = m.db.prepare("SELECT id, level, name FROM room ORDER BY id")?;
+            let v = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect::<Result<Vec<_>, _>>()?;
+            v
+        };
+        let mut rooms: Vec<(i64, i64, String, Vec<V2>)> = vec![];
+        for (id, level, name) in rows {
+            if w.level.is_some_and(|l| l != level) {
+                continue;
+            }
+            let Some(q) = m.room_quantities(id)? else { continue };
+            let Some(outer) = q.rings.first() else { continue };
+            rooms.push((id, level, name, outer.iter().map(|p| v2(p.0, p.1)).collect()));
+        }
+        let mut s = Sink::new(out, self.id());
+        for (i, a) in rooms.iter().enumerate() {
+            let pieces = poly::convex_pieces(&a.3);
+            for b in rooms[i + 1..].iter().filter(|b| b.1 == a.1) {
+                if !(w.has("room", a.0) || w.has("room", b.0)) {
+                    continue;
+                }
+                let shared = poly::overlap_area(&b.3, &pieces).abs();
+                if shared < OVERLAP_MIN {
+                    continue;
+                }
+                s.add(
+                    Severity::Error,
+                    vec![key("room", a.0), key("room", b.0)],
+                    None,
+                    "ai.check.rooms_overlap",
+                    vec![("a", a.2.clone()), ("b", b.2.clone()), ("area", format!("{shared:.2}"))],
+                    Fix::None,
+                    Measure::new(shared, 0.0, "m2"),
+                );
+            }
+        }
+        s.done();
+        Ok(())
+    }
+}
+
+pub(super) struct StoreyNoStair;
+
+impl CheckRule for StoreyNoStair {
+    fn id(&self) -> &'static str {
+        "storey_no_stair"
+    }
+    fn finished_only(&self) -> bool {
+        true
+    }
+    fn run(&self, m: &Model, scope: &CheckScope, out: &mut Vec<Finding>) -> Result<(), Error> {
+        let w = Within::new(scope);
+        // levels with rooms, lowest first; the lowest is entered from the ground
+        let levels: Vec<(i64, String)> = {
+            let mut st = m.db.prepare(
+                "SELECT l.id, l.name FROM level l WHERE EXISTS(SELECT 1 FROM room r WHERE r.level=l.id)                  ORDER BY l.elevation, l.id",
+            )?;
+            let v = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<Vec<_>, _>>()?;
+            v
+        };
+        let mut s = Sink::new(out, self.id());
+        for (id, name) in levels.iter().skip(1) {
+            if w.level.is_some_and(|l| l != *id) {
+                continue;
+            }
+            let served: bool = m.db.query_row(
+                "SELECT EXISTS(SELECT 1 FROM stair WHERE level=?1 OR top_level=?1)",
+                [id],
+                |r| r.get(0),
+            )?;
+            if served {
+                continue;
+            }
+            let rooms: Vec<i64> = {
+                let mut st = m.db.prepare("SELECT id FROM room WHERE level=?1 ORDER BY id")?;
+                let v = st.query_map([id], |r| r.get(0))?.collect::<Result<Vec<_>, _>>()?;
+                v
+            };
+            if !rooms.iter().any(|r| w.has("room", *r)) {
+                continue;
+            }
+            s.add(
+                Severity::Warning,
+                rooms.iter().map(|r| key("room", *r)).collect(),
+                None,
+                "ai.check.storey_no_stair",
+                vec![("level", name.clone())],
                 Fix::None,
                 Measure::count(0, 1),
             );

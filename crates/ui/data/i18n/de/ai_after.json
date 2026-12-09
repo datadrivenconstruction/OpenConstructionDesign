@@ -15,6 +15,8 @@
  "ai_after.group.sheet_dims": "Blätter ohne Bemaßung",
  "ai.check.wall_free_end": "Wandenden ohne Anschluss an eine andere Wand: {n}",
  "ai.check.room_no_door": "Raum {room} hat keine Tür",
+ "ai.check.rooms_overlap": "Räume {a} und {b} überlappen sich um {area} m²",
+ "ai.check.storey_no_stair": "Ebene {level} hat Räume, aber keine Treppe führt dorthin",
  "ai.check.comp_off_host": "Die Komponente steht von ihrer Wand ab",
  "ai.check.sheet_no_dims": "Blatt {sheet} zeigt einen Grundriss ohne Bemaßung",
  "ai.items.group.tip": {

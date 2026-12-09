@@ -1,0 +1,4 @@
+{
+ "ai.check.rooms_overlap": "房间 {a} 与 {b} 重叠 {area} m²",
+ "ai.check.storey_no_stair": "标高 {level} 有房间，但没有楼梯通往该层"
+}

@@ -19,6 +19,8 @@
  "ai_after.group.sheet_dims": "لوحات بلا أبعاد",
  "ai.check.wall_free_end": "أطراف جدار غير موصولة بجدار آخر: {n}",
  "ai.check.room_no_door": "الغرفة {room} بلا باب",
+ "ai.check.rooms_overlap": "الغرفتان {a} و{b} تتداخلان بمساحة {area} م²",
+ "ai.check.storey_no_stair": "المستوى {level} فيه غرف لكن لا يصل إليه أي درج",
  "ai.check.comp_off_host": "المكوّن بعيد عن جداره",
  "ai.check.sheet_no_dims": "اللوحة {sheet} تعرض مسقطاً بلا أبعاد",
  "ai.items.group.tip": {

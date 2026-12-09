@@ -17,6 +17,8 @@
  "ai_after.group.sheet_dims": "Листы без размеров",
  "ai.check.wall_free_end": "Концы стены, не соединённые с другой стеной: {n}",
  "ai.check.room_no_door": "В помещении {room} нет двери",
+ "ai.check.rooms_overlap": "Помещения {a} и {b} перекрываются на {area} м²",
+ "ai.check.storey_no_stair": "На уровне {level} есть помещения, но к нему не ведёт ни одна лестница",
  "ai.check.comp_off_host": "Компонент стоит в стороне от своей стены",
  "ai.check.sheet_no_dims": "На листе {sheet} план без размеров",
  "ai.items.group.tip": {

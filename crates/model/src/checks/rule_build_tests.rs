@@ -3,7 +3,7 @@
 //! The rules that judge a finished build, and the check after an Apply.
 
 use super::*;
-use crate::{LayerSpec, OpeningSpec, RoomSpec, SheetDef, ViewRef, ViewportDef, WallSpec};
+use crate::{LayerSpec, OpeningSpec, RoomSpec, SheetDef, StairSpec, ViewRef, ViewportDef, WallSpec};
 
 struct B {
     m: Model,
@@ -179,4 +179,41 @@ fn the_build_rules_stay_out_of_the_plan_step_set() {
 
 fn rules_ids() -> Vec<&'static str> {
     rules().iter().chain(build_rules()).map(|r| r.id()).collect()
+}
+
+#[test]
+fn two_rooms_in_one_space_overlap_and_rooms_apart_do_not() {
+    let mut b = base();
+    let ring = b.closed();
+    b.door(ring[0], 1.0);
+    let a = b.room((2.0, 2.0));
+    let c = b.room((8.0, 6.0));
+    let f = b.rule("rooms_overlap", &CheckScope::All);
+    assert_eq!(f.len(), 1, "{f:?}");
+    assert_eq!(f[0].elements, vec![("room".to_string(), a), ("room".to_string(), c)]);
+    assert!(f[0].measure.unwrap().value > 50.0, "the whole room is shared: {f:?}");
+    let mut apart = base();
+    apart.closed();
+    apart.wall((5.0, 0.0), (5.0, 8.0));
+    apart.room((2.0, 2.0));
+    apart.room((8.0, 6.0));
+    assert!(apart.rule("rooms_overlap", &CheckScope::All).is_empty());
+}
+
+#[test]
+fn an_upper_storey_with_rooms_needs_a_stair() {
+    let mut b = base();
+    let ground = b.level;
+    b.closed();
+    b.room((5.0, 4.0));
+    assert!(b.rule("storey_no_stair", &CheckScope::All).is_empty(), "the ground storey needs none");
+    let up = b.m.add_level("L2", 3.0).unwrap();
+    b.level = up;
+    b.closed();
+    let r = b.room((5.0, 4.0));
+    let f = b.rule("storey_no_stair", &CheckScope::All);
+    assert_eq!(f.len(), 1, "{f:?}");
+    assert_eq!(f[0].elements, vec![("room".to_string(), r)]);
+    b.m.add_stair(&StairSpec::straight(ground, up, (2.0, 2.0), 0.0)).unwrap();
+    assert!(b.rule("storey_no_stair", &CheckScope::All).is_empty());
 }

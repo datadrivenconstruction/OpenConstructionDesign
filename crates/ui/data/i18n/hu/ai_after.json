@@ -1,0 +1,4 @@
+{
+ "ai.check.rooms_overlap": "A(z) {a} és {b} helyiség {area} m²-en átfedi egymást",
+ "ai.check.storey_no_stair": "A(z) {level} szinten vannak helyiségek, de egy lépcső sem vezet oda"
+}

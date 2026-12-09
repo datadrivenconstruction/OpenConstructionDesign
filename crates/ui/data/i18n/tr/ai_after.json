@@ -1,0 +1,4 @@
+{
+ "ai.check.rooms_overlap": "{a} ve {b} mahalleri {area} m² örtüşüyor",
+ "ai.check.storey_no_stair": "{level} katında mahaller var ama oraya hiçbir merdiven ulaşmıyor"
+}

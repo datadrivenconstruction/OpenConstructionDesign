@@ -1,0 +1,4 @@
+{
+ "ai.check.rooms_overlap": "Ruimten {a} en {b} overlappen {area} m²",
+ "ai.check.storey_no_stair": "Niveau {level} heeft ruimten, maar geen trap bereikt het"
+}

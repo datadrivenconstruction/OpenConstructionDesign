@@ -1,0 +1,4 @@
+{
+ "ai.check.rooms_overlap": "Phòng {a} và {b} chồng lấn {area} m²",
+ "ai.check.storey_no_stair": "Tầng {level} có phòng nhưng không có cầu thang nào lên tới"
+}

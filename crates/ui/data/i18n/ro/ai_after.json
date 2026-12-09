@@ -1,0 +1,4 @@
+{
+ "ai.check.rooms_overlap": "Încăperile {a} și {b} se suprapun pe {area} m²",
+ "ai.check.storey_no_stair": "Nivelul {level} are încăperi, dar nicio scară nu ajunge la el"
+}

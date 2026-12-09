@@ -15,6 +15,8 @@
  "ai_after.group.sheet_dims": "Sheets without dimensions",
  "ai.check.wall_free_end": "Wall ends joined to no other wall: {n}",
  "ai.check.room_no_door": "Room {room} has no door",
+ "ai.check.rooms_overlap": "Rooms {a} and {b} overlap by {area} m²",
+ "ai.check.storey_no_stair": "Level {level} has rooms but no stair reaches it",
  "ai.check.comp_off_host": "The component stands away from its wall",
  "ai.check.sheet_no_dims": "Sheet {sheet} shows a plan without dimensions",
  "ai.items.group.tip": {

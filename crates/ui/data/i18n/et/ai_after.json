@@ -1,0 +1,4 @@
+{
+ "ai.check.rooms_overlap": "Ruumid {a} ja {b} kattuvad {area} m² ulatuses",
+ "ai.check.storey_no_stair": "Tasandil {level} on ruume, kuid ükski trepp sinna ei vii"
+}

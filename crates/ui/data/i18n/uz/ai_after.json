@@ -1,0 +1,4 @@
+{
+ "ai.check.rooms_overlap": "{a} va {b} xonalari {area} m² ustma-ust tushadi",
+ "ai.check.storey_no_stair": "{level} sathida xonalar bor, lekin unga hech bir zina yetmaydi"
+}

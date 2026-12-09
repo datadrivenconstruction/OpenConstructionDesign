@@ -1,0 +1,4 @@
+{
+ "ai.check.rooms_overlap": "Místnosti {a} a {b} se překrývají o {area} m²",
+ "ai.check.storey_no_stair": "Podlaží {level} má místnosti, ale nevede na něj žádné schodiště"
+}

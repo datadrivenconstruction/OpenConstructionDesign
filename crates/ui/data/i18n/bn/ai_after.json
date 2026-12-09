@@ -1,0 +1,4 @@
+{
+ "ai.check.rooms_overlap": "ঘর {a} ও {b} {area} m² জুড়ে একে অপরের উপর পড়েছে",
+ "ai.check.storey_no_stair": "স্তর {level}-এ ঘর আছে কিন্তু কোনো সিঁড়ি সেখানে পৌঁছায় না"
+}

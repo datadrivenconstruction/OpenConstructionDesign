@@ -1,0 +1,4 @@
+{
+ "ai.check.rooms_overlap": "Tilat {a} ja {b} menevät päällekkäin {area} m²",
+ "ai.check.storey_no_stair": "Tasolla {level} on tiloja, mutta mikään porras ei johda sinne"
+}

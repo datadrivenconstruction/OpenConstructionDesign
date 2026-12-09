@@ -1,0 +1,4 @@
+{
+ "ai.check.rooms_overlap": "Prostorije {a} i {b} preklapaju se za {area} m²",
+ "ai.check.storey_no_stair": "Razina {level} ima prostorije, ali do nje ne vodi nijedno stubište"
+}

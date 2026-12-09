@@ -15,6 +15,8 @@
  "ai_after.group.sheet_dims": "Hojas sin cotas",
  "ai.check.wall_free_end": "Extremos de muro sin unión con otro muro: {n}",
  "ai.check.room_no_door": "El local {room} no tiene puerta",
+ "ai.check.rooms_overlap": "Los recintos {a} y {b} se superponen en {area} m²",
+ "ai.check.storey_no_stair": "El nivel {level} tiene recintos pero ninguna escalera llega a él",
  "ai.check.comp_off_host": "El componente está separado de su muro",
  "ai.check.sheet_no_dims": "La hoja {sheet} muestra una planta sin cotas",
  "ai.items.group.tip": {

@@ -1,0 +1,4 @@
+{
+ "ai.check.rooms_overlap": "Nagpapatong ang mga silid {a} at {b} nang {area} m²",
+ "ai.check.storey_no_stair": "May mga silid ang antas {level} pero walang hagdang umaabot doon"
+}

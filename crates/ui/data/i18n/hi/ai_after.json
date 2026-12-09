@@ -1,0 +1,4 @@
+{
+ "ai.check.rooms_overlap": "कमरे {a} और {b} {area} m² पर एक-दूसरे पर चढ़े हैं",
+ "ai.check.storey_no_stair": "स्तर {level} पर कमरे हैं पर कोई सीढ़ी वहाँ नहीं पहुँचती"
+}

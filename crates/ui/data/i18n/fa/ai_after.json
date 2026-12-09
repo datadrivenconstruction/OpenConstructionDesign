@@ -1,0 +1,4 @@
+{
+ "ai.check.rooms_overlap": "فضاهای {a} و {b} به اندازه {area} متر مربع هم‌پوشانی دارند",
+ "ai.check.storey_no_stair": "تراز {level} فضا دارد اما هیچ پله‌ای به آن نمی‌رسد"
+}

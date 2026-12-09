@@ -1,0 +1,4 @@
+{
+ "ai.check.rooms_overlap": "Οι χώροι {a} και {b} επικαλύπτονται κατά {area} m²",
+ "ai.check.storey_no_stair": "Η στάθμη {level} έχει χώρους αλλά καμία σκάλα δεν φτάνει εκεί"
+}

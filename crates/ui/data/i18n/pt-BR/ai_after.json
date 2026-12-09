@@ -1,0 +1,4 @@
+{
+ "ai.check.rooms_overlap": "Os ambientes {a} e {b} se sobrepõem em {area} m²",
+ "ai.check.storey_no_stair": "O nível {level} tem ambientes, mas nenhuma escada chega a ele"
+}

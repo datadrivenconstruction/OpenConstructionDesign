@@ -1,0 +1,4 @@
+{
+ "ai.check.rooms_overlap": "Ruang {a} dan {b} tumpang tindih {area} m²",
+ "ai.check.storey_no_stair": "Level {level} memiliki ruang tetapi tidak ada tangga yang mencapainya"
+}

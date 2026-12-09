@@ -15,6 +15,8 @@
  "ai_after.group.sheet_dims": "寸法のないシート",
  "ai.check.wall_free_end": "他の壁に接続されていない壁端：{n}",
  "ai.check.room_no_door": "部屋 {room} にドアがありません",
+ "ai.check.rooms_overlap": "部屋 {a} と {b} が {area} m² 重なっています",
+ "ai.check.storey_no_stair": "レベル {level} に部屋がありますが、そこへ通じる階段がありません",
  "ai.check.comp_off_host": "コンポーネントが壁から離れています",
  "ai.check.sheet_no_dims": "シート {sheet} の平面図に寸法がありません",
  "ai.items.group.tip": {

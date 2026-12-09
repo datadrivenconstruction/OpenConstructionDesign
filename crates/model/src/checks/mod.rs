@@ -184,6 +184,8 @@ pub fn build_rules() -> &'static [&'static dyn CheckRule] {
         &rule_build::RoomNoDoor,
         &rule_build::CompOffHost,
         &rule_build::SheetNoDims,
+        &rule_build::RoomsOverlap,
+        &rule_build::StoreyNoStair,
     ]
 }
 

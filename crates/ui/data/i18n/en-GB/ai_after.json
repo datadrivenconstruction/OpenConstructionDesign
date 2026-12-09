@@ -1,0 +1,4 @@
+{
+ "ai.check.rooms_overlap": "Rooms {a} and {b} overlap by {area} m²",
+ "ai.check.storey_no_stair": "Level {level} has rooms but no stair reaches it"
+}

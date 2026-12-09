@@ -1,0 +1,4 @@
+{
+ "ai.check.rooms_overlap": "실 {a}와(과) {b}이(가) {area} m² 겹칩니다",
+ "ai.check.storey_no_stair": "레벨 {level}에 실이 있지만 그곳으로 이어지는 계단이 없습니다"
+}
