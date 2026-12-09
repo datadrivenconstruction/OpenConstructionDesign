@@ -48,7 +48,7 @@ thread_local! {
 pub fn typing() -> Option<(usize, String)> {
     TYPING.with(|t| t.borrow().clone())
 }
-fn set_typing(v: Option<(usize, String)>) {
+pub(crate) fn set_typing(v: Option<(usize, String)>) {
     TYPING.with(|t| *t.borrow_mut() = v);
 }
 
