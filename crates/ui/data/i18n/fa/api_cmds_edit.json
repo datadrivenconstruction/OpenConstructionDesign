@@ -15,6 +15,7 @@
  "api.cmd.delete_level": "حذف تراز",
  "api.cmd.place_rooms": "قراردادن یک اتاق در هر ناحیهٔ بستهٔ یک تراز",
  "api.cmd.join_elements": "اتصال، قطع اتصال یا تغییر اتصال هندسه‌ها",
+ "api.cmd.repeat_storey": "Repeat a storey onto new levels",
  "api.cmd.place_footings": "قراردادن پی زیر هر ستون یک تراز",
  "api.cmd.create_terrain": "ایجاد زمین از نقاط برداشت یا صفحهٔ شیب‌دار",
  "api.cmd.edit_terrain": "ویرایش زمین: افزودن، جابه‌جایی یا حذف نقاط نقشه‌برداری، یا تعیین مرز آن",

@@ -15,6 +15,7 @@
  "api.cmd.delete_level": "লেভেল মুছুন",
  "api.cmd.place_rooms": "লেভেলের প্রতিটি বন্ধ অঞ্চলে একটি রুম বসান",
  "api.cmd.join_elements": "উপাদানের জয়েন যুক্ত, বিচ্ছিন্ন বা বদল করুন",
+ "api.cmd.repeat_storey": "Repeat a storey onto new levels",
  "api.cmd.place_footings": "লেভেলের প্রতিটি কলামের নিচে একটি ফুটিং বসান",
  "api.cmd.create_terrain": "সার্ভে বিন্দু বা ঢালু সমতল থেকে ভূখণ্ড তৈরি করুন",
  "api.cmd.edit_terrain": "ভূখণ্ড সম্পাদনা: জরিপ বিন্দু যোগ, সরানো বা মুছে ফেলা, অথবা এর সীমানা নির্ধারণ",

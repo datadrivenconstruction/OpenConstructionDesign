@@ -15,6 +15,7 @@
  "api.cmd.delete_level": "Kustuta tase",
  "api.cmd.place_rooms": "Paiguta ruum iga taseme suletud alasse",
  "api.cmd.join_elements": "Ühenda, eralda või vaheta geomeetria ühendusi",
+ "api.cmd.repeat_storey": "Repeat a storey onto new levels",
  "api.cmd.place_footings": "Paiguta iga taseme posti alla vundament",
  "api.cmd.create_terrain": "Loo maastik mõõdistuspunktidest või kaldpinnast",
  "api.cmd.edit_terrain": "Muuda maapinda: lisa, liiguta või kustuta mõõdistuspunkte või määra selle piir",
