@@ -97,15 +97,18 @@ class WebEntry(unittest.TestCase):
         self.assertEqual([(m["action"], m["text"]) for m in ask], [("brief_from_text", "Fuenf Geschosse, Mauerwerk")])
         reply = self.runs["edit"]["reply"]
         self.assertEqual(reply["bridge"], "ddc-web-bridge/1")
-        self.assertIn("brief version 4", reply["text"])
+        self.assertEqual(reply["text"], "Im ERP bestätigte Briefing-Werte: 1, gespeichert als Briefing-Version 4. Ein Entwurf zur Prüfung wird erstellt.")
         # a confirmed brief is drafted the desktop assistant's way: a tool call, then preview and Apply
         self.assertEqual(reply["finish"], "tool_calls")
         self.assertEqual([c["name"] for c in reply["tool_calls"]], ["generate_project"])
         self.assertEqual(self.calls("edit", "brief_tool_call"), [[None]], "built by the editor from the ERP brief")
         after = self.runs["edit"]["after"]
         self.assertEqual((after["finish"], after["tool_calls"]), ("stop", []))
-        self.assertIn("Apply", after["text"])
+        self.assertEqual(after["text"], "Aus dem ERP-Briefing entworfen: Vorschau prüfen, dann „Anwenden“ drücken.")
         self.assertEqual(self.runs["edit"]["asks"], 1, "the tool result does not ask the ERP again")
+
+    def test_the_refusal_note_speaks_the_page_language(self):
+        self.assertEqual(self.runs["refused_de"]["note"], "Dieser Browser-Editor spricht Bridge 1, das ERP 2: Öffnen Sie das Projekt im Desktop-Editor.")
 
     def test_refused_shows_the_note_and_ignores_open(self):
         r = self.runs["refused"]

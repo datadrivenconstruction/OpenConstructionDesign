@@ -222,7 +222,6 @@ out.push(await run(mount, "edit", 1400, async ({ h, ed, posted, last }) => {
   await sleep(5);
   ed.select('[{"element_key":"b1/s01/wall","ifc_class":"IfcWall","type_key":"wall/brick"},{"element_key":"x/slab/0f"}]');
   h.post({ bridge: 1, type: "select", elements: [{ element_key: "b1/s02/wall" }] });
-  h.post({ bridge: 1, type: "settings", locale: "ru", theme: "dark" });
   const user = [{ role: "user", parts: [{ type: "text", text: "Fuenf Geschosse, Mauerwerk" }] }];
   const tools = [{ name: "generate_project" }, { name: "revise_project" }];
   const pending = ed.ai(JSON.stringify({ bridge: "ddc-web-bridge/1", op: "chat", messages: user, tools }));
@@ -235,6 +234,8 @@ out.push(await run(mount, "edit", 1400, async ({ h, ed, posted, last }) => {
     { role: "assistant", parts: [{ type: "tool_call", id: call?.id, name: call?.name, args: call?.args }] },
     { role: "tool", parts: [{ type: "tool_result", id: call?.id, content: "{\"item\": 1}", is_error: false }] }] })));
   const asks = posted.filter((m) => m.type === "ai_request").length;
+  // the AI replies above speak the open message's language (de); the page then switches
+  h.post({ bridge: 1, type: "settings", locale: "ru", theme: "dark" });
   window.innerWidth = 800;
   for (const f of listeners) f();
   ed.rev = 3; ed.change(3);
@@ -277,6 +278,16 @@ out.push(await run(mount, "assets", 1400, async ({ h, ed }) => {
   await sleep(20);
   h.unmount();
   return {};
+}));
+
+// the refusal note speaks the page language the host set
+out.push(await run(mount, "refused_de", 1400, async ({ h, el }) => {
+  h.post({ bridge: 1, type: "settings", locale: "de-DE", theme: "light" });
+  h.post({ bridge: 1, type: "refused", supported: [2] });
+  await sleep(5);
+  const note = el.children.find((c) => c.attrs.role === "alert")?.textContent ?? null;
+  h.unmount();
+  return { note };
 }));
 
 out.push(await run(mount, "refused", 1400, async ({ h, posted }) => {
