@@ -79,7 +79,7 @@ pub fn fields(word: &str) -> Option<J> {
         "raft" => &["ring [[x,y],...]", "thickness (0.4)", "edge_width, edge_depth: edge beam (0, 0)", "top_offset (0)"],
         "brace" => &["a [x,y,z]", "b [x,y,z]", "type member type name"],
         "truss" => &["a [x,y,z]", "b [x,y,z]", "type chord member type name", "web_type", "height (1.5)", "panels (6)", "web pratt|howe|warren", "chord flat|pitched"],
-        "beam_system" => &["ring [[x,y],...]", "holes", "type member type name (as the tool)", "z (wall height)", "spacing (1.2)", "layout max_equal|fixed_start|fixed_center|fixed_count (max_equal)", "count (fixed_count)"],
+        "beam_system" => &["ring [[x,y],...]", "holes", "type member type name (as the tool)", "z (0)", "spacing (1.2)", "layout max_equal|fixed_start|fixed_center|fixed_count (max_equal)", "count (fixed_count)"],
         "zone" => &["name (empty: numbered as the zone tool does)", "rooms [room refs]"],
         "ref_plane" => &["name (empty: numbered as the tool does)", "a [x,y]", "b [x,y]"],
         "rebar_set" => &[
@@ -161,10 +161,6 @@ pub fn create(c: &mut Core, a: &J, table: &'static str, cx: &CallCx<'_>) -> Resu
         o.insert("level".into(), json!(level_of(c, &j, "level", call_level)?));
         if !j["top_level"].is_null() {
             o.insert("top_level".into(), json!(level_of(c, &j, "top_level", call_level)?));
-        }
-        // as the tool, a beam system hangs at the wall height
-        if table == "beam_system" && o.get("z").is_none_or(J::is_null) {
-            o.insert("z".into(), json!(c.ed.height));
         }
         items.push(o);
     }
