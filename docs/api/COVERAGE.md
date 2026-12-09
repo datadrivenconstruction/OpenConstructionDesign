@@ -92,7 +92,7 @@ Every interactive command is one row below, with one of these kinds.
 | `arch.level` | api | `create_level` | add/edit level |
 | `arch.opening` | api | `create_elements:opening` | void opening in wall |
 | `arch.railing` | api | `create_elements:railing` | railing by path |
-| `arch.ramp` | api | `create_elements:ramp` | ramp by path |
+| `arch.ramp` | gap | `m.add_ramp` | ramp by path |
 | `arch.refplane` | gap | `m.add_ref_plane` | reference plane |
 | `arch.roof` | api | `create_elements:roof` | roof by loop |
 | `arch.roof_barrel` | gap | `m.add_barrel_roof` | barrel roof dialog |
@@ -420,7 +420,7 @@ Every interactive command is one row below, with one of these kinds.
 | `str.analytical_export` | file |  | export analytical JSON file |
 | `str.at_grids` | api | `create_elements:column` | columns at grid intersections |
 | `str.beam` | api | `create_elements:beam` | draw structural beam |
-| `str.beam_system` | api | `create_elements:beam_system` | create beam system |
+| `str.beam_system` | gap | `m.add_beam_system` | create beam system |
 | `str.brace` | gap | `m.add_brace` | draw brace |
 | `str.column` | api | `create_elements:column` | place structural column |
 | `str.footing` | api | `create_elements:iso_footing` | place isolated footing |

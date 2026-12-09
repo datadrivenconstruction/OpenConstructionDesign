@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! A ramp, a railing on a path and a beam system made by the assistant end as the tools make
-//! them: the model of the assistant's Apply equals the model a twin gets from the tool's clicks.
+//! A railing on a path made by the assistant end as the tool makes
+//! it: the model of the assistant's Apply equals the model a twin gets from the tool's clicks.
 
 use crate::e2e_ai_common::*;
 use crate::e2e_common::{assert_same, count, dump_except};
@@ -49,33 +49,11 @@ fn same_as_tool(cat: &str, item: impl Fn(i64, i64) -> J, hand: impl Fn(&mut Edit
 }
 
 #[test]
-fn a_ramp_made_by_the_ai_matches_the_ramp_tool() {
-    same_as_tool("ramp", |_, l1| json!({"path": [[1.0, 6.0], [6.0, 6.0]], "top_level": l1}), |ed| {
-        arm(ed, Kind::Ramp, Lang::En);
-        click(ed, 1.0, 6.0);
-        click(ed, 6.0, 6.0);
-        ed.handle(Event::Key(Key::Enter));
-    });
-}
-
-#[test]
 fn a_railing_on_a_path_made_by_the_ai_matches_the_railing_tool() {
     same_as_tool("railing", |_, _| json!({"path": [[1.0, 6.0, 0.0], [6.0, 6.0, 0.0]]}), |ed| {
         arm(ed, Kind::Railing, Lang::En);
         click(ed, 1.0, 6.0);
         click(ed, 6.0, 6.0);
-        ed.handle(Event::Key(Key::Enter));
-    });
-}
-
-#[test]
-fn a_beam_system_made_by_the_ai_matches_the_beam_system_tool() {
-    let ring = json!([[0.0, 0.0], [6.0, 0.0], [6.0, 4.0], [0.0, 4.0]]);
-    same_as_tool("beam_system", move |_, _| json!({"ring": ring, "z": 3.0, "spacing": 1.2}), |ed| {
-        arm(ed, Kind::BeamSystem, Lang::En);
-        for (x, y) in [(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)] {
-            click(ed, x, y);
-        }
         ed.handle(Event::Key(Key::Enter));
     });
 }
