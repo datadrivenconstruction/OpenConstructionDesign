@@ -387,26 +387,40 @@ function draftResult(req) {
   return (last?.parts || []).find((p) => p.type === "tool_result" && String(p.id).startsWith(CALL_PREFIX));
 }
 
+// texts the page itself puts in the AI panel and the refusal note; other languages: English
+const REPLY_TEXT = {
+  ar: { failed: "تعذّر على نظام ERP تنفيذ الطلب.", saved: "قيم الملخص المؤكدة في نظام ERP: {n}، محفوظة كإصدار الملخص {v}.", drafting: " يجري إعداد مسودة للمراجعة.", notDrafted: " لم تُعدّ مسودة: {why}", drafted: "أُعدّت المسودة من ملخص ERP: راجع المعاينة ثم اضغط «تطبيق».", draftFailed: "لم تُعدّ مسودة الملخص: {why}", declined: "لم تُؤكَّد أي قيمة في نظام ERP؛ الملخص دون تغيير.", unavailable: "لم يُعدّ ذكاء اصطناعي لهذا المشروع في نظام ERP.", describe: "صِف المبنى بالكلمات: يحوّل نظام ERP النص إلى قيم الملخص.", refuse: "محرر المتصفح هذا يستخدم الجسر {ours}، ونظام ERP يستخدم {theirs}: افتح المشروع في محرر سطح المكتب.", none: "لا شيء" },
+  de: { failed: "Das ERP konnte die Anfrage nicht ausführen.", saved: "Im ERP bestätigte Briefing-Werte: {n}, gespeichert als Briefing-Version {v}.", drafting: " Ein Entwurf zur Prüfung wird erstellt.", notDrafted: " Kein Entwurf: {why}", drafted: "Aus dem ERP-Briefing entworfen: Vorschau prüfen, dann „Anwenden“ drücken.", draftFailed: "Das Briefing wurde nicht entworfen: {why}", declined: "Im ERP wurde kein Wert bestätigt; das Briefing bleibt unverändert.", unavailable: "Für dieses Projekt ist im ERP keine KI eingerichtet.", describe: "Beschreiben Sie das Gebäude in Worten: Das ERP macht daraus Briefing-Werte.", refuse: "Dieser Browser-Editor spricht Bridge {ours}, das ERP {theirs}: Öffnen Sie das Projekt im Desktop-Editor.", none: "keine" },
+  en: { failed: "The ERP could not run the request.", saved: "Brief values confirmed in the ERP: {n}, saved as brief version {v}.", drafting: " Drafting it for review.", notDrafted: " It was not drafted: {why}", drafted: "Drafted from the ERP brief: check the preview, then press Apply.", draftFailed: "The brief was not drafted: {why}", declined: "No value was confirmed in the ERP; the brief is unchanged.", unavailable: "No AI is set up for this project in the ERP.", describe: "Describe the building in words: the ERP turns the text into brief values.", refuse: "This browser editor speaks bridge {ours}, the ERP {theirs}: open the project in the desktop editor.", none: "none" },
+  es: { failed: "El ERP no pudo ejecutar la solicitud.", saved: "Valores del brief confirmados en el ERP: {n}, guardados como versión {v} del brief.", drafting: " Se prepara un borrador para revisar.", notDrafted: " No se preparó el borrador: {why}", drafted: "Borrador hecho con el brief del ERP: revise la vista previa y pulse «Aplicar».", draftFailed: "No se preparó el borrador del brief: {why}", declined: "No se confirmó ningún valor en el ERP; el brief no cambia.", unavailable: "No hay IA configurada para este proyecto en el ERP.", describe: "Describa el edificio con palabras: el ERP convierte el texto en valores del brief.", refuse: "Este editor del navegador usa el puente {ours}, el ERP {theirs}: abra el proyecto en el editor de escritorio.", none: "ninguno" },
+  ja: { failed: "ERP は要求を実行できませんでした。", saved: "ERP で確定したブリーフ値：{n}、ブリーフ版 {v} として保存しました。", drafting: " 確認用の下書きを作成しています。", notDrafted: " 下書きは作成されませんでした：{why}", drafted: "ERP のブリーフから下書きを作成しました。プレビューを確認して「適用」を押してください。", draftFailed: "ブリーフの下書きは作成されませんでした：{why}", declined: "ERP で確定した値はありません。ブリーフは変更されていません。", unavailable: "この案件の AI は ERP で設定されていません。", describe: "建物を言葉で説明してください。ERP がテキストをブリーフ値に変換します。", refuse: "このブラウザーエディターはブリッジ {ours}、ERP は {theirs} です。デスクトップエディターで案件を開いてください。", none: "なし" },
+  ru: { failed: "ERP не смог выполнить запрос.", saved: "Подтверждено в ERP значений брифа: {n}, сохранено как версия брифа {v}.", drafting: " Готовится черновик для проверки.", notDrafted: " Черновик не создан: {why}", drafted: "Черновик по брифу ERP готов: проверьте предпросмотр и нажмите «Применить».", draftFailed: "Черновик брифа не создан: {why}", declined: "В ERP не подтверждено ни одного значения; бриф не изменён.", unavailable: "Для этого проекта в ERP не настроен ИИ.", describe: "Опишите здание словами: ERP превратит текст в значения брифа.", refuse: "Этот редактор в браузере говорит на мосту {ours}, ERP на {theirs}: откройте проект в настольном редакторе.", none: "нет" },
+};
+const replyText = (locale, key, vars = {}) => {
+  const t = (REPLY_TEXT[String(locale || "en").toLowerCase().split(/[-_]/)[0]] || REPLY_TEXT.en)[key];
+  return t.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ""));
+};
+
 /** ai_result -> the AI panel's provider reply. A confirmed brief comes back as the tool call that
  * drafts it (the desktop assistant's path: plan item, preview, Apply); `call` is that call or an error. */
-function aiReply(m, call, tools) {
+function aiReply(m, call, tools, loc) {
   const n = (m.confirmed || []).length;
   switch (m.status) {
     case "confirmed": {
-      const said = `The ERP saved ${n} confirmed brief value(s) as brief version ${m.brief_version ?? "?"}.`;
+      const said = replyText(loc, "saved", { n, v: m.brief_version ?? "?" });
       if (call?.name && tools.has(call.name)) {
         const id = `${CALL_PREFIX}${m.brief_version ?? 0}-${Date.now()}`;
-        return { bridge: AI_WIRE, text: `${said} Drafting it for review.`, tool_calls: [{ id, name: call.name, args: call.args }], finish: "tool_calls" };
+        return { bridge: AI_WIRE, text: said + replyText(loc, "drafting"), tool_calls: [{ id, name: call.name, args: call.args }], finish: "tool_calls" };
       }
-      const why = call?.error ? ` It was not drafted: ${call.error}` : "";
+      const why = call?.error ? replyText(loc, "notDrafted", { why: call.error }) : "";
       return { bridge: AI_WIRE, text: said + why, tool_calls: [], finish: "stop" };
     }
     case "declined":
-      return { bridge: AI_WIRE, text: "No value was confirmed in the ERP; the brief is unchanged.", tool_calls: [], finish: "stop" };
+      return { bridge: AI_WIRE, text: replyText(loc, "declined"), tool_calls: [], finish: "stop" };
     case "unavailable":
-      return { bridge: AI_WIRE, error: { kind: "blocked", message: "No AI is set up for this project in the ERP." } };
+      return { bridge: AI_WIRE, error: { kind: "blocked", message: replyText(loc, "unavailable") } };
     default:
-      return { bridge: AI_WIRE, error: { kind: "network", message: m.error?.message || "the ERP could not run the request" } };
+      return { bridge: AI_WIRE, error: { kind: "network", message: m.error?.message || replyText(loc, "failed") } };
   }
 }
 
@@ -1203,12 +1217,12 @@ export async function mount(element, host) {
     if (req.op === "models") return JSON.stringify({ bridge: AI_WIRE, models: ["erp"] });
     const done = draftResult(req);
     if (done) {
-      const text = done.is_error ? `The brief was not drafted: ${String(done.content).slice(0, 500)}` : "Drafted from the ERP brief: check the preview, then press Apply.";
+      const text = done.is_error ? replyText(st.loc, "draftFailed", { why: String(done.content).slice(0, 500) }) : replyText(st.loc, "drafted");
       return JSON.stringify({ bridge: AI_WIRE, text, tool_calls: [], finish: "stop" });
     }
-    if (!st.open?.ai?.available) return JSON.stringify(aiReply({ status: "unavailable" }));
+    if (!st.open?.ai?.available) return JSON.stringify(aiReply({ status: "unavailable" }, null, new Set(), st.loc));
     const text = lastUserText(req);
-    if (!text) return JSON.stringify({ bridge: AI_WIRE, error: { kind: "blocked", message: "Describe the building in words: the ERP turns the text into brief values." } });
+    if (!text) return JSON.stringify({ bridge: AI_WIRE, error: { kind: "blocked", message: replyText(st.loc, "describe") } });
     const r = await ask({ type: "ai_request", action: "brief_from_text", text });
     let call = null;
     if (r.status === "confirmed" && r.brief && !st.gone) {
@@ -1218,7 +1232,7 @@ export async function mount(element, host) {
         call = { error: String(e).slice(0, 300) };
       }
     }
-    return JSON.stringify(aiReply(r, call, new Set((req.tools || []).map((t) => t.name))));
+    return JSON.stringify(aiReply(r, call, new Set((req.tools || []).map((t) => t.name)), st.loc));
   });
   const onHide = () => onPageHide();
   window.addEventListener("pagehide", onHide);
@@ -1242,7 +1256,7 @@ export async function mount(element, host) {
     const note = document.createElement("div");
     note.setAttribute("role", "alert");
     note.style.cssText = NOTE_CSS;
-    note.textContent = `This browser editor speaks bridge ${BRIDGE}, the ERP ${(supported || []).join(", ") || "none"}: open the project in the desktop editor.`;
+    note.textContent = replyText(st.loc, "refuse", { ours: BRIDGE, theirs: (supported || []).join(", ") || replyText(st.loc, "none") });
     element.appendChild(note);
     st.note = note;
   }
