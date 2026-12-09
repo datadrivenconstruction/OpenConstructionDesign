@@ -246,7 +246,10 @@ pub fn dist_field(
     dist: &mut f64,
 ) -> bool {
     let label = crate::tr_lang(ru, OptKind::Dist.label_key(), &[]);
-    let unit = crate::units::unit_label_in(u, crate::flag_lang(ru)).to_string();
+    let unit = match u {
+        Units::Metric => crate::tr_lang(ru, "unit_fmt.unit.mm", &[]),
+        Units::Imperial => String::new(),
+    };
     let lr = caption(ui, th, &label);
     let mark = DecimalMark::for_ru(ru);
     let buf_id = ui.id().with("ux48f.dist.buf");

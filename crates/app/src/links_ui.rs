@@ -567,7 +567,10 @@ fn offset_fields(
 ) -> bool {
     let mut refused = false;
     let off = crate::tr_lang(loc.ru, "links.offset", &[]);
-    let unit = crate::units::unit_label_in(units, crate::flag_lang(loc.ru));
+    let unit = match units {
+        Units::Metric => crate::tr_str(loc.ru, "unit_fmt.unit.mm"),
+        Units::Imperial => "",
+    };
     ui.horizontal_wrapped(|ui| {
         ui.label(&off);
         for (k, axis) in ["X", "Y", "Z"].into_iter().enumerate() {
