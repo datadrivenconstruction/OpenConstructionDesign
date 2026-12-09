@@ -956,6 +956,34 @@ pub fn create_section(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
     add_op(c, a, cx, PlanOp::Tool(ToolAct::CreateSection { a: pa, b: pb, flip, depth }))
 }
 
+/// `join_geometry`: the 3D tools' join, unjoin and cut of two elements and the mass tools' commit.
+pub fn join_geometry(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    use super::modify_plan::GeomOp;
+    let op = match a["action"].as_str() {
+        Some("join") => GeomOp::Join,
+        Some("unjoin") => GeomOp::Unjoin,
+        Some("cut") => GeomOp::Cut,
+        _ => return Err(bad("action", "needs join, unjoin or cut")),
+    };
+    let one = |k: &str| -> Result<(String, i64), String> {
+        let s = a[k].as_str().ok_or_else(|| bad(k, "needs an element such as slab:3"))?;
+        let r = ElRef::parse(s).map_err(|e| bad(k, &e.0))?;
+        let super::plan::IdOrNew::Id(id) = r.id else {
+            return Err(bad(k, "needs an element that is in the model, such as slab:3"));
+        };
+        let table = super::sets::table_of(&r.cat);
+        if table.is_empty() {
+            return Err(bad(k, &format!("{} is not an element kind", r.cat)));
+        }
+        Ok((table.to_string(), id))
+    };
+    let (first, second) = (one("first")?, one("second")?);
+    if first == second {
+        return Err(bad("second", "needs another element than first"));
+    }
+    add_op(c, a, cx, PlanOp::Tool(ToolAct::JoinGeometry { op, first, second }))
+}
+
 /// `rename_view`: Rename on the browser row of a section or elevation.
 pub fn rename_view(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let id = match view_arg(c, a)? {

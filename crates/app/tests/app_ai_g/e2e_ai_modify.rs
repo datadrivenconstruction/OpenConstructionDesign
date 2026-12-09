@@ -492,3 +492,43 @@ fn cover_convert_meshes_matches_the_conversion_window() {
     let (mut none, _) = fixture();
     assert_eq!(refused(&mut none, json!({"title": "c"})), ErrorCode::NoEffect);
 }
+
+#[test]
+fn cover_join_geometry_matches_the_model_join_unjoin_and_cut() {
+    let call = |action: &str| with_ids(json!({"title": action, "action": action, "first": "wall:1", "second": "wall:3"}));
+    same_as_ui("join_geometry", call("join"), |m, [a, _, c]| m.join_geometry(("wall", a), ("wall", c)).unwrap());
+    same_as_ui("join_geometry", call("cut"), |m, [a, _, c]| m.cut_geometry(("wall", a), ("wall", c)).unwrap());
+    // an unjoin takes a joined pair apart
+    let joined = || {
+        let (mut ed, ids) = fixture();
+        ed.model.join_geometry(("wall", ids[0]), ("wall", ids[2])).unwrap();
+        (ed, ids)
+    };
+    let (mut ed, ids) = joined();
+    let joins = ed.model.joins().unwrap().len();
+    assert!(joins > 0);
+    let before = live_hash(&ed.model);
+    let (mut s, provider) = run(&mut ed, vec![tool("join_geometry", call("unjoin"))]);
+    let results = tool_results(&provider);
+    assert!(!results[0].1, "{}", results[0].0);
+    assert_eq!(live_hash(&ed.model), before, "a draft never touches the model");
+    apply_and_check(&mut s, &mut ed);
+    let (mut twin, _) = joined();
+    twin.model.unjoin_geometry(("wall", ids[0]), ("wall", ids[2])).unwrap();
+    assert_same(&dump_except(&ed.model, NOT_MODEL), &dump_except(&twin.model, NOT_MODEL), "unjoin");
+    assert_eq!(ed.model.joins().unwrap().len(), joins - 1, "the pair is no longer joined");
+    // refusals leave the model alone: not joined, the same element twice, a new element
+    let (mut ed, _) = fixture();
+    let before = live_hash(&ed.model);
+    for args in [
+        call("unjoin"),
+        json!({"title": "j", "action": "join", "first": "wall:1", "second": "wall:1"}),
+        json!({"title": "j", "action": "join", "first": "wall:1", "second": "wall:n1"}),
+        json!({"title": "j", "action": "join", "first": "wall:1", "second": "nothing:3"}),
+    ] {
+        let (_s, provider) = run(&mut ed, vec![tool("join_geometry", args.clone())]);
+        let r = tool_results(&provider);
+        assert!(r[0].1, "{args}: {}", r[0].0);
+    }
+    assert_eq!(live_hash(&ed.model), before);
+}

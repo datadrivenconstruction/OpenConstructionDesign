@@ -186,11 +186,11 @@ Every interactive command is one row below, with one of these kinds.
 | `e3d.beam` | api | `create_elements:beam` | 3D beam creation |
 | `e3d.box` | view |  | 3D box tool |
 | `e3d.column` | api | `create_elements:column` | 3D column creation |
-| `e3d.cut` | gap | `m.cut_geometry` | 3D pick; cuts one element by another |
+| `e3d.cut` | api | `join_geometry:cut` | 3D pick; cuts one element by another |
 | `e3d.duct` | api | `create_elements:mep` | 3D duct run |
 | `e3d.floor` | api | `create_elements:floor` | 3D floor creation |
 | `e3d.gizmo` | view |  | toggles transform gizmo |
-| `e3d.join` | gap | `m.join_geometry` | 3D pick; joins two elements |
+| `e3d.join` | api | `join_geometry:join` | 3D pick; joins two elements |
 | `e3d.measure` | view |  | 3D measure tool |
 | `e3d.measure.angle` | api | `measure_save:angle` | 3D measure tool; saves an angle |
 | `e3d.measure.area` | api | `measure_save:area` | 3D measure tool; saves an area |
@@ -203,7 +203,7 @@ Every interactive command is one row below, with one of these kinds.
 | `e3d.roof` | api | `create_elements:roof` | 3D roof by sketch or picked walls |
 | `e3d.snap` | view |  | toggles 3D snaps |
 | `e3d.tray` | api | `create_elements:mep` | 3D cable tray run |
-| `e3d.unjoin` | gap | `m.unjoin_geometry` | 3D pick; unjoins two elements |
+| `e3d.unjoin` | api | `join_geometry:unjoin` | 3D pick; unjoins two elements |
 | `e3d.wall` | api | `create_elements:wall` | 3D wall creation |
 | `e3d.wp_face` | view |  | work plane from face |
 | `e3d.wp_level` | view |  | work plane at level |
@@ -252,14 +252,14 @@ Every interactive command is one row below, with one of these kinds.
 | `mass.blend` | api | `ops_propose:geometry.mass` | mass tool; pick then commit |
 | `mass.chamfer` | api | `edit_mass:chamfer` | mass tool; pick then commit |
 | `mass.curtain_by_face` | gap | `m.curtain_by_face` | mass tool; pick then commit |
-| `mass.cut` | gap | `m.cut_geometry` | mass tool; pick then commit |
+| `mass.cut` | api | `join_geometry:cut` | mass tool; pick then commit |
 | `mass.draft` | api | `edit_mass:draft` | mass tool; draft angle on picked faces |
 | `mass.extrude` | api | `ops_propose:geometry.mass` | mass tool; pick then commit |
 | `mass.fillet` | api | `edit_mass:fillet` | mass tool; pick then commit |
 | `mass.floors` | gap | `m.floor_slabs` | mass tool; pick then commit |
 | `mass.freeform` | api | `ops_propose:geometry.freeform` | freeform surface mass |
 | `mass.intersect` | api | `ops_propose:geometry.boolean` | mass tool; pick then commit |
-| `mass.join` | gap | `m.join_geometry` | mass tool; pick then commit |
+| `mass.join` | api | `join_geometry:join` | mass tool; pick then commit |
 | `mass.offset` | api | `edit_mass:offset` | mass tool; pick then commit |
 | `mass.paint` | gap | `m.paint_face` | mass tool; pick then commit |
 | `mass.panelize` | api | `ops_propose:geometry.panelize` | panels on a surface |
@@ -277,7 +277,7 @@ Every interactive command is one row below, with one of these kinds.
 | `mass.thicken` | api | `ops_propose:geometry.thicken` | thickens a surface |
 | `mass.timeline_family` | api | `mass_to_family` | selected mass history as a component family |
 | `mass.union` | api | `ops_propose:geometry.boolean` | mass tool; pick then commit |
-| `mass.unjoin` | gap | `m.unjoin_geometry` | mass tool; pick then commit |
+| `mass.unjoin` | api | `join_geometry:unjoin` | mass tool; pick then commit |
 | `mass.void` | api | `ops_propose:geometry.void` | mass tool; pick then commit |
 | `mass.wall_by_face` | gap | `m.wall_by_face` | mass tool; pick then commit |
 | `mep.browser` | dialog |  | MEP browser window |
@@ -343,7 +343,7 @@ Every interactive command is one row below, with one of these kinds.
 | `mod.copy_clip` | clipboard |  | alias edit.copy |
 | `mod.curtain_edit` | dialog |  | curtain panel editor window |
 | `mod.cut` | gap | `m.delete_items` | alias edit.cut |
-| `mod.cut_geom` | gap | `m.cut_geometry` | alias mass.cut |
+| `mod.cut_geom` | api | `join_geometry:cut` | alias mass.cut |
 | `mod.delete` | api | `delete_elements` | delete selection |
 | `mod.demolish` | api | `demolish_elements` | mark selection demolished in view phase |
 | `mod.distribute` | api | `distribute_openings` | distribute openings along wall |

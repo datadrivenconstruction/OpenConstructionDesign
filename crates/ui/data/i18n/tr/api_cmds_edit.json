@@ -31,6 +31,7 @@
  "api.cmd.set_view_visibility": "Bir görünümde kategoriyi göster veya gizle",
  "api.cmd.set_view_crop": "Bir görünümün kırpma bölgesini ayarla veya kaldır",
  "api.cmd.set_view_props": "Bir görünümün ölçeğini, detay düzeyini, görünüm aralığını, uzak kırpmasını veya şablonunu değiştir",
+ "api.cmd.join_geometry": "İki öğenin geometrisini birleştir, ayır veya kes",
  "api.cmd.rename_view": "Bir kesit veya cephenin adını değiştir",
  "api.cmd.convert_meshes": "İçe aktarılan ağları yerel öğelere dönüştür",
  "api.cmd.create_section": "Bir çizgi boyunca kesit görünümü oluştur",

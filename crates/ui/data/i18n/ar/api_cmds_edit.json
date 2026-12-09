@@ -37,6 +37,7 @@
  "api.cmd.mass_to_family": "إنشاء عائلة مكوّنات من الخط الزمني لكتلة",
  "api.cmd.add_revision_cloud": "سحابة المراجعة",
  "api.cmd.set_view_props": "تغيير مقياس المنظر أو مستوى تفاصيله أو نطاقه أو القص البعيد أو القالب",
+ "api.cmd.join_geometry": "ربط هندسة عنصرين أو فصلها أو قص أحدهما بالآخر",
  "api.cmd.rename_view": "إعادة تسمية مقطع أو واجهة",
  "api.cmd.convert_meshes": "تحويل الشبكات المستوردة إلى عناصر أصلية",
  "api.cmd.create_section": "إنشاء منظر مقطع على امتداد خط",

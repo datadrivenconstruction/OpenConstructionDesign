@@ -916,6 +916,16 @@ fn create_views() -> Schema {
     ])
 }
 
+fn join_geometry() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("action", desc("join: the two share one body and the higher category wins; unjoin: take their join away; cut: the first cuts the second", enum_(&["join", "unjoin", "cut"]))),
+        ("first", desc("An element of the model such as slab:3 or mass:2; for cut the cutter, a void mass cuts anything", str_max(80))),
+        ("second", desc("The other element, such as wall:5", str_max(80))),
+    ])
+}
+
 fn rename_view() -> Schema {
     obj(vec![
         ("title", title()),
@@ -2791,6 +2801,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("delete_level", "Plan: delete a level; the last level is refused.", delete_level).plan_item().with_effect(Effect::Overwrites),
     propose("set_view_props", "Plan: change a view's drawing scale, detail level, plan view range, section far clip or view template, as the Properties panel does with nothing selected. Fields a template controls are refused until it is unlinked.", set_view_props).plan_item().with_effect(Effect::Overwrites),
     propose("create_section", "Plan: a section view along a line on the current level, looking to its left (flip: right), with a view depth in metres; the answer names it as view_def:ID, which set_view_props takes as its view.", create_section).plan_item(),
+    propose("join_geometry", "Plan: join, unjoin or cut the geometry of two elements, as the 3D join and cut tools and the mass tools do: slabs, walls, columns, beams, roofs and masses. Unjoined pairs: an error.", join_geometry).plan_item().with_effect(Effect::Overwrites),
     propose("rename_view", "Plan: rename a section or elevation, as Rename does on its row in the project browser. The same name: no_effect.", rename_view).plan_item().with_effect(Effect::Overwrites),
     propose("convert_meshes", "Plan: turn imported meshes into native walls, slabs, columns and beams, as the mesh conversion window does with its ticked rows: only a fit that matches the mesh category and reaches min_confidence is converted; the others stay meshes. Nothing fits: no_effect.", convert_meshes).plan_item().with_effect(Effect::Overwrites),
     propose(CREATE_VIEWS, CREATE_VIEWS_HELP, create_views).plan_item(),
@@ -3183,6 +3194,7 @@ mod tests {
             "edit_level",
             "delete_level",
             "set_view_props",
+            "join_geometry",
             "rename_view",
             "convert_meshes",
             "set_value_source",
@@ -3343,6 +3355,7 @@ mod tests {
         "distribute_openings",
         "set_view_props",
         "create_section",
+        "join_geometry",
         "rename_view",
         "convert_meshes",
         "create_views",
