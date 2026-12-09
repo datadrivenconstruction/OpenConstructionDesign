@@ -5,6 +5,8 @@
  "xlsx_scope.base_level": "Активный уровень",
  "xlsx_scope.base_selection": "Выделенное",
  "xlsx_scope.categories": "Категории",
+ "xlsx_scope.all": "Все",
+ "xlsx_scope.none": "Ничего",
  "xlsx_scope.cat_walls": "стены",
  "xlsx_scope.cat_openings": "двери",
  "xlsx_scope.cat_rooms": "помещения",
