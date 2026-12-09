@@ -46,9 +46,9 @@ pub fn resolve(ed: &Editor, r: &SnapRef) -> Option<V3> {
             if len == 0.0 {
                 return None;
             }
-            let half = ed.type_by_id(w.wall_type).map_or(0.0, |t| t.thickness() / 2.0);
+            let sw = ed.snap_wall(w);
             let n = ddc_geom::v2(-d.y / len, d.x / len);
-            (a + b) * 0.5 + n * (half * f64::from(s))
+            (a + b) * 0.5 + n * (sw.mid + sw.half * f64::from(s))
         }
         Feat::MassFace(_) | Feat::Line => return None,
     };
