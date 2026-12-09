@@ -240,6 +240,15 @@ const SPECS: &[Spec] = &[
         sql: "SELECT b.id, b.level, 'Grid shell', COALESCE(t.name, 'Grid shell'), t.material,               (SELECT SUM(q.length) FROM struct_qty q WHERE q.kind='gridshell' AND q.ref=b.id), NULL,               (SELECT SUM(q.area) FROM struct_qty q WHERE q.kind='gridshell' AND q.ref=b.id),               (SELECT SUM(q.volume) FROM struct_qty q WHERE q.kind='gridshell' AND q.ref=b.id), NULL,               NULL,NULL,NULL,NULL,NULL,NULL FROM gridshell b LEFT JOIN member_type t ON t.id=b.mtype ORDER BY b.id",
     },
     Spec {
+        cat: "skylight",
+        table: "skylight",
+        etype: "Skylight",
+        ifc: "IfcWindow",
+        disc: "architecture",
+        tkey: "skylight",
+        sql: "SELECT k.id, r.level, 'Skylight', 'Skylight', NULL, NULL, k.width*k.length, NULL, NULL, NULL,               NULL,NULL,NULL,NULL,NULL,NULL FROM skylight k JOIN roof r ON r.id=k.roof ORDER BY k.id",
+    },
+    Spec {
         cat: "footing",
         table: "iso_footing",
         etype: "Footing",
@@ -419,11 +428,11 @@ fn in_ring(r: &[(f64, f64)], x: f64, y: f64) -> bool {
     inside
 }
 
-type Provs = std::collections::BTreeMap<(String, i64), crate::provenance::Prov>;
+pub(super) type Provs = std::collections::BTreeMap<(String, i64), crate::provenance::Prov>;
 
 /// Parameters other than the key properties, and `DDC_Provenance.*`, as flat JSON text.
 /// `codes` (classification of a component, from the component record) go in as `Classification.<system>`.
-fn props_json(
+pub(super) fn props_json(
     m: &Model,
     prov: &Provs,
     table: &str,
@@ -460,7 +469,7 @@ fn props_json(
     Ok(if o.is_empty() { None } else { Some(serde_json::Value::Object(o).to_string()) })
 }
 
-fn key_of(m: &mut Model, table: &str, cat: &str, id: i64) -> Result<String, String> {
+pub(super) fn key_of(m: &mut Model, table: &str, cat: &str, id: i64) -> Result<String, String> {
     if let Some((k, _)) = m.element_key(table, id).map_err(err)? {
         return Ok(k);
     }
@@ -865,7 +874,7 @@ pub fn missing_reason(r: &ElementRow, column: &str, shell: Option<Shell>) -> Opt
     Some(match column {
         "length_m" if matches!(kind, "Slab" | "Roof" | "Ceiling" | "Room" | "Mass" | "Mesh" | "Toposolid" | "Solid" | "Ramp") => "not_applicable",
         "area_m2" if matches!(kind, "MepRun" | "Mass" | "Mesh" | "RebarSet") => "not_applicable",
-        "volume_m3" if matches!(kind, "Opening" | "Door" | "Window" | "CurtainWall") => "not_applicable",
+        "volume_m3" if matches!(kind, "Opening" | "Door" | "Window" | "Skylight" | "CurtainWall") => "not_applicable",
         "volume_m3" if shell == Some(Shell::Open) => "open_shell",
         "weight_kg" if r.volume_m3.is_none() => return missing_reason(r, "volume_m3", shell).or(Some("no_geometry")),
         "weight_kg" => "no_density",
