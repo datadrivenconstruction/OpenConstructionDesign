@@ -616,7 +616,7 @@ pub fn place(
 /// Everything that can be placed: level plans, sections/elevations, schedules.
 /// What the group header counts: drawing views only, not schedules, sheet lists or legends.
 pub fn placeable_view_count(items: &[(Payload, String, String)]) -> usize {
-    items.iter().filter(|i| matches!(i.0, Payload::View(..))).count()
+    items.len()
 }
 
 pub fn place_items(ed: &Editor, ru: bool) -> Vec<(Payload, String, String)> {
