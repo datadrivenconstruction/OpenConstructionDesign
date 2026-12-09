@@ -7,5 +7,9 @@
  "opt.wall_offset": "Μετατόπιση",
  "opt.wall_offset.tip": "Πλευρική μετατόπιση του τοίχου από τη γραμμή (θετική προς τα αριστερά)",
  "opt.wall_chain": "Αλυσίδα",
- "opt.wall_chain.tip": "Κάθε τοίχος ξεκινά από το τέλος του προηγούμενου"
+ "opt.wall_chain.tip": "Κάθε τοίχος ξεκινά από το τέλος του προηγούμενου",
+ "opt.wall_line.left.short": "Αριστερά",
+ "opt.wall_line.centre.short": "Κέντρο",
+ "opt.wall_line.right.short": "Δεξιά",
+ "opt.wall_more": "Περισσότερες επιλογές τοίχου (μετατόπιση, αλυσίδα)"
 }
