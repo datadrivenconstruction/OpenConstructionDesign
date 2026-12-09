@@ -617,3 +617,17 @@ fn a_note_is_edited_by_the_assistant_as_its_option_bar_edits_it() {
     r.core.ed.model.undo().unwrap();
     assert!(matches!(r.core.ed.model.anno(region).unwrap().shape, AnnoShape::Region { boundary: true, .. }));
 }
+
+/// A note's text keeps its line break; every other control character is still stripped.
+#[test]
+fn a_note_text_keeps_only_the_line_break_of_the_controls() {
+    use ddc_model::{AnnoShape, AnnoView, TextNote};
+    let mut fx = fixture();
+    let view = AnnoView::Plan(fx.ed.level);
+    let note = fx.ed.model.add_anno(view, &AnnoShape::Text(TextNote::new((1.0, 1.0), "Old")), None, None).unwrap();
+    fx.ed.reload().unwrap();
+    let mut r = PureRun::of_editor(&fx.ed, "note_ctrl");
+    set_by_tool(&mut r, format!("anno:{note}"), json!({"text": "a\r\u{7}b\nc\td\u{202e}e"}));
+    let AnnoShape::Text(n) = r.core.ed.model.anno(note).unwrap().shape else { unreachable!() };
+    assert_eq!(n.text, "ab\ncde");
+}
