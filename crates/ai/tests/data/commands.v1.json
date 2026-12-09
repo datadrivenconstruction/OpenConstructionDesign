@@ -1241,7 +1241,7 @@
           }
         ]
       },
-      "summary": "Every parameter of one element of any kind, as the properties panel lists it: name, kind (length, angle, area, volume, number, int, yesno, text, material, choice, type), unit, instance or type value, editable, formula, origin (type, native, family, project, column) and the value as text. Lengths in metres, areas in m2, volumes in m3; native angles in degrees, family angles in radians. Also the types the element may take, how many elements share its type, and whether its family opens by parts. A material, sheet, viewport or view is described the same way: material:ID, sheet:ID, viewport:ID, plan_view:LEVEL_ID, section_view:ID, view_3d:0; elem_set sets its values as its window does.",
+      "summary": "Every parameter of one element of any kind: name, kind, unit, instance or type value, editable, formula, origin (type, native, family, project, column) and the value as text. Lengths in metres, areas in m2, volumes in m3; native angles in degrees, family angles in radians. Also the types the element may take, how many elements share its type, and whether its family opens by parts. A material, sheet, viewport or view is described the same way: material:ID, sheet:ID, viewport:ID, plan_view:LEVEL_ID, section_view:ID, view_3d:0; elem_set sets its values as its window does.",
       "surface": "all",
       "text": "api.cmd.elem_describe",
       "version": 1
@@ -1645,7 +1645,7 @@
             "type": "string"
           },
           "classification": {
-            "description": "Classification system to group by, outermost, with subtotals, as the groups menu does: DIN276, Uniclass...; empty: the first one",
+            "description": "Classification system to group by, outermost, with subtotals: DIN276, Uniclass...; empty: the first one",
             "type": "string"
           },
           "columns": {
@@ -3036,7 +3036,7 @@
           }
         ]
       },
-      "summary": "Measure on the draft (the scratch copy that includes the plan). kind: distance (between the two reference points), clearance (smallest gap between the two solids, 0 when they touch or cross), height (of `a` above the floor of its level; `b` not needed), length (longest extent or path length of `a`), volume (of `a`). `a` and `b` are element references such as solid:5 or solid:n3 (new in the plan), or a point [x, y, z] in metres for `b`. The reply always has `source`: \"exact\" (kernel solid, mesh or path) or \"bbox\" (estimate from bounding boxes); never quote a number without saying which. Lengths in metres.",
+      "summary": "Measure on the draft (the scratch copy). kind: distance (between the two reference points), clearance (smallest gap between the two solids, 0 when they touch or cross), height (of `a` above the floor of its level; `b` not needed), length (longest extent or path length of `a`), volume (of `a`). `a` and `b` are element references such as solid:5 or solid:n3 (new in the plan), or a point [x, y, z] in metres for `b`. The reply always has `source`: \"exact\" (kernel solid, mesh or path) or \"bbox\" (estimate from bounding boxes); never quote a number without saying which. Lengths in metres.",
       "surface": "all",
       "text": "api.cmd.measure",
       "version": 1
@@ -5480,7 +5480,7 @@
           }
         ]
       },
-      "summary": "Plan: read an attached floor plan picture (png, jpg), dxf, dwg or PDF page into walls with thickness, doors, windows and room labels, drafted on a level. The geometry comes from a deterministic read of the drawing (lines, wall pairs, gaps, door swings), never from guessing: do not invent walls it did not find. When the plan prints its dimensions and you see the picture, pass your own reading as plan instead and no scale: it is repaired locally (walls snap to the printed dimensions, corners close, openings go onto their wall) and what does not fit comes back as check. A picture needs its scale one way: px_per_m, dpi with scale (N of 1:N), calibrate [x1, y1, x2, y2] in pixels with length_m (a dimension you can read), or width_m / height_m of the drawn plan. A vector PDF page uses the sheet scale found or `scale`; a scanned PDF page is read as a picture, scaled by `scale` and where the scan lies on the sheet, or by one known dimension (width_m, height_m, or calibrate in scan pixels). You may add room labels you read on the picture as rooms [{name, number, at: [x, y] in pixels, or sheet mm for a vector PDF}]. Reads below min_confidence come back as `check`, to show the person. Draft only: nothing reaches the model before Apply.",
+      "summary": "Plan: read an attached floor plan picture (png, jpg), dxf, dwg or PDF page into walls with thickness, doors, windows and room labels, drafted on a level. The geometry comes from a deterministic read of the drawing, never from guessing: do not invent walls it did not find. When the plan prints its dimensions and you see the picture, pass your own reading as plan instead and no scale: it is repaired locally (walls snap to the printed dimensions, corners close, openings go onto their wall); what does not fit comes back as check. A picture needs its scale one way: px_per_m, dpi with scale (N of 1:N), calibrate [x1, y1, x2, y2] in pixels with length_m, or width_m / height_m of the drawn plan. A vector PDF page uses the sheet scale found or `scale`; a scanned PDF page is read as a picture, with `scale` and where the scan lies on the sheet. Room labels you read may go in as rooms [{name, number, at: [x, y] in pixels, or sheet mm for a vector PDF}]. Reads below min_confidence come back as `check`. Draft only: nothing reaches the model before Apply.",
       "surface": "all",
       "text": "api.cmd.plan_from_image",
       "version": 2
@@ -10899,7 +10899,7 @@
           }
         ]
       },
-      "summary": "Open the built-in sample house as a new untitled project, exactly as the start screen's Open sample does: two storeys, sheets with plans, elevations, a section and schedules, three issues and rated materials. Unsaved edits are asked about first; files on disk are not changed.",
+      "summary": "Open the built-in sample house as a new untitled project, exactly: two storeys, sheets with plans, elevations, a section and schedules, three issues and rated materials. Unsaved edits are asked about first; files on disk are not changed.",
       "surface": "all",
       "text": "api.cmd.open_sample",
       "version": 1
@@ -10915,7 +10915,7 @@
             "type": "string"
           },
           "classification": {
-            "description": "Classification system to group by, outermost, with subtotals, as the groups menu does: DIN276, Uniclass...; empty: the first one",
+            "description": "Classification system to group by, outermost, with subtotals: DIN276, Uniclass...; empty: the first one",
             "type": "string"
           },
           "columns": {
@@ -14156,7 +14156,7 @@
           }
         ]
       },
-      "summary": "Plan: mark a target demolished in a phase, as the Demolish command does: the elements stay in the model, shown dashed, with their nested openings and hung parts. The phase defaults to the active view's. Refused when an element is created in a later phase.",
+      "summary": "Plan: mark a target demolished in a phase: the elements stay in the model, shown dashed, with their nested openings and hung parts. The phase defaults to the active view's. Refused when an element is created in a later phase.",
       "surface": "all",
       "text": "api.cmd.demolish_elements",
       "version": 1
@@ -15870,7 +15870,7 @@
           }
         ]
       },
-      "summary": "Plan: views and sheets as the view commands make them. elevations adds the missing compass elevations (north, east, south, west) around the walls; duplicate_sheet copies a sheet under the next number, with its views unless views is false; level_sheets adds a plan sheet for each level whose plan is on no sheet, in the levels sheet set, formatted like sheet when given; drafting adds an empty drafting view at 1:10 under a free name; sheet_list places the sheet list on sheet at the first free spot. Already so: no_effect. The answer names the new view_def, sheet, drafting view or schedule_place.",
+      "summary": "Plan: elevations adds the missing compass elevations around the walls; duplicate_sheet copies a sheet under the next number, with its views unless views is false; level_sheets adds a plan sheet for each level whose plan is on no sheet, in the levels sheet set, formatted like sheet when given; drafting adds an empty drafting view at 1:10 under a free name; sheet_list places the sheet list on sheet at the first free spot. Already so: no_effect. The answer names the new view_def, sheet, drafting view or schedule_place.",
       "surface": "all",
       "text": "api.cmd.create_views",
       "version": 1
@@ -17093,7 +17093,7 @@
           }
         ]
       },
-      "summary": "Plan: dimension and tag floor plans as Auto dimensions and Tag all do: chains along the outer walls with openings, axes and overall sizes (a rerun replaces them), and a tag on every untagged room, door and window, clear of walls, other tags and the dimension figures, with a leader when moved away. Nothing new: no_effect. For printed sheets use create_drawing_set, which places tags again at the sheet scale.",
+      "summary": "Plan: dimension and tag floor plans: chains along the outer walls with openings, axes and overall sizes (a rerun replaces them), and a tag on every untagged room, door and window, clear of walls, other tags and the dimension figures, with a leader when moved away. Nothing new: no_effect. For printed sheets use create_drawing_set, which places tags again at the sheet scale.",
       "surface": "all",
       "text": "api.cmd.annotate_plans",
       "version": 1
@@ -17849,7 +17849,7 @@
           }
         ]
       },
-      "summary": "Plan: set the length unit of the project: the unit its IFC files are written in (m, mm, cm, ft, in), as the Project information window does. Lengths in the model stay in metres. Already so: no_effect.",
+      "summary": "Plan: set the length unit of the project: the unit its IFC files are written in (m, mm, cm, ft, in). Lengths in the model stay in metres. Already so: no_effect.",
       "surface": "all",
       "text": "api.cmd.set_project_units",
       "version": 1
@@ -17989,7 +17989,7 @@
           }
         ]
       },
-      "summary": "Plan: show or hide a category in one view, as the visibility window does; the view keeps it and its sheets and prints follow. One undo step.",
+      "summary": "Plan: show or hide a category in one view; the view keeps it and its sheets and prints follow. One undo step.",
       "surface": "all",
       "text": "api.cmd.set_view_visibility",
       "version": 1
@@ -18130,7 +18130,7 @@
           }
         ]
       },
-      "summary": "Plan: set or clear the crop region of a plan or section view, as view properties and the crop frame on the plan do; the view, its sheets and prints show only what is inside. One undo step.",
+      "summary": "Plan: set or clear the crop region of a plan or section view; the view, its sheets and prints show only what is inside. One undo step.",
       "surface": "all",
       "text": "api.cmd.set_view_crop",
       "version": 1
@@ -18706,7 +18706,7 @@
           }
         ]
       },
-      "summary": "Plan: edit a system type as the type dialog does, in one undo step: duplicate_as (edit a copy, instances keep the original), name, the whole layer list (material, thickness_mm, function and wrap; walls, floors, roofs, ceilings), wrap at inserts and ends (walls), type parameters, or route sizes of an MEP system. Every instance of the edited type changes. Thicknesses and sizes in millimetres. A pinned instance stops a layer change unless allow_pinned is true or duplicate_as is set. Refusals name the allowed values.",
+      "summary": "Plan: edit a system type, in one undo step: duplicate_as (edit a copy, instances keep the original), name, the whole layer list (material, thickness_mm, function and wrap; walls, floors, roofs, ceilings), wrap at inserts and ends (walls), type parameters, or route sizes of an MEP system. Every instance of the edited type changes. Thicknesses and sizes in millimetres. A pinned instance stops a layer change unless allow_pinned is true or duplicate_as is set. Refusals name the allowed values.",
       "surface": "all",
       "text": "api.cmd.edit_type",
       "version": 1
@@ -19092,7 +19092,7 @@
           }
         ]
       },
-      "summary": "Plan: edit the survey points or the boundary of an existing terrain (toposolid:ID), as the terrain tools do; point numbers stay, the terrain keeps its id. add_points adds points [x, y, z]; move_points moves the points numbered in indices to new positions (to, one per index) or by one offset (by [dx, dy] keeps the height, [dx, dy, dz] also lifts); delete_points removes them (3 points must stay); set_boundary replaces the plan outline; smooth averages the heights of the points inside region (passes, default 3) and flatten sets them to z, as the smooth and flatten tools do. Like the tools, points outside the boundary are taken. Points are numbered from 0 in the order they were added and a deleted number is not reused; elem_describe on the terrain lists them.",
+      "summary": "Plan: edit the survey points or the boundary of a terrain (toposolid:ID); point numbers stay, the terrain keeps its id. add_points adds points [x, y, z]; move_points moves the points numbered in indices to new positions (to, one per index) or by one offset (by [dx, dy] keeps the height, [dx, dy, dz] also lifts); delete_points removes them (3 points must stay); set_boundary replaces the plan outline; smooth averages the heights of the points inside region (passes, default 3) and flatten sets them to z. Points are numbered from 0 in the order they were added and a deleted number is not reused.",
       "surface": "all",
       "text": "api.cmd.edit_terrain",
       "version": 2
@@ -19260,7 +19260,7 @@
           }
         ]
       },
-      "summary": "Plan: save a measurement into a view as the plan, section and 3D measure tools do; Apply writes it in one undo step and measure_list reads it back. Pins by kind: distance, clear, slope two; angle two lines or three points (vertex second); area, perimeter one face or three or more points; volume one element. A pin is a point [x, y, z] in metres or a feature that follows its element: level:ID, room:ID, wall:ID@face0|face1|axis|top|bottom, floor:ID@top|bottom, mass:ID@top|bottom|north|south|east|west or @<face tag>, or wall:ID, floor:ID, mass:ID alone (its bounding box, which carries the volume). The answer names it as measure:ID.",
+      "summary": "Plan: save a measurement into a view; Apply writes it in one undo step and measure_list reads it back. Pins by kind: distance, clear, slope two; angle two lines or three points (vertex second); area, perimeter one face or three or more points; volume one element. A pin is a point [x, y, z] in metres or a feature that follows its element: level:ID, room:ID, wall:ID@face0|face1|axis|top|bottom, floor:ID@top|bottom, mass:ID@top|bottom|north|south|east|west or @<face tag>, or wall:ID, floor:ID, mass:ID alone (its bounding box, which carries the volume). The answer names it as measure:ID.",
       "surface": "all",
       "text": "api.cmd.measure_save",
       "version": 1
@@ -19917,7 +19917,7 @@
           }
         ]
       },
-      "summary": "Plan: a component family from a mass's feature timeline, its parameters the timeline's, as the history panel's Timeline to family does; the family takes the mass name, numbered when taken, unless name is given. Place instances with create_type (cat comp, fields.family) and create_elements (cat comp).",
+      "summary": "Plan: a component family from a mass's feature timeline, its parameters the timeline's; the family takes the mass name, numbered when taken, unless name is given. Place instances with create_type (cat comp, fields.family) and create_elements (cat comp).",
       "surface": "all",
       "text": "api.cmd.mass_to_family",
       "version": 1
@@ -20115,7 +20115,7 @@
           }
         ]
       },
-      "summary": "Plan: the target's component instances, masses, solids and imported meshes become one component family, and the target becomes one instance of it at the same place, as Make family on the ribbon does. Walls, floors and other system elements are refused: use a group for them. The family takes the shared category of the instances, else generic, and a free name unless name is given. Edit the family later with family_read and load_family: every instance updates.",
+      "summary": "Plan: the target's component instances, masses, solids and imported meshes become one component family, and the target becomes one instance of it at the same place. Walls, floors and other system elements are refused: use a group for them. The family takes the shared category of the instances, else generic, and a free name unless name is given. Edit the family later with family_read and load_family: every instance updates.",
       "surface": "all",
       "text": "api.cmd.make_family",
       "version": 2
@@ -23103,7 +23103,7 @@
           }
         ]
       },
-      "summary": "Plan: edit a circuit of a panel as the circuits window does: name, poles (the voltage follows), load type (its power factor follows), cos phi, breaker, cable section, voltage drop limit, ambient temperature, grouping, RCD, device loads. Only the values given change.",
+      "summary": "Plan: edit a circuit of a panel: name, poles (the voltage follows), load type (its power factor follows), cos phi, breaker, cable section, voltage drop limit, ambient temperature, grouping, RCD, device loads. Only the values given change.",
       "surface": "all",
       "text": "api.cmd.edit_circuit",
       "version": 1

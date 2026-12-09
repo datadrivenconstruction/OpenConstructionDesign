@@ -268,7 +268,7 @@ fn export_schedule() -> Schema {
         ("columns", opt(desc("Column keys or titles; none: all", arr_max(str_(), 24)))),
         ("group", opt(desc("One group column; for more levels use group_by", str_()))),
         ("group_by", opt(desc("Up to three group levels, outermost first", arr_max(str_(), 3)))),
-        ("classification", opt(desc("Classification system to group by, outermost, with subtotals, as the groups menu does: DIN276, Uniclass...; empty: the first one", str_()))),
+        ("classification", opt(desc("Classification system to group by, outermost, with subtotals: DIN276, Uniclass...; empty: the first one", str_()))),
         ("sort", opt(desc("Sort by column col, desc for descending", obj(vec![("col", str_()), ("desc", opt(bool_()))])))),
         ("filters", opt(desc("Column to the text typed in that column's filter row: wood, >=2, !x", map()))),
         ("subtotals", opt(desc("Subtotal rows per group", bool_()))),
@@ -479,7 +479,7 @@ fn create_schedule() -> Schema {
         ("title", opt(desc("Schedule title", str_max(80)))),
         ("columns", opt(desc("Column keys or titles to show; none: all", arr_max(str_(), 24)))),
         ("group_by", opt(desc("Up to three group levels, outermost first", arr_max(str_(), 3)))),
-        ("classification", opt(desc("Classification system to group by, outermost, with subtotals, as the groups menu does: DIN276, Uniclass...; empty: the first one", str_()))),
+        ("classification", opt(desc("Classification system to group by, outermost, with subtotals: DIN276, Uniclass...; empty: the first one", str_()))),
         ("sort", opt(desc("Sort by column col, desc for descending", obj(vec![("col", str_()), ("desc", opt(bool_()))])))),
         ("filters", opt(desc("Column to the text typed in that column's filter row: wood, >=2, !x", map()))),
         ("subtotals", opt(desc("Subtotal rows per group", bool_()))),
@@ -908,7 +908,7 @@ fn set_view_props() -> Schema {
 
 pub const CREATE_VIEWS: &str = "create_views";
 
-const CREATE_VIEWS_HELP: &str = "Plan: views and sheets as the view commands make them. elevations adds the missing compass elevations (north, east, south, west) around the walls; duplicate_sheet copies a sheet under the next number, with its views unless views is false; level_sheets adds a plan sheet for each level whose plan is on no sheet, in the levels sheet set, formatted like sheet when given; drafting adds an empty drafting view at 1:10 under a free name; sheet_list places the sheet list on sheet at the first free spot. Already so: no_effect. The answer names the new view_def, sheet, drafting view or schedule_place.";
+const CREATE_VIEWS_HELP: &str = "Plan: elevations adds the missing compass elevations around the walls; duplicate_sheet copies a sheet under the next number, with its views unless views is false; level_sheets adds a plan sheet for each level whose plan is on no sheet, in the levels sheet set, formatted like sheet when given; drafting adds an empty drafting view at 1:10 under a free name; sheet_list places the sheet list on sheet at the first free spot. Already so: no_effect. The answer names the new view_def, sheet, drafting view or schedule_place.";
 
 fn create_views() -> Schema {
     obj(vec![
@@ -1248,7 +1248,7 @@ fn create_terrain() -> Schema {
 
 pub const EDIT_TERRAIN: &str = "edit_terrain";
 pub const TERRAIN_EDITS: [&str; 6] = ["add_points", "move_points", "delete_points", "set_boundary", "smooth", "flatten"];
-const EDIT_TERRAIN_HELP: &str = "Plan: edit the survey points or the boundary of an existing terrain (toposolid:ID), as the terrain tools do; point numbers stay, the terrain keeps its id. add_points adds points [x, y, z]; move_points moves the points numbered in indices to new positions (to, one per index) or by one offset (by [dx, dy] keeps the height, [dx, dy, dz] also lifts); delete_points removes them (3 points must stay); set_boundary replaces the plan outline; smooth averages the heights of the points inside region (passes, default 3) and flatten sets them to z, as the smooth and flatten tools do. Like the tools, points outside the boundary are taken. Points are numbered from 0 in the order they were added and a deleted number is not reused; elem_describe on the terrain lists them.";
+const EDIT_TERRAIN_HELP: &str = "Plan: edit the survey points or the boundary of a terrain (toposolid:ID); point numbers stay, the terrain keeps its id. add_points adds points [x, y, z]; move_points moves the points numbered in indices to new positions (to, one per index) or by one offset (by [dx, dy] keeps the height, [dx, dy, dz] also lifts); delete_points removes them (3 points must stay); set_boundary replaces the plan outline; smooth averages the heights of the points inside region (passes, default 3) and flatten sets them to z. Points are numbered from 0 in the order they were added and a deleted number is not reused.";
 
 fn edit_terrain() -> Schema {
     let pts = |max: usize| arr_max(arr_max(num(), 3), max);
@@ -1344,13 +1344,13 @@ fn add_param() -> Schema {
 pub const ELEM_DESCRIBE: &str = "elem_describe";
 pub const ELEM_SET: &str = "elem_set";
 pub const ELEM_SET_TYPE: &str = "elem_set_type";
-const ELEM_DESCRIBE_HELP: &str = "Every parameter of one element of any kind, as the properties panel lists it: name, kind (length, angle, area, volume, number, int, yesno, text, material, choice, type), unit, instance or type value, editable, formula, origin (type, native, family, project, column) and the value as text. Lengths in metres, areas in m2, volumes in m3; native angles in degrees, family angles in radians. Also the types the element may take, how many elements share its type, and whether its family opens by parts. A material, sheet, viewport or view is described the same way: material:ID, sheet:ID, viewport:ID, plan_view:LEVEL_ID, section_view:ID, view_3d:0; elem_set sets its values as its window does.";
+const ELEM_DESCRIBE_HELP: &str = "Every parameter of one element of any kind: name, kind, unit, instance or type value, editable, formula, origin (type, native, family, project, column) and the value as text. Lengths in metres, areas in m2, volumes in m3; native angles in degrees, family angles in radians. Also the types the element may take, how many elements share its type, and whether its family opens by parts. A material, sheet, viewport or view is described the same way: material:ID, sheet:ID, viewport:ID, plan_view:LEVEL_ID, section_view:ID, view_3d:0; elem_set sets its values as its window does.";
 const ELEM_SET_HELP: &str = "Plan: set one parameter of one element of any kind, by its name from elem_describe, to a value in the listed unit. A type value that other elements share needs the person's choice: scope all changes every element of the type, scope new_type with new_type_name moves only this element to a copy of its type first. A formula or column value is refused with the reason. A size of a family part is named by solid, clause and 0-based argument (Top z[1]); its questions go to the person: scope all, this_type or new_type, and driven for a formula size (change_param keeps it, fix_number puts the number).";
 const MATE_CONNECTORS_HELP: &str = "Plan: join two components at their connectors. Component b moves and turns so its connector meets a's with the axes opposed (a pump's Discharge to a valve's Inlet), and a rigid assembly joint ties them. Connector kind, system and size must match; a size mismatch is refused with the types of b's family that fit.";
 const ELEM_SET_TYPE_HELP: &str = "Plan: give one element another type of its kind (type: name or id from elem_describe), or with new_type_name a copy of its current type that only this element uses. A kind without types is refused.";
 
 pub const EDIT_TYPE: &str = "edit_type";
-const EDIT_TYPE_HELP: &str = "Plan: edit a system type as the type dialog does, in one undo step: duplicate_as (edit a copy, instances keep the original), name, the whole layer list (material, thickness_mm, function and wrap; walls, floors, roofs, ceilings), wrap at inserts and ends (walls), type parameters, or route sizes of an MEP system. Every instance of the edited type changes. Thicknesses and sizes in millimetres. A pinned instance stops a layer change unless allow_pinned is true or duplicate_as is set. Refusals name the allowed values.";
+const EDIT_TYPE_HELP: &str = "Plan: edit a system type, in one undo step: duplicate_as (edit a copy, instances keep the original), name, the whole layer list (material, thickness_mm, function and wrap; walls, floors, roofs, ceilings), wrap at inserts and ends (walls), type parameters, or route sizes of an MEP system. Every instance of the edited type changes. Thicknesses and sizes in millimetres. A pinned instance stops a layer change unless allow_pinned is true or duplicate_as is set. Refusals name the allowed values.";
 
 fn edit_type() -> Schema {
     let layer = obj(vec![
@@ -1431,7 +1431,7 @@ const MEASURE_LIST_HELP: &str = "Saved measurements of the project (made in plan
 const MEASURE_EVAL_HELP: &str = "Evaluate a measurement with the model's own evaluator, the same number the person sees in 3D. Give `measure_id` of a saved one, or `kind` with `anchors` ([x, y, z] in metres, two for distance, clear, perimeter edges; three for angle; three or more for area, perimeter, slope). The reply has value, unit, state and reason; a measurement without a number says why. Reading only: nothing is saved and nothing is driven.";
 pub const MEASURE_KINDS: [&str; 5] = ["distance", "clearance", "height", "length", "volume"];
 
-const MEASURE_HELP: &str = "Measure on the draft (the scratch copy that includes the plan). kind: distance (between the two reference points), clearance (smallest gap between the two solids, 0 when they touch or cross), height (of `a` above the floor of its level; `b` not needed), length (longest extent or path length of `a`), volume (of `a`). `a` and `b` are element references such as solid:5 or solid:n3 (new in the plan), or a point [x, y, z] in metres for `b`. The reply always has `source`: \"exact\" (kernel solid, mesh or path) or \"bbox\" (estimate from bounding boxes); never quote a number without saying which. Lengths in metres.";
+const MEASURE_HELP: &str = "Measure on the draft (the scratch copy). kind: distance (between the two reference points), clearance (smallest gap between the two solids, 0 when they touch or cross), height (of `a` above the floor of its level; `b` not needed), length (longest extent or path length of `a`), volume (of `a`). `a` and `b` are element references such as solid:5 or solid:n3 (new in the plan), or a point [x, y, z] in metres for `b`. The reply always has `source`: \"exact\" (kernel solid, mesh or path) or \"bbox\" (estimate from bounding boxes); never quote a number without saying which. Lengths in metres.";
 
 const GET_REFERENCE_HELP: &str = "Image(s) the person attached as a reference to compare the draft with. Compare them with render_3d or render_plan of the draft and name what differs, in measured numbers where you can.";
 
@@ -1469,7 +1469,7 @@ fn underlay_trace() -> Schema {
 
 pub const PLAN_FROM_IMAGE: &str = "plan_from_image";
 
-const PLAN_FROM_IMAGE_HELP: &str = "Plan: read an attached floor plan picture (png, jpg), dxf, dwg or PDF page into walls with thickness, doors, windows and room labels, drafted on a level. The geometry comes from a deterministic read of the drawing (lines, wall pairs, gaps, door swings), never from guessing: do not invent walls it did not find. When the plan prints its dimensions and you see the picture, pass your own reading as plan instead and no scale: it is repaired locally (walls snap to the printed dimensions, corners close, openings go onto their wall) and what does not fit comes back as check. A picture needs its scale one way: px_per_m, dpi with scale (N of 1:N), calibrate [x1, y1, x2, y2] in pixels with length_m (a dimension you can read), or width_m / height_m of the drawn plan. A vector PDF page uses the sheet scale found or `scale`; a scanned PDF page is read as a picture, scaled by `scale` and where the scan lies on the sheet, or by one known dimension (width_m, height_m, or calibrate in scan pixels). You may add room labels you read on the picture as rooms [{name, number, at: [x, y] in pixels, or sheet mm for a vector PDF}]. Reads below min_confidence come back as `check`, to show the person. Draft only: nothing reaches the model before Apply.";
+const PLAN_FROM_IMAGE_HELP: &str = "Plan: read an attached floor plan picture (png, jpg), dxf, dwg or PDF page into walls with thickness, doors, windows and room labels, drafted on a level. The geometry comes from a deterministic read of the drawing, never from guessing: do not invent walls it did not find. When the plan prints its dimensions and you see the picture, pass your own reading as plan instead and no scale: it is repaired locally (walls snap to the printed dimensions, corners close, openings go onto their wall); what does not fit comes back as check. A picture needs its scale one way: px_per_m, dpi with scale (N of 1:N), calibrate [x1, y1, x2, y2] in pixels with length_m, or width_m / height_m of the drawn plan. A vector PDF page uses the sheet scale found or `scale`; a scanned PDF page is read as a picture, with `scale` and where the scan lies on the sheet. Room labels you read may go in as rooms [{name, number, at: [x, y] in pixels, or sheet mm for a vector PDF}]. Reads below min_confidence come back as `check`. Draft only: nothing reaches the model before Apply.";
 
 fn plan_reading() -> Schema {
     let list = |what, item| opt(desc(what, arr_max(item, 400)));
@@ -1551,7 +1551,7 @@ fn measure() -> Schema {
 }
 
 pub const MEASURE_SAVE: &str = "measure_save";
-const MEASURE_SAVE_HELP: &str = "Plan: save a measurement into a view as the plan, section and 3D measure tools do; Apply writes it in one undo step and measure_list reads it back. Pins by kind: distance, clear, slope two; angle two lines or three points (vertex second); area, perimeter one face or three or more points; volume one element. A pin is a point [x, y, z] in metres or a feature that follows its element: level:ID, room:ID, wall:ID@face0|face1|axis|top|bottom, floor:ID@top|bottom, mass:ID@top|bottom|north|south|east|west or @<face tag>, or wall:ID, floor:ID, mass:ID alone (its bounding box, which carries the volume). The answer names it as measure:ID.";
+const MEASURE_SAVE_HELP: &str = "Plan: save a measurement into a view; Apply writes it in one undo step and measure_list reads it back. Pins by kind: distance, clear, slope two; angle two lines or three points (vertex second); area, perimeter one face or three or more points; volume one element. A pin is a point [x, y, z] in metres or a feature that follows its element: level:ID, room:ID, wall:ID@face0|face1|axis|top|bottom, floor:ID@top|bottom, mass:ID@top|bottom|north|south|east|west or @<face tag>, or wall:ID, floor:ID, mass:ID alone (its bounding box, which carries the volume). The answer names it as measure:ID.";
 
 fn measure_save() -> Schema {
     let pin = || one_of(vec![arr_max(num(), 3), str_max(80)]);
@@ -1630,7 +1630,7 @@ fn edit_mass() -> Schema {
 }
 
 pub const MASS_TO_FAMILY: &str = "mass_to_family";
-const MASS_TO_FAMILY_HELP: &str = "Plan: a component family from a mass's feature timeline, its parameters the timeline's, as the history panel's Timeline to family does; the family takes the mass name, numbered when taken, unless name is given. Place instances with create_type (cat comp, fields.family) and create_elements (cat comp).";
+const MASS_TO_FAMILY_HELP: &str = "Plan: a component family from a mass's feature timeline, its parameters the timeline's; the family takes the mass name, numbered when taken, unless name is given. Place instances with create_type (cat comp, fields.family) and create_elements (cat comp).";
 
 fn mass_to_family() -> Schema {
     obj(vec![
@@ -1642,7 +1642,7 @@ fn mass_to_family() -> Schema {
 }
 
 pub const MAKE_FAMILY: &str = "make_family";
-const MAKE_FAMILY_HELP: &str = "Plan: the target's component instances, masses, solids and imported meshes become one component family, and the target becomes one instance of it at the same place, as Make family on the ribbon does. Walls, floors and other system elements are refused: use a group for them. The family takes the shared category of the instances, else generic, and a free name unless name is given. Edit the family later with family_read and load_family: every instance updates.";
+const MAKE_FAMILY_HELP: &str = "Plan: the target's component instances, masses, solids and imported meshes become one component family, and the target becomes one instance of it at the same place. Walls, floors and other system elements are refused: use a group for them. The family takes the shared category of the instances, else generic, and a free name unless name is given. Edit the family later with family_read and load_family: every instance updates.";
 
 fn make_family() -> Schema {
     obj(vec![
@@ -2774,7 +2774,7 @@ static CATALOG: &[ToolSpec] = &[
     read("color_by", "Temporary colors by a property of a target (default all elements), with a legend of value, color and count. The model is not changed; reset_view undoes it.", color_by).as_kind(Kind::View).at_version(2),
     read("reset_view", "Bring back the view as it was before the show, isolate and color tools changed it.", no_args).as_kind(Kind::View),
     read("set_3d_view", "Open the 3D view and zoom it to fit the model, or turn its section box on or off. The model is not changed.", set_3d_view).as_kind(Kind::View),
-    read("open_sample", "Open the built-in sample house as a new untitled project, exactly as the start screen's Open sample does: two storeys, sheets with plans, elevations, a section and schedules, three issues and rated materials. Unsaved edits are asked about first; files on disk are not changed.", no_args).as_kind(Kind::View),
+    read("open_sample", "Open the built-in sample house as a new untitled project, exactly: two storeys, sheets with plans, elevations, a section and schedules, three issues and rated materials. Unsaved edits are asked about first; files on disk are not changed.", no_args).as_kind(Kind::View),
     read("create_schedule", "Lay a schedule out for the person: columns, up to three group levels, sorting, column filters. It opens from the chat card as a real schedule they can edit, and saves to XLSX from there. Returns row count, groups and totals; the model is not changed.", create_schedule),
     read("find_missing", "Elements of a category with no value of a parameter: N of M, ids, and a frozen set id. Fill them with update_elements on {\"set\": id}; the person verifies the values.", find_missing),
     propose("create_grids", "Plan: create grid lines from a count, spacing, angle, origin and labelling (numbers one way, letters the other); a second family may lean for a skewed grid. One item for the whole set.", create_grids).plan_item(),
@@ -2801,7 +2801,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("align_line", "Plan: move one wall or line element (the kinds of offset_wall) across so that it lies on a parallel line.", align_line).plan_item().with_effect(Effect::Overwrites),
     propose("distribute_openings", "Plan: copies of a door or window along its wall, as the Distribute tool lays them: count in all, equal spacing between the end margins or a fixed spacing. A slot past the wall end or on another opening stays empty. For an opening already in a distribution it sets the new count and spacing. `created` lists the new openings.", distribute_openings).plan_item().with_effect(Effect::Overwrites),
     propose("pin_elements", "Plan: pin or unpin a target; any element kind the model can pin, a level too (refs level:3, ids from list_levels: a pinned level keeps its elevation and cannot be deleted). Elements already in that state are left out; all of them: no_effect.", pin_elements).plan_item().with_effect(Effect::Overwrites).at_version(2),
-    propose("demolish_elements", "Plan: mark a target demolished in a phase, as the Demolish command does: the elements stay in the model, shown dashed, with their nested openings and hung parts. The phase defaults to the active view's. Refused when an element is created in a later phase.", demolish_elements).plan_item().with_effect(Effect::Overwrites),
+    propose("demolish_elements", "Plan: mark a target demolished in a phase: the elements stay in the model, shown dashed, with their nested openings and hung parts. The phase defaults to the active view's. Refused when an element is created in a later phase.", demolish_elements).plan_item().with_effect(Effect::Overwrites),
     propose("flip_openings", "Plan: flip the hinge side or the facing of doors and windows in the target.", flip_openings).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("join_elements", "Plan: join, unjoin or switch the geometry joins among two or more elements of the target. Nothing to change: no_effect.", join_elements).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("create_level", "Plan: a new level with a unique name at an elevation in metres; the answer names it as level:ID.", create_level).plan_item(),
@@ -2817,14 +2817,14 @@ static CATALOG: &[ToolSpec] = &[
     propose("author_scene", AUTHOR_SCENE_HELP, author_scene).plan_item().at_version(2),
     propose("place_rooms", "Plan: a room in every closed wall region of a level that has no room yet; numbers continue the level's sequence; kind sets the room kind. None free: no_effect.", place_rooms).plan_item().at_version(2),
     propose("create_room", CREATE_ROOM_HELP, create_room).plan_item().at_version(2),
-    propose("annotate_plans", "Plan: dimension and tag floor plans as Auto dimensions and Tag all do: chains along the outer walls with openings, axes and overall sizes (a rerun replaces them), and a tag on every untagged room, door and window, clear of walls, other tags and the dimension figures, with a leader when moved away. Nothing new: no_effect. For printed sheets use create_drawing_set, which places tags again at the sheet scale.", annotate_plans).plan_item(),
+    propose("annotate_plans", "Plan: dimension and tag floor plans: chains along the outer walls with openings, axes and overall sizes (a rerun replaces them), and a tag on every untagged room, door and window, clear of walls, other tags and the dimension figures, with a leader when moved away. Nothing new: no_effect. For printed sheets use create_drawing_set, which places tags again at the sheet scale.", annotate_plans).plan_item(),
     propose("place_footings", "Plan: a concrete pad footing 1.2 x 1.2 x 0.5 m under every column of a level that has none. None free: no_effect.", place_footings).plan_item(),
     propose("set_material", "Plan: set how a material looks in 3D: a library class (look), a colour #RRGGBB, a built-in texture with its tile in metres, and surface values roughness, metallic, opacity and ior. A new name becomes a project material. Assign it to elements by name in layers, create_geometry parts and fields. Already so: no_effect.", set_material).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("add_revision_cloud", "Plan: a revision cloud around a change in a plan, section or drafting view, marked with a revision of the project's list as the Annotate tab's cloud does. It prints on every sheet that shows the view, and that sheet's revision table lists the revision. An unknown revision is refused with the names there are.", add_revision_cloud).plan_item(),
     propose("set_georef", "Plan: set the georeference of the project: base point (eastings, northings, height) in a coordinate system, true north rotation and scale. Only the values given change. It is written to IFC as IfcMapConversion and IfcProjectedCRS; without a crs nothing is written.", set_georef).plan_item().with_effect(Effect::Overwrites),
-    propose("set_project_units", "Plan: set the length unit of the project: the unit its IFC files are written in (m, mm, cm, ft, in), as the Project information window does. Lengths in the model stay in metres. Already so: no_effect.", set_project_units).plan_item().with_effect(Effect::Overwrites),
-    propose("set_view_visibility", "Plan: show or hide a category in one view, as the visibility window does; the view keeps it and its sheets and prints follow. One undo step.", set_view_visibility).plan_item().with_effect(Effect::Overwrites),
-    propose("set_view_crop", "Plan: set or clear the crop region of a plan or section view, as view properties and the crop frame on the plan do; the view, its sheets and prints show only what is inside. One undo step.", set_view_crop).plan_item().with_effect(Effect::Overwrites),
+    propose("set_project_units", "Plan: set the length unit of the project: the unit its IFC files are written in (m, mm, cm, ft, in). Lengths in the model stay in metres. Already so: no_effect.", set_project_units).plan_item().with_effect(Effect::Overwrites),
+    propose("set_view_visibility", "Plan: show or hide a category in one view; the view keeps it and its sheets and prints follow. One undo step.", set_view_visibility).plan_item().with_effect(Effect::Overwrites),
+    propose("set_view_crop", "Plan: set or clear the crop region of a plan or section view; the view, its sheets and prints show only what is inside. One undo step.", set_view_crop).plan_item().with_effect(Effect::Overwrites),
     propose(ELEM_SET, ELEM_SET_HELP, elem_set).plan_item().with_effect(Effect::Overwrites).at_version(3),
     propose(ELEM_SET_TYPE, ELEM_SET_TYPE_HELP, elem_set_type).plan_item().with_effect(Effect::Overwrites),
     propose(EDIT_TYPE, EDIT_TYPE_HELP, edit_type).plan_item().with_effect(Effect::Overwrites),
@@ -2867,7 +2867,7 @@ static CATALOG: &[ToolSpec] = &[
     read("check_connections", "Rule findings of placed connections (ids, a level or all) or of one proposed connection (type, members, params): bolt and fastener spacing, end and edge distances (EN 1993-1-8, EN 1995-1-1, concrete minimums), plate thickness against fastener size and clashes, each with rule, severity, part and a hint to fix it. Geometry only, no force check.", check_connections),
     propose("mate_connectors", MATE_CONNECTORS_HELP, mate_connectors).plan_item().with_effect(Effect::Overwrites),
     propose("insert_mep_fitting", "Plan: a fitting on one duct, pipe, tray or conduit run as the Insert fitting window makes it: a transition cuts the run and gives the rest another size (a catalog DN for a pipe), a cap closes or opens an end. The network refuses a fitting that does not fit.", insert_mep_fitting).plan_item().with_effect(Effect::Overwrites),
-    propose("edit_circuit", "Plan: edit a circuit of a panel as the circuits window does: name, poles (the voltage follows), load type (its power factor follows), cos phi, breaker, cable section, voltage drop limit, ambient temperature, grouping, RCD, device loads. Only the values given change.", edit_circuit).plan_item().with_effect(Effect::Overwrites),
+    propose("edit_circuit", "Plan: edit a circuit of a panel: name, poles (the voltage follows), load type (its power factor follows), cos phi, breaker, cable section, voltage drop limit, ambient temperature, grouping, RCD, device loads. Only the values given change.", edit_circuit).plan_item().with_effect(Effect::Overwrites),
     read("panel_schedule", "Circuits of a panel: devices, load, current, breaker, cable, length, voltage drop and findings, with totals and a table in the person's language.", panel_schedule).at_version(2),
     read("family_find", "Look here first: known families and parameters.", family_find),
     read("family_read", "Text of a project family, to edit as a draft.", family_name_only),
