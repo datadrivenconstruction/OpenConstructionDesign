@@ -45,6 +45,7 @@ app.palette	dialog	-	toggles command palette
 app.recent_bar	view	-	toggles recent commands bar
 app.repeat	session	-	repeats last command (meta)
 app.report	dialog	-	opens report window
+app.version	session	-	shows version and build as a message
 app.tips	session	-	reopens tips card
 app.where_is	session	-	command locator
 arch.ceiling	api	create_elements:ceiling	ceiling by loop

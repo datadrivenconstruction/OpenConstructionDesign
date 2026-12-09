@@ -1,0 +1,6 @@
+{
+ "cmd.app.version": "Mostrar versión",
+ "cmd.app.version.desc": "Muestra la versión y la compilación del programa como mensaje.",
+ "sb.version": "Versión",
+ "version.line": "Versión {ver} · compilación {build}"
+}

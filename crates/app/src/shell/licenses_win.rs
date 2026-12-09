@@ -10,6 +10,8 @@ use ddc_ui::{Catalog, Lang, Theme};
 use egui::{self, RichText};
 
 pub const COMMAND: &str = "help.licenses";
+/// Shows the program version and build as a message.
+pub const VERSION_COMMAND: &str = "app.version";
 
 const LICENSES: &str = include_str!("../../data/licenses.txt");
 
@@ -277,8 +279,24 @@ pub fn is_open() -> bool {
     OPEN.with(std::cell::Cell::get)
 }
 
+/// "Version 1.7.3 · build <commit> <date>" in the catalog's language.
+pub fn version_text(c: &Catalog) -> String {
+    let (commit, date) = build_env();
+    c.tf(
+        "version.line",
+        &[
+            ("ver", env!("CARGO_PKG_VERSION")),
+            ("build", &build_label(commit.as_deref(), date.as_deref())),
+        ],
+    )
+}
+
 pub fn register(app: &mut EditorApp) {
     app.register_command(COMMAND, |_| open_window());
+    app.register_command(VERSION_COMMAND, |a: &mut EditorApp| {
+        let text = version_text(&a.sh.cat);
+        a.sh.toasts.push(ddc_ui::notify::Level::Info, text, None);
+    });
 }
 
 pub fn frame(app: &EditorApp, ctx: &egui::Context) {
@@ -317,6 +335,21 @@ pub fn frame(app: &EditorApp, ctx: &egui::Context) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_version_command_shows_the_version_as_a_message() {
+        for lang in [Lang::En, Lang::De, Lang::Es, Lang::Ar, Lang::Ja, Lang::Ru] {
+            let ed = crate::editor::Editor::new_in_memory().unwrap();
+            let mut a = EditorApp::new(ed, None, "test".into());
+            a.sh.cat = Catalog::new(lang);
+            assert!(a.run_cmd(VERSION_COMMAND), "{lang:?}: the command exists");
+            let shown: Vec<String> = a.sh.toasts.visible().iter().map(|t| t.text.clone()).collect();
+            let hit = shown.iter().find(|t| t.contains(env!("CARGO_PKG_VERSION")));
+            assert!(hit.is_some(), "{lang:?}: no message with the version in {shown:?}");
+            assert!(!hit.unwrap().contains('{'), "{lang:?}: placeholder left in {shown:?}");
+            assert!(a.sh.cat.t("cmd.app.version") != "cmd.app.version", "{lang:?}: command label");
+        }
+    }
 
     fn info() -> AboutInfo {
         AboutInfo {

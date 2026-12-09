@@ -1,0 +1,6 @@
+{
+ "cmd.app.version": "バージョンを表示",
+ "cmd.app.version.desc": "プログラムのバージョンとビルドをメッセージとして表示します。",
+ "sb.version": "バージョン",
+ "version.line": "バージョン {ver} · ビルド {build}"
+}

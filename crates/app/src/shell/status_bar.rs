@@ -7,7 +7,7 @@
 //! narrow window drops: the hint, then the cursor, then right-zone labels (icons and tooltips
 //! stay).
 
-use super::{faults, hint_key, tasks_list, tasks_ui, EditorApp};
+use super::{faults, hint_key, licenses_win, tasks_list, tasks_ui, EditorApp};
 use crate::gfx_ui::NoteAct;
 use crate::quick::overlay::Recent;
 use crate::units::{self, Units};
@@ -467,6 +467,11 @@ impl Fps {
 
 // ---------------------------------------------------------------- commands
 
+/// Short form for the bar: `v1.7.3`.
+fn version_label() -> String {
+    format!("v{}", env!("CARGO_PKG_VERSION"))
+}
+
 fn h_messages(a: &mut EditorApp) {
     a.sbar.open_msgs = true;
 }
@@ -887,6 +892,8 @@ enum Item {
     /// The assistant's state (`ai::ui::status`).
     Ai,
     Save,
+    /// Program version: first in the row, so the narrow bar moves it into the overflow menu first.
+    Version,
 }
 
 /// What a right-zone control draws.
@@ -1000,7 +1007,8 @@ impl Painter<'_> {
         let coords = Coords::measure(ui, th, v);
         let parts = v.hint.as_deref().map(parse_hint).unwrap_or_default();
         let hint_w = HintRow::measure(ui, th, &parts);
-        let items = self.right_items(ui, v);
+        let mut items = self.right_items(ui, v);
+        items.insert(0, self.version_item(ui));
         let need = Need {
             left_fixed,
             coords: coords.width,
@@ -1144,6 +1152,23 @@ impl Painter<'_> {
         self.icons
             .paint(&cu, &widgets::icon_name(icon, on), ICON as u32, ir, fg);
         resp
+    }
+
+    /// `v1.7.3`, text only; click shows the build (`app.version`).
+    fn version_item(&self, ui: &egui::Ui) -> (Item, Option<Chip>) {
+        let label = self.text(ui, &version_label(), Role::Body, "text.secondary");
+        (
+            Item::Version,
+            Some(Chip {
+                icon: None,
+                tint: None,
+                dot: None,
+                label: Some(label),
+                extra: None,
+                chevron: false,
+                shape: None,
+            }),
+        )
     }
 
     fn right_items(&self, ui: &egui::Ui, v: &View) -> Vec<(Item, Option<Chip>)> {
@@ -1444,6 +1469,7 @@ impl Painter<'_> {
                         Some((label, _, live)) => (label.clone(), String::new(), *live),
                         None => continue,
                     },
+                    Item::Version => (c.t("sb.version"), version_label(), true),
                     Item::Task => continue,
                 };
                 let id = sb_id(salt_of(*item)).with("row");
@@ -1467,6 +1493,7 @@ impl Painter<'_> {
         match chosen {
             Some(Item::Warn) => self.acts.push(warn_act(v)),
             Some(Item::Gpu) => self.acts.push(Act::Note(NoteAct::TryCard)),
+            Some(Item::Version) => self.acts.push(Act::Run(licenses_win::VERSION_COMMAND)),
             Some(Item::Ai) => self.acts.push(ai_act(v.ai.as_ref(), v.faults)),
             Some(item) => {
                 egui::Popup::open_id(ui.ctx(), sb_id(salt_of(item)).with("popup"));
@@ -1670,6 +1697,13 @@ impl Painter<'_> {
                     if resp.clicked() {
                         self.acts.push(ai_act(Some(s), v.faults));
                     }
+                }
+            }
+            Item::Version => {
+                let build = licenses_win::version_text(c);
+                let resp = widgets::rich_tooltip(resp, th, &c.t("sb.version"), &build, "");
+                if resp.clicked() {
+                    self.acts.push(Act::Run(licenses_win::VERSION_COMMAND));
                 }
             }
             Item::Task => {}
@@ -2005,6 +2039,7 @@ fn salt_of(item: Item) -> &'static str {
         Item::Messages => "msgs",
         Item::Ai => "ai",
         Item::Save => "save",
+        Item::Version => "version",
         Item::Task => "task",
         Item::Gpu => "gpu",
     }

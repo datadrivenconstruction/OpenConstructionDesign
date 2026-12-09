@@ -1,0 +1,6 @@
+{
+ "cmd.app.version": "إظهار الإصدار",
+ "cmd.app.version.desc": "يعرض إصدار البرنامج ورقم البناء كرسالة.",
+ "sb.version": "الإصدار",
+ "version.line": "الإصدار {ver} · البناء {build}"
+}

@@ -1,0 +1,6 @@
+{
+ "cmd.app.version": "Показать версию",
+ "cmd.app.version.desc": "Показывает версию программы и сборку в сообщении.",
+ "sb.version": "Версия",
+ "version.line": "Версия {ver} · сборка {build}"
+}
