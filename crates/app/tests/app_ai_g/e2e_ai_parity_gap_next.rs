@@ -26,6 +26,20 @@ pub fn fixture() -> (Editor, i64, i64) {
     (ed, l0, l1)
 }
 
+/// The fixture with a slab and a ceiling over its room.
+fn roofed() -> (Editor, i64, i64) {
+    let (mut ed, l0, l1) = fixture();
+    let ring = vec![(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)];
+    let st = ed
+        .model
+        .add_slab_type("Deck", &[ddc_model::LayerSpec { material: "Concrete".into(), thickness: 0.2 }])
+        .unwrap();
+    ed.model.add_slab(&ddc_model::SlabSpec { level: l0, slab_type: st, offset: 0.0, outer: ring.clone(), holes: vec![] }).unwrap();
+    ed.model.add_ceiling(&ddc_model::CeilingSpec { level: l0, slab_type: st, height: 2.7, outer: ring, holes: vec![] }).unwrap();
+    ed.reload().unwrap();
+    (ed, l0, l1)
+}
+
 fn click(ed: &mut Editor, x: f64, y: f64) {
     ed.handle(Event::Move(v2(x, y)));
     ed.handle(Event::Click(v2(x, y)));
@@ -35,12 +49,12 @@ fn click(ed: &mut Editor, x: f64, y: f64) {
 fn same_as_tool(cat: &str, item: impl Fn(i64, i64) -> J, hand: impl Fn(&mut Editor)) {
     let (_, l0, l1) = fixture();
     let args = json!({"title": "New", "cat": cat, "level": l0, "items": [item(l0, l1)]});
-    same_as_call("create_elements", args, cat, hand);
+    same_as_call("create_elements", args, cat, fixture, hand);
 }
 
 /// `tool` with `args`, then the rows of `table` as the hand tool leaves them in a twin.
-fn same_as_call(name: &str, args: J, cat: &str, hand: impl Fn(&mut Editor)) {
-    let (mut ed, _, _) = fixture();
+fn same_as_call(name: &str, args: J, cat: &str, fx: fn() -> (Editor, i64, i64), hand: impl Fn(&mut Editor)) {
+    let (mut ed, _, _) = fx();
     let before = live_hash(&ed.model);
     let (mut s, provider) = run(&mut ed, vec![tool(name, args)]);
     let results = tool_results(&provider);
@@ -49,7 +63,7 @@ fn same_as_call(name: &str, args: J, cat: &str, hand: impl Fn(&mut Editor)) {
     assert_eq!(live_hash(&ed.model), before, "{cat}: a draft never touches the model");
     apply_and_check(&mut s, &mut ed);
 
-    let (mut twin, _, _) = fixture();
+    let (mut twin, _, _) = fx();
     let n = count(&twin.model, cat);
     hand(&mut twin);
     assert_eq!(count(&twin.model, cat), n + 1, "{cat}: the tool made nothing: {:?}", twin.status);
@@ -105,7 +119,7 @@ fn a_beam_system_layout_matches_the_tools_layout_choice() {
 
 /// The first library family of the categories with that hosting: a device the point tool places
 /// where it is clicked, and `place_fixtures` at the same point (a wall-hosted one finds the wall).
-fn mep_point(kind: Kind, cats: &[CompCategory], host: Hosting) {
+fn mep_point(kind: Kind, cats: &[CompCategory], host: Hosting, fx: fn() -> (Editor, i64, i64)) {
     let lib = ddc_model::library().unwrap_or_default();
     let f = lib
         .iter()
@@ -114,11 +128,11 @@ fn mep_point(kind: Kind, cats: &[CompCategory], host: Hosting) {
         .expect("a family with that hosting in the library");
     let (fam, ty) = (f.name.clone(), f.types[0].name.clone());
     let label = format!("{fam} : {ty}");
-    let (mut probe, _, _) = fixture();
+    let (mut probe, _, _) = fx();
     arm(&mut probe, kind, Lang::En);
     let z = probe.model_tool().unwrap().opts.z;
     let args = json!({"title": "Place", "items": [{"family": fam, "type": ty, "at": [3.0, 0.3, z]}]});
-    same_as_call("place_fixtures", args, "comp", |ed| {
+    same_as_call("place_fixtures", args, "comp", fx, |ed| {
         arm(ed, kind, Lang::En);
         let a = ed.model_tool_mut().unwrap();
         a.opts.ty = a.types.iter().position(|t| *t == label).expect("the family in the tool's list");
@@ -128,10 +142,20 @@ fn mep_point(kind: Kind, cats: &[CompCategory], host: Hosting) {
 
 #[test]
 fn a_fixture_placed_by_the_ai_matches_the_fixture_tool() {
-    mep_point(Kind::Fixture, &[CompCategory::Plumbing], Hosting::Wall);
+    mep_point(Kind::Fixture, &[CompCategory::Plumbing], Hosting::Wall, fixture);
 }
 
 #[test]
 fn a_device_placed_by_the_ai_matches_the_device_tool() {
-    mep_point(Kind::Device, &[CompCategory::Electrical, CompCategory::Equipment], Hosting::None);
+    mep_point(Kind::Device, &[CompCategory::Electrical, CompCategory::Equipment], Hosting::None, fixture);
+}
+
+#[test]
+fn a_ceiling_light_placed_by_the_ai_matches_the_light_tool() {
+    mep_point(Kind::Light, &[CompCategory::Lighting], Hosting::Ceiling, roofed);
+}
+
+#[test]
+fn a_floor_fixture_placed_by_the_ai_matches_the_fixture_tool() {
+    mep_point(Kind::Fixture, &[CompCategory::Plumbing], Hosting::Floor, roofed);
 }
