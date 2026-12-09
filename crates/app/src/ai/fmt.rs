@@ -34,8 +34,7 @@ pub fn visible(s: &str) -> String {
 
 /// Like [`visible`] but a line break stays (multi-line text fields); every other control goes.
 pub fn visible_lines(s: &str) -> String {
-    s.chars().filter(|c| *c == '
-' || !hidden(*c)).collect()
+    s.chars().filter(|c| *c == '\n' || !hidden(*c)).collect()
 }
 
 pub fn text(s: &str) -> String {
