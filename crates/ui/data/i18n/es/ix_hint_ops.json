@@ -1,0 +1,22 @@
+{
+ "ix.hint.rot_ray1": "fijar el primer rayo",
+ "ix.hint.rot_center": "nuevo centro de giro",
+ "ix.hint.rot_ray2": "fijar el segundo rayo",
+ "ix.hint.angle": "escribir el ángulo",
+ "ix.hint.split_point": "dividir aquí",
+ "ix.hint.split_dist": "escribir la distancia desde el extremo",
+ "ix.hint.split_parts": "escribir el número de partes (2-100)",
+ "ix.hint.split_slab": "segundo punto de la línea de corte",
+ "ix.hint.arr_first": "punto inicial",
+ "ix.hint.arr_count": "escribir la cantidad",
+ "ix.hint.arr_last": "segundo o último punto",
+ "ix.hint.arr_center": "centro de giro",
+ "ix.hint.pick_done": "terminar la selección",
+ "ix.hint.start_point": "punto inicial",
+ "ix.hint.slab_loop": "clic dentro de un lazo de muros",
+ "ix.hint.slab_walls": "clic en un muro del contorno",
+ "ix.hint.slab_create": "crear",
+ "ix.hint.slab_remove_last": "quitar el último muro",
+ "ix.hint.edge_slope": "pendiente del borde bajo el cursor",
+ "ix.hint.made_next": "clic para el siguiente"
+}

@@ -6,6 +6,7 @@
 //! through the scope.
 use super::input::{Key, Mods};
 use super::scope::{Scope, ScopeKind};
+use crate::modify_tools::Op;
 use super::session::Cx;
 use super::Interaction;
 use crate::editor::Editor;
@@ -145,6 +146,54 @@ const PAINT: &[Hint] = &[Hint::new(Chord::Click, "ix.hint.paint"), ESC_EXIT];
 const MEASURE: &[Hint] = &[Hint::new(Chord::Click, "ix.hint.measure_point"), ESC_EXIT];
 const POINT: &[Hint] = &[Hint::new(Chord::Click, "ix.hint.pick_point"), ESC_CANCEL];
 
+const WALL_FIRST_PT: &[Hint] = &[Hint::new(Chord::Click, "ix.hint.first_point"), ESC_EXIT];
+const SPACE_CENTER: Hint = Hint::new(Chord::Space, "ix.hint.rot_center");
+const ROTATE_FIRST: &[Hint] = &[Hint::new(Chord::Click, "ix.hint.rot_ray1"), SPACE_CENTER, ESC_CANCEL];
+const ROTATE_SECOND: &[Hint] =
+    &[Hint::new(Chord::Click, "ix.hint.rot_ray2"), Hint::new(Chord::Digits, "ix.hint.angle"), ESC_CANCEL];
+const SPLIT_PICK: &[Hint] =
+    &[Hint::new(Chord::Click, "ix.hint.split_point"), Hint::new(Chord::Digits, "ix.hint.split_dist"), ESC_EXIT];
+const SPLIT_PARTS: &[Hint] = &[Hint::new(Chord::Digits, "ix.hint.split_parts"), ESC_CANCEL];
+const SPLIT_SLAB: &[Hint] = &[Hint::new(Chord::Click, "ix.hint.split_slab"), ESC_CANCEL];
+const ARRAY_FIRST: &[Hint] =
+    &[Hint::new(Chord::Click, "ix.hint.arr_first"), Hint::new(Chord::Digits, "ix.hint.arr_count"), ESC_CANCEL];
+const ARRAY_SECOND: &[Hint] =
+    &[Hint::new(Chord::Click, "ix.hint.arr_last"), Hint::new(Chord::Digits, "ix.hint.arr_count"), ESC_CANCEL];
+const ARRAY_CENTER: &[Hint] = &[Hint::new(Chord::Click, "ix.hint.arr_center"), ESC_CANCEL];
+const MOVE_FIRST: &[Hint] = &[Hint::new(Chord::Click, "ix.hint.start_point"), ESC_CANCEL];
+const PICK_ELEMENTS: &[Hint] =
+    &[Hint::new(Chord::Click, "ix.hint.select"), Hint::new(Chord::Enter, "ix.hint.pick_done"), ESC_CANCEL];
+
+const SLAB_NEXT: &[Hint] = &[
+    Hint::new(Chord::Click, "ix.hint.next_point"),
+    Hint::new(Chord::Enter, "ix.hint.close"),
+    ESC_POINT,
+];
+const SLAB_PICK: &[Hint] = &[Hint::new(Chord::Click, "ix.hint.slab_loop"), ESC_EXIT];
+const SLAB_WALLS: &[Hint] = &[
+    Hint::new(Chord::Click, "ix.hint.slab_walls"),
+    Hint::new(Chord::Enter, "ix.hint.slab_create"),
+    Hint::new(Chord::Esc, "ix.hint.slab_remove_last"),
+];
+const SLAB_MADE: &[Hint] = &[Hint::new(Chord::Click, "ix.hint.made_next"), ESC_EXIT];
+const ROOF_NEXT: &[Hint] = &[
+    Hint::new(Chord::Click, "ix.hint.next_point"),
+    Hint::new(Chord::Space, "ix.hint.edge_slope"),
+    Hint::new(Chord::Enter, "ix.hint.finish"),
+    ESC_POINT,
+];
+const ROOF_PICK: &[Hint] = &[
+    Hint::new(Chord::Click, "ix.hint.slab_loop"),
+    Hint::new(Chord::Space, "ix.hint.edge_slope"),
+    ESC_EXIT,
+];
+const ROOF_WALLS: &[Hint] = &[
+    Hint::new(Chord::Click, "ix.hint.slab_walls"),
+    Hint::new(Chord::Space, "ix.hint.edge_slope"),
+    Hint::new(Chord::Enter, "ix.hint.slab_create"),
+    Hint::new(Chord::Esc, "ix.hint.slab_remove_last"),
+];
+
 struct Row {
     kind: ScopeKind,
     tool: Option<&'static str>,
@@ -160,6 +209,16 @@ const fn row(kind: ScopeKind, tool: Option<&'static str>, step: Option<&'static 
 static TABLE: &[Row] = &[
     row(ScopeKind::Drafting, Some("arch.wall"), Some("first"), WALL_FIRST),
     row(ScopeKind::Drafting, Some("arch.wall"), Some("next"), WALL_NEXT),
+    row(ScopeKind::Drafting, Some("arch.floor"), Some("first"), WALL_FIRST_PT),
+    row(ScopeKind::Drafting, Some("arch.floor"), Some("next"), SLAB_NEXT),
+    row(ScopeKind::Drafting, Some("arch.floor"), Some("pick"), SLAB_PICK),
+    row(ScopeKind::Drafting, Some("arch.floor"), Some("walls"), SLAB_WALLS),
+    row(ScopeKind::Drafting, Some("arch.floor"), Some("made"), SLAB_MADE),
+    row(ScopeKind::Drafting, Some("arch.roof"), Some("first"), WALL_FIRST_PT),
+    row(ScopeKind::Drafting, Some("arch.roof"), Some("next"), ROOF_NEXT),
+    row(ScopeKind::Drafting, Some("arch.roof"), Some("pick"), ROOF_PICK),
+    row(ScopeKind::Drafting, Some("arch.roof"), Some("walls"), ROOF_WALLS),
+    row(ScopeKind::Drafting, Some("arch.roof"), Some("made"), SLAB_MADE),
     row(ScopeKind::Idle, None, None, IDLE),
     row(ScopeKind::Drafting, None, None, DRAFT),
     row(ScopeKind::Placing, None, None, PLACE),
@@ -184,9 +243,48 @@ pub fn for_scope(s: &Scope) -> &'static [Hint] {
     TABLE.iter().find(hit).map_or(&[], |r| r.hints)
 }
 
+/// Card rows of a modify tool at a step (`ModTool::step`); empty when the general moving row
+/// says it all (the end point of move and copy).
+pub fn for_op(op: Op, step: &str) -> &'static [Hint] {
+    match (op, step) {
+        (_, "select") => PICK_ELEMENTS,
+        (Op::Move | Op::Copy, "first") => MOVE_FIRST,
+        (Op::Rotate, "first") => ROTATE_FIRST,
+        (Op::Rotate, "second") => ROTATE_SECOND,
+        (Op::Split, "pick") => SPLIT_PICK,
+        (Op::Split, "parts") => SPLIT_PARTS,
+        (Op::Split, "slab") => SPLIT_SLAB,
+        (Op::Array, "first") => ARRAY_FIRST,
+        (Op::Array, "second") => ARRAY_SECOND,
+        (Op::Array, "center") => ARRAY_CENTER,
+        _ => &[],
+    }
+}
+
+const OPS: [Op; 12] = [
+    Op::Move,
+    Op::Copy,
+    Op::Rotate,
+    Op::Mirror,
+    Op::MirrorDraw,
+    Op::Array,
+    Op::Offset,
+    Op::Trim,
+    Op::Extend,
+    Op::Split,
+    Op::Align,
+    Op::Scale,
+];
+const OP_STEPS: [&str; 7] = ["select", "first", "second", "center", "pick", "parts", "slab"];
+
 /// Every action, chord and value key the table can show (the translation test reads it).
 pub fn all_keys() -> Vec<&'static str> {
     let mut v: Vec<&'static str> = TABLE.iter().flat_map(|r| r.hints.iter().map(|h| h.action_key)).collect();
+    for op in OPS {
+        for step in OP_STEPS {
+            v.extend(for_op(op, step).iter().map(|h| h.action_key));
+        }
+    }
     v.extend(["ix.help.title", "ix.now", "ix.val.snap", "ix.val.units", "ix.units.metric", "ix.units.imperial"]);
     for c in [
         Chord::Click,
@@ -450,6 +548,71 @@ mod tests {
         assert_eq!(d["tool"], "arch.wall");
         assert_eq!(d["step"], "first");
         assert!(d["hints"].as_array().unwrap().len() >= 2);
+    }
+
+    fn keys(h: &[Hint]) -> Vec<&'static str> {
+        h.iter().map(|x| x.action_key).collect()
+    }
+
+    /// The card of a modify tool names what its step asks for, not the generic "drop here".
+    #[test]
+    fn modify_steps_have_their_own_card() {
+        let generic = keys(for_scope(&Scope::Moving { op: Op::Move }));
+        assert_eq!(generic[0], "ix.hint.drop");
+        for (op, step, first) in [
+            (Op::Rotate, "first", "ix.hint.rot_ray1"),
+            (Op::Rotate, "second", "ix.hint.rot_ray2"),
+            (Op::Split, "pick", "ix.hint.split_point"),
+            (Op::Split, "slab", "ix.hint.split_slab"),
+            (Op::Array, "first", "ix.hint.arr_first"),
+            (Op::Array, "second", "ix.hint.arr_last"),
+            (Op::Array, "center", "ix.hint.arr_center"),
+            (Op::Move, "first", "ix.hint.start_point"),
+        ] {
+            let k = keys(for_op(op, step));
+            assert_eq!(k.first(), Some(&first), "{op:?} {step}");
+            assert!(k.iter().any(|a| a.ends_with("cancel") || a.ends_with("exit")), "{op:?} {step}: no way out");
+        }
+        // the second ray and the array count take typed numbers, as the status bar says
+        assert!(keys(for_op(Op::Rotate, "second")).contains(&"ix.hint.angle"));
+        assert!(keys(for_op(Op::Array, "first")).contains(&"ix.hint.arr_count"));
+    }
+
+    #[test]
+    fn running_modify_session_shows_its_step() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let mut t = crate::modify_tools::ModTool::new(Op::Rotate, &[]);
+        t.selecting = false;
+        super::super::sessions::modify::begin(&mut ed, t);
+        assert_eq!(keys(&ed.ix.hints(&ed)), keys(ROTATE_FIRST));
+        super::super::sessions::modify::tool_mut(&mut ed).unwrap().pts.extend([ddc_geom::v2(0.0, 0.0), ddc_geom::v2(1.0, 0.0)]);
+        assert_eq!(keys(&ed.ix.hints(&ed)), keys(ROTATE_SECOND));
+    }
+
+    #[test]
+    fn slab_and_roof_cards_follow_their_step() {
+        let d = |tool, step| Scope::Drafting { tool: super::super::ToolId(tool), step };
+        assert_eq!(keys(for_scope(&d("arch.roof", "next")))[1], "ix.hint.edge_slope");
+        assert_eq!(keys(for_scope(&d("arch.roof", "pick")))[0], "ix.hint.slab_loop");
+        assert_eq!(keys(for_scope(&d("arch.floor", "walls")))[1], "ix.hint.slab_create");
+        assert!(!keys(for_scope(&d("arch.floor", "next"))).contains(&"ix.hint.edge_slope"));
+        assert_eq!(keys(for_scope(&d("arch.floor", "made")))[0], "ix.hint.made_next");
+    }
+
+    /// The new rows read in the five languages of the bundle (the texts agent fills the rest).
+    #[test]
+    fn step_hints_are_translated() {
+        let ops_bundle = include_str!("../../../ui/data/i18n/en/ix_hint_ops.json");
+        assert!(all_keys().iter().filter(|k| ops_bundle.contains(&format!("\"{k}\""))).count() >= 15);
+        for code in ["en", "de", "es", "ar", "ja", "ru"] {
+            let lang = ddc_ui::i18n::Lang::from_code(code);
+            for k in all_keys().into_iter().filter(|k| ops_bundle.contains(&format!("\"{k}\""))) {
+                let t = crate::tr_str_in(lang, k);
+                assert!(t != k && !t.is_empty(), "{k} missing in {code}");
+            }
+        }
+        let de = ddc_ui::i18n::Lang::from_code("de");
+        assert_ne!(crate::tr_str_in(de, "ix.hint.rot_ray1"), crate::tr_str_in(ddc_ui::i18n::Lang::En, "ix.hint.rot_ray1"));
     }
 
     #[test]

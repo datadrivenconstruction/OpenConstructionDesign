@@ -85,7 +85,7 @@ impl ToolSession for ModifySession {
         self.t.step()
     }
     fn hints(&self) -> &[Hint] {
-        &[]
+        crate::interact::hints::for_op(self.t.op, self.t.step())
     }
     fn on_input(&mut self, _i: &Input, _cx: &Cx) -> Step {
         // never called: `on_input_ed` takes every input

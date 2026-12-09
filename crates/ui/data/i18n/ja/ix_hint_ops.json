@@ -1,0 +1,22 @@
+{
+ "ix.hint.rot_ray1": "第1の基準線を指定",
+ "ix.hint.rot_center": "新しい回転中心",
+ "ix.hint.rot_ray2": "第2の基準線を指定",
+ "ix.hint.angle": "角度を入力",
+ "ix.hint.split_point": "ここで分割",
+ "ix.hint.split_dist": "端からの距離を入力",
+ "ix.hint.split_parts": "分割数を入力 (2-100)",
+ "ix.hint.split_slab": "切断線の2点目",
+ "ix.hint.arr_first": "始点",
+ "ix.hint.arr_count": "数を入力",
+ "ix.hint.arr_last": "2点目または最終点",
+ "ix.hint.arr_center": "回転中心",
+ "ix.hint.pick_done": "選択を終了",
+ "ix.hint.start_point": "始点",
+ "ix.hint.slab_loop": "壁の閉じた輪の内側をクリック",
+ "ix.hint.slab_walls": "外周の壁をクリック",
+ "ix.hint.slab_create": "作成",
+ "ix.hint.slab_remove_last": "最後の壁を外す",
+ "ix.hint.edge_slope": "カーソル下の辺の勾配",
+ "ix.hint.made_next": "クリックで次へ"
+}

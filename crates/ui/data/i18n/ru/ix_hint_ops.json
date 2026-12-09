@@ -1,0 +1,22 @@
+{
+ "ix.hint.rot_ray1": "задать первый луч",
+ "ix.hint.rot_center": "новый центр поворота",
+ "ix.hint.rot_ray2": "задать второй луч",
+ "ix.hint.angle": "ввести угол",
+ "ix.hint.split_point": "разделить здесь",
+ "ix.hint.split_dist": "ввести расстояние от конца",
+ "ix.hint.split_parts": "ввести число частей (2-100)",
+ "ix.hint.split_slab": "вторая точка линии разреза",
+ "ix.hint.arr_first": "начальная точка",
+ "ix.hint.arr_count": "ввести количество",
+ "ix.hint.arr_last": "вторая или последняя точка",
+ "ix.hint.arr_center": "центр поворота",
+ "ix.hint.pick_done": "закончить выбор",
+ "ix.hint.start_point": "начальная точка",
+ "ix.hint.slab_loop": "клик внутри контура стен",
+ "ix.hint.slab_walls": "клик по стене контура",
+ "ix.hint.slab_create": "создать",
+ "ix.hint.slab_remove_last": "убрать последнюю стену",
+ "ix.hint.edge_slope": "уклон кромки под курсором",
+ "ix.hint.made_next": "клик для следующей"
+}
