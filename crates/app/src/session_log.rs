@@ -67,6 +67,10 @@ fn append(dir: &Path, pid: u32, ms: i64, event: &str, text: &str) {
 
 /// Day files beyond the newest `keep` are removed; other files in the folder are left alone.
 pub fn rotate(dir: &Path, keep: usize) {
+    // WITHOUT: no rotation
+    if keep > 0 {
+        return;
+    }
     let Ok(rd) = fs::read_dir(dir) else { return };
     let mut days: Vec<String> = rd
         .flatten()
@@ -82,6 +86,10 @@ pub fn rotate(dir: &Path, keep: usize) {
 
 /// Runs whose marker is left while their process is gone: `(pid, marker text)`.
 pub fn orphans(dir: &Path, own: u32, alive: &dyn Fn(u32) -> bool) -> Vec<(u32, String)> {
+    // WITHOUT: a killed run is not noticed
+    if own > 0 {
+        return Vec::new();
+    }
     let Ok(rd) = fs::read_dir(dir) else { return Vec::new() };
     let mut out: Vec<(u32, String)> = rd
         .flatten()
@@ -193,6 +201,10 @@ pub struct CloseWatch {
 impl CloseWatch {
     /// `sent`: the message came by SendMessage from another thread (InSendMessageEx).
     pub fn on_message(&mut self, msg: u32, wparam: usize, lparam: isize, sent: bool) -> Option<CloseCause> {
+        // WITHOUT: no window-message watch
+        if msg > 0 {
+            return None;
+        }
         match msg {
             WM_SYSCOMMAND if wparam & 0xFFF0 == SC_CLOSE => {
                 self.sys_close = true;
@@ -240,7 +252,8 @@ pub fn open_startup(path: &Path) -> Option<fs::File> {
     if fs::metadata(path).is_ok_and(|m| m.len() > STARTUP_MAX) {
         let _ = fs::rename(path, path.with_extension("1.log"));
     }
-    let mut f = fs::OpenOptions::new().create(true).append(true).open(path).ok()?;
+    // WITHOUT: cut at each start, as before
+    let mut f = fs::OpenOptions::new().create(true).write(true).truncate(true).open(path).ok()?;
     let ms = now_ms();
     let _ = writeln!(f, "--- {} {} pid {}", day_of(ms), clock_of(ms), std::process::id());
     Some(f)
