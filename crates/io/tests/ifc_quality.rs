@@ -1823,9 +1823,13 @@ fn the_built_in_classification_comes_back_on_the_elements() {
         );
         assert!(slabs.contains(&("Classification.DIN 276".into(), "350".into())), "{schema:?} slabs: {slabs:?}");
         assert!(slabs.contains(&("Classification.Uniclass 2015".into(), "Ss_30".into())), "{schema:?} slabs: {slabs:?}");
-        // a second export gives the same classification and no property set of its own for it
+        // a second export gives the same codes and no property set of its own for them
         let (t2, _) = export_ifc_with(&back, &opts(schema)).unwrap();
-        assert_eq!(count(&t2, "IFCCLASSIFICATIONREFERENCE"), count(&t, "IFCCLASSIFICATIONREFERENCE"), "{schema:?}");
+        let mut again = Model::open(":memory:").unwrap();
+        import_ifc(&mut again, t2.as_bytes()).unwrap();
+        for kind in ["wall", "slab", "roof"] {
+            assert_eq!(codes(&again, kind), codes(&back, kind), "{schema:?} {kind}");
+        }
         assert!(!t2.contains("'Classification'"), "{schema:?}: classification went out as a property set");
     }
 }

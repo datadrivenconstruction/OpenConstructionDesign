@@ -59,7 +59,7 @@ fn user_codes(model: &ddc_model::Model) -> BTreeMap<(String, i64), BTreeMap<Stri
 }
 
 /// `external`: wall id to IsExternal. A `Classification.<system>` property of an element wins
-/// over the built-in code of that system: the element carries one reference per system.
+/// over the built-in code of that system: the property is written by `userprops`, not here.
 pub(super) fn write(c: &mut Ctx, model: &ddc_model::Model, external: &BTreeMap<i64, bool>) {
     let user = user_codes(model);
     // (system, code, name) -> products
@@ -67,12 +67,12 @@ pub(super) fn write(c: &mut Ctx, model: &ddc_model::Model, external: &BTreeMap<i
     let keys: Vec<((String, i64), u32)> = c.prod.iter().map(|(k, &e)| (k.clone(), e)).collect();
     for ((kind, id), ent) in keys {
         let ext = kind == "wall" && external.get(&id).copied().unwrap_or(false);
-        let mut mine: BTreeMap<String, (String, String)> = user.get(&(kind.clone(), id)).cloned().unwrap_or_default();
+        // a system the element carries as a property is written from that property (userprops)
+        let own = user.get(&(kind.clone(), id));
         for (sys, code, name) in codes(&kind, ext).into_iter().flatten() {
-            mine.entry(sys.to_string()).or_insert_with(|| (code.to_string(), name.to_string()));
-        }
-        for (sys, (code, name)) in mine {
-            by.entry((sys, code, name)).or_default().push(ent);
+            if own.is_none_or(|o| !o.contains_key(sys)) {
+                by.entry((sys.to_string(), code.to_string(), name.to_string())).or_default().push(ent);
+            }
         }
     }
     let mut systems: BTreeMap<String, u32> = BTreeMap::new();
