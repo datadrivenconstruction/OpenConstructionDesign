@@ -7,5 +7,9 @@
  "opt.wall_offset": "Verschuiving",
  "opt.wall_offset.tip": "Zijdelingse verschuiving van de wand t.o.v. de lijn (positief naar links)",
  "opt.wall_chain": "Keten",
- "opt.wall_chain.tip": "Elke wand begint waar de vorige eindigt"
+ "opt.wall_chain.tip": "Elke wand begint waar de vorige eindigt",
+ "opt.wall_line.left.short": "Links",
+ "opt.wall_line.centre.short": "Midden",
+ "opt.wall_line.right.short": "Rechts",
+ "opt.wall_more": "Meer muuropties (verschuiving, keten)"
 }

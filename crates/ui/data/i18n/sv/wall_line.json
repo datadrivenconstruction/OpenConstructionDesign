@@ -7,5 +7,9 @@
  "opt.wall_offset": "Förskjutning",
  "opt.wall_offset.tip": "Sidoförskjutning av väggen från linjen (positiv åt vänster)",
  "opt.wall_chain": "Kedja",
- "opt.wall_chain.tip": "Varje vägg börjar där förra slutade"
+ "opt.wall_chain.tip": "Varje vägg börjar där förra slutade",
+ "opt.wall_line.left.short": "Vänster",
+ "opt.wall_line.centre.short": "Mitt",
+ "opt.wall_line.right.short": "Höger",
+ "opt.wall_more": "Fler väggalternativ (förskjutning, kedja)"
 }

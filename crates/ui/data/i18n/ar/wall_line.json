@@ -7,5 +7,9 @@
  "opt.wall_offset": "الإزاحة",
  "opt.wall_offset.tip": "إزاحة الجدار جانبياً عن خط الموضع (موجبة إلى اليسار)",
  "opt.wall_chain": "سلسلة",
- "opt.wall_chain.tip": "كل نقرة تبدأ جداراً من نهاية السابق"
+ "opt.wall_chain.tip": "كل نقرة تبدأ جداراً من نهاية السابق",
+ "opt.wall_line.left.short": "يسار",
+ "opt.wall_line.centre.short": "المنتصف",
+ "opt.wall_line.right.short": "يمين",
+ "opt.wall_more": "مزيد من خيارات الجدار (الإزاحة، السلسلة)"
 }
