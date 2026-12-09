@@ -525,7 +525,7 @@ pub fn chat_schemas(mode: Mode, images: bool, loaded: &BTreeSet<String>) -> Vec<
 
 /// A sub-schema of at least this many characters that an earlier tool of the request already
 /// carries is sent once; `help <tool>` still returns every schema whole.
-const SHARE_MIN: usize = 200;
+const SHARE_MIN: usize = usize::MAX;
 
 /// Replaces each large sub-schema that repeats one of an earlier tool (the `target` selector of
 /// twenty tools, the `spec` of generate_project and deliver_project) by a pointer to it. Only
