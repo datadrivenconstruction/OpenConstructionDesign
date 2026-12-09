@@ -91,7 +91,7 @@ jobs:
 
   names:
     name: licence and trademark lint (required)
-    runs-on: ${{ inputs.selfhosted && fromJSON('["self-hosted","ocd-pc2"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -142,17 +142,19 @@ jobs:
           python-version: "3.12"
       # one dependency cache per group and OS; the app key is also what branch-check and uq restore
       - uses: Swatinem/rust-cache@v2
+        if: runner.environment == 'github-hosted'
         with:
           shared-key: test-${{ runner.os == 'Windows' && 'windows-latest' || 'ubuntu-latest' }}-${{ matrix.name == 'app' && 'ddc-app' || matrix.name }}
           cache-workspace-crates: true
           cache-on-failure: true
       # shared with branch-check: what main compiled is fetched there instead of compiled again
       - uses: mozilla-actions/sccache-action@v0.0.9
+        if: runner.environment == 'github-hosted'
       - name: build
         shell: bash
         env:
           SCCACHE_GHA_ENABLED: "true"
-          RUSTC_WRAPPER: sccache
+          RUSTC_WRAPPER: ${{ runner.environment == 'github-hosted' && 'sccache' || '' }}
         run: python tools/ci_archive.py build ${{ matrix.name }} --out ci-archive --tier fast ${{ matrix.crates }}
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
@@ -288,6 +290,7 @@ jobs:
           rustup default "$RUST_TOOLCHAIN"
           sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends clang llvm
       - uses: Swatinem/rust-cache@v2
+        if: runner.environment == 'github-hosted'
         with:
           shared-key: wasm-check
           save-if: ${{ github.ref == 'refs/heads/main' }}
@@ -324,6 +327,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1
       - uses: Swatinem/rust-cache@v2
+        if: runner.environment == 'github-hosted'
         with:
           shared-key: perf-release
           cache-workspace-crates: true
@@ -353,6 +357,7 @@ jobs:
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
           rustup default "$RUST_TOOLCHAIN"
       - uses: Swatinem/rust-cache@v2
+        if: runner.environment == 'github-hosted'
         with:
           shared-key: test-windows-latest-ddc-app
           save-if: false
@@ -380,6 +385,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev
       - uses: Swatinem/rust-cache@v2
+        if: runner.environment == 'github-hosted'
         with:
           shared-key: clippy
           save-if: ${{ github.ref == 'refs/heads/main' }}
@@ -409,6 +415,7 @@ jobs:
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
           rustup default "$RUST_TOOLCHAIN"
       - uses: Swatinem/rust-cache@v2
+        if: runner.environment == 'github-hosted'
         with:
           shared-key: macos-check
           save-if: ${{ github.ref == 'refs/heads/main' }}
