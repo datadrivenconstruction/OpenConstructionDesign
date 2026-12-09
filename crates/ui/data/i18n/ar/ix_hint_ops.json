@@ -1,0 +1,22 @@
+{
+ "ix.hint.rot_ray1": "تحديد الشعاع الأول",
+ "ix.hint.rot_center": "مركز دوران جديد",
+ "ix.hint.rot_ray2": "تحديد الشعاع الثاني",
+ "ix.hint.angle": "اكتب الزاوية",
+ "ix.hint.split_point": "قسّم هنا",
+ "ix.hint.split_dist": "اكتب المسافة من الطرف",
+ "ix.hint.split_parts": "اكتب عدد الأجزاء (2-100)",
+ "ix.hint.split_slab": "النقطة الثانية لخط القطع",
+ "ix.hint.arr_first": "نقطة البداية",
+ "ix.hint.arr_count": "اكتب العدد",
+ "ix.hint.arr_last": "النقطة الثانية أو الأخيرة",
+ "ix.hint.arr_center": "مركز الدوران",
+ "ix.hint.pick_done": "إنهاء الاختيار",
+ "ix.hint.start_point": "نقطة البداية",
+ "ix.hint.slab_loop": "انقر داخل حلقة جدران",
+ "ix.hint.slab_walls": "انقر على جدار من المحيط",
+ "ix.hint.slab_create": "إنشاء",
+ "ix.hint.slab_remove_last": "إزالة آخر جدار",
+ "ix.hint.edge_slope": "ميل الحافة تحت المؤشر",
+ "ix.hint.made_next": "انقر للتالي"
+}

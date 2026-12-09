@@ -1,0 +1,22 @@
+{
+ "ix.hint.rot_ray1": "ersten Strahl setzen",
+ "ix.hint.rot_center": "neuer Drehmittelpunkt",
+ "ix.hint.rot_ray2": "zweiten Strahl setzen",
+ "ix.hint.angle": "Winkel eingeben",
+ "ix.hint.split_point": "hier teilen",
+ "ix.hint.split_dist": "Abstand vom Ende eingeben",
+ "ix.hint.split_parts": "Anzahl der Abschnitte eingeben (2-100)",
+ "ix.hint.split_slab": "zweiter Punkt der Schnittlinie",
+ "ix.hint.arr_first": "Startpunkt",
+ "ix.hint.arr_count": "Anzahl eingeben",
+ "ix.hint.arr_last": "zweiter oder letzter Punkt",
+ "ix.hint.arr_center": "Drehmittelpunkt",
+ "ix.hint.pick_done": "Auswahl beenden",
+ "ix.hint.start_point": "Startpunkt",
+ "ix.hint.slab_loop": "in eine Wandschleife klicken",
+ "ix.hint.slab_walls": "Umrisswand anklicken",
+ "ix.hint.slab_create": "erstellen",
+ "ix.hint.slab_remove_last": "letzte Wand entfernen",
+ "ix.hint.edge_slope": "Neigung der Kante unter dem Cursor",
+ "ix.hint.made_next": "weiter per Klick"
+}

@@ -1,0 +1,22 @@
+{
+ "ix.hint.rot_ray1": "set the first ray",
+ "ix.hint.rot_center": "new rotation centre",
+ "ix.hint.rot_ray2": "set the second ray",
+ "ix.hint.angle": "type the angle",
+ "ix.hint.split_point": "split here",
+ "ix.hint.split_dist": "type the distance from the end",
+ "ix.hint.split_parts": "type the number of parts (2-100)",
+ "ix.hint.split_slab": "second point of the cut line",
+ "ix.hint.arr_first": "start point",
+ "ix.hint.arr_count": "type the count",
+ "ix.hint.arr_last": "second or last point",
+ "ix.hint.arr_center": "rotation centre",
+ "ix.hint.pick_done": "done picking",
+ "ix.hint.start_point": "start point",
+ "ix.hint.slab_loop": "click inside a wall loop",
+ "ix.hint.slab_walls": "click an outline wall",
+ "ix.hint.slab_create": "create",
+ "ix.hint.slab_remove_last": "remove the last wall",
+ "ix.hint.edge_slope": "slope of the edge under the cursor",
+ "ix.hint.made_next": "click for the next one"
+}
