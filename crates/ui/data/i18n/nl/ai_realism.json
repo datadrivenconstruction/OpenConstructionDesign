@@ -13,6 +13,7 @@
  "ai.realism.stirrup": "Wapeningsstaaf {0}: beugelhart-op-hart {1} mm valt buiten {2} tot {3} mm.",
  "ai.realism.stair_riser": "Trap {0}: optrede {1} mm valt buiten {2} tot {3} mm.",
  "ai.realism.stair_tread": "Trap {0}: aantrede {1} mm valt buiten {2} tot {3} mm.",
+ "ai.realism.stair_headroom": "Trap {0}: de vrije hoofdhoogte boven een trede is {1} mm, minder dan {2} mm. Maak een sparing in de vloer erboven over de trap (trapgat).",
  "ai.realism.floating": "{0} (een groep van {1} delen) hangt in de lucht: niets draagt het. Voeg een steun of een verbinding naar de grond of een constructie toe.",
  "ai.realism.solid_glass": "{0} is glas met een gemiddelde dikte van {1} mm ({2} m3 glas). Beglazing is een paneel of schaal van 6 tot 50 mm: gebruik een paneel of schaal met een opgegeven dikte in plaats van een massief lichaam.",
  "ai.realism.filled_block": "{0} is een massief blok met een gemiddelde dikte van {1} m ({2} m3). Een gebouwlichaam bestaat uit wanden, vloeren en schalen, niet uit massieve blokken: maak het hol of bouw het op uit vloeren en wanden.",

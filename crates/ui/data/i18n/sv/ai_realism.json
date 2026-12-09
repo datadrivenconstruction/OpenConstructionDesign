@@ -13,6 +13,7 @@
  "ai.realism.stirrup": "Armering {0}: bygelavstånd {1} mm ligger utanför {2} till {3} mm.",
  "ai.realism.stair_riser": "Trappa {0}: steghöjd {1} mm ligger utanför {2} till {3} mm.",
  "ai.realism.stair_tread": "Trappa {0}: steglängd {1} mm ligger utanför {2} till {3} mm.",
+ "ai.realism.stair_headroom": "Trappa {0}: fri höjd över ett steg är {1} mm, mindre än {2} mm. Öppna bjälklaget ovanför över loppet (trapphål).",
  "ai.realism.floating": "{0} (en grupp med {1} delar) hänger i luften: ingenting bär den. Lägg till ett stöd eller en förbindelse ner till marken eller en konstruktion.",
  "ai.realism.solid_glass": "{0} är glas med en medeltjocklek på {1} mm ({2} m3 glas). Glasning är en ruta eller ett skal på 6 till 50 mm: använd en panel eller ett skal med given tjocklek i stället för en solid kropp.",
  "ai.realism.filled_block": "{0} är ett fyllt block med en medeltjocklek på {1} m ({2} m3). En byggnadskropp består av väggar, bjälklag och skal, inte solida block: gör den ihålig eller bygg den av bjälklag och väggar.",

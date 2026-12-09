@@ -265,11 +265,43 @@ fn stirrup_spacing_stays_within_limits() {
 #[test]
 fn stair_riser_and_tread_limits() {
     let mk = |riser: f64, tread: f64| {
-        one(|i| i.stairs.push(Stair { key: key("stair", 1), riser, tread }))
+        one(|i| i.stairs.push(Stair { key: key("stair", 1), riser, tread, headroom: None }))
     };
     assert_eq!(analyze(&mk(0.17, 0.28)).len(), 0);
     assert_eq!(count(&mk(0.25, 0.28), K_RISER), 1);
     assert_eq!(count(&mk(0.17, 0.15), K_TREAD), 1);
+}
+
+#[test]
+fn stair_headroom_limit() {
+    let mk = |headroom: Option<(f64, f64)>| {
+        one(|i| i.stairs.push(Stair { key: key("stair", 1), riser: 0.17, tread: 0.28, headroom }))
+    };
+    assert_eq!(count(&mk(None), K_HEADROOM), 0);
+    assert_eq!(count(&mk(Some((2.2, HEADROOM))), K_HEADROOM), 0);
+    assert_eq!(count(&mk(Some((1.4, HEADROOM))), K_HEADROOM), 1);
+    assert_eq!(count(&mk(Some((2.2, 2.3))), K_HEADROOM), 1);
+}
+
+/// A stair up to a slab with no opening over its run hits the slab; an opening over the run
+/// frees it.
+#[test]
+fn a_stair_under_a_slab_without_an_opening_has_no_headroom() {
+    use crate::{LayerSpec, SlabSpec, StairSpec};
+    let build = |holes: Vec<Vec<(f64, f64)>>| {
+        let mut m = Model::open(":memory:").unwrap();
+        let l0 = m.add_level("L0", 0.0).unwrap();
+        let l1 = m.add_level("L1", 3.0).unwrap();
+        let st = m.add_slab_type("S200", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
+        let outer = vec![(0.0, 0.0), (8.0, 0.0), (8.0, 4.0), (0.0, 4.0)];
+        m.add_slab(&SlabSpec { level: l1, slab_type: st, offset: 0.0, outer, holes }).unwrap();
+        m.add_stair(&StairSpec::straight(l0, l1, (1.0, 2.0), 0.0)).unwrap();
+        m
+    };
+    let hits = |m: &Model| critique(m, &CheckScope::All).unwrap().iter().filter(|f| f.msg_key == K_HEADROOM).count();
+    assert_eq!(hits(&build(vec![])), 1);
+    let well = vec![(0.8, 1.2), (0.8, 2.8), (6.4, 2.8), (6.4, 1.2)];
+    assert_eq!(hits(&build(vec![well])), 0);
 }
 
 fn floating(parts: &[(i64, f64, f64)], supports: Vec<[f64; 6]>) -> Input {

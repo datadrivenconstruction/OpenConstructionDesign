@@ -13,6 +13,7 @@
  "ai.realism.stirrup": "Armering {0}: bøjlefordeling {1} mm er uden for {2} til {3} mm.",
  "ai.realism.stair_riser": "Trappe {0}: trinhøjde {1} mm er uden for {2} til {3} mm.",
  "ai.realism.stair_tread": "Trappe {0}: trin {1} mm er uden for {2} til {3} mm.",
+ "ai.realism.stair_headroom": "Trappe {0}: den frie højde over et trin er {1} mm, under {2} mm. Åbn dækket ovenover over løbet (trappehul).",
  "ai.realism.floating": "{0} (en gruppe på {1} dele) svæver i luften: intet bærer den. Tilføj en understøtning eller en forbindelse ned til jorden eller en konstruktion.",
  "ai.realism.solid_glass": "{0} er glas med en gennemsnitlig tykkelse på {1} mm ({2} m3 glas). Beglasning er en rude eller en skal på 6 til 50 mm: brug et panel eller en skal med en given tykkelse i stedet for et massivt legeme.",
  "ai.realism.filled_block": "{0} er en fyldt blok med en gennemsnitlig tykkelse på {1} m ({2} m3). En bygningskrop består af vægge, dæk og skaller, ikke massive blokke: gør den hul, eller opbyg den af dæk og vægge.",

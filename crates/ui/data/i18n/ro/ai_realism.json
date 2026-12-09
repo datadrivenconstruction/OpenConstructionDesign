@@ -13,6 +13,7 @@
  "ai.realism.stirrup": "Armătura {0}: distanța etrierilor {1} mm este în afara intervalului {2} până la {3} mm.",
  "ai.realism.stair_riser": "Scara {0}: contrapasul {1} mm este în afara intervalului {2} până la {3} mm.",
  "ai.realism.stair_tread": "Scara {0}: pasul {1} mm este în afara intervalului {2} până la {3} mm.",
+ "ai.realism.stair_headroom": "Scara {0}: înălțimea liberă deasupra unei trepte este de {1} mm, sub {2} mm. Deschideți placa de deasupra rampei (gol de scară).",
  "ai.realism.floating": "{0} (un grup de {1} piese) atârnă în aer: nimic nu îl susține. Adăugați un reazem sau o legătură până la sol sau la o structură.",
  "ai.realism.solid_glass": "{0} este sticlă cu grosime medie de {1} mm ({2} m3 de sticlă). Vitrajul este un panou sau o placă de 6–50 mm: folosiți un panou sau o coajă cu grosime dată în loc de un corp plin.",
  "ai.realism.filled_block": "{0} este un bloc plin cu grosime medie de {1} m ({2} m3). Corpul unei clădiri este format din pereți, planșee și învelișuri, nu din blocuri pline: faceți-l gol sau construiți-l din planșee și pereți.",

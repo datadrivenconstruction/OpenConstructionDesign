@@ -13,6 +13,7 @@
  "ai.realism.stirrup": "Tulangan {0}: jarak sengkang {1} mm di luar {2} sampai {3} mm.",
  "ai.realism.stair_riser": "Tangga {0}: tinggi antrede {1} mm di luar {2} sampai {3} mm.",
  "ai.realism.stair_tread": "Tangga {0}: lebar injakan {1} mm di luar {2} sampai {3} mm.",
+ "ai.realism.stair_headroom": "Tangga {0}: tinggi bebas di atas anak tangga adalah {1} mm, kurang dari {2} mm. Buka pelat di atasnya sepanjang lintasan tangga (lubang tangga).",
  "ai.realism.floating": "{0} (grup {1} bagian) melayang di udara: tidak ada yang menopangnya. Tambahkan tumpuan atau sambungan ke tanah atau struktur.",
  "ai.realism.solid_glass": "{0} adalah kaca dengan ketebalan rata-rata {1} mm ({2} m3 kaca). Kaca bangunan berupa panel atau cangkang setebal 6–50 mm: gunakan panel atau cangkang dengan ketebalan tertentu, bukan benda pejal.",
  "ai.realism.filled_block": "{0} adalah blok padat dengan ketebalan rata-rata {1} m ({2} m3). Badan bangunan terdiri dari dinding, pelat, dan cangkang, bukan blok padat: buat berongga atau susun dari pelat dan dinding.",

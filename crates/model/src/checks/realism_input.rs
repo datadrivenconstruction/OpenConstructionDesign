@@ -556,12 +556,66 @@ fn stairs(m: &Model, inp: &mut Input) {
         .query_map([], |r| r.get(0))
         .map(|r| r.flatten().collect())
         .unwrap_or_default();
+    if ids.is_empty() {
+        return;
+    }
+    let slabs = slab_meshes(m);
+    let need = m.stair_norm("").ok().and_then(|n| n.headroom_min).unwrap_or(super::realism::HEADROOM);
     for id in ids {
         if let Ok(s) = m.stair_layout(id) {
             let key = ("stair".to_string(), id);
-            inp.stairs.push(Stair { key, riser: s.riser, tread: s.tread });
+            let headroom = headroom(&s, &slabs).map(|h| (h, need));
+            inp.stairs.push(Stair { key, riser: s.riser, tread: s.tread, headroom });
         }
     }
+}
+
+fn slab_meshes(m: &Model) -> Vec<ddc_geom::mesh::Mesh> {
+    let Ok(mut st) = m.db.prepare("SELECT id FROM slab ORDER BY id") else { return vec![] };
+    let ids: Vec<i64> = st
+        .query_map([], |r| r.get(0))
+        .map(|r| r.flatten().collect())
+        .unwrap_or_default();
+    ids.into_iter().filter_map(|id| m.slab_mesh(id).ok()).collect()
+}
+
+/// Smallest clear height from the centre of a tread up to slab faces over it. The slab meshes
+/// carry their holes and shafts, so a tread under an opening meets no face.
+fn headroom(s: &ddc_geom::stair::Stair, slabs: &[ddc_geom::mesh::Mesh]) -> Option<f64> {
+    let mut best: Option<f64> = None;
+    for f in &s.flights {
+        let side = f.right() * (f.width / 2.0);
+        for i in 0..f.treads() {
+            let c = f.start + side + f.dir * (s.tread * (i as f64 + 0.5));
+            let walk = f.z0 + s.riser * (i + 1) as f64;
+            for z in slabs.iter().flat_map(|m| faces_over(m, (c.x, c.y))) {
+                let h = z - walk;
+                if h > 0.01 && !best.is_some_and(|b| b <= h) {
+                    best = Some(h);
+                }
+            }
+        }
+    }
+    best
+}
+
+/// Heights where faces of `m` cross the vertical through `p`.
+fn faces_over(m: &ddc_geom::mesh::Mesh, p: (f64, f64)) -> Vec<f64> {
+    let mut out = vec![];
+    for t in &m.triangles {
+        let [a, b, c] = t.map(|i| m.positions[i as usize]);
+        let d = (b.y - c.y) * (a.x - c.x) + (c.x - b.x) * (a.y - c.y);
+        if d.abs() < 1e-12 {
+            continue; // a vertical face
+        }
+        let u = ((b.y - c.y) * (p.0 - c.x) + (c.x - b.x) * (p.1 - c.y)) / d;
+        let v = ((c.y - a.y) * (p.0 - c.x) + (a.x - c.x) * (p.1 - c.y)) / d;
+        let w = 1.0 - u - v;
+        if u >= -1e-9 && v >= -1e-9 && w >= -1e-9 {
+            out.push(u * a.z + v * b.z + w * c.z);
+        }
+    }
+    out
 }
 
 #[cfg(test)]

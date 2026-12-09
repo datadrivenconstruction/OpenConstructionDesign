@@ -13,6 +13,7 @@
  "ai.realism.stirrup": "Raudoite {0}: pystysidejaon {1} mm on alueen {2}–{3} mm ulkopuolella.",
  "ai.realism.stair_riser": "Porras {0}: nousu {1} mm on alueen {2}–{3} mm ulkopuolella.",
  "ai.realism.stair_tread": "Porras {0}: askelma {1} mm on alueen {2}–{3} mm ulkopuolella.",
+ "ai.realism.stair_headroom": "Porras {0}: vapaa korkeus askelman yläpuolella on {1} mm, alle {2} mm. Avaa yläpuolinen laatta syöksyn kohdalta (porrasaukko).",
  "ai.realism.floating": "{0} (ryhmä, jossa on {1} osaa) leijuu ilmassa: mikään ei kanna sitä. Lisää tuki tai liitos maahan tai rakenteeseen.",
  "ai.realism.solid_glass": "{0} on lasia, jonka keskipaksuus on {1} mm ({2} m3 lasia). Lasitus on 6–50 mm:n paneeli tai kuori: käytä tietyn paksuista paneelia tai kuorta umpikappaleen sijaan.",
  "ai.realism.filled_block": "{0} on täytetty lohko, jonka keskipaksuus on {1} m ({2} m3). Rakennuksen runko koostuu seinistä, laatoista ja kuorista, ei umpilohkoista: tee siitä ontto tai rakenna se laatoista ja seinistä.",

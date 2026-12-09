@@ -13,6 +13,7 @@
  "ai.realism.stirrup": "A(z) {0} betonacél: a kengyelosztás {1} mm, {2} és {3} mm között kell legyen.",
  "ai.realism.stair_riser": "{0} lépcső: a lépcsőfok magassága {1} mm, {2} és {3} mm között kell legyen.",
  "ai.realism.stair_tread": "{0} lépcső: a lépcsőfok mélysége {1} mm, {2} és {3} mm között kell legyen.",
+ "ai.realism.stair_headroom": "{0} lépcső: a szabad belmagasság egy fok felett {1} mm, kevesebb mint {2} mm. Nyissa meg a felette lévő födémet a kar felett (lépcsőnyílás).",
  "ai.realism.floating": "A(z) {0} ({1} részből álló csoport) a levegőben lóg: semmi sem tartja. Adjon hozzá támaszt vagy kapcsolatot a talajig vagy egy szerkezetig.",
  "ai.realism.solid_glass": "A(z) {0} üveg, átlagos vastagsága {1} mm ({2} m3 üveg). Az üvegezés 6–50 mm-es tábla vagy héj: tömör test helyett adott vastagságú panelt vagy héjat használjon.",
  "ai.realism.filled_block": "A(z) {0} tömör tömb, átlagos vastagsága {1} m ({2} m3). Az épülettest falakból, födémekből és héjakból áll, nem tömör blokkokból: tegye üreggé, vagy építse födémekből és falakból.",

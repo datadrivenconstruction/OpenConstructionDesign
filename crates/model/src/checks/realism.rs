@@ -44,6 +44,8 @@ pub const STIRRUP_SPACING: (f64, f64) = (0.05, 0.30);
 pub const COVER_FLOOR: f64 = 0.015;
 /// Stair limits, m (planning defaults, not a code claim).
 pub const RISER: (f64, f64) = (0.10, 0.20);
+/// Clear height over every tread of a stair up to the slab above when the country names none, m.
+pub const HEADROOM: f64 = 2.0;
 pub const TREAD: (f64, f64) = (0.22, 0.40);
 /// Glazing thicker than this (mean thickness, twice volume over surface) is a solid block, m.
 pub const GLASS_MAX: f64 = 0.1;
@@ -178,6 +180,9 @@ pub struct Stair {
     pub key: ElKey,
     pub riser: f64,
     pub tread: f64,
+    /// Smallest clear height over a tread to a slab above it and the height required;
+    /// `None` when no slab covers a tread.
+    pub headroom: Option<(f64, f64)>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -219,6 +224,7 @@ pub const K_COVER: &str = "ai.realism.cover";
 pub const K_STIRRUP: &str = "ai.realism.stirrup";
 pub const K_RISER: &str = "ai.realism.stair_riser";
 pub const K_TREAD: &str = "ai.realism.stair_tread";
+pub const K_HEADROOM: &str = "ai.realism.stair_headroom";
 pub const K_FLOAT: &str = "ai.realism.floating";
 pub const K_GLASS: &str = "ai.realism.solid_glass";
 pub const K_BULK: &str = "ai.realism.filled_block";
@@ -226,10 +232,10 @@ pub const K_SIZE: &str = "ai.realism.part_size";
 pub const K_OUTSIDE: &str = "ai.realism.outside_outline";
 
 /// Every message key of the pure rules.
-pub const KEYS: [&str; 19] = [
+pub const KEYS: [&str; 20] = [
     K_BENT, K_RADIUS, K_AXIS, K_TINY, K_SLIVER, K_PLATE, K_BOLT_D, K_BOLT_HOLE, K_BOLT_EDGE,
     K_BOLT_PITCH, K_COVER, K_STIRRUP, K_RISER, K_TREAD, K_FLOAT, K_GLASS, K_BULK, K_SIZE,
-    K_OUTSIDE,
+    K_OUTSIDE, K_HEADROOM,
 ];
 
 fn name(k: &ElKey) -> String {
@@ -690,6 +696,16 @@ fn rule_stair(inp: &Input, out: &mut Vec<Issue>) {
                     Some(Measure::new(mm(v), mm(limit), "mm")),
                 ));
             }
+        }
+        if let Some((h, need)) = s.headroom.filter(|(h, need)| *h + 1e-9 < *need) {
+            out.push(issue(
+                Severity::Error,
+                vec![s.key.clone()],
+                None,
+                K_HEADROOM,
+                vec![("name", name(&s.key)), ("value", txt(h)), ("min", txt(need))],
+                Some(Measure::new(mm(h), mm(need), "mm")),
+            ));
         }
     }
 }

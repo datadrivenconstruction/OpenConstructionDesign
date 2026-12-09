@@ -13,6 +13,7 @@
  "ai.realism.stirrup": "Rebar {0}: stirrup spacing {1} mm is outside {2} to {3} mm.",
  "ai.realism.stair_riser": "Stair {0}: riser {1} mm is outside {2} to {3} mm.",
  "ai.realism.stair_tread": "Stair {0}: tread {1} mm is outside {2} to {3} mm.",
+ "ai.realism.stair_headroom": "Stair {0}: the clear height over a tread is {1} mm, under {2} mm. Open the slab above over the run (a stair well).",
  "ai.realism.floating": "{0} (a group of {1} parts) hangs in the air: nothing carries it. Add a support or a connection down to the ground or a structure.",
  "ai.realism.solid_glass": "{0} is glass with a mean thickness of {1} mm ({2} m3 of glass). Glazing is a pane or a shell of 6 to 50 mm: use a panel or shell of a given thickness instead of a solid body.",
  "ai.realism.filled_block": "{0} is a filled block with a mean thickness of {1} m ({2} m3). A building body is made of walls, slabs and shells, not solid blocks: make it hollow or build it from slabs and walls.",

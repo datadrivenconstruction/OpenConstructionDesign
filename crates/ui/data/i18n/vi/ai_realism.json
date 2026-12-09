@@ -13,6 +13,7 @@
  "ai.realism.stirrup": "Thép {0}: khoảng cách đai {1} mm nằm ngoài khoảng {2} đến {3} mm.",
  "ai.realism.stair_riser": "Cầu thang {0}: chiều cao bậc {1} mm nằm ngoài khoảng {2} đến {3} mm.",
  "ai.realism.stair_tread": "Cầu thang {0}: chiều rộng mặt bậc {1} mm nằm ngoài khoảng {2} đến {3} mm.",
+ "ai.realism.stair_headroom": "Cầu thang {0}: chiều cao thông thủy trên bậc là {1} mm, dưới {2} mm. Hãy mở sàn phía trên dọc vế thang (lỗ cầu thang).",
  "ai.realism.floating": "{0} (nhóm {1} phần) lơ lửng trong không khí: không có gì đỡ nó. Hãy thêm gối đỡ hoặc liên kết xuống đất hoặc kết cấu.",
  "ai.realism.solid_glass": "{0} là kính có độ dày trung bình {1} mm ({2} m3 kính). Kính ốp là tấm hoặc vỏ dày 6–50 mm: hãy dùng tấm hoặc vỏ có độ dày xác định thay vì khối đặc.",
  "ai.realism.filled_block": "{0} là khối đặc có độ dày trung bình {1} m ({2} m3). Thân công trình gồm tường, sàn và vỏ, không phải khối đặc: hãy làm rỗng hoặc dựng bằng sàn và tường.",

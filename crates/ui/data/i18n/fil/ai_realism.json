@@ -13,6 +13,7 @@
  "ai.realism.stirrup": "Rebar {0}: ang spacing ng stirrup na {1} mm ay labas sa {2} hanggang {3} mm.",
  "ai.realism.stair_riser": "Hagdan {0}: ang riser na {1} mm ay labas sa {2} hanggang {3} mm.",
  "ai.realism.stair_tread": "Hagdan {0}: ang tread na {1} mm ay labas sa {2} hanggang {3} mm.",
+ "ai.realism.stair_headroom": "Hagdan {0}: ang malayang taas sa ibabaw ng baitang ay {1} mm, mas mababa sa {2} mm. Buksan ang slab sa itaas sa ibabaw ng takbo (butas ng hagdan).",
  "ai.realism.floating": "Ang {0} (grupo ng {1} bahagi) ay nakasabit sa hangin: walang sumusuporta. Magdagdag ng suporta o koneksyon pababa sa lupa o istruktura.",
  "ai.realism.solid_glass": "Ang {0} ay salamin na may average na kapal na {1} mm ({2} m3 ng salamin). Ang glazing ay panel o shell na 6 hanggang 50 mm: gumamit ng panel o shell na may takdang kapal sa halip na solidong katawan.",
  "ai.realism.filled_block": "Ang {0} ay punong bloke na may average na kapal na {1} m ({2} m3). Ang katawan ng gusali ay binubuo ng mga dingding, slab at shell, hindi solidong bloke: gawin itong guwang o buuin mula sa mga slab at dingding.",

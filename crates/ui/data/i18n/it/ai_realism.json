@@ -13,6 +13,7 @@
  "ai.realism.stirrup": "Ferro d'armatura {0}: passo delle staffe {1} mm fuori da {2} a {3} mm.",
  "ai.realism.stair_riser": "Scala {0}: alzata {1} mm fuori da {2} a {3} mm.",
  "ai.realism.stair_tread": "Scala {0}: pedata {1} mm fuori da {2} a {3} mm.",
+ "ai.realism.stair_headroom": "Scala {0}: l'altezza libera sopra un gradino è di {1} mm, meno di {2} mm. Aprite il solaio sopra la rampa (vano scala).",
  "ai.realism.floating": "{0} (un gruppo di {1} parti) è sospeso in aria: nulla lo sostiene. Aggiungi un appoggio o un collegamento a terra o a una struttura.",
  "ai.realism.solid_glass": "{0} è vetro con spessore medio di {1} mm ({2} m3 di vetro). Una vetrata è un pannello o un guscio da 6 a 50 mm: usare un pannello o un guscio di spessore definito invece di un solido pieno.",
  "ai.realism.filled_block": "{0} è un blocco pieno con spessore medio di {1} m ({2} m3). Il corpo di un edificio è fatto di pareti, solai e gusci, non di blocchi pieni: renderlo cavo o costruirlo con solai e pareti.",

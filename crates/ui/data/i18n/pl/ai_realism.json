@@ -13,6 +13,7 @@
  "ai.realism.stirrup": "Pręt {0}: rozstaw strzemion {1} mm jest poza zakresem {2}–{3} mm.",
  "ai.realism.stair_riser": "Schody {0}: podstopnica {1} mm jest poza zakresem {2}–{3} mm.",
  "ai.realism.stair_tread": "Schody {0}: stopień {1} mm jest poza zakresem {2}–{3} mm.",
+ "ai.realism.stair_headroom": "Schody {0}: wysokość w świetle nad stopniem wynosi {1} mm, mniej niż {2} mm. Wykonaj otwór w stropie nad biegiem (otwór schodowy).",
  "ai.realism.floating": "{0} (grupa z {1} części) wisi w powietrzu: nic go nie podtrzymuje. Dodaj podporę lub połączenie z gruntem albo konstrukcją.",
  "ai.realism.solid_glass": "{0} to szkło o średniej grubości {1} mm ({2} m3 szkła). Przeszklenie to tafla lub powłoka o grubości 6–50 mm: użyj panelu lub powłoki o zadanej grubości zamiast bryły pełnej.",
  "ai.realism.filled_block": "{0} to pełny blok o średniej grubości {1} m ({2} m3). Bryła budynku składa się ze ścian, stropów i powłok, a nie z pełnych bloków: zrób ją pustą lub zbuduj ze stropów i ścian.",

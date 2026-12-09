@@ -13,6 +13,7 @@
  "ai.realism.stirrup": "Armadura {0}: la separación de estribos de {1} mm está fuera de {2} a {3} mm.",
  "ai.realism.stair_riser": "Escalera {0}: la contrahuella de {1} mm está fuera de {2} a {3} mm.",
  "ai.realism.stair_tread": "Escalera {0}: la huella de {1} mm está fuera de {2} a {3} mm.",
+ "ai.realism.stair_headroom": "Escalera {0}: la altura libre sobre un peldaño es de {1} mm, menos de {2} mm. Abra la losa superior sobre el tramo (vano de escalera).",
  "ai.realism.floating": "{0} (un grupo de {1} piezas) está suspendido en el aire: nada lo sostiene. Añada un apoyo o una conexión hasta el suelo o una estructura.",
  "ai.realism.solid_glass": "{0} es vidrio con un espesor medio de {1} mm ({2} m3 de vidrio). Un acristalamiento es un panel o una lámina de 6 a 50 mm: use un panel o una lámina de espesor dado en lugar de un sólido.",
  "ai.realism.filled_block": "{0} es un bloque macizo con un espesor medio de {1} m ({2} m3). Un edificio se compone de muros, losas y láminas, no de bloques macizos: hágalo hueco o constrúyalo con losas y muros.",

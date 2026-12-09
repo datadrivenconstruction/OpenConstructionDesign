@@ -13,6 +13,7 @@
  "ai.realism.stirrup": "Bewehrung {0}: Bügelabstand {1} mm liegt außerhalb von {2} bis {3} mm.",
  "ai.realism.stair_riser": "Treppe {0}: Steigung {1} mm liegt außerhalb von {2} bis {3} mm.",
  "ai.realism.stair_tread": "Treppe {0}: Auftritt {1} mm liegt außerhalb von {2} bis {3} mm.",
+ "ai.realism.stair_headroom": "Treppe {0}: Die lichte Kopfhöhe über einer Stufe beträgt {1} mm, weniger als {2} mm. Öffnen Sie die Decke darüber über dem Lauf (Treppenloch).",
  "ai.realism.floating": "{0} (eine Gruppe aus {1} Teilen) hängt in der Luft: nichts trägt sie. Eine Auflagerung oder Verbindung bis zum Boden oder zu einer Tragstruktur ergänzen.",
  "ai.realism.solid_glass": "{0} ist Glas mit einer mittleren Dicke von {1} mm ({2} m3 Glas). Verglasung ist eine Scheibe oder Schale von 6 bis 50 mm: Verwenden Sie ein Paneel oder eine Schale mit vorgegebener Dicke statt eines Vollkörpers.",
  "ai.realism.filled_block": "{0} ist ein Vollblock mit einer mittleren Dicke von {1} m ({2} m3). Ein Gebäudekörper besteht aus Wänden, Decken und Schalen, nicht aus Vollblöcken: Machen Sie ihn hohl oder bauen Sie ihn aus Decken und Wänden.",
