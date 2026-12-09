@@ -237,13 +237,13 @@ mep.circuits	api	edit_circuit	circuit editor window; property edits
 mep.room_loads	api	room_loads	room heating and cooling loads as room parameters
 mep.conduit	api	create_elements:mep	draw conduit run
 mep.connect	api	elem_set:mep_run.link_end	connect run end (link_start or link_end; a device port by the tool)
-mep.device	gap	m.mep_place	place device on run
+mep.device	api	place_fixtures	place device on run
 mep.disconnect	api	elem_set:mep_run.link_end	disconnect run end (link_start or link_end open; a device port by the tool)
 mep.duct	api	create_elements:mep	draw duct run
 mep.equipment	api	create_elements:comp	place equipment component
 mep.fitting	select	-	selects fittings touching selected runs
-mep.fixture	gap	m.mep_place	place fixture on run
-mep.light	gap	m.mep_place	place light on run
+mep.fixture	api	place_fixtures	place fixture on run
+mep.light	api	place_fixtures	place light on run
 mep.pipe	api	create_elements:mep	draw pipe run
 mep.route	api	route_mep	auto-route MEP network with sizing and variants
 mep.system	dialog	-	system manager window
