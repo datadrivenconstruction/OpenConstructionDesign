@@ -1760,6 +1760,7 @@ fn slab_column_and_beam_quantities_carry_the_standard_names() {
         end_ext: 0.0,
         join_start: BeamJoin::Auto,
         join_end: BeamJoin::Butt,
+        top_level: None,
     })
     .unwrap();
     let (t, _) = export_ifc_with(&m, &opts(IfcSchema::Ifc4)).unwrap();
