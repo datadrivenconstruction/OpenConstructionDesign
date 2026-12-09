@@ -388,6 +388,7 @@ fn handle_close(a: &mut EditorApp, ctx: &egui::Context) {
         return;
     }
     if close_requested(a) {
+        crate::session_log::note("close-held", "waits for a running save or the unsaved-changes prompt");
         ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
     }
 }
@@ -885,6 +886,8 @@ fn finish_open(a: &mut EditorApp, o: Opened) {
         return;
     }
     after_swap(a);
+    let how = if read_only { " (read only)" } else if recovered { " (recovered copy)" } else { "" };
+    crate::session_log::note("open", &format!("{}{how}", path.display()));
     a.welcome_closed = true;
     // the project opens in the view of the chosen focus (3D, plan, data, AI)
     a.default_view();
@@ -914,6 +917,7 @@ fn finish_open(a: &mut EditorApp, o: Opened) {
 
 fn open_failed(a: &mut EditorApp, e: ProjectError, j: &OpenJob) {
     let path = j.path.as_path();
+    crate::session_log::note("open-failed", &format!("{}: {e}", path.display()));
     match e {
         ProjectError::Locked(p) => a.project_ui.notice = Some(Notice::Locked(p)),
         ProjectError::Newer { found, supported } => {

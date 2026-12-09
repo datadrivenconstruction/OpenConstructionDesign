@@ -286,6 +286,7 @@ pub mod viewport;
 pub mod wall_edit;
 pub mod wall_pick;
 pub mod wall_tool;
+pub mod session_log;
 pub mod win;
 pub mod win_geom;
 
