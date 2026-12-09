@@ -206,8 +206,7 @@ fn assign_of(
             query::Val::Metres(n.as_f64().ok_or_else(|| format!("bad number for {}: {}; give a finite number of metres", fmt::text(key), n))?)
         }
         J::String(s) => {
-            // only a note's text is multi-line
-            let s = if k == "text" { fmt::visible_lines(s) } else { fmt::visible(s) };
+            let s = fmt::visible(s);
             let shorthand = || query::is_length(&k).then(|| rel_value::parse(&s));
             query::rel(&k, &s)
                 .or_else(|| shorthand().flatten())
