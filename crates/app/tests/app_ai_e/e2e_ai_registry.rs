@@ -425,12 +425,13 @@ fn modify_scenario(id: &str, wall: i64, level: i64) -> Vec<Script> {
         "set_project_units" => json!({"length_unit": "ft"}),
         "set_view_visibility" => json!({"view": format!("level:{level}"), "category": "wall", "visible": false}),
         "set_view_crop" => json!({"view": format!("level:{level}"), "crop": [0.0, 0.0, 5.0, 5.0]}),
+        "save_view3d" => json!({"name": "Corner", "target": [5.0, 3.0, 1.5], "distance": 14.0}),
         "set_value_source" => json!({"ref": format!("level:{level}"), "name": "elevation",
             "url": "https://example.com/survey.pdf", "page": 3, "quote": "FFL 0.00", "confidence": 0.9}),
         _ => return vec![],
     };
     let mut a = json!({"title": id, "target": w});
-    if id.ends_with("_level") || id.starts_with("set_view_") || id == "set_value_source" || id == "set_georef" || id == "set_project_units" {
+    if id.ends_with("_level") || id.starts_with("set_view_") || id == "save_view3d" || id == "set_value_source" || id == "set_georef" || id == "set_project_units" {
         a = json!({"title": id});
     }
     for (k, v) in args.as_object().unwrap() {
