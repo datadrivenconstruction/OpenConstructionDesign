@@ -93,7 +93,7 @@ Every interactive command is one row below, with one of these kinds.
 | `arch.opening` | api | `create_elements:opening` | void opening in wall |
 | `arch.railing` | gap | `m.add_railing` | railing by path |
 | `arch.ramp` | gap | `m.add_ramp` | ramp by path |
-| `arch.refplane` | gap | `m.add_ref_plane` | reference plane |
+| `arch.refplane` | api | `create_elements:ref_plane` | reference plane |
 | `arch.roof` | api | `create_elements:roof` | roof by loop |
 | `arch.roof_barrel` | gap | `m.add_barrel_roof` | barrel roof dialog |
 | `arch.roof_edges` | dialog |  | roof edge elements list/properties |
@@ -109,7 +109,7 @@ Every interactive command is one row below, with one of these kinds.
 | `arch.roof_unjoin` | api | `elem_set:roof.join` | unjoins roofs (join none) |
 | `arch.room` | api | `create_elements:room` | room by point |
 | `arch.room_auto` | api | `place_rooms` | places rooms in all closed loops |
-| `arch.room_sep` | gap | `m.add_room_sep` | room separator line |
+| `arch.room_sep` | api | `create_elements:room_sep` | room separator line |
 | `arch.section` | api | `create_section` | section view definition |
 | `arch.shaft` | api | `create_elements:shaft` | shaft by loop |
 | `arch.skylight` | api | `elem_set:roof.edges` | skylight on roof (an edges row) |
@@ -133,7 +133,7 @@ Every interactive command is one row below, with one of these kinds.
 | `arch.wall_room` | api | `create_elements:wall` | four walls by rectangle |
 | `arch.wall_sweep` | api | `elem_set:wall.sweeps` | wall sweep (a sweeps row) |
 | `arch.window` | api | `create_elements:window` | window on wall click |
-| `arch.zone` | gap | `m.add_zone` | zone from rooms |
+| `arch.zone` | api | `create_elements:zone` | zone from rooms |
 | `browser.row_delete` | api | `delete_elements` | deletes level/view/element row |
 | `browser.row_open` | nav |  | opens level/view/tab from browser |
 | `browser.row_rename` | gap | `m.update_level` | renames level/view/type row |
@@ -421,7 +421,7 @@ Every interactive command is one row below, with one of these kinds.
 | `str.at_grids` | api | `create_elements:column` | columns at grid intersections |
 | `str.beam` | api | `create_elements:beam` | draw structural beam |
 | `str.beam_system` | gap | `m.add_beam_system` | create beam system |
-| `str.brace` | gap | `m.add_brace` | draw brace |
+| `str.brace` | api | `create_elements:brace` | draw brace |
 | `str.column` | api | `create_elements:column` | place structural column |
 | `str.footing` | api | `create_elements:iso_footing` | place isolated footing |
 | `str.footing_all` | api | `place_footings` | footings under all columns |
@@ -434,12 +434,12 @@ Every interactive command is one row below, with one of these kinds.
 | `str.rebar_host` | session |  | starts the pick of another host for bar sets |
 | `str.rebar_schedule` | dialog |  | opens rebar schedule window |
 | `str.rebar_toggle` | view |  | show/hide rebar |
-| `str.refplane` | gap | `m.add_ref_plane` | alias arch.refplane; reference plane |
+| `str.refplane` | api | `create_elements:ref_plane` | alias arch.refplane; reference plane |
 | `str.slab` | api | `create_elements:floor` | structural slab from sketch |
 | `str.slab_edge` | gap | `m.add_sweep` | slab edge sweep |
 | `str.slab_opening` | api | `create_elements:host_opening` | opening in slab via sketch |
 | `str.strip_footing` | api | `create_elements:strip_footing` | strip footing under walls |
-| `str.truss` | gap | `m.add_truss` | create truss |
+| `str.truss` | api | `create_elements:truss` | create truss |
 | `str.wall` | api | `create_elements:wall` | structural wall tool |
 | `struct.beam_pick` | api | `create_elements:beam` | beams from picked linework |
 | `ui.accent.azure` | view |  | switches the accent colour |
