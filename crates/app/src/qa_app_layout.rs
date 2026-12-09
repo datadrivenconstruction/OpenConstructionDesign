@@ -169,6 +169,9 @@ fn problems(lang: Lang, screen: (f32, f32), id: Option<&str>) -> BTreeSet<String
         // but the skip is reported with the window, so a dialog wrongly over a panel shows
         let Some(at) = at else {
             let cover = ctx.layer_id_at(clip.center());
+            for (n, i) in [("fields", egui::Id::new("ddc.table.fields")), ("dlg_fields", egui::Id::new(("ddc.dialog", "sch.fields"))), ("choice", egui::Id::new("ddc.table.choice"))] {
+                eprintln!("QALID {n} {:?}", egui::LayerId::new(egui::Order::Middle, i));
+            }
             let order: Vec<egui::LayerId> = ctx.memory(|m| m.layer_ids().collect());
             for l in order {
                 let st = egui::AreaState::load(&ctx, l.id);
