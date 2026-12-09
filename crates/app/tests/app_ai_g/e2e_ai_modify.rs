@@ -566,6 +566,11 @@ fn spiked_floor() -> (Editor, i64) {
         db.execute("INSERT INTO slab_vertex VALUES (?1,0,?2,?3,?4)", rusqlite::params![s, i as i64, p.0, p.1])
             .unwrap();
     }
+    // quantities as an undo recomputes them from the saved outline, so the hash round-trips
+    let n = spiked.len();
+    let twice: f64 = (0..n).map(|i| spiked[i].0 * spiked[(i + 1) % n].1 - spiked[(i + 1) % n].0 * spiked[i].1).sum();
+    let area = twice.abs() / 2.0;
+    db.execute("UPDATE slab_qty SET area=?2, volume=?2*0.2 WHERE slab=?1", rusqlite::params![s, area]).unwrap();
     (ed, s)
 }
 
