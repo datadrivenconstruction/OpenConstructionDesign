@@ -575,6 +575,7 @@ pub fn release_held(snaps: &[SnapInfo]) -> usize {
 pub fn install_crash_handler(folder: Option<PathBuf>) {
     let prev = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
+        crate::session_log::note_nowait("panic", &info.to_string());
         if let Some(d) = &folder {
             let _ = std::fs::create_dir_all(d);
             let ms = SystemTime::now()

@@ -376,7 +376,7 @@ pub fn data_dir() -> Option<PathBuf> {
     ddc_ai::profile::default_data_dir()
 }
 
-/// Startup log, rewritten on each launch; failures to write are ignored.
+/// Startup log, appended by each launch (see `session_log::open_startup`); failures to write are ignored.
 pub struct StartupLog {
     file: Option<std::fs::File>,
     pub path: Option<PathBuf>,
@@ -385,18 +385,8 @@ pub struct StartupLog {
 impl StartupLog {
     pub fn open() -> Self {
         let path = data_dir().map(|d| d.join("logs").join("startup.log"));
-        // a relaunch after a device loss keeps the lost session's lines
-        let keep = std::env::var_os("DDC_GFX_RESETS").is_some();
-        let file = path.as_ref().and_then(|p| {
-            std::fs::create_dir_all(p.parent()?).ok()?;
-            std::fs::OpenOptions::new()
-                .create(true)
-                .write(true)
-                .append(keep)
-                .truncate(!keep)
-                .open(p)
-                .ok()
-        });
+        // earlier runs stay readable: a self-closed window is diagnosed after the next start
+        let file = path.as_deref().and_then(crate::session_log::open_startup);
         Self { file, path }
     }
 

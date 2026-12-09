@@ -1585,6 +1585,8 @@ impl Core {
         // kernel loops of the tool see a Cancel from the task card
         let ran = ddc_geom::cancel::scope(&ctl.token(), || run(self, args, cx));
         super::tool_progress::end(&self.tools_now);
+        // the tool name only: arguments may hold user text
+        crate::session_log::note("ai", &format!("{name}: {}", if ran.is_ok() { "ok" } else { "failed" }));
         match ran {
             Ok(Done { reply, mut images }) => {
                 self.flagged += reply.flagged;

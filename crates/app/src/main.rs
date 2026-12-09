@@ -522,6 +522,9 @@ fn main() -> Result<(), String> {
             &std::env::args().collect::<Vec<_>>(),
             ddc_app::shell::settings_win::system_lang(),
         ));
+        if let Some(p) = ddc_app::session_log::start(&argv1) {
+            log.line(&format!("session journal: {}", p.display()));
+        }
         let ed = Editor::start_project().map_err(|e| e.to_string())?;
         let d2 = desc.clone();
         let r = eframe::run_native(
@@ -580,6 +583,11 @@ fn main() -> Result<(), String> {
                 Ok(Box::new(Boot { steps, dark }))
             }),
         );
+        // no-op after the window's own exit line; else the window never came up
+        ddc_app::session_log::exit(&match &r {
+            Ok(()) => "event loop ended".to_owned(),
+            Err(e) => format!("window failed on {desc}: {e}"),
+        });
         if let Err(e) = r {
             log.line(&format!("window failed on {desc}: {e}"));
             if wgpu_env().is_none() && i + 1 < n {
@@ -711,6 +719,7 @@ impl Window {
     /// The device is gone: nothing can be drawn any more, so save, hand over and leave.
     fn device_lost(&mut self, reason: &str) -> ! {
         StartupLog::append(&format!("graphics failure mid-session: {reason}"));
+        ddc_app::session_log::exit(&format!("graphics device lost: {reason}"));
         let ctx = self.4.as_ref().map(|l| l.1).unwrap_or_default();
         // the start counts as survived: a loss is no driver crash at start
         self.3 = None;
@@ -742,6 +751,8 @@ impl Drop for Window {
         }
         // last: it waits for threads, and everything above must be on disk by then
         ddc_app::ai::shutdown();
+        let how = if std::thread::panicking() || self.2 == u64::MAX { "after a crash" } else { "normal" };
+        ddc_app::session_log::exit(&format!("window closed ({how})"));
     }
 }
 
@@ -776,6 +787,9 @@ impl eframe::App for Window {
         // before the first picture is shown, so nobody has moved or resized the window yet
         if self.2 == 0 && ddc_app::win_geom::take_fresh() {
             fit_fresh_window(ctx);
+        }
+        if self.2 < 600 {
+            ddc_app::session_log::watch::install();
         }
         self.2 += 1;
         if self.2 % 30 == 0 {
