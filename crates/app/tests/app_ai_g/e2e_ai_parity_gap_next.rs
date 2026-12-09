@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! A ramp, a railing on a path and a beam system made by the assistant end as the tools make
+//! them: the model of the assistant's Apply equals the model a twin gets from the tool's clicks.
+
+use crate::e2e_ai_common::*;
+use crate::e2e_common::{assert_same, count, dump_except};
+use ddc_app::editor::Editor;
+use ddc_app::tools::{arm, Kind};
+use ddc_app::wall_tool::{Event, Key};
+use ddc_geom::v2;
+use ddc_ui::i18n::Lang;
+use serde_json::{json, Value as J};
+
+/// Four walls on the ground level and an upper level for a ramp to climb to; the two levels.
+fn fixture() -> (Editor, i64, i64) {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let l0 = ed.level;
+    let l1 = add_level(&mut ed, "Upper", 3.0);
+    for (a, b) in [((0.0, 0.0), (6.0, 0.0)), ((6.0, 0.0), (6.0, 4.0)), ((6.0, 4.0), (0.0, 4.0)), ((0.0, 4.0), (0.0, 0.0))] {
+        add_wall(&mut ed, l0, a, b);
+    }
+    ed.reload().unwrap();
+    (ed, l0, l1)
+}
+
+fn click(ed: &mut Editor, x: f64, y: f64) {
+    ed.handle(Event::Move(v2(x, y)));
+    ed.handle(Event::Click(v2(x, y)));
+}
+
+/// create_elements is a draft, its Apply one undo step, and the model ends where `hand` leaves a twin.
+fn same_as_tool(cat: &str, item: impl Fn(i64, i64) -> J, hand: impl Fn(&mut Editor)) {
+    let (mut ed, l0, l1) = fixture();
+    let before = live_hash(&ed.model);
+    let args = json!({"title": "New", "cat": cat, "level": l0, "items": [item(l0, l1)]});
+    let (mut s, provider) = run(&mut ed, vec![tool("create_elements", args)]);
+    let results = tool_results(&provider);
+    assert_eq!(results.len(), 1, "{cat}: {results:?}");
+    assert!(!results[0].1, "{cat}: {}", results[0].0);
+    assert_eq!(live_hash(&ed.model), before, "{cat}: a draft never touches the model");
+    apply_and_check(&mut s, &mut ed);
+
+    let (mut twin, _, _) = fixture();
+    let n = count(&twin.model, cat);
+    hand(&mut twin);
+    assert_eq!(count(&twin.model, cat), n + 1, "{cat}: the tool made nothing: {:?}", twin.status);
+    assert_same(&dump_except(&ed.model, NOT_MODEL), &dump_except(&twin.model, NOT_MODEL), cat);
+}
+
+#[test]
+fn a_ramp_made_by_the_ai_matches_the_ramp_tool() {
+    same_as_tool("ramp", |_, l1| json!({"path": [[1.0, 6.0], [6.0, 6.0]], "top_level": l1}), |ed| {
+        arm(ed, Kind::Ramp, Lang::En);
+        click(ed, 1.0, 6.0);
+        click(ed, 6.0, 6.0);
+        ed.handle(Event::Key(Key::Enter));
+    });
+}
+
+#[test]
+fn a_railing_on_a_path_made_by_the_ai_matches_the_railing_tool() {
+    same_as_tool("railing", |_, _| json!({"path": [[1.0, 6.0, 0.0], [6.0, 6.0, 0.0]]}), |ed| {
+        arm(ed, Kind::Railing, Lang::En);
+        click(ed, 1.0, 6.0);
+        click(ed, 6.0, 6.0);
+        ed.handle(Event::Key(Key::Enter));
+    });
+}
+
+#[test]
+fn a_beam_system_made_by_the_ai_matches_the_beam_system_tool() {
+    let ring = json!([[0.0, 0.0], [6.0, 0.0], [6.0, 4.0], [0.0, 4.0]]);
+    same_as_tool("beam_system", move |_, _| json!({"ring": ring, "z": 3.0, "spacing": 1.2}), |ed| {
+        arm(ed, Kind::BeamSystem, Lang::En);
+        for (x, y) in [(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)] {
+            click(ed, x, y);
+        }
+        ed.handle(Event::Key(Key::Enter));
+    });
+}
