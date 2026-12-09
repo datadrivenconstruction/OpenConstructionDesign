@@ -1,6 +1,8 @@
 {
  "type_cat.kind.ramp": "Rampy",
  "type_cat.kind.footing": "Základové patky",
+ "type_cat.kind.strip_footing": "Pásové základy",
+ "type_cat.kind.raft": "Základové desky",
  "cmd.wall_types.library": "Knihovna typů stěn",
  "cmd.wall_types.library.desc": "Typy stěn s počtem použití: upravit, kopírovat z jiného projektu, archivovat nepoužité.",
  "cmd.wall_types.swap": "Změnit typ stěny",

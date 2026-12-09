@@ -105,5 +105,7 @@
  "type_cat.replace": "タイプを置換",
  "type_cat.kind.ramp": "スロープ",
  "type_cat.kind.footing": "独立基礎",
+ "type_cat.kind.strip_footing": "布基礎",
+ "type_cat.kind.raft": "基礎スラブ",
  "type_cat.search": "タイプを検索"
 }

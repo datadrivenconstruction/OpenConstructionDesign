@@ -1,6 +1,8 @@
 {
  "type_cat.kind.ramp": "رمپ‌ها",
  "type_cat.kind.footing": "پی‌های منفرد",
+ "type_cat.kind.strip_footing": "پی‌های نواری",
+ "type_cat.kind.raft": "دال‌های پی",
  "cmd.wall_types.library": "کتابخانهٔ انواع دیوار",
  "cmd.wall_types.library.desc": "انواع دیوار با تعداد استفاده: ویرایش، کپی از پروژهٔ دیگر، بایگانی انواع استفاده‌نشده.",
  "cmd.wall_types.swap": "تعویض نوع دیوار",

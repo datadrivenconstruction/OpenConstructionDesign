@@ -381,6 +381,8 @@ pub enum TypeKind {
     /// Ramp and isolated footing types share `elem_type` too.
     Ramp,
     IsoFooting,
+    StripFooting,
+    Raft,
 }
 
 /// Instance table, its type column and the kind of type it refers to: every table whose rows
@@ -399,6 +401,8 @@ const INSTANCE_TYPES: &[(&str, &str, TypeKind)] = &[
     ("curtain_wall", "etype", TypeKind::Curtain),
     ("ramp", "etype", TypeKind::Ramp),
     ("iso_footing", "etype", TypeKind::IsoFooting),
+    ("strip_footing", "etype", TypeKind::StripFooting),
+    ("raft", "etype", TypeKind::Raft),
 ];
 
 /// Other rows that use a type but are not its instances (a system or an assembly that lays out
@@ -413,7 +417,7 @@ const OTHER_USERS: &[(&str, &str, TypeKind)] = &[
 ];
 
 impl TypeKind {
-    pub const ALL: [TypeKind; 9] = [
+    pub const ALL: [TypeKind; 11] = [
         TypeKind::Wall,
         TypeKind::Slab,
         TypeKind::Member,
@@ -423,6 +427,8 @@ impl TypeKind {
         TypeKind::Curtain,
         TypeKind::Ramp,
         TypeKind::IsoFooting,
+        TypeKind::StripFooting,
+        TypeKind::Raft,
     ];
 
     /// The type table.
@@ -436,7 +442,9 @@ impl TypeKind {
             | TypeKind::Railing
             | TypeKind::Curtain
             | TypeKind::Ramp
-            | TypeKind::IsoFooting => "elem_type",
+            | TypeKind::IsoFooting
+            | TypeKind::StripFooting
+            | TypeKind::Raft => "elem_type",
         }
     }
 
@@ -448,6 +456,8 @@ impl TypeKind {
             TypeKind::Curtain => Some("curtain_wall"),
             TypeKind::Ramp => Some("ramp"),
             TypeKind::IsoFooting => Some("iso_footing"),
+            TypeKind::StripFooting => Some("strip_footing"),
+            TypeKind::Raft => Some("raft"),
             _ => None,
         }
     }
@@ -475,6 +485,8 @@ impl TypeKind {
             TypeKind::Curtain => "curtain_wall_type_assign",
             TypeKind::Ramp => "ramp_type_assign",
             TypeKind::IsoFooting => "iso_footing_type_assign",
+            TypeKind::StripFooting => "strip_footing_type_assign",
+            TypeKind::Raft => "raft_type_assign",
         }
     }
 
@@ -650,7 +662,9 @@ impl Model {
             | TypeKind::Railing
             | TypeKind::Curtain
             | TypeKind::Ramp
-            | TypeKind::IsoFooting => self.op("elem_type_dup", |db| {
+            | TypeKind::IsoFooting
+            | TypeKind::StripFooting
+            | TypeKind::Raft => self.op("elem_type_dup", |db| {
                 db.execute(
                     "INSERT INTO elem_type(kind, name) SELECT kind, ?2 FROM elem_type WHERE id=?1",
                     params![t.id, name],

@@ -1,6 +1,8 @@
 {
  "type_cat.kind.ramp": "Rampas",
  "type_cat.kind.footing": "Zapatas aisladas",
+ "type_cat.kind.strip_footing": "Zapatas corridas",
+ "type_cat.kind.raft": "Losas de cimentación",
  "cmd.wall_types.library": "Biblioteca de tipos de muro",
  "cmd.wall_types.library.desc": "Tipos de muro con su número de usos: editar, copiar desde otro proyecto, archivar los no usados.",
  "cmd.wall_types.swap": "Cambiar tipo de muro",

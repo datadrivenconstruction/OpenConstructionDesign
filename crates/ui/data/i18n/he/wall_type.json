@@ -1,6 +1,8 @@
 {
  "type_cat.kind.ramp": "רמפות",
  "type_cat.kind.footing": "יסודות בודדים",
+ "type_cat.kind.strip_footing": "יסודות רציפים",
+ "type_cat.kind.raft": "רצפות יסוד",
  "cmd.wall_types.library": "ספריית סוגי קירות",
  "cmd.wall_types.library.desc": "סוגי קירות עם מספר השימושים שלהם: ערוך, העתק מפרויקט אחר, העבר לארכיון סוגים שאינם בשימוש.",
  "cmd.wall_types.swap": "החלף סוג קיר",

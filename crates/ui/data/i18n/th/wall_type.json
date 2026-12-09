@@ -1,6 +1,8 @@
 {
  "type_cat.kind.ramp": "ทางลาด",
  "type_cat.kind.footing": "ฐานรากเดี่ยว",
+ "type_cat.kind.strip_footing": "ฐานรากแถบ",
+ "type_cat.kind.raft": "พื้นฐานราก",
  "cmd.wall_types.library": "คลังประเภทผนัง",
  "cmd.wall_types.library.desc": "ประเภทผนังพร้อมจำนวนการใช้งาน: แก้ไข คัดลอกจากโครงการอื่น และเก็บประเภทที่ไม่ได้ใช้",
  "cmd.wall_types.swap": "สลับประเภทผนัง",

@@ -103,6 +103,8 @@
   "type_cat.kind.curtain": "Curtain walls",
   "type_cat.kind.ramp": "Ramps",
   "type_cat.kind.footing": "Isolated footings",
+  "type_cat.kind.strip_footing": "Strip footings",
+  "type_cat.kind.raft": "Foundation slabs",
   "type_cat.search": "Search types",
   "type_cat.empty": "No types",
   "type_cat.empty_hint": "Nothing matches the search.",

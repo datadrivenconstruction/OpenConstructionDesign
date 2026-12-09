@@ -103,6 +103,8 @@
  "type_cat.kind.curtain": "Навесные стены",
  "type_cat.kind.ramp": "Пандусы",
  "type_cat.kind.footing": "Отдельные фундаменты",
+ "type_cat.kind.strip_footing": "Ленточные фундаменты",
+ "type_cat.kind.raft": "Фундаментные плиты",
  "type_cat.search": "Поиск типов",
  "type_cat.empty": "Типов нет",
  "type_cat.empty_hint": "Под поиск ничего не подходит.",

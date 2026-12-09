@@ -1,6 +1,8 @@
 {
  "type_cat.kind.ramp": "Panduslar",
  "type_cat.kind.footing": "Alohida poydevorlar",
+ "type_cat.kind.strip_footing": "Lentali poydevorlar",
+ "type_cat.kind.raft": "Asos plitalari",
  "cmd.wall_types.library": "Devor turlari kutubxonasi",
  "cmd.wall_types.library.desc": "Devor turlari va ulardan foydalanish soni: tahrirlash, boshqa loyihadan nusxalash, ishlatilmaganlarini arxivlash.",
  "cmd.wall_types.swap": "Devor turini almashtirish",

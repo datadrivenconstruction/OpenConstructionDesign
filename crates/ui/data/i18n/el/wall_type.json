@@ -1,6 +1,8 @@
 {
  "type_cat.kind.ramp": "Ράμπες",
  "type_cat.kind.footing": "Μεμονωμένα πέδιλα",
+ "type_cat.kind.strip_footing": "Λωρίδες θεμελίωσης",
+ "type_cat.kind.raft": "Πλάκες θεμελίωσης",
  "cmd.wall_types.library": "Βιβλιοθήκη τύπων τοίχων",
  "cmd.wall_types.library.desc": "Τύποι τοίχων με το πλήθος χρήσεων: επεξεργασία, αντιγραφή από άλλο έργο, αρχειοθέτηση αχρησιμοποίητων.",
  "cmd.wall_types.swap": "Αλλαγή τύπου τοίχου",
