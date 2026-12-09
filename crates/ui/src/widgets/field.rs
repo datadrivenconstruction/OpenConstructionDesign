@@ -878,11 +878,13 @@ pub(crate) fn fit_width(asked: f32, widest_text: f32, room: f32) -> f32 {
 }
 
 fn widest_label(ui: &Ui, th: &Theme, items: &[&str], cur: &str) -> f32 {
+    // the closed control sets its text in the Button style, not the Body one
+    let font = egui::TextStyle::Button.resolve(ui.style());
     items
         .iter()
         .copied()
         .chain(std::iter::once(cur))
-        .map(|t| ui.painter().layout_no_wrap(t.to_owned(), th.font(Role::Body), th.sem().text_primary).size().x)
+        .map(|t| ui.painter().layout_no_wrap(t.to_owned(), font.clone(), th.sem().text_primary).size().x)
         .fold(0.0, f32::max)
 }
 
@@ -966,7 +968,9 @@ pub fn dropdown_shown(
             ui.spacing_mut().icon_spacing = space::XS;
             // a truncated text is cut to the room left, then framed: keep the frame within `w`.
             // The frame already insets the text by the padding, so no padding is taken here.
-            ui.set_max_width(ui.available_width().min(w).max(0.0));
+            // the frame is `w` wide whatever the host left (the combo's minimum width), so the
+            // text room is counted from `w`, not from a row's last few points
+            ui.set_max_width(w);
             // chevron glyph 12 in a 16 slot (spec 2.8)
             ui.spacing_mut().icon_width = 16.0;
             ui.spacing_mut().combo_width = w;
