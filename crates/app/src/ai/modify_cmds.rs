@@ -1037,5 +1037,16 @@ pub fn convert_meshes(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
         return Err(bad("min_confidence", "needs a number from 0.3 to 1"));
     }
     let keep = flag(a, "keep_source", true)?;
-    add_op(c, a, cx, PlanOp::Tool(ToolAct::ConvertMeshes { meshes, min_conf, keep }))
+    let asked = meshes.len();
+    let mut done = add_op(c, a, cx, PlanOp::Tool(ToolAct::ConvertMeshes { meshes, min_conf, keep }))?;
+    // a mesh with no fit stays a mesh: say how many
+    let made = serde_json::from_str::<J>(&done.reply.text)
+        .ok()
+        .and_then(|v| v["created"].as_array().map(Vec::len))
+        .unwrap_or(asked);
+    if made < asked {
+        let why = format!("{} of {asked} meshes could not be converted and stay meshes", asked - made);
+        done.reply.text = with_field(&done.reply.text, "warnings", &why);
+    }
+    Ok(done)
 }
