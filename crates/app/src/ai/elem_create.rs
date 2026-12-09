@@ -30,7 +30,7 @@ const KINDS: &[(&str, &[&str])] = &[
     ("raft", &["ring", "thickness", "edge_width", "edge_depth", "top_offset"]),
     ("brace", &["a", "b", "type"]),
     ("truss", &["a", "b", "type", "web_type", "height", "panels", "web", "chord"]),
-    ("beam_system", &["ring", "holes", "type", "z", "spacing"]),
+    ("beam_system", &["ring", "holes", "type", "z", "spacing", "layout", "count"]),
     ("ref_plane", &["name", "a", "b"]),
     ("room_sep", &["a", "b"]),
     ("zone", &["name", "rooms"]),
@@ -79,7 +79,7 @@ pub fn fields(word: &str) -> Option<J> {
         "raft" => &["ring [[x,y],...]", "thickness (0.4)", "edge_width, edge_depth: edge beam (0, 0)", "top_offset (0)"],
         "brace" => &["a [x,y,z]", "b [x,y,z]", "type member type name"],
         "truss" => &["a [x,y,z]", "b [x,y,z]", "type chord member type name", "web_type", "height (1.5)", "panels (6)", "web pratt|howe|warren", "chord flat|pitched"],
-        "beam_system" => &["ring [[x,y],...]", "holes", "type member type name", "z (0)", "spacing (1)"],
+        "beam_system" => &["ring [[x,y],...]", "holes", "type member type name (as the tool)", "z (0)", "spacing (1.2)", "layout max_equal|fixed_start|fixed_center|fixed_count (max_equal)", "count (fixed_count)"],
         "zone" => &["name (empty: numbered as the zone tool does)", "rooms [room refs]"],
         "ref_plane" => &["name (empty: numbered as the tool does)", "a [x,y]", "b [x,y]"],
         "rebar_set" => &[
@@ -543,7 +543,9 @@ fn place(m: &mut Model, table: &str, o: &J) -> Result<i64, Error> {
                     up.map(|l| l.0).ok_or_else(|| bad("a ramp needs top_level: no level stands above its own".into()))?
                 }
             };
-            m.add_ramp(&RampSpec::new(level, Some(top), outline("path")?))
+            let mut s = RampSpec::new(level, Some(top), outline("path")?);
+            (s.slope, s.landing, s.max_run) = crate::tools::ramp_numbers(m);
+            m.add_ramp(&s)
         }
         "iso_footing" => {
             let column = o["column"].as_i64();
@@ -660,20 +662,28 @@ fn place(m: &mut Model, table: &str, o: &J) -> Result<i64, Error> {
         }
         "beam_system" => {
             let (ring, holes) = (outline("ring")?, rings(&o["holes"]).map_err(bad)?);
-            let (z, spacing) = (num("z", 0.0)?, size("spacing", 1.0)?);
-            let member_type = member(m, o, "type", STEEL)?;
+            let (z, spacing) = (num("z", 0.0)?, size("spacing", 1.2)?);
+            let default = crate::tools::structx::types(crate::tools::Kind::BeamSystem).remove(0);
+            let member_type = member(m, o, "type", &default)?;
+            let count = o["count"].as_u64().unwrap_or(5) as usize;
+            let layout = match word(o, "layout", "max_equal")? {
+                w @ ("max_equal" | "fixed_start" | "fixed_center" | "fixed_count") => BeamLayout::parse_with(w, count),
+                w => return Err(unknown("layout", w, "max_equal, fixed_start, fixed_center, fixed_count")),
+            };
+            // the tool's outline runs counter-clockwise and measures from its first edge
+            let (ring, first) = crate::tools::structx::ccw_first(&ring.iter().map(|p| v2(p.0, p.1)).collect::<Vec<_>>());
             m.add_beam_system(&BeamSystemSpec {
                 level,
                 member_type,
-                ring,
+                ring: ring.into_iter().map(|p| (p.x, p.y)).collect(),
                 holes,
-                start_edge: None,
+                start_edge: Some(first),
                 z,
                 angle: 0.0,
                 spacing,
-                layout: BeamLayout::parse_with("spacing", 0),
+                layout,
                 end_gap: 0.0,
-                zjust: Just::Center,
+                zjust: Just::Pos,
             })
         }
         "ref_plane" => match text_field(o, "name").map_err(Error::Invalid)?.trim() {
