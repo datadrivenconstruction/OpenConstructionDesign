@@ -776,8 +776,9 @@ fn convert(
             }
         }
     }
-    if class == "IFCPROPERTYSET" {
-        if let (Some(add), Some(Value::List(l))) = (e.extend.get(&id), a.get_mut(4)) {
+    if class == "IFCPROPERTYSET" || class == "IFCELEMENTQUANTITY" {
+        let at = if class == "IFCPROPERTYSET" { 4 } else { 5 };
+        if let (Some(add), Some(Value::List(l))) = (e.extend.get(&id), a.get_mut(at)) {
             l.extend(add.iter().map(|&p| Value::Ref(p)));
         }
     }
