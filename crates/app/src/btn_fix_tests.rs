@@ -192,3 +192,37 @@ fn fitting_button_selects_the_fittings_of_the_level_when_no_run_is_selected() {
     assert!(a.ed.selection.is_empty());
     assert!(a.ed.status.is_some());
 }
+
+#[test]
+fn section_box_never_switches_the_view_and_says_why() {
+    let mut a = app();
+    a.view3d = false;
+    a.run("view.section_box");
+    assert!(!a.view3d, "a view tool leaves the open view alone");
+    assert!(a.view.section_box.is_none());
+    assert!(toast_has(&a, "cmd_buttons.sbox.needs3d"));
+    a.view3d = true;
+    a.run("view.section_box");
+    assert!(a.view3d);
+    assert!(toast_has(&a, "cmd_buttons.sbox.on") || toast_has(&a, "cmd_buttons.sbox.off"));
+}
+
+#[test]
+fn a_view_command_that_changes_nothing_says_why() {
+    let mut a = app();
+    a.view3d = false;
+    a.run("view.plan");
+    assert!(toast_has(&a, "cmd_buttons.already_plan"));
+    a.run("view.3d");
+    assert!(a.view3d && !toast_has(&a, "cmd_buttons.already_3d"));
+    a.run("view.3d");
+    assert!(toast_has(&a, "cmd_buttons.already_3d"));
+}
+
+#[test]
+fn underlay_toggle_speaks_once() {
+    let mut a = app();
+    a.ed.status = None;
+    a.run("view.underlay");
+    assert!(a.ed.status.is_none(), "the toast is the one message");
+}
