@@ -308,17 +308,9 @@ pub fn wire(s: &ToolSpec) -> ToolSchema {
     }
 }
 
-fn load_tools_schema(mode: Mode, images: bool) -> ToolSchema {
-    // a group none of whose tools the mode allows (a read question has no use for the build
-    // groups) is not offered
-    let usable = |g: &&Group| {
-        catalog::catalog()
-            .iter()
-            .any(|s| g.tools.iter().any(|t| t == s.name) && catalog::allowed(s, mode, images) && tool_on(s.name))
-    };
-    let groups: Vec<&Group> = active_groups().into_iter().filter(usable).collect();
-    let names: Vec<&str> = groups.iter().map(|g| g.name.as_str()).collect();
-    let about: Vec<String> = groups
+fn load_tools_schema() -> ToolSchema {
+    let names: Vec<&str> = active_groups().iter().map(|g| g.name.as_str()).collect();
+    let about: Vec<String> = active_groups()
         .iter()
         .map(|g| format!("{} ({})", g.name, g.about))
         .collect();
@@ -389,19 +381,6 @@ fn shown(t: &&Topic) -> bool {
 fn names_of(kind: &str) -> String {
     let v: Vec<&str> = topics().iter().filter(shown).filter(|t| t.kind == kind).map(|t| t.name.as_str()).collect();
     v.join(", ")
-}
-
-/// A read question cannot run a script, so its `help` does not list the scripts and blocks;
-/// the topic `all` still does.
-fn help_for(mode: Mode) -> ToolSchema {
-    let mut h = help_schema();
-    if mode == Mode::ReadOnly {
-        h.description = format!(
-            "Full description and input of any tool. Topics (ask in any language, the names are English): notes: {}. A topic \"all\" lists every topic with its summary.",
-            names_of("note")
-        );
-    }
-    h
 }
 
 fn help_schema() -> ToolSchema {
@@ -531,8 +510,8 @@ pub fn chat_schemas(mode: Mode, images: bool, loaded: &BTreeSet<String>) -> Vec<
         .filter(|s| core().iter().any(|t| t == s.name))
         .map(wire)
         .collect();
-    out.push(load_tools_schema(mode, images));
-    out.push(help_for(mode));
+    out.push(load_tools_schema());
+    out.push(help_schema());
     for g in active_groups().into_iter().filter(|g| loaded.contains(&g.name)) {
         let of_g = |s: &&ToolSpec| g.tools.iter().any(|t| t == s.name);
         out.extend(catalog::catalog().iter().filter(ok).filter(of_g).map(wire));
