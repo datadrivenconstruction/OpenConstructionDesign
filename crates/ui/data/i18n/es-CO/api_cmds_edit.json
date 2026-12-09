@@ -15,6 +15,7 @@
  "api.cmd.delete_level": "Eliminar una planta",
  "api.cmd.place_rooms": "Colocar un espacio en cada región cerrada de una planta",
  "api.cmd.join_elements": "Unir, separar o cambiar las uniones de geometría",
+ "api.cmd.repeat_storey": "Repetir una planta en niveles nuevos",
  "api.cmd.place_footings": "Colocar una zapata bajo cada pilar de una planta",
  "api.cmd.create_terrain": "Crear un terreno a partir de puntos de levantamiento o de un plano inclinado",
  "api.cmd.edit_terrain": "Editar un terreno: agregar, mover o eliminar puntos topográficos, o definir su contorno",

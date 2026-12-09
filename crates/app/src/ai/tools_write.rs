@@ -43,6 +43,7 @@ pub const HANDLERS: [(&str, Handler); 79] = [
     ("flip_openings", super::modify_cmds::flip_openings),
     ("demolish_elements", super::modify_cmds::demolish_elements),
     ("join_elements", super::modify_cmds::join_elements),
+    ("repeat_storey", super::modify_cmds::repeat_storey),
     ("create_level", super::modify_cmds::create_level),
     ("edit_level", super::modify_cmds::edit_level),
     ("set_view_props", super::modify_cmds::set_view_props),
