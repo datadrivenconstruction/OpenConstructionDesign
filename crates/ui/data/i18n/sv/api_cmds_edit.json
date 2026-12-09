@@ -30,6 +30,7 @@
  "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
  "api.cmd.set_view_visibility": "Visa eller dölj en kategori i en vy",
  "api.cmd.set_view_crop": "Ange eller ta bort beskärningsområdet för en vy",
+ "api.cmd.save_view3d": "Spara en namngiven 3D-vy med kamera, stil och snittlåda, eller ta bort den",
  "api.cmd.set_view_props": "Ändra en vys skala, detaljnivå, vyområde, fjärrbeskärning eller mall",
  "api.cmd.create_section": "Skapa en sektionsvy längs en linje",
  "api.cmd.create_views": "Skapa fasader mot väderstrecken eller en kopia av ett blad"
