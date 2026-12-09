@@ -17476,6 +17476,180 @@
     },
     {
       "destructive": true,
+      "id": "save_view3d",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "caps": {
+            "description": "true fills the cut faces of the section box",
+            "type": "boolean"
+          },
+          "delete": {
+            "description": "true deletes the saved view with this name",
+            "type": "boolean"
+          },
+          "distance": {
+            "description": "Camera distance from the target in metres, above 0; default 12",
+            "type": "number"
+          },
+          "name": {
+            "description": "Name of the saved 3D view; a view with this name is replaced, a new name adds one",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "ortho": {
+            "description": "true for a parallel projection",
+            "type": "boolean"
+          },
+          "pitch": {
+            "description": "Camera elevation in degrees, -89 to 89; default 30",
+            "type": "number"
+          },
+          "section_box": {
+            "description": "[x0, y0, z0, x1, y1, z1] in metres: the clipping box of the view",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 6,
+            "type": "array"
+          },
+          "style": {
+            "description": "Visual style: shaded, shaded_plain, realistic, consistent, hidden_line, wireframe or xray; default shaded",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "target": {
+            "description": "[x, y, z] in metres the camera looks at; needed unless delete is true",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 3,
+            "type": "array"
+          },
+          "title": {
+            "description": "Item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "why": {
+            "description": "One-sentence reason, for the history",
+            "maxLength": 300,
+            "type": "string"
+          },
+          "yaw": {
+            "description": "Camera heading in degrees around the target; default -125 (south-west corner)",
+            "type": "number"
+          }
+        },
+        "required": [
+          "title",
+          "name"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: save a named 3D view with its camera (target, distance, heading, elevation, projection), visual style and optional section box, as Save view in the 3D view does; a name already saved is replaced, delete: true removes it. One undo step.",
+      "surface": "all",
+      "text": "api.cmd.save_view3d",
+      "version": 1
+    },
+    {
+      "destructive": true,
       "id": "set_view_crop",
       "input": {
         "additionalProperties": false,
