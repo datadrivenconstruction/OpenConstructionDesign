@@ -444,7 +444,9 @@ fn track_selection(app: &mut EditorApp, ctx: &egui::Context, area: egui::Rect) {
 pub fn note_typing(app: &mut EditorApp, ctx: &egui::Context) {
     let nr = ctx.cumulative_frame_nr();
     if app.quick.typing.0 != Some(nr) {
-        app.quick.typing = (Some(nr), ctx.wants_keyboard_input());
+        // a temporary dimension being typed also takes this frame's Enter
+        let dim = crate::sel_dims::typing().is_some() || app.ed.grip.typing.is_some();
+        app.quick.typing = (Some(nr), ctx.wants_keyboard_input() || dim);
     }
 }
 
@@ -825,6 +827,43 @@ mod tests {
         frame(&mut a, true, false);
         assert!(frame(&mut a, false, true).is_empty(), "the field takes this Enter");
         assert_eq!(frame(&mut a, false, true), ["app.repeat"], "Enter outside a field still repeats");
+    }
+
+    /// Enter that commits a temporary dimension does not also repeat the last command.
+    #[test]
+    fn enter_that_commits_a_temp_dimension_does_not_repeat() {
+        let mut a = app();
+        let ctx = egui::Context::default();
+        assert!(a.run("arch.wall"));
+        a.ed.set_mode(Mode::Select);
+        let mut frame = |a: &mut EditorApp, typing: bool, enter: bool| -> Vec<String> {
+            let mut events = vec![];
+            if enter {
+                for pressed in [true, false] {
+                    events.push(egui::Event::Key {
+                        key: egui::Key::Enter,
+                        physical_key: None,
+                        pressed,
+                        repeat: false,
+                        modifiers: egui::Modifiers::NONE,
+                    });
+                }
+            }
+            crate::sel_dims::set_typing(typing.then(|| (0, String::from("3000"))));
+            let mut fire = vec![];
+            let _ = ctx.run(egui::RawInput { events, ..Default::default() }, |c| {
+                fire.clear();
+                note_typing(a, c);
+                // the plan commits the typed value on this Enter before the shell keys run
+                crate::sel_dims::set_typing(None);
+                egui::CentralPanel::default().show(c, |_| {});
+                keys(a, c, &mut fire);
+            });
+            fire
+        };
+        frame(&mut a, false, false);
+        assert!(frame(&mut a, true, true).is_empty(), "the dimension takes this Enter");
+        assert_eq!(frame(&mut a, false, true), ["app.repeat"], "the next Enter repeats");
     }
 
     #[test]
