@@ -388,10 +388,10 @@ pub fn state(app: &mut EditorApp, which: &str) -> Result<(), String> {
             if which == "settings-simple" {
                 super::simple::VENDORS[0].apply(&mut p);
             } else {
-                super::simple::LocalServer::Ollama.apply(&mut p, "qwen3:8b");
+                super::simple::LocalServer::ALL[0].apply(&mut p, "chat-8b");
                 st.settings.show_found(vec![
-                    super::simple::Found { server: super::simple::LocalServer::Ollama, models: vec!["llama3.2:3b".into(), "qwen3:8b".into()] },
-                    super::simple::Found { server: super::simple::LocalServer::LmStudio, models: vec![] },
+                    super::simple::Found { server: super::simple::LocalServer::ALL[0], models: vec!["chat-3b".into(), "chat-8b".into()] },
+                    super::simple::Found { server: super::simple::LocalServer::ALL[1], models: vec![] },
                 ]);
             }
             st.profiles = vec![p];

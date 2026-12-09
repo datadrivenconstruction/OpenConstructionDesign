@@ -664,7 +664,7 @@ impl Settings {
             let mut p = connect::blank_profile(logic::profile_id(&ids), name);
             match vendor {
                 Some(v) => v.apply(&mut p),
-                None => simple::LocalServer::Ollama.apply(&mut p, ""),
+                None => simple::LocalServer::ALL[0].apply(&mut p, ""),
             }
             self.draft.push(p);
             self.sel = self.draft.len() - 1;
@@ -2049,12 +2049,12 @@ mod tests {
     #[test]
     fn a_saved_preset_connection_opens_simple_with_its_key_field() {
         let cat = ddc_ui::Catalog::new(ddc_ui::Lang::En);
-        let mut p = connect::blank_profile("c2".into(), "Mistral".into());
+        let mut p = connect::blank_profile("c2".into(), "Saved".into());
         simple::VENDORS[4].apply(&mut p);
         let (st, spans) = settings_spans(vec![p]);
         assert_eq!(st.settings.mode, simple::Mode::Simple);
         assert!(spans.iter().any(|t| *t == cat.t("ai.settings.key")));
-        assert!(spans.iter().any(|t| t == "Mistral"));
+        assert!(spans.iter().any(|t| t == simple::VENDORS[4].name));
     }
 
     #[test]
@@ -2067,17 +2067,17 @@ mod tests {
         s.pick_simple(&ctx, 5, &cat);
         assert_eq!(s.draft.len(), 2);
         assert_eq!(s.draft[0], custom, "a hand-made connection is never re-pointed");
-        assert_eq!(simple::vendor_of(&s.draft[1]).map(|v| v.id), Some("openai"));
+        assert_eq!(simple::vendor_of(&s.draft[1]).map(|v| v.id), Some(simple::VENDORS[5].id));
         assert_eq!(s.sel, 1);
         s.sel = 0;
         s.pick_simple(&ctx, 5, &cat);
         assert_eq!((s.draft.len(), s.sel), (2, 1));
-        // the untouched OpenAI draft goes; the Anthropic header survives the form's commit
+        // the untouched first draft goes; the version header survives the form's commit
         s.pick_simple(&ctx, 0, &cat);
         s.commit_form();
         assert_eq!(s.draft.len(), 2);
         assert_eq!(s.draft[0], custom);
-        assert_eq!(simple::vendor_of(&s.draft[1]).map(|v| v.id), Some("anthropic"));
+        assert_eq!(simple::vendor_of(&s.draft[1]).map(|v| v.id), Some(simple::VENDORS[0].id));
         // one with a typed key stays
         s.key = "typed".into();
         s.pick_simple(&ctx, 1, &cat);
@@ -2087,9 +2087,9 @@ mod tests {
     #[test]
     fn a_found_local_model_fills_the_connection() {
         let mut p = connect::blank_profile("l".into(), "L".into());
-        simple::LocalServer::Ollama.apply(&mut p, "");
+        simple::LocalServer::ALL[0].apply(&mut p, "");
         let mut s = Settings { draft: vec![p], ..Settings::default() };
-        s.use_local(simple::LocalServer::LmStudio, "phi");
+        s.use_local(simple::LocalServer::ALL[1], "phi");
         s.commit_form();
         assert_eq!(s.draft[0].base_url, "http://localhost:1234/v1");
         assert_eq!(s.draft[0].model, "phi");
