@@ -1056,7 +1056,7 @@ fn create_room() -> Schema {
         obj(vec![
             ("wall_side", opt(desc("Boundary side that hosts it: the edge facing that way (+y north); the longest of equals", enum_(&["north", "south", "east", "west"])))),
             ("wall_index", opt(desc("Instead of wall_side: the edge from point i to point i+1 of the outline (rect: 0 south, 1 east, 2 north, 3 west)", int_range(0, 63)))),
-            ("edge", opt(desc("Same as wall_index, as author_scene names it", int_range(0, 63)))),
+            ("edge", opt(desc("Alias of wall_index, the word author_scene uses", int_range(0, 63)))),
             ("preset", opt(desc(presets, enum_(names)))),
             ("width", opt(desc("Width in metres instead of the preset's", num()))),
             ("offset", opt(desc(what, num()))),

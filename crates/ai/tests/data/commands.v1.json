@@ -16259,7 +16259,7 @@
               "additionalProperties": false,
               "properties": {
                 "edge": {
-                  "description": "Same as wall_index, as author_scene names it",
+                  "description": "Alias of wall_index, the word author_scene uses",
                   "maximum": 63,
                   "minimum": 0,
                   "type": "integer"
@@ -16370,7 +16370,7 @@
               "additionalProperties": false,
               "properties": {
                 "edge": {
-                  "description": "Same as wall_index, as author_scene names it",
+                  "description": "Alias of wall_index, the word author_scene uses",
                   "maximum": 63,
                   "minimum": 0,
                   "type": "integer"
