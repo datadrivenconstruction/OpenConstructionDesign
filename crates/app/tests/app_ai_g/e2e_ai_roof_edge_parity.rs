@@ -138,6 +138,14 @@ fn a_wedge_with_a_drain_by_the_tool_and_by_the_assistant_is_the_same() {
 }
 
 #[test]
+fn a_slab_edge_by_the_tool_and_by_the_assistant_is_the_same() {
+    same("sweep", "floor", "edges", r#"[["slab_edge_200x450",0,0,0]]"#, 1, |ed, _, slab| {
+        ed.selection = vec![Sel::Slab(slab)];
+        assert!(exec(ed, Cmd::SlabEdge, &params()));
+    });
+}
+
+#[test]
 fn edges_read_back_and_a_row_left_out_is_deleted_in_one_step() {
     let (mut ed, roof, slab) = fixture();
     let all = r#"[["fascia","fascia_200",0,true,0,0],["soffit",0,0.02],["skylight",5,1,0.78,1.18,0.15]]"#;

@@ -257,3 +257,72 @@ pub fn tapers_set(m: &mut Model, slab: i64, t: &str) -> Result<(), Error> {
         Ok(())
     })
 }
+
+pub const SLAB_EDGES: &str = "edges are [[profile, height shift m, shift out m, shift up m],..] (only the profile is required); one left out is deleted";
+
+/// A sweep along the slab edge: profile, height shift, shift out, shift up.
+type Rim = (String, f64, f64, f64);
+
+fn rims(m: &Model, slab: i64) -> Result<Vec<(i64, Rim)>, Error> {
+    m.slab_rings(slab)?;
+    let mut out = vec![];
+    for sid in m.sweeps(None)? {
+        let s = m.sweep(sid)?;
+        if s.kind == SweepKind::SlabEdge && matches!(s.host, SweepHost::Slab(x) if x == slab) {
+            out.push((sid, (s.profile, s.z, s.dx, s.dy)));
+        }
+    }
+    Ok(out)
+}
+
+pub fn slab_edges_get(m: &Model, slab: i64) -> Result<String, Error> {
+    let rows = rims(m, slab)?.into_iter().map(|(_, r)| json!([r.0, r.1.put(), r.2.put(), r.3.put()])).collect();
+    Ok(J::Array(rows).to_string())
+}
+
+fn read_rim(r: &J, i: usize) -> Result<Rim, Error> {
+    let why = || Error::Invalid(format!("edge {}: {SLAB_EDGES}", i + 1));
+    let r = r.as_array().ok_or_else(why)?;
+    let profile = r.first().and_then(J::as_str).ok_or_else(why)?.to_string();
+    let n = |k: usize| match r.get(k) {
+        None => Ok(0.0),
+        Some(v) => v.as_f64().filter(|x| x.is_finite()).ok_or_else(why),
+    };
+    if r.len() > 4 {
+        return Err(why());
+    }
+    Ok((profile, n(1)?, n(2)?, n(3)?))
+}
+
+fn same_rim(a: &Rim, b: &Rim) -> bool {
+    a.0 == b.0 && near(a.1, b.1) && near(a.2, b.2) && near(a.3, b.3)
+}
+
+/// The edge sweeps of the slab become exactly `t`; rows that already exist stay untouched.
+pub fn slab_edges_set(m: &mut Model, slab: i64, t: &str) -> Result<(), Error> {
+    let v: J = serde_json::from_str(t.trim()).map_err(|_| Error::Invalid(format!("not a list: {SLAB_EDGES}")))?;
+    let rows = v.as_array().ok_or_else(|| Error::Invalid(SLAB_EDGES.into()))?;
+    let want: Vec<Rim> = rows.iter().enumerate().map(|(i, r)| read_rim(r, i)).collect::<Result<_, _>>()?;
+    let mut left: Vec<Option<&Rim>> = want.iter().map(Some).collect();
+    let mut gone = vec![];
+    for (id, r) in &rims(m, slab)? {
+        match left.iter_mut().find(|x| x.is_some_and(|x| same_rim(x, r))) {
+            Some(x) => *x = None,
+            None => gone.push(*id),
+        }
+    }
+    let new: Vec<Rim> = left.into_iter().flatten().cloned().collect();
+    if gone.is_empty() && new.is_empty() {
+        return Ok(());
+    }
+    one_step(m, "slab_edges", |m| {
+        for id in gone {
+            m.delete_sweep(id)?;
+        }
+        for (i, (profile, z, dx, dy)) in new.into_iter().enumerate() {
+            let s = SweepSpec { kind: SweepKind::SlabEdge, profile, host: SweepHost::Slab(slab), side: -1, z, dx, dy, material: None };
+            m.add_sweep(&s).map_err(|e| Error::Invalid(format!("new edge {}: {e}", i + 1)))?;
+        }
+        Ok(())
+    })
+}
