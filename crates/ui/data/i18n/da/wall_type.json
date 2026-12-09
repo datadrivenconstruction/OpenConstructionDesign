@@ -1,4 +1,6 @@
 {
+ "type_cat.kind.ramp": "Ramper",
+ "type_cat.kind.footing": "Punktfundamenter",
  "cmd.wall_types.library": "Vægtypebibliotek",
  "cmd.wall_types.library.desc": "Vægtyper med deres brugstal: redigér, kopiér fra et andet projekt, arkivér ubrugte.",
  "cmd.wall_types.swap": "Skift vægtype",

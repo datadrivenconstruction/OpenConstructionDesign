@@ -1,4 +1,6 @@
 {
+ "type_cat.kind.ramp": "Rampes",
+ "type_cat.kind.footing": "Semelles isolées",
  "cmd.wall_types.library": "Bibliothèque des types de mur",
  "cmd.wall_types.library.desc": "Types de mur avec leur nombre d'utilisations : modifier, copier depuis un autre projet, archiver les types inutilisés.",
  "cmd.wall_types.swap": "Remplacer le type de mur",

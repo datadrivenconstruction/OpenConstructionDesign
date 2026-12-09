@@ -1,4 +1,6 @@
 {
+ "type_cat.kind.ramp": "Mga rampa",
+ "type_cat.kind.footing": "Mga hiwalay na footing",
  "cmd.wall_types.library": "Library ng uri ng dingding",
  "cmd.wall_types.library.desc": "Mga uri ng dingding at bilang ng gamit: i-edit, kopyahin mula sa ibang proyekto, i-archive ang hindi ginagamit.",
  "cmd.wall_types.swap": "Palitan ang uri ng dingding",

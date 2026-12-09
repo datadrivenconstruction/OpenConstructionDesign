@@ -1,4 +1,6 @@
 {
+ "type_cat.kind.ramp": "Rámpák",
+ "type_cat.kind.footing": "Pontalapok",
  "cmd.wall_types.library": "Faltípus-könyvtár",
  "cmd.wall_types.library.desc": "Faltípusok használati számmal: szerkesztés, másolás másik projektből, a nem használt típusok archiválása.",
  "cmd.wall_types.swap": "Faltípus cseréje",

@@ -1,4 +1,6 @@
 {
+ "type_cat.kind.ramp": "র্যাম্প",
+ "type_cat.kind.footing": "বিচ্ছিন্ন ফুটিং",
  "cmd.wall_types.library": "দেওয়াল টাইপ লাইব্রেরি",
  "cmd.wall_types.library.desc": "ব্যবহারের সংখ্যাসহ দেওয়াল টাইপ: সম্পাদনা, অন্য প্রকল্প থেকে কপি, অব্যবহৃতগুলো আর্কাইভ।",
  "cmd.wall_types.swap": "দেওয়াল টাইপ বদলান",

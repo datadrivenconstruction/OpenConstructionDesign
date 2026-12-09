@@ -105,6 +105,8 @@ fn component_type(class: &str) -> bool {
             | "IFCGEOGRAPHICELEMENTTYPE"
             | "IFCSHADINGDEVICETYPE"
             | "IFCSTAIRTYPE"
+            | "IFCRAMPTYPE"
+            | "IFCFOOTINGTYPE"
     )
 }
 
@@ -124,6 +126,8 @@ fn component_type_2x3<'a>(class: &'a str, a: &mut Vec<Value>) -> &'a str {
         | "IFCGEOGRAPHICELEMENTTYPE"
         | "IFCSHADINGDEVICETYPE"
         | "IFCMEDICALDEVICETYPE"
+        | "IFCRAMPTYPE"
+        | "IFCFOOTINGTYPE"
         | "IFCSTAIRTYPE" => {
             a.push(Value::Enum("NOTDEFINED".into()));
             "IFCBUILDINGELEMENTPROXYTYPE"

@@ -1,4 +1,6 @@
 {
+ "type_cat.kind.ramp": "Налуу замууд",
+ "type_cat.kind.footing": "Тусгаарлагдсан суурь",
  "cmd.wall_types.library": "Ханын төрлийн сан",
  "cmd.wall_types.library.desc": "Ханын төрлүүд ашиглалтын тоотой: засах, өөр төслөөс хуулах, ашиглаагүйг архивлах.",
  "cmd.wall_types.swap": "Ханын төрлийг солих",
