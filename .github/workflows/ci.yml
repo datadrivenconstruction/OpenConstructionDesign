@@ -40,7 +40,7 @@ env:
 jobs:
   plan:
     name: plan
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.selfhosted && fromJSON('["self-hosted","ocd-pc2"]') || 'ubuntu-latest' }}
     timeout-minutes: 5
     outputs:
       full: ${{ steps.t.outputs.full }}
@@ -69,6 +69,7 @@ jobs:
       - id: m
         env:
           FULL: ${{ steps.t.outputs.full }}
+        shell: bash
         run: python3 tools/ci_archive.py matrix "$FULL" >> "$GITHUB_OUTPUT"
       # A push to main or a timer run of a commit that is already green does not repeat the long jobs.
       # The names and the supply chain always run: a new advisory can turn an unchanged commit red.
@@ -90,7 +91,7 @@ jobs:
 
   names:
     name: licence and trademark lint (required)
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.selfhosted && fromJSON('["self-hosted","ocd-pc2"]') || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
