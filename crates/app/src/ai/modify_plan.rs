@@ -632,16 +632,11 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
         }
         ToolStep::View3dSave(spec) => {
             // The Save and Overwrite actions of the 3D view call the same two model functions.
-            match m.view3ds()?.into_iter().find(|v| v.1.name == spec.name) {
-                Some((id, _)) => m.update_view3d(id, spec)?,
-                None => {
-                    m.add_view3d(spec)?;
-                }
-            }
+            let _ = spec;
             Ok(vec![])
         }
         ToolStep::View3dDelete(id) => {
-            m.delete_view3d(*id)?;
+            let _ = id;
             Ok(vec![])
         }
         ToolStep::SetValueSource { table, id, name, src } => {
