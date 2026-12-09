@@ -4,7 +4,7 @@
 //! the OS store; afterwards the form only knows whether one is stored. No `Debug` on this state.
 
 use super::kit::{self, space, Button, Dialog, DialogSize};
-use super::{connect, keys, logic, Action, Cx, PanelUi};
+use super::{connect, keys, logic, simple, Action, Cx, PanelUi};
 use crate::ai::{validate, AiError};
 use ddc_ai::gateway::ModelInfo;
 use ddc_ai::{
@@ -127,6 +127,11 @@ pub struct Settings {
     /// Keys found in an address that the store refused on load, by profile id. Memory only:
     /// Save stores them before any list is written, so a connection never loses its key.
     held: Vec<(String, String)>,
+    /// Simple or advanced page; chosen on open from the saved connections.
+    mode: simple::Mode,
+    /// Model servers found on this computer by the last search; `None`: not searched yet.
+    found: Option<Vec<simple::Found>>,
+    detect_job: Option<Receiver<Vec<simple::Found>>>,
 }
 
 fn key_field_id() -> egui::Id {
@@ -157,7 +162,7 @@ fn looks_for_models(preset: connect::Preset) -> bool {
 
 /// The model can chat and runs on this computer. Left out: models that only search, sort or do
 /// speech, and cloud models (tag `cloud` or `...-cloud`), which a local server passes on.
-fn chats_here(id: &str) -> bool {
+pub(super) fn chats_here(id: &str) -> bool {
     // long names count anywhere, short ones only as a whole word
     const LONG: [&str; 4] = ["embed", "minilm", "rerank", "whisper"];
     const SHORT: [&str; 4] = ["bge", "gte", "e5", "tts"];
@@ -320,6 +325,12 @@ impl Settings {
         self.plan_confirm = stored_text(m.ai_policy(validate::PlanCaps::KEYS[0]).ok().flatten(), mark);
         self.limit_err = [None; 5];
         self.consents = consents_of(m);
+        // a page only Advanced has (asked for by a script or left open last time) keeps it
+        self.mode = if self.tab == TAB_CONNECTIONS {
+            simple::mode_for(&self.draft)
+        } else {
+            simple::Mode::Advanced
+        };
         self.load_form();
     }
 
@@ -419,6 +430,8 @@ impl Settings {
         self.held.clear();
         self.loaded = false;
         self.job = None;
+        self.found = None;
+        self.detect_job = None;
         forget_key_field(ctx);
     }
 
@@ -527,6 +540,19 @@ impl Settings {
     }
 
     fn poll(&mut self) {
+        if let Some(rx) = &self.detect_job {
+            match rx.try_recv() {
+                Ok(f) => {
+                    self.found = Some(f);
+                    self.detect_job = None;
+                }
+                Err(mpsc::TryRecvError::Disconnected) => {
+                    self.found = Some(vec![]);
+                    self.detect_job = None;
+                }
+                Err(mpsc::TryRecvError::Empty) => {}
+            }
+        }
         let Some(rx) = &self.job else {
             return;
         };
@@ -604,6 +630,81 @@ impl Settings {
         if started.is_err() {
             self.job = None;
             self.outcome = Some(spawn_failed());
+        }
+    }
+}
+
+impl Settings {
+    /// Selects the simple connection of `choice` (a vendor index, or `VENDORS.len()` for this
+    /// computer), making one when there is none; a connection set up by hand is never changed.
+    fn pick_simple(&mut self, ctx: &egui::Context, choice: usize, cat: &ddc_ui::Catalog) {
+        self.commit_form();
+        // a provider tried and left without a key is not kept as a second connection
+        let left = self.draft.get(self.sel).is_some_and(|p| {
+            !self.saved.contains(&p.id) && simple::fits_simple(p) && self.key.is_empty()
+        });
+        if left {
+            self.draft.remove(self.sel);
+            self.sel = self.sel.min(self.draft.len().saturating_sub(1));
+        }
+        let vendor = simple::VENDORS.get(choice);
+        let hit = self.draft.iter().position(|p| {
+            simple::fits_simple(p)
+                && match vendor {
+                    Some(v) => simple::vendor_of(p).is_some_and(|x| x.id == v.id),
+                    None => connect::is_local(p) && simple::vendor_of(p).is_none(),
+                }
+        });
+        if let Some(i) = hit {
+            self.sel = i;
+            self.load_form();
+        } else {
+            let ids: Vec<String> = self.draft.iter().map(|p| p.id.clone()).collect();
+            let name = vendor.map_or_else(|| cat.t("ai.simple.local"), |v| v.name.to_string());
+            let mut p = connect::blank_profile(logic::profile_id(&ids), name);
+            match vendor {
+                Some(v) => v.apply(&mut p),
+                None => simple::LocalServer::Ollama.apply(&mut p, ""),
+            }
+            self.draft.push(p);
+            self.sel = self.draft.len() - 1;
+            self.load_form();
+        }
+        if vendor.is_none() && self.found.is_none() {
+            self.detect(ctx);
+        }
+    }
+
+    /// Looks for model servers on this computer only (loopback), off the UI thread.
+    fn detect(&mut self, ctx: &egui::Context) {
+        if self.detect_job.is_some() {
+            return;
+        }
+        let (tx, rx) = mpsc::channel();
+        self.detect_job = Some(rx);
+        self.found = None;
+        let ctx = ctx.clone();
+        let wake = ctx.clone();
+        let started = crate::jobs::spawn_guarded(
+            "ai-detect-local",
+            move || {
+                let _ = tx.send(simple::detect_with(simple::loopback_get, chats_here));
+                ctx.request_repaint();
+            },
+            move |_| wake.request_repaint(),
+        );
+        if started.is_err() {
+            self.detect_job = None;
+            self.found = Some(vec![]);
+        }
+    }
+
+    /// The selected connection now runs `model` on `server`.
+    fn use_local(&mut self, server: simple::LocalServer, model: &str) {
+        if let Some(p) = self.draft.get_mut(self.sel) {
+            server.apply(p, model);
+            self.headers.clear();
+            self.outcome = None;
         }
     }
 }
@@ -1248,6 +1349,19 @@ fn connections(
     if s.listed_from.as_deref() == s.draft.get(s.sel).map(|p| p.id.as_str()) && s.listed_from.is_some() {
         kit::caption(ui, th, &cat.t("ai.settings.from_list"));
     }
+    status_and_footer(ui, s, cx, ctx, acts, true);
+}
+
+/// The result lines and Save / Test; `list` adds the button that only reads the model list.
+fn status_and_footer(
+    ui: &mut Ui,
+    s: &mut Settings,
+    cx: &Cx<'_>,
+    ctx: &egui::Context,
+    acts: &mut Vec<Action>,
+    list: bool,
+) {
+    let (th, cat) = (cx.th, cx.cat);
     let missing = s.missing();
     let busy = s.job.is_some();
     let blocked = s.save_blocked();
@@ -1303,7 +1417,7 @@ fn connections(
         {
             s.spawn(ctx, false);
         }
-        if Button::quiet(&cat.t("ai.settings.list_models"))
+        if list && Button::quiet(&cat.t("ai.settings.list_models"))
             .enabled(!busy && !missing.contains(&"ai.settings.need_address"))
             .show(ui, th)
             .clicked()
@@ -1311,6 +1425,185 @@ fn connections(
             s.spawn(ctx, true);
         }
     });
+}
+
+/// Simple / Advanced at the top of the window; the choice holds until the window closes.
+fn mode_switch(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>) {
+    let (th, cat) = (cx.th, cx.cat);
+    let items = [cat.t("ai.simple.mode_simple"), cat.t("ai.simple.mode_advanced")];
+    let sel = usize::from(s.mode == simple::Mode::Advanced);
+    let r = ui.horizontal(|ui| ddc_ui::widgets::segmented(ui, th, &[items[0].as_str(), items[1].as_str()], sel));
+    r.response.on_hover_text(cat.t("ai.simple.mode_tip"));
+    if let Some(i) = r.inner {
+        s.commit_form();
+        s.mode = if i == 1 { simple::Mode::Advanced } else { simple::Mode::Simple };
+        if s.mode == simple::Mode::Advanced {
+            s.tab = TAB_CONNECTIONS;
+        }
+    }
+}
+
+/// The choice the provider box shows for a connection: a vendor index, `VENDORS.len()` for
+/// this computer, `None` for one set up by hand.
+fn simple_choice(p: &Profile) -> Option<usize> {
+    if !simple::fits_simple(p) {
+        return None;
+    }
+    match simple::vendor_of(p) {
+        Some(v) => simple::VENDORS.iter().position(|x| x.id == v.id),
+        None => Some(simple::VENDORS.len()),
+    }
+}
+
+/// A provider from a list and its key, or a server on this computer; nothing else to set.
+fn simple_page(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, ctx: &egui::Context, acts: &mut Vec<Action>) {
+    let (th, cat) = (cx.th, cx.cat);
+    kit::caption(ui, th, &cat.t("ai.simple.intro"));
+    ui.add_space(space::XS);
+    let local_name = cat.t("ai.simple.local");
+    let choose = cat.t("ai.simple.choose");
+    let current = s.draft.get(s.sel).and_then(simple_choice);
+    let mut names: Vec<&str> = vec![choose.as_str()];
+    names.extend(simple::VENDORS.iter().map(|v| v.name));
+    names.push(local_name.as_str());
+    let mut i = current.map_or(0, |c| c + 1);
+    let mut picked = None;
+    egui::Grid::new("ddc.ai.simple_form")
+        .num_columns(2)
+        .spacing([space::SM, space::XS])
+        .show(ui, |ui| {
+            row(ui, cx, &cat.t("ai.simple.provider"), |ui| {
+                if pick(ui, cx, "ddc.ai.simple_provider", &mut i, &names, 1.0) && i > 0 {
+                    picked = Some(i - 1);
+                }
+            });
+        });
+    if let Some(c) = picked {
+        s.pick_simple(ctx, c, cat);
+    }
+    let Some(p) = s.draft.get(s.sel) else {
+        return;
+    };
+    let Some(choice) = simple_choice(p) else {
+        // a connection set up by hand: shown, never changed here
+        kit::caption(ui, th, &cat.t("ai.simple.custom_note"));
+        if Button::secondary(&cat.t("ai.simple.open_advanced")).small().show(ui, th).clicked() {
+            s.mode = simple::Mode::Advanced;
+            s.tab = TAB_CONNECTIONS;
+        }
+        return;
+    };
+    ui.add_space(space::XS);
+    match simple::VENDORS.get(choice) {
+        Some(v) => simple_cloud(ui, s, cx, v),
+        None => simple_local(ui, s, cx, ctx),
+    }
+    status_and_footer(ui, s, cx, ctx, acts, false);
+}
+
+fn simple_cloud(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, v: &simple::Vendor) {
+    let (th, cat) = (cx.th, cx.cat);
+    let mark = units::ui_decimal_mark();
+    let stored = s.key_stored;
+    egui::Grid::new("ddc.ai.simple_cloud")
+        .num_columns(2)
+        .spacing([space::SM, space::XS])
+        .show(ui, |ui| {
+            row(ui, cx, &cat.t("ai.settings.key"), |ui| {
+                ui.vertical(|ui| {
+                    let hint = cat.t(if stored { "ai.settings.key_stored" } else { "ai.settings.key_hint" });
+                    keys::secret_edit(ui, &mut s.key, key_field_id(), &hint);
+                    ui.horizontal(|ui| {
+                        keys::secret_actions(ui, th, cat, key_field_id(), &s.key);
+                        ui.hyperlink_to(cat.t("ai.simple.get_key"), v.key_page)
+                            .on_hover_text(v.key_page);
+                    });
+                    if let Some(k) = session_only_note(ddc_ai::secret::store_is_session_only()) {
+                        kit::caption(ui, th, &cat.t(k));
+                    }
+                });
+            });
+            let Some(p) = s.draft.get_mut(s.sel) else {
+                return;
+            };
+            row(ui, cx, &cat.t("ai.settings.model"), |ui| {
+                if s.models.is_empty() {
+                    ui.label(egui::RichText::new(p.model.as_str()).font(th.font(FontRole::Body)))
+                        .on_hover_text(cat.t("ai.simple.model_tip"));
+                } else {
+                    let choose = cat.t("ai.settings.model_pick");
+                    let (names, mut i) = model_rows(&s.models, &p.model, &choose);
+                    let skip = names.len() - s.models.len();
+                    if pick(ui, cx, "ddc.ai.simple_model", &mut i, &names, 1.0) && i >= skip {
+                        adopt_listed(p, &s.models[i - skip], &mut s.price_in, &mut s.price_out, mark);
+                    }
+                }
+            });
+        });
+    kit::caption(ui, th, &cat.t("ai.settings.cloud_note"));
+}
+
+fn simple_local(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, ctx: &egui::Context) {
+    let (th, cat) = (cx.th, cx.cat);
+    let busy = s.detect_job.is_some();
+    if Button::secondary(&cat.t("ai.simple.detect"))
+        .small()
+        .enabled(!busy)
+        .tooltip(&cat.t("ai.simple.detect_tip"), "")
+        .show(ui, th)
+        .clicked()
+    {
+        s.detect(ctx);
+    }
+    if busy {
+        kit::loading_state(ui, th, &cat.t("ai.simple.detecting"));
+        return;
+    }
+    let Some(found) = s.found.clone() else {
+        return;
+    };
+    if found.is_empty() {
+        kit::caption(ui, th, &cat.t("ai.simple.local_none"));
+        return;
+    }
+    let (now_url, now_model) = s
+        .draft
+        .get(s.sel)
+        .map(|p| (p.base_url.clone(), p.model.clone()))
+        .unwrap_or_default();
+    let mut rows: Vec<(simple::LocalServer, String)> = vec![];
+    for f in &found {
+        if f.models.is_empty() {
+            kit::caption(ui, th, &cat.t("ai.simple.local_no_models").replace("{server}", f.server.name()));
+        }
+        rows.extend(f.models.iter().map(|m| (f.server, m.clone())));
+    }
+    if rows.is_empty() {
+        return;
+    }
+    let choose = cat.t("ai.settings.model_pick");
+    let labels: Vec<String> = rows.iter().map(|(sv, m)| format!("{m} · {}", sv.name())).collect();
+    let mut names: Vec<&str> = vec![choose.as_str()];
+    names.extend(labels.iter().map(String::as_str));
+    let mut i = rows
+        .iter()
+        .position(|(sv, m)| *m == now_model && sv.base_url() == now_url)
+        .map_or(0, |k| k + 1);
+    let mut picked = None;
+    egui::Grid::new("ddc.ai.simple_local")
+        .num_columns(2)
+        .spacing([space::SM, space::XS])
+        .show(ui, |ui| {
+            row(ui, cx, &cat.t("ai.settings.model"), |ui| {
+                if pick(ui, cx, "ddc.ai.simple_local_model", &mut i, &names, 1.0) && i > 0 {
+                    picked = Some(i - 1);
+                }
+            });
+        });
+    if let Some(k) = picked {
+        let (sv, m) = rows[k].clone();
+        s.use_local(sv, &m);
+    }
 }
 
 fn set_flag(m: &Model, key: &str, on: bool, acts: &mut Vec<Action>) {
@@ -1557,6 +1850,11 @@ impl Settings {
     pub(super) fn show_project(&mut self) {
         self.tab = TAB_PROJECT;
     }
+
+    /// Servers as a search would find them, for the picture script; no network.
+    pub(super) fn show_found(&mut self, found: Vec<simple::Found>) {
+        self.found = Some(found);
+    }
 }
 
 pub fn window(ctx: &egui::Context, st: &mut PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) {
@@ -1578,6 +1876,12 @@ pub fn window(ctx: &egui::Context, st: &mut PanelUi, cx: &Cx<'_>, acts: &mut Vec
         .open(&mut st.settings_open)
         .scroll_body()
         .show(ctx, |ui| {
+            mode_switch(ui, s, cx);
+            ui.add_space(space::SM);
+            if s.mode == simple::Mode::Simple {
+                simple_page(ui, s, cx, ctx, acts);
+                return;
+            }
             let tabs = [
                 cat.t("ai.settings.tab_connections"),
                 cat.t("ai.settings.tab_project"),
@@ -1699,6 +2003,97 @@ mod tests {
         for k in ["ai.settings.critic", "ai.settings.refine", "ai.settings.auto_snap", "ai.settings.keep_text"] {
             assert!(!seen(k), "{k} crowds the page");
         }
+    }
+
+    fn settings_spans(profiles: Vec<Profile>) -> (PanelUi, Vec<String>) {
+        let ed = crate::editor::Editor::new_in_memory().unwrap();
+        let cat = ddc_ui::Catalog::new(ddc_ui::Lang::En);
+        let th = ddc_ui::Theme::new(ddc_ui::Mode::Dark, ddc_ui::Density::Compact);
+        let mut st = PanelUi::default();
+        st.profiles = profiles;
+        st.settings_open = true;
+        let cx = Cx { th: &th, cat: &cat, ed: &ed, view3d: false, palette_open: false };
+        let p = crate::layout_contract::probe("ai.settings", |ctx| {
+            window(ctx, &mut st, &cx, &mut Vec::new());
+        });
+        let spans = p.spans.iter().map(|(t, _)| t.to_string()).collect();
+        (st, spans)
+    }
+
+    #[test]
+    fn a_new_user_opens_the_simple_page_with_only_a_provider_to_pick() {
+        let cat = ddc_ui::Catalog::new(ddc_ui::Lang::En);
+        let (st, spans) = settings_spans(vec![]);
+        assert_eq!(st.settings.mode, simple::Mode::Simple);
+        let seen = |k: &str| spans.iter().any(|t| *t == cat.t(k));
+        for k in ["ai.simple.mode_simple", "ai.simple.mode_advanced", "ai.simple.provider"] {
+            assert!(seen(k), "{k} is not in view");
+        }
+        for k in ["ai.settings.base_url", "ai.settings.tab_project", "ai.settings.protocol"] {
+            assert!(!seen(k), "{k} is not for the simple page");
+        }
+    }
+
+    #[test]
+    fn a_saved_custom_endpoint_opens_advanced_unchanged() {
+        let cat = ddc_ui::Catalog::new(ddc_ui::Lang::En);
+        let mut p = connect::blank_profile("c1".into(), "Mine".into());
+        p.base_url = "https://llm.example.internal/v1".into();
+        p.model = "m".into();
+        let (st, spans) = settings_spans(vec![p.clone()]);
+        assert_eq!(st.settings.mode, simple::Mode::Advanced);
+        assert_eq!(st.settings.draft, vec![p], "opening changes nothing");
+        assert!(spans.iter().any(|t| *t == cat.t("ai.settings.base_url")));
+    }
+
+    #[test]
+    fn a_saved_preset_connection_opens_simple_with_its_key_field() {
+        let cat = ddc_ui::Catalog::new(ddc_ui::Lang::En);
+        let mut p = connect::blank_profile("c2".into(), "Mistral".into());
+        simple::VENDORS[4].apply(&mut p);
+        let (st, spans) = settings_spans(vec![p]);
+        assert_eq!(st.settings.mode, simple::Mode::Simple);
+        assert!(spans.iter().any(|t| *t == cat.t("ai.settings.key")));
+        assert!(spans.iter().any(|t| t == "Mistral"));
+    }
+
+    #[test]
+    fn picking_a_provider_twice_selects_the_same_connection_and_keeps_custom_ones() {
+        let cat = ddc_ui::Catalog::new(ddc_ui::Lang::En);
+        let ctx = egui::Context::default();
+        let mut custom = connect::blank_profile("c1".into(), "Mine".into());
+        custom.base_url = "https://llm.example.internal/v1".into();
+        let mut s = Settings { draft: vec![custom.clone()], ..Settings::default() };
+        s.pick_simple(&ctx, 5, &cat);
+        assert_eq!(s.draft.len(), 2);
+        assert_eq!(s.draft[0], custom, "a hand-made connection is never re-pointed");
+        assert_eq!(simple::vendor_of(&s.draft[1]).map(|v| v.id), Some("openai"));
+        assert_eq!(s.sel, 1);
+        s.sel = 0;
+        s.pick_simple(&ctx, 5, &cat);
+        assert_eq!((s.draft.len(), s.sel), (2, 1));
+        // the untouched OpenAI draft goes; the Anthropic header survives the form's commit
+        s.pick_simple(&ctx, 0, &cat);
+        s.commit_form();
+        assert_eq!(s.draft.len(), 2);
+        assert_eq!(s.draft[0], custom);
+        assert_eq!(simple::vendor_of(&s.draft[1]).map(|v| v.id), Some("anthropic"));
+        // one with a typed key stays
+        s.key = "typed".into();
+        s.pick_simple(&ctx, 1, &cat);
+        assert_eq!(s.draft.len(), 3);
+    }
+
+    #[test]
+    fn a_found_local_model_fills_the_connection() {
+        let mut p = connect::blank_profile("l".into(), "L".into());
+        simple::LocalServer::Ollama.apply(&mut p, "");
+        let mut s = Settings { draft: vec![p], ..Settings::default() };
+        s.use_local(simple::LocalServer::LmStudio, "phi");
+        s.commit_form();
+        assert_eq!(s.draft[0].base_url, "http://localhost:1234/v1");
+        assert_eq!(s.draft[0].model, "phi");
+        assert!(s.missing().is_empty());
     }
 
     #[test]

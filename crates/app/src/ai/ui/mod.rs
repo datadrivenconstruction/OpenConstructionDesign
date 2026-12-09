@@ -53,6 +53,7 @@ pub mod retry;
 pub mod review;
 pub mod sent;
 pub mod settings;
+pub mod simple;
 pub mod status;
 #[cfg(test)]
 mod status_tests;

@@ -349,5 +349,21 @@
  "ai.ask.start": "開始してお任せ",
  "ai.ask.start_msg": "始めてください。未定の点は選んで、仮定した内容を教えてください。",
  "ai.plan.show_build": "順に表示",
- "ai.ask.best": "おすすめ"
+ "ai.ask.best": "おすすめ",
+ "ai.simple.mode_simple": "シンプル",
+ "ai.simple.mode_advanced": "詳細",
+ "ai.simple.mode_tip": "シンプル: プロバイダーを選んでキーを貼り付けるだけ。詳細: すべての接続のすべての設定。",
+ "ai.simple.intro": "プロバイダーを選び、そのキーを貼り付けてください。アドレス、プロトコル、モデルは自動で設定されます。",
+ "ai.simple.provider": "プロバイダー",
+ "ai.simple.choose": "プロバイダーを選択…",
+ "ai.simple.local": "このコンピューター (Ollama、LM Studio)",
+ "ai.simple.get_key": "キーを取得",
+ "ai.simple.model_tip": "このプロバイダーの標準的なモデルです。接続をテストすると一覧から別のモデルを選べます。",
+ "ai.simple.custom_note": "この接続は手動で設定されています。表示や変更は「詳細」で行ってください。",
+ "ai.simple.open_advanced": "「詳細」を開く",
+ "ai.simple.detect": "ローカルサーバーを検索",
+ "ai.simple.detect_tip": "このコンピューター上の Ollama (ポート 11434) と LM Studio (ポート 1234) だけを探します。インターネットには何も送信しません。",
+ "ai.simple.detecting": "ローカルサーバーを検索中…",
+ "ai.simple.local_none": "ポート 11434 と 1234 にサーバーが見つかりません。Ollama か LM Studio を起動してから再検索してください。",
+ "ai.simple.local_no_models": "{server} は動作していますがモデルがありません。{server} でモデルをダウンロードしてから再検索してください。"
 }
