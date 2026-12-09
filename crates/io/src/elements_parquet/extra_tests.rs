@@ -76,7 +76,10 @@ fn sweeps_soffits_shafts_shells_and_freeforms_reach_the_erp_with_quantities_and_
     assert!((shaft.volume_m3.unwrap() - 6.0).abs() < 1e-9 && (shaft.length_m.unwrap() - 3.0).abs() < 1e-9);
     assert!(c.rows.iter().find(|r| r.element_type == "Freeform").unwrap().volume_m3.unwrap() > 0.0);
     assert!(c.rows.iter().find(|r| r.element_type == "ShellElement").unwrap().volume_m3.unwrap() > 0.0);
-    assert!(!c.notes.iter().any(|n| n.field == "bbox"), "{:?}", c.notes);
+    // the roof host has no mesh in this test (empty GeoMap); only the rows added here must carry a box
+    let new_keys: Vec<&str> = c.rows.iter().filter(|r| ["Gutter", "Soffit", "Shaft", "ShellElement", "Freeform", "Skylight"].contains(&r.element_type.as_str())).map(|r| r.key.as_str()).collect();
+    let boxless: Vec<_> = c.notes.iter().filter(|n| n.field == "bbox" && new_keys.contains(&n.key.as_str())).collect();
+    assert!(boxless.is_empty(), "{boxless:?}");
 }
 
 #[test]
