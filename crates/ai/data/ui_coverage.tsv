@@ -242,7 +242,7 @@ mep.duct	api	create_elements:mep	draw duct run
 mep.equipment	api	create_elements:comp	place equipment component
 mep.fitting	select	-	selects fittings touching selected runs
 mep.fixture	api	place_fixtures	place fixture on run
-mep.light	api	place_fixtures	place light on run
+mep.light	gap	m.mep_place	place light on run
 mep.pipe	api	create_elements:mep	draw pipe run
 mep.route	api	route_mep	auto-route MEP network with sizing and variants
 mep.system	dialog	-	system manager window
