@@ -233,6 +233,10 @@ jobs:
             esac
             echo "== cargo test -p $p" >> check.log
             rc=0; python tools/known_tests.py run "$p" --out . -- --locked >> check.log 2>&1 || rc=$?; echo "[$p] exit $rc" >> check.log
+            # ci.yml tests ddc-io with its link feature (the elements.parquet tests); so do these runs
+            if [ "$p" = ddc-io ]; then
+              rc=0; python tools/known_tests.py run ddc-io --out . -- --locked --features link >> check.log 2>&1 || rc=$?; echo "[ddc-io link] exit $rc" >> check.log
+            fi
           done
           # the lint targets of tests/cross.txt, per crate in one command; a crate tested whole above is skipped
           for c in $(echo $cross_targets | xargs -rn1 | cut -d: -f1 | sort -u); do
