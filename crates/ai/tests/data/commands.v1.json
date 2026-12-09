@@ -14573,18 +14573,18 @@
         "additionalProperties": false,
         "properties": {
           "count": {
-            "description": "How many new storeys the target is repeated onto, 1..=200",
+            "description": "Storeys to add, 1..=200",
             "maximum": 200,
             "minimum": 1,
             "type": "integer"
           },
           "name": {
-            "description": "Level name with {n}, the storey number (the target's storey is 1); default Storey {n}",
+            "description": "With {n}; default Storey {n}",
             "maxLength": 80,
             "type": "string"
           },
           "step": {
-            "description": "Storey height in metres: the distance from each level to the next",
+            "description": "m per storey",
             "type": "number"
           },
           "target": {
@@ -14771,7 +14771,7 @@
           }
         ]
       },
-      "summary": "Plan: repeat the elements of one storey onto count new levels step metres apart, as Paste to levels does, in one undo step. Built for towers: one storey drawn once, many storeys made.",
+      "summary": "Plan: repeat one storey onto count new levels, as Paste to levels.",
       "surface": "all",
       "text": "api.cmd.repeat_storey",
       "version": 1
