@@ -7,5 +7,9 @@
  "opt.wall_offset": "آفسیٹ",
  "opt.wall_offset.tip": "دیوار کی مقام کی لکیر سے پہلوی منتقلی (بائیں مثبت)",
  "opt.wall_chain": "زنجیر",
- "opt.wall_chain.tip": "ہر دیوار پچھلی کے اختتام سے شروع ہوتی ہے"
+ "opt.wall_chain.tip": "ہر دیوار پچھلی کے اختتام سے شروع ہوتی ہے",
+ "opt.wall_line.left.short": "بایاں",
+ "opt.wall_line.centre.short": "مرکز",
+ "opt.wall_line.right.short": "دایاں",
+ "opt.wall_more": "دیوار کے مزید اختیارات (آف سیٹ، زنجیر)"
 }
