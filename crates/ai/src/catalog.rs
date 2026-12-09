@@ -3276,8 +3276,8 @@ mod tests {
             "set_georef",
             "set_project_units",
             "set_view_visibility",
-            "set_view_crop",
             "save_view3d",
+            "set_view_crop",
             // a parameter or type change replaces the value that was there
             "elem_set",
             "elem_set_type",
@@ -3648,7 +3648,7 @@ mod tests {
         bad("set_view_crop", json!({ "title": "Core", "view": "L1", "crop": "small" }));
         ok("save_view3d", json!({ "title": "Corner", "name": "Corner", "target": [5.0, 4.0, 1.5], "distance": 14.0, "yaw": -125.0, "pitch": 30.0, "style": "xray" }));
         ok("save_view3d", json!({ "title": "Drop", "name": "Corner", "delete": true }));
-        bad("save_view3d", json!({ "title": "Corner", "name": "Corner", "target": [5.0, 4.0] }));
+        bad("save_view3d", json!({ "title": "Corner", "name": "Corner", "target": "centre" }));
         bad("save_view3d", json!({ "title": "Corner", "target": [5.0, 4.0, 1.5] }));
         ok("set_material", json!({ "title": "Steel", "name": "steel S355", "look": "steel", "color": "#8a9097", "texture": "metal", "tile": 1.0 }));
         ok("set_material", json!({ "title": "Rough", "name": "steel S355", "roughness": 0.8, "metallic": 0.0, "ior": 1.5 }));
