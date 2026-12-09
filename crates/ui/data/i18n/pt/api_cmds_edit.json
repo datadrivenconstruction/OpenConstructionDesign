@@ -15,7 +15,7 @@
  "api.cmd.delete_level": "Excluir um pavimento",
  "api.cmd.place_rooms": "Posicionar um ambiente em cada região fechada de um pavimento",
  "api.cmd.join_elements": "Unir, separar ou alternar junções de geometria",
- "api.cmd.repeat_storey": "Repeat a storey onto new levels",
+ "api.cmd.repeat_storey": "Repetir um piso em novos níveis",
  "api.cmd.place_footings": "Posicionar uma sapata sob cada pilar de um pavimento",
  "api.cmd.create_terrain": "Criar terreno a partir de pontos de levantamento ou de um plano inclinado",
  "api.cmd.edit_terrain": "Editar um terreno: adicionar, mover ou eliminar pontos de levantamento, ou definir o seu limite",
