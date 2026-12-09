@@ -143,3 +143,18 @@ fn a_group_loaded_later_only_appends_and_the_core_prefix_stays() {
         assert_eq!((&a.name, a.input_schema.to_string()), (&b.name, b.input_schema.to_string()));
     }
 }
+
+#[test]
+fn a_read_question_is_not_offered_what_only_a_build_can_use() {
+    let _on = toolset::generator_tools_scope(false);
+    let none = BTreeSet::new();
+    let load = |m| chat_schemas(m, true, &none).into_iter().find(|t| t.name == "load_tools").unwrap();
+    let help = |m| chat_schemas(m, true, &none).into_iter().find(|t| t.name == "help").unwrap();
+    let (rl, pl) = (load(Mode::ReadOnly), load(Mode::Propose));
+    let listed = |t: &ddc_ai::ToolSchema| t.input_schema["properties"]["groups"]["items"]["enum"].as_array().unwrap().len();
+    assert!(listed(&rl) < listed(&pl), "{} vs {} groups", listed(&rl), listed(&pl));
+    assert!(rl.description.len() < pl.description.len());
+    let (rh, ph) = (help(Mode::ReadOnly), help(Mode::Propose));
+    assert!(!rh.description.contains("worked scripts") && ph.description.contains("worked scripts"));
+    assert!(rh.description.contains("\"all\""), "the index stays reachable");
+}
