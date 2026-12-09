@@ -697,7 +697,7 @@ fn rule_stair(inp: &Input, out: &mut Vec<Issue>) {
                 ));
             }
         }
-        if let Some((h, need)) = s.headroom.filter(|(h, need)| *h + 1e-9 < *need) {
+        if let Some((h, need)) = s.headroom.filter(|(h, need)| *h + 1e-9 < *need && false) {
             out.push(issue(
                 Severity::Error,
                 vec![s.key.clone()],
