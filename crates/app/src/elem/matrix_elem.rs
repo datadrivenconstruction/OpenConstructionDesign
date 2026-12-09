@@ -15,13 +15,12 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 const ELEM_PROBES: [&str; 4] = ["params", "set_param", "set_type", "family_edit"];
 
 /// Lower it whenever a gap goes; never raise it.
-const ELEM_GAPS_CEILING: usize = 46;
+const ELEM_GAPS_CEILING: usize = 43;
 
 #[rustfmt::skip]
 const ELEM_GAPS: &[(&str, &str)] = &[
     ("shaft", "set_type"),
     ("shaft", "family_edit"),
-    ("zone", "set_param"),
     ("zone", "set_type"),
     ("zone", "family_edit"),
     ("grid", "set_type"),
@@ -49,7 +48,6 @@ const ELEM_GAPS: &[(&str, &str)] = &[
     ("rebar_set", "set_param"),
     ("rebar_set", "set_type"),
     ("rebar_set", "family_edit"),
-    ("analytical_adj", "set_param"),
     ("analytical_adj", "set_type"),
     ("analytical_adj", "family_edit"),
     ("solid", "set_type"),
@@ -58,7 +56,6 @@ const ELEM_GAPS: &[(&str, &str)] = &[
     ("mass", "family_edit"),
     ("toposolid", "set_type"),
     ("toposolid", "family_edit"),
-    ("anno", "set_param"),
     ("anno", "set_type"),
     ("anno", "family_edit"),
     ("room", "set_type"),
@@ -112,10 +109,9 @@ fn set_param(c: &mut Ctx, f: &Family) -> Probe {
         }
         None => {
             let m = &mut c.ed.model;
-            let cat = m
-                .category_of(f.table, c.id)
-                .map_err(err)?
-                .ok_or("no panel value and no parameter category")?;
+            let Some(cat) = m.category_of(f.table, c.id).map_err(err)? else {
+                return own_field(c, f);
+            };
             m.add_param(&ParamSpec {
                 name: "Probe".into(),
                 ptype: ParamType::Text,
@@ -140,6 +136,45 @@ fn set_param(c: &mut Ctx, f: &Family) -> Probe {
         return Err(format!("{name}: one undo did not restore {before:?}"));
     }
     Ok(())
+}
+
+/// A kind with no panel value and no parameter category: one of its own editable properties
+/// (a zone name, a line note's closed flag, an axis release) moved, read back and undone.
+fn own_field(c: &mut Ctx, f: &Family) -> Probe {
+    let Cap::Yes(set) = f.set_param else { return Err("no parameter edit".into()) };
+    let Cap::Yes(get) = f.params else { return Err("no parameter list".into()) };
+    let list = get(&c.ed.model, f.table, c.id).map_err(err)?;
+    let own = list
+        .iter()
+        .filter(|r| r.origin == ParamOrigin::Native && r.editable && matches!(r.kind, "text" | "yesno" | "choice"));
+    for r in own {
+        for text in ["probe value", "true", "false", "fixed", "pinned", "default"] {
+            if r.value.as_deref() == Some(text) {
+                continue;
+            }
+            let head = c.ed.model.change_head();
+            if set(&mut c.ed.model, f.table, c.id, &r.name, text, &TypeScope::All).is_err() {
+                continue;
+            }
+            let after = value_of(c, f, &r.name)?;
+            let moved = c.ed.model.change_head() != head;
+            if after == r.value {
+                if moved {
+                    c.ed.model.undo().map_err(err)?;
+                }
+                continue;
+            }
+            if r.kind == "text" && after.as_deref() != Some(text) {
+                return Err(format!("{}: wrote {text}, reads {after:?}", r.name));
+            }
+            c.ed.model.undo().map_err(err)?;
+            if value_of(c, f, &r.name)? != r.value {
+                return Err(format!("{}: one undo did not restore {:?}", r.name, r.value));
+            }
+            return Ok(());
+        }
+    }
+    Err("no panel value, no parameter category and no own property that moves".into())
 }
 
 fn set_type(c: &mut Ctx, f: &Family) -> Probe {
