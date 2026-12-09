@@ -87,6 +87,22 @@ pub fn last(now: &Stamp) -> Option<(Stamp, Summary, String)> {
     })
 }
 
+/// Errors and warnings of the last run, while it still describes the model of `now`: the numbers
+/// of the whole run and the findings the list keeps. `None` once the model moved or before a run.
+pub fn current(now: &Stamp) -> Option<(Summary, Vec<Finding>)> {
+    LAST.with(|l| {
+        let l = l.borrow();
+        let l = l.as_ref().filter(|l| l.stamp == *now)?;
+        let shown = l.findings.iter().filter(|f| f.severity != Severity::Info).cloned().collect();
+        Some((l.summary, shown))
+    })
+}
+
+/// A finding in the words of the catalog.
+pub fn text(cat: &Catalog, f: &Finding) -> String {
+    super::logic::finding_text(cat, f)
+}
+
 #[derive(Default)]
 pub struct Checks {
     pub(super) ran: bool,

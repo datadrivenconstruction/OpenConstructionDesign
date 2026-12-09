@@ -459,11 +459,15 @@ impl EditorApp {
         let th = &self.sh.theme;
         let uniq = &self.warn_uniq;
         let n = uniq.len();
+        let found = self.check_findings();
+        let shared = self.shared_counts();
+        let total = (shared.errors + shared.warnings) as usize;
+        let mut jump: Option<(String, i64)> = None;
         let stale = self.warnings_stale();
         kit::Dialog::new(
             "warnings",
             // nothing found yet is not "none found"
-            c.tf("warn.title", &[("n", &if stale && n == 0 { "\u{2026}".to_string() } else { n.to_string() })]),
+            c.tf("warn.title", &[("n", &if stale && total == 0 { "\u{2026}".to_string() } else { total.to_string() })]),
             kit::DialogSize::Tool,
         )
         .size([460.0, 480.0])
@@ -473,8 +477,14 @@ impl EditorApp {
         .show(ctx, |ui| {
             act = super::model_state::section(ui, th, c, &state);
             // no warnings: the empty note says it once; the count line would repeat it
-            if n == 0 {
+            if n == 0 && found.is_empty() {
                 kit::empty_note(ui, c.t(if stale { "gen.checking" } else { "warn.none" }), None);
+                return;
+            }
+            if n == 0 {
+                egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                    jump = super::faults::findings_list(ui, th, c, &found);
+                });
                 return;
             }
             ui.horizontal(|ui| {
@@ -538,7 +548,7 @@ impl EditorApp {
         });
         self.warnings_open = open;
         self.model_state_act(act);
-        if let Some((t, id)) = show {
+        if let Some((t, id)) = show.or(jump) {
             self.show_warning(&t, id);
         }
         if export {

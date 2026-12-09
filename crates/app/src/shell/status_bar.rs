@@ -287,7 +287,7 @@ pub(crate) fn save_kind(a: &EditorApp) -> crate::ai::ui::status::Save {
 
 /// Model faults (errors and warnings): the count the warnings chip and the fault window show.
 pub(crate) fn fault_total(a: &EditorApp) -> u64 {
-    let c = faults::counts(&a.faults.list);
+    let c = a.shared_counts();
     c.errors + c.warnings
 }
 
@@ -752,7 +752,7 @@ fn gather(a: &mut EditorApp, now: f64) -> View {
         note: crate::gfx_ui::status_note(&*a, c),
         soft: crate::gfx_ui::soft_chip(&a.view.gfx, c),
         gpu: a.backend.clone(),
-        faults: faults::counts(&a.faults.list),
+        faults: a.shared_counts(),
         checking: a.warnings_stale(),
         pick: a.ed.pick_filter.clone(),
         pinned: a.sel_flags[1],

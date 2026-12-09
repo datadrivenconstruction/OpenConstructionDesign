@@ -59,6 +59,13 @@ pub fn counts(list: &[Fault]) -> Counts {
     c
 }
 
+/// The one counter of the app: model faults plus the errors and warnings of the check run that
+/// still describes the model. Status bar, windows and the assistant's status all read this.
+pub fn merged(f: Counts, checks: Option<&crate::ai::ui::checks::Summary>) -> Counts {
+    let (e, w) = checks.map_or((0, 0), |s| (s.errors as u64, s.warnings as u64));
+    Counts { errors: f.errors + e, warnings: f.warnings + w }
+}
+
 /// Tones that get a counter: a tone with zero is hidden.
 pub fn visible_tones(c: Counts) -> Vec<Tone> {
     let mut v = Vec::new();
@@ -246,9 +253,30 @@ impl EditorApp {
         self.faults.key = Some(key);
     }
 
+    /// The shared counter of this frame.
+    pub(crate) fn shared_counts(&self) -> Counts {
+        let now = crate::ai::ui::checks::Stamp::of(&self.ed);
+        let run = crate::ai::ui::checks::current(&now);
+        merged(counts(&self.faults.list), run.as_ref().map(|r| &r.0))
+    }
+
+    /// Findings of the current check run (errors and warnings) for the lists.
+    pub(crate) fn check_findings(&self) -> Vec<ddc_model::checks::Finding> {
+        let now = crate::ai::ui::checks::Stamp::of(&self.ed);
+        crate::ai::ui::checks::current(&now).map(|r| r.1).unwrap_or_default()
+    }
+
     /// Click on a counter: one fault is selected, framed and explained, several open the list.
     pub(super) fn fault_click(&mut self, tone: Tone) {
-        match click_plan(&self.faults.list, tone) {
+        let extra = self.shared_counts();
+        let own = counts(&self.faults.list);
+        let more = match tone {
+            Tone::Error => extra.errors > own.errors,
+            Tone::Warning => extra.warnings > own.warnings,
+        };
+        // check findings sit in the same list: one tone with findings from both opens it
+        let plan = if more { Click::List } else { click_plan(&self.faults.list, tone) };
+        match plan {
             Click::Nothing => {}
             Click::List => self.faults.open = true,
             Click::One(i) => {
@@ -280,9 +308,12 @@ impl EditorApp {
         let c = &self.sh.cat;
         let th = &self.sh.theme;
         let list = &self.faults.list;
+        let found = self.check_findings();
+        let total = self.shared_counts();
+        let mut jump: Option<(String, i64)> = None;
         kit::Dialog::new(
             "ri3.faults",
-            c.tf("faults.title", &[("n", &list.len().to_string())]),
+            c.tf("faults.title", &[("n", &(total.errors + total.warnings).to_string())]),
             kit::DialogSize::Tool,
         )
         .size([460.0, 400.0])
@@ -290,13 +321,14 @@ impl EditorApp {
         .open(&mut open)
         .show(ctx, |ui| {
             act = super::model_state::section(ui, th, c, &state);
-            if list.is_empty() {
+            if list.is_empty() && found.is_empty() {
                 kit::empty_note(ui, c.t("faults.none"), None);
                 return;
             }
             egui::ScrollArea::vertical()
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
+                    jump = findings_list(ui, th, c, &found);
                     for (i, f) in list.iter().enumerate() {
                         let col = match f.tone {
                             Tone::Error => th.c("error"),
@@ -318,11 +350,39 @@ impl EditorApp {
         });
         self.faults.open = open;
         self.model_state_act(act);
+        if let Some((t, id)) = jump {
+            self.show_warning(&t, id);
+        }
         if let Some(i) = pick {
             let f = self.faults.list[i].clone();
             self.focus_fault(&f);
         }
     }
+}
+
+/// The findings of the check run as rows: each names its first element and jumps to it.
+pub(crate) fn findings_list(
+    ui: &mut egui::Ui,
+    th: &ddc_ui::Theme,
+    c: &ddc_ui::Catalog,
+    found: &[ddc_model::checks::Finding],
+) -> Option<(String, i64)> {
+    use ddc_model::checks::Severity as Sv;
+    let mut jump = None;
+    for f in found {
+        let col = if f.severity == Sv::Error { th.c("error") } else { th.c("warning") };
+        ui.horizontal(|ui| {
+            let (r, _) = ui.allocate_exact_size(egui::vec2(10.0, 16.0), egui::Sense::hover());
+            ui.painter().circle_filled(r.center(), 4.0, col);
+            ui.label(RichText::new(crate::ai::ui::checks::text(c, f)).color(th.c("text.secondary")));
+            if let Some((t, id)) = f.elements.first() {
+                if ddc_ui::widgets::Button::quiet(&c.t("warn.show")).small().show(ui, th).clicked() {
+                    jump = Some((t.clone(), *id));
+                }
+            }
+        });
+    }
+    jump
 }
 
 /// One frame of the open fault list with `n` fixture faults for the layout contract.
@@ -472,5 +532,36 @@ mod tests {
         assert_eq!(f.path(), "L1 > Wall > #5");
         f.level_name.clear();
         assert_eq!(f.path(), "Wall > #5");
+    }
+
+    fn finding(sev: ddc_model::checks::Severity) -> ddc_model::checks::Finding {
+        ddc_model::checks::Finding {
+            rule: "t",
+            severity: sev,
+            elements: vec![("wall".into(), 1)],
+            at: None,
+            measure: None,
+            msg_key: "k",
+            args: vec![],
+            fix: ddc_model::checks::Fix::None,
+        }
+    }
+
+    /// The status bar, the assistant's status and the windows read one counter: a finding of the
+    /// last check run is in it, and a click on it opens the list.
+    #[test]
+    fn one_counter_holds_check_findings_and_opens_the_list() {
+        use ddc_model::checks::Severity as Sv;
+        let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+        assert_eq!(super::super::status_bar::fault_total(&a), 0);
+        let all = vec![finding(Sv::Warning), finding(Sv::Warning), finding(Sv::Info)];
+        crate::ai::ui::checks::keep(crate::ai::ui::checks::Stamp::of(&a.ed), all);
+        assert_eq!(super::super::status_bar::fault_total(&a), 2);
+        assert_eq!(a.check_findings().len(), 2);
+        a.fault_click(Tone::Warning);
+        assert!(a.faults.open, "the click opens the list that holds the findings");
+        // a model that moved on: the old findings no longer count
+        a.ed.revision += 1;
+        assert_eq!(super::super::status_bar::fault_total(&a), 0);
     }
 }
