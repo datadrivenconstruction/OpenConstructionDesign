@@ -7,5 +7,9 @@
  "opt.wall_offset": "Offset",
  "opt.wall_offset.tip": "Sideways shift of the wall from the location line (positive to the left)",
  "opt.wall_chain": "Chain",
- "opt.wall_chain.tip": "Each wall starts where the previous one ended"
+ "opt.wall_chain.tip": "Each wall starts where the previous one ended",
+ "opt.wall_line.left.short": "Left",
+ "opt.wall_line.centre.short": "Centre",
+ "opt.wall_line.right.short": "Right",
+ "opt.wall_more": "More wall options (offset, chain)"
 }

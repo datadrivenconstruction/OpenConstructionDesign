@@ -7,5 +7,9 @@
  "opt.wall_offset": "Offset",
  "opt.wall_offset.tip": "Spostamento laterale del muro dalla linea (positivo a sinistra)",
  "opt.wall_chain": "Catena",
- "opt.wall_chain.tip": "Ogni muro inizia dove finisce il precedente"
+ "opt.wall_chain.tip": "Ogni muro inizia dove finisce il precedente",
+ "opt.wall_line.left.short": "Sinistra",
+ "opt.wall_line.centre.short": "Centro",
+ "opt.wall_line.right.short": "Destra",
+ "opt.wall_more": "Altre opzioni del muro (offset, catena)"
 }
