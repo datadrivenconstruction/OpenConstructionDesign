@@ -7,5 +7,9 @@
  "opt.wall_offset": "Forskydning",
  "opt.wall_offset.tip": "Sidelæns forskydning af væggen fra linjen (positiv mod venstre)",
  "opt.wall_chain": "Kæde",
- "opt.wall_chain.tip": "Hver væg starter hvor den forrige sluttede"
+ "opt.wall_chain.tip": "Hver væg starter hvor den forrige sluttede",
+ "opt.wall_line.left.short": "Venstre",
+ "opt.wall_line.centre.short": "Midte",
+ "opt.wall_line.right.short": "Højre",
+ "opt.wall_more": "Flere vægindstillinger (forskydning, kæde)"
 }

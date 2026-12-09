@@ -7,5 +7,9 @@
  "opt.wall_offset": "Versatz",
  "opt.wall_offset.tip": "Seitlicher Versatz der Wand von der Bezugslinie (positiv nach links)",
  "opt.wall_chain": "Kette",
- "opt.wall_chain.tip": "Jede Wand beginnt am Ende der vorigen"
+ "opt.wall_chain.tip": "Jede Wand beginnt am Ende der vorigen",
+ "opt.wall_line.left.short": "Links",
+ "opt.wall_line.centre.short": "Mitte",
+ "opt.wall_line.right.short": "Rechts",
+ "opt.wall_more": "Weitere Wandoptionen (Versatz, Kette)"
 }

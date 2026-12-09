@@ -7,5 +7,9 @@
  "opt.wall_offset": "ऑफ़सेट",
  "opt.wall_offset.tip": "स्थान रेखा से दीवार का पार्श्व खिसकाव (बाएँ धनात्मक)",
  "opt.wall_chain": "श्रृंखला",
- "opt.wall_chain.tip": "हर दीवार पिछली के अंत से शुरू होती है"
+ "opt.wall_chain.tip": "हर दीवार पिछली के अंत से शुरू होती है",
+ "opt.wall_line.left.short": "बायाँ",
+ "opt.wall_line.centre.short": "केंद्र",
+ "opt.wall_line.right.short": "दायाँ",
+ "opt.wall_more": "दीवार के और विकल्प (ऑफ़सेट, शृंखला)"
 }
