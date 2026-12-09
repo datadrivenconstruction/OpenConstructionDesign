@@ -446,8 +446,45 @@ pub fn begin_session(folder: &Path) -> bool {
     let lock = folder.join(SESSION_LOCK);
     let crashed = lock.exists();
     let _ = std::fs::create_dir_all(folder);
+    archive_old_crash_notes(folder, process_start_ms());
     let _ = std::fs::write(&lock, std::process::id().to_string());
     crashed
+}
+
+const SESSION_START: &str = "session_start.txt";
+
+fn process_start_ms() -> u128 {
+    static START: std::sync::OnceLock<u128> = std::sync::OnceLock::new();
+    *START.get_or_init(|| SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis()))
+}
+
+/// Only a crash of this or the previous session is offered: notes older than the previous
+/// session's start move to `_archive` (never deleted). Without a record the lock's age stands for it.
+fn archive_old_crash_notes(folder: &Path, now_ms: u128) {
+    let file = folder.join(SESSION_START);
+    let prev: Option<u128> = std::fs::read_to_string(&file).ok().and_then(|s| s.trim().parse().ok());
+    if prev == Some(now_ms) {
+        return;
+    }
+    let lock_ms = || {
+        let t = std::fs::metadata(folder.join(SESSION_LOCK)).ok()?.modified().ok()?;
+        t.duration_since(UNIX_EPOCH).ok().map(|d| d.as_millis())
+    };
+    let cut = prev.or_else(lock_ms).unwrap_or(now_ms);
+    let archive = folder.join("_archive");
+    for n in crash_notes(folder) {
+        let at = n
+            .file_name()
+            .and_then(|f| f.to_str())
+            .and_then(|f| f.strip_prefix("crash-")?.strip_suffix(".txt")?.parse::<u128>().ok());
+        if at.is_some_and(|a| a < cut) {
+            let _ = std::fs::create_dir_all(&archive);
+            if let Some(name) = n.file_name() {
+                let _ = std::fs::rename(&n, archive.join(name));
+            }
+        }
+    }
+    let _ = std::fs::write(&file, now_ms.to_string());
 }
 
 /// Clean exit: the marker is removed (an app file, not a user file).
@@ -2445,6 +2482,35 @@ mod tests {
 
     fn snap_at(ms: u128) -> SnapInfo {
         SnapInfo { path: PathBuf::from("a.ddc"), ms, bytes: 0, damage: None }
+    }
+
+    #[test]
+    fn crash_notes_older_than_the_previous_session_move_to_the_archive() {
+        let d = scratch("old_notes");
+        let (a, b, c) = (1_000u128, 2_000u128, 3_000u128);
+        archive_old_crash_notes(&d, a);
+        write_crash_note(&d, a + 100, "crash of session a".into());
+        archive_old_crash_notes(&d, b);
+        assert!(last_crash_note(&d).is_some(), "the previous session's crash stays");
+        archive_old_crash_notes(&d, b);
+        assert!(last_crash_note(&d).is_some(), "a second call of the same session changes nothing");
+        write_crash_note(&d, b + 100, "crash of session b".into());
+        archive_old_crash_notes(&d, c);
+        let kept = crash_notes(&d);
+        assert_eq!(kept.len(), 1);
+        assert!(kept[0].ends_with(format!("crash-{}.txt", b + 100)));
+        assert_eq!(crash_notes(&d.join("_archive")).len(), 1, "moved, never deleted");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn an_old_crash_note_without_a_session_record_is_archived() {
+        let d = scratch("old_norec");
+        write_crash_note(&d, 1_795_373_885_853, "from long ago".into());
+        archive_old_crash_notes(&d, 1_800_000_000_000);
+        assert!(last_crash_note(&d).is_none());
+        assert_eq!(crash_notes(&d.join("_archive")).len(), 1);
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]
