@@ -1680,12 +1680,13 @@ fn walls_carry_the_nine_base_quantities_the_author_and_the_built_in_classificati
     info.author = "Erika Muster".into();
     info.organization = "Muster Planung".into();
     m.set_project_info(&info).unwrap();
+    let walls_in_ifc4 = export_ifc_with(&m, &opts(IfcSchema::Ifc4)).unwrap().0.matches("'Qto_WallBaseQuantities'").count();
     for schema in [IfcSchema::Ifc4, IfcSchema::Ifc4x3, IfcSchema::Ifc2x3] {
         let (t, _) = export_ifc_with(&m, &opts(schema)).unwrap();
-        // IFC2X3 has no Qto_ templates: its quantity sets are named BaseQuantities
+        // IFC2X3 has no Qto_ templates: its quantity sets are named BaseQuantities, on every kind of element
+        let sets = walls_in_ifc4;
         let set = if schema == IfcSchema::Ifc2x3 { "'BaseQuantities'" } else { "'Qto_WallBaseQuantities'" };
-        let sets = t.matches(set).count();
-        assert!(sets > 0, "{schema:?}: no wall quantities");
+        assert!(sets > 0 && t.matches(set).count() >= sets, "{schema:?}: no wall quantities");
         for q in [
             "Length", "Width", "Height", "GrossFootprintArea", "NetFootprintArea", "GrossSideArea",
             "NetSideArea", "GrossVolume", "NetVolume",
