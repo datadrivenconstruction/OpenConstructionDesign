@@ -1068,7 +1068,7 @@ mod tests {
     fn wall_draw_face_snap_is_offset_by_half_thickness() {
         use crate::snap::SnapKind as K;
         let mut t = Rig::new();
-        t.walls = vec![SnapWall { a: v2(0.0, 0.0), b: v2(10.0, 0.0), half: 0.1 }];
+        t.walls = vec![SnapWall { a: v2(0.0, 0.0), b: v2(10.0, 0.0), half: 0.1, mid: 0.0 }];
         t.track(v2(3.3, 0.11));
         let (k, p) = first_kind(&t);
         assert_eq!(k, K::WallFace);
@@ -1209,7 +1209,7 @@ mod tests {
         t.walls = vec![SnapWall {
             a: v2(0.0, 0.0),
             b: v2(4.0, 0.0),
-            half: 0.1,
+            half: 0.1, mid: 0.0,
         }];
         t.handle(Event::Move(v2(2.02, 0.05)));
         assert_eq!(t.snap().unwrap().kind, SnapKind::Midpoint);

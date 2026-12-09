@@ -519,7 +519,7 @@ mod tests {
         t.walls = vec![SnapWall {
             a: v2(-1.0, 0.0),
             b: v2(2.0, 0.0),
-            half: 0.1,
+            half: 0.1, mid: 0.0,
         }];
         t.wall_ids = vec![42];
         let Outcome::Error(m) = t.handle(Event::Click(v2(3.0, 0.05))) else {
@@ -531,7 +531,7 @@ mod tests {
         t.walls = vec![SnapWall {
             a: v2(4.0, 0.0),
             b: v2(4.0, 2.0),
-            half: 0.1,
+            half: 0.1, mid: 0.0,
         }];
         t.wall_ids = vec![7];
         t.handle(Event::Key(Key::Tab));

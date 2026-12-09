@@ -245,7 +245,7 @@ impl Index {
             .map(|&i| &self.walls[i as usize])
             .filter(|(id, w)| {
                 let d = (snap::closest_on_segment(cursor, w.a, w.b).0 - cursor).len();
-                Some(*id) != skip && d <= radius + w.half
+                Some(*id) != skip && d <= radius + w.half + w.mid.abs()
             })
             .collect();
         let sw: Vec<SnapWall> = near.iter().map(|(_, w)| *w).collect();
@@ -376,12 +376,7 @@ impl Editor {
             .iter()
             .filter(|w| !arcs.contains(&w.id))
             .map(|w| {
-                let sw = SnapWall {
-                    a: w.a,
-                    b: w.b,
-                    half: half(w),
-                };
-                (w.id, sw)
+                (w.id, self.snap_wall(w))
             })
             .collect();
         // plan outlines of the level's freeform patches (the boundary projected to z = 0)
@@ -465,11 +460,38 @@ mod tests {
         assert_eq!((s.kind, s.p), (SnapKind::Midpoint, v2(2.5, 0.0)));
     }
 
+    /// The faces the editor offers for a wall are those of its body: a wall whose left face is on
+    /// the axis offers faces at 0 and -t, not at +-t/2.
+    #[test]
+    fn offers_the_faces_of_an_offset_wall() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let t = ed.current_type().unwrap().thickness();
+        ed.model
+            .add_wall(&ddc_model::WallSpec {
+                a: (0.0, 0.0),
+                b: (6.0, 0.0),
+                level: ed.level,
+                base_offset: 0.0,
+                height: 3.0,
+                wall_type: ed.current_type().unwrap().id,
+                offset0: Some(-t),
+            })
+            .unwrap();
+        ed.reload().unwrap();
+        let near = |y: f64| {
+            ed.snap_list(v2(3.0, y), None, 0.15, None)
+                .into_iter()
+                .find(|s| s.kind == SnapKind::WallFace)
+        };
+        let far = near(-t + 0.01).expect("the far face is offered");
+        assert!((far.p - v2(3.0, -t)).len() < 1e-9, "{:?}", far.p);
+    }
+
     fn grid_index(n: i64) -> Index {
         let walls = (0..n)
             .map(|i| {
                 let (x, y) = ((i % 100) as f64 * 5.0, (i / 100) as f64 * 5.0);
-                (i, SnapWall { a: v2(x, y), b: v2(x + 4.0, y), half: 0.1 })
+                (i, SnapWall { a: v2(x, y), b: v2(x + 4.0, y), half: 0.1, mid: 0.0 })
             })
             .collect();
         Index::build(walls, vec![], vec![])
@@ -543,8 +565,8 @@ mod tests {
     fn kinds_table() {
         use std::f64::consts::PI;
         let walls = vec![
-            (1, SnapWall { a: v2(0.0, 0.0), b: v2(4.0, 0.0), half: 0.1 }),
-            (2, SnapWall { a: v2(0.0, 10.0), b: v2(4.0, 13.0), half: 0.1 }),
+            (1, SnapWall { a: v2(0.0, 0.0), b: v2(4.0, 0.0), half: 0.1, mid: 0.0 }),
+            (2, SnapWall { a: v2(0.0, 10.0), b: v2(4.0, 13.0), half: 0.1, mid: 0.0 }),
         ];
         let lines = vec![
             // the axis reaches the reference plane at y = 8: datum crossings are within both segments
