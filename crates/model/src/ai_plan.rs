@@ -1108,6 +1108,43 @@ impl<'a> Out<'a> {
     }
 }
 
+/// A clip kept in a row (a group's definition) names the model it was cut from, and the draft's
+/// copy is another model than the live one (a file, not memory): that name is not a difference.
+pub fn unname_model(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut rest = s;
+    // `project` then its quoted value, quotes plain or escaped; the value runs to the next quote
+    while let Some(i) = rest.find("project") {
+        let head = &rest[..i + 7];
+        let tail = &rest[i + 7..];
+        let q = tail
+            .strip_prefix("\\\"")
+            .map(|t| ("\\\"", t))
+            .or_else(|| tail.strip_prefix('"').map(|t| ("\"", t)));
+        let open = q.and_then(|(qs, t)| {
+            let t = t.strip_prefix(':')?;
+            let t = t.strip_prefix(qs)?;
+            Some((qs, t))
+        });
+        let Some((qs, val)) = open else {
+            out.push_str(head);
+            rest = tail;
+            continue;
+        };
+        let Some(end) = val.find(qs) else {
+            out.push_str(head);
+            rest = tail;
+            continue;
+        };
+        out.push_str(head);
+        out.push_str(&tail[..tail.len() - val.len()]);
+        out.push('*');
+        rest = &val[end..];
+    }
+    out.push_str(rest);
+    out
+}
+
 fn row_hash(r: &RowDiff, keyed: bool) -> u64 {
     let kind: &[u8] = match r.kind {
         RowKind::Created => b"c",
@@ -1121,6 +1158,7 @@ fn row_hash(r: &RowDiff, keyed: bool) -> u64 {
     for c in &r.cells {
         h = fnv1a_more(h, c.col.as_bytes());
         for v in [&c.before, &c.after] {
+            let v = v.as_deref().map(unname_model);
             h = fnv1a_more(h, v.as_deref().map_or([0u8, 78].as_slice(), str::as_bytes));
             h = fnv1a_more(h, &[31u8]);
         }

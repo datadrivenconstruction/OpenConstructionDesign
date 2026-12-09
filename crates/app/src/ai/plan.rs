@@ -3218,43 +3218,6 @@ pub fn split_reused(diff: Vec<ElemDiff>, reused: &HashSet<ElKey>) -> Vec<ElemDif
     out
 }
 
-/// A clip kept in a row (a group's definition) names the model it was cut from, and the draft's
-/// copy is another model than the live one (a file, not memory): that name is not a difference.
-fn unname_model(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    let mut rest = s;
-    // `project` then its quoted value, quotes plain or escaped; the value runs to the next quote
-    while let Some(i) = rest.find("project") {
-        let head = &rest[..i + 7];
-        let tail = &rest[i + 7..];
-        let q = tail
-            .strip_prefix("\\\"")
-            .map(|t| ("\\\"", t))
-            .or_else(|| tail.strip_prefix('"').map(|t| ("\"", t)));
-        let open = q.and_then(|(qs, t)| {
-            let t = t.strip_prefix(':')?;
-            let t = t.strip_prefix(qs)?;
-            Some((qs, t))
-        });
-        let Some((qs, val)) = open else {
-            out.push_str(head);
-            rest = tail;
-            continue;
-        };
-        let Some(end) = val.find(qs) else {
-            out.push_str(head);
-            rest = tail;
-            continue;
-        };
-        out.push_str(head);
-        out.push_str(&tail[..tail.len() - val.len()]);
-        out.push('*');
-        rest = &val[end..];
-    }
-    out.push_str(rest);
-    out
-}
-
 /// A stable, order-free form: the test of "preview equals applied" compares these. A reused id
 /// the card split into gone and new is one changed row again; cell texts as the card shows them.
 pub fn fingerprint(
@@ -3264,7 +3227,7 @@ pub fn fingerprint(
     RowKind,
     Vec<(String, Option<String>, Option<String>)>,
 )> {
-    let clean = |s: &Option<String>| s.as_deref().map(|t| unname_model(&super::fmt::visible(t)));
+    let clean = |s: &Option<String>| s.as_deref().map(|t| ddc_model::unname_model(&super::fmt::visible(t)));
     let mut merged: Vec<ElemDiff> = Vec::with_capacity(diff.len());
     for e in diff {
         let split = merged
