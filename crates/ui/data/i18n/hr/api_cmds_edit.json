@@ -30,6 +30,7 @@
  "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
  "api.cmd.set_view_visibility": "Prikaži ili sakrij kategoriju u pogledu",
  "api.cmd.set_view_crop": "Postavi ili ukloni područje obrezivanja pogleda",
+ "api.cmd.save_view3d": "Spremi imenovani 3D prikaz s kamerom, stilom i okvirom presjeka ili ga izbriši",
  "api.cmd.set_view_props": "Promijeni mjerilo, razinu detalja, raspon pogleda, daleko obrezivanje ili predložak pogleda",
  "api.cmd.create_section": "Izradi pogled presjeka duž linije",
  "api.cmd.create_views": "Izradi pročelja prema stranama svijeta ili kopiju lista"

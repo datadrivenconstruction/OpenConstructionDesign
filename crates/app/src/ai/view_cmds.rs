@@ -2,7 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! View settings the person makes by hand, as plan items: a category shown or hidden in one
 //! view (`set_view_category_visible`, the visibility window) and a view's crop region
-//! (`set_view_crop`, view properties and the crop frame on the plan).
+//! (`set_view_crop`, view properties and the crop frame on the plan), and the saved 3D views
+//! (`save_view3d`, the 3D view's Save, Overwrite and Delete).
 
 use ddc_ai::registry::{CmdError, ErrorCode};
 use ddc_ai::CallCx;
@@ -98,4 +99,84 @@ pub fn set_view_crop(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
         return Err(CmdError::wire(ErrorCode::NoEffect, "that view has that crop region already"));
     }
     add_op(c, a, cx, PlanOp::Tool(ToolAct::ViewCrop { view, crop }))
+}
+
+/// `save_view3d`: a named 3D view saved with its camera, style and section box, or deleted, through
+/// the model calls the 3D view's Save, Overwrite and Delete actions make.
+pub fn save_view3d(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    let name = a["name"].as_str().map(str::trim).filter(|s| !s.is_empty()).ok_or_else(|| bad("name", "needs a view name"))?;
+    let flag = |k: &str| match &a[k] {
+        J::Null => Ok(None),
+        v => v.as_bool().map(Some).ok_or_else(|| bad(k, "needs true or false")),
+    };
+    let saved = c.ed.model.view3ds().map_err(|e| e.to_string())?;
+    let same = saved.iter().find(|v| v.1.name == name);
+    if flag("delete")? == Some(true) {
+        let Some((id, _)) = same else {
+            return Err(not_found(format!("no saved 3D view {}; saved: {}", super::fmt::text(name), view_names(&saved))));
+        };
+        return add_op(c, a, cx, PlanOp::Tool(ToolAct::View3dDelete(*id)));
+    }
+    let nums = |k: &str, n: usize| -> Result<Option<Vec<f64>>, String> {
+        match &a[k] {
+            J::Null => Ok(None),
+            v => match v.as_array().and_then(|x| x.iter().map(finite).collect::<Option<Vec<f64>>>()) {
+                Some(x) if x.len() == n => Ok(Some(x)),
+                _ => Err(bad(k, &format!("needs {n} numbers in metres"))),
+            },
+        }
+    };
+    let num = |k: &str, d: f64| match &a[k] {
+        J::Null => Ok(d),
+        v => finite(v).ok_or_else(|| bad(k, "needs a number")),
+    };
+    let t = nums("target", 3)?.ok_or_else(|| bad("target", "give target [x, y, z] in metres, the point the camera looks at"))?;
+    let distance = num("distance", 12.0)?;
+    if distance <= 0.0 {
+        return Err(bad("distance", "needs a distance above 0 metres"));
+    }
+    let pitch = num("pitch", 30.0)?;
+    if !(-89.0..=89.0).contains(&pitch) {
+        return Err(bad("pitch", "needs degrees from -89 to 89"));
+    }
+    let style = match a["style"].as_str() {
+        None if a["style"].is_null() => ddc_render::VisualStyle::ShadedEdges,
+        Some(s) => ddc_render::VisualStyle::parse(s.trim()).ok_or_else(|| {
+            let keys: Vec<&str> = ddc_render::VisualStyle::ALL.iter().map(|v| v.key()).collect();
+            bad("style", &format!("one of: {}", keys.join(", ")))
+        })?,
+        None => return Err(bad("style", "needs a style key")),
+    };
+    let section_box = match nums("section_box", 6)? {
+        None => None,
+        Some(b) if (0..3).all(|k| b[k] < b[k + 3]) => Some(([b[0], b[1], b[2]], [b[3], b[4], b[5]])),
+        Some(_) => return Err(bad("section_box", "needs [x0, y0, z0, x1, y1, z1] with each min below its max")),
+    };
+    let spec = ddc_model::View3dSpec {
+        name: name.to_string(),
+        camera: ddc_model::View3dCamera {
+            target: [t[0], t[1], t[2]],
+            yaw: num("yaw", -125.0)?.to_radians(),
+            pitch: pitch.to_radians(),
+            distance,
+            fov_y: f64::from(ddc_render::OrbitCamera::default().fov_y),
+            ortho: flag("ortho")?.unwrap_or(false),
+        },
+        section_box,
+        caps: flag("caps")?.unwrap_or(false),
+        style: style.key().to_string(),
+        // what the tool cannot set stays as the person left it
+        hidden: same.map(|v| v.1.hidden.clone()).unwrap_or_default(),
+        categories: same.map(|v| v.1.categories.clone()).unwrap_or_default(),
+        level: same.and_then(|v| v.1.level),
+    };
+    if same.is_some_and(|(_, old)| *old == spec) {
+        return Err(CmdError::wire(ErrorCode::NoEffect, "that saved view is as given already"));
+    }
+    add_op(c, a, cx, PlanOp::Tool(ToolAct::View3dSave(Box::new(spec))))
+}
+
+fn view_names(saved: &[(i64, ddc_model::View3dSpec)]) -> String {
+    let n: Vec<&str> = saved.iter().take(30).map(|v| v.1.name.as_str()).collect();
+    if n.is_empty() { "none".into() } else { n.join(", ") }
 }

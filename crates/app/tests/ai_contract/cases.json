@@ -1501,6 +1501,26 @@
   "writes": true
  },
  {
+  "id": "save_view3d",
+  "base": "house",
+  "calls": [
+   {
+    "tool": "save_view3d",
+    "args": {
+     "title": "Corner",
+     "name": "Corner",
+     "target": [
+      5.0,
+      4.0,
+      1.5
+     ],
+     "distance": 14.0
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
   "id": "set_view_crop",
   "base": "house",
   "calls": [

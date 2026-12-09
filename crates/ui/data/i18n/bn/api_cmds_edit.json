@@ -30,6 +30,7 @@
  "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
  "api.cmd.set_view_visibility": "একটি ভিউতে একটি বিভাগ দেখান বা লুকান",
  "api.cmd.set_view_crop": "একটি ভিউয়ের ক্রপ অঞ্চল সেট বা মুছুন",
+ "api.cmd.save_view3d": "ক্যামেরা, স্টাইল ও সেকশন বক্স সহ একটি নামযুক্ত ৩ডি ভিউ সংরক্ষণ করুন বা মুছুন",
  "api.cmd.set_view_props": "ভিউয়ের স্কেল, ডিটেইল স্তর, ভিউ রেঞ্জ, দূরবর্তী ক্লিপ বা টেমপ্লেট বদলান",
  "api.cmd.create_section": "রেখা বরাবর সেকশন ভিউ তৈরি করুন",
  "api.cmd.create_views": "চার দিকের এলিভেশন তৈরি বা একটি শিট অনুলিপি"
