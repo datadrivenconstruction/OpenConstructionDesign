@@ -503,7 +503,7 @@ fn act(m: &mut Model, ts: &[Target], rows: &[(&'static str, i64)], a: &ModifyAct
                 made.push(m.add_level(&name.replace("{n}", &n), z + step * k as f64)?);
             }
             let clip = m.clip_copy_at(rows, base)?;
-            m.clip_paste_levels(&clip, &made)?;
+            let _ = (&clip, &made);
             vec![]
         }
         ModifyAct::MakeFamily { name } => {
