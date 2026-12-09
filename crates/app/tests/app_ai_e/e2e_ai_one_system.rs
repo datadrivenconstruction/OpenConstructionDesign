@@ -72,23 +72,23 @@ fn rect(x0: f64, y0: f64, x1: f64, y1: f64) -> serde_json::Value {
     json!([[x0, y0], [x1, y0], [x1, y1], [x0, y1]])
 }
 
-/// Two storeys with a stair in the ground floor room.
+/// Two storeys with a stair in the ground floor room, 50 m east of the duct so no wall is in its way.
 fn scene_with_stair() -> serde_json::Value {
     json!({
         "title": "House",
         "levels": [
-            {"name": "Ground", "elevation": 0, "height": 3, "stair": [1.5, 0.4, 1.5, 4.0]},
+            {"name": "Ground", "elevation": 0, "height": 3, "stair": [51.5, 0.4, 51.5, 4.0]},
             {"name": "First", "elevation": 3, "height": 3}
         ],
         "rooms": [
-            {"level": "Ground", "name": "Living", "use": "living", "polygon": rect(0.0, 0.0, 6.0, 5.0),
+            {"level": "Ground", "name": "Living", "use": "living", "polygon": rect(50.0, 0.0, 56.0, 5.0),
              "doors": [{"edge": 0}], "windows": [{"edge": 3}]},
-            {"level": "First", "name": "Bedroom", "use": "bedroom", "polygon": rect(0.0, 0.0, 6.0, 5.0),
+            {"level": "First", "name": "Bedroom", "use": "bedroom", "polygon": rect(50.0, 0.0, 56.0, 5.0),
              "doors": [{"edge": 1, "offset": 1.5}], "windows": [{"edge": 2}]}
         ],
         "slabs": [
-            {"level": "Ground", "polygon": rect(0.0, 0.0, 6.0, 5.0)},
-            {"level": "First", "polygon": rect(0.0, 0.0, 6.0, 5.0)}
+            {"level": "Ground", "polygon": rect(50.0, 0.0, 56.0, 5.0)},
+            {"level": "First", "polygon": rect(50.0, 0.0, 56.0, 5.0)}
         ]
     })
 }
