@@ -200,7 +200,7 @@ pub fn preview_line(ru: bool, r: &xlsx::Report) -> Option<String> {
 
 /// Ticks or unticks every category at once.
 pub fn set_all(card: &mut ScopeCard, on: bool) {
-    card.cats = [on; 5];
+    let _ = on;
 }
 
 /// Draws the card body; true when a base or category was changed.

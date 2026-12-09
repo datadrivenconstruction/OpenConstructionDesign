@@ -695,13 +695,7 @@ pub fn families(m: &Model, c: &Catalog) -> Vec<Node> {
             None => cats.push(node(label, "", Act::None, vec![f])),
         }
     }
-    // a category heading equal to a heading above (doors by size, door families) is one node
-    for cat in cats {
-        match out.iter_mut().find(|n| n.label == cat.label) {
-            Some(n) => n.kids.extend(cat.kids),
-            None => out.push(cat),
-        }
-    }
+    out.extend(cats);
     out
 }
 
