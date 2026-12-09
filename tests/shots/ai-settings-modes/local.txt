@@ -1,0 +1,6 @@
+# AI settings, local page
+size 1366x900
+ai-demo cost-warn
+ai-state settings-local
+frames 4
+shot local.png

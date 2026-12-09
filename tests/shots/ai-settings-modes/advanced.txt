@@ -1,0 +1,6 @@
+# AI settings, advanced page
+size 1366x900
+ai-demo cost-warn
+ai-state settings-advanced
+frames 4
+shot advanced.png

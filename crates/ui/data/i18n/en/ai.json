@@ -352,5 +352,21 @@
  "ai.ask.start": "Just start, choose for me",
  "ai.ask.start_msg": "Just start. Choose what is still open yourself and tell me what you assumed.",
  "ai.plan.show_build": "Show step by step",
- "ai.ask.best": "Recommended"
+ "ai.ask.best": "Recommended",
+ "ai.simple.mode_simple": "Simple",
+ "ai.simple.mode_advanced": "Advanced",
+ "ai.simple.mode_tip": "Simple: pick a provider and paste a key. Advanced: every setting of every connection.",
+ "ai.simple.intro": "Pick a provider and paste its key. Address, protocol and model are filled in for you.",
+ "ai.simple.provider": "Provider",
+ "ai.simple.choose": "Choose a provider…",
+ "ai.simple.local": "On this computer (Ollama, LM Studio)",
+ "ai.simple.get_key": "Get a key",
+ "ai.simple.model_tip": "A good default for this provider. Test the connection to choose another one from its list.",
+ "ai.simple.custom_note": "This connection was set up by hand. Open Advanced to see or change it.",
+ "ai.simple.open_advanced": "Open Advanced",
+ "ai.simple.detect": "Find local servers",
+ "ai.simple.detect_tip": "Looks only on this computer for Ollama (port 11434) and LM Studio (port 1234). Nothing is sent to the internet.",
+ "ai.simple.detecting": "Looking for local servers…",
+ "ai.simple.local_none": "No server found on ports 11434 or 1234. Start Ollama or LM Studio, then search again.",
+ "ai.simple.local_no_models": "{server} is running but has no models yet. Download one in {server}, then search again."
 }
