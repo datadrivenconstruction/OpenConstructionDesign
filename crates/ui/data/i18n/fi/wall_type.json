@@ -3,6 +3,8 @@
  "type_cat.kind.footing": "Yksittäisanturat",
  "type_cat.kind.strip_footing": "Nauhaperustukset",
  "type_cat.kind.raft": "Anturalaatat",
+ "type_cat.kind.truss": "Ristikot",
+ "type_cat.kind.beam_system": "Palkkijärjestelmät",
  "cmd.wall_types.library": "Seinätyyppikirjasto",
  "cmd.wall_types.library.desc": "Seinätyypit käyttömäärineen: muokkaa, kopioi toisesta projektista, arkistoi käyttämättömät.",
  "cmd.wall_types.swap": "Vaihda seinätyyppi",

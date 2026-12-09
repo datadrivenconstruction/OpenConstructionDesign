@@ -55,6 +55,8 @@ fn kind_key(k: TypeKind) -> &'static str {
         TypeKind::IsoFooting => "type_cat.kind.footing",
         TypeKind::StripFooting => "type_cat.kind.strip_footing",
         TypeKind::Raft => "type_cat.kind.raft",
+        TypeKind::Truss => "type_cat.kind.truss",
+        TypeKind::BeamSystem => "type_cat.kind.beam_system",
     }
 }
 

@@ -3,6 +3,8 @@
  "type_cat.kind.footing": "Isolated footings",
  "type_cat.kind.strip_footing": "Strip footings",
  "type_cat.kind.raft": "Foundation slabs",
+ "type_cat.kind.truss": "Trusses",
+ "type_cat.kind.beam_system": "Beam systems",
  "cmd.wall_types.library": "Wall type library",
  "cmd.wall_types.library.desc": "Wall types with their use counts: edit, copy from another project, archive unused.",
  "cmd.wall_types.swap": "Swap wall type",

@@ -3,6 +3,8 @@
  "type_cat.kind.footing": "Единични основи",
  "type_cat.kind.strip_footing": "Ивични основи",
  "type_cat.kind.raft": "Основни плочи",
+ "type_cat.kind.truss": "Ферми",
+ "type_cat.kind.beam_system": "Системи от греди",
  "cmd.wall_types.library": "Библиотека с типове стени",
  "cmd.wall_types.library.desc": "Типове стени с броя им употреби: редактиране, копиране от друг проект, архивиране на неизползваните.",
  "cmd.wall_types.swap": "Смяна на тип стена",

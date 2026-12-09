@@ -3,6 +3,8 @@
  "type_cat.kind.footing": "Semelles isolées",
  "type_cat.kind.strip_footing": "Semelles filantes",
  "type_cat.kind.raft": "Radiers",
+ "type_cat.kind.truss": "Fermes",
+ "type_cat.kind.beam_system": "Systèmes de poutres",
  "cmd.wall_types.library": "Bibliothèque des types de mur",
  "cmd.wall_types.library.desc": "Types de mur avec leur nombre d'utilisations : modifier, copier depuis un autre projet, archiver les types inutilisés.",
  "cmd.wall_types.swap": "Remplacer le type de mur",

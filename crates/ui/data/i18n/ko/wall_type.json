@@ -3,6 +3,8 @@
  "type_cat.kind.footing": "독립 기초",
  "type_cat.kind.strip_footing": "줄기초",
  "type_cat.kind.raft": "기초 슬래브",
+ "type_cat.kind.truss": "트러스",
+ "type_cat.kind.beam_system": "보 시스템",
  "cmd.wall_types.library": "벽 유형 라이브러리",
  "cmd.wall_types.library.desc": "사용 횟수가 표시된 벽 유형: 편집, 다른 프로젝트에서 복사, 미사용 항목 보관.",
  "cmd.wall_types.swap": "벽 유형 교체",

@@ -3,6 +3,8 @@
  "type_cat.kind.footing": "Punktfundamenter",
  "type_cat.kind.strip_footing": "Strimmelfundamenter",
  "type_cat.kind.raft": "Fundamentplader",
+ "type_cat.kind.truss": "Fagværker",
+ "type_cat.kind.beam_system": "Bjælkesystemer",
  "cmd.wall_types.library": "Vægtypebibliotek",
  "cmd.wall_types.library.desc": "Vægtyper med deres brugstal: redigér, kopiér fra et andet projekt, arkivér ubrugte.",
  "cmd.wall_types.swap": "Skift vægtype",

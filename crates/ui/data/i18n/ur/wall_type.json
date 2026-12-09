@@ -3,6 +3,8 @@
  "type_cat.kind.footing": "انفرادی بنیادیں",
  "type_cat.kind.strip_footing": "پٹی بنیادیں",
  "type_cat.kind.raft": "بنیادی سلیبیں",
+ "type_cat.kind.truss": "ٹرسز",
+ "type_cat.kind.beam_system": "شہتیری نظام",
  "cmd.wall_types.library": "دیوار کی قسموں کی لائبریری",
  "cmd.wall_types.library.desc": "دیوار کی قسمیں ان کے استعمال کی تعداد کے ساتھ: ترمیم کریں، دوسرے پروجیکٹ سے نقل کریں، غیر استعمال شدہ آرکائیو کریں۔",
  "cmd.wall_types.swap": "دیوار کی قسم بدلیں",

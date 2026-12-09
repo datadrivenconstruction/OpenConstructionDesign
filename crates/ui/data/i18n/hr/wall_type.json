@@ -3,6 +3,8 @@
  "type_cat.kind.footing": "Samostalni temelji",
  "type_cat.kind.strip_footing": "Trakasti temelji",
  "type_cat.kind.raft": "Temeljne ploče",
+ "type_cat.kind.truss": "Rešetke",
+ "type_cat.kind.beam_system": "Sustavi greda",
  "cmd.wall_types.library": "Biblioteka tipova zidova",
  "cmd.wall_types.library.desc": "Tipovi zidova s brojem upotreba: uredi, kopiraj iz drugog projekta, arhiviraj neiskorištene.",
  "cmd.wall_types.swap": "Zamijeni tip zida",

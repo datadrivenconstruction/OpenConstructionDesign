@@ -3,6 +3,8 @@
  "type_cat.kind.footing": "Üksikvundamendid",
  "type_cat.kind.strip_footing": "Ribavundamendid",
  "type_cat.kind.raft": "Vundamendiplaadid",
+ "type_cat.kind.truss": "Fermid",
+ "type_cat.kind.beam_system": "Talasüsteemid",
  "cmd.wall_types.library": "Seinatüüpide raamatukogu",
  "cmd.wall_types.library.desc": "Seinatüübid koos kasutuskordadega: muuda, kopeeri teisest projektist, arhiveeri kasutamata.",
  "cmd.wall_types.swap": "Vaheta seinatüüpi",

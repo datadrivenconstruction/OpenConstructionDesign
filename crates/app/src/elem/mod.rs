@@ -521,6 +521,7 @@ pub const FAMILIES: &[Family] = &[
         target: target(Target::Truss),
         xf: XF_ALL,
         schedule: Cap::Yes(schedule::Cat::Trusses),
+        set_type: Cap::Yes(api::set_type),
         ..LEGACY
     },
     Family {
@@ -533,6 +534,7 @@ pub const FAMILIES: &[Family] = &[
         target: target(Target::BeamSystem),
         xf: XF_ALL,
         schedule: Cap::Yes(schedule::Cat::BeamSystems),
+        set_type: Cap::Yes(api::set_type),
         ..LEGACY
     },
     Family {

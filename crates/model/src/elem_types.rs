@@ -11,7 +11,7 @@ use crate::ops::Inv;
 use crate::{Error, Model};
 
 /// Element tables that carry a type; the table name is the kind.
-pub const KINDS: [&str; 7] = ["stair", "railing", "curtain_wall", "ramp", "iso_footing", "strip_footing", "raft"];
+pub const KINDS: [&str; 9] = ["stair", "railing", "curtain_wall", "ramp", "iso_footing", "strip_footing", "raft", "truss", "beam_system"];
 
 /// A type with the number of elements of it.
 #[derive(Clone, Debug, PartialEq)]
@@ -88,7 +88,7 @@ pub fn put_elem_type_of(db: &Connection, kind: &str, id: i64, ty: Option<i64>) -
 }
 
 impl Model {
-    /// Type `name` of `kind` (stair, railing, curtain_wall, ramp, iso_footing, strip_footing, raft); the existing one when the name is taken.
+    /// Type `name` of `kind` (stair, railing, curtain_wall, ramp, iso_footing, strip_footing, raft, truss, beam_system); the existing one when the name is taken.
     pub fn elem_type_add(&mut self, kind: &str, name: &str) -> Result<i64, Error> {
         kind_ok(kind)?;
         self.op("elem_type_add", |db| {

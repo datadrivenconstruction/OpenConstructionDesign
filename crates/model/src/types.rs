@@ -383,6 +383,8 @@ pub enum TypeKind {
     IsoFooting,
     StripFooting,
     Raft,
+    Truss,
+    BeamSystem,
 }
 
 /// Instance table, its type column and the kind of type it refers to: every table whose rows
@@ -403,6 +405,8 @@ const INSTANCE_TYPES: &[(&str, &str, TypeKind)] = &[
     ("iso_footing", "etype", TypeKind::IsoFooting),
     ("strip_footing", "etype", TypeKind::StripFooting),
     ("raft", "etype", TypeKind::Raft),
+    ("truss", "etype", TypeKind::Truss),
+    ("beam_system", "etype", TypeKind::BeamSystem),
 ];
 
 /// Other rows that use a type but are not its instances (a system or an assembly that lays out
@@ -417,7 +421,7 @@ const OTHER_USERS: &[(&str, &str, TypeKind)] = &[
 ];
 
 impl TypeKind {
-    pub const ALL: [TypeKind; 11] = [
+    pub const ALL: [TypeKind; 13] = [
         TypeKind::Wall,
         TypeKind::Slab,
         TypeKind::Member,
@@ -429,6 +433,8 @@ impl TypeKind {
         TypeKind::IsoFooting,
         TypeKind::StripFooting,
         TypeKind::Raft,
+        TypeKind::Truss,
+        TypeKind::BeamSystem,
     ];
 
     /// The type table.
@@ -444,7 +450,9 @@ impl TypeKind {
             | TypeKind::Ramp
             | TypeKind::IsoFooting
             | TypeKind::StripFooting
-            | TypeKind::Raft => "elem_type",
+            | TypeKind::Raft
+            | TypeKind::Truss
+            | TypeKind::BeamSystem => "elem_type",
         }
     }
 
@@ -458,6 +466,8 @@ impl TypeKind {
             TypeKind::IsoFooting => Some("iso_footing"),
             TypeKind::StripFooting => Some("strip_footing"),
             TypeKind::Raft => Some("raft"),
+            TypeKind::Truss => Some("truss"),
+            TypeKind::BeamSystem => Some("beam_system"),
             _ => None,
         }
     }
@@ -487,6 +497,8 @@ impl TypeKind {
             TypeKind::IsoFooting => "iso_footing_type_assign",
             TypeKind::StripFooting => "strip_footing_type_assign",
             TypeKind::Raft => "raft_type_assign",
+            TypeKind::Truss => "truss_type_assign",
+            TypeKind::BeamSystem => "beam_system_type_assign",
         }
     }
 
@@ -664,7 +676,9 @@ impl Model {
             | TypeKind::Ramp
             | TypeKind::IsoFooting
             | TypeKind::StripFooting
-            | TypeKind::Raft => self.op("elem_type_dup", |db| {
+            | TypeKind::Raft
+            | TypeKind::Truss
+            | TypeKind::BeamSystem => self.op("elem_type_dup", |db| {
                 db.execute(
                     "INSERT INTO elem_type(kind, name) SELECT kind, ?2 FROM elem_type WHERE id=?1",
                     params![t.id, name],

@@ -107,5 +107,7 @@
  "type_cat.kind.footing": "独立基礎",
  "type_cat.kind.strip_footing": "布基礎",
  "type_cat.kind.raft": "基礎スラブ",
+ "type_cat.kind.truss": "トラス",
+ "type_cat.kind.beam_system": "梁システム",
  "type_cat.search": "タイプを検索"
 }

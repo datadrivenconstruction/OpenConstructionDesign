@@ -3,6 +3,8 @@
  "type_cat.kind.footing": "Pontalapok",
  "type_cat.kind.strip_footing": "Sávalapok",
  "type_cat.kind.raft": "Lemezalapok",
+ "type_cat.kind.truss": "Rácsos tartók",
+ "type_cat.kind.beam_system": "Gerendarendszerek",
  "cmd.wall_types.library": "Faltípus-könyvtár",
  "cmd.wall_types.library.desc": "Faltípusok használati számmal: szerkesztés, másolás másik projektből, a nem használt típusok archiválása.",
  "cmd.wall_types.swap": "Faltípus cseréje",

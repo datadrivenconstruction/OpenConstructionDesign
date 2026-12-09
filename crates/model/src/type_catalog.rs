@@ -54,7 +54,9 @@ impl Model {
             | TypeKind::Ramp
             | TypeKind::IsoFooting
             | TypeKind::StripFooting
-            | TypeKind::Raft => return Ok(vec![]),
+            | TypeKind::Raft
+            | TypeKind::Truss
+            | TypeKind::BeamSystem => return Ok(vec![]),
         };
         let mut st = self.db.prepare(sql)?;
         let rows = st
