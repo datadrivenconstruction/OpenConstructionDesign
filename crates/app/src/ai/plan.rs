@@ -3219,23 +3219,37 @@ pub fn split_reused(diff: Vec<ElemDiff>, reused: &HashSet<ElKey>) -> Vec<ElemDif
 }
 
 /// A clip kept in a row (a group's definition) names the model it was cut from, and the draft's
-/// copy is another model than the live one: that name is not a difference.
+/// copy is another model than the live one (a file, not memory): that name is not a difference.
 fn unname_model(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     let mut rest = s;
-    while let Some(i) = rest.find("mem-") {
-        out.push_str(&rest[..i]);
-        let tail = &rest[i + 4..];
-        let n1 = tail.bytes().take_while(u8::is_ascii_digit).count();
-        let after = &tail[n1..];
-        let n2 = after.strip_prefix('-').map_or(0, |t| t.bytes().take_while(u8::is_ascii_digit).count());
-        if n1 > 0 && n2 > 0 {
-            out.push_str("mem");
-            rest = &after[1 + n2..];
-        } else {
-            out.push_str("mem-");
+    // `project` then its quoted value, quotes plain or escaped; the value runs to the next quote
+    while let Some(i) = rest.find("project") {
+        let head = &rest[..i + 7];
+        let tail = &rest[i + 7..];
+        let q = tail
+            .strip_prefix("\\\"")
+            .map(|t| ("\\\"", t))
+            .or_else(|| tail.strip_prefix('"').map(|t| ("\"", t)));
+        let open = q.and_then(|(qs, t)| {
+            let t = t.strip_prefix(':')?;
+            let t = t.strip_prefix(qs)?;
+            Some((qs, t))
+        });
+        let Some((qs, val)) = open else {
+            out.push_str(head);
             rest = tail;
-        }
+            continue;
+        };
+        let Some(end) = val.find(qs) else {
+            out.push_str(head);
+            rest = tail;
+            continue;
+        };
+        out.push_str(head);
+        out.push_str(&tail[..tail.len() - val.len()]);
+        out.push('*');
+        rest = &val[end..];
     }
     out.push_str(rest);
     out
