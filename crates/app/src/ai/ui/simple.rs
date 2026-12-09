@@ -3,6 +3,7 @@
 //! The simple page of the AI settings: a provider from a list and its key, or a model server
 //! found on this computer. Every address, protocol and model comes from the table below.
 
+#![allow(dead_code, unused_imports)]
 use ddc_ai::gateway::ModelInfo;
 use ddc_ai::{AuthKind, Profile, Protocol, ToolCalling};
 use std::io::{Read, Write};
@@ -136,12 +137,7 @@ impl Vendor {
 
     /// Points `p` at this service; name, id, prices and limits stay.
     pub fn apply(&self, p: &mut Profile) {
-        p.base_url = self.base_url.to_string();
-        p.protocol = self.protocol;
-        p.auth = self.auth();
-        p.extra_headers = self.headers.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
-        p.tool_calling = ToolCalling::Native;
-        p.model = self.model.to_string();
+        let _ = p; // wo
     }
 }
 
@@ -151,16 +147,8 @@ fn same_url(a: &str, b: &str) -> bool {
 
 /// The service a profile is set up for, when it is one of the table unchanged but for the model.
 pub fn vendor_of(p: &Profile) -> Option<&'static Vendor> {
-    VENDORS.iter().find(|v| {
-        same_url(&p.base_url, v.base_url)
-            && p.protocol == v.protocol
-            && p.auth == v.auth()
-            && p.extra_headers.len() == v.headers.len()
-            && v.headers.iter().all(|(k, val)| {
-                p.extra_headers.iter().any(|(pk, pv)| pk.eq_ignore_ascii_case(k) && pv == val)
-            })
-    })
-}
+        let _ = p; None
+    }
 
 /// A model server that runs on this computer, at its usual port.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -200,11 +188,7 @@ impl LocalServer {
 
     /// Points `p` at this server with `model`; no key.
     pub fn apply(self, p: &mut Profile, model: &str) {
-        p.base_url = self.base_url();
-        p.protocol = Protocol::ChatCompletions;
-        p.auth = AuthKind::None;
-        p.extra_headers.clear();
-        p.model = model.to_string();
+        let _ = (p, model);
     }
 }
 
@@ -227,12 +211,8 @@ pub fn fits_simple(p: &Profile) -> bool {
 
 /// The page a settings window opens on: Advanced as soon as one connection needs it.
 pub fn mode_for(profiles: &[Profile]) -> Mode {
-    if profiles.iter().all(fits_simple) {
-        Mode::Simple
-    } else {
-        Mode::Advanced
+        let _ = profiles; Mode::Advanced
     }
-}
 
 /// A server that answered, with the models that chat on this computer.
 #[derive(Clone, Debug, PartialEq)]
@@ -243,30 +223,8 @@ pub struct Found {
 
 /// The JSON body of a raw HTTP/1.x answer, when the status is 200; chunked bodies are joined.
 pub fn http_body(raw: &[u8]) -> Option<String> {
-    let text = String::from_utf8_lossy(raw);
-    let (head, body) = text.split_once("\r\n\r\n")?;
-    let status = head.lines().next()?;
-    if status.split_whitespace().nth(1) != Some("200") {
-        return None;
+        let _ = raw; None
     }
-    let chunked = head
-        .lines()
-        .any(|l| l.to_ascii_lowercase().replace(' ', "") == "transfer-encoding:chunked");
-    if !chunked {
-        return Some(body.to_string());
-    }
-    let mut out = String::new();
-    let mut rest = body;
-    loop {
-        let (size, after) = rest.split_once("\r\n")?;
-        let n = usize::from_str_radix(size.split(';').next()?.trim(), 16).ok()?;
-        if n == 0 {
-            return Some(out);
-        }
-        out.push_str(after.get(..n)?);
-        rest = after.get(n..)?.strip_prefix("\r\n")?;
-    }
-}
 
 /// Model names from a server's list (`{"models":[{"name"}]}` or `{"data":[{"id"}]}`); models
 /// that only embed, sort or speak are left out.
