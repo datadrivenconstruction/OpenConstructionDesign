@@ -61,8 +61,30 @@ pub fn counts(list: &[Fault]) -> Counts {
 
 /// The one counter of the app: model faults plus the errors and warnings of the check run that
 /// still describes the model. Status bar, windows and the assistant's status all read this.
-pub fn merged(f: Counts, checks: Option<&crate::ai::ui::checks::Summary>) -> Counts {
-    let (e, w) = checks.map_or((0, 0), |s| (s.errors as u64, s.warnings as u64));
+/// A finding naming an element that already has a fault of the same tone is the same problem
+/// and counts once.
+pub fn merged(
+    list: &[Fault],
+    checks: Option<&crate::ai::ui::checks::Summary>,
+    found: &[ddc_model::checks::Finding],
+) -> Counts {
+    use ddc_model::checks::Severity as Sv;
+    let f = counts(list);
+    let (mut e, mut w) = checks.map_or((0, 0), |s| (s.errors as u64, s.warnings as u64));
+    for x in found {
+        let tone = match x.severity {
+            Sv::Error => Tone::Error,
+            Sv::Warning => Tone::Warning,
+            _ => continue,
+        };
+        let same = x.elements.iter().any(|(t, id)| list.iter().any(|g| g.tone == tone && g.table == t && g.id == *id));
+        if same {
+            match tone {
+                Tone::Error => e = e.saturating_sub(1),
+                Tone::Warning => w = w.saturating_sub(1),
+            }
+        }
+    }
     Counts { errors: f.errors + e, warnings: f.warnings + w }
 }
 
@@ -257,7 +279,8 @@ impl EditorApp {
     pub(crate) fn shared_counts(&self) -> Counts {
         let now = crate::ai::ui::checks::Stamp::of(&self.ed);
         let run = crate::ai::ui::checks::current(&now);
-        merged(counts(&self.faults.list), run.as_ref().map(|r| &r.0))
+        let found = run.as_ref().map(|r| r.1.as_slice()).unwrap_or(&[]);
+        merged(&self.faults.list, run.as_ref().map(|r| &r.0), found)
     }
 
     /// Findings of the current check run (errors and warnings) for the lists.
@@ -563,5 +586,19 @@ mod tests {
         // a model that moved on: the old findings no longer count
         a.ed.revision += 1;
         assert_eq!(super::super::status_bar::fault_total(&a), 0);
+    }
+
+    /// The same problem seen by the model and by the checks counts once.
+    #[test]
+    fn a_fault_and_a_finding_on_the_same_element_count_once() {
+        use ddc_model::checks::Severity as Sv;
+        let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+        a.faults.list = vec![fault(Tone::Warning, "wall", 1, None)];
+        let mut other = finding(Sv::Warning);
+        other.elements = vec![("wall".into(), 2)];
+        // wall 1 twice (fault and finding), wall 2 once
+        let all = vec![finding(Sv::Warning), other];
+        crate::ai::ui::checks::keep(crate::ai::ui::checks::Stamp::of(&a.ed), all);
+        assert_eq!(a.shared_counts(), Counts { errors: 0, warnings: 2 });
     }
 }
