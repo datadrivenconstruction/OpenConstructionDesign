@@ -144,6 +144,9 @@ pub struct Index {
     long: Vec<u32>,
     lines: Vec<Line>,
     curves: Vec<PlanCurve>,
+    /// Farthest a face lies from its axis (thickness and offset): lookups reach that far beyond
+    /// the cursor, since the buckets hold axes only.
+    reach: f64,
 }
 
 fn cell(v: f64) -> i64 {
@@ -159,6 +162,7 @@ impl Index {
             curves,
             ..Default::default()
         };
+        ix.reach = ix.walls.iter().map(|(_, w)| w.half + w.mid.abs()).fold(0.0, f64::max);
         for (i, (_, w)) in ix.walls.iter().enumerate() {
             let (x0, x1) = (cell(w.a.x.min(w.b.x)), cell(w.a.x.max(w.b.x)));
             let (y0, y1) = (cell(w.a.y.min(w.b.y)), cell(w.a.y.max(w.b.y)));
@@ -231,8 +235,9 @@ impl Index {
         guides: Guides,
     ) -> Vec<Snap> {
         let mut ids: Vec<u32> = self.long.clone();
-        for x in cell(cursor.x - radius)..=cell(cursor.x + radius) {
-            for y in cell(cursor.y - radius)..=cell(cursor.y + radius) {
+        let r = radius + self.reach;
+        for x in cell(cursor.x - r)..=cell(cursor.x + r) {
+            for y in cell(cursor.y - r)..=cell(cursor.y + r) {
                 if let Some(v) = self.cells.get(&(x, y)) {
                     ids.extend(v);
                 }
@@ -322,8 +327,9 @@ impl Index {
     /// Walls whose buckets touch the box of `p` grown by `reach` (a superset of the walls within it).
     fn walls_around(&self, p: V2, reach: f64) -> Vec<(i64, SnapWall)> {
         let mut ids: Vec<u32> = self.long.clone();
-        for x in cell(p.x - reach)..=cell(p.x + reach) {
-            for y in cell(p.y - reach)..=cell(p.y + reach) {
+        let r = reach + self.reach;
+        for x in cell(p.x - r)..=cell(p.x + r) {
+            for y in cell(p.y - r)..=cell(p.y + r) {
                 if let Some(v) = self.cells.get(&(x, y)) {
                     ids.extend(v);
                 }
@@ -485,6 +491,11 @@ mod tests {
         };
         let far = near(-t + 0.01).expect("the far face is offered");
         assert!((far.p - v2(3.0, -t)).len() < 1e-9, "{:?}", far.p);
+        let refs = ed.snap_refs(&far, None);
+        assert!(
+            refs.iter().flatten().any(|r| r.feat == crate::snap_core::Feat::Side(-1)),
+            "the face is named as the right side: {refs:?}"
+        );
     }
 
     fn grid_index(n: i64) -> Index {
