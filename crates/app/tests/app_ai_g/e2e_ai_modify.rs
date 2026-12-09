@@ -546,3 +546,50 @@ fn cover_join_geometry_matches_the_model_join_unjoin_and_cut() {
     }
     assert_eq!(live_hash(&ed.model), before);
 }
+
+/// A floor saved before spikes were refused: its outline is written past the check.
+fn spiked_floor() -> (Editor, i64) {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let t = ed
+        .model
+        .add_slab_type("floor", &[ddc_model::LayerSpec { material: "concrete".into(), thickness: 0.2 }])
+        .unwrap();
+    let outer = vec![(0.0, 0.0), (4.0, 0.0), (4.0, 4.0), (0.0, 4.0)];
+    let spec = ddc_model::SlabSpec { level: ed.level, slab_type: t, offset: 0.0, outer, holes: vec![] };
+    let s = ed.model.add_slab(&spec).unwrap();
+    let k = std::f64::consts::FRAC_1_SQRT_2;
+    let (cx, cy) = (4.0 - k * 1.5, 4.0 - k * 1.5);
+    let spiked = [(1.0, 1.0), (4.0, 4.0), (cx, cy + 1e-15), (0.0, 3.0)];
+    let db = ed.model.sql();
+    db.execute("DELETE FROM slab_vertex WHERE slab=?1", [s]).unwrap();
+    for (i, p) in spiked.iter().enumerate() {
+        db.execute("INSERT INTO slab_vertex VALUES (?1,0,?2,?3,?4)", rusqlite::params![s, i as i64, p.0, p.1])
+            .unwrap();
+    }
+    (ed, s)
+}
+
+#[test]
+fn cover_clean_outline_matches_the_context_menu_cleanup() {
+    let (mut ed, s) = spiked_floor();
+    let before = live_hash(&ed.model);
+    let args = json!({"title": "Clean", "element": format!("slab:{s}")});
+    let (mut sess, provider) = run(&mut ed, vec![tool("clean_outline", args)]);
+    let results = tool_results(&provider);
+    assert!(!results[0].1, "{}", results[0].0);
+    assert_eq!(live_hash(&ed.model), before, "a draft never touches the model");
+    apply_and_check(&mut sess, &mut ed);
+    let (mut twin, ts) = spiked_floor();
+    assert_eq!(s, ts);
+    assert_eq!(twin.model.clean_slab_outline(ts).unwrap(), 1);
+    assert_eq!(ed.model.slab_rings(s).unwrap(), twin.model.slab_rings(ts).unwrap());
+    assert_eq!(ed.model.slab_rings(s).unwrap()[0].len(), 3, "the spike is gone");
+    // nothing to clean, a wall and a new slab are refused and leave the model alone
+    let before = live_hash(&ed.model);
+    for el in [format!("slab:{s}"), "wall:1".to_string(), "slab:n1".to_string()] {
+        let (_s, provider) = run(&mut ed, vec![tool("clean_outline", json!({"title": "c", "element": el}))]);
+        let results = tool_results(&provider);
+        assert!(results[0].1, "{el}: {}", results[0].0);
+    }
+    assert_eq!(live_hash(&ed.model), before);
+}
