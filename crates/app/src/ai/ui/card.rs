@@ -1487,7 +1487,7 @@ fn folded_card(
 /// Unread answers of the folded button, and whether its conversation is the previous session's:
 /// a restored question waits for no one, so it counts nothing.
 pub(super) fn folded_unread(st: &PanelUi, facts: &Facts) -> (usize, bool) {
-    let waiting = (!st.restored && !super::asks::waiting(&st.log).is_empty())
+    let waiting = !super::asks::waiting(&st.log).is_empty()
         || facts.plan.as_deref().is_some_and(|p| !p.items.is_empty());
     (unread(&st.log, st.card.seen_len, waiting), st.restored)
 }
