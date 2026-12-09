@@ -15291,6 +15291,151 @@
     },
     {
       "destructive": true,
+      "id": "join_geometry",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "description": "join: the two share one body and the higher category wins; unjoin: take their join away; cut: the first cuts the second",
+            "enum": [
+              "join",
+              "unjoin",
+              "cut"
+            ],
+            "type": "string"
+          },
+          "first": {
+            "description": "An element of the model such as slab:3 or mass:2; for cut the cutter, a void mass cuts anything",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "second": {
+            "description": "The other element, such as wall:5",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "title": {
+            "description": "Item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "why": {
+            "description": "One-sentence reason, for the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "action",
+          "first",
+          "second"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: join, unjoin or cut the geometry of two elements, as the 3D join and cut tools and the mass tools do: slabs, walls, columns, beams, roofs and masses. Unjoined pairs: an error.",
+      "surface": "all",
+      "text": "api.cmd.join_geometry",
+      "version": 1
+    },
+    {
+      "destructive": true,
       "id": "rename_view",
       "input": {
         "additionalProperties": false,

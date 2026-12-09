@@ -37,6 +37,7 @@
  "api.cmd.mass_to_family": "Crear una familia de componentes a partir de la cronología de una masa",
  "api.cmd.add_revision_cloud": "Nube de revisión",
  "api.cmd.set_view_props": "Cambiar la escala, el nivel de detalle, el rango de vista, el recorte lejano o la plantilla de una vista",
+ "api.cmd.join_geometry": "Unir, separar o recortar la geometría de dos elementos",
  "api.cmd.rename_view": "Renombrar una sección o un alzado",
  "api.cmd.convert_meshes": "Convertir mallas importadas en elementos nativos",
  "api.cmd.create_section": "Crear una vista de sección a lo largo de una línea",

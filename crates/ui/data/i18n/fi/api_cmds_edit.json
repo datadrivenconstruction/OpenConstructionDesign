@@ -31,6 +31,7 @@
  "api.cmd.set_view_visibility": "Näytä tai piilota luokka näkymässä",
  "api.cmd.set_view_crop": "Aseta tai poista näkymän rajausalue",
  "api.cmd.set_view_props": "Muuta näkymän mittakaavaa, detaljitasoa, näkymäaluetta, takaleikkausta tai mallia",
+ "api.cmd.join_geometry": "Yhdistä, erota tai leikkaa kahden elementin geometria",
  "api.cmd.rename_view": "Nimeä leikkaus tai julkisivu uudelleen",
  "api.cmd.convert_meshes": "Muunna tuodut verkot natiiveiksi elementeiksi",
  "api.cmd.create_section": "Luo leikkausnäkymä viivaa pitkin",
