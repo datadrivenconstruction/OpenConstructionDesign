@@ -52,7 +52,7 @@
  "hint.mass.offset.first": "Offset faces: faces to offset · type the distance · Esc — cancel",
  "hint.mass.offset.next": "Offset faces: more faces of the same mass · Enter applies · Esc — cancel",
  "hint.mass.split_face.first": "Split face: face to split in the middle · Esc — cancel",
- "hint.mass.push_region.first": "Extrude outline: click a flat face where the outline starts (the face is the work plane) · Esc — cancel",
+ "hint.mass.push_region.first": "Extrude outline: click a flat face where it starts (the work plane) · Esc: cancel",
  "hint.mass.push_region.next": "Extrude outline: next corners on the same face · click the first corner or double click the last — apply · type the height, minus goes into the mass · Enter — apply · Esc — cancel",
  "hint.mass.draft.first": "Draft: faces to tilt · a horizontal face sets the neutral plane (default: the base) · type the angle in degrees · Esc — cancel",
  "hint.mass.draft.next": "Draft: more faces, a picked face clicked again is kept · type the angle in degrees · Enter — apply · Esc — cancel",
