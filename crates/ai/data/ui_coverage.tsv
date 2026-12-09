@@ -108,14 +108,14 @@ arch.zone	gap	m.add_zone	zone from rooms
 browser.row_delete	api	delete_elements	deletes level/view/element row
 browser.row_open	nav	-	opens level/view/tab from browser
 browser.row_rename	api	rename_view	rename a section or elevation row; level rows edit_level, type rows update_elements
-ctx.ceiling.clean_outline	gap	m.apply_ceiling_outline_cleanup	cleans ceiling outline after preview
-ctx.floor.clean_outline	gap	m.apply_slab_outline_cleanup	cleans slab outline after preview
+ctx.ceiling.clean_outline	api	clean_outline	cleans ceiling outline after preview
+ctx.floor.clean_outline	api	clean_outline	cleans slab outline after preview
 ctx.floor.link_accept	gap	m.accept_lost_edges	accepts lost boundary links
 ctx.floor.link_unlink	gap	m.unlink_boundary_edges	unlinks slab boundary edges
 ctx.floor.shape	api	elem_set:slab.shape	edits slab shape (vertex, point and line elevations, drain)
 ctx.floor.sketch	gap	sketch_mode	edits slab boundary sketch
 ctx.mep.fitting	api	insert_mep_fitting	transition or end cap on one run
-ctx.shaft.clean_outline	gap	m.apply_shaft_outline_cleanup	cleans shaft outline after preview
+ctx.shaft.clean_outline	api	clean_outline	cleans shaft outline after preview
 ctx.wall.attach	api	elem_set:wall.top	attaches wall top to roof/level (top auto)
 ctx.wall.detach	api	elem_set:wall.top	detaches wall top (top none)
 ctx.wall.profile	api	elem_set:wall.profile	wall elevation profile dialog

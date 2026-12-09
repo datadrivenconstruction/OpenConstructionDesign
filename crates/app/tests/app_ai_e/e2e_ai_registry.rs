@@ -193,6 +193,7 @@ const APPLY_ELSEWHERE: &[(&str, &str)] = &[
     ("create_terrain", "e2e_ai_levels: create_terrain"),
     ("edit_terrain", "e2e_ai_edit_terrain: adding_points_matches_the_points_tool"),
     ("create_views", "e2e_ai_views_sheets: elevations_match_the_compass_command"),
+    ("clean_outline", "e2e_ai_modify: cover_clean_outline_matches_the_context_menu_cleanup"),
     ("join_geometry", "e2e_ai_modify: cover_join_geometry_matches_the_model_join_unjoin_and_cut"),
     ("rename_view", "e2e_ai_modify: cover_rename_view_matches_the_browser_rename"),
     ("convert_meshes", "e2e_ai_modify: cover_convert_meshes_matches_the_conversion_window"),

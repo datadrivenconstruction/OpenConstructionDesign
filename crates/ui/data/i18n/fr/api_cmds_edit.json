@@ -32,6 +32,7 @@
  "api.cmd.set_view_crop": "Définir ou supprimer la zone cadrée d'une vue",
  "api.cmd.set_view_props": "Modifier l'échelle, le niveau de détail, la plage de vue, le plan de coupe lointain ou le gabarit d'une vue",
  "api.cmd.join_geometry": "Joindre, disjoindre ou découper la géométrie de deux éléments",
+ "api.cmd.clean_outline": "Supprimer les pointes du contour d'une dalle, d'un plafond ou d'une trémie",
  "api.cmd.rename_view": "Renommer une coupe ou une élévation",
  "api.cmd.convert_meshes": "Convertir des maillages importés en éléments natifs",
  "api.cmd.create_section": "Créer une vue en coupe le long d'une ligne",
