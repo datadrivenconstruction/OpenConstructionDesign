@@ -2682,7 +2682,7 @@ static CATALOG: &[ToolSpec] = &[
     read(ATTACHMENTS_READ, ATTACHMENTS_READ_HELP, attachments_read),
     read("query_relations", "Relations of one element: hosted_by, hosts, joined_to (L/T/X with end), bounds_room, in_room, on_grid, constrained_with. Lengths in metres. Rows sorted by category then id, cut to limit (default 20); `more` counts the rest.", query_relations).at_version(2),
     read("query_topology", "Wall graph of one level (nodes, edges, open ends) and room adjacency through shared walls. Lengths in metres. Each list is cut to limit (default 50); `*_more` counts the rest.", query_topology),
-    read("check_layout", "Layout findings: doors blocked by walls or furniture, rooms unreachable from an entrance, narrow rooms. Metres.", check_layout),
+    read("check_layout", "Layout findings: doors blocked by walls or furniture, rooms unreachable from an entrance or with no door, narrow or overlapping rooms, wall ends meeting nothing, upper storeys with no stair. Metres.", check_layout),
     read("get_plan", "The current plan: items, exact differences, issues.", no_args).as_kind(Kind::Session),
     read("list_generators", "Available generators. Their results are schematic starting points with valid geometry, never a checked or code-compliant design.", no_args),
     read("describe_generator", "Parameters of one generator.", describe_generator),

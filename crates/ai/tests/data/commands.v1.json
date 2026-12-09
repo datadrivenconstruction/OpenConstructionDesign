@@ -3975,7 +3975,7 @@
           }
         ]
       },
-      "summary": "Layout findings: doors blocked by walls or furniture, rooms unreachable from an entrance, narrow rooms. Metres.",
+      "summary": "Layout findings: doors blocked by walls or furniture, rooms unreachable from an entrance or with no door, narrow or overlapping rooms, wall ends meeting nothing, upper storeys with no stair. Metres.",
       "surface": "all",
       "text": "api.cmd.check_layout",
       "version": 1

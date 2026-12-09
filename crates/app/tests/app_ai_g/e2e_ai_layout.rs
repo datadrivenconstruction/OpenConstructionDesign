@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! `check_layout` on small built models: a clean layout has no findings, a room behind no door,
-//! furniture in front of a door and a narrow room are each named.
+//! furniture in front of a door, a narrow room, overlapping rooms, a room with no door, a free
+//! wall end and an upper storey with no stair are each named.
 
 use crate::e2e_ai_common::*;
 use ddc_app::editor::Editor;
-use ddc_model::{CompHost, CompSpec, RoomSpec, SlabSpec};
+use ddc_model::{CompHost, CompSpec, RoomSpec, SlabSpec, StairSpec};
 use serde_json::{json, Value as J};
 
 struct Flat {
@@ -16,7 +17,12 @@ struct Flat {
 }
 
 fn room(ed: &mut Editor, at: (f64, f64)) -> i64 {
-    let spec = RoomSpec { level: ed.level, name: "R".into(), number: String::new(), point: at, height: 2.7 };
+    let level = ed.level;
+    room_on(ed, level, at)
+}
+
+fn room_on(ed: &mut Editor, level: i64, at: (f64, f64)) -> i64 {
+    let spec = RoomSpec { level, name: "R".into(), number: String::new(), point: at, height: 2.7 };
     let id = ed.model.add_room(&spec).unwrap();
     ed.reload().unwrap();
     id
@@ -111,6 +117,77 @@ fn a_narrow_room_is_flagged_by_min_width() {
     assert_eq!(found[0]["refs"], json!([format!("room:{id}")]));
     let slim = check(&mut ed, json!({"min_width": 0.3}));
     assert!(!rules(&slim).contains(&"room_narrow".to_string()), "{slim}");
+}
+
+/// A closed 4 x 4 box on `level`, with an entrance door when `door` is set; its walls.
+fn boxed(ed: &mut Editor, level: i64, door: bool) -> Vec<i64> {
+    let pts = [(0.0, 0.0), (4.0, 0.0), (4.0, 4.0), (0.0, 4.0)];
+    let walls: Vec<i64> = (0..4).map(|i| add_wall(ed, level, pts[i], pts[(i + 1) % 4])).collect();
+    if door {
+        add_door(ed, walls[0], 1.0);
+    }
+    walls
+}
+
+fn with_rule<'a>(r: &'a J, rule: &str) -> Vec<&'a J> {
+    r["findings"].as_array().unwrap().iter().filter(|f| f["rule"] == rule).collect()
+}
+
+#[test]
+fn two_rooms_in_one_space_overlap() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let l = ed.level;
+    boxed(&mut ed, l, true);
+    let a = room(&mut ed, (1.0, 1.0));
+    let b = room(&mut ed, (3.0, 3.0));
+    let r = check(&mut ed, json!({}));
+    let found = with_rule(&r, "rooms_overlap");
+    assert_eq!(found.len(), 1, "{r}");
+    assert_eq!(found[0]["refs"], json!([format!("room:{a}"), format!("room:{b}")]));
+    assert_eq!(found[0]["severity"], json!("error"));
+}
+
+#[test]
+fn a_room_with_no_door_at_all_is_named() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let l = ed.level;
+    boxed(&mut ed, l, false);
+    let id = room(&mut ed, (2.0, 2.0));
+    let r = check(&mut ed, json!({}));
+    let found = with_rule(&r, "room_no_door");
+    assert_eq!(found.len(), 1, "{r}");
+    assert_eq!(found[0]["refs"], json!([format!("room:{id}")]));
+}
+
+#[test]
+fn a_wall_end_that_meets_nothing_is_named() {
+    let mut f = flat(true);
+    let l = f.ed.level;
+    let stub = add_wall(&mut f.ed, l, (3.0, 0.0), (3.0, 1.5));
+    let r = check(&mut f.ed, json!({}));
+    let found = with_rule(&r, "wall_free_end");
+    assert_eq!(found.len(), 1, "{r}");
+    assert_eq!(found[0]["refs"], json!([format!("wall:{stub}")]));
+    let text = found[0]["text"].as_str().unwrap();
+    assert!(text.contains("(3.00, 1.50)") && !text.contains("(3.00, 0.00)"), "{text}");
+}
+
+#[test]
+fn an_upper_storey_needs_a_stair() {
+    let mut f = flat(true);
+    let ground = f.ed.level;
+    let up = f.ed.model.add_level("L2", 3.0).unwrap();
+    f.ed.reload().unwrap();
+    boxed(&mut f.ed, up, true);
+    room_on(&mut f.ed, up, (2.0, 2.0));
+    let r = check(&mut f.ed, json!({}));
+    let found = with_rule(&r, "storey_no_stair");
+    assert_eq!(found.len(), 1, "{r}");
+    assert_eq!(found[0]["level"], json!(up));
+    f.ed.model.add_stair(&StairSpec::straight(ground, up, (2.0, 1.0), std::f64::consts::FRAC_PI_2)).unwrap();
+    f.ed.reload().unwrap();
+    let r = check(&mut f.ed, json!({}));
+    assert!(with_rule(&r, "storey_no_stair").is_empty(), "{r}");
 }
 
 #[test]
