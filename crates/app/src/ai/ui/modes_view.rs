@@ -715,7 +715,10 @@ fn review_tabs(
     if chat {
         chat::dialog(&mut body, st, cx, icons, f, acts, hot, true, None);
     } else {
-        checks::tab(&mut body, st, cx, acts, hot);
+        egui::ScrollArea::vertical()
+            .id_salt("ai.review.tab")
+            .auto_shrink([false, false])
+            .show(&mut body, |ui| checks::tab(ui, st, cx, acts, hot));
     }
     ui.advance_cursor_after_rect(r);
 }
@@ -740,6 +743,8 @@ fn review(
     let r = ui.available_rect_before_wrap();
     let grip = space::SM;
     let room = (r.height() - grip).max(0.0);
+    #[cfg(test)]
+    eprintln!("review room {room:.0} column {:.0} tabs_below {REVIEW_TABS_BELOW}", r.height());
     if room < REVIEW_TABS_BELOW {
         review_tabs(ui, st, cx, icons, f, acts, hot);
         return;
