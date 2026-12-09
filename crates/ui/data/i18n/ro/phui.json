@@ -46,6 +46,7 @@
  "phui.kind.shaft": "Puțuri",
  "phui.kind.ramp": "Rampe",
  "phui.kind.member": "Bare",
+ "phui.kind.annotation": "Adnotări",
  "phui.dates": "Date (început, sfârșit)",
  "phui.show_calendar": "Afișează după calendar",
  "phui.phase.existing": "Existent",

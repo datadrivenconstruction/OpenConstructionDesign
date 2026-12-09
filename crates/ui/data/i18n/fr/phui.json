@@ -46,6 +46,7 @@
  "phui.kind.shaft": "Gaines",
  "phui.kind.ramp": "Rampes",
  "phui.kind.member": "Éléments structurels",
+ "phui.kind.annotation": "Annotations",
  "phui.dates": "Dates (début, fin)",
  "phui.show_calendar": "Afficher par calendrier",
  "phui.phase.existing": "Existant",

@@ -46,6 +46,7 @@
  "phui.kind.shaft": "Szyby",
  "phui.kind.ramp": "Rampy",
  "phui.kind.member": "Elementy konstrukcyjne",
+ "phui.kind.annotation": "Adnotacje",
  "phui.dates": "Daty (początek, koniec)",
  "phui.show_calendar": "Pokaż według kalendarza",
  "phui.phase.existing": "Istniejący",

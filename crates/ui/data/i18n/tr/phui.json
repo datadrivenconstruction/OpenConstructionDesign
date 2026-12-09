@@ -46,6 +46,7 @@
  "phui.kind.shaft": "Şaftlar",
  "phui.kind.ramp": "Rampalar",
  "phui.kind.member": "Elemanlar",
+ "phui.kind.annotation": "Ek açıklamalar",
  "phui.dates": "Tarihler (başlangıç, bitiş)",
  "phui.show_calendar": "Takvime göre göster",
  "phui.phase.existing": "Mevcut",

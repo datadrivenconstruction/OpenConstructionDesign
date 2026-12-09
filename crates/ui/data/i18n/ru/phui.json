@@ -46,6 +46,7 @@
  "phui.kind.shaft": "Шахты",
  "phui.kind.ramp": "Пандусы",
  "phui.kind.member": "Элементы",
+ "phui.kind.annotation": "Аннотации",
  "phui.dates": "Даты (начало, конец)",
  "phui.show_calendar": "Показать по календарю",
  "phui.phase.existing": "Существующее",

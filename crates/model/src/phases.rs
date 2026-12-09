@@ -407,7 +407,8 @@ pub(crate) fn first(db: &Connection) -> Result<Option<i64>, Error> {
 
 /// Tables whose rows are tracked in an operation: elements and types (phases, parameter
 /// values), levels and views (view phase), project parameters (their values).
-const TRACKED: [&str; 35] = [
+const TRACKED: [&str; 36] = [
+    "anno",
     "rebar_set",
     "ramp",
     "toposolid",

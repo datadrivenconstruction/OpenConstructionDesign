@@ -219,7 +219,8 @@ pub fn assign(
 /// Plural label of a parameter category ("Walls").
 pub fn category_label(cat: &Catalog, name: &str) -> String {
     match name {
-        "ramp" | "annotation" => cat.t(&format!("find_replace.cat.{name}")),
+        "ramp" => cat.t("find_replace.cat.ramp"),
+        "annotation" => cat.t("phui.kind.annotation"),
         _ => cat.t(&format!("view_gfx.cat.{name}")),
     }
 }

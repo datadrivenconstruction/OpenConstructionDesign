@@ -46,6 +46,7 @@
  "phui.kind.shaft": "Shaxtalar",
  "phui.kind.ramp": "Panduslar",
  "phui.kind.member": "Konstruktiv elementlar",
+ "phui.kind.annotation": "Izohlar",
  "phui.dates": "Sanalar (boshlanishi, tugashi)",
  "phui.show_calendar": "Kalendar bo'yicha ko'rsatish",
  "phui.phase.existing": "Mavjud",

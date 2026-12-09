@@ -46,6 +46,7 @@
  "phui.kind.shaft": "Skakte",
  "phui.kind.ramp": "Rampe",
  "phui.kind.member": "Konstruktionsdele",
+ "phui.kind.annotation": "Annoteringer",
  "phui.dates": "Datoer (start, slut)",
  "phui.show_calendar": "Vis efter kalender",
  "phui.phase.existing": "Eksisterende",

@@ -13,7 +13,7 @@ use crate::ops::Inv;
 use crate::{Error, Model};
 
 /// Binding category -> instance table.
-pub const CATEGORIES: [(&str, &str); 18] = [
+pub const CATEGORIES: [(&str, &str); 19] = [
     ("wall", "wall"),
     ("door", "opening"),
     ("window", "opening"),
@@ -31,6 +31,7 @@ pub const CATEGORIES: [(&str, &str); 18] = [
     ("shaft", "shaft"),
     ("ramp", "ramp"),
     ("zone", "zone"),
+    ("annotation", "anno"),
     ("group", "group_inst"),
 ];
 
@@ -46,7 +47,7 @@ pub const TYPE_OF: [(&str, &str, &str); 7] = [
 ];
 
 /// Tables whose rows the values refer to (instances and types), for the cascade.
-pub(crate) const VALUE_KINDS: [&str; 21] = [
+pub(crate) const VALUE_KINDS: [&str; 22] = [
     "group_inst",
     "wall",
     "opening",
@@ -64,6 +65,7 @@ pub(crate) const VALUE_KINDS: [&str; 21] = [
     "shaft",
     "ramp",
     "zone",
+    "anno",
     "wall_type",
     "slab_type",
     "member_type",
@@ -1072,6 +1074,28 @@ mod tests {
             guid: None,
             categories: cats.iter().map(|c| c.to_string()).collect(),
         }
+    }
+
+    /// Notes, clouds and regions take project parameters; a deleted note takes its values along
+    /// and undo brings them back.
+    #[test]
+    fn an_annotation_takes_project_parameters_and_its_delete_takes_them_along() {
+        use crate::{AnnoShape, AnnoView, TextNote};
+        let (mut m, _, _) = model();
+        let lv = m.add_level("Notes", 3.0).unwrap();
+        let note = m.add_anno(AnnoView::Plan(lv), &AnnoShape::Text(TextNote::new((1.0, 1.0), "n")), None, None).unwrap();
+        assert_eq!(m.category_of("anno", note).unwrap(), Some("annotation"));
+        let rev = m.add_param(&spec("Revision", ParamType::Text, &["annotation"])).unwrap();
+        let set = |v: &str| ParamSet { param: rev, kind: "anno".into(), id: note, value: Some(PVal::Text(v.into())) };
+        m.set_param_values(&[set("R2")]).unwrap();
+        assert_eq!(m.param_value(rev, "anno", note).unwrap(), Some(PVal::Text("R2".into())));
+        assert!(m.elem_params("anno", note).unwrap().iter().any(|r| r.name == "Revision"));
+        m.delete_annos(&[note]).unwrap();
+        let left: i64 = m.db.query_row("SELECT count(*) FROM pparam_val WHERE kind='anno'", [], |r| r.get(0)).unwrap();
+        assert_eq!(left, 0, "the value outlived its note");
+        assert!(issues(&m.db).unwrap().is_empty());
+        m.undo().unwrap();
+        assert_eq!(m.param_value(rev, "anno", note).unwrap(), Some(PVal::Text("R2".into())));
     }
 
     #[test]

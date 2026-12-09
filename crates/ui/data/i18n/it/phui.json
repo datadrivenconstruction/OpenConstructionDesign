@@ -46,6 +46,7 @@
  "phui.kind.shaft": "Vani",
  "phui.kind.ramp": "Rampe",
  "phui.kind.member": "Membrature",
+ "phui.kind.annotation": "Annotazioni",
  "phui.dates": "Date (inizio, fine)",
  "phui.show_calendar": "Mostra per calendario",
  "phui.phase.existing": "Esistente",

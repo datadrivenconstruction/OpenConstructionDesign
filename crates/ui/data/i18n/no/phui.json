@@ -46,6 +46,7 @@
  "phui.kind.shaft": "Sjakter",
  "phui.kind.ramp": "Rampe",
  "phui.kind.member": "Konstruksjonsdeler",
+ "phui.kind.annotation": "Merknader",
  "phui.dates": "Datoer (start, slutt)",
  "phui.show_calendar": "Vis etter kalender",
  "phui.phase.existing": "Eksisterende",

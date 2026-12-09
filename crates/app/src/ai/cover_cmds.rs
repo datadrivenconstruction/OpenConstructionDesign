@@ -163,6 +163,7 @@ fn table_of(cat: &str) -> Option<&'static str> {
         "railing" => "railing",
         "ramp" => "ramp",
         "zone" => "zone",
+        "anno" | "annotation" => "anno",
         "curtain" | "curtain_wall" => "curtain_wall",
         "shaft" => "shaft",
         "mep" | "mep_run" => "mep_run",

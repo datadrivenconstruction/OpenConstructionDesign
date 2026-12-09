@@ -46,6 +46,7 @@
  "phui.kind.shaft": "Patinillos",
  "phui.kind.ramp": "Rampas",
  "phui.kind.member": "Elementos",
+ "phui.kind.annotation": "Anotaciones",
  "phui.dates": "Fechas (inicio, fin)",
  "phui.show_calendar": "Mostrar por calendario"
 }

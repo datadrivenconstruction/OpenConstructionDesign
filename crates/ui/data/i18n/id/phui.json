@@ -46,6 +46,7 @@
  "phui.kind.shaft": "Shaft",
  "phui.kind.ramp": "Ramp",
  "phui.kind.member": "Batang",
+ "phui.kind.annotation": "Anotasi",
  "phui.dates": "Tanggal (mulai, selesai)",
  "phui.show_calendar": "Tampilkan menurut kalender",
  "phui.phase.existing": "Eksisting",

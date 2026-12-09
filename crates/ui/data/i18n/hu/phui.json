@@ -46,6 +46,7 @@
  "phui.kind.shaft": "Aknák",
  "phui.kind.ramp": "Rámpák",
  "phui.kind.member": "Rudak",
+ "phui.kind.annotation": "Annotációk",
  "phui.dates": "Dátumok (kezdet, vég)",
  "phui.show_calendar": "Megjelenítés naptár szerint",
  "phui.phase.existing": "Meglévő",

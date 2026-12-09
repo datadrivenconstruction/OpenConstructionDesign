@@ -46,6 +46,7 @@
  "phui.kind.shaft": "المداخن",
  "phui.kind.ramp": "المنحدرات",
  "phui.kind.member": "العناصر الإنشائية",
+ "phui.kind.annotation": "التعليقات التوضيحية",
  "phui.dates": "التواريخ (البداية، النهاية)",
  "phui.show_calendar": "عرض بحسب التقويم",
  "phui.phase.existing": "قائم",

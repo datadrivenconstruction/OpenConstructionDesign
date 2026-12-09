@@ -46,6 +46,7 @@
  "phui.kind.shaft": "शाफ़्ट",
  "phui.kind.ramp": "रैंप",
  "phui.kind.member": "सदस्य",
+ "phui.kind.annotation": "एनोटेशन",
  "phui.dates": "तिथियाँ (आरंभ, अंत)",
  "phui.show_calendar": "कैलेंडर के अनुसार दिखाएँ",
  "phui.phase.existing": "मौजूदा",

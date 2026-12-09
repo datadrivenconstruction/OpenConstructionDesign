@@ -46,6 +46,7 @@
  "phui.kind.shaft": "Shafts",
  "phui.kind.ramp": "Ramps",
  "phui.kind.member": "Members",
+ "phui.kind.annotation": "Annotations",
  "phui.dates": "Dates (start, end)",
  "phui.show_calendar": "Show by calendar",
  "phui.phase.existing": "Existing",

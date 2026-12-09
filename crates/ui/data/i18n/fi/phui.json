@@ -46,6 +46,7 @@
  "phui.kind.shaft": "Kuilut",
  "phui.kind.ramp": "Luiskat",
  "phui.kind.member": "Sauvat",
+ "phui.kind.annotation": "Merkinnät",
  "phui.dates": "Päivämäärät (alku, loppu)",
  "phui.show_calendar": "Näytä kalenterin mukaan",
  "phui.phase.existing": "Olemassa oleva",

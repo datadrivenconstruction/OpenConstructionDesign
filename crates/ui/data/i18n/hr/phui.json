@@ -46,6 +46,7 @@
  "phui.kind.shaft": "Okna",
  "phui.kind.ramp": "Rampe",
  "phui.kind.member": "Članovi",
+ "phui.kind.annotation": "Anotacije",
  "phui.dates": "Datumi (početak, kraj)",
  "phui.show_calendar": "Prikaži po kalendaru",
  "phui.phase.existing": "Postojeće",

@@ -46,6 +46,7 @@
  "phui.kind.shaft": "Šachty",
  "phui.kind.ramp": "Rampy",
  "phui.kind.member": "Pruty",
+ "phui.kind.annotation": "Anotace",
  "phui.dates": "Data (začátek, konec)",
  "phui.show_calendar": "Zobrazit podle kalendáře",
  "phui.phase.existing": "Stávající",

@@ -45,5 +45,6 @@
  "phui.kind.comp": "Components",
  "phui.kind.shaft": "Shafts",
  "phui.kind.ramp": "Ramps",
- "phui.kind.member": "Members"
+ "phui.kind.member": "Members",
+ "phui.kind.annotation": "Annotations"
 }

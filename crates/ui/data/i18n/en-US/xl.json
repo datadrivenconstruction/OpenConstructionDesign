@@ -144,6 +144,7 @@
  "xl.cat.comp": "components",
  "xl.cat.shaft": "shafts",
  "xl.cat.ramp": "ramps",
+ "xl.cat.annotation": "annotations",
  "xl.cat.group": "groups",
  "xl.cat.other": "elements",
  "xl.sheet.model": "(model)",

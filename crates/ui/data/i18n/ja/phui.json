@@ -46,6 +46,7 @@
  "phui.kind.shaft": "シャフト",
  "phui.kind.ramp": "スロープ",
  "phui.kind.member": "部材",
+ "phui.kind.annotation": "注記",
  "phui.dates": "日付(開始、終了)",
  "phui.show_calendar": "カレンダー別に表示",
  "phui.phase.existing": "既存",
