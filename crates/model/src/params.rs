@@ -1074,6 +1074,28 @@ mod tests {
         }
     }
 
+    /// Notes, clouds and regions take project parameters; a deleted note takes its values along
+    /// and undo brings them back.
+    #[test]
+    fn an_annotation_takes_project_parameters_and_its_delete_takes_them_along() {
+        use crate::{AnnoShape, AnnoView, TextNote};
+        let (mut m, _, _) = model();
+        let lv = m.add_level("Notes", 3.0).unwrap();
+        let note = m.add_anno(AnnoView::Plan(lv), &AnnoShape::Text(TextNote::new((1.0, 1.0), "n")), None, None).unwrap();
+        assert_eq!(m.category_of("anno", note).unwrap(), Some("annotation"));
+        let rev = m.add_param(&spec("Revision", ParamType::Text, &["annotation"])).unwrap();
+        let set = |v: &str| ParamSet { param: rev, kind: "anno".into(), id: note, value: Some(PVal::Text(v.into())) };
+        m.set_param_values(&[set("R2")]).unwrap();
+        assert_eq!(m.param_value(rev, "anno", note).unwrap(), Some(PVal::Text("R2".into())));
+        assert!(m.elem_params("anno", note).unwrap().iter().any(|r| r.name == "Revision"));
+        m.delete_annos(&[note]).unwrap();
+        let left: i64 = m.db.query_row("SELECT count(*) FROM pparam_val WHERE kind='anno'", [], |r| r.get(0)).unwrap();
+        assert_eq!(left, 0, "the value outlived its note");
+        assert!(issues(&m.db).unwrap().is_empty());
+        m.undo().unwrap();
+        assert_eq!(m.param_value(rev, "anno", note).unwrap(), Some(PVal::Text("R2".into())));
+    }
+
     #[test]
     fn instance_values_validate_cascade_and_undo() {
         let (mut m, w, _) = model();
