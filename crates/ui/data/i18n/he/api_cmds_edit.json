@@ -15,6 +15,7 @@
  "api.cmd.delete_level": "מחיקת מפלס",
  "api.cmd.place_rooms": "הצבת חדר בכל אזור סגור של מפלס",
  "api.cmd.join_elements": "חיבור, ניתוק או החלפה של חיבורי גיאומטריה",
+ "api.cmd.repeat_storey": "Repeat a storey onto new levels",
  "api.cmd.place_footings": "הצבת יסוד מתחת לכל עמוד של מפלס",
  "api.cmd.create_terrain": "צור שטח מנקודות מדידה או ממישור משופע",
  "api.cmd.edit_terrain": "עריכת פני שטח: הוספה, הזזה או מחיקה של נקודות מדידה, או קביעת הגבול",

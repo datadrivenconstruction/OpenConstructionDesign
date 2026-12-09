@@ -59,6 +59,9 @@ pub enum ModifyAct {
     /// Instances, masses, solids and meshes become one family and one instance of it; the name
     /// is fixed on the copy.
     MakeFamily { name: Option<String> },
+    /// The target storey is copied onto `count` new levels `step` metres apart, each named from
+    /// `name` (`{n}` = its storey number, the source being 1).
+    RepeatStorey { count: usize, step: f64, name: String },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -96,6 +99,7 @@ impl ModifyAct {
             ModifyAct::Join(JoinMode::Unjoin) => "mod.unjoin",
             ModifyAct::Join(JoinMode::Switch) => "mod.switch_join",
             ModifyAct::MakeFamily { .. } => "mod.family_make",
+            ModifyAct::RepeatStorey { .. } => "edit.paste_levels",
         }
     }
 }
@@ -473,6 +477,33 @@ fn act(m: &mut Model, ts: &[Target], rows: &[(&'static str, i64)], a: &ModifyAct
                 JoinMode::Unjoin => m.unjoin_selected(rows)?,
                 JoinMode::Switch => m.switch_joins(rows)?,
             };
+            vec![]
+        }
+        ModifyAct::RepeatStorey { count, step, name } => {
+            // the panel's Paste to levels: one copy of the storey onto each new level
+            let mut base: Option<i64> = None;
+            for (t, id) in rows {
+                let at: i64 = m
+                    .sql()
+                    .query_row(&format!("SELECT level FROM {t} WHERE id=?1"), [id], |r| r.get(0))
+                    .map_err(|_| Error::Invalid(format!("{t} {id} has no level to repeat")))?;
+                if *base.get_or_insert(at) != at {
+                    return Err(Error::Invalid("the target lies on several levels; give one storey".into()));
+                }
+            }
+            let base = base.ok_or_else(|| Error::Invalid("nothing to repeat".into()))?;
+            let z = m
+                .level_list()?
+                .into_iter()
+                .find(|l| l.0 == base)
+                .map_or(0.0, |l| l.2);
+            let mut made = Vec::with_capacity(*count);
+            for k in 1..=*count {
+                let n = (k + 1).to_string();
+                made.push(m.add_level(&name.replace("{n}", &n), z + step * k as f64)?);
+            }
+            let clip = m.clip_copy_at(rows, base)?;
+            m.clip_paste_levels(&clip, &made)?;
             vec![]
         }
         ModifyAct::MakeFamily { name } => {

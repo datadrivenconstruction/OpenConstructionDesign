@@ -179,6 +179,33 @@ pub fn join_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
     add(c, a, cx, ModifyAct::Join(mode))
 }
 
+/// `repeat_storey`: Paste to levels on `count` new levels `step` metres apart, one undo step.
+pub fn repeat_storey(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    let count = a["count"]
+        .as_u64()
+        .filter(|n| (1..=MAX_REPEAT).contains(n))
+        .ok_or_else(|| bad("count", &format!("needs a whole number from 1 to {MAX_REPEAT}")))? as usize;
+    let step = number(a, "step", "metres")?;
+    if !step.is_finite() || step.abs() < 0.01 || step.abs() > 100.0 {
+        return Err(bad("step", "needs the storey height in metres, 0.01 to 100 in size"));
+    }
+    let name = name_arg(a, "name")?.unwrap_or_else(|| "Storey {n}".to_string());
+    if !name.contains("{n}") {
+        return Err(bad("name", "needs {n}, the storey number, so every level gets its own name"));
+    }
+    let all = levels(&c.ed.model).map_err(|e| e.to_string())?;
+    for k in 1..=count {
+        let one = name.replace("{n}", &(k + 1).to_string());
+        if all.iter().any(|l| l.1 == one) {
+            return Err(bad("name", &format!("a level named {one} exists already")));
+        }
+    }
+    add(c, a, cx, ModifyAct::RepeatStorey { count, step, name })
+}
+
+/// Most storeys one `repeat_storey` call adds.
+pub const MAX_REPEAT: u64 = 200;
+
 /// The ribbon's Make family (`family_make.rs`): the target becomes one instance of a new family.
 pub fn make_family(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let name = match &a["name"] {
