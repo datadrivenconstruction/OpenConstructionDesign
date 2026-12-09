@@ -648,3 +648,15 @@ fn repeat_storey_refuses_what_the_panel_could_not_do() {
     bad(json!({"title": "R", "target": target(&[1]), "count": 2, "step": 0.0}));
     assert_eq!(live_hash(&ed.model), before);
 }
+
+#[test]
+fn grp_match_only_a_group_definition_hides_its_model_name() {
+    let def = r#"{"project":"mem-1-1","base":1}"#;
+    let other = r#"{"project":"mem-1-2","base":1}"#;
+    let masked = |t: &str, c: &str, v: &str| ddc_model::unname_cell(t, c, v).into_owned();
+    assert_eq!(masked("el_group", "def", def), masked("el_group", "def", other));
+    // the same text in another column or table stays a difference
+    for (t, c) in [("el_group", "name"), ("wall", "def"), ("note", "text")] {
+        assert_ne!(masked(t, c, def), masked(t, c, other), "{t}.{c}");
+    }
+}
