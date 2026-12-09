@@ -619,8 +619,9 @@ fn grid(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry], lib: &m
                 ui.spacing_mut().item_spacing = egui::vec2(space::SM, space::SM);
                 for i in idx {
                     let e = &entries[i];
+                    let id = ui.id().with(("c.lib.card", i));
                     let on = lib.pick.as_deref() == Some(e.fam.name.as_str());
-                    let r = card(ui, th, cat, e, on, &mut budget);
+                    let r = card(ui, th, cat, e, on, id, &mut budget);
                     if r.clicked() || r.drag_started() {
                         if !on {
                             lib.ty = None;
@@ -680,9 +681,12 @@ fn card(
     cat: &Catalog,
     e: &Entry,
     on: bool,
+    id: egui::Id,
     budget: &mut usize,
 ) -> egui::Response {
-    let (rect, resp) = ui.allocate_exact_size(egui::vec2(CARD_W, CARD_H), egui::Sense::click_and_drag());
+    // an id of its own: a counted one moves when widgets before the card come and go with the scroll
+    let (_, rect) = ui.allocate_space(egui::vec2(CARD_W, CARD_H));
+    let resp = ui.interact(rect, id, egui::Sense::click_and_drag());
     let label = card_label(cat, &e.fam);
     note_card(ui.ctx(), &label, rect);
     resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, true, on, &label));
