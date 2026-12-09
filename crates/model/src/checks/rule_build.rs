@@ -299,6 +299,7 @@ impl CheckRule for SheetNoDims {
     }
 }
 
+#[allow(dead_code)]
 pub(super) struct RoomsOverlap;
 
 impl CheckRule for RoomsOverlap {
@@ -352,6 +353,7 @@ impl CheckRule for RoomsOverlap {
     }
 }
 
+#[allow(dead_code)]
 pub(super) struct StoreyNoStair;
 
 impl CheckRule for StoreyNoStair {
