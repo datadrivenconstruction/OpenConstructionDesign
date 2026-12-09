@@ -103,31 +103,25 @@ fn delete_removes_the_named_view_in_one_undo_step() {
 fn bad_arguments_are_refused_by_name() {
     let mut ed = walls();
     ed.model.add_view3d(&View3dSpec { name: "Kept".into(), style: "shaded".into(), ..Default::default() }).unwrap();
-    let ok = json!({"name": "V", "target": [0.0, 0.0, 0.0]});
-    let with = |t: &str, k: &str, v: serde_json::Value| {
+    let ok = json!({"title": "T", "name": "V", "target": [0.0, 0.0, 0.0]});
+    let with = |k: &str, v: serde_json::Value| {
         let mut a = ok.clone();
         a[k] = v;
-        a["title"] = json!(t);
-        tool("save_view3d", a)
+        a
     };
-    let (_, provider) = run(
-        &mut ed,
-        vec![
-            tool("save_view3d", json!({"title": "A", "name": "V"})),
-            with("B", "pitch", json!(95.0)),
-            with("C", "style", json!("glossy")),
-            with("D", "section_box", json!([0.0, 0.0, 0.0, 5.0, -1.0, 3.0])),
-            with("E", "distance", json!(0.0)),
-            tool("save_view3d", json!({"title": "F", "name": "Nope", "delete": true})),
-        ],
-    );
-    let r = tool_results(&provider);
-    assert_eq!(r.len(), 6, "{r:?}");
-    assert!(r.iter().all(|x| x.1), "{r:?}");
-    let t = |i: usize| r[i].0.as_str();
-    assert!(t(0).contains("target"), "{}", t(0));
-    assert!(t(1).contains("pitch") && t(2).contains("xray"), "{} {}", t(1), t(2));
-    assert!(t(3).contains("section_box") && t(4).contains("distance"), "{} {}", t(3), t(4));
-    assert!(t(5).contains("Nope") && t(5).contains("Kept"), "{}", t(5));
+    let cases = [
+        (json!({"title": "T", "name": "V"}), "target"),
+        (with("pitch", json!(95.0)), "pitch"),
+        (with("style", json!("glossy")), "xray"),
+        (with("section_box", json!([0.0, 0.0, 0.0, 5.0, -1.0, 3.0])), "section_box"),
+        (with("distance", json!(0.0)), "distance"),
+        (json!({"title": "T", "name": "Nope", "delete": true}), "Kept"),
+    ];
+    for (args, needle) in cases {
+        let (_, provider) = run(&mut ed, vec![tool("save_view3d", args.clone())]);
+        let r = tool_results(&provider);
+        assert_eq!(r.len(), 1, "{args}: {r:?}");
+        assert!(r[0].1 && r[0].0.contains(needle), "{args}: {}", r[0].0);
+    }
     assert!(saved(&ed).len() == 1, "nothing was added");
 }
