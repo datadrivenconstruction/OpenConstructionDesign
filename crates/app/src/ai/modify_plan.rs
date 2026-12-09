@@ -204,6 +204,15 @@ pub enum ToolAct {
     /// Meshes become native elements as the conversion window does; a mesh whose best fit is
     /// not consistent with its category or sure enough to `min_conf` stays a mesh.
     ConvertMeshes { meshes: Vec<i64>, min_conf: f64, keep: bool },
+    /// The 3D join, unjoin and cut of two elements `(table, id)`; a cut is `first` cutting `second`.
+    JoinGeometry { op: GeomOp, first: (String, i64), second: (String, i64) },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GeomOp {
+    Join,
+    Unjoin,
+    Cut,
 }
 
 /// A resolved step: every value fixed on the copy, so Apply replays exactly the preview.
@@ -264,6 +273,7 @@ pub enum ToolStep {
     RenameView { id: i64, name: String },
     /// Each mesh with the fit it converts by.
     ConvertMeshes { items: Vec<(i64, ddc_geom::mesh_fit::Fit)>, keep: bool },
+    JoinGeometry { op: GeomOp, first: (String, i64), second: (String, i64) },
 }
 
 /// The model target of a plan key; `None` for a category the modify tools do not change.
@@ -644,6 +654,15 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             let mut spec = m.view_def(*id)?;
             spec.name = name.clone();
             m.update_view_def(*id, &spec)?;
+            Ok(vec![])
+        }
+        ToolStep::JoinGeometry { op, first, second } => {
+            let (a, b) = ((first.0.as_str(), first.1), (second.0.as_str(), second.1));
+            match op {
+                GeomOp::Join => m.join_geometry(a, b)?,
+                GeomOp::Unjoin => m.unjoin_geometry(a, b)?,
+                GeomOp::Cut => m.cut_geometry(a, b)?,
+            }
             Ok(vec![])
         }
         ToolStep::ConvertMeshes { items, keep } => {
@@ -1140,6 +1159,12 @@ pub fn compile_tool(
             }
             cx.declared.insert(("view_def".to_string(), *id));
             ToolStep::RenameView { id: *id, name: name.clone() }
+        }
+        ToolAct::JoinGeometry { op, first, second } => {
+            for (t, id) in [first, second] {
+                cx.declared.insert((t.clone(), *id));
+            }
+            ToolStep::JoinGeometry { op: *op, first: first.clone(), second: second.clone() }
         }
         ToolAct::ConvertMeshes { meshes, min_conf, keep } => {
             // the window's rule: the best consistent fit that is sure enough

@@ -31,6 +31,7 @@
  "api.cmd.set_view_visibility": "Pokaż lub ukryj kategorię w widoku",
  "api.cmd.set_view_crop": "Ustaw lub usuń obszar kadrowania widoku",
  "api.cmd.set_view_props": "Zmień skalę, poziom szczegółowości, zasięg widoku, odcięcie dalekie lub szablon widoku",
+ "api.cmd.join_geometry": "Połączyć, rozłączyć lub wyciąć geometrię dwóch elementów",
  "api.cmd.rename_view": "Zmień nazwę przekroju lub elewacji",
  "api.cmd.convert_meshes": "Zamień zaimportowane siatki na elementy natywne",
  "api.cmd.create_section": "Utwórz widok przekroju wzdłuż linii",

@@ -31,6 +31,7 @@
  "api.cmd.set_view_visibility": "Ipakita o itago ang isang kategorya sa isang view",
  "api.cmd.set_view_crop": "Itakda o alisin ang crop region ng isang view",
  "api.cmd.set_view_props": "Baguhin ang scale, antas ng detalye, view range, far clip o template ng isang view",
+ "api.cmd.join_geometry": "Pagdugtungin, paghiwalayin o pagputol ng geometry ng dalawang elemento",
  "api.cmd.rename_view": "Palitan ang pangalan ng section o elevation",
  "api.cmd.convert_meshes": "I-convert ang na-import na mesh sa native na elemento",
  "api.cmd.create_section": "Gumawa ng section view sa kahabaan ng linya",

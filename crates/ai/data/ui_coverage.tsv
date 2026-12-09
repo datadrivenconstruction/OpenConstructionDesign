@@ -163,13 +163,13 @@ e3d.wp_pick	view	-	work plane from 3 points
 e3d.wp_ref	view	-	cycle 3D work plane over ref planes
 e3d.attach_base	api	elem_set:wall.base	3D pick; attaches wall base to a floor
 e3d.attach_top	api	elem_set:wall.top	3D pick; attaches wall top to a roof or floor
-e3d.cut	gap	m.cut_geometry	3D pick; cuts one element by another
+e3d.cut	api	join_geometry:cut	3D pick; cuts one element by another
 e3d.duct	api	create_elements:mep	3D duct run
-e3d.join	gap	m.join_geometry	3D pick; joins two elements
+e3d.join	api	join_geometry:join	3D pick; joins two elements
 e3d.pipe	api	create_elements:mep	3D pipe run
 e3d.roof	api	create_elements:roof	3D roof by sketch or picked walls
 e3d.tray	api	create_elements:mep	3D cable tray run
-e3d.unjoin	gap	m.unjoin_geometry	3D pick; unjoins two elements
+e3d.unjoin	api	join_geometry:unjoin	3D pick; unjoins two elements
 edit.copy	clipboard	-	copy selection to clipboard
 edit.copy_params	clipboard	-	copy wall/opening params to clip
 edit.cut	gap	m.delete_items	clip copy then delete selection
@@ -210,12 +210,12 @@ help.whats_new	session	-	news window
 mass.blend	api	ops_propose:geometry.mass	mass tool; pick then commit
 mass.chamfer	api	edit_mass:chamfer	mass tool; pick then commit
 mass.curtain_by_face	gap	m.curtain_by_face	mass tool; pick then commit
-mass.cut	gap	m.cut_geometry	mass tool; pick then commit
+mass.cut	api	join_geometry:cut	mass tool; pick then commit
 mass.extrude	api	ops_propose:geometry.mass	mass tool; pick then commit
 mass.fillet	api	edit_mass:fillet	mass tool; pick then commit
 mass.floors	gap	m.floor_slabs	mass tool; pick then commit
 mass.intersect	api	ops_propose:geometry.boolean	mass tool; pick then commit
-mass.join	gap	m.join_geometry	mass tool; pick then commit
+mass.join	api	join_geometry:join	mass tool; pick then commit
 mass.offset	api	edit_mass:offset	mass tool; pick then commit
 mass.paint	gap	m.paint_face	mass tool; pick then commit
 mass.push_pull	api	edit_mass:push_pull	mass tool; pick then commit
@@ -228,7 +228,7 @@ mass.subtract	api	ops_propose:geometry.boolean	mass tool; pick then commit
 mass.sweep	api	ops_propose:geometry.mass	mass tool; pick then commit
 mass.swept_blend	api	ops_propose:geometry.mass	mass tool; pick then commit
 mass.union	api	ops_propose:geometry.boolean	mass tool; pick then commit
-mass.unjoin	gap	m.unjoin_geometry	mass tool; pick then commit
+mass.unjoin	api	join_geometry:unjoin	mass tool; pick then commit
 mass.void	api	ops_propose:geometry.void	mass tool; pick then commit
 mass.wall_by_face	gap	m.wall_by_face	mass tool; pick then commit
 mep.browser	dialog	-	MEP browser window
@@ -293,7 +293,7 @@ mod.copy	api	copy_elements	copy by vector
 mod.copy_clip	clipboard	-	alias edit.copy
 mod.curtain_edit	dialog	-	curtain panel editor window
 mod.cut	gap	m.delete_items	alias edit.cut
-mod.cut_geom	gap	m.cut_geometry	alias mass.cut
+mod.cut_geom	api	join_geometry:cut	alias mass.cut
 mod.delete	api	delete_elements	delete selection
 mod.demolish	api	demolish_elements	mark selection demolished in view phase
 mod.distribute	api	distribute_openings	distribute openings along wall
