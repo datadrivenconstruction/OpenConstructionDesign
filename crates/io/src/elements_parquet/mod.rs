@@ -12,6 +12,7 @@
 //! `ddc-elements/1` stay as the contract lists them. No price, cost item or rate is written: the
 //! ERP chooses works and prices.
 
+mod extra;
 mod facts;
 mod measure;
 mod rows;
@@ -23,6 +24,8 @@ mod writer;
 mod erp_gap_tests;
 #[cfg(all(test, feature = "link"))]
 mod erp_roof_tests;
+#[cfg(all(test, feature = "link"))]
+mod extra_tests;
 #[cfg(all(test, feature = "link"))]
 mod facts_tests;
 #[cfg(all(test, feature = "link"))]

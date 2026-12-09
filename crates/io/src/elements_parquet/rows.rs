@@ -837,6 +837,7 @@ pub fn collect_with(m: &mut Model, geo: &GeoMap, meas: &MeasureMap) -> Result<Co
             );
         }
     }
+    super::extra::add(m, &levels, &prov, geo, &mut seen, &mut out)?;
     add_derived_props(m, &seen, &mut out.rows)?;
     super::facts::add(m, &seen, &mut out.rows)?;
     for r in out.rows.iter_mut() {
