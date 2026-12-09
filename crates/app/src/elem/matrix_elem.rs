@@ -15,7 +15,7 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 const ELEM_PROBES: [&str; 4] = ["params", "set_param", "set_type", "family_edit"];
 
 /// Lower it whenever a gap goes; never raise it.
-const ELEM_GAPS_CEILING: usize = 44;
+const ELEM_GAPS_CEILING: usize = 40;
 
 #[rustfmt::skip]
 const ELEM_GAPS: &[(&str, &str)] = &[
@@ -33,8 +33,6 @@ const ELEM_GAPS: &[(&str, &str)] = &[
     ("opening", "family_edit"),
     ("mep_run", "set_type"),
     ("mep_run", "family_edit"),
-    ("iso_footing", "set_type"),
-    ("iso_footing", "family_edit"),
     ("strip_footing", "set_type"),
     ("strip_footing", "family_edit"),
     ("raft", "set_type"),
@@ -43,8 +41,6 @@ const ELEM_GAPS: &[(&str, &str)] = &[
     ("truss", "family_edit"),
     ("beam_system", "set_type"),
     ("beam_system", "family_edit"),
-    ("ramp", "set_type"),
-    ("ramp", "family_edit"),
     ("rebar_set", "set_type"),
     ("rebar_set", "family_edit"),
     ("analytical_adj", "set_param"),
@@ -224,7 +220,7 @@ fn prep(probe: &str, c: &mut Ctx, f: &Family) -> Probe {
     use ddc_geom::component::gen::{door, window, DoorKind, WindowKind};
     let m = &mut c.ed.model;
     match (f.table, probe) {
-        ("stair" | "railing" | "curtain_wall", "set_type" | "family_edit") => {
+        ("stair" | "railing" | "curtain_wall" | "ramp" | "iso_footing", "set_type" | "family_edit") => {
             let t = m.elem_type_add(f.table, "Probe base").map_err(err)?;
             m.set_elem_type(f.table, c.id, Some(t)).map_err(err)
         }
