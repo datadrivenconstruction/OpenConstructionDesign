@@ -1,5 +1,12 @@
 # Novedades
 
+## 1.7.4
+- En el editor CAD-BIM el asistente edita muros, forjados, cubiertas, escaleras, terreno e instalaciones con los mismos pasos que las herramientas; también crea vistas y planos y lee planos en PDF.
+- Un borrador de la IA se aplica o se rechaza en el lienzo; un límite de coste de IA por proyecto está activo por defecto.
+- Haga clic en un elemento y cámbielo en su sitio; historial de versiones del archivo del proyecto.
+- Los presupuestos llevan códigos de clasificación; las tablas se agrupan por clasificación.
+- Comprobación IDS, exportación IFC en otras unidades de longitud, DXF binario.
+
 ## 1.7.3
 - Los valores por defecto de barandillas, escaleras y rampas siguen el país del proyecto; las nubes de revisión llegan a la tabla de revisiones del plano.
 - Imprimir sin planos ofrece planos de planta o un plano nuevo.

@@ -1,5 +1,12 @@
 # Neuigkeiten
 
+## 1.7.4
+- Im CAD-BIM-Editor bearbeitet der Assistent Wände, Decken, Dächer, Treppen, Gelände und TGA mit denselben Schritten wie die Werkzeuge; er erstellt auch Ansichten und Pläne und liest PDF-Grundrisse.
+- Einen KI-Entwurf direkt auf der Zeichenfläche übernehmen oder verwerfen; ein KI-Kostenlimit pro Projekt ist standardmäßig aktiv.
+- Ein Element anklicken und direkt an Ort und Stelle ändern; eine Versionsgeschichte der Projektdatei.
+- Kalkulationen tragen Klassifikationscodes; Bauteillisten gruppieren nach Klassifikation.
+- IDS-Prüfung, IFC-Export in anderen Längeneinheiten, binäres DXF.
+
 ## 1.7.3
 - Standardwerte für Geländer, Treppen und Rampen folgen dem Land des Projekts; Revisionswolken erscheinen in der Revisionstabelle des Plans.
 - Drucken ohne Pläne bietet Grundrisspläne oder einen neuen Plan an.
