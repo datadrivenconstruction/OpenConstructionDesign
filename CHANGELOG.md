@@ -3,6 +3,36 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 1.7.4 (2026-12-09)
+
+### AI
+- The assistant edits a model the way a person does: walls, slabs, roofs, stairs, railings, curtain walls, terrain, foundations, openings and MEP runs and fittings go through the same steps as the tools and the properties panel.
+- New assistant tools: create views (elevations, sheet copies, plan sheets per level, drafting views, sheet lists), demolish elements, distribute openings, room heating and cooling loads, project length units.
+- A vector or scanned PDF plan becomes walls, doors, windows and rooms (underlay trace, plan from image).
+- A draft can be applied or rejected on the canvas; Ctrl+Z rejects a shown draft; applied results show Changed and Checks tabs.
+- A per-project AI cost limit, on by default, is checked before a turn is sent.
+- The MCP endpoint offers a compact tool list with find, describe and use_tool.
+
+### Editing
+- Click an element and change it in place from a bar over the selection.
+- Wall, stair, railing and roof editors: constraints, layers, joins, edge overhangs and slopes, live code checks in the context bar.
+- Slab tools: Finish and Cancel buttons, slope arrow grip, islands inside holes become slabs of their own.
+- A version history of the project file, with restore, in the editor.
+- Touch sheets: select, edit properties and add a remark on tablets and phones.
+
+### ERP and estimates
+- The estimate workbook carries classification codes and sums by code; schedules group by a classification system in one click.
+- Company rules can check plot limits (zoning).
+
+### Import and export
+- IDS 1.0 files check the model; IFC export in another length unit; IFC2X3 keeps georeference and valid base quantities; failed geometry keeps GUID and properties with a fallback body.
+- glTF GPU instancing becomes parts; binary DXF is read.
+- `ddc check --fail-on`; every CLI command has its own help and one error format.
+
+### Fixes
+- The web editor keeps unsaved work locally and checks packages in the background with progress and Cancel.
+- A splash with progress while the editor starts.
+
 ## 1.7.3 (2026-12-07)
 
 ### Editing

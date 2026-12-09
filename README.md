@@ -44,7 +44,7 @@ built-in assistant, connect an agent over MCP or script it from the command line
 arrives as a preview, and nothing touches your model until you press **Apply**.
 
 > [!NOTE]
-> Latest release: **v1.7.3** ([release notes](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/tag/v1.7.3),
+> Latest release: **v1.7.4** ([release notes](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/tag/v1.7.4),
 > [changelog](CHANGELOG.md)). The project format, APIs and interface can still change between
 > releases. Keep the originals of the files you open and an IFC export for long-term storage.
 
@@ -52,7 +52,7 @@ arrives as a preview, and nothing touches your model until you press **Apply**.
 
 ### Desktop
 
-Download from the [v1.7.3 release](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/tag/v1.7.3),
+Download from the [v1.7.4 release](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/tag/v1.7.4),
 unpack and start `ddc-app`. Each package also holds the `ddc` command-line tool.
 
 <p align="center">

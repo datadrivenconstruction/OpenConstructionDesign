@@ -1,5 +1,12 @@
 # What's new
 
+## 1.7.4
+- The assistant edits walls, slabs, roofs, stairs, terrain and MEP through the same steps as the tools; it also makes views and sheets and reads PDF plans.
+- Apply or reject an AI draft on the canvas; a per-project AI cost limit is on by default.
+- Click an element and change it in place; a version history of the project file.
+- Estimates carry classification codes; schedules group by classification.
+- IDS checks, IFC export in other length units, binary DXF.
+
 ## 1.7.3
 - Railing, stair and ramp defaults follow the project country; revision clouds reach the sheet's revision table.
 - Printing without sheets offers plan sheets or a new sheet.
