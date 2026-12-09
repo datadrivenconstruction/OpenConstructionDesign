@@ -205,7 +205,7 @@ fn work(
         if mode == AiMode::Review {
             setup_line(ui, cx, acts);
             ui.add_space(space::SM);
-            review(ui, st, cx, icons, f, acts, hot);
+            review(ui, st, cx, icons, f, false, acts, hot);
         } else {
             setup(ui, cx, acts);
         }
@@ -228,7 +228,7 @@ fn work(
             chat::dialog(ui, st, cx, icons, f, acts, hot, true, Some(&mut row));
         }
         AiMode::Build => build(ui, st, cx, icons, f, offer, pending, acts, hot),
-        AiMode::Review => review(ui, st, cx, icons, f, acts, hot),
+        AiMode::Review => review(ui, st, cx, icons, f, true, acts, hot),
     }
 }
 
@@ -309,7 +309,6 @@ fn chip(ui: &mut Ui, th: &ddc_ui::Theme, b: Button<'_>) -> bool {
     b.show(ui, th).clicked()
 }
 
-/// No connection and nothing to decide: what the assistant does and the two ways in.
 /// The connect prompt in one line, for the tab whose work needs no model.
 fn setup_line(ui: &mut Ui, cx: &Cx<'_>, acts: &mut Vec<Action>) {
     let (th, cat) = (cx.th, cx.cat);
@@ -325,6 +324,7 @@ fn setup_line(ui: &mut Ui, cx: &Cx<'_>, acts: &mut Vec<Action>) {
     });
 }
 
+/// No connection and nothing to decide: what the assistant does and the two ways in.
 fn setup(ui: &mut Ui, cx: &Cx<'_>, acts: &mut Vec<Action>) {
     let (th, cat) = (cx.th, cx.cat);
     let key = "ai_modes.setup";
@@ -719,6 +719,7 @@ fn review(
     cx: &Cx<'_>,
     icons: &mut IconCache,
     f: &Facts,
+    ask: bool,
     acts: &mut Vec<Action>,
     hot: &mut Option<Vec<ElKey>>,
 ) {
@@ -728,6 +729,14 @@ fn review(
         ui.add_space(space::XS);
     }
     let r = ui.available_rect_before_wrap();
+    if !ask {
+        // no model: the question box would only repeat the connect prompt, the checks get the column
+        let mut up = ui.new_child(UiBuilder::new().max_rect(r));
+        up.set_clip_rect(r.intersect(ui.clip_rect()));
+        checks::tab(&mut up, st, cx, acts, hot);
+        ui.advance_cursor_after_rect(r);
+        return;
+    }
     let grip = space::SM;
     let room = (r.height() - grip).max(0.0);
     let top_h = if room >= 2.0 * PART_MIN {
