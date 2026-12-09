@@ -123,6 +123,13 @@ pub fn diff(now: &[TableRows], want: &[TableRows]) -> String {
 
 /// Panics with a table diff when the two dumps differ.
 pub fn assert_same(now: &[TableRows], want: &[TableRows], ctx: &str) {
+    // a group's clip names the model it was cut from: a copy and the live model differ there only
+    let masked = |d: &[TableRows]| -> Vec<TableRows> {
+        d.iter()
+            .map(|(t, r)| (t.clone(), r.iter().map(|x| ddc_model::unname_model(x)).collect()))
+            .collect()
+    };
+    let (now, want) = (&masked(now)[..], &masked(want)[..]);
     if hash_of(now) != hash_of(want) {
         panic!("{ctx}: model differs{}", diff(now, want));
     }

@@ -11,31 +11,7 @@ use ddc_ai::ToolOutcome;
 use ddc_app::editor::Editor;
 use ddc_model::{Model, Spacing, Target};
 use e2e_ai_common::*;
-use e2e_common::{assert_same as assert_same_raw, dump_except, TableRows};
-
-/// A group keeps the clip of its elements, which names the model it was made in: masked here.
-fn mask_token(rows: Vec<TableRows>) -> Vec<TableRows> {
-    rows.into_iter()
-        .map(|(t, r)| {
-            let r = r
-                .into_iter()
-                .map(|mut x| {
-                    while let Some(i) = x.find("\\\"project\\\":\\\"mem-") {
-                        let from = i + "\\\"project\\\":\\\"".len();
-                        let to = x[from..].find("\\\"").map_or(x.len(), |e| from + e);
-                        x.replace_range(from..to, "mem");
-                    }
-                    x
-                })
-                .collect();
-            (t, r)
-        })
-        .collect()
-}
-
-fn assert_same(now: &[TableRows], want: &[TableRows], ctx: &str) {
-    assert_same_raw(&mask_token(now.to_vec()), &mask_token(want.to_vec()), ctx);
-}
+use e2e_common::{assert_same, dump_except};
 use serde_json::{json, Value as J};
 
 /// Two joined walls and one free wall; the ids are the same in every fixture.
