@@ -30,7 +30,8 @@ Unsaved work survives a closed tab or a crash: before every save to the ERP, and
 hidden, the editor keeps one copy per project in the browser's IndexedDB (at most 32 MiB, 30 days).
 The ERP taking the draft removes the copy. At the next open the editor asks "Restore unsaved
 work?" (English, German, Spanish, Arabic, Japanese and more) and changes nothing before the answer.
-Where IndexedDB is blocked, nothing is kept locally.
+Where IndexedDB is blocked, nothing is kept locally. Closing the tab or leaving the ERP page while edits are not yet in the ERP makes the
+browser ask first.
 
 The editor itself (model, drawing, recalculation) runs on the page's one thread, so a long step
 holds the page for its length. What can leave that thread does: the check of a draft package
