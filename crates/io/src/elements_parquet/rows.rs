@@ -205,6 +205,41 @@ const SPECS: &[Spec] = &[
               NULL,NULL,NULL,NULL,NULL,NULL FROM brace b JOIN member_type t ON t.id=b.mtype ORDER BY b.id",
     },
     Spec {
+        cat: "truss",
+        table: "truss",
+        etype: "Truss",
+        ifc: "IfcElementAssembly",
+        disc: "structure",
+        tkey: "truss",
+        sql: "SELECT b.id, b.level, 'Truss', COALESCE(t.name, 'Truss'), t.material, \
+              (SELECT SUM(q.length) FROM struct_qty q WHERE q.kind='truss' AND q.ref=b.id), NULL, \
+              (SELECT SUM(q.area) FROM struct_qty q WHERE q.kind='truss' AND q.ref=b.id), \
+              (SELECT SUM(q.volume) FROM struct_qty q WHERE q.kind='truss' AND q.ref=b.id), NULL, \
+              NULL,NULL,NULL,NULL,NULL,NULL FROM truss b LEFT JOIN member_type t ON t.id=b.chord_type ORDER BY b.id",
+    },
+    Spec {
+        cat: "beam_system",
+        table: "beam_system",
+        etype: "BeamSystem",
+        ifc: "IfcElementAssembly",
+        disc: "structure",
+        tkey: "beam_system",
+        sql: "SELECT b.id, b.level, 'Beam system', COALESCE(t.name, 'Beam system'), t.material, \
+              (SELECT SUM(q.length) FROM struct_qty q WHERE q.kind='beam_system' AND q.ref=b.id), NULL, \
+              (SELECT SUM(q.area) FROM struct_qty q WHERE q.kind='beam_system' AND q.ref=b.id), \
+              (SELECT SUM(q.volume) FROM struct_qty q WHERE q.kind='beam_system' AND q.ref=b.id), NULL, \
+              NULL,NULL,NULL,NULL,NULL,NULL FROM beam_system b LEFT JOIN member_type t ON t.id=b.mtype ORDER BY b.id",
+    },
+    Spec {
+        cat: "gridshell",
+        table: "gridshell",
+        etype: "GridShell",
+        ifc: "IfcElementAssembly",
+        disc: "structure",
+        tkey: "gridshell",
+        sql: "SELECT b.id, b.level, 'Grid shell', COALESCE(t.name, 'Grid shell'), t.material,               (SELECT SUM(q.length) FROM struct_qty q WHERE q.kind='gridshell' AND q.ref=b.id), NULL,               (SELECT SUM(q.area) FROM struct_qty q WHERE q.kind='gridshell' AND q.ref=b.id),               (SELECT SUM(q.volume) FROM struct_qty q WHERE q.kind='gridshell' AND q.ref=b.id), NULL,               NULL,NULL,NULL,NULL,NULL,NULL FROM gridshell b LEFT JOIN member_type t ON t.id=b.mtype ORDER BY b.id",
+    },
+    Spec {
         cat: "footing",
         table: "iso_footing",
         etype: "Footing",
