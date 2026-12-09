@@ -375,7 +375,7 @@ mod tests {
         VENDORS[5].apply(&mut a);
         a.model = "another-model".into();
         let mut b = blank();
-        LocalServer::LmStudio.apply(&mut b, "qwen");
+        LocalServer::LmStudio.apply(&mut b, "chat");
         let local = connect::preset_profile(connect::Preset::Local, "l".into(), "l".into());
         assert_eq!(mode_for(&[a, b, local]), Mode::Simple);
     }
@@ -416,8 +416,8 @@ mod tests {
         assert_eq!(vendor_of(&p).map(|v| v.id), Some("mistral"));
     }
 
-    const OLLAMA: &str = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 99\r\n\r\n{\"models\":[{\"name\":\"qwen3:8b\",\"size\":1},{\"name\":\"nomic-embed-text:latest\"},{\"name\":\"gpt-oss:120b-cloud\"}]}";
-    const LMSTUDIO_CHUNKED: &str = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n15\r\n{\"data\":[{\"id\":\"mist\r\n15\r\nral-7b\"},{\"id\":\"phi\"}]}\r\n0\r\n\r\n";
+    const OLLAMA: &str = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 99\r\n\r\n{\"models\":[{\"name\":\"chat:8b\",\"size\":1},{\"name\":\"nomic-embed-text:latest\"},{\"name\":\"big:120b-cloud\"}]}";
+    const LMSTUDIO_CHUNKED: &str = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n14\r\n{\"data\":[{\"id\":\"chat\r\n15\r\n-7b\"},{\"id\":\"tiny\"}]}\r\n0\r\n\r\n";
 
     #[test]
     fn detection_reads_both_servers_and_drops_models_that_do_not_chat() {
@@ -431,8 +431,8 @@ mod tests {
         assert_eq!(
             found,
             vec![
-                Found { server: LocalServer::Ollama, models: vec!["qwen3:8b".into()] },
-                Found { server: LocalServer::LmStudio, models: vec!["mistral-7b".into(), "phi".into()] },
+                Found { server: LocalServer::Ollama, models: vec!["chat:8b".into()] },
+                Found { server: LocalServer::LmStudio, models: vec!["chat-7b".into(), "tiny".into()] },
             ]
         );
     }
@@ -461,7 +461,7 @@ mod tests {
     #[test]
     fn a_found_server_makes_a_profile_that_needs_nothing_more() {
         let mut p = blank();
-        LocalServer::Ollama.apply(&mut p, "qwen3:8b");
+        LocalServer::Ollama.apply(&mut p, "chat:8b");
         assert_eq!(p.base_url, connect::LOCAL_URL);
         assert!(connect::is_local(&p));
         assert!(connect::missing(&p, false).is_empty());
