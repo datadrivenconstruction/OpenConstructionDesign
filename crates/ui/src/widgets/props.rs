@@ -176,12 +176,14 @@ pub fn section<R>(
     // the body's end pushes it out
     let clip = ui.clip_rect();
     let y = sticky_y(head_rect.top(), clip.top(), ui.cursor().top(), head_rect.height());
+    // the child is made on every pass, pinned or not: a child takes an auto id from this ui, and
+    // the ids of what follows must not move with the scroll
+    let pin = Rect::from_min_size(egui::pos2(head_rect.left(), y), head_rect.size());
+    let mut sub = ui.new_child(UiBuilder::new().max_rect(pin));
     if y > head_rect.top() {
-        let pin = Rect::from_min_size(egui::pos2(head_rect.left(), y), head_rect.size());
         ui.painter().rect_filled(pin, 0.0, th.sem().bg_panel);
         let resp = ui.interact(pin, id.with("sticky"), Sense::click());
         let mut shown = open;
-        let mut sub = ui.new_child(UiBuilder::new().max_rect(pin));
         sub.set_clip_rect(clip);
         let h2 = super::section_header(&mut sub, th, title, &mut shown);
         if h2.clicked() || resp.clicked() {
