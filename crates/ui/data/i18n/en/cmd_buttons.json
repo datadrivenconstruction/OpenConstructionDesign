@@ -13,5 +13,10 @@
  "tool.equipment": "Equipment",
  "hint.equipment.place": "Equipment: pick the location · Esc to exit",
  "cmd_buttons.table.opened": "Table opened beside the model",
- "cmd_buttons.circuits.tip": "Open the list of electrical circuits of this model"
+ "cmd_buttons.circuits.tip": "Open the list of electrical circuits of this model",
+ "cmd_buttons.sbox.needs3d": "The section box works in the 3D view: switch to 3D first",
+ "cmd_buttons.sbox.on": "Section box on",
+ "cmd_buttons.sbox.off": "Section box off",
+ "cmd_buttons.already_plan": "You are already in the plan view",
+ "cmd_buttons.already_3d": "You are already in the 3D view"
 }

@@ -13,5 +13,10 @@
  "tool.equipment": "Ausrüstung",
  "hint.equipment.place": "Ausrüstung: Ort wählen · Esc — beenden",
  "cmd_buttons.table.opened": "Tabelle neben dem Modell geöffnet",
- "cmd_buttons.circuits.tip": "Liste der Stromkreise dieses Modells öffnen"
+ "cmd_buttons.circuits.tip": "Liste der Stromkreise dieses Modells öffnen",
+ "cmd_buttons.sbox.needs3d": "Die Schnittbox wirkt in der 3D-Ansicht: zuerst auf 3D wechseln",
+ "cmd_buttons.sbox.on": "Schnittbox ein",
+ "cmd_buttons.sbox.off": "Schnittbox aus",
+ "cmd_buttons.already_plan": "Sie sind bereits in der Grundrissansicht",
+ "cmd_buttons.already_3d": "Sie sind bereits in der 3D-Ansicht"
 }

@@ -798,6 +798,20 @@ impl EditorApp {
         }
     }
 
+    /// Why a command would change nothing here: the toast key, or `None` when it has an effect.
+    /// View tools act on the view that is open and never switch it.
+    pub(crate) fn no_effect_reason(&self, id: &str) -> Option<&'static str> {
+        let other = crate::sheet_view::active().is_some() || crate::drafting_view::active().is_some();
+        let plan = !self.view3d && self.section.is_none() && !other;
+        let three = self.view3d && !other;
+        match id {
+            "view.plan" | "view.plan_here" if plan => Some("cmd_buttons.already_plan"),
+            "view.3d" if three => Some("cmd_buttons.already_3d"),
+            "view.section_box" if !three => Some("cmd_buttons.sbox.needs3d"),
+            _ => None,
+        }
+    }
+
     fn run_cmd(&mut self, id: &str) -> bool {
         let id = self.sh.reg.resolve(id).to_string();
         let id = id.as_str();
@@ -816,6 +830,11 @@ impl EditorApp {
         }
         if id == "edit.undo" && crate::ai::ui::draft_badge::undo_rejects() {
             return self.run_cmd("ai.reject");
+        }
+        if let Some(why) = self.no_effect_reason(id) {
+            let text = self.sh.cat.t(why);
+            self.sh.toasts.push(Level::Info, text, None);
+            return true;
         }
         if let Some(h) = self.handlers.get(id).copied() {
             crate::roof_edge_tools::reset();
@@ -885,8 +904,8 @@ impl EditorApp {
                 } else {
                     "cmd_buttons.underlay.on"
                 };
+                // one word: the toast; the status line would say it a second time
                 let msg = self.sh.cat.t(key);
-                ed.status = Some(msg.clone());
                 self.sh.toasts.push(Level::Info, msg, None);
             }
             "view.section_box" => {
@@ -897,8 +916,9 @@ impl EditorApp {
                     .or(self.scene.focus)
                     .or(self.scene.bounds);
                 self.view.toggle_section_box(b);
-                self.view3d = true;
-                self.section = None;
+                let key = if self.view.section_box.is_some() { "cmd_buttons.sbox.on" } else { "cmd_buttons.sbox.off" };
+                let msg = self.sh.cat.t(key);
+                self.sh.toasts.push(Level::Info, msg, None);
             }
             "view.warnings" => self.warnings_open = !self.warnings_open,
             "view.next" => self.next_tab(),

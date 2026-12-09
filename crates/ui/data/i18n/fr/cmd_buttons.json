@@ -13,5 +13,10 @@
  "tool.equipment": "Équipement",
  "hint.equipment.place": "Équipement : choisissez l'emplacement · Échap pour quitter",
  "cmd_buttons.table.opened": "Tableau ouvert à côté du modèle",
- "cmd_buttons.circuits.tip": "Ouvrir la liste des circuits électriques de ce modèle"
+ "cmd_buttons.circuits.tip": "Ouvrir la liste des circuits électriques de ce modèle",
+ "cmd_buttons.sbox.needs3d": "La boîte de coupe agit dans la vue 3D : passez d'abord en 3D",
+ "cmd_buttons.sbox.on": "Boîte de coupe activée",
+ "cmd_buttons.sbox.off": "Boîte de coupe désactivée",
+ "cmd_buttons.already_plan": "Vous êtes déjà dans la vue en plan",
+ "cmd_buttons.already_3d": "Vous êtes déjà dans la vue 3D"
 }
