@@ -436,7 +436,7 @@ Every interactive command is one row below, with one of these kinds.
 | `str.rebar_toggle` | view |  | show/hide rebar |
 | `str.refplane` | gap | `m.add_ref_plane` | alias arch.refplane; reference plane |
 | `str.slab` | api | `create_elements:floor` | structural slab from sketch |
-| `str.slab_edge` | api | `elem_set:slab.edges` | slab edge sweep |
+| `str.slab_edge` | gap | `m.add_sweep` | slab edge sweep |
 | `str.slab_opening` | api | `create_elements:host_opening` | opening in slab via sketch |
 | `str.strip_footing` | api | `create_elements:strip_footing` | strip footing under walls |
 | `str.truss` | gap | `m.add_truss` | create truss |
