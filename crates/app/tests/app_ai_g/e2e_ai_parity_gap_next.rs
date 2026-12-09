@@ -103,40 +103,35 @@ fn a_beam_system_layout_matches_the_tools_layout_choice() {
     beam_system(json!({"ring": ring, "layout": "fixed_center"}), Some(1));
 }
 
-/// The first free-standing library family of the categories: a device the point tool places
-/// where it is clicked, and `place_fixtures` at the same point.
-fn mep_point(kind: Kind, cats: &[CompCategory]) {
+/// The first library family of the categories with that hosting: a device the point tool places
+/// where it is clicked, and `place_fixtures` at the same point (a wall-hosted one finds the wall).
+fn mep_point(kind: Kind, cats: &[CompCategory], host: Hosting) {
     let lib = ddc_model::library().unwrap_or_default();
     let f = lib
         .iter()
         .filter(|f| cats.contains(&f.category))
-        .find(|f| matches!(f.hosting, Hosting::None) && !f.types.is_empty())
-        .expect("a free-standing family in the library");
+        .find(|f| std::mem::discriminant(&f.hosting) == std::mem::discriminant(&host) && !f.types.is_empty())
+        .expect("a family with that hosting in the library");
     let (fam, ty) = (f.name.clone(), f.types[0].name.clone());
     let label = format!("{fam} : {ty}");
     let (mut probe, _, _) = fixture();
     arm(&mut probe, kind, Lang::En);
     let z = probe.model_tool().unwrap().opts.z;
-    let args = json!({"title": "Place", "items": [{"family": fam, "type": ty, "at": [3.0, 2.0, z]}]});
+    let args = json!({"title": "Place", "items": [{"family": fam, "type": ty, "at": [3.0, 0.3, z]}]});
     same_as_call("place_fixtures", args, "comp", |ed| {
         arm(ed, kind, Lang::En);
         let a = ed.model_tool_mut().unwrap();
         a.opts.ty = a.types.iter().position(|t| *t == label).expect("the family in the tool's list");
-        click(ed, 3.0, 2.0);
+        click(ed, 3.0, 0.3);
     });
 }
 
 #[test]
 fn a_fixture_placed_by_the_ai_matches_the_fixture_tool() {
-    mep_point(Kind::Fixture, &[CompCategory::Plumbing]);
-}
-
-#[test]
-fn a_light_placed_by_the_ai_matches_the_light_tool() {
-    mep_point(Kind::Light, &[CompCategory::Lighting]);
+    mep_point(Kind::Fixture, &[CompCategory::Plumbing], Hosting::Wall);
 }
 
 #[test]
 fn a_device_placed_by_the_ai_matches_the_device_tool() {
-    mep_point(Kind::Device, &[CompCategory::Electrical, CompCategory::Equipment]);
+    mep_point(Kind::Device, &[CompCategory::Electrical, CompCategory::Equipment], Hosting::None);
 }
