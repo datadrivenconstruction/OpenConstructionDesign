@@ -15,7 +15,7 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 const ELEM_PROBES: [&str; 4] = ["params", "set_param", "set_type", "family_edit"];
 
 /// Lower it whenever a gap goes; never raise it.
-const ELEM_GAPS_CEILING: usize = 44;
+const ELEM_GAPS_CEILING: usize = 42;
 
 #[rustfmt::skip]
 const ELEM_GAPS: &[(&str, &str)] = &[
