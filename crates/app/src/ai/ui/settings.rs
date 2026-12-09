@@ -1876,12 +1876,7 @@ pub fn window(ctx: &egui::Context, st: &mut PanelUi, cx: &Cx<'_>, acts: &mut Vec
         .open(&mut st.settings_open)
         .scroll_body()
         .show(ctx, |ui| {
-            mode_switch(ui, s, cx);
-            ui.add_space(space::SM);
-            if s.mode == simple::Mode::Simple {
-                simple_page(ui, s, cx, ctx, acts);
-                return;
-            }
+            let _ = (mode_switch, simple_page);
             let tabs = [
                 cat.t("ai.settings.tab_connections"),
                 cat.t("ai.settings.tab_project"),
