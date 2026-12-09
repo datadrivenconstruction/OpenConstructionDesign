@@ -367,7 +367,7 @@ pub struct IfcDraft {
     kept: post::Kept,
     /// Source entities the model has no row for, with their relations.
     foreign: Vec<crate::ifc::foreign::Unit>,
-    file_qto: bool,
+    file_qto: HashSet<String>,
 }
 
 /// Writes the model's entities; the model is not needed after this.
@@ -381,7 +381,7 @@ pub fn export_ifc_draft(model: &Model, opts: &IfcOptions) -> Result<IfcDraft, St
 /// The second half: the schema pass and the file check.
 pub fn finish_ifc_draft(d: IfcDraft, opts: &IfcOptions) -> Result<(String, Vec<String>), String> {
     let opts = &IfcOptions { length_unit: opts.length_unit.or(d.unit), ..opts.clone() };
-    let (out, more) = post::apply_kept(&d.text, opts, "model.ifc", &d.salt, &d.kept, &d.foreign, d.file_qto)?;
+    let (out, more) = post::apply_kept(&d.text, opts, "model.ifc", &d.salt, &d.kept, &d.foreign, &d.file_qto)?;
     crate::ifc::check_step(&out)?;
     let mut warnings = d.warnings;
     warnings.extend(more);

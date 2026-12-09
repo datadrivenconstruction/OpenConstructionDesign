@@ -539,8 +539,6 @@ struct Facts {
     /// Qto_ quantity sets that keep their name: an element they are on already has a set named
     /// BaseQuantities, and two sets of one name on an element are an error.
     qto_kept: HashSet<u32>,
-    /// The source named its quantity sets Qto_*: none is renamed.
-    keep_qto: bool,
     /// Closed flag of each tessellated set: it decides the shape representation type.
     closed: HashMap<u32, bool>,
     /// Last parameter of each curve written as a polyline (one per point), for the swept disk
@@ -772,7 +770,7 @@ fn convert(
     }
     // IFC2X3 has no Qto_* templates: its quantity sets are all named BaseQuantities
     if class == "IFCELEMENTQUANTITY" {
-        if let Some(Value::Str(n)) = a.get_mut(2).filter(|_| !facts.qto_kept.contains(&id) && !facts.keep_qto) {
+        if let Some(Value::Str(n)) = a.get_mut(2).filter(|_| !facts.qto_kept.contains(&id)) {
             if n.starts_with("Qto_") {
                 *n = "BaseQuantities".into();
             }
@@ -791,7 +789,7 @@ fn convert(
 }
 
 /// Fills `qto_kept`: the Qto_ sets on an element that has a BaseQuantities set of its own.
-fn qto_names(f: &StepFile, facts: &mut Facts) {
+fn qto_names(f: &StepFile, facts: &mut Facts, file_qto: &HashSet<String>) {
     let name = |id: u32| match f.args(id).get(2) {
         Some(Value::Str(s)) if f.type_of(id) == Some("IFCELEMENTQUANTITY") => Some(s.clone()),
         _ => None,
@@ -807,6 +805,12 @@ fn qto_names(f: &StepFile, facts: &mut Facts) {
             if let Value::Ref(o) = o {
                 by_obj.entry(*o).or_default().push(*def);
             }
+        }
+    }
+    // sets of elements the source file gave Qto_ sets keep their names
+    for (o, sets) in &by_obj {
+        if f.str_at(*o, 0).is_some_and(|g| file_qto.contains(g)) {
+            facts.qto_kept.extend(sets.iter().filter(|&&q| name(q).is_some_and(|n| n.starts_with("Qto_"))));
         }
     }
     for sets in by_obj.values() {
@@ -878,9 +882,9 @@ pub(super) fn downgrade(
     oh: u32,
     out: &mut String,
     notes: &mut Vec<String>,
-    file_qto: bool,
+    file_qto: &HashSet<String>,
 ) {
-    let mut facts = Facts { keep_qto: file_qto, ..Default::default() };
+    let mut facts = Facts::default();
     for (id, t) in f.iter() {
         if t == "IFCTRIANGULATEDFACESET" {
             let closed = matches!(f.args(id).get(2), Some(Value::Enum(c)) if c == "T");
@@ -892,7 +896,7 @@ pub(super) fn downgrade(
         }
     }
     advanced(f, &mut facts);
-    qto_names(f, &mut facts);
+    qto_names(f, &mut facts, file_qto);
     georef_psets(f, e, oh);
     for (id, class) in f.iter() {
         if dropped(class) || e.dropped.contains(&id) || facts.gone.contains(&id) {
