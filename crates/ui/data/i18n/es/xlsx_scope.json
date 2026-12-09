@@ -5,6 +5,8 @@
  "xlsx_scope.base_level": "Nivel activo",
  "xlsx_scope.base_selection": "Selección",
  "xlsx_scope.categories": "Categorías",
+ "xlsx_scope.all": "Todas",
+ "xlsx_scope.none": "Ninguna",
  "xlsx_scope.cat_walls": "muros",
  "xlsx_scope.cat_openings": "puertas",
  "xlsx_scope.cat_rooms": "locales",

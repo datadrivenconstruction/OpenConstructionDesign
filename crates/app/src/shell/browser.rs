@@ -695,7 +695,13 @@ pub fn families(m: &Model, c: &Catalog) -> Vec<Node> {
             None => cats.push(node(label, "", Act::None, vec![f])),
         }
     }
-    out.extend(cats);
+    // a category heading equal to a heading above (doors by size, door families) is one node
+    for cat in cats {
+        match out.iter_mut().find(|n| n.label == cat.label) {
+            Some(n) => n.kids.extend(cat.kids),
+            None => out.push(cat),
+        }
+    }
     out
 }
 
@@ -2432,6 +2438,22 @@ mod tests {
         assert_eq!(s[0].label, crate::app2_fx::fx("br_ventilation"));
         assert_eq!(s[0].kids[0].label, "S1");
         assert_eq!(s[0].kids[0].kids[0].label, crate::app2_fx::fx("br_duct_d400"));
+    }
+
+    #[test]
+    fn door_sizes_and_door_families_share_one_heading() {
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        let wt = type_dialog::types_of(&ed.model, Fam::Wall)[0].0;
+        put_wall(&mut ed, wt);
+        let wall: i64 = ed.model.sql().query_row("SELECT id FROM wall", [], |r| r.get(0)).unwrap();
+        let spec = ddc_model::OpeningSpec { along: 2.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
+        ed.model.add_opening_typed(wall, &spec, ddc_model::Swing::default(), None).unwrap();
+        for lang in [Lang::En, Lang::De] {
+            let c = Catalog::new(lang);
+            let label = c.t("draw_quality.cat.door");
+            let n = families(&ed.model, &c).iter().filter(|n| n.label == label).count();
+            assert_eq!(n, 1, "{lang:?}: one {label:?} node");
+        }
     }
 
     /// A category heading is the localised label, never the stored id (`air_terminal`, `door`).

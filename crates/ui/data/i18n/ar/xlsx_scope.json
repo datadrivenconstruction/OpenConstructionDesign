@@ -5,6 +5,8 @@
  "xlsx_scope.base_level": "المستوى النشط",
  "xlsx_scope.base_selection": "التحديد",
  "xlsx_scope.categories": "الفئات",
+ "xlsx_scope.all": "الكل",
+ "xlsx_scope.none": "لا شيء",
  "xlsx_scope.cat_walls": "جدران",
  "xlsx_scope.cat_openings": "أبواب",
  "xlsx_scope.cat_rooms": "غرف",
