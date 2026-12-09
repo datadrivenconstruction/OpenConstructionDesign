@@ -256,6 +256,7 @@ fn place_fixtures(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     }
     let dl = level_of(c, a)?;
     let mut specs = vec![];
+    let mut unhosted: Vec<String> = vec![];
     let known = super::fam_find::known(&c.ed.model, crate::complib::user_dir().as_deref());
     for o in items {
         let (family, ty) = fixture_type(&known, o)?;
@@ -282,13 +283,15 @@ fn place_fixtures(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
         let hosting = known.iter().find(|k| k.fam.name == family).map(|k| k.fam.hosting);
         match hosting {
             Some(ddc_geom::component::Hosting::Floor) => {
-                if let Some(id) = host_under(&c.ed.model, "slab", level, (x, y)) {
-                    place.host = ddc_model::CompHost::Floor(id);
+                match host_under(&c.ed.model, "slab", level, (x, y)) {
+                    Some(id) => place.host = ddc_model::CompHost::Floor(id),
+                    None => unhosted.push(no_host(&family, "slab", level, (x, y))),
                 }
             }
             Some(ddc_geom::component::Hosting::Ceiling) => {
-                if let Some(id) = host_under(&c.ed.model, "ceiling", level, (x, y)) {
-                    place.host = ddc_model::CompHost::Ceiling(id);
+                match host_under(&c.ed.model, "ceiling", level, (x, y)) {
+                    Some(id) => place.host = ddc_model::CompHost::Ceiling(id),
+                    None => unhosted.push(no_host(&family, "ceiling", level, (x, y))),
                 }
             }
             _ => {}
@@ -313,12 +316,20 @@ fn place_fixtures(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     let after: i64 = max_comp(&c.ed.model)?;
     o["created"] = json!(((before + 1)..=after).map(|i| format!("comp:{i}")).collect::<Vec<_>>());
     let made: Vec<(String, i64)> = ((before + 1)..=after).map(|i| ("comp".to_string(), i)).collect();
-    let warn = super::tools_write::placement_warnings(&c.ed.model, made);
+    let mut warn = super::tools_write::placement_warnings(&c.ed.model, made);
+    warn.extend(unhosted);
     let mut out = Out::new(c.max_chars);
     for (k, v) in o.as_object().into_iter().flatten() {
         out.put(k, v);
     }
     Ok(super::tools_write::with_warnings(out.finish().into(), &warn))
+}
+
+fn no_host(family: &str, table: &str, level: i64, at: (f64, f64)) -> String {
+    format!(
+        "{family} has no host: no {table} of level {level} holds [{}, {}], so it was placed free; give at inside a {table}, or create the {table} first and place it again",
+        at.0, at.1
+    )
 }
 
 /// The first slab or ceiling of the level whose outline holds the point.
