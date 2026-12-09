@@ -103,5 +103,7 @@
  "type_cat.pick": "اختر نوعًا",
  "type_cat.rename": "إعادة تسمية",
  "type_cat.replace": "استبدال النوع",
+ "type_cat.kind.ramp": "المنحدرات",
+ "type_cat.kind.footing": "القواعد المنفردة",
  "type_cat.search": "ابحث في الأنواع"
 }
