@@ -216,10 +216,10 @@ pub fn show(ui: &mut egui::Ui, card: &mut ScopeCard, ru: bool) {
     ui.add_space(6.0);
     ui.horizontal(|ui| {
         ui.label(t("xlsx_scope.categories"));
-        if ui.small_button(t("xlsx_scope.all")).clicked() {
+        if crate::ui_kit::secondary_button(ui, t("xlsx_scope.all")).clicked() {
             set_all(card, true);
         }
-        if ui.small_button(t("xlsx_scope.none")).clicked() {
+        if crate::ui_kit::secondary_button(ui, t("xlsx_scope.none")).clicked() {
             set_all(card, false);
         }
     });
