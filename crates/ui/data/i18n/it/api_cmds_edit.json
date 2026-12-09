@@ -15,7 +15,7 @@
  "api.cmd.delete_level": "Elimina un livello",
  "api.cmd.place_rooms": "Inserisce un locale in ogni regione chiusa di un livello",
  "api.cmd.join_elements": "Unisci, separa o inverti le giunzioni della geometria",
- "api.cmd.repeat_storey": "Repeat a storey onto new levels",
+ "api.cmd.repeat_storey": "Ripetere un piano su nuovi livelli",
  "api.cmd.place_footings": "Posa un plinto sotto ogni pilastro di un livello",
  "api.cmd.create_terrain": "Crea un terreno da punti di rilievo o da un piano inclinato",
  "api.cmd.edit_terrain": "Modifica un terreno: aggiungi, sposta o elimina punti di rilievo, oppure imposta il contorno",
