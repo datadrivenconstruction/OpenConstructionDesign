@@ -1,4 +1,6 @@
 {
+ "type_cat.kind.ramp": "Luiskat",
+ "type_cat.kind.footing": "Yksittäisanturat",
  "cmd.wall_types.library": "Seinätyyppikirjasto",
  "cmd.wall_types.library.desc": "Seinätyypit käyttömäärineen: muokkaa, kopioi toisesta projektista, arkistoi käyttämättömät.",
  "cmd.wall_types.swap": "Vaihda seinätyyppi",

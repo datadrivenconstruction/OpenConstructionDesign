@@ -334,6 +334,9 @@ pub(super) fn export(
                 &pname,
                 &[ot, r(ppl), r(pds), s(NONE), format!(".{pre}.")],
             );
+            if kind == "footing" {
+                c.footing_parts.entry(id).or_default().push(e);
+            }
             let [len, wid, hgt] = p.size;
             let mut q: Vec<Q> = vec![];
             match kind {
