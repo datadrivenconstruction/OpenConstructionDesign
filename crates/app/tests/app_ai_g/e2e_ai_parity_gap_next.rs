@@ -8,12 +8,14 @@ use crate::e2e_common::{assert_same, count, dump_except};
 use ddc_app::editor::Editor;
 use ddc_app::tools::{arm, Kind};
 use ddc_app::wall_tool::{Event, Key};
+use ddc_geom::component::Hosting;
 use ddc_geom::v2;
+use ddc_model::CompCategory;
 use ddc_ui::i18n::Lang;
 use serde_json::{json, Value as J};
 
 /// Four walls on the ground level and an upper level for a ramp to climb to; the two levels.
-fn fixture() -> (Editor, i64, i64) {
+pub fn fixture() -> (Editor, i64, i64) {
     let mut ed = Editor::new_in_memory().unwrap();
     let l0 = ed.level;
     let l1 = add_level(&mut ed, "Upper", 3.0);
@@ -31,10 +33,16 @@ fn click(ed: &mut Editor, x: f64, y: f64) {
 
 /// create_elements is a draft, its Apply one undo step, and the model ends where `hand` leaves a twin.
 fn same_as_tool(cat: &str, item: impl Fn(i64, i64) -> J, hand: impl Fn(&mut Editor)) {
-    let (mut ed, l0, l1) = fixture();
-    let before = live_hash(&ed.model);
+    let (_, l0, l1) = fixture();
     let args = json!({"title": "New", "cat": cat, "level": l0, "items": [item(l0, l1)]});
-    let (mut s, provider) = run(&mut ed, vec![tool("create_elements", args)]);
+    same_as_call("create_elements", args, cat, hand);
+}
+
+/// `tool` with `args`, then the rows of `table` as the hand tool leaves them in a twin.
+fn same_as_call(name: &str, args: J, cat: &str, hand: impl Fn(&mut Editor)) {
+    let (mut ed, _, _) = fixture();
+    let before = live_hash(&ed.model);
+    let (mut s, provider) = run(&mut ed, vec![tool(name, args)]);
     let results = tool_results(&provider);
     assert_eq!(results.len(), 1, "{cat}: {results:?}");
     assert!(!results[0].1, "{cat}: {}", results[0].0);
@@ -73,7 +81,6 @@ fn beam_system(item: J, layout: Option<u8>) {
     same_as_tool("beam_system", move |_, _| item.clone(), |ed| {
         arm(ed, Kind::BeamSystem, Lang::En);
         let a = ed.model_tool_mut().unwrap();
-        a.opts.z = 3.0;
         if let Some(l) = layout {
             a.opts.layout = l;
         }
@@ -87,11 +94,49 @@ fn beam_system(item: J, layout: Option<u8>) {
 #[test]
 fn a_beam_system_made_by_the_ai_matches_the_beam_system_tool() {
     let ring = json!([[0.0, 0.0], [6.0, 0.0], [6.0, 4.0], [0.0, 4.0]]);
-    beam_system(json!({"ring": ring, "z": 3.0}), None);
+    beam_system(json!({"ring": ring}), None);
 }
 
 #[test]
 fn a_beam_system_layout_matches_the_tools_layout_choice() {
     let ring = json!([[0.0, 0.0], [6.0, 0.0], [6.0, 4.0], [0.0, 4.0]]);
-    beam_system(json!({"ring": ring, "z": 3.0, "layout": "fixed_center"}), Some(1));
+    beam_system(json!({"ring": ring, "layout": "fixed_center"}), Some(1));
+}
+
+/// The first free-standing library family of the categories: a device the point tool places
+/// where it is clicked, and `place_fixtures` at the same point.
+fn mep_point(kind: Kind, cats: &[CompCategory]) {
+    let lib = ddc_model::library().unwrap_or_default();
+    let f = lib
+        .iter()
+        .filter(|f| cats.contains(&f.category))
+        .find(|f| matches!(f.hosting, Hosting::None) && !f.types.is_empty())
+        .expect("a free-standing family in the library");
+    let (fam, ty) = (f.name.clone(), f.types[0].name.clone());
+    let label = format!("{fam} : {ty}");
+    let (mut probe, _, _) = fixture();
+    arm(&mut probe, kind, Lang::En);
+    let z = probe.model_tool().unwrap().opts.z;
+    let args = json!({"title": "Place", "items": [{"family": fam, "type": ty, "at": [3.0, 2.0, z]}]});
+    same_as_call("place_fixtures", args, "comp", |ed| {
+        arm(ed, kind, Lang::En);
+        let a = ed.model_tool_mut().unwrap();
+        a.opts.ty = a.types.iter().position(|t| *t == label).expect("the family in the tool's list");
+        click(ed, 3.0, 2.0);
+    });
+}
+
+#[test]
+fn a_fixture_placed_by_the_ai_matches_the_fixture_tool() {
+    mep_point(Kind::Fixture, &[CompCategory::Plumbing]);
+}
+
+#[test]
+fn a_light_placed_by_the_ai_matches_the_light_tool() {
+    mep_point(Kind::Light, &[CompCategory::Lighting]);
+}
+
+#[test]
+fn a_device_placed_by_the_ai_matches_the_device_tool() {
+    mep_point(Kind::Device, &[CompCategory::Electrical, CompCategory::Equipment]);
 }
