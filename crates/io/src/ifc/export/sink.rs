@@ -300,7 +300,7 @@ pub fn export_ifc_file_with(
         let opts = &super::units::with_project_unit(opts, model);
         let kept = super::post::kept_types(model);
         let foreign = crate::ifc::foreign::load(model.sql());
-        let (out, more) = super::post::apply_kept(&text, opts, file_name, &salt, &kept, &foreign)?;
+        let (out, more) = super::post::apply_kept(&text, opts, file_name, &salt, &kept, &foreign, super::post::file_qto(model))?;
         stats.warnings.extend(more);
         crate::ifc::check_step(&out)?;
         std::fs::write(path, &out).map_err(|e| e.to_string())?;
