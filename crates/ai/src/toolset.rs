@@ -531,7 +531,7 @@ const SHARE_MIN: usize = 200;
 /// twenty tools, the `spec` of generate_project and deliver_project) by a pointer to it. Only
 /// earlier tools are pointed to, so a group loaded later never changes what came before.
 fn share_repeats(tools: &mut [ToolSchema]) {
-    fn walk(n: &mut J, path: &str, seen: &mut BTreeMap<String, String>) {
+    fn walk(n: &mut J, path: &str, seen: &mut BTreeMap<String, String>, frozen: bool) {
         let Some(o) = n.as_object() else {
             return;
         };
@@ -539,7 +539,7 @@ fn share_repeats(tools: &mut [ToolSchema]) {
         if sized {
             let key = n.to_string();
             if key.len() >= SHARE_MIN {
-                if let Some(first) = seen.get(&key) {
+                if let Some(first) = seen.get(&key).filter(|_| !frozen) {
                     let mut r = serde_json::Map::new();
                     if let Some(t) = n.get("type") {
                         r.insert("type".into(), t.clone());
@@ -548,20 +548,25 @@ fn share_repeats(tools: &mut [ToolSchema]) {
                     *n = J::Object(r);
                     return;
                 }
-                seen.insert(key, path.to_string());
+                // a kept copy stays whole: what is inside it is never replaced
+                seen.entry(key).or_insert_with(|| path.to_string());
+                return walk_inner(n, path, seen, true);
             }
         }
+        walk_inner(n, path, seen, frozen)
+    }
+    fn walk_inner(n: &mut J, path: &str, seen: &mut BTreeMap<String, String>, frozen: bool) {
         if let Some(p) = n.get_mut("properties").and_then(J::as_object_mut) {
             for (k, x) in p.iter_mut() {
-                walk(x, &format!("{path}.{k}"), seen);
+                walk(x, &format!("{path}.{k}"), seen, frozen);
             }
         }
         if let Some(x) = n.get_mut("items") {
-            walk(x, &format!("{path}[]"), seen);
+            walk(x, &format!("{path}[]"), seen, frozen);
         }
         if let Some(a) = n.get_mut("oneOf").and_then(J::as_array_mut) {
             for (i, x) in a.iter_mut().enumerate() {
-                walk(x, &format!("{path}#{i}"), seen);
+                walk(x, &format!("{path}#{i}"), seen, frozen);
             }
         }
     }
@@ -571,7 +576,7 @@ fn share_repeats(tools: &mut [ToolSchema]) {
         // the top object of a tool is never replaced; its fields are
         if let Some(p) = t.input_schema.get_mut("properties").and_then(J::as_object_mut) {
             for (k, x) in p.iter_mut() {
-                walk(x, &format!("{name}.{k}"), &mut seen);
+                walk(x, &format!("{name}.{k}"), &mut seen, false);
             }
         }
     }

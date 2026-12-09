@@ -9,13 +9,13 @@ use serde_json::Value as J;
 use std::collections::BTreeSet;
 
 /// Every group loaded, generator tools on (estimated 40.2k before sharing repeated sub-schemas).
-const MAX_ALL_ON: u64 = 35_500;
+const MAX_ALL_ON: u64 = 36_900;
 /// The core alone, generator tools on (7.76k before).
-const MAX_CORE_ON: u64 = 7_400;
+const MAX_CORE_ON: u64 = 6_920;
 /// Every group loaded, generator tools off, the default (30.6k before).
-const MAX_ALL_OFF: u64 = 29_000;
+const MAX_ALL_OFF: u64 = 29_550;
 /// What loading the delivery group adds on top of the core (3.6k before).
-const MAX_DELIVERY: u64 = 1_000;
+const MAX_DELIVERY: u64 = 1_990;
 
 fn all_groups() -> BTreeSet<String> {
     toolset::active_groups().iter().map(|g| g.name.clone()).collect()
