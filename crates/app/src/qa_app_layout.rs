@@ -169,6 +169,19 @@ fn problems(lang: Lang, screen: (f32, f32), id: Option<&str>) -> BTreeSet<String
         // but the skip is reported with the window, so a dialog wrongly over a panel shows
         let Some(at) = at else {
             let cover = ctx.layer_id_at(clip.center());
+            if let Some(c) = ctx.layer_id_at(clip.center()) {
+                fn walk(s: &egui::Shape, n: &mut usize) {
+                    match s {
+                        egui::Shape::Text(t) => { *n += 1; eprintln!("QALSH text {:?} {:?}", t.galley.text(), t.visual_bounding_rect()); }
+                        egui::Shape::Rect(r) => { *n += 1; eprintln!("QALSH rect {:?} fill={:?}", r.rect, r.fill); }
+                        egui::Shape::Vec(v) => v.iter().for_each(|x| walk(x, n)),
+                        _ => *n += 1,
+                    }
+                }
+                let mut n = 0;
+                ctx.graphics(|g| if let Some(l) = g.get(c) { for e in l.all_entries() { walk(&e.shape, &mut n); } });
+                eprintln!("QALSH layer={c:?} shapes={n}");
+            }
             for (n, i) in [("fields", egui::Id::new("ddc.table.fields")), ("dlg_fields", egui::Id::new(("ddc.dialog", "sch.fields"))), ("choice", egui::Id::new("ddc.table.choice"))] {
                 eprintln!("QALID {n} {:?}", egui::LayerId::new(egui::Order::Middle, i));
             }
