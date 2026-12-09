@@ -366,7 +366,7 @@ Every interactive command is one row below, with one of these kinds.
 | `mod.hide` | view |  | temporary hide on screen |
 | `mod.isolate` | view |  | temporary isolate on screen |
 | `mod.join` | api | `join_elements` | join or unjoin toggle |
-| `mod.match` | api | `update_elements` | match properties to targets |
+| `mod.match` | gap | `m.match_properties` | match properties to targets |
 | `mod.match_type` | api | `replace_type` | match type from source element |
 | `mod.measure` | view |  | alias e3d.measure; measuring only |
 | `mod.mirror` | api | `mirror_elements` | mirror about picked axis |
