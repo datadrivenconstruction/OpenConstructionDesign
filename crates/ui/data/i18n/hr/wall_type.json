@@ -1,4 +1,6 @@
 {
+ "type_cat.kind.ramp": "Rampe",
+ "type_cat.kind.footing": "Samostalni temelji",
  "cmd.wall_types.library": "Biblioteka tipova zidova",
  "cmd.wall_types.library.desc": "Tipovi zidova s brojem upotreba: uredi, kopiraj iz drugog projekta, arhiviraj neiskorištene.",
  "cmd.wall_types.swap": "Zamijeni tip zida",

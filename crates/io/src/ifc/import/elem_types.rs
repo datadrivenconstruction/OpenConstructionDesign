@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Type objects read back: IfcStairType, IfcRailingType and IfcCurtainWallType (through
+//! Type objects read back: IfcStairType, IfcRailingType, IfcCurtainWallType, IfcRampType and IfcFootingType (through
 //! IfcRelDefinesByType) give the element a type of `ddc_model::elem_types`; the name of an
 //! IfcWallType or IfcSlabType names the wall or slab type made from the layer set.
 
@@ -21,6 +21,8 @@ fn kind_of(class: &str) -> Option<&'static str> {
         "IFCSTAIRTYPE" => "stair",
         "IFCRAILINGTYPE" => "railing",
         "IFCCURTAINWALLTYPE" => "curtain_wall",
+        "IFCRAMPTYPE" => "ramp",
+        "IFCFOOTINGTYPE" => "iso_footing",
         _ => return None,
     })
 }

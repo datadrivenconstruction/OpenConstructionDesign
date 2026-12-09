@@ -1,4 +1,6 @@
 {
+ "type_cat.kind.ramp": "Hellingbanen",
+ "type_cat.kind.footing": "Poeren",
  "cmd.wall_types.library": "Bibliotheek wandtypen",
  "cmd.wall_types.library.desc": "Wandtypen met hun gebruikstellingen: bewerken, kopiëren uit een ander project, ongebruikte archiveren.",
  "cmd.wall_types.swap": "Wandtype wisselen",
