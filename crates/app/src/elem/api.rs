@@ -100,6 +100,8 @@ pub fn describe(m: &Model, table: &str, id: i64) -> Result<Vec<ParamRow>, Error>
     });
     let mut head = vec![];
     for r in &native {
+        // a panel value its layout lacks (spacing of counted bars) is not listed, as `own_value`
+        let Ok(v) = (r.get)(m, id) else { continue };
         let (kind, unit) = unit_of(r.unit);
         head.push(ParamRow {
             name: native_name(r).into(),
@@ -109,7 +111,7 @@ pub fn describe(m: &Model, table: &str, id: i64) -> Result<Vec<ParamRow>, Error>
             editable: true,
             formula: false,
             origin: ParamOrigin::Native,
-            value: (r.get)(m, id).ok().map(|v| shown(r.unit, v)),
+            value: Some(shown(r.unit, v)),
         });
     }
     for (f, v) in own {
