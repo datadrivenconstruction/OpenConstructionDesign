@@ -67,7 +67,7 @@ fn wall_face_near(m: &Model, wall: i64, p: (f64, f64)) -> Option<(u8, f64, f64)>
         return None;
     }
     let (n, d) = ((-dy / len, dx / len), (dx / len, dy / len));
-    let off0 = off.unwrap_or(-total / 2.0);
+    let off0 = ddc_model::wall_offset0_or_centred(off, total);
     let dist = (p.0 - a.0) * n.0 + (p.1 - a.1) * n.1;
     let along = (p.0 - a.0) * d.0 + (p.1 - a.1) * d.1;
     let (f, gap) = [0u8, 1]
