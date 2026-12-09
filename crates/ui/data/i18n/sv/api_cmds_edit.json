@@ -15,7 +15,7 @@
  "api.cmd.delete_level": "Ta bort våning",
  "api.cmd.place_rooms": "Placera ett rum i varje sluten yta på en våning",
  "api.cmd.join_elements": "Sammanfoga, lös upp eller byt geometrisk sammanfogning",
- "api.cmd.repeat_storey": "Repeat a storey onto new levels",
+ "api.cmd.repeat_storey": "Upprepa en våning på nya nivåer",
  "api.cmd.place_footings": "Placera en grund under varje pelare på en våning",
  "api.cmd.create_terrain": "Skapa terräng från mätpunkter eller ett lutande plan",
  "api.cmd.edit_terrain": "Redigera en terräng: lägg till, flytta eller ta bort mätpunkter, eller ange dess gräns",

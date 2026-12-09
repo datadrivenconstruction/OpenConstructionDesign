@@ -15,7 +15,7 @@
  "api.cmd.delete_level": "Seviyeyi sil",
  "api.cmd.place_rooms": "Bir seviyedeki her kapalı bölgeye oda yerleştir",
  "api.cmd.join_elements": "Elemanları birleştir, ayır veya geometri birleşimini değiştir",
- "api.cmd.repeat_storey": "Repeat a storey onto new levels",
+ "api.cmd.repeat_storey": "Bir katı yeni seviyelere tekrarla",
  "api.cmd.place_footings": "Bir seviyedeki her kolonun altına temel yerleştir",
  "api.cmd.create_terrain": "Ölçüm noktalarından ya da eğimli bir düzlemden arazi oluştur",
  "api.cmd.edit_terrain": "Araziyi düzenle: ölçüm noktası ekle, taşı veya sil ya da sınırını belirle",

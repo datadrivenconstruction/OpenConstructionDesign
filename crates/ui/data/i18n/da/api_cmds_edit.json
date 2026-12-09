@@ -15,7 +15,7 @@
  "api.cmd.delete_level": "Slet en etage",
  "api.cmd.place_rooms": "Placér et rum i hvert lukket område på en etage",
  "api.cmd.join_elements": "Forbind, afbryd eller skift geometriforbindelser",
- "api.cmd.repeat_storey": "Repeat a storey onto new levels",
+ "api.cmd.repeat_storey": "Gentag en etage på nye niveauer",
  "api.cmd.place_footings": "Placér et fundament under hver søjle på en etage",
  "api.cmd.create_terrain": "Opret et terræn ud fra opmålingspunkter eller et skråt plan",
  "api.cmd.edit_terrain": "Rediger et terræn: tilføj, flyt eller slet opmålingspunkter, eller angiv dets afgrænsning",
