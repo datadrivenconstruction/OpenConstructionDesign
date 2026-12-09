@@ -232,3 +232,132 @@ fn stair_railing_and_curtain_wall_types_go_through_the_facade() {
     }
     assert!(m.check_integrity().unwrap().is_empty());
 }
+
+#[test]
+fn ramp_and_isolated_footing_types_go_through_the_facade() {
+    use ddc_model::{FootingSpec, FootingStep, RampSpec};
+    let mut m = Model::open(":memory:").unwrap();
+    let l1 = m.add_level("L1", 0.0).unwrap();
+    let top = m.add_level("Top", 0.5).unwrap();
+    let ramp = m.add_ramp(&RampSpec::new(l1, Some(top), vec![(0.0, 0.0), (12.0, 0.0)])).unwrap();
+    let foot = m
+        .add_footing(&FootingSpec {
+            level: l1,
+            column: None,
+            at: (0.0, 5.0),
+            rotation: 0.0,
+            round: false,
+            steps: vec![FootingStep { w: 1.2, l: 1.2, h: 0.5 }],
+            top_offset: 0.0,
+            material: "Concrete".into(),
+        })
+        .unwrap();
+    for (table, id, kind) in [("ramp", ramp, TypeKind::Ramp), ("iso_footing", foot, TypeKind::IsoFooting)] {
+        assert_eq!(TypeKind::of_instances(table), Some(kind), "{table} takes types");
+        assert_eq!(m.type_ref(table, id).unwrap(), None, "{table} starts without a type");
+        let t = TypeRef::new(kind, m.elem_type_add(kind.scope().unwrap(), "Standard").unwrap());
+        m.set_instances_type(table, &[id], t).unwrap();
+        assert_eq!(m.type_ref(table, id).unwrap(), Some(t));
+        assert_eq!(m.instances_of(t).unwrap(), vec![(table, id)]);
+        let copy = m.duplicate_type_and_reassign(table, id, "Only this").unwrap();
+        assert_eq!((m.type_use_count(t).unwrap(), m.type_use_count(copy).unwrap()), (0, 1));
+        m.undo().unwrap();
+        assert_eq!(m.type_ref(table, id).unwrap(), Some(t));
+    }
+    assert!(m.check_integrity().unwrap().is_empty());
+}
+
+#[test]
+fn strip_footing_and_raft_types_go_through_the_facade() {
+    use ddc_model::{RaftSpec, StripFootingSpec};
+    let mut m = Model::open(":memory:").unwrap();
+    let l1 = m.add_level("L1", 0.0).unwrap();
+    let strip = m
+        .add_strip_footings(&[StripFootingSpec {
+            level: l1,
+            wall: None,
+            a: (0.0, 0.0),
+            b: (6.0, 0.0),
+            bulge: 0.0,
+            width: 0.6,
+            depth: 0.4,
+            ecc: 0.0,
+            top_offset: 0.0,
+            material: "Concrete".into(),
+        }])
+        .unwrap()[0];
+    let raft = m
+        .add_raft(&RaftSpec {
+            level: l1,
+            ring: vec![(10.0, 0.0), (15.0, 0.0), (15.0, 5.0), (10.0, 5.0)],
+            thickness: 0.3,
+            edge_width: 0.0,
+            edge_depth: 0.0,
+            top_offset: 0.0,
+            material: "Concrete".into(),
+        })
+        .unwrap();
+    for (table, id, kind) in [("strip_footing", strip, TypeKind::StripFooting), ("raft", raft, TypeKind::Raft)] {
+        assert_eq!(TypeKind::of_instances(table), Some(kind), "{table} takes types");
+        assert_eq!(m.type_ref(table, id).unwrap(), None, "{table} starts without a type");
+        let t = TypeRef::new(kind, m.elem_type_add(kind.scope().unwrap(), "Standard").unwrap());
+        m.set_instances_type(table, &[id], t).unwrap();
+        assert_eq!(m.type_ref(table, id).unwrap(), Some(t));
+        assert_eq!(m.instances_of(t).unwrap(), vec![(table, id)]);
+        let copy = m.duplicate_type_and_reassign(table, id, "Only this").unwrap();
+        assert_eq!((m.type_use_count(t).unwrap(), m.type_use_count(copy).unwrap()), (0, 1));
+        m.undo().unwrap();
+        assert_eq!(m.type_ref(table, id).unwrap(), Some(t));
+    }
+    assert!(m.check_integrity().unwrap().is_empty());
+}
+
+#[test]
+fn truss_and_beam_system_types_go_through_the_facade() {
+    use ddc_model::{BeamLayout, BeamSystemSpec, Just, TrussChord, TrussSpec, TrussWeb};
+    let mut m = Model::open(":memory:").unwrap();
+    let l1 = m.add_level("L1", 0.0).unwrap();
+    let bt = m.add_catalog_member_type("IPE 300").unwrap();
+    let truss = m
+        .add_truss(&TrussSpec {
+            level: l1,
+            web: TrussWeb::parse("pratt"),
+            chord: TrussChord::parse("flat"),
+            a: (0.0, 8.0, 0.0),
+            b: (8.0, 8.0, 0.0),
+            height: 1.2,
+            heel: 0.2,
+            panels: 4,
+            chord_type: bt,
+            web_type: bt,
+        })
+        .unwrap();
+    let system = m
+        .add_beam_system(&BeamSystemSpec {
+            level: l1,
+            member_type: bt,
+            ring: vec![(20.0, 0.0), (25.0, 0.0), (25.0, 5.0), (20.0, 5.0)],
+            holes: vec![],
+            start_edge: None,
+            z: 3.0,
+            angle: 0.0,
+            spacing: 1.5,
+            layout: BeamLayout::FixedStart,
+            end_gap: 0.01,
+            zjust: Just::Pos,
+        })
+        .unwrap();
+    for (table, id, kind) in [("truss", truss, TypeKind::Truss), ("beam_system", system, TypeKind::BeamSystem)] {
+        assert_eq!(TypeKind::of_instances(table), Some(kind), "{table} takes types");
+        assert_eq!(m.type_ref(table, id).unwrap(), None, "{table} starts without a type");
+        let t = TypeRef::new(kind, m.elem_type_add(kind.scope().unwrap(), "Standard").unwrap());
+        m.set_instances_type(table, &[id], t).unwrap();
+        assert_eq!(m.type_ref(table, id).unwrap(), Some(t));
+        assert_eq!(m.instances_of(t).unwrap(), vec![(table, id)]);
+        let copy = m.duplicate_type_and_reassign(table, id, "Only this").unwrap();
+        assert_eq!((m.type_use_count(t).unwrap(), m.type_use_count(copy).unwrap()), (0, 1));
+        m.undo().unwrap();
+        assert_eq!(m.type_ref(table, id).unwrap(), Some(t));
+    }
+    assert!(m.check_integrity().unwrap().is_empty());
+}
