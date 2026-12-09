@@ -26,6 +26,20 @@ pub fn label(p: &Phase, lang: impl crate::doc_lang::AsLang) -> String {
     }
 }
 
+/// The phase a typed or spoken name means: the stored name, the name as shown in `lang`
+/// ("Abbruch"), or the key of a standard phase; case and edge spaces do not matter.
+pub fn find_by_text(phases: &[Phase], text: &str, lang: ddc_ui::i18n::Lang) -> Option<i64> {
+    let t = text.trim().to_lowercase();
+    phases
+        .iter()
+        .find(|p| {
+            p.name.trim().to_lowercase() == t
+                || label(p, lang).trim().to_lowercase() == t
+                || p.key.as_deref().is_some_and(|k| k == t)
+        })
+        .map(|p| p.id)
+}
+
 /// A phase's name in the interface language this window shows (any of the locales, not only
 /// en/ru): a standard phase reads "Bestand" in a German UI.
 fn shown(p: &Phase, ru: bool) -> String {
@@ -1305,5 +1319,20 @@ mod tests {
             }
         }
         assert_eq!(crate::tr_lang(false, "phases.view_3d", &[]), "3D");
+    }
+    #[test]
+    fn a_phase_is_found_by_the_name_the_interface_shows() {
+        use ddc_ui::i18n::Lang;
+        let ed = Editor::new_in_memory().unwrap();
+        let ps = ed.model.phases().unwrap();
+        let demo = ps[1].id;
+        crate::with_test_locale(Lang::from_code("de"), || {
+            assert_eq!(label(&ps[1], Lang::from_code("de")), "Abbruch");
+            assert_eq!(find_by_text(&ps, " abbruch ", Lang::from_code("de")), Some(demo), "shown name");
+            assert_eq!(find_by_text(&ps, "Demolition", Lang::from_code("de")), Some(demo), "stored name");
+            assert_eq!(find_by_text(&ps, "demolition", Lang::from_code("de")), Some(demo), "key");
+            assert_eq!(find_by_text(&ps, "Rückbau", Lang::from_code("de")), None);
+        });
+        assert_eq!(find_by_text(&ps, "Abbruch", Lang::En), None, "a name of another language is not guessed");
     }
 }
