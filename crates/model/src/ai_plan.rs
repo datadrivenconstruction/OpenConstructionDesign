@@ -1110,7 +1110,17 @@ impl<'a> Out<'a> {
 
 /// A clip kept in a row (a group's definition) names the model it was cut from, and the draft's
 /// copy is another model than the live one (a file, not memory): that name is not a difference.
-pub fn unname_model(s: &str) -> String {
+/// The one place a model name is masked: the clip a group definition keeps. Any other table or
+/// column holding a `project` value is compared as it is.
+pub fn unname_cell<'a>(table: &str, col: &str, v: &'a str) -> std::borrow::Cow<'a, str> {
+    if table == "el_group" && col == "def" {
+        std::borrow::Cow::Owned(unname_model(v))
+    } else {
+        std::borrow::Cow::Borrowed(v)
+    }
+}
+
+fn unname_model(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     let mut rest = s;
     // `project` then its quoted value, quotes plain or escaped; the value runs to the next quote
@@ -1158,7 +1168,7 @@ fn row_hash(r: &RowDiff, keyed: bool) -> u64 {
     for c in &r.cells {
         h = fnv1a_more(h, c.col.as_bytes());
         for v in [&c.before, &c.after] {
-            let v = v.as_deref().map(unname_model);
+            let v = v.as_deref().map(|x| unname_cell(&r.table, &c.col, x));
             h = fnv1a_more(h, v.as_deref().map_or([0u8, 78].as_slice(), str::as_bytes));
             h = fnv1a_more(h, &[31u8]);
         }
