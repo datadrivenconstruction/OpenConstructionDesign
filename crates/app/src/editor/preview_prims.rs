@@ -18,7 +18,7 @@ impl Editor {
         };
         let z = self.elevation;
         // the band lies where the wall will: on the chosen location line and offset
-        let off0 = self.wall_line.offset0(t.thickness(), self.wall_offset);
+        let off0 = self.wall_line.offset0(t.thickness(), self.wall_offset).and(None);
         for (a, b) in self.draft_preview() {
             let len = (b - a).len();
             if len < 1e-9 {

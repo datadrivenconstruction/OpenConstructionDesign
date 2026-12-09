@@ -1361,7 +1361,7 @@ impl Editor {
             a,
             b,
             layers,
-            offset0: ddc_model::wall_offset0_or_centred(off0, total),
+            offset0: ddc_model::wall_offset0_or_centred(off0.and(None), total),
             base,
             height,
         }
