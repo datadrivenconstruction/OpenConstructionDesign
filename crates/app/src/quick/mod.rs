@@ -444,9 +444,7 @@ fn track_selection(app: &mut EditorApp, ctx: &egui::Context, area: egui::Rect) {
 pub fn note_typing(app: &mut EditorApp, ctx: &egui::Context) {
     let nr = ctx.cumulative_frame_nr();
     if app.quick.typing.0 != Some(nr) {
-        // a temporary dimension being typed also takes this frame's Enter
-        let dim = crate::sel_dims::typing().is_some() || app.ed.grip.typing.is_some();
-        app.quick.typing = (Some(nr), ctx.wants_keyboard_input() || dim);
+        app.quick.typing = (Some(nr), ctx.wants_keyboard_input());
     }
 }
 
