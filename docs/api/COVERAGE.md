@@ -217,7 +217,7 @@ Every interactive command is one row below, with one of these kinds.
 | `edit.flip_hand` | api | `flip_openings` | flip opening hand |
 | `edit.paste` | api | `copy_elements` | paste clipboard elements at cursor |
 | `edit.paste_aligned` | gap | `m.clip_paste` | paste in same position |
-| `edit.paste_levels` | gap | `m.clip_paste_levels` | paste to selected levels |
+| `edit.paste_levels` | api | `copy_elements` | paste to selected levels |
 | `edit.paste_params` | gap | `ed.apply_edits` | apply copied wall/opening params |
 | `edit.redo` | session |  | redo history |
 | `edit.select_all` | select |  | select all visible |
