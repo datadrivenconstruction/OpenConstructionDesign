@@ -30,7 +30,8 @@ Unsaved work survives a closed tab or a crash: before every save to the ERP, and
 hidden, the editor keeps one copy per project in the browser's IndexedDB (at most 32 MiB, 30 days).
 The ERP taking the draft removes the copy. At the next open the editor asks "Restore unsaved
 work?" (English, German, Spanish, Arabic, Japanese and more) and changes nothing before the answer.
-Where IndexedDB is blocked, nothing is kept locally.
+Where IndexedDB is blocked, nothing is kept locally. Closing the tab or leaving the ERP page while edits are not yet in the ERP makes the
+browser ask first.
 
 The editor's wasm is kept in the browser's Cache Storage under the SHA-256 that the bundle manifest
 names; bytes that do not match are refused. The next open downloads nothing, and opens without
