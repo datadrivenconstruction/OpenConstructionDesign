@@ -25,6 +25,7 @@
  "api.cmd.delete_level": "حذف مستوى",
  "api.cmd.place_rooms": "وضع غرفة في كل منطقة مغلقة من مستوى",
  "api.cmd.join_elements": "وصل العناصر أو فصلها أو تبديل وصلات الهندسة",
+ "api.cmd.repeat_storey": "تكرار طابق على مستويات جديدة",
  "api.cmd.place_footings": "وضع قاعدة تحت كل عمود في مستوى",
  "api.cmd.annotate_plans": "وضع الأبعاد والوسوم على المساقط الأفقية",
  "api.cmd.create_terrain": "إنشاء تضاريس من نقاط المسح أو من مستوٍ مائل",

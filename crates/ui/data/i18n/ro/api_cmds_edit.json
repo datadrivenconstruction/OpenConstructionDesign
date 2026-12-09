@@ -15,6 +15,7 @@
  "api.cmd.delete_level": "Șterge un nivel",
  "api.cmd.place_rooms": "Plasează o încăpere în fiecare regiune închisă a unui nivel",
  "api.cmd.join_elements": "Îmbină, desparte sau schimbă îmbinările geometriei",
+ "api.cmd.repeat_storey": "Repeat a storey onto new levels",
  "api.cmd.place_footings": "Plasează o fundație sub fiecare stâlp al unui nivel",
  "api.cmd.create_terrain": "Creează un teren din puncte de măsurătoare sau dintr-un plan înclinat",
  "api.cmd.edit_terrain": "Editează un teren: adaugă, mută sau șterge puncte de ridicare topografică ori stabilește limita",

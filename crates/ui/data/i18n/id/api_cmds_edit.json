@@ -15,6 +15,7 @@
  "api.cmd.delete_level": "Hapus level",
  "api.cmd.place_rooms": "Tempatkan ruang di setiap area tertutup pada level",
  "api.cmd.join_elements": "Gabung, lepas, atau ganti sambungan geometri",
+ "api.cmd.repeat_storey": "Repeat a storey onto new levels",
  "api.cmd.place_footings": "Tempatkan pondasi di setiap kolom pada level",
  "api.cmd.create_terrain": "Buat medan dari titik survei atau bidang miring",
  "api.cmd.edit_terrain": "Edit medan: tambah, pindahkan, atau hapus titik survei, atau tetapkan batasnya",

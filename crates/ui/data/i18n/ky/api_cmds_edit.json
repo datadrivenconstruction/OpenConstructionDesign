@@ -15,6 +15,7 @@
  "api.cmd.delete_level": "Деңгээлди өчүрүү",
  "api.cmd.place_rooms": "Деңгээлдин ар бир жабык аймагына бөлмө коюу",
  "api.cmd.join_elements": "Элементтерди туташтыруу, ажыратуу же туташуу түрүн алмаштыруу",
+ "api.cmd.repeat_storey": "Repeat a storey onto new levels",
  "api.cmd.place_footings": "Деңгээлдин ар бир колоннасынын астына негиз коюу",
  "api.cmd.create_terrain": "Съёмка чекиттеринен же жантайма тегиздиктен рельеф түзүү",
  "api.cmd.edit_terrain": "Рельефти өзгөртүү: тартуу чекиттерин кошуу, жылдыруу же өчүрүү, же чек арасын коюу",
