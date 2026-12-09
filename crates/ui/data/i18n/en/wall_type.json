@@ -101,6 +101,8 @@
   "type_cat.kind.stair": "Stairs",
   "type_cat.kind.railing": "Railings",
   "type_cat.kind.curtain": "Curtain walls",
+  "type_cat.kind.ramp": "Ramps",
+  "type_cat.kind.footing": "Isolated footings",
   "type_cat.search": "Search types",
   "type_cat.empty": "No types",
   "type_cat.empty_hint": "Nothing matches the search.",

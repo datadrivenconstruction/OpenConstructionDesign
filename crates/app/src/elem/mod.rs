@@ -469,6 +469,7 @@ pub const FAMILIES: &[Family] = &[
         target: target(Target::Footing),
         xf: XF_ALL,
         schedule: Cap::Yes(schedule::Cat::Footings),
+        set_type: Cap::Yes(api::set_type),
         ..LEGACY
     },
     Family {
@@ -542,6 +543,7 @@ pub const FAMILIES: &[Family] = &[
         target: target(Target::Ramp),
         xf: XF_ALL,
         schedule: Cap::Yes(schedule::Cat::Ramps),
+        set_type: Cap::Yes(api::set_type),
         ..LEGACY
     },
     Family {
