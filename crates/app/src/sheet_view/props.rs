@@ -299,7 +299,11 @@ fn revisions_block(ui: &mut egui::Ui, th: &Theme, ru: bool, p: &mut Props) {
         p.revs.remove(i);
         p.sel = None;
     }
-    if widgets::Button::quiet(tr(ru, "shv.revision")).show(ui, th).clicked() {
+    // a fixed id: the table above changes how many ids it takes while the window scrolls
+    let add = ui.push_id("sheet.props.rev.add", |ui| {
+        widgets::Button::quiet(tr(ru, "shv.revision")).show(ui, th).clicked()
+    });
+    if add.inner {
         p.revs.push(Revision {
             mark: (p.revs.len() + 1).to_string(),
             ..Default::default()
