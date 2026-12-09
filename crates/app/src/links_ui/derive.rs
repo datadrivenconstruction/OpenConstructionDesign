@@ -75,11 +75,11 @@ pub fn snap_walls(
         .map(|w| SnapWall {
             a: to(w.a),
             b: to(w.b),
-            half: w.half,
+            half: w.half, mid: 0.0,
         })
         .collect();
     if lines.len() <= MAX_LINE_SNAPS {
-        out.extend(lines.iter().map(|&(a, b)| SnapWall { a, b, half: 0.0 }));
+        out.extend(lines.iter().map(|&(a, b)| SnapWall { a, b, half: 0.0, mid: 0.0 }));
     }
     out
 }
