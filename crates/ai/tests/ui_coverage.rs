@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 /// Model edits still without an API form. It may only go down: a new edit command comes with
 /// its tool, and covering a listed one lowers it.
-const GAP_CEILING: usize = 73;
+const GAP_CEILING: usize = 67;
 
 /// Why a command is UI-only.
 const UI_ONLY: &[(&str, &str)] = &[
@@ -129,4 +129,38 @@ fn coverage_doc_matches_the_table() {
     }
     let have = fs::read_to_string(&path).unwrap_or_default().replace("\r\n", "\n");
     assert!(have == want, "docs/api/COVERAGE.md is stale: run with DDC_BLESS_COVERAGE=1");
+}
+
+/// Rows closed by `create_elements`: the e2e test proving the tool and the assistant end with the
+/// same model. A row may only name a test that exists.
+const PARITY: &[(&str, &str, &str)] = &[
+    ("arch.room_sep", "room_sep", "a_room_separator_made_by_the_ai_matches_the_separator_tool"),
+    ("arch.refplane", "ref_plane", "a_ref_plane_the_ai_makes_without_a_name_is_named_as_its_tool_names_it"),
+    ("str.refplane", "ref_plane", "a_ref_plane_the_ai_makes_without_a_name_is_named_as_its_tool_names_it"),
+    ("arch.zone", "zone", "a_zone_the_ai_makes_without_a_name_is_named_as_the_zone_tool_names_it"),
+    ("str.brace", "brace", "a_brace_made_by_the_ai_holds_its_columns_like_the_brace_tool"),
+    ("str.truss", "truss", "a_flat_truss_made_by_the_ai_matches_the_truss_tool"),
+];
+
+#[test]
+fn rows_closed_by_create_elements_name_a_parity_test_that_exists() {
+    let rows = table();
+    let dir = root().join("../app/tests/app_ai_g");
+    let sources: Vec<String> = fs::read_dir(&dir)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.extension().is_some_and(|x| x == "rs"))
+        .map(|p| fs::read_to_string(p).unwrap())
+        .collect();
+    let mut bad = vec![];
+    for (id, cat, test) in PARITY {
+        match rows.get(*id) {
+            Some(r) if r.kind == "api" && r.value == format!("create_elements:{cat}") => {}
+            other => bad.push(format!("{id}: want api create_elements:{cat}, have {:?}", other.map(|r| (&r.kind, &r.value)))),
+        }
+        if !sources.iter().any(|s| s.contains(&format!("fn {test}()"))) {
+            bad.push(format!("{id}: no test {test} in crates/app/tests/app_ai_g"));
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
