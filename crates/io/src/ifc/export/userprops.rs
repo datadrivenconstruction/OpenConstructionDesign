@@ -362,12 +362,6 @@ pub(super) fn write(
                 };
                 // a set the export computed keeps its own; what the file measured beyond it
                 // goes in a second set of the same name that the post pass merges
-                let props: Vec<_> = if c.qto_done.contains(&(ent, set.clone())) {
-                    let done = c.qto_names_on.get(&ent);
-                    props.into_iter().filter(|p| !done.is_some_and(|d| d.contains(&text(&p.0)))).collect()
-                } else {
-                    props
-                };
                 if !props.is_empty() {
                     quantities(c, &k, id, ent, &set, &props);
                 }

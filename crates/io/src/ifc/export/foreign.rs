@@ -32,6 +32,7 @@ struct Out<'a> {
     classified: HashSet<(u32, String)>,
     /// (class, name) of the objects of the file: the model wrote its own copy of such a type.
     named: HashSet<(String, String)>,
+    skip: HashSet<String>,
 }
 
 impl<'a> Out<'a> {
@@ -48,6 +49,7 @@ impl<'a> Out<'a> {
             typed: HashSet::new(),
             classified: HashSet::new(),
             named: HashSet::new(),
+            skip: HashSet::new(),
         };
         for (id, class) in f.iter() {
             o.next = o.next.max(id + 1);
@@ -158,7 +160,7 @@ impl<'a> Out<'a> {
 
     fn entity(&mut self, u: &Unit) {
         let name = u.args.first().map(|n| n.trim_matches('\'').to_string());
-        if self.ids.contains_key(&u.key) || u.class.ends_with("TYPE") && name.is_some_and(|n| self.named.contains(&(u.class.clone(), n))) {
+        if self.ids.contains_key(&u.key) || self.skip.contains(&u.key) || u.class.ends_with("TYPE") && name.is_some_and(|n| self.named.contains(&(u.class.clone(), n))) {
             return;
         }
         let place = u
@@ -289,13 +291,15 @@ impl<'a> Out<'a> {
 }
 
 /// `text_in` with the kept units written; the text itself when there is nothing to add.
-pub(super) fn apply<'a>(text_in: &'a str, units: &[Unit]) -> Result<Cow<'a, str>, String> {
+pub(super) fn apply<'a>(text_in: &'a str, units: &[Unit], kept: &super::post::Kept) -> Result<Cow<'a, str>, String> {
     if units.is_empty() {
         return Ok(Cow::Borrowed(text_in));
     }
     let f = StepFile::parse(text_in.as_bytes()).map_err(|e| format!("kept entities: {e}"))?;
     let body = text_in.strip_suffix(TRAILER).ok_or("kept entities: file has no trailer")?;
     let mut o = Out::new(&f);
+    // a type the post pass writes for its elements (with its material) is not written bare
+    o.skip = kept.values().map(|k| k.guid.clone()).collect();
     for u in units.iter().filter(|u| u.entity) {
         o.entity(u);
     }
