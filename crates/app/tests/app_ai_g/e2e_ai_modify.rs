@@ -502,3 +502,15 @@ fn grp_match_place_delete_and_finish_match_the_group_commands() {
     assert!(results[0].1, "{}", results[0].0);
     assert_eq!(code_of(&results[0].0), ErrorCode::NotFound, "{}", results[0].0);
 }
+
+#[test]
+fn grp_match_only_a_group_definition_hides_its_model_name() {
+    let def = r#"{"project":"mem-1-1","base":1}"#;
+    let other = r#"{"project":"mem-1-2","base":1}"#;
+    let masked = |t: &str, c: &str, v: &str| ddc_model::unname_cell(t, c, v).into_owned();
+    assert_eq!(masked("el_group", "def", def), masked("el_group", "def", other));
+    // the same text in another column or table stays a difference
+    for (t, c) in [("el_group", "name"), ("wall", "def"), ("note", "text")] {
+        assert_ne!(masked(t, c, def), masked(t, c, other), "{t}.{c}");
+    }
+}

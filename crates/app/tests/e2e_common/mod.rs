@@ -126,7 +126,18 @@ pub fn assert_same(now: &[TableRows], want: &[TableRows], ctx: &str) {
     // a group's clip names the model it was cut from: a copy and the live model differ there only
     let masked = |d: &[TableRows]| -> Vec<TableRows> {
         d.iter()
-            .map(|(t, r)| (t.clone(), r.iter().map(|x| ddc_model::unname_model(x)).collect()))
+            .map(|(t, r)| (
+                    t.clone(),
+                    r.iter()
+                        .map(|x| {
+                            if t == "el_group" {
+                                ddc_model::unname_cell("el_group", "def", x).into_owned()
+                            } else {
+                                x.clone()
+                            }
+                        })
+                        .collect(),
+                ))
             .collect()
     };
     let (now, want) = (&masked(now)[..], &masked(want)[..]);
