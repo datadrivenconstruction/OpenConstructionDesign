@@ -24,6 +24,7 @@
  "ai.card.tag_row": "Bauteil {n}",
  "ai.card.new": "Neues Gespräch",
  "ai.card.previous": "Vorheriges Gespräch",
+ "ai.card.restored": "Aus der vorherigen Sitzung",
  "ai.card.leave": "Die laufende Antwort wird gestoppt und der wartende Entwurf verworfen. Das Gespräch selbst bleibt erhalten.",
  "ai.card.leave_yes": "Fortfahren",
  "ai.card.leave_no": "Hier bleiben"

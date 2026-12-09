@@ -283,6 +283,12 @@ pub(super) fn header(
             });
         });
     });
+    if st.restored {
+        let t = RichText::new(ddc_ui::rtl::display(&cat.t("ai.card.restored")).into_owned())
+            .font(th.font(Role::Caption))
+            .color(th.c("text.secondary"));
+        ui.with_layout(sides().1, |ui| ui.add(egui::Label::new(t).selectable(false).truncate()));
+    }
     // the answer mode is chosen where the request is typed: see `answer_settings`
     let _ = parts.mode;
 }

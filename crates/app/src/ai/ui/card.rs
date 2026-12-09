@@ -1462,15 +1462,15 @@ fn folded_card(
     let (th, cat, rtl) = (cx.th, cx.cat, ddc_ui::i18n::rtl());
     let place = st.card.prefs.place;
     let r = button_rect(area, &place, rtl);
-    let waiting = !super::asks::waiting(&st.log).is_empty()
-        || facts.plan.as_deref().is_some_and(|p| !p.items.is_empty());
-    let n = unread(&st.log, st.card.seen_len, waiting);
+    let (n, restored) = folded_unread(st, facts);
     // a turn in progress is not a failure, whatever the one before it left
     let bad = folded_bad(prog, st.error.is_some() || st.limit.is_some());
     let tip = if bad {
         cat.t("ai.card.error")
     } else if n > 0 {
         cat.plural("ai.card.unread", n as u64)
+    } else if restored {
+        cat.t("ai.card.restored")
     } else {
         crate::shell::panel_fold::def("ai_chat")
             .and_then(|d| crate::shell::panel_fold::text(cat, d, true, None))
@@ -1482,6 +1482,14 @@ fn folded_card(
     }
     let taken = if prog.busy { r.union(pill(ctx, cx, r, prog, acts)) } else { r };
     set_pill(Some(taken));
+}
+
+/// Unread answers of the folded button, and whether its conversation is the previous session's:
+/// a restored question waits for no one, so it counts nothing.
+pub(super) fn folded_unread(st: &PanelUi, facts: &Facts) -> (usize, bool) {
+    let waiting = (!st.restored && !super::asks::waiting(&st.log).is_empty())
+        || facts.plan.as_deref().is_some_and(|p| !p.items.is_empty());
+    (unread(&st.log, st.card.seen_len, waiting), st.restored)
 }
 
 /// The folded button shows the failure mark.

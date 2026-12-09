@@ -124,6 +124,30 @@ fn restored_chat_is_folded_and_not_waiting() {
     assert!(waits(&st), "the same question waits in a live conversation");
 }
 
+/// D2: a new process over a file with a question from the previous session: the window title is
+/// the file and the product only, and the folded card counts nothing and says where it came from.
+#[test]
+fn restored_question_leaves_title_plain_and_card_labelled() {
+    let a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+    a.ed.model
+        .chat_save(&[("user".to_string(), "Furnish the house".to_string()), ("assistant".to_string(), ASKED.to_string())])
+        .unwrap();
+    let mut st = PanelUi::default();
+    st.card.prefs = card::CardPrefs::fresh();
+    st.watch_project(&a);
+    let i = status::from_panel(&st, &Facts::default(), 0.0, None);
+    for lang in [Lang::En, Lang::De, Lang::Es, Lang::Ar, Lang::Ja, Lang::Ru] {
+        let cat = Catalog::new(lang);
+        let base = crate::project_ui::format_title("haus.ddc", false, None);
+        assert_eq!(status::window_title(&cat, &i, base), "haus.ddc \u{2014} OpenConstructionDesign", "{lang:?}");
+        let label = cat.t("ai.card.restored");
+        assert!(!label.is_empty() && label != "ai.card.restored", "{lang:?}: {label}");
+    }
+    assert_eq!(card::folded_unread(&st, &Facts::default()), (0, true), "a restored question is no unread answer");
+    st.restored = false;
+    assert_eq!(card::folded_unread(&st, &Facts::default()), (1, false), "the same question is unread in a live conversation");
+}
+
 const ASKED: &str = "Which rooms?
 
 ```choices

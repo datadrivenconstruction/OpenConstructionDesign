@@ -32,6 +32,7 @@
  "ai.card.tag_row": "العنصر {n}",
  "ai.card.new": "محادثة جديدة",
  "ai.card.previous": "المحادثة السابقة",
+ "ai.card.restored": "من الجلسة السابقة",
  "ai.card.leave": "ستتوقف الإجابة الجارية وتُحذف المسودة المنتظرة. أما المحادثة فتبقى محفوظة.",
  "ai.card.leave_yes": "متابعة",
  "ai.card.leave_no": "البقاء هنا"
