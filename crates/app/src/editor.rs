@@ -89,6 +89,15 @@ impl WallLine {
             WallLine::Right => "opt.wall_line.right",
         }
     }
+
+    /// Short label of the option-bar combo; the tooltip carries the full name (`key`).
+    pub fn short_key(self) -> &'static str {
+        match self {
+            WallLine::Left => "opt.wall_line.left.short",
+            WallLine::Centre => "opt.wall_line.centre.short",
+            WallLine::Right => "opt.wall_line.right.short",
+        }
+    }
 }
 
 impl WallType {

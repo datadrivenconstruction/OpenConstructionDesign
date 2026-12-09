@@ -7,5 +7,9 @@
  "opt.wall_offset": "היסט",
  "opt.wall_offset.tip": "הסטה צידית של הקיר מקו המיקום (חיובי שמאלה)",
  "opt.wall_chain": "שרשרת",
- "opt.wall_chain.tip": "כל קיר מתחיל איפה שהקודם הסתיים"
+ "opt.wall_chain.tip": "כל קיר מתחיל איפה שהקודם הסתיים",
+ "opt.wall_line.left.short": "שמאל",
+ "opt.wall_line.centre.short": "מרכז",
+ "opt.wall_line.right.short": "ימין",
+ "opt.wall_more": "אפשרויות קיר נוספות (היסט, שרשרת)"
 }
