@@ -467,7 +467,7 @@ fn layout(o: &Opts) -> BeamLayout {
 }
 
 /// Counter-clockwise outline and the index of its edge matching the first picked one (pts[0]–pts[1]).
-pub(crate) fn ccw_first(pts: &[V2]) -> (Vec<V2>, usize) {
+fn ccw_first(pts: &[V2]) -> (Vec<V2>, usize) {
     let n = pts.len();
     let signed: f64 = (0..n).map(|i| pts[i].cross(pts[(i + 1) % n])).sum();
     let mut ring = pts.to_vec();
