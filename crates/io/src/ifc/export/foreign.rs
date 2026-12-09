@@ -30,6 +30,8 @@ struct Out<'a> {
     /// Objects that already have a type, (object, classification identification) pairs.
     typed: HashSet<u32>,
     classified: HashSet<(u32, String)>,
+    /// (class, name) of the objects of the file: the model wrote its own copy of such a type.
+    named: HashSet<(String, String)>,
 }
 
 impl<'a> Out<'a> {
@@ -45,6 +47,7 @@ impl<'a> Out<'a> {
             at: HashMap::new(),
             typed: HashSet::new(),
             classified: HashSet::new(),
+            named: HashSet::new(),
         };
         for (id, class) in f.iter() {
             o.next = o.next.max(id + 1);
@@ -52,6 +55,9 @@ impl<'a> Out<'a> {
                 o.ids.entry(g.to_string()).or_insert(id);
             }
             let a = f.args(id);
+            if let Some(n) = f.str_at(id, 2).filter(|n| !n.is_empty()) {
+                o.named.insert((class.to_string(), n.to_string()));
+            }
             match class {
                 "IFCRELAGGREGATES" => {
                     for m in refs_of(a.get(5)) {
@@ -151,7 +157,8 @@ impl<'a> Out<'a> {
     }
 
     fn entity(&mut self, u: &Unit) {
-        if self.ids.contains_key(&u.key) {
+        let name = u.args.first().map(|n| n.trim_matches('\'').to_string());
+        if self.ids.contains_key(&u.key) || u.class.ends_with("TYPE") && name.is_some_and(|n| self.named.contains(&(u.class.clone(), n))) {
             return;
         }
         let place = u
