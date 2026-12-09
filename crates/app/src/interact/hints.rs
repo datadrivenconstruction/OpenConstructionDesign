@@ -238,21 +238,7 @@ pub fn for_scope(s: &Scope) -> &'static [Hint] {
 /// says it all (the end point of move and copy).
 pub fn for_op(op: Op, step: &str) -> &'static [Hint] {
     let _ = (op, step);
-    #[allow(unreachable_code)]
-    match (op, step) {
-        _ if true => &[],
-        (_, "select") => PICK_ELEMENTS,
-        (Op::Move | Op::Copy, "first") => MOVE_FIRST,
-        (Op::Rotate, "first") => ROTATE_FIRST,
-        (Op::Rotate, "second") => ROTATE_SECOND,
-        (Op::Split, "pick") => SPLIT_PICK,
-        (Op::Split, "parts") => SPLIT_PARTS,
-        (Op::Split, "slab") => SPLIT_SLAB,
-        (Op::Array, "first") => ARRAY_FIRST,
-        (Op::Array, "second") => ARRAY_SECOND,
-        (Op::Array, "center") => ARRAY_CENTER,
-        _ => &[],
-    }
+    &[]
 }
 
 const OPS: [Op; 12] = [
