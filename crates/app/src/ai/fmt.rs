@@ -32,6 +32,12 @@ pub fn visible(s: &str) -> String {
     s.chars().filter(|c| !hidden(*c)).collect()
 }
 
+/// Like [`visible`] but a line break stays (multi-line text fields); every other control goes.
+pub fn visible_lines(s: &str) -> String {
+    s.chars().filter(|c| *c == '
+' || !hidden(*c)).collect()
+}
+
 pub fn text(s: &str) -> String {
     clip(s, TEXT_MAX)
 }

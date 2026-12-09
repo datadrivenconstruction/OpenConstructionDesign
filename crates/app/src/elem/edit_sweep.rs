@@ -153,11 +153,11 @@ fn next_text(r: &Row, cur: f64) -> (f64, String) {
 fn panel_row(c: &mut Ctx, f: &Family, r: &Row) -> Result<(), String> {
     let Cap::Yes(set) = f.set_param else { return Err("no elem_set for the kind".into()) };
     let name = row_name(r);
+    // the panel shows only the rows whose getter succeeds: an error is a row this element lacks
+    let Ok(cur) = (r.get)(&c.ed.model, c.id) else { return Ok(()) };
     if !list(c, f)?.iter().any(|p| p.name == name && p.editable) {
         return Err("not listed as editable by elem_describe".into());
     }
-    // the panel shows only the rows whose getter succeeds: an error is a row this element lacks
-    let Ok(cur) = (r.get)(&c.ed.model, c.id) else { return Ok(()) };
     if r.delta == 0.0 && !matches!(r.unit, Unit::Choice(_)) {
         // the panel has no test step for it: the AI must at least write its value back
         let text = ddc_model::PVal::Num(if matches!(r.unit, Unit::Deg) { cur.to_degrees() } else { cur }).text();
@@ -226,6 +226,19 @@ fn probe(found: &mut Found, c: &mut Option<Ctx>, f: &Family, key: String, run: i
     }
 }
 
+/// The fixture with a mesh on the slab as the probed set (its layout has a spacing).
+fn spaced_rebar_ctx() -> Ctx {
+    use ddc_model::{RebarFaces, RebarLayout, RebarSetSpec};
+    let mut c = ctx("rebar_set");
+    let m = &mut c.ed.model;
+    let slab: i64 = m.sql().query_row("SELECT min(id) FROM slab", [], |r| r.get(0)).unwrap();
+    let rtype = m.rebar_types().unwrap()[0].id;
+    let layout = RebarLayout::Area { faces: RebarFaces::Both, angle: 0.0, spacing: 0.2, minor_type: rtype, minor_spacing: 0.2 };
+    let set = RebarSetSpec { host_kind: "slab".into(), host: slab, rtype, layout, mark: None };
+    c.id = m.add_rebar_sets(&[set]).unwrap()[0];
+    c
+}
+
 fn offenders() -> Found {
     let mut found = Found::new();
     for tool in [ddc_ai::catalog::ELEM_DESCRIBE, ddc_ai::catalog::ELEM_SET, ddc_ai::catalog::ELEM_SET_TYPE] {
@@ -239,6 +252,13 @@ fn offenders() -> Found {
         for r in own.iter().filter(|r| !matches!(r.unit, Unit::Type(_))) {
             let r = *r;
             probe(&mut found, &mut c, f, format!("{}.{}", f.table, row_name(&r)), |cx| panel_row(cx, f, &r));
+        }
+        if f.table == "rebar_set" {
+            // counted bars have no spacing: its rows are probed on a spacing-driven mesh as well
+            let mut spaced = Some(spaced_rebar_ctx());
+            for r in own.iter().filter(|r| row_name(r).contains("spacing")) {
+                probe(&mut found, &mut spaced, f, format!("{}.{} (mesh)", f.table, row_name(r)), |cx| panel_row(cx, f, r));
+            }
         }
         if let Cap::No(why) = f.set_type {
             for r in own.iter().filter(|r| matches!(r.unit, Unit::Type(_))) {
