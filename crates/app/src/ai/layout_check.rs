@@ -2,9 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! `check_layout`: read-only circulation and clearance findings over the scratch copy.
 //! Doors whose leaf or landing is blocked by walls, furniture or columns; rooms that no door
-//! chain connects to an entrance; rooms narrower than a minimum; rooms that overlap, rooms with
-//! no door at all, wall ends joined to nothing, storeys above the ground one with no stair.
-//! Lengths are metres.
+//! chain connects to an entrance; rooms narrower than a minimum. Lengths are metres.
 
 use super::qspatial::{inside_ring, El, Room, Space};
 use crate::editor::Editor;
@@ -15,12 +13,6 @@ type P = (f64, f64);
 
 /// Metres: how far in front of a door furniture must stay away.
 const LANDING: f64 = 0.6;
-/// Metres: a wall end this far beyond the face of another wall still meets it.
-const JOIN_TOL: f64 = 0.05;
-/// Square metres two rooms may share (sampling noise along a common edge) before they overlap.
-const OVERLAP_M2: f64 = 0.05;
-/// Metres: the sampling step of the room overlap test.
-const OVERLAP_STEP: f64 = 0.1;
 /// Metres: the narrowest a room may be unless the call says otherwise.
 pub const MIN_WIDTH: f64 = 1.2;
 
@@ -277,50 +269,6 @@ fn room_width(r: &Room) -> (f64, f64) {
     (2.0 * best, step)
 }
 
-fn bbox(r: &Room) -> Option<(P, P)> {
-    let ring = r.rings.first().filter(|g| !g.is_empty())?;
-    let lo = ring.iter().fold((f64::MAX, f64::MAX), |a, p| (a.0.min(p.0), a.1.min(p.1)));
-    let hi = ring.iter().fold((f64::MIN, f64::MIN), |a, p| (a.0.max(p.0), a.1.max(p.1)));
-    Some((lo, hi))
-}
-
-/// Area two rooms share, sampled on a grid over the overlap of their boxes.
-fn shared_area(a: &Room, b: &Room) -> f64 {
-    let (Some((alo, ahi)), Some((blo, bhi))) = (bbox(a), bbox(b)) else { return 0.0 };
-    let (lo, hi) = ((alo.0.max(blo.0), alo.1.max(blo.1)), (ahi.0.min(bhi.0), ahi.1.min(bhi.1)));
-    if hi.0 <= lo.0 || hi.1 <= lo.1 {
-        return 0.0;
-    }
-    // at most 200 samples a side: a large overlap is found as surely with a coarser step
-    let step = OVERLAP_STEP.max((hi.0 - lo.0).max(hi.1 - lo.1) / 200.0);
-    let mut n = 0usize;
-    let mut y = lo.1 + step / 2.0;
-    while y < hi.1 {
-        let mut x = lo.0 + step / 2.0;
-        while x < hi.0 {
-            if inside_ring(&a.rings, x, y) && inside_ring(&b.rings, x, y) {
-                n += 1;
-            }
-            x += step;
-        }
-        y += step;
-    }
-    n as f64 * step * step
-}
-
-/// The ends of `w` that touch no other wall of its level.
-fn free_ends(w: &Wl, walls: &[Wl]) -> Vec<P> {
-    [w.a, w.b]
-        .into_iter()
-        .filter(|e| {
-            !walls
-                .iter()
-                .filter(|o| o.id != w.id && o.level == w.level)
-                .any(|o| seg_dist(*e, o.a, o.b) <= o.thick / 2.0 + JOIN_TOL)
-        })
-        .collect()
-}
-
 fn name_of(p: &Plan, level: i64) -> String {
     p.levels.iter().find(|l| l.0 == level).map_or_else(|| level.to_string(), |l| l.1.clone())
 }
@@ -389,19 +337,6 @@ fn check_level(p: &Plan, level: i64, min_width: f64, out: &mut Vec<Finding>) {
             }
         }
     }
-    if seeds.is_empty() {
-        // with no way in to reach them from, rooms that no passage touches are named one by one
-        let touched: BTreeSet<i64> = edges.iter().flat_map(|e| [e.0, e.1]).flatten().collect();
-        for r in rooms.iter().filter(|r| !touched.contains(&r.id)) {
-            out.push(Finding {
-                rule: "room_no_door",
-                error: false,
-                level,
-                refs: vec![format!("room:{}", r.id)],
-                text: format!("room:{} on {lname} has no door or opening", r.id),
-            });
-        }
-    }
     if !rooms.is_empty() && seeds.is_empty() && !stair_served {
         out.push(Finding {
             rule: "no_entrance",
@@ -434,33 +369,6 @@ fn check_level(p: &Plan, level: i64, min_width: f64, out: &mut Vec<Finding>) {
             });
         }
     }
-    for (i, a) in rooms.iter().enumerate() {
-        for b in &rooms[i + 1..] {
-            let m2 = shared_area(a, b);
-            if m2 > OVERLAP_M2 {
-                out.push(Finding {
-                    rule: "rooms_overlap",
-                    error: true,
-                    level,
-                    refs: vec![format!("room:{}", a.id), format!("room:{}", b.id)],
-                    text: format!("room:{} and room:{} on {lname} overlap by {m2:.2} m2", a.id, b.id),
-                });
-            }
-        }
-    }
-    for w in p.walls.iter().filter(|w| w.level == level) {
-        let ends = free_ends(w, &p.walls);
-        if !ends.is_empty() {
-            let at: Vec<String> = ends.iter().map(|e| format!("({:.2}, {:.2})", e.0, e.1)).collect();
-            out.push(Finding {
-                rule: "wall_free_end",
-                error: false,
-                level,
-                refs: vec![format!("wall:{}", w.id)],
-                text: format!("wall:{} on {lname} ends at {} without meeting another wall", w.id, at.join(" and ")),
-            });
-        }
-    }
     for r in &rooms {
         let (w, step) = room_width(r);
         if w + step < min_width {
@@ -482,22 +390,9 @@ pub fn check(p: &Plan, level: Option<i64>, min_width: f64) -> Vec<Finding> {
     if let Some(l) = level {
         levels.retain(|x| *x == l);
     }
-    // the ground storey is the lowest one with rooms; every storey above it needs a stair
-    let roomed: BTreeSet<i64> = p.space.rooms.iter().map(|r| r.level).collect();
-    let ground = p.levels.iter().map(|l| l.0).find(|l| roomed.contains(l));
     let mut out = vec![];
     for l in levels {
         check_level(p, l, min_width, &mut out);
-        let served = p.stairs.iter().any(|s| s.0 == l || s.1 == l);
-        if roomed.contains(&l) && ground.is_some_and(|g| g != l) && !served {
-            out.push(Finding {
-                rule: "storey_no_stair",
-                error: false,
-                level: l,
-                refs: vec![],
-                text: format!("{} has rooms above the ground storey but no stair reaches it", name_of(p, l)),
-            });
-        }
     }
     out
 }
