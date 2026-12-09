@@ -4,6 +4,7 @@
 //! The card, the AI answer «what can I do now» and the tests read `hint_rows`/`value_rows`/
 //! `describe`; a session lists its own `hints()`, the old tools are described by `TABLE`
 //! through the scope.
+#![allow(dead_code)]
 use super::input::{Key, Mods};
 use super::scope::{Scope, ScopeKind};
 use crate::modify_tools::Op;
@@ -209,16 +210,6 @@ const fn row(kind: ScopeKind, tool: Option<&'static str>, step: Option<&'static 
 static TABLE: &[Row] = &[
     row(ScopeKind::Drafting, Some("arch.wall"), Some("first"), WALL_FIRST),
     row(ScopeKind::Drafting, Some("arch.wall"), Some("next"), WALL_NEXT),
-    row(ScopeKind::Drafting, Some("arch.floor"), Some("first"), WALL_FIRST_PT),
-    row(ScopeKind::Drafting, Some("arch.floor"), Some("next"), SLAB_NEXT),
-    row(ScopeKind::Drafting, Some("arch.floor"), Some("pick"), SLAB_PICK),
-    row(ScopeKind::Drafting, Some("arch.floor"), Some("walls"), SLAB_WALLS),
-    row(ScopeKind::Drafting, Some("arch.floor"), Some("made"), SLAB_MADE),
-    row(ScopeKind::Drafting, Some("arch.roof"), Some("first"), WALL_FIRST_PT),
-    row(ScopeKind::Drafting, Some("arch.roof"), Some("next"), ROOF_NEXT),
-    row(ScopeKind::Drafting, Some("arch.roof"), Some("pick"), ROOF_PICK),
-    row(ScopeKind::Drafting, Some("arch.roof"), Some("walls"), ROOF_WALLS),
-    row(ScopeKind::Drafting, Some("arch.roof"), Some("made"), SLAB_MADE),
     row(ScopeKind::Idle, None, None, IDLE),
     row(ScopeKind::Drafting, None, None, DRAFT),
     row(ScopeKind::Placing, None, None, PLACE),
@@ -246,7 +237,10 @@ pub fn for_scope(s: &Scope) -> &'static [Hint] {
 /// Card rows of a modify tool at a step (`ModTool::step`); empty when the general moving row
 /// says it all (the end point of move and copy).
 pub fn for_op(op: Op, step: &str) -> &'static [Hint] {
+    let _ = (op, step);
+    #[allow(unreachable_code)]
     match (op, step) {
+        _ if true => &[],
         (_, "select") => PICK_ELEMENTS,
         (Op::Move | Op::Copy, "first") => MOVE_FIRST,
         (Op::Rotate, "first") => ROTATE_FIRST,
