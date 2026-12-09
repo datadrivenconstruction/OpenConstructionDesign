@@ -200,11 +200,14 @@ fn work(
     // one card under the panel name, the same in every mode
     if !connected && !pending {
         chat::header(ui, st, cx, icons, acts, &cx.cat.t("cmd.ai.panel"), false);
-        setup(ui, cx, acts);
-        // the norm and requirement checks are judged by code: they run without a model
+        // the norm and requirement checks are judged by code: they run without a model, so
+        // the tall card gives way to one line and the checks keep the column's height
         if mode == AiMode::Review {
-            ui.add_space(space::MD);
+            setup_line(ui, cx, acts);
+            ui.add_space(space::SM);
             review(ui, st, cx, icons, f, acts, hot);
+        } else {
+            setup(ui, cx, acts);
         }
         return;
     }
@@ -307,6 +310,21 @@ fn chip(ui: &mut Ui, th: &ddc_ui::Theme, b: Button<'_>) -> bool {
 }
 
 /// No connection and nothing to decide: what the assistant does and the two ways in.
+/// The connect prompt in one line, for the tab whose work needs no model.
+fn setup_line(ui: &mut Ui, cx: &Cx<'_>, acts: &mut Vec<Action>) {
+    let (th, cat) = (cx.th, cx.cat);
+    ui.add_space(space::SM);
+    ui.horizontal_wrapped(|ui| {
+        let t = RichText::new(cat.t("ai_modes.setup.title"))
+            .font(th.font(Role::Body))
+            .color(th.c("text.secondary"));
+        ui.add(egui::Label::new(t).wrap());
+        if Button::primary(&cat.t("ai_modes.setup.connect")).show(ui, th).clicked() {
+            acts.push(Action::OpenSettings);
+        }
+    });
+}
+
 fn setup(ui: &mut Ui, cx: &Cx<'_>, acts: &mut Vec<Action>) {
     let (th, cat) = (cx.th, cx.cat);
     let key = "ai_modes.setup";
