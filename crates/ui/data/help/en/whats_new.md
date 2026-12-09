@@ -1,7 +1,7 @@
 # What's new
 
 ## 1.7.4
-- The assistant edits walls, slabs, roofs, stairs, terrain and MEP through the same steps as the tools; it also makes views and sheets and reads PDF plans.
+- In the CAD-BIM editor the assistant edits walls, slabs, roofs, stairs, terrain and MEP through the same steps as the tools; it also makes views and sheets and reads PDF plans.
 - Apply or reject an AI draft on the canvas; a per-project AI cost limit is on by default.
 - Click an element and change it in place; a version history of the project file.
 - Estimates carry classification codes; schedules group by classification.

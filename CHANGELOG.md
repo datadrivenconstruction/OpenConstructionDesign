@@ -6,7 +6,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 ## 1.7.4 (2026-12-09)
 
 ### AI
-- The assistant edits a model the way a person does: walls, slabs, roofs, stairs, railings, curtain walls, terrain, foundations, openings and MEP runs and fittings go through the same steps as the tools and the properties panel.
+- The assistant edits a CAD-BIM model the way a person does: walls, slabs, roofs, stairs, railings, curtain walls, terrain, foundations, openings and MEP runs and fittings go through the same steps as the tools and the properties panel.
 - New assistant tools: create views (elevations, sheet copies, plan sheets per level, drafting views, sheet lists), demolish elements, distribute openings, room heating and cooling loads, project length units.
 - A vector or scanned PDF plan becomes walls, doors, windows and rooms (underlay trace, plan from image).
 - A draft can be applied or rejected on the canvas; Ctrl+Z rejects a shown draft; applied results show Changed and Checks tabs.
