@@ -1,4 +1,6 @@
 {
+ "type_cat.kind.ramp": "Ramper",
+ "type_cat.kind.footing": "Enkeltfundamenter",
  "cmd.wall_types.library": "Veggtypebibliotek",
  "cmd.wall_types.library.desc": "Veggtyper med bruksantall: rediger, kopier fra et annet prosjekt, arkiver ubrukte.",
  "cmd.wall_types.swap": "Bytt veggtype",

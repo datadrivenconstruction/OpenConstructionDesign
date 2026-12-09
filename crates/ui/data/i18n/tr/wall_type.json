@@ -1,4 +1,6 @@
 {
+ "type_cat.kind.ramp": "Rampalar",
+ "type_cat.kind.footing": "Münferit temeller",
  "cmd.wall_types.library": "Duvar tipi kütüphanesi",
  "cmd.wall_types.library.desc": "Duvar tipleri ve kullanım sayıları; düzenleyin, başka bir projeden kopyalayın, kullanılmayanları arşivleyin.",
  "cmd.wall_types.swap": "Duvar tipini değiştir",

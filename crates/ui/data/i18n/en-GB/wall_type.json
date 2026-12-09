@@ -1,4 +1,6 @@
 {
+ "type_cat.kind.ramp": "Ramps",
+ "type_cat.kind.footing": "Isolated footings",
  "cmd.wall_types.library": "Wall type library",
  "cmd.wall_types.library.desc": "Wall types with their use counts: edit, copy from another project, archive unused.",
  "cmd.wall_types.swap": "Swap wall type",

@@ -1,4 +1,6 @@
 {
+ "type_cat.kind.ramp": "Rampe",
+ "type_cat.kind.footing": "Fundații izolate",
  "cmd.wall_types.library": "Biblioteca tipurilor de pereți",
  "cmd.wall_types.library.desc": "Tipurile de pereți cu numărul de utilizări: editează, copiază din alt proiect, arhivează cele neutilizate.",
  "cmd.wall_types.swap": "Schimbă tipul peretelui",

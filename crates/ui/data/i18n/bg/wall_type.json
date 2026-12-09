@@ -1,4 +1,6 @@
 {
+ "type_cat.kind.ramp": "Рампи",
+ "type_cat.kind.footing": "Единични основи",
  "cmd.wall_types.library": "Библиотека с типове стени",
  "cmd.wall_types.library.desc": "Типове стени с броя им употреби: редактиране, копиране от друг проект, архивиране на неизползваните.",
  "cmd.wall_types.swap": "Смяна на тип стена",
