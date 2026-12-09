@@ -153,8 +153,19 @@ fn problems(lang: Lang, screen: (f32, f32), id: Option<&str>) -> BTreeSet<String
         };
         // a window the command opened lies over the whole viewport: nothing there to scroll,
         // but the skip is reported with the window, so a dialog wrongly over a panel shows
-        let Some(at) = at else {
+        // a viewport that lies below the screen is reached through a viewport above it that does:
+        // the ancestor scrolls it into view
+        let ancestors: Vec<egui::Pos2> = ancestor_points(clip, &p.scrolls, screen)
+            .into_iter()
+            .filter(|pt| own.is_none() || ctx.layer_id_at(*pt) == own)
+            .collect();
+        let Some(first) = at.or_else(|| ancestors.first().copied()) else {
             let cover = ctx.layer_id_at(clip.center());
+            if cover.is_none() {
+                // nothing is drawn there and no viewport above can bring it in: cut off
+                out.insert(format!("{label:?} {r0:?} cannot be scrolled into view inside {clip:?}"));
+                continue;
+            }
             let who = p
                 .controls
                 .iter()
@@ -164,11 +175,22 @@ fn problems(lang: Lang, screen: (f32, f32), id: Option<&str>) -> BTreeSet<String
             out.insert(format!("{SKIPPED}{label:?} in {clip:?} covered by {who}"));
             continue;
         };
-        for _ in 0..200 {
-            p = step(&mut app, &ctx, &mut th, screen, wheel(at));
-            if on_screen(&p) {
-                seen = true;
-                break;
+        let mut targets = vec![first];
+        targets.extend(ancestors.iter().copied().filter(|pt| *pt != first));
+        'reach: for (n, at) in targets.into_iter().enumerate() {
+            for _ in 0..200 {
+                p = step(&mut app, &ctx, &mut th, screen, wheel(at));
+                // the first target is the control's own viewport; an ancestor moves that
+                // viewport, so the control is judged by the viewports as they stand now
+                let ok = if n == 0 && ancestors.first() != Some(&first) {
+                    on_screen(&p)
+                } else {
+                    shown_in_a_viewport(&p, cid, screen)
+                };
+                if ok {
+                    seen = true;
+                    break 'reach;
+                }
             }
         }
         if !seen {
@@ -178,6 +200,35 @@ fn problems(lang: Lang, screen: (f32, f32), id: Option<&str>) -> BTreeSet<String
         }
     }
     out
+}
+
+/// Wheel points over the viewports above `clip` that are on screen and share its columns: the
+/// nearest first. A nested area below the screen is scrolled into view by one of these.
+fn ancestor_points(clip: egui::Rect, scrolls: &[egui::Rect], screen: (f32, f32)) -> Vec<egui::Pos2> {
+    let on = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(screen.0, screen.1));
+    let mut above: Vec<egui::Rect> = scrolls
+        .iter()
+        .copied()
+        .filter(|v| {
+            *v != clip
+                && v.is_positive()
+                && v.x_range().contains(clip.center().x)
+                && v.bottom() <= clip.top() + EPS
+                && on.contains(v.center())
+        })
+        .collect();
+    above.sort_by(|a, b| b.bottom().total_cmp(&a.bottom()));
+    above.into_iter().map(|v| v.center()).collect()
+}
+
+/// The control is whole on screen and inside a viewport that holds it, as they stand now.
+fn shown_in_a_viewport(p: &Probe, cid: u64, screen: (f32, f32)) -> bool {
+    p.controls.iter().find(|c| c.id == cid).is_some_and(|c| {
+        !c.clipped_out
+            && c.rect.bottom() <= screen.1 + EPS
+            && c.rect.top() >= -EPS
+            && p.scrolls.iter().any(|v| v.expand(1.0).contains_rect(c.rect))
+    })
 }
 
 /// Prefix of a scroll area the check could not reach because a window covers it: reported, not
@@ -499,4 +550,23 @@ fn qa_rtl_start_card_is_shaped() {
         assert!(app.plan.welcome, "{screen:?}: the start card is up");
         assert!(bad.is_empty(), "{screen:?}: start card text not shaped: {bad:#?}");
     }
+}
+
+/// The probe's reach: a nested area below the screen counts as reachable when a viewport above it
+/// is on screen and can scroll it in; one with no such viewport is cut off.
+#[test]
+fn qa_probe_reaches_a_nested_area_through_its_parent() {
+    let screen = (1280.0, 720.0);
+    let r = |x0, y0, x1, y1| egui::Rect::from_min_max(egui::pos2(x0, y0), egui::pos2(x1, y1));
+    let nested = r(56.0, 782.0, 892.0, 1065.0);
+    let parent = r(56.0, 160.0, 900.0, 600.0);
+    let beside = r(960.0, 160.0, 1200.0, 600.0);
+    // the parent is on screen, over the nested area's columns: the wheel goes there
+    let through = ancestor_points(nested, &[parent, beside, nested], screen);
+    assert_eq!(through, vec![parent.center()]);
+    // only a viewport in other columns, or one below it, or none: cut off
+    assert!(ancestor_points(nested, &[beside, nested], screen).is_empty());
+    assert!(ancestor_points(nested, &[nested, r(56.0, 900.0, 800.0, 1000.0)], screen).is_empty());
+    // a parent that is itself below the screen reaches nothing
+    assert!(ancestor_points(nested, &[r(56.0, 740.0, 900.0, 770.0)], screen).is_empty());
 }
