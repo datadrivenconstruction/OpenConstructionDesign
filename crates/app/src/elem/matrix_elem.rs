@@ -15,13 +15,12 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 const ELEM_PROBES: [&str; 4] = ["params", "set_param", "set_type", "family_edit"];
 
 /// Lower it whenever a gap goes; never raise it.
-const ELEM_GAPS_CEILING: usize = 46;
+const ELEM_GAPS_CEILING: usize = 43;
 
 #[rustfmt::skip]
 const ELEM_GAPS: &[(&str, &str)] = &[
     ("shaft", "set_type"),
     ("shaft", "family_edit"),
-    ("zone", "set_param"),
     ("zone", "set_type"),
     ("zone", "family_edit"),
     ("grid", "set_type"),
@@ -49,7 +48,6 @@ const ELEM_GAPS: &[(&str, &str)] = &[
     ("rebar_set", "set_param"),
     ("rebar_set", "set_type"),
     ("rebar_set", "family_edit"),
-    ("analytical_adj", "set_param"),
     ("analytical_adj", "set_type"),
     ("analytical_adj", "family_edit"),
     ("solid", "set_type"),
@@ -58,7 +56,6 @@ const ELEM_GAPS: &[(&str, &str)] = &[
     ("mass", "family_edit"),
     ("toposolid", "set_type"),
     ("toposolid", "family_edit"),
-    ("anno", "set_param"),
     ("anno", "set_type"),
     ("anno", "family_edit"),
     ("room", "set_type"),
