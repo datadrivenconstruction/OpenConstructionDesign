@@ -187,10 +187,7 @@ fn site_rows(s: &mut SiteProps) -> [SiteRow<'_>; 7] {
 
 /// Unit column of a site length: millimetres in metric, none in imperial (the text has ' and ").
 fn site_len_unit(u: Units, ru: bool) -> &'static str {
-    match u {
-        Units::Metric => crate::tr_str(ru, "unit_fmt.unit.mm"),
-        Units::Imperial => "",
-    }
+    crate::units::unit_label_in(u, crate::flag_lang(ru))
 }
 
 /// The typed values differ from the model (what Apply would write).

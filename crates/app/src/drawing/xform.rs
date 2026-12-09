@@ -291,10 +291,7 @@ impl Drawings {
                     self.edit.xform.len_text = edit_length_mark(cur, units, mark);
                 }
             }
-            let unit = match units {
-                Units::Metric => crate::tr_str(ru, "unit_fmt.unit.mm"),
-                Units::Imperial => "",
-            };
+            let unit = crate::units::unit_label_in(units, crate::flag_lang(ru));
             let bad = !self.edit.xform.len_text.trim().is_empty() && self.typed_len(units, mark).is_none();
             let (lbl, lerr) = (t("dwgmir.len"), t("dwgmir.st.len_parse"));
             let out = TextField::new(&mut self.edit.xform.len_text)

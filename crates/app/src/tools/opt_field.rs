@@ -37,10 +37,7 @@ pub fn to_display(m: f64, u: Units) -> String {
 
 /// Unit text shown muted beside the field; imperial values carry their own marks.
 pub fn unit_text(u: Units, ru: bool) -> String {
-    match u {
-        Units::Metric => crate::tr_lang(ru, "unit_fmt.unit.mm", &[]),
-        Units::Imperial => String::new(),
-    }
+    crate::units::unit_label_in(u, crate::flag_lang(ru)).to_string()
 }
 
 /// Value with its unit, as a read-only label shows it: «200 mm».

@@ -249,10 +249,7 @@ pub fn len_field(
     allow_zero: bool,
 ) -> bool {
     let mark = DecimalMark::for_ru(ru);
-    let unit = match u {
-        Units::Metric => crate::tr_lang(ru, "unit_fmt.unit.mm", &[]),
-        Units::Imperial => String::new(),
-    };
+    let unit = crate::units::unit_label_in(u, crate::flag_lang(ru)).to_string();
     let lr = caption(ui, th, label);
     let buf_id = ui.id().with(("ux55e.len.buf", salt));
     let stored = ui.data(|d| d.get_temp::<String>(buf_id));
