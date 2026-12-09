@@ -1,6 +1,8 @@
 {
  "type_cat.kind.ramp": "Dốc",
  "type_cat.kind.footing": "Móng đơn",
+ "type_cat.kind.strip_footing": "Các móng băng",
+ "type_cat.kind.raft": "Các sàn móng",
  "cmd.wall_types.library": "Thư viện loại tường",
  "cmd.wall_types.library.desc": "Các loại tường kèm số lần sử dụng: sửa, sao chép từ dự án khác, lưu trữ loại không dùng.",
  "cmd.wall_types.swap": "Đổi loại tường",

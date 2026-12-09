@@ -1,6 +1,8 @@
 {
  "type_cat.kind.ramp": "Пандустар",
  "type_cat.kind.footing": "Жеке іргетастар",
+ "type_cat.kind.strip_footing": "Жолақты іргетастар",
+ "type_cat.kind.raft": "Негіз плиталары",
  "cmd.wall_types.library": "Қабырға түрлері кітапханасы",
  "cmd.wall_types.library.desc": "Қабырға түрлері мен пайдалану саны: өңдеу, басқа жобадан көшіру, пайдаланылмағандарды мұрағаттау.",
  "cmd.wall_types.swap": "Қабырға түрін ауыстыру",

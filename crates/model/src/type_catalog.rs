@@ -52,7 +52,9 @@ impl Model {
             | TypeKind::Railing
             | TypeKind::Curtain
             | TypeKind::Ramp
-            | TypeKind::IsoFooting => return Ok(vec![]),
+            | TypeKind::IsoFooting
+            | TypeKind::StripFooting
+            | TypeKind::Raft => return Ok(vec![]),
         };
         let mut st = self.db.prepare(sql)?;
         let rows = st

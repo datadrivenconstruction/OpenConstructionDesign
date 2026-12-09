@@ -1,6 +1,8 @@
 {
  "type_cat.kind.ramp": "ریمپ",
  "type_cat.kind.footing": "انفرادی بنیادیں",
+ "type_cat.kind.strip_footing": "پٹی بنیادیں",
+ "type_cat.kind.raft": "بنیادی سلیبیں",
  "cmd.wall_types.library": "دیوار کی قسموں کی لائبریری",
  "cmd.wall_types.library.desc": "دیوار کی قسمیں ان کے استعمال کی تعداد کے ساتھ: ترمیم کریں، دوسرے پروجیکٹ سے نقل کریں، غیر استعمال شدہ آرکائیو کریں۔",
  "cmd.wall_types.swap": "دیوار کی قسم بدلیں",

@@ -1,6 +1,8 @@
 {
  "type_cat.kind.ramp": "Ramper",
  "type_cat.kind.footing": "Punktfundamenter",
+ "type_cat.kind.strip_footing": "Strimmelfundamenter",
+ "type_cat.kind.raft": "Fundamentplader",
  "cmd.wall_types.library": "Vægtypebibliotek",
  "cmd.wall_types.library.desc": "Vægtyper med deres brugstal: redigér, kopiér fra et andet projekt, arkivér ubrugte.",
  "cmd.wall_types.swap": "Skift vægtype",

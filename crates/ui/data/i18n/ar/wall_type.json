@@ -105,5 +105,7 @@
  "type_cat.replace": "استبدال النوع",
  "type_cat.kind.ramp": "المنحدرات",
  "type_cat.kind.footing": "القواعد المنفردة",
+ "type_cat.kind.strip_footing": "قواعد شريطية",
+ "type_cat.kind.raft": "بلاطات أساس",
  "type_cat.search": "ابحث في الأنواع"
 }

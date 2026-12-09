@@ -105,5 +105,7 @@
  "type_cat.replace": "Typ ersetzen",
  "type_cat.kind.ramp": "Rampen",
  "type_cat.kind.footing": "Einzelfundamente",
+ "type_cat.kind.strip_footing": "Streifenfundamente",
+ "type_cat.kind.raft": "Bodenplatten",
  "type_cat.search": "Typen suchen"
 }

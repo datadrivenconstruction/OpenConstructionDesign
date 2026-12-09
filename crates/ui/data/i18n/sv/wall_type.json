@@ -1,6 +1,8 @@
 {
  "type_cat.kind.ramp": "Ramper",
  "type_cat.kind.footing": "Enskilda fundament",
+ "type_cat.kind.strip_footing": "Bandgrunder",
+ "type_cat.kind.raft": "Grundplattor",
  "cmd.wall_types.library": "Väggtypsbibliotek",
  "cmd.wall_types.library.desc": "Väggtyper med deras användningsantal: redigera, kopiera från ett annat projekt, arkivera oanvända.",
  "cmd.wall_types.swap": "Byt väggtyp",

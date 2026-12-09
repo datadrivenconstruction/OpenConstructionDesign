@@ -1,6 +1,8 @@
 {
  "type_cat.kind.ramp": "坡道",
  "type_cat.kind.footing": "独立基础",
+ "type_cat.kind.strip_footing": "条形基础",
+ "type_cat.kind.raft": "筏板基础",
  "cmd.wall_types.library": "墙类型库",
  "cmd.wall_types.library.desc": "墙类型及其使用次数：编辑、从其他项目复制、归档未使用的类型。",
  "cmd.wall_types.swap": "替换墙类型",

@@ -1,6 +1,8 @@
 {
  "type_cat.kind.ramp": "Пандустар",
  "type_cat.kind.footing": "Жеке пайдубалдар",
+ "type_cat.kind.strip_footing": "Тилке негиздер",
+ "type_cat.kind.raft": "Фундамент плиталары",
  "cmd.wall_types.library": "Дубал түрлөрүнүн китепканасы",
  "cmd.wall_types.library.desc": "Колдонуу санагы менен дубал түрлөрү: оңдоо, башка долбоордон көчүрүү, колдонулбагандарды архивдөө.",
  "cmd.wall_types.swap": "Дубал түрүн алмаштыруу",

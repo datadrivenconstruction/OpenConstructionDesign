@@ -1,6 +1,8 @@
 {
  "type_cat.kind.ramp": "Rampe",
  "type_cat.kind.footing": "Plinti isolati",
+ "type_cat.kind.strip_footing": "Plinti continui",
+ "type_cat.kind.raft": "Platee di fondazione",
  "cmd.wall_types.library": "Libreria dei tipi di muro",
  "cmd.wall_types.library.desc": "Tipi di muro con il numero di usi, da modificare, copiare da un altro progetto o archiviare se non usati.",
  "cmd.wall_types.swap": "Sostituisci tipo di muro",
