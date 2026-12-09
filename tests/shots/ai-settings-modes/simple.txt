@@ -1,0 +1,6 @@
+# AI settings, simple page
+size 1366x900
+ai-demo cost-warn
+ai-state settings-simple
+frames 4
+shot simple.png

@@ -349,5 +349,21 @@
  "ai.ask.start": "ابدأ واختر عني",
  "ai.ask.start_msg": "ابدأ. اختر ما لم يُحسم بعد وأخبرني بما افترضته.",
  "ai.plan.show_build": "عرض خطوة بخطوة",
- "ai.ask.best": "موصى به"
+ "ai.ask.best": "موصى به",
+ "ai.simple.mode_simple": "بسيط",
+ "ai.simple.mode_advanced": "متقدم",
+ "ai.simple.mode_tip": "بسيط: اختر مزوّدًا والصق مفتاحًا. متقدم: كل إعدادات كل اتصال.",
+ "ai.simple.intro": "اختر مزوّدًا والصق مفتاحه. يُملأ العنوان والبروتوكول والنموذج تلقائيًا.",
+ "ai.simple.provider": "المزوّد",
+ "ai.simple.choose": "اختر مزوّدًا…",
+ "ai.simple.local": "على هذا الحاسوب (Ollama، LM Studio)",
+ "ai.simple.get_key": "احصل على مفتاح",
+ "ai.simple.model_tip": "اختيار افتراضي جيد لهذا المزوّد. اختبر الاتصال لتختار نموذجًا آخر من قائمته.",
+ "ai.simple.custom_note": "أُعدّ هذا الاتصال يدويًا. افتح «متقدم» لعرضه أو تغييره.",
+ "ai.simple.open_advanced": "فتح «متقدم»",
+ "ai.simple.detect": "البحث عن خوادم محلية",
+ "ai.simple.detect_tip": "يبحث على هذا الحاسوب فقط عن Ollama (المنفذ 11434) وLM Studio (المنفذ 1234). لا يُرسل شيء إلى الإنترنت.",
+ "ai.simple.detecting": "جارٍ البحث عن خوادم محلية…",
+ "ai.simple.local_none": "لم يُعثر على خادم في المنفذين 11434 أو 1234. شغّل Ollama أو LM Studio ثم ابحث مجددًا.",
+ "ai.simple.local_no_models": "{server} يعمل لكن لا نماذج فيه بعد. نزّل نموذجًا في {server} ثم ابحث مجددًا."
 }

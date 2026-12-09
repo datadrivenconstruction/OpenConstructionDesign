@@ -348,5 +348,21 @@
  "ai.ask.start": "Empezar, elija por mí",
  "ai.ask.start_msg": "Empiece. Elija lo que falta y dígame qué ha supuesto.",
  "ai.plan.show_build": "Mostrar paso a paso",
- "ai.ask.best": "Recomendado"
+ "ai.ask.best": "Recomendado",
+ "ai.simple.mode_simple": "Sencillo",
+ "ai.simple.mode_advanced": "Avanzado",
+ "ai.simple.mode_tip": "Sencillo: elija un proveedor y pegue una clave. Avanzado: todos los ajustes de cada conexión.",
+ "ai.simple.intro": "Elija un proveedor y pegue su clave. La dirección, el protocolo y el modelo se rellenan solos.",
+ "ai.simple.provider": "Proveedor",
+ "ai.simple.choose": "Elija un proveedor…",
+ "ai.simple.local": "En este equipo (Ollama, LM Studio)",
+ "ai.simple.get_key": "Obtener una clave",
+ "ai.simple.model_tip": "Un buen valor por defecto para este proveedor. Pruebe la conexión para elegir otro de su lista.",
+ "ai.simple.custom_note": "Esta conexión se configuró a mano. Abra Avanzado para verla o cambiarla.",
+ "ai.simple.open_advanced": "Abrir Avanzado",
+ "ai.simple.detect": "Buscar servidores locales",
+ "ai.simple.detect_tip": "Busca solo en este equipo Ollama (puerto 11434) y LM Studio (puerto 1234). No se envía nada a internet.",
+ "ai.simple.detecting": "Buscando servidores locales…",
+ "ai.simple.local_none": "No hay servidor en los puertos 11434 ni 1234. Inicie Ollama o LM Studio y busque de nuevo.",
+ "ai.simple.local_no_models": "{server} está en marcha pero aún no tiene modelos. Descargue uno en {server} y busque de nuevo."
 }

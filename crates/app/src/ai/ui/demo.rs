@@ -383,6 +383,22 @@ pub fn state(app: &mut EditorApp, which: &str) -> Result<(), String> {
             });
         }
         "cost-edit" => {}
+        "settings-simple" | "settings-local" => with(|st| {
+            let mut p = super::connect::blank_profile("shot-simple".into(), "Shot".into());
+            if which == "settings-simple" {
+                super::simple::VENDORS[0].apply(&mut p);
+            } else {
+                super::simple::LocalServer::Ollama.apply(&mut p, "qwen3:8b");
+                st.settings.show_found(vec![
+                    super::simple::Found { server: super::simple::LocalServer::Ollama, models: vec!["llama3.2:3b".into(), "qwen3:8b".into()] },
+                    super::simple::Found { server: super::simple::LocalServer::LmStudio, models: vec![] },
+                ]);
+            }
+            st.profiles = vec![p];
+            st.profile = 0;
+            st.settings_open = true;
+        }),
+        "settings-advanced" => with(|st| st.settings_open = true),
         "cost-settings" => with(|st| {
             st.settings_open = true;
             st.settings.show_project();
@@ -399,7 +415,7 @@ pub fn state(app: &mut EditorApp, which: &str) -> Result<(), String> {
                 st.chat_dirty = true;
             });
         }
-        _ => return Err("ai-state after-clean|after-error|after-remarks|meter|details|cost-settings|cost-edit".into()),
+        _ => return Err("ai-state after-clean|after-error|after-remarks|meter|details|cost-settings|cost-edit|settings-simple|settings-local|settings-advanced".into()),
     }
     Ok(())
 }
