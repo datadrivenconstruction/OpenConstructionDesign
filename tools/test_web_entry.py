@@ -339,6 +339,13 @@ class WebEntry(unittest.TestCase):
         self.assertIn("does not match the bundle manifest", bad["refused"] or "")
         self.assertEqual(bad["kept"], 0)
 
+    def test_leaving_with_unsaved_edits_asks_first_and_keeps_a_copy(self):
+        dirty, clean = self.runs["leave_dirty"], self.runs["leave_clean"]
+        self.assertTrue(dirty["asked"], "the browser warns before the tab closes")
+        self.assertEqual(dirty["bytes"], 100)
+        self.assertFalse(clean["asked"], "nothing unsaved: no warning")
+        self.assertEqual(dirty["left"], 0, "unmount removes the listener")
+
     def test_a_copy_is_offered_in_the_page_language_and_nothing_is_applied_unasked(self):
         title = {"ar": "استعادة العمل غير المحفوظ؟", "de": "Nicht gespeicherte Arbeit wiederherstellen?", "en": "Restore unsaved work?",
                  "es": "¿Restaurar el trabajo sin guardar?", "ja": "未保存の作業を復元しますか？", "ru": "Восстановить несохранённую работу?", "xx": "Restore unsaved work?"}

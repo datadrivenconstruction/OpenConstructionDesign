@@ -843,6 +843,21 @@ out.push(await run(mount, "pagehide", 1400, async ({ h, ed, posted }) => {
   delete globalThis.caches;
 }
 
+// leaving the page: with unsaved edits the browser asks (and the copy is kept), without them it does not
+for (const edited of [true, false]) {
+  out.push(await run(mount, edited ? "leave_dirty" : "leave_clean", 1400, async ({ h, ed, posted }) => {
+    h.post(open("edit", true, true));
+    await answerFiles(h, posted, 0);
+    if (edited) { ed.rev = 2; ed.change(2); }
+    const ev = { type: "beforeunload", asked: false, preventDefault() { this.asked = true; } };
+    for (const f of [...listeners]) f(ev);
+    await sleep(30);
+    const rec = globalThis.__rows.get(PROJECT);
+    h.unmount();
+    return { asked: ev.asked, bytes: rec?.bytes.length ?? null, left: listeners.size };
+  }));
+}
+
 for (const r of out) delete r.raw;
 rmSync(dir, { recursive: true, force: true });
 process.stdout.write(JSON.stringify(out) + "\n", () => process.exit(0)); // a worker thread must not keep the process
