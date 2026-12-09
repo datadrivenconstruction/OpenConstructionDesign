@@ -3221,15 +3221,23 @@ pub fn split_reused(diff: Vec<ElemDiff>, reused: &HashSet<ElKey>) -> Vec<ElemDif
 /// A clip kept in a row (a group's definition) names the model it was cut from, and the draft's
 /// copy is another model than the live one: that name is not a difference.
 fn unname_model(s: &str) -> String {
-    const KEY: &str = "\"project\":\"mem-";
-    let mut out = s.to_string();
-    let mut at = 0;
-    while let Some(i) = out[at..].find(KEY) {
-        let from = at + i + KEY.len() - 4;
-        let to = out[from..].find('"').map_or(out.len(), |e| from + e);
-        out.replace_range(from..to, "mem");
-        at = from;
+    let mut out = String::with_capacity(s.len());
+    let mut rest = s;
+    while let Some(i) = rest.find("mem-") {
+        out.push_str(&rest[..i]);
+        let tail = &rest[i + 4..];
+        let n1 = tail.bytes().take_while(u8::is_ascii_digit).count();
+        let after = &tail[n1..];
+        let n2 = after.strip_prefix('-').map_or(0, |t| t.bytes().take_while(u8::is_ascii_digit).count());
+        if n1 > 0 && n2 > 0 {
+            out.push_str("mem");
+            rest = &after[1 + n2..];
+        } else {
+            out.push_str("mem-");
+            rest = tail;
+        }
     }
+    out.push_str(rest);
     out
 }
 
