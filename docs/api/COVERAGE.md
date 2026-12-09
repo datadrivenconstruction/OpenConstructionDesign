@@ -211,11 +211,11 @@ Every interactive command is one row below, with one of these kinds.
 | `e3d.wp_ref` | view |  | cycle 3D work plane over ref planes |
 | `edit.copy` | clipboard |  | copy selection to clipboard |
 | `edit.copy_params` | clipboard |  | copy wall/opening params to clip |
-| `edit.cut` | gap | `m.delete_items` | clip copy then delete selection |
+| `edit.cut` | api | `delete_elements` | clip copy then delete selection |
 | `edit.find_replace` | gap | `m.replace_text` | dialog; confirm replaces text in model |
 | `edit.flip_facing` | api | `flip_openings` | flip opening facing side |
 | `edit.flip_hand` | api | `flip_openings` | flip opening hand |
-| `edit.paste` | gap | `m.clip_paste` | paste clipboard elements at cursor |
+| `edit.paste` | api | `copy_elements` | paste clipboard elements at cursor |
 | `edit.paste_aligned` | gap | `m.clip_paste` | paste in same position |
 | `edit.paste_levels` | gap | `m.clip_paste_levels` | paste to selected levels |
 | `edit.paste_params` | gap | `ed.apply_edits` | apply copied wall/opening params |
@@ -342,7 +342,7 @@ Every interactive command is one row below, with one of these kinds.
 | `mod.copy` | api | `copy_elements` | copy by vector |
 | `mod.copy_clip` | clipboard |  | alias edit.copy |
 | `mod.curtain_edit` | dialog |  | curtain panel editor window |
-| `mod.cut` | gap | `m.delete_items` | alias edit.cut |
+| `mod.cut` | api | `delete_elements` | alias edit.cut |
 | `mod.cut_geom` | gap | `m.cut_geometry` | alias mass.cut |
 | `mod.delete` | api | `delete_elements` | delete selection |
 | `mod.demolish` | api | `demolish_elements` | mark selection demolished in view phase |
@@ -373,7 +373,7 @@ Every interactive command is one row below, with one of these kinds.
 | `mod.mirror_draw` | api | `mirror_elements` | mirror about drawn axis |
 | `mod.move` | api | `move_elements` | move by vector |
 | `mod.offset` | api | `offset_wall` | offset wall |
-| `mod.paste` | gap | `m.clip_paste` | alias edit.paste |
+| `mod.paste` | api | `copy_elements` | alias edit.paste |
 | `mod.pin` | api | `pin_elements` | pin or unpin selection |
 | `mod.reveal` | view |  | reset temp hide/isolate |
 | `mod.rotate` | api | `rotate_elements` | rotate about point |
