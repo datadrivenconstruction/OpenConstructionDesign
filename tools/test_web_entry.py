@@ -330,6 +330,15 @@ class WebEntry(unittest.TestCase):
     def test_the_tab_closing_keeps_the_last_edits(self):
         self.assertEqual(self.runs["pagehide"]["bytes"], 100)
 
+    def test_the_wasm_is_kept_in_the_browser_and_a_second_open_needs_no_network(self):
+        r = self.runs["wasm_cache"]
+        self.assertEqual((r["first"], r["firstFetches"], r["kept"]), ([1234], 1, 1), "downloaded once, checked, kept")
+        self.assertEqual(r["offline"], [1234], "second open without network loads the kept copy")
+        self.assertTrue(r["offlineStarted"])
+        bad = self.runs["wasm_altered"]
+        self.assertIn("does not match the bundle manifest", bad["refused"] or "")
+        self.assertEqual(bad["kept"], 0)
+
     def test_a_copy_is_offered_in_the_page_language_and_nothing_is_applied_unasked(self):
         title = {"ar": "استعادة العمل غير المحفوظ؟", "de": "Nicht gespeicherte Arbeit wiederherstellen?", "en": "Restore unsaved work?",
                  "es": "¿Restaurar el trabajo sin guardar?", "ja": "未保存の作業を復元しますか？", "ru": "Восстановить несохранённую работу?", "xx": "Restore unsaved work?"}

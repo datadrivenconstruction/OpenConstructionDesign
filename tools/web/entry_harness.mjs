@@ -7,7 +7,11 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { Worker as NodeWorker } from "node:worker_threads";
 
 const FAKE = `
-export default async function init(o) { globalThis.__ddc.calls.push(["init", String(o.module_or_path).split("/").pop()]); }
+export default async function init(o) {
+  const m = await o.module_or_path;
+  if (m instanceof Response) return globalThis.__ddc.calls.push(["init", (await m.arrayBuffer()).byteLength]);
+  globalThis.__ddc.calls.push(["init", String(m).split("/").pop()]);
+}
 export class WebEditor {
   constructor() { this.rev = 1; this.view = false; globalThis.__ddc.ed = this; }
   #c(name, ...a) { globalThis.__ddc.calls.push([name, ...a]); }
@@ -186,7 +190,10 @@ const de = new TextEncoder().encode('{"a":"b"}');
 writeFileSync(join(dir, "i18n", "de.json"), de);
 writeFileSync(join(dir, "fonts", "NotoSansSC.ttf"), "altered");
 writeFileSync(join(dir, "i18n", "xx.json"), "{}");
+const wasm = new Uint8Array(1234).fill(3);
+writeFileSync(join(dir, "ddc_web_editor_bg.wasm"), wasm);
 writeFileSync(join(dir, "manifest.json"), JSON.stringify({ files: [
+  { path: "ddc_web_editor_bg.wasm", bytes: wasm.length, sha256: await hex(wasm) },
   { path: "i18n/de.json", bytes: de.length, sha256: await hex(de), load: "on_demand" },
   { path: "fonts/NotoSansSC.ttf", bytes: 7, sha256: "0".repeat(64), load: "on_demand" },
 ] }));
@@ -800,6 +807,41 @@ out.push(await run(mount, "pagehide", 1400, async ({ h, ed, posted }) => {
   h.unmount();
   return { bytes: rec?.bytes.length ?? null, draft: rec?.draft ?? null };
 }));
+
+// the wasm is kept in Cache Storage: the second open downloads nothing and works without network;
+// bytes that do not match the manifest are refused and not kept
+{
+  const store = new Map();
+  globalThis.caches = { open: async () => ({
+    match: async (k, o) => {
+      for (const [key, r] of store) if (key === String(k) || (o?.ignoreSearch && key.split("?")[0] === String(k))) return r.clone();
+    },
+    put: async (k, r) => { store.set(String(k), r); },
+    keys: async () => [...store.keys()].map((url) => ({ url })),
+    delete: async (k) => store.delete(k.url),
+  }) };
+  const online = globalThis.fetch;
+  let wasmFetches = 0;
+  const fresh = async (tag) => (await import(pathToFileURL(join(dir, "ddc-editor.js")).href + `?${tag}`)).mount;
+  const opened = async (tag, fetcher) => {
+    globalThis.fetch = fetcher;
+    const r = await run(await fresh(tag), tag, 1400, async ({ h }) => { h.unmount(); return {}; });
+    globalThis.fetch = online;
+    return r;
+  };
+  const counting = async (url) => { if (String(url).endsWith(".wasm")) wasmFetches++; return online(url); };
+  const first = await opened("cache_first", counting);
+  const firstFetches = wasmFetches;
+  const second = await opened("cache_offline", async () => { throw new TypeError("offline"); });
+  const initOf = (r) => r.calls.filter((c) => c[0] === "init").map((c) => c[1]);
+  out.push({ ...second, name: "wasm_cache", first: initOf(first), firstFetches, kept: store.size, offline: initOf(second), offlineStarted: second.calls.some((c) => c[0] === "start") });
+  store.clear();
+  writeFileSync(join(dir, "ddc_web_editor_bg.wasm"), "altered");
+  let refused = null;
+  try { await opened("cache_altered", online); } catch (e) { refused = String(e); }
+  out.push({ ...second, name: "wasm_altered", refused, kept: store.size });
+  delete globalThis.caches;
+}
 
 for (const r of out) delete r.raw;
 rmSync(dir, { recursive: true, force: true });
