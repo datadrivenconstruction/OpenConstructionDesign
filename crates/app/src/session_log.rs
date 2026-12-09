@@ -446,7 +446,7 @@ mod tests {
         assert_eq!(w.on_message(WM_CLOSE, 0, 0, true), Some(CloseCause::Message { sent: true }));
         let rm = w.on_message(WM_QUERYENDSESSION, 0, ENDSESSION_CLOSEAPP as isize, true).unwrap();
         assert!(cause_text(&rm, None).contains("Restart Manager"));
-        let off = w.on_message(WM_ENDSESSION, 1, ENDSESSION_LOGOFF as u32 as isize, true).unwrap();
+        let off = w.on_message(WM_ENDSESSION, 1, ENDSESSION_LOGOFF as isize, true).unwrap();
         assert!(cause_text(&off, None).contains("logs off"));
         assert_eq!(w.on_message(WM_ENDSESSION, 0, 0, true), None, "end of session cancelled");
     }
