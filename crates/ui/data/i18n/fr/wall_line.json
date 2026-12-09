@@ -7,5 +7,9 @@
  "opt.wall_offset": "Décalage",
  "opt.wall_offset.tip": "Décalage latéral du mur par rapport à la ligne (positif vers la gauche)",
  "opt.wall_chain": "Chaîne",
- "opt.wall_chain.tip": "Chaque mur commence où le précédent finit"
+ "opt.wall_chain.tip": "Chaque mur commence où le précédent finit",
+ "opt.wall_line.left.short": "Gauche",
+ "opt.wall_line.centre.short": "Centre",
+ "opt.wall_line.right.short": "Droite",
+ "opt.wall_more": "Plus d'options du mur (décalage, chaîne)"
 }

@@ -7,5 +7,9 @@
  "opt.wall_offset": "Nihe",
  "opt.wall_offset.tip": "Seina külgnihe asukohajoonest (positiivne vasakule)",
  "opt.wall_chain": "Jada",
- "opt.wall_chain.tip": "Iga sein algab eelmise lõpust"
+ "opt.wall_chain.tip": "Iga sein algab eelmise lõpust",
+ "opt.wall_line.left.short": "Vasak",
+ "opt.wall_line.centre.short": "Keskel",
+ "opt.wall_line.right.short": "Parem",
+ "opt.wall_more": "Veel seinavalikuid (nihe, ahel)"
 }

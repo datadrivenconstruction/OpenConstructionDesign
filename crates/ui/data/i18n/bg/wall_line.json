@@ -7,5 +7,9 @@
  "opt.wall_offset": "Отместване",
  "opt.wall_offset.tip": "Странично отместване на стената от линията (положително наляво)",
  "opt.wall_chain": "Верига",
- "opt.wall_chain.tip": "Всяка стена започва от края на предишната"
+ "opt.wall_chain.tip": "Всяка стена започва от края на предишната",
+ "opt.wall_line.left.short": "Ляво",
+ "opt.wall_line.centre.short": "Център",
+ "opt.wall_line.right.short": "Дясно",
+ "opt.wall_more": "Още опции на стената (отместване, верига)"
 }
