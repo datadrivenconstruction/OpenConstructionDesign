@@ -833,7 +833,7 @@ fn options_row(ui: &mut egui::Ui, ed: &mut Editor, a: &mut Active, paper: egui::
         // built-in «Family : Type» names read in the interface language; the ids stay English
         let lang = a.cat.lang;
         let names: Vec<String> = a.types.iter().map(|n| crate::fam_label::label(lang, n)).collect();
-        opt_field::pick(ui, "tool_type", &mut a.opts.ty, &names, false);
+        opt_field::pick_type(ui, "tool_type", &mut a.opts.ty, &names);
     }
     let mut grids = false;
     let mut sketch = false;
