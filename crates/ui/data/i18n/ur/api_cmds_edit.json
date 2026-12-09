@@ -30,6 +30,7 @@
  "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
  "api.cmd.set_view_visibility": "کسی ویو میں زمرہ دکھائیں یا چھپائیں",
  "api.cmd.set_view_crop": "کسی ویو کا کراپ ریجن سیٹ کریں یا ہٹائیں",
+ "api.cmd.save_view3d": "کیمرے، انداز اور سیکشن باکس کے ساتھ نام والا 3D منظر محفوظ کریں یا حذف کریں",
  "api.cmd.set_view_props": "ویو کا اسکیل، تفصیل کی سطح، ویو رینج، دور کا کلپ یا ٹیمپلیٹ بدلیں",
  "api.cmd.create_section": "لائن کے ساتھ سیکشن ویو بنائیں",
  "api.cmd.create_views": "سمتوں کے مطابق ایلیویشن یا شیٹ کی نقل بنائیں"

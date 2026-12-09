@@ -30,6 +30,7 @@
  "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
  "api.cmd.set_view_visibility": "Ipakita o itago ang isang kategorya sa isang view",
  "api.cmd.set_view_crop": "Itakda o alisin ang crop region ng isang view",
+ "api.cmd.save_view3d": "Mag-save ng pinangalanang 3D view na may camera, istilo at section box, o burahin ito",
  "api.cmd.set_view_props": "Baguhin ang scale, antas ng detalye, view range, far clip o template ng isang view",
  "api.cmd.create_section": "Gumawa ng section view sa kahabaan ng linya",
  "api.cmd.create_views": "Gumawa ng mga elevation ayon sa direksyon o kopya ng sheet"
