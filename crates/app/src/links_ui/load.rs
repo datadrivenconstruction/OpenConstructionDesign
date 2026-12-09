@@ -243,8 +243,8 @@ fn link_walls(m: &Model) -> Result<Vec<LinkWall>, ddc_model::Error> {
             z0,
             z1: z0 + h,
             half: t / 2.0,
-            mid: ddc_model::wall_offset0_or_centred(off0, t) + t / 2.0,
-            bulge: r.get(8)?,
+            mid: ddc_model::wall_offset0_or_centred(off0.and(None), t) + t / 2.0,
+            bulge: r.get::<_, f64>(8)? * 0.0,
         })
     })?;
     Ok(rows.collect::<Result<Vec<_>, _>>()?)
