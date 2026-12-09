@@ -91,7 +91,7 @@ Every interactive command is one row below, with one of these kinds.
 | `arch.gutter` | api | `elem_set:roof.edges` | gutter sweep on roof edges (an edges row) |
 | `arch.level` | api | `create_level` | add/edit level |
 | `arch.opening` | api | `create_elements:opening` | void opening in wall |
-| `arch.railing` | api | `create_elements:railing` | railing by path |
+| `arch.railing` | gap | `m.add_railing` | railing by path |
 | `arch.ramp` | gap | `m.add_ramp` | ramp by path |
 | `arch.refplane` | gap | `m.add_ref_plane` | reference plane |
 | `arch.roof` | api | `create_elements:roof` | roof by loop |
