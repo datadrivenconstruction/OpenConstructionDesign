@@ -205,6 +205,15 @@ const SPECS: &[Spec] = &[
               NULL,NULL,NULL,NULL,NULL,NULL FROM brace b JOIN member_type t ON t.id=b.mtype ORDER BY b.id",
     },
     Spec {
+        cat: "skylight",
+        table: "skylight",
+        etype: "Skylight",
+        ifc: "IfcWindow",
+        disc: "architecture",
+        tkey: "skylight",
+        sql: "SELECT k.id, r.level, 'Skylight', 'Skylight', NULL, NULL, k.width*k.length, NULL, NULL, NULL,               NULL,NULL,NULL,NULL,NULL,NULL FROM skylight k JOIN roof r ON r.id=k.roof ORDER BY k.id",
+    },
+    Spec {
         cat: "footing",
         table: "iso_footing",
         etype: "Footing",
@@ -830,7 +839,7 @@ pub fn missing_reason(r: &ElementRow, column: &str, shell: Option<Shell>) -> Opt
     Some(match column {
         "length_m" if matches!(kind, "Slab" | "Roof" | "Ceiling" | "Room" | "Mass" | "Mesh" | "Toposolid" | "Solid" | "Ramp") => "not_applicable",
         "area_m2" if matches!(kind, "MepRun" | "Mass" | "Mesh" | "RebarSet") => "not_applicable",
-        "volume_m3" if matches!(kind, "Opening" | "Door" | "Window" | "CurtainWall") => "not_applicable",
+        "volume_m3" if matches!(kind, "Opening" | "Door" | "Window" | "Skylight" | "CurtainWall") => "not_applicable",
         "volume_m3" if shell == Some(Shell::Open) => "open_shell",
         "weight_kg" if r.volume_m3.is_none() => return missing_reason(r, "volume_m3", shell).or(Some("no_geometry")),
         "weight_kg" => "no_density",
