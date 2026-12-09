@@ -15,7 +15,7 @@
  "api.cmd.delete_level": "Xóa cao độ",
  "api.cmd.place_rooms": "Đặt một phòng trong mỗi vùng kín của một cao độ",
  "api.cmd.join_elements": "Nối, tách nối hoặc đổi kiểu nối hình học",
- "api.cmd.repeat_storey": "Repeat a storey onto new levels",
+ "api.cmd.repeat_storey": "Lặp lại một tầng trên các cao độ mới",
  "api.cmd.place_footings": "Đặt móng dưới mọi cột của một cao độ",
  "api.cmd.create_terrain": "Tạo địa hình từ các điểm khảo sát hoặc mặt phẳng dốc",
  "api.cmd.edit_terrain": "Sửa địa hình: thêm, di chuyển hoặc xóa điểm khảo sát, hoặc đặt ranh giới",

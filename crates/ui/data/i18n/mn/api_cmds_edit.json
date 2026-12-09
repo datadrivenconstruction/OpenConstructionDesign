@@ -15,7 +15,7 @@
  "api.cmd.delete_level": "Түвшин устгах",
  "api.cmd.place_rooms": "Түвшний хаагдсан талбай бүрт өрөө байрлуулах",
  "api.cmd.join_elements": "Элементүүдийг холбох, салгах эсвэл холболтын төрлийг солих",
- "api.cmd.repeat_storey": "Repeat a storey onto new levels",
+ "api.cmd.repeat_storey": "Нэг давхрыг шинэ түвшинд давтах",
  "api.cmd.place_footings": "Түвшний багана бүрийн доор суурь байрлуулах",
  "api.cmd.create_terrain": "Хэмжилтийн цэг эсвэл налуу хавтгайгаас рельеф үүсгэх",
  "api.cmd.edit_terrain": "Газрын гадаргууг засах: хэмжилтийн цэг нэмэх, зөөх, устгах эсвэл хилийг тогтоох",
