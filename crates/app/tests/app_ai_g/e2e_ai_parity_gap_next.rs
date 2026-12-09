@@ -5,12 +5,13 @@
 
 use crate::e2e_ai_common::*;
 use crate::e2e_common::{assert_same, count, dump_except};
-use ddc_app::editor::Editor;
+use ddc_app::editor::{Editor, Sel};
+use ddc_app::shell::EditorApp;
 use ddc_app::tools::{arm, Kind};
 use ddc_app::wall_tool::{Event, Key};
 use ddc_geom::component::Hosting;
 use ddc_geom::v2;
-use ddc_model::CompCategory;
+use ddc_model::{CompCategory, PasteOpts, PlaceLevel};
 use ddc_ui::i18n::Lang;
 use serde_json::{json, Value as J};
 
@@ -188,4 +189,50 @@ fn a_light_outside_every_ceiling_says_it_has_no_host() {
 #[test]
 fn a_fixture_outside_every_slab_says_it_has_no_host() {
     unhosted_says_so(&[CompCategory::Plumbing], Hosting::Floor, "slab");
+}
+
+/// Two walls on one level, the level current.
+fn two_walls() -> (Editor, i64, i64) {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let level = add_level(&mut ed, "L1", 0.0);
+    ed.level = level;
+    let a = add_wall(&mut ed, level, (0.0, 0.0), (5.0, 0.0));
+    let b = add_wall(&mut ed, level, (0.0, 4.0), (5.0, 4.0));
+    (ed, a, b)
+}
+
+/// The assistant's Apply of `tool` on the wall `a` of the two walls.
+fn ai_on_first_wall(tool_name: &str, extra: J) -> Editor {
+    let (mut ed, a, _) = two_walls();
+    let mut args = json!({"title": "Edit", "target": {"filter": format!("wall id={a}")}});
+    args.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+    let (mut s, provider) = run(&mut ed, vec![tool(tool_name, args)]);
+    let results = tool_results(&provider);
+    assert_eq!(results.len(), 1, "{results:?}");
+    assert!(!results[0].1, "{}", results[0].0);
+    apply_and_check(&mut s, &mut ed);
+    ed
+}
+
+#[test]
+fn a_cut_made_by_the_ai_matches_the_cut_command() {
+    let ed = ai_on_first_wall("delete_elements", json!({}));
+    let (twin, a, _) = two_walls();
+    let mut app = EditorApp::new(twin, None, "test".into());
+    app.ed.selection = vec![Sel::Wall(a)];
+    assert!(app.run("edit.cut"));
+    assert_eq!(count(&app.ed.model, "wall"), 1, "the cut command removed nothing: {:?}", app.ed.status);
+    assert_same(&dump_except(&ed.model, NOT_MODEL), &dump_except(&app.ed.model, NOT_MODEL), "cut");
+}
+
+#[test]
+fn a_paste_made_by_the_ai_matches_the_paste_command() {
+    let ed = ai_on_first_wall("copy_elements", json!({"offsets": [[0.0, 2.0]]}));
+    let (mut twin, a, _) = two_walls();
+    let level = twin.level;
+    let clip = twin.model.clip_copy_at(&[("wall", a)], level).unwrap();
+    let opts = PasteOpts { dx: 0.0, dy: 2.0, level: PlaceLevel::Base(level) };
+    twin.model.clip_paste(&clip, &opts).unwrap();
+    assert_eq!(count(&twin.model, "wall"), 3, "the paste made no wall");
+    assert_same(&dump_except(&ed.model, NOT_MODEL), &dump_except(&twin.model, NOT_MODEL), "paste");
 }
