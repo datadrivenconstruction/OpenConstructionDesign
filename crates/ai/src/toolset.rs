@@ -391,15 +391,12 @@ fn names_of(kind: &str) -> String {
     v.join(", ")
 }
 
-/// A read question cannot run a script, so its `help` does not list the scripts and blocks;
-/// the topic `all` still does.
+/// A read question cannot run a script, so its `help` does not list the topics; `all` does.
 fn help_for(mode: Mode) -> ToolSchema {
     let mut h = help_schema();
     if mode == Mode::ReadOnly {
-        h.description = format!(
-            "Full description and input of any tool. Topics (ask in any language, the names are English): notes: {}. A topic \"all\" lists every topic with its summary.",
-            names_of("note")
-        );
+        h.description =
+            "Full description and input of any tool. A topic \"all\" lists every topic with its summary.".to_string();
     }
     h
 }
