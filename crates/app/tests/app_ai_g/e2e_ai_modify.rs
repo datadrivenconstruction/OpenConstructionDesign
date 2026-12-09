@@ -379,3 +379,156 @@ fn a_move_the_duct_cannot_follow_is_refused_in_words() {
     assert_eq!(live_hash(&ed.model), before);
     assert!(joined(&ed.model, comp, stub));
 }
+
+/// The fixture with one section, "Cut A", as the browser lists it.
+fn with_section() -> (Editor, i64) {
+    let (mut ed, _) = fixture();
+    let spec = ddc_model::SectionSpec {
+        kind: ddc_model::ViewKind::Section,
+        name: "Cut A".into(),
+        a: (0.0, -1.0),
+        b: (10.0, -1.0),
+        depth: 5.0,
+        far_clip: false,
+    };
+    let id = ed.model.add_view_def(&spec).unwrap();
+    (ed, id)
+}
+
+#[test]
+fn cover_rename_view_matches_the_browser_rename() {
+    let (mut ed, id) = with_section();
+    let before = live_hash(&ed.model);
+    let args = json!({"title": "Rename", "view": format!("section:{id}"), "name": " Cut B "});
+    let (mut s, provider) = run(&mut ed, vec![tool("rename_view", args)]);
+    let results = tool_results(&provider);
+    assert!(!results[0].1, "{}", results[0].0);
+    assert_eq!(live_hash(&ed.model), before, "a draft never touches the model");
+    apply_and_check(&mut s, &mut ed);
+    let (mut twin, tid) = with_section();
+    let mut spec = twin.model.view_def(tid).unwrap();
+    spec.name = "Cut B".into();
+    twin.model.update_view_def(tid, &spec).unwrap();
+    assert_same(&dump_except(&ed.model, NOT_MODEL), &dump_except(&twin.model, NOT_MODEL), "rename_view");
+    assert_eq!(ed.model.view_def(id).unwrap().name, "Cut B");
+    let mut refused = |view: &str, name: &str| {
+        let call = tool("rename_view", json!({"title": "Rename", "view": view, "name": name}));
+        let (_s, provider) = run(&mut ed, vec![call]);
+        let r = tool_results(&provider);
+        assert!(r[0].1, "{}", r[0].0);
+        code_of(&r[0].0)
+    };
+    assert_eq!(refused(&format!("section:{id}"), "Cut B"), ErrorCode::NoEffect);
+    assert_eq!(refused("section:999", "Cut C"), ErrorCode::NotFound);
+    assert_eq!(refused("3d", "Cut C"), ErrorCode::InvalidArgs);
+}
+
+/// A 6 x 0.2 x 3 m box in the "Walls" category: the recognizer reads it as a wall.
+fn with_wall_mesh() -> (Editor, i64) {
+    use ddc_geom::mesh::Mesh;
+    use ddc_geom::v3;
+    let (mut ed, _) = fixture();
+    let mut positions = vec![];
+    for z in [0.0, 3.0] {
+        for (x, y) in [(0.0, 0.0), (6.0, 0.0), (6.0, 0.2), (0.0, 0.2)] {
+            positions.push(v3(x, y, z));
+        }
+    }
+    let triangles = vec![
+        [0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7], [0, 1, 5], [0, 5, 4],
+        [1, 2, 6], [1, 6, 5], [2, 3, 7], [2, 7, 6], [3, 0, 4], [3, 4, 7],
+    ];
+    let mesh = Mesh { face_of: vec![0; triangles.len()], positions, triangles };
+    let id = ed.model.add_mesh(Some(ed.level), "Walls", "W", &mesh).unwrap();
+    (ed, id)
+}
+
+/// What the conversion window does with its default ticks.
+fn convert_like_the_window(m: &mut Model, id: i64, keep: bool) {
+    let best = m
+        .recognize_mesh(id, None)
+        .unwrap()
+        .into_iter()
+        .filter(|c| c.consistent && c.confidence >= 0.6)
+        .max_by(|a, b| a.confidence.total_cmp(&b.confidence))
+        .expect("the box reads as a wall");
+    m.convert_meshes(&[(id, best.fit)], keep).unwrap();
+}
+
+#[test]
+fn cover_convert_meshes_matches_the_conversion_window() {
+    for keep in [true, false] {
+        let (mut ed, id) = with_wall_mesh();
+        let walls = |m: &Model| -> i64 { m.sql().query_row("SELECT count(*) FROM wall", [], |r| r.get(0)).unwrap() };
+        let walls_before = walls(&ed.model);
+        let before = live_hash(&ed.model);
+        let args = json!({"title": "Convert", "meshes": [format!("mesh:{id}")], "keep_source": keep});
+        let (mut s, provider) = run(&mut ed, vec![tool("convert_meshes", args)]);
+        let results = tool_results(&provider);
+        assert!(!results[0].1, "{}", results[0].0);
+        assert_eq!(live_hash(&ed.model), before, "a draft never touches the model");
+        apply_and_check(&mut s, &mut ed);
+        let (mut twin, tid) = with_wall_mesh();
+        convert_like_the_window(&mut twin.model, tid, keep);
+        assert_same(&dump_except(&ed.model, NOT_MODEL), &dump_except(&twin.model, NOT_MODEL), "convert_meshes");
+        assert_eq!(walls(&ed.model), walls_before + 1);
+        assert_eq!(ed.model.mesh_info(id).is_ok(), keep, "the source stays only when asked");
+    }
+    // no list: every mesh of the model
+    let (mut ed, _) = with_wall_mesh();
+    let (mut s, provider) = run(&mut ed, vec![tool("convert_meshes", json!({"title": "Convert all"}))]);
+    assert!(!tool_results(&provider)[0].1);
+    apply_and_check(&mut s, &mut ed);
+    // refusals in words: a mesh that is not there, a sureness that nothing reaches, no mesh at all
+    let refused = |ed: &mut Editor, args: J| {
+        let (_s, provider) = run(ed, vec![tool("convert_meshes", args)]);
+        let r = tool_results(&provider);
+        assert!(r[0].1, "{}", r[0].0);
+        code_of(&r[0].0)
+    };
+    let (mut ed, id) = with_wall_mesh();
+    assert_eq!(refused(&mut ed, json!({"title": "c", "meshes": [id + 50]})), ErrorCode::NotFound);
+    assert_eq!(refused(&mut ed, json!({"title": "c", "min_confidence": 0.1})), ErrorCode::InvalidArgs);
+    let (mut none, _) = fixture();
+    assert_eq!(refused(&mut none, json!({"title": "c"})), ErrorCode::NoEffect);
+}
+
+#[test]
+fn cover_join_geometry_matches_the_model_join_unjoin_and_cut() {
+    let call = |action: &str| with_ids(json!({"title": action, "action": action, "first": "wall:1", "second": "wall:3"}));
+    same_as_ui("join_geometry", call("join"), |m, [a, _, c]| m.join_geometry(("wall", a), ("wall", c)).unwrap());
+    same_as_ui("join_geometry", call("cut"), |m, [a, _, c]| m.cut_geometry(("wall", a), ("wall", c)).unwrap());
+    // an unjoin takes a joined pair apart
+    let joined = || {
+        let (mut ed, ids) = fixture();
+        ed.model.join_geometry(("wall", ids[0]), ("wall", ids[2])).unwrap();
+        (ed, ids)
+    };
+    let (mut ed, ids) = joined();
+    let joins = ed.model.joins().unwrap().len();
+    assert!(joins > 0);
+    let before = live_hash(&ed.model);
+    let (mut s, provider) = run(&mut ed, vec![tool("join_geometry", call("unjoin"))]);
+    let results = tool_results(&provider);
+    assert!(!results[0].1, "{}", results[0].0);
+    assert_eq!(live_hash(&ed.model), before, "a draft never touches the model");
+    apply_and_check(&mut s, &mut ed);
+    let (mut twin, _) = joined();
+    twin.model.unjoin_geometry(("wall", ids[0]), ("wall", ids[2])).unwrap();
+    assert_same(&dump_except(&ed.model, NOT_MODEL), &dump_except(&twin.model, NOT_MODEL), "unjoin");
+    assert_eq!(ed.model.joins().unwrap().len(), joins - 1, "the pair is no longer joined");
+    // refusals leave the model alone: not joined, the same element twice, a new element
+    let (mut ed, _) = fixture();
+    let before = live_hash(&ed.model);
+    for args in [
+        call("unjoin"),
+        json!({"title": "j", "action": "join", "first": "wall:1", "second": "wall:1"}),
+        json!({"title": "j", "action": "join", "first": "wall:1", "second": "wall:n1"}),
+        json!({"title": "j", "action": "join", "first": "wall:1", "second": "nothing:3"}),
+    ] {
+        let (_s, provider) = run(&mut ed, vec![tool("join_geometry", args.clone())]);
+        let r = tool_results(&provider);
+        assert!(r[0].1, "{args}: {}", r[0].0);
+    }
+    assert_eq!(live_hash(&ed.model), before);
+}
