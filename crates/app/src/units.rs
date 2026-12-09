@@ -1243,4 +1243,36 @@ mod tests {
         assert_eq!(other, DecimalMark::Comma);
         assert_eq!(std::thread::spawn(ui_decimal_mark).join().unwrap(), DecimalMark::Point);
     }
+    /// One place names the length unit of a field (`unit_label_in`): no file picks "mm" for
+    /// metric and nothing for imperial by hand. Every offender is listed at once.
+    #[test]
+    fn the_length_unit_of_a_field_comes_from_one_function() {
+        fn walk(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+            for e in std::fs::read_dir(dir).unwrap().flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    walk(&p, out);
+                } else if p.extension().is_some_and(|x| x == "rs") {
+                    out.push(p);
+                }
+            }
+        }
+        let mut files = vec![];
+        walk(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut files);
+        let mut offenders = vec![];
+        for f in files.iter().filter(|f| !f.ends_with("units.rs")) {
+            let src = std::fs::read_to_string(f).unwrap();
+            let lines: Vec<&str> = src.lines().collect();
+            for (i, l) in lines.iter().enumerate() {
+                let by_hand = l.contains("Units::Metric =>") && l.contains("\"unit_fmt.unit.mm\"");
+                let none_for_imperial = lines.get(i + 1).is_some_and(|n| {
+                    n.contains("Units::Imperial =>") && (n.contains("=> \"\"") || n.contains("String::new()"))
+                });
+                if by_hand && none_for_imperial {
+                    offenders.push(format!("{}:{}", f.file_name().unwrap().to_string_lossy(), i + 1));
+                }
+            }
+        }
+        assert!(offenders.is_empty(), "use units::unit_label_in: {offenders:?}");
+    }
 }

@@ -591,10 +591,7 @@ fn plane_fields(ui: &mut egui::Ui, st: &mut Win, units: Units, loc: Loc) {
                 kit::len_field(ui, &th, salt, &mut v, units, PLANE_LO, PLANE_HI, loc.ru, lid, &name)
             });
             // feet and inches carry their marks in the text; metric shows mm after it
-            let unit = match units {
-                Units::Metric => crate::tr_str(loc.ru, "unit_fmt.unit.mm"),
-                Units::Imperial => "",
-            };
+            let unit = crate::units::unit_label_in(units, crate::flag_lang(loc.ru));
             if !unit.is_empty() {
                 ui.weak(unit);
             }
