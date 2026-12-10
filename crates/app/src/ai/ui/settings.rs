@@ -2021,6 +2021,15 @@ mod tests {
     }
 
     #[test]
+    fn opening_settings_on_a_local_connection_probes_nothing() {
+        let mut p = connect::blank_profile("l".into(), "L".into());
+        simple::LocalServer::ALL[0].apply(&mut p, "local-model");
+        let (st, _) = settings_spans(vec![p]);
+        assert!(st.settings.detect_job.is_none(), "no loopback probe before the user asks");
+        assert!(st.settings.found.is_none());
+    }
+
+    #[test]
     fn a_new_user_opens_the_simple_page_with_only_a_provider_to_pick() {
         let cat = ddc_ui::Catalog::new(ddc_ui::Lang::En);
         let (st, spans) = settings_spans(vec![]);
