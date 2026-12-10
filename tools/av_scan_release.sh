@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 # Scan the packages of a GitHub release with ClamAV (and VirusTotal when VT_API_KEY is set)
 # and upload AV-SCAN.txt to the release. Needs: gh, clamav, jq, curl, sha256sum.
 # Usage: tools/av_scan_release.sh <tag> [repo]     env: GH_TOKEN, VT_API_KEY (optional)
