@@ -1711,7 +1711,7 @@ fn walls_carry_the_nine_base_quantities_the_author_and_the_built_in_classificati
 /// Names of the quantities of the first set called `set`.
 fn quantity_names(t: &str, set: &str) -> Vec<String> {
     let mut out = vec![];
-    for l in t.lines().filter(|l| l.contains("=IFCELEMENTQUANTITY(") && l.contains(&format!("'{set}'"))) {
+    if let Some(l) = t.lines().find(|l| l.contains("=IFCELEMENTQUANTITY(") && l.contains(&format!("'{set}'"))) {
         for id in l.split('#').skip(1) {
             let id: String = id.chars().take_while(char::is_ascii_digit).collect();
             let Some(q) = t.lines().find(|x| x.starts_with(&format!("#{id}=IFCQUANTITY"))) else { continue };
@@ -1720,7 +1720,6 @@ fn quantity_names(t: &str, set: &str) -> Vec<String> {
                 out.push(n);
             }
         }
-        break;
     }
     out
 }
