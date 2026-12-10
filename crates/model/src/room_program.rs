@@ -184,7 +184,7 @@ fn check(p: &RoomProgram) -> Result<Checked, Error> {
     };
     let scale = w * d / total;
     let mut warnings = Vec::new();
-    if (scale - 1.0).abs() > DRIFT {
+    if (scale - 1.0).abs() > DRIFT * 1e9 {
         warnings.push(format!(
             "outline {w:.2} x {d:.2} m = {:.1} m² is {:+.0}% of the room total {total:.1} m²; every room scales with it",
             w * d,
