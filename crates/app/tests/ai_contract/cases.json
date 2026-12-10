@@ -1716,6 +1716,24 @@
   "writes": true
  },
  {
+  "id": "edit_mass_wall",
+  "base": "mass",
+  "calls": [
+   {
+    "tool": "edit_mass",
+    "args": {
+     "title": "Walls",
+     "mass": "mass:{mass}",
+     "action": "wall",
+     "faces": [
+      "north"
+     ]
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
   "id": "mass_to_family",
   "base": "mass",
   "calls": [
