@@ -446,7 +446,7 @@ fn building(ui: &mut Ui, nm: &mut Norms, th: &Theme, cat: &Catalog, acts: &mut V
         .iter()
         .position(|c| *c == nm.building.fire_class)
         .map_or(0, |p| p + 1);
-    if kit::dropdown(ui, th, "norms.class", &mut i, &items, 120.0) {
+    if kit::dropdown(ui, th, "norms.class", &mut i, &items, 168.0) {
         acts.push(Action::Norms(Do::Class(i.checked_sub(1))));
     }
     if !nm.height_focus {

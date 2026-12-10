@@ -253,7 +253,7 @@ pub fn tab(
                 ui.separator();
                 super::ids::section(ui, &mut st.checks.ids, cx, acts, hot);
                 ui.separator();
-                view(ui, &st.checks, cx.th, cx.cat, units::active_units(), acts, hot)
+                view(ui, &st.checks, cx.th, cx.cat, units::active_units(), acts, hot, true)
             })
             .inner;
         if run {
@@ -282,7 +282,22 @@ pub fn tab(
         units::active_units(),
         acts,
         hot,
+        true,
     ) {
+        st.checks.run_on(cx.ed);
+    }
+}
+
+/// The tab for a parent that scrolls: the sections and the findings in one column, no scroll
+/// area of their own.
+pub fn flat(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>, hot: &mut Option<Vec<ElKey>>) {
+    super::requirements::section(ui, &mut st.checks.reqs, cx, acts, hot);
+    ui.separator();
+    super::norms::section(ui, &mut st.checks.norms, cx, acts, hot);
+    ui.separator();
+    super::ids::section(ui, &mut st.checks.ids, cx, acts, hot);
+    ui.separator();
+    if view(ui, &st.checks, cx.th, cx.cat, units::active_units(), acts, hot, false) {
         st.checks.run_on(cx.ed);
     }
 }
@@ -301,6 +316,7 @@ fn view(
     u: Units,
     acts: &mut Vec<Action>,
     hot: &mut Option<Vec<ElKey>>,
+    scroll: bool,
 ) -> bool {
     if !ch.ran {
         return kit::empty_state(
@@ -340,23 +356,25 @@ fn view(
             );
         }
     }
-    egui::ScrollArea::vertical()
-        .auto_shrink([false, false])
-        .show(ui, |ui| {
-            for sev in [Severity::Error, Severity::Warning, Severity::Info] {
-                let group: Vec<&Finding> =
-                    ch.findings.iter().filter(|f| f.severity == sev).collect();
-                if group.is_empty() {
-                    continue;
-                }
-                let title = format!("{} ({})", cat.t(section_key(sev)), group.len());
-                kit::section_title(ui, th, &title);
-                for f in group {
-                    row(ui, th, cat, u, f, acts, hot);
-                    ui.add_space(space::XS);
-                }
+    let mut list = |ui: &mut Ui| {
+        for sev in [Severity::Error, Severity::Warning, Severity::Info] {
+            let group: Vec<&Finding> = ch.findings.iter().filter(|f| f.severity == sev).collect();
+            if group.is_empty() {
+                continue;
             }
-        });
+            let title = format!("{} ({})", cat.t(section_key(sev)), group.len());
+            kit::section_title(ui, th, &title);
+            for f in group {
+                row(ui, th, cat, u, f, acts, hot);
+                ui.add_space(space::XS);
+            }
+        }
+    };
+    if scroll {
+        egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| list(ui));
+    } else {
+        list(ui);
+    }
     run
 }
 
@@ -678,7 +696,7 @@ mod tests {
                 th.apply(ctx);
                 egui::CentralPanel::default().show(ctx, |ui| {
                     let mut hot = None;
-                    run = view(ui, ch, &th, &cat, Units::Metric, &mut acts, &mut hot);
+                    run = view(ui, ch, &th, &cat, Units::Metric, &mut acts, &mut hot, true);
                 });
             });
         }

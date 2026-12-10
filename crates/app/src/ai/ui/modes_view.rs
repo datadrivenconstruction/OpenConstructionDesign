@@ -210,7 +210,7 @@ fn work(
                     counters(ui, cx, n);
                     ui.add_space(space::XS);
                 }
-                checks::tab(ui, st, cx, acts, hot);
+                checks::flat(ui, st, cx, acts, hot);
             });
         } else {
             setup(ui, cx, acts);
