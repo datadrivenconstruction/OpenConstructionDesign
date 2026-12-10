@@ -13760,7 +13760,7 @@
           }
         ]
       },
-      "summary": "Plan: copies of a door or window along its wall,: count in all, equal spacing between the end margins or a fixed spacing. A slot past the wall end or on another opening stays empty. For an opening already in a distribution it sets the new count and spacing. `created` lists the new openings.",
+      "summary": "Plan: copies of a door or window along its wall,: count in all, equal spacing between the end margins or a fixed spacing. A slot past the wall end or on another opening stays empty. An opening already in a distribution gets the new count and spacing. `created` lists the new openings.",
       "surface": "all",
       "text": "api.cmd.distribute_openings",
       "version": 1
@@ -17353,7 +17353,7 @@
           }
         ]
       },
-      "summary": "Plan: heating and cooling load of every room (or the listed ones) from its walls, windows, roof, ground, outdoor air and people at the design temperatures; written as room parameters Heating load, Cooling load, Heating load per area, Outdoor air. Missing outdoor temperatures: no_effect.",
+      "summary": "Plan: heating and cooling load of every room (or the listed ones) from walls, windows, roof, ground, outdoor air and people at the design temperatures; written as room parameters Heating load, Cooling load, Heating load per area, Outdoor air. Missing outdoor temperatures: no_effect.",
       "surface": "all",
       "text": "api.cmd.room_loads",
       "version": 1
@@ -17664,7 +17664,7 @@
           }
         ]
       },
-      "summary": "Plan: set how a material looks in 3D: a library class (look), a colour #RRGGBB, a built-in texture with its tile in metres, and surface values roughness, metallic, opacity and ior. A new name becomes a project material. Assign it to elements by name in layers, create_geometry parts and fields. Already so: no_effect.",
+      "summary": "Plan: set how a material looks in 3D: a library class (look), a colour #RRGGBB, a built-in texture with its tile in metres, and surface values roughness, metallic, opacity and ior. A new name becomes a project material. Assign it by name in layers, create_geometry parts and fields. Already so: no_effect.",
       "surface": "all",
       "text": "api.cmd.set_material",
       "version": 2
@@ -17816,7 +17816,7 @@
           }
         ]
       },
-      "summary": "Plan: a revision cloud around a change in a plan, section or drafting view, marked with a revision of the project's list. It prints on every sheet showing the view, and that sheet's revision table lists it. An unknown revision is refused with the names there are.",
+      "summary": "Plan: a revision cloud around a change in a plan, section or drafting view, marked with a revision of the project's list. It prints on every sheet showing the view, and that sheet's revision table lists it. An unknown revision is refused, naming the known ones.",
       "surface": "all",
       "text": "api.cmd.add_revision_cloud",
       "version": 1
@@ -22377,7 +22377,7 @@
           }
         ]
       },
-      "summary": "Plan: route a whole network from a source to target connectors. The router keeps clear of structure and other runs, cuts sleeves and slab holes, gives drains their fall, sizes every piece by flow and adds the fittings. Replies with the metrics of three variants. State the intent: never hand-place points. Air ducts: friction_pa_m sizes by equal friction and the metrics carry the critical path loss.",
+      "summary": "Plan: route a whole network from a source to target connectors. The router keeps clear of structure and other runs, cuts sleeves and slab holes, gives drains their fall, sizes every piece by flow and adds the fittings. Replies with metrics of three variants. State the intent: never hand-place points. Air ducts: friction_pa_m sizes by equal friction and the metrics carry the critical path loss.",
       "surface": "all",
       "text": "api.cmd.route_mep",
       "version": 4
