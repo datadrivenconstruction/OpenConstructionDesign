@@ -2825,7 +2825,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("convert_meshes", "Plan: turn imported meshes into native elements by their best fit; the rest stay meshes.", convert_meshes).plan_item().with_effect(Effect::Overwrites),
     propose(CREATE_VIEWS, CREATE_VIEWS_HELP, create_views).plan_item(),
     propose("set_value_source", "Plan: record where a value comes from: link, page, quote, confidence 0..1, attached document; clear removes it. Needs url, quote or attachment. In a family text use the source statement instead.", set_value_source).plan_item().with_effect(Effect::Overwrites),
-    propose("author_scene", AUTHOR_SCENE_HELP, author_scene).plan_item().at_version(2),
+    propose("author_scene", AUTHOR_SCENE_HELP, author_scene).plan_item().at_version(3),
     propose("place_rooms", "Plan: a room in every closed wall region of a level that has no room yet; numbers continue the level's sequence; kind sets the room kind. None free: no_effect.", place_rooms).plan_item().at_version(2),
     propose("create_room", CREATE_ROOM_HELP, create_room).plan_item().at_version(2),
     propose("annotate_plans", "Plan: dimension and tag floor plans: chains along the outer walls with openings, axes and overall sizes (a rerun replaces them), and a tag on every untagged room, door and window, clear of walls and other tags, with a leader when moved. Nothing new: no_effect. Printed sheets: create_drawing_set.", annotate_plans).plan_item(),

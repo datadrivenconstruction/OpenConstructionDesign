@@ -16247,7 +16247,6 @@
                   "type": "number"
                 },
                 "height": {
-                  "description": "Storey height m",
                   "type": "number"
                 },
                 "mode": {
@@ -16260,7 +16259,7 @@
                   "type": "string"
                 },
                 "stair": {
-                  "description": "[x0,y0,x1,y1] m: stair up to the next level, foot x0,y0, climbing to x1,y1",
+                  "description": "[x0,y0,x1,y1]: stair foot to top",
                   "items": {
                     "type": "number"
                   },
@@ -16275,6 +16274,10 @@
             },
             "maxItems": 16,
             "type": "array"
+          },
+          "program": {
+            "description": "Rooms first: {level,rooms:[{name,area}],adjacent:[[a,b]],entry,width,depth} -> rooms, walls, doors",
+            "type": "object"
           },
           "roofs": {
             "items": {
@@ -16307,7 +16310,7 @@
                   "type": "array"
                 },
                 "slope": {
-                  "description": "Degrees, default 30",
+                  "description": "deg, default 30",
                   "type": "number"
                 }
               },
@@ -16667,10 +16670,10 @@
           }
         ]
       },
-      "summary": "Plan: a building or part, one undo step. Levels by name: existing merges (mode replace clears it), new needs elevation. Items name their level, default the only one given. Room outlines are wall axes, neighbours share them; door/window on edge i (point i to i+1), offset = centre from point i. Checked first; a problem writes nothing.",
+      "summary": "Plan: building or part, one undo. Levels by name: existing merges (replace clears), new needs elevation. Items default to the only level. Room outlines are wall axes shared by neighbours; door/window on edge i (i to i+1), offset = centre from i. Any problem writes nothing.",
       "surface": "all",
       "text": "api.cmd.author_scene",
-      "version": 2
+      "version": 3
     },
     {
       "destructive": false,
