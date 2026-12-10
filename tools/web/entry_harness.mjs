@@ -25,6 +25,9 @@ export class WebEditor {
   set_locale(l) { this.#c("set_locale", l); }
   set_project_name(n) { this.#c("set_project_name", n); }
   set_theme(t) { this.#c("set_theme", t); }
+  set_hosted(on) { this.#c("set_hosted", on); }
+  run_command(id) { this.#c("run_command", id); if (id === "edit.undo") this.undo = false; return true; }
+  undo_state() { if (this.frame) throw new Error("editor not started"); return JSON.stringify({ undo: !!this.undo, redo: false }); }
   select_keys(j) { this.#c("select_keys", j); return JSON.parse(j).length; }
   allow_touch_edit(on) { this.#c("allow_touch_edit", on); }
   touch_sheet() { return JSON.stringify(this.sheet ?? { n: 0, remark: null, rows: [] }); }
@@ -831,6 +834,26 @@ out.push(await run(mount, "draft_changed", 1400, async ({ h, ed, posted, el, las
   h.unmount();
   return { notes };
 }, { __DDC_RETRY_MS: 200 }));
+
+out.push(await run(mount, "hosted", 1400, async ({ h, ed, posted }) => {
+  h.post({ ...open("edit", false), ui: { title_bar: false } });
+  await answerFiles(h, posted, 0);
+  ed.undo = true; ed.rev = 2; ed.frame = true; ed.change(2); ed.frame = false;
+  await sleep(5);
+  h.post({ bridge: 1, type: "command", id: "edit.undo" });
+  await sleep(5);
+  h.unmount();
+  return {};
+}));
+
+out.push(await run(mount, "own_bar", 1400, async ({ h, posted }) => {
+  h.post(open("edit", false));
+  await answerFiles(h, posted, 0);
+  h.post({ bridge: 1, type: "command", id: "edit.undo" });
+  await sleep(5);
+  h.unmount();
+  return {};
+}));
 
 for (const r of out) delete r.raw;
 rmSync(dir, { recursive: true, force: true });

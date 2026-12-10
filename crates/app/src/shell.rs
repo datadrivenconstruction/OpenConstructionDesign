@@ -1326,7 +1326,7 @@ impl EditorApp {
             self.quick.menu = None;
         }
 
-        if shown.title {
+        if shown.title && !self.chrome.hosted {
             self.panel_title(ctx, &mut fire);
         }
         if ws.surface == Surface::Ribbon {
