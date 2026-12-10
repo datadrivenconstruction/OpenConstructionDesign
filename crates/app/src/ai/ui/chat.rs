@@ -2500,3 +2500,22 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod prompt_icon_tests {
+    /// Example prompts may show their subject (a door, a shed roof, a type swap, "why"), never a
+    /// command picture with another meaning: the Home 3D camera is not "build a house".
+    #[test]
+    fn example_prompts_do_not_borrow_unrelated_command_icons() {
+        let subject = ["check-mark", "swap-type", "spark-why", "door", "roof-shed", "spark", "ai-build"];
+        let keys = ["ai.suggest.check", "ai.suggest.replace", "ai.prompt.explain", "ai.suggest.count", "ai.start.ex1", "ai.start.ex2", "ai.other"];
+        let names = ddc_ui::icons::names();
+        let bad: Vec<String> = keys
+            .iter()
+            .map(|k| (*k, super::prompt_icon(k)))
+            .filter(|(_, i)| !subject.contains(i) || !names.contains(i))
+            .map(|(k, i)| format!("{k}={i}"))
+            .collect();
+        assert!(bad.is_empty(), "example prompts with an unrelated icon: {bad:?}");
+    }
+}
