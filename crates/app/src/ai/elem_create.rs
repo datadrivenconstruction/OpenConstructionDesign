@@ -45,7 +45,7 @@ const KINDS: &[(&str, &[&str])] = &[
     (
         "anno",
         &[
-            "kind", "at", "text", "points", "closed", "ring", "holes", "fill", "boundary", "gray", "deg", "step_mm", "mark",
+            "kind", "at", "text", "points", "closed", "ring", "holes", "fill", "boundary", "gray", "deg", "step_mm", "cross", "mark",
             "def", "to", "rotation", "flip", "head",
         ],
     ),
@@ -99,7 +99,7 @@ pub fn fields(word: &str) -> Option<J> {
         "anno" => &[
             "kind text|line|region|cloud|detail|spot_elev|spot_coord (text), drawn in the plan of the level",
             "text: at [x,y], text", "line: points [[x,y],...], closed",
-            "region: ring, holes, fill solid|mask|hatch (solid), gray 0-255 (128), deg (45), step_mm (2), boundary",
+            "region: ring, holes, fill solid|mask|hatch (hatch), gray 0-255 (180), deg (45), step_mm (2), cross (false), boundary (true)",
             "cloud: ring, mark",
             "detail: def (detail component name or id, default the first), at [x,y]; a fixed one: rotation degrees (0); a stretched or repeated one: to [x,y], its end; flip",
             "spot_elev, spot_coord: at [x,y] the point, head [x,y] where the label sits",
@@ -377,16 +377,16 @@ fn anno(m: &Model, o: &J) -> Result<AnnoShape, Error> {
         "region" => {
             let mut all = vec![outline("ring")?];
             all.extend(rings(&o["holes"]).map_err(Error::Invalid)?);
-            let fill = match word(o, "fill", "solid")? {
+            let fill = match word(o, "fill", "hatch")? {
                 "solid" => RegionFill::Solid {
-                    gray: u8::try_from(whole(o, "gray", 128)?)
+                    gray: u8::try_from(whole(o, "gray", 180)?)
                         .map_err(|_| Error::Invalid("gray is 0 to 255".into()))?,
                 },
                 "mask" => RegionFill::Mask,
                 "hatch" => RegionFill::Hatch {
                     deg: f(o, "deg", 45.0).map_err(Error::Invalid)?,
                     step_mm: pos(o, "step_mm", 2.0).map_err(Error::Invalid)?,
-                    cross: false,
+                    cross: o["cross"].as_bool().unwrap_or(false),
                 },
                 w => return Err(unknown("fill", w, "solid, mask, hatch")),
             };

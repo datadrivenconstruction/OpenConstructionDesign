@@ -1107,6 +1107,17 @@ pub(crate) fn test_opts(def: Option<i64>, rot_deg: f64, flip: bool) {
     });
 }
 
+/// The region tool's fill options, as its tool bar sets them: 0 solid, 1 mask, 2 hatch.
+#[cfg(test)]
+pub(crate) fn test_region_opts(fill: u8, deg: f64, step_mm: f64, cross: bool) {
+    with(|s| {
+        s.opts.fill = fill;
+        s.opts.deg = deg;
+        s.opts.step_mm = step_mm;
+        s.opts.cross = cross;
+    });
+}
+
 /// A spot elevation or coordinate: its point and where its label sits.
 pub fn spot_shape(elev: bool, at: P, head: P) -> AnnoShape {
     let kind = if elev { SpotKind::Elevation } else { SpotKind::Coordinate };
