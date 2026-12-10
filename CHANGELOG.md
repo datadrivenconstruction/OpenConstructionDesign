@@ -3,6 +3,20 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 1.7.6 (2026-12-10)
+
+### AI
+- The assistant checks a house it built in one request: room sizes, stair riser, going and headroom, a stair to every storey with rooms.
+- A house can start from a room program: rooms first, then the storey layout.
+- 17 more model edits have an assistant tool, among them repeat_storey: one storey copied onto new levels as Paste to levels does.
+- AI panel: one primary button per state, clear icons for composer, header and steps, state marks that screen readers announce.
+
+### Fixes
+- Quieter start: file associations and the ERP link go through the registry API (no reg.exe), and the automatic update check waits 60 s after the first frame.
+
+### Release
+- Every release package is scanned with ClamAV; the result is attached as AV-SCAN.txt.
+
 ## 1.7.5 (2026-12-10)
 
 ### ERP

@@ -1,5 +1,10 @@
 # What's new
 
+## 1.7.6
+- The assistant checks a house it built: room sizes, stair steps and a stair to every storey; a house can start from a room program (rooms first).
+- 17 more model edits work through the assistant, among them copying a storey onto new levels; a redesigned AI panel with one main button per state, clear icons and screen-reader labels.
+- A quieter start: no reg.exe, the update check waits 60 s; every release is scanned with ClamAV.
+
 ## 1.7.5
 - In the ERP the editor opens in full under one top bar; its AI chat uses the ERP's AI settings.
 - New assistant tools for views, meshes, joins and outlines; a layout check for rooms, doors and stairs.
