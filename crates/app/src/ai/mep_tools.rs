@@ -285,13 +285,15 @@ fn place_fixtures(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
             Some(ddc_geom::component::Hosting::Floor) => {
                 match host_under(&c.ed.model, "slab", level, (x, y)) {
                     Some(id) => place.host = ddc_model::CompHost::Floor(id),
-                    None => unhosted.push(no_host(&family, "slab", level, (x, y))),
+                    None if level_has(&c.ed.model, "slab", level) => unhosted.push(no_host(&family, "slab", level, (x, y))),
+                    None => {}
                 }
             }
             Some(ddc_geom::component::Hosting::Ceiling) => {
                 match host_under(&c.ed.model, "ceiling", level, (x, y)) {
                     Some(id) => place.host = ddc_model::CompHost::Ceiling(id),
-                    None => unhosted.push(no_host(&family, "ceiling", level, (x, y))),
+                    None if level_has(&c.ed.model, "ceiling", level) => unhosted.push(no_host(&family, "ceiling", level, (x, y))),
+                    None => {}
                 }
             }
             _ => {}
@@ -330,6 +332,12 @@ fn no_host(family: &str, table: &str, level: i64, at: (f64, f64)) -> String {
         "{family} has no host: no {table} of level {level} holds [{}, {}], so it was placed free; give at inside a {table}, or create the {table} first and place it again",
         at.0, at.1
     )
+}
+
+/// A level with no slab (or ceiling) at all has nothing to host on: the fixture is placed free, unremarked.
+fn level_has(m: &Model, table: &str, level: i64) -> bool {
+    let q = format!("SELECT 1 FROM {table} WHERE level=?1 LIMIT 1");
+    m.sql().query_row(&q, [level], |_| Ok(())).is_ok()
 }
 
 /// The first slab or ceiling of the level whose outline holds the point.
