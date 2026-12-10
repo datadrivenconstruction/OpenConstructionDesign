@@ -34,7 +34,6 @@
  "api.cmd.generate_block": "Gebäudeblock auf Grundstücken mit gemeinsamen Grundstücksregeln planen",
  "api.cmd.measure_save": "Messung in einer Ansicht speichern",
  "api.cmd.edit_mass": "Einer Masse einen Verlaufsschritt hinzufügen: Ziehen, Entwurf, Schale, Verrundung, Fase, Versatz oder Teilen",
- "api.cmd.mass_to_elements": "Wände, Vorhangfassaden, Decken, Dächer oder Anstrich aus einer Masse erzeugen",
  "api.cmd.mass_to_family": "Bauteilfamilie aus dem Verlauf einer Masse erstellen",
  "api.cmd.add_revision_cloud": "Revisionswolke",
  "api.cmd.set_view_props": "Maßstab, Detailgrad, Ansichtsbereich, ferne Begrenzung oder Vorlage einer Ansicht ändern",

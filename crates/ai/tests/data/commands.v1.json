@@ -2613,12 +2613,12 @@
             "type": "string"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -4560,12 +4560,12 @@
             ]
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -4754,7 +4754,7 @@
             ]
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
@@ -4763,7 +4763,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -4905,12 +4905,12 @@
             ]
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -5060,12 +5060,12 @@
             "type": "number"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -5364,12 +5364,12 @@
             "type": "number"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           },
@@ -5561,12 +5561,12 @@
             ]
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -5731,12 +5731,12 @@
             "type": "string"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -5888,7 +5888,7 @@
             "type": "string"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
@@ -5897,7 +5897,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -6065,12 +6065,12 @@
             "type": "object"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -6192,12 +6192,12 @@
             "type": "object"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -6328,12 +6328,12 @@
             "type": "array"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -6469,12 +6469,12 @@
             "type": "string"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -6565,12 +6565,12 @@
             "type": "integer"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -7510,12 +7510,12 @@
             "type": "object"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -7605,12 +7605,12 @@
             "type": "string"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -7750,12 +7750,12 @@
             "type": "array"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -7895,12 +7895,12 @@
             "type": "object"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -8150,12 +8150,12 @@
             "type": "object"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -8279,12 +8279,12 @@
             "type": "array"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -8411,12 +8411,12 @@
             "type": "array"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -8492,7 +8492,7 @@
         "additionalProperties": false,
         "properties": {
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           }
@@ -8837,7 +8837,7 @@
             "type": "integer"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
@@ -8861,7 +8861,7 @@
             "type": "array"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -9508,7 +9508,7 @@
             "type": "number"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
@@ -9517,7 +9517,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -9626,12 +9626,12 @@
             "type": "string"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -11134,12 +11134,12 @@
             "type": "number"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           },
@@ -11362,7 +11362,7 @@
             "type": "object"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
@@ -11389,7 +11389,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -11544,12 +11544,12 @@
             ]
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -11750,12 +11750,12 @@
             ]
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -11960,12 +11960,12 @@
             ]
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -12175,12 +12175,12 @@
             ]
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -12386,12 +12386,12 @@
             ]
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -12619,12 +12619,12 @@
             ]
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -12826,12 +12826,12 @@
             ]
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -13035,7 +13035,7 @@
             ]
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
@@ -13048,7 +13048,7 @@
             "type": "array"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -13193,12 +13193,12 @@
             "type": "array"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -13333,7 +13333,7 @@
             "type": "array"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
@@ -13351,7 +13351,7 @@
             "type": "array"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -13485,7 +13485,7 @@
             "type": "array"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
@@ -13503,7 +13503,7 @@
             "type": "array"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -13647,12 +13647,12 @@
             "type": "number"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -13845,12 +13845,12 @@
             ]
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -14044,12 +14044,12 @@
             ]
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -14245,12 +14245,12 @@
             ]
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -14448,12 +14448,12 @@
             ]
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -14582,12 +14582,12 @@
             "type": "string"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -14721,12 +14721,12 @@
             "type": "string"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -14850,12 +14850,12 @@
             "type": "string"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -15018,7 +15018,7 @@
             ]
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
@@ -15028,7 +15028,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -15171,12 +15171,12 @@
             "type": "boolean"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -15301,12 +15301,12 @@
             "type": "string"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -15444,12 +15444,12 @@
             "type": "string"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -15575,7 +15575,7 @@
             "type": "string"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
@@ -15585,7 +15585,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -15733,12 +15733,12 @@
             "type": "number"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -15883,7 +15883,7 @@
             ]
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
@@ -15892,7 +15892,7 @@
             "type": "boolean"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -16044,7 +16044,7 @@
             "type": "string"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
@@ -16054,7 +16054,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -16521,7 +16521,7 @@
             "type": "object"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
@@ -16561,7 +16561,7 @@
             "type": "array"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -16698,12 +16698,12 @@
             "type": "string"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -16904,7 +16904,7 @@
             "type": "array"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
@@ -16914,7 +16914,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           },
@@ -17111,12 +17111,12 @@
             "type": "array"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -17242,12 +17242,12 @@
             "type": "array"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -17370,12 +17370,12 @@
             "type": "string"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -17552,12 +17552,12 @@
             "type": "number"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -17698,7 +17698,7 @@
             "type": "array"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
@@ -17708,7 +17708,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -17858,7 +17858,7 @@
             "type": "number"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
@@ -17868,7 +17868,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -17997,12 +17997,12 @@
             "type": "string"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -18126,7 +18126,7 @@
             "type": "string"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
@@ -18140,7 +18140,7 @@
             "type": "boolean"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -18273,7 +18273,7 @@
             "type": "array"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
@@ -18283,7 +18283,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -18435,7 +18435,7 @@
             "type": "string"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
@@ -18445,7 +18445,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -18576,7 +18576,7 @@
             "type": "string"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
@@ -18586,7 +18586,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -18830,7 +18830,7 @@
             "type": "array"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
@@ -18840,7 +18840,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           },
@@ -19019,12 +19019,12 @@
             "type": "number"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           },
@@ -19223,7 +19223,7 @@
             "type": "string"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
@@ -19240,7 +19240,7 @@
             "type": "array"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           },
@@ -19402,7 +19402,7 @@
             "type": "string"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
@@ -19412,7 +19412,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -19560,12 +19560,12 @@
             "type": "string"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -19723,7 +19723,7 @@
             "type": "string"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
@@ -19738,7 +19738,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -19868,16 +19868,22 @@
               "fillet",
               "chamfer",
               "offset",
-              "split_face"
+              "split_face",
+              "wall",
+              "curtain",
+              "slab",
+              "roof",
+              "floors",
+              "paint"
             ],
             "type": "string"
           },
           "angle": {
-            "description": "draft: degrees, default 5",
+            "description": "draft or roof: degrees",
             "type": "number"
           },
           "distance": {
-            "description": "Metres",
+            "description": "Metres; curtain: step",
             "type": "number"
           },
           "faces": {
@@ -19917,6 +19923,11 @@
             "maxLength": 40,
             "type": "string"
           },
+          "material": {
+            "description": "paint: material name",
+            "maxLength": 80,
+            "type": "string"
+          },
           "region": {
             "description": "push_region outline [[x, y, z], ...], 3 or more",
             "items": {
@@ -19930,12 +19941,12 @@
             "type": "array"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -20043,175 +20054,10 @@
           }
         ]
       },
-      "summary": "Plan: one Forms-tab history step on a mass. push_pull moves a face by distance (outward positive); push_region pushes a face outline (default 1); draft tilts the sides by angle (5) about the face picked with them; shell hollows to distance (0.3), the faces given stay open; fillet (0.5) or chamfer (0.3) rounds edges between face pairs (1 and 2, 3 and 4 ...); offset moves faces out (0.5); split_face cuts a face through its centre. Name a face by tag, side or a point on it.",
+      "summary": "Plan: one Forms-tab history step on a mass. push_pull moves a face by distance (outward positive); push_region pushes a face outline (default 1); draft tilts the sides by angle (5) about the face picked with them; shell hollows to distance (0.3), the faces given stay open; fillet (0.5) or chamfer (0.3) rounds edges between face pairs (1 and 2, 3 and 4 ...); offset moves faces out (0.5); split_face cuts a face through its centre. wall, curtain (step distance, 1.5), slab, roof (slope angle, 30) and paint (material; none clears) make elements from one face; floors, on every level inside, takes none. Name a face by tag, side or a point on it.",
       "surface": "all",
       "text": "api.cmd.edit_mass",
-      "version": 1
-    },
-    {
-      "destructive": false,
-      "id": "mass_to_elements",
-      "input": {
-        "additionalProperties": false,
-        "properties": {
-          "action": {
-            "description": "What to make",
-            "enum": [
-              "wall",
-              "curtain",
-              "slab",
-              "roof",
-              "floors",
-              "paint"
-            ],
-            "type": "string"
-          },
-          "face": {
-            "description": "Tag number or side (north is +y)",
-            "maxLength": 20,
-            "type": "string"
-          },
-          "mass": {
-            "description": "mass:ID",
-            "maxLength": 40,
-            "type": "string"
-          },
-          "material": {
-            "description": "paint: material name, none clears",
-            "maxLength": 80,
-            "type": "string"
-          },
-          "slope": {
-            "description": "roof: slope in degrees",
-            "type": "number"
-          },
-          "spacing": {
-            "description": "curtain: grid step in metres",
-            "type": "number"
-          },
-          "title": {
-            "description": "Item title",
-            "maxLength": 200,
-            "type": "string"
-          },
-          "type": {
-            "description": "Wall or floor type name",
-            "maxLength": 80,
-            "type": "string"
-          },
-          "why": {
-            "description": "Reason",
-            "maxLength": 300,
-            "type": "string"
-          }
-        },
-        "required": [
-          "title",
-          "mass",
-          "action"
-        ],
-        "type": "object"
-      },
-      "kind": "edit",
-      "read_only": false,
-      "result": {
-        "oneOf": [
-          {
-            "properties": {
-              "changes": {
-                "properties": {
-                  "changed": {
-                    "minimum": 0,
-                    "type": "integer"
-                  },
-                  "created": {
-                    "minimum": 0,
-                    "type": "integer"
-                  },
-                  "deleted": {
-                    "minimum": 0,
-                    "type": "integer"
-                  }
-                },
-                "required": [
-                  "created",
-                  "changed",
-                  "deleted"
-                ],
-                "type": "object"
-              },
-              "created": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              "item": {
-                "minimum": 1,
-                "type": "integer"
-              },
-              "skipped": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              "untrusted": {
-                "const": "data"
-              }
-            },
-            "required": [
-              "untrusted",
-              "item",
-              "changes"
-            ],
-            "type": "object"
-          },
-          {
-            "properties": {
-              "code": {
-                "enum": [
-                  "unknown_command",
-                  "invalid_args",
-                  "not_allowed",
-                  "not_found",
-                  "no_effect",
-                  "conflict",
-                  "limit",
-                  "cancelled",
-                  "busy",
-                  "failed"
-                ]
-              },
-              "error": {
-                "type": "string"
-              },
-              "path": {
-                "type": "string"
-              },
-              "refs": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              "untrusted": {
-                "const": "data"
-              }
-            },
-            "required": [
-              "untrusted",
-              "error",
-              "code"
-            ],
-            "type": "object"
-          }
-        ]
-      },
-      "summary": "Plan: walls, curtain walls, floors, roofs or face paint from a mass, as its mass tools make them. wall, curtain (spacing m, 1.5), slab, roof (slope degrees, 30) and paint take a face; floors takes none. paint without material clears. type: wall or floor type name.",
-      "surface": "all",
-      "text": "api.cmd.mass_to_elements",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,
@@ -20230,12 +20076,12 @@
             "type": "string"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -20428,12 +20274,12 @@
             ]
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -21073,12 +20919,12 @@
             "type": "string"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -22197,12 +22043,12 @@
             "type": "object"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -22300,12 +22146,12 @@
             ]
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -22455,7 +22301,7 @@
             "type": "string"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
@@ -22474,7 +22320,7 @@
             "type": "integer"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -22592,7 +22438,7 @@
             "type": "array"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
@@ -22605,7 +22451,7 @@
             "type": "array"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -22703,7 +22549,7 @@
             "type": "string"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
@@ -22722,7 +22568,7 @@
             "type": "integer"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -23047,12 +22893,12 @@
             "type": "object"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
@@ -23209,12 +23055,12 @@
             "type": "string"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           },
@@ -23415,12 +23261,12 @@
             "type": "string"
           },
           "title": {
-            "description": "Item title",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
           "why": {
-            "description": "Reason",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }

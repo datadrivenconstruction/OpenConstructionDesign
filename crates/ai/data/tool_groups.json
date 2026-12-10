@@ -14,7 +14,7 @@
     {"name": "shape", "about": "scale, array, pin, demolish, join, flip, wall offset and split, levels, grids, rooms, footings, terrain, masses",
      "tools": ["scale_elements", "array_elements", "offset_wall", "split_wall", "trim_lines", "extend_line", "align_line", "distribute_openings", "pin_elements", "demolish_elements", "flip_openings", "join_elements", "join_geometry", "clean_outline",
                "create_level", "edit_level", "delete_level", "place_rooms", "place_footings", "room_loads", "create_terrain", "edit_terrain", "create_grids",
-               "edit_mass", "mass_to_elements", "mass_to_family", "make_family", "convert_meshes"]},
+               "edit_mass", "mass_to_family", "make_family", "convert_meshes"]},
     {"name": "types", "about": "types, params",
      "tools": ["create_type", "add_param", "edit_wall_type", "copy_types_from", "elem_set_type", "edit_type"]},
     {"name": "trace", "about": "tracing, plan from a picture",

@@ -251,24 +251,24 @@ Every interactive command is one row below, with one of these kinds.
 | `keys.undo_import` | session |  | undo key import |
 | `mass.blend` | api | `ops_propose:geometry.mass` | mass tool; pick then commit |
 | `mass.chamfer` | api | `edit_mass:chamfer` | mass tool; pick then commit |
-| `mass.curtain_by_face` | api | `mass_to_elements:curtain` | mass tool; pick then commit |
+| `mass.curtain_by_face` | api | `edit_mass:curtain` | mass tool; pick then commit |
 | `mass.cut` | api | `join_geometry:cut` | mass tool; pick then commit |
 | `mass.draft` | api | `edit_mass:draft` | mass tool; draft angle on picked faces |
 | `mass.extrude` | api | `ops_propose:geometry.mass` | mass tool; pick then commit |
 | `mass.fillet` | api | `edit_mass:fillet` | mass tool; pick then commit |
-| `mass.floors` | api | `mass_to_elements:floors` | mass tool; pick then commit |
+| `mass.floors` | api | `edit_mass:floors` | mass tool; pick then commit |
 | `mass.freeform` | api | `ops_propose:geometry.freeform` | freeform surface mass |
 | `mass.intersect` | api | `ops_propose:geometry.boolean` | mass tool; pick then commit |
 | `mass.join` | api | `join_geometry:join` | mass tool; pick then commit |
 | `mass.offset` | api | `edit_mass:offset` | mass tool; pick then commit |
-| `mass.paint` | api | `mass_to_elements:paint` | mass tool; pick then commit |
+| `mass.paint` | api | `edit_mass:paint` | mass tool; pick then commit |
 | `mass.panelize` | api | `ops_propose:geometry.panelize` | panels on a surface |
 | `mass.push_pull` | api | `edit_mass:push_pull` | mass tool; pick then commit |
 | `mass.push_region` | api | `edit_mass:push_region` | mass tool; push an outlined face region |
 | `mass.revolve` | api | `ops_propose:geometry.mass` | mass tool; pick then commit |
-| `mass.roof_by_face` | api | `mass_to_elements:roof` | mass tool; pick then commit |
+| `mass.roof_by_face` | api | `edit_mass:roof` | mass tool; pick then commit |
 | `mass.shell` | api | `edit_mass:shell` | mass tool; pick then commit |
-| `mass.slab_by_face` | api | `mass_to_elements:slab` | mass tool; pick then commit |
+| `mass.slab_by_face` | api | `edit_mass:slab` | mass tool; pick then commit |
 | `mass.split_face` | api | `edit_mass:split_face` | mass tool; pick then commit |
 | `mass.subtract` | api | `ops_propose:geometry.boolean` | mass tool; pick then commit |
 | `mass.surface_shell` | api | `ops_propose:geometry.surface_shell` | shell from a surface |
@@ -279,7 +279,7 @@ Every interactive command is one row below, with one of these kinds.
 | `mass.union` | api | `ops_propose:geometry.boolean` | mass tool; pick then commit |
 | `mass.unjoin` | api | `join_geometry:unjoin` | mass tool; pick then commit |
 | `mass.void` | api | `ops_propose:geometry.void` | mass tool; pick then commit |
-| `mass.wall_by_face` | api | `mass_to_elements:wall` | mass tool; pick then commit |
+| `mass.wall_by_face` | api | `edit_mass:wall` | mass tool; pick then commit |
 | `mep.browser` | dialog |  | MEP browser window |
 | `mep.check_system` | dialog |  | system check window |
 | `mep.circuits` | api | `edit_circuit` | circuit editor window; property edits |
