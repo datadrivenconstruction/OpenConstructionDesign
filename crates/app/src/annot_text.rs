@@ -1107,6 +1107,19 @@ pub(crate) fn test_opts(def: Option<i64>, rot_deg: f64, flip: bool) {
     });
 }
 
+/// The leader tool's elbow option, as its tool bar sets it.
+#[cfg(test)]
+pub(crate) fn test_elbow(on: bool) {
+    with(|s| s.opts.elbow = on);
+}
+
+/// Types `text` into the open in-place editor and commits it, as Ctrl+Enter does.
+#[cfg(test)]
+pub(crate) fn test_type(ed: &mut Editor, text: &str) {
+    with(|s| s.edit.as_mut().expect("the tool opened its text editor").buf = text.into());
+    commit_edit(ed);
+}
+
 /// A spot elevation or coordinate: its point and where its label sits.
 pub fn spot_shape(elev: bool, at: P, head: P) -> AnnoShape {
     let kind = if elev { SpotKind::Elevation } else { SpotKind::Coordinate };
