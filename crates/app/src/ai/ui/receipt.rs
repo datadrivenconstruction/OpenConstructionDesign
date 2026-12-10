@@ -340,11 +340,8 @@ pub fn card(
         let (icon, ink, words) = state_mark(gate);
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing.x = space::XS;
-            let (rect, _) = ui.allocate_exact_size(egui::Vec2::splat(th.d().icon), egui::Sense::hover());
-            let ctx = ui.ctx().clone();
-            ddc_ui::widgets::with_icons(&ctx, |icons| {
-                icons.paint(ui, icon, th.icon_px(), rect, th.c(ink));
-            });
+            let said = cat.t(words.unwrap_or("ai.step.state.ok"));
+            super::steps::mark(ui, th, icon, th.c(ink), &said);
             kit::say(ui, th, &cat.plural("ai.receipt.title", r.n as u64), Role::BodyStrong, "text.primary");
             if let Some(k) = words {
                 kit::caption(ui, th, &cat.t(k));
