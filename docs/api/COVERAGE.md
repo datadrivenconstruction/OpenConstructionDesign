@@ -82,7 +82,7 @@ Every interactive command is one row below, with one of these kinds.
 | `arch.component` | api | `create_elements:comp` | component placement |
 | `arch.curtain_wall` | api | `create_elements:curtain` | curtain wall by line |
 | `arch.door` | api | `create_elements:door` | door on wall click |
-| `arch.dormer` | gap | `m.add_host_opening` | dormer in roof by sketch |
+| `arch.dormer` | api | `create_elements:host_opening` | dormer in roof by sketch |
 | `arch.fascia` | api | `elem_set:roof.edges` | fascia sweep on roof edges (an edges row) |
 | `arch.floor` | api | `create_elements:floor` | floor slab by loop |
 | `arch.grid` | api | `create_elements:grid` | grid line by two points |
