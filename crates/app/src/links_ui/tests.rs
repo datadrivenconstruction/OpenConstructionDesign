@@ -408,7 +408,8 @@ fn a_link_clash_runs_off_the_ui_thread_and_a_cancel_reports_nothing() {
         crate::export_job::HOLD.with(|h| *h.borrow_mut() = Some(go.clone()));
         let t = Instant::now();
         assert!(clash::start(&mut a, 7, d.elems.clone(), Transform::default(), clash_done));
-        assert!(t.elapsed() < Duration::from_millis(500), "the UI thread waited {:?}", t.elapsed());
+        // the worker is held until `go`: the model is untouched and the check still runs
+        assert_eq!((a.ed.model.content_hash().unwrap(), a.ed.model.change_head(), a.ed.undo_len()), before);
         let v = crate::shell::tasks_ui::current(&a).expect("the card shows the check");
         assert_eq!((v.title, v.cancellable), (clash::TITLE, true));
         assert!(clash::running(&a));

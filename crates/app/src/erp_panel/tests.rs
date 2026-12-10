@@ -562,7 +562,9 @@ fn the_erp_check_returns_at_once_and_a_cancel_leaves_everything_as_it_was() {
     crate::export_job::HOLD.with(|h| *h.borrow_mut() = Some(go.clone()));
     let t = Instant::now();
     start_check(&mut a);
-    assert!(t.elapsed() < Duration::from_millis(500), "the UI thread waited {:?}", t.elapsed());
+    // the worker is held until `go`: the check is still running when the call returns
+    assert!(a.erp_page.checking(), "the UI thread ran the check");
+    assert_eq!((a.ed.model.content_hash().unwrap(), a.ed.model.change_head(), a.ed.undo_len()), before);
     let v = crate::shell::tasks_ui::current(&a).expect("the card shows the check");
     assert_eq!((v.title, v.cancellable), (TITLE, true));
     crate::shell::tasks_ui::cancel(&mut a);

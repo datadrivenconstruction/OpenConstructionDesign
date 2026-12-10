@@ -50,13 +50,13 @@ fn an_export_returns_at_once_and_builds_off_the_ui_thread() {
     let go = held();
     let got: Arc<std::sync::Mutex<Option<Result<std::thread::ThreadId, String>>>> = Default::default();
     let put = got.clone();
-    let t = Instant::now();
     let started = start(&mut a, Some("model.glb".into()), gltf_into(p.clone()), move |_a, r| {
         *put.lock().unwrap() = Some(r);
     });
-    let took = t.elapsed();
     assert!(started);
-    assert!(took < Duration::from_millis(500), "the UI thread waited {took:?}");
+    // the worker is held until `go`: an export built on the UI thread would have its result and file here
+    assert!(a.export_job.is_some(), "the export runs as a job");
+    assert!(got.lock().unwrap().is_none() && !p.exists(), "the UI thread built the export");
     let v = crate::shell::tasks_ui::current(&a).expect("the status bar has the export");
     assert_eq!((v.title, v.file.as_deref()), ("job.title.export", Some("model.glb")));
     assert!(v.cancellable);

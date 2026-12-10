@@ -1783,9 +1783,10 @@ mod tests {
         let mut a = crate::layout_contract::app_in(Lang::En);
         let (ctx, mut th) = crate::layout_contract::driven_ctx();
         crate::file_pick::script_picks(vec![path.clone(), path.clone()]);
-        let t0 = web_time::Instant::now();
         assert!(a.run("mgr.load"));
-        assert!(t0.elapsed() < Duration::from_millis(500), "the command waited for the file");
+        // the worker stops at its first step: a load on the UI thread would have added the families here
+        assert_eq!(mine(), before, "the command loaded the file itself");
+        assert!(with(|s| s.load_job.is_some()), "the load runs as a job");
         let mut last = 0.0f32;
         loop {
             let step = seen.recv_timeout(Duration::from_secs(5)).expect("the job reports");

@@ -1225,7 +1225,9 @@ mod tests {
             crate::export_job::HOLD.with(|h| *h.borrow_mut() = Some(go.clone()));
             let t = Instant::now();
             assert!(start_import(&mut a, file.clone()));
-            assert!(t.elapsed() < Duration::from_millis(500), "the UI thread waited {:?}", t.elapsed());
+            // the worker is held until `go`: an import on the UI thread would have changed the model here
+            assert!(a.export_job.is_some(), "the import runs as a job");
+            assert_eq!((a.ed.model.content_hash().unwrap(), a.ed.model.change_head()), before, "the UI thread imported");
             let v = crate::shell::tasks_ui::current(&a).expect("the card shows the import");
             assert_eq!((v.title, v.cancellable), ("issues.bcf.import_title", true));
             if cancel {
