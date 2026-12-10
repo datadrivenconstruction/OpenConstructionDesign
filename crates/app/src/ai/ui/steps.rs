@@ -1248,33 +1248,29 @@ mod tests {
 
 #[cfg(test)]
 mod mark_tests {
-    use ddc_ui::{Density, Theme};
-
     #[test]
     fn a_state_mark_has_its_words_as_accessible_name() {
-        let ctx = egui::Context::default();
-        ctx.enable_accesskit();
-        let th = Theme::new(ddc_ui::Mode::Light, Density::Compact);
-        let raw = || egui::RawInput {
-            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0))),
-            ..Default::default()
-        };
-        let draw = |c: &egui::Context| {
-            egui::CentralPanel::default().show(c, |ui| {
-                super::mark(ui, &th, super::super::glyph::STEP_FAILED, th.c("error"), "Failed");
+        // egui puts a label widget's words in the node value, a button's in its label
+        let (ctx, mut th) = crate::layout_contract::driven_ctx();
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
+        let mut labels: Vec<String> = vec![];
+        for _ in 0..3 {
+            let raw = egui::RawInput { screen_rect: Some(screen), predicted_dt: 1.0 / 60.0, ..Default::default() };
+            let out = ctx.run(raw, |c| {
+                let _ = th.apply(c);
+                egui::CentralPanel::default().show(c, |ui| {
+                    super::mark(ui, &th, super::super::glyph::STEP_FAILED, th.c("error"), "Failed");
+                });
             });
-        };
-        // the first pass only lays out; the tree comes with the second
-        let _ = ctx.run(raw(), draw);
-        let out = ctx.run(raw(), draw);
-        let labels: Vec<String> = out
-            .platform_output
-            .accesskit_update
-            .map(|u| u.nodes)
-            .unwrap_or_default()
-            .into_iter()
-            .filter_map(|(_, n)| n.label().map(|l| l.to_string()))
-            .collect();
-        assert!(labels.iter().any(|l| l == "Failed"), "no accessible name, nodes: {labels:?}");
+            labels = out
+                .platform_output
+                .accesskit_update
+                .map(|u| u.nodes)
+                .unwrap_or_default()
+                .into_iter()
+                .filter_map(|(_, n)| n.label().or_else(|| n.value()).map(|l| l.to_string()))
+                .collect();
+        }
+        assert!(labels.iter().any(|l| l == "Failed"), "no accessible name, labels: {labels:?}");
     }
 }
