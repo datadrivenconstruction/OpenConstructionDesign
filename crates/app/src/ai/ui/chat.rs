@@ -1057,9 +1057,9 @@ fn prompt_icon(key: &str) -> &'static str {
         "ai.suggest.replace" => "swap-type",
         "ai.prompt.explain" => "spark-why",
         "ai.suggest.count" => "door",
-        "ai.start.ex1" => "home-3d",
+        "ai.start.ex1" => "ai-build",
         "ai.start.ex2" => "roof-shed",
-        _ => "query",
+        _ => "spark",
     }
 }
 
