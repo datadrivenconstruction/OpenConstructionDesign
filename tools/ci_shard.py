@@ -65,6 +65,14 @@ SPLIT_MIN, MAX_PARTS = 4.0, 4
 SPLIT_KINDS = ("lib", "lib-rest", "test")
 
 
+TESTS = "/tests"  # ci_timing.json key suffix: {test name: seconds} of the tests of a second or more
+
+
+def test_timing(crate):
+    """{test name: seconds} measured for a crate's slower tests; empty without the file."""
+    return timing(crate + TESTS)
+
+
 def timing(crate):
     """{unit key: {"s": seconds, "tests": count}} measured for a crate; empty without the file."""
     try:
