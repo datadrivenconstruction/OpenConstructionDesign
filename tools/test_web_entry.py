@@ -369,7 +369,7 @@ class WebEntry(unittest.TestCase):
         self.assertEqual([(m["action"], m["request"]["op"]) for m in asks], [("models", "models"), ("chat", "chat")])
         self.assertNotIn("text", asks[1])
         self.assertEqual(asks[1]["request"]["messages"][0]["parts"][0]["text"], "Hallo")
-        self.assertEqual(self.runs["erp_chat"]["modelsReply"]["models"], ["claude-sonnet-5.5"])
+        self.assertEqual(self.runs["erp_chat"]["modelsReply"]["models"], ["model-large"])
         self.assertEqual(self.runs["erp_chat"]["chatReply"]["error"]["kind"], "rate_limited")
 
     def test_draft_changed_is_final(self):
@@ -386,7 +386,7 @@ class WebEntry(unittest.TestCase):
                 {"path": "model.ddc", "role": "source", "url": f"/api/v1/design/revisions/{rid}/files/model.ddc", "bytes": 3}]},
             "draft": None, "mode": "edit", "locale": "de", "theme": "light",
             "permissions": {"can_edit": True, "can_accept": False},
-            "ai": {"available": True, "chat": True, "model": "anthropic/claude-sonnet-5.5"},
+            "ai": {"available": True, "chat": True, "model": "vendor/model-large"},
         }
         self.assertEqual(errors(erp_open), [])
         self.assertNotEqual(errors({**erp_open, "ai": {**erp_open["ai"], "key": "sk-x"}}), [])

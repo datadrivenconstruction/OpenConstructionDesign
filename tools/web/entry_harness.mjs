@@ -803,12 +803,12 @@ out.push(await run(mount, "pagehide", 1400, async ({ h, ed, posted }) => {
 
 // a host with its own AI settings (open.ai.chat): the panel's envelopes go out as is, replies come back as is
 out.push(await run(mount, "erp_chat", 1400, async ({ h, ed, last }) => {
-  h.post({ ...open("view", false), ai: { available: true, chat: true, model: "anthropic/claude-sonnet-5.5" } });
+  h.post({ ...open("view", false), ai: { available: true, chat: true, model: "vendor/model-large" } });
   await sleep(5);
   const models = ed.ai(JSON.stringify({ bridge: "ddc-web-bridge/1", op: "models" }));
   await sleep(5);
   const m = last("ai_request");
-  h.post({ bridge: 1, type: "ai_result", request_id: m?.request_id, status: "confirmed", reply: { bridge: "ddc-web-bridge/1", models: ["claude-sonnet-5.5"] } });
+  h.post({ bridge: 1, type: "ai_result", request_id: m?.request_id, status: "confirmed", reply: { bridge: "ddc-web-bridge/1", models: ["model-large"] } });
   const modelsReply = JSON.parse(await models);
   const chat = ed.ai(JSON.stringify({ bridge: "ddc-web-bridge/1", op: "chat", messages: [{ role: "user", parts: [{ type: "text", text: "Hallo" }] }], tools: [] }));
   await sleep(5);
