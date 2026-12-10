@@ -172,3 +172,7 @@ mod read_args_tests;
 #[cfg(test)]
 #[path = "create_rest_tests.rs"]
 mod create_rest_tests;
+
+#[cfg(test)]
+#[path = "create_leader_tests.rs"]
+mod create_leader_tests;
