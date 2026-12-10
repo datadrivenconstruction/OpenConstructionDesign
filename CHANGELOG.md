@@ -12,6 +12,10 @@ What changed in each release, newest first. Downloads and the notes of every rel
 ### AI
 - New assistant tools: rename a view, convert meshes, join geometry, clean outlines; ramps, railings on a path and beam systems start from the tools' defaults; fixtures are hosted on floors and ceilings like the MEP tools.
 - check_layout finds overlapping rooms, rooms without a door, free wall ends and storeys without a stair.
+- The assistant checks a house it built in one request: room sizes, stair riser, going and headroom, a stair to every storey with rooms.
+- A house can start from a room program: rooms first, then the storey layout.
+- 17 more model edits have an assistant tool, among them repeat_storey: one storey copied onto new levels as Paste to levels does.
+- AI panel: one primary button per state, clear icons for composer, header and steps, state marks that screen readers announce.
 
 ### Import and export
 - IFC: standard base quantities for walls, slabs, columns and beams, DIN 276 and Uniclass codes written once, the file header names the software and its version.
@@ -19,6 +23,10 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ### Fixes
 - The ERP check and the drawing set work off the UI thread; notes keep their line breaks.
+- Quieter start: file associations and the ERP link go through the registry API (no reg.exe), and the automatic update check waits 60 s after the first frame.
+
+### Release
+- Every release package is scanned with ClamAV; the result is attached as AV-SCAN.txt.
 
 ## 1.7.4 (2026-12-09)
 

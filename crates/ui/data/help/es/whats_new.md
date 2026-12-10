@@ -4,6 +4,9 @@
 - En el ERP el editor se abre completo bajo una única barra superior; su chat de IA usa los ajustes de IA del ERP.
 - Nuevas herramientas del asistente para vistas, mallas, uniones y contornos; una comprobación de la distribución de estancias, puertas y escaleras.
 - La exportación IFC escribe una sola vez las cantidades base estándar y los códigos de clasificación.
+- El asistente revisa la casa que construye: tamaños de las estancias, peldaños y una escalera a cada planta; una casa puede empezar por un programa de estancias.
+- 17 ediciones más del modelo funcionan con el asistente, entre ellas copiar una planta a niveles nuevos; panel de IA rediseñado con un botón principal por estado, iconos claros y etiquetas para lectores de pantalla.
+- Inicio más silencioso: sin reg.exe, la búsqueda de actualizaciones espera 60 s; cada versión se analiza con ClamAV.
 
 ## 1.7.4
 - En el editor CAD-BIM el asistente edita muros, forjados, cubiertas, escaleras, terreno e instalaciones con los mismos pasos que las herramientas; también crea vistas y planos y lee planos en PDF.
