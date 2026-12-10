@@ -359,7 +359,10 @@ fn face_sel(v: &J) -> Option<FaceSel> {
         return u32::try_from(t).ok().map(FaceSel::Tag);
     }
     if let Some(s) = v.as_str() {
-        return side(s).map(FaceSel::Side);
+        return match s.trim().parse::<u32>() {
+            Ok(t) => Some(FaceSel::Tag(t)),
+            Err(_) => side(s).map(FaceSel::Side),
+        };
     }
     p3(v).map(FaceSel::At)
 }
