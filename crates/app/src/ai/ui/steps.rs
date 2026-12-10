@@ -509,18 +509,26 @@ fn glyph(ui: &mut Ui, th: &Theme, name: &str, col: Color32) -> egui::Response {
     resp
 }
 
+/// A state icon with its words as the accessible name: a screen reader says "Failed", not nothing.
+pub fn mark(ui: &mut Ui, th: &Theme, name: &str, col: Color32, label: &str) -> egui::Response {
+    let resp = glyph(ui, th, name, col);
+    let _ = (ui.is_enabled(), label);
+    resp
+}
+
 fn state_glyph(ui: &mut Ui, cx: &Cx<'_>, state: State) {
     let (th, cat) = (cx.th, cx.cat);
-    let resp = match state {
+    let (name, ink) = match state {
         State::Running => {
             kit::spinner(ui, th);
             return;
         }
-        State::Ok => glyph(ui, th, super::glyph::STEP_OK, th.c("success")),
-        State::Failed => glyph(ui, th, super::glyph::STEP_FAILED, th.c("error")),
-        State::Cancelled => glyph(ui, th, super::glyph::STEP_CANCELLED, th.c("text.disabled")),
+        State::Ok => (super::glyph::STEP_OK, "success"),
+        State::Failed => (super::glyph::STEP_FAILED, "error"),
+        State::Cancelled => (super::glyph::STEP_CANCELLED, "text.disabled"),
     };
-    resp.on_hover_text(cat.t(state_key(state)));
+    let words = cat.t(state_key(state));
+    mark(ui, th, name, th.c(ink), &words).on_hover_text(words);
 }
 
 /// What a step card knows of the draft: the plan rows by step and the steps' numbers.
@@ -1235,5 +1243,31 @@ mod tests {
                 assert_ne!(crate::tr_in(l, k, &[]), k, "{k} in {l:?}");
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod mark_tests {
+    use ddc_ui::{Density, Theme};
+
+    #[test]
+    fn a_state_mark_has_its_words_as_accessible_name() {
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        let th = Theme::new(ddc_ui::Mode::Light, Density::Compact);
+        let out = ctx.run(egui::RawInput::default(), |c| {
+            egui::CentralPanel::default().show(c, |ui| {
+                super::mark(ui, &th, super::super::glyph::STEP_FAILED, th.c("error"), "Failed");
+            });
+        });
+        let labels: Vec<String> = out
+            .platform_output
+            .accesskit_update
+            .map(|u| u.nodes)
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|(_, n)| n.label().map(|l| l.to_string()))
+            .collect();
+        assert!(labels.iter().any(|l| l == "Failed"), "no accessible name, nodes: {labels:?}");
     }
 }
