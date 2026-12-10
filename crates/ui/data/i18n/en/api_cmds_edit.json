@@ -48,6 +48,10 @@
  "api.cmd.check_connections": "Spacing, edge and clash findings of connections, with fix hints",
  "api.cmd.add_revision_cloud": "Revision cloud",
  "api.cmd.set_view_props": "Change a view's scale, detail level, view range, far clip or template",
+ "api.cmd.join_geometry": "Join, unjoin or cut the geometry of two elements",
+ "api.cmd.clean_outline": "Remove spikes from the outline of a slab, ceiling or shaft",
+ "api.cmd.rename_view": "Rename a section or elevation",
+ "api.cmd.convert_meshes": "Turn imported meshes into native elements",
  "api.cmd.create_section": "Create a section view along a line",
  "api.cmd.create_views": "Create the compass elevations or a copy of a sheet"
 }

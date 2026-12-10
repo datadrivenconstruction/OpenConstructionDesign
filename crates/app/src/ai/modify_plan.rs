@@ -201,6 +201,22 @@ pub enum ToolAct {
     Distribute { opening: i64, n: usize, mode: ddc_model::DistMode, link: bool },
     /// Heating and cooling loads written to these rooms (all when `None`).
     RoomLoads { rooms: Option<Vec<i64>> },
+    /// A section or elevation under a new name (the browser's Rename on its row).
+    RenameView { id: i64, name: String },
+    /// Meshes become native elements as the conversion window does; a mesh whose best fit is
+    /// not consistent with its category or sure enough to `min_conf` stays a mesh.
+    ConvertMeshes { meshes: Vec<i64>, min_conf: f64, keep: bool },
+    /// The 3D join, unjoin and cut of two elements `(table, id)`; a cut is `first` cutting `second`.
+    JoinGeometry { op: GeomOp, first: (String, i64), second: (String, i64) },
+    /// The spikes of a slab, ceiling or shaft outline go (`Model::clean_*_outline`).
+    CleanOutline { table: String, id: i64 },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GeomOp {
+    Join,
+    Unjoin,
+    Cut,
 }
 
 /// A resolved step: every value fixed on the copy, so Apply replays exactly the preview.
@@ -259,6 +275,11 @@ pub enum ToolStep {
     RenameType { kind: ddc_model::TypeKind, id: i64, name: String },
     Distribute { opening: i64, n: usize, mode: ddc_model::DistMode, link: bool },
     RoomLoads { rooms: Option<Vec<i64>> },
+    RenameView { id: i64, name: String },
+    /// Each mesh with the fit it converts by.
+    ConvertMeshes { items: Vec<(i64, ddc_geom::mesh_fit::Fit)>, keep: bool },
+    JoinGeometry { op: GeomOp, first: (String, i64), second: (String, i64) },
+    CleanOutline { table: String, id: i64 },
 }
 
 /// The model target of a plan key; `None` for a category the modify tools do not change.
@@ -634,6 +655,33 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
         ToolStep::RenameType { kind, id, name } => {
             m.rename_type(ddc_model::TypeRef::new(*kind, *id), name)?;
             Ok(vec![])
+        }
+        ToolStep::RenameView { id, name } => {
+            let mut spec = m.view_def(*id)?;
+            spec.name = name.clone();
+            m.update_view_def(*id, &spec)?;
+            Ok(vec![])
+        }
+        ToolStep::CleanOutline { table, id } => {
+            match table.as_str() {
+                "slab" => m.clean_slab_outline(*id)?,
+                "ceiling" => m.clean_ceiling_outline(*id)?,
+                _ => m.clean_shaft_outline(*id)?,
+            };
+            Ok(vec![])
+        }
+        ToolStep::JoinGeometry { op, first, second } => {
+            let (a, b) = ((first.0.as_str(), first.1), (second.0.as_str(), second.1));
+            match op {
+                GeomOp::Join => m.join_geometry(a, b)?,
+                GeomOp::Unjoin => m.unjoin_geometry(a, b)?,
+                GeomOp::Cut => m.cut_geometry(a, b)?,
+            }
+            Ok(vec![])
+        }
+        ToolStep::ConvertMeshes { items, keep } => {
+            let r = m.convert_meshes(items, *keep)?;
+            Ok(r.done.iter().map(|c| (c.table, c.id)).collect())
         }
         ToolStep::Distribute { opening, n, mode, link } => {
             let ids = |m: &Model| -> Result<Vec<i64>, Error> {
@@ -1120,6 +1168,57 @@ pub fn compile_tool(
         ToolAct::RenameType { kind, id, name } => {
             cx.declared.insert((kind.table().to_string(), *id));
             ToolStep::RenameType { kind: *kind, id: *id, name: name.clone() }
+        }
+        ToolAct::RenameView { id, name } => {
+            let now = cx.ed.model.view_def(*id)?;
+            if now.name == *name {
+                let why = format!("nothing to change: the view is already named {}", super::fmt::text(name));
+                return Err(PlanError(CmdError::wire(ErrorCode::NoEffect, why)));
+            }
+            cx.declared.insert(("view_def".to_string(), *id));
+            ToolStep::RenameView { id: *id, name: name.clone() }
+        }
+        ToolAct::CleanOutline { table, id } => {
+            let m = &cx.ed.model;
+            let spikes = match table.as_str() {
+                "slab" => m.slab_outline_cleanup(*id)?,
+                "ceiling" => m.ceiling_outline_cleanup(*id)?,
+                _ => m.shaft_outline_cleanup(*id)?,
+            };
+            if spikes.is_none() {
+                let why = format!("nothing to change: the outline of {table}:{id} has no spike");
+                return Err(PlanError(CmdError::wire(ErrorCode::NoEffect, why)));
+            }
+            cx.declared.insert((table.clone(), *id));
+            ToolStep::CleanOutline { table: table.clone(), id: *id }
+        }
+        ToolAct::JoinGeometry { op, first, second } => {
+            for (t, id) in [first, second] {
+                cx.declared.insert((t.clone(), *id));
+            }
+            ToolStep::JoinGeometry { op: *op, first: first.clone(), second: second.clone() }
+        }
+        ToolAct::ConvertMeshes { meshes, min_conf, keep } => {
+            // the window's rule: the best consistent fit that is sure enough
+            let mut items = Vec::new();
+            for id in meshes {
+                let best = cx
+                    .ed
+                    .model
+                    .recognize_mesh(*id, None)?
+                    .into_iter()
+                    .filter(|c| c.consistent && c.confidence >= *min_conf)
+                    .max_by(|a, b| a.confidence.total_cmp(&b.confidence));
+                if let Some(c) = best {
+                    cx.declared.insert(("mesh".to_string(), *id));
+                    items.push((*id, c.fit));
+                }
+            }
+            if items.is_empty() {
+                let why = format!("no mesh has a fit of at least {min_conf} that matches its category");
+                return Err(PlanError(CmdError::wire(ErrorCode::NoEffect, why)));
+            }
+            ToolStep::ConvertMeshes { items, keep: *keep }
         }
         ToolAct::Distribute { opening, n, mode, link } => {
             // the template and the slots as the tool previews them: a wrong one stops here
