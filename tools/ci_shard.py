@@ -61,7 +61,7 @@ DEFAULT_MIN = {"ddc-gen": 3.0, "ddc-app": 1.5}
 TIMING_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ci_timing.json")
 # A unit measured above SPLIT_MIN minutes is cut into parts of about that size (at most MAX_PARTS)
 # when the shards of an archive are planned; tools/ci_archive.py cuts it by test module.
-SPLIT_MIN, MAX_PARTS = 2.0, 8
+SPLIT_MIN, MAX_PARTS = 4.0, 4
 SPLIT_KINDS = ("lib", "lib-rest", "test")
 
 
