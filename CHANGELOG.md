@@ -3,6 +3,23 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 1.7.5 (2026-12-10)
+
+### ERP
+- In the ERP the browser editor opens as the full editor under one top bar: undo, redo, import, the command palette, settings and help sit in the ERP bar.
+- The editor's AI chat answers through the ERP's own AI settings; the ERP's theme and language follow into the editor.
+
+### AI
+- New assistant tools: rename a view, convert meshes, join geometry, clean outlines; ramps, railings on a path and beam systems start from the tools' defaults; fixtures are hosted on floors and ceilings like the MEP tools.
+- check_layout finds overlapping rooms, rooms without a door, free wall ends and storeys without a stair.
+
+### Import and export
+- IFC: standard base quantities for walls, slabs, columns and beams, DIN 276 and Uniclass codes written once, the file header names the software and its version.
+- ERP export rows for skylights, trusses, beam systems, grid shells, sweeps, soffits, shafts, shells and freeforms.
+
+### Fixes
+- The ERP check and the drawing set work off the UI thread; notes keep their line breaks.
+
 ## 1.7.4 (2026-12-09)
 
 ### AI

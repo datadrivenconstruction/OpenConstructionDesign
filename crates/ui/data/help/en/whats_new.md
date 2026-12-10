@@ -1,5 +1,10 @@
 # What's new
 
+## 1.7.5
+- In the ERP the editor opens in full under one top bar; its AI chat uses the ERP's AI settings.
+- New assistant tools for views, meshes, joins and outlines; a layout check for rooms, doors and stairs.
+- IFC export writes standard base quantities and classification codes once.
+
 ## 1.7.4
 - In the CAD-BIM editor the assistant edits walls, slabs, roofs, stairs, terrain and MEP through the same steps as the tools; it also makes views and sheets and reads PDF plans.
 - Apply or reject an AI draft on the canvas; a per-project AI cost limit is on by default.
