@@ -51,7 +51,7 @@ const KINDS: &[(&str, &[&str])] = &[
     ),
     ("analytical_adj", &["member", "member_kind", "start", "end", "release_start", "release_end"]),
     ("dim", &["kind", "refs", "dir", "side", "offset"]),
-    ("host_opening", &["floor", "roof", "ceiling", "ring", "dormer"]),
+    ("host_opening", &["floor", "roof", "ceiling", "ring"]),
 ];
 
 /// Fields holding an element reference.
@@ -116,7 +116,7 @@ pub fn fields(word: &str) -> Option<J> {
             "linear: refs [from, to]; angular: two wall axes; radial: one arc wall; arc: two ends on one arc wall; spot: {wall, top} and a point",
             "dir [x,y] measuring direction, default along the points", "side 1 left or -1 right (1)", "offset (0.5)",
         ],
-        "host_opening" => &["floor, roof or ceiling ref: the one host it cuts", "ring [[x,y],...] inside the host outline", "dormer true on a roof: the opening is a dormer, as the dormer tool makes it (false)"],
+        "host_opening" => &["floor, roof or ceiling ref: the one host it cuts", "ring [[x,y],...] inside the host outline"],
         _ => &["a [x,y]", "b [x,y]"],
     };
     if kind(word) == Some("host_opening") {
@@ -602,12 +602,8 @@ fn place(m: &mut Model, table: &str, o: &J) -> Result<i64, Error> {
                 (None, None, Some(i)) => OpeningHost::Ceiling(i),
                 _ => return Err(bad("a host opening names one host: floor, roof or ceiling".into())),
             };
-            let dormer = o["dormer"].as_bool().unwrap_or(false);
-            if dormer && !matches!(host, OpeningHost::Roof(_)) {
-                return Err(bad("only an opening in a roof can be a dormer".into()));
-            }
             // the call the sketch tool makes on Finish, with the outline drawn as lines
-            m.add_host_opening(host, &outline_sketch(&outline("ring")?), dormer)
+            m.add_host_opening(host, &outline_sketch(&outline("ring")?), false)
         }
         "raft" => {
             // counter-clockwise as the raft tool stores it, so edge beams fall inside
