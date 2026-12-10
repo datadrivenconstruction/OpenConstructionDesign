@@ -14771,7 +14771,7 @@
           }
         ]
       },
-      "summary": "Plan: repeat one storey onto count new levels, as Paste to levels.",
+      "summary": "Plan: copy one storey onto count new levels.",
       "surface": "all",
       "text": "api.cmd.repeat_storey",
       "version": 1
