@@ -370,6 +370,9 @@ fn face_sel(v: &J) -> Option<FaceSel> {
 /// One history step of the Forms tab on a mass (`m.edit_mass_form`).
 pub fn edit_mass(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let mass = mass_arg(c, a)?;
+    if let Some(w) = a["action"].as_str().filter(|w| ddc_ai::catalog::MASS_EDITS[8..].iter().any(|x| x == w)) {
+        return make_from_mass(c, a, cx, mass, w);
+    }
     let action = a["action"].as_str().and_then(MassAction::parse).ok_or_else(|| bad("action", "needs a mass edit"))?;
     let mut faces = vec![];
     for (i, v) in a["faces"].as_array().map(Vec::as_slice).unwrap_or_default().iter().enumerate() {
@@ -391,7 +394,7 @@ pub fn edit_mass(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     add_op(c, a, cx, PlanOp::Tool(ToolAct::MassEdit { mass, args }))
 }
 
-// ---- mass_to_elements ---------------------------------------------------------------------
+// ---- elements from a mass ---------------------------------------------------------------------
 
 /// What a mass face or form becomes, as the mass tools of the editor make it.
 #[derive(Clone, Debug, PartialEq)]
@@ -483,25 +486,27 @@ pub fn make_step(
     })
 }
 
-/// Walls, curtain walls, floors, roofs or paint from a mass, as its mass tools make them.
-pub fn mass_to_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
-    let mass = mass_arg(c, a)?;
-    let num = |k: &str, d: f64| Ok::<f64, String>(opt_num(a, k)?.unwrap_or(d));
-    let make = match a["action"].as_str().unwrap_or_default() {
+/// `edit_mass` with a make word: walls, curtain walls, floors, roofs or paint from a mass, as its
+/// mass tools make them.
+fn make_from_mass(c: &mut Core, a: &J, cx: &CallCx<'_>, mass: i64, word: &str) -> Result<Done, String> {
+    let num = |d: f64, k: &str| Ok::<f64, String>(opt_num(a, k)?.unwrap_or(d));
+    let make = match word {
         "wall" => MassMake::Wall,
-        "curtain" => MassMake::Curtain { spacing: num("spacing", 1.5)? },
+        "curtain" => MassMake::Curtain { spacing: num(1.5, "distance")? },
         "slab" => MassMake::Slab,
-        "roof" => MassMake::Roof { slope: num("slope", 30.0)? },
+        "roof" => MassMake::Roof { slope: num(30.0, "angle")? },
         "floors" => MassMake::Floors,
-        "paint" => MassMake::Paint { material: a["material"].as_str().map(str::trim).filter(|s| !s.is_empty()).map(String::from) },
-        _ => return Err(bad("action", "needs wall, curtain, slab, roof, floors or paint")),
+        _ => MassMake::Paint { material: a["material"].as_str().map(str::trim).filter(|s| !s.is_empty()).map(String::from) },
     };
-    let face = match &a["face"] {
-        J::Null => None,
-        v => Some(face_sel(v).ok_or_else(|| bad("face", "needs a tag, a side or [x, y, z]"))?),
+    let faces = a["faces"].as_array().map(Vec::as_slice).unwrap_or_default();
+    if faces.len() > 1 || (word != "floors" && faces.is_empty()) {
+        return Err(bad("faces", &format!("{word} takes one face (floors none)")));
+    }
+    let face = match faces.first() {
+        None => None,
+        Some(v) => Some(face_sel(v).ok_or_else(|| bad("faces[0]", "needs a tag, a side or [x, y, z]"))?),
     };
-    let kind = a["type"].as_str().map(str::trim).filter(|s| !s.is_empty()).map(String::from);
-    let args = MassMakeArgs { make, face, kind };
+    let args = MassMakeArgs { make, face, kind: None };
     // refused now when the face does not resolve; the item resolves again on the copy
     args.tag(&c.ed.model, mass)?;
     add_op(c, a, cx, PlanOp::Tool(ToolAct::MassMake { mass, args }))
