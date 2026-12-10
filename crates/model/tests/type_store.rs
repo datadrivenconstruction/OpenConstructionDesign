@@ -266,3 +266,48 @@ fn ramp_and_isolated_footing_types_go_through_the_facade() {
     }
     assert!(m.check_integrity().unwrap().is_empty());
 }
+
+#[test]
+fn strip_footing_and_raft_types_go_through_the_facade() {
+    use ddc_model::{RaftSpec, StripFootingSpec};
+    let mut m = Model::open(":memory:").unwrap();
+    let l1 = m.add_level("L1", 0.0).unwrap();
+    let strip = m
+        .add_strip_footings(&[StripFootingSpec {
+            level: l1,
+            wall: None,
+            a: (0.0, 0.0),
+            b: (6.0, 0.0),
+            bulge: 0.0,
+            width: 0.6,
+            depth: 0.4,
+            ecc: 0.0,
+            top_offset: 0.0,
+            material: "Concrete".into(),
+        }])
+        .unwrap()[0];
+    let raft = m
+        .add_raft(&RaftSpec {
+            level: l1,
+            ring: vec![(10.0, 0.0), (15.0, 0.0), (15.0, 5.0), (10.0, 5.0)],
+            thickness: 0.3,
+            edge_width: 0.0,
+            edge_depth: 0.0,
+            top_offset: 0.0,
+            material: "Concrete".into(),
+        })
+        .unwrap();
+    for (table, id, kind) in [("strip_footing", strip, TypeKind::StripFooting), ("raft", raft, TypeKind::Raft)] {
+        assert_eq!(TypeKind::of_instances(table), Some(kind), "{table} takes types");
+        assert_eq!(m.type_ref(table, id).unwrap(), None, "{table} starts without a type");
+        let t = TypeRef::new(kind, m.elem_type_add(kind.scope().unwrap(), "Standard").unwrap());
+        m.set_instances_type(table, &[id], t).unwrap();
+        assert_eq!(m.type_ref(table, id).unwrap(), Some(t));
+        assert_eq!(m.instances_of(t).unwrap(), vec![(table, id)]);
+        let copy = m.duplicate_type_and_reassign(table, id, "Only this").unwrap();
+        assert_eq!((m.type_use_count(t).unwrap(), m.type_use_count(copy).unwrap()), (0, 1));
+        m.undo().unwrap();
+        assert_eq!(m.type_ref(table, id).unwrap(), Some(t));
+    }
+    assert!(m.check_integrity().unwrap().is_empty());
+}
