@@ -1650,6 +1650,25 @@ fn edit_mass() -> Schema {
     ])
 }
 
+pub const MASS_TO_ELEMENTS: &str = "mass_to_elements";
+pub const MASS_MAKES: [&str; 6] = ["wall", "curtain", "slab", "roof", "floors", "paint"];
+const MASS_TO_ELEMENTS_HELP: &str = "Plan: elements from a mass, as its mass tools make them, bound to the form. wall and curtain take a vertical face (curtain grid step spacing, default 1.5 m); slab takes a horizontal face and makes a floor per separate part; roof takes an upward face (slope in degrees, default 30, for a horizontal face); floors makes a floor on every level inside the form and needs no face; paint sets the face's material, none given clears it. type names a wall type (wall) or floor type (slab, roof, floors); default the first, a floor type is made when the project has none.";
+
+fn mass_to_elements() -> Schema {
+    let face = || one_of(vec![int_range(0, u32::MAX as i64), enum_(&MASS_SIDES), arr_max(num(), 3)]);
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("mass", desc("mass:ID", str_max(40))),
+        ("action", desc("What to make", enum_(&MASS_MAKES))),
+        ("face", opt(desc("Face tag, side (north is +y) or point [x, y, z] in metres on the face; not for floors", face()))),
+        ("type", opt(desc("Wall type or floor type name", str_max(80)))),
+        ("spacing", opt(desc("curtain: grid step in metres", num()))),
+        ("slope", opt(desc("roof: degrees on a horizontal face", num()))),
+        ("material", opt(desc("paint: material name; none clears the face", str_max(80)))),
+    ])
+}
+
 pub const MASS_TO_FAMILY: &str = "mass_to_family";
 const MASS_TO_FAMILY_HELP: &str = "Plan: a component family from a mass's feature timeline, its parameters the timeline's; the family takes the mass name, numbered when taken, unless name is given. Place instances with create_type (cat comp, fields.family) and create_elements (cat comp).";
 
@@ -2858,6 +2877,7 @@ static CATALOG: &[ToolSpec] = &[
     propose(SCOPE_SET_INTENT, SCOPE_SET_INTENT_HELP, scope_set_intent).plan_item().with_effect(Effect::Overwrites),
     propose(SCOPE_SET_FACT, SCOPE_SET_FACT_HELP, scope_set_fact).plan_item().with_effect(Effect::Overwrites),
     propose(EDIT_MASS, EDIT_MASS_HELP, edit_mass).plan_item().with_effect(Effect::Overwrites),
+    propose(MASS_TO_ELEMENTS, MASS_TO_ELEMENTS_HELP, mass_to_elements).plan_item(),
     propose(MASS_TO_FAMILY, MASS_TO_FAMILY_HELP, mass_to_family).plan_item(),
     propose(MAKE_FAMILY, MAKE_FAMILY_HELP, make_family).plan_item().with_effect(Effect::Overwrites).at_version(2),
     read("check_requirements", "Check the loaded information requirements: per category how many elements comply (198 of 202) and what is missing or invalid, with finding references for apply_fix. Only presence and form of values are checked: passing is not proof of code compliance.", check_requirements),
@@ -3531,6 +3551,7 @@ mod tests {
         "scope_set_intent",
         "scope_set_fact",
         "edit_mass",
+        "mass_to_elements",
         "mass_to_family",
         "make_family",
         "load_requirements",
@@ -3659,6 +3680,9 @@ mod tests {
         bad("add_revision_cloud", json!({ "title": "t", "ring": [[1.0, 1.0], [3.0, 1.0], [3.0, 3.0]] }));
         ok("set_georef", json!({ "title": "Site", "eastings": 691000.0, "northings": 5335000.0, "height": 520.0, "rotation": 20.0, "scale": 1.0, "crs": "EPSG:32632" }));
         bad("set_georef", json!({ "title": "Site", "eastings": "east" }));
+        ok("mass_to_elements", json!({ "title": "Walls", "mass": "mass:3", "action": "wall", "face": "north" }));
+        ok("mass_to_elements", json!({ "title": "Floors", "mass": "mass:3", "action": "floors", "type": "Slab 200" }));
+        bad("mass_to_elements", json!({ "title": "Walls", "mass": "mass:3", "action": "stairs" }));
         ok("set_project_units", json!({ "title": "Millimetres", "length_unit": "mm" }));
         bad("set_project_units", json!({ "title": "Yards", "length_unit": "yd" }));
         ok("insert_mep_fitting", json!({ "title": "Reducer", "run": "mep:4", "kind": "transition", "at": 2.5, "width": 0.25 }));
