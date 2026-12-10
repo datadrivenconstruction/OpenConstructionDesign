@@ -46,7 +46,7 @@ const KINDS: &[(&str, &[&str])] = &[
         "anno",
         &[
             "kind", "at", "text", "points", "closed", "ring", "holes", "fill", "boundary", "gray", "deg", "step_mm", "mark",
-            "def", "to", "rotation", "flip", "head", "align", "wrap_mm",
+            "def", "to", "rotation", "flip", "head",
         ],
     ),
     ("analytical_adj", &["member", "member_kind", "start", "end", "release_start", "release_end"]),
@@ -98,7 +98,7 @@ pub fn fields(word: &str) -> Option<J> {
         ],
         "anno" => &[
             "kind text|line|region|cloud|detail|spot_elev|spot_coord (text), drawn in the plan of the level",
-            "text: at [x,y], text, align left|center|right (left), wrap_mm (the text wraps at that width on the sheet; default only long text wraps)", "line: points [[x,y],...], closed",
+            "text: at [x,y], text", "line: points [[x,y],...], closed",
             "region: ring, holes, fill solid|mask|hatch (solid), gray 0-255 (128), deg (45), step_mm (2), boundary",
             "cloud: ring, mark",
             "detail: def (detail component name or id, default the first), at [x,y]; a fixed one: rotation degrees (0); a stretched or repeated one: to [x,y], its end; flip",
@@ -372,19 +372,7 @@ fn note(at: (f64, f64), text: &str) -> TextNote {
 fn anno(m: &Model, o: &J) -> Result<AnnoShape, Error> {
     let outline = |k: &str| ring(&o[k], k).map_err(Error::Invalid);
     Ok(match word(o, "kind", "text")? {
-        "text" => {
-            let mut n = note(p2(&o["at"], "at").map_err(Error::Invalid)?, o["text"].as_str().unwrap_or_default());
-            n.align = match word(o, "align", "left")? {
-                "left" => ddc_model::TextAlign::Left,
-                "center" => ddc_model::TextAlign::Center,
-                "right" => ddc_model::TextAlign::Right,
-                w => return Err(unknown("align", w, "left, center, right")),
-            };
-            if !o["wrap_mm"].is_null() {
-                n.wrap_mm = Some(pos(o, "wrap_mm", 60.0).map_err(Error::Invalid)?);
-            }
-            AnnoShape::Text(n)
-        }
+        "text" => AnnoShape::Text(note(p2(&o["at"], "at").map_err(Error::Invalid)?, o["text"].as_str().unwrap_or_default())),
         "line" => AnnoShape::Line { pts: outline("points")?, closed: o["closed"].as_bool().unwrap_or(false) },
         "region" => {
             let mut all = vec![outline("ring")?];
