@@ -12,6 +12,7 @@ fn main() {
             std::process::exit(EXIT_FAILED);
         }
     };
+    let info_text = matches!(p.cmd, Cmd::Info { .. }) && !p.json;
     let (text, code) = match p.cmd {
         Cmd::Help => (help(), 0),
         Cmd::Usage(t) => (t, 0),
@@ -43,6 +44,10 @@ fn main() {
         #[cfg(feature = "link")]
         Cmd::Publish(a) => ddc_cli::publish::run(&a, p.json, p.quiet),
     };
-    println!("{}", text.trim_end());
+    if info_text && code != 0 {
+        eprintln!("{}", text.trim_end());
+    } else {
+        println!("{}", text.trim_end());
+    }
     std::process::exit(code);
 }
