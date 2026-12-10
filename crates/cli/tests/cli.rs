@@ -123,6 +123,18 @@ fn info_text_and_failure() {
 }
 
 #[test]
+fn info_error_goes_to_stderr_not_stdout() {
+    let d = tmp("info_err_stream");
+    let (ddc_file, _) = fixture(&d);
+    let o = ddc(&["info", s(&d.join("none.ifc"))]);
+    assert_eq!(o.status.code(), Some(2));
+    assert!(o.stdout.is_empty(), "stdout: {}", String::from_utf8_lossy(&o.stdout));
+    assert!(String::from_utf8_lossy(&o.stderr).contains("error"));
+    let o = ddc(&["info", s(&ddc_file)]);
+    assert!(o.stderr.is_empty() && !o.stdout.is_empty());
+}
+
+#[test]
 fn open_exports_all_formats() {
     let d = tmp("open");
     let (ddc_file, _) = fixture(&d);
@@ -1363,7 +1375,7 @@ fn every_failure_reads_error_what_message() {
             assert!(hint.is_some_and(|h| !h.trim().is_empty()), "{a:?}: no hint after {l} in {text}");
         }
     }
-    let text = String::from_utf8_lossy(&ddc(&["info", s(&txt)]).stdout).to_string();
+    let text = String::from_utf8_lossy(&ddc(&["info", s(&txt)]).stderr).to_string();
     assert!(text.contains(".ifc") && text.contains(".ddc"), "the readable formats are named: {text}");
 }
 
