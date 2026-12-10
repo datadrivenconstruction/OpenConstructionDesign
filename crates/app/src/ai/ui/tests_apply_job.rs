@@ -239,9 +239,10 @@ fn a_cancelled_apply_leaves_the_model_as_it_was_and_no_undo_step() {
     let (top, steps) = (a.ed.model.op_top().unwrap(), a.ed.undo_len());
     let (go, wait) = std::sync::mpsc::channel();
     apply_job::HOLD.with(|h| *h.borrow_mut() = Some(wait));
-    let t = Instant::now();
     assert!(apply_job::step(&mut a).is_some(), "the next frame hands the model to the worker");
-    assert!(t.elapsed() < Duration::from_millis(500), "the UI thread waited {:?}", t.elapsed());
+    // the worker is held until `go`: a write done on the UI thread would already have left an undo step
+    assert!(apply_job::away(), "the model is with the worker");
+    assert_eq!(a.ed.undo_len(), steps, "the UI thread wrote the Apply");
     let v = apply_job::view().expect("the card shows the Apply");
     assert!(v.cancellable && apply_job::STAGES.contains(&v.stage), "{:?}", v.stage);
     apply_job::cancel();

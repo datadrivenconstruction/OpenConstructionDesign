@@ -812,7 +812,9 @@ mod tests {
         HOLD.with(|h| *h.borrow_mut() = Some((reached.clone(), go.clone())));
         let t = Instant::now();
         assert!(start(&mut a, p.clone()));
-        assert!(t.elapsed() < Duration::from_millis(500), "the UI thread waited {:?}", t.elapsed());
+        // the worker is held before it hands back: the open project is still the one on screen
+        assert_eq!(a.ed.model.content_hash().unwrap(), before, "the UI thread opened the file");
+        assert_eq!((a.ed.model.change_head(), a.ed.undo_len()), (head, undo));
         while !reached.load(Relaxed) {
             assert!(t.elapsed() < Duration::from_secs(60), "the build never got past its commit");
             std::thread::sleep(Duration::from_millis(2));
