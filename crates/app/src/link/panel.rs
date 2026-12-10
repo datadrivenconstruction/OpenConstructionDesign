@@ -710,7 +710,10 @@ pub(crate) fn consent_layout_probe(a: &mut EditorApp) -> crate::layout_contract:
 
 pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     // only with a settings file: screenshots and tests never touch the OS registration
-    if a.prefs.path.is_some() && !crate::open::assoc_busy(a) && assoc_due(&mut a.erp.assoc_done, a.prefs.erp_link) {
+    if a.prefs.path.is_some() && !crate::open::assoc_busy(a) && assoc_due(&mut a.erp.assoc_done, a.prefs.erp_link)
+        // a launch with the link on rewrites the registry only when it points elsewhere
+        && !crate::os_assoc::link_current()
+    {
         let req = crate::os_assoc::Req { register: true, default_models: false };
         a.open.assoc_quiet = true;
         crate::open::assoc_start(a, req);

@@ -175,6 +175,58 @@ pub fn apply(_: &Req) -> Result<(), String> {
     Err("file associations are set up for Windows only".into())
 }
 
+/// The ERP link already opens `.ddclink` with `exe`: `read` gives a default value under
+/// `HKCU\Software\Classes` (key without the prefix).
+pub fn link_matches(read: impl Fn(&str) -> Option<String>, exe: &str) -> bool {
+    let command = format!("\"{exe}\" \"%1\"");
+    read(".ddclink").as_deref() == Some(LINK_ID)
+        && read(&format!(r"{LINK_ID}\shell\open\command")).is_some_and(|c| c.eq_ignore_ascii_case(&command))
+}
+
+/// The link registration of this exe is in place, read without starting any program.
+#[cfg(windows)]
+pub fn link_current() -> bool {
+    #[link(name = "advapi32")]
+    extern "system" {
+        fn RegGetValueW(
+            key: isize,
+            sub: *const u16,
+            value: *const u16,
+            flags: u32,
+            kind: *mut u32,
+            data: *mut u16,
+            len: *mut u32,
+        ) -> i32;
+    }
+    const HKCU: isize = 0x8000_0001u32 as i32 as isize;
+    const RRF_RT_REG_SZ: u32 = 0x2;
+    let Ok(exe) = std::env::current_exe() else {
+        return false;
+    };
+    let wide = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<u16>>();
+    let read = |key: &str| {
+        let sub = wide(&format!(r"Software\Classes\{key}"));
+        let name = wide("");
+        let mut buf = vec![0u16; 1024];
+        let mut len = (buf.len() * 2) as u32;
+        // SAFETY: valid NUL-terminated strings, a buffer of `len` bytes
+        let r = unsafe {
+            RegGetValueW(HKCU, sub.as_ptr(), name.as_ptr(), RRF_RT_REG_SZ, std::ptr::null_mut(), buf.as_mut_ptr(), &mut len)
+        };
+        if r != 0 {
+            return None;
+        }
+        let n = (len as usize / 2).min(buf.len());
+        Some(String::from_utf16_lossy(&buf[..n]).trim_end_matches('\0').to_string())
+    };
+    link_matches(read, &exe.to_string_lossy())
+}
+
+#[cfg(not(windows))]
+pub fn link_current() -> bool {
+    false
+}
+
 /// `--register-files [--default-models]` and `--unregister-files`: the exit code, or `None` for
 /// a normal start.
 pub fn handle_cli(argv: &[String]) -> Option<i32> {
@@ -264,6 +316,18 @@ mod tests {
         let r = text(&remove_plan(&[]));
         assert!(r.contains(r"delete HKCU\Software\Classes\.ddclink /f"));
         assert!(r.contains(r"delete HKCU\Software\Classes\DDC.Link /f"));
+    }
+
+    #[test]
+    fn a_link_already_pointing_at_this_exe_needs_no_rewrite() {
+        let ok = |k: &str| match k {
+            ".ddclink" => Some(LINK_ID.to_string()),
+            r"DDC.Link\shell\open\command" => Some(format!("\"{EXE}\" \"%1\"")),
+            _ => None,
+        };
+        assert!(link_matches(ok, EXE));
+        assert!(!link_matches(ok, r"D:\new\ddc-app.exe"), "a moved exe is registered again");
+        assert!(!link_matches(|_| None, EXE), "nothing registered yet");
     }
 
     #[test]

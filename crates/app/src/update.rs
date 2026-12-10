@@ -27,6 +27,8 @@ pub const DISABLE_ENV: &str = "DDC_DISABLE_UPDATE_CHECK";
 /// GitHub refuses a request without a user agent; this one carries no version or machine name.
 const USER_AGENT: &str = "OpenConstructionDesign";
 const DAY: u64 = 86_400;
+/// An automatic check waits this long after the first frame: nothing goes out at launch.
+pub const AUTO_DELAY_SECS: u64 = 60;
 const TIMEOUT: Duration = Duration::from_secs(5);
 const MAX_BODY: u64 = 256 * 1024;
 const MAX_TEXT: usize = 600;
@@ -674,6 +676,13 @@ pub fn decide(freq: Freq, last: u64, now: u64, started: bool, manual: bool) -> (
     (auto && !manual, manual)
 }
 
+/// As `decide`, `up` seconds after the first frame: the automatic check is held back until
+/// `AUTO_DELAY_SECS`; a manual one is not.
+pub fn decide_at(freq: Freq, last: u64, now: u64, started: bool, manual: bool, up: u64) -> (bool, bool) {
+    let waited = up >= AUTO_DELAY_SECS;
+    decide(freq, last, now, started || !waited, manual)
+}
+
 #[derive(Debug, PartialEq)]
 pub enum Note {
     Newer(String),
@@ -837,6 +846,8 @@ struct State {
     /// Screenshot scenes: show the notice whatever the settings say.
     forced: bool,
     ask_forced: bool,
+    /// First frame of this run: the automatic check counts its delay from here.
+    first_frame: Option<web_time::Instant>,
 }
 
 static ST: Mutex<State> = Mutex::new(State {
@@ -859,6 +870,7 @@ static ST: Mutex<State> = Mutex::new(State {
     fresh: false,
     forced: false,
     ask_forced: false,
+    first_frame: None,
 });
 
 fn with<R>(f: impl FnOnce(&mut State) -> R) -> R {
@@ -1489,9 +1501,15 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
             let s = settings(st);
             (s.freq, s.last)
         };
-        let (auto, manual) = decide(freq, last, now, st.started, st.want_manual);
+        let up = st.first_frame.get_or_insert_with(web_time::Instant::now).elapsed().as_secs();
+        let (auto, manual) = decide_at(freq, last, now, st.started, st.want_manual, up);
         let asked_now = st.want_auto && freq != Freq::Never;
-        st.started = true;
+        if up >= AUTO_DELAY_SECS {
+            st.started = true;
+        } else if !st.started && freq != Freq::Never && enabled() {
+            // an idle window draws no frames: wake once the delay is over
+            ctx.request_repaint_after(Duration::from_secs(AUTO_DELAY_SECS - up));
+        }
         st.want_manual = false;
         st.want_auto = false;
         // an automatic check also waits for its day (or its back-off after a failure)
@@ -1968,6 +1986,16 @@ mod tests {
         for off in ["", "0", "false", "no"] {
             assert!(!env_flag_on(off), "{off}");
         }
+    }
+
+    #[test]
+    fn the_automatic_check_waits_a_minute_after_launch() {
+        assert_eq!(decide_at(Freq::Startup, 0, 100, false, false, 0), (false, false), "nothing at launch");
+        assert_eq!(decide_at(Freq::Daily, 0, 100, false, false, AUTO_DELAY_SECS - 1).0, false);
+        assert_eq!(decide_at(Freq::Startup, 0, 100, false, false, AUTO_DELAY_SECS), (true, false));
+        assert_eq!(decide_at(Freq::Never, 0, 100, false, false, 600), (false, false), "off stays off");
+        assert_eq!(decide_at(Freq::Never, 0, 100, false, true, 0), (false, true), "Help > Check now is at once");
+        assert!(AUTO_DELAY_SECS >= 60);
     }
 
     #[test]
