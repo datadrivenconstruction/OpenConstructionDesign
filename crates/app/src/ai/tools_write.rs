@@ -20,7 +20,7 @@ use serde_json::{json, Value as J};
 const DEFAULT_VARIANTS: u64 = 3;
 const STOREY: f64 = 3.0;
 
-pub const HANDLERS: [(&str, Handler); 84] = [
+pub const HANDLERS: [(&str, Handler); 83] = [
     ("define_family", define_family),
     ("create_geometry", create_geometry),
     ("run_script", super::script_tools::run_script),
@@ -78,7 +78,6 @@ pub const HANDLERS: [(&str, Handler); 84] = [
     (ddc_ai::catalog::SCOPE_SET_INTENT, super::scope_tools::scope_set_intent),
     (ddc_ai::catalog::SCOPE_SET_FACT, super::scope_tools::scope_set_fact),
     (ddc_ai::catalog::EDIT_MASS, super::form_cmds::edit_mass),
-    (ddc_ai::catalog::MASS_TO_ELEMENTS, super::form_cmds::mass_to_elements),
     (ddc_ai::catalog::MASS_TO_FAMILY, super::form_cmds::mass_to_family),
     (ddc_ai::catalog::MAKE_FAMILY, super::modify_cmds::make_family),
     ("edit_wall_type", super::type_lib_tools::edit_wall_type),

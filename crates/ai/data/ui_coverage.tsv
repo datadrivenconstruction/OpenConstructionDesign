@@ -209,20 +209,20 @@ help.tutorial	session	-	start tour
 help.whats_new	session	-	news window
 mass.blend	api	ops_propose:geometry.mass	mass tool; pick then commit
 mass.chamfer	api	edit_mass:chamfer	mass tool; pick then commit
-mass.curtain_by_face	api	mass_to_elements:curtain	mass tool; pick then commit
+mass.curtain_by_face	api	edit_mass:curtain	mass tool; pick then commit
 mass.cut	api	join_geometry:cut	mass tool; pick then commit
 mass.extrude	api	ops_propose:geometry.mass	mass tool; pick then commit
 mass.fillet	api	edit_mass:fillet	mass tool; pick then commit
-mass.floors	api	mass_to_elements:floors	mass tool; pick then commit
+mass.floors	api	edit_mass:floors	mass tool; pick then commit
 mass.intersect	api	ops_propose:geometry.boolean	mass tool; pick then commit
 mass.join	api	join_geometry:join	mass tool; pick then commit
 mass.offset	api	edit_mass:offset	mass tool; pick then commit
-mass.paint	api	mass_to_elements:paint	mass tool; pick then commit
+mass.paint	api	edit_mass:paint	mass tool; pick then commit
 mass.push_pull	api	edit_mass:push_pull	mass tool; pick then commit
 mass.revolve	api	ops_propose:geometry.mass	mass tool; pick then commit
-mass.roof_by_face	api	mass_to_elements:roof	mass tool; pick then commit
+mass.roof_by_face	api	edit_mass:roof	mass tool; pick then commit
 mass.shell	api	edit_mass:shell	mass tool; pick then commit
-mass.slab_by_face	api	mass_to_elements:slab	mass tool; pick then commit
+mass.slab_by_face	api	edit_mass:slab	mass tool; pick then commit
 mass.split_face	api	edit_mass:split_face	mass tool; pick then commit
 mass.subtract	api	ops_propose:geometry.boolean	mass tool; pick then commit
 mass.sweep	api	ops_propose:geometry.mass	mass tool; pick then commit
@@ -230,7 +230,7 @@ mass.swept_blend	api	ops_propose:geometry.mass	mass tool; pick then commit
 mass.union	api	ops_propose:geometry.boolean	mass tool; pick then commit
 mass.unjoin	api	join_geometry:unjoin	mass tool; pick then commit
 mass.void	api	ops_propose:geometry.void	mass tool; pick then commit
-mass.wall_by_face	api	mass_to_elements:wall	mass tool; pick then commit
+mass.wall_by_face	api	edit_mass:wall	mass tool; pick then commit
 mep.browser	dialog	-	MEP browser window
 mep.check_system	dialog	-	system check window
 mep.circuits	api	edit_circuit	circuit editor window; property edits
