@@ -62,7 +62,7 @@ Every interactive command is one row below, with one of these kinds.
 | `ann.spot_elev` | api | `create_elements:anno` | spot elevation annotation |
 | `ann.tag` | gap | `m.tag_element` | tags element |
 | `ann.tag_all` | api | `annotate_plans` | tags all elements by category |
-| `ann.text` | gap | `m.add_anno` | text note annotation |
+| `ann.text` | api | `create_elements:anno` | text note annotation |
 | `app.ctx_tips` | session |  | toggles contextual tips |
 | `app.find` | dialog |  | opens find bar |
 | `app.help` | dialog |  | opens help |
