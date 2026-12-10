@@ -31,6 +31,11 @@ fn fixture() -> (Editor, Vec<i64>) {
     (ed, ids)
 }
 
+/// A wall as the assistant names it.
+fn wall(id: i64) -> String {
+    format!("wall:{id}")
+}
+
 fn dims(ed: &Editor) -> Vec<String> {
     ed.model.dims(ed.level).unwrap().into_iter().map(|d| format!("{:?}", d.spec)).collect()
 }
@@ -62,7 +67,7 @@ fn by_ai(items: impl Fn(&[i64]) -> Vec<J>) -> Vec<String> {
 fn an_ai_angular_dimension_matches_the_angular_tool() {
     let manual = by_tool(DimMode::Angular, &[(2.0, 0.0), (0.0, 2.0)]);
     assert_eq!(manual.len(), 1, "{manual:?}");
-    let ai = by_ai(|w| vec![json!({"kind": "angular", "refs": [{"wall": w[0]}, {"wall": w[1]}]})]);
+    let ai = by_ai(|w| vec![json!({"kind": "angular", "refs": [{"wall": wall(w[0])}, {"wall": wall(w[1])}]})]);
     assert_eq!(ai, manual);
 }
 
@@ -70,7 +75,7 @@ fn an_ai_angular_dimension_matches_the_angular_tool() {
 fn an_ai_radial_dimension_matches_the_radial_tool() {
     let manual = by_tool(DimMode::Radial, &[(40.0, 0.0)]);
     assert_eq!(manual.len(), 1, "{manual:?}");
-    let ai = by_ai(|w| vec![json!({"kind": "radial", "refs": [{"wall": w[5], "face": 1}]})]);
+    let ai = by_ai(|w| vec![json!({"kind": "radial", "refs": [{"wall": wall(w[5]), "face": 1}]})]);
     assert_eq!(ai, manual);
 }
 
@@ -79,7 +84,7 @@ fn ai_linear_dimensions_match_a_chain_of_the_dimension_tool() {
     let manual = by_tool(DimMode::Linear, &[(20.0, 0.3), (23.0, 0.3), (27.0, 0.3), (23.5, -1.0)]);
     assert_eq!(manual.len(), 2, "{manual:?}");
     let ai = by_ai(|w| {
-        let end = |i: usize| json!({"wall": w[i], "end": 0});
+        let end = |i: usize| json!({"wall": wall(w[i]), "end": 0});
         [(2, 3), (3, 4)]
             .iter()
             .map(|&(a, b)| json!({"kind": "linear", "refs": [end(a), end(b)], "dir": [1, 0], "side": -1, "offset": 1.0}))
