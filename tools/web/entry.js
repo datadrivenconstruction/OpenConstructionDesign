@@ -1006,6 +1006,23 @@ export async function mount(element, host) {
     return bytesOf(r.bytes);
   }
 
+  /** The ERP bar carries the title row when `open.ui.title_bar` is false; undo and redo there follow `state`. */
+  function hostUi(m) {
+    st.hosted = m.ui?.title_bar === false;
+    ed.set_hosted(st.hosted);
+    st.undo = null;
+    tellState();
+  }
+
+  function tellState() {
+    if (!st.hosted || st.gone) return;
+    let s;
+    try { s = JSON.parse(ed.undo_state()); } catch { return; }
+    if (st.undo && st.undo.undo === s.undo && st.undo.redo === s.redo) return;
+    st.undo = s;
+    post({ type: "state", undo: s.undo, redo: s.redo });
+  }
+
   function applyMode() {
     const view = !editable();
     ed.allow_touch_edit?.(touchMode());
@@ -1042,6 +1059,7 @@ export async function mount(element, host) {
     st.open = m;
     ed.set_locale(m.locale || "en");
     ed.set_theme(m.theme === "dark" ? "dark" : "light");
+    hostUi(m);
     applyMode();
     schedule(AUTOSAVE_MS);
   }
@@ -1068,6 +1086,7 @@ export async function mount(element, host) {
     st.loc = m.locale || "en";
     st.dark = m.theme === "dark";
     ed.set_view_only(true);
+    hostUi(m);
     const op = beginOp((m.revision?.files || []).reduce((n, f) => n + (f.bytes || 0), 0) >= BIG_BYTES);
     try {
       const tip = m.revision;
@@ -1143,6 +1162,7 @@ export async function mount(element, host) {
         st.loading = 0;
         st.dirty = false;
         applyMode();
+        tellState();
         drawSheet();
         if (!st.broken) offerRestore(m, gen).catch((e) => console.warn("ddc editor: no restore offer", e));
       }
@@ -1150,6 +1170,8 @@ export async function mount(element, host) {
   }
 
   ed.on_change((rev) => {
+    // called from inside the editor's frame, which holds the editor: ask for undo state after it
+    if (st.hosted) setTimeout(tellState, 0);
     if (st.loading || rev === st.quiet || !editable()) return;
     setDirty(true);
     schedule(Math.max(0, Math.min(AUTOSAVE_MS, st.dirtyAt + longestMs() - Date.now())));
@@ -1233,6 +1255,10 @@ export async function mount(element, host) {
           drawSheet();
           ed.set_locale(msg.locale || "en");
           ed.set_theme(msg.theme === "dark" ? "dark" : "light");
+          break;
+        case "command":
+          if (st.hosted) ed.run_command(String(msg.id || ""));
+          tellState();
           break;
         case "select":
           st.picked = ed.select_keys(JSON.stringify((msg.elements || []).map((e) => e.element_key)));

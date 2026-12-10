@@ -53,6 +53,8 @@ pub struct Chrome {
     pub onboard: super::onboard::Wizard,
     /// The floating rail of the Rail interface mode.
     pub rail: super::ui_mode::RailState,
+    /// Embedded in a host page that draws the title row itself (browser editor in the ERP).
+    pub hosted: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]

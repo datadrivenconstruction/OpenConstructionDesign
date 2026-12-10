@@ -372,6 +372,15 @@ class WebEntry(unittest.TestCase):
         self.assertEqual(self.runs["erp_chat"]["modelsReply"]["models"], ["model-large"])
         self.assertEqual(self.runs["erp_chat"]["chatReply"]["error"]["kind"], "rate_limited")
 
+    def test_hosted_title_row_moves_to_the_host_bar(self):
+        self.assertEqual(self.calls("hosted", "set_hosted")[-1], [True])
+        states = [(m["undo"], m["redo"]) for m in self.runs["hosted"]["posted"] if m["type"] == "state"]
+        self.assertEqual(states, [(False, False), (True, False), (False, False)], "sent on change only")
+        self.assertEqual(self.calls("hosted", "run_command"), [["edit.undo"]])
+        self.assertEqual(self.calls("own_bar", "set_hosted")[-1], [False], "an older host keeps the editor's row")
+        self.assertNotIn("state", self.types("own_bar"))
+        self.assertEqual(self.calls("own_bar", "run_command"), [], "commands only when hosted")
+
     def test_draft_changed_is_final(self):
         self.assertEqual(self.types("draft_changed").count("save"), 1)
         self.assertEqual(self.runs["draft_changed"]["notes"], 1)

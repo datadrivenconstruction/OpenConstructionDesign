@@ -96,6 +96,9 @@ fn post_ai(f: &js_sys::Function, ctx: &egui::Context, id: u64, req: serde_json::
     });
 }
 
+/// Commands of the hidden title row a host bar may run (bridge `command`).
+pub const HOST_COMMANDS: [&str; 6] = ["edit.undo", "edit.redo", "file.import", "mgr.settings", "app.palette", "app.help"];
+
 struct WebApp {
     app: EditorApp,
     host: Rc<RefCell<Host>>,
@@ -271,6 +274,24 @@ impl WebEditor {
 
     pub fn view_only(&self) -> bool {
         self.host.borrow().view_only
+    }
+
+    /// Hosted: the page draws the title row (bridge `open.ui.title_bar: false`), so the editor's own goes.
+    pub fn set_hosted(&self, on: bool) -> Result<(), JsValue> {
+        self.with(|a| a.chrome.hosted = on)
+    }
+
+    /// Runs a title-row command for the host's own bar; false for an id not in `HOST_COMMANDS`.
+    pub fn run_command(&self, id: &str) -> Result<bool, JsValue> {
+        if !HOST_COMMANDS.contains(&id) {
+            return Ok(false);
+        }
+        self.with(|a| a.run(id))
+    }
+
+    /// `{"undo":bool,"redo":bool}` for the host's undo and redo buttons.
+    pub fn undo_state(&self) -> Result<String, JsValue> {
+        self.with(|a| serde_json::json!({ "undo": a.ed.can_undo(), "redo": a.ed.can_redo() }).to_string())
     }
 
     /// On: the touch sheet (`touch_set`, `touch_remark`) may write although the editor is view only.
