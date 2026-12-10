@@ -20081,20 +20081,26 @@
               "fillet",
               "chamfer",
               "offset",
-              "split_face"
+              "split_face",
+              "wall",
+              "curtain",
+              "slab",
+              "roof",
+              "floors",
+              "paint"
             ],
             "type": "string"
           },
           "angle": {
-            "description": "draft: degrees, default 5",
+            "description": "draft or roof: degrees",
             "type": "number"
           },
           "distance": {
-            "description": "Metres: push, offset, shell thickness, fillet or chamfer size",
+            "description": "Metres; curtain: step",
             "type": "number"
           },
           "faces": {
-            "description": "Face tags, sides (north is +y) or points [x, y, z] in metres on the face",
+            "description": "Face tags, sides (north is +y) or points [x, y, z]",
             "items": {
               "oneOf": [
                 {
@@ -20130,8 +20136,13 @@
             "maxLength": 40,
             "type": "string"
           },
+          "material": {
+            "description": "paint: material name",
+            "maxLength": 80,
+            "type": "string"
+          },
           "region": {
-            "description": "push_region: outline [[x, y, z], ...] in metres on the face, 3 or more",
+            "description": "push_region outline [[x, y, z], ...], 3 or more",
             "items": {
               "items": {
                 "type": "number"
@@ -20256,10 +20267,10 @@
           }
         ]
       },
-      "summary": "Plan: one history step on a mass, as the Forms tab adds it. push_pull moves one face by distance (outward positive); push_region pushes an outline drawn on one face by distance (default 1); draft tilts the side faces by angle about the base or a picked top or bottom face; shell hollows it to distance thickness (default 0.3), faces given stay open; fillet (default 0.5) or chamfer (default 0.3) rounds the edges between face pairs (1 and 2, 3 and 4 ...); offset moves faces outward by distance (default 0.5); split_face splits one face through its centre. A face is named by tag, side or a point on it. The mass keeps its id.",
+      "summary": "Plan: one Forms-tab history step on a mass. push_pull moves a face by distance (outward positive); push_region pushes a face outline (default 1); draft tilts the sides by angle (5) about the face picked with them; shell hollows to distance (0.3), the faces given stay open; fillet (0.5) or chamfer (0.3) rounds edges between face pairs (1 and 2, 3 and 4 ...); offset moves faces out (0.5); split_face cuts a face through its centre. wall, curtain (step distance, 1.5), slab, roof (slope angle, 30) and paint (material; none clears) make elements from one face; floors, on every level inside, takes none. Name a face by tag, side or a point on it.",
       "surface": "all",
       "text": "api.cmd.edit_mass",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,
@@ -20390,7 +20401,7 @@
           }
         ]
       },
-      "summary": "Plan: a component family from a mass's feature timeline, its parameters the timeline's; the family takes the mass name, numbered when taken, unless name is given. Place instances with create_type (cat comp, fields.family) and create_elements (cat comp).",
+      "summary": "Plan: a component family from a mass's feature timeline, its parameters the timeline's; named after the mass (numbered when taken) unless name is given. Place instances with create_type (cat comp, fields.family) or create_elements (cat comp).",
       "surface": "all",
       "text": "api.cmd.mass_to_family",
       "version": 1
@@ -20588,7 +20599,7 @@
           }
         ]
       },
-      "summary": "Plan: the target's component instances, masses, solids and imported meshes become one component family, and the target becomes one instance of it at the same place. Walls, floors and other system elements are refused: use a group for them. The family takes the instances' shared category, else generic, and a free name unless name is given. Edit it later with family_read and load_family: every instance updates.",
+      "summary": "Plan: the target's component instances, masses, solids and meshes become one component family, and the target one instance of it in place. Walls, floors and other system elements are refused: use a group. Category: the instances' shared one, else generic; name optional. Edit later with family_read and load_family.",
       "surface": "all",
       "text": "api.cmd.make_family",
       "version": 2

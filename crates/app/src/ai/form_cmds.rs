@@ -359,7 +359,10 @@ fn face_sel(v: &J) -> Option<FaceSel> {
         return u32::try_from(t).ok().map(FaceSel::Tag);
     }
     if let Some(s) = v.as_str() {
-        return side(s).map(FaceSel::Side);
+        return match s.trim().parse::<u32>() {
+            Ok(t) => Some(FaceSel::Tag(t)),
+            Err(_) => side(s).map(FaceSel::Side),
+        };
     }
     p3(v).map(FaceSel::At)
 }
@@ -367,6 +370,9 @@ fn face_sel(v: &J) -> Option<FaceSel> {
 /// One history step of the Forms tab on a mass (`m.edit_mass_form`).
 pub fn edit_mass(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let mass = mass_arg(c, a)?;
+    if let Some(w) = a["action"].as_str().filter(|w| ddc_ai::catalog::MASS_EDITS[8..].iter().any(|x| x == w)) {
+        return make_from_mass(c, a, cx, mass, w);
+    }
     let action = a["action"].as_str().and_then(MassAction::parse).ok_or_else(|| bad("action", "needs a mass edit"))?;
     let mut faces = vec![];
     for (i, v) in a["faces"].as_array().map(Vec::as_slice).unwrap_or_default().iter().enumerate() {
@@ -386,6 +392,124 @@ pub fn edit_mass(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     // refused now when it cannot resolve on the model as it is; the item resolves again on the copy
     args.resolve(&c.ed.model, mass)?;
     add_op(c, a, cx, PlanOp::Tool(ToolAct::MassEdit { mass, args }))
+}
+
+// ---- elements from a mass ---------------------------------------------------------------------
+
+/// What a mass face or form becomes, as the mass tools of the editor make it.
+#[derive(Clone, Debug, PartialEq)]
+pub enum MassMake {
+    Wall,
+    Curtain { spacing: f64 },
+    Slab,
+    Roof { slope: f64 },
+    Floors,
+    Paint { material: Option<String> },
+}
+
+/// The call as given; the face resolves on the copy when the item compiles.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MassMakeArgs {
+    pub make: MassMake,
+    pub face: Option<FaceSel>,
+    /// A wall type (wall, slab: its name); the first of the project when none.
+    pub kind: Option<String>,
+}
+
+impl MassMakeArgs {
+    /// The tag of the face, for the makes that take one.
+    pub fn tag(&self, m: &Model, mass: i64) -> Result<Option<u32>, String> {
+        match (&self.make, &self.face) {
+            (MassMake::Floors, _) => Ok(None),
+            (_, Some(f)) => face_tag(m, mass, f).map(Some),
+            _ => Err(bad("face", "needs a face tag, a side or [x, y, z] on it")),
+        }
+    }
+}
+
+fn type_id(m: &mut Model, table: &str, name: &Option<String>) -> Result<Option<i64>, ddc_model::Error> {
+    let q = match name {
+        Some(n) => m.sql().query_row(&format!("SELECT id FROM {table} WHERE name=?1"), [n], |r| r.get(0)),
+        None => m.sql().query_row(&format!("SELECT id FROM {table} ORDER BY id LIMIT 1"), [], |r| r.get(0)),
+    };
+    match q {
+        Ok(id) => Ok(Some(id)),
+        Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
+        Err(e) => Err(e.into()),
+    }
+}
+
+fn no_type(what: &str, name: &Option<String>) -> ddc_model::Error {
+    let named = name.as_ref().map_or(String::new(), |n| format!(" named {n}"));
+    ddc_model::Error::Invalid(format!("no {what} type{named}"))
+}
+
+/// The floor type to use; one is made when the project has none and no name was asked for.
+fn slab_type_for(m: &mut Model, name: &Option<String>) -> Result<i64, ddc_model::Error> {
+    match type_id(m, "slab_type", name)? {
+        Some(id) => Ok(id),
+        None if name.is_none() => Ok(crate::tools::ensure_slab_type(m, "Slab 200")?.0),
+        None => Err(no_type("floor", name)),
+    }
+}
+
+/// Writes one make on the model; the rows it made as (table, id).
+pub fn make_step(
+    m: &mut Model,
+    mass: i64,
+    a: &MassMakeArgs,
+    tag: Option<u32>,
+) -> Result<Vec<(&'static str, i64)>, ddc_model::Error> {
+    let t = tag.unwrap_or_default();
+    Ok(match &a.make {
+        MassMake::Wall => {
+            let wt = type_id(m, "wall_type", &a.kind)?.ok_or_else(|| no_type("wall", &a.kind))?;
+            vec![("wall", m.wall_by_face(mass, t, wt)?)]
+        }
+        MassMake::Curtain { spacing } => vec![("curtain_wall", m.curtain_by_face(mass, t, *spacing)?)],
+        MassMake::Slab => {
+            let st = slab_type_for(m, &a.kind)?;
+            m.slab_by_face(mass, t, st)?.into_iter().map(|i| ("slab", i)).collect()
+        }
+        MassMake::Roof { slope } => {
+            let st = slab_type_for(m, &a.kind)?;
+            m.roof_by_face(mass, t, st, *slope)?.into_iter().map(|i| ("roof", i)).collect()
+        }
+        MassMake::Floors => {
+            let st = slab_type_for(m, &a.kind)?;
+            m.floor_slabs(mass, st)?.into_iter().map(|i| ("slab", i)).collect()
+        }
+        MassMake::Paint { material } => {
+            m.paint_face(mass, t, material.as_deref())?;
+            vec![]
+        }
+    })
+}
+
+/// `edit_mass` with a make word: walls, curtain walls, floors, roofs or paint from a mass, as its
+/// mass tools make them.
+fn make_from_mass(c: &mut Core, a: &J, cx: &CallCx<'_>, mass: i64, word: &str) -> Result<Done, String> {
+    let num = |d: f64, k: &str| Ok::<f64, String>(opt_num(a, k)?.unwrap_or(d));
+    let make = match word {
+        "wall" => MassMake::Wall,
+        "curtain" => MassMake::Curtain { spacing: num(1.5, "distance")? },
+        "slab" => MassMake::Slab,
+        "roof" => MassMake::Roof { slope: num(30.0, "angle")? },
+        "floors" => MassMake::Floors,
+        _ => MassMake::Paint { material: a["material"].as_str().map(str::trim).filter(|s| !s.is_empty()).map(String::from) },
+    };
+    let faces = a["faces"].as_array().map(Vec::as_slice).unwrap_or_default();
+    if faces.len() > 1 || (word != "floors" && faces.is_empty()) {
+        return Err(bad("faces", &format!("{word} takes one face (floors none)")));
+    }
+    let face = match faces.first() {
+        None => None,
+        Some(v) => Some(face_sel(v).ok_or_else(|| bad("faces[0]", "needs a tag, a side or [x, y, z]"))?),
+    };
+    let args = MassMakeArgs { make, face, kind: None };
+    // refused now when the face does not resolve; the item resolves again on the copy
+    args.tag(&c.ed.model, mass)?;
+    add_op(c, a, cx, PlanOp::Tool(ToolAct::MassMake { mass, args }))
 }
 
 // ---- mass_to_family -----------------------------------------------------------------------

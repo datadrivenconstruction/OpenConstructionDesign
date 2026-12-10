@@ -1628,13 +1628,15 @@ fn scope_set_fact() -> Schema {
 }
 
 pub const EDIT_MASS: &str = "edit_mass";
-pub const MASS_EDITS: [&str; 8] =
-    ["push_pull", "push_region", "draft", "shell", "fillet", "chamfer", "offset", "split_face"];
+pub const MASS_EDITS: [&str; 14] = [
+    "push_pull", "push_region", "draft", "shell", "fillet", "chamfer", "offset", "split_face", "wall", "curtain", "slab", "roof", "floors",
+    "paint",
+];
 /// Face sides of `edit_mass` and the `mass:ID@side` pin; north is +y.
 pub const MASS_SIDES: [&str; 6] = ["top", "bottom", "north", "south", "east", "west"];
 const CREATE_ROOM_HELP: &str = "Plan: one whole room as one undo step: boundary walls joined at the corners (an edge an existing wall of the level already covers reuses that wall), the floor slab, the room and its doors and windows from presets, centred on their edge unless offset is given and kept clear of the corners. Give polygon or rect.";
 
-const EDIT_MASS_HELP: &str = "Plan: one history step on a mass, as the Forms tab adds it. push_pull moves one face by distance (outward positive); push_region pushes an outline drawn on one face by distance (default 1); draft tilts the side faces by angle about the base or a picked top or bottom face; shell hollows it to distance thickness (default 0.3), faces given stay open; fillet (default 0.5) or chamfer (default 0.3) rounds the edges between face pairs (1 and 2, 3 and 4 ...); offset moves faces outward by distance (default 0.5); split_face splits one face through its centre. A face is named by tag, side or a point on it. The mass keeps its id.";
+const EDIT_MASS_HELP: &str = "Plan: one Forms-tab history step on a mass. push_pull moves a face by distance (outward positive); push_region pushes a face outline (default 1); draft tilts the sides by angle (5) about the face picked with them; shell hollows to distance (0.3), the faces given stay open; fillet (0.5) or chamfer (0.3) rounds edges between face pairs (1 and 2, 3 and 4 ...); offset moves faces out (0.5); split_face cuts a face through its centre. wall, curtain (step distance, 1.5), slab, roof (slope angle, 30) and paint (material; none clears) make elements from one face; floors, on every level inside, takes none. Name a face by tag, side or a point on it.";
 
 fn edit_mass() -> Schema {
     let face = || one_of(vec![int_range(0, u32::MAX as i64), enum_(&MASS_SIDES), arr_max(num(), 3)]);
@@ -1643,15 +1645,16 @@ fn edit_mass() -> Schema {
         ("why", why()),
         ("mass", desc("mass:ID", str_max(40))),
         ("action", desc("Which history step", enum_(&MASS_EDITS))),
-        ("faces", opt(desc("Face tags, sides (north is +y) or points [x, y, z] in metres on the face", arr_max(face(), 64)))),
-        ("distance", opt(desc("Metres: push, offset, shell thickness, fillet or chamfer size", num()))),
-        ("angle", opt(desc("draft: degrees, default 5", num()))),
-        ("region", opt(desc("push_region: outline [[x, y, z], ...] in metres on the face, 3 or more", arr_max(arr_max(num(), 3), 200)))),
+        ("faces", opt(desc("Face tags, sides (north is +y) or points [x, y, z]", arr_max(face(), 64)))),
+        ("distance", opt(desc("Metres; curtain: step", num()))),
+        ("angle", opt(desc("draft or roof: degrees", num()))),
+        ("material", opt(desc("paint: material name", str_max(80)))),
+        ("region", opt(desc("push_region outline [[x, y, z], ...], 3 or more", arr_max(arr_max(num(), 3), 200)))),
     ])
 }
 
 pub const MASS_TO_FAMILY: &str = "mass_to_family";
-const MASS_TO_FAMILY_HELP: &str = "Plan: a component family from a mass's feature timeline, its parameters the timeline's; the family takes the mass name, numbered when taken, unless name is given. Place instances with create_type (cat comp, fields.family) and create_elements (cat comp).";
+const MASS_TO_FAMILY_HELP: &str = "Plan: a component family from a mass's feature timeline, its parameters the timeline's; named after the mass (numbered when taken) unless name is given. Place instances with create_type (cat comp, fields.family) or create_elements (cat comp).";
 
 fn mass_to_family() -> Schema {
     obj(vec![
@@ -1663,7 +1666,7 @@ fn mass_to_family() -> Schema {
 }
 
 pub const MAKE_FAMILY: &str = "make_family";
-const MAKE_FAMILY_HELP: &str = "Plan: the target's component instances, masses, solids and imported meshes become one component family, and the target becomes one instance of it at the same place. Walls, floors and other system elements are refused: use a group for them. The family takes the instances' shared category, else generic, and a free name unless name is given. Edit it later with family_read and load_family: every instance updates.";
+const MAKE_FAMILY_HELP: &str = "Plan: the target's component instances, masses, solids and meshes become one component family, and the target one instance of it in place. Walls, floors and other system elements are refused: use a group. Category: the instances' shared one, else generic; name optional. Edit later with family_read and load_family.";
 
 fn make_family() -> Schema {
     obj(vec![
@@ -2857,7 +2860,7 @@ static CATALOG: &[ToolSpec] = &[
     propose(MEASURE_SAVE, MEASURE_SAVE_HELP, measure_save).plan_item(),
     propose(SCOPE_SET_INTENT, SCOPE_SET_INTENT_HELP, scope_set_intent).plan_item().with_effect(Effect::Overwrites),
     propose(SCOPE_SET_FACT, SCOPE_SET_FACT_HELP, scope_set_fact).plan_item().with_effect(Effect::Overwrites),
-    propose(EDIT_MASS, EDIT_MASS_HELP, edit_mass).plan_item().with_effect(Effect::Overwrites),
+    propose(EDIT_MASS, EDIT_MASS_HELP, edit_mass).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose(MASS_TO_FAMILY, MASS_TO_FAMILY_HELP, mass_to_family).plan_item(),
     propose(MAKE_FAMILY, MAKE_FAMILY_HELP, make_family).plan_item().with_effect(Effect::Overwrites).at_version(2),
     read("check_requirements", "Check the loaded information requirements: per category how many elements comply (198 of 202) and what is missing or invalid, with finding references for apply_fix. Only presence and form of values are checked: passing is not proof of code compliance.", check_requirements),
