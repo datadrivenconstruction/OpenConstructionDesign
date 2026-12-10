@@ -966,7 +966,7 @@ def picture(g):
 def dock_side(g):
     """A window with a side panel and a two-way chevrons: move the panel to the other side."""
     return frame(g) + [("D", g.p(("M", 15.75, 3.75), ("V", 20.25))),
-                       chevron(g, 5.25, 11.75, "l", 2.5), chevron(g, 13.25, 11.75, "r", 2.5)]
+                       chevron(g, 5.25, 11.75, "l", 2.5, "D"), chevron(g, 13.25, 11.75, "r", 2.5, "D")]
 
 
 @icon("tune", "Tune")
