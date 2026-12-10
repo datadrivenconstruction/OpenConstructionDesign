@@ -49,7 +49,7 @@ Every interactive command is one row below, with one of these kinds.
 | `ann.dim` | api | `create_elements:dim` | linear dimension tool |
 | `ann.dim_angular` | api | `create_elements:dim` | angular dimension tool |
 | `ann.dim_auto` | api | `annotate_plans` | auto dimensions for walls |
-| `ann.dim_chain` | gap | `m.add_dims` | dimension chain from walls |
+| `ann.dim_chain` | api | `create_elements:dim` | dimension chain from walls |
 | `ann.dim_radial` | api | `create_elements:dim` | radial dimension tool |
 | `ann.leader` | api | `create_elements:anno` | leader annotation |
 | `ann.legend` | dialog |  | opens legends window; edits inside via add_legend |
