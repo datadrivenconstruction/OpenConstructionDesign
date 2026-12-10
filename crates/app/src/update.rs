@@ -2206,7 +2206,7 @@ mod tests {
                 }
             }
         }
-        with(|st| *st = State { settings: None, started: false, want_manual: false, job: None, job_manual: false, dialog: false, result: None, unfit_told: false, release: None, floor: None, news: None, booted: false, memo: None, asked: None, want_auto: false, quiet: false, fresh: false, forced: false, ask_forced: false });
+        with(|st| *st = State { settings: None, started: false, want_manual: false, job: None, job_manual: false, dialog: false, result: None, unfit_told: false, release: None, floor: None, news: None, booted: false, memo: None, asked: None, want_auto: false, quiet: false, fresh: false, forced: false, ask_forced: false, first_frame: None });
     }
 
     /// The notice in every state: start card, question card and editor mark, light and dark,
