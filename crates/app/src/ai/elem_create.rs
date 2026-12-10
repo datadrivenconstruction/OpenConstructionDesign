@@ -114,7 +114,7 @@ pub fn fields(word: &str) -> Option<J> {
             "kind linear|angular|radial|arc|spot (linear)",
             "refs: [x,y], or {wall, end 0|1, face 0|1 (no face: the axis)}, {opening, edge 0|1, face}, {grid, wall}, {wall} (its axis), {wall, face} (an arc wall), {wall, top true|false}",
             "linear: refs [from, to]; angular: two wall axes; radial: one arc wall; arc: two ends on one arc wall; spot: {wall, top} and a point",
-            "dir [x,y] measuring direction, default along the points", "side 1 left or -1 right (1)", "offset (0.5)",
+            "dir [x,y] measuring direction, default along the points", "side 1 left or -1 right (1)", "offset (0.5; angular 1, radial 0)",
         ],
         "host_opening" => &["floor, roof or ceiling ref: the one host it cuts", "ring [[x,y],...] inside the host outline"],
         _ => &["a [x,y]", "b [x,y]"],
@@ -459,20 +459,27 @@ fn dim_ref(r: &J) -> Result<DimRef, Error> {
 
 fn dim(o: &J, level: i64) -> Result<DimSpec, Error> {
     let refs = o["refs"].as_array().ok_or_else(|| Error::Invalid("a dimension needs refs".into()))?;
+    let kind = match word(o, "kind", "linear")? {
+        "linear" => DimKind::Linear,
+        "angular" => DimKind::Angular,
+        "radial" => DimKind::Radial,
+        "arc" => DimKind::ArcLength,
+        "spot" => DimKind::Spot,
+        w => return Err(unknown("kind", w, "linear, angular, radial, arc, spot")),
+    };
+    // the offsets the dimension tools place with
+    let offset = match kind {
+        DimKind::Angular => 1.0,
+        DimKind::Radial => 0.0,
+        _ => 0.5,
+    };
     Ok(DimSpec {
         level,
-        kind: match word(o, "kind", "linear")? {
-            "linear" => DimKind::Linear,
-            "angular" => DimKind::Angular,
-            "radial" => DimKind::Radial,
-            "arc" => DimKind::ArcLength,
-            "spot" => DimKind::Spot,
-            w => return Err(unknown("kind", w, "linear, angular, radial, arc, spot")),
-        },
+        kind,
         refs: refs.iter().map(dim_ref).collect::<Result<_, _>>()?,
         dir: if o["dir"].is_null() { (0.0, 0.0) } else { p2(&o["dir"], "dir").map_err(Error::Invalid)? },
         side: if f(o, "side", 1.0).map_err(Error::Invalid)? < 0.0 { -1.0 } else { 1.0 },
-        offset: f(o, "offset", 0.5).map_err(Error::Invalid)?,
+        offset: f(o, "offset", offset).map_err(Error::Invalid)?,
         tier: -1,
         auto: false,
     })
