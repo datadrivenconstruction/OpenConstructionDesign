@@ -1,5 +1,10 @@
 # Novedades
 
+## 1.7.5
+- En el ERP el editor se abre completo bajo una única barra superior; su chat de IA usa los ajustes de IA del ERP.
+- Nuevas herramientas del asistente para vistas, mallas, uniones y contornos; una comprobación de la distribución de estancias, puertas y escaleras.
+- La exportación IFC escribe una sola vez las cantidades base estándar y los códigos de clasificación.
+
 ## 1.7.4
 - En el editor CAD-BIM el asistente edita muros, forjados, cubiertas, escaleras, terreno e instalaciones con los mismos pasos que las herramientas; también crea vistas y planos y lee planos en PDF.
 - Un borrador de la IA se aplica o se rechaza en el lienzo; un límite de coste de IA por proyecto está activo por defecto.

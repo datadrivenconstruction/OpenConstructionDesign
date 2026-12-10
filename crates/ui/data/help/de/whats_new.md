@@ -1,5 +1,10 @@
 # Neuigkeiten
 
+## 1.7.5
+- Im ERP öffnet sich der Editor vollständig unter einer einzigen oberen Leiste; sein KI-Chat nutzt die KI-Einstellungen des ERP.
+- Neue Assistenten-Werkzeuge für Ansichten, Netze, Verbindungen und Umrisse; eine Layout-Prüfung für Räume, Türen und Treppen.
+- Der IFC-Export schreibt Basismengen nach Standard und Klassifikationscodes nur einmal.
+
 ## 1.7.4
 - Im CAD-BIM-Editor bearbeitet der Assistent Wände, Decken, Dächer, Treppen, Gelände und TGA mit denselben Schritten wie die Werkzeuge; er erstellt auch Ansichten und Pläne und liest PDF-Grundrisse.
 - Einen KI-Entwurf direkt auf der Zeichenfläche übernehmen oder verwerfen; ein KI-Kostenlimit pro Projekt ist standardmäßig aktiv.
