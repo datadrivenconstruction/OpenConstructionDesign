@@ -650,6 +650,8 @@ mod tests {
         "app/src/ai/ui/result_tabs.rs::AUTO_MAX", // size up to which a result is checked without asking
         "app/src/ai/ui/result_tabs.rs::MAX_NEWER", // undo depth after which a result counts as history
         "ai/src/catalog.rs::VERSION_ID_MAX", // schema bound of a version id (a time in ms), not a cap
+        "app/src/ai/house_check.rs::AREA_MAX",   // sanity bound of a room in a built house, not a cap
+        "app/src/ai/house_check.rs::HEIGHT_MAX", // sanity bound of a room height
     ];
 
     #[test]
