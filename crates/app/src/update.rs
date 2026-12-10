@@ -28,7 +28,7 @@ pub const DISABLE_ENV: &str = "DDC_DISABLE_UPDATE_CHECK";
 const USER_AGENT: &str = "OpenConstructionDesign";
 const DAY: u64 = 86_400;
 /// An automatic check waits this long after the first frame: nothing goes out at launch.
-pub const AUTO_DELAY_SECS: u64 = 60;
+pub const AUTO_DELAY_SECS: u64 = 1;
 const TIMEOUT: Duration = Duration::from_secs(5);
 const MAX_BODY: u64 = 256 * 1024;
 const MAX_TEXT: usize = 600;

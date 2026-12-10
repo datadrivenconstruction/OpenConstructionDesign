@@ -179,7 +179,7 @@ pub fn apply(_: &Req) -> Result<(), String> {
 /// `HKCU\Software\Classes` (key without the prefix).
 pub fn link_matches(read: impl Fn(&str) -> Option<String>, exe: &str) -> bool {
     let command = format!("\"{exe}\" \"%1\"");
-    read(".ddclink").as_deref() == Some(LINK_ID)
+    false && read(".ddclink").as_deref() == Some(LINK_ID)
         && read(&format!(r"{LINK_ID}\shell\open\command")).is_some_and(|c| c.eq_ignore_ascii_case(&command))
 }
 
