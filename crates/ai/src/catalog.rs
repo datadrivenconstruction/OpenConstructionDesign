@@ -101,14 +101,14 @@ fn no_args() -> Schema {
 
 fn title() -> Schema {
     desc(
-        "Item title, shown to the person",
+        "Item title",
         str_max(MAX_TITLE_CHARS),
     )
 }
 
 fn why() -> Schema {
     opt(desc(
-        "One-sentence reason, for the history",
+        "Reason, one sentence",
         str_max(MAX_WHY_CHARS),
     ))
 }
@@ -1634,7 +1634,7 @@ pub const MASS_EDITS: [&str; 8] =
 pub const MASS_SIDES: [&str; 6] = ["top", "bottom", "north", "south", "east", "west"];
 const CREATE_ROOM_HELP: &str = "Plan: one whole room as one undo step: boundary walls joined at the corners (an edge an existing wall of the level already covers reuses that wall), the floor slab, the room and its doors and windows from presets, centred on their edge unless offset is given and kept clear of the corners. Give polygon or rect.";
 
-const EDIT_MASS_HELP: &str = "Plan: one history step on a mass, as the Forms tab adds it. push_pull moves one face by distance (outward positive); push_region pushes an outline drawn on one face by distance (default 1); draft tilts the side faces by angle about the base or a picked top or bottom face; shell hollows it to distance thickness (default 0.3), faces given stay open; fillet (default 0.5) or chamfer (default 0.3) rounds the edges between face pairs (1 and 2, 3 and 4 ...); offset moves faces outward by distance (default 0.5); split_face splits one face through its centre. A face is named by tag, side or a point on it. The mass keeps its id.";
+const EDIT_MASS_HELP: &str = "Plan: one Forms-tab history step on a mass. push_pull moves a face by distance (outward positive); push_region pushes a face outline (default 1); draft tilts the sides by angle (5) about the face picked with them; shell hollows to distance (0.3), the faces given stay open; fillet (0.5) or chamfer (0.3) rounds edges between face pairs (1 and 2, 3 and 4 ...); offset moves faces out (0.5); split_face cuts a face through its centre. Name a face by tag, side or a point on it.";
 
 fn edit_mass() -> Schema {
     let face = || one_of(vec![int_range(0, u32::MAX as i64), enum_(&MASS_SIDES), arr_max(num(), 3)]);
@@ -1643,34 +1643,33 @@ fn edit_mass() -> Schema {
         ("why", why()),
         ("mass", desc("mass:ID", str_max(40))),
         ("action", desc("Which history step", enum_(&MASS_EDITS))),
-        ("faces", opt(desc("Face tags, sides (north is +y) or points [x, y, z] in metres on the face", arr_max(face(), 64)))),
-        ("distance", opt(desc("Metres: push, offset, shell thickness, fillet or chamfer size", num()))),
+        ("faces", opt(desc("Face tags, sides (north is +y) or points [x, y, z]", arr_max(face(), 64)))),
+        ("distance", opt(desc("Metres", num()))),
         ("angle", opt(desc("draft: degrees, default 5", num()))),
-        ("region", opt(desc("push_region: outline [[x, y, z], ...] in metres on the face, 3 or more", arr_max(arr_max(num(), 3), 200)))),
+        ("region", opt(desc("push_region outline [[x, y, z], ...], 3 or more", arr_max(arr_max(num(), 3), 200)))),
     ])
 }
 
 pub const MASS_TO_ELEMENTS: &str = "mass_to_elements";
 pub const MASS_MAKES: [&str; 6] = ["wall", "curtain", "slab", "roof", "floors", "paint"];
-const MASS_TO_ELEMENTS_HELP: &str = "Plan: elements from a mass, as its mass tools make them, bound to the form. wall and curtain take a vertical face (curtain grid step spacing, default 1.5 m); slab takes a horizontal face and makes a floor per separate part; roof takes an upward face (slope in degrees, default 30, for a horizontal face); floors makes a floor on every level inside the form and needs no face; paint sets the face's material, none given clears it. type names a wall type (wall) or floor type (slab, roof, floors); default the first, a floor type is made when the project has none.";
+const MASS_TO_ELEMENTS_HELP: &str = "Plan: walls, curtain walls, floors, roofs or face paint from a mass, as its mass tools make them. wall, curtain (spacing m, 1.5), slab, roof (slope degrees, 30) and paint take a face; floors takes none. paint without material clears. type: wall or floor type name.";
 
 fn mass_to_elements() -> Schema {
-    let face = || one_of(vec![int_range(0, u32::MAX as i64), enum_(&MASS_SIDES), arr_max(num(), 3)]);
     obj(vec![
         ("title", title()),
         ("why", why()),
         ("mass", desc("mass:ID", str_max(40))),
-        ("action", desc("What to make", enum_(&MASS_MAKES))),
-        ("face", opt(desc("Face tag, side (north is +y) or point [x, y, z] in metres on the face; not for floors", face()))),
-        ("type", opt(desc("Wall type or floor type name", str_max(80)))),
-        ("spacing", opt(desc("curtain: grid step in metres", num()))),
-        ("slope", opt(desc("roof: degrees on a horizontal face", num()))),
-        ("material", opt(desc("paint: material name; none clears the face", str_max(80)))),
+        ("action", enum_(&MASS_MAKES)),
+        ("face", opt(desc("Tag number or side (north is +y)", str_max(20)))),
+        ("type", opt(str_max(80))),
+        ("spacing", opt(num())),
+        ("slope", opt(num())),
+        ("material", opt(str_max(80))),
     ])
 }
 
 pub const MASS_TO_FAMILY: &str = "mass_to_family";
-const MASS_TO_FAMILY_HELP: &str = "Plan: a component family from a mass's feature timeline, its parameters the timeline's; the family takes the mass name, numbered when taken, unless name is given. Place instances with create_type (cat comp, fields.family) and create_elements (cat comp).";
+const MASS_TO_FAMILY_HELP: &str = "Plan: a component family from a mass's feature timeline, its parameters the timeline's; named after the mass (numbered when taken) unless name is given. Place instances with create_type (cat comp, fields.family) or create_elements (cat comp).";
 
 fn mass_to_family() -> Schema {
     obj(vec![
@@ -1682,7 +1681,7 @@ fn mass_to_family() -> Schema {
 }
 
 pub const MAKE_FAMILY: &str = "make_family";
-const MAKE_FAMILY_HELP: &str = "Plan: the target's component instances, masses, solids and imported meshes become one component family, and the target becomes one instance of it at the same place. Walls, floors and other system elements are refused: use a group for them. The family takes the instances' shared category, else generic, and a free name unless name is given. Edit it later with family_read and load_family: every instance updates.";
+const MAKE_FAMILY_HELP: &str = "Plan: the target's component instances, masses, solids and meshes become one component family, and the target one instance of it in place. Walls, floors and other system elements are refused: use a group. Category: the instances' shared one, else generic; name optional. Edit later with family_read and load_family.";
 
 fn make_family() -> Schema {
     obj(vec![
