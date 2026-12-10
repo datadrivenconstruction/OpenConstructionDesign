@@ -42,7 +42,7 @@ CRATE_MIN = {
 }
 # group: (build job title, crates for `build`, shards); `<crate>!` runs in the build job
 GROUPS = {
-    "app": ("test ddc-cli and build ddc-app", "ddc-app ddc-cli!", 6),
+    "app": ("test ddc-cli and build ddc-app", "ddc-app ddc-cli!", 7),
     # link adds the elements.parquet writer and the contract check to the run of ddc-io
     "libs": ("build libs", "ddc-io+link ddc-render ddc-ui ddc-ai ddc-script bigfile-bench", 2),
     # pure logic: the gate runs them on ubuntu only, the full tier on every OS
