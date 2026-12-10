@@ -25,7 +25,7 @@ ann.dim_angular	gap	m.add_dims	angular dimension tool
 ann.dim_auto	api	annotate_plans	auto dimensions for walls
 ann.dim_chain	gap	m.add_dims	dimension chain from walls
 ann.dim_radial	gap	m.add_dims	radial dimension tool
-ann.leader	gap	m.add_anno	leader annotation
+ann.leader	api	create_elements:anno	leader annotation
 ann.legend	dialog	-	opens legends window; edits inside via add_legend
 ann.number	gap	m.set_mark	assigns element mark numbers
 ann.region	gap	m.add_anno	filled region annotation

@@ -50,7 +50,7 @@ Every interactive command is one row below, with one of these kinds.
 | `ann.dim_auto` | api | `annotate_plans` | auto dimensions for walls |
 | `ann.dim_chain` | gap | `m.add_dims` | dimension chain from walls |
 | `ann.dim_radial` | gap | `m.add_dims` | radial dimension tool |
-| `ann.leader` | gap | `m.add_anno` | leader annotation |
+| `ann.leader` | api | `create_elements:anno` | leader annotation |
 | `ann.legend` | dialog |  | opens legends window; edits inside via add_legend |
 | `ann.measure_angle` | api | `measure_save:angle` | view measure tool; saves an angle |
 | `ann.measure_area` | api | `measure_save:area` | view measure tool; saves an area |
