@@ -512,7 +512,8 @@ fn glyph(ui: &mut Ui, th: &Theme, name: &str, col: Color32) -> egui::Response {
 /// A state icon with its words as the accessible name: a screen reader says "Failed", not nothing.
 pub fn mark(ui: &mut Ui, th: &Theme, name: &str, col: Color32, label: &str) -> egui::Response {
     let resp = glyph(ui, th, name, col);
-    let _ = (ui.is_enabled(), label);
+    let enabled = ui.is_enabled();
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Label, enabled, label));
     resp
 }
 
