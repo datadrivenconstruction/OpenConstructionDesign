@@ -2793,7 +2793,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("demolish_elements", "Plan: mark a target demolished in a phase, as the Demolish command does: the elements stay in the model, shown dashed, with their nested openings and hung parts. The phase defaults to the active view's. Refused when an element is created in a later phase.", demolish_elements).plan_item().with_effect(Effect::Overwrites),
     propose("flip_openings", "Plan: flip the hinge side or the facing of doors and windows in the target.", flip_openings).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("join_elements", "Plan: join, unjoin or switch the geometry joins among two or more elements of the target. Nothing to change: no_effect.", join_elements).plan_item().with_effect(Effect::Overwrites).at_version(2),
-    propose("repeat_storey", "Plan: repeat one storey onto count new levels, as Paste to levels.", repeat_storey).plan_item(),
+    propose("repeat_storey", "Plan: copy one storey onto count new levels.", repeat_storey).plan_item(),
     propose("create_level", "Plan: a new level with a unique name at an elevation in metres; the answer names it as level:ID.", create_level).plan_item(),
     propose("edit_level", "Plan: rename a level or move it to a new elevation in metres.", edit_level).plan_item().with_effect(Effect::Overwrites),
     propose("delete_level", "Plan: delete a level; the last level is refused.", delete_level).plan_item().with_effect(Effect::Overwrites),
