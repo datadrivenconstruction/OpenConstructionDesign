@@ -27,6 +27,7 @@ pub mod depth_chip;
 pub mod draft_badge;
 pub mod first_frame;
 pub mod found;
+pub mod glyph;
 pub mod ids;
 pub mod keys;
 pub mod kit;
