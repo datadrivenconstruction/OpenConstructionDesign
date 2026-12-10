@@ -574,6 +574,28 @@ fn save_refused(case: &str, reqs: &[Vec<Message>]) {
     }
 }
 
+/// With `UQ_TRACE=<file>`: every call of the turn with its arguments and answer, one per line.
+fn save_trace(case: &str, reqs: &[Vec<Message>]) {
+    use std::io::Write;
+    let Ok(path) = std::env::var("UQ_TRACE") else { return };
+    let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) else { return };
+    let mut answers: BTreeMap<String, (String, bool)> = BTreeMap::new();
+    for x in reqs.iter().flatten().flat_map(|m| m.parts.iter()) {
+        if let Part::ToolResult { id, content, is_error, .. } = x {
+            answers.insert(id.clone(), (content.chars().take(600).collect(), *is_error));
+        }
+    }
+    let mut seen = std::collections::BTreeSet::new();
+    for x in reqs.iter().flatten().flat_map(|m| m.parts.iter()) {
+        if let Part::ToolCall { id, name, args } = x {
+            if seen.insert(id.clone()) {
+                let (answer, err) = answers.get(id).cloned().unwrap_or_default();
+                let _ = writeln!(f, "{}", json!({"case": case, "tool": name, "args": args, "err": err, "answer": answer}));
+            }
+        }
+    }
+}
+
 const LIVE_WAIT: Duration = Duration::from_secs(600);
 
 /// One live turn on `c.prompt`; the tool results and the tokens it took.
@@ -593,6 +615,7 @@ fn run_live(ed: &mut Editor, c: &Case, live: &Live) -> (UiSession, Vec<(String, 
     let mut tokens = *rec.tokens.lock().unwrap();
     tokens.args = Some(Box::leak(args_by_tool(&rec.seen.lock().unwrap()).into_boxed_slice()));
     save_refused(c.id, &rec.seen.lock().unwrap());
+    save_trace(c.id, &rec.seen.lock().unwrap());
     tokens.calls = Some(Box::leak(rec.calls.lock().unwrap().clone().into_boxed_slice()));
     assert!(idle, "the live turn did not finish: {}", s.idle_report());
     (s, results, tokens)
