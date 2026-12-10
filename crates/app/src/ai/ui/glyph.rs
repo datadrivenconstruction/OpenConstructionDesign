@@ -4,17 +4,17 @@
 //! to one rule: an AI control never borrows the icon of an editor command with another meaning.
 
 /// Composer: attach files (drawings, briefs, photos).
-pub const ATTACH: &str = "plus";
+pub const ATTACH: &str = "attach";
 /// Composer: attach a picture or PDF to compare the draft with.
-pub const REFERENCE: &str = "reference";
+pub const REFERENCE: &str = "picture";
 /// Composer: answer settings, when the labelled button does not fit.
-pub const ANSWER_SETTINGS: &str = "properties";
+pub const ANSWER_SETTINGS: &str = "tune";
 /// Header: move the panel to the other side of the window.
-pub const DOCK_SWAP: &str = "mirror";
+pub const DOCK_SWAP: &str = "dock-side";
 /// Step row: the step finished.
-pub const STEP_OK: &str = "check";
+pub const STEP_OK: &str = "check-mark";
 /// Step row: the step failed.
-pub const STEP_FAILED: &str = "warning";
+pub const STEP_FAILED: &str = "error";
 /// Step row: the step was stopped.
 pub const STEP_CANCELLED: &str = "close";
 
