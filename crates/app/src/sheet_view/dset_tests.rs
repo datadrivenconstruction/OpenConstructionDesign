@@ -234,7 +234,10 @@ fn the_dialog_apply_runs_off_the_ui_thread_and_a_cancel_writes_nothing() {
         crate::export_job::HOLD.with(|h| *h.borrow_mut() = Some(go.clone()));
         let t = Instant::now();
         assert!(super::dset::start_drawing_set(&mut a, DsetDialog::default().options(), 0));
-        assert!(t.elapsed() < Duration::from_millis(500), "the UI thread waited {:?}", t.elapsed());
+        // the worker is held until `go`: a set laid out on the UI thread would have changed the model here
+        assert_eq!(a.ed.model.content_hash().unwrap(), before, "the UI thread laid out the set");
+        assert_eq!((a.ed.model.sheets().unwrap().len(), a.ed.undo_len()), (sheets, undo));
+        assert!(a.export_job.is_some(), "the set runs as a job");
         let v = crate::shell::tasks_ui::current(&a).expect("the card shows the set");
         assert_eq!(v.title, "dset.dlg.title");
         assert!(v.cancellable);
@@ -272,8 +275,8 @@ fn the_dialog_preview_runs_off_the_ui_thread_and_cancels() {
         crate::export_job::HOLD.with(|h| *h.borrow_mut() = Some(go.clone()));
         let t = Instant::now();
         super::dset::refresh_off_thread(&a, &mut d);
-        assert!(t.elapsed() < Duration::from_millis(500), "the frame waited {:?}", t.elapsed());
-        assert!(d.sheet_count().is_none(), "the list is not there yet");
+        // the worker is held until `go`: a preview laid out in the frame would already be there
+        assert!(d.sheet_count().is_none() && d.preview_error().is_none(), "the frame laid out the preview");
         let v = crate::shell::tasks_ui::current(&a).expect("the card shows the preview");
         assert_eq!((v.title, v.cancellable), ("dset.dlg.title", true));
         if cancel {
