@@ -4,6 +4,7 @@
 - Der Assistent prüft ein von ihm gebautes Haus: Raumgrößen, Treppenstufen und eine Treppe zu jedem Geschoss; ein Haus kann mit einem Raumprogramm beginnen.
 - 17 weitere Modelländerungen gehen über den Assistenten, darunter ein Geschoss auf neue Ebenen kopieren; ein neu gestaltetes KI-Panel mit einer Hauptschaltfläche je Zustand, klaren Symbolen und Screenreader-Beschriftungen.
 - Ruhigerer Start: kein reg.exe, die Update-Prüfung wartet 60 s; jede Version wird mit ClamAV geprüft.
+- Neun weitere Modelländerungen über den Assistenten, darunter Wände und Decken aus einer Masse; ein laufender KI-Schritt wird Screenreadern angesagt.
 
 ## 1.7.5
 - Im ERP öffnet sich der Editor vollständig unter einer einzigen oberen Leiste; sein KI-Chat nutzt die KI-Einstellungen des ERP.

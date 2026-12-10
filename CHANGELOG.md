@@ -9,7 +9,8 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - The assistant checks a house it built in one request: room sizes, stair riser, going and headroom, a stair to every storey with rooms.
 - A house can start from a room program: rooms first, then the storey layout.
 - 17 more model edits have an assistant tool, among them repeat_storey: one storey copied onto new levels as Paste to levels does.
-- AI panel: one primary button per state, clear icons for composer, header and steps, state marks that screen readers announce.
+- Nine more model edits have an assistant form, among them walls and floors made from a mass as edit_mass actions.
+- AI panel: one primary button per state, clear icons for composer, header and steps, state marks that screen readers announce.; a running step is announced as Running.
 
 ### Fixes
 - Quieter start: file associations and the ERP link go through the registry API (no reg.exe), and the automatic update check waits 60 s after the first frame.
