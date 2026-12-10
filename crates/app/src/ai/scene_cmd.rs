@@ -1166,6 +1166,10 @@ fn old_doors(m: &Model, level: i64) -> Vec<(P2, P2)> {
 
 /// The reply with the notes in its `lacks` field: a JSON object stays one object.
 fn with_lacks(reply: &str, notes: &[String]) -> String {
+    with_list(reply, "lacks", notes)
+}
+
+fn with_list(reply: &str, key: &str, notes: &[String]) -> String {
     if notes.is_empty() {
         return reply.to_string();
     }
@@ -1174,9 +1178,9 @@ fn with_lacks(reply: &str, notes: &[String]) -> String {
     match body.strip_suffix('}') {
         Some(head) if serde_json::from_str::<J>(body).is_ok_and(|v| v.is_object()) => {
             let sep = if head.trim_end().ends_with('{') { "" } else { "," };
-            format!("{head}{sep}\"lacks\":{list}}}")
+            format!("{head}{sep}\"{key}\":{list}}}")
         }
-        _ => format!("{reply}\nlacks: {}", notes.join("; ")),
+        _ => format!("{reply}\n{key}: {}", notes.join("; ")),
     }
 }
 
@@ -1350,7 +1354,46 @@ fn level_of_item(e: &NewElem) -> Option<i64> {
     }
 }
 
+/// `program` (rooms first) laid out and appended to `rooms` as outlines with doors, plus the
+/// layout's warnings; `None` without a program.
+pub fn with_program(a: &J) -> Result<Option<(J, Vec<String>)>, Problem> {
+    use ddc_model::room_program::{layout_program, outline_rooms, RoomProgram};
+    let Some(pg) = a.get("program").filter(|v| !v.is_null()) else { return Ok(None) };
+    let bad = |w: String| ("program".to_string(), w);
+    let mut pg = pg.clone();
+    let level = pg.as_object_mut().and_then(|o| o.remove("level"));
+    let prog: RoomProgram = serde_json::from_value(pg).map_err(|e| bad(e.to_string()))?;
+    let l = layout_program(&prog).map_err(|e| bad(e.to_string()))?;
+    if !l.unmet.is_empty() {
+        let pairs: Vec<String> = l.unmet.iter().map(|(x, y)| format!("{x}/{y}")).collect();
+        return Err(bad(format!("these cannot share a wall with a door in one rectangle: {}", pairs.join(", "))));
+    }
+    let mut out = a.clone();
+    if let Some(o) = out.as_object_mut() {
+        o.remove("program");
+    }
+    let mut rooms: Vec<J> = a["rooms"].as_array().cloned().unwrap_or_default();
+    for r in outline_rooms(&l) {
+        let mut v = serde_json::json!({
+            "name": r.name,
+            "polygon": r.polygon.iter().map(|p| [p.0, p.1]).collect::<Vec<_>>(),
+            "doors": r.doors.iter().map(|&(e, o)| serde_json::json!({ "edge": e, "offset": o })).collect::<Vec<_>>(),
+        });
+        if let Some(lv) = &level {
+            v["level"] = lv.clone();
+        }
+        rooms.push(v);
+    }
+    out["rooms"] = J::from(rooms);
+    Ok(Some((out, l.warnings)))
+}
+
 pub fn author_scene(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    let program = with_program(a).map_err(|p| refusal::wire(&refusal_of(&[p])))?;
+    let (a, warnings): (&J, &[String]) = match &program {
+        Some((x, w)) => (x, w),
+        None => (a, &[]),
+    };
     // a dry read first: the slot numbers are only reserved once the scene is sound
     let probe = scene_of(c, a, c.plan.next_slot + 1).map_err(|p| refusal::wire(&refusal_of(&p)))?;
     let item = c.next_item_id();
@@ -1360,6 +1403,7 @@ pub fn author_scene(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
     created.extend(scene.items.iter().enumerate().map(|(i, e)| format!("{}:n{}", e.cat(), slot0 + i as u32)));
     let r = c.add_item(title_of(a), why_of(a), PlanOp::Tool(ToolAct::AuthorScene(Box::new(scene.clone()))), cx.actor)?;
     let mut done = reply(c, &added_of(r, created));
+    done.reply.text = with_list(&done.reply.text, "warnings", warnings);
     let diffs = differences(&c.ed.model, &scene, &c.plan.slots);
     if let Some((field, _)) = diffs.first() {
         let text: Vec<String> = diffs.iter().take(PROBLEMS_MOST).map(|(f, w)| format!("{f}: {w}")).collect();
