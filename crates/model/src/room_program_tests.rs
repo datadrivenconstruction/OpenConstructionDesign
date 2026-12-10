@@ -229,3 +229,35 @@ fn a_door_without_a_wall_is_refused_before_anything_is_written() {
     let n: i64 = m.db.query_row("SELECT count(*) FROM wall", [], |r| r.get(0)).unwrap();
     assert_eq!(n, 0);
 }
+
+#[test]
+fn an_outline_far_from_the_room_total_is_reported() {
+    let mut p = flat(); // 64 m²
+    (p.width, p.depth) = (Some(10.0), Some(8.0)); // 80 m²: +25 %
+    let l = layout_program(&p).unwrap();
+    assert_eq!(l.warnings.len(), 1, "{:?}", l.warnings);
+    assert!(l.warnings[0].contains("+25%") && l.warnings[0].contains("64.0"), "{}", l.warnings[0]);
+    (p.width, p.depth) = (Some(8.0), Some(8.4)); // 67.2 m²: +5 %
+    assert!(layout_program(&p).unwrap().warnings.is_empty());
+    assert!(layout_program(&flat()).unwrap().warnings.is_empty());
+}
+
+#[test]
+fn outlines_carry_each_door_once_on_the_right_edge() {
+    let l = layout_program(&house()).unwrap();
+    let rooms = outline_rooms(&l);
+    assert_eq!(rooms.iter().map(|r| r.doors.len()).sum::<usize>(), l.doors.len());
+    for r in &rooms {
+        let p = &r.polygon;
+        let area: f64 = (0..4).map(|i| p[i].0 * p[(i + 1) % 4].1 - p[(i + 1) % 4].0 * p[i].1).sum::<f64>() / 2.0;
+        assert!(area > 0.0, "{} is not counter-clockwise", r.name);
+        for &(e, off) in &r.doors {
+            let (a, b) = (p[e], p[(e + 1) % 4]);
+            let len = ((b.0 - a.0).powi(2) + (b.1 - a.1).powi(2)).sqrt();
+            let t = off / len;
+            let at = (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t);
+            assert!(off - DOOR_WIDTH / 2.0 >= -EPS && off + DOOR_WIDTH / 2.0 <= len + EPS, "{}: {off} of {len}", r.name);
+            assert!(l.doors.iter().any(|d| near(d.at.0, at.0) && near(d.at.1, at.1)), "{}: no door at {at:?}", r.name);
+        }
+    }
+}

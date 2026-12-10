@@ -412,3 +412,73 @@ fn a_roof_or_mode_word_a_model_writes_builds_what_the_listed_word_builds() {
     assert_ne!(built("hipped", "merge").0, want.0, "hipped is a hip roof, not a gable");
     assert_eq!(built("hipped", "merge"), built("hip", "merge"));
 }
+
+fn program(extra: J) -> J {
+    let mut p = json!({
+        "level": "Ground",
+        "rooms": [
+            {"name": "Living", "area": 24}, {"name": "Kitchen", "area": 12}, {"name": "Bedroom", "area": 14},
+            {"name": "Bath", "area": 6}, {"name": "Hall", "area": 8}
+        ],
+        "adjacent": [["Hall", "Living"], ["Hall", "Bath"], ["Hall", "Bedroom"], ["Living", "Kitchen"]],
+        "entry": "Hall"
+    });
+    for (k, v) in extra.as_object().unwrap() {
+        p[k] = v.clone();
+    }
+    json!({"title": "Flat", "levels": [{"name": "Ground", "elevation": 0, "height": 3}], "program": p})
+}
+
+#[test]
+fn a_room_program_becomes_closed_rooms_with_their_doors_in_one_step() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let before = counts(&ed);
+    let (mut s, reply, err) = call(&mut ed, program(json!({})));
+    assert!(!err, "{reply}");
+    assert!(reply.get("warnings").is_none(), "{reply}");
+    apply_and_check(&mut s, &mut ed);
+    let now = counts(&ed);
+    assert_eq!(now[4] - before[4], 5, "{now:?}");
+    assert_eq!(now[2] - before[2], 5, "four neighbour doors and the entrance: {now:?}");
+    let mut st = ed.model.sql().prepare("SELECT id, name FROM room ORDER BY id").unwrap();
+    let rooms: Vec<(i64, String)> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(Result::unwrap).collect();
+    drop(st);
+    let target = |n: &str| match n {
+        "Living" => 24.0,
+        "Kitchen" => 12.0,
+        "Bedroom" => 14.0,
+        "Bath" => 6.0,
+        _ => 8.0,
+    };
+    for (id, name) in &rooms {
+        let a = ed.model.room_quantities(*id).unwrap().unwrap_or_else(|| panic!("{name} is not closed")).area;
+        // net of the default wall type: the axis layout itself is held to 10 % in ddc-model
+        assert!(a > 0.7 * target(name) && a <= target(name) + 1e-6, "{name}: {a}");
+    }
+    ed.undo();
+    assert_eq!(counts(&ed), before, "one undo takes the whole layout back");
+}
+
+#[test]
+fn a_room_program_with_an_outline_far_from_its_areas_says_so() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let (_s, reply, err) = call(&mut ed, program(json!({"width": 10, "depth": 8})));
+    assert!(!err, "{reply}");
+    let w = reply["warnings"].to_string();
+    assert!(w.contains("+25%"), "{reply}");
+}
+
+#[test]
+fn a_room_program_that_cannot_hold_its_neighbours_is_refused() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let before = counts(&ed);
+    let all: Vec<J> = ["A", "B", "C", "D", "E", "F"]
+        .iter()
+        .flat_map(|a| ["A", "B", "C", "D", "E", "F"].iter().filter(move |b| a < *b).map(move |b| json!([a, b])))
+        .collect();
+    let rooms: Vec<J> = ["A", "B", "C", "D", "E", "F"].iter().map(|n| json!({"name": n, "area": 12})).collect();
+    let (_s, reply, err) = call(&mut ed, program(json!({"rooms": rooms, "adjacent": all, "entry": null})));
+    assert!(err, "{reply}");
+    assert!(reply.to_string().contains("program"), "{reply}");
+    assert_eq!(counts(&ed), before);
+}

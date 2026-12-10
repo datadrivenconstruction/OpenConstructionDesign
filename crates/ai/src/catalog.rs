@@ -1003,11 +1003,11 @@ fn place_rooms() -> Schema {
         ("level", level_ref()),
         ("height", opt(desc("Room height in metres; default the storey height", num()))),
         ("name", opt(desc("Name of every room; default the room word and its number", str_max(80)))),
-        ("kind", opt(desc("Room kind of every room, stored as its RoomKind property: office, living, bedroom, kitchen, bath, wc, corridor, stair, lobby, storage, technical, ...", str_max(40)))),
+        ("kind", opt(desc("Room kind of every room (RoomKind): office, living, bedroom, kitchen, bath, wc, corridor, stair, lobby, storage, technical, ...", str_max(40)))),
     ])
 }
 
-const AUTHOR_SCENE_HELP: &str = "Plan: a building or part, one undo step. Levels by name: existing merges (mode replace clears it), new needs elevation. Items name their level, default the only one given. Room outlines are wall axes, neighbours share them; door/window on edge i (point i to i+1), offset = centre from point i. Checked first; a problem writes nothing.";
+const AUTHOR_SCENE_HELP: &str = "Plan: building or part, one undo. Levels by name: existing merges (replace clears), new needs elevation. Items default to the only level. Room outlines are wall axes shared by neighbours; door/window on edge i (i to i+1), offset = centre from i. Any problem writes nothing.";
 
 fn author_scene() -> Schema {
     let lv = || opt(str_max(80));
@@ -1034,14 +1034,15 @@ fn author_scene() -> Schema {
                 obj(vec![
                     ("name", str_max(80)),
                     ("elevation", opt(num())),
-                    ("height", opt(desc("Storey height m", num()))),
+                    ("height", opt(num())),
                     ("mode", opt(desc("merge, replace", str_max(20)))),
-                    ("stair", opt(desc("[x0,y0,x1,y1] m: stair up to the next level, foot x0,y0, climbing to x1,y1", arr_max(num(), 4)))),
+                    ("stair", opt(desc("[x0,y0,x1,y1]: stair foot to top", arr_max(num(), 4)))),
                 ]),
                 16,
             )),
         ),
         ("grids", opt(arr_max(obj(vec![("name", str_max(8)), ("a", at()), ("b", at())]), 64))),
+        ("program", opt(desc("Rooms first: {level,rooms:[{name,area}],adjacent:[[a,b]],entry,width,depth} -> rooms, walls, doors", map()))),
         (
             "rooms",
             opt(arr_max(
@@ -1066,7 +1067,7 @@ fn author_scene() -> Schema {
                     ("level", lv()),
                     ("polygon", ring()),
                     ("kind", opt(desc("gable, hip, flat", str_max(20)))),
-                    ("slope", opt(desc("Degrees, default 30", num()))),
+                    ("slope", opt(desc("deg, default 30", num()))),
                     ("overhang", opt(num())),
                     ("offset", opt(num())),
                 ]),

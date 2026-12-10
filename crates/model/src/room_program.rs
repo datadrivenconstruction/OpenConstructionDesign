@@ -18,6 +18,8 @@ pub const MIN_SHARED: f64 = DOOR_WIDTH + 0.3;
 const ASPECT: f64 = 1.5;
 /// Rooms narrower than this are penalised: a 2.4 m room is about the least that is usable.
 const MIN_SIDE: f64 = 2.4;
+/// A given outline further than this from the room total is reported.
+const DRIFT: f64 = 0.10;
 /// Up to this many rooms every order is tried; above it, seeded orders are improved by swaps.
 const EXHAUSTIVE: usize = 7;
 const MAX_ROOMS: usize = 40;
@@ -99,6 +101,17 @@ pub struct Layout {
     pub doors: Vec<PlannedDoor>,
     /// Required adjacencies the layout could not meet (entry: `(room, OUTSIDE)`).
     pub unmet: Vec<(String, String)>,
+    /// What the caller should be told, e.g. a given outline far from the room total.
+    pub warnings: Vec<String>,
+}
+
+/// A room as an outline with doors on its edges: edge i runs from point i to point i+1,
+/// `offset` is the leaf centre measured from point i.
+#[derive(Clone, Debug, PartialEq)]
+pub struct OutlineRoom {
+    pub name: String,
+    pub polygon: Vec<(f64, f64)>,
+    pub doors: Vec<(usize, f64)>,
 }
 
 /// What [`Model::build_room_layout`] created.
@@ -122,6 +135,7 @@ struct Checked {
     pairs: Vec<(usize, usize)>,
     entry: Option<usize>,
     fp: Rect,
+    warnings: Vec<String>,
 }
 
 fn check(p: &RoomProgram) -> Result<Checked, Error> {
@@ -169,11 +183,20 @@ fn check(p: &RoomProgram) -> Result<Checked, Error> {
         _ => return invalid("width and depth: both positive, or neither".into()),
     };
     let scale = w * d / total;
+    let mut warnings = Vec::new();
+    if (scale - 1.0).abs() > DRIFT {
+        warnings.push(format!(
+            "outline {w:.2} x {d:.2} m = {:.1} m² is {:+.0}% of the room total {total:.1} m²; every room scales with it",
+            w * d,
+            (scale - 1.0) * 100.0
+        ));
+    }
     Ok(Checked {
         areas: p.rooms.iter().map(|r| r.area * scale).collect(),
         pairs,
         entry,
         fp: Rect { x0: 0.0, y0: 0.0, x1: w, y1: d },
+        warnings,
     })
 }
 
@@ -403,7 +426,38 @@ pub fn layout_program(p: &RoomProgram) -> Result<Layout, Error> {
             _ => unmet.push((rooms[e].name.clone(), OUTSIDE.into())),
         }
     }
-    Ok(Layout { width: c.fp.w(), depth: c.fp.h(), rooms, doors, unmet })
+    Ok(Layout { width: c.fp.w(), depth: c.fp.h(), rooms, doors, unmet, warnings: c.warnings })
+}
+
+/// Rooms as counter-clockwise outlines from the lower-left corner (edges: 0 south, 1 east,
+/// 2 north, 3 west); a door between two rooms goes on the first of them only.
+pub fn outline_rooms(l: &Layout) -> Vec<OutlineRoom> {
+    let mut out: Vec<OutlineRoom> = l
+        .rooms
+        .iter()
+        .map(|r| {
+            let Rect { x0, y0, x1, y1 } = r.rect;
+            OutlineRoom { name: r.name.clone(), polygon: vec![(x0, y0), (x1, y0), (x1, y1), (x0, y1)], doors: vec![] }
+        })
+        .collect();
+    for d in &l.doors {
+        let i = d.rooms.0;
+        let Rect { x0, y0, x1, y1 } = l.rooms[i].rect;
+        let (x, y) = d.at;
+        let door = if d.along_x {
+            if near(y, y0) {
+                (0, x - x0)
+            } else {
+                (2, x1 - x)
+            }
+        } else if near(x, x1) {
+            (1, y - y0)
+        } else {
+            (3, y1 - y)
+        };
+        out[i].doors.push(door);
+    }
+    out
 }
 
 /// Wall axes along the room boundaries: collinear edges merge into one wall each.
