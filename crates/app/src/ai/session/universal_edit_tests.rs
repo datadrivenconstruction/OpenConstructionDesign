@@ -207,6 +207,38 @@ fn create_takes_rebar_annotations_and_dimensions_and_undo_removes_them() {
     }
 }
 
+#[test]
+fn detail_lines_and_angular_and_radial_dimensions_are_created_by_the_api() {
+    use ddc_model::WallSpec;
+    let fx = crate::geom_props::tests::fixture();
+    let mut ed = fx.ed;
+    let (lv, ty) = (ed.level, ed.types[0].id);
+    let spec = |a, b| WallSpec { a, b, level: lv, base_offset: 0.0, height: 3.0, wall_type: ty, offset0: None };
+    let w = ed.model.add_walls(&[spec((40.0, 0.0), (44.0, 0.0)), spec((40.0, 0.0), (40.0, 4.0))]).unwrap();
+    let arc = ed.model.add_arc_wall(&spec((55.0, 0.0), (45.0, 0.0)), 1.0).unwrap();
+    ed.reload().unwrap();
+    let axis = |i: i64| json!({"wall": format!("wall:{i}")});
+    for (t, item) in [
+        ("anno", json!({"kind": "line", "points": [[0, 0], [3, 0], [3, 2]]})),
+        ("anno", json!({"kind": "line", "points": [[0, 0], [3, 0], [3, 2]], "closed": true})),
+        ("dim", json!({"kind": "angular", "refs": [axis(w[0]), axis(w[1])], "offset": 1.0})),
+        ("dim", json!({"kind": "radial", "refs": [{"wall": format!("wall:{arc}"), "face": 1}]})),
+    ] {
+        let before = rows_of(&ed, t);
+        let mut r = PureRun::of_editor(&ed, &format!("uni_new2_{t}"));
+        let o = r.call("create_elements", &json!({"title": "t", "cat": t, "items": [item]}));
+        assert!(!o.is_error, "{t} {item}: {}", o.text);
+        applied(&r, &mut ed);
+        assert_eq!(rows_of(&ed, t).len(), before.len() + 1, "{t} {item}");
+        if t == "dim" {
+            let want = if item["kind"] == "angular" { ddc_model::DimKind::Angular } else { ddc_model::DimKind::Radial };
+            assert_eq!(ed.model.dims(lv).unwrap().last().unwrap().spec.kind, want, "{item}");
+        }
+        ed.undo();
+        assert_eq!(rows_of(&ed, t), before, "{t} {item}");
+    }
+}
+
 /// The fixture with the kinds it lacks.
 fn every_kind() -> (Editor, std::collections::HashMap<&'static str, i64>) {
     use ddc_model::{AnnoShape, AnnoView, RebarFaces, RebarLayout, RebarSetSpec, TextNote, ZoneSpec};
