@@ -66,12 +66,17 @@ pub enum Gate {
 
 /// The card's state mark: icon, ink token and the words beside the title (none when applied:
 /// the title already says it). Same icons as the step rows, so a state reads the same everywhere.
-pub fn state_mark(_g: Gate) -> (&'static str, &'static str, Option<&'static str>) {
-    ("check", "success", None)
+pub fn state_mark(g: Gate) -> (&'static str, &'static str, Option<&'static str>) {
+    match g {
+        Gate::Ready => (super::glyph::STEP_OK, "success", None),
+        Gate::Undone => (super::glyph::RECEIPT_UNDONE, "text.secondary", Some("ai.receipt.undone")),
+        Gate::Later => (super::glyph::RECEIPT_LATER, "text.secondary", Some("ai.receipt.later")),
+    }
 }
 
-pub fn show_is_primary(_g: Gate) -> bool {
-    false
+/// One primary action per card: Show while the elements exist, none once the apply is undone.
+pub fn show_is_primary(g: Gate) -> bool {
+    g != Gate::Undone
 }
 
 impl Receipt {
@@ -381,7 +386,7 @@ pub fn card(
             // undone: the created elements are gone, selecting them would pick nothing
             let can_show = !r.undone && !selection_of(&r.ids).is_empty();
             // a disabled button says why it is off
-            let tip = if can_show { cat.t("ai.receipt.show.tip") } else { cat.t("ai.receipt.undone") };
+            let tip = if r.undone { cat.t("ai.receipt.undone") } else { cat.t("ai.receipt.show.tip") };
             let show = cat.t("ai.receipt.show");
             let b = if show_is_primary(gate) { Button::primary(&show) } else { Button::secondary(&show) };
             let b = b
@@ -395,7 +400,7 @@ pub fn card(
             if b.clicked() {
                 acts.push(Action::ShowApplied(r.ids.clone()));
             }
-            let play_tip = if can_show { cat.t("ai.receipt.play.tip") } else { cat.t("ai.receipt.undone") };
+            let play_tip = if r.undone { cat.t("ai.receipt.undone") } else { cat.t("ai.receipt.play.tip") };
             if Button::secondary(&cat.t("ai.receipt.play"))
                 .small()
                 .enabled(can_show)
