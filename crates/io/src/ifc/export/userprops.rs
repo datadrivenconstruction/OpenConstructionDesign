@@ -521,7 +521,11 @@ fn classify(c: &mut Ctx, classes: &BTreeMap<(String, i64), Classes>) {
             let refs = if file_refs.last().is_some_and(|r| shown(r) == code) {
                 file_refs
             } else {
-                vec![[Some(code.to_string()), None, None]]
+                // the shown form is `<code> <name>`: the first word is the identification
+                match code.split_once(char::is_whitespace) {
+                    Some((id, name)) => vec![[Some(id.to_string()), Some(name.trim().to_string()), None]],
+                    None => vec![[Some(code.to_string()), None, None]],
+                }
             };
             // Source is required in IFC2X3; the system name is all we know of a publisher
             let source = p.and_then(|p| txt(p.get("source"))).unwrap_or_else(|| sys.clone());
