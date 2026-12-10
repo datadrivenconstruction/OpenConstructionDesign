@@ -108,7 +108,7 @@ fn title() -> Schema {
 
 fn why() -> Schema {
     opt(desc(
-        "Reason, one sentence",
+        "Reason",
         str_max(MAX_WHY_CHARS),
     ))
 }
@@ -1654,12 +1654,12 @@ fn mass_to_elements() -> Schema {
         ("title", title()),
         ("why", why()),
         ("mass", desc("mass:ID", str_max(40))),
-        ("action", enum_(&MASS_MAKES)),
+        ("action", desc("What to make", enum_(&MASS_MAKES))),
         ("face", opt(desc("Tag number or side (north is +y)", str_max(20)))),
-        ("type", opt(str_max(80))),
-        ("spacing", opt(num())),
-        ("slope", opt(num())),
-        ("material", opt(str_max(80))),
+        ("type", opt(desc("Wall or floor type name", str_max(80)))),
+        ("spacing", opt(desc("curtain: grid step in metres", num()))),
+        ("slope", opt(desc("roof: slope in degrees", num()))),
+        ("material", opt(desc("paint: material name, none clears", str_max(80)))),
     ])
 }
 
