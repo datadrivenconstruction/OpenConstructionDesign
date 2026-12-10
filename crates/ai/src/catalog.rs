@@ -101,14 +101,14 @@ fn no_args() -> Schema {
 
 fn title() -> Schema {
     desc(
-        "Item title",
+        "Item title, shown to the person",
         str_max(MAX_TITLE_CHARS),
     )
 }
 
 fn why() -> Schema {
     opt(desc(
-        "Reason",
+        "One-sentence reason, for the history",
         str_max(MAX_WHY_CHARS),
     ))
 }
@@ -1628,13 +1628,15 @@ fn scope_set_fact() -> Schema {
 }
 
 pub const EDIT_MASS: &str = "edit_mass";
-pub const MASS_EDITS: [&str; 8] =
-    ["push_pull", "push_region", "draft", "shell", "fillet", "chamfer", "offset", "split_face"];
+pub const MASS_EDITS: [&str; 14] = [
+    "push_pull", "push_region", "draft", "shell", "fillet", "chamfer", "offset", "split_face", "wall", "curtain", "slab", "roof", "floors",
+    "paint",
+];
 /// Face sides of `edit_mass` and the `mass:ID@side` pin; north is +y.
 pub const MASS_SIDES: [&str; 6] = ["top", "bottom", "north", "south", "east", "west"];
 const CREATE_ROOM_HELP: &str = "Plan: one whole room as one undo step: boundary walls joined at the corners (an edge an existing wall of the level already covers reuses that wall), the floor slab, the room and its doors and windows from presets, centred on their edge unless offset is given and kept clear of the corners. Give polygon or rect.";
 
-const EDIT_MASS_HELP: &str = "Plan: one Forms-tab history step on a mass. push_pull moves a face by distance (outward positive); push_region pushes a face outline (default 1); draft tilts the sides by angle (5) about the face picked with them; shell hollows to distance (0.3), the faces given stay open; fillet (0.5) or chamfer (0.3) rounds edges between face pairs (1 and 2, 3 and 4 ...); offset moves faces out (0.5); split_face cuts a face through its centre. Name a face by tag, side or a point on it.";
+const EDIT_MASS_HELP: &str = "Plan: one Forms-tab history step on a mass. push_pull moves a face by distance (outward positive); push_region pushes a face outline (default 1); draft tilts the sides by angle (5) about the face picked with them; shell hollows to distance (0.3), the faces given stay open; fillet (0.5) or chamfer (0.3) rounds edges between face pairs (1 and 2, 3 and 4 ...); offset moves faces out (0.5); split_face cuts a face through its centre. wall, curtain (step distance, 1.5), slab, roof (slope angle, 30) and paint (material; none clears) make elements from one face; floors, on every level inside, takes none. Name a face by tag, side or a point on it.";
 
 fn edit_mass() -> Schema {
     let face = || one_of(vec![int_range(0, u32::MAX as i64), enum_(&MASS_SIDES), arr_max(num(), 3)]);
@@ -1644,27 +1646,10 @@ fn edit_mass() -> Schema {
         ("mass", desc("mass:ID", str_max(40))),
         ("action", desc("Which history step", enum_(&MASS_EDITS))),
         ("faces", opt(desc("Face tags, sides (north is +y) or points [x, y, z]", arr_max(face(), 64)))),
-        ("distance", opt(desc("Metres", num()))),
-        ("angle", opt(desc("draft: degrees, default 5", num()))),
+        ("distance", opt(desc("Metres; curtain: step", num()))),
+        ("angle", opt(desc("draft or roof: degrees", num()))),
+        ("material", opt(desc("paint: material name", str_max(80)))),
         ("region", opt(desc("push_region outline [[x, y, z], ...], 3 or more", arr_max(arr_max(num(), 3), 200)))),
-    ])
-}
-
-pub const MASS_TO_ELEMENTS: &str = "mass_to_elements";
-pub const MASS_MAKES: [&str; 6] = ["wall", "curtain", "slab", "roof", "floors", "paint"];
-const MASS_TO_ELEMENTS_HELP: &str = "Plan: walls, curtain walls, floors, roofs or face paint from a mass, as its mass tools make them. wall, curtain (spacing m, 1.5), slab, roof (slope degrees, 30) and paint take a face; floors takes none. paint without material clears. type: wall or floor type name.";
-
-fn mass_to_elements() -> Schema {
-    obj(vec![
-        ("title", title()),
-        ("why", why()),
-        ("mass", desc("mass:ID", str_max(40))),
-        ("action", desc("What to make", enum_(&MASS_MAKES))),
-        ("face", opt(desc("Tag number or side (north is +y)", str_max(20)))),
-        ("type", opt(desc("Wall or floor type name", str_max(80)))),
-        ("spacing", opt(desc("curtain: grid step in metres", num()))),
-        ("slope", opt(desc("roof: slope in degrees", num()))),
-        ("material", opt(desc("paint: material name, none clears", str_max(80)))),
     ])
 }
 
@@ -2875,8 +2860,7 @@ static CATALOG: &[ToolSpec] = &[
     propose(MEASURE_SAVE, MEASURE_SAVE_HELP, measure_save).plan_item(),
     propose(SCOPE_SET_INTENT, SCOPE_SET_INTENT_HELP, scope_set_intent).plan_item().with_effect(Effect::Overwrites),
     propose(SCOPE_SET_FACT, SCOPE_SET_FACT_HELP, scope_set_fact).plan_item().with_effect(Effect::Overwrites),
-    propose(EDIT_MASS, EDIT_MASS_HELP, edit_mass).plan_item().with_effect(Effect::Overwrites),
-    propose(MASS_TO_ELEMENTS, MASS_TO_ELEMENTS_HELP, mass_to_elements).plan_item(),
+    propose(EDIT_MASS, EDIT_MASS_HELP, edit_mass).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose(MASS_TO_FAMILY, MASS_TO_FAMILY_HELP, mass_to_family).plan_item(),
     propose(MAKE_FAMILY, MAKE_FAMILY_HELP, make_family).plan_item().with_effect(Effect::Overwrites).at_version(2),
     read("check_requirements", "Check the loaded information requirements: per category how many elements comply (198 of 202) and what is missing or invalid, with finding references for apply_fix. Only presence and form of values are checked: passing is not proof of code compliance.", check_requirements),
@@ -3550,7 +3534,6 @@ mod tests {
         "scope_set_intent",
         "scope_set_fact",
         "edit_mass",
-        "mass_to_elements",
         "mass_to_family",
         "make_family",
         "load_requirements",
@@ -3679,9 +3662,6 @@ mod tests {
         bad("add_revision_cloud", json!({ "title": "t", "ring": [[1.0, 1.0], [3.0, 1.0], [3.0, 3.0]] }));
         ok("set_georef", json!({ "title": "Site", "eastings": 691000.0, "northings": 5335000.0, "height": 520.0, "rotation": 20.0, "scale": 1.0, "crs": "EPSG:32632" }));
         bad("set_georef", json!({ "title": "Site", "eastings": "east" }));
-        ok("mass_to_elements", json!({ "title": "Walls", "mass": "mass:3", "action": "wall", "face": "north" }));
-        ok("mass_to_elements", json!({ "title": "Floors", "mass": "mass:3", "action": "floors", "type": "Slab 200" }));
-        bad("mass_to_elements", json!({ "title": "Walls", "mass": "mass:3", "action": "stairs" }));
         ok("set_project_units", json!({ "title": "Millimetres", "length_unit": "mm" }));
         bad("set_project_units", json!({ "title": "Yards", "length_unit": "yd" }));
         ok("insert_mep_fitting", json!({ "title": "Reducer", "run": "mep:4", "kind": "transition", "at": 2.5, "width": 0.25 }));

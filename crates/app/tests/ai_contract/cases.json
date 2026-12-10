@@ -1716,16 +1716,18 @@
   "writes": true
  },
  {
-  "id": "mass_to_elements",
+  "id": "edit_mass_wall",
   "base": "mass",
   "calls": [
    {
-    "tool": "mass_to_elements",
+    "tool": "edit_mass",
     "args": {
      "title": "Walls",
      "mass": "mass:{mass}",
      "action": "wall",
-     "face": "north"
+     "faces": [
+      "north"
+     ]
     }
    }
   ],
