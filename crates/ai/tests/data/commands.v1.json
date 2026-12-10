@@ -20050,6 +20050,194 @@
     },
     {
       "destructive": false,
+      "id": "mass_to_elements",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "description": "What to make",
+            "enum": [
+              "wall",
+              "curtain",
+              "slab",
+              "roof",
+              "floors",
+              "paint"
+            ],
+            "type": "string"
+          },
+          "face": {
+            "description": "Face tag, side (north is +y) or point [x, y, z] in metres on the face; not for floors",
+            "oneOf": [
+              {
+                "maximum": 4294967295,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "enum": [
+                  "top",
+                  "bottom",
+                  "north",
+                  "south",
+                  "east",
+                  "west"
+                ],
+                "type": "string"
+              },
+              {
+                "items": {
+                  "type": "number"
+                },
+                "maxItems": 3,
+                "type": "array"
+              }
+            ]
+          },
+          "mass": {
+            "description": "mass:ID",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "material": {
+            "description": "paint: material name; none clears the face",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "slope": {
+            "description": "roof: degrees on a horizontal face",
+            "type": "number"
+          },
+          "spacing": {
+            "description": "curtain: grid step in metres",
+            "type": "number"
+          },
+          "title": {
+            "description": "Item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "type": {
+            "description": "Wall type or floor type name",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "why": {
+            "description": "One-sentence reason, for the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "mass",
+          "action"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: elements from a mass, as its mass tools make them, bound to the form. wall and curtain take a vertical face (curtain grid step spacing, default 1.5 m); slab takes a horizontal face and makes a floor per separate part; roof takes an upward face (slope in degrees, default 30, for a horizontal face); floors makes a floor on every level inside the form and needs no face; paint sets the face's material, none given clears it. type names a wall type (wall) or floor type (slab, roof, floors); default the first, a floor type is made when the project has none.",
+      "surface": "all",
+      "text": "api.cmd.mass_to_elements",
+      "version": 1
+    },
+    {
+      "destructive": false,
       "id": "mass_to_family",
       "input": {
         "additionalProperties": false,

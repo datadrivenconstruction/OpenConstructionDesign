@@ -11,7 +11,7 @@ use super::exec::ModelStep;
 use super::plan::{push, resolve_change, CompileCx, PlanError, Targets};
 use super::sets::Key;
 use ddc_ai::registry::{CmdError, ErrorCode};
-use super::form_cmds::{FormEdit, MassEditArgs};
+use super::form_cmds::{FormEdit, MassEditArgs, MassMakeArgs};
 use ddc_model::{
     AlignEdge, Error, FootingSpec, LineAt, MeasureAnchor, MeasureKind, MeasureSpec, Model,
     ModifyError, Reference, RoomSpec, Spacing, Target, TopoSpec, ViewKey,
@@ -159,6 +159,8 @@ pub enum ToolAct {
     Scope(super::scope_tools::ScopeEdit),
     /// One history step on a mass; the faces resolve on the copy.
     MassEdit { mass: i64, args: MassEditArgs },
+    /// Elements or paint from a mass, as its mass tools make them.
+    MassMake { mass: i64, args: MassMakeArgs },
     /// A component family from the mass's feature timeline.
     TimelineFamily { mass: i64, name: Option<String> },
     /// A material's look: library class (`material_look::LOOKS` key), colour 0xRRGGBB, built-in
@@ -247,6 +249,7 @@ pub enum ToolStep {
     AddMeasure(MeasureSpec),
     Scope(super::scope_tools::ScopeEdit),
     MassForm { mass: i64, edit: FormEdit },
+    MassMake { mass: i64, args: MassMakeArgs, tag: Option<u32> },
     TimelineFamily { mass: i64, name: String },
     /// The material row as it will be written, and its texture slot when one is set.
     SetMaterial {
@@ -697,6 +700,7 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             crate::room_loads::write(m, rooms.as_deref())?;
             Ok(vec![])
         }
+        ToolStep::MassMake { mass, args, tag } => Ok(super::form_cmds::make_step(m, *mass, args, *tag)?),
         ToolStep::TimelineFamily { mass, name } => {
             Ok(vec![("comp_family", crate::elem::history::to_family(m, *mass, name)?.0)])
         }
@@ -1152,6 +1156,11 @@ pub fn compile_tool(
             let edit = args.resolve(&cx.ed.model, *mass).map_err(PlanError)?;
             cx.declared.insert(("mass".to_string(), *mass));
             ToolStep::MassForm { mass: *mass, edit }
+        }
+        ToolAct::MassMake { mass, args } => {
+            let tag = args.tag(&cx.ed.model, *mass).map_err(PlanError)?;
+            cx.declared.insert(("mass".to_string(), *mass));
+            ToolStep::MassMake { mass: *mass, args: args.clone(), tag }
         }
         ToolAct::TimelineFamily { mass, name } => {
             let m = &cx.ed.model;
