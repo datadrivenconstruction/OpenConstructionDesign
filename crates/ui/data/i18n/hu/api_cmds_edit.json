@@ -31,6 +31,10 @@
  "api.cmd.set_view_visibility": "Kategória megjelenítése vagy elrejtése egy nézetben",
  "api.cmd.set_view_crop": "Nézet kivágási területének beállítása vagy törlése",
  "api.cmd.set_view_props": "Nézet méretarányának, részletességi szintjének, nézettartományának, távoli vágásának vagy sablonjának módosítása",
+ "api.cmd.join_geometry": "Két elem geometriájának egyesítése, szétválasztása vagy kivágása",
+ "api.cmd.clean_outline": "Tüskék eltávolítása a födém, a mennyezet vagy az akna körvonaláról",
+ "api.cmd.rename_view": "Metszet vagy homlokzat átnevezése",
+ "api.cmd.convert_meshes": "Importált hálók átalakítása natív elemekké",
  "api.cmd.create_section": "Metszetnézet létrehozása egy vonal mentén",
  "api.cmd.create_views": "Égtájak szerinti homlokzatok vagy egy lap másolatának létrehozása"
 }

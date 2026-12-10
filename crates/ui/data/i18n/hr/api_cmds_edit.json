@@ -31,6 +31,10 @@
  "api.cmd.set_view_visibility": "Prikaži ili sakrij kategoriju u pogledu",
  "api.cmd.set_view_crop": "Postavi ili ukloni područje obrezivanja pogleda",
  "api.cmd.set_view_props": "Promijeni mjerilo, razinu detalja, raspon pogleda, daleko obrezivanje ili predložak pogleda",
+ "api.cmd.join_geometry": "Spoji, razdvoji ili izreži geometriju dvaju elemenata",
+ "api.cmd.clean_outline": "Ukloni šiljke s obrisa ploče, stropa ili okna",
+ "api.cmd.rename_view": "Preimenuj presjek ili pogled",
+ "api.cmd.convert_meshes": "Pretvori uvezene mreže u izvorne elemente",
  "api.cmd.create_section": "Izradi pogled presjeka duž linije",
  "api.cmd.create_views": "Izradi pročelja prema stranama svijeta ili kopiju lista"
 }

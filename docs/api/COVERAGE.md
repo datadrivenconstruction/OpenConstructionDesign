@@ -136,15 +136,15 @@ Every interactive command is one row below, with one of these kinds.
 | `arch.zone` | api | `create_elements:zone` | zone from rooms |
 | `browser.row_delete` | api | `delete_elements` | deletes level/view/element row |
 | `browser.row_open` | nav |  | opens level/view/tab from browser |
-| `browser.row_rename` | gap | `m.update_level` | renames level/view/type row |
-| `ctx.ceiling.clean_outline` | gap | `m.apply_ceiling_outline_cleanup` | cleans ceiling outline after preview |
-| `ctx.floor.clean_outline` | gap | `m.apply_slab_outline_cleanup` | cleans slab outline after preview |
+| `browser.row_rename` | api | `rename_view` | rename a section or elevation row; level rows edit_level, type rows update_elements |
+| `ctx.ceiling.clean_outline` | api | `clean_outline` | cleans ceiling outline after preview |
+| `ctx.floor.clean_outline` | api | `clean_outline` | cleans slab outline after preview |
 | `ctx.floor.link_accept` | gap | `m.accept_lost_edges` | accepts lost boundary links |
 | `ctx.floor.link_unlink` | gap | `m.unlink_boundary_edges` | unlinks slab boundary edges |
 | `ctx.floor.shape` | api | `elem_set:slab.shape` | edits slab shape (vertex, point and line elevations, drain) |
 | `ctx.floor.sketch` | gap | `sketch_mode` | edits slab boundary sketch |
 | `ctx.mep.fitting` | api | `insert_mep_fitting` | transition or end cap on one run |
-| `ctx.shaft.clean_outline` | gap | `m.apply_shaft_outline_cleanup` | cleans shaft outline after preview |
+| `ctx.shaft.clean_outline` | api | `clean_outline` | cleans shaft outline after preview |
 | `ctx.wall.attach` | api | `elem_set:wall.top` | attaches wall top to roof/level (top auto) |
 | `ctx.wall.detach` | api | `elem_set:wall.top` | detaches wall top (top none) |
 | `ctx.wall.profile` | api | `elem_set:wall.profile` | wall elevation profile dialog |
@@ -170,7 +170,7 @@ Every interactive command is one row below, with one of these kinds.
 | `data.issue_new` | api | `create_issue` | creates issue topic |
 | `data.issues` | dialog |  | opens issues list |
 | `data.merge_file` | gap | `m.merge_apply` | merges another project file |
-| `data.mesh_convert` | gap | `m.convert_meshes` | opens window converting meshes to elements |
+| `data.mesh_convert` | api | `convert_meshes` | meshes become native elements by the best fit that matches the category |
 | `data.mesh_edit` | dialog |  | opens mesh edit window |
 | `data.query` | dialog |  | query panel |
 | `data.src_conflicts` | dialog |  | shows source conflicts window |
@@ -186,11 +186,11 @@ Every interactive command is one row below, with one of these kinds.
 | `e3d.beam` | api | `create_elements:beam` | 3D beam creation |
 | `e3d.box` | view |  | 3D box tool |
 | `e3d.column` | api | `create_elements:column` | 3D column creation |
-| `e3d.cut` | gap | `m.cut_geometry` | 3D pick; cuts one element by another |
+| `e3d.cut` | api | `join_geometry:cut` | 3D pick; cuts one element by another |
 | `e3d.duct` | api | `create_elements:mep` | 3D duct run |
 | `e3d.floor` | api | `create_elements:floor` | 3D floor creation |
 | `e3d.gizmo` | view |  | toggles transform gizmo |
-| `e3d.join` | gap | `m.join_geometry` | 3D pick; joins two elements |
+| `e3d.join` | api | `join_geometry:join` | 3D pick; joins two elements |
 | `e3d.measure` | view |  | 3D measure tool |
 | `e3d.measure.angle` | api | `measure_save:angle` | 3D measure tool; saves an angle |
 | `e3d.measure.area` | api | `measure_save:area` | 3D measure tool; saves an area |
@@ -203,7 +203,7 @@ Every interactive command is one row below, with one of these kinds.
 | `e3d.roof` | api | `create_elements:roof` | 3D roof by sketch or picked walls |
 | `e3d.snap` | view |  | toggles 3D snaps |
 | `e3d.tray` | api | `create_elements:mep` | 3D cable tray run |
-| `e3d.unjoin` | gap | `m.unjoin_geometry` | 3D pick; unjoins two elements |
+| `e3d.unjoin` | api | `join_geometry:unjoin` | 3D pick; unjoins two elements |
 | `e3d.wall` | api | `create_elements:wall` | 3D wall creation |
 | `e3d.wp_face` | view |  | work plane from face |
 | `e3d.wp_level` | view |  | work plane at level |
@@ -252,14 +252,14 @@ Every interactive command is one row below, with one of these kinds.
 | `mass.blend` | api | `ops_propose:geometry.mass` | mass tool; pick then commit |
 | `mass.chamfer` | api | `edit_mass:chamfer` | mass tool; pick then commit |
 | `mass.curtain_by_face` | gap | `m.curtain_by_face` | mass tool; pick then commit |
-| `mass.cut` | gap | `m.cut_geometry` | mass tool; pick then commit |
+| `mass.cut` | api | `join_geometry:cut` | mass tool; pick then commit |
 | `mass.draft` | api | `edit_mass:draft` | mass tool; draft angle on picked faces |
 | `mass.extrude` | api | `ops_propose:geometry.mass` | mass tool; pick then commit |
 | `mass.fillet` | api | `edit_mass:fillet` | mass tool; pick then commit |
 | `mass.floors` | gap | `m.floor_slabs` | mass tool; pick then commit |
 | `mass.freeform` | api | `ops_propose:geometry.freeform` | freeform surface mass |
 | `mass.intersect` | api | `ops_propose:geometry.boolean` | mass tool; pick then commit |
-| `mass.join` | gap | `m.join_geometry` | mass tool; pick then commit |
+| `mass.join` | api | `join_geometry:join` | mass tool; pick then commit |
 | `mass.offset` | api | `edit_mass:offset` | mass tool; pick then commit |
 | `mass.paint` | gap | `m.paint_face` | mass tool; pick then commit |
 | `mass.panelize` | api | `ops_propose:geometry.panelize` | panels on a surface |
@@ -277,7 +277,7 @@ Every interactive command is one row below, with one of these kinds.
 | `mass.thicken` | api | `ops_propose:geometry.thicken` | thickens a surface |
 | `mass.timeline_family` | api | `mass_to_family` | selected mass history as a component family |
 | `mass.union` | api | `ops_propose:geometry.boolean` | mass tool; pick then commit |
-| `mass.unjoin` | gap | `m.unjoin_geometry` | mass tool; pick then commit |
+| `mass.unjoin` | api | `join_geometry:unjoin` | mass tool; pick then commit |
 | `mass.void` | api | `ops_propose:geometry.void` | mass tool; pick then commit |
 | `mass.wall_by_face` | gap | `m.wall_by_face` | mass tool; pick then commit |
 | `mep.browser` | dialog |  | MEP browser window |
@@ -344,7 +344,7 @@ Every interactive command is one row below, with one of these kinds.
 | `mod.copy_clip` | clipboard |  | alias edit.copy |
 | `mod.curtain_edit` | dialog |  | curtain panel editor window |
 | `mod.cut` | gap | `m.delete_items` | alias edit.cut |
-| `mod.cut_geom` | gap | `m.cut_geometry` | alias mass.cut |
+| `mod.cut_geom` | api | `join_geometry:cut` | alias mass.cut |
 | `mod.delete` | api | `delete_elements` | delete selection |
 | `mod.demolish` | api | `demolish_elements` | mark selection demolished in view phase |
 | `mod.distribute` | api | `distribute_openings` | distribute openings along wall |
