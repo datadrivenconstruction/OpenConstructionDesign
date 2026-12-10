@@ -284,3 +284,13 @@ jobs:
         with:
           name: linux-arm64-beta
           path: ${{ env.ASSET }}
+
+  av-scan:
+    name: antivirus scan
+    needs: [create, build, build-macos, build-linux-arm64]
+    # only a real release with all packages built; a failed build leaves no scan file
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.build-macos.result != 'failure' && needs.build-linux-arm64.result != 'failure' }}
+    uses: ./.github/workflows/av-scan.yml
+    with:
+      tag: ${{ inputs.tag || github.ref_name }}
+    secrets: inherit
