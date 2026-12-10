@@ -239,6 +239,84 @@ fn detail_lines_and_angular_and_radial_dimensions_are_created_by_the_api() {
     }
 }
 
+#[test]
+fn edit_mass_makes_walls_curtain_walls_floors_roofs_and_paint_and_undo_removes_them() {
+    let fx = crate::geom_props::tests::fixture();
+    let mut ed = fx.ed;
+    let ring = vec![(40.0, 10.0), (50.0, 10.0), (50.0, 16.0), (40.0, 16.0)];
+    let form = ddc_model::Form::Extrude { ring, z0: 0.0, h: 9.0, ids: vec![] };
+    let spec = ddc_model::MassSpec { level: ed.level, name: "Box".into(), void: false, inplace: false, form };
+    let mass = ed.model.add_mass(&spec).unwrap();
+    ed.reload().unwrap();
+    let painted = |ed: &Editor| num(ed, "SELECT count(*) FROM mass_paint WHERE mass=?1", mass) as usize;
+    for (table, item) in [
+        ("wall", json!({"action": "wall", "faces": ["north"]})),
+        ("curtain_wall", json!({"action": "curtain", "faces": ["south"], "distance": 2.0})),
+        ("slab", json!({"action": "slab", "faces": ["top"]})),
+        ("roof", json!({"action": "roof", "faces": ["top"], "angle": 20})),
+        ("mass_paint", json!({"action": "paint", "faces": ["east"], "material": "Brick"})),
+    ] {
+        let mut args = item.clone();
+        args["title"] = json!("t");
+        args["mass"] = json!(format!("mass:{mass}"));
+        let count = |ed: &Editor| if table == "mass_paint" { painted(ed) } else { rows_of(ed, table).len() };
+        let before = count(&ed);
+        let mut r = PureRun::of_editor(&ed, &format!("uni_mass_{table}"));
+        let o = r.call("edit_mass", &args);
+        assert!(!o.is_error, "{table}: {}", o.text);
+        applied(&r, &mut ed);
+        assert_eq!(count(&ed), before + 1, "{table} {item}");
+        ed.undo();
+        assert_eq!(count(&ed), before, "{table} undo");
+    }
+    let mut r = PureRun::of_editor(&ed, "uni_mass_noface");
+    let o = r.call("edit_mass", &json!({"title": "t", "mass": format!("mass:{mass}"), "action": "wall"}));
+    assert!(o.is_error && o.text.contains("faces"), "{}", o.text);
+}
+
+#[test]
+fn edit_mass_floors_make_a_slab_on_each_level_inside_the_form_and_undo_removes_them() {
+    let fx = crate::geom_props::tests::fixture();
+    let mut ed = fx.ed;
+    ed.model.add_level("Up 1", 3.0).unwrap();
+    ed.model.add_level("Up 2", 6.0).unwrap();
+    let ring = vec![(60.0, 10.0), (70.0, 10.0), (70.0, 16.0), (60.0, 16.0)];
+    let form = ddc_model::Form::Extrude { ring, z0: 0.0, h: 9.0, ids: vec![] };
+    let spec = ddc_model::MassSpec { level: ed.level, name: "Tower".into(), void: false, inplace: false, form };
+    let mass = ed.model.add_mass(&spec).unwrap();
+    ed.reload().unwrap();
+    let before = rows_of(&ed, "slab");
+    let mut r = PureRun::of_editor(&ed, "uni_mass_floors");
+    let o = r.call("edit_mass", &json!({"title": "t", "mass": format!("mass:{mass}"), "action": "floors"}));
+    assert!(!o.is_error, "{}", o.text);
+    applied(&r, &mut ed);
+    assert!(rows_of(&ed, "slab").len() > before.len(), "no floor was made");
+    ed.undo();
+    assert_eq!(rows_of(&ed, "slab"), before);
+}
+
+#[test]
+fn update_elements_sets_one_parameter_on_several_walls_at_once_and_undo_restores_them() {
+    use ddc_model::WallSpec;
+    let fx = crate::geom_props::tests::fixture();
+    let mut ed = fx.ed;
+    let (lv, ty) = (ed.level, ed.types[0].id);
+    let spec = |y| WallSpec { a: (80.0, y), b: (84.0, y), level: lv, base_offset: 0.0, height: 3.0, wall_type: ty, offset0: None };
+    let w = ed.model.add_walls(&[spec(0.0), spec(5.0)]).unwrap();
+    ed.reload().unwrap();
+    let before = rows_of(&ed, "wall");
+    let refs: Vec<String> = w.iter().map(|i| format!("wall:{i}")).collect();
+    let mut r = PureRun::of_editor(&ed, "uni_paste_params");
+    let o = r.call("update_elements", &json!({"title": "t", "target": {"refs": refs}, "set": {"height": 2.5}}));
+    assert!(!o.is_error, "{}", o.text);
+    applied(&r, &mut ed);
+    for id in &w {
+        assert!((num(&ed, "SELECT height FROM wall WHERE id=?1", *id) - 2.5).abs() < 1e-9, "wall {id}");
+    }
+    ed.undo();
+    assert_eq!(rows_of(&ed, "wall"), before);
+}
+
 /// The fixture with the kinds it lacks.
 fn every_kind() -> (Editor, std::collections::HashMap<&'static str, i64>) {
     use ddc_model::{AnnoShape, AnnoView, RebarFaces, RebarLayout, RebarSetSpec, TextNote, ZoneSpec};
