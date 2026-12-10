@@ -89,7 +89,7 @@ fn fixture(id: &str) -> (Editor, i64) {
             circuit(&mut ed, panel);
             (ed, panel)
         }
-        "edit_mass" | "mass_to_family" | "make_family" => {
+        "edit_mass" | "mass_to_elements" | "mass_to_family" | "make_family" => {
             let (ed, plain, _) = masses();
             (ed, plain)
         }
@@ -330,6 +330,10 @@ fn scenario(id: &str, ed: &Editor, panel: i64) -> Vec<Script> {
             id,
             json!({"title": "Taller", "mass": format!("mass:{panel}"), "action": "push_pull",
                    "faces": ["top"], "distance": 3.0}),
+        )],
+        "mass_to_elements" => vec![tool(
+            id,
+            json!({"title": "Walls", "mass": format!("mass:{panel}"), "action": "wall", "face": "north"}),
         )],
         "mass_to_family" => {
             let other: i64 = ed

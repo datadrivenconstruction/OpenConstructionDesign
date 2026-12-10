@@ -134,6 +134,7 @@ fn lower_tool(act: &ToolAct) -> Result<Vec<Op>, String> {
         ToolAct::Measure { .. } => return Err("a saved measurement has no v1 form yet".into()),
         ToolAct::Scope(_) => return Err("work wanted has no v1 form yet".into()),
         ToolAct::MassEdit { .. } => return Err("a mass history step has no v1 form yet".into()),
+        ToolAct::MassMake { .. } => return Err("elements from a mass have no v1 form yet".into()),
         ToolAct::TimelineFamily { .. } => return Err("a timeline family has no v1 form yet".into()),
         ToolAct::ElemCreate { .. } => return Err("these elements have no v1 form yet".into()),
         ToolAct::ElemSet { .. } => return Err("an element parameter edit has no v1 form yet".into()),
