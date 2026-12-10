@@ -87,8 +87,8 @@ struct Ctx {
     g: guids::Guids,
     /// (`prop` table, row) -> exported product, for the property sets of `userprops`.
     prod: BTreeMap<(String, i64), u32>,
-    /// Isolated footing row -> its IfcFooting parts (they have no `prod` entry), for their type object.
-    footing_parts: BTreeMap<i64, Vec<u32>>,
+    /// (table, row) of an isolated footing, strip footing or raft -> all its parts (`prod` keeps one), for the type object.
+    elem_parts: BTreeMap<(String, i64), Vec<u32>>,
     /// Material specs by name, and the IfcMaterial written for each (one per name).
     mat_spec: BTreeMap<String, ddc_model::MaterialSpec>,
     mat_look: BTreeMap<String, ddc_model::material_look::Resolved>,
@@ -404,7 +404,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         mat_ids: BTreeMap::new(),
         g: guids::Guids::load(model)?,
         prod: BTreeMap::new(),
-        footing_parts: BTreeMap::new(),
+        elem_parts: BTreeMap::new(),
         mat_spec: matdef::load(model)?,
         mat_look: matdef::looks(model)?,
         mat_ent: BTreeMap::new(),

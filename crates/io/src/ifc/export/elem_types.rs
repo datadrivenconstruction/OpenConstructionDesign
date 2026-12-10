@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Type objects of walls, slabs, ceilings, stairs, railings and curtain walls: one IfcWallType, IfcSlabType,
-//! IfcStairType, IfcRailingType, IfcCurtainWallType, IfcRampType or IfcFootingType per type that has an exported element,
+//! IfcStairType, IfcRailingType, IfcCurtainWallType, IfcRampType, IfcFootingType (isolated and strip) or a raft's IfcSlabType per type that has an exported element,
 //! with IfcRelDefinesByType to those elements. Walls and slabs take theirs from `wall_type` and
 //! `slab_type`, the others from `elem_type` (`ddc_model::elem_types`). The type name is the
 //! model's, so the importer reads it back. Elements whose imported type object had its own
@@ -23,7 +23,7 @@ struct Spec {
     predefined: &'static str,
 }
 
-const SPECS: [Spec; 8] = [
+const SPECS: [Spec; 10] = [
     // a ceiling always has a slab type, which is its model type
     Spec {
         kind: "ceiling",
@@ -67,12 +67,25 @@ const SPECS: [Spec; 8] = [
         class: "IFCRAMPTYPE",
         predefined: ".NOTDEFINED.",
     },
-    // the footing's parts are the products (`Ctx::footing_parts`), its rows are `iso_footing`
+    // the parts are the products (`Ctx::elem_parts`); the footing's rows are `iso_footing`
     Spec {
         kind: "iso_footing",
         sql: "SELECT t.id, t.name, e.id FROM iso_footing e JOIN elem_type t ON t.id=e.etype ORDER BY t.id, e.id",
         class: "IFCFOOTINGTYPE",
         predefined: ".PAD_FOOTING.",
+    },
+    Spec {
+        kind: "strip_footing",
+        sql: "SELECT t.id, t.name, e.id FROM strip_footing e JOIN elem_type t ON t.id=e.etype ORDER BY t.id, e.id",
+        class: "IFCFOOTINGTYPE",
+        predefined: ".STRIP_FOOTING.",
+    },
+    // a raft is an IfcSlab BASESLAB
+    Spec {
+        kind: "raft",
+        sql: "SELECT t.id, t.name, e.id FROM raft e JOIN elem_type t ON t.id=e.etype ORDER BY t.id, e.id",
+        class: "IFCSLABTYPE",
+        predefined: ".BASESLAB.",
     },
 ];
 
@@ -99,11 +112,12 @@ pub(super) fn write(c: &mut Ctx, model: &Model, base: [u32; 4], comp_typed: &Has
         // only elements that were exported take part; a type with none is not written
         let mut by: BTreeMap<(i64, Option<String>), (String, Vec<u32>, Vec<i64>)> = BTreeMap::new();
         for (ty, name, el) in rows {
-            let ents: Vec<u32> = if sp.kind == "iso_footing" {
-                c.footing_parts.get(&el).cloned().unwrap_or_default()
-            } else {
-                c.prod.get(&(sp.kind.to_string(), el)).copied().into_iter().collect()
-            };
+            let key = (sp.kind.to_string(), el);
+            let ents: Vec<u32> = c
+                .elem_parts
+                .get(&key)
+                .cloned()
+                .unwrap_or_else(|| c.prod.get(&key).copied().into_iter().collect());
             if !ents.is_empty() {
                 let kept = kept_type(model, sp.kind, el);
                 let e = by.entry((ty, kept)).or_insert_with(|| (name, vec![], vec![]));

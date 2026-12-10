@@ -188,3 +188,49 @@ fn ramp_and_footing_types_survive_a_round_trip() {
         assert_eq!(typed(&d, kind), typed(&m, kind), "{kind}");
     }
 }
+
+#[test]
+fn strip_footing_and_raft_types_are_written_and_strip_types_round_trip() {
+    use ddc_model::{RaftSpec, StripFootingSpec};
+    let mut m = Model::open(":memory:").unwrap();
+    let l1 = m.add_level("L1", 0.0).unwrap();
+    let strip_t = m.elem_type_add("strip_footing", "Strip 600").unwrap();
+    let raft_t = m.elem_type_add("raft", "Raft 300").unwrap();
+    for i in 0..2 {
+        let y = i as f64 * 5.0;
+        let ids = m
+            .add_strip_footings(&[StripFootingSpec {
+                level: l1,
+                wall: None,
+                a: (0.0, y),
+                b: (6.0, y),
+                bulge: 0.0,
+                width: 0.6,
+                depth: 0.4,
+                ecc: 0.0,
+                top_offset: 0.0,
+                material: "Concrete".into(),
+            }])
+            .unwrap();
+        m.set_elem_type("strip_footing", ids[0], Some(strip_t)).unwrap();
+    }
+    let raft = m
+        .add_raft(&RaftSpec {
+            level: l1,
+            ring: vec![(10.0, 0.0), (15.0, 0.0), (15.0, 5.0), (10.0, 5.0)],
+            thickness: 0.3,
+            edge_width: 0.0,
+            edge_depth: 0.0,
+            top_offset: 0.0,
+            material: "Concrete".into(),
+        })
+        .unwrap();
+    m.set_elem_type("raft", raft, Some(raft_t)).unwrap();
+    let text = export_ifc(&m).unwrap();
+    assert_eq!(count(&text, "IFCFOOTINGTYPE"), 1);
+    assert_eq!(count(&text, "IFCSLABTYPE"), 1);
+    assert_eq!(count(&text, "IFCRELDEFINESBYTYPE"), 2);
+    let mut d = Model::open(":memory:").unwrap();
+    import_ifc(&mut d, text.as_bytes()).unwrap();
+    assert_eq!(typed(&d, "strip_footing"), typed(&m, "strip_footing"));
+}
