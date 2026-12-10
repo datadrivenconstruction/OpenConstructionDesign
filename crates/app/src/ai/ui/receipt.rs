@@ -64,6 +64,16 @@ pub enum Gate {
     Later,
 }
 
+/// The card's state mark: icon, ink token and the words beside the title (none when applied:
+/// the title already says it). Same icons as the step rows, so a state reads the same everywhere.
+pub fn state_mark(_g: Gate) -> (&'static str, &'static str, Option<&'static str>) {
+    ("check", "success", None)
+}
+
+pub fn show_is_primary(_g: Gate) -> bool {
+    false
+}
+
 impl Receipt {
     /// Counts the checked items' element rows. `None` when the apply touched no element.
     pub fn summarize(op_seq: i64, diff: &[ElemDiff], checked: &[u32]) -> Option<Receipt> {
@@ -321,7 +331,20 @@ pub fn card(
 ) {
     let (th, cat) = (cx.th, cx.cat);
     kit::card(ui, th, |ui| {
-        kit::say(ui, th, &cat.plural("ai.receipt.title", r.n as u64), Role::BodyStrong, "text.primary");
+        let gate = r.gate(top);
+        let (icon, ink, words) = state_mark(gate);
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing.x = space::XS;
+            let (rect, _) = ui.allocate_exact_size(egui::Vec2::splat(th.d().icon), egui::Sense::hover());
+            let ctx = ui.ctx().clone();
+            ddc_ui::widgets::with_icons(&ctx, |icons| {
+                icons.paint(ui, icon, th.icon_px(), rect, th.c(ink));
+            });
+            kit::say(ui, th, &cat.plural("ai.receipt.title", r.n as u64), Role::BodyStrong, "text.primary");
+            if let Some(k) = words {
+                kit::caption(ui, th, &cat.t(k));
+            }
+        });
         let (named, more) = r.top();
         let mut parts: Vec<String> = named
             .iter()
@@ -357,8 +380,11 @@ pub fn card(
             ui.spacing_mut().item_spacing.x = space::SM;
             // undone: the created elements are gone, selecting them would pick nothing
             let can_show = !r.undone && !selection_of(&r.ids).is_empty();
-            let tip = cat.t("ai.receipt.show.tip");
-            let b = Button::secondary(&cat.t("ai.receipt.show"))
+            // a disabled button says why it is off
+            let tip = if can_show { cat.t("ai.receipt.show.tip") } else { cat.t("ai.receipt.undone") };
+            let show = cat.t("ai.receipt.show");
+            let b = if show_is_primary(gate) { Button::primary(&show) } else { Button::secondary(&show) };
+            let b = b
                 .small()
                 .enabled(can_show)
                 .tooltip(&tip, "")
@@ -369,7 +395,7 @@ pub fn card(
             if b.clicked() {
                 acts.push(Action::ShowApplied(r.ids.clone()));
             }
-            let play_tip = cat.t("ai.receipt.play.tip");
+            let play_tip = if can_show { cat.t("ai.receipt.play.tip") } else { cat.t("ai.receipt.undone") };
             if Button::secondary(&cat.t("ai.receipt.play"))
                 .small()
                 .enabled(can_show)
@@ -380,10 +406,9 @@ pub fn card(
                 acts.push(Action::PlayBuild(r.ids.clone()));
             }
             // a later edit on top: the exact undo is off, the rollback takes its place
-            let gate = r.gate(top);
             let (label, tip, act) = match gate {
                 Gate::Ready => ("ai.receipt.undo", super::status::undo_tip(ui.ctx(), cat, r.n, &cat.t("ai.receipt.undo.tip")), Action::UndoApplied(r.op_seq)),
-                Gate::Undone => ("ai.receipt.undone", String::new(), Action::UndoApplied(r.op_seq)),
+                Gate::Undone => ("ai.receipt.undone", cat.t("ai.receipt.undone"), Action::UndoApplied(r.op_seq)),
                 Gate::Later => (
                     "ai.receipt.rollback",
                     format!("{}. {}", cat.t("ai.receipt.later"), cat.t("ai.receipt.rollback.tip")),
@@ -807,5 +832,25 @@ mod tests {
         let mut log = vec![Entry::Applied(stored)];
         assert_eq!(rollback(&mut b, &mut log, at), None);
         assert!(b.ed.model.last_op_seq().unwrap().is_some(), "the row stays");
+    }
+}
+
+#[cfg(test)]
+mod state_tests {
+    use super::*;
+
+    #[test]
+    fn every_receipt_state_has_its_own_mark() {
+        let marks: Vec<_> = [Gate::Ready, Gate::Undone, Gate::Later].map(state_mark).to_vec();
+        assert_eq!(marks[0], ("check-mark", "success", None));
+        assert_eq!(marks[1], ("undo", "text.secondary", Some("ai.receipt.undone")));
+        assert_eq!(marks[2], ("history", "text.secondary", Some("ai.receipt.later")));
+    }
+
+    #[test]
+    fn show_is_the_one_primary_action_until_undone() {
+        assert!(show_is_primary(Gate::Ready));
+        assert!(show_is_primary(Gate::Later));
+        assert!(!show_is_primary(Gate::Undone));
     }
 }
