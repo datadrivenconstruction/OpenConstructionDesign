@@ -16,6 +16,7 @@ import sys
 from datetime import datetime
 
 import ci_shard
+from ci_shard import TESTS
 
 STAMP = re.compile(r"^\ufeff?(\d{4}-\d\d-\d\dT[\d:.]{8,17})Z ")
 
@@ -30,7 +31,7 @@ def stamp(line):
 
 def parse(text):
     """{crate: {unit: {"s": seconds, "tests": passed}}} of one job log."""
-    out, crate, cur = {}, None, None
+    out, crate, cur, last = {}, None, None, None
     for line in text.splitlines():
         m = re.search(r"==== tests of (\S+) ====", line)
         if m:
@@ -39,6 +40,14 @@ def parse(text):
         m = re.search(r"Running (lib|test|bin) (\S+) ", line)
         if m:
             cur = {"kind": m.group(1), "name": m.group(2), "at": stamp(line), "args": None}
+            last = cur["at"]
+            continue
+        m = re.search(r" test (\S+) \.\.\. (ok|FAILED)$", line)
+        if m and cur and crate in ci_shard.WEIGHTS and last and stamp(line):
+            # tests run in parallel: the time since the previous result line is charged to this test
+            tests = out.setdefault(crate + TESTS, {})
+            tests[m.group(1)] = tests.get(m.group(1), 0) + (stamp(line) - last).total_seconds()
+            last = stamp(line)
             continue
         if cur and cur["args"] is None and ".exe " in line and re.match(STAMP.pattern + r"\+ ", line):
             cur["args"] = line.split(".exe ", 1)[1].split()
@@ -73,16 +82,24 @@ def main(argv):
     for p in paths:
         with open(p, encoding="utf-8", errors="replace") as f:
             for crate, units in parse(f.read()).items():
+                if crate.endswith(TESTS):
+                    t = res.setdefault(crate, {})
+                    for k, v in units.items():
+                        t[k] = t.get(k, 0) + v
+                    continue
                 for k, v in units.items():
                     u = res.setdefault(crate, {}).setdefault(k, {"s": 0, "tests": 0})
                     u["s"] += v["s"]
                     u["tests"] += v["tests"]
+    for c in [c for c in res if c.endswith(TESTS)]:
+        # only tests of a second or more: the rest share their unit's remaining time
+        res[c] = {k: round(v, 1) for k, v in res[c].items() if v >= 1.0}
     res = {"source": source, **{c: dict(sorted(u.items())) for c, u in sorted(res.items())}}
     with open(out, "w", encoding="utf-8", newline="\n") as f:
         json.dump(res, f, indent=1)
         f.write("\n")
     print(f"{out}: " + ", ".join(f"{c} {sum(x['s'] for x in u.values()) / 60:.1f} min {sum(x['tests'] for x in u.values())} tests"
-                                 for c, u in res.items() if c != "source"))
+                                 for c, u in res.items() if c != "source" and not c.endswith(TESTS)))
     return 0
 
 

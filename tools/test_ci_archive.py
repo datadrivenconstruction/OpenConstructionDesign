@@ -148,6 +148,11 @@ class Split(unittest.TestCase):
         cut = a.split_filters(names, [], 2, weights={"big::": 100.0})
         self.assertEqual(sorted(len(libtest(names, f)) for f in cut), [2, 8])
 
+    def test_a_timed_test_weighs_its_seconds(self):
+        names = ["slow::t0", "slow::t1"] + [f"m{j}::t" for j in range(8)]
+        cut = a.split_filters(names, [], 2, secs={"slow::t0": 100.0})
+        self.assertEqual(sorted(len(libtest(names, f)) for f in cut), [2, 8])
+
     def test_modules_that_a_substring_cannot_tell_apart_share_a_part(self):
         names = ["a::b::t1", "a::b::t2", "z::a::b::t3", "y::t4"]
         cut = a.split_filters(names, [], 2)
