@@ -1295,7 +1295,7 @@ fn create_elements() -> Schema {
         (
             "items",
             desc(
-                "Fields per describe_category. Unapplied elements are cat:nK, K = the slot the answer lists (wall:n48..n51). A level is its id or name. About 40 items a call, one call per level or group. Stair shape straight, l, u or spiral (radius, core in m, turn in deg), angle in deg. More: help field_notes",
+                "Fields per describe_category. Unapplied elements are cat:nK, K = the slot the answer lists (wall:n48..n51). A level is its id or name. Take about 40 items a call, one call per level or group. Stair shape straight, l, u or spiral (radius, core in m, turn in deg), angle in deg. More: help field_notes",
                 arr_max(map(), MAX_CREATE_ITEMS),
             ),
         ),
