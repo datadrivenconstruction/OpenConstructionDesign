@@ -1255,11 +1255,18 @@ mod mark_tests {
         let ctx = egui::Context::default();
         ctx.enable_accesskit();
         let th = Theme::new(ddc_ui::Mode::Light, Density::Compact);
-        let out = ctx.run(egui::RawInput::default(), |c| {
+        let raw = || egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0))),
+            ..Default::default()
+        };
+        let draw = |c: &egui::Context| {
             egui::CentralPanel::default().show(c, |ui| {
                 super::mark(ui, &th, super::super::glyph::STEP_FAILED, th.c("error"), "Failed");
             });
-        });
+        };
+        // the first pass only lays out; the tree comes with the second
+        let _ = ctx.run(raw(), draw);
+        let out = ctx.run(raw(), draw);
         let labels: Vec<String> = out
             .platform_output
             .accesskit_update
