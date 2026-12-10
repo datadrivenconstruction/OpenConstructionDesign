@@ -44,12 +44,12 @@ Every interactive command is one row below, with one of these kinds.
 | `ai.what_sent` | dialog |  | shows data sent to model |
 | `ann.cloud` | api | `add_revision_cloud` | revision cloud annotation |
 | `ann.detail` | api | `create_elements:anno` | detail region annotation |
-| `ann.detail_line` | gap | `m.add_anno` | detail line annotation |
-| `ann.dim` | gap | `m.add_dims` | linear dimension tool |
-| `ann.dim_angular` | gap | `m.add_dims` | angular dimension tool |
+| `ann.detail_line` | api | `create_elements:anno` | detail line annotation |
+| `ann.dim` | api | `create_elements:dim` | linear dimension tool |
+| `ann.dim_angular` | api | `create_elements:dim` | angular dimension tool |
 | `ann.dim_auto` | api | `annotate_plans` | auto dimensions for walls |
 | `ann.dim_chain` | gap | `m.add_dims` | dimension chain from walls |
-| `ann.dim_radial` | gap | `m.add_dims` | radial dimension tool |
+| `ann.dim_radial` | api | `create_elements:dim` | radial dimension tool |
 | `ann.leader` | gap | `m.add_anno` | leader annotation |
 | `ann.legend` | dialog |  | opens legends window; edits inside via add_legend |
 | `ann.measure_angle` | api | `measure_save:angle` | view measure tool; saves an angle |
@@ -57,12 +57,12 @@ Every interactive command is one row below, with one of these kinds.
 | `ann.measure_distance` | api | `measure_save:distance` | view measure tool; saves a distance |
 | `ann.measure_gap` | api | `measure_save:clear` | view measure tool; saves a clearance |
 | `ann.number` | gap | `m.set_mark` | assigns element mark numbers |
-| `ann.region` | gap | `m.add_anno` | filled region annotation |
+| `ann.region` | api | `create_elements:anno` | filled region annotation |
 | `ann.spot_coord` | api | `create_elements:anno` | spot coordinate annotation |
 | `ann.spot_elev` | api | `create_elements:anno` | spot elevation annotation |
 | `ann.tag` | gap | `m.tag_element` | tags element |
 | `ann.tag_all` | api | `annotate_plans` | tags all elements by category |
-| `ann.text` | gap | `m.add_anno` | text note annotation |
+| `ann.text` | api | `create_elements:anno` | text note annotation |
 | `app.ctx_tips` | session |  | toggles contextual tips |
 | `app.find` | dialog |  | opens find bar |
 | `app.help` | dialog |  | opens help |
@@ -142,7 +142,7 @@ Every interactive command is one row below, with one of these kinds.
 | `ctx.floor.link_accept` | gap | `m.accept_lost_edges` | accepts lost boundary links |
 | `ctx.floor.link_unlink` | gap | `m.unlink_boundary_edges` | unlinks slab boundary edges |
 | `ctx.floor.shape` | api | `elem_set:slab.shape` | edits slab shape (vertex, point and line elevations, drain) |
-| `ctx.floor.sketch` | gap | `sketch_mode` | edits slab boundary sketch |
+| `ctx.floor.sketch` | api | `update_elements:floor` | edits slab boundary sketch |
 | `ctx.mep.fitting` | api | `insert_mep_fitting` | transition or end cap on one run |
 | `ctx.shaft.clean_outline` | api | `clean_outline` | cleans shaft outline after preview |
 | `ctx.wall.attach` | api | `elem_set:wall.top` | attaches wall top to roof/level (top auto) |
@@ -430,7 +430,7 @@ Every interactive command is one row below, with one of these kinds.
 | `str.gridshell` | api | `ops_propose:geometry.gridshell` | gridshell on a surface |
 | `str.level` | api | `create_level` | alias arch.level; add level |
 | `str.raft` | api | `create_elements:raft` | create raft foundation |
-| `str.rebar` | gap | `m.add_rebar_sets` | add rebar via form |
+| `str.rebar` | api | `create_elements:rebar_set` | add rebar via form |
 | `str.rebar_delete` | api | `delete_elements` | delete rebar sets |
 | `str.rebar_host` | session |  | starts the pick of another host for bar sets |
 | `str.rebar_schedule` | dialog |  | opens rebar schedule window |
