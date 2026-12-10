@@ -2618,7 +2618,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -4565,7 +4565,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -4763,7 +4763,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -4910,7 +4910,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -5065,7 +5065,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -5369,7 +5369,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           },
@@ -5566,7 +5566,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -5736,7 +5736,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -5897,7 +5897,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -6070,7 +6070,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -6197,7 +6197,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -6333,7 +6333,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -6474,7 +6474,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -6570,7 +6570,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -7515,7 +7515,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -7610,7 +7610,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -7755,7 +7755,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -7900,7 +7900,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -8155,7 +8155,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -8284,7 +8284,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -8416,7 +8416,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -8861,7 +8861,7 @@
             "type": "array"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -9517,7 +9517,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -9631,7 +9631,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -11139,7 +11139,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           },
@@ -11389,7 +11389,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -11549,7 +11549,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -11755,7 +11755,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -11965,7 +11965,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -12180,7 +12180,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -12391,7 +12391,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -12624,7 +12624,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -12831,7 +12831,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -13048,7 +13048,7 @@
             "type": "array"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -13198,7 +13198,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -13351,7 +13351,7 @@
             "type": "array"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -13503,7 +13503,7 @@
             "type": "array"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -13652,7 +13652,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -13850,7 +13850,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -14049,7 +14049,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -14250,7 +14250,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -14453,7 +14453,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -14797,7 +14797,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -14936,7 +14936,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -15065,7 +15065,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -15238,7 +15238,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -15386,7 +15386,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -15516,7 +15516,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -15659,7 +15659,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -15795,7 +15795,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -15948,7 +15948,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -16102,7 +16102,7 @@
             "type": "boolean"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -16264,7 +16264,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -16774,7 +16774,7 @@
             "type": "array"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -16916,7 +16916,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -17127,7 +17127,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           },
@@ -17329,7 +17329,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -17460,7 +17460,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -17588,7 +17588,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -17770,7 +17770,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -17921,7 +17921,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -18081,7 +18081,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -18215,7 +18215,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -18353,7 +18353,7 @@
             "type": "boolean"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -18496,7 +18496,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -18658,7 +18658,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -18799,7 +18799,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -19053,7 +19053,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           },
@@ -19237,7 +19237,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           },
@@ -19453,7 +19453,7 @@
             "type": "array"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           },
@@ -19625,7 +19625,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -19778,7 +19778,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -19951,7 +19951,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -20148,7 +20148,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -20268,6 +20268,7 @@
         "additionalProperties": false,
         "properties": {
           "action": {
+            "description": "What to make",
             "enum": [
               "wall",
               "curtain",
@@ -20289,13 +20290,16 @@
             "type": "string"
           },
           "material": {
+            "description": "paint: material name, none clears",
             "maxLength": 80,
             "type": "string"
           },
           "slope": {
+            "description": "roof: slope in degrees",
             "type": "number"
           },
           "spacing": {
+            "description": "curtain: grid step in metres",
             "type": "number"
           },
           "title": {
@@ -20304,11 +20308,12 @@
             "type": "string"
           },
           "type": {
+            "description": "Wall or floor type name",
             "maxLength": 80,
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -20443,7 +20448,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -20641,7 +20646,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -21286,7 +21291,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -22410,7 +22415,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -22513,7 +22518,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -22682,7 +22687,7 @@
             "type": "integer"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -22813,7 +22818,7 @@
             "type": "array"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -22930,7 +22935,7 @@
             "type": "integer"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -23260,7 +23265,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
@@ -23422,7 +23427,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           },
@@ -23628,7 +23633,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Reason, one sentence",
+            "description": "Reason",
             "maxLength": 300,
             "type": "string"
           }
