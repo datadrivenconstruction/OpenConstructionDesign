@@ -74,11 +74,6 @@ pub fn state_mark(g: Gate) -> (&'static str, &'static str, Option<&'static str>)
     }
 }
 
-/// One primary action per card: Show while the elements exist, none once the apply is undone.
-pub fn show_is_primary(g: Gate) -> bool {
-    g != Gate::Undone
-}
-
 impl Receipt {
     /// Counts the checked items' element rows. `None` when the apply touched no element.
     pub fn summarize(op_seq: i64, diff: &[ElemDiff], checked: &[u32]) -> Option<Receipt> {
@@ -385,8 +380,8 @@ pub fn card(
             // a disabled button says why it is off
             let tip = if r.undone { cat.t("ai.receipt.undone") } else { cat.t("ai.receipt.show.tip") };
             let show = cat.t("ai.receipt.show");
-            let b = if show_is_primary(gate) { Button::primary(&show) } else { Button::secondary(&show) };
-            let b = b
+            // the panel keeps one primary (Send or Apply): Show stays secondary
+            let b = Button::secondary(&show)
                 .small()
                 .enabled(can_show)
                 .tooltip(&tip, "")
@@ -847,12 +842,5 @@ mod state_tests {
         assert_eq!(marks[0], ("check-mark", "success", None));
         assert_eq!(marks[1], ("undo", "text.secondary", Some("ai.receipt.undone")));
         assert_eq!(marks[2], ("history", "text.secondary", Some("ai.receipt.later")));
-    }
-
-    #[test]
-    fn show_is_the_one_primary_action_until_undone() {
-        assert!(show_is_primary(Gate::Ready));
-        assert!(show_is_primary(Gate::Later));
-        assert!(!show_is_primary(Gate::Undone));
     }
 }
