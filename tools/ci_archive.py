@@ -186,14 +186,27 @@ def group_key(name, depth):
     return "::".join(mods[:depth]) + "::" if mods else name
 
 
-def split_filters(names, args, p, per_test=1.0, weights=None):
+def pos_skip(args):
+    """(positive filters, --skip strings) of libtest arguments."""
+    pos, skip, i = [], [], 0
+    while i < len(args):
+        if args[i] == "--skip" and i + 1 < len(args):
+            skip.append(args[i + 1])
+            i += 2
+        else:
+            pos.append(args[i])
+            i += 1
+    return pos, skip
+
+
+def split_filters(names, args, p, per_test=1.0, weights=None, secs=None):
     """Cut the tests that libtest arguments `args` select out of `names` (every test of the binary)
     into p parts by test module. Returns the filters of each part (a part may get none), to run
     with the `--skip` strings of `args` and without its positive filters, or None when no module
     depth gives filters that run only selected tests. A filter is a substring, so a module path
     can match a test of another module: such modules go into the same part.
     A module weighs its seconds in `weights` (tools/ci_timing.json), else its test count times
-    `per_test`; the heaviest goes first onto the lightest part, ties by crc32 of the module name."""
+    `per_test` (a test in `secs` weighs its measured seconds); the heaviest goes first onto the lightest part, ties by crc32 of the module name."""
     pos, skip, i = [], [], 0
     while i < len(args):
         if args[i] == "--skip" and i + 1 < len(args):
@@ -231,7 +244,8 @@ def split_filters(names, args, p, per_test=1.0, weights=None):
             comps = {}
             for g in groups:
                 comps.setdefault(find(g), []).append(g)
-            w = {c: sum(weights.get(g, len(groups[g]) * per_test) for g in gs) for c, gs in comps.items()}
+            secs = secs or {}
+            w = {c: sum(weights.get(g, sum(secs.get(n, per_test) for n in groups[g])) for g in gs) for c, gs in comps.items()}
             load, parts = [0.0] * p, [[] for _ in range(p)]
             for c in sorted(comps, key=lambda c: (-w[c], zlib.crc32(c.encode()), c)):
                 j = min(range(p), key=lambda j: (load[j], j))
@@ -259,7 +273,13 @@ def part_args(entry, exe, args, key, lister):
     if lister is None:
         return [*args, f"<part {i}/{p}>"]
     t = ci_shard.timing(crate).get(key.partition("#")[0], {})
-    cut = split_filters(lister(entry, exe), args, p, t["s"] / max(t["tests"], 1) if t else 1.0)
+    names, secs = lister(entry, exe), ci_shard.test_timing(crate)
+    per_test = 1.0
+    if t:
+        # the unit's time not carried by its measured slow tests is shared by the others
+        slow = [secs[n] for n in names if n in secs and hits(n, *pos_skip(args))]
+        per_test = max(t["s"] - sum(slow), 0) / max(t["tests"] - len(slow), 1)
+    cut = split_filters(names, args, p, per_test, secs=secs)
     if cut is None:
         print(f"ci_archive: {key} cannot be cut by test module, it runs whole in part 1/{p}", flush=True)
         return list(args) if i == 1 else None
