@@ -122,7 +122,7 @@ ctx.wall.profile	api	elem_set:wall.profile	wall elevation profile dialog
 data.check	api	run_checks	runs model checks, shows results
 data.clash	api	clash	opens clash window
 data.clash_report	dialog	-	opens clash window (report)
-data.classify	gap	-	assign classification codes dialog
+data.classify	api	set_classification	classification window; assign or clear a code
 data.compare	dialog	-	alias of data.compare_version
 data.compare_version	dialog	-	opens version diff view
 data.export_gltf	file	-	exports glTF file
@@ -273,7 +273,7 @@ mgr.mesh_cache	file	-	builds mesh cache; elements unchanged
 mgr.object_styles	dialog	-	object styles window
 mgr.open_big	file	-	open big file in background
 mgr.params	dialog	-	parameters panel
-mgr.phases	dialog	-	phases window
+mgr.phases	api	set_view_phase	phases window; view phase and filter per view
 mgr.project_info	dialog	-	project info window
 mgr.project_params	dialog	-	project parameters window
 mgr.scope	dialog	-	work wanted window; the assistant uses scope_get, scope_set_intent, scope_set_fact

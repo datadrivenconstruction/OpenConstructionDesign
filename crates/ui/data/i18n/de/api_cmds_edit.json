@@ -22,6 +22,8 @@
  "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
  "api.cmd.set_view_visibility": "Kategorie in einer Ansicht ein- oder ausblenden",
  "api.cmd.set_view_crop": "Zuschneidebereich einer Ansicht setzen oder entfernen",
+ "api.cmd.set_view_phase": "Phase und Phasenfilter einer Ansicht setzen (Grundriss, Schnitt, 3D)",
+ "api.cmd.set_classification": "Klassifizierungscode (DIN 276, Uniclass, andere) an Elementen setzen oder löschen",
  "api.cmd.delete_level": "Ein Geschoss löschen",
  "api.cmd.place_rooms": "In jedem geschlossenen Bereich eines Geschosses einen Raum setzen",
  "api.cmd.join_elements": "Geometrien verbinden, trennen oder Verbindungen umschalten",

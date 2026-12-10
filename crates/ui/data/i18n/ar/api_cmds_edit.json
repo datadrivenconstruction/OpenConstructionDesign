@@ -22,6 +22,8 @@
  "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
  "api.cmd.set_view_visibility": "إظهار فئة أو إخفاؤها في عرض",
  "api.cmd.set_view_crop": "تعيين منطقة الاقتصاص لعرض أو مسحها",
+ "api.cmd.set_view_phase": "ضبط المرحلة ومرشح المراحل لعرض (مخطط، مقطع، ثلاثي الأبعاد)",
+ "api.cmd.set_classification": "ضبط أو حذف رمز التصنيف (DIN 276 أو Uniclass أو غيرهما) للعناصر",
  "api.cmd.delete_level": "حذف مستوى",
  "api.cmd.place_rooms": "وضع غرفة في كل منطقة مغلقة من مستوى",
  "api.cmd.join_elements": "وصل العناصر أو فصلها أو تبديل وصلات الهندسة",

@@ -169,6 +169,20 @@ pub fn distribute_openings(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done,
     add_op(c, a, cx, PlanOp::Tool(ToolAct::Distribute { opening, n, mode, link }))
 }
 
+/// `set_classification`: a classification code on the target, or none, through
+/// `classify_write`, the function the classification window uses.
+pub fn set_classification(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    let system = name_arg(a, "system")?.ok_or_else(|| bad("system", "needs DIN276, Uniclass or another system name"))?;
+    if system.chars().count() > 100 {
+        return Err(bad("system", "at most 100 characters"));
+    }
+    let code = name_arg(a, "code")?;
+    if code.is_some() == flag(a, "clear", false)? {
+        return Err(bad("code", "give a code, or clear: true, not both and not neither"));
+    }
+    add(c, a, cx, ModifyAct::Classify { system, code })
+}
+
 pub fn join_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let mode = match a["action"].as_str() {
         Some("join") => JoinMode::Join,
@@ -358,6 +372,56 @@ pub fn edit_circuit(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
     let d = crate::circuit_edit::draft_in(&c.ed.model, id).map_err(|e| e.to_string())?;
     change.spec(d).map_err(|e| bad("circuit", &e))?;
     add_op(c, a, cx, PlanOp::Tool(ToolAct::EditCircuit { id, change }))
+}
+
+/// `set_view_phase`: the phase and phase filter of one view, through `Model::set_view_phase`,
+/// the call the phase window makes. A view or phase that is not there is refused by name.
+pub fn set_view_phase(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    use ddc_model::{PhaseFilter, ViewKey};
+    let m = &c.ed.model;
+    let text = a["view"].as_str().map(str::trim).filter(|s| !s.is_empty());
+    let text = text.ok_or_else(|| bad("view", "needs level:ID, a level name, section:ID, a section name or 3d"))?;
+    let not_found = |what: &str, t: &str, hint: &str| {
+        let why = format!("no {what} {}; {hint}", super::fmt::text(t));
+        CmdError::wire(ErrorCode::NotFound, why)
+    };
+    let sections = m.view_defs().map_err(|e| e.to_string())?;
+    let id_of = |p: &str| text.strip_prefix(p).map(|n| n.trim().parse::<i64>().ok());
+    let view = if text.eq_ignore_ascii_case("3d") {
+        ViewKey::ThreeD
+    } else if let Some(n) = id_of("level:") {
+        let all = levels(m).map_err(|e| e.to_string())?;
+        let id = n.filter(|id| all.iter().any(|l| l.0 == *id));
+        ViewKey::Plan(id.ok_or_else(|| not_found("level", text, "list_levels shows them"))?)
+    } else if let Some(n) = id_of("section:") {
+        let id = n.filter(|id| sections.iter().any(|s| s.0 == *id));
+        ViewKey::Section(id.ok_or_else(|| not_found("section", text, "sections are named in the project"))?)
+    } else if let Some(l) = levels(m).map_err(|e| e.to_string())?.iter().find(|l| l.1 == text) {
+        ViewKey::Plan(l.0)
+    } else if let Some(s) = sections.iter().find(|s| s.1.name.eq_ignore_ascii_case(text)) {
+        ViewKey::Section(s.0)
+    } else {
+        return Err(not_found("view", text, "give level:ID, section:ID, a level or section name, or 3d").into());
+    };
+    let phase = match name_arg(a, "phase")? {
+        None => None,
+        Some(n) => {
+            let all = m.phases().map_err(|e| e.to_string())?;
+            let id = ddc_model::find_phase(&all, &n);
+            Some(id.ok_or_else(|| not_found("phase", &n, "the phase window lists the names"))?)
+        }
+    };
+    let filter = match &a["filter"] {
+        J::Null => None,
+        v => {
+            let k = v.as_str().unwrap_or_default();
+            Some(PhaseFilter::from_key(k).ok_or_else(|| bad("filter", "off, complete, existing, demolition, project, new or all"))?)
+        }
+    };
+    if phase.is_none() && filter.is_none() {
+        return Err(bad("phase", "give a phase, a filter or both"));
+    }
+    add_op(c, a, cx, PlanOp::Tool(ToolAct::ViewPhase { view, phase, filter }))
 }
 
 /// `set_value_source`: where a value comes from: link, page, quote, confidence, attachment.

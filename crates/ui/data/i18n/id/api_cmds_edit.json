@@ -32,5 +32,10 @@
  "api.cmd.set_view_crop": "Atur atau hapus wilayah potong tampilan",
  "api.cmd.set_view_props": "Ubah skala, tingkat detail, rentang tampilan, pangkas jauh, atau templat sebuah tampilan",
  "api.cmd.create_section": "Buat tampilan potongan sepanjang garis",
- "api.cmd.create_views": "Buat tampak sesuai arah mata angin atau salinan lembar"
+ "api.cmd.create_views": "Buat tampak sesuai arah mata angin atau salinan lembar",
+ "api.cmd.set_georef": "Atur georeferensi: titik dasar, rotasi, skala, sistem koordinat",
+ "api.cmd.set_view_phase": "Atur fase dan filter fase sebuah tampilan (denah, potongan, 3D)",
+ "api.cmd.set_view_visibility": "Tampilkan atau sembunyikan kategori dalam tampilan",
+ "api.cmd.set_view_crop": "Atur atau hapus wilayah potong tampilan",
+ "api.cmd.set_classification": "Atur atau hapus kode klasifikasi (DIN 276, Uniclass, lainnya) pada elemen"
 }

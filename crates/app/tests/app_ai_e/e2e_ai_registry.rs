@@ -407,6 +407,7 @@ fn modify_scenario(id: &str, wall: i64, level: i64) -> Vec<Script> {
         }
         "pin_elements" => json!({"pinned": true}),
         "demolish_elements" => json!({}),
+        "set_classification" => json!({"system": "DIN276", "code": "331"}),
         "join_elements" => {
             let both = [format!("wall:{wall}"), format!("wall:{}", wall + 1)];
             json!({"target": {"refs": both}, "action": "join"})
@@ -425,6 +426,7 @@ fn modify_scenario(id: &str, wall: i64, level: i64) -> Vec<Script> {
         "set_project_units" => json!({"length_unit": "ft"}),
         "set_view_visibility" => json!({"view": format!("level:{level}"), "category": "wall", "visible": false}),
         "set_view_crop" => json!({"view": format!("level:{level}"), "crop": [0.0, 0.0, 5.0, 5.0]}),
+        "set_view_phase" => json!({"view": format!("level:{level}"), "filter": "all"}),
         "set_value_source" => json!({"ref": format!("level:{level}"), "name": "elevation",
             "url": "https://example.com/survey.pdf", "page": 3, "quote": "FFL 0.00", "confidence": 0.9}),
         _ => return vec![],

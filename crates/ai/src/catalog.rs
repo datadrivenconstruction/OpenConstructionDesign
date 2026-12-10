@@ -849,6 +849,17 @@ fn demolish_elements() -> Schema {
     ])
 }
 
+fn set_classification() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("target", target()),
+        ("system", desc("Classification system: DIN276, Uniclass or any other name (parameter Classification.<system>)", str_max(100))),
+        ("code", opt(desc("The code, such as 331 or EF_25_10; give code or clear", str_max(120)))),
+        ("clear", opt(desc("true removes the code of the system", bool_()))),
+    ])
+}
+
 fn flip_openings() -> Schema {
     obj(vec![
         ("title", title()),
@@ -1148,6 +1159,22 @@ fn set_view_crop() -> Schema {
         ("view", desc("A view: 3d, a level name or level:ID for its plan, a section or elevation name or view:ID; not 3d", str_max(120))),
         ("crop", opt(desc("[x0, y0, x1, y1] in metres, view coordinates (on a plan the model x and y); at least 0.1 m a side", arr_max(num(), 4)))),
         ("clear", opt(desc("true removes the crop region; give crop or clear", bool_()))),
+    ])
+}
+
+fn set_view_phase() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("view", desc("The view: level:ID or a level name (its plan), section:ID or a section or elevation name, or 3d", str_max(80))),
+        ("phase", opt(desc("Phase the view shows, by name as the phase window lists it; default unchanged", str_max(80)))),
+        (
+            "filter",
+            opt(desc(
+                "Phase filter: off, complete (existing and new), existing (survey), demolition, project (existing halftone and new), new (new only), all; default unchanged",
+                enum_(&["off", "complete", "existing", "demolition", "project", "new", "all"]),
+            )),
+        ),
     ])
 }
 
@@ -2780,6 +2807,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("distribute_openings", "Plan: copies of a door or window along its wall, as the Distribute tool lays them: count in all, equal spacing between the end margins or a fixed spacing. A slot past the wall end or on another opening stays empty. For an opening already in a distribution it sets the new count and spacing. `created` lists the new openings.", distribute_openings).plan_item().with_effect(Effect::Overwrites),
     propose("pin_elements", "Plan: pin or unpin a target; any element kind the model can pin, a level too (refs level:3, ids from list_levels: a pinned level keeps its elevation and cannot be deleted). Elements already in that state are left out; all of them: no_effect.", pin_elements).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("demolish_elements", "Plan: mark a target demolished in a phase, as the Demolish command does: the elements stay in the model, shown dashed, with their nested openings and hung parts. The phase defaults to the active view's. Refused when an element is created in a later phase.", demolish_elements).plan_item().with_effect(Effect::Overwrites),
+    propose("set_classification", "Plan: set or clear the classification code of a system (DIN276 cost group, Uniclass, any name) on the elements of the target; the codes new elements get by themselves are overridden this way. Nothing to change: no_effect.", set_classification).plan_item().with_effect(Effect::Overwrites),
     propose("flip_openings", "Plan: flip the hinge side or the facing of doors and windows in the target.", flip_openings).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("join_elements", "Plan: join, unjoin or switch the geometry joins among two or more elements of the target. Nothing to change: no_effect.", join_elements).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("create_level", "Plan: a new level with a unique name at an elevation in metres; the answer names it as level:ID.", create_level).plan_item(),
@@ -2801,6 +2829,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("set_project_units", "Plan: set the length unit of the project: the unit its IFC files are written in (m, mm, cm, ft, in), as the Project information window does. Lengths in the model stay in metres. Already so: no_effect.", set_project_units).plan_item().with_effect(Effect::Overwrites),
     propose("set_view_visibility", "Plan: show or hide a category in one view, as the visibility window does; the view keeps it and its sheets and prints follow. One undo step.", set_view_visibility).plan_item().with_effect(Effect::Overwrites),
     propose("set_view_crop", "Plan: set or clear the crop region of a plan or section view, as view properties and the crop frame on the plan do; the view, its sheets and prints show only what is inside. One undo step.", set_view_crop).plan_item().with_effect(Effect::Overwrites),
+    propose("set_view_phase", "Plan: set the phase a view shows and its phase filter (what is new, existing or demolished in it): a level plan, a section or elevation, or 3d. Give a phase, a filter or both. A phase or view that does not exist: not_found; nothing to change: no_effect.", set_view_phase).plan_item().with_effect(Effect::Overwrites),
     propose(ELEM_SET, ELEM_SET_HELP, elem_set).plan_item().with_effect(Effect::Overwrites).at_version(3),
     propose(ELEM_SET_TYPE, ELEM_SET_TYPE_HELP, elem_set_type).plan_item().with_effect(Effect::Overwrites),
     propose(EDIT_TYPE, EDIT_TYPE_HELP, edit_type).plan_item().with_effect(Effect::Overwrites),
@@ -3235,6 +3264,7 @@ mod tests {
             "distribute_openings",
             "pin_elements",
             "demolish_elements",
+            "set_classification",
             "flip_openings",
             "join_elements",
             "edit_level",
@@ -3247,6 +3277,7 @@ mod tests {
             "set_project_units",
             "set_view_visibility",
             "set_view_crop",
+            "set_view_phase",
             // a parameter or type change replaces the value that was there
             "elem_set",
             "elem_set_type",
@@ -3448,6 +3479,8 @@ mod tests {
         "align_line",
         "pin_elements",
         "demolish_elements",
+        "set_classification",
+        "set_view_phase",
         "flip_openings",
         "join_elements",
         "create_level",
@@ -3614,6 +3647,8 @@ mod tests {
         ok("set_view_crop", json!({ "title": "Core", "view": "level:1", "crop": [0.0, 0.0, 6.0, 6.0] }));
         ok("set_view_crop", json!({ "title": "Whole", "view": "L1", "clear": true }));
         bad("set_view_crop", json!({ "title": "Core", "view": "L1", "crop": "small" }));
+        ok("set_view_phase", json!({ "title": "Survey", "view": "3d", "filter": "existing" }));
+        bad("set_view_phase", json!({ "title": "Survey", "view": "3d", "filter": "half" }));
         ok("set_material", json!({ "title": "Steel", "name": "steel S355", "look": "steel", "color": "#8a9097", "texture": "metal", "tile": 1.0 }));
         ok("set_material", json!({ "title": "Rough", "name": "steel S355", "roughness": 0.8, "metallic": 0.0, "ior": 1.5 }));
         bad("set_material", json!({ "title": "Steel", "name": "steel S355", "texture": "marble" }));

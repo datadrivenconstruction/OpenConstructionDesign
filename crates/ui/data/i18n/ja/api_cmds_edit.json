@@ -22,6 +22,8 @@
  "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
  "api.cmd.set_view_visibility": "ビューでカテゴリを表示または非表示",
  "api.cmd.set_view_crop": "ビューのトリミング領域を設定または解除",
+ "api.cmd.set_view_phase": "ビューのフェーズとフェーズフィルターを設定 (平面、断面、3D)",
+ "api.cmd.set_classification": "要素の分類コード (DIN 276、Uniclass、その他) を設定または削除",
  "api.cmd.delete_level": "レベルを削除",
  "api.cmd.place_rooms": "レベル内のすべての閉じた領域に部屋を配置",
  "api.cmd.join_elements": "形状の結合を作成、解除、または切り替え",

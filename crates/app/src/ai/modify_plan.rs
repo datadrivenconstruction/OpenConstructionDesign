@@ -52,6 +52,8 @@ pub enum ModifyAct {
     Pin(bool),
     /// Marked demolished in the phase (`phase_ui::demolish_in_phase`).
     Demolish { phase: i64 },
+    /// The code of a classification system on the rows; `None` clears it.
+    Classify { system: String, code: Option<String> },
     /// Doors and windows: the hinge side (`hand`) or the facing.
     Flip { hand: bool },
     /// Geometry joins among two or more elements.
@@ -90,6 +92,7 @@ impl ModifyAct {
             ModifyAct::Pin(true) => "mod.pin",
             ModifyAct::Pin(false) => "mod.unpin",
             ModifyAct::Demolish { .. } => "mod.demolish",
+            ModifyAct::Classify { .. } => "data.classify",
             ModifyAct::Flip { hand: true } => "edit.flip_hand",
             ModifyAct::Flip { hand: false } => "edit.flip_facing",
             ModifyAct::Join(JoinMode::Join) => "mod.join",
@@ -126,6 +129,8 @@ pub enum ToolAct {
     ViewVisibility { view: ddc_model::ViewKey, category: &'static str, visible: bool },
     /// A view's crop region; `None` clears it.
     ViewCrop { view: ddc_model::ViewKey, crop: Option<[f64; 4]> },
+    /// A view's phase and phase filter (`Model::set_view_phase`); `None` keeps the current one.
+    ViewPhase { view: ddc_model::ViewKey, phase: Option<i64>, filter: Option<ddc_model::PhaseFilter> },
     /// `None` keeps the current value.
     EditLevel { id: i64, name: Option<String>, elevation: Option<f64> },
     DeleteLevel { id: i64 },
@@ -215,6 +220,7 @@ pub enum ToolStep {
     EditCircuit { id: i64, spec: ddc_model::CircuitSpec },
     ViewVisibility { view: ddc_model::ViewKey, category: &'static str, visible: bool },
     ViewCrop { view: ddc_model::ViewKey, crop: Option<[f64; 4]> },
+    ViewPhase { view: ddc_model::ViewKey, to: ddc_model::ViewPhase },
     EditLevel { id: i64, name: String, elevation: f64 },
     DeleteLevel(i64),
     ViewProps { view: ddc_model::ViewKey, patch: crate::view_props::Patch },
@@ -465,6 +471,16 @@ fn act(m: &mut Model, ts: &[Target], rows: &[(&'static str, i64)], a: &ModifyAct
             crate::phase_ui::demolish_in_phase(m, rows, *phase)?;
             vec![]
         }
+        ModifyAct::Classify { system, code } => {
+            let mut ts: Vec<(&'static str, i64, &'static str)> = vec![];
+            for r in rows {
+                if let Some(cat) = m.category_of(r.0, r.1)? {
+                    ts.push((r.0, r.1, cat));
+                }
+            }
+            ddc_model::classify_write(m, system, code.as_deref(), &ts)?;
+            vec![]
+        }
         ModifyAct::Flip { hand } => {
             let ids: Vec<i64> = rows.iter().map(|r| r.1).collect();
             crate::grips_opening::flip_each(m, &ids, *hand)?;
@@ -602,6 +618,10 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
         }
         ToolStep::MassForm { mass, edit } => {
             m.edit_mass_form(*mass, |b| edit.form(b))?;
+            Ok(vec![])
+        }
+        ToolStep::ViewPhase { view, to } => {
+            m.set_view_phase(*view, *to)?;
             Ok(vec![])
         }
         ToolStep::Georef(e) => {
@@ -863,6 +883,7 @@ pub fn compile(
     let make = matches!(a, ModifyAct::MakeFamily { .. });
     let pin = matches!(a, ModifyAct::Pin(_));
     let demolish = matches!(a, ModifyAct::Demolish { .. });
+    let classify = matches!(a, ModifyAct::Classify { .. });
     let two = matches!(
         a,
         ModifyAct::Trim { .. } | ModifyAct::Extend { .. } | ModifyAct::Align { .. }
@@ -873,6 +894,14 @@ pub fn compile(
     for k in &keys {
         // masses and solids have no modify target (the capture reads the rows); a pin needs no
         // move target either: every kind the model can pin is lockable, levels included
+        if classify {
+            if !ddc_model::PARAM_CATEGORIES.iter().any(|c| c.1 == k.table()) {
+                return Err(PlanError(format!("{} has no classification parameter", k.text())));
+            }
+            rows.push((k.table(), k.id));
+            cx.declared.insert((k.table().to_string(), k.id));
+            continue;
+        }
         if make || demolish || (pin && target_of(k).is_none() && cx.ed.model.can_pin(k.table())) {
             rows.push((k.table(), k.id));
             cx.declared.insert((k.table().to_string(), k.id));
@@ -925,6 +954,25 @@ pub fn compile(
             a.ui_command(),
             keys.len()
         )));
+    }
+    if let ModifyAct::Classify { system, code } = a {
+        let name = format!("{}{}", ddc_model::CLASSIFICATION_PREFIX, system.trim());
+        let def = cx.ed.model.param_by_name(&name)?;
+        let mut keep = vec![];
+        for (t, id) in rows {
+            let now = match &def {
+                Some(d) => cx.ed.model.param_value_of(d, t, id)?.map(|v| v.text()).filter(|v| !v.trim().is_empty()),
+                None => None,
+            };
+            if now.as_deref() != code.as_deref() {
+                keep.push((t, id));
+            }
+        }
+        if keep.is_empty() {
+            let why = "nothing to change: every element has that code already".to_string();
+            return Err(PlanError(CmdError::wire(ErrorCode::NoEffect, why)));
+        }
+        rows = keep;
     }
     if let ModifyAct::Pin(on) = a {
         let mut keep = vec![];
@@ -1185,6 +1233,18 @@ pub fn compile_tool(
             let checked = crate::elem::type_edit::check(m, *target, edit)
                 .map_err(|e| PlanError(CmdError::wire(ErrorCode::InvalidArgs, &e)))?;
             ToolStep::TypeEdit(checked)
+        }
+        ToolAct::ViewPhase { view, phase, filter } => {
+            let now = cx.ed.model.view_phase(*view)?;
+            let to = ddc_model::ViewPhase {
+                phase: phase.unwrap_or(now.phase),
+                filter: filter.unwrap_or(now.filter),
+            };
+            if to == now {
+                let why = "nothing to change: the view has that phase and filter already";
+                return Err(PlanError(CmdError::wire(ErrorCode::NoEffect, why.to_string())));
+            }
+            ToolStep::ViewPhase { view: *view, to }
         }
         ToolAct::AddSystems(list) => ToolStep::AddSystems(list.clone()),
         ToolAct::SizeSystem { system, limit } => {
