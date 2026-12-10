@@ -520,7 +520,8 @@ pub fn mark(ui: &mut Ui, th: &Theme, name: &str, col: Color32, label: &str) -> e
 /// The running spinner with its words as the accessible name ("Running").
 pub fn busy_mark(ui: &mut Ui, th: &Theme, label: &str) -> egui::Response {
     let resp = ui.scope(|ui| kit::spinner(ui, th)).response;
-    let _ = label;
+    let enabled = ui.is_enabled();
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Label, enabled, label));
     resp
 }
 
