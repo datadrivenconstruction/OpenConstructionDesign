@@ -1391,7 +1391,7 @@ fn edit_type() -> Schema {
         (
             "type",
             opt(desc(
-                "wall_type:N, slab_type:N, member_type:N, stair_type:N, railing_type:N, curtain_type:N, ramp_type:N, footing_type:N or mep_system:N",
+                "<kind>_type:N (kind: wall, slab, member, stair, railing, curtain, ramp, footing) or mep_system:N",
                 str_max(80),
             )),
         ),
