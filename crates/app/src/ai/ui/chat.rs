@@ -324,7 +324,7 @@ fn answer_settings(
     let resp = if fits {
         button.show(ui, th)
     } else {
-        let r = widgets::icon_button(ui, icons, th, "properties", read, &label);
+        let r = widgets::icon_button(ui, icons, th, super::glyph::ANSWER_SETTINGS, read, &label);
         #[cfg(test)]
         kit::probe::push(kit::probe::Seen {
             label: label.clone(),
@@ -1862,10 +1862,10 @@ fn composer(
     // the toolbar inside the surface: attach and reference on the left, Send (or Stop) on the right
     kit::row(ui, |ui| {
         if !f.busy && !st.starting {
-            if widgets::icon_button(ui, icons, th, "plus", false, &cat.t("ai.att.attach_tip")).clicked() {
+            if widgets::icon_button(ui, icons, th, super::glyph::ATTACH, false, &cat.t("ai.att.attach_tip")).clicked() {
                 acts.push(Action::AttachFiles);
             }
-            if widgets::icon_button(ui, icons, th, "reference", false, &cat.t("ai.ref.attach_tip")).clicked() {
+            if widgets::icon_button(ui, icons, th, super::glyph::REFERENCE, false, &cat.t("ai.ref.attach_tip")).clicked() {
                 acts.push(Action::AttachReference);
             }
             answer_settings(ui, st, cx, icons, can_send, acts);

@@ -516,9 +516,9 @@ fn state_glyph(ui: &mut Ui, cx: &Cx<'_>, state: State) {
             kit::spinner(ui, th);
             return;
         }
-        State::Ok => glyph(ui, th, "check", th.c("success")),
-        State::Failed => glyph(ui, th, "warning", th.c("error")),
-        State::Cancelled => glyph(ui, th, "close", th.c("text.disabled")),
+        State::Ok => glyph(ui, th, super::glyph::STEP_OK, th.c("success")),
+        State::Failed => glyph(ui, th, super::glyph::STEP_FAILED, th.c("error")),
+        State::Cancelled => glyph(ui, th, super::glyph::STEP_CANCELLED, th.c("text.disabled")),
     };
     resp.on_hover_text(cat.t(state_key(state)));
 }
@@ -751,7 +751,7 @@ pub fn card(
             } else if sum.failed > 0 {
                 glyph(ui, th, "warning", th.c("warning"));
             } else {
-                glyph(ui, th, "check", th.c("success"));
+                glyph(ui, th, super::glyph::STEP_OK, th.c("success"));
             }
             // the header paints only the chevron; title and summary share its width here
             let head = widgets::section_header(ui, th, "", &mut open);

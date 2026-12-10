@@ -1,0 +1,34 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! Every control icon the AI panels draw, named by what it means, so one test can hold the set
+//! to one rule: an AI control never borrows the icon of an editor command with another meaning.
+
+/// Composer: attach files (drawings, briefs, photos).
+pub const ATTACH: &str = "plus";
+/// Composer: attach a picture or PDF to compare the draft with.
+pub const REFERENCE: &str = "reference";
+/// Composer: answer settings, when the labelled button does not fit.
+pub const ANSWER_SETTINGS: &str = "properties";
+/// Header: move the panel to the other side of the window.
+pub const DOCK_SWAP: &str = "mirror";
+/// Step row: the step finished.
+pub const STEP_OK: &str = "check";
+/// Step row: the step failed.
+pub const STEP_FAILED: &str = "warning";
+/// Step row: the step was stopped.
+pub const STEP_CANCELLED: &str = "close";
+
+/// (meaning, icon) of every glyph above, for the tests and the design sheet.
+pub const ALL: [(&str, &str); 7] = [
+    ("attach", ATTACH),
+    ("reference", REFERENCE),
+    ("answer_settings", ANSWER_SETTINGS),
+    ("dock_swap", DOCK_SWAP),
+    ("step_ok", STEP_OK),
+    ("step_failed", STEP_FAILED),
+    ("step_cancelled", STEP_CANCELLED),
+];
+
+#[cfg(test)]
+#[path = "glyph_tests.rs"]
+mod tests;

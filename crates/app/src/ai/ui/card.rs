@@ -751,7 +751,7 @@ pub(super) fn dock_swap_button(
         egui::panel::Side::Left => ("ai.dock.right", Dock::Right),
         egui::panel::Side::Right => ("ai.dock.left", Dock::Left),
     };
-    if widgets::icon_button(ui, icons, cx.th, "mirror", false, &cx.cat.t(key)).clicked() {
+    if widgets::icon_button(ui, icons, cx.th, super::glyph::DOCK_SWAP, false, &cx.cat.t(key)).clicked() {
         acts.push(Action::Card(Cmd::Dock(to)));
     }
 }

@@ -946,6 +946,49 @@ def plus(g):
     return [("L", g.p(("M", 3.75, 11.75), ("H", 20.25))), ("L", g.p(("M", 11.75, 3.75), ("V", 20.25)))]
 
 
+@icon("attach", "Attach")
+def attach(g):
+    """A paper clip: attach a file (a bare plus reads as "new")."""
+    return [("L", g.p(("M", 17.25, 8.75), ("V", 15.75), ("A", 5.25, 0, 1, 6.75, 15.75), ("V", 6.75),
+                      ("A", 3, 0, 1, 12.75, 6.75), ("V", 15.25), ("A", 1.5, 0, 1, 9.75, 15.25),
+                      ("V", 8.75)))]
+
+
+@icon("picture", "Picture")
+def picture(g):
+    """A framed picture (hill and sun): a reference image or PDF to compare a draft with."""
+    return [("S", g.rect(2.75, 4.75, 21.25, 19.25, 1)),
+            ("D", g.poly([(5.75, 16.25), (10.25, 11.75), (13.75, 15.25), (15.75, 13.25), (18.25, 15.75)])),
+            ("D", g.circ(14.75, 7.75, 17.75, 10.75))]
+
+
+@icon("dock-side", "Dock side")
+def dock_side(g):
+    """A window with a side panel and a two-way chevrons: move the panel to the other side."""
+    return frame(g) + [("D", g.p(("M", 15.75, 3.75), ("V", 20.25))),
+                       chevron(g, 5.25, 11.75, "l", 2.5), chevron(g, 13.25, 11.75, "r", 2.5)]
+
+
+@icon("tune", "Tune")
+def tune(g):
+    """Three sliders with knobs: answer settings."""
+    out = []
+    for y, x in ((5.75, 15.25), (11.75, 8.75), (17.75, 14.25)):
+        out.append(("L", g.p(("M", 2.75, y), ("H", x - 2.25))))
+        out.append(("L", g.p(("M", x + 2.25, y), ("H", 21.25))))
+        out.append(("S", g.circ(x - 2.25, y - 2.25, x + 2.25, y + 2.25)))
+    return out
+
+
+@icon("error", "Error")
+def error(g):
+    """A stop sign with a cross: failed (the circle with a cross is level-error)."""
+    o = [(8.25, 2.75), (15.75, 2.75), (21.25, 8.25), (21.25, 15.75), (15.75, 21.25), (8.25, 21.25),
+         (2.75, 15.75), (2.75, 8.25)]
+    return [("S", g.poly(o, close=True)),
+            ("D", g.poly([(8.75, 8.75), (15.25, 15.25)])), ("D", g.poly([(15.25, 8.75), (8.75, 15.25)]))]
+
+
 @icon("arrow-left", "Arrow left")
 def arrow_left(g):
     return arrow(g, 20.25, 11.75, 3.75, 11.75, 6)
