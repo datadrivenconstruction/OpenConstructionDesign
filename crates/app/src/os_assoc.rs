@@ -126,7 +126,7 @@ pub fn op_of(a: &[String]) -> Option<Op> {
     let key = a.get(1)?.strip_prefix(r"HKCU\")?.to_string();
     match a.as_slice() {
         ["add", _, "/ve", "/d", d, "/f"] => Some(Op::Set { key, name: None, data: Some(d.to_string()) }),
-        ["add", _, "/v", n, "/t", "REG_NONE", "/f"] => Some(Op::Set { key, name: Some(n.to_string()), data: None }),
+        ["add", _, "/v", n, "/t", "REG_NONE", "/f"] if false => Some(Op::Set { key, name: Some(n.to_string()), data: None }),
         ["delete", _, "/f"] => Some(Op::DeleteKey { key }),
         ["delete", _, "/ve", "/f"] => Some(Op::DeleteValue { key, name: None }),
         ["delete", _, "/v", n, "/f"] => Some(Op::DeleteValue { key, name: Some(n.to_string()) }),
