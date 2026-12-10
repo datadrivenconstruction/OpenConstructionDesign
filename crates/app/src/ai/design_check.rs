@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Design notes after a scene is built: clashes and the project's norm pack (stairs, egress,
-//! daylight, room sizes, doors), so the model hears about a dark bedroom or a steep stair while
+//! daylight, room sizes, doors) plus the house sanity of `house_check`, so the model hears
+//! about a dark bedroom or a steep stair while
 //! it still works on the draft. Broad programme advice (`generic.*`) stays out: it fires on
 //! sound houses too; so does advice without a measured number (a route not found on a part of a
 //! house built in steps).
@@ -108,6 +109,16 @@ pub fn notes(m: &Model, made: &HashSet<ElKey>) -> Vec<String> {
                     refs.join(", ")
                 ),
             ));
+        }
+        // pack-independent sanity of the house: odd room sizes, stair steps, unjoined storeys
+        for n in super::house_check::facts(m, &pack)
+            .map(|h| super::house_check::findings(&h))
+            .unwrap_or_default()
+        {
+            if n.touches(&mine) {
+                let tag = if n.hard { "" } else { ", advice" };
+                out.push((n.hard, format!("design [house.{}{tag}] {}", n.rule, n.text)));
+            }
         }
     }
     out.sort_by_key(|o| !o.0);

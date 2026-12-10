@@ -51,3 +51,13 @@ fn author_scene_has_no_design_notes_on_a_sound_bungalow() {
     let lacks = lacks_of(bungalow(10.0, two));
     assert!(!lacks.iter().any(|l| l.starts_with("design")), "{lacks:#?}");
 }
+
+#[test]
+fn author_scene_names_a_room_too_large_for_a_house() {
+    let two = json!([{"edge": 0, "offset": 1.0, "width": 1.5, "height": 1.4, "sill": 0.5},
+                     {"edge": 0, "offset": 3.0, "width": 1.5, "height": 1.4, "sill": 0.5}]);
+    let lacks = lacks_of(bungalow(30.0, two));
+    let big: Vec<&String> = lacks.iter().filter(|l| l.starts_with("design [house.room.area_max")).collect();
+    assert_eq!(big.len(), 1, "a 144 m2 bedroom: {lacks:#?}");
+    assert!(big[0].contains("(Bedroom)"), "{}", big[0]);
+}
