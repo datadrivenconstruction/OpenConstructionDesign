@@ -74,7 +74,8 @@ unpack and start `ddc-app`. Each package also holds the `ddc` command-line tool.
 
 `SHA256SUMS.txt` on the release page lists the checksum of every file. The downloads are not
 code-signed yet, so the system warns once: on Windows choose **More info**, then **Run anyway**;
-on macOS run `xattr -dr com.apple.quarantine <folder>`. If the window does not open or the view
+on macOS run `xattr -dr com.apple.quarantine <folder>`. Windows code signing is being set up; see the
+[code signing policy](docs/CODE_SIGNING.md). If the window does not open or the view
 looks broken, start `ddc-app --safe-graphics`.
 
 ### Browser

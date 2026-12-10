@@ -123,6 +123,37 @@ jobs:
             [ "$n" -le "$VT_MAX_DETECTIONS" ] || bad=1
           done
           exit $bad
+      # Code signing via SignPath Foundation (docs/CODE_SIGNING.md); a no-op until the repo variable SIGNPATH_ENABLED is 'true'.
+      - name: upload unsigned binaries for signing
+        id: unsigned-bin
+        if: runner.os == 'Windows' && vars.SIGNPATH_ENABLED == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-bin-${{ env.TAG }}
+          path: |
+            target/release/ddc-app.exe
+            target/release/ddc.exe
+          if-no-files-found: error
+      - name: sign binaries (SignPath)
+        if: runner.os == 'Windows' && vars.SIGNPATH_ENABLED == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'OpenConstructionDesign' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG || 'release-signing' }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_BIN_CONFIG_SLUG || 'binaries' }}
+          github-artifact-id: ${{ steps.unsigned-bin.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed-bin
+      - name: use signed binaries
+        if: runner.os == 'Windows' && vars.SIGNPATH_ENABLED == 'true'
+        shell: pwsh
+        run: |
+          Copy-Item -Force signed-bin/ddc-app.exe, signed-bin/ddc.exe target/release/
+          $bad = Get-AuthenticodeSignature target/release/ddc-app.exe, target/release/ddc.exe | Where-Object Status -ne 'Valid'
+          if ($bad) { $bad | Format-Table Status, Path; exit 1 }
       - name: package and upload
         shell: bash
         env:
@@ -144,8 +175,36 @@ jobs:
           if [ "$RUNNER_OS" = "Windows" ]; then
             # unsigned per-user installer next to the zip
             bash packaging/windows/build_installer.sh "${TAG#v}" "pkg/$name" setup
-            gh release upload "$TAG" setup/*-setup.exe --clobber
+            # with signing on, the installer is uploaded after its own signing request below
+            [ "${{ vars.SIGNPATH_ENABLED }}" = true ] || gh release upload "$TAG" setup/*-setup.exe --clobber
           fi
+      - name: upload unsigned installer for signing
+        id: unsigned-setup
+        if: runner.os == 'Windows' && vars.SIGNPATH_ENABLED == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-setup-${{ env.TAG }}
+          path: setup/*-setup.exe
+          if-no-files-found: error
+      - name: sign installer (SignPath)
+        if: runner.os == 'Windows' && vars.SIGNPATH_ENABLED == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'OpenConstructionDesign' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG || 'release-signing' }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_SETUP_CONFIG_SLUG || 'installer' }}
+          github-artifact-id: ${{ steps.unsigned-setup.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed-setup
+      - name: upload signed installer
+        if: runner.os == 'Windows' && vars.SIGNPATH_ENABLED == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" signed-setup/*-setup.exe --clobber
 
   build-macos:
     name: build macOS beta ${{ matrix.arch }}
