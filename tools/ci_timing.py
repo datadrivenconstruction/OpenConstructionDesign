@@ -45,9 +45,10 @@ def parse(text):
             continue
         m = re.search(r"test result: \w+\. (\d+) passed.*finished in", line)
         if m and cur and crate in ci_shard.WEIGHTS and cur["at"] and stamp(line):
-            lib = {g[0]: k for k, g in ci_shard.LIB_GROUPS.get(crate, {}).items()}
             args = cur["args"] or [""]
-            key = {"lib": lib.get(args[0], "lib:rest"), "bin": "bin:" + cur["name"]}.get(cur["kind"], cur["name"])
+            # a split part starts with a sub-filter of its group (`ai::x::` of `ai::`): longest prefix wins
+            hits = [(len(g[0]), k) for k, g in ci_shard.LIB_GROUPS.get(crate, {}).items() if args[0].startswith(g[0])]
+            key = {"lib": max(hits)[1] if hits else "lib:rest", "bin": "bin:" + cur["name"]}.get(cur["kind"], cur["name"])
             u = out.setdefault(crate, {}).setdefault(key, {"s": 0, "tests": 0})
             u["s"] += round((stamp(line) - cur["at"]).total_seconds())
             u["tests"] += int(m.group(1))
