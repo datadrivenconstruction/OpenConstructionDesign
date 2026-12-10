@@ -239,6 +239,41 @@ fn detail_lines_and_angular_and_radial_dimensions_are_created_by_the_api() {
     }
 }
 
+#[test]
+fn a_mass_makes_walls_curtain_walls_floors_roofs_and_paint_and_undo_removes_them() {
+    let fx = crate::geom_props::tests::fixture();
+    let mut ed = fx.ed;
+    let ring = vec![(40.0, 10.0), (50.0, 10.0), (50.0, 16.0), (40.0, 16.0)];
+    let form = ddc_model::Form::Extrude { ring, z0: 0.0, h: 9.0, ids: vec![] };
+    let spec = ddc_model::MassSpec { level: ed.level, name: "Box".into(), void: false, inplace: false, form };
+    let mass = ed.model.add_mass(&spec).unwrap();
+    ed.reload().unwrap();
+    let painted = |ed: &Editor| num(ed, "SELECT count(*) FROM mass_paint WHERE mass=?1", mass) as usize;
+    for (table, item) in [
+        ("wall", json!({"action": "wall", "face": "north"})),
+        ("curtain_wall", json!({"action": "curtain", "face": "south", "spacing": 2.0})),
+        ("slab", json!({"action": "slab", "face": "top"})),
+        ("roof", json!({"action": "roof", "face": "top", "slope": 20})),
+        ("mass_paint", json!({"action": "paint", "face": "east", "material": "Brick"})),
+    ] {
+        let mut args = item.clone();
+        args["title"] = json!("t");
+        args["mass"] = json!(format!("mass:{mass}"));
+        let count = |ed: &Editor| if table == "mass_paint" { painted(ed) } else { rows_of(ed, table).len() };
+        let before = count(&ed);
+        let mut r = PureRun::of_editor(&ed, &format!("uni_mass_{table}"));
+        let o = r.call("mass_to_elements", &args);
+        assert!(!o.is_error, "{table}: {}", o.text);
+        applied(&r, &mut ed);
+        assert_eq!(count(&ed), before + 1, "{table} {item}");
+        ed.undo();
+        assert_eq!(count(&ed), before, "{table} undo");
+    }
+    let mut r = PureRun::of_editor(&ed, "uni_mass_noface");
+    let o = r.call("mass_to_elements", &json!({"title": "t", "mass": format!("mass:{mass}"), "action": "wall"}));
+    assert!(o.is_error && o.text.contains("face"), "{}", o.text);
+}
+
 /// The fixture with the kinds it lacks.
 fn every_kind() -> (Editor, std::collections::HashMap<&'static str, i64>) {
     use ddc_model::{AnnoShape, AnnoView, RebarFaces, RebarLayout, RebarSetSpec, TextNote, ZoneSpec};
