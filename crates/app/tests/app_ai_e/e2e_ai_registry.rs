@@ -194,6 +194,10 @@ const APPLY_ELSEWHERE: &[(&str, &str)] = &[
     ("create_terrain", "e2e_ai_levels: create_terrain"),
     ("edit_terrain", "e2e_ai_edit_terrain: adding_points_matches_the_points_tool"),
     ("create_views", "e2e_ai_views_sheets: elevations_match_the_compass_command"),
+    ("clean_outline", "e2e_ai_modify: cover_clean_outline_matches_the_context_menu_cleanup"),
+    ("join_geometry", "e2e_ai_modify: cover_join_geometry_matches_the_model_join_unjoin_and_cut"),
+    ("rename_view", "e2e_ai_modify: cover_rename_view_matches_the_browser_rename"),
+    ("convert_meshes", "e2e_ai_modify: cover_convert_meshes_matches_the_conversion_window"),
     // an undo or redo takes back or brings back an existing step; it needs a step applied first
     ("undo_step", "e2e_ai_mcp: an_agent_undo_and_redo_wait_for_the_persons_apply_and_name_the_persons_steps"),
     ("redo_step", "e2e_ai_mcp: an_agent_undo_and_redo_wait_for_the_persons_apply_and_name_the_persons_steps"),
