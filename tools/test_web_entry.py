@@ -364,6 +364,38 @@ class WebEntry(unittest.TestCase):
         self.assertTrue(r["kept"])
         self.assertEqual(r["dirty"], 0)
 
+    def test_a_chat_host_gets_the_envelopes_and_its_replies_go_back_as_is(self):
+        asks = [m for m in self.runs["erp_chat"]["posted"] if m["type"] == "ai_request"]
+        self.assertEqual([(m["action"], m["request"]["op"]) for m in asks], [("models", "models"), ("chat", "chat")])
+        self.assertNotIn("text", asks[1])
+        self.assertEqual(asks[1]["request"]["messages"][0]["parts"][0]["text"], "Hallo")
+        self.assertEqual(self.runs["erp_chat"]["modelsReply"]["models"], ["model-large"])
+        self.assertEqual(self.runs["erp_chat"]["chatReply"]["error"]["kind"], "rate_limited")
+
+    def test_draft_changed_is_final(self):
+        self.assertEqual(self.types("draft_changed").count("save"), 1)
+        self.assertEqual(self.runs["draft_changed"]["notes"], 1)
+
+    def test_the_erp_messages_pass_the_contract(self):
+        # the ERP 20.8 host's own messages (frontend/src/modules/design/bridge/host.test.ts)
+        rid = "9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f"
+        erp_open = {
+            "bridge": 1, "type": "open", "project": {"id": "746402cb-14a8-430c-b3b9-9c6908fa75d7", "name": "Wohnanlage"},
+            "brief": None, "brief_version": None,
+            "revision": {"revision_id": rid, "number": 2, "status": "published", "files": [
+                {"path": "model.ddc", "role": "source", "url": f"/api/v1/design/revisions/{rid}/files/model.ddc", "bytes": 3}]},
+            "draft": None, "mode": "edit", "locale": "de", "theme": "light",
+            "permissions": {"can_edit": True, "can_accept": False},
+            "ai": {"available": True, "chat": True, "model": "vendor/model-large"},
+        }
+        self.assertEqual(errors(erp_open), [])
+        self.assertNotEqual(errors({**erp_open, "ai": {**erp_open["ai"], "key": "sk-x"}}), [])
+        chat = {"bridge": 1, "type": "ai_request", "request_id": "c1", "action": "chat",
+                "request": {"bridge": "ddc-web-bridge/1", "op": "chat", "messages": []}}
+        self.assertEqual(errors(chat), [])
+        self.assertEqual(errors({"bridge": 1, "type": "ai_result", "request_id": "c1", "status": "confirmed",
+                                 "reply": {"bridge": "ddc-web-bridge/1", "text": "ok", "tool_calls": [], "finish": "stop"}}), [])
+
     def test_the_vendored_bridge_schema_is_the_contract_one(self):
         contract = Path(__file__).resolve().parents[1] / "crates" / "io" / "contract" / "schemas" / "web-bridge.schema.json"
         self.assertEqual(json.loads(contract.read_text(encoding="utf-8")), SCHEMA)
