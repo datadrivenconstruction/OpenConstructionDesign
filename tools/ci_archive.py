@@ -134,6 +134,7 @@ def build(group, out, tier, specs):
             red |= bool(known_tests.report(crate, o, unfinished, timing))
     with open(os.path.join(out, group + ".json"), "w", encoding="utf-8") as f:
         json.dump(manifest, f)
+    print(f"packing {group}: {len(files)} paths", flush=True)
     with tarfile.open(os.path.join(out, group + ".tar"), "w") as tf:
         for path in sorted(files):
             tf.add(os.path.join(ROOT, path), arcname=path)
