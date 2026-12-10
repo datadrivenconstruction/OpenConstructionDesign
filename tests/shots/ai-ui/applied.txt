@@ -1,0 +1,6 @@
+# AI panel after a demo build was applied: applied card state mark, step ticks, composer icons.
+size 1600x1000
+ai-demo build
+ai-apply optional
+frames 30
+shot ai_ui_applied.png

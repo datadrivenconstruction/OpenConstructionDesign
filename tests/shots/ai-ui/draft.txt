@@ -1,0 +1,5 @@
+# AI panel with a demo draft waiting for Apply: steps header tick, plan card, composer icons.
+size 1600x1000
+ai-demo build
+frames 30
+shot ai_ui_draft.png
