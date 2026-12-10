@@ -430,7 +430,7 @@ Every interactive command is one row below, with one of these kinds.
 | `str.gridshell` | api | `ops_propose:geometry.gridshell` | gridshell on a surface |
 | `str.level` | api | `create_level` | alias arch.level; add level |
 | `str.raft` | api | `create_elements:raft` | create raft foundation |
-| `str.rebar` | gap | `m.add_rebar_sets` | add rebar via form |
+| `str.rebar` | api | `create_elements:rebar_set` | add rebar via form |
 | `str.rebar_delete` | api | `delete_elements` | delete rebar sets |
 | `str.rebar_host` | session |  | starts the pick of another host for bar sets |
 | `str.rebar_schedule` | dialog |  | opens rebar schedule window |

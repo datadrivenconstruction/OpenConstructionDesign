@@ -791,6 +791,23 @@ fn specs(f: &Form) -> Vec<RebarSetSpec> {
         .collect()
 }
 
+/// The sets the add form makes for one host as the window opens (long or stirrup tab), with
+/// `edit` standing for what the user typed: (rule, count, spacing mm, end zone mm, end spacing mm).
+#[cfg(test)]
+pub(crate) fn form_sets(
+    host: (&str, i64),
+    rtype: i64,
+    stirrup: bool,
+    edit: Option<(usize, usize, f64, f64, f64)>,
+) -> Vec<RebarSetSpec> {
+    let mut f = Form { hosts: vec![(host.0.into(), host.1)], rtype, ..Form::default() };
+    f.tab = if stirrup { Tab::Stirrup } else { Tab::Long };
+    if let Some((rule, n, spacing, end_zone, end_spacing)) = edit {
+        (f.rule, f.n, f.spacing, f.end_zone, f.end_spacing) = (rule, n, spacing, end_zone, end_spacing);
+    }
+    specs(&f)
+}
+
 /// Width of every number field in the rebar dialogs.
 const NUM_W: f32 = ddc_ui::theme::control::FIELD_MIN_W * 2.0;
 /// Schedule rows visible before the list scrolls.
