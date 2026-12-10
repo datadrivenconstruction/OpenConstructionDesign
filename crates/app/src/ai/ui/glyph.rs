@@ -17,9 +17,13 @@ pub const STEP_OK: &str = "check-mark";
 pub const STEP_FAILED: &str = "error";
 /// Step row: the step was stopped.
 pub const STEP_CANCELLED: &str = "close";
+/// Applied card: the apply was taken back.
+pub const RECEIPT_UNDONE: &str = "undo";
+/// Applied card: later edits sit on top, only a rollback can take it back.
+pub const RECEIPT_LATER: &str = "history";
 
 /// (meaning, icon) of every glyph above, for the tests and the design sheet.
-pub const ALL: [(&str, &str); 7] = [
+pub const ALL: [(&str, &str); 9] = [
     ("attach", ATTACH),
     ("reference", REFERENCE),
     ("answer_settings", ANSWER_SETTINGS),
@@ -27,6 +31,8 @@ pub const ALL: [(&str, &str); 7] = [
     ("step_ok", STEP_OK),
     ("step_failed", STEP_FAILED),
     ("step_cancelled", STEP_CANCELLED),
+    ("receipt_undone", RECEIPT_UNDONE),
+    ("receipt_later", RECEIPT_LATER),
 ];
 
 #[cfg(test)]

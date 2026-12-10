@@ -21,11 +21,12 @@ fn ai_glyphs_are_embedded() {
 
 #[test]
 fn ai_controls_do_not_borrow_editor_command_icons() {
-    // a close cross is a shared control, not a command's picture
+    // same meaning as the command: stop/close, Edit > Undo, the undo history panel
+    let same = ["step_cancelled", "receipt_undone", "receipt_later"];
     let cmds = command_icons();
     let borrowed: Vec<String> = ALL
         .iter()
-        .filter(|(what, icon)| *what != "step_cancelled" && cmds.contains(*icon))
+        .filter(|(what, icon)| !same.contains(what) && cmds.contains(*icon))
         .map(|(what, icon)| format!("{what}={icon}"))
         .collect();
     assert!(borrowed.is_empty(), "AI controls drawn with an editor command's icon: {borrowed:?}");
