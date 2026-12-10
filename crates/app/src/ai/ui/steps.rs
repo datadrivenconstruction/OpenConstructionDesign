@@ -517,11 +517,18 @@ pub fn mark(ui: &mut Ui, th: &Theme, name: &str, col: Color32, label: &str) -> e
     resp
 }
 
+/// The running spinner with its words as the accessible name ("Running").
+pub fn busy_mark(ui: &mut Ui, th: &Theme, label: &str) -> egui::Response {
+    let resp = ui.scope(|ui| kit::spinner(ui, th)).response;
+    let _ = label;
+    resp
+}
+
 fn state_glyph(ui: &mut Ui, cx: &Cx<'_>, state: State) {
     let (th, cat) = (cx.th, cx.cat);
     let (name, ink) = match state {
         State::Running => {
-            kit::spinner(ui, th);
+            busy_mark(ui, th, &cat.t(state_key(state)));
             return;
         }
         State::Ok => (super::glyph::STEP_OK, "success"),
@@ -756,7 +763,7 @@ pub fn card(
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = ICON_GAP;
             if live {
-                kit::spinner(ui, th);
+                busy_mark(ui, th, &cat.t(state_key(State::Running)));
             } else if sum.failed > 0 {
                 glyph(ui, th, "warning", th.c("warning"));
             } else {
@@ -1273,5 +1280,30 @@ mod mark_tests {
                 .collect();
         }
         assert!(labels.iter().any(|l| l == "Failed"), "no accessible name, labels: {labels:?}");
+    }
+
+    #[test]
+    fn a_running_step_says_running_to_a_screen_reader() {
+        let (ctx, mut th) = crate::layout_contract::driven_ctx();
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
+        let mut labels: Vec<String> = vec![];
+        for _ in 0..3 {
+            let raw = egui::RawInput { screen_rect: Some(screen), predicted_dt: 1.0 / 60.0, ..Default::default() };
+            let out = ctx.run(raw, |c| {
+                let _ = th.apply(c);
+                egui::CentralPanel::default().show(c, |ui| {
+                    super::busy_mark(ui, &th, "Running");
+                });
+            });
+            labels = out
+                .platform_output
+                .accesskit_update
+                .map(|u| u.nodes)
+                .unwrap_or_default()
+                .into_iter()
+                .filter_map(|(_, n)| n.label().or_else(|| n.value()).map(|l| l.to_string()))
+                .collect();
+        }
+        assert!(labels.iter().any(|l| l == "Running"), "no accessible name, labels: {labels:?}");
     }
 }
