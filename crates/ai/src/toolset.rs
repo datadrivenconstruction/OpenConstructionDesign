@@ -326,7 +326,7 @@ fn load_tools_schema(mode: Mode, images: bool) -> ToolSchema {
         name: LOAD_TOOLS.to_string(),
         description: format!(
             "Add tool groups for the rest of the chat; their tools come with the next step. \
-             Choose by what the task needs, whatever language it is asked in: {}.",
+             Choose by the task, in any language: {}.",
             about.join("; ")
         ),
         input_schema: json!({
