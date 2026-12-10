@@ -108,23 +108,101 @@ pub fn remove_plan(owned_defaults: &[&str]) -> Vec<Vec<String>> {
     v
 }
 
+/// One registry step of a plan, done through the registry API (no `reg.exe` is started).
+#[derive(Debug, PartialEq, Eq)]
+pub enum Op {
+    /// The default value (`name: None`) or a named value; REG_SZ text or an empty REG_NONE.
+    Set { key: String, name: Option<String>, data: Option<String> },
+    /// The key and everything under it.
+    DeleteKey { key: String },
+    DeleteValue { key: String, name: Option<String> },
+    /// Read the default value.
+    Query { key: String },
+}
+
+/// Reads a `reg` argument list of the plans; `None` for any form the plans never make.
+pub fn op_of(a: &[String]) -> Option<Op> {
+    let a: Vec<&str> = a.iter().map(String::as_str).collect();
+    let key = a.get(1)?.strip_prefix(r"HKCU\")?.to_string();
+    match a.as_slice() {
+        ["add", _, "/ve", "/d", d, "/f"] => Some(Op::Set { key, name: None, data: Some(d.to_string()) }),
+        ["add", _, "/v", n, "/t", "REG_NONE", "/f"] => Some(Op::Set { key, name: Some(n.to_string()), data: None }),
+        ["delete", _, "/f"] => Some(Op::DeleteKey { key }),
+        ["delete", _, "/ve", "/f"] => Some(Op::DeleteValue { key, name: None }),
+        ["delete", _, "/v", n, "/f"] => Some(Op::DeleteValue { key, name: Some(n.to_string()) }),
+        ["query", _, "/ve"] => Some(Op::Query { key }),
+        _ => None,
+    }
+}
+
 #[cfg(windows)]
 mod win {
-    use std::os::windows::process::CommandExt;
-    use std::process::Command;
+    use super::{op_of, Op};
 
-    const NO_WINDOW: u32 = 0x0800_0000;
+    #[link(name = "advapi32")]
+    extern "system" {
+        fn RegSetKeyValueW(key: isize, sub: *const u16, name: *const u16, kind: u32, data: *const u8, len: u32) -> i32;
+        fn RegDeleteTreeW(key: isize, sub: *const u16) -> i32;
+        fn RegDeleteKeyValueW(key: isize, sub: *const u16, name: *const u16) -> i32;
+        fn RegGetValueW(
+            key: isize,
+            sub: *const u16,
+            value: *const u16,
+            flags: u32,
+            kind: *mut u32,
+            data: *mut u16,
+            len: *mut u32,
+        ) -> i32;
+    }
+    const HKCU: isize = 0x8000_0001u32 as i32 as isize;
+    const REG_NONE: u32 = 0;
+    const REG_SZ: u32 = 1;
+    const RRF_RT_REG_SZ: u32 = 0x2;
 
+    fn wide(s: &str) -> Vec<u16> {
+        s.encode_utf16().chain([0]).collect()
+    }
+
+    fn check(r: i32, what: &str) -> Result<(), String> {
+        if r == 0 { Ok(()) } else { Err(format!("registry {what}: error {r}")) }
+    }
+
+    /// Runs one plan step; a query answers the default value.
     pub fn reg(a: &[String]) -> Result<String, String> {
-        let out = Command::new("reg")
-            .args(a)
-            .creation_flags(NO_WINDOW)
-            .output()
-            .map_err(|e| e.to_string())?;
-        if out.status.success() {
-            Ok(String::from_utf8_lossy(&out.stdout).into_owned())
-        } else {
-            Err(String::from_utf8_lossy(&out.stderr).trim().to_string())
+        let op = op_of(a).ok_or_else(|| format!("unknown registry step: {}", a.join(" ")))?;
+        let name_ptr = |n: &Option<Vec<u16>>| n.as_ref().map_or(std::ptr::null(), |v| v.as_ptr());
+        // SAFETY (all calls): NUL-terminated UTF-16 strings and buffers of the given byte length
+        match op {
+            Op::Set { key, name, data } => {
+                let (sub, name) = (wide(&key), name.as_deref().map(wide));
+                let r = match data {
+                    Some(d) => {
+                        let d = wide(&d);
+                        unsafe { RegSetKeyValueW(HKCU, sub.as_ptr(), name_ptr(&name), REG_SZ, d.as_ptr().cast(), (d.len() * 2) as u32) }
+                    }
+                    None => unsafe { RegSetKeyValueW(HKCU, sub.as_ptr(), name_ptr(&name), REG_NONE, std::ptr::null(), 0) },
+                };
+                check(r, "write").map(|_| String::new())
+            }
+            Op::DeleteKey { key } => {
+                let sub = wide(&key);
+                check(unsafe { RegDeleteTreeW(HKCU, sub.as_ptr()) }, "delete").map(|_| String::new())
+            }
+            Op::DeleteValue { key, name } => {
+                let (sub, name) = (wide(&key), name.as_deref().map(wide));
+                check(unsafe { RegDeleteKeyValueW(HKCU, sub.as_ptr(), name_ptr(&name)) }, "delete").map(|_| String::new())
+            }
+            Op::Query { key } => {
+                let (sub, empty) = (wide(&key), wide(""));
+                let mut buf = vec![0u16; 1024];
+                let mut len = (buf.len() * 2) as u32;
+                let r = unsafe {
+                    RegGetValueW(HKCU, sub.as_ptr(), empty.as_ptr(), RRF_RT_REG_SZ, std::ptr::null_mut(), buf.as_mut_ptr(), &mut len)
+                };
+                check(r, "read")?;
+                let n = (len as usize / 2).min(buf.len());
+                Ok(String::from_utf16_lossy(&buf[..n]).trim_end_matches('\0').to_string())
+            }
         }
     }
 
@@ -186,39 +264,10 @@ pub fn link_matches(read: impl Fn(&str) -> Option<String>, exe: &str) -> bool {
 /// The link registration of this exe is in place, read without starting any program.
 #[cfg(windows)]
 pub fn link_current() -> bool {
-    #[link(name = "advapi32")]
-    extern "system" {
-        fn RegGetValueW(
-            key: isize,
-            sub: *const u16,
-            value: *const u16,
-            flags: u32,
-            kind: *mut u32,
-            data: *mut u16,
-            len: *mut u32,
-        ) -> i32;
-    }
-    const HKCU: isize = 0x8000_0001u32 as i32 as isize;
-    const RRF_RT_REG_SZ: u32 = 0x2;
     let Ok(exe) = std::env::current_exe() else {
         return false;
     };
-    let wide = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<u16>>();
-    let read = |key: &str| {
-        let sub = wide(&format!(r"Software\Classes\{key}"));
-        let name = wide("");
-        let mut buf = vec![0u16; 1024];
-        let mut len = (buf.len() * 2) as u32;
-        // SAFETY: valid NUL-terminated strings, a buffer of `len` bytes
-        let r = unsafe {
-            RegGetValueW(HKCU, sub.as_ptr(), name.as_ptr(), RRF_RT_REG_SZ, std::ptr::null_mut(), buf.as_mut_ptr(), &mut len)
-        };
-        if r != 0 {
-            return None;
-        }
-        let n = (len as usize / 2).min(buf.len());
-        Some(String::from_utf16_lossy(&buf[..n]).trim_end_matches('\0').to_string())
-    };
+    let read = |key: &str| win::reg(&args(&["query", &format!(r"{CLASSES}\{key}"), "/ve"])).ok();
     link_matches(read, &exe.to_string_lossy())
 }
 
@@ -328,6 +377,24 @@ mod tests {
         assert!(link_matches(ok, EXE));
         assert!(!link_matches(ok, r"D:\new\ddc-app.exe"), "a moved exe is registered again");
         assert!(!link_matches(|_| None, EXE), "nothing registered yet");
+    }
+
+    #[test]
+    fn every_step_of_both_plans_goes_through_the_registry_api() {
+        let q = args(&["query", r"HKCU\Software\Classes\.ifc", "/ve"]);
+        let plans = [register_plan(EXE, true), register_plan(EXE, false), remove_plan(&MODEL_DEFAULT)];
+        for a in plans.iter().flatten().chain([&q]) {
+            assert!(op_of(a).is_some(), "no API form for: {}", a.join(" "));
+        }
+        assert_eq!(
+            op_of(&args(&["add", r"HKCU\Software\Classes\.ddc", "/ve", "/d", PROJECT_ID, "/f"])),
+            Some(Op::Set { key: r"Software\Classes\.ddc".into(), name: None, data: Some(PROJECT_ID.into()) })
+        );
+        assert_eq!(
+            op_of(&args(&["add", r"HKCU\Software\Classes\.ifc\OpenWithProgids", "/v", FILE_ID, "/t", "REG_NONE", "/f"])),
+            Some(Op::Set { key: r"Software\Classes\.ifc\OpenWithProgids".into(), name: Some(FILE_ID.into()), data: None })
+        );
+        assert!(!include_str!("os_assoc.rs").contains(concat!("Command::new(", "\"reg\")")), "no reg.exe child");
     }
 
     #[test]
