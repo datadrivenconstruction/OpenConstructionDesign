@@ -98,6 +98,8 @@ pub fn fit_room_label(
     } else if measure(number, Face::Title) <= iw {
         let rest = iw - measure(&format!("{number} "), Face::Title);
         match elide(name, rest, measure) {
+            // a name that would be cut goes whole onto a second line where the room has one
+            Some(_) if ih >= 2.0 * m.title_h && measure(name, Face::Title) <= iw => Some(format!("{number}\n{name}")),
             Some(n) => Some(format!("{number} {n}")),
             None => Some(number.to_string()),
         }
@@ -107,7 +109,8 @@ pub fn fit_room_label(
     let Some(title) = title else {
         return Fit { dot, ..Fit::default() };
     };
-    let area = (ih >= m.title_h + m.gap + m.area_h
+    let lines = title.lines().count() as f32;
+    let area = (ih >= lines * m.title_h + m.gap + m.area_h
         && !area.is_empty()
         && measure(area, Face::Area) <= iw)
         .then(|| area.to_string());
@@ -377,6 +380,16 @@ mod tests {
         assert_eq!(fit("08", "Office", "", 60.0, 30.0).title.as_deref(), Some("08 Office"));
         // a number wider than the room is not cut into a wrong one
         assert_eq!(fit("12345", "Office", "", 30.0, 30.0).title, None);
+    }
+
+    #[test]
+    fn a_name_that_would_be_cut_wraps_whole_onto_a_second_line() {
+        // one line: "2 NUF 4 storage" is 90 px in 84; the name alone fits on a line of its own
+        let f = fit("2", "NUF 4 storage", "14.21 m2", 90.0, 70.0);
+        assert_eq!(f.title.as_deref(), Some("2\nNUF 4 storage"));
+        assert_eq!(f.area.as_deref(), Some("14.21 m2"), "two lines leave room for the area");
+        // too low for two lines: the name gives way beside the number as before
+        assert_eq!(fit("2", "NUF 4 storage", "", 90.0, 30.0).title.as_deref(), Some("2 NUF 4 stora\u{2026}"));
     }
 
     #[test]
