@@ -18,7 +18,8 @@ use super::units::{self, Dim};
 use super::*;
 
 /// Stage column headers are machine names, like the format columns.
-use crate::table_csv::IFC_GLOBAL_ID;
+/// Header of the read-only GlobalId column of element sheets.
+pub(crate) const IFC_GLOBAL_ID: &str = "ifc_global_id (read-only)";
 
 pub const PHASE_CREATED: &str = "phase_created";
 pub const PHASE_DEMOLISHED: &str = "phase_demolished";
@@ -1619,6 +1620,10 @@ pub(crate) fn import_extra(
                 continue;
             }
             let n = units::norm(h);
+            // the export's GlobalId column: never a value of the model
+            if n == units::norm(IFC_GLOBAL_ID) {
+                continue;
+            }
             let is_phase = phased && (is_created_head(&n) || is_demolished_head(&n));
             let bound = if is_phase { Bound::None } else { param_head::bind(h, &own) };
             // two columns repeat each other when they carry one field, not when they look alike

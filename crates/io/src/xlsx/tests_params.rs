@@ -838,7 +838,7 @@ fn the_ifc_global_id_column_matches_the_ifc_file_and_a_read_back_ignores_it() {
     let (ifc, _) = crate::ifc::export_ifc_with(&m, &crate::ifc::IfcOptions::default()).unwrap();
     for (sheet, id, class) in [(COLUMNS, ids.col, "IFCCOLUMN"), (BEAMS, ids.beam, "IFCBEAM")] {
         let g = read_sheet(&p, sheet);
-        let gid = g[row_of(&g, id)][col(&g, crate::table_csv::IFC_GLOBAL_ID)].to_string();
+        let gid = g[row_of(&g, id)][col(&g, extra::IFC_GLOBAL_ID)].to_string();
         assert_eq!(gid.len(), 22, "{sheet}: {gid}");
         assert!(ifc.lines().any(|l| l.contains(&format!("={class}('{gid}'"))), "{sheet}: {gid} not in the IFC file");
     }
@@ -848,7 +848,7 @@ fn the_ifc_global_id_column_matches_the_ifc_file_and_a_read_back_ignores_it() {
     edit(&p, &q, |sh, g| {
         if sh == COLUMNS {
             let r = row_of(g, ids.col);
-            set(g, r, crate::table_csv::IFC_GLOBAL_ID, s("0000000000000000000000"));
+            set(g, r, extra::IFC_GLOBAL_ID, s("0000000000000000000000"));
         }
     });
     let n = ops(&m);

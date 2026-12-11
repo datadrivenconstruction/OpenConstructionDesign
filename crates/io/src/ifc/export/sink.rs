@@ -316,14 +316,24 @@ pub fn export_ifc_file_with(
 pub fn element_global_ids(model: &Model) -> Result<HashMap<(String, i64), String>, String> {
     let step = Step::streaming(Sink::new(Box::new(std::io::sink()), "model.ifc", None));
     let (_, g) = run(model, step)?;
-    let table_of = |k: &str| {
-        TRACKED.iter().find(|(_, ks)| ks.contains(&k)).map(|(t, _)| *t).or((k == "storey").then_some("level"))
-    };
-    let mut out = HashMap::new();
+    let mut issued: HashMap<(String, i64), &str> = HashMap::new();
     for (kind, id, guid) in g.issued() {
-        if let Some((k, row)) = normal_kind(kind, id) {
-            if let Some(t) = table_of(&k) {
-                out.entry((t.to_string(), row)).or_insert_with(|| guid.to_string());
+        if let Some(k) = normal_kind(kind, id) {
+            issued.entry(k).and_modify(|g| *g = (*g).min(guid)).or_insert(guid);
+        }
+    }
+    // one row may be issued under several kinds (an opening and its door): the first tracked
+    // kind wins, as in the export statistics, so the choice never depends on hash order
+    let mut out = HashMap::new();
+    let storey: (&str, &[&str]) = ("level", &["storey"]);
+    for (table, kinds) in TRACKED.iter().chain([&storey]) {
+        for ((k, row), guid) in &issued {
+            if !kinds.contains(&k.as_str()) || out.contains_key(&(table.to_string(), *row)) {
+                continue;
+            }
+            let first = kinds.iter().find(|x| issued.contains_key(&(x.to_string(), *row))).copied();
+            if first == Some(k.as_str()) {
+                out.insert((table.to_string(), *row), guid.to_string());
             }
         }
     }
