@@ -951,3 +951,47 @@ fn edit_boundary_links_links_unlinks_and_accepts_as_the_sketch_commands_do() {
     let o = run_links(&mut ed, json!({"host": floor, "action": "unlink"}));
     assert!(o.is_error, "{}", o.text);
 }
+
+fn run_tags(ed: &mut Editor, args: J) -> ToolOutcome {
+    let mut r = PureRun::of_editor(ed, "tags");
+    let mut a = args;
+    a["title"] = json!("t");
+    let o = r.call("tag_elements", &a);
+    if !o.is_error {
+        applied(&r, ed);
+    }
+    o
+}
+
+#[test]
+fn tag_elements_tags_and_numbers_as_the_tag_and_number_tools_do() {
+    let (mut ed, w) = three_walls();
+    let lv: i64 = ed.model.sql().query_row("SELECT level FROM wall WHERE id=?1", [w[0]], |r| r.get(0)).unwrap();
+    let door = |ed: &mut Editor, at: f64| {
+        let o = ddc_model::OpeningSpec { along: at, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
+        ed.model.add_opening(w[0], &o).unwrap()
+    };
+    let (d1, d2) = (door(&mut ed, 1.0), door(&mut ed, 3.5));
+    ed.reload().unwrap();
+    // tag: the tags the Tag tool's click makes, on the element's level, with the leader
+    let o = run_tags(&mut ed, json!({"action": "tag", "refs": [format!("door:{d1}"), format!("wall:{}", w[1])], "leader": true}));
+    assert!(!o.is_error, "{}", o.text);
+    let tags = |m: &ddc_model::Model| m.tags(lv).unwrap().into_iter().map(|t| (t.spec.host, t.spec.leader)).collect::<Vec<_>>();
+    let want = vec![(ddc_model::TagHost::Opening(d1), true), (ddc_model::TagHost::Wall(w[1]), true)];
+    assert_eq!(tags(&ed.model), want);
+    // a second tag on the same door is refused as the tool refuses it
+    let o = run_tags(&mut ed, json!({"action": "tag", "refs": [format!("door:{d1}")]}));
+    assert!(o.is_error && o.text.contains("already tagged"), "{}", o.text);
+    // number: D01 then D02, one undo takes both back
+    let before = ed.model.tags(lv).unwrap().len();
+    let o = run_tags(&mut ed, json!({"action": "number", "refs": [format!("door:{d1}"), format!("door:{d2}")], "start": "D01"}));
+    assert!(!o.is_error, "{}", o.text);
+    let mark = |ed: &Editor, id: i64| crate::tools::tags::taken_marks(ed, ddc_model::TagHost::Opening(id)).len();
+    let taken = crate::tools::tags::taken_marks(&ed, ddc_model::TagHost::Opening(d1));
+    assert!(taken.contains("D01") && taken.contains("D02"), "{taken:?}");
+    ed.undo();
+    assert_eq!(mark(&ed, d1), 0);
+    assert_eq!(ed.model.tags(lv).unwrap().len(), before);
+    let o = run_tags(&mut ed, json!({"action": "number", "refs": [format!("wall:{}", w[0])], "start": "1"}));
+    assert!(o.is_error, "a wall has no mark to number: {}", o.text);
+}

@@ -57,11 +57,11 @@ Every interactive command is one row below, with one of these kinds.
 | `ann.measure_area` | api | `measure_save:area` | view measure tool; saves an area |
 | `ann.measure_distance` | api | `measure_save:distance` | view measure tool; saves a distance |
 | `ann.measure_gap` | api | `measure_save:clear` | view measure tool; saves a clearance |
-| `ann.number` | gap | `m.set_mark` | assigns element mark numbers |
+| `ann.number` | api | `tag_elements:number` | assigns element mark numbers |
 | `ann.region` | api | `create_elements:anno` | filled region annotation |
 | `ann.spot_coord` | api | `create_elements:anno` | spot coordinate annotation |
 | `ann.spot_elev` | api | `create_elements:anno` | spot elevation annotation |
-| `ann.tag` | gap | `m.tag_element` | tags element |
+| `ann.tag` | api | `tag_elements:tag` | tags element |
 | `ann.tag_all` | api | `annotate_plans` | tags all elements by category |
 | `ann.text` | api | `create_elements:anno` | text note annotation |
 | `app.ctx_tips` | session |  | toggles contextual tips |
