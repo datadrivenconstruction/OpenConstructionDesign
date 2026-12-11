@@ -133,6 +133,8 @@ fn snap_input(env: &Envelope) -> std::borrow::Cow<'_, Envelope> {
 struct Run {
     slots: HashMap<u32, (Cat, i64)>,
     receipt: Receipt,
+    /// Data imports (XLSX) keep wall heights as given; other actors bind a top on the next level.
+    keep_heights: bool,
 }
 
 impl Run {
@@ -169,7 +171,7 @@ impl Model {
         let every = (total / 50).max(1);
         let res = self.atomic_with(ENVELOPE_KIND, &prov, |m| {
             m.with_derived_held(|m| {
-                let mut run = Run::default();
+                let mut run = Run { keep_heights: matches!(env.actor, ddc_ops::Actor::Xlsx), ..Run::default() };
                 let mut done = 0;
                 for (gi, g) in env.groups.iter().enumerate() {
                     for (oi, op) in g.ops.iter().enumerate() {
@@ -222,7 +224,7 @@ impl Model {
         if let Some(first) = env.check().first() {
             return Err(Rejection::from_issue(env, first));
         }
-        let mut run = Run::default();
+        let mut run = Run { keep_heights: matches!(env.actor, ddc_ops::Actor::Xlsx), ..Run::default() };
         for (gi, g) in env.groups.iter().enumerate() {
             for (oi, op) in g.ops.iter().enumerate() {
                 lower(self, &mut run, op).map_err(|f| f.rejection().in_op(env, gi, oi))?;
@@ -725,7 +727,11 @@ fn create(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fai
                 wall_type,
                 offset0: None,
             };
-            let id = m.add_arc_wall_bound(&spec, bulge)?;
+            let id = if run.keep_heights {
+                if bulge != 0.0 { m.add_arc_wall(&spec, bulge)? } else { m.add_wall(&spec)? }
+            } else {
+                m.add_arc_wall_bound(&spec, bulge)?
+            };
             if let Some(l) = lean {
                 m.set_wall_lean(id, l)?;
             }
