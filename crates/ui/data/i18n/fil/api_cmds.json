@@ -82,5 +82,6 @@
  "api.cmd.power_devices": "Magplano ng mga circuit na nagpapakain ng device mula sa panel",
  "api.cmd.panel_schedule": "Mga circuit ng distribution panel",
  "api.cmd.merge_copy": "Pagsamahin ang kopya ng kasamahan",
+ "api.cmd.source_reimport": "I-import muli ang isang IFC source mula sa file nito",
  "api.cmd.set_3d_view": "I-fit ang zoom ng 3D view o i-on o i-off ang section box nito"
 }
