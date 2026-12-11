@@ -88,8 +88,11 @@ fn every_ui_command_has_an_api_tool_or_a_reason() {
     for id in rows.keys() {
         assert!(ui.contains(id), "{id}: no such command any more; drop its row");
     }
+    // GAP_CEILING may reach 0; the check stays for the next command that comes without a tool
+    #[allow(clippy::absurd_extreme_comparisons)]
+    let within = gaps <= GAP_CEILING;
     assert!(
-        gaps <= GAP_CEILING,
+        within,
         "{gaps} model edits without an API form, at most {GAP_CEILING}: give the new one a tool"
     );
     assert_eq!(gaps, GAP_CEILING, "fewer gaps now: lower GAP_CEILING to {gaps}");
