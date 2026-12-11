@@ -922,7 +922,14 @@ fn edit_boundary_links_links_unlinks_and_accepts_as_the_sketch_commands_do() {
     assert!(!o.is_error, "{}", o.text);
     let got: Vec<(usize, i64)> = ed.model.boundary_links(host).unwrap().iter().map(|e| (e.link.edge, e.link.wall)).collect();
     let sk = ed.model.sketch_of(host).unwrap().unwrap();
-    let axes: Vec<(i64, ddc_geom::V2, ddc_geom::V2)> = ed.walls.iter().map(|x| (x.id, x.a, x.b)).collect();
+    let mut st = ed.model.sql().prepare("SELECT id, ax, ay, bx, by FROM wall").unwrap();
+    let axes: Vec<(i64, ddc_geom::V2, ddc_geom::V2)> = st
+        .query_map([], |r| Ok((r.get(0)?, ddc_geom::v2(r.get(1)?, r.get(2)?), ddc_geom::v2(r.get(3)?, r.get(4)?))))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    drop(st);
+    assert_eq!(axes.len(), 4);
     let by_hand: Vec<(usize, i64)> = crate::boundary_link_ui::links_for(&sk.curves, 0, &w, &axes).iter().map(|l| (l.edge, l.wall)).collect();
     assert_eq!(got, by_hand);
     assert_eq!(got.len(), 4);
