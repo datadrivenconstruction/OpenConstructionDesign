@@ -673,11 +673,19 @@ pub fn meta_call(
             None => return err(format!("groups: expected a list of {}", known.join(", "))),
         };
         let (mut added, mut tools) = (Vec::new(), Vec::new());
+        let mut offered = Vec::new();
         for t in singles {
-            let usable = catalog::find(t)
-                .filter(|s| catalog::allowed(s, mode, images) && tool_on(s.name) && group_of(s.name).is_some());
+            let ok = |s: &&ToolSpec| catalog::allowed(s, mode, images) && tool_on(s.name);
+            // a tool every chat already has needs no loading
+            if let Some(s) = catalog::find(t).filter(ok).filter(|s| group_of(s.name).is_none()) {
+                offered.push(s.name);
+                continue;
+            }
+            let usable = catalog::find(t).filter(ok);
             let Some(s) = usable else {
-                return err(format!("no tool '{t}' to load; groups: {}", known.join(", ")));
+                let names: Vec<&str> = catalog::catalog().iter().filter(ok).filter(|s| group_of(s.name).is_some()).map(|s| s.name).collect();
+                let near = crate::schema::closest_name(t, &names).map(|n| format!("did you mean {n}? ")).unwrap_or_default();
+                return err(format!("no tool '{t}' to load; {near}groups: {}", known.join(", ")));
             };
             if loaded.insert(s.name.to_string()) {
                 added.push(s.name);
@@ -698,7 +706,10 @@ pub fn meta_call(
             let usable = |t: &&String| catalog::find(t).is_some_and(|s| catalog::allowed(s, mode, images) && tool_on(s.name));
             tools.extend(grp.tools.iter().filter(usable).map(String::as_str));
         }
-        let out = json!({"loaded": added, "tools": tools, "note": "callable from the next step"});
+        let mut out = json!({"loaded": added, "tools": tools, "note": "callable from the next step"});
+        if !offered.is_empty() {
+            out["offered_already"] = json!(offered);
+        }
         return ToolOutcome::ok(out.to_string());
     }
     let Some(topic) = a["topic"].as_str() else {
@@ -1268,6 +1279,16 @@ mod tests {
         assert!(groups().iter().any(|g| g.name == "scripts" && g.tools.iter().any(|t| t == "run_generator")));
         let r = meta_call(HELP, Some(&json!({"topic": "raked_tiers"})), Mode::Propose, true, &mut BTreeSet::new());
         assert!(!r.is_error && r.text.contains("stadium_ring"), "{}", r.text);
+    }
+
+    #[test]
+    fn load_tools_by_name_answers_a_core_tool_and_names_a_near_one() {
+        // UQ rename_upper: tools [update_elements] and [update_level] were refused
+        let mut loaded = BTreeSet::new();
+        let r = meta_call(LOAD_TOOLS, Some(&json!({"tools": ["update_elements"]})), Mode::Propose, true, &mut loaded);
+        assert!(!r.is_error && r.text.contains("offered_already"), "{}", r.text);
+        let r = meta_call(LOAD_TOOLS, Some(&json!({"tools": ["edit_levl"]})), Mode::Propose, true, &mut loaded);
+        assert!(r.is_error && r.text.contains("did you mean edit_level"), "{}", r.text);
     }
 
     #[test]
