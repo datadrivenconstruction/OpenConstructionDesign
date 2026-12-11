@@ -344,7 +344,7 @@ mod.wall_edit	dialog	-	toggles wall edit panel
 panel.browser	dialog	-	alias ui.panel.browser
 panel.issues	dialog	-	toggle issues panel
 panel.properties	dialog	-	alias ui.panel.props
-props.param_lock	gap	m.set_param_lock/clear_param_lock	toggle parameter lock
+props.param_lock	api	set_value_source:lock	toggle parameter lock
 props.verify_ai	gap	m.verify_values	mark AI-set values verified
 sel.connected	select	-	select connected walls
 sel.invert	select	-	invert selection

@@ -740,3 +740,36 @@ fn a_refused_lift_names_the_host() {
     assert!(o.is_error && o.text.contains(&format!("lift stair {stair} instead")), "{}", o.text);
     assert_eq!(rows_of(&ed, "railing"), before);
 }
+
+#[test]
+fn set_value_source_locks_and_unlocks_a_value_as_lock_value_does() {
+    let fx = crate::geom_props::tests::fixture();
+    let (mut ed, ids) = (fx.ed, fx.ids);
+    let wall = ids["wall"];
+    let r_ = |on: bool| json!({"title": "t", "ref": format!("wall:{wall}"), "name": "height", "lock": on});
+    let mut r = PureRun::of_editor(&ed, "lock_on");
+    let o = r.call("set_value_source", &r_(true));
+    assert!(!o.is_error, "{}", o.text);
+    applied(&r, &mut ed);
+    assert!(ed.model.param_locked("wall", wall, "height").unwrap());
+    let by_ai = rows_of(&ed, "param_lock");
+    // the same lock by hand writes the same row
+    ed.undo();
+    assert!(!ed.model.param_locked("wall", wall, "height").unwrap());
+    assert!(crate::shell::prop_rows::toggle_lock(&mut ed, &("wall".to_string(), wall, "height".to_string())));
+    assert_eq!(rows_of(&ed, "param_lock"), by_ai);
+    // locked again: no effect; unlock, then one undo locks it back
+    let mut r = PureRun::of_editor(&ed, "lock_again");
+    let o = r.call("set_value_source", &r_(true));
+    assert!(o.is_error && o.text.contains("already locked"), "{}", o.text);
+    let mut r = PureRun::of_editor(&ed, "lock_off");
+    let o = r.call("set_value_source", &r_(false));
+    assert!(!o.is_error, "{}", o.text);
+    applied(&r, &mut ed);
+    assert!(!ed.model.param_locked("wall", wall, "height").unwrap());
+    ed.undo();
+    assert!(ed.model.param_locked("wall", wall, "height").unwrap());
+    let mut r = PureRun::of_editor(&ed, "lock_none");
+    let o = r.call("set_value_source", &json!({"title": "t", "ref": "wall:999999", "name": "height", "lock": true}));
+    assert!(o.is_error, "{}", o.text);
+}
