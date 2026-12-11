@@ -1350,6 +1350,7 @@ pub fn compile_tool(
                 return Err(PlanError(CmdError::wire(ErrorCode::NoEffect, why)));
             }
             ToolStep::RoomLoads { rooms: rooms.clone() }
+        }
         ToolAct::Stamp(e) => {
             // the same check the editor window runs; the step replays it on Apply
             if let Err(f) = ddc_io::sheets::plan_stamp_edit(&cx.ed.model, e) {
