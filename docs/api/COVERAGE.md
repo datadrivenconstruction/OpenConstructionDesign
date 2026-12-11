@@ -95,7 +95,7 @@ Every interactive command is one row below, with one of these kinds.
 | `arch.ramp` | api | `create_elements:ramp` | ramp by path |
 | `arch.refplane` | api | `create_elements:ref_plane` | reference plane |
 | `arch.roof` | api | `create_elements:roof` | roof by loop |
-| `arch.roof_barrel` | api | `create_elements:roof.vault` | barrel roof: a vault, then elem_set roof.arcs |
+| `arch.roof_barrel` | api | `create_elements:roof.vault` | barrel roof: a vault with arcs, one call |
 | `arch.roof_edges` | dialog |  | roof edge elements list/properties |
 | `arch.roof_extrusion` | api | `create_elements:roof.vault` | roof by extrusion of a profile along a span |
 | `arch.roof_gable` | api | `elem_set:roof.form` | applies gable preset to roof (form gable) |
