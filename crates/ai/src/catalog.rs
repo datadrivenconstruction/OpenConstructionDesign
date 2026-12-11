@@ -913,6 +913,9 @@ fn tag_elements() -> Schema {
         ("refs", desc("The elements: wall:5, door:7, window:8, room:3, comp:4 (number: doors, windows, rooms)", arr_max(str_max(40), 500))),
         ("leader", opt(desc("tag: true draws a leader", bool_()))),
         ("start", opt(desc("number: the first mark, as D01 or 101; marks already taken are skipped after it", str_max(40)))),
+    ])
+}
+
 pub const REPLACE_TEXT: &str = "replace_text";
 
 const REPLACE_TEXT_HELP: &str = "Plan: find and replace text across the model as Find and replace does with Replace all: notes, room names and numbers, marks, comments and text parameters. Pinned elements and locked values are left alone. Nothing to replace: no_effect.";
