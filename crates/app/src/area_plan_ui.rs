@@ -30,13 +30,8 @@ pub fn beside_legend(rect: egui::Rect, rtl: bool) -> egui::Rect {
 pub fn anchor(pane: egui::Rect, size: egui::Vec2, rtl: bool, taken: &[egui::Rect]) -> egui::Pos2 {
     let inner = pane.shrink(EDGE);
     let x = if rtl { inner.min.x } else { inner.max.x - size.x };
-    let column = egui::Rect::from_min_max(egui::pos2(x, inner.min.y), egui::pos2(x + size.x, inner.max.y));
-    let y = taken
-        .iter()
-        .filter(|t| t.intersects(column))
-        .map(|t| t.bottom() + EDGE)
-        .fold(inner.min.y, f32::max);
-    egui::pos2(x, y.min(inner.max.y - MIN_H))
+    let want = egui::pos2(x, inner.min.y);
+    crate::keep_clear::spot(want, size, inner, taken).unwrap_or(want)
 }
 
 /// Least height the legend keeps below the bars; a shorter space scrolls it.
