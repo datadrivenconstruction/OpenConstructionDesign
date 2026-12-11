@@ -193,6 +193,7 @@ fn walk_tool(id: &str, with_selection: bool) -> Vec<(String, String)> {
 /// Every interactive tool of the registry says what to do at each step, in the UI language.
 /// All tools without a hint are reported at once.
 #[test]
+#[cfg_attr(windows, ignore = "hangs on Windows CI, issue #35")]
 fn every_interactive_tool_has_a_hint_for_every_step() {
     let reg = ddc_ui::commands::Registry::builtin();
     let cat = ddc_ui::i18n::Catalog::new(Lang::En);
