@@ -186,7 +186,7 @@ pub fn check_new(out: &Path, companions: &[&Path], force: bool) -> Result<(), St
     }
 }
 
-/// One row per element: `category,id,level,global_id`, the element's columns and properties.
+/// One row per element: `category,id,level,global_id,ifc_global_id`, the element's columns and properties.
 pub fn csv_text(m: &Model) -> Result<String, String> {
     ddc_io::table_csv::csv_full(m)
 }
