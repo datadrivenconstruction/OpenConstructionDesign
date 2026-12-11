@@ -1077,6 +1077,7 @@ pub(crate) fn columns(
     ids: &[i64],
     u: Units,
     kept: &Kept,
+    gids: &GlobalIds,
 ) -> Result<Vec<XCol>, String> {
     if sheet_cat(sheet).is_none() {
         return Ok(vec![]);
@@ -1086,17 +1087,30 @@ pub(crate) fn columns(
         .map(|c| units::norm(c.header))
         .collect();
     let mut out = param_cols(model, sheet, ids, u, &mut taken)?;
-    out.extend(ifc_id_col(model, sheet, ids, &mut taken));
+    out.extend(ifc_id_col(model, sheet, ids, gids, &mut taken));
     out.extend(kept.user_cols(sheet, ids, &mut taken));
     Ok(out)
 }
 
+/// GlobalIds of one workbook export, from one IFC pass made when the first element sheet with
+/// rows asks (`element_global_ids`); a model the exporter refuses gives none.
+pub(crate) type GlobalIds = std::cell::OnceCell<HashMap<(String, i64), String>>;
+
+#[cfg(test)]
+thread_local! {
+    /// IFC passes made for GlobalId columns on this thread.
+    pub(crate) static IFC_PASSES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// Read-only GlobalId column of an element sheet: the id the IFC export gives each row. The
 /// reader lists it as a format header, so a book read back never writes it anywhere.
-fn ifc_id_col(model: &Model, sheet: &str, ids: &[i64], taken: &mut HashSet<String>) -> Option<XCol> {
+fn ifc_id_col(model: &Model, sheet: &str, ids: &[i64], gids: &GlobalIds, taken: &mut HashSet<String>) -> Option<XCol> {
     let sc = sheet_cat(sheet).filter(|sc| !sc.per_type && !ids.is_empty())?;
-    // a model the exporter refuses leaves the cells empty; the book is still written
-    let g = crate::ifc::element_global_ids(model).unwrap_or_default();
+    let g = gids.get_or_init(|| {
+        #[cfg(test)]
+        IFC_PASSES.with(|n| n.set(n.get() + 1));
+        crate::ifc::element_global_ids(model).unwrap_or_default()
+    });
     taken.insert(units::norm(IFC_GLOBAL_ID));
     let cells = ids
         .iter()
