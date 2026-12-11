@@ -1538,6 +1538,22 @@ fn underlay_trace() -> Schema {
     ])
 }
 
+pub const UNDERLAY_DETAIL: &str = "underlay_detail";
+
+const UNDERLAY_DETAIL_HELP: &str = "Plan: draw the lines, polylines and arcs of an attached drawing (dxf, dwg, or a vector PDF page) as detail lines in a level's plan, as Convert to detail does with an underlay. A PDF needs its sheet scale: the one found in the file, or `scale` as N of 1:N. `offset` moves them in metres. Draft only: nothing reaches the model before Apply.";
+
+fn underlay_detail() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("id", desc("Attachment id of a dxf, dwg or pdf", int())),
+        ("page", opt(desc("PDF page, 1-based", int_range(1, 100_000)))),
+        ("scale", opt(desc("N of the sheet scale 1:N (PDF only)", num()))),
+        ("level", opt(desc("Level id; the current level when left out", int()))),
+        ("offset", opt(desc("[x, y] shift in metres", pair(num())))),
+    ])
+}
+
 pub const PLAN_FROM_IMAGE: &str = "plan_from_image";
 
 const PLAN_FROM_IMAGE_HELP: &str = "Plan: read an attached floor plan picture (png, jpg), dxf, dwg or PDF page into walls with thickness, doors, windows and room labels, drafted on a level. The geometry comes from a deterministic read of the drawing, never from guessing: do not invent walls it did not find. When the plan prints its dimensions and you see the picture, pass your own reading as plan instead and no scale: it is repaired locally (walls snap to the printed dimensions, corners close, openings go onto their wall); what does not fit comes back as check. A picture needs its scale one way: px_per_m, dpi with scale (N of 1:N), calibrate [x1, y1, x2, y2] in pixels with length_m, or width_m / height_m of the drawn plan. A vector PDF page uses the sheet scale found or `scale`; a scanned PDF page is read as a picture, with `scale` and where the scan lies on the sheet. Room labels you read may go in as rooms [{name, number, at: [x, y] in pixels, or sheet mm for a vector PDF}]. Reads below min_confidence come back as `check`. Draft only: nothing reaches the model before Apply.";
@@ -2805,6 +2821,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("replace_type", "Plan: change the type of a target.", replace_type).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("create_elements", "Plan: create elements of one category. Call describe_category first.", create_elements).plan_item().at_version(3),
     propose(UNDERLAY_TRACE, UNDERLAY_TRACE_HELP, underlay_trace).plan_item(),
+    propose(UNDERLAY_DETAIL, UNDERLAY_DETAIL_HELP, underlay_detail).plan_item(),
     propose(PLAN_FROM_IMAGE, PLAN_FROM_IMAGE_HELP, plan_from_image).plan_item().at_version(2),
     propose("delete_elements", "Plan: delete a target.", delete_elements).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("create_type", "Plan: add a type to a category with a name and optional fields. Check list_types first so a copy is not made.", create_type).plan_item().at_version(2),
@@ -3522,6 +3539,7 @@ mod tests {
         "replace_type",
         "create_elements",
         "underlay_trace",
+        "underlay_detail",
         "plan_from_image",
         "delete_elements",
         "create_type",
