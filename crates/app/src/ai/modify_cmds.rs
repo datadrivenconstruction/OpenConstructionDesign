@@ -240,7 +240,14 @@ pub fn edit_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     if name.is_none() && elevation.is_none() {
         return Err(bad("name", "give a new name, a new elevation or both"));
     }
-    add_op(c, a, cx, PlanOp::Tool(ToolAct::EditLevel { id, name, elevation }))
+    let said = format!(
+        "level:{id} gets{}{} on Apply; a level is not an element, so changes counts it as 0",
+        name.as_ref().map(|n| format!(" name {}", super::fmt::text(n))).unwrap_or_default(),
+        elevation.map(|z| format!(" elevation {z} m")).unwrap_or_default()
+    );
+    let mut done = add_op(c, a, cx, PlanOp::Tool(ToolAct::EditLevel { id, name, elevation }))?;
+    done.reply.text = with_field(&done.reply.text, "level", &said);
+    Ok(done)
 }
 
 /// `set_georef`: base point, true north, scale and coordinate system through `edit_georef`,
