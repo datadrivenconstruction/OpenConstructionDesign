@@ -24,14 +24,23 @@ pub fn beside_legend(rect: egui::Rect, rtl: bool) -> egui::Rect {
     }
 }
 
-/// Top-left corner of a legend of `size` in `pane`: the top right (top left in RTL), moved clear
-/// of the floating bars in `taken`, such as the one over the selection.
+/// Top-left corner of a legend of `size` in `pane`: the top right (top left in RTL), moved down
+/// below the floating bars in `taken` (the one over the selection) but never sideways: the
+/// column beside the model is the legend's, so it never lands on a room.
 pub fn anchor(pane: egui::Rect, size: egui::Vec2, rtl: bool, taken: &[egui::Rect]) -> egui::Pos2 {
     let inner = pane.shrink(EDGE);
     let x = if rtl { inner.min.x } else { inner.max.x - size.x };
-    let want = egui::pos2(x, inner.min.y);
-    crate::keep_clear::spot(want, size, inner, taken).unwrap_or(want)
+    let column = egui::Rect::from_min_max(egui::pos2(x, inner.min.y), egui::pos2(x + size.x, inner.max.y));
+    let y = taken
+        .iter()
+        .filter(|t| t.intersects(column))
+        .map(|t| t.bottom() + EDGE)
+        .fold(inner.min.y, f32::max);
+    egui::pos2(x, y.min(inner.max.y - MIN_H))
 }
+
+/// Least height the legend keeps below the bars; a shorter space scrolls it.
+const MIN_H: f32 = 120.0;
 
 /// Draws the legend at the top right of `rect` while the level is an area plan.
 pub fn legend(ui: &egui::Ui, ed: &mut Editor, rect: egui::Rect, t: &Tokens) {
@@ -54,6 +63,9 @@ pub fn legend(ui: &egui::Ui, ed: &mut Editor, rect: egui::Rect, t: &Tokens) {
         .show(ui.ctx(), |ui| {
             egui::Frame::popup(ui.style()).show(ui, |ui| {
                 ui.set_width(CARD_W);
+                // pushed down below a bar, the card scrolls rather than run past the plan
+                let room = (rect.bottom() - EDGE - at.y - 2.0 * ui.spacing().item_spacing.y - 16.0).max(MIN_H / 2.0);
+                egui::ScrollArea::vertical().max_height(room).auto_shrink([false, true]).show(ui, |ui| {
                 ui.strong(crate::tr("area_plan.title", &[]));
                 let hint = if picked == 0 {
                     crate::tr("area_plan.pick_rooms", &[])
@@ -110,6 +122,7 @@ pub fn legend(ui: &egui::Ui, ed: &mut Editor, rect: egui::Rect, t: &Tokens) {
                     let n = l.guessed.to_string();
                     ui.label(egui::RichText::new(crate::tr("area_plan.guessed", &[("n", &n)])).color(t.text_dim).small());
                 }
+                });
             });
         });
     ui.ctx().data_mut(|d| d.insert_temp(id.with("size"), shown.response.rect.size()));
@@ -183,6 +196,21 @@ mod tests {
         assert!(PANE.contains_rect(r), "{r:?}");
         let free = anchor(PANE, size, false, &[]);
         assert!((free.x + CARD_W - (PANE.max.x - EDGE)).abs() < 0.5 && (free.y - EDGE).abs() < 0.5, "{free:?}");
+    }
+
+    /// A tall legend under a selection bar moves down in its own column, never sideways onto
+    /// the rooms beside it.
+    #[test]
+    fn a_tall_legend_moves_down_in_its_column_not_onto_the_rooms() {
+        let size = vec2(CARD_W, 640.0);
+        let bar = Rect::from_min_max(pos2(150.0, 8.0), pos2(720.0, 60.0));
+        for rtl in [false, true] {
+            let at = anchor(PANE, size, rtl, &[bar]);
+            let x = if rtl { EDGE } else { PANE.max.x - EDGE - CARD_W };
+            assert!((at.x - x).abs() < 0.5, "rtl={rtl}: moved sideways to {at:?}");
+            let top = Rect::from_min_size(at, vec2(CARD_W, 1.0));
+            assert!(!top.intersects(bar) && at.y <= PANE.max.y - EDGE - MIN_H, "rtl={rtl}: {at:?}");
+        }
     }
 
     #[test]
