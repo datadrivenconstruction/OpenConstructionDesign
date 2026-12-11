@@ -85,5 +85,6 @@
  "api.cmd.source_reimport": "IFC-forrás újraimportálása a fájljából",
  "api.cmd.set_3d_view": "A 3D nézet nagyításának illesztése, vagy a metszetdoboz be- és kikapcsolása",
  "api.cmd.set_3d_view": "A 3D nézet nagyításának illesztése, vagy a metszetdoboz be- és kikapcsolása",
- "api.cmd.list_groups": "Elemcsoportok listája példányaikkal és tagjaikkal"
+ "api.cmd.list_groups": "Elemcsoportok listája példányaikkal és tagjaikkal",
+ "api.cmd.list_boundary_links": "Körvonalélek és az általuk követett falak listája"
 }

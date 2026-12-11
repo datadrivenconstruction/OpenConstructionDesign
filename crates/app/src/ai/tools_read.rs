@@ -73,6 +73,7 @@ pub const HANDLERS: &[(&str, Handler)] = &[
     ("list_options", list_options),
     ("list_issues", list_issues),
     ("list_groups", list_groups),
+    ("list_boundary_links", list_boundary_links),
     ("find_missing", find_missing),
     ("check_requirements", check_requirements),
     ("requirements_report", requirements_report),
@@ -1969,6 +1970,45 @@ fn list_issues(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
         o.put("more", &json!(rows.len() - shown.len()));
     }
     o.list("items", &shown);
+    Ok(o.finish().into())
+}
+
+/// `list_boundary_links`: the outline's edges and which of them follow a wall.
+fn list_boundary_links(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
+    use ddc_geom::sketch::SketchCurve;
+    let host = super::modify_cmds::sketch_host_arg(c, a)?;
+    let m = &c.ed.model;
+    let links = m.boundary_links(host).map_err(|e| e.to_string())?;
+    let Some(sk) = m.sketch_of(host).map_err(|e| e.to_string())? else {
+        let mut o = out(c);
+        o.put("edges", &json!([]));
+        o.put("note", &json!("the outline has no sketch yet: no edge can follow a wall"));
+        return Ok(o.finish().into());
+    };
+    let r = |x: f64| (x * 1000.0).round() / 1000.0;
+    let items: Vec<J> = sk
+        .curves
+        .iter()
+        .enumerate()
+        .map(|(i, cv)| {
+            let mut e = match cv {
+                SketchCurve::Line { a, b } => json!({"edge": i, "a": [r(a.x), r(a.y)], "b": [r(b.x), r(b.y)]}),
+                _ => json!({"edge": i, "curved": true}),
+            };
+            if let Some(l) = links.iter().find(|l| l.link.edge == i) {
+                e["wall"] = json!(format!("wall:{}", l.link.wall));
+                e["offset"] = json!(r(l.link.offset));
+                e["state"] = json!(match l.state {
+                    ddc_model::LinkState::Linked => "linked",
+                    ddc_model::LinkState::SourceLost => "source_lost",
+                    _ => "cannot_follow",
+                });
+            }
+            e
+        })
+        .collect();
+    let mut o = out(c);
+    o.list("edges", &items);
     Ok(o.finish().into())
 }
 

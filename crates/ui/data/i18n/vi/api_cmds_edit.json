@@ -39,5 +39,6 @@
  "api.cmd.convert_meshes": "Chuyển lưới nhập vào thành phần tử gốc",
  "api.cmd.create_section": "Tạo góc nhìn mặt cắt dọc theo một đường",
  "api.cmd.create_views": "Tạo các mặt đứng theo hướng hoặc bản sao của một bản vẽ",
- "api.cmd.edit_groups": "Tạo, đặt, tách nhóm, thay đổi hoặc xóa nhóm phần tử"
+ "api.cmd.edit_groups": "Tạo, đặt, tách nhóm, thay đổi hoặc xóa nhóm phần tử",
+ "api.cmd.edit_boundary_links": "Cho cạnh đường bao của sàn, mái, trần hoặc hộp kỹ thuật bám theo tường, hoặc tách ra"
 }

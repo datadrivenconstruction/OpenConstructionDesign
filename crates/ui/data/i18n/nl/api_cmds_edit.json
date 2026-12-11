@@ -39,5 +39,6 @@
  "api.cmd.convert_meshes": "Geïmporteerde meshes omzetten naar native elementen",
  "api.cmd.create_section": "Een doorsnedeweergave langs een lijn maken",
  "api.cmd.create_views": "Gevelaanzichten per windrichting of een kopie van een blad maken",
- "api.cmd.edit_groups": "Elementgroepen maken, plaatsen, opheffen, wijzigen of verwijderen"
+ "api.cmd.edit_groups": "Elementgroepen maken, plaatsen, opheffen, wijzigen of verwijderen",
+ "api.cmd.edit_boundary_links": "Contourranden van vloer, dak, plafond of schacht muren laten volgen, of loskoppelen"
 }

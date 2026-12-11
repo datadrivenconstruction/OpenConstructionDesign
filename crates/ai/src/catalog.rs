@@ -882,6 +882,27 @@ fn edit_groups() -> Schema {
     ])
 }
 
+pub const LINK_ACTIONS: [&str; 3] = ["link", "unlink", "accept_lost"];
+
+fn sketch_host() -> Schema {
+    desc("The outline's element: floor:ID, roof:ID, ceiling:ID or shaft:ID", str_max(40))
+}
+
+fn edit_boundary_links() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("host", sketch_host()),
+        ("action", desc("link: the straight edges (or edges) parallel to one of walls follow the nearest at their present distance, as Pick walls, Whole loop and Re-pick do; unlink: edges (all when left out) stop following; accept_lost: edges whose wall was deleted become free edges", enum_(&LINK_ACTIONS))),
+        ("edges", opt(desc("Edge indices from list_boundary_links", arr_max(int(), 200)))),
+        ("walls", opt(desc("link: wall:ID of the walls to follow", arr_max(str_max(40), 200)))),
+    ])
+}
+
+fn list_boundary_links() -> Schema {
+    obj(vec![("host", sketch_host())])
+}
+
 fn list_groups() -> Schema {
     obj(vec![("group", opt(desc("group:ID or a name: only this group", str_max(80))))])
 }
@@ -2953,6 +2974,8 @@ static CATALOG: &[ToolSpec] = &[
     propose("set_project_units", "Plan: set the length unit of the project: the unit its IFC files are written in (m, mm, cm, ft, in). Lengths in the model stay in metres. Already so: no_effect.", set_project_units).plan_item().with_effect(Effect::Overwrites),
     propose("set_view_visibility", "Plan: show or hide a category in one view; the view keeps it and its sheets and prints follow. One undo step.", set_view_visibility).plan_item().with_effect(Effect::Overwrites),
     read("list_groups", "Element groups: id, name, and each instance with its level, centre and members (group_inst:ID, wall:5).", list_groups),
+    read("list_boundary_links", "Edges of the outline sketch of a floor, roof, ceiling or shaft: index, ends, and for an edge that follows a wall its wall, offset and state (linked, source_lost, cannot_follow).", list_boundary_links),
+    propose("edit_boundary_links", "Plan: outline edges that follow walls, as Pick walls, Whole loop, Re-pick and Unlink edge in the sketch and the floor's Unlink and Accept lost do. One undo step.", edit_boundary_links).plan_item().with_effect(Effect::Overwrites),
     propose("edit_groups", "Plan: element groups as the Group commands make them: create, place an instance, ungroup, change the members of one instance (the others follow), delete a group without instances. One undo step.", edit_groups).plan_item().with_effect(Effect::Overwrites),
     propose("save_view3d", "Plan: save a named 3D view with its camera (target, distance, heading, elevation, projection), visual style and optional section box, as Save view in the 3D view does; a name already saved is replaced, delete: true removes it. One undo step.", save_view3d).plan_item().with_effect(Effect::Overwrites),
     propose("set_view_crop", "Plan: set or clear the crop region of a plan or section view, as view properties and the crop frame on the plan do; the view, its sheets and prints show only what is inside; a section or elevation also takes its far clip depth. One undo step.", set_view_crop).plan_item().with_effect(Effect::Overwrites).at_version(2),
@@ -3432,6 +3455,7 @@ mod tests {
             "set_georef",
             "set_project_units",
             "set_view_visibility",
+            "edit_boundary_links",
             "edit_groups",
             "save_view3d",
             "set_view_crop",
@@ -3575,6 +3599,7 @@ mod tests {
         "create_schedule",
         "list_issues",
         "list_groups",
+        "list_boundary_links",
         "find_missing",
         "check_requirements",
         "requirements_report",
@@ -3687,6 +3712,7 @@ mod tests {
         "set_view_visibility",
         "save_view3d",
         "edit_groups",
+        "edit_boundary_links",
         "merge_copy",
         "source_reimport",
     ];
@@ -3825,6 +3851,10 @@ mod tests {
         ok("edit_groups", json!({ "title": "Flat", "action": "place", "group": "group:1", "at": [12.0, 0.0], "angle": 90.0 }));
         bad("edit_groups", json!({ "title": "Flat", "action": "explode" }));
         ok("list_groups", json!({}));
+        ok("edit_boundary_links", json!({ "title": "Follow", "host": "floor:3", "action": "link", "walls": ["wall:1", "wall:2"] }));
+        ok("edit_boundary_links", json!({ "title": "Free", "host": "floor:3", "action": "unlink", "edges": [0, 2] }));
+        bad("edit_boundary_links", json!({ "title": "Free", "host": "floor:3", "action": "cut" }));
+        ok("list_boundary_links", json!({ "host": "floor:3" }));
         ok("set_material", json!({ "title": "Steel", "name": "steel S355", "look": "steel", "color": "#8a9097", "texture": "metal", "tile": 1.0 }));
         ok("set_material", json!({ "title": "Rough", "name": "steel S355", "roughness": 0.8, "metallic": 0.0, "ior": 1.5 }));
         bad("set_material", json!({ "title": "Steel", "name": "steel S355", "texture": "marble" }));

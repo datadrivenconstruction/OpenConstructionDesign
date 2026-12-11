@@ -85,5 +85,6 @@
  "api.cmd.source_reimport": "Impor ulang sumber IFC dari berkasnya",
  "api.cmd.set_3d_view": "Sesuaikan zoom tampilan 3D atau aktifkan dan nonaktifkan kotak potongannya",
  "api.cmd.set_3d_view": "Sesuaikan zoom tampilan 3D atau aktifkan dan nonaktifkan kotak potongannya",
- "api.cmd.list_groups": "Daftar grup elemen beserta instans dan anggotanya"
+ "api.cmd.list_groups": "Daftar grup elemen beserta instans dan anggotanya",
+ "api.cmd.list_boundary_links": "Daftar tepi garis batas dan dinding yang diikuti"
 }
