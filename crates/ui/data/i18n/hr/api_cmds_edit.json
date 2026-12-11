@@ -38,5 +38,6 @@
  "api.cmd.rename_view": "Preimenuj presjek ili pogled",
  "api.cmd.convert_meshes": "Pretvori uvezene mreže u izvorne elemente",
  "api.cmd.create_section": "Izradi pogled presjeka duž linije",
- "api.cmd.create_views": "Izradi pročelja prema stranama svijeta ili kopiju lista"
+ "api.cmd.create_views": "Izradi pročelja prema stranama svijeta ili kopiju lista",
+ "api.cmd.edit_groups": "Stvaranje, postavljanje, razgrupiranje, promjena ili brisanje grupa elemenata"
 }

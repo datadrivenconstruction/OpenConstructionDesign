@@ -91,5 +91,6 @@
  "api.cmd.merge_copy": "同僚のコピーを統合",
  "api.cmd.source_reimport": "IFC ソースをそのファイルから再インポート",
  "api.cmd.set_3d_view": "3Dビューをフィットさせる、または断面ボックスをオン/オフ",
- "api.cmd.open_sample": "サンプル プロジェクトを開く"
+ "api.cmd.open_sample": "サンプル プロジェクトを開く",
+ "api.cmd.list_groups": "要素グループをインスタンスとメンバー付きで一覧表示"
 }

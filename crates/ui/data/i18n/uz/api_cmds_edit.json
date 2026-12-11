@@ -38,5 +38,6 @@
  "api.cmd.rename_view": "Kesim yoki fasad nomini o'zgartirish",
  "api.cmd.convert_meshes": "Import qilingan to'rlarni mahalliy elementlarga aylantirish",
  "api.cmd.create_section": "Chiziq bo'ylab kesim ko'rinishini yaratish",
- "api.cmd.create_views": "Dunyo tomonlari bo'yicha fasadlar yoki varaq nusxasini yaratish"
+ "api.cmd.create_views": "Dunyo tomonlari bo'yicha fasadlar yoki varaq nusxasini yaratish",
+ "api.cmd.edit_groups": "Element guruhlarini yaratish, joylash, ajratish, o'zgartirish yoki o'chirish"
 }

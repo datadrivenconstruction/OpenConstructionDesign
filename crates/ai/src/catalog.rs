@@ -864,6 +864,28 @@ fn pin_elements() -> Schema {
     ])
 }
 
+pub const GROUP_ACTIONS: [&str; 5] = ["create", "place", "ungroup", "members", "delete"];
+
+fn edit_groups() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("action", desc("create: a group of target; place: a new instance of group; ungroup: the instances target belongs to; members: target added to or removed from instance, the other instances follow; delete: a group without instances", enum_(&GROUP_ACTIONS))),
+        ("target", opt(target())),
+        ("name", opt(desc("create: the group name; a free Group N when left out", str_max(80)))),
+        ("group", opt(desc("place, delete: group:ID or its name, from list_groups", str_max(80)))),
+        ("instance", opt(desc("members: group_inst:ID, from list_groups", str_max(40)))),
+        ("remove", opt(desc("members: true removes target, false adds it", bool_()))),
+        ("level", opt(desc("place: level:ID or name; the active level when left out", str_max(80)))),
+        ("at", opt(desc("place: [x, y] in metres, the centre of the new instance", arr_max(num(), 2)))),
+        ("angle", opt(desc("place: degrees counter-clockwise", num()))),
+    ])
+}
+
+fn list_groups() -> Schema {
+    obj(vec![("group", opt(desc("group:ID or a name: only this group", str_max(80))))])
+}
+
 fn demolish_elements() -> Schema {
     obj(vec![
         ("title", title()),
@@ -2930,6 +2952,8 @@ static CATALOG: &[ToolSpec] = &[
     propose("set_georef", "Plan: set the georeference of the project: base point (eastings, northings, height) in a coordinate system, true north rotation and scale. Only the values given change. It is written to IFC as IfcMapConversion and IfcProjectedCRS; without a crs nothing is written.", set_georef).plan_item().with_effect(Effect::Overwrites),
     propose("set_project_units", "Plan: set the length unit of the project: the unit its IFC files are written in (m, mm, cm, ft, in). Lengths in the model stay in metres. Already so: no_effect.", set_project_units).plan_item().with_effect(Effect::Overwrites),
     propose("set_view_visibility", "Plan: show or hide a category in one view; the view keeps it and its sheets and prints follow. One undo step.", set_view_visibility).plan_item().with_effect(Effect::Overwrites),
+    read("list_groups", "Element groups: id, name, and each instance with its level, centre and members (group_inst:ID, wall:5).", list_groups),
+    propose("edit_groups", "Plan: element groups as the Group commands make them: create, place an instance, ungroup, change the members of one instance (the others follow), delete a group without instances. One undo step.", edit_groups).plan_item().with_effect(Effect::Overwrites),
     propose("save_view3d", "Plan: save a named 3D view with its camera (target, distance, heading, elevation, projection), visual style and optional section box, as Save view in the 3D view does; a name already saved is replaced, delete: true removes it. One undo step.", save_view3d).plan_item().with_effect(Effect::Overwrites),
     propose("set_view_crop", "Plan: set or clear the crop region of a plan or section view, as view properties and the crop frame on the plan do; the view, its sheets and prints show only what is inside; a section or elevation also takes its far clip depth. One undo step.", set_view_crop).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose(ELEM_SET, ELEM_SET_HELP, elem_set).plan_item().with_effect(Effect::Overwrites).at_version(3),
@@ -3408,6 +3432,7 @@ mod tests {
             "set_georef",
             "set_project_units",
             "set_view_visibility",
+            "edit_groups",
             "save_view3d",
             "set_view_crop",
             // a parameter or type change replaces the value that was there
@@ -3549,6 +3574,7 @@ mod tests {
         "reset_view",
         "create_schedule",
         "list_issues",
+        "list_groups",
         "find_missing",
         "check_requirements",
         "requirements_report",
@@ -3660,6 +3686,7 @@ mod tests {
         "set_view_crop",
         "set_view_visibility",
         "save_view3d",
+        "edit_groups",
         "merge_copy",
         "source_reimport",
     ];
@@ -3794,6 +3821,10 @@ mod tests {
         ok("save_view3d", json!({ "title": "Drop", "name": "Corner", "delete": true }));
         bad("save_view3d", json!({ "title": "Corner", "name": "Corner", "target": "centre" }));
         bad("save_view3d", json!({ "title": "Corner", "target": [5.0, 4.0, 1.5] }));
+        ok("edit_groups", json!({ "title": "Flat", "action": "create", "name": "Flat A", "target": { "refs": ["wall:1", "wall:2"] } }));
+        ok("edit_groups", json!({ "title": "Flat", "action": "place", "group": "group:1", "at": [12.0, 0.0], "angle": 90.0 }));
+        bad("edit_groups", json!({ "title": "Flat", "action": "explode" }));
+        ok("list_groups", json!({}));
         ok("set_material", json!({ "title": "Steel", "name": "steel S355", "look": "steel", "color": "#8a9097", "texture": "metal", "tile": 1.0 }));
         ok("set_material", json!({ "title": "Rough", "name": "steel S355", "roughness": 0.8, "metallic": 0.0, "ior": 1.5 }));
         bad("set_material", json!({ "title": "Steel", "name": "steel S355", "texture": "marble" }));
