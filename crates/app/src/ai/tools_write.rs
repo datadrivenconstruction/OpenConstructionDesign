@@ -64,6 +64,7 @@ pub const HANDLERS: [(&str, Handler); 88] = [
     ("save_view3d", super::view_cmds::save_view3d),
     ("edit_groups", super::modify_cmds::edit_groups),
     ("edit_boundary_links", super::modify_cmds::edit_boundary_links),
+    ("tag_elements", super::modify_cmds::tag_elements),
     ("place_rooms", super::modify_cmds::place_rooms),
     ("author_scene", super::scene_cmd::author_scene),
     ("create_room", super::room_cmd::create_room),

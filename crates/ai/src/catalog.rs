@@ -903,6 +903,19 @@ fn list_boundary_links() -> Schema {
     obj(vec![("host", sketch_host())])
 }
 
+pub const TAG_ACTIONS: [&str; 2] = ["tag", "number"];
+
+fn tag_elements() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("action", desc("tag: a tag on each element, as the Tag tool's click; number: marks start, start+1 and so on in the order given, as the Number tool's clicks (doors, windows, rooms)", enum_(&TAG_ACTIONS))),
+        ("refs", desc("The elements: wall:5, door:7, window:8, room:3, comp:4 (number: doors, windows, rooms)", arr_max(str_max(40), 500))),
+        ("leader", opt(desc("tag: true draws a leader", bool_()))),
+        ("start", opt(desc("number: the first mark, as D01 or 101; marks already taken are skipped after it", str_max(40)))),
+    ])
+}
+
 fn list_groups() -> Schema {
     obj(vec![("group", opt(desc("group:ID or a name: only this group", str_max(80))))])
 }
@@ -2976,6 +2989,7 @@ static CATALOG: &[ToolSpec] = &[
     read("list_groups", "Element groups: id, name, and each instance with its level, centre and members (group_inst:ID, wall:5).", list_groups),
     read("list_boundary_links", "Edges of the outline sketch of a floor, roof, ceiling or shaft: index, ends, and for an edge that follows a wall its wall, offset and state (linked, source_lost, cannot_follow).", list_boundary_links),
     propose("edit_boundary_links", "Plan: outline edges that follow walls, as Pick walls, Whole loop, Re-pick and Unlink edge in the sketch and the floor's Unlink and Accept lost do. One undo step.", edit_boundary_links).plan_item().with_effect(Effect::Overwrites),
+    propose("tag_elements", "Plan: tag elements or number their marks, as the Tag and Number tools do on the plan. One undo step.", tag_elements).plan_item().with_effect(Effect::Overwrites),
     propose("edit_groups", "Plan: element groups as the Group commands make them: create, place an instance, ungroup, change the members of one instance (the others follow), delete a group without instances. One undo step.", edit_groups).plan_item().with_effect(Effect::Overwrites),
     propose("save_view3d", "Plan: save a named 3D view with its camera (target, distance, heading, elevation, projection), visual style and optional section box, as Save view in the 3D view does; a name already saved is replaced, delete: true removes it. One undo step.", save_view3d).plan_item().with_effect(Effect::Overwrites),
     propose("set_view_crop", "Plan: set or clear the crop region of a plan or section view, as view properties and the crop frame on the plan do; the view, its sheets and prints show only what is inside; a section or elevation also takes its far clip depth. One undo step.", set_view_crop).plan_item().with_effect(Effect::Overwrites).at_version(2),
@@ -3456,6 +3470,7 @@ mod tests {
             "set_project_units",
             "set_view_visibility",
             "edit_boundary_links",
+            "tag_elements",
             "edit_groups",
             "save_view3d",
             "set_view_crop",
@@ -3713,6 +3728,7 @@ mod tests {
         "save_view3d",
         "edit_groups",
         "edit_boundary_links",
+        "tag_elements",
         "merge_copy",
         "source_reimport",
     ];
@@ -3855,6 +3871,9 @@ mod tests {
         ok("edit_boundary_links", json!({ "title": "Free", "host": "floor:3", "action": "unlink", "edges": [0, 2] }));
         bad("edit_boundary_links", json!({ "title": "Free", "host": "floor:3", "action": "cut" }));
         ok("list_boundary_links", json!({ "host": "floor:3" }));
+        ok("tag_elements", json!({ "title": "Tags", "action": "tag", "refs": ["door:3", "wall:2"], "leader": true }));
+        ok("tag_elements", json!({ "title": "Numbers", "action": "number", "refs": ["door:3", "door:4"], "start": "D01" }));
+        bad("tag_elements", json!({ "title": "Tags", "action": "label", "refs": ["door:3"] }));
         ok("set_material", json!({ "title": "Steel", "name": "steel S355", "look": "steel", "color": "#8a9097", "texture": "metal", "tile": 1.0 }));
         ok("set_material", json!({ "title": "Rough", "name": "steel S355", "roughness": 0.8, "metallic": 0.0, "ior": 1.5 }));
         bad("set_material", json!({ "title": "Steel", "name": "steel S355", "texture": "marble" }));
