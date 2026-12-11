@@ -154,7 +154,8 @@ jobs:
           path: ci-archive
           if-no-files-found: error
           retention-days: 1
-          compression-level: 1
+          # the tar of test binaries barely deflates; storing it saves minutes on both ends
+          compression-level: 0
       - name: pictures of failed tests
         if: failure()
         uses: actions/upload-artifact@v4
