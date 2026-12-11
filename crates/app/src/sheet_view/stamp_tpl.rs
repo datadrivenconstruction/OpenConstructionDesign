@@ -214,8 +214,8 @@ pub fn apply_stamp(ed: &mut Editor, e: io::StampEdit, ru: bool) -> Result<io::St
 
 /// A field's name in the interface language; the field key itself only for an unknown field.
 fn field_word(f: &str, ru: bool) -> String {
-    let key = format!("sheets.stamp_tpl.field.{f}");
-    Some(msg(ru, &key, &[])).filter(|t| *t != key).unwrap_or_else(|| f.to_string())
+    let _ = ru;
+    f.to_string()
 }
 
 /// One line of the cell list: number, caption and what the cell shows.
