@@ -520,7 +520,7 @@ pub fn summary(h: &HousePlan) -> String {
         windows += s.windows.iter().map(Vec::len).sum::<usize>();
     }
     format!(
-        "variant {}: {:.1} x {:.1} m, {} storeys, {} doors, {} windows, {} rooms more than 15% off their area, {} notes",
+        "variant {}: {:.1} x {:.1} m, {} storeys, {} doors, {} windows, {} rooms more than 15% off their area, {} notes, score {:.1}",
         h.variant,
         h.width,
         h.depth,
@@ -528,8 +528,37 @@ pub fn summary(h: &HousePlan) -> String {
         doors,
         windows,
         off,
-        h.warnings.len()
+        h.warnings.len(),
+        score(h)
     )
+}
+
+/// Lower is better: rooms far off their area, notes, missing windows weigh against a variant.
+pub fn score(h: &HousePlan) -> f64 {
+    let mut s = h.warnings.len() as f64 * 2.0;
+    for st in &h.storeys {
+        for (i, r) in st.layout.rooms.iter().enumerate().skip(1) {
+            s += (r.rect.area() / r.target - 1.0).abs() * 4.0;
+            let side = r.rect.w().min(r.rect.h());
+            if side < 2.4 && r.rect.area() >= 6.0 {
+                s += 2.4 - side;
+            }
+            if st.windows[i].is_empty() && r.rect.area() >= 6.0 {
+                s += 1.0;
+            }
+        }
+    }
+    s
+}
+
+/// The first `n` variants of the program and the index of the best; `p.variant` is ignored.
+pub fn plan_series(p: &HouseProgram, n: u32) -> Result<(Vec<HousePlan>, usize), Error> {
+    if !(1..=VARIANTS).contains(&n) {
+        return invalid(format!("variants {n}: needs 1 to {VARIANTS}"));
+    }
+    let plans = (0..n).map(|v| plan_house(&HouseProgram { variant: Some(v), ..p.clone() })).collect::<Result<Vec<_>, _>>()?;
+    let best = (0..plans.len()).fold(0, |b, i| if score(&plans[i]) < score(&plans[b]) - EPS { i } else { b });
+    Ok((plans, best))
 }
 
 #[cfg(test)]
