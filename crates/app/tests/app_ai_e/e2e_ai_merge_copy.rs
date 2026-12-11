@@ -45,6 +45,13 @@ fn axis_b(m: &Model, id: i64) -> Option<(f64, f64)> {
 }
 
 #[test]
+fn merge_copy_stress_x20() {
+    for _ in 0..20 {
+        the_assistant_offers_a_no_history_copy_and_apply_is_one_undo_step();
+    }
+}
+
+#[test]
 fn the_assistant_offers_a_no_history_copy_and_apply_is_one_undo_step() {
     let d = dir();
     let (mine_path, theirs_path) = (d.join("mine.ddc"), d.join("theirs.ddc"));
