@@ -1,0 +1,21 @@
+{
+ "first.title": "Eerste project",
+ "first.step": "Stap {n} van {m}",
+ "first.1": "Teken een ruimte: druk op Laat zien en sleep een rechthoek op de plattegrond. Er verschijnen vier wanden.",
+ "first.2": "Plaats een deur: druk op Laat zien en klik op een van de wanden.",
+ "first.3": "Plaats een raam: druk op Laat zien en klik op een andere wand.",
+ "first.4": "Bekijk uw project in 3D: druk op Laat zien.",
+ "first.done": "Uw eerste project is klaar. Sla het op met Ctrl+S of vraag de assistent om meer toe te voegen.",
+ "first.show": "Laat zien",
+ "first.show_tip": "Start het gereedschap van deze stap",
+ "first.skip": "Stap overslaan",
+ "first.skip_tip": "Gaat naar de volgende stap zonder iets te tekenen",
+ "first.close": "Gids sluiten",
+ "first.close_tip": "Sluit de gids; het project blijft zoals het is",
+ "first.start": "Eerste project in 4 stappen",
+ "first.start_sub": "Een nieuw project: een ruimte, een deur, een raam en 3D, onderweg gecontroleerd",
+ "start.erp": "Openen vanuit ERP",
+ "start.erp_sub": "Een .ddclink-koppelingsbestand uit uw ERP-project; de editor vraagt het voordat hij verbinding maakt",
+ "start.news2": "Nieuw in 2.0",
+ "start.news2_tip": "Opent de helppagina over versie 2.0"
+}

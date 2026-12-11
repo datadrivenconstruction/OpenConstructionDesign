@@ -1,0 +1,21 @@
+{
+ "first.title": "Pierwszy projekt",
+ "first.step": "Krok {n} z {m}",
+ "first.1": "Narysuj pomieszczenie: naciśnij Pokaż mi i przeciągnij prostokąt na rzucie. Pojawią się cztery ściany.",
+ "first.2": "Wstaw drzwi: naciśnij Pokaż mi i kliknij jedną ze ścian.",
+ "first.3": "Wstaw okno: naciśnij Pokaż mi i kliknij inną ścianę.",
+ "first.4": "Obejrzyj projekt w 3D: naciśnij Pokaż mi.",
+ "first.done": "Twój pierwszy projekt jest gotowy. Zapisz go skrótem Ctrl+S lub poproś asystenta o więcej.",
+ "first.show": "Pokaż mi",
+ "first.show_tip": "Uruchamia narzędzie tego kroku",
+ "first.skip": "Pomiń krok",
+ "first.skip_tip": "Przechodzi do następnego kroku bez rysowania",
+ "first.close": "Zamknij przewodnik",
+ "first.close_tip": "Zamyka przewodnik; projekt zostaje bez zmian",
+ "first.start": "Pierwszy projekt w 4 krokach",
+ "first.start_sub": "Nowy projekt: pomieszczenie, drzwi, okno i 3D, sprawdzane na bieżąco",
+ "start.erp": "Otwórz z ERP",
+ "start.erp_sub": "Plik łącza .ddclink z projektu w ERP; edytor pyta przed połączeniem",
+ "start.news2": "Nowości w 2.0",
+ "start.news2_tip": "Otwiera stronę pomocy o wersji 2.0"
+}

@@ -1,0 +1,21 @@
+{
+ "first.title": "Első projekt",
+ "first.step": "{n}. lépés / {m}",
+ "first.1": "Rajzoljon egy helyiséget: nyomja meg a Mutasd gombot, majd húzzon egy téglalapot az alaprajzon. Négy fal jelenik meg.",
+ "first.2": "Helyezzen el egy ajtót: nyomja meg a Mutasd gombot, és kattintson az egyik falra.",
+ "first.3": "Helyezzen el egy ablakot: nyomja meg a Mutasd gombot, és kattintson egy másik falra.",
+ "first.4": "Nézze meg a projektet 3D-ben: nyomja meg a Mutasd gombot.",
+ "first.done": "Az első projektje kész. Mentse Ctrl+S-sel, vagy kérje meg az asszisztenst, hogy adjon hozzá többet.",
+ "first.show": "Mutasd",
+ "first.show_tip": "Elindítja a lépés eszközét",
+ "first.skip": "Lépés kihagyása",
+ "first.skip_tip": "Rajzolás nélkül a következő lépésre lép",
+ "first.close": "Útmutató bezárása",
+ "first.close_tip": "Bezárja az útmutatót; a projekt változatlan marad",
+ "first.start": "Első projekt 4 lépésben",
+ "first.start_sub": "Új projekt: helyiség, ajtó, ablak és 3D, menet közbeni ellenőrzéssel",
+ "start.erp": "Megnyitás ERP-ből",
+ "start.erp_sub": "Egy .ddclink hivatkozásfájl az ERP-projektjéből; a szerkesztő csatlakozás előtt rákérdez",
+ "start.news2": "A 2.0 újdonságai",
+ "start.news2_tip": "Megnyitja a 2.0-s verzióról szóló súgóoldalt"
+}

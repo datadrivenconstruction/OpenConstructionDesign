@@ -1,0 +1,21 @@
+{
+ "first.title": "Proyek pertama",
+ "first.step": "Langkah {n} dari {m}",
+ "first.1": "Gambar ruangan: tekan Tunjukkan, lalu seret persegi panjang di denah. Empat dinding muncul.",
+ "first.2": "Pasang pintu: tekan Tunjukkan dan klik salah satu dinding.",
+ "first.3": "Pasang jendela: tekan Tunjukkan dan klik dinding lain.",
+ "first.4": "Lihat proyek dalam 3D: tekan Tunjukkan.",
+ "first.done": "Proyek pertama Anda siap. Simpan dengan Ctrl+S, atau minta asisten menambahkan lagi.",
+ "first.show": "Tunjukkan",
+ "first.show_tip": "Memulai alat langkah ini",
+ "first.skip": "Lewati langkah",
+ "first.skip_tip": "Ke langkah berikutnya tanpa menggambar apa pun",
+ "first.close": "Tutup panduan",
+ "first.close_tip": "Menutup panduan; proyek tetap seperti adanya",
+ "first.start": "Proyek pertama dalam 4 langkah",
+ "first.start_sub": "Proyek baru: ruangan, pintu, jendela, dan 3D, diperiksa sambil bekerja",
+ "start.erp": "Buka dari ERP",
+ "start.erp_sub": "File tautan .ddclink dari proyek ERP Anda; editor bertanya sebelum terhubung",
+ "start.news2": "Yang baru di 2.0",
+ "start.news2_tip": "Membuka halaman bantuan tentang versi 2.0"
+}

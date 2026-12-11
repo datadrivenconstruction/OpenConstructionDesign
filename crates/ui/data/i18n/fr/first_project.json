@@ -1,0 +1,21 @@
+{
+ "first.title": "Premier projet",
+ "first.step": "Étape {n} sur {m}",
+ "first.1": "Dessinez une pièce : appuyez sur Montrez-moi, puis faites glisser un rectangle sur le plan. Quatre murs apparaissent.",
+ "first.2": "Placez une porte : appuyez sur Montrez-moi et cliquez sur un des murs.",
+ "first.3": "Placez une fenêtre : appuyez sur Montrez-moi et cliquez sur un autre mur.",
+ "first.4": "Regardez votre projet en 3D : appuyez sur Montrez-moi.",
+ "first.done": "Votre premier projet est prêt. Enregistrez-le avec Ctrl+S ou demandez à l'assistant d'en ajouter.",
+ "first.show": "Montrez-moi",
+ "first.show_tip": "Lance l'outil de cette étape",
+ "first.skip": "Passer l'étape",
+ "first.skip_tip": "Passe à l'étape suivante sans rien dessiner",
+ "first.close": "Fermer le guide",
+ "first.close_tip": "Ferme le guide ; le projet reste tel quel",
+ "first.start": "Premier projet en 4 étapes",
+ "first.start_sub": "Un nouveau projet : une pièce, une porte, une fenêtre et la 3D, vérifiés au fur et à mesure",
+ "start.erp": "Ouvrir depuis l'ERP",
+ "start.erp_sub": "Un fichier de lien .ddclink de votre projet ERP ; l'éditeur demande avant de se connecter",
+ "start.news2": "Nouveautés de la 2.0",
+ "start.news2_tip": "Ouvre la page d'aide sur la version 2.0"
+}

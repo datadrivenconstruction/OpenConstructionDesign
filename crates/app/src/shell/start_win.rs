@@ -278,7 +278,16 @@ enum Act {
     Run(&'static str),
     /// The assistant with this text (empty: just open it).
     Ask(String),
+    /// The short guided first project in a new empty project.
+    First,
+    /// A `.ddclink` file from the ERP: the link asks before it connects.
+    OpenErp,
+    /// The help page "What's new in 2.0".
+    News2,
 }
+
+/// The help topic of the 2.0 changes.
+pub(crate) const NEWS2_TOPIC: &str = "whats_new_2";
 
 /// How a recent card is drawn and what a click does.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -876,6 +885,18 @@ impl EditorApp {
         {
             *act = Some(Act::Tutorial);
         }
+        ui.add_space(space::XS);
+        let (title, sub) = (c.t("first.start"), c.t("first.start_sub"));
+        if shell_kit::action_row(ui, th, &mut s.icons, "wall-room", &title, &sub, "", false).clicked() {
+            *act = Some(Act::First);
+        }
+        if cfg!(feature = "link") {
+            ui.add_space(space::XS);
+            let (title, sub) = (c.t("start.erp"), c.t("start.erp_sub"));
+            if shell_kit::action_row(ui, th, &mut s.icons, "globe", &title, &sub, "", false).clicked() {
+                *act = Some(Act::OpenErp);
+            }
+        }
         ui.add_space(space::LG);
         let (r, resp) =
             ui.allocate_exact_size(Vec2::new(ui.available_width(), 92.0), Sense::click());
@@ -1108,6 +1129,9 @@ impl EditorApp {
                 if ui.link(c.t("start.news_all")).clicked() {
                     *act = Some(Act::Run("help.whats_new"));
                 }
+                if ui.link(c.t("start.news2")).on_hover_text(c.t("start.news2_tip")).clicked() {
+                    *act = Some(Act::News2);
+                }
             });
         });
         ui.add_space(space::XS);
@@ -1152,6 +1176,15 @@ impl EditorApp {
                 self.close_start();
                 self.run("help.tutorial");
             }
+            // a new empty project first: the steps count what is drawn in it
+            Act::First => {
+                if project_seam::new_project(self, Some(units_of_pref(&self.prefs.start_units))) {
+                    self.close_start();
+                    crate::help::first_project();
+                }
+            }
+            Act::OpenErp => self.open_erp_link(),
+            Act::News2 => crate::help::open_topic(NEWS2_TOPIC),
             Act::Ask(text) => {
                 self.close_start();
                 self.chrome.start.ask.clear();
@@ -1194,6 +1227,21 @@ impl EditorApp {
             }
         }
     }
+
+    /// Picks a `.ddclink` file; the link asks before anything reaches the ERP.
+    #[cfg(feature = "link")]
+    fn open_erp_link(&mut self) {
+        let d = crate::file_pick::Dlg::new().add_filter("ERP link", &[crate::link::panel::EXT]);
+        if let Some(p) = d.pick_file() {
+            let rest = crate::link::panel::take_links(self, vec![p]);
+            if rest.is_empty() {
+                self.close_start();
+            }
+        }
+    }
+
+    #[cfg(not(feature = "link"))]
+    fn open_erp_link(&mut self) {}
 
     /// Asks where a missing recent project is now; the row follows it and it opens.
     fn locate_recent(&mut self, old: PathBuf) {

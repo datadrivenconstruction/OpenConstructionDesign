@@ -4,6 +4,7 @@
 //! "First steps" tutorial (`tutorial`), "Open sample" (`sample`), "What's new".
 //! Shell hooks: `register` in `shell::REGISTER`, `frame` in `EditorApp::ui`.
 pub mod first_card;
+pub mod first_project;
 #[cfg(test)]
 mod guide_tests;
 pub mod panel;
@@ -22,6 +23,7 @@ use std::cell::RefCell;
 struct State {
     panel: panel::Panel,
     tour: tutorial::Tour,
+    first: first_project::First,
     news: bool,
     lib: Option<Library>,
 }
@@ -37,6 +39,27 @@ fn with<R>(f: impl FnOnce(&mut State) -> R) -> R {
 /// The "Your first house" guide: a house with the editor's own tools, no AI model needed.
 pub fn first_house() {
     with(|s| s.tour.open_house());
+}
+
+/// The short first project of the start screen, from its first step.
+pub fn first_project() {
+    with(|s| {
+        s.tour.open = false;
+        s.first.start();
+    });
+}
+
+#[cfg(test)]
+fn first_state() -> (bool, usize) {
+    with(|s| (s.first.open, s.first.step))
+}
+
+/// The help window on one topic.
+pub fn open_topic(id: &str) {
+    with(|s| {
+        s.panel.open = true;
+        s.panel.show_topic(id);
+    })
 }
 
 /// The tutorial card: open, lesson or guide, step, finished.
@@ -131,6 +154,14 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
             st.panel.focus_search();
         }
         panel::show(ctx, &mut st.panel, lib, &app.sh.cat, &app.sh.reg, &mut acts);
+    }
+    if st.first.open {
+        let n = st.tour.snap(&app.ed.model, app.ed.revision, app.ed.level);
+        let now = tutorial::Snap { n, view3d: app.view3d, ..tutorial::Snap::default() };
+        st.first.tick(&now);
+        if let first_project::Out::Run(id) = first_project::show(ctx, &mut st.first, &app.sh.cat, &app.sh.theme) {
+            acts.push(panel::Act::Run(id.to_string()));
+        }
     }
     if st.tour.open {
         let n = st.tour.snap(&app.ed.model, app.ed.revision, app.ed.level);

@@ -1,0 +1,21 @@
+{
+ "first.title": "First project",
+ "first.step": "Step {n} of {m}",
+ "first.1": "Draw a room: press Show me, then drag a rectangle on the plan. Four walls appear.",
+ "first.2": "Place a door: press Show me and click one of the walls.",
+ "first.3": "Place a window: press Show me and click another wall.",
+ "first.4": "Look at your project in 3D: press Show me.",
+ "first.done": "Your first project is ready. Save it with Ctrl+S, or ask the AI assistant to add more.",
+ "first.show": "Show me",
+ "first.show_tip": "Starts the tool of this step",
+ "first.skip": "Skip step",
+ "first.skip_tip": "Goes to the next step without drawing anything",
+ "first.close": "Close guide",
+ "first.close_tip": "Closes the guide; the project stays as it is",
+ "first.start": "First project in 4 steps",
+ "first.start_sub": "A new project: a room, a door, a window and 3D, checked as you go",
+ "start.erp": "Open from ERP",
+ "start.erp_sub": "A .ddclink link file from your ERP project; the editor asks before it connects",
+ "start.news2": "What's new in 2.0",
+ "start.news2_tip": "Opens the help page about version 2.0"
+}
