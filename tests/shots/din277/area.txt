@@ -1,0 +1,18 @@
+# DIN 277 area plans: the plan in category colours with its legend, a room's category,
+# the totals on a sheet, and the sheet in the print window
+size 1366x900
+scale 1
+area-demo
+frames 10
+quiet
+shot 1-area-plan.png
+select-room 1
+frames 6
+shot 2-room-props.png
+key escape
+area-sheet
+frames 12
+shot 3-sheet-schedule.png
+area-sheet print
+frames 12
+shot 4-sheet-print.png
