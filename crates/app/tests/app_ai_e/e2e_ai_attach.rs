@@ -384,7 +384,7 @@ fn a_big_drawing_becomes_detail_lines_in_parts_and_one_undo_step() {
     turn(&mut s, &mut ed, "convert the big plan to detail lines", Mode::Propose);
     let results = tool_results(&provider);
     assert!(!results[0].1, "{results:?}");
-    assert_eq!(parsed(&results[0].0)["items"], json!(3), "{}", results[0].0);
+    assert_eq!(parsed(&results[0].0)["items"], json!(want.div_ceil(ddc_ai::catalog::MAX_CREATE_ITEMS)), "{}", results[0].0);
     apply_and_check(&mut s, &mut ed);
     assert_eq!(count(&ed.model, "anno") as usize, want);
     ed.undo();
