@@ -178,7 +178,7 @@ Every interactive command is one row below, with one of these kinds.
 | `data.src_delta` | file |  | exports delta xlsx |
 | `data.src_ifc` | file |  | exports IFC copy of source |
 | `data.src_panel` | dialog |  | toggles source panel |
-| `data.src_reimport` | api | `source_reimport` | reimports an IFC source into the model (other formats: Origin panel) |
+| `data.src_reimport` | api | `source_reimport` | reimports a source into the model as the Origin panel does |
 | `data.sync_xlsx` | api | `update_elements` | syncs XLSX book into model |
 | `data.table` | nav |  | switches dock to table layout |
 | `drawing.to_detail` | api | `underlay_detail` | converts an underlay drawing to detail lines |
