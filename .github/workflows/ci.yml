@@ -158,8 +158,8 @@ jobs:
           path: ci-archive
           if-no-files-found: error
           retention-days: 1
-          # the tar of test binaries barely deflates; storing it saves minutes on both ends
-          compression-level: 0
+          # level 1 halves the archive: stored (level 0), each shard's download took 6-13 min instead of 2
+          compression-level: 1
       - name: pictures of failed tests
         if: failure()
         uses: actions/upload-artifact@v4
