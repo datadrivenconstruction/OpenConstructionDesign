@@ -85,5 +85,6 @@
  "api.cmd.source_reimport": "Genimporter en IFC-kilde fra dens fil",
  "api.cmd.set_3d_view": "Zoom 3D-visningen til tilpasning eller slå dens snitboks til eller fra",
  "api.cmd.set_3d_view": "Zoom 3D-visningen til tilpasning eller slå dens snitboks til eller fra",
- "api.cmd.list_groups": "Vis elementgrupper med deres forekomster og medlemmer"
+ "api.cmd.list_groups": "Vis elementgrupper med deres forekomster og medlemmer",
+ "api.cmd.list_boundary_links": "Vis konturkanter og de vægge, de følger"
 }

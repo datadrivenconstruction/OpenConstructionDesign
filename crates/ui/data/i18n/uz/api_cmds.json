@@ -85,5 +85,6 @@
  "api.cmd.source_reimport": "IFC manbasini faylidan qayta import qilish",
  "api.cmd.set_3d_view": "3D ko'rinishni sig'dirish yoki uning kesim qutisini yoqish va o'chirish",
  "api.cmd.set_3d_view": "3D ko'rinishni sig'dirish yoki uning kesim qutisini yoqish va o'chirish",
- "api.cmd.list_groups": "Element guruhlarini nusxalari va a'zolari bilan ro'yxatlash"
+ "api.cmd.list_groups": "Element guruhlarini nusxalari va a'zolari bilan ro'yxatlash",
+ "api.cmd.list_boundary_links": "Kontur qirralari va ular ergashadigan devorlar ro'yxati"
 }

@@ -110,8 +110,8 @@ browser.row_open	nav	-	opens level/view/tab from browser
 browser.row_rename	api	rename_view	rename a section or elevation row; level rows edit_level, type rows update_elements
 ctx.ceiling.clean_outline	api	clean_outline	cleans ceiling outline after preview
 ctx.floor.clean_outline	api	clean_outline	cleans slab outline after preview
-ctx.floor.link_accept	gap	m.accept_lost_edges	accepts lost boundary links
-ctx.floor.link_unlink	gap	m.unlink_boundary_edges	unlinks slab boundary edges
+ctx.floor.link_accept	api	edit_boundary_links:accept_lost	accepts lost boundary links
+ctx.floor.link_unlink	api	edit_boundary_links:unlink	unlinks slab boundary edges
 ctx.floor.shape	api	elem_set:slab.shape	edits slab shape (vertex, point and line elevations, drain)
 ctx.floor.sketch	api	update_elements:floor	edits slab boundary sketch
 ctx.mep.fitting	api	insert_mep_fitting	transition or end cap on one run
@@ -364,9 +364,9 @@ site.smooth	api	edit_terrain:smooth	smooth toposolid region
 site.subregion	api	elem_set:toposolid.regions	add toposolid subregion (a regions row)
 site.toposolid	api	create_terrain	create toposolid from points
 site.toposolid_import	api	create_terrain	import terrain file into toposolid
-sketch.link_loop	gap	m.unlink_boundary_edges/accept_lost_edges	link sketch edges to wall loop
-sketch.link_repick	gap	sketch	re-pick sketch edge link
-sketch.link_unlink	gap	m.unlink_boundary_edges	unlink hovered sketch edge
+sketch.link_loop	api	edit_boundary_links:link	link sketch edges to wall loop
+sketch.link_repick	api	edit_boundary_links:link	re-pick sketch edge link
+sketch.link_unlink	api	edit_boundary_links:unlink	unlink hovered sketch edge
 str.analytical	view	-	toggle analytical model display
 str.analytical_export	file	-	export analytical JSON file
 str.at_grids	api	create_elements:column	columns at grid intersections

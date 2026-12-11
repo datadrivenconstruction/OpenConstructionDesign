@@ -39,5 +39,6 @@
  "api.cmd.convert_meshes": "Konvertér importerede net til native elementer",
  "api.cmd.create_section": "Opret en snitvisning langs en linje",
  "api.cmd.create_views": "Opret facader mod verdenshjørnerne eller en kopi af et ark",
- "api.cmd.edit_groups": "Opret, placer, opløs, ændr eller slet elementgrupper"
+ "api.cmd.edit_groups": "Opret, placer, opløs, ændr eller slet elementgrupper",
+ "api.cmd.edit_boundary_links": "Lad konturkanter på dæk, tag, loft eller skakt følge vægge, eller frigør dem"
 }

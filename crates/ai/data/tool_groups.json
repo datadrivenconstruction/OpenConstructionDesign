@@ -58,7 +58,9 @@
     {"name": "detail", "on_demand": true, "about": "an attached drawing's lines drawn as detail lines in a plan",
      "tools": ["underlay_detail"]},
     {"name": "groups", "on_demand": true, "about": "element groups: list, create, place, ungroup, change members, delete",
-     "tools": ["list_groups", "edit_groups"]}
+     "tools": ["list_groups", "edit_groups"]},
+    {"name": "links", "on_demand": true, "about": "outline edges of floors, roofs, ceilings and shafts that follow walls: list, link, unlink, accept lost",
+     "tools": ["list_boundary_links", "edit_boundary_links"]}
   ],
   "intents": [
     {"groups": ["station"], "words": ["metro", "subway", "underground station", "station box", "platform", "concourse",

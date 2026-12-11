@@ -85,5 +85,6 @@
  "api.cmd.source_reimport": "Een IFC-bron opnieuw importeren uit het bestand",
  "api.cmd.set_3d_view": "De 3D-weergave passend zoomen of het doorsnedekader in- of uitschakelen",
  "api.cmd.set_3d_view": "De 3D-weergave passend zoomen of het doorsnedekader in- of uitschakelen",
- "api.cmd.list_groups": "Elementgroepen met hun instanties en leden tonen"
+ "api.cmd.list_groups": "Elementgroepen met hun instanties en leden tonen",
+ "api.cmd.list_boundary_links": "Contourranden en de muren die ze volgen tonen"
 }
