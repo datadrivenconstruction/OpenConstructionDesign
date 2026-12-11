@@ -893,7 +893,7 @@ fn floor_with_sketch() -> (Editor, i64, Vec<i64>) {
         })
         .collect();
     let slab = ed.model.add_slab(&ddc_model::SlabSpec { level: lv, slab_type: st, offset: 0.0, outer: c.to_vec(), holes: vec![] }).unwrap();
-    let v = |p: (f64, f64)| ddc_geom::V2::new(p.0, p.1);
+    let v = |p: (f64, f64)| ddc_geom::v2(p.0, p.1);
     let sk = Sketch { curves: (0..4).map(|k| SketchCurve::Line { a: v(c[k]), b: v(c[(k + 1) % 4]) }).collect() };
     ed.model.finish_linked_sketch(ddc_model::SketchHost::Slab(slab), &sk, &[]).unwrap();
     ed.reload().unwrap();
