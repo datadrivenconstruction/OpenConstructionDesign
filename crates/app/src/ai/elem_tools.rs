@@ -83,9 +83,31 @@ fn list(c: &Core, f: &Family, id: i64) -> Result<Vec<ParamRow>, String> {
     }
 }
 
+/// `elem_describe` on `level:2`: the level and how it is changed.
+fn level_facts(c: &Core, a: &J) -> Option<Result<J, String>> {
+    let (word, n) = a["ref"].as_str()?.split_once(':')?;
+    if !matches!(word.trim().to_lowercase().as_str(), "level" | "storey" | "story") {
+        return None;
+    }
+    let id = n.trim().parse::<i64>().ok();
+    let hit = c.ed.levels().into_iter().find(|l| Some(l.0) == id);
+    Some(match hit {
+        Some((id, name, z)) => Ok(json!({"ref": format!("level:{id}"), "name": fmt::text(&name), "elevation": z,
+            "edit": "edit_level {level, name, elevation} (load_tools [\"shape\"] if it is not offered)"})),
+        None => Err(format!("no level {}; list_levels shows them", fmt::text(n))),
+    })
+}
+
 pub fn elem_describe(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     if let Some(w) = super::mep_net_tools::system_of(a) {
         return super::mep_net_tools::describe(c, w?, cx);
+    }
+    if let Some(v) = level_facts(c, a) {
+        let mut o = Out::new(c.max_chars);
+        for (k, x) in v?.as_object().into_iter().flatten() {
+            o.put(k, x);
+        }
+        return Ok(o.finish().into());
     }
     let (f, id) = elem_of(c, a)?;
     let rows = list(c, f, id)?;
