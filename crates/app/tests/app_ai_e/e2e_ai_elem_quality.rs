@@ -674,3 +674,19 @@ fn a_scene_counts_the_levels_it_makes() {
     assert_eq!(last["changes"]["created"], 1, "the element count stays elements only: {last}");
     assert_eq!(last["summary"], "created 1 element, 2 levels", "{last}");
 }
+
+/// UQ flat_70: a door centred 0.5 m from a corner (0.55 needed) was refused; it is moved in.
+#[test]
+fn a_door_a_few_centimetres_too_near_a_corner_is_moved_in() {
+    let room = |off: f64| json!({"title": "Room", "rooms": [{"level": "Ground", "name": "Bed", "use": "bedroom",
+        "polygon": [[0.0, 0.0], [3.5, 0.0], [3.5, 3.0], [0.0, 3.0]], "doors": [{"edge": 0, "offset": off}]}],
+        "levels": [{"name": "Ground", "elevation": 0, "height": 3}]});
+    let mut ed = Editor::new_in_memory().unwrap();
+    let (_s, p) = run(&mut ed, vec![tool("author_scene", room(0.5))]);
+    let r = tool_results(&p);
+    assert!(!r[0].1, "{}", r[0].0);
+    let mut ed = Editor::new_in_memory().unwrap();
+    let (_s, p) = run(&mut ed, vec![tool("author_scene", room(0.2))]);
+    let r = tool_results(&p);
+    assert!(r[0].1 && r[0].0.contains("off edge"), "{}", r[0].0);
+}
