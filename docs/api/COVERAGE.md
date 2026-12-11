@@ -128,7 +128,7 @@ Every interactive command is one row below, with one of these kinds.
 | `arch.void_swept_blend` | api | `ops_propose:geometry.void` | swept blend void sketch |
 | `arch.wall` | api | `create_elements:wall` | wall polyline tool |
 | `arch.wall_cornice` | api | `elem_set:wall.sweeps` | wall cornice sweep (a sweeps row) |
-| `arch.wall_pick` | gap | `ed.commit_walls` | walls from underlay lines |
+| `arch.wall_pick` | api | `underlay_trace` | walls from underlay lines |
 | `arch.wall_reveal` | api | `elem_set:wall.sweeps` | wall reveal (a sweeps row) |
 | `arch.wall_room` | api | `create_elements:wall` | four walls by rectangle |
 | `arch.wall_sweep` | api | `elem_set:wall.sweeps` | wall sweep (a sweeps row) |
@@ -151,7 +151,7 @@ Every interactive command is one row below, with one of these kinds.
 | `data.check` | api | `run_checks` | runs model checks, shows results |
 | `data.clash` | api | `clash` | opens clash window |
 | `data.clash_report` | dialog |  | opens clash window (report) |
-| `data.classify` | gap |  | assign classification codes dialog |
+| `data.classify` | api | `add_param:Classification.<system>` | classification codes: add_param then update_elements; text parameter Classification.<system> |
 | `data.compare` | dialog |  | alias of data.compare_version |
 | `data.compare_version` | dialog |  | opens version diff view |
 | `data.export_3mf` | file |  | exports 3MF file |
@@ -216,7 +216,7 @@ Every interactive command is one row below, with one of these kinds.
 | `edit.flip_facing` | api | `flip_openings` | flip opening facing side |
 | `edit.flip_hand` | api | `flip_openings` | flip opening hand |
 | `edit.paste` | api | `copy_elements` | paste clipboard elements at cursor |
-| `edit.paste_aligned` | gap | `m.clip_paste` | paste in same position |
+| `edit.paste_aligned` | api | `copy_elements:[0,0,dz]` | same x and y on another level; in place on one level is an overlap |
 | `edit.paste_levels` | api | `repeat_storey` | paste to selected levels |
 | `edit.paste_params` | api | `update_elements:wall` | apply copied wall/opening params |
 | `edit.redo` | session |  | redo history |
