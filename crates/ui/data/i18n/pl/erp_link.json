@@ -54,5 +54,9 @@
  "erp.last.decided": "Decyzja {when}",
  "erp.last.comment": "Komentarz z ERP: {text}",
  "erp.last.check": "Sprawdź stan",
- "erp.last.check_tip": "Pyta ERP, czy ostatnia rewizja została przyjęta. Nic nie jest wysyłane ani blokowane"
+ "erp.last.check_tip": "Pyta ERP, czy ostatnia rewizja została przyjęta. Nic nie jest wysyłane ani blokowane",
+ "erp_pick.all": "Zaznaczone z ERP: {n}",
+ "erp_pick.some": "Zaznaczone z ERP: {n} z {m}. Brak w tym modelu: {k}",
+ "erp_pick.none": "Żaden z {m} elementów z ERP nie występuje w tym modelu",
+ "erp_pick.unkeyed": "Zaznaczenie nie zawiera elementów modelu, więc ERP nie pokazuje dla niego pozycji kosztorysu"
 }

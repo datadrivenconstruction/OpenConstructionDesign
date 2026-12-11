@@ -54,5 +54,9 @@
  "erp.last.decided": "הוחלט {when}",
  "erp.last.comment": "הערת ERP: {text}",
  "erp.last.check": "בדיקת מצב",
- "erp.last.check_tip": "שואל את ה-ERP אם הגרסה האחרונה התקבלה. דבר אינו נשלח ואין נעילה"
+ "erp.last.check_tip": "שואל את ה-ERP אם הגרסה האחרונה התקבלה. דבר אינו נשלח ואין נעילה",
+ "erp_pick.all": "נבחרו מה־ERP: {n}",
+ "erp_pick.some": "נבחרו מה־ERP: {n} מתוך {m}. לא במודל הזה: {k}",
+ "erp_pick.none": "אף אחד מ־{m} הרכיבים מה־ERP אינו במודל הזה",
+ "erp_pick.unkeyed": "הבחירה אינה כוללת רכיבי מודל, ולכן ה־ERP אינו מציג עבורה שורות אומדן"
 }

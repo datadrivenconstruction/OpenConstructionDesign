@@ -54,5 +54,9 @@
  "erp.last.decided": "تقرر {when}",
  "erp.last.comment": "تعليق ERP: {text}",
  "erp.last.check": "التحقق من الحالة",
- "erp.last.check_tip": "يسأل ERP هل قُبلت آخر مراجعة. لا يُرسل شيء ولا يُقفل المشروع"
+ "erp.last.check_tip": "يسأل ERP هل قُبلت آخر مراجعة. لا يُرسل شيء ولا يُقفل المشروع",
+ "erp_pick.all": "محدد من ERP: {n}",
+ "erp_pick.some": "محدد من ERP: {n} من {m}. غير موجود في هذا النموذج: {k}",
+ "erp_pick.none": "لا يوجد أي من عناصر ERP البالغة {m} في هذا النموذج",
+ "erp_pick.unkeyed": "التحديد لا يضم عناصر نموذج، لذا لا يعرض ERP بنود تقدير له"
 }

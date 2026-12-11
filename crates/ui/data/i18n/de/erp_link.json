@@ -54,5 +54,9 @@
  "erp.last.decided": "Entschieden {when}",
  "erp.last.comment": "Kommentar im ERP: {text}",
  "erp.last.check": "Status prüfen",
- "erp.last.check_tip": "Fragt das ERP, ob die letzte Revision angenommen wurde. Nichts wird gesendet, keine Sperre wird genommen"
+ "erp.last.check_tip": "Fragt das ERP, ob die letzte Revision angenommen wurde. Nichts wird gesendet, keine Sperre wird genommen",
+ "erp_pick.all": "Aus dem ERP ausgewählt: {n}",
+ "erp_pick.some": "Aus dem ERP ausgewählt: {n} von {m}. Nicht in diesem Modell: {k}",
+ "erp_pick.none": "Keines der {m} Elemente aus dem ERP ist in diesem Modell",
+ "erp_pick.unkeyed": "Die Auswahl enthält keine Modellelemente, daher zeigt das ERP keine Kalkulationszeilen dafür"
 }

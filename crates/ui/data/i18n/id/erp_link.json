@@ -54,5 +54,9 @@
  "erp.last.decided": "Diputuskan {when}",
  "erp.last.comment": "Komentar ERP: {text}",
  "erp.last.check": "Periksa status",
- "erp.last.check_tip": "Menanyakan ke ERP apakah revisi terakhir diterima. Tidak ada yang dikirim dan proyek tidak dikunci"
+ "erp.last.check_tip": "Menanyakan ke ERP apakah revisi terakhir diterima. Tidak ada yang dikirim dan proyek tidak dikunci",
+ "erp_pick.all": "Dipilih dari ERP: {n}",
+ "erp_pick.some": "Dipilih dari ERP: {n} dari {m}. Tidak ada di model ini: {k}",
+ "erp_pick.none": "Tidak satu pun dari {m} elemen ERP ada di model ini",
+ "erp_pick.unkeyed": "Pilihan tidak berisi elemen model, jadi ERP tidak menampilkan baris estimasi untuknya"
 }

@@ -54,5 +54,9 @@
  "erp.last.decided": "Rozhodnuto {when}",
  "erp.last.comment": "Komentář z ERP: {text}",
  "erp.last.check": "Zjistit stav",
- "erp.last.check_tip": "Zeptá se ERP, zda byla poslední revize přijata. Nic se neodesílá a projekt se nezamyká"
+ "erp.last.check_tip": "Zeptá se ERP, zda byla poslední revize přijata. Nic se neodesílá a projekt se nezamyká",
+ "erp_pick.all": "Vybráno z ERP: {n}",
+ "erp_pick.some": "Vybráno z ERP: {n} z {m}. Není v tomto modelu: {k}",
+ "erp_pick.none": "Žádný z {m} prvků z ERP není v tomto modelu",
+ "erp_pick.unkeyed": "Výběr neobsahuje prvky modelu, proto ERP neukazuje žádné řádky rozpočtu"
 }

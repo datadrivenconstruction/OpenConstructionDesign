@@ -54,5 +54,9 @@
  "erp.last.decided": "Beslutad {when}",
  "erp.last.comment": "Kommentar från ERP: {text}",
  "erp.last.check": "Kontrollera status",
- "erp.last.check_tip": "Frågar ERP om den senaste revisionen har godkänts. Inget skickas och projektet låses inte"
+ "erp.last.check_tip": "Frågar ERP om den senaste revisionen har godkänts. Inget skickas och projektet låses inte",
+ "erp_pick.all": "Valda från ERP: {n}",
+ "erp_pick.some": "Valda från ERP: {n} av {m}. Inte i den här modellen: {k}",
+ "erp_pick.none": "Inget av de {m} elementen från ERP finns i den här modellen",
+ "erp_pick.unkeyed": "Markeringen har inga modellelement, så ERP visar inga kalkylrader för den"
 }

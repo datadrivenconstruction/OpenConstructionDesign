@@ -54,5 +54,9 @@
  "erp.last.decided": "Décidée {when}",
  "erp.last.comment": "Commentaire de l'ERP : {text}",
  "erp.last.check": "Vérifier l'état",
- "erp.last.check_tip": "Demande à l'ERP si la dernière révision a été acceptée. Rien n'est envoyé, aucun verrou n'est pris"
+ "erp.last.check_tip": "Demande à l'ERP si la dernière révision a été acceptée. Rien n'est envoyé, aucun verrou n'est pris",
+ "erp_pick.all": "Sélectionnés depuis l'ERP : {n}",
+ "erp_pick.some": "Sélectionnés depuis l'ERP : {n} sur {m}. Absents de ce modèle : {k}",
+ "erp_pick.none": "Aucun des {m} éléments de l'ERP n'est dans ce modèle",
+ "erp_pick.unkeyed": "La sélection ne contient aucun élément du modèle ; l'ERP n'affiche donc aucune ligne de devis"
 }

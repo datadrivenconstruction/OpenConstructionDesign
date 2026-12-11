@@ -54,5 +54,9 @@
  "erp.last.decided": "Đã quyết định {when}",
  "erp.last.comment": "Nhận xét từ ERP: {text}",
  "erp.last.check": "Kiểm tra trạng thái",
- "erp.last.check_tip": "Hỏi ERP xem bản sửa đổi cuối đã được chấp nhận chưa. Không gửi gì và không khóa dự án"
+ "erp.last.check_tip": "Hỏi ERP xem bản sửa đổi cuối đã được chấp nhận chưa. Không gửi gì và không khóa dự án",
+ "erp_pick.all": "Đã chọn từ ERP: {n}",
+ "erp_pick.some": "Đã chọn từ ERP: {n}/{m}. Không có trong mô hình này: {k}",
+ "erp_pick.none": "Không phần tử nào trong {m} phần tử từ ERP có trong mô hình này",
+ "erp_pick.unkeyed": "Vùng chọn không có phần tử mô hình nên ERP không hiển thị dòng dự toán"
 }

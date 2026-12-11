@@ -54,5 +54,9 @@
  "erp.last.decided": "Napagpasyahan {when}",
  "erp.last.comment": "Komento ng ERP: {text}",
  "erp.last.check": "Tingnan ang status",
- "erp.last.check_tip": "Tinatanong ang ERP kung tinanggap ang huling rebisyon. Walang ipinapadala at walang lock na kinukuha"
+ "erp.last.check_tip": "Tinatanong ang ERP kung tinanggap ang huling rebisyon. Walang ipinapadala at walang lock na kinukuha",
+ "erp_pick.all": "Napili mula sa ERP: {n}",
+ "erp_pick.some": "Napili mula sa ERP: {n} sa {m}. Wala sa modelong ito: {k}",
+ "erp_pick.none": "Wala sa {m} elemento mula sa ERP ang nasa modelong ito",
+ "erp_pick.unkeyed": "Walang elemento ng modelo sa napili, kaya walang ipinapakitang linya ng tantiya ang ERP"
 }
