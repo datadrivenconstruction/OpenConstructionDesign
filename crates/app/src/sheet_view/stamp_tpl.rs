@@ -212,13 +212,19 @@ pub fn apply_stamp(ed: &mut Editor, e: io::StampEdit, ru: bool) -> Result<io::St
     Ok(change)
 }
 
+/// A field's name in the interface language; the field key itself only for an unknown field.
+fn field_word(f: &str, ru: bool) -> String {
+    let key = format!("sheets.stamp_tpl.field.{f}");
+    Some(msg(ru, &key, &[])).filter(|t| *t != key).unwrap_or_else(|| f.to_string())
+}
+
 /// One line of the cell list: number, caption and what the cell shows.
 fn cell_line(i: usize, c: &TplCell, ru: bool) -> String {
     let words = |k: &str| msg(ru, k, &[]);
     let label = io::catalog_word(Some(&words), &c.label);
     let what = match &c.source {
         CellSource::None => tw(ru, "src.none"),
-        CellSource::Field(f) => format!("{}: {f}", tw(ru, "src.field")),
+        CellSource::Field(f) => format!("{}: {}", tw(ru, "src.field"), field_word(f, ru)),
         CellSource::Text(t) => format!(
             "{}: {}",
             tw(ru, "src.text"),
@@ -860,6 +866,16 @@ mod tests {
             assert!(raw.is_empty(), "{lang:?}: raw keys on screen {raw:?}");
             assert!(p.text.iter().any(|t| t == &want), "{lang:?}: no {want:?} in {:?}", p.text);
         }
+    }
+
+    #[test]
+    fn the_cell_list_names_a_field_in_words_not_by_its_key() {
+        let c = TplCell::new(0.0, 0.0, 50.0, 10.0, "", CellSource::Field("name".into()));
+        let line = cell_line(0, &c, false);
+        assert!(!line.ends_with(": name"), "{line}");
+        assert!(line.ends_with(&msg(false, "sheets.stamp_tpl.field.name", &[])), "{line}");
+        let odd = TplCell::new(0.0, 0.0, 50.0, 10.0, "", CellSource::Field("own_field".into()));
+        assert!(cell_line(0, &odd, false).ends_with(": own_field"), "an unknown field keeps its key");
     }
 
     #[test]
