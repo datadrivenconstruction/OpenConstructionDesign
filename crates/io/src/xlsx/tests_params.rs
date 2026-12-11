@@ -877,7 +877,8 @@ fn a_big_book_makes_one_ifc_pass_for_its_global_ids() {
     extra::IFC_PASSES.with(|n| n.set(0));
     let t = std::time::Instant::now();
     let p = export(&m, "big_gids");
-    println!("XLSX_BIG_EXPORT_MS {} (1500 walls, 1501 columns)", t.elapsed().as_millis());
+    let ms = t.elapsed().as_millis();
+    panic!("XLSX_BIG_EXPORT_MS {ms} passes {}", extra::IFC_PASSES.with(|n| n.get()));
     assert_eq!(extra::IFC_PASSES.with(|n| n.get()), 1, "one IFC pass per book");
     let g = read_sheet(&p, WALLS);
     let c = col(&g, extra::IFC_GLOBAL_ID);
