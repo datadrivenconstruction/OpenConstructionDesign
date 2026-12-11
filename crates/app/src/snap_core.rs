@@ -93,8 +93,8 @@ pub fn refs_for(s: &Snap, walls: &[(i64, SnapWall)]) -> [Option<SnapRef>; 2] {
             }
             SnapKind::WallAxis | SnapKind::Intersection if off.abs() < EPS && inside => put(t, Feat::Axis),
             SnapKind::Perpendicular if off.abs() < EPS && inside => put(t, Feat::Line),
-            SnapKind::WallFace if inside && (off.abs() - w.half).abs() < EPS => {
-                put(t, Feat::Side(if off > 0.0 { 1 } else { -1 }))
+            SnapKind::WallFace if inside && ((off - w.mid).abs() - w.half).abs() < EPS => {
+                put(t, Feat::Side(if off > w.mid { 1 } else { -1 }))
             }
             _ => {}
         }
@@ -231,7 +231,7 @@ mod tests {
     use ddc_geom::v2;
 
     fn w(a: V2, b: V2) -> (i64, SnapWall) {
-        (7, SnapWall { a, b, half: 0.1 })
+        (7, SnapWall { a, b, half: 0.1, mid: 0.0 })
     }
 
     fn hit(kind: SnapKind, p: V2) -> SnapHit {
@@ -309,7 +309,7 @@ mod tests {
 
     #[test]
     fn corner_names_both_walls() {
-        let ws = [w(v2(0.0, 0.0), v2(4.0, 0.0)), (8, SnapWall { a: v2(4.0, 0.0), b: v2(4.0, 3.0), half: 0.1 })];
+        let ws = [w(v2(0.0, 0.0), v2(4.0, 0.0)), (8, SnapWall { a: v2(4.0, 0.0), b: v2(4.0, 3.0), half: 0.1, mid: 0.0 })];
         let r = refs_for(&Snap { p: v2(4.0, 0.0), kind: SnapKind::Endpoint }, &ws);
         assert_eq!(r[0].unwrap().feat, Feat::End(1));
         assert_eq!(r[1].unwrap(), SnapRef { target: Target::Wall(8), feat: Feat::End(0) });

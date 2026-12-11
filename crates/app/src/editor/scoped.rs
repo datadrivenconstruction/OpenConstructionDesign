@@ -144,10 +144,10 @@ impl Editor {
     /// Axis box of a straight wall widened by half its thickness (the strip is centred on the
     /// axis) and `PAD`.
     fn wall_box(&self, w: &Wall) -> [f64; 4] {
-        let r = self
-            .type_by_id(w.wall_type)
-            .map_or(0.05, |t| t.thickness() / 2.0)
-            + PAD;
+        // the body lies where its location line and offset put it, not always around the axis
+        let total = self.type_by_id(w.wall_type).map_or(0.1, |t| t.thickness());
+        let off = ddc_model::wall_offset0_or_centred(w.offset0, total);
+        let r = off.abs().max((off + total).abs()) + PAD;
         [
             w.a.x.min(w.b.x) - r,
             w.a.y.min(w.b.y) - r,
@@ -156,14 +156,10 @@ impl Editor {
         ]
     }
 
-    fn snap_wall(&self, w: &Wall) -> SnapWall {
-        SnapWall {
-            a: w.a,
-            b: w.b,
-            half: self
-                .type_by_id(w.wall_type)
-                .map_or(0.0, |t| t.thickness() / 2.0),
-        }
+    /// The wall as the snaps see it: faces where its location line and offset put them.
+    pub(crate) fn snap_wall(&self, w: &Wall) -> SnapWall {
+        let total = self.type_by_id(w.wall_type).map_or(0.0, |t| t.thickness());
+        SnapWall::body(w.a, w.b, total, w.offset0)
     }
 
     /// The scoped reload; false: not applicable, the editor is untouched.

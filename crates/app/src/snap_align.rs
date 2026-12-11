@@ -22,7 +22,7 @@ impl AlignIndex {
     pub fn fingerprint(walls: &[SnapWall]) -> u64 {
         let mut h: u64 = 0xcbf2_9ce4_8422_2325 ^ walls.len() as u64;
         for w in walls {
-            for v in [w.a.x, w.a.y, w.b.x, w.b.y, w.half] {
+            for v in [w.a.x, w.a.y, w.b.x, w.b.y, w.half, w.mid] {
                 h = (h ^ v.to_bits()).wrapping_mul(0x0000_0100_0000_01b3);
             }
         }
@@ -38,10 +38,10 @@ impl AlignIndex {
             out.push((w.a + w.b) * 0.5);
             let len = (w.b - w.a).len();
             if w.half > 0.0 && len > 0.0 {
-                let n = v2(-(w.b - w.a).y / len, (w.b - w.a).x / len) * w.half;
-                for s in [1.0, -1.0] {
-                    out.push(w.a + n * s);
-                    out.push(w.b + n * s);
+                let n = v2(-(w.b - w.a).y / len, (w.b - w.a).x / len);
+                for d in w.faces() {
+                    out.push(w.a + n * d);
+                    out.push(w.b + n * d);
                 }
             }
         }
@@ -151,7 +151,7 @@ mod tests {
         SnapWall {
             a: v2(ax, ay),
             b: v2(bx, by),
-            half: 0.0,
+            half: 0.0, mid: 0.0,
         }
     }
 

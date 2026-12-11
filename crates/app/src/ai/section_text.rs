@@ -21,6 +21,13 @@ fn named(s: &str) -> Option<MemberShape> {
     ddc_geom::member::catalog().into_iter().find(|c| key(c.0) == k).map(|c| c.1)
 }
 
+/// A type name that starts with a catalogue section, `HEB 300 column`: that section. The longest
+/// match wins, so `HEA 1000` is not read as `HEA 100`.
+fn named_in(name: &str) -> Option<MemberShape> {
+    let words: Vec<&str> = name.split_whitespace().collect();
+    (1..=words.len().min(3)).rev().find_map(|n| named(&words[..n].join(" ")))
+}
+
 fn size(f: &J, names: &[&str]) -> Result<String, String> {
     let v = names.iter().find_map(|n| f.get(*n).and_then(J::as_f64));
     let v = v
@@ -80,6 +87,7 @@ pub(super) fn of(name: &str, f: &J) -> Result<String, String> {
     let Some(s) = f["shape"].as_str().or(f["section"].as_str()).map(str::trim) else {
         // a type named after a standard section needs no shape besides it
         return named(name)
+            .or_else(|| named_in(name))
             .map(|s| s.text())
             .ok_or_else(|| format!("a member type needs a shape: {FORMS}"));
     };
@@ -96,6 +104,7 @@ pub(super) fn of(name: &str, f: &J) -> Result<String, String> {
             .as_str()
             .and_then(named)
             .or_else(|| named(name))
+            .or_else(|| named_in(name))
             .map(|s| s.text())
             .ok_or(e),
         Some(Err(e)) => Err(e),
@@ -120,6 +129,11 @@ mod tests {
         }
         assert_eq!(of("HEA 360", &json!({"shape": "H"})).unwrap(), hea);
         assert_eq!(of("HEA 360", &json!({})).unwrap(), hea);
+        // UQ steel_office: {"name": "HEB 300 column", "shape": "H"} was refused for want of h
+        let heb = named("HEB 300").unwrap().text();
+        assert_eq!(of("HEB 300 column", &json!({"shape": "H"})).unwrap(), heb);
+        assert_eq!(of("HEB 300 column", &json!({})).unwrap(), heb);
+        assert!(of("Column", &json!({"shape": "H"})).is_err());
         assert_eq!(of("P", &json!({"shape": "rect 0.1 0.2"})).unwrap(), "rect 0.1 0.2");
         let f = json!({"shape": "rect", "width": 0.1, "height": 0.2});
         assert_eq!(of("P", &f).unwrap(), "rect 0.1 0.2");

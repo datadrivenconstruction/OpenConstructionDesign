@@ -1,0 +1,15 @@
+{
+ "opt.wall_line": "위치 선",
+ "opt.wall_line.left": "왼쪽 면",
+ "opt.wall_line.centre": "중심",
+ "opt.wall_line.right": "오른쪽 면",
+ "opt.wall_line.tip": "그린 점이 벽의 어느 선을 따르는지",
+ "opt.wall_offset": "오프셋",
+ "opt.wall_offset.tip": "위치 선에서 벽의 옆 이동(왼쪽이 양수)",
+ "opt.wall_chain": "연속",
+ "opt.wall_chain.tip": "각 벽은 이전 벽의 끝에서 시작",
+ "opt.wall_line.left.short": "왼쪽",
+ "opt.wall_line.centre.short": "중심",
+ "opt.wall_line.right.short": "오른쪽",
+ "opt.wall_more": "벽 추가 옵션 (오프셋, 연속)"
+}

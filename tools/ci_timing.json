@@ -1,5 +1,5 @@
 {
- "source": "gate 47493904600, jobs test ddc-app 1/6..6/6",
+ "source": "gate 48598163120, jobs test ddc-app 1/6..6/6",
  "ddc-app": {
   "ai_limits_commands": {
    "s": 3,
@@ -7,42 +7,42 @@
   },
   "aifam_eval": {
    "s": 0,
-   "tests": 5
+   "tests": 4
   },
   "app_ai_a": {
-   "s": 34,
+   "s": 28,
    "tests": 6
   },
   "app_ai_c": {
-   "s": 319,
-   "tests": 21
+   "s": 474,
+   "tests": 84
   },
   "app_ai_d": {
-   "s": 98,
+   "s": 104,
    "tests": 31
   },
   "app_ai_e": {
-   "s": 111,
-   "tests": 49
+   "s": 70,
+   "tests": 78
   },
   "app_ai_f": {
-   "s": 54,
-   "tests": 71
+   "s": 94,
+   "tests": 93
   },
   "app_ai_g": {
-   "s": 125,
-   "tests": 61
+   "s": 196,
+   "tests": 223
   },
   "app_e2e_a": {
-   "s": 37,
+   "s": 43,
    "tests": 43
   },
   "app_e2e_b": {
-   "s": 423,
+   "s": 432,
    "tests": 62
   },
   "app_e2e_c": {
-   "s": 35,
+   "s": 33,
    "tests": 37
   },
   "big_bodies": {
@@ -78,15 +78,15 @@
    "tests": 2
   },
   "e2e_ai_checkpoints": {
-   "s": 49,
-   "tests": 5
+   "s": 51,
+   "tests": 6
   },
   "e2e_ai_erp_brief": {
    "s": 0,
    "tests": 1
   },
   "e2e_ai_flow": {
-   "s": 24,
+   "s": 17,
    "tests": 24
   },
   "e2e_ai_invariants": {
@@ -102,11 +102,11 @@
    "tests": 1
   },
   "e2e_ai_project": {
-   "s": 14,
-   "tests": 1
+   "s": 0,
+   "tests": 0
   },
   "e2e_ai_script": {
-   "s": 7,
+   "s": 5,
    "tests": 9
   },
   "e2e_ai_stepped": {
@@ -118,7 +118,7 @@
    "tests": 0
   },
   "e2e_ix_scripts": {
-   "s": 6,
+   "s": 5,
    "tests": 2
   },
   "fuzz_units": {
@@ -126,35 +126,35 @@
    "tests": 0
   },
   "joints_all": {
-   "s": 2,
+   "s": 3,
    "tests": 1
   },
   "lib:ai": {
-   "s": 479,
-   "tests": 1350
+   "s": 493,
+   "tests": 1547
   },
   "lib:ai_eval": {
-   "s": 74,
+   "s": 110,
    "tests": 102
   },
   "lib:rest": {
-   "s": 856,
-   "tests": 3692
+   "s": 1240,
+   "tests": 3904
   },
   "lib:shell": {
-   "s": 420,
-   "tests": 1050
+   "s": 316,
+   "tests": 1078
   },
   "lib:tools": {
-   "s": 141,
-   "tests": 354
+   "s": 121,
+   "tests": 376
   },
   "link_erp": {
    "s": 2,
    "tests": 3
   },
   "link_erp_revisions": {
-   "s": 13,
+   "s": 15,
    "tests": 1
   },
   "link_live": {
@@ -162,23 +162,27 @@
    "tests": 0
   },
   "offscreen_3d": {
-   "s": 9,
+   "s": 10,
    "tests": 1
   },
   "qa_app_input": {
-   "s": 1,
-   "tests": 8
+   "s": 3,
+   "tests": 10
+  },
+  "release_budgets": {
+   "s": 0,
+   "tests": 0
   },
   "session_teardown": {
    "s": 1,
    "tests": 1
   },
   "view_only_reads": {
-   "s": 2,
+   "s": 1,
    "tests": 1
   },
   "web_draft": {
-   "s": 21,
+   "s": 20,
    "tests": 3
   },
   "web_draft_undo": {

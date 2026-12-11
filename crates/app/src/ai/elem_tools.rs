@@ -22,10 +22,38 @@ pub(super) fn bad_id(n: &str) -> String {
     format!("bad id: {}; after the colon give a whole number such as wall:12, or nK such as n1 for an element of this plan", fmt::text(n))
 }
 
+const LEVEL_NOT_ELEM: &str = "a level is not an element: rename it or change its elevation with edit_level {level, name, elevation} (load_tools [\"shape\"] if it is not offered)";
+
+fn is_level_word(w: &str) -> bool {
+    matches!(w.to_lowercase().as_str(), "level" | "levels" | "storey" | "storeys" | "story" | "floor_level")
+}
+
+/// `elem_set` on `level:2` with Name or Elevation: the same change as `edit_level`.
+fn level_edit(a: &J) -> Option<Result<J, String>> {
+    let (word, n) = a["ref"].as_str()?.split_once(':')?;
+    if !is_level_word(word.trim()) {
+        return None;
+    }
+    let value = a["value"].as_str().map(str::trim).unwrap_or("");
+    let mut out = json!({"level": format!("level:{}", n.trim()), "title": a["title"].as_str().unwrap_or("Edit level"), "why": a["why"]});
+    match a["name"].as_str().map(|x| x.trim().to_lowercase()).as_deref() {
+        Some("name" | "level name") => out["name"] = json!(value),
+        Some("elevation") => match value.trim_end_matches('m').trim().parse::<f64>() {
+            Ok(v) => out["elevation"] = json!(v),
+            Err(_) => return Some(Err("elevation of a level is metres such as 3.0".into())),
+        },
+        _ => return Some(Err(LEVEL_NOT_ELEM.into())),
+    }
+    Some(Ok(out))
+}
+
 pub(super) fn elem_of(c: &Core, a: &J) -> Result<(&'static Family, i64), String> {
     let text = a["ref"].as_str().ok_or("ref must be text such as wall:12")?.trim();
     let (word, n) = text.split_once(':').ok_or("ref must be table:id such as wall:12")?;
     let word = word.trim();
+    if is_level_word(word) {
+        return Err(LEVEL_NOT_ELEM.into());
+    }
     let f = by_table(word)
         .or_else(|| crate::elem::doc_family(word))
         .or_else(|| norm_cat(word).and_then(|c| by_table(table_of(c))))
@@ -55,9 +83,31 @@ fn list(c: &Core, f: &Family, id: i64) -> Result<Vec<ParamRow>, String> {
     }
 }
 
+/// `elem_describe` on `level:2`: the level and how it is changed.
+fn level_facts(c: &Core, a: &J) -> Option<Result<J, String>> {
+    let (word, n) = a["ref"].as_str()?.split_once(':')?;
+    if !matches!(word.trim().to_lowercase().as_str(), "level" | "storey" | "story") {
+        return None;
+    }
+    let id = n.trim().parse::<i64>().ok();
+    let hit = c.ed.levels().into_iter().find(|l| Some(l.0) == id);
+    Some(match hit {
+        Some((id, name, z)) => Ok(json!({"ref": format!("level:{id}"), "name": fmt::text(&name), "elevation": z,
+            "edit": "edit_level {level, name, elevation} (load_tools [\"shape\"] if it is not offered)"})),
+        None => Err(format!("no level {}; list_levels shows them", fmt::text(n))),
+    })
+}
+
 pub fn elem_describe(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     if let Some(w) = super::mep_net_tools::system_of(a) {
         return super::mep_net_tools::describe(c, w?, cx);
+    }
+    if let Some(v) = level_facts(c, a) {
+        let mut o = Out::new(c.max_chars);
+        for (k, x) in v?.as_object().into_iter().flatten() {
+            o.put(k, x);
+        }
+        return Ok(o.finish().into());
     }
     let (f, id) = elem_of(c, a)?;
     let rows = list(c, f, id)?;
@@ -125,6 +175,9 @@ fn scope_of(a: &J) -> Result<TypeScope, String> {
 pub fn elem_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     if let Some(w) = super::mep_net_tools::system_of(a) {
         return super::mep_net_tools::set(c, a, w?, cx);
+    }
+    if let Some(args) = level_edit(a) {
+        return super::modify_cmds::edit_level(c, &args?, cx);
     }
     let (f, id) = elem_of(c, a)?;
     let mut name = a["name"].as_str().ok_or("name must be text")?.trim().to_string();

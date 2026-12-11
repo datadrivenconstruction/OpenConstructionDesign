@@ -10,7 +10,7 @@ use crate::opening_tool::{
     snap_along, symbol, validate, Flip, HostWall, Kind, OpOutcome, OpeningTool, OpeningType,
     PlaceError, Placed, Preview, Symbol,
 };
-use crate::snap::{closest_on_segment, dot, SnapWall};
+use crate::snap::{closest_on_segment, dot};
 use crate::status::Severity;
 use crate::units::Units;
 use crate::wall_tool::{Event, Key, Mode, Outcome, WallTool};
@@ -44,6 +44,8 @@ pub mod structx;
 #[cfg(test)]
 mod addcommit;
 pub(crate) mod scoped;
+#[cfg(test)]
+mod wall_off_tests;
 mod scoped_more;
 #[cfg(test)]
 mod import_steps;
@@ -55,6 +57,47 @@ pub struct WallType {
     pub id: i64,
     pub name: String,
     pub layers: Vec<f64>,
+}
+
+/// Location line of a wall being drawn.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum WallLine {
+    #[default]
+    Centre,
+    /// The axis is the left face (looking from a to b): the body lies to the right.
+    Left,
+    Right,
+}
+
+impl WallLine {
+    pub const ALL: [WallLine; 3] = [WallLine::Left, WallLine::Centre, WallLine::Right];
+
+    /// `offset0` of a wall of total thickness `t`; None is the centred wall.
+    pub fn offset0(self, t: f64, shift: f64) -> Option<f64> {
+        let base = match self {
+            WallLine::Centre => -t / 2.0,
+            WallLine::Left => -t,
+            WallLine::Right => 0.0,
+        };
+        (self != WallLine::Centre || shift != 0.0).then_some(base + shift)
+    }
+
+    pub fn key(self) -> &'static str {
+        match self {
+            WallLine::Left => "opt.wall_line.left",
+            WallLine::Centre => "opt.wall_line.centre",
+            WallLine::Right => "opt.wall_line.right",
+        }
+    }
+
+    /// Short label of the option-bar combo; the tooltip carries the full name (`key`).
+    pub fn short_key(self) -> &'static str {
+        match self {
+            WallLine::Left => "opt.wall_line.left.short",
+            WallLine::Centre => "opt.wall_line.centre.short",
+            WallLine::Right => "opt.wall_line.right.short",
+        }
+    }
 }
 
 impl WallType {
@@ -83,6 +126,8 @@ pub struct Wall {
     pub base: Option<Vec<(f64, f64)>>,
     /// Lean and taper the geometry uses (plain under a top profile).
     pub lean: ddc_geom::wall_lean::Lean,
+    /// Stored offset of the right face from the axis; None is the centred wall.
+    pub offset0: Option<f64>,
 }
 
 #[derive(Clone, Debug)]
@@ -258,6 +303,10 @@ pub struct Editor {
     pub level: i64,
     pub types: Vec<WallType>,
     pub current_type: usize,
+    /// Which line of the wall the drawn points are: centre or one of the two faces.
+    pub wall_line: WallLine,
+    /// Sideways shift of the drawn wall from the location line, m (positive to the left of a to b).
+    pub wall_offset: f64,
     pub height: f64,
     pub tool: WallTool,
     pub walls: Vec<Wall>,
@@ -505,6 +554,8 @@ impl Editor {
             level,
             types: vec![],
             current_type: 1,
+            wall_line: WallLine::Centre,
+            wall_offset: 0.0,
             height: 3.0,
             tool: WallTool::new(),
             walls: vec![],
@@ -771,13 +822,7 @@ impl Editor {
         self.tool.walls = self
             .walls
             .iter()
-            .map(|w| SnapWall {
-                a: w.a,
-                b: w.b,
-                half: self
-                    .type_by_id(w.wall_type)
-                    .map_or(0.0, |t| t.thickness() / 2.0),
-            })
+            .map(|w| self.snap_wall(w))
             .collect();
         let mut strips = self.strips(&self.walls);
         let cut_rel = crate::plan_range::range(self).cut;
@@ -1283,9 +1328,9 @@ impl Editor {
         }
     }
 
-    fn strip_of(&self, wtype: i64, a: V2, b: V2, base: f64, height: f64) -> Strip {
+    fn strip_of(&self, wtype: i64, a: V2, b: V2, base: f64, height: f64, off0: Option<f64>) -> Strip {
         let flags = self.model.wall_layer_flags(wtype).unwrap_or_default();
-        self.strip_flags(&flags, wtype, a, b, base, height)
+        self.strip_flags(&flags, wtype, a, b, base, height, off0)
     }
 
     /// Strips of `ws`: the layer flags are read once per wall type, not once per wall.
@@ -1296,7 +1341,7 @@ impl Editor {
                 let f = flags.entry(w.wall_type).or_insert_with(|| {
                     self.model.wall_layer_flags(w.wall_type).unwrap_or_default()
                 });
-                self.strip_flags(f, w.wall_type, w.a, w.b, w.base_offset, w.height)
+                self.strip_flags(f, w.wall_type, w.a, w.b, w.base_offset, w.height, w.offset0)
             })
             .collect()
     }
@@ -1309,6 +1354,7 @@ impl Editor {
         b: V2,
         base: f64,
         height: f64,
+        off0: Option<f64>,
     ) -> Strip {
         let layers: Vec<Layer> = self
             .type_by_id(wtype)
@@ -1324,14 +1370,14 @@ impl Editor {
             a,
             b,
             layers,
-            offset0: -total / 2.0,
+            offset0: ddc_model::wall_offset0_or_centred(off0, total),
             base,
             height,
         }
     }
 
     fn strip(&self, w: &Wall) -> Strip {
-        self.strip_of(w.wall_type, w.a, w.b, w.base_offset, w.height)
+        self.strip_of(w.wall_type, w.a, w.b, w.base_offset, w.height, w.offset0)
     }
 
     /// Wall joint edits (in `walls` order).
@@ -1440,9 +1486,11 @@ impl Editor {
                     .any(|&x| (closest_on_segment(x, a, b).0 - x).len() < 1.0)
             })
         };
+        // the draft lies where the wall will: on the chosen location line and offset
+        let draft_off0 = self.wall_line.offset0(t.thickness(), self.wall_offset);
         let mut strips: Vec<Strip> = draft
             .iter()
-            .map(|&(a, b)| self.strip_of(t.id, a, b, 0.0, self.height))
+            .map(|&(a, b)| self.strip_of(t.id, a, b, 0.0, self.height, draft_off0))
             .collect();
         let n = strips.len();
         let mut bulges = vec![0.0; n];
@@ -1561,6 +1609,7 @@ impl Editor {
                 Err(e) => refused = Some(e.to_string()),
             }
         }
+        let off0 = self.current_type().and_then(|t| self.wall_line.offset0(t.thickness(), self.wall_offset));
         let g = Gesture {
             bulges: vec![],
             specs: segs
@@ -1572,7 +1621,7 @@ impl Editor {
                     base_offset: 0.0,
                     height,
                     wall_type,
-                    offset0: None,
+                    offset0: off0,
                 })
                 .collect(),
         };
@@ -2755,7 +2804,7 @@ fn opening_row(r: &rusqlite::Row) -> rusqlite::Result<Placed> {
 const WALL_SQL: &str = "SELECT w.id, w.wtype, w.ax, w.ay, w.bx, w.by, w.height, w.bulge, \
      COALESCE((SELECT SUM(plan_area) FROM wall_qty q WHERE q.wall=w.id),0), \
      COALESCE((SELECT SUM(volume) FROM wall_qty q WHERE q.wall=w.id),0), w.top_profile, \
-     w.base_offset, w.lean, w.top_scale FROM wall w";
+     w.base_offset, w.lean, w.top_scale, w.offset0 FROM wall w";
 
 fn wall_row(r: &rusqlite::Row) -> rusqlite::Result<Wall> {
     let top: Option<Vec<(f64, f64)>> = r
@@ -2782,6 +2831,7 @@ fn wall_row(r: &rusqlite::Row) -> rusqlite::Result<Wall> {
         volume: r.get(9)?,
         top,
         base: None,
+        offset0: r.get(14)?,
     })
 }
 

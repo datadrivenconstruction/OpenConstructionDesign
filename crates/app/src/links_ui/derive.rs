@@ -69,17 +69,18 @@ pub fn snap_walls(
         let (x, y) = xf.apply2(p.0, p.1);
         v2(x, y)
     };
-    let mut out: Vec<SnapWall> = walls
-        .iter()
-        .filter(|w| w.z0 <= z && z <= w.z1)
-        .map(|w| SnapWall {
-            a: to(w.a),
-            b: to(w.b),
-            half: w.half,
-        })
-        .collect();
+    let mut out: Vec<SnapWall> = vec![];
+    for w in walls.iter().filter(|w| w.z0 <= z && z <= w.z1) {
+        let (a, b) = (to(w.a), to(w.b));
+        if w.bulge != 0.0 {
+            // the chord is not on an arc wall: only its true ends snap, no axis, middle or faces
+            out.extend([a, b].map(|p| SnapWall { a: p, b: p, half: 0.0, mid: 0.0 }));
+        } else {
+            out.push(SnapWall { a, b, half: w.half, mid: w.mid });
+        }
+    }
     if lines.len() <= MAX_LINE_SNAPS {
-        out.extend(lines.iter().map(|&(a, b)| SnapWall { a, b, half: 0.0 }));
+        out.extend(lines.iter().map(|&(a, b)| SnapWall { a, b, half: 0.0, mid: 0.0 }));
     }
     out
 }

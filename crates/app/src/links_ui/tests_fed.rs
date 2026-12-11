@@ -4,6 +4,7 @@
 //! own render sources (host edits leave link groups alone, moves only rewrite matrices).
 
 use super::*;
+use ddc_geom::v2;
 use crate::modify_tools::tests::walls;
 use ddc_model::links::Body;
 use std::path::Path;
@@ -421,4 +422,89 @@ fn big_link_plan_is_cut_off_the_ui_thread() {
     assert!(ld.key.is_some() && ld.plan_job.is_none());
     assert!(!ld.plan.is_empty(), "the lines arrive");
     a.links = st;
+}
+
+/// A link model with a wall whose left face is on the axis (body at y in [-t, 0]), a centred one
+/// 10 m further and an arc wall; the last two only when `arc` is set.
+fn offset_link(arc: bool) -> (Editor, f64) {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let t = ed.current_type().unwrap().thickness();
+    let (level, wall_type) = (ed.level, ed.current_type().unwrap().id);
+    let spec = move |y: f64, off: Option<f64>| ddc_model::WallSpec {
+        a: (0.0, y),
+        b: (6.0, y),
+        level,
+        base_offset: 0.0,
+        height: 3.0,
+        wall_type,
+        offset0: off,
+    };
+    if arc {
+        ed.model.add_arc_wall(&spec(20.0, None), 0.5).unwrap();
+    } else {
+        ed.model.add_wall(&spec(0.0, Some(-t))).unwrap();
+        ed.model.add_wall(&spec(10.0, None)).unwrap();
+    }
+    (ed, t)
+}
+
+fn built(ed: Editor) -> load::LinkData {
+    let mut ed = ed;
+    load::build(std::mem::replace(&mut ed.model, Model::open(":memory:").unwrap())).unwrap()
+}
+
+/// A linked wall keeps its location line: the body centre across the axis comes with the load and
+/// the snap faces lie on the offset body, not at +-t/2.
+#[test]
+fn a_linked_wall_snaps_on_the_faces_of_its_offset_body() {
+    let (ed, t) = offset_link(false);
+    let d = built(ed);
+    assert_eq!(d.walls.len(), 2);
+    assert!((d.walls[0].mid + t / 2.0).abs() < 1e-9, "offset wall: {:?}", d.walls[0]);
+    assert!(d.walls[1].mid.abs() < 1e-9, "centred wall: {:?}", d.walls[1]);
+    let xf = Transform { dx: 10.0, dy: 20.0, ..Default::default() };
+    let snaps = derive::snap_walls(&d.walls, &[], &xf, PLAN_CUT);
+    assert_eq!(snaps.len(), 2);
+    let (off, mid) = (snaps[0].faces(), snaps[1].faces());
+    assert!(off[0].abs() < 1e-9 && (off[1] + t).abs() < 1e-9, "faces {off:?}");
+    assert!((mid[0] - t / 2.0).abs() < 1e-9 && (mid[1] + t / 2.0).abs() < 1e-9, "faces {mid:?}");
+    // the candidates of the snap code offer the far face of the offset wall
+    let ctx = crate::snap::SnapCtx { walls: &snaps, draft: &[], from: None, grid: 0.0, radius: 0.05 };
+    let at = v2(13.0, 20.0 - t + 0.01);
+    let face = crate::snap::candidates(&ctx, at)
+        .into_iter()
+        .find(|s| s.kind == crate::snap::SnapKind::WallFace)
+        .expect("the far face is offered");
+    assert!((face.p - v2(13.0, 20.0 - t)).len() < 1e-9, "{:?}", face.p);
+}
+
+/// An arc wall of a link is not a chord: only its true ends snap, no axis, middle or faces.
+#[test]
+fn a_linked_arc_wall_offers_only_its_ends() {
+    let (ed, _) = offset_link(true);
+    let d = built(ed);
+    assert_eq!(d.walls.len(), 1);
+    assert!(d.walls[0].bulge != 0.0, "{:?}", d.walls[0]);
+    let snaps = derive::snap_walls(&d.walls, &[], &Transform::default(), PLAN_CUT);
+    assert_eq!(snaps.len(), 2, "one per end");
+    assert!(snaps.iter().all(|s| s.a == s.b && s.half == 0.0), "{snaps:?}");
+    let ends: Vec<_> = snaps.iter().map(|s| (s.a.x, s.a.y)).collect();
+    assert!(ends.contains(&(0.0, 20.0)) && ends.contains(&(6.0, 20.0)), "{ends:?}");
+}
+
+/// The cache keeps the location line and the arc: a hit gives the same walls as the import.
+#[test]
+fn the_link_cache_keeps_the_location_line_and_the_arc() {
+    let (ed, _) = offset_link(false);
+    let (ed2, _) = offset_link(false);
+    let d = built(ed);
+    let dir = tmp("wall-mid");
+    let src = dir.join("src.ifc");
+    std::fs::write(&src, b"x").unwrap();
+    let key = cache::Key { hash: "ab".repeat(32), importer: 7 };
+    cache::write(&dir.join("c"), &src, &key, &ed2.model, &d.elems, &d.walls, d.levels).unwrap();
+    let got = cache::read(&dir.join("c"), &key).expect("a hit");
+    assert_eq!(got.walls, d.walls);
+    assert!(got.walls[0].mid != 0.0, "{:?}", got.walls[0]);
+    let _ = std::fs::remove_dir_all(&dir);
 }

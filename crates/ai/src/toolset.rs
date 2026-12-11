@@ -28,6 +28,9 @@ pub struct Group {
     pub name: String,
     pub about: String,
     pub tools: Vec<String>,
+    /// Loaded only tool by tool (`load_tools {"tools": [..]}`, or by calling one), never as a
+    /// whole: rare tools cost the request nothing until one is wanted.
+    pub on_demand: bool,
 }
 
 struct Intent {
@@ -74,6 +77,7 @@ fn data() -> &'static Data {
                     name: g["name"].as_str().unwrap_or_default().to_string(),
                     about: g["about"].as_str().unwrap_or_default().to_string(),
                     tools: strings(&g["tools"]),
+                    on_demand: g["on_demand"].as_bool().unwrap_or(false),
                 })
                 .collect(),
             intents: list("intents")
@@ -170,6 +174,19 @@ pub fn active_groups() -> Vec<&'static Group> {
     groups().iter().filter(|g| g.tools.iter().any(|t| tool_on(t))).collect()
 }
 
+/// The active groups `load_tools` and the request's words can load whole; all of them loaded
+/// make the dearest request.
+pub fn bulk_groups() -> Vec<&'static Group> {
+    active_groups().into_iter().filter(|g| !g.on_demand).collect()
+}
+
+/// What a call of `tool` adds to the loaded set: its group, or the tool alone when its group
+/// loads tool by tool.
+pub fn loads_with(tool: &str) -> Option<&'static str> {
+    let g = groups().iter().find(|g| g.tools.iter().any(|t| t == tool))?;
+    Some(if g.on_demand { g.tools.iter().find(|t| *t == tool)?.as_str() } else { g.name.as_str() })
+}
+
 /// The system prompt: `{gen}` lines only with the generator tools, `{nogen}` lines only without.
 pub fn system_text(raw: &str, on: bool) -> String {
     let (keep, drop) = if on { ("{gen}", "{nogen}") } else { ("{nogen}", "{gen}") };
@@ -217,7 +234,7 @@ pub(crate) fn at_word_start(text: &str, word: &str) -> bool {
 pub fn intent_groups(text: &str) -> BTreeSet<&'static str> {
     let t = text.to_lowercase();
     let mut out = BTreeSet::new();
-    let active = active_groups();
+    let active = bulk_groups();
     let gen = generator_tools();
     for i in &data().intents {
         if i.nogen && gen {
@@ -316,17 +333,28 @@ fn load_tools_schema(mode: Mode, images: bool) -> ToolSchema {
             .iter()
             .any(|s| g.tools.iter().any(|t| t == s.name) && catalog::allowed(s, mode, images) && tool_on(s.name))
     };
-    let groups: Vec<&Group> = active_groups().into_iter().filter(usable).collect();
+    let groups: Vec<&Group> = bulk_groups().into_iter().filter(usable).collect();
     let names: Vec<&str> = groups.iter().map(|g| g.name.as_str()).collect();
     let about: Vec<String> = groups
         .iter()
         .map(|g| format!("{} ({})", g.name, g.about))
         .collect();
+    let rare: Vec<String> = active_groups()
+        .into_iter()
+        .filter(|g| g.on_demand)
+        .filter(usable)
+        .map(|g| format!("{} ({})", g.name, g.about))
+        .collect();
+    let rare = if rare.is_empty() {
+        String::new()
+    } else {
+        format!(" Rarer tools load one by one under tools; help <group> names them: {}.", rare.join("; "))
+    };
     ToolSchema {
         name: LOAD_TOOLS.to_string(),
         description: format!(
             "Add tool groups for the rest of the chat; their tools come with the next step. \
-             Choose by the task, in any language: {}.",
+             Choose by the task, in any language: {}.{rare}",
             about.join("; ")
         ),
         input_schema: json!({
@@ -513,8 +541,12 @@ fn group_answer(t: &str, mode: Mode, images: bool) -> Option<ToolOutcome> {
         .filter(|s| catalog::allowed(s, mode, images) && tool_on(s.name))
         .map(|s| format!("{}: {}", s.name, short(s.summary)))
         .collect();
-    let out = json!({"group": g.name, "about": g.about, "tools": tools,
-                     "next": format!("load_tools {{\"groups\": [\"{}\"]}} to call them; help <tool> for its fields", g.name)});
+    let next = if g.on_demand {
+        "load_tools {\"tools\": [\"<tool>\"]} to call one; help <tool> for its fields".to_string()
+    } else {
+        format!("load_tools {{\"groups\": [\"{}\"]}} to call them; help <tool> for its fields", g.name)
+    };
+    let out = json!({"group": g.name, "about": g.about, "tools": tools, "next": next});
     Some(ToolOutcome::ok(out.to_string()))
 }
 
@@ -631,7 +663,7 @@ pub fn meta_call(
         return err("the arguments are not valid JSON");
     };
     if name == LOAD_TOOLS {
-        let active = active_groups();
+        let active = bulk_groups();
         let known: Vec<&str> = active.iter().map(|g| g.name.as_str()).collect();
         let singles: Vec<&str> = a["tools"].as_array().into_iter().flatten().filter_map(J::as_str).collect();
         let none = Vec::new();
@@ -654,6 +686,10 @@ pub fn meta_call(
         }
         for g in list {
             let Some(grp) = g.as_str().and_then(|n| active.iter().copied().find(|x| x.name == n)) else {
+                if let Some(od) = active_groups().into_iter().find(|x| x.on_demand && Some(x.name.as_str()) == g.as_str()) {
+                    let names: Vec<&str> = od.tools.iter().map(String::as_str).filter(|t| tool_on(t)).collect();
+                    return err(format!("{} loads tool by tool: tools: [{}]", od.name, names.join(", ")));
+                }
                 return err(format!("unknown group {g}; known: {}", known.join(", ")));
             };
             if loaded.insert(grp.name.clone()) {
