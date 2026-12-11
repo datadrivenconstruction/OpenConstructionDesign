@@ -8,25 +8,49 @@ use ddc_model::Din277;
 use egui::{Color32, Sense};
 
 const SWATCH: f32 = 12.0;
-const CARD_W: f32 = 300.0;
-/// Room kept for the area at the end of a row; a longer name is cut short.
+pub const CARD_W: f32 = 300.0;
+/// Room kept for the area at the end of a row; a longer name wraps.
 const VALUE_W: f32 = 88.0;
 const EDGE: f32 = 10.0;
+
+/// The part of the plan's free `rect` beside the legend's column (right, or left in RTL): a fit
+/// frames the model there, so the legend covers no room.
+pub fn beside_legend(rect: egui::Rect, rtl: bool) -> egui::Rect {
+    let w = (CARD_W + 2.0 * EDGE).min(rect.width() * 0.5);
+    if rtl {
+        egui::Rect::from_min_max(egui::pos2(rect.min.x + w, rect.min.y), rect.max)
+    } else {
+        egui::Rect::from_min_max(rect.min, egui::pos2(rect.max.x - w, rect.max.y))
+    }
+}
+
+/// Top-left corner of a legend of `size` in `pane`: the top right (top left in RTL), moved clear
+/// of the floating bars in `taken`, such as the one over the selection.
+pub fn anchor(pane: egui::Rect, size: egui::Vec2, rtl: bool, taken: &[egui::Rect]) -> egui::Pos2 {
+    let inner = pane.shrink(EDGE);
+    let x = if rtl { inner.min.x } else { inner.max.x - size.x };
+    let want = egui::pos2(x, inner.min.y);
+    crate::keep_clear::spot(want, size, inner, taken).unwrap_or(want)
+}
 
 /// Draws the legend at the top right of `rect` while the level is an area plan.
 pub fn legend(ui: &egui::Ui, ed: &mut Editor, rect: egui::Rect, t: &Tokens) {
     let Some(a) = ed.area_plan.clone() else {
         return;
     };
+    let id = ui.id().with("area_plan.legend");
+    let size = ui.ctx().data(|d| d.get_temp::<egui::Vec2>(id.with("size"))).unwrap_or(egui::vec2(CARD_W, 360.0));
+    let marks = crate::keep_clear::marks(ui.ctx());
+    let taken = crate::keep_clear::of(&marks, &[crate::keep_clear::Mark::Row], rect);
+    let at = anchor(rect, size, ddc_ui::i18n::rtl(), &taken);
     let units = ed.tool.units;
     let area = |v: f64| crate::units::fmt_area_in(v, units);
     let picked = ed.selected_rooms().len();
     let mut give: Option<Option<Din277>> = None;
     let mut draw = false;
-    egui::Area::new(ui.id().with("area_plan.legend"))
+    let shown = egui::Area::new(id)
         .order(ddc_ui::z::Z::Canvas.order())
-        .pivot(egui::Align2::RIGHT_TOP)
-        .fixed_pos(rect.right_top() + egui::vec2(-EDGE, EDGE))
+        .fixed_pos(at)
         .show(ui.ctx(), |ui| {
             egui::Frame::popup(ui.style()).show(ui, |ui| {
                 ui.set_width(CARD_W);
@@ -88,6 +112,7 @@ pub fn legend(ui: &egui::Ui, ed: &mut Editor, rect: egui::Rect, t: &Tokens) {
                 }
             });
         });
+    ui.ctx().data_mut(|d| d.insert_temp(id.with("size"), shown.response.rect.size()));
     if draw {
         crate::tools::arm(ed, crate::tools::Kind::RoomSep, ddc_ui::i18n::current());
     }
@@ -98,12 +123,134 @@ pub fn legend(ui: &egui::Ui, ed: &mut Editor, rect: egui::Rect, t: &Tokens) {
     }
 }
 
-/// A row's name in the room the area leaves, cut short with its full text on hover.
+/// A row's name in the room the area leaves, wrapped onto a second line when longer.
 fn name(ui: &mut egui::Ui, text: String) {
     let w = (ui.available_width() - VALUE_W).max(SWATCH);
     let h = ui.spacing().interact_size.y;
-    ui.allocate_ui_with_layout(egui::vec2(w, h), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+    ui.allocate_ui_with_layout(egui::vec2(w, h), egui::Layout::top_down(egui::Align::Min), |ui| {
         ui.set_width(w);
-        ui.add(egui::Label::new(text).truncate());
+        ui.add(egui::Label::new(text).wrap());
     });
+}
+
+/// "NUF2" as "NUF 2": the code DIN 277 prints, the same in every language.
+fn code(c: Din277) -> String {
+    let k = c.key();
+    match k.find(|ch: char| ch.is_ascii_digit()) {
+        Some(i) => format!("{} {}", &k[..i], &k[i..]),
+        None => k.to_string(),
+    }
+}
+
+/// The room's DIN 277 category in its Properties: a dropdown of the codes, "-" for none; a pick
+/// is the legend's `set` op on this room, one undo step.
+pub fn room_category(ui: &mut egui::Ui, ed: &mut Editor, room: i64) {
+    let cur = ed.model.area_category(room).ok().flatten();
+    let mut items = vec!["-".to_string()];
+    items.extend(Din277::ALL.iter().map(|c| code(*c)));
+    let refs: Vec<&str> = items.iter().map(String::as_str).collect();
+    let mut sel = cur.map_or(0, |c| c.index() + 1);
+    crate::ui_kit::group_title(ui, &crate::tr("area_plan.title", &[]));
+    let mut changed = false;
+    crate::ui_kit::props(ui, "room_din277", |ui| {
+        let label = crate::tr("area_plan.col.category", &[]);
+        changed = crate::ui_kit::kv_dropdown(ui, &label, ("room_din277", room), &mut sel, &refs).changed();
+    });
+    if changed {
+        let cat = sel.checked_sub(1).and_then(|i| Din277::ALL.get(i).copied());
+        if cat != cur {
+            if let Err(e) = ed.set_rooms_category(&[room], cat) {
+                ed.status = Some(e.to_string());
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use egui::{pos2, vec2, Rect};
+
+    const PANE: Rect = Rect { min: egui::Pos2 { x: 0.0, y: 0.0 }, max: egui::Pos2 { x: 1000.0, y: 700.0 } };
+
+    #[test]
+    fn the_legend_steps_out_from_under_the_selection_bar() {
+        let size = vec2(CARD_W, 300.0);
+        let bar = Rect::from_min_max(pos2(450.0, 8.0), pos2(900.0, 56.0));
+        let at = anchor(PANE, size, false, &[bar]);
+        let r = Rect::from_min_size(at, size);
+        assert!(!r.intersects(bar), "{r:?} under the bar {bar:?}");
+        assert!(PANE.contains_rect(r), "{r:?}");
+        let free = anchor(PANE, size, false, &[]);
+        assert!((free.x + CARD_W - (PANE.max.x - EDGE)).abs() < 0.5 && (free.y - EDGE).abs() < 0.5, "{free:?}");
+    }
+
+    #[test]
+    fn in_rtl_the_legend_and_its_column_are_on_the_left() {
+        let size = vec2(CARD_W, 300.0);
+        assert!((anchor(PANE, size, true, &[]).x - EDGE).abs() < 0.5);
+        let b = beside_legend(PANE, true);
+        assert!(b.min.x >= CARD_W + EDGE && b.max.x == PANE.max.x, "{b:?}");
+        let b = beside_legend(PANE, false);
+        assert!(b.max.x <= PANE.max.x - CARD_W - EDGE && b.min.x == 0.0, "{b:?}");
+    }
+
+    /// A fit on an area plan leaves the legend's column free: no room under the legend.
+    #[test]
+    fn a_fit_on_an_area_plan_keeps_the_model_beside_the_legend() {
+        let (mut ed, _) = crate::editor::area_plan::tests::boxed();
+        ed.toggle_area_plan().unwrap();
+        let mut pv = crate::plan_view::PlanView::default();
+        let rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(1200.0, 800.0));
+        assert!(pv.fit_visible(&ed, rect));
+        let right = pv.screen_at(rect, ddc_geom::v2(6.0, 4.0)).x;
+        assert!(right <= rect.max.x - CARD_W - EDGE, "the model reaches x={right} under the legend");
+    }
+
+    fn elided(s: &egui::Shape, out: &mut Vec<String>) {
+        match s {
+            egui::Shape::Text(t) if t.galley.elided => out.push(t.galley.text().to_string()),
+            egui::Shape::Vec(v) => v.iter().for_each(|x| elided(x, out)),
+            _ => {}
+        }
+    }
+
+    /// Every category name shows whole in the legend: a long one wraps instead of being cut.
+    #[test]
+    fn no_category_name_is_cut_in_the_legend() {
+        for ru in [false, true] {
+            crate::with_test_lang(ru, || {
+                let (mut ed, _) = crate::editor::area_plan::tests::boxed();
+                ed.toggle_area_plan().unwrap();
+                let ctx = ddc_ui::theme::headless_ctx();
+                let mut th = ddc_ui::Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Compact);
+                let tok = crate::shell::tokens(&th);
+                let mut cut = vec![];
+                for _ in 0..3 {
+                    let out = ctx.run(Default::default(), |ctx| {
+                        let _ = th.apply(ctx);
+                        egui::CentralPanel::default().show(ctx, |ui| legend(ui, &mut ed, ui.max_rect(), &tok));
+                    });
+                    cut.clear();
+                    out.shapes.iter().for_each(|c| elided(&c.shape, &mut cut));
+                }
+                assert!(cut.is_empty(), "ru={ru}: cut {cut:?}");
+            });
+        }
+    }
+
+    /// The room's Properties give its category with the same op as the legend, one undo step.
+    #[test]
+    fn the_room_properties_give_the_category_in_one_undo_step() {
+        crate::ops_exec::link();
+        let (mut ed, room) = crate::editor::area_plan::tests::boxed();
+        let undo0 = ed.undo.len();
+        ed.set_rooms_category(&[room], Some(Din277::Tf)).unwrap();
+        assert_eq!(ed.model.area_category(room).unwrap(), Some(Din277::Tf));
+        assert_eq!(ed.undo.len(), undo0 + 1);
+        ed.undo();
+        assert_eq!(ed.model.area_category(room).unwrap(), None);
+        assert_eq!(code(Din277::Nuf3), "NUF 3");
+        assert_eq!(code(Din277::Vf), "VF");
+    }
 }

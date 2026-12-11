@@ -170,7 +170,8 @@ fn area_cat(arg: &str) -> Result<Option<ddc_model::Din277>, String> {
     ddc_model::Din277::parse(arg).map(Some).ok_or_else(|| format!("area-cat NUF1..NUF7|TF|VF|none, not '{arg}'"))
 }
 
-/// The demo sheet with the DIN 277 schedule placed beside its plan; the sheet stays open.
+/// The demo sheet with the DIN 277 schedule placed beside its plan, above the doors schedule
+/// (sheet mm, y up); the sheet stays open.
 fn area_sheet(app: &mut EditorApp, arg: &str) -> Result<(), String> {
     match arg {
         "" => crate::sheet_view::demo(app, "canvas")?,
@@ -181,7 +182,7 @@ fn area_sheet(app: &mut EditorApp, arg: &str) -> Result<(), String> {
     let d = app.ed.model.sheet(sheet).map_err(|e| e.to_string())?;
     let (w, h) = ddc_io::sheets::paper_size(&d.paper, d.landscape).map_err(|e| e.to_string())?;
     let table = crate::sheet_view::Payload::Schedule(ddc_io::sheets::AREA_PLAN.into());
-    crate::sheet_view::place(&mut app.ed, sheet, &table, (w * 0.58, h * 0.16), 0.0)
+    crate::sheet_view::place(&mut app.ed, sheet, &table, (w * 0.58, h * 0.85), 0.0)
 }
 
 /// The orbit camera looking from `eye` at `target` (scene metres).
