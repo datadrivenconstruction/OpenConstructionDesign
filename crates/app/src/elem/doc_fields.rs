@@ -194,7 +194,18 @@ fn phase_get(m: &Model, v: ViewKey) -> Result<String, Error> {
 }
 
 fn phase_set(m: &mut Model, v: ViewKey, t: &str) -> Result<(), Error> {
-    let (phase, filter): (i64, String) = json_of(t, "[phase id, filter], as [2, \"complete\"]")?;
+    let (phase, filter): (serde_json::Value, String) = json_of(t, "[phase id or name, filter], as [2, \"complete\"]")?;
+    let phases = m.phases()?;
+    let phase = match &phase {
+        serde_json::Value::Number(n) => n.as_i64(),
+        serde_json::Value::String(s) => phases.iter().find(|p| p.name.eq_ignore_ascii_case(s.trim())).map(|p| p.id),
+        _ => None,
+    }
+    .filter(|id| phases.iter().any(|p| p.id == *id))
+    .ok_or_else(|| {
+        let names: Vec<String> = phases.iter().map(|p| format!("{} {}", p.id, p.name)).collect();
+        Error::Invalid(format!("no such phase; the phases are {}", names.join(", ")))
+    })?;
     let filter = PhaseFilter::from_key(&filter)
         .ok_or_else(|| Error::Invalid("filter is off, complete, existing, demolition, project, new or all".into()))?;
     let cur = m.view_phase(v)?;
@@ -237,7 +248,7 @@ macro_rules! view_fields {
                 |m, id| detail_get(m, key_of($t, id)?), |m, id, t| detail_set(m, key_of($t, id)?, t)),
             field!($t, "graphics", "list", "JSON: categories (visible, overrides), filters, range", [],
                 |m, id| graphics_get(m, key_of($t, id)?), |m, id, t| graphics_set(m, key_of($t, id)?, t)),
-            field!($t, "phase", "list", "[phase id, filter]", [],
+            field!($t, "phase", "list", "[phase id or name, filter: off, complete, existing, demolition, project, new or all]", [],
                 |m, id| phase_get(m, key_of($t, id)?), |m, id, t| phase_set(m, key_of($t, id)?, t)),
         ]
     };
