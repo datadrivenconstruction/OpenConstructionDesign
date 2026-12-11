@@ -164,7 +164,8 @@ fn scene_args_reuse_a_level_at_the_same_height_and_name_the_rest_freely() {
     assert_eq!(a["roofs"][0]["level"], "Floor 2");
     assert_eq!(a["roofs"][0]["kind"], "gable");
     let rooms = a["rooms"].as_array().unwrap();
-    assert_eq!(rooms.len(), 3 + 9);
+    assert_eq!(rooms.len(), h.storeys.iter().map(|s| s.layout.rooms.len()).sum::<usize>());
+    assert!(rooms.len() >= 3 + 9);
     assert!(rooms.iter().all(|r| r["polygon"].as_array().unwrap().len() == 4));
     let moved = scene_args(&h, &[], 20.0);
     assert_eq!(moved["slabs"][0]["polygon"][0][0], 20.0);
@@ -223,4 +224,12 @@ fn every_variant_keeps_rooms_wide_enough_for_their_use_and_near_their_area() {
             }
         }
     }
+}
+
+#[test]
+fn a_smaller_upper_storey_gets_its_spare_floor_as_an_open_space() {
+    let h = plan_house(&family(0)).unwrap();
+    let top = &h.storeys[2];
+    assert!(top.layout.rooms.iter().any(|r| r.name.starts_with(FREE_NAME)), "{:?}", top.layout.rooms.iter().map(|r| &r.name).collect::<Vec<_>>());
+    assert!(h.storeys[0].layout.rooms.iter().all(|r| !r.name.starts_with(FREE_NAME)), "the largest storey sets the footprint");
 }
