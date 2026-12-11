@@ -1,0 +1,21 @@
+{
+ "first.title": "Erstes Projekt",
+ "first.step": "Schritt {n} von {m}",
+ "first.1": "Zeichnen Sie einen Raum: Klicken Sie auf „Zeig es mir“ und ziehen Sie ein Rechteck im Grundriss auf. Vier Wände entstehen.",
+ "first.2": "Setzen Sie eine Tür: Klicken Sie auf „Zeig es mir“ und dann auf eine der Wände.",
+ "first.3": "Setzen Sie ein Fenster: Klicken Sie auf „Zeig es mir“ und dann auf eine andere Wand.",
+ "first.4": "Sehen Sie Ihr Projekt in 3D: Klicken Sie auf „Zeig es mir“.",
+ "first.done": "Ihr erstes Projekt ist fertig. Speichern Sie es mit Strg+S oder bitten Sie den Assistenten, mehr hinzuzufügen.",
+ "first.show": "Zeig es mir",
+ "first.show_tip": "Startet das Werkzeug dieses Schritts",
+ "first.skip": "Schritt überspringen",
+ "first.skip_tip": "Geht zum nächsten Schritt, ohne etwas zu zeichnen",
+ "first.close": "Anleitung schließen",
+ "first.close_tip": "Schließt die Anleitung; das Projekt bleibt, wie es ist",
+ "first.start": "Erstes Projekt in 4 Schritten",
+ "first.start_sub": "Ein neues Projekt: ein Raum, eine Tür, ein Fenster und 3D, beim Arbeiten geprüft",
+ "start.erp": "Aus ERP öffnen",
+ "start.erp_sub": "Eine .ddclink-Linkdatei aus Ihrem ERP-Projekt; der Editor fragt vor dem Verbinden",
+ "start.news2": "Neu in 2.0",
+ "start.news2_tip": "Öffnet die Hilfeseite zu Version 2.0"
+}

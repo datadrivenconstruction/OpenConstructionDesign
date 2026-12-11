@@ -1,0 +1,21 @@
+{
+ "first.title": "Första projektet",
+ "first.step": "Steg {n} av {m}",
+ "first.1": "Rita ett rum: tryck Visa mig och dra en rektangel på planen. Fyra väggar visas.",
+ "first.2": "Placera en dörr: tryck Visa mig och klicka på en av väggarna.",
+ "first.3": "Placera ett fönster: tryck Visa mig och klicka på en annan vägg.",
+ "first.4": "Se ditt projekt i 3D: tryck Visa mig.",
+ "first.done": "Ditt första projekt är klart. Spara det med Ctrl+S eller be assistenten lägga till mer.",
+ "first.show": "Visa mig",
+ "first.show_tip": "Startar det här stegets verktyg",
+ "first.skip": "Hoppa över steg",
+ "first.skip_tip": "Går till nästa steg utan att rita något",
+ "first.close": "Stäng guiden",
+ "first.close_tip": "Stänger guiden; projektet förblir som det är",
+ "first.start": "Första projektet i 4 steg",
+ "first.start_sub": "Ett nytt projekt: ett rum, en dörr, ett fönster och 3D, kontrollerat medan du arbetar",
+ "start.erp": "Öppna från ERP",
+ "start.erp_sub": "En .ddclink-länkfil från ditt ERP-projekt; redigeraren frågar innan den ansluter",
+ "start.news2": "Nytt i 2.0",
+ "start.news2_tip": "Öppnar hjälpsidan om version 2.0"
+}

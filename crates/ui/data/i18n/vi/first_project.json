@@ -1,0 +1,21 @@
+{
+ "first.title": "Dự án đầu tiên",
+ "first.step": "Bước {n}/{m}",
+ "first.1": "Vẽ một phòng: nhấn Chỉ cho tôi, rồi kéo một hình chữ nhật trên mặt bằng. Bốn bức tường xuất hiện.",
+ "first.2": "Đặt một cửa đi: nhấn Chỉ cho tôi và bấm vào một bức tường.",
+ "first.3": "Đặt một cửa sổ: nhấn Chỉ cho tôi và bấm vào bức tường khác.",
+ "first.4": "Xem dự án ở dạng 3D: nhấn Chỉ cho tôi.",
+ "first.done": "Dự án đầu tiên của bạn đã xong. Lưu bằng Ctrl+S hoặc nhờ trợ lý thêm nữa.",
+ "first.show": "Chỉ cho tôi",
+ "first.show_tip": "Bắt đầu công cụ của bước này",
+ "first.skip": "Bỏ qua bước",
+ "first.skip_tip": "Sang bước tiếp theo mà không vẽ gì",
+ "first.close": "Đóng hướng dẫn",
+ "first.close_tip": "Đóng hướng dẫn; dự án giữ nguyên",
+ "first.start": "Dự án đầu tiên trong 4 bước",
+ "first.start_sub": "Dự án mới: một phòng, cửa đi, cửa sổ và 3D, kiểm tra trong khi làm",
+ "start.erp": "Mở từ ERP",
+ "start.erp_sub": "Tệp liên kết .ddclink từ dự án ERP của bạn; trình soạn thảo hỏi trước khi kết nối",
+ "start.news2": "Có gì mới trong 2.0",
+ "start.news2_tip": "Mở trang trợ giúp về phiên bản 2.0"
+}

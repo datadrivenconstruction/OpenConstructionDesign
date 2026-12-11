@@ -1,0 +1,21 @@
+{
+ "first.title": "První projekt",
+ "first.step": "Krok {n} z {m}",
+ "first.1": "Nakreslete místnost: stiskněte Ukaž mi a v půdorysu táhněte obdélník. Objeví se čtyři stěny.",
+ "first.2": "Vložte dveře: stiskněte Ukaž mi a klikněte na jednu ze stěn.",
+ "first.3": "Vložte okno: stiskněte Ukaž mi a klikněte na jinou stěnu.",
+ "first.4": "Prohlédněte si projekt ve 3D: stiskněte Ukaž mi.",
+ "first.done": "Váš první projekt je hotový. Uložte jej pomocí Ctrl+S nebo požádejte asistenta o další prvky.",
+ "first.show": "Ukaž mi",
+ "first.show_tip": "Spustí nástroj tohoto kroku",
+ "first.skip": "Přeskočit krok",
+ "first.skip_tip": "Přejde na další krok, aniž by se něco kreslilo",
+ "first.close": "Zavřít průvodce",
+ "first.close_tip": "Zavře průvodce; projekt zůstane, jak je",
+ "first.start": "První projekt ve 4 krocích",
+ "first.start_sub": "Nový projekt: místnost, dveře, okno a 3D, kontrolováno průběžně",
+ "start.erp": "Otevřít z ERP",
+ "start.erp_sub": "Soubor odkazu .ddclink z vašeho projektu v ERP; editor se před připojením zeptá",
+ "start.news2": "Novinky ve verzi 2.0",
+ "start.news2_tip": "Otevře stránku nápovědy o verzi 2.0"
+}

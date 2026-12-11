@@ -1,0 +1,21 @@
+{
+ "first.title": "Esimene projekt",
+ "first.step": "Samm {n}/{m}",
+ "first.1": "Joonistage ruum: vajutage Näita mulle ja lohistage plaanil ristkülik. Tekivad neli seina.",
+ "first.2": "Paigutage uks: vajutage Näita mulle ja klõpsake ühel seinal.",
+ "first.3": "Paigutage aken: vajutage Näita mulle ja klõpsake teisel seinal.",
+ "first.4": "Vaadake projekti 3D-s: vajutage Näita mulle.",
+ "first.done": "Teie esimene projekt on valmis. Salvestage see klahvidega Ctrl+S või paluge assistendil lisada veel.",
+ "first.show": "Näita mulle",
+ "first.show_tip": "Käivitab selle sammu tööriista",
+ "first.skip": "Jäta samm vahele",
+ "first.skip_tip": "Liigub järgmisele sammule ilma midagi joonistamata",
+ "first.close": "Sulge juhend",
+ "first.close_tip": "Sulgeb juhendi; projekt jääb samaks",
+ "first.start": "Esimene projekt 4 sammuga",
+ "first.start_sub": "Uus projekt: ruum, uks, aken ja 3D, kontrollitakse töö käigus",
+ "start.erp": "Ava ERP-st",
+ "start.erp_sub": ".ddclink-lingifail teie ERP-projektist; redaktor küsib enne ühendamist",
+ "start.news2": "Mis on uut versioonis 2.0",
+ "start.news2_tip": "Avab abilehe versiooni 2.0 kohta"
+}

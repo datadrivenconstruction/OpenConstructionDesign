@@ -1,0 +1,21 @@
+{
+ "first.title": "Primul proiect",
+ "first.step": "Pasul {n} din {m}",
+ "first.1": "Desenați o încăpere: apăsați Arată-mi, apoi trageți un dreptunghi pe plan. Apar patru pereți.",
+ "first.2": "Plasați o ușă: apăsați Arată-mi și faceți clic pe unul dintre pereți.",
+ "first.3": "Plasați o fereastră: apăsați Arată-mi și faceți clic pe alt perete.",
+ "first.4": "Priviți proiectul în 3D: apăsați Arată-mi.",
+ "first.done": "Primul proiect este gata. Salvați-l cu Ctrl+S sau cereți asistentului să adauge mai mult.",
+ "first.show": "Arată-mi",
+ "first.show_tip": "Pornește instrumentul acestui pas",
+ "first.skip": "Sari peste pas",
+ "first.skip_tip": "Trece la pasul următor fără să deseneze nimic",
+ "first.close": "Închide ghidul",
+ "first.close_tip": "Închide ghidul; proiectul rămâne cum este",
+ "first.start": "Primul proiect în 4 pași",
+ "first.start_sub": "Un proiect nou: o încăpere, o ușă, o fereastră și 3D, verificate pe parcurs",
+ "start.erp": "Deschide din ERP",
+ "start.erp_sub": "Un fișier de legătură .ddclink din proiectul ERP; editorul întreabă înainte de conectare",
+ "start.news2": "Noutăți în 2.0",
+ "start.news2_tip": "Deschide pagina de ajutor despre versiunea 2.0"
+}
