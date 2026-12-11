@@ -99,7 +99,7 @@ pub fn merge_copy(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
         o.put("status", &json!("no_effect"));
         return Ok(o.finish().into());
     }
-    c.send(FromWorker::Merge(crate::collab::MergeOffer { path, all, each }));
+    c.send(FromWorker::Merge(crate::collab::MergeOffer { model: c.ed.model.db_path(), path, all, each }));
     o.put("status", &json!("awaiting_confirmation"));
     o.put("next", &json!("The merge window shows it with these picks; the person applies it as one undo step."));
     Ok(o.finish().into())

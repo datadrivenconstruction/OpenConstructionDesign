@@ -55,6 +55,8 @@ pub struct MergeWin {
 /// Nothing is applied until the person presses Apply in the window.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct MergeOffer {
+    /// Model file the offer was made for; only the window of that model takes it.
+    pub model: Option<String>,
     pub path: PathBuf,
     pub all: Option<Pick>,
     pub each: HashMap<(String, i64), Pick>,
@@ -363,7 +365,13 @@ fn apply(a: &mut EditorApp, r: &Review) -> Result<MergeReport, String> {
 }
 
 pub fn frame(w: &mut MergeWin, a: &mut EditorApp, ctx: &egui::Context) {
-    if let Some(o) = OFFER.lock().unwrap_or_else(|e| e.into_inner()).take() {
+    let mine = a.ed.model.db_path();
+    let mut slot = OFFER.lock().unwrap_or_else(|e| e.into_inner());
+    // the slot is process-wide: another window's offer stays for its own model
+    let for_me = slot.as_ref().is_some_and(|o| o.model.is_none() || mine.is_none() || o.model == mine);
+    let offered = if for_me { slot.take() } else { None };
+    drop(slot);
+    if let Some(o) = offered {
         w.pending = Some(o.path.clone());
         w.preset = Some(o);
     }
@@ -525,6 +533,7 @@ mod tests {
         };
         let plan = MergePlan { conflicts: vec![cf("wall", 1), cf("wall", 2), cf("door", 3)], ..Default::default() };
         let o = MergeOffer {
+            model: None,
             path: "x.ddc".into(),
             all: Some(Pick::Theirs),
             each: HashMap::from([(("wall".to_string(), 2), Pick::Mine)]),

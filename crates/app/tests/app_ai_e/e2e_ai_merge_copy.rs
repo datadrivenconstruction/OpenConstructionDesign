@@ -94,7 +94,8 @@ fn the_assistant_offers_a_no_history_copy_and_apply_is_one_undo_step() {
     let mut a = ddc_app::shell::EditorApp::new(ed, None, "test".into());
     let ctx = ddc_ui::theme::headless_ctx();
     let mut shown = None;
-    for _ in 0..400 {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(120);
+    while std::time::Instant::now() < deadline {
         let _ = ctx.run(egui::RawInput::default(), |c| ddc_app::collab::frame(&mut a, c));
         let (m, _) = ddc_app::collab::probe(&a);
         if !matches!(m, WinProbe::Working | WinProbe::Closed) {
