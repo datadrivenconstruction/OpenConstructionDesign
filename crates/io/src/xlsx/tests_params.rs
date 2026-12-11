@@ -830,3 +830,30 @@ fn ro_shown_trims_noise_and_zeros() {
     assert_eq!(ro_shown(-0.0, "x [m]"), "0");
     assert_eq!(ro_shown(0.0004, "x [m]"), "0.0004");
 }
+
+#[test]
+fn the_ifc_global_id_column_matches_the_ifc_file_and_a_read_back_ignores_it() {
+    let (mut m, ids) = model();
+    let p = export(&m, "ifc_gid");
+    let (ifc, _) = crate::ifc::export_ifc_with(&m, &crate::ifc::IfcOptions::default()).unwrap();
+    for (sheet, id, class) in [(COLUMNS, ids.col, "IFCCOLUMN"), (BEAMS, ids.beam, "IFCBEAM")] {
+        let g = read_sheet(&p, sheet);
+        let gid = g[row_of(&g, id)][col(&g, crate::table_csv::IFC_GLOBAL_ID)].to_string();
+        assert_eq!(gid.len(), 22, "{sheet}: {gid}");
+        assert!(ifc.lines().any(|l| l.contains(&format!("={class}('{gid}'"))), "{sheet}: {gid} not in the IFC file");
+    }
+    assert_no_op_reimport(&mut m, &p);
+    // an edited id is no edit of the model: the column is the export's, not the user's
+    let q = tmp("ifc_gid_edit");
+    edit(&p, &q, |sh, g| {
+        if sh == COLUMNS {
+            let r = row_of(g, ids.col);
+            set(g, r, crate::table_csv::IFC_GLOBAL_ID, s("0000000000000000000000"));
+        }
+    });
+    let n = ops(&m);
+    let rep = import_xlsx(&mut m, &q).unwrap();
+    assert!(rep.changes.is_empty() && rep.rejected.is_empty(), "{rep:?}");
+    assert_eq!(ops(&m), n);
+    assert!(m.params().unwrap().is_empty(), "no parameter made from the column");
+}
