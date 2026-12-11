@@ -2,6 +2,11 @@ size 1366x1000
 scale 1
 view 5,3.5,80
 mode wall
+at 11,3
+at 12,3
+key Escape
+key Escape
+mode wall
 at 1,1
 at 9,1
 key Escape
@@ -12,6 +17,11 @@ at 9,6
 key Escape
 key Escape
 mode wall
+at 11,4
+at 12,4
+key Escape
+key Escape
+mode wall
 at 9,6
 at 1,6
 key Escape
@@ -19,6 +29,11 @@ key Escape
 mode wall
 at 1,6
 at 1,1
+key Escape
+key Escape
+mode wall
+at 11,5
+at 12,5
 key Escape
 key Escape
 mode wall
