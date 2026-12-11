@@ -180,7 +180,7 @@ Every interactive command is one row below, with one of these kinds.
 | `data.src_reimport` | gap | `commit_plan_with` | reimports source into model |
 | `data.sync_xlsx` | api | `update_elements` | syncs XLSX book into model |
 | `data.table` | nav |  | switches dock to table layout |
-| `drawing.to_detail` | gap | `m.add_annos_batch` | converts view to detail annotations |
+| `drawing.to_detail` | api | `underlay_detail` | converts an underlay drawing to detail lines |
 | `e3d.attach_base` | api | `elem_set:wall.base` | 3D pick; attaches wall base to a floor |
 | `e3d.attach_top` | api | `elem_set:wall.top` | 3D pick; attaches wall top to a roof or floor |
 | `e3d.beam` | api | `create_elements:beam` | 3D beam creation |

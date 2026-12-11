@@ -148,7 +148,7 @@ data.src_panel	dialog	-	toggles source panel
 data.src_reimport	gap	commit_plan_with	reimports source into model
 data.sync_xlsx	api	update_elements	syncs XLSX book into model
 data.table	nav	-	switches dock to table layout
-drawing.to_detail	gap	m.add_annos_batch	converts view to detail annotations
+drawing.to_detail	api	underlay_detail	converts an underlay drawing to detail lines
 e3d.beam	api	create_elements:beam	3D beam creation
 e3d.box	view	-	3D box tool
 e3d.column	api	create_elements:column	3D column creation
