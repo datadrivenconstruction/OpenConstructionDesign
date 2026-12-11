@@ -272,6 +272,10 @@ fn a_family_is_named_in_any_language_and_by_a_phrase() {
         }
     }
     assert!(matches!(named(&all, "kitchen block"), Named::Near(k) if k.fam.name == "Kitchen Counter"));
+    // UQ kitchen: family "fridge" was refused though the lexicon names it Refrigerator
+    if all.iter().any(|k| k.fam.name == "Refrigerator") {
+        assert!(matches!(named(&all, "fridge"), Named::Is(k) if k.fam.name == "Refrigerator"));
+    }
     assert!(matches!(named(&all, "zqxwvk"), Named::Unknown));
     assert!(matches!(named(&all, "  "), Named::Unknown));
 }
