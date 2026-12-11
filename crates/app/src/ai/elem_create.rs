@@ -17,7 +17,7 @@ use ddc_model::{
     AnalyticalAdj, AnnoShape, AnnoView, BeamLayout, BeamSystemSpec, BraceSpec, DimKind, DimRef, DimSpec, Error,
     FootingSpec, FootingStep, Just, Model, OpeningHost, RaftSpec, RailingHost, RailingSpec, RampSpec, RebarFaces,
     RebarHook, RebarLayout, RebarPath, RebarPos, RebarSetSpec, RebarShape, RegionFill, SepSpec,
-    StripFootingSpec, TextNote, TrussChord, TrussSpec, TrussWeb, TypeScope,
+    StripFootingSpec, TagHost, TextNote, TrussChord, TrussSpec, TrussWeb, TypeScope,
 };
 use serde_json::{json, Map, Value as J};
 
@@ -50,7 +50,7 @@ const KINDS: &[(&str, &[&str])] = &[
         ],
     ),
     ("analytical_adj", &["member", "member_kind", "start", "end", "release_start", "release_end"]),
-    ("dim", &["kind", "refs", "dir", "side", "offset"]),
+    ("dim", &["kind", "refs", "dir", "side", "offset", "of", "of_kind", "leader"]),
     ("host_opening", &["floor", "roof", "ceiling", "ring"]),
 ];
 
@@ -111,10 +111,11 @@ pub fn fields(word: &str) -> Option<J> {
             "a member has one adjustment: a new one replaces it",
         ],
         "dim" => &[
-            "kind linear|angular|radial|arc|spot (linear)",
+            "kind linear|angular|radial|arc|spot|tag (linear)",
             "refs: [x,y], or {wall, end 0|1, face 0|1 (no face: the axis)}, {opening, edge 0|1, face}, {grid, wall}, {wall} (its axis), {wall, face} (an arc wall), {wall, top true|false}",
             "linear: refs [from, to]; angular: two wall axes; radial: one arc wall; arc: two ends on one arc wall; spot: {wall, top} and a point",
             "dir [x,y] measuring direction, default along the points", "side 1 left or -1 right (1)", "offset (0.5)",
+            "tag: of a door, window, room, wall or comp ref, leader true|false (false); placed in the first free spot as the tag tool",
         ],
         "host_opening" => &["floor, roof or ceiling ref: the one host it cuts", "ring [[x,y],...] inside the host outline"],
         _ => &["a [x,y]", "b [x,y]"],
@@ -204,6 +205,14 @@ pub fn resolved(cx: &CompileCx<'_>, items: &[Map<String, J>]) -> Result<Vec<Map<
             };
             o.insert("host_kind".into(), json!(word));
             o.insert("host".into(), json!(k.id));
+        }
+        if let Some(J::String(s)) = o.get("of").cloned() {
+            let k = resolve_ref(cx, &ElRef::parse(&s)?)?;
+            if !["wall", "opening", "room", "comp"].contains(&k.table()) {
+                return Err(PlanError(format!("{s} cannot be tagged: name a door, window, room, wall or comp")));
+            }
+            o.insert("of_kind".into(), json!(k.table()));
+            o.insert("of".into(), json!(k.id));
         }
         if let Some(J::String(s)) = o.get("member").cloned() {
             let k = resolve_ref(cx, &ElRef::parse(&s)?)?;
@@ -709,6 +718,18 @@ fn place(m: &mut Model, table: &str, o: &J) -> Result<i64, Error> {
             crate::annot_text::put(m, AnnoView::Plan(level), &shape, None, None)
         }
         "analytical_adj" => axis(m, o),
+        "dim" if o["kind"] == "tag" => {
+            let (Some(kind), Some(id)) = (o["of_kind"].as_str(), o["of"].as_i64()) else {
+                return Err(bad("a tag needs of, the ref of the door, window, room, wall or comp it labels".into()));
+            };
+            let host = match kind {
+                "wall" => TagHost::Wall(id),
+                "opening" => TagHost::Opening(id),
+                "room" => TagHost::Room(id),
+                _ => TagHost::Comp(id),
+            };
+            m.tag_element(level, host, o["leader"].as_bool().unwrap_or(false))
+        }
         "dim" => m.add_dims(&[dim(o, level)?])?.first().copied().ok_or_else(|| bad("no dimension was made".into())),
         other => Err(bad(format!("{other} cannot be created here: the cat field of create_elements lists what can be made"))),
     }

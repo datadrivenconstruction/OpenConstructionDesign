@@ -667,3 +667,66 @@ fn a_note_text_keeps_only_the_line_break_of_the_controls() {
     let AnnoShape::Text(n) = r.core.ed.model.anno(note).unwrap().shape else { unreachable!() };
     assert_eq!(n.text, "ab\ncde");
 }
+
+fn last_roof(m: &ddc_model::Model) -> i64 {
+    m.sql().query_row("SELECT max(id) FROM roof", [], |r| r.get(0)).unwrap()
+}
+
+/// The barrel tool's roof (`add_barrel_roof`) and the extrusion over a wall come from
+/// create_elements with a vault; the barrel's arc is the roof's arcs field.
+#[test]
+fn a_barrel_roof_and_an_extruded_roof_are_made_by_create_elements() {
+    let fx = fixture();
+    let (lv, ring) = (fx.ed.level, json!([[30, 0], [38, 0], [38, 10], [30, 10]]));
+    let vault = |profile: J| json!({"a": [30, 0], "b": [38, 0], "profile": profile, "depth": 10});
+    let item = |v: J| json!({"ring": ring, "offset": 3.0, "vault": v});
+    let mut r = PureRun::of_editor(&fx.ed, "barrel_a");
+    let o = r.call("create_elements", &json!({"title": "t", "cat": "roof", "items": [item(vault(json!([[0, 0], [8, 0]])))]}));
+    assert!(!o.is_error, "{}", o.text);
+    let id = last_roof(&r.core.ed.model);
+    set_one(&mut r, format!("roof:{id}"), "arcs", "[-0.5]");
+    let got = &r.core.ed.model;
+    let ty = got.roof(id).unwrap().slab_type;
+    let mut b = PureRun::of_editor(&fx.ed, "barrel_b");
+    let m = &mut b.core.ed.model;
+    let want = m.add_barrel_roof(lv, ty, 3.0, (30.0, 0.0), (38.0, 0.0), 2.0, 10.0).unwrap();
+    assert_eq!(got.roof(id).unwrap(), m.roof(want).unwrap());
+    assert_eq!(got.roof_ext(id).unwrap(), m.roof_ext(want).unwrap());
+    let mut r = PureRun::of_editor(&fx.ed, "extrusion");
+    let gable = json!([[0, 0], [4, 2.3], [8, 0]]);
+    let o = r.call("create_elements", &json!({"title": "t", "cat": "roof", "items": [item(vault(gable))]}));
+    assert!(!o.is_error, "{}", o.text);
+    let s = r.core.ed.model.roof(last_roof(&r.core.ed.model)).unwrap();
+    let ddc_model::RoofKind::Extrusion { profile, depth, .. } = s.kind else { panic!("{:?}", s.kind) };
+    assert_eq!((profile.len(), depth), (3, 10.0));
+}
+
+/// Numbering (`set_mark`) and the tag tool (`tag_element`) through elem_set and create_elements:
+/// the same model as the tools' own calls.
+#[test]
+fn a_door_number_and_a_tag_are_set_as_the_numbering_and_tag_tools_do() {
+    use ddc_model::TagHost;
+    let fx = fixture();
+    let (lv, op, room) = (fx.ed.level, fx.ids["opening"], fx.ids["room"]);
+    let mut r = PureRun::of_editor(&fx.ed, "number_a");
+    set_one(&mut r, format!("opening:{op}"), "mark", "W7");
+    for (of, leader) in [(format!("opening:{op}"), true), (format!("room:{room}"), false)] {
+        let item = json!({"kind": "tag", "of": of, "leader": leader});
+        let o = r.call("create_elements", &json!({"title": "t", "cat": "dim", "items": [item]}));
+        assert!(!o.is_error, "{}", o.text);
+    }
+    let mut b = PureRun::of_editor(&fx.ed, "number_b");
+    let m = &mut b.core.ed.model;
+    m.set_mark(TagHost::Opening(op), "W7").unwrap();
+    m.tag_element(lv, TagHost::Opening(op), true).unwrap();
+    m.tag_element(lv, TagHost::Room(room), false).unwrap();
+    let got = &r.core.ed.model;
+    assert_eq!(got.mark(TagHost::Opening(op)).unwrap(), "W7");
+    let specs = |m: &ddc_model::Model| m.tags(lv).unwrap().into_iter().map(|t| (t.spec, t.text)).collect::<Vec<_>>();
+    assert_eq!(specs(got).len(), 2);
+    assert_eq!(specs(got), specs(m));
+    let o = r.call("create_elements", &json!({"title": "t", "cat": "dim", "items": [{"kind": "tag", "of": format!("wall:{}", fx.ids["wall"])}]}));
+    assert!(!o.is_error, "{}", o.text);
+    let o = r.call("create_elements", &json!({"title": "t", "cat": "dim", "items": [{"kind": "tag", "of": format!("slab:{}", fx.ids["slab"])}]}));
+    assert!(o.is_error && o.text.contains("cannot be tagged"), "{}", o.text);
+}
