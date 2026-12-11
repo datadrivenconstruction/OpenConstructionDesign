@@ -533,6 +533,50 @@ fn trees(ed: &mut Editor) -> Result<(), String> {
     Ok(())
 }
 
+/// The area plan scene: a 12 x 8 m storey of four closed rooms, one DIN 277 category each,
+/// named by their category in the UI language; the level shown as an area plan. Returns the rooms.
+pub fn area_floor(ed: &mut Editor) -> Result<Vec<i64>, String> {
+    use ddc_model::{Din277, RoomSpec};
+    let e = |x: ddc_model::Error| x.to_string();
+    let (level, wall_type) = (ed.level, ed.types[0].id);
+    let lines = [
+        ((0.0, 0.0), (12.0, 0.0)),
+        ((12.0, 0.0), (12.0, 8.0)),
+        ((12.0, 8.0), (0.0, 8.0)),
+        ((0.0, 8.0), (0.0, 0.0)),
+        ((0.0, 5.0), (12.0, 5.0)),
+        ((6.0, 0.0), (6.0, 5.0)),
+        ((9.0, 0.0), (9.0, 5.0)),
+    ];
+    let specs: Vec<WallSpec> = lines
+        .iter()
+        .map(|&(a, b)| WallSpec { a, b, level, base_offset: 0.0, height: 3.0, wall_type, offset0: None })
+        .collect();
+    ed.model.add_walls(&specs).map_err(e)?;
+    let rooms = [
+        ("1", (3.0, 2.5), Din277::Nuf2),
+        ("2", (7.5, 2.5), Din277::Nuf4),
+        ("3", (10.5, 2.5), Din277::Tf),
+        ("4", (6.0, 6.5), Din277::Vf),
+    ];
+    let mut ids = vec![];
+    for (number, point, cat) in rooms {
+        let name = crate::tr(&cat.label_key(), &[]);
+        let spec = RoomSpec { level, name, number: number.into(), point, height: 3.0 };
+        ids.push(ed.model.add_room(&spec).map_err(e)?);
+    }
+    ed.reload().map_err(e)?;
+    for (id, (_, _, cat)) in ids.iter().zip(rooms) {
+        ed.selection = vec![crate::editor::Sel::Room(*id)];
+        ed.set_area_category(Some(cat)).map_err(e)?;
+    }
+    ed.selection.clear();
+    if ed.area_plan.is_none() {
+        ed.toggle_area_plan().map_err(e)?;
+    }
+    Ok(ids)
+}
+
 pub fn build(ed: &mut Editor, name: &str) -> Result<bool, String> {
     match name {
         "complib" => complib(ed)?,
