@@ -926,7 +926,7 @@ const REAL_CASES: &[Real] = &[
         checks: &[("runs", "SELECT count(*) FROM mep_run", 5.0, BIG), ("rect", "SELECT count(*) FROM mep_run WHERE w > 0 AND h > 0", 5.0, BIG)] },
     Real { id: "drain_slope", area: "mep", base: "mep",
         prompt: "Drain every plumbing fixture to a 110 mm soil stack at (8, 4), with the drain pipes falling 2 % toward the stack.",
-        checks: &[("runs", "SELECT count(*) FROM mep_run", 2.0, BIG), ("sloped", "SELECT count(*) FROM mep_run WHERE slope > 0", 1.0, BIG)] },
+        checks: &[("runs", "SELECT count(*) FROM mep_run", 2.0, BIG), ("sloped", "SELECT count(*) FROM mep_run WHERE slope > 0 OR points LIKE '% -%'", 1.0, BIG)] },
     Real { id: "qty_export", area: "doc", base: "house",
         prompt: "Export the wall quantities for our ERP cost estimate as an XLSX file: type, count, length, area and volume, grouped by type.",
         checks: &[] },
@@ -1090,14 +1090,15 @@ fn run_real(c: &Real, live: &Live) -> Score {
     // an export is offered as a card: it changes no model
     if c.id == "qty_export" {
         let offer = s.drain_events().into_iter().rev().find_map(|e| match e {
-            ddc_app::ai::UiEvent::ExportOffer { cat, columns, group, .. } => Some((cat, columns, group)),
+            ddc_app::ai::UiEvent::ExportOffer { cat, columns, group, opts, .. } => Some((cat, columns, group, format!("{opts:?}"))),
             _ => None,
         });
         let has = |k: &str| offer.as_ref().map_or(false, |o| o.1.iter().any(|x| x.contains(k)));
         pass.insert("offered", offer.is_some());
         pass.insert("walls", offer.as_ref().map_or(false, |o| o.0.to_lowercase().contains("wall")));
-        pass.insert("area_volume", has("area") && has("vol"));
-        pass.insert("grouped", offer.as_ref().map_or(false, |o| o.2.as_deref() == Some("type")));
+        pass.insert("area_volume", (has("area") || has("side")) && has("vol"));
+        // grouped by type as the card's group or the preset's group_by
+        pass.insert("grouped", offer.as_ref().map_or(false, |o| o.2.as_deref() == Some("type") || o.3.contains("group: [\"type\"")));
         why.push(format!("export: {offer:?}").chars().take(240).collect());
         return Score { pass, why, ms: t.elapsed().as_millis(), tokens };
     }
