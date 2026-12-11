@@ -2477,7 +2477,7 @@ fn source_reimport() -> Schema {
         ("title", title()),
         ("why", why()),
         ("source", opt(desc("Source name as the Origin panel lists it; default the latest import", str_max(200)))),
-        ("path", opt(desc("IFC file to read; default the file the source was imported from", str_max(1000)))),
+        ("path", opt(desc("File to read; default the file the source was imported from", str_max(1000)))),
         ("delete_removed", opt(desc("true deletes elements the file no longer has; default false keeps them", bool_()))),
         ("allow_mass_change", opt(desc("true lets the re-import change more than the usual share of the source", bool_()))),
     ])
@@ -3068,7 +3068,7 @@ static CATALOG: &[ToolSpec] = &[
     draft("family_draft", "Offer a checked draft to the family editor; after a refusal send only patch lines. Only the person loads it.", family_draft).at_version(2),
     draft("family_quick", "Make a family from a brief at low cost: one separate model request, checked, kept as a draft. Answers draft_id for load_family. Use it first; if it fails, write the text yourself.", family_quick),
     propose("merge_copy", "Merge a colleague's copy of this project: lists what is added, changed and deleted and every conflict (an element both copies changed) with both values, then opens the merge window with the picks set (pick for all, picks per element; default mine). The person applies it there, one undo step. A copy without shared history is matched by GlobalId and deletions are not detected.", merge_copy),
-    propose("source_reimport", "Re-import an imported IFC source from its file, as Re-import in the Origin panel does: elements nobody edited take the file's values, local edits are kept and clashes become conflicts; one undo step. source: its name (default the latest); path: another file (default the recorded one). delete_removed deletes elements the file no longer has; allow_mass_change lets it change more than the usual share. Only IFC sources; other formats are re-imported in the Origin panel.", source_reimport),
+    propose("source_reimport", "Re-import an imported source from its file, as Re-import in the Origin panel does: elements nobody edited take the file's values, local edits are kept and clashes become conflicts; one undo step. IFC is read directly, other formats by their installed reader module. source: its name (default the latest); path: another file (default the recorded one). delete_removed deletes elements the file no longer has; allow_mass_change lets it change more than the usual share.", source_reimport),
     propose("load_requirements", "Read information requirements from a workbook path or from rows and offer them to the person, who saves them as the project's requirements. Every refused cell is listed with sheet, row and column; nothing is saved while any is refused.", load_requirements),
 ];
 

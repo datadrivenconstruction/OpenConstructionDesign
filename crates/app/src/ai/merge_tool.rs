@@ -105,8 +105,8 @@ pub fn merge_copy(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     Ok(o.finish().into())
 }
 
-/// `source_reimport`: an imported IFC source read again from its file and merged as Re-import in
-/// the Origin panel does: the panel's job reads it and commits it as one undo step.
+/// `source_reimport`: an imported source read again from its file and merged as Re-import in the
+/// Origin panel does: IFC natively, other formats through their reader module; one undo step.
 pub fn source_reimport(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let all = c.ed.model.sources().map_err(|e| e.to_string())?;
     let info = match a["source"].as_str() {
@@ -124,10 +124,11 @@ pub fn source_reimport(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
         Some(p) => super::tools_write::local_file_arg(p, c.project_file().as_deref())?,
         None => std::path::PathBuf::from(&info.path),
     };
-    if !crate::source_watch::is_ifc(&path) {
+    if !crate::source_watch::is_ifc(&path) && !has_reader(&path) {
+        let ext = path.extension().map_or_else(String::new, |e| e.to_string_lossy().to_ascii_lowercase());
         return Err(format!(
-            "{} is not an IFC file: the assistant re-imports IFC sources only; other formats are re-imported with Re-import in the Origin panel",
-            fmt::text(&path.to_string_lossy())
+            "no installed reader module reads .{}; IFC needs none. Install the module under Import, then ask again",
+            fmt::text(&ext)
         ));
     }
     if !path.is_file() {
@@ -148,6 +149,13 @@ pub fn source_reimport(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
     o.put("status", &json!("started"));
     o.put("next", &json!("The Origin panel reads the file and merges it as one undo step; its status line reports updated, kept and conflicts."));
     Ok(o.finish().into())
+}
+
+/// True when an installed, trusted reader module reads the file's format.
+fn has_reader(path: &std::path::Path) -> bool {
+    let b = crate::import::Bridges::load();
+    let entries = crate::import::entries(&b.list);
+    crate::import::entry_for(&entries, path).is_some_and(|e| e.dir.is_some())
 }
 
 #[cfg(test)]

@@ -144,11 +144,7 @@ pub struct Watch {
 /// Cheap triggers; the work itself runs on a thread.
 pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     poll_check(a);
-    if let Some(o) = take_offer() {
-        a.src.keep_removed = !o.delete_removed;
-        a.src.allow_mass = o.allow_mass_change;
-        reimport_ifc(a, &o.path, &o.source);
-    }
+    start_offer(a);
     poll_update(a, ctx);
     let focused = ctx.input(|i| i.focused);
     let gained = focused && !a.src.watch.was_focused;
@@ -163,6 +159,15 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     strip(a, ctx);
     if a.src.watch.rx.is_some() || a.src.watch.update.is_some() {
         ctx.request_repaint_after(Duration::from_millis(200));
+    }
+}
+
+/// The assistant's re-import starts as the panel's Re-import does, with its options.
+fn start_offer(a: &mut EditorApp) {
+    if let Some(o) = take_offer() {
+        a.src.keep_removed = !o.delete_removed;
+        a.src.allow_mass = o.allow_mass_change;
+        crate::source_ui::reimport_path(a, &o.path, &o.source);
     }
 }
 
@@ -822,6 +827,22 @@ END-ISO-10303-21;";
 
     fn changed() -> Item {
         Item::Changed { path: PathBuf::from("a.ifc"), stamp: FileStamp { hash: "h1".into(), ..Default::default() } }
+    }
+
+    /// The assistant's re-import of a non-IFC source goes to its reader module as the panel's
+    /// Re-import does, never into the IFC reader; without the module the status says so.
+    #[test]
+    fn an_offered_reimport_of_another_format_goes_to_its_reader_module() {
+        let mut app = EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, String::new());
+        let o = |p: &str| ReimportOffer { path: p.into(), source: "s".into(), delete_removed: true, allow_mass_change: false };
+        offer(o("dir/site.xyz"));
+        start_offer(&mut app);
+        assert!(app.src.watch.update.is_none(), "an .xyz is not read as IFC");
+        assert_eq!(app.ed.status, Some(app.sh.cat.t("src.status.no_reader")));
+        assert!(!app.src.keep_removed, "the options are taken");
+        offer(o("dir/missing.ifc"));
+        start_offer(&mut app);
+        assert!(app.src.watch.update.is_some(), "an IFC source still goes to the IFC reader");
     }
 
     #[test]

@@ -25774,7 +25774,7 @@
             "type": "boolean"
           },
           "path": {
-            "description": "IFC file to read; default the file the source was imported from",
+            "description": "File to read; default the file the source was imported from",
             "maxLength": 1000,
             "type": "string"
           },
@@ -25855,7 +25855,7 @@
           }
         ]
       },
-      "summary": "Re-import an imported IFC source from its file, as Re-import in the Origin panel does: elements nobody edited take the file's values, local edits are kept and clashes become conflicts; one undo step. source: its name (default the latest); path: another file (default the recorded one). delete_removed deletes elements the file no longer has; allow_mass_change lets it change more than the usual share. Only IFC sources; other formats are re-imported in the Origin panel.",
+      "summary": "Re-import an imported source from its file, as Re-import in the Origin panel does: elements nobody edited take the file's values, local edits are kept and clashes become conflicts; one undo step. IFC is read directly, other formats by their installed reader module. source: its name (default the latest); path: another file (default the recorded one). delete_removed deletes elements the file no longer has; allow_mass_change lets it change more than the usual share.",
       "surface": "all",
       "text": "api.cmd.source_reimport",
       "version": 1

@@ -89,7 +89,7 @@
  "api.cmd.power_devices": "تخطيط دوائر تغذي الأجهزة من لوحة",
  "api.cmd.panel_schedule": "دوائر لوحة توزيع",
  "api.cmd.merge_copy": "دمج نسخة الزميل",
- "api.cmd.source_reimport": "إعادة استيراد مصدر IFC من ملفه",
+ "api.cmd.source_reimport": "إعادة استيراد مصدر من ملفه",
  "api.cmd.set_3d_view": "ملاءمة تكبير المنظر ثلاثي الأبعاد أو تشغيل صندوق المقطع أو إيقافه",
  "api.cmd.open_sample": "فتح المشروع النموذجي",
  "api.cmd.list_groups": "عرض مجموعات العناصر مع نسخها وأعضائها",

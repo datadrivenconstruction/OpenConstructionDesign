@@ -247,14 +247,23 @@ fn reimport(a: &mut EditorApp, source: Option<&str>) {
         d = d.add_filter(info.format.to_ascii_uppercase(), &[info.format.as_str()]);
     }
     let Some(path) = d.pick_file() else { return };
-    if crate::source_watch::is_ifc(&path) {
-        return crate::source_watch::reimport_ifc(a, &path, &info.source);
+    reimport_path(a, &path, &info.source);
+}
+
+/// Reads `path` again for `source` in the background: IFC natively, other formats through their
+/// installed reader module. The panel's Re-import and the assistant's `source_reimport` come here.
+pub(crate) fn reimport_path(a: &mut EditorApp, path: &Path, source: &str) {
+    if crate::source_watch::is_ifc(path) {
+        return crate::source_watch::reimport_ifc(a, path, source);
     }
-    let Some((dir, trust)) = a.bridge_for(&path) else {
+    if a.src.job.is_some() {
+        return status(a, "src.status.busy", &[]);
+    }
+    let Some((dir, trust)) = a.bridge_for(path) else {
         return status(a, "src.status.no_reader", &[]);
     };
-    let job = crate::import::Job::start(dir, trust, path);
-    a.src.job = Some((job, info.source.clone()));
+    let job = crate::import::Job::start(dir, trust, path.to_path_buf());
+    a.src.job = Some((job, source.to_string()));
 }
 
 /// Frames read: merge as a single operation (undo), summary goes to the status line.
