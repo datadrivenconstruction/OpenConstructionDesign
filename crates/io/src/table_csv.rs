@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Every element as one CSV row: `category,id,level,global_id`, then the row's own columns and
-//! its properties, one column each. Geometry blobs are left out; empty cell = no value.
+//! Every element as one CSV row: `category,id,level,global_id,ifc_global_id`, then the row's own
+//! columns and its properties, one column each. `ifc_global_id` is the GlobalId of the element in
+//! an IFC export of the same model. Geometry blobs are left out; empty cell = no value.
 
 use std::collections::{BTreeSet, HashMap};
 
@@ -10,6 +11,8 @@ use rusqlite::types::ValueRef;
 
 /// First four columns of every export; the rest follow from the model.
 pub const FIXED: [&str; 4] = ["category", "id", "level", "global_id"];
+/// Fifth column: the element's GlobalId in an IFC export of the model.
+pub const IFC_GLOBAL_ID: &str = "ifc_global_id";
 
 fn text(v: ValueRef<'_>) -> Option<String> {
     match v {
@@ -141,7 +144,7 @@ pub fn csv_full(m: &Model) -> Result<String, String> {
                     ("level", _) if *table != "level" => {}
                     _ => {
                         let Some(s) = text(v) else { continue };
-                        let name = if FIXED.contains(&n.as_str()) {
+                        let name = if FIXED.contains(&n.as_str()) || n == IFC_GLOBAL_ID {
                             format!("{table}.{n}")
                         } else {
                             n.clone()
@@ -210,7 +213,7 @@ pub fn csv_full(m: &Model) -> Result<String, String> {
         }
     }
     let prop_name = |h: &str| {
-        if cols.iter().any(|c| c == h) || FIXED.contains(&h) {
+        if cols.iter().any(|c| c == h) || FIXED.contains(&h) || h == IFC_GLOBAL_ID {
             format!("prop:{h}")
         } else {
             h.to_string()
@@ -218,7 +221,11 @@ pub fn csv_full(m: &Model) -> Result<String, String> {
     };
     let prop_cols: Vec<(String, String)> = heads.into_iter().map(|h| (prop_name(&h), h)).collect();
     let f = |s: &str| ddc_geom::csv::field(s, ',').into_owned();
+    // the IFC export's own GlobalIds; a model the exporter refuses leaves the column empty
+    let ifc = crate::ifc::element_global_ids(m).unwrap_or_default();
     let mut out = FIXED.join(",");
+    out.push(',');
+    out += IFC_GLOBAL_ID;
     for c in cols.iter().chain(prop_cols.iter().map(|(n, _)| n)) {
         out.push(',');
         out += &f(c);
@@ -238,7 +245,8 @@ pub fn csv_full(m: &Model) -> Result<String, String> {
         if guid.is_empty() && r.cat != "level" {
             guid = ddc_model::minted_key(r.table, r.id);
         }
-        out += &format!("{},{},{},{}", r.cat, r.id, f(&r.level), f(&guid));
+        let ifc_id = ifc.get(&(r.table.to_string(), r.id)).map_or("", String::as_str);
+        out += &format!("{},{},{},{},{}", r.cat, r.id, f(&r.level), f(&guid), f(ifc_id));
         for c in &cols {
             out.push(',');
             out += &r.cells.get(c).map(|v| f(v)).unwrap_or_default();
@@ -330,6 +338,43 @@ mod tests {
         assert_eq!(&lvl[..3], &["level", "7", "L1"]);
         assert_eq!(lvl.len(), head.len());
         assert_eq!(csv.lines().count(), 3);
+    }
+
+    #[test]
+    fn the_ifc_global_id_column_is_the_global_id_the_ifc_export_writes() {
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("L1", 0.0).unwrap();
+        let wt = m
+            .add_wall_type("ext", &[ddc_model::LayerSpec { material: "brick".into(), thickness: 0.2 }])
+            .unwrap();
+        let spec = |x: f64| ddc_model::WallSpec {
+            a: (x, 0.0),
+            b: (x, 4.0),
+            level: lv,
+            base_offset: 0.0,
+            height: 3.0,
+            wall_type: wt,
+            offset0: None,
+        };
+        let walls = [m.add_wall(&spec(0.0)).unwrap(), m.add_wall(&spec(6.0)).unwrap()];
+        let csv = csv_full(&m).unwrap();
+        let mut lines = csv.lines();
+        let head = cells(lines.next().unwrap());
+        assert_eq!(head[4], IFC_GLOBAL_ID);
+        let rows: Vec<Vec<String>> = lines.map(cells).collect();
+        let (ifc, _) = crate::ifc::export_ifc_with(&m, &crate::ifc::IfcOptions::default()).unwrap();
+        let mut seen = vec![];
+        for (table, id, class) in [("wall", walls[0], "IFCWALL"), ("wall", walls[1], "IFCWALL"), ("level", lv, "IFCBUILDINGSTOREY")] {
+            let row = rows.iter().find(|r| r[0] == table && r[1] == id.to_string()).expect(table);
+            let g = &row[4];
+            assert_eq!(g.len(), 22, "{row:?}");
+            assert!(ifc.lines().any(|l| l.contains(&format!("={class}('{g}'"))), "{table} {id}: {g} not in the IFC file");
+            seen.push(g.clone());
+        }
+        seen.sort();
+        seen.dedup();
+        assert_eq!(seen.len(), 3, "every element its own GlobalId");
+        assert_eq!(csv_full(&m).unwrap(), csv, "the same model gives the same ids");
     }
 
     #[test]

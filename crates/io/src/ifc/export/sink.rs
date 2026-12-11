@@ -311,6 +311,25 @@ pub fn export_ifc_file_with(
     done
 }
 
+/// The GlobalId an IFC export gives each element row, by (model table, row): the export's own
+/// run, so CSV and XLSX tables name an element as the IFC file does. Nothing is written.
+pub fn element_global_ids(model: &Model) -> Result<HashMap<(String, i64), String>, String> {
+    let step = Step::streaming(Sink::new(Box::new(std::io::sink()), "model.ifc", None));
+    let (_, g) = run(model, step)?;
+    let table_of = |k: &str| {
+        TRACKED.iter().find(|(_, ks)| ks.contains(&k)).map(|(t, _)| *t).or((k == "storey").then_some("level"))
+    };
+    let mut out = HashMap::new();
+    for (kind, id, guid) in g.issued() {
+        if let Some((k, row)) = normal_kind(kind, id) {
+            if let Some(t) = table_of(&k) {
+                out.entry((t.to_string(), row)).or_insert_with(|| guid.to_string());
+            }
+        }
+    }
+    Ok(out)
+}
+
 /// Exports to `path` and returns each row's GlobalId, by `ext_ref` kind and row id.
 pub(in crate::ifc) fn export_rows(
     model: &Model,
