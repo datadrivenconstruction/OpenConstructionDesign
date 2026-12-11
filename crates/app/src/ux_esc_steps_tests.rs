@@ -200,12 +200,26 @@ fn every_interactive_tool_has_a_hint_for_every_step() {
     let cat = ddc_ui::i18n::Catalog::new(Lang::En);
     let mut bad: Vec<String> = vec![];
     let mut tools = 0;
-    let t0 = std::time::Instant::now();
-    // past a minute each step goes to stderr unbuffered and uncaptured, so a hang names its tool
+    // a watchdog names the step in progress once the walk runs past a minute (issue #35)
+    let last = std::sync::Arc::new(std::sync::Mutex::new(String::new()));
+    let done = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    {
+        let (last, done) = (last.clone(), done.clone());
+        let t0 = std::time::Instant::now();
+        std::thread::spawn(move || {
+            while !done.load(std::sync::atomic::Ordering::Relaxed) {
+                std::thread::sleep(std::time::Duration::from_secs(20));
+                if t0.elapsed().as_secs() >= 60 {
+                    use std::io::Write;
+                    let step = last.lock().map(|g| g.clone()).unwrap_or_default();
+                    let _ = writeln!(std::io::stderr().lock(), "WALK {}s at {step}", t0.elapsed().as_secs());
+                }
+            }
+        });
+    }
     let slow = |what: &str| {
-        if t0.elapsed().as_secs() >= 60 {
-            use std::io::Write;
-            let _ = writeln!(std::io::stderr().lock(), "WALK {:.0}s {what}", t0.elapsed().as_secs_f64());
+        if let Ok(mut g) = last.lock() {
+            *g = what.to_string();
         }
     };
     for c in reg.all() {
@@ -228,6 +242,7 @@ fn every_interactive_tool_has_a_hint_for_every_step() {
             }
         }
     }
+    done.store(true, std::sync::atomic::Ordering::Relaxed);
     assert!(tools >= 20, "the walk found only {tools} interactive tools");
     bad.sort();
     bad.dedup();

@@ -342,7 +342,7 @@ def env_for(entry, exe):
 
 
 # tests that run alone in their own process with a deadline: a hang turns red here, not a cancelled shard
-ALONE = {"ux_esc_steps_tests::every_interactive_tool_has_a_hint_for_every_step": 600}
+ALONE = {"ux_esc_steps_tests::every_interactive_tool_has_a_hint_for_every_step": 300}
 
 
 def run_binary(outcome, entry, exe, args, timeout=None):
