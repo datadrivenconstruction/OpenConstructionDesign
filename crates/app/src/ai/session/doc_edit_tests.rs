@@ -92,3 +92,26 @@ fn an_analytical_axis_is_edited_by_elem_set_as_the_axis_panel_commits_it() {
     let r = t(&fx.ed.model);
     assert_eq!(set_undo(&mut fx.ed, &r, "release_start", "pinned", move |m| adj(m).release_start).1, Some(AnRelease::Pinned));
 }
+
+#[test]
+fn a_view_phase_and_filter_are_set_by_elem_set_as_the_phase_bar_sets_them() {
+    let mut fx = fixture();
+    let level = fx.ed.model.add_level("Phase L", 6.0).unwrap();
+    let phases = fx.ed.model.phases().unwrap();
+    let (first, last) = (phases.first().unwrap().clone(), phases.last().unwrap().clone());
+    assert_ne!(first.id, last.id, "the project starts with more than one phase");
+    let vp = |v: ViewKey| move |m: &Model| m.view_phase(v).unwrap();
+    // by id and by name, on a plan and on the 3D view; the phase bar calls the same set_view_phase
+    let plan = format!("plan_view:{level}");
+    let got = set_undo(&mut fx.ed, &plan, "phase", &format!("[{}, \"demolition\"]", first.id), vp(ViewKey::Plan(level))).1;
+    assert_eq!((got.phase, got.filter), (first.id, ddc_model::PhaseFilter::Demolition));
+    let by_name = format!("[\"{}\", \"new\"]", last.name.to_uppercase());
+    let got = set_undo(&mut fx.ed, "view_3d:0", "phase", &by_name, vp(ViewKey::ThreeD)).1;
+    assert_eq!((got.phase, got.filter), (last.id, ddc_model::PhaseFilter::NewOnly));
+    // an unknown phase or filter is refused and named
+    let mut r = PureRun::of_editor(&fx.ed, "phase_bad");
+    for v in ["[\"Nowhere\", \"all\"]", "[1, \"sideways\"]"] {
+        let o = r.call("elem_set", &json!({"title": "t", "ref": plan, "name": "phase", "value": v}));
+        assert!(o.is_error, "{v}: {}", o.text);
+    }
+}
