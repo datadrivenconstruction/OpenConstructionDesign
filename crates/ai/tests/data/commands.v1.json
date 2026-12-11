@@ -18975,6 +18975,157 @@
     },
     {
       "destructive": true,
+      "id": "tag_elements",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "description": "tag: a tag on each element, as the Tag tool's click; number: marks start, start+1 and so on in the order given, as the Number tool's clicks (doors, windows, rooms)",
+            "enum": [
+              "tag",
+              "number"
+            ],
+            "type": "string"
+          },
+          "leader": {
+            "description": "tag: true draws a leader",
+            "type": "boolean"
+          },
+          "refs": {
+            "description": "The elements: wall:5, door:7, window:8, room:3, comp:4 (number: doors, windows, rooms)",
+            "items": {
+              "maxLength": 40,
+              "type": "string"
+            },
+            "maxItems": 500,
+            "type": "array"
+          },
+          "start": {
+            "description": "number: the first mark, as D01 or 101; marks already taken are skipped after it",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "title": {
+            "description": "Item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "why": {
+            "description": "One-sentence reason, for the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "action",
+          "refs"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: tag elements or number their marks, as the Tag and Number tools do on the plan. One undo step.",
+      "surface": "all",
+      "text": "api.cmd.tag_elements",
+      "version": 1
+    },
+    {
+      "destructive": true,
       "id": "edit_groups",
       "input": {
         "additionalProperties": false,

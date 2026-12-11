@@ -225,6 +225,10 @@ pub enum ToolAct {
     GroupDelete { group: i64 },
     /// Outline edges of `host` that follow walls: linked, released or lost ones accepted.
     BoundaryLinks { host: ddc_model::SketchHost, act: LinkAct },
+    /// A tag on each host, in the view of its level, as the Tag tool's click.
+    Tags { hosts: Vec<(ddc_model::TagHost, i64)>, leader: bool },
+    /// Marks in order, as the Number tool's clicks.
+    Marks(Vec<(ddc_model::TagHost, String)>),
     /// One size of a family part from instance `inst` (`family_part`), value in metres.
     FamilyPart {
         inst: i64,
@@ -311,6 +315,8 @@ pub enum ToolStep {
     GroupPlace { group: i64, level: i64, x: f64, y: f64, deg: f64 },
     GroupDelete { group: i64 },
     BoundaryLinks { host: ddc_model::SketchHost, act: LinkAct },
+    Tags { hosts: Vec<(ddc_model::TagHost, i64)>, leader: bool },
+    Marks(Vec<(ddc_model::TagHost, String)>),
     /// One size of a family part from instance `inst` (`family_part`), value in metres.
     FamilyPart {
         inst: i64,
@@ -789,6 +795,19 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
         }
         ToolStep::GroupDelete { group } => {
             m.group_delete(*group)?;
+            Ok(vec![])
+        }
+        ToolStep::Tags { hosts, leader } => {
+            let mut made = vec![];
+            for (h, lv) in hosts {
+                made.push(("tag", m.tag_element(*lv, *h, *leader)?));
+            }
+            Ok(made)
+        }
+        ToolStep::Marks(list) => {
+            for (h, v) in list {
+                m.set_mark(*h, v)?;
+            }
             Ok(vec![])
         }
         ToolStep::BoundaryLinks { host, act } => {
@@ -1404,6 +1423,8 @@ pub fn compile_tool(
             ToolStep::GroupPlace { group: *group, level: *level, x: *x, y: *y, deg: *deg }
         }
         ToolAct::BoundaryLinks { host, act } => links_step(cx, *host, act)?,
+        ToolAct::Tags { hosts, leader } => ToolStep::Tags { hosts: hosts.clone(), leader: *leader },
+        ToolAct::Marks(list) => ToolStep::Marks(list.clone()),
         ToolAct::GroupDelete { group } => {
             let n = cx.ed.model.group_instances(*group)?.len();
             if n > 0 {

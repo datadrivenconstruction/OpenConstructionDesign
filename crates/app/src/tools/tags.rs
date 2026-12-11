@@ -71,7 +71,7 @@ pub fn host_at(ed: &Editor, p: V2, r: f64) -> Option<TagHost> {
 }
 
 /// Used numbers: opening tags or room numbers (host group of `h`).
-fn taken_marks(ed: &Editor, h: TagHost) -> std::collections::BTreeSet<String> {
+pub(crate) fn taken_marks(ed: &Editor, h: TagHost) -> std::collections::BTreeSet<String> {
     let sql = match h {
         TagHost::Room(_) => "SELECT number FROM room",
         _ => "SELECT CAST(value AS TEXT) FROM prop WHERE kind='opening' AND key='mark'",
