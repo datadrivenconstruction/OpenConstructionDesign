@@ -729,7 +729,6 @@
   "shell::xlsx_recover::tests::a_cut_off_part_is_never_offered_the_bak_is_restored_and_the_part_kept": 2.8,
   "shell::xlsx_verify::tests::honest_apply_passes_the_check_over_random_books": 18.6,
   "shell::xlsx_win::snap_tests::edit_then_undo_back_to_the_preview_reads_again": 1.1,
-  "shell::xlsx_win::tests::mass_delete_blocks_apply_until_confirmed": 1.1,
   "shell::xlsx_win::tests::xlsx_reject_match_creates_new": 1.1,
   "since_budget_10k_walls": 48.0,
   "since_expired_refusal_and_unknown_name": 2.2,
