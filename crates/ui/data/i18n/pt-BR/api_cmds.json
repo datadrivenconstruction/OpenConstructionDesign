@@ -82,5 +82,7 @@
  "api.cmd.panel_schedule": "Circuitos de um quadro de distribuição",
  "api.cmd.merge_copy": "Mesclar a cópia de um colega",
  "api.cmd.source_reimport": "Reimportar uma origem IFC a partir do seu arquivo",
- "api.cmd.set_3d_view": "Ajustar o zoom da vista 3D ou ligar ou desligar a sua caixa de corte"
+ "api.cmd.set_3d_view": "Ajustar o zoom da vista 3D ou ligar ou desligar a sua caixa de corte",
+ "api.cmd.set_3d_view": "Ajustar o zoom da vista 3D ou ligar ou desligar a sua caixa de corte",
+ "api.cmd.list_groups": "Listar grupos de elementos com suas instâncias e membros"
 }

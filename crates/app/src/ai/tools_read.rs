@@ -72,6 +72,7 @@ pub const HANDLERS: &[(&str, Handler)] = &[
     ("script_recipes", script_recipes),
     ("list_options", list_options),
     ("list_issues", list_issues),
+    ("list_groups", list_groups),
     ("find_missing", find_missing),
     ("check_requirements", check_requirements),
     ("requirements_report", requirements_report),
@@ -1968,6 +1969,38 @@ fn list_issues(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
         o.put("more", &json!(rows.len() - shown.len()));
     }
     o.list("items", &shown);
+    Ok(o.finish().into())
+}
+
+/// `list_groups`: every group with its instances and their members, as references.
+fn list_groups(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
+    let m = &c.ed.model;
+    let mut all = m.groups().map_err(|e| e.to_string())?;
+    if let Some(s) = a["group"].as_str().map(str::trim).filter(|s| !s.is_empty()) {
+        let id = s.strip_prefix("group:").and_then(|n| n.trim().parse::<i64>().ok());
+        all.retain(|g| Some(g.id) == id || g.name == s);
+        if all.is_empty() {
+            return Err(format!("args.group: no group {}", super::fmt::text(s)));
+        }
+    }
+    let mut items = vec![];
+    for g in &all {
+        let mut insts = vec![];
+        for i in m.group_instances(g.id).map_err(|e| e.to_string())? {
+            let members: Vec<String> = m
+                .group_members(i.id)
+                .map_err(|e| e.to_string())?
+                .iter()
+                .map(|(t, id)| format!("{}:{id}", super::modify_plan::cat_of_table(t)))
+                .collect();
+            insts.push(json!({"instance": format!("group_inst:{}", i.id), "level": format!("level:{}", i.level),
+                              "at": [i.x, i.y], "members": members}));
+        }
+        items.push(json!({"group": format!("group:{}", g.id), "name": g.name, "instances": insts}));
+    }
+    let mut o = out(c);
+    o.put("count", &json!(items.len()));
+    o.list("groups", &items);
     Ok(o.finish().into())
 }
 

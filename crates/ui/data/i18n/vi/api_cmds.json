@@ -83,5 +83,7 @@
  "api.cmd.panel_schedule": "Các mạch của một tủ phân phối",
  "api.cmd.merge_copy": "Hợp nhất bản sao của đồng nghiệp",
  "api.cmd.source_reimport": "Nhập lại nguồn IFC từ tệp của nó",
- "api.cmd.set_3d_view": "Vừa khít thu phóng góc nhìn 3D hoặc bật tắt hộp mặt cắt của nó"
+ "api.cmd.set_3d_view": "Vừa khít thu phóng góc nhìn 3D hoặc bật tắt hộp mặt cắt của nó",
+ "api.cmd.set_3d_view": "Vừa khít thu phóng góc nhìn 3D hoặc bật tắt hộp mặt cắt của nó",
+ "api.cmd.list_groups": "Liệt kê nhóm phần tử cùng các phiên bản và thành viên"
 }

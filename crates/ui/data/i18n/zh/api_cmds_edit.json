@@ -38,5 +38,6 @@
  "api.cmd.rename_view": "重命名剖面或立面",
  "api.cmd.convert_meshes": "将导入的网格转换为原生构件",
  "api.cmd.create_section": "沿线创建剖面视图",
- "api.cmd.create_views": "创建各方位立面图或复制图纸"
+ "api.cmd.create_views": "创建各方位立面图或复制图纸",
+ "api.cmd.edit_groups": "创建、放置、解组、更改或删除构件组"
 }
