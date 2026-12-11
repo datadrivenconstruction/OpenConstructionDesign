@@ -773,3 +773,106 @@ fn set_value_source_locks_and_unlocks_a_value_as_lock_value_does() {
     let o = r.call("set_value_source", &json!({"title": "t", "ref": "wall:999999", "name": "height", "lock": true}));
     assert!(o.is_error, "{}", o.text);
 }
+
+fn three_walls() -> (Editor, Vec<i64>) {
+    let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+    let lv = ed.model.add_level("L0", 0.0).unwrap();
+    let layers = [ddc_model::LayerSpec { material: "masonry".into(), thickness: 0.2 }];
+    let wt = ed.model.add_wall_type("W200", &layers).unwrap();
+    let ids = (0..3)
+        .map(|k| {
+            let y = k as f64 * 2.0;
+            let w = ddc_model::WallSpec { a: (0.0, y), b: (5.0, y), level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
+            ed.model.add_wall(&w).unwrap()
+        })
+        .collect();
+    ed.reload().unwrap();
+    (ed, ids)
+}
+
+fn group_rows(ed: &Editor) -> Vec<Vec<String>> {
+    let sorted = |t: &str| {
+        let mut st = ed.model.sql().prepare(&format!("SELECT * FROM {t}")).unwrap();
+        let n = st.column_count();
+        let mut v: Vec<String> = st
+            .query_map([], |r| Ok(format!("{:?}", (0..n).map(|i| r.get::<_, rusqlite::types::Value>(i)).collect::<Result<Vec<_>, _>>()?)))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
+        v.sort();
+        v
+    };
+    ["el_group", "group_inst", "group_member", "wall"].iter().map(|t| sorted(t)).collect()
+}
+
+fn run_groups(ed: &mut Editor, args: J) -> ToolOutcome {
+    let mut r = PureRun::of_editor(ed, "groups");
+    let mut a = args;
+    a["title"] = json!("t");
+    let o = r.call("edit_groups", &a);
+    if !o.is_error {
+        applied(&r, ed);
+    }
+    o
+}
+
+#[test]
+fn edit_groups_makes_what_the_group_commands_make_and_each_is_one_undo_step() {
+    let (mut ed, w) = three_walls();
+    let (mut by_hand, _) = three_walls();
+    let refs = |ids: &[i64]| json!({"refs": ids.iter().map(|i| format!("wall:{i}")).collect::<Vec<_>>()});
+    // create: the same rows as the Group command's model call
+    let before = group_rows(&ed);
+    let o = run_groups(&mut ed, json!({"action": "create", "name": "Flat A", "target": refs(&w[..2])}));
+    assert!(!o.is_error, "{}", o.text);
+    by_hand.model.group_create("Flat A", &[("wall", w[0]), ("wall", w[1])]).unwrap();
+    assert_eq!(group_rows(&ed), group_rows(&by_hand));
+    let g = ed.model.groups().unwrap()[0].id;
+    let inst = ed.model.group_instances(g).unwrap()[0].id;
+    // place: a second instance, as Place group does
+    let made = group_rows(&ed);
+    let lv = ed.model.group_instances(g).unwrap()[0].level;
+    let o = run_groups(&mut ed, json!({"action": "place", "group": "Flat A", "at": [20.0, 0.0]}));
+    assert!(!o.is_error, "{}", o.text);
+    by_hand.model.group_place_turned(g, lv, 20.0, 0.0, 0.0, false).unwrap();
+    assert_eq!(group_rows(&ed), group_rows(&by_hand));
+    assert_eq!(ed.model.group_instances(g).unwrap().len(), 2);
+    ed.undo();
+    assert_eq!(group_rows(&ed), made);
+    // members: the third wall joins the first instance
+    let o = run_groups(&mut ed, json!({"action": "members", "instance": format!("group_inst:{inst}"), "target": refs(&w[2..])}));
+    assert!(!o.is_error, "{}", o.text);
+    assert_eq!(ed.model.group_members(inst).unwrap().len(), 3);
+    ed.undo();
+    assert_eq!(group_rows(&ed), made);
+    // delete is refused while an instance stands; ungroup, then delete
+    let o = run_groups(&mut ed, json!({"action": "delete", "group": format!("group:{g}")}));
+    assert!(o.is_error && o.text.contains("instance"), "{}", o.text);
+    let o = run_groups(&mut ed, json!({"action": "ungroup", "target": refs(&w[..1])}));
+    assert!(!o.is_error, "{}", o.text);
+    assert!(ed.model.group_instances(g).unwrap().is_empty());
+    let o = run_groups(&mut ed, json!({"action": "ungroup", "target": refs(&w[..1])}));
+    assert!(o.is_error, "nothing grouped any more: {}", o.text);
+    let o = run_groups(&mut ed, json!({"action": "delete", "group": format!("group:{g}")}));
+    assert!(!o.is_error, "{}", o.text);
+    assert!(ed.model.groups().unwrap().is_empty());
+    ed.undo();
+    ed.undo();
+    assert_eq!(group_rows(&ed), made);
+    ed.undo();
+    assert_eq!(group_rows(&ed), before);
+}
+
+#[test]
+fn list_groups_names_instances_and_members_as_references() {
+    let (mut ed, w) = three_walls();
+    ed.model.group_create("Flat A", &[("wall", w[0]), ("wall", w[1])]).unwrap();
+    let mut r = PureRun::of_editor(&ed, "list_groups");
+    let o = r.call("list_groups", &json!({}));
+    assert!(!o.is_error, "{}", o.text);
+    for want in ["\"group:", "Flat A", "group_inst:", &format!("wall:{}", w[0]), &format!("wall:{}", w[1])] {
+        assert!(o.text.contains(want), "{want}: {}", o.text);
+    }
+    let o = r.call("list_groups", &json!({"group": "Nope"}));
+    assert!(o.is_error);
+}

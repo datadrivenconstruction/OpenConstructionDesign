@@ -82,5 +82,6 @@
  "api.cmd.power_devices": "Planlæg kredse, der forsyner enheder fra en tavle",
  "api.cmd.panel_schedule": "Kredse i en fordelingstavle",
  "api.cmd.merge_copy": "Flet en kollegas kopi",
- "api.cmd.set_3d_view": "Zoom 3D-visningen til tilpasning eller slå dens snitboks til eller fra"
+ "api.cmd.set_3d_view": "Zoom 3D-visningen til tilpasning eller slå dens snitboks til eller fra",
+ "api.cmd.list_groups": "Vis elementgrupper med deres forekomster og medlemmer"
 }

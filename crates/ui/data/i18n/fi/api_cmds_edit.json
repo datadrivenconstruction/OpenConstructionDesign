@@ -38,5 +38,6 @@
  "api.cmd.rename_view": "Nimeä leikkaus tai julkisivu uudelleen",
  "api.cmd.convert_meshes": "Muunna tuodut verkot natiiveiksi elementeiksi",
  "api.cmd.create_section": "Luo leikkausnäkymä viivaa pitkin",
- "api.cmd.create_views": "Luo ilmansuuntien julkisivut tai piirustuslehden kopio"
+ "api.cmd.create_views": "Luo ilmansuuntien julkisivut tai piirustuslehden kopio",
+ "api.cmd.edit_groups": "Luo, sijoita, pura, muuta tai poista elementtiryhmiä"
 }

@@ -45,5 +45,6 @@
  "api.cmd.convert_meshes": "読み込んだメッシュをネイティブ要素に変換",
  "api.cmd.create_section": "線に沿って断面ビューを作成",
  "api.cmd.edit_type": "タイプを編集: 複製、名前、レイヤー、ラップ、パラメータ、MEP サイズ",
- "api.cmd.create_views": "方位別の立面図またはシートのコピーを作成"
+ "api.cmd.create_views": "方位別の立面図またはシートのコピーを作成",
+ "api.cmd.edit_groups": "要素グループの作成、配置、解除、変更、削除"
 }

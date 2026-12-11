@@ -38,5 +38,6 @@
  "api.cmd.rename_view": "Renomear um corte ou elevação",
  "api.cmd.convert_meshes": "Converter malhas importadas em elementos nativos",
  "api.cmd.create_section": "Criar uma vista de corte ao longo de uma linha",
- "api.cmd.create_views": "Criar as elevações por orientação ou uma cópia de uma folha"
+ "api.cmd.create_views": "Criar as elevações por orientação ou uma cópia de uma folha",
+ "api.cmd.edit_groups": "Criar, posicionar, desagrupar, alterar ou excluir grupos de elementos"
 }

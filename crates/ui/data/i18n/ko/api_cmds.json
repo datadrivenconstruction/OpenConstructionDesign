@@ -82,5 +82,6 @@
  "api.cmd.power_devices": "분전반에서 기기로 가는 회로 계획",
  "api.cmd.panel_schedule": "분전반의 회로",
  "api.cmd.merge_copy": "동료의 사본 병합",
- "api.cmd.set_3d_view": "3D 뷰를 맞춤 확대하거나 단면 상자를 켜고 끄기"
+ "api.cmd.set_3d_view": "3D 뷰를 맞춤 확대하거나 단면 상자를 켜고 끄기",
+ "api.cmd.list_groups": "요소 그룹을 인스턴스와 구성원과 함께 나열"
 }

@@ -82,5 +82,6 @@
  "api.cmd.power_devices": "Magplano ng mga circuit na nagpapakain ng device mula sa panel",
  "api.cmd.panel_schedule": "Mga circuit ng distribution panel",
  "api.cmd.merge_copy": "Pagsamahin ang kopya ng kasamahan",
- "api.cmd.set_3d_view": "I-fit ang zoom ng 3D view o i-on o i-off ang section box nito"
+ "api.cmd.set_3d_view": "I-fit ang zoom ng 3D view o i-on o i-off ang section box nito",
+ "api.cmd.list_groups": "Ilista ang mga grupo ng elemento kasama ang mga instance at miyembro"
 }
