@@ -2272,6 +2272,29 @@ mod tests {
     }
 
     #[test]
+    fn every_on_demand_tool_called_by_name_is_run_and_offered_alone_next() {
+        let mut bad = vec![];
+        for g in toolset::active_groups().into_iter().filter(|g| g.on_demand) {
+            for t in &g.tools {
+                let Some(spec) = crate::catalog::find(t) else { continue };
+                if !crate::catalog::allowed(spec, Mode::Propose, true) {
+                    continue;
+                }
+                let p = ScriptedProvider::new(vec![vec![tool(t, json!({ "title": "t" }))], vec![text("ok")]]);
+                let mut c = conv(&p, Limits::default());
+                let mut host = Host::default();
+                assert_eq!(turn(&mut c, Mode::Propose, &mut host).0, Ok(TurnEnd::Answered), "{t}");
+                let reqs = p.requests();
+                let siblings: Vec<&String> = g.tools.iter().filter(|x| *x != t && sent(&reqs[1], x)).collect();
+                if sent(&reqs[0], t) || !sent(&reqs[1], t) || !siblings.is_empty() || c.loaded_groups().contains(&g.name) {
+                    bad.push(format!("{t}: first {} next {} siblings {siblings:?}", sent(&reqs[0], t), sent(&reqs[1], t)));
+                }
+            }
+        }
+        assert!(bad.is_empty(), "{bad:?}");
+    }
+
+    #[test]
     fn token_estimate_counts_dense_scripts_as_a_token_a_character() {
         assert_eq!(estimate_text_tokens("abcd"), 1);
         assert_eq!(estimate_text_tokens(&"\u{436}".repeat(4)), 2, "Cyrillic: bytes / 4 as before");
