@@ -217,7 +217,7 @@ fn every_variant_keeps_rooms_wide_enough_for_their_use_and_near_their_area() {
         for s in &h.storeys {
             for (i, r) in s.layout.rooms.iter().enumerate().skip(1) {
                 let side = r.rect.w().min(r.rect.h());
-                let need = min_side(s.kinds[i - 1].as_deref());
+                let need = min_side(s.kinds.get(i - 1).and_then(|k| k.as_deref()));
                 assert!(side >= need - 1e-6, "v{v} {}: {} is {side:.2} m wide, needs {need}", s.name, r.name);
                 let off = r.rect.area() / r.target - 1.0;
                 assert!(off.abs() <= 0.15 + 1e-6, "v{v} {}: {} is {:.1} m² for {:.1}", s.name, r.name, r.rect.area(), r.target);
