@@ -20,7 +20,7 @@ use serde_json::{json, Value as J};
 const DEFAULT_VARIANTS: u64 = 3;
 const STOREY: f64 = 3.0;
 
-pub const HANDLERS: [(&str, Handler); 87] = [
+pub const HANDLERS: [(&str, Handler); 88] = [
     ("define_family", define_family),
     ("create_geometry", create_geometry),
     ("run_script", super::script_tools::run_script),
@@ -64,6 +64,7 @@ pub const HANDLERS: [(&str, Handler); 87] = [
     ("save_view3d", super::view_cmds::save_view3d),
     ("edit_groups", super::modify_cmds::edit_groups),
     ("edit_boundary_links", super::modify_cmds::edit_boundary_links),
+    ("tag_elements", super::modify_cmds::tag_elements),
     ("place_rooms", super::modify_cmds::place_rooms),
     ("author_scene", super::scene_cmd::author_scene),
     ("create_room", super::room_cmd::create_room),
