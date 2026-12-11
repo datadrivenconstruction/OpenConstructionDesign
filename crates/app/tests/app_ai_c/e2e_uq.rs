@@ -12,7 +12,7 @@ use crate::fixtures;
 use ddc_ai::fake::{Script, ScriptedProvider};
 use ddc_ai::provider::{ChatRequest, Flow, Message, Part, ProviderError, StreamEvent};
 use ddc_ai::{Mode, Profile, Provider};
-use ddc_app::ai::eval::oracle::blocking_findings;
+use ddc_app::ai::eval::oracle::{blocking_findings, blocking_list};
 use ddc_app::ai::plan::{fingerprint, group_diff};
 use ddc_app::ai::UiSession;
 use ddc_app::editor::Editor;
@@ -1379,4 +1379,26 @@ fn doors_fixture_survives_apply_undo_redo() {
     let (mut s, p) = run(&mut ed, vec![tool("update_elements", json!({"title": "Doors", "target": {"refs": refs}, "set": {"width": 0.9}}))]);
     assert!(tool_results(&p).iter().all(|r| !r.1), "{:?}", tool_results(&p));
     assert_eq!(apply(&mut s, &mut ed), Ok(()));
+}
+
+/// The calls a live run of each connection task made (refused and read calls left out),
+/// replayed offline: prints the blocking findings Apply leaves, so a CI log names them.
+#[test]
+fn conn_task_replays_print_their_blocking_findings() {
+    let all: BTreeMap<String, Vec<(String, J)>> = serde_json::from_str(include_str!("uq_conn_replays.json")).unwrap();
+    for (id, calls) in &all {
+        let c = REAL_CASES.iter().find(|c| c.id == id).unwrap();
+        let (mut ed, _) = real_base(c.base);
+        let before = blocking_list(&ed.model).unwrap();
+        let (mut s, p) = run(&mut ed, calls.iter().map(|(n, a)| tool(n, a.clone())).collect());
+        let refused: Vec<String> = tool_results(&p).into_iter().filter(|r| r.1).map(|r| r.0.chars().take(200).collect()).collect();
+        println!("REPLAY {id}: {} calls, refused {refused:?}", calls.len());
+        if let Err(e) = apply(&mut s, &mut ed) {
+            println!("REPLAY {id}: apply: {e}");
+            continue;
+        }
+        for f in blocking_list(&ed.model).unwrap().iter().filter(|f| !before.contains(f)) {
+            println!("REPLAY {id}: finding {f}");
+        }
+    }
 }

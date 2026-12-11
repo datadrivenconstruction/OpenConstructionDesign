@@ -1,0 +1,889 @@
+{
+"conn_end_plates": [
+[
+"create_elements",
+{
+"cat": "member_type",
+"items": [
+{
+"material": "steel",
+"name": "HEA 200"
+},
+{
+"material": "steel",
+"name": "IPE 240"
+}
+],
+"title": "Steel section types"
+}
+],
+[
+"create_elements",
+{
+"cat": "column",
+"items": [
+{
+"at": [
+0,
+0
+],
+"structural": true,
+"top_offset": 4,
+"type": "member_type:n1"
+},
+{
+"at": [
+6,
+0
+],
+"structural": true,
+"top_offset": 4,
+"type": "member_type:n1"
+},
+{
+"at": [
+6,
+5
+],
+"structural": true,
+"top_offset": 4,
+"type": "member_type:n1"
+},
+{
+"at": [
+0,
+5
+],
+"structural": true,
+"top_offset": 4,
+"type": "member_type:n1"
+}
+],
+"title": "4 columns, 4 m high"
+}
+],
+[
+"create_elements",
+{
+"cat": "beam",
+"items": [
+{
+"a": [
+0,
+0,
+4
+],
+"b": [
+6,
+0,
+4
+],
+"type": "member_type:n2"
+},
+{
+"a": [
+6,
+0,
+4
+],
+"b": [
+6,
+5,
+4
+],
+"type": "member_type:n2"
+},
+{
+"a": [
+6,
+5,
+4
+],
+"b": [
+0,
+5,
+4
+],
+"type": "member_type:n2"
+},
+{
+"a": [
+0,
+5,
+4
+],
+"b": [
+0,
+0,
+4
+],
+"type": "member_type:n2"
+}
+],
+"title": "4 beams at column tops"
+}
+],
+[
+"connect_members",
+{
+"members": [
+"column:n3",
+"beam:n7"
+],
+"params": {
+"class": "8.8",
+"variant": "end_plate"
+},
+"title": "End plate: beam n7 to column n3",
+"type": "rigid_end_plate"
+}
+],
+[
+"connect_members",
+{
+"members": [
+"column:n3",
+"beam:n10"
+],
+"params": {
+"class": "8.8",
+"variant": "end_plate"
+},
+"title": "End plate: beam n10 to column n3",
+"type": "rigid_end_plate"
+}
+],
+[
+"connect_members",
+{
+"members": [
+"column:n4",
+"beam:n7"
+],
+"params": {
+"class": "8.8",
+"variant": "end_plate"
+},
+"title": "End plate: beam n7 to column n4",
+"type": "rigid_end_plate"
+}
+],
+[
+"connect_members",
+{
+"members": [
+"column:n4",
+"beam:n8"
+],
+"params": {
+"class": "8.8",
+"variant": "end_plate"
+},
+"title": "End plate: beam n8 to column n4",
+"type": "rigid_end_plate"
+}
+],
+[
+"connect_members",
+{
+"members": [
+"column:n5",
+"beam:n8"
+],
+"params": {
+"class": "8.8",
+"variant": "end_plate"
+},
+"title": "End plate: beam n8 to column n5",
+"type": "rigid_end_plate"
+}
+],
+[
+"connect_members",
+{
+"members": [
+"column:n5",
+"beam:n9"
+],
+"params": {
+"class": "8.8",
+"variant": "end_plate"
+},
+"title": "End plate: beam n9 to column n5",
+"type": "rigid_end_plate"
+}
+],
+[
+"connect_members",
+{
+"members": [
+"column:n6",
+"beam:n9"
+],
+"params": {
+"class": "8.8",
+"variant": "end_plate"
+},
+"title": "End plate: beam n9 to column n6",
+"type": "rigid_end_plate"
+}
+],
+[
+"connect_members",
+{
+"members": [
+"column:n6",
+"beam:n10"
+],
+"params": {
+"class": "8.8",
+"variant": "end_plate"
+},
+"title": "End plate: beam n10 to column n6",
+"type": "rigid_end_plate"
+}
+]
+],
+"conn_timber_deck": [
+[
+"create_elements",
+{
+"cat": "member_type",
+"items": [
+{
+"fields": {
+"material": "wood",
+"shape": "rect 0.14 0.14"
+},
+"name": "Timber post 140x140"
+},
+{
+"fields": {
+"material": "wood",
+"shape": "rect 0.1 0.22"
+},
+"name": "Timber beam 100x220"
+}
+],
+"title": "Timber section types"
+}
+],
+[
+"create_elements",
+{
+"cat": "column",
+"items": [
+{
+"at": [
+0,
+0
+],
+"type": "Timber post 140x140"
+},
+{
+"at": [
+2,
+0
+],
+"type": "Timber post 140x140"
+},
+{
+"at": [
+4,
+0
+],
+"type": "Timber post 140x140"
+},
+{
+"at": [
+0,
+3
+],
+"type": "Timber post 140x140"
+},
+{
+"at": [
+2,
+3
+],
+"type": "Timber post 140x140"
+},
+{
+"at": [
+4,
+3
+],
+"type": "Timber post 140x140"
+}
+],
+"level": "1",
+"title": "6 timber posts"
+}
+],
+[
+"update_elements",
+{
+"set": {
+"top_offset": 0.9
+},
+"target": {
+"refs": [
+"column:n3",
+"column:n4",
+"column:n5",
+"column:n6",
+"column:n7",
+"column:n8"
+]
+},
+"title": "Post height 0.9 m"
+}
+],
+[
+"create_elements",
+{
+"cat": "beam",
+"items": [
+{
+"a": [
+0,
+0,
+0.9
+],
+"b": [
+4,
+0,
+0.9
+],
+"type": "Timber beam 100x220"
+},
+{
+"a": [
+0,
+3,
+0.9
+],
+"b": [
+4,
+3,
+0.9
+],
+"type": "Timber beam 100x220"
+}
+],
+"level": "1",
+"title": "2 timber beams on posts"
+}
+],
+[
+"update_elements",
+{
+"set": {
+"zjust": "bottom"
+},
+"target": {
+"refs": [
+"beam:n9",
+"beam:n10"
+]
+},
+"title": "Beams sit on post tops"
+}
+],
+[
+"connect_members",
+{
+"members": [
+"column:n3",
+"beam:n9"
+],
+"params": {
+"mat": "timber,timber",
+"pin": 5
+},
+"title": "Cap bracket post 1 \u2013 beam A",
+"type": "post_cap"
+}
+],
+[
+"connect_members",
+{
+"members": [
+"column:n4",
+"beam:n9"
+],
+"params": {
+"mat": "timber,timber",
+"pin": 5
+},
+"title": "Cap bracket post 2 \u2013 beam A",
+"type": "post_cap"
+}
+],
+[
+"connect_members",
+{
+"members": [
+"column:n5",
+"beam:n9"
+],
+"params": {
+"mat": "timber,timber",
+"pin": 5
+},
+"title": "Cap bracket post 3 \u2013 beam A",
+"type": "post_cap"
+}
+],
+[
+"connect_members",
+{
+"members": [
+"column:n6",
+"beam:n10"
+],
+"params": {
+"mat": "timber,timber",
+"pin": 5
+},
+"title": "Cap bracket post 4 \u2013 beam B",
+"type": "post_cap"
+}
+],
+[
+"connect_members",
+{
+"members": [
+"column:n7",
+"beam:n10"
+],
+"params": {
+"mat": "timber,timber",
+"pin": 5
+},
+"title": "Cap bracket post 5 \u2013 beam B",
+"type": "post_cap"
+}
+],
+[
+"connect_members",
+{
+"members": [
+"column:n8",
+"beam:n10"
+],
+"params": {
+"mat": "timber,timber",
+"pin": 5
+},
+"title": "Cap bracket post 6 \u2013 beam B",
+"type": "post_cap"
+}
+]
+],
+"conn_base_plates": [
+[
+"create_elements",
+{
+"cat": "member_type",
+"items": [
+{
+"material": "Steel",
+"name": "HEA 200"
+}
+],
+"title": "Steel column section HEA 200"
+}
+],
+[
+"create_elements",
+{
+"cat": "column",
+"items": [
+{
+"at": [
+0,
+0
+],
+"structural": true,
+"top_offset": 5,
+"type": "member_type:n1"
+},
+{
+"at": [
+6,
+0
+],
+"structural": true,
+"top_offset": 5,
+"type": "member_type:n1"
+},
+{
+"at": [
+12,
+0
+],
+"structural": true,
+"top_offset": 5,
+"type": "member_type:n1"
+},
+{
+"at": [
+0,
+5
+],
+"structural": true,
+"top_offset": 5,
+"type": "member_type:n1"
+},
+{
+"at": [
+6,
+5
+],
+"structural": true,
+"top_offset": 5,
+"type": "member_type:n1"
+},
+{
+"at": [
+12,
+5
+],
+"structural": true,
+"top_offset": 5,
+"type": "member_type:n1"
+}
+],
+"level": "1",
+"title": "6 steel columns, 5 m high"
+}
+],
+[
+"create_elements",
+{
+"cat": "iso_footing",
+"items": [
+{
+"column": "column:n2",
+"size": [
+1.2,
+1.2,
+0.5
+]
+},
+{
+"column": "column:n3",
+"size": [
+1.2,
+1.2,
+0.5
+]
+},
+{
+"column": "column:n4",
+"size": [
+1.2,
+1.2,
+0.5
+]
+},
+{
+"column": "column:n5",
+"size": [
+1.2,
+1.2,
+0.5
+]
+},
+{
+"column": "column:n6",
+"size": [
+1.2,
+1.2,
+0.5
+]
+},
+{
+"column": "column:n7",
+"size": [
+1.2,
+1.2,
+0.5
+]
+}
+],
+"level": "1",
+"title": "6 pad footings 1.2 x 1.2 x 0.5 m"
+}
+],
+[
+"connect_members",
+{
+"level": 1,
+"members": [
+"column:n2",
+"column:n3",
+"column:n4",
+"column:n5",
+"column:n6",
+"column:n7"
+],
+"params": {
+"anchors": 4
+},
+"title": "Base plates with 4 anchor bolts",
+"type": "base_plate"
+}
+]
+],
+"conn_concrete_dowels": [
+[
+"create_elements",
+{
+"cat": "member_type",
+"items": [
+{
+"material": "concrete",
+"name": "RC Column 400x400",
+"shape": "rect 0.4 0.4"
+},
+{
+"material": "concrete",
+"name": "RC Beam 300x500",
+"shape": "rect 0.3 0.5"
+}
+],
+"title": "Concrete member types"
+}
+],
+[
+"create_elements",
+{
+"cat": "column",
+"items": [
+{
+"at": [
+0,
+0
+],
+"structural": true,
+"top_offset": 3.5,
+"type": "member_type:n1"
+},
+{
+"at": [
+6,
+0
+],
+"structural": true,
+"top_offset": 3.5,
+"type": "member_type:n1"
+},
+{
+"at": [
+6,
+5
+],
+"structural": true,
+"top_offset": 3.5,
+"type": "member_type:n1"
+},
+{
+"at": [
+0,
+5
+],
+"structural": true,
+"top_offset": 3.5,
+"type": "member_type:n1"
+}
+],
+"level": "1",
+"title": "4 columns 400x400, 3.5 m"
+}
+],
+[
+"create_elements",
+{
+"cat": "beam",
+"items": [
+{
+"a": [
+0,
+0,
+3.75
+],
+"b": [
+6,
+0,
+3.75
+],
+"type": "member_type:n2"
+},
+{
+"a": [
+6,
+0,
+3.75
+],
+"b": [
+6,
+5,
+3.75
+],
+"type": "member_type:n2"
+},
+{
+"a": [
+6,
+5,
+3.75
+],
+"b": [
+0,
+5,
+3.75
+],
+"type": "member_type:n2"
+},
+{
+"a": [
+0,
+5,
+3.75
+],
+"b": [
+0,
+0,
+3.75
+],
+"type": "member_type:n2"
+}
+],
+"level": "1",
+"title": "4 beams 300x500 on column tops"
+}
+],
+[
+"connect_members",
+{
+"members": [
+"column:n3",
+"beam:n7"
+],
+"params": {
+"mat": "concrete",
+"pin": 16
+},
+"title": "Dowels column (0,0) \u2013 beam south",
+"type": "dowel_seat"
+}
+],
+[
+"connect_members",
+{
+"members": [
+"column:n3",
+"beam:n10"
+],
+"params": {
+"mat": "concrete",
+"pin": 16
+},
+"title": "Dowels (0,0) \u2013 beam west",
+"type": "dowel_seat"
+}
+],
+[
+"connect_members",
+{
+"members": [
+"column:n4",
+"beam:n7"
+],
+"params": {
+"mat": "concrete",
+"pin": 16
+},
+"title": "Dowels (6,0) \u2013 beam south",
+"type": "dowel_seat"
+}
+],
+[
+"connect_members",
+{
+"members": [
+"column:n4",
+"beam:n8"
+],
+"params": {
+"mat": "concrete",
+"pin": 16
+},
+"title": "Dowels (6,0) \u2013 beam east",
+"type": "dowel_seat"
+}
+],
+[
+"connect_members",
+{
+"members": [
+"column:n5",
+"beam:n8"
+],
+"params": {
+"mat": "concrete",
+"pin": 16
+},
+"title": "Dowels (6,5) \u2013 beam east",
+"type": "dowel_seat"
+}
+],
+[
+"connect_members",
+{
+"members": [
+"column:n5",
+"beam:n9"
+],
+"params": {
+"mat": "concrete",
+"pin": 16
+},
+"title": "Dowels (6,5) \u2013 beam north",
+"type": "dowel_seat"
+}
+],
+[
+"connect_members",
+{
+"members": [
+"column:n6",
+"beam:n9"
+],
+"params": {
+"mat": "concrete",
+"pin": 16
+},
+"title": "Dowels (0,5) \u2013 beam north",
+"type": "dowel_seat"
+}
+],
+[
+"connect_members",
+{
+"members": [
+"column:n6",
+"beam:n10"
+],
+"params": {
+"mat": "concrete",
+"pin": 16
+},
+"title": "Dowels (0,5) \u2013 beam west",
+"type": "dowel_seat"
+}
+]
+]
+}
