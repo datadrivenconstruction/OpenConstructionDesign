@@ -384,6 +384,15 @@ fn raising_a_level_keeps_its_walls_on_it() {
 }
 
 #[test]
+fn elem_describe_on_a_level_names_it_and_edit_level() {
+    // UQ rename_upper: elem_describe {ref: level:N} was refused as an unknown kind
+    let mut fx = house();
+    let up = fx.upper;
+    let (_s, res) = turn_of(&mut fx.ed, vec![("elem_describe", json!({"ref": r("level", up)}))]);
+    assert!(!res[0].1 && res[0].0.contains("Upper") && res[0].0.contains("edit_level"), "{res:?}");
+}
+
+#[test]
 fn renaming_a_level_to_a_name_in_use_is_refused() {
     let mut fx = house();
     let name = s(&fx.ed, &format!("SELECT name FROM level WHERE id={}", fx.ground));
