@@ -85,5 +85,6 @@
  "api.cmd.source_reimport": "Znovu importovat zdroj IFC z jeho souboru",
  "api.cmd.set_3d_view": "Přizpůsobit zoom 3D pohledu nebo zapnout či vypnout jeho řezný box",
  "api.cmd.set_3d_view": "Přizpůsobit zoom 3D pohledu nebo zapnout či vypnout jeho řezný box",
- "api.cmd.list_groups": "Vypsat skupiny prvků s jejich instancemi a členy"
+ "api.cmd.list_groups": "Vypsat skupiny prvků s jejich instancemi a členy",
+ "api.cmd.list_boundary_links": "Vypsat hrany obrysu a stěny, které sledují"
 }

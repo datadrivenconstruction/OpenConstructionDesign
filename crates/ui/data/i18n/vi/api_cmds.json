@@ -85,5 +85,6 @@
  "api.cmd.source_reimport": "Nhập lại nguồn IFC từ tệp của nó",
  "api.cmd.set_3d_view": "Vừa khít thu phóng góc nhìn 3D hoặc bật tắt hộp mặt cắt của nó",
  "api.cmd.set_3d_view": "Vừa khít thu phóng góc nhìn 3D hoặc bật tắt hộp mặt cắt của nó",
- "api.cmd.list_groups": "Liệt kê nhóm phần tử cùng các phiên bản và thành viên"
+ "api.cmd.list_groups": "Liệt kê nhóm phần tử cùng các phiên bản và thành viên",
+ "api.cmd.list_boundary_links": "Liệt kê cạnh đường bao và tường mà chúng bám theo"
 }

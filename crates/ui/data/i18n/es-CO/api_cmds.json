@@ -82,5 +82,6 @@
  "api.cmd.source_reimport": "Volver a importar un origen IFC desde su archivo",
  "api.cmd.set_3d_view": "Ajustar la vista 3D al zoom o activar o desactivar su caja de sección",
  "api.cmd.set_3d_view": "Ajustar la vista 3D al zoom o activar o desactivar su caja de sección",
- "api.cmd.list_groups": "Listar grupos de elementos con sus instancias y miembros"
+ "api.cmd.list_groups": "Listar grupos de elementos con sus instancias y miembros",
+ "api.cmd.list_boundary_links": "Listar los bordes del contorno y los muros que siguen"
 }

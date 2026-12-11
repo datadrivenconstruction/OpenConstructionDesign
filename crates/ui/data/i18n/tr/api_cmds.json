@@ -85,5 +85,6 @@
  "api.cmd.source_reimport": "Bir IFC kaynağını dosyasından yeniden içe aktar",
  "api.cmd.set_3d_view": "3B görünümü sığacak şekilde yakınlaştır veya kesit kutusunu aç ya da kapat",
  "api.cmd.set_3d_view": "3B görünümü sığacak şekilde yakınlaştır veya kesit kutusunu aç ya da kapat",
- "api.cmd.list_groups": "Eleman gruplarını örnekleri ve üyeleriyle listele"
+ "api.cmd.list_groups": "Eleman gruplarını örnekleri ve üyeleriyle listele",
+ "api.cmd.list_boundary_links": "Kontur kenarlarını ve izledikleri duvarları listele"
 }
