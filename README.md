@@ -43,15 +43,24 @@ A project is one SQLite file with the model and its full change history.
 
 ## Download
 
-Latest release: **[v1.7.6](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/tag/v1.7.6)** · [changelog](CHANGELOG.md)
+<p align="center">
+  <a href="https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest"><picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/images/download-windows-dark.webp">
+      <img src="docs/images/download-windows-light.webp" alt="Download for Windows" width="300"></picture></a>
+  <a href="https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest"><picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/images/download-linux-dark.webp">
+      <img src="docs/images/download-linux-light.webp" alt="Download for Linux" width="300"></picture></a>
+</p>
+
+Latest release: **[v1.7.6](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest)** · [changelog](CHANGELOG.md)
 
 | Platform | Download | Notes |
 |---|---|---|
-| **Windows** x64 | [Installer (.exe)](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/download/v1.7.6/OpenConstructionDesign-1.7.6-windows-x64-setup.exe) · [Portable (.zip)](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/download/v1.7.6/OpenConstructionDesign-v1.7.6-windows-x64.zip) | The zip needs no install: unzip and run `ddc-app.exe`. |
-| **macOS** Apple silicon (beta) | [.dmg](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/download/v1.7.6/OpenConstructionDesign-v1.7.6-macos-arm64-beta.dmg) · [.tar.gz](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/download/v1.7.6/OpenConstructionDesign-v1.7.6-macos-arm64-beta.tar.gz) | Built by CI, not yet tested on a Mac, not signed. |
-| **macOS** Intel (beta) | [.dmg](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/download/v1.7.6/OpenConstructionDesign-v1.7.6-macos-x64-beta.dmg) · [.tar.gz](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/download/v1.7.6/OpenConstructionDesign-v1.7.6-macos-x64-beta.tar.gz) | Same as above. |
-| **Linux** x64 | [.tar.gz](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/download/v1.7.6/OpenConstructionDesign-v1.7.6-linux-x64.tar.gz) | Built on Ubuntu 22.04 (glibc 2.35). |
-| **Linux** ARM64 (beta) | [.tar.gz](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/download/v1.7.6/OpenConstructionDesign-v1.7.6-linux-arm64-beta.tar.gz) | Built by CI, not yet tested on ARM hardware. |
+| **Windows** x64 | [Installer (`…-windows-x64-setup.exe`)](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest) · [Portable (`…-windows-x64.zip`)](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest) | The zip needs no install: unzip and run `ddc-app.exe`. |
+| **macOS** Apple silicon (beta) | [.dmg](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest) · [.tar.gz](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest) | Built by CI, not yet tested on a Mac, not signed. |
+| **macOS** Intel (beta) | [.dmg](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest) · [.tar.gz](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest) | Same as above. |
+| **Linux** x64 | [.tar.gz](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest) | Built on Ubuntu 22.04 (glibc 2.35). |
+| **Linux** ARM64 (beta) | [.tar.gz](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest) | Built by CI, not yet tested on ARM hardware. |
 | **Browser** | [Online demo](https://openconstructiondesign.com/demo/) | Same code compiled to WebAssembly, nothing to install. |
 
 Every package also contains the `ddc` command-line tool. The downloads are not code-signed yet,
