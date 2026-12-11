@@ -12,6 +12,12 @@ shot editor.png
 scroll 680,600 0,-900
 frames 6
 shot editor-bottom.png
+tap 738,723
+frames 4
+shot use-on.png
+tap 738,751
+frames 4
+shot use-on-picked.png
 tap 894,796
 frames 12
 shot saved.png
