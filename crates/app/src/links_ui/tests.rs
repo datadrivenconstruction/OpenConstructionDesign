@@ -332,7 +332,7 @@ fn empty_state_renders_in_both_languages_and_idle_frames_write_nothing() {
             let _ = ctx.run(Default::default(), |ctx| {
                 egui::CentralPanel::default().show(ctx, |ui| {
                     let th = ddc_ui::theme::of(ctx);
-                    clicked |= intro(ui, &th, &st.refused, &mut st.icons, ru, true);
+                    clicked |= intro(ui, &th, &st.refused, &mut st.icons, ru, true, true);
                 });
             });
         }
@@ -351,14 +351,14 @@ fn empty_state_renders_in_both_languages_and_idle_frames_write_nothing() {
 fn one_primary_and_the_path_still_adds_the_same_link() {
     let mut refused = None;
     // a picked known file is linked at once, a refused one is only named in the notice
-    assert!(picked(&mut refused, None).is_none() && refused.is_none());
-    assert!(picked(&mut refused, Some("dir/notes.txt".into())).is_none());
+    assert!(picked(&mut refused, None, true).is_none() && refused.is_none());
+    assert!(picked(&mut refused, Some("dir/notes.txt".into()), true).is_none());
     assert_eq!(refused.as_deref(), Some("dir/notes.txt"));
     for ru in [false, true] {
         let note = refused_note("dir/notes.txt", ru);
         assert!(note.starts_with("notes.txt: ") && note.len() > 12);
     }
-    let act = picked(&mut refused, Some("missing/site.ifc".into()));
+    let act = picked(&mut refused, Some("missing/site.ifc".into()), true);
     assert!(matches!(&act, Some(Act::Add(p)) if p == "missing/site.ifc"));
     let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
     let mut st = State { refused, ..State::default() };
@@ -440,4 +440,25 @@ fn a_failed_link_clash_is_not_an_empty_list() {
     clash_done(&mut a, 7, Err(crate::jobs::internal_error()));
     assert!(a.links.clash.is_none());
     assert!(a.ed.status.as_deref().unwrap_or("").starts_with(&a.sh.cat.t("links.clash.failed")));
+}
+
+#[test]
+fn without_the_rvt_module_an_rvt_is_refused_at_the_pick_and_the_window_says_so() {
+    // the picker offers .rvt only with its module
+    assert_eq!(link_exts(true).1, ["rvt", "ifc"]);
+    assert_eq!(link_exts(false).1, ["ifc"]);
+    let mut refused = None;
+    assert!(picked(&mut refused, Some("dir/tower.rvt".into()), false).is_none(), "no link that can never load");
+    assert_eq!(refused.as_deref(), Some("dir/tower.rvt"));
+    let act = picked(&mut refused, Some("dir/tower.rvt".into()), true);
+    assert!(matches!(&act, Some(Act::Add(p)) if p == "dir/tower.rvt"), "with the module it links");
+    let ifc = picked(&mut refused, Some("dir/site.ifc".into()), false);
+    assert!(matches!(&ifc, Some(Act::Add(p)) if p == "dir/site.ifc"), "an .ifc needs no module");
+    for ru in [false, true] {
+        let missing = crate::import::missing_lang(&["rvt", "rfa"], ru);
+        let note = refused_note("dir/tower.rvt", ru);
+        assert_eq!(note, format!("tower.rvt: {missing}"), "the refusal names the missing module");
+        assert!(empty_hint(ru, false).ends_with(&missing), "the empty window says it before a pick");
+        assert!(!empty_hint(ru, true).contains(&missing));
+    }
 }

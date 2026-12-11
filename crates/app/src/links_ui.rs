@@ -103,7 +103,8 @@ impl Loaded {
 #[derive(Default)]
 pub struct State {
     pub open: bool,
-    /// A picked file that is neither .rvt nor .ifc, shown until the next link is added.
+    /// A picked file that cannot be linked (not .rvt or .ifc, or .rvt without its module),
+    /// shown until the next link is added.
     refused: Option<String>,
     bridges: Option<crate::import::Bridges>,
     /// `model_link` rows at revision `rev`.
@@ -641,21 +642,42 @@ fn window_size(list_empty: bool) -> kit::DialogSize {
     }
 }
 
+/// True when the .rvt module is installed and trusted, so an .rvt file can be linked.
+fn rvt_ready(st: &mut State) -> bool {
+    let b = st.bridges.get_or_insert_with(crate::import::Bridges::load);
+    crate::import::entries(&b.list)
+        .iter()
+        .any(|e| e.dir.is_some() && e.formats.iter().any(|f| f == "rvt"))
+}
+
+/// What the picker offers: .rvt only when its module can read it.
+fn link_exts(rvt: bool) -> (&'static str, &'static [&'static str]) {
+    if rvt {
+        ("RVT / IFC", &["rvt", "ifc"])
+    } else {
+        ("IFC", &["ifc"])
+    }
+}
+
 /// Native file dialog for one link file; `None` when cancelled.
-fn pick_link_file(ru: bool) -> Option<String> {
+fn pick_link_file(ru: bool, rvt: bool) -> Option<String> {
+    let (name, exts) = link_exts(rvt);
     crate::file_pick::Dlg::new()
-        .add_filter("RVT / IFC", &["rvt", "ifc"])
+        .add_filter(name, exts)
         .set_title(crate::tr_lang(ru, "links.pick_title", &[]))
         .pick_file()
         .map(|p| p.to_string_lossy().into_owned())
 }
 
-/// A picked file is linked at once when its format is known; otherwise its name is kept in
-/// `refused` so the window can say why nothing happened.
-fn picked(refused: &mut Option<String>, file: Option<String>) -> Option<Act> {
+/// A picked file is linked at once when it can be read; otherwise its name is kept in
+/// `refused` so the window can say why nothing happened. An .rvt without its module is refused
+/// here, not added as a link that can never load.
+fn picked(refused: &mut Option<String>, file: Option<String>, rvt: bool) -> Option<Act> {
     let f = file?;
-    if link_format(&f).is_some() {
-        return Some(Act::Add(f));
+    match link_format(&f) {
+        Some("rvt") if !rvt => {}
+        Some(_) => return Some(Act::Add(f)),
+        None => {}
     }
     *refused = Some(f);
     None
@@ -666,7 +688,22 @@ fn refused_note(path: &str, ru: bool) -> String {
     let name = std::path::Path::new(path)
         .file_name()
         .map_or_else(|| path.to_string(), |n| n.to_string_lossy().into_owned());
-    format!("{name}: {}", crate::tr_lang(ru, "links.format_bad", &[]))
+    let why = if link_format(path) == Some("rvt") {
+        crate::import::missing_lang(&["rvt", "rfa"], ru)
+    } else {
+        crate::tr_lang(ru, "links.format_bad", &[])
+    };
+    format!("{name}: {why}")
+}
+
+/// The empty state's hint; without the .rvt module it says so before anything is picked.
+fn empty_hint(ru: bool, rvt: bool) -> String {
+    let hint = crate::tr_lang(ru, "links.empty_hint", &[]);
+    if rvt {
+        hint
+    } else {
+        format!("{hint}\n{}", crate::import::missing_lang(&["rvt", "rfa"], ru))
+    }
 }
 
 /// Top of the window: the read-only note, the refusal of the last pick and, when nothing is
@@ -678,6 +715,7 @@ fn intro(
     icons: &mut ddc_ui::icons::IconCache,
     ru: bool,
     list_empty: bool,
+    rvt: bool,
 ) -> bool {
     let tl = |k: &str| crate::tr_lang(ru, k, &[]);
     // secondary text token, not `weak`: the faded default fails contrast on the dialog body
@@ -689,7 +727,7 @@ fn intro(
     if !list_empty {
         return false;
     }
-    let (title, hint, label) = (tl("links.empty"), tl("links.empty_hint"), tl("links.add_pick"));
+    let (title, hint, label) = (tl("links.empty"), empty_hint(ru, rvt), tl("links.add_pick"));
     ddc_ui::widgets::empty_state(ui, th, Some((icons, "link")), &title, &hint, Some(&label))
 }
 
@@ -702,6 +740,7 @@ fn window(st: &mut State, a: &EditorApp, ctx: &egui::Context) -> Vec<Act> {
     let mut acts = vec![];
     let mut open = st.open;
     let empty = st.list.is_empty();
+    let rvt = rvt_ready(st);
     kit::Dialog::new("links", t("links.title"), window_size(empty))
         .stable()
         .open(&mut open)
@@ -711,7 +750,7 @@ fn window(st: &mut State, a: &EditorApp, ctx: &egui::Context) -> Vec<Act> {
             let (mut add_empty, mut add_foot) = (false, false);
             let mut body = |ui: &mut egui::Ui| {
                 let State { refused, icons, list, .. } = &mut *st;
-                add_empty = intro(ui, &th, refused, icons, ru, list.is_empty());
+                add_empty = intro(ui, &th, refused, icons, ru, list.is_empty(), rvt);
                 if let Some((d, n)) = st.progress() {
                     let label = format!("{} {d} / {n}", t("links.loading_all"));
                     ddc_ui::widgets::progress(ui, &th, Some(d as f32 / n.max(1) as f32), &label);
@@ -845,7 +884,7 @@ fn window(st: &mut State, a: &EditorApp, ctx: &egui::Context) -> Vec<Act> {
                 });
             }
             if add_empty || add_foot {
-                acts.extend(picked(&mut st.refused, pick_link_file(ru)));
+                acts.extend(picked(&mut st.refused, pick_link_file(ru, rvt), rvt));
             }
         });
     st.open = open;
