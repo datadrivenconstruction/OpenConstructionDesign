@@ -358,3 +358,35 @@ fn an_ifc_source_is_reimported_as_the_origin_panel_does() {
     assert_eq!((o.source.as_str(), o.path.as_path(), o.delete_removed, o.allow_mass_change), ("arch.ifc", ifc.as_path(), true, false));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A drawing with more lines than one draft item takes is converted in parts; Apply makes every
+/// line in one undo step.
+#[test]
+fn a_big_drawing_becomes_detail_lines_in_parts_and_one_undo_step() {
+    let (mut ed, _, _) = editor();
+    let text = sample_plan_text(0);
+    let at = text.find("\nENTITIES\n").unwrap();
+    let cut = at + text[at..].find("\n0\nENDSEC\n").unwrap() + 1;
+    let mut extra = String::new();
+    for i in 0..450 {
+        let y = 20_000 + i * 100;
+        extra += &format!("0\nLINE\n8\n0\n10\n0.0\n20\n{y}.0\n30\n0.0\n11\n5000.0\n21\n{y}.0\n31\n0.0\n");
+    }
+    let big = format!("{}{}{}", &text[..cut], extra, &text[cut..]);
+    let doc = ddc_io::dxf::read_bytes(big.as_bytes()).unwrap();
+    let u = ddc_io::drawing_model::Underlay::from_dxf_auto(&doc).0;
+    let want = u.lines.len() + u.closed.iter().filter(|p| p.pts.len() >= 2).count() + u.arcs.len();
+    assert!(want > 400, "{want}");
+    let d = attach::from_bytes("big.dxf", big.into_bytes(), 9).unwrap();
+    let provider = ScriptedProvider::new(script(vec![tool("underlay_detail", json!({"title": "Detail", "id": 9}))]));
+    let mut s = start(&mut ed, cfg(provider.clone()));
+    s.set_attachments(vec![Arc::new(d)], vec![]);
+    turn(&mut s, &mut ed, "convert the big plan to detail lines", Mode::Propose);
+    let results = tool_results(&provider);
+    assert!(!results[0].1, "{results:?}");
+    assert_eq!(parsed(&results[0].0)["items"], json!(3), "{}", results[0].0);
+    apply_and_check(&mut s, &mut ed);
+    assert_eq!(count(&ed.model, "anno") as usize, want);
+    ed.undo();
+    assert_eq!(count(&ed.model, "anno"), 0, "one undo step");
+}
