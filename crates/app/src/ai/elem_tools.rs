@@ -38,9 +38,9 @@ fn level_edit(a: &J) -> Option<Result<J, String>> {
     let mut out = json!({"level": format!("level:{}", n.trim()), "title": a["title"].as_str().unwrap_or("Edit level"), "why": a["why"]});
     match a["name"].as_str().map(|x| x.trim().to_lowercase()).as_deref() {
         Some("name" | "level name") => out["name"] = json!(value),
-        Some("elevation") => match value.trim_end_matches('m').trim().parse::<f64>() {
-            Ok(v) => out["elevation"] = json!(v),
-            Err(_) => return Some(Err("elevation of a level is metres such as 3.0".into())),
+        Some("elevation") => match ddc_model::parse_invariant(value.trim_end_matches('m')) {
+            Some(v) => out["elevation"] = json!(v),
+            None => return Some(Err("elevation of a level is metres such as 3.0".into())),
         },
         _ => return Some(Err(LEVEL_NOT_ELEM.into())),
     }
