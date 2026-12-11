@@ -130,6 +130,10 @@ pub enum ToolAct {
     ViewVisibility { view: ddc_model::ViewKey, category: &'static str, visible: bool },
     /// A view's crop region; `None` clears it.
     ViewCrop { view: ddc_model::ViewKey, crop: Option<[f64; 4]> },
+    /// A saved 3D view added, or the one of that name replaced.
+    View3dSave(Box<ddc_model::View3dSpec>),
+    /// A saved 3D view deleted.
+    View3dDelete(i64),
     /// `None` keeps the current value.
     EditLevel { id: i64, name: Option<String>, elevation: Option<f64> },
     DeleteLevel { id: i64 },
@@ -237,6 +241,8 @@ pub enum ToolStep {
     EditCircuit { id: i64, spec: ddc_model::CircuitSpec },
     ViewVisibility { view: ddc_model::ViewKey, category: &'static str, visible: bool },
     ViewCrop { view: ddc_model::ViewKey, crop: Option<[f64; 4]> },
+    View3dSave(Box<ddc_model::View3dSpec>),
+    View3dDelete(i64),
     EditLevel { id: i64, name: String, elevation: f64 },
     DeleteLevel(i64),
     ViewProps { view: ddc_model::ViewKey, patch: crate::view_props::Patch },
@@ -680,6 +686,20 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
         }
         ToolStep::ViewCrop { view, crop } => {
             m.set_view_crop(*view, *crop)?;
+            Ok(vec![])
+        }
+        ToolStep::View3dSave(spec) => {
+            // The Save and Overwrite actions of the 3D view call the same two model functions.
+            match m.view3ds()?.into_iter().find(|v| v.1.name == spec.name) {
+                Some((id, _)) => m.update_view3d(id, spec)?,
+                None => {
+                    m.add_view3d(spec)?;
+                }
+            }
+            Ok(vec![])
+        }
+        ToolStep::View3dDelete(id) => {
+            m.delete_view3d(*id)?;
             Ok(vec![])
         }
         ToolStep::SetValueSource { table, id, name, src } => {
@@ -1316,6 +1336,8 @@ pub fn compile_tool(
             ToolStep::ViewVisibility { view: *view, category: *category, visible: *visible }
         }
         ToolAct::ViewCrop { view, crop } => ToolStep::ViewCrop { view: *view, crop: *crop },
+        ToolAct::View3dSave(s) => ToolStep::View3dSave(s.clone()),
+        ToolAct::View3dDelete(id) => ToolStep::View3dDelete(*id),
         ToolAct::TypeEdit { target, edit } => {
             let m = &cx.ed.model;
             for (t, id) in crate::elem::type_edit::affected(m, *target, edit).map_err(|e| PlanError(CmdError::wire(ErrorCode::InvalidArgs, &e)))? {

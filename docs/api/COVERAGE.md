@@ -568,7 +568,7 @@ Every interactive command is one row below, with one of these kinds.
 | `view.projection` | view |  | ortho/perspective camera |
 | `view.range` | dialog |  | opens view range window |
 | `view.reveal_3d` | view |  | clear temporary hide |
-| `view.save_3d` | gap | `m.add_view3d` | save named 3D view |
+| `view.save_3d` | api | `save_view3d` | save named 3D view |
 | `view.schedule` | nav |  | switch to data layout |
 | `view.schedule.close` | nav |  | hides the table, back to the view before it |
 | `view.section` | api | `create_section` | draw section view |

@@ -31,6 +31,7 @@
  "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
  "api.cmd.set_view_visibility": "뷰에서 범주 표시 또는 숨기기",
  "api.cmd.set_view_crop": "뷰의 자르기 영역 설정 또는 해제",
+ "api.cmd.save_view3d": "카메라, 스타일, 단면 상자를 포함한 이름 있는 3D 뷰를 저장하거나 삭제",
  "api.cmd.set_view_props": "뷰의 축척, 상세 수준, 뷰 범위, 원거리 클립 또는 템플릿 변경",
  "api.cmd.join_geometry": "두 요소의 형상을 결합, 분리 또는 잘라내기",
  "api.cmd.clean_outline": "슬래브, 천장 또는 샤프트 윤곽의 스파이크 제거",

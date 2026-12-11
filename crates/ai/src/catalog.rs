@@ -1184,6 +1184,23 @@ fn set_view_visibility() -> Schema {
     ])
 }
 
+fn save_view3d() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("name", desc("Name of the saved 3D view; a view with this name is replaced, a new name adds one", str_max(80))),
+        ("target", opt(desc("[x, y, z] in metres the camera looks at; needed unless delete is true", arr_max(num(), 3)))),
+        ("distance", opt(desc("Camera distance from the target in metres, above 0; default 12", num()))),
+        ("yaw", opt(desc("Camera heading in degrees around the target; default -125 (south-west corner)", num()))),
+        ("pitch", opt(desc("Camera elevation in degrees, -89 to 89; default 30", num()))),
+        ("ortho", opt(desc("true for a parallel projection", bool_()))),
+        ("style", opt(desc("Visual style: shaded, shaded_plain, realistic, consistent, hidden_line, wireframe or xray; default shaded", str_max(20)))),
+        ("section_box", opt(desc("[x0, y0, z0, x1, y1, z1] in metres: the clipping box of the view", arr_max(num(), 6)))),
+        ("caps", opt(desc("true fills the cut faces of the section box", bool_()))),
+        ("delete", opt(desc("true deletes the saved view with this name", bool_()))),
+    ])
+}
+
 fn set_view_crop() -> Schema {
     obj(vec![
         ("title", title()),
@@ -2851,6 +2868,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("set_georef", "Plan: set the georeference of the project: base point (eastings, northings, height) in a coordinate system, true north rotation and scale. Only the values given change. It is written to IFC as IfcMapConversion and IfcProjectedCRS; without a crs nothing is written.", set_georef).plan_item().with_effect(Effect::Overwrites),
     propose("set_project_units", "Plan: set the length unit of the project: the unit its IFC files are written in (m, mm, cm, ft, in). Lengths in the model stay in metres. Already so: no_effect.", set_project_units).plan_item().with_effect(Effect::Overwrites),
     propose("set_view_visibility", "Plan: show or hide a category in one view; the view keeps it and its sheets and prints follow. One undo step.", set_view_visibility).plan_item().with_effect(Effect::Overwrites),
+    propose("save_view3d", "Plan: save a named 3D view with its camera (target, distance, heading, elevation, projection), visual style and optional section box, as Save view in the 3D view does; a name already saved is replaced, delete: true removes it. One undo step.", save_view3d).plan_item().with_effect(Effect::Overwrites),
     propose("set_view_crop", "Plan: set or clear the crop region of a plan or section view; the view, its sheets and prints show only what is inside. One undo step.", set_view_crop).plan_item().with_effect(Effect::Overwrites),
     propose(ELEM_SET, ELEM_SET_HELP, elem_set).plan_item().with_effect(Effect::Overwrites).at_version(3),
     propose(ELEM_SET_TYPE, ELEM_SET_TYPE_HELP, elem_set_type).plan_item().with_effect(Effect::Overwrites),
@@ -3301,6 +3319,7 @@ mod tests {
             "set_georef",
             "set_project_units",
             "set_view_visibility",
+            "save_view3d",
             "set_view_crop",
             // a parameter or type change replaces the value that was there
             "elem_set",
@@ -3547,6 +3566,7 @@ mod tests {
         "add_revision_cloud",
         "set_view_crop",
         "set_view_visibility",
+        "save_view3d",
         "merge_copy",
     ];
     const CONTRACT_DRAFTS: &[&str] = &["family_draft", "family_quick"];
@@ -3674,6 +3694,10 @@ mod tests {
         ok("set_view_crop", json!({ "title": "Core", "view": "level:1", "crop": [0.0, 0.0, 6.0, 6.0] }));
         ok("set_view_crop", json!({ "title": "Whole", "view": "L1", "clear": true }));
         bad("set_view_crop", json!({ "title": "Core", "view": "L1", "crop": "small" }));
+        ok("save_view3d", json!({ "title": "Corner", "name": "Corner", "target": [5.0, 4.0, 1.5], "distance": 14.0, "yaw": -125.0, "pitch": 30.0, "style": "xray" }));
+        ok("save_view3d", json!({ "title": "Drop", "name": "Corner", "delete": true }));
+        bad("save_view3d", json!({ "title": "Corner", "name": "Corner", "target": "centre" }));
+        bad("save_view3d", json!({ "title": "Corner", "target": [5.0, 4.0, 1.5] }));
         ok("set_material", json!({ "title": "Steel", "name": "steel S355", "look": "steel", "color": "#8a9097", "texture": "metal", "tile": 1.0 }));
         ok("set_material", json!({ "title": "Rough", "name": "steel S355", "roughness": 0.8, "metallic": 0.0, "ior": 1.5 }));
         bad("set_material", json!({ "title": "Steel", "name": "steel S355", "texture": "marble" }));
