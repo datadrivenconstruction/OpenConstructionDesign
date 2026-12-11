@@ -398,6 +398,7 @@ pub(super) fn write(
         let s = c.rooted("IFCPROPERTYSET", &gk, id, &set, &[list(&ids)]);
         c.rel("IFCRELDEFINESBYPROPERTIES", &format!("{gk}-rel"), id, &[list(&[ent]), r(s)]);
     }
+    depth(c, model)
 }
 
 /// The property entities of one set of an element (`vt`: the value types its file gave).
