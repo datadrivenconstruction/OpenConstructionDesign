@@ -1232,8 +1232,14 @@ pub fn edit_boundary_links(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done,
             if ids.is_empty() {
                 return Err(bad("walls", "link needs the walls to follow"));
             }
-            let walls: Vec<(i64, ddc_geom::V2, ddc_geom::V2)> =
-                c.ed.walls.iter().filter(|w| w.bulge == 0.0).map(|w| (w.id, w.a, w.b)).collect();
+            // read from the model: the draft's copy has no editor wall cache
+            let walls: Vec<(i64, ddc_geom::V2, ddc_geom::V2)> = {
+                let mut st = c.ed.model.sql().prepare("SELECT id, ax, ay, bx, by FROM wall WHERE bulge=0").map_err(|e| e.to_string())?;
+                let rows = st
+                    .query_map([], |r| Ok((r.get(0)?, ddc_geom::v2(r.get(1)?, r.get(2)?), ddc_geom::v2(r.get(3)?, r.get(4)?))))
+                    .map_err(|e| e.to_string())?;
+                rows.collect::<Result<_, _>>().map_err(|e| e.to_string())?
+            };
             if let Some(id) = ids.iter().find(|id| !walls.iter().any(|w| w.0 == **id)) {
                 return Err(bad("walls", &format!("wall:{id} is not a straight wall of the model")));
             }
