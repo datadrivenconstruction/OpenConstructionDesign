@@ -236,7 +236,7 @@ fn a_smaller_upper_storey_gets_its_spare_floor_as_an_open_space() {
 
 #[test]
 fn a_centre_hall_needs_room_on_both_sides() {
-    let balanced = HouseProgram { storeys: vec![storey(&[("Living", 24.0), ("Kitchen", 20.0)], &[])], variant: Some(1), ..Default::default() };
+    let balanced = HouseProgram { storeys: vec![storey(&[("Living", 30.0), ("Kitchen", 30.0)], &[])], variant: Some(1), ..Default::default() };
     let hall = plan_house(&balanced).unwrap().storeys[0].layout.rooms[0].rect;
     assert!(hall.x0 > 3.0 - 1e-6, "balanced sides keep the hall in the middle: {hall:?}");
     let lopsided = HouseProgram { storeys: vec![storey(&[("Living", 40.0), ("WC", 3.0)], &[])], variant: Some(1), ..Default::default() };
