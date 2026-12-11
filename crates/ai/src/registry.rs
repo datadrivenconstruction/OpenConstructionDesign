@@ -537,11 +537,45 @@ pub fn call_as(
     if cx.cancel.is_cancelled() {
         return localize(CmdError::new(ErrorCode::Cancelled, "cancelled").outcome(), cx.lang);
     }
+    let spread = spread_shared(id, args);
+    let args = spread.as_ref().unwrap_or(args);
     let out = match gate_as(id, args, caller, mode_ceiling(cx.mode), images) {
         Ok(cmd) => ensure_coded(host.call(cmd.id(), args, cx)),
         Err(e) => e.outcome(),
     };
     localize(out, cx.lang)
+}
+
+/// `create_elements` with an item field such as `type` beside `items`: the field is meant for
+/// every item, so it goes into each item that does not give its own.
+pub fn spread_shared(id: &str, args: &J) -> Option<J> {
+    const OWN: [&str; 5] = ["title", "why", "cat", "level", "items"];
+    if id != "create_elements" {
+        return None;
+    }
+    let o = args.as_object()?;
+    let items = o.get("items")?.as_array()?;
+    let shared: Vec<(&String, &J)> = o.iter().filter(|(k, _)| !OWN.contains(&k.as_str())).collect();
+    if shared.is_empty() || items.is_empty() || !items.iter().all(J::is_object) {
+        return None;
+    }
+    let mut out = serde_json::Map::new();
+    for (k, v) in o.iter().filter(|(k, _)| OWN.contains(&k.as_str())) {
+        out.insert(k.clone(), v.clone());
+    }
+    let items: Vec<J> = items
+        .iter()
+        .map(|it| {
+            let mut it = it.clone();
+            let m = it.as_object_mut().expect("checked above");
+            for (k, v) in &shared {
+                m.entry(k.to_string()).or_insert_with(|| (*v).clone());
+            }
+            it
+        })
+        .collect();
+    out.insert("items".into(), J::Array(items));
+    Some(J::Object(out))
 }
 
 const REFUSED_KEY: &str = ",\"refused\":";
@@ -763,6 +797,24 @@ pub fn export() -> J {
         })
         .collect();
     json!({"registry": REGISTRY_VERSION, "error": error_schema(), "commands": cmds})
+}
+
+#[cfg(test)]
+mod spread_tests {
+    use super::*;
+
+    #[test]
+    fn a_type_beside_the_items_goes_into_each_item_without_one() {
+        // UQ steel_portal_hall: {"cat":"column","type":"HEA 300","items":[{"at":[0,0]}...]}
+        let a = json!({"title": "t", "cat": "column", "level": "1", "type": "HEA 300",
+            "items": [{"at": [0, 0]}, {"at": [6, 0], "type": "HEA 200"}]});
+        let b = spread_shared("create_elements", &a).unwrap();
+        assert_eq!(b, json!({"title": "t", "cat": "column", "level": "1",
+            "items": [{"at": [0, 0], "type": "HEA 300"}, {"at": [6, 0], "type": "HEA 200"}]}));
+        assert!(find("create_elements").unwrap().validate(&b).is_ok());
+        assert!(spread_shared("create_elements", &json!({"title": "t", "cat": "wall", "items": [{}]})).is_none());
+        assert!(spread_shared("update_elements", &a).is_none());
+    }
 }
 
 #[cfg(test)]
