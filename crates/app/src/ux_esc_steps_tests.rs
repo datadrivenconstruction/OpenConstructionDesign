@@ -165,6 +165,9 @@ fn move_by_two_clicks_keeps_the_contour_closed() {
 const WALK: [(f64, f64); 5] = [(1.0, 0.0), (3.0, 0.0), (4.0, 1.5), (2.0, 3.0), (0.0, 1.0)];
 
 fn walk_tool(id: &str, with_selection: bool) -> Vec<(String, String)> {
+    // a tool that saves a file (str.analytical_export) must not open the OS dialog: on Windows it
+    // waits for a click forever (issue #35); every picker of this thread now cancels
+    crate::file_pick::script_picks(vec![]);
     let mut a = crate::layout_contract::app_in(Lang::En);
     let ids = room(&mut a.ed);
     if with_selection {
@@ -179,6 +182,7 @@ fn walk_tool(id: &str, with_selection: bool) -> Vec<(String, String)> {
         }
     };
     if !a.run(id) || (a.active_command().is_none() && !a.ed.tool_armed() && !a.ed.opening_mode) {
+        crate::file_pick::clear_script();
         return vec![];
     }
     note(&a);
@@ -187,13 +191,13 @@ fn walk_tool(id: &str, with_selection: bool) -> Vec<(String, String)> {
         a.ed.handle(Event::Click(v2(x, y)));
         note(&a);
     }
+    crate::file_pick::clear_script();
     seen
 }
 
 /// Every interactive tool of the registry says what to do at each step, in the UI language.
 /// All tools without a hint are reported at once.
 #[test]
-#[cfg_attr(windows, ignore = "hangs on Windows CI, issue #35")]
 fn every_interactive_tool_has_a_hint_for_every_step() {
     let reg = ddc_ui::commands::Registry::builtin();
     let cat = ddc_ui::i18n::Catalog::new(Lang::En);
