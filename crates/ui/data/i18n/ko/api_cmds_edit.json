@@ -38,5 +38,6 @@
  "api.cmd.rename_view": "단면 또는 입면 이름 변경",
  "api.cmd.convert_meshes": "가져온 메시를 기본 요소로 변환",
  "api.cmd.create_section": "선을 따라 단면 뷰 만들기",
- "api.cmd.create_views": "방위별 입면도 또는 시트 사본 만들기"
+ "api.cmd.create_views": "방위별 입면도 또는 시트 사본 만들기",
+ "api.cmd.edit_groups": "요소 그룹 만들기, 배치, 그룹 해제, 변경 또는 삭제"
 }

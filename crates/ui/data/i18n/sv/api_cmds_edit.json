@@ -38,5 +38,6 @@
  "api.cmd.rename_view": "Byt namn på en sektion eller fasad",
  "api.cmd.convert_meshes": "Konvertera importerade nät till inbyggda element",
  "api.cmd.create_section": "Skapa en sektionsvy längs en linje",
- "api.cmd.create_views": "Skapa fasader mot väderstrecken eller en kopia av ett blad"
+ "api.cmd.create_views": "Skapa fasader mot väderstrecken eller en kopia av ett blad",
+ "api.cmd.edit_groups": "Skapa, placera, dela upp, ändra eller ta bort elementgrupper"
 }

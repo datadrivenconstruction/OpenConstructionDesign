@@ -82,5 +82,6 @@
  "api.cmd.power_devices": "Planiraj strujne krugove koji napajaju uređaje iz razdjelnika",
  "api.cmd.panel_schedule": "Strujni krugovi razdjelnog ormara",
  "api.cmd.merge_copy": "Spoji kopiju kolege",
- "api.cmd.set_3d_view": "Prilagodi zoom 3D pogleda ili uključi odnosno isključi njegovu kutiju presjeka"
+ "api.cmd.set_3d_view": "Prilagodi zoom 3D pogleda ili uključi odnosno isključi njegovu kutiju presjeka",
+ "api.cmd.list_groups": "Popis grupa elemenata s njihovim instancama i članovima"
 }

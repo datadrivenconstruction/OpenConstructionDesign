@@ -82,5 +82,6 @@
  "api.cmd.power_devices": "Planera kretsar som matar enheter från en tavla",
  "api.cmd.panel_schedule": "Kretsar i en fördelningstavla",
  "api.cmd.merge_copy": "Sammanfoga en kollegas kopia",
- "api.cmd.set_3d_view": "Zooma 3D-vyn så att den passar eller slå sektionsrutan på eller av"
+ "api.cmd.set_3d_view": "Zooma 3D-vyn så att den passar eller slå sektionsrutan på eller av",
+ "api.cmd.list_groups": "Lista elementgrupper med instanser och medlemmar"
 }

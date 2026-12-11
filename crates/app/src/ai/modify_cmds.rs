@@ -1122,3 +1122,60 @@ pub fn convert_meshes(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
     }
     Ok(done)
 }
+
+/// A group by `group:ID` or its exact name.
+pub(super) fn group_arg(c: &Core, a: &J) -> Result<i64, String> {
+    let s = a["group"].as_str().map(str::trim).filter(|s| !s.is_empty()).ok_or_else(|| bad("group", "needs group:ID or a name"))?;
+    let all = c.ed.model.groups().map_err(|e| e.to_string())?;
+    let id = match s.strip_prefix("group:") {
+        Some(n) => n.trim().parse::<i64>().ok().filter(|id| all.iter().any(|g| g.id == *id)),
+        None => all.iter().find(|g| g.name == s).map(|g| g.id),
+    };
+    id.ok_or_else(|| {
+        let names: Vec<String> = all.iter().map(|g| format!("group:{} {}", g.id, g.name)).collect();
+        let known = if names.is_empty() { "none".to_string() } else { names.join(", ") };
+        bad("group", &format!("no group {}; the groups are {known}", super::fmt::text(s)))
+    })
+}
+
+/// `edit_groups`: the Group, Place group, Ungroup, Finish group edit and Delete group commands.
+pub fn edit_groups(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    let action = a["action"].as_str().unwrap_or_default();
+    match action {
+        "create" => {
+            let name = name_arg(a, "name")?;
+            if let Some(n) = &name {
+                if c.ed.model.groups().map_err(|e| e.to_string())?.iter().any(|g| &g.name == n) {
+                    return Err(bad("name", &format!("a group named {} exists", super::fmt::text(n))));
+                }
+            }
+            add(c, a, cx, ModifyAct::Group { name })
+        }
+        "ungroup" => add(c, a, cx, ModifyAct::Ungroup),
+        "members" => {
+            let s = a["instance"].as_str().map(str::trim).unwrap_or_default();
+            let inst = s
+                .strip_prefix("group_inst:")
+                .and_then(|n| n.trim().parse::<i64>().ok())
+                .filter(|i| c.ed.model.sql().query_row("SELECT count(*) FROM group_inst WHERE id=?1", [i], |r| r.get::<_, i64>(0)).unwrap_or(0) > 0)
+                .ok_or_else(|| bad("instance", "needs group_inst:ID of an existing instance, from list_groups"))?;
+            let add_it = !flag(a, "remove", false)?;
+            add(c, a, cx, ModifyAct::GroupMembers { inst, add: add_it })
+        }
+        "place" => {
+            let group = group_arg(c, a)?;
+            let level = if a["level"].is_null() { c.ed.level } else { level_arg(c, a, "level")? };
+            let at = numbers(&a["at"]).filter(|v| v.len() == 2).ok_or_else(|| bad("at", "needs [x, y] in metres"))?;
+            let deg = match &a["angle"] {
+                J::Null => 0.0,
+                v => finite(v).ok_or_else(|| bad("angle", "needs degrees"))?,
+            };
+            add_op(c, a, cx, PlanOp::Tool(ToolAct::GroupPlace { group, level, x: at[0], y: at[1], deg }))
+        }
+        "delete" => {
+            let group = group_arg(c, a)?;
+            add_op(c, a, cx, PlanOp::Tool(ToolAct::GroupDelete { group }))
+        }
+        _ => Err(bad("action", "one of create, place, ungroup, members, delete")),
+    }
+}

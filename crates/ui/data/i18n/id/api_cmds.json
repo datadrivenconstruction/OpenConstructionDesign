@@ -82,5 +82,6 @@
  "api.cmd.power_devices": "Rencanakan sirkuit yang memasok perangkat dari panel",
  "api.cmd.panel_schedule": "Sirkuit dari panel distribusi",
  "api.cmd.merge_copy": "Gabungkan salinan rekan",
- "api.cmd.set_3d_view": "Sesuaikan zoom tampilan 3D atau aktifkan dan nonaktifkan kotak potongannya"
+ "api.cmd.set_3d_view": "Sesuaikan zoom tampilan 3D atau aktifkan dan nonaktifkan kotak potongannya",
+ "api.cmd.list_groups": "Daftar grup elemen beserta instans dan anggotanya"
 }

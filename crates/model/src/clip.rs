@@ -1167,6 +1167,15 @@ fn ids_where(db: &Connection, t: &str, idc: &str, col: &str, v: i64) -> Result<V
 }
 
 /// Model token: the file path; for an in-memory model, random per connection (temporary table).
+/// Project of a group definition: always the model that holds it, whatever its file is called
+/// (a copy, a Save as, the scratch copy of a draft), so the stored text does not depend on it.
+pub(crate) const THIS_MODEL: &str = "this-model";
+
+/// Whether `clip` was taken from the model of `db`.
+fn same_project(db: &Connection, clip: &Clip) -> Result<bool, Error> {
+    Ok(clip.project == THIS_MODEL || clip.project == project_token(db)?)
+}
+
 fn project_token(db: &Connection) -> Result<String, Error> {
     let path: String = db.query_row(
         "SELECT file FROM pragma_database_list WHERE name='main'",
@@ -2212,7 +2221,7 @@ pub(crate) struct Paster<'a> {
 
 impl<'a> Paster<'a> {
     pub(crate) fn new(db: &'a Connection, clip: &'a Clip, o: &PasteOpts) -> Result<Self, Error> {
-        let same_project = clip.project == project_token(db)?;
+        let same_project = same_project(db, clip)?;
         let mut p = Paster {
             db,
             clip,
@@ -3309,7 +3318,7 @@ impl Model {
     /// What has no level or lives only in its host is skipped with a reason (`clip::levels`).
     pub fn clip_paste_levels(&mut self, clip: &Clip, levels: &[i64]) -> Result<PasteReport, Error> {
         // on the source floor of the same model the copy would land on top of the original
-        let same = clip.project == project_token(&self.db)?;
+        let same = same_project(&self.db, clip)?;
         let opts: Vec<PasteOpts> = levels
             .iter()
             .filter(|l| !(same && clip.base_level == Some(**l)))
