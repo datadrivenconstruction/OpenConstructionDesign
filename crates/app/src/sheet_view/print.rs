@@ -848,9 +848,10 @@ fn build_page(c: Composed) -> PreviewPage {
                     width: weight as f32 * k,
                 });
             }
-            Mark::Fill { rings, gray, .. } => {
+            Mark::Fill { rings, gray, rgb, .. } => {
                 let rs: Vec<Vec<Pos2>> = rings.iter().map(|r| r.iter().map(sp).collect()).collect();
-                let col = Color32::from_gray(gray);
+                // as the PDF prints it: a colour fill (area plan categories) keeps its colour
+                let col = rgb.map_or(Color32::from_gray(gray), |c| Color32::from_rgb(c[0], c[1], c[2]));
                 let mesh = crate::section_view::even_odd_mesh(&rs, col);
                 if !mesh.is_empty() {
                     shapes.push(Prim::Fill(mesh));
@@ -1039,6 +1040,30 @@ pub(super) fn print_window(
 mod tests {
     use super::*;
     use crate::jobs::Poll;
+
+    /// The preview shows a colour fill (an area plan's categories) in its colour, as the PDF does.
+    #[test]
+    fn the_preview_keeps_the_colour_of_a_colour_fill() {
+        let ring = vec![vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]]];
+        let fill = |rgb| Mark::Fill { rings: ring.clone(), gray: 200, rgb, layer: 0 };
+        let drawing = io::SheetDrawing {
+            width: 100.0,
+            height: 100.0,
+            marks: vec![(Some(0), fill(Some([200, 40, 30]))), (None, fill(None))],
+            transforms: vec![],
+            logo: None,
+        };
+        let page = build_page(Composed { drawing, placed: vec![], warnings: vec![] });
+        let cols: Vec<Color32> = page
+            .prims
+            .iter()
+            .filter_map(|p| match p {
+                Prim::Fill(m) => m.vertices.first().map(|v| v.color),
+                Prim::Line { .. } => None,
+            })
+            .collect();
+        assert_eq!(cols, [Color32::from_rgb(200, 40, 30), Color32::from_gray(200)]);
+    }
 
     #[test]
     fn in_memory_model_previews_without_a_file_copy() {
