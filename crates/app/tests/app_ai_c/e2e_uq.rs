@@ -876,6 +876,22 @@ const REAL_CASES: &[Real] = &[
         prompt: "Rename the Upper level to First floor.",
         checks: &[("renamed", "SELECT count(*) FROM level WHERE name='First floor'", 1.0, 1.0),
             ("old_gone", "SELECT count(*) FROM level WHERE name='Upper'", 0.0, 0.0)] },
+    // construction realism: storeys with stairs, MEP runs, quantities for an ERP estimate
+    Real { id: "resi_4storey", area: "arch", base: "empty",
+        prompt: "Build a 4-storey residential block 18 x 12 m with 3 m storeys: exterior walls on every storey, a floor slab on each level above the ground, and a straight stair from each level to the next in a stair core at (14, 2), with an opening in every slab above a stair.",
+        checks: &[("levels", "SELECT count(*) FROM level", 4.0, BIG), ("walls", "SELECT count(*) FROM wall", 16.0, BIG),
+            ("stairs", "SELECT count(*) FROM stair", 3.0, BIG), ("slabs", "SELECT count(*) FROM slab", 3.0, BIG),
+            ("stacked", "SELECT count(DISTINCT level) FROM stair", 3.0, BIG),
+            ("openings", "SELECT (SELECT count(*) FROM shaft) + (SELECT count(DISTINCT slab||'/'||ring) FROM slab_vertex WHERE ring>0)", 3.0, BIG)] },
+    Real { id: "duct_main", area: "mep", base: "empty",
+        prompt: "Add a supply air system: a 500 x 300 mm main duct at 2.8 m from (0, 5) to (24, 5), and four 250 x 200 mm branch ducts from the main at x = 4, 10, 16 and 22 running to y = 10.",
+        checks: &[("runs", "SELECT count(*) FROM mep_run", 5.0, BIG), ("rect", "SELECT count(*) FROM mep_run WHERE w > 0 AND h > 0", 5.0, BIG)] },
+    Real { id: "drain_slope", area: "mep", base: "mep",
+        prompt: "Drain every plumbing fixture to a 110 mm soil stack at (8, 4), with the drain pipes falling 2 % toward the stack.",
+        checks: &[("runs", "SELECT count(*) FROM mep_run", 2.0, BIG), ("sloped", "SELECT count(*) FROM mep_run WHERE slope > 0", 1.0, BIG)] },
+    Real { id: "qty_export", area: "doc", base: "house",
+        prompt: "Export the wall quantities for our ERP cost estimate as an XLSX file: type, count, length, area and volume, grouped by type.",
+        checks: &[] },
 ];
 
 /// Reference solutions of the edit tasks, as calls; `{q:SQL}` is the first value the query gives
@@ -1031,6 +1047,20 @@ fn run_real(c: &Real, live: &Live) -> Score {
         pass.insert("grouped", made.as_ref().map_or(false, |m| m.preset.group.iter().any(|g| g == "type")));
         pass.insert("row_count", walls_listed && made.as_ref().map_or(false, |m| m.rows == walls));
         why.push(format!("schedule: {made:?}").chars().take(240).collect());
+        return Score { pass, why, ms: t.elapsed().as_millis(), tokens };
+    }
+    // an export is offered as a card: it changes no model
+    if c.id == "qty_export" {
+        let offer = s.drain_events().into_iter().rev().find_map(|e| match e {
+            ddc_app::ai::UiEvent::ExportOffer { cat, columns, group, .. } => Some((cat, columns, group)),
+            _ => None,
+        });
+        let has = |k: &str| offer.as_ref().map_or(false, |o| o.1.iter().any(|x| x.contains(k)));
+        pass.insert("offered", offer.is_some());
+        pass.insert("walls", offer.as_ref().map_or(false, |o| o.0.to_lowercase().contains("wall")));
+        pass.insert("area_volume", has("area") && has("vol"));
+        pass.insert("grouped", offer.as_ref().map_or(false, |o| o.2.as_deref() == Some("type")));
+        why.push(format!("export: {offer:?}").chars().take(240).collect());
         return Score { pass, why, ms: t.elapsed().as_millis(), tokens };
     }
     let applied = match catch_unwind(AssertUnwindSafe(|| apply(&mut s, &mut ed))) {
