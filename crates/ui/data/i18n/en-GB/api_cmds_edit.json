@@ -32,5 +32,6 @@
  "api.cmd.rename_view": "Rename a section or elevation",
  "api.cmd.convert_meshes": "Turn imported meshes into native elements",
  "api.cmd.create_section": "Create a section view along a line",
- "api.cmd.create_views": "Create the compass elevations or a copy of a sheet"
+ "api.cmd.create_views": "Create the compass elevations or a copy of a sheet",
+ "api.cmd.edit_groups": "Create, place, ungroup, change or delete element groups"
 }

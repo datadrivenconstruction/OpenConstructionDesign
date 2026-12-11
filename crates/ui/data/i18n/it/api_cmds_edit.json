@@ -38,5 +38,6 @@
  "api.cmd.rename_view": "Rinomina una sezione o un prospetto",
  "api.cmd.convert_meshes": "Converti mesh importate in elementi nativi",
  "api.cmd.create_section": "Crea una vista di sezione lungo una linea",
- "api.cmd.create_views": "Creare i prospetti per orientamento o una copia di una tavola"
+ "api.cmd.create_views": "Creare i prospetti per orientamento o una copia di una tavola",
+ "api.cmd.edit_groups": "Crea, posiziona, separa, modifica o elimina gruppi di elementi"
 }

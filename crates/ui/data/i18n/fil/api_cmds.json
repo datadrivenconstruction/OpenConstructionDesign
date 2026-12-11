@@ -83,5 +83,7 @@
  "api.cmd.panel_schedule": "Mga circuit ng distribution panel",
  "api.cmd.merge_copy": "Pagsamahin ang kopya ng kasamahan",
  "api.cmd.source_reimport": "I-import muli ang isang IFC source mula sa file nito",
- "api.cmd.set_3d_view": "I-fit ang zoom ng 3D view o i-on o i-off ang section box nito"
+ "api.cmd.set_3d_view": "I-fit ang zoom ng 3D view o i-on o i-off ang section box nito",
+ "api.cmd.set_3d_view": "I-fit ang zoom ng 3D view o i-on o i-off ang section box nito",
+ "api.cmd.list_groups": "Ilista ang mga grupo ng elemento kasama ang mga instance at miyembro"
 }

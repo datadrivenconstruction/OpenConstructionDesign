@@ -83,5 +83,7 @@
  "api.cmd.panel_schedule": "Strujni krugovi razdjelnog ormara",
  "api.cmd.merge_copy": "Spoji kopiju kolege",
  "api.cmd.source_reimport": "Ponovno uvezi IFC izvor iz njegove datoteke",
- "api.cmd.set_3d_view": "Prilagodi zoom 3D pogleda ili uključi odnosno isključi njegovu kutiju presjeka"
+ "api.cmd.set_3d_view": "Prilagodi zoom 3D pogleda ili uključi odnosno isključi njegovu kutiju presjeka",
+ "api.cmd.set_3d_view": "Prilagodi zoom 3D pogleda ili uključi odnosno isključi njegovu kutiju presjeka",
+ "api.cmd.list_groups": "Popis grupa elemenata s njihovim instancama i članovima"
 }

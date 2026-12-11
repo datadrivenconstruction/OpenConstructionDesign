@@ -83,5 +83,7 @@
  "api.cmd.panel_schedule": "Obwody rozdzielnicy",
  "api.cmd.merge_copy": "Scal kopię współpracownika",
  "api.cmd.source_reimport": "Ponownie zaimportuj źródło IFC z jego pliku",
- "api.cmd.set_3d_view": "Dopasuj zoom widoku 3D lub włącz albo wyłącz jego pole przekroju"
+ "api.cmd.set_3d_view": "Dopasuj zoom widoku 3D lub włącz albo wyłącz jego pole przekroju",
+ "api.cmd.set_3d_view": "Dopasuj zoom widoku 3D lub włącz albo wyłącz jego pole przekroju",
+ "api.cmd.list_groups": "Lista grup elementów z ich wystąpieniami i członkami"
 }

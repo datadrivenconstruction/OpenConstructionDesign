@@ -56,7 +56,9 @@
     {"name": "view3d", "on_demand": true, "about": "a named 3D view saved with its camera, style and section box, replaced or deleted",
      "tools": ["save_view3d"]},
     {"name": "detail", "on_demand": true, "about": "an attached drawing's lines drawn as detail lines in a plan",
-     "tools": ["underlay_detail"]}
+     "tools": ["underlay_detail"]},
+    {"name": "groups", "on_demand": true, "about": "element groups: list, create, place, ungroup, change members, delete",
+     "tools": ["list_groups", "edit_groups"]}
   ],
   "intents": [
     {"groups": ["station"], "words": ["metro", "subway", "underground station", "station box", "platform", "concourse",

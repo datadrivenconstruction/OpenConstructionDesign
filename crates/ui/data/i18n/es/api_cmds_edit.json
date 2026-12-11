@@ -45,5 +45,6 @@
  "api.cmd.convert_meshes": "Convertir mallas importadas en elementos nativos",
  "api.cmd.create_section": "Crear una vista de sección a lo largo de una línea",
  "api.cmd.edit_type": "Editar un tipo: copia, nombre, capas, envoltura, parámetros o tamaños MEP",
- "api.cmd.create_views": "Crear los alzados por orientación o una copia de una hoja"
+ "api.cmd.create_views": "Crear los alzados por orientación o una copia de una hoja",
+ "api.cmd.edit_groups": "Crear, colocar, desagrupar, cambiar o eliminar grupos de elementos"
 }

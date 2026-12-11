@@ -38,5 +38,6 @@
  "api.cmd.rename_view": "Palitan ang pangalan ng section o elevation",
  "api.cmd.convert_meshes": "I-convert ang na-import na mesh sa native na elemento",
  "api.cmd.create_section": "Gumawa ng section view sa kahabaan ng linya",
- "api.cmd.create_views": "Gumawa ng mga elevation ayon sa direksyon o kopya ng sheet"
+ "api.cmd.create_views": "Gumawa ng mga elevation ayon sa direksyon o kopya ng sheet",
+ "api.cmd.edit_groups": "Gumawa, maglagay, mag-ungroup, magbago o magbura ng mga grupo ng elemento"
 }

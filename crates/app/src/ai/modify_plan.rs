@@ -62,6 +62,12 @@ pub enum ModifyAct {
     /// The target storey is copied onto `count` new levels `step` metres apart, each named from
     /// `name` (`{n}` = its storey number, the source being 1).
     RepeatStorey { count: usize, step: f64, name: String },
+    /// The target and the groups it belongs to whole become one new group (`Model::group_create`).
+    Group { name: Option<String> },
+    /// The instances the target belongs to are ungrouped.
+    Ungroup,
+    /// The target joins (`add`) or leaves instance `inst`; the other instances follow.
+    GroupMembers { inst: i64, add: bool },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -100,6 +106,9 @@ impl ModifyAct {
             ModifyAct::Join(JoinMode::Switch) => "mod.switch_join",
             ModifyAct::MakeFamily { .. } => "mod.family_make",
             ModifyAct::RepeatStorey { .. } => "edit.paste_levels",
+            ModifyAct::Group { .. } => "mod.group",
+            ModifyAct::Ungroup => "mod.ungroup",
+            ModifyAct::GroupMembers { .. } => "mod.group_finish",
         }
     }
 }
@@ -200,6 +209,10 @@ pub enum ToolAct {
     ParamLock { table: String, id: i64, name: String, on: bool },
     /// Save, delete or select a stamp template (`ddc_io::sheets::apply_stamp_edit`).
     Stamp(ddc_io::sheets::StampEdit),
+    /// A new instance of `group` centred at (x, y) on `level`, turned `deg`, as Place group does.
+    GroupPlace { group: i64, level: i64, x: f64, y: f64, deg: f64 },
+    /// A group definition without instances deleted, as Delete group does.
+    GroupDelete { group: i64 },
     /// One size of a family part from instance `inst` (`family_part`), value in metres.
     FamilyPart {
         inst: i64,
@@ -283,6 +296,8 @@ pub enum ToolStep {
     SetValueSource { table: String, id: i64, name: String, src: Option<ddc_model::value_source::Source> },
     ParamLock { table: String, id: i64, name: String, on: bool },
     Stamp(ddc_io::sheets::StampEdit),
+    GroupPlace { group: i64, level: i64, x: f64, y: f64, deg: f64 },
+    GroupDelete { group: i64 },
     /// One size of a family part from instance `inst` (`family_part`), value in metres.
     FamilyPart {
         inst: i64,
@@ -545,6 +560,30 @@ fn act(m: &mut Model, ts: &[Target], rows: &[(&'static str, i64)], a: &ModifyAct
             m.clip_paste_levels(&clip, &made)?;
             vec![]
         }
+        ModifyAct::Group { name } => {
+            let items = m.group_expand(rows)?;
+            let items: Vec<(&str, i64)> = items.iter().map(|x| (x.0.as_str(), x.1)).collect();
+            let name = name.clone().unwrap_or_else(|| free_group_name(m));
+            m.group_create(&name, &items)?;
+            vec![]
+        }
+        ModifyAct::Ungroup => {
+            let mut insts = vec![];
+            for (t, id) in rows {
+                if let Some(i) = m.group_of(t, *id)? {
+                    if !insts.contains(&i) {
+                        insts.push(i);
+                    }
+                }
+            }
+            m.group_ungroup_many(&insts)?;
+            vec![]
+        }
+        ModifyAct::GroupMembers { inst, add } => {
+            let (adds, removes): (&[(&str, i64)], &[(&str, i64)]) = if *add { (rows, &[]) } else { (&[], rows) };
+            m.group_finish_edit(*inst, adds, removes)?;
+            vec![]
+        }
         ModifyAct::MakeFamily { name } => {
             let name = name.clone().unwrap_or_else(|| crate::family_make::free_name(m));
             let cat = crate::family_make::category_of(m, rows);
@@ -730,6 +769,13 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
         }
         ToolStep::SetValueSource { table, id, name, src } => {
             m.set_value_source(table, *id, name, src.as_ref())?;
+            Ok(vec![])
+        }
+        ToolStep::GroupPlace { group, level, x, y, deg } => {
+            Ok(vec![("group_inst", m.group_place_turned(*group, *level, *x, *y, deg.to_radians(), false)?)])
+        }
+        ToolStep::GroupDelete { group } => {
+            m.group_delete(*group)?;
             Ok(vec![])
         }
         ToolStep::ParamLock { table, id, name, on } => {
@@ -1021,7 +1067,7 @@ pub fn compile(
     let keys = resolve_change(cx, target)?;
     let mut targets = Vec::with_capacity(keys.len());
     let mut rows = vec![];
-    let make = matches!(a, ModifyAct::MakeFamily { .. });
+    let make = matches!(a, ModifyAct::MakeFamily { .. } | ModifyAct::Group { .. } | ModifyAct::Ungroup | ModifyAct::GroupMembers { .. });
     let pin = matches!(a, ModifyAct::Pin(_));
     let demolish = matches!(a, ModifyAct::Demolish { .. });
     let two = matches!(
@@ -1102,13 +1148,25 @@ pub fn compile(
         }
         rows = keep;
     }
+    if matches!(a, ModifyAct::Ungroup) && !rows.iter().any(|(t, id)| cx.ed.model.group_of(t, *id).ok().flatten().is_some()) {
+        let why = "nothing to change: no element of the target belongs to a group".to_string();
+        return Err(PlanError(CmdError::wire(ErrorCode::NoEffect, why)));
+    }
     let a = match a {
+        ModifyAct::Group { name: None } => ModifyAct::Group { name: Some(free_group_name(&cx.ed.model)) },
         ModifyAct::MakeFamily { name: None } => {
             ModifyAct::MakeFamily { name: Some(crate::family_make::free_name(&cx.ed.model)) }
         }
         other => other.clone(),
     };
     step(cx, ToolStep::Act { targets, rows, act: a }, out)
+}
+
+/// "Group N" free in the model, as the Group command names a new group.
+fn free_group_name(m: &Model) -> String {
+    let have = m.groups().unwrap_or_default();
+    let base = crate::tr("clip.group_default", &[]);
+    (have.len() + 1..).map(|n| format!("{base} {n}")).find(|n| !have.iter().any(|g| &g.name == n)).unwrap_or(base)
 }
 
 /// Walls per base level that has any: (level id, level name, walls), lowest level first.
@@ -1284,6 +1342,17 @@ pub fn compile_tool(
             source_step(&cx.ed.model, table, *id, name, src.as_ref())?
         }
         ToolAct::ParamLock { table, id, name, on } => lock_step(&cx.ed.model, table, *id, name, *on)?,
+        ToolAct::GroupPlace { group, level, x, y, deg } => {
+            ToolStep::GroupPlace { group: *group, level: *level, x: *x, y: *y, deg: *deg }
+        }
+        ToolAct::GroupDelete { group } => {
+            let n = cx.ed.model.group_instances(*group)?.len();
+            if n > 0 {
+                let why = format!("group:{group} still has {n} instance(s): ungroup or delete them first, as Delete group refuses");
+                return Err(PlanError(CmdError::wire(ErrorCode::Conflict, why)));
+            }
+            ToolStep::GroupDelete { group: *group }
+        }
         ToolAct::RenameType { kind, id, name } => {
             cx.declared.insert((kind.table().to_string(), *id));
             ToolStep::RenameType { kind: *kind, id: *id, name: name.clone() }
