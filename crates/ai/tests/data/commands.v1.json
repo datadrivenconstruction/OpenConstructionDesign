@@ -18975,6 +18975,159 @@
     },
     {
       "destructive": true,
+      "id": "replace_text",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "description": "Only this category: annotation or a parameter category such as wall, door, window, room",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "find": {
+            "description": "The text to find",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "level": {
+            "description": "Only elements and notes of this level: level:ID or the exact level name",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "match_case": {
+            "description": "Match upper and lower case (default false)",
+            "type": "boolean"
+          },
+          "title": {
+            "description": "Item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "whole_word": {
+            "description": "Whole words only (default false)",
+            "type": "boolean"
+          },
+          "why": {
+            "description": "One-sentence reason, for the history",
+            "maxLength": 300,
+            "type": "string"
+          },
+          "with": {
+            "description": "The new text; empty removes what was found",
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "find",
+          "with"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: find and replace text across the model as Find and replace does with Replace all: notes, room names and numbers, marks, comments and text parameters. Pinned elements and locked values are left alone. Nothing to replace: no_effect.",
+      "surface": "all",
+      "text": "api.cmd.replace_text",
+      "version": 1
+    },
+    {
+      "destructive": true,
       "id": "tag_elements",
       "input": {
         "additionalProperties": false,
