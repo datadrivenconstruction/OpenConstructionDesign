@@ -450,19 +450,41 @@ pub fn plan_house(p: &HouseProgram) -> Result<HousePlan, Error> {
         let mut doors = vec![];
         let mut free: Vec<PlacedRoom> = vec![];
         for (ids, x0, sw) in &sides {
-            let mut pg = sub_program(s, ids, *sw, d);
-            let spare = sw * d - ids.iter().map(|&i| s.rooms[i].area).sum::<f64>();
-            let fill = spare >= FREE_MIN.max(0.05 * sw * d);
-            if fill {
-                let mut fname = FREE_NAME.to_string();
-                let mut n = 2;
-                while s.rooms.iter().any(|r| r.name == fname) || free.iter().any(|r| r.name == fname) {
-                    fname = format!("{FREE_NAME} {n}");
-                    n += 1;
+            // a room the layout leaves too narrow asks again with up to 15 % more area
+            let mut boost = vec![1.0; ids.len()];
+            let (mut l, mut fill, mut spare);
+            let mut tries = 0;
+            loop {
+                let mut pg = sub_program(s, ids, *sw, d);
+                for (r, b) in pg.rooms.iter_mut().zip(&boost) {
+                    r.area *= b;
                 }
-                pg.rooms.push(ProgramRoom { name: fname, area: spare, min_side: None });
+                spare = sw * d - pg.rooms.iter().map(|r| r.area).sum::<f64>();
+                fill = spare >= FREE_MIN.max(0.05 * sw * d);
+                if fill {
+                    let mut fname = FREE_NAME.to_string();
+                    let mut n = 2;
+                    while s.rooms.iter().any(|r| r.name == fname) || free.iter().any(|r| r.name == fname) {
+                        fname = format!("{FREE_NAME} {n}");
+                        n += 1;
+                    }
+                    pg.rooms.push(ProgramRoom { name: fname, area: spare, min_side: None });
+                }
+                l = layout_program(&pg).map_err(|e| Error::Invalid(format!("{name}: {e}")))?;
+                let mut again = false;
+                for (j, &i) in ids.iter().enumerate() {
+                    let lo = l.rooms[j].rect.w().min(l.rooms[j].rect.h());
+                    let need = min_side(s.rooms[i].kind.as_deref());
+                    if lo < need - 1e-6 && boost[j] < 1.15 - 1e-9 {
+                        boost[j] = (boost[j] * (need / lo).powi(2)).min(1.15);
+                        again = true;
+                    }
+                }
+                tries += 1;
+                if !again || tries >= 4 {
+                    break;
+                }
             }
-            let l = layout_program(&pg).map_err(|e| Error::Invalid(format!("{name}: {e}")))?;
             let at = |j: usize| if j < ids.len() { ids[j] + 1 } else { 1 + s.rooms.len() + free.len() };
             for (j, &i) in ids.iter().enumerate() {
                 rects[i] = shifted(l.rooms[j].rect, *x0);
