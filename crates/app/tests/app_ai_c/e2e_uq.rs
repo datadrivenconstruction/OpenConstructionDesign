@@ -713,6 +713,10 @@ const BEAMS_ON_COLS: &str = "SELECT CAST(count(*) AS REAL) / max(1, (SELECT coun
     WHERE EXISTS (SELECT 1 FROM col c WHERE abs(c.x-b.ax)<0.3 AND abs(c.y-b.ay)<0.3) \
     AND EXISTS (SELECT 1 FROM col c WHERE abs(c.x-b.bx)<0.3 AND abs(c.y-b.by)<0.3)";
 
+/// Portal rafters meet at the ridge: a beam counts when one end sits on a column and the
+/// other on a column or another beam's end.
+const RAFTERS_ON_COLS: &str = "SELECT CAST(count(*) AS REAL) / max(1, (SELECT count(*) FROM beam)) FROM beam b     WHERE (EXISTS (SELECT 1 FROM col c WHERE abs(c.x-b.ax)<0.3 AND abs(c.y-b.ay)<0.3)        AND EXISTS (SELECT 1 FROM col c WHERE abs(c.x-b.bx)<0.3 AND abs(c.y-b.by)<0.3))     OR (EXISTS (SELECT 1 FROM col c WHERE (abs(c.x-b.ax)<0.3 AND abs(c.y-b.ay)<0.3) OR (abs(c.x-b.bx)<0.3 AND abs(c.y-b.by)<0.3))        AND EXISTS (SELECT 1 FROM beam o WHERE o.id<>b.id AND ((abs(o.ax-b.bx)<0.3 AND abs(o.ay-b.by)<0.3) OR (abs(o.bx-b.bx)<0.3 AND abs(o.by-b.by)<0.3)            OR (abs(o.ax-b.ax)<0.3 AND abs(o.ay-b.ay)<0.3) OR (abs(o.bx-b.ax)<0.3 AND abs(o.by-b.ay)<0.3))))";
+
 const REAL_CASES: &[Real] = &[
     Real { id: "flat_70", area: "arch", base: "empty",
         prompt: "Design a 3-room flat of about 70 m2 with a kitchen and a bathroom: exterior and interior walls, doors between the rooms, an entrance door, windows, a floor slab, and named rooms.",
@@ -793,7 +797,7 @@ const REAL_CASES: &[Real] = &[
         prompt: "Build a steel portal-frame hall 24 x 48 m: frames every 6 m with columns and rafters, eave height 6 m, wall and roof bracing in the end bays, and connections at the joints.",
         checks: &[("cols", "SELECT count(*) FROM col", 18.0, 40.0), ("rafters", "SELECT count(*) FROM beam", 9.0, BIG),
             ("braces", "SELECT count(*) FROM brace", 4.0, BIG), ("conns", "SELECT count(*) FROM steel_conn", 1.0, BIG),
-            ("span", "SELECT max(max(x),0)-min(x) FROM col", 23.5, 48.5), ("on_cols", BEAMS_ON_COLS, 0.5, 1.0)] },
+            ("span", "SELECT max(max(x),0)-min(x) FROM col", 23.5, 48.5), ("on_cols", RAFTERS_ON_COLS, 0.5, 1.0)] },
     Real { id: "steel_office", area: "struct", base: "empty",
         prompt: "Build a 3-storey steel frame office, 3.6 m storeys, on a 7.5 x 6 m grid of 4 x 3 bays: grid, columns, primary beams on every level and floor slabs.",
         checks: &[("levels", "SELECT count(*) FROM level", 3.0, BIG), ("grids", "SELECT count(*) FROM grid", 7.0, BIG),
