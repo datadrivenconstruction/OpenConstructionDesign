@@ -233,3 +233,13 @@ fn a_smaller_upper_storey_gets_its_spare_floor_as_an_open_space() {
     assert!(top.layout.rooms.iter().any(|r| r.name.starts_with(FREE_NAME)), "{:?}", top.layout.rooms.iter().map(|r| &r.name).collect::<Vec<_>>());
     assert!(h.storeys[0].layout.rooms.iter().all(|r| !r.name.starts_with(FREE_NAME)), "the largest storey sets the footprint");
 }
+
+#[test]
+fn a_centre_hall_needs_room_on_both_sides() {
+    let balanced = HouseProgram { storeys: vec![storey(&[("Living", 24.0), ("Kitchen", 20.0)], &[])], variant: Some(1), ..Default::default() };
+    let hall = plan_house(&balanced).unwrap().storeys[0].layout.rooms[0].rect;
+    assert!(hall.x0 > 3.0 - 1e-6, "balanced sides keep the hall in the middle: {hall:?}");
+    let lopsided = HouseProgram { storeys: vec![storey(&[("Living", 40.0), ("WC", 3.0)], &[])], variant: Some(1), ..Default::default() };
+    let hall = plan_house(&lopsided).unwrap().storeys[0].layout.rooms[0].rect;
+    assert!(hall.x0.abs() < 1e-6, "a 3 m² side would be a sliver: the hall goes to the side {hall:?}");
+}
