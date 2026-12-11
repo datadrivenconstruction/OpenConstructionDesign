@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 /// Model edits still without an API form. It may only go down: a new edit command comes with
 /// its tool, and covering a listed one lowers it.
-const GAP_CEILING: usize = 24;
+const GAP_CEILING: usize = 23;
 
 /// Why a command is UI-only.
 const UI_ONLY: &[(&str, &str)] = &[
@@ -21,6 +21,7 @@ const UI_ONLY: &[(&str, &str)] = &[
     ("file", "opens, saves or exchanges files on the person's disk"),
     ("session", "drives the editor session: tool state, undo, chat, panels"),
     ("clipboard", "the system clipboard, which the API replaces with copy_elements"),
+    ("attest", "a person's own check: only a human marks values the assistant set as verified"),
 ];
 
 struct Row {
