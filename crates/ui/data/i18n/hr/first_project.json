@@ -1,0 +1,21 @@
+{
+ "first.title": "Prvi projekt",
+ "first.step": "Korak {n} od {m}",
+ "first.1": "Nacrtajte prostoriju: pritisnite Pokaži mi i povucite pravokutnik na tlocrtu. Pojavit će se četiri zida.",
+ "first.2": "Postavite vrata: pritisnite Pokaži mi i kliknite na jedan od zidova.",
+ "first.3": "Postavite prozor: pritisnite Pokaži mi i kliknite na drugi zid.",
+ "first.4": "Pogledajte projekt u 3D-u: pritisnite Pokaži mi.",
+ "first.done": "Vaš prvi projekt je gotov. Spremite ga s Ctrl+S ili zamolite asistenta da doda još.",
+ "first.show": "Pokaži mi",
+ "first.show_tip": "Pokreće alat ovog koraka",
+ "first.skip": "Preskoči korak",
+ "first.skip_tip": "Prelazi na sljedeći korak bez crtanja",
+ "first.close": "Zatvori vodič",
+ "first.close_tip": "Zatvara vodič; projekt ostaje kakav jest",
+ "first.start": "Prvi projekt u 4 koraka",
+ "first.start_sub": "Novi projekt: prostorija, vrata, prozor i 3D, uz provjeru tijekom rada",
+ "start.erp": "Otvori iz ERP-a",
+ "start.erp_sub": "Datoteka poveznice .ddclink iz vašeg ERP projekta; uređivač pita prije spajanja",
+ "start.news2": "Novo u 2.0",
+ "start.news2_tip": "Otvara stranicu pomoći o verziji 2.0"
+}

@@ -1,0 +1,21 @@
+{
+ "first.title": "第一个项目",
+ "first.step": "第 {n} 步，共 {m} 步",
+ "first.1": "绘制一个房间：按“演示给我”，然后在平面上拖出一个矩形。会出现四面墙。",
+ "first.2": "放置一扇门：按“演示给我”，然后点击其中一面墙。",
+ "first.3": "放置一扇窗：按“演示给我”，然后点击另一面墙。",
+ "first.4": "在三维中查看项目：按“演示给我”。",
+ "first.done": "您的第一个项目已完成。按 Ctrl+S 保存，或请助手继续添加。",
+ "first.show": "演示给我",
+ "first.show_tip": "启动此步骤的工具",
+ "first.skip": "跳过此步",
+ "first.skip_tip": "不绘制任何内容，直接进入下一步",
+ "first.close": "关闭引导",
+ "first.close_tip": "关闭引导；项目保持原样",
+ "first.start": "4 步完成第一个项目",
+ "first.start_sub": "新项目：一个房间、一扇门、一扇窗和三维视图，边做边检查",
+ "start.erp": "从 ERP 打开",
+ "start.erp_sub": "来自 ERP 项目的 .ddclink 链接文件；连接前编辑器会先询问",
+ "start.news2": "2.0 新功能",
+ "start.news2_tip": "打开关于 2.0 版本的帮助页面"
+}

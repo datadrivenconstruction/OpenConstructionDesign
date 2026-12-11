@@ -1,0 +1,21 @@
+{
+ "first.title": "Første prosjekt",
+ "first.step": "Trinn {n} av {m}",
+ "first.1": "Tegn et rom: trykk Vis meg, og dra et rektangel i planen. Fire vegger vises.",
+ "first.2": "Plasser en dør: trykk Vis meg, og klikk på en av veggene.",
+ "first.3": "Plasser et vindu: trykk Vis meg, og klikk på en annen vegg.",
+ "first.4": "Se prosjektet i 3D: trykk Vis meg.",
+ "first.done": "Det første prosjektet ditt er klart. Lagre det med Ctrl+S, eller be assistenten legge til mer.",
+ "first.show": "Vis meg",
+ "first.show_tip": "Starter verktøyet for dette trinnet",
+ "first.skip": "Hopp over trinn",
+ "first.skip_tip": "Går til neste trinn uten å tegne noe",
+ "first.close": "Lukk veiledningen",
+ "first.close_tip": "Lukker veiledningen; prosjektet blir som det er",
+ "first.start": "Første prosjekt i 4 trinn",
+ "first.start_sub": "Et nytt prosjekt: et rom, en dør, et vindu og 3D, kontrollert underveis",
+ "start.erp": "Åpne fra ERP",
+ "start.erp_sub": "En .ddclink-lenkefil fra ERP-prosjektet ditt; redigeringsprogrammet spør før det kobler til",
+ "start.news2": "Nytt i 2.0",
+ "start.news2_tip": "Åpner hjelpesiden om versjon 2.0"
+}
