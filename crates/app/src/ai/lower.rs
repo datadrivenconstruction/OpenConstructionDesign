@@ -128,6 +128,7 @@ fn lower_tool(act: &ToolAct) -> Result<Vec<Op>, String> {
         }
         ToolAct::SetValueSource { .. } => return Err("a value source has no v1 form yet".into()),
         ToolAct::ParamLock { .. } => return Err("a value lock has no v1 form yet".into()),
+        ToolAct::GroupPlace { .. } | ToolAct::GroupDelete { .. } => return Err("a group edit has no v1 form yet".into()),
         ToolAct::RenameType { .. } => return Err("a type rename has no v1 form yet".into()),
         ToolAct::Distribute { .. } => return Err("a distribution has no v1 form yet".into()),
         ToolAct::RoomLoads { .. } => return Err("room loads have no v1 form yet".into()),

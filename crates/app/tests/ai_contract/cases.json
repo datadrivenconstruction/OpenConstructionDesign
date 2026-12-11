@@ -1589,6 +1589,27 @@
   "writes": true
  },
  {
+  "id": "edit_groups",
+  "base": "walls",
+  "calls": [
+   {
+    "tool": "edit_groups",
+    "args": {
+     "title": "Flat",
+     "action": "create",
+     "name": "Flat A",
+     "target": {
+      "refs": [
+       "wall:{wall1}",
+       "wall:{wall2}"
+      ]
+     }
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
   "id": "set_view_crop",
   "base": "house",
   "calls": [

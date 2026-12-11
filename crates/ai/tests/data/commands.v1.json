@@ -18472,6 +18472,322 @@
       "version": 1
     },
     {
+      "destructive": false,
+      "id": "list_groups",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "group": {
+            "description": "group:ID or a name: only this group",
+            "maxLength": 80,
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "kind": "query",
+      "read_only": true,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Element groups: id, name, and each instance with its level, centre and members (group_inst:ID, wall:5).",
+      "surface": "all",
+      "text": "api.cmd.list_groups",
+      "version": 1
+    },
+    {
+      "destructive": true,
+      "id": "edit_groups",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "description": "create: a group of target; place: a new instance of group; ungroup: the instances target belongs to; members: target added to or removed from instance, the other instances follow; delete: a group without instances",
+            "enum": [
+              "create",
+              "place",
+              "ungroup",
+              "members",
+              "delete"
+            ],
+            "type": "string"
+          },
+          "angle": {
+            "description": "place: degrees counter-clockwise",
+            "type": "number"
+          },
+          "at": {
+            "description": "place: [x, y] in metres, the centre of the new instance",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 2,
+            "type": "array"
+          },
+          "group": {
+            "description": "place, delete: group:ID or its name, from list_groups",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "instance": {
+            "description": "members: group_inst:ID, from list_groups",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "level": {
+            "description": "place: level:ID or name; the active level when left out",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "name": {
+            "description": "create: the group name; a free Group N when left out",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "remove": {
+            "description": "members: true removes target, false adds it",
+            "type": "boolean"
+          },
+          "target": {
+            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
+            "oneOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "filter": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "filter"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "set": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "set"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "refs": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 200,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "refs"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "selection": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "selection"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "all": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "all"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "title": {
+            "description": "Item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "why": {
+            "description": "One-sentence reason, for the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "action"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: element groups as the Group commands make them: create, place an instance, ungroup, change the members of one instance (the others follow), delete a group without instances. One undo step.",
+      "surface": "all",
+      "text": "api.cmd.edit_groups",
+      "version": 1
+    },
+    {
       "destructive": true,
       "id": "save_view3d",
       "input": {

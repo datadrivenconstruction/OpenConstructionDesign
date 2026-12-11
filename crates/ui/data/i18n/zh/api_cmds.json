@@ -82,5 +82,6 @@
  "api.cmd.power_devices": "规划从配电箱供电的回路",
  "api.cmd.panel_schedule": "配电箱的回路",
  "api.cmd.merge_copy": "合并同事的副本",
- "api.cmd.set_3d_view": "缩放三维视图以适应，或开关其剖面框"
+ "api.cmd.set_3d_view": "缩放三维视图以适应，或开关其剖面框",
+ "api.cmd.list_groups": "列出构件组及其实例和成员"
 }

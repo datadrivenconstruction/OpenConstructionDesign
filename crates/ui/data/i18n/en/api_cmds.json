@@ -92,5 +92,6 @@
  "api.cmd.open_sample": "Open the sample project",
  "api.cmd.list_versions": "List kept versions of the project",
  "api.cmd.compare_versions": "Compare two kept versions",
- "api.cmd.restore_version": "Ask to restore a kept version"
+ "api.cmd.restore_version": "Ask to restore a kept version",
+ "api.cmd.list_groups": "List element groups with their instances and members"
 }

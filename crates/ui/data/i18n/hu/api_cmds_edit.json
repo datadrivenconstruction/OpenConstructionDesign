@@ -38,5 +38,6 @@
  "api.cmd.rename_view": "Metszet vagy homlokzat átnevezése",
  "api.cmd.convert_meshes": "Importált hálók átalakítása natív elemekké",
  "api.cmd.create_section": "Metszetnézet létrehozása egy vonal mentén",
- "api.cmd.create_views": "Égtájak szerinti homlokzatok vagy egy lap másolatának létrehozása"
+ "api.cmd.create_views": "Égtájak szerinti homlokzatok vagy egy lap másolatának létrehozása",
+ "api.cmd.edit_groups": "Elemcsoportok létrehozása, elhelyezése, bontása, módosítása vagy törlése"
 }

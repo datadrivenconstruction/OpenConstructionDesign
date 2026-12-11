@@ -2220,3 +2220,15 @@ fn a_pin_holds_the_place_when_an_edit_rewrites_the_row() {
     assert_eq!(m.beam(bm).unwrap().a.2, 0.5);
     clean(&m);
 }
+
+#[test]
+fn a_group_definition_does_not_depend_on_the_file_of_its_model() {
+    let def = || {
+        let (mut m, b) = base();
+        let items = apartment(&mut m, &b);
+        let (g, _) = m.group_create("Unit", &items).unwrap();
+        m.sql().query_row("SELECT def FROM el_group WHERE id=?1", [g], |r| r.get::<_, String>(0)).unwrap()
+    };
+    // two models, two clipboard tokens: the stored definitions are the same text
+    assert_eq!(def(), def());
+}

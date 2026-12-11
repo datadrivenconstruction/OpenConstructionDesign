@@ -37,5 +37,6 @@
  "api.cmd.rename_view": "Renombrar una sección o un alzado",
  "api.cmd.convert_meshes": "Convertir mallas importadas en elementos nativos",
  "api.cmd.create_section": "Crear una vista de sección a lo largo de una línea",
- "api.cmd.create_views": "Crear las elevaciones por orientación o una copia de una lámina"
+ "api.cmd.create_views": "Crear las elevaciones por orientación o una copia de una lámina",
+ "api.cmd.edit_groups": "Crear, colocar, desagrupar, cambiar o eliminar grupos de elementos"
 }

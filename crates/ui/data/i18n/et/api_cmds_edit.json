@@ -38,5 +38,6 @@
  "api.cmd.rename_view": "Lõike või fassaadi ümbernimetamine",
  "api.cmd.convert_meshes": "Imporditud võrkude muutmine natiivseteks elementideks",
  "api.cmd.create_section": "Loo lõikevaade piki joont",
- "api.cmd.create_views": "Loo ilmakaarte vaated või lehe koopia"
+ "api.cmd.create_views": "Loo ilmakaarte vaated või lehe koopia",
+ "api.cmd.edit_groups": "Elemendirühmade loomine, paigutamine, lahutamine, muutmine või kustutamine"
 }
