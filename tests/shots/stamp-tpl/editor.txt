@@ -1,0 +1,32 @@
+size 1366x1000
+scale 1
+sheet-demo canvas
+frames 6
+shot sheet.png
+run view.drawing_set
+frames 8
+shot dset.png
+tap 513,588
+frames 8
+shot editor.png
+scroll 680,600 0,-900
+frames 6
+shot editor-bottom.png
+scroll 680,600 0,900
+frames 4
+tap 740,281
+key ctrl+a
+key backspace
+frames 6
+shot error.png
+scroll 680,600 0,-900
+frames 6
+shot error-bottom.png
+type Office stamp
+frames 6
+tap 935,800
+frames 12
+shot saved.png
+key Escape
+frames 8
+shot after.png
