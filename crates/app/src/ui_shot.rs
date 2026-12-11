@@ -30,6 +30,10 @@
 //!   sheet-demo canvas|active|print|props|sets     demo sheets with a title block
 //!   update-demo toast|dialog|news|card|mark|ask|hidden  a newer release announced, or the question
 //!   open-sheet N      the project's N-th sheet (1-based) in the view area
+//!   area-demo         four rooms with DIN 277 categories, the level shown as an area plan
+//!   area-plan         the active level's area plan on/off, as the level's menu in the browser
+//!   area-cat KEY|none the DIN 277 category (NUF2, TF, VF...) of the selected rooms
+//!   area-sheet [print]  the demo sheet with the DIN 277 schedule on it; `print`: the print window open
 //!   sched-demo save|show|changed|sheet|browser   the walls tab as a schedule view, rows selected,
 //!                     a changed sort, the view on a new sheet, or two views in the browser
 //!   error TEXT        an error toast with that text (a literal \n starts its details)
@@ -107,6 +111,10 @@ const ACTIONS: &[&str] = &[
     "ai-ask",
     "select-room",
     "click-demo",
+    "area-demo",
+    "area-plan",
+    "area-cat",
+    "area-sheet",
     "focus",
     "ui-mode",
     "frames",
@@ -140,6 +148,9 @@ pub fn parse(text: &str) -> Result<Vec<Step>, String> {
         } else if !ACTIONS.contains(&verb) {
             return Err(format!("line {}: unknown step {verb}", s.line));
         }
+        if verb == "area-cat" {
+            area_cat(&s.arg).map_err(|e| format!("line {}: {e}", s.line))?;
+        }
         if verb == "ai-apply" {
             apply_optional(&s.arg).map_err(|e| format!("line {}: {e}", s.line))?;
         }
@@ -149,6 +160,28 @@ pub fn parse(text: &str) -> Result<Vec<Step>, String> {
         return Err("the script writes no shot".into());
     }
     Ok(out)
+}
+
+/// `area-cat`'s argument: a DIN 277 key, or `none` to clear the category.
+fn area_cat(arg: &str) -> Result<Option<ddc_model::Din277>, String> {
+    if arg.eq_ignore_ascii_case("none") {
+        return Ok(None);
+    }
+    ddc_model::Din277::parse(arg).map(Some).ok_or_else(|| format!("area-cat NUF1..NUF7|TF|VF|none, not '{arg}'"))
+}
+
+/// The demo sheet with the DIN 277 schedule placed beside its plan; the sheet stays open.
+fn area_sheet(app: &mut EditorApp, arg: &str) -> Result<(), String> {
+    match arg {
+        "" => crate::sheet_view::demo(app, "canvas")?,
+        "print" => crate::sheet_view::demo(app, "print")?,
+        _ => return Err("area-sheet [print]".into()),
+    }
+    let sheet = app.ed.model.sheets().map_err(|e| e.to_string())?.first().map(|s| s.0).ok_or("no sheet")?;
+    let d = app.ed.model.sheet(sheet).map_err(|e| e.to_string())?;
+    let (w, h) = ddc_io::sheets::paper_size(&d.paper, d.landscape).map_err(|e| e.to_string())?;
+    let table = crate::sheet_view::Payload::Schedule(ddc_io::sheets::AREA_PLAN.into());
+    crate::sheet_view::place(&mut app.ed, sheet, &table, (w * 0.58, h * 0.16), 0.0)
 }
 
 /// The orbit camera looking from `eye` at `target` (scene metres).
@@ -735,6 +768,15 @@ pub fn run(
                 crate::click_edit::demo(&mut app.ed, &s.arg).map_err(|e| err(&e.to_string()))?;
                 app.plan.fit(&app.ed);
             }
+            "area-demo" => {
+                crate::shot_scenes::area_floor(&mut app.ed).map_err(|e| err(&e))?;
+                app.plan.fit(&app.ed);
+            }
+            "area-plan" => app.ed.toggle_area_plan().map_err(|e| err(&e.to_string()))?,
+            "area-cat" => {
+                app.ed.set_area_category(area_cat(&s.arg)?).map_err(|e| err(&e.to_string()))?;
+            }
+            "area-sheet" => area_sheet(&mut app, &s.arg).map_err(|e| err(&e))?,
             "ui-mode" => app.prefs.ui_mode = s.arg.clone(),
             "focus" => r.ctx.memory_mut(|m| m.request_focus(crate::shell::ui_mode::click_bar::field_id(&s.arg))),
             "ai-ask" => crate::ai::ui::demo::ask(&mut app, &s.arg).map_err(|e| err(&e))?,
@@ -928,6 +970,39 @@ shot a.png").is_ok());
         std::fs::remove_file(&p).ok();
         assert!(msg.contains("damaged or is not a project file"), "{msg}");
         assert!(!msg.contains("SqliteFailure"), "{msg}");
+    }
+
+    #[test]
+    fn area_plan_steps_parse_and_a_bad_category_names_its_line() {
+        let s = parse("area-demo
+area-plan
+select-room 2
+area-cat nuf 4
+area-cat none
+area-sheet
+shot a.png
+").unwrap();
+        assert_eq!(s.len(), 7);
+        assert_eq!(area_cat("TF").unwrap(), Some(ddc_model::Din277::Tf));
+        assert_eq!(area_cat("None").unwrap(), None);
+        assert!(parse("area-cat XYZ
+shot a.png").unwrap_err().contains("line 1"));
+    }
+
+    /// The fixture's four rooms are closed: each fills in the area plan, the toggle turns it off.
+    #[test]
+    fn area_demo_fills_four_closed_rooms_and_the_toggle_turns_the_plan_off() {
+        crate::ops_exec::link();
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        let rooms = crate::shot_scenes::area_floor(&mut ed).unwrap();
+        let shown = ed.area_plan.clone().expect("the level is an area plan");
+        assert_eq!(shown.fills.len(), 4, "{:?}", shown.fills);
+        assert!(rooms.iter().all(|r| shown.fills.iter().any(|f| f.0 == *r)));
+        let areas: Vec<f64> = ed.model.area_rooms(Some(ed.level)).unwrap().iter().map(|r| r.area).collect();
+        assert!(areas.iter().all(|a| *a > 5.0), "{areas:?}");
+        assert!(shown.totals.tf() > 5.0 && shown.totals.vf() > 20.0 && shown.totals.nuf() > 20.0);
+        ed.toggle_area_plan().unwrap();
+        assert!(ed.area_plan.is_none());
     }
 
     #[test]
