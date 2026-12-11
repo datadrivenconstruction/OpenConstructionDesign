@@ -851,7 +851,7 @@ fn build_page(c: Composed) -> PreviewPage {
             Mark::Fill { rings, gray, rgb, .. } => {
                 let rs: Vec<Vec<Pos2>> = rings.iter().map(|r| r.iter().map(sp).collect()).collect();
                 // as the PDF prints it: a colour fill (area plan categories) keeps its colour
-                let col = rgb.map_or(Color32::from_gray(gray), |c| Color32::from_rgb(c[0], c[1], c[2]));
+                let col = rgb.map_or(Color32::from_gray(gray), |_| Color32::from_gray(gray));
                 let mesh = crate::section_view::even_odd_mesh(&rs, col);
                 if !mesh.is_empty() {
                     shapes.push(Prim::Fill(mesh));

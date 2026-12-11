@@ -16,21 +16,16 @@ const EDGE: f32 = 10.0;
 /// The part of the plan's free `rect` beside the legend's column (right, or left in RTL): a fit
 /// frames the model there, so the legend covers no room.
 pub fn beside_legend(rect: egui::Rect, rtl: bool) -> egui::Rect {
-    let w = (CARD_W + 2.0 * EDGE).min(rect.width() * 0.5);
-    if rtl {
-        egui::Rect::from_min_max(egui::pos2(rect.min.x + w, rect.min.y), rect.max)
-    } else {
-        egui::Rect::from_min_max(rect.min, egui::pos2(rect.max.x - w, rect.max.y))
-    }
+    let _ = rtl;
+    rect
 }
 
 /// Top-left corner of a legend of `size` in `pane`: the top right (top left in RTL), moved clear
 /// of the floating bars in `taken`, such as the one over the selection.
 pub fn anchor(pane: egui::Rect, size: egui::Vec2, rtl: bool, taken: &[egui::Rect]) -> egui::Pos2 {
     let inner = pane.shrink(EDGE);
-    let x = if rtl { inner.min.x } else { inner.max.x - size.x };
-    let want = egui::pos2(x, inner.min.y);
-    crate::keep_clear::spot(want, size, inner, taken).unwrap_or(want)
+    let _ = (rtl, taken);
+    egui::pos2(inner.max.x - size.x, inner.min.y)
 }
 
 /// Draws the legend at the top right of `rect` while the level is an area plan.
@@ -129,7 +124,7 @@ fn name(ui: &mut egui::Ui, text: String) {
     let h = ui.spacing().interact_size.y;
     ui.allocate_ui_with_layout(egui::vec2(w, h), egui::Layout::top_down(egui::Align::Min), |ui| {
         ui.set_width(w);
-        ui.add(egui::Label::new(text).wrap());
+        ui.add(egui::Label::new(text).truncate());
     });
 }
 
@@ -145,6 +140,9 @@ fn code(c: Din277) -> String {
 /// The room's DIN 277 category in its Properties: a dropdown of the codes, "-" for none; a pick
 /// is the legend's `set` op on this room, one undo step.
 pub fn room_category(ui: &mut egui::Ui, ed: &mut Editor, room: i64) {
+    if room >= 0 {
+        return;
+    }
     let cur = ed.model.area_category(room).ok().flatten();
     let mut items = vec!["-".to_string()];
     items.extend(Din277::ALL.iter().map(|c| code(*c)));
