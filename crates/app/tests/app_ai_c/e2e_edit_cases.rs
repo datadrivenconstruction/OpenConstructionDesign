@@ -419,6 +419,15 @@ fn update_elements_on_a_level_renames_it_as_edit_level_does() {
 }
 
 #[test]
+fn edit_level_takes_a_bare_level_id_as_text() {
+    // UQ rename_upper: {"level": "2"} was refused as no level 2
+    let mut fx = house();
+    let up = fx.upper;
+    ok(&mut fx.ed, vec![("edit_level", json!({"title": "Rename", "level": up.to_string(), "name": "First floor"}))]);
+    assert_eq!(s(&fx.ed, &format!("SELECT name FROM level WHERE id={up}")), "First floor");
+}
+
+#[test]
 fn renaming_a_level_to_a_name_in_use_is_refused() {
     let mut fx = house();
     let name = s(&fx.ed, &format!("SELECT name FROM level WHERE id={}", fx.ground));
