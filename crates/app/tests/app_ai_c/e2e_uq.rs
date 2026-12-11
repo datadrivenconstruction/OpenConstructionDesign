@@ -482,7 +482,7 @@ impl Live {
         let guard = ddc_ai::EgressGuard { local_only: false, consented_host: host };
         let inner = ddc_ai::build_provider(&self.profile, Some(ddc_ai::Secret::new(self.key.clone())), guard)
             .unwrap_or_else(|e| panic!("the live provider: {e:?}"));
-        Arc::new(Recorder { inner, seen: Mutex::new(vec![]), tokens: Mutex::new(Tokens::default()), calls: Mutex::new(vec![]) })
+        Arc::new(Recorder { inner, seen: Mutex::new(vec![]), tokens: Mutex::new(Tokens::default()), calls: Mutex::new(vec![]), last: Mutex::new(Default::default()) })
     }
 }
 
@@ -493,13 +493,21 @@ struct Recorder {
     tokens: Mutex<Tokens>,
     /// Per call: input, cache read, cache write, output.
     calls: Mutex<Vec<[u64; 4]>>,
+    /// Text and finish reason of the last reply, for UQ_TRACE.
+    last: Mutex<(String, String)>,
 }
 
 impl Provider for Recorder {
     fn stream(&self, req: &ChatRequest<'_>, sink: &mut dyn FnMut(StreamEvent) -> Flow) -> Result<(), ProviderError> {
         self.seen.lock().unwrap().push(req.messages.to_vec());
         self.tokens.lock().unwrap().requests += 1;
+        *self.last.lock().unwrap() = Default::default();
         self.inner.stream(req, &mut |e| {
+            match &e {
+                StreamEvent::TextDelta(t) => self.last.lock().unwrap().0.push_str(t),
+                StreamEvent::Finish(f) => self.last.lock().unwrap().1 = format!("{f:?}"),
+                _ => {}
+            }
             if let StreamEvent::Usage(u) = &e {
                 let mut t = self.tokens.lock().unwrap();
                 t.input += u.input_tokens;
@@ -616,6 +624,13 @@ fn run_live(ed: &mut Editor, c: &Case, live: &Live) -> (UiSession, Vec<(String, 
     tokens.args = Some(Box::leak(args_by_tool(&rec.seen.lock().unwrap()).into_boxed_slice()));
     save_refused(c.id, &rec.seen.lock().unwrap());
     save_trace(c.id, &rec.seen.lock().unwrap());
+    if let Ok(path) = std::env::var("UQ_TRACE") {
+        use std::io::Write;
+        let (text, finish) = rec.last.lock().unwrap().clone();
+        if let Ok(mut f) = std::fs::OpenOptions::new().append(true).open(path) {
+            let _ = writeln!(f, "{}", json!({"case": c.id, "tool": "_end", "finish": finish, "answer": text.chars().take(1500).collect::<String>()}));
+        }
+    }
     tokens.calls = Some(Box::leak(rec.calls.lock().unwrap().clone().into_boxed_slice()));
     assert!(idle, "the live turn did not finish: {}", s.idle_report());
     (s, results, tokens)
