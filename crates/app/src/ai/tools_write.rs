@@ -1133,6 +1133,19 @@ fn connect_members(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     } else {
         let kind = kind.ok_or("type is needed when members are named")?;
         let (lo, hi) = kind.arity();
+        let first = c.ed.levels().first().map(|l| l.0).unwrap_or(0);
+        // a one-member part (base plate) named for several members: one part each
+        if hi == 1 && refs.len() > 1 {
+            let mut out = vec![];
+            for r in &refs {
+                let level = level_of(c, a, "level", member_level(c, r).unwrap_or(first))?;
+                if sheet.is_none() {
+                    sheet = detailing(c, level, kind, std::slice::from_ref(r), &params);
+                }
+                out.push(NewElem::SteelConn { level, kind: kind.key().to_string(), members: vec![r.clone()], params: params.clone() });
+            }
+            out
+        } else {
         if refs.len() < lo || refs.len() > hi {
             return Err(format!(
                 "{} takes {lo}..{hi} members: {}",
@@ -1140,7 +1153,6 @@ fn connect_members(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
                 kind.members_hint()
             ));
         }
-        let first = c.ed.levels().first().map(|l| l.0).unwrap_or(0);
         let default = member_level(c, &refs[0]).unwrap_or(first);
         let level = level_of(c, a, "level", default)?;
         sheet = detailing(c, level, kind, &refs, &params);
@@ -1150,6 +1162,7 @@ fn connect_members(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
             members: refs,
             params,
         }]
+        }
     };
     for i in &items {
         if let NewElem::SteelConn { kind, .. } = i {
