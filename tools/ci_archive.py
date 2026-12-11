@@ -23,6 +23,7 @@ by tools/known_tests.py as before. Before the tests of a crate a line `==== test
 names it for log readers.
 """
 import json
+import re
 import os
 import shutil
 import subprocess
@@ -340,24 +341,43 @@ def env_for(entry, exe):
     return env, mdir
 
 
-def run_binary(outcome, entry, exe, args):
+# tests that run alone in their own process with a deadline: a hang turns red here, not a cancelled shard
+ALONE = {"ux_esc_steps_tests::every_interactive_tool_has_a_hint_for_every_step": 600}
+
+
+def run_binary(outcome, entry, exe, args, timeout=None):
     env, cwd = env_for(entry, exe)
     path = os.path.join(ROOT, exe["path"])
     cmd = [path, *args]
     print(f"     Running {exe['kind']} {exe['name']} ({exe['path']})\n+ " + " ".join(cmd), flush=True)
     p = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     lines = []
+    timer = None
+    if timeout:
+        import threading
+        timer = threading.Timer(timeout, p.kill)
+        timer.start()
     for raw in p.stdout:
         sys.stdout.buffer.write(raw)
         sys.stdout.buffer.flush()
         lines.append(raw.decode("utf-8", "replace"))
     rc = p.wait()
+    if timer:
+        timer.cancel()
+        if rc and not any(RESULT_LINE in x for x in lines):
+            print(f"ci_archive: {' '.join(args)} killed after {timeout} s", flush=True)
     if rc:
         # what cargo prints for a red target; known_tests counts these against the red results
         line = f"error: test failed, to rerun pass `--{exe['kind']} {exe['name']}`"
         print(line, flush=True)
         lines.append(line + "\n")
     outcome.add(lines, rc)
+    return lines
+
+
+# a test's result line as libtest starts it; output of other tests may follow on the same line
+RESULT_LINE = "test result:"
+SEEN = re.compile(r"test (\S+?)(?: - should panic)? \.\.\. ")
 
 
 def run(group, k, n, d, tier, mode):
@@ -378,11 +398,21 @@ def run(group, k, n, d, tier, mode):
         print(f"==== tests of {crate} ====", flush=True)
         o = known_tests.Outcome()
         for exe, args in calls(manifest[crate], units, crate, tier):
-            # time-budget tests run after the rest, one at a time, so no fuzz test shares their cores
-            budget = [t for t in listed(manifest[crate], exe) if "budget" in t and hits(t, *pos_skip(args))]
-            run_binary(o, manifest[crate], exe, [*args, "--skip", "budget"] if budget else args)
-            if budget:
-                run_binary(o, manifest[crate], exe, [*budget, "--exact", "--test-threads=1"])
+            # time-budget tests run after the rest, each in its own process, so no fuzz test shares their
+            # cores; one test per process keeps libtest's result line whole, as known_tests reads it
+            names = listed(manifest[crate], exe)
+            selected = {t for t in names if hits(t, *pos_skip(args))}
+            budget = sorted(t for t in selected if "budget" in t or t in ALONE)
+            skip = [x for t in (["budget"] if any("budget" in t for t in budget) else []) + [t for t in budget if t in ALONE]
+                    for x in ("--skip", t)]
+            lines = run_binary(o, manifest[crate], exe, [*args, *skip])
+            for t in budget:
+                lines += run_binary(o, manifest[crate], exe, [t, "--exact"], ALONE.get(t))
+            seen = {m[1] for x in lines for m in SEEN.finditer(x)}
+            if selected - seen:
+                gone = sorted(selected - seen)
+                print(f"ci_archive: {len(gone)} selected tests of {exe['name']} gave no result: {' '.join(gone[:20])}", flush=True)
+                o.problems.append(f"{exe['name']}: {len(gone)} selected tests gave no result")
         red |= bool(known_tests.report(crate, o, unfinished, timing))
     return 1 if red else 0
 
