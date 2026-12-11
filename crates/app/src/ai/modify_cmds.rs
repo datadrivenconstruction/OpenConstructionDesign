@@ -120,7 +120,10 @@ pub(super) fn level_arg(c: &Core, a: &J, k: &str) -> Result<i64, String> {
     let s = a[k].as_str().map(str::trim).ok_or_else(|| bad(k, "needs a level id, level:ID or a name"))?;
     let id = match s.strip_prefix("level:") {
         Some(n) => n.trim().parse::<i64>().ok().filter(|id| all.iter().any(|l| l.0 == *id)),
-        None => all.iter().find(|l| l.1 == s).map(|l| l.0),
+        // a name first; a bare number that names no level is its id, as list_levels shows it
+        None => all.iter().find(|l| l.1 == s).map(|l| l.0).or_else(|| {
+            s.parse::<i64>().ok().filter(|id| all.iter().any(|l| l.0 == *id))
+        }),
     };
     id.ok_or_else(|| {
         let why = format!("no level {}; list_levels shows them", super::fmt::text(s));
