@@ -1047,7 +1047,7 @@ fn author_scene() -> Schema {
             )),
         ),
         ("grids", opt(arr_max(obj(vec![("name", str_max(8)), ("a", at()), ("b", at())]), 64))),
-        ("program", opt(desc("Rooms {level,rooms:[{name,area}],adjacent:[[a,b]],entry,width,depth}; house {storeys:[same],roof,variant,variants: n to compare}", map()))),
+        ("program", opt(desc("Rooms {level,rooms:[{name,area}],adjacent:[[a,b]],entry,width,depth}|{storeys:[those],roof,variant(s)}", map()))),
         (
             "rooms",
             opt(arr_max(
