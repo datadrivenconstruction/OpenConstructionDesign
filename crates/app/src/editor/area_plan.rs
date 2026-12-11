@@ -55,10 +55,16 @@ impl Editor {
         if rooms.is_empty() {
             return Err(ddc_model::Error::Invalid(crate::tr("area_plan.pick_rooms", &[])));
         }
-        let op = ddc_model::din277::set_op(&rooms, cat);
-        let env = super::ops_run::envelope("din277", vec![op]);
-        self.run_ops(env)?;
+        self.set_rooms_category(&rooms, cat)?;
         Ok(rooms.len())
+    }
+
+    /// Gives `rooms` the category (None clears it), as the room's Properties do: the same `set`
+    /// op as the legend and the assistant, one undo step.
+    pub fn set_rooms_category(&mut self, rooms: &[i64], cat: Option<Din277>) -> Result<(), ddc_model::Error> {
+        let op = ddc_model::din277::set_op(rooms, cat);
+        let env = super::ops_run::envelope("din277", vec![op]);
+        self.run_ops(env).map(|_| ())
     }
 }
 

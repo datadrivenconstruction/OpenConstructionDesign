@@ -345,7 +345,10 @@ impl PlanView {
         let Some((lo, hi)) = self.content_bounds(ed) else {
             return false;
         };
-        let free = visible_part(rect);
+        let mut free = visible_part(rect);
+        if ed.area_plan.is_some() {
+            free = crate::area_plan_ui::beside_legend(free, ddc_ui::i18n::rtl());
+        }
         if free.width() < 40.0 || free.height() < 40.0 {
             return false;
         }
