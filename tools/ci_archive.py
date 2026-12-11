@@ -56,6 +56,33 @@ WIN, LINUX = "windows-latest", "ubuntu-latest"
 LIB_KINDS = {"lib", "rlib", "cdylib", "staticlib", "dylib", "proc-macro"}
 
 
+def tar_create(dest, paths):
+    """The system tar is several times faster than tarfile on GBs of test binaries; tarfile if absent."""
+    lst = dest + ".list"
+    with open(lst, "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(paths) + "\n")
+    try:
+        if subprocess.run(["tar", "-cf", os.path.relpath(dest, ROOT), "-T", os.path.relpath(lst, ROOT)], cwd=ROOT).returncode == 0:
+            return
+    except OSError:
+        pass
+    finally:
+        os.remove(lst)
+    with tarfile.open(dest, "w") as tf:
+        for path in paths:
+            tf.add(os.path.join(ROOT, path), arcname=path)
+
+
+def tar_extract(src):
+    try:
+        if subprocess.run(["tar", "-xf", os.path.relpath(src, ROOT)], cwd=ROOT).returncode == 0:
+            return
+    except OSError:
+        pass
+    with tarfile.open(src) as tf:
+        tf.extractall(ROOT, **({"filter": "tar"} if hasattr(tarfile, "tar_filter") else {}))
+
+
 def rel(path):
     r = os.path.relpath(os.path.abspath(path), ROOT)
     if r.startswith(".."):
@@ -135,9 +162,8 @@ def build(group, out, tier, specs):
             red |= bool(known_tests.report(crate, o, unfinished, timing))
     with open(os.path.join(out, group + ".json"), "w", encoding="utf-8") as f:
         json.dump(manifest, f)
-    with tarfile.open(os.path.join(out, group + ".tar"), "w") as tf:
-        for path in sorted(files):
-            tf.add(os.path.join(ROOT, path), arcname=path)
+    print(f"packing {group}: {len(files)} paths", flush=True)
+    tar_create(os.path.join(out, group + ".tar"), sorted(files))
     print(f"archive {group}: {len(files)} paths, {sum(len(c['exes']) for c in manifest.values())} test binaries")
     for f in failed:
         print(f"FAILED: {f}")
@@ -396,8 +422,9 @@ def run(group, k, n, d, tier, mode):
             for exe, args in calls(manifest[crate], units, crate, tier, None):
                 print(f"{crate} {exe['path']} {' '.join(args)}")
         return 0
-    with tarfile.open(os.path.join(d, group + ".tar")) as tf:
-        tf.extractall(ROOT, **({"filter": "tar"} if hasattr(tarfile, "tar_filter") else {}))
+    print(f"unpacking {group}", flush=True)
+    tar_extract(os.path.join(d, group + ".tar"))
+    print(f"unpacked {group}", flush=True)
     os.makedirs(os.path.join(ROOT, "target", "tmp"), exist_ok=True)
     unfinished, timing = known_tests.load(known_tests.UNFINISHED), known_tests.load(known_tests.TIMING)
     red = False
