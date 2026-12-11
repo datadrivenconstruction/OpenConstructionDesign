@@ -1067,6 +1067,12 @@ pub fn top_profile_text(t: &[(f64, f64)]) -> String {
         .join(";")
 }
 
+/// Offset of the wall's right face from its axis: the stored `offset0`, or the centred wall.
+/// Plan, 3D body and quantities all place the layers by this one rule.
+pub fn wall_offset0_or_centred(offset0: Option<f64>, total: f64) -> f64 {
+    offset0.unwrap_or(-total / 2.0)
+}
+
 pub fn parse_top_profile(s: &str) -> Option<Vec<(f64, f64)>> {
     let t: Vec<(f64, f64)> = s
         .split(';')
@@ -1285,7 +1291,7 @@ fn wall_strip(db: &Connection, w: &WallRow, elevation: f64) -> Result<(Strip, Ve
                     Layer::with_priority(l.1, meta.get(k).map_or(Layer::DEFAULT_PRIORITY, |m| m.2))
                 })
                 .collect(),
-            offset0: offset0.unwrap_or(-total / 2.0),
+            offset0: wall_offset0_or_centred(*offset0, total),
             base: elevation + base_offset,
             height: *height,
         },

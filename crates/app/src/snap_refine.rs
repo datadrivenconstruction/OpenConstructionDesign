@@ -180,9 +180,10 @@ fn tool_segs(t: &WallTool) -> Vec<(V2, V2)> {
         out.push((w.a, w.b));
         let len = (w.b - w.a).len();
         if w.half > 0.0 && len > 0.0 {
-            let n = v2(-(w.b - w.a).y / len, (w.b - w.a).x / len) * w.half;
-            out.push((w.a + n, w.b + n));
-            out.push((w.a - n, w.b - n));
+            let n = v2(-(w.b - w.a).y / len, (w.b - w.a).x / len);
+            for d in w.faces() {
+                out.push((w.a + n * d, w.b + n * d));
+            }
         }
     }
     out.extend(t.last.pts.windows(2).map(|s| (s[0], s[1])));
@@ -491,12 +492,12 @@ mod tests {
             SnapWall {
                 a: v2(0.0, 0.0),
                 b: v2(10.0, 0.0),
-                half: 0.0,
+                half: 0.0, mid: 0.0,
             },
             SnapWall {
                 a: v2(2.12, -3.0),
                 b: v2(2.12, 0.0),
-                half: 0.0,
+                half: 0.0, mid: 0.0,
             },
         ]
     }

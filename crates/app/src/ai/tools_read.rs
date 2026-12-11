@@ -379,6 +379,13 @@ fn describe_category(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, Stri
         o.put_own("fields", &fields);
         return Ok(o.finish().into());
     }
+    if matches!(w.trim().to_lowercase().as_str(), "level" | "levels" | "storey" | "story") {
+        let mut o = out(c);
+        o.put("cat", &json!("level"));
+        o.put("fields", &json!({"list": "list_levels", "create": "create_level {name, elevation}",
+            "edit": "edit_level {level, name, elevation}, or update_elements on level:N with set {name, elevation}", "delete": "delete_level"}));
+        return Ok(o.finish().into());
+    }
     let cat = norm_cat(w).ok_or_else(|| format!("unknown category: {}", fmt::text(w)))?;
     let fields = category_fields(cat).ok_or_else(|| format!("{cat} cannot be created"))?;
     let mut o = out(c);

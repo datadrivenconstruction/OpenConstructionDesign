@@ -107,7 +107,7 @@ jobs:
   # The required tests: everything except ddc-gen, the generator tests of tests/generator.txt and
   # the heavy and timing tests of tests/heavy.txt. Each OS compiles the test binaries once per group,
   # every crate with its own features as before (tools/ci_archive.py matrix); the test jobs download
-  # them and only run tests. tools/ci_shard.py cuts ddc-app as before; ddc-cli runs in its build.
+  # them and only run tests. tools/ci_shard.py cuts ddc-app; ddc-cli runs in its own build job.
   build:
     name: ${{ matrix.title }} (${{ matrix.os }})
     needs: plan

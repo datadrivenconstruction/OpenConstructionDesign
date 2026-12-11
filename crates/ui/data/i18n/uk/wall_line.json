@@ -1,0 +1,15 @@
+{
+ "opt.wall_line": "Лінія прив'язки",
+ "opt.wall_line.left": "Ліва грань",
+ "opt.wall_line.centre": "Центр",
+ "opt.wall_line.right": "Права грань",
+ "opt.wall_line.tip": "За якою лінією стіни йдуть намальовані точки",
+ "opt.wall_offset": "Зміщення",
+ "opt.wall_offset.tip": "Бічне зміщення стіни від лінії прив'язки (вліво плюс)",
+ "opt.wall_chain": "Ланцюжок",
+ "opt.wall_chain.tip": "Кожна стіна починається там, де закінчилась попередня",
+ "opt.wall_line.left.short": "Ліворуч",
+ "opt.wall_line.centre.short": "Центр",
+ "opt.wall_line.right.short": "Праворуч",
+ "opt.wall_more": "Більше параметрів стіни (зсув, ланцюжок)"
+}

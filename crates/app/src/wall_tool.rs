@@ -146,6 +146,9 @@ pub struct WallTool {
     pub ortho: bool,
     /// Arc mode in the Wall tool: start, point on the arc, end.
     pub arc: bool,
+    /// Wall tool: one click ends a segment and the next starts a new chain (false) or a segment
+    /// starts where the last ended (true).
+    pub chain: bool,
     /// Spline wall: clicks are points the axis passes through; Enter or Esc ends it.
     pub spline: bool,
     /// Curtain wall tool: the axis is drawn as a wall's (the wall tool's draft state, which
@@ -218,6 +221,7 @@ impl WallTool {
             snap_on: true,
             ortho: false,
             arc: false,
+            chain: true,
             spline: false,
             curtain: false,
             layer: Default::default(),
@@ -692,6 +696,9 @@ impl WallTool {
             return self.finish_in(dr, true);
         }
         dr.points.push(p);
+        if !self.chain && dr.points.len() == 2 {
+            return self.finish_in(dr, false);
+        }
         dr.lock_angle = None;
         dr.input.clear();
         self.track_in(dr, self.cursor);
@@ -1061,7 +1068,7 @@ mod tests {
     fn wall_draw_face_snap_is_offset_by_half_thickness() {
         use crate::snap::SnapKind as K;
         let mut t = Rig::new();
-        t.walls = vec![SnapWall { a: v2(0.0, 0.0), b: v2(10.0, 0.0), half: 0.1 }];
+        t.walls = vec![SnapWall { a: v2(0.0, 0.0), b: v2(10.0, 0.0), half: 0.1, mid: 0.0 }];
         t.track(v2(3.3, 0.11));
         let (k, p) = first_kind(&t);
         assert_eq!(k, K::WallFace);
@@ -1202,7 +1209,7 @@ mod tests {
         t.walls = vec![SnapWall {
             a: v2(0.0, 0.0),
             b: v2(4.0, 0.0),
-            half: 0.1,
+            half: 0.1, mid: 0.0,
         }];
         t.handle(Event::Move(v2(2.02, 0.05)));
         assert_eq!(t.snap().unwrap().kind, SnapKind::Midpoint);

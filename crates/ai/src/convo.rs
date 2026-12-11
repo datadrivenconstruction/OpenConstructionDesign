@@ -1230,8 +1230,8 @@ impl Conversation {
                     let a = args.as_ref().ok();
                     toolset::meta_call(&c.name, a, mode, self.profile.images, &mut self.loaded)
                 } else {
-                    // a tool called by name brings its group: the next steps offer its siblings
-                    if let Some(g) = toolset::group_of(&c.name) {
+                    // a tool called by name brings its group (an on-demand one only itself)
+                    if let Some(g) = toolset::loads_with(&c.name) {
                         self.loaded.insert(g.to_string());
                     }
                     self.dispatch(&c.name, args, mode, host)
@@ -2218,6 +2218,18 @@ mod tests {
         assert!(!sent(&reqs[0], "move_elements") && sent(&reqs[1], "move_elements"));
         assert!(sent(&reqs[1], "rotate_elements") && c.loaded_groups().contains("modify"));
         assert_eq!(host.calls.len(), 1);
+    }
+
+    #[test]
+    fn an_on_demand_tool_called_by_name_brings_only_itself() {
+        let args = json!({ "title": "t", "length_unit": "m" });
+        let p = ScriptedProvider::new(vec![vec![tool("set_project_units", args)], vec![text("ok")]]);
+        let mut c = conv(&p, Limits::default());
+        let mut host = Host::default();
+        assert_eq!(turn(&mut c, Mode::Propose, &mut host).0, Ok(TurnEnd::Answered));
+        let reqs = p.requests();
+        assert!(!sent(&reqs[0], "set_project_units") && sent(&reqs[1], "set_project_units"));
+        assert!(!sent(&reqs[1], "set_georef") && !c.loaded_groups().contains("setup"));
     }
 
     #[test]

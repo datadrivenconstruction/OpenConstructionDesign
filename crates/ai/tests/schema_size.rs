@@ -17,9 +17,14 @@ const MAX_ALL_OFF: u64 = 29_600;
 /// What loading the delivery group adds on top of the core (3.6k before).
 const MAX_DELIVERY: u64 = 3_620;
 
+/// Every group the chat can load whole; an on-demand group loads tool by tool and is capped
+/// per tool below.
 fn all_groups() -> BTreeSet<String> {
-    toolset::active_groups().iter().map(|g| g.name.clone()).collect()
+    toolset::bulk_groups().iter().map(|g| g.name.clone()).collect()
 }
+
+/// The dearest single on-demand tool, as it lands on top of every loaded group.
+const MAX_ON_DEMAND_ONE: u64 = 1_200;
 
 #[test]
 fn the_chat_schemas_stay_within_their_token_caps() {
@@ -157,4 +162,40 @@ fn a_read_question_is_not_offered_what_only_a_build_can_use() {
     let (rh, ph) = (help(Mode::ReadOnly), help(Mode::Propose));
     assert!(!rh.description.contains("worked scripts") && ph.description.contains("worked scripts"));
     assert!(rh.description.contains("\"all\""), "the index stays reachable");
+}
+
+#[test]
+fn an_on_demand_tool_loads_alone_and_never_with_its_whole_group() {
+    let _off = toolset::generator_tools_scope(false);
+    let od: Vec<_> = toolset::active_groups().into_iter().filter(|g| g.on_demand).collect();
+    assert!(!od.is_empty(), "no on-demand group");
+    let base = all_groups();
+    let all = tokens_est(&chat_schemas(Mode::Propose, true, &base));
+    let mut over = Vec::new();
+    for g in &od {
+        assert!(!all_groups().contains(&g.name));
+        let mut loaded = BTreeSet::new();
+        let r = toolset::meta_call(toolset::LOAD_TOOLS, Some(&serde_json::json!({"groups": [g.name]})), Mode::Propose, true, &mut loaded);
+        assert!(r.is_error && r.text.contains("tool by tool") && loaded.is_empty(), "{}: {}", g.name, r.text);
+        assert!(toolset::intent_groups(&format!("{} {}", g.name, g.about)).iter().all(|x| *x != g.name));
+        for t in &g.tools {
+            assert_eq!(toolset::loads_with(t), Some(t.as_str()));
+            let mut loaded = base.clone();
+            let r = toolset::meta_call(toolset::LOAD_TOOLS, Some(&serde_json::json!({"tools": [t]})), Mode::Propose, true, &mut loaded);
+            assert!(!r.is_error, "{t}: {}", r.text);
+            let sent = chat_schemas(Mode::Propose, true, &loaded);
+            assert!(sent.iter().any(|x| &x.name == t), "{t} not sent after load_tools");
+            let cost = tokens_est(&sent).saturating_sub(all);
+            if cost > MAX_ON_DEMAND_ONE {
+                over.push(format!("{t}: {cost}"));
+            }
+            let help = toolset::meta_call(toolset::HELP, Some(&serde_json::json!({"topic": g.name})), Mode::Propose, true, &mut BTreeSet::new());
+            assert!(help.text.contains(t.as_str()), "help {} lacks {t}", g.name);
+        }
+    }
+    assert!(over.is_empty(), "on-demand tools over {MAX_ON_DEMAND_ONE}: {over:?}");
+    let load = chat_schemas(Mode::Propose, true, &BTreeSet::new()).into_iter().find(|t| t.name == "load_tools").unwrap();
+    for g in &od {
+        assert!(load.description.contains(&g.name), "load_tools does not name {}", g.name);
+    }
 }

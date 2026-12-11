@@ -937,7 +937,7 @@ impl Model {
             })
             .map_err(|_| Error::Invalid(format!("no such wall {wall}")))?;
         let total: f64 = Self::type_thickness(&self.db, wtype)?.iter().sum();
-        Ok(off.unwrap_or(-total / 2.0))
+        Ok(crate::walls::wall_offset0_or_centred(off, total))
     }
 
     /// Type layer materials (outside to inside).

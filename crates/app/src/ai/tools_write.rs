@@ -321,9 +321,29 @@ fn rename_type(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Option<Done>, Str
     super::modify_cmds::add_op(c, a, cx, PlanOp::Tool(act)).map(Some)
 }
 
+/// `update_elements` on one level ref setting its name or elevation: the `edit_level` call.
+fn level_update(a: &J) -> Option<J> {
+    let refs = a["target"]["refs"].as_array()?;
+    let [r] = &refs[..] else { return None };
+    let r = r.as_str()?.trim();
+    r.strip_prefix("level:")?;
+    let set = a["set"].as_object()?;
+    if set.is_empty() || !set.keys().all(|k| k == "name" || k == "elevation") {
+        return None;
+    }
+    let mut out = json!({"level": r, "title": a["title"].as_str().unwrap_or("Edit level"), "why": a["why"]});
+    for (k, v) in set {
+        out[k.as_str()] = v.clone();
+    }
+    Some(out)
+}
+
 fn update_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     if let Some(done) = rename_type(c, a, cx)? {
         return Ok(done);
+    }
+    if let Some(args) = level_update(a) {
+        return super::modify_cmds::edit_level(c, &args, cx);
     }
     let target = target_of(c, &a["target"])?;
     let set_arg = a["set"].as_object().ok_or("set must be an object")?;
@@ -1133,6 +1153,19 @@ fn connect_members(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     } else {
         let kind = kind.ok_or("type is needed when members are named")?;
         let (lo, hi) = kind.arity();
+        let first = c.ed.levels().first().map(|l| l.0).unwrap_or(0);
+        // a one-member part (base plate) named for several members: one part each
+        if hi == 1 && refs.len() > 1 {
+            let mut out = vec![];
+            for r in &refs {
+                let level = level_of(c, a, "level", member_level(c, r).unwrap_or(first))?;
+                if sheet.is_none() {
+                    sheet = detailing(c, level, kind, std::slice::from_ref(r), &params);
+                }
+                out.push(NewElem::SteelConn { level, kind: kind.key().to_string(), members: vec![r.clone()], params: params.clone() });
+            }
+            out
+        } else {
         if refs.len() < lo || refs.len() > hi {
             return Err(format!(
                 "{} takes {lo}..{hi} members: {}",
@@ -1140,7 +1173,6 @@ fn connect_members(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
                 kind.members_hint()
             ));
         }
-        let first = c.ed.levels().first().map(|l| l.0).unwrap_or(0);
         let default = member_level(c, &refs[0]).unwrap_or(first);
         let level = level_of(c, a, "level", default)?;
         sheet = detailing(c, level, kind, &refs, &params);
@@ -1150,6 +1182,7 @@ fn connect_members(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
             members: refs,
             params,
         }]
+        }
     };
     for i in &items {
         if let NewElem::SteelConn { kind, .. } = i {

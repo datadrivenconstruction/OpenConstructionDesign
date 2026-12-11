@@ -211,12 +211,28 @@ pub struct Snap {
     pub kind: SnapKind,
 }
 
-/// Wall for snapping: axis and half thickness.
+/// Wall for snapping: axis, half thickness and where the body lies across the axis.
 #[derive(Clone, Copy, Debug)]
 pub struct SnapWall {
     pub a: V2,
     pub b: V2,
     pub half: f64,
+    /// Body centre left of the axis, m (0: the centred wall); the faces lie at `mid ± half`.
+    pub mid: f64,
+}
+
+impl SnapWall {
+    /// A wall of total thickness `total` whose right face stands `offset0` from the axis (None:
+    /// centred): the same rule as the plan strip and the 3D body (`wall_offset0_or_centred`).
+    pub fn body(a: V2, b: V2, total: f64, offset0: Option<f64>) -> Self {
+        let off0 = ddc_model::wall_offset0_or_centred(offset0, total);
+        Self { a, b, half: total / 2.0, mid: off0 + total / 2.0 }
+    }
+
+    /// Distances of the two faces from the axis along the left normal, the left one first.
+    pub fn faces(&self) -> [f64; 2] {
+        [self.mid + self.half, self.mid - self.half]
+    }
 }
 
 pub struct SnapCtx<'a> {
@@ -266,9 +282,9 @@ pub fn candidates(ctx: &SnapCtx, cursor: V2) -> Vec<Snap> {
     let segs = ctx
         .walls
         .iter()
-        .map(|w| (w.a, w.b, w.half, r))
-        .chain(ctx.draft.windows(2).map(|s| (s[0], s[1], 0.0, own_r)));
-    for (a, b, half, r) in segs {
+        .map(|w| (w.a, w.b, w.half, w.faces(), r))
+        .chain(ctx.draft.windows(2).map(|s| (s[0], s[1], 0.0, [0.0; 2], own_r)));
+    for (a, b, half, faces, r) in segs {
         let mut push = |p: V2, kind: SnapKind| push_in(p, kind, r);
         push(a, SnapKind::Endpoint);
         push(b, SnapKind::Endpoint);
@@ -282,8 +298,8 @@ pub fn candidates(ctx: &SnapCtx, cursor: V2) -> Vec<Snap> {
             push(c, SnapKind::WallAxis);
             if half > 0.0 {
                 let n = v2(-(b - a).y / len, (b - a).x / len);
-                for s in [1.0, -1.0] {
-                    let (f, _) = closest_on_segment(cursor, a + n * (s * half), b + n * (s * half));
+                for d in faces {
+                    let (f, _) = closest_on_segment(cursor, a + n * d, b + n * d);
                     push(f, SnapKind::WallFace);
                 }
             }
@@ -657,7 +673,7 @@ mod tests {
         [SnapWall {
             a: v2(0.0, 0.0),
             b: v2(6.0, 0.0),
-            half: 0.1,
+            half: 0.1, mid: 0.0,
         }]
     }
 
@@ -733,7 +749,7 @@ mod tests {
         let w = [SnapWall {
             a: v2(1.0, 1.0),
             b: v2(1.0, 1.0),
-            half: 0.1,
+            half: 0.1, mid: 0.0,
         }];
         let c = candidates(&ctx(&w, Some(v2(1.0, 1.0))), v2(f64::NAN, 1.0));
         assert_eq!(c.last().unwrap().kind, SnapKind::Free);

@@ -127,6 +127,23 @@ fn named_members_give_one_connection_and_bad_ones_are_refused() {
     assert_eq!(spec.params.bolt, Some(0.016));
 }
 
+#[test]
+fn base_plates_named_for_several_columns_give_one_each() {
+    // UQ conn_base_plates: base_plate with all six columns in one call was refused
+    let (mut ed, _, cols, _) = gazebo();
+    let members: Vec<String> = cols.iter().map(|c| format!("column:{c}")).collect();
+    let (mut s, p) = run(
+        &mut ed,
+        vec![tool("connect_members", json!({"title": "Bases", "type": "base_plate", "members": members, "params": {"anchors": 4}}))],
+    );
+    let r = tool_results(&p);
+    assert!(r.iter().all(|x| !x.1), "{r:?}");
+    apply_and_check(&mut s, &mut ed);
+    let conns = ed.model.steel_conns().unwrap();
+    assert_eq!(conns.len(), cols.len());
+    assert!(conns.iter().all(|c| c.1.kind.key() == "base_plate" && c.1.members.len() == 1));
+}
+
 /// A glulam beam on a timber post and a precast beam seated on a concrete column.
 fn mixed() -> (Editor, i64, Vec<i64>, Vec<i64>) {
     let mut ed = Editor::new_in_memory().unwrap();
@@ -247,4 +264,21 @@ fn a_hangar_is_generated_with_its_outfit_and_applied() {
     let cranes = "SELECT count(*) FROM comp c JOIN comp_type t ON t.id = c.ctype JOIN comp_family f ON f.id = t.family WHERE f.name = 'Overhead Crane'";
     let n: i64 = ed.model.sql().query_row(cranes, [], |r| r.get(0)).unwrap();
     assert_eq!(n, 1, "the overhead crane on the runway");
+}
+
+#[test]
+fn a_brace_takes_a_member_type_made_earlier_in_the_plan() {
+    // UQ steel_portal_hall: brace type member_type:n4 failed as "no catalog section"
+    let (mut ed, _, _, _) = gazebo();
+    let (mut s, p) = run(
+        &mut ed,
+        vec![
+            tool("create_elements", json!({"title": "Type", "cat": "member_type", "items": [{"name": "Brace CHS", "material": "Steel", "shape": "pipe 0.1143 0.005"}]})),
+            tool("create_elements", json!({"title": "Brace", "cat": "brace", "items": [{"a": [0, 0, 0], "b": [3, 0, 3], "type": "member_type:n1"}]})),
+        ],
+    );
+    let r = tool_results(&p);
+    assert!(r.iter().all(|x| !x.1), "{r:?}");
+    apply_and_check(&mut s, &mut ed);
+    assert_eq!(count(&ed.model, "brace"), 1);
 }

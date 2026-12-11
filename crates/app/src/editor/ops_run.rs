@@ -182,7 +182,7 @@ impl Editor {
                 base_offset: 0.0,
                 height: self.height,
                 wall_type: t.id,
-                offset0: None,
+                offset0: self.wall_line.offset0(t.thickness(), self.wall_offset),
             })
             .collect();
         let z = self.elevation;
@@ -197,6 +197,7 @@ impl Editor {
             return;
         };
         let wall_type = t.id;
+        let t_thick = Some(t.thickness());
         let mut refused = None;
         if let Some(env) = self.arc_wall_envelope(a, b, bulge) {
             let steps = self.undo.len();
@@ -214,6 +215,7 @@ impl Editor {
                 Err(e) => refused = Some(e.to_string()),
             }
         }
+        let off0 = t_thick.and_then(|t| self.wall_line.offset0(t, self.wall_offset));
         let g = Gesture {
             bulges: vec![bulge],
             specs: vec![WallSpec {
@@ -223,7 +225,7 @@ impl Editor {
                 base_offset: 0.0,
                 height: self.height,
                 wall_type,
-                offset0: None,
+                offset0: off0,
             }],
         };
         match self.apply_add(&g) {
