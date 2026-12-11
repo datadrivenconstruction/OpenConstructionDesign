@@ -857,3 +857,29 @@ fn the_ifc_global_id_column_matches_the_ifc_file_and_a_read_back_ignores_it() {
     assert_eq!(ops(&m), n);
     assert!(m.params().unwrap().is_empty(), "no parameter made from the column");
 }
+
+/// A big book: walls, columns and beams on their sheets. Prints the export time (before/after
+/// one IFC pass per book) and checks the pass count.
+#[test]
+fn a_big_book_makes_one_ifc_pass_for_its_global_ids() {
+    let (mut m, _) = model();
+    let lv: i64 = m.sql().query_row("SELECT id FROM level ORDER BY id LIMIT 1", [], |r| r.get(0)).unwrap();
+    let wt = m.add_wall_type("w", &[LayerSpec { material: "brick".into(), thickness: 0.2 }]).unwrap();
+    let mt = m.add_member_type("C300", &MemberShape::Rect { b: 0.3, h: 0.3 }, "concrete").unwrap();
+    for i in 0..1500 {
+        let (x, y) = ((i % 50) as f64 * 5.0, (i / 50) as f64 * 5.0);
+        let spec = ddc_model::WallSpec { a: (x, y), b: (x + 4.0, y), level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
+        m.add_wall(&spec).unwrap();
+        let at = (x + 0.5, y + 1.0);
+        let col = ColumnSpec { level: lv, top_level: None, member_type: mt, structural: true, at, base_offset: 0.0, top_offset: 3.0, rotation: 0.0, top_at: None };
+        m.add_column(&col).unwrap();
+    }
+    extra::IFC_PASSES.with(|n| n.set(0));
+    let t = std::time::Instant::now();
+    let p = export(&m, "big_gids");
+    println!("XLSX_BIG_EXPORT_MS {} (1500 walls, 1501 columns)", t.elapsed().as_millis());
+    assert_eq!(extra::IFC_PASSES.with(|n| n.get()), 1, "one IFC pass per book");
+    let g = read_sheet(&p, WALLS);
+    let c = col(&g, extra::IFC_GLOBAL_ID);
+    assert!(g[1..].iter().all(|r| r[c].to_string().len() == 22), "every wall has its GlobalId");
+}

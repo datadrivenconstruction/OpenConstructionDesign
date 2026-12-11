@@ -576,7 +576,8 @@ pub fn export_xlsx_hooked(
     kept.forget_sheets(std::iter::once(super::value_sources::SHEET));
     let layered = [LAYERS, SLAB_LAYERS].into_iter().any(|s| kept.has_cols(s) || super::sheet_view::marks_rows(s));
     super::layer_match::begin(from, layered);
-    let x = |sheet: &str, rows: &Rows| extra::columns(model, sheet, &ids(rows), u, &kept);
+    let gids = extra::GlobalIds::new();
+    let x = |sheet: &str, rows: &Rows| extra::columns(model, sheet, &ids(rows), u, &kept, &gids);
     baseline::begin();
     let allowed = match &style.scope {
         Some(s) => scope::resolve(model, s)?,
