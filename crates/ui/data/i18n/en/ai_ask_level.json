@@ -1,7 +1,7 @@
 {
  "ai.ask.just_do": "Just do it",
  "ai.ask.balanced": "Balanced",
- "ai.ask.ask_more": "Ask more",
+ "ai.ask.ask_more": "Ask me",
  "ai.ask.just_do_tip": "No questions: the AI picks sensible defaults, lists every assumption in the step summary and applies the plan at once, as one undo step. Very large changes still wait for you.",
  "ai.ask.balanced_tip": "Asks only when a required value is missing and has no safe default. Plans that delete or change a lot wait for your Apply.",
  "ai.ask.ask_more_tip": "Asks about anything unclear before building, always shows the plan and applies nothing until you confirm.",
