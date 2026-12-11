@@ -1356,10 +1356,13 @@ fn level_of_item(e: &NewElem) -> Option<i64> {
 
 /// `program` (rooms first) laid out and appended to `rooms` as outlines with doors, plus the
 /// layout's warnings; `None` without a program.
-pub fn with_program(a: &J) -> Result<Option<(J, Vec<String>)>, Problem> {
+pub fn with_program(a: &J, existing: &[(String, f64)]) -> Result<Option<(J, Vec<String>)>, Problem> {
     use ddc_model::room_program::{layout_program, outline_rooms, RoomProgram};
     let Some(pg) = a.get("program").filter(|v| !v.is_null()) else { return Ok(None) };
     let bad = |w: String| ("program".to_string(), w);
+    if pg.get("storeys").is_some() {
+        return with_house(a, pg, existing).map(Some).map_err(bad);
+    }
     let mut pg = pg.clone();
     let level = pg.as_object_mut().and_then(|o| o.remove("level"));
     let prog: RoomProgram = serde_json::from_value(pg).map_err(|e| bad(e.to_string()))?;
@@ -1388,8 +1391,27 @@ pub fn with_program(a: &J) -> Result<Option<(J, Vec<String>)>, Problem> {
     Ok(Some((out, l.warnings)))
 }
 
+/// `program.storeys`: a whole house ([`ddc_model::house_program`]) merged into the scene's lists.
+fn with_house(a: &J, pg: &J, existing: &[(String, f64)]) -> Result<(J, Vec<String>), String> {
+    use ddc_model::house_program::{plan_house, scene_args, HouseProgram};
+    let hp: HouseProgram = serde_json::from_value(pg.clone()).map_err(|e| e.to_string())?;
+    let h = plan_house(&hp).map_err(|e| e.to_string())?;
+    let house = scene_args(&h, existing, 0.0);
+    let mut out = a.clone();
+    if let Some(o) = out.as_object_mut() {
+        o.remove("program");
+    }
+    for k in ["levels", "rooms", "slabs", "roofs"] {
+        let mut v: Vec<J> = a[k].as_array().cloned().unwrap_or_default();
+        v.extend(house[k].as_array().cloned().unwrap_or_default());
+        out[k] = J::from(v);
+    }
+    Ok((out, h.warnings))
+}
+
 pub fn author_scene(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
-    let program = with_program(a).map_err(|p| refusal::wire(&refusal_of(&[p])))?;
+    let existing: Vec<(String, f64)> = levels(&c.ed.model).map(|v| v.into_iter().map(|l| (l.1, l.2)).collect()).unwrap_or_default();
+    let program = with_program(a, &existing).map_err(|p| refusal::wire(&refusal_of(&[p])))?;
     let (a, warnings): (&J, &[String]) = match &program {
         Some((x, w)) => (x, w),
         None => (a, &[]),
