@@ -5,7 +5,7 @@ use crate::LayerSpec;
 
 fn prog(rooms: &[(&str, f64)], adj: &[(&str, &str)], entry: Option<&str>) -> RoomProgram {
     RoomProgram {
-        rooms: rooms.iter().map(|&(n, a)| ProgramRoom { name: n.into(), area: a }).collect(),
+        rooms: rooms.iter().map(|&(n, a)| ProgramRoom { name: n.into(), area: a, min_side: None }).collect(),
         adjacent: adj.iter().map(|&(a, b)| (a.into(), b.into())).collect(),
         entry: entry.map(Into::into),
         width: None,

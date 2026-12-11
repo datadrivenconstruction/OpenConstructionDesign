@@ -20,6 +20,10 @@ use crate::Error;
 pub const HALL: f64 = 2.5;
 pub const HALL_NAME: &str = "Hall";
 pub const HALL_USE: &str = "corridor";
+/// Floor a storey's program leaves over, as its own room, so the program's rooms keep their areas.
+pub const FREE_NAME: &str = "Open space";
+/// Spare floor below this (and below 5 % of the side) widens the rooms instead.
+const FREE_MIN: f64 = 4.0;
 pub const STOREY: f64 = 3.0;
 pub const MAX_STOREYS: usize = 10;
 /// Variants [`plan_house`] knows; a series takes the first n.
@@ -79,7 +83,7 @@ pub struct StoreyPlan {
     pub layout: Layout,
     /// Per room: (edge, offset of the centre from the edge's first point, width).
     pub windows: Vec<Vec<(usize, f64, f64)>>,
-    /// The program's room uses, in program order (the hall is not among them).
+    /// The program's room uses, in program order (the hall is not among them; spare-floor rooms follow).
     pub kinds: Vec<Option<String>>,
 }
 
@@ -215,7 +219,14 @@ fn split(s: &StoreyProgram, share: f64) -> [Vec<usize>; 2] {
 fn sub_program(s: &StoreyProgram, ids: &[usize], w: f64, d: f64) -> RoomProgram {
     let names: Vec<&str> = ids.iter().map(|&i| s.rooms[i].name.as_str()).collect();
     RoomProgram {
-        rooms: ids.iter().map(|&i| ProgramRoom { name: s.rooms[i].name.clone(), area: s.rooms[i].area }).collect(),
+        rooms: ids
+            .iter()
+            .map(|&i| ProgramRoom {
+                name: s.rooms[i].name.clone(),
+                area: s.rooms[i].area,
+                min_side: Some(min_side(s.rooms[i].kind.as_deref())).filter(|m| *m > 0.0),
+            })
+            .collect(),
         adjacent: s.adjacent.iter().filter(|(a, b)| names.contains(&a.as_str()) && names.contains(&b.as_str())).cloned().collect(),
         entry: None,
         width: Some(w),
@@ -423,21 +434,45 @@ pub fn plan_house(p: &HouseProgram) -> Result<HousePlan, Error> {
         };
         let mut rects = vec![Rect { x0: 0.0, y0: 0.0, x1: 0.0, y1: 0.0 }; s.rooms.len()];
         let mut doors = vec![];
+        let mut free: Vec<PlacedRoom> = vec![];
         for (ids, x0, sw) in &sides {
-            let l = layout_program(&sub_program(s, ids, *sw, d)).map_err(|e| Error::Invalid(format!("{name}: {e}")))?;
+            let mut pg = sub_program(s, ids, *sw, d);
+            let spare = sw * d - ids.iter().map(|&i| s.rooms[i].area).sum::<f64>();
+            let fill = spare >= FREE_MIN.max(0.05 * sw * d);
+            if fill {
+                let mut fname = FREE_NAME.to_string();
+                let mut n = 2;
+                while s.rooms.iter().any(|r| r.name == fname) || free.iter().any(|r| r.name == fname) {
+                    fname = format!("{FREE_NAME} {n}");
+                    n += 1;
+                }
+                pg.rooms.push(ProgramRoom { name: fname, area: spare, min_side: None });
+            }
+            let l = layout_program(&pg).map_err(|e| Error::Invalid(format!("{name}: {e}")))?;
+            let at = |j: usize| if j < ids.len() { ids[j] + 1 } else { 1 + s.rooms.len() + free.len() };
             for (j, &i) in ids.iter().enumerate() {
                 rects[i] = shifted(l.rooms[j].rect, *x0);
             }
             for dr in &l.doors {
-                let b = dr.rooms.1.map(|b| ids[b] + 1);
-                doors.push(PlannedDoor { rooms: (ids[dr.rooms.0] + 1, b), at: (dr.at.0 + x0, dr.at.1), along_x: dr.along_x });
+                doors.push(PlannedDoor { rooms: (at(dr.rooms.0), dr.rooms.1.map(at)), at: (dr.at.0 + x0, dr.at.1), along_x: dr.along_x });
             }
             for (a, b) in &l.unmet {
                 warnings.push(format!("{name}: {a} and {b} share no wall long enough for a door"));
             }
+            if fill {
+                let r = &l.rooms[ids.len()];
+                free.push(PlacedRoom { name: r.name.clone(), target: spare, rect: shifted(r.rect, *x0) });
+            }
         }
         let mut rooms = vec![PlacedRoom { name: HALL_NAME.into(), target: HALL * d, rect: hall }];
         rooms.extend(s.rooms.iter().zip(&rects).map(|(r, &rect)| PlacedRoom { name: r.name.clone(), target: r.area, rect }));
+        rooms.extend(free);
+        for (r, k) in rooms.iter().skip(1).zip(&s.rooms) {
+            let need = min_side(k.kind.as_deref());
+            if r.rect.w().min(r.rect.h()) < need - 1e-6 {
+                warnings.push(format!("{name}: {} is {:.2} m wide, a {} needs {need} m", r.name, r.rect.w().min(r.rect.h()), k.kind.as_deref().unwrap_or("room")));
+            }
+        }
         for u in connect(&rooms, &mut doors) {
             warnings.push(format!("{name}: no door can reach {}", rooms[u].name));
         }
