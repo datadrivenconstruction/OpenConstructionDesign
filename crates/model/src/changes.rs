@@ -54,7 +54,7 @@ pub const UNDERLAY: &str = "underlay";
 /// Tables `changes_since` leaves out: the undo log, settings, the assistant's records and the
 /// placed drawings (tracked by the app).
 fn not_content(t: &str) -> bool {
-    matches!(t, "op" | "meta" | "ai_audit" | "ai_policy" | "ai_option" | "ai_chat" | UNDERLAY)
+    matches!(t, "op" | "meta" | "ai_audit" | "ai_policy" | "ai_option" | "ai_chat" | "gid_gen" | UNDERLAY)
         || crate::calc_store::is_run_table(t)
         || t == "issue"
         || t.starts_with("issue_")
