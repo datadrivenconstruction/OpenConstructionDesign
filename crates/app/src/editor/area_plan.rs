@@ -87,7 +87,8 @@ pub(crate) mod tests {
 
     #[test]
     fn the_hand_gives_a_category_in_one_undo_step_and_the_plan_fills_it() {
-        crate::ops_exec::link();
+        // per thread: a process-wide link would reach the unlinked-executor test in the same binary
+        crate::editor::ops_run::set_thread_exec(Some(std::sync::Arc::new(crate::ops_exec::ModelExec)));
         let (mut ed, room) = boxed();
         assert!(ed.area_plan.is_none());
         ed.toggle_area_plan().unwrap();
