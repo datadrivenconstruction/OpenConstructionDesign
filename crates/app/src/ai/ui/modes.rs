@@ -377,7 +377,7 @@ pub fn tabs_width(ui: &Ui, cat: &Catalog) -> f32 {
     sum + space::SM
 }
 
-/// Paints the AI tabs in `strip` (tab height `h`) from `start`, after a separator, as the end
+/// Paints the AI tabs in `strip` (tab height `h`) from `start`, before a separator, as the start
 /// of the view tabs; `tabs_width` is their room. Returns the tab clicked this frame.
 pub fn paint_tabs(
     ui: &mut Ui,
@@ -394,12 +394,7 @@ pub fn paint_tabs(
     let mark = ddc_ui::sem::icon_size::SM;
     let gap = space::XXS;
     let p = ui.painter_at(strip);
-    let left = start + space::SM;
-    p.vline(
-        left - space::XS,
-        strip.shrink2(egui::vec2(0.0, space::SM)).y_range(),
-        egui::Stroke::new(stroke::HAIRLINE, th.c("border.subtle")),
-    );
+    let left = start;
     // The modes are one segmented switch, not more document tabs beside the views
     let widths: Vec<f32> = AiMode::ALL
         .iter()
@@ -412,6 +407,11 @@ pub fn paint_tabs(
     let total = widths.iter().sum::<f32>() + gap * (widths.len() - 1) as f32;
     let track = egui::Rect::from_min_size(egui::pos2(left, strip.top()), egui::vec2(total, h))
         .shrink2(inset);
+    p.vline(
+        left + total + (gap + space::SM) / 2.0,
+        strip.shrink2(egui::vec2(0.0, space::SM)).y_range(),
+        egui::Stroke::new(stroke::HAIRLINE, th.c("border.subtle")),
+    );
     p.rect(
         track,
         radius::MD,
