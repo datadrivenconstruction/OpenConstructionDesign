@@ -99,7 +99,6 @@ pub fn fit_room_label(
         let rest = iw - measure(&format!("{number} "), Face::Title);
         match elide(name, rest, measure) {
             // a name that would be cut goes whole onto a second line where the room has one
-            Some(_) if ih >= 2.0 * m.title_h && measure(name, Face::Title) <= iw => Some(format!("{number}\n{name}")),
             Some(n) => Some(format!("{number} {n}")),
             None => Some(number.to_string()),
         }
