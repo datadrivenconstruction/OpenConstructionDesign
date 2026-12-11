@@ -1253,3 +1253,76 @@ pub fn edit_boundary_links(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done,
     };
     add_op(c, a, cx, PlanOp::Tool(ToolAct::BoundaryLinks { host, act }))
 }
+
+/// `tag_elements`: the Tag tool's click on each element, or the Number tool's clicks in order.
+pub fn tag_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    use ddc_model::TagHost;
+    let refs: Vec<&str> = a["refs"].as_array().map(|l| l.iter().filter_map(J::as_str).collect()).unwrap_or_default();
+    if refs.is_empty() {
+        return Err(bad("refs", "needs the elements, as door:3"));
+    }
+    let number = match a["action"].as_str().unwrap_or_default() {
+        "tag" => false,
+        "number" => true,
+        _ => return Err(bad("action", "tag or number")),
+    };
+    let m = &c.ed.model;
+    let mut hosts = vec![];
+    for r in &refs {
+        let (cat, id) = super::qspatial::parse_ref(r).map_err(|e| bad("refs", &e))?;
+        let (host, table) = match cat {
+            "door" | "window" | "opening" => (TagHost::Opening(id), "opening"),
+            "room" => (TagHost::Room(id), "room"),
+            "wall" if !number => (TagHost::Wall(id), "wall"),
+            "comp" if !number => (TagHost::Comp(id), "comp"),
+            _ => {
+                let what = if number { "doors, windows and rooms" } else { "walls, doors, windows, rooms and components" };
+                return Err(bad("refs", &format!("{r}: {} takes {what}", if number { "number" } else { "tag" })));
+            }
+        };
+        let level: Option<i64> =
+            m.sql().query_row(&format!("SELECT level FROM {table} WHERE id=?1"), [id], |r| r.get(0)).ok().flatten();
+        let level = match (table, level) {
+            (_, Some(l)) => l,
+            ("opening", None) => m
+                .sql()
+                .query_row("SELECT w.level FROM opening o JOIN wall w ON w.id=o.wall WHERE o.id=?1", [id], |r| r.get(0))
+                .map_err(|_| bad("refs", &format!("no element {r}")))?,
+            _ => return Err(bad("refs", &format!("no element {r}"))),
+        };
+        if hosts.iter().any(|(h, _)| *h == host) {
+            return Err(bad("refs", &format!("{r} is named twice")));
+        }
+        hosts.push((host, level));
+    }
+    if !number {
+        let tagged: Vec<String> = hosts
+            .iter()
+            .zip(&refs)
+            .filter(|((h, lv), _)| m.tags(*lv).unwrap_or_default().iter().any(|t| t.spec.host == *h))
+            .map(|(_, r)| r.to_string())
+            .collect();
+        if !tagged.is_empty() {
+            return Err(bad("refs", &format!("already tagged, as the Tag tool refuses: {}", tagged.join(", "))));
+        }
+        let leader = flag(a, "leader", false)?;
+        return add_op(c, a, cx, PlanOp::Tool(ToolAct::Tags { hosts, leader }));
+    }
+    let start = a["start"].as_str().map(str::trim).filter(|s| !s.is_empty()).ok_or_else(|| bad("start", "needs the first mark, as D01"))?;
+    let mut list: Vec<(TagHost, String)> = vec![];
+    let mut next = start.to_string();
+    for (h, _) in &hosts {
+        let taken = crate::tools::tags::taken_marks(&c.ed, *h);
+        if !list.is_empty() {
+            for _ in 0..10_000 {
+                if !taken.contains(&next) && !list.iter().any(|x| x.1 == next) {
+                    break;
+                }
+                next = ddc_model::next_mark(&next);
+            }
+        }
+        list.push((*h, next.clone()));
+        next = ddc_model::next_mark(&next);
+    }
+    add_op(c, a, cx, PlanOp::Tool(ToolAct::Marks(list)))
+}
