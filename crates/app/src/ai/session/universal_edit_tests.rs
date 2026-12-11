@@ -986,8 +986,8 @@ fn tag_elements_tags_and_numbers_as_the_tag_and_number_tools_do() {
     let before = ed.model.tags(lv).unwrap().len();
     let o = run_tags(&mut ed, json!({"action": "number", "refs": [format!("door:{d1}"), format!("door:{d2}")], "start": "D01"}));
     assert!(!o.is_error, "{}", o.text);
-    let mark = |ed: &Editor, id: i64| crate::tools::tags::taken_marks(ed, ddc_model::TagHost::Opening(id)).len();
-    let taken = crate::tools::tags::taken_marks(&ed, ddc_model::TagHost::Opening(d1));
+    let mark = |ed: &Editor, id: i64| crate::modify_tools::tags::taken_marks(ed, ddc_model::TagHost::Opening(id)).len();
+    let taken = crate::modify_tools::tags::taken_marks(&ed, ddc_model::TagHost::Opening(d1));
     assert!(taken.contains("D01") && taken.contains("D02"), "{taken:?}");
     ed.undo();
     assert_eq!(mark(&ed, d1), 0);

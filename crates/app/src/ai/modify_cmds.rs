@@ -1306,7 +1306,7 @@ pub fn tag_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
     let mut list: Vec<(TagHost, String)> = vec![];
     let mut next = start.to_string();
     for (h, _) in &hosts {
-        let taken = crate::tools::tags::taken_marks(&c.ed, *h);
+        let taken = crate::modify_tools::tags::taken_marks(&c.ed, *h);
         if !list.is_empty() {
             for _ in 0..10_000 {
                 if !taken.contains(&next) && !list.iter().any(|x| x.1 == next) {
