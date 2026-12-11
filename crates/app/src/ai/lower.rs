@@ -1793,7 +1793,7 @@ pub(crate) fn lift_vault(v: &J) -> Result<super::plan::RoofVault, String> {
         let a = x.as_array().filter(|a| a.len() == 2)?;
         Some((a[0].as_f64()?, a[1].as_f64()?)).filter(|p| p.0.is_finite() && p.1.is_finite())
     };
-    let bad = "vault is {a: [x, y], b: [x, y], profile: [[u, z], ...], depth}";
+    let bad = "vault is {a: [x, y], b: [x, y], profile: [[u, z], ...], depth, arcs}";
     let profile = v["profile"].as_array().ok_or(bad)?.iter().map(|p| pt(p).ok_or(bad)).collect::<Result<Vec<_>, _>>()?;
     Ok(super::plan::RoofVault {
         a: pt(&v["a"]).ok_or(bad)?,
