@@ -34,6 +34,9 @@ pub struct ProgramRoom {
     pub name: String,
     /// Target area, m².
     pub area: f64,
+    /// Least short side, metres; a layout below it is avoided where any order can.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min_side: Option<f64>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -132,6 +135,7 @@ pub fn program_from_json(s: &str) -> Result<RoomProgram, Error> {
 
 struct Checked {
     areas: Vec<f64>,
+    mins: Vec<f64>,
     pairs: Vec<(usize, usize)>,
     entry: Option<usize>,
     fp: Rect,
@@ -193,6 +197,7 @@ fn check(p: &RoomProgram) -> Result<Checked, Error> {
     }
     Ok(Checked {
         areas: p.rooms.iter().map(|r| r.area * scale).collect(),
+        mins: p.rooms.iter().map(|r| r.min_side.filter(|m| m.is_finite()).unwrap_or(0.0)).collect(),
         pairs,
         entry,
         fp: Rect { x0: 0.0, y0: 0.0, x1: w, y1: d },
@@ -289,11 +294,14 @@ fn score(rects: &[Rect], c: &Checked) -> f64 {
             s += MISS;
         }
     }
-    for r in rects {
+    for (r, &min) in rects.iter().zip(&c.mins) {
         let lo = r.w().min(r.h());
         s += (r.w().max(r.h()) / lo - 2.0).max(0.0);
         if lo < MIN_SIDE {
             s += (MIN_SIDE - lo) * 5.0;
+        }
+        if lo < min {
+            s += (min - lo) * MISS / 10.0;
         }
     }
     s
