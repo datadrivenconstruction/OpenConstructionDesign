@@ -73,6 +73,8 @@ fn unknown(what: &str, name: &str, tb: &Table) -> String {
     format!("{e}; a schedule has no level column: leave it out, or read totals of every level with quantities and group_by level")
 }
 
+const COUNT_WORDS: [&str; 5] = ["count", "qty", "quantity", "number", "pcs"];
+
 const LEVEL_WORDS: [&str; 5] = ["level", "levels", "lvl", "storey", "story"];
 
 /// Resolves `a` against the tables of both languages: column names are keys or titles.
@@ -89,7 +91,16 @@ pub fn preset_of(en: &Table, ru: &Table, a: &J) -> Result<Preset, String> {
             .unwrap_or_default()
     };
     let mut columns = vec![];
+    let grouped = !names("group_by").is_empty() || a["classification"].is_string();
     for n in names("columns").iter().take(MAX_COLS) {
+        let word = n.trim().to_lowercase();
+        if COUNT_WORDS.contains(&word.as_str()) && super::ui::consent::find_col(&tbs, n).is_none() {
+            // each group's header carries its row count; without groups there is none to show
+            if grouped {
+                continue;
+            }
+            return Err(format!("{n}: a schedule counts rows per group: give group_by (type) and leave {n} out"));
+        }
         columns.push(key("column", n)?);
     }
     let mut group = vec![];
@@ -236,6 +247,16 @@ mod tests {
         let (en, ru) = (table(schedule::Cat::Curtains, false), table(schedule::Cat::Curtains, true));
         let e = preset_of(&en, &ru, &json!({"cat": "curtain", "columns": ["area"]})).unwrap_err();
         assert!(e.contains("unknown column: area"), "{e}");
+    }
+
+    #[test]
+    fn a_count_column_is_the_group_count() {
+        // UQ qty_export: columns [type, count, length, area, volume] was refused for count
+        let (en, ru) = tables();
+        let a = json!({"cat": "wall", "columns": ["type", "count", "length", "area", "volume"], "group_by": ["type"]});
+        assert_eq!(preset_of(&en, &ru, &a).unwrap().columns, ["type", "len", "side", "vol"]);
+        let e = preset_of(&en, &ru, &json!({"cat": "wall", "columns": ["type", "count"]})).unwrap_err();
+        assert!(e.contains("group_by"), "{e}");
     }
 
     #[test]
