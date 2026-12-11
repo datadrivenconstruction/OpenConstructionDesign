@@ -54,5 +54,9 @@
  "erp.last.decided": "Päätetty {when}",
  "erp.last.comment": "ERP:n kommentti: {text}",
  "erp.last.check": "Tarkista tila",
- "erp.last.check_tip": "Kysyy ERP:ltä, hyväksyttiinkö viimeisin revisio. Mitään ei lähetetä eikä projektia lukita"
+ "erp.last.check_tip": "Kysyy ERP:ltä, hyväksyttiinkö viimeisin revisio. Mitään ei lähetetä eikä projektia lukita",
+ "erp_pick.all": "Valittu ERP:stä: {n}",
+ "erp_pick.some": "Valittu ERP:stä: {n}/{m}. Ei tässä mallissa: {k}",
+ "erp_pick.none": "Yksikään ERP:n {m} elementistä ei ole tässä mallissa",
+ "erp_pick.unkeyed": "Valinnassa ei ole malliosia, joten ERP ei näytä sille kustannusarviorivejä"
 }

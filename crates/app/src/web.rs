@@ -140,6 +140,11 @@ impl eframe::App for WebApp {
         }
         let picked = (self.app.ed.selection != h.sel).then(|| {
             h.sel = self.app.ed.selection.clone();
+            if h.on_select.is_some() {
+                if let Some(t) = crate::link::pick::unkeyed_text(&self.app.ed, &self.app.sh.cat) {
+                    self.app.ed.status = Some(t);
+                }
+            }
             let f = h.on_select.clone()?;
             Some((f, serde_json::json!(crate::link::pick::selection_elements(&self.app.ed, &h.info)).to_string()))
         });
@@ -395,7 +400,17 @@ impl WebEditor {
     /// Not echoed back through `on_select`.
     pub fn select_keys(&self, keys_json: &str) -> Result<u32, JsValue> {
         let keys: Vec<String> = serde_json::from_str(keys_json).map_err(err)?;
-        let (n, sel) = self.with(|a| crate::link::pick::select_keys(&mut a.ed, &keys).map(|n| (n, a.ed.selection.clone())))?.map_err(err)?;
+        let (n, sel) = self
+            .with(|a| {
+                let n = crate::link::pick::select_keys(&mut a.ed, &keys)?;
+                // the person sees what the ERP picked: framed, and a line for the keys not in this model
+                if n > 0 {
+                    crate::open::summary::frame_selection(a);
+                }
+                a.ed.status = crate::link::pick::picked_text(&a.sh.cat, n, crate::link::pick::distinct(&keys));
+                Ok::<_, String>((n, a.ed.selection.clone()))
+            })?
+            .map_err(err)?;
         self.host.borrow_mut().sel = sel;
         Ok(n as u32)
     }

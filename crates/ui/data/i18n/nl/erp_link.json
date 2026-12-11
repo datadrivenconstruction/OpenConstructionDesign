@@ -54,5 +54,9 @@
  "erp.last.decided": "Besloten {when}",
  "erp.last.comment": "Opmerking van het ERP: {text}",
  "erp.last.check": "Status opvragen",
- "erp.last.check_tip": "Vraagt het ERP of de laatste revisie is geaccepteerd. Er wordt niets verzonden en niets vergrendeld"
+ "erp.last.check_tip": "Vraagt het ERP of de laatste revisie is geaccepteerd. Er wordt niets verzonden en niets vergrendeld",
+ "erp_pick.all": "Geselecteerd vanuit het ERP: {n}",
+ "erp_pick.some": "Geselecteerd vanuit het ERP: {n} van {m}. Niet in dit model: {k}",
+ "erp_pick.none": "Geen van de {m} elementen uit het ERP staat in dit model",
+ "erp_pick.unkeyed": "De selectie bevat geen modelelementen, dus het ERP toont er geen begrotingsregels voor"
 }

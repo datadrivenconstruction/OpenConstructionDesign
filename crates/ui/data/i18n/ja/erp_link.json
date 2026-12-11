@@ -54,5 +54,9 @@
  "erp.last.decided": "判定日時 {when}",
  "erp.last.comment": "ERP のコメント: {text}",
  "erp.last.check": "状態を確認",
- "erp.last.check_tip": "最後のリビジョンが承認されたかを ERP に問い合わせます。何も送信せず、ロックも取りません"
+ "erp.last.check_tip": "最後のリビジョンが承認されたかを ERP に問い合わせます。何も送信せず、ロックも取りません",
+ "erp_pick.all": "ERP から選択: {n}",
+ "erp_pick.some": "ERP から選択: {m} 件中 {n} 件。このモデルにないもの: {k}",
+ "erp_pick.none": "ERP の {m} 件の要素はどれもこのモデルにありません",
+ "erp_pick.unkeyed": "選択にモデル要素がないため、ERP は見積行を表示しません"
 }

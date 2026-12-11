@@ -54,5 +54,9 @@
  "erp.last.decided": "Decisă {when}",
  "erp.last.comment": "Comentariu ERP: {text}",
  "erp.last.check": "Verifică starea",
- "erp.last.check_tip": "Întreabă ERP-ul dacă ultima revizie a fost acceptată. Nu se trimite nimic și nu se blochează proiectul"
+ "erp.last.check_tip": "Întreabă ERP-ul dacă ultima revizie a fost acceptată. Nu se trimite nimic și nu se blochează proiectul",
+ "erp_pick.all": "Selectate din ERP: {n}",
+ "erp_pick.some": "Selectate din ERP: {n} din {m}. Nu sunt în acest model: {k}",
+ "erp_pick.none": "Niciunul dintre cele {m} elemente din ERP nu este în acest model",
+ "erp_pick.unkeyed": "Selecția nu conține elemente de model, deci ERP nu arată linii de deviz pentru ea"
 }

@@ -20,6 +20,7 @@ La página ERP del panel derecho muestra qué está listo para el ERP, qué falt
 - `Ctrl+Alt+E` - la página ERP
 
 ## tips
+- Seleccionar elementos en el ERP los selecciona aquí y los encuadra; la línea de estado dice cuántos se encontraron y cuántos no están en este modelo. Seleccionar aquí muestra sus partidas en el ERP; una selección sin elementos del modelo (vistas, notas) se indica.
 - Un elemento conserva su identidad en cada revisión, así que el ERP lo reconoce.
 - Para enviar, tome el proyecto para editar; si otro usuario lo toma, sus cambios quedan guardados en este equipo.
 - Mientras está conectado, el editor avisa al ERP cada 2 minutos de que usted edita. Desconectar o cerrar el programa libera el proyecto.

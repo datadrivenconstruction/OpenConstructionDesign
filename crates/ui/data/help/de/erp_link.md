@@ -20,6 +20,7 @@ Die ERP-Seite im rechten Dock zeigt, was für das ERP bereit ist, was fehlt, was
 - `Ctrl+Alt+E` - die ERP-Seite
 
 ## tips
+- Eine Auswahl im ERP wählt die Elemente hier aus und zoomt auf sie; die Statuszeile nennt, wie viele gefunden wurden und wie viele nicht in diesem Modell sind. Eine Auswahl hier zeigt ihre Kalkulationszeilen im ERP; eine Auswahl ohne Modellelemente (Ansichten, Notizen) wird gemeldet.
 - Ein Element behält in jeder Revision seine Identität, sodass das ERP es wiedererkennt.
 - Zum Senden nehmen Sie das Projekt zur Bearbeitung; übernimmt es ein anderer Benutzer, bleiben Ihre Änderungen auf diesem Computer gespeichert.
 - Solange die Verbindung besteht, meldet der Editor dem ERP alle 2 Minuten, dass Sie bearbeiten. Trennen oder Schließen des Programms gibt das Projekt frei.

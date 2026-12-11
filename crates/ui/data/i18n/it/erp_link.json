@@ -54,5 +54,9 @@
  "erp.last.decided": "Decisa {when}",
  "erp.last.comment": "Commento dell'ERP: {text}",
  "erp.last.check": "Verifica stato",
- "erp.last.check_tip": "Chiede all'ERP se l'ultima revisione è stata accettata. Non viene inviato nulla né preso alcun blocco"
+ "erp.last.check_tip": "Chiede all'ERP se l'ultima revisione è stata accettata. Non viene inviato nulla né preso alcun blocco",
+ "erp_pick.all": "Selezionati dall'ERP: {n}",
+ "erp_pick.some": "Selezionati dall'ERP: {n} di {m}. Non presenti in questo modello: {k}",
+ "erp_pick.none": "Nessuno dei {m} elementi dell'ERP è in questo modello",
+ "erp_pick.unkeyed": "La selezione non contiene elementi del modello, quindi l'ERP non mostra righe di computo"
 }

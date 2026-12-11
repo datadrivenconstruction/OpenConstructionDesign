@@ -54,5 +54,9 @@
  "erp.last.decided": "Karar: {when}",
  "erp.last.comment": "ERP yorumu: {text}",
  "erp.last.check": "Durumu denetle",
- "erp.last.check_tip": "Son revizyonun kabul edilip edilmediğini ERP'ye sorar. Hiçbir şey gönderilmez, kilit alınmaz"
+ "erp.last.check_tip": "Son revizyonun kabul edilip edilmediğini ERP'ye sorar. Hiçbir şey gönderilmez, kilit alınmaz",
+ "erp_pick.all": "ERP'den seçilen: {n}",
+ "erp_pick.some": "ERP'den seçilen: {m} içinden {n}. Bu modelde olmayan: {k}",
+ "erp_pick.none": "ERP'deki {m} öğenin hiçbiri bu modelde yok",
+ "erp_pick.unkeyed": "Seçimde model öğesi yok, bu yüzden ERP keşif satırı göstermez"
 }

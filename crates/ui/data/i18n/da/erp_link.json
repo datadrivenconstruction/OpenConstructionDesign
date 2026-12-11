@@ -54,5 +54,9 @@
  "erp.last.decided": "Afgjort {when}",
  "erp.last.comment": "ERP-kommentar: {text}",
  "erp.last.check": "Tjek status",
- "erp.last.check_tip": "Spørger ERP, om den seneste revision er godkendt. Intet sendes, og projektet låses ikke"
+ "erp.last.check_tip": "Spørger ERP, om den seneste revision er godkendt. Intet sendes, og projektet låses ikke",
+ "erp_pick.all": "Valgt fra ERP: {n}",
+ "erp_pick.some": "Valgt fra ERP: {n} af {m}. Ikke i denne model: {k}",
+ "erp_pick.none": "Ingen af de {m} elementer fra ERP er i denne model",
+ "erp_pick.unkeyed": "Markeringen indeholder ingen modelelementer, så ERP viser ingen overslagslinjer for den"
 }
