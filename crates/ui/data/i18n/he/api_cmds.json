@@ -82,5 +82,6 @@
  "api.cmd.power_devices": "תכנן מעגלים שמזינים התקנים מלוח",
  "api.cmd.panel_schedule": "מעגלים של לוח חלוקה",
  "api.cmd.merge_copy": "מיזוג העותק של עמית",
+ "api.cmd.source_reimport": "ייבוא מחדש של מקור IFC מהקובץ שלו",
  "api.cmd.set_3d_view": "התאם את הזום של המבט התלת-ממדי או הפעל וכבה את תיבת החתך שלו"
 }

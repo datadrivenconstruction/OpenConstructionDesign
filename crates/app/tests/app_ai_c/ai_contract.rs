@@ -40,6 +40,7 @@ const ELSEWHERE: &[(&str, &str)] = &[
     ("create_issue", "e2e_ai_checks"),
     ("load_requirements", "e2e_ai_requirements"),
     ("merge_copy", "ddc-model merge::tests and collab::merge_win: needs a colleague's copy on disk"),
+    ("source_reimport", "e2e_ai_attach: needs an imported IFC source and its file on disk"),
     ("drop_item", "the plan card: needs an item of the chat"),
     ("connect_members", "e2e_ai_steel"),
     ("create_drawing_set", "e2e_ai_drawing_set"),

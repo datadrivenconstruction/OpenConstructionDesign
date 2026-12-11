@@ -82,5 +82,6 @@
  "api.cmd.power_devices": "Circuits plannen die apparaten voeden vanaf een verdeelbord",
  "api.cmd.panel_schedule": "Circuits van een verdeelbord",
  "api.cmd.merge_copy": "Kopie van een collega samenvoegen",
+ "api.cmd.source_reimport": "Een IFC-bron opnieuw importeren uit het bestand",
  "api.cmd.set_3d_view": "De 3D-weergave passend zoomen of het doorsnedekader in- of uitschakelen"
 }
