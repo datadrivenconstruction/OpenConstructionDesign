@@ -170,9 +170,11 @@ pub fn named<'a>(all: &'a [Known], want: &str) -> Named<'a> {
     if w.is_empty() {
         return Named::Unknown;
     }
+    // whole phrases, and one-word synonyms (fridge, refrigerator) as names of the same family
     let alias: Vec<Vec<String>> = lexicon()
         .phrases
         .iter()
+        .chain(lexicon().synonyms.iter())
         .filter(|set| set.iter().any(|p| words(p) == w))
         .flat_map(|set| set.iter().map(|p| words(p)))
         .collect();
