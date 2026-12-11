@@ -1,0 +1,6 @@
+# AI panel with the ask level set to just_do: pills beside the composer, the chosen one marked.
+size 1600x1000
+ai-demo build
+ai-ask just_do
+frames 30
+shot ai_ask_just_do.png

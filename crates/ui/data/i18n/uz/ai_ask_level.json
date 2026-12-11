@@ -1,7 +1,7 @@
 {
  "ai.ask.just_do": "Darhol bajar",
  "ai.ask.balanced": "Muvozanatli",
- "ai.ask.ask_more": "Ko'proq so'ra",
+ "ai.ask.ask_more": "Mendan so'ra",
  "ai.ask.just_do_tip": "Savolsiz: yordamchi oqilona standart qiymatlarni tanlaydi, har bir taxminni qadam xulosasida sanab o'tadi va rejani darhol bitta bekor qilish qadami sifatida qo'llaydi. Juda katta o'zgarishlar baribir sizni kutadi.",
  "ai.ask.balanced_tip": "Faqat majburiy qiymat yetishmasa va uning xavfsiz standarti bo'lmasa so'raydi. O'chiradigan yoki ko'p o'zgartiradigan rejalar sizning Qo'llash tugmangizni kutadi.",
  "ai.ask.ask_more_tip": "Qurishdan oldin barcha noaniq narsalarni so'raydi, rejani doim ko'rsatadi va siz tasdiqlamaguningizcha hech narsa qo'llamaydi.",

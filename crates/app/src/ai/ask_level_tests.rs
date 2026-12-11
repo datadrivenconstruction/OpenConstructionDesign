@@ -150,7 +150,7 @@ fn just_do_it_retries_only_once() {
     assert!(r.items.is_empty() && r.waits.is_none());
 }
 
-/// Balanced and "Ask more" let a question stand; "Ask more" keeps every plan for the person.
+/// Balanced and "Ask me" let a question stand; "Ask me" keeps every plan for the person.
 #[test]
 fn the_other_levels_let_a_question_stand_and_gate_the_plan() {
     for l in [AskLevel::Balanced, AskLevel::AskMore] {
@@ -163,7 +163,7 @@ fn the_other_levels_let_a_question_stand_and_gate_the_plan() {
         assert!(s.contains(l.directive()), "{l:?}");
         let (r, _) = run(l, wall_steps());
         assert_eq!(r.items.len(), 1, "{l:?}");
-        assert_eq!(r.waits, Some(l == AskLevel::AskMore), "{l:?}: a new wall waits only in Ask more");
+        assert_eq!(r.waits, Some(l == AskLevel::AskMore), "{l:?}: a new wall waits only in Ask me");
     }
 }
 

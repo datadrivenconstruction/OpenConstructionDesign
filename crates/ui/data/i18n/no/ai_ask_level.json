@@ -1,7 +1,7 @@
 {
  "ai.ask.just_do": "Bare gjør det",
  "ai.ask.balanced": "Balansert",
- "ai.ask.ask_more": "Spør mer",
+ "ai.ask.ask_more": "Spør meg",
  "ai.ask.just_do_tip": "Ingen spørsmål: assistenten velger fornuftige standardverdier, lister hver antakelse i trinnsammendraget og bruker planen med en gang, som ett angre-trinn. Svært store endringer venter fortsatt på deg.",
  "ai.ask.balanced_tip": "Spør bare når en påkrevd verdi mangler og ikke har en trygg standard. Planer som sletter eller endrer mye, venter på at du velger Bruk.",
  "ai.ask.ask_more_tip": "Spør om alt som er uklart før bygging, viser alltid planen og bruker ingenting før du bekrefter.",
