@@ -2072,7 +2072,7 @@ enum Tab {
     Close(i64),
     /// Context-menu close of several view tabs; the anchor is the tab the menu was opened on.
     CloseSet(tab_strip::CloseKind, Option<i64>),
-    /// One of the AI tabs at the end of the bar.
+    /// One of the AI tabs at the start of the bar.
     Ai(AiMode),
 }
 
@@ -2116,9 +2116,11 @@ fn view_tabs(
     let close_w = th.d().control_sm + space::XS;
     let gap = space::XXS;
     let more_w = control::HIT_MIN;
-    let left = strip.left() + space::SM;
-    // the AI tabs close the bar: the view tabs fit in what they leave
-    let right = strip.right() - space::SM - ai_modes::tabs_width(ui, cat);
+    // the AI switch opens the bar; the view tabs follow it and fit in what it leaves
+    let ai_left = strip.left() + space::SM;
+    let mut out = ai_modes::paint_tabs(ui, cat, icons, strip, h, ai_left, ai).map(Tab::Ai);
+    let left = ai_left + ai_modes::tabs_width(ui, cat);
+    let right = strip.right() - space::SM;
     let order: Vec<i64> = views.iter().map(|v| v.0).collect();
     let items: Vec<(Tab, String)> = [(Tab::Plan, plan.to_string()), (Tab::D3, cat.t("tabs.view3d"))]
         .into_iter()
@@ -2148,7 +2150,6 @@ fn view_tabs(
     }
     let limit = if fit.hidden.is_empty() { right } else { right - more_w - gap };
     let mut x = left;
-    let mut out = None;
     for &i in &fit.shown {
         let (tab, name) = &items[i];
         let tab = *tab;
@@ -2253,10 +2254,6 @@ fn view_tabs(
                 }
             }
         });
-    }
-    let start = if fit.hidden.is_empty() { x - gap } else { right };
-    if let Some(m) = ai_modes::paint_tabs(ui, cat, icons, strip, h, start, ai) {
-        out = Some(Tab::Ai(m));
     }
     let rest = egui::Rect::from_min_max(egui::pos2(full.left(), strip.bottom()), full.max);
     (rest, out)
