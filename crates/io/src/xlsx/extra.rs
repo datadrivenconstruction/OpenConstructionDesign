@@ -18,8 +18,7 @@ use super::units::{self, Dim};
 use super::*;
 
 /// Stage column headers are machine names, like the format columns.
-/// Header of the read-only GlobalId column of element sheets.
-pub(crate) const IFC_GLOBAL_ID: &str = "ifc_global_id (read-only)";
+pub(crate) use super::IFC_GLOBAL_ID;
 
 pub const PHASE_CREATED: &str = "phase_created";
 pub const PHASE_DEMOLISHED: &str = "phase_demolished";
