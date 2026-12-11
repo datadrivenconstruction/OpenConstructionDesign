@@ -16486,7 +16486,7 @@
             "type": "array"
           },
           "program": {
-            "description": "Rooms {level,rooms:[{name,area}],adjacent:[[a,b]],entry,width,depth}; house {storeys:[same],roof,variant,variants: n to compare}",
+            "description": "Rooms {level,rooms:[{name,area}],adjacent:[[a,b]],entry,width,depth}|{storeys:[those],roof,variant(s)}",
             "type": "object"
           },
           "roofs": {
