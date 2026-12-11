@@ -167,7 +167,7 @@ fn start_offer(a: &mut EditorApp) {
     if let Some(o) = take_offer() {
         a.src.keep_removed = !o.delete_removed;
         a.src.allow_mass = o.allow_mass_change;
-        crate::source_ui::reimport_path(a, &o.path, &o.source);
+        reimport_ifc(a, &o.path, &o.source);
     }
 }
 
