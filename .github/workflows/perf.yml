@@ -6,6 +6,11 @@ on:
   schedule:
     - cron: '40 1 * * *'
   workflow_dispatch:
+    inputs:
+      open_time:
+        description: only the big-file open and save time test of ddc-io, stage by stage
+        type: boolean
+        default: false
   workflow_call:
 permissions:
   contents: read
@@ -36,7 +41,11 @@ jobs:
           shared-key: perf-release
           cache-workspace-crates: true
           save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: open time (release)
+        if: ${{ inputs.open_time }}
+        run: cargo test -q --release -p ddc-io --lib open_time_of_big_files_per_stage -- --nocapture 2>&1 | grep -E "OPEN-TIME|test result|panicked|error"; test ${PIPESTATUS[0]} -eq 0
       - name: budgets
+        if: ${{ !inputs.open_time }}
         # one run of every budget takes about 17 min on ubuntu-latest, after a 32 min build
         env:
           PERF_DEADLINE_MIN: "100"

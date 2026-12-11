@@ -187,6 +187,17 @@ fn open_time_of_big_files_per_stage_within_budget() {
     let o = open("foreign100k", &src);
     let (sums, total) = report("foreign100k", src.len() as f64 / 1e6, &o);
     let rows = ["wall", "mesh", "comp"].map(|t| count(&o.model, t));
+    // save as the app does (VACUUM INTO a sibling temp file, fsync, rename)
+    let dst = std::env::temp_dir().join(format!("ddc-open-time-{}.ddc", std::process::id()));
+    let t = Instant::now();
+    o.model.snapshot_to(&dst).unwrap();
+    let save = t.elapsed().as_secs_f64();
+    let mb = std::fs::metadata(&dst).map_or(0.0, |m| m.len() as f64 / 1e6);
+    let _ = std::fs::remove_file(&dst);
+    {
+        use std::io::Write as _;
+        let _ = writeln!(std::io::stderr(), "OPEN-TIME foreign100k save {save:.2} s, {mb:.1} MB");
+    }
     assert!(
         rows.iter().sum::<i64>() >= 100_000,
         "walls, meshes, components: {rows:?}"
