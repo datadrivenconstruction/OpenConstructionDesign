@@ -1928,8 +1928,8 @@ mod tests {
 
     fn wait_for_job(a: &mut EditorApp) {
         // a hang guard, not a speed check: a loaded runner may starve the worker for a long time
-        let end = std::time::Instant::now() + Duration::from_secs(120);
-        while std::time::Instant::now() < end {
+        let end = web_time::Instant::now() + Duration::from_secs(120);
+        while web_time::Instant::now() < end {
             if !a.project_ui.busy() {
                 return;
             }
