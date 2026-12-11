@@ -117,6 +117,17 @@ fn shape(v: u32) -> Shape {
     Shape { centre, aspect, mirror, turn }
 }
 
+/// Least short side of a room by use, metres; other uses keep the layout's general minimum.
+pub fn min_side(kind: Option<&str>) -> f64 {
+    match kind {
+        Some("living") => 3.0,
+        Some("bedroom") => 2.4,
+        Some("kitchen" | "dining") => 2.1,
+        Some("bath") => 1.6,
+        _ => 0.0,
+    }
+}
+
 fn invalid<T>(msg: String) -> Result<T, Error> {
     Err(Error::Invalid(format!("house program: {msg}")))
 }
