@@ -21,6 +21,7 @@ const UI_ONLY: &[(&str, &str)] = &[
     ("file", "opens, saves or exchanges files on the person's disk"),
     ("session", "drives the editor session: tool state, undo, chat, panels"),
     ("clipboard", "the system clipboard, which the API replaces with copy_elements"),
+    ("attest", "a person's own check: only a human marks values the assistant set as verified"),
 ];
 
 struct Row {
