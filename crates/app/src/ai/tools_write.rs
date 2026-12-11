@@ -87,6 +87,7 @@ pub const HANDLERS: [(&str, Handler); 86] = [
     ("replace_type", replace_type),
     ("create_elements", create_elements),
     (ddc_ai::catalog::UNDERLAY_TRACE, super::attach::underlay_trace),
+    (ddc_ai::catalog::UNDERLAY_DETAIL, super::attach::underlay_detail),
     (ddc_ai::catalog::PLAN_FROM_IMAGE, super::plan_read::plan_from_image),
     ("delete_elements", delete_elements),
     ("create_type", create_type),

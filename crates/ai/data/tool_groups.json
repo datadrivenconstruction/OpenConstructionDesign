@@ -54,7 +54,9 @@
     {"name": "family", "on_demand": true, "about": "a mass or picked elements made into a family, meshes made native elements",
      "tools": ["mass_to_family", "make_family", "convert_meshes"]},
     {"name": "view3d", "on_demand": true, "about": "a named 3D view saved with its camera, style and section box, replaced or deleted",
-     "tools": ["save_view3d"]}
+     "tools": ["save_view3d"]},
+    {"name": "detail", "on_demand": true, "about": "an attached drawing's lines drawn as detail lines in a plan",
+     "tools": ["underlay_detail"]}
   ],
   "intents": [
     {"groups": ["station"], "words": ["metro", "subway", "underground station", "station box", "platform", "concourse",

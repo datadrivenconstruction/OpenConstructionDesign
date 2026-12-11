@@ -295,3 +295,29 @@ fn doors_windows_and_rooms_of_a_vector_pdf_plan_are_traced_with_its_walls() {
     let (px, py) = (q("SELECT px FROM room"), q("SELECT py FROM room"));
     assert!((1.0..7.0).contains(&px) && (1.0..5.0).contains(&py), "the room point is inside: {px} {py}");
 }
+
+/// Convert to detail through the assistant: every line, polyline and arc of the attached
+/// drawing becomes one detail line in the plan, a draft until Apply, one undo step.
+#[test]
+fn a_drawing_becomes_detail_lines_and_applies() {
+    let (mut ed, _, _) = editor();
+    let doc = ddc_io::dxf::read_bytes(sample_plan_text(0).as_bytes()).unwrap();
+    let u = ddc_io::drawing_model::Underlay::from_dxf_auto(&doc).0;
+    let want = u.lines.len() + u.closed.iter().filter(|p| p.pts.len() >= 2).count() + u.arcs.len();
+    assert!(want > 0);
+    let provider = ScriptedProvider::new(script(vec![
+        tool("underlay_detail", json!({"title": "Detail from the plan", "id": 7, "offset": [100.0, 0.0]})),
+        tool("underlay_detail", json!({"title": "Nothing", "id": 99})),
+    ]));
+    let mut s = start(&mut ed, cfg(provider.clone()));
+    s.set_attachments(vec![Arc::new(plan(7))], vec![]);
+    turn(&mut s, &mut ed, "convert the attached plan to detail lines", Mode::Propose);
+    let results = tool_results(&provider);
+    assert!(!results[0].1, "{results:?}");
+    assert!(results[1].1, "an unknown attachment is refused: {results:?}");
+    assert_eq!(count(&ed.model, "anno"), 0, "nothing reaches the live model before Apply");
+    apply_and_check(&mut s, &mut ed);
+    assert_eq!(count(&ed.model, "anno") as usize, want);
+    ed.undo();
+    assert_eq!(count(&ed.model, "anno"), 0, "one undo step");
+}
