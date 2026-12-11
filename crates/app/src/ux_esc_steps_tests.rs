@@ -164,7 +164,7 @@ fn move_by_two_clicks_keeps_the_contour_closed() {
 /// Clicks that walk a tool through its steps on the test room.
 const WALK: [(f64, f64); 5] = [(1.0, 0.0), (3.0, 0.0), (4.0, 1.5), (2.0, 3.0), (0.0, 1.0)];
 
-fn walk_tool(id: &str, with_selection: bool) -> Vec<(String, String)> {
+fn walk_tool(id: &str, with_selection: bool, slow: &dyn Fn(&str)) -> Vec<(String, String)> {
     let mut a = crate::layout_contract::app_in(Lang::En);
     let ids = room(&mut a.ed);
     if with_selection {
@@ -183,7 +183,9 @@ fn walk_tool(id: &str, with_selection: bool) -> Vec<(String, String)> {
     }
     note(&a);
     for (x, y) in WALK {
+        slow(&format!("  {id} move {x},{y}"));
         a.ed.handle(Event::Move(v2(x, y)));
+        slow(&format!("  {id} click {x},{y}"));
         a.ed.handle(Event::Click(v2(x, y)));
         note(&a);
     }
@@ -198,13 +200,22 @@ fn every_interactive_tool_has_a_hint_for_every_step() {
     let cat = ddc_ui::i18n::Catalog::new(Lang::En);
     let mut bad: Vec<String> = vec![];
     let mut tools = 0;
+    let t0 = std::time::Instant::now();
+    // past a minute each step goes to stderr unbuffered and uncaptured, so a hang names its tool
+    let slow = |what: &str| {
+        if t0.elapsed().as_secs() >= 60 {
+            use std::io::Write;
+            let _ = writeln!(std::io::stderr().lock(), "WALK {:.0}s {what}", t0.elapsed().as_secs_f64());
+        }
+    };
     for c in reg.all() {
         let id = c.id.as_str();
         if !["arch.", "str.", "mod.", "ann.", "mep."].iter().any(|p| id.starts_with(p)) || c.alias.is_some() {
             continue;
         }
         for sel in [false, true] {
-            let steps = walk_tool(id, sel);
+            slow(&format!("{id} selection={sel}"));
+            let steps = walk_tool(id, sel, &slow);
             if steps.is_empty() {
                 continue;
             }
