@@ -361,3 +361,36 @@ fn a_brace_in_line_with_a_column_is_spliced_and_no_end_goes_unreported() {
         assert!(joined || told, "brace {b}: a connection or a reason, {all:?} {audit:?}");
     }
 }
+
+/// UQ conn_end_plates: beams resting on the column tops of a frame had no candidate, so a
+/// level-wide request of a named kind was refused while the same pairs placed one by one.
+#[test]
+fn a_named_seat_kind_finds_the_beams_on_the_column_tops() {
+    let mut m = Model::open(":memory:").unwrap();
+    let l0 = m.add_level("L0", 0.0).unwrap();
+    let hea = Shape::I { h: 0.19, b: 0.2, tw: 0.0065, tf: 0.01 };
+    let ipe = Shape::I { h: 0.24, b: 0.12, tw: 0.0062, tf: 0.0098 };
+    let (ct, bt) = (m.add_member_type("HEA 200", &hea, "S355").unwrap(), m.add_member_type("IPE 240", &ipe, "S355").unwrap());
+    let corners = [(0.0, 0.0), (6.0, 0.0), (6.0, 5.0), (0.0, 5.0)];
+    let cs: Vec<ColumnSpec> = corners
+        .iter()
+        .map(|&at| ColumnSpec { level: l0, top_level: None, member_type: ct, structural: true, at, base_offset: 0.0, top_offset: 4.0, rotation: 0.0, top_at: None })
+        .collect();
+    m.add_columns(&cs).unwrap();
+    let bs: Vec<BeamSpec> = (0..4)
+        .map(|i| {
+            let (a, b) = (corners[i], corners[(i + 1) % 4]);
+            BeamSpec { top_level: None, level: l0, member_type: bt, a: (a.0, a.1, 4.0), b: (b.0, b.1, 4.0), bulge: 0.0,
+                yjust: Default::default(), zjust: Default::default(), rotation: 0.0, start_ext: 0.0, end_ext: 0.0,
+                join_start: BeamJoin::None, join_end: BeamJoin::None }
+        })
+        .collect();
+    m.add_beams(&bs).unwrap();
+    for k in [ConnKind::RigidEndPlate, ConnKind::DowelSeat, ConnKind::PostCap] {
+        let all = m.steel_conn_candidates(Some(k), Some(l0)).unwrap();
+        assert_eq!(all.len(), 8, "{k:?}: one per beam end");
+        assert!(all.iter().all(|s| s.kind == k && s.members[0].0 == "column" && s.members[1].0 == "beam"), "{all:?}");
+    }
+    // the automatic pass leaves column tops alone
+    assert!(m.steel_conn_candidates(None, Some(l0)).unwrap().iter().all(|s| s.kind != ConnKind::RigidEndPlate));
+}
