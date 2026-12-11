@@ -563,10 +563,13 @@ fn a_house_series_compares_its_variants_and_builds_the_one_asked() {
 fn a_house_plan_card_names_its_check_findings_before_apply() {
     let mut ed = Editor::new_in_memory().unwrap();
     let mut a = family_house(0);
-    a["program"]["storeys"][1]["rooms"][0] = json!({"name": "Bedroom 1", "area": 90, "use": "bedroom"});
+    a["program"]["storeys"][1]["rooms"][0] = json!({"name": "Bedroom 1", "area": 150, "use": "bedroom"});
     let (s, reply, err) = call(&mut ed, a);
     assert!(!err, "{reply}");
     let why = s.plan().unwrap().items[0].why.clone();
     assert!(why.starts_with("checks: "), "{why}");
-    assert!(why.contains("house.room.area_max") && why.contains("Bedroom 1"), "{why}");
+    let lacks: Vec<&str> = reply["lacks"].as_array().unwrap().iter().filter_map(J::as_str).collect();
+    assert!(lacks.iter().any(|l| l.contains("room.area_max") && l.contains("Bedroom 1")), "{lacks:#?}");
+    // the card's reason is clipped, so it shows the findings from the first one on
+    assert!(why.starts_with(&format!("checks: {}", &lacks[0][..lacks[0].len().min(40)])), "{why}");
 }
