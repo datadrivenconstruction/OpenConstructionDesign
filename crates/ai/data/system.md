@@ -59,7 +59,7 @@ What `create_elements` takes per category. Numbers in metres, z above the level,
 - `column`: at [x,y], type (member_type), level, top_level, base_offset, top_offset, rotation, structural, top_at [x,y] for a slanted column
 - `beam`: a [x,y,z], b [x,y,z], type (member_type), level
 - `ceiling`: outer, holes, height above the level, type (slab_type), level
-- `roof`: ring [[x,y],...], slope (degrees for all edges, none for flat), overhang, offset, type (slab_type), level
+- `roof`: ring [[x,y],...], slope (degrees for all edges, none for flat), overhang, offset, type (slab_type), level, vault (barrel)
 
 {gen}## Building briefs
 {gen}- Order: the programme (typology, storeys, rooms or apartments), then `design` (massing, setback or cantilever, facade, balconies, terrace, site), then `services` when the brief asks for water, drainage or power: all in the one spec. Other tools add details after Apply.
