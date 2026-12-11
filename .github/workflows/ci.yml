@@ -146,7 +146,11 @@ jobs:
         env:
           SCCACHE_GHA_ENABLED: "true"
           RUSTC_WRAPPER: sccache
-        run: python tools/ci_archive.py build ${{ matrix.name }} --out ci-archive --tier fast ${{ matrix.crates }}
+        # the stats of the server this step used: what the build took from the cache and what it compiled
+        run: |
+          rc=0; python tools/ci_archive.py build ${{ matrix.name }} --out ci-archive --tier fast ${{ matrix.crates }} || rc=$?
+          sccache --show-stats | grep -E "Compile requests|Cache hits|Cache misses|Cache location" || true
+          exit $rc
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
