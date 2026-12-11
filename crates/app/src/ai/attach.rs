@@ -363,9 +363,9 @@ pub fn attachments_read(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, S
     })
 }
 
-/// Walls traced from an attached drawing go into the draft as one create item.
-pub fn underlay_trace(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
-    use ddc_io::drawing_model::{propose, wall_types, Memory, ProposeOptions, Underlay};
+/// The lines of an attached dxf, dwg or vector PDF page, and the attachment's name.
+fn underlay_of(c: &Core, a: &J) -> Result<(ddc_io::drawing_model::Underlay, String), String> {
+    use ddc_io::drawing_model::Underlay;
     let f = shared(c, id_of(a)?)?;
     let bytes = f.bytes.clone().filter(|_| f.kind.is_drawing()).ok_or("only a dxf, dwg or pdf attachment can be traced")?;
     let u = match f.kind {
@@ -394,6 +394,14 @@ pub fn underlay_trace(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
             Underlay::from_pdf(&pg, &opt).map_err(|e| e.to_string())?
         }
     };
+    Ok((u, f.name.clone()))
+}
+
+
+/// Walls traced from an attached drawing go into the draft as one create item.
+pub fn underlay_trace(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    use ddc_io::drawing_model::{propose, wall_types, Memory, ProposeOptions};
+    let (u, name) = underlay_of(c, a)?;
     let types = wall_types(&c.ed.model).map_err(|e| e.to_string())?;
     let wp = propose(&u, &types, &ProposeOptions::default(), &Memory::default());
     let min = a["min_confidence"].as_f64().unwrap_or(0.5).clamp(0.0, 1.0);
@@ -434,7 +442,7 @@ pub fn underlay_trace(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
             ddc_ai::catalog::MAX_CREATE_ITEMS
         ));
     }
-    let title = a["title"].as_str().filter(|t| !t.trim().is_empty()).map_or_else(|| format!("Walls from {}", f.name), str::to_string);
+    let title = a["title"].as_str().filter(|t| !t.trim().is_empty()).map_or_else(|| format!("Walls from {name}"), str::to_string);
     let why = a["why"].as_str();
     let call = |title: String, cat: &str, items: Vec<J>| {
         let mut args = json!({"title": title, "cat": cat, "items": items});
@@ -481,6 +489,50 @@ pub fn underlay_trace(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
     }
     let all = super::tools_write::merged(added).ok_or("nothing traced")?;
     Ok(super::tools_write::reply(c, &all))
+}
+
+/// The drawing's lines, polylines and arcs as detail lines in a level's plan, as Convert to
+/// detail does with an underlay: one draft item.
+pub fn underlay_detail(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    let (u, name) = underlay_of(c, a)?;
+    let off = a["offset"].as_array().map_or([0.0, 0.0], |v| {
+        [v.first().and_then(J::as_f64).unwrap_or(0.0), v.get(1).and_then(J::as_f64).unwrap_or(0.0)]
+    });
+    let pt = |p: (f64, f64)| json!([p.0 + off[0], p.1 + off[1]]);
+    let mut items: Vec<J> = u.lines.iter().map(|l| json!({"kind": "line", "points": [pt(l.a), pt(l.b)]})).collect();
+    for p in u.closed.iter().filter(|p| p.pts.len() >= 2) {
+        items.push(json!({"kind": "line", "points": p.pts.iter().map(|q| pt(*q)).collect::<Vec<_>>(), "closed": p.pts.len() >= 3}));
+    }
+    for r in &u.arcs {
+        let sweep = (r.a1 - r.a0).rem_euclid(std::f64::consts::TAU);
+        let sweep = if sweep < 1e-9 { std::f64::consts::TAU } else { sweep };
+        let n = ((sweep / std::f64::consts::TAU * 32.0).ceil() as usize).max(2);
+        let pts: Vec<J> = (0..=n)
+            .map(|k| {
+                let t = r.a0 + sweep * k as f64 / n as f64;
+                pt((r.c.0 + r.r * t.cos(), r.c.1 + r.r * t.sin()))
+            })
+            .collect();
+        items.push(json!({"kind": "line", "points": pts}));
+    }
+    if items.is_empty() {
+        return Err(format!("{name} has no lines to convert"));
+    }
+    if items.len() > ddc_ai::catalog::MAX_CREATE_ITEMS {
+        return Err(format!(
+            "{} lines in {name}, at most {} per call: convert one PDF page or a smaller drawing",
+            items.len(),
+            ddc_ai::catalog::MAX_CREATE_ITEMS
+        ));
+    }
+    let title = a["title"].as_str().filter(|t| !t.trim().is_empty()).map_or_else(|| format!("Detail lines from {name}"), str::to_string);
+    let mut args = json!({"title": title, "items": items});
+    for k in ["why", "level"] {
+        if !a[k].is_null() {
+            args[k] = a[k].clone();
+        }
+    }
+    super::elem_create::create(c, &args, "anno", cx)
 }
 
 #[cfg(test)]
