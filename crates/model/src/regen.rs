@@ -476,10 +476,14 @@ fn full_in(db: &Connection, idx: Option<&mut Index>, sync: bool) -> Result<Inv, 
     if sync {
         crate::cuts::sync_walls(db)?;
     }
+    let st = crate::perf::span("regen.full.walls");
     let levels = crate::walls::regenerate(db, None)?;
+    drop(st);
     let fps: Vec<_> = levels.iter().map(|l| l.polys.clone()).collect();
+    let st = crate::perf::span("regen.full.rooms_slabs");
     crate::rooms::regenerate(db, &fps, false)?;
     let fresh = crate::slabs::regenerate(db, None)?;
+    drop(st);
     let layers: Vec<&[WallLayer]> = levels.iter().map(|l| &l.layers[..]).collect();
     let st = crate::perf::span("regen.full.structure");
     let (members, joins, slabs) = crate::structure::regenerate(db, &layers, &fresh)?;
@@ -497,16 +501,21 @@ fn full_in(db: &Connection, idx: Option<&mut Index>, sync: bool) -> Result<Inv, 
     let st = crate::perf::span("regen.full.struct_ext");
     let inv = crate::struct_ext::regenerate(db, members)?;
     drop(st);
+    let st = crate::perf::span("regen.full.components");
     crate::shafts::regenerate(db)?;
     crate::stairs::regenerate(db)?;
     crate::components::regenerate(db)?;
+    drop(st);
     let st = crate::perf::span("regen.full.solids");
     crate::solids::regenerate(db)?;
     drop(st);
+    let st = crate::perf::span("regen.full.mass_annot");
     crate::mass::regenerate(db)?;
     crate::annot::regenerate(db)?;
     crate::measure::regenerate(db)?;
+    drop(st);
     if let Some(idx) = idx {
+        let _st = crate::perf::span("regen.full.index");
         idx.rebuild(db, levels, recs, slabs)?;
     }
     Ok(inv)
