@@ -222,11 +222,18 @@ def split_filters(names, args, p, per_test=1.0, weights=None, secs=None):
     if not picked:
         return None
     weights = weights or {}
-    for depth in range(1, 7):
+    leaf = False
+    for depth in range(1, 8):
         groups = {}
         for n in sorted(picked):
-            groups.setdefault(group_key(n, depth), []).append(n)
+            # the last level: every test is its own group, its full name the filter
+            groups.setdefault(n if leaf else group_key(n, depth), []).append(n)
         if len(groups) < 4 * p and any(n.count("::") > depth for n in picked):
+            continue
+        # a module heavier than a whole part is cut one level deeper, so its slow tests spread
+        gw = [sum((secs or {}).get(n, per_test) for n in ns) for ns in groups.values()]
+        if max(gw) > sum(gw) / p and not leaf and len(groups) > 1:
+            leaf = not any(n.count("::") > depth for n in picked)
             continue
         root = {g: g for g in groups}
         def find(g):
