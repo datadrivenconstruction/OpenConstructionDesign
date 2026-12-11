@@ -378,7 +378,11 @@ def run(group, k, n, d, tier, mode):
         print(f"==== tests of {crate} ====", flush=True)
         o = known_tests.Outcome()
         for exe, args in calls(manifest[crate], units, crate, tier):
-            run_binary(o, manifest[crate], exe, args)
+            # time-budget tests run after the rest, one at a time, so no fuzz test shares their cores
+            budget = [t for t in listed(manifest[crate], exe) if "budget" in t and hits(t, *pos_skip(args))]
+            run_binary(o, manifest[crate], exe, [*args, "--skip", "budget"] if budget else args)
+            if budget:
+                run_binary(o, manifest[crate], exe, [*budget, "--exact", "--test-threads=1"])
         red |= bool(known_tests.report(crate, o, unfinished, timing))
     return 1 if red else 0
 
