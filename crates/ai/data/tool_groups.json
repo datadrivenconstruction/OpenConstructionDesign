@@ -3,8 +3,8 @@
   "core": [
     "get_context", "list_levels", "list_materials", "list_types", "describe_category",
     "query_elements", "page", "view_snapshot", "render_plan", "render_3d", "get_element",
-    "get_card", "model_summary", "quantities", "run_checks",
-    "measure", "get_reference", "attachments_list", "attachments_read", "get_plan",
+    "get_card", "model_summary", "run_checks",
+    "get_reference", "attachments_list", "attachments_read", "get_plan",
     "update_elements", "replace_type", "create_elements", "delete_elements", "create_geometry",
     "generate_project", "revise_project", "drop_item", "replan_items", "show_elements"
   ],
@@ -21,7 +21,7 @@
      "tools": ["underlay_trace", "plan_from_image"]},
     {"name": "scene", "about": "a described building in one call: levels, rooms, openings, slabs, roofs, frame",
      "tools": ["author_scene", "create_room"]},
-    {"name": "view", "about": "select similar, isolate, colour by a property, reset the view, category visibility, crop region, view scale, detail and range, sections, compass elevations, sheet copies, 3D fit and section box, open the sample project",
+    {"name": "view", "about": "select similar, isolate, colour by, view visibility, crop, scale and range, sections, elevations, sheet copies, 3D fit, sample project",
      "tools": ["select_similar", "isolate_elements", "color_by", "reset_view", "set_view_visibility", "set_view_crop", "set_view_props", "rename_view", "create_section", "create_views", "set_3d_view", "open_sample"]},
     {"name": "data", "about": "schedules, spatial and relation queries, clashes, check checkpoints, saved measures, work wanted and its facts, norms, requirements, rules, issues",
      "tools": ["clash", "check_layout", "norms_programme", "plan_semantics", "list_params", "schedule", "export_schedule", "create_schedule", "query_spatial",
@@ -31,7 +31,7 @@
     {"name": "scripts", "about": "geometry scripts and recipes, families, generators, design options",
      "tools": ["run_script", "rerun_recipe", "script_recipes", "define_family", "family_find", "family_read", "family_validate", "family_reference", "family_draft", "family_quick", "load_family", "list_generators",
                "describe_generator", "run_generator", "generate_options", "list_options", "discard_option"]},
-    {"name": "steel", "about": "structural connections of any material (steel, timber, concrete, mixed): plates, bolts, screws, dowels, welds, brackets, seats",
+    {"name": "steel", "about": "structural connections of any material: plates, bolts, dowels, welds, brackets",
      "tools": ["connect_members", "suggest_connections", "check_connections"]},
     {"name": "mep", "about": "fixtures, routed ducts and pipes, water supply, power circuits, panel schedules",
      "tools": ["place_fixtures", "route_mep", "supply_fixtures", "power_devices", "panel_schedule", "mate_connectors", "insert_mep_fitting", "edit_circuit"]},
@@ -45,7 +45,7 @@
      "tools": ["plan_station"]},
     {"name": "gen", "about": "generation rules of a project: list, set, lock, explain, conflicts, variants, regenerate",
      "tools": ["list_rules", "get_rule", "set_rule", "lock", "unlock", "explain", "conflicts", "compare_variants", "regenerate"]},
-    {"name": "plant", "about": "process plants by rules: boiler house, pumping station, water treatment, process line, with piping and line list; a storage tank with nozzles",
+    {"name": "plant", "about": "process plants by rules: boiler house, pumping station, water treatment, tanks, piping",
      "tools": ["design_plant"]},
     {"name": "setup", "on_demand": true, "about": "georeference, project units, where a value comes from, types copied from another project",
      "tools": ["set_georef", "set_project_units", "set_value_source", "copy_types_from"]},
@@ -64,7 +64,9 @@
     {"name": "tags", "on_demand": true, "about": "tags and numbered marks",
      "tools": ["tag_elements"]},
     {"name": "text", "on_demand": true, "about": "find and replace text in the model",
-     "tools": ["replace_text"]}
+     "tools": ["replace_text"]},
+    {"name": "figures", "on_demand": true, "about": "quantities summed over a target; measure a length, area or angle",
+     "tools": ["quantities", "measure"]}
   ],
   "intents": [
     {"groups": ["station"], "words": ["metro", "subway", "underground station", "station box", "platform", "concourse",
