@@ -411,6 +411,11 @@ fn update_elements_on_a_level_renames_it_as_edit_level_does() {
     let up = fx.upper;
     ok(&mut fx.ed, vec![("update_elements", json!({"title": "Rename", "target": refs(&[r("level", up)]), "set": {"name": "First floor"}}))]);
     assert_eq!(s(&fx.ed, &format!("SELECT name FROM level WHERE id={up}")), "First floor");
+    // the answer says what happens, as changed counts only elements
+    let (_s, res) = turn_of(&mut fx.ed, vec![("edit_level", json!({"title": "R", "level": r("level", up), "name": "Mezzanine"})),
+        ("describe_category", json!({"cat": "level"}))]);
+    assert!(res.iter().all(|x| !x.1), "{res:?}");
+    assert!(res[0].0.contains("name Mezzanine on Apply") && res[1].0.contains("edit_level"), "{res:?}");
 }
 
 #[test]
