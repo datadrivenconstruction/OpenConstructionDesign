@@ -173,3 +173,23 @@ fn the_summary_names_the_variant_and_its_size() {
     let s = summary(&h);
     assert!(s.starts_with("variant 4: ") && s.contains("3 storeys"), "{s}");
 }
+
+#[test]
+fn a_series_lists_each_variant_and_picks_the_lowest_score() {
+    let (plans, best) = plan_series(&family(0), 4).unwrap();
+    assert_eq!(plans.iter().map(|h| h.variant).collect::<Vec<_>>(), vec![0, 1, 2, 3]);
+    assert!(plans.iter().all(|h| score(&plans[best]) <= score(h)));
+    assert_eq!(plan_series(&family(5), 4).unwrap().1, best, "the asked variant does not bias the pick");
+    for n in [0, VARIANTS + 1] {
+        assert!(plan_series(&family(0), n).unwrap_err().to_string().contains("variants"));
+    }
+}
+
+#[test]
+fn a_room_far_off_its_area_scores_worse() {
+    let h = plan_house(&family(0)).unwrap();
+    let mut worse = h.clone();
+    let r = &mut worse.storeys[0].layout.rooms[1];
+    r.target *= 2.0;
+    assert!(score(&worse) > score(&h));
+}

@@ -1356,7 +1356,8 @@ fn level_of_item(e: &NewElem) -> Option<i64> {
 
 /// `program` (rooms first) laid out and appended to `rooms` as outlines with doors, plus the
 /// layout's warnings; `None` without a program.
-pub fn with_program(a: &J, existing: &[(String, f64)]) -> Result<Option<(J, Vec<String>)>, Problem> {
+/// The scene with the program laid out, its warnings, and for a house series one line per variant.
+pub fn with_program(a: &J, existing: &[(String, f64)]) -> Result<Option<(J, Vec<String>, Vec<String>)>, Problem> {
     use ddc_model::room_program::{layout_program, outline_rooms, RoomProgram};
     let Some(pg) = a.get("program").filter(|v| !v.is_null()) else { return Ok(None) };
     let bad = |w: String| ("program".to_string(), w);
@@ -1388,15 +1389,27 @@ pub fn with_program(a: &J, existing: &[(String, f64)]) -> Result<Option<(J, Vec<
         rooms.push(v);
     }
     out["rooms"] = J::from(rooms);
-    Ok(Some((out, l.warnings)))
+    Ok(Some((out, l.warnings, vec![])))
 }
 
 /// `program.storeys`: a whole house ([`ddc_model::house_program`]) merged into the scene's lists.
-fn with_house(a: &J, pg: &J, existing: &[(String, f64)]) -> Result<(J, Vec<String>), String> {
-    use ddc_model::house_program::{plan_house, scene_args, HouseProgram};
-    let hp: HouseProgram = serde_json::from_value(pg.clone()).map_err(|e| e.to_string())?;
-    let h = plan_house(&hp).map_err(|e| e.to_string())?;
-    let house = scene_args(&h, existing, 0.0);
+/// `program.variants` n: the n variants compared, the asked one (or the best) built.
+fn with_house(a: &J, pg: &J, existing: &[(String, f64)]) -> Result<(J, Vec<String>, Vec<String>), String> {
+    use ddc_model::house_program::{plan_series, scene_args, summary, HouseProgram};
+    let mut pg = pg.clone();
+    let n = match pg.as_object_mut().and_then(|o| o.remove("variants")) {
+        None | Some(J::Null) => 1,
+        Some(v) => v.as_u64().filter(|n| *n <= 99).ok_or("variants: needs a whole number")? as u32,
+    };
+    let hp: HouseProgram = serde_json::from_value(pg).map_err(|e| e.to_string())?;
+    let (plans, best) = plan_series(&hp, n.max(1)).map_err(|e| e.to_string())?;
+    let pick = match hp.variant {
+        Some(v) if n > 1 && v >= n => return Err(format!("variant {v}: the series has 0 to {}", n - 1)),
+        Some(v) if n > 1 => v as usize,
+        _ => best,
+    };
+    let h = &plans[pick];
+    let house = scene_args(h, existing, 0.0);
     let mut out = a.clone();
     if let Some(o) = out.as_object_mut() {
         o.remove("program");
@@ -1406,15 +1419,23 @@ fn with_house(a: &J, pg: &J, existing: &[(String, f64)]) -> Result<(J, Vec<Strin
         v.extend(house[k].as_array().cloned().unwrap_or_default());
         out[k] = J::from(v);
     }
-    Ok((out, h.warnings))
+    let lines: Vec<String> = if n > 1 {
+        plans.iter().enumerate().map(|(i, p)| format!("{}{}", summary(p), if i == pick { " (built)" } else { "" })).collect()
+    } else {
+        vec![]
+    };
+    // the plan card shows why: the comparison stays readable there after the chat scrolls away
+    let why = [a["why"].as_str().unwrap_or_default().trim().to_string(), summary(h)].iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join(" | ");
+    out["why"] = J::from(why);
+    Ok((out, h.warnings.clone(), lines))
 }
 
 pub fn author_scene(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let existing: Vec<(String, f64)> = levels(&c.ed.model).map(|v| v.into_iter().map(|l| (l.1, l.2)).collect()).unwrap_or_default();
     let program = with_program(a, &existing).map_err(|p| refusal::wire(&refusal_of(&[p])))?;
-    let (a, warnings): (&J, &[String]) = match &program {
-        Some((x, w)) => (x, w),
-        None => (a, &[]),
+    let (a, warnings, variants): (&J, &[String], &[String]) = match &program {
+        Some((x, w, v)) => (x, w, v),
+        None => (a, &[], &[]),
     };
     // a dry read first: the slot numbers are only reserved once the scene is sound
     let probe = scene_of(c, a, c.plan.next_slot + 1).map_err(|p| refusal::wire(&refusal_of(&p)))?;
@@ -1426,6 +1447,7 @@ pub fn author_scene(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
     let r = c.add_item(title_of(a), why_of(a), PlanOp::Tool(ToolAct::AuthorScene(Box::new(scene.clone()))), cx.actor)?;
     let mut done = reply(c, &added_of(r, created));
     done.reply.text = with_list(&done.reply.text, "warnings", warnings);
+    done.reply.text = with_list(&done.reply.text, "variants", variants);
     let diffs = differences(&c.ed.model, &scene, &c.plan.slots);
     if let Some((field, _)) = diffs.first() {
         let text: Vec<String> = diffs.iter().take(PROBLEMS_MOST).map(|(f, w)| format!("{f}: {w}")).collect();
