@@ -54,5 +54,9 @@
  "erp.last.decided": "결정 시각 {when}",
  "erp.last.comment": "ERP 의견: {text}",
  "erp.last.check": "상태 확인",
- "erp.last.check_tip": "마지막 리비전이 승인되었는지 ERP에 묻습니다. 아무것도 보내지 않으며 잠금도 하지 않습니다"
+ "erp.last.check_tip": "마지막 리비전이 승인되었는지 ERP에 묻습니다. 아무것도 보내지 않으며 잠금도 하지 않습니다",
+ "erp_pick.all": "ERP에서 선택됨: {n}",
+ "erp_pick.some": "ERP에서 선택됨: {m}개 중 {n}개. 이 모델에 없음: {k}",
+ "erp_pick.none": "ERP의 요소 {m}개 중 이 모델에 있는 것이 없습니다",
+ "erp_pick.unkeyed": "선택에 모델 요소가 없어 ERP가 견적 행을 표시하지 않습니다"
 }

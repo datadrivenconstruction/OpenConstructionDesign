@@ -54,5 +54,9 @@
  "erp.last.decided": "Avgjort {when}",
  "erp.last.comment": "Kommentar fra ERP: {text}",
  "erp.last.check": "Sjekk status",
- "erp.last.check_tip": "Spør ERP om den siste revisjonen er godkjent. Ingenting sendes, og prosjektet låses ikke"
+ "erp.last.check_tip": "Spør ERP om den siste revisjonen er godkjent. Ingenting sendes, og prosjektet låses ikke",
+ "erp_pick.all": "Valgt fra ERP: {n}",
+ "erp_pick.some": "Valgt fra ERP: {n} av {m}. Ikke i denne modellen: {k}",
+ "erp_pick.none": "Ingen av de {m} elementene fra ERP er i denne modellen",
+ "erp_pick.unkeyed": "Utvalget har ingen modellelementer, så ERP viser ingen kalkylelinjer for det"
 }

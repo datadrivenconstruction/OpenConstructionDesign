@@ -54,5 +54,9 @@
  "erp.last.decided": "Decidida {when}",
  "erp.last.comment": "Comentário do ERP: {text}",
  "erp.last.check": "Consultar status",
- "erp.last.check_tip": "Pergunta ao ERP se a última revisão foi aceita. Nada é enviado e o projeto não é bloqueado"
+ "erp.last.check_tip": "Pergunta ao ERP se a última revisão foi aceita. Nada é enviado e o projeto não é bloqueado",
+ "erp_pick.all": "Selecionados a partir do ERP: {n}",
+ "erp_pick.some": "Selecionados a partir do ERP: {n} de {m}. Não estão neste modelo: {k}",
+ "erp_pick.none": "Nenhum dos {m} elementos do ERP está neste modelo",
+ "erp_pick.unkeyed": "A seleção não contém elementos do modelo, por isso o ERP não mostra linhas de orçamento"
 }

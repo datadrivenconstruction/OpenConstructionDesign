@@ -54,5 +54,9 @@
  "erp.last.decided": "Döntés: {when}",
  "erp.last.comment": "ERP megjegyzés: {text}",
  "erp.last.check": "Állapot lekérése",
- "erp.last.check_tip": "Megkérdezi az ERP-t, hogy elfogadták-e az utolsó revíziót. Semmi sem kerül elküldésre, zárolás nem történik"
+ "erp.last.check_tip": "Megkérdezi az ERP-t, hogy elfogadták-e az utolsó revíziót. Semmi sem kerül elküldésre, zárolás nem történik",
+ "erp_pick.all": "Kijelölve az ERP-ből: {n}",
+ "erp_pick.some": "Kijelölve az ERP-ből: {n} / {m}. Nincs ebben a modellben: {k}",
+ "erp_pick.none": "Az ERP {m} eleme közül egyik sincs ebben a modellben",
+ "erp_pick.unkeyed": "A kijelölés nem tartalmaz modellelemet, ezért az ERP nem mutat hozzá költségvetési sort"
 }

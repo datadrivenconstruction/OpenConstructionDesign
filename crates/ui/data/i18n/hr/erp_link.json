@@ -54,5 +54,9 @@
  "erp.last.decided": "Odlučeno {when}",
  "erp.last.comment": "Komentar iz ERP-a: {text}",
  "erp.last.check": "Provjeri stanje",
- "erp.last.check_tip": "Pita ERP je li posljednja revizija prihvaćena. Ništa se ne šalje i projekt se ne zaključava"
+ "erp.last.check_tip": "Pita ERP je li posljednja revizija prihvaćena. Ništa se ne šalje i projekt se ne zaključava",
+ "erp_pick.all": "Odabrano iz ERP-a: {n}",
+ "erp_pick.some": "Odabrano iz ERP-a: {n} od {m}. Nije u ovom modelu: {k}",
+ "erp_pick.none": "Nijedan od {m} elemenata iz ERP-a nije u ovom modelu",
+ "erp_pick.unkeyed": "Odabir ne sadrži elemente modela pa ERP za njega ne prikazuje stavke troškovnika"
 }
