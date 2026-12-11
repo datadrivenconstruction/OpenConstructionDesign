@@ -823,3 +823,19 @@ fn wall_side_and_demolition_texts_show_whole() {
     assert!(all.is_empty(), "{}", all.join("
 "));
 }
+
+/// A room's Properties carry its DIN 277 category as a dropdown, as the area plan's legend does.
+#[test]
+fn a_room_shows_its_din277_category() {
+    for lang in LANGS {
+        for w in WIDTHS {
+            let d = draw_in(Pick::Room, lang, w);
+            let ru = lang == Lang::Ru;
+            for key in ["area_plan.title", "area_plan.col.category"] {
+                let t = crate::tr_lang(ru, key, &[]);
+                assert!(has_text(&d, &t), "{lang:?} {w}: no {t:?}");
+            }
+            assert!(d.widgets.iter().any(|(r, _, _)| *r == accesskit::Role::ComboBox), "{lang:?} {w}: no dropdown");
+        }
+    }
+}
