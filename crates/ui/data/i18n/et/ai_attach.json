@@ -36,9 +36,11 @@
  "ai.tool.attachments_list": "Lisatud failid",
  "ai.tool.attachments_read": "Lisatud faili lugemine",
  "ai.tool.underlay_trace": "Seinte jälgimine joonisest",
+ "ai.tool.underlay_detail": "Detailjooned joonisest",
  "api.cmd.attachments_list": "Vestlusele lisatud failid ja kinnitatud projekti nõuded",
  "api.cmd.attachments_read": "Loe lisatud faili lehevahemikku, tabeliridu või pilti",
  "api.cmd.underlay_trace": "Lisatud joonisest jälgitud seinade mustand",
+ "api.cmd.underlay_detail": "Loo detailjooned lisatud joonise joontest",
  "ai.tool.plan_from_image": "Plaani lugemine pildilt",
  "api.cmd.plan_from_image": "Koostab mustandi seintest, ustest, akendest ja ruumidest, mis on loetud lisatud plaanipildilt või PDF-lehelt"
 }

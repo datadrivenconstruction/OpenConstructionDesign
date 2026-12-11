@@ -36,7 +36,9 @@
  "ai.tool.attachments_list": "Attached files",
  "ai.tool.attachments_read": "Reading an attached file",
  "ai.tool.underlay_trace": "Tracing walls from a drawing",
+ "ai.tool.underlay_detail": "Drawing detail lines from a drawing",
  "api.cmd.attachments_list": "Files attached to the chat and the confirmed project requirements",
  "api.cmd.attachments_read": "Read a page range, table rows or the picture of an attached file",
- "api.cmd.underlay_trace": "Draft walls traced from an attached drawing"
+ "api.cmd.underlay_trace": "Draft walls traced from an attached drawing",
+ "api.cmd.underlay_detail": "Draft detail lines from the lines of an attached drawing"
 }
