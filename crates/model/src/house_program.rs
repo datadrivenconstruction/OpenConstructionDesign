@@ -19,6 +19,7 @@ use crate::Error;
 /// Hall strip width: a 1.0 m flight beside a 1.25 m corridor, plus wall allowance.
 pub const HALL: f64 = 2.5;
 pub const HALL_NAME: &str = "Hall";
+pub const HALL_USE: &str = "corridor";
 pub const STOREY: f64 = 3.0;
 pub const MAX_STOREYS: usize = 10;
 /// Variants [`plan_house`] knows; a series takes the first n.
@@ -30,12 +31,23 @@ const FLIGHT_AXIS: f64 = 0.65;
 const ENTRY_X: f64 = 1.85;
 const EPS: f64 = 1e-6;
 
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HouseRoom {
+    pub name: String,
+    /// Target area, m².
+    pub area: f64,
+    /// Room use as author_scene takes it (bedroom, living, ...): the house checks go by it.
+    #[serde(default, rename = "use")]
+    pub kind: Option<String>,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct StoreyProgram {
     #[serde(default)]
     pub name: Option<String>,
-    pub rooms: Vec<ProgramRoom>,
+    pub rooms: Vec<HouseRoom>,
     #[serde(default)]
     pub adjacent: Vec<(String, String)>,
 }
@@ -67,6 +79,8 @@ pub struct StoreyPlan {
     pub layout: Layout,
     /// Per room: (edge, offset of the centre from the edge's first point, width).
     pub windows: Vec<Vec<(usize, f64, f64)>>,
+    /// The program's room uses, in program order (the hall is not among them).
+    pub kinds: Vec<Option<String>>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -190,7 +204,7 @@ fn split(s: &StoreyProgram, share: f64) -> [Vec<usize>; 2] {
 fn sub_program(s: &StoreyProgram, ids: &[usize], w: f64, d: f64) -> RoomProgram {
     let names: Vec<&str> = ids.iter().map(|&i| s.rooms[i].name.as_str()).collect();
     RoomProgram {
-        rooms: ids.iter().map(|&i| s.rooms[i].clone()).collect(),
+        rooms: ids.iter().map(|&i| ProgramRoom { name: s.rooms[i].name.clone(), area: s.rooms[i].area }).collect(),
         adjacent: s.adjacent.iter().filter(|(a, b)| names.contains(&a.as_str()) && names.contains(&b.as_str())).cloned().collect(),
         entry: None,
         width: Some(w),
@@ -437,6 +451,7 @@ pub fn plan_house(p: &HouseProgram) -> Result<HousePlan, Error> {
             elevation: k as f64 * h,
             layout: Layout { width: fw, depth: fd, rooms, doors, unmet: vec![], warnings: vec![] },
             windows,
+            kinds: s.rooms.iter().map(|r| r.kind.clone()).collect(),
         });
     }
     let foot = frame.p((hall_x + FLIGHT_AXIS, LANDING));
@@ -489,6 +504,7 @@ pub fn scene_args(h: &HousePlan, existing: &[(String, f64)], dx: f64) -> J {
     for (k, s) in h.storeys.iter().enumerate() {
         for (i, o) in outline_rooms(&s.layout).into_iter().enumerate() {
             let small = s.layout.rooms[i].rect.area() < 6.0;
+            let kind = if i == 0 { Some(HALL_USE.to_string()) } else { s.kinds.get(i - 1).cloned().flatten() };
             rooms.push(json!({
                 "level": names[k],
                 "name": o.name,
@@ -499,6 +515,9 @@ pub fn scene_args(h: &HousePlan, existing: &[(String, f64)], dx: f64) -> J {
                     "height": if small { 0.6 } else { 1.3 }, "sill": if small { 1.5 } else { 0.9 },
                 })).collect::<Vec<_>>(),
             }));
+            if let Some(k) = kind {
+                rooms.last_mut().expect("just pushed")["use"] = J::from(k);
+            }
         }
         slabs.push(json!({ "level": names[k], "polygon": fp }));
     }
