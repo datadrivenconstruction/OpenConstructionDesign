@@ -355,5 +355,10 @@ fn classification_codes_set_by_the_ai_match_the_classify_dialog() {
     let (mut twin, ta, tb) = build();
     let ts = [("wall", ta, "wall"), ("wall", tb, "wall")];
     assert_eq!(ddc_app::classify_ui::assign(&mut twin, "Uniclass", Some("Ss_25_10"), &ts).unwrap(), 2);
+    // a new parameter gets a fresh GUID, and the assistant's values carry their AI source
+    ed.model.sql().execute("DELETE FROM value_src WHERE name='Classification.Uniclass'", []).unwrap();
+    for m in [&ed.model, &twin.model] {
+        m.sql().execute("UPDATE pparam SET guid='' WHERE name='Classification.Uniclass'", []).unwrap();
+    }
     assert_same(&dump_except(&ed.model, NOT_MODEL), &dump_except(&twin.model, NOT_MODEL), "classify");
 }
