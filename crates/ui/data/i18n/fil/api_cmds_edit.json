@@ -31,6 +31,7 @@
  "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
  "api.cmd.set_view_visibility": "Ipakita o itago ang isang kategorya sa isang view",
  "api.cmd.set_view_crop": "Itakda o alisin ang crop region ng isang view",
+ "api.cmd.save_view3d": "Mag-save ng pinangalanang 3D view na may camera, istilo at section box, o burahin ito",
  "api.cmd.set_view_props": "Baguhin ang scale, antas ng detalye, view range, far clip o template ng isang view",
  "api.cmd.join_geometry": "Pagdugtungin, paghiwalayin o pagputol ng geometry ng dalawang elemento",
  "api.cmd.clean_outline": "Alisin ang mga tulis sa balangkas ng slab, kisame o shaft",

@@ -120,10 +120,14 @@ fn lower_tool(act: &ToolAct) -> Result<Vec<Op>, String> {
         ToolAct::LengthUnit(_) => return Err("a project unit change has no v1 form yet".into()),
         ToolAct::MepFitting { .. } => return Err("a fitting insert has no v1 form yet".into()),
         ToolAct::EditCircuit { .. } => return Err("a circuit edit has no v1 form yet".into()),
-        ToolAct::ViewVisibility { .. } | ToolAct::ViewCrop { .. } => {
+        ToolAct::ViewVisibility { .. }
+        | ToolAct::ViewCrop { .. }
+        | ToolAct::View3dSave(_)
+        | ToolAct::View3dDelete(_) => {
             return Err("a view setting has no v1 form yet".into())
         }
         ToolAct::SetValueSource { .. } => return Err("a value source has no v1 form yet".into()),
+        ToolAct::ParamLock { .. } => return Err("a value lock has no v1 form yet".into()),
         ToolAct::RenameType { .. } => return Err("a type rename has no v1 form yet".into()),
         ToolAct::Distribute { .. } => return Err("a distribution has no v1 form yet".into()),
         ToolAct::RoomLoads { .. } => return Err("room loads have no v1 form yet".into()),

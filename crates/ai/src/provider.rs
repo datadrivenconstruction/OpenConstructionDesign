@@ -172,6 +172,13 @@ impl Usage {
         self.input_tokens.saturating_add(self.output_tokens)
     }
 
+    /// Tokens against the turn limit: cache reads count at their price (owner 11.12).
+    pub fn budget(&self) -> u64 {
+        let read = self.cache_read_tokens.min(self.input_tokens);
+        let weighted = (read as f64 * CACHE_READ_PRICE).ceil() as u64;
+        (self.input_tokens - read).saturating_add(weighted).saturating_add(self.output_tokens)
+    }
+
     pub fn add(&mut self, other: Usage) {
         self.input_tokens = self.input_tokens.saturating_add(other.input_tokens);
         self.output_tokens = self.output_tokens.saturating_add(other.output_tokens);
@@ -366,6 +373,16 @@ pub(crate) fn join_text(parts: &[Part]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_turn_budget_counts_cache_reads_at_their_price() {
+        // owner 11.12: 200k stays, cached input counts at 1/10
+        let u = Usage { input_tokens: 50_000, output_tokens: 1_000, cache_read_tokens: 40_000, cache_write_tokens: 5_000, charged_micros: None };
+        assert_eq!(u.total(), 51_000);
+        assert_eq!(u.budget(), 10_000 + 4_000 + 1_000);
+        let fresh = Usage { input_tokens: 9_000, output_tokens: 100, ..Usage::default() };
+        assert_eq!(fresh.budget(), fresh.total());
+    }
 
     #[test]
     fn usage_arithmetic_saturates() {

@@ -31,6 +31,7 @@
  "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
  "api.cmd.set_view_visibility": "Afficher ou masquer une catégorie dans une vue",
  "api.cmd.set_view_crop": "Définir ou supprimer la zone cadrée d'une vue",
+ "api.cmd.save_view3d": "Enregistrer une vue 3D nommée avec sa caméra, son style et sa boîte de coupe, ou la supprimer",
  "api.cmd.set_view_props": "Modifier l'échelle, le niveau de détail, la plage de vue, le plan de coupe lointain ou le gabarit d'une vue",
  "api.cmd.join_geometry": "Joindre, disjoindre ou découper la géométrie de deux éléments",
  "api.cmd.clean_outline": "Supprimer les pointes du contour d'une dalle, d'un plafond ou d'une trémie",

@@ -22,6 +22,7 @@
  "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
  "api.cmd.set_view_visibility": "Mostrar u ocultar una categoría en una vista",
  "api.cmd.set_view_crop": "Definir o quitar la región de recorte de una vista",
+ "api.cmd.save_view3d": "Guardar una vista 3D con nombre (cámara, estilo y caja de sección) o eliminarla",
  "api.cmd.delete_level": "Eliminar una planta",
  "api.cmd.place_rooms": "Colocar un espacio en cada región cerrada de una planta",
  "api.cmd.join_elements": "Unir, separar o cambiar las uniones de geometría",

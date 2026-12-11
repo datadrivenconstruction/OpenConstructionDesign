@@ -1360,7 +1360,7 @@ impl Conversation {
     /// One more step like the last fits under the token limit, two do not: it goes to the answer.
     fn last_tokens_step(&self, turn: Usage) -> bool {
         let two = self.last_step_tokens.saturating_mul(2);
-        two > 0 && turn.total().saturating_add(two) > self.limits.max_turn_tokens
+        two > 0 && turn.budget().saturating_add(two) > self.limits.max_turn_tokens
     }
 
     /// Results of this turn the model has read keep their head and ids; the newest stay whole.
@@ -1380,7 +1380,7 @@ impl Conversation {
             Some(TurnEnd::Cancelled)
         } else if steps >= self.limits.max_steps {
             Some(TurnEnd::LimitHit("steps"))
-        } else if turn.total() >= self.limits.max_turn_tokens {
+        } else if turn.budget() >= self.limits.max_turn_tokens {
             Some(TurnEnd::LimitHit("tokens"))
         } else if self.turn_cost_over(turn, steps) {
             Some(TurnEnd::LimitHit("cost"))
@@ -1444,7 +1444,7 @@ impl Conversation {
             tools: step.calls.iter().map(|c| tool_label(&c.name).to_string()).collect(),
         };
         self.last_step_cost = rec.cost.unwrap_or(0.0);
-        self.last_step_tokens = u.total();
+        self.last_step_tokens = u.budget();
         if step.usage.is_some_and(|x| x.input_tokens > 0) && self.sent_est > 0 {
             self.count_ratio = (u.input_tokens as f64 / self.sent_est as f64).clamp(1.0, 4.0);
         }

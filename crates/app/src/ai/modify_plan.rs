@@ -130,6 +130,10 @@ pub enum ToolAct {
     ViewVisibility { view: ddc_model::ViewKey, category: &'static str, visible: bool },
     /// A view's crop region; `None` clears it.
     ViewCrop { view: ddc_model::ViewKey, crop: Option<[f64; 4]> },
+    /// A saved 3D view added, or the one of that name replaced.
+    View3dSave(Box<ddc_model::View3dSpec>),
+    /// A saved 3D view deleted.
+    View3dDelete(i64),
     /// `None` keeps the current value.
     EditLevel { id: i64, name: Option<String>, elevation: Option<f64> },
     DeleteLevel { id: i64 },
@@ -192,6 +196,8 @@ pub enum ToolAct {
     SizeSystem { system: i64, limit: ddc_model::MepLimit },
     /// Citation of value `name` on row (`table`, `id`); `None` clears it.
     SetValueSource { table: String, id: i64, name: String, src: Option<ddc_model::value_source::Source> },
+    /// Lock (`on`) or unlock of value `name` on row (`table`, `id`), as Lock value does.
+    ParamLock { table: String, id: i64, name: String, on: bool },
     /// One size of a family part from instance `inst` (`family_part`), value in metres.
     FamilyPart {
         inst: i64,
@@ -237,6 +243,8 @@ pub enum ToolStep {
     EditCircuit { id: i64, spec: ddc_model::CircuitSpec },
     ViewVisibility { view: ddc_model::ViewKey, category: &'static str, visible: bool },
     ViewCrop { view: ddc_model::ViewKey, crop: Option<[f64; 4]> },
+    View3dSave(Box<ddc_model::View3dSpec>),
+    View3dDelete(i64),
     EditLevel { id: i64, name: String, elevation: f64 },
     DeleteLevel(i64),
     ViewProps { view: ddc_model::ViewKey, patch: crate::view_props::Patch },
@@ -271,6 +279,7 @@ pub enum ToolStep {
     AddSystems(Vec<(String, ddc_model::SystemKind)>),
     SizeSystem { system: i64, sizes: Vec<ddc_model::MepSize> },
     SetValueSource { table: String, id: i64, name: String, src: Option<ddc_model::value_source::Source> },
+    ParamLock { table: String, id: i64, name: String, on: bool },
     /// One size of a family part from instance `inst` (`family_part`), value in metres.
     FamilyPart {
         inst: i64,
@@ -682,8 +691,31 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             m.set_view_crop(*view, *crop)?;
             Ok(vec![])
         }
+        ToolStep::View3dSave(spec) => {
+            // The Save and Overwrite actions of the 3D view call the same two model functions.
+            match m.view3ds()?.into_iter().find(|v| v.1.name == spec.name) {
+                Some((id, _)) => m.update_view3d(id, spec)?,
+                None => {
+                    m.add_view3d(spec)?;
+                }
+            }
+            Ok(vec![])
+        }
+        ToolStep::View3dDelete(id) => {
+            m.delete_view3d(*id)?;
+            Ok(vec![])
+        }
         ToolStep::SetValueSource { table, id, name, src } => {
             m.set_value_source(table, *id, name, src.as_ref())?;
+            Ok(vec![])
+        }
+        ToolStep::ParamLock { table, id, name, on } => {
+            let it = [(table.as_str(), *id, name.as_str())];
+            if *on {
+                m.set_param_lock(&it)?;
+            } else {
+                m.clear_param_lock(&it)?;
+            }
             Ok(vec![])
         }
         ToolStep::RenameType { kind, id, name } => {
@@ -790,15 +822,8 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
     }
 }
 
-/// A citation step: the row must exist (its table is a model table) and the citation be valid;
-/// the same citation again is no effect.
-fn source_step(
-    m: &Model,
-    table: &str,
-    id: i64,
-    name: &str,
-    src: Option<&ddc_model::value_source::Source>,
-) -> Result<ToolStep, PlanError> {
+/// The table of an existing row `table:id` whose values can carry a source or a lock.
+fn value_row<'a>(m: &Model, table: &'a str, id: i64) -> Result<&'a str, PlanError> {
     let wire = |c: ErrorCode, s: String| PlanError(CmdError::wire(c, s));
     let table = match table {
         "door" | "window" => "opening",
@@ -822,6 +847,20 @@ fn source_step(
     if !exists {
         return Err(wire(ErrorCode::NotFound, format!("no element {table}:{id}")));
     }
+    Ok(table)
+}
+
+/// A citation step: the row must exist (its table is a model table) and the citation be valid;
+/// the same citation again is no effect.
+fn source_step(
+    m: &Model,
+    table: &str,
+    id: i64,
+    name: &str,
+    src: Option<&ddc_model::value_source::Source>,
+) -> Result<ToolStep, PlanError> {
+    let wire = |c: ErrorCode, s: String| PlanError(CmdError::wire(c, s));
+    let table = value_row(m, table, id)?;
     if let Some(s) = src {
         s.check().map_err(|e| wire(ErrorCode::InvalidArgs, e))?;
         if let Some(a) = s.attachment {
@@ -839,6 +878,18 @@ fn source_step(
         name: name.trim().to_string(),
         src: src.cloned(),
     })
+}
+
+/// A lock or unlock of an existing row's value; one already so is no_effect.
+fn lock_step(m: &Model, table: &str, id: i64, name: &str, on: bool) -> Result<ToolStep, PlanError> {
+    let table = value_row(m, table, id)?;
+    let name = name.trim();
+    if m.param_locked(table, id, name)? == on {
+        let state = if on { "locked" } else { "unlocked" };
+        let e = CmdError::wire(ErrorCode::NoEffect, format!("{table}:{id} {name} is already {state}"));
+        return Err(PlanError(e));
+    }
+    Ok(ToolStep::ParamLock { table: table.to_string(), id, name: name.to_string(), on })
 }
 
 /// The material row a `SetMaterial` act writes: the current row (or a new one with class
@@ -1205,6 +1256,7 @@ pub fn compile_tool(
         ToolAct::SetValueSource { table, id, name, src } => {
             source_step(&cx.ed.model, table, *id, name, src.as_ref())?
         }
+        ToolAct::ParamLock { table, id, name, on } => lock_step(&cx.ed.model, table, *id, name, *on)?,
         ToolAct::RenameType { kind, id, name } => {
             cx.declared.insert((kind.table().to_string(), *id));
             ToolStep::RenameType { kind: *kind, id: *id, name: name.clone() }
@@ -1316,6 +1368,8 @@ pub fn compile_tool(
             ToolStep::ViewVisibility { view: *view, category: *category, visible: *visible }
         }
         ToolAct::ViewCrop { view, crop } => ToolStep::ViewCrop { view: *view, crop: *crop },
+        ToolAct::View3dSave(s) => ToolStep::View3dSave(s.clone()),
+        ToolAct::View3dDelete(id) => ToolStep::View3dDelete(*id),
         ToolAct::TypeEdit { target, edit } => {
             let m = &cx.ed.model;
             for (t, id) in crate::elem::type_edit::affected(m, *target, edit).map_err(|e| PlanError(CmdError::wire(ErrorCode::InvalidArgs, &e)))? {

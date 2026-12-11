@@ -25,6 +25,7 @@
  "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
  "api.cmd.set_view_visibility": "Show or hide a category in a view",
  "api.cmd.set_view_crop": "Set or clear the crop region of a view",
+ "api.cmd.save_view3d": "Save a named 3D view with its camera, style and section box, or delete it",
  "api.cmd.set_view_props": "Change a view's scale, detail level, view range, far clip or template",
  "api.cmd.join_geometry": "Join, unjoin or cut the geometry of two elements",
  "api.cmd.clean_outline": "Remove spikes from the outline of a slab, ceiling or shaft",
