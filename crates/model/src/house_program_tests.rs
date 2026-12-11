@@ -2,10 +2,14 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 use super::*;
 
+fn use_of(n: &str) -> Option<String> {
+    [("Bedroom", "bedroom"), ("Living", "living"), ("Bath", "bath")].iter().find(|(p, _)| n.starts_with(p)).map(|(_, u)| u.to_string())
+}
+
 fn storey(rooms: &[(&str, f64)], adj: &[(&str, &str)]) -> StoreyProgram {
     StoreyProgram {
         name: None,
-        rooms: rooms.iter().map(|&(n, a)| HouseRoom { name: n.into(), area: a, kind: n.starts_with("Bedroom").then(|| "bedroom".into()) }).collect(),
+        rooms: rooms.iter().map(|&(n, a)| HouseRoom { name: n.into(), area: a, kind: use_of(n) }).collect(),
         adjacent: adj.iter().map(|&(a, b)| (a.into(), b.into())).collect(),
     }
 }
@@ -200,7 +204,23 @@ fn scene_rooms_carry_their_use_and_the_hall_is_a_corridor() {
     let rooms = a["rooms"].as_array().unwrap();
     for r in rooms {
         let name = r["name"].as_str().unwrap();
-        let want = if name == HALL_NAME { J::from(HALL_USE) } else if name.starts_with("Bedroom") { J::from("bedroom") } else { J::Null };
+        let want = if name == HALL_NAME { J::from(HALL_USE) } else { use_of(name).map_or(J::Null, J::from) };
         assert_eq!(r.get("use").cloned().unwrap_or(J::Null), want, "{name}");
+    }
+}
+
+#[test]
+fn every_variant_keeps_rooms_wide_enough_for_their_use_and_near_their_area() {
+    for v in 0..VARIANTS {
+        let h = plan_house(&family(v)).unwrap();
+        for s in &h.storeys {
+            for (i, r) in s.layout.rooms.iter().enumerate().skip(1) {
+                let side = r.rect.w().min(r.rect.h());
+                let need = min_side(s.kinds[i - 1].as_deref());
+                assert!(side >= need - 1e-6, "v{v} {}: {} is {side:.2} m wide, needs {need}", s.name, r.name);
+                let off = r.rect.area() / r.target - 1.0;
+                assert!(off.abs() <= 0.15 + 1e-6, "v{v} {}: {} is {:.1} m² for {:.1}", s.name, r.name, r.rect.area(), r.target);
+            }
+        }
     }
 }
