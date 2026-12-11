@@ -82,5 +82,6 @@
  "api.cmd.power_devices": "Navrhnout okruhy napájející zařízení z rozvaděče",
  "api.cmd.panel_schedule": "Okruhy rozvaděče",
  "api.cmd.merge_copy": "Sloučit kopii kolegy",
+ "api.cmd.source_reimport": "Znovu importovat zdroj IFC z jeho souboru",
  "api.cmd.set_3d_view": "Přizpůsobit zoom 3D pohledu nebo zapnout či vypnout jeho řezný box"
 }

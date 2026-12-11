@@ -105,6 +105,51 @@ pub fn merge_copy(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     Ok(o.finish().into())
 }
 
+/// `source_reimport`: an imported IFC source read again from its file and merged as Re-import in
+/// the Origin panel does: the panel's job reads it and commits it as one undo step.
+pub fn source_reimport(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    let all = c.ed.model.sources().map_err(|e| e.to_string())?;
+    let info = match a["source"].as_str() {
+        Some(s) => all.iter().find(|i| i.source == s),
+        None => all.first(),
+    };
+    let Some(info) = info else {
+        let known: Vec<&str> = all.iter().map(|i| i.source.as_str()).collect();
+        return Err(CmdError::wire(
+            ErrorCode::NotFound,
+            if known.is_empty() { "no imported source in this project".to_string() } else { format!("no such source; the sources are {}", known.join(", ")) },
+        ));
+    };
+    let path = match a["path"].as_str() {
+        Some(p) => super::tools_write::local_file_arg(p, c.project_file().as_deref())?,
+        None => std::path::PathBuf::from(&info.path),
+    };
+    if !crate::source_watch::is_ifc(&path) {
+        return Err(format!(
+            "{} is not an IFC file: the assistant re-imports IFC sources only; other formats are re-imported with Re-import in the Origin panel",
+            fmt::text(&path.to_string_lossy())
+        ));
+    }
+    if !path.is_file() {
+        return Err(CmdError::wire(ErrorCode::NotFound, format!("{} does not exist", fmt::text(&path.to_string_lossy()))));
+    }
+    let flag = |k: &str| a[k].as_bool().unwrap_or(false);
+    let offer = crate::source_watch::ReimportOffer {
+        path: path.clone(),
+        source: info.source.clone(),
+        delete_removed: flag("delete_removed"),
+        allow_mass_change: flag("allow_mass_change"),
+    };
+    c.audit_as(cx.actor, "tool_write", Some(format!("reimport {}", fmt::text(&info.source))), None, "ok");
+    c.send(FromWorker::Reimport(offer));
+    let mut o = Out::new(c.max_chars);
+    o.put("source", &json!(fmt::text(&info.source)));
+    o.put("path", &json!(fmt::text(&path.to_string_lossy())));
+    o.put("status", &json!("started"));
+    o.put("next", &json!("The Origin panel reads the file and merges it as one undo step; its status line reports updated, kept and conflicts."));
+    Ok(o.finish().into())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
