@@ -1,0 +1,21 @@
+{
+ "first.title": "Ensimmäinen projekti",
+ "first.step": "Vaihe {n}/{m}",
+ "first.1": "Piirrä huone: paina Näytä minulle ja vedä suorakulmio pohjapiirrokseen. Neljä seinää ilmestyy.",
+ "first.2": "Lisää ovi: paina Näytä minulle ja napsauta yhtä seinistä.",
+ "first.3": "Lisää ikkuna: paina Näytä minulle ja napsauta toista seinää.",
+ "first.4": "Katso projektia 3D:nä: paina Näytä minulle.",
+ "first.done": "Ensimmäinen projektisi on valmis. Tallenna se Ctrl+S:llä tai pyydä avustajaa lisäämään lisää.",
+ "first.show": "Näytä minulle",
+ "first.show_tip": "Käynnistää tämän vaiheen työkalun",
+ "first.skip": "Ohita vaihe",
+ "first.skip_tip": "Siirtyy seuraavaan vaiheeseen piirtämättä mitään",
+ "first.close": "Sulje opas",
+ "first.close_tip": "Sulkee oppaan; projekti jää ennalleen",
+ "first.start": "Ensimmäinen projekti 4 vaiheessa",
+ "first.start_sub": "Uusi projekti: huone, ovi, ikkuna ja 3D, tarkistetaan työn edetessä",
+ "start.erp": "Avaa ERP:stä",
+ "start.erp_sub": ".ddclink-linkkitiedosto ERP-projektistasi; editori kysyy ennen yhdistämistä",
+ "start.news2": "Uutta versiossa 2.0",
+ "start.news2_tip": "Avaa version 2.0 ohjesivun"
+}

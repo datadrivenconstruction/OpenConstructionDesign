@@ -1,0 +1,21 @@
+{
+ "first.title": "Unang proyekto",
+ "first.step": "Hakbang {n} ng {m}",
+ "first.1": "Gumuhit ng kuwarto: pindutin ang Ipakita sa akin, saka mag-drag ng parihaba sa plano. Lalabas ang apat na pader.",
+ "first.2": "Maglagay ng pinto: pindutin ang Ipakita sa akin at i-click ang isa sa mga pader.",
+ "first.3": "Maglagay ng bintana: pindutin ang Ipakita sa akin at i-click ang ibang pader.",
+ "first.4": "Tingnan ang proyekto sa 3D: pindutin ang Ipakita sa akin.",
+ "first.done": "Handa na ang unang proyekto mo. I-save ito gamit ang Ctrl+S, o hilingin sa assistant na magdagdag pa.",
+ "first.show": "Ipakita sa akin",
+ "first.show_tip": "Sinisimulan ang tool ng hakbang na ito",
+ "first.skip": "Laktawan ang hakbang",
+ "first.skip_tip": "Pupunta sa susunod na hakbang nang walang iginuguhit",
+ "first.close": "Isara ang gabay",
+ "first.close_tip": "Isinasara ang gabay; mananatili ang proyekto",
+ "first.start": "Unang proyekto sa 4 na hakbang",
+ "first.start_sub": "Bagong proyekto: kuwarto, pinto, bintana at 3D, sinusuri habang ginagawa",
+ "start.erp": "Buksan mula sa ERP",
+ "start.erp_sub": "Isang .ddclink na link file mula sa proyekto mo sa ERP; nagtatanong muna ang editor bago kumonekta",
+ "start.news2": "Bago sa 2.0",
+ "start.news2_tip": "Binubuksan ang help page tungkol sa bersyon 2.0"
+}

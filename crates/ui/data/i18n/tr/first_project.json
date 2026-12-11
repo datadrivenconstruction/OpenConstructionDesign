@@ -1,0 +1,21 @@
+{
+ "first.title": "İlk proje",
+ "first.step": "Adım {n} / {m}",
+ "first.1": "Bir oda çizin: Göster'e basın ve planda bir dikdörtgen sürükleyin. Dört duvar oluşur.",
+ "first.2": "Bir kapı yerleştirin: Göster'e basın ve duvarlardan birine tıklayın.",
+ "first.3": "Bir pencere yerleştirin: Göster'e basın ve başka bir duvara tıklayın.",
+ "first.4": "Projenizi 3B görün: Göster'e basın.",
+ "first.done": "İlk projeniz hazır. Ctrl+S ile kaydedin veya asistandan daha fazlasını eklemesini isteyin.",
+ "first.show": "Göster",
+ "first.show_tip": "Bu adımın aracını başlatır",
+ "first.skip": "Adımı atla",
+ "first.skip_tip": "Hiçbir şey çizmeden sonraki adıma geçer",
+ "first.close": "Rehberi kapat",
+ "first.close_tip": "Rehberi kapatır; proje olduğu gibi kalır",
+ "first.start": "4 adımda ilk proje",
+ "first.start_sub": "Yeni bir proje: bir oda, kapı, pencere ve 3B, çalışırken denetlenir",
+ "start.erp": "ERP'den aç",
+ "start.erp_sub": "ERP projenizden bir .ddclink bağlantı dosyası; düzenleyici bağlanmadan önce sorar",
+ "start.news2": "2.0'daki yenilikler",
+ "start.news2_tip": "Sürüm 2.0 hakkındaki yardım sayfasını açar"
+}

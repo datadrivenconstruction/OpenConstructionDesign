@@ -1,0 +1,21 @@
+{
+ "first.title": "Primer proyecto",
+ "first.step": "Paso {n} de {m}",
+ "first.1": "Dibuje una habitación: pulse Muéstrame y arrastre un rectángulo en la planta. Aparecen cuatro muros.",
+ "first.2": "Coloque una puerta: pulse Muéstrame y haga clic en uno de los muros.",
+ "first.3": "Coloque una ventana: pulse Muéstrame y haga clic en otro muro.",
+ "first.4": "Vea su proyecto en 3D: pulse Muéstrame.",
+ "first.done": "Su primer proyecto está listo. Guárdelo con Ctrl+S o pida al asistente que añada más.",
+ "first.show": "Muéstrame",
+ "first.show_tip": "Inicia la herramienta de este paso",
+ "first.skip": "Omitir paso",
+ "first.skip_tip": "Pasa al siguiente paso sin dibujar nada",
+ "first.close": "Cerrar guía",
+ "first.close_tip": "Cierra la guía; el proyecto queda como está",
+ "first.start": "Primer proyecto en 4 pasos",
+ "first.start_sub": "Un proyecto nuevo: una habitación, una puerta, una ventana y 3D, comprobado sobre la marcha",
+ "start.erp": "Abrir desde el ERP",
+ "start.erp_sub": "Un archivo de enlace .ddclink de su proyecto en el ERP; el editor pregunta antes de conectarse",
+ "start.news2": "Novedades de 2.0",
+ "start.news2_tip": "Abre la página de ayuda sobre la versión 2.0"
+}

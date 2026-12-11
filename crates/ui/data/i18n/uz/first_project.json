@@ -1,0 +1,21 @@
+{
+ "first.title": "Birinchi loyiha",
+ "first.step": "{m} tadan {n}-qadam",
+ "first.1": "Xona chizing: Ko'rsat tugmasini bosing va rejada to'rtburchak torting. To'rtta devor paydo bo'ladi.",
+ "first.2": "Eshik qo'ying: Ko'rsat tugmasini bosing va devorlardan biriga bosing.",
+ "first.3": "Deraza qo'ying: Ko'rsat tugmasini bosing va boshqa devorga bosing.",
+ "first.4": "Loyihangizni 3D ko'rinishda ko'ring: Ko'rsat tugmasini bosing.",
+ "first.done": "Birinchi loyihangiz tayyor. Uni Ctrl+S bilan saqlang yoki yordamchidan yana qo'shishni so'rang.",
+ "first.show": "Ko'rsat",
+ "first.show_tip": "Ushbu qadam vositasini ishga tushiradi",
+ "first.skip": "Qadamni o'tkazib yuborish",
+ "first.skip_tip": "Hech narsa chizmasdan keyingi qadamga o'tadi",
+ "first.close": "Qo'llanmani yopish",
+ "first.close_tip": "Qo'llanmani yopadi; loyiha o'zgarishsiz qoladi",
+ "first.start": "4 qadamda birinchi loyiha",
+ "first.start_sub": "Yangi loyiha: xona, eshik, deraza va 3D, ish davomida tekshiriladi",
+ "start.erp": "ERP dan ochish",
+ "start.erp_sub": "ERP loyihangizdagi .ddclink havola fayli; muharrir ulanishdan oldin so'raydi",
+ "start.news2": "2.0 dagi yangiliklar",
+ "start.news2_tip": "2.0 versiyasi haqidagi yordam sahifasini ochadi"
+}
