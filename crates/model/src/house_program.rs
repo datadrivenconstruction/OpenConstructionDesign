@@ -389,7 +389,7 @@ pub fn plan_house(p: &HouseProgram) -> Result<HousePlan, Error> {
     let need_d = LANDING + flight_run(h) + LANDING;
     let biggest = p.storeys.iter().map(total).fold(0.0, f64::max);
     // canonical frame: the hall spans the whole depth d along y
-    let (w, d) = match (p.width, p.depth) {
+    let (mut w, mut d) = match (p.width, p.depth) {
         (Some(w), Some(d)) if w.is_finite() && d.is_finite() && w > HALL + 2.4 && d >= need_d - EPS => {
             if sh.turn {
                 (d, w)
@@ -410,7 +410,7 @@ pub fn plan_house(p: &HouseProgram) -> Result<HousePlan, Error> {
             ))
         }
     };
-    let rest = w - HALL;
+    let mut rest = w - HALL;
     let ground = &p.storeys[0];
     // centre hall: sides sized by the ground storey's split, kept on every storey so the hall stacks
     let (share, hall_x) = if sh.centre {
@@ -421,6 +421,12 @@ pub fn plan_house(p: &HouseProgram) -> Result<HousePlan, Error> {
         // a side too narrow for a room: the hall goes to the side instead
         if rest * share.min(1.0 - share) < SIDE_MIN {
             sh.centre = false;
+            // deeper than its side-hall siblings, so the variant still differs from them
+            if p.width.is_none() {
+                d = up(d * (1.0 + 0.05 * (variant as f64 + 1.0)));
+                w = up(HALL + biggest / d);
+                rest = w - HALL;
+            }
             (1.0, 0.0)
         } else {
             (share, rest * share)
