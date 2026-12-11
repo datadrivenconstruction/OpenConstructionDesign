@@ -299,7 +299,7 @@ fn tabs_open_from_the_bar_commands_and_leave_for_a_view() {
     assert_eq!(modes::current(), None, "3D opened: the tab gave way");
 }
 
-/// The AI modes are one segmented switch after the view tabs: a single framed track
+/// The AI modes are one segmented switch before the view tabs: a single framed track
 /// holds the three modes and nothing else, so they do not read as three more documents.
 #[test]
 fn ai_modes_are_one_segment_apart_from_the_view_tabs() {
@@ -341,6 +341,32 @@ fn ai_modes_are_one_segment_apart_from_the_view_tabs() {
         for w in modes.windows(2) {
             assert!(w[1].left() - w[0].right() <= 2.0, "{lang:?}: modes are not one segment");
         }
+    }
+}
+
+/// The AI switch opens the view-tab bar: the 3D tab follows the last mode on the same bar, in
+/// English, German and Arabic.
+#[test]
+fn the_ai_modes_come_first_in_the_view_tab_bar() {
+    for lang in [Lang::En, Lang::De, Lang::Ar] {
+        let cat = Catalog::new(lang);
+        let mut sh = Shell::new(lang, SIZES[1]);
+        let p = sh.settle();
+        let in_bar = |n: &str| {
+            p.controls
+                .iter()
+                .filter(|c| c.label == n && c.rect.top() < SIZES[1].1 / 3.0)
+                .max_by(|a, b| a.rect.top().total_cmp(&b.rect.top()))
+                .map(|c| c.rect)
+        };
+        let modes: Vec<egui::Rect> = AiMode::ALL
+            .iter()
+            .map(|m| in_bar(&cat.t(m.label_key())).unwrap_or_else(|| panic!("{lang:?} {m:?}: no tab")))
+            .collect();
+        let d3 = in_bar(&cat.t("tabs.view3d")).unwrap_or_else(|| panic!("{lang:?}: no 3D tab"));
+        assert!((d3.center().y - modes[0].center().y).abs() < 2.0, "{lang:?}: 3D tab {d3:?} not in the mode bar");
+        let last = modes.iter().map(|r| r.right()).fold(f32::MIN, f32::max);
+        assert!(d3.left() >= last, "{lang:?}: 3D tab {d3:?} before the AI modes ending at {last}");
     }
 }
 
