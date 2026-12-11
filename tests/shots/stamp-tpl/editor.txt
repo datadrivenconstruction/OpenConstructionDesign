@@ -2,13 +2,19 @@ size 1366x1000
 scale 1
 sheet-demo canvas
 frames 6
+shot sheet.png
 run view.drawing_set
 frames 8
+shot dset.png
 tap 513,588
 frames 8
+shot editor.png
 scroll 680,600 0,-900
 frames 6
 shot editor-bottom.png
-scroll 680,600 0,-900
-frames 6
-shot editor-bottom2.png
+tap 894,796
+frames 12
+shot saved.png
+key Escape
+frames 8
+shot after.png
