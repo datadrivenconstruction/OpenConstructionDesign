@@ -48,5 +48,9 @@
  "erp.err.imported": "Revizija {n} u ERP-u je uvezeni model: editor ga još ne može otvoriti niti objaviti preko njega",
  "erp.action.download": "Otvorite stranicu za preuzimanje editora u ERP-u",
  "erp.action.new_link": "Zatražite novu poveznicu na stranici ERP-a",
- "erp.consent.later": "Nije povezano. Za kasnije povezivanje uključite «{setting}» u postavkama i ponovno otvorite projekt iz ERP-a"
+ "erp.consent.later": "Nije povezano. Za kasnije povezivanje uključite «{setting}» u postavkama i ponovno otvorite projekt iz ERP-a",
+ "erp_pick.all": "Odabrano iz ERP-a: {n}",
+ "erp_pick.some": "Odabrano iz ERP-a: {n} od {m}. Nije u ovom modelu: {k}",
+ "erp_pick.none": "Nijedan od {m} elemenata iz ERP-a nije u ovom modelu",
+ "erp_pick.unkeyed": "Odabir ne sadrži elemente modela pa ERP za njega ne prikazuje stavke troškovnika"
 }

@@ -48,5 +48,9 @@
  "erp.err.imported": "Revisie {n} in de ERP is een geïmporteerd model: de editor kan het nog niet openen of erop publiceren",
  "erp.action.download": "Open de downloadpagina van de editor in de ERP",
  "erp.action.new_link": "Haal een nieuwe link op de ERP-pagina op",
- "erp.consent.later": "Niet verbonden. Om later te verbinden, zet u «{setting}» aan in de instellingen en open het project opnieuw vanuit de ERP"
+ "erp.consent.later": "Niet verbonden. Om later te verbinden, zet u «{setting}» aan in de instellingen en open het project opnieuw vanuit de ERP",
+ "erp_pick.all": "Geselecteerd vanuit het ERP: {n}",
+ "erp_pick.some": "Geselecteerd vanuit het ERP: {n} van {m}. Niet in dit model: {k}",
+ "erp_pick.none": "Geen van de {m} elementen uit het ERP staat in dit model",
+ "erp_pick.unkeyed": "De selectie bevat geen modelelementen, dus het ERP toont er geen begrotingsregels voor"
 }

@@ -48,5 +48,9 @@
  "erp.err.imported": "Revisi {n} di ERP adalah model yang diimpor: editor belum dapat membukanya atau mempublikasikan di atasnya",
  "erp.action.download": "Buka halaman unduhan editor di ERP",
  "erp.action.new_link": "Dapatkan tautan baru di halaman ERP",
- "erp.consent.later": "Belum terhubung. Untuk menghubungkan nanti, aktifkan «{setting}» di pengaturan lalu buka kembali proyek dari ERP"
+ "erp.consent.later": "Belum terhubung. Untuk menghubungkan nanti, aktifkan «{setting}» di pengaturan lalu buka kembali proyek dari ERP",
+ "erp_pick.all": "Dipilih dari ERP: {n}",
+ "erp_pick.some": "Dipilih dari ERP: {n} dari {m}. Tidak ada di model ini: {k}",
+ "erp_pick.none": "Tidak satu pun dari {m} elemen ERP ada di model ini",
+ "erp_pick.unkeyed": "Pilihan tidak berisi elemen model, jadi ERP tidak menampilkan baris estimasi untuknya"
 }

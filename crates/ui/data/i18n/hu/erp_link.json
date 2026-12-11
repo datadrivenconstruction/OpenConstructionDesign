@@ -48,5 +48,9 @@
  "erp.err.imported": "Az ERP {n}. revíziója importált modell: a szerkesztő egyelőre nem tudja megnyitni, és nem tud rá publikálni",
  "erp.action.download": "Nyissa meg a szerkesztő letöltési oldalát az ERP-ben",
  "erp.action.new_link": "Kérjen új hivatkozást az ERP oldalon",
- "erp.consent.later": "Nincs csatlakoztatva. Későbbi csatlakozáshoz kapcsolja be a «{setting}» beállítást, és nyissa meg újra a projektet az ERP-ből"
+ "erp.consent.later": "Nincs csatlakoztatva. Későbbi csatlakozáshoz kapcsolja be a «{setting}» beállítást, és nyissa meg újra a projektet az ERP-ből",
+ "erp_pick.all": "Kijelölve az ERP-ből: {n}",
+ "erp_pick.some": "Kijelölve az ERP-ből: {n} / {m}. Nincs ebben a modellben: {k}",
+ "erp_pick.none": "Az ERP {m} eleme közül egyik sincs ebben a modellben",
+ "erp_pick.unkeyed": "A kijelölés nem tartalmaz modellelemet, ezért az ERP nem mutat hozzá költségvetési sort"
 }

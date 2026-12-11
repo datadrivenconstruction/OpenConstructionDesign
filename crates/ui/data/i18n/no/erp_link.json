@@ -48,5 +48,9 @@
  "erp.err.imported": "Revisjon {n} i ERP er en importert modell: editoren kan ennå ikke åpne den eller publisere over den",
  "erp.action.download": "Åpne nedlastingssiden for editoren i ERP",
  "erp.action.new_link": "Hent en ny lenke på ERP-siden",
- "erp.consent.later": "Ikke tilkoblet. For å koble til senere, slå på «{setting}» i innstillingene og åpne prosjektet igjen fra ERP"
+ "erp.consent.later": "Ikke tilkoblet. For å koble til senere, slå på «{setting}» i innstillingene og åpne prosjektet igjen fra ERP",
+ "erp_pick.all": "Valgt fra ERP: {n}",
+ "erp_pick.some": "Valgt fra ERP: {n} av {m}. Ikke i denne modellen: {k}",
+ "erp_pick.none": "Ingen av de {m} elementene fra ERP er i denne modellen",
+ "erp_pick.unkeyed": "Utvalget har ingen modellelementer, så ERP viser ingen kalkylelinjer for det"
 }

@@ -48,5 +48,9 @@
  "erp.err.imported": "ERP'deki {n} revizyonu içe aktarılmış bir model: düzenleyici onu henüz açamaz veya üzerine yayımlayamaz",
  "erp.action.download": "ERP'de düzenleyici indirme sayfasını açın",
  "erp.action.new_link": "ERP sayfasından yeni bir bağlantı alın",
- "erp.consent.later": "Bağlı değil. Daha sonra bağlanmak için ayarlarda «{setting}» seçeneğini açın ve projeyi ERP'den yeniden açın"
+ "erp.consent.later": "Bağlı değil. Daha sonra bağlanmak için ayarlarda «{setting}» seçeneğini açın ve projeyi ERP'den yeniden açın",
+ "erp_pick.all": "ERP'den seçilen: {n}",
+ "erp_pick.some": "ERP'den seçilen: {m} içinden {n}. Bu modelde olmayan: {k}",
+ "erp_pick.none": "ERP'deki {m} öğenin hiçbiri bu modelde yok",
+ "erp_pick.unkeyed": "Seçimde model öğesi yok, bu yüzden ERP keşif satırı göstermez"
 }

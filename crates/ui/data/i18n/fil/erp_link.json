@@ -48,5 +48,9 @@
  "erp.err.imported": "Ang revision {n} sa ERP ay na-import na modelo: hindi pa ito mabubuksan o mapa-publish ng editor",
  "erp.action.download": "Buksan ang pahina ng pag-download ng editor sa ERP",
  "erp.action.new_link": "Kumuha ng bagong link sa pahina ng ERP",
- "erp.consent.later": "Hindi nakakonekta. Para kumonekta sa ibang pagkakataon, i-on ang «{setting}» sa mga setting at buksan muli ang proyekto mula sa ERP"
+ "erp.consent.later": "Hindi nakakonekta. Para kumonekta sa ibang pagkakataon, i-on ang «{setting}» sa mga setting at buksan muli ang proyekto mula sa ERP",
+ "erp_pick.all": "Napili mula sa ERP: {n}",
+ "erp_pick.some": "Napili mula sa ERP: {n} sa {m}. Wala sa modelong ito: {k}",
+ "erp_pick.none": "Wala sa {m} elemento mula sa ERP ang nasa modelong ito",
+ "erp_pick.unkeyed": "Walang elemento ng modelo sa napili, kaya walang ipinapakitang linya ng tantiya ang ERP"
 }

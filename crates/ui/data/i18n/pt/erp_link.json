@@ -48,5 +48,9 @@
  "erp.err.imported": "A revisão {n} no ERP é um modelo importado: o editor ainda não a pode abrir nem publicar sobre ela",
  "erp.action.download": "Abrir a página de transferência do editor no ERP",
  "erp.action.new_link": "Obter uma nova ligação na página do ERP",
- "erp.consent.later": "Não ligado. Para ligar mais tarde, ative «{setting}» nas definições e volte a abrir o projeto a partir do ERP"
+ "erp.consent.later": "Não ligado. Para ligar mais tarde, ative «{setting}» nas definições e volte a abrir o projeto a partir do ERP",
+ "erp_pick.all": "Selecionados a partir do ERP: {n}",
+ "erp_pick.some": "Selecionados a partir do ERP: {n} de {m}. Não estão neste modelo: {k}",
+ "erp_pick.none": "Nenhum dos {m} elementos do ERP está neste modelo",
+ "erp_pick.unkeyed": "A seleção não contém elementos do modelo, por isso o ERP não mostra linhas de orçamento"
 }

@@ -48,5 +48,9 @@
  "erp.err.imported": "Revisio {n} ERP:ssä on tuotu malli: editori ei vielä pysty avaamaan sitä tai julkaisemaan sen päälle",
  "erp.action.download": "Avaa editorin lataussivu ERP:ssä",
  "erp.action.new_link": "Hae uusi linkki ERP-sivulta",
- "erp.consent.later": "Ei yhdistetty. Yhdistä myöhemmin kytkemällä «{setting}» päälle asetuksissa ja avaa projekti uudelleen ERP:stä"
+ "erp.consent.later": "Ei yhdistetty. Yhdistä myöhemmin kytkemällä «{setting}» päälle asetuksissa ja avaa projekti uudelleen ERP:stä",
+ "erp_pick.all": "Valittu ERP:stä: {n}",
+ "erp_pick.some": "Valittu ERP:stä: {n}/{m}. Ei tässä mallissa: {k}",
+ "erp_pick.none": "Yksikään ERP:n {m} elementistä ei ole tässä mallissa",
+ "erp_pick.unkeyed": "Valinnassa ei ole malliosia, joten ERP ei näytä sille kustannusarviorivejä"
 }

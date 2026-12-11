@@ -48,5 +48,9 @@
  "erp.err.imported": "La revisione {n} nell'ERP è un modello importato: l'editor non può ancora aprirla né pubblicare su di essa",
  "erp.action.download": "Apri la pagina di download dell'editor nell'ERP",
  "erp.action.new_link": "Ottieni un nuovo link dalla pagina ERP",
- "erp.consent.later": "Non collegato. Per collegarlo in seguito, attiva «{setting}» nelle impostazioni e riapri il progetto dall'ERP"
+ "erp.consent.later": "Non collegato. Per collegarlo in seguito, attiva «{setting}» nelle impostazioni e riapri il progetto dall'ERP",
+ "erp_pick.all": "Selezionati dall'ERP: {n}",
+ "erp_pick.some": "Selezionati dall'ERP: {n} di {m}. Non presenti in questo modello: {k}",
+ "erp_pick.none": "Nessuno dei {m} elementi dell'ERP è in questo modello",
+ "erp_pick.unkeyed": "La selezione non contiene elementi del modello, quindi l'ERP non mostra righe di computo"
 }

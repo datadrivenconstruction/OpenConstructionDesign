@@ -48,5 +48,9 @@
  "erp.err.imported": "ERP 中的修订 {n} 是导入的模型：编辑器暂时无法打开它或在其上发布",
  "erp.action.download": "在 ERP 中打开编辑器下载页面",
  "erp.action.new_link": "在 ERP 页面获取新链接",
- "erp.consent.later": "未连接。稍后连接时，请在设置中开启「{setting}」，然后从 ERP 重新打开项目"
+ "erp.consent.later": "未连接。稍后连接时，请在设置中开启「{setting}」，然后从 ERP 重新打开项目",
+ "erp_pick.all": "已从 ERP 选中：{n}",
+ "erp_pick.some": "已从 ERP 选中：{n}/{m}。不在此模型中：{k}",
+ "erp_pick.none": "ERP 的 {m} 个元素都不在此模型中",
+ "erp_pick.unkeyed": "所选内容不含模型元素，因此 ERP 不显示概算行"
 }

@@ -19,6 +19,7 @@ The ERP page of the right dock shows what is ready for the ERP, what is missing,
 
 ## tips
 - An element keeps its identity in every revision, so the ERP knows it again.
+- Selecting elements in the ERP selects them here and frames them; the status line says how many were found and how many are not in this model. Selecting here shows their estimate lines in the ERP; a selection without model elements (views, notes) says so.
 - To send, take the project for editing; if another user takes it, your changes stay saved on this computer.
 - While connected, the editor tells the ERP every 2 minutes that you are editing. Disconnecting or closing the program releases the project.
 - The link belongs to this project only. Opening another project ends it, and Save as makes a copy without a link.

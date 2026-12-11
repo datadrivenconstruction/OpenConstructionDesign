@@ -48,5 +48,9 @@
  "erp.err.imported": "Revision {n} im ERP ist ein importiertes Modell: Der Editor kann es noch nicht öffnen oder darauf veröffentlichen",
  "erp.action.download": "Download-Seite des Editors im ERP öffnen",
  "erp.action.new_link": "Neuen Link auf der ERP-Seite anfordern",
- "erp.consent.later": "Nicht verbunden. Um sich später zu verbinden, aktivieren Sie «{setting}» in den Einstellungen und öffnen Sie das Projekt erneut aus dem ERP"
+ "erp.consent.later": "Nicht verbunden. Um sich später zu verbinden, aktivieren Sie «{setting}» in den Einstellungen und öffnen Sie das Projekt erneut aus dem ERP",
+ "erp_pick.all": "Aus dem ERP ausgewählt: {n}",
+ "erp_pick.some": "Aus dem ERP ausgewählt: {n} von {m}. Nicht in diesem Modell: {k}",
+ "erp_pick.none": "Keines der {m} Elemente aus dem ERP ist in diesem Modell",
+ "erp_pick.unkeyed": "Die Auswahl enthält keine Modellelemente, daher zeigt das ERP keine Kalkulationszeilen dafür"
 }

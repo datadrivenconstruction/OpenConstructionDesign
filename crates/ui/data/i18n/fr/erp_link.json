@@ -48,5 +48,9 @@
  "erp.err.imported": "La révision {n} de l'ERP est un modèle importé : l'éditeur ne peut pas encore l'ouvrir ni publier par-dessus",
  "erp.action.download": "Ouvrir la page de téléchargement de l'éditeur dans l'ERP",
  "erp.action.new_link": "Obtenir un nouveau lien sur la page ERP",
- "erp.consent.later": "Non connecté. Pour vous connecter plus tard, activez «{setting}» dans les paramètres et rouvrez le projet depuis l'ERP"
+ "erp.consent.later": "Non connecté. Pour vous connecter plus tard, activez «{setting}» dans les paramètres et rouvrez le projet depuis l'ERP",
+ "erp_pick.all": "Sélectionnés depuis l'ERP : {n}",
+ "erp_pick.some": "Sélectionnés depuis l'ERP : {n} sur {m}. Absents de ce modèle : {k}",
+ "erp_pick.none": "Aucun des {m} éléments de l'ERP n'est dans ce modèle",
+ "erp_pick.unkeyed": "La sélection ne contient aucun élément du modèle ; l'ERP n'affiche donc aucune ligne de devis"
 }

@@ -48,5 +48,9 @@
  "erp.err.imported": "Revision {n} i ERP er en importeret model: editoren kan endnu ikke åbne den eller publicere oven på den",
  "erp.action.download": "Åbn editorens downloadside i ERP",
  "erp.action.new_link": "Hent et nyt link på ERP-siden",
- "erp.consent.later": "Ikke forbundet. For at forbinde senere skal du slå «{setting}» til i indstillingerne og åbne projektet igen fra ERP"
+ "erp.consent.later": "Ikke forbundet. For at forbinde senere skal du slå «{setting}» til i indstillingerne og åbne projektet igen fra ERP",
+ "erp_pick.all": "Valgt fra ERP: {n}",
+ "erp_pick.some": "Valgt fra ERP: {n} af {m}. Ikke i denne model: {k}",
+ "erp_pick.none": "Ingen af de {m} elementer fra ERP er i denne model",
+ "erp_pick.unkeyed": "Markeringen indeholder ingen modelelementer, så ERP viser ingen overslagslinjer for den"
 }

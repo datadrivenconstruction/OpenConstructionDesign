@@ -48,5 +48,9 @@
  "erp.err.imported": "Revize {n} v ERP je importovaný model: editor ji zatím nemůže otevřít ani na ni publikovat",
  "erp.action.download": "Otevřít stránku ke stažení editoru v ERP",
  "erp.action.new_link": "Získat nový odkaz na stránce ERP",
- "erp.consent.later": "Nepřipojeno. Pro pozdější připojení zapněte «{setting}» v nastavení a projekt znovu otevřete z ERP"
+ "erp.consent.later": "Nepřipojeno. Pro pozdější připojení zapněte «{setting}» v nastavení a projekt znovu otevřete z ERP",
+ "erp_pick.all": "Vybráno z ERP: {n}",
+ "erp_pick.some": "Vybráno z ERP: {n} z {m}. Není v tomto modelu: {k}",
+ "erp_pick.none": "Žádný z {m} prvků z ERP není v tomto modelu",
+ "erp_pick.unkeyed": "Výběr neobsahuje prvky modelu, proto ERP neukazuje žádné řádky rozpočtu"
 }

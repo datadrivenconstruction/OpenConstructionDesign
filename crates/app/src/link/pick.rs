@@ -66,6 +66,28 @@ pub fn selection_elements(ed: &Editor, info: &RowInfo) -> Vec<Value> {
         .collect()
 }
 
+/// What the editor says after the ERP selected `asked` keys and `found` of them are here.
+/// Each key counts once, however often the ERP sent it.
+pub fn picked_text(c: &ddc_ui::Catalog, found: usize, asked: usize) -> Option<String> {
+    let (n, m) = (found.to_string(), asked.to_string());
+    match (found, asked) {
+        (_, 0) => None,
+        (0, _) => Some(c.tf("erp_pick.none", &[("m", &m)])),
+        (f, a) if f >= a => Some(c.tf("erp_pick.all", &[("n", &n)])),
+        (f, a) => Some(c.tf("erp_pick.some", &[("n", &n), ("m", &m), ("k", &(a - f).to_string())])),
+    }
+}
+
+/// Keys asked, each once: the count the editor reports against.
+pub fn distinct(keys: &[String]) -> usize {
+    keys.iter().collect::<HashSet<_>>().len()
+}
+
+/// A selection with items but no element key (annotations, views): the ERP can show nothing.
+pub fn unkeyed_text(ed: &Editor, c: &ddc_ui::Catalog) -> Option<String> {
+    (!ed.selection.is_empty() && keys_of_selection(ed).is_empty()).then(|| c.t("erp_pick.unkeyed"))
+}
+
 /// Selects the elements of `keys` (unknown keys are skipped); returns how many were found.
 /// Keys not stored yet are matched by the key they will be minted with.
 pub fn select_keys(ed: &mut Editor, keys: &[String]) -> Result<usize, String> {
@@ -103,8 +125,9 @@ pub fn select_keys(ed: &mut Editor, keys: &[String]) -> Result<usize, String> {
             }
         }
     }
-    // the order the host sent
+    // the order the host sent; a key sent twice selects its element once
     found.sort_by_key(|(k, _)| keys.iter().position(|x| x == k));
+    found.dedup_by(|a, b| a.0 == b.0);
     ed.selection = found.into_iter().map(|(_, s)| s).collect();
     Ok(ed.selection.len())
 }
@@ -136,6 +159,38 @@ mod tests {
         assert_eq!(keys_of_selection(&ed), keys, "round trip in the order sent");
         assert_eq!(select_keys(&mut ed, &[]).unwrap(), 0);
         assert!(ed.selection.is_empty());
+    }
+
+    #[test]
+    fn the_erp_selection_says_how_many_were_found_and_how_many_are_missing() {
+        let mut ed = example();
+        let walls: Vec<i64> = ed.model.element_keys().unwrap().keys().filter(|(t, _)| t == "wall").map(|(_, id)| *id).take(2).collect();
+        ed.selection = walls.iter().map(|w| Sel::Wall(*w)).collect();
+        let mut keys = keys_of_selection(&ed);
+        keys.push(keys[0].clone());
+        keys.push("no/such/key".into());
+        let n = select_keys(&mut ed, &keys).unwrap();
+        assert_eq!(n, 2, "a key sent twice selects one element");
+        let asked = distinct(&keys);
+        assert_eq!(asked, 3);
+        for lang in [ddc_ui::Lang::En, ddc_ui::Lang::De, ddc_ui::Lang::Ar] {
+            let c = ddc_ui::Catalog::new(lang);
+            let some = picked_text(&c, n, asked).unwrap();
+            assert!(some.contains('2') && some.contains('3') && some.contains('1'), "{lang:?}: {some}");
+            assert!(!picked_text(&c, 0, 4).unwrap().contains("{m}"));
+            assert!(picked_text(&c, 4, 4).unwrap().contains('4'));
+            assert_eq!(picked_text(&c, 0, 0), None, "nothing asked, nothing said");
+        }
+    }
+
+    #[test]
+    fn a_selection_without_model_elements_says_the_erp_shows_nothing() {
+        let mut ed = example();
+        let c = ddc_ui::Catalog::new(ddc_ui::Lang::En);
+        assert_eq!(unkeyed_text(&ed, &c), None, "an empty selection says nothing");
+        let wall = *ed.model.element_keys().unwrap().keys().find(|(t, _)| t == "wall").map(|(_, id)| id).unwrap();
+        ed.selection = vec![Sel::Wall(wall)];
+        assert_eq!(unkeyed_text(&ed, &c), None, "a wall has its key");
     }
 
     #[test]

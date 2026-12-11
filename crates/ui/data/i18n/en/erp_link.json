@@ -48,5 +48,9 @@
  "erp.err.imported": "Revision {n} in the ERP is an imported model: the editor cannot open it or publish on top of it yet",
  "erp.action.download": "Open the editor download page in the ERP",
  "erp.action.new_link": "Get a new link on the ERP page",
- "erp.consent.later": "Not connected. To connect later, turn on “{setting}” in the settings and open the project again from the ERP"
+ "erp.consent.later": "Not connected. To connect later, turn on “{setting}” in the settings and open the project again from the ERP",
+ "erp_pick.all": "Selected from the ERP: {n}",
+ "erp_pick.some": "Selected from the ERP: {n} of {m}. Not in this model: {k}",
+ "erp_pick.none": "None of the {m} elements from the ERP is in this model",
+ "erp_pick.unkeyed": "The selection holds no model elements, so the ERP shows no estimate lines for it"
 }

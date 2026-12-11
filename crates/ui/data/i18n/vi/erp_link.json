@@ -48,5 +48,9 @@
  "erp.err.imported": "Bản sửa đổi {n} trong ERP là mô hình đã nhập: trình chỉnh sửa chưa thể mở hoặc xuất bản đè lên nó",
  "erp.action.download": "Mở trang tải xuống trình chỉnh sửa trong ERP",
  "erp.action.new_link": "Lấy liên kết mới trên trang ERP",
- "erp.consent.later": "Chưa kết nối. Để kết nối sau, bật «{setting}» trong cài đặt và mở lại dự án từ ERP"
+ "erp.consent.later": "Chưa kết nối. Để kết nối sau, bật «{setting}» trong cài đặt và mở lại dự án từ ERP",
+ "erp_pick.all": "Đã chọn từ ERP: {n}",
+ "erp_pick.some": "Đã chọn từ ERP: {n}/{m}. Không có trong mô hình này: {k}",
+ "erp_pick.none": "Không phần tử nào trong {m} phần tử từ ERP có trong mô hình này",
+ "erp_pick.unkeyed": "Vùng chọn không có phần tử mô hình nên ERP không hiển thị dòng dự toán"
 }

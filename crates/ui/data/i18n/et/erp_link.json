@@ -48,5 +48,9 @@
  "erp.err.imported": "Revisjon {n} ERP-s on imporditud mudel: redaktor ei saa seda veel avada ega selle peale avaldada",
  "erp.action.download": "Avage redaktori allalaadimise leht ERP-s",
  "erp.action.new_link": "Hankige ERP-lehelt uus link",
- "erp.consent.later": "Ühendus puudub. Hilisemaks ühendamiseks lülitage seadetes sisse «{setting}» ja avage projekt ERP-st uuesti"
+ "erp.consent.later": "Ühendus puudub. Hilisemaks ühendamiseks lülitage seadetes sisse «{setting}» ja avage projekt ERP-st uuesti",
+ "erp_pick.all": "ERP-st valitud: {n}",
+ "erp_pick.some": "ERP-st valitud: {n}/{m}. Selles mudelis pole: {k}",
+ "erp_pick.none": "Ükski ERP-i {m} elemendist pole selles mudelis",
+ "erp_pick.unkeyed": "Valikus pole mudeli elemente, seega ERP ei näita sellele eelarveridu"
 }
