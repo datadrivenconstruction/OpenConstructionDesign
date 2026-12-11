@@ -322,9 +322,29 @@ fn rename_type(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Option<Done>, Str
     super::modify_cmds::add_op(c, a, cx, PlanOp::Tool(act)).map(Some)
 }
 
+/// `update_elements` on one level ref setting its name or elevation: the `edit_level` call.
+fn level_update(a: &J) -> Option<J> {
+    let refs = a["target"]["refs"].as_array()?;
+    let [r] = &refs[..] else { return None };
+    let r = r.as_str()?.trim();
+    r.strip_prefix("level:")?;
+    let set = a["set"].as_object()?;
+    if set.is_empty() || !set.keys().all(|k| k == "name" || k == "elevation") {
+        return None;
+    }
+    let mut out = json!({"level": r, "title": a["title"].as_str().unwrap_or("Edit level"), "why": a["why"]});
+    for (k, v) in set {
+        out[k.as_str()] = v.clone();
+    }
+    Some(out)
+}
+
 fn update_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     if let Some(done) = rename_type(c, a, cx)? {
         return Ok(done);
+    }
+    if let Some(args) = level_update(a) {
+        return super::modify_cmds::edit_level(c, &args, cx);
     }
     let target = target_of(c, &a["target"])?;
     let set_arg = a["set"].as_object().ok_or("set must be an object")?;

@@ -405,6 +405,15 @@ fn elem_describe_on_a_level_names_it_and_edit_level() {
 }
 
 #[test]
+fn update_elements_on_a_level_renames_it_as_edit_level_does() {
+    // UQ rename_upper: update_elements {target: {refs: [level:N]}, set: {name}} was refused
+    let mut fx = house();
+    let up = fx.upper;
+    ok(&mut fx.ed, vec![("update_elements", json!({"title": "Rename", "target": refs(&[r("level", up)]), "set": {"name": "First floor"}}))]);
+    assert_eq!(s(&fx.ed, &format!("SELECT name FROM level WHERE id={up}")), "First floor");
+}
+
+#[test]
 fn renaming_a_level_to_a_name_in_use_is_refused() {
     let mut fx = house();
     let name = s(&fx.ed, &format!("SELECT name FROM level WHERE id={}", fx.ground));
