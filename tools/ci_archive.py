@@ -42,7 +42,7 @@ CRATE_MIN = {
 }
 # group: (build job title, crates for `build`, shards); `<crate>!` runs in the build job
 GROUPS = {
-    "app": ("build ddc-app", "ddc-app", 7),
+    "app": ("build ddc-app", "ddc-app", 8),
     # ddc-cli builds and tests in its own job beside the app build, which it no longer lengthens
     "cli": ("test ddc-cli", "ddc-cli!", 0),
     # link adds the elements.parquet writer and the contract check to the run of ddc-io
