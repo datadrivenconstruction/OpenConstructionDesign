@@ -265,3 +265,20 @@ fn a_hangar_is_generated_with_its_outfit_and_applied() {
     let n: i64 = ed.model.sql().query_row(cranes, [], |r| r.get(0)).unwrap();
     assert_eq!(n, 1, "the overhead crane on the runway");
 }
+
+#[test]
+fn a_brace_takes_a_member_type_made_earlier_in_the_plan() {
+    // UQ steel_portal_hall: brace type member_type:n4 failed as "no catalog section"
+    let (mut ed, _, _, _) = gazebo();
+    let (mut s, p) = run(
+        &mut ed,
+        vec![
+            tool("create_elements", json!({"title": "Type", "cat": "member_type", "items": [{"name": "Brace CHS", "material": "Steel", "shape": "pipe 0.1143 0.005"}]})),
+            tool("create_elements", json!({"title": "Brace", "cat": "brace", "items": [{"a": [0, 0, 0], "b": [3, 0, 3], "type": "member_type:n1"}]})),
+        ],
+    );
+    let r = tool_results(&p);
+    assert!(r.iter().all(|x| !x.1), "{r:?}");
+    apply_and_check(&mut s, &mut ed);
+    assert_eq!(count(&ed.model, "brace"), 1);
+}
