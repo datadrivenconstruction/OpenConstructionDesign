@@ -48,5 +48,11 @@
  "erp.err.imported": "Az ERP {n}. revíziója importált modell: a szerkesztő egyelőre nem tudja megnyitni, és nem tud rá publikálni",
  "erp.action.download": "Nyissa meg a szerkesztő letöltési oldalát az ERP-ben",
  "erp.action.new_link": "Kérjen új hivatkozást az ERP oldalon",
- "erp.consent.later": "Nincs csatlakoztatva. Későbbi csatlakozáshoz kapcsolja be a «{setting}» beállítást, és nyissa meg újra a projektet az ERP-ből"
+ "erp.consent.later": "Nincs csatlakoztatva. Későbbi csatlakozáshoz kapcsolja be a «{setting}» beállítást, és nyissa meg újra a projektet az ERP-ből",
+ "erp.last.sent": "Elküldve: {when}",
+ "erp.last.sent_by": "Elküldve: {when}, küldő: {name}",
+ "erp.last.decided": "Döntés: {when}",
+ "erp.last.comment": "ERP megjegyzés: {text}",
+ "erp.last.check": "Állapot lekérése",
+ "erp.last.check_tip": "Megkérdezi az ERP-t, hogy elfogadták-e az utolsó revíziót. Semmi sem kerül elküldésre, zárolás nem történik"
 }

@@ -13,6 +13,8 @@ La página ERP del panel derecho muestra qué está listo para el ERP, qué falt
 4. «Cambiado desde el último envío» enumera los elementos añadidos, cambiados y eliminados respecto al último paquete guardado en este equipo.
 5. Para conectar, abra el proyecto desde el ERP o abra el archivo `.ddclink` que descargó allí. El editor pregunta primero y guarda la clave de acceso en el almacén de claves del sistema.
 6. «Revisar antes de enviar» muestra exactamente qué se envía: la lista de elementos con cantidades y materiales, el archivo del modelo con su geometría 3D y los cambios desde la última revisión con su nota. No se envía nada hasta que pulse Enviar y confirme.
+7. Publicar lleva tres clics: el botón ERP del panel derecho, «Revisar antes de enviar» y Enviar. Si el modelo aún no se comprobó, o cambió desde entonces, Revisar lo comprueba primero y abre la lista cuando la comprobación termina sin errores.
+8. Bajo el nombre del proyecto la página muestra la última revisión: pendiente de aceptación, aceptada o rechazada, cuándo y quién la envió, cuándo se decidió y el comentario del ERP. «Consultar estado» vuelve a preguntar al ERP; no se envía nada y el bloqueo no cambia. El ERP identifica a quien decide solo por un id de cuenta, así que el editor no muestra su nombre.
 
 ## keys
 - `Ctrl+Alt+E` - la página ERP

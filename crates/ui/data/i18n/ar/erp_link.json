@@ -48,5 +48,11 @@
  "erp.err.imported": "المراجعة {n} في ERP نموذج مستورد: لا يستطيع المحرر فتحها أو النشر فوقها بعد",
  "erp.action.download": "افتح صفحة تنزيل المحرر في ERP",
  "erp.action.new_link": "احصل على رابط جديد من صفحة ERP",
- "erp.consent.later": "غير متصل. للاتصال لاحقًا، فعّل «{setting}» في الإعدادات وافتح المشروع مرة أخرى من ERP"
+ "erp.consent.later": "غير متصل. للاتصال لاحقًا، فعّل «{setting}» في الإعدادات وافتح المشروع مرة أخرى من ERP",
+ "erp.last.sent": "أُرسلت {when}",
+ "erp.last.sent_by": "أُرسلت {when} بواسطة {name}",
+ "erp.last.decided": "تقرر {when}",
+ "erp.last.comment": "تعليق ERP: {text}",
+ "erp.last.check": "التحقق من الحالة",
+ "erp.last.check_tip": "يسأل ERP هل قُبلت آخر مراجعة. لا يُرسل شيء ولا يُقفل المشروع"
 }

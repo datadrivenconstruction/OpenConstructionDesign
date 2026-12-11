@@ -48,5 +48,11 @@
  "erp.err.imported": "Revisjon {n} ERP-s on imporditud mudel: redaktor ei saa seda veel avada ega selle peale avaldada",
  "erp.action.download": "Avage redaktori allalaadimise leht ERP-s",
  "erp.action.new_link": "Hankige ERP-lehelt uus link",
- "erp.consent.later": "Ühendus puudub. Hilisemaks ühendamiseks lülitage seadetes sisse «{setting}» ja avage projekt ERP-st uuesti"
+ "erp.consent.later": "Ühendus puudub. Hilisemaks ühendamiseks lülitage seadetes sisse «{setting}» ja avage projekt ERP-st uuesti",
+ "erp.last.sent": "Saadetud {when}",
+ "erp.last.sent_by": "Saatis {name} {when}",
+ "erp.last.decided": "Otsustatud {when}",
+ "erp.last.comment": "ERP kommentaar: {text}",
+ "erp.last.check": "Kontrolli olekut",
+ "erp.last.check_tip": "Küsib ERP-lt, kas viimane redaktsioon võeti vastu. Midagi ei saadeta ega lukustata"
 }

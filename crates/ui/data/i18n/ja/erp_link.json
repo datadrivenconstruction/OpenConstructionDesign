@@ -48,5 +48,11 @@
  "erp.err.imported": "ERP のリビジョン {n} はインポートされたモデルのため、エディターでは開くことも、その上に公開することもまだできません",
  "erp.action.download": "ERP でエディターのダウンロードページを開く",
  "erp.action.new_link": "ERP ページで新しいリンクを取得する",
- "erp.consent.later": "未接続です。後で接続するには、設定で「{setting}」をオンにし、ERP からプロジェクトを開き直してください"
+ "erp.consent.later": "未接続です。後で接続するには、設定で「{setting}」をオンにし、ERP からプロジェクトを開き直してください",
+ "erp.last.sent": "送信日時 {when}",
+ "erp.last.sent_by": "送信日時 {when}（送信者 {name}）",
+ "erp.last.decided": "判定日時 {when}",
+ "erp.last.comment": "ERP のコメント: {text}",
+ "erp.last.check": "状態を確認",
+ "erp.last.check_tip": "最後のリビジョンが承認されたかを ERP に問い合わせます。何も送信せず、ロックも取りません"
 }

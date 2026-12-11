@@ -80,6 +80,11 @@ pub struct RevisionView {
     pub package_sha256: String,
     pub package_bytes: u64,
     pub created_at: String,
+    /// When a manager accepted or refused it (contract: `decided_at`, `decision_comment`).
+    #[serde(default)]
+    pub decided_at: Option<String>,
+    #[serde(default)]
+    pub decision_comment: Option<String>,
     pub manifest: Value,
 }
 

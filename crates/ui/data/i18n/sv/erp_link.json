@@ -48,5 +48,11 @@
  "erp.err.imported": "Revision {n} i ERP är en importerad modell: editorn kan ännu inte öppna den eller publicera ovanpå den",
  "erp.action.download": "Öppna editorns nedladdningssida i ERP",
  "erp.action.new_link": "Hämta en ny länk från ERP-sidan",
- "erp.consent.later": "Inte ansluten. För att ansluta senare, aktivera «{setting}» i inställningarna och öppna projektet igen från ERP"
+ "erp.consent.later": "Inte ansluten. För att ansluta senare, aktivera «{setting}» i inställningarna och öppna projektet igen från ERP",
+ "erp.last.sent": "Skickad {when}",
+ "erp.last.sent_by": "Skickad {when} av {name}",
+ "erp.last.decided": "Beslutad {when}",
+ "erp.last.comment": "Kommentar från ERP: {text}",
+ "erp.last.check": "Kontrollera status",
+ "erp.last.check_tip": "Frågar ERP om den senaste revisionen har godkänts. Inget skickas och projektet låses inte"
 }

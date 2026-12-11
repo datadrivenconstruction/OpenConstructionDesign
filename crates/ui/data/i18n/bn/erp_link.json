@@ -48,5 +48,11 @@
  "erp.err.imported": "ERP-তে রিভিশন {n} একটি আমদানি করা মডেল: এডিটর এখনও এটি খুলতে বা এর উপর প্রকাশ করতে পারে না",
  "erp.action.download": "ERP-তে এডিটর ডাউনলোড পৃষ্ঠা খুলুন",
  "erp.action.new_link": "ERP পৃষ্ঠায় নতুন লিংক নিন",
- "erp.consent.later": "সংযুক্ত নয়। পরে সংযোগ করতে সেটিংসে «{setting}» চালু করুন এবং ERP থেকে প্রজেক্টটি আবার খুলুন"
+ "erp.consent.later": "সংযুক্ত নয়। পরে সংযোগ করতে সেটিংসে «{setting}» চালু করুন এবং ERP থেকে প্রজেক্টটি আবার খুলুন",
+ "erp.last.sent": "পাঠানো হয়েছে {when}",
+ "erp.last.sent_by": "{name} পাঠিয়েছেন {when}",
+ "erp.last.decided": "সিদ্ধান্ত {when}",
+ "erp.last.comment": "ERP মন্তব্য: {text}",
+ "erp.last.check": "অবস্থা দেখুন",
+ "erp.last.check_tip": "শেষ সংশোধনটি গৃহীত হয়েছে কিনা ERP-কে জিজ্ঞাসা করে। কিছু পাঠানো হয় না, লক নেওয়া হয় না"
 }

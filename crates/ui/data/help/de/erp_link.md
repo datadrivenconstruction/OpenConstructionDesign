@@ -13,6 +13,8 @@ Die ERP-Seite im rechten Dock zeigt, was für das ERP bereit ist, was fehlt, was
 4. „Seit dem letzten Senden geändert“ listet hinzugefügte, geänderte und entfernte Elemente im Vergleich zum letzten auf diesem Computer gespeicherten Paket.
 5. Zum Verbinden öffnen Sie das Projekt aus dem ERP oder die dort heruntergeladene `.ddclink`-Datei. Der Editor fragt zuerst nach und legt den Zugriffsschlüssel im Schlüsselspeicher des Systems ab.
 6. „Vor dem Senden prüfen“ zeigt genau, was gesendet wird: die Elementliste mit Mengen und Materialien, die Modelldatei mit ihrer 3D-Geometrie und die Änderungen seit der letzten Revision mit Ihrer Notiz. Es wird nichts gesendet, bis Sie Senden drücken und bestätigen.
+7. Veröffentlichen braucht drei Klicks: die ERP-Schaltfläche im rechten Dock, „Vor dem Senden prüfen“ und Senden. Ist das Modell noch nicht geprüft oder seitdem geändert, prüft der Klick es zuerst und öffnet die Liste, sobald die Prüfung ohne Fehler endet.
+8. Unter dem Projektnamen zeigt die Seite die letzte Revision: wartet auf Annahme, angenommen oder abgelehnt, wann und von wem sie gesendet wurde, wann entschieden wurde und den Kommentar des ERP. „Status prüfen“ fragt das ERP erneut; nichts wird gesendet und die Sperre bleibt unberührt. Das ERP nennt den Entscheider nur mit einer Konto-ID, daher zeigt der Editor keinen Namen dafür.
 
 ## keys
 - `Ctrl+Alt+E` - die ERP-Seite

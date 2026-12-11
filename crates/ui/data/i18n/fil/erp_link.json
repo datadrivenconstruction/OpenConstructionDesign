@@ -48,5 +48,11 @@
  "erp.err.imported": "Ang revision {n} sa ERP ay na-import na modelo: hindi pa ito mabubuksan o mapa-publish ng editor",
  "erp.action.download": "Buksan ang pahina ng pag-download ng editor sa ERP",
  "erp.action.new_link": "Kumuha ng bagong link sa pahina ng ERP",
- "erp.consent.later": "Hindi nakakonekta. Para kumonekta sa ibang pagkakataon, i-on ang «{setting}» sa mga setting at buksan muli ang proyekto mula sa ERP"
+ "erp.consent.later": "Hindi nakakonekta. Para kumonekta sa ibang pagkakataon, i-on ang «{setting}» sa mga setting at buksan muli ang proyekto mula sa ERP",
+ "erp.last.sent": "Naipadala {when}",
+ "erp.last.sent_by": "Ipinadala ni {name} {when}",
+ "erp.last.decided": "Napagpasyahan {when}",
+ "erp.last.comment": "Komento ng ERP: {text}",
+ "erp.last.check": "Tingnan ang status",
+ "erp.last.check_tip": "Tinatanong ang ERP kung tinanggap ang huling rebisyon. Walang ipinapadala at walang lock na kinukuha"
 }

@@ -53,6 +53,8 @@ pub struct State {
     pub(crate) serialised_on: Option<std::thread::ThreadId>,
     /// The list of what goes is open: the first of the two presses.
     pub review: bool,
+    /// Review was pressed before a fresh check: the list opens when the check it started ends.
+    pub review_next: bool,
     /// Presses on "Show more": each adds `page::ROWS` rows.
     pub more: usize,
     /// The page did its automatic check for this model file.
@@ -130,6 +132,17 @@ fn h_check(a: &mut EditorApp) {
 pub fn register(a: &mut EditorApp) {
     a.register_command(CMD_PANEL, h_panel);
     a.register_command(CMD_CHECK, h_check);
+}
+
+/// The Review press of the page, for tests from the link side.
+#[cfg(test)]
+pub(crate) fn press_review(a: &mut EditorApp) {
+    page::run(a, page::Act::Review);
+}
+
+#[cfg(test)]
+pub(crate) fn send_reason(a: &EditorApp) -> Option<String> {
+    page::send_block(a)
 }
 
 /// Title and stage of the check in the task card.
@@ -240,6 +253,7 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
         Poll::Failed(e) => Err(e),
         Poll::Cancelled => {
             a.erp_page.job = None;
+            a.erp_page.review_next = false;
             a.erp_page.next = None;
             a.ed.status = Some(a.sh.cat.t("job.cancelled"));
             return;
@@ -252,12 +266,18 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
             a.erp_page.at = a.erp_page.next.take();
             a.erp_page.now = stand(&a.ed.model);
             a.erp_page.changed = o.changed;
+            if std::mem::take(&mut a.erp_page.review_next) {
+                a.erp_page.review = page::send_block(a).is_none();
+            }
             #[cfg(test)]
             {
                 a.erp_page.serialised_on = o.serialised_on;
             }
         }
-        Err(e) => a.erp_page.failed = Some(e),
+        Err(e) => {
+            a.erp_page.review_next = false;
+            a.erp_page.failed = Some(e);
+        }
     }
 }
 

@@ -48,5 +48,11 @@
  "erp.err.imported": "ERP 中的修订 {n} 是导入的模型：编辑器暂时无法打开它或在其上发布",
  "erp.action.download": "在 ERP 中打开编辑器下载页面",
  "erp.action.new_link": "在 ERP 页面获取新链接",
- "erp.consent.later": "未连接。稍后连接时，请在设置中开启「{setting}」，然后从 ERP 重新打开项目"
+ "erp.consent.later": "未连接。稍后连接时，请在设置中开启「{setting}」，然后从 ERP 重新打开项目",
+ "erp.last.sent": "发送于 {when}",
+ "erp.last.sent_by": "{name} 发送于 {when}",
+ "erp.last.decided": "决定于 {when}",
+ "erp.last.comment": "ERP 意见：{text}",
+ "erp.last.check": "查看状态",
+ "erp.last.check_tip": "向 ERP 询问最后一个修订是否已被接受。不发送任何内容，也不锁定项目"
 }

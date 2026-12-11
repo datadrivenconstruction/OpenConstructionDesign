@@ -48,5 +48,11 @@
  "erp.err.imported": "Revisi {n} di ERP adalah model yang diimpor: editor belum dapat membukanya atau mempublikasikan di atasnya",
  "erp.action.download": "Buka halaman unduhan editor di ERP",
  "erp.action.new_link": "Dapatkan tautan baru di halaman ERP",
- "erp.consent.later": "Belum terhubung. Untuk menghubungkan nanti, aktifkan «{setting}» di pengaturan lalu buka kembali proyek dari ERP"
+ "erp.consent.later": "Belum terhubung. Untuk menghubungkan nanti, aktifkan «{setting}» di pengaturan lalu buka kembali proyek dari ERP",
+ "erp.last.sent": "Dikirim {when}",
+ "erp.last.sent_by": "Dikirim {when} oleh {name}",
+ "erp.last.decided": "Diputuskan {when}",
+ "erp.last.comment": "Komentar ERP: {text}",
+ "erp.last.check": "Periksa status",
+ "erp.last.check_tip": "Menanyakan ke ERP apakah revisi terakhir diterima. Tidak ada yang dikirim dan proyek tidak dikunci"
 }

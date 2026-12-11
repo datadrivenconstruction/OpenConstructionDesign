@@ -22,6 +22,8 @@ enum Done {
     Opened(Result<Opened, Fail>),
     Resumed(Result<Session, Fail>),
     Published(Result<RevisionView, Fail>),
+    /// The context read again and the newest revision it names.
+    Status(Result<(ddc_link::Context, Option<RevisionView>), Fail>),
 }
 
 struct Job {
@@ -322,6 +324,37 @@ fn start_publish(a: &mut EditorApp) {
     spawn(a, move |p| Done::Published(job.run(p)));
 }
 
+/// "Check status": reads the context and the newest revision again. Nothing is sent, no lock is taken.
+pub(crate) fn check_status(a: &mut EditorApp) {
+    if busy(a) || !ours(a) {
+        return;
+    }
+    let Some(s) = &a.erp.session else { return };
+    let (client, project) = (s.linked.client.clone(), s.linked.project_id.clone());
+    spawn(a, move |p| {
+        p("tip");
+        let read = || -> Result<_, Fail> {
+            let ctx = client.context(&project)?;
+            let rev = match &ctx.latest_revision {
+                Some(l) => Some(client.revision(&l.revision_id)?),
+                None => None,
+            };
+            Ok((ctx, rev))
+        };
+        Done::Status(read())
+    });
+}
+
+/// The last package as the page shows it: the fullest view this session has.
+pub(crate) fn last_of(s: &Session) -> Option<super::last::Last> {
+    let newest = s.ctx.latest_revision.as_ref();
+    match &s.revision {
+        // a newer one sent from elsewhere wins over the one this editor knows in full
+        Some(r) if newest.is_none_or(|l| l.number <= r.number) => Some(super::last::Last::of(r)),
+        _ => newest.map(super::last::Last::latest),
+    }
+}
+
 /// What the user reads for a failure: the link errors that ask for an action have their own text.
 fn fail_text(c: &ddc_ui::i18n::Catalog, base: Option<&str>, f: &Fail) -> String {
     match f {
@@ -437,6 +470,15 @@ fn poll(a: &mut EditorApp, ctx: &egui::Context) {
                 Err(e) => fail(a, &e),
             }
         }
+        Done::Status(Ok((ctx, rev))) => {
+            if let Some(s) = a.erp.session.as_mut().filter(|s| s.linked.project_id == ctx.project.id) {
+                s.ctx = ctx;
+                if rev.is_some() {
+                    s.revision = rev;
+                }
+            }
+        }
+        Done::Status(Err(e)) => fail(a, &e),
     }
 }
 
@@ -556,6 +598,7 @@ fn level_color(th: &ddc_ui::Theme, l: Level) -> egui::Color32 {
 #[derive(Default)]
 struct Clicks {
     relock: bool,
+    status: bool,
     close: bool,
     connect: bool,
 }
@@ -621,22 +664,20 @@ pub(crate) fn section(a: &mut EditorApp, ui: &mut egui::Ui) {
     let mut k = Clicks::default();
     let c = &a.sh.cat;
     if let Some(s) = &a.erp.session {
-        let latest = s
-            .revision
-            .as_ref()
-            .map(|r| (r.number, r.status.clone()))
-            .or_else(|| s.ctx.latest_revision.as_ref().map(|r| (r.number, r.status.clone())));
-        let rev = match latest {
-            Some((n, st)) => {
-                let st = c.t(&format!("erp.status.{st}"));
-                c.tf("erp.revision", &[("n", &n.to_string()), ("status", &st)])
-            }
-            None => c.t("erp.revision.none"),
-        };
+        let last = last_of(s);
         let name = &s.ctx.project.name;
         let r = ui.add(egui::Label::new(th.rich(ddc_ui::theme::Role::BodyStrong, name)).truncate());
         crate::ui_kit::user_text_tip(r, name, name.as_str());
-        crate::erp_panel::page::say(ui, &th, ddc_ui::theme::Role::Body, &rev, None);
+        match &last {
+            Some(l) => {
+                let col = level_color(&th, super::last::level(&l.status));
+                for (i, t) in super::last::lines(c, l).iter().enumerate() {
+                    let (role, col) = if i == 0 { (ddc_ui::theme::Role::Body, Some(col)) } else { (ddc_ui::theme::Role::Caption, Some(th.c("text.secondary"))) };
+                    crate::erp_panel::page::say(ui, &th, role, t, col);
+                }
+            }
+            None => crate::erp_panel::page::say(ui, &th, ddc_ui::theme::Role::Body, &c.t("erp.revision.none"), None),
+        }
         let (lv, lt) = lock_line(a, s);
         crate::erp_panel::page::say(ui, &th, ddc_ui::theme::Role::Body, &lt, Some(level_color(&th, lv)));
         crate::erp_panel::page::say(ui, &th, ddc_ui::theme::Role::Caption, &s.linked.erp.base, Some(th.c("text.secondary")));
@@ -650,6 +691,9 @@ pub(crate) fn section(a: &mut EditorApp, ui: &mut egui::Ui) {
             if s.lock() == LockView::Lost && step.is_none() {
                 k.relock = crate::ui_kit::secondary_button(ui, c.t("erp.lock.retake")).clicked();
             }
+            let (label, tip, busy) = (c.t("erp.last.check"), c.t("erp.last.check_tip"), c.t("erp.busy"));
+            let r = ui.add_enabled_ui(step.is_none(), |ui| ddc_ui::widgets::Button::secondary(&label).tooltip(&tip, "").show(ui, &th)).inner;
+            k.status = r.on_disabled_hover_text(busy).clicked();
             k.close = step.is_none() && crate::ui_kit::secondary_button(ui, c.t("erp.disconnect")).clicked();
         });
     } else if let Some(w) = &a.erp.offer {
@@ -681,6 +725,9 @@ pub(crate) fn section(a: &mut EditorApp, ui: &mut egui::Ui) {
                 clear_status(a);
             }
         }
+    }
+    if k.status {
+        check_status(a);
     }
     if k.connect {
         if let Some(w) = a.erp.offer.clone() {

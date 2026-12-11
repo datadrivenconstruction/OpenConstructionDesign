@@ -48,5 +48,11 @@
  "erp.err.imported": "Revisio {n} ERP:ssä on tuotu malli: editori ei vielä pysty avaamaan sitä tai julkaisemaan sen päälle",
  "erp.action.download": "Avaa editorin lataussivu ERP:ssä",
  "erp.action.new_link": "Hae uusi linkki ERP-sivulta",
- "erp.consent.later": "Ei yhdistetty. Yhdistä myöhemmin kytkemällä «{setting}» päälle asetuksissa ja avaa projekti uudelleen ERP:stä"
+ "erp.consent.later": "Ei yhdistetty. Yhdistä myöhemmin kytkemällä «{setting}» päälle asetuksissa ja avaa projekti uudelleen ERP:stä",
+ "erp.last.sent": "Lähetetty {when}",
+ "erp.last.sent_by": "Lähettänyt {name} {when}",
+ "erp.last.decided": "Päätetty {when}",
+ "erp.last.comment": "ERP:n kommentti: {text}",
+ "erp.last.check": "Tarkista tila",
+ "erp.last.check_tip": "Kysyy ERP:ltä, hyväksyttiinkö viimeisin revisio. Mitään ei lähetetä eikä projektia lukita"
 }

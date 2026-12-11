@@ -48,5 +48,11 @@
  "erp.err.imported": "Revision {n} in the ERP is an imported model: the editor cannot open it or publish on top of it yet",
  "erp.action.download": "Open the editor download page in the ERP",
  "erp.action.new_link": "Get a new link on the ERP page",
- "erp.consent.later": "Not connected. To connect later, turn on “{setting}” in the settings and open the project again from the ERP"
+ "erp.consent.later": "Not connected. To connect later, turn on “{setting}” in the settings and open the project again from the ERP",
+ "erp.last.sent": "Sent {when}",
+ "erp.last.sent_by": "Sent {when} by {name}",
+ "erp.last.decided": "Decided {when}",
+ "erp.last.comment": "ERP comment: {text}",
+ "erp.last.check": "Check status",
+ "erp.last.check_tip": "Asks the ERP whether the last revision was accepted. Nothing is sent and no lock is taken"
 }
