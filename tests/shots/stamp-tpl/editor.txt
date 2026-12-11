@@ -15,7 +15,7 @@ shot editor-bottom.png
 tap 738,723
 frames 4
 shot use-on.png
-tap 738,751
+tap 738,782
 frames 4
 shot use-on-picked.png
 tap 894,796
