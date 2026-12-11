@@ -13,6 +13,8 @@ key escape
 area-sheet
 frames 12
 shot 3-sheet-schedule.png
+reset
+area-demo
 area-sheet print
 frames 12
 shot 4-sheet-print.png
