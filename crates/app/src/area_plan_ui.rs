@@ -244,10 +244,10 @@ mod tests {
     fn the_room_properties_give_the_category_in_one_undo_step() {
         crate::ops_exec::link();
         let (mut ed, room) = crate::editor::area_plan::tests::boxed();
-        let undo0 = ed.undo.len();
+        let undo0 = ed.undo_depth();
         ed.set_rooms_category(&[room], Some(Din277::Tf)).unwrap();
         assert_eq!(ed.model.area_category(room).unwrap(), Some(Din277::Tf));
-        assert_eq!(ed.undo.len(), undo0 + 1);
+        assert_eq!(ed.undo_depth(), undo0 + 1);
         ed.undo();
         assert_eq!(ed.model.area_category(room).unwrap(), None);
         assert_eq!(code(Din277::Nuf3), "NUF 3");
