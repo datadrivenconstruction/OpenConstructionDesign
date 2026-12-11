@@ -56,11 +56,11 @@ Every interactive command is one row below, with one of these kinds.
 | `ann.measure_area` | api | `measure_save:area` | view measure tool; saves an area |
 | `ann.measure_distance` | api | `measure_save:distance` | view measure tool; saves a distance |
 | `ann.measure_gap` | api | `measure_save:clear` | view measure tool; saves a clearance |
-| `ann.number` | gap | `m.set_mark` | assigns element mark numbers |
+| `ann.number` | api | `elem_set:opening.mark` | assigns door/window numbers (rooms: elem_set room.number) |
 | `ann.region` | api | `create_elements:anno` | filled region annotation |
 | `ann.spot_coord` | api | `create_elements:anno` | spot coordinate annotation |
 | `ann.spot_elev` | api | `create_elements:anno` | spot elevation annotation |
-| `ann.tag` | gap | `m.tag_element` | tags element |
+| `ann.tag` | api | `create_elements:dim.tag` | tags a door, window, room, wall or comp |
 | `ann.tag_all` | api | `annotate_plans` | tags all elements by category |
 | `ann.text` | api | `create_elements:anno` | text note annotation |
 | `app.ctx_tips` | session |  | toggles contextual tips |
@@ -95,9 +95,9 @@ Every interactive command is one row below, with one of these kinds.
 | `arch.ramp` | api | `create_elements:ramp` | ramp by path |
 | `arch.refplane` | api | `create_elements:ref_plane` | reference plane |
 | `arch.roof` | api | `create_elements:roof` | roof by loop |
-| `arch.roof_barrel` | gap | `m.add_barrel_roof` | barrel roof dialog |
+| `arch.roof_barrel` | api | `create_elements:roof.vault` | barrel roof: a vault, then elem_set roof.arcs |
 | `arch.roof_edges` | dialog |  | roof edge elements list/properties |
-| `arch.roof_extrusion` | gap | `m.add_roof` | roof by extrusion over wall |
+| `arch.roof_extrusion` | api | `create_elements:roof.vault` | roof by extrusion of a profile along a span |
 | `arch.roof_gable` | api | `elem_set:roof.form` | applies gable preset to roof (form gable) |
 | `arch.roof_gambrel` | api | `elem_set:roof.form` | applies gambrel preset to roof (form gambrel) |
 | `arch.roof_hip` | api | `elem_set:roof.form` | applies hip preset to roof (form hip) |
