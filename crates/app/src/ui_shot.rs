@@ -24,6 +24,7 @@
 //!   ai-demo chat|build|steps|grow|ask|ask-long|stream|error|empty|restored|cost-warn|cost-stop  a scripted conversation in the AI panel (no network)
 //!   ai-state after-clean|after-error|after-remarks|meter|details|cost-settings|cost-edit|settings-simple|settings-local|settings-advanced  a state of the finished demo turn (after `ai-apply` for after-*)
 //!   task-demo open|export  a long task in progress: the loading window of an IFC open, or the export card
+//!   ai-ask just_do|balanced|ask_more[:pin]  the AI ask level (`:pin` keeps it for the project)
 //!   frames N          passes before each shot     shot out.png    write the frame
 //!   onboard STEP      the first-start wizard on that step (0-based)
 //!   sheet-demo canvas|active|print|props|sets     demo sheets with a title block
@@ -103,6 +104,7 @@ const ACTIONS: &[&str] = &[
     "ai-demo",
     "ai-state",
     "task-demo",
+    "ai-ask",
     "select-room",
     "click-demo",
     "focus",
@@ -735,6 +737,7 @@ pub fn run(
             }
             "ui-mode" => app.prefs.ui_mode = s.arg.clone(),
             "focus" => r.ctx.memory_mut(|m| m.request_focus(crate::shell::ui_mode::click_bar::field_id(&s.arg))),
+            "ai-ask" => crate::ai::ui::demo::ask(&mut app, &s.arg).map_err(|e| err(&e))?,
             "select-room" => {
                 let id = app
                     .ed
