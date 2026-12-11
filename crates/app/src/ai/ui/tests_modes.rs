@@ -363,7 +363,14 @@ fn the_ai_modes_come_first_in_the_view_tab_bar() {
             .iter()
             .map(|m| in_bar(&cat.t(m.label_key())).unwrap_or_else(|| panic!("{lang:?} {m:?}: no tab")))
             .collect();
-        let d3 = in_bar(&cat.t("tabs.view3d")).unwrap_or_else(|| panic!("{lang:?}: no 3D tab"));
+        // view tabs are painted text, not controls: the lowest "3D" of the window top is theirs
+        let d3 = p
+            .spans
+            .iter()
+            .filter(|(t, r)| *t == cat.t("tabs.view3d") && r.top() < SIZES[1].1 / 3.0)
+            .max_by(|a, b| a.1.top().total_cmp(&b.1.top()))
+            .map(|(_, r)| *r)
+            .unwrap_or_else(|| panic!("{lang:?}: no 3D tab"));
         assert!((d3.center().y - modes[0].center().y).abs() < 2.0, "{lang:?}: 3D tab {d3:?} not in the mode bar");
         let last = modes.iter().map(|r| r.right()).fold(f32::MIN, f32::max);
         assert!(d3.left() >= last, "{lang:?}: 3D tab {d3:?} before the AI modes ending at {last}");
