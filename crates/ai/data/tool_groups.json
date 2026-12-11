@@ -58,7 +58,9 @@
     {"name": "groups", "on_demand": true, "about": "element groups: list, create, place, ungroup, change members, delete",
      "tools": ["list_groups", "edit_groups"]},
     {"name": "links", "on_demand": true, "about": "outline edges of floors, roofs, ceilings and shafts that follow walls: list, link, unlink, accept lost",
-     "tools": ["list_boundary_links", "edit_boundary_links"]}
+     "tools": ["list_boundary_links", "edit_boundary_links"]},
+    {"name": "tags", "on_demand": true, "about": "a tag on single elements, door, window and room marks numbered in order",
+     "tools": ["tag_elements"]}
   ],
   "intents": [
     {"groups": ["station"], "words": ["metro", "subway", "underground station", "station box", "platform", "concourse",

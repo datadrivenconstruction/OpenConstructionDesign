@@ -40,5 +40,6 @@
  "api.cmd.create_section": "沿线创建剖面视图",
  "api.cmd.create_views": "创建各方位立面图或复制图纸",
  "api.cmd.edit_groups": "创建、放置、解组、更改或删除构件组",
- "api.cmd.edit_boundary_links": "让楼板、屋顶、天花或竖井轮廓边跟随墙，或解除跟随"
+ "api.cmd.edit_boundary_links": "让楼板、屋顶、天花或竖井轮廓边跟随墙，或解除跟随",
+ "api.cmd.tag_elements": "为构件添加标记，或按顺序为门、窗和房间编号"
 }

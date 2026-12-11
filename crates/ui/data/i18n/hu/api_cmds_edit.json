@@ -40,5 +40,6 @@
  "api.cmd.create_section": "Metszetnézet létrehozása egy vonal mentén",
  "api.cmd.create_views": "Égtájak szerinti homlokzatok vagy egy lap másolatának létrehozása",
  "api.cmd.edit_groups": "Elemcsoportok létrehozása, elhelyezése, bontása, módosítása vagy törlése",
- "api.cmd.edit_boundary_links": "Födém, tető, álmennyezet vagy akna körvonalélei kövessék a falakat, vagy legyenek szabadok"
+ "api.cmd.edit_boundary_links": "Födém, tető, álmennyezet vagy akna körvonalélei kövessék a falakat, vagy legyenek szabadok",
+ "api.cmd.tag_elements": "Elemek címkézése vagy ajtó-, ablak- és helyiségjelek sorszámozása"
 }
