@@ -482,3 +482,56 @@ fn a_room_program_that_cannot_hold_its_neighbours_is_refused() {
     assert!(reply.to_string().contains("program"), "{reply}");
     assert_eq!(counts(&ed), before);
 }
+
+/// "3-storey family house 160 m², 4 bedrooms, open kitchen" as the AI writes it.
+fn family_house(variant: u32) -> J {
+    json!({"title": "Family house", "program": {"variant": variant, "storeys": [
+        {"rooms": [{"name": "Living-kitchen", "area": 32}, {"name": "WC", "area": 3}, {"name": "Study", "area": 10}],
+         "adjacent": [["Living-kitchen", "Study"]]},
+        {"rooms": [{"name": "Bedroom 1", "area": 16}, {"name": "Bath 1", "area": 6}, {"name": "Bedroom 2", "area": 13}],
+         "adjacent": [["Bedroom 1", "Bath 1"]]},
+        {"rooms": [{"name": "Bedroom 3", "area": 13}, {"name": "Bedroom 4", "area": 12}, {"name": "Bath 2", "area": 5}]}
+    ]}})
+}
+
+#[test]
+fn a_house_program_builds_every_storey_with_stairs_slabs_and_roof_in_one_step() {
+    for variant in [0, 1, 2] {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let before = counts(&ed);
+        let (mut s, reply, err) = call(&mut ed, family_house(variant));
+        assert!(!err, "{reply}");
+        let lacks = reply["lacks"].to_string();
+        for bad in ["no door", "no stair", "no floor slab"] {
+            assert!(!lacks.contains(bad), "v{variant}: {bad}: {reply}");
+        }
+        apply_and_check(&mut s, &mut ed);
+        let now = counts(&ed);
+        let made = |t: &str| now[TABLES.iter().position(|x| *x == t).unwrap()] - before[TABLES.iter().position(|x| *x == t).unwrap()];
+        assert_eq!(made("room"), 12, "three halls and nine rooms: {now:?}");
+        assert_eq!(made("slab"), 3, "{now:?}");
+        assert_eq!(made("roof"), 1, "{now:?}");
+        assert_eq!(made("level") + 1, 3, "the ground storey reuses the level at 0: {now:?}");
+        assert_eq!(count(&ed, "stair"), 2, "v{variant}: a stair up from each storey but the top");
+        assert!(made("opening") >= 12 + 9, "v{variant}: doors and windows: {now:?}");
+        let mut st = ed.model.sql().prepare("SELECT id, name FROM room").unwrap();
+        let rooms: Vec<(i64, String)> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(Result::unwrap).collect();
+        drop(st);
+        for (id, name) in &rooms {
+            assert!(ed.model.room_quantities(*id).unwrap().is_some(), "v{variant}: {name} is not closed");
+        }
+        ed.undo();
+        assert_eq!(counts(&ed), before, "one undo takes the whole house back");
+    }
+}
+
+#[test]
+fn a_house_program_that_cannot_work_is_refused_with_the_reason() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let before = counts(&ed);
+    let mut a = family_house(0);
+    a["program"]["roof"] = json!("dome");
+    let (_s, reply, err) = call(&mut ed, a);
+    assert!(err && reply.to_string().contains("gable, hip or flat"), "{reply}");
+    assert_eq!(counts(&ed), before);
+}

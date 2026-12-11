@@ -16490,7 +16490,7 @@
             "type": "array"
           },
           "program": {
-            "description": "Rooms first: {level,rooms:[{name,area}],adjacent:[[a,b]],entry,width,depth} -> rooms, walls, doors",
+            "description": "Rooms {level,rooms:[{name,area}],adjacent:[[a,b]],entry,width,depth}; house {storeys:[same],roof,variant}",
             "type": "object"
           },
           "roofs": {
