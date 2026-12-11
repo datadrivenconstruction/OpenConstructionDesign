@@ -193,6 +193,15 @@ pub fn resolved(cx: &CompileCx<'_>, items: &[Map<String, J>]) -> Result<Vec<Map<
                 o.insert(k.into(), id(&v, k)?);
             }
         }
+        // a member type made earlier in this plan (member_type:n4) is its row once applied
+        for k in ["type", "web_type"] {
+            if let Some(J::String(s)) = o.get(k).cloned() {
+                if let Some(n) = s.trim().strip_prefix("member_type:n").and_then(|n| n.parse::<u32>().ok()) {
+                    let id = cx.slots.get(&n).copied().ok_or_else(|| PlanError(format!("no new member type n{n} in this plan")))?;
+                    o.insert(k.into(), json!(format!("member_type:{id}")));
+                }
+            }
+        }
         if let Some(J::Array(v)) = o.get("rooms").cloned() {
             let ids = v.iter().map(|r| id(r, "room")).collect::<Result<Vec<_>, _>>()?;
             o.insert("rooms".into(), J::Array(ids));
