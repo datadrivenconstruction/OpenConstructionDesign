@@ -24,6 +24,8 @@ pub const HALL_USE: &str = "corridor";
 pub const FREE_NAME: &str = "Open space";
 /// Spare floor below this (and below 5 % of the side) widens the rooms instead.
 const FREE_MIN: f64 = 4.0;
+/// Narrowest side beside a centre hall.
+const SIDE_MIN: f64 = 3.0;
 pub const STOREY: f64 = 3.0;
 pub const MAX_STOREYS: usize = 10;
 /// Variants [`plan_house`] knows; a series takes the first n.
@@ -416,7 +418,13 @@ pub fn plan_house(p: &HouseProgram) -> Result<HousePlan, Error> {
         let al: f64 = l.iter().map(|&i| ground.rooms[i].area).sum();
         let ar: f64 = r.iter().map(|&i| ground.rooms[i].area).sum();
         let share = al / (al + ar);
-        (share, rest * share)
+        // a side too narrow for a room: the hall goes to the side instead
+        if rest * share.min(1.0 - share) < SIDE_MIN {
+            sh.centre = false;
+            (1.0, 0.0)
+        } else {
+            (share, rest * share)
+        }
     } else {
         (1.0, 0.0)
     };
