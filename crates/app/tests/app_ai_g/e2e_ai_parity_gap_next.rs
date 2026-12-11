@@ -300,3 +300,60 @@ fn a_copy_to_another_level_made_by_the_ai_matches_paste_to_levels() {
     assert_eq!(count(&twin.model, "wall"), 2, "the paste made no wall");
     assert_same(&dump_except(&ed.model, NOT_MODEL), &dump_except(&twin.model, NOT_MODEL), "paste to levels");
 }
+
+/// Paste aligned onto another level (same x and y) is copy_elements with [0, 0, dz]; a copy in
+/// place on the same level is refused as an overlap.
+#[test]
+fn a_copy_aligned_onto_another_level_matches_paste_aligned() {
+    let build = || {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let l1 = add_level(&mut ed, "L1", 0.0);
+        let l2 = add_level(&mut ed, "L2", 3.0);
+        ed.level = l1;
+        let a = add_wall(&mut ed, l1, (0.0, 0.0), (5.0, 0.0));
+        (ed, l2, a)
+    };
+    let (mut ed, _, a) = build();
+    let target = json!({"filter": format!("wall id={a}")});
+    let same = json!({"title": "Same", "target": target, "offsets": [[0.0, 0.0]]});
+    let up = json!({"title": "Up", "target": target, "offsets": [[0.0, 0.0, 3.0]]});
+    let (mut s, provider) = run(&mut ed, vec![tool("copy_elements", same), tool("copy_elements", up)]);
+    let results = tool_results(&provider);
+    assert!(results[0].1 && results[0].0.contains("overlap"), "{}", results[0].0);
+    assert!(!results[1].1, "{}", results[1].0);
+    apply_and_check(&mut s, &mut ed);
+
+    let (mut twin, l2, ta) = build();
+    let level = twin.level;
+    let clip = twin.model.clip_copy_at(&[("wall", ta)], level).unwrap();
+    twin.model.clip_paste(&clip, &PasteOpts { dx: 0.0, dy: 0.0, level: PlaceLevel::Base(l2) }).unwrap();
+    assert_eq!(count(&twin.model, "wall"), 2, "the paste made no wall");
+    assert_same(&dump_except(&ed.model, NOT_MODEL), &dump_except(&twin.model, NOT_MODEL), "paste aligned");
+}
+
+/// The classify dialog's codes are a text parameter Classification.<system>: add_param and
+/// update_elements write the same parameter and values.
+#[test]
+fn classification_codes_set_by_the_ai_match_the_classify_dialog() {
+    let build = || {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let l = ed.level;
+        let a = add_wall(&mut ed, l, (0.0, 0.0), (5.0, 0.0));
+        let b = add_wall(&mut ed, l, (5.0, 0.0), (5.0, 4.0));
+        ed.reload().unwrap();
+        (ed, a, b)
+    };
+    let (mut ed, a, b) = build();
+    let param = json!({"title": "Uniclass", "name": "Classification.Uniclass", "ptype": "text", "cats": ["wall"], "group": "Classification"});
+    let set = json!({"title": "Codes", "target": {"refs": [format!("wall:{a}"), format!("wall:{b}")]}, "set": {"Classification.Uniclass": "Ss_25_10"}});
+    let (mut s, provider) = run(&mut ed, vec![tool("add_param", param), tool("update_elements", set)]);
+    for (text, err) in tool_results(&provider) {
+        assert!(!err, "{text}");
+    }
+    apply_and_check(&mut s, &mut ed);
+
+    let (mut twin, ta, tb) = build();
+    let ts = [("wall", ta, "wall"), ("wall", tb, "wall")];
+    assert_eq!(ddc_app::classify_ui::assign(&mut twin, "Uniclass", Some("Ss_25_10"), &ts).unwrap(), 2);
+    assert_same(&dump_except(&ed.model, NOT_MODEL), &dump_except(&twin.model, NOT_MODEL), "classify");
+}
