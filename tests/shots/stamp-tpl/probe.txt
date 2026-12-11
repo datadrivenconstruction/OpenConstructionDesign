@@ -6,4 +6,9 @@ run view.drawing_set
 frames 8
 tap 513,588
 frames 8
-shot editor.png
+scroll 680,600 0,-900
+frames 6
+shot editor-bottom.png
+scroll 680,600 0,-900
+frames 6
+shot editor-bottom2.png
