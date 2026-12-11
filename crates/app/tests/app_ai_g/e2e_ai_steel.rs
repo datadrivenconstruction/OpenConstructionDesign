@@ -127,6 +127,23 @@ fn named_members_give_one_connection_and_bad_ones_are_refused() {
     assert_eq!(spec.params.bolt, Some(0.016));
 }
 
+#[test]
+fn a_brace_takes_a_member_type_made_earlier_in_the_plan() {
+    // UQ steel_portal_hall: brace type member_type:n4 failed as "no catalog section"
+    let (mut ed, _, _, _) = gazebo();
+    let (mut s, p) = run(
+        &mut ed,
+        vec![
+            tool("create_elements", json!({"title": "Type", "cat": "member_type", "items": [{"name": "Brace CHS", "material": "Steel", "shape": "pipe 0.1143 0.005"}]})),
+            tool("create_elements", json!({"title": "Brace", "cat": "brace", "items": [{"a": [0, 0, 0], "b": [3, 0, 3], "type": "member_type:n1"}]})),
+        ],
+    );
+    let r = tool_results(&p);
+    assert!(r.iter().all(|x| !x.1), "{r:?}");
+    apply_and_check(&mut s, &mut ed);
+    assert_eq!(count(&ed.model, "brace"), 1);
+}
+
 /// A glulam beam on a timber post and a precast beam seated on a concrete column.
 fn mixed() -> (Editor, i64, Vec<i64>, Vec<i64>) {
     let mut ed = Editor::new_in_memory().unwrap();
