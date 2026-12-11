@@ -212,6 +212,7 @@ const NOT_AN_UNDO_STEP: &[&str] = &[
     "create_issue",
     "load_requirements",
     "merge_copy",
+    "source_reimport",
 ];
 
 /// One scenario per edit command proved here: its tool calls on the fixture of `walls()`.

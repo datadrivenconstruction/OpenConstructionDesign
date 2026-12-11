@@ -82,5 +82,6 @@
  "api.cmd.power_devices": "Suunnittele jakotaulusta laitteita syöttävät piirit",
  "api.cmd.panel_schedule": "Jakotaulun piirit",
  "api.cmd.merge_copy": "Yhdistä kollegan kopio",
+ "api.cmd.source_reimport": "Tuo IFC-lähde uudelleen sen tiedostosta",
  "api.cmd.set_3d_view": "Zoomaa 3D-näkymä sopivaksi tai kytke sen leikkauslaatikko päälle tai pois"
 }

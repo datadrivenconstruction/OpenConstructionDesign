@@ -89,6 +89,7 @@
  "api.cmd.power_devices": "Stromkreise planen, die Geräte aus einem Verteiler versorgen",
  "api.cmd.panel_schedule": "Stromkreise eines Verteilers",
  "api.cmd.merge_copy": "Kopie eines Kollegen zusammenführen",
+ "api.cmd.source_reimport": "Eine IFC-Quelle aus ihrer Datei neu importieren",
  "api.cmd.set_3d_view": "3D-Ansicht einpassen oder ihre Schnittbox ein- oder ausschalten",
  "api.cmd.open_sample": "Beispielprojekt öffnen"
 }
