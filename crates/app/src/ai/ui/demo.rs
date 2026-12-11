@@ -434,3 +434,14 @@ pub fn state(app: &mut EditorApp, which: &str) -> Result<(), String> {
     }
     Ok(())
 }
+
+/// Pictures only: the person's ask level; `:pin` also makes it the project's own.
+pub fn ask(app: &mut EditorApp, arg: &str) -> Result<(), String> {
+    let (l, pin) = arg.split_once(':').map_or((arg, false), |(l, p)| (l, p == "pin"));
+    let l = crate::ai::ask_level::AskLevel::parse(l).ok_or("ai-ask just_do|balanced|ask_more[:pin]")?;
+    with(|st| st.ask_user = l);
+    if pin {
+        crate::ai::ask_level::set_project(&app.ed.model, Some(l)).map_err(|e| format!("{e:?}"))?;
+    }
+    Ok(())
+}

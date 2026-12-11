@@ -1,7 +1,7 @@
 {
  "ai.ask.just_do": "Faire directement",
  "ai.ask.balanced": "Équilibré",
- "ai.ask.ask_more": "Demander plus",
+ "ai.ask.ask_more": "Demande-moi",
  "ai.ask.just_do_tip": "Aucune question : l'assistant choisit des valeurs par défaut raisonnables, liste chaque hypothèse dans le résumé de l'étape et applique le plan aussitôt, en une seule étape d'annulation. Les très grands changements vous attendent toujours.",
  "ai.ask.balanced_tip": "Ne demande que si une valeur requise manque et n'a pas de valeur par défaut sûre. Les plans qui suppriment ou modifient beaucoup attendent votre Appliquer.",
  "ai.ask.ask_more_tip": "Pose des questions sur tout point flou avant de construire, montre toujours le plan et n'applique rien sans votre confirmation.",

@@ -1,0 +1,6 @@
+# AI panel with the ask level set to balanced: pills beside the composer, the chosen one marked.
+size 1600x1000
+ai-demo build
+ai-ask balanced
+frames 30
+shot ai_ask_balanced.png

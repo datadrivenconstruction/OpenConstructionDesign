@@ -1,7 +1,7 @@
 {
  "ai.ask.just_do": "Fă direct",
  "ai.ask.balanced": "Echilibrat",
- "ai.ask.ask_more": "Întreabă mai mult",
+ "ai.ask.ask_more": "Întreabă-mă",
  "ai.ask.just_do_tip": "Fără întrebări: asistentul alege valori implicite rezonabile, enumeră fiecare presupunere în rezumatul pasului și aplică planul imediat, ca un singur pas de anulare. Schimbările foarte mari vă așteaptă în continuare.",
  "ai.ask.balanced_tip": "Întreabă doar când lipsește o valoare obligatorie fără o valoare implicită sigură. Planurile care șterg sau schimbă mult așteaptă să apăsați Aplică.",
  "ai.ask.ask_more_tip": "Întreabă despre tot ce e neclar înainte de a construi, arată mereu planul și nu aplică nimic până nu confirmați.",
