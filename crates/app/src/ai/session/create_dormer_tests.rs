@@ -33,8 +33,8 @@ fn by_ai(item: serde_json::Value) -> Vec<(String, i64, i64, String)> {
 #[test]
 fn an_ai_dormer_is_the_opening_the_dormer_tool_makes() {
     let (_, roof) = fixture();
-    let plain = by_ai(json!({"roof": roof, "ring": RING}));
-    let dormer = by_ai(json!({"roof": roof, "ring": RING, "dormer": true}));
+    let plain = by_ai(json!({"roof": format!("roof:{roof}"), "ring": RING}));
+    let dormer = by_ai(json!({"roof": format!("roof:{roof}"), "ring": RING, "dormer": true}));
     assert_eq!((plain.len(), dormer.len()), (1, 1));
     assert_eq!((plain[0].2, dormer[0].2), (0, 1), "the dormer flag");
     assert_eq!((&plain[0].0, plain[0].1, &plain[0].3), (&dormer[0].0, dormer[0].1, &dormer[0].3), "same host and outline");
@@ -49,7 +49,7 @@ fn a_dormer_in_a_floor_is_refused() {
     let (mut ed, _) = fixture();
     let slab = crate::geom_props::tests::fixture().ids["slab"];
     let mut r = PureRun::of_editor(&ed, "acr_dormer_bad");
-    let item = json!({"floor": slab, "ring": [[20.5, 0.5], [22.0, 0.5], [22.0, 2.0]], "dormer": true});
+    let item = json!({"floor": format!("floor:{slab}"), "ring": [[20.5, 0.5], [22.0, 0.5], [22.0, 2.0]], "dormer": true});
     let o = r.call("create_elements", &json!({"title": "t", "cat": "host_opening", "items": [item]}));
     assert!(o.is_error || r.apply(&mut ed, &ValueSrc::new(ddc_model::SrcKind::Ai, 1)).is_err(), "{}", o.text);
     assert!(openings(&ed).is_empty());
