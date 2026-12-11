@@ -87,6 +87,7 @@
  "api.cmd.power_devices": "Plan circuits feeding devices from a panel",
  "api.cmd.panel_schedule": "Circuits of a distribution panel",
  "api.cmd.merge_copy": "Merge a colleague's copy",
+ "api.cmd.source_reimport": "Re-import an IFC source from its file",
  "api.cmd.set_3d_view": "Zoom the 3D view to fit or turn its section box on or off",
  "api.cmd.check_ids": "Check the model against an IDS",
  "api.cmd.open_sample": "Open the sample project",
