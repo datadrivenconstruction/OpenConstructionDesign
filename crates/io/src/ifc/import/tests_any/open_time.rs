@@ -101,6 +101,8 @@ struct Opened {
     model: Model,
     elems: usize,
     laps: Vec<(&'static str, f64)>,
+    /// Model spans of the commit (`ddc_model::perf`), slowest first in the report.
+    spans: Vec<ddc_model::perf::Phase>,
 }
 
 /// Opens `src` from disk as the app does and records the stages.
@@ -112,7 +114,8 @@ fn open(name: &str, src: &str) -> Opened {
     laps::start();
     let pl = crate::ifc::plan_file(&p, &ctl).unwrap();
     let elems = pl.elems.len();
-    crate::ifc::commit_plan_ctl(&mut m, &pl, &ctl).unwrap();
+    let (r, spans) = ddc_model::perf::scoped(|| crate::ifc::commit_plan_ctl(&mut m, &pl, &ctl));
+    r.unwrap();
     drop(pl);
     laps::mark("drop_plan");
     crate::sheets::add_default_views(&mut m).unwrap();
@@ -125,6 +128,7 @@ fn open(name: &str, src: &str) -> Opened {
         model: m,
         elems,
         laps,
+        spans,
     }
 }
 
@@ -132,7 +136,7 @@ fn open(name: &str, src: &str) -> Opened {
 fn phase(stage: &str) -> &'static str {
     match stage {
         "parse" | "hash" => "parse",
-        "index" => "index",
+        "index" | "i_rels" | "i_ddc" => "index",
         "views" | "mesh_cache" => "ui_ready",
         s if s.starts_with("c_") || s == "drop_plan" => "model",
         _ => "geometry",
@@ -163,6 +167,10 @@ fn report(name: &str, mb: f64, o: &Opened) -> ([f64; 5], f64) {
         .map(|(s, dt)| format!("{s} {dt:.2}"))
         .collect::<Vec<_>>()
         .join(", ");
+    let mut sp: Vec<_> = o.spans.iter().filter(|p| p.ms >= 50.0).collect();
+    sp.sort_by(|a, b| b.ms.total_cmp(&a.ms));
+    let sp = sp.iter().map(|p| format!("{} {:.2}x{}", p.name, p.ms / 1000.0, p.calls)).collect::<Vec<_>>().join(", ");
+    let _ = writeln!(std::io::stderr(), "OPEN-TIME {name} commit spans: {sp}");
     let _ = writeln!(
         std::io::stderr(),
         "OPEN-TIME {name}: {mb:.1} MB, {} plan elements | {line} | total {total:.2} s\nOPEN-TIME {name} stages: {trail}",

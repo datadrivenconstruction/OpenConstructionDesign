@@ -1505,6 +1505,7 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
             _ => {}
         }
     }
+    crate::ifc::laps::mark("i_rels");
     // round-trip elements keep their own path
     let ddc: HashSet<u32> = props
         .iter()
@@ -1556,6 +1557,7 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
         });
     };
 
+    crate::ifc::laps::mark("i_ddc");
     // storeys
     let mut storey_ix: HashMap<u32, usize> = HashMap::new();
     let mut cand: Vec<(u32, Option<f64>, Option<f64>)> = vec![];
