@@ -14,6 +14,7 @@ Every interactive command is one row below, with one of these kinds.
 | file | UI-only: opens, saves or exchanges files on the person's disk |
 | session | UI-only: drives the editor session: tool state, undo, chat, panels |
 | clipboard | UI-only: the system clipboard, which the API replaces with copy_elements |
+| attest | UI-only: a person's own check: only a human marks values the assistant set as verified |
 | gap | edits the model, no API form yet |
 
 | Command | Kind | API tool or model call | Note |
@@ -395,7 +396,7 @@ Every interactive command is one row below, with one of these kinds.
 | `panel.issues` | dialog |  | toggle issues panel |
 | `panel.properties` | dialog |  | alias ui.panel.props |
 | `props.param_lock` | api | `set_value_source:lock` | toggle parameter lock |
-| `props.verify_ai` | gap | `m.verify_values` | mark AI-set values verified |
+| `props.verify_ai` | attest |  | mark AI-set values verified |
 | `sel.connected` | select |  | select connected walls |
 | `sel.invert` | select |  | invert selection |
 | `sel.prev` | select |  | restore previous selection |
