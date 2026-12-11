@@ -18,6 +18,8 @@ use super::units::{self, Dim};
 use super::*;
 
 /// Stage column headers are machine names, like the format columns.
+use crate::table_csv::IFC_GLOBAL_ID;
+
 pub const PHASE_CREATED: &str = "phase_created";
 pub const PHASE_DEMOLISHED: &str = "phase_demolished";
 /// Headers of workbooks from earlier exports and manual edits: also recognised on read.
@@ -756,6 +758,7 @@ impl Kept {
                         .iter()
                         .map(|c| units::norm(c.header))
                         .chain([units::norm(PHASE_CREATED), units::norm(PHASE_DEMOLISHED)])
+                        .chain([units::norm(IFC_GLOBAL_ID)])
                         .chain(
                             PHASE_CREATED_ALT
                                 .iter()
@@ -1083,8 +1086,23 @@ pub(crate) fn columns(
         .map(|c| units::norm(c.header))
         .collect();
     let mut out = param_cols(model, sheet, ids, u, &mut taken)?;
+    out.extend(ifc_id_col(model, sheet, ids, &mut taken));
     out.extend(kept.user_cols(sheet, ids, &mut taken));
     Ok(out)
+}
+
+/// Read-only GlobalId column of an element sheet: the id the IFC export gives each row. The
+/// reader lists it as a format header, so a book read back never writes it anywhere.
+fn ifc_id_col(model: &Model, sheet: &str, ids: &[i64], taken: &mut HashSet<String>) -> Option<XCol> {
+    let sc = sheet_cat(sheet).filter(|sc| !sc.per_type && !ids.is_empty())?;
+    // a model the exporter refuses leaves the cells empty; the book is still written
+    let g = crate::ifc::element_global_ids(model).unwrap_or_default();
+    taken.insert(units::norm(IFC_GLOBAL_ID));
+    let cells = ids
+        .iter()
+        .map(|id| g.get(&(sc.kind.to_string(), *id)).map_or(V::Blank, |s| V::S(s.clone())))
+        .collect();
+    Some(XCol { header: IFC_GLOBAL_ID.to_string(), edit: false, cells })
 }
 
 /// Parameter and phase columns of a category sheet; their headers go into `taken`.
