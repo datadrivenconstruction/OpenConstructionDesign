@@ -19,6 +19,8 @@ use std::collections::{HashMap, HashSet};
 
 /// Free wall between an opening and a wall end, metres.
 pub const END_CLEARANCE: f64 = 0.1;
+/// An opening centre at most this far past its edge's free length is moved in, not refused.
+const NUDGE: f64 = 0.1;
 /// Storey height when nothing above a level tells it.
 pub const STOREY: f64 = 3.0;
 /// Most problems one refusal lists.
@@ -792,8 +794,13 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
         for o in &r.openings {
             let (s, e) = (r.polygon[o.edge], r.polygon[(o.edge + 1) % n]);
             let len = dist(s, e);
-            let centre = o.offset.unwrap_or(len / 2.0);
             let (lo, hi) = (END_CLEARANCE + o.width / 2.0, len - END_CLEARANCE - o.width / 2.0);
+            // a centre a few centimetres too near a corner is moved in: the person meant that door
+            let centre = match o.offset {
+                Some(c) if hi >= lo && c >= lo - NUDGE && c <= hi + NUDGE => c.clamp(lo, hi),
+                Some(c) => c,
+                None => len / 2.0,
+            };
             if centre < lo - EPS || centre > hi + EPS {
                 let why = if hi < lo {
                     format!("a {:.2} m {} needs an edge of {:.2} m, edge {} is {len:.2} m", o.width, o.kind, o.width + 2.0 * END_CLEARANCE, o.edge)
