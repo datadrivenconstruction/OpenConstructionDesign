@@ -19,7 +19,9 @@ use crate::shell::EditorApp;
 const LANGS: [Lang; 2] = [Lang::En, Lang::Ru];
 
 fn wait(a: &mut EditorApp) {
-    for _ in 0..2000 {
+    // a hang guard, not a speed check: a loaded runner may starve the worker for a long time
+    let end = std::time::Instant::now() + Duration::from_secs(120);
+    while std::time::Instant::now() < end {
         if !a.project_ui.busy() {
             return;
         }
