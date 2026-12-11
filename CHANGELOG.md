@@ -3,6 +3,51 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.0.0 (unreleased)
+
+Version 2.0 brings a whole project from one description, an AI that can use every editor command, a two-way ERP link and a new start screen. Projects made with 1.x open as before.
+
+### AI
+- A whole house from one description: a room program per storey becomes one plan with a shared footprint, a hall with stacked stairs, doors to every room, windows on outer walls, a slab per storey and the roof on the top one.
+- A series of variants: ask for several, each one is planned and scored with one line in the reply; the one you name is built, otherwise the best by score.
+- House checks (room sizes, stairs, a stair to every storey) show on the plan card before Apply.
+- Every editor command is reachable by the AI through the same commands as the tools; the list of commands without an AI route is now empty. New in this release: groups, boundary links of outlines, tags and numbering, find and replace across the model, dormers, leader notes, dimensions and dimension chains, barrel and extruded roofs, phase and phase filter of a view, saved 3D views, value locks, a drawing as detail lines, IFC source re-import, own title blocks, levels renamed or raised through any edit command.
+- Ask level beside the composer: Just do it, Balanced or Ask me; saved per person, can be pinned per project, also `ddc ai --ask-level`.
+- Rarely used tools load only when named, which frees schema room in every request; cached input counts at its price toward the turn token limit, so long requests stop less often.
+- Quality fixes from the construction benchmark: grouped schedules with a count column, plastic pipes named by outside diameter, braces and trusses using a member type made earlier in the plan, steel ridges of two pitched rafters spliced by end plates, level elevations from the AI read the same in every interface language.
+
+### ERP 2.0
+- Selection both ways: keys selected in the ERP are framed in the model; the status line says found of asked and how many are missing; a selection without model elements says so.
+- The ERP page shows the status of the last revision: sent time and sender, decision time and the ERP's comment; Check status re-reads it without sending anything.
+- Publish in three presses: Review before sending starts a missing or stale check and opens the list when it is clean.
+
+### Editor
+- The measured point of a linear dimension has a grip: drop it on a wall end or anywhere, one undo step.
+- Sections and elevations get a crop frame dragged by its edges and a far clip depth in Visibility/Graphics.
+- Walls whose top meets the next level are bound to it and follow when the level moves; walls the AI makes without a height reach the level above.
+- The wall tool bar sets the location line, offset and chain; snaps and plan strips follow the location line.
+- Room tags keep the number whole; the name gives way beside it.
+- Automatic plan sheets pick scale and centre from the plan extent.
+- The clash check passes X and T junctions of walls and pairs joined by hand.
+
+### Documents
+- Area plans per DIN 277: rooms carry a category (NUF 1-7, TF, VF), totals NUF, NRF, KGF and BGF per storey, colour fill on screen and on sheets, a DIN 277 schedule for sheets; a room separator on an area plan splits the area in one undo step.
+- Own title blocks: templates of cells (field, text, logo, revision rows) kept in the project, drawn on sheets, PDF and DXF, with checks in words and JSON import and export.
+
+### IFC and data
+- Project parameters with a property set group are written into that set (for example Pset_WallCommon), merged with stored properties, and read back on import.
+- CSV and XLSX element exports carry the GlobalId that the IFC export writes; in XLSX it is a read-only column.
+- XLSX rows keep wall heights as given.
+
+### First run 2.0
+- New start screen rows: First project in 4 steps (a room, a door, a window and 3D, each one checked and skippable) and Open from ERP for a `.ddclink` file (the editor asks before it connects).
+- A What's new in 2.0 help page, linked from the start screen.
+
+### Speed and stability
+- A big drawing turned into detail lines goes in as several parts with one undo step.
+- Snaps find a wall by its body, not only by its axis, and follow its location line and offset.
+- The AI sends fewer tool descriptions per request (see AI), so long requests run further within the token limit.
+
 ## 1.7.6 (2026-12-10)
 
 ### AI

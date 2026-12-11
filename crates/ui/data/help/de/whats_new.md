@@ -1,5 +1,14 @@
 # Neuigkeiten
 
+## 2.0
+- KI: ein ganzes Haus aus einer Beschreibung mit einem Raumprogramm je Geschoss: Räume, Geschosse, Treppen, Decken und Dach; eine Serie von Varianten, geplant und bewertet; Prüfungen des Hauses auf der Plankarte vor dem Anwenden.
+- KI: jeder Befehl des Editors ist über dieselben Befehle wie die Werkzeuge erreichbar, darunter Gruppen, Phasen, Beschriftungen und Nummerierung, Suchen und Ersetzen, Gauben, Hinweistexte und Maßketten; wählen Sie, wie oft die KI zuerst fragt (Einfach machen, Ausgewogen, Frag mich).
+- ERP-Verbindung 2.0: Auswahl in beide Richtungen mit Rahmen und Trefferzahl, Status und Kommentar der letzten Revision, Veröffentlichen mit drei Klicks.
+- Editor: Endgriffe für Bemaßungen, Zuschneiderahmen und hintere Schnitttiefe für Schnitte und Ansichten, Wände, die der nächsten Ebene folgen, Bezugslinie, Versatz und Kette in der Leiste des Wandwerkzeugs.
+- Dokumente: Flächenpläne nach DIN 277 mit Summen und Farbfüllung; ein eigenes Schriftfeld auf Plänen, in PDF und DXF.
+- IFC: Projektparameter landen in ihren eigenen Eigenschaftssätzen und kommen beim Import zurück; CSV und XLSX enthalten die IFC-GlobalId.
+- Ein neuer Startbildschirm mit einem ersten Projekt in vier Schritten und Aus ERP öffnen.
+
 ## 1.7.6
 - Der Assistent prüft ein von ihm gebautes Haus: Raumgrößen, Treppenstufen und eine Treppe zu jedem Geschoss; ein Haus kann mit einem Raumprogramm beginnen.
 - 17 weitere Modelländerungen gehen über den Assistenten, darunter ein Geschoss auf neue Ebenen kopieren; ein neu gestaltetes KI-Panel mit einer Hauptschaltfläche je Zustand, klaren Symbolen und Screenreader-Beschriftungen.

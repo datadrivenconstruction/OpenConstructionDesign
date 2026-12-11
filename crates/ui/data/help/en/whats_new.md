@@ -1,5 +1,14 @@
 # What's new
 
+## 2.0
+- AI: a whole house from one description with a room program per storey: rooms, storeys, stairs, slabs and roof; a series of variants, planned and scored; house checks on the plan card before Apply.
+- AI: every editor command is reachable through the same commands as the tools, among them groups, phases, tags and numbering, find and replace, dormers, leader notes and dimension chains; choose how often the AI asks first (Just do it, Balanced, Ask me).
+- ERP link 2.0: selection both ways with a framed result and a found count, the status and comment of the last revision, publish in three presses.
+- Editor: dimension end grips, crop frame and far clip for sections and elevations, walls that follow the level above, location line, offset and chain on the wall tool bar.
+- Documents: area plans per DIN 277 with totals and colour fill; your own title block on sheets, PDF and DXF.
+- IFC: project parameters go into their own property sets and come back on import; CSV and XLSX carry the IFC GlobalId.
+- A new start screen with a first project in four steps and Open from ERP.
+
 ## 1.7.6
 - The assistant checks a house it built: room sizes, stair steps and a stair to every storey; a house can start from a room program (rooms first).
 - 17 more model edits work through the assistant, among them copying a storey onto new levels; a redesigned AI panel with one main button per state, clear icons and screen-reader labels.
