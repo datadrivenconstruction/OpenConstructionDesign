@@ -75,7 +75,7 @@ pub fn missing(formats: &[&str]) -> String {
     missing_lang(formats, crate::ui_is_ru())
 }
 
-fn missing_lang(formats: &[&str], ru: bool) -> String {
+pub(crate) fn missing_lang(formats: &[&str], ru: bool) -> String {
     let f: Vec<String> = formats.iter().map(|s| s.to_string()).collect();
     crate::tr_lang(ru, "edit_panels.imp.missing", &[("label", label(&f).as_str())])
 }
