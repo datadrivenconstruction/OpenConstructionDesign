@@ -535,3 +535,26 @@ fn a_house_program_that_cannot_work_is_refused_with_the_reason() {
     assert!(err && reply.to_string().contains("gable, hip or flat"), "{reply}");
     assert_eq!(counts(&ed), before);
 }
+
+#[test]
+fn a_house_series_compares_its_variants_and_builds_the_one_asked() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let mut a = family_house(0);
+    a["program"]["variant"] = J::Null;
+    a["program"]["variants"] = json!(3);
+    let (_s, reply, err) = call(&mut ed, a.clone());
+    assert!(!err, "{reply}");
+    let lines: Vec<&str> = reply["variants"].as_array().unwrap().iter().filter_map(J::as_str).collect();
+    assert_eq!(lines.len(), 3, "{reply}");
+    assert_eq!(lines.iter().filter(|l| l.ends_with("(built)")).count(), 1, "{lines:?}");
+    let mut ed = Editor::new_in_memory().unwrap();
+    a["program"]["variant"] = json!(2);
+    let (_s, reply, _) = call(&mut ed, a.clone());
+    assert!(reply["variants"][2].as_str().unwrap().ends_with("(built)"), "{reply}");
+    let mut ed = Editor::new_in_memory().unwrap();
+    let before = counts(&ed);
+    a["program"]["variant"] = json!(4);
+    let (_s, reply, err) = call(&mut ed, a);
+    assert!(err && reply.to_string().contains("the series has 0 to 2"), "{reply}");
+    assert_eq!(counts(&ed), before);
+}
