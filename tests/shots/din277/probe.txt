@@ -1,0 +1,71 @@
+size 1366x1000
+scale 1
+mode wall
+at 0,0
+at 8,0
+at 8,5
+at 0,5
+at 0,0
+key Escape
+key Escape
+mode wall
+at 5,0
+at 5,5
+key Escape
+key Escape
+mode select
+fit
+frames 4
+run arch.room
+at 2.5,2.5
+frames 2
+key Escape
+key Escape
+run arch.room
+at 6.5,2.5
+frames 2
+key Escape
+key Escape
+mode select
+frames 4
+shot base.png
+drag 80,90 0,0 1 r
+frames 4
+shot rc-90.png
+key Escape
+drag 80,120 0,0 1 r
+frames 4
+shot rc-120.png
+key Escape
+drag 80,150 0,0 1 r
+frames 4
+shot rc-150.png
+key Escape
+drag 80,180 0,0 1 r
+frames 4
+shot rc-180.png
+key Escape
+drag 80,210 0,0 1 r
+frames 4
+shot rc-210.png
+key Escape
+drag 80,240 0,0 1 r
+frames 4
+shot rc-240.png
+key Escape
+drag 80,270 0,0 1 r
+frames 4
+shot rc-270.png
+key Escape
+drag 80,300 0,0 1 r
+frames 4
+shot rc-300.png
+key Escape
+drag 80,330 0,0 1 r
+frames 4
+shot rc-330.png
+key Escape
+drag 80,360 0,0 1 r
+frames 4
+shot rc-360.png
+key Escape
