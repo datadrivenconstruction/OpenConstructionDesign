@@ -545,7 +545,7 @@ fn route_mep(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
             req.name = s.name;
         }
     }
-    req.size = a["size_mm"].as_f64();
+    req.size = a["size_mm"].as_f64().map(|s| pipe_dn_of_od(req.kind, s));
     req.rect = a["shape"].as_str() == Some("rect");
     if let Some(s) = a["slope_pct"].as_f64() {
         req.slope = s;
@@ -789,3 +789,32 @@ fn panel_schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
 #[cfg(test)]
 #[path = "mep_tools_tests.rs"]
 mod tests;
+
+/// A plastic pipe named by its outside diameter (110 mm soil pipe) is the DN of that size;
+/// a size that is a DN itself stays.
+fn pipe_dn_of_od(kind: ddc_geom::mep::SystemKind, size: f64) -> f64 {
+    use ddc_geom::mep::{Domain, PipeMaterial};
+    if kind.domains() != [Domain::Pipe] {
+        return size;
+    }
+    let all: Vec<_> = PipeMaterial::ALL.into_iter().flat_map(|m| m.sizes()).collect();
+    if all.iter().any(|p| (f64::from(p.dn) - size).abs() < 0.5) {
+        return size;
+    }
+    all.iter().find(|p| (p.od * 1000.0 - size).abs() < 0.6).map_or(size, |p| f64::from(p.dn))
+}
+
+#[cfg(test)]
+mod od_tests {
+    use super::pipe_dn_of_od;
+    use ddc_geom::mep::SystemKind;
+
+    #[test]
+    fn a_110_mm_soil_pipe_is_dn100_and_a_duct_keeps_its_size() {
+        // UQ drain_slope: size_mm 110 was refused, the nearest DN being 125
+        let waste = SystemKind::Sanitary;
+        assert_eq!(pipe_dn_of_od(waste, 110.0), 100.0);
+        assert_eq!(pipe_dn_of_od(waste, 100.0), 100.0);
+        assert_eq!(pipe_dn_of_od(SystemKind::SupplyAir, 110.0), 110.0);
+    }
+}
