@@ -243,7 +243,7 @@ pub fn read_only_why(table: &str, name: &str) -> String {
 }
 
 /// Why a name a model may try is not a parameter of this kind, and which tool sets what it means:
-/// a run has no name, size name or type; a door or window has no name or mark column.
+/// a run has no name, size name or type; a door or window has no name.
 pub fn route_why(table: &str, name: &str) -> Option<&'static str> {
     let low = name.trim().to_lowercase();
     match (table, low.as_str()) {
@@ -253,8 +253,8 @@ pub fn route_why(table: &str, name: &str) -> Option<&'static str> {
         ("mep_run", "type" | "size" | "us_size" | "nominal_size" | "diameter") => Some(
             "a run has no type or size name: set dn for a pipe, width and height for a duct, section_shape              for its form; its kind comes from its system (field system)",
         ),
-        ("opening", "name" | "mark") => Some(
-            "a door or window has no name or mark column: add a text parameter with add_param              and set it per element with elem_set",
+        ("opening", "name") => Some(
+            "a door or window has no name: its number is the field mark; any other label is a text              parameter, add_param then elem_set",
         ),
         _ => None,
     }

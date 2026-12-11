@@ -997,6 +997,27 @@ fn roof_join_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
     }
 }
 
+/// Arcs of an extruded roof's profile stretches, as the barrel tool writes them; the start
+/// offset is kept.
+fn roof_arcs_get(m: &Model, id: i64) -> Result<String, Error> {
+    if !matches!(m.roof(id)?.kind, RoofKind::Extrusion { .. }) {
+        return none("arcs");
+    }
+    Ok(m.roof_ext(id)?.map(|e| e.0).unwrap_or_default().text())
+}
+
+fn roof_arcs_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
+    let RoofKind::Extrusion { profile, .. } = m.roof(id)?.kind else {
+        return none("arcs");
+    };
+    let v: Vec<f64> = read(t)?;
+    if v.len() >= profile.len().max(1) {
+        return bad(format!("arcs: at most {} values, one per profile stretch", profile.len().saturating_sub(1)));
+    }
+    let w0 = m.roof_ext(id)?.map_or(0.0, |e| e.1);
+    m.set_roof_arcs(id, &v, w0)
+}
+
 fn roof_ring_get(m: &Model, id: i64) -> Result<String, Error> {
     match &m.roof(id)?.kind {
         RoofKind::Footprint { ring, .. } | RoofKind::Arrow { ring, .. } => Ok(ring.text()),
@@ -1604,6 +1625,8 @@ pub static FIELDS: &[Field] = &[
     inside!("roof", "tail", "point", "m", ["ax", "ay"], Model::roof, Model::update_roof, kind, RoofKind::Arrow { tail, .. } => tail),
     inside!("roof", "head", "point", "m", ["bx", "by"], Model::roof, Model::update_roof, kind, RoofKind::Arrow { head, .. } => head),
     inside!("roof", "rise", "length", "m", ["depth"], Model::roof, Model::update_roof, kind, RoofKind::Arrow { rise, .. } => rise),
+    field!("roof", "arcs", "list", "bulge per profile stretch of an extruded roof, |b| <= 0.8; a barrel of rise r over span s is [-2r/s]", [],
+        roof_arcs_get, roof_arcs_set),
     field!("roof", "join", "text", "roof <id> an extruded roof runs into, or none", [], roof_join_get, roof_join_set),
     level!("stair", Model::stair, Model::update_stair),
     level!("stair", "top_level", top_level, Model::stair, Model::update_stair),
@@ -1671,6 +1694,9 @@ pub static FIELDS: &[Field] = &[
         wall::openings_get, wall::openings_set),
     field!("wall", "sweeps", "list", "[[sweep or reveal, profile, left or right, height m],...]; one left out is deleted", [],
         wall::sweeps_get, wall::sweeps_set),
+    field!("opening", "mark", "text", "door or window number as the numbering tool writes it; empty clears", [],
+        |m, id| m.mark(ddc_model::TagHost::Opening(id)),
+        |m, id, t| m.set_mark(ddc_model::TagHost::Opening(id), t)),
     field!("opening", "swing_side", "yesno", "yes: right of the wall direction", ["swing_side"],
         |m, id| Ok(door_swing(m, id)?.side.text()),
         |m, id, t| {
