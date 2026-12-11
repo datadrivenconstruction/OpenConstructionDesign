@@ -179,6 +179,20 @@ pub fn blocking_findings(m: &ddc_model::Model) -> Result<usize, String> {
     Ok(found.iter().filter(|f| f.severity == Severity::Error).count())
 }
 
+/// The blocking findings by rule, message key, arguments and elements, for a trace.
+pub fn blocking_list(m: &ddc_model::Model) -> Result<Vec<String>, String> {
+    use ddc_model::checks::{CheckScope, Severity};
+    let mut found = vec![];
+    for r in crate::ai::plan::all_rules(&[]) {
+        r.run(m, &CheckScope::All, &mut found).map_err(|e| format!("{}: {e}", r.id()))?;
+    }
+    Ok(found
+        .iter()
+        .filter(|f| f.severity == Severity::Error)
+        .map(|f| format!("{} {} {:?} {:?}", f.rule, f.msg_key, f.args, f.elements))
+        .collect())
+}
+
 struct Checks(ChecksO);
 
 impl Oracle for Checks {
