@@ -16232,6 +16232,10 @@
             "description": "How sure the value is, 0..1",
             "type": "number"
           },
+          "lock": {
+            "description": "true locks the value against imports, bulk edits and assistant applies, as Lock value in the properties does; false unlocks it. Alone, without a source",
+            "type": "boolean"
+          },
           "name": {
             "description": "The value: a parameter or property name",
             "maxLength": 80,
@@ -16372,10 +16376,10 @@
           }
         ]
       },
-      "summary": "Plan: record where a value comes from: link, page, quote, confidence 0..1, attached document; clear removes it. Needs url, quote or attachment. In a family text use the source statement instead.",
+      "summary": "Plan: record where a value comes from: link, page, quote, confidence 0..1, attached document; clear removes it. Needs url, quote or attachment, or lock alone. In a family text use the source statement instead.",
       "surface": "all",
       "text": "api.cmd.set_value_source",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,

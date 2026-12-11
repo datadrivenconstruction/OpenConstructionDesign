@@ -392,6 +392,11 @@ pub fn set_value_source(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, St
     let r = a["ref"].as_str().map(str::trim).ok_or_else(|| bad("ref", "needs table:id, wall:5"))?;
     let (table, id) = super::qspatial::parse_ref(r).map_err(|e| bad("ref", &e))?;
     let name = name_arg(a, "name")?.ok_or_else(|| bad("name", "needs the value name"))?;
+    if let Some(on) = a.get("lock").filter(|v| !v.is_null()) {
+        let on = on.as_bool().ok_or_else(|| bad("lock", "true or false"))?;
+        let act = ToolAct::ParamLock { table: table.to_string(), id, name, on };
+        return add_op(c, a, cx, PlanOp::Tool(act));
+    }
     let text = |k: &str| a[k].as_str().map(str::trim).filter(|s| !s.is_empty()).map(str::to_string);
     let src = if flag(a, "clear", false)? {
         None
