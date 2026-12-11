@@ -176,3 +176,11 @@ mod create_rest_tests;
 #[cfg(test)]
 #[path = "create_leader_tests.rs"]
 mod create_leader_tests;
+
+#[cfg(test)]
+#[path = "create_dim_tests.rs"]
+mod create_dim_tests;
+
+#[cfg(test)]
+#[path = "create_dormer_tests.rs"]
+mod create_dormer_tests;
