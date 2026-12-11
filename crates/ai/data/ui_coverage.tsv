@@ -1,5 +1,5 @@
 # UI command -> API tool or why it is UI-only. Columns: command, kind, tool or model call, note.
-# kind: api | view | nav | dialog | select | file | session | clipboard | gap (edits the model, no API form yet).
+# kind: api | view | nav | dialog | select | file | session | clipboard | attest | gap (edits the model, no API form yet).
 ai.apply	api	ops_propose	applies AI draft as one undo step
 ai.ask	session	-	sends prompt to AI chat
 ai.audit	dialog	-	opens AI audit window
@@ -345,7 +345,7 @@ panel.browser	dialog	-	alias ui.panel.browser
 panel.issues	dialog	-	toggle issues panel
 panel.properties	dialog	-	alias ui.panel.props
 props.param_lock	api	set_value_source:lock	toggle parameter lock
-props.verify_ai	gap	m.verify_values	mark AI-set values verified
+props.verify_ai	attest	-	mark AI-set values verified
 sel.connected	select	-	select connected walls
 sel.invert	select	-	invert selection
 sel.prev	select	-	restore previous selection
