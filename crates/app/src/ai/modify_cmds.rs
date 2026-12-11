@@ -1179,3 +1179,71 @@ pub fn edit_groups(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
         _ => Err(bad("action", "one of create, place, ungroup, members, delete")),
     }
 }
+
+/// A floor, roof, ceiling or shaft whose outline sketch can follow walls.
+pub(super) fn sketch_host_arg(c: &Core, a: &J) -> Result<ddc_model::SketchHost, String> {
+    use ddc_model::SketchHost;
+    let s = a["host"].as_str().map(str::trim).unwrap_or_default();
+    let (cat, id) = super::qspatial::parse_ref(s).map_err(|e| bad("host", &e))?;
+    let (table, host) = match cat {
+        "floor" | "slab" => ("slab", SketchHost::Slab(id)),
+        "roof" => ("roof", SketchHost::Roof(id)),
+        "ceiling" => ("ceiling", SketchHost::Ceiling(id)),
+        "shaft" => ("shaft", SketchHost::Shaft(id)),
+        _ => return Err(bad("host", "needs floor:ID, roof:ID, ceiling:ID or shaft:ID")),
+    };
+    let n: i64 = c.ed.model.sql().query_row(&format!("SELECT count(*) FROM {table} WHERE id=?1"), [id], |r| r.get(0)).unwrap_or(0);
+    if n == 0 {
+        return Err(bad("host", &format!("no {cat}:{id}")));
+    }
+    Ok(host)
+}
+
+/// `edit_boundary_links`: Pick walls, Whole loop, Re-pick and Unlink edge of the sketch, and the
+/// floor's Unlink and Accept lost, on the stored outline.
+pub fn edit_boundary_links(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    use super::modify_plan::LinkAct;
+    let host = sketch_host_arg(c, a)?;
+    let edges: Vec<usize> = match &a["edges"] {
+        J::Null => vec![],
+        v => v
+            .as_array()
+            .and_then(|l| l.iter().map(|x| x.as_u64().map(|n| n as usize)).collect::<Option<Vec<_>>>())
+            .ok_or_else(|| bad("edges", "needs edge indices from list_boundary_links"))?,
+    };
+    let act = match a["action"].as_str().unwrap_or_default() {
+        "unlink" => LinkAct::Unlink(edges),
+        "accept_lost" => LinkAct::AcceptLost,
+        "link" => {
+            let sk = c
+                .ed
+                .model
+                .sketch_of(host)
+                .map_err(|e| e.to_string())?
+                .ok_or_else(|| bad("host", "its outline has no sketch yet: edit the outline once, then link"))?;
+            let mut ids = vec![];
+            for w in a["walls"].as_array().map(Vec::as_slice).unwrap_or_default() {
+                let r = w.as_str().unwrap_or_default();
+                match super::qspatial::parse_ref(r) {
+                    Ok(("wall", id)) => ids.push(id),
+                    _ => return Err(bad("walls", "needs wall:ID references")),
+                }
+            }
+            if ids.is_empty() {
+                return Err(bad("walls", "link needs the walls to follow"));
+            }
+            let walls: Vec<(i64, ddc_geom::V2, ddc_geom::V2)> =
+                c.ed.walls.iter().filter(|w| w.bulge == 0.0).map(|w| (w.id, w.a, w.b)).collect();
+            if let Some(id) = ids.iter().find(|id| !walls.iter().any(|w| w.0 == **id)) {
+                return Err(bad("walls", &format!("wall:{id} is not a straight wall of the model")));
+            }
+            let mut links = crate::boundary_link_ui::links_for(&sk.curves, 0, &ids, &walls);
+            if !edges.is_empty() {
+                links.retain(|l| edges.contains(&l.edge));
+            }
+            LinkAct::Link(links)
+        }
+        _ => return Err(bad("action", "one of link, unlink, accept_lost")),
+    };
+    add_op(c, a, cx, PlanOp::Tool(ToolAct::BoundaryLinks { host, act }))
+}

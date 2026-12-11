@@ -83,5 +83,6 @@
  "api.cmd.panel_schedule": "Bir dağıtım panosunun devreleri",
  "api.cmd.merge_copy": "Bir meslektaşın kopyasını birleştir",
  "api.cmd.set_3d_view": "3B görünümü sığacak şekilde yakınlaştır veya kesit kutusunu aç ya da kapat",
- "api.cmd.list_groups": "Eleman gruplarını örnekleri ve üyeleriyle listele"
+ "api.cmd.list_groups": "Eleman gruplarını örnekleri ve üyeleriyle listele",
+ "api.cmd.list_boundary_links": "Kontur kenarlarını ve izledikleri duvarları listele"
 }

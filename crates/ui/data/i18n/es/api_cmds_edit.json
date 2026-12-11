@@ -46,5 +46,6 @@
  "api.cmd.create_section": "Crear una vista de sección a lo largo de una línea",
  "api.cmd.edit_type": "Editar un tipo: copia, nombre, capas, envoltura, parámetros o tamaños MEP",
  "api.cmd.create_views": "Crear los alzados por orientación o una copia de una hoja",
- "api.cmd.edit_groups": "Crear, colocar, desagrupar, cambiar o eliminar grupos de elementos"
+ "api.cmd.edit_groups": "Crear, colocar, desagrupar, cambiar o eliminar grupos de elementos",
+ "api.cmd.edit_boundary_links": "Hacer que los bordes del contorno de losas, cubiertas, techos o patinillos sigan muros, o liberarlos"
 }

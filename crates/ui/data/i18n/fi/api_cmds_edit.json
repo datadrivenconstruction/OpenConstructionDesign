@@ -39,5 +39,6 @@
  "api.cmd.convert_meshes": "Muunna tuodut verkot natiiveiksi elementeiksi",
  "api.cmd.create_section": "Luo leikkausnäkymä viivaa pitkin",
  "api.cmd.create_views": "Luo ilmansuuntien julkisivut tai piirustuslehden kopio",
- "api.cmd.edit_groups": "Luo, sijoita, pura, muuta tai poista elementtiryhmiä"
+ "api.cmd.edit_groups": "Luo, sijoita, pura, muuta tai poista elementtiryhmiä",
+ "api.cmd.edit_boundary_links": "Laatan, katon, alakaton tai kuilun reunaviivat seuraamaan seiniä tai vapaiksi"
 }

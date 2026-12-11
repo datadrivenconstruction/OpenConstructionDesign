@@ -113,6 +113,16 @@ impl ModifyAct {
     }
 }
 
+/// What `edit_boundary_links` does to an outline.
+#[derive(Clone, Debug, PartialEq)]
+pub enum LinkAct {
+    /// The edges follow these walls (`EdgeLink`s made as Pick walls makes them).
+    Link(Vec<ddc_model::EdgeLink>),
+    /// The edges stop following; empty: all.
+    Unlink(Vec<usize>),
+    AcceptLost,
+}
+
 /// An act with no element target: levels and automatic rooms.
 #[derive(Clone, Debug, PartialEq)]
 pub enum ToolAct {
@@ -211,6 +221,8 @@ pub enum ToolAct {
     GroupPlace { group: i64, level: i64, x: f64, y: f64, deg: f64 },
     /// A group definition without instances deleted, as Delete group does.
     GroupDelete { group: i64 },
+    /// Outline edges of `host` that follow walls: linked, released or lost ones accepted.
+    BoundaryLinks { host: ddc_model::SketchHost, act: LinkAct },
     /// One size of a family part from instance `inst` (`family_part`), value in metres.
     FamilyPart {
         inst: i64,
@@ -295,6 +307,7 @@ pub enum ToolStep {
     ParamLock { table: String, id: i64, name: String, on: bool },
     GroupPlace { group: i64, level: i64, x: f64, y: f64, deg: f64 },
     GroupDelete { group: i64 },
+    BoundaryLinks { host: ddc_model::SketchHost, act: LinkAct },
     /// One size of a family part from instance `inst` (`family_part`), value in metres.
     FamilyPart {
         inst: i64,
@@ -755,6 +768,21 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             m.group_delete(*group)?;
             Ok(vec![])
         }
+        ToolStep::BoundaryLinks { host, act } => {
+            match act {
+                LinkAct::Link(links) => {
+                    let sk = m.sketch_of(*host)?.ok_or_else(|| Error::Invalid("the outline has no sketch".into()))?;
+                    m.finish_linked_sketch(*host, &sk, links)?;
+                }
+                LinkAct::Unlink(edges) => {
+                    m.unlink_boundary_edges(*host, edges)?;
+                }
+                LinkAct::AcceptLost => {
+                    m.accept_lost_edges(*host)?;
+                }
+            }
+            Ok(vec![])
+        }
         ToolStep::ParamLock { table, id, name, on } => {
             let it = [(table.as_str(), *id, name.as_str())];
             if *on {
@@ -1135,6 +1163,36 @@ pub fn compile(
     step(cx, ToolStep::Act { targets, rows, act: a }, out)
 }
 
+/// A link change the outline can take; one that changes nothing is no_effect, named.
+fn links_step(cx: &mut CompileCx<'_>, host: ddc_model::SketchHost, act: &LinkAct) -> Result<ToolStep, PlanError> {
+    let m = &cx.ed.model;
+    let none = |why: String| PlanError(CmdError::wire(ErrorCode::NoEffect, why));
+    let now = m.boundary_links(host)?;
+    match act {
+        LinkAct::Link(l) if l.is_empty() => {
+            return Err(none("nothing to change: no straight edge is parallel to these walls".into()))
+        }
+        LinkAct::Unlink(e) if !now.iter().any(|x| e.is_empty() || e.contains(&x.link.edge)) => {
+            return Err(none("nothing to change: no such edge follows a wall".into()))
+        }
+        LinkAct::AcceptLost if !now.iter().any(|x| x.state == ddc_model::LinkState::SourceLost) => {
+            return Err(none("nothing to change: no edge has lost its wall".into()))
+        }
+        _ => {}
+    }
+    use ddc_model::SketchHost as H;
+    let (kind, id) = match host {
+        H::Slab(i) => ("slab", i),
+        H::Roof(i) => ("roof", i),
+        H::Ceiling(i) => ("ceiling", i),
+        H::Shaft(i) => ("shaft", i),
+        H::Opening(i) => ("opening", i),
+        H::HostOpening(i) => ("host_opening", i),
+    };
+    cx.declared.insert((kind.to_string(), id));
+    Ok(ToolStep::BoundaryLinks { host, act: act.clone() })
+}
+
 /// "Group N" free in the model, as the Group command names a new group.
 fn free_group_name(m: &Model) -> String {
     let have = m.groups().unwrap_or_default();
@@ -1318,6 +1376,7 @@ pub fn compile_tool(
         ToolAct::GroupPlace { group, level, x, y, deg } => {
             ToolStep::GroupPlace { group: *group, level: *level, x: *x, y: *y, deg: *deg }
         }
+        ToolAct::BoundaryLinks { host, act } => links_step(cx, *host, act)?,
         ToolAct::GroupDelete { group } => {
             let n = cx.ed.model.group_instances(*group)?.len();
             if n > 0 {

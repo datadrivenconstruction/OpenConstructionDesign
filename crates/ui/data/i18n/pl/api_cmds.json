@@ -83,5 +83,6 @@
  "api.cmd.panel_schedule": "Obwody rozdzielnicy",
  "api.cmd.merge_copy": "Scal kopię współpracownika",
  "api.cmd.set_3d_view": "Dopasuj zoom widoku 3D lub włącz albo wyłącz jego pole przekroju",
- "api.cmd.list_groups": "Lista grup elementów z ich wystąpieniami i członkami"
+ "api.cmd.list_groups": "Lista grup elementów z ich wystąpieniami i członkami",
+ "api.cmd.list_boundary_links": "Lista krawędzi obrysu i ścian, za którymi podążają"
 }
