@@ -48,5 +48,11 @@
  "erp.err.imported": "Revisjon {n} i ERP er en importert modell: editoren kan ennå ikke åpne den eller publisere over den",
  "erp.action.download": "Åpne nedlastingssiden for editoren i ERP",
  "erp.action.new_link": "Hent en ny lenke på ERP-siden",
- "erp.consent.later": "Ikke tilkoblet. For å koble til senere, slå på «{setting}» i innstillingene og åpne prosjektet igjen fra ERP"
+ "erp.consent.later": "Ikke tilkoblet. For å koble til senere, slå på «{setting}» i innstillingene og åpne prosjektet igjen fra ERP",
+ "erp.last.sent": "Sendt {when}",
+ "erp.last.sent_by": "Sendt {when} av {name}",
+ "erp.last.decided": "Avgjort {when}",
+ "erp.last.comment": "Kommentar fra ERP: {text}",
+ "erp.last.check": "Sjekk status",
+ "erp.last.check_tip": "Spør ERP om den siste revisjonen er godkjent. Ingenting sendes, og prosjektet låses ikke"
 }

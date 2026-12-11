@@ -6,7 +6,7 @@
 pub mod fetch;
 #[cfg(test)]
 mod tests;
-mod win;
+pub(crate) mod win;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

@@ -48,5 +48,11 @@
  "erp.err.imported": "Bản sửa đổi {n} trong ERP là mô hình đã nhập: trình chỉnh sửa chưa thể mở hoặc xuất bản đè lên nó",
  "erp.action.download": "Mở trang tải xuống trình chỉnh sửa trong ERP",
  "erp.action.new_link": "Lấy liên kết mới trên trang ERP",
- "erp.consent.later": "Chưa kết nối. Để kết nối sau, bật «{setting}» trong cài đặt và mở lại dự án từ ERP"
+ "erp.consent.later": "Chưa kết nối. Để kết nối sau, bật «{setting}» trong cài đặt và mở lại dự án từ ERP",
+ "erp.last.sent": "Đã gửi {when}",
+ "erp.last.sent_by": "{name} đã gửi {when}",
+ "erp.last.decided": "Đã quyết định {when}",
+ "erp.last.comment": "Nhận xét từ ERP: {text}",
+ "erp.last.check": "Kiểm tra trạng thái",
+ "erp.last.check_tip": "Hỏi ERP xem bản sửa đổi cuối đã được chấp nhận chưa. Không gửi gì và không khóa dự án"
 }

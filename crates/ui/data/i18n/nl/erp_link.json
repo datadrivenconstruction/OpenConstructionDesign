@@ -48,5 +48,11 @@
  "erp.err.imported": "Revisie {n} in de ERP is een geïmporteerd model: de editor kan het nog niet openen of erop publiceren",
  "erp.action.download": "Open de downloadpagina van de editor in de ERP",
  "erp.action.new_link": "Haal een nieuwe link op de ERP-pagina op",
- "erp.consent.later": "Niet verbonden. Om later te verbinden, zet u «{setting}» aan in de instellingen en open het project opnieuw vanuit de ERP"
+ "erp.consent.later": "Niet verbonden. Om later te verbinden, zet u «{setting}» aan in de instellingen en open het project opnieuw vanuit de ERP",
+ "erp.last.sent": "Verzonden {when}",
+ "erp.last.sent_by": "Verzonden {when} door {name}",
+ "erp.last.decided": "Besloten {when}",
+ "erp.last.comment": "Opmerking van het ERP: {text}",
+ "erp.last.check": "Status opvragen",
+ "erp.last.check_tip": "Vraagt het ERP of de laatste revisie is geaccepteerd. Er wordt niets verzonden en niets vergrendeld"
 }

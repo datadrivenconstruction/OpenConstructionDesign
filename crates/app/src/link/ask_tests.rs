@@ -41,7 +41,7 @@ fn asks(erp: &MockErp) -> usize {
 }
 
 /// Frames for a while: a worker started by mistake gets its time.
-fn wait(a: &mut EditorApp) {
+pub(crate) fn wait(a: &mut EditorApp) {
     let ctx = egui::Context::default();
     let end = Instant::now() + Duration::from_millis(600);
     while Instant::now() < end || panel::busy(a) {
@@ -215,7 +215,7 @@ fn unsaved_work_that_stays_open_is_not_linked() {
     }
 }
 
-fn linked_app(name: &str) -> (MockErp, PathBuf, EditorApp) {
+pub(crate) fn linked_app(name: &str) -> (MockErp, PathBuf, EditorApp) {
     let (erp, d) = (MockErp::start(), folder(name));
     let f = link(&erp, &d);
     let mut a = app(true);
@@ -367,4 +367,52 @@ fn another_model_in_the_folder_is_not_connected() {
     wait(&mut a);
     assert!(!panel::linked(&a));
     assert_eq!(asks(&erp), before);
+}
+
+/// "Check status" reads what the ERP decided about the last package; nothing goes up, the lock stays.
+#[test]
+fn check_status_shows_the_decision_of_the_erp_and_sends_nothing() {
+    let (erp, _d, mut a) = linked_app("status");
+    panel::send(&mut a);
+    wait(&mut a);
+    let s = a.erp.session.as_ref().unwrap();
+    let rid = s.revision.as_ref().unwrap().revision_id.clone();
+    let l = panel::last_of(s).unwrap();
+    assert_eq!((l.status.as_str(), l.sent_at.is_some()), ("shared", true), "{l:?}");
+    erp.accept(&rid);
+    let uploads = erp.state().uploads.len();
+    panel::check_status(&mut a);
+    assert!(panel::busy(&a), "the ERP is read on the worker");
+    wait(&mut a);
+    let l = panel::last_of(a.erp.session.as_ref().unwrap()).unwrap();
+    assert_eq!(l.status, "published", "{l:?}");
+    assert_eq!(erp.state().uploads.len(), uploads, "nothing is uploaded");
+    assert!(panel::blocked(&a).is_none(), "the lock is still ours");
+    erp.reject(&rid);
+    panel::check_status(&mut a);
+    wait(&mut a);
+    assert_eq!(panel::last_of(a.erp.session.as_ref().unwrap()).unwrap().status, "rejected");
+}
+
+/// Review before any check: one press checks, and the list of what goes opens by itself.
+#[test]
+fn review_checks_first_and_then_opens_the_list_by_itself() {
+    let (_erp, _d, mut a) = linked_app("review");
+    a.ed.set_mode(crate::wall_tool::Mode::Rect);
+    a.ed.handle(crate::wall_tool::Event::Press(ddc_geom::v2(0.0, 0.0)));
+    a.ed.handle(crate::wall_tool::Event::Release(ddc_geom::v2(4.0, 3.0)));
+    a.ed.set_mode(crate::wall_tool::Mode::Select);
+    assert!(a.erp_page.report.is_none());
+    crate::erp_panel::press_review(&mut a);
+    assert!(a.erp_page.checking() && !a.erp_page.review, "the press starts the check");
+    crate::erp_panel::press_review(&mut a);
+    let ctx = egui::Context::default();
+    let end = Instant::now() + Duration::from_secs(60);
+    while a.erp_page.checking() {
+        assert!(Instant::now() < end, "the check does not finish");
+        std::thread::sleep(Duration::from_millis(5));
+        crate::erp_panel::frame(&mut a, &ctx);
+    }
+    assert!(a.erp_page.review, "the list opened when the check ended: {:?}", crate::erp_panel::send_reason(&a));
+    assert!(!panel::busy(&a), "opening the list sends nothing");
 }

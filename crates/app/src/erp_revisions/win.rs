@@ -56,7 +56,7 @@ fn text_width(ui: &Ui, text: &str, font: egui::FontId) -> f32 {
 }
 
 /// A time as people read it; the zone stays visible.
-fn time_text(at: &str) -> String {
+pub(crate) fn time_text(at: &str) -> String {
     let (day, rest) = at.split_at_checked(10).unwrap_or((at, ""));
     let zone = match rest.get(9..) {
         Some(z) => z.trim_start_matches(|c: char| c == '.' || c.is_ascii_digit()),

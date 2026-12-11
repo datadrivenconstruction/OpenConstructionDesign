@@ -48,5 +48,11 @@
  "erp.err.imported": "ERP의 리비전 {n}은 가져온 모델이라 편집기에서 아직 열거나 그 위에 게시할 수 없습니다",
  "erp.action.download": "ERP에서 편집기 다운로드 페이지 열기",
  "erp.action.new_link": "ERP 페이지에서 새 링크 받기",
- "erp.consent.later": "연결되지 않았습니다. 나중에 연결하려면 설정에서 «{setting}»을 켠 뒤 ERP에서 프로젝트를 다시 여세요"
+ "erp.consent.later": "연결되지 않았습니다. 나중에 연결하려면 설정에서 «{setting}»을 켠 뒤 ERP에서 프로젝트를 다시 여세요",
+ "erp.last.sent": "보낸 시각 {when}",
+ "erp.last.sent_by": "보낸 시각 {when}, 보낸 사람 {name}",
+ "erp.last.decided": "결정 시각 {when}",
+ "erp.last.comment": "ERP 의견: {text}",
+ "erp.last.check": "상태 확인",
+ "erp.last.check_tip": "마지막 리비전이 승인되었는지 ERP에 묻습니다. 아무것도 보내지 않으며 잠금도 하지 않습니다"
 }

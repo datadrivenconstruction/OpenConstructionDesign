@@ -48,5 +48,11 @@
  "erp.err.imported": "ERP dagi {n} reviziya import qilingan model: tahrirchi uni hali ochish yoki ustiga nashr qilish imkoniga ega emas",
  "erp.action.download": "ERP da tahrirchi yuklab olish sahifasini oching",
  "erp.action.new_link": "ERP sahifasidan yangi havola oling",
- "erp.consent.later": "Ulanmagan. Keyinroq ulash uchun sozlamalarda «{setting}» ni yoqing va loyihani ERP dan qayta oching"
+ "erp.consent.later": "Ulanmagan. Keyinroq ulash uchun sozlamalarda «{setting}» ni yoqing va loyihani ERP dan qayta oching",
+ "erp.last.sent": "Yuborildi {when}",
+ "erp.last.sent_by": "{name} yubordi {when}",
+ "erp.last.decided": "Qaror {when}",
+ "erp.last.comment": "ERP izohi: {text}",
+ "erp.last.check": "Holatni tekshirish",
+ "erp.last.check_tip": "Oxirgi reviziya qabul qilinganmi, deb ERP dan so'raydi. Hech narsa yuborilmaydi, qulf olinmaydi"
 }

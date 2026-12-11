@@ -13,6 +13,8 @@ The ERP page of the right dock shows what is ready for the ERP, what is missing,
 4. "Changed since the last send" lists the added, changed and removed elements against the last package kept on this computer.
 5. To connect, open the project from the ERP or open the `.ddclink` file you downloaded there. The editor asks first and keeps the access key in the system key store.
 6. "Review before sending" shows exactly what goes: the list of elements with quantities and materials, the model file with its 3D geometry, and the changes since the last revision with your note. Nothing is sent until you press Send and confirm.
+7. Publishing takes three presses: the ERP button of the right dock, "Review before sending" and Send. If the model was not checked yet, or changed since, Review checks it first and opens the list when the check is clean.
+8. Under the project name the page shows the last revision: waiting for acceptance, accepted or rejected, when and by whom it was sent, when it was decided and the comment of the ERP. "Check status" asks the ERP again; nothing is sent and the lock is not touched. The ERP names the decider by an account id only, so the editor shows no name for it.
 
 ## keys
 - `Ctrl+Alt+E` - the ERP page

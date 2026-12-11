@@ -48,5 +48,11 @@
  "erp.err.imported": "A revisão {n} no ERP é um modelo importado: o editor ainda não a pode abrir nem publicar sobre ela",
  "erp.action.download": "Abrir a página de transferência do editor no ERP",
  "erp.action.new_link": "Obter uma nova ligação na página do ERP",
- "erp.consent.later": "Não ligado. Para ligar mais tarde, ative «{setting}» nas definições e volte a abrir o projeto a partir do ERP"
+ "erp.consent.later": "Não ligado. Para ligar mais tarde, ative «{setting}» nas definições e volte a abrir o projeto a partir do ERP",
+ "erp.last.sent": "Enviada {when}",
+ "erp.last.sent_by": "Enviada {when} por {name}",
+ "erp.last.decided": "Decidida {when}",
+ "erp.last.comment": "Comentário do ERP: {text}",
+ "erp.last.check": "Consultar estado",
+ "erp.last.check_tip": "Pergunta ao ERP se a última revisão foi aceite. Nada é enviado e o projeto não é bloqueado"
 }

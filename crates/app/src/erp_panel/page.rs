@@ -82,7 +82,7 @@ pub(super) fn run(a: &mut EditorApp, act: Act) {
         Act::Show(els) => super::show_elements(a, &els),
         Act::Fix(i) => super::fix(a, i),
         Act::More => a.erp_page.more += 1,
-        Act::Review => a.erp_page.review = send_block(a).is_none(),
+        Act::Review => review_or_check(a),
         Act::Back => a.erp_page.review = false,
         Act::Send => {
             if a.erp_page.review && super::fresh(a).is_some() && send_block(a).is_none() {
@@ -90,6 +90,19 @@ pub(super) fn run(a: &mut EditorApp, act: Act) {
                 send(a);
             }
         }
+    }
+}
+
+/// Review opens the list at once when the check is fresh; otherwise it checks first and the list
+/// opens by itself when that check ends clean: one press, whatever the state of the check.
+fn review_or_check(a: &mut EditorApp) {
+    if send_block(a).is_none() {
+        a.erp_page.review = true;
+    } else if review_block(a).is_none() {
+        if !a.erp_page.checking() {
+            super::start_check(a);
+        }
+        a.erp_page.review_next = a.erp_page.checking();
     }
 }
 
@@ -329,6 +342,18 @@ pub(super) fn send_block(a: &EditorApp) -> Option<String> {
     link_block(a)
 }
 
+/// Why Review is off. A missing, old or running check is not a reason: Review starts it.
+pub(super) fn review_block(a: &EditorApp) -> Option<String> {
+    let p = &a.erp_page;
+    if p.checking() && p.review_next {
+        return Some(a.sh.cat.t("erp_panel.checking"));
+    }
+    if p.checking() || p.report.is_none() || p.stale() {
+        return link_block(a);
+    }
+    send_block(a)
+}
+
 #[cfg(feature = "link")]
 fn link_block(a: &EditorApp) -> Option<String> {
     crate::link::panel::blocked(a)
@@ -345,8 +370,7 @@ fn send_part(a: &mut EditorApp, ui: &mut egui::Ui, acts: &mut Vec<Act>) {
         note(a, ui, "erp_panel.prices");
         return;
     }
-    let why = send_block(a);
-    if a.erp_page.review && why.is_some() {
+    if a.erp_page.review && send_block(a).is_some() {
         // the model or the connection changed under the open list
         acts.push(Act::Back);
     }
@@ -355,6 +379,7 @@ fn send_part(a: &mut EditorApp, ui: &mut egui::Ui, acts: &mut Vec<Act>) {
     } else {
         let label = a.sh.cat.t("erp_panel.review");
         let tip = a.sh.cat.t("erp_panel.review_tip");
+        let why = review_block(a);
         if ui_kit::primary_click_tip(ui, label, why.as_deref(), &tip) {
             acts.push(Act::Review);
         }

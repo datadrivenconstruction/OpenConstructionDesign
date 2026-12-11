@@ -48,5 +48,11 @@
  "erp.err.imported": "Rewizja {n} w ERP to zaimportowany model: edytor nie może jeszcze go otworzyć ani opublikować na jego podstawie",
  "erp.action.download": "Otwórz stronę pobierania edytora w ERP",
  "erp.action.new_link": "Uzyskaj nowy link na stronie ERP",
- "erp.consent.later": "Nie połączono. Aby połączyć się później, włącz «{setting}» w ustawieniach i ponownie otwórz projekt z ERP"
+ "erp.consent.later": "Nie połączono. Aby połączyć się później, włącz «{setting}» w ustawieniach i ponownie otwórz projekt z ERP",
+ "erp.last.sent": "Wysłano {when}",
+ "erp.last.sent_by": "Wysłano {when}, wysłał(a) {name}",
+ "erp.last.decided": "Decyzja {when}",
+ "erp.last.comment": "Komentarz z ERP: {text}",
+ "erp.last.check": "Sprawdź stan",
+ "erp.last.check_tip": "Pyta ERP, czy ostatnia rewizja została przyjęta. Nic nie jest wysyłane ani blokowane"
 }

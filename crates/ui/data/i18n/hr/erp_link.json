@@ -48,5 +48,11 @@
  "erp.err.imported": "Revizija {n} u ERP-u je uvezeni model: editor ga još ne može otvoriti niti objaviti preko njega",
  "erp.action.download": "Otvorite stranicu za preuzimanje editora u ERP-u",
  "erp.action.new_link": "Zatražite novu poveznicu na stranici ERP-a",
- "erp.consent.later": "Nije povezano. Za kasnije povezivanje uključite «{setting}» u postavkama i ponovno otvorite projekt iz ERP-a"
+ "erp.consent.later": "Nije povezano. Za kasnije povezivanje uključite «{setting}» u postavkama i ponovno otvorite projekt iz ERP-a",
+ "erp.last.sent": "Poslano {when}",
+ "erp.last.sent_by": "Poslao/la {name} {when}",
+ "erp.last.decided": "Odlučeno {when}",
+ "erp.last.comment": "Komentar iz ERP-a: {text}",
+ "erp.last.check": "Provjeri stanje",
+ "erp.last.check_tip": "Pita ERP je li posljednja revizija prihvaćena. Ništa se ne šalje i projekt se ne zaključava"
 }

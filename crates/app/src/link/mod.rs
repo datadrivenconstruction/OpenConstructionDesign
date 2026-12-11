@@ -8,13 +8,15 @@
 #[cfg(feature = "link")]
 pub mod ask;
 #[cfg(all(test, feature = "link"))]
-mod ask_tests;
+pub(crate) mod ask_tests;
 #[cfg(feature = "link")]
 pub mod diff;
 #[cfg(feature = "link")]
 pub mod erp;
 pub mod foundation;
 pub mod gen;
+#[cfg(feature = "link")]
+pub mod last;
 pub mod pick;
 pub mod touch;
 pub mod glb;

@@ -48,5 +48,11 @@
  "erp.err.imported": "ERP'deki {n} revizyonu içe aktarılmış bir model: düzenleyici onu henüz açamaz veya üzerine yayımlayamaz",
  "erp.action.download": "ERP'de düzenleyici indirme sayfasını açın",
  "erp.action.new_link": "ERP sayfasından yeni bir bağlantı alın",
- "erp.consent.later": "Bağlı değil. Daha sonra bağlanmak için ayarlarda «{setting}» seçeneğini açın ve projeyi ERP'den yeniden açın"
+ "erp.consent.later": "Bağlı değil. Daha sonra bağlanmak için ayarlarda «{setting}» seçeneğini açın ve projeyi ERP'den yeniden açın",
+ "erp.last.sent": "Gönderildi: {when}",
+ "erp.last.sent_by": "Gönderildi: {when}, gönderen: {name}",
+ "erp.last.decided": "Karar: {when}",
+ "erp.last.comment": "ERP yorumu: {text}",
+ "erp.last.check": "Durumu denetle",
+ "erp.last.check_tip": "Son revizyonun kabul edilip edilmediğini ERP'ye sorar. Hiçbir şey gönderilmez, kilit alınmaz"
 }
