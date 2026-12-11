@@ -832,7 +832,7 @@ fn edit_groups_makes_what_the_group_commands_make_and_each_is_one_undo_step() {
     // place: a second instance, as Place group does
     let made = group_rows(&ed);
     let lv = ed.model.group_instances(g).unwrap()[0].level;
-    let o = run_groups(&mut ed, json!({"action": "place", "group": "Flat A", "at": [20.0, 0.0]}));
+    let o = run_groups(&mut ed, json!({"action": "place", "group": "Flat A", "level": format!("level:{lv}"), "at": [20.0, 0.0]}));
     assert!(!o.is_error, "{}", o.text);
     by_hand.model.group_place_turned(g, lv, 20.0, 0.0, 0.0, false).unwrap();
     assert_eq!(group_rows(&ed), group_rows(&by_hand));
