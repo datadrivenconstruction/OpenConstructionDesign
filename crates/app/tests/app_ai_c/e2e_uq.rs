@@ -1384,8 +1384,9 @@ fn doors_fixture_survives_apply_undo_redo() {
 /// The calls a live run of each connection task made (refused and read calls left out),
 /// replayed offline: prints the blocking findings Apply leaves, so a CI log names them.
 #[test]
-fn conn_task_replays_print_their_blocking_findings() {
+fn conn_task_replays_leave_no_blocking_findings() {
     let all: BTreeMap<String, Vec<(String, J)>> = serde_json::from_str(include_str!("uq_conn_replays.json")).unwrap();
+    let mut bad = vec![];
     for (id, calls) in &all {
         let c = REAL_CASES.iter().find(|c| c.id == id).unwrap();
         let (mut ed, _) = real_base(c.base);
@@ -1394,11 +1395,14 @@ fn conn_task_replays_print_their_blocking_findings() {
         let refused: Vec<String> = tool_results(&p).into_iter().filter(|r| r.1).map(|r| r.0.chars().take(200).collect()).collect();
         println!("REPLAY {id}: {} calls, refused {refused:?}", calls.len());
         if let Err(e) = apply(&mut s, &mut ed) {
-            println!("REPLAY {id}: apply: {e}");
+            bad.push(format!("{id}: apply: {e}"));
             continue;
         }
         for f in blocking_list(&ed.model).unwrap().iter().filter(|f| !before.contains(f)) {
-            println!("REPLAY {id}: finding {f}");
+            bad.push(format!("{id}: finding {f}"));
         }
     }
+    // a failure lists them all, so the CI log names every finding without --nocapture
+    assert!(bad.is_empty(), "{}", bad.join("
+"));
 }
