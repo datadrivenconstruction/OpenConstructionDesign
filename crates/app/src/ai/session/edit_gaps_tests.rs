@@ -666,6 +666,8 @@ fn a_note_text_keeps_only_the_line_break_of_the_controls() {
     set_by_tool(&mut r, format!("anno:{note}"), json!({"text": "a\r\u{7}b\nc\td\u{202e}e"}));
     let AnnoShape::Text(n) = r.core.ed.model.anno(note).unwrap().shape else { unreachable!() };
     assert_eq!(n.text, "ab\ncde");
+}
+
 #[test]
 fn the_assistant_gives_a_din277_category_by_the_same_set_as_the_hand() {
     let (ed, room) = crate::editor::area_plan::tests::boxed();
