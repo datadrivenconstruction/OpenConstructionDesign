@@ -491,8 +491,11 @@ pub fn underlay_trace(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
     Ok(super::tools_write::reply(c, &all))
 }
 
+/// Draft items one detail conversion may make.
+const DETAIL_ITEMS: usize = 25;
+
 /// The drawing's lines, polylines and arcs as detail lines in a level's plan, as Convert to
-/// detail does with an underlay: one draft item.
+/// detail does with an underlay: one draft item per 200 lines, one undo step on Apply.
 pub fn underlay_detail(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let (u, name) = underlay_of(c, a)?;
     let off = a["offset"].as_array().map_or([0.0, 0.0], |v| {
@@ -518,21 +521,33 @@ pub fn underlay_detail(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
     if items.is_empty() {
         return Err(format!("{name} has no lines to convert"));
     }
-    if items.len() > ddc_ai::catalog::MAX_CREATE_ITEMS {
-        return Err(format!(
-            "{} lines in {name}, at most {} per call: convert one PDF page or a smaller drawing",
-            items.len(),
-            ddc_ai::catalog::MAX_CREATE_ITEMS
-        ));
+    // a big drawing goes in as several draft items of at most the per-item count; Apply takes
+    // them as one undo step
+    let per = ddc_ai::catalog::MAX_CREATE_ITEMS;
+    if items.len() > per * DETAIL_ITEMS {
+        return Err(format!("{} lines in {name}, at most {}: convert one PDF page or a smaller drawing", items.len(), per * DETAIL_ITEMS));
     }
     let title = a["title"].as_str().filter(|t| !t.trim().is_empty()).map_or_else(|| format!("Detail lines from {name}"), str::to_string);
-    let mut args = json!({"title": title, "items": items});
-    for k in ["why", "level"] {
-        if !a[k].is_null() {
-            args[k] = a[k].clone();
+    let parts = items.len().div_ceil(per);
+    let mut last = None;
+    for (k, chunk) in items.chunks(per).enumerate() {
+        let t = if parts > 1 { format!("{title} ({}/{parts})", k + 1) } else { title.clone() };
+        let mut args = json!({"title": t, "items": chunk});
+        for key in ["why", "level"] {
+            if !a[key].is_null() {
+                args[key] = a[key].clone();
+            }
         }
+        last = Some(super::elem_create::create(c, &args, "anno", cx)?);
     }
-    super::elem_create::create(c, &args, "anno", cx)
+    if parts == 1 {
+        return last.ok_or_else(|| "nothing converted".to_string());
+    }
+    let mut o = Out::new(c.max_chars);
+    o.put("lines", &json!(items.len()));
+    o.put("items", &json!(parts));
+    o.put("note", &json!(format!("{parts} draft items of at most {per} lines; Apply takes them as one undo step")));
+    Ok(o.finish().into())
 }
 
 #[cfg(test)]
