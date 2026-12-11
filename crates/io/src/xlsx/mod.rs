@@ -153,6 +153,8 @@ const fn c(key: &'static str, header: &'static str, edit: bool) -> Col {
     Col { key, header, edit }
 }
 
+/// Header of the read-only GlobalId column of element sheets (a book text, like the columns).
+pub(crate) const IFC_GLOBAL_ID: &str = "ifc_global_id (read-only)";
 pub(crate) const LEVELS: &str = "Levels";
 pub(crate) const TYPES: &str = "WallTypes";
 pub(crate) const LAYERS: &str = "Layers";
