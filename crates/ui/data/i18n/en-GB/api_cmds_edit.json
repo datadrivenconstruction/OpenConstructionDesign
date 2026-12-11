@@ -33,5 +33,6 @@
  "api.cmd.convert_meshes": "Turn imported meshes into native elements",
  "api.cmd.create_section": "Create a section view along a line",
  "api.cmd.create_views": "Create the compass elevations or a copy of a sheet",
- "api.cmd.edit_groups": "Create, place, ungroup, change or delete element groups"
+ "api.cmd.edit_groups": "Create, place, ungroup, change or delete element groups",
+ "api.cmd.edit_boundary_links": "Make floor, roof, ceiling or shaft outline edges follow walls, or release them"
 }

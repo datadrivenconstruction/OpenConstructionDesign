@@ -83,5 +83,6 @@
  "api.cmd.panel_schedule": "Circuiti di un quadro di distribuzione",
  "api.cmd.merge_copy": "Unisci la copia di un collega",
  "api.cmd.set_3d_view": "Adatta lo zoom della vista 3D o attiva o disattiva il suo box di sezione",
- "api.cmd.list_groups": "Elenca i gruppi di elementi con istanze e membri"
+ "api.cmd.list_groups": "Elenca i gruppi di elementi con istanze e membri",
+ "api.cmd.list_boundary_links": "Elenca i bordi del contorno e i muri che seguono"
 }

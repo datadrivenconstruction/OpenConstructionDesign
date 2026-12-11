@@ -39,5 +39,6 @@
  "api.cmd.convert_meshes": "Convertește plasele importate în elemente native",
  "api.cmd.create_section": "Creează o vedere de secțiune de-a lungul unei linii",
  "api.cmd.create_views": "Creați fațadele pe puncte cardinale sau o copie a unei planșe",
- "api.cmd.edit_groups": "Creare, plasare, degrupare, modificare sau ștergere a grupurilor de elemente"
+ "api.cmd.edit_groups": "Creare, plasare, degrupare, modificare sau ștergere a grupurilor de elemente",
+ "api.cmd.edit_boundary_links": "Muchiile conturului plăcii, acoperișului, tavanului sau puțului să urmeze pereți, sau eliberate"
 }

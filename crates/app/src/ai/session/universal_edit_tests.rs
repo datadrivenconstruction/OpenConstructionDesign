@@ -876,3 +876,78 @@ fn list_groups_names_instances_and_members_as_references() {
     let o = r.call("list_groups", &json!({"group": "Nope"}));
     assert!(o.is_error);
 }
+
+/// A 6 x 4 room of four walls and a floor whose sketch follows none of them yet.
+fn floor_with_sketch() -> (Editor, i64, Vec<i64>) {
+    use ddc_geom::sketch::{Sketch, SketchCurve};
+    let c = [(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)];
+    let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+    let lv = ed.model.add_level("L0", 0.0).unwrap();
+    let layers = [ddc_model::LayerSpec { material: "masonry".into(), thickness: 0.2 }];
+    let wt = ed.model.add_wall_type("W200", &layers).unwrap();
+    let st = ed.model.add_slab_type("F200", &layers).unwrap();
+    let walls: Vec<i64> = (0..4)
+        .map(|k| {
+            let w = ddc_model::WallSpec { a: c[k], b: c[(k + 1) % 4], level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
+            ed.model.add_wall(&w).unwrap()
+        })
+        .collect();
+    let slab = ed.model.add_slab(&ddc_model::SlabSpec { level: lv, slab_type: st, offset: 0.0, outer: c.to_vec(), holes: vec![] }).unwrap();
+    let v = |p: (f64, f64)| ddc_geom::V2::new(p.0, p.1);
+    let sk = Sketch { curves: (0..4).map(|k| SketchCurve::Line { a: v(c[k]), b: v(c[(k + 1) % 4]) }).collect() };
+    ed.model.finish_linked_sketch(ddc_model::SketchHost::Slab(slab), &sk, &[]).unwrap();
+    ed.reload().unwrap();
+    (ed, slab, walls)
+}
+
+fn run_links(ed: &mut Editor, args: J) -> ToolOutcome {
+    let mut r = PureRun::of_editor(ed, "links");
+    let mut a = args;
+    a["title"] = json!("t");
+    let o = r.call("edit_boundary_links", &a);
+    if !o.is_error {
+        applied(&r, ed);
+    }
+    o
+}
+
+#[test]
+fn edit_boundary_links_links_unlinks_and_accepts_as_the_sketch_commands_do() {
+    let (mut ed, slab, w) = floor_with_sketch();
+    let host = ddc_model::SketchHost::Slab(slab);
+    let floor = format!("floor:{slab}");
+    let walls: Vec<String> = w.iter().map(|i| format!("wall:{i}")).collect();
+    // link: the links Pick walls makes from the same walls
+    let o = run_links(&mut ed, json!({"host": floor, "action": "link", "walls": walls}));
+    assert!(!o.is_error, "{}", o.text);
+    let got: Vec<(usize, i64)> = ed.model.boundary_links(host).unwrap().iter().map(|e| (e.link.edge, e.link.wall)).collect();
+    let sk = ed.model.sketch_of(host).unwrap().unwrap();
+    let axes: Vec<(i64, ddc_geom::V2, ddc_geom::V2)> = ed.walls.iter().map(|x| (x.id, x.a, x.b)).collect();
+    let by_hand: Vec<(usize, i64)> = crate::boundary_link_ui::links_for(&sk.curves, 0, &w, &axes).iter().map(|l| (l.edge, l.wall)).collect();
+    assert_eq!(got, by_hand);
+    assert_eq!(got.len(), 4);
+    // the list reads them back
+    let mut r = PureRun::of_editor(&ed, "list_links");
+    let o = r.call("list_boundary_links", &json!({"host": floor}));
+    assert!(!o.is_error && o.text.contains(&format!("wall:{}", w[0])) && o.text.contains("linked"), "{}", o.text);
+    // unlink one edge; one undo brings it back
+    let o = run_links(&mut ed, json!({"host": floor, "action": "unlink", "edges": [0]}));
+    assert!(!o.is_error, "{}", o.text);
+    assert_eq!(ed.model.boundary_links(host).unwrap().len(), 3);
+    ed.undo();
+    assert_eq!(ed.model.boundary_links(host).unwrap().len(), 4);
+    // nothing lost yet: accept_lost is no_effect; a deleted wall leaves a lost edge to accept
+    let o = run_links(&mut ed, json!({"host": floor, "action": "accept_lost"}));
+    assert!(o.is_error && o.text.contains("nothing to change"), "{}", o.text);
+    ed.model.delete_items("wall_del", &[("wall", w[1])]).unwrap();
+    ed.reload().unwrap();
+    let o = run_links(&mut ed, json!({"host": floor, "action": "accept_lost"}));
+    assert!(!o.is_error, "{}", o.text);
+    assert!(ed.model.boundary_links(host).unwrap().iter().all(|e| e.state == ddc_model::LinkState::Linked));
+    // unlink all, then a second unlink changes nothing
+    let o = run_links(&mut ed, json!({"host": floor, "action": "unlink"}));
+    assert!(!o.is_error, "{}", o.text);
+    assert!(ed.model.boundary_links(host).unwrap().is_empty());
+    let o = run_links(&mut ed, json!({"host": floor, "action": "unlink"}));
+    assert!(o.is_error, "{}", o.text);
+}

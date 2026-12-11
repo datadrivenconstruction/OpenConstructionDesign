@@ -91,5 +91,6 @@
  "api.cmd.merge_copy": "Kopie eines Kollegen zusammenführen",
  "api.cmd.set_3d_view": "3D-Ansicht einpassen oder ihre Schnittbox ein- oder ausschalten",
  "api.cmd.open_sample": "Beispielprojekt öffnen",
- "api.cmd.list_groups": "Elementgruppen mit Instanzen und Mitgliedern auflisten"
+ "api.cmd.list_groups": "Elementgruppen mit Instanzen und Mitgliedern auflisten",
+ "api.cmd.list_boundary_links": "Umrisskanten und die Wände, denen sie folgen, auflisten"
 }

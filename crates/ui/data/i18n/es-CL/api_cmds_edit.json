@@ -38,5 +38,6 @@
  "api.cmd.convert_meshes": "Convertir mallas importadas en elementos nativos",
  "api.cmd.create_section": "Crear una vista de sección a lo largo de una línea",
  "api.cmd.create_views": "Crear las elevaciones por orientación o una copia de una lámina",
- "api.cmd.edit_groups": "Crear, colocar, desagrupar, cambiar o eliminar grupos de elementos"
+ "api.cmd.edit_groups": "Crear, colocar, desagrupar, cambiar o eliminar grupos de elementos",
+ "api.cmd.edit_boundary_links": "Hacer que los bordes del contorno de losas, cubiertas, techos o patinillos sigan muros, o liberarlos"
 }

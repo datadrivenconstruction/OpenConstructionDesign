@@ -56,7 +56,9 @@
     {"name": "view3d", "on_demand": true, "about": "a named 3D view saved with its camera, style and section box, replaced or deleted",
      "tools": ["save_view3d"]},
     {"name": "groups", "on_demand": true, "about": "element groups: list, create, place, ungroup, change members, delete",
-     "tools": ["list_groups", "edit_groups"]}
+     "tools": ["list_groups", "edit_groups"]},
+    {"name": "links", "on_demand": true, "about": "outline edges of floors, roofs, ceilings and shafts that follow walls: list, link, unlink, accept lost",
+     "tools": ["list_boundary_links", "edit_boundary_links"]}
   ],
   "intents": [
     {"groups": ["station"], "words": ["metro", "subway", "underground station", "station box", "platform", "concourse",
