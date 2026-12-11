@@ -220,10 +220,14 @@ fn col_stiffener(k: &mut Kit, col: &Bar, t: f64, side: f64, ts: f64, leg: f64) {
 
 /// Beam or column splice; `a` is the first (lower) member.
 pub(super) fn splice(k: &mut Kit, a: &Bar, b: &Bar) -> Result<(), ConnError> {
-    if a.u.dot(b.u).abs() < 0.98 {
+    let cos = a.u.dot(b.u).abs();
+    if cos < APEX_COS {
         return Err(ConnError::new(
-            "a splice joins members in line (within 11 degrees)",
+            "a splice joins members in line, or rafters at a ridge up to 30 degrees apart",
         ));
+    }
+    if cos < 0.98 {
+        return apex(k, a, b);
     }
     let node = meet(&[a, b])?;
     let mid = |m: &Bar| m.axis((m.t0 + m.t1) / 2.0);
@@ -246,6 +250,24 @@ pub(super) fn splice(k: &mut Kit, a: &Bar, b: &Bar) -> Result<(), ConnError> {
             "a splice takes variant cover or end_plate, not {other}"
         ))),
     }
+}
+
+/// Two members at most 30 degrees out of line: a ridge of a pitched portal frame.
+const APEX_COS: f64 = 0.866;
+
+/// Ridge (apex) splice: end plates on the plane that halves the angle of the two rafters.
+fn apex(k: &mut Kit, a: &Bar, b: &Bar) -> Result<(), ConnError> {
+    if k.p.variant.as_deref().is_some_and(|v| v != "end_plate") {
+        return Err(ConnError::new("a ridge splice is an end plate splice: use variant=end_plate"));
+    }
+    let node = meet(&[a, b])?;
+    let mid = |m: &Bar| m.axis((m.t0 + m.t1) / 2.0);
+    // from a into the joint, and from the joint on into b
+    let into = (node - mid(a)).normalized();
+    let on = (mid(b) - node).normalized();
+    let n = (into + on).normalized();
+    k.node = node;
+    end_plates(k, a, b, n)
 }
 
 /// Section of a spliced member at the joint, in the joint frame (y along the first member's

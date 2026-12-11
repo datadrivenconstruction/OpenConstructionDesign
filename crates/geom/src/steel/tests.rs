@@ -224,6 +224,23 @@ fn rigid_end_plate_with_stiffeners_and_on_a_sloping_rafter() {
 }
 
 #[test]
+fn a_ridge_of_two_rafters_is_spliced_by_end_plates() {
+    // UQ steel_portal_hall: 7 degree rafters meeting at the ridge were refused as not in line
+    let rise = 12.0 * 7f64.to_radians().tan();
+    let a = bar(v3(0.0, 0.0, 6.0), v3(0.0, 12.0, 6.0 + rise), ipe300(), false);
+    let b = bar(v3(0.0, 12.0, 6.0 + rise), v3(0.0, 24.0, 6.0), ipe300(), false);
+    let c = sound(ConnKind::BeamSplice, &[a.clone(), b.clone()], &Params::default());
+    assert_eq!(count(&c, Role::Plate), 2);
+    assert!(c.bolts.len() >= 4);
+    for p in c.parts.iter().filter(|p| p.role == Role::Plate) {
+        assert!(p.frame.z.z.abs() < 1e-6, "the ridge plates stand vertical, halving the angle");
+    }
+    let mut cover = Params::default();
+    cover.variant = Some("cover".into());
+    assert!(build(ConnKind::BeamSplice, &[a, b], &cover).unwrap_err().0.contains("end_plate"));
+}
+
+#[test]
 fn beam_splice_by_covers_and_with_a_depth_change() {
     let a = bar(v3(0.0, 0.0, 3.0), v3(3.0, 0.0, 3.0), ipe300(), false);
     let b = bar(v3(3.0, 0.0, 3.0), v3(6.0, 0.0, 3.0), ipe300(), false);
