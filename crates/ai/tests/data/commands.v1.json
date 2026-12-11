@@ -16490,7 +16490,7 @@
             "type": "array"
           },
           "program": {
-            "description": "Rooms {level,rooms:[{name,area}],adjacent:[[a,b]],entry,width,depth}|{storeys:[those],roof,variant(s)}",
+            "description": "Rooms {level,rooms:[{name,area}],adjacent:[[a,b]],entry,width,depth}|{storeys:[those+use],roof,variant(s)}",
             "type": "object"
           },
           "roofs": {

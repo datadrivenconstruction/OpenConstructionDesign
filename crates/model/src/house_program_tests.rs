@@ -5,7 +5,7 @@ use super::*;
 fn storey(rooms: &[(&str, f64)], adj: &[(&str, &str)]) -> StoreyProgram {
     StoreyProgram {
         name: None,
-        rooms: rooms.iter().map(|&(n, a)| ProgramRoom { name: n.into(), area: a }).collect(),
+        rooms: rooms.iter().map(|&(n, a)| HouseRoom { name: n.into(), area: a, kind: n.starts_with("Bedroom").then(|| "bedroom".into()) }).collect(),
         adjacent: adj.iter().map(|&(a, b)| (a.into(), b.into())).collect(),
     }
 }
@@ -192,4 +192,15 @@ fn a_room_far_off_its_area_scores_worse() {
     let r = &mut worse.storeys[0].layout.rooms[1];
     r.target *= 2.0;
     assert!(score(&worse) > score(&h));
+}
+
+#[test]
+fn scene_rooms_carry_their_use_and_the_hall_is_a_corridor() {
+    let a = scene_args(&plan_house(&family(0)).unwrap(), &[], 0.0);
+    let rooms = a["rooms"].as_array().unwrap();
+    for r in rooms {
+        let name = r["name"].as_str().unwrap();
+        let want = if name == HALL_NAME { J::from(HALL_USE) } else if name.starts_with("Bedroom") { J::from("bedroom") } else { J::Null };
+        assert_eq!(r.get("use").cloned().unwrap_or(J::Null), want, "{name}");
+    }
 }

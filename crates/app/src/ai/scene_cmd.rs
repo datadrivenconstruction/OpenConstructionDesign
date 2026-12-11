@@ -1445,6 +1445,7 @@ pub fn author_scene(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
     let mut created: Vec<String> = (0..scene.new_levels.len()).map(|k| format!("level:new{}", k + 1)).collect();
     created.extend(scene.items.iter().enumerate().map(|(i, e)| format!("{}:n{}", e.cat(), slot0 + i as u32)));
     let r = c.add_item(title_of(a), why_of(a), PlanOp::Tool(ToolAct::AuthorScene(Box::new(scene.clone()))), cx.actor)?;
+    let item_id = r.0;
     let mut done = reply(c, &added_of(r, created));
     done.reply.text = with_list(&done.reply.text, "warnings", warnings);
     done.reply.text = with_list(&done.reply.text, "variants", variants);
@@ -1475,8 +1476,21 @@ pub fn author_scene(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
             .collect();
         notes = super::design_check::notes(&c.ed.model, &made);
     }
+    if program.is_some() {
+        if let Some(it) = c.plan.items.iter_mut().find(|i| i.id == item_id) {
+            it.why = why_with_checks(&it.why, &notes);
+        }
+    }
     done.reply.text = with_lacks(&done.reply.text, &notes);
     Ok(done)
+}
+
+/// The card's why with the design checks of a laid-out program, so they are read before Apply.
+pub fn why_with_checks(why: &str, notes: &[String]) -> String {
+    let checks = if notes.is_empty() { "checks: none open".to_string() } else { format!("checks: {}", notes.join("; ")) };
+    // checks first: the card clips the reason, and they matter more than the variant summary
+    let joined = if why.trim().is_empty() { checks } else { format!("{checks} | {}", why.trim()) };
+    super::fmt::clip(&joined, ddc_ai::catalog::MAX_WHY_CHARS)
 }
 
 /// The items with every new-level placeholder replaced by the level made for it.

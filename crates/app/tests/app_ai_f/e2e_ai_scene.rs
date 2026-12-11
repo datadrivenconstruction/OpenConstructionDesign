@@ -558,3 +558,15 @@ fn a_house_series_compares_its_variants_and_builds_the_one_asked() {
     assert!(err && reply.to_string().contains("the series has 0 to 2"), "{reply}");
     assert_eq!(counts(&ed), before);
 }
+
+#[test]
+fn a_house_plan_card_names_its_check_findings_before_apply() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let mut a = family_house(0);
+    a["program"]["storeys"][1]["rooms"][0] = json!({"name": "Bedroom 1", "area": 90, "use": "bedroom"});
+    let (s, reply, err) = call(&mut ed, a);
+    assert!(!err, "{reply}");
+    let why = s.plan().unwrap().items[0].why.clone();
+    assert!(why.starts_with("checks: "), "{why}");
+    assert!(why.contains("house.room.area_max") && why.contains("Bedroom 1"), "{why}");
+}
