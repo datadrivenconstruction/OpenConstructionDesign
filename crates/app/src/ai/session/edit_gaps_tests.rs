@@ -710,7 +710,16 @@ fn a_barrel_roof_and_an_extruded_roof_are_made_by_create_elements() {
     assert!(!o.is_error, "{}", o.text);
     let id = last_roof(&r.core.ed.model);
     set_one(&mut r, format!("roof:{id}"), "arcs", "[-0.5]");
+    // one call: the vault carries its arcs
+    let mut one = PureRun::of_editor(&fx.ed, "barrel_one");
+    let mut v = vault(json!([[0, 0], [8, 0]]));
+    v["arcs"] = json!([-0.5]);
+    let o = one.call("create_elements", &json!({"title": "t", "cat": "roof", "items": [item(v)]}));
+    assert!(!o.is_error, "{}", o.text);
+    let id1 = last_roof(&one.core.ed.model);
     let got = &r.core.ed.model;
+    assert_eq!(one.core.ed.model.roof(id1).unwrap(), got.roof(id).unwrap());
+    assert_eq!(one.core.ed.model.roof_ext(id1).unwrap(), got.roof_ext(id).unwrap());
     let ty = got.roof(id).unwrap().slab_type;
     let mut b = PureRun::of_editor(&fx.ed, "barrel_b");
     let m = &mut b.core.ed.model;

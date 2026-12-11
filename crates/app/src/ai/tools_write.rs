@@ -918,7 +918,22 @@ pub(super) fn create_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Do
     if let Some(table) = super::elem_create::kind(word) {
         return super::elem_create::create(c, a, table, cx);
     }
+    // a vault's arcs (the barrel tool's arc) are the roof's arcs field, set on the new roof
+    let mut a = a.clone();
+    let mut arcs = vec![];
+    if norm_cat(word) == Some("roof") {
+        for (i, it) in a["items"].as_array_mut().into_iter().flatten().enumerate() {
+            if let Some(v) = it.get_mut("vault").and_then(J::as_object_mut).and_then(|v| v.remove("arcs")) {
+                arcs.push((i as u32, v));
+            }
+        }
+    }
+    let a = &a;
     let (slot0, added) = create_raw(c, a, cx)?;
+    for (i, v) in arcs {
+        let set = json!({"title": title_of(a), "ref": format!("roof:n{}", slot0 + i), "name": "arcs", "value": v.to_string()});
+        super::elem_tools::elem_set(c, &set, cx).map_err(|e| format!("vault arcs: {e}"))?;
+    }
     let n = a["items"].as_array().map_or(0, Vec::len) as u32;
     let done = reply(c, &added);
     let done = super::field_check::warn(done, norm_cat(word).unwrap_or(word), a);
