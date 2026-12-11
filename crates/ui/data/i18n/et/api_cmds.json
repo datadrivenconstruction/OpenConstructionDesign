@@ -83,5 +83,6 @@
  "api.cmd.panel_schedule": "Jaotuskilbi ahelad",
  "api.cmd.merge_copy": "Ühenda kolleegi koopia",
  "api.cmd.set_3d_view": "Sobita 3D-vaade suumiga või lülita selle lõikekast sisse või välja",
- "api.cmd.list_groups": "Elemendirühmade loend koos eksemplaride ja liikmetega"
+ "api.cmd.list_groups": "Elemendirühmade loend koos eksemplaride ja liikmetega",
+ "api.cmd.list_boundary_links": "Kontuuri servade ja nende järgitavate seinte loend"
 }

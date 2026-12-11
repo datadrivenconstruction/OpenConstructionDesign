@@ -83,5 +83,6 @@
  "api.cmd.panel_schedule": "Strujni krugovi razdjelnog ormara",
  "api.cmd.merge_copy": "Spoji kopiju kolege",
  "api.cmd.set_3d_view": "Prilagodi zoom 3D pogleda ili uključi odnosno isključi njegovu kutiju presjeka",
- "api.cmd.list_groups": "Popis grupa elemenata s njihovim instancama i članovima"
+ "api.cmd.list_groups": "Popis grupa elemenata s njihovim instancama i članovima",
+ "api.cmd.list_boundary_links": "Popis rubova obrisa i zidova koje prate"
 }

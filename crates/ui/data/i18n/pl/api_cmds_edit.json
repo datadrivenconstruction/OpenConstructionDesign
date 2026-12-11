@@ -39,5 +39,6 @@
  "api.cmd.convert_meshes": "Zamień zaimportowane siatki na elementy natywne",
  "api.cmd.create_section": "Utwórz widok przekroju wzdłuż linii",
  "api.cmd.create_views": "Utwórz elewacje według stron świata lub kopię arkusza",
- "api.cmd.edit_groups": "Tworzenie, wstawianie, rozgrupowanie, zmiana lub usuwanie grup elementów"
+ "api.cmd.edit_groups": "Tworzenie, wstawianie, rozgrupowanie, zmiana lub usuwanie grup elementów",
+ "api.cmd.edit_boundary_links": "Krawędzie obrysu stropu, dachu, sufitu lub szachtu mają podążać za ścianami lub zostać zwolnione"
 }
