@@ -34,12 +34,14 @@ fn tw(ru: bool, key: &str) -> String {
 
 /// A caption as the sheet prints it: catalog keys in `lang`, own text as typed.
 fn shown_caption(label: &str, lang: Lang) -> String {
-    io::catalog_word(Some(&|k: &str| msg_in(lang, k, &[])), label)
+    let _ = lang;
+    label.to_string()
 }
 
 /// Stand-in for a sheet value the preview has no real value for, in `lang`.
 fn placeholder(field: &str, lang: Lang) -> String {
-    format!("[{}]", msg_in(lang, &format!("sheets.stamp_tpl.ph.{field}"), &[]))
+    let _ = lang;
+    format!("[{field}]")
 }
 
 /// A starting template: captions are catalog keys, so they follow the document language.
@@ -572,204 +574,197 @@ pub(super) fn stamp_tpl_window(
     let words = |k: &str| msg(ru, k, &[]);
     kit::Dialog::new("stamp_template", tw(ru, "title"), kit::DialogSize::Tool)
         .open(&mut open)
-        .mirrored(crate::flag_lang(ru).is_rtl())
-        .stable()
         .show(ctx, |ui| {
             let th = ddc_ui::theme::of(ui.ctx());
-            let first_issue = d.tpl.check().into_iter().next();
-            // the footer never scrolls: a long problem list cannot push the buttons away
-            kit::pinned_footer(ui, |ui, footer| {
-                if footer {
-                    let first = first_issue.as_ref().map(|i| {
-                        msg(
-                            ru,
-                            "sheets.stamp_tpl.blocked",
-                            &[("first", &i.text(Some(&words)))],
-                        )
-                    });
-                    if kit::primary_action(ui, tw(ru, "save_use"), first.as_deref()) {
-                        act = Some(d.save_edit(true));
-                    }
-                    let r = ui
-                        .add_enabled_ui(first.is_none(), |ui| {
-                            widgets::Button::secondary(&tw(ru, "save")).show(ui, &th)
-                        })
-                        .inner;
-                    let r = match &first {
-                        Some(w) => r.on_disabled_hover_text(w),
-                        None => r.on_hover_text(tw(ru, "save_tip")),
-                    };
-                    if r.clicked() {
-                        act = Some(d.save_edit(false));
-                    }
-                    if kit::cancel_button(ui, msg(ru, "sheets.cancel", &[])).clicked() {
-                        keep = false;
-                    }
-                    return;
-                }
-                let mut items = d.names.clone();
-                items.push(tw(ru, "new"));
-                let refs: Vec<&str> = items.iter().map(String::as_str).collect();
-                if pick_row(
-                    ui,
-                    &th,
-                    &tw(ru, "template"),
-                    "stamp_tpl.pick",
-                    &mut d.pick,
-                    &refs,
-                    "",
-                ) {
-                    d.load(&app.ed.model, ru);
-                    d.note = None;
-                }
-                let issues = d.tpl.check();
-                let bad = |code: &str| issues.iter().any(|i| i.code.starts_with(code));
-                text_row(
-                    ui,
-                    &th,
-                    &tw(ru, "name"),
-                    "stamp_tpl.name",
-                    &mut d.tpl.name,
-                    "",
-                    bad("name"),
-                );
-                let fmt = NumberFormat::for_lang(crate::flag_lang(ru));
-                let mm = tw(ru, "mm");
-                for (key, v) in [("w", &mut d.tpl.w), ("h", &mut d.tpl.h)] {
-                    let label = tw(ru, key);
-                    widgets::form::field_row(ui, &th, &label, kit::ROW_LABEL_W, |ui, lid| {
-                        NumberField::new(("stamp_tpl.size", key), v, fmt)
-                            .labelled_by(lid, &label)
-                            .decimals(1)
-                            .step(5.0)
-                            .range(1.0, io::MAX_SIDE)
-                            .unit(&mm)
-                            .width(ui.available_width())
-                            .show(ui, &th)
-                    });
-                }
-                ui.add_space(space::SM);
-                ui.label(RichText::new(tw(ru, "preview")).strong());
-                preview(ui, &th, &app.ed, d, ru);
-                ui.add_space(space::SM);
-                if !d.tpl.cells.is_empty() {
-                    let lines: Vec<String> = d.tpl.cells.iter().enumerate().map(|(i, c)| cell_line(i, c, ru)).collect();
-                    let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
-                    let mut k = d.sel.unwrap_or(0).min(lines.len() - 1);
-                    if pick_row(ui, &th, &tw(ru, "cells"), "stamp_tpl.cells", &mut k, &refs, "") || d.sel.is_none() {
-                        d.sel = Some(k);
-                    }
-                }
-                ui.horizontal_wrapped(|ui| {
-                    let full = d.tpl.cells.len() >= io::MAX_CELLS;
-                    let max = io::MAX_CELLS.to_string();
-                    let why_add = full.then(|| msg(ru, "sheets.stamp_tpl.full", &[("max", &max)]));
-                    let r = ui
-                        .add_enabled_ui(!full, |ui| {
-                            widgets::Button::secondary(&tw(ru, "add")).show(ui, &th)
-                        })
-                        .inner;
-                    let r = match &why_add {
-                        Some(w) => r.on_disabled_hover_text(w),
-                        None => r.on_hover_text(tw(ru, "add_tip")),
-                    };
-                    if r.clicked() {
-                        d.add_cell();
-                    }
-                    let none = d.sel.is_none_or(|i| i >= d.tpl.cells.len());
-                    let r = ui
-                        .add_enabled_ui(!none, |ui| {
-                            widgets::Button::quiet(&tw(ru, "remove")).show(ui, &th)
-                        })
-                        .inner;
-                    if r.on_disabled_hover_text(tw(ru, "pick_cell")).clicked() {
-                        d.remove_cell();
-                    }
+            let mut items = d.names.clone();
+            items.push(tw(ru, "new"));
+            let refs: Vec<&str> = items.iter().map(String::as_str).collect();
+            if pick_row(
+                ui,
+                &th,
+                &tw(ru, "template"),
+                "stamp_tpl.pick",
+                &mut d.pick,
+                &refs,
+                "",
+            ) {
+                d.load(&app.ed.model, ru);
+                d.note = None;
+            }
+            let issues = d.tpl.check();
+            let bad = |code: &str| issues.iter().any(|i| i.code.starts_with(code));
+            text_row(
+                ui,
+                &th,
+                &tw(ru, "name"),
+                "stamp_tpl.name",
+                &mut d.tpl.name,
+                "",
+                bad("name"),
+            );
+            let fmt = NumberFormat::for_lang(crate::flag_lang(ru));
+            let mm = tw(ru, "mm");
+            for (key, v) in [("w", &mut d.tpl.w), ("h", &mut d.tpl.h)] {
+                let label = tw(ru, key);
+                widgets::form::field_row(ui, &th, &label, kit::ROW_LABEL_W, |ui, lid| {
+                    NumberField::new(("stamp_tpl.size", key), v, fmt)
+                        .labelled_by(lid, &label)
+                        .decimals(1)
+                        .step(5.0)
+                        .range(1.0, io::MAX_SIDE)
+                        .unit(&mm)
+                        .width(ui.available_width())
+                        .show(ui, &th)
                 });
-                ui.add_space(space::SM);
-                cell_ui(ui, &th, d, ru, doc_lang(&app.ed.model));
-                ui.add_space(space::SM);
-                if issues.is_empty() {
-                    ui.label(RichText::new(tw(ru, "ready")).color(th.sem().text_secondary));
+            }
+            ui.add_space(space::SM);
+            ui.label(RichText::new(tw(ru, "preview")).strong());
+            preview(ui, &th, &app.ed, d, ru);
+            ui.add_space(space::SM);
+            if !d.tpl.cells.is_empty() {
+                let lines: Vec<String> = d.tpl.cells.iter().enumerate().map(|(i, c)| cell_line(i, c, ru)).collect();
+                let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
+                let mut k = d.sel.unwrap_or(0).min(lines.len() - 1);
+                if pick_row(ui, &th, &tw(ru, "cells"), "stamp_tpl.cells", &mut k, &refs, "") || d.sel.is_none() {
+                    d.sel = Some(k);
+                }
+            }
+            ui.horizontal_wrapped(|ui| {
+                let full = d.tpl.cells.len() >= io::MAX_CELLS;
+                let max = io::MAX_CELLS.to_string();
+                let why_add = full.then(|| msg(ru, "sheets.stamp_tpl.full", &[("max", &max)]));
+                let r = ui
+                    .add_enabled_ui(!full, |ui| {
+                        widgets::Button::secondary(&tw(ru, "add")).show(ui, &th)
+                    })
+                    .inner;
+                let r = match &why_add {
+                    Some(w) => r.on_disabled_hover_text(w),
+                    None => r.on_hover_text(tw(ru, "add_tip")),
+                };
+                if r.clicked() {
+                    d.add_cell();
+                }
+                let none = d.sel.is_none_or(|i| i >= d.tpl.cells.len());
+                let r = ui
+                    .add_enabled_ui(!none, |ui| {
+                        widgets::Button::quiet(&tw(ru, "remove")).show(ui, &th)
+                    })
+                    .inner;
+                if r.on_disabled_hover_text(tw(ru, "pick_cell")).clicked() {
+                    d.remove_cell();
+                }
+            });
+            ui.add_space(space::SM);
+            cell_ui(ui, &th, d, ru, doc_lang(&app.ed.model));
+            ui.add_space(space::SM);
+            if issues.is_empty() {
+                ui.label(RichText::new(tw(ru, "ready")).color(th.sem().text_secondary));
+            } else {
+                ui.label(RichText::new(tw(ru, "problems")).strong());
+                for i in &issues {
+                    ui.label(RichText::new(i.text(Some(&words))).color(th.sem().error));
+                }
+            }
+            if let Some((failed, text)) = &d.note {
+                let c = if *failed {
+                    th.sem().error
                 } else {
-                    ui.label(RichText::new(tw(ru, "problems")).strong());
-                    for i in &issues {
-                        ui.label(RichText::new(i.text(Some(&words))).color(th.sem().error));
-                    }
-                }
-                if let Some((failed, text)) = &d.note {
-                    let c = if *failed {
-                        th.sem().error
-                    } else {
-                        th.sem().text_secondary
-                    };
-                    ui.label(RichText::new(text).color(c));
-                }
-                let scopes: Vec<String> = SCOPES
-                    .iter()
-                    .map(|k| msg(ru, &format!("sheets.stamp_tpl.scope.{k}"), &[]))
-                    .collect();
-                let refs: Vec<&str> = scopes.iter().map(String::as_str).collect();
-                pick_row(
-                    ui,
-                    &th,
-                    &tw(ru, "use_on"),
-                    "stamp_tpl.scope",
-                    &mut d.scope,
-                    &refs,
-                    "",
+                    th.sem().text_secondary
+                };
+                ui.label(RichText::new(text).color(c));
+            }
+            let scopes: Vec<String> = SCOPES
+                .iter()
+                .map(|k| msg(ru, &format!("sheets.stamp_tpl.scope.{k}"), &[]))
+                .collect();
+            let refs: Vec<&str> = scopes.iter().map(String::as_str).collect();
+            pick_row(
+                ui,
+                &th,
+                &tw(ru, "use_on"),
+                "stamp_tpl.scope",
+                &mut d.scope,
+                &refs,
+                "",
+            );
+            ui.horizontal_wrapped(|ui| {
+                let block = project_standard(&app.ed.model).unwrap_or_else(|_| "iso".into());
+                let tip = msg(
+                    ru,
+                    "sheets.stamp_tpl.profile_tip",
+                    &[("std", &block.to_uppercase())],
                 );
-                ui.horizontal_wrapped(|ui| {
-                    let block = project_standard(&app.ed.model).unwrap_or_else(|_| "iso".into());
-                    let tip = msg(
+                if widgets::Button::quiet(&tw(ru, "profile"))
+                    .show(ui, &th)
+                    .on_hover_text(tip)
+                    .clicked()
+                {
+                    act = Some(io::StampEdit {
+                        name: block,
+                        select: Some(d.scope()),
+                        ..Default::default()
+                    });
+                }
+                let stored = d.stored.is_some();
+                let r = ui
+                    .add_enabled_ui(stored, |ui| {
+                        widgets::Button::danger_text(&tw(ru, "delete")).show(ui, &th)
+                    })
+                    .inner;
+                let r = if stored {
+                    r.on_hover_text(tw(ru, "delete_tip"))
+                } else {
+                    r.on_disabled_hover_text(tw(ru, "not_saved"))
+                };
+                if let (true, Some(s)) = (r.clicked(), &d.stored) {
+                    act = Some(io::StampEdit {
+                        name: s.name.clone(),
+                        delete: true,
+                        ..Default::default()
+                    });
+                }
+                if widgets::Button::quiet(&tw(ru, "export"))
+                    .show(ui, &th)
+                    .on_hover_text(tw(ru, "export_tip"))
+                    .clicked()
+                {
+                    do_export = true;
+                }
+                if widgets::Button::quiet(&tw(ru, "import"))
+                    .show(ui, &th)
+                    .on_hover_text(tw(ru, "import_tip"))
+                    .clicked()
+                {
+                    do_import = true;
+                }
+            });
+            kit::dialog_footer(ui, |ui| {
+                let first = issues.first().map(|i| {
+                    msg(
                         ru,
-                        "sheets.stamp_tpl.profile_tip",
-                        &[("std", &block.to_uppercase())],
-                    );
-                    if widgets::Button::quiet(&tw(ru, "profile"))
-                        .show(ui, &th)
-                        .on_hover_text(tip)
-                        .clicked()
-                    {
-                        act = Some(io::StampEdit {
-                            name: block,
-                            select: Some(d.scope()),
-                            ..Default::default()
-                        });
-                    }
-                    let stored = d.stored.is_some();
-                    let r = ui
-                        .add_enabled_ui(stored, |ui| {
-                            widgets::Button::danger_text(&tw(ru, "delete")).show(ui, &th)
-                        })
-                        .inner;
-                    let r = if stored {
-                        r.on_hover_text(tw(ru, "delete_tip"))
-                    } else {
-                        r.on_disabled_hover_text(tw(ru, "not_saved"))
-                    };
-                    if let (true, Some(s)) = (r.clicked(), &d.stored) {
-                        act = Some(io::StampEdit {
-                            name: s.name.clone(),
-                            delete: true,
-                            ..Default::default()
-                        });
-                    }
-                    if widgets::Button::quiet(&tw(ru, "export"))
-                        .show(ui, &th)
-                        .on_hover_text(tw(ru, "export_tip"))
-                        .clicked()
-                    {
-                        do_export = true;
-                    }
-                    if widgets::Button::quiet(&tw(ru, "import"))
-                        .show(ui, &th)
-                        .on_hover_text(tw(ru, "import_tip"))
-                        .clicked()
-                    {
-                        do_import = true;
-                    }
+                        "sheets.stamp_tpl.blocked",
+                        &[("first", &i.text(Some(&words)))],
+                    )
                 });
+                if kit::primary_action(ui, tw(ru, "save_use"), first.as_deref()) {
+                    act = Some(d.save_edit(true));
+                }
+                let r = ui
+                    .add_enabled_ui(first.is_none(), |ui| {
+                        widgets::Button::secondary(&tw(ru, "save")).show(ui, &th)
+                    })
+                    .inner;
+                let r = match &first {
+                    Some(w) => r.on_disabled_hover_text(w),
+                    None => r.on_hover_text(tw(ru, "save_tip")),
+                };
+                if r.clicked() {
+                    act = Some(d.save_edit(false));
+                }
+                if kit::cancel_button(ui, msg(ru, "sheets.cancel", &[])).clicked() {
+                    keep = false;
+                }
             });
         });
     if let Some(e) = act {
