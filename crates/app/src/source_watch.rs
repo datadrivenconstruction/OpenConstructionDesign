@@ -144,6 +144,11 @@ pub struct Watch {
 /// Cheap triggers; the work itself runs on a thread.
 pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     poll_check(a);
+    if let Some(o) = take_offer() {
+        a.src.keep_removed = !o.delete_removed;
+        a.src.allow_mass = o.allow_mass_change;
+        reimport_ifc(a, &o.path, &o.source);
+    }
     poll_update(a, ctx);
     let focused = ctx.input(|i| i.focused);
     let gained = focused && !a.src.watch.was_focused;
@@ -530,6 +535,26 @@ fn update(a: &mut EditorApp, source: &str) {
         return;
     };
     reimport_ifc(a, &path, source);
+}
+
+/// A re-import the assistant asked for; the next frame starts it as Re-import does.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ReimportOffer {
+    pub path: PathBuf,
+    pub source: String,
+    pub delete_removed: bool,
+    pub allow_mass_change: bool,
+}
+
+static OFFER: Mutex<Option<ReimportOffer>> = Mutex::new(None);
+
+/// Called off the window's thread.
+pub(crate) fn offer(o: ReimportOffer) {
+    *OFFER.lock().unwrap_or_else(|e| e.into_inner()) = Some(o);
+}
+
+pub fn take_offer() -> Option<ReimportOffer> {
+    OFFER.lock().unwrap_or_else(|e| e.into_inner()).take()
 }
 
 pub fn is_ifc(path: &Path) -> bool {

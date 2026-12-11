@@ -82,5 +82,6 @@
  "api.cmd.power_devices": "Planifică circuite care alimentează dispozitive dintr-un tablou",
  "api.cmd.panel_schedule": "Circuitele unui tablou de distribuție",
  "api.cmd.merge_copy": "Îmbină copia unui coleg",
+ "api.cmd.source_reimport": "Reimportă o sursă IFC din fișierul ei",
  "api.cmd.set_3d_view": "Potrivește zoomul vederii 3D sau activează ori dezactivează caseta ei de secțiune"
 }

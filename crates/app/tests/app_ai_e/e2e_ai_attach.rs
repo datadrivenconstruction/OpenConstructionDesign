@@ -321,3 +321,40 @@ fn a_drawing_becomes_detail_lines_and_applies() {
     ed.undo();
     assert_eq!(count(&ed.model, "anno"), 0, "one undo step");
 }
+
+/// Re-import of an IFC source through the assistant: the Origin panel's job gets the recorded
+/// file and the options; another format or an unknown source is refused by name.
+#[test]
+fn an_ifc_source_is_reimported_as_the_origin_panel_does() {
+    let (mut ed, _, _) = editor();
+    let dir = std::env::temp_dir().join(format!("ddc_reimport_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let ifc = dir.join("arch.ifc");
+    std::fs::write(&ifc, "ISO-10303-21;\nEND-ISO-10303-21;\n").unwrap();
+    let row = |source: &str, path: &str, at: i64| {
+        ed.model
+            .sql()
+            .execute(
+                "INSERT INTO src_file(source,file_key,path,format,reader,reader_version,first_import,imported_at) VALUES (?1,?1,?2,'ifc','ifc','1',?3,?3)",
+                rusqlite::params![source, path, at],
+            )
+            .unwrap();
+    };
+    row("arch.ifc", &ifc.to_string_lossy(), 2);
+    row("site.dxf", "C:/nowhere/site.dxf", 1);
+    let _ = ddc_app::source_watch::take_offer();
+    let provider = ScriptedProvider::new(script(vec![
+        tool("source_reimport", json!({"title": "Update", "delete_removed": true})),
+        tool("source_reimport", json!({"title": "Site", "source": "site.dxf"})),
+        tool("source_reimport", json!({"title": "Nope", "source": "nope.ifc"})),
+    ]));
+    let mut s = start(&mut ed, cfg(provider.clone()));
+    turn(&mut s, &mut ed, "re-import the architecture IFC", Mode::Propose);
+    let results = tool_results(&provider);
+    assert!(!results[0].1, "{results:?}");
+    assert!(results[1].1 && results[1].0.contains("IFC"), "{results:?}");
+    assert!(results[2].1 && results[2].0.contains("arch.ifc"), "{results:?}");
+    let o = ddc_app::source_watch::take_offer().expect("the re-import is handed to the Origin panel");
+    assert_eq!((o.source.as_str(), o.path.as_path(), o.delete_removed, o.allow_mass_change), ("arch.ifc", ifc.as_path(), true, false));
+    let _ = std::fs::remove_dir_all(&dir);
+}
