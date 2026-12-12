@@ -86,8 +86,18 @@ pub(super) fn face_of(sup: &Bar, d: V3) -> WFace {
     let n = sup.sdir(face.n);
     let mid = (face.a + face.b) * 0.5;
     let p = sup.at(0.0, mid.x, mid.y);
-    // bolts stand off the face's middle: over an I web the middle cuts the whole depth, so the
-    // wall is read a quarter of the way in from each edge, where the bolt lines are
+    let wall = sup
+        .cut_line(mid - face.n * 1e-6, -face.n)
+        .into_iter()
+        .find(|iv| iv.0 <= 1e-4)
+        .map_or(sup.dims.thin(), |iv| iv.1 - iv.0.max(0.0));
+    WFace { p, n, face, wall }
+}
+
+/// The wall behind `wf` where a pair of bolt lines stands, a quarter in from each edge: over an
+/// I web the face's middle cuts the whole depth, which no bolt of an end plate goes through.
+pub(super) fn bolt_wall(sup: &Bar, wf: &WFace) -> f64 {
+    let face = &wf.face;
     let wall_at = |q: V2| {
         sup.cut_line(q - face.n * 1e-6, -face.n)
             .into_iter()
@@ -95,13 +105,11 @@ pub(super) fn face_of(sup: &Bar, d: V3) -> WFace {
             .map(|iv| iv.1 - iv.0.max(0.0))
     };
     let quarter = |t: f64| face.a + (face.b - face.a) * t;
-    let wall = [wall_at(quarter(0.25)), wall_at(quarter(0.75))]
+    [wall_at(quarter(0.25)), wall_at(quarter(0.75))]
         .into_iter()
         .flatten()
-        .fold(None, |m: Option<f64>, w| Some(m.map_or(w, |m| m.min(w))))
-        .or_else(|| wall_at(mid))
-        .unwrap_or(sup.dims.thin());
-    WFace { p, n, face, wall }
+        .reduce(f64::min)
+        .unwrap_or(wf.wall)
 }
 
 /// Bolt rows in a plate that stays `gap` inside a clear depth `hw`: (bolt, rows, pitch, edge

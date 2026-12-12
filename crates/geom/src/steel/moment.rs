@@ -141,6 +141,7 @@ pub(super) fn rigid(k: &mut Kit, col: &Bar, beam: &Bar) -> Result<(), ConnError>
     }
     let top = y_out + e;
     let bot = by0 - k.cat.size_up(leg + 0.01);
+    let grip_wall = super::shear::bolt_wall(col, &wf);
     let holes: Vec<(V2, f64)> = ys
         .iter()
         .flat_map(|y| [-1.0, 1.0].map(|s| (v2(xw + s * g / 2.0, *y), size.hole)))
@@ -152,7 +153,7 @@ pub(super) fn rigid(k: &mut Kit, col: &Bar, beam: &Bar) -> Result<(), ConnError>
             &size,
             f.at(v3(h.x, h.y, tp)),
             -f.z,
-            tp + wf.wall,
+            tp + grip_wall,
             vec![pl],
             f.x,
         )?;
