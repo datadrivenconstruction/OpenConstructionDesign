@@ -155,3 +155,38 @@ fn adopting_a_library_type_makes_a_project_type_once() {
     assert!(m.adopt_country_type(&door.id).is_err(), "sizes are read, not adopted");
     assert!(m.adopt_country_type("us.wall.wood-2x6-ext").is_err(), "another country's type");
 }
+
+mod pick {
+    use crate::type_pick::{pick_type, Pick};
+
+    fn items(n: usize) -> Vec<Pick> {
+        (0..n)
+            .map(|i| Pick { id: i as i64 + 1, name: format!("T{i:05}"), label: format!("F: T{i:05}") })
+            .collect()
+    }
+
+    #[test]
+    fn exact_in_any_case_then_unique_prefix_then_a_refusal_with_candidates() {
+        let v = vec![
+            Pick { id: 1, name: "Oak".into(), label: "A: Oak".into() },
+            Pick { id: 2, name: "Oakwood".into(), label: "A: Oakwood".into() },
+            Pick { id: 3, name: "Pine".into(), label: "A: Pine".into() },
+        ];
+        assert_eq!(pick_type(&v, " oak ", "x").unwrap(), 1, "the whole name wins over a longer one");
+        assert_eq!(pick_type(&v, "OAKW", "x").unwrap(), 2);
+        assert_eq!(pick_type(&v, "3", "x").unwrap(), 3);
+        let e = pick_type(&v, "o", "x").unwrap_err().to_string();
+        assert!(e.contains("ambiguous") && e.contains("A: Oak") && e.contains("A: Oakwood"), "{e}");
+        let e = pick_type(&v, "zz", "x").unwrap_err().to_string();
+        assert!(e.contains("no type") && e.contains("A: Pine"), "{e}");
+        assert!(pick_type(&v, "  ", "x").is_err());
+    }
+
+    #[test]
+    fn ten_thousand_types_resolve_with_one_pass_and_a_short_message() {
+        let v = items(10_000);
+        assert_eq!(pick_type(&v, "t09999", "x").unwrap(), 10_000);
+        let e = pick_type(&v, "t0", "x").unwrap_err().to_string();
+        assert!(e.contains("+9992 more") && e.len() < 400, "{e}");
+    }
+}
