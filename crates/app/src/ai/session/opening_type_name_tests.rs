@@ -3,6 +3,7 @@
 //! A door or window takes another library type by its name: any letter case, or the start of
 //! one name; an unknown or ambiguous name changes nothing and names the candidates.
 use super::*;
+use crate::ai::session::pure_exec::PureRun;
 use ddc_geom::component::gen::{door, window, DoorKind, WindowKind};
 use serde_json::json;
 
