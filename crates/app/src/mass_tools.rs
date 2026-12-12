@@ -1982,7 +1982,8 @@ mod tests {
     /// each command is one undo step through the ops path.
     #[test]
     fn freeform_commands_create_and_undo() {
-        crate::ops_exec::link();
+        // per thread: a process-wide link would reach the unlinked-executor test in the same binary
+        crate::editor::ops_run::set_thread_exec(Some(std::sync::Arc::new(crate::ops_exec::ModelExec)));
         let mut ed = Editor::new_in_memory().unwrap();
         arm(&mut ed, Cmd::Freeform, Lang::En);
         "4".chars().for_each(|c| {
