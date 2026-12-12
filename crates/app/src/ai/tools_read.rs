@@ -477,7 +477,7 @@ fn query_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     let fields = str_list(&a["fields"]);
     let levels = level_lookup(c);
     let level = |id: i64| levels.get(&id).cloned().unwrap_or_else(|| id.to_string());
-    let all = rows::listed(&c.ed);
+    let all = rows::listed_for(&c.ed, Some(filter));
     let env = query::Env::tool(&c.ed);
     query::unknown_names(&q.expr, &env)?;
     let f = query::Filter::new(&q.expr, &env);
@@ -1296,7 +1296,7 @@ fn no_rooms_reply(c: &mut Core, cat: &str) -> Option<Done> {
 }
 
 fn schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
-    let all = rows::rows(&c.ed);
+    let all = rows::rows_for(&c.ed, a["filter"].as_str());
     let hits = schedule_rows(c, &all, a, cx)?;
     if hits.is_empty() {
         if let Some(d) = no_rooms_reply(c, a["cat"].as_str().unwrap_or_default()) {
@@ -1387,7 +1387,7 @@ fn export_schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
         group = None;
         opts.preset = Some(preset);
     } else {
-        let all = rows::rows(&c.ed);
+        let all = rows::rows_for(&c.ed, a["filter"].as_str());
         total = schedule_rows(c, &all, a, cx)?.len();
         super::ui::consent::check_export(&c.ed, &cat, &columns, group.as_deref())?;
     }
