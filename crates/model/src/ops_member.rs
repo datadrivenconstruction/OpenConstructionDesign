@@ -435,9 +435,11 @@ mod tests {
         ops
     }
 
-    /// Twice the work may cost at most 2.5 times the processor time.
+    /// Four times the work may cost at most 8 times the processor time: linear work gives about 4,
+    /// quadratic about 16, so the limit sits between them with room for a coarse CPU clock.
+    const SIZE_RATIO: f64 = 4.0;
     fn within_linear(cpu: &[f64]) -> bool {
-        cpu[1] <= 2.5 * cpu[0]
+        cpu[1] <= 2.0 * SIZE_RATIO * cpu[0]
     }
 
     #[test]
@@ -455,18 +457,20 @@ mod tests {
             })
             .1
         };
-        let cpu = [burn(300), burn(600)];
+        let cpu = [burn(150), burn(600)];
         assert!(cpu[0] > 0.0);
         assert!(!within_linear(&cpu), "quadratic work passed as linear: {cpu:?}");
     }
 
     #[test]
     fn a_long_member_envelope_applies_in_linear_time() {
-        // twice the members must cost about twice the processor time of this thread (a loaded
-        // machine stretches the wall clock, not the work): derived tables recompute once
+        // four times the members must cost about four times the processor time of this thread (a
+        // loaded machine stretches the wall clock, not the work): derived tables recompute once.
+        // Each size is run 3 times and the least CPU time counts, so a scheduler hiccup in one
+        // repetition cannot fake a slope.
         let _g = crate::perf::test_lock();
         let mut ms = vec![];
-        for levels in [4usize, 8] {
+        for (levels, rep) in [4usize, 16].into_iter().flat_map(|l| (0..3).map(move |r| (l, r))) {
             let mut m = Model::open(":memory:").unwrap();
             m.add_level("L1", 0.0).unwrap();
             let ops = lattice(levels);
@@ -477,7 +481,12 @@ mod tests {
                     m.apply_envelope_with(&env(ops), &mut |d, t| ticks.push((d, t))).unwrap()
                 })
             });
-            ms.push(cpu);
+            if rep == 0 {
+                ms.push(cpu);
+            } else {
+                let last = ms.len() - 1;
+                ms[last] = ms[last].min(cpu);
+            }
             let regens: u64 = phases
                 .iter()
                 .filter(|p| p.name == "regen.full" || p.name == "regen.partial")
@@ -497,7 +506,7 @@ mod tests {
             m.undo().unwrap();
             assert_eq!(count(&m, "brace") + count(&m, "beam"), 0, "one undo step");
         }
-        assert!(within_linear(&ms), "2x members took {:.0} vs {:.0} cpu units (limit 2.5x)", ms[1], ms[0]);
+        assert!(within_linear(&ms), "4x members took {:.0} vs {:.0} cpu units (limit 8x)", ms[1], ms[0]);
     }
 
     #[test]
