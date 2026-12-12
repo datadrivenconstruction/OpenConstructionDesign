@@ -1381,6 +1381,30 @@ fn doors_fixture_survives_apply_undo_redo() {
     assert_eq!(apply(&mut s, &mut ed), Ok(()));
 }
 
+/// A dowel seat makes a connection with a bearing pad and dowel bars (`steel_conn`, `steel_conn_part`),
+/// not reinforcement cages, so the dowels task is scored on the seats: its own replay must score full.
+#[test]
+fn dowels_task_replay_scores_every_check() {
+    let all: BTreeMap<String, Vec<(String, J)>> = serde_json::from_str(include_str!("uq_conn_replays.json")).unwrap();
+    let c = REAL_CASES.iter().find(|c| c.id == "conn_concrete_dowels").unwrap();
+    let (mut ed, _) = real_base(c.base);
+    let calls = &all[c.id];
+    let (mut s, p) = run(&mut ed, calls.iter().map(|(n, a)| tool(n, a.clone())).collect());
+    assert!(tool_results(&p).iter().all(|r| !r.1), "{:?}", tool_results(&p));
+    assert_eq!(apply(&mut s, &mut ed), Ok(()));
+    let mut bad = vec![];
+    for (name, sql, lo, hi) in c.checks {
+        match q(&ed.model, sql) {
+            Ok(v) if v >= *lo - 1e-9 && v <= *hi + 1e-9 => {}
+            Ok(v) => bad.push(format!("{name} = {v}, want {lo}..{hi}")),
+            Err(e) => bad.push(format!("{name}: {e}")),
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("; "));
+    let parts = q(&ed.model, "SELECT count(*) FROM steel_conn_part").unwrap();
+    assert!(parts >= 8.0, "each seat has a pad and dowel bars: {parts}");
+}
+
 /// The calls a live run of each connection task made (refused and read calls left out),
 /// replayed offline: prints the blocking findings Apply leaves, so a CI log names them.
 #[test]
