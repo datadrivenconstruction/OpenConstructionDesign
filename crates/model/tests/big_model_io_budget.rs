@@ -11,8 +11,9 @@ use ddc_model::{LayerSpec, Model, OpeningSpec, Swing, WallSpec};
 
 const WALLS: usize = 10_000;
 const DOORS: usize = 2_000;
-/// Budget for save + open together, in milliseconds.
-const BUDGET_MS: u128 = 60_000;
+/// Budget for save + open together, in milliseconds: about 3x the slower CI machine (Windows,
+/// debug build) measured at 415 ms; a guard against a quadratic pass, not a tight race.
+const BUDGET_MS: u128 = 1_250;
 
 fn scratch(tag: &str) -> PathBuf {
     let mut p = std::env::temp_dir();
@@ -67,5 +68,5 @@ fn big_model_save_and_open_stay_within_the_budget() {
         std::env::consts::OS
     );
     assert!(steps > 0 && last.0 <= last.1, "save reports its progress");
-    assert!(save_ms + open_ms < BUDGET_MS, "save {save_ms} ms + open {open_ms} ms over budget");
+    assert!(save_ms + open_ms < BUDGET_MS, "build {build_ms} ms, save {save_ms} ms + open {open_ms} ms over the {BUDGET_MS} ms budget");
 }
