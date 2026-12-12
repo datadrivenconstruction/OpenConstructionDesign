@@ -176,7 +176,7 @@ fn e2e_ai_create_library_floor_by_name_and_by_id() {
     let mut f = fx();
     let (name, tid, lib) = adopt(&mut f.ed, "slab");
     let l1 = f.l1;
-    let ring = |x: f64| json!([[x, 20], [x + 4, 20], [x + 4, 24], [x, 24]]);
+    let ring = |x: f64| json!([[x, 20.0], [x + 4.0, 20.0], [x + 4.0, 24.0], [x, 24.0]]);
     let by_name = make(&mut f.ed, "floor", Some(l1), json!([{"outer": ring(0.0), "type": name}]), "slab");
     let by_id = make(&mut f.ed, "floor", Some(l1), json!([{"outer": ring(10.0), "type": format!("slab_type:{tid}")}]), "slab");
     for (s, how) in [(by_name[0], "by name"), (by_id[0], "by id")] {
