@@ -16,11 +16,13 @@ const ALLOWED: [&str; 5] = [
     "IFCWINDOWSTANDARDCASE",
 ];
 
-const SCHEMA: &str = include_str!("../../../data/ifc/IFC4X3_ADD2_DEV_20260526.exp");
+fn schema_text() -> &'static str {
+    crate::ifc::schema_exp_test::ifc4x3_exp()
+}
 
 /// Upper-case names of every ENTITY and TYPE declared by the schema.
 fn declared() -> BTreeSet<String> {
-    SCHEMA
+    schema_text()
         .lines()
         .filter_map(|l| {
             let rest = l.strip_prefix("ENTITY ").or_else(|| l.strip_prefix("TYPE "))?;

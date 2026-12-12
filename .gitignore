@@ -11,3 +11,6 @@ __pycache__/
 _archive/
 tools/bigfile_bench/corpus.md
 /dist/
+
+# IFC4X3 schema (CC BY-ND 4.0): fetched by tools/fetch_ifc4x3_schema.py, never committed
+/crates/io/data/ifc/*.exp

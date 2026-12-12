@@ -430,8 +430,7 @@ ENDSEC;\nEND-ISO-10303-21;\n";
 
     /// The IFC4X3 schema: per entity, its direct supertype and its own attributes with their types.
     fn schema() -> (BTreeMap<String, (Option<String>, Vec<String>)>, BTreeMap<String, String>) {
-        let p = concat!(env!("CARGO_MANIFEST_DIR"), "/data/ifc/IFC4X3_ADD2_DEV_20260526.exp");
-        let exp = std::fs::read_to_string(p).unwrap();
+        let exp = crate::ifc::schema_exp_test::ifc4x3_exp();
         let (mut ents, mut types) = (BTreeMap::new(), BTreeMap::new());
         for block in exp.split("END_TYPE;") {
             if let Some((name, def)) = block.split("TYPE ").last().and_then(|t| t.split_once(" = ")) {

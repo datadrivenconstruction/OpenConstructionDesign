@@ -180,7 +180,7 @@ included. For every other rule the field stays empty and links to the official p
 
 | File | Content | Source | Licence |
 |---|---|---|---|
-| `crates/io/data/ifc/IFC4X3_ADD2_DEV_20260526.exp` | EXPRESS schema IFC4X3 ADD2 (dated DEV build of the ADD2 text) | buildingSMART International, `IFC/DEV/IFC4_3/HTML/IFC4X3_ADD2_DEV_20260526.exp` in https://github.com/buildingSMART/Standards-builds, commit 49101e4091ce, fetched 2026-12-05 | CC BY-ND 4.0, copyright buildingSMART International. Unmodified copy; the entity table `crates/io/src/ifc/schema_entities.rs` is generated from it by `tools/gen_ifc_schema_table.py --entities` |
+| `crates/io/data/ifc/IFC4X3_ADD2_DEV_20260526.exp` (not in the repository) | EXPRESS schema IFC4X3 ADD2 (dated DEV build of the ADD2 text) | buildingSMART International, `IFC/DEV/IFC4_3/HTML/IFC4X3_ADD2_DEV_20260526.exp` in https://github.com/buildingSMART/Standards-builds, commit 49101e4091ce, pinned by commit 49101e4091ce47cc3bbc2d9defd56d04cd1a0757 and sha256 53b77fc9aa28f8ddf78abdde3978f9ee51ed3a1efdbf25a21e07ff20f17cc5ba | CC BY-ND 4.0, copyright buildingSMART International. Not redistributed: tests and generators fetch it with `tools/fetch_ifc4x3_schema.py` into a git-ignored path (or `$DDC_IFC4X3_EXP`); the fetch fails clearly when offline or on a hash mismatch. the entity table `crates/io/src/ifc/schema_entities.rs` is generated from it by `tools/gen_ifc_schema_table.py --entities` |
 
 ## Fonts (SIL Open Font License 1.1)
 

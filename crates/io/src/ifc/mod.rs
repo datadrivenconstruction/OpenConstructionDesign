@@ -14,6 +14,8 @@ mod laps;
 pub mod patch;
 mod reader;
 mod schema_entities;
+#[cfg(test)]
+mod schema_exp_test;
 mod schema_graph;
 mod schema_spec;
 mod schema_table;
