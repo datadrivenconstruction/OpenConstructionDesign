@@ -17,22 +17,15 @@ fn setup() -> (PureRun, i64, i64) {
     let lv = ed.model.add_level("L0", 0.0).unwrap();
     let wt = ed.model.add_wall_type("W200", &[ddc_model::LayerSpec { material: "masonry".into(), thickness: 0.2 }]).unwrap();
     let w = ddc_model::WallSpec { a: (0.0, 0.0), b: (8.0, 0.0), level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
-    ed.model.add_wall(&w).unwrap();
+    let wall = ed.model.add_wall(&w).unwrap();
     ed.model.load_family(&door(DoorKind::Double)).unwrap();
     ed.model.load_family(&door(DoorKind::Sliding)).unwrap();
     ed.model.load_family(&window(WindowKind::Casement)).unwrap();
+    let spec = |along, width, sill, height, kind: &str| ddc_model::OpeningSpec { along, width, sill, height, kind: kind.into() };
+    let d = ed.model.add_opening_typed(wall, &spec(1.55, 0.9, 0.0, 2.1, "door"), ddc_model::Swing::default(), None).unwrap().0;
+    let win = ed.model.add_opening_typed(wall, &spec(5.4, 1.2, 0.9, 1.2, "window"), ddc_model::Swing::default(), None).unwrap().0;
     ed.reload().unwrap();
-    let mut r = PureRun::of_editor(&ed, "opening_type_name");
-    let o = r.call("create_elements", &json!({"title": "t", "cat": "door", "items": [{"wall": "wall:1", "along": 2.0}]}));
-    assert!(!o.is_error, "{}", o.text);
-    let o2 = r.call("create_elements", &json!({"title": "t", "cat": "window", "items": [{"wall": "wall:1", "along": 6.0}]}));
-    assert!(!o2.is_error, "{}", o2.text);
-    let id = |o: &ToolOutcome| -> i64 {
-        let v: J = serde_json::from_str(&o.text).unwrap();
-        v["created"][0].as_str().unwrap().rsplit(':').next().unwrap().parse().unwrap()
-    };
-    let (d, w) = (id(&o), id(&o2));
-    (r, d, w)
+    (PureRun::of_editor(&ed, "opening_type_name"), d, win)
 }
 
 fn set(r: &mut PureRun, id: i64, name: &str) -> ToolOutcome {
