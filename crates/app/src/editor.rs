@@ -1096,6 +1096,13 @@ impl Editor {
         Ok(())
     }
 
+    /// `set_opening_type` by type name (any letter case, or the start of one name): the same
+    /// resolver as the AI tool; an unknown or ambiguous name is refused with the candidates.
+    pub fn set_opening_type_named(&mut self, id: i64, name: &str) -> Result<(), String> {
+        let ctype = self.model.resolve_elem_type("opening", id, name).map_err(|e| e.to_string())?;
+        self.set_opening_type(id, ctype)
+    }
+
     /// Size edit from the properties panel: one undoable operation.
     pub fn set_opening_dims(&mut self, id: i64, width: f64, height: f64, sill: f64) {
         let Some(o) = self.opening(id).copied() else {

@@ -240,16 +240,8 @@ pub fn elem_set_type(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
         (None, None) => return Err("give type (name or id from elem_describe) or new_type_name".into()),
         (None, Some(_)) => None,
         (Some(t), None) => {
-            let types = c.ed.model.elem_type_options(f.table, id).map_err(|e| e.to_string())?;
-            let hit = types
-                .iter()
-                .find(|x| x.name == t || t.parse::<i64>().ok() == Some(x.r.id))
-                .ok_or_else(|| {
-                    let have: Vec<String> = types.iter().map(|x| fmt::text(&x.name)).collect();
-                    let have = ddc_ai::contract::words(&have);
-                    format!("no type {} for {}:{id}; elem_describe lists them: {have}", fmt::text(t), f.table)
-                })?;
-            Some(hit.r.id)
+            // the hand command resolves a name with the same function
+            Some(c.ed.model.resolve_elem_type(f.table, id, t).map_err(|e| e.to_string())?)
         }
     };
     add_op(c, a, cx, PlanOp::Tool(ToolAct::ElemType { table: f.table, id, to, new_name }))

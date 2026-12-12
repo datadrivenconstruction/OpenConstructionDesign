@@ -225,6 +225,7 @@ mod struct_views;
 mod structure;
 mod topo;
 mod type_catalog;
+pub mod type_pick;
 pub mod type_library;
 #[cfg(test)]
 mod type_library_tests;
@@ -586,6 +587,7 @@ pub use topo::{
 };
 pub use type_catalog::TypeEntry;
 pub use type_library::country_library;
+pub use type_pick::{pick_type, Pick};
 pub use elem_api::{Origin as ParamOrigin, ParamRow, Scope as TypeScope, TYPE_ROW};
 pub use types::{copy_type_data, MepResize, TypeInfo, TypeKind, TypeRef, TypeTable};
 pub use view_gfx::{
