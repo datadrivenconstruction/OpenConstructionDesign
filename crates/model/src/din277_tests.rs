@@ -158,3 +158,63 @@ fn an_area_boundary_splits_the_area_in_one_step_and_moving_it_recomputes() {
     assert!(m.room_seps(lv).unwrap().is_empty());
     assert_eq!(m.area_category(id).unwrap(), Some(Din277::Nuf3));
 }
+
+/// Two storeys, three walled boxes each; the room of each box carries the name given.
+fn house_2_storeys(names: [[&str; 3]; 2]) -> Model {
+    use crate::{LayerSpec, RoomSpec, WallSpec};
+    let mut m = Model::open(":memory:").unwrap();
+    let wt = m.add_wall_type("W", &[LayerSpec { material: "Brick".into(), thickness: 0.2 }]).unwrap();
+    let boxes = [(0.0, 6.0, 4.0), (10.0, 13.0, 3.0), (20.0, 24.0, 4.0)];
+    for (k, row) in names.iter().enumerate() {
+        let lv = m.add_level(&format!("L{}", k + 1), 3.0 * k as f64).unwrap();
+        for (i, &(x0, x1, y1)) in boxes.iter().enumerate() {
+            let c = [(x0, 0.0), (x1, 0.0), (x1, y1), (x0, y1)];
+            let specs: Vec<WallSpec> = (0..4)
+                .map(|j| WallSpec { a: c[j], b: c[(j + 1) % 4], level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: Some(0.0) })
+                .collect();
+            m.add_walls(&specs).unwrap();
+            let number = format!("{}{}", k + 1, i + 1);
+            m.add_room(&RoomSpec { level: lv, name: row[i].into(), number, point: ((x0 + x1) / 2.0, y1 / 2.0), height: 3.0 }).unwrap();
+        }
+    }
+    m
+}
+
+fn room_named(m: &Model, name: &str) -> i64 {
+    m.area_rooms(None).unwrap().into_iter().find(|r| r.name == name).unwrap_or_else(|| panic!("no room {name}")).room
+}
+
+#[test]
+fn nuf_tf_vf_add_up_to_the_room_areas_and_an_uncategorised_room_is_reported() {
+    let mut m = house_2_storeys([["Living", "Boiler", "Hall"], ["Bedroom", "Study", "Balcony"]]);
+    for (name, c) in [("Living", Din277::Nuf1), ("Boiler", Din277::Tf), ("Hall", Din277::Vf), ("Bedroom", Din277::Nuf1)] {
+        let id = room_named(&m, name);
+        m.apply_envelope(&env(set_op(&[id], Some(c)))).unwrap();
+    }
+    // "Study" has no stored category: counted by its name and said so; "Balcony" is outside the walls
+    let r = m.area_plan_report().unwrap();
+    let rooms = &r.rooms;
+    assert_eq!(rooms.len(), 6);
+    let of = |n: &str| rooms.iter().find(|x| x.name == n).unwrap();
+    assert!(of("Study").cat.is_some() && of("Study").guessed, "{:?}", of("Study"));
+    assert_eq!(of("Balcony").cat, None, "a space outside the walls has no DIN 277 category");
+    assert!(of("Living").cat == Some(Din277::Nuf1) && !of("Living").guessed);
+    assert!(rooms.iter().all(|x| x.area > 1.0), "every room has an area: {rooms:?}");
+    // 5.6 x 3.6, 2.6 x 2.6, 3.6 x 3.6 and so on: the net area of a level is the sum of its categorised rooms
+    for l in r.levels.iter().chain(std::iter::once(&r.total)) {
+        let mine: f64 = rooms.iter().filter(|x| (l.level == 0 || x.level == l.level) && x.cat.is_some()).map(|x| x.area).sum();
+        assert!((l.nuf() + l.tf() + l.vf() - mine).abs() < 1e-9, "{}: {} vs {mine}", l.name, l.nrf());
+        assert!((l.nrf() - mine).abs() < 1e-9);
+    }
+    assert_eq!(r.levels.len(), 2);
+    let (g, u) = (&r.levels[0], &r.levels[1]);
+    assert_eq!((g.rooms, g.guessed, g.uncounted), (3, 0, 0));
+    assert_eq!((u.rooms, u.guessed, u.uncounted), (3, 1, 1), "the guessed and the uncounted room are reported");
+    assert_eq!((r.total.rooms, r.total.guessed, r.total.uncounted), (6, 1, 1));
+    // nothing double-counted: the building is the two storeys
+    assert!((r.total.nrf() - g.nrf() - u.nrf()).abs() < 1e-9);
+    // the uncounted room's area is in no category
+    let all: f64 = rooms.iter().map(|x| x.area).sum();
+    assert!((all - r.total.nrf() - of("Balcony").area).abs() < 1e-9, "{all} vs {}", r.total.nrf());
+    assert!((g.tf() - of("Boiler").area).abs() < 1e-9 && (g.vf() - of("Hall").area).abs() < 1e-9);
+}
