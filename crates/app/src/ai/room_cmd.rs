@@ -7,7 +7,7 @@
 use super::modify_cmds::{add_op, bad, finite, level_arg, name_arg, number, pair, storey_height};
 use super::modify_plan::{ToolAct, P2};
 use super::plan::PlanOp;
-pub use super::room_fixed::{Preset, DOOR_PRESETS, SIDES, WINDOW_PRESETS};
+pub use super::room_fixed::{opening_type, opening_types_json, Preset, DOOR_PRESETS, SIDES, WINDOW_PRESETS};
 use super::session::{Core, Done};
 use ddc_ai::CallCx;
 use ddc_model::{Model, OpeningSpec, RoomSpec};
