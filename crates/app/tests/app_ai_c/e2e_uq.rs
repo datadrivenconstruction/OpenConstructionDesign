@@ -865,7 +865,8 @@ const REAL_CASES: &[Real] = &[
     Real { id: "conn_concrete_dowels", area: "conn", base: "empty",
         prompt: "Make a concrete frame of 4 columns 400 x 400 mm at (0, 0), (6, 0), (6, 5), (0, 5), 3.5 m high, with 300 x 500 mm beams on top, and reinforce each beam-column joint with dowel bars.",
         checks: &[("cols", "SELECT count(*) FROM col", 4.0, 4.0), ("beams", "SELECT count(*) FROM beam", 4.0, BIG),
-            ("rebar", "SELECT count(*) FROM rebar_set", 4.0, BIG), ("on_cols", BEAMS_ON_COLS, 0.7, 1.0)] },
+            ("dowel_seats", "SELECT count(*) FROM steel_conn WHERE lower(kind) LIKE '%dowel%'", 4.0, BIG),
+            ("on_cols", BEAMS_ON_COLS, 0.7, 1.0)] },
     // edits of an existing model; each has a reference solution in SOLUTIONS that CI proves
     Real { id: "move_partition", area: "edit", base: "flat",
         prompt: "Move the wall between the rooms 0.5 m north, keeping both of its doors.",
@@ -1379,6 +1380,30 @@ fn doors_fixture_survives_apply_undo_redo() {
     let (mut s, p) = run(&mut ed, vec![tool("update_elements", json!({"title": "Doors", "target": {"refs": refs}, "set": {"width": 0.9}}))]);
     assert!(tool_results(&p).iter().all(|r| !r.1), "{:?}", tool_results(&p));
     assert_eq!(apply(&mut s, &mut ed), Ok(()));
+}
+
+/// A dowel seat makes a connection with a bearing pad and dowel bars (`steel_conn`, `steel_conn_part`),
+/// not reinforcement cages, so the dowels task is scored on the seats: its own replay must score full.
+#[test]
+fn dowels_task_replay_scores_every_check() {
+    let all: BTreeMap<String, Vec<(String, J)>> = serde_json::from_str(include_str!("uq_conn_replays.json")).unwrap();
+    let c = REAL_CASES.iter().find(|c| c.id == "conn_concrete_dowels").unwrap();
+    let (mut ed, _) = real_base(c.base);
+    let calls = &all[c.id];
+    let (mut s, p) = run(&mut ed, calls.iter().map(|(n, a)| tool(n, a.clone())).collect());
+    assert!(tool_results(&p).iter().all(|r| !r.1), "{:?}", tool_results(&p));
+    assert_eq!(apply(&mut s, &mut ed), Ok(()));
+    let mut bad = vec![];
+    for (name, sql, lo, hi) in c.checks {
+        match q(&ed.model, sql) {
+            Ok(v) if v >= *lo - 1e-9 && v <= *hi + 1e-9 => {}
+            Ok(v) => bad.push(format!("{name} = {v}, want {lo}..{hi}")),
+            Err(e) => bad.push(format!("{name}: {e}")),
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("; "));
+    let parts = q(&ed.model, "SELECT count(*) FROM steel_conn_part").unwrap();
+    assert!(parts >= 8.0, "each seat has a pad and dowel bars: {parts}");
 }
 
 /// The calls a live run of each connection task made (refused and read calls left out),
