@@ -270,7 +270,8 @@ mod tests {
     /// The room's Properties give its category with the same op as the legend, one undo step.
     #[test]
     fn the_room_properties_give_the_category_in_one_undo_step() {
-        crate::ops_exec::link();
+        // per thread: a process-wide link would reach the unlinked-executor test in the same binary
+        crate::editor::ops_run::set_thread_exec(Some(std::sync::Arc::new(crate::ops_exec::ModelExec)));
         let (mut ed, room) = crate::editor::area_plan::tests::boxed();
         let undo0 = ed.undo_depth();
         ed.set_rooms_category(&[room], Some(Din277::Tf)).unwrap();

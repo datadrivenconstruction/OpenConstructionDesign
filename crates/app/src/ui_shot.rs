@@ -993,7 +993,8 @@ shot a.png").unwrap_err().contains("line 1"));
     /// The fixture's four rooms are closed: each fills in the area plan, the toggle turns it off.
     #[test]
     fn area_demo_fills_four_closed_rooms_and_the_toggle_turns_the_plan_off() {
-        crate::ops_exec::link();
+        // per thread: a process-wide link would reach the unlinked-executor test in the same binary
+        crate::editor::ops_run::set_thread_exec(Some(std::sync::Arc::new(crate::ops_exec::ModelExec)));
         let mut ed = crate::editor::Editor::new_in_memory().unwrap();
         let rooms = crate::shot_scenes::area_floor(&mut ed).unwrap();
         let shown = ed.area_plan.clone().expect("the level is an area plan");
