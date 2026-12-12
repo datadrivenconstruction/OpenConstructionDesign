@@ -4401,6 +4401,7 @@
         "additionalProperties": false,
         "properties": {
           "assignee": {
+            "description": "Only issues of this person",
             "maxLength": 120,
             "type": "string"
           },
@@ -4411,10 +4412,11 @@
             "type": "integer"
           },
           "overdue": {
-            "description": "true: only issues past their due date and not resolved",
+            "description": "true: only past due and not resolved",
             "type": "boolean"
           },
           "sort": {
+            "description": "Default modified",
             "enum": [
               "modified",
               "due",
@@ -9561,6 +9563,7 @@
             "type": "boolean"
           },
           "status": {
+            "description": "Default open",
             "enum": [
               "open",
               "in_progress",
