@@ -241,6 +241,21 @@ fn a_ridge_of_two_rafters_is_spliced_by_end_plates() {
 }
 
 #[test]
+fn an_eave_end_plate_on_a_deep_column_grips_only_its_flange() {
+    // UQ steel_portal_hall: HEA 360 column, IPE 450 rafter: "no stock length for M16 with grip
+    // 362 mm": the wall was read through the web under the face's middle
+    let hea360 = ipe(0.35, 0.3, 0.01, 0.0175);
+    let ipe450 = ipe(0.45, 0.19, 0.0094, 0.0146);
+    let col_m = col(0.0, 0.0, 0.0, 6.5, hea360);
+    let raf = bar(v3(0.0, 12.0, 6.0 + 12.0 * 7f64.to_radians().tan()), v3(0.0, 0.0, 6.0), ipe450, false);
+    let c = sound(ConnKind::RigidEndPlate, &[col_m, raf], &Params::default());
+    assert!(!c.bolts.is_empty());
+    for (_, b) in &c.bolts {
+        assert!(b.grip < 0.06, "grip {} is more than the plate and the column flange", b.grip);
+    }
+}
+
+#[test]
 fn beam_splice_by_covers_and_with_a_depth_change() {
     let a = bar(v3(0.0, 0.0, 3.0), v3(3.0, 0.0, 3.0), ipe300(), false);
     let b = bar(v3(3.0, 0.0, 3.0), v3(6.0, 0.0, 3.0), ipe300(), false);
