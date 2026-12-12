@@ -316,8 +316,14 @@ pub(super) fn collect(m: &Model) -> Result<Input, Error> {
 
 fn solids(m: &Model, inp: &mut Input) -> Result<(), Error> {
     let mut built: Vec<(Built, Tags)> = vec![];
+    // parts of a steel connection are detailed and checked by its own rules (steel::check):
+    // their plates sit on member faces, not axes, and their welds and washers are thin
+    let conn_parts: std::collections::HashSet<i64> = match m.db.prepare("SELECT solid FROM steel_conn_part") {
+        Ok(mut st) => st.query_map([], |r| r.get(0)).map(|r| r.flatten().collect()).unwrap_or_default(),
+        Err(_) => Default::default(),
+    };
     for (id, s) in m.solids(None)? {
-        if s.void {
+        if s.void || conn_parts.contains(&id) {
             continue;
         }
         let Some(q) = m.solid_quantities(id)? else { continue };
