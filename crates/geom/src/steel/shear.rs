@@ -10,7 +10,7 @@ use super::kit::{centred, rect, rect2, Kit};
 use super::part::{frame_from, Role};
 use super::ConnError;
 use crate::gsolid::Frame;
-use crate::math::{v2, v3, V3};
+use crate::math::{v2, v3, V2, V3};
 
 /// Where a member is bolted through: web centre (section y), thickness through, centre and
 /// clear depth of the bolting zone (section z), and the side without flanges, if any.
@@ -86,11 +86,21 @@ pub(super) fn face_of(sup: &Bar, d: V3) -> WFace {
     let n = sup.sdir(face.n);
     let mid = (face.a + face.b) * 0.5;
     let p = sup.at(0.0, mid.x, mid.y);
-    let wall = sup
-        .cut_line(mid - face.n * 1e-6, -face.n)
+    // bolts stand off the face's middle: over an I web the middle cuts the whole depth, so the
+    // wall is read a quarter of the way in from each edge, where the bolt lines are
+    let wall_at = |q: V2| {
+        sup.cut_line(q - face.n * 1e-6, -face.n)
+            .into_iter()
+            .find(|iv| iv.0 <= 1e-4)
+            .map(|iv| iv.1 - iv.0.max(0.0))
+    };
+    let quarter = |t: f64| face.a + (face.b - face.a) * t;
+    let wall = [wall_at(quarter(0.25)), wall_at(quarter(0.75))]
         .into_iter()
-        .find(|iv| iv.0 <= 1e-4)
-        .map_or(sup.dims.thin(), |iv| iv.1 - iv.0.max(0.0));
+        .flatten()
+        .fold(None, |m: Option<f64>, w| Some(m.map_or(w, |m| m.min(w))))
+        .or_else(|| wall_at(mid))
+        .unwrap_or(sup.dims.thin());
     WFace { p, n, face, wall }
 }
 
