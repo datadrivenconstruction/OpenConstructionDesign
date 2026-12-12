@@ -1468,15 +1468,6 @@ fn load_rows(ed: &Editor) -> Vec<Row> {
             out[i].props.push((k, v));
         }
     }
-    // one pass over the model, whatever the env: `side` is `external` or `interior`
-    // (an explicit IsExternal property wins over the computed value, as in the exports)
-    if let Ok(flags) = ddc_io::ifc::wall_flags(&ed.model) {
-        for (id, ext) in flags {
-            if let Some(&i) = at.get(&("wall", id)) {
-                out[i].props.push(("side".into(), if ext { "external" } else { "interior" }.into()));
-            }
-        }
-    }
     out
 }
 
