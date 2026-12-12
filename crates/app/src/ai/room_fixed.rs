@@ -28,6 +28,16 @@ mod tests {
     use crate::ai::room_cmd::*;
 
     #[test]
+    fn library_types_fill_an_opening_and_an_unknown_one_lists_the_library() {
+        let t = super::opening_type("window", " Double Casement").unwrap();
+        assert_eq!((t.width, t.height, t.sill, t.prefix), (1.2, 1.4, 0.9, "W"));
+        assert_eq!(super::opening_type("door", "interior").unwrap().width, 0.8);
+        let e = super::opening_type("door", "french").unwrap_err();
+        assert!(e.contains("no door type \"french\"") && e.contains("entrance, interior"), "{e}");
+        assert_eq!(super::opening_types_json("door").as_array().unwrap().len(), super::DOOR_TYPES.len());
+    }
+
+    #[test]
     fn a_centred_door_keeps_off_the_corners() {
         assert!((clamp_centre(4.0, 0.9, None).unwrap() - 2.0).abs() < 1e-9);
         let c = clamp_centre(4.0, 0.9, Some(0.0)).unwrap();
