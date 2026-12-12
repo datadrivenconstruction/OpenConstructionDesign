@@ -366,8 +366,6 @@ pub fn check_project(spec: &ProjectSpec, p: &GProject) -> Gates {
     let heads = &p.fire.stair_heads;
     walls += heads.iter().map(|h| h.ring.len()).sum::<usize>();
     doors += heads.len();
-    // and on a flat roof the shaft that opens the roof under it
-    shafts += heads.iter().filter(|h| super::fire::head_cut(p, h)).count();
     g.counts = vec![
         ("levels", p.storeys.len() + 1),
         ("walls", walls),

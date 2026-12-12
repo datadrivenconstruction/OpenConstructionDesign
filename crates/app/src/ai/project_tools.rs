@@ -156,24 +156,6 @@ fn skipped(c: &Core, item: u32) -> Vec<J> {
         .unwrap_or_default()
 }
 
-/// Elements named in `edits_kept`; the rest are counted by category.
-const EDITS_NAMED: usize = 20;
-
-/// The elements changed since the last Apply, which a revision keeps as they are: counted by
-/// category, the first named, and what the elements it adds get instead.
-fn edits_kept(edited: &[String]) -> J {
-    let mut by: BTreeMap<&str, usize> = BTreeMap::new();
-    for k in edited {
-        *by.entry(k.split(':').next().unwrap_or("")).or_default() += 1;
-    }
-    json!({
-        "count": edited.len(),
-        "by_category": by,
-        "elements": edited.iter().take(EDITS_NAMED).collect::<Vec<_>>(),
-        "note": "new elements (a new storey, its doors) get the generator's defaults, not these edits: offer to repeat with modify",
-    })
-}
-
 /// A project stored by an earlier Apply: a new item brings the model to the patched spec.
 fn revise_applied(c: &mut Core, a: &J, cx: &CallCx<'_>, pid: Option<&str>) -> Result<Done, String> {
     let t = Instant::now();
@@ -199,7 +181,6 @@ fn revise_applied(c: &mut Core, a: &J, cx: &CallCx<'_>, pid: Option<&str>) -> Re
     let (input, refused) = project_plan::revise(&c.ed.model, &head["input"], &a["changes"])?;
     let b = build_brief(&c.ed.model, &input)?;
     clear_of_site(c, &pid, &b.project, &input)?;
-    let edited = project_plan::hand_changed(&c.ed.model, &pid).map_err(|e| e.0)?;
     let item = c.next_item_id();
     let slot0 = c.plan.reserve_slots(slots::TOTAL, item);
     let title = match a["title"].as_str() {
@@ -228,9 +209,6 @@ fn revise_applied(c: &mut Core, a: &J, cx: &CallCx<'_>, pid: Option<&str>) -> Re
     let kept = skipped(c, added.0);
     if !kept.is_empty() {
         o.put("kept_hand_edits", &J::from(kept));
-    }
-    if !edited.is_empty() {
-        o.put("edits_kept", &edits_kept(&edited));
     }
     if !refused.is_empty() {
         o.put("refused_by_locks", &J::from(refused));
