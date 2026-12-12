@@ -1103,7 +1103,7 @@ mod tests {
 
     #[test]
     fn ifc_pset_one_element_with_10000_parameters_in_50_groups_roundtrips() {
-        let t0 = std::time::Instant::now();
+        let t0 = web_time::Instant::now();
         let mut m = wall_model(&[]);
         let (w, _) = wall_ids(&m);
         let defs: Vec<ParamSpec> = (0..10_000)
@@ -1130,12 +1130,12 @@ mod tests {
         for (i, p) in dids.iter().enumerate() {
             assert_eq!(d.param_value(*p, "wall", dw).unwrap(), Some(PVal::Text(format!("v{i}"))), "{}", defs[i].name);
         }
-        assert!(t0.elapsed().as_secs() < 600, "took {:?}", t0.elapsed());
+        assert!(t0.elapsed().as_secs() < 30, "took {:?}", t0.elapsed());
     }
 
     #[test]
     fn ifc_pset_10000_elements_with_one_parameter_each_roundtrip() {
-        let t0 = std::time::Instant::now();
+        let t0 = web_time::Instant::now();
         let mut m = wall_model(&[]);
         let (_, wt) = wall_ids(&m);
         let lv: i64 = m.sql().query_row("SELECT level FROM wall", [], |x| x.get(0)).unwrap();

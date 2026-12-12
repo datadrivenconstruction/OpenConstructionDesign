@@ -218,19 +218,40 @@ pub(super) fn target(
     };
     // another set holds a parameter only where the parameter names it as its group
     let grouped = format!("{set}.") != PREFIX;
-    // cached: every property of a large file asks once
     // a grouped parameter is matched on the whole key: its group (written trimmed) or name may
     // hold a dot, which the split above cannot tell from the separator
-    let found: Option<(i64, String, String, i64, String)> = db
-        .prepare_cached(
-            "SELECT id, name, ptype, per_type, unit FROM pparam WHERE
-             CASE WHEN ?2 = 1 THEN trim(grp) <> '' AND trim(grp) || '.' || name = ?1 COLLATE NOCASE
-                  ELSE name = ?1 COLLATE NOCASE END",
-        )?
-        .query_row(params![if grouped { p.key.as_str() } else { name }, i64::from(grouped)], |r| {
-            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
-        })
-        .optional()?;
+    let cands: Vec<(&str, Option<&str>)> = if grouped {
+        p.key.match_indices('.').filter(|(i, _)| *i > 0 && *i + 1 < p.key.len()).map(|(i, _)| (&p.key[i + 1..], Some(&p.key[..i]))).collect()
+    } else {
+        vec![(name, None)]
+    };
+    // cached: every property of a large file asks once. The exact-case lookup uses the name
+    // index; the case-insensitive scan runs only when it finds nothing.
+    let look = |sql: &str, n: &str, g: Option<&str>| -> Result<Option<(i64, String, String, i64, String)>, Error> {
+        Ok(db
+            .prepare_cached(sql)?
+            .query_row(params![n, g.unwrap_or("")], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))
+            .optional()?)
+    };
+    const PICK: &str = "SELECT id, name, ptype, per_type, unit FROM pparam WHERE ";
+    let mut found = None;
+    for exact in [true, false] {
+        for (n, g) in &cands {
+            let sql = match (exact, g.is_some()) {
+                (true, true) => format!("{PICK}name=?1 AND trim(grp) <> '' AND trim(grp)=?2 COLLATE NOCASE"),
+                (true, false) => format!("{PICK}name=?1 AND ?2=?2"),
+                (false, true) => format!("{PICK}name=?1 COLLATE NOCASE AND trim(grp) <> '' AND trim(grp)=?2 COLLATE NOCASE"),
+                (false, false) => format!("{PICK}name=?1 COLLATE NOCASE AND ?2=?2"),
+            };
+            found = look(&sql, n, *g)?;
+            if found.is_some() {
+                break;
+            }
+        }
+        if found.is_some() {
+            break;
+        }
+    }
     if grouped && found.is_none() {
         return Ok(None);
     }
