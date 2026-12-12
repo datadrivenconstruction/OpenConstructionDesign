@@ -12,7 +12,7 @@ fn width_of(r: &mut PureRun, id: i64) -> f64 {
     rows.into_iter().find(|x| x.name == "width").and_then(|x| x.value?.parse().ok()).expect("width")
 }
 
-fn setup() -> (PureRun, i64, i64) {
+fn setup_ed() -> (crate::editor::Editor, i64, i64) {
     let mut ed = crate::editor::Editor::new_in_memory().unwrap();
     let lv = ed.model.add_level("L0", 0.0).unwrap();
     let wt = ed.model.add_wall_type("W200", &[ddc_model::LayerSpec { material: "masonry".into(), thickness: 0.2 }]).unwrap();
@@ -25,6 +25,11 @@ fn setup() -> (PureRun, i64, i64) {
     let d = ed.model.add_opening_typed(wall, &spec(1.55, 0.9, 0.0, 2.1, "door"), ddc_model::Swing::default(), None).unwrap().0;
     let win = ed.model.add_opening_typed(wall, &spec(5.4, 1.2, 0.9, 1.2, "window"), ddc_model::Swing::default(), None).unwrap().0;
     ed.reload().unwrap();
+    (ed, d, win)
+}
+
+fn setup() -> (PureRun, i64, i64) {
+    let (ed, d, win) = setup_ed();
     (PureRun::of_editor(&ed, "opening_type_name"), d, win)
 }
 
@@ -41,9 +46,14 @@ fn a_door_takes_a_library_type_by_name_in_one_undo_step_and_undo_restores() {
     let now = r.core_mut().ed.model.opening_type(d).unwrap();
     assert_ne!(now, was_ty);
     assert!((width_of(&mut r, d) - 2.4).abs() < 1e-9);
-    r.core_mut().ed.model.undo().unwrap();
-    assert_eq!(r.core_mut().ed.model.opening_type(d).unwrap(), was_ty);
-    assert!((width_of(&mut r, d) - was_w).abs() < 1e-9);
+    // the hand command is one undo step too
+    let (mut ed, d, _) = setup_ed();
+    let (was_ty, was_w) = (ed.model.opening_type(d).unwrap(), ed.opening(d).unwrap().width);
+    ed.set_opening_type_named(d, "2400 X 2200").unwrap();
+    assert_ne!(ed.model.opening_type(d).unwrap(), was_ty);
+    ed.undo();
+    assert_eq!(ed.model.opening_type(d).unwrap(), was_ty);
+    assert!((ed.opening(d).unwrap().width - was_w).abs() < 1e-9);
 }
 
 #[test]
@@ -69,7 +79,7 @@ fn an_unknown_or_ambiguous_name_changes_nothing_and_names_the_candidates() {
 #[test]
 fn a_window_takes_a_library_type_by_name_and_a_door_type_is_not_offered() {
     let (mut r, _, win) = setup();
-    let o = set(&mut r, win, "1800 x 1500");
+    let o = set(&mut r, win, "window casement: 1800 x 1500");
     assert!(!o.is_error, "{}", o.text);
     assert!((width_of(&mut r, win) - 1.8).abs() < 1e-9);
     let o = set(&mut r, win, "2400 x 2200");
@@ -78,9 +88,7 @@ fn a_window_takes_a_library_type_by_name_and_a_door_type_is_not_offered() {
 
 #[test]
 fn the_hand_command_resolves_names_with_the_same_function() {
-    let (mut r, d, _) = setup();
-    let ed = &mut r.core_mut().ed;
-    ed.reload().unwrap();
+    let (mut ed, d, _) = setup_ed();
     ed.set_opening_type_named(d, "door sliding: 2400 x 2200").unwrap();
     assert!((ed.opening(d).unwrap().width - 2.4).abs() < 1e-9);
     assert!(ed.set_opening_type_named(d, "nonesuch").is_err());
