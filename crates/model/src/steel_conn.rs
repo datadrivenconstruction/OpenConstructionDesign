@@ -691,11 +691,6 @@ impl Cells {
 }
 
 /// Candidate connections the model's members suggest (bulk placement).
-/// Kinds that join a beam resting on a column top, as a request may name them for a level.
-const TOP_KINDS: [ConnKind; 4] = [ConnKind::RigidEndPlate, ConnKind::Pinned, ConnKind::PostCap, ConnKind::DowelSeat];
-/// A beam end within this height of a column top rests on it (its depth is above the axis).
-const TOP_REACH: f64 = 0.6;
-
 pub(crate) fn candidates(
     members: &[Built],
     kind: Option<ConnKind>,
@@ -754,15 +749,6 @@ fn candidates_report(
             // beams may stop at the column face (joins): within the section plus a margin
             let reach = span(&c.m) / 2.0 + 0.01;
             for e in [p, q] {
-                // a beam resting on the column top takes a seat kind only when one is asked for
-                // by name: the automatic pass leaves column tops to suggest_connections
-                if let Some(k) = kind.filter(|k| TOP_KINDS.contains(k)) {
-                    let on_top = (e.x - top.x).hypot(e.y - top.y) <= reach && e.z > top.z - 0.05 && e.z <= top.z + TOP_REACH;
-                    if on_top && at_level(b.level) {
-                        out.push(SteelConnSpec { level: b.level, kind: k, members: vec![reff(c), reff(b)], params: Params::default() });
-                        continue;
-                    }
-                }
                 if seg_dist(a, top, e, e) > reach || e.z < a.z + 0.05 || e.z > top.z - 0.05 {
                     continue;
                 }
