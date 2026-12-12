@@ -3,7 +3,7 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
-## 2.0.0 (unreleased)
+## 2.0.0 (2026-12-12)
 
 Version 2.0 brings a whole project from one description, an AI that can use every editor command, a two-way ERP link and a new start screen. Projects made with 1.x open as before.
 
