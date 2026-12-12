@@ -1508,6 +1508,15 @@ fn load_rows(ed: &Editor) -> Vec<Row> {
             out[i].props.push((k, v));
         }
     }
+    // one pass over the model, whatever the env: `side` is `external` or `interior`
+    // (an explicit IsExternal property wins over the computed value, as in the exports)
+    if let Ok(flags) = ddc_io::ifc::wall_flags(&ed.model) {
+        for (id, ext) in flags {
+            if let Some(&i) = at.get(&("wall", id)) {
+                out[i].props.push(("side".into(), if ext { "external" } else { "interior" }.into()));
+            }
+        }
+    }
     out
 }
 
@@ -3214,6 +3223,51 @@ mod tests {
                 assert_eq!(m(k, v), None, "{k} {v}");
             }
         }
+    }
+
+    #[test]
+    fn wall_side_reads_the_same_in_every_env_and_follows_hand_edits() {
+        use crate::wall_ext_ui::{set_side, Side};
+        use DecimalMark::{Comma as RU, Point as EN};
+        let mut ed = Editor::new_in_memory().expect("model");
+        let (l1, ty) = (ed.level, ed.types[0].id);
+        let mut walls = vec![];
+        for (a, b) in [
+            ((0.0, 0.0), (8.0, 0.0)),
+            ((8.0, 0.0), (8.0, 6.0)),
+            ((8.0, 6.0), (0.0, 6.0)),
+            ((0.0, 6.0), (0.0, 0.0)),
+            ((5.0, 0.0), (5.0, 6.0)),
+        ] {
+            let spec = ddc_model::WallSpec { a, b, level: l1, base_offset: 0.0, height: 3.0, wall_type: ty, offset0: None };
+            walls.push(ed.model.add_wall(&spec).expect("wall"));
+        }
+        let _ = ed.reload();
+        let count = |ed: &Editor, q: &str| {
+            let p = parse(q).unwrap();
+            let n = [
+                eval_env(ed, &p, &Env::typed(ed, EN)).len(),
+                eval_env(ed, &p, &Env::typed(ed, RU)).len(),
+                eval_env(ed, &p, &Env::tool(ed)).len(),
+                eval_saved(ed, q).unwrap().len(),
+            ];
+            assert!(n.iter().all(|x| *x == n[0]), "{q}: {n:?}");
+            n[0]
+        };
+        assert_eq!(count(&ed, "wall and external"), 4);
+        assert_eq!(count(&ed, "wall and interior"), 1);
+        assert_eq!(count(&ed, "wall side=external"), 4);
+        assert_eq!(count(&ed, "wall and not external"), 1);
+        // by hand: an outer wall made interior, the partition made external
+        set_side(&mut ed, walls[0], Side::Interior).unwrap();
+        set_side(&mut ed, walls[4], Side::Exterior).unwrap();
+        assert_eq!(count(&ed, "wall and external"), 4);
+        assert_eq!(count(&ed, "wall and interior"), 1);
+        let ext = eval_saved(&ed, "wall and external").unwrap();
+        assert!(ext.contains(&Sel::Wall(walls[4])) && !ext.contains(&Sel::Wall(walls[0])));
+        set_side(&mut ed, walls[0], Side::Auto).unwrap();
+        assert_eq!(count(&ed, "wall and external"), 5);
+        assert_eq!(count(&ed, "wall and interior"), 0);
     }
 
     #[test]
