@@ -1,6 +1,6 @@
 # What's new
 
-## 2.0
+## 2.0.0
 - AI: a whole house from one description with a room program per storey: rooms, storeys, stairs, slabs and roof; a series of variants, planned and scored; house checks on the plan card before Apply.
 - AI: every editor command is reachable through the same commands as the tools, among them groups, phases, tags and numbering, find and replace, dormers, leader notes and dimension chains; choose how often the AI asks first (Just do it, Balanced, Ask me).
 - ERP link 2.0: selection both ways with a framed result and a found count, the status and comment of the last revision, publish in three presses.

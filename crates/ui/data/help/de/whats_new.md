@@ -1,6 +1,6 @@
 # Neuigkeiten
 
-## 2.0
+## 2.0.0
 - KI: ein ganzes Haus aus einer Beschreibung mit einem Raumprogramm je Geschoss: Räume, Geschosse, Treppen, Decken und Dach; eine Serie von Varianten, geplant und bewertet; Prüfungen des Hauses auf der Plankarte vor dem Anwenden.
 - KI: jeder Befehl des Editors ist über dieselben Befehle wie die Werkzeuge erreichbar, darunter Gruppen, Phasen, Beschriftungen und Nummerierung, Suchen und Ersetzen, Gauben, Hinweistexte und Maßketten; wählen Sie, wie oft die KI zuerst fragt (Einfach machen, Ausgewogen, Frag mich).
 - ERP-Verbindung 2.0: Auswahl in beide Richtungen mit Rahmen und Trefferzahl, Status und Kommentar der letzten Revision, Veröffentlichen mit drei Klicks.
