@@ -25,6 +25,7 @@ type CacheKey = (usize, u64, u64);
 thread_local! {
     static CACHE: RefCell<Option<(CacheKey, Rc<Vec<Row>>)>> = const { RefCell::new(None) };
     static LISTED: RefCell<Option<(CacheKey, Rc<Vec<Row>>)>> = const { RefCell::new(None) };
+    static WITH_EXT: RefCell<Option<(CacheKey, bool, Rc<Vec<Row>>)>> = const { RefCell::new(None) };
 }
 
 fn cache_key(ed: &Editor) -> CacheKey {
@@ -49,7 +50,6 @@ pub fn rows(ed: &Editor) -> Rc<Vec<Row>> {
     let mut out: Vec<Row> = query::rows(ed).iter().cloned().collect();
     extend(&ed.model, &mut out);
     merge_params(&ed.model, &mut out);
-    exterior(&ed.model, &mut out);
     let r = Rc::new(out);
     CACHE.with(|c| *c.borrow_mut() = Some((key, r.clone())));
     r
@@ -94,6 +94,37 @@ pub fn listed(ed: &Editor) -> Rc<Vec<Row>> {
     let r = Rc::new(out);
     LISTED.with(|c| *c.borrow_mut() = Some((key, r.clone())));
     r
+}
+
+/// Whether a filter text reads `is_external` or `interior`: those need the wall flags, which cost
+/// a pass over every wall region, so only a filter that asks for them pays.
+pub fn asks_exterior(filter: Option<&str>) -> bool {
+    filter.is_some_and(|t| {
+        let t = t.to_lowercase();
+        t.contains(IS_EXTERNAL) || t.contains(INTERIOR)
+    })
+}
+
+fn with_exterior(ed: &Editor, listed: bool) -> Rc<Vec<Row>> {
+    let key = cache_key(ed);
+    if let Some(r) = WITH_EXT.with(|c| c.borrow().as_ref().filter(|x| x.0 == key && x.1 == listed).map(|x| x.2.clone())) {
+        return r;
+    }
+    let mut out: Vec<Row> = (if listed { self::listed(ed) } else { rows(ed) }).iter().cloned().collect();
+    exterior(&ed.model, &mut out);
+    let r = Rc::new(out);
+    WITH_EXT.with(|c| *c.borrow_mut() = Some((key, listed, r.clone())));
+    r
+}
+
+/// [`rows`], with the exterior flags when `filter` reads them.
+pub fn rows_for(ed: &Editor, filter: Option<&str>) -> Rc<Vec<Row>> {
+    if asks_exterior(filter) { with_exterior(ed, false) } else { rows(ed) }
+}
+
+/// [`listed`], with the exterior flags when `filter` reads them.
+pub fn listed_for(ed: &Editor, filter: Option<&str>) -> Rc<Vec<Row>> {
+    if asks_exterior(filter) { with_exterior(ed, true) } else { listed(ed) }
 }
 
 pub fn key_of(r: &Row) -> Key {

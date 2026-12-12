@@ -1301,7 +1301,7 @@ pub fn unasked_keys(ed: &Editor, text: &str) -> Vec<Key> {
     let Ok(q) = query::parse(text) else { return vec![] };
     let env = query::Env::tool(ed);
     let f = query::Filter::new(&q.expr, &env);
-    rows::listed(ed)
+    rows::listed_for(ed, Some(text))
         .iter()
         .filter(|r| rows::NOT_BUILDING.contains(&r.cat) && f.test(r) && !f.asks_for(r))
         .map(rows::key_of)
@@ -1319,7 +1319,15 @@ pub fn check_filter_keys(ed: &Editor, e: &query::Expr) -> Result<(), String> {
     if asked.is_empty() {
         return Ok(());
     }
-    let known = query::known_keys(&rows::listed(ed));
+    let listed = rows::listed(ed);
+    let mut known = query::known_keys(&listed);
+    if listed.iter().any(|r| matches!(r.cat, "wall" | "door" | "window" | "opening")) {
+        for k in [rows::IS_EXTERNAL, rows::INTERIOR] {
+            if !known.iter().any(|x| x == k) {
+                known.push(k.to_string());
+            }
+        }
+    }
     let bad: Vec<String> = asked.into_iter().filter(|k| !known.contains(k)).collect();
     if bad.is_empty() {
         return Ok(());
@@ -1348,7 +1356,7 @@ pub fn filter_keys(ed: &Editor, text: &str) -> Result<Vec<Key>, PlanError> {
     check_filter_keys(ed, &q.expr).map_err(PlanError)?;
     let env = query::Env::tool(ed);
     let f = query::Filter::new(&q.expr, &env);
-    let keys: Vec<Key> = rows::listed(ed)
+    let keys: Vec<Key> = rows::listed_for(ed, Some(text))
         .iter()
         .filter(|r| f.test(r))
         .map(rows::key_of)
