@@ -873,13 +873,9 @@ mod tests {
         assert_eq!(plan_level(&ed, Some("0")).unwrap(), ground);
         assert_ne!(plan_level(&ed, Some("1")).unwrap(), ground);
         assert!(plan_level(&ed, Some("9")).is_err());
-        let rs = match crate::gfx::candidates(None, false)
-            .into_iter()
-            .find_map(|p| shot::render_state(p).ok())
-        {
-            Some(rs) => rs,
-            None => return, // no graphics adapter: skipped, like the other headless shots
-        };
+        // the process's shared device: a second device opened and dropped beside other GPU tests
+        // killed the Windows test process without a message
+        let Ok(rs) = crate::ai::render_off::gpu() else { return };
         let dir = std::env::temp_dir().join("ddc_report_shot");
         std::fs::create_dir_all(&dir).unwrap();
         let out = dir.join("model.png");

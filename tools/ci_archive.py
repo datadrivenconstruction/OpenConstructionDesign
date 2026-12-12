@@ -400,6 +400,8 @@ def run_binary(outcome, entry, exe, args, timeout=None):
         if rc and not any(RESULT_LINE in x for x in lines):
             print(f"ci_archive: {' '.join(args)} killed after {timeout} s", flush=True)
     if rc:
+        # a crash (0xC0000005, 0xC00000FD...) prints nothing else
+        print(f"ci_archive: {exe['name']} exited with {rc} ({rc & 0xFFFFFFFF:#010x})", flush=True)
         # what cargo prints for a red target; known_tests counts these against the red results
         line = f"error: test failed, to rerun pass `--{exe['kind']} {exe['name']}`"
         print(line, flush=True)
