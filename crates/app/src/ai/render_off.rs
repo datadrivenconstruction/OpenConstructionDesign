@@ -126,12 +126,12 @@ pub struct View3dOut {
 }
 
 #[cfg(not(feature = "gui"))]
-pub(super) fn gpu() -> Result<Rc<RenderState>, String> {
+pub(crate) fn gpu() -> Result<Rc<RenderState>, String> {
     Err("offscreen rendering unavailable: this build has no window or GPU".into())
 }
 
 #[cfg(feature = "gui")]
-pub(super) fn gpu() -> Result<Rc<RenderState>, String> {
+pub(crate) fn gpu() -> Result<Rc<RenderState>, String> {
     GPU.with(|g| {
         if let Some((gen, rs)) = g.borrow().as_ref() {
             if *gen == shared_gen() {
