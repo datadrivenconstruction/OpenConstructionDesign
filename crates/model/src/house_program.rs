@@ -293,11 +293,14 @@ struct Frame {
     d: f64,
     mirror: bool,
     turn: bool,
+    /// Entry and stair at the far end of the hall.
+    flip: bool,
 }
 
 impl Frame {
     fn p(&self, (x, y): (f64, f64)) -> (f64, f64) {
         let x = if self.mirror { self.w - x } else { x };
+        let y = if self.flip { self.d - y } else { y };
         if self.turn {
             (y, x)
         } else {
@@ -411,6 +414,7 @@ pub fn plan_house(p: &HouseProgram) -> Result<HousePlan, Error> {
         }
     };
     let mut rest = w - HALL;
+    let mut flip = false;
     let ground = &p.storeys[0];
     // centre hall: sides sized by the ground storey's split, kept on every storey so the hall stacks
     let (share, hall_x) = if sh.centre {
@@ -426,6 +430,9 @@ pub fn plan_house(p: &HouseProgram) -> Result<HousePlan, Error> {
                 d = up(d * (1.0 + 0.05 * (variant as f64 + 1.0)));
                 w = up(HALL + biggest / d);
                 rest = w - HALL;
+            } else {
+                // size fixed: the entry and stair move to the far end, else a side-hall sibling repeats
+                flip = true;
             }
             (1.0, 0.0)
         } else {
@@ -435,7 +442,7 @@ pub fn plan_house(p: &HouseProgram) -> Result<HousePlan, Error> {
         (1.0, 0.0)
     };
     let hall = Rect { x0: hall_x, y0: 0.0, x1: hall_x + HALL, y1: d };
-    let frame = Frame { w, d, mirror: sh.mirror, turn: sh.turn };
+    let frame = Frame { w, d, mirror: sh.mirror, turn: sh.turn, flip };
     let (fw, fd) = frame.size();
     let mut storeys = vec![];
     for (k, s) in p.storeys.iter().enumerate() {

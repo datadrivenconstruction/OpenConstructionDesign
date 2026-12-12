@@ -249,3 +249,36 @@ fn a_centre_hall_needs_room_on_both_sides() {
     let hall = plan_house(&lopsided).unwrap().storeys[0].layout.rooms[0].rect;
     assert!(hall.x0.abs() < 1e-6, "a 3 m² side would be a sliver: the hall goes to the side {hall:?}");
 }
+
+#[test]
+fn a_fixed_width_and_depth_still_gives_every_variant_its_own_plan() {
+    for (w, d) in [(8.0, 8.5), (9.5, 8.5), (9.0, 8.5)] {
+        let plans: Vec<HousePlan> = (0..VARIANTS).map(|v| plan_house(&HouseProgram { width: Some(w), depth: Some(d), ..family(v) }).unwrap()).collect();
+        let key = |h: &HousePlan| {
+            let s = &h.storeys[0].layout;
+            format!("{:?} {:?} {:?}", s.rooms.iter().map(|r| r.rect).collect::<Vec<_>>(), h.stair, s.doors.iter().find(|x| x.rooms.1.is_none()).map(|x| x.at))
+        };
+        let mut miss = vec![];
+        for (a, pa) in plans.iter().enumerate() {
+            for (b, pb) in plans.iter().enumerate().skip(a + 1) {
+                if key(pa) == key(pb) {
+                    miss.push(format!("{w}x{d}: variants {a} and {b} are the same plan"));
+                }
+            }
+            for s in &pa.storeys {
+                for (i, r) in s.layout.rooms.iter().enumerate().skip(1) {
+                    let side = r.rect.w().min(r.rect.h());
+                    let need = min_side(s.kinds.get(i - 1).and_then(|k| k.as_deref()));
+                    if side < need - 1e-6 {
+                        miss.push(format!("{w}x{d} v{a} {}: {} is {side:.2} m wide, needs {need}", s.name, r.name));
+                    }
+                    let off = r.rect.area() / r.target - 1.0;
+                    if off.abs() > 0.15 + 1e-6 {
+                        miss.push(format!("{w}x{d} v{a} {}: {} is {:.1} m2 for {:.1}", s.name, r.name, r.rect.area(), r.target));
+                    }
+                }
+            }
+        }
+        assert!(miss.is_empty(), "{miss:#?}");
+    }
+}
