@@ -4218,6 +4218,9 @@ fn applied_seq(
 mod partial_tests;
 
 #[cfg(test)]
+mod opening_type_name_tests;
+
+#[cfg(test)]
 mod tool_error_tests {
     use super::*;
 
