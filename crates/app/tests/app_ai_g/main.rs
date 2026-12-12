@@ -60,3 +60,4 @@ mod e2e_ai_views_sheets;
 mod plant_run_site;
 mod e2e_ai_host_opening_parity;
 mod e2e_ai_dev_port_parity;
+mod e2e_ai_cover_rooms;
