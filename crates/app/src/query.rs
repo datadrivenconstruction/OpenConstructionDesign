@@ -1323,6 +1323,56 @@ pub fn rows(ed: &Editor) -> Rc<Vec<Row>> {
     r
 }
 
+thread_local! {
+    static ROWS_SIDE: RefCell<Option<(RowsKey, Rc<Vec<Row>>)>> = const { RefCell::new(None) };
+}
+
+/// True when a filter can read the wall side (`side=external`, `external`, `interior`).
+fn wants_side(e: &Expr) -> bool {
+    let hit = |s: &str| {
+        let l = lower(s.trim());
+        l.contains("extern") || l.contains("interi") || l == "side"
+    };
+    match e {
+        Expr::Cmp { key, val, .. } => hit(&canon(key)) || hit(val),
+        Expr::Text(t) => hit(t),
+        Expr::Not(x) => wants_side(x),
+        Expr::And(v) | Expr::Or(v) => v.iter().any(wants_side),
+        Expr::Cat(_) => false,
+    }
+}
+
+/// [`rows`] with the `side` property (`external` or `interior`) on every wall, one pass over
+/// the model per edit; an explicit IsExternal property wins over the computed value, as in the
+/// exports. Only filters that name the side pay for it.
+fn rows_with_side(ed: &Editor) -> Rc<Vec<Row>> {
+    let key = rows_key(ed);
+    if let Some(r) = ROWS_SIDE.with(|c| c.borrow().as_ref().filter(|x| x.0 == key).map(|x| x.1.clone())) {
+        return r;
+    }
+    let mut out: Vec<Row> = rows(ed).iter().cloned().collect();
+    if let Ok(flags) = ddc_io::ifc::wall_flags(&ed.model) {
+        let at: HashMap<Sel, usize> = out.iter().enumerate().map(|(i, r)| (r.sel, i)).collect();
+        for (id, ext) in flags {
+            if let Some(&i) = at.get(&Sel::Wall(id)) {
+                out[i].props.push(("side".into(), if ext { "external" } else { "interior" }.into()));
+            }
+        }
+    }
+    let r = Rc::new(out);
+    ROWS_SIDE.with(|c| *c.borrow_mut() = Some((key, r.clone())));
+    r
+}
+
+/// The rows a filter reads: with the wall side only when it names it.
+fn rows_for(ed: &Editor, e: &Expr) -> Rc<Vec<Row>> {
+    if wants_side(e) {
+        rows_with_side(ed)
+    } else {
+        rows(ed)
+    }
+}
+
 /// Length along the axis: the arc when the bulge is set, else the chord.
 pub fn axis_len(a: (f64, f64), b: (f64, f64), bulge: f64) -> f64 {
     ddc_geom::arc::axis_length(
@@ -1508,15 +1558,6 @@ fn load_rows(ed: &Editor) -> Vec<Row> {
             out[i].props.push((k, v));
         }
     }
-    // one pass over the model, whatever the env: `side` is `external` or `interior`
-    // (an explicit IsExternal property wins over the computed value, as in the exports)
-    if let Ok(flags) = ddc_io::ifc::wall_flags(&ed.model) {
-        for (id, ext) in flags {
-            if let Some(&i) = at.get(&("wall", id)) {
-                out[i].props.push(("side".into(), if ext { "external" } else { "interior" }.into()));
-            }
-        }
-    }
     out
 }
 
@@ -1532,7 +1573,7 @@ pub fn eval_saved(ed: &Editor, text: &str) -> Result<Vec<Sel>, QErr> {
 
 fn eval_env(ed: &Editor, q: &Query, env: &Env) -> Vec<Sel> {
     let f = Filter::new(&q.expr, env);
-    rows(ed)
+    rows_for(ed, &q.expr)
         .iter()
         .filter(|r| f.test(r))
         .map(|r| r.sel)
@@ -2241,6 +2282,7 @@ fn extras_as(ed: &Editor, q: &str, word: &str, ru: bool) -> (Vec<Extra>, bool) {
     let typed = std::mem::replace(&mut t, word.trim());
     match parse(t) {
         Ok(qq) => {
+            let rs = rows_for(ed, &qq.expr);
             let all_sel = qq.expr == Expr::And(vec![]);
             let hits: Vec<&Row> = if all_sel {
                 let cur: HashSet<Sel> = ed.selection.iter().copied().collect();
