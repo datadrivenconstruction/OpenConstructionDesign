@@ -340,9 +340,12 @@ mod tests {
     #[cfg(feature = "gui")]
     #[test]
     fn a_drawn_sphere_is_lit_and_round_when_a_gpu_exists() {
-        use ddc_render::headless::{render_rgba, Look};
+        use ddc_render::headless::{render_rgba_on, Look};
         let (scene, cam) = sphere_scene([200, 40, 30]);
-        let Ok(img) = render_rgba(&scene, &cam, (96, 96), &Look::default()) else { return };
+        // the shared device, as the app draws swatches; no second device beside other GPU tests
+        let Ok(rs) = crate::ai::render_off::gpu() else { return };
+        let info = rs.adapter.get_info();
+        let Ok(img) = render_rgba_on(&rs.device, &rs.queue, &info, &scene, &cam, (96, 96), &Look::default()) else { return };
         let out = compose(&img.rgba, 96, None, true);
         let at = |x: usize, y: usize| &out[(y * 96 + x) * 4..(y * 96 + x) * 4 + 4];
         assert_eq!(at(0, 0)[3], 0);
