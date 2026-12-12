@@ -185,3 +185,32 @@ fn plans_and_files_twice_keeps_one_set() {
     }
     assert_eq!(count[0], count[1], "{count:?}");
 }
+
+#[test]
+fn the_din277_schedule_on_a_sheet_reads_in_english_and_german() {
+    use ddc_model::{LayerSpec, RoomSpec, WallSpec};
+    let mut ed = Editor::new_in_memory().unwrap();
+    let lv = ed.model.add_level("L1", 0.0).unwrap();
+    let wt = ed.model.add_wall_type("W", &[LayerSpec { material: "Brick".into(), thickness: 0.2 }]).unwrap();
+    let c = [(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)];
+    let specs: Vec<WallSpec> = (0..4)
+        .map(|k| WallSpec { a: c[k], b: c[(k + 1) % 4], level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: Some(0.0) })
+        .collect();
+    ed.model.add_walls(&specs).unwrap();
+    ed.model
+        .add_room(&RoomSpec { level: lv, name: "Corridor".into(), number: "1".into(), point: (3.0, 2.0), height: 3.0 })
+        .unwrap();
+    ed.reload().unwrap();
+    let s = sheet(&mut ed, "iso");
+    place(&mut ed, s, &Payload::Schedule(io::AREA_PLAN.into()), (40.0, 250.0), 0.0).unwrap();
+    let en = in_lang(&mut ed, None, false, |ed| words(ed, s));
+    for w in ["VF circulation area", "NRF net room area", "BGF gross floor area"] {
+        assert!(has(&en, w), "{w}: {en:?}");
+    }
+    assert!(!has(&en, "VF Verkehrsfläche"), "{en:?}");
+    let de = in_lang(&mut ed, Some("de"), false, |ed| words(ed, s));
+    for w in ["VF Verkehrsfläche", "NRF Netto-Raumfläche", "BGF Brutto-Grundfläche"] {
+        assert!(has(&de, w), "{w}: {de:?}");
+    }
+    assert!(!has(&de, "VF circulation area"), "{de:?}");
+}
