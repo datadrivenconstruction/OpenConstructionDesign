@@ -1123,12 +1123,12 @@ mod tests {
             assert_eq!(names.iter().filter(|x| **x == n).count(), 1, "one {n} per element");
         }
         let mut d = Model::open(":memory:").unwrap();
-        d.add_params(&defs).unwrap();
+        let dids = d.add_params(&defs).unwrap();
         import_ifc(&mut d, t.as_bytes()).unwrap();
         let (dw, _) = wall_ids(&d);
-        for (i, sp) in defs.iter().enumerate() {
-            let p = d.param_by_name(&sp.name).unwrap().unwrap();
-            assert_eq!(d.param_value(p.id, "wall", dw).unwrap(), Some(PVal::Text(format!("v{i}"))), "{}", sp.name);
+        // by id: a name lookup reloads every definition, 10 000 times
+        for (i, p) in dids.iter().enumerate() {
+            assert_eq!(d.param_value(*p, "wall", dw).unwrap(), Some(PVal::Text(format!("v{i}"))), "{}", defs[i].name);
         }
         assert!(t0.elapsed().as_secs() < 600, "took {:?}", t0.elapsed());
     }
