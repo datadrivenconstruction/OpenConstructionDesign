@@ -597,6 +597,9 @@ fn as_type(ty: &str, v: &Value, unit: &str) -> Option<String> {
 /// The set of the project parameters that name no group of their own.
 const PARAM_SET: &str = "DDC_Parameters";
 
+/// Longest property set name written (the IfcLabel limit).
+const MAX_SET_NAME: usize = 255;
+
 /// A quantity set read from a file, written back as one: the kind of each quantity follows its
 /// unit label (values are stored in metres, kilograms and seconds).
 fn quantities(c: &mut Ctx, kind: &str, id: i64, ent: u32, set: &str, props: &[(String, Value, String)]) {
@@ -725,8 +728,9 @@ fn params(c: &mut Ctx, model: &ddc_model::Model, base: [u32; 4], cache: &mut Cac
     let defs = model.params().map_err(e)?;
     let mut by = PVals::new();
     for d in &defs {
+        // an IfcLabel holds at most 255 characters: a longer group falls back to the default set
         let set = match d.spec.group.trim() {
-            "" => PARAM_SET.to_string(),
+            g if g.is_empty() || g.chars().count() > MAX_SET_NAME => PARAM_SET.to_string(),
             g => g.to_string(),
         };
         let vals = model.param_values(d.id).map_err(e)?;

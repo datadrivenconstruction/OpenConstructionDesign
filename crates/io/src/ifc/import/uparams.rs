@@ -219,12 +219,15 @@ pub(super) fn target(
     // another set holds a parameter only where the parameter names it as its group
     let grouped = format!("{set}.") != PREFIX;
     // cached: every property of a large file asks once
+    // a grouped parameter is matched on the whole key: its group (written trimmed) or name may
+    // hold a dot, which the split above cannot tell from the separator
     let found: Option<(i64, String, String, i64, String)> = db
         .prepare_cached(
-            "SELECT id, name, ptype, per_type, unit FROM pparam WHERE name=?1 COLLATE NOCASE
-             AND (?2 = '' OR grp = ?2 COLLATE NOCASE)",
+            "SELECT id, name, ptype, per_type, unit FROM pparam WHERE
+             CASE WHEN ?2 = 1 THEN trim(grp) <> '' AND trim(grp) || '.' || name = ?1 COLLATE NOCASE
+                  ELSE name = ?1 COLLATE NOCASE END",
         )?
-        .query_row(params![name, if grouped { set } else { "" }], |r| {
+        .query_row(params![if grouped { p.key.as_str() } else { name }, i64::from(grouped)], |r| {
             Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
         })
         .optional()?;
