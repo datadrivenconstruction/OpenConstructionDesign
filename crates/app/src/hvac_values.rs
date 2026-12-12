@@ -384,6 +384,11 @@ fn status_key(s: Status) -> &'static str {
     }
 }
 
+/// Line under a number that was not checked against the official source.
+fn unverified_key(v: &HvacValue) -> Option<&'static str> {
+    (v.status == Status::NotVerified).then_some("hvac_values.not_verified_note")
+}
+
 /// Text beside a number taken from a law.
 fn check_key(v: &HvacValue) -> Option<&'static str> {
     (v.status == Status::Read).then_some("hvac_values.check_law")
@@ -501,6 +506,9 @@ fn known(ui: &mut egui::Ui, cx: &Cx, f: &HvacField, unit: &HvacUnit, acts: &mut 
                 }
             });
             if let Some(key) = check_key(v) {
+                cx.text(ui, &cat.t(key), s.warning);
+            }
+            if let Some(key) = unverified_key(v) {
                 cx.text(ui, &cat.t(key), s.warning);
             }
             for l in origin_lines(v, cat) {

@@ -29,6 +29,7 @@
  "hvac_values.layer.default": "プログラムの既定値",
  "hvac_values.status.read": "出典で確認済み",
  "hvac_values.status.not_verified": "未検証",
+ "hvac_values.not_verified_note": "公式の出典とは照合していません。地域の規則を確認してください。",
  "hvac_values.status.computed": "気象記録から計算",
  "hvac_values.status.user": "このプロジェクトで入力",
  "hvac_values.f.outdoor.heating_temp": "暖房用の外気温",

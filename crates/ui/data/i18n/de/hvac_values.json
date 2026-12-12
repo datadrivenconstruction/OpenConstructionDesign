@@ -29,6 +29,7 @@
  "hvac_values.layer.default": "Vorgabe des Programms",
  "hvac_values.status.read": "In der Quelle gelesen",
  "hvac_values.status.not_verified": "Nicht geprüft",
+ "hvac_values.not_verified_note": "Nicht mit der offiziellen Quelle abgeglichen. Örtliche Vorschriften prüfen.",
  "hvac_values.status.computed": "Aus Wetterdaten berechnet",
  "hvac_values.status.user": "In diesem Projekt eingetragen",
  "hvac_values.f.outdoor.heating_temp": "Außentemperatur für die Heizung",

@@ -109,6 +109,17 @@ fn put_country(o: &mut Out, c: &Core, topics: &[Topic], hit: &dyn Fn(&str) -> bo
     Ok(())
 }
 
+/// Said beside every norm entry that is not checked against its source; the answer to the person repeats it.
+pub const UNVERIFIED_NOTE: &str = "Not verified against the official source. Check local regulations.";
+
+/// `unverified_note` on an entry that is not checked against its source.
+fn mark_unverified(mut j: J, verified: bool) -> J {
+    if !verified {
+        j["unverified_note"] = json!(UNVERIFIED_NOTE);
+    }
+    j
+}
+
 const COUNTRY_NOTE: &str = "country_values are a draft: a licensed engineer checks them. `applies` and `zone` say where a value holds; use it only there. country_ask names rules the program does not hold: ask the person, do not guess.";
 
 /// The generator rules a pack sets, as the spec's `norms`: `{rule: {value, cite}}`. The cite
@@ -171,7 +182,7 @@ fn variant_json(p: &NormPack, v: &Variant) -> J {
     raw["source"] = source_json(p, &v.source);
     raw["clause"] = json!(v.clause);
     raw["verified"] = json!(v.verified);
-    raw
+    mark_unverified(raw, v.verified)
 }
 
 fn norms_lookup(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
@@ -204,14 +215,14 @@ fn norms_lookup(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
                 .filter(|r| hit(&r.id) || r.text.values().any(|t| hit(t)))
                 .map(|r| {
                     let engine = matches!(r.check, PackCheck::Legacy(_));
-                    json!({
+                    mark_unverified(json!({
                         "engine_rule": engine,
                         "id": r.id, "pack": r.pack, "text": r.text, "kind": r.kind,
                         "source": source_json(&p, &r.source), "clause": r.clause,
                         "value": r.value, "unit": r.unit, "verified": r.verified,
                         "example": r.example, "depth": r.depth, "discipline": r.discipline,
                         "applies": r.raw["applies"], "check": r.raw["check"],
-                    })
+                    }), r.verified)
                 })
                 .collect();
             o.put("total", &json!(items.len()));
@@ -222,7 +233,7 @@ fn norms_lookup(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
                 .dims
                 .iter()
                 .filter(|d| hit(&d.key))
-                .map(|d| json!({"key": d.key, "value": d.value, "unit": d.unit, "source": source_json(&p, &d.source), "clause": d.clause, "verified": d.verified}))
+                .map(|d| mark_unverified(json!({"key": d.key, "value": d.value, "unit": d.unit, "source": source_json(&p, &d.source), "clause": d.clause, "verified": d.verified}), d.verified))
                 .collect();
             if !country.is_empty() {
                 put_country(&mut o, c, &[Topic::Building, Topic::Structure], &hit)?;
@@ -322,7 +333,7 @@ fn norms_check(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     o.list("findings", &items);
     o.put(
         "note",
-        &json!("Findings with hard=false come from numbers not verified against the source: advice only. No findings is not proof of compliance. A `fix` holds update_elements arguments for the finding's refs: draft it, the person applies."),
+        &json!("Findings with hard=false come from numbers not verified against the source: advice only; when you quote such a number, say "Not verified against the official source. Check local regulations." (in the person's language). No findings is not proof of compliance. A `fix` holds update_elements arguments for the finding's refs: draft it, the person applies."),
     );
     Ok(o.finish().into())
 }

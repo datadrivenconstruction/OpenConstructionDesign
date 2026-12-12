@@ -388,3 +388,24 @@ fn the_arabic_window_is_mirrored() {
         assert_eq!(title > hint, rtl, "{lang:?} {title} {hint}");
     }
 }
+
+#[test]
+fn a_number_not_checked_against_the_source_says_so_in_every_language() {
+    let mut seen = 0;
+    for id in hvac::countries() {
+        for f in hvac::FIELDS.iter() {
+            for v in hvac::shipped(id, f).values.iter() {
+                let key = unverified_key(v);
+                assert_eq!(key.is_some(), v.status == Status::NotVerified, "{id} {}", f.key);
+                seen += usize::from(key.is_some());
+            }
+        }
+    }
+    assert!(seen > 0, "no unverified number is shipped");
+    let en = Catalog::new(Lang::En).t("hvac_values.not_verified_note");
+    assert_eq!(en, "Not verified against the official source. Check local regulations.");
+    for lang in [Lang::De, Lang::Es, Lang::Ar, Lang::Ja, Lang::Ru] {
+        let t = Catalog::new(lang).t("hvac_values.not_verified_note");
+        assert!(!t.is_empty() && t != "hvac_values.not_verified_note" && t != en, "{lang:?} {t}");
+    }
+}

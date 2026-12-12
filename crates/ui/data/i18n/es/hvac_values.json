@@ -29,6 +29,7 @@
  "hvac_values.layer.default": "Valor por defecto del programa",
  "hvac_values.status.read": "Leído en la fuente",
  "hvac_values.status.not_verified": "Sin verificar",
+ "hvac_values.not_verified_note": "No verificado con la fuente oficial. Compruebe la normativa local.",
  "hvac_values.status.computed": "Calculado con registros meteorológicos",
  "hvac_values.status.user": "Escrito en este proyecto",
  "hvac_values.f.outdoor.heating_temp": "Temperatura exterior para calefacción",

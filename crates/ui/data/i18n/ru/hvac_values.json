@@ -29,6 +29,7 @@
  "hvac_values.layer.default": "Значение программы",
  "hvac_values.status.read": "Прочитано в источнике",
  "hvac_values.status.not_verified": "Не проверено",
+ "hvac_values.not_verified_note": "Не сверено с официальным источником. Проверьте местные нормы.",
  "hvac_values.status.computed": "Посчитано по записям погоды",
  "hvac_values.status.user": "Введено в проекте",
  "hvac_values.f.outdoor.heating_temp": "Наружная температура для отопления",

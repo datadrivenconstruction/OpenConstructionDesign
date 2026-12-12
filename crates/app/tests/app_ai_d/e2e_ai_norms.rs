@@ -176,3 +176,18 @@ fn programme_answers_for_presets_through_their_base_typology() {
     assert!(r[3].1, "an unknown name stays an error");
     assert!(r[3].0.to_string().contains("it has:"), "the error names what the pack offers: {:?}", r[3]);
 }
+
+#[test]
+fn an_unverified_norm_entry_carries_the_note_a_verified_one_does_not() {
+    let mut ed = model();
+    let r = results(&mut ed, vec![("norms_lookup", json!({"pack": "ae", "topic": "dims", "query": "design_temp"})), ("norms_lookup", json!({"pack": "ru", "topic": "dims", "query": "risers"}))]);
+    assert!(r.iter().all(|x| !x.1), "{r:?}");
+    let note = "Not verified against the official source. Check local regulations.";
+    let dims = r[0].0["dims"].as_array().unwrap();
+    assert!(!dims.is_empty(), "{:?}", r[0]);
+    for d in dims.iter().filter(|d| d["verified"] == false) {
+        assert_eq!(d["unverified_note"], note, "{d}");
+    }
+    assert!(dims.iter().any(|d| d["verified"] == false), "the ae pack holds unverified temperatures");
+    assert!(r[1].0["dims"][0].get("unverified_note").is_none(), "a verified number says nothing");
+}

@@ -29,6 +29,7 @@
  "hvac_values.layer.default": "القيمة الافتراضية للبرنامج",
  "hvac_values.status.read": "قرئ في المصدر",
  "hvac_values.status.not_verified": "لم يتحقق منه",
+ "hvac_values.not_verified_note": "لم يتم التحقق منه من المصدر الرسمي. راجع اللوائح المحلية.",
  "hvac_values.status.computed": "محسوب من سجلات الطقس",
  "hvac_values.status.user": "أدخل في هذا المشروع",
  "hvac_values.f.outdoor.heating_temp": "درجة الحرارة الخارجية للتدفئة",
