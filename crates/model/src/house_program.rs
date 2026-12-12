@@ -432,7 +432,7 @@ pub fn plan_house(p: &HouseProgram) -> Result<HousePlan, Error> {
                 rest = w - HALL;
             } else {
                 // size fixed: the entry and stair move to the far end, else a side-hall sibling repeats
-                flip = true;
+                flip = false;
             }
             (1.0, 0.0)
         } else {
