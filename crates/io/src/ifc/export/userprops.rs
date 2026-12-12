@@ -1104,19 +1104,27 @@ mod tests {
     #[test]
     fn ifc_pset_one_element_with_10000_parameters_in_50_groups_roundtrips() {
         let t0 = web_time::Instant::now();
+        let mut lap = vec![];
+        let mut mark = |what: &str, t: web_time::Instant| lap.push(format!("{what} {:.1}s", t.elapsed().as_secs_f64()));
         let mut m = wall_model(&[]);
         let (w, _) = wall_ids(&m);
         let defs: Vec<ParamSpec> = (0..10_000)
             .map(|i| ParamSpec { group: format!("Pset_G{}", i % 50), ..spec(&format!("p{i}"), ParamType::Text, false) })
             .collect();
+        let t = web_time::Instant::now();
         let ids = m.add_params(&defs).unwrap();
+        mark("add_params", t);
         let sets: Vec<ParamSet> = ids
             .iter()
             .enumerate()
             .map(|(i, &p)| ParamSet { param: p, kind: "wall".into(), id: w, value: Some(PVal::Text(format!("v{i}"))) })
             .collect();
+        let t = web_time::Instant::now();
         m.set_param_values(&sets).unwrap();
+        mark("set_values", t);
+        let te = web_time::Instant::now();
         let t = export_ifc(&m).unwrap();
+        mark("export", te);
         let names = set_names(&t);
         for g in 0..50 {
             let n = format!("'Pset_G{g}'");
@@ -1124,13 +1132,15 @@ mod tests {
         }
         let mut d = Model::open(":memory:").unwrap();
         let dids = d.add_params(&defs).unwrap();
+        let ti = web_time::Instant::now();
         import_ifc(&mut d, t.as_bytes()).unwrap();
+        mark("import", ti);
         let (dw, _) = wall_ids(&d);
         // by id: a name lookup reloads every definition, 10 000 times
         for (i, p) in dids.iter().enumerate() {
             assert_eq!(d.param_value(*p, "wall", dw).unwrap(), Some(PVal::Text(format!("v{i}"))), "{}", defs[i].name);
         }
-        assert!(t0.elapsed().as_secs() < 30, "took {:?}", t0.elapsed());
+        assert!(t0.elapsed().as_secs() < 30, "took {:?}: {}", t0.elapsed(), lap.join(", "));
     }
 
     #[test]
