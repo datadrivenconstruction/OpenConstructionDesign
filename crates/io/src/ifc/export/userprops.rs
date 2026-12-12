@@ -1035,6 +1035,160 @@ mod tests {
         assert!(dp.iter().all(|x| x.0 != "Pset_WallCommon.FireRating"), "{dp:?}");
     }
 
+    /// The names of all property sets in an export, in file order.
+    fn set_names(t: &str) -> Vec<String> {
+        t.lines()
+            .filter(|l| l.contains("=IFCPROPERTYSET("))
+            .map(|l| l.split(",$,").nth(1).unwrap_or("").to_string())
+            .collect()
+    }
+
+    #[test]
+    fn ifc_pset_odd_group_names_get_a_valid_set_and_come_back() {
+        let long = "x".repeat(300);
+        let groups: [(&str, String); 7] = [
+            ("Blank", String::new()),
+            ("Spaces", "   ".into()),
+            ("Odd", "It's a \\ Gr\u{fc}\u{df}e \u{2713}".into()),
+            ("Long", long.clone()),
+            ("Dotted", "Dim.Extra".into()),
+            ("Padded", " Pset_Pad ".into()),
+            ("Plain", "Identity Data".into()),
+        ];
+        let mut m = wall_model(&[]);
+        let (w, _) = wall_ids(&m);
+        let mut defs = vec![];
+        for (n, g) in &groups {
+            let sp = ParamSpec { group: g.clone(), ..spec(n, ParamType::Text, false) };
+            let id = m.add_param(&sp).unwrap();
+            put(&mut m, id, "wall", w, PVal::Text(format!("val {n}")));
+            defs.push(sp);
+        }
+        let t = export_ifc(&m).unwrap();
+        let names = set_names(&t);
+        assert!(!names.is_empty());
+        for n in &names {
+            assert!(n.len() > 2, "empty set name in {n:?}");
+            assert!(!n.starts_with("''") && !n.starts_with("'  "), "blank set name {n:?}");
+        }
+        assert!(!t.contains(&"x".repeat(256)), "a set name beyond 255 characters");
+        // every line is one STEP record: no raw newline, quote or backslash broke a string
+        for l in t.lines().filter(|l| l.starts_with('#')) {
+            assert!(l.ends_with(';'), "broken line {l}");
+        }
+        assert!(t.contains("'Dim.Extra'") && t.contains("'Identity Data'") && t.contains("'Pset_Pad'"));
+        assert_eq!(names.iter().filter(|n| n.as_str() == "'DDC_Parameters'").count(), 1, "blank, spaces and long share one");
+        // a model that has the parameters takes every value back onto its own parameter
+        let mut d = Model::open(":memory:").unwrap();
+        for sp in &defs {
+            d.add_param(sp).unwrap();
+        }
+        import_ifc(&mut d, t.as_bytes()).unwrap();
+        let (dw, _) = wall_ids(&d);
+        for (n, _) in &groups {
+            let p = d.param_by_name(n).unwrap().unwrap();
+            assert_eq!(d.param_value(p.id, "wall", dw).unwrap(), Some(PVal::Text(format!("val {n}"))), "{n}");
+        }
+        // a model without them keeps the odd group name exactly as a set name
+        let p = back(&t);
+        assert!(
+            p.iter().any(|x| x.0 == "It's a \\ Gr\u{fc}\u{df}e \u{2713}.Odd" && x.1 == Value::Text("val Odd".into())),
+            "{p:?}"
+        );
+    }
+
+    #[test]
+    fn ifc_pset_one_element_with_10000_parameters_in_50_groups_roundtrips() {
+        let t0 = std::time::Instant::now();
+        let mut m = wall_model(&[]);
+        let (w, _) = wall_ids(&m);
+        let defs: Vec<ParamSpec> = (0..10_000)
+            .map(|i| ParamSpec { group: format!("Pset_G{}", i % 50), ..spec(&format!("p{i}"), ParamType::Text, false) })
+            .collect();
+        let ids = m.add_params(&defs).unwrap();
+        let sets: Vec<ParamSet> = ids
+            .iter()
+            .enumerate()
+            .map(|(i, &p)| ParamSet { param: p, kind: "wall".into(), id: w, value: Some(PVal::Text(format!("v{i}"))) })
+            .collect();
+        m.set_param_values(&sets).unwrap();
+        let t = export_ifc(&m).unwrap();
+        let names = set_names(&t);
+        for g in 0..50 {
+            let n = format!("'Pset_G{g}'");
+            assert_eq!(names.iter().filter(|x| **x == n).count(), 1, "one {n} per element");
+        }
+        let mut d = Model::open(":memory:").unwrap();
+        d.add_params(&defs).unwrap();
+        import_ifc(&mut d, t.as_bytes()).unwrap();
+        let (dw, _) = wall_ids(&d);
+        for (i, sp) in defs.iter().enumerate() {
+            let p = d.param_by_name(&sp.name).unwrap().unwrap();
+            assert_eq!(d.param_value(p.id, "wall", dw).unwrap(), Some(PVal::Text(format!("v{i}"))), "{}", sp.name);
+        }
+        assert!(t0.elapsed().as_secs() < 600, "took {:?}", t0.elapsed());
+    }
+
+    #[test]
+    fn ifc_pset_10000_elements_with_one_parameter_each_roundtrip() {
+        let t0 = std::time::Instant::now();
+        let mut m = wall_model(&[]);
+        let (_, wt) = wall_ids(&m);
+        let lv: i64 = m.sql().query_row("SELECT level FROM wall", [], |x| x.get(0)).unwrap();
+        let mut ids = vec![];
+        for i in 0..9_999 {
+            let y = f64::from(i + 1);
+            let w = m
+                .add_wall(&WallSpec { a: (0.0, y), b: (6.0, y), level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None })
+                .unwrap();
+            ids.push(w);
+        }
+        let first: i64 = m.sql().query_row("SELECT min(id) FROM wall", [], |x| x.get(0)).unwrap();
+        ids.push(first);
+        let sp = spec("Mark", ParamType::Text, false);
+        let p = m.add_param(&sp).unwrap();
+        let sets: Vec<ParamSet> = ids
+            .iter()
+            .map(|&w| ParamSet { param: p, kind: "wall".into(), id: w, value: Some(PVal::Text(format!("m{w}"))) })
+            .collect();
+        m.set_param_values(&sets).unwrap();
+        let t = export_ifc(&m).unwrap();
+        let guids: Vec<&str> = t
+            .lines()
+            .filter(|l| l.contains("=IFCPROPERTYSET(") && l.contains(",$,'DDC_Parameters',"))
+            .map(|l| l.split(',').next().unwrap())
+            .collect();
+        assert_eq!(guids.len(), 10_000, "one DDC_Parameters per element");
+        let uniq: std::collections::HashSet<&str> = guids.iter().copied().collect();
+        assert_eq!(uniq.len(), 10_000, "set GlobalIds are unique");
+        let mut d = Model::open(":memory:").unwrap();
+        let dp = d.add_param(&sp).unwrap();
+        import_ifc(&mut d, t.as_bytes()).unwrap();
+        let got: std::collections::HashSet<String> = d
+            .param_values(dp)
+            .unwrap()
+            .into_iter()
+            .filter_map(|(_, v)| if let PVal::Text(s) = v { Some(s) } else { None })
+            .collect();
+        assert_eq!(got.len(), 10_000, "every value comes back, none twice");
+        assert!(t0.elapsed().as_secs() < 1800, "took {:?}", t0.elapsed());
+    }
+
+    #[test]
+    fn ifc_pset_stored_property_and_parameter_of_one_name_write_one_property() {
+        let mut m = wall_model(&[("Pset_Dup.MARK", Value::Text("stored".into()), ""), ("Pset_Dup.Other", Value::Integer(1), "")]);
+        let (w, _) = wall_ids(&m);
+        let sp = ParamSpec { group: "Pset_Dup".into(), ..spec("Mark", ParamType::Text, false) };
+        let p = m.add_param(&sp).unwrap();
+        put(&mut m, p, "wall", w, PVal::Text("param".into()));
+        let t = export_ifc(&m).unwrap();
+        assert_eq!(t.matches("IFCPROPERTYSINGLEVALUE('Mark',").count(), 1);
+        assert_eq!(t.matches("IFCPROPERTYSINGLEVALUE('MARK',").count(), 0, "the parameter wins");
+        assert!(t.contains("IFCPROPERTYSINGLEVALUE('Other',"));
+        assert_eq!(set_names(&t).iter().filter(|n| *n == "'Pset_Dup'").count(), 1);
+        assert!(t.contains("IFCLABEL('param')") && !t.contains("IFCLABEL('stored')"));
+    }
+
     #[test]
     fn ifc_roundtrip_keeps_user_param_value() {
         let mut m = wall_model(&[]);
