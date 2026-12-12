@@ -364,11 +364,16 @@ fn apply(a: &mut EditorApp, r: &Review) -> Result<MergeReport, String> {
         .unwrap_or_default())
 }
 
+/// Same file by name or, when the spellings differ (8.3 short names, `\?\` prefix, symlinks), by canonical path.
+fn same_file(a: Option<&str>, b: Option<&str>) -> bool {
+    a == b || matches!((a, b), (Some(a), Some(b)) if matches!((std::fs::canonicalize(a), std::fs::canonicalize(b)), (Ok(x), Ok(y)) if x == y))
+}
+
 pub fn frame(w: &mut MergeWin, a: &mut EditorApp, ctx: &egui::Context) {
     let mine = a.ed.model.db_path();
     let mut slot = OFFER.lock().unwrap_or_else(|e| e.into_inner());
     // the slot is process-wide: another window's offer stays for its own model
-    let for_me = slot.as_ref().is_some_and(|o| o.model.is_none() || mine.is_none() || o.model == mine);
+    let for_me = slot.as_ref().is_some_and(|o| o.model.is_none() || mine.is_none() || same_file(o.model.as_deref(), mine.as_deref()));
     let offered = if for_me { slot.take() } else { None };
     drop(slot);
     if let Some(o) = offered {
