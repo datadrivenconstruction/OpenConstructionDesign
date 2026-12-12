@@ -349,10 +349,29 @@ pub(crate) fn load_defs(db: &Connection) -> Result<Vec<ParamDef>, Error> {
 }
 
 fn def_by_id(db: &Connection, id: i64) -> Result<ParamDef, Error> {
-    load_defs(db)?
-        .into_iter()
-        .find(|d| d.id == id)
-        .ok_or_else(|| bad(format!("no such parameter {id}")))
+    // one row, not load_defs: per-parameter loops must stay linear
+    let row = db
+        .prepare_cached("SELECT name, ptype, per_type, unit, grp, guid FROM pparam WHERE id=?1")?
+        .query_row([id], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, i64>(2)?,
+                r.get::<_, String>(3)?,
+                r.get::<_, String>(4)?,
+                r.get::<_, Option<String>>(5)?,
+            ))
+        })
+        .optional()?
+        .ok_or_else(|| bad(format!("no such parameter {id}")))?;
+    let (name, pt, per_type, unit, group, guid) = row;
+    let ptype = ParamType::from_key(&pt)
+        .ok_or_else(|| Error::Corrupt(format!("parameter {id}: type '{pt}'")))?;
+    let categories = db
+        .prepare_cached("SELECT category FROM pparam_cat WHERE param=?1 ORDER BY rowid")?
+        .query_map([id], |r| r.get::<_, String>(0))?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(ParamDef { id, spec: ParamSpec { name, ptype, per_type: per_type != 0, unit, group, guid, categories } })
 }
 
 /// Value rows of `id` not bound by `cats`: (rowid, kind, ref, value is non-empty).
