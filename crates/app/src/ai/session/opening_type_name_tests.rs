@@ -24,6 +24,7 @@ fn setup_ed() -> (crate::editor::Editor, i64, i64) {
     let spec = |along, width, sill, height, kind: &str| ddc_model::OpeningSpec { along, width, sill, height, kind: kind.into() };
     let d = ed.model.add_opening_typed(wall, &spec(1.55, 0.9, 0.0, 2.1, "door"), ddc_model::Swing::default(), None).unwrap().0;
     let win = ed.model.add_opening_typed(wall, &spec(5.4, 1.2, 0.9, 1.2, "window"), ddc_model::Swing::default(), None).unwrap().0;
+    ed.level = lv;
     ed.reload().unwrap();
     (ed, d, win)
 }
