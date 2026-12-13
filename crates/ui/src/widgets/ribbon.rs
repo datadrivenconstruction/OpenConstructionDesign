@@ -1411,7 +1411,7 @@ impl Ribbon {
                     ),
                     Vec2::splat(k::LARGE_ICON),
                 );
-                paint_icon(ui, icons, &e.show.icon, 24, ir, ink, on);
+                paint_icon(ui, icons, &e.show.icon, k::LARGE_ICON as u32, ir, ink, on);
                 icon_at = pos2(ir.center().x, ir.bottom() - 2.0);
                 let cx = rect.center().x;
                 let y0 = rect.top() + k::LABEL_TOP + k::LINE_H / 2.0;
@@ -1549,7 +1549,7 @@ impl Ribbon {
             Vec2::splat(k::LARGE_ICON),
         );
         if let Some(e) = g.entries.first() {
-            paint_icon(ui, icons, &e.show.icon, 24, ir, ink, false);
+            paint_icon(ui, icons, &e.show.icon, k::LARGE_ICON as u32, ir, ink, false);
         }
         let caption = th.font(Role::RibbonLabel);
         let w = &g.title_wrap;
