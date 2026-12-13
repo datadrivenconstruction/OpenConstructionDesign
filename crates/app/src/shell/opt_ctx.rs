@@ -195,9 +195,12 @@ fn chip(ui: &mut egui::Ui, th: &Theme, text: &str, clear_tip: &str, max_w: f32) 
     clear
 }
 
-/// Select mode, nothing selected: level and a hint that takes the rest of the bar.
+/// Select mode, nothing selected: level, units and a hint that takes the rest of the bar.
 pub(super) fn idle(ui: &mut egui::Ui, th: &Theme, c: &Catalog, ed: &mut Editor, avail: f32) {
     tool_opts::level(ui, th, c.lang == Lang::Ru, ed);
+    widgets::vdivider(ui, th, th.d().control);
+    // view settings stay at hand while nothing is selected
+    tool_opts::units(ui, th, c.lang == Lang::Ru, ed);
     widgets::vdivider(ui, th, th.d().control);
     let room = (avail - ui.min_rect().width()).max(control::DROPDOWN_W);
     muted(ui, th, &c.t("sel_chip.opt.sel_hint"), room);

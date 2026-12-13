@@ -1,4 +1,5 @@
 {
+ "opt.preset_tip": "Задать {v}",
  "cmd.str.gridshell": "Сетчатая оболочка",
  "tool.gridshell": "Сетчатая оболочка",
  "hint.gridshell.first": "Сетчатая оболочка: первый угол прямоугольника в плане · Esc — отмена",

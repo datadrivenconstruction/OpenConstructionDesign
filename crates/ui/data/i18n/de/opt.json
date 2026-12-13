@@ -1,4 +1,5 @@
 {
+ "opt.preset_tip": "{v} übernehmen",
  "cmd.str.gridshell": "Gitterschale",
  "tool.gridshell": "Gitterschale",
  "hint.gridshell.first": "Gitterschale: ersten Eckpunkt des Rechtecks im Plan wählen · Esc — abbrechen",

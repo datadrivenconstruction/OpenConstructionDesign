@@ -1,4 +1,5 @@
 {
+ "opt.preset_tip": "استخدام {v}",
  "cmd.str.gridshell": "القشرة الشبكية",
  "tool.gridshell": "القشرة الشبكية",
  "hint.gridshell.first": "القشرة الشبكية: اختر الزاوية الأولى لمستطيل المسقط · Esc — إلغاء",

@@ -1,4 +1,5 @@
 {
+ "opt.preset_tip": "Use {v}",
  "cmd.str.gridshell": "Gridshell",
  "tool.gridshell": "Gridshell",
  "hint.gridshell.first": "Gridshell: pick the first corner of the plan rectangle · Esc — cancel",

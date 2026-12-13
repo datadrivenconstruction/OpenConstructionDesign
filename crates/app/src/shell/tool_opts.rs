@@ -81,6 +81,15 @@ impl Field {
         }
     }
 
+    /// One-click values beside the field (model metres), inside `range`.
+    pub(super) fn presets(self) -> &'static [f64] {
+        match self {
+            Field::WallH => &[2.7, 3.0],
+            Field::OpSill => &[0.0, 0.9],
+            _ => &[],
+        }
+    }
+
     /// The value this field edits.
     pub(super) fn slot<'a>(
         self,
@@ -403,6 +412,7 @@ pub(super) fn show(
                     let u = ed.tool.units;
                     let slot = f.slot(&mut ed.cw_defaults, &mut ed.otool.ty, &mut ed.height);
                     num(ui, th, ru, u, f, &mut *slot);
+                    presets(ui, th, ru, u, f, &mut *slot);
                     let (lo, hi) = f.range();
                     *slot = slot.clamp(lo, hi);
                 }
@@ -524,7 +534,19 @@ fn opening_type(ui: &mut egui::Ui, th: &Theme, ru: bool, ed: &mut Editor) {
     }
 }
 
-fn units(ui: &mut egui::Ui, th: &Theme, ru: bool, ed: &mut Editor) {
+/// Preset values of `f` as quiet buttons; the one equal to the value shows selected.
+fn presets(ui: &mut egui::Ui, th: &Theme, ru: bool, u: Units, f: Field, value: &mut f64) {
+    for &v in f.presets() {
+        let text = format_value(v, u);
+        let tip = crate::tr_lang(ru, "opt.preset_tip", &[("v", &format!("{text} {}", unit_text(u, ru)))]);
+        let r = widgets::Button::quiet(&text).small().tooltip(&tip, "").show(ui, th);
+        if r.clicked() {
+            *value = v;
+        }
+    }
+}
+
+pub(super) fn units(ui: &mut egui::Ui, th: &Theme, ru: bool, ed: &mut Editor) {
     let mm = tr(ru, "type_dialog.units.mm");
     let ft = tr(ru, "type_dialog.units.ftin");
     let sel = usize::from(ed.tool.units == Units::Imperial);
@@ -754,6 +776,19 @@ mod tests {
         }
         for k in ["length_input.opt.bad_length", "opt.level", "opt.type", "opt.cw_u", "sel_chip.opt.units"] {
             assert_ne!(en.t(k), ru.t(k), "{k} not translated");
+        }
+    }
+
+    #[test]
+    fn presets_stay_in_range_and_have_a_tooltip() {
+        assert_eq!(Field::WallH.presets(), &[2.7, 3.0]);
+        for f in Field::ALL {
+            let (lo, hi) = f.range();
+            assert!(f.presets().iter().all(|v| (lo..=hi).contains(v)), "{f:?}");
+        }
+        for lang in [Lang::En, Lang::De, Lang::Es, Lang::Ar, Lang::Ja, Lang::Ru] {
+            let c = Catalog::new(lang);
+            assert!(c.t_in(lang, "opt.preset_tip").contains("{v}"), "{lang:?}");
         }
     }
 

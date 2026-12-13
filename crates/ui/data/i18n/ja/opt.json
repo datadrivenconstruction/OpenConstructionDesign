@@ -1,4 +1,5 @@
 {
+ "opt.preset_tip": "{v} を使用",
  "cmd.str.gridshell": "格子殻",
  "tool.gridshell": "格子殻",
  "hint.gridshell.first": "格子殻: 平面の長方形の最初の角を選択 · Esc — キャンセル",
