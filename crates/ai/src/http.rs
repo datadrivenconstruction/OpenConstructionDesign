@@ -1208,7 +1208,7 @@ mod tests {
         let mut pf = fake::profile();
         pf.protocol = Protocol::ContentBlocks;
         pf.auth = AuthKind::Header { name: "x-api-key".to_string() };
-        pf.extra_headers = vec![("x-api-version".to_string(), "2023-06-01".to_string())];
+        pf.extra_headers = vec![("x-api-version".to_string(), "2026-10-21".to_string())];
         pf.model = "m-1".to_string();
         pf.base_url = srv.base.clone();
         let p = build_provider(&pf, Some(Secret::new(KEY)), EgressGuard::default()).unwrap();
@@ -1230,7 +1230,7 @@ mod tests {
         let head = raw.split_once("\r\n\r\n").unwrap().0.to_ascii_lowercase();
         assert!(head.starts_with("post /v1/messages "), "{head}");
         assert!(head.contains(&format!("x-api-key: {KEY}")));
-        assert!(head.contains("x-api-version: 2023-06-01"));
+        assert!(head.contains("x-api-version: 2026-10-21"));
         assert!(!head.contains("authorization:"));
         let body: J = serde_json::from_str(&wire_body(&srv)).unwrap();
         assert_eq!(body["model"], "m-1");

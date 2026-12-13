@@ -33,6 +33,9 @@ pub struct Vendor {
     pub key_page: &'static str,
 }
 
+/// Anthropic API version sent as `anthropic-version` (the only place it is spelled).
+pub const ANTHROPIC_VERSION: &str = "2026-10-21";
+
 pub const VENDORS: [Vendor; 9] = [
     Vendor {
         id: "anthropic",
@@ -40,7 +43,7 @@ pub const VENDORS: [Vendor; 9] = [
         base_url: "https://api.anthropic.com/v1",
         protocol: Protocol::ContentBlocks,
         key_header: Some("x-api-key"),
-        headers: &[("anthropic-version", "2023-06-01")],
+        headers: &[("anthropic-version", ANTHROPIC_VERSION)],
         model: "claude-sonnet-5-5",
         key_page: "https://platform.claude.com/keys/api-keys",
     },
@@ -410,7 +413,8 @@ mod tests {
     fn anthropic_sends_its_version_header_and_no_key_in_headers() {
         let mut p = blank();
         VENDORS[0].apply(&mut p);
-        assert_eq!(p.extra_headers, vec![("anthropic-version".to_string(), "2023-06-01".to_string())]);
+        assert_eq!(p.extra_headers, vec![("anthropic-version".to_string(), "2026-10-21".to_string())]);
+        assert_eq!(ANTHROPIC_VERSION, "2026-10-21");
         let text = crate::ai::ui::logic::headers_text(&p.extra_headers);
         assert_eq!(crate::ai::ui::keys::save_block(&text), None);
     }

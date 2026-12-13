@@ -46,9 +46,7 @@ impl Wire for BlocksWire {
             }
             body["tools"] = J::Array(tools);
         }
-        if let Some(t) = req.temperature {
-            body["temperature"] = json!((f64::from(t) * 1000.0).round() / 1000.0);
-        }
+        // API 2026-10-21 rejects temperature, top_p and top_k with a 400 on every model.
         if let Some(e) = req.effort.wire() {
             body["output_config"] = json!({ "effort": e });
         }
@@ -579,6 +577,16 @@ mod tests {
         assert_eq!(b["messages"][0]["content"][0]["text"], "u");
         assert_eq!(b["tools"][0]["input_schema"]["type"], "object");
         assert_eq!(b["tools"][0]["cache_control"]["type"], "ephemeral", "last tool");
+    }
+
+    #[test]
+    fn temperature_is_never_sent() {
+        let msgs = vec![Message::text(Role::User, "u")];
+        let req = ChatRequest { model: "m", messages: &msgs, tools: &[], max_output_tokens: 7, temperature: Some(0.5), effort: Default::default() };
+        let b = BlocksWire.encode(&req);
+        for k in ["temperature", "top_p", "top_k"] {
+            assert!(b.get(k).is_none(), "{k}");
+        }
     }
 
     #[test]
