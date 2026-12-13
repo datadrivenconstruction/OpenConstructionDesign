@@ -755,7 +755,7 @@ mod tests {
             v
         };
         for (tab, want) in [
-            ("arch", &["build", "circ", "opening", "rooms", "datum"][..]),
+            ("arch", &["walls", "build", "circ", "rooms", "furnish", "datum"][..]),
             ("struct", &["struct", "grids", "datum", "str_space"]),
             ("systems", &["hvac", "plumb", "elec", "systems"]),
             ("annotate", &["dims", "text", "symbols"]),
@@ -794,16 +794,20 @@ mod tests {
     }
 
     #[test]
-    fn the_assistant_leads_the_first_tab_and_keeps_its_key() {
+    fn one_ai_entry_point_in_the_tab_row_keeps_its_key() {
         let r = Registry::builtin();
         let first_tab = r.tabs().first().cloned();
         assert_eq!(first_tab.as_deref(), Some("arch"));
+        // one AI entry point: the tab-row Ask AI runs ai.home; the tab body never repeats it
+        let home = r.get("ai.home").unwrap();
+        assert_eq!(home.icon, "spark");
+        assert!(!home.on("R"), "ai.home duplicated on the ribbon body");
         let first = r
             .all()
             .iter()
             .find(|c| c.tab.as_deref() == Some("arch") && c.on("R"))
             .unwrap();
-        assert_eq!((first.id.as_str(), first.icon.as_str()), ("ai.home", "spark"));
+        assert_eq!(first.id, "arch.wall");
         assert_eq!(r.resolve("ai.home"), "ai.ask");
         assert_eq!(r.get("ai.ask").unwrap().shortcuts, ["Ctrl+J"]);
         assert_eq!(r.get("ai.panel").unwrap().icon, "spark");

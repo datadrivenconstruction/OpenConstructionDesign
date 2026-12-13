@@ -2872,25 +2872,75 @@ mod tests {
             if w < 1920.0 || tab != "arch" {
                 return;
             }
-            // the assistant leads the tab; the building tools are the first group after it
-            let gi = draws
-                .iter()
-                .position(|d| d.entries.iter().any(|e| e.cmd.id == "arch.wall"))
-                .expect("arch.wall on the tab");
-            assert!(gi <= 1, "arch.wall in group {gi}");
-            let g = &lay.groups[gi];
-            // stages follow the widest language: the Russian tab does not fit whole at
-            // 1920, so the group may give its secondary tools up (Hero), never its main ones
-            assert!(matches!(g.stage, Stage::Full | Stage::Hero), "arch @{w}: {:?}", g.stage);
-            for id in ["arch.wall", "arch.door", "arch.window", "arch.floor"] {
-                let p = g
-                    .items
+            // panels named by goal: the building tools lead the tab, floors and roofs follow
+            for (gi_want, ids) in [
+                (0, &["arch.wall", "arch.door", "arch.window"][..]),
+                (1, &["arch.floor", "arch.roof"][..]),
+            ] {
+                let gi = draws
                     .iter()
-                    .find(|p| draws[gi].entries[p.item].cmd.id == id)
-                    .unwrap_or_else(|| panic!("{id} not in the first group"));
-                assert_eq!(p.size, Size::Large, "{id} @{w}");
+                    .position(|d| d.entries.iter().any(|e| e.cmd.id == ids[0]))
+                    .expect("tool on the tab");
+                assert_eq!(gi, gi_want, "{} in group {gi}", ids[0]);
+                let g = &lay.groups[gi];
+                // stages follow the widest language: a group may give its secondary tools up
+                // (Hero), never its main ones
+                assert!(matches!(g.stage, Stage::Full | Stage::Hero), "arch @{w}: {:?}", g.stage);
+                for id in ids {
+                    let p = g
+                        .items
+                        .iter()
+                        .find(|p| draws[gi].entries[p.item].cmd.id == *id)
+                        .unwrap_or_else(|| panic!("{id} not in group {gi}"));
+                    assert_eq!(p.size, Size::Large, "{id} @{w}");
+                }
             }
         });
+    }
+
+    /// Ribbon R: Architecture panels are named by the user's goal, titles under the band; at
+    /// 1920, 1366 and 1280 in en, de, ru and ar nothing is cut, nothing spills into the
+    /// overflow menu, and the walls panel is the last to fold.
+    #[test]
+    fn architecture_goal_panels_fit_1920_1366_1280_in_four_languages() {
+        let want = ["walls", "build", "circ", "rooms", "furnish", "datum"];
+        for lang in [Lang::En, Lang::De, Lang::Ru, Lang::Ar] {
+            let cat = Catalog::new(lang);
+            for g in want {
+                let key = format!("rgroup.{g}");
+                assert_ne!(cat.t_in(lang, &key), key, "{lang:?}: {key}");
+            }
+            each_layout(lang, &mut |tab, w, draws, ins, lay| {
+                if tab != "arch" || ![1280.0, 1366.0, 1920.0].contains(&w) {
+                    return;
+                }
+                let tag = format!("{lang:?} @{w}");
+                assert_eq!(lay.overflow_from, ins.len(), "{tag}: overflow menu");
+                let titles: Vec<&str> = draws.iter().map(|d| d.title.as_str()).collect();
+                let mut at = 0;
+                for g in want {
+                    let t = cat.t_in(lang, &format!("rgroup.{g}"));
+                    let i = titles.iter().position(|x| *x == t).unwrap_or_else(|| panic!("{tag}: {t}"));
+                    assert!(i >= at, "{tag}: {t} out of order in {titles:?}");
+                    at = i;
+                }
+                let walls = &lay.groups[0];
+                assert!(walls.collapsed_rect.is_none(), "{tag}: walls panel folded");
+                // low-use panels (site, generic model) may fold first; the goal panels not at 1920
+                if w >= 1920.0 {
+                    for (go, gd) in lay.groups.iter().zip(draws) {
+                        let goal = want.iter().any(|g| cat.t_in(lang, &format!("rgroup.{g}")) == gd.title);
+                        assert!(!goal || go.collapsed_rect.is_none(), "{tag}: {} folded", gd.title);
+                    }
+                }
+                for (go, gd) in lay.groups.iter().zip(draws) {
+                    for p in &go.items {
+                        let e = &gd.entries[p.item];
+                        assert_ne!(p.size, Size::Small, "{tag}: {} lost its caption", e.label);
+                    }
+                }
+            });
+        }
     }
 
     #[test]

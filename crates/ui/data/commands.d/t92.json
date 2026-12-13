@@ -10,7 +10,7 @@
    "C"
   ],
   "stage": "Mx",
-  "group": "opening",
+  "group": "build",
   "priority": 6,
   "repeatable": true
  },
@@ -25,7 +25,7 @@
    "C"
   ],
   "stage": "Mx",
-  "group": "opening",
+  "group": "build",
   "repeatable": true
  },
  {
@@ -53,7 +53,7 @@
    "C"
   ],
   "stage": "Mx",
-  "group": "opening",
+  "group": "build",
   "repeatable": true
  },
  {

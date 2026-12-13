@@ -6,7 +6,6 @@
   "shortcuts": [],
   "tab": "arch",
   "surfaces": [
-   "R",
    "T"
   ],
   "stage": "M2",
@@ -26,7 +25,7 @@
    "M"
   ],
   "stage": "M1",
-  "group": "build",
+  "group": "walls",
   "size": "large",
   "priority": 1,
   "variants": [
@@ -45,7 +44,7 @@
    "R"
   ],
   "stage": "M3",
-  "group": "build"
+  "group": "walls"
  },
  {
   "id": "arch.door",
@@ -60,7 +59,7 @@
    "C"
   ],
   "stage": "M3",
-  "group": "build",
+  "group": "walls",
   "size": "large",
   "priority": 1
  },
@@ -77,25 +76,9 @@
    "C"
   ],
   "stage": "M3",
-  "group": "build",
+  "group": "walls",
   "size": "large",
   "priority": 1
- },
- {
-  "id": "arch.component",
-  "repeatable": true,
-  "icon": "component",
-  "mnemonic": "CM",
-  "shortcuts": [],
-  "tab": "arch",
-  "surfaces": [
-   "R",
-   "M"
-  ],
-  "stage": "M3",
-  "group": "build",
-  "size": "large",
-  "priority": 3
  },
  {
   "id": "arch.column",
@@ -108,7 +91,7 @@
    "R"
   ],
   "stage": "M3",
-  "group": "build",
+  "group": "walls",
   "size": "large"
  },
  {
@@ -132,7 +115,8 @@
    "arch.roof_gambrel",
    "arch.roof_barrel",
    "arch.roof_extrusion"
-  ]
+  ],
+  "priority": 1
  },
  {
   "id": "arch.ceiling",
@@ -175,7 +159,7 @@
    "R"
   ],
   "stage": "M3",
-  "group": "build"
+  "group": "walls"
  },
  {
   "id": "arch.stair",
@@ -230,7 +214,7 @@
    "R"
   ],
   "stage": "M3",
-  "group": "opening",
+  "group": "build",
   "priority": 6
  },
  {
@@ -245,7 +229,7 @@
    "C"
   ],
   "stage": "M3",
-  "group": "opening",
+  "group": "walls",
   "priority": 6,
   "variants": [
    "arch.roof_opening",
@@ -295,6 +279,22 @@
   "stage": "Mx",
   "group": "rooms",
   "priority": 4
+ },
+ {
+  "id": "arch.component",
+  "repeatable": true,
+  "icon": "component",
+  "mnemonic": "CM",
+  "shortcuts": [],
+  "tab": "arch",
+  "surfaces": [
+   "R",
+   "M"
+  ],
+  "stage": "M3",
+  "group": "furnish",
+  "size": "large",
+  "priority": 3
  },
  {
   "id": "arch.level",
