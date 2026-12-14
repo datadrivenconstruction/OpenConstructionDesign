@@ -43,11 +43,27 @@ pub struct Ribbon {
     pub trailing_w: f32,
     /// Where that room was laid out this frame, for the host to draw into.
     pub trailing: Option<Rect>,
+    /// Commands pinned to the host's quick access toolbar (host copies them in each frame).
+    pub pins: Vec<String>,
+    /// Most pins the toolbar takes; the pin row is disabled with the reason when full.
+    pub pins_max: usize,
+    /// A pin or unpin picked from a button's context menu: (command, pin). The host takes it.
+    pub pin_ask: Option<(String, bool)>,
     tips: KeyTips,
     /// Commands of a tab that its band folded into a drop-down or the overflow menu last frame.
     folded: Option<(String, HashSet<String>)>,
     /// The language of this frame runs right to left: the whole ribbon is drawn mirrored.
     rtl: bool,
+}
+
+/// Where a drop-down opens under its button: at the start edge, so the right edge in
+/// right-to-left languages (the popup grows toward the middle of the window).
+pub fn popup_align(rtl: bool) -> egui::RectAlign {
+    if rtl {
+        egui::RectAlign::BOTTOM_END
+    } else {
+        egui::RectAlign::BOTTOM_START
+    }
 }
 
 /// `r` mirrored inside `span` when `rtl`: right-to-left languages read the ribbon from the right.
@@ -211,6 +227,9 @@ impl Default for Ribbon {
             trailing_w: 0.0,
             host_search: false,
             trailing: None,
+            pins: Vec::new(),
+            pins_max: 0,
+            pin_ask: None,
             tips: KeyTips::default(),
             folded: None,
             rtl: false,
@@ -712,7 +731,7 @@ impl Ribbon {
                     .circle_filled(r.center() + Vec2::new(d, 0.0), 1.5, fg);
             }
             let resp = super::rich_tooltip(resp, th, &cat.t("ribbon.tabs.more"), "", "");
-            egui::Popup::menu(&resp).show(|ui| {
+            egui::Popup::menu(&resp).align(popup_align(rtl)).show(|ui| {
                 for (name, t) in &hidden_tabs {
                     if ui.button(name).clicked() {
                         self.tab = t.clone();
@@ -1271,7 +1290,7 @@ impl Ribbon {
                 }
             }
         };
-        egui::Popup::menu(resp).show(|ui| {
+        egui::Popup::menu(resp).align(popup_align(rtl)).show(|ui| {
             ui.set_min_width(col_w);
             ui.spacing_mut().item_spacing.y = 0.0;
             if cols == 1 {
@@ -1292,6 +1311,27 @@ impl Ribbon {
             });
         });
         out
+    }
+
+    /// Context menu of a button: pin it to the quick access toolbar, or take it off.
+    fn pin_menu(&mut self, main: &egui::Response, cat: &Catalog, id: &str) {
+        let pinned = self.pins.iter().any(|p| p == id);
+        let full = !pinned && self.pins.len() >= self.pins_max;
+        let rtl = self.rtl;
+        let ask = &mut self.pin_ask;
+        egui::Popup::context_menu(main).align(popup_align(rtl)).show(|ui| {
+            let label = cat.t(if pinned { "ribbon.unpin" } else { "ribbon.pin" });
+            let resp = ui.add_enabled(!full, egui::Button::new(crate::rtl::display(&label).into_owned()));
+            let resp = if full {
+                resp.on_disabled_hover_text(cat.tf("ribbon.pin_full", &[("max", &self.pins_max.to_string())]))
+            } else {
+                resp
+            };
+            if resp.clicked() {
+                *ask = Some((id.to_string(), !pinned));
+                ui.close();
+            }
+        });
     }
 
     /// One command button at its size; a split button adds a caret part with the variants.
@@ -1490,11 +1530,12 @@ impl Ribbon {
         let tip = tip_text(&full, &cat.t(&dk), &dk, &keys, reason);
         let name = a11y_label(&full, keys.first().map_or("", String::as_str), (!live).then_some(tip.reason.as_str()));
         main.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, live, name.as_str()));
-        if super::rich_tooltip_reason(main, th, &tip.title, &tip.desc, &tip.keys, &tip.reason)
-            .clicked()
-            && live
-        {
+        let main = super::rich_tooltip_reason(main, th, &tip.title, &tip.desc, &tip.keys, &tip.reason);
+        if main.clicked() && live {
             out = Some(e.show.id.clone());
+        }
+        if self.pins_max > 0 && live {
+            self.pin_menu(&main, cat, &e.cmd.id);
         }
         if let Some(c) = caret {
             let split_name = a11y_label(&format!("{} - {}", full, cat.t("ribbon.split_tip")), "", None);
@@ -1950,6 +1991,16 @@ pub fn fit_tabs(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn drop_downs_open_at_the_start_edge_in_both_directions() {
+        let anchor = Rect::from_min_size(pos2(300.0, 40.0), vec2(60.0, 24.0));
+        let size = vec2(220.0, 120.0);
+        let l = popup_align(false).align_rect(&anchor, size, 0.0);
+        assert_eq!((l.left(), l.top()), (anchor.left(), anchor.bottom()));
+        let r = popup_align(true).align_rect(&anchor, size, 0.0);
+        assert_eq!((r.right(), r.top()), (anchor.right(), anchor.bottom()));
+        assert!(r.left() < l.left(), "right to left grows toward the left");
+    }
     use super::*;
     use crate::Lang;
 

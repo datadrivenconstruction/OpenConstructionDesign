@@ -9,6 +9,8 @@ use std::path::PathBuf;
 
 pub const RECENT_MAX: usize = 6;
 pub const RECENT_PROJECTS_MAX: usize = 12;
+/// Most commands a person can pin to the quick access toolbar in the title bar.
+pub const QUICK_PINS_MAX: usize = 8;
 
 /// Shortest save reminder, min: more often it is noise. 0 turns it off.
 pub const REMIND_MIN: u32 = 5;
@@ -48,6 +50,8 @@ pub struct Prefs {
     pub recent: Vec<String>,
     /// Recent projects (newest first): imports do not push them out.
     pub recent_projects: Vec<String>,
+    /// Commands pinned to the title bar's quick access toolbar, in pin order.
+    pub quick_pins: Vec<String>,
     /// UI layout (`classic`..`data`); whether the chooser window was shown.
     pub layout: String,
     pub first_run_done: bool,
@@ -198,6 +202,7 @@ impl Default for Prefs {
             hint_card: true,
             recent: Vec::new(),
             recent_projects: Vec::new(),
+            quick_pins: Vec::new(),
             layout: "classic".into(),
             first_run_done: false,
             first_card_done: false,
@@ -383,6 +388,14 @@ impl Prefs {
                         .take(RECENT_PROJECTS_MAX)
                         .map(String::from)
                         .collect()
+                }
+                "quick.pins" => {
+                    p.quick_pins = Vec::new();
+                    for id in v.split('|').filter(|s| !s.is_empty()) {
+                        if p.quick_pins.len() < QUICK_PINS_MAX && !p.quick_pins.iter().any(|x| x == id) {
+                            p.quick_pins.push(id.to_string());
+                        }
+                    }
                 }
                 _ => {}
             }
@@ -599,6 +612,7 @@ fn prefs_round_trip_and_clamp() {
         hint_card: false,
         recent: vec!["C:/a.ifc".into(), "D:/b.dwg".into()],
         recent_projects: vec!["C:/a.ddc".into(), "D:/b.ddc".into()],
+        quick_pins: vec!["wall.tool".into(), "view.3d".into()],
         layout: "split".into(),
         first_run_done: true,
         first_card_done: true,
@@ -994,4 +1008,19 @@ fn a_fresh_prefs_file_offers_the_generator_tools() {
     let mut p = Prefs::default();
     p.ai_generator_tools = false;
     assert!(!Prefs::parse(&p.text()).ai_generator_tools);
+}
+
+#[test]
+fn quick_pins_persist_dedupe_and_cap() {
+    let mut p = Prefs::default();
+    assert!(Prefs::parse(&p.text()).quick_pins.is_empty());
+    p.quick_pins = vec!["view.3d".into(), "edit.copy".into()];
+    assert_eq!(Prefs::parse(&p.text()).quick_pins, p.quick_pins);
+    let many: Vec<String> = (0..20).map(|i| format!("c{}", i % 12)).collect();
+    let q = Prefs::parse(&format!("quick.pins={}
+", many.join("|")));
+    assert_eq!(q.quick_pins.len(), QUICK_PINS_MAX);
+    assert_eq!(q.quick_pins[0], "c0");
+    let unique: std::collections::HashSet<_> = q.quick_pins.iter().collect();
+    assert_eq!(unique.len(), q.quick_pins.len());
 }
