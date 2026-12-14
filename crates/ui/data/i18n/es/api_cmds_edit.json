@@ -59,5 +59,8 @@
  "api.cmd.elem_set_type": "Asignar a un elemento otro tipo o una copia de su tipo",
  "api.cmd.mate_connectors": "Unir dos componentes por sus conectores, moviendo el segundo",
  "api.cmd.suggest_connections": "Conexiones tipificadas para elementos de cualquier material, con la familia y el motivo",
- "api.cmd.check_connections": "Hallazgos de separación, bordes e interferencias de las conexiones, con sugerencias de corrección"
+ "api.cmd.check_connections": "Hallazgos de separación, bordes e interferencias de las conexiones, con sugerencias de corrección",
+ "api.cmd.edit_zones": "Crear, cambiar o eliminar una zona de estancias y fijar su tipo",
+ "api.cmd.edit_keynotes": "Editar la tabla de notas clave, las notas en elementos y sus etiquetas",
+ "api.cmd.build_state": "Leer de vuelta cubiertas, secciones y alzados y láminas"
 }

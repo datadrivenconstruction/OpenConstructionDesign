@@ -197,6 +197,8 @@ const APPLY_ELSEWHERE: &[(&str, &str)] = &[
     ("replace_text", "e2e_ai_find_replace: replace_all_matches_the_find_and_replace_dialog"),
     ("create_terrain", "e2e_ai_levels: create_terrain"),
     ("edit_terrain", "e2e_ai_edit_terrain: adding_points_matches_the_points_tool"),
+    ("edit_zones", "e2e_ai_zones_keynotes: a_zone_is_made_typed_changed_and_deleted_each_in_one_step"),
+    ("edit_keynotes", "e2e_ai_zones_keynotes: keynotes_are_defined_assigned_tagged_and_an_unknown_code_names_the_table"),
     ("create_views", "e2e_ai_views_sheets: elevations_match_the_compass_command"),
     ("clean_outline", "e2e_ai_modify: cover_clean_outline_matches_the_context_menu_cleanup"),
     ("join_geometry", "e2e_ai_modify: cover_join_geometry_matches_the_model_join_unjoin_and_cut"),

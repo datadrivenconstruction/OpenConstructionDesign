@@ -1089,6 +1089,12 @@ pub fn roof_form_apply(m: &mut Model, id: i64, p: Preset) -> Result<(), Error> {
     m.apply_roof_preset(id, p, slope, upper, brk)
 }
 
+/// Whether the preset would leave the roof as it is (the ribbon says so instead of failing).
+pub fn roof_form_is_current(m: &Model, id: i64, p: Preset) -> bool {
+    let (slope, upper, brk) = roof_form_args(p);
+    m.roof_preset_is_current(id, p, slope, upper, brk).unwrap_or(false)
+}
+
 /// The preset whose slopes and mansard the roof has exactly, else custom.
 fn roof_form_get(m: &Model, id: i64) -> Result<String, Error> {
     let spec = m.roof(id)?;

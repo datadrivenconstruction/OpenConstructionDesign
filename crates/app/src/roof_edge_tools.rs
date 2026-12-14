@@ -613,6 +613,10 @@ pub fn apply_preset(ed: &mut Editor, p: Preset) -> bool {
     let Some(roof) = need_roof(ed) else {
         return false;
     };
+    if crate::elem::fields::roof_form_is_current(&ed.model, roof, p) {
+        ed.say(Severity::Info, t("roof_edge.preset_same"));
+        return false;
+    }
     run(ed, "roof_edge.done", move |m| crate::elem::fields::roof_form_apply(m, roof, p))
 }
 

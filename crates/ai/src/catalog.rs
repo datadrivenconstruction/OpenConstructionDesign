@@ -1264,6 +1264,34 @@ fn add_revision_cloud() -> Schema {
     ])
 }
 
+fn build_state() -> Schema {
+    obj(vec![("what", desc("roofs: slopes in degrees, joins, skylights, fascias and gutters per roof; views: sections and elevations; sheets: number, name, paper and the plans on them", enum_(&["roofs", "views", "sheets"])))])
+}
+
+fn edit_zones() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("action", desc("create, update or delete", enum_(&["create", "update", "delete"]))),
+        ("zone", opt(desc("update, delete: zone:ID or the zone's name", str_max(80)))),
+        ("name", opt(desc("Zone name; create default Zone N", str_max(80)))),
+        ("rooms", opt(desc("Rooms of the zone, room:ID, at most 500; a room is in one zone; update replaces the list", arr_max(str_max(40), 500)))),
+        ("kind", opt(desc("Zone type: fire, climate, acoustic, security, usage, other; none clears it", str_max(20)))),
+    ])
+}
+
+fn edit_keynotes() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("action", desc("define: add or change a table row; remove: delete it and clear it from elements; assign: put a code on elements; clear: take the code off; tag: put a keynote tag on the plan", enum_(&["define", "remove", "assign", "clear", "tag"]))),
+        ("code", opt(desc("Keynote code, 1 to 20 characters, such as 09.21; define, remove, assign", str_max(20)))),
+        ("text", opt(desc("Note text, 1 to 300 characters; define", str_max(300)))),
+        ("refs", opt(desc("Elements, at most 500: wall, door, window, floor, roof, ceiling, column, beam, comp; tag takes wall, door, window, comp", arr_max(str_max(40), 500)))),
+        ("leader", opt(desc("tag: draw a leader line; default false", bool_()))),
+    ])
+}
+
 fn set_material() -> Schema {
     obj(vec![
         ("title", title()),
@@ -3022,6 +3050,9 @@ static CATALOG: &[ToolSpec] = &[
     propose(ELEM_SET, ELEM_SET_HELP, elem_set).plan_item().with_effect(Effect::Overwrites).at_version(3),
     propose(ELEM_SET_TYPE, ELEM_SET_TYPE_HELP, elem_set_type).plan_item().with_effect(Effect::Overwrites),
     propose(EDIT_TYPE, EDIT_TYPE_HELP, edit_type).plan_item().with_effect(Effect::Overwrites),
+    read("build_state", "Roofs (edge slopes in degrees, joins, skylights, fascias, gutters), the section and elevation views, or the sheets with their plans: what the roof, section and sheet commands made.", build_state),
+    propose("edit_zones", "Plan: a zone of rooms: create (rooms, name, kind), update (name, rooms, kind) or delete; kind is fire, climate, acoustic, security, usage or other. A room is in one zone. The answer reads the zone back.", edit_zones).plan_item().with_effect(Effect::Overwrites),
+    propose("edit_keynotes", "Plan: the keynote table (define, remove), the code on elements (assign, clear) and its tag on the plan (tag). An unknown code names the table's codes.", edit_keynotes).plan_item().with_effect(Effect::Overwrites),
     propose("create_terrain", "Plan: a terrain (toposolid) through survey points, or a plane over an outline at a height with a slope; the answer names it as toposolid:ID. generate_project with site.terrain \"model\" then sets the building on it.", create_terrain).plan_item().at_version(3),
     propose(EDIT_TERRAIN, EDIT_TERRAIN_HELP, edit_terrain).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose(MEASURE_SAVE, MEASURE_SAVE_HELP, measure_save).plan_item(),
@@ -3506,6 +3537,9 @@ mod tests {
             "elem_set_type",
             // a type edit replaces what the type held
             "edit_type",
+            // a zone or keynote edit replaces its name, rooms, kind or note
+            "edit_zones",
+            "edit_keynotes",
             // a terrain edit moves or removes survey points and replaces the boundary
             "edit_terrain",
             // a place may lose its own setting; a fact replaces the one before
@@ -3617,6 +3651,7 @@ mod tests {
         "query_spatial",
         "measure",
         "measure_list",
+        "build_state",
         "measure_eval",
         "list_versions",
         "compare_versions",
@@ -3734,6 +3769,8 @@ mod tests {
         "elem_set",
         "elem_set_type",
         "edit_type",
+        "edit_zones",
+        "edit_keynotes",
         "measure_save",
         "scope_set_intent",
         "scope_set_fact",

@@ -119,3 +119,12 @@ fn a_changed_angle_reads_custom_and_a_wrong_form_is_refused() {
     assert!(e.contains("gable") && e.contains("gambrel"), "the refusal names the choices: {e}");
     assert_eq!(journal_len(&ed.model), ops);
 }
+
+#[test]
+fn a_form_the_roof_has_already_is_refused_by_the_tool_without_a_step() {
+    let (mut ed, _roof) = fixture();
+    assert!(apply_preset(&mut ed, Preset::Hip));
+    let (n, ops) = (ed.undo_len(), journal_len(&ed.model));
+    assert!(!apply_preset(&mut ed, Preset::Hip), "the tool does nothing for the same form");
+    assert_eq!((ed.undo_len(), journal_len(&ed.model)), (n, ops), "no empty undo step");
+}
