@@ -1,0 +1,7 @@
+{
+ "fam_swap.row": "族",
+ "fam_swap.tip": "连同部件替换族：构件保留宿主和位置，类型按名称或尺寸匹配。一步撤销。",
+ "fam_swap.none_tip": "没有已载入或库中的同类别其他族",
+ "fam_swap.lib": "库",
+ "fam_swap.none": "此构件没有可替换的族"
+}

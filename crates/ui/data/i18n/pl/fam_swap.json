@@ -1,0 +1,7 @@
+{
+ "fam_swap.row": "Rodzina",
+ "fam_swap.tip": "Zastąp rodzinę wraz z częściami: element zachowuje hosta i położenie, typ dobierany jest po nazwie lub rozmiarze. Jeden krok cofania.",
+ "fam_swap.none_tip": "Brak innej rodziny tej kategorii w projekcie lub bibliotece",
+ "fam_swap.lib": "biblioteka",
+ "fam_swap.none": "ten element nie ma rodziny do zastąpienia"
+}

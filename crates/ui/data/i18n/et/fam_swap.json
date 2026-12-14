@@ -1,0 +1,7 @@
+{
+ "fam_swap.row": "Perekond",
+ "fam_swap.tip": "Asenda perekond koos osadega: element säilitab hosti ja asukoha, tüüp valitakse nime või suuruse järgi. Üks tagasivõtmise samm.",
+ "fam_swap.none_tip": "Selle kategooria teist perekonda pole laaditud ega teegis",
+ "fam_swap.lib": "teek",
+ "fam_swap.none": "sellel elemendil pole asendatavat perekonda"
+}

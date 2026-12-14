@@ -1,0 +1,7 @@
+{
+ "fam_swap.row": "Familie",
+ "fam_swap.tip": "Înlocuiește familia cu piesele ei: elementul își păstrează gazda și poziția, tipul urmează după nume sau dimensiune. Un singur pas de anulare.",
+ "fam_swap.none_tip": "Nicio altă familie din această categorie încărcată sau în bibliotecă",
+ "fam_swap.lib": "bibliotecă",
+ "fam_swap.none": "acest element nu are o familie de înlocuit"
+}

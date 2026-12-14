@@ -78,7 +78,7 @@ fn kind_of(f: &Family) -> Option<&'static str> {
 type Sizes = (i64, &'static str, f64, f64, Option<f64>);
 
 /// (family id, kind, width, height, sill) of a door/window type.
-fn type_sizes(db: &Connection, ctype: i64) -> Result<Sizes, Error> {
+pub(crate) fn type_sizes(db: &Connection, ctype: i64) -> Result<Sizes, Error> {
     let (fid, f, vals) = type_of(db, ctype)?;
     let kind = kind_of(&f)
         .ok_or_else(|| Error::Invalid(format!("{} is not a wall-hosted door or window family", f.name)))?;

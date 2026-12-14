@@ -230,6 +230,7 @@ mod structure;
 mod topo;
 mod type_catalog;
 pub mod type_pick;
+mod family_swap;
 pub mod type_library;
 #[cfg(test)]
 mod type_library_tests;

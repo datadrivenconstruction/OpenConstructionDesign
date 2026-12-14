@@ -892,6 +892,7 @@ impl EditorApp {
                         ed.status = Some(crate::tr("edst.not_changed", &[("e", &e)]));
                     }
                 }
+                crate::fam_swap_ui::row(ui, ed, "opening", o.id);
             }
             ui_kit::group_title(ui, &c.t("props.instance"));
             ui_kit::props(ui, "sel", |ui| {

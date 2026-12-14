@@ -1,0 +1,7 @@
+{
+ "fam_swap.row": "Famili",
+ "fam_swap.tip": "Ganti famili beserta bagiannya: elemen tetap pada host dan posisinya, tipe mengikuti nama atau ukuran. Satu langkah urung.",
+ "fam_swap.none_tip": "Tidak ada famili lain dari kategori ini yang dimuat atau di pustaka",
+ "fam_swap.lib": "pustaka",
+ "fam_swap.none": "elemen ini tidak punya famili untuk diganti"
+}

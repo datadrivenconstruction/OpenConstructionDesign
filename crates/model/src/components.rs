@@ -992,7 +992,7 @@ fn host_level(db: &Connection, table: &str, id: i64) -> Result<i64, Error> {
     .ok_or_else(|| Error::Invalid(format!("component: no host {table} {id}")))
 }
 
-fn write(
+pub(crate) fn write(
     db: &Connection,
     s: &CompSpec,
     level: i64,

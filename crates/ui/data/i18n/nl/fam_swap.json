@@ -1,0 +1,7 @@
+{
+ "fam_swap.row": "Familie",
+ "fam_swap.tip": "Familie met onderdelen vervangen: het element houdt host en plaats, het type volgt op naam of maat. Eén ongedaan-stap.",
+ "fam_swap.none_tip": "Geen andere familie van deze categorie geladen of in de bibliotheek",
+ "fam_swap.lib": "bibliotheek",
+ "fam_swap.none": "dit element heeft geen familie om te vervangen"
+}

@@ -1,0 +1,7 @@
+{
+ "fam_swap.row": "Rodina",
+ "fam_swap.tip": "Nahradit rodinu i s díly: prvek si ponechá hostitele a polohu, typ se vybere podle názvu nebo velikosti. Jeden krok zpět.",
+ "fam_swap.none_tip": "Žádná jiná rodina této kategorie není načtena ani v knihovně",
+ "fam_swap.lib": "knihovna",
+ "fam_swap.none": "tento prvek nemá rodinu k nahrazení"
+}

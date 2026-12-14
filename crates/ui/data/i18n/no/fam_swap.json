@@ -1,0 +1,7 @@
+{
+ "fam_swap.row": "Familie",
+ "fam_swap.tip": "Erstatt familien med delene: elementet beholder vert og plassering, typen følger navn eller størrelse. Ett angre-trinn.",
+ "fam_swap.none_tip": "Ingen annen familie i denne kategorien er lastet eller i biblioteket",
+ "fam_swap.lib": "bibliotek",
+ "fam_swap.none": "dette elementet har ingen familie å erstatte"
+}

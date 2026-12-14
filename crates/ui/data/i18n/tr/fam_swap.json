@@ -1,0 +1,7 @@
+{
+ "fam_swap.row": "Aile",
+ "fam_swap.tip": "Aileyi parçalarıyla değiştir: öğe ana elemanını ve yerini korur, tip ada veya boyuta göre seçilir. Tek geri alma adımı.",
+ "fam_swap.none_tip": "Bu kategoride yüklü veya kütüphanede başka aile yok",
+ "fam_swap.lib": "kütüphane",
+ "fam_swap.none": "bu öğenin değiştirilecek ailesi yok"
+}

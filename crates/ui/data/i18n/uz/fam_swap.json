@@ -1,0 +1,7 @@
+{
+ "fam_swap.row": "Oila",
+ "fam_swap.tip": "Oilani qismlari bilan almashtirish: element asos va joyini saqlaydi, tur nomi yoki o'lchami bo'yicha tanlanadi. Bitta bekor qilish qadami.",
+ "fam_swap.none_tip": "Bu toifadagi boshqa oila yuklanmagan va kutubxonada yo'q",
+ "fam_swap.lib": "kutubxona",
+ "fam_swap.none": "bu elementda almashtiriladigan oila yo'q"
+}

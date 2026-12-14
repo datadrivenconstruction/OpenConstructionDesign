@@ -1,0 +1,7 @@
+{
+ "fam_swap.row": "Perhe",
+ "fam_swap.tip": "Korvaa perhe osineen: elementti säilyttää isännän ja sijainnin, tyyppi valitaan nimen tai koon mukaan. Yksi kumousaskel.",
+ "fam_swap.none_tip": "Tämän luokan muuta perhettä ei ole ladattu eikä kirjastossa",
+ "fam_swap.lib": "kirjasto",
+ "fam_swap.none": "tällä elementillä ei ole korvattavaa perhettä"
+}

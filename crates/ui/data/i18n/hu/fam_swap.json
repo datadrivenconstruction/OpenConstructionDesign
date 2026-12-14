@@ -1,0 +1,7 @@
+{
+ "fam_swap.row": "Család",
+ "fam_swap.tip": "A család cseréje alkatrészeivel: az elem megtartja gazdáját és helyét, a típus név vagy méret szerint igazodik. Egy visszavonási lépés.",
+ "fam_swap.none_tip": "Nincs más ilyen kategóriájú család betöltve vagy a könyvtárban",
+ "fam_swap.lib": "könyvtár",
+ "fam_swap.none": "ennek az elemnek nincs cserélhető családja"
+}

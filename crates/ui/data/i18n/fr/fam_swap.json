@@ -1,0 +1,7 @@
+{
+ "fam_swap.row": "Famille",
+ "fam_swap.tip": "Remplacer la famille avec ses pièces : l'élément garde son hôte et sa position, le type suit par nom ou taille. Une seule annulation.",
+ "fam_swap.none_tip": "Aucune autre famille de cette catégorie chargée ou en bibliothèque",
+ "fam_swap.lib": "bibliothèque",
+ "fam_swap.none": "cet élément n'a pas de famille à remplacer"
+}

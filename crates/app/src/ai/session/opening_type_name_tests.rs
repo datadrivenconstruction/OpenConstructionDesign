@@ -97,3 +97,28 @@ fn the_hand_command_resolves_names_with_the_same_function() {
     ed.undo();
     assert!((ed.opening(d).unwrap().width - 0.9).abs() < 1e-9);
 }
+
+#[test]
+fn a_door_and_a_component_swap_to_a_loaded_family_by_its_name() {
+    let (mut r, d, _) = setup();
+    let o = set(&mut r, d, "door sliding");
+    assert!(!o.is_error, "{}", o.text);
+    let m = &r.core_mut().ed.model;
+    let fam = m.family_id("Door Sliding").unwrap().unwrap();
+    let ty = m.opening_type(d).unwrap().unwrap();
+    assert!(m.comp_types(fam).unwrap().iter().any(|t| t.0 == ty), "the door is of the sliding family");
+    // a free component: a chair becomes a table where it stands
+    let (mut ed, ..) = setup_ed();
+    let table = ed.model.load_library_family("Table").unwrap();
+    let chair = ed.model.load_library_family("Chair").unwrap();
+    let ct = ed.model.comp_types(chair).unwrap()[0].0;
+    let c = ed.model.add_component(&ddc_model::CompSpec::at(ed.level, ct, 2.0, 3.0)).unwrap();
+    ed.reload().unwrap();
+    let mut r = PureRun::of_editor(&ed, "family_swap_name");
+    let o = r.call("elem_set_type", &json!({"title": "t", "ref": format!("comp:{c}"), "type": "TABLE"}));
+    assert!(!o.is_error, "{}", o.text);
+    let m = &r.core_mut().ed.model;
+    let s = m.component(c).unwrap();
+    assert!(m.comp_types(table).unwrap().iter().any(|t| t.0 == s.ctype), "now a table");
+    assert_eq!((s.at.0, s.at.1), (2.0, 3.0));
+}

@@ -337,6 +337,7 @@ pub fn comp_props(ui: &mut egui::Ui, ed: &mut Editor) -> bool {
         })
         .collect();
     crate::shell::panels::type_items::type_row(ui, ed, "comp", &ids);
+    crate::fam_swap_ui::row(ui, ed, "comp", id);
     crate::geom_props::show(ui, ed, "comp", id);
     true
 }

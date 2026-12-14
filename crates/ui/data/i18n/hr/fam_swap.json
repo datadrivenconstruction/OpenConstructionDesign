@@ -1,0 +1,7 @@
+{
+ "fam_swap.row": "Obitelj",
+ "fam_swap.tip": "Zamijeni obitelj s njezinim dijelovima: element zadržava domaćina i položaj, tip slijedi po nazivu ili veličini. Jedan korak poništavanja.",
+ "fam_swap.none_tip": "Nema druge obitelji ove kategorije učitane ili u knjižnici",
+ "fam_swap.lib": "knjižnica",
+ "fam_swap.none": "ovaj element nema obitelj za zamjenu"
+}

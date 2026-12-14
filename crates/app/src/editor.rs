@@ -36,6 +36,7 @@ pub mod hist;
 pub mod opening_fill;
 pub mod levels;
 pub mod ops_run;
+pub mod family_swap;
 pub mod pick_index;
 mod preview_prims;
 pub mod sched_ops;

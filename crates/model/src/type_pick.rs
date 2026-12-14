@@ -77,6 +77,23 @@ impl Model {
                 .map(|t| Pick { id: t.r.id, label: t.name.clone(), name: t.name })
                 .collect()
         };
-        pick_type(&items, name, &what)
+        let r = pick_type(&items, name, &what);
+        if r.is_ok() {
+            return r;
+        }
+        // the name of a loaded family of the same category: the type the family swap would take
+        let comp = match table {
+            "comp" => Some(id),
+            "opening" => self.opening_component(id)?,
+            _ => None,
+        };
+        if let Some(c) = comp {
+            let want = name.trim();
+            let hit = self.swap_family_choices(c)?.into_iter().find(|(n, loaded)| *loaded && n.eq_ignore_ascii_case(want));
+            if let Some(fid) = hit.map(|h| self.family_id(&h.0)).transpose()?.flatten() {
+                return self.swap_type_for(c, fid);
+            }
+        }
+        r
     }
 }
