@@ -796,6 +796,11 @@ fn drains_at(space: &mut Space<'_>, p: &GProject, k: usize, room: &Room, fx: &[u
                 return Some((runs, z0, links, du, feet.iter().any(|f| f.wc)));
             }
             why[5] += 1;
+            if std::env::var("DDC_DIAG").is_ok() && feet.iter().any(|f| f.wc) && room.clear[2] - room.clear[0] < 0.8 && k > 0 && why[5] < 6 {
+                for r in runs.iter().filter(|r| !space.fits(r, gap)) {
+                    eprintln!("DIAGW k={k} swap={swap} line={line:.3} z0={z0:.3} run={:?} why={:?}", r.points, space.why(r, gap));
+                }
+            }
         }
     }
     if std::env::var("DDC_DIAG").is_ok() && feet.iter().any(|f| f.wc) {
