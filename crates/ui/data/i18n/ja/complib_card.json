@@ -30,5 +30,20 @@
  "complib.card.licence": "ライセンス",
  "complib.card.licence_builtin": "内蔵、アプリケーションの一部 (AGPL-3.0)",
  "complib.card.format": "形式",
- "complib.card.draft": "下書き"
+ "complib.card.draft": "下書き",
+ "complib.card.mod_files": "ファイル",
+ "complib.card.mod_similar": "類似ファミリ",
+ "complib.card.no_similar": "このカテゴリに他のファミリはありません",
+ "complib.card.file_name": "ファイル",
+ "complib.card.file_size": "定義のサイズ",
+ "complib.card.file_path": "パス",
+ "complib.card.lod": "詳細度",
+ "complib.card.lod_coarse": "低",
+ "complib.card.lod_medium": "中",
+ "complib.card.lod_fine": "高",
+ "complib.card.finish": "仕上げ",
+ "complib.card.finish_clay": "粘土",
+ "complib.card.finish_white": "白",
+ "complib.card.finish_steel": "鋼",
+ "complib.card.finish_wood": "木"
 }

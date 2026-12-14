@@ -307,7 +307,7 @@ pub fn show(
                     let cards = pane(ui, mid, &mut |ui| grid(ui, th, cat, entries, lib));
                     ui.separator();
                     let w = ui.available_width();
-                    let det = pane(ui, w, &mut |ui| details(ui, th, cat, picked, lib));
+                    let det = pane(ui, w, &mut |ui| details(ui, th, cat, entries, picked, lib));
                     note_rects(ui.ctx(), [cards, det, foot]);
                 });
             });
@@ -843,7 +843,7 @@ pub(super) fn value_of<'a>(f: &'a Family, ty: Option<&str>, name: &str, default:
 }
 
 /// Right pane: the card of the picked family (see `library_card`).
-fn details(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, picked: Option<&Entry>, lib: &mut Library) {
+fn details(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry], picked: Option<&Entry>, lib: &mut Library) {
     let Some(e) = picked else {
         kit::empty_note(ui, cat.t("type_dialog.library.pick_a_family"), None);
         return;
@@ -851,7 +851,7 @@ fn details(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, picked: Option<&Entry>,
     egui::ScrollArea::vertical()
         .id_salt("c.lib.details")
         .auto_shrink([false, false])
-        .kit_show(ui, |ui| library_card::show(ui, th, cat, e, lib));
+        .kit_show(ui, |ui| library_card::show(ui, th, cat, entries, e, lib));
 }
 
 /// States of the window drawn by `layout_probe`.
@@ -1078,6 +1078,8 @@ mod tests {
                     library_card::Module::Works => "complib.card.mod_works",
                     library_card::Module::Classification => "complib.card.mod_class",
                     library_card::Module::Licence => "complib.card.mod_licence",
+                    library_card::Module::Files => "complib.card.mod_files",
+                    library_card::Module::Similar => "complib.card.mod_similar",
                 })
                 .to_uppercase();
                 assert!(!shown(&simple, &title), "ru={ru}: Simple must hide {title}");
@@ -1150,6 +1152,44 @@ mod tests {
         let t = &e.fam.types;
         let (a, b) = (library_card::size_fact(&e.fam, Some(&t[0].name)), library_card::size_fact(&e.fam, Some(&t[1].name)));
         assert!(a.is_some() && b.is_some() && a != b, "{a:?} {b:?}");
+    }
+
+    #[test]
+    fn the_finish_and_the_detail_level_of_the_preview_are_chosen_and_kept() {
+        let ctx = egui::Context::default();
+        assert_eq!((library_card::lod_index(&ctx), library_card::finish_index(&ctx)), (1, 0));
+        library_card::set_lod_index(&ctx, 2);
+        library_card::set_finish_index(&ctx, 3);
+        assert_eq!((library_card::lod_index(&ctx), library_card::finish_index(&ctx)), (2, 3));
+        library_card::set_lod_index(&ctx, 99);
+        library_card::set_finish_index(&ctx, 99);
+        assert_eq!(library_card::lod_index(&ctx), library_card::LODS.len() - 1);
+        assert_eq!(library_card::finish_index(&ctx), library_card::FINISHES.len() - 1);
+        let es = entries();
+        let e = es
+            .iter()
+            .find(|e| library_card::type_mesh(&e.fam, None).is_some())
+            .expect("a family with a body");
+        let m = library_card::type_mesh_at(&e.fam, None, library_card::LODS[0]).expect("coarse body");
+        let a = ddc_geom::component::thumb::render_view(&m, 64, library_card::FINISHES[0], 0.0);
+        let b = ddc_geom::component::thumb::render_view(&m, 64, library_card::FINISHES[1], 0.0);
+        assert_ne!(a, b, "another finish draws another picture");
+    }
+
+    #[test]
+    fn similar_families_share_the_category_and_leave_out_the_picked_one() {
+        let es = entries();
+        let mut found = 0;
+        for e in &es {
+            let sim = library_card::similar(&es, e);
+            assert!(sim.len() <= library_card::SIMILAR_MAX);
+            for &i in &sim {
+                assert_eq!(es[i].fam.category, e.fam.category);
+                assert!(!(es[i].source == e.source && es[i].fam.name == e.fam.name));
+            }
+            found += usize::from(!sim.is_empty());
+        }
+        assert!(found > 0, "no built-in family has a similar one");
     }
 
     #[test]

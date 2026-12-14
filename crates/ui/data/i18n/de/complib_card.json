@@ -30,5 +30,20 @@
  "complib.card.licence": "Lizenz",
  "complib.card.licence_builtin": "Eingebaut, Teil der Anwendung (AGPL-3.0)",
  "complib.card.format": "Format",
- "complib.card.draft": "Entwurf"
+ "complib.card.draft": "Entwurf",
+ "complib.card.mod_files": "Dateien",
+ "complib.card.mod_similar": "Ähnliche Familien",
+ "complib.card.no_similar": "Keine weitere Familie in dieser Kategorie",
+ "complib.card.file_name": "Datei",
+ "complib.card.file_size": "Größe der Definition",
+ "complib.card.file_path": "Pfad",
+ "complib.card.lod": "Detailgrad",
+ "complib.card.lod_coarse": "Grob",
+ "complib.card.lod_medium": "Mittel",
+ "complib.card.lod_fine": "Fein",
+ "complib.card.finish": "Oberfläche",
+ "complib.card.finish_clay": "Ton",
+ "complib.card.finish_white": "Weiß",
+ "complib.card.finish_steel": "Stahl",
+ "complib.card.finish_wood": "Holz"
 }

@@ -30,5 +30,20 @@
  "complib.card.licence": "الترخيص",
  "complib.card.licence_builtin": "مدمجة، جزء من التطبيق (AGPL-3.0)",
  "complib.card.format": "الصيغة",
- "complib.card.draft": "مسودة"
+ "complib.card.draft": "مسودة",
+ "complib.card.mod_files": "الملفات",
+ "complib.card.mod_similar": "عائلات مشابهة",
+ "complib.card.no_similar": "لا توجد عائلة أخرى في هذه الفئة",
+ "complib.card.file_name": "الملف",
+ "complib.card.file_size": "حجم التعريف",
+ "complib.card.file_path": "المسار",
+ "complib.card.lod": "مستوى التفاصيل",
+ "complib.card.lod_coarse": "منخفض",
+ "complib.card.lod_medium": "متوسط",
+ "complib.card.lod_fine": "عالٍ",
+ "complib.card.finish": "التشطيب",
+ "complib.card.finish_clay": "طين",
+ "complib.card.finish_white": "أبيض",
+ "complib.card.finish_steel": "فولاذ",
+ "complib.card.finish_wood": "خشب"
 }

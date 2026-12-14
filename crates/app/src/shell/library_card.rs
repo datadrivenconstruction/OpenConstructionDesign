@@ -2,7 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Detail card of the component library: a live preview of the picked type that turns by drag,
 //! the type picker, three key facts, Insert and Download. The "Advanced" mode adds collapsible
-//! modules (types and parameters, works and resources, classification, licence and origin).
+//! modules (types and parameters, works and resources, classification, licence and origin,
+//! files, similar families). The preview has a detail level and a finish colour.
 //! The mode and the open modules are remembered for the session.
 
 use std::sync::Arc;
@@ -25,6 +26,8 @@ const DEG_PER_PT: f32 = 0.6;
 const YAW_STEP: f32 = 5.0;
 /// Degrees of the Turn button.
 pub const TURN: f32 = 90.0;
+/// Most families the "Similar families" module lists.
+pub const SIMILAR_MAX: usize = 8;
 const KIND_W: f32 = 84.0;
 const MARK_W: f32 = 28.0;
 
@@ -43,16 +46,27 @@ pub enum Module {
     Works,
     Classification,
     Licence,
+    Files,
+    Similar,
 }
 
 impl Module {
-    pub const ALL: [Module; 4] = [Module::Types, Module::Works, Module::Classification, Module::Licence];
+    pub const ALL: [Module; 6] = [
+        Module::Types,
+        Module::Works,
+        Module::Classification,
+        Module::Licence,
+        Module::Files,
+        Module::Similar,
+    ];
     pub fn key(self) -> &'static str {
         match self {
             Module::Types => "c.lib.card.mod.types",
             Module::Works => "c.lib.card.mod.works",
             Module::Classification => "c.lib.card.mod.class",
             Module::Licence => "c.lib.card.mod.licence",
+            Module::Files => "c.lib.card.mod.files",
+            Module::Similar => "c.lib.card.mod.similar",
         }
     }
     fn title(self) -> &'static str {
@@ -61,6 +75,8 @@ impl Module {
             Module::Works => "complib.card.mod_works",
             Module::Classification => "complib.card.mod_class",
             Module::Licence => "complib.card.mod_licence",
+            Module::Files => "complib.card.mod_files",
+            Module::Similar => "complib.card.mod_similar",
         }
     }
     /// Open when the person never touched it: the parameters only.
@@ -115,6 +131,37 @@ pub fn set_yaw(ctx: &egui::Context, deg: f32) {
     ctx.data_mut(|d| d.insert_temp(yaw_id(), deg.rem_euclid(360.0)));
 }
 
+/// Detail levels of the preview, in the order of the selector.
+pub const LODS: [Lod; 3] = [Lod::Coarse, Lod::Medium, Lod::Fine];
+/// Finish colours of the preview (a look of the picture, not a material of the family).
+pub const FINISHES: [[u8; 3]; 4] = [[176, 160, 140], [232, 232, 228], [150, 158, 168], [168, 120, 76]];
+
+fn lod_id() -> egui::Id {
+    egui::Id::new("c.lib.card.lod")
+}
+
+fn finish_id() -> egui::Id {
+    egui::Id::new("c.lib.card.finish")
+}
+
+/// Index into `LODS` of the preview, the medium level when never chosen.
+pub fn lod_index(ctx: &egui::Context) -> usize {
+    ctx.data(|d| d.get_temp::<usize>(lod_id())).unwrap_or(1).min(LODS.len() - 1)
+}
+
+pub fn set_lod_index(ctx: &egui::Context, i: usize) {
+    ctx.data_mut(|d| d.insert_temp(lod_id(), i.min(LODS.len() - 1)));
+}
+
+/// Index into `FINISHES` of the preview, the first when never chosen.
+pub fn finish_index(ctx: &egui::Context) -> usize {
+    ctx.data(|d| d.get_temp::<usize>(finish_id())).unwrap_or(0).min(FINISHES.len() - 1)
+}
+
+pub fn set_finish_index(ctx: &egui::Context, i: usize) {
+    ctx.data_mut(|d| d.insert_temp(finish_id(), i.min(FINISHES.len() - 1)));
+}
+
 /// The turn the picture is drawn at: whole steps, so a drag redraws only now and then.
 fn drawn_yaw(deg: f32) -> f64 {
     f64::from((deg / YAW_STEP).round() * YAW_STEP)
@@ -122,6 +169,11 @@ fn drawn_yaw(deg: f32) -> f64 {
 
 /// Mesh of type `ty` (else the first) of `f` at the medium level; None when it builds no body.
 pub fn type_mesh(f: &Family, ty: Option<&str>) -> Option<Mesh> {
+    type_mesh_at(f, ty, Lod::Medium)
+}
+
+/// As `type_mesh` at the level `lod`.
+pub fn type_mesh_at(f: &Family, ty: Option<&str>, lod: Lod) -> Option<Mesh> {
     let tv = f
         .types
         .iter()
@@ -130,7 +182,7 @@ pub fn type_mesh(f: &Family, ty: Option<&str>) -> Option<Mesh> {
         .map(|t| t.values.clone())
         .unwrap_or_default();
     let r = f.resolve(&tv, &[]).ok()?;
-    let b = f.build(&r, Lod::Medium).ok()?;
+    let b = f.build(&r, lod).ok()?;
     (!b.mesh.triangles.is_empty()).then_some(b.mesh)
 }
 
@@ -149,6 +201,8 @@ pub fn preview_key(e: &Entry, ty: Option<&str>, yaw_deg: f32) -> (u64, i32) {
 #[derive(Default, Clone)]
 struct PreviewCache {
     mesh_key: Option<u64>,
+    mesh_lod: usize,
+    look: Option<(usize, usize)>,
     mesh: Option<Arc<Mesh>>,
     tex_key: Option<(u64, i32)>,
     tex: Option<egui::TextureHandle>,
@@ -160,13 +214,16 @@ fn preview_tex(ctx: &egui::Context, e: &Entry, ty: Option<&str>, yaw_deg: f32) -
     let id = egui::Id::new("c.lib.card.preview");
     let mut c = ctx.data_mut(|d| d.get_temp_mut_or_default::<PreviewCache>(id).clone());
     let key = preview_key(e, ty, yaw_deg);
-    if c.tex_key != Some(key) {
-        if c.mesh_key != Some(key.0) {
-            c.mesh = type_mesh(&e.fam, ty).map(Arc::new);
+    let (lod, fin) = (lod_index(ctx), finish_index(ctx));
+    if c.tex_key != Some(key) || c.look != Some((lod, fin)) {
+        if c.mesh_key != Some(key.0) || c.mesh_lod != lod {
+            c.mesh = type_mesh_at(&e.fam, ty, LODS[lod]).map(Arc::new);
             c.mesh_key = Some(key.0);
+            c.mesh_lod = lod;
         }
+        c.look = Some((lod, fin));
         c.tex = c.mesh.as_ref().map(|m| {
-            let px = thumb::render_view(m, PREVIEW, [176, 160, 140], drawn_yaw(yaw_deg));
+            let px = thumb::render_view(m, PREVIEW, FINISHES[fin], drawn_yaw(yaw_deg));
             let n = thumb::clamp_size(PREVIEW) as usize;
             let img = egui::ColorImage::from_rgba_unmultiplied([n, n], &px);
             ctx.load_texture("c.lib.card.preview", img, egui::TextureOptions::LINEAR)
@@ -339,6 +396,45 @@ fn licence_module(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, e: &Entry) {
     });
 }
 
+fn files_module(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, e: &Entry) {
+    let kb = (e.def.len() as f64 / 1024.0).max(0.1);
+    row(ui, th, &cat.t("complib.card.file_name"), &format!("{}.ddcf", e.fam.name));
+    row(ui, th, &cat.t("complib.card.file_size"), &format!("{kb:.1} KB"));
+    row(ui, th, &cat.t("complib.card.format"), &format!("ddcf {}", e.fam.meta.format));
+    if let Some(p) = &e.path {
+        row(ui, th, &cat.t("complib.card.file_path"), &p.display().to_string());
+    }
+}
+
+/// Other families of the category of `e` (up to `SIMILAR_MAX`), as indices into `entries`.
+pub fn similar(entries: &[Entry], e: &Entry) -> Vec<usize> {
+    entries
+        .iter()
+        .enumerate()
+        .filter(|(_, x)| x.fam.category == e.fam.category && !(x.source == e.source && x.fam.name == e.fam.name))
+        .map(|(i, _)| i)
+        .take(SIMILAR_MAX)
+        .collect()
+}
+
+fn similar_module(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry], e: &Entry, lib: &mut Library) {
+    let idx = similar(entries, e);
+    if idx.is_empty() {
+        kit::elided_weak(ui, &cat.t("complib.card.no_similar"));
+        return;
+    }
+    let rows: Vec<(String, usize)> = idx
+        .iter()
+        .map(|&i| (family_label(cat, &entries[i].fam.name), entries[i].fam.types.len()))
+        .collect();
+    if let Some(r) = pick_list(ui, th, "c.lib.similar", &cat.t("library.col_name"), &rows, None) {
+        let x = &entries[idx[r]];
+        lib.source = x.source;
+        lib.pick = Some(x.fam.name.clone());
+        lib.ty = None;
+    }
+}
+
 /// The preview with drag-to-turn and the Turn button.
 fn preview(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, e: &Entry, ty: Option<&str>) {
     let ctx = ui.ctx().clone();
@@ -371,10 +467,29 @@ fn preview(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, e: &Entry, ty: Option<&
         }
         kit::elided_weak(ui, &cat.t("complib.card.turn_hint"));
     });
+    let names = [cat.t("complib.card.lod_coarse"), cat.t("complib.card.lod_medium"), cat.t("complib.card.lod_fine")];
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    let mut sel = lod_index(&ctx);
+    kit::elided_weak(ui, &cat.t("complib.card.lod"));
+    if let Some(i) = widgets::tab_bar(ui, th, &names, &mut sel) {
+        set_lod_index(&ctx, i);
+    }
+    let names = [
+        cat.t("complib.card.finish_clay"),
+        cat.t("complib.card.finish_white"),
+        cat.t("complib.card.finish_steel"),
+        cat.t("complib.card.finish_wood"),
+    ];
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    let mut sel = finish_index(&ctx);
+    kit::elided_weak(ui, &cat.t("complib.card.finish"));
+    if let Some(i) = widgets::tab_bar(ui, th, &names, &mut sel) {
+        set_finish_index(&ctx, i);
+    }
 }
 
 /// The card of the picked family.
-pub fn show(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, e: &Entry, lib: &mut Library) {
+pub fn show(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry], e: &Entry, lib: &mut Library) {
     let f = &e.fam;
     let s = th.sem();
     let ty = lib.ty.clone().or_else(|| f.types.first().map(|t| t.name.clone()));
@@ -444,6 +559,8 @@ pub fn show(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, e: &Entry, lib: &mut L
                 Module::Works => works_module(ui, th, cat, e),
                 Module::Classification => class_module(ui, th, cat, f, ty.as_deref()),
                 Module::Licence => licence_module(ui, th, cat, e),
+                Module::Files => files_module(ui, th, cat, e),
+                Module::Similar => similar_module(ui, th, cat, entries, e, lib),
             }
         }
     }

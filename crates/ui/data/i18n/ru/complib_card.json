@@ -30,5 +30,20 @@
  "complib.card.licence": "Лицензия",
  "complib.card.licence_builtin": "Встроенное, часть приложения (AGPL-3.0)",
  "complib.card.format": "Формат",
- "complib.card.draft": "Черновик"
+ "complib.card.draft": "Черновик",
+ "complib.card.mod_files": "Файлы",
+ "complib.card.mod_similar": "Похожие семейства",
+ "complib.card.no_similar": "В этой категории нет других семейств",
+ "complib.card.file_name": "Файл",
+ "complib.card.file_size": "Размер описания",
+ "complib.card.file_path": "Путь",
+ "complib.card.lod": "Детализация",
+ "complib.card.lod_coarse": "Низкая",
+ "complib.card.lod_medium": "Средняя",
+ "complib.card.lod_fine": "Высокая",
+ "complib.card.finish": "Отделка",
+ "complib.card.finish_clay": "Глина",
+ "complib.card.finish_white": "Белый",
+ "complib.card.finish_steel": "Сталь",
+ "complib.card.finish_wood": "Дерево"
 }
