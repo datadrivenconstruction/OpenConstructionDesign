@@ -1328,7 +1328,7 @@ fn risers_and_mains(p: &GProject, space: &mut Space<'_>, used: &[&Cluster], kf: 
         .iter()
         .filter_map(|c| c.joins.iter().filter_map(|j| j.stack_z).reduce(f64::min))
         .collect();
-    if let Some(r) = comb(space, SvcSys::Sanitary, &drain_feet, under_drain(), Some(kf), &|q| q, &foot) {
+    if let Some(r) = drain_combs(space, &drain_feet, kf, &foot) {
         // join each stack bottom to its branch: the branch starts at (x, y, z_top); extend the
         // stack down from its lowest join to there
         for (cl, top) in used.iter().filter(|c| c.joins.iter().any(|j| j.stack_z.is_some())).zip(&tops) {
@@ -1622,6 +1622,31 @@ fn comb(
             }
             line += 0.5;
         }
+    }
+    None
+}
+
+/// The building drain: one main under the slab, else the stacks split along the longer side
+/// of the outline into up to four groups, each with its own main to the nearer end.
+fn drain_combs(space: &mut Space<'_>, feet: &[Feed], kf: f64, foot: &R) -> Option<Vec<GRun>> {
+    if let Some(r) = comb(space, SvcSys::Sanitary, feet, under_drain(), Some(kf), &|q| q, foot) {
+        return Some(r);
+    }
+    let along_x = foot[2] - foot[0] >= foot[3] - foot[1];
+    let mut order: Vec<&Feed> = feet.iter().collect();
+    order.sort_by(|a, b| if along_x { a.0 .0.total_cmp(&b.0 .0) } else { a.0 .1.total_cmp(&b.0 .1) });
+    for groups in 2..=4usize.min(feet.len()) {
+        let m = space.mark();
+        let mut all = vec![];
+        let size = feet.len().div_ceil(groups);
+        let ok = order.chunks(size).all(|g| {
+            let g: Vec<Feed> = g.iter().map(|f| **f).collect();
+            comb(space, SvcSys::Sanitary, &g, under_drain(), Some(kf), &|q| q, foot).map(|r| all.extend(r)).is_some()
+        });
+        if ok {
+            return Some(all);
+        }
+        space.rollback(m);
     }
     None
 }
