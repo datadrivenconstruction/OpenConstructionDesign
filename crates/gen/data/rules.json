@@ -97,6 +97,7 @@
     {"id": "room.area", "group": "room", "unit": "m2", "min": 1.5, "max": 5000.0, "default": null, "alias": "rooms[].area"},
     {"id": "room.min_unit", "group": "room", "unit": "m", "min": 1.2, "max": 4.0, "default": 1.8},
     {"id": "room.min_fill", "group": "room", "unit": "m", "min": 0.6, "max": 2.0, "default": 0.9},
+    {"id": "room.bath_min", "group": "room", "unit": "m", "min": 1.2, "max": 3.0, "default": 1.7, "norm": ["room.bath.width_min"], "why": "Shortest side of a full bathroom (a bath or shower with basin): a tub is 1.6 to 1.7 m long and wants room to step beside it, so a narrower strip is not a usable bathroom. A country pack sets it with its clause; a WC room is not covered."},
     {"id": "room.anteroom_depth", "group": "room", "unit": "m", "min": 1.5, "max": 4.0, "default": 2.4, "why": "Depth of the anteroom in front of an operating theatre, taken from the corridor side over the theatre's whole width: staff scrub and the trolley turns there, and the theatre has no other door."},
     {"id": "room.grow_tolerance", "group": "room", "unit": "share", "min": 0.0, "max": 0.5, "default": 0.1},
     {"id": "room.area_error", "group": "room", "unit": "share", "min": 0.0, "max": 1.0, "default": 0.2},

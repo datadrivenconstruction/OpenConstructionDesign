@@ -377,7 +377,9 @@ fn stack(small: &[RoomReq], d: Mm, lang: &str) -> Unit {
         // a store behind a WC or bath would be reached through it, its door swing over the
         // fixture zone: the wet room takes the spare depth instead
         let last = i + 1 == small.len() && (filler == 0.0 || is_wet(r.kind));
-        let v1 = if last { d } else { v + mm(r.area / w) };
+        let depth = mm(r.area / w);
+        let depth = if r.kind == RoomKind::Bath { depth.max(rule_mm("room.bath_min")) } else { depth };
+        let v1 = if last { d } else { (v + depth).min(d) };
         pieces.push(Piece {
             u0: 0,
             u1: len,

@@ -832,3 +832,28 @@ fn storey_rooms_add_rooms_to_that_storey_only() {
     let err = parse_spec(&json!({"typology": "hospital_wing", "floors": 4, "storey_rooms": {"9": []}})).err().map(|e| e.to_string());
     assert!(err.is_some_and(|e| e.contains("storey_rooms.9")));
 }
+
+#[test]
+fn a_bathroom_keeps_its_least_side_on_houses_of_every_size() {
+    let least = ddc_gen::project::rules::rule("room.bath_min");
+    assert!((least - 1.7).abs() < 1e-9, "{least}");
+    let mut seen = 0;
+    for (w, d) in [(10.0, 9.0), (12.0, 10.0), (14.0, 11.0), (16.0, 12.0), (18.0, 13.0), (22.0, 14.0), (26.0, 16.0)] {
+        let Ok(s) = parse_spec(&json!({"typology": "house", "footprint": {"width": w, "depth": d}})) else { continue };
+        let Ok(p) = build_project(&s) else { continue };
+        for st in &p.storeys {
+            for (pr, gr) in st.rooms.iter().zip(&st.layout.rooms) {
+                if pr.kind != RoomKind::Bath {
+                    continue;
+                }
+                let xs: Vec<f64> = gr.polygon.iter().map(|q| q.0).collect();
+                let ys: Vec<f64> = gr.polygon.iter().map(|q| q.1).collect();
+                let side = |v: &[f64]| v.iter().cloned().fold(f64::MIN, f64::max) - v.iter().cloned().fold(f64::MAX, f64::min);
+                let short = side(&xs).min(side(&ys));
+                seen += 1;
+                assert!(short + 0.02 >= least, "{w}x{d} {}: bath short side {short:.2} m < {least}", st.name);
+            }
+        }
+    }
+    assert!(seen > 0, "no house with a bath was built");
+}

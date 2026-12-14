@@ -68,6 +68,11 @@ fn door_run() -> f64 {
     door_width(RoomKind::Stair).max(door_width(RoomKind::Office)) + 2.0 * DOOR_CLEAR
 }
 
+/// Narrowest back-strip room: a bathroom keeps its rule width, other rooms a door's width.
+fn back_min(kind: RoomKind) -> f64 {
+    if kind == RoomKind::Bath { rule("room.bath_min").max(1.25) } else { 1.25 }
+}
+
 fn infeasible(s: impl Into<String>) -> GenError {
     GenError::Infeasible(s.into())
 }
@@ -941,7 +946,7 @@ impl Planner<'_> {
         let mut out = vec![];
         let mut h0 = cur;
         if let Some(r) = first {
-            let e = lp.solve(Strip::Back, cur, r.area, stop)?.max(cur + 1.25);
+            let e = lp.solve(Strip::Back, cur, r.area, stop)?.max(cur + back_min(r.kind));
             let ok = lp.next_ok(Strip::Back, e, &cuts)?;
             out.push((r.kind, r.name.clone(), Some(r.area), cur, ok, lp.area(Strip::Back, cur, ok) > r.area * 1.0001));
             cuts.push(ok);
@@ -950,7 +955,7 @@ impl Planner<'_> {
         let mut h1 = stop;
         let mut tail = None;
         if let Some(r) = second {
-            let s = lp.solve_back(Strip::Back, stop, r.area, h0)?.min(stop - 1.25);
+            let s = lp.solve_back(Strip::Back, stop, r.area, h0)?.min(stop - back_min(r.kind));
             let ok = lp.prev_ok(Strip::Back, s, &cuts)?;
             tail = Some((r.kind, r.name.clone(), Some(r.area), ok, stop, lp.area(Strip::Back, ok, stop) > r.area * 1.0001));
             h1 = ok;
