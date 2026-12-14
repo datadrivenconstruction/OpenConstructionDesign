@@ -35,13 +35,15 @@ fn zz_diag_mep() {
     dump("house2", json!({"typology": "house", "floors": 2, "services": true}));
     dump("apt5", json!({"typology": "apartment_section", "floors": 5, "services": true}));
     let ward = |n: &str| json!({"kind": "ward", "area": 22, "count": 4, "name": n, "tags": ["clinical"]});
-    dump("hosp3.0", json!({"typology": "office", "floors": 4, "floor_height": 3.0, "services": true,
+    if false { dump("hosp3.0", json!({"typology": "office", "floors": 4, "floor_height": 3.0, "services": true,
         "rules": {"mep.hvac.dedicated_oa": "operating_isolation"},
         "rooms": [ward("Ward"), {"kind": "technical", "area": 36, "name": "Theatre", "tags": ["operating"]},
                   {"kind": "ward", "area": 20, "name": "Isolation", "tags": ["isolation"]},
                   {"kind": "office", "area": 18, "count": 2}, {"kind": "wc", "area": 4, "count": 2}]}));
-    dump("wing", json!({"typology": "hospital_wing", "floors": 4, "floor_height": 4.2, "services": true, "lift": true,
+    }
+    if false { dump("wing", json!({"typology": "hospital_wing", "floors": 4, "floor_height": 4.2, "services": true, "lift": true,
         "footprint": {"width": 80.0, "depth": 20.0}, "roof": {"kind": "flat"}, "basements": 0,
         "rules": {"core.lift_shaft_w": 2.6, "core.lift_shaft_d": 2.8}}));
+    }
     panic!("diag");
 }
