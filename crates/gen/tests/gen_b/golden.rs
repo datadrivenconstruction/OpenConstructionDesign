@@ -3,6 +3,8 @@
 //! Fifteen projects pinned by a hash of everything the builder made, so moving the rules from
 //! code into the rule set changes no project. Re-pin with `DDC_GOLDEN_UPDATE=1` only when a
 //! change of result is intended.
+//! Without cargo: `gh workflow run branch-check.yml --ref <branch> -f branch=<branch> -f crates=ddc-gen
+//! -f bless=true -f without=-`, then commit the files of the artifact `bless` (bench baseline too).
 
 use ddc_gen::project::{build_project, parse_spec, GProject, RoomKind};
 use serde_json::{json, Value as J};
