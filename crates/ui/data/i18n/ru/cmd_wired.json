@@ -218,6 +218,7 @@
  "whereis.arch.skylight": "Зенитный фонарь",
  "whereis.arch.roof": "Вальмовая крыша, Двускатная крыша, Односкатная крыша",
  "whereis.help.whats_new": "Что нового, Список изменений",
+ "whereis.help.licenses": "Версия, О программе, Сборка",
  "whereis.app.tips": "Подсказки",
  "whereis.app.messages": "Уведомления, Журнал сообщений",
  "cmd.app.messages": "Сообщения"

@@ -1155,8 +1155,10 @@ pub fn export_sheets_pdf(m: &Model, ids: &[i64], ctx: &Ctx) -> Result<Vec<u8>, S
     let refs = SheetRefs::load(m)?;
     let bad = |e: pdf::PdfError| SheetError(e.to_string());
     let mut book = pdf::PdfBook::new(Vec::new()).map_err(bad)?;
-    let title = m.project_info().map(|p| p.name).unwrap_or_default();
+    let pi = m.project_info().unwrap_or_default();
+    let title = pi.name.clone();
     book.set_info(if title.trim().is_empty() { "Sheets" } else { title.trim() }, pdf::PRODUCER);
+    book.set_credit(&pi.author, &pi.issue_date);
     for (k, id) in ids.iter().enumerate() {
         let c = Ctx {
             index: Some((k + 1, ids.len())),
@@ -1470,6 +1472,25 @@ mod tests {
             assert!(inside(*p, [20.0, 20.0, 60.0, 60.0]), "{p:?}");
         }
         assert!(matches!(&d.marks[2], (None, Mark::Text { s, .. }) if s == "frame"));
+    }
+
+    #[test]
+    fn printed_set_names_the_project_author_and_issue_date() {
+        let (mut m, _lv, _sec) = house();
+        let a = m.add_sheet(&SheetDef::new("A-101", "Plan")).unwrap();
+        let info = ddc_model::ProjectInfo {
+            name: "Haus".into(),
+            author: "Erika Mustermann".into(),
+            issue_date: "2026-12-09".into(),
+            ..Default::default()
+        };
+        m.set_project_info(&info).unwrap();
+        let f = doors;
+        let bytes = export_sheets_pdf(&m, &[a], &ctx(&f)).unwrap();
+        let text = String::from_utf8_lossy(&bytes).into_owned();
+        let hex: String = "Erika Mustermann".encode_utf16().map(|u| format!("{u:04X}")).collect();
+        assert!(text.contains(&format!("/Author <FEFF{hex}>")), "author in the document information");
+        assert!(text.contains("/CreationDate (D:20261209)"));
     }
 
     #[test]

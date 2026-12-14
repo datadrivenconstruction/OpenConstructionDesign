@@ -216,8 +216,9 @@
  "whereis.view.filters": "View filters",
  "whereis.arch.solid_extrusion": "Solid form",
  "whereis.arch.skylight": "Roof window",
- "whereis.arch.roof": "Hip roof, Gable roof, Shed roof",
+ "whereis.arch.roof": "Hip roof, Gable roof, Shed roof, Roof by footprint, Roof outline",
  "whereis.help.whats_new": "Release notes",
+ "whereis.help.licenses": "Version, About, Build, Program info",
  "whereis.app.tips": "Hints",
  "whereis.app.messages": "Notifications, Message log",
  "cmd.app.messages": "Messages"
