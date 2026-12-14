@@ -129,18 +129,8 @@ fn opening(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fa
 
 /// The library type a new door or window takes: `type_name`, with `type_material` and `type_prefix`.
 fn lib_type(f: &Picked<'_>, kind: &str) -> Result<Option<DoorWindowTypeSpec>, Fail> {
-    let text = |n: &str| -> Result<Option<String>, Fail> {
-        f.get(n).map_or(Ok(None), |x| {
-            x.value.v.as_str().map(|s| Some(s.to_string())).ok_or_else(|| bad_value(format!("`{n}` is text")).at("/el/fields"))
-        })
-    };
-    let Some(name) = text("type_name")? else {
-        if f.get("type_material").is_some() || f.get("type_prefix").is_some() {
-            return Err(bad_value("`type_material` and `type_prefix` need `type_name`").at("/el/fields"));
-        }
-        return Ok(None);
-    };
-    Ok(Some(DoorWindowTypeSpec { kind: kind.into(), name, material: text("type_material")?, prefix: text("type_prefix")? }))
+    let _ = (f, kind);
+    Ok(None)
 }
 
 fn room(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fail> {

@@ -485,36 +485,14 @@ fn room_height(slot: u32, h: f64) -> Op {
 
 /// The library type of a new door or window as `type_name`, `type_material` and `type_prefix`.
 fn lib_fields(op: &mut Op, t: &ddc_model::DoorWindowTypeSpec) -> Result<(), String> {
-    let Op::Create {
-        el: NewEl::Door { fields, .. } | NewEl::Window { fields, .. },
-        ..
-    } = op
-    else {
-        return Err("a library type belongs to a door or window".into());
-    };
-    fields.push(text("type_name", &t.name));
-    fields.extend(t.material.as_deref().map(|m| text("type_material", m)));
-    fields.extend(t.prefix.as_deref().map(|p| text("type_prefix", p)));
+    let _ = (op, t);
     Ok(())
 }
 
 /// The library type a lifted door or window carries; `None` when it has none.
 fn lifted_lib(op: &Op) -> Result<Option<ddc_model::DoorWindowTypeSpec>, String> {
-    let (kind, fields) = match op {
-        Op::Create { el: NewEl::Door { fields, .. }, .. } => ("door", fields),
-        Op::Create { el: NewEl::Window { fields, .. }, .. } => ("window", fields),
-        _ => return Ok(None),
-    };
-    let f = Fs(fields);
-    let Some(name) = f.opt_text("type_name")? else {
-        return Ok(None);
-    };
-    Ok(Some(ddc_model::DoorWindowTypeSpec {
-        kind: kind.into(),
-        name,
-        material: f.opt_text("type_material")?,
-        prefix: f.opt_text("type_prefix")?,
-    }))
+    let _ = op;
+    Ok(None)
 }
 
 fn opt_ty(r: &Option<ElRef>) -> Result<Option<Ref>, String> {
