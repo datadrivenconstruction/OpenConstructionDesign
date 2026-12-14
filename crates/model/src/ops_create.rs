@@ -11,13 +11,14 @@ use rusqlite::Connection;
 
 use super::set::{flag_of, len, opt_len, positive_len};
 use super::{along_host, at_point, bad_value, el_name, level_row, resolve_as, unsupported, Fail, Run, EPS};
-use crate::{ColumnSpec, Model, OpeningSpec, RoofKind, RoofSpec, RoomSpec, SlabSpec, Swing};
+use crate::{ColumnSpec, DoorWindowTypeSpec, Model, OpeningSpec, RoofKind, RoofSpec, RoomSpec, SlabSpec, Swing};
 
 /// Room height until a later `set` gives one: the wire room has no height row.
 pub(super) const ROOM_HEIGHT: f64 = 3.0;
 
 // `sill` as a field is the door form (a window has the typed `sill`)
-const OPENING_FIELDS: &[&str] = &["width", "height", "swing_side", "swing_hinge", "sill"];
+const OPENING_FIELDS: &[&str] =
+    &["width", "height", "swing_side", "swing_hinge", "sill", "type_name", "type_material", "type_prefix"];
 const SLAB_FIELDS: &[&str] = &["holes"];
 const ROOF_FIELDS: &[&str] = &["overhang", "offset", "fascia", "gables"];
 const COLUMN_FIELDS: &[&str] = &["base_offset", "top_offset", "structural", "top_at_x", "top_at_y"];
@@ -117,9 +118,29 @@ fn opening(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fa
     let spec = OpeningSpec { along, width, sill, height, kind: kind.into() };
     m.opening_fits(wall, &spec)?;
     let swing = Swing { side: f.flag_or("swing_side", false)?, hinge: f.flag_or("swing_hinge", false)? };
+    let lib = lib_type(&f, kind)?;
     let id = m.add_opening_with(wall, &spec, swing)?;
+    if let Some(t) = lib {
+        m.type_openings(&[(id, t)])?;
+    }
     run.made(slot, cat, id);
     Ok(())
+}
+
+/// The library type a new door or window takes: `type_name`, with `type_material` and `type_prefix`.
+fn lib_type(f: &Picked<'_>, kind: &str) -> Result<Option<DoorWindowTypeSpec>, Fail> {
+    let text = |n: &str| -> Result<Option<String>, Fail> {
+        f.get(n).map_or(Ok(None), |x| {
+            x.value.v.as_str().map(|s| Some(s.to_string())).ok_or_else(|| bad_value(format!("`{n}` is text")).at("/el/fields"))
+        })
+    };
+    let Some(name) = text("type_name")? else {
+        if f.get("type_material").is_some() || f.get("type_prefix").is_some() {
+            return Err(bad_value("`type_material` and `type_prefix` need `type_name`").at("/el/fields"));
+        }
+        return Ok(None);
+    };
+    Ok(Some(DoorWindowTypeSpec { kind: kind.into(), name, material: text("type_material")?, prefix: text("type_prefix")? }))
 }
 
 fn room(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fail> {

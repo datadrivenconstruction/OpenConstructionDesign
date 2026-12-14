@@ -1011,3 +1011,53 @@ fn bad_ref_id_names_the_input_and_the_forms() {
     let e = crate::ai::elem_tools::bad_id("x7");
     assert!(e.contains("x7") && e.contains("wall:12") && e.contains("n1"), "{e}");
 }
+
+fn lib_spec(kind: &str, name: &str) -> ddc_model::DoorWindowTypeSpec {
+    ddc_model::DoorWindowTypeSpec {
+        kind: kind.into(),
+        name: name.into(),
+        material: Some("Timber".into()),
+        prefix: Some(if kind == "door" { "TD" } else { "TW" }.into()),
+    }
+}
+
+fn opening_on(wall: ElRef, along: f64, kind: &str) -> NewElem {
+    let (height, sill) = if kind == "door" { (2.1, 0.0) } else { (1.2, 0.9) };
+    NewElem::Opening { wall, along, width: 1.0, height, sill, kind: kind.into() }
+}
+
+#[test]
+fn a_library_door_and_window_keep_their_type_through_v1_and_back() {
+    let wall = r("wall", 7);
+    let mut st = PlanState::default();
+    let items = vec![opening_on(wall.clone(), 1.0, "door"), opening_on(wall.clone(), 2.5, "void"), opening_on(wall, 4.0, "window")];
+    let lib = vec![Some(lib_spec("door", "Door 900 Oak")), None, Some(lib_spec("window", "Casement 900"))];
+    st.items = vec![item(1, PlanOp::Create { slot0: 1, items, lib }, vec![])];
+    st.next_item = 1;
+    let (env, back) = relift(&st);
+    assert_eq!(format!("{:?}", back.items[0].op), format!("{:?}", st.items[0].op));
+    // the redraft an agent is shown (replan) names the type too
+    let shown = serde_json::to_string(&lower_op(&st.items[0].op, None).unwrap()).unwrap();
+    assert!(shown.contains("Door 900 Oak") && shown.contains("Casement 900"), "{shown}");
+    assert_eq!(lower_plan(&back, ai(), "plan").envelope, env);
+}
+
+#[test]
+fn an_ai_library_door_run_as_an_envelope_takes_its_type_and_mark() {
+    let (mut ed, wall) = exec_editor();
+    let mut st = create_plan(vec![opening_on(r("wall", wall), 2.0, "door")]);
+    if let PlanOp::Create { lib, .. } = &mut st.items[0].op {
+        *lib = vec![Some(lib_spec("door", "Door 900 Oak"))];
+    }
+    ed.run_ops(lowered_env(&st)).unwrap();
+    let id: i64 = ed.model.sql().query_row("SELECT id FROM opening WHERE wall=?1", [wall], |r| r.get(0)).unwrap();
+    let t = ed.model.door_window_type(id).unwrap().expect("the door keeps its library type");
+    assert_eq!((t.name.as_str(), t.prefix.as_str()), ("Door 900 Oak", "TD"));
+    let mark: String = ed
+        .model
+        .sql()
+        .query_row("SELECT value FROM prop WHERE kind='opening' AND key='mark' AND ref=?1", [id], |r| r.get(0))
+        .unwrap();
+    assert_eq!(mark, "TD1");
+    crate::editor::ops_run::set_thread_exec(None);
+}
