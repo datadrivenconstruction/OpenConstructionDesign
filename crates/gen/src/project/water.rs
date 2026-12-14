@@ -1472,6 +1472,7 @@ fn comb(
     let om = svc::od(mm, dm);
     let (gap, join_gap) = (svc::gap(), rule("services.water.main_join_gap"));
     let out_len = out_len();
+    let mut cw = [0usize; 4];
     for along_x in [true, false] {
         let (lo, hi) = if along_x { (foot[1], foot[3]) } else { (foot[0], foot[2]) };
         let mut line = lo - 2.0;
@@ -1526,6 +1527,7 @@ fn comb(
                 };
                 if (b - line).abs() < if jog > 0.0 { bend } else { off } + om + gap {
                     ok = false;
+                    cw[0] += 1;
                     break;
                 }
                 joins.push((a + s * jog, i, jog));
@@ -1625,6 +1627,12 @@ fn comb(
                 if space.try_add(&out_runs, gap) {
                     return Some(out_runs);
                 }
+                cw[2] += 1;
+                if drain && std::env::var("DDC_DIAG").is_ok() && cw[2] < 4 {
+                    let bad: Vec<usize> = (0..out_runs.len()).filter(|&i| !space.fits(&out_runs[i], gap)).collect();
+                    eprintln!("DIAGC clash along_x={along_x} line={line:.2} bad={bad:?} main={:?}", out_runs[0].points);
+                    for &i in bad.iter().take(3) { eprintln!("DIAGC   run{i} {:?} what={:?}", out_runs[i].points, space.why(&out_runs[i], gap)); }
+                }
                 // a jog or a step meeting a vertical turns the other way
                 let stuck: Vec<usize> = (0..n_j)
                     .filter(|&n| joins[n].2 > 0.0 && !space.fits(&out_runs[n + 1], gap))
@@ -1643,6 +1651,9 @@ fn comb(
             }
             line += 0.5;
         }
+    }
+    if drain && std::env::var("DDC_DIAG").is_ok() {
+        eprintln!("DIAGC comb fail feet={} near={} clash={} other={}", feet.len(), cw[0], cw[2], cw[1]);
     }
     None
 }

@@ -25,6 +25,9 @@ fn dump(tag: &str, v: serde_json::Value) {
             }
         }
     }
+    for (i, r) in p.storeys[0].layout.rooms.iter().enumerate().filter(|_| tag == "house2") {
+        eprintln!("  st0 r{i} {:?} {:?} {:?}", p.storeys[0].rooms[i].kind, p.storeys[0].rooms[i].owner, r.polygon);
+    }
     let san: Vec<_> = p.services.water.iter().filter(|r| r.sys == SvcSys::Sanitary).collect();
     let below = san.iter().filter(|r| r.points.iter().any(|q| q.2 < 0.0)).count();
     eprintln!("  sanitary runs {} below0 {} slab {:?}", san.len(), below, p.storeys[0].layout.slab);
@@ -41,7 +44,7 @@ fn zz_diag_mep() {
                   {"kind": "ward", "area": 20, "name": "Isolation", "tags": ["isolation"]},
                   {"kind": "office", "area": 18, "count": 2}, {"kind": "wc", "area": 4, "count": 2}]}));
     }
-    if false { dump("wing", json!({"typology": "hospital_wing", "floors": 4, "floor_height": 4.2, "services": true, "lift": true,
+    { dump("wing", json!({"typology": "hospital_wing", "floors": 4, "floor_height": 4.2, "services": true, "lift": true,
         "footprint": {"width": 80.0, "depth": 20.0}, "roof": {"kind": "flat"}, "basements": 0,
         "rules": {"core.lift_shaft_w": 2.6, "core.lift_shaft_d": 2.8}}));
     }

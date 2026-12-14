@@ -968,6 +968,7 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
         // tree by breadth from the board room; a feed square across a shared wall
         let mut feed: Vec<Option<Feed>> = vec![None; rs.len()];
         let mut seen = vec![false; rs.len()];
+        let mut whyv: Vec<Vec<String>> = vec![vec![]; rs.len()];
         seen[board_room] = true;
         let mut q = VecDeque::from([board_room]);
         let mut order = vec![];
@@ -1009,6 +1010,7 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                             PRole::Public => true,
                         });
                 if !owner_ok {
+                    whyv[v].push(format!("owner u{}", ru.idx));
                     continue;
                 }
                 // a shared wall: parallel sides on one line facing each other
@@ -1045,6 +1047,7 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                         let lo = bs0.min(bs1).max(blo);
                         let hi = bs0.max(bs1).min(bhi);
                         if hi < lo {
+                            whyv[v].push(format!("u{} pj{pj} cj{cj} overlap lo={lo:.3} hi={hi:.3} alo={alo:.3} ahi={ahi:.3} blo={blo:.3} bhi={bhi:.3} alen={:.3} blen={:.3}", ru.idx, a.len, b.len));
                             continue;
                         }
                         let mid = (lo + hi) / 2.0;
@@ -1081,6 +1084,7 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                                 found = Some(Feed { parent: u, pj: pj_c, ps, cj, cs });
                                 break 'pair;
                             }
+                            whyv[v].push(format!("u{} pj{pj_c} ps{ps:.3} cs{cs:.3} crowded={} fits={}", ru.idx, crowded(ru, spine[u], &taken[u], pj_c, ps), space.fits(&probe, svc::gap())));
                         }
                     }
                 }
@@ -1368,6 +1372,9 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                 if let Some(item) = bad.filter(|_| attempt < attempts) {
                     let why = if faults.iter().any(|f| f.1.contains("too short")) { "no room for bends" } else { "no fitting network" };
                     dropped.push(left_out(k, &rs[v], &pl, item, why));
+                    if std::env::var("DDC_DIAG").is_ok() {
+                        eprintln!("DIAGF k={k} room {} faults={:?}", rs[v].idx, faults.iter().take(4).collect::<Vec<_>>());
+                    }
                     match item {
                         Item::Dev(i) => {
                             pl.devs.remove(i);
@@ -1585,6 +1592,9 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
         for v in 0..rs.len() {
             if !seen[v] && wired(rs[v].kind) {
                 dropped.push(format!("storey {k} room {} {:?} unpowered: no feed into it fits", rs[v].idx, rs[v].kind));
+                if std::env::var("DDC_DIAG").is_ok() {
+                    eprintln!("DIAGE k={k} room {} rect={:?} why={:?}", rs[v].idx, rs[v].rect, whyv[v].iter().take(12).collect::<Vec<_>>());
+                }
                 unserved += 1;
             }
         }
