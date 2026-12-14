@@ -203,3 +203,85 @@ fn icons_rasterise_at_exact_physical_sizes() {
         assert_eq!(m, 32, "{name}");
     }
 }
+
+/// Coverage of `img` mirrored inside its own ink box differs from itself by at most `tol` alpha
+/// steps per pixel on average: a plus or a cross whose arms differ by half a pixel fails.
+fn mirror_error(img: &ColorImage) -> f32 {
+    let [w, h] = img.size;
+    let a = |x: usize, y: usize| f32::from(img.pixels[y * w + x].a());
+    let ink: Vec<(usize, usize)> = (0..h).flat_map(|y| (0..w).map(move |x| (x, y))).filter(|&(x, y)| a(x, y) > 24.0).collect();
+    let (x0, x1) = (ink.iter().map(|p| p.0).min().unwrap(), ink.iter().map(|p| p.0).max().unwrap());
+    let (y0, y1) = (ink.iter().map(|p| p.1).min().unwrap(), ink.iter().map(|p| p.1).max().unwrap());
+    let mut err = 0.0;
+    for y in y0..=y1 {
+        for x in x0..=x1 {
+            err += (a(x, y) - a(x1 + x0 - x, y)).abs() + (a(x, y) - a(x, y1 + y0 - y)).abs();
+        }
+    }
+    err / ((x1 - x0 + 1) * (y1 - y0 + 1)) as f32
+}
+
+/// The plus and the close glyph are symmetric in every style and master, and the Lines and Solid
+/// ones sit on the canvas centre.
+#[test]
+fn plus_and_close_are_symmetric_and_centred() {
+    let mut bad = Vec::new();
+    for name in ["plus", "close"] {
+        for (dir, masters) in [
+            (Direction::Lines, &[16u32, 20, 24, 32][..]),
+            (Direction::LinesActive, &[16, 20, 24, 32][..]),
+            (Direction::Solid, &[16, 24, 32][..]),
+            (Direction::Ribbon, &[16, 20, 24][..]),
+        ] {
+            for &px in masters {
+                let img = rasterize_as(dir, name, px, Layer::All).unwrap();
+                let e = mirror_error(&img);
+                if e > 6.0 {
+                    bad.push(format!("{dir:?} {name}@{px}: mirror error {e:.1}"));
+                }
+                if dir.is_r() {
+                    let flip: Vec<u8> = img.pixels.iter().rev().map(|p| p.a()).collect();
+                    let same = img.pixels.iter().zip(&flip).all(|(p, f)| p.a().abs_diff(*f) <= 40);
+                    if !same {
+                        bad.push(format!("{dir:?} {name}@{px}: off the canvas centre"));
+                    }
+                }
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{bad:#?}");
+}
+
+/// A corner "+" or "x" modifier is a badge disc cut free of the base glyph, in every R file.
+#[test]
+fn corner_modifiers_are_badge_discs() {
+    let names = ["file-new", "drafting-new", "family-new", "group-add", "link-add", "family-cancel",
+        "group-delete", "level-delete", "rebar-delete"];
+    let mut bad = Vec::new();
+    for n in names {
+        for (dir, masters) in [(Direction::Lines, &[16u32, 20, 24, 32][..]), (Direction::Solid, &[16, 24, 32][..])] {
+            for &m in masters {
+                for dark in [false, true] {
+                    let s = svg_themed(dir, m, n, dark).unwrap_or_default();
+                    if !(s.contains("data-badge") && s.matches("<mask").count() == 2) {
+                        bad.push(format!("{dir:?} {n}@{m} dark={dark}"));
+                    }
+                }
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{bad:?}");
+}
+
+/// The AI composer's "attach" is a paper clip in every style; the roof-attach drawing of the
+/// wall command keeps its own name.
+#[test]
+fn attach_is_a_paper_clip_and_wall_attach_keeps_its_drawing() {
+    let lines = set("lines").unwrap().style();
+    assert_eq!(resolve_with(lines, "wall-attach", 24), (Direction::Lines, "wall-attach"));
+    assert_eq!(resolve_with(lines, "attach", 24), (Direction::Lines, "attach"));
+    for m in [16u32, 20, 24, 32] {
+        assert!(svg_themed(Direction::Lines, m, "attach", false).unwrap().contains("data-clip"), "{m}");
+        assert!(svg_themed(Direction::Lines, m, "wall-attach", false).is_some(), "{m}");
+    }
+}

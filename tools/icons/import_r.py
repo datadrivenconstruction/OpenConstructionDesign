@@ -4,7 +4,8 @@
 
 usage: python tools/icons/import_r.py <icons source dir> [<assets dir>]
 Styles: lines (outline), lines_active (outline plus accent body), solid_light, solid_dark.
-Control glyphs (chevrons, check) stay with the old set: widgets tint them as one ink."""
+Control glyphs (chevrons, check) stay with the old set: widgets tint them as one ink.
+Run tools/icons/polish_r.py afterwards (badge discs, centred plus and close, paper-clip attach)."""
 import json
 import shutil
 import sys

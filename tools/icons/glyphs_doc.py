@@ -943,7 +943,8 @@ def close(g):
 
 @icon("plus", "Plus")
 def plus(g):
-    return [("L", g.p(("M", 3.75, 11.75), ("H", 20.25))), ("L", g.p(("M", 11.75, 3.75), ("V", 20.25)))]
+    """Symmetric about 11.75 (a pixel centre at every master), so both arms match."""
+    return [("L", g.p(("M", 3.75, 11.75), ("H", 19.75))), ("L", g.p(("M", 11.75, 3.75), ("V", 19.75)))]
 
 
 @icon("attach", "Attach")

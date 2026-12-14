@@ -423,6 +423,9 @@ def render(name, fn, size):
                 core.W[size]
         badge = _badges(fn, size)
     body = _paint(base)
+    kinds = {r[1:].rpartition(":")[0] for r, _ in fn(G(24)) if r.startswith("b")} if badge else set()
+    if kinds and kinds <= set(DISC_MARK):
+        return _disc_badge(name, size, body, kinds.pop(), w)
     if badge:
         bw = core.W[size]
         cut = "".join(f'<path d="{d}" fill="{"#000" if k != "L" else "none"}" stroke="#000" '
@@ -434,6 +437,33 @@ def render(name, fn, size):
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" '
             f'viewBox="0 0 {size} {size}" fill="none" stroke-width="{fmt(w)}" '
             f'stroke-linecap="round" stroke-linejoin="round">' + "".join(body) + "</svg>\n")
+
+
+# Modifier marks drawn as a disc with the mark knocked out (canvas shows through in both themes).
+# Per master: disc centre, radius, mark half-length; 1 px mark on pixel centres, HALO gap ring.
+DISC_MARK = {"plus": "ok", "minus": "cut.strong", "x": "cut.strong"}
+DISC_AT = {24: (18.5, 5.5, 4.5, 2.5), 20: (15.5, 4.5, 3.4, 1.75), 16: (12.5, 3.5, 3.5, 1.5)}
+
+
+def _disc_badge(name, size, body, kind, w):
+    cx, cy, r, a = DISC_AT[size]
+    circ = lambda R: core.px_circ(cx - R, cy - R, cx + R, cy + R)  # noqa: E731
+    marks = {"plus": [f"M{fmt(cx - a)} {fmt(cy)}H{fmt(cx + a)}", f"M{fmt(cx)} {fmt(cy - a)}V{fmt(cy + a)}"],
+             "minus": [f"M{fmt(cx - a)} {fmt(cy)}H{fmt(cx + a)}"],
+             "x": [f"M{fmt(cx - a)} {fmt(cy - a)}L{fmt(cx + a)} {fmt(cy + a)}",
+                   f"M{fmt(cx + a)} {fmt(cy - a)}L{fmt(cx - a)} {fmt(cy + a)}"]}[kind]
+    rect = f'<rect width="{size}" height="{size}" fill="#fff"/>'
+    m = f'maskUnits="userSpaceOnUse" x="0" y="0" width="{size}" height="{size}"'
+    cut = (f'<mask id="r-{name}-{size}" {m}>{rect}'
+           f'<path d="{circ(r + core.HALO)}" fill="#000"/></mask>')
+    knock = (f'<mask id="k-{name}-{size}" {m}>{rect}'
+             + "".join(f'<path d="{d}" stroke="#000" stroke-width="1"/>' for d in marks) + "</mask>")
+    disc = (f'<g mask="url(#k-{name}-{size})"><path d="{circ(r)}" fill="{LIGHT[DISC_MARK[kind]]}" '
+            f'stroke="none"/></g>')
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" '
+            f'viewBox="0 0 {size} {size}" fill="none" stroke-width="{fmt(w)}" '
+            f'stroke-linecap="round" stroke-linejoin="round">{cut}{knock}'
+            f'<g mask="url(#r-{name}-{size})">' + "".join(body) + f"</g>{disc}</svg>\n")
 
 
 def _plain(fn):

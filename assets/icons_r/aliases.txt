@@ -15,5 +15,4 @@ link-reload=reload
 recent-bar=recent
 system-check=check-shield
 toposolid=topo
-wall-attach=attach
 wall-profile=profile
