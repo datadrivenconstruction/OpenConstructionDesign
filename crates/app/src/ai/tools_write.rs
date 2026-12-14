@@ -544,11 +544,13 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
             ring: ring(&o["ring"], "ring")?,
             slope: match &o["slope"] {
                 J::Null => None,
+                // a zero slope is a flat roof
                 v => Some(
                     v.as_f64()
-                        .filter(|x| x.is_finite())
-                        .ok_or("slope must be a number")?,
-                ),
+                        .filter(|x| (0.0..89.0).contains(x))
+                        .ok_or("slope must be degrees, 0 (flat) to below 89")?,
+                )
+                .filter(|s| *s > 0.0),
             },
             edges: vec![],
             vault: match &o["vault"] {

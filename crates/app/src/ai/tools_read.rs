@@ -282,7 +282,14 @@ fn list_types(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let items: Vec<J> = tables.iter().flat_map(|t| types_of(c, t)).collect();
     let mut o = out(c);
     o.put("total", &json!(items.len()));
-    o.list("types", &items);
+    let skip = a["offset"].as_u64().map_or(0, |n| n as usize).min(items.len());
+    let left = &items[skip..];
+    // the page leaves room for the line that names the next one
+    let cap = o.left().saturating_sub(120);
+    let n = o.list_capped("types", left, cap);
+    if n < left.len() {
+        o.put("next", &json!({"offset": skip + n}));
+    }
     Ok(o.finish().into())
 }
 

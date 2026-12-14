@@ -218,12 +218,6 @@ pub(super) fn settle_tags(
     let sh = sheet_of(&dr.marks);
     let (sc, mc, s) = dr.transforms[0];
     let tf = |p: (f64, f64)| [sc[0] + (p.0 - mc[0]) / s, sc[1] + (p.1 - mc[1]) / s];
-    eprintln!("PROBE_S {title} scale{scale} sc{sc:?} mc{mc:?} s{s}");
-    for (v, m) in &dr.marks {
-        if let Mark::Text { pos, h, rot, s: t, layer } = m {
-            eprintln!("PROBE_ST {t:?} L{layer} vp{v:?} h{h:.2} r{rot:.0} p[{:.2},{:.2}]", pos[0], pos[1]);
-        }
-    }
     let th = weights(standard, scale)?.tag;
     let st = &data()["standards"][standard];
     let (unit, sep) = (area_unit(ctx), text(st, "decimal"));
@@ -242,7 +236,6 @@ pub(super) fn settle_tags(
         };
         let at_c = |c: [f64; 2]| [c[0] - hw - wing, c[1] - hh, c[0] + hw + wing, c[1] + hh];
         let (head, at) = (tf(t.head), tf(t.anchor));
-        eprintln!("PROBE_TAG {lines:?} {:?} head{head:?} at{at:?} free{}", t.cat, sh.free(at_c(head), &placed));
         if sh.free(at_c(head), &placed) {
             placed.push(at_c(head));
             continue;
@@ -271,7 +264,6 @@ pub(super) fn settle_tags(
             continue;
         };
         let b = at_c(c);
-        eprintln!("PROBE_MOVE {lines:?} to{c:?}");
         placed.push(b);
         let off = [(c[0] - at[0]) * s, (c[1] - at[1]) * s];
         let leader = !(at[0] >= b[0] && at[0] <= b[2] && at[1] >= b[1] && at[1] <= b[3]);
