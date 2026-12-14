@@ -821,7 +821,9 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
             let stype = type_ref(c, o, "slab_type")?;
             let slope = match &o["slope"] {
                 J::Null => None,
-                v => Some(v.as_f64().filter(|x| x.is_finite()).ok_or("slope must be a number")?),
+                // a zero slope is a flat roof
+                v => Some(v.as_f64().filter(|x| (0.0..89.0).contains(x)).ok_or("slope must be degrees, 0 (flat) to below 89")?)
+                    .filter(|s| *s > 0.0),
             };
             let on_walls = super::scene_cmd::roof_offset_default(&c.ed.model, level, &stype, slope);
             NewElem::Roof {
