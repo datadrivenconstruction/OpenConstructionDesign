@@ -350,13 +350,14 @@ pub fn build_steel(params: &J, seed: u64) -> Result<(Frame, Vec<(&'static str, f
 }
 
 /// Whether the frame lands with a connection at every free node: `joints` all or none, or by
-/// default (auto) any frame at detail 2 or 3, so one call builds the frame with its joints.
+/// default (auto) any frame at detail 2 or 3 but a power line pylon, so one call builds the
+/// frame with its joints.
 pub fn joints(params: &J) -> Result<bool, GenError> {
     let a = Args::new(&PARAMS, params)?;
     Ok(match a.choice("joints") {
         "all" => true,
         "none" => false,
-        _ => a.count("detail") >= 2,
+        _ => a.choice("service") != "power_line" && a.count("detail") >= 2,
     })
 }
 

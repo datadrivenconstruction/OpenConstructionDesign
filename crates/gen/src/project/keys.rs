@@ -273,7 +273,10 @@ fn column_keys(l: &GLayout) -> Vec<String> {
         .collect()
 }
 
-fn storey_keys(s: &PStorey, pre: &str) -> StoreyKeys {
+/// Fixtures over the top stop of the lift: keyed by the building, as they move up with a storey added.
+const LIFT_HEAD: [&str; 2] = ["Lift Overrun", "Lift Machine"];
+
+fn storey_keys(s: &PStorey, pre: &str, building: &str) -> StoreyKeys {
     let l = &s.layout;
     let labels = room_labels(s);
     let walls = wall_keys(l, &labels);
@@ -288,7 +291,8 @@ fn storey_keys(s: &PStorey, pre: &str) -> StoreyKeys {
                 .or_else(|| f.wall.and_then(|w| wall_room(l, w)))
                 .map_or_else(|| "free".to_string(), |r| labels[r].clone());
             let item = format!("fx-{}-{}", slug(f.family), slug(f.ty));
-            fx.next(&format!("{}/{room}/{item}", pre))
+            let at = if LIFT_HEAD.contains(&f.family) { format!("{building}/lift-head") } else { pre.to_string() };
+            fx.next(&format!("{at}/{room}/{item}"))
         })
         .collect();
     let mut stairs = Count::default();
@@ -325,7 +329,7 @@ pub fn project_keys(p: &GProject, building: u32) -> ProjectKeys {
         .storeys
         .iter()
         .enumerate()
-        .map(|(k, s)| storey_keys(s, &format!("b{building}/s{:02}", k + 1)))
+        .map(|(k, s)| storey_keys(s, &format!("b{building}/s{:02}", k + 1), &format!("b{building}")))
         .collect();
     let mut keys = ProjectKeys {
         storeys,
