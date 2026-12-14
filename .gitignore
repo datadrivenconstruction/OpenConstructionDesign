@@ -14,3 +14,5 @@ tools/bigfile_bench/corpus.md
 
 # IFC4X3 schema (CC BY-ND 4.0): fetched by tools/fetch_ifc4x3_schema.py, never committed
 /crates/io/data/ifc/*.exp
+*.key
+*.pem
