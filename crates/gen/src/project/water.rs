@@ -608,6 +608,8 @@ fn drains_at(space: &mut Space<'_>, p: &GProject, k: usize, room: &Room, fx: &[u
     let sp_tee = join_min.max(2.0 * tee_c + gap);
     let sp_end = |dn: u32| join_min.max(tee_c + joint(dn, dn_c) + gap);
     let jog_min = |dn: u32| 2.0 * elbow(dn) + gap;
+    let mut why = [0usize; 7];
+    let mut zz = (0.0f64, z_min, z_max);
     for swap in [false, true] {
         // collector along u at v = line (swap: along v at u = line)
         let uv = |q: (f64, f64)| if swap { (q.1, q.0) } else { q };
@@ -663,6 +665,7 @@ fn drains_at(space: &mut Space<'_>, p: &GProject, k: usize, room: &Room, fx: &[u
                 }
             }
             if !ok {
+                why[0] += 1;
                 continue;
             }
             // the free feet, nearest the stack first, each at its own place along the line or
@@ -691,6 +694,7 @@ fn drains_at(space: &mut Space<'_>, p: &GProject, k: usize, room: &Room, fx: &[u
                 }
             }
             if !ok {
+                why[1] += 1;
                 continue;
             }
             plan.sort_by(|x, y| x.2.total_cmp(&y.2));
@@ -710,6 +714,7 @@ fn drains_at(space: &mut Space<'_>, p: &GProject, k: usize, room: &Room, fx: &[u
                 plan[i].2 - plan[i - 1].2 >= end - 1e-9
             });
             if !ok {
+                why[2] += 1;
                 continue;
             }
             let to_xy = |a: f64, b: f64| if swap { cl.f.p(b, a) } else { cl.f.p(a, b) };
@@ -720,6 +725,8 @@ fn drains_at(space: &mut Space<'_>, p: &GProject, k: usize, room: &Room, fx: &[u
             let rise_max = plan.iter().map(|q| sc * (leg0 + (q.2 - a_s)) + sb(feet[q.0].dn) * run_b(q)).fold(0.0, f64::max);
             let z0 = z_max - rise_max;
             if z0 < z_min {
+                why[3] += 1;
+                zz.0 = rise_max;
                 continue;
             }
             let zc = |a: f64| z0 + sc * (leg0 + (a - a_s));
@@ -778,13 +785,18 @@ fn drains_at(space: &mut Space<'_>, p: &GProject, k: usize, room: &Room, fx: &[u
                 len <= n.branch_len(feet[q.0].dn)
             };
             if short && !plan.iter().zip(&runs[1..]).all(|(q, r)| within(q, r)) {
+                why[4] += 1;
                 continue;
             }
             if space.try_add(&runs, gap) {
                 let du: f64 = feet.iter().map(|f| f.du).sum();
                 return Some((runs, z0, links, du, feet.iter().any(|f| f.wc)));
             }
+            why[5] += 1;
         }
+    }
+    if std::env::var("DDC_DIAG").is_ok() && feet.iter().any(|f| f.wc) {
+        eprintln!("DIAG drains k={k} room={} short={short} off={waste_off} why(near,free,space,zmin,short,clash)={why:?} rise/zmin/zmax={zz:?} e={e} clear={:?} stack={:?} feet={:?}", room.idx, room.clear, cl.stack(), feet.iter().map(|f| (f.uv, f.dn, f.c.dir)).collect::<Vec<_>>());
     }
     None
 }
@@ -1020,6 +1032,9 @@ pub(crate) fn plumb(spec: &ProjectSpec, p: &mut GProject) -> usize {
                 }
             }
             let Some((ci, _, fresh, _)) = best else {
+                if std::env::var("DDC_DIAG").is_ok() {
+                    eprintln!("DIAG room k={k} idx={} no cluster", room.idx);
+                }
                 unserved += total;
                 continue;
             };
@@ -1033,6 +1048,9 @@ pub(crate) fn plumb(spec: &ProjectSpec, p: &mut GProject) -> usize {
                 None => ci,
             };
             let d = design_room(&mut space, p, k, room, fx, &clusters[ci], &pk);
+            if std::env::var("DDC_DIAG").is_ok() && d.served < total {
+                eprintln!("DIAG room k={k} idx={} {:?} served {}/{} fx={:?} stack={:?} links={:?}", room.idx, room.kind, d.served, total, fx.iter().map(|&i| p.storeys[k].layout.fixtures[i].family).collect::<Vec<_>>(), clusters[ci].stack(), d.links);
+            }
             unserved += total - d.served;
             if d.served == 0 {
                 continue;
@@ -1328,7 +1346,11 @@ fn risers_and_mains(p: &GProject, space: &mut Space<'_>, used: &[&Cluster], kf: 
         .iter()
         .filter_map(|c| c.joins.iter().filter_map(|j| j.stack_z).reduce(f64::min))
         .collect();
-    if let Some(r) = comb(space, SvcSys::Sanitary, &drain_feet, under_drain(), Some(kf), &|q| q, &foot) {
+    let rr = comb(space, SvcSys::Sanitary, &drain_feet, under_drain(), Some(kf), &|q| q, &foot);
+    if std::env::var("DDC_DIAG").is_ok() {
+        eprintln!("DIAG comb drain feet={} ok={} foot={foot:?} feet={:?}", drain_feet.len(), rr.is_some(), drain_feet.iter().map(|f| f.0).collect::<Vec<_>>());
+    }
+    if let Some(r) = rr {
         // join each stack bottom to its branch: the branch starts at (x, y, z_top); extend the
         // stack down from its lowest join to there
         for (cl, top) in used.iter().filter(|c| c.joins.iter().any(|j| j.stack_z.is_some())).zip(&tops) {
