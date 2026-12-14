@@ -308,7 +308,7 @@
   ],
   "stage": "M1",
   "group": "datum",
-  "priority": 3
+  "priority": 2
  },
  {
   "id": "arch.grid",
@@ -322,7 +322,7 @@
   ],
   "stage": "Mx",
   "group": "datum",
-  "priority": 3
+  "priority": 2
  },
  {
   "id": "arch.refplane",
