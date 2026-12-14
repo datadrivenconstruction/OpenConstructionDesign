@@ -25,5 +25,8 @@
  "elem.roof.mansard_h": "ब्रेक ऊँचाई",
  "elem.roof.mansard_deg": "ऊपरी ढलान",
  "elem.roof.depth": "गहराई",
- "elem.roof.rise": "उठान"
+ "elem.roof.rise": "उठान",
+ "elem.roof.edit_footprint": "फ़ुटप्रिंट संपादित करें",
+ "elem.roof.edit_footprint_tip": "इस छत की रूपरेखा संपादित करें: हर किनारा अपना ढलान और छज्जा रखता है। 'हो गया' इसे एक पूर्ववत चरण में लागू करता है।",
+ "elem.roof.edit_footprint_off": "एक्सट्रूज़न छत का फ़ुटप्रिंट नहीं होता: उसकी प्रोफ़ाइल संपादित करें"
 }

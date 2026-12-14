@@ -25,5 +25,8 @@
  "elem.roof.mansard_h": "Taitekorkeus",
  "elem.roof.mansard_deg": "Yläkaltevuus",
  "elem.roof.depth": "Syvyys",
- "elem.roof.rise": "Nousu"
+ "elem.roof.rise": "Nousu",
+ "elem.roof.edit_footprint": "Muokkaa ääriviivaa",
+ "elem.roof.edit_footprint_tip": "Muokkaa tämän katon ääriviivaa: jokainen reuna säilyttää kaltevuutensa ja räystäänsä. Valmis käyttää sen yhtenä kumousaskeleena.",
+ "elem.roof.edit_footprint_off": "Pursotetulla katolla ei ole ääriviivaa: muokkaa sen profiilia"
 }

@@ -25,5 +25,8 @@
  "elem.roof.mansard_h": "Knickhöhe",
  "elem.roof.mansard_deg": "Obere Neigung",
  "elem.roof.depth": "Tiefe",
- "elem.roof.rise": "Anstieg"
+ "elem.roof.rise": "Anstieg",
+ "elem.roof.edit_footprint": "Grundriss bearbeiten",
+ "elem.roof.edit_footprint_tip": "Umriss dieses Dachs bearbeiten: Jede Kante behält Neigung und Überstand. Fertig übernimmt ihn in einem Rückgängig-Schritt.",
+ "elem.roof.edit_footprint_off": "Ein Extrusionsdach hat keinen Grundriss: Bearbeiten Sie sein Profil"
 }

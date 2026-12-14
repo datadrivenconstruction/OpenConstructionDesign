@@ -25,5 +25,8 @@
  "elem.roof.mansard_h": "Taas ng break",
  "elem.roof.mansard_deg": "Itaas na slope",
  "elem.roof.depth": "Lalim",
- "elem.roof.rise": "Pagtaas"
+ "elem.roof.rise": "Pagtaas",
+ "elem.roof.edit_footprint": "I-edit ang footprint",
+ "elem.roof.edit_footprint_tip": "I-edit ang balangkas ng bubong na ito: pinananatili ng bawat gilid ang dalisdis at ambi nito. Inilalapat ito ng Tapos sa isang hakbang ng undo.",
+ "elem.roof.edit_footprint_off": "Walang footprint ang bubong na extrusion: i-edit ang profile nito"
 }

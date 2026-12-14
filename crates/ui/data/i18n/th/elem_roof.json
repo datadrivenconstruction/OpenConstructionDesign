@@ -25,5 +25,8 @@
  "elem.roof.mansard_h": "ความสูงจุดหักมุม",
  "elem.roof.mansard_deg": "ความลาดด้านบน",
  "elem.roof.depth": "ความลึก",
- "elem.roof.rise": "ระดับยก"
+ "elem.roof.rise": "ระดับยก",
+ "elem.roof.edit_footprint": "แก้ไขรูปรอบหลังคา",
+ "elem.roof.edit_footprint_tip": "แก้ไขเส้นรอบของหลังคานี้: ทุกขอบคงความชันและชายคาเดิม เสร็จสิ้นจะใช้ในการย้อนกลับขั้นเดียว",
+ "elem.roof.edit_footprint_off": "หลังคาแบบอัดรีดไม่มีรูปรอบ: ให้แก้ไขโปรไฟล์แทน"
 }

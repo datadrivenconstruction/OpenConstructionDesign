@@ -25,5 +25,8 @@
  "elem.roof.mansard_h": "Altezza di rottura",
  "elem.roof.mansard_deg": "Falda superiore",
  "elem.roof.depth": "Profondità",
- "elem.roof.rise": "Salita"
+ "elem.roof.rise": "Salita",
+ "elem.roof.edit_footprint": "Modifica perimetro",
+ "elem.roof.edit_footprint_tip": "Modifica il perimetro di questo tetto: ogni bordo mantiene pendenza e sporto. Fine lo applica in un solo annullamento.",
+ "elem.roof.edit_footprint_off": "Un tetto per estrusione non ha perimetro: modificane il profilo"
 }

@@ -25,5 +25,8 @@
  "elem.roof.mansard_h": "Brydehøjde",
  "elem.roof.mansard_deg": "Øvre hældning",
  "elem.roof.depth": "Dybde",
- "elem.roof.rise": "Stigning"
+ "elem.roof.rise": "Stigning",
+ "elem.roof.edit_footprint": "Rediger omrids",
+ "elem.roof.edit_footprint_tip": "Rediger dette tags omrids: hver kant beholder hældning og udhæng. Færdig anvender det i ét fortryd-trin.",
+ "elem.roof.edit_footprint_off": "Et ekstruderet tag har intet omrids: rediger profilet"
 }

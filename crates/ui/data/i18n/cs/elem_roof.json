@@ -25,5 +25,8 @@
  "elem.roof.mansard_h": "Výška zlomu",
  "elem.roof.mansard_deg": "Horní sklon",
  "elem.roof.depth": "Hloubka",
- "elem.roof.rise": "Stoupání"
+ "elem.roof.rise": "Stoupání",
+ "elem.roof.edit_footprint": "Upravit půdorys",
+ "elem.roof.edit_footprint_tip": "Upravit obrys této střechy: každá hrana si ponechá sklon a přesah. Hotovo jej použije jedním krokem zpět.",
+ "elem.roof.edit_footprint_off": "Vytažená střecha nemá půdorys: upravte její profil"
 }

@@ -25,5 +25,8 @@
  "elem.roof.mansard_h": "Break height",
  "elem.roof.mansard_deg": "Upper slope",
  "elem.roof.depth": "Depth",
- "elem.roof.rise": "Rise"
+ "elem.roof.rise": "Rise",
+ "elem.roof.edit_footprint": "Edit footprint",
+ "elem.roof.edit_footprint_tip": "Edit the outline of this roof: each edge keeps its slope and overhang. Done applies it in one undo step.",
+ "elem.roof.edit_footprint_off": "A roof by extrusion has no footprint: edit its profile instead"
 }

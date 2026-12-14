@@ -25,5 +25,8 @@
  "elem.roof.mansard_h": "Visina loma",
  "elem.roof.mansard_deg": "Gornji nagib",
  "elem.roof.depth": "Dubina",
- "elem.roof.rise": "Uspon"
+ "elem.roof.rise": "Uspon",
+ "elem.roof.edit_footprint": "Uredi obris",
+ "elem.roof.edit_footprint_tip": "Uredi obris ovog krova: svaki rub zadržava nagib i strehu. Gotovo ga primjenjuje u jednom koraku poništavanja.",
+ "elem.roof.edit_footprint_off": "Krov ekstruzijom nema obris: uredite njegov profil"
 }

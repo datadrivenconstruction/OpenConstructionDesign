@@ -25,5 +25,8 @@
  "elem.roof.mansard_h": "Altura de quiebro",
  "elem.roof.mansard_deg": "Pendiente superior",
  "elem.roof.depth": "Profundidad",
- "elem.roof.rise": "Elevación"
+ "elem.roof.rise": "Elevación",
+ "elem.roof.edit_footprint": "Editar contorno",
+ "elem.roof.edit_footprint_tip": "Editar el contorno de esta cubierta: cada borde conserva su pendiente y vuelo. Listo lo aplica en un paso de deshacer.",
+ "elem.roof.edit_footprint_off": "Una cubierta por extrusión no tiene contorno: edite su perfil"
 }

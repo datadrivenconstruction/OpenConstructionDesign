@@ -25,5 +25,8 @@
  "elem.roof.mansard_h": "Murdekõrgus",
  "elem.roof.mansard_deg": "Ülemine kalle",
  "elem.roof.depth": "Sügavus",
- "elem.roof.rise": "Tõus"
+ "elem.roof.rise": "Tõus",
+ "elem.roof.edit_footprint": "Muuda kontuuri",
+ "elem.roof.edit_footprint_tip": "Muuda selle katuse kontuuri: iga serv säilitab kalde ja räästa. Valmis rakendab selle ühe tagasivõtmise sammuna.",
+ "elem.roof.edit_footprint_off": "Väljatõmmatud katusel pole kontuuri: muuda selle profiili"
 }

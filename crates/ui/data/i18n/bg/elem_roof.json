@@ -25,5 +25,8 @@
  "elem.roof.mansard_h": "Височина на пречупването",
  "elem.roof.mansard_deg": "Горен наклон",
  "elem.roof.depth": "Дълбочина",
- "elem.roof.rise": "Издигане"
+ "elem.roof.rise": "Издигане",
+ "elem.roof.edit_footprint": "Редактиране на контура",
+ "elem.roof.edit_footprint_tip": "Редактиране на контура на покрива: всеки ръб запазва наклона и стрехата си. Готово го прилага с една стъпка за отмяна.",
+ "elem.roof.edit_footprint_off": "Покрив чрез екструзия няма контур: редактирайте профила му"
 }

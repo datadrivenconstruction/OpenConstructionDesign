@@ -25,5 +25,8 @@
  "elem.roof.mansard_h": "Ύψος θραύσης",
  "elem.roof.mansard_deg": "Άνω κλίση",
  "elem.roof.depth": "Βάθος",
- "elem.roof.rise": "Ανύψωση"
+ "elem.roof.rise": "Ανύψωση",
+ "elem.roof.edit_footprint": "Επεξεργασία περιγράμματος",
+ "elem.roof.edit_footprint_tip": "Επεξεργασία του περιγράμματος της στέγης: κάθε άκρη κρατά κλίση και προεξοχή. Το Τέλος το εφαρμόζει σε ένα βήμα αναίρεσης.",
+ "elem.roof.edit_footprint_off": "Στέγη με εξώθηση δεν έχει περίγραμμα: επεξεργαστείτε το προφίλ της"
 }

@@ -25,5 +25,8 @@
  "elem.roof.mansard_h": "Висота перелому",
  "elem.roof.mansard_deg": "Верхній нахил",
  "elem.roof.depth": "Глибина",
- "elem.roof.rise": "Підйом"
+ "elem.roof.rise": "Підйом",
+ "elem.roof.edit_footprint": "Змінити контур",
+ "elem.roof.edit_footprint_tip": "Змінити контур цього даху: кожне ребро зберігає ухил і звис. «Готово» застосовує його одним кроком скасування.",
+ "elem.roof.edit_footprint_off": "Дах видавлюванням не має контуру: змініть його профіль"
 }

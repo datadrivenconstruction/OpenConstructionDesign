@@ -25,5 +25,8 @@
  "elem.roof.mansard_h": "ارتفاع الكسر",
  "elem.roof.mansard_deg": "الميل العلوي",
  "elem.roof.depth": "العمق",
- "elem.roof.rise": "الارتفاع"
+ "elem.roof.rise": "الارتفاع",
+ "elem.roof.edit_footprint": "تحرير المخطط",
+ "elem.roof.edit_footprint_tip": "تحرير محيط هذا السقف: تحتفظ كل حافة بميلها وبروزها. «تم» يطبّقه في خطوة تراجع واحدة.",
+ "elem.roof.edit_footprint_off": "السقف المبثوق ليس له مخطط: حرّر مقطعه بدلاً من ذلك"
 }

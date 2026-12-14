@@ -25,5 +25,8 @@
  "elem.roof.mansard_h": "Үзүлүү бийиктиги",
  "elem.roof.mansard_deg": "Үстүнкү жантайыш",
  "elem.roof.depth": "Тереңдик",
- "elem.roof.rise": "Көтөрүлүш"
+ "elem.roof.rise": "Көтөрүлүш",
+ "elem.roof.edit_footprint": "Контурду түзөтүү",
+ "elem.roof.edit_footprint_tip": "Бул чатырдын контурун түзөтүү: ар бир кыры жантаюусун жана чыгыңкысын сактайт. «Даяр» аны бир артка кайтаруу кадамы менен колдонот.",
+ "elem.roof.edit_footprint_off": "Созулган чатырдын контуру жок: анын профилин түзөтүңүз"
 }

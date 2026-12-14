@@ -94,6 +94,8 @@ pub struct SketchMode {
     /// Roof: whether a curve defines slope and its angle, by curve index.
     pub defines: Vec<bool>,
     pub slope_deg: f64,
+    /// Roof opened for a footprint edit: the slope each edge had, by curve index (degrees).
+    pub edge_slopes: Vec<Option<f64>>,
     pub issues: Vec<SketchIssue>,
     pub error: Option<String>,
     /// Capture radius in world units.
@@ -136,6 +138,7 @@ impl SketchMode {
             rise: 0.0,
             defines: vec![],
             slope_deg: 30.0,
+            edge_slopes: vec![],
             issues: vec![],
             error: None,
             radius: 0.2,
@@ -566,7 +569,9 @@ impl SketchMode {
                     let s = self.defines.get(src).copied().unwrap_or(true);
                     for p in pts {
                         ring.push((p.x, p.y));
-                        slopes.push(s.then_some(self.slope_deg));
+                        // an edge of the opened roof keeps its own slope
+                        let own = self.edge_slopes.get(src).copied().flatten();
+                        slopes.push(s.then_some(own.unwrap_or(self.slope_deg)));
                     }
                 }
                 let arrow = self.arrow.filter(|_| plane.is_some());
@@ -704,11 +709,44 @@ pub fn begin(ed: &mut Editor, host: SketchHost) {
                 .unwrap_or_default();
             SketchMode::from_ring(host, &ring)
         }
+        (None, SketchHost::Roof(id)) => roof_footprint(ed, id).unwrap_or_else(|| SketchMode::new(host, None)),
         (None, _) => SketchMode::new(host, None),
     };
     m.radius = ed.tool.radius.max(1e-3);
     m.linked = ed.model.boundary_links(host).unwrap_or_default();
     ed.sketch = Some(m);
+}
+
+/// Footprint edit of an existing roof: its outline, each edge marked as sloped or gable with
+/// its own slope; `None` for a roof by extrusion (no footprint).
+fn roof_footprint(ed: &Editor, id: i64) -> Option<SketchMode> {
+    let spec = ed.model.roof(id).ok()?;
+    let mut arrow = None;
+    let (ring, slopes) = match spec.kind {
+        RoofKind::Footprint { ring, slopes, .. } => (ring, slopes),
+        RoofKind::Arrow { ring, tail, head, rise } => {
+            arrow = Some((v2(tail.0, tail.1), v2(head.0, head.1), rise));
+            let n = ring.len();
+            (ring, vec![None; n])
+        }
+        RoofKind::Extrusion { .. } => return None,
+    };
+    if ring.len() < 3 {
+        return None;
+    }
+    let pts: Vec<V2> = ring.iter().map(|&(x, y)| v2(x, y)).collect();
+    let mut m = SketchMode::from_ring(SketchHost::Roof(id), &pts);
+    m.defines = (0..pts.len()).map(|i| slopes.get(i).copied().flatten().is_some()).collect();
+    m.edge_slopes = (0..pts.len()).map(|i| slopes.get(i).copied().flatten()).collect();
+    if let Some(s) = m.edge_slopes.iter().flatten().next() {
+        m.slope_deg = *s;
+    }
+    if let Some((t, h, rise)) = arrow {
+        m.arrow = Some((t, h));
+        m.rise = rise;
+    }
+    m.revalidate();
+    Some(m)
 }
 
 /// Host of an opening with id 0: the level element whose plan covers the outline center.
@@ -1254,6 +1292,69 @@ pub fn demo(app: &mut crate::shell::EditorApp, id: &str) -> Option<Result<(), St
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn existing_roof_footprint_opens_as_it_is_and_keeps_each_edge_slope_and_overhang() {
+        let mut ed = Editor::new_as_app().unwrap();
+        let st = ed
+            .model
+            .add_slab_type("r", &[ddc_model::LayerSpec { material: "roofing".into(), thickness: 0.25 }])
+            .unwrap();
+        let ring = vec![(0.0, 0.0), (12.0, 0.0), (12.0, 8.0), (0.0, 8.0)];
+        let slopes = vec![Some(30.0), None, Some(45.0), None];
+        let roof = ed
+            .model
+            .add_roof(&ddc_model::RoofSpec {
+                level: ed.level,
+                slab_type: st,
+                offset: 3.0,
+                overhang: 0.3,
+                fascia: 0.0,
+                kind: RoofKind::Footprint { ring: ring.clone(), slopes: slopes.clone(), mansard: None },
+            })
+            .unwrap();
+        ed.model.set_roof_edge_overhangs(roof, &[Some(0.6), None, None, None]).unwrap();
+        ed.reload().unwrap();
+        begin(&mut ed, SketchHost::Roof(roof));
+        let m = ed.sketch.as_mut().expect("sketch open");
+        assert_eq!(m.sketch.curves.len(), 4, "the outline of the roof, not an empty sketch");
+        assert_eq!(m.defines, vec![true, false, true, false]);
+        // stretch the roof to 18 m: every point right of the middle moves 6 m
+        for c in &mut m.sketch.curves {
+            if let SketchCurve::Line { a, b } = c {
+                for p in [a, b] {
+                    if p.x > 6.0 {
+                        p.x += 6.0;
+                    }
+                }
+            }
+        }
+        m.revalidate();
+        finish_now(&mut ed);
+        assert!(ed.sketch.is_none(), "{:?}", ed.status);
+        let RoofKind::Footprint { ring: got, slopes: s2, .. } = ed.model.roof(roof).unwrap().kind else {
+            panic!("still a footprint roof")
+        };
+        assert!(got.iter().any(|p| (p.0 - 18.0).abs() < 1e-9), "{got:?}");
+        // edge by where it lies: south 30 degrees with 0.6 m eave, north 45, east and west gables
+        let eaves = ed.model.roof_edge_overhangs(roof).unwrap();
+        let n = got.len();
+        let mut seen = 0;
+        for i in 0..n {
+            let (p, q) = (got[i], got[(i + 1) % n]);
+            let want = match () {
+                _ if p.1.abs() < 1e-9 && q.1.abs() < 1e-9 => (Some(30.0), Some(0.6)),
+                _ if (p.1 - 8.0).abs() < 1e-9 && (q.1 - 8.0).abs() < 1e-9 => (Some(45.0), None),
+                _ => (None, None),
+            };
+            assert_eq!((s2[i], eaves[i]), want, "edge {i} {p:?}-{q:?} of {got:?}");
+            seen += 1;
+        }
+        assert_eq!(seen, 4);
+        ed.undo();
+        let RoofKind::Footprint { ring: back, .. } = ed.model.roof(roof).unwrap().kind else { panic!() };
+        assert_eq!(back, ring, "one undo step");
+    }
 
     #[test]
     fn draw_closed_rectangle_with_line_chain_then_finish_is_one_undo() {

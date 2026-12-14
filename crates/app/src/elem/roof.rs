@@ -295,6 +295,17 @@ fn shape(ui: &mut egui::Ui, ed: &mut Editor, id: i64) {
     if let Some((f, v)) = pending {
         commit_field(ed, id, f, v);
     }
+    // the outline of the roof as it is, each edge keeping its own slope and overhang
+    let footprint = !matches!(spec.kind, ddc_model::RoofKind::Extrusion { .. });
+    let tip = tr(if footprint { "elem.roof.edit_footprint_tip" } else { "elem.roof.edit_footprint_off" }, &[]);
+    let edit = ui
+        .add_enabled(footprint, egui::Button::new(tr("elem.roof.edit_footprint", &[])))
+        .on_hover_text(tip.clone())
+        .on_disabled_hover_text(tip)
+        .clicked();
+    if edit {
+        crate::sketch_mode::begin(ed, ddc_model::SketchHost::Roof(id));
+    }
 }
 
 /// One form field as one undo step; a refusal reaches the status line.

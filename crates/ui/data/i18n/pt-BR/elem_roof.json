@@ -25,5 +25,8 @@
  "elem.roof.mansard_h": "Altura da quebra",
  "elem.roof.mansard_deg": "Vertente superior",
  "elem.roof.depth": "Profundidade",
- "elem.roof.rise": "Elevação"
+ "elem.roof.rise": "Elevação",
+ "elem.roof.edit_footprint": "Editar contorno",
+ "elem.roof.edit_footprint_tip": "Editar o contorno deste telhado: cada aresta mantém a inclinação e o beiral. Concluir aplica em um passo de desfazer.",
+ "elem.roof.edit_footprint_off": "Um telhado por extrusão não tem contorno: edite o perfil"
 }

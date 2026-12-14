@@ -25,5 +25,8 @@
  "elem.roof.mansard_h": "ٹوٹنے کی اونچائی",
  "elem.roof.mansard_deg": "بالائی ڈھلوان",
  "elem.roof.depth": "گہرائی",
- "elem.roof.rise": "چڑھاؤ"
+ "elem.roof.rise": "چڑھاؤ",
+ "elem.roof.edit_footprint": "خاکہ ترمیم کریں",
+ "elem.roof.edit_footprint_tip": "اس چھت کا خاکہ ترمیم کریں: ہر کنارہ اپنی ڈھلان اور چھجا رکھتا ہے۔ 'ہو گیا' اسے ایک واپسی قدم میں لاگو کرتا ہے۔",
+ "elem.roof.edit_footprint_off": "ایکسٹروژن چھت کا خاکہ نہیں ہوتا: اس کا پروفائل ترمیم کریں"
 }

@@ -25,5 +25,8 @@
  "elem.roof.mansard_h": "折れ点の高さ",
  "elem.roof.mansard_deg": "上部勾配",
  "elem.roof.depth": "奥行き",
- "elem.roof.rise": "立ち上がり"
+ "elem.roof.rise": "立ち上がり",
+ "elem.roof.edit_footprint": "外形を編集",
+ "elem.roof.edit_footprint_tip": "この屋根の外形を編集します。各辺は勾配と軒の出を保ちます。完了で1回の元に戻す操作として適用します。",
+ "elem.roof.edit_footprint_off": "押し出し屋根には外形がありません。断面を編集してください"
 }

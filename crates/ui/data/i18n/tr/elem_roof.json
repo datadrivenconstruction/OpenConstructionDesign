@@ -25,5 +25,8 @@
  "elem.roof.mansard_h": "Kırılma yüksekliği",
  "elem.roof.mansard_deg": "Üst eğim",
  "elem.roof.depth": "Derinlik",
- "elem.roof.rise": "Yükseliş"
+ "elem.roof.rise": "Yükseliş",
+ "elem.roof.edit_footprint": "Taban çizgisini düzenle",
+ "elem.roof.edit_footprint_tip": "Bu çatının dış hattını düzenle: her kenar eğimini ve saçak çıkıntısını korur. Bitti tek geri alma adımıyla uygular.",
+ "elem.roof.edit_footprint_off": "Ekstrüzyon çatının taban çizgisi yoktur: profilini düzenleyin"
 }

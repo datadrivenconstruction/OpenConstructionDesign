@@ -25,5 +25,8 @@
  "elem.roof.mansard_h": "Törésmagasság",
  "elem.roof.mansard_deg": "Felső lejtés",
  "elem.roof.depth": "Mélység",
- "elem.roof.rise": "Emelkedés"
+ "elem.roof.rise": "Emelkedés",
+ "elem.roof.edit_footprint": "Alaprajz szerkesztése",
+ "elem.roof.edit_footprint_tip": "A tető körvonalának szerkesztése: minden él megtartja hajlását és túlnyúlását. A Kész egy visszavonási lépésben alkalmazza.",
+ "elem.roof.edit_footprint_off": "Kihúzott tetőnek nincs alaprajza: a profilját szerkessze"
 }

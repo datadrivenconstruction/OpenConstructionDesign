@@ -25,5 +25,8 @@
  "elem.roof.mansard_h": "꺾임 높이",
  "elem.roof.mansard_deg": "상부 경사",
  "elem.roof.depth": "깊이",
- "elem.roof.rise": "상승"
+ "elem.roof.rise": "상승",
+ "elem.roof.edit_footprint": "평면 윤곽 편집",
+ "elem.roof.edit_footprint_tip": "이 지붕의 윤곽을 편집합니다. 각 모서리는 경사와 처마 길이를 유지합니다. 완료하면 실행 취소 한 번으로 적용됩니다.",
+ "elem.roof.edit_footprint_off": "돌출 지붕에는 평면 윤곽이 없습니다. 단면을 편집하세요"
 }

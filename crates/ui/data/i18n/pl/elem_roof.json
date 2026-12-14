@@ -25,5 +25,8 @@
  "elem.roof.mansard_h": "Wysokość załamania",
  "elem.roof.mansard_deg": "Górny spadek",
  "elem.roof.depth": "Głębokość",
- "elem.roof.rise": "Wzniesienie"
+ "elem.roof.rise": "Wzniesienie",
+ "elem.roof.edit_footprint": "Edytuj obrys",
+ "elem.roof.edit_footprint_tip": "Edytuj obrys tego dachu: każda krawędź zachowuje spadek i okap. Gotowe zapisuje go jednym krokiem cofania.",
+ "elem.roof.edit_footprint_off": "Dach z wyciągnięcia nie ma obrysu: edytuj jego profil"
 }
