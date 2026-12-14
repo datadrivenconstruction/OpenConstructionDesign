@@ -243,7 +243,7 @@ pub fn rich_tooltip_reason(
 /// once within `TIP_REPEAT_S` of the previous one), faded in over `TIP_FADE_S`, `TIP_GAP` from
 /// the anchor and never over it. Also shown for a disabled anchor.
 fn show_tip(resp: &egui::Response, th: &Theme, body: impl FnOnce(&mut Ui)) {
-    use crate::ctx_tips::{tip_delay, tip_rect, TIP_FADE_S};
+    use crate::ctx_tips::{tip_delay, tip_rect_dir, TIP_FADE_S};
     let ctx = &resp.ctx;
     let now = ctx.input(|i| i.time);
     let start_key = resp.id.with("ddc.tip.start");
@@ -269,7 +269,7 @@ fn show_tip(resp: &egui::Response, th: &Theme, body: impl FnOnce(&mut Ui)) {
     let size = ctx
         .memory(|m| m.area_rect(id))
         .map_or(egui::vec2(layout::TOOLTIP_W / 2.0, 32.0), |r| r.size());
-    let at = tip_rect(resp.rect, size, ctx.screen_rect());
+    let at = tip_rect_dir(resp.rect, size, ctx.screen_rect(), crate::i18n::rtl());
     let t = ctx.animate_bool_with_time(id.with("fade"), true, if th.reduced_motion { 0.0 } else { TIP_FADE_S });
     egui::Area::new(id)
         .order(egui::Order::Tooltip)

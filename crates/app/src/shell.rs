@@ -28,6 +28,7 @@ pub mod clash_win;
 pub mod dock_ui;
 pub mod fold;
 pub mod panel_fold;
+pub mod qat;
 pub mod pane_focus;
 pub mod drawing_kit;
 pub mod drawing_win;

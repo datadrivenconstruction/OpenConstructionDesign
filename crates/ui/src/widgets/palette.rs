@@ -661,6 +661,22 @@ mod tests {
         }
     }
 
+    /// The title bar field opens this palette: typing a command's name finds it first, in the
+    /// interface language, for the commands of the quick access toolbar.
+    #[test]
+    fn the_title_search_finds_toolbar_commands_in_english_and_russian() {
+        let r = Registry::builtin();
+        for lang in [crate::Lang::En, crate::Lang::Ru] {
+            let c = Catalog::new(lang);
+            for id in ["file.save", "edit.undo", "edit.redo", "edit.select_all", "arch.wall"] {
+                let mut p = Palette::default();
+                p.query = c.t(&format!("cmd.{id}"));
+                assert!(!p.query.starts_with("cmd."), "{lang:?} {id}: no text");
+                assert_eq!(p.items(&r, &c).first(), Some(&Item::Cmd(id.into())), "{lang:?} {id}");
+            }
+        }
+    }
+
     #[test]
     fn dead_commands_are_not_rows() {
         let (r, c) = (Registry::builtin(), Catalog::new(crate::Lang::Ru));

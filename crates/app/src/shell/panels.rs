@@ -147,23 +147,14 @@ impl EditorApp {
             }
         });
         widgets::vdivider(ui, &self.sh.theme, 24.0);
-        let (u, r) = (self.ed.can_undo(), self.ed.can_redo());
-        // right click on an arrow opens the step list (History window): any step is a click away
-        for (id, on) in [("edit.undo", u), ("edit.redo", r)] {
-            let resp = self.icon_cmd_resp(ui, id, false, on);
-            if resp.clicked() {
-                fire.push(id.into());
-            } else if resp.secondary_clicked() {
-                fire.push("app.history".into());
-            }
-        }
-        // search in the middle, work-mode group at the right; the group never covers the search
-        let left_end = ui.cursor().left();
-        let mode = self.mode_text();
         // the Help icon takes the bar's right end; the work-mode group ends before it
         let help_w = self.sh.theme.d().control + 4.0 + ddc_ui::theme::space::XS;
         let mut bar = full;
         bar.max.x -= help_w;
+        self.quick_access(ui, bar, fire);
+        // search in the middle, work-mode group at the right; the group never covers the search
+        let left_end = ui.cursor().left();
+        let mode = self.mode_text();
         let fit = self.title_fit(ui, &mode, bar, left_end);
         self.sh.ribbon.host_search = fit.search.is_some();
         let th = &self.sh.theme;

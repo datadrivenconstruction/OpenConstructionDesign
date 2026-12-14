@@ -223,6 +223,17 @@ pub struct TitleFit {
     pub search: Option<Rect>,
 }
 
+/// Width the search field asks for in a title bar `bar` wide.
+pub fn search_pref(bar: Rect) -> f32 {
+    (bar.width() * 0.3).clamp(SEARCH_MIN, SEARCH_MAX)
+}
+
+/// Where the left-hand tools of the title bar must end to leave the centred search field its
+/// place: its left edge less the gap.
+pub fn search_room_end(bar: Rect) -> f32 {
+    bar.center().x - search_pref(bar) / 2.0 - space::LG
+}
+
 /// Places the centred search field and the right-hand group. `widths` are the group widths for
 /// [`Fit::Full`], [`Fit::Mid`], [`Fit::Icons`]; `left_end` is where the menus end. The group
 /// drops labels first; only then does the search move left and shrink. They never overlap.
@@ -234,7 +245,7 @@ pub fn title_fit(
     search_h: f32,
 ) -> TitleFit {
     let gap = space::LG;
-    let pref = (bar.width() * 0.3).clamp(SEARCH_MIN, SEARCH_MAX);
+    let pref = search_pref(bar);
     let centred = Rect::from_center_size(bar.center(), vec2(pref, search_h));
     let lo = left_end + gap;
     let stages = [Fit::Full, Fit::Mid, Fit::Icons];

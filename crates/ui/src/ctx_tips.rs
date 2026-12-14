@@ -27,13 +27,20 @@ pub fn tip_delay(last_hidden: Option<f64>, now: f64) -> f64 {
 /// Where a tooltip of `size` goes: `TIP_GAP` below `anchor`, above when there is no room,
 /// kept inside `screen`; never overlaps the anchor.
 pub fn tip_rect(anchor: egui::Rect, size: egui::Vec2, screen: egui::Rect) -> egui::Rect {
+    tip_rect_dir(anchor, size, screen, false)
+}
+
+/// [`tip_rect`] for either reading direction: in right-to-left text the tooltip hangs from the
+/// anchor's right edge and grows toward the middle of the window.
+pub fn tip_rect_dir(anchor: egui::Rect, size: egui::Vec2, screen: egui::Rect, rtl: bool) -> egui::Rect {
     let below = anchor.bottom() + TIP_GAP;
     let y = if below + size.y <= screen.bottom() || anchor.top() - TIP_GAP - size.y < screen.top() {
         below
     } else {
         anchor.top() - TIP_GAP - size.y
     };
-    let x = anchor.left().min(screen.right() - size.x).max(screen.left());
+    let from = if rtl { anchor.right() - size.x } else { anchor.left() };
+    let x = from.min(screen.right() - size.x).max(screen.left());
     egui::Rect::from_min_size(egui::pos2(x, y), size)
 }
 
@@ -177,6 +184,23 @@ mod tests {
         assert_eq!(tip_delay(Some(9.5), 10.0), 0.0);
         assert_eq!(tip_delay(Some(9.0), 10.0), 0.0);
         assert_eq!(tip_delay(Some(8.9), 10.0), 0.5);
+    }
+
+    #[test]
+    fn tooltip_hangs_from_the_start_edge_in_both_directions() {
+        let screen = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(800.0, 600.0));
+        let size = egui::vec2(200.0, 40.0);
+        let a = egui::Rect::from_min_size(egui::pos2(400.0, 100.0), egui::vec2(60.0, 24.0));
+        assert_eq!(tip_rect_dir(a, size, screen, false).left(), a.left());
+        assert_eq!(tip_rect_dir(a, size, screen, true).right(), a.right());
+        // at the screen edges both stay on screen and off the anchor
+        for x in [0.0, 5.0, 740.0, 790.0] {
+            let a = egui::Rect::from_min_size(egui::pos2(x, 300.0), egui::vec2(24.0, 24.0));
+            for rtl in [false, true] {
+                let t = tip_rect_dir(a, size, screen, rtl);
+                assert!(screen.contains_rect(t) && !t.intersects(a), "{a:?} {t:?} {rtl}");
+            }
+        }
     }
 
     #[test]
