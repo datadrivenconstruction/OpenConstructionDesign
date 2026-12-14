@@ -515,9 +515,19 @@ fn place(
 #[derive(Clone, Debug, Default)]
 pub struct SplitState {
     last: HashMap<String, String>,
+    /// Commands whose caret lists the project's types (wall, door, window) even without variants.
+    pub typed: std::collections::HashSet<String>,
 }
 
 impl SplitState {
+    /// A state whose `ids` list types in their caret menu.
+    pub fn with_typed(ids: &[&str]) -> Self {
+        Self { typed: ids.iter().map(|s| s.to_string()).collect(), ..Self::default() }
+    }
+    /// The button has a caret: it has variants or lists types.
+    pub fn is_split(&self, id: &str, variants: &[String]) -> bool {
+        !variants.is_empty() || self.typed.contains(id)
+    }
     /// Command the main part runs: the remembered variant while it is still offered, else the
     /// parent itself.
     pub fn current<'a>(&'a self, parent: &'a str, variants: &[String]) -> &'a str {

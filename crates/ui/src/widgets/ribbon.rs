@@ -43,6 +43,12 @@ pub struct Ribbon {
     pub trailing_w: f32,
     /// Where that room was laid out this frame, for the host to draw into.
     pub trailing: Option<Rect>,
+    /// Types the caret menu of a typed command (wall, door, window) lists, filled by the host.
+    pub types: HashMap<String, Vec<TypeChoice>>,
+    /// Command whose type list was open last frame: the host refreshes `types` for it.
+    pub want_types: Option<String>,
+    /// A type picked in a caret menu: (command, type id); the host takes it after the command ran.
+    pub picked_type: Option<(String, i64)>,
     tips: KeyTips,
     /// Commands of a tab that its band folded into a drop-down or the overflow menu last frame.
     folded: Option<(String, HashSet<String>)>,
@@ -206,7 +212,10 @@ impl Default for Ribbon {
             blocked: Default::default(),
             context: None,
             prev_tab: None,
-            split: SplitState::default(),
+            split: SplitState::with_typed(TYPED),
+            types: HashMap::new(),
+            want_types: None,
+            picked_type: None,
             tab_order: Vec::new(),
             trailing_w: 0.0,
             host_search: false,
@@ -350,7 +359,7 @@ fn build_groups_in<'a>(
                 let label = short_label_in(cat, lang, show);
                 let words: Vec<String> = label.split_whitespace().map(str::to_string).collect();
                 let ww: Vec<f32> = words.iter().map(|w| tw(w, false)).collect();
-                let mut wrap = rl::wrap2(&ww, space(false), !c.variants.is_empty(), m);
+                let mut wrap = rl::wrap2(&ww, space(false), split.is_split(&c.id, &c.variants), m);
                 // a button is as wide as its caption: nothing is cut; a ribbon that is too
                 // narrow collapses groups instead (see `rl::layout_by`)
                 wrap.w = wrap.w.max(0.0);
@@ -384,7 +393,7 @@ fn build_groups_in<'a>(
                     .priority
                     .unwrap_or_else(|| e.size.default_priority())
                     .clamp(1, 9),
-                split: !e.cmd.variants.is_empty(),
+                split: split.is_split(&e.cmd.id, &e.cmd.variants),
                 label_w: tw(&e.label, false),
                 large_w: e.wrap.w,
             })
@@ -430,6 +439,44 @@ enum TipKey {
     Esc,
     Char(char),
 }
+
+/// How a type of the caret menu looks: layer bands (colour, thickness) of a wall type, an RGBA
+/// thumbnail of a door or window type, or nothing (the row is text only).
+#[derive(Clone, Debug)]
+pub enum Look {
+    Layers(Vec<(Color32, f32)>),
+    Thumb { key: String, px: u32, rgba: std::sync::Arc<Vec<u8>> },
+    Text,
+}
+
+/// One type of a typed command's caret menu.
+#[derive(Clone, Debug)]
+pub struct TypeChoice {
+    pub id: i64,
+    pub name: String,
+    /// Muted size line: `300 mm · 3 layers`, `900 x 2100`.
+    pub detail: String,
+    pub look: Look,
+    /// The type the next placed element takes.
+    pub current: bool,
+}
+
+/// The type section of one caret menu.
+#[derive(Default)]
+struct TypeMenu {
+    on: bool,
+    cmd: String,
+    caption: String,
+    none: String,
+    items: Vec<TypeChoice>,
+}
+
+/// Commands whose caret menu lists the project's types.
+pub const TYPED: &[&str] = &["arch.wall", "arch.door", "arch.window"];
+const TYPE_ROW_H: f32 = 40.0;
+const SWATCH_W: f32 = 44.0;
+const SWATCH_H: f32 = 26.0;
+const THUMB_PX: f32 = 32.0;
 
 /// A row of a caret, group or overflow menu.
 struct Row {
@@ -1166,7 +1213,7 @@ impl Ribbon {
             };
             let cmds: Vec<&Command> = rest.iter().map(|e| e.cmd).collect();
             let (rows, heads) = self.rows_with_heads(cat, reg, &cmds, active);
-            out = self.menu(&resp, th, icons, rows, &heads).or(out);
+            out = self.menu(&resp, th, icons, rows, &heads, &TypeMenu::default()).or(out);
         }
         out
     }
@@ -1222,6 +1269,21 @@ impl Ribbon {
             .collect()
     }
 
+    /// Type section of the caret menu of `cmd`; off for a command that lists no types.
+    fn type_menu(&self, cat: &Catalog, cmd: &str) -> TypeMenu {
+        if !self.split.typed.contains(cmd) {
+            return TypeMenu::default();
+        }
+        let kind = cmd.rsplit('.').next().unwrap_or(cmd);
+        TypeMenu {
+            on: true,
+            cmd: cmd.to_string(),
+            caption: cat.t(&format!("ribbon.types.{kind}")),
+            none: cat.t("ribbon.types.none"),
+            items: self.types.get(cmd).cloned().unwrap_or_default(),
+        }
+    }
+
     /// Drop-down menu under `resp`; returns the picked command and remembers split picks.
     /// `heads` puts a caption over the row at that index (the kinds of one tool).
     fn menu(
@@ -1231,8 +1293,10 @@ impl Ribbon {
         icons: &mut IconCache,
         rows: Vec<Row>,
         heads: &[(usize, String)],
+        ty: &TypeMenu,
     ) -> Option<String> {
         let mut out = None;
+        let mut tpick = None;
         let rtl = self.rtl;
         let split = &mut self.split;
         // a list taller than the room under the button wraps into columns: a shifted-up menu
@@ -1245,6 +1309,7 @@ impl Ribbon {
         // a column is as wide as its longest row, within the screen; a longer name is cut
         let screen_w = resp.ctx.screen_rect().width();
         let need = rows.iter().map(|r| row_need(&resp.ctx, th, r)).fold(k::MENU_W, f32::max);
+        let need = ty.items.iter().map(|t| type_need(&resp.ctx, th, t)).fold(need, f32::max);
         let col_w = need.min(((screen_w - 32.0) / cols as f32).max(k::MENU_W)).round();
         let mut draw = |ui: &mut Ui, start: usize, chunk: &[Row]| {
             for (i, r) in chunk.iter().enumerate() {
@@ -1271,26 +1336,42 @@ impl Ribbon {
                 }
             }
         };
-        egui::Popup::menu(resp).show(|ui| {
-            ui.set_min_width(col_w);
-            ui.spacing_mut().item_spacing.y = 0.0;
-            if cols == 1 {
-                ui.set_max_width(col_w);
-                draw(ui, 0, &rows);
-                return;
-            }
-            let chunks: Vec<(usize, &[Row])> = rows.chunks(per_col).enumerate().collect();
-            ui.horizontal_top(|ui| {
-                // right to left: the first column is the right one
-                let order: Vec<&(usize, &[Row])> = if rtl { chunks.iter().rev().collect() } else { chunks.iter().collect() };
-                for (n, chunk) in order {
-                    ui.vertical(|ui| {
-                        ui.set_width(col_w);
-                        draw(ui, n * per_col, chunk);
+        let open = egui::Popup::menu(resp)
+            .show(|ui| {
+                ui.set_min_width(col_w);
+                ui.spacing_mut().item_spacing.y = 0.0;
+                if cols == 1 {
+                    ui.set_max_width(col_w);
+                    draw(ui, 0, &rows);
+                } else {
+                    let chunks: Vec<(usize, &[Row])> = rows.chunks(per_col).enumerate().collect();
+                    ui.horizontal_top(|ui| {
+                        // right to left: the first column is the right one
+                        let order: Vec<&(usize, &[Row])> =
+                            if rtl { chunks.iter().rev().collect() } else { chunks.iter().collect() };
+                        for (n, chunk) in order {
+                            ui.vertical(|ui| {
+                                ui.set_width(col_w);
+                                draw(ui, n * per_col, chunk);
+                            });
+                        }
                     });
                 }
-            });
-        });
+                if ty.on {
+                    tpick = type_section(ui, th, ty, col_w, rtl);
+                    if tpick.is_some() {
+                        ui.close();
+                    }
+                }
+            })
+            .is_some();
+        if open && ty.on {
+            self.want_types = Some(ty.cmd.clone());
+        }
+        if let Some(id) = tpick {
+            self.picked_type = Some((ty.cmd.clone(), id));
+            out = Some(ty.cmd.clone());
+        }
         out
     }
 
@@ -1310,7 +1391,7 @@ impl Ribbon {
         tip: Option<&str>,
     ) -> Option<String> {
         let mut out = None;
-        let split = !e.cmd.variants.is_empty();
+        let split = self.split.is_split(&e.cmd.id, &e.cmd.variants);
         let live = self.enabled(reg, &e.show.id);
         let on = active.is_some_and(|a| {
             SplitState::menu(&e.cmd.id, &e.cmd.variants)
@@ -1505,7 +1586,8 @@ impl Ribbon {
                 super::rich_tooltip(c, th, &cat.t("ribbon.split_tip"), "", "")
             };
             let rows = self.rows_of(cat, reg, e.cmd, active);
-            out = self.menu(&c, th, icons, rows, &[]).or(out);
+            let ty = self.type_menu(cat, &e.cmd.id);
+            out = self.menu(&c, th, icons, rows, &[], &ty).or(out);
         }
         out
     }
@@ -1579,7 +1661,7 @@ impl Ribbon {
         };
         let cmds: Vec<&Command> = g.entries.iter().map(|e| e.cmd).chain(g.launcher).collect();
         let (rows, heads) = self.rows_with_heads(cat, reg, &cmds, active);
-        self.menu(&resp, th, icons, rows, &heads)
+        self.menu(&resp, th, icons, rows, &heads, &TypeMenu::default())
     }
 
     /// Group settings launcher: a small corner arrow at the right end of the title row.
@@ -1822,6 +1904,118 @@ fn row_need(ctx: &egui::Context, th: &Theme, r: &Row) -> f32 {
         super::keycaps_width(&ctx.layer_painter(egui::LayerId::background()), th, &r.keys) + 12.0
     };
     6.0 + k::MEDIUM_ICON + 8.0 + label + keys + 8.0
+}
+
+/// Width a type row needs: preview, name and the size line.
+fn type_need(ctx: &egui::Context, th: &Theme, t: &TypeChoice) -> f32 {
+    let w = |s: &str, role: Role| {
+        ctx.fonts(|f| f.layout_no_wrap(crate::rtl::display(s).into_owned(), th.font(role), Color32::PLACEHOLDER).size().x)
+    };
+    let pw = match t.look {
+        Look::Layers(_) => SWATCH_W + 8.0,
+        Look::Thumb { .. } => THUMB_PX + 8.0,
+        Look::Text => 0.0,
+    };
+    6.0 + pw + w(&t.name, Role::Body) + 12.0 + w(&t.detail, Role::Caption) + 8.0
+}
+
+/// Caption, then one row per type with its preview; a project without types says so.
+fn type_section(ui: &mut Ui, th: &Theme, ty: &TypeMenu, w: f32, rtl: bool) -> Option<i64> {
+    let ink = th.c("text.secondary");
+    ui.add_space(space::XS);
+    ui.separator();
+    let note: [(&String, Role, bool); 2] = [(&ty.caption, Role::Caption, true), (&ty.none, Role::Small, ty.items.is_empty())];
+    for (text, role, show) in note {
+        if !show {
+            continue;
+        }
+        let g = ui.painter().layout_no_wrap(crate::rtl::display(text).into_owned(), th.font(role), ink);
+        let (cap, _) = ui.allocate_exact_size(vec2(w.max(g.size().x + 16.0), g.size().y + 2.0 * space::XS), Sense::hover());
+        let x = if rtl { cap.right() - 8.0 - g.size().x } else { cap.left() + 8.0 };
+        ui.painter().galley(pos2(x, cap.top() + space::XS), g, ink);
+    }
+    let mut out = None;
+    for t in &ty.items {
+        let r = type_row(ui, th, t, w, rtl);
+        note_rect(ui.ctx(), &format!("{}#type{}", ty.cmd, t.id), r.rect);
+        if r.clicked() {
+            out = Some(t.id);
+        }
+    }
+    out
+}
+
+fn type_row(ui: &mut Ui, th: &Theme, t: &TypeChoice, w: f32, rtl: bool) -> egui::Response {
+    let h = if matches!(t.look, Look::Text) { k::ROW_H + 4.0 } else { TYPE_ROW_H };
+    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width().max(w), h), Sense::click());
+    let name = a11y_label(&format!("{}, {}", t.name, t.detail), "", None);
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, name.as_str()));
+    let fade_t = fade(ui, th, resp.id, resp.hovered());
+    let p = ui.painter();
+    if fade_t > 0.0 {
+        p.rect_filled(rect, th.radius("sm"), th.hover_fill().gamma_multiply(fade_t));
+    }
+    let text_c = if t.current { th.c("accent") } else { th.c("text.primary") };
+    let (pw, ph) = match t.look {
+        Look::Layers(_) => (SWATCH_W, SWATCH_H),
+        Look::Thumb { .. } => (THUMB_PX, THUMB_PX),
+        Look::Text => (0.0, 0.0),
+    };
+    let pr = mirror(
+        rtl,
+        rect,
+        Rect::from_min_size(pos2(rect.left() + 6.0, (rect.center().y - ph / 2.0).round()), vec2(pw, ph)),
+    );
+    match &t.look {
+        Look::Layers(bands) => paint_swatch(p, th, pr, bands),
+        Look::Thumb { key, px, rgba } if rgba.len() == (*px as usize).pow(2) * 4 => {
+            let tex = type_texture(ui.ctx(), key, *px, rgba);
+            let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
+            p.image(tex.id(), pr, uv, Color32::WHITE); // design-lint: data (identity image tint)
+        }
+        Look::Thumb { .. } | Look::Text => {}
+    }
+    let detail_c = th.c("text.secondary");
+    let dg = p.layout_no_wrap(crate::rtl::display(&t.detail).into_owned(), th.font(Role::Caption), detail_c);
+    let dw = dg.size().x;
+    let dx = if rtl { rect.left() + 6.0 } else { rect.right() - 6.0 - dw };
+    p.galley(pos2(dx, rect.center().y - dg.size().y / 2.0), dg, detail_c);
+    let lead = if pw > 0.0 { 6.0 + pw + 8.0 } else { 8.0 };
+    let room = rect.width() - lead - dw - 12.0 - 6.0;
+    let x = if rtl { rect.right() - lead } else { rect.left() + lead };
+    fit_text(p, pos2(x, rect.center().y), start_align(rtl), &t.name, &th.font(Role::Body), text_c, room);
+    super::rich_tooltip(resp, th, &t.name, &t.detail, "")
+}
+
+/// Layer bands side by side on paper, widths in proportion to the thicknesses; a type without
+/// layers draws an outline only.
+fn paint_swatch(p: &egui::Painter, th: &Theme, r: Rect, bands: &[(Color32, f32)]) {
+    p.rect_filled(r, th.radius("sm"), th.c("canvas.paper"));
+    let total: f32 = bands.iter().map(|b| b.1.max(0.0)).sum();
+    if total > 0.0 {
+        let inner = r.shrink(3.0);
+        let mut x = inner.left();
+        for (c, t) in bands {
+            let bw = t.max(0.0) / total * inner.width();
+            p.rect_filled(Rect::from_min_size(pos2(x, inner.top()), vec2(bw, inner.height())), 0.0, *c);
+            x += bw;
+        }
+    }
+    p.rect_stroke(r, th.radius("sm"), Stroke::new(1.0, th.c("text.secondary")), StrokeKind::Inside);
+}
+
+/// Texture of a type thumbnail, loaded once per key.
+fn type_texture(ctx: &egui::Context, key: &str, px: u32, rgba: &[u8]) -> egui::TextureHandle {
+    type Cache = HashMap<String, egui::TextureHandle>;
+    let id = egui::Id::new("ribbon.type.thumbs");
+    if let Some(t) = ctx.data_mut(|d| d.get_temp_mut_or_default::<Cache>(id).get(key).cloned()) {
+        return t;
+    }
+    let n = px as usize;
+    let img = egui::ColorImage::from_rgba_unmultiplied([n, n], rgba);
+    let t = ctx.load_texture(format!("ribbon.type.{key}"), img, egui::TextureOptions::LINEAR);
+    ctx.data_mut(|d| d.get_temp_mut_or_default::<Cache>(id).insert(key.to_string(), t.clone()));
+    t
 }
 
 fn menu_row(
@@ -2940,6 +3134,188 @@ mod tests {
                     }
                 }
             });
+        }
+    }
+
+    /// Wall, door and window have a caret that lists the project's types; at 1366 in four
+    /// languages the three large buttons keep their captions and the caret under them, side by
+    /// side without touching.
+    #[test]
+    fn typed_split_buttons_fit_at_1366_in_four_languages() {
+        for lang in [Lang::En, Lang::De, Lang::Ru, Lang::Ar] {
+            each_layout(lang, &mut |tab, w, draws, _ins, lay| {
+                if tab != "arch" || w != 1366.0 {
+                    return;
+                }
+                let gi = draws.iter().position(|d| d.entries.iter().any(|e| e.cmd.id == "arch.wall")).unwrap();
+                let g = &lay.groups[gi];
+                let mut rects: Vec<(String, Rect)> = vec![];
+                for p in &g.items {
+                    let e = &draws[gi].entries[p.item];
+                    if TYPED.contains(&e.cmd.id.as_str()) {
+                        assert_eq!(p.size, Size::Large, "{lang:?} {}", e.cmd.id);
+                        assert!(p.rect.width() >= e.wrap.w - 0.5, "{lang:?} {}: caption and caret need {}", e.cmd.id, e.wrap.w);
+                    }
+                    rects.push((e.cmd.id.clone(), p.rect));
+                }
+                for (i, (a, ra)) in rects.iter().enumerate() {
+                    for (b, rb) in &rects[i + 1..] {
+                        assert!(!ra.shrink(0.5).intersects(*rb), "{lang:?}: {a} overlaps {b}");
+                    }
+                }
+            });
+        }
+        let reg = Registry::builtin();
+        for id in TYPED {
+            let c = reg.get(id).unwrap();
+            assert!(Ribbon::default().split.is_split(&c.id, &c.variants), "{id} has a caret");
+        }
+    }
+
+    /// The caret menu of a typed command lists its types with a thumbnail; a pick returns the
+    /// command and the type.
+    #[test]
+    fn typed_caret_menu_shows_thumbnails_and_returns_the_pick() {
+        use std::sync::Arc;
+        let ctx = egui::Context::default();
+        let _ = crate::theme::install_fonts(&ctx);
+        let _ = ctx.run(egui::RawInput::default(), |_| {});
+        let reg = Registry::builtin();
+        let cat = Catalog::new(Lang::En);
+        let th = Theme::new(crate::Mode::Light, crate::Density::Comfortable);
+        let mut icons = IconCache::default();
+        let mut r = Ribbon::default();
+        r.types.insert(
+            "arch.door".into(),
+            vec![TypeChoice {
+                id: 7,
+                name: "Door Single: 900 x 2100".into(),
+                detail: "900 x 2100".into(),
+                look: Look::Thumb { key: "test.door7".into(), px: 8, rgba: Arc::new(vec![200; 8 * 8 * 4]) },
+                current: false,
+            }],
+        );
+        let screen = Rect::from_min_size(pos2(0.0, 0.0), vec2(1366.0, 768.0));
+        let mut frame = |ctx: &egui::Context, r: &mut Ribbon, events: Vec<egui::Event>| {
+            let mut picked = None;
+            ctx.run(egui::RawInput { screen_rect: Some(screen), events, ..Default::default() }, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    picked = r.show(ui, &th, &cat, &reg, &mut icons, None).or(picked.take());
+                });
+            });
+            picked
+        };
+        let button = |pos: Pos2, pressed: bool| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: Default::default(),
+        };
+        for _ in 0..3 {
+            frame(&ctx, &mut r, vec![]);
+        }
+        let b = button_rect(&ctx, "arch.door").expect("door button");
+        let at = pos2(b.center().x, b.top() + k::LABEL_TOP + 1.5 * k::LINE_H);
+        frame(&ctx, &mut r, vec![egui::Event::PointerMoved(at)]);
+        frame(&ctx, &mut r, vec![button(at, true)]);
+        frame(&ctx, &mut r, vec![button(at, false)]);
+        for _ in 0..4 {
+            frame(&ctx, &mut r, vec![]);
+        }
+        assert_eq!(r.want_types.as_deref(), Some("arch.door"), "the door caret menu is open");
+        let row = button_rect(&ctx, "arch.door#type7").expect("the door type row is drawn");
+        let cache = ctx.data(|d| d.get_temp::<HashMap<String, egui::TextureHandle>>(egui::Id::new("ribbon.type.thumbs")));
+        assert!(cache.is_some_and(|c| c.contains_key("test.door7")), "the door thumbnail is a texture");
+        let at = row.center();
+        frame(&ctx, &mut r, vec![egui::Event::PointerMoved(at)]);
+        frame(&ctx, &mut r, vec![button(at, true)]);
+        let picked = frame(&ctx, &mut r, vec![button(at, false)]);
+        assert_eq!(r.picked_type, Some(("arch.door".to_string(), 7)));
+        assert_eq!(picked.as_deref(), Some("arch.door"));
+    }
+
+    /// Wall swatch: bands in proportion to the layer thicknesses, in the given colours.
+    #[test]
+    fn wall_swatch_draws_layer_bands_in_proportion() {
+        fn walk(s: &egui::Shape, out: &mut Vec<(Color32, f32)>) {
+            match s {
+                egui::Shape::Vec(v) => v.iter().for_each(|x| walk(x, out)),
+                egui::Shape::Rect(r) => out.push((r.fill, r.rect.width())),
+                _ => {}
+            }
+        }
+        let ctx = egui::Context::default();
+        let th = Theme::new(crate::Mode::Light, crate::Density::Comfortable);
+        let (c1, c2) = (Color32::from_rgb(11, 22, 33), Color32::from_rgb(44, 55, 66));
+        let out = ctx.run(Default::default(), |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                let r = Rect::from_min_size(pos2(10.0, 10.0), vec2(SWATCH_W, SWATCH_H));
+                paint_swatch(ui.painter(), &th, r, &[(c1, 1.0), (c2, 3.0)]);
+            });
+        });
+        let mut bands: Vec<(Color32, f32)> = vec![];
+        out.shapes.iter().for_each(|s| walk(&s.shape, &mut bands));
+        let w1 = bands.iter().find(|b| b.0 == c1).expect("first layer").1;
+        let w2 = bands.iter().find(|b| b.0 == c2).expect("second layer").1;
+        assert!((w2 / w1 - 3.0).abs() < 0.01, "{w1} {w2}");
+    }
+
+    /// Hover card of the main tools: the command's name, its one-line description and its keys,
+    /// from the catalog texts, in English, German and Russian.
+    #[test]
+    fn hover_card_shows_title_description_and_keys() {
+        fn texts(s: &egui::Shape, out: &mut Vec<String>) {
+            match s {
+                egui::Shape::Vec(v) => v.iter().for_each(|x| texts(x, out)),
+                egui::Shape::Text(t) => out.push(t.galley.text().to_string()),
+                _ => {}
+            }
+        }
+        let reg = Registry::builtin();
+        let th = Theme::new(crate::Mode::Light, crate::Density::Comfortable);
+        let screen = Rect::from_min_size(pos2(0.0, 0.0), vec2(1366.0, 768.0));
+        for lang in [Lang::En, Lang::De, Lang::Ru] {
+            let cat = Catalog::new(lang);
+            for id in TYPED {
+                let c = reg.get(id).unwrap();
+                let title = cat.t(&c.label_key());
+                let dk = format!("{}.desc", c.label_key());
+                let desc = cat.t(&dk);
+                let keys = c.mnemonic.clone().expect("a mnemonic");
+                assert_ne!(desc, dk, "{lang:?} {id}: no description");
+                assert_ne!(desc, title, "{lang:?} {id}: the description repeats the title");
+                let ctx = egui::Context::default();
+                let _ = crate::theme::install_fonts(&ctx);
+                let _ = ctx.run(egui::RawInput::default(), |_| {});
+                let mut r = Ribbon::default();
+                let mut icons = IconCache::default();
+                let mut frame = |t: f64, events: Vec<egui::Event>| {
+                    ctx.run(
+                        egui::RawInput { screen_rect: Some(screen), time: Some(t), events, ..Default::default() },
+                        |ctx| {
+                            egui::CentralPanel::default().show(ctx, |ui| {
+                                r.show(ui, &th, &cat, &reg, &mut icons, None);
+                            });
+                        },
+                    )
+                };
+                for i in 0..3 {
+                    frame(f64::from(i) * 0.1, vec![]);
+                }
+                let b = button_rect(&ctx, id).expect("button");
+                let at = pos2(b.center().x, b.top() + 8.0);
+                frame(0.4, vec![egui::Event::PointerMoved(at)]);
+                let mut all = vec![];
+                for i in 0..8 {
+                    let out = frame(0.5 + f64::from(i) * 0.3, vec![]);
+                    all.clear();
+                    out.shapes.iter().for_each(|s| texts(&s.shape, &mut all));
+                }
+                let has = |needle: &str| all.iter().any(|t| t.contains(needle));
+                assert!(has(&title), "{lang:?} {id}: title {title:?} in {all:?}");
+                assert!(has(&desc), "{lang:?} {id}: description in {all:?}");
+                assert!(has(&keys), "{lang:?} {id}: keys {keys:?} in {all:?}");
+            }
         }
     }
 
