@@ -944,7 +944,8 @@ def close(g):
 @icon("plus", "Plus")
 def plus(g):
     """Symmetric about 11.75 (a pixel centre at every master), so both arms match."""
-    return [("L", g.p(("M", 3.75, 11.75), ("H", 19.75))), ("L", g.p(("M", 11.75, 3.75), ("V", 19.75)))]
+    e = V(19.75, 16.75, 12.5)  # the 16 master snaps 19.75 a pixel long
+    return [("L", g.p(("M", 3.75, 11.75), ("H", e))), ("L", g.p(("M", 11.75, 3.75), ("V", e)))]
 
 
 @icon("attach", "Attach")

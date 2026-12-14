@@ -204,48 +204,77 @@ fn icons_rasterise_at_exact_physical_sizes() {
     }
 }
 
-/// Coverage of `img` mirrored inside its own ink box differs from itself by at most `tol` alpha
-/// steps per pixel on average: a plus or a cross whose arms differ by half a pixel fails.
-fn mirror_error(img: &ColorImage) -> f32 {
-    let [w, h] = img.size;
-    let a = |x: usize, y: usize| f32::from(img.pixels[y * w + x].a());
-    let ink: Vec<(usize, usize)> = (0..h).flat_map(|y| (0..w).map(move |x| (x, y))).filter(|&(x, y)| a(x, y) > 24.0).collect();
-    let (x0, x1) = (ink.iter().map(|p| p.0).min().unwrap(), ink.iter().map(|p| p.0).max().unwrap());
-    let (y0, y1) = (ink.iter().map(|p| p.1).min().unwrap(), ink.iter().map(|p| p.1).max().unwrap());
-    let mut err = 0.0;
-    for y in y0..=y1 {
-        for x in x0..=x1 {
-            err += (a(x, y) - a(x1 + x0 - x, y)).abs() + (a(x, y) - a(x, y1 + y0 - y)).abs();
+/// Stroke points of the path data of `svg` (commands M L l H V only).
+fn path_points(svg: &str) -> Vec<(f32, f32)> {
+    let mut out = Vec::new();
+    for d in svg.split("d=\"").skip(1) {
+        let d = &d[..d.find('"').unwrap()];
+        let mut toks: Vec<String> = Vec::new();
+        for c in d.chars() {
+            if c.is_ascii_alphabetic() {
+                toks.push(c.to_string());
+                toks.push(String::new());
+            } else if c == ' ' || c == ',' || (c == '-' && !toks.last().is_some_and(|t| t.is_empty())) {
+                toks.push(if c == '-' { "-".into() } else { String::new() });
+            } else {
+                toks.last_mut().unwrap().push(c);
+            }
+        }
+        let toks: Vec<&str> = toks.iter().map(|t| t.as_str()).filter(|t| !t.is_empty()).collect();
+        let (mut x, mut y, mut k) = (0f32, 0f32, 0usize);
+        let num = |k: &mut usize| -> f32 {
+            *k += 1;
+            toks[*k - 1].parse().unwrap()
+        };
+        while k < toks.len() {
+            let op = toks[k];
+            k += 1;
+            match op {
+                "M" | "L" => (x, y) = (num(&mut k), num(&mut k)),
+                "l" => (x, y) = (x + num(&mut k), y + num(&mut k)),
+                "H" => x = num(&mut k),
+                "V" => y = num(&mut k),
+                o => panic!("path command {o}"),
+            }
+            out.push((x, y));
         }
     }
-    err / ((x1 - x0 + 1) * (y1 - y0 + 1)) as f32
+    out
 }
 
-/// The plus and the close glyph are symmetric in every style and master, and the Lines and Solid
-/// ones sit on the canvas centre.
+/// The plus and close glyph: every stroke end has its mirror about the glyph centre, which is
+/// the canvas centre in Lines and Solid (the drawn crosses had arms half a pixel apart).
 #[test]
 fn plus_and_close_are_symmetric_and_centred() {
     let mut bad = Vec::new();
     for name in ["plus", "close"] {
-        for (dir, masters) in [
-            (Direction::Lines, &[16u32, 20, 24, 32][..]),
-            (Direction::LinesActive, &[16, 20, 24, 32][..]),
-            (Direction::Solid, &[16, 24, 32][..]),
-            (Direction::Ribbon, &[16, 20, 24][..]),
-        ] {
-            for &px in masters {
-                let img = rasterize_as(dir, name, px, Layer::All).unwrap();
-                let e = mirror_error(&img);
-                if e > 6.0 {
-                    bad.push(format!("{dir:?} {name}@{px}: mirror error {e:.1}"));
+        let mut files: Vec<(String, u32, &str)> = Vec::new();
+        for (dir, masters) in [(Direction::Lines, &[16u32, 20, 24, 32][..]), (Direction::Solid, &[16, 24, 32][..])] {
+            for &m in masters {
+                for dark in [false, true] {
+                    files.push((format!("{dir:?} dark={dark}"), m, svg_themed(dir, m, name, dark).unwrap()));
                 }
-                if dir.is_r() {
-                    let flip: Vec<u8> = img.pixels.iter().rev().map(|p| p.a()).collect();
-                    let same = img.pixels.iter().zip(&flip).all(|(p, f)| p.a().abs_diff(*f) <= 40);
-                    if !same {
-                        bad.push(format!("{dir:?} {name}@{px}: off the canvas centre"));
-                    }
-                }
+            }
+        }
+        for m in [16u32, 20, 24] {
+            let key = format!("{m}/{name}");
+            let svg = crate::fragments::ICONS_RIBBON.iter().find(|(k, _)| *k == key).map(|(_, v)| *v).unwrap();
+            files.push(("Ribbon".into(), m, svg));
+        }
+        for (what, m, svg) in files {
+            let pts = path_points(svg);
+            let n = pts.len() as f32;
+            let (cx, cy) = (pts.iter().map(|p| p.0).sum::<f32>() / n, pts.iter().map(|p| p.1).sum::<f32>() / n);
+            let mirrored = pts.iter().all(|p| {
+                pts.iter().any(|q| (q.0 - (2.0 * cx - p.0)).abs() < 0.01 && (q.1 - (2.0 * cy - p.1)).abs() < 0.01)
+            });
+            let arms = pts.iter().map(|p| ((p.0 - cx).powi(2) + (p.1 - cy).powi(2)).sqrt()).collect::<Vec<_>>();
+            let equal = arms.iter().all(|a| (a - arms[0]).abs() < 0.01);
+            if !(mirrored && equal) {
+                bad.push(format!("{what} {name}@{m}: {pts:?}"));
+            }
+            if what != "Ribbon" && ((cx - m as f32 / 2.0).abs() > 0.01 || (cy - m as f32 / 2.0).abs() > 0.01) {
+                bad.push(format!("{what} {name}@{m}: centre {cx},{cy}"));
             }
         }
     }
