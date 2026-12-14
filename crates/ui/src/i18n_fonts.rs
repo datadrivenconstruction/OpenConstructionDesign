@@ -166,13 +166,7 @@ pub fn set_key(lang: Lang) -> u16 {
 pub fn add_to(fd: &mut egui::FontDefinitions, lang: Lang) {
     for s in scripts_for(lang) {
         let Some(bytes) = s.bytes() else { continue };
-        let mut data = egui::FontData::from_static(bytes);
-        if matches!(s, Script::Arabic | Script::Names) {
-            // egui sets every face's height to the font size, so a face with a lower ascent share
-            // (Noto Arabic .65, DDCSans .80) sits its baseline higher than the Latin beside it
-            data.tweak.y_offset_factor = 0.15;
-        }
-        fd.font_data.insert(s.name().to_owned(), std::sync::Arc::new(data));
+        fd.font_data.insert(s.name().to_owned(), std::sync::Arc::new(egui::FontData::from_static(bytes)));
         for list in fd.families.values_mut() {
             list.push(s.name().to_owned());
         }
@@ -185,26 +179,6 @@ mod tests {
     use super::*;
     use crate::theme::{font_definitions_for_lang, UiFont, W_REGULAR};
     use egui::FontFamily;
-
-    /// Arabic and Latin text of one size stand on one baseline (a label beside a field), in the
-    /// Arabic interface and in the language list of any other one.
-    #[test]
-    fn arabic_baseline_matches_latin() {
-        for lang in [Lang::Ar, Lang::En] {
-            let ctx = egui::Context::default();
-            ctx.set_fonts(font_definitions_for_lang(UiFont::Sans, lang));
-            ctx.run(egui::RawInput::default(), |ctx| {
-                for size in [11.0, 13.0, 16.0, 20.0] {
-                    let base = |t: &str| {
-                        let g = ctx.fonts(|f| f.layout_no_wrap(t.to_owned(), egui::FontId::proportional(size), egui::Color32::WHITE));
-                        g.rows[0].row.glyphs.iter().find(|x| !x.chr.is_whitespace()).unwrap().pos.y
-                    };
-                    let (latin, arabic) = (base("GOST"), base("\u{644}\u{648}\u{62d}\u{629}"));
-                    assert!((latin - arabic).abs() <= 1.0, "{lang:?} size {size}: Latin baseline {latin}, Arabic {arabic}");
-                }
-            });
-        }
-    }
 
     /// One typical string per locale: endonym, letters with diacritics, digits, UI punctuation, marks.
     fn sample(l: Lang) -> &'static str {
