@@ -20525,7 +20525,7 @@
           }
         ]
       },
-      "summary": "Roofs (edge slopes in degrees, joins, skylights, fascias, gutters), the section and elevation views, or the sheets with their plans: what edit_roof and create_views made.",
+      "summary": "Roofs (edge slopes in degrees, joins, skylights, fascias, gutters), the section and elevation views, or the sheets with their plans: what the roof, section and sheet commands made.",
       "surface": "all",
       "text": "api.cmd.build_state",
       "version": 1
