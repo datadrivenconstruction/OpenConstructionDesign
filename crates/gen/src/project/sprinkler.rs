@@ -342,13 +342,16 @@ fn sprinklers(p: &mut GProject) {
                 q_of[k][g] = q_of[k][g].max(c.hz.flow());
             }
             let Some(mut x0) = rows.iter().flat_map(|r| r.1.iter().map(|q| q.0)).reduce(f64::min) else { continue };
-            let left = bbox(&c.poly)[0] + JOIN_GAP / 2.0;
+            // a trunk moved off its first head keeps JOIN_GAP from it too, for the row's fittings
+            let (left, first) = (bbox(&c.poly)[0] + JOIN_GAP / 2.0, x0);
             for _ in 0..joints.len() {
-                let Some(t) = joints.iter().copied().find(|t| (t - x0).abs() > 1e-6 && (t - x0).abs() < JOIN_GAP) else { break };
-                if t - JOIN_GAP < left {
+                let Some(t) = joints.iter().copied().find(|t| (t - x0).abs() > 1e-6 && (t - x0).abs() < JOIN_GAP - 1e-6) else { break };
+                let to = x0.min(t - JOIN_GAP).min(first - JOIN_GAP);
+                if to < left {
+                    x0 = first;
                     break;
                 }
-                x0 = x0.min(t - JOIN_GAP);
+                x0 = to;
             }
             joints.push(x0);
             let room_heads: u32 = rows.iter().map(|r| r.1.len() as u32).sum();
