@@ -106,7 +106,7 @@ impl EditorApp {
             }
             if pinned {
                 egui::Popup::context_menu(&resp).align(popup_align(rtl)).show(|ui| {
-                    if ui.button(ddc_ui::rtl::display(&unpin).into_owned()).clicked() {
+                    if ui.button(ddc_ui::rtl::display(&unpin).into_owned()).clicked() { // design-lint: widget
                         unpinned = Some(id.clone());
                         ui.close();
                     }
