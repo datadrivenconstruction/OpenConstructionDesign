@@ -234,6 +234,43 @@ jobs:
           shard: ${{ matrix.unit.shard }}
           tier: generator
 
+  # Turns the non-blocking generator report into a loud verdict: red on any failing test that is not in
+  # crates/gen/tests/KNOWN_RED.txt. Only where the generator ran; not part of the gate, so pull requests
+  # and pushes pay nothing. The failing set is kept as an artifact for the next nightly to compare.
+  generator-guard:
+    name: generator guard
+    needs: [plan, generator]
+    if: always() && needs.plan.outputs.done != 'true' && needs.generator.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            tools/gen_guard.py
+            crates/gen/tests/KNOWN_RED.txt
+          sparse-checkout-mode: no-cone
+      - name: previous nightly
+        continue-on-error: true
+        run: |
+          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=gen-failures&per_page=30" --jq "[.artifacts[]|select(.expired==false and .workflow_run.head_branch==\"${{ github.ref_name }}\" and .workflow_run.id!=${{ github.run_id }})][0].workflow_run.id // empty")
+          [ -z "$id" ] || gh run download "$id" -R "$GITHUB_REPOSITORY" -n gen-failures -D prev
+          [ ! -f prev/failures.txt ] || cp prev/failures.txt failures.prev.txt
+      - name: guard
+        run: python3 tools/gen_guard.py ${{ github.run_id }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gen-failures
+          path: failures.txt
+          if-no-files-found: ignore
+          retention-days: 14
+
   # Timing measurements and heavy matrices: they run and report, and block nothing.
   heavy:
     name: timing and heavy ${{ matrix.unit.crate }}${{ matrix.unit.shard && format(' {0}', matrix.unit.shard) || '' }} (${{ matrix.os }}, non-blocking)

@@ -1,0 +1,19 @@
+# Known-red ddc-gen tests (seeded from nightly run 49342544842). One test name per line, as cargo prints it
+# (module::test). The nightly `generator guard` job (tools/gen_guard.py) fails on any generator test
+# that fails and is NOT listed here. When a fix lands, delete its line: the guard's job summary lists
+# listed tests that passed ("stale"), and `python tools/gen_guard.py --prune <failures.txt>` rewrites this file.
+a_tower_is_plain_by_default_and_joints_follow_the_detail
+basement::the_ground_slab_opens_for_the_stair_from_below
+bench::the_bench_holds_against_the_baseline
+fire::the_class_spacing_and_area_rules_set_the_grid
+fire_tower::a_square_45_m_plate_gets_two_stairs_far_apart
+golden::the_fifteen_pinned_projects_build_unchanged
+hvac3::without_the_rule_or_without_room_one_unit_serves_all
+hvac4::a_ventilated_hospital_drains_every_stack_to_the_building_drain
+keys::one_more_floor_keeps_every_key_of_the_floors_below
+landscape::a_site_gets_hedge_beds_shrubs_lawn_and_paths_off_the_building
+poly::a_change_on_one_floor_keeps_the_other_floors
+services::appliances_come_once_per_dwelling_from_the_fit_out_and_are_all_connected
+services::every_room_of_every_typology_is_powered
+services::services_every_typology
+water::every_fixture_is_on_supply_and_drain
