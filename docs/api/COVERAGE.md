@@ -470,6 +470,7 @@ Every interactive command is one row below, with one of these kinds.
 | `ui.font.inter` | view |  | switches the UI font |
 | `ui.font.plex` | view |  | switches the UI font |
 | `ui.font.system` | view |  | switches the UI font |
+| `ui.icons.classic` | view |  | switches the icon style |
 | `ui.icons.color` | view |  | switches the icon style |
 | `ui.icons.duotone` | view |  | switches the icon style |
 | `ui.icons.duotone_all` | view |  | switches the icon style |
@@ -477,10 +478,12 @@ Every interactive command is one row below, with one of these kinds.
 | `ui.icons.filled_outline` | view |  | switches the icon style |
 | `ui.icons.hierarchical` | view |  | switches the icon style |
 | `ui.icons.isometric` | view |  | switches the icon style |
+| `ui.icons.lines` | view |  | switches the icon style |
 | `ui.icons.monoline` | view |  | switches the icon style |
 | `ui.icons.outline` | view |  | switches the icon style |
 | `ui.icons.outline_duotone` | view |  | switches the icon style |
 | `ui.icons.ribbon` | view |  | switches the icon style |
+| `ui.icons.solid` | view |  | switches the icon style |
 | `ui.icons.studio` | view |  | switches the icon style |
 | `ui.layout.back` | nav |  | layout history back |
 | `ui.layout.mode.export` | file |  | writes the layout preset to a file |
