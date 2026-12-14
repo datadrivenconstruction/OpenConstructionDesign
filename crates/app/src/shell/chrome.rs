@@ -42,6 +42,8 @@ pub struct Chrome {
     pub mode: Picker,
     /// Title bar geometry of the last frame (search field, work-mode group, layout button).
     pub title: Option<TitleGeom>,
+    /// Quick access toolbar of the last frame: where it starts and ends in the title bar.
+    pub qat: Option<(f32, f32)>,
     /// Full-screen wanted (F11) and what was last sent to the window.
     pub full: bool,
     pub full_sent: bool,
@@ -948,6 +950,54 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// The quick access toolbar sits left of the search field and never under it, at the three
+    /// common widths and in a right-to-left language; wider windows show more pins.
+    #[test]
+    fn quick_access_never_overlaps_the_search() {
+        for lang in [Lang::En, Lang::Ru, Lang::Ar] {
+            let mut room = vec![];
+            for w in [1280.0_f32, 1366.0, 1920.0] {
+                let mut a = app();
+                a.sh.cat.lang = lang;
+                let pins: Vec<String> = ["arch.wall", "arch.door", "arch.window", "arch.floor", "arch.roof", "mod.move"]
+                    .iter()
+                    .filter(|id| a.sh.reg.get(id).is_some_and(|c| !c.icon.is_empty()))
+                    .map(|s| s.to_string())
+                    .collect();
+                assert!(pins.len() >= 4);
+                a.prefs.quick_pins = pins;
+                let ctx = egui::Context::default();
+                for _ in 0..3 {
+                    frame_at(&mut a, &ctx, w, vec![]);
+                }
+                let tag = format!("{w} {lang:?}");
+                let (x0, x1) = a.chrome.qat.expect("toolbar drawn");
+                let g = a.chrome.title.expect("title bar drawn");
+                let s = g.fit.search.expect("search shown");
+                assert!(x1 > x0 && x1 <= g.left_end + 0.5, "{tag}");
+                assert!(s.left() >= x1, "{tag}: toolbar {x1} search {s:?}");
+                assert!(s.right() + space::SM <= g.fit.group.left(), "{tag}");
+                room.push(x1 - x0);
+            }
+            assert!(room[0] <= room[1] && room[1] <= room[2] && room[0] < room[2], "{lang:?} {room:?}");
+        }
+    }
+
+    #[test]
+    fn a_pin_from_the_ribbon_is_stored_and_survives_a_restart() {
+        let mut a = app();
+        let ctx = egui::Context::default();
+        a.sh.ribbon.pin_ask = Some(("arch.wall".into(), true));
+        frame_at(&mut a, &ctx, 1920.0, vec![]);
+        assert_eq!(a.prefs.quick_pins, ["arch.wall"]);
+        assert_eq!(a.sh.ribbon.pins, ["arch.wall"], "the ribbon learns it for the menu label");
+        assert_eq!(crate::prefs::Prefs::parse(&a.prefs.text()).quick_pins, ["arch.wall"]);
+        a.sh.ribbon.pin_ask = Some(("arch.wall".into(), false));
+        frame_at(&mut a, &ctx, 1920.0, vec![]);
+        assert!(a.prefs.quick_pins.is_empty());
+        assert!(crate::prefs::Prefs::parse(&a.prefs.text()).quick_pins.is_empty());
     }
 
     #[test]

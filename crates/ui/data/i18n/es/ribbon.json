@@ -1,3 +1,6 @@
 {
- "ribbon.split_tip": "Variantes"
+ "ribbon.split_tip": "Variantes",
+ "ribbon.pin": "Añadir a la barra de acceso rápido",
+ "ribbon.unpin": "Quitar de la barra de acceso rápido",
+ "ribbon.pin_full": "La barra de acceso rápido está llena ({max} comandos). Quite uno primero."
 }
