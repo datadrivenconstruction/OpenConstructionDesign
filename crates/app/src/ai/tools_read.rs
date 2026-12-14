@@ -1127,6 +1127,8 @@ struct Sum {
     area: f64,
     /// Walls, beams, MEP runs, railings: the row's `length` field.
     length: f64,
+    /// Layer volume times the density of its material (layers without a density add nothing).
+    kg: f64,
 }
 
 fn quantities(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
@@ -1156,13 +1158,22 @@ fn quantities(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
         .into_iter()
         .filter(|q| wanted.contains(&(q.table, q.id)))
         .collect();
+    let mut rho: HashMap<String, f64> = HashMap::new();
+    let mut kg_of = |q: &rows::ElemMaterial| {
+        let d = *rho.entry(q.material.clone()).or_insert_with(|| {
+            c.ed.model.material(&q.material).ok().and_then(|m| m.spec.density).filter(|d| d.is_finite() && *d > 0.0).unwrap_or(0.0)
+        });
+        q.volume * d
+    };
+    let kgs: Vec<f64> = mats.iter().map(&mut kg_of).collect();
     let mut groups: BTreeMap<String, Sum> = BTreeMap::new();
     let mut measured: std::collections::HashSet<(&'static str, i64)> =
         std::collections::HashSet::new();
     if group_by == "material" {
-        for q in &mats {
+        for (q, kg) in mats.iter().zip(&kgs) {
             let g = groups.entry(q.material.clone()).or_default();
             g.volume += q.volume;
+            g.kg += kg;
             g.area += q.area;
             if measured.insert((q.table, q.id)) {
                 g.count += 1;
@@ -1171,7 +1182,9 @@ fn quantities(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     } else {
         let levels = level_lookup(c);
         let mut by_el: HashMap<(&'static str, i64), (f64, f64)> = HashMap::new();
-        for q in &mats {
+        let mut kg_el: HashMap<(&'static str, i64), f64> = HashMap::new();
+        for (q, kg) in mats.iter().zip(&kgs) {
+            *kg_el.entry((q.table, q.id)).or_default() += kg;
             let e = by_el.entry((q.table, q.id)).or_default();
             e.0 += q.volume;
             // every layer of an element reports the same face or plan area: take it once
@@ -1205,6 +1218,7 @@ fn quantities(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
             if let Some(q) = q {
                 g.volume += q.0;
                 g.area += q.1;
+                g.kg += kg_el.get(&(rows::key_of(r).table(), r.id())).copied().unwrap_or(0.0);
                 measured.insert((rows::key_of(r).table(), r.id()));
             }
         }
@@ -1222,6 +1236,9 @@ fn quantities(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
             // only where something has a length: keeps door and room groups as short as before
             if s.length > 0.0 {
                 j["length"] = fmt::num(s.length);
+            }
+            if s.kg > 0.0 {
+                j["weight_kg"] = fmt::num(s.kg.round());
             }
             j
         })

@@ -41,6 +41,7 @@
  "props.plan_area": "Površina u tlocrtu",
  "props.side_area": "Bočna površina",
  "props.volume": "Volumen",
+ "props.weight": "Masa",
  "props.thickness": "Debljina",
  "props.layers": "Slojevi",
  "props.number": "Broj",

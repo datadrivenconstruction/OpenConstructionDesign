@@ -956,14 +956,15 @@ impl EditorApp {
                 w.id,
             );
             prop_rows::header(ui, th, &mut self.sh.icons, "wall", &parts);
-            ui_kit::figures(
-                ui,
-                &[
-                    (c.t("props.plan_area"), crate::unit_text::area_ui(w.plan_area)),
-                    (c.t("props.side_area"), crate::unit_text::area_ui(len * w.height)),
-                    (c.t("props.volume"), crate::unit_text::vol_ui(w.volume)),
-                ],
-            );
+            let mut figs = vec![
+                (c.t("props.plan_area"), crate::unit_text::area_ui(w.plan_area)),
+                (c.t("props.side_area"), crate::unit_text::area_ui(len * w.height)),
+                (c.t("props.volume"), crate::unit_text::vol_ui(w.volume)),
+            ];
+            if let Some(m) = ed.wall_mass(w.id) {
+                figs.push((c.t("props.weight"), weight_text(m)));
+            }
+            ui_kit::figures(ui, &figs);
             let open = ui_kit::heading_keyed(
                 ui,
                 &prop_head::section_key("wall", "props.instance"),
@@ -2860,4 +2861,10 @@ mod lane_c_tests {
             }
         }
     }
+}
+
+/// Weight of a wall; "≥" when some layers have no density and are left out.
+pub(crate) fn weight_text(m: crate::editor::wall_mass::WallMass) -> String {
+    let t = crate::unit_text::mass_ui_d(m.kg, if m.kg >= 1000.0 { 2 } else { 0 });
+    if m.missing > 0 { format!("\u{2265}\u{a0}{t}") } else { t }
 }

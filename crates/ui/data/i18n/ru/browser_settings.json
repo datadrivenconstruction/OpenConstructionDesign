@@ -42,6 +42,7 @@
  "props.plan_area": "Площадь в плане",
  "props.side_area": "Боковая площадь",
  "props.volume": "Объём",
+ "props.weight": "Масса",
  "props.thickness": "Толщина",
  "props.layers": "Слоёв",
  "props.number": "Номер",

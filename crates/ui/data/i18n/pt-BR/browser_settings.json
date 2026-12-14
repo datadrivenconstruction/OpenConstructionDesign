@@ -41,6 +41,7 @@
  "props.plan_area": "Área em planta",
  "props.side_area": "Área lateral",
  "props.volume": "Volume",
+ "props.weight": "Peso",
  "props.thickness": "Espessura",
  "props.layers": "Camadas",
  "props.number": "Número",

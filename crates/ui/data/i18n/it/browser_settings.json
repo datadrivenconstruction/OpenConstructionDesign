@@ -41,6 +41,7 @@
  "props.plan_area": "Superficie in pianta",
  "props.side_area": "Superficie laterale",
  "props.volume": "Volume",
+ "props.weight": "Peso",
  "props.thickness": "Spessore",
  "props.layers": "Layer",
  "props.number": "Numero",

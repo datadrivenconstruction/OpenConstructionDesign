@@ -41,6 +41,7 @@
  "props.plan_area": "Plan area",
  "props.side_area": "Side area",
  "props.volume": "Volume",
+ "props.weight": "Weight",
  "props.thickness": "Thickness",
  "props.layers": "Layers",
  "props.number": "Number",

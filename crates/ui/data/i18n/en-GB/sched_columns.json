@@ -13,6 +13,7 @@
  "sched.col.length": "Length",
  "sched.col.area": "Area",
  "sched.col.volume": "Volume",
+ "sched.col.weight": "Weight, kg",
  "sched.col.height": "Height",
  "sched.col.type": "Type",
  "sched.col.surface": "Surface area",

@@ -41,6 +41,7 @@
  "props.plan_area": "Pohjapiirroksen pinta-ala",
  "props.side_area": "Sivupinta-ala",
  "props.volume": "Tilavuus",
+ "props.weight": "Paino",
  "props.thickness": "Paksuus",
  "props.layers": "Tasot",
  "props.number": "Numero",
