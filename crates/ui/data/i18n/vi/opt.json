@@ -1,4 +1,5 @@
 {
+ "opt.preset_tip": "Dùng {v}",
  "cmd.str.gridshell": "Vỏ lưới",
  "tool.gridshell": "Vỏ lưới",
  "hint.gridshell.first": "Vỏ lưới: chọn góc đầu tiên của hình chữ nhật trên mặt bằng · Esc — hủy",

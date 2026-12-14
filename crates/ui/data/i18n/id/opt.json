@@ -1,4 +1,5 @@
 {
+ "opt.preset_tip": "Gunakan {v}",
  "cmd.str.gridshell": "Cangkang kisi",
  "tool.gridshell": "Cangkang kisi",
  "hint.gridshell.first": "Cangkang kisi: pilih sudut pertama persegi panjang denah · Esc — batal",

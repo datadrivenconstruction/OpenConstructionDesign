@@ -1,4 +1,5 @@
 {
+ "opt.preset_tip": "Koristi {v}",
  "cmd.str.gridshell": "Rešetkasta ljuska",
  "tool.gridshell": "Rešetkasta ljuska",
  "hint.gridshell.first": "Rešetkasta ljuska: prvi kut pravokutnika u tlocrtu · Esc — odustani",

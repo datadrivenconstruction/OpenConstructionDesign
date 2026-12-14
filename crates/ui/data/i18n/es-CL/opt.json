@@ -1,4 +1,5 @@
 {
+ "opt.preset_tip": "Usar {v}",
  "cmd.str.gridshell": "Envolvente reticulada",
  "tool.gridshell": "Envolvente reticulada",
  "hint.gridshell.first": "Envolvente reticulada: primera esquina del rectángulo en planta · Esc — cancelar",

@@ -1,4 +1,5 @@
 {
+ "opt.preset_tip": "Bruk {v}",
  "cmd.str.gridshell": "Rutenettskall",
  "tool.gridshell": "Rutenettskall",
  "hint.gridshell.first": "Rutenettskall: velg første hjørne av rektangelet i planen · Esc — avbryt",

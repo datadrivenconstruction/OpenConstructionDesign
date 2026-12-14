@@ -1,4 +1,5 @@
 {
+ "opt.preset_tip": "השתמש ב-{v}",
  "cmd.str.gridshell": "מעטפת רשת",
  "tool.gridshell": "מעטפת רשת",
  "hint.gridshell.first": "מעטפת רשת: בחר את הפינה הראשונה של מלבן התוכנית · Esc — ביטול",

@@ -1,4 +1,5 @@
 {
+ "opt.preset_tip": "{v} 사용",
  "cmd.str.gridshell": "격자 셸",
  "tool.gridshell": "격자 셸",
  "hint.gridshell.first": "격자 셸: 평면 직사각형의 첫 모서리 선택 · Esc — 취소",

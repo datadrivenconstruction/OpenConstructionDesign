@@ -1,4 +1,5 @@
 {
+ "opt.preset_tip": "使用 {v}",
  "cmd.str.gridshell": "网格壳",
  "tool.gridshell": "网格壳",
  "hint.gridshell.first": "网格壳：选择平面矩形的第一个角点 · Esc — 取消",

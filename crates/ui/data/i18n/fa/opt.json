@@ -1,4 +1,5 @@
 {
+ "opt.preset_tip": "استفاده از {v}",
  "cmd.str.gridshell": "پوستهٔ شبکه‌ای",
  "tool.gridshell": "پوستهٔ شبکه‌ای",
  "hint.gridshell.first": "پوستهٔ شبکه‌ای: اولین گوشهٔ مستطیل پلان را انتخاب کنید · Esc — انصراف",

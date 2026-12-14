@@ -1,4 +1,5 @@
 {
+ "opt.preset_tip": "Använd {v}",
  "cmd.str.gridshell": "Nätskal",
  "tool.gridshell": "Nätskal",
  "hint.gridshell.first": "Nätskal: första hörnet av planens rektangel · Esc — avbryt",

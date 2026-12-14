@@ -1,4 +1,5 @@
 {
+ "opt.preset_tip": "ใช้ {v}",
  "cmd.str.gridshell": "เชลล์กริด",
  "tool.gridshell": "เชลล์กริด",
  "hint.gridshell.first": "เชลล์กริด: เลือกมุมแรกของสี่เหลี่ยมในแปลน · Esc — ยกเลิก",

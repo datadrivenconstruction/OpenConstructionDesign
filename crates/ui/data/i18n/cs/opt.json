@@ -1,4 +1,5 @@
 {
+ "opt.preset_tip": "Použít {v}",
  "cmd.str.gridshell": "Síťová skořepina",
  "tool.gridshell": "Síťová skořepina",
  "hint.gridshell.first": "Síťová skořepina: zvolte první roh obdélníku v půdorysu · Esc — zrušit",

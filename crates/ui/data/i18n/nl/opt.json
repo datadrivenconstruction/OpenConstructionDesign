@@ -1,4 +1,5 @@
 {
+ "opt.preset_tip": "Gebruik {v}",
  "cmd.str.gridshell": "Roosterschaal",
  "tool.gridshell": "Roosterschaal",
  "hint.gridshell.first": "Roosterschaal: kies de eerste hoek van de rechthoek in het plan · Esc — annuleren",

@@ -1,4 +1,5 @@
 {
+ "opt.preset_tip": "Gamitin ang {v}",
  "cmd.str.gridshell": "Gridshell",
  "tool.gridshell": "Gridshell",
  "hint.gridshell.first": "Gridshell: piliin ang unang sulok ng hugis-parihaba ng plano · Esc — kanselahin",

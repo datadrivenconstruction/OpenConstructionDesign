@@ -1,4 +1,5 @@
 {
+ "opt.preset_tip": "Käytä {v}",
  "cmd.str.gridshell": "Hilakuori",
  "tool.gridshell": "Hilakuori",
  "hint.gridshell.first": "Hilakuori: valitse pohjakuvion suorakulmion ensimmäinen kulma · Esc — peruuta",

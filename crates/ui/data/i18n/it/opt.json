@@ -1,4 +1,5 @@
 {
+ "opt.preset_tip": "Usa {v}",
  "cmd.str.gridshell": "Guscio a graticcio",
  "tool.gridshell": "Guscio a graticcio",
  "hint.gridshell.first": "Guscio a graticcio: primo angolo del rettangolo in pianta · Esc — annulla",

@@ -1,4 +1,5 @@
 {
+ "opt.preset_tip": "Brug {v}",
  "cmd.str.gridshell": "Gitterskal",
  "tool.gridshell": "Gitterskal",
  "hint.gridshell.first": "Gitterskal: første hjørne af planrektanglen · Esc — annuller",

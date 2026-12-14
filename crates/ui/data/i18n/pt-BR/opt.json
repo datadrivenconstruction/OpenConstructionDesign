@@ -1,4 +1,5 @@
 {
+ "opt.preset_tip": "Usar {v}",
  "cmd.str.gridshell": "Casca reticulada",
  "tool.gridshell": "Casca reticulada",
  "hint.gridshell.first": "Casca reticulada: primeiro canto do retângulo em planta · Esc — cancelar",

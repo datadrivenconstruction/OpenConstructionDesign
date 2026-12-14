@@ -1,4 +1,5 @@
 {
+ "opt.preset_tip": "Kasuta {v}",
  "cmd.str.gridshell": "Võrkkest",
  "tool.gridshell": "Võrkkest",
  "hint.gridshell.first": "Võrkkest: valige plaani ristküliku esimene nurk · Esc — tühista",

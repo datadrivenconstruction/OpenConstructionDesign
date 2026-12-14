@@ -1,4 +1,5 @@
 {
+ "opt.preset_tip": "Użyj {v}",
  "cmd.str.gridshell": "Powłoka siatkowa",
  "tool.gridshell": "Powłoka siatkowa",
  "hint.gridshell.first": "Powłoka siatkowa: pierwszy róg prostokąta w rzucie · Esc — anuluj",

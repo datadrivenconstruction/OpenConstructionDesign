@@ -1,4 +1,5 @@
 {
+ "opt.preset_tip": "{v} használata",
  "cmd.str.gridshell": "Rácsos héj",
  "tool.gridshell": "Rácsos héj",
  "hint.gridshell.first": "Rácsos héj: adja meg az alaprajzi téglalap első sarkát · Esc — mégse",

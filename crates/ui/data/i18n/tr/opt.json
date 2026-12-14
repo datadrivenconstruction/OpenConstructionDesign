@@ -1,4 +1,5 @@
 {
+ "opt.preset_tip": "{v} kullan",
  "cmd.str.gridshell": "Kafes kabuk",
  "tool.gridshell": "Kafes kabuk",
  "hint.gridshell.first": "Kafes kabuk: planda dikdörtgenin ilk köşesini seçin · Esc — iptal",

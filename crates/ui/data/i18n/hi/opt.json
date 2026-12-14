@@ -1,4 +1,5 @@
 {
+ "opt.preset_tip": "{v} का उपयोग करें",
  "cmd.str.gridshell": "ग्रिडशेल",
  "tool.gridshell": "ग्रिडशेल",
  "hint.gridshell.first": "ग्रिडशेल: प्लान आयत का पहला कोना चुनें · Esc — रद्द करें",

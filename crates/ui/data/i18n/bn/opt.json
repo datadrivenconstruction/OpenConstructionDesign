@@ -1,4 +1,5 @@
 {
+ "opt.preset_tip": "{v} ব্যবহার করুন",
  "cmd.str.gridshell": "গ্রিডশেল",
  "tool.gridshell": "গ্রিডশেল",
  "hint.gridshell.first": "গ্রিডশেল: প্ল্যান আয়তক্ষেত্রের প্রথম কোণ বেছে নিন · Esc — বাতিল",

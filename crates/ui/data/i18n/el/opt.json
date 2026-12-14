@@ -1,4 +1,5 @@
 {
+ "opt.preset_tip": "Χρήση {v}",
  "cmd.str.gridshell": "Κέλυφος πλέγματος",
  "tool.gridshell": "Κέλυφος πλέγματος",
  "hint.gridshell.first": "Κέλυφος πλέγματος: πρώτη γωνία του ορθογωνίου της κάτοψης · Esc — ακύρωση",

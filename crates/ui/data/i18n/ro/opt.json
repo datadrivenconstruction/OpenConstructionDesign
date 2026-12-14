@@ -1,4 +1,5 @@
 {
+ "opt.preset_tip": "Folosește {v}",
  "cmd.str.gridshell": "Înveliș reticulat",
  "tool.gridshell": "Înveliș reticulat",
  "hint.gridshell.first": "Înveliș reticulat: alege primul colț al dreptunghiului din plan · Esc — anulează",

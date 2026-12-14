@@ -1,4 +1,5 @@
 {
+ "opt.preset_tip": "Utiliser {v}",
  "cmd.str.gridshell": "Coque en treillis",
  "tool.gridshell": "Coque en treillis",
  "hint.gridshell.first": "Coque en treillis : premier coin du rectangle en plan · Esc — annuler",
