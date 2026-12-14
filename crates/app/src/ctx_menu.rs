@@ -241,9 +241,16 @@ mod tests {
         assert_eq!(verb_icon("delete"), Some("delete"));
         assert_eq!(verb_icon("unknown"), None);
         // the browser menus use the same glyphs for the same verbs
-        let panels = include_str!("shell/panels.rs");
-        assert!(panels.contains("Some(\"open\"), &s.cat.t(\"browser.open\")"));
-        assert!(panels.contains("Some(\"delete\"), &s.cat.t(\"browser.delete\")"));
+        let panels = sq(include_str!("shell/panels.rs"));
+        assert!(panels.contains(&sq("Some(\"open\"), &s.cat.t(\"browser.open\")")));
+        assert!(panels.contains(&sq("Some(\"delete\"), &s.cat.t(\"browser.delete\")")));
+    }
+
+    /// Source text without whitespace and trailing commas: the scans below do not depend on how
+    /// rustfmt wraps a call.
+    fn sq(s: &str) -> String {
+        let t: String = s.chars().filter(|c| !c.is_whitespace()).collect();
+        t.replace(",)", ")").replace(",]", "]").replace(",}", "}")
     }
 
     #[test]
@@ -255,6 +262,7 @@ mod tests {
         let ip = strip(include_str!("imported_props.rs"));
         let sv = strip(include_str!("sheet_view.rs"));
         let pn = strip(include_str!("shell/panels.rs"));
+        let (dvq, svq) = (sq(&dv), sq(&sv));
         assert!(dv.contains("ctx_menu::verb_row("));
         assert!(!dv.contains("ctx_menu::item("));
         assert!(ip.contains("ctx_menu::danger_icon_row("));
@@ -268,15 +276,17 @@ mod tests {
             }
         }
         // same commands, same order as before the icons
-        let open = dv.find("\"open\", \"drafting_view.open\"").unwrap();
-        let ren = dv.find("\"rename\", \"drafting_view.rename\"").unwrap();
-        let dup = dv
-            .find("\"duplicate\", \"drafting_view.duplicate\"")
+        let open = dvq.find(&sq("\"open\", \"drafting_view.open\"")).unwrap();
+        let ren = dvq
+            .find(&sq("\"rename\", \"drafting_view.rename\""))
+            .unwrap();
+        let dup = dvq
+            .find(&sq("\"duplicate\", \"drafting_view.duplicate\""))
             .unwrap();
         // the first delete row belongs to the toolbar menu above the list menu
-        let del = dup + dv[dup..].find("verb_row(ui, th, \"delete\"").unwrap();
+        let del = dup + dvq[dup..].find(&sq("verb_row(ui, th, \"delete\"")).unwrap();
         assert!(open < ren && ren < dup && dup < del);
-        assert!(sv.contains("Print::new(st.active)") && sv.contains("fn sheet_menu_verb"));
+        assert!(svq.contains("Print::new(st.active)") && svq.contains("fnsheet_menu_verb"));
     }
 
     /// Text x of every galley with this exact text in one frame.
@@ -344,22 +354,22 @@ mod tests {
     /// Every menu row maps to the command it ran before the move to the kit.
     #[test]
     fn browser_menus_keep_their_actions() {
-        let panels = include_str!("shell/panels.rs");
+        let panels = sq(include_str!("shell/panels.rs"));
         for needle in [
             "&s.cat.t(\"browser.open\"), ctx_menu::OPEN)",
             "&s.cat.t(\"browser.rename\"), ctx_menu::RENAME)",
             "&s.cat.t(\"browser.delete\"), ctx_menu::DELETE)",
         ] {
-            assert!(panels.contains(needle), "{needle}");
+            assert!(panels.contains(&sq(needle)), "{needle}");
         }
-        let dv = include_str!("drafting_view.rs");
+        let dv = sq(include_str!("drafting_view.rs"));
         for needle in [
             "Row::Open(d.id)",
             "Row::Rename(d.id)",
             "Row::Duplicate(d.id)",
             "Row::Delete(d.id)",
         ] {
-            assert!(dv.contains(needle), "{needle}");
+            assert!(dv.contains(&sq(needle)), "{needle}");
         }
     }
 }

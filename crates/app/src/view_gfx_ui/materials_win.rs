@@ -397,8 +397,8 @@ fn paint_swatch(ui: &egui::Ui, rect: egui::Rect, name: &str, color: Option<u32>,
                 id,
                 egui::Rect::from_center_size(rect.center(), egui::vec2(side, side)),
                 uv,
-                egui::Color32::WHITE,
-            ); // design-lint: data
+                egui::Color32::WHITE, // design-lint: data
+            );
             round = true;
         }
         Some((id, false)) => {

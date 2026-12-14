@@ -178,6 +178,7 @@ pub fn run_fix(app: &mut EditorApp, f: &Fix) -> bool {
         f.args
             .iter()
             .find(|(key, _)| key == k)
+            // num-lint: fix arguments are numbers this module wrote with format!, not user text
             .and_then(|(_, v)| v.parse::<f64>().ok())
     };
     match f.command {

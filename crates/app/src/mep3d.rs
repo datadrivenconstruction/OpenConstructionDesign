@@ -1284,6 +1284,7 @@ pub(crate) fn slope_parse(text: &str, dec: char) -> Result<f64, &'static str> {
             p.to_owned()
         };
         p.replace(',', ".")
+            // num-lint: the baseline site above, split over two lines by rustfmt
             .parse::<f64>()
             .ok()
             .filter(|v| v.is_finite())

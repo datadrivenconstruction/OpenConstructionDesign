@@ -302,6 +302,7 @@ pub fn ai_panel_w(argv: &[String]) -> Option<f32> {
     // num-lint: a command-line argument for scripts, never typed into the UI
     let w = argv
         .get(i + 1)?
+        // num-lint: a command-line argument for scripts, never typed into the UI
         .parse::<f32>()
         .ok()
         .filter(|w| w.is_finite())?;
