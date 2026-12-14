@@ -194,3 +194,57 @@ fn a_floor_opening_by_the_assistant_is_the_one_the_sketch_tool_cuts() {
     apply_and_check(&mut s, &mut ed);
     assert_eq!(host_openings(&ed), want, "the same opening row and outline as the sketch tool");
 }
+
+fn applied(mut ed: Editor, calls: Vec<ddc_ai::fake::Script>) -> Editor {
+    let (mut s, provider) = run(&mut ed, calls);
+    let res = tool_results(&provider);
+    assert!(res.iter().all(|r| !r.1), "{res:?}");
+    apply_and_check(&mut s, &mut ed);
+    drop(s);
+    ed
+}
+
+fn fresh() -> Editor {
+    let mut ed = Editor::new_in_memory().unwrap();
+    ed.reload().unwrap();
+    ed
+}
+
+#[test]
+fn list_types_pages_to_the_last_type() {
+    let items: Vec<serde_json::Value> = (0..150)
+        .map(|i| json!({"name": format!("Paged wall type number {i:03} with a long name"), "layers": [{"material": "Concrete", "thickness": 0.2}]}))
+        .collect();
+    let calls = items.chunks(25).map(|c| tool("create_elements", json!({"title": "Types", "cat": "wall_type", "items": c}))).collect();
+    let mut ed = applied(fresh(), calls);
+    let (mut seen, mut offset, mut pages) = (std::collections::BTreeSet::new(), 0, 0);
+    loop {
+        let (_s, provider) = run(&mut ed, vec![tool("list_types", json!({"cat": "wall", "offset": offset}))]);
+        let v: serde_json::Value = serde_json::from_str(&tool_results(&provider)[0].0).unwrap();
+        for t in v["types"].as_array().unwrap() {
+            assert!(seen.insert(t["ref"].as_str().unwrap().to_string()), "listed twice: {t}");
+        }
+        pages += 1;
+        match v["next"]["offset"].as_u64() {
+            Some(n) if pages < 20 => offset = n,
+            _ => {
+                assert_eq!(seen.len() as u64, v["total"].as_u64().unwrap());
+                break;
+            }
+        }
+    }
+    assert!(pages > 1, "one page held {} types", seen.len());
+}
+
+#[test]
+fn a_roof_with_slope_zero_is_flat_and_a_negative_slope_is_refused_in_words() {
+    let roof = |slope: f64| {
+        vec![tool("create_elements", json!({"title": "Roof", "cat": "roof", "items": [
+            {"ring": [[0, 0], [8, 0], [8, 6], [0, 6]], "slope": slope, "offset": 3.0}]}))]
+    };
+    let ed = applied(fresh(), roof(0.0));
+    assert_eq!(scalar(&ed, "SELECT count(*) FROM roof"), 1);
+    let (_s, provider) = run(&mut fresh(), roof(-5.0));
+    let res = tool_results(&provider);
+    assert!(res.iter().any(|r| r.1 && r.0.contains("slope must be degrees")), "{res:?}");
+}
