@@ -1,3 +1,7 @@
 {
- "ribbon.split_tip": "Variants"
+ "ribbon.split_tip": "Variants",
+ "ribbon.types.wall": "Wall types",
+ "ribbon.types.door": "Door types",
+ "ribbon.types.window": "Window types",
+ "ribbon.types.none": "No types in this project yet"
 }

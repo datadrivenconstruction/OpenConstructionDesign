@@ -1,3 +1,7 @@
 {
- "ribbon.split_tip": "Варианты"
+ "ribbon.split_tip": "Варианты",
+ "ribbon.types.wall": "Типы стен",
+ "ribbon.types.door": "Типы дверей",
+ "ribbon.types.window": "Типы окон",
+ "ribbon.types.none": "В проекте пока нет типов"
 }

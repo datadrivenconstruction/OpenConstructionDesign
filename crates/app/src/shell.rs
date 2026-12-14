@@ -58,6 +58,7 @@ pub mod xl_diff;
 pub mod xl_issue_list;
 pub mod import_win;
 mod level_win;
+mod ribbon_types;
 #[cfg(test)]
 mod props_contract;
 #[cfg(test)]
@@ -1449,6 +1450,11 @@ impl EditorApp {
                 self.run(&id);
             }
         }
+        // a type picked in a caret menu applies after its tool started: starting resets the type
+        if let Some((cmd, id)) = self.sh.ribbon.picked_type.take() {
+            self.ribbon_type_apply(&cmd, id);
+        }
+        self.ribbon_types_sync(ctx);
         // an open or import started by a command this frame shows its window in this frame
         load_win::window(self, ctx);
     }
