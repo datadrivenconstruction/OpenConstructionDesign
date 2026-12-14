@@ -20450,6 +20450,403 @@
     },
     {
       "destructive": false,
+      "id": "build_state",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "what": {
+            "description": "roofs: slopes in degrees, joins, skylights, fascias and gutters per roof; views: sections and elevations; sheets: number, name, paper and the plans on them",
+            "enum": [
+              "roofs",
+              "views",
+              "sheets"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "what"
+        ],
+        "type": "object"
+      },
+      "kind": "query",
+      "read_only": true,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Roofs (edge slopes in degrees, joins, skylights, fascias, gutters), the section and elevation views, or the sheets with their plans: what edit_roof and create_views made.",
+      "surface": "all",
+      "text": "api.cmd.build_state",
+      "version": 1
+    },
+    {
+      "destructive": true,
+      "id": "edit_zones",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "description": "create, update or delete",
+            "enum": [
+              "create",
+              "update",
+              "delete"
+            ],
+            "type": "string"
+          },
+          "kind": {
+            "description": "Zone type: fire, climate, acoustic, security, usage, other; none clears it",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "name": {
+            "description": "Zone name; create default Zone N",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "rooms": {
+            "description": "Rooms of the zone, room:ID, at most 500; a room is in one zone; update replaces the list",
+            "items": {
+              "maxLength": 40,
+              "type": "string"
+            },
+            "maxItems": 500,
+            "type": "array"
+          },
+          "title": {
+            "description": "Item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "why": {
+            "description": "One-sentence reason, for the history",
+            "maxLength": 300,
+            "type": "string"
+          },
+          "zone": {
+            "description": "update, delete: zone:ID or the zone's name",
+            "maxLength": 80,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "action"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: a zone of rooms: create (rooms, name, kind), update (name, rooms, kind) or delete; kind is fire, climate, acoustic, security, usage or other. A room is in one zone. The answer reads the zone back.",
+      "surface": "all",
+      "text": "api.cmd.edit_zones",
+      "version": 1
+    },
+    {
+      "destructive": true,
+      "id": "edit_keynotes",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "description": "define: add or change a table row; remove: delete it and clear it from elements; assign: put a code on elements; clear: take the code off; tag: put a keynote tag on the plan",
+            "enum": [
+              "define",
+              "remove",
+              "assign",
+              "clear",
+              "tag"
+            ],
+            "type": "string"
+          },
+          "code": {
+            "description": "Keynote code, 1 to 20 characters, such as 09.21; define, remove, assign",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "leader": {
+            "description": "tag: draw a leader line; default false",
+            "type": "boolean"
+          },
+          "refs": {
+            "description": "Elements, at most 500: wall, door, window, floor, roof, ceiling, column, beam, comp; tag takes wall, door, window, comp",
+            "items": {
+              "maxLength": 40,
+              "type": "string"
+            },
+            "maxItems": 500,
+            "type": "array"
+          },
+          "text": {
+            "description": "Note text, 1 to 300 characters; define",
+            "maxLength": 300,
+            "type": "string"
+          },
+          "title": {
+            "description": "Item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "why": {
+            "description": "One-sentence reason, for the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "action"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: the keynote table (define, remove), the code on elements (assign, clear) and its tag on the plan (tag). An unknown code names the table's codes.",
+      "surface": "all",
+      "text": "api.cmd.edit_keynotes",
+      "version": 1
+    },
+    {
+      "destructive": false,
       "id": "create_terrain",
       "input": {
         "additionalProperties": false,

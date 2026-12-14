@@ -59,5 +59,8 @@
  "api.cmd.edit_groups": "Create, place, ungroup, change or delete element groups",
  "api.cmd.edit_boundary_links": "Make floor, roof, ceiling or shaft outline edges follow walls, or release them",
  "api.cmd.tag_elements": "Tag elements or number door, window and room marks in order",
- "api.cmd.replace_text": "Find and replace text in the model"
+ "api.cmd.replace_text": "Find and replace text in the model",
+ "api.cmd.edit_zones": "Create, change or delete a zone of rooms and set its type",
+ "api.cmd.edit_keynotes": "Edit the keynote table, keynotes on elements and their tags",
+ "api.cmd.build_state": "Read back roofs, section and elevation views and sheets"
 }

@@ -73,6 +73,8 @@ pub mod mcp_bridge;
 pub mod mep_gate;
 pub mod mep_plan;
 pub mod conn_tools;
+pub mod build_state;
+pub mod cover_cmds;
 pub mod mep_net_tools;
 pub mod mep_tools;
 pub mod opt_merge;

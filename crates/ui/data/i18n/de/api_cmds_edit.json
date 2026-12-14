@@ -59,5 +59,8 @@
  "api.cmd.elem_set_type": "Einem Element einen anderen Typ oder eine Kopie seines Typs zuweisen",
  "api.cmd.mate_connectors": "Zwei Komponenten an ihren Anschlüssen verbinden; die zweite wird verschoben",
  "api.cmd.suggest_connections": "Typisierte Verbindungen für Bauteile beliebigen Materials, mit Familie und Begründung",
- "api.cmd.check_connections": "Abstands-, Rand- und Kollisionsbefunde von Verbindungen mit Korrekturhinweisen"
+ "api.cmd.check_connections": "Abstands-, Rand- und Kollisionsbefunde von Verbindungen mit Korrekturhinweisen",
+ "api.cmd.edit_zones": "Zone aus Räumen anlegen, ändern oder löschen und ihren Typ setzen",
+ "api.cmd.edit_keynotes": "Keynote-Tabelle, Keynotes an Elementen und ihre Tags bearbeiten",
+ "api.cmd.build_state": "Dächer, Schnitt- und Ansichtsdefinitionen und Pläne zurücklesen"
 }

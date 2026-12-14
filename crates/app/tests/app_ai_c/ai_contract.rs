@@ -20,6 +20,8 @@ const ELSEWHERE: &[(&str, &str)] = &[
     ("edit_boundary_links", "ai::session universal_edit_tests: needs a floor with an outline sketch"),
     ("tag_elements", "ai::session universal_edit_tests: tags and marks on a room with a door"),
     ("clean_outline", "e2e_ai_modify"),
+    ("edit_zones", "e2e_ai_zones_keynotes"),
+    ("edit_keynotes", "e2e_ai_zones_keynotes"),
     ("join_geometry", "e2e_ai_modify"),
     ("rename_view", "e2e_ai_modify"),
     ("convert_meshes", "e2e_ai_modify"),

@@ -180,6 +180,8 @@ pub enum ToolAct {
     TopoEdit { topo: i64, edit: super::terrain_cmds::TopoEdit },
     /// Compass elevations or a sheet copy, as the view commands make them.
     Views(super::views_cmds::ViewsStep),
+    /// Zones and keynotes (`cover_cmds`).
+    Cover(super::cover_cmds::CoverOp),
     /// A saved measurement; the pins resolve on the copy.
     Measure { kind: MeasureKind, view: ViewKey, anchors: Vec<MeasureAnchor>, label: String },
     /// Replace all of Find and replace.
@@ -291,6 +293,7 @@ pub enum ToolStep {
     AddTerrain(TopoSpec),
     TopoEdit { topo: i64, step: super::terrain_cmds::TopoStep },
     Views(super::views_cmds::ViewsStep),
+    Cover(super::cover_cmds::CoverOp),
     AddMeasure(MeasureSpec),
     ReplaceText(super::text_cmds::ReplaceStep),
     Scope(super::scope_tools::ScopeEdit),
@@ -821,6 +824,7 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             Ok(vec![("anno", m.add_revision_cloud(*view, ring, revision, None)?)])
         }
         ToolStep::AddTerrain(spec) => Ok(vec![("toposolid", m.add_toposolid(spec)?)]),
+        ToolStep::Cover(op) => super::cover_cmds::run(m, op),
         ToolStep::TopoEdit { topo, step } => {
             step.run(m, *topo)?;
             Ok(vec![])
@@ -1495,6 +1499,7 @@ pub fn compile_tool(
         }
         // the model checks the surface on the copy: a refusal leaves the plan item out
         ToolAct::Terrain(spec) => ToolStep::AddTerrain(spec.clone()),
+        ToolAct::Cover(op) => super::cover_cmds::resolve(cx, op)?,
         ToolAct::TopoEdit { topo, edit } => {
             let step = edit.resolve(&cx.ed.model, *topo).map_err(PlanError)?;
             cx.declared.insert(("toposolid".to_string(), *topo));

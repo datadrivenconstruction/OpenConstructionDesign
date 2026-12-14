@@ -59,5 +59,8 @@
  "api.cmd.elem_set_type": "要素に別のタイプまたはそのタイプのコピーを割り当てる",
  "api.cmd.mate_connectors": "2 つのコンポーネントをコネクタで接続し、2 つ目を移動",
  "api.cmd.suggest_connections": "あらゆる材料の部材に対するタイプ別の接合案（ファミリと理由付き）",
- "api.cmd.check_connections": "接合部の間隔・縁端・干渉の指摘と修正のヒント"
+ "api.cmd.check_connections": "接合部の間隔・縁端・干渉の指摘と修正のヒント",
+ "api.cmd.edit_zones": "部屋のゾーンを作成・変更・削除し、種別を設定",
+ "api.cmd.edit_keynotes": "キーノート表、要素のキーノートとタグを編集",
+ "api.cmd.build_state": "屋根、断面・立面ビュー、シートを読み戻す"
 }
