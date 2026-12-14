@@ -218,6 +218,7 @@
  "whereis.arch.skylight": "Ventana de cubierta",
  "whereis.arch.roof": "Cubierta a cuatro aguas, cubierta a dos aguas, cubierta a un agua",
  "whereis.help.whats_new": "Notas de la versión",
+ "whereis.help.licenses": "Versión, Acerca de, Compilación, Información del programa",
  "whereis.app.tips": "Sugerencias",
  "whereis.app.messages": "Notificaciones, Registro de mensajes",
  "cmd.app.messages": "Mensajes"

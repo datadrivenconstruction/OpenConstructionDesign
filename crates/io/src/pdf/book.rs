@@ -49,6 +49,21 @@ pub struct PdfBook<W: Write> {
     broken: bool,
     /// Document information (title, producer) written at the end.
     info: Option<(String, String)>,
+    /// Author and creation date (PDF date string) from the project information.
+    credit: Option<(String, Option<String>)>,
+}
+
+/// `2026-12-09` or `09.12.2026` as the PDF date `D:20261209`; None for anything else.
+pub fn pdf_date(s: &str) -> Option<String> {
+    let s = s.trim();
+    let num = |t: &str, n: usize| (t.len() == n && t.bytes().all(|b| b.is_ascii_digit())).then(|| t.parse::<u32>().ok()).flatten();
+    let parts: Vec<&str> = s.split(['-', '.']).collect();
+    let (y, m, d) = match (parts.as_slice(), s.contains('-')) {
+        ([y, m, d], true) => (num(y, 4)?, num(m, 2)?, num(d, 2)?),
+        ([d, m, y], false) => (num(y, 4)?, num(m, 2)?, num(d, 2)?),
+        _ => return None,
+    };
+    ((1..=12).contains(&m) && (1..=31).contains(&d) && y >= 1900).then(|| format!("D:{y:04}{m:02}{d:02}"))
 }
 
 fn io_err(e: std::io::Error) -> PdfError {
@@ -75,12 +90,19 @@ impl<W: Write> PdfBook<W> {
             images: vec![],
             broken: false,
             info: None,
+            credit: None,
         })
     }
 
     /// The document information a PDF viewer shows: its title and the program that made it.
     pub fn set_info(&mut self, title: &str, producer: &str) {
         self.info = Some((title.to_string(), producer.to_string()));
+    }
+
+    /// Author and issue date from the project information; an empty author and an issue date
+    /// that is not a date leave their entries out.
+    pub fn set_credit(&mut self, author: &str, issue_date: &str) {
+        self.credit = Some((author.trim().to_string(), pdf_date(issue_date)));
     }
 
     pub fn page_count(&self) -> usize {
@@ -289,6 +311,15 @@ impl<W: Write> PdfBook<W> {
             write_utf16_hex(&mut b, &title);
             b.extend_from_slice(b" /Producer ");
             write_utf16_hex(&mut b, &producer);
+            if let Some((author, date)) = self.credit.clone() {
+                if !author.is_empty() {
+                    b.extend_from_slice(b" /Author ");
+                    write_utf16_hex(&mut b, &author);
+                }
+                if let Some(d) = date {
+                    b.extend_from_slice(format!(" /CreationDate ({d})").as_bytes());
+                }
+            }
             b.extend_from_slice(b" >>");
             self.object(id, &b)?;
             info_ref = format!(" /Info {id} 0 R");
@@ -426,5 +457,31 @@ mod tests {
         assert!(text.contains(&format!("/Title <FEFF{}>", hex("Haus Müller"))));
         assert!(text.contains(&format!("/Producer <FEFF{}>", hex("OpenConstructionDesign 1"))));
         assert_eq!(PdfFile::parse(&bytes).unwrap().page_count(), 1, "still a valid book");
+    }
+    #[test]
+    fn document_information_carries_author_and_issue_date() {
+        let mut b = PdfBook::new(Vec::new()).unwrap();
+        b.set_info("Haus", "OCD");
+        b.set_credit("Erika Müller", "09.12.2026");
+        b.add_page(&page("ok", "A")).unwrap();
+        let text = String::from_utf8_lossy(&b.finish().unwrap()).into_owned();
+        let hex = |s: &str| s.encode_utf16().map(|u| format!("{u:04X}")).collect::<String>();
+        assert!(text.contains(&format!("/Author <FEFF{}>", hex("Erika Müller"))));
+        assert!(text.contains("/CreationDate (D:20261209)"));
+        let info = text.split("/Title ").nth(1).and_then(|t| t.split(">>").next()).unwrap_or_default();
+        assert!(info.contains("/Author") && info.contains("/CreationDate"), "in the information dictionary: {info}");
+    }
+
+    #[test]
+    fn empty_author_and_unreadable_date_leave_their_entries_out() {
+        let mut b = PdfBook::new(Vec::new()).unwrap();
+        b.set_info("Haus", "OCD");
+        b.set_credit("  ", "soon");
+        b.add_page(&page("ok", "A")).unwrap();
+        let text = String::from_utf8_lossy(&b.finish().unwrap()).into_owned();
+        assert!(!text.contains("/Author") && !text.contains("/CreationDate"));
+        assert_eq!(pdf_date("2026-12-09").as_deref(), Some("D:20261209"));
+        assert_eq!(pdf_date("2026-13-09"), None);
+        assert_eq!(pdf_date("9.12.26"), None);
     }
 }

@@ -24,7 +24,7 @@ pub const VOCAB: &[&str] = &[
     "data.check", "data.compare", "data.classify", "ann.dim", "ann.tag", "ann.text",
     "ann.cloud", "ann.region", "ann.detail_line", "ann.spot_elev", "app.history",
     "view.detail_level", "mgr.design_options", "view.drafting_open", "view.elevation", "view.filters",
-    "arch.solid_extrusion", "arch.skylight", "arch.roof", "help.whats_new", "app.tips", "app.messages",
+    "arch.solid_extrusion", "arch.skylight", "arch.roof", "help.whats_new", "help.licenses", "app.tips", "app.messages",
 ];
 /// Hits shown at most.
 const MAX_HITS: usize = 12;
@@ -346,6 +346,16 @@ mod tests {
         assert!(a.run("app.where_is"));
         assert!(WIN.with(|w| w.borrow().open));
         WIN.with(|w| w.borrow_mut().open = false);
+    }
+
+    #[test]
+    fn version_and_walm_find_their_commands_in_german() {
+        let reg = Registry::builtin();
+        let cat = Catalog::new(Lang::De);
+        let ids = |q: &str| find(&reg, &cat, q).iter().map(|c| c.id.clone()).collect::<Vec<_>>();
+        for (q, want) in [("Version", "help.licenses"), ("Walm", "arch.roof"), ("Kontur", "arch.roof"), ("Pult", "arch.roof")] {
+            assert!(ids(q).iter().any(|i| i == want), "{q} -> {want}: {:?}", ids(q));
+        }
     }
 
     #[test]

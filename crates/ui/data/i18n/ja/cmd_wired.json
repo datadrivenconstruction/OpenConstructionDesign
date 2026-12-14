@@ -218,6 +218,7 @@
  "whereis.arch.skylight": "天窓",
  "whereis.arch.roof": "寄棟屋根、切妻屋根、片流れ屋根",
  "whereis.help.whats_new": "リリースノート",
+ "whereis.help.licenses": "バージョン、このアプリについて、ビルド、プログラム情報",
  "whereis.app.tips": "ヒント",
  "whereis.app.messages": "通知、メッセージログ",
  "cmd.app.messages": "メッセージ"

@@ -219,6 +219,7 @@
  "whereis.arch.skylight": "نافذة سقفية",
  "whereis.arch.roof": "سقف رباعي المنحدرات، سقف جملوني، سقف أحادي الميل",
  "whereis.help.whats_new": "ملاحظات الإصدار",
+ "whereis.help.licenses": "الإصدار، حول البرنامج، رقم البناء، معلومات البرنامج",
  "whereis.app.tips": "تلميحات",
  "whereis.app.messages": "الإشعارات، سجل الرسائل"
 }
