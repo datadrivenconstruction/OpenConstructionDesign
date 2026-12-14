@@ -69,8 +69,8 @@ fn door_run() -> f64 {
 }
 
 /// Narrowest back-strip room: a bathroom keeps its rule width, other rooms a door's width.
-fn back_min(kind: RoomKind) -> f64 {
-    if kind == RoomKind::Bath { rule("room.bath_min").max(1.25) } else { 1.25 }
+fn back_min(kind: RoomKind, bath: f64) -> f64 {
+    if kind == RoomKind::Bath { bath.max(1.25) } else { 1.25 }
 }
 
 fn infeasible(s: impl Into<String>) -> GenError {
@@ -886,8 +886,10 @@ impl Planner<'_> {
             if stop > end + 1e-9 {
                 return None;
             }
-            for flip in [false, true] {
-                if let Some(b) = self.flat_back(lp, cur, stop, &back, &fronts, &cuts, flip) {
+            // the bathroom's least width first; a strip too short for it keeps the old width
+            let bath_min = rule("room.bath_min");
+            for (flip, bmin) in [(false, bath_min), (true, bath_min), (false, 0.0), (true, 0.0)] {
+                if let Some(b) = self.flat_back(lp, cur, stop, &back, &fronts, &cuts, flip, bmin) {
                     let n = fronts.len();
                     fronts[n - 1].1 = stop;
                     if stop > x + 1e-9 {
@@ -933,6 +935,7 @@ impl Planner<'_> {
         fronts: &[(f64, f64, bool)],
         cuts: &[f64],
         flip: bool,
+        bmin: f64,
     ) -> Option<Vec<(RoomKind, String, Option<f64>, f64, f64, bool)>> {
         let mut cuts = cuts.to_vec();
         cuts.push(stop);
@@ -946,7 +949,7 @@ impl Planner<'_> {
         let mut out = vec![];
         let mut h0 = cur;
         if let Some(r) = first {
-            let e = lp.solve(Strip::Back, cur, r.area, stop)?.max(cur + back_min(r.kind));
+            let e = lp.solve(Strip::Back, cur, r.area, stop)?.max(cur + back_min(r.kind, bmin));
             let ok = lp.next_ok(Strip::Back, e, &cuts)?;
             out.push((r.kind, r.name.clone(), Some(r.area), cur, ok, lp.area(Strip::Back, cur, ok) > r.area * 1.0001));
             cuts.push(ok);
@@ -955,7 +958,7 @@ impl Planner<'_> {
         let mut h1 = stop;
         let mut tail = None;
         if let Some(r) = second {
-            let s = lp.solve_back(Strip::Back, stop, r.area, h0)?.min(stop - back_min(r.kind));
+            let s = lp.solve_back(Strip::Back, stop, r.area, h0)?.min(stop - back_min(r.kind, bmin));
             let ok = lp.prev_ok(Strip::Back, s, &cuts)?;
             tail = Some((r.kind, r.name.clone(), Some(r.area), ok, stop, lp.area(Strip::Back, ok, stop) > r.area * 1.0001));
             h1 = ok;
