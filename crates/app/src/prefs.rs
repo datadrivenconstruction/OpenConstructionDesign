@@ -463,7 +463,7 @@ impl Prefs {
             self.density,
             u8::from(self.start_screen)
         );
-        let projects = format!("recent.projects={}\n", self.recent_projects.join("|"));
+        let projects = format!("recent.projects={}\nquick.pins={}\n", self.recent_projects.join("|"), self.quick_pins.join("|"));
         auto + &projects + &shell + &format!(
             "props_width={:.0}\narea_decimals={}\nvolume_decimals={}\nfrac_denominator={}\nsmall_area_in2={}\ntheme={}\neffects={}\nribbon_small={}\nrecent={}\nlayout={}\nlayout.first_run_done={}\n",
             self.props_width,
