@@ -2926,10 +2926,10 @@ mod tests {
                 }
                 let walls = &lay.groups[0];
                 assert!(walls.collapsed_rect.is_none(), "{tag}: walls panel folded");
-                // at 1920 the building panels and Levels & grids stay open; others may fold
+                // at 1920 the four building panels stay open; the others fold to titled drop-downs
                 if w >= 1920.0 {
                     for (go, gd) in lay.groups.iter().zip(draws) {
-                        let goal = ["walls", "build", "circ", "rooms", "datum"].iter().any(|g| cat.t_in(lang, &format!("rgroup.{g}")) == gd.title);
+                        let goal = want[..4].iter().any(|g| cat.t_in(lang, &format!("rgroup.{g}")) == gd.title);
                         assert!(!goal || go.collapsed_rect.is_none(), "{tag}: {} folded", gd.title);
                     }
                 }
