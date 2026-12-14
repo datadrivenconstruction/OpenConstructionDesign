@@ -559,6 +559,9 @@ ui.density.compact	view	-	switches UI density
 ui.density.normal	view	-	switches UI density
 ui.density.comfortable	view	-	switches UI density
 ui.density.auto	view	-	switches UI density
+ui.icons.lines	view	-	switches the icon style
+ui.icons.solid	view	-	switches the icon style
+ui.icons.classic	view	-	switches the icon style
 ui.icons.studio	view	-	switches the icon style
 ui.icons.outline	view	-	switches the icon style
 ui.icons.duotone	view	-	switches the icon style
