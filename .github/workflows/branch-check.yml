@@ -48,6 +48,10 @@ on:
         description: also build the macOS arm64 app bundle and .dmg of the branch, check its ad-hoc signature (no release)
         type: boolean
         default: false
+      bless:
+        description: "re-pin the generator golden projects and bench baseline (DDC_GOLDEN_UPDATE, DDC_BENCH_UPDATE); artifact `bless` holds both files"
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -231,6 +235,8 @@ jobs:
           DDC_DWG_SAMPLES: ${{ runner.temp }}/dwg
         run: |
           app_built=
+          # set only when asked: the tests re-pin when the variable exists, whatever its value
+          if [ "${{ inputs.bless }}" = true ] && [ "$SIDE" = with ]; then export DDC_GOLDEN_UPDATE=1 DDC_BENCH_UPDATE=1; fi
           for p in $pkgs; do
             case $p in
               ddc-app|ddc-cli|ddc-web-editor) [ -n "${{ inputs.crates }}" ] || continue ;;
@@ -321,6 +327,13 @@ jobs:
           fi
           [ -f conflict.txt ] && cat conflict.txt >> meta.txt
           { echo "### branch-check $SIDE $REF"; echo; cat meta.txt; echo; echo "failed tests: $(wc -l < failures.txt)"; echo; head -50 failures.txt; echo; cat build_errors.txt; echo; echo "failed but listed as unfinished: $(wc -l < unfinished_failed.txt), as timing: $(wc -l < timing_failed.txt)"; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always() && inputs.bless && matrix.side == 'with'
+        with:
+          name: bless${{ matrix.sfx }}
+          path: |
+            crates/gen/tests/golden_projects.json
+            crates/gen/bench/baseline.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
