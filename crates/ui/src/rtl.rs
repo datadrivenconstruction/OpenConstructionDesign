@@ -166,17 +166,19 @@ pub fn reorder_line(line: &str, base_rtl: bool) -> String {
                 out.extend(seg.chars().filter(|c| !matches!(*c, LRI | PDI)));
                 continue;
             }
-            // reverse clusters, not code points: a mark must stay after its base letter
-            let mut clusters: Vec<String> = Vec::new();
+            // reverse clusters, not code points. A mark has no width and is drawn where the pen
+            // stands, so it goes before its base letter: after it, it would land on the next letter.
+            let mut clusters: Vec<(char, String)> = Vec::new();
             for c in seg.chars() {
                 match clusters.last_mut() {
                     _ if matches!(c, LRI | PDI) => {}
-                    Some(last) if is_mark(c) => last.push(c),
-                    _ => clusters.push(mirror(c).to_string()),
+                    Some(last) if is_mark(c) => last.1.push(c),
+                    _ => clusters.push((mirror(c), String::new())),
                 }
             }
-            for cl in clusters.iter().rev() {
-                out.push_str(cl);
+            for (base, marks) in clusters.iter().rev() {
+                out.push_str(marks);
+                out.push(*base);
             }
         }
     }
@@ -267,6 +269,28 @@ mod tests {
     fn marks_do_not_break_joining() {
         // ب + fatha + ل: ba is initial through the mark
         assert_eq!(shape_arabic("بَل"), s(&[0xFE91, 0x64E, 0xFEDE]));
+    }
+
+    /// A mark is drawn at the pen position and takes no width: it must come right before its base
+    /// letter in drawing order, or it ends up on the neighbour.
+    #[test]
+    fn a_vowel_mark_is_drawn_on_its_own_letter() {
+        let ctx = egui::Context::default();
+        ctx.set_fonts(crate::theme::font_definitions_for_lang(crate::theme::UiFont::Sans, crate::i18n::Lang::Ar));
+        // beh + fatha, teh + damma, seen: logical order
+        let logical = "\u{628}\u{64e}\u{62a}\u{64f}\u{633}";
+        let shown = display_for(logical, true).into_owned();
+        ctx.run(egui::RawInput::default(), |ctx| {
+            let g = ctx.fonts(|f| f.layout_no_wrap(shown.clone(), egui::FontId::proportional(20.0), egui::Color32::WHITE));
+            let gl = &g.rows[0].row.glyphs;
+            for (k, x) in gl.iter().enumerate() {
+                if is_mark(x.chr) {
+                    let base = gl.get(k + 1).expect("a mark is followed by its letter");
+                    assert!(!is_mark(base.chr) && (x.pos.x - base.pos.x).abs() < 0.01, "{shown:?}: mark {:?} at {} base {:?} at {}", x.chr, x.pos.x, base.chr, base.pos.x);
+                }
+            }
+            assert_eq!(gl.iter().filter(|x| is_mark(x.chr)).count(), 2, "{shown:?}");
+        });
     }
 
     #[test]
