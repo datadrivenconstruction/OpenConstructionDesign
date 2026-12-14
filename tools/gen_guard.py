@@ -8,14 +8,21 @@ collect RUN  : read the failed `test ... FAILED` lines of the run's generator jo
                (failures.prev.txt, optional), write the job summary, exit 1 on any failure not known.
 --prune FILE : drop the known-red lines that are not in FILE (a failures.txt of a complete run).
 """
-import json, os, re, subprocess, sys
+import json, os, re, subprocess, sys, time
 
 KNOWN = "crates/gen/tests/KNOWN_RED.txt"
 FAIL = re.compile(r"^\S*\s*test (\S+) \.\.\. FAILED\s*$", re.M)
 
 
-def gh(*a):
-    return subprocess.run(["gh", "api", *a], check=True, capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
+def gh(*a, tries=6):
+    # the log of a job that has just finished is not always readable yet
+    for i in range(tries):
+        r = subprocess.run(["gh", "api", *a], capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if r.returncode == 0:
+            return r.stdout
+        print(f"gh api {a[0]}: {r.stderr.strip()[:200]}", file=sys.stderr)
+        time.sleep(15)
+    raise SystemExit(f"::error::cannot read {a[0]}")
 
 
 def read_set(p):

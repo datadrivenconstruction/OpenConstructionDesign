@@ -254,7 +254,7 @@ jobs:
           sparse-checkout: |
             tools/gen_guard.py
             crates/gen/tests/KNOWN_RED.txt
-          sparse-checkout-mode: no-cone
+          sparse-checkout-cone-mode: false
       - name: previous nightly
         continue-on-error: true
         run: |
