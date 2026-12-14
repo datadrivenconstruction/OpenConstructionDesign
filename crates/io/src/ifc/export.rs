@@ -2553,12 +2553,26 @@ fn spaces(
             .or_else(db)?;
         rows.collect::<Result<_, _>>().or_else(db)?
     };
+    // the editor's `room_open` check: such a room has no body and no area in the export
+    let open: std::collections::BTreeSet<i64> = {
+        use ddc_model::checks::{run_all, CheckScope};
+        run_all(model, Some(&["room_open"]), &CheckScope::All, usize::MAX)
+            .unwrap_or_default()
+            .iter()
+            .flat_map(|f| f.elements.iter().filter(|e| e.0 == "room").map(|e| e.1))
+            .collect()
+    };
     let mut out = vec![];
     for (id, name, number, px, py, h) in rows {
         let q = model.room_quantities(id).map_err(|e| e.to_string())?;
         let p = c.point3(px, py, 0.0);
         let ax = c.axis3(p, None);
         let spl = c.placement(Some(g.storey_pl), ax);
+        if open.contains(&id) {
+            c.g.warnings.push(format!(
+                "room {id} ({name}): not enclosed, exported as an IfcSpace without a body and area"
+            ));
+        }
         let pds = match &q {
             Some(q) => {
                 let prof = profile_def(c, &q.rings, (px, py));
