@@ -177,21 +177,16 @@ fn a_wall_tool_picked_with_the_pointer_hides_the_card() {
     for size in SIZES {
         let mut w = Win::new(size);
         let wall = w.a.sh.cat.t("cmd.arch.wall");
-        // by command id; a narrow ribbon keeps the tool in the menu of its (folded) group
-        let r = match ddc_ui::widgets::ribbon::button_rect(&w.ctx, "arch.wall") {
-            Some(r) => r,
-            None => {
-                let panel = w.a.sh.cat.t(&format!(
-                    "rgroup.{}",
-                    ddc_ui::widgets::ribbon::group_of("arch.wall")
-                ));
-                if let Some(r) = w.find(&panel) {
-                    w.click(r.center());
-                }
-                w.find(&wall).unwrap_or_else(|| panic!("{size:?}: no {wall} in {:?}", w.named))
-            }
-        };
+        // by command id; a folded panel reports its drop-down, whose menu then lists the tool
+        let panel = w.a.sh.cat.t(&format!("rgroup.{}", ddc_ui::widgets::ribbon::group_of("arch.wall")));
+        let r = ddc_ui::widgets::ribbon::button_rect(&w.ctx, "arch.wall")
+            .or_else(|| w.find(&panel))
+            .unwrap_or_else(|| panic!("{size:?}: no wall button in {:?}", w.named));
         w.click(r.center());
+        if w.a.active_command() != Some("arch.wall") {
+            let r = w.find(&wall).unwrap_or_else(|| panic!("{size:?}: no {wall} in {:?}", w.named));
+            w.click(r.center());
+        }
         w.assert_draws("toolbar or menu");
     }
 }
