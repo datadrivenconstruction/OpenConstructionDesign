@@ -537,12 +537,14 @@ pub fn lay(
     let tile = num(&["lawn", "tile"]);
     let half = tile / 2.0;
     let free = band + clear + cfg.bed + (half + pad / 2.0) * std::f64::consts::SQRT_2;
-    let (nx, ny) = (((phi.0 - plo.0) / tile) as i64, ((phi.1 - plo.1) / tile) as i64);
+    // the grid starts at the hedge line, so the open ground beside it takes whole tiles
+    // whatever the plot's size
+    let (inner_lo, inner_hi) = ((plo.0 + edge + 0.5, plo.1 + edge + 0.5), (phi.0 - edge - 0.5, phi.1 - edge - 0.5));
+    let (nx, ny) = (((inner_hi.0 - inner_lo.0) / tile) as i64, ((inner_hi.1 - inner_lo.1) / tile) as i64);
     let mut lawn = vec![];
     for i in 0..nx {
         for j in 0..ny {
-            let q = (plo.0 + tile * (i as f64 + 0.5), plo.1 + tile * (j as f64 + 0.5));
-            let (inner_lo, inner_hi) = ((plo.0 + edge + 0.5, plo.1 + edge + 0.5), (phi.0 - edge - 0.5, phi.1 - edge - 0.5));
+            let q = (inner_lo.0 + tile * (i as f64 + 0.5), inner_lo.1 + tile * (j as f64 + 0.5));
             if q.0 - half < inner_lo.0 || q.1 - half < inner_lo.1 || q.0 + half > inner_hi.0 || q.1 + half > inner_hi.1 {
                 continue;
             }

@@ -24,6 +24,8 @@ pub(super) const SAMPLES: usize = 4;
 
 const HEAD: &str = "Sprinkler Head";
 const PUMP: &str = "Fire Pump";
+/// Least run of the main between two joints, room for a tee on each, m.
+const JOIN_GAP: f64 = 0.5;
 
 pub(super) fn protect(spec: &ProjectSpec, p: &mut GProject) {
     p.lifts = super::build::lift_plan(spec);
@@ -322,6 +324,10 @@ fn sprinklers(p: &mut GProject) {
         let mut span: Vec<(f64, f64)> = xs.iter().map(|x| (*x, *x)).collect();
         let mut fixtures: Vec<(GFixture, usize, f64)> = vec![];
         let mut runs: Vec<(usize, GFireRun)> = vec![];
+        // points where something joins the main: the riser feeds and the heads on it; a room
+        // trunk keeps JOIN_GAP from them, so the main between two joints takes its fittings
+        let mut joints: Vec<f64> = xs.clone();
+        joints.extend(cells.iter().flat_map(|c| c.heads.iter().filter(|q| (q.1 - main_y).abs() < 1e-6).map(|q| q.0)));
         for c in &cells {
             let g = near(c.xs[0]);
             let pl = Plan { q_head: c.hz.flow(), ..pl };
@@ -335,7 +341,16 @@ fn sprinklers(p: &mut GProject) {
             if !rows.is_empty() {
                 q_of[k][g] = q_of[k][g].max(c.hz.flow());
             }
-            let Some(x0) = rows.iter().flat_map(|r| r.1.iter().map(|q| q.0)).reduce(f64::min) else { continue };
+            let Some(mut x0) = rows.iter().flat_map(|r| r.1.iter().map(|q| q.0)).reduce(f64::min) else { continue };
+            let left = bbox(&c.poly)[0] + JOIN_GAP / 2.0;
+            for _ in 0..joints.len() {
+                let Some(t) = joints.iter().copied().find(|t| (t - x0).abs() > 1e-6 && (t - x0).abs() < JOIN_GAP) else { break };
+                if t - JOIN_GAP < left {
+                    break;
+                }
+                x0 = x0.min(t - JOIN_GAP);
+            }
+            joints.push(x0);
             let room_heads: u32 = rows.iter().map(|r| r.1.len() as u32).sum();
             let lo = rows.iter().map(|r| r.0).fold(main_y, f64::min);
             let hi = rows.iter().map(|r| r.0).fold(main_y, f64::max);
