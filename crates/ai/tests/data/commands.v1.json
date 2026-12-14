@@ -20170,7 +20170,7 @@
           }
         ]
       },
-      "summary": "Plan: give one element another type of its kind (type: name or id from elem_describe), or with new_type_name a copy of its current type that only this element uses. A kind without types is refused.",
+      "summary": "Plan: another type of its kind for one element (type: name or id from elem_describe; a loaded family name swaps a component or door to that family in place), or new_type_name: a copy of its type for this element only. Kinds without types refuse.",
       "surface": "all",
       "text": "api.cmd.elem_set_type",
       "version": 1

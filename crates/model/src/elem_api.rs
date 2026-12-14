@@ -321,16 +321,6 @@ impl Model {
         if !exists(self, table, id)? {
             return Err(Error::Invalid(format!("no {table} {id}")));
         }
-        // a component type of another family: the family swap keeps the instance in place
-        if table == "comp" {
-            let fam = |t: i64| self.db.query_row("SELECT family FROM comp_type WHERE id=?1", [t], |r| r.get::<_, i64>(0));
-            let cur = self.component(id)?.ctype;
-            if let (Ok(a), Ok(b)) = (fam(cur), fam(ty)) {
-                if a != b {
-                    return self.swap_comp_to_type(id, ty);
-                }
-            }
-        }
         self.set_instances_type(table, &[id], TypeRef::new(kind, ty))
     }
 

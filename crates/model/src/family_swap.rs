@@ -78,7 +78,7 @@ impl Model {
     }
 
     /// Component `comp` (not a door or window fill) on type `t` of another family, kept in place.
-    pub(crate) fn swap_comp_to_type(&mut self, comp: i64, t: i64) -> Result<(), Error> {
+    pub fn swap_comp_to_type(&mut self, comp: i64, t: i64) -> Result<(), Error> {
         if self.db.is_autocommit() {
             self.atomic("comp_family_swap", |m| m.swap_one(comp, t))
         } else {

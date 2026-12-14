@@ -311,6 +311,16 @@ pub fn set(m: &mut Model, table: &str, id: i64, name: &str, value: &str, scope: 
 }
 
 pub fn set_type(m: &mut Model, table: &str, id: i64, ty: i64) -> Result<(), Error> {
+    // a component type of another family: the family swap keeps the component in place
+    if table == "comp" {
+        let fam = |m: &Model, t: i64| m.sql().query_row("SELECT family FROM comp_type WHERE id=?1", [t], |r| r.get::<_, i64>(0)).ok();
+        let cur = m.component(id)?.ctype;
+        if let (Some(a), Some(b)) = (fam(m, cur), fam(m, ty)) {
+            if a != b {
+                return m.swap_comp_to_type(id, ty);
+            }
+        }
+    }
     m.elem_set_type(table, id, ty)
 }
 
