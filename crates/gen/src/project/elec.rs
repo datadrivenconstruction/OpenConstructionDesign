@@ -261,6 +261,25 @@ fn tee_gap(spine: bool) -> f64 {
 
 /// Whether a tee at `s` on side `j` comes nearer than the spacing to a taken one: on the same
 /// side, or in a spine room across it, where the drops to the far side span the room.
+/// The ring of room `v` at its next offset, as the full retry steps it: the usual offset plus
+/// one step, less one step, plus two steps, ...; a spine room and the board room keep theirs.
+#[allow(clippy::too_many_arguments)]
+fn reshift_short(v: usize, spine: &[Option<usize>], shift: &mut usize, co: &mut [f64], trim: bool, board_room: usize, co_step: f64, co_tries: usize) -> bool {
+    if trim || v == board_room || spine[v].is_some() {
+        return false;
+    }
+    while *shift < co_tries {
+        *shift += 1;
+        let n = (*shift).div_ceil(2) as f64;
+        let d = d_ring() + co_step * if *shift % 2 == 1 { n } else { -n };
+        if d > EPS {
+            co[v] = d;
+            return true;
+        }
+    }
+    false
+}
+
 fn crowded(room: &Room, spine: Option<usize>, taken: &[(usize, f64)], j: usize, s: f64) -> bool {
     let along = |jj: usize, ss: f64| room.sides[j].s_of(room.sides[jj].at(ss, 0.0));
     let least = (spacing() + rule("services.elec.spacing_slack")).max(tee_gap(spine.is_some()));
@@ -1287,6 +1306,8 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
             // stretch go one by one
             let mut trim = false;
             let mut attempt = 0;
+            // a leg too short for its bends first tries the ring at the other offsets, all items kept
+            let mut bends_done = false;
             let built = loop {
                 attempt += 1;
                 let child_tees: Vec<Tee> = order
@@ -1419,6 +1440,15 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                 check.extend(parent_here.iter());
                 let faults = svc::net_faults_at(&check, &pseudo);
                 let bad = if faults.is_empty() { None } else { nearest_item(&pl, &rs[v], &faults) };
+                if bad.is_some() && attempt < attempts && !bends_done && faults.iter().any(|f| f.1.contains("too short")) {
+                    if !reshift_short(v, &spine, &mut shift, &mut co, trim, board_room, co_step, co_tries) {
+                        bends_done = true;
+                        (co[v], split, shift) = (co_v0, 0, 0);
+                    }
+                    (pl, attempt) = (pl0.clone(), 0);
+                    dropped.truncate(told);
+                    continue;
+                }
                 if let Some(item) = bad.filter(|_| attempt < attempts) {
                     let why = if faults.iter().any(|f| f.1.contains("too short")) { "no room for bends" } else { "no fitting network" };
                     dropped.push(left_out(k, &rs[v], &pl, item, why));
