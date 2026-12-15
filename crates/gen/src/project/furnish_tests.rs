@@ -461,3 +461,17 @@ fn smoke_lobbies_pass_the_fit_audit_and_stay_empty() {
         assert!(bad.is_empty(), "level {k}: {bad:?}");
     }
 }
+
+/// A large meeting room takes tables of six and meets every need it has.
+#[test]
+fn a_large_meeting_room_is_fitted_with_tables_of_six_and_nothing_unmet() {
+    let v = json!({"typology": "office", "floors": 1, "rooms": [
+        {"kind": "office", "area": 30, "count": 2}, {"kind": "meeting", "area": 40}]});
+    let (_, p) = project(&v);
+    let fits: Vec<_> = p.storeys.iter().flat_map(|st| st.fit.iter()).filter(|f| f.rule.starts_with("meeting")).collect();
+    assert!(!fits.is_empty(), "no meeting room fitted");
+    for f in fits {
+        assert_eq!(f.rule, "meeting_large", "{:?}", f.issues);
+        assert!(f.issues.iter().all(|e| !e.contains(" 0 of ")), "{:?}", f.issues);
+    }
+}
