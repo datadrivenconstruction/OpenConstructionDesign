@@ -191,14 +191,23 @@ fn file_stamp(p: &str) -> String {
         .unwrap_or_default()
 }
 
-fn row_key(r: &MaterialTextureRow, image: &str) -> String {
+/// Colour a built-in texture takes: the one set on the material; images keep their own.
+fn slot_tint(ed: &Editor, r: &MaterialTextureRow) -> Option<[u8; 3]> {
+    if !matches!(r.tex.source, TextureSource::Builtin(_)) {
+        return None;
+    }
+    let c = ed.model.material(&r.material).ok()?.spec.color?;
+    Some([(c >> 16) as u8, (c >> 8) as u8, c as u8])
+}
+
+fn row_key(r: &MaterialTextureRow, image: &str, tint: Option<[u8; 3]>) -> String {
     let stamp = match &r.tex.source {
         TextureSource::File(p) => file_stamp(p),
         TextureSource::Embedded => image.to_string(),
         TextureSource::Builtin(_) => String::new(),
     };
     format!(
-        "{}|{:?}|{}|{}|{stamp}",
+        "{}|{:?}|{}|{}|{stamp}|{tint:?}",
         r.material, r.tex.source, r.tex.scale_m, r.tex.rotation_deg
     )
 }
@@ -271,7 +280,11 @@ fn layer_of(ed: &Editor, r: &MaterialTextureRow, key: &str) -> Option<TexLayer> 
     }
     let (scale, rot) = (r.tex.scale_m as f32, r.tex.rotation_deg as f32);
     let layer = match &r.tex.source {
-        TextureSource::Builtin(k) => TexLayer::builtin(k, Some(scale), rot),
+        TextureSource::Builtin(k) => match slot_tint(ed, r) {
+            Some(rgb) => TexLayer::builtin(k, Some(scale), rot)
+                .and_then(|l| Some(TexLayer { rgba: texture::tinted(k, rgb)?, ..l })),
+            None => TexLayer::builtin(k, Some(scale), rot),
+        },
         TextureSource::File(p) => std::fs::read(p)
             .ok()
             .and_then(|b| decode_image(&b))
@@ -423,7 +436,7 @@ pub fn layers(ed: &Editor) -> Rc<Layers> {
         .into_iter()
         .take(MAX_LAYERS)
         .collect();
-    let keys: Vec<String> = slots.iter().map(|(r, s)| row_key(r, s)).collect();
+    let keys: Vec<String> = slots.iter().map(|(r, s)| row_key(r, s, slot_tint(ed, r))).collect();
     let hit = CACHE.with(|c| {
         c.borrow()
             .as_ref()
@@ -624,7 +637,27 @@ mod tests {
             tex: ddc_model::MaterialTexture::builtin("brick", scale),
             image: None,
         };
-        assert_ne!(row_key(&row(0.5), ""), row_key(&row(0.6), ""));
-        assert_eq!(row_key(&row(0.5), ""), row_key(&row(0.5), ""));
+        assert_ne!(row_key(&row(0.5), "", None), row_key(&row(0.6), "", None));
+        assert_ne!(row_key(&row(0.5), "", None), row_key(&row(0.5), "", Some([40, 40, 40])));
+        assert_eq!(row_key(&row(0.5), "", None), row_key(&row(0.5), "", None));
+    }
+
+    #[test]
+    fn a_built_in_texture_takes_the_colour_set_on_its_material() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        ed.reload().unwrap();
+        let row = |name: &str| MaterialTextureRow {
+            material: name.into(),
+            tex: ddc_model::MaterialTexture::builtin("wood", 1.0),
+            image: None,
+        };
+        let spec = ddc_model::MaterialSpec { name: "Dark".into(), color: Some(0x2a2c30), ..ed.model.material("Dark").unwrap().spec };
+        ed.model.set_material("Dark", &spec).unwrap();
+        let of = |name: &str| {
+            let r = row(name);
+            layer_of(&ed, &r, &row_key(&r, "", slot_tint(&ed, &r))).unwrap().rgba
+        };
+        assert_eq!(of("Dark"), texture::tinted("wood", [0x2a, 0x2c, 0x30]).unwrap());
+        assert_eq!(of("Plain"), TexLayer::builtin("wood", Some(1.0), 0.0).unwrap().rgba);
     }
 }
