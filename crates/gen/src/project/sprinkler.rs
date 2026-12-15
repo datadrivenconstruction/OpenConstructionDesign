@@ -247,6 +247,21 @@ fn sprinklers(p: &mut GProject) {
     let mut heads_of = vec![vec![0u32; xs.len()]; n];
     let mut built: Vec<Vec<GFireRun>> = vec![vec![]; xs.len() * n];
     let mut z_rows = vec![0.0; n];
+    // what the ceiling void already holds when the heads come: ducts, terminals, other services
+    let mut fixed: Vec<[f64; 6]> = svc::obstacles_with(p, true).into_iter().map(|o| o.0).collect();
+    let mut trays: Vec<[f64; 6]> = vec![];
+    for (r, elec) in p.services.water.iter().map(|r| (r, false)).chain(p.services.elec.iter().map(|r| (r, true))) {
+        let q = svc::pts(r);
+        for w in q.windows(2) {
+            let b = svc::seg_box(&r.section, w[0], w[1]);
+            if elec && (w[0].z - w[1].z).abs() < 1e-6 {
+                trays.push(b);
+            }
+            fixed.push(b);
+        }
+    }
+    let gap = svc::gap();
+    let pipe = svc::od(PipeMaterial::Steel, steel(design * q_base)) / 2.0 + gap;
     for k in 0..n {
         q_of[k] = vec![0.0; xs.len()];
         let ceiling = svc::ceiling(p, k);
@@ -258,6 +273,15 @@ fn sprinklers(p: &mut GProject) {
         let deflector = z_port_rel - inlet;
         let z_row_rel = z_port_rel + rule("fire.branch_drop");
         let z_row_rel = svc::layer(st.height, "sprinkler").map_or(z_row_rel, |z| z_row_rel.min(z));
+        // the branch row keeps out of the tray level: under the tray while its drop stays, else over it
+        let (lo_z, hi_z) = (z_port_rel + pipe, st.height - svc::slab() - pipe);
+        let mut z_row_rel = z_row_rel;
+        for _ in 0..trays.len() {
+            let Some(t) = trays.iter().find(|t| t[2] - st.elevation < z_row_rel + pipe && t[5] - st.elevation > z_row_rel - pipe) else { break };
+            let (under, over) = (t[2] - st.elevation - pipe, t[5] - st.elevation + pipe);
+            z_row_rel = if under >= lo_z { under } else if over <= hi_z { over } else { break };
+        }
+        let (z_lo, z_hi) = (st.elevation + z_port_rel, st.elevation + z_row_rel + pipe);
         let pl = Plan {
             z_row: st.elevation + z_row_rel,
             z_port: st.elevation + z_port_rel,
@@ -277,11 +301,26 @@ fn sprinklers(p: &mut GProject) {
             .map(|(i, r)| {
                 let hz = st.rooms.get(i).map_or(Hazard::class(super::fire_check::ORDINARY), |x| hazard_of(x.kind));
                 let (xs, ys) = grid_clear(&r.polygon, &hz, cols);
+                // a head whose drop meets what is in the void slides along its row, within the
+                // slack the grid leaves under the spacing
+                let step = xs.windows(2).map(|w| w[1] - w[0]).fold(0.0, f64::max);
+                let slack = rule("fire.head_spacing") - step;
+                let free = |q: P2| {
+                    let d = [q.0 - pipe, q.1 - pipe, z_lo, q.0 + pipe, q.1 + pipe, z_hi];
+                    placeable(&r.polygon, q) && fixed.iter().all(|b| !(d[0] < b[3] && b[0] < d[3] && d[1] < b[4] && b[1] < d[4] && d[2] < b[5] && b[2] < d[5]))
+                };
                 let heads = ys
                     .iter()
                     .flat_map(|y| xs.iter().map(move |x| (*x, *y)))
                     .filter(|q| placeable(&r.polygon, *q))
                     .filter_map(|q| clear_of_columns(cols, q))
+                    .map(|q| {
+                        if free(q) {
+                            return q;
+                        }
+                        let tries = (slack / gap).floor().max(0.0) as usize;
+                        (1..=tries).flat_map(|i| [i as f64 * gap, -(i as f64) * gap]).map(|d| (q.0 + d, q.1)).find(|s| free(*s) && clear_of_columns(cols, *s).is_some()).unwrap_or(q)
+                    })
                     .collect();
                 Cell { room: i, poly: r.polygon.clone(), xs, ys, hz, heads }
             })
