@@ -2098,6 +2098,8 @@ fn storey_with(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &
     }
     // on the ground floor each stair of a separated pair in a central core leaves the building
     // by a protected passage of its own to the facade, not through the corridor
+    let mut why_all: Vec<String> = vec![];
+    // (with basements the stair goes on down in its own box, so the plan stays as it is)
     if let Some(c) = central.filter(|c| k == 0 && (c.end.is_some() || c.stair2.is_some())) {
         let cells: Vec<usize> = (0..c.cells.len()).filter(|&i| c.cells[i].2 == RoomKind::Stair).collect();
         let options = |i: usize| -> Vec<(Vec<P>, (P, P))> {
@@ -2128,6 +2130,7 @@ fn storey_with(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &
                 outs.len() <= 1 && holes.is_empty()
             })
         };
+        let mut why: Vec<String> = vec![];
         for cb in combos.iter().filter(|cb| !cb.is_empty() && splits.len() + cb.len() <= 30) {
             let mut all = segs.clone();
             let mut sp = splits.clone();
@@ -2158,12 +2161,18 @@ fn storey_with(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &
                 }
             }
             let out = |r: usize| chains(&a2, &l2).iter().any(|ch| ch.has(Some(Lab::Room(r)), None));
+            let fin = finish(sh, k, region, slab.clone(), &units, core, &a2, &l2);
+            why.push(format!("[{:?} whole {} simple {} short {} out {} fin {:?}]", cb.iter().map(|x| x.2).collect::<Vec<_>>(), whole(&a2, &l2, units.len()), corridors_simple(&a2, &l2), cut_short(&a2, &l2), cb.iter().all(|x| out(x.2)), fin.as_ref().err()));
             if whole(&a2, &l2, units.len()) && corridors_simple(&a2, &l2) && !cut_short(&a2, &l2) && cb.iter().all(|x| out(x.2)) {
-                if let Ok(st) = finish(sh, k, region, slab.clone(), &units, core, &a2, &l2) {
+                if let Ok(st) = fin {
                     return Ok(st);
                 }
             }
         }
+        why_all = why;
+    }
+    if k == 0 && central.is_some_and(|c| c.end.is_some() || c.stair2.is_some()) && plan.units.len() > 20 {
+        return Err(infeasible(format!("PROBE exits {} {}", spec.basements, why_all.join(" "))));
     }
     finish(sh, k, region, slab, &plan.units, core, &ar, &labels)
 }
