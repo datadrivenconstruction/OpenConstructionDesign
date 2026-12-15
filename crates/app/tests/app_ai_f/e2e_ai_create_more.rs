@@ -215,7 +215,7 @@ fn list_types_pages_to_the_last_type() {
     let items: Vec<serde_json::Value> = (0..150)
         .map(|i| json!({"name": format!("Paged wall type number {i:03} with a long name"), "layers": [{"material": "Concrete", "thickness": 0.2}]}))
         .collect();
-    let calls = items.chunks(25).map(|c| tool("create_elements", json!({"title": "Types", "cat": "wall_type", "items": c}))).collect();
+    let calls = items.chunks(24).map(|c| tool("create_elements", json!({"title": "Types", "cat": "wall_type", "items": c}))).collect();
     let mut ed = applied(fresh(), calls);
     let (mut seen, mut offset, mut pages) = (std::collections::BTreeSet::new(), 0, 0);
     loop {
