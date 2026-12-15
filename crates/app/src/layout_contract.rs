@@ -4925,6 +4925,12 @@ fn ribbon_mirrors_in_arabic() {
                         if (c.center().x < wm.center().x) != rtl {
                             bad.push(format!("{tag}: wall arrow {c:?}, main {wm:?}"));
                         }
+                    // a large split button: the arrow sits after the second caption line
+                    } else if let Some(c) = wc.filter(|c| wm.expand(1.0).contains_rect(*c) && (c.center().x - wm.center().x).abs() > 1.0) {
+                        arrows += usize::from(rtl);
+                        if (c.center().x < wm.center().x) != rtl {
+                            bad.push(format!("{tag}: wall arrow {c:?}, large main {wm:?}"));
+                        }
                     }
                 }
                 // a narrow band folds Build into its drop-down: the tab order above still holds
@@ -6159,7 +6165,7 @@ fn click_control(lang: Lang, setup: fn(&mut EditorApp), label: &str) -> (EditorA
     (a, fire)
 }
 
-/// Select mode, nothing selected: level and a hint; no tool icons and no units toggle.
+/// Select mode, nothing selected: level, units and a hint; no tool icons.
 fn option_bar_idle(lang: Lang) {
     let ru = lang == Lang::Ru;
     let (p, a) = option_bar(lang, OPT_WIDE, |_| {});
@@ -6167,8 +6173,8 @@ fn option_bar_idle(lang: Lang) {
     assert_ne!(hint, "sel_chip.opt.sel_hint", "hint text missing");
     assert!(has_text(&p, &hint), "{lang:?}: hint missing in {:?}", p.text);
     assert!(has_text(&p, &crate::tr_lang(ru, "opt.level", &[])), "{lang:?}: no level caption");
-    assert!(!has_text(&p, &a.sh.cat.t("sel_chip.opt.units")), "{lang:?}: units sit in Select mode");
-    assert!(p.controls.len() <= 2, "{lang:?}: tool icons in Select mode {:?}", p.controls);
+    assert!(has_text(&p, &a.sh.cat.t("sel_chip.opt.units")), "{lang:?}: idle bar lost its units");
+    assert!(p.controls.len() <= 4, "{lang:?}: tool icons in Select mode {:?}", p.controls);
     assert!(p.elided.is_empty(), "{lang:?}: elided {:?}", p.elided);
 }
 
