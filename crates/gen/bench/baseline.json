@@ -43,7 +43,7 @@
         "norm_findings": 36.0,
         "programme_error": 15.38,
         "risers_per_1000m2": 0.39,
-        "runtime_ms": 1807.61,
+        "runtime_ms": 1336.25,
         "site_fit": null,
         "wet_stacking": null,
         "why_coverage": 99.47
@@ -91,7 +91,7 @@
         "norm_findings": 0.0,
         "programme_error": 7.58,
         "risers_per_1000m2": 1.49,
-        "runtime_ms": 226.44,
+        "runtime_ms": 231.77,
         "site_fit": null,
         "wet_stacking": 100.0,
         "why_coverage": 100.0
@@ -139,7 +139,7 @@
         "norm_findings": 0.0,
         "programme_error": 6.78,
         "risers_per_1000m2": 2.65,
-        "runtime_ms": 368.73,
+        "runtime_ms": 191.05,
         "site_fit": null,
         "wet_stacking": 100.0,
         "why_coverage": 100.0
@@ -187,7 +187,7 @@
         "norm_findings": 0.0,
         "programme_error": 4.68,
         "risers_per_1000m2": 4.81,
-        "runtime_ms": 114.84,
+        "runtime_ms": 106.38,
         "site_fit": null,
         "wet_stacking": 100.0,
         "why_coverage": 100.0
@@ -237,7 +237,7 @@
         "norm_findings": 8.0,
         "programme_error": 0.01,
         "risers_per_1000m2": 3.04,
-        "runtime_ms": 2129.2,
+        "runtime_ms": 1946.93,
         "site_fit": null,
         "wet_stacking": 100.0,
         "why_coverage": 97.76
@@ -287,7 +287,7 @@
         "norm_findings": 6.0,
         "programme_error": 30.21,
         "risers_per_1000m2": 0.5,
-        "runtime_ms": 656.01,
+        "runtime_ms": 906.75,
         "site_fit": null,
         "wet_stacking": 75.0,
         "why_coverage": 99.22
@@ -337,7 +337,7 @@
         "norm_findings": 16.0,
         "programme_error": 30.55,
         "risers_per_1000m2": 0.44,
-        "runtime_ms": 18452.14,
+        "runtime_ms": 21446.76,
         "site_fit": null,
         "wet_stacking": 90.91,
         "why_coverage": 99.61
@@ -387,7 +387,7 @@
         "norm_findings": 20.0,
         "programme_error": 30.21,
         "risers_per_1000m2": 0.26,
-        "runtime_ms": 409.89,
+        "runtime_ms": 517.96,
         "site_fit": null,
         "wet_stacking": 75.0,
         "why_coverage": 99.58
@@ -437,7 +437,7 @@
         "norm_findings": 5.0,
         "programme_error": 35.4,
         "risers_per_1000m2": 0.4,
-        "runtime_ms": 3561.08,
+        "runtime_ms": 3484.17,
         "site_fit": null,
         "wet_stacking": 88.89,
         "why_coverage": 99.52
@@ -487,7 +487,7 @@
         "norm_findings": 5.0,
         "programme_error": 44.39,
         "risers_per_1000m2": 0.48,
-        "runtime_ms": 325.03,
+        "runtime_ms": 430.92,
         "site_fit": null,
         "wet_stacking": 75.0,
         "why_coverage": 99.1
@@ -537,7 +537,7 @@
         "norm_findings": 5.0,
         "programme_error": 31.03,
         "risers_per_1000m2": 0.83,
-        "runtime_ms": 330.97,
+        "runtime_ms": 339.93,
         "site_fit": null,
         "wet_stacking": 40.0,
         "why_coverage": 98.71
@@ -587,7 +587,7 @@
         "norm_findings": 4.0,
         "programme_error": 22.65,
         "risers_per_1000m2": 1.89,
-        "runtime_ms": 662.02,
+        "runtime_ms": 613.28,
         "site_fit": null,
         "wet_stacking": 90.0,
         "why_coverage": 99.72
@@ -637,7 +637,7 @@
         "norm_findings": 5.0,
         "programme_error": 40.38,
         "risers_per_1000m2": 0.61,
-        "runtime_ms": 417.65,
+        "runtime_ms": 603.72,
         "site_fit": null,
         "wet_stacking": 64.29,
         "why_coverage": 98.72
@@ -687,7 +687,7 @@
         "norm_findings": 1.0,
         "programme_error": 0.09,
         "risers_per_1000m2": 0.0,
-        "runtime_ms": 1491.44,
+        "runtime_ms": 2190.28,
         "site_fit": null,
         "wet_stacking": null,
         "why_coverage": 98.39
@@ -737,7 +737,7 @@
         "norm_findings": 0.0,
         "programme_error": 0.0,
         "risers_per_1000m2": 0.52,
-        "runtime_ms": 1324.17,
+        "runtime_ms": 1914.28,
         "site_fit": null,
         "wet_stacking": null,
         "why_coverage": 99.44
@@ -785,7 +785,7 @@
         "norm_findings": 0.0,
         "programme_error": 11.72,
         "risers_per_1000m2": 26.91,
-        "runtime_ms": 50.87,
+        "runtime_ms": 55.52,
         "site_fit": null,
         "wet_stacking": null,
         "why_coverage": 100.0
@@ -833,7 +833,7 @@
         "norm_findings": 0.0,
         "programme_error": 33.28,
         "risers_per_1000m2": 10.45,
-        "runtime_ms": 49.31,
+        "runtime_ms": 67.68,
         "site_fit": null,
         "wet_stacking": 100.0,
         "why_coverage": 100.0
@@ -881,7 +881,7 @@
         "norm_findings": 0.0,
         "programme_error": 26.89,
         "risers_per_1000m2": 10.14,
-        "runtime_ms": 66.28,
+        "runtime_ms": 86.4,
         "site_fit": null,
         "wet_stacking": 100.0,
         "why_coverage": 100.0
@@ -929,7 +929,7 @@
         "norm_findings": 0.0,
         "programme_error": 18.99,
         "risers_per_1000m2": 1.08,
-        "runtime_ms": 340.24,
+        "runtime_ms": 463.94,
         "site_fit": null,
         "wet_stacking": 100.0,
         "why_coverage": 100.0
@@ -979,7 +979,7 @@
         "norm_findings": 8.0,
         "programme_error": 10.55,
         "risers_per_1000m2": 0.51,
-        "runtime_ms": 12885.87,
+        "runtime_ms": 16019.14,
         "site_fit": null,
         "wet_stacking": 92.31,
         "why_coverage": 99.9
@@ -1027,7 +1027,7 @@
         "norm_findings": 0.0,
         "programme_error": 10.88,
         "risers_per_1000m2": 1.9,
-        "runtime_ms": 238.1,
+        "runtime_ms": 271.96,
         "site_fit": null,
         "wet_stacking": 100.0,
         "why_coverage": 100.0
@@ -1077,7 +1077,7 @@
         "norm_findings": 7.0,
         "programme_error": 11.53,
         "risers_per_1000m2": 0.78,
-        "runtime_ms": 3053.78,
+        "runtime_ms": 3395.68,
         "site_fit": null,
         "wet_stacking": 90.91,
         "why_coverage": 99.87
@@ -1127,7 +1127,7 @@
         "norm_findings": 1.0,
         "programme_error": 3.18,
         "risers_per_1000m2": 0.17,
-        "runtime_ms": 15851.95,
+        "runtime_ms": 14566.1,
         "site_fit": null,
         "wet_stacking": 100.0,
         "why_coverage": 99.95
@@ -1177,7 +1177,7 @@
         "norm_findings": 0.0,
         "programme_error": 2.38,
         "risers_per_1000m2": 1.17,
-        "runtime_ms": 1473.1,
+        "runtime_ms": 1690.54,
         "site_fit": null,
         "wet_stacking": 100.0,
         "why_coverage": 99.04
@@ -1227,7 +1227,7 @@
         "norm_findings": 23.0,
         "programme_error": 1.97,
         "risers_per_1000m2": 0.76,
-        "runtime_ms": 1116.51,
+        "runtime_ms": 954.49,
         "site_fit": null,
         "wet_stacking": 100.0,
         "why_coverage": 98.42
@@ -1275,7 +1275,7 @@
         "norm_findings": 1.0,
         "programme_error": 0.01,
         "risers_per_1000m2": 2.16,
-        "runtime_ms": 6961.7,
+        "runtime_ms": 8773.19,
         "site_fit": null,
         "wet_stacking": 100.0,
         "why_coverage": 100.0
@@ -1323,7 +1323,7 @@
         "norm_findings": 0.0,
         "programme_error": 0.01,
         "risers_per_1000m2": 7.67,
-        "runtime_ms": 364.07,
+        "runtime_ms": 232.52,
         "site_fit": null,
         "wet_stacking": 100.0,
         "why_coverage": 100.0
@@ -1371,7 +1371,7 @@
         "norm_findings": 0.0,
         "programme_error": 0.01,
         "risers_per_1000m2": 4.28,
-        "runtime_ms": 845.55,
+        "runtime_ms": 539.65,
         "site_fit": null,
         "wet_stacking": 100.0,
         "why_coverage": 100.0
@@ -1421,7 +1421,7 @@
         "norm_findings": 4.0,
         "programme_error": 26.29,
         "risers_per_1000m2": 3.29,
-        "runtime_ms": 613.5,
+        "runtime_ms": 208.19,
         "site_fit": null,
         "wet_stacking": 75.0,
         "why_coverage": 99.63
@@ -1471,7 +1471,7 @@
         "norm_findings": 2.0,
         "programme_error": 27.11,
         "risers_per_1000m2": 3.41,
-        "runtime_ms": 519.15,
+        "runtime_ms": 245.63,
         "site_fit": 100.0,
         "wet_stacking": 83.33,
         "why_coverage": 99.06
@@ -1521,7 +1521,7 @@
         "norm_findings": 4.0,
         "programme_error": 44.74,
         "risers_per_1000m2": 0.85,
-        "runtime_ms": 267.37,
+        "runtime_ms": 206.39,
         "site_fit": 100.0,
         "wet_stacking": 66.67,
         "why_coverage": 98.87
@@ -1571,7 +1571,7 @@
         "norm_findings": 4.0,
         "programme_error": 32.32,
         "risers_per_1000m2": 1.01,
-        "runtime_ms": 284.23,
+        "runtime_ms": 205.19,
         "site_fit": null,
         "wet_stacking": 66.67,
         "why_coverage": 98.82
@@ -1621,7 +1621,7 @@
         "norm_findings": 12.0,
         "programme_error": 20.8,
         "risers_per_1000m2": 2.62,
-        "runtime_ms": 446.61,
+        "runtime_ms": 393.39,
         "site_fit": 100.0,
         "wet_stacking": 83.33,
         "why_coverage": 99.15
@@ -1671,7 +1671,7 @@
         "norm_findings": 2.0,
         "programme_error": 40.26,
         "risers_per_1000m2": 0.89,
-        "runtime_ms": 272.94,
+        "runtime_ms": 149.38,
         "site_fit": 100.0,
         "wet_stacking": 66.67,
         "why_coverage": 98.8
@@ -1719,7 +1719,7 @@
         "norm_findings": 0.0,
         "programme_error": 24.95,
         "risers_per_1000m2": 8.42,
-        "runtime_ms": 48.02,
+        "runtime_ms": 38.17,
         "site_fit": null,
         "wet_stacking": 100.0,
         "why_coverage": 100.0
@@ -1767,7 +1767,7 @@
         "norm_findings": 0.0,
         "programme_error": 19.97,
         "risers_per_1000m2": 5.43,
-        "runtime_ms": 214.9,
+        "runtime_ms": 133.55,
         "site_fit": null,
         "wet_stacking": 100.0,
         "why_coverage": 100.0
@@ -1815,7 +1815,7 @@
         "norm_findings": 0.0,
         "programme_error": 26.89,
         "risers_per_1000m2": 8.68,
-        "runtime_ms": 130.7,
+        "runtime_ms": 90.11,
         "site_fit": null,
         "wet_stacking": 100.0,
         "why_coverage": 100.0
@@ -1863,7 +1863,7 @@
         "norm_findings": 0.0,
         "programme_error": 14.58,
         "risers_per_1000m2": 6.47,
-        "runtime_ms": 135.8,
+        "runtime_ms": 89.61,
         "site_fit": null,
         "wet_stacking": 100.0,
         "why_coverage": 100.0
@@ -1886,11 +1886,11 @@
     "norm_findings": 4.71,
     "programme_error": 18.65,
     "risers_per_1000m2": 3.35,
-    "runtime_ms": 2065.99,
+    "runtime_ms": 2240.44,
     "site_fit": 100.0,
     "wet_stacking": 88.94,
     "why_coverage": 99.49
   },
-  "runtime_ms_total": 78507.77,
+  "runtime_ms_total": 85136.85,
   "schema": "gen_bench_baseline.v1"
 }
