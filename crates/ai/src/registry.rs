@@ -599,7 +599,8 @@ pub fn mep_cat_alias(id: &str, args: &J) -> Option<J> {
 /// A tool that takes no fields ignores what a model sends anyway (`params`, `input`): refusing
 /// it only makes a weaker model repeat the call until the turn stops.
 pub fn no_field_args(id: &str, args: &J) -> Option<J> {
-    let props = catalog::find(id)?.input_schema.get("properties")?.as_object()?;
+    let schema = (catalog::find(id)?.input)().to_json();
+    let props = schema.get("properties")?.as_object()?;
     (props.is_empty() && args.as_object().is_some_and(|o| !o.is_empty())).then(|| json!({}))
 }
 

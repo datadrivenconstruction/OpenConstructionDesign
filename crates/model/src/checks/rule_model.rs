@@ -223,17 +223,11 @@ pub(super) struct Clashes;
 /// Below this the two bodies only touch.
 const TOUCH_VOLUME: f64 = 1e-9;
 
-/// A run that enters a host is an error measured by how far it goes in (the longest side of
-/// the overlap; a small pipe through a wall has a volume that prints as 0); a run that only
-/// touches is a warning measured by its contact length against no allowed contact.
-pub(super) fn clash_grade(volume: f64, lo: [f64; 3], hi: [f64; 3]) -> (Severity, Measure) {
-    let sides: Vec<f64> = (0..3).map(|i| (hi[i] - lo[i]).max(0.0)).collect();
-    let length = sides.iter().copied().fold(0.0, f64::max);
-    if volume > TOUCH_VOLUME {
-        (Severity::Error, Measure::new(length, 0.0, "m"))
-    } else {
-        (Severity::Warning, Measure::new(length, 0.0, "m"))
-    }
+/// A run that enters a host is an error; one that only touches it (no volume) is a warning,
+/// so the card never reads "measured 0 against limit 0" as an error.
+pub(super) fn clash_grade(volume: f64) -> (Severity, Measure) {
+    let sev = if volume > TOUCH_VOLUME { Severity::Error } else { Severity::Warning };
+    (sev, Measure::new(volume, 0.0, "m3"))
 }
 
 fn model_key(k: &ElKey) -> ElKey {
@@ -341,7 +335,7 @@ impl CheckRule for Clashes {
                 (h.lo[1] + h.hi[1]) / 2.0,
                 (h.lo[2] + h.hi[2]) / 2.0,
             ];
-            let (severity, measure) = clash_grade(h.volume, h.lo, h.hi);
+            let (severity, measure) = clash_grade(h.volume);
             s.add(
                 severity,
                 vec![a, b],
