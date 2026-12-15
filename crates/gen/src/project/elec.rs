@@ -997,6 +997,7 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
             out
         };
         let mut resv: Vec<Vec<(usize, usize, f64)>> = vec![vec![]; rs.len()];
+        let mut whyv: Vec<Vec<String>> = vec![vec![]; rs.len()];
         let mut q = VecDeque::from([board_room]);
         let mut order = vec![];
         let apt_has_hall = |a: u32| rs.iter().any(|r| r.owner == PRole::Apartment(a) && r.kind == RoomKind::Hall);
@@ -1128,6 +1129,7 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                                 found = Some(Feed { parent: u, pj: pj_c, ps, cj, cs });
                                 break 'pair;
                             }
+                            whyv[v].push(format!("u{} kind={:?} spine={:?} pj{pj_c} ps{ps:.3} cs{cs:.3} blen={:.3} resv={:?} taken={:?}", ru.idx, ru.kind, spine[u], b.len, resv[u], taken[u]));
                         }
                     }
                 }
@@ -1634,6 +1636,9 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
         for v in 0..rs.len() {
             if !seen[v] && wired(rs[v].kind) {
                 dropped.push(format!("storey {k} room {} {:?} unpowered: no feed into it fits", rs[v].idx, rs[v].kind));
+                if std::env::var("DDC_DIAG").is_ok() && k == 0 {
+                    eprintln!("DIAGE k={k} room {} why={:?}", rs[v].idx, whyv[v]);
+                }
                 unserved += 1;
             }
         }
