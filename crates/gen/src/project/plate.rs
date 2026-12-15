@@ -2101,10 +2101,10 @@ fn storey_with(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &
                 cb
             })).collect();
         }
-        let whole = |ar: &Arrangement, labels: &[Option<Lab>]| {
+        let whole = |ar: &Arrangement, labels: &[Option<Lab>], n: usize| {
             let mut seen: Vec<Lab> = labels.iter().flatten().copied().filter(|l| *l != Lab::Lost).collect();
             seen.dedup();
-            (0..plan.units.len()).map(Lab::Room).chain(seen).all(|l| {
+            (0..n).map(Lab::Room).chain(seen).all(|l| {
                 let (outs, holes) = ar.region(labels, l);
                 outs.len() <= 1 && holes.is_empty()
             })
@@ -2121,10 +2121,26 @@ fn storey_with(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &
             }
             let a2 = Arrangement::new(&all);
             let fl = Floor { region, id: id.clone(), ifront: ifront.clone(), rbs: &rbs, plan: &plan, core: Some((c, core_first)), seat: None, stores: stores.clone(), splits: sp, exits: cb.iter().map(|(q, _, r)| (q.clone(), *r)).collect() };
-            let l2 = a2.label(|p| fl.cls(p));
+            let mut l2 = a2.label(|p| fl.cls(p));
+            // a room the passage cuts in two becomes two rooms of its kind
+            let mut units = plan.units.clone();
+            for i in 0..plan.units.len() {
+                let (outs, holes) = a2.region(&l2, Lab::Room(i));
+                if outs.len() != 2 || !holes.is_empty() || units[i].kind == RoomKind::Stair {
+                    continue;
+                }
+                let small = if super::arrange::area(&outs[0]).abs() < super::arrange::area(&outs[1]).abs() { &outs[0] } else { &outs[1] };
+                let j = units.len();
+                units.push(units[i].clone());
+                for f in 0..a2.faces.len() {
+                    if l2[f] == Some(Lab::Room(i)) && crate::check::inside(small, a2.probe(f)) {
+                        l2[f] = Some(Lab::Room(j));
+                    }
+                }
+            }
             let out = |r: usize| chains(&a2, &l2).iter().any(|ch| ch.has(Some(Lab::Room(r)), None));
-            if whole(&a2, &l2) && corridors_simple(&a2, &l2) && !cut_short(&a2, &l2) && cb.iter().all(|x| out(x.2)) {
-                if let Ok(st) = finish(sh, k, region, slab.clone(), &plan.units, core, &a2, &l2) {
+            if whole(&a2, &l2, units.len()) && corridors_simple(&a2, &l2) && !cut_short(&a2, &l2) && cb.iter().all(|x| out(x.2)) {
+                if let Ok(st) = finish(sh, k, region, slab.clone(), &units, core, &a2, &l2) {
                     return Ok(st);
                 }
             }
