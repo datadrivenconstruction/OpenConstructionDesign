@@ -138,7 +138,7 @@ fn slopes(ed: &Editor, roof: i64) -> (Vec<Option<f64>>, Option<(f64, Option<f64>
 }
 
 #[test]
-fn the_assistant_picks_a_form_with_its_numbers_or_flat_in_one_step_each() {
+fn the_assistant_picks_a_form_with_its_numbers_in_one_step() {
     let (mut ed, roof) = fixture();
     let (mut s, provider) = run(
         &mut ed,
@@ -154,13 +154,10 @@ fn the_assistant_picks_a_form_with_its_numbers_or_flat_in_one_step_each() {
     let set = |ed: &mut Editor, v: &str| api::set(&mut ed.model, "roof", roof, "form", v, &TypeScope::Auto);
     set(&mut ed, "mansard 65, 20, 1.2").unwrap();
     assert_eq!(slopes(&ed, roof).1, Some((1.2, Some(20.0))), "break and upper slope as asked");
-    set(&mut ed, "flat").unwrap();
-    assert!(slopes(&ed, roof).0.iter().all(Option::is_none) && slopes(&ed, roof).1.is_none());
-    assert_eq!(form(&ed, roof), "flat");
     let ops = journal_len(&ed.model);
-    set(&mut ed, "flat").unwrap();
-    assert_eq!(journal_len(&ed.model), ops, "flat again writes nothing");
-    for wrong in ["hip 0", "hip 35 20", "gable x", "mansard 60 25 0"] {
+    set(&mut ed, "mansard 65 20 1.2").unwrap();
+    assert_eq!(journal_len(&ed.model), ops, "the same form again writes nothing");
+    for wrong in ["hip 0", "hip 35 20", "gable x", "mansard 60 25 0", "flat"] {
         assert!(set(&mut ed, wrong).is_err(), "{wrong} refused");
     }
     assert_eq!(journal_len(&ed.model), ops, "refusals write nothing");

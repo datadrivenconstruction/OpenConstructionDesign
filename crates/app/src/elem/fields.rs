@@ -1106,9 +1106,6 @@ fn roof_form_get(m: &Model, id: i64) -> Result<String, Error> {
         let (slope, upper, brk) = roof_form_args(p);
         roof_shape::preset(&pts, p, slope, upper, brk) == (slopes.clone(), *mansard)
     };
-    if mansard.is_none() && slopes.iter().all(Option::is_none) {
-        return Ok("flat".into());
-    }
     Ok(Preset::ALL.into_iter().find(|p| made(*p)).map_or("custom", |p| p.name()).into())
 }
 
@@ -1135,7 +1132,7 @@ fn roof_form_words(t: &str) -> Result<(Preset, (f64, Option<f64>, f64)), Error> 
         brk = *v;
     }
     if !(1.0..=88.0).contains(&slope) || upper.is_some_and(|u| !(1.0..=88.0).contains(&u)) {
-        return bad(format!("{}: slopes are 1 to 88 degrees; a flat roof is form flat", p.name()));
+        return bad(format!("{}: slopes are 1 to 88 degrees; a flat roof is a slab", p.name()));
     }
     if broken && !(brk > 0.0 && brk.is_finite()) {
         return bad(format!("{}: the break height is more than 0 m", p.name()));
@@ -1149,18 +1146,6 @@ fn roof_form_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
     }
     match t.trim().to_lowercase().as_str() {
         "custom" => Ok(()),
-        "flat" => {
-            let mut s = m.roof(id)?;
-            let RoofKind::Footprint { slopes, mansard, .. } = &mut s.kind else {
-                return none("form");
-            };
-            if mansard.is_none() && slopes.iter().all(Option::is_none) {
-                return Ok(());
-            }
-            slopes.iter_mut().for_each(|x| *x = None);
-            *mansard = None;
-            m.update_roof(id, &s)
-        }
         _ => {
             let (p, (slope, upper, brk)) = roof_form_words(t)?;
             // Typing the form the roof has is no change and no undo step.
@@ -1675,7 +1660,7 @@ pub static FIELDS: &[Field] = &[
         }),
     field!("roof", "mansard", "list", "[height m, upper slope deg or none]", ["mansard_h", "mansard_deg"],
         roof_mansard_get, roof_mansard_set),
-    field!("roof", "form", "choice", "gable, hip, shed, mansard, gambrel or flat as the roof form tools set it, optionally with numbers: hip 35 (slope deg), mansard 70 25 1.5 (slope, upper slope deg, break height m); custom keeps the slopes", [],
+    field!("roof", "form", "choice", "gable, hip, shed, mansard or gambrel as the roof form tools set it, optionally with numbers: hip 35 (slope deg), mansard 70 25 1.5 (slope, upper slope deg, break height m); custom keeps the slopes", [],
         roof_form_get, roof_form_set),
     inside!("roof", "a", "point", "m", ["ax", "ay"], Model::roof, Model::update_roof, kind, RoofKind::Extrusion { a, .. } => a),
     inside!("roof", "b", "point", "m", ["bx", "by"], Model::roof, Model::update_roof, kind, RoofKind::Extrusion { b, .. } => b),
