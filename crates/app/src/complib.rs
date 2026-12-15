@@ -297,6 +297,16 @@ pub fn recipes(def: &str) -> Vec<Recipe> {
         let indented = line.starts_with(' ') || line.starts_with('\t');
         let t = line.trim();
         if !indented {
+            // ddcf 3 writes `work "<variant>" <id> <unit> <qty>` and `resource ...` flat, after its recipe
+            if let (Some(c), Some((head, rest))) = (cur.as_mut(), t.split_once(' ')) {
+                let quoted = format!("\"{}\" ", c.name);
+                if let (true, Some(tail)) = (head == "work" || head == "resource", rest.trim().strip_prefix(&quoted)) {
+                    if head == "work" {
+                        c.works.push(tail.trim().to_string());
+                    }
+                    continue;
+                }
+            }
             out.extend(cur.take());
             if let Some(rest) = t.strip_prefix("recipe ") {
                 let (name, tail) = match rest.trim().strip_prefix('"') {
@@ -306,6 +316,8 @@ pub fn recipes(def: &str) -> Vec<Recipe> {
                 cur = Some(Recipe {
                     name: name.to_string(),
                     default: tail.split_whitespace().any(|w| w == "default"),
+                    // ddcf 3: `recipe "<variant>" draft|checked <unit> <qty_base>`; a draft stays unreviewed
+                    review: tail.split_whitespace().next().filter(|w| *w == "checked").map(str::to_string),
                     ..Default::default()
                 });
             }
@@ -630,6 +642,12 @@ mystery 1
         assert_eq!((r[0].labour_h, r[0].machine_h), (Some(0.8953), Some(0.1304)));
         assert_eq!(r[0].review.as_deref(), Some("status(reviewed)"));
         assert_eq!((r[1].works.len(), r[1].review.clone()), (1, None));
+        // ddcf 3 flat form: status after the name, work and resource lines beside the recipe
+        let v3 = "recipe \"Cast iron\" draft pcs 1\nwork \"Cast iron\" cwicr:A_B pcs 1\nresource \"Cast iron\" cwicr:LABOUR labour h 0.5\nrecipe \"Steel\" checked pcs 1\nwork \"Steel\" cwicr:C_D pcs 1\nwork \"Steel\" cwicr:E_F pcs 2\n";
+        let r = recipes(v3);
+        assert_eq!(r.len(), 2);
+        assert_eq!((r[0].name.as_str(), r[0].review.clone(), r[0].works.clone()), ("Cast iron", None, vec!["cwicr:A_B pcs 1".to_string()]));
+        assert_eq!((r[1].review.as_deref(), r[1].works.len()), (Some("checked"), 2));
         // an indented line before any recipe and garbage numbers are ignored
         assert!(recipes("  work x
 recipe
