@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 """F2: every work id of every recipe in a .ddcf library exists in the works DB id map.
 
 usage: py -3 tools/check_recipe_ids.py <library.ddcf> <work_ids.csv>
