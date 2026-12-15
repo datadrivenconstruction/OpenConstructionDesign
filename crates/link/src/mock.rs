@@ -22,6 +22,7 @@ use sha2::{Digest, Sha256};
 const EXCHANGE: &str = include_str!("../../io/contract/schemas/exchange.schema.json");
 const LOCK: &str = include_str!("../../io/contract/schemas/lock.schema.json");
 const REVISION_VIEW: &str = include_str!("../../io/contract/schemas/revision-view.schema.json");
+const IMPACT: &str = include_str!("../../io/contract/schemas/impact.schema.json");
 const BRIEF: &str = include_str!("../../io/contract/examples/brief.de-residential.json");
 const NOW: &str = "2026-11-13T12:00:00Z";
 const LATER: &str = "2026-11-13T12:10:00Z";
@@ -77,6 +78,9 @@ pub struct State {
     pub drop_lock: bool,
     /// the brief the context carries; the contract example when `None`
     pub brief: Option<Value>,
+    /// revision id → `ddc-impact/1` the ERP answers; no estimate when absent, 404 for all when `no_impact`
+    pub impacts: HashMap<String, Value>,
+    pub no_impact: bool,
 }
 
 /// The contract's German residential brief, as the ERP would hand it over.
@@ -486,6 +490,7 @@ fn route(req: &Req, s: &mut State, pid: &str) -> Resp {
             Some(v) => j(200, v.clone()),
             None => detail(404, json!("Revision not found")),
         },
+        ("GET", ["revisions", r, "impact"]) if !s.no_impact => impact(s, r),
         ("GET", ["revisions", r, "files", rest @ ..]) => {
             let p = rest.join("/").replace("%20", " ");
             match s.files.get(&(r.to_string(), p)) {
@@ -679,4 +684,15 @@ fn upload(req: &Req, s: &mut State, pid: &str) -> Resp {
     }
     s.revisions.push(view.clone());
     j(201, view)
+}
+
+fn impact(s: &mut State, r: &str) -> Resp {
+    if !s.revisions.iter().any(|x| x["revision_id"] == r) {
+        return detail(404, json!("Revision not found"));
+    }
+    let empty = json!({"schema": "ddc-impact/1", "revision_id": r, "estimate": false, "rows": [], "model_delta_by_type": []});
+    let out = s.impacts.get(r).cloned().unwrap_or(empty);
+    let v = validate_with(&serde_json::from_str(IMPACT).expect("impact schema"), &out);
+    check(s, "impact", v);
+    j(200, out)
 }

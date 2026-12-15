@@ -432,6 +432,14 @@ impl Client {
         self.get_json(&format!("/revisions/{revision_id}"), "the revision")
     }
 
+    /// `GET /revisions/{id}/impact`: what the revision does to the ERP's estimate (a dry run).
+    /// [`LinkError::NotFound`] from an ERP without the route.
+    pub fn impact(&self, revision_id: &str) -> Result<crate::Impact, LinkError> {
+        crate::linkfile::check_uuid(revision_id)?;
+        let i: crate::Impact = self.get_json(&format!("/revisions/{revision_id}/impact"), "the estimate impact")?;
+        i.check(revision_id)
+    }
+
     /// The parent of the next upload (contract §8): the newest revision waiting or published that is
     /// not an import record (no element table to diff against) and can still be accepted: its waiting
     /// parents lead to the published one, or to nothing while the published one is an import or missing.

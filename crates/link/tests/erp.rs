@@ -273,3 +273,42 @@ fn not_an_erp_is_a_protocol_error() {
     let code = ddc_link::Secret::new("A".repeat(43));
     assert!(matches!(c.exchange(&code, &info()), Err(LinkError::Protocol(_))));
 }
+
+#[test]
+fn impact_tells_the_estimate_change_of_a_revision() {
+    let erp = MockErp::start();
+    let dir = tmp("impact");
+    let l = linked(&erp, &dir);
+    let (c, p) = (&l.client, l.project_id.as_str());
+    c.take_lock(p).unwrap();
+    let r1 = dir.join("r1.ddcrev");
+    std::fs::write(&r1, mock::package(p, &mock::uuid(1), None, &[])).unwrap();
+    let v1 = c.upload(p, &r1).unwrap();
+    // no estimate in the project yet
+    let none = c.impact(&v1.revision_id).unwrap();
+    assert!(!none.estimate && none.rows.is_empty() && none.totals.is_none());
+    let mut doc: serde_json::Value = serde_json::from_str(include_str!("../../io/contract/examples/impact.json")).unwrap();
+    doc["revision_id"] = v1.revision_id.clone().into();
+    doc["rows"][0]["flags"] = serde_json::json!(["unpriced"]);
+    doc["rows"][0]["elements"]["added"] = serde_json::json!(["wall/7"]);
+    erp.state().impacts.insert(v1.revision_id.clone(), doc);
+    let i = c.impact(&v1.revision_id).unwrap();
+    let t = i.totals.as_ref().unwrap();
+    assert_eq!((t.current.as_str(), t.after.as_str(), t.unpriced_positions), ("900.0000", "900.0000", 0));
+    assert_eq!((i.rows[0].label.as_str(), i.rows[0].unit_rate.as_str()), ("Außenwände", "10.0000"));
+    assert!(i.rows[0].unpriced());
+    assert_eq!(i.rows[0].elements.added, ["wall/7"]);
+    // another revision's answer is refused; an unknown one is 404; an older ERP has no route
+    let doc = erp.state().impacts[&v1.revision_id].clone();
+    erp.state().impacts.insert(v1.revision_id.clone(), {
+        let mut d = doc;
+        d["revision_id"] = mock::uuid(9).into();
+        d
+    });
+    assert!(matches!(c.impact(&v1.revision_id), Err(LinkError::Protocol(_))));
+    assert!(matches!(c.impact(&mock::uuid(8)), Err(LinkError::NotFound(_))));
+    erp.state().no_impact = true;
+    assert!(matches!(c.impact(&v1.revision_id), Err(LinkError::NotFound(_))));
+    assert!(c.impact("x/../y").is_err());
+    no_contract_errors(&erp);
+}

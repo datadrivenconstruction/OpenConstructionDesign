@@ -10,6 +10,7 @@
 mod client;
 mod context;
 mod error;
+mod impact;
 mod keeper;
 mod linkfile;
 #[cfg(feature = "mock-erp")]
@@ -20,6 +21,7 @@ mod token;
 pub use client::{Client, ClientInfo, Exchanged, RevisionView, API, LINK_VERSIONS};
 pub use context::{AiProfile, Context, LatestRevision, Lock, Permissions, Project};
 pub use error::LinkError;
+pub use impact::{Impact, ImpactElements, ImpactRow, ImpactTotals};
 pub use keeper::{Keeper, LockState, HEARTBEAT};
 pub use linkfile::{Action, ErpUrl, LinkFile};
 pub use secret::Secret;
