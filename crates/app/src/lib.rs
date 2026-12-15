@@ -456,3 +456,32 @@ mod lang_guard_tests {
         assert!(super::UI_RU.load(super::Ordering::Relaxed), "the global flag stays");
     }
 }
+
+#[cfg(test)]
+mod big_alloc_trap {
+    use std::alloc::{GlobalAlloc, Layout, System};
+    struct Trap;
+    unsafe impl GlobalAlloc for Trap {
+        unsafe fn alloc(&self, l: Layout) -> *mut u8 {
+            if l.size() > (1usize << 32) {
+                let bt = std::backtrace::Backtrace::force_capture();
+                eprintln!("BIG ALLOC {} bytes align {}\n{bt}", l.size(), l.align());
+                std::process::abort();
+            }
+            unsafe { System.alloc(l) }
+        }
+        unsafe fn dealloc(&self, p: *mut u8, l: Layout) {
+            unsafe { System.dealloc(p, l) }
+        }
+        unsafe fn realloc(&self, p: *mut u8, l: Layout, n: usize) -> *mut u8 {
+            if n > (1usize << 32) {
+                let bt = std::backtrace::Backtrace::force_capture();
+                eprintln!("BIG REALLOC {n} bytes\n{bt}");
+                std::process::abort();
+            }
+            unsafe { System.realloc(p, l, n) }
+        }
+    }
+    #[global_allocator]
+    static A: Trap = Trap;
+}
