@@ -2103,7 +2103,11 @@ fn storey_with(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &
         let options = |i: usize| -> Vec<(Vec<P>, (P, P))> {
             let (x0, x1) = (c.cells[i].0, c.cells[i].1);
             let n = c.f.n();
-            let mut v = vec![(c.f.rect(x0, x1, -reach, 0.0), (c.f.at((x0 + x1) / 2.0, -1.0), n))];
+            // straight out of the stair door across the corridor first, then from its back or side
+            let mut v = vec![
+                (c.f.rect(x0, x1, c.d, c.d + reach), (c.f.at((x0 + x1) / 2.0, c.d + 1.0), n)),
+                (c.f.rect(x0, x1, -reach, 0.0), (c.f.at((x0 + x1) / 2.0, -1.0), n)),
+            ];
             if i == 0 {
                 v.push((c.f.rect(-reach, 0.0, 0.0, c.d), (c.f.at(-1.0, c.d / 2.0), c.f.u)));
             }
@@ -2285,9 +2289,11 @@ fn finish(
         // the band's inner edge, at or past the core's depth behind a bowed chord
         let front = |ch: &Chain| match core {
             Some(c) if matches!(u.kind, RoomKind::Stair | RoomKind::Lift) => {
+                // a ground floor stair whose passage crosses the corridor opens from the passage
+                let ahead = k == 0 && u.kind == RoomKind::Stair && c.band.is_none();
                 let on = |q: P| {
                     let y = c.f.local(q).1;
-                    (y - c.d).abs() < 1e-6 || (c.band.is_some() && y > c.d && y <= c.d + c.sag + 2e-3)
+                    (y - c.d).abs() < 1e-6 || (c.band.is_some() && y > c.d && y <= c.d + c.sag + 2e-3) || (ahead && y > c.d)
                 };
                 on(ch.a) && on(ch.b)
             }
