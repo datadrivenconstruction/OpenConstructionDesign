@@ -544,8 +544,12 @@ mod tests {
     #[test]
     fn component_schedule_lists_the_works_of_the_recipe_per_element() {
         let mut e = Editor::new_in_memory().unwrap();
-        let wash = e.model.load_library_family("Washbasin").unwrap();
-        let wt = e.model.comp_types(wash).unwrap()[0].0;
+        let def = "ddcf 3\nfamily Panel\nversion 1.0.0\nuid 00c0ffee\nlicense CC-BY-4.0\nauthor \"A\"\nprovenance \"own work\"\n\
+                   param Width length type 1m\nparam Height length type 2m\nextrude Body rect(0, 0, Width, 0.1m) z(0, Height)\n\
+                   type \"Big\" Width=2m, Height=3m\nrecipe \"Standard\" checked m2 Width * Height\n\
+                   work \"Standard\" cwicr:W1 m2 1\nresource \"Standard\" cwicr:labour labour h 0.5\n";
+        let fam = e.model.load_family(def).unwrap();
+        let wt = e.model.comp_types(fam).unwrap().into_iter().find(|t| t.1 == "Big").unwrap().0;
         let lv = e.level;
         let id = e.model.add_component(&ddc_model::CompSpec::at(lv, wt, 0.0, 0.0)).unwrap();
         e.reload().unwrap();
@@ -556,10 +560,10 @@ mod tests {
             Val::T(w) => assert!(w.contains("cwicr:"), "{w}"),
             v => panic!("{v:?}"),
         }
-        assert_eq!(row.vals[at(super::super::recipes::QTY)], Val::N(1.0));
-        assert_eq!(row.vals[at(super::super::recipes::UNIT)], Val::T("set".into()));
+        assert_eq!(row.vals[at(super::super::recipes::QTY)], Val::N(6.0));
+        assert_eq!(row.vals[at(super::super::recipes::UNIT)], Val::T("m2".into()));
         let Val::N(h) = row.vals[at(super::super::recipes::LABOUR)] else { panic!() };
-        assert!((h - 1.49).abs() < 1e-9, "{h}");
+        assert!((h - 3.0).abs() < 1e-9, "{h}");
         // every column has a cell in every row, and no price layer means no cost column
         assert!(tb.rows.iter().all(|r| r.vals.len() == tb.cols.len()));
         if crate::recipe_calc::load_prices().is_empty() {
