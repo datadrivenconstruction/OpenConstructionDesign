@@ -338,15 +338,23 @@ fn plan_at(spec: &ProjectSpec, p: &GProject, turn: f64) -> Result<Plan, GenError
     // would not square into the parking grid
     let fits_down = |gr: &crate::GRoom, k: RoomKind| kept(k) && (!plated || k != RoomKind::Corridor || is_box(&gr.polygon));
     // a ground floor stair room that runs on to the facade as its exit passage goes down as
-    // its flights' box
-    let flights: Vec<R> = g.layout.stairs.iter().filter_map(|st| stair_box(st).ok()).map(|(lo, hi)| (mm(lo.0), mm(lo.1), mm(hi.0), mm(hi.1))).collect();
+    // the stair room of the storey above, its cell in the core
+    let up: Vec<R> = match p.storeys.get(1) {
+        Some(s1) => {
+            let mut t = s1.layout.clone();
+            if turn != 0.0 {
+                spin(&mut t, -turn);
+            }
+            t.rooms.iter().zip(&s1.rooms).filter(|x| x.1.kind == RoomKind::Stair).map(|x| bbox(&x.0.polygon)).collect()
+        }
+        None => vec![],
+    };
     let room_box = |gr: &crate::GRoom, k: RoomKind| -> R {
         let b = bbox(&gr.polygon);
-        if k != RoomKind::Stair || is_box(&gr.polygon) {
+        if k != RoomKind::Stair {
             return b;
         }
-        let inside = |f: &R| crate::check::inside(&gr.polygon, (m((f.0 + f.2) / 2), m((f.1 + f.3) / 2)));
-        flights.iter().filter(|f| inside(f)).fold(None, |a: Option<R>, f| Some(a.map_or(*f, |a| (a.0.min(f.0), a.1.min(f.1), a.2.max(f.2), a.3.max(f.3))))).unwrap_or(b)
+        up.iter().copied().find(|u| *u != b && u.0 >= b.0 && u.1 >= b.1 && u.2 <= b.2 && u.3 <= b.3).unwrap_or(b)
     };
     let all: Vec<(R, RoomKind)> =
         g.layout.rooms.iter().zip(&g.rooms).filter(|x| fits_down(x.0, x.1.kind)).map(|x| (room_box(x.0, x.1.kind), x.1.kind)).collect();
