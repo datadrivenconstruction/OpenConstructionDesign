@@ -2667,10 +2667,10 @@ fn spaces(
             .or_else(db)?;
         rows.collect::<Result<_, _>>().or_else(db)?
     };
-    // the editor's `room_open` check: such a room has no body and no area in the export
+    // the editor's `room_open` and `room_unplaced` checks: such a room has no body and no area
     let open: std::collections::BTreeSet<i64> = {
         use ddc_model::checks::{run_all, CheckScope};
-        run_all(model, Some(&["room_open"]), &CheckScope::All, usize::MAX)
+        run_all(model, Some(&["room_open", "room_unplaced"]), &CheckScope::All, usize::MAX)
             .unwrap_or_default()
             .iter()
             .flat_map(|f| f.elements.iter().filter(|e| e.0 == "room").map(|e| e.1))
