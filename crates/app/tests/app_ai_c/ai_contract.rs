@@ -213,15 +213,26 @@ fn every_propose_tool_has_cases() {
         .flat_map(|c| c.calls.iter().map(|k| k.tool.clone()))
         .collect();
     let elsewhere: BTreeSet<&str> = ELSEWHERE.iter().map(|e| e.0).collect();
+    let (mut missing, mut doubled, mut gone) = (Vec::new(), Vec::new(), Vec::new());
     for spec in catalog::catalog().iter().filter(|s| s.access == Access::Propose) {
         let here = used.contains(spec.name);
         let away = elsewhere.contains(spec.name);
-        assert!(here || away, "{}: a new write tool needs a case in cases.json", spec.name);
-        assert!(!(here && away), "{}: it has cases now, drop it from ELSEWHERE", spec.name);
+        if !(here || away) {
+            missing.push(spec.name);
+        }
+        if here && away {
+            doubled.push(spec.name);
+        }
     }
     for (name, _) in ELSEWHERE {
-        assert!(catalog::find(name).is_some(), "{name} is no longer a tool");
+        if catalog::find(name).is_none() {
+            gone.push(*name);
+        }
     }
+    assert!(
+        missing.is_empty() && doubled.is_empty() && gone.is_empty(),
+        "write tools without a case in cases.json: {missing:?}; with cases now, drop from ELSEWHERE:          {doubled:?}; no longer tools: {gone:?}"
+    );
 }
 
 /// Every write tool refuses the same malformed call with one code on all three paths.
