@@ -878,6 +878,8 @@ pub(crate) enum Case {
     Advanced,
     /// As `Advanced`, the family carrying one recipe.
     Recipes,
+    /// A family with recipes picked, the card in the Simple mode: the quantities and cost strip.
+    Strip,
 }
 
 /// Length of the long family name of `Case::Long`.
@@ -927,6 +929,7 @@ pub(crate) fn layout_probe(key: &str, ru: bool, case: Case) -> Shot {
             let step = crate::complib::FileStep { stage: 1, done: 2, total: 5 };
             lib.loading = Some(Loading { file: "crate.fam".into(), step });
         }
+        Case::Strip => lib.pick = Some("Washbasin".into()),
         Case::Simple | Case::Advanced | Case::Recipes => {
             if case == Case::Recipes {
                 let d = format!("{}\nrecipe \"In stone\" default\n  qty_basis area(Width * Height)\n  norm labour 0.5 h/m2\n", entries[1].def);
@@ -1108,6 +1111,19 @@ mod tests {
             let with = layout_probe("component_library", ru, Case::Recipes);
             assert!(!shown(&with, &cat.t("complib.card.no_recipes")));
             assert!(shown(&with, "In stone") && shown(&with, "area(Width * Height)"), "{:?}", with.probe.text);
+        }
+    }
+
+    #[test]
+    fn the_strip_shows_quantity_and_labour_of_a_family_with_recipes_in_both_languages() {
+        for ru in [false, true] {
+            let cat = catalog(ru);
+            let strip = layout_probe("component_library", ru, Case::Strip);
+            for k in ["complib.card.strip_title", "complib.card.strip_qty", "complib.card.labour", "complib.card.strip_cost"] {
+                assert!(shown(&strip, &cat.t(k)), "ru={ru}: {k} missing in {:?}", strip.probe.text);
+            }
+            button(&strip.probe, &cat.t("complib.card.insert"));
+            crate::layout_contract::assert_contract(&format!("card strip ru={ru}"), &strip.probe, false);
         }
     }
 

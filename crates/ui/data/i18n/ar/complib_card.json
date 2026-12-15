@@ -45,5 +45,18 @@
  "complib.card.finish_clay": "طين",
  "complib.card.finish_white": "أبيض",
  "complib.card.finish_steel": "فولاذ",
- "complib.card.finish_wood": "خشب"
+ "complib.card.finish_wood": "خشب",
+ "complib.card.strip_title": "الكميات والتكلفة",
+ "complib.card.strip_next": "النسخة {i} من {n}: التالية",
+ "complib.card.strip_next_tip": "إظهار نسخة التركيب التالية",
+ "complib.card.strip_qty": "الكمية",
+ "complib.card.strip_cost": "التكلفة",
+ "complib.card.strip_cost_none": "لا توجد أسعار لهذه الأعمال",
+ "complib.card.strip_cost_hint": "ضع الملف prices.csv (المعرّف؛السعر؛العملة) في مجلد المكوّنات لإظهار التكلفة",
+ "complib.card.strip_qty_none": "لا يمكن حسابها لهذا النوع",
+ "complib.sched.works": "الأعمال",
+ "complib.sched.qty": "كمية الوصفة",
+ "complib.sched.unit": "الوحدة",
+ "complib.sched.labour": "العمالة، س",
+ "complib.sched.cost": "التكلفة"
 }

@@ -45,5 +45,18 @@
  "complib.card.finish_clay": "Arcilla",
  "complib.card.finish_white": "Blanco",
  "complib.card.finish_steel": "Acero",
- "complib.card.finish_wood": "Madera"
+ "complib.card.finish_wood": "Madera",
+ "complib.card.strip_title": "Cantidades y coste",
+ "complib.card.strip_next": "Variante {i} de {n}: siguiente",
+ "complib.card.strip_next_tip": "Mostrar la siguiente variante de instalación",
+ "complib.card.strip_qty": "Cantidad",
+ "complib.card.strip_cost": "Coste",
+ "complib.card.strip_cost_none": "sin precios para estas partidas",
+ "complib.card.strip_cost_hint": "Pon prices.csv (id;precio;moneda) en la carpeta de componentes para ver el coste",
+ "complib.card.strip_qty_none": "no se puede calcular para este tipo",
+ "complib.sched.works": "Partidas",
+ "complib.sched.qty": "Cantidad de la receta",
+ "complib.sched.unit": "Unidad",
+ "complib.sched.labour": "Mano de obra, h",
+ "complib.sched.cost": "Coste"
 }

@@ -45,5 +45,18 @@
  "complib.card.finish_clay": "Ton",
  "complib.card.finish_white": "Weiß",
  "complib.card.finish_steel": "Stahl",
- "complib.card.finish_wood": "Holz"
+ "complib.card.finish_wood": "Holz",
+ "complib.card.strip_title": "Mengen und Kosten",
+ "complib.card.strip_next": "Variante {i} von {n}: weiter",
+ "complib.card.strip_next_tip": "Nächste Einbauvariante zeigen",
+ "complib.card.strip_qty": "Menge",
+ "complib.card.strip_cost": "Kosten",
+ "complib.card.strip_cost_none": "keine Preise für diese Leistungen",
+ "complib.card.strip_cost_hint": "Lege prices.csv (id;Preis;Währung) in den Bauteilordner, um die Kosten zu sehen",
+ "complib.card.strip_qty_none": "für diesen Typ nicht berechenbar",
+ "complib.sched.works": "Leistungen",
+ "complib.sched.qty": "Menge laut Rezept",
+ "complib.sched.unit": "Einheit",
+ "complib.sched.labour": "Arbeitszeit, h",
+ "complib.sched.cost": "Kosten"
 }

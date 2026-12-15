@@ -9,6 +9,7 @@ pub mod formula;
 pub mod group;
 pub mod multi;
 pub mod multi_ui;
+pub mod recipes;
 pub mod ui;
 pub mod views;
 pub mod xlsx_in;

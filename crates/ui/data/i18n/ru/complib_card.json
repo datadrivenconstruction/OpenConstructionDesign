@@ -45,5 +45,18 @@
  "complib.card.finish_clay": "Глина",
  "complib.card.finish_white": "Белый",
  "complib.card.finish_steel": "Сталь",
- "complib.card.finish_wood": "Дерево"
+ "complib.card.finish_wood": "Дерево",
+ "complib.card.strip_title": "Объёмы и стоимость",
+ "complib.card.strip_next": "Вариант {i} из {n}: следующий",
+ "complib.card.strip_next_tip": "Показать следующий вариант монтажа",
+ "complib.card.strip_qty": "Количество",
+ "complib.card.strip_cost": "Стоимость",
+ "complib.card.strip_cost_none": "нет цен на эти работы",
+ "complib.card.strip_cost_hint": "Положите prices.csv (id;цена;валюта) в папку компонентов, чтобы увидеть стоимость",
+ "complib.card.strip_qty_none": "для этого типа не считается",
+ "complib.sched.works": "Работы",
+ "complib.sched.qty": "Количество по рецепту",
+ "complib.sched.unit": "Ед.",
+ "complib.sched.labour": "Трудозатраты, ч",
+ "complib.sched.cost": "Стоимость"
 }

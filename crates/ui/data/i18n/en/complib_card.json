@@ -45,5 +45,18 @@
  "complib.card.finish_clay": "Clay",
  "complib.card.finish_white": "White",
  "complib.card.finish_steel": "Steel",
- "complib.card.finish_wood": "Wood"
+ "complib.card.finish_wood": "Wood",
+ "complib.card.strip_title": "Quantities and cost",
+ "complib.card.strip_next": "Variant {i} of {n}: next",
+ "complib.card.strip_next_tip": "Show the next installation variant",
+ "complib.card.strip_qty": "Quantity",
+ "complib.card.strip_cost": "Cost",
+ "complib.card.strip_cost_none": "no prices for these works",
+ "complib.card.strip_cost_hint": "Put prices.csv (id;price;currency) into the component folder to see the cost",
+ "complib.card.strip_qty_none": "not calculable for this type",
+ "complib.sched.works": "Works",
+ "complib.sched.qty": "Recipe quantity",
+ "complib.sched.unit": "Unit",
+ "complib.sched.labour": "Labour, h",
+ "complib.sched.cost": "Cost"
 }

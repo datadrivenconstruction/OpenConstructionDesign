@@ -12,6 +12,7 @@ use super::library_win::{
     category_label, family_label, host_label, ifc_label, pick_list, pick_of, ready_badge, value_of, Library,
 };
 use crate::complib::{self, Entry, Source};
+use crate::recipe_calc;
 use crate::ui_kit as kit;
 use ddc_geom::component::{classify, thumb, Family, Kind, Lod};
 use ddc_geom::mesh::Mesh;
@@ -488,6 +489,83 @@ fn preview(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, e: &Entry, ty: Option<&
     }
 }
 
+fn variant_id() -> egui::Id {
+    egui::Id::new("c.lib.card.variant")
+}
+
+/// The recipe variant the strip shows, wrapped into the family's variants.
+pub fn variant_index(ctx: &egui::Context, n: usize) -> usize {
+    ctx.data(|d| d.get_temp::<usize>(variant_id())).unwrap_or(0) % n.max(1)
+}
+
+pub fn set_variant_index(ctx: &egui::Context, i: usize) {
+    ctx.data_mut(|d| d.insert_temp(variant_id(), i));
+}
+
+/// Quantity, labour and cost of the family for the picked type, one recipe variant at a time.
+/// Cost needs the price layer (`prices.csv`); without it the strip says so and shows the rest.
+pub fn strip_lines(f: &Family, ty: Option<&str>, prices: &recipe_calc::Prices) -> Vec<recipe_calc::Line> {
+    let tv = f
+        .types
+        .iter()
+        .find(|t| Some(t.name.as_str()) == ty)
+        .or(f.types.first())
+        .map(|t| t.values.clone())
+        .unwrap_or_default();
+    recipe_calc::lines(f, &tv, &[], prices)
+}
+
+fn strip(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, f: &Family, ty: Option<&str>) {
+    let prices = recipe_calc::load_prices();
+    let lines = strip_lines(f, ty, &prices);
+    if lines.is_empty() {
+        return;
+    }
+    let ctx = ui.ctx().clone();
+    let i = variant_index(&ctx, lines.len());
+    let l = &lines[i];
+    let s = th.sem();
+    ui.add_space(space::SM);
+    widgets::elided_label(ui, &cat.t("complib.card.strip_title"), th.font(Role::BodyStrong), s.text_primary);
+    ui.horizontal_wrapped(|ui| {
+        widgets::elided_label(ui, &l.variant, th.font(Role::Body), s.text_primary);
+        let (word, tone) = if l.checked {
+            (cat.t("complib.card.reviewed"), Tone::Success)
+        } else {
+            (cat.t("complib.card.draft"), Tone::Warning)
+        };
+        widgets::badge(ui, th, &word, tone);
+        if lines.len() > 1 {
+            let next = kit::secondary_button(ui, cat.tf("complib.card.strip_next", &[("i", &(i + 1).to_string()), ("n", &lines.len().to_string())]));
+            if next.on_hover_text(cat.t("complib.card.strip_next_tip")).clicked() {
+                set_variant_index(&ctx, i + 1);
+            }
+        }
+    });
+    let d = |v: f64| crate::units::fmt_num_lang(v, 2, cat.lang);
+    match l.qty {
+        Some(q) => {
+            row(ui, th, &cat.t("complib.card.strip_qty"), &format!("{} {}", d(q), l.unit));
+            row(ui, th, &cat.t("complib.card.labour"), &format!("{} h", d(l.labour_h)));
+            if l.machine_h > 0.0 {
+                row(ui, th, &cat.t("complib.card.machine"), &format!("{} h", d(l.machine_h)));
+            }
+            match l.cost {
+                Some(c) => row(ui, th, &cat.t("complib.card.strip_cost"), &format!("{} {}", d(c), prices.currency)),
+                None => {
+                    row(ui, th, &cat.t("complib.card.strip_cost"), &cat.t("complib.card.strip_cost_none"));
+                    if prices.is_empty() {
+                        widgets::wrapped_label(ui, &cat.t("complib.card.strip_cost_hint"), th.font(Role::Body), s.text_secondary, 3);
+                    }
+                }
+            }
+        }
+        None => {
+            row(ui, th, &cat.t("complib.card.strip_qty"), &cat.t("complib.card.strip_qty_none"));
+        }
+    }
+}
+
 /// The card of the picked family.
 pub fn show(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry], e: &Entry, lib: &mut Library) {
     let f = &e.fam;
@@ -529,6 +607,8 @@ pub fn show(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry], e: 
     for (k, v) in facts(cat, f, ty.as_deref()) {
         row(ui, th, &cat.t(k), &v);
     }
+    ui.add_space(space::SM);
+    strip(ui, th, cat, f, ty.as_deref());
     ui.add_space(space::SM);
     let what = pick_of(e, ty.as_deref());
     ui.horizontal(|ui| {

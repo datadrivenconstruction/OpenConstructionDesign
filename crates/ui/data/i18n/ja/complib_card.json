@@ -45,5 +45,18 @@
  "complib.card.finish_clay": "粘土",
  "complib.card.finish_white": "白",
  "complib.card.finish_steel": "鋼",
- "complib.card.finish_wood": "木"
+ "complib.card.finish_wood": "木",
+ "complib.card.strip_title": "数量とコスト",
+ "complib.card.strip_next": "バリアント {i}/{n}: 次へ",
+ "complib.card.strip_next_tip": "次の施工バリアントを表示",
+ "complib.card.strip_qty": "数量",
+ "complib.card.strip_cost": "コスト",
+ "complib.card.strip_cost_none": "この工事に単価がありません",
+ "complib.card.strip_cost_hint": "コストを表示するには、コンポーネントフォルダーに prices.csv（id;単価;通貨）を置きます",
+ "complib.card.strip_qty_none": "このタイプでは計算できません",
+ "complib.sched.works": "工事",
+ "complib.sched.qty": "レシピ数量",
+ "complib.sched.unit": "単位",
+ "complib.sched.labour": "労務、h",
+ "complib.sched.cost": "コスト"
 }

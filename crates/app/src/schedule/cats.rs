@@ -521,7 +521,11 @@ pub fn build(ed: &Editor, cat: Cat, lang: Lang) -> (Vec<Col>, Vec<Row>) {
         })
         .collect::<Vec<Row>>();
     let mut rows = rows;
+    let mut cols = cols;
     if cat == Cat::Components {
+        if let Some(d) = cols.iter().position(|c| c.key == IFC_COL) {
+            super::recipes::append(ed, &mut cols, &mut rows, d, lang, &crate::recipe_calc::load_prices());
+        }
         ifc_classes(&cols, &mut rows);
     }
     (cols, rows)
@@ -535,6 +539,44 @@ mod tests {
     fn mep_length_from_points() {
         assert!((points_len("0 0 0;3 4 0;3 4 2") - 7.0).abs() < 1e-12);
         assert_eq!(points_len(""), 0.0);
+    }
+
+    #[test]
+    fn component_schedule_lists_the_works_of_the_recipe_per_element() {
+        let mut e = Editor::new_in_memory().unwrap();
+        let wash = e.model.load_library_family("Washbasin").unwrap();
+        let wt = e.model.comp_types(wash).unwrap()[0].0;
+        let lv = e.level;
+        let id = e.model.add_component(&ddc_model::CompSpec::at(lv, wt, 0.0, 0.0)).unwrap();
+        e.reload().unwrap();
+        let tb = super::super::build_in(&e, Cat::Components, false);
+        let at = |k: &str| tb.cols.iter().position(|c| c.key == k).unwrap_or_else(|| panic!("no column {k}"));
+        let row = tb.rows.iter().find(|r| r.id == id).unwrap();
+        match &row.vals[at(super::super::recipes::WORKS)] {
+            Val::T(w) => assert!(w.contains("cwicr:"), "{w}"),
+            v => panic!("{v:?}"),
+        }
+        assert_eq!(row.vals[at(super::super::recipes::QTY)], Val::N(1.0));
+        assert_eq!(row.vals[at(super::super::recipes::UNIT)], Val::T("set".into()));
+        let Val::N(h) = row.vals[at(super::super::recipes::LABOUR)] else { panic!() };
+        assert!((h - 1.49).abs() < 1e-9, "{h}");
+        // every column has a cell in every row, and no price layer means no cost column
+        assert!(tb.rows.iter().all(|r| r.vals.len() == tb.cols.len()));
+        if crate::recipe_calc::load_prices().is_empty() {
+            assert!(!tb.cols.iter().any(|c| c.key == super::super::recipes::COST));
+        }
+    }
+
+    #[test]
+    fn component_schedule_without_recipes_keeps_its_columns() {
+        let mut e = Editor::new_in_memory().unwrap();
+        let fam = e.model.load_library_family("Table").unwrap();
+        let ct = e.model.comp_types(fam).unwrap()[0].0;
+        let lv = e.level;
+        e.model.add_component(&ddc_model::CompSpec::at(lv, ct, 0.0, 0.0)).unwrap();
+        e.reload().unwrap();
+        let tb = super::super::build_in(&e, Cat::Components, false);
+        assert!(!tb.cols.iter().any(|c| c.key == super::super::recipes::WORKS));
     }
 
     #[test]
