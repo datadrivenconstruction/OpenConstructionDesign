@@ -2073,6 +2073,19 @@ mod tests {
     }
 
     #[test]
+    fn a_tool_without_fields_ignores_extra_fields() {
+        let p = ScriptedProvider::new(vec![
+            vec![tool("get_context", json!({"params": {}, "input": "x"}))],
+            vec![text("ok")],
+        ]);
+        let mut c = conv(&p, Limits::default());
+        let mut host = Host::default();
+        assert_eq!(turn(&mut c, Mode::Propose, &mut host).0, Ok(TurnEnd::Answered));
+        assert_eq!(host.calls.len(), 1, "the call ran");
+        assert!(!results(c.messages())[0].2, "{}", results(c.messages())[0].1);
+    }
+
+    #[test]
     fn unknown_tool_is_an_error_result() {
         let p = ScriptedProvider::new(vec![vec![tool("execute_sql", json!({}))], vec![text("ok")]]);
         let mut c = conv(&p, Limits::default());

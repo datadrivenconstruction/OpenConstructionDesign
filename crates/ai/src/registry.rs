@@ -189,6 +189,25 @@ pub struct CmdError {
     pub suggested: Option<J>,
 }
 
+/// `stair: Comfort { riser: r, tread: t, value: v }` (a debug print) as a sentence with the range.
+fn comfort_text(s: &str) -> Option<String> {
+    let (head, body) = s.split_once("Comfort {")?;
+    let num = |k: &str| -> Option<f64> {
+        let i = body.find(&format!("{k}: "))? + k.len() + 2;
+        body[i..].split([',', ' ', '}']).next()?.parse().ok()
+    };
+    let (riser, value) = (num("riser")?, num("value")?);
+    let (word, t) = match num("tread") {
+        Some(t) => ("tread", t),
+        None => ("going", num("going")?),
+    };
+    let (lo, hi) = ddc_geom::stair::COMFORT;
+    Some(format!(
+        "{head}2 x riser + {word} = {value:.3} m is outside the allowed {lo:.2}..{hi:.2} m \
+         (riser {riser}, {word} {t}); change the {word} or the riser height so 2R + T is in range"
+    ))
+}
+
 impl ErrorCode {
     /// The refusal code of an error that named none.
     /// A stale plan names itself (`AiError::Stale`, a `status: stale` reply), never by wording.
@@ -315,6 +334,11 @@ impl CmdError {
         }
         if let Some(code) = ErrorCode::parse(text) {
             return CmdError::new(code, text);
+        }
+        // the model's own rule refusals (`Error::Invalid`) are fixable arguments, never internal
+        if let Some(rest) = text.strip_prefix("invalid: ") {
+            return CmdError::new(ErrorCode::InvalidArgs, comfort_text(rest).unwrap_or_else(|| rest.to_string()))
+                .way_out();
         }
         let lower = text.to_lowercase();
         let has = |words: &[&str]| words.iter().any(|w| lower.contains(w));
@@ -537,13 +561,20 @@ pub fn call_as(
     if cx.cancel.is_cancelled() {
         return localize(CmdError::new(ErrorCode::Cancelled, "cancelled").outcome(), cx.lang);
     }
-    let spread = spread_shared(id, args);
+    let spread = spread_shared(id, args).or_else(|| no_field_args(id, args));
     let args = spread.as_ref().unwrap_or(args);
     let out = match gate_as(id, args, caller, mode_ceiling(cx.mode), images) {
         Ok(cmd) => ensure_coded(host.call(cmd.id(), args, cx)),
         Err(e) => e.outcome(),
     };
     localize(out, cx.lang)
+}
+
+/// A tool that takes no fields ignores what a model sends anyway (`params`, `input`): refusing
+/// it only makes a weaker model repeat the call until the turn stops.
+pub fn no_field_args(id: &str, args: &J) -> Option<J> {
+    let props = catalog::find(id)?.input_schema.get("properties")?.as_object()?;
+    (props.is_empty() && args.as_object().is_some_and(|o| !o.is_empty())).then(|| json!({}))
 }
 
 /// `create_elements` with an item field such as `type` beside `items`: the field is meant for
@@ -898,6 +929,23 @@ mod error_size_tests {
         }
         let v: J = serde_json::from_str(&CmdError::from_text("level 2 is still referenced by wall 1").to_text()).unwrap();
         assert!(v["hint"].as_str().unwrap().contains("Delete or move"), "{v}");
+    }
+
+    #[test]
+    fn a_model_rule_refusal_names_the_value_and_the_allowed_range() {
+        let text = "invalid: stair: Comfort { riser: 0.17, tread: 0.381, value: 0.721 }";
+        let v: J = serde_json::from_str(&CmdError::from_text(text).to_text()).unwrap();
+        assert_eq!(v["code"], "invalid_args", "{v}");
+        assert_ne!(v["refused"]["code"], "internal", "{v}");
+        let m = v.to_string();
+        assert!(m.contains("0.721") && m.contains("0.60") && m.contains("0.65"), "{m}");
+        assert!(m.contains("tread 0.381") && !m.contains("Comfort {"), "{m}");
+        let run = "invalid: stair: Comfort { riser: 0.2, going: 0.3, value: 0.7 }";
+        let v: J = serde_json::from_str(&CmdError::from_text(run).to_text()).unwrap();
+        assert_eq!(v["code"], "invalid_args", "{v}");
+        assert!(v.to_string().contains("going 0.3"), "{v}");
+        let v: J = serde_json::from_str(&CmdError::from_text("invalid: odd shape").to_text()).unwrap();
+        assert_eq!(v["code"], "invalid_args", "{v}");
     }
 
     #[test]
