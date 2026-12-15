@@ -77,6 +77,20 @@ impl ddc_ai::provider::Provider for Trace {
             }
         }
         drop((calls, results));
+        if let Ok(d) = std::env::var("DDC_TOOLLIST") {
+            let names: Vec<&str> = req.tools.iter().map(|t| t.name.as_str()).collect();
+            let bad: Vec<&&str> = names.iter().filter(|n| ddc_ai::toolset::GENERATOR_TOOLS.contains(n)).collect();
+            let _ = std::fs::write(d, format!("{} tools; generator-backed present: {bad:?}
+{}
+", names.len(), names.join(",")));
+            assert!(bad.is_empty(), "generator tools offered: {bad:?}");
+        }
+        if let Ok(only) = std::env::var("DDC_TOOLS_ONLY") {
+            let keep: Vec<ddc_ai::provider::ToolSchema> =
+                req.tools.iter().filter(|t| only.split(',').any(|n| n == t.name)).cloned().collect();
+            let r2 = ddc_ai::provider::ChatRequest { model: req.model, messages: req.messages, tools: &keep, max_output_tokens: req.max_output_tokens, temperature: req.temperature };
+            return self.inner.stream(&r2, sink);
+        }
         self.inner.stream(req, sink)
     }
 
@@ -287,10 +301,10 @@ fn live_hard_tasks() {
     let profile = Profile {
         id: "live".into(),
         name: "live".into(),
-        protocol: Protocol::ContentBlocks,
+        protocol: if std::env::var("DDC_LIVE_PROTO").as_deref() == Ok("chat") { Protocol::ChatCompletions } else { Protocol::ContentBlocks },
         base_url,
         model: model.clone(),
-        auth: AuthKind::Header { name: pf["auth_header"].as_str().unwrap().to_string() },
+        auth: if std::env::var("DDC_LIVE_PROTO").as_deref() == Ok("chat") { AuthKind::Bearer } else { AuthKind::Header { name: pf["auth_header"].as_str().unwrap().to_string() } },
         extra_headers: pf["headers"]
             .as_object()
             .into_iter()
@@ -300,7 +314,7 @@ fn live_hard_tasks() {
         tool_calling: ToolCalling::Native,
         images: true,
         context_tokens: 200_000,
-        max_output_tokens: 8192,
+        max_output_tokens: std::env::var("DDC_LIVE_MAXOUT").ok().and_then(|v| v.parse().ok()).unwrap_or(8192),
         price_in_per_mtok: Some(prices.input),
         price_out_per_mtok: Some(prices.output),
         executor: None,
@@ -358,7 +372,7 @@ fn live_hard_tasks() {
         ));
         c.limits = Limits {
             max_steps: 40,
-            max_tool_calls: 120,
+            max_tool_calls: std::env::var("DDC_LIVE_MAXCALLS").ok().and_then(|v| v.parse().ok()).unwrap_or(120),
             max_turn_tokens: 8_000_000,
             // backstop only: the loop prices every input token at the full rate
             max_cost: Some(cap * 10.0),
