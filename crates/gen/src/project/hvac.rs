@@ -707,7 +707,7 @@ impl Pass {
 
 thread_local! { static HVD: std::cell::Cell<usize> = const { std::cell::Cell::new(0) }; }
 fn hvd(f: impl FnOnce() -> String) {
-    if HVD.with(|c| { let n = c.get(); c.set(n + 1); n < 150 }) {
+    if HVD.with(|c| { let n = c.get(); c.set(n + 1); n < 400 }) {
         eprintln!("HVDIAG {}", f());
     }
 }
@@ -1845,6 +1845,7 @@ fn zoned(
     let n_min = need(grand, zone_cap).max(need(floor_max, main_cap)).max(1);
     // a finer split only narrows the zones round the same shafts
     let n_max = (rule("services.hvac.zones_max") as usize).min(n_min + 3).max(n_min);
+    HVD.with(|c| c.set(0));
     hvd(|| format!("zoned grand={grand:.0} floor_max={floor_max:.0} main_cap={main_cap:.0} zone_cap={zone_cap:.0} n={n_min}..{n_max} h_max={h_max:.3}"));
     let demand: f64 = [0, 1].map(|s| floors.iter().flatten().map(|f| f.total[s]).sum::<f64>()).iter().sum();
     // rooms by their centre along the corridor, with the air they move
