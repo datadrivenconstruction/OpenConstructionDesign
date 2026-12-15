@@ -211,6 +211,8 @@ pub enum ToolAct {
     ElemType { table: &'static str, id: i64, to: Option<i64>, new_name: Option<String> },
     /// A component or door/window fill put on a library family that is loaded in the same step.
     FamilySwap { table: &'static str, id: i64, family: String },
+    /// A nested part of one element shown as another family or type (`None`: back to the type's).
+    NestSwap { table: &'static str, id: i64, nest: String, to: Option<String> },
     /// A type or an MEP system edited through `elem::type_edit` (the type dialog's path).
     TypeEdit { target: crate::elem::type_edit::Target, edit: crate::elem::type_edit::TypeEdit },
     /// Instance b moved so its connector meets the one of a (component, connector name).
@@ -312,6 +314,7 @@ pub enum ToolStep {
     ElemSet { table: &'static str, id: i64, name: String, value: String, scope: ddc_model::TypeScope },
     ElemType { table: &'static str, id: i64, to: Option<i64>, new_name: Option<String> },
     FamilySwap { table: &'static str, id: i64, family: String },
+    NestSwap { table: &'static str, id: i64, nest: String, to: Option<String> },
     /// A family parameter of component `inst`, written as the Properties panel writes it.
     FamParam { inst: i64, fid: i64, name: String, text: String },
     TypeEdit(crate::elem::type_edit::Checked),
@@ -1027,6 +1030,12 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
                 _ => Ok(vec![]),
             }
         }
+        ToolStep::NestSwap { table, id, nest, to } => {
+            let comp = crate::editor::family_swap::comp_of(m, table, *id)
+                .ok_or_else(|| Error::Invalid(format!("{table}:{id} has no nested parts")))?;
+            m.swap_nested(comp, nest, to.as_deref())?;
+            Ok(vec![])
+        }
         ToolStep::TypeEdit(checked) => {
             let d = crate::elem::type_edit::apply(m, checked)?;
             Ok(match d.target {
@@ -1656,6 +1665,10 @@ pub fn compile_tool(
         ToolAct::FamilySwap { table, id, family } => {
             cx.declared.insert((table.to_string(), *id));
             ToolStep::FamilySwap { table: *table, id: *id, family: family.clone() }
+        }
+        ToolAct::NestSwap { table, id, nest, to } => {
+            cx.declared.insert((table.to_string(), *id));
+            ToolStep::NestSwap { table: *table, id: *id, nest: nest.clone(), to: to.clone() }
         }
         ToolAct::Georef(e) => ToolStep::Georef(e.clone()),
         ToolAct::LengthUnit(u) => ToolStep::LengthUnit(u.clone()),

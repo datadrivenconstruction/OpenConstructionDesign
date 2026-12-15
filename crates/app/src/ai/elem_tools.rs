@@ -157,6 +157,20 @@ pub fn elem_describe(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
             o.list("part_sizes", &sizes);
         }
     }
+    if let Some(comp) = crate::editor::family_swap::comp_of(m, f.table, id) {
+        let nests: Vec<J> = m
+            .nest_parts(comp)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|p| {
+                let to: Vec<String> = m.nest_swap_choices(comp, &p.name).unwrap_or_default().into_iter().take(NEST_CHOICES).map(|c| fmt::text(&c.0)).collect();
+                json!({ "name": fmt::text(&ddc_geom::component::ext::nest_key(&p.name)), "shows": fmt::text(&p.target), "swapped": p.swapped, "can_show": to })
+            })
+            .collect();
+        if !nests.is_empty() {
+            o.list("nested_parts", &nests);
+        }
+    }
     Ok(o.finish().into())
 }
 
@@ -182,6 +196,9 @@ pub fn elem_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let (f, id) = elem_of(c, a)?;
     let mut name = a["name"].as_str().ok_or("name must be text")?.trim().to_string();
     let value = a["value"].as_str().ok_or("value must be text")?.to_string();
+    if let Some(nest) = name.strip_prefix(ddc_geom::component::ext::NEST_KEY) {
+        return nest_set(c, a, cx, f.table, id, nest.trim(), value.trim());
+    }
     let listed = crate::elem::api::listed_name(&c.ed.model, f.table, id, &name);
     if let (None, Some(dim)) = (&listed, part_dim(&name)) {
         if let Some(inst) = part_inst(c, f, id) {
@@ -260,6 +277,34 @@ fn library_family(c: &Core, table: &str, id: i64, name: &str) -> Option<String> 
     let comp = crate::editor::family_swap::comp_of(m, table, id)?;
     let want = name.trim();
     m.swap_family_choices(comp).ok()?.into_iter().find(|(n, loaded)| !*loaded && n.eq_ignore_ascii_case(want)).map(|h| h.0)
+}
+
+/// Choices of a nested part `elem_describe` lists.
+const NEST_CHOICES: usize = 20;
+
+/// `elem_set` of `nest:<part>`: that nested part shows `value` (`Family` or `Family:Type`) on this
+/// element only; empty takes the swap back.
+fn nest_set(c: &mut Core, a: &J, cx: &CallCx<'_>, table: &'static str, id: i64, nest: &str, value: &str) -> Result<Done, String> {
+    let m = &c.ed.model;
+    let comp = crate::editor::family_swap::comp_of(m, table, id).ok_or_else(|| format!("{table}:{id} has no nested parts"))?;
+    let parts = m.nest_parts(comp).map_err(|e| e.to_string())?;
+    let Some(p) = parts.iter().find(|p| p.name == nest) else {
+        let have: Vec<String> = parts.iter().map(|p| fmt::text(&ddc_geom::component::ext::nest_key(&p.name))).collect();
+        return Err(format!("{table}:{id} has no nested part {}; it has: {}", fmt::text(nest), ddc_ai::contract::words(&have)));
+    };
+    let to = match value {
+        "" if !p.swapped => return Err(format!("{} is not swapped on this element", fmt::text(nest))),
+        "" => None,
+        v => {
+            let choices = m.nest_swap_choices(comp, nest).map_err(|e| e.to_string())?;
+            let hit = choices.iter().find(|x| x.0.eq_ignore_ascii_case(v)).map(|x| x.0.clone());
+            Some(hit.ok_or_else(|| {
+                let have: Vec<String> = choices.iter().take(NEST_CHOICES).map(|x| fmt::text(&x.0)).collect();
+                format!("{} cannot show {}; it can show: {}", fmt::text(nest), fmt::text(v), ddc_ai::contract::words(&have))
+            })?)
+        }
+    };
+    add_op(c, a, cx, PlanOp::Tool(ToolAct::NestSwap { table, id, nest: nest.to_string(), to }))
 }
 
 /// `Top z[1]`: argument 1 of clause `z` of the solid `Top`.

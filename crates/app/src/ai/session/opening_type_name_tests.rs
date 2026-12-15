@@ -142,3 +142,28 @@ fn a_component_swaps_to_a_library_family_that_is_loaded_on_the_way() {
     let o = r.call("elem_set_type", &json!({"title": "t", "ref": format!("comp:{c}"), "type": "No Such Family"}));
     assert!(o.is_error, "an unknown name still refuses: {}", o.text);
 }
+
+#[test]
+fn elem_set_swaps_a_nested_part_on_one_instance() {
+    let (mut ed, ..) = setup_ed();
+    let def = "family Tbl\ncategory furniture\nnest L1 Leg type(A) at(0, 0, 0)\nbegin\nfamily Leg\ncategory furniture\nparam S length type 50mm\nextrude P rect(0, 0, S, S) z(0, S)\ntype \"A\" S=40mm\ntype \"B\" S=60mm\nend\ntype \"T\"\n";
+    let fid = ed.model.load_family(def).unwrap();
+    let t = ed.model.comp_types(fid).unwrap()[0].0;
+    let c = ed.model.add_component(&ddc_model::CompSpec::at(ed.level, t, 0.0, 0.0)).unwrap();
+    let other = ed.model.add_component(&ddc_model::CompSpec::at(ed.level, t, 2.0, 0.0)).unwrap();
+    ed.reload().unwrap();
+    let mut r = PureRun::of_editor(&ed, "nest_swap");
+    let o = r.call("elem_describe", &json!({"ref": format!("comp:{c}")}));
+    assert!(o.text.contains("nest:L1") && o.text.contains("Leg:B"), "{}", o.text);
+    let o = r.call("elem_set", &json!({"title": "t", "ref": format!("comp:{c}"), "name": "nest:L1", "value": "leg:b"}));
+    assert!(!o.is_error, "{}", o.text);
+    let m = &r.core_mut().ed.model;
+    assert_eq!(m.nest_parts(c).unwrap()[0].target, "Leg:B");
+    assert_eq!(m.nest_parts(other).unwrap()[0].target, "Leg:A", "only this instance");
+    assert_eq!(m.component(c).unwrap().ctype, t, "the type stays");
+    let o = r.call("elem_set", &json!({"title": "t", "ref": format!("comp:{c}"), "name": "nest:L1", "value": "Leg:Z"}));
+    assert!(o.is_error && o.text.contains("Leg:A"), "refusal lists the choices: {}", o.text);
+    let o = r.call("elem_set", &json!({"title": "t", "ref": format!("comp:{c}"), "name": "nest:L1", "value": ""}));
+    assert!(!o.is_error, "{}", o.text);
+    assert!(!r.core_mut().ed.model.nest_parts(c).unwrap()[0].swapped);
+}

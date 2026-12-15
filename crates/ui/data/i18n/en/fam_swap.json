@@ -3,5 +3,11 @@
  "fam_swap.tip": "Replace the family with its parts: the element keeps its host and place, the type follows by name or size. One undo step.",
  "fam_swap.none_tip": "No other family of this category is loaded or in the library",
  "fam_swap.lib": "library",
- "fam_swap.none": "this element has no family to replace"
+ "fam_swap.none": "this element has no family to replace",
+ "fam_swap.nest_row": "Part {name}",
+ "fam_swap.nest_tip": "Swap this nested part on this element only: its type and the other elements stay. One undo step.",
+ "fam_swap.nest_none_tip": "No other part of this category is nested, loaded or built in",
+ "fam_swap.nest_own": "{target} (this element)",
+ "fam_swap.nest_reset": "Back to the type's part",
+ "fam_swap.nest_new": "not nested yet"
 }

@@ -36,6 +36,15 @@ impl Editor {
         })))
         .map_err(|e| e.to_string())
     }
+
+    /// Nest `nest` of `table:id` shows `to` (`Family` or `Family:Type`) on this element only;
+    /// `None` takes the swap back. The type stays. One undo step.
+    pub fn swap_nested(&mut self, table: &str, id: i64, nest: &str, to: Option<&str>) -> Result<(), String> {
+        let comp = comp_of(&self.model, table, id).ok_or_else(|| crate::tr("fam_swap.none", &[]))?;
+        let (nest, to) = (nest.to_string(), to.map(str::to_string));
+        self.run_op(OpFn(Arc::new(move |m: &mut Model| m.swap_nested(comp, &nest, to.as_deref()))))
+            .map_err(|e| e.to_string())
+    }
 }
 
 #[cfg(test)]
@@ -62,5 +71,21 @@ mod tests {
         let chair = e.model.family_id("Chair").unwrap().expect("redo loads it again");
         assert!(e.model.comp_types(chair).unwrap().iter().any(|t| t.0 == e.model.component(c).unwrap().ctype));
         assert!(e.swap_family("wall", 1, "Chair").is_err());
+    }
+
+    #[test]
+    fn a_nested_part_swaps_on_one_instance_in_one_undo_step() {
+        let mut e = Editor::new_in_memory().unwrap();
+        let fid = e.model.load_family("family Tbl\ncategory furniture\nnest L1 Leg type(A) at(0, 0, 0)\nbegin\nfamily Leg\ncategory furniture\nparam S length type 50mm\nextrude P rect(0, 0, S, S) z(0, S)\ntype \"A\" S=40mm\ntype \"B\" S=60mm\nend\ntype \"T\"\n").unwrap();
+        let t = e.model.comp_types(fid).unwrap()[0].0;
+        let c = e.model.add_component(&ddc_model::CompSpec::at(e.level, t, 0.0, 0.0)).unwrap();
+        e.reload().unwrap();
+        e.swap_nested("comp", c, "L1", Some("Leg:B")).unwrap();
+        assert_eq!(e.model.nest_parts(c).unwrap()[0].target, "Leg:B");
+        assert_eq!(e.model.component(c).unwrap().ctype, t);
+        e.undo();
+        assert_eq!(e.model.nest_parts(c).unwrap()[0].target, "Leg:A");
+        e.redo();
+        assert!(e.model.nest_parts(c).unwrap()[0].swapped);
     }
 }

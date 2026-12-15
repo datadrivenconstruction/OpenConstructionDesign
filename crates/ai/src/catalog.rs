@@ -1525,7 +1525,7 @@ pub const ELEM_DESCRIBE: &str = "elem_describe";
 pub const ELEM_SET: &str = "elem_set";
 pub const ELEM_SET_TYPE: &str = "elem_set_type";
 const ELEM_DESCRIBE_HELP: &str = "Every parameter of one element of any kind: name, kind, unit, instance or type value, editable, formula, origin (type, native, family, project, column) and the value as text. Lengths in metres, areas in m2, volumes in m3; native angles in degrees, family angles in radians. Also the types it may take, how many elements share its type, and whether its family opens by parts. A material, sheet, viewport or view is described the same way: material:ID, sheet:ID, viewport:ID, plan_view:LEVEL_ID, section_view:ID, view_3d:0; elem_set sets its values as its window does.";
-const ELEM_SET_HELP: &str = "Plan: set one parameter of one element of any kind, by its name from elem_describe, to a value in the listed unit. A type value that other elements share needs the person's choice: scope all changes every element of the type, scope new_type with new_type_name moves only this element to a copy of its type first. A formula or column value is refused with the reason. A size of a family part is named by solid, clause and 0-based argument (Top z[1]); its questions go to the person: scope all, this_type or new_type, and driven for a formula size (change_param keeps it, fix_number puts the number).";
+const ELEM_SET_HELP: &str = "Plan: set one parameter of one element of any kind, by its name from elem_describe, to a value in the listed unit. A type value that other elements share needs the person's choice: scope all changes every element of the type, scope new_type with new_type_name moves only this element to a copy of its type first. A formula or column value is refused. A family part size is named by solid, clause and 0-based argument (Top z[1]); its questions go to the person: scope and driven. A nested part (nest:Handle in nested_parts) takes another Family or Family:Type on this element only; empty undoes it.";
 const MATE_CONNECTORS_HELP: &str = "Plan: join two components at their connectors. Component b moves and turns so its connector meets a's with the axes opposed (a pump's Discharge to a valve's Inlet), and a rigid assembly joint ties them. Connector kind, system and size must match; a size mismatch is refused with the types of b's family that fit.";
 const ELEM_SET_TYPE_HELP: &str = "Plan: another type of its kind for one element (type: name or id from elem_describe; a family name, loaded or from the library, swaps a component or door to that family in place), or new_type_name: a copy of its type for this element only. Kinds without types refuse.";
 
@@ -1584,7 +1584,7 @@ fn elem_set() -> Schema {
         ("title", title()),
         ("why", why()),
         ("ref", elem_ref()),
-        ("name", desc("Parameter name exactly as elem_describe lists it, or a part size such as Top z[1]", str_max(120))),
+        ("name", desc("Parameter name as elem_describe lists it, a part size (Top z[1]) or nest:<part>", str_max(120))),
         ("value", desc("Value as text in the listed unit; empty clears a project parameter", str_max(crate::limits::ELEM_VALUE.us()))),
         ("scope", opt(desc("For a type value: the person's choice, all, this_type or new_type", enum_(&["auto", "all", "this_type", "new_type"])))),
         ("new_type_name", opt(desc("Name of the new type for scope new_type", str_max(120)))),

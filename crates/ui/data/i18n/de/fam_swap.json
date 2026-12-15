@@ -3,5 +3,11 @@
  "fam_swap.tip": "Familie samt Teilen ersetzen: Das Element behält Host und Lage, der Typ folgt nach Name oder Größe. Ein Rückgängig-Schritt.",
  "fam_swap.none_tip": "Keine andere Familie dieser Kategorie geladen oder in der Bibliothek",
  "fam_swap.lib": "Bibliothek",
- "fam_swap.none": "dieses Element hat keine ersetzbare Familie"
+ "fam_swap.none": "dieses Element hat keine ersetzbare Familie",
+ "fam_swap.nest_row": "Teil {name}",
+ "fam_swap.nest_tip": "Dieses verschachtelte Teil nur an diesem Element tauschen: Typ und andere Elemente bleiben. Ein Rückgängig-Schritt.",
+ "fam_swap.nest_none_tip": "Kein anderes Teil dieser Kategorie ist verschachtelt, geladen oder eingebaut",
+ "fam_swap.nest_own": "{target} (dieses Element)",
+ "fam_swap.nest_reset": "Zurück zum Teil des Typs",
+ "fam_swap.nest_new": "noch nicht verschachtelt"
 }

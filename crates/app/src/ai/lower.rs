@@ -150,6 +150,7 @@ fn lower_tool(act: &ToolAct) -> Result<Vec<Op>, String> {
         ToolAct::ElemSet { .. } => return Err("an element parameter edit has no v1 form yet".into()),
         ToolAct::ElemType { .. } => return Err("an element type change has no v1 form yet".into()),
         ToolAct::FamilySwap { .. } => return Err("a family swap has no v1 form yet".into()),
+        ToolAct::NestSwap { .. } => return Err("a nested part swap has no v1 form yet".into()),
         ToolAct::TypeEdit { .. } => return Err("a type edit has no v1 form yet".into()),
         ToolAct::AddSystems(_) => return Err("a new MEP system has no v1 form yet".into()),
         ToolAct::SizeSystem { .. } => return Err("sizing a network has no v1 form yet".into()),

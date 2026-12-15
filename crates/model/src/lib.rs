@@ -231,6 +231,8 @@ mod topo;
 mod type_catalog;
 pub mod type_pick;
 mod family_swap;
+mod nest_swap;
+pub use nest_swap::NestPart;
 pub mod type_library;
 #[cfg(test)]
 mod type_library_tests;

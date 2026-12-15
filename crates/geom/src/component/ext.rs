@@ -32,6 +32,21 @@ use super::rig;
 use super::{Axis, Built, Family, FamilyError, Kind, Lod, Resolved, Value};
 use crate::math::{v2, v3, V3};
 
+/// Instance value key of a nested part swapped on that instance only: `nest:<nest>="Family:Type"`.
+pub const NEST_KEY: &str = "nest:";
+
+pub fn nest_key(nest: &str) -> String {
+    format!("{NEST_KEY}{nest}")
+}
+
+/// `Family:Type` or `Family` → (family, type).
+pub fn split_target(v: &str) -> (String, Option<String>) {
+    match v.split_once(':') {
+        Some((a, b)) => (a.trim().to_string(), Some(b.trim().to_string())),
+        None => (v.trim().to_string(), None),
+    }
+}
+
 /// Maximum nesting depth of `begin … end`; the parser limit and `Limits::default().nest_depth`.
 pub const MAX_NEST: usize = 4;
 
@@ -264,6 +279,20 @@ impl Ext {
     /// The name is defined by the sketch (a free plane or line).
     pub fn defines(&self, n: &str) -> bool {
         self.free_refs.iter().any(|r| r.name == n) || self.lines.iter().any(|l| l.name == n)
+    }
+
+    /// `Family` or `Family:Type` for nest `nest` on one instance: the nest exists and the family
+    /// is one of the nested definitions.
+    pub fn check_nest_swap(&self, nest: &str, to: &str) -> Result<(), String> {
+        if !self.nests.iter().any(|n| n.name == nest) {
+            return Err(format!("no nested part {nest}"));
+        }
+        let (fam, ty) = split_target(to);
+        let c = self.child(&fam).ok_or_else(|| format!("no nested family '{fam}'"))?;
+        match ty {
+            Some(t) if c.family_type(&t).is_none() => Err(format!("{fam} has no type '{t}'")),
+            _ => Ok(()),
+        }
     }
 
     pub fn child(&self, name: &str) -> Option<&Arc<Family>> {
@@ -643,15 +672,10 @@ impl Ext {
             solid: n.name.clone(),
             msg,
         };
-        let (fam, ty) = match &n.of {
-            NestOf::Family { family, ty } => (family.clone(), ty.clone()),
-            NestOf::Param(p) => {
-                let v = r.texts.get(p).cloned().unwrap_or_default();
-                match v.split_once(':') {
-                    Some((a, b)) => (a.trim().to_string(), Some(b.trim().to_string())),
-                    None => (v.trim().to_string(), None),
-                }
-            }
+        let (fam, ty) = match (r.texts.get(&nest_key(&n.name)), &n.of) {
+            (Some(v), _) => split_target(v),
+            (None, NestOf::Family { family, ty }) => (family.clone(), ty.clone()),
+            (None, NestOf::Param(p)) => split_target(r.texts.get(p).map_or("", String::as_str)),
         };
         let c = self
             .child(&fam)
@@ -684,10 +708,14 @@ impl Ext {
             Some(t) => child.type_values(t).unwrap_or(&[]).to_vec(),
             None => vec![],
         };
+        let swapped = r.texts.contains_key(&nest_key(&n.name));
         for (k, val) in &n.set {
-            let p = child
-                .param(k)
-                .ok_or_else(|| gerr(format!("{} has no parameter {k}", child.name)))?;
+            // a part swapped on one instance takes only the bindings it has parameters for
+            let p = match child.param(k) {
+                Some(p) => p,
+                None if swapped => continue,
+                None => return Err(gerr(format!("{} has no parameter {k}", child.name))),
+            };
             let v = match (p.kind.is_text(), val) {
                 (true, val) => {
                     let t = text_of(val)

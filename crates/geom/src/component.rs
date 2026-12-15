@@ -1240,6 +1240,14 @@ impl Family {
                 .split_once('=')
                 .ok_or_else(|| format!("expected Key=value, got '{a}'"))?;
             let k = k.trim();
+            if let Some(nest) = k.strip_prefix(ext::NEST_KEY) {
+                let to = constant(Kind::Text, v.trim()).map_err(|e| format!("{k}: {e}"))?;
+                if let Value::Text(t) = &to {
+                    self.ext.check_nest_swap(nest, t)?;
+                }
+                out.push((k.to_string(), to));
+                continue;
+            }
             let p = self
                 .param(k)
                 .ok_or_else(|| format!("unknown parameter {k}"))?;
@@ -1482,7 +1490,14 @@ impl Family {
             name: name.into(),
             msg,
         };
-        for (k, _) in instance {
+        let mut swaps = vec![];
+        for (k, v) in instance {
+            if let Some(nest) = k.strip_prefix(ext::NEST_KEY) {
+                let Value::Text(t) = v else { return Err(perr(k, "a nested part swap is text".into())) };
+                self.ext.check_nest_swap(nest, t).map_err(|m| perr(k, m))?;
+                swaps.push((k.clone(), t.clone()));
+                continue;
+            }
             let p = self
                 .param(k)
                 .ok_or_else(|| perr(k, "unknown parameter".into()))?;
@@ -1546,6 +1561,7 @@ impl Family {
                 }
             }
         }
+        r.texts.extend(swaps);
         self.ext.finish(self, &mut r)?;
         Ok(r)
     }

@@ -269,3 +269,37 @@ fn flex_checks_angles_and_keeps_zero_offsets() {
         assert!(o.ok(), "{v}: {:?}", o.failure);
     }
 }
+
+#[test]
+fn one_instance_swaps_a_nested_part() {
+    let t = r#"family Table
+param LegH length type 700mm
+nest L1 Leg type(Round) at(0, 0, 0) set(H = LegH)
+begin
+family Leg
+param H length type 500mm
+param S length type 50mm
+extrude Post rect(0, 0, S, S) z(0, H)
+type "Round" S=40mm
+type "Square" S=60mm
+end
+begin
+family Knob
+param D length type 100mm
+extrude Ball rect(0, 0, D, D) z(0, D)
+end
+"#;
+    let f = Family::parse(t).unwrap();
+    let vol = |iv: &[(String, Value)]| f.build(&f.resolve(&[], iv).unwrap(), Lod::Medium).unwrap().volume;
+    assert!((vol(&[]) - 0.04 * 0.04 * 0.7).abs() < 1e-12);
+    let iv = f.assignments("nest:L1=\"Leg:Square\"").unwrap();
+    assert!((vol(&iv) - 0.06 * 0.06 * 0.7).abs() < 1e-12);
+    assert_eq!(f.assignments(&f.assignments_text(&iv)).unwrap(), iv, "lossless text round trip");
+    // another family: the binding H it lacks is skipped
+    let iv = f.assignments("nest:L1=\"Knob\"").unwrap();
+    assert!((vol(&iv) - 0.001).abs() < 1e-12);
+    assert!(f.assignments("nest:L1=\"Leg:Hex\"").is_err());
+    assert!(f.assignments("nest:L9=\"Leg\"").is_err());
+    assert!(f.assignments("nest:L1=\"Chair\"").is_err());
+    assert!(f.resolve(&[], &[("nest:L1".into(), Value::Num(1.0))]).is_err());
+}

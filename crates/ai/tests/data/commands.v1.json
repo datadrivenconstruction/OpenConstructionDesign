@@ -19891,7 +19891,7 @@
             "type": "string"
           },
           "name": {
-            "description": "Parameter name exactly as elem_describe lists it, or a part size such as Top z[1]",
+            "description": "Parameter name as elem_describe lists it, a part size (Top z[1]) or nest:<part>",
             "maxLength": 120,
             "type": "string"
           },
@@ -20035,7 +20035,7 @@
           }
         ]
       },
-      "summary": "Plan: set one parameter of one element of any kind, by its name from elem_describe, to a value in the listed unit. A type value that other elements share needs the person's choice: scope all changes every element of the type, scope new_type with new_type_name moves only this element to a copy of its type first. A formula or column value is refused with the reason. A size of a family part is named by solid, clause and 0-based argument (Top z[1]); its questions go to the person: scope all, this_type or new_type, and driven for a formula size (change_param keeps it, fix_number puts the number).",
+      "summary": "Plan: set one parameter of one element of any kind, by its name from elem_describe, to a value in the listed unit. A type value that other elements share needs the person's choice: scope all changes every element of the type, scope new_type with new_type_name moves only this element to a copy of its type first. A formula or column value is refused. A family part size is named by solid, clause and 0-based argument (Top z[1]); its questions go to the person: scope and driven. A nested part (nest:Handle in nested_parts) takes another Family or Family:Type on this element only; empty undoes it.",
       "surface": "all",
       "text": "api.cmd.elem_set",
       "version": 3
