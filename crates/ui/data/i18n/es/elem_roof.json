@@ -21,6 +21,7 @@
  "elem.roof.kind.extrusion": "Perfil extruido",
  "elem.roof.kind.arrow": "Flecha de pendiente",
  "elem.roof.slope": "Pendiente, borde {n}",
+ "elem.roof.overhang": "Alero, borde {n}",
  "elem.roof.set_slope": "Fijar pendiente",
  "elem.roof.mansard_h": "Altura de quiebro",
  "elem.roof.mansard_deg": "Pendiente superior",

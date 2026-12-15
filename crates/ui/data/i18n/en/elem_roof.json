@@ -21,6 +21,7 @@
  "elem.roof.kind.extrusion": "Extruded profile",
  "elem.roof.kind.arrow": "Slope arrow",
  "elem.roof.slope": "Slope, edge {n}",
+ "elem.roof.overhang": "Overhang, edge {n}",
  "elem.roof.set_slope": "Set slope",
  "elem.roof.mansard_h": "Break height",
  "elem.roof.mansard_deg": "Upper slope",

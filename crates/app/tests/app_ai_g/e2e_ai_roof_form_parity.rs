@@ -128,3 +128,40 @@ fn a_form_the_roof_has_already_is_refused_by_the_tool_without_a_step() {
     assert!(!apply_preset(&mut ed, Preset::Hip), "the tool does nothing for the same form");
     assert_eq!((ed.undo_len(), journal_len(&ed.model)), (n, ops), "no empty undo step");
 }
+
+/// The slopes of the roof, in edge order.
+fn slopes(ed: &Editor, roof: i64) -> (Vec<Option<f64>>, Option<(f64, Option<f64>)>) {
+    match ed.model.roof(roof).unwrap().kind {
+        RoofKind::Footprint { slopes, mansard, .. } => (slopes, mansard),
+        _ => panic!("footprint roof"),
+    }
+}
+
+#[test]
+fn the_assistant_picks_a_form_with_its_numbers_or_flat_in_one_step_each() {
+    let (mut ed, roof) = fixture();
+    let (mut s, provider) = run(
+        &mut ed,
+        vec![tool("elem_set", json!({"title": "Hip 35", "ref": format!("roof:{roof}"), "name": "form", "value": "hip 35"}))],
+    );
+    let results = tool_results(&provider);
+    assert!(!results[0].1, "{}", results[0].0);
+    let n = ed.undo_len();
+    apply_and_check(&mut s, &mut ed);
+    assert_eq!(ed.undo_len(), n + 1, "one undo step");
+    assert_eq!(slopes(&ed, roof), (vec![Some(35.0); 4], None), "every edge at the asked slope");
+
+    let set = |ed: &mut Editor, v: &str| api::set(&mut ed.model, "roof", roof, "form", v, &TypeScope::Auto);
+    set(&mut ed, "mansard 65, 20, 1.2").unwrap();
+    assert_eq!(slopes(&ed, roof).1, Some((1.2, Some(20.0))), "break and upper slope as asked");
+    set(&mut ed, "flat").unwrap();
+    assert!(slopes(&ed, roof).0.iter().all(Option::is_none) && slopes(&ed, roof).1.is_none());
+    assert_eq!(form(&ed, roof), "flat");
+    let ops = journal_len(&ed.model);
+    set(&mut ed, "flat").unwrap();
+    assert_eq!(journal_len(&ed.model), ops, "flat again writes nothing");
+    for wrong in ["hip 0", "hip 35 20", "gable x", "mansard 60 25 0"] {
+        assert!(set(&mut ed, wrong).is_err(), "{wrong} refused");
+    }
+    assert_eq!(journal_len(&ed.model), ops, "refusals write nothing");
+}

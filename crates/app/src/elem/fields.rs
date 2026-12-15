@@ -1106,7 +1106,41 @@ fn roof_form_get(m: &Model, id: i64) -> Result<String, Error> {
         let (slope, upper, brk) = roof_form_args(p);
         roof_shape::preset(&pts, p, slope, upper, brk) == (slopes.clone(), *mansard)
     };
+    if mansard.is_none() && slopes.iter().all(Option::is_none) {
+        return Ok("flat".into());
+    }
     Ok(Preset::ALL.into_iter().find(|p| made(*p)).map_or("custom", |p| p.name()).into())
+}
+
+/// `form` with its numbers: the preset word, then slope, upper slope and break height when given.
+fn roof_form_words(t: &str) -> Result<(Preset, (f64, Option<f64>, f64)), Error> {
+    let mut w = t.split(|c: char| c.is_whitespace() || c == ',').filter(|x| !x.is_empty());
+    let p = word(w.next().unwrap_or(""), &Preset::ALL, Preset::name)?;
+    let nums: Vec<f64> = w
+        .map(|x| x.parse::<f64>().ok().filter(|v| v.is_finite()))
+        .collect::<Option<_>>()
+        .ok_or_else(|| Error::Invalid(format!("'{}': numbers after the form are slope, upper slope, break height", t.trim())))?;
+    let (mut slope, mut upper, mut brk) = roof_form_args(p);
+    let broken = matches!(p, Preset::Mansard | Preset::Gambrel);
+    if nums.len() > if broken { 3 } else { 1 } {
+        return bad(format!("{}: at most {} numbers", p.name(), if broken { "3 (slope, upper slope, break height)" } else { "1 (slope)" }));
+    }
+    if let Some(v) = nums.first() {
+        slope = *v;
+    }
+    if let Some(v) = nums.get(1) {
+        upper = Some(*v);
+    }
+    if let Some(v) = nums.get(2) {
+        brk = *v;
+    }
+    if !(1.0..=88.0).contains(&slope) || upper.is_some_and(|u| !(1.0..=88.0).contains(&u)) {
+        return bad(format!("{}: slopes are 1 to 88 degrees; a flat roof is form flat", p.name()));
+    }
+    if broken && !(brk > 0.0 && brk.is_finite()) {
+        return bad(format!("{}: the break height is more than 0 m", p.name()));
+    }
+    Ok((p, (slope, upper, brk)))
 }
 
 fn roof_form_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
@@ -1115,13 +1149,25 @@ fn roof_form_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
     }
     match t.trim().to_lowercase().as_str() {
         "custom" => Ok(()),
-        _ => {
-            let p = word(t, &Preset::ALL, Preset::name)?;
-            // Typing the form the roof has is no change and no undo step.
-            if roof_form_is_current(m, id, p) {
+        "flat" => {
+            let mut s = m.roof(id)?;
+            let RoofKind::Footprint { slopes, mansard, .. } = &mut s.kind else {
+                return none("form");
+            };
+            if mansard.is_none() && slopes.iter().all(Option::is_none) {
                 return Ok(());
             }
-            roof_form_apply(m, id, p)
+            slopes.iter_mut().for_each(|x| *x = None);
+            *mansard = None;
+            m.update_roof(id, &s)
+        }
+        _ => {
+            let (p, (slope, upper, brk)) = roof_form_words(t)?;
+            // Typing the form the roof has is no change and no undo step.
+            if m.roof_preset_is_current(id, p, slope, upper, brk)? {
+                return Ok(());
+            }
+            m.apply_roof_preset(id, p, slope, upper, brk)
         }
     }
 }
@@ -1629,7 +1675,7 @@ pub static FIELDS: &[Field] = &[
         }),
     field!("roof", "mansard", "list", "[height m, upper slope deg or none]", ["mansard_h", "mansard_deg"],
         roof_mansard_get, roof_mansard_set),
-    field!("roof", "form", "choice", "gable, hip, shed, mansard or gambrel as the roof form tools set it; custom keeps the slopes", [],
+    field!("roof", "form", "choice", "gable, hip, shed, mansard, gambrel or flat as the roof form tools set it, optionally with numbers: hip 35 (slope deg), mansard 70 25 1.5 (slope, upper slope deg, break height m); custom keeps the slopes", [],
         roof_form_get, roof_form_set),
     inside!("roof", "a", "point", "m", ["ax", "ay"], Model::roof, Model::update_roof, kind, RoofKind::Extrusion { a, .. } => a),
     inside!("roof", "b", "point", "m", ["bx", "by"], Model::roof, Model::update_roof, kind, RoofKind::Extrusion { b, .. } => b),

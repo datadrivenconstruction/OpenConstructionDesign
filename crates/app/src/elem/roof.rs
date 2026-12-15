@@ -295,6 +295,7 @@ fn shape(ui: &mut egui::Ui, ed: &mut Editor, id: i64) {
     if let Some((f, v)) = pending {
         commit_field(ed, id, f, v);
     }
+    overhangs(ui, ed, id, spec.overhang);
     // the outline of the roof as it is, each edge keeping its own slope and overhang
     let footprint = !matches!(spec.kind, ddc_model::RoofKind::Extrusion { .. });
     let tip = tr(if footprint { "elem.roof.edit_footprint_tip" } else { "elem.roof.edit_footprint_off" }, &[]);
@@ -306,6 +307,49 @@ fn shape(ui: &mut egui::Ui, ed: &mut Editor, id: i64) {
     if edit {
         crate::sketch_mode::begin(ed, ddc_model::SketchHost::Roof(id));
     }
+}
+
+/// The overhang of each footprint edge; an edge without its own shows the roof's overhang.
+fn overhangs(ui: &mut egui::Ui, ed: &mut Editor, id: i64, roof: f64) {
+    let Ok(own) = ed.model.roof_edge_overhangs(id) else { return };
+    let (u, rev) = (ed.tool.units, ed.revision);
+    let mut pending: Option<(usize, f64)> = None;
+    ui_kit::props(ui, &format!("elem.roof.overhangs.{id}"), |ui| {
+        for (i, o) in own.iter().enumerate() {
+            let val = o.unwrap_or(roof);
+            let key = egui::Id::new(("elem.roof.overhang", id, i));
+            let mut v = ui
+                .data(|d| d.get_temp::<(u64, f64)>(key))
+                .filter(|b| b.0 == rev)
+                .map_or(val, |b| b.1);
+            let name = tr("elem.roof.overhang", &[("n", (i + 1).to_string().as_str())]);
+            let kind = ui_kit::NumKind::Len(u);
+            let done = ui_kit::kv_field(ui, key, &name, &mut v, kind, 0.0, ddc_model::EAVE_MAX, crate::units::unit_label(u));
+            ui.data_mut(|d| d.insert_temp(key, (rev, v)));
+            if done && (v - val).abs() > 1e-9 {
+                pending = Some((i, v));
+            }
+        }
+    });
+    if let Some((i, v)) = pending {
+        commit_overhang(ed, id, i, v);
+    }
+}
+
+/// The overhang of edge `i` as one undo step; the other edges keep theirs.
+pub fn commit_overhang(ed: &mut Editor, id: i64, i: usize, v: f64) {
+    let op = OpFn(Arc::new(move |m: &mut Model| {
+        let mut eaves = m.roof_edge_overhangs(id)?;
+        let Some(e) = eaves.get_mut(i) else {
+            return Err(Error::Invalid("roof: no such edge".into()));
+        };
+        *e = Some(v);
+        m.set_roof_edge_overhangs(id, &eaves)
+    }));
+    ed.status = Some(match ed.run_op(op) {
+        Ok(()) => tr("geom.changed", &[]),
+        Err(e) => tr("geom.not_changed", &[("e", e.to_string().as_str())]),
+    });
 }
 
 /// One form field as one undo step; a refusal reaches the status line.
@@ -429,6 +473,26 @@ mod tests {
         assert_ne!(before, after, "live geometry follows the field");
         fx.ed.undo();
         assert_eq!(measure(&fx.ed.model, id).unwrap(), before, "one undo restores it");
+    }
+
+    #[test]
+    fn one_edge_overhang_moves_that_eave_only_and_undoes_in_one_step() {
+        let mut fx = fixture();
+        let id = fx.ids["roof"];
+        let roof = fx.ed.model.roof(id).unwrap().overhang;
+        let before = fx.ed.model.roof_edge_overhangs(id).unwrap();
+        let plan0 = measure(&fx.ed.model, id).unwrap().plan_area;
+        let v = roof + 0.8;
+        commit_overhang(&mut fx.ed, id, 0, v);
+        let after = fx.ed.model.roof_edge_overhangs(id).unwrap();
+        assert_eq!(after[0], Some(v), "edge 1 stored");
+        assert_eq!(after[1..], before[1..], "the other edges keep theirs");
+        assert!(measure(&fx.ed.model, id).unwrap().plan_area > plan0 + 1e-6, "geometry follows");
+        commit_overhang(&mut fx.ed, id, 0, ddc_model::EAVE_MAX + 1.0);
+        assert_eq!(fx.ed.model.roof_edge_overhangs(id).unwrap(), after, "out of range refused");
+        fx.ed.undo();
+        assert_eq!(fx.ed.model.roof_edge_overhangs(id).unwrap(), before, "one undo restores it");
+        assert!((measure(&fx.ed.model, id).unwrap().plan_area - plan0).abs() < 1e-9);
     }
 
     #[test]

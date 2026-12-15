@@ -21,6 +21,7 @@
  "elem.roof.kind.extrusion": "押し出しプロファイル",
  "elem.roof.kind.arrow": "勾配矢印",
  "elem.roof.slope": "勾配、辺 {n}",
+ "elem.roof.overhang": "軒の出、辺 {n}",
  "elem.roof.set_slope": "勾配を設定",
  "elem.roof.mansard_h": "折れ点の高さ",
  "elem.roof.mansard_deg": "上部勾配",

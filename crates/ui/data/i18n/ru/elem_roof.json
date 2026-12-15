@@ -21,6 +21,7 @@
  "elem.roof.kind.extrusion": "Выдавленный профиль",
  "elem.roof.kind.arrow": "Скат по стрелке",
  "elem.roof.slope": "Уклон, ребро {n}",
+ "elem.roof.overhang": "Свес, ребро {n}",
  "elem.roof.set_slope": "Задать уклон",
  "elem.roof.mansard_h": "Высота излома",
  "elem.roof.mansard_deg": "Верхний уклон",

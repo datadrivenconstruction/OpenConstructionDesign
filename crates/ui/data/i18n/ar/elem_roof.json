@@ -21,6 +21,7 @@
  "elem.roof.kind.extrusion": "مقطع مبثوق",
  "elem.roof.kind.arrow": "سهم الميل",
  "elem.roof.slope": "الميل، الحافة {n}",
+ "elem.roof.overhang": "البروز، الحافة {n}",
  "elem.roof.set_slope": "تعيين الميل",
  "elem.roof.mansard_h": "ارتفاع الكسر",
  "elem.roof.mansard_deg": "الميل العلوي",
