@@ -314,3 +314,22 @@ fn attach_is_a_paper_clip_and_wall_attach_keeps_its_drawing() {
         assert!(svg_themed(Direction::Lines, m, "wall-attach", false).is_some(), "{m}");
     }
 }
+
+/// The answer-settings "tune" glyph: each slider track breaks at its knob instead of crossing it.
+#[test]
+fn tune_tracks_stop_at_their_knobs() {
+    let mut bad = Vec::new();
+    for (dir, masters) in [(Direction::Lines, &[16u32, 20, 24, 32][..]), (Direction::Solid, &[16, 24, 32][..])] {
+        for &m in masters {
+            for dark in [false, true] {
+                let svg = svg_themed(dir, m, "tune", dark).unwrap();
+                let tracks = svg.split("<path d=\"").filter(|p| p.contains('V') && !p.contains('H')).count();
+                let split = svg.split("<path d=\"").filter(|p| p.matches('M').count() == 2 && !p.contains('H')).count();
+                if tracks != 3 || split != 3 {
+                    bad.push(format!("{dir:?}/{m}/dark={dark}: {tracks} tracks, {split} split"));
+                }
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{bad:?}");
+}

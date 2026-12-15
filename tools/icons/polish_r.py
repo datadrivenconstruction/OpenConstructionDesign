@@ -7,6 +7,7 @@ usage: python tools/icons/polish_r.py [<assets/icons_r>]
   carries the mark knocked out. The drawn crosses were off-centre.
 - The plain plus and close glyphs are redrawn on the exact centre of the canvas (Solid: one
   flat stroke in place of the two-tone tube).
+- "tune" tracks stop at the knobs (they used to cross them).
 - "attach" is the composer's paper clip; the roof-attach drawing moves to its command name wall-attach."""
 import re
 import sys
@@ -208,12 +209,39 @@ def paper_clip(root: Path) -> int:
     return n
 
 
+# "tune" (answer settings): the tracks ran through the knobs and the knobs touched each other,
+# so the glyph read as a grid. Tracks now stop at a knob, knobs are narrower.
+TRACK = re.compile(rf'<path d="M{NUM} {NUM}V{NUM}"')
+KNOB = re.compile(rf'd="M{NUM} {NUM}H{NUM}V{NUM}H{NUM}Z"')
+
+
+def tune(svg):
+    """Idempotent: a track already split has no single "Mx yV y" path left."""
+    knobs = []
+    for m in {m.group(0): m for m in KNOB.finditer(svg)}.values():  # Solid draws each knob twice
+        x0, y0, x1, y1 = (float(m.group(i)) for i in (1, 2, 3, 4))
+        knobs.append((x0, y0, x1, y1, m.group(0)))
+    if len(knobs) != 3 or not TRACK.search(svg):
+        return svg
+    for x0, y0, x1, y1, d in knobs:
+        cx, half = (x0 + x1) / 2, (x1 - x0) * 0.375
+        a, b = fmt(cx - half), fmt(cx + half)
+        svg = svg.replace(d, f'd="M{a} {fmt(y0)}H{b}V{fmt(y1)}H{a}Z"')
+
+    def split(m):
+        x, ya, yb = (float(m.group(i)) for i in (1, 2, 3))
+        k = next(k for k in knobs if k[0] < x < k[2])
+        return f'<path d="M{fmt(x)} {fmt(ya)}V{fmt(k[1])}M{fmt(x)} {fmt(k[3])}V{fmt(yb)}"'
+    return TRACK.sub(split, svg)
+
+
 def main(root: Path) -> None:
     n = {"badge": 0, "centred": 0, "clip": paper_clip(root)}
     for f in sorted(root.glob("*/*/*.svg")):
         style, size, name = f.parent.parent.name, int(f.parent.name), f.stem
         s = f.read_text(encoding="utf-8")
         t = centred(s, size, name, style) if name in ("plus", "close") else badge(s, size, style, name)
+        t = tune(t) if name == "tune" else t
         if t != s and s.endswith("\n") and not t.endswith("\n"):
             t += "\n"
         if t != s:
