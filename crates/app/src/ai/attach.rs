@@ -319,9 +319,18 @@ pub fn attachments_read(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, S
             images,
         });
     }
+    let region: Option<Vec<f64>> = a["region"].as_array().map(|r| r.iter().map(|v| v.as_f64().unwrap_or(f64::NAN)).collect());
     if f.kind == Kind::Image {
         o.put("size_px", &json!(f.image.as_ref().map(|i| [i.width, i.height])));
-        images.extend(f.image.clone());
+        match (&region, &f.bytes) {
+            (Some(r), Some(b)) => {
+                let img = super::reference::picture_region(b, r)?;
+                o.put("region", &json!(r));
+                o.put("region_px", &json!([img.width, img.height]));
+                images.push(img);
+            }
+            _ => images.extend(f.image.clone()),
+        }
         return Ok(Done {
             reply: o.finish(),
             images,
@@ -349,7 +358,10 @@ pub fn attachments_read(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, S
     }
     o.list("lines", &lines);
     if f.kind == Kind::Pdf {
-        if let Some(b) = &f.bytes {
+        if let (Some(b), Some(r)) = (&f.bytes, &region) {
+            images.push(super::reference::pdf_region(b, first - 1, r)?);
+            o.put("region", &json!(r));
+        } else if let Some(b) = &f.bytes {
             for p in first..=last.min(first + 1) {
                 if f.ex.pages[p - 1].chars().count() < DRAWING_TEXT {
                     images.extend(super::reference::pdf_page(b, p - 1).ok());

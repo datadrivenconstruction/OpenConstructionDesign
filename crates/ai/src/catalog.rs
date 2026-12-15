@@ -1631,6 +1631,7 @@ fn attachments_read() -> Schema {
         ("page", opt(desc("First page, 1-based", int_range(1, 100_000)))),
         ("pages", opt(desc("How many pages from `page`", int_range(1, 10)))),
         ("rows", opt(desc("Table rows [from, to], 1-based, at most 500", pair(int())))),
+        ("region", opt(desc("Crop [x0, y0, x1, y1] as shares 0..1 of a picture or of `page`, top-left origin: read small print at full resolution", Schema::Arr { item: Box::new(num()), min: Some(4), max: Some(4) }))),
     ])
 }
 
@@ -2935,7 +2936,7 @@ static CATALOG: &[ToolSpec] = &[
     read(SCOPE_GET, SCOPE_GET_HELP, scope_get),
     read(GET_REFERENCE, GET_REFERENCE_HELP, no_args),
     read(ATTACHMENTS_LIST, ATTACHMENTS_LIST_HELP, no_args),
-    read(ATTACHMENTS_READ, ATTACHMENTS_READ_HELP, attachments_read),
+    read(ATTACHMENTS_READ, ATTACHMENTS_READ_HELP, attachments_read).at_version(2),
     read("query_relations", "Relations of one element: hosted_by, hosts, joined_to (L/T/X with end), bounds_room, in_room, on_grid, constrained_with. Lengths in metres. Rows sorted by category then id, cut to limit (default 20); `more` counts the rest.", query_relations).at_version(2),
     read("query_topology", "Wall graph of one level (nodes, edges, open ends) and room adjacency through shared walls. Lengths in metres. Each list is cut to limit (default 50); `*_more` counts the rest.", query_topology),
     read("check_layout", "Layout findings: doors blocked by walls or furniture, rooms unreachable from an entrance, narrow rooms. Metres.", check_layout).at_version(2),

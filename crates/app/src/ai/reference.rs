@@ -59,6 +59,48 @@ pub fn picture(bytes: &[u8], side: u32) -> Result<ImageData, String> {
     png_of(fit(w, h, rgba, side))
 }
 
+/// Long side of a cropped region sent to the model: a region is asked for to read small print.
+pub const CROP_SIDE: u32 = 1568;
+
+/// `region` [x0, y0, x1, y1] as shares 0..1 of the width and height, top-left origin.
+pub fn region_px(region: &[f64], w: u32, h: u32) -> Result<(u32, u32, u32, u32), String> {
+    let [x0, y0, x1, y1] = <[f64; 4]>::try_from(region).map_err(|_| "region: expected [x0, y0, x1, y1]")?;
+    let ok = |v: f64| v.is_finite() && (0.0..=1.0).contains(&v);
+    if !(ok(x0) && ok(y0) && ok(x1) && ok(y1)) || x1 <= x0 || y1 <= y0 {
+        return Err("region: [x0, y0, x1, y1] are shares of the width and height from 0 to 1, x0 < x1, y0 < y1".into());
+    }
+    let px = |v: f64, n: u32| ((v * n as f64).round() as u32).min(n);
+    let (a, b) = (px(x0, w), px(y0, h));
+    Ok((a, b, px(x1, w).max(a + 1).min(w), px(y1, h).max(b + 1).min(h)))
+}
+
+fn cut(w: u32, rgba: &[u8], (x0, y0, x1, y1): (u32, u32, u32, u32)) -> (u32, u32, Vec<u8>) {
+    let mut out = Vec::with_capacity(((x1 - x0) * (y1 - y0) * 4) as usize);
+    for y in y0..y1 {
+        let i = ((y * w + x0) * 4) as usize;
+        out.extend_from_slice(&rgba[i..i + ((x1 - x0) * 4) as usize]);
+    }
+    (x1 - x0, y1 - y0, out)
+}
+
+/// A region of a picture at its own resolution (long side capped at `CROP_SIDE`).
+pub fn picture_region(bytes: &[u8], region: &[f64]) -> Result<ImageData, String> {
+    let (w, h, rgba) = decode_image(bytes).ok_or("not a PNG or JPEG picture")?;
+    let (cw, ch, px) = cut(w, &rgba, region_px(region, w, h)?);
+    png_of(fit(cw, ch, px, CROP_SIDE))
+}
+
+/// A region of a PDF page drawn so the region's long side is `CROP_SIDE`.
+pub fn pdf_region(bytes: &[u8], page: usize, region: &[f64]) -> Result<ImageData, String> {
+    region_px(region, 1, 1)?;
+    let (rw, rh) = (region.get(2).unwrap_or(&1.0) - region.first().unwrap_or(&0.0), region.get(3).unwrap_or(&1.0) - region.get(1).unwrap_or(&0.0));
+    // a quarter of the page at most is drawn at the full crop size: the raster stays near 100 MB
+    let share = rw.max(rh).clamp(0.25, 1.0);
+    let (w, h, rgba) = raster_pdf_at(bytes, page, (CROP_SIDE as f64 / share) as u32)?;
+    let (cw, ch, px) = cut(w, &rgba, region_px(region, w, h)?);
+    png_of(fit(cw, ch, px, CROP_SIDE))
+}
+
 /// One page (0-based) of a PDF as a small PNG image.
 pub fn pdf_page(bytes: &[u8], page: usize) -> Result<ImageData, String> {
     let (w, h, rgba) = raster_pdf(bytes, page)?;
@@ -113,12 +155,16 @@ fn fit(w: u32, h: u32, rgba: Vec<u8>, side: u32) -> (u32, u32, Vec<u8>) {
 
 /// One page as strokes on white: outlines and fills' edges, no text, no raster content.
 fn raster_pdf(bytes: &[u8], index: usize) -> Result<(u32, u32, Vec<u8>), String> {
+    raster_pdf_at(bytes, index, MAX_SIDE)
+}
+
+fn raster_pdf_at(bytes: &[u8], index: usize, side: u32) -> Result<(u32, u32, Vec<u8>), String> {
     let doc = PdfFile::parse(bytes).map_err(|e| e.to_string())?;
     let page = doc.page(index).map_err(|e| e.to_string())?;
     if page.width_mm <= 0.0 || page.height_mm <= 0.0 {
         return Err("the PDF page is empty".to_string());
     }
-    let k = MAX_SIDE as f64 / page.width_mm.max(page.height_mm);
+    let k = side as f64 / page.width_mm.max(page.height_mm);
     let (w, h) = ((page.width_mm * k).ceil() as u32 + 1, (page.height_mm * k).ceil() as u32 + 1);
     let mut img = vec![255u8; (w * h * 4) as usize];
     for s in &page.shapes {
@@ -187,6 +233,21 @@ mod tests {
         let img = from_bytes(&png).unwrap();
         assert_eq!((img.width, img.height), (MAX_SIDE, MAX_SIDE / 2));
         assert_eq!(img.mime, "image/png");
+    }
+
+    #[test]
+    fn a_region_of_a_big_sheet_keeps_its_own_pixels() {
+        let (w, h) = (3600u32, 2400u32);
+        let rgba: Vec<u8> = (0..w * h).flat_map(|i| if i % w >= w / 2 { [0u8, 0, 0, 255] } else { [255u8, 255, 255, 255] }).collect();
+        let png = encode_png(&rgba, w, h).unwrap();
+        assert_eq!(from_bytes(&png).unwrap().width, MAX_SIDE, "the whole sheet stays small");
+        let q = picture_region(&png, &[0.45, 0.0, 0.55, 0.1]).unwrap();
+        assert_eq!((q.width, q.height), (360, 240), "a tenth of the sheet at full resolution");
+        let big = picture_region(&png, &[0.0, 0.0, 0.5, 0.5]).unwrap();
+        assert_eq!(big.width.max(big.height), CROP_SIDE);
+        for bad in [&[0.5, 0.0, 0.4, 1.0][..], &[0.0, 0.0, 1.2, 1.0], &[0.0, 0.0, 1.0]] {
+            assert!(picture_region(&png, bad).is_err(), "{bad:?}");
+        }
     }
 
     #[test]
