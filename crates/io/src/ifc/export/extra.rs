@@ -563,6 +563,19 @@ mod tests {
     }
 
     #[test]
+    fn an_open_room_warns_on_export() {
+        use ddc_model::RoomSpec;
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        let room = m
+            .add_room(&RoomSpec { level: l, name: "R".into(), number: "1".into(), point: (4.0, 3.0), height: 2.7 })
+            .unwrap();
+        let (t, w) = export_ifc_with_warnings(&m).unwrap();
+        assert!(w.iter().any(|x| x.contains(&format!("room {room} (R): not enclosed"))), "{w:?}");
+        assert_eq!(t.matches("=IFCSPACE(").count(), 1);
+    }
+
+    #[test]
     fn good_roof_no_warning() {
         let (m, _) = roof_model();
         let (t, w) = export_ifc_with_warnings(&m).unwrap();
