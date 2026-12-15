@@ -1497,10 +1497,13 @@ fn comb(
                     (pref, jog_in)
                 } else {
                     let j_min = jog_in.max(off + bend + gap);
+                    // a stack in a row of others steps neither way: straight to the main, past
+                    // its own risers if they let it
                     (0..30)
                         .map(|k| j_min + 0.1 * f64::from(k))
                         .flat_map(|jog| [(pref, jog), (-pref, jog)])
                         .find(|&(s, jog)| !blocked(s, jog))
+                        .or_else(|| (!hits(a, a, b, line)).then_some((pref, 0.0)))
                         .unwrap_or((pref, jog_in))
                 };
                 if (b - line).abs() < if jog > 0.0 { bend } else { off } + om + gap {
