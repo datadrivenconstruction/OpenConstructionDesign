@@ -14,5 +14,5 @@
  "ai.kept.apply_tip": "Öffnet den Entwurf im Zusammenführen-Fenster: jede Änderung und jeder Konflikt mit späteren Bearbeitungen ist sichtbar, dann als ein Rückgängig-Schritt übernehmen.",
  "ai.kept.discard": "Verwerfen",
  "ai.kept.discard_tip": "Verschiebt den Entwurf in den Ordner _archive neben dem Projekt. Nichts wird gelöscht.",
- "ai.plan.omitted_why": "{n} von {total} Elementen sind in der Vorschau nicht gezeichnet: sie zeichnet höchstens {max}, der Rahmen zeigt, wo sie liegen. Sie sind im Entwurf und werden beim Übernehmen gebaut. Nicht gezeichnet: {kinds}."
+ "ai.plan.omitted_why": "Von {total} Elementen zeichnet die Vorschau höchstens {max}; der Rahmen zeigt, wo die übrigen liegen. Sie sind im Entwurf und werden beim Übernehmen gebaut. Nicht gezeichnet: {kinds}."
 }

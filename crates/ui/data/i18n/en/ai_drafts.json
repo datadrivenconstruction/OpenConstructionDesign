@@ -14,5 +14,5 @@
  "ai.kept.apply_tip": "Opens the draft in the merge window: you see every change and any conflict with edits made since, then apply it as one undo step.",
  "ai.kept.discard": "Discard",
  "ai.kept.discard_tip": "Moves the draft to the _archive folder next to the project. Nothing is deleted.",
- "ai.plan.omitted_why": "{n} of {total} elements are not drawn in the preview: it draws at most {max}, so the frame marks where they are. They are in the draft and are built on Apply. Not drawn: {kinds}."
+ "ai.plan.omitted_why": "Of {total} elements the preview draws at most {max}; the frame marks where the others are. They are in the draft and are built on Apply. Not drawn: {kinds}."
 }

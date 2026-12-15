@@ -964,15 +964,11 @@ pub fn omitted_text(cat: &Catalog, set: &crate::ai::PreviewSet, max: usize) -> S
         })
         .collect();
     let total = set.kinds.len() + set.omitted;
-    cat.tf(
+    let why = cat.tf(
         "ai.plan.omitted_why",
-        &[
-            ("n", &set.omitted.to_string()),
-            ("total", &total.to_string()),
-            ("max", &max.to_string()),
-            ("kinds", &kinds.join(", ")),
-        ],
-    )
+        &[("total", &total.to_string()), ("max", &max.to_string()), ("kinds", &kinds.join(", "))],
+    );
+    format!("{}\n{why}", cat.tf("ai.plan.omitted", &[("n", &set.omitted.to_string())]))
 }
 
 /// Whether a turn's new plan may apply by itself, before the ask level and the plan's own checks

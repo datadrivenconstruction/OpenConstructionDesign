@@ -14,5 +14,5 @@
  "ai.kept.apply_tip": "Abre el borrador en la ventana de fusión: ve cada cambio y cada conflicto con ediciones posteriores, y lo aplica como un solo paso de deshacer.",
  "ai.kept.discard": "Descartar",
  "ai.kept.discard_tip": "Mueve el borrador a la carpeta _archive junto al proyecto. No se borra nada.",
- "ai.plan.omitted_why": "{n} de {total} elementos no se dibujan en la vista previa: dibuja como máximo {max}, el marco indica dónde están. Están en el borrador y se construyen al aplicar. Sin dibujar: {kinds}."
+ "ai.plan.omitted_why": "De {total} elementos la vista previa dibuja como máximo {max}; el marco indica dónde están los demás. Están en el borrador y se construyen al aplicar. Sin dibujar: {kinds}."
 }
