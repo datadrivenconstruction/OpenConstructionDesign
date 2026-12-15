@@ -2684,7 +2684,7 @@
           }
         ]
       },
-      "summary": "Design a process plant from a brief by rules and draft it: boiler house, pumping station, water treatment or process line; or a standalone vertical storage tank with cone roof, nozzles, manway, caged ladder and ring foundation. Places units with nozzle connectors, valves, reducers and gauges on the nozzles, routed pipes with fittings and supports, platforms, ladders, stairs and flues; Apply writes it as one undo step, plant_id revises it in place. Gives N+1 pumps, hall, checks for clashes, clearances and valve reach, line list with totals, and the reason of every decision. A schematic starting point, not a checked design.",
+      "summary": "Design a process plant from a brief by rules and draft it: boiler house, pumping station, water treatment, process line or a standalone storage tank. Places units with nozzle connectors, valves, routed pipes with fittings and supports, platforms, ladders and flues; Apply writes it as one undo step, plant_id revises it in place. Gives N+1 pumps, checks for clashes, clearances and valve reach, a line list and the reason of every decision. A schematic starting point, not a checked design.",
       "surface": "all",
       "text": "api.cmd.design_plant",
       "version": 2
@@ -6726,7 +6726,7 @@
           }
         ]
       },
-      "summary": "Plan: run a generator as up to three variants to choose from, each with its stated criterion. The result is a schematic starting point: do not claim it meets any code or is a finished design.",
+      "summary": "Plan: run a generator as up to three variants, each with its stated criterion. A schematic starting point: do not claim it meets any code.",
       "surface": "all",
       "text": "api.cmd.run_generator",
       "version": 1
@@ -7676,7 +7676,7 @@
           }
         ]
       },
-      "summary": "Plan: change a project by a merge patch on its spec (e.g. {\"floors\": 12}). A drafted project is rebuilt in place; an applied one (its spec is stored in the model) gets a new item that changes, adds and deletes only what differs, keeping element ids. To add a room to one floor and keep the others, send changes.storey_rooms {\"<floor from 0>\": [rooms]}: only that floor is re-planned, the other floors keep their elements. Elements edited by hand are kept and listed as skipped.",
+      "summary": "Plan: change a project by a merge patch on its spec (e.g. {\"floors\": 12}). A drafted project is rebuilt in place; an applied one gets a new item that changes, adds and deletes only what differs, keeping element ids. To change one floor send changes.storey_rooms {\"<floor from 0>\": [rooms]}: the other floors keep their elements. Hand-edited elements are kept and listed as skipped.",
       "surface": "all",
       "text": "api.cmd.revise_project",
       "version": 1
@@ -7964,7 +7964,7 @@
           }
         ]
       },
-      "summary": "Plan: an underground station from the station.* rules: the levels below ground it lacks, diaphragm wall, slab and column types, and one item with the box walls, slabs, escalator, stair, lift, entrance and ventilation shafts, stairs, columns and rooms. The reply has metrics, the reasons per rule, failed checks and the escalator axes. It draws nothing above ground: follow it with create_terrain for the street over the box and entrance pavilions over the entrance wells (walls and a roof with vault per pavilion via create_elements) when the brief asks for the surface.",
+      "summary": "Plan: an underground station from the station.* rules: missing levels below ground, diaphragm wall, slab and column types, and one item with the box walls, slabs, escalator, stair, lift, entrance and ventilation shafts, columns and rooms. Replies with metrics, reasons per rule, failed checks and escalator axes. It draws nothing above ground: add create_terrain for the street and create_elements for entrance pavilions when the brief asks.",
       "surface": "all",
       "text": "api.cmd.plan_station",
       "version": 2
@@ -8221,7 +8221,7 @@
           }
         ]
       },
-      "summary": "Plan: change generation rules, range-checked, all or none; the project is rebuilt around its locks. A brief that cannot build is refused with its conflict.",
+      "summary": "Plan: change generation rules, range-checked, all or none; the project is rebuilt around its locks. A brief that cannot build is refused.",
       "surface": "all",
       "text": "api.cmd.set_rule",
       "version": 1
@@ -9121,7 +9121,7 @@
           }
         ]
       },
-      "summary": "Drop a draft design option: its recipe stays marked rejected and its copy is moved to an archive folder, never deleted. Refused for an option the person already accepted.",
+      "summary": "Drop a draft design option: its recipe is marked rejected and its copy moved to an archive folder, never deleted. Refused for an accepted option.",
       "surface": "all",
       "text": "api.cmd.discard_option",
       "version": 1
@@ -10013,7 +10013,7 @@
           }
         ]
       },
-      "summary": "Plan: take back the newest step of the undo log. By default only a step the assistant applied; a step the person made by hand is refused and named unless person_step is true, and the reply says whose step it was. An external agent's undo waits in its draft for the person's Apply.",
+      "summary": "Plan: take back the newest step of the undo log. Only a step the assistant applied, unless person_step is true; the reply says whose step it was. An external agent's undo waits in its draft for Apply.",
       "surface": "all",
       "text": "api.cmd.undo_step",
       "version": 1
@@ -10083,7 +10083,7 @@
           }
         ]
       },
-      "summary": "Plan: bring back the step the last undo_step took back, while nothing else was done since. An external agent's redo waits in its draft for the person's Apply; a run on a file has no redo.",
+      "summary": "Plan: bring back the step the last undo_step took back, while nothing else was done since. An external agent's redo waits in its draft for Apply; a run on a file has no redo.",
       "surface": "all",
       "text": "api.cmd.redo_step",
       "version": 1
@@ -11335,7 +11335,7 @@
           }
         ]
       },
-      "summary": "Plan: create grid lines from a count, spacing, angle, origin and labelling (numbers one way, letters the other); a second family may lean for a skewed grid. One item for the whole set.",
+      "summary": "Plan: create grid lines from a count, spacing, angle, origin and labelling; a second family may lean for a skewed grid. One item for the whole set.",
       "surface": "all",
       "text": "api.cmd.create_grids",
       "version": 1
@@ -12940,7 +12940,7 @@
           }
         ]
       },
-      "summary": "Plan: a parallel copy of one wall or line element (beam, brace, mep, railing, strip_footing, curtain, room_sep, grid, ref_plane, ramp) at a distance in metres to the left or right of its axis.",
+      "summary": "Plan: a parallel copy of one wall or line element (beam, brace, mep, railing, strip_footing, curtain, room_sep, grid, ref_plane, ramp) at a distance in metres, left or right of its axis.",
       "surface": "all",
       "text": "api.cmd.offset_wall",
       "version": 2
@@ -13760,7 +13760,7 @@
           }
         ]
       },
-      "summary": "Plan: copies of a door or window along its wall, as the Distribute tool lays them: count in all, equal spacing between the end margins or a fixed spacing. A slot past the wall end or on another opening stays empty. For an opening already in a distribution it sets the new count and spacing. `created` lists the new openings.",
+      "summary": "Plan: copies of a door or window along its wall, as the Distribute tool lays them: count in all, equal spacing between the end margins or a fixed spacing. A slot past the wall end or on another opening stays empty. `created` lists the new openings.",
       "surface": "all",
       "text": "api.cmd.distribute_openings",
       "version": 1
@@ -13958,7 +13958,7 @@
           }
         ]
       },
-      "summary": "Plan: pin or unpin a target; any element kind the model can pin, a level too (refs level:3, ids from list_levels: a pinned level keeps its elevation and cannot be deleted). Elements already in that state are left out; all of them: no_effect.",
+      "summary": "Plan: pin or unpin a target, a level too (refs level:3: a pinned level keeps its elevation and cannot be deleted). Elements already in that state are left out; all of them: no_effect.",
       "surface": "all",
       "text": "api.cmd.pin_elements",
       "version": 2
@@ -14156,7 +14156,7 @@
           }
         ]
       },
-      "summary": "Plan: mark a target demolished in a phase, as the Demolish command does: the elements stay in the model, shown dashed, with their nested openings and hung parts. The phase defaults to the active view's. Refused when an element is created in a later phase.",
+      "summary": "Plan: mark a target demolished in a phase, as the Demolish command does: elements stay, shown dashed, with their openings and hung parts. The phase defaults to the active view's. Refused when an element is created in a later phase.",
       "surface": "all",
       "text": "api.cmd.demolish_elements",
       "version": 1
@@ -14573,7 +14573,7 @@
         "additionalProperties": false,
         "properties": {
           "action": {
-            "description": "group: the target becomes one group; ungroup: the groups its elements belong to dissolve into loose elements",
+            "description": "group or ungroup",
             "enum": [
               "group",
               "ungroup"
@@ -14581,7 +14581,7 @@
             "type": "string"
           },
           "name": {
-            "description": "group: the group's name, 1..=80 characters; left out, the next free Group N",
+            "description": "Group name; default next Group N",
             "maxLength": 80,
             "type": "string"
           },
@@ -14768,7 +14768,7 @@
           }
         ]
       },
-      "summary": "Plan: group the target as the Group command does, or ungroup the groups its elements belong to. The name defaults to the next free Group N. Nothing to ungroup: an error.",
+      "summary": "Plan: group the target or ungroup its groups.",
       "surface": "all",
       "text": "api.cmd.group_elements",
       "version": 1
@@ -14780,7 +14780,7 @@
         "additionalProperties": false,
         "properties": {
           "source": {
-            "description": "The element whose type and values the target takes, such as wall:3",
+            "description": "Element to copy from, wall:3",
             "maxLength": 80,
             "type": "string"
           },
@@ -14967,7 +14967,7 @@
           }
         ]
       },
-      "summary": "Plan: copy the type and values of a source element onto the target of the same category, as Match properties does. Elements of another category are left alone.",
+      "summary": "Plan: copy type and values of a source element onto same-category targets.",
       "surface": "all",
       "text": "api.cmd.match_properties",
       "version": 1
@@ -14979,7 +14979,7 @@
         "additionalProperties": false,
         "properties": {
           "action": {
-            "description": "delete: remove a group without instances; place: a new instance at a point; finish: end the edit of the group a member is in, with members added and removed",
+            "description": "delete an unused group; place an instance; finish a member's group edit",
             "enum": [
               "delete",
               "place",
@@ -14988,7 +14988,7 @@
             "type": "string"
           },
           "add": {
-            "description": "finish: elements that join the group, such as wall:5",
+            "description": "finish: members to add",
             "items": {
               "maxLength": 80,
               "type": "string"
@@ -14997,7 +14997,7 @@
             "type": "array"
           },
           "at": {
-            "description": "place: [x, y] in metres, the centre of the group",
+            "description": "place: [x, y] m",
             "items": {
               "oneOf": [
                 {
@@ -15012,7 +15012,7 @@
             "type": "array"
           },
           "group": {
-            "description": "delete, place: group:ID, its number or its exact name",
+            "description": "delete, place: group:ID, number or name",
             "oneOf": [
               {
                 "type": "integer"
@@ -15023,17 +15023,17 @@
             ]
           },
           "level": {
-            "description": "place: level:ID or the exact level name",
+            "description": "place: level:ID or name",
             "maxLength": 80,
             "type": "string"
           },
           "member": {
-            "description": "finish: an element of the group, such as wall:3",
+            "description": "finish: a member, wall:3",
             "maxLength": 80,
             "type": "string"
           },
           "remove": {
-            "description": "finish: elements that leave the group",
+            "description": "finish: members to remove",
             "items": {
               "maxLength": 80,
               "type": "string"
@@ -15154,7 +15154,7 @@
           }
         ]
       },
-      "summary": "Plan: delete a group definition that has no instances, place a new instance of a group at a point of a level, or finish the edit of the group a member element is in with members added and removed, as the group commands do.",
+      "summary": "Plan: delete an unused group, place a group instance, or finish a group edit.",
       "surface": "all",
       "text": "api.cmd.edit_groups",
       "version": 1
@@ -15728,7 +15728,7 @@
           }
         ]
       },
-      "summary": "Plan: change a view's drawing scale, detail level, plan view range, section far clip or view template, as the Properties panel does with nothing selected. Fields a template controls are refused until it is unlinked.",
+      "summary": "Plan: change a view's drawing scale, detail level, plan view range, section far clip or view template, as the Properties panel does. Fields a template controls are refused until it is unlinked.",
       "surface": "all",
       "text": "api.cmd.set_view_props",
       "version": 1
@@ -15877,7 +15877,7 @@
           }
         ]
       },
-      "summary": "Plan: a section view along a line on the current level, looking to its left (flip: right), with a view depth in metres; the answer names it as view_def:ID, which set_view_props takes as its view.",
+      "summary": "Plan: a section view along a line on the current level, looking left (flip: right), with a depth in metres; the answer names it view_def:ID for set_view_props.",
       "surface": "all",
       "text": "api.cmd.create_section",
       "version": 1
@@ -16843,7 +16843,7 @@
           }
         ]
       },
-      "summary": "Plan: a room in every closed wall region of a level that has no room yet; numbers continue the level's sequence; kind sets the room kind. None free: no_effect.",
+      "summary": "Plan: a room in every closed wall region of a level that has none; numbers continue the level's sequence; kind sets the room kind. None free: no_effect.",
       "surface": "all",
       "text": "api.cmd.place_rooms",
       "version": 2
@@ -17255,7 +17255,7 @@
           }
         ]
       },
-      "summary": "Plan: dimension and tag floor plans as Auto dimensions and Tag all do: chains along the outer walls with openings, axes and overall sizes (a rerun replaces them), and a tag on every untagged room, door and window, clear of walls, other tags and the dimension figures, with a leader when moved away. Nothing new: no_effect. For printed sheets use create_drawing_set, which places tags again at the sheet scale.",
+      "summary": "Plan: dimension and tag floor plans as Auto dimensions and Tag all do: chains along the outer walls with openings, axes and overall sizes (a rerun replaces them), and a tag on every untagged room, door and window. Nothing new: no_effect. For printed sheets use create_drawing_set.",
       "surface": "all",
       "text": "api.cmd.annotate_plans",
       "version": 1
@@ -17386,7 +17386,7 @@
           }
         ]
       },
-      "summary": "Plan: heating and cooling load of every room (or the listed ones) from its walls, windows by orientation, roof, ground, outdoor air and people, at the project's design temperatures; written as room parameters Heating load, Cooling load, Heating load per area, Outdoor air. Missing outdoor temperatures: no_effect.",
+      "summary": "Plan: heating and cooling load of every room (or the listed ones) from walls, windows by orientation, roof, ground, outdoor air and people at the design temperatures; written as room parameters Heating load, Cooling load, Heating load per area, Outdoor air. No outdoor temperatures: no_effect.",
       "surface": "all",
       "text": "api.cmd.room_loads",
       "version": 1
@@ -17697,7 +17697,7 @@
           }
         ]
       },
-      "summary": "Plan: set how a material looks in 3D: a library class (look), a colour #RRGGBB, a built-in texture with its tile in metres, and surface values roughness, metallic, opacity and ior. A new name becomes a project material. Assign it to elements by name in layers, create_geometry parts and fields. Already so: no_effect.",
+      "summary": "Plan: set how a material looks in 3D: a library class (look), a colour #RRGGBB, a built-in texture with its tile in metres, roughness, metallic, opacity and ior. A new name becomes a project material. Already so: no_effect.",
       "surface": "all",
       "text": "api.cmd.set_material",
       "version": 2
@@ -17849,7 +17849,7 @@
           }
         ]
       },
-      "summary": "Plan: a revision cloud around a change in a plan, section or drafting view, marked with a revision of the project's list as the Annotate tab's cloud does. It prints on every sheet that shows the view, and that sheet's revision table lists the revision. An unknown revision is refused with the names there are.",
+      "summary": "Plan: a revision cloud around a change in a plan, section or drafting view, marked with a revision of the project's list. It prints on every sheet that shows the view. An unknown revision is refused with the names there are.",
       "surface": "all",
       "text": "api.cmd.add_revision_cloud",
       "version": 1
@@ -18007,7 +18007,7 @@
           }
         ]
       },
-      "summary": "Plan: set the georeference of the project: base point (eastings, northings, height) in a coordinate system, true north rotation and scale. Only the values given change. It is written to IFC as IfcMapConversion and IfcProjectedCRS; without a crs nothing is written.",
+      "summary": "Plan: set the georeference: base point (eastings, northings, height) in a coordinate system, true north rotation and scale. Only the values given change. Written to IFC as IfcMapConversion and IfcProjectedCRS; without a crs nothing is written.",
       "surface": "all",
       "text": "api.cmd.set_georef",
       "version": 1
@@ -18282,7 +18282,7 @@
           }
         ]
       },
-      "summary": "Plan: show or hide a category in one view, as the visibility window does; the view keeps it and its sheets and prints follow. One undo step.",
+      "summary": "Plan: show or hide a category in one view, as the visibility window does; its sheets and prints follow.",
       "surface": "all",
       "text": "api.cmd.set_view_visibility",
       "version": 1
@@ -22240,7 +22240,7 @@
           }
         ]
       },
-      "summary": "Plan: place fixtures and devices from the library (WC, Washbasin, Bathtub, Sink, Radiator, Supply Diffuser, Exhaust Grille, Ceiling Light, Socket Outlet, Light Switch, Distribution Board, Air Handling Unit) with their connectors. Replies with the new comp refs.",
+      "summary": "Plan: place library fixtures and devices (WC, Washbasin, Bathtub, Sink, Radiator, Supply Diffuser, Exhaust Grille, Ceiling Light, Socket Outlet, Light Switch, Distribution Board, Air Handling Unit) with their connectors. Replies with the new comp refs.",
       "surface": "all",
       "text": "api.cmd.place_fixtures",
       "version": 2
@@ -22410,7 +22410,7 @@
           }
         ]
       },
-      "summary": "Plan: route a whole network from a source to target connectors. The router keeps clear of structure and other runs, cuts sleeves and slab holes, gives drains their fall, sizes every piece by flow and adds the fittings. Replies with the metrics of three variants. State the intent: never hand-place points. Air ducts: friction_pa_m sizes by equal friction and the metrics carry the critical path loss.",
+      "summary": "Plan: route a whole network from a source to target connectors, clear of structure and other runs, with sleeves, slab holes, drain fall, flow sizing and fittings. Replies with the metrics of three variants. State the intent: never hand-place points. Air ducts: friction_pa_m sizes by equal friction.",
       "surface": "all",
       "text": "api.cmd.route_mep",
       "version": 4
@@ -22657,7 +22657,7 @@
           }
         ]
       },
-      "summary": "Plan: feed devices (sockets, lights, switches) from a panel: conduits routed, devices grouped into circuits within the breaker, voltage drop checked. Replies with the circuits.",
+      "summary": "Plan: feed devices (sockets, lights, switches) from a panel: conduits routed, circuits within the breaker, voltage drop checked. Replies with the circuits.",
       "surface": "all",
       "text": "api.cmd.power_devices",
       "version": 2
@@ -23194,7 +23194,7 @@
           }
         ]
       },
-      "summary": "Plan: a fitting on one duct, pipe, tray or conduit run as the Insert fitting window makes it: a transition cuts the run and gives the rest another size (a catalog DN for a pipe), a cap closes or opens an end. The network refuses a fitting that does not fit.",
+      "summary": "Plan: a fitting on one duct, pipe, tray or conduit run as the Insert fitting window makes it: a transition gives the rest another size (a catalog DN for a pipe), a cap closes or opens an end. Refused if it does not fit.",
       "surface": "all",
       "text": "api.cmd.insert_mep_fitting",
       "version": 1
@@ -23396,7 +23396,7 @@
           }
         ]
       },
-      "summary": "Plan: edit a circuit of a panel as the circuits window does: name, poles (the voltage follows), load type (its power factor follows), cos phi, breaker, cable section, voltage drop limit, ambient temperature, grouping, RCD, device loads. Only the values given change.",
+      "summary": "Plan: edit a circuit of a panel: name, poles, load type, cos phi, breaker, cable section, voltage drop limit, ambient temperature, grouping, RCD, device loads. Only the values given change.",
       "surface": "all",
       "text": "api.cmd.edit_circuit",
       "version": 1
@@ -24146,7 +24146,7 @@
           }
         ]
       },
-      "summary": "Merge a colleague's copy of this project: lists what is added, changed and deleted and every conflict (an element both copies changed) with both values, then opens the merge window with the picks set (pick for all, picks per element; default mine). The person applies it there, one undo step. A copy without shared history is matched by GlobalId and deletions are not detected.",
+      "summary": "Merge a colleague's copy of this project: lists what is added, changed and deleted and every conflict with both values, then opens the merge window with the picks set (pick for all, picks per element; default mine). The person applies it there. A copy without shared history is matched by GlobalId; deletions are not detected.",
       "surface": "all",
       "text": "api.cmd.merge_copy",
       "version": 1
