@@ -947,6 +947,52 @@ pub fn turn_end_limit(e: &TurnEnd) -> Option<&'static str> {
     }
 }
 
+/// Why some of a large draft is not drawn (#45, #46): how many, the preview's cap, and of what
+/// kinds; they are in the draft all the same.
+pub fn omitted_text(cat: &Catalog, set: &crate::ai::PreviewSet, max: usize) -> String {
+    let mut by: Vec<&(String, usize)> = set.omitted_by.iter().collect();
+    by.sort_by(|a, b| b.1.cmp(&a.1));
+    let kinds: Vec<String> = by
+        .iter()
+        .map(|(t, n)| {
+            let key = format!("ai.ctx.cat.{t}");
+            let name = match cat.t(&key) {
+                s if s == key => cat.t("ai.ctx.cat.other"),
+                s => s,
+            };
+            format!("{name} {n}")
+        })
+        .collect();
+    let total = set.kinds.len() + set.omitted;
+    cat.tf(
+        "ai.plan.omitted_why",
+        &[
+            ("n", &set.omitted.to_string()),
+            ("total", &total.to_string()),
+            ("max", &max.to_string()),
+            ("kinds", &kinds.join(", ")),
+        ],
+    )
+}
+
+/// Whether a turn's new plan may apply by itself, before the ask level and the plan's own checks
+/// have their say: a plan a limit cut short applies only under "Just do it" (#45, #46, #48).
+pub fn auto_apply_turn(new_plan: bool, cut: bool, failed: bool, level: crate::ai::ask_level::AskLevel) -> bool {
+    new_plan && !failed && (!cut || level == crate::ai::ask_level::AskLevel::JustDo)
+}
+
+/// The chat note of a cut plan applied under "Just do it": the limit it stopped at, and that
+/// Continue does the rest.
+pub fn cut_applied_key(what: &str) -> &'static str {
+    match what {
+        "tool_calls" | "steps" => "ai.kept.cut_applied.tool_calls",
+        "tokens" | "output" => "ai.kept.cut_applied.tokens",
+        "cost" => "ai.kept.cut_applied.cost",
+        "wall" => "ai.kept.cut_applied.wall",
+        _ => "ai.kept.cut_applied.other",
+    }
+}
+
 /// How a turn ended, in the journal's words (`ddc_ai::journal`); the same as the core writes.
 pub fn journal_end(e: &TurnEnd) -> String {
     match e {
@@ -1768,5 +1814,49 @@ mod tests {
         }
         // the step the server billed highest is the costliest, not the higher estimate
         assert_eq!(super::super::cost_view::costliest(&j.steps), Some(0));
+    }
+
+    /// #45/#46/#48: under "Just do it" a plan a limit cut short applies by itself; the other
+    /// levels keep it on the card for Apply as it is or Continue.
+    #[test]
+    fn a_cut_plan_applies_by_itself_only_under_just_do_it() {
+        use crate::ai::ask_level::AskLevel as L;
+        assert!(auto_apply_turn(true, true, false, L::JustDo));
+        assert!(!auto_apply_turn(true, true, false, L::Balanced));
+        assert!(!auto_apply_turn(true, true, false, L::AskMore));
+        assert!(auto_apply_turn(true, false, false, L::Balanced), "a whole plan goes to the ask level as before");
+        assert!(!auto_apply_turn(false, true, false, L::JustDo), "no new plan, nothing to apply");
+        assert!(!auto_apply_turn(true, true, true, L::JustDo), "a failed turn never applies");
+    }
+
+    #[test]
+    fn every_stop_of_a_cut_plan_has_its_note_in_every_language() {
+        for what in ["tool_calls", "steps", "tokens", "output", "cost", "wall", "repeat"] {
+            let key = cut_applied_key(what);
+            for lang in [ddc_ui::Lang::En, ddc_ui::Lang::De, ddc_ui::Lang::Es, ddc_ui::Lang::Ar, ddc_ui::Lang::Ja, ddc_ui::Lang::Ru] {
+                let t = Catalog::new(lang).t(key);
+                assert!(t != key && !t.is_empty(), "{lang:?} {key}");
+            }
+            assert!(super::super::NOTE_KEYS.contains(&key), "{key} survives a reopen of the chat");
+        }
+    }
+
+    /// #45/#46: the preview says how many elements it does not draw, why, and of what kinds.
+    #[test]
+    fn the_preview_says_why_part_of_a_large_draft_is_not_drawn() {
+        let mut set = crate::ai::PreviewSet { omitted: 7889, ..Default::default() };
+        set.omitted_by = vec![("comp".into(), 6568), ("mep_run".into(), 1321)];
+        for i in 0..5 {
+            set.kinds.insert(("wall".into(), i), ddc_model::RowKind::Created);
+        }
+        for lang in [ddc_ui::Lang::En, ddc_ui::Lang::De, ddc_ui::Lang::Es, ddc_ui::Lang::Ar, ddc_ui::Lang::Ja, ddc_ui::Lang::Ru] {
+            let cat = Catalog::new(lang);
+            let t = omitted_text(&cat, &set, 5);
+            assert!(!t.contains("ai.") && !t.contains('{'), "{lang:?}: {t}");
+            for n in ["7889", "7894", "6568", "1321"] {
+                assert!(t.contains(n), "{lang:?} names {n}: {t}");
+            }
+            assert!(t.find("6568") < t.find("1321"), "the largest kind first: {t}");
+        }
     }
 }

@@ -1,0 +1,18 @@
+{
+ "ai.kept.cut_applied.tool_calls": "Der Durchgang stoppte an der Grenze für Werkzeugaufrufe. Unter „Einfach machen“ ist der fertige Teil des Entwurfs übernommen; „Hier fortsetzen“ baut den Rest.",
+ "ai.kept.cut_applied.tokens": "Der Durchgang stoppte an der Token-Grenze. Unter „Einfach machen“ ist der fertige Teil des Entwurfs übernommen; „Hier fortsetzen“ baut den Rest.",
+ "ai.kept.cut_applied.cost": "Der Durchgang stoppte an der Kostengrenze. Unter „Einfach machen“ ist der fertige Teil des Entwurfs übernommen; Grenze erhöhen und „Hier fortsetzen“ baut den Rest.",
+ "ai.kept.cut_applied.wall": "Der Durchgang stoppte an der Zeitgrenze. Unter „Einfach machen“ ist der fertige Teil des Entwurfs übernommen; „Hier fortsetzen“ baut den Rest.",
+ "ai.kept.cut_applied.other": "Der Durchgang stoppte an einer Grenze. Unter „Einfach machen“ ist der fertige Teil des Entwurfs übernommen; „Hier fortsetzen“ baut den Rest.",
+ "ai.kept.merge_opened": "Der aufbewahrte Entwurf ist im Zusammenführen-Fenster geöffnet: dort prüfen und als ein Rückgängig-Schritt übernehmen.",
+ "ai.kept.discarded": "Der aufbewahrte Entwurf wurde in den Ordner _archive neben dem Projekt verschoben.",
+ "ai.kept.stopped": "Sein Durchgang stoppte an {what}.",
+ "ai.kept.not_applied": "Er wurde vor dem Schließen des Projekts nicht übernommen.",
+ "ai.kept.title": "Ein Entwurf aus einer früheren Sitzung wurde mit dem Projekt aufbewahrt: {items} Punkte, {elements} Änderungen. {why}",
+ "ai.kept.request": "Anfrage: {text}",
+ "ai.kept.apply": "Prüfen und übernehmen",
+ "ai.kept.apply_tip": "Öffnet den Entwurf im Zusammenführen-Fenster: jede Änderung und jeder Konflikt mit späteren Bearbeitungen ist sichtbar, dann als ein Rückgängig-Schritt übernehmen.",
+ "ai.kept.discard": "Verwerfen",
+ "ai.kept.discard_tip": "Verschiebt den Entwurf in den Ordner _archive neben dem Projekt. Nichts wird gelöscht.",
+ "ai.plan.omitted_why": "{n} von {total} Elementen sind in der Vorschau nicht gezeichnet: sie zeichnet höchstens {max}, der Rahmen zeigt, wo sie liegen. Sie sind im Entwurf und werden beim Übernehmen gebaut. Nicht gezeichnet: {kinds}."
+}

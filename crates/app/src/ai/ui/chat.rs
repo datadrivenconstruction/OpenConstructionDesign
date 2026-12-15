@@ -819,6 +819,9 @@ fn body(
         st.card_rev[0] = Some(f.plan_rev);
     }
     proposal_card::cards(ui, cx, f, acts, hot);
+    if f.plan.is_none() {
+        kept_card(ui, st, cx, acts);
+    }
     super::agent_draft_card::cards(ui, cx, f, acts, hot);
     family_offers(ui, st, cx);
     errors(ui, st, cx, acts);
@@ -1296,6 +1299,35 @@ fn local_blocked(ui: &mut Ui, cx: &Cx<'_>, acts: &mut Vec<Action>) {
 
 /// Family drafts of external agents: they wait here until the person opens or dismisses them.
 /// The answer goes through egui's memory; `family_editor::windows` applies it.
+/// A draft an earlier session kept on disk (`draft_keep`): what it holds and why it was not
+/// applied; its Apply goes through the merge window, which shows what changed since.
+fn kept_card(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) {
+    let Some((_, m)) = &st.kept else {
+        return;
+    };
+    let (th, cat) = (cx.th, cx.cat);
+    ui.add_space(space::SM);
+    let why = match &m.stopped {
+        Some(w) => cat.tf("ai.kept.stopped", &[("what", &cat.t(logic::turn_limit_name(w)))]),
+        None => cat.t("ai.kept.not_applied"),
+    };
+    let (items, elements) = (m.items.to_string(), m.elements.to_string());
+    kit::warn_note(ui, th, &cat.tf("ai.kept.title", &[("items", &items), ("elements", &elements), ("why", &why)]));
+    if !m.request.is_empty() {
+        kit::caption(ui, th, &cat.tf("ai.kept.request", &[("text", &m.request)]));
+    }
+    ui.horizontal_wrapped(|ui| {
+        let (apply, apply_tip) = (cat.t("ai.kept.apply"), cat.t("ai.kept.apply_tip"));
+        if Button::secondary(&apply).tooltip(&apply_tip, "").show(ui, th).clicked() {
+            acts.push(Action::KeptApply);
+        }
+        let (discard, discard_tip) = (cat.t("ai.kept.discard"), cat.t("ai.kept.discard_tip"));
+        if Button::quiet(&discard).tooltip(&discard_tip, "").show(ui, th).clicked() {
+            acts.push(Action::KeptDiscard);
+        }
+    });
+}
+
 fn family_offers(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>) {
     for (name, _, _, _) in &st.family_offers {
         ui.horizontal_wrapped(|ui| {

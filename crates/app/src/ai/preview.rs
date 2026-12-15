@@ -75,6 +75,8 @@ pub struct PreviewSet {
     pub boxes: HashMap<ElKey, Aabb>,
     /// Elements above `max_elements()`: in the card, without their own shape on the canvas.
     pub omitted: usize,
+    /// `omitted` by table, in table order: what the card names as not drawn.
+    pub omitted_by: Vec<(String, usize)>,
     /// Outline and box a changed element had before, for the dashed "was here" form.
     pub before_marks: Vec<PlanMark>,
     pub before_boxes: HashMap<ElKey, Aabb>,
@@ -481,6 +483,7 @@ pub fn build_capped(
         .filter(|e| rows::ELEMENT_TABLES.contains(&e.key.0.as_str()))
         .collect();
     out.omitted = elems.len().saturating_sub(max);
+    out.omitted_by = omitted_by(elems.iter().skip(max).map(|e| e.key.0.as_str()));
     let mut now: HashMap<ElKey, RowKind> = HashMap::new();
     let mut gone: HashMap<ElKey, RowKind> = HashMap::new();
     for e in elems.iter().take(max) {
@@ -518,6 +521,13 @@ pub fn build_capped(
     out
 }
 
+/// Counts of `tables`, by table name.
+fn omitted_by<'a>(tables: impl Iterator<Item = &'a str>) -> Vec<(String, usize)> {
+    let mut by: std::collections::BTreeMap<&str, usize> = Default::default();
+    tables.for_each(|t| *by.entry(t).or_default() += 1);
+    by.into_iter().map(|(t, n)| (t.to_string(), n)).collect()
+}
+
 /// Adds a partial snapshot of a running turn to what the UI shows; its elements become the
 /// fresh ones. The worker never sends an element twice without a reset, so nothing doubles.
 pub fn absorb(acc: &mut PreviewSet, d: &PreviewSet) {
@@ -530,6 +540,12 @@ pub fn absorb(acc: &mut PreviewSet, d: &PreviewSet) {
     acc.hide_parts.extend(d.hide_parts.iter().copied());
     acc.boxes.extend(d.boxes.iter().map(|(k, b)| (k.clone(), *b)));
     acc.omitted += d.omitted;
+    for (t, n) in &d.omitted_by {
+        match acc.omitted_by.iter_mut().find(|x| x.0 == *t) {
+            Some(x) => x.1 += n,
+            None => acc.omitted_by.push((t.clone(), *n)),
+        }
+    }
     acc.before_marks.extend(d.before_marks.iter().cloned());
     acc.before_boxes
         .extend(d.before_boxes.iter().map(|(k, b)| (k.clone(), *b)));

@@ -1,0 +1,18 @@
+{
+ "ai.kept.cut_applied.tool_calls": "The turn stopped at the tool call limit. Under \"Just do it\" the finished part of the draft is applied; press Continue from here to build the rest.",
+ "ai.kept.cut_applied.tokens": "The turn stopped at the token limit. Under \"Just do it\" the finished part of the draft is applied; press Continue from here to build the rest.",
+ "ai.kept.cut_applied.cost": "The turn stopped at the money limit. Under \"Just do it\" the finished part of the draft is applied; raise the limit and press Continue from here to build the rest.",
+ "ai.kept.cut_applied.wall": "The turn stopped at the time limit. Under \"Just do it\" the finished part of the draft is applied; press Continue from here to build the rest.",
+ "ai.kept.cut_applied.other": "The turn stopped at a limit. Under \"Just do it\" the finished part of the draft is applied; press Continue from here to build the rest.",
+ "ai.kept.merge_opened": "The kept draft is open in the merge window: check it there and apply it as one undo step.",
+ "ai.kept.discarded": "The kept draft was moved to the _archive folder next to the project.",
+ "ai.kept.stopped": "Its turn stopped at {what}.",
+ "ai.kept.not_applied": "It was not applied before the project was closed.",
+ "ai.kept.title": "A draft from an earlier session was kept with the project: {items} items, {elements} changes. {why}",
+ "ai.kept.request": "Request: {text}",
+ "ai.kept.apply": "Review and apply",
+ "ai.kept.apply_tip": "Opens the draft in the merge window: you see every change and any conflict with edits made since, then apply it as one undo step.",
+ "ai.kept.discard": "Discard",
+ "ai.kept.discard_tip": "Moves the draft to the _archive folder next to the project. Nothing is deleted.",
+ "ai.plan.omitted_why": "{n} of {total} elements are not drawn in the preview: it draws at most {max}, so the frame marks where they are. They are in the draft and are built on Apply. Not drawn: {kinds}."
+}

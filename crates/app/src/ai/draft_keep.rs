@@ -1,0 +1,203 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! The assistant's draft kept on disk with the project, so that an exit, a crash or a stopped
+//! turn never loses it: `<stem>.options/ai-draft.ddc` is a copy of the project with the draft as
+//! one journal step, so the merge window can take it in later (one undo step, conflicts shown).
+//! `ai-draft.json` next to it says what it holds. Discard moves both to `_archive`.
+
+use super::exec;
+use super::options_keep::{archive_copy, options_dir};
+use super::plan::CompiledPlan;
+use serde_json::{json, Value as J};
+use std::fs;
+use std::path::{Path, PathBuf};
+use web_time::{SystemTime, UNIX_EPOCH};
+
+const FILE: &str = "ai-draft.ddc";
+const META: &str = "ai-draft.json";
+const TMP: &str = "ai-draft.part.ddc";
+
+/// What a kept draft holds, for the card that offers it back.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Meta {
+    /// Plan items (ticked) and elements the draft creates, changes or deletes.
+    pub items: usize,
+    pub elements: usize,
+    /// The limit the turn stopped at (`Limits`' name), when the draft is not whole.
+    pub stopped: Option<String>,
+    /// The person's request the draft answers, cut to a line.
+    pub request: String,
+    pub saved_ms: u64,
+}
+
+impl Meta {
+    fn to_json(&self) -> J {
+        json!({
+            "items": self.items, "elements": self.elements, "stopped": self.stopped,
+            "request": self.request, "saved_ms": self.saved_ms,
+        })
+    }
+
+    fn from_json(v: &J) -> Option<Meta> {
+        Some(Meta {
+            items: v["items"].as_u64()? as usize,
+            elements: v["elements"].as_u64().unwrap_or(0) as usize,
+            stopped: v["stopped"].as_str().map(str::to_string),
+            request: v["request"].as_str().unwrap_or_default().to_string(),
+            saved_ms: v["saved_ms"].as_u64().unwrap_or(0),
+        })
+    }
+}
+
+pub fn now_ms() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64)
+}
+
+/// The kept draft file of `project`.
+pub fn file_of(project: &Path) -> PathBuf {
+    options_dir(project).join(FILE)
+}
+
+fn meta_of(project: &Path) -> PathBuf {
+    options_dir(project).join(META)
+}
+
+/// The draft kept for `project`, if there is a whole one (file and description).
+pub fn find(project: &Path) -> Option<(PathBuf, Meta)> {
+    let file = file_of(project);
+    if !file.is_file() {
+        return None;
+    }
+    let text = fs::read_to_string(meta_of(project)).ok()?;
+    let meta = Meta::from_json(&serde_json::from_str(&text).ok()?)?;
+    Some((file, meta))
+}
+
+/// Copies the project as it is now (`base`, already written by the caller with
+/// `Model::snapshot_to` at the plan's base) into the kept file with `plan` on it as one journal
+/// step. Runs off the UI thread; the file appears whole or not at all.
+pub fn write(project: &Path, base: &Path, plan: &CompiledPlan, meta: &Meta) -> Result<PathBuf, String> {
+    let dir = options_dir(project);
+    fs::create_dir_all(&dir).map_err(|e| format!("cannot create {}: {e}", dir.display()))?;
+    let tmp = dir.join(TMP);
+    let _ = fs::remove_file(&tmp);
+    fs::copy(base, &tmp).map_err(|e| format!("cannot copy the project: {e}"))?;
+    let res = (|| {
+        let mut ed = crate::editor::Editor::new_in_memory().map_err(|e| e.to_string())?;
+        ed.replace_model(ddc_model::Model::open(&tmp.to_string_lossy()).map_err(|e| e.to_string())?)
+            .map_err(|e| e.to_string())?;
+        // the copy has its own change counter: the steps are pinned to it, not to the live one
+        let here = CompiledPlan { base_head: ed.model.change_head(), steps: plan.steps.clone() };
+        exec::apply(&mut ed, &here).map_err(|e| e.to_string())?;
+        Ok::<(), String>(())
+    })();
+    if let Err(e) = res {
+        let _ = fs::remove_file(&tmp);
+        return Err(e);
+    }
+    let file = dir.join(FILE);
+    let _ = fs::remove_file(&file);
+    fs::rename(&tmp, &file).map_err(|e| format!("cannot keep the draft: {e}"))?;
+    fs::write(meta_of(project), meta.to_json().to_string()).map_err(|e| format!("cannot keep the draft: {e}"))?;
+    Ok(file)
+}
+
+/// The draft was applied: nothing is left to keep.
+pub fn drop_applied(project: &Path) {
+    let _ = fs::remove_file(file_of(project));
+    let _ = fs::remove_file(meta_of(project));
+}
+
+/// The person discarded the kept draft: it goes to `_archive`, never removed.
+pub fn discard(project: &Path) -> Result<Option<PathBuf>, String> {
+    let moved = archive_copy(&file_of(project))?;
+    archive_copy(&meta_of(project))?;
+    Ok(moved)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ai::exec::ModelStep;
+    use crate::editor::Editor;
+    use ddc_model::WallSpec;
+    use std::sync::Arc;
+
+    fn spec(ed: &Editor, x: f64) -> WallSpec {
+        WallSpec {
+            a: (x, 0.0),
+            b: (x + 4.0, 0.0),
+            level: ed.level,
+            base_offset: 0.0,
+            height: 3.0,
+            wall_type: ed.types[0].id,
+            offset0: None,
+        }
+    }
+
+    fn walls(m: &ddc_model::Model) -> i64 {
+        m.sql().query_row("SELECT count(*) FROM wall", [], |r| r.get(0)).unwrap()
+    }
+
+    /// A project on disk with one wall, and a draft of two more walls.
+    fn project(tag: &str) -> (PathBuf, PathBuf, CompiledPlan) {
+        let dir = std::env::temp_dir().join(format!("ddc-keep-{}-{tag}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let mut live = Editor::new_in_memory().unwrap();
+        let first = [spec(&live, 0.0)];
+        live.model.add_walls(&first).unwrap();
+        live.reload().unwrap();
+        let file = dir.join("house.ddc");
+        live.model.snapshot_to(&file).unwrap();
+        let plan = CompiledPlan {
+            base_head: live.model.change_head(),
+            steps: Arc::new(vec![ModelStep::Walls { specs: vec![spec(&live, 5.0), spec(&live, 10.0)], expect: vec![] }]),
+        };
+        (dir, file, plan)
+    }
+
+    #[test]
+    fn a_draft_survives_as_a_file_with_its_steps_and_the_project_is_untouched() {
+        let (dir, file, mut plan) = project("keep");
+        // the steps as the worker fills them on its own copy: the ids they create are known
+        let work = dir.join("work.ddc");
+        fs::copy(&file, &work).unwrap();
+        let mut scratch = ddc_model::Model::open(&work.to_string_lossy()).unwrap();
+        let mut steps = (*plan.steps).clone();
+        for s in &mut steps {
+            exec::fill(&mut scratch, s).unwrap();
+        }
+        drop(scratch);
+        plan.steps = Arc::new(steps);
+        let base = dir.join("base.ddc");
+        fs::copy(&file, &base).unwrap();
+        let meta = Meta { items: 1, elements: 2, stopped: Some("tool_calls".into()), request: "two walls".into(), saved_ms: 7 };
+        let kept = write(&file, &base, &plan, &meta).unwrap();
+        assert_eq!(kept, file_of(&file));
+        let copy = ddc_model::Model::open(&kept.to_string_lossy()).unwrap();
+        assert_eq!(walls(&copy), 3, "the draft's walls are in the kept copy");
+        assert!(copy.op_top().unwrap() > 0, "the draft is a journal step the merge can take in");
+        let proj = ddc_model::Model::open(&file.to_string_lossy()).unwrap();
+        assert_eq!(walls(&proj), 1, "the project itself is not changed");
+        drop((copy, proj));
+        assert_eq!(find(&file), Some((kept.clone(), meta)), "reopened, the draft and its description are found");
+        let moved = discard(&file).unwrap().expect("the copy is archived");
+        assert!(moved.is_file() && !kept.exists() && find(&file).is_none(), "discard archives, never deletes");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn no_kept_draft_is_none_and_an_applied_one_is_gone() {
+        let (dir, file, _) = project("none");
+        assert!(find(&file).is_none());
+        fs::create_dir_all(options_dir(&file)).unwrap();
+        fs::write(file_of(&file), b"x").unwrap();
+        assert!(find(&file).is_none(), "a file without its description is not offered");
+        fs::write(meta_of(&file), Meta { items: 2, ..Meta::default() }.to_json().to_string()).unwrap();
+        assert_eq!(find(&file).map(|f| f.1.items), Some(2));
+        drop_applied(&file);
+        assert!(find(&file).is_none());
+        let _ = fs::remove_dir_all(&dir);
+    }
+}

@@ -1463,11 +1463,7 @@ fn legend_item(ui: &mut Ui, th: &Theme, k: RowKind, n: usize, label: &str) {
 
 fn omitted_note(ui: &mut Ui, th: &Theme, cat: &Catalog, set: &PreviewSet) {
     if set.omitted > 0 {
-        kit::caption(
-            ui,
-            th,
-            &cat.tf("ai.plan.omitted", &[("n", &set.omitted.to_string())]),
-        );
+        kit::caption(ui, th, &logic::omitted_text(cat, set, crate::ai::preview::max_elements()));
     }
 }
 

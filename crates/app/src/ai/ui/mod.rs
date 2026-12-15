@@ -110,7 +110,14 @@ const WORKER_STOPPED: &str = "assistant worker stop";
 /// Entries of the visible chat kept in memory and in the project file.
 const LOG_KEPT: usize = ddc_model::CHAT_ROWS;
 /// Notes that survive a reopen (the transient "applied" note does not); a stored key outside this list is dropped on load.
-const NOTE_KEYS: [&str; 7] = [
+const NOTE_KEYS: [&str; 14] = [
+    "ai.kept.cut_applied.tool_calls",
+    "ai.kept.cut_applied.tokens",
+    "ai.kept.cut_applied.cost",
+    "ai.kept.cut_applied.wall",
+    "ai.kept.cut_applied.other",
+    "ai.kept.merge_opened",
+    "ai.kept.discarded",
     "ai.state.cancelled",
     "ai.redraft.emptied",
     "ai.proposal.applied",
@@ -277,6 +284,9 @@ pub enum Action {
     /// The person looked at the agent's items on the card.
     Review,
     Reject,
+    /// The draft kept from an earlier session: open it in the merge window, or archive it.
+    KeptApply,
+    KeptDiscard,
     Cancel,
     SetChecked(Vec<(u32, bool)>),
     SetVariant(u32),
@@ -557,6 +567,13 @@ pub struct PanelUi {
     pub plan_cut: bool,
     /// The person accepted that incomplete plan as it is.
     pub plan_cut_ok: bool,
+    /// The draft kept on disk for this project (`draft_keep`), offered back after a reopen.
+    pub kept: Option<(std::path::PathBuf, crate::ai::draft_keep::Meta)>,
+    /// The card revision last written to disk, the write running now, and how the card ended
+    /// (`true` applied, `false` rejected) once that write is done.
+    kept_rev: u64,
+    kept_job: Option<std::sync::mpsc::Receiver<Result<std::path::PathBuf, String>>>,
+    kept_end: Option<bool>,
     /// The person's own ask level (`Prefs::ai_ask_level`), and the card revision a sent turn
     /// started from: a new plan it leaves may apply by itself (`ask_level::auto_apply_ok`).
     pub ask_user: crate::ai::ask_level::AskLevel,
@@ -877,6 +894,8 @@ impl PanelUi {
         self.cost_seen = None;
         self.spent_pending = 0.0;
         self.plan_cut = false;
+        self.kept = app.ed.model.db_path().and_then(|p| crate::ai::draft_keep::find(std::path::Path::new(&p)));
+        self.kept_end = None;
         self.snapshots.store(
             connect::snapshots_for(&app.ed.model, self.active()),
             Ordering::Relaxed,
@@ -1400,14 +1419,86 @@ impl PanelUi {
         }
     }
 
-    /// A turn the person sent left a new plan: it applies by itself where the ask level lets it.
-    fn auto_apply(&mut self, app: &mut EditorApp, from: u64, rev: u64) {
-        if rev == from || self.plan_cut || self.error.is_some() {
+    /// The card's draft goes to disk once a turn left it (`draft_keep`): an exit, a crash or a
+    /// stopped turn keeps it. The copy is taken here, the draft is written on it off this thread.
+    fn keep_draft(&mut self, app: &EditorApp, f: &Facts) {
+        use crate::ai::draft_keep as dk;
+        use std::sync::mpsc::TryRecvError;
+        if let Some(rx) = &self.kept_job {
+            match rx.try_recv() {
+                Err(TryRecvError::Empty) => return,
+                Ok(Err(e)) => eprintln!("assistant draft not kept: {}", ddc_ai::secret::scrub_known(&e)),
+                _ => {}
+            }
+            self.kept_job = None;
+        }
+        let Some(project) = app.ed.model.db_path().map(std::path::PathBuf::from) else {
+            return;
+        };
+        match self.kept_end.take() {
+            Some(true) => dk::drop_applied(&project),
+            Some(false) => {
+                let _ = dk::discard(&project);
+            }
+            None => {}
+        }
+        let Some(p) = f.plan.as_ref() else {
+            return;
+        };
+        if f.busy || f.plan_rev == self.kept_rev || p.items.is_empty() || p.compiled.steps.is_empty() || cfg!(target_arch = "wasm32") {
             return;
         }
+        self.kept_rev = f.plan_rev;
+        if app.ed.model.plan_stale(p.compiled.base_head) {
+            return;
+        }
+        // a draft of an earlier session is archived, not overwritten
+        if self.kept.take().is_some() {
+            let _ = dk::discard(&project);
+        }
+        let meta = dk::Meta {
+            items: p.items.iter().filter(|i| i.checked).count(),
+            elements: p.diff.len(),
+            stopped: self.limit.filter(|_| self.plan_cut).map(str::to_string),
+            request: self.log.iter().rev().find_map(|e| match e {
+                Entry::User(t) => Some(t.lines().next().unwrap_or_default().chars().take(200).collect()),
+                _ => None,
+            }).unwrap_or_default(),
+            saved_ms: dk::now_ms(),
+        };
+        let base = crate::ai::options_keep::options_dir(&project).join("ai-draft.base.ddc");
+        if let Some(d) = base.parent() {
+            let _ = std::fs::create_dir_all(d);
+        }
+        if let Err(e) = app.ed.model.snapshot_to(&base) {
+            eprintln!("assistant draft not kept: {e}");
+            return;
+        }
+        let compiled = p.compiled.clone();
+        let (tx, rx) = std::sync::mpsc::channel();
+        self.kept_job = Some(rx);
+        std::thread::spawn(move || {
+            let r = dk::write(&project, &base, &compiled, &meta);
+            let _ = std::fs::remove_file(&base);
+            let _ = tx.send(r);
+        });
+    }
+
+    /// A turn the person sent left a new plan: it applies by itself where the ask level lets it.
+    /// Under "Just do it" a plan a limit cut short applies too: what finished is valid on its
+    /// own, the note says what stopped it; a blocked or gated plan stays on the card.
+    fn auto_apply(&mut self, app: &mut EditorApp, from: u64, rev: u64) {
         let level = crate::ai::ask_level::resolve(self.ask_user, &app.ed.model);
+        if !logic::auto_apply_turn(rev != from, self.plan_cut, self.error.is_some(), level) {
+            return;
+        }
         let ok = with_session(|s| s.as_ref().is_some_and(|u| crate::ai::ask_level::auto_apply_ok(u, &app.ed, level)));
         if ok {
+            if let Some(what) = self.limit.filter(|_| self.plan_cut) {
+                self.plan_cut_ok = true;
+                self.log.push(Entry::Note(logic::cut_applied_key(what)));
+                self.chat_dirty = true;
+            }
             self.apply(app);
         }
     }
@@ -1478,6 +1569,7 @@ impl PanelUi {
     ) {
         match r {
             Some(Ok(op_seq)) => {
+                self.kept_end = Some(true);
                 point_marks::with(|k| {
                     if let Some(m) = k.latest_open() {
                         let row = app.ed.model.ai_option_head().unwrap_or((op_seq, 0));
@@ -1752,6 +1844,30 @@ impl PanelUi {
                 self.error = None;
                 self.log.push(Entry::Note("ai.plan.rejected"));
                 self.chat_dirty = true;
+                self.kept_end = Some(false);
+            }
+            Action::KeptApply => {
+                if let Some((path, _)) = &self.kept {
+                    crate::collab::offer(crate::collab::MergeOffer {
+                        model: app.ed.model.db_path(),
+                        path: path.clone(),
+                        ..Default::default()
+                    });
+                    self.log.push(Entry::Note("ai.kept.merge_opened"));
+                    self.chat_dirty = true;
+                }
+            }
+            Action::KeptDiscard => {
+                if let Some(p) = app.ed.model.db_path() {
+                    match crate::ai::draft_keep::discard(std::path::Path::new(&p)) {
+                        Ok(_) => {
+                            self.kept = None;
+                            self.log.push(Entry::Note("ai.kept.discarded"));
+                        }
+                        Err(e) => self.error = Some(AiError::Internal(e)),
+                    }
+                    self.chat_dirty = true;
+                }
             }
             Action::Cancel => {
                 with_session(|s| {
@@ -2478,6 +2594,7 @@ pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
         st.auto_apply(app, from, facts.plan_rev);
     }
     st.retry_step(app, ctx, facts.plan.is_some() || !facts.proposals.is_empty());
+    st.keep_draft(app, &facts);
     if !facts.busy {
         st.starting = false;
     }

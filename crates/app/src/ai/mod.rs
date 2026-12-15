@@ -29,6 +29,7 @@ pub mod gen_map;
 pub mod gen_rules;
 pub mod gen_tools;
 pub mod cost_guard;
+pub mod draft_keep;
 pub mod headless;
 pub mod history;
 pub mod run_end;

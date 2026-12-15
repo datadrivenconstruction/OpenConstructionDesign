@@ -1,0 +1,18 @@
+{
+ "ai.kept.cut_applied.tool_calls": "El turno se detuvo en el límite de llamadas a herramientas. Con «Hazlo ya» se aplicó la parte terminada del borrador; pulse «Continuar desde aquí» para construir el resto.",
+ "ai.kept.cut_applied.tokens": "El turno se detuvo en el límite de tokens. Con «Hazlo ya» se aplicó la parte terminada del borrador; pulse «Continuar desde aquí» para construir el resto.",
+ "ai.kept.cut_applied.cost": "El turno se detuvo en el límite de gasto. Con «Hazlo ya» se aplicó la parte terminada del borrador; suba el límite y pulse «Continuar desde aquí» para construir el resto.",
+ "ai.kept.cut_applied.wall": "El turno se detuvo en el límite de tiempo. Con «Hazlo ya» se aplicó la parte terminada del borrador; pulse «Continuar desde aquí» para construir el resto.",
+ "ai.kept.cut_applied.other": "El turno se detuvo en un límite. Con «Hazlo ya» se aplicó la parte terminada del borrador; pulse «Continuar desde aquí» para construir el resto.",
+ "ai.kept.merge_opened": "El borrador guardado está abierto en la ventana de fusión: revíselo allí y aplíquelo como un solo paso de deshacer.",
+ "ai.kept.discarded": "El borrador guardado se movió a la carpeta _archive junto al proyecto.",
+ "ai.kept.stopped": "Su turno se detuvo en {what}.",
+ "ai.kept.not_applied": "No se aplicó antes de cerrar el proyecto.",
+ "ai.kept.title": "Se guardó con el proyecto un borrador de una sesión anterior: {items} elementos del plan, {elements} cambios. {why}",
+ "ai.kept.request": "Petición: {text}",
+ "ai.kept.apply": "Revisar y aplicar",
+ "ai.kept.apply_tip": "Abre el borrador en la ventana de fusión: ve cada cambio y cada conflicto con ediciones posteriores, y lo aplica como un solo paso de deshacer.",
+ "ai.kept.discard": "Descartar",
+ "ai.kept.discard_tip": "Mueve el borrador a la carpeta _archive junto al proyecto. No se borra nada.",
+ "ai.plan.omitted_why": "{n} de {total} elementos no se dibujan en la vista previa: dibuja como máximo {max}, el marco indica dónde están. Están en el borrador y se construyen al aplicar. Sin dibujar: {kinds}."
+}
