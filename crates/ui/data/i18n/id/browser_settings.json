@@ -41,6 +41,7 @@
  "props.plan_area": "Luas denah",
  "props.side_area": "Luas sisi",
  "props.volume": "Volume",
+ "props.weight": "Berat",
  "props.thickness": "Tebal",
  "props.layers": "Layer",
  "props.number": "Nomor",

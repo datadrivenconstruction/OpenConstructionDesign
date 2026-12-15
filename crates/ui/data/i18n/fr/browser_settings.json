@@ -41,6 +41,7 @@
  "props.plan_area": "Surface en plan",
  "props.side_area": "Surface latérale",
  "props.volume": "Volume",
+ "props.weight": "Masse",
  "props.thickness": "Épaisseur",
  "props.layers": "Couches",
  "props.number": "Numéro",

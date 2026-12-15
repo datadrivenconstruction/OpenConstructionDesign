@@ -42,6 +42,7 @@
  "props.plan_area": "مساحة المخطط",
  "props.side_area": "المساحة الجانبية",
  "props.volume": "الحجم",
+ "props.weight": "الوزن",
  "props.thickness": "السماكة",
  "props.layers": "الطبقات",
  "props.number": "الرقم",

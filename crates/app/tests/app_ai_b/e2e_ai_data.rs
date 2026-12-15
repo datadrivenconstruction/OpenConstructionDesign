@@ -195,6 +195,27 @@ fn an_arc_wall_counts_the_arc_in_quantities_and_doors_have_area_and_volume() {
 }
 
 #[test]
+fn quantities_report_wall_weight_from_layer_density() {
+    let (mut ed, _) = model();
+    let mats: Vec<String> = {
+        let mut q = ed.model.sql().prepare("SELECT DISTINCT material FROM wall_qty").unwrap();
+        q.query_map([], |r| r.get(0)).unwrap().flatten().collect()
+    };
+    for name in &mats {
+        let mut s = ed.model.material(name).unwrap().spec;
+        s.density = Some(1500.0);
+        ed.model.set_material(name, &s).unwrap();
+    }
+    let r = one_call(&mut ed, "quantities", json!({"target": "wall", "group_by": "category"}));
+    let g = &r["groups"][0];
+    let v = g["volume"].as_f64().unwrap();
+    let kg = g["weight_kg"].as_f64().expect("weight of the walls");
+    assert!((kg - v * 1500.0).abs() <= 1.0 + v * 1500.0 * 1e-3, "{r}");
+    let want = ed.wall_masses().values().map(|m| m.kg).sum::<f64>();
+    assert!((kg - want).abs() <= 1.0 + want * 1e-3, "{kg} != {want}: {r}");
+}
+
+#[test]
 fn quantities_schema_and_handler_agree_on_optional_target_and_group() {
     let (mut ed, _) = model();
     let r = one_call(&mut ed, "quantities", json!({}));

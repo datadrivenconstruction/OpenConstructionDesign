@@ -37,6 +37,7 @@ pub mod opening_fill;
 pub mod levels;
 pub mod ops_run;
 pub mod family_swap;
+pub mod wall_mass;
 pub mod pick_index;
 mod preview_prims;
 pub mod sched_ops;
@@ -3409,6 +3410,47 @@ mod tests {
             n + 1,
             "the model has the op: so does the stack"
         );
+    }
+
+    #[test]
+    fn wall_weight_is_layer_volume_times_density() {
+        let mut e = Editor::new_in_memory().unwrap();
+        draw_room(&mut e);
+        let mats: Vec<String> = {
+            let db = e.model.sql();
+            let mut q = db.prepare("SELECT DISTINCT material FROM wall_qty").unwrap();
+            q.query_map([], |r| r.get(0)).unwrap().flatten().collect()
+        };
+        assert!(!mats.is_empty());
+        for (n, name) in mats.iter().enumerate() {
+            let mut s = e.model.material(name).unwrap().spec;
+            s.density = (n == 0).then_some(1000.0);
+            e.model.set_material(name, &s).unwrap();
+        }
+        let first = &mats[0];
+        let all = e.wall_masses();
+        assert_eq!(all.len(), e.walls.len());
+        for w in &e.walls {
+            let want: f64 = {
+                let db = e.model.sql();
+                db.query_row(
+                    "SELECT total(volume) FROM wall_qty WHERE wall=?1 AND material=?2",
+                    rusqlite::params![w.id, first],
+                    |r| r.get(0),
+                )
+                .unwrap()
+            };
+            let got = e.wall_mass(w.id).unwrap();
+            assert!((got.kg - want * 1000.0).abs() < 1e-6, "{} != {}", got.kg, want * 1000.0);
+            assert_eq!(got.missing, mats.len() - 1);
+            assert_eq!(all[&w.id], got);
+        }
+        // no density anywhere: no weight is shown rather than zero
+        let mut s = e.model.material(first).unwrap().spec;
+        s.density = None;
+        e.model.set_material(first, &s).unwrap();
+        assert!(e.wall_masses().is_empty());
+        assert_eq!(e.wall_mass(e.walls[0].id), None);
     }
 
     #[test]

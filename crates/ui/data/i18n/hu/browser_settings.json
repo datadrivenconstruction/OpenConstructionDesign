@@ -41,6 +41,7 @@
  "props.plan_area": "Alaprajzi terület",
  "props.side_area": "Oldalfelület",
  "props.volume": "Térfogat",
+ "props.weight": "Tömeg",
  "props.thickness": "Vastagság",
  "props.layers": "Rétegek",
  "props.number": "Szám",

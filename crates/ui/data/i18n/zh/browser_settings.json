@@ -41,6 +41,7 @@
  "props.plan_area": "平面面积",
  "props.side_area": "侧面积",
  "props.volume": "体积",
+ "props.weight": "重量",
  "props.thickness": "厚度",
  "props.layers": "图层",
  "props.number": "编号",

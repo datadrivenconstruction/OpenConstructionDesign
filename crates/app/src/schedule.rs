@@ -446,9 +446,11 @@ fn build_scoped(ed: &Editor, cat: Cat, lang: Lang, building: bool) -> Table {
                 col("plan", tl(lang, "sched.col.plan_area"), K::Area, E::No),
                 col("side", tl(lang, "sched.col.side_area"), K::Area, E::No),
                 col("vol", tl(lang, "sched.col.volume"), K::Vol, E::No),
+                col("kg", tl(lang, "sched.col.weight"), K::Mass, E::No),
                 col("ops", tl(lang, "sched.col.openings"), K::Int, E::No),
             ];
             cols[1].choices = ed.types.iter().map(|t| t.name.clone()).collect();
+            let mass = ed.wall_masses();
             for w in &ed.walls {
                 let ty = ed.types.iter().find(|t| t.id == w.wall_type);
                 let len = wall_length(w);
@@ -466,6 +468,7 @@ fn build_scoped(ed: &Editor, cat: Cat, lang: Lang, building: bool) -> Table {
                         n(w.plan_area),
                         n(len * w.height),
                         n(w.volume),
+                        mass.get(&w.id).map_or(t(String::new()), |m| n(m.kg)),
                         n(ops as f64),
                     ],
                 });
@@ -1356,6 +1359,31 @@ mod tests {
         e.handle(Event::Move(ddc_geom::v2(3.0, 4.04)));
         typed(e, "6000");
         e.handle(Event::Char('C'));
+    }
+
+    #[test]
+    fn walls_table_weight_column_sums_layer_mass() {
+        let mut e = Editor::new_in_memory().unwrap();
+        room(&mut e);
+        let mats: Vec<String> = {
+            let mut q = e.model.sql().prepare("SELECT DISTINCT material FROM wall_qty").unwrap();
+            q.query_map([], |r| r.get(0)).unwrap().flatten().collect()
+        };
+        for name in &mats {
+            let mut s = e.model.material(name).unwrap().spec;
+            s.density = Some(2000.0);
+            e.model.set_material(name, &s).unwrap();
+        }
+        let tb = build_in(&e, Cat::Walls, Lang::En);
+        let kg = tb.cols.iter().position(|c| c.key == "kg").expect("weight column");
+        let vol = tb.cols.iter().position(|c| c.key == "vol").unwrap();
+        assert_eq!(tb.cols[kg].kind, Kind::Mass);
+        for r in &tb.rows {
+            let (Val::N(m), Val::N(v)) = (&r.vals[kg], &r.vals[vol]) else { panic!("{:?}", r.vals) };
+            assert!((m - v * 2000.0).abs() < 1e-6, "{m} != {v} x 2000");
+        }
+        let tot = totals(&tb, &order(&tb, &[], None, Units::Metric));
+        assert!((tot[kg].unwrap() - e.total_volume() * 2000.0).abs() < 1e-6);
     }
 
     #[test]

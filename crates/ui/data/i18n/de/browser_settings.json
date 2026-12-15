@@ -42,6 +42,7 @@
  "props.plan_area": "Grundrissfläche",
  "props.side_area": "Seitenfläche",
  "props.volume": "Volumen",
+ "props.weight": "Gewicht",
  "props.thickness": "Dicke",
  "props.layers": "Ebenen",
  "props.number": "Nummer",

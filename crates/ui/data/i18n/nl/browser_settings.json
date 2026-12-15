@@ -41,6 +41,7 @@
  "props.plan_area": "Plattegrondoppervlak",
  "props.side_area": "Zijoppervlak",
  "props.volume": "Volume",
+ "props.weight": "Gewicht",
  "props.thickness": "Dikte",
  "props.layers": "Lagen",
  "props.number": "Nummer",

@@ -41,6 +41,7 @@
  "props.plan_area": "Εμβαδόν κάτοψης",
  "props.side_area": "Εμβαδόν πλευράς",
  "props.volume": "Όγκος",
+ "props.weight": "Βάρος",
  "props.thickness": "Πάχος",
  "props.layers": "Στρώματα",
  "props.number": "Αριθμός",

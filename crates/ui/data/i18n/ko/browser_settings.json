@@ -41,6 +41,7 @@
  "props.plan_area": "평면 면적",
  "props.side_area": "측면 면적",
  "props.volume": "체적",
+ "props.weight": "중량",
  "props.thickness": "두께",
  "props.layers": "레이어",
  "props.number": "번호",

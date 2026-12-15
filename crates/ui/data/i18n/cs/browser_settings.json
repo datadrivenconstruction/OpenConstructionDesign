@@ -41,6 +41,7 @@
  "props.plan_area": "Plocha v půdorysu",
  "props.side_area": "Plocha boku",
  "props.volume": "Objem",
+ "props.weight": "Hmotnost",
  "props.thickness": "Tloušťka",
  "props.layers": "Vrstvy",
  "props.number": "Číslo",
