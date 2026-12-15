@@ -39,7 +39,7 @@
  "api.cmd.mass_to_family": "マスのタイムラインからコンポーネントファミリを作成",
  "api.cmd.add_revision_cloud": "改訂雲マーク",
  "api.cmd.set_view_props": "ビューの縮尺、詳細度、ビュー範囲、遠方クリップ、テンプレートを変更",
- "api.cmd.join_geometry": "2つの要素のジオメトリを結合、分離、またはカット",
+ "api.cmd.join_geometry": "2つの要素のジオメトリを結合、分離、またはカット（ボイドでも可）",
  "api.cmd.clean_outline": "スラブ、天井、シャフトの輪郭からスパイクを除去",
  "api.cmd.rename_view": "断面または立面の名前を変更",
  "api.cmd.convert_meshes": "読み込んだメッシュをネイティブ要素に変換",
@@ -50,7 +50,7 @@
  "api.cmd.edit_boundary_links": "床・屋根・天井・シャフトの輪郭エッジを壁に追従させる、または解除する",
  "api.cmd.tag_elements": "要素にタグを付ける、またはドア・窓・部屋の記号を順に番号付け",
  "api.cmd.replace_text": "モデル内のテキストを検索して置換",
- "api.cmd.set_value_source": "値の出典を記録",
+ "api.cmd.set_value_source": "値の出典を記録、または要素のパラメータをロック",
  "api.cmd.author_scene": "レベル、部屋、開口部、床、屋根、構造からなる記述どおりのシーンを 1 ステップで作成",
  "api.cmd.create_room": "壁・床・ドア・窓を備えた部屋を 1 ステップで作成",
  "api.cmd.make_family": "対象からコンポーネントファミリを作成し、対象を 1 つのインスタンスにする",
@@ -64,7 +64,6 @@
  "api.cmd.edit_keynotes": "キーノート表、要素のキーノートとタグを編集",
  "api.cmd.build_state": "屋根、断面・立面ビュー、シートを読み戻す",
  "api.cmd.add_room_separator": "壁がない場所に部屋区切り線を追加",
- "api.cmd.lock_param": "要素のパラメータ値をロックまたは解除",
  "api.cmd.verify_values": "アシスタントが書いた値を確認済みにする",
  "api.cmd.add_railing": "経路または階段に沿って手すりを追加",
  "api.cmd.add_ramp": "経路に沿って勾配(%)を指定してスロープを追加",
@@ -73,6 +72,5 @@
  "api.cmd.add_annotation": "平面図にテキストノート、引出線、領域、スポット表示を追加する",
  "api.cmd.match_properties": "見本のタイプとパラメータを他の要素にコピーする",
  "api.cmd.paste_elements": "要素をコピーして同じ位置、オフセット、または他の階に貼り付ける",
- "api.cmd.cut_geometry": "ボイドで要素の形状を切り取る",
  "api.cmd.place_foundation": "壁の下の布基礎、または輪郭上のべた基礎"
 }

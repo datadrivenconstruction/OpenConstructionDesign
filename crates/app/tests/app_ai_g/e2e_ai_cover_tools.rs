@@ -82,11 +82,11 @@ fn with_param(ed: &mut Editor) -> i64 {
 }
 
 #[test]
-fn a_lock_is_set_read_back_refused_twice_and_undone() {
+fn a_lock_on_many_elements_is_set_read_back_refused_twice_and_undone() {
     let (mut ed, _) = fixture();
     with_param(&mut ed);
-    let args = json!({"title": "Lock", "refs": ["wall:1"], "param": "Fire"});
-    let (mut s, p) = run(&mut ed, vec![tool("lock_param", args.clone()), tool("lock_param", args)]);
+    let args = json!({"title": "Lock", "refs": ["wall:1"], "name": "Fire", "lock": true});
+    let (mut s, p) = run(&mut ed, vec![tool("set_value_source", args.clone()), tool("set_value_source", args)]);
     let res = tool_results(&p);
     assert!(!res[0].1, "{}", res[0].0);
     assert_eq!(parsed(&res[0].0)["cells"][0]["locked"], json!(true), "{}", res[0].0);
@@ -94,13 +94,15 @@ fn a_lock_is_set_read_back_refused_twice_and_undone() {
     apply_and_check(&mut s, &mut ed);
     assert!(ed.model.param_locked("wall", 1, "Fire").unwrap());
     // an unknown parameter names the project's
-    let (_s, p) = run(&mut ed, vec![tool("lock_param", json!({"title": "x", "refs": ["wall:1"], "param": "Nope"}))]);
+    let (_s, p) = run(&mut ed, vec![tool("set_value_source", json!({"title": "x", "refs": ["wall:1"], "name": "Nope", "lock": true})), tool("set_value_source", json!({"title": "x", "refs": ["wall:1"], "name": "Fire"}))]);
     let res = tool_results(&p);
     assert_eq!(code_of(&res[0].0), ErrorCode::NotFound, "{}", res[0].0);
     assert!(res[0].0.contains("Fire"), "{}", res[0].0);
+    // refs are for a lock only
+    assert_eq!(code_of(&res[1].0), ErrorCode::InvalidArgs, "{}", res[1].0);
     // unlocking
-    let un = json!({"title": "Free", "refs": ["wall:1"], "param": "Fire", "lock": false});
-    let r = run_all(&mut ed, vec![("lock_param", un)]);
+    let un = json!({"title": "Free", "refs": ["wall:1"], "name": "Fire", "lock": false});
+    let r = run_all(&mut ed, vec![("set_value_source", un)]);
     assert!(!r[0].1, "{}", r[0].0);
     assert!(!ed.model.param_locked("wall", 1, "Fire").unwrap());
 }

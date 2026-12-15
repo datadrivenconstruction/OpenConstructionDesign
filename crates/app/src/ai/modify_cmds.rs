@@ -404,6 +404,12 @@ pub fn edit_circuit(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
 
 /// `set_value_source`: where a value comes from: link, page, quote, confidence, attachment.
 pub fn set_value_source(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    if !a["refs"].is_null() {
+        if a["lock"].as_bool().is_none() {
+            return Err(bad("refs", "goes with lock true or false; a source takes one ref"));
+        }
+        return super::cover_cmds::lock_param(c, a, cx);
+    }
     let r = a["ref"].as_str().map(str::trim).ok_or_else(|| bad("ref", "needs table:id, wall:5"))?;
     let (table, id) = super::qspatial::parse_ref(r).map_err(|e| bad("ref", &e))?;
     let name = name_arg(a, "name")?.ok_or_else(|| bad("name", "needs the value name"))?;

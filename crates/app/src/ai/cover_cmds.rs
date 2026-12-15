@@ -25,7 +25,6 @@ type Made = super::modify_plan::Made;
 pub const HANDLERS: &[(&str, Handler)] = &[
     ("add_room_separator", add_room_separator),
     ("edit_zones", edit_zones),
-    ("lock_param", lock_param),
     ("verify_values", verify_values),
     ("add_railing", add_railing),
     ("add_ramp", add_ramp),
@@ -374,11 +373,11 @@ fn cell_json(t: &str, id: i64, name: &str, locked: bool) -> J {
     json!({"ref": ref_of(t, id), "param": name, "locked": locked})
 }
 
-/// `lock_param`: lock (or unlock) one parameter value on elements: no AI edit, import or bulk edit
-/// writes a locked value, and the edit that would says so.
+/// `set_value_source` with `refs` and `lock`: lock (or unlock) one parameter value on elements: no
+/// AI edit, import or bulk edit writes a locked value, and the edit that would says so.
 pub fn lock_param(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let rows = refs_arg(c, a, "refs", 200, &has_params, &param_kinds())?;
-    let name = text_arg(a, "param", 80)?.ok_or_else(|| bad("param", "needs the parameter name"))?;
+    let name = text_arg(a, "name", 80)?.ok_or_else(|| bad("name", "needs the parameter name"))?;
     let def = c.ed.model.param_by_name(&name).map_err(|e| e.to_string())?.ok_or_else(|| {
         let known: Vec<String> =
             c.ed.model.params().unwrap_or_default().into_iter().map(|d| d.spec.name).collect();

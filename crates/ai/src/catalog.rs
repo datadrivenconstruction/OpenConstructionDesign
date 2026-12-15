@@ -1041,15 +1041,6 @@ fn paste_elements() -> Schema {
     ])
 }
 
-fn cut_geometry() -> Schema {
-    obj(vec![
-        ("title", title()),
-        ("why", why()),
-        ("cutter", desc("The element that cuts, usually a void mass, mass:3", str_max(80))),
-        ("target", desc("The element that is cut, wall:5", str_max(80))),
-    ])
-}
-
 fn place_foundation() -> Schema {
     obj(vec![
         ("title", title()),
@@ -1181,7 +1172,8 @@ fn set_value_source() -> Schema {
     obj(vec![
         ("title", title()),
         ("why", why()),
-        ("ref", desc("The row that holds the value: wall:5, level:2, a type row", str_max(80))),
+        ("ref", opt(desc("The row that holds the value: wall:5, level:2, a type row", str_max(80)))),
+        ("refs", opt(desc("lock only, instead of ref: up to 200 elements such as wall:5 whose project parameter name is locked or unlocked; already so: no_effect", arr_max(str_max(40), 200)))),
         ("name", desc("The value: a parameter or property name", str_max(80))),
         ("url", opt(desc("Link to the source document", str_max(2000)))),
         ("page", opt(desc("Page in the source", int_range(1, 100_000)))),
@@ -3108,7 +3100,6 @@ static CATALOG: &[ToolSpec] = &[
     propose("add_annotation", "Plan: a text note, leader, filled region or spot elevation or coordinate on a level's plan. The answer lists the notes.", add_annotation).plan_item(),
     propose("match_properties", "Plan: copy the type and parameters of a sample onto targets of the same category; locked values stay.", match_properties).plan_item().with_effect(Effect::Overwrites),
     propose("paste_elements", "Plan: copy elements and paste them in the same position, offset, or onto other levels with their dependents; what cannot be placed is listed under skipped. `created` lists the copies.", paste_elements).plan_item(),
-    propose("cut_geometry", "Plan: a cutter (usually a void mass) cuts the geometry of a target.", cut_geometry).plan_item().with_effect(Effect::Overwrites),
     propose("pin_elements", "Plan: pin or unpin a target: any element the model can pin, a level too (level:3, ids from list_levels; a pinned level keeps its elevation and cannot be deleted). Elements already in that state are left out; all of them: no_effect.", pin_elements).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("demolish_elements", "Plan: mark a target demolished in a phase: the elements stay in the model, shown dashed, with their nested openings and hung parts. The phase defaults to the active view's. Refused when an element is created in a later phase.", demolish_elements).plan_item().with_effect(Effect::Overwrites),
     propose("flip_openings", "Plan: flip the hinge side or the facing of doors and windows in the target.", flip_openings).plan_item().with_effect(Effect::Overwrites).at_version(2),
@@ -3124,7 +3115,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("rename_view", "Plan: rename a section or elevation.", rename_view).plan_item().with_effect(Effect::Overwrites),
     propose("convert_meshes", "Plan: turn imported meshes into native elements by their best fit; the rest stay meshes.", convert_meshes).plan_item().with_effect(Effect::Overwrites),
     propose(CREATE_VIEWS, CREATE_VIEWS_HELP, create_views).plan_item(),
-    propose("set_value_source", "Plan: record where a value comes from: link, page, quote, confidence 0..1, attached document; clear removes it. Needs url, quote or attachment, or lock alone. In a family text use the source statement instead.", set_value_source).plan_item().at_version(2).with_effect(Effect::Overwrites),
+    propose("set_value_source", "Plan: record where a value comes from: link, page, quote, confidence 0..1, attached document; clear removes it. Needs url, quote or attachment, or lock alone; lock with refs locks one parameter on many elements. In a family text use the source statement instead.", set_value_source).plan_item().at_version(3).with_effect(Effect::Overwrites),
     propose("author_scene", AUTHOR_SCENE_HELP, author_scene).plan_item().at_version(3),
     propose("place_rooms", "Plan: a room in every closed wall region of a level that has no room yet; numbers continue the level's sequence; kind sets the room kind. None free: no_effect.", place_rooms).plan_item().at_version(3),
     propose("create_room", CREATE_ROOM_HELP, create_room).plan_item().at_version(3),
@@ -3198,7 +3189,6 @@ static CATALOG: &[ToolSpec] = &[
     propose("insert_mep_fitting", "Plan: a fitting on one duct, pipe, tray or conduit run as the Insert fitting window makes it: a transition cuts the run and gives the rest another size (a catalog DN for a pipe), a cap closes or opens an end. The network refuses a fitting that does not fit.", insert_mep_fitting).plan_item().with_effect(Effect::Overwrites),
     propose("edit_circuit", "Plan: edit a circuit of a panel: name, poles (the voltage follows), load type (its power factor follows), cos phi, breaker, cable section, voltage drop limit, ambient temperature, grouping, RCD, device loads. Only the values given change.", edit_circuit).plan_item().with_effect(Effect::Overwrites),
     propose("add_room_separator", "Plan: a room separator, a line that closes a room where there is no wall; coordinates in metres on a level. The answer lists the level's separators.", add_room_separator).plan_item(),
-    propose("lock_param", "Plan: lock or unlock one project parameter's value on elements; an assistant edit, import or mass edit of a locked value is refused and says so. Already so: no_effect.", lock_param).plan_item().with_effect(Effect::Overwrites),
     propose("verify_values", "Plan: mark the values the assistant wrote as checked by a person, on given elements (and their types) or all with all: true. None unverified: no_effect.", verify_values).plan_item().with_effect(Effect::Overwrites),
     propose("add_railing", "Plan: a railing along a path of points in metres (z above the level), or on a stair's edge (stair, side left, right or both); height in metres, default 0.9.", add_railing).plan_item(),
     propose("add_ramp", "Plan: a ramp along an axis of points in metres, up to a top level or a rise in metres, with its slope in percent (default 8.33, 1:12). The answer says whether it builds and names the problem.", add_ramp).plan_item(),
@@ -3460,16 +3450,6 @@ fn add_room_separator() -> Schema {
     ])
 }
 
-fn lock_param() -> Schema {
-    obj(vec![
-        ("title", title()),
-        ("why", why()),
-        ("refs", desc("Elements, such as wall:5, at most 200", arr_max(str_max(40), 200))),
-        ("param", desc("The project parameter's exact name", str_max(80))),
-        ("lock", opt(desc("true locks (default), false unlocks", bool_()))),
-    ])
-}
-
 fn verify_values() -> Schema {
     obj(vec![
         ("title", title()),
@@ -3687,7 +3667,6 @@ mod tests {
             "align_line",
             "distribute_openings",
             "match_properties",
-            "cut_geometry",
             "pin_elements",
             "demolish_elements",
             "flip_openings",
@@ -3735,7 +3714,6 @@ mod tests {
             // a fitting cuts or caps the run; a circuit edit replaces its values
             "insert_mep_fitting",
             "edit_circuit",
-            "lock_param",
             "verify_values",
             "edit_phases",
         ];
@@ -3982,10 +3960,8 @@ mod tests {
         "add_annotation",
         "match_properties",
         "paste_elements",
-        "cut_geometry",
         "place_foundation",
         "add_room_separator",
-        "lock_param",
         "verify_values",
         "add_railing",
         "add_ramp",

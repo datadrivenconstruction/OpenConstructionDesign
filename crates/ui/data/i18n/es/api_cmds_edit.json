@@ -39,7 +39,7 @@
  "api.cmd.mass_to_family": "Crear una familia de componentes a partir de la cronología de una masa",
  "api.cmd.add_revision_cloud": "Nube de revisión",
  "api.cmd.set_view_props": "Cambiar la escala, el nivel de detalle, el rango de vista, el recorte lejano o la plantilla de una vista",
- "api.cmd.join_geometry": "Unir, separar o recortar la geometría de dos elementos",
+ "api.cmd.join_geometry": "Unir, separar o recortar la geometría de dos elementos, también con un vacío",
  "api.cmd.clean_outline": "Quitar los picos del contorno de una losa, un techo o un hueco",
  "api.cmd.rename_view": "Renombrar una sección o un alzado",
  "api.cmd.convert_meshes": "Convertir mallas importadas en elementos nativos",
@@ -50,7 +50,7 @@
  "api.cmd.edit_boundary_links": "Hacer que los bordes del contorno de losas, cubiertas, techos o patinillos sigan muros, o liberarlos",
  "api.cmd.tag_elements": "Etiquetar elementos o numerar en orden marcas de puertas, ventanas y locales",
  "api.cmd.replace_text": "Buscar y reemplazar texto en el modelo",
- "api.cmd.set_value_source": "Registrar de dónde procede un valor",
+ "api.cmd.set_value_source": "Registrar de dónde procede un valor o bloquear un parámetro en elementos",
  "api.cmd.author_scene": "Construir en un solo paso una escena descrita con niveles, espacios, huecos, forjados, cubiertas y estructura",
  "api.cmd.create_room": "Crear un espacio con sus muros, suelo, puertas y ventanas en un solo paso",
  "api.cmd.make_family": "Crear una familia de componentes a partir del destino; el destino pasa a ser una instancia",
@@ -64,7 +64,6 @@
  "api.cmd.edit_keynotes": "Editar la tabla de notas clave, las notas en elementos y sus etiquetas",
  "api.cmd.build_state": "Leer de vuelta cubiertas, secciones y alzados y láminas",
  "api.cmd.add_room_separator": "Añadir una línea separadora de estancias donde no hay muro",
- "api.cmd.lock_param": "Bloquear o desbloquear un valor de parámetro en elementos",
  "api.cmd.verify_values": "Marcar como revisados los valores escritos por el asistente",
  "api.cmd.add_railing": "Añadir una barandilla a lo largo de un trazado o en una escalera",
  "api.cmd.add_ramp": "Añadir una rampa a lo largo de un trazado con pendiente en porcentaje",
@@ -73,6 +72,5 @@
  "api.cmd.add_annotation": "Añadir nota de texto, directriz, región o cota de punto a un plano",
  "api.cmd.match_properties": "Copiar el tipo y los parámetros de una muestra a otros elementos",
  "api.cmd.paste_elements": "Copiar elementos y pegarlos en el sitio, desplazados o en otros niveles",
- "api.cmd.cut_geometry": "Cortar la geometría de un elemento con un vacío",
  "api.cmd.place_foundation": "Zapatas corridas bajo muros o una losa de cimentación sobre un contorno"
 }

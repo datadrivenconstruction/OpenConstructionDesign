@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! The drafting and editing tools (`add_dims`, `add_annotation`, `match_properties`,
-//! `paste_elements`, `cut_geometry`): a draft leaves the model alone, Apply is one undo step
+//! `paste_elements`, and a void cut through `join_geometry`): a draft leaves the model alone, Apply is one undo step
 //! (`apply_and_check`), the answer reads the result back, the model ends as after the model call
 //! the ribbon command makes on a twin, and a refusal changes nothing and names the allowed values.
 
@@ -254,14 +254,14 @@ fn paste_elements_puts_a_floor_on_other_levels_in_one_undo_step() {
 }
 
 #[test]
-fn cut_geometry_matches_the_model_call() {
+fn a_void_mass_cuts_a_wall_through_join_geometry() {
     let (mut ed, plain, _) = masses();
     let wall: i64 = ed.model.sql().query_row("SELECT id FROM wall ORDER BY id LIMIT 1", [], |r| r.get(0)).unwrap();
-    apply(&mut ed, "cut_geometry", json!({"title": "Cut", "cutter": format!("mass:{plain}"), "target": format!("wall:{wall}")}));
+    apply(&mut ed, "join_geometry", json!({"title": "Cut", "action": "cut", "first": format!("mass:{plain}"), "second": format!("wall:{wall}")}));
     let (mut twin, plain, _) = masses();
     twin.model.cut_geometry(("mass", plain), ("wall", wall)).unwrap();
     same(&ed, &twin, "cut geometry");
-    let t = refused(&mut ed, "cut_geometry", json!({"title": "x", "cutter": format!("wall:{wall}"), "target": format!("wall:{wall}")}));
+    let t = refused(&mut ed, "join_geometry", json!({"title": "x", "action": "cut", "first": format!("wall:{wall}"), "second": format!("wall:{wall}")}));
     assert!(!t.is_empty());
 
 }

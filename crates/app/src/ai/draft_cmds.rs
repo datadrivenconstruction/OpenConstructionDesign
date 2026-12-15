@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Tools for the drafting and editing commands that only the pointer reached: dimensions, text
-//! notes, leaders, regions and spot marks, matching properties, paste (also onto other levels) and
-//! cutting geometry. Each is one plan item that calls the model function the ribbon command calls
+//! notes, leaders, regions and spot marks, matching properties and paste (also onto other levels). Each is one plan item that calls the model function the ribbon command calls
 //! (`tools/dims.rs`, `annot_text.rs`, `clip_tools.rs`), so the tool and the hand cannot drift
 //! apart. Lengths are metres, angles degrees.
 
@@ -40,7 +39,6 @@ pub enum DraftAct {
     Anno { level: i64, shape: AnnoShape },
     Match { sample: ElRef, target: Targets },
     Paste { target: Targets, level: i64, levels: Vec<i64>, by: P2 },
-    Cut { cutter: ElRef, target: ElRef },
 }
 
 /// A resolved step: every id fixed on the copy, so Apply replays exactly the preview.
@@ -52,7 +50,6 @@ pub enum DraftStep {
     Anno { level: i64, shape: AnnoShape },
     Match { sample: (&'static str, i64), targets: Vec<(&'static str, i64)> },
     Paste { items: Vec<(String, i64)>, level: i64, levels: Vec<i64>, by: P2 },
-    Cut { cutter: (&'static str, i64), target: (&'static str, i64) },
 }
 
 /// A table name as a `'static` word; the set of tables is small and fixed.
@@ -340,12 +337,6 @@ pub fn paste_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
     add_op(c, a, cx, PlanOp::Tool(ToolAct::Draft(act)))
 }
 
-/// `cut_geometry`: a cutter (usually a void form) cuts the geometry of a target.
-pub fn cut_geometry(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
-    let act = DraftAct::Cut { cutter: el(a, "cutter", "mass:3")?, target: el(a, "target", "wall:5")? };
-    add_op(c, a, cx, PlanOp::Tool(ToolAct::Draft(act)))
-}
-
 // ---------- compile and run ----------
 
 fn one(cx: &mut CompileCx<'_>, r: &ElRef, what: &str) -> Result<super::sets::Key, PlanError> {
@@ -457,11 +448,6 @@ pub fn resolve(cx: &mut CompileCx<'_>, act: &DraftAct) -> Result<DraftStep, Plan
             let items = cx.ed.model.group_expand(&refs)?;
             DraftStep::Paste { items, level: *level, levels: levels.clone(), by: *by }
         }
-        DraftAct::Cut { cutter, target } => {
-            let (c, t) = (one(cx, cutter, "cutter")?, one(cx, target, "target")?);
-            cx.declared.insert((t.table().to_string(), t.id));
-            DraftStep::Cut { cutter: (c.table(), c.id), target: (t.table(), t.id) }
-        }
     })
 }
 
@@ -506,10 +492,6 @@ pub fn run(m: &mut Model, s: &DraftStep) -> Result<Made, ddc_model::Error> {
             };
             super::paste_skips::set(rep.skipped.clone());
             rep.created.iter().map(|(t, id)| (intern(t), *id)).collect()
-        }
-        DraftStep::Cut { cutter, target } => {
-            m.cut_geometry(*cutter, *target)?;
-            vec![]
         }
     })
 }
