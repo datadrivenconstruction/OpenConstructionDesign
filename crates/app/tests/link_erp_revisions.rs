@@ -4,7 +4,7 @@
 //! over the routes it has, without taking the lock or sending anything.
 
 use ddc_app::editor::Editor;
-use ddc_app::erp_revisions::fetch::{list, with_diff, Erp, RevStatus};
+use ddc_app::erp_revisions::fetch::{list, with_cost, with_diff, Cost, Erp, RevStatus};
 use ddc_app::link::erp;
 use ddc_link::mock::{example_brief, MockErp};
 use ddc_link::MemoryTokens;
@@ -73,6 +73,21 @@ fn revisions_and_differences_come_from_the_erp_without_a_lock() {
     assert_eq!(two.added.as_deref(), Some(&[][..]));
     let first = with_diff(&src, revs[1].clone()).unwrap();
     assert!(first.added.is_none(), "the first revision has no diff.json");
+    // what the revision does to the estimate: none in the project yet, then the ERP's own answer
+    let cost = |r| match with_cost(&src, r).cost {
+        Some(Cost::Told(i)) => i,
+        c => panic!("{c:?}"),
+    };
+    assert!(!cost(two.clone()).estimate);
+    let mut doc: serde_json::Value =
+        serde_json::from_str(include_str!("../../io/contract/examples/impact.json")).unwrap();
+    doc["revision_id"] = json!(r2.revision_id);
+    erp.state().impacts.insert(r2.revision_id.clone(), doc);
+    let told = cost(two.clone());
+    assert_eq!(told.totals.unwrap().after, "900.0000");
+    assert_eq!(told.rows[0].unit_rate, "10.0000");
+    erp.state().no_impact = true;
+    assert_eq!(with_cost(&src, two.clone()).cost, Some(Cost::NoRoute));
 
     let st = erp.state();
     assert!(st.requests.len() > before);

@@ -26,6 +26,7 @@ fn rev(n: u32) -> Revision {
         added: None,
         changed: None,
         removed: None,
+        cost: None,
     }
 }
 
@@ -445,6 +446,7 @@ fn no_state_leaves_the_dock_or_covers_a_neighbour() {
     let dir = tmp("layout");
     let mut app = linked_app(&dir, "https://erp.example");
     let long = "a long text of a person, with room to break it ".repeat(4);
+    let long_label = "Außenwände aus Kalksandstein, verputzt ".repeat(4);
     let many = Revision {
         message: Some(long),
         added: Some((0..10_000).map(|i| format!("wall/ext#{i}")).collect()),
@@ -453,7 +455,7 @@ fn no_state_leaves_the_dock_or_covers_a_neighbour() {
     for lang in [Lang::Ar, Lang::De, Lang::En, Lang::Es, Lang::Ja] {
         app.sh.cat = Catalog::new(lang);
         let c = Catalog::new(lang);
-        for state in ["fresh", "failed", "none", "told", "untold"] {
+        for state in ["fresh", "failed", "none", "told", "untold", "priced"] {
             let s = &mut app.erp_revs;
             (s.failed, s.read, s.revision, s.pick) = (None, false, None, None);
             s.revisions.clear();
@@ -462,6 +464,7 @@ fn no_state_leaves_the_dock_or_covers_a_neighbour() {
                 "none" => s.take_revisions(vec![]),
                 "told" => s.take_revisions(vec![many.clone(), rev(2)]),
                 "untold" => s.take_revisions(vec![rev(2), many.clone()]),
+                "priced" => s.take_revisions(vec![priced(3, &long_label)]),
                 _ => {}
             }
             s.touch();
@@ -470,6 +473,9 @@ fn no_state_leaves_the_dock_or_covers_a_neighbour() {
                 "told" => own.extend(["erp_revs.prev", "erp_revs.next", "erp_revs.show"]),
                 "untold" => own.push("erp_revs.ask_diff"),
                 _ => {}
+            }
+            if state == "priced" {
+                own.push("erp_revs.cost.title");
             }
             for (w, theme) in [(1024.0, "light"), (1280.0, "dark"), (1920.0, "light")] {
                 app.prefs.theme = theme.into();
@@ -537,6 +543,7 @@ fn no_text_is_cut_and_arabic_is_joined() {
             for list in [
                 vec![Revision { status, ..told(3) }],
                 vec![Revision { status, ..rev(2) }],
+                vec![Revision { status, ..priced(3, "Außenwände") }],
                 vec![],
             ] {
                 app.erp_revs.revision = None;
@@ -645,6 +652,119 @@ fn nobody_is_contacted_before_the_person_agrees_to_the_address() {
         assert!(std::time::Instant::now() < until, "a yes connects");
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
+    drop(app);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The contract example: one priced position on the first wall, one without a price on a gone one.
+fn impact(id: &str, label: &str) -> ddc_link::Impact {
+    let mut v: Value =
+        serde_json::from_str(include_str!("../../../io/contract/examples/impact.json")).unwrap();
+    v["revision_id"] = json!(id);
+    v["rows"][0]["label"] = json!(label);
+    v["rows"][0]["cost_delta"] = json!("56.0000");
+    v["rows"][0]["elements"]["added"] = json!(["wall/ext#1"]);
+    let mut two = v["rows"][0].clone();
+    two["label"] = json!("Fenster");
+    two["cost_delta"] = json!("-120.5000");
+    two["flags"] = json!(["unpriced"]);
+    two["elements"] = json!({"added": [], "removed": ["gone#9"]});
+    v["rows"].as_array_mut().unwrap().push(two);
+    v["totals"] = json!({"current": "1200.0000", "after": "1135.5000", "delta": "-64.5000", "unpriced_positions": 1});
+    serde_json::from_value(v).unwrap()
+}
+
+fn priced(n: u32, label: &str) -> Revision {
+    let r = told(n);
+    let i = impact(&r.revision_id, label);
+    fetch::with_cost(&Priced(Ok(Some(i))), r)
+}
+
+struct Priced(Result<Option<ddc_link::Impact>, String>);
+
+impl fetch::Source for Priced {
+    fn revisions(&self) -> Result<Vec<Revision>, String> {
+        Ok(vec![])
+    }
+    fn diff(&self, _: &str) -> Result<Option<Vec<u8>>, String> {
+        Ok(None)
+    }
+    fn impact(&self, _: &str) -> Result<Option<ddc_link::Impact>, String> {
+        self.0.clone()
+    }
+}
+
+#[test]
+fn the_estimate_change_is_read_largest_first_and_kept() {
+    let r = priced(3, "Außenwände");
+    let Some(fetch::Cost::Told(i)) = &r.cost else { panic!("{:?}", r.cost) };
+    let labels: Vec<&str> = i.rows.iter().map(|x| x.label.as_str()).collect();
+    assert_eq!(labels, ["Fenster", "Außenwände"], "largest change of cost first");
+    // an ERP without the route, or one that fails, leaves the differences as they are
+    let old = fetch::with_cost(&Fixed(vec![], Ok(None)), told(3));
+    assert_eq!(old.cost, Some(fetch::Cost::NoRoute));
+    assert_eq!(old.added, told(3).added);
+    let bad = fetch::with_cost(&Priced(Err("bad".into())), told(3));
+    assert_eq!(bad.cost, Some(fetch::Cost::Failed("bad".into())));
+    let mut s = State::default();
+    s.take_revisions(vec![r.clone(), rev(2)]);
+    s.take_revisions(vec![rev(3), rev(2)]);
+    assert_eq!(s.revisions[0].cost, r.cost, "read again, the estimate stays");
+}
+
+/// Every text the part paints in a dock of ordinary width.
+fn painted(app: &mut EditorApp) -> Vec<String> {
+    let ctx = crate::layout_contract::font_ctx();
+    let mut seen = vec![];
+    for _ in 0..4 {
+        let size = egui::vec2(crate::ui_kit::PROPS_W, 1400.0);
+        let raw = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)),
+            ..Default::default()
+        };
+        let out = ctx.run(raw, |c| {
+            egui::CentralPanel::default().show(c, |ui| win::section(ui, app));
+        });
+        seen.clear();
+        out.shapes.iter().for_each(|s| drawn(&s.shape, &mut seen));
+    }
+    seen.into_iter().map(|(t, _)| t).collect()
+}
+
+#[test]
+fn the_estimate_change_is_shown_and_leads_to_its_elements() {
+    let dir = tmp("cost");
+    let mut app = linked_app(&dir, "https://erp.example");
+    let c = Catalog::new(Lang::En);
+    app.erp_revs.take_revisions(vec![priced(3, "Außenwände")]);
+    let seen = painted(&mut app);
+    let has = |seen: &[String], t: &str| seen.iter().any(|x| x.contains(t));
+    let total = c.tf("erp_revs.cost.total", &[("now", "1,200.00"), ("after", "1,135.50"), ("delta", "\u{2212}64.50")]);
+    assert!(has(&seen, &total), "{seen:?}");
+    assert!(has(&seen, &c.tf("erp_revs.cost.unpriced", &[("n", "1")])));
+    assert!(has(&seen, &c.t("erp_revs.cost.no_price")) && has(&seen, "+56.00"));
+    assert!(has(&seen, "330.001 Außenwände"));
+    // the unpriced line names only an element that is gone
+    app.erp_revs.cost_pick = Some(0);
+    assert!(has(&painted(&mut app), &c.t("erp_revs.cost.not_here")));
+    app.erp_revs.cost_pick = Some(1);
+    assert!(!has(&painted(&mut app), &c.t("erp_revs.cost.not_here")));
+    let mut s = std::mem::take(&mut app.erp_revs);
+    win::run(&mut app, &mut s, win::Act::ShowKeys(vec!["wall/ext#1".into()]));
+    app.erp_revs = s;
+    let wall = app.ed.walls[0].id;
+    assert_eq!(app.ed.selection, vec![crate::editor::Sel::Wall(wall)], "the wall is picked and brought into view");
+    // an older ERP, and a project without an estimate, say so
+    let mut r = told(3);
+    r.cost = Some(fetch::Cost::NoRoute);
+    app.erp_revs.take_revisions(vec![r.clone()]);
+    assert!(has(&painted(&mut app), &c.t("erp_revs.cost.no_route")));
+    let mut i = impact(&r.revision_id, "x");
+    (i.estimate, i.totals, i.rows) = (false, None, vec![]);
+    r.cost = Some(fetch::Cost::Told(i));
+    app.erp_revs.take_revisions(vec![rev(2)]);
+    app.erp_revs.take_revisions(vec![r]);
+    assert!(has(&painted(&mut app), &c.t("erp_revs.cost.no_estimate")));
     drop(app);
     let _ = std::fs::remove_dir_all(&dir);
 }
