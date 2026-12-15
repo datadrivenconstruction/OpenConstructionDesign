@@ -1794,6 +1794,32 @@ impl<'a> Space<'a> {
             .collect()
     }
 
+    pub fn why(&self, r: &GRun, gap: f64) -> Vec<String> {
+        let mut out = vec![];
+        let q = pts(r);
+        for w in q.windows(2) {
+            let b = seg_box(&r.section, w[0], w[1]);
+            let sys = format!("{:?}", r.sys);
+            for o in self.obst.iter().filter(|o| overlap(&o.0, &b, gap) && !shaft_takes(o.1, &sys)).take(2) {
+                out.push(format!("obst {} {:?}", o.1, o.0));
+            }
+            let upright = (w[0].x - w[1].x).abs() < 1e-9 && (w[0].y - w[1].y).abs() < 1e-9;
+            if !upright {
+                for st in &self.p.storeys {
+                    let (z0, z1) = (st.elevation - slab(), st.elevation);
+                    if b[5] > z0 - gap + 2e-3 && b[2] < z1 + gap - 2e-3 {
+                        out.push(format!("slab {z0:.3}..{z1:.3} seg z {:.3}..{:.3}", b[2], b[5]));
+                    }
+                }
+            }
+            for s in self.segs.iter().filter(|s| overlap(&s.3, &b, if s.0 == r.sys { 0.0 } else { gap })).take(2) {
+                out.push(format!("seg {:?} {:?}-{:?}", s.0, (s.1.x, s.1.y, s.1.z), (s.2.x, s.2.y, s.2.z)));
+            }
+        }
+        out.truncate(6);
+        out
+    }
+
     /// Whether the run fits: clear of obstacles by `gap`, of other systems' runs by `gap`,
     /// of its own system's runs unless joined to them, and crossing slabs only upright.
     pub fn fits(&self, r: &GRun, gap: f64) -> bool {

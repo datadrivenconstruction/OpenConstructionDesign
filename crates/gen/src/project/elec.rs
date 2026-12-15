@@ -968,6 +968,7 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
         // tree by breadth from the board room; a feed square across a shared wall
         let mut feed: Vec<Option<Feed>> = vec![None; rs.len()];
         let mut seen = vec![false; rs.len()];
+        let mut whyv: Vec<Vec<String>> = vec![vec![]; rs.len()];
         seen[board_room] = true;
         let mut q = VecDeque::from([board_room]);
         let mut order = vec![];
@@ -1094,6 +1095,7 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                                 found = Some(Feed { parent: u, pj: pj_c, ps, cj, cs });
                                 break 'pair;
                             }
+                            whyv[v].push(format!("u{} pj{pj_c} ps{ps:.3} cs{cs:.3} crowded={} fits={} why={:?}", ru.idx, crowded(ru, spine[u], &taken[u], pj_c, ps), space.fits(&probe, svc::gap()), space.why(&probe, svc::gap())));
                         }
                     }
                 }
@@ -1598,6 +1600,9 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
         for v in 0..rs.len() {
             if !seen[v] && wired(rs[v].kind) {
                 dropped.push(format!("storey {k} room {} {:?} unpowered: no feed into it fits", rs[v].idx, rs[v].kind));
+                if std::env::var("DDC_DIAG").is_ok() {
+                    eprintln!("DIAGE k={k} room {} rect={:?} n={} why={:?}", rs[v].idx, rs[v].rect, whyv[v].len(), whyv[v].iter().take(8).collect::<Vec<_>>());
+                }
                 unserved += 1;
             }
         }

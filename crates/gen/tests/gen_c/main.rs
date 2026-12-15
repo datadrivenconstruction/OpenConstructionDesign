@@ -14,3 +14,4 @@ mod services;
 mod structure;
 mod variants;
 mod water;
+mod zz_diag;
