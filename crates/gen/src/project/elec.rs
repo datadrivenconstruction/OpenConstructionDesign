@@ -993,26 +993,38 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
         let mut feed: Vec<Option<Feed>> = vec![None; rs.len()];
         let mut seen = vec![false; rs.len()];
         seen[board_room] = true;
-        // a room too narrow for its ring's margins takes its feed at the middle of its wall
-        // only: the parent keeps that spot free of its own tees
+        // a room whose wall leaves its feed a narrow stretch only (too narrow for its ring's
+        // margins): the parent keeps the middle of that stretch free of its own tees
         let near_c = d_spine() + ring_corner_leg(k, 0.0);
-        let narrow_spots = |u: usize, sp: Option<usize>, seen: &[bool]| -> Vec<(usize, usize, f64)> {
+        let narrow_spots = |u: usize, sp: Option<usize>, cu: f64, seen: &[bool]| -> Vec<(usize, usize, f64)> {
+            let (sm, step) = (rule("services.elec.spine_margin"), rule("services.elec.feed_step"));
             let mut out = vec![];
             for (v, rv) in rs.iter().enumerate() {
                 if v == u || seen[v] || !wired(rv.kind) || circulation(rv.kind) {
                     continue;
                 }
                 for pj in 0..4 {
+                    if sp.is_some_and(|sj| pj != sj && pj != (sj + 2) % 4) {
+                        continue;
+                    }
                     let a = &rs[u].sides[pj];
                     for b in &rv.sides {
-                        if a.horiz != b.horiz || (a.line - b.line).abs() > EPS || a.t.0 * b.t.0 + a.t.1 * b.t.1 > -0.5 || b.len - near_c >= near_c {
+                        if a.horiz != b.horiz || (a.line - b.line).abs() > EPS || a.t.0 * b.t.0 + a.t.1 * b.t.1 > -0.5 {
                             continue;
                         }
-                        let w = b.at(b.len / 2.0, 0.0);
-                        let sa = a.s_of(w);
-                        if sa <= 0.0 || sa >= a.len {
+                        let (blo, bhi) = (d_ring() + spacing(), b.len - d_ring() - spacing());
+                        if bhi >= blo {
                             continue;
                         }
+                        let (blo, bhi) = if b.len - near_c < near_c { (b.len / 2.0, b.len / 2.0) } else { (near_c, b.len - near_c) };
+                        let a_end = cu + ring_corner_leg(k, 0.0);
+                        let (alo, ahi) = if sp.is_some() { (sm, a.len - sm) } else { (a_end, a.len - a_end) };
+                        let (bs0, bs1) = (b.s_of(a.at(alo, 0.0)), b.s_of(a.at(ahi, 0.0)));
+                        let (lo, hi) = (bs0.min(bs1).max(blo), bs0.max(bs1).min(bhi));
+                        if hi < lo || hi - lo > 2.0 * step {
+                            continue;
+                        }
+                        let w = b.at((lo + hi) / 2.0, 0.0);
                         let j = sp.unwrap_or(pj);
                         out.push((v, j, rs[u].sides[j].s_of(w)));
                     }
@@ -1026,7 +1038,7 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
         let apt_has_hall = |a: u32| rs.iter().any(|r| r.owner == PRole::Apartment(a) && r.kind == RoomKind::Hall);
         // plans need the spine side: circulation children take theirs from the shared wall
         let mut plans: Vec<Option<Plan>> = vec![None; rs.len()];
-        resv[board_room] = narrow_spots(board_room, spine[board_room], &seen);
+        resv[board_room] = narrow_spots(board_room, spine[board_room], co[board_room], &seen);
         let mut board_marks = vec![(fb.j, fb.s), (fb.j, fb.s + riser_off)];
         board_marks.extend(resv[board_room].iter().map(|r| (r.1, r.2)));
         plans[board_room] = Some(plan(spec, p, k, &rs[board_room], f_rel, &fps[k], spine[board_room], &board_marks, &over[k]));
@@ -1166,7 +1178,7 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                     }
                     taken[u].push((f.pj, f.ps));
                     taken[v].push((f.cj, f.cs));
-                    resv[v] = narrow_spots(v, spine[v], &seen);
+                    resv[v] = narrow_spots(v, spine[v], co[v], &seen);
                     taken[v].extend(resv[v].iter().map(|r| (r.1, r.2)));
                     let pl = plan(spec, p, k, rv, f_rel, &fps[k], spine[v], &taken[v], &over[k]);
                     note(&pl, &mut taken[v]);
