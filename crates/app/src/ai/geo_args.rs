@@ -115,6 +115,7 @@ fn number(v: &J) -> Option<f64> {
     // num-lint: a model's argument text; either decimal mark is read
     v.as_f64().or_else(|| {
         v.as_str()
+            // num-lint: a model's argument text; either decimal mark is read
             .and_then(|s| s.trim().replace(',', ".").parse().ok())
     })
 }

@@ -1594,11 +1594,16 @@ mod tests {
         let src = include_str!("settings_win.rs");
         let body = src.split("mod tests {").next().unwrap_or("");
         let mut n = 0;
-        for line in body
-            .lines()
-            .filter(|l| l.starts_with("const ") && l.contains(": K = K("))
-        {
+        // a const may be wrapped over several lines: read it statement by statement
+        let consts = body.split(';').filter_map(|st| {
+            let i = st.rfind("const ")?;
+            let c = &st[i..];
+            (c.contains(": K = K(") && (i == 0 || st[..i].ends_with('\n')))
+                .then(|| c.split_whitespace().collect::<Vec<_>>().join(" "))
+        });
+        for line in consts {
             n += 1;
+            let line = line.as_str();
             let args = line.split("K(").nth(1).unwrap_or("");
             let keys: Vec<&str> = args.split('"').skip(1).step_by(2).collect();
             assert_eq!(keys.len(), 2, "{line}");

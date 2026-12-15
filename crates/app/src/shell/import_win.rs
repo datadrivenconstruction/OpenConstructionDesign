@@ -872,8 +872,13 @@ mod tests {
     fn chain<'s>(src: &'s str, key: &str) -> Option<&'s str> {
         let quoted = format!("\"{key}\"");
         let at = src.match_indices(&quoted).map(|(i, _)| i).find(|i| {
-            let from = i.saturating_sub(48);
-            src.get(from..*i).is_some_and(|b| b.contains("Dialog::"))
+            // 48 characters before the key, not counting the whitespace rustfmt adds
+            let from = i.saturating_sub(400);
+            src.get(from..*i).is_some_and(|b| {
+                let t: Vec<char> = b.chars().filter(|c| !c.is_whitespace()).collect();
+                let tail: String = t[t.len().saturating_sub(48)..].iter().collect();
+                tail.contains("Dialog::")
+            })
         })?;
         let rest = &src[at..];
         Some(&rest[..rest.find(".show(")?])
