@@ -24,6 +24,7 @@
  "click.f.thickness": "厚さ",
  "click.f.edges": "辺ごとの勾配",
  "click.f.location": "位置基準",
+ "click.f.host": "ホスト",
  "click.err.empty": "値を入力してください",
  "click.err.number": "数値ではありません",
  "click.err.slope": "勾配は0度より大きく90度未満です。切妻にするには空欄にします",

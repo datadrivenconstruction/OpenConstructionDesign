@@ -24,6 +24,7 @@
  "click.f.thickness": "السماكة",
  "click.f.edges": "الميل لكل حافة",
  "click.f.location": "خط الموضع",
+ "click.f.host": "المضيف",
  "click.err.empty": "اكتب قيمة",
  "click.err.number": "ليس رقمًا",
  "click.err.slope": "الميل أكبر من 0 وأقل من 90 درجة؛ اتركه فارغًا للجملون",

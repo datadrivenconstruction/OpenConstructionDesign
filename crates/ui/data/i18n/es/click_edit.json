@@ -24,6 +24,7 @@
  "click.f.thickness": "Espesor",
  "click.f.edges": "Pendiente por borde",
  "click.f.location": "Línea de ubicación",
+ "click.f.host": "Anfitrión",
  "click.err.empty": "Escriba un valor",
  "click.err.number": "No es un número",
  "click.err.slope": "Una pendiente es mayor que 0 y menor que 90 grados; déjela vacía para un hastial",

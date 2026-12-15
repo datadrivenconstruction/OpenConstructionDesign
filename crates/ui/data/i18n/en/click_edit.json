@@ -24,6 +24,7 @@
  "click.f.thickness": "Thickness",
  "click.f.edges": "Slope per edge",
  "click.f.location": "Location line",
+ "click.f.host": "Host",
  "click.err.empty": "Type a value",
  "click.err.number": "Not a number",
  "click.err.slope": "A slope is more than 0 and less than 90 degrees; leave it empty for a gable",

@@ -24,6 +24,7 @@
  "click.f.thickness": "Dicke",
  "click.f.edges": "Neigung je Kante",
  "click.f.location": "Bezugslinie",
+ "click.f.host": "Träger",
  "click.err.empty": "Wert eingeben",
  "click.err.number": "Keine Zahl",
  "click.err.slope": "Eine Neigung liegt über 0 und unter 90 Grad; leer lassen für einen Giebel",
