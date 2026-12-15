@@ -2098,8 +2098,7 @@ fn storey_with(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &
     }
     // on the ground floor each stair of a separated pair in a central core leaves the building
     // by a protected passage of its own to the facade, not through the corridor
-    // (with basements the stair goes on down in its own box, so the plan stays as it is)
-    if let Some(c) = central.filter(|c| k == 0 && spec.basements == 0 && (c.end.is_some() || c.stair2.is_some())) {
+    if let Some(c) = central.filter(|c| k == 0 && (c.end.is_some() || c.stair2.is_some())) {
         let cells: Vec<usize> = (0..c.cells.len()).filter(|&i| c.cells[i].2 == RoomKind::Stair).collect();
         let options = |i: usize| -> Vec<(Vec<P>, (P, P))> {
             let (x0, x1) = (c.cells[i].0, c.cells[i].1);
