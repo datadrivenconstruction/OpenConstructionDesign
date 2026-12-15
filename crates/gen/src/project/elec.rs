@@ -974,12 +974,43 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
         let mut feed: Vec<Option<Feed>> = vec![None; rs.len()];
         let mut seen = vec![false; rs.len()];
         seen[board_room] = true;
+        // a room too narrow for its ring's margins takes its feed at the middle of its wall
+        // only: the parent keeps that spot free of its own tees
+        let near_c = d_spine() + ring_corner_leg(k, 0.0);
+        let narrow_spots = |u: usize, sp: Option<usize>, seen: &[bool]| -> Vec<(usize, usize, f64)> {
+            let mut out = vec![];
+            for (v, rv) in rs.iter().enumerate() {
+                if v == u || seen[v] || !wired(rv.kind) || circulation(rv.kind) {
+                    continue;
+                }
+                for pj in 0..4 {
+                    let a = &rs[u].sides[pj];
+                    for b in &rv.sides {
+                        if a.horiz != b.horiz || (a.line - b.line).abs() > EPS || a.t.0 * b.t.0 + a.t.1 * b.t.1 > -0.5 || b.len - near_c >= near_c {
+                            continue;
+                        }
+                        let w = b.at(b.len / 2.0, 0.0);
+                        let sa = a.s_of(w);
+                        if sa <= 0.0 || sa >= a.len {
+                            continue;
+                        }
+                        let j = sp.unwrap_or(pj);
+                        out.push((v, j, rs[u].sides[j].s_of(w)));
+                    }
+                }
+            }
+            out
+        };
+        let mut resv: Vec<Vec<(usize, usize, f64)>> = vec![vec![]; rs.len()];
         let mut q = VecDeque::from([board_room]);
         let mut order = vec![];
         let apt_has_hall = |a: u32| rs.iter().any(|r| r.owner == PRole::Apartment(a) && r.kind == RoomKind::Hall);
         // plans need the spine side: circulation children take theirs from the shared wall
         let mut plans: Vec<Option<Plan>> = vec![None; rs.len()];
-        plans[board_room] = Some(plan(spec, p, k, &rs[board_room], f_rel, &fps[k], spine[board_room], &[(fb.j, fb.s), (fb.j, fb.s + riser_off)], &over[k]));
+        resv[board_room] = narrow_spots(board_room, spine[board_room], &seen);
+        let mut board_marks = vec![(fb.j, fb.s), (fb.j, fb.s + riser_off)];
+        board_marks.extend(resv[board_room].iter().map(|r| (r.1, r.2)));
+        plans[board_room] = Some(plan(spec, p, k, &rs[board_room], f_rel, &fps[k], spine[board_room], &board_marks, &over[k]));
         let mut taken: Vec<Vec<(usize, f64)>> = vec![vec![]; rs.len()];
         let note = |pl: &Plan, taken: &mut Vec<(usize, f64)>| {
             for d in &pl.devs {
@@ -994,6 +1025,7 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
         }
         taken[board_room].push((fb.j, fb.s));
         taken[board_room].push((fb.j, fb.s + riser_off));
+        taken[board_room].extend(resv[board_room].iter().map(|r| (r.1, r.2)));
         // a tee on a spine this far from its ends; candidate feed spots step this far from the middle
         let (spine_margin, feed_step) = (rule("services.elec.spine_margin"), rule("services.elec.feed_step"));
         while let Some(u) = q.pop_front() {
@@ -1095,7 +1127,9 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                             let dv = if v_spine.is_some() { d_spine() } else { co[v] };
                             let to = carrier_xy(rv, v_spine, carrier_at(rv, v_spine, cj, cs, dv), dv);
                             let probe = run_for(k, 0.0, vec![v3(from.0, from.1, z), v3(to.0, to.1, z)]);
-                            if !crowded(ru, spine[u], &taken[u], pj_c, ps) && space.fits(&probe, svc::gap()) {
+                            let mine = |t: &(usize, f64)| resv[u].iter().any(|r| r.0 == v && r.1 == t.0 && (r.2 - t.1).abs() < EPS);
+                            let others: Vec<(usize, f64)> = taken[u].iter().copied().filter(|t| !mine(t)).collect();
+                            if !crowded(ru, spine[u], &others, pj_c, ps) && space.fits(&probe, svc::gap()) {
                                 found = Some(Feed { parent: u, pj: pj_c, ps, cj, cs });
                                 break 'pair;
                             }
@@ -1113,6 +1147,8 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                     }
                     taken[u].push((f.pj, f.ps));
                     taken[v].push((f.cj, f.cs));
+                    resv[v] = narrow_spots(v, spine[v], &seen);
+                    taken[v].extend(resv[v].iter().map(|r| (r.1, r.2)));
                     let pl = plan(spec, p, k, rv, f_rel, &fps[k], spine[v], &taken[v], &over[k]);
                     note(&pl, &mut taken[v]);
                     plans[v] = Some(pl);
