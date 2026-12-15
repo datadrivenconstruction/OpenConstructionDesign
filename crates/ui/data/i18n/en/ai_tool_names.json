@@ -114,5 +114,21 @@
  "ai.tool.load_requirements": "Loading requirements",
  "ai.tool.load_tools": "Loading tools",
  "ai.tool.help": "Reading help",
- "ai.tool.undo_last": "Undoing the last change"
+ "ai.tool.undo_last": "Undoing the last change",
+ "ai.tool.elem_describe": "Describing an element",
+ "ai.tool.measure_list": "Looking at the measurements",
+ "ai.tool.measure_eval": "Evaluating a measurement",
+ "ai.tool.scope_get": "Reading the project scope",
+ "ai.tool.create_views": "Preparing views",
+ "ai.tool.replace_text": "Replacing text",
+ "ai.tool.elem_set": "Preparing element changes",
+ "ai.tool.elem_set_type": "Preparing a type change",
+ "ai.tool.edit_type": "Editing a type",
+ "ai.tool.edit_terrain": "Editing terrain",
+ "ai.tool.measure_save": "Saving a measurement",
+ "ai.tool.scope_set_intent": "Setting the project intent",
+ "ai.tool.scope_set_fact": "Recording a project fact",
+ "ai.tool.edit_mass": "Editing a mass",
+ "ai.tool.mass_to_family": "Turning a mass into a family",
+ "ai.tool.make_family": "Making a family"
 }

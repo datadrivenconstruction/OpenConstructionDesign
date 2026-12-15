@@ -563,7 +563,7 @@ pub fn call_as(
     }
     let run_cat = mep_cat_alias(id, args);
     let args = run_cat.as_ref().unwrap_or(args);
-    let spread = spread_shared(id, args).or_else(|| no_field_args(id, args));
+    let spread = spread_shared(id, args);
     let args = spread.as_ref().unwrap_or(args);
     let out = match gate_as(id, args, caller, mode_ceiling(cx.mode), images) {
         Ok(cmd) => ensure_coded(host.call(cmd.id(), args, cx)),
@@ -596,7 +596,7 @@ pub fn mep_cat_alias(id: &str, args: &J) -> Option<J> {
     Some(out)
 }
 
-/// A tool that takes no fields ignores what a model sends anyway (`params`, `input`): refusing
+/// For the chat: a tool that takes no fields ignores what a model sends anyway (`params`, `input`): refusing
 /// it only makes a weaker model repeat the call until the turn stops.
 pub fn no_field_args(id: &str, args: &J) -> Option<J> {
     let schema = (catalog::find(id)?.input)().to_json();

@@ -1600,6 +1600,8 @@ impl Conversation {
         if catalog::find(name).is_none() || !toolset::tool_on(name) {
             return self.unknown_tool(name, mode);
         }
+        // the direct callers (MCP, command line) keep the strict refusal of unknown fields
+        let args = registry::no_field_args(name, &args).unwrap_or(args);
         registry::call(host, name, &args, &cx, self.profile.images)
     }
 

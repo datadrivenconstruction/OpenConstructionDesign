@@ -114,5 +114,21 @@
  "ai.tool.load_requirements": "Lade Anforderungen",
  "ai.tool.load_tools": "Lade Werkzeuge",
  "ai.tool.help": "Lese die Hilfe",
- "ai.tool.undo_last": "Mache die letzte Änderung rückgängig"
+ "ai.tool.undo_last": "Mache die letzte Änderung rückgängig",
+ "ai.tool.elem_describe": "Beschreibe ein Element",
+ "ai.tool.measure_list": "Sehe die Messungen an",
+ "ai.tool.measure_eval": "Werte eine Messung aus",
+ "ai.tool.scope_get": "Lese den Projektumfang",
+ "ai.tool.create_views": "Bereite Ansichten vor",
+ "ai.tool.replace_text": "Ersetze Text",
+ "ai.tool.elem_set": "Bereite Elementänderungen vor",
+ "ai.tool.elem_set_type": "Bereite eine Typänderung vor",
+ "ai.tool.edit_type": "Bearbeite einen Typ",
+ "ai.tool.edit_terrain": "Bearbeite Gelände",
+ "ai.tool.measure_save": "Speichere eine Messung",
+ "ai.tool.scope_set_intent": "Lege die Projektabsicht fest",
+ "ai.tool.scope_set_fact": "Halte eine Projekttatsache fest",
+ "ai.tool.edit_mass": "Bearbeite eine Masse",
+ "ai.tool.mass_to_family": "Wandle eine Masse in eine Familie um",
+ "ai.tool.make_family": "Erstelle eine Familie"
 }

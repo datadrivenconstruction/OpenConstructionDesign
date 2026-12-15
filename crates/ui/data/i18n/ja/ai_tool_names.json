@@ -114,5 +114,21 @@
  "ai.tool.load_requirements": "要件を読み込み中",
  "ai.tool.load_tools": "ツールを読み込み中",
  "ai.tool.help": "ヘルプを確認中",
- "ai.tool.undo_last": "直前の変更を元に戻し中"
+ "ai.tool.undo_last": "直前の変更を元に戻し中",
+ "ai.tool.elem_describe": "要素を説明中",
+ "ai.tool.measure_list": "計測を確認中",
+ "ai.tool.measure_eval": "計測を評価中",
+ "ai.tool.scope_get": "プロジェクト範囲を確認中",
+ "ai.tool.create_views": "ビューを準備中",
+ "ai.tool.replace_text": "テキストを置換中",
+ "ai.tool.elem_set": "要素の変更を準備中",
+ "ai.tool.elem_set_type": "タイプの変更を準備中",
+ "ai.tool.edit_type": "タイプを編集中",
+ "ai.tool.edit_terrain": "地形を編集中",
+ "ai.tool.measure_save": "計測を保存中",
+ "ai.tool.scope_set_intent": "プロジェクトの意図を設定中",
+ "ai.tool.scope_set_fact": "プロジェクトの事実を記録中",
+ "ai.tool.edit_mass": "マスを編集中",
+ "ai.tool.mass_to_family": "マスをファミリに変換中",
+ "ai.tool.make_family": "ファミリを作成中"
 }

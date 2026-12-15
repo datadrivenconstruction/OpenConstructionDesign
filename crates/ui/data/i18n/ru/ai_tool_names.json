@@ -114,5 +114,21 @@
  "ai.tool.load_requirements": "Загружаю требования",
  "ai.tool.load_tools": "Загружаю инструменты",
  "ai.tool.help": "Читаю справку",
- "ai.tool.undo_last": "Отменяю последнее изменение"
+ "ai.tool.undo_last": "Отменяю последнее изменение",
+ "ai.tool.elem_describe": "Описываю элемент",
+ "ai.tool.measure_list": "Смотрю измерения",
+ "ai.tool.measure_eval": "Вычисляю измерение",
+ "ai.tool.scope_get": "Читаю рамки проекта",
+ "ai.tool.create_views": "Готовлю виды",
+ "ai.tool.replace_text": "Заменяю текст",
+ "ai.tool.elem_set": "Готовлю изменения элемента",
+ "ai.tool.elem_set_type": "Готовлю смену типа",
+ "ai.tool.edit_type": "Правлю тип",
+ "ai.tool.edit_terrain": "Правлю рельеф",
+ "ai.tool.measure_save": "Сохраняю измерение",
+ "ai.tool.scope_set_intent": "Задаю цель проекта",
+ "ai.tool.scope_set_fact": "Записываю факт проекта",
+ "ai.tool.edit_mass": "Правлю массу",
+ "ai.tool.mass_to_family": "Превращаю массу в семейство",
+ "ai.tool.make_family": "Создаю семейство"
 }
