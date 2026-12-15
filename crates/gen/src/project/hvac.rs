@@ -705,6 +705,13 @@ impl Pass {
     }
 }
 
+thread_local! { static HVD: std::cell::Cell<usize> = const { std::cell::Cell::new(0) }; }
+fn hvd(f: impl FnOnce() -> String) {
+    if HVD.with(|c| { let n = c.get(); c.set(n + 1); n < 150 }) {
+        eprintln!("HVDIAG {}", f());
+    }
+}
+
 struct Ctx<'a> {
     p: &'a GProject,
     floors: Vec<Option<Floor>>,
@@ -986,7 +993,10 @@ impl Ctx<'_> {
                             niches += 1;
                             self.niche_host(st, ring).ok_or(0usize)?
                         }
-                        None => return Err(0),
+                        None => {
+                            hvd(|| format!("noroom k={k} x={x:.2} side={side} ring={ring:?} niche={}", self.niche));
+                            return Err(0);
+                        }
                     },
                 };
                 pref = pref.max(rank);
@@ -1063,6 +1073,7 @@ impl Ctx<'_> {
                     qf = qf.max(fa);
                 }
                 if !main_fits(dn, qn, h) || !main_fits(dn, qf, h) {
+                    hvd(|| format!("split-nofit s={s} x={x:.2} side={side} qn={qn:.0} qf={qf:.0} h={h:.3} fmax={fmax:.0}"));
                     return Err(3);
                 }
                 let (cn, cf) = (main_size(dn, qn, h), main_size(dn, qf, h));
@@ -1091,6 +1102,10 @@ impl Ctx<'_> {
             ym[s] = match cands.iter().find(|y| clear(**y, need)) {
                 Some(y) => *y,
                 None => {
+                    hvd(|| format!(
+                        "clear s={s} x={x:.2} side={side} extra={extra:.2} yr={yr:.3} ring={ring:?} c={c:?} cands={cands:?} need={need:.3} turn={turn:?} shifts={:?} h={h:.3} fmax={fmax:.0} fits={} riser={:?} split={:?}",
+                        (0..self.floors.len()).map(|k| self.shift(k)).collect::<Vec<_>>(), main_fits(dn, fmax, h), self.riser_d, legs[s]
+                    ));
                     let Some((xa, need)) = turn else {
                         return Err(3);
                     };
@@ -1737,6 +1752,8 @@ pub(crate) fn ventilate(spec: &ProjectSpec, p: &mut GProject) -> Result<(), GenE
     }
     let tags = dedicated_tags();
     let mut why = vec![];
+    HVD.with(|c| c.set(0));
+    hvd(|| format!("vent h={:?} hmax={:.3} tags={}", p.storeys.iter().map(|s| s.height).collect::<Vec<_>>(), floors_h_max(p), !tags.is_empty()));
     if !tags.is_empty() && has_tagged(spec, p, tags) {
         // the general zones without the tagged rooms, then their own system under them; when
         // the second one has no room, the zones serve all, as without the rule
@@ -1828,6 +1845,7 @@ fn zoned(
     let n_min = need(grand, zone_cap).max(need(floor_max, main_cap)).max(1);
     // a finer split only narrows the zones round the same shafts
     let n_max = (rule("services.hvac.zones_max") as usize).min(n_min + 3).max(n_min);
+    hvd(|| format!("zoned grand={grand:.0} floor_max={floor_max:.0} main_cap={main_cap:.0} zone_cap={zone_cap:.0} n={n_min}..{n_max} h_max={h_max:.3}"));
     let demand: f64 = [0, 1].map(|s| floors.iter().flatten().map(|f| f.total[s]).sum::<f64>()).iter().sum();
     // rooms by their centre along the corridor, with the air they move
     let mut along: Vec<(f64, f64)> =
