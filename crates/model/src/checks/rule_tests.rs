@@ -399,6 +399,10 @@ fn a_pipe_through_a_wall_is_a_clash_with_a_fix() {
     assert!(found[0].elements.contains(&("mep_run".to_string(), pipe)));
     assert!(found[0].elements.contains(&("wall".to_string(), walls[0])));
     assert!(matches!(found[0].fix, Fix::Clash(_)));
+    assert_eq!(found[0].severity, Severity::Error);
+    let m = found[0].measure.unwrap();
+    assert_eq!(m.unit, "m", "a penetration is measured by its length, not a volume that prints as 0");
+    assert!(m.value > 0.05 && m.value > m.limit, "{m:?}");
     let before = hash(&b.m);
     b.m.apply_check_fix(&found[0].fix).unwrap();
     assert_ne!(hash(&b.m), before);
@@ -911,4 +915,15 @@ fn a_stair_under_an_uncut_floor_is_a_clash() {
     assert!(b.run("clashes").is_empty(), "{:?}", b.run("clashes"));
     b.m.move_elements(&[crate::Target::Stair(stair)], (0.0, 3.5)).unwrap();
     assert_eq!(b.run("clashes").len(), 1);
+}
+
+#[test]
+fn a_clash_that_only_touches_is_not_an_error() {
+    use super::rule_model::clash_grade;
+    let (sev, m) = clash_grade(0.0, [0.0, 0.0, 1.0], [0.0, 0.4, 1.0]);
+    assert_ne!(sev, Severity::Error);
+    assert_eq!((m.unit, m.value), ("m", 0.4));
+    let (sev, m) = clash_grade(6e-5, [0.0, 0.0, 0.99], [0.2, 0.02, 1.01]);
+    assert_eq!(sev, Severity::Error);
+    assert!((m.value - 0.2).abs() < 1e-12, "{m:?}");
 }
