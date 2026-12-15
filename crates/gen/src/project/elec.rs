@@ -1043,26 +1043,39 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                             (true, false) => (near, b.len - near),
                             (true, true) => (b.len / 2.0, b.len / 2.0),
                         };
-                        // candidates from the middle of the overlap outward
+                        // candidates from the middle of the overlap outward; where the parent's
+                        // tees crowd them all, a ring nearer the walls tees on beside them
                         let w0 = a.at(alo, 0.0);
                         let w1 = a.at(ahi, 0.0);
                         let (bs0, bs1) = (b.s_of(w0), b.s_of(w1));
-                        let lo = bs0.min(bs1).max(blo);
-                        let hi = bs0.max(bs1).min(bhi);
-                        if hi < lo {
-                            continue;
+                        let mut wins = vec![(blo, bhi)];
+                        if !child_spine && near < blo {
+                            wins.push((near, b.len - near));
                         }
-                        let mid = (lo + hi) / 2.0;
-                        let mut tries = vec![mid];
-                        let mut dd = feed_step;
-                        while mid - dd >= lo || mid + dd <= hi {
-                            if mid + dd <= hi {
-                                tries.push(mid + dd);
+                        let mut tries: Vec<f64> = vec![];
+                        for (blo, bhi) in wins {
+                            let lo = bs0.min(bs1).max(blo);
+                            let hi = bs0.max(bs1).min(bhi);
+                            if hi < lo {
+                                continue;
                             }
-                            if mid - dd >= lo {
-                                tries.push(mid - dd);
+                            let mid = (lo + hi) / 2.0;
+                            let mut more = vec![mid];
+                            let mut dd = feed_step;
+                            while mid - dd >= lo || mid + dd <= hi {
+                                if mid + dd <= hi {
+                                    more.push(mid + dd);
+                                }
+                                if mid - dd >= lo {
+                                    more.push(mid - dd);
+                                }
+                                dd += feed_step;
                             }
-                            dd += feed_step;
+                            for c in more {
+                                if !tries.iter().any(|t| (t - c).abs() < EPS) {
+                                    tries.push(c);
+                                }
+                            }
                         }
                         for cs in tries {
                             let w = b.at(cs, 0.0);
