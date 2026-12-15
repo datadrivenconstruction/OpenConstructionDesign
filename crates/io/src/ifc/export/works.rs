@@ -26,7 +26,9 @@ fn quantity(unit: &str, v: f64) -> (&'static str, f64) {
 
 fn qty(c: &mut Ctx, name: &str, unit: &str, v: f64) -> u32 {
     let (ent, v) = quantity(unit, v);
-    c.s.add(ent, &[text(name), s(NONE), s(NONE), real(v), s(NONE)])
+    // a count is a whole number in the schema
+    let value = if ent == "IFCQUANTITYCOUNT" { (v.round() as i64).to_string() } else { real(v) };
+    c.s.add(ent, &[text(name), s(NONE), s(NONE), value, s(NONE)])
 }
 
 /// Quantity of the variant for this instance; 0 when the formula does not evaluate.
@@ -46,7 +48,7 @@ pub(super) fn write(c: &mut Ctx, id: i64, ent: u32, recipes: &[Recipe], res: &Re
             "comp-cost",
             key,
             &rc.variant,
-            &[text(rc.status.name()), text(&works), s(".WORK."), s(NONE), list(&[q])],
+            &[text(rc.status.name()), text(&works), s(".NOTDEFINED."), s(NONE), list(&[q])],
         );
         let mut parts = vec![];
         for (j, x) in rc.resources.iter().enumerate() {
