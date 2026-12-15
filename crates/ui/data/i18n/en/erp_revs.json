@@ -51,5 +51,6 @@
  "erp_revs.cost.col.cost": "Δ cost",
  "erp_revs.cost.no_price": "no price",
  "erp_revs.cost.not_here": "The elements of this position are not in this model.",
- "erp_revs.cost.show_tip": "Selects the elements of the position and brings them into view."
+ "erp_revs.cost.show_tip": "Selects the elements of the position and brings them into view.",
+ "erp_revs.cost.variant": "Revision {n}: {after} ({delta} against this one)"
 }

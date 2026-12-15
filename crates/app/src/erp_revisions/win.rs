@@ -155,6 +155,19 @@ fn money(a: &EditorApp, v: &str, signed: bool) -> String {
     }
 }
 
+/// The estimate after each other revision already asked, beside this one: variants side by side.
+fn variants(ui: &mut Ui, a: &EditorApp, s: &State, this: &str, after: f64) {
+    let c = &a.sh.cat;
+    for r in s.revisions.iter().filter(|r| r.revision_id != this) {
+        let Some(Cost::Told(i)) = &r.cost else { continue };
+        let Some(t) = i.totals.as_ref().filter(|_| i.estimate) else { continue };
+        let diff = format!("{:.4}", dec(&t.after) - after);
+        let (n, total, diff) = (r.number.to_string(), money(a, &t.after, false), money(a, &diff, true));
+        let args = [("n", n.as_str()), ("after", total.as_str()), ("delta", diff.as_str())];
+        note(ui, a, &c.tf("erp_revs.cost.variant", &args));
+    }
+}
+
 /// What the revision does to the estimate in the ERP: totals, then the positions it touches.
 fn cost(ui: &mut Ui, a: &EditorApp, s: &State, cost: &Cost, acts: &mut Vec<Act>) {
     let (c, th) = (&a.sh.cat, &a.sh.theme);
@@ -179,6 +192,7 @@ fn cost(ui: &mut Ui, a: &EditorApp, s: &State, cost: &Cost, acts: &mut Vec<Act>)
         let text = c.tf("erp_revs.cost.unpriced", &[("n", n.as_str())]);
         say(ui, th, Role::Body, &text, Some(th.c("warning")));
     }
+    variants(ui, a, s, &i.revision_id, dec(&t.after));
     note(ui, a, &c.t("erp_revs.cost.hint"));
     let n = i.rows.len();
     if n == 0 {

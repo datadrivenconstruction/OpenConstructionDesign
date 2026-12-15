@@ -51,5 +51,6 @@
  "erp_revs.cost.col.cost": "Δ 金額",
  "erp_revs.cost.no_price": "単価なし",
  "erp_revs.cost.not_here": "この項目の要素はこのモデルにありません。",
- "erp_revs.cost.show_tip": "項目の要素を選択して表示します。"
+ "erp_revs.cost.show_tip": "項目の要素を選択して表示します。",
+ "erp_revs.cost.variant": "リビジョン {n}: {after}（これと比べて {delta}）"
 }

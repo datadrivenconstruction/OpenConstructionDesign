@@ -51,5 +51,6 @@
  "erp_revs.cost.col.cost": "Δ coste",
  "erp_revs.cost.no_price": "sin precio",
  "erp_revs.cost.not_here": "Los elementos de esta partida no están en este modelo.",
- "erp_revs.cost.show_tip": "Selecciona los elementos de la partida y los muestra."
+ "erp_revs.cost.show_tip": "Selecciona los elementos de la partida y los muestra.",
+ "erp_revs.cost.variant": "Revisión {n}: {after} ({delta} frente a esta)"
 }

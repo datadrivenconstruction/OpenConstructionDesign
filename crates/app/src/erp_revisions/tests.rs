@@ -744,6 +744,14 @@ fn the_estimate_change_is_shown_and_leads_to_its_elements() {
     assert!(has(&seen, &c.tf("erp_revs.cost.unpriced", &[("n", "1")])));
     assert!(has(&seen, &c.t("erp_revs.cost.no_price")) && has(&seen, "+56.00"));
     assert!(has(&seen, "330.001 Außenwände"));
+    // another revision already asked stands beside it as a variant
+    let mut other = priced(2, "Außenwände");
+    if let Some(fetch::Cost::Told(i)) = &mut other.cost {
+        i.totals.as_mut().unwrap().after = "1000.0000".into();
+    }
+    app.erp_revs.take_revisions(vec![priced(3, "Außenwände"), other]);
+    let v = c.tf("erp_revs.cost.variant", &[("n", "2"), ("after", "1,000.00"), ("delta", "\u{2212}135.50")]);
+    assert!(has(&painted(&mut app), &v));
     // the unpriced line names only an element that is gone
     app.erp_revs.cost_pick = Some(0);
     assert!(has(&painted(&mut app), &c.t("erp_revs.cost.not_here")));

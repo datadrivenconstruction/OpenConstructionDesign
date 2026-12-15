@@ -51,5 +51,6 @@
  "erp_revs.cost.col.cost": "Δ التكلفة",
  "erp_revs.cost.no_price": "بلا سعر",
  "erp_revs.cost.not_here": "عناصر هذا البند ليست في هذا النموذج.",
- "erp_revs.cost.show_tip": "يحدد عناصر البند ويعرضها."
+ "erp_revs.cost.show_tip": "يحدد عناصر البند ويعرضها.",
+ "erp_revs.cost.variant": "المراجعة {n}: {after} ({delta} مقارنة بهذه)"
 }
