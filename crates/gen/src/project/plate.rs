@@ -2109,6 +2109,7 @@ fn storey_with(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &
                 outs.len() <= 1 && holes.is_empty()
             })
         };
+        let mut why: Vec<String> = vec![];
         for cb in combos.iter().filter(|cb| !cb.is_empty() && splits.len() + cb.len() <= 30) {
             let mut all = segs.clone();
             let mut sp = splits.clone();
@@ -2123,11 +2124,16 @@ fn storey_with(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &
             let fl = Floor { region, id: id.clone(), ifront: ifront.clone(), rbs: &rbs, plan: &plan, core: Some((c, core_first)), seat: None, stores: stores.clone(), splits: sp, exits: cb.iter().map(|(q, _, r)| (q.clone(), *r)).collect() };
             let l2 = a2.label(|p| fl.cls(p));
             let out = |r: usize| chains(&a2, &l2).iter().any(|ch| ch.has(Some(Lab::Room(r)), None));
+            let fin = finish(sh, k, region, slab.clone(), &plan.units, core, &a2, &l2);
+            why.push(format!("[{:?} whole {} simple {} short {} out {} fin {:?}]", cb.iter().map(|x| (x.2, x.0[0], x.0[2])).collect::<Vec<_>>(), whole(&a2, &l2), corridors_simple(&a2, &l2), cut_short(&a2, &l2), cb.iter().all(|x| out(x.2)), fin.as_ref().err()));
             if whole(&a2, &l2) && corridors_simple(&a2, &l2) && !cut_short(&a2, &l2) && cb.iter().all(|x| out(x.2)) {
-                if let Ok(st) = finish(sh, k, region, slab.clone(), &plan.units, core, &a2, &l2) {
+                if let Ok(st) = fin {
                     return Ok(st);
                 }
             }
+        }
+        if plan.units.len() > 20 {
+            return Err(infeasible(format!("PROBE exits cells {:?} w {} d {} combos {}: {}", c.cells, c.w, c.d, combos.len(), why.join(" "))));
         }
     }
     finish(sh, k, region, slab, &plan.units, core, &ar, &labels)
