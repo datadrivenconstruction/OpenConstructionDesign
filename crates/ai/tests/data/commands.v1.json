@@ -14786,141 +14786,6 @@
     },
     {
       "destructive": true,
-      "id": "cut_geometry",
-      "input": {
-        "additionalProperties": false,
-        "properties": {
-          "cutter": {
-            "description": "The element that cuts, usually a void mass, mass:3",
-            "maxLength": 80,
-            "type": "string"
-          },
-          "target": {
-            "description": "The element that is cut, wall:5",
-            "maxLength": 80,
-            "type": "string"
-          },
-          "title": {
-            "description": "Item title, shown to the person",
-            "maxLength": 200,
-            "type": "string"
-          },
-          "why": {
-            "description": "One-sentence reason, for the history",
-            "maxLength": 300,
-            "type": "string"
-          }
-        },
-        "required": [
-          "title",
-          "cutter",
-          "target"
-        ],
-        "type": "object"
-      },
-      "kind": "edit",
-      "read_only": false,
-      "result": {
-        "oneOf": [
-          {
-            "properties": {
-              "changes": {
-                "properties": {
-                  "changed": {
-                    "minimum": 0,
-                    "type": "integer"
-                  },
-                  "created": {
-                    "minimum": 0,
-                    "type": "integer"
-                  },
-                  "deleted": {
-                    "minimum": 0,
-                    "type": "integer"
-                  }
-                },
-                "required": [
-                  "created",
-                  "changed",
-                  "deleted"
-                ],
-                "type": "object"
-              },
-              "created": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              "item": {
-                "minimum": 1,
-                "type": "integer"
-              },
-              "skipped": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              "untrusted": {
-                "const": "data"
-              }
-            },
-            "required": [
-              "untrusted",
-              "item",
-              "changes"
-            ],
-            "type": "object"
-          },
-          {
-            "properties": {
-              "code": {
-                "enum": [
-                  "unknown_command",
-                  "invalid_args",
-                  "not_allowed",
-                  "not_found",
-                  "no_effect",
-                  "conflict",
-                  "limit",
-                  "cancelled",
-                  "busy",
-                  "failed"
-                ]
-              },
-              "error": {
-                "type": "string"
-              },
-              "path": {
-                "type": "string"
-              },
-              "refs": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              "untrusted": {
-                "const": "data"
-              }
-            },
-            "required": [
-              "untrusted",
-              "error",
-              "code"
-            ],
-            "type": "object"
-          }
-        ]
-      },
-      "summary": "Plan: a cutter (usually a void mass) cuts the geometry of a target.",
-      "surface": "all",
-      "text": "api.cmd.cut_geometry",
-      "version": 1
-    },
-    {
-      "destructive": true,
       "id": "pin_elements",
       "input": {
         "additionalProperties": false,
@@ -17418,6 +17283,15 @@
             "maxLength": 80,
             "type": "string"
           },
+          "refs": {
+            "description": "lock only, instead of ref: up to 200 elements such as wall:5 whose project parameter name is locked or unlocked; already so: no_effect",
+            "items": {
+              "maxLength": 40,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
           "title": {
             "description": "Item title, shown to the person",
             "maxLength": 200,
@@ -17436,7 +17310,6 @@
         },
         "required": [
           "title",
-          "ref",
           "name"
         ],
         "type": "object"
@@ -17537,10 +17410,10 @@
           }
         ]
       },
-      "summary": "Plan: record where a value comes from: link, page, quote, confidence 0..1, attached document; clear removes it. Needs url, quote or attachment, or lock alone. In a family text use the source statement instead.",
+      "summary": "Plan: record where a value comes from: link, page, quote, confidence 0..1, attached document; clear removes it. Needs url, quote or attachment, or lock alone; lock with refs locks one parameter on many elements. In a family text use the source statement instead.",
       "surface": "all",
       "text": "api.cmd.set_value_source",
-      "version": 2
+      "version": 3
     },
     {
       "destructive": false,
@@ -26762,149 +26635,6 @@
       "summary": "Plan: a room separator, a line that closes a room where there is no wall; coordinates in metres on a level. The answer lists the level's separators.",
       "surface": "all",
       "text": "api.cmd.add_room_separator",
-      "version": 1
-    },
-    {
-      "destructive": true,
-      "id": "lock_param",
-      "input": {
-        "additionalProperties": false,
-        "properties": {
-          "lock": {
-            "description": "true locks (default), false unlocks",
-            "type": "boolean"
-          },
-          "param": {
-            "description": "The project parameter's exact name",
-            "maxLength": 80,
-            "type": "string"
-          },
-          "refs": {
-            "description": "Elements, such as wall:5, at most 200",
-            "items": {
-              "maxLength": 40,
-              "type": "string"
-            },
-            "maxItems": 200,
-            "type": "array"
-          },
-          "title": {
-            "description": "Item title, shown to the person",
-            "maxLength": 200,
-            "type": "string"
-          },
-          "why": {
-            "description": "One-sentence reason, for the history",
-            "maxLength": 300,
-            "type": "string"
-          }
-        },
-        "required": [
-          "title",
-          "refs",
-          "param"
-        ],
-        "type": "object"
-      },
-      "kind": "edit",
-      "read_only": false,
-      "result": {
-        "oneOf": [
-          {
-            "properties": {
-              "changes": {
-                "properties": {
-                  "changed": {
-                    "minimum": 0,
-                    "type": "integer"
-                  },
-                  "created": {
-                    "minimum": 0,
-                    "type": "integer"
-                  },
-                  "deleted": {
-                    "minimum": 0,
-                    "type": "integer"
-                  }
-                },
-                "required": [
-                  "created",
-                  "changed",
-                  "deleted"
-                ],
-                "type": "object"
-              },
-              "created": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              "item": {
-                "minimum": 1,
-                "type": "integer"
-              },
-              "skipped": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              "untrusted": {
-                "const": "data"
-              }
-            },
-            "required": [
-              "untrusted",
-              "item",
-              "changes"
-            ],
-            "type": "object"
-          },
-          {
-            "properties": {
-              "code": {
-                "enum": [
-                  "unknown_command",
-                  "invalid_args",
-                  "not_allowed",
-                  "not_found",
-                  "no_effect",
-                  "conflict",
-                  "limit",
-                  "cancelled",
-                  "busy",
-                  "failed"
-                ]
-              },
-              "error": {
-                "type": "string"
-              },
-              "path": {
-                "type": "string"
-              },
-              "refs": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              "untrusted": {
-                "const": "data"
-              }
-            },
-            "required": [
-              "untrusted",
-              "error",
-              "code"
-            ],
-            "type": "object"
-          }
-        ]
-      },
-      "summary": "Plan: lock or unlock one project parameter's value on elements; an assistant edit, import or mass edit of a locked value is refused and says so. Already so: no_effect.",
-      "surface": "all",
-      "text": "api.cmd.lock_param",
       "version": 1
     },
     {

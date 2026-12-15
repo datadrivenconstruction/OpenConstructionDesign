@@ -253,7 +253,7 @@ Every interactive command is one row below, with one of these kinds.
 | `mass.blend` | api | `ops_propose:geometry.mass` | mass tool; pick then commit |
 | `mass.chamfer` | api | `edit_mass:chamfer` | mass tool; pick then commit |
 | `mass.curtain_by_face` | api | `edit_mass:curtain` | mass tool; pick then commit |
-| `mass.cut` | api | `cut_geometry` | mass tool; pick then commit |
+| `mass.cut` | api | `join_geometry:cut` | mass tool; pick then commit |
 | `mass.draft` | api | `edit_mass:draft` | mass tool; draft angle on picked faces |
 | `mass.extrude` | api | `ops_propose:geometry.mass` | mass tool; pick then commit |
 | `mass.fillet` | api | `edit_mass:fillet` | mass tool; pick then commit |
@@ -345,7 +345,7 @@ Every interactive command is one row below, with one of these kinds.
 | `mod.copy_clip` | clipboard |  | alias edit.copy |
 | `mod.curtain_edit` | dialog |  | curtain panel editor window |
 | `mod.cut` | api | `delete_elements` | alias edit.cut |
-| `mod.cut_geom` | api | `cut_geometry` | alias mass.cut |
+| `mod.cut_geom` | api | `join_geometry:cut` | alias mass.cut |
 | `mod.delete` | api | `delete_elements` | delete selection |
 | `mod.demolish` | api | `demolish_elements` | mark selection demolished in view phase |
 | `mod.distribute` | api | `distribute_openings` | distribute openings along wall |
@@ -395,7 +395,7 @@ Every interactive command is one row below, with one of these kinds.
 | `panel.browser` | dialog |  | alias ui.panel.browser |
 | `panel.issues` | dialog |  | toggle issues panel |
 | `panel.properties` | dialog |  | alias ui.panel.props |
-| `props.param_lock` | api | `lock_param` | toggle parameter lock |
+| `props.param_lock` | api | `set_value_source:lock` | toggle parameter lock |
 | `props.verify_ai` | attest |  | mark AI-set values verified |
 | `sel.connected` | select |  | select connected walls |
 | `sel.invert` | select |  | invert selection |
