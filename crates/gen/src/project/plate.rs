@@ -1931,7 +1931,8 @@ fn storey_with(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &
             // slivers thinner than a store, left where the core nearly meets the corridor line,
             // stay corridor instead of making walls a few centimetres long
             for r in opened(&Region { outer, holes: vec![] }, STORE_W / 2.0) {
-                if footprint::region_area(&r) < STORE_AREA {
+                // a piece another store already holds would come out empty
+                if footprint::region_area(&r) < STORE_AREA || stores.iter().any(|(ring, _): &(Vec<P>, usize)| crate::check::inside(ring, footprint::centroid(&r.outer))) {
                     continue;
                 }
                 let u = plan.add(public(RoomKind::Storage, names::kind_name(RoomKind::Storage, spec.lang).to_string(), None));
@@ -2077,7 +2078,8 @@ fn storey_with(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &
     }
     // on the ground floor each stair of a separated pair in a central core leaves the building
     // by a protected passage of its own to the facade, not through the corridor
-    if let Some(c) = central.filter(|c| k == 0 && (c.end.is_some() || c.stair2.is_some())) {
+    // (with basements the stair goes on down in its own box, so the plan stays as it is)
+    if let Some(c) = central.filter(|c| k == 0 && spec.basements == 0 && (c.end.is_some() || c.stair2.is_some())) {
         let cells: Vec<usize> = (0..c.cells.len()).filter(|&i| c.cells[i].2 == RoomKind::Stair).collect();
         let options = |i: usize| -> Vec<(Vec<P>, (P, P))> {
             let (x0, x1) = (c.cells[i].0, c.cells[i].1);
@@ -2122,8 +2124,9 @@ fn storey_with(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &
             let l2 = a2.label(|p| fl.cls(p));
             let out = |r: usize| chains(&a2, &l2).iter().any(|ch| ch.has(Some(Lab::Room(r)), None));
             if whole(&a2, &l2) && corridors_simple(&a2, &l2) && !cut_short(&a2, &l2) && cb.iter().all(|x| out(x.2)) {
-                (ar, labels) = (a2, l2);
-                break;
+                if let Ok(st) = finish(sh, k, region, slab.clone(), &plan.units, core, &a2, &l2) {
+                    return Ok(st);
+                }
             }
         }
     }
