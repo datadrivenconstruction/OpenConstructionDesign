@@ -4925,17 +4925,24 @@ fn ribbon_mirrors_in_arabic() {
                         if (c.center().x < wm.center().x) != rtl {
                             bad.push(format!("{tag}: wall arrow {c:?}, main {wm:?}"));
                         }
-                    // a large split button: the arrow sits after the second caption line
-                    } else if let Some(c) = wc.filter(|c| wm.expand(1.0).contains_rect(*c) && (c.center().x - wm.center().x).abs() > 1.0) {
-                        arrows += usize::from(rtl);
-                        if (c.center().x < wm.center().x) != rtl {
-                            bad.push(format!("{tag}: wall arrow {c:?}, large main {wm:?}"));
-                        }
                     }
                 }
                 // a narrow band folds Build into its drop-down: the tab order above still holds
                 _ if w < 1920.0 => {}
                 _ => bad.push(format!("{tag}: no wall or room button")),
+            }
+            // a large split button: its arrow sits after the second caption line, so a caption of
+            // two lines puts it on the reading side's end; a one-line caption centres it
+            let tip = format!(" - {}", r.cat.t("ribbon.split_tip"));
+            for c in p.controls.iter().filter(|c| c.rect.top() >= ddc_ui::theme::ribbon::TAB_H && c.label.ends_with(&tip)) {
+                let full = c.label.trim_end_matches(&tip);
+                let Some((m, _)) = band_button(&p, full) else { continue };
+                if m.expand(1.0).contains_rect(c.rect) && (c.rect.center().x - m.center().x).abs() > 1.0 {
+                    arrows += usize::from(rtl);
+                    if (c.rect.center().x < m.center().x) != rtl {
+                        bad.push(format!("{tag}: {full} arrow {:?}, large main {m:?}", c.rect));
+                    }
+                }
             }
         }
     }
