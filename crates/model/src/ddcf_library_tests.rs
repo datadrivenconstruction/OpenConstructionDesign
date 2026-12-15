@@ -213,6 +213,50 @@ fn library_rights_and_recipes_are_valid() {
     }
 }
 
+/// F2: geometry, parameters and formulas of every built-in family pass the CI validator, and
+/// with `OCD_WORK_IDS` (the works DB `ids/work_ids.csv`) every recipe work id exists there.
+#[test]
+fn library_passes_the_validator_and_names_existing_works() {
+    use ddc_geom::component::recipe::unknown_work_ids;
+    use ddc_geom::component::validate::{validate, Limits};
+    let ids: Option<HashSet<String>> = std::env::var("OCD_WORK_IDS").ok().map(|p| {
+        let t = std::fs::read_to_string(&p).unwrap_or_else(|e| panic!("{p}: {e}"));
+        t.lines()
+            .skip(1)
+            .filter(|l| l.ends_with(",active"))
+            .flat_map(|l| {
+                let c: Vec<&str> = l.split(',').collect();
+                [c[1].to_string(), format!("cwicr:{}", c[2])]
+            })
+            .collect()
+    });
+    let mut bad = Vec::new();
+    for s in library_sources() {
+        let f = Family::parse(s).unwrap();
+        let rep = validate(s, &Limits::default());
+        for fd in rep.findings.iter().filter(|x| x.severity == ddc_geom::component::validate::Severity::Error) {
+            bad.push(format!("{}: {} {}", f.name, fd.code, fd.msg));
+        }
+        if let Some(ids) = &ids {
+            bad.extend(unknown_work_ids(&f, &|w| ids.contains(w)).into_iter().map(|w| format!("{}: {w}", f.name)));
+        }
+    }
+    assert!(bad.is_empty(), "{} problems:\n{}", bad.len(), bad.join("\n"));
+}
+
+/// A family with an unknown work id or a non-IFC class is refused.
+#[test]
+fn library_check_catches_unknown_work_and_bad_ifc_class() {
+    use ddc_geom::component::recipe::{audit, unknown_work_ids};
+    let src = library_sources().into_iter().find(|s| s.contains("\nwork ")).unwrap();
+    let f = Family::parse(src).unwrap();
+    assert!(unknown_work_ids(&f, &|_| true).is_empty());
+    assert!(!unknown_work_ids(&f, &|_| false).is_empty());
+    let mut g = f.clone();
+    g.ifc.0 = "Wall".into();
+    assert!(audit(&g).join(";").contains("not an Ifc entity"));
+}
+
 /// A family with the wrong licence or without provenance is refused by the same check.
 #[test]
 fn library_audit_catches_a_bare_family() {

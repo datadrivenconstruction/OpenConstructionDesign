@@ -221,6 +221,10 @@ pub fn audit(f: &super::Family) -> Vec<String> {
     if m.provenance.as_deref().is_none_or(|p| p.trim().is_empty()) {
         out.push("no provenance".to_string());
     }
+    let class = &f.ifc.0;
+    if !(class.starts_with("Ifc") && class.len() > 3 && class.bytes().all(|b| b.is_ascii_alphanumeric())) {
+        out.push(format!("IFC class '{class}' is not an Ifc entity name"));
+    }
     for p in &f.params {
         if priced(&p.name) {
             out.push(format!("param '{}' looks like a price; prices stay out of the file", p.name));
@@ -250,6 +254,18 @@ pub fn audit(f: &super::Family) -> Vec<String> {
         }
         if money(v) || r.works.iter().any(|w| money(&w.id)) || r.resources.iter().any(|x| money(&x.id)) {
             out.push(format!("recipe '{v}' names a price"));
+        }
+    }
+    out
+}
+
+/// Work ids of the recipes that `known` does not accept (`cwicr:<rate_code>` or
+/// `<source>.<6 digits>`); resources are not works and stay out.
+pub fn unknown_work_ids(f: &super::Family, known: &dyn Fn(&str) -> bool) -> Vec<String> {
+    let mut out = vec![];
+    for r in &f.recipes {
+        for w in r.works.iter().filter(|w| !known(&w.id)) {
+            out.push(format!("recipe '{}': unknown work id {}", r.variant, w.id));
         }
     }
     out
