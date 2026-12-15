@@ -19,6 +19,12 @@ thread_local! {
     static MASSES: Cell<bool> = const { Cell::new(false) };
     /// Bodies with an exact form written as triangles in this export.
     static FLATTENED: Cell<usize> = const { Cell::new(0) };
+    /// The export targets IFC2X3, which has no cost data of this shape.
+    static LEGACY: Cell<bool> = const { Cell::new(false) };
+}
+
+pub(super) fn legacy() -> bool {
+    LEGACY.with(Cell::get)
 }
 
 /// Runs an export under `opts`: exact bodies off for IFC2X3 or on request, mass forms on
@@ -28,11 +34,13 @@ pub(super) fn with_options<R>(
     f: impl FnOnce() -> Result<R, String>,
 ) -> Result<(R, Option<String>), String> {
     let legacy = opts.schema == IfcSchema::Ifc2x3;
+    let old_l = LEGACY.with(|l| l.replace(legacy));
     let old_m = MASSES.with(|m| m.replace(opts.mass_forms));
     let old_n = FLATTENED.with(|n| n.replace(0));
     let out = solids::sweep::tessellated(legacy || opts.tessellate, f);
     let n = FLATTENED.with(|c| c.replace(old_n));
     MASSES.with(|m| m.set(old_m));
+    LEGACY.with(|l| l.set(old_l));
     let why = if legacy {
         "IFC2X3 has no exact form for them"
     } else {

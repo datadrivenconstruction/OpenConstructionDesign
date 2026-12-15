@@ -47,6 +47,9 @@ mod structure;
 mod topo;
 mod units;
 mod userprops;
+mod works;
+#[cfg(test)]
+mod works_tests;
 
 const NONE: &str = "$";
 /// Opening body overshoots both wall faces so boolean cuts are not coplanar.
@@ -1665,6 +1668,9 @@ fn components(
             w.id,
             &[list(&[ent]), r(set)],
         );
+        if !adv::legacy() {
+            works::write(c, w.id, ent, &fam.recipes, &res);
+        }
         if plant {
             // what a landscape take-off asks of a tree
             let mut pl: Vec<(&str, String)> = vec![("Species", label(&w.tname))];
