@@ -209,6 +209,8 @@ pub enum ToolAct {
     ElemSet { table: &'static str, id: i64, name: String, value: String, scope: ddc_model::TypeScope },
     /// Another type for one element, or with `new_name` a copy of its type for it alone.
     ElemType { table: &'static str, id: i64, to: Option<i64>, new_name: Option<String> },
+    /// A component or door/window fill put on a library family that is loaded in the same step.
+    FamilySwap { table: &'static str, id: i64, family: String },
     /// A type or an MEP system edited through `elem::type_edit` (the type dialog's path).
     TypeEdit { target: crate::elem::type_edit::Target, edit: crate::elem::type_edit::TypeEdit },
     /// Instance b moved so its connector meets the one of a (component, connector name).
@@ -309,6 +311,7 @@ pub enum ToolStep {
     ElemCreate { table: &'static str, items: Vec<serde_json::Map<String, serde_json::Value>> },
     ElemSet { table: &'static str, id: i64, name: String, value: String, scope: ddc_model::TypeScope },
     ElemType { table: &'static str, id: i64, to: Option<i64>, new_name: Option<String> },
+    FamilySwap { table: &'static str, id: i64, family: String },
     /// A family parameter of component `inst`, written as the Properties panel writes it.
     FamParam { inst: i64, fid: i64, name: String, text: String },
     TypeEdit(crate::elem::type_edit::Checked),
@@ -1012,6 +1015,18 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             }
             Ok(vec![])
         }
+        ToolStep::FamilySwap { table, id, family } => {
+            let comp = crate::editor::family_swap::comp_of(m, table, *id)
+                .ok_or_else(|| Error::Invalid(format!("{table}:{id} has no family to swap")))?;
+            let fam = match m.family_id(family)? {
+                Some(f) => f,
+                None => m.load_library_family(family)?,
+            };
+            match m.swap_family(&[comp], fam)? {
+                0 => Err(Error::Invalid(format!("already of family {family}"))),
+                _ => Ok(vec![]),
+            }
+        }
         ToolStep::TypeEdit(checked) => {
             let d = crate::elem::type_edit::apply(m, checked)?;
             Ok(match d.target {
@@ -1637,6 +1652,10 @@ pub fn compile_tool(
         ToolAct::ElemType { table, id, to, new_name } => {
             cx.declared.insert((table.to_string(), *id));
             ToolStep::ElemType { table: *table, id: *id, to: *to, new_name: new_name.clone() }
+        }
+        ToolAct::FamilySwap { table, id, family } => {
+            cx.declared.insert((table.to_string(), *id));
+            ToolStep::FamilySwap { table: *table, id: *id, family: family.clone() }
         }
         ToolAct::Georef(e) => ToolStep::Georef(e.clone()),
         ToolAct::LengthUnit(u) => ToolStep::LengthUnit(u.clone()),

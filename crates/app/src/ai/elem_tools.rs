@@ -239,12 +239,27 @@ pub fn elem_set_type(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
         (Some(_), Some(_)) => return Err("give type or new_type_name, not both".into()),
         (None, None) => return Err("give type (name or id from elem_describe) or new_type_name".into()),
         (None, Some(_)) => None,
-        (Some(t), None) => {
+        (Some(t), None) => match c.ed.model.resolve_elem_type(f.table, id, t) {
             // the hand command resolves a name with the same function
-            Some(c.ed.model.resolve_elem_type(f.table, id, t).map_err(|e| e.to_string())?)
-        }
+            Ok(ty) => Some(ty),
+            Err(e) => match library_family(c, f.table, id, t) {
+                Some(family) => {
+                    return add_op(c, a, cx, PlanOp::Tool(ToolAct::FamilySwap { table: f.table, id, family }));
+                }
+                None => return Err(e.to_string()),
+            },
+        },
     };
     add_op(c, a, cx, PlanOp::Tool(ToolAct::ElemType { table: f.table, id, to, new_name }))
+}
+
+/// The library family named `name` (not loaded yet) that `table:id` may swap to, as the
+/// Properties row "Family" offers it.
+fn library_family(c: &Core, table: &str, id: i64, name: &str) -> Option<String> {
+    let m = &c.ed.model;
+    let comp = crate::editor::family_swap::comp_of(m, table, id)?;
+    let want = name.trim();
+    m.swap_family_choices(comp).ok()?.into_iter().find(|(n, loaded)| !*loaded && n.eq_ignore_ascii_case(want)).map(|h| h.0)
 }
 
 /// `Top z[1]`: argument 1 of clause `z` of the solid `Top`.

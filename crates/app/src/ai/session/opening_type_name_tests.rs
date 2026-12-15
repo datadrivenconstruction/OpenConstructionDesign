@@ -122,3 +122,23 @@ fn a_door_and_a_component_swap_to_a_loaded_family_by_its_name() {
     assert!(m.comp_types(table).unwrap().iter().any(|t| t.0 == s.ctype), "now a table");
     assert_eq!((s.at.0, s.at.1), (2.0, 3.0));
 }
+
+#[test]
+fn a_component_swaps_to_a_library_family_that_is_loaded_on_the_way() {
+    let (mut ed, ..) = setup_ed();
+    let chair = ed.model.load_library_family("Chair").unwrap();
+    let ct = ed.model.comp_types(chair).unwrap()[0].0;
+    let c = ed.model.add_component(&ddc_model::CompSpec::at(ed.level, ct, 2.0, 3.0)).unwrap();
+    ed.reload().unwrap();
+    assert_eq!(ed.model.family_id("Table").unwrap(), None, "not loaded yet");
+    let mut r = PureRun::of_editor(&ed, "family_swap_library");
+    let o = r.call("elem_set_type", &json!({"title": "t", "ref": format!("comp:{c}"), "type": "table"}));
+    assert!(!o.is_error, "{}", o.text);
+    let m = &r.core_mut().ed.model;
+    let table = m.family_id("Table").unwrap().expect("loaded by the swap");
+    let s = m.component(c).unwrap();
+    assert!(m.comp_types(table).unwrap().iter().any(|t| t.0 == s.ctype), "now a table");
+    assert_eq!((s.at.0, s.at.1), (2.0, 3.0));
+    let o = r.call("elem_set_type", &json!({"title": "t", "ref": format!("comp:{c}"), "type": "No Such Family"}));
+    assert!(o.is_error, "an unknown name still refuses: {}", o.text);
+}
