@@ -1115,7 +1115,14 @@ fn roof_form_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
     }
     match t.trim().to_lowercase().as_str() {
         "custom" => Ok(()),
-        _ => roof_form_apply(m, id, word(t, &Preset::ALL, Preset::name)?),
+        _ => {
+            let p = word(t, &Preset::ALL, Preset::name)?;
+            // Typing the form the roof has is no change and no undo step.
+            if roof_form_is_current(m, id, p) {
+                return Ok(());
+            }
+            roof_form_apply(m, id, p)
+        }
     }
 }
 
