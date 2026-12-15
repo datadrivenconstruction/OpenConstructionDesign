@@ -1172,7 +1172,7 @@ fn ids_where(db: &Connection, t: &str, idc: &str, col: &str, v: i64) -> Result<V
 pub(crate) const THIS_MODEL: &str = "this-model";
 
 /// Whether `clip` was taken from the model of `db`.
-fn same_project(db: &Connection, clip: &Clip) -> Result<bool, Error> {
+pub(crate) fn same_project(db: &Connection, clip: &Clip) -> Result<bool, Error> {
     Ok(clip.project == THIS_MODEL || clip.project == project_token(db)?)
 }
 

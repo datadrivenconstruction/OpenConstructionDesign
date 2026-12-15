@@ -18,6 +18,7 @@
  "cmd.arch.roof_taper": "Sužena toplinska izolacija",
  "roof_edge.done": "Gotovo",
  "roof_edge.failed": "Nije moguće primijeniti",
+ "roof_edge.preset_same": "Krov već ima ovaj oblik",
  "roof_edge.need_roof": "Odaberite krov ili ga stvorite na ovoj razini",
  "roof_edge.need_slab": "Odaberite ploču",
  "roof_edge.need_walls": "Odaberite zidove redom duž trase",

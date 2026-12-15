@@ -18,6 +18,7 @@
  "cmd.arch.roof_taper": "Isolamento com caimento",
  "roof_edge.done": "Concluído",
  "roof_edge.failed": "Não foi possível aplicar",
+ "roof_edge.preset_same": "O telhado já tem esse formato",
  "roof_edge.need_roof": "Selecione uma cobertura ou crie uma neste nível",
  "roof_edge.need_slab": "Selecione uma laje",
  "roof_edge.need_walls": "Selecione as paredes em sequência ao longo do trecho",

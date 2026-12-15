@@ -20,7 +20,7 @@ use serde_json::{json, Value as J};
 const DEFAULT_VARIANTS: u64 = 3;
 const STOREY: f64 = 3.0;
 
-pub const HANDLERS: [(&str, Handler); 92] = [
+pub const HANDLERS: [(&str, Handler); 98] = [
     ("define_family", define_family),
     ("create_geometry", create_geometry),
     ("run_script", super::script_tools::run_script),
@@ -40,6 +40,11 @@ pub const HANDLERS: [(&str, Handler); 92] = [
     ("align_line", super::modify_cmds::align_line),
     ("distribute_openings", super::modify_cmds::distribute_openings),
     ("pin_elements", super::modify_cmds::pin_elements),
+    ("add_dims", super::draft_cmds::add_dims),
+    ("add_annotation", super::draft_cmds::add_annotation),
+    ("match_properties", super::draft_cmds::match_properties),
+    ("paste_elements", super::draft_cmds::paste_elements),
+    ("cut_geometry", super::draft_cmds::cut_geometry),
     ("flip_openings", super::modify_cmds::flip_openings),
     ("demolish_elements", super::modify_cmds::demolish_elements),
     ("join_elements", super::modify_cmds::join_elements),
@@ -73,6 +78,7 @@ pub const HANDLERS: [(&str, Handler); 92] = [
     ("annotate_plans", super::modify_cmds::annotate_plans),
     ("add_revision_cloud", super::modify_cmds::add_revision_cloud),
     ("room_loads", super::modify_cmds::room_loads),
+    ("place_foundation", super::build_tools::place_foundation),
     ("create_terrain", super::modify_cmds::create_terrain),
     (ddc_ai::catalog::EDIT_TERRAIN, super::terrain_cmds::edit_terrain),
     ("set_material", super::modify_cmds::set_material),

@@ -26,6 +26,12 @@ const ELSEWHERE: &[(&str, &str)] = &[
     ("rename_view", "e2e_ai_modify"),
     ("convert_meshes", "e2e_ai_modify"),
     ("repeat_storey", "e2e_ai_modify"),
+    ("add_room_separator", "e2e_ai_cover_tools"),
+    ("lock_param", "e2e_ai_cover_tools"),
+    ("verify_values", "e2e_ai_cover_tools"),
+    ("add_railing", "e2e_ai_cover_tools"),
+    ("add_ramp", "e2e_ai_cover_tools"),
+    ("edit_phases", "e2e_ai_cover_tools"),
     ("revise_project", "e2e_ai_project"),
     ("generate_block", "e2e_ai_block"),
     ("run_generator", "e2e_ai_create"),
@@ -58,6 +64,11 @@ const ELSEWHERE: &[(&str, &str)] = &[
     ("plan_from_image", "e2e_ai_scenarios: needs an attached picture of the chat"),
     ("undo_step", "e2e_ai_mcp: needs an applied step of the chat"),
     ("redo_step", "e2e_ai_mcp: needs an undone step of the chat"),
+    ("add_annotation", "e2e_ai_draft"),
+    ("cut_geometry", "e2e_ai_draft"),
+    ("match_properties", "e2e_ai_draft"),
+    ("paste_elements", "e2e_ai_draft"),
+    ("place_foundation", "e2e_ai_build"),
 ];
 
 struct Case {

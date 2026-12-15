@@ -18,6 +18,7 @@
  "cmd.arch.roof_taper": "Lớp cách nhiệt vát",
  "roof_edge.done": "Xong",
  "roof_edge.failed": "Không thể áp dụng",
+ "roof_edge.preset_same": "Mái đã có hình dạng này",
  "roof_edge.need_roof": "Chọn một mái hoặc tạo mái trên tầng này",
  "roof_edge.need_slab": "Chọn một sàn",
  "roof_edge.need_walls": "Chọn các tường theo thứ tự dọc theo đoạn",

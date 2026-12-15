@@ -18,6 +18,7 @@
  "cmd.arch.roof_taper": "Avfasad isolering",
  "roof_edge.done": "Klart",
  "roof_edge.failed": "Kunde inte tillämpas",
+ "roof_edge.preset_same": "Taket har redan den här formen",
  "roof_edge.need_roof": "Välj ett tak eller skapa ett på den här nivån",
  "roof_edge.need_slab": "Välj ett golv",
  "roof_edge.need_walls": "Välj väggar i ordning längs loppet",

@@ -18,6 +18,7 @@
  "cmd.arch.roof_taper": "בידוד מדורג",
  "roof_edge.done": "בוצע",
  "roof_edge.failed": "לא ניתן להחיל",
+ "roof_edge.preset_same": "לגג כבר יש צורה זו",
  "roof_edge.need_roof": "בחרו גג או צרו אחד בקומה זו",
  "roof_edge.need_slab": "בחרו רצפה",
  "roof_edge.need_walls": "בחרו קירות לפי הסדר לאורך המסלול",

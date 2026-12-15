@@ -18,6 +18,7 @@
  "cmd.arch.roof_taper": "Kiilja soojustus",
  "roof_edge.done": "Valmis",
  "roof_edge.failed": "Ei õnnestunud rakendada",
+ "roof_edge.preset_same": "Katusel on juba see kuju",
  "roof_edge.need_roof": "Vali katus või loo see sellel korrusel",
  "roof_edge.need_slab": "Vali põrand",
  "roof_edge.need_walls": "Vali seinad järjestuses mööda jooksu",

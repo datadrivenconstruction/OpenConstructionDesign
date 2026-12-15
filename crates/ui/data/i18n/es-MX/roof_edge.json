@@ -18,6 +18,7 @@
  "cmd.arch.roof_taper": "Aislamiento con pendiente",
  "roof_edge.done": "Hecho",
  "roof_edge.failed": "No se ha podido aplicar",
+ "roof_edge.preset_same": "La cubierta ya tiene esta forma",
  "roof_edge.need_roof": "Seleccione una cubierta o cree una en este nivel",
  "roof_edge.need_slab": "Seleccione un forjado",
  "roof_edge.need_walls": "Seleccione los muros en orden a lo largo del tramo",

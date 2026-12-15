@@ -982,6 +982,91 @@ fn repeat_storey() -> Schema {
     ])
 }
 
+fn level_field() -> Schema {
+    opt(desc("Level id (level:3) or exact name; default the current level", str_max(80)))
+}
+
+fn add_dims() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("mode", desc("linear: a chain through refs; angular: between two wall axes; radial: radius of an arc wall; auto: every wall of the level, or only the given walls; chain: exterior chain along the given walls", enum_(&["linear", "angular", "radial", "auto", "chain"]))),
+        ("level", level_field()),
+        ("refs", opt(desc("linear: 2 to 50 references in order, each [x, y] in metres or {wall: wall:3, end: start|end, face: axis|left|right (default axis)}", arr_max(one_of(vec![arr_max(num(), 2), map()]), 50)))),
+        ("at", opt(xy("linear: [x, y] in metres the dimension line passes through; its side and distance follow from it"))),
+        ("walls", opt(desc("angular: 2 walls; radial: 1 arc wall; chain: 1 or more; auto: optional, wall:3 each", arr_max(str_max(80), 500)))),
+    ])
+}
+
+fn add_annotation() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("kind", desc("text: a note; leader: a note with a line to a point; region: a filled area; spot_elevation or spot_coordinate: a mark at a point with its label elsewhere", enum_(&["text", "leader", "region", "spot_elevation", "spot_coordinate"]))),
+        ("level", level_field()),
+        ("text", opt(desc("text, leader: the note, up to 2000 characters; lines split at \\n", str_max(2000)))),
+        ("at", opt(xy("text, leader: where the note stands [x, y] metres; spot: the measured point"))),
+        ("to", opt(xy("leader: the point the line ends on [x, y] metres"))),
+        ("elbow", opt(xy("leader: optional bend [x, y] metres"))),
+        ("label_at", opt(xy("spot: where the label stands [x, y] metres"))),
+        ("head", opt(desc("text, leader: end of the leader line", enum_(&["arrow", "dot", "tick", "none"])))),
+        ("align", opt(desc("text, leader: alignment at the point", enum_(&["left", "center", "right"])))),
+        ("rotation", opt(desc("text, leader: degrees counter-clockwise", num()))),
+        ("ring", opt(desc("region: 3 or more corners [x, y] in metres", arr_max(arr_max(num(), 2), 500)))),
+        ("fill", opt(desc("region: fill (default solid)", enum_(&["solid", "mask", "hatch"])))),
+        ("gray", opt(desc("region solid: 0 black to 255 white (default 128)", int_range(0, 255)))),
+        ("angle", opt(desc("region hatch: degrees (default 45)", num()))),
+        ("spacing_mm", opt(desc("region hatch: distance between lines, millimetres on the sheet (default 2)", num()))),
+        ("boundary", opt(desc("region: draw its outline (default true)", bool_()))),
+    ])
+}
+
+fn match_properties() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("sample", desc("The element whose type and parameters are copied, wall:3", str_max(80))),
+        ("target", target()),
+    ])
+}
+
+fn paste_elements() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("target", target()),
+        ("level", level_field()),
+        ("levels", opt(desc("Paste onto these levels in the same position (level:3 or names); the source level is left out. A floor onto the levels above it", arr_max(str_max(80), 200)))),
+        ("by", opt(xy("Offset [dx, dy] in metres on the source level; omit both levels and by to paste in the same position"))),
+    ])
+}
+
+fn cut_geometry() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("cutter", desc("The element that cuts, usually a void mass, mass:3", str_max(80))),
+        ("target", desc("The element that is cut, wall:5", str_max(80))),
+    ])
+}
+
+fn place_foundation() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("kind", desc("strip: a strip footing under walls; raft: a foundation slab over an outline. Pads under columns: place_footings", enum_(&["strip", "raft"]))),
+        ("level", level_ref()),
+        ("walls", opt(desc("strip only: all (default), exterior (walls whose WallRole property is exterior) or a list of wall:ID of that level; walls with a strip footing are left out", one_of(vec![enum_(&["all", "exterior"]), arr_max(one_of(vec![int(), str_max(40)]), 2000)])))),
+        ("width", opt(desc("strip only: metres, default 0.6", num()))),
+        ("depth", opt(desc("strip only: height of the strip in metres, default 0.5", num()))),
+        ("ring", opt(desc("raft only: outline of three or more [x, y] points in metres", arr_max(arr_max(num(), 2), 256)))),
+        ("thickness", opt(desc("raft only: metres, default 0.3", num()))),
+        ("edge_width", opt(desc("raft only: width of the edge beam in metres, 0 for none (default)", num()))),
+        ("edge_depth", opt(desc("raft only: depth of the edge beam in metres, 0 for none (default)", num()))),
+        ("top_offset", opt(desc("raft only: top above the level in metres, default 0, negative to sink it", num()))),
+    ])
+}
+
 fn level_ref() -> Schema {
     desc("Level id (2 or level:2) or the exact level name", one_of(vec![int(), str_max(80)]))
 }
@@ -3019,6 +3104,11 @@ static CATALOG: &[ToolSpec] = &[
     propose("extend_line", "Plan: trim or extend one wall or line element (the kinds of offset_wall) to a boundary; a boundary that crosses it keeps the part at the point.", extend_line).plan_item().with_effect(Effect::Overwrites),
     propose("align_line", "Plan: move one wall or line element (the kinds of offset_wall) across so that it lies on a parallel line.", align_line).plan_item().with_effect(Effect::Overwrites),
     propose("distribute_openings", "Plan: copies of a door or window along its wall: count in all, equally spaced between the end margins or at a fixed spacing. A slot past the wall end or on another opening stays empty. An opening already distributed gets the new count and spacing. `created` lists the new openings.", distribute_openings).plan_item().with_effect(Effect::Overwrites),
+    propose("add_dims", "Plan: dimensions as the dimension tools make them: linear through wall ends or points, angular between two walls, radial on an arc wall, chains and automatic dimensions. `dims` in the answer reads the values back (metres, degrees for angular).", add_dims).plan_item(),
+    propose("add_annotation", "Plan: a text note, leader, filled region or spot elevation or coordinate on a level's plan. The answer lists the notes.", add_annotation).plan_item(),
+    propose("match_properties", "Plan: copy the type and parameters of a sample onto targets of the same category; locked values stay.", match_properties).plan_item().with_effect(Effect::Overwrites),
+    propose("paste_elements", "Plan: copy elements and paste them in the same position, offset, or onto other levels with their dependents; what cannot be placed is listed under skipped. `created` lists the copies.", paste_elements).plan_item(),
+    propose("cut_geometry", "Plan: a cutter (usually a void mass) cuts the geometry of a target.", cut_geometry).plan_item().with_effect(Effect::Overwrites),
     propose("pin_elements", "Plan: pin or unpin a target: any element the model can pin, a level too (level:3, ids from list_levels; a pinned level keeps its elevation and cannot be deleted). Elements already in that state are left out; all of them: no_effect.", pin_elements).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("demolish_elements", "Plan: mark a target demolished in a phase: the elements stay in the model, shown dashed, with their nested openings and hung parts. The phase defaults to the active view's. Refused when an element is created in a later phase.", demolish_elements).plan_item().with_effect(Effect::Overwrites),
     propose("flip_openings", "Plan: flip the hinge side or the facing of doors and windows in the target.", flip_openings).plan_item().with_effect(Effect::Overwrites).at_version(2),
@@ -3041,6 +3131,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("annotate_plans", "Plan: dimension and tag floor plans: chains along the outer walls with openings, axes and overall sizes (a rerun replaces them), and a tag on every untagged room, door and window, clear of walls and other tags, with a leader when moved. Nothing new: no_effect. Printed sheets: create_drawing_set.", annotate_plans).plan_item().at_version(2),
     propose("room_loads", "Plan: heating and cooling load of every room (or the listed ones) from walls, windows, roof, ground, outdoor air and people at the design temperatures; written as room parameters Heating load, Cooling load, Heating load per area, Outdoor air. Missing outdoor temperatures: no_effect.", room_loads).plan_item(),
     propose("place_footings", "Plan: a concrete pad footing 1.2 x 1.2 x 0.5 m under every column of a level that has none. None free: no_effect.", place_footings).plan_item().at_version(2),
+    propose("place_foundation", "Plan: strip footings under the walls of a level (all, exterior or listed; each with width and depth in metres) or a raft over an outline, as the foundation tools make them. Walls that have a strip footing are left out; none left: no_effect. Read the concrete volume with quantities.", place_foundation).plan_item(),
     propose("set_material", "Plan: set how a material looks in 3D: a library class (look), a colour #RRGGBB, a built-in texture with its tile in metres, and surface values roughness, metallic, opacity and ior. A new name becomes a project material. Assign it by name in layers, create_geometry parts and fields. Already so: no_effect.", set_material).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("add_revision_cloud", "Plan: a revision cloud around a change in a plan, section or drafting view, marked with a revision of the project's list. It prints on every sheet showing the view, and that sheet's revision table lists it. An unknown revision is refused, naming the known ones.", add_revision_cloud).plan_item().at_version(2),
     propose("set_georef", "Plan: set the georeference of the project: base point (eastings, northings, height) in a coordinate system, true north rotation and scale. Only the values given change. It is written to IFC as IfcMapConversion and IfcProjectedCRS; without a crs nothing is written.", set_georef).plan_item().with_effect(Effect::Overwrites),
@@ -3106,6 +3197,12 @@ static CATALOG: &[ToolSpec] = &[
     propose("mate_connectors", MATE_CONNECTORS_HELP, mate_connectors).plan_item().with_effect(Effect::Overwrites),
     propose("insert_mep_fitting", "Plan: a fitting on one duct, pipe, tray or conduit run as the Insert fitting window makes it: a transition cuts the run and gives the rest another size (a catalog DN for a pipe), a cap closes or opens an end. The network refuses a fitting that does not fit.", insert_mep_fitting).plan_item().with_effect(Effect::Overwrites),
     propose("edit_circuit", "Plan: edit a circuit of a panel: name, poles (the voltage follows), load type (its power factor follows), cos phi, breaker, cable section, voltage drop limit, ambient temperature, grouping, RCD, device loads. Only the values given change.", edit_circuit).plan_item().with_effect(Effect::Overwrites),
+    propose("add_room_separator", "Plan: a room separator, a line that closes a room where there is no wall; coordinates in metres on a level. The answer lists the level's separators.", add_room_separator).plan_item(),
+    propose("lock_param", "Plan: lock or unlock one project parameter's value on elements; an assistant edit, import or mass edit of a locked value is refused and says so. Already so: no_effect.", lock_param).plan_item().with_effect(Effect::Overwrites),
+    propose("verify_values", "Plan: mark the values the assistant wrote as checked by a person, on given elements (and their types) or all with all: true. None unverified: no_effect.", verify_values).plan_item().with_effect(Effect::Overwrites),
+    propose("add_railing", "Plan: a railing along a path of points in metres (z above the level), or on a stair's edge (stair, side left, right or both); height in metres, default 0.9.", add_railing).plan_item(),
+    propose("add_ramp", "Plan: a ramp along an axis of points in metres, up to a top level or a rise in metres, with its slope in percent (default 8.33, 1:12). The answer says whether it builds and names the problem.", add_ramp).plan_item(),
+    propose("edit_phases", "Plan: add or rename a phase, or set the phase of building and of demolition of elements; demolished none clears it. Unknown phase names the phases.", edit_phases).plan_item().with_effect(Effect::Overwrites),
     read("panel_schedule", "Circuits of a panel: devices, load, current, breaker, cable, length, voltage drop and findings, with totals and a table in the person's language.", panel_schedule).at_version(2),
     read("family_find", "Look here first: known families and parameters.", family_find),
     read("family_read", "Text of a project family, to edit as a draft.", family_name_only),
@@ -3353,6 +3450,79 @@ pub fn op_tool_schemas() -> Vec<ToolSchema> {
     ]
 }
 
+fn add_room_separator() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("from", desc("Start [x, y] in metres", arr_max(num(), 2))),
+        ("to", desc("End [x, y] in metres, at least 0.01 m from the start", arr_max(num(), 2))),
+        ("level", opt(desc("level:ID or the exact name; default the current level", str_max(80)))),
+    ])
+}
+
+fn lock_param() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("refs", desc("Elements, such as wall:5, at most 200", arr_max(str_max(40), 200))),
+        ("param", desc("The project parameter's exact name", str_max(80))),
+        ("lock", opt(desc("true locks (default), false unlocks", bool_()))),
+    ])
+}
+
+fn verify_values() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("refs", opt(desc("Elements, such as wall:5, and their types; their unverified assistant values are marked checked", arr_max(str_max(40), 200)))),
+        ("all", opt(desc("true marks every unverified assistant value of the project when refs is absent", bool_()))),
+        ("param", opt(desc("Only this parameter", str_max(80)))),
+    ])
+}
+
+fn add_railing() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("path", opt(desc("Points [x, y] or [x, y, z] in metres, 2 to 500; z is above the level", arr_max(arr_max(num(), 3), 500)))),
+        ("stair", opt(desc("Instead of a path: stair:ID, the railing follows its edge", str_max(40)))),
+        ("side", opt(desc("With stair: left, right or both (default both), as seen going up", str_max(10)))),
+        ("level", opt(desc("With path: level:ID or the exact name; default the current level", str_max(80)))),
+        ("height_m", opt(desc("Rail height in metres, above 0 to 3; default 0.9", num()))),
+    ])
+}
+
+fn add_ramp() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("path", desc("Axis from the bottom to the top, [x, y] points in metres, 2 to 500", arr_max(arr_max(num(), 2), 500))),
+        ("level", opt(desc("Bottom level: level:ID or the exact name; default the current level", str_max(80)))),
+        ("top_level", opt(desc("Top level, level:ID or name; give this or rise_m", str_max(80)))),
+        ("rise_m", opt(desc("Height above the bottom in metres; give this or top_level", num()))),
+        ("slope_pct", opt(desc("Slope in percent, above 0 to 100; default 8.33 (1:12)", num()))),
+        ("width_m", opt(desc("Width in metres; default 1.2", num()))),
+        ("thickness_m", opt(desc("Slab thickness in metres; default 0.2", num()))),
+        ("landing_m", opt(desc("Landing length in metres; default 1.5", num()))),
+        ("max_run_m", opt(desc("Longest run between landings in metres; default 9", num()))),
+        ("base_offset_m", opt(desc("Bottom offset from the level in metres; default 0", num()))),
+    ])
+}
+
+fn edit_phases() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("action", desc("add a phase, rename one, or set the phase of elements", enum_(&["add", "rename", "set"]))),
+        ("name", opt(desc("add, rename: the phase name, at most 80 characters", str_max(80)))),
+        ("after", opt(desc("add: the phase it follows, name or phase:ID; default last", str_max(80)))),
+        ("phase", opt(desc("rename: the phase, name or phase:ID", str_max(80)))),
+        ("refs", opt(desc("set: elements, such as wall:5, at most 500", arr_max(str_max(40), 500)))),
+        ("created", opt(desc("set: the phase in which they are built, name or phase:ID", str_max(80)))),
+        ("demolished", opt(desc("set: the phase in which they are demolished, name or phase:ID; none clears it", str_max(80)))),
+    ])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -3516,6 +3686,8 @@ mod tests {
             "extend_line",
             "align_line",
             "distribute_openings",
+            "match_properties",
+            "cut_geometry",
             "pin_elements",
             "demolish_elements",
             "flip_openings",
@@ -3563,6 +3735,9 @@ mod tests {
             // a fitting cuts or caps the run; a circuit edit replaces its values
             "insert_mep_fitting",
             "edit_circuit",
+            "lock_param",
+            "verify_values",
+            "edit_phases",
         ];
         let marked: Vec<&str> =
             catalog().iter().filter(|s| s.destructive()).map(|s| s.name).collect();
@@ -3803,6 +3978,18 @@ mod tests {
         "replace_text",
         "merge_copy",
         "source_reimport",
+        "add_dims",
+        "add_annotation",
+        "match_properties",
+        "paste_elements",
+        "cut_geometry",
+        "place_foundation",
+        "add_room_separator",
+        "lock_param",
+        "verify_values",
+        "add_railing",
+        "add_ramp",
+        "edit_phases",
     ];
     const CONTRACT_DRAFTS: &[&str] = &["family_draft", "family_quick"];
 

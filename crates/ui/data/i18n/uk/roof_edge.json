@@ -18,6 +18,7 @@
  "cmd.arch.roof_taper": "Клиноподібна ізоляція",
  "roof_edge.done": "Готово",
  "roof_edge.failed": "Не вдалося застосувати",
+ "roof_edge.preset_same": "Дах уже має цю форму",
  "roof_edge.need_roof": "Виберіть дах або створіть його на цьому рівні",
  "roof_edge.need_slab": "Виберіть перекриття",
  "roof_edge.need_walls": "Виберіть стіни по порядку вздовж лінії",

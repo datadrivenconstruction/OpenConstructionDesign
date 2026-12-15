@@ -18,6 +18,7 @@
  "cmd.arch.roof_taper": "Konussimon izolyatsiya",
  "roof_edge.done": "Tayyor",
  "roof_edge.failed": "Qo'llab bo'lmadi",
+ "roof_edge.preset_same": "Tom allaqachon shu shaklda",
  "roof_edge.need_roof": "Tomni tanlang yoki shu sathda yarating",
  "roof_edge.need_slab": "Qavatni tanlang",
  "roof_edge.need_walls": "Devorlarni yo'nalish bo'ylab ketma-ket tanlang",

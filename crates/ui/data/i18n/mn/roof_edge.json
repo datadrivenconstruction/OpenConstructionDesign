@@ -18,6 +18,7 @@
  "cmd.arch.roof_taper": "Налуу тусгаарлагч",
  "roof_edge.done": "Дууссан",
  "roof_edge.failed": "Хэрэглэж чадсангүй",
+ "roof_edge.preset_same": "Дээвэр аль хэдийн ийм хэлбэртэй байна",
  "roof_edge.need_roof": "Дээвэр сонгоно уу эсвэл энэ түвшинд үүсгэнэ үү",
  "roof_edge.need_slab": "Шал сонгоно уу",
  "roof_edge.need_walls": "Замын дагуу хананы дарааллыг сонгоно уу",

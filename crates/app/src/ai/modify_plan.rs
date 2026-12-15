@@ -182,6 +182,8 @@ pub enum ToolAct {
     Views(super::views_cmds::ViewsStep),
     /// Zones and keynotes (`cover_cmds`).
     Cover(super::cover_cmds::CoverOp),
+    /// A strip footing or raft command (`build_tools`).
+    Build(super::build_tools::BuildStep),
     /// A saved measurement; the pins resolve on the copy.
     Measure { kind: MeasureKind, view: ViewKey, anchors: Vec<MeasureAnchor>, label: String },
     /// Replace all of Find and replace.
@@ -259,6 +261,8 @@ pub enum ToolAct {
     JoinGeometry { op: GeomOp, first: (String, i64), second: (String, i64) },
     /// The spikes of a slab, ceiling or shaft outline go (`Model::clean_*_outline`).
     CleanOutline { table: String, id: i64 },
+    /// Dimensions, notes, match, paste and cut (`draft_cmds`).
+    Draft(super::draft_cmds::DraftAct),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -296,6 +300,7 @@ pub enum ToolStep {
     TopoEdit { topo: i64, step: super::terrain_cmds::TopoStep },
     Views(super::views_cmds::ViewsStep),
     Cover(super::cover_cmds::CoverOp),
+    Build(super::build_tools::BuildStep),
     AddMeasure(MeasureSpec),
     ReplaceText(super::text_cmds::ReplaceStep),
     Scope(super::scope_tools::ScopeEdit),
@@ -342,6 +347,7 @@ pub enum ToolStep {
     ConvertMeshes { items: Vec<(i64, ddc_geom::mesh_fit::Fit)>, keep: bool },
     JoinGeometry { op: GeomOp, first: (String, i64), second: (String, i64) },
     CleanOutline { table: String, id: i64 },
+    Draft(super::draft_cmds::DraftStep),
 }
 
 /// The model target of a plan key; `None` for a category the modify tools do not change.
@@ -833,6 +839,7 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             Ok(vec![])
         }
         ToolStep::Views(step) => step.run(m),
+        ToolStep::Build(b) => super::build_tools::run(m, b),
         ToolStep::AddMeasure(spec) => {
             Ok(m.add_measures(std::slice::from_ref(spec))?.into_iter().map(|id| ("measure", id)).collect())
         }
@@ -978,6 +985,7 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             crate::room_loads::write(m, rooms.as_deref())?;
             Ok(vec![])
         }
+        ToolStep::Draft(d) => super::draft_cmds::run(m, d),
         ToolStep::MassMake { mass, args, tag } => Ok(super::form_cmds::make_step(m, *mass, args, *tag)?),
         ToolStep::Stamp(e) => {
             ddc_io::sheets::apply_stamp_edit(m, e).map_err(ddc_io::sheets::StampFail::into_model)?;
@@ -1521,6 +1529,7 @@ pub fn compile_tool(
             ToolStep::TopoEdit { topo: *topo, step }
         }
         ToolAct::Views(step) => ToolStep::Views(step.clone()),
+        ToolAct::Build(b) => ToolStep::Build(b.clone()),
         ToolAct::Measure { kind, view, anchors, label } => {
             let pins = cx.ed.model.measure_pins(anchors)?;
             ToolStep::AddMeasure(MeasureSpec { kind: *kind, view: *view, pins, label: label.clone() })
@@ -1719,8 +1728,18 @@ pub fn compile_tool(
             cx.declared.insert(("comp".to_string(), *inst));
             ToolStep::FamilyPart { inst: *inst, dim: dim.clone(), value: *value, scope: scope.clone(), driven: *driven }
         }
+        ToolAct::Draft(d) => ToolStep::Draft(super::draft_cmds::resolve(cx, d)?),
     };
-    step(cx, s, out)
+    step(cx, s, out)?;
+    let skipped = super::draft_cmds::take_skips();
+    cx.skips.extend(skipped);
+    if let ToolAct::Build(b) = a {
+        let made = out.last().map(super::exec::created_keys).unwrap_or_default();
+        if let (true, Some(why)) = (made.is_empty(), b.nothing_made()) {
+            return Err(PlanError(CmdError::wire(ErrorCode::NoEffect, format!("nothing to add: {why}"))));
+        }
+    }
+    Ok(())
 }
 
 /// An authored scene: its new levels, then what stands on a replaced level deleted, then every

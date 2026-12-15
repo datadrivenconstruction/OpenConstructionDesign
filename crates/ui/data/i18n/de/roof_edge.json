@@ -18,6 +18,7 @@
  "cmd.arch.roof_taper": "Gefälledämmung",
  "roof_edge.done": "Fertig",
  "roof_edge.failed": "Nicht anwendbar",
+ "roof_edge.preset_same": "Das Dach hat diese Form bereits",
  "roof_edge.need_roof": "Ein Dach wählen oder auf diesem Geschoss eines erstellen",
  "roof_edge.need_slab": "Eine Decke wählen",
  "roof_edge.need_walls": "Wände in Reihenfolge entlang des Laufs wählen",

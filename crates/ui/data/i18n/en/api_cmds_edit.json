@@ -62,5 +62,17 @@
  "api.cmd.replace_text": "Find and replace text in the model",
  "api.cmd.edit_zones": "Create, change or delete a zone of rooms and set its type",
  "api.cmd.edit_keynotes": "Edit the keynote table, keynotes on elements and their tags",
- "api.cmd.build_state": "Read back roofs, section and elevation views and sheets"
+ "api.cmd.build_state": "Read back roofs, section and elevation views and sheets",
+ "api.cmd.add_room_separator": "Add a room separator line where there is no wall",
+ "api.cmd.lock_param": "Lock or unlock a parameter value on elements",
+ "api.cmd.verify_values": "Mark values written by the AI assistant as checked",
+ "api.cmd.add_railing": "Add a railing along a path or on a stair",
+ "api.cmd.add_ramp": "Add a ramp along a path with a slope in percent",
+ "api.cmd.edit_phases": "Add or rename phases and set element build and demolition phases",
+ "api.cmd.add_dims": "Add linear, angular or radial dimensions, chains or automatic dimensions",
+ "api.cmd.add_annotation": "Add a text note, leader, region or spot mark to a plan",
+ "api.cmd.match_properties": "Copy the type and parameters of a sample onto other elements",
+ "api.cmd.paste_elements": "Copy elements and paste them in place, offset or onto other levels",
+ "api.cmd.cut_geometry": "Cut the geometry of an element with a void",
+ "api.cmd.place_foundation": "Strip footings under walls or a foundation slab over an outline"
 }

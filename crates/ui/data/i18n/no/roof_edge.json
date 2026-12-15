@@ -18,6 +18,7 @@
  "cmd.arch.roof_taper": "Fallisolasjon",
  "roof_edge.done": "Ferdig",
  "roof_edge.failed": "Kunne ikke brukes",
+ "roof_edge.preset_same": "Taket har allerede denne formen",
  "roof_edge.need_roof": "Velg et tak eller lag ett på denne etasjen",
  "roof_edge.need_slab": "Velg et gulv",
  "roof_edge.need_walls": "Velg vegger i rekkefølge langs løpet",

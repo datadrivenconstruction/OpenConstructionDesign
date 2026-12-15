@@ -18,6 +18,7 @@
  "cmd.arch.roof_taper": "Tapered na insulation",
  "roof_edge.done": "Tapos",
  "roof_edge.failed": "Hindi naipatupad",
+ "roof_edge.preset_same": "Ganito na ang hugis ng bubong",
  "roof_edge.need_roof": "Pumili ng bubong o gumawa nito sa level na ito",
  "roof_edge.need_slab": "Pumili ng sahig",
  "roof_edge.need_walls": "Pumili ng mga pader ayon sa pagkakasunod sa takbo",

@@ -18,6 +18,7 @@
  "cmd.arch.roof_taper": "Tapered insulation",
  "roof_edge.done": "Done",
  "roof_edge.failed": "Could not apply",
+ "roof_edge.preset_same": "The roof already has this shape",
  "roof_edge.need_roof": "Select a roof or create one on this level",
  "roof_edge.need_slab": "Select a floor",
  "roof_edge.need_walls": "Select walls in order along the run",

@@ -608,6 +608,7 @@ pub(crate) fn paste_instances(
     p: &Paster,
     o: &PasteOpts,
 ) -> Result<(), Error> {
+    let foreign = !clip::same_project(db, clip)?;
     for ci in &clip.instances {
         let new: Vec<(&str, i64, i64)> = ci
             .members
@@ -625,7 +626,8 @@ pub(crate) fn paste_instances(
         if new.is_empty() {
             continue;
         }
-        let grp = ensure_group(db, &ci.group, &ci.def)?;
+        let def = if foreign { def_from(&ci.def, &clip.project) } else { ci.def.clone() };
+        let grp = ensure_group(db, &ci.group, &def)?;
         db.execute(
             "INSERT INTO group_inst(grp,level,x,y,rot,mirror) VALUES (?1,?2,?3,?4,?5,?6)",
             params![grp, level, ci.at.0 + o.dx, ci.at.1 + o.dy, ci.rot, ci.mirror as i64],
@@ -639,6 +641,18 @@ pub(crate) fn paste_instances(
         }
     }
     Ok(())
+}
+
+/// A definition taken into another model keeps the source's token, so its rows are remapped
+/// there as any paste from that project.
+fn def_from(def: &str, source: &str) -> String {
+    match Clip::from_text(def) {
+        Some(mut c) if c.project == clip::THIS_MODEL => {
+            c.project = source.to_string();
+            c.to_text()
+        }
+        _ => def.to_string(),
+    }
 }
 
 /// A group with the same definition, or a new one; a foreign definition with the same name gets a suffix.
