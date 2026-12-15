@@ -1477,11 +1477,21 @@ impl PanelUi {
         let compiled = p.compiled.clone();
         let (tx, rx) = std::sync::mpsc::channel();
         self.kept_job = Some(rx);
-        std::thread::spawn(move || {
-            let r = dk::write(&project, &base, &compiled, &meta);
-            let _ = std::fs::remove_file(&base);
-            let _ = tx.send(r);
-        });
+        let failed = tx.clone();
+        let started = crate::jobs::spawn_guarded(
+            "ai-keep-draft",
+            move || {
+                let r = dk::write(&project, &base, &compiled, &meta);
+                let _ = std::fs::remove_file(&base);
+                let _ = tx.send(r);
+            },
+            move |e| {
+                let _ = failed.send(Err(e));
+            },
+        );
+        if started.is_err() {
+            self.kept_job = None;
+        }
     }
 
     /// A turn the person sent left a new plan: it applies by itself where the ask level lets it.

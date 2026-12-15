@@ -52,15 +52,17 @@ pub fn time_box(tok: &ddc_geom::cancel::Token, after: std::time::Duration) -> Op
     let (done, rx) = std::sync::mpsc::channel::<()>();
     let fired = Arc::new(std::sync::atomic::AtomicBool::new(false));
     let (t, f) = (tok.clone(), fired.clone());
-    std::thread::Builder::new()
-        .name("ai-step-time-box".into())
-        .spawn(move || {
+    crate::jobs::spawn_guarded(
+        "ai-step-time-box",
+        move || {
             if let Err(std::sync::mpsc::RecvTimeoutError::Timeout) = rx.recv_timeout(after) {
                 f.store(true, std::sync::atomic::Ordering::Relaxed);
                 t.cancel();
             }
-        })
-        .ok()?;
+        },
+        |_| {},
+    )
+    .ok()?;
     Some(TimeBox { done, fired })
 }
 

@@ -348,7 +348,7 @@ const PLANT_PARTS: usize = 20;
 fn mentions_plants(text: &str) -> bool {
     const WORDS: [&str; 16] = [
         "tree", "plant", "shrub", "bush", "forest", "foliage", "baum", "pflanz", "árbol", "arbol", "arbre",
-        "дерев", "посад", "кустар", "樹", "植栽",
+        "\u{434}\u{435}\u{440}\u{435}\u{432}", "\u{43f}\u{43e}\u{441}\u{430}\u{434}", "\u{43a}\u{443}\u{441}\u{442}\u{430}\u{440}", "樹", "植栽",
     ];
     let low = text.to_lowercase();
     WORDS.iter().any(|w| low.contains(w))
@@ -557,7 +557,7 @@ mod tests {
     /// #57: a script that models trees is pointed at the bundled Tree family.
     #[test]
     fn planting_scripts_are_told_about_the_tree_family() {
-        for t in ["Site planting", "row of trees", "Bäume pflanzen", "посадка деревьев", "樹木の配置"] {
+        for t in ["Site planting", "row of trees", "Bäume pflanzen", "\u{43f}\u{43e}\u{441}\u{430}\u{434}\u{43a}\u{430} \u{434}\u{435}\u{440}\u{435}\u{432}\u{44c}\u{435}\u{432}", "樹木の配置"] {
             assert!(mentions_plants(t), "{t}");
         }
         for t in ["Tower core", "facade panels", "木造の壁"] {
