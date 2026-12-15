@@ -26,6 +26,59 @@ pub fn begin(slot: &Slot, tool: &str) -> Arc<Progress> {
     p
 }
 
+/// A local step (one tool call and its checks) longer than this is stopped: the turn goes on with
+/// the reason, the draft stays (#57).
+pub const LOCAL_STEP: std::time::Duration = std::time::Duration::from_secs(600);
+
+/// Cancels `tok` once `after` has passed, unless [`TimeBox::stop`] came first.
+pub struct TimeBox {
+    done: std::sync::mpsc::Sender<()>,
+    fired: Arc<std::sync::atomic::AtomicBool>,
+}
+
+impl TimeBox {
+    /// The step is over; `true` when the time box had stopped it.
+    pub fn stop(self) -> bool {
+        let _ = self.done.send(());
+        self.fired.load(std::sync::atomic::Ordering::Relaxed)
+    }
+}
+
+/// `None` where there are no threads (browser build): the task card's Cancel stays.
+pub fn time_box(tok: &ddc_geom::cancel::Token, after: std::time::Duration) -> Option<TimeBox> {
+    if cfg!(target_arch = "wasm32") {
+        return None;
+    }
+    let (done, rx) = std::sync::mpsc::channel::<()>();
+    let fired = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let (t, f) = (tok.clone(), fired.clone());
+    std::thread::Builder::new()
+        .name("ai-step-time-box".into())
+        .spawn(move || {
+            if let Err(std::sync::mpsc::RecvTimeoutError::Timeout) = rx.recv_timeout(after) {
+                f.store(true, std::sync::atomic::Ordering::Relaxed);
+                t.cancel();
+            }
+        })
+        .ok()?;
+    Some(TimeBox { done, fired })
+}
+
+/// What the model is told when the time box stopped a call; plants point at the Tree family.
+pub fn time_box_text(tool: &str) -> String {
+    format!(
+        "{tool} was stopped after {} minutes on this computer: the step is too heavy (too many or too \
+         detailed solids). Nothing of this call is in the draft; the draft before it is kept. Split the \
+         work into smaller calls with simpler shapes. {PLANT_HINT}",
+        LOCAL_STEP.as_secs() / 60
+    )
+}
+
+/// Trees, shrubs and planting: the bundled family, not modelled solids.
+pub const PLANT_HINT: &str = "For trees and plants use the bundled family \"Tree\" (65 species as its \
+     types; family_find with query \"Tree\" lists them) placed with create_elements, not lofted or \
+     revolved solids.";
+
 /// The call is over: nothing shows any more.
 pub fn end(slot: &Slot) {
     if let Ok(mut g) = slot.lock() {
@@ -84,5 +137,31 @@ mod tests {
         assert!(current(&slot).is_some_and(|c| Arc::ptr_eq(&c, &p)));
         end(&slot);
         assert!(view_of(&slot).is_none() && current(&slot).is_none());
+    }
+}
+
+#[cfg(test)]
+mod time_box_tests {
+    use super::*;
+    use std::time::Duration;
+
+    #[test]
+    fn a_step_past_its_time_is_cancelled_and_says_so() {
+        let tok = ddc_geom::cancel::Token::new();
+        let b = time_box(&tok, Duration::from_millis(20)).expect("a thread");
+        let t0 = std::time::Instant::now();
+        while !tok.is_cancelled() && t0.elapsed() < Duration::from_secs(10) {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert!(tok.is_cancelled() && b.stop(), "the box stopped the step");
+        let text = time_box_text("run_script");
+        assert!(text.contains("run_script") && text.contains("10 minutes") && text.contains("\"Tree\""), "{text}");
+    }
+
+    #[test]
+    fn a_step_in_time_is_not_touched() {
+        let tok = ddc_geom::cancel::Token::new();
+        let b = time_box(&tok, Duration::from_secs(60)).expect("a thread");
+        assert!(!b.stop() && !tok.is_cancelled());
     }
 }

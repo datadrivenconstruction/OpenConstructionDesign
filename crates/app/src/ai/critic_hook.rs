@@ -33,6 +33,19 @@ pub const BUILD_TOOLS: [&str; 2] = ["author_scene", "create_elements"];
 /// Low resolution on purpose: three views per step must stay cheap.
 const SNAP_PX: u32 = 384;
 
+/// Share of a turn's budget (tool calls, tokens, money left) past which no new self-check round
+/// starts: the rest is kept for finishing, so a draft is never left unapplied for checks (#46).
+pub const SPEND_SHARE: f64 = 0.5;
+
+/// The cycle cap with the spend taken into account: past `SPEND_SHARE` no new round starts.
+pub fn cap_by_spend(cap: u8, done: u8, share: f64) -> u8 {
+    if share >= SPEND_SHARE {
+        cap.min(done)
+    } else {
+        cap
+    }
+}
+
 /// One more refinement cycle is allowed while fewer than `max_cycles()` have run this turn.
 pub fn may_cycle(done: u8) -> bool {
     done < max_cycles()
@@ -226,8 +239,9 @@ pub fn critic_note(c: &mut Core) -> Option<String> {
         checks.retain(|i| !had.contains(&check_key(i)));
     }
     let cat = Catalog::new(Lang::En);
-    let v = review(&realism, &checks, c.critic_cycles, max_cycles(), &cat);
-    note(c, v, older)
+    let cap = cap_by_spend(max_cycles(), c.critic_cycles, c.spent_share());
+    let v = review(&realism, &checks, c.critic_cycles, cap, &cat);
+    note(c, v, older, cap < max_cycles())
 }
 
 /// The reply with the critic's note: a JSON object reply stays one valid object, the note in its
@@ -245,11 +259,18 @@ pub fn with_note(reply: &str, note: &str) -> String {
 }
 
 /// Keeps the card's self-check line in step with the verdict and words the reply.
-fn note(c: &mut Core, v: Verdict, older: Option<String>) -> Option<String> {
+fn note(c: &mut Core, v: Verdict, older: Option<String>, by_spend: bool) -> Option<String> {
     let text = match v {
         Verdict::Clean => {
             c.critic_left = 0;
             return older.map(|o| format!("critic: nothing to fix in what you changed; {o}"));
+        }
+        Verdict::Spent { count } if by_spend => {
+            c.critic_left = count;
+            Some(format!(
+                "critic: {count} findings remain; over half of this turn's budget is used, so no more \
+                 refinement cycles: finish the draft as it is and tell the user what is left"
+            ))
         }
         Verdict::Spent { count } => {
             c.critic_left = count;
@@ -533,6 +554,40 @@ mod tests {
             Verdict::Spent { count: 2 }
         );
         assert_eq!(review(&[], &checks, 0, 0, &en()), Verdict::Spent { count: 1 }, "cap 0 never cycles");
+    }
+
+    /// #46: past half of the turn's budget no new round starts, so the cap is not spent on checks.
+    #[test]
+    fn spend_past_half_the_budget_stops_new_rounds() {
+        assert_eq!(cap_by_spend(3, 1, 0.49), 3);
+        assert_eq!(cap_by_spend(3, 1, 0.5), 1);
+        assert_eq!(cap_by_spend(3, 0, 0.9), 0, "not even a first round");
+        assert_eq!(cap_by_spend(2, 3, 0.9), 2, "never above the setting");
+        let checks = [check(IssueLevel::Block, 1)];
+        assert_eq!(review(&[], &checks, 1, cap_by_spend(3, 1, 0.7), &en()), Verdict::Spent { count: 1 });
+    }
+
+    /// The share is the largest of tool calls, tokens and money, the money counted from the turn's start.
+    #[test]
+    fn a_turns_spend_is_its_largest_share_of_a_limit() {
+        let link = crate::ai::session::StepLink::default();
+        let l = ddc_ai::Limits { max_tool_calls: 10, max_turn_tokens: 1000, max_cost: Some(2.0), ..Default::default() };
+        link.set_limits(&l);
+        link.turn_begin();
+        for _ in 0..3 {
+            link.begin();
+        }
+        assert!((link.spent_share() - 0.3).abs() < 1e-9, "{}", link.spent_share());
+        let use_of = |out: u64, cost: f64| ddc_ai::UsageTotals {
+            turn: ddc_ai::Usage { output_tokens: out, ..Default::default() },
+            cost: Some(cost),
+            ..Default::default()
+        };
+        link.usage(use_of(600, 0.2));
+        assert!((link.spent_share() - 0.6).abs() < 1e-9, "{}", link.spent_share());
+        link.turn_begin();
+        link.usage(use_of(10, 1.8));
+        assert!((link.spent_share() - 0.8).abs() < 1e-9, "money since the turn began: {}", link.spent_share());
     }
 
     #[test]

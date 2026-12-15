@@ -307,6 +307,7 @@ pub fn run_script(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     let keys: Vec<(u32, String)> = r.parts.iter().map(|p| (p.slot, p.key.clone())).collect();
     let slots = r.env.groups.iter().map(|g| g.ops.len() as u32).sum();
     let names: Vec<String> = keys.iter().map(|k| k.1.clone()).collect();
+    let plants = names.len() >= PLANT_PARTS && mentions_plants(&format!("{} {script}", super::tools_write::title_of(a)));
     let item = ScriptItem {
         env: r.env.clone(),
         keys,
@@ -334,7 +335,23 @@ pub fn run_script(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     if !r.log.is_empty() {
         o.put("log", &log_out(&r.log));
     }
+    if plants {
+        o.put("hint", &json!(super::tool_progress::PLANT_HINT));
+    }
     Ok(o.finish().into())
+}
+
+/// Parts of one script past which modelled plants get the Tree family hint (#57).
+const PLANT_PARTS: usize = 20;
+
+/// The script or its title is about trees or planting, in the languages briefs come in.
+fn mentions_plants(text: &str) -> bool {
+    const WORDS: [&str; 16] = [
+        "tree", "plant", "shrub", "bush", "forest", "foliage", "baum", "pflanz", "árbol", "arbol", "arbre",
+        "дерев", "посад", "кустар", "樹", "植栽",
+    ];
+    let low = text.to_lowercase();
+    WORDS.iter().any(|w| low.contains(w))
 }
 
 fn merged(old: &J, new: &J) -> Result<J, String> {
@@ -537,6 +554,18 @@ pub fn parts_of(
 
 #[cfg(test)]
 mod tests {
+    /// #57: a script that models trees is pointed at the bundled Tree family.
+    #[test]
+    fn planting_scripts_are_told_about_the_tree_family() {
+        for t in ["Site planting", "row of trees", "Bäume pflanzen", "посадка деревьев", "樹木の配置"] {
+            assert!(mentions_plants(t), "{t}");
+        }
+        for t in ["Tower core", "facade panels", "木造の壁"] {
+            assert!(!mentions_plants(t), "{t}");
+        }
+        assert!(super::super::tool_progress::PLANT_HINT.contains("\"Tree\""));
+    }
+
     use super::*;
 
     #[test]

@@ -673,11 +673,69 @@ static NEXT_STEP: AtomicU32 = AtomicU32::new(0);
 pub struct StepLink {
     seq: AtomicU32,
     made: std::sync::Mutex<Option<Vec<(String, u32)>>>,
+    /// Tool calls of the running turn, and what it has spent against its limits.
+    calls: AtomicU32,
+    spend: std::sync::Mutex<Spend>,
+}
+
+/// The running turn's use of its limits, for [`StepLink::spent_share`].
+#[derive(Default)]
+struct Spend {
+    max_calls: u32,
+    max_tokens: u64,
+    max_cost: Option<f64>,
+    /// The session's cost when the turn started.
+    cost0: Option<f64>,
+    last: Option<ddc_ai::UsageTotals>,
 }
 
 impl StepLink {
+    /// The limits of the turns to come.
+    pub fn set_limits(&self, l: &Limits) {
+        if let Ok(mut s) = self.spend.lock() {
+            s.max_calls = l.max_tool_calls;
+            s.max_tokens = l.max_turn_tokens;
+            s.max_cost = l.max_cost;
+        }
+    }
+
+    /// A turn starts: its spend counts from here.
+    pub fn turn_begin(&self) {
+        self.calls.store(0, Ordering::Relaxed);
+        if let Ok(mut s) = self.spend.lock() {
+            if let Some(c) = s.last.take().and_then(|u| u.cost) {
+                s.cost0 = Some(c);
+            }
+        }
+    }
+
+    pub fn usage(&self, u: ddc_ai::UsageTotals) {
+        if let Ok(mut s) = self.spend.lock() {
+            s.last = Some(u);
+        }
+    }
+
+    /// The largest share of a limit the running turn has used: tool calls, tokens or money.
+    pub fn spent_share(&self) -> f64 {
+        let Ok(s) = self.spend.lock() else {
+            return 0.0;
+        };
+        let part = |used: f64, max: f64| if max > 0.0 { used / max } else { 0.0 };
+        let calls = part(f64::from(self.calls.load(Ordering::Relaxed)), f64::from(s.max_calls));
+        let Some(u) = s.last else {
+            return calls;
+        };
+        let tokens = part(u.turn.budget() as f64, s.max_tokens as f64);
+        let money = match (s.max_cost, u.cost) {
+            (Some(max), Some(now)) => part((now - s.cost0.unwrap_or(0.0)).max(0.0), max),
+            _ => 0.0,
+        };
+        calls.max(tokens).max(money)
+    }
+
     /// Numbers a step that starts now.
     pub fn begin(&self) -> u32 {
+        self.calls.fetch_add(1, Ordering::Relaxed);
         let seq = NEXT_STEP.fetch_add(1, Ordering::Relaxed) + 1;
         self.seq.store(seq, Ordering::Relaxed);
         if let Ok(mut m) = self.made.lock() {
@@ -740,6 +798,7 @@ fn turn_events<'a>(
             }
             ConvoEvent::Usage(u) => {
                 *last = Some(u);
+                link.usage(u);
                 FromWorker::Usage(u)
             }
             ConvoEvent::Sent(s) => FromWorker::Sent(s),
@@ -751,6 +810,11 @@ fn turn_events<'a>(
 }
 
 impl Core {
+    /// The largest share of a limit the running turn has used (`StepLink::spent_share`).
+    pub fn spent_share(&self) -> f64 {
+        self.step_link.spent_share()
+    }
+
     /// The newest journal step of the live model this copy was taken from; later steps on the
     /// copy are scratch work of plan items.
     pub fn base_op_seq(&self) -> i64 {
@@ -1593,17 +1657,27 @@ impl Core {
             critic_hook::remember_before(self);
         }
         let ctl = super::tool_progress::begin(&self.tools_now, name);
-        // kernel loops of the tool see a Cancel from the task card
-        let ran = ddc_geom::cancel::scope(&ctl.token(), || run(self, args, cx));
+        let tok = ctl.token();
+        let boxed = super::tool_progress::time_box(&tok, super::tool_progress::LOCAL_STEP);
+        // kernel loops of the tool and of its checks see a Cancel from the task card or the time box
+        let ran = ddc_geom::cancel::scope(&tok, || run(self, args, cx));
+        let note = match &ran {
+            Ok(_) if critic_hook::is_checked_tool(name) && !tok.is_cancelled() => {
+                ddc_geom::cancel::scope(&tok, || critic_hook::critic_note(self))
+            }
+            _ => None,
+        };
+        let timed_out = boxed.is_some_and(super::tool_progress::TimeBox::stop);
         super::tool_progress::end(&self.tools_now);
+        if timed_out && ran.is_err() {
+            return CmdError::new(ErrorCode::Limit, super::tool_progress::time_box_text(name)).outcome();
+        }
         match ran {
             Ok(Done { reply, mut images }) => {
                 self.flagged += reply.flagged;
                 let mut text = reply.text;
-                if critic_hook::is_checked_tool(name) {
-                    if let Some(note) = critic_hook::critic_note(self) {
-                        text = critic_hook::with_note(&text, &note);
-                    }
+                if let Some(note) = note {
+                    text = critic_hook::with_note(&text, &note);
                 }
                 if critic_hook::is_draft_tool(name) && can_see {
                     images.extend(critic_hook::snapshots(self));
@@ -1742,6 +1816,7 @@ impl Core {
         };
         let plan_file = self.plan_file.take().filter(|_| mode == Mode::Propose);
         self.turn_t0 = Some(Instant::now());
+        self.step_link.turn_begin();
         self.partial_begin();
         let quick = std::mem::take(&mut self.quick_next) && mode == Mode::Propose;
         if plan_file.is_none() && self.exact_family(&asked, mode) {
@@ -2061,6 +2136,7 @@ impl Core {
             }
             ToWorker::SetLimits(l, reach) => {
                 self.max_chars = l.max_result_chars;
+                self.step_link.set_limits(&l);
                 conv.set_limits(l);
                 if self.reach != reach {
                     self.reach = reach;
@@ -2326,7 +2402,11 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
         checkpoints: Default::default(),
         turn_wait: None,
         turn_t0: None,
-        step_link: Arc::default(),
+        step_link: {
+            let link = Arc::new(StepLink::default());
+            link.set_limits(&cfg.limits);
+            link
+        },
         partial: Default::default(),
     };
     core.take_copy(source)?;
