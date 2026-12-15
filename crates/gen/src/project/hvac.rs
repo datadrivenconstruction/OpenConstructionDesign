@@ -2622,12 +2622,12 @@ fn design(
                 .iter()
                 .filter_map(|t| t.want.map(|i| (t.x, t.side, wants[i].dist, wants[i].d)))
                 .collect();
+            let under = |w: &Want, x: f64| {
+                let ymw = ym[w.sys] + cx.shift(k);
+                outlets[k].iter().any(|o| (o.0 - x).abs() < w.d / 2.0 + reach && o.1 > ymw.min(w.y) - reach && o.1 < ymw.max(w.y) + reach)
+            };
             let blocked = |w: &Want, x: f64| {
                 if w.side == sh.side && x > excl.0 - w.d / 2.0 && x < excl.1 + w.d / 2.0 {
-                    return true;
-                }
-                let ymw = ym[w.sys] + cx.shift(k);
-                if outlets[k].iter().any(|o| (o.0 - x).abs() < w.d / 2.0 + reach && o.1 > ymw.min(w.y) - reach && o.1 < ymw.max(w.y) + reach) {
                     return true;
                 }
                 if cx.rings.iter().any(|(r, sd)| w.side == *sd && x > r.0 - excl_pad - w.d / 2.0 && x < r.2 + excl_pad + w.d / 2.0) {
@@ -2674,7 +2674,14 @@ fn design(
                     .fold(0.0, f64::max)
             });
             let floor = tee_leg(main) + tee_leg(main).max(end) + dn.margin;
-            let lost = place(&wants, &order, &mut taps, sp, floor, &blocked);
+            // branches keep off the outlets above where every terminal still finds a tap
+            let kept = taps.clone();
+            let off_outlets = |w: &Want, x: f64| blocked(w, x) || under(w, x);
+            let mut lost = place(&wants, &order, &mut taps, sp, floor, &off_outlets);
+            if !lost.is_empty() {
+                taps = kept;
+                lost = place(&wants, &order, &mut taps, sp, floor, &blocked);
+            }
             // a room behind another in the same window with no tap of its own: the near
             // room's branch runs on into it
             let mut kept = vec![];
