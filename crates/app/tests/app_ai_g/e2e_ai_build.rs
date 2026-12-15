@@ -33,7 +33,8 @@ fn fixture() -> Fx {
 fn same_as_ui(name: &str, args: impl Fn(&Fx) -> J, ui: impl Fn(&mut Fx)) -> (Fx, J) {
     let mut fx = fixture();
     let before = live_hash(&fx.ed.model);
-    let (mut s, provider) = run(&mut fx.ed, vec![tool(name, args(&fx))]);
+    let call = tool(name, args(&fx));
+    let (mut s, provider) = run(&mut fx.ed, vec![call]);
     let results = tool_results(&provider);
     assert_eq!(results.len(), 1, "{name}: {results:?}");
     assert!(!results[0].1, "{name}: {}", results[0].0);

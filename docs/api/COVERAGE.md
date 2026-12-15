@@ -46,24 +46,24 @@ Every interactive command is one row below, with one of these kinds.
 | `ann.cloud` | api | `add_revision_cloud` | revision cloud annotation |
 | `ann.detail` | api | `create_elements:anno` | detail region annotation |
 | `ann.detail_line` | api | `create_elements:anno` | detail line annotation |
-| `ann.dim` | api | `create_elements:dim` | linear dimension tool |
-| `ann.dim_angular` | api | `create_elements:dim` | angular dimension tool |
+| `ann.dim` | api | `add_dims` | linear dimension tool |
+| `ann.dim_angular` | api | `add_dims` | angular dimension tool |
 | `ann.dim_auto` | api | `annotate_plans` | auto dimensions for walls |
-| `ann.dim_chain` | api | `create_elements:dim` | dimension chain from walls |
-| `ann.dim_radial` | api | `create_elements:dim` | radial dimension tool |
-| `ann.leader` | api | `create_elements:anno` | leader annotation |
+| `ann.dim_chain` | api | `add_dims` | dimension chain from walls |
+| `ann.dim_radial` | api | `add_dims` | radial dimension tool |
+| `ann.leader` | api | `add_annotation` | leader annotation |
 | `ann.legend` | dialog |  | opens legends window; edits inside via add_legend |
 | `ann.measure_angle` | api | `measure_save:angle` | view measure tool; saves an angle |
 | `ann.measure_area` | api | `measure_save:area` | view measure tool; saves an area |
 | `ann.measure_distance` | api | `measure_save:distance` | view measure tool; saves a distance |
 | `ann.measure_gap` | api | `measure_save:clear` | view measure tool; saves a clearance |
 | `ann.number` | api | `elem_set:opening.mark` | assigns door/window numbers (rooms: elem_set room.number) |
-| `ann.region` | api | `create_elements:anno` | filled region annotation |
-| `ann.spot_coord` | api | `create_elements:anno` | spot coordinate annotation |
-| `ann.spot_elev` | api | `create_elements:anno` | spot elevation annotation |
+| `ann.region` | api | `add_annotation` | filled region annotation |
+| `ann.spot_coord` | api | `add_annotation` | spot coordinate annotation |
+| `ann.spot_elev` | api | `add_annotation` | spot elevation annotation |
 | `ann.tag` | api | `create_elements:dim.tag` | tags a door, window, room, wall or comp |
 | `ann.tag_all` | api | `annotate_plans` | tags all elements by category |
-| `ann.text` | api | `create_elements:anno` | text note annotation |
+| `ann.text` | api | `add_annotation` | text note annotation |
 | `app.ctx_tips` | session |  | toggles contextual tips |
 | `app.find` | dialog |  | opens find bar |
 | `app.help` | dialog |  | opens help |
@@ -92,8 +92,8 @@ Every interactive command is one row below, with one of these kinds.
 | `arch.gutter` | api | `elem_set:roof.edges` | gutter sweep on roof edges (an edges row) |
 | `arch.level` | api | `create_level` | add/edit level |
 | `arch.opening` | api | `create_elements:opening` | void opening in wall |
-| `arch.railing` | api | `create_elements:railing` | railing by path |
-| `arch.ramp` | api | `create_elements:ramp` | ramp by path |
+| `arch.railing` | api | `add_railing` | railing by path |
+| `arch.ramp` | api | `add_ramp` | ramp by path |
 | `arch.refplane` | api | `create_elements:ref_plane` | reference plane |
 | `arch.roof` | api | `create_elements:roof` | roof by loop |
 | `arch.roof_barrel` | api | `create_elements:roof.vault` | barrel roof: a vault with arcs, one call |
@@ -216,9 +216,9 @@ Every interactive command is one row below, with one of these kinds.
 | `edit.find_replace` | api | `replace_text` | dialog; confirm replaces text in model |
 | `edit.flip_facing` | api | `flip_openings` | flip opening facing side |
 | `edit.flip_hand` | api | `flip_openings` | flip opening hand |
-| `edit.paste` | api | `copy_elements` | paste clipboard elements at cursor |
-| `edit.paste_aligned` | api | `copy_elements:[0,0,dz]` | same x and y on another level; in place on one level is an overlap |
-| `edit.paste_levels` | api | `repeat_storey` | paste to selected levels |
+| `edit.paste` | api | `paste_elements` | paste clipboard elements at cursor |
+| `edit.paste_aligned` | api | `paste_elements` | paste in same position |
+| `edit.paste_levels` | api | `paste_elements` | paste to selected levels |
 | `edit.paste_params` | api | `update_elements:wall` | apply copied wall/opening params |
 | `edit.redo` | session |  | redo history |
 | `edit.select_all` | select |  | select all visible |
@@ -253,7 +253,7 @@ Every interactive command is one row below, with one of these kinds.
 | `mass.blend` | api | `ops_propose:geometry.mass` | mass tool; pick then commit |
 | `mass.chamfer` | api | `edit_mass:chamfer` | mass tool; pick then commit |
 | `mass.curtain_by_face` | api | `edit_mass:curtain` | mass tool; pick then commit |
-| `mass.cut` | api | `join_geometry:cut` | mass tool; pick then commit |
+| `mass.cut` | api | `cut_geometry` | mass tool; pick then commit |
 | `mass.draft` | api | `edit_mass:draft` | mass tool; draft angle on picked faces |
 | `mass.extrude` | api | `ops_propose:geometry.mass` | mass tool; pick then commit |
 | `mass.fillet` | api | `edit_mass:fillet` | mass tool; pick then commit |
@@ -345,7 +345,7 @@ Every interactive command is one row below, with one of these kinds.
 | `mod.copy_clip` | clipboard |  | alias edit.copy |
 | `mod.curtain_edit` | dialog |  | curtain panel editor window |
 | `mod.cut` | api | `delete_elements` | alias edit.cut |
-| `mod.cut_geom` | api | `join_geometry:cut` | alias mass.cut |
+| `mod.cut_geom` | api | `cut_geometry` | alias mass.cut |
 | `mod.delete` | api | `delete_elements` | delete selection |
 | `mod.demolish` | api | `demolish_elements` | mark selection demolished in view phase |
 | `mod.distribute` | api | `distribute_openings` | distribute openings along wall |
@@ -368,14 +368,14 @@ Every interactive command is one row below, with one of these kinds.
 | `mod.hide` | view |  | temporary hide on screen |
 | `mod.isolate` | view |  | temporary isolate on screen |
 | `mod.join` | api | `join_elements` | join or unjoin toggle |
-| `mod.match` | api | `update_elements` | match properties to targets |
+| `mod.match` | api | `match_properties` | match properties to targets |
 | `mod.match_type` | api | `replace_type` | match type from source element |
 | `mod.measure` | view |  | alias e3d.measure; measuring only |
 | `mod.mirror` | api | `mirror_elements` | mirror about picked axis |
 | `mod.mirror_draw` | api | `mirror_elements` | mirror about drawn axis |
 | `mod.move` | api | `move_elements` | move by vector |
 | `mod.offset` | api | `offset_wall` | offset wall |
-| `mod.paste` | api | `copy_elements` | alias edit.paste |
+| `mod.paste` | api | `paste_elements` | alias edit.paste |
 | `mod.pin` | api | `pin_elements` | pin or unpin selection |
 | `mod.reveal` | view |  | reset temp hide/isolate |
 | `mod.rotate` | api | `rotate_elements` | rotate about point |
@@ -395,7 +395,7 @@ Every interactive command is one row below, with one of these kinds.
 | `panel.browser` | dialog |  | alias ui.panel.browser |
 | `panel.issues` | dialog |  | toggle issues panel |
 | `panel.properties` | dialog |  | alias ui.panel.props |
-| `props.param_lock` | api | `set_value_source:lock` | toggle parameter lock |
+| `props.param_lock` | api | `lock_param` | toggle parameter lock |
 | `props.verify_ai` | attest |  | mark AI-set values verified |
 | `sel.connected` | select |  | select connected walls |
 | `sel.invert` | select |  | invert selection |
@@ -430,7 +430,7 @@ Every interactive command is one row below, with one of these kinds.
 | `str.grid` | api | `create_elements:grid` | alias arch.grid; draw grid |
 | `str.gridshell` | api | `ops_propose:geometry.gridshell` | gridshell on a surface |
 | `str.level` | api | `create_level` | alias arch.level; add level |
-| `str.raft` | api | `create_elements:raft` | create raft foundation |
+| `str.raft` | api | `place_foundation:raft` | create raft foundation |
 | `str.rebar` | api | `create_elements:rebar_set` | add rebar via form |
 | `str.rebar_delete` | api | `delete_elements` | delete rebar sets |
 | `str.rebar_host` | session |  | starts the pick of another host for bar sets |
@@ -440,7 +440,7 @@ Every interactive command is one row below, with one of these kinds.
 | `str.slab` | api | `create_elements:floor` | structural slab from sketch |
 | `str.slab_edge` | api | `elem_set:slab.edges` | slab edge sweep (an edges row) |
 | `str.slab_opening` | api | `create_elements:host_opening` | opening in slab via sketch |
-| `str.strip_footing` | api | `create_elements:strip_footing` | strip footing under walls |
+| `str.strip_footing` | api | `place_foundation:strip` | strip footing under walls |
 | `str.truss` | api | `create_elements:truss` | create truss |
 | `str.wall` | api | `create_elements:wall` | structural wall tool |
 | `struct.beam_pick` | api | `create_elements:beam` | beams from picked linework |

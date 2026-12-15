@@ -80,7 +80,7 @@ arch.roof_taper	api	elem_set:slab.tapers	tapered insulation on slab (a tapers ro
 arch.roof_unjoin	api	elem_set:roof.join	unjoins roofs (join none)
 arch.room	api	create_elements:room	room by point
 arch.room_auto	api	place_rooms	places rooms in all closed loops
-arch.room_sep	api	add_room_separator	room separator line
+arch.room_sep	api	create_elements:room_sep	room separator line
 arch.section	api	create_section	section view definition
 arch.shaft	api	create_elements:shaft	shaft by loop
 arch.skylight	api	elem_set:roof.edges	skylight on roof (an edges row)
