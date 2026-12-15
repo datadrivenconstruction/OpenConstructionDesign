@@ -43,6 +43,8 @@
  "sched.col.panel_area": "Хавтангийн талбай",
  "sched.col.gross_area": "Нийт талбай",
  "sched.col.side_area": "Хажуугийн талбай",
+ "sched.col.use": "Өрөөний зориулалт",
+ "sched.col.net_area": "Өрөөний цэвэр талбай",
  "sched.col.perimeter": "Периметр",
  "sched.col.along": "Ханын эхлэлээс",
  "sched.col.windows": "Цонх",

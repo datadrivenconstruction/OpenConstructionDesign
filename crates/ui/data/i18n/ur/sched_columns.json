@@ -43,6 +43,8 @@
  "sched.col.panel_area": "پینل کا رقبہ",
  "sched.col.gross_area": "مجموعی رقبہ",
  "sched.col.side_area": "سائیڈ فیس کا رقبہ",
+ "sched.col.use": "کمرے کا استعمال",
+ "sched.col.net_area": "کمرے کا خالص رقبہ",
  "sched.col.perimeter": "پیری میٹر",
  "sched.col.along": "دیوار کے آغاز سے",
  "sched.col.windows": "کھڑکیاں",

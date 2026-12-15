@@ -43,6 +43,8 @@
  "sched.col.panel_area": "Area pannello",
  "sched.col.gross_area": "Area lorda",
  "sched.col.side_area": "Area faccia laterale",
+ "sched.col.use": "Destinazione d'uso del locale",
+ "sched.col.net_area": "Superficie netta del locale",
  "sched.col.perimeter": "Perimetro",
  "sched.col.along": "Dall'inizio del muro",
  "sched.col.windows": "Finestre",

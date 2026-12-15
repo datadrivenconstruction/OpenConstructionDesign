@@ -216,6 +216,58 @@ fn quantities_report_wall_weight_from_layer_density() {
 }
 
 #[test]
+fn a_layered_slab_reports_its_net_concrete_apart_from_screed_and_insulation() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let layer = |m: &str, t: f64| ddc_model::LayerSpec { material: m.to_string(), thickness: t };
+    let st = ed
+        .model
+        .add_slab_type("Floor build-up", &[layer("Screed", 0.05), layer("Impact Insulation", 0.03), layer("Concrete", 0.2)])
+        .unwrap();
+    let ring = vec![(0.0, 0.0), (10.0, 0.0), (10.0, 5.0), (0.0, 5.0)];
+    ed.model.add_slab(&SlabSpec { level: ed.level, slab_type: st, offset: 0.0, outer: ring, holes: vec![] }).unwrap();
+    ed.reload().unwrap();
+    let r = one_call(&mut ed, "quantities", json!({"target": "slab", "group_by": "category"}));
+    let g = &r["groups"][0];
+    let all = g["volume"].as_f64().unwrap();
+    let concrete = g["concrete_volume"].as_f64().expect("net concrete of the slabs");
+    assert!((all - 50.0 * 0.28).abs() < 0.01, "{r}");
+    assert!((concrete - 50.0 * 0.2).abs() < 0.01, "{r}");
+    // the material breakdown has its own concrete line, and screed is not in it
+    let m = one_call(&mut ed, "quantities", json!({"target": "slab", "group_by": "material"}));
+    let line = |k: &str| m["groups"].as_array().unwrap().iter().find(|x| x["key"] == json!(k)).map(|x| x["volume"].as_f64().unwrap());
+    assert!((line("Concrete").expect("concrete line") - 10.0).abs() < 0.01, "{m}");
+    assert!((line("Screed").expect("screed line") - 2.5).abs() < 0.01, "{m}");
+}
+
+#[test]
+fn rooms_group_by_their_use_kind() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let mk = |ed: &mut Editor, name: &str, x: f64| {
+        ed.model
+            .add_room(&ddc_model::RoomSpec { level: ed.level, name: name.into(), number: "1".into(), point: (x, 1.0), height: 3.0 })
+            .unwrap()
+    };
+    let (a, b, _c) = (mk(&mut ed, "Room A", 1.0), mk(&mut ed, "Room B", 11.0), mk(&mut ed, "Room C", 21.0));
+    let text = |s: &str| Some((rusqlite::types::Value::Text(s.into()), ""));
+    ed.model.set_prop("room", a, "RoomKind", text("office")).unwrap();
+    ed.model.set_prop("room", b, "RoomKind", text("Office")).unwrap();
+    ed.reload().unwrap();
+    let r = one_call(&mut ed, "quantities", json!({"target": "room", "group_by": "use"}));
+    let groups = r["groups"].as_array().unwrap();
+    let n = |k: &str| groups.iter().find(|x| x["key"] == json!(k)).map(|x| x["count"].as_u64().unwrap());
+    assert_eq!(n("office"), Some(2), "{r}");
+    assert_eq!(n("unset"), Some(1), "{r}");
+}
+
+#[test]
+fn the_model_overview_names_its_two_area_bases() {
+    let (mut ed, _) = model();
+    let r = one_call(&mut ed, "get_context", json!({}));
+    let note = r["totals"]["area_bases"].as_str().expect("area_bases note");
+    assert!(note.contains("net") && note.contains("gross"), "{note}");
+}
+
+#[test]
 fn quantities_schema_and_handler_agree_on_optional_target_and_group() {
     let (mut ed, _) = model();
     let r = one_call(&mut ed, "quantities", json!({}));

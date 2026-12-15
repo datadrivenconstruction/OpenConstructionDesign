@@ -352,6 +352,16 @@ pub fn rooms_by_kind(p: &GProject) -> BTreeMap<&'static str, usize> {
     out
 }
 
+/// Net area of every room of the project, m2: all levels (basements included), and the part
+/// above ground. Walls stand outside these areas, so the sum is another base than the gross
+/// floor area of the plates.
+pub fn net_room_area(p: &GProject) -> (f64, f64) {
+    let sum = |s: &super::PStorey| s.layout.rooms.iter().map(|r| super::nav::area(&r.polygon)).sum::<f64>();
+    let up: f64 = p.storeys.iter().map(sum).sum();
+    let down: f64 = p.basements.iter().map(sum).sum();
+    (up + down, up)
+}
+
 /// The data centre fit-out's feature a brief word asks for.
 fn dc_feature(f: &str) -> Option<&'static str> {
     Some(match f {
@@ -370,6 +380,19 @@ fn dc_feature(f: &str) -> Option<&'static str> {
 }
 
 const DC_ROOMS: &str = "made by the data centre fit-out once a room is a data hall: tag rooms data_hall,     ups_room, battery_room, cooling_plant (or name them so) and set the dc.* rules";
+
+/// The two area bases of a project, each named: they differ by design and must not be added
+/// or subtracted from one another.
+fn areas_json(p: &GProject, gfa: f64) -> J {
+    let (net, above) = net_room_area(p);
+    let r = |x: f64| (x * 10.0).round() / 10.0;
+    json!({
+        "gross_floor_area_m2": gfa,
+        "net_room_area_m2": r(net),
+        "net_room_area_above_ground_m2": r(above),
+        "note": "gross_floor_area = floor plates above ground, walls inside the area; net_room_area = sum of the room floors on every level incl. basements, walls outside it. Two bases: net rooms can exceed the gross plates when basements are built; quote each with its name",
+    })
+}
 
 pub fn check(s: &ProjectSpec, p: &GProject) -> BriefCheck {
     let (mut met, mut approx, mut missing, mut conflict, mut unsupported) =
@@ -447,6 +470,7 @@ pub fn check(s: &ProjectSpec, p: &GProject) -> BriefCheck {
         "typology": {"asked": s.typology_name(), "built_as": s.typology.name()},
         "storeys": {"asked": s.floors, "built": p.storeys.len()},
         "gross_floor_area_m2": gfa,
+        "areas": areas_json(p, gfa),
         "rooms_by_kind": rooms_by_kind(p),
         "features": {"met": met, "approximated": approx, "missing": missing,
                      "conflict": conflict, "not_built": unsupported},

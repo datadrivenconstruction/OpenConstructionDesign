@@ -43,6 +43,8 @@
  "sched.col.panel_area": "Plocha panelu",
  "sched.col.gross_area": "Hrubá plocha",
  "sched.col.side_area": "Plocha bočních stran",
+ "sched.col.use": "Využití místnosti",
+ "sched.col.net_area": "Čistá plocha místnosti",
  "sched.col.perimeter": "Obvod",
  "sched.col.along": "Od začátku stěny",
  "sched.col.windows": "Okna",

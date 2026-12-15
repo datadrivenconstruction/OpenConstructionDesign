@@ -43,6 +43,8 @@
  "sched.col.panel_area": "Площадь панелей",
  "sched.col.gross_area": "Площадь брутто",
  "sched.col.side_area": "Площадь боковой грани",
+ "sched.col.use": "Назначение помещения",
+ "sched.col.net_area": "Площадь помещения нетто",
  "sched.col.perimeter": "Периметр",
  "sched.col.along": "От начала стены",
  "sched.col.windows": "Окон",

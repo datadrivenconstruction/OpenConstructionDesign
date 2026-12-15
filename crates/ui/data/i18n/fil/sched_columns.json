@@ -43,6 +43,8 @@
  "sched.col.panel_area": "Lawak ng panel",
  "sched.col.gross_area": "Kabuuang lawak",
  "sched.col.side_area": "Lawak ng gilid na mukha",
+ "sched.col.use": "Gamit ng silid",
+ "sched.col.net_area": "Netong lawak ng silid",
  "sched.col.perimeter": "Perimetro",
  "sched.col.along": "Mula sa simula ng pader",
  "sched.col.windows": "Bintana",

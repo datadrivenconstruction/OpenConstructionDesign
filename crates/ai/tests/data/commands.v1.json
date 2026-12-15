@@ -1418,7 +1418,8 @@
               "type",
               "cat",
               "category",
-              "cost"
+              "cost",
+              "use"
             ],
             "type": "string"
           },

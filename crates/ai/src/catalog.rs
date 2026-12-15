@@ -252,7 +252,7 @@ fn quantities() -> Schema {
         ),
         (
             "group_by",
-            opt(desc("Default cat. cost: the offline estimate, layer quantities times material rates", enum_(&["material", "level", "type", "cat", "category", "cost"]))),
+            opt(desc("Default cat. cost: the offline estimate, layer quantities times material rates", enum_(&["material", "level", "type", "cat", "category", "cost", "use"]))),
         ),
     ])
 }

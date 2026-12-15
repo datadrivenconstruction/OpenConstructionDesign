@@ -43,6 +43,8 @@
  "sched.col.panel_area": "패널 면적",
  "sched.col.gross_area": "총 면적",
  "sched.col.side_area": "측면 면적",
+ "sched.col.use": "실 용도",
+ "sched.col.net_area": "실 순면적",
  "sched.col.perimeter": "둘레",
  "sched.col.along": "벽 시작점부터",
  "sched.col.windows": "창",

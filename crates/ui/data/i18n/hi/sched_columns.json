@@ -43,6 +43,8 @@
  "sched.col.panel_area": "पैनल क्षेत्रफल",
  "sched.col.gross_area": "सकल क्षेत्रफल",
  "sched.col.side_area": "साइड फ़ेस क्षेत्रफल",
+ "sched.col.use": "कमरे का उपयोग",
+ "sched.col.net_area": "कमरे का शुद्ध क्षेत्रफल",
  "sched.col.perimeter": "परिधि",
  "sched.col.along": "दीवार की शुरुआत से",
  "sched.col.windows": "खिड़कियाँ",

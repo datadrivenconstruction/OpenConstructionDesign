@@ -43,6 +43,8 @@
  "sched.col.panel_area": "Εμβαδόν πάνελ",
  "sched.col.gross_area": "Ακαθάριστο εμβαδόν",
  "sched.col.side_area": "Εμβαδόν πλευρικής όψης",
+ "sched.col.use": "Χρήση χώρου",
+ "sched.col.net_area": "Καθαρό εμβαδόν χώρου",
  "sched.col.perimeter": "Περίμετρος",
  "sched.col.along": "Από την αρχή του τοίχου",
  "sched.col.windows": "Παράθυρα",

@@ -43,6 +43,8 @@
  "sched.col.panel_area": "Paneeli pindala",
  "sched.col.gross_area": "Brutopindala",
  "sched.col.side_area": "Külgpinna pindala",
+ "sched.col.use": "Ruumi kasutus",
+ "sched.col.net_area": "Ruumi netopind",
  "sched.col.perimeter": "Ümbermõõt",
  "sched.col.along": "Seina algusest",
  "sched.col.windows": "Aknad",

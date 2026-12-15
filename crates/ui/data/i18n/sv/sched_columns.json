@@ -43,6 +43,8 @@
  "sched.col.panel_area": "Panelarea",
  "sched.col.gross_area": "Bruttoarea",
  "sched.col.side_area": "Sidoytans area",
+ "sched.col.use": "Rummets användning",
+ "sched.col.net_area": "Rummets nettoarea",
  "sched.col.perimeter": "Omkrets",
  "sched.col.along": "Från väggens start",
  "sched.col.windows": "Fönster",

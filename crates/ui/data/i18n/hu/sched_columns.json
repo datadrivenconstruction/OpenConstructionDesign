@@ -43,6 +43,8 @@
  "sched.col.panel_area": "Panel területe",
  "sched.col.gross_area": "Bruttó terület",
  "sched.col.side_area": "Oldalfelület",
+ "sched.col.use": "Helyiség rendeltetése",
+ "sched.col.net_area": "Helyiség nettó területe",
  "sched.col.perimeter": "Kerület",
  "sched.col.along": "Fal kezdetétől",
  "sched.col.windows": "Ablakok",

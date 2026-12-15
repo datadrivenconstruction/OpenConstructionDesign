@@ -43,6 +43,8 @@
  "sched.col.panel_area": "مساحت پانل",
  "sched.col.gross_area": "مساحت ناخالص",
  "sched.col.side_area": "مساحت وجه جانبی",
+ "sched.col.use": "کاربری اتاق",
+ "sched.col.net_area": "مساحت خالص اتاق",
  "sched.col.perimeter": "محیط",
  "sched.col.along": "از ابتدای دیوار",
  "sched.col.windows": "پنجره‌ها",

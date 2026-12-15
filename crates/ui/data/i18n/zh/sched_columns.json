@@ -43,6 +43,8 @@
  "sched.col.panel_area": "嵌板面积",
  "sched.col.gross_area": "毛面积",
  "sched.col.side_area": "侧面面积",
+ "sched.col.use": "房间用途",
+ "sched.col.net_area": "房间净面积",
  "sched.col.perimeter": "周长",
  "sched.col.along": "自墙起点",
  "sched.col.windows": "窗",

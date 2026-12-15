@@ -43,6 +43,8 @@
  "sched.col.panel_area": "パネル面積",
  "sched.col.gross_area": "総面積",
  "sched.col.side_area": "側面面積",
+ "sched.col.use": "室用途",
+ "sched.col.net_area": "室の正味面積",
  "sched.col.perimeter": "周長",
  "sched.col.along": "壁の始点から",
  "sched.col.windows": "窓",

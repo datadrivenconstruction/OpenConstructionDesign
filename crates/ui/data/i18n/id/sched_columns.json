@@ -43,6 +43,8 @@
  "sched.col.panel_area": "Luas panel",
  "sched.col.gross_area": "Luas kotor",
  "sched.col.side_area": "Luas muka samping",
+ "sched.col.use": "Fungsi ruangan",
+ "sched.col.net_area": "Luas bersih ruangan",
  "sched.col.perimeter": "Keliling",
  "sched.col.along": "Dari awal dinding",
  "sched.col.windows": "Jendela",

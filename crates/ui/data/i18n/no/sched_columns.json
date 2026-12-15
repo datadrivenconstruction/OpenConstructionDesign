@@ -43,6 +43,8 @@
  "sched.col.panel_area": "Panelareal",
  "sched.col.gross_area": "Bruttoareal",
  "sched.col.side_area": "Areal av sideflate",
+ "sched.col.use": "Rombruk",
+ "sched.col.net_area": "Netto romareal",
  "sched.col.perimeter": "Omkrets",
  "sched.col.along": "Fra veggstart",
  "sched.col.windows": "Vinduer",

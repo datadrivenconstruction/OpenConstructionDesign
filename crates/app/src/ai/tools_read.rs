@@ -214,6 +214,7 @@ fn get_context(c: &mut Core, _a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
         "walls": t.walls, "doors": t.doors, "windows": t.windows, "slabs": t.slabs, "rooms": t.rooms, "curtains": t.curtains,
         "solids": count("solid"), "masses": count("mass"),
         "wall_volume": fmt::num(t.wall_volume), "slab_area": fmt::num(t.slab_area), "room_area": fmt::num(t.room_area),
+        "area_bases": "room_area = net sum of the room floors, walls outside; slab_area = gross slab plan area, walls inside; two bases, never subtract one from the other",
     }));
     // applied generated projects with the spec revise_project patches
     let projects: Vec<J> = super::project_plan::stored(&c.ed.model)
@@ -1137,6 +1138,15 @@ struct Sum {
     length: f64,
     /// Layer volume times the density of its material (layers without a density add nothing).
     kg: f64,
+    /// Volume of the concrete layers only: screed, insulation and finishes of the same type are
+    /// not in it.
+    concrete: f64,
+}
+
+/// A layer material that is poured or cast concrete (blocks of aerated concrete are masonry).
+fn is_concrete(material: &str) -> bool {
+    let m = material.to_lowercase();
+    (m.contains("concrete") || m.contains("beton") || m.contains("hormig")) && !m.contains("aerated") && !m.contains("autoclaved")
 }
 
 fn quantities(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
@@ -1174,14 +1184,16 @@ fn quantities(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
         q.volume * d
     };
     let kgs: Vec<f64> = mats.iter().map(&mut kg_of).collect();
+    let cons: Vec<f64> = mats.iter().map(|q| if is_concrete(&q.material) { q.volume } else { 0.0 }).collect();
     let mut groups: BTreeMap<String, Sum> = BTreeMap::new();
     let mut measured: std::collections::HashSet<(&'static str, i64)> =
         std::collections::HashSet::new();
     if group_by == "material" {
-        for (q, kg) in mats.iter().zip(&kgs) {
+        for ((q, kg), con) in mats.iter().zip(&kgs).zip(&cons) {
             let g = groups.entry(q.material.clone()).or_default();
             g.volume += q.volume;
             g.kg += kg;
+            g.concrete += con;
             g.area += q.area;
             if measured.insert((q.table, q.id)) {
                 g.count += 1;
@@ -1191,19 +1203,40 @@ fn quantities(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
         let levels = level_lookup(c);
         let mut by_el: HashMap<(&'static str, i64), (f64, f64)> = HashMap::new();
         let mut kg_el: HashMap<(&'static str, i64), f64> = HashMap::new();
-        for (q, kg) in mats.iter().zip(&kgs) {
+        let mut con_el: HashMap<(&'static str, i64), f64> = HashMap::new();
+        for ((q, kg), con) in mats.iter().zip(&kgs).zip(&cons) {
             *kg_el.entry((q.table, q.id)).or_default() += kg;
+            *con_el.entry((q.table, q.id)).or_default() += con;
             let e = by_el.entry((q.table, q.id)).or_default();
             e.0 += q.volume;
             // every layer of an element reports the same face or plan area: take it once
             e.1 = e.1.max(q.area);
         }
+        // the use of a room is its `RoomKind` property; other elements keep their category
+        let uses: HashMap<i64, String> = if group_by == "use" {
+            c.ed.model
+                .sql()
+                .prepare("SELECT ref, value FROM prop WHERE kind='room' AND key=?1")
+                .and_then(|mut st| {
+                    st.query_map([super::gen_import::ROOM_KIND], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))?
+                        .collect::<Result<Vec<_>, _>>()
+                })
+                .unwrap_or_default()
+                .into_iter()
+                .map(|(id, k)| (id, k.trim().to_lowercase()))
+                .collect()
+        } else {
+            HashMap::new()
+        };
         let all = rows::listed(&c.ed);
         for r in all
             .iter()
             .filter(|r| wanted.contains(&(rows::key_of(r).table(), r.id())))
         {
             let name = match group_by {
+                "use" if rows::key_of(r).table() == "room" => {
+                    uses.get(&r.id()).filter(|k| !k.is_empty()).cloned().unwrap_or_else(|| "unset".to_string())
+                }
                 "level" => levels
                     .get(&r.level)
                     .cloned()
@@ -1227,6 +1260,7 @@ fn quantities(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
                 g.volume += q.0;
                 g.area += q.1;
                 g.kg += kg_el.get(&(rows::key_of(r).table(), r.id())).copied().unwrap_or(0.0);
+                g.concrete += con_el.get(&(rows::key_of(r).table(), r.id())).copied().unwrap_or(0.0);
                 measured.insert((rows::key_of(r).table(), r.id()));
             }
         }
@@ -1247,6 +1281,10 @@ fn quantities(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
             }
             if s.kg > 0.0 {
                 j["weight_kg"] = fmt::num(s.kg.round());
+            }
+            // net of screed, insulation and finishes: what the concrete order is measured by
+            if s.concrete > 0.0 {
+                j["concrete_volume"] = fmt::num(s.concrete);
             }
             j
         })

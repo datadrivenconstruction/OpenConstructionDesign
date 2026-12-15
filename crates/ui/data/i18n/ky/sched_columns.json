@@ -43,6 +43,8 @@
  "sched.col.panel_area": "Панелдин аянты",
  "sched.col.gross_area": "Жалпы аянт",
  "sched.col.side_area": "Капталдын аянты",
+ "sched.col.use": "Бөлмөнүн милдети",
+ "sched.col.net_area": "Бөлмөнүн таза аянты",
  "sched.col.perimeter": "Периметри",
  "sched.col.along": "Дубалдын башынан",
  "sched.col.windows": "Терезелер",

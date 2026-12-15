@@ -43,6 +43,8 @@
  "sched.col.panel_area": "Surface du panneau",
  "sched.col.gross_area": "Surface brute",
  "sched.col.side_area": "Surface de face latérale",
+ "sched.col.use": "Usage de la pièce",
+ "sched.col.net_area": "Surface nette de la pièce",
  "sched.col.perimeter": "Périmètre",
  "sched.col.along": "Depuis le début du mur",
  "sched.col.windows": "Fenêtres",

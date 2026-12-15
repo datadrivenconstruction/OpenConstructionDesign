@@ -43,6 +43,8 @@
  "sched.col.panel_area": "Площ на панела",
  "sched.col.gross_area": "Брутна площ",
  "sched.col.side_area": "Площ на страничната повърхност",
+ "sched.col.use": "Предназначение на помещението",
+ "sched.col.net_area": "Нетна площ на помещението",
  "sched.col.perimeter": "Периметър",
  "sched.col.along": "От началото на стената",
  "sched.col.windows": "Прозорци",

@@ -614,14 +614,16 @@ fn build_scoped(ed: &Editor, cat: Cat, lang: Lang, building: bool) -> Table {
                 col("number", tl(lang, "sched.col.number"), K::Text, E::Text),
                 col("name", tl(lang, "sched.col.name"), K::Text, E::Text),
                 col("h", tl(lang, "sched.col.height"), K::Len, E::Num),
-                col("area", tl(lang, "sched.col.area"), K::Area, E::No),
+                col("area", tl(lang, "sched.col.net_area"), K::Area, E::No),
                 col("per", tl(lang, "sched.col.perimeter"), K::Len, E::No),
                 col("vol", tl(lang, "sched.col.volume"), K::Vol, E::No),
+                col("use", tl(lang, "sched.col.use"), K::Text, E::No),
             ];
             let db = ed.model.sql();
             let got = db
                 .prepare(
-                    "SELECT r.id, r.number, r.name, r.height, q.area, q.perimeter, q.volume \
+                    "SELECT r.id, r.number, r.name, r.height, q.area, q.perimeter, q.volume, \
+                     COALESCE((SELECT p.value FROM prop p WHERE p.kind='room' AND p.ref=r.id AND p.key='RoomKind'), '') \
                      FROM room r LEFT JOIN room_qty q ON q.room=r.id \
                      WHERE ?2 OR r.level=?1 \
                      ORDER BY (SELECT elevation FROM level l WHERE l.id=r.level), r.id",
@@ -636,11 +638,12 @@ fn build_scoped(ed: &Editor, cat: Cat, lang: Lang, building: bool) -> Table {
                             r.get::<_, Option<f64>>(4)?,
                             r.get::<_, Option<f64>>(5)?,
                             r.get::<_, Option<f64>>(6)?,
+                            r.get::<_, String>(7).unwrap_or_default(),
                         ))
                     })?
                     .collect::<Result<Vec<_>, _>>()
                 });
-            for (id, num, name, h, a, p, v) in got.unwrap_or_default() {
+            for (id, num, name, h, a, p, v, kind) in got.unwrap_or_default() {
                 rows.push(Row {
                     sel: Some(Sel::Room(id)),
                     id,
@@ -653,6 +656,7 @@ fn build_scoped(ed: &Editor, cat: Cat, lang: Lang, building: bool) -> Table {
                         n(a.unwrap_or(0.0)),
                         n(p.unwrap_or(0.0)),
                         n(v.unwrap_or(0.0)),
+                        t(kind),
                     ],
                 });
             }
@@ -1359,6 +1363,24 @@ mod tests {
         e.handle(Event::Move(ddc_geom::v2(3.0, 4.04)));
         typed(e, "6000");
         e.handle(Event::Char('C'));
+    }
+
+    #[test]
+    fn rooms_table_shows_the_use_kind_and_names_the_net_area() {
+        let mut e = Editor::new_in_memory().unwrap();
+        room(&mut e);
+        let id = e
+            .model
+            .add_room(&ddc_model::RoomSpec { level: e.level, name: "R".into(), number: "1".into(), point: (3.0, 2.0), height: 3.0 })
+            .unwrap();
+        e.model.set_prop("room", id, "RoomKind", Some((rusqlite::types::Value::Text("office".into()), ""))).unwrap();
+        e.reload().unwrap();
+        let tb = build_in(&e, Cat::Rooms, Lang::En);
+        let kind = tb.cols.iter().position(|c| c.key == "use").expect("use column");
+        let row = tb.rows.iter().find(|r| r.id == id).expect("the room row");
+        assert!(matches!(&row.vals[kind], Val::T(k) if k == "office"), "{:?}", row.vals);
+        let area = tb.cols.iter().find(|c| c.key == "area").unwrap();
+        assert!(area.title.to_lowercase().contains("net"), "{}", area.title);
     }
 
     #[test]

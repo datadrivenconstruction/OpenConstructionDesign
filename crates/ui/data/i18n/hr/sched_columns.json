@@ -43,6 +43,8 @@
  "sched.col.panel_area": "Površina panela",
  "sched.col.gross_area": "Bruto površina",
  "sched.col.side_area": "Površina bočne plohe",
+ "sched.col.use": "Namjena prostorije",
+ "sched.col.net_area": "Neto površina prostorije",
  "sched.col.perimeter": "Opseg",
  "sched.col.along": "Od početka zida",
  "sched.col.windows": "Prozori",

@@ -43,6 +43,8 @@
  "sched.col.panel_area": "প্যানেলের ক্ষেত্রফল",
  "sched.col.gross_area": "মোট ক্ষেত্রফল",
  "sched.col.side_area": "পার্শ্বতলের ক্ষেত্রফল",
+ "sched.col.use": "ঘরের ব্যবহার",
+ "sched.col.net_area": "ঘরের নিট এলাকা",
  "sched.col.perimeter": "পরিধি",
  "sched.col.along": "দেয়ালের শুরু থেকে",
  "sched.col.windows": "জানালা",

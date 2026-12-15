@@ -43,6 +43,8 @@
  "sched.col.panel_area": "مساحة اللوح",
  "sched.col.gross_area": "المساحة الإجمالية",
  "sched.col.side_area": "مساحة الوجه الجانبي",
+ "sched.col.use": "استخدام الغرفة",
+ "sched.col.net_area": "صافي مساحة الغرفة",
  "sched.col.perimeter": "المحيط",
  "sched.col.along": "من بداية الجدار",
  "sched.col.windows": "النوافذ",

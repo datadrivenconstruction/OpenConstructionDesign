@@ -43,6 +43,8 @@
  "sched.col.panel_area": "Панель ауданы",
  "sched.col.gross_area": "Жалпы ауданы",
  "sched.col.side_area": "Бүйір бетінің ауданы",
+ "sched.col.use": "Бөлменің мақсаты",
+ "sched.col.net_area": "Бөлменің таза ауданы",
  "sched.col.perimeter": "Периметр",
  "sched.col.along": "Қабырға басынан",
  "sched.col.windows": "Терезелер",

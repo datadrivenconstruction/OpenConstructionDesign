@@ -43,6 +43,8 @@
  "sched.col.panel_area": "שטח לוח",
  "sched.col.gross_area": "שטח ברוטו",
  "sched.col.side_area": "שטח פני צד",
+ "sched.col.use": "שימוש בחדר",
+ "sched.col.net_area": "שטח נטו של החדר",
  "sched.col.perimeter": "היקף",
  "sched.col.along": "מתחילת הקיר",
  "sched.col.windows": "חלונות",

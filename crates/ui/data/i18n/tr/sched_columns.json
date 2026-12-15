@@ -43,6 +43,8 @@
  "sched.col.panel_area": "Panel alanı",
  "sched.col.gross_area": "Brüt alan",
  "sched.col.side_area": "Yan yüz alanı",
+ "sched.col.use": "Oda kullanımı",
+ "sched.col.net_area": "Oda net alanı",
  "sched.col.perimeter": "Çevre",
  "sched.col.along": "Duvar başlangıcından",
  "sched.col.windows": "Pencereler",

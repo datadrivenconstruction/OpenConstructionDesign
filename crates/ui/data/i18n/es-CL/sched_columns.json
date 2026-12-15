@@ -43,6 +43,8 @@
  "sched.col.panel_area": "Superficie del panel",
  "sched.col.gross_area": "Superficie bruta",
  "sched.col.side_area": "Superficie de cara lateral",
+ "sched.col.use": "Uso del recinto",
+ "sched.col.net_area": "Superficie útil",
  "sched.col.perimeter": "Perímetro",
  "sched.col.along": "Desde el inicio del muro",
  "sched.col.windows": "Ventanas",

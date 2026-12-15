@@ -43,6 +43,8 @@
  "sched.col.panel_area": "Paneelfläche",
  "sched.col.gross_area": "Bruttofläche",
  "sched.col.side_area": "Fläche der Seitenfläche",
+ "sched.col.use": "Raumnutzung",
+ "sched.col.net_area": "Nettoraumfläche",
  "sched.col.perimeter": "Umfang",
  "sched.col.along": "Ab Wandanfang",
  "sched.col.windows": "Fenster",

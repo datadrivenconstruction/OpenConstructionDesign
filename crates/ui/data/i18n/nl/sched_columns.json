@@ -43,6 +43,8 @@
  "sched.col.panel_area": "Paneeloppervlakte",
  "sched.col.gross_area": "Bruto-oppervlakte",
  "sched.col.side_area": "Oppervlakte zijvlak",
+ "sched.col.use": "Ruimtegebruik",
+ "sched.col.net_area": "Netto ruimteoppervlak",
  "sched.col.perimeter": "Omtrek",
  "sched.col.along": "Vanaf wandbegin",
  "sched.col.windows": "Ramen",

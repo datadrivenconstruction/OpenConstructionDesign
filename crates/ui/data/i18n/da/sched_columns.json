@@ -43,6 +43,8 @@
  "sched.col.panel_area": "Panelareal",
  "sched.col.gross_area": "Bruttoareal",
  "sched.col.side_area": "Areal af sideflade",
+ "sched.col.use": "Rummets anvendelse",
+ "sched.col.net_area": "Netto rumareal",
  "sched.col.perimeter": "Omkreds",
  "sched.col.along": "Fra vægstart",
  "sched.col.windows": "Vinduer",

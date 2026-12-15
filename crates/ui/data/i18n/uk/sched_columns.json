@@ -43,6 +43,8 @@
  "sched.col.panel_area": "Площа панелі",
  "sched.col.gross_area": "Загальна площа",
  "sched.col.side_area": "Площа бічної грані",
+ "sched.col.use": "Призначення приміщення",
+ "sched.col.net_area": "Площа приміщення нетто",
  "sched.col.perimeter": "Периметр",
  "sched.col.along": "Від початку стіни",
  "sched.col.windows": "Вікна",

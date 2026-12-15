@@ -43,6 +43,8 @@
  "sched.col.panel_area": "Suprafața panoului",
  "sched.col.gross_area": "Suprafață brută",
  "sched.col.side_area": "Suprafața feței laterale",
+ "sched.col.use": "Destinația încăperii",
+ "sched.col.net_area": "Suprafața netă a încăperii",
  "sched.col.perimeter": "Perimetru",
  "sched.col.along": "De la începutul peretelui",
  "sched.col.windows": "Ferestre",

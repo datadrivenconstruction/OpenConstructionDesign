@@ -43,6 +43,8 @@
  "sched.col.panel_area": "Panel area",
  "sched.col.gross_area": "Gross area",
  "sched.col.side_area": "Side face area",
+ "sched.col.use": "Room use",
+ "sched.col.net_area": "Net room area",
  "sched.col.perimeter": "Perimeter",
  "sched.col.along": "From wall start",
  "sched.col.windows": "Windows",

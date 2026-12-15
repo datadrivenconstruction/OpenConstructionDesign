@@ -79,3 +79,37 @@ fn the_brief_check_asks_for_basements_and_names_the_ramp() {
     assert!(c.repair.is_none(), "{}", c.report);
     assert!(c.report.to_string().contains("ramp"), "{}", c.report);
 }
+
+#[test]
+fn the_brief_report_names_its_two_area_bases() {
+    let (s, p) = built(&json!({"typology": "office", "floors": 3, "basements": 1}));
+    let r = brief::check(&s, &p).report;
+    let a = &r["areas"];
+    let (gfa, net, up) = (&a["gross_floor_area_m2"], &a["net_room_area_m2"], &a["net_room_area_above_ground_m2"]);
+    assert_eq!(gfa, &r["gross_floor_area_m2"], "{a}");
+    let (net, up) = (net.as_f64().expect("net room area"), up.as_f64().expect("net room area above ground"));
+    assert!(net > up && up > 0.0, "the basement rooms count in the total only: {a}");
+    let note = a["note"].as_str().unwrap_or_default();
+    assert!(note.contains("gross") && note.contains("net"), "{a}");
+}
+
+#[test]
+fn no_wall_of_a_level_is_built_twice() {
+    // the retaining walls of a basement are the outside walls turned retaining, never added again
+    let key = |w: &ddc_gen::GWall| {
+        let (a, b) = ((w.a.0 * 1000.0).round() as i64, (w.a.1 * 1000.0).round() as i64);
+        let (c, d) = ((w.b.0 * 1000.0).round() as i64, (w.b.1 * 1000.0).round() as i64);
+        if (a, b) <= (c, d) { (a, b, c, d) } else { (c, d, a, b) }
+    };
+    for t in ["office", "apartment_section", "hotel", "clinic"] {
+        for nb in [1, 2] {
+            let (_, p) = built(&json!({"typology": t, "floors": 4, "basements": nb}));
+            for (k, st) in p.basements.iter().chain(&p.storeys).enumerate() {
+                let mut seen = std::collections::BTreeSet::new();
+                for w in &st.layout.walls {
+                    assert!(seen.insert(key(w)), "{t} basements {nb} level {k}: a wall {:?} is listed twice", w.a);
+                }
+            }
+        }
+    }
+}

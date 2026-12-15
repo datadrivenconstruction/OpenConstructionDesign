@@ -43,6 +43,8 @@
  "sched.col.panel_area": "Paneelin pinta-ala",
  "sched.col.gross_area": "Bruttopinta-ala",
  "sched.col.side_area": "Sivupinnan pinta-ala",
+ "sched.col.use": "Tilan käyttö",
+ "sched.col.net_area": "Tilan nettoala",
  "sched.col.perimeter": "Ympärysmitta",
  "sched.col.along": "Alkaen seinän alusta",
  "sched.col.windows": "Ikkunat",

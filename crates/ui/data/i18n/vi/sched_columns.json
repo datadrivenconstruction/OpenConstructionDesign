@@ -43,6 +43,8 @@
  "sched.col.panel_area": "Diện tích tấm",
  "sched.col.gross_area": "Diện tích tổng",
  "sched.col.side_area": "Diện tích mặt bên",
+ "sched.col.use": "Công năng phòng",
+ "sched.col.net_area": "Diện tích thông thủy của phòng",
  "sched.col.perimeter": "Chu vi",
  "sched.col.along": "Từ đầu tường",
  "sched.col.windows": "Cửa sổ",
