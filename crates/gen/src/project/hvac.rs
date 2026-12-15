@@ -1501,7 +1501,8 @@ pub(crate) fn roof_plant_zones(p: &GProject) -> Vec<(Rect, f64)> {
 }
 
 /// Places taps on one main; `fixed` are the riser tap and taps of another system to keep
-/// clear of. A tap joins one already placed only across the main, as a cross.
+/// clear of, `avoid` the spots taken last. A tap joins one already placed only across the
+/// main, as a cross.
 fn place(
     wants: &[Want],
     order: &[usize],
@@ -1509,6 +1510,7 @@ fn place(
     spacing: f64,
     floor: f64,
     blocked: &dyn Fn(&Want, f64) -> bool,
+    avoid: &dyn Fn(&Want, f64) -> bool,
 ) -> Vec<usize> {
     let stacked_ratio = rule("services.hvac.stacked_ratio");
     let grid_step = rule("services.hvac.tap_grid");
@@ -1549,7 +1551,8 @@ fn place(
         // anywhere else in the window, for windows narrowed by the shaft and its neighbours
         cands.extend(grid(w.lo, w.hi));
         cands.retain(|x| fits(taps, i, *x, None));
-        cands.sort_by(|a, b| (a - w.x).abs().total_cmp(&(b - w.x).abs()));
+        // a spot whose branch passes under a floor outlet above only when no other fits
+        cands.sort_by(|a, b| avoid(w, *a).cmp(&avoid(w, *b)).then((a - w.x).abs().total_cmp(&(b - w.x).abs())));
         if let Some(&x) = cands.first() {
             taps.push(Tap {
                 x,
@@ -2674,14 +2677,7 @@ fn design(
                     .fold(0.0, f64::max)
             });
             let floor = tee_leg(main) + tee_leg(main).max(end) + dn.margin;
-            // branches keep off the outlets above where every terminal still finds a tap
-            let kept = taps.clone();
-            let off_outlets = |w: &Want, x: f64| blocked(w, x) || under(w, x);
-            let mut lost = place(&wants, &order, &mut taps, sp, floor, &off_outlets);
-            if !lost.is_empty() {
-                taps = kept;
-                lost = place(&wants, &order, &mut taps, sp, floor, &blocked);
-            }
+            let lost = place(&wants, &order, &mut taps, sp, floor, &blocked, &under);
             // a room behind another in the same window with no tap of its own: the near
             // room's branch runs on into it
             let mut kept = vec![];
