@@ -51,7 +51,8 @@ fn a_tall_plate_holds_its_lift_bank() {
 
 #[test]
 fn a_small_tall_plate_takes_the_bank_its_core_holds() {
-    let p = built(&json!({"typology": "office", "floors": 12, "lift": true, "footprint": {"shape": "circle", "width": 36},
+    // 32 m: the core holds 3 of the 4 cars the traffic asks for
+    let p = built(&json!({"typology": "office", "floors": 12, "lift": true, "footprint": {"shape": "circle", "width": 32},
         "design": {"facade": "curtain"}}));
     let lifts = |k: usize| p.storeys[k].layout.shafts.iter().filter(|s| s.kind == ddc_gen::ShaftKind::Lift).count();
     assert!(p.lifts.cars >= 1 && !p.lifts.issues.is_empty(), "{:?}", p.lifts);

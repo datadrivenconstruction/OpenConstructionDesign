@@ -21,6 +21,26 @@ use crate::{GLayout, GOpening, GRoom, GShaft, GStair, GWall, GenError, WallRole}
 use ddc_geom::{v2, V2};
 use std::cell::Cell;
 
+/// Whether most of `r` lies in stores already placed: such a piece would come out empty.
+fn held(r: &[P], stores: &[(Vec<P>, usize)]) -> bool {
+    let ((x0, y0), (x1, y1)) = footprint::bbox(r);
+    let step = ((x1 - x0).max(y1 - y0) / 24.0).max(0.05);
+    let (mut all, mut taken) = (0, 0);
+    let mut y = y0 + step / 2.0;
+    while y < y1 {
+        let mut x = x0 + step / 2.0;
+        while x < x1 {
+            if crate::check::inside(r, (x, y)) {
+                all += 1;
+                taken += usize::from(stores.iter().any(|(q, _)| crate::check::inside(q, (x, y))));
+            }
+            x += step;
+        }
+        y += step;
+    }
+    all > 0 && 2 * taken > all
+}
+
 /// Clearance of a cut from a corner and from another cut of the same loop.
 const MARGIN: f64 = 0.3;
 /// How far short of its closing depth an inset is probed: at exactly half a plate's width the
@@ -1932,7 +1952,7 @@ fn storey_with(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &
             // stay corridor instead of making walls a few centimetres long
             for r in opened(&Region { outer, holes: vec![] }, STORE_W / 2.0) {
                 // a piece another store already holds would come out empty
-                if footprint::region_area(&r) < STORE_AREA || stores.iter().any(|(ring, _): &(Vec<P>, usize)| crate::check::inside(ring, footprint::centroid(&r.outer))) {
+                if footprint::region_area(&r) < STORE_AREA || held(&r.outer, &stores) {
                     continue;
                 }
                 let u = plan.add(public(RoomKind::Storage, names::kind_name(RoomKind::Storage, spec.lang).to_string(), None));
