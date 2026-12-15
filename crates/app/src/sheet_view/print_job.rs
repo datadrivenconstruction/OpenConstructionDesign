@@ -39,6 +39,8 @@ pub(super) struct OutPlan {
     dir: PathBuf,
     total: usize,
     failures: Vec<String>,
+    /// Author and issue date of the project, for the PDF information.
+    credit: (String, String),
 }
 
 pub(super) fn plan_outputs(ed: &Editor, p: &Print, ids: &[i64], target: &Path) -> OutPlan {
@@ -78,6 +80,7 @@ pub(super) fn plan_outputs(ed: &Editor, p: &Print, ids: &[i64], target: &Path) -
         dir,
         total: ids.len(),
         failures,
+        credit: ed.model.project_info().map(|i| (i.author, i.issue_date)).unwrap_or_default(),
     }
 }
 
@@ -234,12 +237,13 @@ struct Book {
 }
 
 impl Book {
-    fn open(target: PathBuf) -> Result<Book, String> {
+    fn open(target: PathBuf, credit: &(String, String)) -> Result<Book, String> {
         let tmp = temp_beside(&target);
         let f = File::create(&tmp).map_err(|e| e.to_string())?;
         let title = target.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         let pdf = PdfBook::new(BufWriter::new(f)).map_err(|e| e.to_string()).map(|mut b| {
             b.set_info(&title, ddc_io::pdf::PRODUCER);
+            b.set_credit(&credit.0, &credit.1);
             b
         });
         match pdf {
@@ -345,11 +349,12 @@ fn worker(
     ev: Sender<Event>,
     cancel: Arc<AtomicBool>,
     single: Option<PathBuf>,
+    credit: (String, String),
 ) {
     let mut book = None;
     if let Some(target) = single {
         let shown = target.display().to_string();
-        match Book::open(target) {
+        match Book::open(target, &credit) {
             Ok(b) => book = Some(b),
             Err(e) => drop(ev.send(Event::Failed(format!("{shown}: {e}")))),
         }
@@ -484,6 +489,7 @@ impl PrintJob {
             dir,
             total,
             failures,
+            credit,
         } = plan;
         let (tx, work) = sync_channel(QUEUE);
         let (ev, rx) = channel();
@@ -493,7 +499,7 @@ impl PrintJob {
         // writes the PDF files only; the model is not touched
         let spawned = crate::jobs::spawn_guarded(
             "sheet-print",
-            move || worker(work, ev, flag, single),
+            move || worker(work, ev, flag, single, credit),
             move |msg| {
                 let _ = ev_panic.send(Event::Failed(msg));
                 let _ = ev_panic.send(Event::Finished { cancelled: true });
