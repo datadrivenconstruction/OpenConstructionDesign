@@ -47,10 +47,10 @@
  "erp_revs.cost.hint": "الأسعار تأتي من ERP ولا تُحفظ في النموذج.",
  "erp_revs.cost.none": "هذه المراجعة لا تغيّر أي بند في التقدير.",
  "erp_revs.cost.col.position": "البند",
- "erp_revs.cost.col.qty": "Δ الكمية",
  "erp_revs.cost.col.cost": "Δ التكلفة",
  "erp_revs.cost.no_price": "بلا سعر",
  "erp_revs.cost.not_here": "عناصر هذا البند ليست في هذا النموذج.",
  "erp_revs.cost.show_tip": "يحدد عناصر البند ويعرضها.",
- "erp_revs.cost.variant": "المراجعة {n}: {after} ({delta} مقارنة بهذه)"
+ "erp_revs.cost.variant": "المراجعة {n}: {after} ({delta} مقارنة بهذه)",
+ "erp_revs.cost.line": "{name}: الكمية {qty} {unit}، سعر الوحدة {rate}"
 }

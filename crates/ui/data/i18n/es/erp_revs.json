@@ -47,10 +47,10 @@
  "erp_revs.cost.hint": "Los precios vienen del ERP y no se guardan en el modelo.",
  "erp_revs.cost.none": "Esta revisión no cambia ninguna partida del presupuesto.",
  "erp_revs.cost.col.position": "Partida",
- "erp_revs.cost.col.qty": "Δ cantidad",
  "erp_revs.cost.col.cost": "Δ coste",
  "erp_revs.cost.no_price": "sin precio",
  "erp_revs.cost.not_here": "Los elementos de esta partida no están en este modelo.",
  "erp_revs.cost.show_tip": "Selecciona los elementos de la partida y los muestra.",
- "erp_revs.cost.variant": "Revisión {n}: {after} ({delta} frente a esta)"
+ "erp_revs.cost.variant": "Revisión {n}: {after} ({delta} frente a esta)",
+ "erp_revs.cost.line": "{name}: cantidad {qty} {unit}, precio unitario {rate}"
 }

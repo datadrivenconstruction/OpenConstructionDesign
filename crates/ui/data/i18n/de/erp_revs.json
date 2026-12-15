@@ -47,10 +47,10 @@
  "erp_revs.cost.hint": "Preise kommen aus dem ERP und werden nicht im Modell gespeichert.",
  "erp_revs.cost.none": "Diese Revision ändert keine Position der Kalkulation.",
  "erp_revs.cost.col.position": "Position",
- "erp_revs.cost.col.qty": "Δ Menge",
  "erp_revs.cost.col.cost": "Δ Kosten",
  "erp_revs.cost.no_price": "kein Preis",
  "erp_revs.cost.not_here": "Die Elemente dieser Position sind nicht in diesem Modell.",
  "erp_revs.cost.show_tip": "Wählt die Elemente der Position aus und zeigt sie an.",
- "erp_revs.cost.variant": "Revision {n}: {after} ({delta} gegenüber dieser)"
+ "erp_revs.cost.variant": "Revision {n}: {after} ({delta} gegenüber dieser)",
+ "erp_revs.cost.line": "{name}: Menge {qty} {unit}, Einheitspreis {rate}"
 }

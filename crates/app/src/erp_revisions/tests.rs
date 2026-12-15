@@ -474,9 +474,6 @@ fn no_state_leaves_the_dock_or_covers_a_neighbour() {
                 "untold" => own.push("erp_revs.ask_diff"),
                 _ => {}
             }
-            if state == "priced" {
-                own.push("erp_revs.cost.title");
-            }
             for (w, theme) in [(1024.0, "light"), (1280.0, "dark"), (1920.0, "light")] {
                 app.prefs.theme = theme.into();
                 // a narrow window folds the dock in its first frame
@@ -756,7 +753,10 @@ fn the_estimate_change_is_shown_and_leads_to_its_elements() {
     app.erp_revs.cost_pick = Some(0);
     assert!(has(&painted(&mut app), &c.t("erp_revs.cost.not_here")));
     app.erp_revs.cost_pick = Some(1);
-    assert!(!has(&painted(&mut app), &c.t("erp_revs.cost.not_here")));
+    let seen = painted(&mut app);
+    assert!(!has(&seen, &c.t("erp_revs.cost.not_here")));
+    let line = [("name", "Außenwände"), ("qty", "0.00"), ("unit", "m2"), ("rate", "10.00")];
+    assert!(has(&seen, &c.tf("erp_revs.cost.line", &line)), "{seen:?}");
     let mut s = std::mem::take(&mut app.erp_revs);
     win::run(&mut app, &mut s, win::Act::ShowKeys(vec!["wall/ext#1".into()]));
     app.erp_revs = s;

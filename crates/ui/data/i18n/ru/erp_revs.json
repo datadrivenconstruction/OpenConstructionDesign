@@ -47,10 +47,10 @@
  "erp_revs.cost.hint": "Цены приходят из ERP и не хранятся в модели.",
  "erp_revs.cost.none": "Эта ревизия не меняет ни одной позиции сметы.",
  "erp_revs.cost.col.position": "Позиция",
- "erp_revs.cost.col.qty": "Δ количество",
  "erp_revs.cost.col.cost": "Δ стоимость",
  "erp_revs.cost.no_price": "нет цены",
  "erp_revs.cost.not_here": "Элементов этой позиции нет в этой модели.",
  "erp_revs.cost.show_tip": "Выделяет элементы позиции и показывает их.",
- "erp_revs.cost.variant": "Ревизия {n}: {after} ({delta} к этой)"
+ "erp_revs.cost.variant": "Ревизия {n}: {after} ({delta} к этой)",
+ "erp_revs.cost.line": "{name}: количество {qty} {unit}, цена за единицу {rate}"
 }

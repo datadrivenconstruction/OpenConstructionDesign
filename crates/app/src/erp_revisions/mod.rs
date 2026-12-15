@@ -207,7 +207,9 @@ impl State {
                 if let Some(o) = old.iter().find(|o| o.revision_id == r.revision_id) {
                     (r.added, r.changed, r.removed) =
                         (o.added.clone(), o.changed.clone(), o.removed.clone());
-                    r.cost = o.cost.clone();
+                    if r.cost.is_none() {
+                        r.cost = o.cost.clone();
+                    }
                 }
                 r
             })

@@ -198,12 +198,18 @@ fn cost(ui: &mut Ui, a: &EditorApp, s: &State, cost: &Cost, acts: &mut Vec<Act>)
     if n == 0 {
         return note(ui, a, &c.t("erp_revs.cost.none"));
     }
-    let titles = [c.t("erp_revs.cost.col.position"), c.t("erp_revs.cost.col.qty"), c.t("erp_revs.cost.col.cost")];
-    let num_w = |ui: &Ui, i: usize| text_width(ui, &titles[i], th.font(Role::TableHeader)).max(64.0) + CELL_PAD;
+    let titles = [c.t("erp_revs.cost.col.position"), c.t("erp_revs.cost.col.cost")];
+    let value = |p: &ddc_link::ImpactRow| match p.unpriced() {
+        true => c.t("erp_revs.cost.no_price"),
+        false => money(a, &p.cost_delta, true),
+    };
+    let mut cost_w = text_width(ui, &titles[1], th.font(Role::TableHeader));
+    for p in &i.rows {
+        cost_w = cost_w.max(text_width(ui, &value(p), th.font(Role::TableCell)));
+    }
     let cols = [
         Column::text(&titles[0]).fill(1.0).sortable(false),
-        Column::text(&titles[1]).fixed(num_w(ui, 1)).sortable(false),
-        Column::text(&titles[2]).fixed(num_w(ui, 2)).sortable(false),
+        Column::text(&titles[1]).fixed(cost_w + CELL_PAD).sortable(false),
     ];
     let pick = s.cost_pick;
     let out = Table::new("ddc.erp_revs.cost", &cols, n)
@@ -226,9 +232,7 @@ fn cost(ui: &mut Ui, a: &EditorApp, s: &State, cost: &Cost, acts: &mut Vec<Act>)
                         };
                         Cell::text(name)
                     }
-                    1 => Cell::text(format!("{} {}", money(a, &p.quantity_delta, true), p.unit)),
-                    _ if p.unpriced() => Cell::text(c.t("erp_revs.cost.no_price")),
-                    _ => Cell::text(money(a, &p.cost_delta, true)),
+                    _ => Cell::text(value(p)),
                 }
             },
         );
@@ -242,6 +246,12 @@ fn cost(ui: &mut Ui, a: &EditorApp, s: &State, cost: &Cost, acts: &mut Vec<Act>)
         let e = &i.rows[r].elements;
         e.added.iter().chain(&e.removed).cloned().collect::<Vec<String>>()
     };
+    // the whole name and the quantity of the picked position, which the table may cut
+    if let Some(p) = pick.and_then(|r| i.rows.get(r)) {
+        let (q, rate) = (money(a, &p.quantity_delta, true), money(a, &p.unit_rate, false));
+        let args = [("name", p.label.as_str()), ("qty", q.as_str()), ("unit", p.unit.as_str()), ("rate", rate.as_str())];
+        note(ui, a, &c.tf("erp_revs.cost.line", &args));
+    }
     let present = s.present.as_ref().map(|(_, p)| p.clone());
     let picked = pick.filter(|&r| r < n).map(keys);
     let here = |k: &[String]| present.as_ref().is_some_and(|p| k.iter().any(|k| p.contains_key(k)));
