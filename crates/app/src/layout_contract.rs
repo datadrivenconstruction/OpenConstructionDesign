@@ -4931,23 +4931,35 @@ fn ribbon_mirrors_in_arabic() {
                 _ if w < 1920.0 => {}
                 _ => bad.push(format!("{tag}: no wall or room button")),
             }
-            // a large split button: its arrow sits after the second caption line, so a caption of
-            // two lines puts it on the reading side's end; a one-line caption centres it
-            let tip = format!(" - {}", r.cat.t("ribbon.split_tip"));
-            for c in p.controls.iter().filter(|c| c.rect.top() >= ddc_ui::theme::ribbon::TAB_H && c.label.ends_with(&tip)) {
-                let full = c.label.trim_end_matches(&tip);
-                let Some((m, _)) = band_button(&p, full) else { continue };
-                if m.expand(1.0).contains_rect(c.rect) && (c.rect.center().x - m.center().x).abs() > 1.0 {
-                    arrows += usize::from(rtl);
-                    if (c.rect.center().x < m.center().x) != rtl {
-                        bad.push(format!("{tag}: {full} arrow {:?}, large main {m:?}", c.rect));
+        }
+    }
+    // a large split button: its arrow sits after the second caption line, so a caption of two
+    // lines puts it on the reading side's end; a one-line caption centres it
+    let mut seen = vec![];
+    for lang in [Lang::Ar, Lang::En] {
+        let rtl = lang == Lang::Ar;
+        for w in [1366.0_f32, 1920.0] {
+            for tab in ["arch", "struct", "mep", "modify", "view"] {
+                let mut r = RibbonRig::new(lang, w, tab);
+                let p = r.settle(3);
+                let tip = format!(" - {}", r.cat.t("ribbon.split_tip"));
+                for c in p.controls.iter().filter(|c| c.rect.top() >= ddc_ui::theme::ribbon::TAB_H && c.label.ends_with(&tip)) {
+                    let full = c.label.trim_end_matches(&tip);
+                    let Some((m, _)) = band_button(&p, full) else { continue };
+                    let dx = c.rect.center().x - m.center().x;
+                    seen.push(format!("{lang:?} @{w} {tab} {full}: dx {dx:.1}"));
+                    if m.expand(1.0).contains_rect(c.rect) && dx.abs() > 1.0 {
+                        arrows += usize::from(rtl);
+                        if (dx < 0.0) != rtl {
+                            bad.push(format!("{lang:?} @{w} {full}: arrow {:?}, large main {m:?}", c.rect));
+                        }
                     }
                 }
             }
         }
     }
     assert!(bad.is_empty(), "{bad:#?}");
-    assert!(arrows >= 1, "no medium split button checked in Arabic");
+    assert!(arrows >= 1, "no split button with an off-centre arrow checked in Arabic: {seen:#?}");
 }
 
 /// A menu row shows its whole name: the text stays inside the row, before its keys.
