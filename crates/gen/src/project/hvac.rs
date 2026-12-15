@@ -2589,6 +2589,21 @@ fn design(
             }
         }
     }
+    // floor outlets of the storey above drop through the void the branches run in
+    let reach = rule("services.water.port_reach_down");
+    let outlets: Vec<Vec<(f64, f64)>> = (0..cx.floors.len())
+        .map(|k| {
+            cx.p.storeys.get(k + 1).map_or(vec![], |up| {
+                up.layout
+                    .fixtures
+                    .iter()
+                    .flat_map(svc::svc_ports)
+                    .filter(|c| c.sys == super::SvcSys::Sanitary && c.dir.2 < -0.5)
+                    .map(|c| (c.at.0, c.at.1))
+                    .collect()
+            })
+        })
+        .collect();
     for s in [1, 0] {
         // reads the air and width of every want of the system: kept until a branch takes another in
         let mut end_kept: Option<f64> = None;
@@ -2609,6 +2624,10 @@ fn design(
                 .collect();
             let blocked = |w: &Want, x: f64| {
                 if w.side == sh.side && x > excl.0 - w.d / 2.0 && x < excl.1 + w.d / 2.0 {
+                    return true;
+                }
+                let ymw = ym[w.sys] + cx.shift(k);
+                if outlets[k].iter().any(|o| (o.0 - x).abs() < w.d / 2.0 + reach && o.1 > ymw.min(w.y) - reach && o.1 < ymw.max(w.y) + reach) {
                     return true;
                 }
                 if cx.rings.iter().any(|(r, sd)| w.side == *sd && x > r.0 - excl_pad - w.d / 2.0 && x < r.2 + excl_pad + w.d / 2.0) {
