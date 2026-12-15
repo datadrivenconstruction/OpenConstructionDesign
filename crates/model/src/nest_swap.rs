@@ -73,7 +73,7 @@ impl Model {
         };
         for (_, name) in self.families()? {
             if name != f.name {
-                if let Ok(Some(def)) = self.family_def(&name) {
+                if let Ok(Some(def)) = self.family_def_by_name(&name) {
                     other(&name, &def);
                 }
             }
@@ -126,7 +126,7 @@ impl Model {
 
     /// Definition text of a family to nest: a project family, a built-in part or a library family.
     fn nest_source(&self, name: &str) -> Result<String, Error> {
-        if let Some(d) = self.family_def(name)? {
+        if let Some(d) = self.family_def_by_name(name)? {
             return Ok(d);
         }
         parts::source(name)
@@ -135,7 +135,7 @@ impl Model {
             .ok_or_else(|| Error::Invalid(format!("no family {name} to nest")))
     }
 
-    fn family_def(&self, name: &str) -> Result<Option<String>, Error> {
+    fn family_def_by_name(&self, name: &str) -> Result<Option<String>, Error> {
         use rusqlite::OptionalExtension;
         Ok(self.db.query_row("SELECT def FROM comp_family WHERE name=?1", [name], |r| r.get(0)).optional()?)
     }
