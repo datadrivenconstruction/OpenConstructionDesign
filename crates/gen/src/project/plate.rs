@@ -1259,12 +1259,18 @@ struct Floor<'a> {
     seat: Option<&'a Core>,
     stores: Vec<(Vec<P>, usize)>,
     splits: Vec<(P, P)>,
+    /// Ground floor exit passages of the core stairs: a strip from the stair cell to the
+    /// facade that belongs to the stair room, walled and rated with it.
+    exits: Vec<(Vec<P>, usize)>,
 }
 
 impl Floor<'_> {
     fn cls(&self, p: P) -> Option<Lab> {
         if !offset::contains(self.region, p) {
             return None;
+        }
+        if let Some((_, r)) = self.exits.iter().find(|(q, _)| crate::check::inside(q, p)) {
+            return Some(Lab::Room(*r));
         }
         if let Some((c, first)) = self.core.filter(|(c, _)| c.band.is_none()) {
             let (x, y) = c.f.local(p);
@@ -2032,7 +2038,7 @@ fn storey_with(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &
         }
         let ar = Arrangement::new(&all);
         let seat = core.filter(|c| c.band.is_some());
-        let fl = Floor { region, id: id.clone(), ifront: ifront.clone(), rbs: &rbs, plan: &plan, core: central.map(|c| (c, core_first)), seat, stores: stores.clone(), splits: splits.to_vec() };
+        let fl = Floor { region, id: id.clone(), ifront: ifront.clone(), rbs: &rbs, plan: &plan, core: central.map(|c| (c, core_first)), seat, stores: stores.clone(), splits: splits.to_vec(), exits: vec![] };
         let labels = ar.label(|p| fl.cls(p));
         (ar, labels)
     };
@@ -2066,6 +2072,58 @@ fn storey_with(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &
                     (ar, labels) = (a2, l2);
                     break 'moved;
                 }
+            }
+        }
+    }
+    // on the ground floor each stair of a separated pair in a central core leaves the building
+    // by a protected passage of its own to the facade, not through the corridor
+    if let Some(c) = central.filter(|c| k == 0 && (c.end.is_some() || c.stair2.is_some())) {
+        let cells: Vec<usize> = (0..c.cells.len()).filter(|&i| c.cells[i].2 == RoomKind::Stair).collect();
+        let options = |i: usize| -> Vec<(Vec<P>, (P, P))> {
+            let (x0, x1) = (c.cells[i].0, c.cells[i].1);
+            let n = c.f.n();
+            let mut v = vec![(c.f.rect(x0, x1, -reach, 0.0), (c.f.at((x0 + x1) / 2.0, -1.0), n))];
+            if i == 0 {
+                v.push((c.f.rect(-reach, 0.0, 0.0, c.d), (c.f.at(-1.0, c.d / 2.0), c.f.u)));
+            }
+            if i + 1 == c.cells.len() {
+                v.push((c.f.rect(c.w, c.w + reach, 0.0, c.d), (c.f.at(c.w + 1.0, c.d / 2.0), c.f.u)));
+            }
+            v
+        };
+        let mut combos: Vec<Vec<(Vec<P>, (P, P), usize)>> = vec![vec![]];
+        for &i in &cells {
+            combos = combos.into_iter().flat_map(|cb| options(i).into_iter().map(move |o| {
+                let mut cb = cb.clone();
+                cb.push((o.0, o.1, core_first + i));
+                cb
+            })).collect();
+        }
+        let whole = |ar: &Arrangement, labels: &[Option<Lab>]| {
+            let mut seen: Vec<Lab> = labels.iter().flatten().copied().filter(|l| *l != Lab::Lost).collect();
+            seen.dedup();
+            (0..plan.units.len()).map(Lab::Room).chain(seen).all(|l| {
+                let (outs, holes) = ar.region(labels, l);
+                outs.len() <= 1 && holes.is_empty()
+            })
+        };
+        for cb in combos.iter().filter(|cb| !cb.is_empty() && splits.len() + cb.len() <= 30) {
+            let mut all = segs.clone();
+            let mut sp = splits.clone();
+            for (q, line_at, _) in cb {
+                ring_segs(q, &mut all);
+                sp.push(*line_at);
+            }
+            for &(o, dir) in &sp {
+                all.push(line(o, dir));
+            }
+            let a2 = Arrangement::new(&all);
+            let fl = Floor { region, id: id.clone(), ifront: ifront.clone(), rbs: &rbs, plan: &plan, core: Some((c, core_first)), seat: None, stores: stores.clone(), splits: sp, exits: cb.iter().map(|(q, _, r)| (q.clone(), *r)).collect() };
+            let l2 = a2.label(|p| fl.cls(p));
+            let out = |r: usize| chains(&a2, &l2).iter().any(|ch| ch.has(Some(Lab::Room(r)), None));
+            if whole(&a2, &l2) && corridors_simple(&a2, &l2) && !cut_short(&a2, &l2) && cb.iter().all(|x| out(x.2)) {
+                (ar, labels) = (a2, l2);
+                break;
             }
         }
     }

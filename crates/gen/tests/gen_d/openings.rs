@@ -80,7 +80,7 @@ fn every_bench_opening_has_type_mark_and_swing() {
     let mut total = 0;
     for (name, _, p) in &all {
         let mut marks: BTreeMap<String, (String, i64, i64, i64)> = BTreeMap::new();
-        let mut by_type: BTreeMap<(String, i64, i64, i64), String> = BTreeMap::new();
+        let mut by_type: BTreeMap<((String, i64, i64, i64), bool), String> = BTreeMap::new();
         for (_, st) in p.blocks() {
             for (i, o) in st.layout.openings.iter().enumerate() {
                 total += 1;
@@ -88,7 +88,8 @@ fn every_bench_opening_has_type_mark_and_swing() {
                 let cat = catalogue().iter().find(|c| c.id == t.catalogue).unwrap_or_else(|| panic!("{name}: {}", t.catalogue));
                 assert_eq!(cat.door, o.door, "{name}: {} on a {}", t.catalogue, if o.door { "door" } else { "window" });
                 assert!(FUNCTIONS.contains(&t.function) && cat.uses.iter().any(|u| u == t.function), "{name}: {}", t.function);
-                assert!(t.mark.starts_with(if o.door { 'D' } else { 'W' }) && t.mark.len() >= 3, "{name}: mark {:?}", t.mark);
+                let m = t.mark.strip_prefix("B-").unwrap_or(&t.mark);
+                assert!(m.starts_with(if o.door { 'D' } else { 'W' }) && m.len() >= 3, "{name}: mark {:?}", t.mark);
                 assert!(t.leaves == cat.leaves && t.operation == cat.operation, "{name}");
                 assert!(t.clear > 0.0 && t.clear < o.width, "{name}: clear {} of {}", t.clear, o.width);
                 if t.operation == "swing" {
@@ -99,7 +100,9 @@ fn every_bench_opening_has_type_mark_and_swing() {
                 // one mark is one type at one size, and the other way round
                 let key = (t.catalogue.clone(), (o.width * 1000.0).round() as i64, (o.height * 1000.0).round() as i64, (o.sill * 1000.0).round() as i64);
                 assert_eq!(marks.entry(t.mark.clone()).or_insert_with(|| key.clone()), &key, "{name}: {} is two types", t.mark);
-                assert_eq!(by_type.entry(key).or_insert_with(|| t.mark.clone()), &t.mark, "{name}: a type has two marks");
+                // basements have a series of their own: one mark per type in each series
+                let series = (key, t.mark.starts_with("B-"));
+                assert_eq!(by_type.entry(series).or_insert_with(|| t.mark.clone()), &t.mark, "{name}: a type has two marks");
             }
         }
     }
@@ -125,33 +128,40 @@ fn marks_are_the_same_whatever_storey_is_read_first() {
 fn a_type_on_several_storeys_keeps_one_mark_and_a_top_change_keeps_the_lower_marks() {
     let (_, p) = built(&json!({"typology": "apartment_section", "floors": 5, "basements": 1}));
     assert!(!p.basements.is_empty(), "the case has a basement");
-    let mut by_type: std::collections::BTreeMap<(String, i64, i64, i64), (String, usize)> = Default::default();
+    let mut by_type: std::collections::BTreeMap<((String, i64, i64, i64), bool), (String, usize)> = Default::default();
     let mut storeys_of_type = 0;
+    let nb = p.basements.len();
     for (k, st) in p.basements.iter().chain(&p.storeys).enumerate() {
         for o in &st.layout.openings {
             let t = o.ty.as_ref().unwrap();
-            let key = (t.catalogue.clone(), (o.width * 1000.0).round() as i64, (o.height * 1000.0).round() as i64, (o.sill * 1000.0).round() as i64);
+            // the basements number a series of their own, `B-D01`, so a basement never moves the marks above ground
+            assert_eq!(t.mark.starts_with("B-"), k < nb, "storey {k}: mark {}", t.mark);
+            let key = ((t.catalogue.clone(), (o.width * 1000.0).round() as i64, (o.height * 1000.0).round() as i64, (o.sill * 1000.0).round() as i64), k < nb);
             let first = by_type.entry(key).or_insert_with(|| (t.mark.clone(), k));
             assert_eq!(first.0, t.mark, "the same type has another mark on storey {k}");
             storeys_of_type += usize::from(first.1 != k);
         }
     }
     assert!(storeys_of_type > 0, "no type occurs on more than one storey");
-    // marks are given in order of first appearance from the lowest storey up: a mark new on a
-    // storey is the next number of its class, so a change above never renumbers what is below
-    let mut seen: std::collections::BTreeSet<String> = Default::default();
-    let mut lv: Vec<&PStorey> = p.basements.iter().chain(&p.storeys).collect();
-    lv.sort_by(|a, b| a.elevation.total_cmp(&b.elevation));
-    for (k, st) in lv.iter().enumerate() {
-        let row: Vec<String> = st.layout.openings.iter().filter_map(|o| o.ty.as_ref().map(|t| t.mark.clone())).collect();
-        let mut fresh: Vec<&String> = row.iter().filter(|m| !seen.contains(*m)).collect();
-        fresh.sort();
-        fresh.dedup();
-        for m in fresh {
-            let class = &m[..1];
-            let n = seen.iter().filter(|x| x.starts_with(class)).count() + 1;
-            assert_eq!(*m, format!("{class}{n:02}"), "storey {k}: {m} is not the next mark");
-            seen.insert(m.clone());
+    // in each series marks are given in order of first appearance from the lowest storey up: a
+    // mark new on a storey is the next number of its class, so a change above never renumbers
+    // what is below
+    for levels in [p.basements.iter().collect::<Vec<&PStorey>>(), p.storeys.iter().collect()] {
+        let mut seen: std::collections::BTreeSet<String> = Default::default();
+        let mut lv = levels;
+        lv.sort_by(|a, b| a.elevation.total_cmp(&b.elevation));
+        for (k, st) in lv.iter().enumerate() {
+            let row: Vec<String> = st.layout.openings.iter().filter_map(|o| o.ty.as_ref().map(|t| t.mark.clone())).collect();
+            let mut fresh: Vec<&String> = row.iter().filter(|m| !seen.contains(*m)).collect();
+            fresh.sort();
+            fresh.dedup();
+            for m in fresh {
+                let pre = if m.starts_with("B-") { "B-" } else { "" };
+                let class = &m[pre.len()..pre.len() + 1];
+                let n = seen.iter().filter(|x| x[pre.len()..].starts_with(class)).count() + 1;
+                assert_eq!(*m, format!("{pre}{class}{n:02}"), "storey {k}: {m} is not the next mark");
+                seen.insert(m.clone());
+            }
         }
     }
 }
