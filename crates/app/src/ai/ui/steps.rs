@@ -1194,6 +1194,21 @@ mod tests {
     }
 
     #[test]
+    fn every_real_tool_has_a_display_name_in_every_language() {
+        let names: Vec<&str> = ddc_ai::catalog::catalog()
+            .iter()
+            .map(|s| s.name)
+            .chain([ddc_ai::toolset::LOAD_TOOLS, ddc_ai::toolset::HELP, ddc_ai::toolset::UNDO_LAST])
+            .collect();
+        for l in [Lang::En, Lang::Ru, Lang::De, Lang::Es, Lang::Ar, Lang::Ja] {
+            let c = cat(l);
+            let generic = c.t("ai.step.unknown");
+            let missing: Vec<&&str> = names.iter().filter(|n| tool_name(&c, n) == generic).collect();
+            assert!(missing.is_empty(), "{l:?}: {} tools without a name: {missing:?}", missing.len());
+        }
+    }
+
+    #[test]
     fn a_long_run_keeps_the_latest_failures_and_steps() {
         let steps: Vec<Step> = (0..40)
             .map(|i| if i % 10 == 0 { failed("clash", 1, "x") } else { done("page", 1) })
