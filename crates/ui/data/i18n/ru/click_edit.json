@@ -23,6 +23,7 @@
  "click.f.post_spacing": "Шаг стоек",
  "click.f.thickness": "Толщина",
  "click.f.edges": "Уклон по краям",
+ "click.f.location": "Линия привязки",
  "click.err.empty": "Введите значение",
  "click.err.number": "Это не число",
  "click.err.slope": "Уклон больше 0 и меньше 90 градусов; оставьте пустым для фронтона",
