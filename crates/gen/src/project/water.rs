@@ -1328,7 +1328,7 @@ fn risers_and_mains(p: &GProject, space: &mut Space<'_>, used: &[&Cluster], kf: 
         .iter()
         .filter_map(|c| c.joins.iter().filter_map(|j| j.stack_z).reduce(f64::min))
         .collect();
-    if let Some(r) = drain_combs(space, &drain_feet, kf, &foot) {
+    if let Some(r) = drain_mains(space, &drain_feet, kf, &foot).or_else(|| drain_combs(space, &drain_feet, kf, &foot)) {
         // join each stack bottom to its branch: the branch starts at (x, y, z_top); extend the
         // stack down from its lowest join to there
         for (cl, top) in used.iter().filter(|c| c.joins.iter().any(|j| j.stack_z.is_some())).zip(&tops) {
@@ -1438,9 +1438,65 @@ fn comb(
     peak: &dyn Fn(f64) -> f64,
     foot: &R,
 ) -> Option<Vec<GRun>> {
-    if feet.is_empty() {
-        return None;
+    comb_at(space, sys, feet, z, fall, peak, foot).ok()
+}
+
+/// The building drain: one main, else the feet whose branches met something on every line
+/// tried drain to a main of their own, and so on, each to its outlet beyond the outline.
+fn drain_mains(space: &mut Space<'_>, feet: &[Feed], kf: f64, foot: &R) -> Option<Vec<GRun>> {
+    let m = space.mark();
+    let mut out = vec![];
+    let mut rest: Vec<Feed> = feet.to_vec();
+    for _ in 0..4 {
+        let mut now = rest.clone();
+        let mut later: Vec<Feed> = vec![];
+        loop {
+            match comb_at(space, SvcSys::Sanitary, &now, under_drain(), Some(kf), &|q| q, foot) {
+                Ok(r) => {
+                    out.extend(r);
+                    break;
+                }
+                Err(bad) if !bad.is_empty() && bad.len() < now.len() => {
+                    let mut i = 0;
+                    now.retain(|f| {
+                        let keep = !bad.contains(&i);
+                        if !keep {
+                            later.push(*f);
+                        }
+                        i += 1;
+                        keep
+                    });
+                }
+                Err(_) => {
+                    space.rollback(m);
+                    return None;
+                }
+            }
+        }
+        if later.is_empty() {
+            return Some(out);
+        }
+        rest = later;
     }
+    space.rollback(m);
+    None
+}
+
+#[allow(clippy::too_many_arguments)]
+fn comb_at(
+    space: &mut Space<'_>,
+    sys: SvcSys,
+    feet: &[Feed],
+    z: f64,
+    fall: Option<f64>,
+    peak: &dyn Fn(f64) -> f64,
+    foot: &R,
+) -> Result<Vec<GRun>, Vec<usize>> {
+    if feet.is_empty() {
+        return Err(vec![]);
+    }
+    // the feet whose branches met something on the last line that came that far
+    let mut bad: Vec<usize> = vec![];
     let drain = fall.is_some();
     let total_q: f64 = feet.iter().map(|f| f.1).sum();
     let total_du: f64 = feet.iter().map(|f| f.2).sum();
@@ -1605,8 +1661,9 @@ fn comb(
                     out_runs.push(svc::pipe_run(sys, 0, m, dn, pts));
                 }
                 if space.try_add(&out_runs, gap) {
-                    return Some(out_runs);
+                    return Ok(out_runs);
                 }
+                bad = (0..n_j).filter(|&n| !space.fits(&out_runs[n + 1], gap)).map(|n| joins[n].1).collect();
                 // a jog or a step meeting a vertical turns the other way
                 let stuck: Vec<usize> = (0..n_j)
                     .filter(|&n| joins[n].2 > 0.0 && !space.fits(&out_runs[n + 1], gap))
@@ -1626,7 +1683,7 @@ fn comb(
             line += 0.5;
         }
     }
-    None
+    Err(bad)
 }
 
 /// The building drain: one main under the slab, else the stacks split along the longer side
