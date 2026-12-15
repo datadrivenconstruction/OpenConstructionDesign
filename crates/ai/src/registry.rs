@@ -561,6 +561,8 @@ pub fn call_as(
     if cx.cancel.is_cancelled() {
         return localize(CmdError::new(ErrorCode::Cancelled, "cancelled").outcome(), cx.lang);
     }
+    let run_cat = mep_cat_alias(id, args);
+    let args = run_cat.as_ref().unwrap_or(args);
     let spread = spread_shared(id, args).or_else(|| no_field_args(id, args));
     let args = spread.as_ref().unwrap_or(args);
     let out = match gate_as(id, args, caller, mode_ceiling(cx.mode), images) {
@@ -568,6 +570,30 @@ pub fn call_as(
         Err(e) => e.outcome(),
     };
     localize(out, cx.lang)
+}
+
+/// `create_elements` with a run kind as the category (`tray`, `cable_tray`, `duct`): the model
+/// stores every run as `mep`, so the kind becomes each item's `domain`.
+pub fn mep_cat_alias(id: &str, args: &J) -> Option<J> {
+    if id != "create_elements" {
+        return None;
+    }
+    let word = args.get("cat")?.as_str()?.trim().to_ascii_lowercase();
+    let domain = match word.trim_end_matches('s') {
+        "tray" | "cable_tray" => "cable_tray",
+        "duct" => "duct",
+        "pipe" => "pipe",
+        "conduit" => "conduit",
+        _ => return None,
+    };
+    let mut out = args.clone();
+    out["cat"] = json!("mep");
+    for it in out.get_mut("items")?.as_array_mut()?.iter_mut() {
+        if let Some(o) = it.as_object_mut() {
+            o.entry("domain").or_insert_with(|| json!(domain));
+        }
+    }
+    Some(out)
 }
 
 /// A tool that takes no fields ignores what a model sends anyway (`params`, `input`): refusing
@@ -946,6 +972,18 @@ mod error_size_tests {
         assert!(v.to_string().contains("going 0.3"), "{v}");
         let v: J = serde_json::from_str(&CmdError::from_text("invalid: odd shape").to_text()).unwrap();
         assert_eq!(v["code"], "invalid_args", "{v}");
+    }
+
+    #[test]
+    fn a_run_kind_as_category_creates_runs_of_that_kind() {
+        let call = json!({"cat": "tray", "items": [{"system": "mep_system:1", "width": 0.3, "height": 0.1, "points": [[0, 0, 3], [5, 0, 3]]}]});
+        let fixed = mep_cat_alias("create_elements", &call).expect("tray is a run kind");
+        assert_eq!(fixed["cat"], "mep");
+        assert_eq!(fixed["items"][0]["domain"], "cable_tray");
+        let ducts = mep_cat_alias("create_elements", &json!({"cat": "Ducts", "items": [{"domain": "duct"}, {}]})).unwrap();
+        assert_eq!((ducts["items"][0]["domain"].as_str(), ducts["items"][1]["domain"].as_str()), (Some("duct"), Some("duct")));
+        assert_eq!(mep_cat_alias("create_elements", &json!({"cat": "wall", "items": []})), None);
+        assert_eq!(mep_cat_alias("update_elements", &call), None);
     }
 
     #[test]

@@ -1622,7 +1622,7 @@ fn run_checks(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let defs = c.ed.model.project_rules().map_err(|e| e.to_string())?;
     let company: Vec<String> = defs.iter().map(|r| r.id.clone()).collect();
     found.sort_by_key(|f| f.severity);
-    let total = found.len();
+    let total = true_total(&found);
     let summary = checks_summary(&scope, &ran, &found);
     let cat = ddc_ui::Catalog::new(ddc_ui::Lang::En);
     found.truncate(MAX_FINDINGS);
@@ -1653,6 +1653,9 @@ fn run_checks(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let mut o = out(c);
     o.put("summary", &json!(summary));
     o.put("total", &json!(total));
+    if total > list.len() {
+        o.put("shown", &json!(format!("showing {} of {total}; narrow by rules or scope for the rest", list.len())));
+    }
     o.put("rules_ran", &json!(ran));
     o.put("rules_not_run", &json!(not_run));
     o.put("rules_failed", &json!(failed));
@@ -1669,6 +1672,17 @@ fn run_checks(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     }
     o.list("findings", &list);
     Ok(o.finish().into())
+}
+
+/// Findings a rule found, counting those its cap left out (an `ai.check.more` line carries them).
+fn true_total(found: &[ddc_model::checks::Finding]) -> usize {
+    found
+        .iter()
+        .map(|f| match f.msg_key {
+            "ai.check.more" => f.args.iter().find(|a| a.0 == "count").and_then(|a| a.1.parse().ok()).unwrap_or(0),
+            _ => 1,
+        })
+        .sum()
 }
 
 const REQ_BASIS: &str = "Information requirements only: passing means the listed values are \
@@ -1830,12 +1844,32 @@ fn requirements_report(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, St
     Ok(o.finish().into())
 }
 
+/// The words models use for clash groups: the create names (`floor`, `cable_tray`), plurals,
+/// and `mep` for every run category.
+fn clash_cats(words: Vec<String>) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for w in words {
+        let w = w.trim().to_ascii_lowercase();
+        let one = match w.as_str() {
+            "mep" | "mep_run" | "mep_runs" | "runs" => vec!["duct", "pipe", "tray", "conduit"],
+            "floor" | "floors" | "slabs" => vec!["slab"],
+            "cable_tray" | "cable_trays" | "trays" => vec!["tray"],
+            "columns" | "col" => vec!["column"],
+            "ducts" | "pipes" | "conduits" | "walls" | "beams" => vec![w.trim_end_matches('s')],
+            _ => vec![w.as_str()],
+        };
+        for c in one {
+            if !out.iter().any(|x| x == c) {
+                out.push(c.to_string());
+            }
+        }
+    }
+    out
+}
+
 fn clash_side(a: &J) -> Result<ClashSide, String> {
     // the model category of floors is slab; stairs have no solid body for the clash search yet
-    let cats: Vec<String> = str_list(&a["cats"])
-        .into_iter()
-        .map(|c| if c == "floor" { "slab".to_string() } else { c })
-        .collect();
+    let cats = clash_cats(str_list(&a["cats"]));
     if cats.iter().any(|x| x == "stair") {
         return Err(format!(
             "clash does not test stairs (no solid body yet); use {}, floor",
@@ -1888,12 +1922,22 @@ fn clash(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let list: Vec<J> = hits
         .iter()
         .take(MAX_FINDINGS)
-        .map(|h| json!({"a": el_text(&h.a), "b": el_text(&h.b), "volume": fmt::num(h.volume), "level": h.level, "at": [fmt::num((h.lo[0] + h.hi[0]) / 2.0), fmt::num((h.lo[1] + h.hi[1]) / 2.0), fmt::num((h.lo[2] + h.hi[2]) / 2.0)]}))
+        .map(|h| json!({"a": el_text(&h.a), "b": el_text(&h.b), "volume": fmt::num(h.volume), "depth": fmt::num(clash_side_len(h, f64::min)), "length": fmt::num(clash_side_len(h, f64::max)), "touch": h.volume <= 1e-9, "level": h.level, "at": [fmt::num((h.lo[0] + h.hi[0]) / 2.0), fmt::num((h.lo[1] + h.hi[1]) / 2.0), fmt::num((h.lo[2] + h.hi[2]) / 2.0)]}))
         .collect();
     let mut o = out(c);
     o.put("total", &json!(hits.len()));
+    o.put("units", &json!({"volume": "m3", "depth": "m", "length": "m"}));
+    if hits.len() > list.len() {
+        o.put("shown", &json!(format!("showing {} of {}", list.len(), hits.len())));
+    }
     o.list("hits", &list);
     Ok(o.finish().into())
+}
+
+/// The shortest (penetration depth) or longest side of a clash's overlap box.
+fn clash_side_len(h: &ddc_model::ClashHit, pick: fn(f64, f64) -> f64) -> f64 {
+    let sides = (0..3).map(|i| (h.hi[i] - h.lo[i]).max(0.0));
+    sides.reduce(pick).unwrap_or(0.0)
 }
 
 fn check_layout(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
@@ -2237,6 +2281,43 @@ mod selection_tests {
             assert!(BIG_SELECTION_HINT.contains(name), "{name}");
             assert!(catalog::find(name).is_some(), "{name}");
         }
+    }
+}
+
+#[cfg(test)]
+mod clash_word_tests {
+    use super::*;
+
+    fn words(w: &[&str]) -> Vec<String> {
+        clash_cats(w.iter().map(|x| x.to_string()).collect())
+    }
+
+    #[test]
+    fn mep_and_the_create_names_reach_the_clash_categories() {
+        assert_eq!(words(&["mep"]), ["duct", "pipe", "tray", "conduit"]);
+        assert_eq!(words(&["cable_tray", "Floors", "walls", "mep", "pipe"]), ["tray", "slab", "wall", "duct", "pipe", "conduit"]);
+        for w in ["mep", "cable_tray", "floor", "ducts", "columns"] {
+            assert!(clash_side(&json!({"cats": [w]})).is_ok(), "{w}");
+        }
+        assert!(clash_side(&json!({"cats": ["furniture"]})).is_err());
+    }
+
+    #[test]
+    fn a_capped_rule_counts_what_it_left_out() {
+        let f = |key: &'static str, args: Vec<(&'static str, String)>| Finding {
+            rule: "clashes",
+            severity: Severity::Error,
+            elements: vec![],
+            at: None,
+            measure: None,
+            msg_key: key,
+            args,
+            fix: Fix::None,
+        };
+        let mut found: Vec<Finding> = (0..500).map(|_| f("ai.check.clash", vec![])).collect();
+        found.push(f("ai.check.more", vec![("count", "1534".to_string())]));
+        assert_eq!(true_total(&found), 2034);
+        assert_eq!(true_total(&found[..3]), 3);
     }
 }
 
