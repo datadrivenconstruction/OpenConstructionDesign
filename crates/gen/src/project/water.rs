@@ -1497,7 +1497,8 @@ fn comb(
                     (pref, jog_in)
                 } else {
                     let j_min = jog_in.max(off + bend + gap);
-                    (0..30)
+                    // a stack beside it in the same row blocks one way: the other may be far
+                    (0..150)
                         .map(|k| j_min + 0.1 * f64::from(k))
                         .flat_map(|jog| [(pref, jog), (-pref, jog)])
                         .find(|&(s, jog)| !blocked(s, jog))
