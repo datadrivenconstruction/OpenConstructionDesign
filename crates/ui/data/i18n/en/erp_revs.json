@@ -38,5 +38,18 @@
  "erp_revs.rev.published": "published",
  "erp_revs.rev.rejected": "rejected",
  "erp_revs.rev.archived": "archived",
- "erp_revs.without": "The ERP has no differences for this revision."
+ "erp_revs.without": "The ERP has no differences for this revision.",
+ "erp_revs.cost.title": "Estimate in the ERP",
+ "erp_revs.cost.no_route": "This ERP does not tell what a revision does to the estimate.",
+ "erp_revs.cost.no_estimate": "The project has no estimate in the ERP yet.",
+ "erp_revs.cost.total": "Estimate {now} → {after} ({delta})",
+ "erp_revs.cost.unpriced": "Positions without a price in the ERP: {n}.",
+ "erp_revs.cost.hint": "Prices come from the ERP and are not kept in the model.",
+ "erp_revs.cost.none": "This revision changes no position of the estimate.",
+ "erp_revs.cost.col.position": "Position",
+ "erp_revs.cost.col.qty": "Δ quantity",
+ "erp_revs.cost.col.cost": "Δ cost",
+ "erp_revs.cost.no_price": "no price",
+ "erp_revs.cost.not_here": "The elements of this position are not in this model.",
+ "erp_revs.cost.show_tip": "Selects the elements of the position and brings them into view."
 }

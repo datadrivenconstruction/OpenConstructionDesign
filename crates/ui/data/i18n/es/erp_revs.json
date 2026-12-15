@@ -38,5 +38,18 @@
  "erp_revs.rev.published": "publicada",
  "erp_revs.rev.rejected": "rechazada",
  "erp_revs.rev.archived": "archivada",
- "erp_revs.without": "El ERP no tiene diferencias de esta revisión."
+ "erp_revs.without": "El ERP no tiene diferencias de esta revisión.",
+ "erp_revs.cost.title": "Presupuesto en el ERP",
+ "erp_revs.cost.no_route": "Este ERP no indica qué cambia una revisión en el presupuesto.",
+ "erp_revs.cost.no_estimate": "El proyecto aún no tiene presupuesto en el ERP.",
+ "erp_revs.cost.total": "Presupuesto {now} → {after} ({delta})",
+ "erp_revs.cost.unpriced": "Partidas sin precio en el ERP: {n}.",
+ "erp_revs.cost.hint": "Los precios vienen del ERP y no se guardan en el modelo.",
+ "erp_revs.cost.none": "Esta revisión no cambia ninguna partida del presupuesto.",
+ "erp_revs.cost.col.position": "Partida",
+ "erp_revs.cost.col.qty": "Δ cantidad",
+ "erp_revs.cost.col.cost": "Δ coste",
+ "erp_revs.cost.no_price": "sin precio",
+ "erp_revs.cost.not_here": "Los elementos de esta partida no están en este modelo.",
+ "erp_revs.cost.show_tip": "Selecciona los elementos de la partida y los muestra."
 }

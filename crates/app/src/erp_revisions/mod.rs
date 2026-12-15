@@ -92,6 +92,8 @@ pub struct State {
     /// The views carry our colours now.
     coloured: bool,
     pick: Option<usize>,
+    /// Picked line of the estimate positions.
+    cost_pick: Option<usize>,
     /// The picked line was moved by a key or a button: bring it into view.
     reveal: bool,
     /// Moves with every change of what is shown.
@@ -193,6 +195,7 @@ impl State {
     fn touch(&mut self) {
         self.stamp += 1;
         self.pick = None;
+        self.cost_pick = None;
     }
 
     /// Revisions read from the ERP take the place of the listed ones; known differences stay.
@@ -204,6 +207,7 @@ impl State {
                 if let Some(o) = old.iter().find(|o| o.revision_id == r.revision_id) {
                     (r.added, r.changed, r.removed) =
                         (o.added.clone(), o.changed.clone(), o.removed.clone());
+                    r.cost = o.cost.clone();
                 }
                 r
             })
@@ -485,7 +489,9 @@ fn connect(a: &EditorApp, s: &mut State, base: String, of: Option<Revision>) {
         let erp = fetch::Erp::open(&base, &project, &*keys).and_then(|e| e.ok_or(no_key));
         match of {
             None => Msg::Revisions(erp.and_then(|e| fetch::list(&e))),
-            Some(r) => Msg::Revision(erp.and_then(|e| fetch::with_diff(&e, r))),
+            Some(r) => Msg::Revision(
+                erp.and_then(|e| fetch::with_diff(&e, r).map(|r| fetch::with_cost(&e, r))),
+            ),
         }
     });
 }

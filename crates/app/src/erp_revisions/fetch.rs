@@ -5,7 +5,7 @@
 
 use std::path::Path;
 
-use ddc_link::{Client, ErpUrl, LinkError, RevisionView, TokenStore};
+use ddc_link::{Client, ErpUrl, Impact, LinkError, RevisionView, TokenStore};
 use serde::Deserialize;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -27,6 +27,23 @@ pub struct Revision {
     pub added: Option<Vec<String>>,
     pub changed: Option<Vec<String>>,
     pub removed: Option<Vec<String>>,
+    /// What the revision does to the estimate in the ERP; `None` until asked.
+    pub cost: Option<Cost>,
+}
+
+/// The answer of the ERP about the estimate of a revision.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Cost {
+    /// The ERP has no such route (an older one).
+    NoRoute,
+    Failed(String),
+    /// Positions with the largest change of cost first.
+    Told(Impact),
+}
+
+/// A decimal the ERP wrote; 0 when it is not one.
+pub fn dec(s: &str) -> f64 {
+    s.trim().parse::<f64>().ok().filter(|v| v.is_finite()).unwrap_or(0.0)
 }
 
 fn link_json(model: &Path) -> Option<serde_json::Value> {
@@ -50,6 +67,10 @@ pub trait Source {
     fn revisions(&self) -> Result<Vec<Revision>, String>;
     /// `diff.json` of a revision; `None` when the revision has none (the first one).
     fn diff(&self, revision_id: &str) -> Result<Option<Vec<u8>>, String>;
+    /// `ddc-impact/1` of a revision; `None` when the ERP has no such route.
+    fn impact(&self, _revision_id: &str) -> Result<Option<Impact>, String> {
+        Ok(None)
+    }
 }
 
 #[derive(Deserialize)]
@@ -89,6 +110,20 @@ pub fn with_diff(s: &dyn Source, mut r: Revision) -> Result<Revision, String> {
     r.changed = Some(d.changed.into_iter().map(|k| k.element_key).collect());
     r.removed = Some(d.removed);
     Ok(r)
+}
+
+/// `r` with what it does to the estimate. A failure here leaves the differences as they are.
+pub fn with_cost(s: &dyn Source, mut r: Revision) -> Revision {
+    r.cost = Some(match s.impact(&r.revision_id) {
+        Ok(None) => Cost::NoRoute,
+        Err(e) => Cost::Failed(e),
+        Ok(Some(mut i)) => {
+            let size = |x: &ddc_link::ImpactRow| dec(&x.cost_delta).abs();
+            i.rows.sort_by(|a, b| size(b).total_cmp(&size(a)));
+            Cost::Told(i)
+        }
+    });
+    r
 }
 
 /// The ERP the model was opened from, with the key kept on this computer.
@@ -133,6 +168,7 @@ fn revision(v: RevisionView) -> Result<Revision, String> {
         added: None,
         changed: None,
         removed: None,
+        cost: None,
     })
 }
 
@@ -148,6 +184,14 @@ impl Source for Erp {
     fn diff(&self, revision_id: &str) -> Result<Option<Vec<u8>>, String> {
         match self.client.download(revision_id, "diff.json") {
             Ok(b) => Ok(Some(b)),
+            Err(LinkError::NotFound(_)) => Ok(None),
+            Err(e) => Err(e.to_string()),
+        }
+    }
+
+    fn impact(&self, revision_id: &str) -> Result<Option<Impact>, String> {
+        match self.client.impact(revision_id) {
+            Ok(i) => Ok(Some(i)),
             Err(LinkError::NotFound(_)) => Ok(None),
             Err(e) => Err(e.to_string()),
         }

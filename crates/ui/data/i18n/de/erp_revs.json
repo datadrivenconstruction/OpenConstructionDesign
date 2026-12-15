@@ -38,5 +38,18 @@
  "erp_revs.rev.published": "veröffentlicht",
  "erp_revs.rev.rejected": "abgelehnt",
  "erp_revs.rev.archived": "archiviert",
- "erp_revs.without": "Das ERP hat keine Unterschiede zu dieser Revision."
+ "erp_revs.without": "Das ERP hat keine Unterschiede zu dieser Revision.",
+ "erp_revs.cost.title": "Kalkulation im ERP",
+ "erp_revs.cost.no_route": "Dieses ERP sagt nicht, was eine Revision an der Kalkulation ändert.",
+ "erp_revs.cost.no_estimate": "Das Projekt hat im ERP noch keine Kalkulation.",
+ "erp_revs.cost.total": "Kalkulation {now} → {after} ({delta})",
+ "erp_revs.cost.unpriced": "Positionen ohne Preis im ERP: {n}.",
+ "erp_revs.cost.hint": "Preise kommen aus dem ERP und werden nicht im Modell gespeichert.",
+ "erp_revs.cost.none": "Diese Revision ändert keine Position der Kalkulation.",
+ "erp_revs.cost.col.position": "Position",
+ "erp_revs.cost.col.qty": "Δ Menge",
+ "erp_revs.cost.col.cost": "Δ Kosten",
+ "erp_revs.cost.no_price": "kein Preis",
+ "erp_revs.cost.not_here": "Die Elemente dieser Position sind nicht in diesem Modell.",
+ "erp_revs.cost.show_tip": "Wählt die Elemente der Position aus und zeigt sie an."
 }

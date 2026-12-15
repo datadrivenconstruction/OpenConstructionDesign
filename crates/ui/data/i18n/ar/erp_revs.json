@@ -38,5 +38,18 @@
  "erp_revs.rev.published": "منشورة",
  "erp_revs.rev.rejected": "مرفوضة",
  "erp_revs.rev.archived": "مؤرشفة",
- "erp_revs.without": "لا توجد في نظام ERP فروق لهذه المراجعة."
+ "erp_revs.without": "لا توجد في نظام ERP فروق لهذه المراجعة.",
+ "erp_revs.cost.title": "التقدير في ERP",
+ "erp_revs.cost.no_route": "لا يوضح هذا الـ ERP ما تغيّره المراجعة في التقدير.",
+ "erp_revs.cost.no_estimate": "لا يوجد للمشروع تقدير في ERP بعد.",
+ "erp_revs.cost.total": "التقدير {now} ← {after} ({delta})",
+ "erp_revs.cost.unpriced": "بنود بلا سعر في ERP: {n}.",
+ "erp_revs.cost.hint": "الأسعار تأتي من ERP ولا تُحفظ في النموذج.",
+ "erp_revs.cost.none": "هذه المراجعة لا تغيّر أي بند في التقدير.",
+ "erp_revs.cost.col.position": "البند",
+ "erp_revs.cost.col.qty": "Δ الكمية",
+ "erp_revs.cost.col.cost": "Δ التكلفة",
+ "erp_revs.cost.no_price": "بلا سعر",
+ "erp_revs.cost.not_here": "عناصر هذا البند ليست في هذا النموذج.",
+ "erp_revs.cost.show_tip": "يحدد عناصر البند ويعرضها."
 }

@@ -38,5 +38,18 @@
  "erp_revs.rev.published": "опубликована",
  "erp_revs.rev.rejected": "отклонена",
  "erp_revs.rev.archived": "в архиве",
- "erp_revs.without": "В ERP нет различий для этой ревизии."
+ "erp_revs.without": "В ERP нет различий для этой ревизии.",
+ "erp_revs.cost.title": "Смета в ERP",
+ "erp_revs.cost.no_route": "Эта ERP не сообщает, что ревизия меняет в смете.",
+ "erp_revs.cost.no_estimate": "У проекта в ERP ещё нет сметы.",
+ "erp_revs.cost.total": "Смета {now} → {after} ({delta})",
+ "erp_revs.cost.unpriced": "Позиций без цены в ERP: {n}.",
+ "erp_revs.cost.hint": "Цены приходят из ERP и не хранятся в модели.",
+ "erp_revs.cost.none": "Эта ревизия не меняет ни одной позиции сметы.",
+ "erp_revs.cost.col.position": "Позиция",
+ "erp_revs.cost.col.qty": "Δ количество",
+ "erp_revs.cost.col.cost": "Δ стоимость",
+ "erp_revs.cost.no_price": "нет цены",
+ "erp_revs.cost.not_here": "Элементов этой позиции нет в этой модели.",
+ "erp_revs.cost.show_tip": "Выделяет элементы позиции и показывает их."
 }
