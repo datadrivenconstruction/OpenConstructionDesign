@@ -175,6 +175,18 @@ pub(super) fn per_flat(spec: &ProjectSpec, p: &mut GProject) -> Result<bool, Gen
         let mut lv = [Level { segs: vec![], posts: vec![] }, Level { segs: vec![], posts: vec![] }];
         // the supply climb passes the extract level
         lv[1].posts.push(((ports[0].0, ports[0].1), band[0] / 2.0));
+        // the floor outlets of the storey above drop into this void: their drains keep it
+        if let Some(up) = p.storeys.get(fl.storey + 1) {
+            let reach = rule("services.water.port_reach_down");
+            for f in &up.layout.fixtures {
+                for c in svc::svc_ports(f).into_iter().filter(|c| c.sys == super::super::SvcSys::Sanitary && c.dir.2 < -0.5) {
+                    if in_flat((c.at.0, c.at.1), &rings) {
+                        lv[0].posts.push(((c.at.0, c.at.1), reach));
+                        lv[1].posts.push(((c.at.0, c.at.1), reach));
+                    }
+                }
+            }
+        }
         for s in 0..2 {
             if tot[s] <= 0.0 {
                 continue;
