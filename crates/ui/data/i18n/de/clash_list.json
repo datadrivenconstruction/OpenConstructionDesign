@@ -11,5 +11,11 @@
  "clash_list.apply_fix": "Korrektur anwenden",
  "clash_list.err.tol": "Toleranz: Länge eingeben (0 oder mehr), z. B. 50 oder 2 in",
  "clash_list.sleeve_no_host": "Eine Hülse benötigt eine Wand oder Geschossdecke im Paar",
- "clash_list.err.gap": "Lichter Abstand: Länge eingeben (0 oder mehr), z. B. 50 oder 2 in"
+ "clash_list.err.gap": "Lichter Abstand: Länge eingeben (0 oder mehr), z. B. 50 oder 2 in",
+ "clash_list.fix_all": "Alle gleichen beheben",
+ "clash_list.fix_all_hint": "Die gewählte Lösung für jede Kreuzung desselben Systems mit demselben Bauteiltyp; zuerst sehen Sie die Anzahl, ein Rückgängig nimmt alles zurück",
+ "clash_list.fix_all_preview": "{fixable} von {found} Kreuzungen lösbar, {skipped} bleiben",
+ "clash_list.fix_all_apply": "{n} beheben",
+ "clash_list.fix_all_done": "{fixed} von {found} Kreuzungen in einem Schritt behoben",
+ "clash_list.fix_all_none": "In dieser Gruppe gibt es nichts zu beheben"
 }

@@ -11,5 +11,11 @@
  "clash_list.apply_fix": "تطبيق الإصلاح",
  "clash_list.err.tol": "التفاوت: أدخل طولاً (0 أو أكثر)، مثل 50 أو 2 in",
  "clash_list.sleeve_no_host": "تحتاج الجلبة إلى جدار أو بلاطة في الزوج",
- "clash_list.err.gap": "الفجوة: أدخل طولاً (0 أو أكثر)، مثل 50 أو 2 in"
+ "clash_list.err.gap": "الفجوة: أدخل طولاً (0 أو أكثر)، مثل 50 أو 2 in",
+ "clash_list.fix_all": "إصلاح كل المماثل",
+ "clash_list.fix_all_hint": "الإصلاح المختار لكل تقاطع لنفس النظام مع نفس نوع العنصر؛ ترى العدد أولًا، وتراجع واحد يلغي الكل",
+ "clash_list.fix_all_preview": "يمكن إصلاح {fixable} من {found} تقاطعًا، ويبقى {skipped}",
+ "clash_list.fix_all_apply": "إصلاح {n}",
+ "clash_list.fix_all_done": "تم إصلاح {fixed} من {found} تقاطعًا في خطوة واحدة",
+ "clash_list.fix_all_none": "لا يوجد ما يُصلح في هذه المجموعة"
 }
