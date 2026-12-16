@@ -988,13 +988,13 @@ impl Model {
             });
         }
         // direction in which a branch leaves the node
+        // from the first point distinct from the node: a repeated point gives a zero vector (NaN mesh)
         let depart = |e: &Edge, end: usize| -> V3 {
             let p = &e.pts;
-            if end == 0 {
-                (p[1] - p[0]).normalized()
-            } else {
-                (p[p.len() - 2] - p[p.len() - 1]).normalized()
-            }
+            let o = if end == 0 { p[0] } else { p[p.len() - 1] };
+            let far = |q: &V3| (*q - o).len() > 1e-9;
+            let q = if end == 0 { p.iter().find(|q| far(q)) } else { p.iter().rev().find(|q| far(q)) };
+            q.map(|q| (*q - o).normalized()).unwrap_or(v3(1.0, 0.0, 0.0))
         };
         for n in 0..node_pts.len() {
             let at = node_pts[n];

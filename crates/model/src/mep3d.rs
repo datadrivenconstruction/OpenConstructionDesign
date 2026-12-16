@@ -379,6 +379,26 @@ mod tests {
     }
 
     #[test]
+    fn a_branch_off_a_straight_through_vertex_gives_a_finite_tee() {
+        let (mut m, l, s) = model();
+        let duct = || Section::new(Domain::Duct, Shape::Round { d: 0.3 });
+        m.add_mep_run(&RunSpec::new(s, l, duct(), vec![(0., 0., 3.), (2., 0., 3.), (5., 0., 3.)]))
+            .unwrap();
+        // the branch repeats its node point, as generated runs do
+        m.add_mep_run(&RunSpec::new(s, l, duct(), vec![(2., 0., 3.), (2., 0., 3.), (2., -3., 3.)]))
+            .unwrap();
+        let parts = m.mep_bodies(None).unwrap();
+        assert!(parts.iter().any(|x| x.part == MepPart::Fitting(FittingKind::Tee)), "tee");
+        for x in &parts {
+            assert!(
+                x.mesh.positions.iter().all(|p| p.x.is_finite() && p.y.is_finite() && p.z.is_finite()),
+                "{:?} has a NaN vertex",
+                x.part
+            );
+        }
+    }
+
+    #[test]
     fn run_moves_copies_and_undoes_as_target() {
         use crate::Target;
         let (mut m, l, _) = model();
