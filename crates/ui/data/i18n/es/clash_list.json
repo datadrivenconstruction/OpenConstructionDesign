@@ -11,5 +11,11 @@
  "clash_list.apply_fix": "Aplicar corrección",
  "clash_list.err.tol": "Tolerancia: introduzca una longitud (0 o más), p. ej. 50 o 2 in",
  "clash_list.sleeve_no_host": "El manguito necesita un muro o forjado en el par",
- "clash_list.err.gap": "Separación: introduzca una longitud (0 o más), p. ej. 50 o 2 in"
+ "clash_list.err.gap": "Separación: introduzca una longitud (0 o más), p. ej. 50 o 2 in",
+ "clash_list.fix_all": "Corregir todos iguales",
+ "clash_list.fix_all_hint": "La corrección elegida para cada cruce del mismo sistema con el mismo tipo de elemento; primero ve el número y un deshacer lo revierte todo",
+ "clash_list.fix_all_preview": "{fixable} de {found} cruces se pueden corregir, {skipped} quedan",
+ "clash_list.fix_all_apply": "Corregir {n}",
+ "clash_list.fix_all_done": "{fixed} de {found} cruces corregidos en un paso",
+ "clash_list.fix_all_none": "No hay nada que corregir en este grupo"
 }

@@ -11,5 +11,11 @@
  "clash_list.apply_fix": "Apply fix",
  "clash_list.err.tol": "Tolerance: enter a length (0 or more), e.g. 50 or 2 in",
  "clash_list.sleeve_no_host": "Sleeve needs a wall or slab in the pair",
- "clash_list.err.gap":"Gap: enter a length (0 or more), e.g. 50 or 2 in"
+ "clash_list.err.gap":"Gap: enter a length (0 or more), e.g. 50 or 2 in",
+ "clash_list.fix_all": "Fix all like this",
+ "clash_list.fix_all_hint": "The chosen fix for every crossing of the same system through the same element type; you see the count first, and one undo reverts all",
+ "clash_list.fix_all_preview": "{fixable} of {found} crossings can be fixed, {skipped} stay",
+ "clash_list.fix_all_apply": "Fix {n}",
+ "clash_list.fix_all_done": "Fixed {fixed} of {found} crossings in one step",
+ "clash_list.fix_all_none": "Nothing to fix in this group"
 }

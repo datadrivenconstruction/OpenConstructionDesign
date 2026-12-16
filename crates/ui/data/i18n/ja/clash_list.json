@@ -11,5 +11,11 @@
  "clash_list.apply_fix": "修正を適用",
  "clash_list.err.tol": "許容差: 長さを入力してください (0 以上)。例: 50 または 2 in",
  "clash_list.sleeve_no_host": "スリーブには組の中に壁またはスラブが必要です",
- "clash_list.err.gap": "間隔: 長さを入力してください (0 以上)。例: 50 または 2 in"
+ "clash_list.err.gap": "間隔: 長さを入力してください (0 以上)。例: 50 または 2 in",
+ "clash_list.fix_all": "同様のものをすべて修正",
+ "clash_list.fix_all_hint": "同じ系統と同じ要素タイプのすべての交差に選んだ修正を適用します。先に件数を確認でき、1 回の元に戻すで全体が戻ります",
+ "clash_list.fix_all_preview": "{found} 件中 {fixable} 件を修正可能、{skipped} 件は残ります",
+ "clash_list.fix_all_apply": "{n} 件を修正",
+ "clash_list.fix_all_done": "{found} 件中 {fixed} 件を 1 ステップで修正しました",
+ "clash_list.fix_all_none": "このグループに修正対象はありません"
 }

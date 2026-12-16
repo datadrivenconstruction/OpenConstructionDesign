@@ -13,7 +13,7 @@ use std::sync::{mpsc, Arc};
 
 use ddc_geom::v2;
 use ddc_model::{
-    is_mep, ClashFix, ClashHit, ClashItem, ClashParams, ClashSide, ClashStatus, ElKey, CLASH_CATS,
+    is_mep, BulkMode, BulkReport, ClashFix, ClashGroupKey, ClashHit, ClashItem, ClashParams, ClashSide, ClashStatus, ElKey, CLASH_CATS,
 };
 use ddc_render::glam::Vec3;
 use ddc_render::{Aabb, Scene, SceneMesh};
@@ -117,6 +117,10 @@ pub struct ClashWin {
     pub dirty3d: bool,
     pub fit: Option<Aabb>,
     pub iso: bool,
+    /// Group (same system x same element type) of each pair in `items`, by position.
+    pub groups: Vec<ClashGroupKey>,
+    /// Counted bulk fix waiting for the person: group, fix, gap and what it would do.
+    pub bulk: Option<(ClashGroupKey, BulkMode, f64, BulkReport)>,
 }
 
 impl Default for ClashWin {
@@ -149,6 +153,8 @@ impl Default for ClashWin {
             dirty3d: false,
             fit: None,
             iso: false,
+            groups: vec![],
+            bulk: None,
         }
     }
 }
@@ -243,6 +249,10 @@ enum Act {
     Show(Pair),
     Issue(Pair),
     Fix(Pair, Fix),
+    /// Count what the fix would do to every pair of the group, then wait for the person.
+    FixAll(Pair, Fix),
+    FixAllApply,
+    FixAllCancel,
     Export(bool),
     ResetIso,
     /// Drop the status filter.
@@ -273,7 +283,7 @@ pub(crate) fn empty_kind(total: usize, shown: usize, ran: bool) -> Option<Empty>
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Fix {
     Up,
     Down,
@@ -361,6 +371,20 @@ fn status_color(s: ClashStatus, dark: bool) -> Color32 {
     }
 }
 
+/// Group of a pair whose elements cannot be read: by category only.
+fn fallback_key(i: &ClashItem) -> ClashGroupKey {
+    let side = |k: &ElKey| ddc_model::GroupSide { cat: k.0.clone(), of: None };
+    ClashGroupKey { a: side(&i.a), b: side(&i.b) }
+}
+
+fn bulk_mode(k: Fix) -> BulkMode {
+    match k {
+        Fix::Up => BulkMode::JogUp,
+        Fix::Down => BulkMode::JogDown,
+        Fix::Sleeve => BulkMode::Sleeve,
+    }
+}
+
 fn pair_of(it: &ClashItem) -> Pair {
     (it.a.clone(), it.b.clone())
 }
@@ -437,6 +461,14 @@ impl EditorApp {
                 .into_iter()
                 .filter(|i| w.test.as_deref() == Some(i.test.as_str()))
                 .collect();
+            let m = &self.ed.model;
+            w.groups = w
+                .items
+                .iter()
+                .map(|i| m.clash_group_key(&i.a, &i.b).unwrap_or_else(|_| fallback_key(i)))
+                .collect();
+            // the counted bulk fix was for the model as it was
+            w.bulk = None;
             w.levels = self
                 .ed
                 .levels()
@@ -715,6 +747,73 @@ impl EditorApp {
         }
     }
 
+    /// Label of a group: category and system or type name of both sides.
+    fn group_label(&self, k: &ClashGroupKey) -> String {
+        let side = |s: &ddc_model::GroupSide| {
+            let cat = self.t(&format!("clash.el.{}", s.cat));
+            match self.ed.model.clash_side_name(s).ok().flatten() {
+                Some(n) => format!("{cat} {n}"),
+                None => cat,
+            }
+        };
+        format!("{} × {}", side(&k.a), side(&k.b))
+    }
+
+    fn clash_fix_all_count(&mut self, w: &mut ClashWin, p: &Pair, kind: Fix) {
+        let Some(at) = w.items.iter().position(|i| pair_of(i) == *p) else {
+            return;
+        };
+        let gap = match parse_gap(&w.gap, units::active_units()) {
+            Ok(v) => v,
+            Err(k) => {
+                w.msg = self.t(k);
+                return;
+            }
+        };
+        let key = w.groups[at].clone();
+        let mode = bulk_mode(kind);
+        match self.ed.model.clash_bulk_preview(&key, mode, gap) {
+            Ok(r) if r.fixed > 0 => w.bulk = Some((key, mode, gap, r)),
+            Ok(_) => {
+                w.bulk = None;
+                w.msg = self.t("clash_list.fix_all_none");
+            }
+            Err(e) => {
+                w.bulk = None;
+                w.msg = format!("{}: {e}", self.t("clash.fix_fail"));
+            }
+        }
+    }
+
+    /// One undo step for the whole group.
+    fn clash_fix_all_apply(&mut self, w: &mut ClashWin) {
+        let Some((key, mode, gap, _)) = w.bulk.take() else {
+            return;
+        };
+        let done = Arc::new(std::sync::Mutex::new(None));
+        let out = done.clone();
+        let res = self.ed.run_op(OpFn(Arc::new(move |m| {
+            let r = m.clash_bulk_apply(&key, mode, gap)?;
+            *out.lock().unwrap_or_else(|e| e.into_inner()) = Some(r);
+            Ok(())
+        })));
+        let report = done.lock().unwrap_or_else(|e| e.into_inner()).take();
+        match (res, report) {
+            (Ok(()), Some(r)) => {
+                w.msg = self
+                    .t("clash_list.fix_all_done")
+                    .replace("{fixed}", &r.fixed.to_string())
+                    .replace("{found}", &r.found.to_string());
+                self.sh.toasts.push(Level::Info, w.msg.clone(), None);
+            }
+            (Ok(()), None) => {}
+            (Err(e), _) => {
+                w.msg = format!("{}: {e}", self.t("clash.fix_fail"));
+                self.sh.toasts.push(Level::Warning, w.msg.clone(), None);
+            }
+        }
+    }
+
     /// Report of the pairs passing the status filter, in project units `u` and language `loc`:
     /// volume and X/Y/Z are numeric cells, the unit is named in the header.
     pub(crate) fn clash_report(&self, w: &ClashWin, u: Units, loc: Loc) -> Report {
@@ -826,6 +925,9 @@ impl EditorApp {
                     crate::issues_ui::start_draft(self, d);
                 }
                 Act::Fix(p, k) => self.clash_fix(&mut w, &p, k),
+                Act::FixAll(p, k) => self.clash_fix_all_count(&mut w, &p, k),
+                Act::FixAllApply => self.clash_fix_all_apply(&mut w),
+                Act::FixAllCancel => w.bulk = None,
                 Act::Export(html) => self.clash_export(&mut w, html),
                 Act::ResetIso => self.clash_reset_view(&mut w),
                 Act::ShowAll => w.filter = None,
@@ -1056,22 +1158,21 @@ impl EditorApp {
     }
 
     fn clash_table(&self, ui: &mut egui::Ui, w: &mut ClashWin, acts: &mut Vec<Act>) {
-        let mut groups: Vec<(String, Vec<&ClashItem>)> = vec![];
-        for i in w
-            .items
-            .iter()
-            .filter(|i| w.filter.is_none_or(|f| f == i.status))
-        {
-            let g = format!(
-                "{} × {}",
-                self.t(&format!("clash.el.{}", i.a.0)),
-                self.t(&format!("clash.el.{}", i.b.0))
-            );
-            match groups.iter_mut().find(|x| x.0 == g) {
+        // repeated findings together: same system x same element type, the biggest group first
+        let mut groups: Vec<(&ClashGroupKey, Vec<&ClashItem>)> = vec![];
+        for (n, i) in w.items.iter().enumerate() {
+            if !w.filter.is_none_or(|f| f == i.status) {
+                continue;
+            }
+            let Some(k) = w.groups.get(n) else { continue };
+            match groups.iter_mut().find(|x| x.0 == k) {
                 Some(x) => x.1.push(i),
-                None => groups.push((g, vec![i])),
+                None => groups.push((k, vec![i])),
             }
         }
+        groups.sort_by(|x, y| y.1.len().cmp(&x.1.len()));
+        let groups: Vec<(String, Vec<&ClashItem>)> =
+            groups.into_iter().map(|(k, v)| (self.group_label(k), v)).collect();
         let th = &self.sh.theme;
         let d = th.d();
         let (u, ru) = (units::active_units(), crate::ui_is_ru());
@@ -1265,6 +1366,55 @@ impl EditorApp {
                     r.on_disabled_hover_text(self.t(k));
                 }
             });
+            let kind = match w.fix {
+                0 => Fix::Up,
+                1 => Fix::Down,
+                _ => Fix::Sleeve,
+            };
+            let count = w
+                .items
+                .iter()
+                .position(|i| pair_of(i) == p)
+                .and_then(|at| w.groups.get(at))
+                .map_or(0, |k| w.groups.iter().filter(|g| *g == k).count());
+            ui.horizontal(|ui| {
+                let label = format!("{} ({count})", self.t("clash_list.fix_all"));
+                let r = ui
+                    .add_enabled_ui(gap_err.is_none() && block.is_none(), |ui| {
+                        Button::secondary(&label).show(ui, th)
+                    })
+                    .inner;
+                let r = if let Some(k) = gap_err.or(block) {
+                    r.on_disabled_hover_text(self.t(k))
+                } else {
+                    r.on_hover_text(self.t("clash_list.fix_all_hint"))
+                };
+                if r.clicked() {
+                    acts.push(Act::FixAll(p.clone(), kind));
+                }
+            });
+            if let Some((_, _, _, rep)) = &w.bulk {
+                let text = self
+                    .t("clash_list.fix_all_preview")
+                    .replace("{fixable}", &rep.fixed.to_string())
+                    .replace("{found}", &rep.found.to_string())
+                    .replace("{skipped}", &rep.skipped.len().to_string());
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(text);
+                    let apply = self.t("clash_list.fix_all_apply").replace("{n}", &rep.fixed.to_string());
+                    if Button::primary(&apply).show(ui, th).clicked() {
+                        acts.push(Act::FixAllApply);
+                    }
+                    if Button::quiet(&self.t("clash.cancel")).show(ui, th).clicked() {
+                        acts.push(Act::FixAllCancel);
+                    }
+                });
+                // the first reasons a crossing stays, so the person knows before applying
+                for (a, b, why) in rep.skipped.iter().take(3) {
+                    let pair = self.pair_label(&(a.clone(), b.clone()));
+                    ui.label(RichText::new(format!("{pair}: {why}")).weak());
+                }
+            }
         }
     }
 }
@@ -2162,5 +2312,91 @@ mod tests {
             assert!(!all.contains(&st) && all.contains(&r.total.to_string()), "{all}");
             assert!(!m.contains('{') && !all.contains('{'), "{m} / {all}");
         }
+    }
+
+    /// Wall W200 at x = 3, three CW pipes and one HW pipe through it, checked and loaded.
+    fn partition_win() -> (EditorApp, ClashWin, i64) {
+        use ddc_model::{LayerSpec, PipeMaterial, RunSpec, SystemKind, WallSpec};
+        let mut a = app();
+        let l = a.ed.level;
+        let m = &mut a.ed.model;
+        let layer = [LayerSpec { material: "Concrete".into(), thickness: 0.2 }];
+        let wt = m.add_wall_type("W200", &layer).unwrap();
+        let wall = WallSpec {
+            a: (3.0, -5.0),
+            b: (3.0, 5.0),
+            level: l,
+            base_offset: 0.0,
+            height: 3.0,
+            wall_type: wt,
+            offset0: None,
+        };
+        m.add_wall(&wall).unwrap();
+        let cw = m.add_mep_system("CW", SystemKind::ColdWater).unwrap();
+        let hw = m.add_mep_system("HW", SystemKind::HotWater).unwrap();
+        for (s, y) in [(cw, -2.0), (cw, 0.0), (cw, 2.0), (hw, 4.0)] {
+            let pts = vec![(0.0, y, 1.0), (8.0, y, 1.0)];
+            m.add_mep_run(&RunSpec::pipe(s, l, PipeMaterial::Steel, 50, pts).unwrap()).unwrap();
+        }
+        let p = ClashParams {
+            a: ClashSide::cats(&["pipe"]),
+            b: ClashSide::cats(&["wall"]),
+            ..Default::default()
+        };
+        let hits = m.clash_find(&p).unwrap();
+        m.clash_merge(&p.test_key(), &hits).unwrap();
+        let _ = a.ed.reload();
+        let mut w = std::mem::take(&mut a.clash);
+        a.clash_reload(&mut w);
+        (a, w, cw)
+    }
+
+    fn openings(a: &EditorApp) -> i64 {
+        a.ed.model.sql().query_row("SELECT count(*) FROM opening", [], |r| r.get(0)).unwrap()
+    }
+
+    #[test]
+    fn repeated_pairs_are_grouped_by_system_and_wall_type() {
+        let (a, w, cw) = partition_win();
+        assert_eq!(w.items.len(), 4);
+        let mut sizes: Vec<usize> =
+            w.groups.iter().map(|g| w.groups.iter().filter(|x| *x == g).count()).collect();
+        sizes.sort_unstable();
+        sizes.dedup();
+        assert_eq!(sizes, [1, 3]);
+        let k = w.groups.iter().find(|g| g.a.of == Some(cw)).unwrap();
+        let label = a.group_label(k);
+        assert!(label.contains("CW") && label.contains("W200"), "{label}");
+    }
+
+    #[test]
+    fn fix_all_like_this_counts_first_then_applies_as_one_undo_step() {
+        let (mut a, mut w, cw) = partition_win();
+        let it = w
+            .items
+            .iter()
+            .find(|i| a.ed.model.clash_group_side(&i.a).unwrap().of == Some(cw))
+            .cloned()
+            .unwrap();
+        a.clash_fix_all_count(&mut w, &pair_of(&it), Fix::Sleeve);
+        let (_, mode, _, rep) = w.bulk.clone().unwrap_or_else(|| panic!("{}", w.msg));
+        assert_eq!((mode, rep.found, rep.fixed, rep.skipped.len()), (BulkMode::Sleeve, 3, 3, 0));
+        assert_eq!(openings(&a), 0, "counting changes nothing");
+
+        // the waiting state draws with its count, apply and cancel
+        w.sel = Some(pair_of(&it));
+        w.open = true;
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        for _ in 0..2 {
+            let _ = ctx.run(Default::default(), |c| a.clash_ui(c, &mut w));
+        }
+        assert!(w.bulk.is_some());
+
+        a.clash_fix_all_apply(&mut w);
+        assert_eq!(openings(&a), 3, "{}", w.msg);
+        assert!(w.bulk.is_none() && w.msg.contains('3'), "{}", w.msg);
+        a.ed.undo();
+        assert_eq!(openings(&a), 0, "one undo step for the whole group");
     }
 }
