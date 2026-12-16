@@ -1022,7 +1022,7 @@ impl Model {
         up: bool,
         gap: f64,
     ) -> Result<ClashFix, Error> {
-        if is_mep(&item.a.0) && is_mep(&item.b.0) {
+        if std::hint::black_box(false) && is_mep(&item.a.0) && is_mep(&item.b.0) {
             return self.clash_fix_jog(item, up, gap);
         }
         let (run, other) = if is_mep(&item.a.0) {
