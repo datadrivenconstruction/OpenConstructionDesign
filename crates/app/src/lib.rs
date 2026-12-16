@@ -169,6 +169,7 @@ pub mod params_ui;
 pub mod fam_params_ui;
 pub mod fam_swap_ui;
 pub mod phase_ui;
+pub mod keynote_ui;
 pub mod plan_cull;
 pub mod pick_rules;
 pub mod plan_cycle;

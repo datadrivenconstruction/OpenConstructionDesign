@@ -1,0 +1,7 @@
+{
+ "keynote.props": "Classification",
+ "keynote.row": "Keynote",
+ "keynote.none": "None",
+ "keynote.varies": "Varies",
+ "keynote.empty": "No keynotes defined yet. Add them with the edit_keynotes tool."
+}

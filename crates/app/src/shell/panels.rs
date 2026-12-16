@@ -841,6 +841,7 @@ impl EditorApp {
             if !crate::elem::multi::show(ui, ed) {
                 props_multi(ui, th, c, ed, &mut self.sh.toasts, &mut self.sh.icons);
             }
+            crate::keynote_ui::props(ui, ed, ru);
             crate::phase_ui::props(ui, ed, ru);
             ui_kit::hint_footer(ui);
             return;
@@ -1146,6 +1147,7 @@ impl EditorApp {
             self.xlsx_export();
         }
         let ru = self.sh.cat.lang == Lang::Ru;
+        crate::keynote_ui::props(ui, &mut self.ed, ru);
         crate::phase_ui::props(ui, &mut self.ed, ru);
         crate::origin_ui::props(ui, &mut self.ed, ru);
         crate::value_src_ui::bulk_bar(ui, &mut self.ed, ru);
