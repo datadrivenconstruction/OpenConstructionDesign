@@ -283,3 +283,20 @@ fn a_balcony_is_met_only_where_one_was_placed() {
     assert!(c.report["balconies"]["count"].as_u64().unwrap() > 0, "{}", c.report);
     assert_eq!(features(&c.report, "met"), ["balcony"], "{}", c.report);
 }
+
+/// Twist, canopy, paving, trees and the central core are judged from what was built, so the
+/// check does not send the agent to build them a second time.
+#[test]
+fn built_twist_canopy_paving_trees_and_core_are_met() {
+    let (s, p) = build(&json!({
+        "typology": "office", "floors": 6, "lift": true,
+        "footprint": {"shape": "rectangle", "width": 40, "depth": 30},
+        "design": {"twist": 3, "canopy": true, "paving": 3, "trees": 6},
+        "features": ["twist", "canopy", "paving", "trees", "central_core"]
+    }))
+    .unwrap();
+    let f = &check(&s, &p).report["features"];
+    for k in ["twist", "canopy", "paving", "trees", "central_core"] {
+        assert!(f["met"].as_array().unwrap().contains(&json!(k)), "{k}: {f}");
+    }
+}
