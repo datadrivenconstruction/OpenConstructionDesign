@@ -917,6 +917,9 @@ fn a_stair_under_an_uncut_floor_is_a_clash() {
 #[test]
 fn a_clash_that_only_touches_is_not_an_error() {
     use super::rule_model::clash_grade;
-    assert_ne!(clash_grade(0.0).0, Severity::Error);
-    assert_eq!(clash_grade(6e-5).0, Severity::Error, "a small pipe through a wall");
+    let (sev, m, text) = clash_grade(0.0, [0.0, 0.0, 1.0], [0.0, 0.4, 1.0]);
+    assert_ne!(sev, Severity::Error);
+    assert_eq!((m.unit, m.value, text), ("m", 0.4, "ai.check.clash_touch"), "a touch shows its contact length");
+    let (sev, m, text) = clash_grade(6e-5, [0.0, 0.0, 0.99], [0.2, 0.02, 1.01]);
+    assert_eq!((sev, m.unit, text), (Severity::Error, "m3", "ai.check.clash"), "a small pipe through a wall");
 }

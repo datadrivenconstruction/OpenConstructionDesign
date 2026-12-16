@@ -5,6 +5,7 @@
  "ai.check.level_top_below_base": "{0}: 上端がベースより上にありません",
  "ai.check.level_host_differs": "コンポーネントはホスト（{0}）と別のレベルにあります",
  "ai.check.clash": "衝突: {a} と {b}",
+ "ai.check.clash_touch": "接触: {a} と {b}（接触長さ、重なりなし）",
  "ai.check.opening_no_host": "開口部に壁がありません",
  "ai.check.comp_no_host": "壁にホストされるコンポーネントに壁がありません",
  "ai.check.opening_outside": "{0} が壁内に収まりません",
