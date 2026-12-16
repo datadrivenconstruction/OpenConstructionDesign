@@ -2390,7 +2390,9 @@ mod tests {
         let ctx = egui::Context::default();
         ddc_ui::theme::install_fonts(&ctx);
         for _ in 0..2 {
-            let _ = ctx.run(Default::default(), |c| a.clash_ui(c, &mut w));
+            let _ = ctx.run(Default::default(), |c| {
+                a.clash_ui(c, &mut w);
+            });
         }
         assert!(w.bulk.is_some());
 
