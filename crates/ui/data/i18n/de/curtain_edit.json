@@ -48,5 +48,8 @@
  "curtain_edit.cwe.no_line": "Keine Linie {line}",
  "curtain_edit.cwe.not_adjacent": "Zellen sind nicht benachbart",
  "curtain_edit.cwe.no_cell": "Keine Zelle {cell}",
- "curtain_edit.cwe.door_bottom": "Ein Türfeld muss bis zur Unterkante der Wand reichen"
+ "curtain_edit.cwe.door_bottom": "Ein Türfeld muss bis zur Unterkante der Wand reichen",
+ "curtain_edit.cw.frame_material": "Rahmenmaterial",
+ "curtain_edit.cw.frame_default": "Standard (Aluminium)",
+ "curtain_edit.cw.frame_material_hint": "Material der Pfosten und Rahmen; Standard ist Aluminium"
 }

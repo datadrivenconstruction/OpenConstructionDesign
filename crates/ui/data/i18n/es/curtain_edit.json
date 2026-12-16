@@ -48,5 +48,8 @@
  "curtain_edit.cwe.no_line": "No existe la línea {line}",
  "curtain_edit.cwe.not_adjacent": "Las celdas no son adyacentes",
  "curtain_edit.cwe.no_cell": "No existe la celda {cell}",
- "curtain_edit.cwe.door_bottom": "Un panel de puerta debe llegar a la base del muro"
+ "curtain_edit.cwe.door_bottom": "Un panel de puerta debe llegar a la base del muro",
+ "curtain_edit.cw.frame_material": "Material del marco",
+ "curtain_edit.cw.frame_default": "Predeterminado (aluminio)",
+ "curtain_edit.cw.frame_material_hint": "Material de los montantes y el marco; por defecto, aluminio"
 }

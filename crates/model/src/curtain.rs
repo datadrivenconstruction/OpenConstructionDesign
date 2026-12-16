@@ -696,6 +696,7 @@ impl Model {
                 ));
             }
         }
+        let frame = self.curtain_frame_material(id)?;
         self.op("curtain_edit", |db| {
             let inv = Inv::default()
                 .delete("curtain_panel", "cw", id)
@@ -707,6 +708,7 @@ impl Model {
             }
             db.execute("DELETE FROM curtain_panel WHERE cw=?1", [id])?;
             insert(db, s, Some(id))?;
+            db.execute("UPDATE curtain_wall SET material=?2 WHERE id=?1", params![id, frame])?;
             for (k, (_, p, _)) in &moved {
                 let c = &new.cells[*k];
                 write_panel(db, id, c.i as u32, c.j as u32, p)?;
@@ -714,6 +716,38 @@ impl Model {
             Ok(((), id, inv))
         })?;
         Ok(warnings)
+    }
+
+    /// Material of the mullions and frame; `None` shows the class default (aluminium).
+    pub fn curtain_frame_material(&self, id: i64) -> Result<Option<String>, Error> {
+        let m: Option<Option<String>> = self
+            .db
+            .query_row("SELECT material FROM curtain_wall WHERE id=?1", [id], |r| r.get(0))
+            .optional()?;
+        let m = m.ok_or_else(|| Error::Invalid(format!("no such curtain wall {id}")))?;
+        Ok(m.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()))
+    }
+
+    /// Sets the mullion and frame material of curtain walls in one undo step; `None` or an
+    /// empty name goes back to the default.
+    pub fn set_curtain_frame_material(&mut self, ids: &[i64], material: Option<&str>) -> Result<(), Error> {
+        let m = material.map(str::trim).filter(|s| !s.is_empty()).map(str::to_string);
+        if m.as_ref().is_some_and(|s| s.chars().count() > 200) {
+            return Err(Error::Invalid("material name: at most 200 characters".into()));
+        }
+        for id in ids {
+            self.curtain_frame_material(*id)?;
+        }
+        let ids = ids.to_vec();
+        let first = *ids.first().ok_or_else(|| Error::Invalid("no curtain wall given".into()))?;
+        self.op("curtain_edit", |db| {
+            let mut inv = Inv::default();
+            for id in &ids {
+                inv = inv.delete("curtain_wall", "id", *id).restore(db, "curtain_wall", "id", *id)?;
+                db.execute("UPDATE curtain_wall SET material=?2 WHERE id=?1", params![id, m])?;
+            }
+            Ok(((), first, inv))
+        })
     }
 
     pub fn set_curtain_panel(
@@ -941,6 +975,26 @@ mod tests {
             lines: Default::default(),
             top: vec![],
         }
+    }
+
+    #[test]
+    fn the_frame_material_is_kept_through_edits_and_undone_in_one_step() {
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("L1", 0.0).unwrap();
+        let id = m.add_curtain_wall(&spec(lv)).unwrap();
+        assert_eq!(m.curtain_frame_material(id).unwrap(), None);
+        m.set_curtain_frame_material(&[id], Some(" White Paint ")).unwrap();
+        assert_eq!(m.curtain_frame_material(id).unwrap().as_deref(), Some("White Paint"));
+        let mut taller = m.curtain_wall(id).unwrap();
+        taller.height = 4.0;
+        m.set_curtain_wall(id, &taller).unwrap();
+        assert_eq!(m.curtain_frame_material(id).unwrap().as_deref(), Some("White Paint"), "a geometry edit keeps it");
+        assert!(m.material_usage("White Paint").unwrap().iter().any(|u| u.0 == "curtain_wall"));
+        m.undo().unwrap();
+        m.undo().unwrap();
+        assert_eq!(m.curtain_frame_material(id).unwrap(), None);
+        assert!(m.set_curtain_frame_material(&[id + 99], Some("Steel")).is_err());
+        m.assert_integrity();
     }
 
     #[test]

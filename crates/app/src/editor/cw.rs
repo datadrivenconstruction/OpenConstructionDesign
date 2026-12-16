@@ -450,6 +450,24 @@ impl Editor {
         })
     }
 
+    /// Colour of a curtain wall's mullions: its frame material as it looks, else the class tag.
+    pub(super) fn frame_tag(&self, id: i64) -> u32 {
+        let Some(name) = self.model.curtain_frame_material(id).ok().flatten() else {
+            return TAG_MULLION;
+        };
+        let row = self.model.material(&name).ok().and_then(|x| x.spec.color);
+        ddc_model::material_look::resolve(&name, row).map_or(TAG_MULLION, |r| {
+            ddc_render::tag_rgb([(r.rgb >> 16) as u8, (r.rgb >> 8) as u8, r.rgb as u8], false)
+        })
+    }
+
+    /// Mullion and frame material of curtain walls: one undo step; `None` restores the default.
+    pub fn set_frame_material(&mut self, ids: Vec<i64>, material: Option<String>) -> Result<(), ddc_model::Error> {
+        self.run_op(super::OpFn(std::sync::Arc::new(move |m: &mut ddc_model::Model| {
+            m.set_curtain_frame_material(&ids, material.as_deref())
+        })))
+    }
+
     /// Meshes of curtain walls (mullions as one element, each panel its own) and of the level's slabs.
     pub(super) fn cw_meshes(&self, out: &mut Vec<SceneMesh>, issues: &mut Vec<String>) {
         let (starts, slab0) = self.cw_starts();
@@ -466,7 +484,7 @@ impl Editor {
                     None => bars.push(t),
                 }
             }
-            out.push(to_scene(e0, TAG_MULLION, &m, &bars, dz));
+            out.push(to_scene(e0, self.frame_tag(c.id), &m, &bars, dz));
             for (k, (tris, cell)) in by_panel.iter().zip(&l.layout.cells).enumerate() {
                 let kind = l.panels.get(k).map_or(PanelKind::Glazed, |p| p.kind);
                 let e = e0 + 1 + k as u32;
@@ -1115,6 +1133,20 @@ pub(crate) mod tests {
         assert!(is_cw(&e), "redone wall not picked");
         // matches the full scan after each step
         assert_eq!(e.cw_pick(p).filter(|g| matches!(g.0, Sel::Curtain(_))), cw_pick_scan(&e, p));
+    }
+
+    #[test]
+    fn a_frame_material_colours_the_mullions_and_undoes() {
+        let (mut e, id) = facade();
+        let (lo, _) = e.element_range(Sel::Curtain(id)).unwrap();
+        let tag = |e: &Editor| e.scene().meshes.iter().find(|m| m.element == lo).map(|m| m.tag);
+        assert_eq!(tag(&e), Some(TAG_MULLION));
+        e.set_frame_material(vec![id], Some("White Paint".into())).unwrap();
+        let white = tag(&e).unwrap();
+        assert_ne!(white, TAG_MULLION);
+        assert_eq!(white & ddc_render::TAG_RGB, ddc_render::TAG_RGB);
+        e.undo();
+        assert_eq!(tag(&e), Some(TAG_MULLION));
     }
 
     #[test]

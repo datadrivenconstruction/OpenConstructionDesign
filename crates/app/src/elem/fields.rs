@@ -1740,6 +1740,13 @@ pub static FIELDS: &[Field] = &[
     plain!("curtain_wall", "a", "point", "m", ["a", "ax", "ay"], curtain_r, curtain_w, a),
     plain!("curtain_wall", "b", "point", "m", ["b", "bx", "by"], curtain_r, curtain_w, b),
     plain!("curtain_wall", "bulge", "number", ARC, ["bulge"], curtain_r, curtain_w, bulge),
+    // mullions and frame; empty restores the class default
+    field!("curtain_wall", "material", "material", "", ["material"],
+        |m, id| Ok(m.curtain_frame_material(id)?.unwrap_or_default()),
+        |m, id, t| {
+            let v = if t.trim().is_empty() { None } else { Some(material_of(m, t)?) };
+            m.set_curtain_frame_material(&[id], v.as_deref())
+        }),
     plain!("curtain_wall", "top", "path", "m, [along,height]", ["top", "top_profile"], curtain_r, curtain_w, top),
     field!("curtain_wall", "panels", "list", "[[u,v,kind],...], cells from 0", ["panels"], cw_panels_get, cw_panels_set),
     field!("curtain_wall", "mullions", "list", "[[u|v,line,segment,section],...]", ["lines", "mullion_lines"],

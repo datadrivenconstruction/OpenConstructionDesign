@@ -60,6 +60,12 @@ pub fn show(ui: &mut egui::Ui, _t: &Tokens, ed: &mut Editor, buf: &mut Buf) -> b
             };
             let mut commit = false;
             let len = c.length();
+            let frame_now = ed.model.curtain_frame_material(id).ok().flatten();
+            let mut mats: Vec<String> = ed.model.materials().map(|v| v.into_iter().map(|m| m.spec.name).collect()).unwrap_or_default();
+            if let Some(f) = frame_now.as_ref().filter(|f| !mats.contains(f)) {
+                mats.push(f.clone());
+            }
+            let mut frame_pick: Option<Option<String>> = None;
             ui_kit::props(ui, "sel", |ui| {
                 ui_kit::kv(ui, &crate::tr("curtain_edit.cw.title", &[]), format!("#{id}"));
                 ui_kit::kv_num(ui, &crate::tr("curtain_edit.cw.length", &[]), display_length(len, u));
@@ -83,6 +89,15 @@ pub fn show(ui: &mut egui::Ui, _t: &Tokens, ed: &mut Editor, buf: &mut Buf) -> b
                     commit |= len(ui, &crate::tr("curtain_edit.cw.mullion_w", &[]), &mut cur[3], 0.01, 0.5);
                     commit |= len(ui, &crate::tr("curtain_edit.cw.mullion_d", &[]), &mut cur[4], 0.01, 1.0);
                 }
+                let default = crate::tr("curtain_edit.cw.frame_default", &[]);
+                let names: Vec<&str> = std::iter::once(default.as_str()).chain(mats.iter().map(String::as_str)).collect();
+                let now = frame_now.as_ref().and_then(|f| mats.iter().position(|m| m == f)).map_or(0, |k| k + 1);
+                let mut pick = now;
+                let r = ui_kit::kv_dropdown(ui, &crate::tr("curtain_edit.cw.frame_material", &[]), "sel.cw_frame", &mut pick, &names);
+                r.on_hover_text(crate::tr("curtain_edit.cw.frame_material_hint", &[]));
+                if pick != now {
+                    frame_pick = Some(pick.checked_sub(1).and_then(|k| mats.get(k).cloned()));
+                }
                 ui_kit::kv_num(
                     ui,
                     &crate::tr("curtain_edit.cw.panels", &[]),
@@ -99,6 +114,11 @@ pub fn show(ui: &mut egui::Ui, _t: &Tokens, ed: &mut Editor, buf: &mut Buf) -> b
                 ui_kit::kv_num(ui, &crate::tr("curtain_edit.cw.gross_area", &[]), crate::unit_text::area_ui(q.gross_area));
                 ui_kit::kv_num(ui, &crate::tr("curtain_edit.cw.mullion_length", &[]), display_length(q.mullion_length, u));
             });
+            if let Some(f) = frame_pick {
+                if let Err(e) = ed.set_frame_material(vec![id], f) {
+                    ed.status = Some(e.to_string());
+                }
+            }
             crate::geom_props::show(ui, ed, "curtain_wall", id);
             *buf = Some((sel, cur));
             if commit && cur != init {

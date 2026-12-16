@@ -135,3 +135,14 @@ fn an_edit_that_did_not_take_is_flagged() {
     let bad = crate::ai::achieved::check_set(&r.core.ed.model, &[("wall".into(), id)], &set, ask).expect("flagged");
     assert_eq!(bad.arg_of("path"), Some("args.set.height"));
 }
+
+#[test]
+fn a_curtain_wall_takes_a_frame_material() {
+    let mut r = run("curtain_frame");
+    let v = made(&mut r, "curtain", json!([{"a": [0, 0], "b": [6, 0], "height": 3}]));
+    let cw = v["created"][0].as_str().unwrap().to_string();
+    let o = r.call("update_elements", &json!({"title": "t", "target": {"refs": [cw]}, "set": {"material": "White Paint"}}));
+    assert!(!o.is_error, "{}", o.text);
+    let id = *r.core.plan.slots.values().next().unwrap();
+    assert_eq!(r.core.ed.model.curtain_frame_material(id).unwrap().as_deref(), Some("White Paint"));
+}

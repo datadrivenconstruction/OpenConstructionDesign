@@ -193,7 +193,8 @@ CREATE TABLE IF NOT EXISTS slab_qty(slab INTEGER NOT NULL, pos INTEGER NOT NULL,
 CREATE TABLE IF NOT EXISTS curtain_wall(id INTEGER PRIMARY KEY, level INTEGER NOT NULL, name TEXT NOT NULL,
     ax REAL NOT NULL, ay REAL NOT NULL, bx REAL NOT NULL, by REAL NOT NULL, bulge REAL NOT NULL,
     base_offset REAL NOT NULL, height REAL NOT NULL, ugrid TEXT NOT NULL, vgrid TEXT NOT NULL,
-    mullion_in TEXT NOT NULL, mullion_border TEXT NOT NULL, mullion_lines TEXT, top_profile TEXT);
+    mullion_in TEXT NOT NULL, mullion_border TEXT NOT NULL, mullion_lines TEXT, top_profile TEXT,
+    material TEXT);
 CREATE TABLE IF NOT EXISTS curtain_panel(cw INTEGER NOT NULL, i INTEGER NOT NULL, j INTEGER NOT NULL,
     kind TEXT NOT NULL, name TEXT NOT NULL, swing_side INTEGER NOT NULL, swing_hinge INTEGER NOT NULL,
     PRIMARY KEY(cw, i, j));
@@ -458,6 +459,7 @@ pub(crate) fn upgrade(db: &mut Connection, path: Option<&str>) -> Result<(), Err
     add_wall_lean(&tx)?;
     add_slab_slope(&tx)?;
     add_mullion_lines(&tx)?;
+    add_frame_material(&tx)?;
     add_top_roof(&tx)?;
     add_top_auto(&tx)?;
     add_top_core(&tx)?;
@@ -683,6 +685,20 @@ fn add_mullion_lines(db: &Connection) -> Result<(), Error> {
     )?;
     if n == 0 {
         db.execute_batch("ALTER TABLE curtain_wall ADD COLUMN top_profile TEXT")?;
+    }
+    Ok(())
+}
+
+/// `curtain_wall.material`: the mullion and frame material; empty keeps the class default.
+/// An older file opens with none; an older program ignores the column.
+fn add_frame_material(db: &Connection) -> Result<(), Error> {
+    let n: i64 = db.query_row(
+        "SELECT count(*) FROM pragma_table_info('curtain_wall') WHERE name='material'",
+        [],
+        |r| r.get(0),
+    )?;
+    if n == 0 {
+        db.execute_batch("ALTER TABLE curtain_wall ADD COLUMN material TEXT")?;
     }
     Ok(())
 }
