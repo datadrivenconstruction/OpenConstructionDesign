@@ -96,6 +96,13 @@ const MAX_NAME_IN_ERROR_CHARS: usize = crate::limits::SHOWN_ID.us();
 /// A result of an earlier turn longer than this keeps only its head (the summary comes first).
 const SETTLE_ABOVE_CHARS: usize = 1500;
 const SETTLE_KEEP_CHARS: usize = 400;
+/// Earlier turns kept whole when a long dialogue is trimmed; older ones lose their images
+/// and, over the budget, give way to a one-line stub.
+const KEEP_TURNS: usize = 2;
+const STUB_MARK: &str = "[earlier conversation compacted";
+const STUB_MAX_CHARS: usize = 900;
+const STUB_REQUEST_CHARS: usize = 80;
+const IMAGE_GONE: &str = "[image omitted]";
 const SETTLED: &str = "…[read in an earlier turn; ask again for the rest]";
 /// How many times one request is shrunk and repeated after `ContextTooLong`.
 const MAX_SHRINKS: u32 = crate::limits::SHRINKS.u32v();
@@ -573,6 +580,91 @@ fn settled_ids(content: &str) -> Vec<J> {
     out
 }
 
+/// Indexes of the messages that open a turn: a user message that does not follow a tool result
+/// (the notes added inside a turn do).
+fn turn_starts(messages: &[Message]) -> Vec<usize> {
+    messages
+        .iter()
+        .enumerate()
+        .filter(|(i, m)| m.role == Role::User && (*i == 0 || messages[*i - 1].role != Role::Tool))
+        .map(|(i, _)| i)
+        .collect()
+}
+
+/// Images of turns older than the last `KEEP_TURNS` before `turn_start` become a short text.
+fn drop_old_images(messages: &mut [Message], turn_start: usize) {
+    let starts: Vec<usize> = turn_starts(messages).into_iter().filter(|&i| i < turn_start).collect();
+    let Some(&cut) = starts.len().checked_sub(KEEP_TURNS).and_then(|i| starts.get(i)) else {
+        return;
+    };
+    for p in messages[..cut].iter_mut().flat_map(|m| m.parts.iter_mut()) {
+        match p {
+            Part::Image(_) => *p = Part::Text(IMAGE_GONE.to_string()),
+            Part::ToolResult { content, images, .. } if !images.is_empty() => {
+                images.clear();
+                content.push_str(" [image elided]");
+            }
+            _ => {}
+        }
+    }
+}
+
+/// The request a turn opened with, shortened: the last text part is the person's own words.
+fn request_head(m: &Message) -> Option<String> {
+    let t = m.parts.iter().rev().find_map(|p| match p {
+        Part::Text(t) if !t.starts_with(STUB_MARK) => Some(t),
+        _ => None,
+    })?;
+    let one: String = t.split_whitespace().collect::<Vec<_>>().join(" ");
+    Some(one.chars().take(STUB_REQUEST_CHARS).collect())
+}
+
+/// Drops the oldest turns before the last `KEEP_TURNS` until the estimate fits `limit`, and
+/// leaves a stub of what they asked at the head of the first turn kept. No model call.
+/// Returns the new `turn_start`.
+fn compact_old_turns(messages: &mut Vec<Message>, tools_tokens: u64, limit: u64, turn_start: usize) -> usize {
+    let mut turn_start = turn_start;
+    loop {
+        if estimate_tokens(messages) + tools_tokens <= limit {
+            return turn_start;
+        }
+        let starts: Vec<usize> = turn_starts(messages).into_iter().filter(|&i| i < turn_start).collect();
+        if starts.len() <= KEEP_TURNS {
+            return turn_start;
+        }
+        let (first, next) = (starts[0], starts[1]);
+        let mut asked: Vec<String> = Vec::new();
+        let mut earlier = String::new();
+        for p in &messages[first].parts {
+            if let Part::Text(t) = p {
+                if t.starts_with(STUB_MARK) {
+                    earlier = t.clone();
+                }
+            }
+        }
+        asked.extend(request_head(&messages[first]));
+        messages.drain(first..next);
+        turn_start -= next - first;
+        let mut body = earlier
+            .split_once(": ")
+            .map(|(_, r)| r.trim_end_matches(']').to_string())
+            .unwrap_or_default();
+        for a in asked {
+            if !body.is_empty() {
+                body.push_str("; ");
+            }
+            body.push_str(&a);
+        }
+        let skip = body.chars().count().saturating_sub(STUB_MAX_CHARS);
+        let body: String = body.chars().skip(skip).collect();
+        let stub = Part::Text(format!("{STUB_MARK}, the model has seen it: {body}]"));
+        // `first` now holds the first turn kept, a user message
+        let m = &mut messages[first];
+        m.parts.retain(|p| !matches!(p, Part::Text(t) if t.starts_with(STUB_MARK)));
+        m.parts.insert(0, stub);
+    }
+}
+
 /// A part of an earlier turn as later requests carry it: the model has read it, so a long
 /// result keeps its head, its images go and long arguments give way. Returns whether it changed.
 fn settle_part(p: &mut Part) -> bool {
@@ -988,6 +1080,7 @@ impl Conversation {
             settle_part(p);
         }
         let turn_start = self.messages.len();
+        drop_old_images(&mut self.messages, turn_start);
         let mut parts = Vec::with_capacity(2);
         if !context_note.is_empty() {
             // Level names and selection are model data: the marker keeps them from closing the block.
@@ -1063,7 +1156,7 @@ impl Conversation {
             if turn.total() >= self.limits.max_turn_tokens / 4 {
                 self.settle_turn(turn_start);
             }
-            self.compact(tools_tokens, turn_start);
+            self.compact(tools_tokens, &mut turn_start);
             // the planner reads the request and plans; the steps after a tool round execute
             self.role = if steps == 0 {
                 StepRole::Planner
@@ -1628,7 +1721,7 @@ impl Conversation {
     /// Above 70 % of the context, old tool results give way, oldest first. The newest
     /// results of this turn stay: the model has not read them yet. A result from an
     /// earlier turn has been read, and keeping it could block every later request.
-    fn compact(&mut self, tools_tokens: u64, turn_start: usize) {
+    fn compact(&mut self, tools_tokens: u64, turn_start: &mut usize) {
         let limit = (context_budget(self.profile.context_tokens) as f64 / self.count_ratio) as u64;
         if limit > 0 {
             self.compact_to(limit, tools_tokens, turn_start);
@@ -1636,7 +1729,7 @@ impl Conversation {
         self.sent_est = estimate_tokens(&self.messages) + tools_tokens;
     }
 
-    fn compact_to(&mut self, limit: u64, tools_tokens: u64, turn_start: usize) {
+    fn compact_to(&mut self, limit: u64, tools_tokens: u64, turn_start: &mut usize) {
         let mut est = estimate_tokens(&self.messages) + tools_tokens;
         if est <= limit {
             return;
@@ -1645,7 +1738,7 @@ impl Conversation {
             .messages
             .iter()
             .rposition(|m| m.role == Role::Tool)
-            .filter(|&i| i >= turn_start);
+            .filter(|&i| i >= *turn_start);
         for (i, m) in self.messages.iter_mut().enumerate() {
             if Some(i) == newest {
                 break;
@@ -1658,6 +1751,17 @@ impl Conversation {
                     return;
                 }
             }
+        }
+        // still over: the oldest turns give way, the last ones stay whole
+        *turn_start = compact_old_turns(&mut self.messages, tools_tokens, limit, *turn_start);
+        let newest = self
+            .messages
+            .iter()
+            .rposition(|m| m.role == Role::Tool)
+            .filter(|&i| i >= *turn_start);
+        est = estimate_tokens(&self.messages) + tools_tokens;
+        if est <= limit {
+            return;
         }
         // the newest results are cut to the room that is left, when the fixed part leaves any
         let Some(new) = newest else {
@@ -3422,6 +3526,98 @@ key {}-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789", "sk"),
             "{{\"set\":\"s3\",\"total\":18234,\"rows\":\"{}\"}}",
             "x".repeat(4000)
         )
+    }
+
+    fn dialogue(turns: usize, with_image: bool) -> Vec<Message> {
+        let mut m = Vec::new();
+        for i in 0..turns {
+            m.push(Message::text(Role::User, format!("request number {i} {}", "w ".repeat(300))));
+            m.push(Message {
+                role: Role::Assistant,
+                parts: vec![Part::ToolCall { id: format!("c{i}"), name: "get_context".into(), args: json!({}) }],
+            });
+            m.push(Message {
+                role: Role::Tool,
+                parts: vec![Part::ToolResult {
+                    id: format!("c{i}"),
+                    content: "ok".into(),
+                    images: if with_image { vec![snapshot()] } else { vec![] },
+                    is_error: false,
+                }],
+            });
+            m.push(Message::text(Role::Assistant, format!("done {i}")));
+        }
+        m
+    }
+
+    fn image_count(m: &[Message]) -> usize {
+        m.iter()
+            .flat_map(|m| m.parts.iter())
+            .map(|p| match p {
+                Part::Image(_) => 1,
+                Part::ToolResult { images, .. } => images.len(),
+                _ => 0,
+            })
+            .sum()
+    }
+
+    #[test]
+    fn images_of_old_turns_become_text_and_the_last_turns_keep_theirs() {
+        let mut m = dialogue(5, true);
+        m[0].parts.push(Part::Image(snapshot()));
+        let before = m.clone();
+        let start = m.len();
+        drop_old_images(&mut m, start);
+        assert_eq!(image_count(&m), KEEP_TURNS, "only the last turns keep an image");
+        let cut = turn_starts(&m)[5 - KEEP_TURNS];
+        assert_eq!(&m[cut..], &before[cut..], "the last turns are untouched");
+        assert!(matches!(&m[0].parts[1], Part::Text(t) if t == IMAGE_GONE));
+        assert!(matches!(&m[2].parts[0], Part::ToolResult { content, images, .. } if images.is_empty() && content.ends_with("[image elided]")));
+    }
+
+    #[test]
+    fn old_turns_are_compacted_to_a_stub_under_the_budget_and_the_last_turns_stay() {
+        let mut m = dialogue(8, false);
+        let tail: Vec<Message> = m[m.len() - 4 * KEEP_TURNS..].to_vec();
+        let full = estimate_tokens(&m);
+        let limit = full / 2;
+        let mut start = m.len();
+        start = compact_old_turns(&mut m, 100, limit, start);
+        assert!(estimate_tokens(&m) + 100 <= limit, "budget respected");
+        assert_eq!(start, m.len());
+        assert_eq!(&m[m.len() - tail.len()..], &tail[..], "the last turns are untouched");
+        let stubs = |m: &[Message]| m.iter().flat_map(|m| m.parts.iter()).filter(|p| matches!(p, Part::Text(t) if t.starts_with(STUB_MARK))).count();
+        assert_eq!(stubs(&m), 1, "one stub, not one per compaction");
+        assert!(matches!(&m[0].parts[0], Part::Text(t) if t.starts_with(STUB_MARK) && t.contains("request number 0")));
+        assert_eq!(m[0].role, Role::User);
+        // a dialogue that fits is left alone
+        let mut small = dialogue(8, false);
+        let n = small.len();
+        compact_old_turns(&mut small, 0, u64::MAX, n);
+        assert_eq!(small, dialogue(8, false));
+    }
+
+    #[test]
+    fn a_long_dialogue_stays_inside_the_context_in_a_real_run() {
+        let mut script = Vec::new();
+        for _ in 0..12 {
+            script.push(vec![text("ok")]);
+        }
+        let p = ScriptedProvider::new(script);
+        let mut pf = profile();
+        pf.context_tokens = 6000;
+        let mut c = Conversation::new(p.clone(), pf, Limits::default(), CancelToken::new());
+        let mut host = Host::default();
+        for i in 0..12 {
+            let q = format!("request {i} {}", "w ".repeat(400));
+            c.run_turn(q, String::new(), Mode::ReadOnly, &mut host, &mut |_| {}).unwrap();
+        }
+        let reqs = p.requests();
+        let last = reqs.last().unwrap();
+        assert!(estimate_tokens(&last.messages) <= context_budget(6000), "{}", estimate_tokens(&last.messages));
+        let texts: Vec<&str> = last.messages.iter().flat_map(|m| m.parts.iter()).filter_map(|p| if let Part::Text(t) = p { Some(t.as_str()) } else { None }).collect();
+        assert!(texts.iter().any(|t| t.contains("request 11 ")), "the newest request is whole");
+        assert!(texts.iter().any(|t| t.starts_with(STUB_MARK)));
     }
 
     #[test]

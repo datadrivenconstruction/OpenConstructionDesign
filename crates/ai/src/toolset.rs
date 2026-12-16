@@ -651,6 +651,46 @@ fn err(text: impl Into<String>) -> ToolOutcome {
     ensure_coded(ToolOutcome::error(text))
 }
 
+/// Why a group name is refused: the group a tool name belongs to, else the nearest group names
+/// (a word of the name that is a group, or a spelling near one), then every valid group.
+fn unknown_group(name: &str, known: &[&str]) -> String {
+    let shown: String = name.chars().take(40).collect();
+    if let Some(g) = catalog::find(name).and_then(|s| group_of(s.name)).filter(|g| known.contains(g)) {
+        return format!("'{shown}' is a tool, not a group; it is in group '{g}': load_tools {{\"groups\": [\"{g}\"]}} or {{\"tools\": [\"{shown}\"]}}; groups: {}", known.join(", "));
+    }
+    let lower = name.to_lowercase();
+    let stem = |w: &str| w.trim_end_matches('s').to_string();
+    let words: Vec<String> = lower.split(|c: char| !c.is_alphanumeric()).filter(|w| w.len() > 2).map(stem).collect();
+    let mut near: Vec<&str> = known.iter().copied().filter(|k| words.contains(&stem(&k.to_lowercase()))).collect();
+    if let Some(n) = crate::schema::closest_name(&lower, known) {
+        if !near.contains(&n) {
+            near.push(n);
+        }
+    }
+    // a word of the name that a tool of a group is named after (list_sheets -> render_sheet),
+    // the longest word first
+    let mut by_word: Vec<(usize, &str)> = Vec::new();
+    for g in bulk_groups().into_iter().filter(|g| known.contains(&g.name.as_str())) {
+        let score: usize = words
+            .iter()
+            .filter(|w| w.len() > 3 && g.tools.iter().any(|t| t.split('_').any(|p| stem(p) == **w)))
+            .map(|w| w.len())
+            .max()
+            .unwrap_or(0);
+        if score > 0 && !near.contains(&g.name.as_str()) {
+            by_word.push((score, g.name.as_str()));
+        }
+    }
+    by_word.sort_by(|a, b| b.0.cmp(&a.0));
+    near.extend(by_word.into_iter().map(|(_, n)| n));
+    near.truncate(3);
+    if near.is_empty() {
+        format!("unknown group '{shown}'; groups: {}", known.join(", "))
+    } else {
+        format!("unknown group '{shown}'; did you mean {}? groups: {}", near.join(" or "), known.join(", "))
+    }
+}
+
 /// Runs `load_tools` or `help`; they read the catalog and change only what the chat shows.
 pub fn meta_call(
     name: &str,
@@ -698,7 +738,7 @@ pub fn meta_call(
                     let names: Vec<&str> = od.tools.iter().map(String::as_str).filter(|t| tool_on(t)).collect();
                     return err(format!("{} loads tool by tool: tools: [{}]", od.name, names.join(", ")));
                 }
-                return err(format!("unknown group {g}; known: {}", known.join(", ")));
+                return err(unknown_group(&g.as_str().unwrap_or_default().to_string(), &known));
             };
             if loaded.insert(grp.name.clone()) {
                 added.push(grp.name.as_str());
@@ -1289,6 +1329,24 @@ mod tests {
         assert!(!r.is_error && r.text.contains("offered_already"), "{}", r.text);
         let r = meta_call(LOAD_TOOLS, Some(&json!({"tools": ["edit_levl"]})), Mode::Propose, true, &mut loaded);
         assert!(r.is_error && r.text.contains("did you mean edit_level"), "{}", r.text);
+    }
+
+    #[test]
+    fn an_unknown_group_names_the_nearest_groups_or_the_owning_group() {
+        let mut loaded = BTreeSet::new();
+        let ask = |g: &str, loaded: &mut BTreeSet<String>| meta_call(LOAD_TOOLS, Some(&json!({"groups": [g]})), Mode::Propose, true, loaded);
+        let known: Vec<String> = bulk_groups().iter().map(|g| g.name.clone()).collect();
+        let r = ask("list_sheets", &mut loaded);
+        assert!(r.is_error && r.text.split("groups: ").next().unwrap().contains("did you mean") && r.text.split("groups: ").next().unwrap().contains("drawings"), "{}", r.text);
+        let r = ask("meps", &mut loaded);
+        assert!(r.is_error && r.text.split("groups: ").next().unwrap().contains("did you mean mep"), "{}", r.text);
+        let owned = known.iter().find_map(|g| bulk_groups().into_iter().find(|x| &x.name == g).and_then(|x| x.tools.first().cloned()).map(|t| (g.clone(), t)));
+        let (g, t) = owned.expect("a group with a tool");
+        let r = ask(&t, &mut loaded);
+        assert!(r.is_error && r.text.contains(&format!("in group '{g}'")), "{}", r.text);
+        let r = ask("zzzzzz", &mut loaded);
+        assert!(r.is_error && r.text.contains("groups: ") && !r.text.contains("did you mean"), "{}", r.text);
+        assert!(loaded.is_empty());
     }
 
     #[test]
