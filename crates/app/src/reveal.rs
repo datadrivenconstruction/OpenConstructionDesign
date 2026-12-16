@@ -1154,36 +1154,77 @@ pub fn hidden_cat(m: &ddc_model::Model, hide: &[String], k: &ElKey) -> bool {
     hide.iter().any(|h| h == d || h == "mep")
 }
 
-/// The all-levels 3D scene (every level, networks, columns, roofs) with every element keyed by
-/// its model row, `hide` categories left out: what a headless build-up shows and animates.
+/// The 3D scene of every level (walls, networks, columns, roofs, components) with every element
+/// keyed by its model row and `hide` categories left out: what a headless build-up animates.
+/// Each level is composed while it is the active one (other levels draw unkeyed), lifted to its
+/// height; numbers are packed from 1, `keys[n - 1]` is the key of number `n`.
 pub fn keyed_scene(ed: &mut crate::editor::Editor, hide: &[String]) -> (ddc_render::Scene, Vec<Option<ElKey>>) {
-    use crate::scene_ids::{EXT_BASE, EXT_END};
-    let (sc, targets) = crate::edit3d::scene3d::compose_keyed(ed);
-    let ed: &crate::editor::Editor = ed;
-    let key_of = |e: u32| -> Option<ElKey> {
-        if (EXT_BASE..=EXT_END).contains(&e) {
-            let t = targets.get((e - EXT_BASE) as usize)?;
-            return crate::phase_ui::sel_ref(t.sel()?).map(|(t, i)| (t.to_string(), i));
+    use crate::scene_ids::{EXT_BASE, EXT_END, OTHER_LEVEL, TOPO_BASE};
+    let start = ed.level;
+    let levels = ed.levels();
+    let z0 = levels.iter().find(|l| l.0 == start).map_or(0.0, |l| l.2);
+    let mut order: Vec<i64> = vec![start];
+    order.extend(levels.iter().map(|l| l.0).filter(|l| *l != start));
+    let (mut meshes, mut keys) = (vec![], vec![]);
+    let mut num: std::collections::HashMap<ElKey, u32> = Default::default();
+    let mut done: std::collections::HashSet<ElKey> = Default::default();
+    let mut site: std::collections::HashMap<u32, u32> = Default::default();
+    let mut cats: Vec<u8> = vec![];
+    for lv in order {
+        ed.set_level(lv);
+        let dz = (levels.iter().find(|l| l.0 == lv).map_or(z0, |l| l.2) - z0) as f32;
+        let (sc, targets) = crate::edit3d::scene3d::compose(ed);
+        let mut here: std::collections::HashSet<ElKey> = Default::default();
+        for (i, m) in sc.meshes.iter().enumerate() {
+            if m.element == OTHER_LEVEL || m.positions.is_empty() {
+                continue;
+            }
+            let key = if (EXT_BASE..=EXT_END).contains(&m.element) {
+                targets
+                    .get((m.element - EXT_BASE) as usize)
+                    .and_then(|t| t.sel())
+                    .and_then(crate::phase_ui::sel_ref)
+                    .map(|(t, i)| (t.to_string(), i))
+            } else {
+                editor_key(ed, m.element)
+            };
+            let n = match &key {
+                // drawn from an earlier level already (masses and the site come with every level)
+                Some(k) if done.contains(k) => continue,
+                Some(k) if hidden_cat(&ed.model, hide, k) => continue,
+                Some(k) => {
+                    here.insert(k.clone());
+                    *num.entry(k.clone()).or_insert_with(|| {
+                        keys.push(key.clone());
+                        keys.len() as u32
+                    })
+                }
+                // unkeyed (site, terrain, service): once, from the start level
+                None if lv != start || m.element >= TOPO_BASE => {
+                    if lv != start {
+                        continue;
+                    }
+                    m.element
+                }
+                None => *site.entry(m.element).or_insert_with(|| {
+                    keys.push(None);
+                    keys.len() as u32
+                }),
+            };
+            let mut own = (**m).clone();
+            own.element = n;
+            if dz != 0.0 {
+                own.positions.iter_mut().for_each(|p| p[2] += dz);
+            }
+            meshes.push(own);
+            cats.push(sc.cats.get(i).copied().unwrap_or(0));
         }
-        editor_key(ed, e)
-    };
-    let keys: std::collections::HashMap<u32, Option<ElKey>> =
-        sc.meshes.iter().map(|m| (m.element, key_of(m.element))).collect();
-    let meshes: Vec<ddc_render::SceneMesh> = sc
-        .meshes
-        .iter()
-        .filter(|m| !keys[&m.element].as_ref().is_some_and(|k| hidden_cat(&ed.model, hide, k)))
-        .map(|m| (**m).clone())
-        .collect();
-    let mut s = ddc_render::Scene::new(meshes);
-    s.cats = sc.cats.clone();
-    s.focus = sc.focus;
-    let (s, map) = packed(&s);
-    let mut by_packed: Vec<Option<ElKey>> = vec![None; map.len()];
-    for (old, new) in &map {
-        by_packed[*new as usize - 1] = keys.get(old).cloned().flatten();
+        done.extend(here);
     }
-    (s, by_packed)
+    ed.set_level(start);
+    let mut s = ddc_render::Scene::new(meshes);
+    s.cats = cats;
+    (s, keys)
 }
 
 /// `--reveal all|calendar --reveal-out DIR|FILE.mp4`: windowless reveal of the open model. `all`
