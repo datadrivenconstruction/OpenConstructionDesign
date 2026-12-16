@@ -171,6 +171,8 @@ mod tests {
         let (mut e, a, b) = two_walls();
         e.selection = vec![Sel::Wall(a), Sel::Wall(b)];
         let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let _ = ctx.run(Default::default(), |_| {});
         let _ = ctx.run(Default::default(), |ctx| {
             egui::CentralPanel::default().show(ctx, |ui| props(ui, &mut e, false));
         });
