@@ -1,4 +1,4 @@
-ab_glyph|0.2.32|Apache-2.0
+ab_glyph|0.2.33|Apache-2.0
 ab_glyph_rasterizer|0.1.10|Apache-2.0
 accesskit|0.19.0|MIT OR Apache-2.0
 accesskit_atspi_common|0.12.0|MIT OR Apache-2.0
@@ -95,6 +95,7 @@ document-features|0.2.12|MIT OR Apache-2.0
 downcast-rs|1.2.1|MIT/Apache-2.0
 dpi|0.1.2|Apache-2.0 AND MIT
 dyn-clone|1.0.20|MIT OR Apache-2.0
+e57|0.11.15|MIT
 ecolor|0.32.3|MIT OR Apache-2.0
 ed25519|3.0.0|Apache-2.0 OR MIT
 ed25519-dalek|3.0.0|BSD-3-Clause
@@ -180,6 +181,7 @@ keyring|3.6.3|MIT OR Apache-2.0
 khronos-egl|6.0.0|MIT/Apache-2.0
 kurbo|0.11.3|Apache-2.0 OR MIT
 kurbo|0.13.1|Apache-2.0 OR MIT
+laz|0.14.0|Apache-2.0
 libc|0.2.191|MIT OR Apache-2.0
 libloading|0.8.9|ISC
 libm|0.2.16|MIT
@@ -225,7 +227,7 @@ openssl-probe|0.2.2|MIT OR Apache-2.0
 openssl-sys|0.9.118|MIT
 ordered-float|4.6.0|MIT
 ordered-stream|0.2.0|MIT OR Apache-2.0
-owned_ttf_parser|0.25.1|Apache-2.0
+owned_ttf_parser|0.25.3|Apache-2.0
 parking|2.2.1|Apache-2.0 OR MIT
 parking_lot|0.12.5|MIT OR Apache-2.0
 parking_lot_core|0.9.12|MIT OR Apache-2.0
@@ -265,6 +267,7 @@ resvg|0.45.1|Apache-2.0 OR MIT
 rfd|0.16.1|MIT
 rgb|0.8.53|MIT
 roxmltree|0.20.0|MIT OR Apache-2.0
+roxmltree|0.21.3|MIT OR Apache-2.0
 rsqlite-vfs|0.1.1|MIT
 rusqlite|0.41.1|MIT
 rust_xlsxwriter|0.102.0|MIT OR Apache-2.0
@@ -281,11 +284,11 @@ scopeguard|1.2.0|MIT OR Apache-2.0
 security-framework|3.7.0|MIT OR Apache-2.0
 security-framework-sys|2.17.0|MIT OR Apache-2.0
 seq-macro|0.3.6|MIT OR Apache-2.0
-serde|1.0.229|MIT OR Apache-2.0
-serde_core|1.0.229|MIT OR Apache-2.0
-serde_derive|1.0.229|MIT OR Apache-2.0
+serde|1.0.230|MIT OR Apache-2.0
+serde_core|1.0.230|MIT OR Apache-2.0
+serde_derive|1.0.230|MIT OR Apache-2.0
 serde_derive_internals|0.29.1|MIT OR Apache-2.0
-serde_json|1.0.154|MIT OR Apache-2.0
+serde_json|1.0.157|MIT OR Apache-2.0
 serde_repr|0.1.21|MIT OR Apache-2.0
 sha2|0.10.9|MIT OR Apache-2.0
 sha2|0.11.3|MIT OR Apache-2.0

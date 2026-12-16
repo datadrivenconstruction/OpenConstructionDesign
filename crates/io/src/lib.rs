@@ -28,6 +28,7 @@ pub mod num_file;
 pub mod obj;
 pub mod pdf;
 pub mod plan_image;
+pub mod pointcloud;
 pub mod provenance;
 pub mod requirements;
 #[doc(hidden)]

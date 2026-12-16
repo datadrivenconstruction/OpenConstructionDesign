@@ -1169,7 +1169,7 @@ dependencies = [
  "ddc-model",
  "ddc-ops",
  "ddc-script",
- "roxmltree",
+ "roxmltree 0.20.0",
  "serde_json",
  "web-time",
  "zip",
@@ -1218,16 +1218,19 @@ dependencies = [
  "ddc-io",
  "ddc-model",
  "ddc-ops",
+ "e57",
  "ed25519-dalek",
  "encoding_rs",
+ "laz",
  "miniz_oxide 0.9.1",
  "parquet",
  "png 0.17.16",
  "proptest",
  "regex",
- "roxmltree",
+ "roxmltree 0.20.0",
  "rusqlite",
  "rust_xlsxwriter",
+ "serde",
  "serde_json",
  "sha2 0.10.9",
  "subsetter",
@@ -1426,6 +1429,15 @@ name = "dyn-clone"
 version = "1.0.20"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555"
+
+[[package]]
+name = "e57"
+version = "0.11.15"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "57c2a99f740b1debac0d82d9072062660665b1fc066f5971e454f2a4e7db5893"
+dependencies = [
+ "roxmltree 0.21.3",
+]
 
 [[package]]
 name = "ecolor"
@@ -2434,6 +2446,16 @@ dependencies = [
  "euclid",
  "polycool",
  "smallvec",
+]
+
+[[package]]
+name = "laz"
+version = "0.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0dccd63a9175618371557b3e92b61ab4e7cffb459d8d2d32ec4e39feaddc61b2"
+dependencies = [
+ "byteorder",
+ "num-traits",
 ]
 
 [[package]]
@@ -3660,6 +3682,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6c20b6793b5c2fa6553b250154b78d6d0db37e72700ae35fad9387a46f487c97"
 
 [[package]]
+name = "roxmltree"
+version = "0.21.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4a9cd7b33b8883867a277a43930e18c9ba8a6e0c4950fddc95e4bab50609787a"
+dependencies = [
+ "memchr",
+]
+
+[[package]]
 name = "rsqlite-vfs"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4549,7 +4580,7 @@ dependencies = [
  "kurbo 0.11.3",
  "log",
  "pico-args",
- "roxmltree",
+ "roxmltree 0.20.0",
  "simplecss",
  "siphasher",
  "strict-num",

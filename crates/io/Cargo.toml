@@ -33,6 +33,10 @@ ddc-geom = { path = "../geom" }
 roxmltree = "0.20"
 rusqlite.workspace = true
 serde_json.workspace = true
+serde.workspace = true
+# point clouds: LASzip decoder (Apache-2.0) and E57 reader (MIT), both pure Rust
+laz = "0.14"
+e57 = "0.11"
 base64.workspace = true
 miniz_oxide = "0.9.1"
 png = "0.17"
