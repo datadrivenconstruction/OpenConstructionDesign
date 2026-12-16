@@ -2489,11 +2489,24 @@ fn generate_options() -> Schema {
 }
 
 fn apply_fix() -> Schema {
-    obj(vec![(
-        "findings",
-        desc("Finding references returned by run_checks", arr(str_())),
-    )])
+    obj(vec![
+        ("findings", desc("Finding references returned by run_checks", arr(str_()))),
+        (
+            "all_like",
+            opt(desc(ALL_LIKE_HELP, bool_())),
+        ),
+        (
+            "mode",
+            opt(desc("With all_like: sleeve (opening in a wall or slab; the default when one side is a wall or slab), jog_up or jog_down (the run with the smaller section jogs past the other at each crossing; the default for two runs is jog_up)", enum_(&["sleeve", "jog_up", "jog_down"]))),
+        ),
+        (
+            "preview",
+            opt(desc("With all_like: only count found, fixable and skipped crossings with reasons; nothing is planned", bool_())),
+        ),
+    ])
 }
+
+const ALL_LIKE_HELP: &str = "true: the one clash finding given stands for its group, the same system crossing the same element type (all CW pipes through W200 walls), and every crossing of that group is fixed by one plan item, one undo step; call with preview first";
 
 fn define_rule() -> Schema {
     obj(vec![
@@ -3054,7 +3067,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("regenerate", "Plan: rebuild a project around its locks from a spec patch or a compare_variants variant; lists what a lock refused.", regenerate).with_effect(Effect::Overwrites).at_version(2),
     propose("generate_options", "Draft up to eight design options of one generator, varying parameters by grid, Latin hypercube or random sampling. Each option is stored as a draft recipe on its own copy; nothing reaches the model until the person applies one. Refused with the reason when free disk or memory is low.", generate_options),
     propose("discard_option", "Drop a draft design option: its recipe stays marked rejected and its copy is moved to an archive folder, never deleted. Refused for an option the person already accepted.", discard_option).with_effect(Effect::Overwrites),
-    propose("apply_fix", "Plan: apply the fixes of check findings.", apply_fix).with_effect(Effect::Overwrites),
+    propose("apply_fix", "Plan: apply the fixes of check findings; all_like fixes a whole group of repeated clashes at once.", apply_fix).with_effect(Effect::Overwrites).at_version(2),
     propose("define_rule", "Plan: save a company rule as parameters of the rule engine.", define_rule).with_effect(Effect::Overwrites).at_version(2),
     propose("create_issue", "Draft an issue (BCF topic) about elements: title, description, priority, assignee, linked elements. Nothing is saved until the person confirms the card.", create_issue).at_version(2),
     propose("edit_wall_type", "Plan: add, remove or resize one layer of a wall type. Placed walls of the type keep their core centre or exterior face; the reply counts them.", edit_wall_type),
