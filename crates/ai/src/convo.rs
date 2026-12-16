@@ -100,7 +100,7 @@ const SETTLE_KEEP_CHARS: usize = 400;
 /// and, over the budget, give way to a one-line stub.
 const KEEP_TURNS: usize = 2;
 const STUB_MARK: &str = "[earlier conversation compacted";
-const STUB_MAX_CHARS: usize = 900;
+const STUB_KEEP_CHARS: usize = 900;
 const STUB_REQUEST_CHARS: usize = 80;
 const IMAGE_GONE: &str = "[image omitted]";
 const SETTLED: &str = "…[read in an earlier turn; ask again for the rest]";
@@ -655,7 +655,7 @@ fn compact_old_turns(messages: &mut Vec<Message>, tools_tokens: u64, limit: u64,
             }
             body.push_str(&a);
         }
-        let skip = body.chars().count().saturating_sub(STUB_MAX_CHARS);
+        let skip = body.chars().count().saturating_sub(STUB_KEEP_CHARS);
         let body: String = body.chars().skip(skip).collect();
         let stub = Part::Text(format!("{STUB_MARK}, the model has seen it: {body}]"));
         // `first` now holds the first turn kept, a user message
@@ -3585,7 +3585,11 @@ key {}-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789", "sk"),
         start = compact_old_turns(&mut m, 100, limit, start);
         assert!(estimate_tokens(&m) + 100 <= limit, "budget respected");
         assert_eq!(start, m.len());
-        assert_eq!(&m[m.len() - tail.len()..], &tail[..], "the last turns are untouched");
+        // the stub rides in the first kept turn; everything else of it is as it was
+        let mut kept = m[m.len() - tail.len()..].to_vec();
+        kept[0].parts.remove(0);
+        assert_eq!(kept, tail, "the last turns are untouched");
+        assert!(matches!(&m[m.len() - tail.len()].parts[0], Part::Text(t) if t.starts_with(STUB_MARK)));
         let stubs = |m: &[Message]| m.iter().flat_map(|m| m.parts.iter()).filter(|p| matches!(p, Part::Text(t) if t.starts_with(STUB_MARK))).count();
         assert_eq!(stubs(&m), 1, "one stub, not one per compaction");
         assert!(matches!(&m[0].parts[0], Part::Text(t) if t.starts_with(STUB_MARK) && t.contains("request number 0")));
