@@ -307,6 +307,16 @@ pub fn read(v: &J, floors: u32, issues: &mut Vec<(String, String)>) -> Option<Pl
     let twist = rd.num(TWIST.path, &dv["twist"], &TWIST, 0.0);
     let taper = rd.num(TAPER.path, &dv["taper"], &TAPER, 0.0);
     let levels = read_levels(&mut rd, &dv["levels"], floors);
+    let turns_levels = levels.iter().any(|l| l.rotation != 0.0);
+    if twist != 0.0 && turns_levels {
+        rd.bad(
+            "design.twist",
+            "twist already turns every storey; with design.levels[].rotation the angles add up (double turn): give one of them",
+        );
+    }
+    if fp["shape"].as_str() == Some("circle") && (twist != 0.0 || turns_levels) {
+        rd.bad("design.twist", "a circle looks the same turned: use shape ellipse or a polygon to twist");
+    }
     if rd.issues.len() > n0 {
         return None;
     }
@@ -712,6 +722,21 @@ mod tests {
                 assert!(signed_area(h) < 0.0 && convex(h), "{s}");
             }
         }
+    }
+
+    #[test]
+    fn twist_refuses_level_rotations_and_round_plates() {
+        let mut is = vec![];
+        let v = json!({"footprint": {"shape": "ellipse"}, "design": {"twist": 2.0, "levels": [{"from": 2, "rotation": 5.0}]}});
+        assert!(read(&v, 6, &mut is).is_none());
+        assert!(is.iter().any(|(p, m)| p == "design.twist" && m.contains("double turn")), "{is:?}");
+        let mut is = vec![];
+        let v = json!({"footprint": {"shape": "circle"}, "design": {"twist": 2.0}});
+        assert!(read(&v, 6, &mut is).is_none());
+        assert!(is.iter().any(|(_, m)| m.contains("circle")), "{is:?}");
+        let mut is = vec![];
+        let v = json!({"footprint": {"shape": "ellipse"}, "design": {"twist": 2.0}});
+        assert!(read(&v, 6, &mut is).is_some(), "{is:?}");
     }
 
     #[test]
