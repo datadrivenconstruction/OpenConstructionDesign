@@ -235,6 +235,8 @@ impl Fix {
                         outer: pt2(outer),
                         holes: holes.iter().map(|h| pt2(h)).collect(),
                     },
+                    // planned against the model at apply time: no fixed form to store
+                    ClashFix::Bulk { .. } => return None,
                 }],
             ),
         };
