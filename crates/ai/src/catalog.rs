@@ -2694,6 +2694,30 @@ fn isolate_elements() -> Schema {
     ])
 }
 
+fn pointcloud_place() -> Schema {
+    obj(vec![
+        ("cloud", desc("Index from pointcloud_list", int_range(0, 999))),
+        ("offset", opt(desc("Shift X, Y, Z in metres added to the file coordinates", arr_max(num(), 3)))),
+        ("rotation_deg", opt(desc("Rotation about Z in degrees, applied before the offset", num()))),
+        ("color", opt(desc("rgb: scan colors; intensity; elevation: by height; single: one color", enum_(&["rgb", "intensity", "elevation", "single"])))),
+    ])
+}
+
+fn pointcloud_toggle() -> Schema {
+    obj(vec![
+        ("visible", desc("true shows, false hides", bool_())),
+        ("cloud", opt(desc("Index from pointcloud_list; default every cloud", int_range(0, 999)))),
+    ])
+}
+
+fn pointcloud_deviation() -> Schema {
+    obj(vec![
+        ("target", opt(target())),
+        ("tolerance_mm", opt(desc("Distances up to this count as matching, mm (default 20)", num()))),
+        ("color", opt(desc("Color the cloud by distance in 3D (default true)", bool_()))),
+    ])
+}
+
 fn color_by() -> Schema {
     obj(vec![
         ("by", desc("level, type, cat, phase, name, mark or any parameter name", str_max(80))),
@@ -3072,6 +3096,11 @@ static CATALOG: &[ToolSpec] = &[
     read("reset_view", "Bring back the view as it was before the show, isolate and color tools changed it.", no_args).as_kind(Kind::View),
     read("set_3d_view", "Open the 3D view and zoom it to fit the model, or turn its section box on or off. The model is not changed.", set_3d_view).as_kind(Kind::View),
     read("open_sample", "Open the built-in sample house as a new untitled project: two storeys, sheets with plans, elevations, a section and schedules, three issues, rated materials. Unsaved edits are asked about first; files on disk are not changed.", no_args).as_kind(Kind::View),
+    // point clouds: references beside the model; the model is not changed
+    read("pointcloud_list", "Referenced point clouds (laser scans): index, file, points, visibility, placement, color; floor and ceiling heights found in them, to place levels at; whether the plan shows a slice. RCP/RCS cannot be read: the person exports E57 from ReCap.", no_args).as_kind(Kind::View),
+    read("pointcloud_place", "Move, rotate or recolor one point cloud: offset X, Y, Z in metres added to its file coordinates, rotation about Z in degrees before the offset, color mode. The model is not changed.", pointcloud_place).as_kind(Kind::View),
+    read("pointcloud_toggle", "Show or hide one point cloud, or every cloud when none is named. The model is not changed.", pointcloud_toggle).as_kind(Kind::View),
+    read("pointcloud_deviation", "How far the visible scan is from model elements (the target, else every element): points measured, share within the tolerance, mean, median, 95th percentile and largest distance in mm; colors the cloud green to red by distance in 3D unless color is false. The model is not changed.", pointcloud_deviation).as_kind(Kind::View),
     read("create_schedule", "Lay a schedule out for the person: columns, up to three group levels, sorting, column filters. It opens from the chat card as a real schedule the person can edit and save to XLSX. Returns row count, groups and totals; the model is not changed.", create_schedule),
     read("find_missing", "Elements of a category with no value of a parameter: N of M, ids, and a frozen set id. Fill them with update_elements on {\"set\": id}; the person verifies the values.", find_missing),
     propose("create_grids", "Plan: create grid lines from a count, spacing, angle, origin and labelling (numbers one way, letters the other); a second family may lean for a skewed grid. One item for the whole set.", create_grids).plan_item(),
@@ -3775,6 +3804,10 @@ mod tests {
         "set_3d_view",
         "check_ids",
         "open_sample",
+        "pointcloud_list",
+        "pointcloud_place",
+        "pointcloud_toggle",
+        "pointcloud_deviation",
         "elem_describe",
         "render_sheet",
         "mark_checkpoint",

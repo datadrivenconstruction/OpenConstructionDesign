@@ -126,6 +126,7 @@ pub mod verify_view;
 pub mod value_edit;
 pub mod view_state;
 pub mod view_tools;
+pub mod cloud_tools;
 
 pub use exec::{apply, ModelStep, NewResolved};
 pub use plan::{

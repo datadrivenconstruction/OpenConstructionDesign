@@ -336,7 +336,7 @@ fn refuse_new(t: &J) -> Result<(), String> {
     Ok(())
 }
 
-fn hits(c: &mut Core, t: &J) -> Result<Hits, String> {
+pub(crate) fn hits(c: &mut Core, t: &J) -> Result<Hits, String> {
     refuse_new(t)?;
     let target = target_of(c, t)?;
     if let Targets::Filter(f) = &target {

@@ -666,6 +666,8 @@ impl PlanView {
         let segs = self.drawings.snap_segs(ed.level);
         ed.tool.lp.layers = self.drawings.snap_layers(ed.level);
         crate::wall_pick::sync(ed, segs);
+        let cloud = crate::pointcloud_fit::slice_for(ed);
+        ed.tool.cloud = cloud;
         if let Some(m) = self.drawings.sync_tool(crate::drawing::tool_sig(ed)) {
             ed.status = Some(m);
         }
@@ -961,6 +963,18 @@ impl PlanView {
             }
         }
         bake_end(ui, &painter, &mut self.slab_mesh, slab_key, slab_from);
+        // the level's slice of the point clouds, under the drawings
+        if let Some(sl) = crate::pointcloud_fit::slice_for(ed) {
+            let (a, b) = (to_w(rect.left_top()), to_w(rect.right_bottom()));
+            let (lo, hi) = (v2(a.x.min(b.x), a.y.min(b.y)), v2(a.x.max(b.x), a.y.max(b.y)));
+            let col = t.text_dim.gamma_multiply(0.7);
+            let mut mesh = egui::Mesh::default();
+            for p in crate::pointcloud_fit::slice_in_view(&sl, lo, hi, 60_000) {
+                let c = to_s(p);
+                mesh.add_colored_rect(egui::Rect::from_center_size(c, egui::vec2(1.6, 1.6)), col);
+            }
+            painter.add(egui::Shape::mesh(mesh));
+        }
         // level underlay drawings and recognition preview
         self.drawings
             .paint(&painter, &to_s, rect, self.scale, ed.level, t.text, t.paper);

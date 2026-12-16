@@ -150,6 +150,7 @@ pub mod hvac_units;
 pub mod country_values;
 pub mod hvac_values;
 pub mod pointcloud;
+pub mod pointcloud_fit;
 pub mod room_loads;
 pub mod mep_follow;
 pub mod mesh_tools;

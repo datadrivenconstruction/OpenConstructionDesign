@@ -49,6 +49,56 @@ struct Shared {
     rev: u64,
     cache: Option<(Key, PointFrame)>,
     frames: u64,
+    /// Deviation colors from the last measurement; drawn instead of the color mode.
+    heat: Option<Arc<Heat>>,
+    /// Plan views show the level's slice of the clouds.
+    slice_off: bool,
+}
+
+/// Distances of cloud points to model elements (`pointcloud_fit::measure`).
+pub struct Heat {
+    /// Per cloud: distance of every point, NaN where not measured.
+    pub per: Vec<(Arc<Data>, Arc<Vec<f32>>)>,
+    pub tol: f32,
+    /// Distance drawn fully red; also the reach of the measurement.
+    pub max: f32,
+    pub stats: ddc_io::pointcloud::analysis::DevStats,
+    /// Model elements measured against.
+    pub elements: usize,
+}
+
+impl Heat {
+    fn of(&self, d: &Arc<Data>) -> Option<&[f32]> {
+        self.per
+            .iter()
+            .find(|(k, _)| Arc::ptr_eq(k, d))
+            .map(|(_, v)| v.as_slice())
+    }
+}
+
+/// Bumped by every change of the clouds or their placement (caches key on it).
+pub fn rev() -> u64 {
+    with(|s| s.rev)
+}
+
+pub fn heat() -> Option<Arc<Heat>> {
+    with(|s| s.heat.clone())
+}
+
+/// Shows deviation colors, or brings back each cloud's own color mode (`None`).
+pub fn set_heat(h: Option<Heat>) {
+    with(|s| {
+        s.heat = h.map(Arc::new);
+        s.rev += 1;
+    });
+}
+
+pub fn slice_on() -> bool {
+    with(|s| !s.slice_off)
+}
+
+pub fn set_slice_on(on: bool) {
+    with(|s| s.slice_off = !on);
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -59,6 +109,10 @@ struct Key {
 }
 
 static SHARED: Mutex<Option<Shared>> = Mutex::new(None);
+
+/// Tests that touch the shared cloud list take this first: one at a time.
+#[cfg(test)]
+pub static TEST_LOCK: Mutex<()> = Mutex::new(());
 
 fn with<R>(f: impl FnOnce(&mut Shared) -> R) -> R {
     let mut g = SHARED.lock().unwrap_or_else(|e| e.into_inner());
@@ -188,6 +242,17 @@ pub fn select_points(
     clip: Option<([f32; 3], [f32; 3])>,
     budget: usize,
 ) -> Vec<PointVertex> {
+    select_colored(clouds, eye, clip, budget, None)
+}
+
+/// As `select_points`, with deviation colors where `heat` measured the cloud.
+pub fn select_colored(
+    clouds: &[Entry],
+    eye: [f32; 3],
+    clip: Option<([f32; 3], [f32; 3])>,
+    budget: usize,
+    heat: Option<&Heat>,
+) -> Vec<PointVertex> {
     let vis: Vec<&Entry> = clouds
         .iter()
         .filter(|e| e.r.visible && !e.data.cloud.is_empty())
@@ -201,9 +266,13 @@ pub fn select_points(
         let eye_l = to_local(r, o, [eye[0] as f64, eye[1] as f64, eye[2] as f64]);
         let clip_l = clip.map(|b| local_box(r, o, b));
         let sel = d.tree.select_clipped(&d.cloud.pos, eye_l, share, clip_l.as_ref());
+        let dev = heat.and_then(|h| h.of(&e.data).map(|v| (v, h.tol, h.max)));
         for i in d.tree.visible(&sel, &d.cloud.pos, clip_l.as_ref()) {
             let w = r.place(d.cloud.world(i as usize));
-            let [cr, cg, cb] = color_of(d, r.color, i as usize);
+            let [cr, cg, cb] = match dev {
+                Some((v, tol, max)) => ddc_io::pointcloud::analysis::heat(v[i as usize], tol, max),
+                None => color_of(d, r.color, i as usize),
+            };
             out.push(PointVertex {
                 pos: [w[0] as f32, w[1] as f32, w[2] as f32],
                 size_px: r.point_px.clamp(1.0, 16.0),
@@ -238,7 +307,7 @@ pub fn frame_for(eye: [f32; 3], clip: Option<([f32; 3], [f32; 3])>) -> Option<Po
             }
         }
         s.frames += 1;
-        let pts = select_points(&s.clouds, eye, clip, s.budget);
+        let pts = select_colored(&s.clouds, eye, clip, s.budget, s.heat.as_deref());
         let f = PointFrame {
             rev: s.frames,
             points: pts.into(),
@@ -300,6 +369,18 @@ pub struct PcUi {
     pub open: bool,
     job: Option<(String, Job<Entry>)>,
     msg: Option<String>,
+    /// Deviation run of the selection against the clouds.
+    measure: Option<Job<Heat>>,
+    /// Deviation tolerance, mm (0: not set yet, the default).
+    tol_mm: f64,
+}
+
+/// What the window asked for this frame; done with the whole app after it.
+#[derive(Default)]
+struct Act {
+    level_at: Option<f64>,
+    measure: bool,
+    clear_heat: bool,
 }
 
 pub fn register(a: &mut EditorApp) {
@@ -386,12 +467,34 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
             }
         }
     }
+    if let Some(job) = app.pointcloud.measure.as_mut() {
+        match job.poll() {
+            Poll::Running => ctx.request_repaint_after(std::time::Duration::from_millis(100)),
+            Poll::Done(h) => {
+                app.ed.status = Some(dev_text(&app.sh.cat, &h));
+                set_heat(Some(h));
+                app.pointcloud.measure = None;
+                ctx.request_repaint();
+            }
+            Poll::Failed(e) => {
+                app.pointcloud.msg = Some(e);
+                app.pointcloud.measure = None;
+            }
+            Poll::Cancelled => {
+                app.pointcloud.msg = Some(app.sh.cat.t("pointcloud.cancelled"));
+                app.pointcloud.measure = None;
+            }
+        }
+    }
     if !app.pointcloud.open {
         return;
     }
     let th = ddc_ui::theme::of(ctx);
     let mut open = true;
     let mut pick = false;
+    let mut act = Act::default();
+    let floors = crate::pointcloud_fit::new_floors(&app.ed);
+    let has_sel = !app.ed.selection.is_empty();
     {
         let cat = &app.sh.cat;
         let st = &mut app.pointcloud;
@@ -401,9 +504,25 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
             crate::ui_kit::DialogSize::Form,
         )
         .open(&mut open)
-        .show(ctx, |ui| body(ui, cat, &th, st, &mut pick));
+        .show(ctx, |ui| {
+            body(ui, cat, &th, st, &mut pick);
+            work(ui, cat, &th, st, &floors, has_sel, &mut act);
+        });
     }
     app.pointcloud.open = open;
+    if let Some(z) = act.level_at {
+        let name = app.ed.next_level_name(z);
+        app.ed.status = Some(match app.ed.try_add_level(&name, z) {
+            Ok(_) => app.sh.cat.tf("pointcloud.level_made", &[("name", &name)]),
+            Err(e) => e,
+        });
+    }
+    if act.clear_heat {
+        set_heat(None);
+    }
+    if act.measure {
+        start_measure(app);
+    }
     if pick {
         let c = &app.sh.cat;
         let mut exts: Vec<&str> = Format::EXTENSIONS.to_vec();
@@ -545,6 +664,139 @@ fn body(
     }
 }
 
+/// Status text of a finished deviation run.
+pub fn dev_text(cat: &ddc_ui::Catalog, h: &Heat) -> String {
+    let s = &h.stats;
+    if s.n == 0 {
+        return cat.t("pointcloud.dev_none");
+    }
+    let mm = |v: f64| format!("{:.0}", v * 1000.0);
+    cat.tf(
+        "pointcloud.dev_result",
+        &[
+            ("n", &crate::jobs::count_text(cat.lang, s.n as u64)),
+            ("pct", &format!("{:.0}", 100.0 * s.within as f64 / s.n as f64)),
+            ("tol", &mm(s.tol)),
+            ("p95", &mm(s.p95)),
+            ("max", &mm(s.max)),
+        ],
+    )
+}
+
+/// Measures the selection (every element when nothing is selected) against the visible clouds
+/// in a job: triangles are taken here, distances in the job.
+fn start_measure(app: &mut EditorApp) {
+    let vis: Vec<Entry> = clouds().into_iter().filter(|e| e.r.visible).collect();
+    let sels = app.ed.selection.clone();
+    let (tris, n) = crate::pointcloud_fit::triangles(&mut app.ed, &sels);
+    if tris.is_empty() || vis.is_empty() {
+        app.pointcloud.msg = Some(app.sh.cat.t("pointcloud.dev_no_model"));
+        return;
+    }
+    app.pointcloud.msg = None;
+    let tol = tol_m(&app.pointcloud);
+    app.pointcloud.measure = Some(Job::spawn("job.title.pointcloud_dev", move |ctl| {
+        ctl.phase("pointcloud.phase.measure", 0.0, 1.0);
+        let mut step = |d: u64, t: u64| {
+            ctl.set_total(t);
+            ctl.set(d);
+            !ctl.is_cancelled()
+        };
+        crate::pointcloud_fit::measure(tris, n, &vis, tol, crate::pointcloud_fit::REACH, &mut step)
+            .ok_or_else(|| crate::jobs::CANCELLED.to_string())
+    }));
+}
+
+fn tol_m(st: &PcUi) -> f64 {
+    if st.tol_mm > 0.0 {
+        st.tol_mm / 1000.0
+    } else {
+        crate::pointcloud_fit::TOL
+    }
+}
+
+/// Plan slice, floors to make levels at, and the deviation of the model from the scan.
+fn work(
+    ui: &mut egui::Ui,
+    cat: &ddc_ui::Catalog,
+    th: &ddc_ui::Theme,
+    st: &mut PcUi,
+    floors: &[f64],
+    has_sel: bool,
+    act: &mut Act,
+) {
+    use ddc_ui::widgets::Button;
+    let any = clouds().iter().any(|e| e.r.visible);
+    ui.separator();
+    let mut on = slice_on();
+    let (lo, hi) = crate::pointcloud_fit::BAND;
+    let tip = cat.tf("pointcloud.slice_tip", &[("lo", &format!("{lo:.1}")), ("hi", &format!("{hi:.1}"))]);
+    ddc_ui::widgets::checkbox(ui, th, &mut on, &cat.t("pointcloud.slice_on")).on_hover_text(tip);
+    if on != slice_on() {
+        set_slice_on(on);
+    }
+    ui.separator();
+    ui.strong(cat.t("pointcloud.floors"));
+    if floors.is_empty() {
+        ui.label(cat.t("pointcloud.floors_none"));
+    }
+    for &z in floors.iter().take(12) {
+        ui.horizontal(|ui| {
+            ui.label(cat.tf("pointcloud.floor_at", &[("z", &format!("{z:.2}"))]));
+            let (l, t) = (cat.t("pointcloud.floor_add"), cat.t("pointcloud.floor_add_tip"));
+            if Button::secondary(&l).tooltip(&t, "").show(ui, th).clicked() {
+                act.level_at = Some(z);
+            }
+        });
+    }
+    ui.separator();
+    ui.strong(cat.t("pointcloud.dev"));
+    if st.tol_mm <= 0.0 {
+        st.tol_mm = crate::pointcloud_fit::TOL * 1000.0;
+    }
+    let lbl = cat.t("pointcloud.dev_tol");
+    num(ui, th, cat, (usize::MAX, "tol", 0), &lbl, &mut st.tol_mm, 0, (1.0, 100.0));
+    let busy = st.measure.is_some();
+    let run = if has_sel { cat.t("pointcloud.dev_run") } else { cat.t("pointcloud.dev_run_all") };
+    let tip = cat.t("pointcloud.dev_run_tip");
+    let r = ui
+        .add_enabled_ui(any && !busy, |ui| Button::primary(&run).tooltip(&tip, "").show(ui, th))
+        .inner;
+    if !any {
+        r.on_disabled_hover_text(cat.t("pointcloud.dev_no_cloud"));
+    } else if busy {
+        r.on_disabled_hover_text(cat.t("pointcloud.busy"));
+    } else if r.clicked() {
+        act.measure = true;
+    }
+    if let Some(job) = st.measure.as_ref() {
+        let (done, total) = job.ctl.counts();
+        let text = cat.tf(
+            "pointcloud.measuring",
+            &[
+                ("done", &crate::jobs::count_text(cat.lang, done)),
+                ("total", &crate::jobs::count_text(cat.lang, total)),
+            ],
+        );
+        ui.add(egui::ProgressBar::new(job.fraction()).text(text));
+        let (c, ct) = (cat.t("pointcloud.cancel"), cat.t("pointcloud.dev_cancel_tip"));
+        if Button::secondary(&c).tooltip(&ct, "Esc").show(ui, th).clicked()
+            || ui.input(|i| i.key_pressed(egui::Key::Escape))
+        {
+            job.cancel();
+        }
+    }
+    if let Some(h) = heat() {
+        ui.label(dev_text(cat, &h));
+        let mm = |v: f32| format!("{:.0}", v * 1000.0);
+        ui.label(cat.tf("pointcloud.dev_legend", &[("tol", &mm(h.tol)), ("max", &mm(h.max))]));
+        let (l, t) = (cat.t("pointcloud.dev_clear"), cat.t("pointcloud.dev_clear_tip"));
+        if Button::quiet(&l).tooltip(&t, "").show(ui, th).clicked() {
+            act.clear_heat = true;
+        }
+    }
+}
+
 /// A labelled number field; `salt` keeps fields of different clouds apart.
 #[allow(clippy::too_many_arguments)]
 fn num(
@@ -680,6 +932,7 @@ mod tests {
 
     #[test]
     fn frame_is_reused_until_the_eye_moves_enough() {
+        let _one = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let mut s = Shared {
             budget: 10_000,
             ..Default::default()

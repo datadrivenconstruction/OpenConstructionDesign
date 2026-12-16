@@ -158,6 +158,8 @@ pub struct WallTool {
     pub layer: crate::tools::Layer,
     /// Visible lines of underlay drawings on the current level: snap targets.
     pub underlay_segs: std::sync::Arc<Vec<(V2, V2)>>,
+    /// The level's plan slice of the point clouds: snap targets (`pointcloud_fit`).
+    pub cloud: Option<std::sync::Arc<ddc_io::pointcloud::analysis::Slice>>,
     /// Remote points for alignment guides (rebuilt when the wall set changes).
     pub align: crate::snap_align::AlignIndex,
     /// No-snap modifier held: the point goes exactly under the cursor.
@@ -226,6 +228,7 @@ impl WallTool {
             curtain: false,
             layer: Default::default(),
             underlay_segs: Default::default(),
+            cloud: None,
             align: Default::default(),
             no_snap: false,
             snap_state: Default::default(),
@@ -399,6 +402,12 @@ impl WallTool {
         if !self.underlay_segs.is_empty() {
             let extra = crate::snap::underlay_candidates(&self.underlay_segs, p, self.radius);
             crate::snap::merge(&mut self.snaps, extra, p);
+        }
+        if let Some(s) = &self.cloud {
+            let extra = crate::pointcloud_fit::plan_snaps(s, p, self.radius);
+            if !extra.is_empty() {
+                crate::snap::merge(&mut self.snaps, extra, p);
+            }
         }
         let datum: Vec<(V2, V2, crate::snap::SnapKind)> = self
             .layer

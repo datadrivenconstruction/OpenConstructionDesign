@@ -4,11 +4,14 @@
 //! The cloud is never embedded in the project: the project keeps a `PointCloudRef` to the file.
 use std::path::Path;
 
+pub mod analysis;
 mod las;
 pub mod octree;
 mod ply;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_analysis;
 mod text;
 
 pub use octree::{Aabb, Octree, Selection};

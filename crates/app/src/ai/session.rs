@@ -499,6 +499,7 @@ fn handler(name: &str) -> Option<Handler> {
         .iter()
         .chain(tools_write::HANDLERS.iter())
         .chain(super::view_tools::HANDLERS.iter())
+        .chain(super::cloud_tools::HANDLERS.iter())
         .chain(super::mep_tools::HANDLERS.iter())
         .chain(super::cover_cmds::HANDLERS.iter())
         .chain(super::conn_tools::HANDLERS.iter())

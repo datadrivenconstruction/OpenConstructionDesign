@@ -11105,6 +11105,408 @@
     },
     {
       "destructive": false,
+      "id": "pointcloud_list",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "kind": "view",
+      "read_only": true,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Referenced point clouds (laser scans): index, file, points, visibility, placement, color; floor and ceiling heights found in them, to place levels at; whether the plan shows a slice. RCP/RCS cannot be read: the person exports E57 from ReCap.",
+      "surface": "all",
+      "text": "api.cmd.pointcloud_list",
+      "version": 1
+    },
+    {
+      "destructive": false,
+      "id": "pointcloud_place",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "cloud": {
+            "description": "Index from pointcloud_list",
+            "maximum": 999,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "color": {
+            "description": "rgb: scan colors; intensity; elevation: by height; single: one color",
+            "enum": [
+              "rgb",
+              "intensity",
+              "elevation",
+              "single"
+            ],
+            "type": "string"
+          },
+          "offset": {
+            "description": "Shift X, Y, Z in metres added to the file coordinates",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 3,
+            "type": "array"
+          },
+          "rotation_deg": {
+            "description": "Rotation about Z in degrees, applied before the offset",
+            "type": "number"
+          }
+        },
+        "required": [
+          "cloud"
+        ],
+        "type": "object"
+      },
+      "kind": "view",
+      "read_only": true,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Move, rotate or recolor one point cloud: offset X, Y, Z in metres added to its file coordinates, rotation about Z in degrees before the offset, color mode. The model is not changed.",
+      "surface": "all",
+      "text": "api.cmd.pointcloud_place",
+      "version": 1
+    },
+    {
+      "destructive": false,
+      "id": "pointcloud_toggle",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "cloud": {
+            "description": "Index from pointcloud_list; default every cloud",
+            "maximum": 999,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "visible": {
+            "description": "true shows, false hides",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "visible"
+        ],
+        "type": "object"
+      },
+      "kind": "view",
+      "read_only": true,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Show or hide one point cloud, or every cloud when none is named. The model is not changed.",
+      "surface": "all",
+      "text": "api.cmd.pointcloud_toggle",
+      "version": 1
+    },
+    {
+      "destructive": false,
+      "id": "pointcloud_deviation",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "color": {
+            "description": "Color the cloud by distance in 3D (default true)",
+            "type": "boolean"
+          },
+          "target": {
+            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
+            "oneOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "filter": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "filter"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "set": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "set"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "refs": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 200,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "refs"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "selection": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "selection"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "all": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "all"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "tolerance_mm": {
+            "description": "Distances up to this count as matching, mm (default 20)",
+            "type": "number"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "kind": "view",
+      "read_only": true,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "How far the visible scan is from model elements (the target, else every element): points measured, share within the tolerance, mean, median, 95th percentile and largest distance in mm; colors the cloud green to red by distance in 3D unless color is false. The model is not changed.",
+      "surface": "all",
+      "text": "api.cmd.pointcloud_deviation",
+      "version": 1
+    },
+    {
+      "destructive": false,
       "id": "create_schedule",
       "input": {
         "additionalProperties": false,
