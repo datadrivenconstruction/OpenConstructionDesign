@@ -41,7 +41,7 @@ pub fn is_body(kind: &str) -> bool {
     )
 }
 
-fn cat_of(d: Domain) -> &'static str {
+pub(crate) fn cat_of(d: Domain) -> &'static str {
     match d {
         Domain::Duct => "duct",
         Domain::Pipe => "pipe",
@@ -401,6 +401,12 @@ pub enum ClashFix {
         slab: i64,
         outer: Vec<(f64, f64)>,
         holes: Vec<Vec<(f64, f64)>>,
+    },
+    /// Every crossing of a group (same system x same element type), planned on apply.
+    Bulk {
+        key: super::ClashGroupKey,
+        mode: super::BulkMode,
+        gap: f64,
     },
 }
 
@@ -1220,6 +1226,7 @@ impl Model {
             ClashFix::SlabHole { slab, outer, holes } => {
                 self.set_slab_boundary(*slab, outer, holes)
             }
+            ClashFix::Bulk { key, mode, gap } => self.clash_bulk_apply(key, *mode, *gap).map(|_| ()),
         }
     }
 }

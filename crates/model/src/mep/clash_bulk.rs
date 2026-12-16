@@ -113,7 +113,30 @@ fn seg_dist(q: (f64, f64), p0: (f64, f64, f64), p1: (f64, f64, f64)) -> f64 {
     ((p0.0 + dx * t - q.0).powi(2) + (p0.1 + dy * t - q.1).powi(2)).sqrt()
 }
 
+/// Clash key to the key of the element's table (`pipe` 7 -> `mep_run` 7).
+pub fn clash_model_key(k: &ElKey) -> ElKey {
+    match k.0.as_str() {
+        "column" => ("col".to_string(), k.1),
+        c if is_mep(c) => ("mep_run".to_string(), k.1),
+        _ => k.clone(),
+    }
+}
+
 impl Model {
+    /// Table key back to the clash key (`mep_run` 7 -> `pipe` 7).
+    pub fn clash_key_of(&self, k: &ElKey) -> Result<ElKey, Error> {
+        Ok(match k.0.as_str() {
+            "col" => ("column".to_string(), k.1),
+            "mep_run" => {
+                let d: String = self.db.query_row("SELECT domain FROM mep_run WHERE id=?1", [k.1], |r| r.get(0))?;
+                let d = ddc_geom::mep::Domain::parse(&d)
+                    .ok_or_else(|| Error::Invalid(format!("mep_run {}: unknown domain", k.1)))?;
+                (super::clash_set::cat_of(d).to_string(), k.1)
+            }
+            _ => k.clone(),
+        })
+    }
+
     /// The category and system or type of one element.
     pub fn clash_group_side(&self, k: &ElKey) -> Result<GroupSide, Error> {
         let of = match side_sql(&k.0) {
