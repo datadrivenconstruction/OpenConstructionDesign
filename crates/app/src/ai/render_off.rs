@@ -342,6 +342,20 @@ fn wall_box(ed: &Editor, w: &crate::editor::Wall) -> Aabb {
     }
 }
 
+/// The bodies a 3D render frames besides those already in `have`: every one for the whole model,
+/// else the asked refs.
+fn frame_els<'a>(
+    els: &'a [super::qspatial::El],
+    refs: Option<&[String]>,
+    have: &[String],
+) -> Vec<(String, &'static str, [f64; 3], [f64; 3])> {
+    els.iter()
+        .map(|e| (format!("{}:{}", e.cat, e.id), e))
+        .filter(|(k, _)| !have.contains(k) && !refs.is_some_and(|r| !r.contains(k)))
+        .map(|(k, e)| (k, e.cat, e.lo, e.hi))
+        .collect()
+}
+
 fn union(a: Aabb, b: Aabb) -> Aabb {
     Aabb {
         min: a.min.min(b.min),
@@ -473,13 +487,24 @@ pub fn view3d(src: &Editor, units: Units, req: &Render3d) -> Result<View3dOut, S
         let at = [0, 1, 2].map(|k| (a[k] + z[k]) as f64 / 2.0);
         items.push((key.clone(), "comp".to_string(), at));
     }
+    // every other body (all levels, curtain walls, slabs, runs, new draft pieces) frames too
+    if let Ok(sp) = super::qspatial::space_of(&ed) {
+        let have: Vec<String> = items.iter().map(|i| i.0.clone()).collect();
+        for (key, cat, lo, hi) in frame_els(&sp.els, refs.as_deref(), &have) {
+            let b = Aabb { min: Vec3::new(lo[0] as f32, lo[1] as f32, lo[2] as f32), max: Vec3::new(hi[0] as f32, hi[1] as f32, hi[2] as f32) };
+            target = Some(target.map_or(b, |t| union(t, b)));
+            if refs.is_some() {
+                items.push((key, cat.to_string(), [0, 1, 2].map(|k| (lo[k] + hi[k]) / 2.0)));
+            }
+        }
+    }
     if let Some(r) = &refs {
         if let Some(bad) = r
             .iter()
             .find(|k| !items.iter().any(|i: &(String, String, [f64; 3])| &i.0 == *k))
         {
             return Err(format!(
-                "cannot frame {bad}: render_3d targets wall refs on the current level and comp refs (all frames the whole model)"
+                "cannot frame {bad}: it has no 3D body in the model or the draft (all frames the whole model)"
             ));
         }
     }
@@ -696,5 +721,25 @@ mod tests {
         }
         let bad = parse_3d(&json!({"target": {"refs": ["door:1"]}})).unwrap();
         assert!(view3d(&ed, Units::default(), &bad).err().expect("bad ref must fail").contains("door:1"));
+    }
+}
+
+#[cfg(test)]
+mod frame_tests {
+    use super::*;
+    use super::super::qspatial::El;
+
+    fn el(cat: &'static str, id: i64, level: i64, z: f64) -> El {
+        El { cat, id, level, lo: [0.0, 0.0, z], hi: [1.0, 1.0, z + 3.0], axis: None }
+    }
+
+    #[test]
+    fn a_render_frames_every_level_and_the_asked_glazing() {
+        let els = [el("wall", 1, 1, 0.0), el("curtain", 7, 2, 3.0), el("floor", 9, 3, 6.0)];
+        let all = frame_els(&els, None, &["wall:1".to_string()]);
+        assert_eq!(all.iter().map(|x| x.0.as_str()).collect::<Vec<_>>(), ["curtain:7", "floor:9"], "upper levels frame too");
+        let asked = ["curtain:7".to_string()];
+        let one = frame_els(&els, Some(&asked), &[]);
+        assert_eq!((one.len(), one[0].1, one[0].3[2]), (1, "curtain", 6.0));
     }
 }
