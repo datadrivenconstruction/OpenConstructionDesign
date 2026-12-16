@@ -1,0 +1,7 @@
+{
+ "keynote.props": "分類",
+ "keynote.row": "キーノート",
+ "keynote.none": "なし",
+ "keynote.varies": "複数",
+ "keynote.empty": "キーノートが未定義です。edit_keynotes ツールで追加してください。"
+}
