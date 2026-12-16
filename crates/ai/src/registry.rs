@@ -596,10 +596,11 @@ pub fn mep_cat_alias(id: &str, args: &J) -> Option<J> {
     Some(out)
 }
 
-/// For the chat: a tool that takes no fields ignores what a model sends anyway (`params`, `input`): refusing
+/// For the chat: a read tool that takes no fields ignores what a model sends anyway (`params`, `input`): refusing
 /// it only makes a weaker model repeat the call until the turn stops.
 pub fn no_field_args(id: &str, args: &J) -> Option<J> {
-    let schema = (catalog::find(id)?.input)().to_json();
+    let spec = catalog::find(id).filter(|s| s.access == catalog::Access::Read)?;
+    let schema = (spec.input)().to_json();
     let props = schema.get("properties")?.as_object()?;
     (props.is_empty() && args.as_object().is_some_and(|o| !o.is_empty())).then(|| json!({}))
 }
