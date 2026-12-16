@@ -435,6 +435,8 @@ pub(crate) struct Side {
     pub half: f64,
     pub ext: bool,
     pub gaps: Vec<Gap>,
+    /// Stretches `s0..s1` with no wall behind the side (a room open to the corridor).
+    pub bare: Vec<(f64, f64)>,
 }
 
 impl Side {
@@ -466,10 +468,20 @@ impl Side {
     }
     /// No opening within `pad` of `s0..s1` reaching the height band `z0..z1`.
     pub fn free(&self, s0: f64, s1: f64, pad: f64, z0: f64, z1: f64) -> bool {
-        self.gaps.iter().all(|g| {
+        self.walled(s0 - pad, s1 + pad)
+            && self.gaps.iter().all(|g| {
             g.s1 + pad <= s0 + EPS || g.s0 - pad >= s1 - EPS || g.head <= z0 + EPS || g.sill >= z1 - EPS
         })
     }
+    /// A wall stands behind the whole of `s0..s1`.
+    pub fn walled(&self, s0: f64, s1: f64) -> bool {
+        self.bare.iter().all(|b| b.1 <= s0 + EPS || b.0 >= s1 - EPS)
+    }
+}
+
+/// Stretches of `0..len` along a side not covered by a wall on its axis line.
+fn bare_of(_l: &GLayout, _sd: &Side) -> Vec<(f64, f64)> {
+    vec![]
 }
 
 /// A room with its clear rectangle and sides.
@@ -540,6 +552,7 @@ pub(crate) fn rooms(st: &super::PStorey) -> Vec<Room> {
             half,
             ext,
             gaps: vec![],
+            bare: vec![],
         };
         let mut sides = [
             side((c[0], c[1]), (1.0, 0.0), w, true, r[1], ts, es),
@@ -547,6 +560,9 @@ pub(crate) fn rooms(st: &super::PStorey) -> Vec<Room> {
             side((c[2], c[3]), (-1.0, 0.0), w, true, r[3], tn, en),
             side((c[0], c[3]), (0.0, -1.0), d, false, r[0], tw, ew),
         ];
+        for sd in sides.iter_mut() {
+            sd.bare = bare_of(l, sd);
+        }
         for o in &l.openings {
             let wall = &l.walls[o.wall];
             let (dx, dy) = (wall.b.0 - wall.a.0, wall.b.1 - wall.a.1);
@@ -2150,5 +2166,24 @@ mod layer_tests {
         // the line keeps its capped ends and the meeting point carries no cap
         assert_eq!((runs[0].caps.0, runs[1].caps.0), (true, true));
         assert!(!runs[0].caps.1 && !runs[1].caps.1);
+    }
+}
+
+#[cfg(test)]
+mod bare_tests {
+    use super::*;
+    use crate::{GWall, WallRole};
+
+    /// A room side walled over its first 4 of 10 m (a lobby open to the corridor) holds no
+    /// wall device past the wall's end.
+    #[test]
+    fn a_side_walled_in_part_is_bare_past_the_wall() {
+        let mut l = GLayout::default();
+        l.walls.push(GWall { a: (0.0, 0.0), b: (4.0, 0.0), role: WallRole::Partition, bulge: 0.0, fire: None });
+        let mut sd = Side { o: (0.0, 0.0), t: (1.0, 0.0), len: 10.0, horiz: true, line: 0.0, half: 0.05, ext: false, gaps: vec![], bare: vec![] };
+        sd.bare = bare_of(&l, &sd);
+        assert!(sd.walled(1.0, 3.0));
+        assert!(!sd.walled(5.0, 6.0) && !sd.walled(3.5, 4.5), "{:?}", sd.bare);
+        assert!(!sd.free(5.0, 6.0, 0.0, 0.0, 2.0));
     }
 }
