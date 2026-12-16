@@ -130,5 +130,15 @@
  "ai.tool.scope_set_fact": "Записываю факт проекта",
  "ai.tool.edit_mass": "Правлю массу",
  "ai.tool.mass_to_family": "Превращаю массу в семейство",
- "ai.tool.make_family": "Создаю семейство"
+ "ai.tool.make_family": "Создаю семейство",
+ "ai.tool.add_dims": "Добавляю размеры",
+ "ai.tool.add_annotation": "Добавляю аннотацию",
+ "ai.tool.match_properties": "Копирую свойства",
+ "ai.tool.paste_elements": "Вставляю элементы",
+ "ai.tool.place_foundation": "Размещаю фундамент",
+ "ai.tool.add_room_separator": "Добавляю разделитель помещений",
+ "ai.tool.verify_values": "Проверяю значения",
+ "ai.tool.add_railing": "Добавляю ограждение",
+ "ai.tool.add_ramp": "Добавляю пандус",
+ "ai.tool.edit_phases": "Правлю стадии"
 }

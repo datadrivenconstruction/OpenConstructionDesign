@@ -130,5 +130,15 @@
  "ai.tool.scope_set_fact": "Recording a project fact",
  "ai.tool.edit_mass": "Editing a mass",
  "ai.tool.mass_to_family": "Turning a mass into a family",
- "ai.tool.make_family": "Making a family"
+ "ai.tool.make_family": "Making a family",
+ "ai.tool.add_dims": "Adding dimensions",
+ "ai.tool.add_annotation": "Adding an annotation",
+ "ai.tool.match_properties": "Matching properties",
+ "ai.tool.paste_elements": "Pasting elements",
+ "ai.tool.place_foundation": "Placing a foundation",
+ "ai.tool.add_room_separator": "Adding a room separator",
+ "ai.tool.verify_values": "Verifying values",
+ "ai.tool.add_railing": "Adding a railing",
+ "ai.tool.add_ramp": "Adding a ramp",
+ "ai.tool.edit_phases": "Editing phases"
 }

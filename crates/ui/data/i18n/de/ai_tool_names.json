@@ -130,5 +130,15 @@
  "ai.tool.scope_set_fact": "Halte eine Projekttatsache fest",
  "ai.tool.edit_mass": "Bearbeite eine Masse",
  "ai.tool.mass_to_family": "Wandle eine Masse in eine Familie um",
- "ai.tool.make_family": "Erstelle eine Familie"
+ "ai.tool.make_family": "Erstelle eine Familie",
+ "ai.tool.add_dims": "Füge Maße hinzu",
+ "ai.tool.add_annotation": "Füge eine Beschriftung hinzu",
+ "ai.tool.match_properties": "Übertrage Eigenschaften",
+ "ai.tool.paste_elements": "Füge Elemente ein",
+ "ai.tool.place_foundation": "Platziere ein Fundament",
+ "ai.tool.add_room_separator": "Füge eine Raumtrennung hinzu",
+ "ai.tool.verify_values": "Prüfe Werte",
+ "ai.tool.add_railing": "Füge ein Geländer hinzu",
+ "ai.tool.add_ramp": "Füge eine Rampe hinzu",
+ "ai.tool.edit_phases": "Bearbeite Phasen"
 }

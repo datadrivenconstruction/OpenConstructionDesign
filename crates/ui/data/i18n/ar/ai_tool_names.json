@@ -130,5 +130,15 @@
  "ai.tool.scope_set_fact": "تسجيل حقيقة عن المشروع",
  "ai.tool.edit_mass": "تعديل كتلة",
  "ai.tool.mass_to_family": "تحويل كتلة إلى عائلة",
- "ai.tool.make_family": "إنشاء عائلة"
+ "ai.tool.make_family": "إنشاء عائلة",
+ "ai.tool.add_dims": "إضافة أبعاد",
+ "ai.tool.add_annotation": "إضافة تعليق توضيحي",
+ "ai.tool.match_properties": "مطابقة الخصائص",
+ "ai.tool.paste_elements": "لصق العناصر",
+ "ai.tool.place_foundation": "وضع أساس",
+ "ai.tool.add_room_separator": "إضافة فاصل غرف",
+ "ai.tool.verify_values": "التحقق من القيم",
+ "ai.tool.add_railing": "إضافة درابزين",
+ "ai.tool.add_ramp": "إضافة منحدر",
+ "ai.tool.edit_phases": "تعديل المراحل"
 }
