@@ -2198,3 +2198,22 @@ mod layer_tests {
         assert!(!runs[0].caps.1 && !runs[1].caps.1);
     }
 }
+
+#[cfg(test)]
+mod bare_tests {
+    use super::*;
+    use crate::{GWall, WallRole};
+
+    /// A room side walled over its first 4 of 10 m (a lobby open to the corridor) holds no
+    /// wall device past the wall's end.
+    #[test]
+    fn a_side_walled_in_part_is_bare_past_the_wall() {
+        let mut l = GLayout::default();
+        l.walls.push(GWall { a: (0.0, 0.0), b: (4.0, 0.0), role: WallRole::Partition, bulge: 0.0, fire: None });
+        let mut sd = Side { o: (0.0, 0.0), t: (1.0, 0.0), len: 10.0, horiz: true, line: 0.0, half: 0.05, ext: false, gaps: vec![], bare: vec![] };
+        sd.bare = bare_of(&l, &sd);
+        assert!(sd.walled(1.0, 3.0));
+        assert!(!sd.walled(5.0, 6.0) && !sd.walled(3.5, 4.5), "{:?}", sd.bare);
+        assert!(!sd.free(5.0, 6.0, 0.0, 0.0, 2.0));
+    }
+}
