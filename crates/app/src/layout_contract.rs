@@ -991,6 +991,16 @@ macro_rules! en_ru {
 en_ru!(xlsx_preview_footer, xlsx_preview_footer_en, xlsx_preview_footer_ru);
 en_ru!(circuit_editor, circuit_editor_en, circuit_editor_ru);
 en_ru!(hvac_values, hvac_values_en, hvac_values_ru);
+
+fn pointcloud_window(lang: Lang) {
+    let mut app = app_in(lang);
+    app.pointcloud.open = true;
+    let p = probe("mgr.pointcloud", |ctx| crate::pointcloud::window(&mut app, ctx));
+    assert_contract(&format!("pointcloud {lang:?}"), &p, false);
+    let cat = Catalog::new(lang);
+    assert!(has_text(&p, &cat.t("pointcloud.add")), "pointcloud {lang:?}: add button not drawn");
+}
+en_ru!(pointcloud_window, pointcloud_window_en, pointcloud_window_ru);
 en_ru!(country_values, country_values_en, country_values_ru);
 
 en_ru!(site_crs, site_crs_en, site_crs_ru);

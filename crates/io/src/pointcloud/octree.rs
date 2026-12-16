@@ -89,6 +89,9 @@ pub struct Octree {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Selection {
     pub nodes: Vec<u32>,
+    /// Points taken from each of `nodes`: all of it, or a leading part (its first points are an
+    /// even sample) when the budget ends inside it.
+    pub take: Vec<u32>,
     pub points: usize,
     /// True when some chosen node is only partly inside the clip box.
     pub clip_points: bool,
@@ -136,6 +139,9 @@ impl Octree {
                 keep = k;
                 rest = r;
             }
+            // scattered order, so any leading part of a node is an even sample of it
+            let mut keep = keep;
+            keep.sort_unstable_by_key(|&i| i.wrapping_mul(0x9E37_79B1));
             let start = t.order.len() as u32;
             t.order.extend_from_slice(&keep);
             t.nodes.push(Node {
@@ -190,12 +196,18 @@ impl Octree {
                     sel.clip_points = true;
                 }
             }
-            if sel.points + n.len as usize > budget {
-                // a smaller sibling may still fit
+            let left = budget - sel.points;
+            if left == 0 {
+                break;
+            }
+            let k = (n.len as usize).min(left);
+            sel.points += k;
+            sel.nodes.push(id);
+            sel.take.push(k as u32);
+            if k < n.len as usize {
+                // finer detail below a node that was not drawn whole adds nothing
                 continue;
             }
-            sel.points += n.len as usize;
-            sel.nodes.push(id);
             for &ch in &n.children {
                 let b = &self.nodes[ch as usize].bounds;
                 let d = b.dist2(eye).sqrt().max(1e-3);
@@ -214,7 +226,8 @@ impl Octree {
     ) -> impl Iterator<Item = u32> + 'a {
         sel.nodes
             .iter()
-            .flat_map(move |&n| self.points_of(n).iter().copied())
+            .zip(&sel.take)
+            .flat_map(move |(&n, &k)| self.points_of(n)[..k as usize].iter().copied())
             .filter(move |&i| !sel.clip_points || clip.is_none_or(|c| c.contains(pts[i as usize])))
     }
 }

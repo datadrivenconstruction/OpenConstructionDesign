@@ -497,30 +497,28 @@ fn body(
         if let Some(k) = ddc_ui::widgets::radio_group(ui, th, &refs, cur) {
             r.color = modes[k];
         }
+        let lbl = cat.t("pointcloud.size");
+        let mut px = f64::from(r.point_px);
+        num(ui, th, cat, (i, "size", 0), &lbl, &mut px, 1, (1.0, 16.0));
+        r.point_px = px as f32;
+        let lbl = cat.t("pointcloud.offset");
+        ui.label(&lbl);
         ui.horizontal(|ui| {
-            ui.label(cat.t("pointcloud.size"));
-            ui.add(
-                egui::DragValue::new(&mut r.point_px)
-                    .speed(0.1)
-                    .range(1.0..=16.0)
-                    .max_decimals(1),
-            );
-        });
-        ui.horizontal(|ui| {
-            ui.label(cat.t("pointcloud.offset"));
-            for v in r.offset.iter_mut() {
-                ui.add(egui::DragValue::new(v).speed(0.01).max_decimals(3));
+            for (k, v) in r.offset.iter_mut().enumerate() {
+                num(ui, th, cat, (i, "offset", k), &lbl, v, 3, (-1e7, 1e7));
             }
         });
-        ui.horizontal(|ui| {
-            ui.label(cat.t("pointcloud.rotation"));
-            ui.add(
-                egui::DragValue::new(&mut r.rotation_deg)
-                    .speed(0.1)
-                    .range(-360.0..=360.0)
-                    .max_decimals(2),
-            );
-        });
+        let lbl = cat.t("pointcloud.rotation");
+        num(
+            ui,
+            th,
+            cat,
+            (i, "rotation", 0),
+            &lbl,
+            &mut r.rotation_deg,
+            2,
+            (-360.0, 360.0),
+        );
         set_ref(i, r);
         let (rm, rt) = (cat.t("pointcloud.remove"), cat.t("pointcloud.remove_tip"));
         if Button::quiet(&rm).tooltip(&rt, "").show(ui, th).clicked() {
@@ -529,20 +527,48 @@ fn body(
         }
     }
     ui.separator();
+    let lbl = cat.t("pointcloud.budget");
+    let mut m = budget() as f64 / 1e6;
+    let before = m;
+    num(
+        ui,
+        th,
+        cat,
+        (usize::MAX, "budget", 0),
+        &lbl,
+        &mut m,
+        1,
+        (0.1, 50.0),
+    );
+    if m != before {
+        set_budget((m * 1e6) as usize);
+    }
+}
+
+/// A labelled number field; `salt` keeps fields of different clouds apart.
+#[allow(clippy::too_many_arguments)]
+fn num(
+    ui: &mut egui::Ui,
+    th: &ddc_ui::Theme,
+    cat: &ddc_ui::Catalog,
+    salt: (usize, &str, usize),
+    label: &str,
+    v: &mut f64,
+    decimals: usize,
+    (lo, hi): (f64, f64),
+) {
+    use ddc_ui::widgets::{NumberField, NumberFormat};
     ui.horizontal(|ui| {
-        ui.label(cat.t("pointcloud.budget"));
-        let mut m = budget() as f64 / 1e6;
-        if ui
-            .add(
-                egui::DragValue::new(&mut m)
-                    .speed(0.1)
-                    .range(0.1..=50.0)
-                    .max_decimals(1),
-            )
-            .changed()
-        {
-            set_budget((m * 1e6) as usize);
+        let id = egui::Id::new(("pointcloud", salt));
+        if salt.2 == 0 && salt.1 != "offset" {
+            ui.label(label);
         }
+        NumberField::new(id, v, NumberFormat::for_lang(cat.lang))
+            .labelled_by(id.with("lbl"), label)
+            .decimals(decimals)
+            .range(lo, hi)
+            .width(80.0)
+            .show(ui, th);
     });
 }
 
