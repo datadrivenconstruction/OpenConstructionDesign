@@ -149,6 +149,7 @@ pub mod mep_browser;
 pub mod hvac_units;
 pub mod country_values;
 pub mod hvac_values;
+pub mod pointcloud;
 pub mod room_loads;
 pub mod mep_follow;
 pub mod mesh_tools;

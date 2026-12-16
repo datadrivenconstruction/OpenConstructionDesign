@@ -493,13 +493,15 @@ mod foliage_tests {
     /// The composite and occlusion passes read the same uniform block as the scene shaders.
     #[test]
     fn post_shader_validates_with_common() {
-        let src = format!("{}
-{}", include_str!("common.wgsl"), include_str!("post.wgsl"));
-        let m = naga::front::wgsl::parse_str(&src)
-            .unwrap_or_else(|e| panic!("post: {}", e.emit_to_string(&src)));
-        naga::valid::Validator::new(naga::valid::ValidationFlags::all(), naga::valid::Capabilities::all())
-            .validate(&m)
-            .unwrap_or_else(|e| panic!("post: {e:?}"));
+        for (name, body) in [("post", include_str!("post.wgsl")), ("points", include_str!("points.wgsl"))] {
+            let src = format!("{}
+{}", include_str!("common.wgsl"), body);
+            let m = naga::front::wgsl::parse_str(&src)
+                .unwrap_or_else(|e| panic!("{name}: {}", e.emit_to_string(&src)));
+            naga::valid::Validator::new(naga::valid::ValidationFlags::all(), naga::valid::Capabilities::all())
+                .validate(&m)
+                .unwrap_or_else(|e| panic!("{name}: {e:?}"));
+        }
     }
 
     /// The browser build draws with WebGL2: every entry point must also translate to GLSL ES 3.00.
@@ -516,6 +518,8 @@ mod foliage_tests {
 {}", include_str!("realistic.wgsl"))),
             ("post", format!("{common}
 {}", include_str!("post.wgsl"))),
+            ("points", format!("{common}
+{}", include_str!("points.wgsl"))),
         ] {
             let m = naga::front::wgsl::parse_str(&src)
                 .unwrap_or_else(|e| panic!("{name}: {}", e.emit_to_string(&src)));

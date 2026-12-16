@@ -1,0 +1,13 @@
+[
+ {
+  "id": "mgr.pointcloud",
+  "icon": "",
+  "mnemonic": null,
+  "shortcuts": [],
+  "tab": "manage",
+  "surfaces": [],
+  "stage": "Mx",
+  "group": "model",
+  "once": true
+ }
+]

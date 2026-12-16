@@ -659,6 +659,10 @@ pub struct Renderer {
     tex: crate::texture_gpu::TextureBank,
     tex_seen: u64,
     anchor_seen: u64,
+    /// Point clouds: the points of the next frame and their GPU copy.
+    points_next: Option<crate::points::PointFrame>,
+    points: crate::points::PointPass,
+    points_drawn: u64,
     real_module: Option<wgpu::ShaderModule>,
     limits: Limits,
     /// Software rasteriser: no extra per-pixel passes.
@@ -1010,6 +1014,9 @@ impl Renderer {
             tex,
             tex_seen: 0,
             anchor_seen: 0,
+            points_next: None,
+            points: crate::points::PointPass::new(),
+            points_drawn: 0,
             real_module: None,
             limits,
             cpu: false,
@@ -1207,6 +1214,11 @@ impl Renderer {
     }
 
     /// Budgets of the next frames; applies at once, without touching geometry.
+    /// Point cloud points of the next frames (`None`: none); see `points::PointFrame`.
+    pub fn set_points(&mut self, f: Option<crate::points::PointFrame>) {
+        self.points_next = f;
+    }
+
     pub fn set_fx(&mut self, fx: Option<FrameFx>) {
         if self.fx != fx {
             self.fx = fx;
@@ -1716,7 +1728,11 @@ impl Renderer {
             self.chunks.upload_epoch(),
             self.sel.generation(),
         );
-        let same = self.rest_key.as_ref() == Some(&rest);
+        self.points.sync(device, queue, self.points_next.as_ref());
+        self.points.ensure(device, &self.main_layout, key.samples, FRAME, DEPTH);
+        let points_new = self.points.rev() != self.points_drawn;
+        self.points_drawn = self.points.rev();
+        let same = self.rest_key.as_ref() == Some(&rest) && !points_new;
         self.rest_key = Some(rest);
         // a full idle frame is already on screen: the same passes over the whole model would give the same pixels
         // every view keeps its own frame, so a resting pane is never drawn again
@@ -1808,6 +1824,7 @@ impl Renderer {
         self.chunks.draw_impostors(&mut pass);
         pass.set_pipeline(&pipes.lines);
         self.chunks.draw_lines(&mut pass, fx.edges);
+        self.points.draw(&mut pass, key.samples);
         if q != Quality::Off {
             pass.set_pipeline(&pipes.ground);
             pass.draw(0..6, 0..1);

@@ -20,6 +20,7 @@ pub mod hiz;
 pub mod leaves;
 pub mod perf;
 pub mod pick;
+pub mod points;
 pub mod renderer;
 pub mod reveal;
 pub mod reveal_export;

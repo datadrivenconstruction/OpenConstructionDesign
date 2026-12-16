@@ -135,6 +135,7 @@ pub const REGISTER: &[fn(&mut EditorApp)] = &[
     crate::mep_browser::register,
     crate::circuit_edit::register,
     crate::room_loads::register,
+    crate::pointcloud::register,
     crate::sheet_view::register,
     crate::deliver::ui::register,
     crate::phase_ui::register,
@@ -352,6 +353,7 @@ pub struct EditorApp {
     /// "Clashes" window.
     pub clash: clash_win::ClashWin,
     pub mep_browser: crate::mep_browser::MepBrowser,
+    pub pointcloud: crate::pointcloud::PcUi,
     pub hvac_values: crate::hvac_values::HvacValues,
     pub country_values: crate::country_values::CountryValues,
     pub circuit_edit: crate::circuit_edit::CircuitEdit,
@@ -562,6 +564,7 @@ impl EditorApp {
             panes: Default::default(),
             clash: Default::default(),
             mep_browser: Default::default(),
+            pointcloud: Default::default(),
             hvac_values: Default::default(),
             country_values: Default::default(),
             circuit_edit: Default::default(),
@@ -1296,6 +1299,7 @@ impl EditorApp {
         self.drawing_windows(ctx);
         crate::topo::window(self, ctx);
         crate::mep_browser::window(self, ctx);
+        crate::pointcloud::window(self, ctx);
         crate::hvac_values::window(self, ctx);
         crate::country_values::window(self, ctx);
         crate::circuit_edit::window(self, ctx);

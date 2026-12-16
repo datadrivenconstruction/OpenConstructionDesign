@@ -146,6 +146,7 @@ mgr.warnings | P R | - | ? | ? | todo |
 mgr.links | P R D | - | ? | ? | todo |
 mgr.import_cad | P R | - | 0 | once | run |
 mgr.import_pdf | P R | - | ? | ? | skip | native file dialog
+mgr.pointcloud | P | - | 0 | once | run |
 mgr.workplane | P R C | - | 0 | once | run |
 mgr.scripts | P R | - | ? | ? | todo |
 mgr.record | P R | - | ? | ? | todo |

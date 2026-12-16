@@ -223,14 +223,15 @@ impl Octree {
 fn grid_sample(pts: &[[f32; 3]], idx: &[u32], bx: &Aabb, cap: usize) -> (Vec<u32>, Vec<u32>) {
     let g = ((cap as f32).cbrt().ceil() as usize).max(1);
     let s = bx.size().max(1e-6);
-    let mut seen = std::collections::HashSet::with_capacity(cap);
+    let mut seen = vec![false; g * g * g];
     let mut keep = Vec::with_capacity(cap);
     let mut rest = Vec::with_capacity(idx.len());
     for &i in idx {
         let p = pts[i as usize];
         let cell = |k: usize| (((p[k] - bx.min[k]) / s * g as f32) as usize).min(g - 1);
         let key = (cell(0) * g + cell(1)) * g + cell(2);
-        if keep.len() < cap && seen.insert(key) {
+        if keep.len() < cap && !seen[key] {
+            seen[key] = true;
             keep.push(i);
         } else {
             rest.push(i);

@@ -381,10 +381,16 @@ impl Viewport {
         ui.painter().add(bg);
         // the 3D pass itself; a headless build has no GPU to run it on
         #[cfg(feature = "gui")]
+        let points = {
+            let eye = self.camera.eye();
+            let clip = self.section_box.map(|b| (b.min.to_array(), b.max.to_array()));
+            crate::pointcloud::frame_for(eye.to_array(), clip)
+        };
+        #[cfg(feature = "gui")]
         ui.painter()
             .add(egui_wgpu::Callback::new_paint_callback(
                 rect,
-                Draw(u, px, fx, self.sel_set.clone(), self.slot, self.reveal.clone()),
+                Draw(u, px, fx, self.sel_set.clone(), self.slot, self.reveal.clone(), points),
             ));
         #[cfg(not(feature = "gui"))]
         let _ = (u, px, fx);
@@ -572,6 +578,7 @@ struct Draw(
     std::sync::Arc<[(u32, u32)]>,
     u32,
     Option<(u64, std::sync::Arc<crate::reveal::Frame>)>,
+    Option<ddc_render::points::PointFrame>,
 );
 
 #[cfg(feature = "gui")]
@@ -588,6 +595,7 @@ impl egui_wgpu::CallbackTrait for Draw {
             r.select_view(device, self.4);
             r.set_fx(self.2);
             r.set_selection(self.3.clone());
+            r.set_points(self.6.clone());
             match &self.5 {
                 Some((rev, f)) => r.set_reveal_rev(*rev, Some((&f.anim[..], &f.tint[..]))),
                 None => r.set_reveal_rev(0, None),
