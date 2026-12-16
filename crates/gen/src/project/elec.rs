@@ -231,6 +231,11 @@ fn wall_ok(room: &Room, j: usize, s: f64, z: f64, top: f64, fps: &[svc::R], igno
     if sd.half <= 0.0 || s < d_ring() + corner || s > sd.len - d_ring() - corner {
         return false;
     }
+    // wall_fixture looks for the host wall within the band around the device
+    let band = rule("services.elec.wall_band").max(rule("services.elec.wall_dev_half"));
+    if !sd.walled(s - band, s + band) {
+        return false;
+    }
     let (half, depth) = (rule("services.elec.wall_dev_half"), rule("services.elec.wall_dev_depth"));
     let (chalf, below, above) = (rule("services.elec.wall_clear_half"), rule("services.elec.wall_clear_below"), rule("services.elec.wall_clear_above"));
     if !sd.free(s - half, s + half, depth, z, top) || !sd.free(s - chalf, s + chalf, 0.0, z - below, z + above) {

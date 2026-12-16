@@ -388,3 +388,36 @@ fn far_rooms_hang_on_a_sub_board_of_their_floor_board() {
         }
     }
 }
+
+/// A room side walled only in part (a lobby open to the corridor) gets no wall device on its
+/// bare stretch: every socket, switch and board has the wall it hangs on.
+#[test]
+fn wall_devices_sit_on_a_wall() {
+    let lobby = |area: f64| {
+        json!({"typology": "office", "floors": 2, "services": true,
+               "rooms": [{"kind": "office", "area": 30, "count": 4}, {"kind": "wc", "area": 4, "count": 2}],
+               "ground_rooms": [{"kind": "lobby", "area": area}, {"kind": "office", "area": 30, "count": 3},
+                                {"kind": "wc", "area": 4, "count": 2}]})
+    };
+    let mut briefs = briefs();
+    briefs.extend([lobby(40.0), lobby(60.0), lobby(120.0)]);
+    briefs.push(json!({"typology": "office", "floors": 1, "services": true,
+                       "rooms": [{"kind": "lobby", "area": 60}, {"kind": "kitchen", "area": 25},
+                                 {"kind": "storage", "area": 10}, {"kind": "wc", "area": 4, "count": 2}]}));
+    for b in briefs {
+        let p = build_project(&parse_spec(&b).unwrap()).unwrap();
+        for (k, st) in p.storeys.iter().enumerate() {
+            let l = &st.layout;
+            for f in &l.fixtures {
+                if !matches!(f.family, "Socket Outlet" | "Light Switch" | "Distribution Board") {
+                    continue;
+                }
+                let Some(w) = f.wall else { panic!("{b}: storey {k} {} at {:?} has no wall", f.family, f.at) };
+                let wl = &l.walls[w];
+                let (dx, dy) = (wl.b.0 - wl.a.0, wl.b.1 - wl.a.1);
+                let t = ((f.at.0 - wl.a.0) * dx + (f.at.1 - wl.a.1) * dy) / (dx * dx + dy * dy);
+                assert!((-1e-6..=1.0 + 1e-6).contains(&t), "{b}: storey {k} {} at {:?} past its wall", f.family, f.at);
+            }
+        }
+    }
+}
