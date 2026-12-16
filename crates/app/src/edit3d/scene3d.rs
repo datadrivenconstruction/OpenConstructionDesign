@@ -1145,8 +1145,10 @@ mod tests {
         ed.reload().unwrap();
         let a = column(&mut ed, lv, (0.0, 0.0));
         let b = column(&mut ed, up, (5.0, 0.0));
-        let sys = ed.model.add_mep_system("Supply", SystemKind::SupplyAir).unwrap();
+        let air = ed.model.add_mep_system("Supply", SystemKind::SupplyAir).unwrap();
+        let water = ed.model.add_mep_system("Cold", SystemKind::ColdWater).unwrap();
         let run = |ed: &mut Editor, d: Domain, y: f64| {
+            let sys = if d == Domain::Pipe { water } else { air };
             let sec = Section::new(d, Shape::Round { d: 0.1 });
             ed.model.add_mep_run(&ddc_model::RunSpec::new(sys, up, sec, vec![(0., y, 5.), (4., y, 5.)])).unwrap()
         };
