@@ -252,7 +252,18 @@ impl Model {
         mode: BulkMode,
         gap: f64,
     ) -> Result<BulkReport, Error> {
-        self.atomic("clash_bulk_fix", |m| {
+        self.atomic("clash_bulk_fix", |m| m.clash_bulk_run(key, mode, gap))
+    }
+
+    /// Body of `clash_bulk_apply` for a caller that already holds the operation (a plan step).
+    pub(crate) fn clash_bulk_run(
+        &mut self,
+        key: &ClashGroupKey,
+        mode: BulkMode,
+        gap: f64,
+    ) -> Result<BulkReport, Error> {
+        {
+            let m = self;
             let hits = m.clash_group_hits(key)?;
             let mut r = BulkReport { found: hits.len(), ..BulkReport::default() };
             for h in &hits {
@@ -269,7 +280,7 @@ impl Model {
                 return Err(Error::Invalid(format!("bulk fix: nothing fixed: {why}")));
             }
             Ok(r)
-        })
+        }
     }
 
     /// Two runs crossing: the one with the smaller section jogs past the other with a short

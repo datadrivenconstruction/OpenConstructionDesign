@@ -1226,7 +1226,8 @@ impl Model {
             ClashFix::SlabHole { slab, outer, holes } => {
                 self.set_slab_boundary(*slab, outer, holes)
             }
-            ClashFix::Bulk { key, mode, gap } => self.clash_bulk_apply(key, *mode, *gap).map(|_| ()),
+            // one undo step comes from the caller's operation (`apply_check_fix`, a plan step)
+            ClashFix::Bulk { key, mode, gap } => self.clash_bulk_run(key, *mode, *gap).map(|_| ()),
         }
     }
 }
