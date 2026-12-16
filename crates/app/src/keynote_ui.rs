@@ -27,11 +27,8 @@ pub struct State {
 
 /// Selected elements that take a keynote.
 pub fn targets(ed: &Editor) -> Vec<(&'static str, i64)> {
-    ed.selection
-        .iter()
-        .filter_map(|s| crate::phase_ui::sel_ref(*s))
-        .filter(|(t, _)| KEYNOTE_TABLES.contains(t))
-        .collect()
+    let _ = (&ed.selection, KEYNOTE_TABLES);
+    vec![]
 }
 
 /// Codes of the targets folded into one value.
