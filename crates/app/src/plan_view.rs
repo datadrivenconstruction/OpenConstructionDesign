@@ -974,6 +974,19 @@ impl PlanView {
                 mesh.add_colored_rect(egui::Rect::from_center_size(c, egui::vec2(1.6, 1.6)), col);
             }
             painter.add(egui::Shape::mesh(mesh));
+        } else if let Some(b) = crate::pointcloud_fit::busy() {
+            // a big cloud's slice is still being cut: say so where it will appear
+            let pct = format!("{:.0}", b.fraction * 100.0);
+            let what = crate::tr(b.title, &[]);
+            let pad = ddc_ui::theme::type_size::LABEL;
+            painter.text(
+                rect.left_bottom() + egui::vec2(pad, -pad),
+                egui::Align2::LEFT_BOTTOM,
+                crate::tr("pointcloud.plan_busy", &[("what", &what), ("pct", &pct)]),
+                egui::FontId::proportional(ddc_ui::theme::type_size::LABEL),
+                t.text_dim,
+            );
+            ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));
         }
         // level underlay drawings and recognition preview
         self.drawings

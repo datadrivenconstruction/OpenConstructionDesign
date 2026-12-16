@@ -75,7 +75,7 @@ fn with<R>(f: impl FnOnce(&mut State) -> R) -> R {
 
 /// The assistant changed the view and Reset view would bring something back.
 pub fn active() -> bool {
-    with(|s| s.saved.is_some())
+    with(|s| s.saved.is_some()) || crate::pointcloud::ai_changed()
 }
 
 pub fn legend() -> Option<Arc<Legend>> {
@@ -268,6 +268,7 @@ fn color(lg: Arc<Legend>) {
 
 /// Reset view: the view from before the first change, the colors gone.
 pub fn reset(app: &mut EditorApp) {
+    crate::pointcloud::ai_reset();
     let saved = with(|s| {
         let saved = s.saved.take();
         *s = State {
@@ -292,6 +293,7 @@ pub fn reset(app: &mut EditorApp) {
 
 /// Another project: the kept view belongs to the old one and is dropped, not restored.
 pub fn forget() {
+    crate::pointcloud::ai_forget();
     with(|s| {
         *s = State {
             next_rev: s.next_rev,

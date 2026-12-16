@@ -2,7 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Point cloud tools: list the referenced clouds, place, show or hide them, and measure how far
 //! the scan is from model elements. Clouds are references beside the model (the Point clouds
-//! window holds the same list), so none of these changes the model or needs Apply.
+//! window holds the same list), so none of these changes the model or needs Apply. Each change
+//! is kept: reset_view (or Undo in the window) brings the clouds back as they were.
 
 use super::fmt::Out;
 use super::session::{Core, Done, Handler};
@@ -77,7 +78,7 @@ fn pointcloud_list(c: &mut Core, _a: &J, _cx: &CallCx<'_>) -> Result<Done, Strin
     let mut o = Out::new(c.max_chars);
     o.put("clouds", &json!(rows));
     if !list.is_empty() {
-        let floors: Vec<f64> = fit::floors().iter().map(|z| r3(*z)).collect();
+        let floors: Vec<f64> = fit::floors_now().iter().map(|z| r3(*z)).collect();
         o.put("floor_heights", &json!(floors));
         o.put(
             "plan_slice",
@@ -120,6 +121,7 @@ fn pointcloud_place(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, Strin
             .map(|c| c.1)
             .ok_or("color: rgb, intensity, elevation or single")?;
     }
+    pc::ai_mark();
     pc::set_ref(i, r.clone());
     let mut o = Out::new(c.max_chars);
     o.put("cloud", &json!(i));
@@ -140,6 +142,7 @@ fn pointcloud_toggle(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, Stri
     } else {
         vec![index(a, list.len())?]
     };
+    pc::ai_mark();
     for &i in &which {
         let mut r = list[i].r.clone();
         r.visible = on;
@@ -165,6 +168,9 @@ fn stats_json(h: &pc::Heat) -> J {
         "p95_mm": mm(s.p95),
         "max_mm": mm(s.max),
         "reach_mm": mm(f64::from(h.max)),
+        "in_front_beyond_tolerance": s.front,
+        "behind_beyond_tolerance": s.behind,
+        "mean_signed_mm": mm(s.mean_signed),
     })
 }
 
@@ -215,6 +221,7 @@ fn pointcloud_deviation(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, St
     }
     o.put("colored", &json!(color));
     if color {
+        pc::ai_mark();
         pc::set_heat(Some(h));
     }
     Ok(o.finish().into())
@@ -262,6 +269,7 @@ mod tests {
             remove(0);
         }
         pc::set_heat(None);
+        pc::ai_forget();
     }
 
     /// A scan of the wall's face y = -0.1, `off` metres in front of it (x 1..7, z 0.5..2.5).
@@ -342,6 +350,7 @@ mod tests {
         let h = pc::heat().expect("colored");
         assert_eq!((h.stats.n, h.stats.within), (1281, 1281), "{t}");
         assert!((h.stats.max - 0.012).abs() < 1e-4 && h.elements == 1, "{t}");
+        assert!(h.stats.mean_signed > 0.0, "the scan is in front of the wall face: {t}");
         assert!(t.replace(' ', "").contains("\"p95_mm\":12"), "{t}");
         // a tighter tolerance: none within; color false leaves the colors as they are
         pc::set_heat(None);
@@ -357,6 +366,29 @@ mod tests {
         pc::set_ref(0, p);
         let (t, err) = call(&mut r, "pointcloud_deviation", json!({}));
         assert!(!err && t.contains("no scan point"), "{t}");
+        clear();
+    }
+
+    #[test]
+    fn undo_and_reset_view_bring_back_what_the_assistant_changed() {
+        let _one = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        clear();
+        let (mut r, wall) = run();
+        add(scan(0.012));
+        let before = clouds()[0].r.clone();
+        assert!(!pc::ai_changed());
+        let (t, err) = call(&mut r, "pointcloud_place", json!({"cloud": 0, "offset": [0, 0, 0.001]}));
+        assert!(!err, "{t}");
+        let args = json!({"target": {"refs": [format!("wall:{wall}")]}});
+        let (t, err) = call(&mut r, "pointcloud_deviation", args);
+        assert!(!err && pc::heat().is_some(), "{t}");
+        let (t, err) = call(&mut r, "pointcloud_toggle", json!({"visible": false}));
+        assert!(!err && pc::ai_changed(), "{t}");
+        assert!(pc::ai_undo(), "one step back");
+        assert!(clouds()[0].r.visible && pc::heat().is_some(), "only the toggle is undone");
+        assert!(pc::ai_reset(), "reset view");
+        assert!(clouds()[0].r == before && pc::heat().is_none(), "as before the first change");
+        assert!(!pc::ai_changed() && !pc::ai_reset() && !pc::ai_undo());
         clear();
     }
 }

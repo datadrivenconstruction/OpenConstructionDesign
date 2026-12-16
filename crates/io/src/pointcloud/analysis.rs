@@ -362,23 +362,41 @@ impl Mesh {
 
     /// Distance from `p` to the nearest triangle, if one is within the reach.
     pub fn distance(&self, p: [f64; 3]) -> Option<f64> {
+        self.signed(p).map(f64::abs)
+    }
+
+    /// As `distance`, positive in front of the nearest face (the side its winding faces),
+    /// negative behind it (inside the element).
+    pub fn signed(&self, p: [f64; 3]) -> Option<f64> {
         let k = (
             (p[0] / self.cell).floor() as i64,
             (p[1] / self.cell).floor() as i64,
             (p[2] / self.cell).floor() as i64,
         );
         let near = self.grid.get(&k).into_iter().flatten().chain(&self.big);
-        near.map(|&i| tri_dist(p, &self.tris[i as usize]))
-            .filter(|d| *d <= self.reach)
-            .min_by(f64::total_cmp)
+        let (t, q, d) = near
+            .map(|&i| {
+                let t = &self.tris[i as usize];
+                let q = tri_closest(p, t);
+                (t, q, dot(sub(p, q), sub(p, q)).sqrt())
+            })
+            .filter(|x| x.2 <= self.reach)
+            .min_by(|a, b| a.2.total_cmp(&b.2))?;
+        let n = cross(sub(t[1], t[0]), sub(t[2], t[0]));
+        Some(if dot(sub(p, q), n) < 0.0 { -d } else { d })
     }
 }
 
-/// Distance from `p` to triangle `t` (closest point by Voronoi regions).
+/// Distance from `p` to triangle `t`.
 pub fn tri_dist(p: [f64; 3], t: &[[f64; 3]; 3]) -> f64 {
+    let q = tri_closest(p, t);
+    dot(sub(p, q), sub(p, q)).sqrt()
+}
+
+/// Point of triangle `t` closest to `p` (by Voronoi regions).
+pub fn tri_closest(p: [f64; 3], t: &[[f64; 3]; 3]) -> [f64; 3] {
     let [a, b, c] = *t;
     let (ab, ac, ap) = (sub(b, a), sub(c, a), sub(p, a));
-    let near = |q: [f64; 3]| dot(sub(p, q), sub(p, q)).sqrt();
     let lerp =
         |o: [f64; 3], d: [f64; 3], s: f64| [o[0] + d[0] * s, o[1] + d[1] * s, o[2] + d[2] * s];
     if dot(cross(ab, ac), cross(ab, ac)) <= 1e-24 {
@@ -391,46 +409,49 @@ pub fn tri_dist(p: [f64; 3], t: &[[f64; 3]; 3]) -> f64 {
             } else {
                 0.0
             };
-            near(lerp(u, d, s))
+            lerp(u, d, s)
         };
-        return seg(a, b).min(seg(b, c)).min(seg(a, c));
+        let d2 = |q: [f64; 3]| dot(sub(p, q), sub(p, q));
+        return [seg(b, c), seg(a, c)]
+            .into_iter()
+            .fold(seg(a, b), |m, q| if d2(q) < d2(m) { q } else { m });
     }
     let (d1, d2) = (dot(ab, ap), dot(ac, ap));
     if d1 <= 0.0 && d2 <= 0.0 {
-        return near(a);
+        return a;
     }
     let bp = sub(p, b);
     let (d3, d4) = (dot(ab, bp), dot(ac, bp));
     if d3 >= 0.0 && d4 <= d3 {
-        return near(b);
+        return b;
     }
     let vc = d1 * d4 - d3 * d2;
     if vc <= 0.0 && d1 >= 0.0 && d3 <= 0.0 {
-        return near(lerp(a, ab, d1 / (d1 - d3)));
+        return lerp(a, ab, d1 / (d1 - d3));
     }
     let cp = sub(p, c);
     let (d5, d6) = (dot(ab, cp), dot(ac, cp));
     if d6 >= 0.0 && d5 <= d6 {
-        return near(c);
+        return c;
     }
     let vb = d5 * d2 - d1 * d6;
     if vb <= 0.0 && d2 >= 0.0 && d6 <= 0.0 {
-        return near(lerp(a, ac, d2 / (d2 - d6)));
+        return lerp(a, ac, d2 / (d2 - d6));
     }
     let va = d3 * d6 - d5 * d4;
     if va <= 0.0 && (d4 - d3) >= 0.0 && (d5 - d6) >= 0.0 {
-        return near(lerp(b, sub(c, b), (d4 - d3) / ((d4 - d3) + (d5 - d6))));
+        return lerp(b, sub(c, b), (d4 - d3) / ((d4 - d3) + (d5 - d6)));
     }
     let den = 1.0 / (va + vb + vc);
     let (v, w) = (vb * den, vc * den);
-    near([
+    [
         a[0] + ab[0] * v + ac[0] * w,
         a[1] + ab[1] * v + ac[1] * w,
         a[2] + ab[2] * v + ac[2] * w,
-    ])
+    ]
 }
 
-/// Summary of point-to-model distances, metres.
+/// Summary of point-to-model distances, metres; sizes are of the distance, the side apart.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct DevStats {
     /// Points measured (within the reach of the model).
@@ -442,27 +463,38 @@ pub struct DevStats {
     pub p95: f64,
     pub max: f64,
     pub tol: f64,
+    /// Beyond the tolerance in front of the faces (the model lies behind the scan there).
+    pub front: usize,
+    /// Beyond the tolerance behind the faces (the scan is inside the element).
+    pub behind: usize,
+    /// Mean of the signed distances: a whole-element shift shows here.
+    pub mean_signed: f64,
 }
 
-/// Stats of measured distances; NaN entries (not measured) are left out.
+/// Stats of measured signed distances; NaN entries (not measured) are left out.
 pub fn stats(d: &[f32], tol: f64) -> DevStats {
-    let mut v: Vec<f32> = d.iter().copied().filter(|x| x.is_finite()).collect();
-    if v.is_empty() {
+    let signed: Vec<f32> = d.iter().copied().filter(|x| x.is_finite()).collect();
+    if signed.is_empty() {
         return DevStats {
             tol,
             ..Default::default()
         };
     }
+    let mut v: Vec<f32> = signed.iter().map(|x| x.abs()).collect();
     v.sort_by(f32::total_cmp);
     let q = |f: f64| v[((v.len() - 1) as f64 * f).round() as usize] as f64;
+    let n = v.len() as f64;
     DevStats {
         n: v.len(),
         within: v.iter().filter(|x| (**x as f64) <= tol).count(),
-        mean: v.iter().map(|x| *x as f64).sum::<f64>() / v.len() as f64,
+        mean: v.iter().map(|x| *x as f64).sum::<f64>() / n,
         p50: q(0.5),
         p95: q(0.95),
         max: *v.last().unwrap_or(&0.0) as f64,
         tol,
+        front: signed.iter().filter(|x| (**x as f64) > tol).count(),
+        behind: signed.iter().filter(|x| (**x as f64) < -tol).count(),
+        mean_signed: signed.iter().map(|x| *x as f64).sum::<f64>() / n,
     }
 }
 
@@ -484,4 +516,15 @@ pub fn heat(d: f32, tol: f32, max: f32) -> [u8; 3] {
         let s = (t - 0.5) * 2.0;
         [lerp(224, 214, s), lerp(122, 69, s), lerp(31, 69, s)]
     }
+}
+
+/// Heat color of a signed distance: green within `tol`; in front of the face yellow to red at
+/// `max`, behind it light to dark blue; gray when not measured.
+pub fn heat_signed(d: f32, tol: f32, max: f32) -> [u8; 3] {
+    if !d.is_finite() || d >= -tol {
+        return heat(d.abs(), tol, max);
+    }
+    let t = ((-d - tol) / (max - tol).max(1e-6)).clamp(0.0, 1.0);
+    let lerp = |a: u8, b: u8, s: f32| (a as f32 + (b as f32 - a as f32) * s).round() as u8;
+    [lerp(96, 37, t), lerp(165, 84, t), lerp(230, 199, t)]
 }

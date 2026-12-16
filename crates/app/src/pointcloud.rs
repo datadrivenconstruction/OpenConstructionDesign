@@ -53,6 +53,16 @@ struct Shared {
     heat: Option<Arc<Heat>>,
     /// Plan views show the level's slice of the clouds.
     slice_off: bool,
+    /// The clouds before each change the assistant made, oldest first (`ai_undo`, `ai_reset`).
+    ai_before: Vec<Before>,
+}
+
+/// What an assistant's cloud tool may change: placement, colors, visibility, deviation, slice.
+#[derive(Clone)]
+struct Before {
+    refs: Vec<PointCloudRef>,
+    heat: Option<Arc<Heat>>,
+    slice_off: bool,
 }
 
 /// Distances of cloud points to model elements (`pointcloud_fit::measure`).
@@ -99,6 +109,64 @@ pub fn slice_on() -> bool {
 
 pub fn set_slice_on(on: bool) {
     with(|s| s.slice_off = !on);
+}
+
+/// Kept before an assistant's cloud tool changes anything; Undo and Reset view bring it back.
+pub fn ai_mark() {
+    with(|s| {
+        let b = Before {
+            refs: s.clouds.iter().map(|e| e.r.clone()).collect(),
+            heat: s.heat.clone(),
+            slice_off: s.slice_off,
+        };
+        s.ai_before.push(b);
+    });
+}
+
+/// The assistant changed the clouds and Undo or Reset view would bring something back.
+pub fn ai_changed() -> bool {
+    with(|s| !s.ai_before.is_empty())
+}
+
+fn restore(s: &mut Shared, b: Before) {
+    // clouds added or removed since keep their own state; the rest go back by file
+    for (i, e) in s.clouds.iter_mut().enumerate() {
+        if let Some(r) = b.refs.get(i).filter(|r| r.path == e.r.path) {
+            e.r = r.clone();
+        }
+    }
+    s.heat = b.heat;
+    s.slice_off = b.slice_off;
+    s.rev += 1;
+}
+
+/// Takes back the assistant's last cloud change; false when there was none.
+pub fn ai_undo() -> bool {
+    with(|s| match s.ai_before.pop() {
+        Some(b) => {
+            restore(s, b);
+            true
+        }
+        None => false,
+    })
+}
+
+/// Reset view: the clouds as they were before the assistant's first change.
+pub fn ai_reset() -> bool {
+    with(|s| {
+        if s.ai_before.is_empty() {
+            return false;
+        }
+        let first = s.ai_before.swap_remove(0);
+        s.ai_before.clear();
+        restore(s, first);
+        true
+    })
+}
+
+/// Another project: the kept states belong to the old one.
+pub fn ai_forget() {
+    with(|s| s.ai_before.clear());
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -172,13 +240,222 @@ pub fn set_budget(n: usize) {
 
 /// Cloud-local position of a project point (inverse of `PointCloudRef::place`, minus the origin).
 fn to_local(r: &PointCloudRef, origin: [f64; 3], p: [f64; 3]) -> [f32; 3] {
+    to_local64(r, origin, p).map(|v| v as f32)
+}
+
+fn to_local64(r: &PointCloudRef, origin: [f64; 3], p: [f64; 3]) -> [f64; 3] {
     let (s, c) = r.rotation_deg.to_radians().sin_cos();
     let (x, y) = (p[0] - r.offset[0], p[1] - r.offset[1]);
     [
-        (x * c + y * s - origin[0]) as f32,
-        (-x * s + y * c - origin[1]) as f32,
-        (p[2] - r.offset[2] - origin[2]) as f32,
+        x * c + y * s - origin[0],
+        -x * s + y * c - origin[1],
+        p[2] - r.offset[2] - origin[2],
     ]
+}
+
+/// Cloud-local direction of a project direction (the rotation only).
+fn dir_local(r: &PointCloudRef, d: [f64; 3]) -> [f64; 3] {
+    let (s, c) = r.rotation_deg.to_radians().sin_cos();
+    [d[0] * c + d[1] * s, -d[0] * s + d[1] * c, d[2]]
+}
+
+fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+/// Entry and exit of the ray `o + t·d` (t ≥ 0) through box `b` grown by `pad`.
+fn ray_box(o: [f64; 3], d: [f64; 3], b: &Aabb, pad: f64) -> Option<(f64, f64)> {
+    let (mut t0, mut t1) = (0.0f64, f64::INFINITY);
+    for k in 0..3 {
+        let (lo, hi) = (f64::from(b.min[k]) - pad, f64::from(b.max[k]) + pad);
+        if d[k].abs() < 1e-12 {
+            if o[k] < lo || o[k] > hi {
+                return None;
+            }
+            continue;
+        }
+        let (a, z) = ((lo - o[k]) / d[k], (hi - o[k]) / d[k]);
+        t0 = t0.max(a.min(z));
+        t1 = t1.min(a.max(z));
+        if t0 > t1 {
+            return None;
+        }
+    }
+    Some((t0, t1))
+}
+
+/// Points one cursor pick tests at most (a few milliseconds).
+const PICK_MAX: usize = 4_000_000;
+
+/// The scan point nearest the eye among those within `a + b·t` of the ray `o + t·d` (project
+/// metres, `d` of unit length; the reach grows with depth like a pixel does). `keep` drops
+/// points (outside the section box, behind the model). Nodes are visited nearest first.
+pub fn ray_pick(
+    o: [f64; 3],
+    d: [f64; 3],
+    (a, b): (f64, f64),
+    keep: &dyn Fn([f64; 3]) -> bool,
+) -> Option<[f64; 3]> {
+    use std::cmp::Reverse;
+    let mut best: Option<(f64, [f64; 3])> = None;
+    let mut tested = 0usize;
+    for e in clouds().iter().filter(|e| e.r.visible) {
+        let (r, data) = (&e.r, &e.data);
+        let (tree, pts) = (&data.tree, &data.cloud.pos);
+        let lo = to_local64(r, data.cloud.origin, o);
+        let dl = dir_local(r, d);
+        let enter = |n: &ddc_io::pointcloud::octree::Node| {
+            let bx = &n.bounds;
+            let half: f64 = (0..3)
+                .map(|k| (f64::from(bx.max[k] - bx.min[k]) * 0.5).powi(2))
+                .sum::<f64>()
+                .sqrt();
+            let c: Vec<f64> = (0..3).map(|k| f64::from(bx.min[k] + bx.max[k]) * 0.5 - lo[k]).collect();
+            let far = (c[0] * c[0] + c[1] * c[1] + c[2] * c[2]).sqrt() + half;
+            ray_box(lo, dl, bx, a + b * far).map(|t| t.0)
+        };
+        let mut heap = std::collections::BinaryHeap::new();
+        if let Some(t) = tree.nodes.first().and_then(enter) {
+            heap.push(Reverse((t.to_bits(), 0u32)));
+        }
+        while let Some(Reverse((tb, n))) = heap.pop() {
+            if best.is_some_and(|x| x.0 < f64::from_bits(tb)) || tested > PICK_MAX {
+                break;
+            }
+            let node = &tree.nodes[n as usize];
+            let (s0, s1) = (node.start as usize, (node.start + node.len) as usize);
+            for &k in &tree.order[s0..s1] {
+                tested += 1;
+                let q = pts[k as usize];
+                let v = [
+                    f64::from(q[0]) - lo[0],
+                    f64::from(q[1]) - lo[1],
+                    f64::from(q[2]) - lo[2],
+                ];
+                let t = dot3(v, dl);
+                if t <= 0.0 || best.is_some_and(|x| x.0 <= t) {
+                    continue;
+                }
+                let reach = a + b * t;
+                if dot3(v, v) - t * t > reach * reach {
+                    continue;
+                }
+                let w = r.place(data.cloud.world(k as usize));
+                if keep(w) {
+                    best = Some((t, w));
+                }
+            }
+            for &c in &node.children {
+                if let Some(t) = enter(&tree.nodes[c as usize]) {
+                    heap.push(Reverse((t.to_bits(), c)));
+                }
+            }
+        }
+    }
+    best.map(|x| x.1)
+}
+
+/// Scan points of the visible clouds within `rad` of `p` (project metres), at most `max`;
+/// coarse nodes come first, so a cut list is still an even sample.
+pub fn around(p: [f64; 3], rad: f64, max: usize) -> Vec<[f64; 3]> {
+    let mut out = vec![];
+    for e in clouds().iter().filter(|e| e.r.visible) {
+        let (r, data) = (&e.r, &e.data);
+        let c = to_local64(r, data.cloud.origin, p);
+        let bx = Aabb {
+            min: [(c[0] - rad) as f32, (c[1] - rad) as f32, (c[2] - rad) as f32],
+            max: [(c[0] + rad) as f32, (c[1] + rad) as f32, (c[2] + rad) as f32],
+        };
+        let tree = &data.tree;
+        let mut queue: std::collections::VecDeque<u32> =
+            (!tree.nodes.is_empty()).then_some(0).into_iter().collect();
+        while let Some(n) = queue.pop_front() {
+            let node = &tree.nodes[n as usize];
+            if !node.bounds.intersects(&bx) {
+                continue;
+            }
+            let (s0, s1) = (node.start as usize, (node.start + node.len) as usize);
+            for &k in &tree.order[s0..s1] {
+                let q = data.cloud.pos[k as usize];
+                let v = [
+                    f64::from(q[0]) - c[0],
+                    f64::from(q[1]) - c[1],
+                    f64::from(q[2]) - c[2],
+                ];
+                if dot3(v, v) <= rad * rad {
+                    out.push(r.place(data.cloud.world(k as usize)));
+                    if out.len() >= max {
+                        return out;
+                    }
+                }
+            }
+            queue.extend(node.children.iter().copied());
+        }
+    }
+    out
+}
+
+/// Scan points a face is fitted through, and how far they may spread from it, metres.
+const FACE_PTS: usize = 1500;
+pub const FACE_FLAT: f64 = 0.015;
+
+/// The plane of the scan around `p` (radius `rad`), when the points there lie on one face.
+pub fn face_at(p: [f64; 3], rad: f64) -> Option<ddc_io::pointcloud::analysis::Plane> {
+    let pts = around(p, rad, FACE_PTS);
+    ddc_io::pointcloud::analysis::fit_plane(&pts).filter(|f| f.count >= 12 && f.rms <= FACE_FLAT)
+}
+
+static FLOOR_PICK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// A click in 3D makes a level at the scan floor under it (armed from the window).
+pub fn floor_pick() -> bool {
+    FLOOR_PICK.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+pub fn set_floor_pick(on: bool) {
+    FLOOR_PICK.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Height of the scan floor under the ray: the level plane fitted around the point it meets.
+/// The error is a catalog key.
+pub fn floor_at(o: [f64; 3], d: [f64; 3], reach: (f64, f64)) -> Result<f64, &'static str> {
+    let p = ray_pick(o, d, reach, &|_| true).ok_or("pointcloud.pick_none")?;
+    let f = face_at(p, 0.3)
+        .filter(|f| f.is_horizontal(10.0))
+        .ok_or("pointcloud.pick_not_floor")?;
+    Ok((f.project(p)[2] * 1000.0).round() / 1000.0)
+}
+
+/// After the 3D view's frame: with the floor pick armed, a click makes a level at the scan
+/// floor under it and is not a selection click.
+pub fn after_show_3d(
+    ed: &mut crate::editor::Editor,
+    view: &crate::viewport::Viewport,
+    clicked: Option<Option<u32>>,
+) -> Option<Option<u32>> {
+    if clicked.is_none() || !floor_pick() {
+        return clicked;
+    }
+    let Some((o, d)) = view.click_ray else {
+        return clicked;
+    };
+    set_floor_pick(false);
+    let o = o.map(f64::from);
+    let d = d.map(f64::from);
+    let l = dot3(d, d).sqrt().max(1e-12);
+    let d = d.map(|v| v / l);
+    // a few pixels at any depth: 1 cm at the eye, 6 mm more per metre
+    ed.status = Some(match floor_at(o, d, (0.01, 0.006)) {
+        Ok(z) => {
+            let name = ed.next_level_name(z);
+            match ed.try_add_level(&name, z) {
+                Ok(_) => crate::tr("pointcloud.level_made", &[("name", &name)]),
+                Err(e) => e,
+            }
+        }
+        Err(k) => crate::tr(k, &[]),
+    });
+    None
 }
 
 /// Box around the project-space box `b` in cloud-local space (exact without rotation; the GPU
@@ -270,7 +547,9 @@ pub fn select_colored(
         for i in d.tree.visible(&sel, &d.cloud.pos, clip_l.as_ref()) {
             let w = r.place(d.cloud.world(i as usize));
             let [cr, cg, cb] = match dev {
-                Some((v, tol, max)) => ddc_io::pointcloud::analysis::heat(v[i as usize], tol, max),
+                Some((v, tol, max)) => {
+                    ddc_io::pointcloud::analysis::heat_signed(v[i as usize], tol, max)
+                }
                 None => color_of(d, r.color, i as usize),
             };
             out.push(PointVertex {
@@ -363,6 +642,45 @@ pub fn load(path: &std::path::Path, ctl: &crate::jobs::Progress) -> Result<Entry
     })
 }
 
+/// A scanned 8 x 6 m room (walls, floor at 0, ceiling at 2.8 m, every 5 cm) as a cloud for
+/// UI pictures (`ui-shot pc-demo`); `window` opens the Point clouds window too.
+pub fn demo(app: &mut EditorApp, what: &str) -> Result<(), String> {
+    let open = match what {
+        "window" => true,
+        "plan" | "" => false,
+        _ => return Err("pc-demo window|plan".into()),
+    };
+    let mut c = Cloud::default();
+    let step = 0.05f32;
+    let n = |len: f32| (len / step).round() as i32;
+    for i in 0..=n(8.0) {
+        for j in 0..=n(6.0) {
+            let (x, y) = (i as f32 * step, j as f32 * step);
+            c.pos.push([x, y, 0.0]);
+            c.pos.push([x, y, 2.8]);
+        }
+    }
+    for k in 0..=n(2.8) {
+        let z = k as f32 * step;
+        for i in 0..=n(8.0) {
+            c.pos.push([i as f32 * step, 0.0, z]);
+            c.pos.push([i as f32 * step, 6.0, z]);
+        }
+        for j in 0..=n(6.0) {
+            c.pos.push([0.0, j as f32 * step, z]);
+            c.pos.push([8.0, j as f32 * step, z]);
+        }
+    }
+    let mut r = PointCloudRef::new("room_scan.e57");
+    r.color = ColorMode::Elevation;
+    add(Entry {
+        r,
+        data: Arc::new(Data::new(c)),
+    });
+    app.pointcloud.open = open;
+    Ok(())
+}
+
 /// Window state.
 #[derive(Default)]
 pub struct PcUi {
@@ -381,6 +699,7 @@ struct Act {
     level_at: Option<f64>,
     measure: bool,
     clear_heat: bool,
+    ai_undo: bool,
 }
 
 pub fn register(a: &mut EditorApp) {
@@ -486,6 +805,9 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
             }
         }
     }
+    if crate::pointcloud_fit::busy().is_some() {
+        ctx.request_repaint_after(std::time::Duration::from_millis(100));
+    }
     if !app.pointcloud.open {
         return;
     }
@@ -506,7 +828,7 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
         .open(&mut open)
         .show(ctx, |ui| {
             body(ui, cat, &th, st, &mut pick);
-            work(ui, cat, &th, st, &floors, has_sel, &mut act);
+            work(ui, cat, &th, st, floors.as_deref(), has_sel, &mut act);
         });
     }
     app.pointcloud.open = open;
@@ -519,6 +841,9 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
     }
     if act.clear_heat {
         set_heat(None);
+    }
+    if act.ai_undo && ai_undo() {
+        app.ed.status = Some(app.sh.cat.t("pointcloud.ai_undone"));
     }
     if act.measure {
         start_measure(app);
@@ -721,7 +1046,7 @@ fn work(
     cat: &ddc_ui::Catalog,
     th: &ddc_ui::Theme,
     st: &mut PcUi,
-    floors: &[f64],
+    floors: Option<&[f64]>,
     has_sel: bool,
     act: &mut Act,
 ) {
@@ -734,10 +1059,48 @@ fn work(
     ddc_ui::widgets::checkbox(ui, th, &mut on, &cat.t("pointcloud.slice_on")).on_hover_text(tip);
     if on != slice_on() {
         set_slice_on(on);
+        if on {
+            crate::pointcloud_fit::retry();
+        } else {
+            crate::pointcloud_fit::cancel_busy();
+        }
+    }
+    if let Some(b) = crate::pointcloud_fit::busy() {
+        let text = cat.tf(
+            "pointcloud.working",
+            &[
+                ("what", &cat.t(b.title)),
+                ("done", &crate::jobs::count_text(cat.lang, b.done)),
+                ("total", &crate::jobs::count_text(cat.lang, b.total)),
+            ],
+        );
+        ui.add(egui::ProgressBar::new(b.fraction).text(text));
+        let (c, ct) = (cat.t("pointcloud.cancel"), cat.t("pointcloud.work_cancel_tip"));
+        if Button::secondary(&c).tooltip(&ct, "").show(ui, th).clicked() {
+            crate::pointcloud_fit::cancel_busy();
+        }
     }
     ui.separator();
     ui.strong(cat.t("pointcloud.floors"));
-    if floors.is_empty() {
+    let picking = floor_pick();
+    let (l, t) = if picking {
+        (cat.t("pointcloud.pick_floor_stop"), cat.t("pointcloud.pick_floor_stop_tip"))
+    } else {
+        (cat.t("pointcloud.pick_floor"), cat.t("pointcloud.pick_floor_tip"))
+    };
+    let r = ui
+        .add_enabled_ui(any, |ui| Button::secondary(&l).tooltip(&t, "").show(ui, th))
+        .inner;
+    if !any {
+        r.on_disabled_hover_text(cat.t("pointcloud.dev_no_cloud"));
+    } else if r.clicked() {
+        set_floor_pick(!picking);
+    }
+    if picking {
+        ui.label(cat.t("pointcloud.pick_floor_hint"));
+    }
+    let floors = floors.unwrap_or_default();
+    if floors.is_empty() && crate::pointcloud_fit::busy().is_none() {
         ui.label(cat.t("pointcloud.floors_none"));
     }
     for &z in floors.iter().take(12) {
@@ -790,9 +1153,24 @@ fn work(
         ui.label(dev_text(cat, &h));
         let mm = |v: f32| format!("{:.0}", v * 1000.0);
         ui.label(cat.tf("pointcloud.dev_legend", &[("tol", &mm(h.tol)), ("max", &mm(h.max))]));
+        if h.stats.n > 0 {
+            let n = |v: usize| crate::jobs::count_text(cat.lang, v as u64);
+            let shift = format!("{:+.0}", h.stats.mean_signed * 1000.0);
+            ui.label(cat.tf(
+                "pointcloud.dev_sides",
+                &[("front", &n(h.stats.front)), ("behind", &n(h.stats.behind)), ("shift", &shift)],
+            ));
+        }
         let (l, t) = (cat.t("pointcloud.dev_clear"), cat.t("pointcloud.dev_clear_tip"));
         if Button::quiet(&l).tooltip(&t, "").show(ui, th).clicked() {
             act.clear_heat = true;
+        }
+    }
+    if ai_changed() {
+        ui.separator();
+        let (l, t) = (cat.t("pointcloud.ai_undo"), cat.t("pointcloud.ai_undo_tip"));
+        if Button::secondary(&l).tooltip(&t, "").show(ui, th).clicked() {
+            act.ai_undo = true;
         }
     }
 }
@@ -949,5 +1327,50 @@ mod tests {
         let d = frame_for([150.0, 205.0, 10.0], Some(([0.0; 3], [1.0; 3]))).unwrap();
         assert_ne!(c.rev, d.rev);
         *SHARED.lock().unwrap_or_else(|e| e.into_inner()) = prev;
+    }
+
+    #[test]
+    fn a_ray_picks_the_nearest_scan_point_and_the_floor_under_it() {
+        let _g = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        while !clouds().is_empty() {
+            remove(0);
+        }
+        // a floor at z = 0.5 (10 x 10 m) and a wall x = 3 on it, every 5 cm
+        let mut c = Cloud::default();
+        for i in 0..=200 {
+            for j in 0..=200 {
+                c.pos.push([i as f32 * 0.05, j as f32 * 0.05, 0.5]);
+            }
+        }
+        for j in 0..=200 {
+            for k in 0..=60 {
+                c.pos.push([3.0, j as f32 * 0.05, 0.5 + k as f32 * 0.05]);
+            }
+        }
+        add(Entry {
+            r: PointCloudRef::new("room.las"),
+            data: Arc::new(Data::new(c)),
+        });
+        let down = [0.0, 0.0, -1.0];
+        let p = ray_pick([1.02, 1.02, 10.0], down, (0.03, 0.0), &|_| true).unwrap();
+        assert!((p[2] - 0.5).abs() < 1e-6 && (p[0] - 1.0).abs() < 0.03, "{p:?}");
+        // along +x at 1 m the wall comes first; `keep` can drop it
+        let w = ray_pick([0.5, 2.0, 1.0], [1.0, 0.0, 0.0], (0.03, 0.0), &|_| true).unwrap();
+        assert!((w[0] - 3.0).abs() < 1e-6, "{w:?}");
+        assert!(ray_pick([0.5, 2.0, 1.0], [1.0, 0.0, 0.0], (0.03, 0.0), &|q| q[0] < 2.0).is_none());
+        assert!(face_at([1.0, 1.0, 0.5], 0.3).is_some_and(|f| f.is_horizontal(1.0)));
+        assert!(face_at([3.0, 2.0, 1.5], 0.3).is_some_and(|f| f.is_vertical(1.0)));
+        assert_eq!(floor_at([1.02, 1.02, 10.0], down, (0.03, 0.0)), Ok(0.5));
+        assert_eq!(
+            floor_at([0.5, 2.0, 1.0], [1.0, 0.0, 0.0], (0.03, 0.0)),
+            Err("pointcloud.pick_not_floor")
+        );
+        assert_eq!(floor_at([50.0, 50.0, 10.0], down, (0.03, 0.0)), Err("pointcloud.pick_none"));
+        // a cloud moved by its placement is picked where it is drawn
+        let mut r = clouds()[0].r.clone();
+        r.offset = [0.0, 0.0, 2.0];
+        set_ref(0, r);
+        assert_eq!(floor_at([1.02, 1.02, 10.0], down, (0.03, 0.0)), Ok(2.5));
+        remove(0);
     }
 }

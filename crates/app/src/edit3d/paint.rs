@@ -68,7 +68,8 @@ pub fn snap(p: &Painter, at: Pos2, k: SnapKind, label: &str, ov: &Palette) {
         SnapKind::Edge | SnapKind::Curve => SnapGlyph::Hourglass,
         SnapKind::Iso => SnapGlyph::Diamond,
         SnapKind::Surface => SnapGlyph::DiamondDot,
-        SnapKind::Face => SnapGlyph::Circle,
+        SnapKind::Face | SnapKind::CloudFace => SnapGlyph::Circle,
+        SnapKind::Cloud => SnapGlyph::Square,
         SnapKind::GridLine | SnapKind::Plane => SnapGlyph::Plus,
     };
     overlay::snap_glyph(p, at, glyph, ov);

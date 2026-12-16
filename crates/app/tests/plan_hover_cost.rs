@@ -134,3 +134,80 @@ fn hover_asks_the_filter_only_about_walls_in_reach() {
     let far = ddc_geom::v2(500.0, 500.0);
     assert!(ddc_app::pick_rules::hover_at(&ed, &vis, far).is_none());
 }
+
+/// 10 million scan points (four walls, floor at 0, ceiling at 3 m): the plan slice and the floor
+/// heights are cut in jobs, so every call the plan and the window make per frame returns at
+/// once; the jobs report progress, finish, and stop promptly when cancelled.
+#[test]
+fn a_ten_million_point_slice_and_floor_search_never_block_the_ui_thread() {
+    use ddc_app::{pointcloud as pc, pointcloud_fit as fit};
+    use std::time::Duration;
+    let n = 10_000_000usize;
+    let mut s: u64 = 0x9E37_79B9_7F4A_7C15;
+    let mut rnd = || {
+        s ^= s << 13;
+        s ^= s >> 7;
+        s ^= s << 17;
+        (s >> 40) as f32 / (1u64 << 24) as f32
+    };
+    let mut c = ddc_io::pointcloud::Cloud::default();
+    c.pos.reserve(n);
+    for i in 0..n {
+        let (a, b) = (rnd(), rnd());
+        c.pos.push(match i % 6 {
+            0 => [a * 30.0, 0.0, b * 3.0],
+            1 => [a * 30.0, 20.0, b * 3.0],
+            2 => [0.0, a * 20.0, b * 3.0],
+            3 => [30.0, a * 20.0, b * 3.0],
+            4 => [a * 30.0, b * 20.0, 0.0],
+            _ => [a * 30.0, b * 20.0, 3.0],
+        });
+    }
+    pc::add(pc::Entry {
+        r: ddc_io::pointcloud::PointCloudRef::new("big.e57"),
+        data: std::sync::Arc::new(pc::Data::new(c)),
+    });
+    let t = Instant::now();
+    assert!(fit::slice(1.0, 1.4).is_none() && fit::floors().is_none(), "both run as jobs");
+    let first = t.elapsed();
+    let (mut worst, mut seen) = (first, 0u64);
+    let t = Instant::now();
+    let (sl, fl) = loop {
+        let f0 = Instant::now();
+        let (a, b) = (fit::slice(1.0, 1.4), fit::floors());
+        worst = worst.max(f0.elapsed());
+        if let Some(x) = fit::busy() {
+            seen = seen.max(x.done);
+        }
+        if let (Some(a), Some(b)) = (a, b) {
+            break (a, b);
+        }
+        assert!(t.elapsed().as_secs() < 900, "the jobs never finished");
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    let jobs = t.elapsed();
+    // a new band starts a new slice job; cancel stops it within moments
+    assert!(fit::slice(0.2, 0.6).is_none());
+    std::thread::sleep(Duration::from_millis(50));
+    let t = Instant::now();
+    fit::cancel_busy();
+    while fit::busy().is_some() {
+        let _ = fit::slice(0.2, 0.6);
+        assert!(t.elapsed().as_secs() < 5, "cancel is slow");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let cancel = t.elapsed();
+    eprintln!(
+        "pointcloud 10M on the UI thread: first call {:.2} ms, worst per frame {:.2} ms; jobs {:.1} s, {} slice points; cancel {:.0} ms",
+        first.as_secs_f64() * 1e3,
+        worst.as_secs_f64() * 1e3,
+        jobs.as_secs_f64(),
+        sl.pts.len(),
+        cancel.as_secs_f64() * 1e3
+    );
+    assert!(seen > 0, "progress is reported while it runs");
+    assert!(worst < Duration::from_millis(50), "a frame waited {worst:?}");
+    assert!(!sl.pts.is_empty() && sl.pts.len() <= fit::SLICE_MAX);
+    assert_eq!(fl.len(), 2, "floor and ceiling: {fl:?}");
+    assert!(fl[0].abs() < 0.05 && (fl[1] - 3.0).abs() < 0.05, "{fl:?}");
+}

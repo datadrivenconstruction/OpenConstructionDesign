@@ -115,5 +115,7 @@
  "cmd.e3d.roof.short": "Cubierta 3D",
  "e3d.grip.mep_stretch": "Arrastre para alargar o acortar el tramo a lo largo de su último segmento. Escriba un número para la longitud del segmento.",
  "e3d.grip.mep_vertex": "Arrastre para mover este punto. Ctrl lo eleva, un número fija la distancia.",
- "e3d.grip.mep_move": "Arrastre para mover todo el tramo."
+ "e3d.grip.mep_move": "Arrastre para mover todo el tramo.",
+ "e3d.snap.cloud": "Punto del escaneo",
+ "e3d.snap.cloudface": "Cara del escaneo"
 }

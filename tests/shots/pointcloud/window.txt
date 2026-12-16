@@ -1,0 +1,6 @@
+size 1366x900
+scale 1
+pc-demo window
+view 4,3,70
+frames 40
+shot window.png

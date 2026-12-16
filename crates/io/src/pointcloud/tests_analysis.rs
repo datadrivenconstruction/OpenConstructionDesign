@@ -186,3 +186,24 @@ fn deviation_stats_and_heat() {
     let mid = heat(0.03, 0.005, 0.05);
     assert!(mid[0] > mid[2] && mid != heat(0.05, 0.005, 0.05));
 }
+
+#[test]
+fn signed_distance_tells_front_from_behind() {
+    // face x = 0 wound so that its normal is +x
+    let a = [0.0, 0.0, 0.0];
+    let (b, c) = ([0.0, 4.0, 0.0], [0.0, 4.0, 3.0]);
+    let m = Mesh::new(vec![[a, b, c]], 0.2);
+    assert!(near(m.signed([0.03, 3.0, 1.0]).unwrap(), 0.03, 1e-12));
+    assert!(near(m.signed([-0.04, 3.0, 1.0]).unwrap(), -0.04, 1e-12));
+    assert!(near(m.distance([-0.04, 3.0, 1.0]).unwrap(), 0.04, 1e-12));
+    // the other winding flips the side
+    let r = Mesh::new(vec![[a, c, b]], 0.2);
+    assert!(r.signed([0.03, 3.0, 1.0]).unwrap() < 0.0);
+    let s = stats(&[0.001, -0.002, 0.03, -0.04, -0.05, f32::NAN], 0.005);
+    assert_eq!((s.n, s.within, s.front, s.behind), (5, 2, 1, 2));
+    assert!(near(s.max, 0.05, 1e-6) && s.mean_signed < 0.0 && s.mean > 0.0);
+    assert_eq!(heat_signed(0.001, 0.005, 0.05), heat(0.001, 0.005, 0.05));
+    assert_eq!(heat_signed(0.03, 0.005, 0.05), heat(0.03, 0.005, 0.05));
+    let blue = heat_signed(-0.03, 0.005, 0.05);
+    assert!(blue[2] > blue[0] && blue != heat_signed(-0.05, 0.005, 0.05), "{blue:?}");
+}

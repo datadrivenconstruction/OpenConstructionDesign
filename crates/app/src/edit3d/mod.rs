@@ -687,6 +687,8 @@ impl Edit3d {
             self.tool == Tool::Box || self.drag.is_some() || crate::mass_tools::capturing(ed);
         view.modelling = self.busy() || plan_route::live(ed);
         let clicked = view.show(ui, scene);
+        // an armed floor pick (Point clouds window) takes the click for a new level
+        let clicked = crate::pointcloud::after_show_3d(ed, view, clicked);
         // push-pull and a click on a shape face come before 3D selection
         let clicked = crate::mass_tools::after_show_3d(ed, view, clicked);
         crate::mass_tools::overlay_3d(ui, ed, view);

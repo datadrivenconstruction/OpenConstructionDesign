@@ -115,5 +115,7 @@
  "cmd.e3d.roof.short": "Dach 3D",
  "e3d.grip.mep_stretch": "Ziehen, um die Leitung entlang ihres letzten Stücks zu verlängern oder zu kürzen. Eine Zahl gibt die Länge des Stücks vor.",
  "e3d.grip.mep_vertex": "Ziehen, um diesen Punkt zu verschieben. Strg hebt ihn an, eine Zahl legt den Abstand fest.",
- "e3d.grip.mep_move": "Ziehen, um die ganze Leitung zu verschieben."
+ "e3d.grip.mep_move": "Ziehen, um die ganze Leitung zu verschieben.",
+ "e3d.snap.cloud": "Scanpunkt",
+ "e3d.snap.cloudface": "Scanfläche"
 }

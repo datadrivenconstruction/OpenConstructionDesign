@@ -7,6 +7,7 @@
 //! the section box are discarded.
 //! Exact NURBS shapes add: nearest on curve, curve midpoint and thirds, tangent and
 //! perpendicular from the start point, surface point and iso-curves.
+//! Point clouds add the scan point under the cursor and the face fitted through the scan there.
 
 use ddc_render::glam::Vec3;
 use ddc_render::pick::ray_aabb;
@@ -40,8 +41,12 @@ pub enum SnapKind {
     /// Exact surface: nearest point on an iso-curve through a knot or quarter parameter.
     Iso,
     GridLine,
+    /// Point cloud: the scan point under the cursor.
+    Cloud,
     /// Exact surface: the point under the cursor.
     Surface,
+    /// Point cloud: where the cursor meets the face fitted through the scan around it.
+    CloudFace,
     Face,
     Plane,
 }
@@ -60,12 +65,17 @@ impl SnapKind {
             SnapKind::Curve => P::Nearest,
             SnapKind::Edge => P::WallAxis,
             SnapKind::GridLine => P::GridAxis,
-            SnapKind::Iso | SnapKind::Surface | SnapKind::Face | SnapKind::Plane => return None,
+            SnapKind::Cloud => P::Nearest,
+            SnapKind::Iso
+            | SnapKind::Surface
+            | SnapKind::CloudFace
+            | SnapKind::Face
+            | SnapKind::Plane => return None,
         })
     }
 }
 
-pub const ALL: [SnapKind; 14] = [
+pub const ALL: [SnapKind; 16] = [
     SnapKind::Vertex,
     SnapKind::Mid,
     SnapKind::Param,
@@ -77,7 +87,9 @@ pub const ALL: [SnapKind; 14] = [
     SnapKind::Edge,
     SnapKind::Iso,
     SnapKind::GridLine,
+    SnapKind::Cloud,
     SnapKind::Surface,
+    SnapKind::CloudFace,
     SnapKind::Face,
     SnapKind::Plane,
 ];
@@ -96,7 +108,9 @@ impl SnapKind {
             SnapKind::Edge => "edge",
             SnapKind::Iso => "iso",
             SnapKind::GridLine => "gridline",
+            SnapKind::Cloud => "cloud",
             SnapKind::Surface => "surface",
+            SnapKind::CloudFace => "cloudface",
             SnapKind::Face => "face",
             SnapKind::Plane => "plane",
         }
@@ -113,7 +127,7 @@ pub struct Mask(pub u16);
 
 impl Default for Mask {
     fn default() -> Self {
-        Mask((1 << ALL.len()) - 1)
+        Mask(((1u32 << ALL.len()) - 1) as u16)
     }
 }
 
@@ -386,6 +400,10 @@ pub fn candidates(bodies: &mut Bodies, scene: &Scene, inp: &Input) -> Vec<Snap> 
         }
     }
 
+    if inp.mask.has(SnapKind::Cloud) || inp.mask.has(SnapKind::CloudFace) {
+        cloud_snaps(inp, &ray, &visible, &mut out);
+    }
+
     if let Some(h) = hits.first() {
         if inp.mask.has(SnapKind::Face) && q.keeps(h.point) {
             out.push(Snap {
@@ -413,6 +431,49 @@ pub fn candidates(bodies: &mut Bodies, scene: &Scene, inp: &Input) -> Vec<Snap> 
     }
     order(&mut out);
     out
+}
+
+/// Snaps on the point clouds: the scan point under the cursor (not behind the model, inside
+/// the section box) and the cursor's point on the face fitted through the scan around it.
+fn cloud_snaps(inp: &Input<'_>, ray: &ddc_render::Ray, visible: &dyn Fn(Vec3) -> bool, out: &mut Vec<Snap>) {
+    let cam = inp.cam;
+    let d = ray.dir.normalize_or(Vec3::NEG_Z);
+    // reach = a + b·t: the capture radius in metres at depth t, from two depths
+    let at = |t: f32| f64::from(cam.m_per_px(ray.origin + d * t) * inp.radius);
+    let (r1, r2) = (at(1.0), at(101.0));
+    let b = ((r2 - r1) / 100.0).max(0.0);
+    let reach = ((r1 - b).max(1e-4), b);
+    let o = ray.origin.to_array().map(f64::from);
+    let dd = d.to_array().map(f64::from);
+    let v3 = |p: [f64; 3]| Vec3::new(p[0] as f32, p[1] as f32, p[2] as f32);
+    let keep = |p: [f64; 3]| visible(v3(p));
+    let Some(p) = crate::pointcloud::ray_pick(o, dd, reach, &keep) else {
+        return;
+    };
+    let pv = v3(p);
+    if inp.mask.has(SnapKind::Cloud) {
+        let px = cam.px_dist(pv, inp.pos);
+        if px <= inp.radius {
+            out.push(Snap { kind: SnapKind::Cloud, p: pv, px, refs: [None, None] });
+        }
+    }
+    if !inp.mask.has(SnapKind::CloudFace) {
+        return;
+    }
+    let rad = (f64::from(cam.m_per_px(pv) * inp.radius) * 2.0).max(0.05);
+    let Some(f) = crate::pointcloud::face_at(p, rad) else {
+        return;
+    };
+    let den = dd[0] * f.n[0] + dd[1] * f.n[1] + dd[2] * f.n[2];
+    if den.abs() < 1e-6 {
+        return;
+    }
+    let t = ((f.c[0] - o[0]) * f.n[0] + (f.c[1] - o[1]) * f.n[1] + (f.c[2] - o[2]) * f.n[2]) / den;
+    let q = v3([o[0] + dd[0] * t, o[1] + dd[1] * t, o[2] + dd[2] * t]);
+    // the cursor meets the plane near the scan it came from, not far along a grazing ray
+    if t > 0.0 && f64::from((q - pv).length()) <= rad * 2.0 && visible(q) {
+        out.push(Snap { kind: SnapKind::CloudFace, p: q, px: 0.0, refs: [None, None] });
+    }
 }
 
 /// Curve point nearest the cursor on screen: best of a uniform sample, then a golden-section
