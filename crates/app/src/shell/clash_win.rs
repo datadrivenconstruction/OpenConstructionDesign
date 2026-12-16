@@ -1371,6 +1371,7 @@ impl EditorApp {
                 1 => Fix::Down,
                 _ => Fix::Sleeve,
             };
+            let block = fix_block(host, w.fix);
             let count = w
                 .items
                 .iter()
