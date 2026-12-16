@@ -515,30 +515,7 @@ pub fn build(brief: &Value) -> Result<(Editor, Report), GenError> {
     if !bad.is_empty() {
         return Err(GenError::Unconfirmed(bad));
     }
-    // the parse, the build and the gates: the full text of what is wrong
-    let built = project_plan::build(&m.spec).map_err(GenError::Spec)?;
-    let _: &ProjectSpec = &built.spec;
-    let summary = project_plan::summary(&built);
-    let mep = ddc_gen::project::route_metrics(&built.project, built.spec.origin);
-    let mut ed = Editor::new_in_memory().map_err(|e| GenError::Spec(e.to_string()))?;
-    ed.reload().map_err(|e| GenError::Spec(e.to_string()))?;
-    let op = PlanOp::Project(ProjectOp { input: m.spec.clone(), level: ed.level, slot0: 0, pid: "P1".into() });
-    let mut slots = std::collections::HashMap::new();
-    let sets = crate::ai::sets::Sets::default();
-    {
-        let mut cx = CompileCx {
-            ed: &mut ed,
-            slots: &mut slots,
-            sets: &sets,
-            gens: &[],
-            rules: &[],
-            declared: Default::default(),
-            skips: vec![],
-        };
-        // the scratch copy is the model: the compiled steps are already written to it
-        compile_one(&mut cx, &op).map_err(|e| GenError::Spec(e.0))?;
-    }
-    let foundation = crate::link::foundation::build(&mut ed, &built.spec, &built.project).map_err(GenError::Spec)?;
+    let (mut ed, summary, mep, foundation) = build_spec(&m.spec)?;
     let mut counts = BTreeMap::new();
     for (k, n) in crate::headless_file::counts(&ed.model) {
         counts.insert(k.to_string(), n);
@@ -558,9 +535,92 @@ pub fn build(brief: &Value) -> Result<(Editor, Report), GenError> {
     Ok((ed, report))
 }
 
+/// A generator spec (`typology`, `floors`, `footprint` ...) built into a model: the editor,
+/// the project summary, the routing metrics and the foundation.
+pub fn build_spec(spec: &Value) -> Result<(Editor, Value, Value, Option<Value>), GenError> {
+    // the parse, the build and the gates: the full text of what is wrong
+    let built = project_plan::build(spec).map_err(GenError::Spec)?;
+    let _: &ProjectSpec = &built.spec;
+    let summary = project_plan::summary(&built);
+    let mep = ddc_gen::project::route_metrics(&built.project, built.spec.origin);
+    let mut ed = Editor::new_in_memory().map_err(|e| GenError::Spec(e.to_string()))?;
+    ed.reload().map_err(|e| GenError::Spec(e.to_string()))?;
+    let op = PlanOp::Project(ProjectOp { input: spec.clone(), level: ed.level, slot0: 0, pid: "P1".into() });
+    let mut slots = std::collections::HashMap::new();
+    let sets = crate::ai::sets::Sets::default();
+    {
+        let mut cx = CompileCx {
+            ed: &mut ed,
+            slots: &mut slots,
+            sets: &sets,
+            gens: &[],
+            rules: &[],
+            declared: Default::default(),
+            skips: vec![],
+        };
+        // the scratch copy is the model: the compiled steps are already written to it
+        compile_one(&mut cx, &op).map_err(|e| GenError::Spec(e.0))?;
+    }
+    let foundation = crate::link::foundation::build(&mut ed, &built.spec, &built.project).map_err(GenError::Spec)?;
+    Ok((ed, summary, mep, foundation))
+}
+
+/// `ddc-app --generate spec.json --out x.ddc [--force]`: a generator spec built and saved with
+/// no window; `None` without `--generate`, else the exit code (0 saved, 2 nothing saved).
+pub fn handle_cli(argv: &[String]) -> Option<i32> {
+    let i = argv.iter().position(|s| s == "--generate")?;
+    let arg = |j: usize| argv.get(j).filter(|s| !s.starts_with("--"));
+    let out = argv.iter().position(|s| s == "--out").and_then(|j| arg(j + 1));
+    let (Some(spec), Some(out)) = (arg(i + 1), out) else {
+        eprintln!("error: --generate <spec.json> --out <model.ddc> [--force]");
+        return Some(2);
+    };
+    match generate_spec_file(Path::new(spec), Path::new(out), argv.iter().any(|s| s == "--force")) {
+        Ok(counts) => {
+            println!("generated {spec} -> {out}: {}", serde_json::to_string(&counts).unwrap_or_default());
+            Some(0)
+        }
+        Err(e) => {
+            eprintln!("error: {e}");
+            Some(2)
+        }
+    }
+}
+
+/// Builds the generator spec in `spec` and saves it as `out`; an existing `out` stays unless `force`.
+pub fn generate_spec_file(spec: &Path, out: &Path, force: bool) -> Result<BTreeMap<String, i64>, String> {
+    if out.exists() && !force {
+        return Err(format!("{} exists: pass --force to replace it", out.display()));
+    }
+    let text = std::fs::read_to_string(spec).map_err(|e| format!("{}: {e}", spec.display()))?;
+    let v: Value = serde_json::from_str(&text).map_err(|e| format!("{}: {e}", spec.display()))?;
+    let (mut ed, ..) = build_spec(&v).map_err(|e| e.to_string())?;
+    if force && out.exists() {
+        std::fs::remove_file(out).map_err(|e| format!("{}: {e}", out.display()))?;
+    }
+    ed.save_project_as(out).map_err(|e| format!("{}: {e}", out.display()))?;
+    Ok(crate::headless_file::counts(&ed.model).into_iter().map(|(k, n)| (k.to_string(), n)).collect())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn generate_flag_builds_a_spec_into_a_file() {
+        let v = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(handle_cli(&v(&["ddc-app", "--open-project", "x.ddc"])), None);
+        assert_eq!(handle_cli(&v(&["ddc-app", "--generate", "spec.json"])), Some(2), "no --out");
+        let dir = std::env::temp_dir().join(format!("ddc_gen_flag_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (spec, out) = (dir.join("spec.json"), dir.join("x.ddc"));
+        std::fs::write(&spec, r#"{"typology": "house", "floors": 1}"#).unwrap();
+        let n = generate_spec_file(&spec, &out, false).unwrap();
+        assert!(out.exists() && n.get("wall").copied().unwrap_or(0) > 0, "{n:?}");
+        assert!(generate_spec_file(&spec, &out, false).unwrap_err().contains("--force"));
+        assert!(generate_spec_file(&spec, &out, true).is_ok());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     fn brief() -> Value {
         json!({

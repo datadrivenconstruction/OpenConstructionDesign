@@ -71,13 +71,17 @@ Video and frames (rendered offscreen with --screenshot; --ui-shot needs no other
                         section (from 1) or an elevation (N, S, E, W or a number)
   --size WxH            frame size; --scale F interface scale; --lang CODE and --theme
                         light|dark pick language and theme of the interface in the frame
-  --reveal all|calendar build-up of the open project: all adds every element, scripted
-                        parts included, in build order from the bottom up; calendar
+  --reveal all|calendar build-up of the open project: all adds every element of every
+                        level (networks, columns and roofs too), scripted parts included,
+                        in build order from the bottom up; calendar
                         follows the phase dates; needs --reveal-out
   --reveal-out <dir|show.mp4>  write the build-up as frame_0000.png, frame_0001.png ... in
                         a folder, or encode a .mp4, .webm, .mov or .gif (needs ffmpeg on
                         the PATH; without it the frames stay and the command is printed).
                         Renders without a window
+  --hide-cat LIST       with --reveal-out: categories left out, comma list of table names
+                        (wall, slab, col, beam, roof, curtain_wall, comp, mep_run) or the
+                        networks pipe, duct, tray, conduit, mep; e.g. --hide-cat pipe,duct
   --reveal-fps N        frames per second of the build-up, 1..=120 (default 30)
   --badge auto|TEXT     plate over the 3D frames of --reveal-out and --ui-shot: auto shows
                         model, time, tokens and cost of the project's AI journal
@@ -93,6 +97,8 @@ Video and frames (rendered offscreen with --screenshot; --ui-shot needs no other
                         once around it, follow frames each step
   --reveal-aa N          renders averaged per frame (1..64, default 8; 1 is off): smooth edges and
                         steady shadows in video
+  --generate <spec.json> --out <x.ddc> [--force]   build a generator spec into a project file
+                        with no window (as `ddc gen`, but from a spec, not a brief)
   --ui-shot <script.txt> the whole editor interface offscreen, driven by a script of taps,
                         keys and commands; every shot line writes a PNG
   Put the frames in a video with any encoder, for example

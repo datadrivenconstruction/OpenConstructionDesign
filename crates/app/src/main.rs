@@ -383,6 +383,9 @@ fn main() -> Result<(), String> {
     if let Some(code) = ddc_app::os_assoc::handle_cli(&argv) {
         std::process::exit(code);
     }
+    if let Some(code) = ddc_app::link::gen::handle_cli(&argv) {
+        std::process::exit(code);
+    }
     let reveal_motion = ddc_app::reveal::motion_arg(&argv)?;
     let reveal_boot = ddc_app::reveal::boot_arg(&argv)?;
     ddc_app::start::link_all();
@@ -1242,7 +1245,7 @@ fn screenshot(a: &Args, out: &str, log: &mut StartupLog) -> Result<(), String> {
             .and_then(|(cam, span)| {
                 let samples = ddc_app::reveal::samples_arg(&argv)?;
                 ddc_app::reveal::order_arg(&argv).and_then(|order| {
-                    ddc_app::reveal::export_cli(&mut app, &a.reveal, std::path::Path::new(dir), a.reveal_fps, a.size, a.reveal_frame, span, cam, order, samples)
+                    ddc_app::reveal::hide_cat_arg(&argv).and_then(|hide| ddc_app::reveal::export_cli(&mut app, &a.reveal, std::path::Path::new(dir), a.reveal_fps, a.size, a.reveal_frame, span, cam, order, samples, &hide))
                 })
             })
             .unwrap_or_else(|e| {

@@ -312,6 +312,9 @@ pub struct Cache {
     slot_epoch: u64,
     /// (part mesh, drawn tag) to the part with that tag: the base Arc is held so its address stays its own.
     retagged: HashMap<(usize, u32), (Arc<SceneMesh>, Arc<SceneMesh>)>,
+    /// Every level's parts get their own number, not only the active level's (a headless
+    /// build-up animates them all).
+    pub key_all: bool,
     /// provider -> its fingerprints at this cache's last build.
     seen: HashMap<&'static str, Seen>,
 }
@@ -427,6 +430,15 @@ pub fn compose(ed: &mut Editor) -> (Scene, Vec<Target>) {
     out
 }
 
+/// Scene of all levels with every part numbered (`EXT_BASE + k` maps to `targets[k]` on any level).
+pub fn compose_keyed(ed: &mut Editor) -> (Scene, Vec<Target>) {
+    let live = std::mem::take(&mut ed.big.instanced_meshes);
+    let mut c = Cache { key_all: true, ..Cache::default() };
+    let out = compose_with(ed, &mut c);
+    ed.big.instanced_meshes = live;
+    out
+}
+
 /// Scene of all levels plus the active level's part targets (element `EXT_BASE + k` maps to `targets[k]`).
 pub fn compose_with(ed: &mut Editor, c: &mut Cache) -> (Scene, Vec<Target>) {
     // roofs, columns, beams, ceilings and meshes are drawn by the providers below, not by the editor scene;
@@ -500,14 +512,14 @@ pub fn compose_with(ed: &mut Editor, c: &mut Cache) -> (Scene, Vec<Target>) {
             let (plain, inst) = p.parts_inst(ed, lv);
             let mut iv = Vec::with_capacity(inst.len());
             for q in inst {
-                let element = if lv == cur { slot(c, q.target) } else { OTHER_LEVEL };
+                let element = if lv == cur || c.key_all { slot(c, q.target) } else { OTHER_LEVEL };
                 c.at.insert((k, q.target.id), lv);
                 iv.push((q, element));
             }
             c.insts.insert((k, lv), iv);
             for p in plain.into_iter().filter(|q| !q.is_empty()) {
                 let target = p.target;
-                let element = if lv == cur {
+                let element = if lv == cur || c.key_all {
                     slot(c, target)
                 } else {
                     OTHER_LEVEL
@@ -1106,6 +1118,49 @@ mod tests {
             "the click goes to the roof's level and selects the roof"
         );
         assert!(c.other_level_part(up, &r).is_none(), "a cache of another level answers nothing");
+    }
+
+    #[test]
+    fn keyed_compose_numbers_the_parts_of_every_level() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let lv = ed.level;
+        let up = ed.model.add_level("L2", 3.0).unwrap();
+        ed.reload().unwrap();
+        let a = column(&mut ed, lv, (0.0, 0.0));
+        let b = column(&mut ed, up, (5.0, 0.0));
+        let (sc, ts) = compose_keyed(&mut ed);
+        for id in [a, b] {
+            let k = ts.iter().position(|t| *t == Target::new(Cat::Column, id)).expect("keyed") as u32;
+            assert!(sc.meshes.iter().any(|m| m.element == EXT_BASE + k), "column {id}");
+        }
+        assert!(!sc.meshes.iter().any(|m| m.element == OTHER_LEVEL && ddc_render::style::base_tag(m.tag) == TAG_MEMBER));
+    }
+
+    #[test]
+    fn headless_reveal_keys_every_level_and_hides_pipes() {
+        use ddc_geom::mep::{Domain, Section, Shape, SystemKind};
+        let mut ed = Editor::new_in_memory().unwrap();
+        let lv = ed.level;
+        let up = ed.model.add_level("L2", 3.0).unwrap();
+        ed.reload().unwrap();
+        let a = column(&mut ed, lv, (0.0, 0.0));
+        let b = column(&mut ed, up, (5.0, 0.0));
+        let sys = ed.model.add_mep_system("Supply", SystemKind::SupplyAir).unwrap();
+        let run = |ed: &mut Editor, d: Domain, y: f64| {
+            let sec = Section::new(d, Shape::Round { d: 0.1 });
+            ed.model.add_mep_run(&ddc_model::RunSpec::new(sys, up, sec, vec![(0., y, 5.), (4., y, 5.)])).unwrap()
+        };
+        let pipe = run(&mut ed, Domain::Pipe, 1.0);
+        let duct = run(&mut ed, Domain::Duct, 2.0);
+        ed.reload().unwrap();
+        let has = |keys: &[Option<ddc_model::ElKey>], t: &str, id: i64| keys.iter().any(|k| *k == Some((t.to_string(), id)));
+        let (_, keys) = crate::reveal::keyed_scene(&mut ed, &[]);
+        assert!(has(&keys, "col", a) && has(&keys, "col", b), "{keys:?}");
+        assert!(has(&keys, "mep_run", pipe) && has(&keys, "mep_run", duct), "{keys:?}");
+        let hide = crate::reveal::hide_cat_arg(&["--hide-cat".to_string(), "pipe".to_string()]).unwrap();
+        let (_, keys) = crate::reveal::keyed_scene(&mut ed, &hide);
+        assert!(!has(&keys, "mep_run", pipe) && has(&keys, "mep_run", duct), "{keys:?}");
+        assert!(crate::reveal::hide_cat_arg(&["--hide-cat".to_string()]).is_err());
     }
 
     #[test]

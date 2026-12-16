@@ -1118,6 +1118,74 @@ pub fn frame_file(i: u32) -> String {
     format!("frame_{i:04}.png")
 }
 
+/// `--hide-cat pipe,duct`: categories left out of the headless 3D: table names (wall, slab,
+/// col, beam, roof, curtain_wall, comp, mep_run ...) or the networks pipe, duct, tray, conduit, mep.
+pub fn hide_cat_arg(argv: &[String]) -> Result<Vec<String>, String> {
+    let Some(i) = argv.iter().position(|s| s == "--hide-cat") else { return Ok(vec![]) };
+    let list = argv
+        .get(i + 1)
+        .filter(|s| !s.starts_with("--"))
+        .ok_or("--hide-cat: expected a comma list of categories, for example pipe,duct")?;
+    let alias = |c: &str| match c {
+        "column" | "columns" => "col".to_string(),
+        "curtain" => "curtain_wall".to_string(),
+        "pipes" | "ducts" | "walls" | "slabs" | "beams" | "roofs" => c.trim_end_matches('s').to_string(),
+        c => c.to_string(),
+    };
+    Ok(list.split(',').map(|c| alias(&c.trim().to_ascii_lowercase())).filter(|c| !c.is_empty()).collect())
+}
+
+/// Whether `--hide-cat` leaves element `k` out.
+pub fn hidden_cat(m: &ddc_model::Model, hide: &[String], k: &ElKey) -> bool {
+    use ddc_geom::mep::Domain;
+    if hide.iter().any(|h| *h == k.0) {
+        return true;
+    }
+    if k.0 != "mep_run" || hide.is_empty() {
+        return false;
+    }
+    let Ok(r) = m.mep_run(k.1) else { return false };
+    let d = match r.section.domain {
+        Domain::Duct => "duct",
+        Domain::Pipe => "pipe",
+        Domain::CableTray => "tray",
+        Domain::Conduit => "conduit",
+    };
+    hide.iter().any(|h| h == d || h == "mep")
+}
+
+/// The all-levels 3D scene (every level, networks, columns, roofs) with every element keyed by
+/// its model row, `hide` categories left out: what a headless build-up shows and animates.
+pub fn keyed_scene(ed: &mut crate::editor::Editor, hide: &[String]) -> (ddc_render::Scene, Vec<Option<ElKey>>) {
+    use crate::scene_ids::{EXT_BASE, EXT_END};
+    let (sc, targets) = crate::edit3d::scene3d::compose_keyed(ed);
+    let ed: &crate::editor::Editor = ed;
+    let key_of = |e: u32| -> Option<ElKey> {
+        if (EXT_BASE..=EXT_END).contains(&e) {
+            let t = targets.get((e - EXT_BASE) as usize)?;
+            return crate::phase_ui::sel_ref(t.sel()?).map(|(t, i)| (t.to_string(), i));
+        }
+        editor_key(ed, e)
+    };
+    let keys: std::collections::HashMap<u32, Option<ElKey>> =
+        sc.meshes.iter().map(|m| (m.element, key_of(m.element))).collect();
+    let meshes: Vec<ddc_render::SceneMesh> = sc
+        .meshes
+        .iter()
+        .filter(|m| !keys[&m.element].as_ref().is_some_and(|k| hidden_cat(&ed.model, hide, k)))
+        .map(|m| (**m).clone())
+        .collect();
+    let mut s = ddc_render::Scene::new(meshes);
+    s.cats = sc.cats.clone();
+    s.focus = sc.focus;
+    let (s, map) = packed(&s);
+    let mut by_packed: Vec<Option<ElKey>> = vec![None; map.len()];
+    for (old, new) in &map {
+        by_packed[*new as usize - 1] = keys.get(old).cloned().flatten();
+    }
+    (s, by_packed)
+}
+
 /// `--reveal all|calendar --reveal-out DIR|FILE.mp4`: windowless reveal of the open model. `all`
 /// builds every element of the scene, scripted parts included, bottom to top in build order;
 /// `calendar` goes by stages. A video path encodes the frames (`encode`). The AI plan needs a
@@ -1135,17 +1203,14 @@ pub fn export_cli(
     cam_mode: CamMode,
     order: Order,
     samples: u32,
+    hide: &[String],
 ) -> Result<Exported, String> {
-    let (scene, map) = packed(&with_materials(&a.ed, a.ed.scene()));
-    let old: Vec<u32> = map.keys().copied().collect();
-    let els = {
-        let ed = &a.ed;
-        scene_elements(&scene, &|e| old.get((e as usize).checked_sub(1)?).and_then(|o| editor_key(ed, *o)))
-    };
+    let (scene, keys) = keyed_scene(&mut a.ed, hide);
+    let key_of = |e: u32| keys.get((e as usize).checked_sub(1)?).cloned().flatten();
+    let els = scene_elements(&scene, &key_of);
     crate::video_badge::fill_auto(&a.ed.model, els.len());
     let range: std::collections::HashMap<ElKey, (u32, u32)> = els.iter().map(|(k, r, _)| (k.clone(), *r)).collect();
     let low: std::collections::HashMap<ElKey, f32> = els.iter().map(|(k, _, z)| (k.clone(), *z)).collect();
-    let refs = scene_refs(a);
     let b: Vec<Vec<Step>> = match mode {
         "calendar" => {
             let idx = a.ed.model.phase_index().map_err(|e| e.to_string())?;
@@ -1158,8 +1223,7 @@ pub fn export_cli(
             match order {
                 Order::Creation => b,
                 Order::Zones => {
-                    let ed = &a.ed;
-                    let c = plan_centres(&scene, &|e| old.get((e as usize).checked_sub(1)?).and_then(|o| editor_key(ed, *o)));
+                    let c = plan_centres(&scene, &key_of);
                     zones(b, &|k| c.get(k).copied())
                 }
             }
@@ -1170,9 +1234,7 @@ pub fn export_cli(
             ))
         }
     };
-    let resolve = |k: &ElKey| {
-        range.get(k).copied().or_else(|| refs.get(k).and_then(|s| a.ed.element_range(*s)).and_then(|r| packed_range(&map, r)))
-    };
+    let resolve = |k: &ElKey| range.get(k).copied();
     let mut tl = timeline(&b, &resolve);
     tl = apply_motion(tl, a, a.reveal_motion);
     let tl = retime(&tl, fps);
