@@ -348,3 +348,56 @@ fn the_clash_message_names_both_elements_in_every_language() {
         assert!(t.contains("Wall 7") && t.contains("Beam 9") && !t.contains('{'), "{lang:?}: {t}");
     }
 }
+
+/// Wall at x = 3 and three cold-water pipes through it.
+fn cold_water_through_a_wall() -> Editor {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let level = ed.level;
+    add_wall(&mut ed, level, (3.0, -5.0), (3.0, 5.0));
+    let cw = ed.model.add_mep_system("CW", ddc_model::SystemKind::ColdWater).unwrap();
+    for y in [-2.0, 0.0, 2.0] {
+        let pts = vec![(0.0, y, 1.0), (8.0, y, 1.0)];
+        let spec =
+            ddc_model::RunSpec::pipe(cw, level, ddc_model::PipeMaterial::Steel, 50, pts).unwrap();
+        ed.model.add_mep_run(&spec).unwrap();
+    }
+    ed.reload().unwrap();
+    ed
+}
+
+#[test]
+fn all_crossings_like_one_finding_are_previewed_then_one_plan_item() {
+    let mut ed = cold_water_through_a_wall();
+    let provider = ScriptedProvider::new(script(vec![
+        tool("run_checks", json!({"rules": ["clashes"]})),
+        tool("apply_fix", json!({"findings": ["f1"], "all_like": true, "preview": true})),
+        tool("apply_fix", json!({"findings": ["f1"], "all_like": true})),
+    ]));
+    let mut s = start(&mut ed, cfg(provider.clone()));
+    turn(&mut s, &mut ed, "open every cold water crossing through the walls", Mode::Propose);
+    let results = tool_results(&provider);
+    assert!(results.iter().all(|r| !r.1), "{results:?}");
+    let pre = parsed(&results[1].0);
+    assert_eq!((pre["found"].clone(), pre["fixable"].clone()), (json!(3), json!(3)), "{pre}");
+    assert!(pre["group"].as_str().unwrap().contains("CW"), "{pre}");
+    assert_eq!(plan_of(&s).items.len(), 1, "one item for the whole group");
+    assert_eq!(count(&ed.model, "opening"), 0, "the fix waits for Apply");
+    apply_and_check(&mut s, &mut ed);
+    assert_eq!(count(&ed.model, "opening"), 3);
+    let left = ddc_model::checks::run_all(&ed.model, Some(&["clashes"]), &CheckScope::All, 50).unwrap();
+    assert!(left.is_empty(), "{left:?}");
+}
+
+#[test]
+fn all_like_refuses_a_finding_that_is_not_a_clash() {
+    let (mut ed, _) = model();
+    let provider = ScriptedProvider::new(script(vec![
+        tool("run_checks", json!({"rules": ["test.narrow_door"]})),
+        tool("apply_fix", json!({"findings": ["f1"], "all_like": true})),
+    ]));
+    let mut s = start(&mut ed, with_rules(cfg(provider.clone()), vec![&NARROW]));
+    turn(&mut s, &mut ed, "fix all like this", Mode::Propose);
+    let (text, err) = tool_results(&provider).remove(1);
+    assert!(err && text.contains("clash findings only"), "{text}");
+    assert!(s.plan().is_none());
+}

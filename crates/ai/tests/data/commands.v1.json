@@ -9317,12 +9317,29 @@
       "input": {
         "additionalProperties": false,
         "properties": {
+          "all_like": {
+            "description": "true: the one clash finding given stands for its group, the same system crossing the same element type (all CW pipes through W200 walls), and every crossing of that group is fixed by one plan item, one undo step; call with preview first",
+            "type": "boolean"
+          },
           "findings": {
             "description": "Finding references returned by run_checks",
             "items": {
               "type": "string"
             },
             "type": "array"
+          },
+          "mode": {
+            "description": "With all_like: sleeve (opening in a wall or slab; the default when one side is a wall or slab), jog_up or jog_down (the run with the smaller section jogs past the other at each crossing; the default for two runs is jog_up)",
+            "enum": [
+              "sleeve",
+              "jog_up",
+              "jog_down"
+            ],
+            "type": "string"
+          },
+          "preview": {
+            "description": "With all_like: only count found, fixable and skipped crossings with reasons; nothing is planned",
+            "type": "boolean"
           }
         },
         "required": [
@@ -9386,10 +9403,10 @@
           }
         ]
       },
-      "summary": "Plan: apply the fixes of check findings.",
+      "summary": "Plan: apply the fixes of check findings; all_like fixes a whole group of repeated clashes at once.",
       "surface": "all",
       "text": "api.cmd.apply_fix",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": true,

@@ -1872,6 +1872,9 @@ fn discard_option(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
 
 fn apply_fix(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let ids = a["findings"].as_array().ok_or("findings must be a list")?;
+    if a["all_like"].as_bool() == Some(true) {
+        return apply_fix_like(c, a, ids, cx);
+    }
     let mut done = vec![];
     let mut failed: Vec<(&str, CmdError)> = vec![];
     for v in ids {
@@ -1907,6 +1910,80 @@ fn apply_fix(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let mut o = Out::new(c.max_chars);
     o.list("items", &done);
     o.list("failed", &failed);
+    Ok(o.finish().into())
+}
+
+/// Gap around runs of a bulk clash fix, as the `clashes` rule's own fixes.
+const BULK_GAP: f64 = 0.05;
+/// Reasons listed per skipped crossing; the rest are counted.
+const BULK_REASONS: usize = 10;
+
+/// One finding stands for its group (same system x same element type): every crossing of the
+/// group becomes one plan item, one undo step; `preview` only counts.
+fn apply_fix_like(c: &mut Core, a: &J, ids: &[J], cx: &CallCx<'_>) -> Result<Done, String> {
+    let [v] = ids else {
+        return Err(CmdError::wire(ErrorCode::InvalidArgs, "all_like takes exactly one finding"));
+    };
+    let id = v.as_str().ok_or("findings must be text")?;
+    let f = c.findings.get(id).cloned().ok_or_else(|| {
+        CmdError::wire(ErrorCode::NotFound, format!("finding {}: unknown finding: call run_checks", fmt::text(id)))
+    })?;
+    let ([ea, eb], "clashes") = (f.elements.as_slice(), f.rule.as_str()) else {
+        return Err(CmdError::wire(ErrorCode::InvalidArgs, "all_like works for clash findings only"));
+    };
+    let m = &c.ed.model;
+    let (ka, kb) = (m.clash_key_of(ea).map_err(|e| e.to_string())?, m.clash_key_of(eb).map_err(|e| e.to_string())?);
+    let key = m.clash_group_key(&ka, &kb).map_err(|e| e.to_string())?;
+    let host = [&key.a.cat, &key.b.cat].iter().any(|c| *c == "wall" || *c == "slab");
+    let mode = match a["mode"].as_str() {
+        Some(t) => ddc_model::BulkMode::parse(t).ok_or("mode must be sleeve, jog_up or jog_down")?,
+        None if host => ddc_model::BulkMode::Sleeve,
+        None => ddc_model::BulkMode::JogUp,
+    };
+    let side = |s: &ddc_model::GroupSide| -> String {
+        match m.clash_side_name(s).ok().flatten() {
+            Some(n) => format!("{} {}", s.cat, fmt::text(&n)),
+            None => s.cat.clone(),
+        }
+    };
+    let group = format!("{} x {}", side(&key.a), side(&key.b));
+    let r = m.clash_bulk_preview(&key, mode, BULK_GAP).map_err(|e| e.to_string())?;
+    let skipped: Vec<J> = r
+        .skipped
+        .iter()
+        .take(BULK_REASONS)
+        .map(|(x, y, why)| json!({"a": format!("{} {}", x.0, x.1), "b": format!("{} {}", y.0, y.1), "why": fmt::text(why)}))
+        .collect();
+    let mut o = Out::new(c.max_chars);
+    o.put("group", &json!(group));
+    o.put("found", &json!(r.found));
+    o.put("fixable", &json!(r.fixed));
+    o.put("skipped", &json!(r.skipped.len()));
+    o.list("reasons", &skipped);
+    if a["preview"].as_bool() == Some(true) {
+        o.put("status", &json!("preview: nothing changed"));
+        return Ok(o.finish().into());
+    }
+    if r.fixed == 0 {
+        let why = r.skipped.first().map_or("no crossings left".to_string(), |s| s.2.clone());
+        return Err(CmdError::wire(ErrorCode::NoEffect, format!("{group}: nothing to fix: {}", fmt::text(&why))));
+    }
+    let mut elements: Vec<ddc_model::ElKey> = vec![];
+    for h in m.clash_group_hits(&key).map_err(|e| e.to_string())? {
+        for k in [h.a, h.b] {
+            let k = ddc_model::clash_model_key(&k);
+            if !elements.contains(&k) {
+                elements.push(k);
+            }
+        }
+    }
+    let fix = ddc_model::checks::Fix::Clash(ddc_model::ClashFix::Bulk { key, mode, gap: BULK_GAP });
+    let op = PlanOp::Fix(FindingRef { id: id.to_string(), rule: "clash_bulk".into(), key: group.clone(), elements, fix });
+    let title = fmt::text(&format!("{group}: {} of {}", r.fixed, r.found));
+    let (item, counts) = c.add_item(title, why_of(a), op, cx.actor).map_err(|e| e.to_string())?;
+    o.put("item", &json!(item));
+    o.put("created", &json!(counts.0));
+    o.put("changed", &json!(counts.1));
     Ok(o.finish().into())
 }
 
