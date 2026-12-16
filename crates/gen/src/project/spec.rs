@@ -736,9 +736,23 @@ pub fn parse_spec_with(v: &J, pg: Option<&Programme>) -> Result<ProjectSpec, Spe
         rd.notes.push("features: a free-form envelope asked, so design.shell is on".into());
     }
     let basements = rd.int("basements", &v["basements"], 0, 0, max_basements());
-    let mut plate = if super::footprint::asks_plate(&v["footprint"]) {
+    // a twist, taper or levels on a plain width x depth footprint: that box is the plate
+    let plated: std::borrow::Cow<J> = {
+        let wants = ["twist", "taper", "levels"].iter().any(|k| !v["design"][*k].is_null());
+        let fp = &v["footprint"];
+        match fp["width"].as_f64() {
+            Some(w) if wants && !super::footprint::asks_plate(fp) => {
+                let mut x = v.clone();
+                x["footprint"] = serde_json::json!({"shape": "rectangle", "width": w, "depth": fp["depth"].as_f64().unwrap_or(w)});
+                rd.notes.push("design.twist/taper/levels: footprint.shape is rectangle from footprint.width and depth".into());
+                std::borrow::Cow::Owned(x)
+            }
+            _ => std::borrow::Cow::Borrowed(v),
+        }
+    };
+    let mut plate = if super::footprint::asks_plate(&plated["footprint"]) {
         let mut found = vec![];
-        let p = super::footprint::read(v, floors, &mut found);
+        let p = super::footprint::read(&plated, floors, &mut found);
         for (path, msg) in found {
             rd.bad(&path, msg);
         }
@@ -752,7 +766,10 @@ pub fn parse_spec_with(v: &J, pg: Option<&Programme>) -> Result<ProjectSpec, Spe
     } else {
         for key in ["twist", "taper", "levels"] {
             if !v["design"][key].is_null() {
-                rd.bad(&format!("design.{key}"), "needs footprint.polygon, footprint.shape or footprint.plot");
+                rd.bad(
+                    &format!("design.{key}"),
+                    "needs a plate: add \"footprint\": {\"shape\": \"rectangle\", \"width\": 40, \"depth\": 30} (or footprint.polygon or footprint.plot)",
+                );
             }
         }
         None

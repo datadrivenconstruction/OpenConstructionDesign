@@ -275,3 +275,27 @@ fn bad_plates_name_the_fix() {
     let e = parse_spec(&json!({"typology": "office", "design": {"twist": 2}})).unwrap_err().to_string();
     assert!(e.contains("design.twist"), "{e}");
 }
+
+/// A twist on a plain width x depth footprint builds on that box as its plate; with no size at
+/// all the refusal names the footprint to add.
+#[test]
+fn a_twist_on_a_plain_footprint_takes_it_as_the_plate() {
+    let s = parse_spec(&json!({"typology": "office", "floors": 6, "footprint": {"width": 48, "depth": 48}, "design": {"twist": 2}}))
+        .unwrap();
+    let pl = s.plate.as_ref().expect("plate from width x depth");
+    assert_eq!(pl.twist, 2.0);
+    assert!(s.notes.iter().any(|n| n.contains("footprint.shape")), "{:?}", s.notes);
+    let e = parse_spec(&json!({"typology": "office", "design": {"twist": 2}})).unwrap_err().to_string();
+    assert!(e.contains("\"shape\": \"rectangle\""), "{e}");
+}
+
+/// A program too long for the plate's facade is refused with the count this floor holds and
+/// the facade the rest needs, so the caller retries with numbers.
+#[test]
+fn a_program_that_does_not_fit_names_what_fits() {
+    let s = parse_spec(&json!({"typology": "office", "floors": 2, "footprint": {"shape": "rectangle", "width": 30, "depth": 24},
+        "rooms": [{"kind": "office", "area": 140, "count": 8}]}))
+    .unwrap();
+    let e = build_project(&s).unwrap_err().to_string();
+    assert!(e.contains("this floor holds") && e.contains("m of facade"), "{e}");
+}

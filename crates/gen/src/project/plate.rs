@@ -1115,6 +1115,7 @@ fn plan_floor_with(
     }
     let mut pl = Planner { spec, plan: FloorPlan::default(), next_apt };
     let mut lps: Vec<Lp> = rbs.iter().map(|rb| Lp::with_runs(rb, d, df, tight)).collect();
+    let asked = items.iter().filter(|i| !matches!(i, Item::Entrance)).count();
     let mut queue: std::collections::VecDeque<Item> = items.into();
     let es = core.and_then(|c| c.end.as_ref());
     let rings = lps.len();
@@ -1237,12 +1238,17 @@ fn plan_floor_with(
         };
         let used: f64 = pl.plan.zones.iter().map(|z| lps[z.ring].area(z.strip, z.t0, z.t1)).sum();
         let bands: f64 = lps.iter().map(|lp| lp.area(Strip::Full, 0.0, lp.p())).sum();
-        let left = queue.len();
+        let left = queue.iter().filter(|i| !matches!(i, Item::Entrance)).count();
+        let left_area: f64 = queue.iter().map(|i| if let Item::Room(r) = i { r.area * r.count.max(1) as f64 } else { 0.0 }).sum();
+        let fit = asked.saturating_sub(left);
         let facade: f64 = rbs.iter().map(|r| r.perimeter).sum();
+        // numbers the caller can retry with: what this floor holds, and the facade the rest would need
+        let need = if used > 0.0 { facade * (used + left_area) / used } else { 0.0 };
         return Err(infeasible(format!(
             "floor {}: {left} rooms or apartments of the program do not fit along {facade:.1} m of \
              facade (first left: {first}; the room bands hold {bands:.0} m2, {used:.0} m2 laid out): \
-             enlarge the footprint, add floors or shrink the program",
+             this floor holds {fit} of the {asked} asked, so keep at most {fit} on it, or give about \
+             {need:.0} m of facade (enlarge the footprint), or add floors",
             k + 1
         )));
     }
