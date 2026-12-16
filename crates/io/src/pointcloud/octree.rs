@@ -180,6 +180,28 @@ impl Octree {
     /// Nodes to draw for a camera at `eye` (local coordinates): coarse first, then the nodes that
     /// look biggest (size / distance), until `budget` points. Nodes outside `clip` are skipped.
     pub fn select(&self, eye: [f32; 3], budget: usize, clip: Option<&Aabb>) -> Selection {
+        self.pick(None, eye, budget, clip)
+    }
+
+    /// As `select`, but a node partly inside `clip` is charged only its points inside, so the
+    /// budget goes to points that are drawn. `points` then counts drawn points.
+    pub fn select_clipped(
+        &self,
+        pts: &[[f32; 3]],
+        eye: [f32; 3],
+        budget: usize,
+        clip: Option<&Aabb>,
+    ) -> Selection {
+        self.pick(Some(pts), eye, budget, clip)
+    }
+
+    fn pick(
+        &self,
+        pts: Option<&[[f32; 3]]>,
+        eye: [f32; 3],
+        budget: usize,
+        clip: Option<&Aabb>,
+    ) -> Selection {
         let mut sel = Selection::default();
         if self.nodes.is_empty() {
             return sel;
@@ -188,20 +210,39 @@ impl Octree {
         heap.push(Pri(f32::INFINITY, 0));
         while let Some(Pri(_, id)) = heap.pop() {
             let n = &self.nodes[id as usize];
+            let mut partial = None;
             if let Some(c) = clip {
                 if !n.bounds.intersects(c) {
                     continue;
                 }
                 if !n.bounds.inside(c) {
                     sel.clip_points = true;
+                    partial = pts.map(|p| (p, c));
                 }
             }
             let left = budget - sel.points;
             if left == 0 {
                 break;
             }
-            let k = (n.len as usize).min(left);
-            sel.points += k;
+            let k = match partial {
+                Some((p, c)) => {
+                    let (mut inside, mut k) = (0usize, 0usize);
+                    for &i in self.points_of(id) {
+                        if inside == left {
+                            break;
+                        }
+                        k += 1;
+                        inside += c.contains(p[i as usize]) as usize;
+                    }
+                    sel.points += inside;
+                    k
+                }
+                None => {
+                    let k = (n.len as usize).min(left);
+                    sel.points += k;
+                    k
+                }
+            };
             sel.nodes.push(id);
             sel.take.push(k as u32);
             if k < n.len as usize {

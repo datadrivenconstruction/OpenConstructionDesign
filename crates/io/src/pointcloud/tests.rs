@@ -391,3 +391,25 @@ fn a_budget_inside_one_node_takes_an_even_part_of_it() {
     let far = vis.iter().filter(|&&i| pts[i as usize][0] > 2.0).count();
     assert!(far > 200, "{far}");
 }
+
+#[test]
+fn a_clipped_budget_is_spent_on_points_inside_the_box() {
+    let pts = grid(40);
+    let t = Octree::build(&pts, 4096);
+    // a thin band: every node crosses it, few points lie in it
+    let band = Aabb {
+        min: [0.0, 0.0, 0.9],
+        max: [4.0, 4.0, 1.0],
+    };
+    let inside = pts.iter().filter(|p| band.contains(**p)).count();
+    let budget = inside / 2;
+    let s = t.select_clipped(&pts, [2.0, 2.0, 5.0], budget, Some(&band));
+    let drawn = t.visible(&s, &pts, Some(&band)).count();
+    assert_eq!(drawn, s.points);
+    assert_eq!(s.points, budget, "the whole budget is drawn");
+    let all = t.select_clipped(&pts, [2.0, 2.0, 5.0], usize::MAX, Some(&band));
+    assert_eq!(t.visible(&all, &pts, Some(&band)).count(), inside);
+    // the node-level selection charges cut points too and draws fewer
+    let coarse = t.select([2.0, 2.0, 5.0], budget, Some(&band));
+    assert!(t.visible(&coarse, &pts, Some(&band)).count() < budget);
+}

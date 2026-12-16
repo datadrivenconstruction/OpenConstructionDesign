@@ -38,7 +38,8 @@ fn ten_million_points_build_and_select_in_time() {
         min: [0.0, 0.0, 1.0],
         max: [30.0, 20.0, 1.3],
     };
-    let cut = tree.select([15.0, 10.0, 1.6], 2_000_000, Some(&bx));
+    let cut = tree.select_clipped(&pts, [15.0, 10.0, 1.6], 2_000_000, Some(&bx));
+    let drawn = tree.visible(&cut, &pts, Some(&bx)).count();
     eprintln!(
         "pointcloud 10M: build {:.2} s, {} nodes; select {:.3} ms, {} nodes, {} points; clipped {} points",
         build.as_secs_f64(),
@@ -53,7 +54,9 @@ fn ten_million_points_build_and_select_in_time() {
         "{}",
         sel.points
     );
-    assert!(cut.points < sel.points);
+    // the budget goes to points inside the box: every charged point is drawn
+    assert_eq!(drawn, cut.points);
+    assert!(cut.points < sel.points, "{} of {}", cut.points, sel.points);
     assert!(pick.as_millis() < 200, "select {pick:?}");
     assert!(build.as_secs() < 240, "build {build:?}");
 }

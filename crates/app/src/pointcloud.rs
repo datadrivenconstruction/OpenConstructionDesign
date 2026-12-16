@@ -200,7 +200,7 @@ pub fn select_points(
         let o = d.cloud.origin;
         let eye_l = to_local(r, o, [eye[0] as f64, eye[1] as f64, eye[2] as f64]);
         let clip_l = clip.map(|b| local_box(r, o, b));
-        let sel = d.tree.select(eye_l, share, clip_l.as_ref());
+        let sel = d.tree.select_clipped(&d.cloud.pos, eye_l, share, clip_l.as_ref());
         for i in d.tree.visible(&sel, &d.cloud.pos, clip_l.as_ref()) {
             let w = r.place(d.cloud.world(i as usize));
             let [cr, cg, cb] = color_of(d, r.color, i as usize);
