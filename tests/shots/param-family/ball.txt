@@ -1,0 +1,8 @@
+# ball valves DN15 lever open, DN32 closed with the handle sweep zone, DN50 butterfly, DN25 half open with the zone
+size 1600x1000
+family-demo
+run view.3d
+wait 2
+cam 0.8,-0.55,0.75 0.8,0.0,0.3
+frames 20
+shot param_family_ball.png

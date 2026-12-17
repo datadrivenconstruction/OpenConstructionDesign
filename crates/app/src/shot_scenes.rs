@@ -684,3 +684,38 @@ mod tests {
         );
     }
 }
+
+/// The worked `define_family` examples placed in their variants: ball valves (DN15 lever open,
+/// DN32 closed with its sweep zone, DN50 butterfly, DN25 half open with the zone), gate valves
+/// (DN50 open, DN100 closed, DN150 open) and base plates of three sizes.
+pub fn param_families(ed: &mut Editor) -> Result<(), String> {
+    use ddc_geom::component::Value;
+    use ddc_model::{family_examples, CompSpec};
+    let e = |x: ddc_model::Error| x.to_string();
+    let level = ed.level;
+    let mut fams = vec![];
+    for json in family_examples::ALL {
+        let (id, _) = ed.model.define_family_json(json).map_err(e)?.map_err(|r| r.to_string())?;
+        fams.push(id);
+    }
+    let rows: [(usize, &str, (f64, f64, f64), &[(&str, f64)]); 10] = [
+        (0, "DN15", (0.0, 0.0, 0.3), &[]),
+        (0, "DN32", (0.45, 0.0, 0.3), &[("Open", 0.0), ("ShowZone", 1.0)]),
+        (0, "DN50", (0.95, 0.0, 0.3), &[("Handle", 2.0)]),
+        (0, "DN25", (1.45, 0.0, 0.3), &[("Angle", 45f64.to_radians()), ("ShowZone", 1.0)]),
+        (1, "DN50", (0.0, 1.0, 0.3), &[]),
+        (1, "DN100", (0.7, 1.0, 0.3), &[("Open", 0.0)]),
+        (1, "DN150", (1.5, 1.0, 0.3), &[]),
+        (2, "HEA200 360x360x25", (0.0, 2.4, 0.0), &[("Hs", 0.8)]),
+        (2, "HEA300 460x460x30", (0.9, 2.4, 0.0), &[("Hs", 0.8), ("ShowGrout", 0.0)]),
+        (2, "HEB400 560x600x40", (1.9, 2.4, 0.0), &[("Hs", 0.8)]),
+    ];
+    for (k, ty, at, vals) in rows {
+        let ctype = ed.model.comp_type_id(fams[k], ty).map_err(e)?.ok_or(format!("no type {ty}"))?;
+        let mut s = CompSpec::at(level, ctype, at.0, at.1);
+        s.at.2 = at.2;
+        s.values = vals.iter().map(|(n, v)| (n.to_string(), Value::Num(*v))).collect();
+        ed.model.add_component(&s).map_err(e)?;
+    }
+    ed.reload().map_err(e)
+}

@@ -1,0 +1,5 @@
+# the AI drafts the ball valve family through define_family: the plan item card
+size 1600x1000
+ai-demo param-family
+frames 30
+shot param_family_chat.png

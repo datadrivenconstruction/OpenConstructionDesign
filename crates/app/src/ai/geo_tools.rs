@@ -80,6 +80,12 @@ pub fn check_family(def: &J) -> Result<(), String> {
             bare(&c[k], &format!("/constraints/{i}/{k}"), &plain)?;
         }
     }
+    // a connector's dir is a unit vector, so only its point and size carry units
+    for (i, c) in list("connectors").iter().enumerate() {
+        for k in ["at", "size"] {
+            bare(&c[k], &format!("/connectors/{i}/{k}"), &plain)?;
+        }
+    }
     Ok(())
 }
 

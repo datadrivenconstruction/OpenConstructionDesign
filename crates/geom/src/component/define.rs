@@ -10,7 +10,7 @@
 use std::fmt;
 
 use super::flex::{self, Failure};
-use super::{Axis, Category, Family, FamilyError, Hosting, Kind, Value, OUT_OF_RANGE};
+use super::{Axis, Category, Family, FamilyError, Hosting, Kind, Lod, Value, OUT_OF_RANGE};
 
 /// Literal: a number in the parameter's unit (SI when the unit is empty) or a text.
 #[derive(Clone, Debug, PartialEq)]
@@ -67,7 +67,8 @@ pub enum ProfileDef {
 #[derive(Clone, Debug, PartialEq)]
 pub enum FormShape {
     Extrude { profile: ProfileDef, dir: Axis, from: String, to: String },
-    Revolve { profile: ProfileDef, axis: [String; 2], angle: String },
+    /// `dir`: the axis the profile turns about (z vertical; x or y for a pipe-axis body).
+    Revolve { profile: ProfileDef, axis: [String; 2], angle: String, dir: Axis },
     Sweep { profile: ProfileDef, path: Vec<[String; 3]> },
     Blend { bottom: ProfileDef, top: ProfileDef, from: String, to: String },
 }
@@ -81,8 +82,31 @@ pub struct FormDef {
     pub material: Option<String>,
     /// Repeat clauses as in the text: `grid(2, 4, 100mm, 80mm)`, `array(..)`, `polar(..)`.
     pub pattern: Option<String>,
-    /// Levels of detail the part shows at (`coarse`, `medium`, `fine`); empty: all of them.
+    /// Levels of detail the part shows at (`coarse`, `medium`, `fine`); empty: all of them. A
+    /// form shown only when coarse stands in for finer parts and is not counted in volume.
     pub detail: Vec<String>,
+    /// Views the part shows in (`plan`, `3d`, `elev`); empty: all of them.
+    pub views: Vec<String>,
+    /// Condition over parameters; the part is shown only while it holds.
+    pub visible: Option<String>,
+    /// Turn in plan: angle, centre x, centre y (formulas).
+    pub turn: Option<[String; 3]>,
+    /// Literal material name, instead of a material parameter.
+    pub look: Option<String>,
+}
+
+/// Network connection: kind pipe, duct, cable_tray or conduit; system and side optional.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ConnDef {
+    pub name: String,
+    pub kind: String,
+    pub system: Option<String>,
+    /// `inlet` or `outlet`.
+    pub side: Option<String>,
+    pub at: [String; 3],
+    pub dir: [String; 3],
+    /// Nominal size: DN as a length, or the duct width.
+    pub size: String,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -103,6 +127,9 @@ pub struct FamilyDef {
     pub types: Vec<TypeDef>,
     /// Test values for the flex check, on top of the first type.
     pub tests: Vec<Vec<(String, Lit)>>,
+    pub connectors: Vec<ConnDef>,
+    /// IFC class and optional PredefinedType, `IfcValve` or `IfcValve ISOLATING`.
+    pub ifc: Option<String>,
 }
 
 /// Refusal a program can act on: JSON-pointer-like path into the definition, stable code,
@@ -217,7 +244,8 @@ impl FamilyDef {
             .enumerate()
             .map(|(i, p)| (format!("/params/{i}"), p.name.as_str()))
             .chain(self.refs.iter().enumerate().map(|(i, r)| (format!("/refs/{i}"), r.name.as_str())))
-            .chain(self.forms.iter().enumerate().map(|(i, f)| (format!("/forms/{i}"), f.name.as_str())));
+            .chain(self.forms.iter().enumerate().map(|(i, f)| (format!("/forms/{i}"), f.name.as_str())))
+            .chain(self.connectors.iter().enumerate().map(|(i, c)| (format!("/connectors/{i}"), c.name.as_str())));
         for (path, n) in names {
             if !ident(n) {
                 return Err(rej(path, "invalid", format!("name '{n}' is not an identifier")));
@@ -265,7 +293,11 @@ impl FamilyDef {
                 };
                 (format!("/constraints/{i}"), v)
             }))
-            .chain(self.forms.iter().enumerate().map(|(i, f)| (format!("/forms/{i}"), f.exprs())));
+            .chain(self.forms.iter().enumerate().map(|(i, f)| (format!("/forms/{i}"), f.exprs())))
+            .chain(self.connectors.iter().enumerate().map(|(i, c)| {
+                let v: Vec<&str> = c.at.iter().chain(&c.dir).chain([&c.size]).map(|s| s.as_str()).collect();
+                (format!("/connectors/{i}"), v)
+            }));
         for (path, v) in exprs {
             if let Some(bad) = v.iter().find(|s| !line_safe(s) || s.contains([',', '(', ')']) && !balanced(s)) {
                 return Err(rej(path, "invalid", format!("'{bad}' must be one balanced line")));
@@ -286,6 +318,34 @@ impl FamilyDef {
                     return Err(rej(format!("/forms/{i}/material"), "invalid", format!("material '{m}' is not a parameter name")));
                 }
             }
+            if f.material.is_some() && f.look.is_some() {
+                return Err(rej(format!("/forms/{i}/material"), "invalid", "give mat (a parameter) or material (a name), not both"));
+            }
+            if let Some(l) = &f.look {
+                if !line_safe(l) || l.contains(['"', '(', ')']) {
+                    return Err(rej(format!("/forms/{i}/material"), "invalid", "material name must be one line without quotes or brackets"));
+                }
+            }
+            if let Some(v) = &f.visible {
+                if !line_safe(v) || !balanced_expr(v) {
+                    return Err(rej(format!("/forms/{i}/visible"), "invalid", format!("'{v}' must be one balanced line")));
+                }
+            }
+            if let Some(bad) = f.views.iter().find(|v| !matches!(v.as_str(), "plan" | "3d" | "elev")) {
+                return Err(rej(format!("/forms/{i}/views"), "invalid", format!("unknown view '{bad}'; use plan, 3d, elev")));
+            }
+        }
+        for (i, c) in self.connectors.iter().enumerate() {
+            let words = [Some(&c.kind), c.system.as_ref(), c.side.as_ref()];
+            if let Some(bad) = words.into_iter().flatten().find(|w| !ident(w)) {
+                return Err(rej(format!("/connectors/{i}"), "invalid", format!("'{bad}' is not a word")));
+            }
+        }
+        if let Some(c) = &self.ifc {
+            let w: Vec<&str> = c.split_whitespace().collect();
+            if w.is_empty() || w.len() > 2 || !w.iter().all(|x| ident(x)) || !w[0].starts_with("Ifc") {
+                return Err(rej("/ifc", "invalid", "ifc is a class and an optional type: IfcValve or IfcValve ISOLATING"));
+            }
         }
         for (i, t) in self.types.iter().enumerate() {
             if !line_safe(&t.name) || t.name.contains('"') {
@@ -304,6 +364,9 @@ impl FamilyDef {
             (format!("host {}", self.hosting.name()), "/hosting".into()),
             ("status draft".into(), "/name".into()),
         ];
+        if let Some(c) = &self.ifc {
+            out.push((format!("ifc {}", c.split_whitespace().collect::<Vec<_>>().join(" ")), "/ifc".into()));
+        }
         for (i, p) in self.params.iter().enumerate() {
             let path = format!("/params/{i}");
             let scope = if p.instance { "instance" } else { "type" };
@@ -342,6 +405,25 @@ impl FamilyDef {
         for (i, f) in self.forms.iter().enumerate() {
             out.push((f.line(), format!("/forms/{i}")));
         }
+        for (i, f) in self.forms.iter().enumerate() {
+            if let Some(v) = &f.visible {
+                out.push((format!("visible {} {}", f.name, v.trim()), format!("/forms/{i}/visible")));
+            }
+        }
+        for (i, c) in self.connectors.iter().enumerate() {
+            let mut l = format!("connector {} {}", c.name, c.kind);
+            for w in [&c.system, &c.side].into_iter().flatten() {
+                l.push(' ');
+                l.push_str(w);
+            }
+            l.push_str(&format!(
+                " at({}) dir({}) size({})",
+                join(std::slice::from_ref(&c.at)),
+                join(std::slice::from_ref(&c.dir)),
+                c.size.trim()
+            ));
+            out.push((l, format!("/connectors/{i}")));
+        }
         for (i, t) in self.types.iter().enumerate() {
             let path = format!("/types/{i}");
             let body = self.assignments(&format!("{path}/values"), &t.values)?;
@@ -374,6 +456,23 @@ fn balanced(s: &str) -> bool {
         }
     }
     d == 0 && (!s.contains(',') || s.contains('('))
+}
+
+/// A condition: brackets balanced, commas allowed only inside them (`if(a, b, c)`).
+fn balanced_expr(s: &str) -> bool {
+    let mut d = 0i32;
+    for c in s.chars() {
+        match c {
+            '(' => d += 1,
+            ')' => d -= 1,
+            ',' if d == 0 => return false,
+            _ => {}
+        }
+        if d < 0 {
+            return false;
+        }
+    }
+    d == 0
 }
 
 fn join<const N: usize>(v: &[[String; N]]) -> String {
@@ -411,12 +510,17 @@ impl FormDef {
                 };
                 format!("extrude {} {} z({}, {}){d}", self.name, profile.text(), from.trim(), to.trim())
             }
-            FormShape::Revolve { profile, axis, angle } => format!(
-                "revolve {} {} axis({}) angle({})",
+            FormShape::Revolve { profile, axis, angle, dir } => format!(
+                "revolve {} {} axis({}) angle({}){}",
                 self.name,
                 profile.text(),
                 join(std::slice::from_ref(axis)),
-                angle.trim()
+                angle.trim(),
+                match dir {
+                    Axis::X => " dir(x)",
+                    Axis::Y => " dir(y)",
+                    Axis::Z => "",
+                }
             ),
             FormShape::Sweep { profile, path } => {
                 format!("sweep {} {} path({})", self.name, profile.text(), join(path))
@@ -432,27 +536,42 @@ impl FormDef {
         };
         if self.void {
             s.push_str(" void");
+        } else if self.detail == ["coarse"] {
+            // a coarse-only form stands in for the finer parts: drawn, not counted twice
+            s.push_str(" alt");
         }
         if let Some(m) = &self.material {
             s.push_str(&format!(" mat({m})"));
+        }
+        if let Some(m) = &self.look {
+            s.push_str(&format!(" mat(\"{}\")", m.trim()));
         }
         if let Some(p) = &self.pattern {
             s.push(' ');
             s.push_str(p.trim());
         }
-        if !self.detail.is_empty() {
-            s.push_str(&format!(" show({})", self.detail.join(", ")));
+        if let Some(t) = &self.turn {
+            s.push_str(&format!(" turn({})", join(std::slice::from_ref(t))));
+        }
+        if !self.detail.is_empty() || !self.views.is_empty() {
+            let all: Vec<&str> = self.detail.iter().chain(&self.views).map(|x| x.as_str()).collect();
+            s.push_str(&format!(" show({})", all.join(", ")));
         }
         s
     }
     fn exprs(&self) -> Vec<&str> {
+        let mut v = self.shape_exprs();
+        v.extend(self.turn.iter().flatten().map(|s| s.as_str()));
+        v
+    }
+    fn shape_exprs(&self) -> Vec<&str> {
         match &self.shape {
             FormShape::Extrude { profile, from, to, .. } => {
                 let mut v = profile.exprs();
                 v.extend([from.as_str(), to.as_str()]);
                 v
             }
-            FormShape::Revolve { profile, axis, angle } => {
+            FormShape::Revolve { profile, axis, angle, .. } => {
                 let mut v = profile.exprs();
                 v.extend(axis.iter().map(|s| s.as_str()));
                 v.push(angle.as_str());
@@ -493,6 +612,7 @@ fn reject(d: &FamilyDef, paths: &[String], e: &FamilyError) -> Rejection {
             .map(|i| format!("/params/{i}"))
             .or_else(|| d.refs.iter().position(|r| r.name == n).map(|i| format!("/refs/{i}")))
             .or_else(|| d.forms.iter().position(|x| x.name == n).map(|i| format!("/forms/{i}")))
+            .or_else(|| d.connectors.iter().position(|x| x.name == n).map(|i| format!("/connectors/{i}")))
     };
     match e {
         FamilyError::Parse { line, msg } => rej(
@@ -572,7 +692,64 @@ pub fn sweep_limits(f: &Family, base: &[(String, Value)]) -> Vec<SweepRow> {
         .collect()
 }
 
-/// Validates and lowers a definition: text parses, every type builds, every test builds.
+/// Furthest a connector may lie outside the body's box, m.
+pub const PORT_TOLERANCE: f64 = 0.005;
+
+/// Every connector of the built values has a size, sits on a body (within `PORT_TOLERANCE` of
+/// the box of one of the shown parts) and points away from that part's centre, so a pipe meets
+/// the right face.
+fn check_ports(d: &FamilyDef, f: &Family, paths: &[String], vals: &[(String, Value)], what: &str) -> Result<(), Rejection> {
+    if f.connectors.is_empty() {
+        return Ok(());
+    }
+    let named = |mut r: Rejection| {
+        r.msg = format!("{what}: {}", r.msg);
+        r
+    };
+    let r = f.resolve(vals, &[]).map_err(|e| named(reject(d, paths, &e)))?;
+    let b = f.build(&r, Lod::Medium).map_err(|e| named(reject(d, paths, &e)))?;
+    let ports = f.ports(&r).map_err(|e| named(reject(d, paths, &e)))?;
+    // box of each shown part, from its triangles
+    let mut boxes: Vec<Option<[[f64; 3]; 2]>> = vec![None; b.parts.len()];
+    for (t, k) in b.mesh.triangles.iter().zip(&b.mesh.face_of) {
+        let Some(bx) = boxes.get_mut(*k as usize) else { continue };
+        for v in t.iter().filter_map(|i| b.mesh.positions.get(*i as usize)) {
+            let p = [v.x, v.y, v.z];
+            let e = bx.get_or_insert([p, p]);
+            for (a, x) in p.iter().enumerate() {
+                e[0][a] = e[0][a].min(*x);
+                e[1][a] = e[1][a].max(*x);
+            }
+        }
+    }
+    for (i, p) in ports.iter().enumerate() {
+        let path = format!("/connectors/{i}");
+        let bad = |m: String| Err(rej(&path, "connector", format!("{what}: connector {}: {m}", p.name)));
+        if !(p.size.is_finite() && p.size > 0.0) {
+            return bad(format!("size {} must be above 0", p.size));
+        }
+        let at = [p.at.x, p.at.y, p.at.z];
+        let dir = [p.dir.x, p.dir.y, p.dir.z];
+        let off = |bx: &[[f64; 3]; 2]| (0..3).map(|a| (bx[0][a] - at[a]).max(at[a] - bx[1][a]).max(0.0)).fold(0.0, f64::max);
+        let near = boxes.iter().flatten().map(|bx| (off(bx), bx)).min_by(|a, b| a.0.total_cmp(&b.0));
+        let Some((gap, _)) = near else {
+            return bad("the family shows no body to sit on".into());
+        };
+        if gap > PORT_TOLERANCE {
+            return bad(format!("lies {:.0} mm off every body; put it on the face the pipe meets", gap * 1000.0));
+        }
+        let outward = boxes.iter().flatten().filter(|bx| off(bx) <= PORT_TOLERANCE).any(|bx| {
+            (0..3).map(|a| (at[a] - (bx[0][a] + bx[1][a]) / 2.0) * dir[a]).sum::<f64>() >= -PORT_TOLERANCE
+        });
+        if !outward {
+            return bad("points into the body; dir must point away from it, along the pipe".into());
+        }
+    }
+    Ok(())
+}
+
+/// Validates and lowers a definition: text parses, every type builds, every test builds,
+/// and every connector sits on the body of every type.
 pub fn define(d: &FamilyDef) -> Result<Accepted, Rejection> {
     let lines = d.lines()?;
     let paths: Vec<String> = lines.iter().map(|l| l.1.clone()).collect();
@@ -593,6 +770,10 @@ pub fn define(d: &FamilyDef) -> Result<Accepted, Rejection> {
         if let Some(e) = flex::try_values(&f, &[], &[]).failure {
             return Err(reject_failure(d, &f, &paths, &e));
         }
+        check_ports(d, &f, &paths, &[], "defaults")?;
+    }
+    for t in &f.types {
+        check_ports(d, &f, &paths, &t.values, &format!("type {}", t.name))?;
     }
     let mut trials = vec![];
     for (k, t) in d.tests.iter().enumerate() {

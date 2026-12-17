@@ -45,6 +45,24 @@ fn turns(which: &str) -> Option<(&'static str, Vec<Vec<Script>>, ddc_ai::Mode)> 
             ],
             ddc_ai::Mode::ReadOnly,
         )),
+        "param-family" => Some((
+            "Make a ball valve DN15 to DN50, lever or butterfly handle, LOD 300",
+            vec![
+                vec![Script::Tool {
+                    name: "define_family".to_string(),
+                    args: serde_json::json!({
+                        "title": "Ball valve DN15 to DN50",
+                        "family": serde_json::from_str::<serde_json::Value>(ddc_model::family_examples::BALL_VALVE).ok()?,
+                    }),
+                }],
+                text(
+                    "Drafted **Ball valve FxM**: six types DN15 to DN50, lever or butterfly handle, \
+                     handle turn and open state, a sweep zone to show, In and Out connectors sized by DN, \
+                     coarse, medium and fine detail.\n\n**Apply** to add it as a draft family.",
+                ),
+            ],
+            ddc_ai::Mode::Propose,
+        )),
         "build" => Some((
             "A two-storey family house, 140 m², three bedrooms and a gable roof",
             vec![
@@ -237,7 +255,7 @@ fn seed_in(app: &mut EditorApp, which: &str) -> Result<(), String> {
         n if n.starts_with("scene:") => scene(&n["scene:".len()..])?,
         _ => {
             let (p, s, m) = turns(which)
-                .ok_or("ai-demo chat|read|build|steps|grow|ask|ask-long|stream|error|empty|view-crop|section-crop|restored")?;
+                .ok_or("ai-demo chat|read|build|param-family|steps|grow|ask|ask-long|stream|error|empty|view-crop|section-crop|restored")?;
             (p.to_string(), s, m)
         }
     };

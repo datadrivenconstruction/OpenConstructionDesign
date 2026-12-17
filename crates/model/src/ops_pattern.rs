@@ -262,6 +262,8 @@ pub(super) fn family(m: &mut Model, run: &mut Run, f: &FamilyOp) -> Result<(), F
                             .map_err(|s| at(format!("/tests/{k}"), Code::Invalid, s))
                     })
                     .collect::<Result<_, _>>()?,
+                connectors: vec![],
+                ifc: None,
             };
             match m.define_family(&d)? {
                 Ok((id, _sweeps)) => {
@@ -443,6 +445,10 @@ fn form_def(f: &FamilyForm) -> Result<FormDef, String> {
         material: f.material.clone(),
         pattern: None,
         detail: vec![],
+        views: vec![],
+        visible: None,
+        turn: None,
+        look: None,
     })
 }
 

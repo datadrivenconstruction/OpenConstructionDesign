@@ -248,3 +248,52 @@ fn changing_a_parameter_regenerates_all_three_placed_instances_in_one_undo() {
     assert_eq!(live_hash(&ed.model), hash, "one undo restores all three instances");
     assert_eq!(extents(&ed), before);
 }
+
+/// The worked examples as the chat sends them: two valves with connectors and a base plate.
+fn examples() -> Vec<J> {
+    ddc_model::family_examples::ALL.iter().map(|s| serde_json::from_str(s).unwrap()).collect()
+}
+
+#[test]
+fn valves_with_connectors_and_a_base_plate_are_defined_and_placed() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let mut calls: Vec<Script> = examples()
+        .into_iter()
+        .map(|d| tool("define_family", json!({"title": d["name"].clone(), "family": d})))
+        .collect();
+    calls.push(tool(
+        "create_type",
+        json!({"title": "Type", "cat": "comp", "name": "Site DN32", "fields": {"family": "Ball valve FxM"}}),
+    ));
+    calls.push(tool(
+        "create_elements",
+        json!({"title": "Two valves", "cat": "comp", "items": [
+            {"type": "comp_type:n1", "at": [0, 0, 0]}, {"type": "comp_type:n1", "at": [2, 0, 0]}]}),
+    ));
+    let (mut s, provider) = run(&mut ed, calls);
+    let results = tool_results(&provider);
+    assert!(results.iter().all(|r| !r.1), "{results:?}");
+    apply_and_check(&mut s, &mut ed);
+    assert_eq!(draft_ids(&ed).len(), 3);
+    assert_eq!(count(&ed.model, "comp"), 2);
+    let ports = ed.model.component_ports(None).unwrap();
+    assert_eq!(ports.len(), 4, "In and Out on each valve");
+    assert!(ports.iter().all(|p| (p.size - 0.032).abs() < 1e-9), "{ports:?}");
+    let mut xs: Vec<f64> = ports.iter().map(|p| p.at.0).collect();
+    xs.sort_by(f64::total_cmp);
+    for (x, want) in xs.iter().zip([-0.051, 0.051, 1.949, 2.051]) {
+        assert!((x - want).abs() < 1e-9, "the end faces of DN32, 102 mm long: {xs:?}");
+    }
+}
+
+#[test]
+fn a_connector_off_the_valve_body_is_refused_before_the_item_exists() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let mut def = examples().remove(0);
+    def["connectors"][0]["at"] = json!(["-L / 2 - 30mm", "0mm", "0mm"]);
+    let (s, provider) = run(&mut ed, vec![define(def)]);
+    let results = tool_results(&provider);
+    assert!(results[0].1, "{results:?}");
+    assert!(results[0].0.contains("connectors/0") && results[0].0.contains("off every body"), "{}", results[0].0);
+    assert!(s.plan().is_none());
+}

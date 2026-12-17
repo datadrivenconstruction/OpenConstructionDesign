@@ -1,0 +1,8 @@
+# column base plates HEA200, HEA300 without grout, HEB400 with three anchor rows
+size 1600x1000
+family-demo
+run view.3d
+wait 2
+cam 1.0,1.1,1.4 1.0,2.4,0.3
+frames 20
+shot param_family_plate.png

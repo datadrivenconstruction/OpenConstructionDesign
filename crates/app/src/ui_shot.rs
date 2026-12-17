@@ -22,7 +22,7 @@
 //!   click-demo roof|walls|mixed|wall|stair  a small house, that selected  focus NAME  the bar's value field
 //!   ui-mode ribbon|rail|minimal  the interface mode (not saved)
 //!   icon-style lines|solid|classic       the icon style of the toolbar (not saved)
-//!   ai-demo chat|build|steps|grow|ask|ask-long|stream|error|empty|restored|cost-warn|cost-stop|scene:NAME  a scripted conversation in the AI panel (no network; NAME from ai/ui/demo_buildings.json)
+//!   ai-demo chat|build|param-family|steps|grow|ask|ask-long|stream|error|empty|restored|cost-warn|cost-stop|scene:NAME  a scripted conversation in the AI panel (no network; NAME from ai/ui/demo_buildings.json)
 //!   ai-state after-clean|after-error|after-remarks|meter|details|cost-settings|cost-edit|settings-simple|settings-local|settings-advanced  a state of the finished demo turn (after `ai-apply` for after-*)
 //!   task-demo open|export  a long task in progress: the loading window of an IFC open, or the export card
 //!   ai-ask just_do|balanced|ask_more[:pin]  the AI ask level (`:pin` keeps it for the project)
@@ -34,6 +34,7 @@
 //!   issues-demo list|detail|form|bad   issues with assignees and due dates in the issues window
 //!   open-sheet N      the project's N-th sheet (1-based) in the view area
 //!   area-demo         four rooms with DIN 277 categories, the level shown as an area plan
+//!   family-demo       the define_family examples (ball and gate valves, base plates) in their variants
 //!   pc-demo WORDS     a scanned 8 x 6 m room as a point cloud; words: window plan levels dev rot pick busy go0 go1 (see pointcloud::demo)
 //!   area-plan         the active level's area plan on/off, as the level's menu in the browser
 //!   area-cat KEY|none the DIN 277 category (NUF2, TF, VF...) of the selected rooms
@@ -119,6 +120,7 @@ const ACTIONS: &[&str] = &[
     "click-demo",
     "area-demo",
     "pc-demo",
+    "family-demo",
     "area-plan",
     "area-cat",
     "area-sheet",
@@ -787,6 +789,10 @@ pub fn run(
                 crate::shot_scenes::area_floor(&mut app.ed).map_err(|e| err(&e))?;
                 app.plan.fit(&app.ed);
             }
+            "family-demo" => {
+                crate::shot_scenes::param_families(&mut app.ed).map_err(|e| err(&e))?;
+                app.plan.fit(&app.ed);
+            }
             "pc-demo" => {
                 crate::pointcloud::demo(&mut app, &s.arg).map_err(|e| err(&e))?;
                 app.plan.fit(&app.ed);
@@ -1031,6 +1037,19 @@ shot a.png").unwrap_err().contains("line 1"));
         assert!(shown.totals.tf() > 5.0 && shown.totals.vf() > 20.0 && shown.totals.nuf() > 20.0);
         ed.toggle_area_plan().unwrap();
         assert!(ed.area_plan.is_none());
+    }
+
+    /// The family demo: the three worked examples define, and ten variants place with their connectors.
+    #[test]
+    fn family_demo_places_the_define_family_examples_in_their_variants() {
+        crate::editor::ops_run::set_thread_exec(Some(std::sync::Arc::new(crate::ops_exec::ModelExec)));
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        crate::shot_scenes::param_families(&mut ed).unwrap();
+        assert_eq!(ed.model.families().unwrap().len(), 3);
+        assert_eq!(ed.model.components(None).unwrap().len(), 10);
+        // four ball valves and three gate valves, In and Out each
+        assert_eq!(ed.model.component_ports(None).unwrap().len(), 14);
+        assert!(parse("family-demo\nrun view.3d\nshot a.png\n").is_ok());
     }
 
     #[test]

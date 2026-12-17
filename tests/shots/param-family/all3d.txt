@@ -1,0 +1,8 @@
+# define_family examples in 3D: ball valves (lever open, closed with sweep zone, butterfly, half open), gate valves, base plates
+size 1600x1000
+family-demo
+run view.3d
+wait 2
+cam 0.95,-1.5,1.5 0.95,1.2,0.35
+frames 20
+shot param_family_all.png

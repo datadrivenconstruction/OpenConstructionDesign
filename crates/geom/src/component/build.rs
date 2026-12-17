@@ -256,6 +256,12 @@ fn placements(pat: &[Pattern], r: &Resolved, name: &str) -> Result<Vec<Tf>, Fami
                     })
                     .collect()
             }
+            Pattern::Turn(_) => {
+                let (th, c) = (num(&a[0], r, ANGLE, name)?, v2(l(&a[1])?, l(&a[2])?));
+                let turn = Tf { rot: th, t: v3(0.0, 0.0, 0.0) };
+                let back = turn.p2(c);
+                vec![Tf { rot: th, t: v3(c.x - back.x, c.y - back.y, 0.0) }]
+            }
         };
         out = out.iter().flat_map(|a| step.iter().map(move |s| s.after(a))).collect();
         if out.len() > MAX_PATTERN {
@@ -454,6 +460,7 @@ fn shape(
             profile,
             axis,
             angle,
+            dir,
         } => {
             let p = prof(profile, r, lod.segments(), name)?;
             let (ax, ay) = (l(&axis[0])?, l(&axis[1])?);
@@ -467,9 +474,16 @@ fn shape(
             let full = th > TAU - 1e-9;
             let n = ((lod.segments() as f64 * th / TAU).ceil() as usize).max(3);
             let rings = if full { n } else { n + 1 };
+            // x is a cyclic relabelling of z (winding kept); y keeps the (x, z) axis of `Extrude`
+            // and is a reflection, flipped below
             let at = |q: V2, k: usize| {
                 let f = th * k as f64 / n as f64;
-                v3(ax + q.x * f.cos(), ay + q.x * f.sin(), q.y)
+                let (c, s) = (ax + q.x * f.cos(), ay + q.x * f.sin());
+                match dir {
+                    Axis::Z => v3(c, s, q.y),
+                    Axis::X => v3(q.y, c, s),
+                    Axis::Y => v3(c, q.y, s),
+                }
             };
             // a point on the axis is one vertex for every ring, so the mesh closes there
             let mut ids: Vec<Vec<u32>> = Vec::with_capacity(rings);
@@ -496,6 +510,11 @@ fn shape(
                 let (first, last) = (ids[0].clone(), ids[rings - 1].clone());
                 m.cap(&p.pts, &first, false);
                 m.cap(&p.pts, &last, true);
+            }
+            if *dir == Axis::Y {
+                m.flip();
+            }
+            if !full || *dir != Axis::Z {
                 bbox_rect(&m, &mut plan);
             } else {
                 let rmax = p.pts.iter().map(|q| q.x).fold(0.0, f64::max);
