@@ -45,6 +45,17 @@ fn xyz_columns_give_intensity_and_color() {
 }
 
 #[test]
+fn xyz_any_column_count_from_3_up_reads() {
+    // x y z intensity class: 5 columns used to slice past the end
+    let c = rd(Format::Xyz, b"0 0 0 0.5 2\n1 0 0 255 6\n");
+    assert_eq!(c.len(), 2);
+    assert!(c.rgb.is_empty());
+    assert_eq!(c.intensity, vec![32768, 65535]);
+    let c = rd(Format::Xyz, b"0 0 0 1 10 20 30 0.1 0.2 0.9 7\n");
+    assert_eq!(c.rgb, vec![[10, 20, 30]]);
+}
+
+#[test]
 fn xyz_reports_the_bad_line() {
     let e = read_bytes(Format::Xyz, b"0 0 0\n1 2 oops\n", &mut ()).unwrap_err();
     assert!(e.contains("line 2"), "{e}");
