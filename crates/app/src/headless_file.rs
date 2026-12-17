@@ -45,7 +45,7 @@ ddc-app --file <path> [options]     run on a real file without a window
                         on white; section: vertical cut along the long axis at mid-depth;
                         section:N or elevation:S (N, S, E, W or a number): that view of the
                         project (the four elevations are made when it has none); a saved 3D
-                        view by its name (--view "Front day", or --view "3d:Front day"):
+                        view by its name (--view \"Front day\", or --view \"3d:Front day\"):
                         its camera, section box, rules and hidden elements, as the window
                         restores it; a name the project lacks lists the saved views
   --style <key>         3D look: shaded, shaded_plain, realistic, consistent, hidden_line,
