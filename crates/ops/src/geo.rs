@@ -271,6 +271,9 @@ pub enum GeoOp {
         openings: Vec<Vec<P3>>,
         material: Option<String>,
     },
+    /// Move the ends of a member (a straight extrusion solid, beam, brace or column) to
+    /// absolute points; a missing end stays. A solid turns about its section centroid line.
+    MemberEnds { target: Ref, start: Option<P3>, end: Option<P3> },
 }
 
 /// What row a `geometry.member` makes.
@@ -360,7 +363,8 @@ impl GeoOp {
             | GeoOp::EditPoint { .. }
             | GeoOp::Thicken { .. }
             | GeoOp::Trim { .. }
-            | GeoOp::Rebuild { .. } => None,
+            | GeoOp::Rebuild { .. }
+            | GeoOp::MemberEnds { .. } => None,
         }
     }
 }
@@ -555,6 +559,12 @@ pub enum ConvertTo {
     Parametric,
     Copies,
     Path,
+    /// Straight extrusion solid to a typed beam of a matched or new member type.
+    Beam,
+    /// Straight extrusion solid to a typed brace.
+    Brace,
+    /// Straight extrusion solid to a typed column, from its lower end up.
+    Column,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]

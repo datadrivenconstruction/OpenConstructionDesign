@@ -433,6 +433,7 @@ fn cell(m: &ddc_model::Model, r: &Row, field: &str, level: &dyn Fn(i64) -> Strin
     match field {
         "bbox" => super::read_geom::bbox(m, r.cat, r.id()).unwrap_or(J::Null),
         "outline" => super::read_geom::outline(m, r.cat, r.id()).unwrap_or(J::Null),
+        "axis" => super::read_geom::axis(m, r.cat, r.id()).unwrap_or(J::Null),
         _ => row_value(r, field, level),
     }
 }
@@ -882,6 +883,9 @@ fn get_element(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     }
     if let Some(l) = super::read_geom::outline(&c.ed.model, row.cat, id) {
         o.put("outline", &l);
+    }
+    if let Some(a) = super::read_geom::axis(&c.ed.model, row.cat, id) {
+        o.put("axis", &a);
     }
     if table == "wall" {
         if let Some(top) = wall_top(c, id) {

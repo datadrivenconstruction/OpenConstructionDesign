@@ -104,6 +104,36 @@ fn a_read_says_where_the_element_stands() {
 }
 
 #[test]
+fn a_read_gives_the_axis_of_a_member_solid() {
+    use ddc_geom::gsolid::{Form, Frame, Section};
+    let mut ed = editor_with_walls(0);
+    let lv = ed.levels()[0].0;
+    let rect = Section::polygon(vec![ddc_geom::v2(0.1, -0.1), ddc_geom::v2(0.3, -0.1), ddc_geom::v2(0.3, 0.1), ddc_geom::v2(0.1, 0.1)]);
+    let spec = |form| ddc_model::SolidSpec {
+        level: lv,
+        name: "bar".into(),
+        void: false,
+        material: "steel".into(),
+        frame: Frame::default(),
+        form,
+        ifc: None,
+    };
+    let bar = ed.model.add_solid(&spec(Form::Extrusion { profile: rect.clone(), start: 1.0, end: 4.0 })).unwrap();
+    let ring = ddc_geom::arc::BulgeRing::from_polygon(rect.outer.pts.clone());
+    let lump = ed.model.add_solid(&spec(Form::Blend { bottom: ring.clone(), top: ring, height: 1.0 })).unwrap();
+    ed.reload().unwrap();
+    let mut r = PureRun::of_editor(&ed, "args_axis");
+    let v = json_of(&r.call("get_element", &json!({"ref": format!("solid:{bar}")})));
+    assert_eq!(v["axis"]["start"], json!([0.2, 0, 1]), "{v}");
+    assert_eq!(v["axis"]["end"], json!([0.2, 0, 4]), "{v}");
+    let v = json_of(&r.call("get_element", &json!({"ref": format!("solid:{lump}")})));
+    assert!(v["axis"]["none"].as_str().unwrap().contains("not prismatic"), "{v}");
+    let q = json_of(&r.call("query_elements", &json!({"filter": "category=solid", "fields": ["axis"]})));
+    assert_eq!(q["cols"], json!(["ref", "type", "lvl", "axis"]), "{q}");
+    assert_eq!(q["rows"][0][3]["length"], json!(3), "{q}");
+}
+
+#[test]
 fn a_run_refuses_a_name_or_type_with_the_tool_that_does_the_job() {
     let mut ed = editor_with_walls(0);
     ed.model.add_mep_system("CW", ddc_geom::mep::SystemKind::ColdWater).unwrap();

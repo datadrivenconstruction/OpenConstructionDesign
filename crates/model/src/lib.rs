@@ -209,6 +209,7 @@ mod sql_guard;
 mod stage;
 mod stage_err;
 mod solids;
+mod solid_member;
 pub mod freeform;
 pub mod panel_system;
 pub mod shell_elem;
@@ -455,6 +456,7 @@ pub use geo_req::{
     SweepStyle,
 };
 pub use geo_convert::{ConvertRequest, ConvertTo, Loss, LossReport};
+pub use solid_member::{extrusion_axis, MemberAxis, MemberKind, SolidMember};
 pub use groups::{GroupInfo, InstInfo};
 pub use history::JournalEntry;
 pub use journal::Provenance;

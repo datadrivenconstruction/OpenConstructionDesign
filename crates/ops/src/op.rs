@@ -347,7 +347,7 @@ pub enum MaterialOp {
 
 impl Op {
     /// Every `kind()` value; a test checks the samples cover all of them.
-    pub const KINDS: [&'static str; 43] = [
+    pub const KINDS: [&'static str; 44] = [
         "create",
         "set",
         "set_type",
@@ -370,6 +370,7 @@ impl Op {
         "geometry.surface_shell",
         "geometry.gridshell",
         "geometry.member",
+        "geometry.member_ends",
         "geometry.plate",
         "constrain",
         "type.duplicate",
@@ -419,6 +420,7 @@ impl Op {
                 GeoOp::SurfaceShell { .. } => "geometry.surface_shell",
                 GeoOp::Gridshell { .. } => "geometry.gridshell",
                 GeoOp::Member { .. } => "geometry.member",
+                GeoOp::MemberEnds { .. } => "geometry.member_ends",
                 GeoOp::Plate { .. } => "geometry.plate",
             },
             Op::Constrain { .. } => "constrain",
