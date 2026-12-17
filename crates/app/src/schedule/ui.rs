@@ -639,11 +639,20 @@ impl View {
                         .filter(|j| !self.tabs[ti].hidden.get(*j).copied().unwrap_or(false))
                         .count();
                     let (k, act) = empty_action(tb.rows.len(), shown_cols);
-                    let clicked = match act {
-                        EmptyAction::AddField => {
-                            crate::ui_kit::empty_state_action(ui, k, "empty.schedule.action")
-                        }
-                        EmptyAction::ClearFilter => crate::ui_kit::empty_state(ui, k),
+                    // a short window or a long text scrolls instead of pushing the action off screen
+                    let clicked = {
+                        use crate::ui_kit::KitScroll;
+                        egui::ScrollArea::vertical()
+                            .id_salt("ddc.table.empty")
+                            .auto_shrink([false, true])
+                            .max_height((ui.available_height() - foot).max(rh))
+                            .kit_show(ui, |ui| match act {
+                                EmptyAction::AddField => {
+                                    crate::ui_kit::empty_state_action(ui, k, "empty.schedule.action")
+                                }
+                                EmptyAction::ClearFilter => crate::ui_kit::empty_state(ui, k),
+                            })
+                            .inner
                     };
                     if clicked {
                         match act {
@@ -826,14 +835,24 @@ impl View {
                 p.line_segment([fr.left_top(), fr.right_top()], (1.0, border));
                 for (k, &j) in cols.iter().enumerate() {
                     let c = &tb.cols[j];
-                    let r = Rect::from_x_y_ranges(
+                    let mut r = Rect::from_x_y_ranges(
                         fr.left() + xs[k]..=fr.left() + xs[k + 1],
                         fr.y_range(),
                     );
                     let tj = tot.get(j).copied().flatten();
                     let s = match tj {
                         Some(x) => fmt(&Val::N(x), c.kind, u),
-                        None if k == 0 => crate::tr("sch.total", &[("n", &fmt_num(ord.len() as f64, 0))]),
+                        None if k == 0 => {
+                            // the count label runs on over the empty cells up to the next total
+                            let end = cols
+                                .iter()
+                                .enumerate()
+                                .skip(1)
+                                .find(|(_, &j2)| tot.get(j2).copied().flatten().is_some())
+                                .map_or(cols.len(), |(k2, _)| k2);
+                            r.max.x = fr.left() + xs[end.min(xs.len() - 1)];
+                            crate::tr("sch.total", &[("n", &fmt_num(ord.len() as f64, 0))])
+                        }
                         None => continue,
                     };
                     let f = egui::FontId::new(body.size, body.family.clone());
