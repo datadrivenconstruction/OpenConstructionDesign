@@ -2888,7 +2888,11 @@ impl UiSession {
         self.busy = true;
         self.partial = None;
         self.partial_log.clear();
-        self.redraft.on_send();
+        if text == crate::ai::ui::connect::CONTINUE_TEXT {
+            self.redraft.on_continue();
+        } else {
+            self.redraft.on_send();
+        }
         self.track.clear();
         self.asks += 1;
         self.last_ask = ddc_model::value_src::prompt_summary(&text);
@@ -3849,7 +3853,10 @@ impl UiSession {
             FromWorker::Failed(e) => self.events.push_back(UiEvent::Failed(e)),
             FromWorker::Idle => self.busy = false,
             FromWorker::Partial(m) => self.on_partial(m),
-            FromWorker::AutoTurn => self.busy = true,
+            FromWorker::AutoTurn => {
+                self.busy = true;
+                self.redraft.end_own();
+            }
             FromWorker::TurnEnd(end) => self.events.push_back(UiEvent::TurnDone(end)),
             FromWorker::Ready { base, work } => self.paths = Some((base, work)),
             FromWorker::Progress { tokens } => self.events.push_back(UiEvent::Progress { tokens }),

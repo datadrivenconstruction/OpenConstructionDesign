@@ -381,9 +381,10 @@ pub fn can_raise(what: &str) -> bool {
     matches!(what, "steps" | "tool_calls" | "tokens" | "wall" | "cost")
 }
 
-/// A stop the next turn can pick up from: its limit is raisable or only the model's own length.
+/// A stop the next turn can pick up from: its limit is raisable, only the model's own length, or
+/// a refused call it repeated (the next turn gets a fresh count and another approach).
 pub fn can_continue(what: &str) -> bool {
-    can_raise(what) || matches!(what, "output" | "empty")
+    can_raise(what) || matches!(what, "output" | "empty" | "repeat")
 }
 
 /// The value of the limit that stopped a turn, as the message shows it.
@@ -1823,6 +1824,18 @@ mod tests {
         assert!(auto_apply_turn(true, false, false, L::Balanced), "a whole plan goes to the ask level as before");
         assert!(!auto_apply_turn(false, true, false, L::JustDo), "no new plan, nothing to apply");
         assert!(!auto_apply_turn(true, true, true, L::JustDo), "a failed turn never applies");
+    }
+
+    /// #66: a stop on a repeated refused call offers Continue in the chat stop bar, as the
+    /// card does; its limit is not one the person can raise.
+    #[test]
+    fn a_repeat_stop_can_be_continued_but_not_raised() {
+        assert!(can_continue("repeat"));
+        assert!(!can_raise("repeat"));
+        for what in ["steps", "tool_calls", "tokens", "wall", "cost", "output", "empty"] {
+            assert!(can_continue(what), "{what}");
+        }
+        assert!(!can_continue("filtered"));
     }
 
     #[test]
