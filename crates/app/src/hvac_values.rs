@@ -16,6 +16,7 @@ use ddc_ui::Theme;
 use crate::editor::OpFn;
 use crate::hvac_units::{self, HvacUnit};
 use crate::shell::EditorApp;
+use crate::ui_kit::KitScroll;
 use crate::units::Units;
 
 /// Widths in rows: the field's name, the value field, a dropdown.
@@ -169,7 +170,7 @@ fn body(ui: &mut egui::Ui, cx: &Cx, w: &mut HvacValues, acts: &mut Vec<Act>) {
     // capped to the room the window has left: an unbounded area inside the dialog's own scroll
     // never scrolls itself, and the room-loads button below the fields stays out of reach
     let room = crate::ui_kit::room_left(ui).max(LEAST_LIST_H);
-    egui::ScrollArea::vertical().id_salt("hvac_values").max_height(room).auto_shrink([false, false]).show(ui, |ui| {
+    egui::ScrollArea::vertical().id_salt("hvac_values").max_height(room).auto_shrink([false, false]).kit_show(ui, |ui| {
         for (k, f) in data.fields.iter().enumerate() {
             if let Some(text) = w.texts.get_mut(k) {
                 row(ui, cx, f, text, &mut w.msg, acts);
