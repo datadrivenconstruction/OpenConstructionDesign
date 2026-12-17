@@ -961,7 +961,7 @@ mod tests {
     #[test]
     fn the_help_names_the_view_name_hide_cat_turntable_and_generate() {
         let h = crate::headless_file::HELP;
-        for w in ["<name>", "saved 3D view", "--hide-cat LIST", "--turntable <n>", "stays fixed", "--generate <spec.json>", "stderr"] {
+        for w in ["<name>", "saved 3D", "by its name", "--hide-cat LIST", "--turntable <n>", "stays fixed", "--generate <spec.json>", "stderr"] {
             assert!(h.contains(w), "{w}");
         }
     }
