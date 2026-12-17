@@ -69,6 +69,11 @@ struct Shared {
     /// Stored references whose file is not read (being read, missing or unreadable): kept
     /// and saved with the project until the user removes them.
     missing: Vec<PointCloudRef>,
+    /// Clouds of the model swapped out last, for one swap only: an assistant's empty sandbox
+    /// and back does not read the scans again.
+    parked: Vec<Entry>,
+    /// Project file of the bound model (`None`: untitled or an assistant's copy).
+    at: Option<std::path::PathBuf>,
 }
 
 /// What an assistant's cloud tool may change: placement, colors, visibility, deviation, slice.

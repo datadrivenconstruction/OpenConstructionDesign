@@ -2826,6 +2826,10 @@ mod tests {
         pc::store_frame(&mut a);
         assert!(pc::clouds().is_empty() && pc::missing().is_empty());
         assert!(pc::heat().is_none(), "no deviation colors of the old project");
+        // one more project: the scan the swap kept in memory is let go, the open reads the file
+        request_new(&mut a);
+        wait_for_job(&mut a);
+        pc::store_frame(&mut a);
         request_open(&mut a, p.clone());
         wait_for_job(&mut a);
         assert_eq!(a.ed.project.path(), Some(p.as_path()));
@@ -2837,8 +2841,11 @@ mod tests {
         assert!(!a.ed.is_dirty(), "opening is no edit");
         // a moved file stays referenced and saved, listed as not read
         std::fs::remove_file(&scan).unwrap();
-        request_new(&mut a);
-        wait_for_job(&mut a);
+        for _ in 0..2 {
+            request_new(&mut a);
+            wait_for_job(&mut a);
+            pc::store_frame(&mut a);
+        }
         request_open(&mut a, p.clone());
         wait_for_job(&mut a);
         restore_clouds(&mut a);

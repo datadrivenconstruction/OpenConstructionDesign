@@ -59,6 +59,33 @@ fn resolve(path: &str, project: Option<&Path>) -> PathBuf {
 }
 
 fn switch(a: &mut EditorApp, id: u64, first: bool) {
+    let refs = stored(&a.ed.model).unwrap_or_else(|e| {
+        eprintln!("point clouds: stored references not read: {e}");
+        vec![]
+    });
+    let mut want: Vec<String> = refs
+        .iter()
+        .filter_map(|r| serde_json::to_string(r).ok())
+        .collect();
+    want.sort();
+    // the same references in another model (an assistant's copy, an undo point): the clouds
+    // stay; deviation colors only while the project file is the same one
+    let at = a.ed.project.path().map(Path::to_path_buf);
+    let same = !first && with(|s| keys(s) == want);
+    if same {
+        with(|s| {
+            if s.at != at {
+                s.heat = None;
+                s.ai_before.clear();
+                s.at = at;
+                s.rev = next_rev();
+            }
+            s.parked.clear();
+            s.bound = Some(id);
+            s.written = Some(want);
+        });
+        return;
+    }
     let ui = &mut a.pointcloud;
     // reads and measurements started for the old project never land in this one
     if let Some((_, j)) = ui.job.take() {
@@ -71,30 +98,42 @@ fn switch(a: &mut EditorApp, id: u64, first: bool) {
         j.cancel();
     }
     ui.msg = None;
-    let refs = stored(&a.ed.model).unwrap_or_else(|e| {
-        eprintln!("point clouds: stored references not read: {e}");
-        vec![]
-    });
-    with(|s| {
+    let unread = with(|s| {
         // the first model keeps clouds added before it (picture runs); another one starts empty
         if !first {
+            let parked = std::mem::take(&mut s.clouds);
             let budget = s.budget;
             *s = Shared {
                 budget,
+                parked,
                 ..super::init()
             };
             set_floor_pick(false);
         }
         s.bound = Some(id);
-        s.missing.extend(refs.iter().cloned());
+        s.at = at;
+        // a file still held from a model swapped out just before is not read again
+        for r in &refs {
+            match s.parked.iter().find(|e| e.r.path == r.path) {
+                Some(e) => {
+                    let data = e.data.clone();
+                    s.clouds.push(Entry { r: r.clone(), data });
+                }
+                None => s.missing.push(r.clone()),
+            }
+        }
+        if !refs.is_empty() {
+            s.parked.clear();
+        }
         s.written = Some(keys(s));
         s.rev = next_rev();
+        s.missing.clone()
     });
-    if refs.is_empty() {
+    if unread.is_empty() {
         return;
     }
     let project = a.ed.project.path().map(Path::to_path_buf);
-    let paths: Vec<PathBuf> = refs
+    let paths: Vec<PathBuf> = unread
         .iter()
         .map(|r| resolve(&r.path, project.as_deref()))
         .collect();
