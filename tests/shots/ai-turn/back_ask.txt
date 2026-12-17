@@ -1,6 +1,6 @@
-# Back to before this step asks first: the question with the change count, Take back and Keep
+# Back to before this step asks first: a one-change result (a plan crop), so the question is in view
 size 1400x900
-ai-demo build
+ai-demo view-crop
 ai-apply optional
 frames 30
 ai-state tab-changed
