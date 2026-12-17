@@ -182,7 +182,13 @@ fn sprinklers_of_a_twisted_tower_stay_inside_their_slabs() {
     assert!(top.windows(2).any(|w| (w[1].0 - w[0].0).abs() > 1.0 && (w[1].1 - w[0].1).abs() > 1.0), "{top:?}");
     let faults: Vec<String> =
         fire_check(&p).into_iter().filter(|i| i.contains("sprinkler") || i.contains("head") || i.contains("covered")).collect();
-    assert!(faults.is_empty(), "{:?}", first(&faults));
+    if !faults.is_empty() {
+        // the same plate unturned, to tell a fault of the turn from one of the plate
+        let (_, q) = built(json!({"typology": "office", "floors": 10, "footprint": {"shape": "rectangle", "width": 44, "depth": 32}}));
+        let plain: Vec<String> =
+            fire_check(&q).into_iter().filter(|i| i.contains("sprinkler") || i.contains("head") || i.contains("covered")).collect();
+        panic!("{} faults: {faults:?}\nunturned {} faults: {:?}", faults.len(), plain.len(), first(&plain));
+    }
 }
 
 /// The metrics that say why HVAC, power or appliances came out missing reach the brief check
