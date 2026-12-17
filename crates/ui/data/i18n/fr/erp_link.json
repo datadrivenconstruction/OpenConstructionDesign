@@ -24,6 +24,7 @@
  "erp.step.tip": "Lecture de la dernière révision",
  "erp.step.build": "Création du lot de révision",
  "erp.step.upload": "Envoi de la révision",
+ "erp.step.download": "Téléchargement de la révision",
  "erp.err.unsupported": "L'ERP utilise la version de lien {list} : mettez à jour l'éditeur",
  "erp.err.code_gone": "Ce lien a déjà été utilisé ou a expiré. Ouvrez-le à nouveau depuis l'ERP",
  "erp.err.unauthorized": "L'ERP n'accepte plus cette connexion. Rouvrez le projet depuis l'ERP",

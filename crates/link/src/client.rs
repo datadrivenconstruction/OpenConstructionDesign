@@ -222,6 +222,35 @@ fn read_limited(r: ureq::Response, max: u64) -> Result<Vec<u8>, LinkError> {
     Ok(buf)
 }
 
+/// A body that tells how much of it was read and stops when told to.
+struct Counted<'a, R> {
+    inner: R,
+    done: u64,
+    total: u64,
+    on: &'a dyn Fn(u64, u64) -> bool,
+}
+
+impl<R: Read> Read for Counted<'_, R> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        if !(self.on)(self.done, self.total) {
+            return Err(std::io::Error::new(std::io::ErrorKind::ConnectionAborted, "cancelled"));
+        }
+        let n = self.inner.read(buf)?;
+        self.done += n as u64;
+        Ok(n)
+    }
+}
+
+fn read_counted(r: ureq::Response, max: u64, total: u64, on: &dyn Fn(u64, u64) -> bool) -> Result<Vec<u8>, LinkError> {
+    let mut src = Counted { inner: r.into_reader().take(max + 1), done: 0, total, on };
+    let mut buf = Vec::new();
+    src.read_to_end(&mut buf).map_err(|e| LinkError::Network(e.to_string()))?;
+    if buf.len() as u64 > max {
+        return Err(LinkError::Protocol(format!("answer over {max} bytes")));
+    }
+    Ok(buf)
+}
+
 /// Parses a JSON answer. serde's messages can quote a value (a key, a token): only the
 /// position is kept.
 fn parse<T: DeserializeOwned>(what: &str, bytes: &[u8]) -> Result<T, LinkError> {
@@ -466,17 +495,31 @@ impl Client {
 
     /// `GET /revisions/{id}/files/{path}`: one file listed in the revision's manifest.
     pub fn download(&self, revision_id: &str, path: &str) -> Result<Vec<u8>, LinkError> {
+        self.download_with(revision_id, path, &|_, _| true)
+    }
+
+    /// [`Client::download`] that reports `(bytes so far, bytes expected or 0)`; the answer `false`
+    /// stops the transfer (`Network("cancelled")`), nothing is kept.
+    pub fn download_with(&self, revision_id: &str, path: &str, on: &dyn Fn(u64, u64) -> bool) -> Result<Vec<u8>, LinkError> {
         crate::linkfile::check_uuid(revision_id)?;
         if path.is_empty() || path.starts_with('/') || path.split('/').any(|s| s == ".." || s.is_empty()) {
             return Err(LinkError::Protocol(format!("unsafe file path '{path}'")));
         }
         let r = self.request(&self.agent, "GET", &format!("/revisions/{revision_id}/files/{}", encode_path(path)))?;
         let r = self.finish(Call::Other, r.call())?;
-        read_limited(r, FILE_MAX)
+        let total = r.header("Content-Length").and_then(|v| v.trim().parse().ok()).unwrap_or(0);
+        on(0, total);
+        read_counted(r, FILE_MAX, total, on)
     }
 
     /// `POST /projects/{id}/revisions`, multipart field `package`. The file is streamed.
     pub fn upload(&self, project_id: &str, package: &Path) -> Result<RevisionView, LinkError> {
+        self.upload_with(project_id, package, &|_, _| true)
+    }
+
+    /// [`Client::upload`] that reports `(bytes sent, bytes in all)` as the body is read; the answer
+    /// `false` breaks the transfer off: the ERP gets an incomplete body and makes no revision.
+    pub fn upload_with(&self, project_id: &str, package: &Path, on: &dyn Fn(u64, u64) -> bool) -> Result<RevisionView, LinkError> {
         let f = std::fs::File::open(package).map_err(|e| LinkError::Io(format!("{}: {e}", package.display())))?;
         let len = f.metadata().map_err(|e| LinkError::Io(format!("{}: {e}", package.display())))?.len();
         let b = boundary();
@@ -485,7 +528,7 @@ impl Client {
         );
         let tail = format!("\r\n--{b}--\r\n");
         let total = head.len() as u64 + len + tail.len() as u64;
-        let body = std::io::Cursor::new(head.into_bytes()).chain(f).chain(std::io::Cursor::new(tail.into_bytes()));
+        let body = Counted { inner: std::io::Cursor::new(head.into_bytes()).chain(f).chain(std::io::Cursor::new(tail.into_bytes())), done: 0, total, on };
         let up = agent(&self.erp, UPLOAD_READ_TIMEOUT)?;
         let r = self
             .request(&up, "POST", &format!("/projects/{project_id}/revisions"))?
