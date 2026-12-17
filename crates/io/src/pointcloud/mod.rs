@@ -177,18 +177,51 @@ fn read_e57<R: std::io::Read + std::io::Seek>(
     src: R,
     prog: &mut dyn Progress,
 ) -> Result<Cloud, String> {
+    read_e57_capped(src, prog, MAX_POINTS)
+}
+
+/// No E57 packs more points into a byte than this; a header claiming more is damaged.
+const E57_MAX_PER_BYTE: u64 = 64;
+
+/// (every k-th point kept, points to reserve) for `total` points claimed by the header of a
+/// file of `len` bytes; an error when the claim cannot be true.
+fn e57_budget(total: u64, len: u64, max_points: u64) -> Result<(u64, usize), String> {
+    if total > len.saturating_mul(E57_MAX_PER_BYTE) {
+        return Err(format!(
+            "E57: the header claims {total} points, more than a {len} byte file can hold; the file is damaged"
+        ));
+    }
+    let every = total.div_ceil(max_points.max(1)).max(1);
+    // the reserve is a hint: never more than the file's own size in points
+    let reserve = total.div_ceil(every).min(len / 8) as usize;
+    Ok((every, reserve))
+}
+
+fn read_e57_capped<R: std::io::Read + std::io::Seek>(
+    mut src: R,
+    prog: &mut dyn Progress,
+    max_points: u64,
+) -> Result<Cloud, String> {
+    let len = src
+        .seek(std::io::SeekFrom::End(0))
+        .and_then(|n| src.seek(std::io::SeekFrom::Start(0)).map(|_| n))
+        .map_err(|e| format!("E57: {e}"))?;
     let mut r = e57::E57Reader::new(src).map_err(|e| format!("E57: {e}"))?;
     let pcs = r.pointclouds();
-    let total: u64 = pcs.iter().map(|p| p.records).sum();
-    let mut b = Builder::with_capacity(total as usize);
+    let total: u64 = pcs.iter().map(|p| p.records).fold(0, u64::saturating_add);
+    let (every, reserve) = e57_budget(total, len, max_points)?;
+    let mut b = Builder::with_capacity(reserve);
     let mut done = 0u64;
     for pc in &pcs {
         let it = r.pointcloud_simple(pc).map_err(|e| format!("E57: {e}"))?;
         for p in it {
             let p = p.map_err(|e| format!("E57: {e}"))?;
             done += 1;
-            if done % 65536 == 0 && !prog.tick(done, total) {
+            if done % 65536 == 0 && !prog.tick(done.min(total), total) {
                 return Err(CANCELLED.into());
+            }
+            if (done - 1) % every != 0 {
+                continue;
             }
             let e57::CartesianCoordinate::Valid { x, y, z } = p.cartesian else {
                 continue;
@@ -203,7 +236,11 @@ fn read_e57<R: std::io::Read + std::io::Seek>(
         }
     }
     prog.tick(done, total);
-    Ok(b.finish())
+    let mut c = b.finish();
+    if every > 1 {
+        c.file_points = done;
+    }
+    Ok(c)
 }
 
 fn unit_u8(v: f32) -> u8 {
