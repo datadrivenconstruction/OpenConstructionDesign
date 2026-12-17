@@ -3061,6 +3061,7 @@
 "pointcloud.color.single": "4e3f8d9e",
 "pointcloud.dev": "c8665811",
 "pointcloud.dev_cancel_tip": "14c60f8c",
+"pointcloud.dev_cancelled": "1702b704",
 "pointcloud.dev_clear": "95670056",
 "pointcloud.dev_clear_tip": "39fd0b35",
 "pointcloud.dev_legend": "eba450b5",
