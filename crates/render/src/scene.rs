@@ -510,7 +510,7 @@ mod foliage_tests {
     fn accumulation_path_shaders_are_in_place() {
         let src = format!("{}\n{}", include_str!("common.wgsl"), include_str!("post.wgsl"));
         let m = naga::front::wgsl::parse_str(&src).unwrap_or_else(|e| panic!("{}", e.emit_to_string(&src)));
-        for e in ["fs_composite", "fs_bloom_down0", "fs_bloom_down", "fs_bloom_up", "fs_present"] {
+        for e in ["fs_composite", "fs_resolve", "fs_bloom_down0", "fs_bloom_down", "fs_bloom_up", "fs_present"] {
             assert!(m.entry_points.iter().any(|p| p.name == e), "{e}");
         }
         let real = include_str!("realistic.wgsl");
