@@ -13,10 +13,8 @@ use serde_json::{json, Value as J};
 
 /// Sheets listed in a reply; the count says how many there are in all.
 const LISTED: usize = 40;
-/// What the agent does before it says the set is done.
-pub const NEXT: &str = "Before you finish: render_sheet every sheet and look at it. A view cut by the frame, \
-    over the title block or crowded into a corner: place_viewport moves, rescales or centres it; height \
-    and width on a section or elevation: dimension_view (load_tools tools loads either).";
+/// What the agent does before it says the set is done; short, as every answer string is clipped.
+pub const NEXT: &str = "Before finishing: render_sheet each sheet; place_viewport moves or rescales views, dimension_view dims sections";
 
 /// The options and the language of the sheet words: `language`, else the interface language `ui`.
 fn options_of(a: &J, ui: &str, block: &str) -> Result<(DsetOptions, ddc_ui::Lang), String> {
