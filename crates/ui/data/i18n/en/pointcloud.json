@@ -76,8 +76,8 @@
  "pointcloud.pick_none": "No scan point under the click. Click closer to the points.",
  "pointcloud.pick_not_floor": "The scan under the click is not a level floor. Click an open floor area.",
  "pointcloud.dev_sides": "Beyond the tolerance: {front} points in front of the faces, {behind} behind them (inside). Mean shift {shift} mm.",
- "pointcloud.ai_undo": "Undo the assistant's change",
- "pointcloud.ai_undo_tip": "Brings back the placement, visibility, colors and deviation from before the assistant's last change to the point clouds.",
- "pointcloud.ai_undone": "The assistant's last change to the point clouds is taken back.",
+ "pointcloud.ai_undo": "Undo the AI assistant's change",
+ "pointcloud.ai_undo_tip": "Brings back the placement, visibility, colors and deviation from before the AI assistant's last change to the point clouds.",
+ "pointcloud.ai_undone": "The AI assistant's last change to the point clouds is taken back.",
  "pointcloud.plan_busy": "{what}: {pct} % (Point clouds window: Cancel)"
 }

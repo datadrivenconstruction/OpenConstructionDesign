@@ -99,7 +99,7 @@ pub fn heat() -> Option<Arc<Heat>> {
 pub fn set_heat(h: Option<Heat>) {
     with(|s| {
         s.heat = h.map(Arc::new);
-        s.rev += 1;
+        s.rev = next_rev();
     });
 }
 
@@ -137,7 +137,7 @@ fn restore(s: &mut Shared, b: Before) {
     }
     s.heat = b.heat;
     s.slice_off = b.slice_off;
-    s.rev += 1;
+    s.rev = next_rev();
 }
 
 /// Takes back the assistant's last cloud change; false when there was none.
@@ -176,19 +176,42 @@ struct Key {
     clip: Option<([f32; 3], [f32; 3])>,
 }
 
+#[cfg(not(test))]
 static SHARED: Mutex<Option<Shared>> = Mutex::new(None);
+
+// unit tests run in parallel threads: each keeps its own clouds, so a test's scan never shows
+// up as snap points in another test's 3D view
+#[cfg(test)]
+thread_local! {
+    static SHARED: std::cell::RefCell<Option<Shared>> = const { std::cell::RefCell::new(None) };
+}
 
 /// Tests that touch the shared cloud list take this first: one at a time.
 #[cfg(test)]
 pub static TEST_LOCK: Mutex<()> = Mutex::new(());
 
-fn with<R>(f: impl FnOnce(&mut Shared) -> R) -> R {
-    let mut g = SHARED.lock().unwrap_or_else(|e| e.into_inner());
-    let s = g.get_or_insert_with(|| Shared {
+/// Revisions are unique across threads, so caches keyed by them never mix two cloud lists.
+fn next_rev() -> u64 {
+    static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+    N.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+}
+
+fn init() -> Shared {
+    Shared {
         budget: DEFAULT_BUDGET,
         ..Default::default()
-    });
-    f(s)
+    }
+}
+
+#[cfg(not(test))]
+fn with<R>(f: impl FnOnce(&mut Shared) -> R) -> R {
+    let mut g = SHARED.lock().unwrap_or_else(|e| e.into_inner());
+    f(g.get_or_insert_with(init))
+}
+
+#[cfg(test)]
+fn with<R>(f: impl FnOnce(&mut Shared) -> R) -> R {
+    SHARED.with(|c| f(c.borrow_mut().get_or_insert_with(init)))
 }
 
 /// The referenced clouds.
@@ -199,7 +222,7 @@ pub fn clouds() -> Vec<Entry> {
 pub fn add(e: Entry) {
     with(|s| {
         s.clouds.push(e);
-        s.rev += 1;
+        s.rev = next_rev();
     });
 }
 
@@ -207,7 +230,7 @@ pub fn remove(i: usize) {
     with(|s| {
         if i < s.clouds.len() {
             s.clouds.remove(i);
-            s.rev += 1;
+            s.rev = next_rev();
         }
     });
 }
@@ -218,7 +241,7 @@ pub fn set_ref(i: usize, r: PointCloudRef) {
         if let Some(e) = s.clouds.get_mut(i) {
             if e.r != r {
                 e.r = r;
-                s.rev += 1;
+                s.rev = next_rev();
             }
         }
     });
@@ -233,7 +256,7 @@ pub fn set_budget(n: usize) {
         let n = n.clamp(100_000, 50_000_000);
         if s.budget != n {
             s.budget = n;
-            s.rev += 1;
+            s.rev = next_rev();
         }
     });
 }
@@ -1316,9 +1339,7 @@ mod tests {
             ..Default::default()
         };
         s.clouds.push(entry(30_000, true));
-        let mut g = SHARED.lock().unwrap_or_else(|e| e.into_inner());
-        let prev = g.replace(s);
-        drop(g);
+        let prev = SHARED.with(|c| c.borrow_mut().replace(s));
         let a = frame_for([105.0, 205.0, 10.0], None).unwrap();
         let b = frame_for([105.001, 205.0, 10.0], None).unwrap();
         assert_eq!(a.rev, b.rev);
@@ -1326,7 +1347,7 @@ mod tests {
         assert_ne!(a.rev, c.rev);
         let d = frame_for([150.0, 205.0, 10.0], Some(([0.0; 3], [1.0; 3]))).unwrap();
         assert_ne!(c.rev, d.rev);
-        *SHARED.lock().unwrap_or_else(|e| e.into_inner()) = prev;
+        SHARED.with(|c| *c.borrow_mut() = prev);
     }
 
     #[test]
