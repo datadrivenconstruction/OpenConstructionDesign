@@ -94,6 +94,7 @@ struct Wall {
     lv: i64,
     a: P,
     b: P,
+    base: f64,
     top: f64,
 }
 
@@ -166,9 +167,9 @@ pub fn audit(ed: &Editor, replies: &[(String, bool)]) -> Found {
             f.add("level_empty", format!("level {id} at {z}"));
         }
     }
-    let walls: Vec<Wall> = nums(ed, "SELECT w.id, w.level, ax, ay, bx, by, l.elevation + w.base_offset + w.height FROM wall w JOIN level l ON l.id=w.level")
+    let walls: Vec<Wall> = nums(ed, "SELECT w.id, w.level, ax, ay, bx, by, l.elevation + w.base_offset, l.elevation + w.base_offset + w.height FROM wall w JOIN level l ON l.id=w.level")
         .iter()
-        .map(|r| Wall { id: r[0] as i64, lv: r[1] as i64, a: (r[2], r[3]), b: (r[4], r[5]), top: r[6] })
+        .map(|r| Wall { id: r[0] as i64, lv: r[1] as i64, a: (r[2], r[3]), b: (r[4], r[5]), base: r[6], top: r[7] })
         .collect();
     let flats = |table: &str, vsql: &str| -> Vec<Flat> {
         nums(ed, &format!("SELECT s.id, s.level, l.elevation + s.offset FROM {table} s JOIN level l ON l.id=s.level"))
@@ -228,11 +229,14 @@ pub fn audit(ed: &Editor, replies: &[(String, bool)]) -> Found {
             f.add("wall_cut_low", format!("wall {} (level {})", w.id, w.lv));
         }
     }
-    // roofs: on the walls and columns under them, never under a wall top; every top wall covered
+    // roofs: on the walls and columns under them, never under a wall top; every top wall covered.
+    // A wall on a roof's edge standing on about its height (an upper storey beside an annex roof)
+    // is not under it.
     for (i, r) in roofs.iter().enumerate() {
+        let edge = |q: P| (0..r.ring.len()).any(|k| seg_dist(q, r.ring[k], r.ring[(k + 1) % r.ring.len()]) < 0.05);
         let under: Vec<f64> = walls
             .iter()
-            .filter(|w| covers(&r.ring, w.mid(), 0.05))
+            .filter(|w| covers(&r.ring, w.mid(), 0.05) && !(edge(w.mid()) && w.base > r.z - 1.0))
             .map(|w| w.top)
             .chain(cols.iter().filter(|c| covers(&r.ring, (c[1], c[2]), 0.05)).map(|c| c[4]))
             .collect();
