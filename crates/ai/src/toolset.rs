@@ -1246,6 +1246,16 @@ mod tests {
             assert!(intent_groups(text).contains(group), "{lang}: {text}");
         }
         assert!(intent_groups("A 5-storey apartment section with a lift").is_empty());
+        // furnishing and ceiling terminals reach place_fixtures, which lives in the mep group
+        for text in [
+            "Furnish a kitchen along the north wall of the house: a sink, a fridge and a cooker.",
+            "Furnish the offices on level 2",
+            "Put a meeting table for 8 in room 2.03",
+            "Add diffusers and ceiling lights to this floor",
+            "Möbliere das Büro",
+        ] {
+            assert!(intent_groups(text).contains("mep"), "{text}");
+        }
         let s = intent_groups("Steel lattice tower with bolted connections");
         assert!(s.contains("steel") && s.contains("scripts"), "{s:?}");
     }
