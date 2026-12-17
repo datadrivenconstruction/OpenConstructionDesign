@@ -6,7 +6,7 @@
  "pointcloud.phase.index": "Creando el índice de niveles de detalle",
  "pointcloud.title": "Nubes de puntos",
  "pointcloud.add": "Añadir nube de puntos…",
- "pointcloud.add_tip": "E57, LAS, LAZ, PLY, PTS, XYZ, TXT, CSV. Los puntos se quedan en su archivo; el proyecto solo hace referencia a él.",
+ "pointcloud.add_tip": "E57, LAS, LAZ, PLY, PTS, XYZ, TXT, CSV. Los puntos se quedan en su archivo; el proyecto guarda la ruta y la colocación y vuelve a leer el archivo al abrirse.",
  "pointcloud.busy": "Espere a que termine de cargarse la nube de puntos actual",
  "pointcloud.empty": "Aún no hay nubes de puntos. Añada un escaneo para verlo con el modelo y cortarlo con la caja de sección.",
  "pointcloud.loading": "Leyendo {file}: {done} de {total}",
@@ -26,7 +26,7 @@
  "pointcloud.offset": "Desplazamiento X, Y, Z, m",
  "pointcloud.rotation": "Rotación, °",
  "pointcloud.remove": "Quitar",
- "pointcloud.remove_tip": "Saca la nube de la vista; el archivo no cambia",
+ "pointcloud.remove_tip": "Quita la nube de la vista y del proyecto; el archivo queda como está",
  "pointcloud.budget": "Puntos dibujados como máximo, millones",
  "pointcloud.moved": "Coordenadas topográficas: desplazadas {dx}, {dy} m para que la nube quede en el origen del proyecto.",
  "pointcloud.loaded": "{name}: {n} puntos",
@@ -80,5 +80,10 @@
  "pointcloud.ai_undo_tip": "Restaura la posición, visibilidad, colores y desviación anteriores al último cambio del asistente en las nubes de puntos.",
  "pointcloud.ai_undone": "Se ha deshecho el último cambio del asistente en las nubes de puntos.",
  "pointcloud.plan_busy": "{what}: {pct} % (ventana Nubes de puntos: Cancelar)",
- "pointcloud.thinned": "El archivo contiene {total} puntos, más de los que admite una nube ({max}): se conserva una parte repartida uniformemente por el escaneo."
+ "pointcloud.thinned": "El archivo contiene {total} puntos, más de los que admite una nube ({max}): se conserva una parte repartida uniformemente por el escaneo.",
+ "pointcloud.restore_started": "Leyendo las nubes de puntos del proyecto; el progreso y Cancelar están en la ventana Nubes de puntos.",
+ "pointcloud.restoring": "Leyendo las nubes de puntos del proyecto: {done} de {total} puntos",
+ "pointcloud.restore_cancel_tip": "Detener la lectura. Las nubes aún no leídas siguen en el proyecto y se leen de nuevo la próxima vez que se abra.",
+ "pointcloud.missing": "Archivo no encontrado o ilegible; el proyecto conserva la referencia hasta que la quite",
+ "pointcloud.not_read": "{name} no leído: {why}"
 }

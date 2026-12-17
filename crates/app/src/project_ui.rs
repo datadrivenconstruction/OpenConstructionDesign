@@ -2783,6 +2783,71 @@ mod tests {
         let _ = std::fs::remove_dir_all(d);
     }
 
+    fn restore_clouds(a: &mut EditorApp) {
+        let end = web_time::Instant::now() + Duration::from_secs(120);
+        while crate::pointcloud::store_frame(a) {
+            assert!(web_time::Instant::now() < end, "clouds not read");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    /// A placed scan is saved with the project, comes back placed on open, and neither it nor
+    /// its deviation colors show up in another project.
+    #[test]
+    fn point_clouds_are_saved_reopened_and_left_behind() {
+        use crate::pointcloud as pc;
+        let (mut a, d) = app("pc5save");
+        let scan = d.join("scan.xyz");
+        std::fs::write(&scan, "0 0 0\n1 0 0\n0 1 0.5\n").unwrap();
+        pc::store_frame(&mut a);
+        let mut e = pc::load(&scan, &Progress::new()).unwrap();
+        e.r.offset = [2.0, -3.0, 0.5];
+        e.r.rotation_deg = 30.0;
+        e.r.pivot = [0.5, 0.5, 0.0];
+        e.r.visible = false;
+        let want = e.r.clone();
+        pc::add(e);
+        pc::store_frame(&mut a);
+        assert!(a.ed.is_dirty(), "a cloud-only change asks before closing");
+        let p = d.join("pc.ddc");
+        assert!(start_save(&mut a, Some(p.clone())));
+        wait_for_job(&mut a);
+        assert!(!a.ed.is_dirty());
+        pc::set_heat(Some(pc::Heat {
+            per: vec![],
+            tol: 0.01,
+            max: 0.1,
+            stats: Default::default(),
+            elements: 0,
+        }));
+        request_new(&mut a);
+        wait_for_job(&mut a);
+        assert!(a.ed.project.path().is_none(), "the new project came");
+        pc::store_frame(&mut a);
+        assert!(pc::clouds().is_empty() && pc::missing().is_empty());
+        assert!(pc::heat().is_none(), "no deviation colors of the old project");
+        request_open(&mut a, p.clone());
+        wait_for_job(&mut a);
+        assert_eq!(a.ed.project.path(), Some(p.as_path()));
+        restore_clouds(&mut a);
+        let back = pc::clouds();
+        assert_eq!(back.len(), 1, "the scan is back");
+        assert_eq!(back[0].r, want, "placed as saved");
+        assert_eq!(back[0].data.cloud.len(), 3);
+        assert!(!a.ed.is_dirty(), "opening is no edit");
+        // a moved file stays referenced and saved, listed as not read
+        std::fs::remove_file(&scan).unwrap();
+        request_new(&mut a);
+        wait_for_job(&mut a);
+        request_open(&mut a, p.clone());
+        wait_for_job(&mut a);
+        restore_clouds(&mut a);
+        assert!(pc::clouds().is_empty());
+        assert_eq!(pc::missing(), vec![want]);
+        assert!(!a.ed.is_dirty());
+        let _ = std::fs::remove_dir_all(d);
+    }
+
     /// Undo of a drawing edit back to the saved state needs no save.
     #[test]
     fn drawing_undo_to_saved_is_clean() {
