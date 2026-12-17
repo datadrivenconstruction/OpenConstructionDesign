@@ -1,10 +1,15 @@
-# Back to before this step asks first: a one-change result (a plan crop), so the question is in view
+# Back to before this step asks first: the question with the change count, Take back and Keep (list scrolled to its end)
 size 1400x900
-ai-demo view-crop
+ai-demo build
 ai-apply optional
 frames 30
 ai-state tab-changed
 frames 30
+scroll 890,520 0,-30000
+frames 10
+shot back_before.png
 ai-state back-ask
-frames 30
+frames 10
+scroll 890,520 0,-30000
+frames 20
 shot back_ask.png
