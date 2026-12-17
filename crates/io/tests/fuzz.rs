@@ -73,6 +73,16 @@ fn model() -> Model {
     m
 }
 
+/// IFC seed with a pinned header time stamp: the same bytes on every run, so the mutation
+/// of input #k is the same input on every run.
+fn ifc_seed() -> Vec<u8> {
+    let opts = ifc::IfcOptions {
+        timestamp: Some("2026-01-01T00:00:00".into()),
+        ..Default::default()
+    };
+    ifc::export_ifc_with(&model(), &opts).unwrap().0.into_bytes()
+}
+
 fn sheet() -> ddc_io::sheets::SheetDrawing {
     let m = model();
     let lv = 1; // first level of model()
@@ -110,7 +120,7 @@ fn plain(r: &mut mutate::Rng, s: &[u8]) -> Vec<u8> {
 #[test]
 #[ignore]
 fn fuzz_ifc_step() {
-    let seed = ifc::export_ifc(&model()).unwrap().into_bytes();
+    let seed = ifc_seed();
     run_target("ifc_step", &[seed], plain, |b| {
         let _ = ifc::StepFile::parse(b);
     });
@@ -119,7 +129,7 @@ fn fuzz_ifc_step() {
 #[test]
 #[ignore]
 fn fuzz_ifc_import() {
-    let seed = ifc::export_ifc(&model()).unwrap().into_bytes();
+    let seed = ifc_seed();
     run_target("ifc_import", &[seed], plain, |b| {
         let mut m = Model::open(":memory:").unwrap();
         let _ = ifc::import_ifc(&mut m, b);
@@ -257,14 +267,16 @@ fn fuzz_bridge_decode() {
 /// (IFC, DXF, PDF, xlsx, 125 each); every reader must return, never panic.
 #[test]
 fn corpus_500_mutations_never_panic() {
-    let ifc_seed = ifc::export_ifc(&model()).unwrap().into_bytes();
+    let ifc_seed = ifc_seed();
     let dxf_seed = dxf::write_string(&sheet().to_dxf()).into_bytes();
     let pdf_seed = sheet().to_pdf().unwrap();
     let xp = std::env::temp_dir().join(format!("ddc-corpus-seed-{}.xlsx", std::process::id()));
     xlsx::export_xlsx(&model(), &xp).unwrap();
     let xlsx_seed = std::fs::read(&xp).unwrap();
     let _ = std::fs::remove_file(&xp);
-    let mut r = Rng::new(0x5EED_0082);
+    const SEED: u64 = 0x5EED_0082;
+    eprintln!("corpus seed {SEED:#x} (fixed); a failing input is saved and listed below");
+    let mut r = Rng::new(SEED);
     let mut panics = vec![];
     for k in 0..500usize {
         let (fmt, seed) = match k % 4 {
@@ -316,7 +328,7 @@ fn corpus_500_mutations_never_panic() {
         if !ok {
             let f = std::env::temp_dir().join(format!("ddc-corpus-fail-{fmt}-{k}.bin"));
             let _ = std::fs::write(&f, &inp);
-            panics.push(format!("{fmt} #{k} saved to {}", f.display()));
+            panics.push(format!("{fmt} #{k} (seed {SEED:#x}) saved to {}", f.display()));
         }
     }
     assert!(panics.is_empty(), "panics: {panics:#?}");
