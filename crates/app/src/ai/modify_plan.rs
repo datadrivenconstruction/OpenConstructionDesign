@@ -1798,9 +1798,18 @@ fn compile_scene(
             }
         }
     }
+    let items = super::scene_cmd::with_levels(&s.items, &ids);
+    // roofs the new storeys rise through and the scene's own roof covers: it takes their place
+    let all = levels(&cx.ed.model)?;
+    let elevation = |id: i64| all.iter().find(|l| l.0 == id).map_or(0.0, |l| l.2);
+    let (walls, tops) = super::scene_cmd::walls_and_roofs(&items, elevation);
+    for (id, lv, _, over) in super::scene_cmd::buried_roofs(&cx.ed.model, &walls, &tops) {
+        if over && !s.replace.contains(&lv) && !keys.iter().any(|k| k.0 == "roof" && k.1 == id) {
+            keys.push(("roof".to_string(), id));
+        }
+    }
     if !keys.is_empty() {
         super::plan::compile_delete(cx, &keys, out)?;
     }
-    let items = super::scene_cmd::with_levels(&s.items, &ids);
     super::plan::compile_create(cx, s.slot0, &items, out)
 }
