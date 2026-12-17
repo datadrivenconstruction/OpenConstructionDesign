@@ -1169,6 +1169,7 @@ dependencies = [
  "ddc-model",
  "ddc-ops",
  "ddc-script",
+ "png 0.17.16",
  "roxmltree 0.20.0",
  "serde_json",
  "web-time",
