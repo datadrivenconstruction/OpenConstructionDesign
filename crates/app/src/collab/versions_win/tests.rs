@@ -100,6 +100,14 @@ fn a_read_only_folder_is_named_in_the_window() {
     let folder = p.parent().unwrap();
     let back = std::fs::metadata(folder).unwrap().permissions();
     std::fs::set_permissions(folder, std::fs::Permissions::from_mode(0o555)).unwrap();
+    let probe = folder.join(".rw_probe");
+    if std::fs::File::create(&probe).is_ok() {
+        // A process with DAC override (root) can still write: read-only cannot be expressed here.
+        let _ = std::fs::remove_file(&probe);
+        std::fs::set_permissions(folder, back).unwrap();
+        let _ = std::fs::remove_dir_all(d);
+        return;
+    }
     let why = restore_blocked(&a);
     let listed = folder_blocked(&a, &p);
     std::fs::set_permissions(folder, back).unwrap();
