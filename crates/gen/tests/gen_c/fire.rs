@@ -155,3 +155,31 @@ fn the_hazard_classes_explain_themselves() {
     let w = explain_project(&s, &p);
     assert!(w.iter().any(|w| w.key == "sprinkler_hazard"), "{:?}", w.iter().map(|w| w.key).collect::<Vec<_>>());
 }
+
+/// The metrics that say why HVAC, power or appliances came out missing reach the brief check
+/// as short reasons with what to change; a sound build has none.
+#[test]
+fn service_gaps_reach_the_brief_check() {
+    let (s, mut p) = built(office(3, json!({})));
+    p.metrics.retain(|m| !m.0.starts_with("hvac_") && m.0 != "power_unserved_rooms");
+    assert!(ddc_gen::project::brief::check(&s, &p).report.get("service_gaps").is_none());
+    p.metrics.extend([
+        ("hvac_unserved", 1.0),
+        ("hvac_refused_shaft", 3.0),
+        ("hvac_refused_stair_head", 2.0),
+        ("power_unserved_rooms", 4.0),
+        ("appliances", 0.0),
+    ]);
+    let c = ddc_gen::project::brief::check(&s, &p);
+    let gaps: Vec<String> = c.report["service_gaps"].as_array().expect("service_gaps").iter().map(|g| g.as_str().unwrap().to_string()).collect();
+    // an office is no dwelling: no appliances are expected of it
+    assert_eq!(gaps.len(), 2, "{gaps:?}");
+    assert!(gaps[0].starts_with("hvac not built") && gaps[0].contains("another shaft") && gaps[0].contains("(3x)") && gaps[0].contains("fire.stair_head.plant_clear"), "{}", gaps[0]);
+    assert!(gaps[1].contains("4 room(s)"), "{}", gaps[1]);
+    let (s, mut p) = built(json!({"typology": "apartment_section", "floors": 2}));
+    p.metrics.retain(|m| m.0 != "appliances");
+    p.metrics.push(("appliances", 0.0));
+    let g = ddc_gen::project::brief::check(&s, &p).report["service_gaps"].to_string();
+    assert!(g.contains("appliances: none placed"), "{g}");
+    assert!(c.report["next"].as_str().unwrap().contains("service_gaps"), "{}", c.report["next"]);
+}

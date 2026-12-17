@@ -510,8 +510,11 @@ pub fn check(s: &ProjectSpec, p: &GProject) -> BriefCheck {
         .find(|m| m.0 == "gross_floor_area")
         .map_or(0.0, |m| (m.1 * 10.0).round() / 10.0);
     let settled = missing.is_empty();
+    let gaps = service_gaps(s, p);
     let next = if !settled {
         "call revise_project with `repair` (or your own patch), then check again; at most 3 rounds"
+    } else if !gaps.is_empty() {
+        "the brief is met, but services were left out: change the brief by `service_gaps`, in one line each to the person if it stays"
     } else if unsupported.is_empty() && approx.is_empty() && conflict.is_empty() {
         "the brief is met as far as its features go"
     } else {
@@ -537,6 +540,9 @@ pub fn check(s: &ProjectSpec, p: &GProject) -> BriefCheck {
         report["balconies"] = json!({"count": n, "storeys": storeys,
             "as": "components of the Balcony or Loggia family on the outer wall face (category comp)"});
     }
+    if !gaps.is_empty() {
+        report["service_gaps"] = json!(gaps);
+    }
     if !s.notes.is_empty() {
         report["notes"] = json!(s.notes);
     }
@@ -551,6 +557,40 @@ pub fn check(s: &ProjectSpec, p: &GProject) -> BriefCheck {
         settled,
         rules: if settled { vec![] } else { fixes },
     }
+}
+
+/// Why a service came out partly or not at all, each with what to change: the build keeps the
+/// counts in its metrics, which say nothing to the one who reads only the answer.
+pub fn service_gaps(s: &ProjectSpec, p: &GProject) -> Vec<String> {
+    let m = |id: &str| p.metrics.iter().filter(|x| x.0 == id).map(|x| x.1).sum::<f64>();
+    let mut out = vec![];
+    if m("hvac_unserved") + m("hvac_dedicated_unserved") > 0.0 {
+        const CAUSES: [(&str, &str); 8] = [
+            ("hvac_refused_no_service_room", "no technical or storage room wide enough for the shaft: add one to the program or widen the plate"),
+            ("hvac_refused_no_corridor", "no corridor to run the ducts along: give the plate a corridor"),
+            ("hvac_refused_fixture", "the shaft spot was taken by a fixture"),
+            ("hvac_refused_shaft", "the shaft spot met another shaft or slab opening"),
+            ("hvac_refused_main", "the shaft spot met a pipe main or duct"),
+            ("hvac_refused_outside", "the shaft spot fell outside the plate"),
+            ("hvac_refused_roof", "no roof position for the plant: free roof area or drop the roof feature on it"),
+            ("hvac_refused_stair_head", "the roof plant spot lay on a stair head: lower fire.stair_head.plant_clear or enlarge the roof"),
+        ];
+        let why: Vec<String> =
+            CAUSES.iter().filter(|c| m(c.0) > 0.0).map(|c| format!("{} ({}x)", c.1, m(c.0) as u32)).collect();
+        let why = if why.is_empty() { "no shaft position fitted".to_string() } else { why.join("; ") };
+        out.push(format!("hvac not built: {why}"));
+    }
+    let dark = m("power_unserved_rooms");
+    if dark > 0.0 {
+        out.push(format!(
+            "power: {} room(s) have no supply, no riser spot or cable path was found: add a technical room near the core or enlarge the plate",
+            dark as u32
+        ));
+    }
+    if s.traits.residential && p.metrics.iter().any(|x| x.0 == "appliances") && m("appliances") == 0.0 {
+        out.push("appliances: none placed, no dwelling bath or kitchen took one: check the furnish rules of the fit-out or turn services.appliances off".into());
+    }
+    out
 }
 
 /// One round of the loop: the spec built and what the check said.
