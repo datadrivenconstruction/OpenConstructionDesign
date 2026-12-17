@@ -1,0 +1,9 @@
+# AI build audit: steel-frame warehouse 60 x 40, applied, 3D view.
+size 1600x1000
+ai-demo scene:warehouse
+ai-apply
+run view.3d
+wait 2
+cam -35,-50,40 30,20,4
+frames 30
+shot warehouse.png
