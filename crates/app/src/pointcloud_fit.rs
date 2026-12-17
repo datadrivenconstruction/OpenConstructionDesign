@@ -303,26 +303,31 @@ pub fn triangles(ed: &mut Editor, sels: &[Sel]) -> (Vec<[[f64; 3]; 3]>, usize) {
             if !sels.is_empty() && !s.is_some_and(|s| sels.contains(&s)) {
                 continue;
             }
-            let p = |k: u32| {
-                let v = i.m.transform_point3(ddc_render::glam::Vec3::from(g.proto.positions[k as usize]));
-                [f64::from(v.x), f64::from(v.y), f64::from(v.z)]
-            };
-            // a mirrored placement turns the winding, so the faces keep facing out
-            let flip = i.m.determinant() < 0.0;
             let before = tris.len();
-            tris.extend(g.proto.triangles.iter().map(|t| {
-                if flip {
-                    [p(t[0]), p(t[2]), p(t[1])]
-                } else {
-                    [p(t[0]), p(t[1]), p(t[2])]
-                }
-            }));
+            placed_triangles(&g.proto, i.m, &mut tris);
             if tris.len() > before {
                 els.insert(i.element);
             }
         }
     }
     (tris, els.len())
+}
+
+/// The triangles of `proto` placed by `m`; a mirrored placement turns the winding, so the
+/// faces keep facing out.
+fn placed_triangles(proto: &ddc_render::SceneMesh, m: ddc_render::glam::Mat4, out: &mut Vec<[[f64; 3]; 3]>) {
+    let p = |k: u32| {
+        let v = m.transform_point3(ddc_render::glam::Vec3::from(proto.positions[k as usize]));
+        [f64::from(v.x), f64::from(v.y), f64::from(v.z)]
+    };
+    let flip = m.determinant() < 0.0;
+    out.extend(proto.triangles.iter().map(|t| {
+        if flip {
+            [p(t[0]), p(t[2]), p(t[1])]
+        } else {
+            [p(t[0]), p(t[1]), p(t[2])]
+        }
+    }));
 }
 
 /// Signed distances of the points of `clouds` near the triangles, up to `reach` (positive in
@@ -551,5 +556,66 @@ mod tests {
         );
         // cancelled
         assert!(measure(tris, 1, &[near], TOL, REACH, &mut |_, _| false).is_none());
+    }
+
+    /// A family body placed plain and mirrored: every face still looks out of the box, and a
+    /// scan 1 cm outside each face of the mirrored copy reads +10 mm.
+    #[test]
+    fn a_mirrored_instance_keeps_its_faces_outward() {
+        use ddc_render::glam::{vec3, Mat4};
+        // unit cube, counter-clockwise seen from outside
+        let mut proto = ddc_render::SceneMesh::default();
+        for a in 0..3 {
+            let (u, v) = ((a + 1) % 3, (a + 2) % 3);
+            for side in [0.0f32, 1.0] {
+                let b = proto.positions.len() as u32;
+                for (du, dv) in [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)] {
+                    let mut q = [0.0f32; 3];
+                    q[a] = side;
+                    q[u] = du;
+                    q[v] = dv;
+                    proto.positions.push(q);
+                }
+                if side > 0.5 {
+                    proto.triangles.extend([[b, b + 1, b + 2], [b, b + 2, b + 3]]);
+                } else {
+                    proto.triangles.extend([[b, b + 2, b + 1], [b, b + 3, b + 2]]);
+                }
+            }
+        }
+        let outward = |tris: &[[[f64; 3]; 3]], mid: [f64; 3]| {
+            tris.iter().all(|t| {
+                let a = [t[1][0] - t[0][0], t[1][1] - t[0][1], t[1][2] - t[0][2]];
+                let b = [t[2][0] - t[0][0], t[2][1] - t[0][1], t[2][2] - t[0][2]];
+                let n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+                (0..3).map(|k| n[k] * ((t[0][k] + t[1][k] + t[2][k]) / 3.0 - mid[k])).sum::<f64>() > 0.0
+            })
+        };
+        let mut plain = vec![];
+        placed_triangles(&proto, Mat4::IDENTITY, &mut plain);
+        assert_eq!(plain.len(), 12);
+        assert!(outward(&plain, [0.5; 3]), "the test cube itself faces out");
+        let mirror = Mat4::from_translation(vec3(5.0, 0.0, 0.0)) * Mat4::from_scale(vec3(-1.0, 1.0, 1.0));
+        assert!(mirror.determinant() < 0.0);
+        let mut mirrored = vec![];
+        placed_triangles(&proto, mirror, &mut mirrored);
+        // the mirrored cube spans x 4..5
+        assert!(outward(&mirrored, [4.5, 0.5, 0.5]), "mirrored copy faces inward");
+
+        let mut c = Cloud::default();
+        // 1 cm outside the faces x 4 / x 5, y 0 / y 1, z 0 / z 1
+        for (k, at) in [(0usize, 3.99f32), (0, 5.01), (1, -0.01), (1, 1.01), (2, -0.01), (2, 1.01)] {
+            let mut q = [4.5f32, 0.5, 0.5];
+            q[k] = at;
+            c.pos.push(q);
+        }
+        let scan = Entry {
+            r: PointCloudRef::new("mirror.e57"),
+            data: Arc::new(Data::new(c)),
+        };
+        let h = measure(mirrored, 1, &[scan], 0.005, 0.05, &mut |_, _| true).unwrap();
+        let dev = &h.per[0].1;
+        assert_eq!(dev.len(), 6);
+        assert!(dev.iter().all(|d| (f64::from(*d) - 0.01).abs() < 1e-4), "{dev:?}");
     }
 }

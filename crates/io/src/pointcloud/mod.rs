@@ -228,9 +228,13 @@ pub struct PointCloudRef {
     /// Shift added to file coordinates (meters), e.g. to bring survey coordinates to the project origin.
     #[serde(default)]
     pub offset: [f64; 3],
-    /// Rotation about Z in degrees, applied before `offset`.
+    /// Rotation about Z in degrees, applied before `offset`, about `pivot`.
     #[serde(default)]
     pub rotation_deg: f64,
+    /// File point the rotation turns about (meters); a survey cloud moved near the origin by
+    /// `offset` is turned about that corner, not about a point millions of meters away.
+    #[serde(default)]
+    pub pivot: [f64; 3],
     #[serde(default = "yes")]
     pub visible: bool,
     #[serde(default)]
@@ -259,6 +263,7 @@ impl PointCloudRef {
             path: path.into(),
             offset: [0.0; 3],
             rotation_deg: 0.0,
+            pivot: [0.0; 3],
             visible: true,
             color: ColorMode::Rgb,
             point_px: 2.0,
@@ -267,9 +272,10 @@ impl PointCloudRef {
     /// Project position of a file point.
     pub fn place(&self, p: [f64; 3]) -> [f64; 3] {
         let (s, c) = self.rotation_deg.to_radians().sin_cos();
+        let (x, y) = (p[0] - self.pivot[0], p[1] - self.pivot[1]);
         [
-            p[0] * c - p[1] * s + self.offset[0],
-            p[0] * s + p[1] * c + self.offset[1],
+            x * c - y * s + self.pivot[0] + self.offset[0],
+            x * s + y * c + self.pivot[1] + self.offset[1],
             p[2] + self.offset[2],
         ]
     }
