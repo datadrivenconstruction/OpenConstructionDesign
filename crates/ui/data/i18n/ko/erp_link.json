@@ -24,6 +24,7 @@
  "erp.step.tip": "최신 리비전을 읽는 중",
  "erp.step.build": "리비전 패키지를 만드는 중",
  "erp.step.upload": "리비전을 보내는 중",
+ "erp.step.download": "리비전 다운로드 중",
  "erp.err.unsupported": "ERP는 링크 버전 {list}을(를) 사용합니다. 편집기를 업데이트하세요",
  "erp.err.code_gone": "이 링크는 이미 사용되었거나 만료되었습니다. ERP에서 다시 여세요",
  "erp.err.unauthorized": "ERP가 더 이상 이 연결을 허용하지 않습니다. ERP에서 프로젝트를 다시 여세요",

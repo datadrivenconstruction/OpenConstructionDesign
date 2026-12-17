@@ -24,6 +24,7 @@
  "erp.step.tip": "Načítání poslední revize",
  "erp.step.build": "Sestavování balíčku revize",
  "erp.step.upload": "Odesílání revize",
+ "erp.step.download": "Stahování revize",
  "erp.err.unsupported": "ERP podporuje verzi propojení {list}: aktualizujte editor",
  "erp.err.code_gone": "Tento odkaz už byl použit nebo vypršel. Otevřete ho znovu z ERP",
  "erp.err.unauthorized": "ERP toto připojení už nepřijímá. Otevřete projekt znovu z ERP",

@@ -24,6 +24,7 @@
  "erp.step.tip": "So‘nggi revizyani o‘qimoqda",
  "erp.step.build": "Revizyon paketini tayyorlamoqda",
  "erp.step.upload": "Revizyani yubormoqda",
+ "erp.step.download": "Tahrir yuklab olinmoqda",
  "erp.err.unsupported": "ERP {list} havola versiyasini qo‘llaydi: tahrirlovchini yangilang",
  "erp.err.code_gone": "Bu havola allaqachon ishlatilgan yoki muddati tugagan. ERP dan qayta oching",
  "erp.err.unauthorized": "ERP bu ulanishni endi qabul qilmaydi. Loyihani ERP dan qayta oching",

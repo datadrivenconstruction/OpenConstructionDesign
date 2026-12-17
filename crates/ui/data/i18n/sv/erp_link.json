@@ -24,6 +24,7 @@
  "erp.step.tip": "Läser senaste revisionen",
  "erp.step.build": "Bygger revisionspaketet",
  "erp.step.upload": "Skickar revisionen",
+ "erp.step.download": "Hämtar revisionen",
  "erp.err.unsupported": "ERP använder länkversion {list}: uppdatera redigeraren",
  "erp.err.code_gone": "Den här länken har redan använts eller har gått ut. Öppna den igen från ERP",
  "erp.err.unauthorized": "ERP godkänner inte längre den här anslutningen. Öppna projektet igen från ERP",

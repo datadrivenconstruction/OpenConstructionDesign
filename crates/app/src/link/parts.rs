@@ -95,7 +95,7 @@ pub(crate) fn parts(ed: &mut Editor, steps: &mut Vec<Value>, notes: &mut Vec<Val
         geo.insert((table.clone(), id), Geo { bbox: body.bbox(), hash: glb::geometry_hash(&body.positions, &body.tris) });
         glb_of.insert((table, id), (key, body));
     }
-    step("geometry", t, steps, progress);
+    step("geometry", t, steps, progress)?;
 
     // rows
     let t = Instant::now();
@@ -118,7 +118,7 @@ pub(crate) fn parts(ed: &mut Editor, steps: &mut Vec<Value>, notes: &mut Vec<Val
     if big > 0 {
         notes.push(json!({"step": "geometry", "what": format!("{big} elements lie more than 100 km from the origin: put the base point near the site")}));
     }
-    step("elements", t, steps, progress);
+    step("elements", t, steps, progress)?;
     Ok((items, rows))
 }
 
@@ -126,7 +126,28 @@ pub(super) fn ms(t: Instant) -> u64 {
     t.elapsed().as_millis() as u64
 }
 
-pub(super) fn step(name: &str, t: Instant, steps: &mut Vec<Value>, progress: &mut dyn FnMut(&str)) {
+/// `PubError::kind` of a build stopped by Cancel.
+pub(super) const CANCELLED_KIND: &str = "cancelled";
+
+thread_local! {
+    static STOP: std::cell::RefCell<Option<std::sync::Arc<std::sync::atomic::AtomicBool>>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Runs `f` so that every finished step of a publish on this thread checks `flag` and ends the
+/// build with a `cancelled` error once it is set.
+pub(super) fn with_stop<R>(flag: std::sync::Arc<std::sync::atomic::AtomicBool>, f: impl FnOnce() -> R) -> R {
+    STOP.with(|s| *s.borrow_mut() = Some(flag));
+    let r = f();
+    STOP.with(|s| *s.borrow_mut() = None);
+    r
+}
+
+pub(super) fn step(name: &str, t: Instant, steps: &mut Vec<Value>, progress: &mut dyn FnMut(&str)) -> Result<(), PubError> {
     steps.push(json!({"step": name, "ms": ms(t)}));
     progress(name);
+    let stop = STOP.with(|s| s.borrow().as_ref().is_some_and(|f| f.load(std::sync::atomic::Ordering::Relaxed)));
+    if stop {
+        return Err(PubError { kind: CANCELLED_KIND, msg: "cancelled".into(), details: None });
+    }
+    Ok(())
 }

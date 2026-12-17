@@ -24,6 +24,7 @@
  "erp.step.tip": "Odczytywanie ostatniej rewizji",
  "erp.step.build": "Tworzenie pakietu rewizji",
  "erp.step.upload": "Wysyłanie rewizji",
+ "erp.step.download": "Pobieranie rewizji",
  "erp.err.unsupported": "ERP obsługuje wersję linku {list}: zaktualizuj edytor",
  "erp.err.code_gone": "Ten link został już użyty lub wygasł. Otwórz go ponownie z ERP",
  "erp.err.unauthorized": "ERP nie przyjmuje już tego połączenia. Otwórz projekt ponownie z ERP",
