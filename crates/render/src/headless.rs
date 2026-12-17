@@ -262,6 +262,14 @@ pub struct Look<'a> {
     pub style: crate::style::VisualStyle,
     /// Sun of a place and a moment; `None` keeps the fixed studio light.
     pub sun: Option<crate::sun::SunAt>,
+    /// Samples a realistic frame averages (sub-pixel shifts, the sun's disc, turned occlusion
+    /// kernels); 1 draws it once.
+    pub frames: u32,
+    /// Glow around HDR highlights of a realistic frame.
+    pub bloom: bool,
+    /// Daylight of a realistic frame, with the sky painted behind the model; with `sun` the
+    /// preset keeps that sun and gives only its air. `None` keeps the default look.
+    pub sky: Option<crate::style::SkyPreset>,
 }
 
 impl Default for Look<'_> {
@@ -274,6 +282,9 @@ impl Default for Look<'_> {
             realistic: false,
             style: crate::style::VisualStyle::default(),
             sun: None,
+            frames: crate::accum::ACCUM_FRAMES,
+            bloom: true,
+            sky: None,
         }
     }
 }
@@ -308,7 +319,8 @@ pub fn render_rgba(
 }
 
 /// The scene from `cam` into RGBA pixels on the caller's device: the renderer of the window,
-/// no window. Two passes, so effects that settle over a frame have settled.
+/// no window. Two passes, so effects that settle over a frame have settled; a realistic frame
+/// then gathers `look.frames` samples.
 pub fn render_rgba_on(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
@@ -358,9 +370,17 @@ pub fn render_rgba_on(
         scene,
     );
     renderer.set_adapter(info);
+    // a picture converges fully, on a software rasteriser too
+    renderer.accum_cap = None;
     renderer.set_selection(std::sync::Arc::from(look.highlight.to_vec()));
     if look.realistic {
-        let fx = crate::graphics::FrameFx { samples: 1, realistic: true, ..crate::graphics::FrameFx::from_quality(look.quality) };
+        let fx = crate::graphics::FrameFx {
+            samples: 1,
+            realistic: true,
+            accum: look.frames.max(1),
+            bloom: look.bloom,
+            ..crate::graphics::FrameFx::from_quality(look.quality)
+        };
         renderer.set_fx(Some(fx));
     }
     renderer.chunks.build_all(device);
@@ -374,6 +394,13 @@ pub fn render_rgba_on(
     let mut u = FrameUniforms::new(cam, w as f32 / h as f32, None).with_quality(look.quality).with_style(look.style);
     if let Some(at) = look.sun {
         u = u.with_sun(at);
+    }
+    if let Some(p) = look.sky {
+        u = match look.sun {
+            Some(_) => u.with_atmosphere(p.atmosphere()),
+            None => u.with_sky_preset(p),
+        };
+        u = u.with_painted_sky(true);
     }
     match look.highlight {
         [] => {}
@@ -394,9 +421,12 @@ pub fn render_rgba_on(
         b: srgb_to_linear(CLEAR[2]),
         a: 1.0,
     };
-    for pass_no in 0..2 {
+    // samples start once the view has settled (`perf::LADDER` still frames)
+    let most = if look.realistic { 2 + crate::perf::LADDER + 8 + look.frames.max(1) } else { 2 };
+    for pass_no in 0..most {
         let mut enc = device.create_command_encoder(&Default::default());
         renderer.prepare(device, queue, &mut enc, &u, (w, h));
+        let last = pass_no + 1 == most || (pass_no >= 1 && !renderer.accumulating());
         {
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("ddc-offscreen-rgba"),
@@ -421,7 +451,7 @@ pub fn render_rgba_on(
             });
             renderer.draw(&mut pass);
         }
-        if pass_no == 1 {
+        if last {
             enc.copy_texture_to_buffer(
                 wgpu::TexelCopyTextureInfo {
                     texture: &color,
@@ -448,6 +478,9 @@ pub fn render_rgba_on(
         device
             .poll(wgpu::PollType::Wait)
             .map_err(|e| format!("poll: {e}"))?;
+        if last {
+            break;
+        }
     }
     let slice = readback.slice(..);
     slice.map_async(wgpu::MapMode::Read, |_| {});
@@ -491,6 +524,8 @@ mod tests {
         size: (u32, u32),
         targets: Vec<(wgpu::Texture, wgpu::TextureView, wgpu::TextureView)>,
         class: crate::perf::GpuClass,
+        /// Budgets of every view's frames (`None`: from the quality).
+        fx: Option<crate::graphics::FrameFx>,
         _soft: Option<crate::soft_device::Hold>,
     }
 
@@ -546,7 +581,7 @@ mod tests {
                 );
                 r.set_adapter(&adapter.get_info());
                 r.chunks.build_all(&device);
-                Ok(Views { device, queue, r, size, targets, class, _soft: soft })
+                Ok(Views { device, queue, r, size, targets, class, fx: None, _soft: soft })
             })
         }
 
@@ -556,7 +591,7 @@ mod tests {
             let aspect = w as f32 / h as f32;
             for (i, cam) in cams.iter().enumerate() {
                 self.r.select_view(&self.device, i as u32);
-                self.r.set_fx(None);
+                self.r.set_fx(self.fx);
                 let u = FrameUniforms::new(cam, aspect, None).with_quality(Quality::High);
                 let mut enc = self.device.create_command_encoder(&Default::default());
                 self.r.prepare(&self.device, &self.queue, &mut enc, &u, (w, h));
@@ -1178,5 +1213,182 @@ mod tests {
         }
         let mean = jump as f32 / n as f32;
         assert!(mean < 1.5, "far grid is calm, mean step between neighbours {mean}");
+    }
+
+    /// A box on a plate: silhouettes, a cast shadow and inner corners.
+    fn box_on_plate() -> (Scene, OrbitCamera) {
+        let quad = |element, tag, p: [[f32; 3]; 4]| SceneMesh {
+            element,
+            tag,
+            positions: p.to_vec(),
+            triangles: vec![[0, 1, 2], [0, 2, 3]],
+        };
+        let (a, h) = (0.5_f32, 2.0_f32);
+        let mut m = vec![
+            quad(1, crate::scene::TAG_SLAB, [[-3., -3., 0.], [3., -3., 0.], [3., 3., 0.], [-3., 3., 0.]]),
+            quad(2, 0, [[-a, -a, h], [a, -a, h], [a, a, h], [-a, a, h]]),
+        ];
+        let c = [[-a, -a], [a, -a], [a, a], [-a, a]];
+        for k in 0..4 {
+            let (p, q) = (c[k], c[(k + 1) % 4]);
+            m.push(quad(2, 0, [[p[0], p[1], 0.], [q[0], q[1], 0.], [q[0], q[1], h], [p[0], p[1], h]]));
+        }
+        let mut cam = OrbitCamera { pitch: 0.5, yaw: 0.8, ..Default::default() };
+        cam.fit(&Aabb { min: Vec3::new(-3., -3., 0.), max: Vec3::new(3., 3., h) }, 1.5);
+        (Scene::new(m), cam)
+    }
+
+    /// Realistic budgets without the procedural surface detail: what a sample changes is then
+    /// edges, the shadow's penumbra and the occlusion noise.
+    fn realistic_fx(accum: u32, bloom: bool) -> crate::graphics::FrameFx {
+        crate::graphics::FrameFx {
+            samples: 1,
+            realistic: true,
+            materials: false,
+            accum,
+            bloom,
+            ..crate::graphics::FrameFx::from_quality(Quality::High)
+        }
+    }
+
+    /// A still realistic frame gathers its samples, then rests; any change starts over at the
+    /// plain sample, which is the frame a fresh renderer draws: nothing changes while moving.
+    #[test]
+    fn a_still_realistic_frame_gathers_samples_then_rests() {
+        let (s, cam) = box_on_plate();
+        let mut v = match Views::new(&s, 1, (96, 64)) {
+            Ok(v) => v,
+            Err(e) => return eprintln!("offscreen skipped: {e}"),
+        };
+        if !v.r.hdr_available() {
+            return eprintln!("accumulation skipped: the adapter refuses HDR targets");
+        }
+        v.fx = Some(realistic_fx(8, true));
+        v.r.accum_cap = None;
+        let plain = v.frame(std::slice::from_ref(&cam)).remove(0);
+        assert_eq!(v.r.accumulated(), 1);
+        assert!(v.r.accumulating(), "more samples are due");
+        let mut pic = plain.clone();
+        for _ in 0..crate::perf::LADDER + 8 {
+            pic = v.frame(std::slice::from_ref(&cam)).remove(0);
+        }
+        assert_eq!(v.r.accumulated(), 8);
+        assert!(!v.r.accumulating(), "converged");
+        let n = v.r.redraws();
+        assert_eq!(v.frame(std::slice::from_ref(&cam)).remove(0), pic, "the converged frame stays on screen");
+        assert_eq!(v.r.redraws(), n, "nothing is drawn once converged");
+        let changed = plain.chunks(4).zip(pic.chunks(4)).filter(|(a, b)| diff(a, b) > 3).count();
+        let mean = plain.iter().zip(&pic).map(|(a, b)| u32::from(a.abs_diff(*b))).sum::<u32>() as f32 / plain.len() as f32;
+        assert!(changed > 0, "samples smooth edges and penumbrae");
+        assert!(mean < 4.0, "the same picture, only smoother: mean step {mean}");
+        let mut cam2 = cam.clone();
+        cam2.orbit(40.0, 0.0);
+        let moved = v.frame(std::slice::from_ref(&cam2)).remove(0);
+        assert_eq!(v.r.accumulated(), 1, "a turned camera starts over");
+        let mut fresh = Views::new(&s, 1, (96, 64)).unwrap();
+        fresh.fx = v.fx;
+        let first = fresh.frame(std::slice::from_ref(&cam2)).remove(0);
+        assert!(diff(&moved, &first) <= 2, "while moving the frame is the plain one");
+    }
+
+    /// Accumulation off: a realistic frame draws once and rests at once, as before.
+    #[test]
+    fn one_sample_realistic_frames_rest_at_once() {
+        let (s, cam) = box_on_plate();
+        let mut v = match Views::new(&s, 1, (64, 48)) {
+            Ok(v) => v,
+            Err(e) => return eprintln!("offscreen skipped: {e}"),
+        };
+        v.fx = Some(realistic_fx(1, false));
+        for _ in 0..crate::perf::LADDER + 3 {
+            v.frame(std::slice::from_ref(&cam));
+            assert!(!v.r.accumulating());
+        }
+        let n = v.r.redraws();
+        v.frame(std::slice::from_ref(&cam));
+        assert_eq!(v.r.redraws(), n, "at rest");
+    }
+
+    /// A pane mirroring the noon sun: with bloom the glint glows into the pane around it; far
+    /// from it the frame keeps its pixels.
+    #[test]
+    fn bloom_glows_around_a_sun_glint() {
+        use crate::style::SkyPreset;
+        let pane = SceneMesh {
+            element: 1,
+            tag: crate::scene::TAG_GLASS,
+            positions: vec![[-2., -2., 0.], [2., -2., 0.], [2., 2., 0.], [-2., 2., 0.]],
+            triangles: vec![[0, 1, 2], [0, 2, 3]],
+        };
+        let s = Scene::new(vec![pane]);
+        // the eye where the pane mirrors the noon sun (south, 58 degrees up): north, 58 degrees up
+        let (_, el) = SkyPreset::Noon.sun_angles();
+        let cam = OrbitCamera {
+            yaw: std::f32::consts::FRAC_PI_2,
+            pitch: el.to_radians(),
+            distance: 9.0,
+            scene_radius: 3.0,
+            ..Default::default()
+        };
+        // two samples: both frames on the accumulation path, only the bloom differs
+        let shot = |bloom| {
+            render_rgba(&s, &cam, (96, 96), &Look { realistic: true, bloom, frames: 2, sky: Some(SkyPreset::Noon), ..Look::default() })
+        };
+        let (Ok(on), Ok(off)) = (shot(true), shot(false)) else {
+            return eprintln!("offscreen skipped: no adapter");
+        };
+        let sum = |i: &Image, x: usize, y: usize| px(i, x, y).iter().map(|&v| i32::from(v)).sum::<i32>();
+        assert!(sum(&off, 48, 48) > 600, "the sun's glint at the centre: {:?}", px(&off, 48, 48));
+        let (mut glow, mut n) = (0, 0);
+        for y in 30..66_usize {
+            for x in 30..66_usize {
+                let d = ((x as f32 - 48.0).powi(2) + (y as f32 - 48.0).powi(2)).sqrt();
+                if (10.0..16.0).contains(&d) {
+                    glow += sum(&on, x, y) - sum(&off, x, y);
+                    n += 1;
+                }
+            }
+        }
+        assert!(glow as f32 / n as f32 >= 3.0, "glow around the glint: {} over {n} pixels", glow);
+        for (x, y) in [(1, 1), (94, 1), (1, 94), (94, 94)] {
+            assert!(diff(&px(&on, x, y), &px(&off, x, y)) <= 6, "far corner ({x},{y}) keeps its pixel");
+        }
+    }
+
+    /// Presets light a wall facing the evening sun by the time of day: evening warmer than
+    /// noon, overcast not warmer than noon.
+    #[test]
+    fn sky_presets_light_a_wall_by_the_time_of_day() {
+        use crate::style::SkyPreset;
+        let (az, _) = SkyPreset::Evening.sun_angles();
+        let (sa, ca) = az.to_radians().sin_cos();
+        let (n, side) = (Vec3::new(sa, ca, 0.0), Vec3::new(ca, -sa, 0.0));
+        let p = |a: f32, z: f32| (side * a + Vec3::Z * z).to_array();
+        let wall = SceneMesh {
+            element: 1,
+            tag: 0,
+            positions: vec![p(-1.0, 0.0), p(1.0, 0.0), p(1.0, 2.0), p(-1.0, 2.0)],
+            triangles: vec![[0, 1, 2], [0, 2, 3]],
+        };
+        let s = Scene::new(vec![wall]);
+        let cam = OrbitCamera {
+            target: Vec3::new(0.0, 0.0, 1.0),
+            yaw: n.y.atan2(n.x),
+            pitch: 0.1,
+            distance: 5.0,
+            scene_radius: 2.0,
+            ..Default::default()
+        };
+        let shot = |p| {
+            render_rgba(&s, &cam, (64, 64), &Look { realistic: true, frames: 1, bloom: false, quality: Quality::Off, sky: Some(p), ..Look::default() })
+        };
+        let (Ok(noon), Ok(evening), Ok(overcast)) = (shot(SkyPreset::Noon), shot(SkyPreset::Evening), shot(SkyPreset::Overcast)) else {
+            return eprintln!("offscreen skipped: no adapter");
+        };
+        let (n, e, o) = (px(&noon, 32, 32), px(&evening, 32, 32), px(&overcast, 32, 32));
+        let warm = |p: [u8; 3]| f32::from(p[0]) / f32::from(p[2]).max(1.0);
+        assert!(warm(e) > warm(n) + 0.1, "evening {e:?} warmer than noon {n:?}");
+        assert!(warm(o) < warm(n) + 0.05, "overcast {o:?} not warmer than noon {n:?}");
+        assert!(o.iter().all(|&v| v > 40) && e.iter().any(|&v| v > 40), "lit: {o:?} {e:?}");
     }
 }

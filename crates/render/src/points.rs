@@ -24,7 +24,7 @@ pub struct PointFrame {
 #[cfg(feature = "gpu")]
 pub(crate) struct PointPass {
     module: Option<wgpu::ShaderModule>,
-    pipes: Vec<(u32, wgpu::RenderPipeline)>,
+    pipes: Vec<((u32, wgpu::TextureFormat), wgpu::RenderPipeline)>,
     buf: Option<wgpu::Buffer>,
     cap: u64,
     count: u32,
@@ -90,7 +90,8 @@ impl PointPass {
         self.rev = f.rev;
     }
 
-    /// The pipeline for `samples`, built on first use with the main pass layout.
+    /// The pipeline for `samples` and the frame format `color`, built on first use with the main
+    /// pass layout.
     pub(crate) fn ensure(
         &mut self,
         device: &wgpu::Device,
@@ -99,7 +100,7 @@ impl PointPass {
         color: wgpu::TextureFormat,
         depth: wgpu::TextureFormat,
     ) {
-        if self.count == 0 || self.pipes.iter().any(|(s, _)| *s == samples) {
+        if self.count == 0 || self.pipes.iter().any(|(k, _)| *k == (samples, color)) {
             return;
         }
         let module = self.module.get_or_insert_with(|| {
@@ -157,12 +158,12 @@ impl PointPass {
             multiview: None,
             cache: None,
         });
-        self.pipes.push((samples, p));
+        self.pipes.push(((samples, color), p));
     }
 
     /// Draws into the main pass (bind groups already set).
-    pub(crate) fn draw(&self, pass: &mut wgpu::RenderPass<'_>, samples: u32) {
-        let (Some(b), Some((_, p))) = (&self.buf, self.pipes.iter().find(|(s, _)| *s == samples))
+    pub(crate) fn draw(&self, pass: &mut wgpu::RenderPass<'_>, samples: u32, color: wgpu::TextureFormat) {
+        let (Some(b), Some((_, p))) = (&self.buf, self.pipes.iter().find(|(k, _)| *k == (samples, color)))
         else {
             return;
         };
