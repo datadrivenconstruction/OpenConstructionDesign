@@ -284,15 +284,26 @@ pub fn remove_missing(i: usize) {
 }
 
 /// Changes the reference of cloud `i` (placement, color, size, visibility).
-pub fn set_ref(i: usize, r: PointCloudRef) {
+pub fn set_ref(i: usize, mut r: PointCloudRef) {
     with(|s| {
         if let Some(e) = s.clouds.get_mut(i) {
             if e.r != r {
+                hand_pivot(&e.r, &mut r, e.data.cloud.origin);
                 e.r = r;
                 s.rev = next_rev();
             }
         }
     });
+}
+
+/// A survey cloud first moved by hand (window or assistant) turns about the file point the move
+/// brought to the project origin, as one shifted on import does, not about the far file origin.
+fn hand_pivot(old: &PointCloudRef, r: &mut PointCloudRef, origin: [f64; 3]) {
+    let far = origin[0].abs() >= FAR_M || origin[1].abs() >= FAR_M;
+    let unset = old.pivot == [0.0; 3] && r.pivot == [0.0; 3] && old.rotation_deg == 0.0;
+    if far && unset && r.offset != old.offset {
+        r.pivot = [-r.offset[0], -r.offset[1], 0.0];
+    }
 }
 
 pub fn budget() -> usize {
@@ -1444,6 +1455,38 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(auto_offset(&near), None);
+    }
+
+    #[test]
+    fn a_survey_cloud_moved_by_hand_turns_about_the_point_it_brought_home() {
+        let far = Cloud {
+            origin: [500_000.0, 5_400_000.0, 100.0],
+            pos: vec![[0.5, 0.5, 0.0]],
+            ..Default::default()
+        };
+        add(Entry {
+            r: PointCloudRef::new("far.las"),
+            data: Arc::new(Data::new(far)),
+        });
+        add(entry(10, false));
+        for i in [0, 1] {
+            let mut r = clouds()[i].r.clone();
+            r.offset = [-500_000.0, -5_400_000.0, -100.0];
+            set_ref(i, r);
+        }
+        let (a, b) = (clouds()[0].r.clone(), clouds()[1].r.clone());
+        assert_eq!(a.pivot, [500_000.0, 5_400_000.0, 0.0]);
+        assert_eq!(b.pivot, [0.0; 3], "a cloud near the origin keeps its own");
+        // the corner the move brought to the origin stays there whatever the rotation
+        let mut r = a.clone();
+        r.rotation_deg = 90.0;
+        set_ref(0, r.clone());
+        let p = r.place([500_000.0, 5_400_000.0, 100.0]);
+        assert!(p[0].abs() < 1e-6 && p[1].abs() < 1e-6, "{p:?}");
+        // a pivot already chosen is never replaced
+        r.offset[0] += 10.0;
+        set_ref(0, r);
+        assert_eq!(clouds()[0].r.pivot, a.pivot);
     }
 
     #[test]
