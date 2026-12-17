@@ -1023,6 +1023,8 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
         )
         .open(&mut open)
         .show(ctx, |ui| {
+            // jobs, their Cancel and the pick hint stay above the scrolled part, always in sight
+            pinned(ui, cat, &th, st);
             // a cloud's settings and the work below are taller than the dialog: it scrolls
             use crate::ui_kit::KitScroll;
             egui::ScrollArea::vertical()
@@ -1064,6 +1066,121 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
     }
 }
 
+/// A cloud job under way: what Cancel stops.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Kind {
+    Load,
+    Restore,
+    Measure,
+    Fit,
+}
+
+/// One running cloud job: its picture, the line the window shows and the tip of its Cancel.
+struct Run {
+    kind: Kind,
+    view: crate::jobs::JobView,
+    text: String,
+    tip: String,
+}
+
+/// The cloud jobs under way: reading a file, reading the project's clouds, the deviation run,
+/// the plan slice or floor search.
+fn runs(cat: &ddc_ui::Catalog, st: &PcUi) -> Vec<Run> {
+    let n = |x: u64| crate::jobs::count_text(cat.lang, x);
+    let mut out = vec![];
+    let mut push = |kind, view: crate::jobs::JobView, key: &str, extra: &[(&str, &str)], tip: &str| {
+        let (d, t) = (n(view.counts.0), n(view.counts.1));
+        let mut args = vec![("done", d.as_str()), ("total", t.as_str())];
+        args.extend_from_slice(extra);
+        let text = cat.tf(key, &args);
+        out.push(Run { kind, view, text, tip: cat.t(tip) });
+    };
+    if let Some((file, job)) = st.job.as_ref() {
+        let v = job.view(&[], Some(file.clone()));
+        push(Kind::Load, v, "pointcloud.loading", &[("file", file)], "pointcloud.cancel_tip");
+    }
+    if let Some(job) = st.restore.as_ref() {
+        let v = job.view(&[], None);
+        push(Kind::Restore, v, "pointcloud.restoring", &[], "pointcloud.restore_cancel_tip");
+    }
+    if let Some(job) = st.measure.as_ref() {
+        let v = job.view(&[], None);
+        push(Kind::Measure, v, "pointcloud.measuring", &[], "pointcloud.dev_cancel_tip");
+    }
+    if let Some(v) = crate::pointcloud_fit::busy_view() {
+        let what = cat.t(v.title);
+        push(Kind::Fit, v, "pointcloud.working", &[("what", &what)], "pointcloud.work_cancel_tip");
+    }
+    out
+}
+
+fn cancel_run(st: &PcUi, k: Kind) {
+    match k {
+        Kind::Load => st.job.iter().for_each(|(_, j)| j.cancel()),
+        Kind::Restore => st.restore.iter().for_each(Job::cancel),
+        Kind::Measure => st.measure.iter().for_each(Job::cancel),
+        Kind::Fit => crate::pointcloud_fit::cancel_busy(),
+    }
+}
+
+/// Stage, time run and time left of a job in words: «Reading points · Elapsed 0:12 · about
+/// 2 min left».
+fn run_time(cat: &ddc_ui::Catalog, v: &crate::jobs::JobView) -> String {
+    let mut parts = vec![cat.t(v.stage)];
+    parts.push(cat.tf("load.elapsed", &[("t", &crate::jobs::clock(v.elapsed))]));
+    if let Some(left) = v.eta {
+        parts.push(crate::shell::tasks_ui::time_left(cat, left));
+    }
+    parts.join(" · ")
+}
+
+/// The top of the window, never scrolled away: each job under way with its bar, counts, stage,
+/// time and Cancel, the last job's outcome, and the hint while the floor pick is armed.
+fn pinned(ui: &mut egui::Ui, cat: &ddc_ui::Catalog, th: &ddc_ui::Theme, st: &mut PcUi) {
+    use ddc_ui::widgets::Button;
+    let list = runs(cat, st);
+    let mut stop = None;
+    for r in &list {
+        ui.add(egui::Label::new(r.text.as_str()).wrap());
+        crate::shell::tasks_ui::run_bar(ui, th, &r.view);
+        ui.horizontal(|ui| {
+            let cw = crate::shell::tasks_ui::CANCEL_W;
+            let w = (ui.available_width() - cw - ui.spacing().item_spacing.x).max(40.0);
+            ui.allocate_ui_with_layout(
+                egui::vec2(w, 0.0),
+                egui::Layout::top_down(egui::Align::Min),
+                |ui| {
+                    ui.set_max_width(w);
+                    let t = egui::RichText::new(run_time(cat, &r.view))
+                        .font(th.font(ddc_ui::theme::Role::Caption))
+                        .color(th.c("text.secondary"));
+                    ui.add(egui::Label::new(t).wrap());
+                },
+            );
+            let l = if r.view.cancelling { cat.t("job.cancelling") } else { cat.t("pointcloud.cancel") };
+            let b = ui.add_enabled_ui(!r.view.cancelling, |ui| {
+                Button::secondary(&l).min_width(cw).tooltip(&r.tip, "").show(ui, th)
+            });
+            if b.inner.clicked() {
+                stop = Some(r.kind);
+            }
+        });
+    }
+    if let Some(k) = stop {
+        cancel_run(st, k);
+    }
+    if let Some(m) = &st.msg {
+        crate::ui_kit::error_note(ui, m);
+    }
+    if floor_pick() {
+        let t = egui::RichText::new(cat.t("pointcloud.pick_floor_hint")).color(th.c("accent"));
+        ui.add(egui::Label::new(t).wrap());
+    }
+    if !list.is_empty() || st.msg.is_some() || floor_pick() {
+        ui.separator();
+    }
+}
+
 fn body(
     ui: &mut egui::Ui,
     cat: &ddc_ui::Catalog,
@@ -1087,50 +1204,6 @@ fn body(
         r.on_disabled_hover_text(busy_tip);
     } else if r.clicked() {
         *pick = true;
-    }
-    if let Some((file, job)) = st.job.as_ref() {
-        let (done, total) = job.ctl.counts();
-        let lang = cat.lang;
-        let text = cat.tf(
-            "pointcloud.loading",
-            &[
-                ("file", file),
-                ("done", &crate::jobs::count_text(lang, done)),
-                ("total", &crate::jobs::count_text(lang, total)),
-            ],
-        );
-        ui.add(egui::ProgressBar::new(job.fraction()).text(text));
-        let (c, ct) = (cat.t("pointcloud.cancel"), cat.t("pointcloud.cancel_tip"));
-        if Button::secondary(&c)
-            .tooltip(&ct, "Esc")
-            .show(ui, th)
-            .clicked()
-            || ui.input(|i| i.key_pressed(egui::Key::Escape))
-        {
-            job.cancel();
-        }
-    }
-    if let Some(job) = st.restore.as_ref() {
-        let (done, total) = job.ctl.counts();
-        let lang = cat.lang;
-        let text = cat.tf(
-            "pointcloud.restoring",
-            &[
-                ("done", &crate::jobs::count_text(lang, done)),
-                ("total", &crate::jobs::count_text(lang, total)),
-            ],
-        );
-        ui.add(egui::ProgressBar::new(job.fraction()).text(text));
-        let (c, ct) = (
-            cat.t("pointcloud.cancel"),
-            cat.t("pointcloud.restore_cancel_tip"),
-        );
-        if Button::secondary(&c).tooltip(&ct, "").show(ui, th).clicked() {
-            job.cancel();
-        }
-    }
-    if let Some(m) = &st.msg {
-        crate::ui_kit::error_note(ui, m);
     }
     let list = clouds();
     let absent = missing();
@@ -1308,21 +1381,6 @@ fn work(
             crate::pointcloud_fit::cancel_busy();
         }
     }
-    if let Some(b) = crate::pointcloud_fit::busy() {
-        let text = cat.tf(
-            "pointcloud.working",
-            &[
-                ("what", &cat.t(b.title)),
-                ("done", &crate::jobs::count_text(cat.lang, b.done)),
-                ("total", &crate::jobs::count_text(cat.lang, b.total)),
-            ],
-        );
-        ui.add(egui::ProgressBar::new(b.fraction).text(text));
-        let (c, ct) = (cat.t("pointcloud.cancel"), cat.t("pointcloud.work_cancel_tip"));
-        if Button::secondary(&c).tooltip(&ct, "").show(ui, th).clicked() {
-            crate::pointcloud_fit::cancel_busy();
-        }
-    }
     ui.separator();
     ui.strong(cat.t("pointcloud.floors"));
     let picking = floor_pick();
@@ -1338,9 +1396,6 @@ fn work(
         r.on_disabled_hover_text(cat.t("pointcloud.dev_no_cloud"));
     } else if r.clicked() {
         set_floor_pick(!picking);
-    }
-    if picking {
-        ui.label(cat.t("pointcloud.pick_floor_hint"));
     }
     let floors = floors.unwrap_or_default();
     if floors.is_empty() && crate::pointcloud_fit::busy().is_none() {
@@ -1374,23 +1429,6 @@ fn work(
         r.on_disabled_hover_text(cat.t("pointcloud.busy"));
     } else if r.clicked() {
         act.measure = true;
-    }
-    if let Some(job) = st.measure.as_ref() {
-        let (done, total) = job.ctl.counts();
-        let text = cat.tf(
-            "pointcloud.measuring",
-            &[
-                ("done", &crate::jobs::count_text(cat.lang, done)),
-                ("total", &crate::jobs::count_text(cat.lang, total)),
-            ],
-        );
-        ui.add(egui::ProgressBar::new(job.fraction()).text(text));
-        let (c, ct) = (cat.t("pointcloud.cancel"), cat.t("pointcloud.dev_cancel_tip"));
-        if Button::secondary(&c).tooltip(&ct, "Esc").show(ui, th).clicked()
-            || ui.input(|i| i.key_pressed(egui::Key::Escape))
-        {
-            job.cancel();
-        }
     }
     if let Some(h) = heat() {
         ui.label(dev_text(cat, &h));
@@ -1645,5 +1683,80 @@ mod tests {
         set_ref(0, r);
         assert_eq!(floor_at([1.02, 1.02, 10.0], down, (0.03, 0.0)), Ok(2.5));
         remove(0);
+    }
+
+    /// A deviation run that goes on until it is cancelled, 105,000 of 4,000,000 points in.
+    fn endless() -> Job<Heat> {
+        Job::spawn("job.title.pointcloud_dev", |ctl| {
+            ctl.phase("pointcloud.phase.measure", 0.0, 1.0);
+            ctl.set_total(4_000_000);
+            ctl.set(105_000);
+            while !ctl.is_cancelled() {
+                std::thread::sleep(std::time::Duration::from_millis(2));
+            }
+            Err(crate::jobs::CANCELLED.to_string())
+        })
+    }
+
+    /// `got` is `want` as painted, left-to-right or in right-to-left display order.
+    fn is(got: &str, want: &str) -> bool {
+        [false, true].iter().any(|r| got == ddc_ui::rtl::display_for(want, *r).as_ref())
+    }
+
+    fn reset_clouds() {
+        while !clouds().is_empty() {
+            remove(0);
+        }
+        set_floor_pick(false);
+    }
+
+    /// A long job's counts, stage, time and Cancel, and the floor-pick hint, sit above the
+    /// scrolled cloud settings: in sight at the window's own size, without scrolling.
+    #[test]
+    fn a_running_job_and_the_pick_hint_stay_above_the_scrolled_settings() {
+        let _g = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        reset_clouds();
+        add(entry(1000, true));
+        add(entry(1000, false));
+        for lang in [ddc_ui::Lang::En, ddc_ui::Lang::Ar] {
+            let mut app = crate::layout_contract::app_in(lang);
+            app.pointcloud.open = true;
+            app.pointcloud.measure = Some(endless());
+            set_floor_pick(true);
+            let p = crate::layout_contract::probe("mgr.pointcloud", |ctx| window(&mut app, ctx));
+            let cat = &app.sh.cat;
+            let inner = p.inner.expect("the window is drawn");
+            let top = p.scrolls.iter().map(|v| v.top()).fold(f32::INFINITY, f32::min);
+            assert!(top.is_finite(), "{lang:?}: two clouds' settings scroll");
+            let cancel = cat.t("pointcloud.cancel");
+            let c = p
+                .controls
+                .iter()
+                .find(|c| is(&c.label, &cancel))
+                .unwrap_or_else(|| panic!("{lang:?}: no Cancel"));
+            assert!(
+                !c.clipped_out && inner.contains_rect(c.rect) && c.rect.bottom() <= top + 0.5,
+                "{lang:?}: Cancel at {:?} is not in sight above the scroll at {top}",
+                c.rect
+            );
+            let hint = cat.t("pointcloud.pick_floor_hint");
+            let (_, h) = p
+                .spans
+                .iter()
+                .find(|(t, _)| is(t, &hint))
+                .unwrap_or_else(|| panic!("{lang:?}: no pick hint"));
+            assert!(inner.contains_rect(*h) && h.bottom() <= top + 0.5, "{lang:?}: hint at {h:?}");
+            if lang == ddc_ui::Lang::En {
+                let all = p.text.join(" | ");
+                for want in [cat.t("pointcloud.phase.measure"), cat.tf("load.elapsed", &[("t", "")])] {
+                    assert!(all.contains(&want), "{want} not in {all}");
+                }
+            }
+            if let Some(j) = app.pointcloud.measure.as_ref() {
+                j.cancel();
+            }
+            set_floor_pick(false);
+        }
+        reset_clouds();
     }
 }
