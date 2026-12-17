@@ -17,6 +17,24 @@ or a number). `--scale F` scales the interface, `--lang CODE` sets its language 
 `--theme light|dark` its theme. To work on a plain file instead of a project, see
 `--file` in `ddc-app --help`.
 
+On a file (`--file model.ddc --screenshot out.png`) the 3D still has more controls:
+
+```sh
+ddc-app --file house.ddc --screenshot front.png --view "Front day"          # a saved 3D view by name
+ddc-app --file house.ddc --screenshot ext.png --view 3d --hide-cat pipe,duct # without the networks
+ddc-app --file house.ddc --screenshot turn.png --view 3d --turntable 72 --sun 48,172,15
+ddc-app --generate spec.json --out house.ddc                                 # a generator spec, no window
+```
+
+`--view "<name>"` (or `3d:<name>`) restores a saved 3D view: its camera, section box, rules and
+hidden elements; an unknown name lists the saved ones. `--hide-cat` takes `wall`, `door`,
+`window`, `curtain`, `slab`, `pipe`, `duct`, `tray`, `conduit`, `mep`, `col`, `beam`, `roof`,
+`comp` or `other`; the networks share one 3D category, so hiding `pipe` hides `duct` too.
+`--turntable N` writes `out_000.png` ... one turn around the model (or around the saved view's
+target); with `--sun` the light stays where it is while the camera turns.
+`--generate` prints its phases and times on stderr and exits 2, writing nothing, when the spec
+cannot be read or is refused.
+
 ## The interface
 
 `--ui-shot script.txt` renders the whole editor offscreen, driven by a script. One step per
