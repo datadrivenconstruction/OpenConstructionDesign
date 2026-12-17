@@ -890,14 +890,14 @@ mod tests {
         .unwrap();
         assert_eq!((fa.view.as_str(), fa.look.turntable, fa.look.hide.as_slice()), ("Front", Some(4), ["mep".to_string()].as_slice()));
         assert!(fa.look.sun.is_some());
-        let e = crate::headless_file::parse(&flags(&["--view", "plan:1"])).unwrap_err();
+        let e = crate::headless_file::parse(&flags(&["--view", "plan:1"])).err().unwrap();
         assert!(e.contains("saved 3D view"), "{e}");
-        let e = crate::headless_file::parse(&flags(&["--hide-cat", "teapot"])).unwrap_err();
+        let e = crate::headless_file::parse(&flags(&["--hide-cat", "teapot"])).err().unwrap();
         assert!(e.contains("--hide-cat"), "{e}");
-        let e = crate::headless_file::parse(&flags(&["--hide-cat"])).unwrap_err();
+        let e = crate::headless_file::parse(&flags(&["--hide-cat"])).err().unwrap();
         assert!(e.contains("--hide-cat"), "{e}");
         // 3D-only flags are not dropped quietly on a plan
-        let e = crate::headless_file::parse(&flags(&["--view", "plan", "--hide-cat", "pipe"])).unwrap_err();
+        let e = crate::headless_file::parse(&flags(&["--view", "plan", "--hide-cat", "pipe"])).err().unwrap();
         assert!(e.contains("--hide-cat") && e.contains("3D"), "{e}");
     }
 
