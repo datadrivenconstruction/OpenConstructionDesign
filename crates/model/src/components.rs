@@ -272,6 +272,10 @@ fn plant_lod() -> &'static PlantLod {
     })
 }
 
+/// How far past the building's plan box a planted or ground element may reach and still count as
+/// part of the building (a terrace bed, a planter at the door), m.
+pub const SITE_MARGIN: f64 = 1.0;
+
 /// Whether the family grows a plant: one with leaf lumps, a tree to be drawn in a crowd.
 fn is_plant(f: &Family) -> bool {
     f.solids.iter().any(|s| matches!(s.shape, ddc_geom::component::Shape::Plant { .. }))
@@ -1716,50 +1720,86 @@ impl Model {
     }
 
     /// Site elements, by the (table, id) the views name them: plants, toposolids, and solids
-    /// classed as site or geographic element or made of grass or soil. A drawing of the
-    /// building frames them out (a tree line or a lawn far off would shrink every view).
+    /// classed as site or geographic element or made of grass or soil, that reach out of the
+    /// building's plan box (by [`SITE_MARGIN`]). A drawing of the building frames them out (a
+    /// tree line or a lawn far off would shrink every view); an atrium tree, a planter or a green
+    /// roof within the building stays in it.
     pub fn site_elements(&self) -> Result<std::collections::HashSet<(&'static str, i64)>, Error> {
-        let mut out = std::collections::HashSet::new();
-        let rows: Vec<(i64, i64)> = {
-            let mut st = self.db.prepare_cached("SELECT id, ctype FROM comp")?;
-            let v = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+        // candidates with their plan box; None: no box known, the element stays in the building
+        let mut cand: Vec<((&'static str, i64), Option<[f64; 4]>)> = vec![];
+        let rows: Vec<(i64, i64, f64, f64)> = {
+            let mut st = self.db.prepare_cached("SELECT id, ctype, x, y FROM comp")?;
+            let v = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?.collect::<Result<_, _>>()?;
             v
         };
         let mut cache = Cache::default();
         let mut plant: HashMap<i64, bool> = HashMap::new();
-        for (id, ctype) in rows {
+        for (id, ctype, x, y) in rows {
             let p = *plant
                 .entry(ctype)
                 .or_insert_with(|| cache.ctype(&self.db, ctype).is_ok_and(|(f, _)| is_plant(&f)));
             if p {
-                out.insert(("comp", id));
+                cand.push((("comp", id), Some([x, y, x, y])));
             }
         }
-        let topo: Vec<i64> = {
-            let mut st = self.db.prepare_cached("SELECT id FROM toposolid")?;
-            let v = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+        let topo: Vec<(i64, Option<f64>, Option<f64>, Option<f64>, Option<f64>)> = {
+            let mut st = self.db.prepare_cached(
+                "SELECT t.id, MIN(p.x), MIN(p.y), MAX(p.x), MAX(p.y) FROM toposolid t \
+                 LEFT JOIN topo_point p ON p.topo = t.id GROUP BY t.id",
+            )?;
+            let v = st
+                .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))?
+                .collect::<Result<_, _>>()?;
             v
         };
-        out.extend(topo.into_iter().map(|id| ("toposolid", id)));
-        let solids: Vec<(i64, String, String)> = {
-            let mut st = self
-                .db
-                .prepare_cached("SELECT id, material, COALESCE(ifc_class, '') FROM solid WHERE void = 0")?;
-            let v = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect::<Result<_, _>>()?;
+        for (id, a, b, c, d) in topo {
+            // a terrain without points is no building part either
+            let bx = match (a, b, c, d) {
+                (Some(a), Some(b), Some(c), Some(d)) => [a, b, c, d],
+                _ => [f64::NEG_INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::INFINITY],
+            };
+            cand.push((("toposolid", id), Some(bx)));
+        }
+        let solids: Vec<(i64, String, String, Option<f64>, Option<f64>, Option<f64>, Option<f64>)> = {
+            let mut st = self.db.prepare_cached(
+                "SELECT s.id, s.material, COALESCE(s.ifc_class, ''), q.x0, q.y0, q.x1, q.y1 FROM solid s \
+                 LEFT JOIN solid_qty q ON q.solid = s.id WHERE s.void = 0",
+            )?;
+            let v = st
+                .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?)))?
+                .collect::<Result<_, _>>()?;
             v
         };
         // a model of thousands of solids has a handful of materials
         let mut ground: HashMap<String, bool> = HashMap::new();
-        for (id, material, class) in solids {
+        for (id, material, class, a, b, c, d) in solids {
             let class = class.to_ascii_lowercase();
             let soil = *ground.entry(material).or_insert_with_key(|m| {
                 crate::material_look::look_of(m).is_some_and(|l| matches!(l.key, "grass" | "soil"))
             });
             if soil || class == "ifcsite" || class == "ifcgeographicelement" {
-                out.insert(("solid", id));
+                let bx = match (a, b, c, d) {
+                    (Some(a), Some(b), Some(c), Some(d)) => Some([a, b, c, d]),
+                    _ => None,
+                };
+                cand.push((("solid", id), bx));
             }
         }
-        Ok(out)
+        if cand.is_empty() {
+            return Ok(std::collections::HashSet::new());
+        }
+        let all: std::collections::HashSet<(&'static str, i64)> = cand.iter().map(|c| c.0).collect();
+        let Some(h) = self.plan_bbox_but(&all)? else {
+            // nothing but site: there is no building to keep them in
+            return Ok(all);
+        };
+        let m = SITE_MARGIN;
+        let inside = |b: [f64; 4]| b[0] >= h[0] - m && b[1] >= h[1] - m && b[2] <= h[2] + m && b[3] <= h[3] + m;
+        Ok(cand
+            .into_iter()
+            .filter(|(_, b)| b.is_some_and(|b| !inside(b)))
+            .map(|(k, _)| k)
+            .collect())
     }
 
     fn comp_ctypes(&self) -> Result<Vec<i64>, Error> {

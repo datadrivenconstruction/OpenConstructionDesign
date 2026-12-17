@@ -122,6 +122,11 @@ pub fn create_drawing_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, 
     let marks = crate::sheet_view::marks_to_assign(&c.ed)?;
     let standard = opt.standard.clone();
     let pens = opt.pens.clone();
+    // levels the set gives no plan, named so the person knows why a level has no sheet
+    let dropped = match opt.empty_levels || !opt.plans {
+        true => vec![],
+        false => ddc_io::sheets::levels_without_plan(&c.ed.model).map_err(|e| e.0)?,
+    };
     let added = c.add_item(title, why_of(a), PlanOp::DrawingSet(opt, lang), cx.actor)?;
     // the set already is as asked: nothing to draft, which is the answer
     let unchanged = c.take_back_unchanged(added.0)?;
@@ -148,6 +153,14 @@ pub fn create_drawing_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, 
     o.put("stamp", &stamp.0);
     o.put("stamp_empty", &stamp.1);
     o.put("marks_assigned", &json!(marks));
+    if !dropped.is_empty() {
+        let names: Vec<String> = dropped.iter().take(LISTED).map(|n| fmt::text(n)).collect();
+        o.put("levels_without_plan", &json!(names));
+        o.put(
+            "levels_without_plan_why",
+            &json!("nothing of the building of their own (empty, only site, or what other levels show); empty_levels: true gives them plans"),
+        );
+    }
     if !pens.is_empty() {
         o.put("pens", &json!(fmt::text(&pens)));
     }

@@ -345,7 +345,7 @@ impl Model {
         self.plan_bbox_but(&self.site_elements()?)
     }
 
-    fn plan_bbox_but(&self, site: &std::collections::HashSet<(&'static str, i64)>) -> Result<Option<[f64; 4]>, Error> {
+    pub(crate) fn plan_bbox_but(&self, site: &std::collections::HashSet<(&'static str, i64)>) -> Result<Option<[f64; 4]>, Error> {
         let sc = self.scene()?;
         let mut bb = [
             f64::INFINITY,
