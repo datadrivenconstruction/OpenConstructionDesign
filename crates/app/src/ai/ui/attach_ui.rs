@@ -113,6 +113,8 @@ pub fn chips(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>)
     if st.attach.files.is_empty() {
         return;
     }
+    // many files scroll inside two rows instead of pushing the chat up
+    egui::ScrollArea::vertical().id_salt("ddc.ai.att.chips").max_height(chips_max_height(th.d().row)).auto_shrink([false, true]).show(ui, |ui| {
     ui.horizontal_wrapped(|ui| {
         for f in &st.attach.files {
             let mut text = chip_text(cat, f);
@@ -137,6 +139,12 @@ pub fn chips(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>)
             }
         }
     });
+    });
+}
+
+/// The most height the chip row takes: two rows of chips.
+fn chips_max_height(row: f32) -> f32 {
+    row * 2.0
 }
 
 /// The requirements card under the chips: every fact editable, with its source on hover.
@@ -412,6 +420,11 @@ mod tests {
         assert_eq!(p.attach.dropped, f);
         p.open = false;
         assert!(!take_drop(&mut p, Some(egui::pos2(10.0, 10.0)), &f));
+    }
+
+    #[test]
+    fn chip_row_height_is_capped_at_two_rows() {
+        assert_eq!(chips_max_height(24.0), 48.0);
     }
 
     #[test]
