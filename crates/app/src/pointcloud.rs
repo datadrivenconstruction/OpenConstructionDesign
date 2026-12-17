@@ -2,8 +2,9 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Point clouds in the editor: the `mgr.pointcloud` window (add, progress, cancel, placement,
 //! color mode, size, budget) and the points each 3D frame draws. The points stay in their files;
-//! only references live here. The 3D view asks [`frame_for`] every frame; it reselects octree
-//! nodes only when the camera, the section box or a setting changed enough to matter.
+//! only references live here, saved with the project (`pointcloud_store.rs`). The 3D view asks
+//! [`frame_for`] every frame; it reselects octree nodes only when the camera, the section box or
+//! a setting changed enough to matter.
 
 use std::sync::{Arc, Mutex};
 
@@ -12,6 +13,10 @@ use ddc_render::points::{PointFrame, PointVertex};
 
 use crate::jobs::{Job, Poll};
 use crate::shell::EditorApp;
+
+#[path = "pointcloud_store.rs"]
+mod store;
+pub use store::frame as store_frame;
 
 /// Points one octree node keeps (one GPU-friendly batch).
 pub const NODE_CAP: usize = 65_536;
@@ -57,6 +62,13 @@ struct Shared {
     ai_before: Vec<Before>,
     /// Project z of the 3D scene's zero: the current level's elevation.
     z0: f64,
+    /// Model (`Editor::project_id`) the clouds belong to.
+    bound: Option<u64>,
+    /// References as the model stores them (sorted JSON); `None` before the first bind.
+    written: Option<Vec<String>>,
+    /// Stored references whose file is not read (being read, missing or unreadable): kept
+    /// and saved with the project until the user removes them.
+    missing: Vec<PointCloudRef>,
 }
 
 /// What an assistant's cloud tool may change: placement, colors, visibility, deviation, slice.
@@ -254,6 +266,19 @@ pub fn remove(i: usize) {
         if i < s.clouds.len() {
             s.clouds.remove(i);
             s.rev = next_rev();
+        }
+    });
+}
+
+/// Stored references whose file is not read (see `Shared::missing`).
+pub fn missing() -> Vec<PointCloudRef> {
+    with(|s| s.missing.clone())
+}
+
+pub fn remove_missing(i: usize) {
+    with(|s| {
+        if i < s.missing.len() {
+            s.missing.remove(i);
         }
     });
 }
@@ -733,6 +758,8 @@ pub fn demo(app: &mut EditorApp, what: &str) -> Result<(), String> {
         r,
         data: Arc::new(Data::new(c)),
     });
+    // a picture prop, not a project edit: nothing to save
+    with(|s| s.written = Some(store::keys(s)));
     app.pointcloud.open = open;
     Ok(())
 }
@@ -747,6 +774,8 @@ pub struct PcUi {
     measure: Option<Job<Heat>>,
     /// Deviation tolerance, mm (0: not set yet, the default).
     tol_mm: f64,
+    /// Reading of the clouds the opened project refers to.
+    restore: Option<Job<store::Restored>>,
 }
 
 /// What the window asked for this frame; done with the whole app after it.
@@ -805,6 +834,9 @@ fn start(ui: &mut PcUi, path: std::path::PathBuf, cat: &ddc_ui::Catalog) {
 }
 
 pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
+    if store::frame(app) {
+        ctx.request_repaint_after(std::time::Duration::from_millis(100));
+    }
     // a running job is polled even with the window closed
     if let Some((_, job)) = app.pointcloud.job.as_mut() {
         match job.poll() {
@@ -981,12 +1013,52 @@ fn body(
             job.cancel();
         }
     }
+    if let Some(job) = st.restore.as_ref() {
+        let (done, total) = job.ctl.counts();
+        let lang = cat.lang;
+        let text = cat.tf(
+            "pointcloud.restoring",
+            &[
+                ("done", &crate::jobs::count_text(lang, done)),
+                ("total", &crate::jobs::count_text(lang, total)),
+            ],
+        );
+        ui.add(egui::ProgressBar::new(job.fraction()).text(text));
+        let (c, ct) = (
+            cat.t("pointcloud.cancel"),
+            cat.t("pointcloud.restore_cancel_tip"),
+        );
+        if Button::secondary(&c).tooltip(&ct, "").show(ui, th).clicked() {
+            job.cancel();
+        }
+    }
     if let Some(m) = &st.msg {
         crate::ui_kit::error_note(ui, m);
     }
     let list = clouds();
-    if list.is_empty() {
+    let absent = missing();
+    if list.is_empty() && absent.is_empty() {
         ui.label(cat.t("pointcloud.empty"));
+    }
+    let reading = st.restore.is_some();
+    for (i, r) in absent.iter().enumerate() {
+        ui.separator();
+        ui.horizontal(|ui| {
+            ui.strong(&r.name).on_hover_text(&r.path);
+            ui.label(cat.t(if reading {
+                "pointcloud.phase.read"
+            } else {
+                "pointcloud.missing"
+            }));
+        });
+        // the reading on open lands by position: nothing is removed under it
+        if !reading {
+            let (rm, rt) = (cat.t("pointcloud.remove"), cat.t("pointcloud.remove_tip"));
+            if Button::quiet(&rm).tooltip(&rt, "").show(ui, th).clicked() {
+                remove_missing(i);
+                break;
+            }
+        }
     }
     for (i, e) in list.iter().enumerate() {
         ui.separator();

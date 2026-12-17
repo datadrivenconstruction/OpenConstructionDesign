@@ -992,6 +992,11 @@ impl Editor {
         self.project.side_dirty = dirty;
     }
 
+    /// A change the journal does not see (point cloud references): unsaved until the next save.
+    pub(crate) fn mark_unsaved(&mut self) {
+        self.project.forced_dirty = true;
+    }
+
     /// Number of this model; a new one comes with every replacement.
     pub(crate) fn project_id(&self) -> u64 {
         self.project.model
