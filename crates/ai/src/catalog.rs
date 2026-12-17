@@ -151,7 +151,7 @@ fn query_elements() -> Schema {
         ("filter", desc("Filter text; numbers in project units, point decimal (1.5). Quote a level in full: level=\"Floor 3\"; a bare level=3 is the third by elevation", str_())),
         ("fields", opt(desc("Columns beside ref, type, lvl: name, mark, a number or property; bbox is the box {min, max} in metres, outline that of a floor, ceiling or room", arr(str_())))),
         ("limit", opt(int_range(1, 200))),
-        ("offset", opt(desc("Rows to skip, the number after @ in next: pages the same filter in the CLI and over MCP without a session", int_range(0, 1_000_000)))),
+        ("offset", opt(desc("Rows to skip: the number after @ in next (CLI, MCP)", int_range(0, 1_000_000)))),
     ])
 }
 
@@ -3019,7 +3019,7 @@ static CATALOG: &[ToolSpec] = &[
     read("list_types", "Types, optionally of one category.", list_types).at_version(2),
     read("list_params", "Parameters, optionally of one category.", params_of),
     read("describe_category", "Fields accepted when creating and editing elements of a category.", describe_category),
-    read("query_elements", "Find elements. Returns totals and facets first, rows after, and a frozen set id usable as a target.", query_elements).at_version(2),
+    read("query_elements", "Find elements: totals and facets, then rows and a frozen set id to target. Large model: find by place with query_spatial near or inside, not paging ids.", query_elements).at_version(2),
     read("page", "Next page of a frozen set.", page),
     read(VIEW_SNAPSHOT, "Image of the screen as shown, or of a named pose (level plan, section, compass side, isometric, room interior, exploded levels) taken offscreen, with its world-to-pixel matrix, optional highlighted elements and labelled pixel places.", view_snapshot).at_version(2),
     read(RENDER_PLAN, "Offscreen image of one level's plan (not the screen), with a legend mapping numbered labels to element references and the scale in pixels per metre. Capped in pixels; the reply states the scale actually used.", render_plan),
@@ -4031,6 +4031,23 @@ mod tests {
             catalog().len(),
             CONTRACT_READS.len() + CONTRACT_WRITES.len() + CONTRACT_DRAFTS.len()
         );
+    }
+
+    /// #59: on a model of thousands of elements the read tool points at the spatial query that
+    /// already exists, instead of paging ids; it costs no more prompt than the old summary (99
+    /// characters) and offset text (104).
+    #[test]
+    fn finding_elements_points_at_the_spatial_query_for_large_models() {
+        let q = spec("query_elements");
+        for word in ["query_spatial", "near", "inside", "Large model"] {
+            assert!(q.summary.contains(word), "{word}: {}", q.summary);
+        }
+        let sp = (spec("query_spatial").input)().to_json();
+        for field in ["near", "inside"] {
+            assert!(sp["properties"].get(field).is_some(), "query_spatial has {field}");
+        }
+        let offset = (q.input)().to_json()["properties"]["offset"]["description"].as_str().unwrap().len();
+        assert!(q.summary.chars().count() + offset <= 99 + 104, "{} + {offset}", q.summary);
     }
 
     /// The size is that of the family tools before `family_find` joined them.
