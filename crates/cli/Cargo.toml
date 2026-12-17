@@ -22,6 +22,8 @@ dxf-export = ["ddc-io/dxf-write"]
 link = ["dep:ddc-app", "ddc-app/link"]
 # `ddc ai`: the editor's assistant without the window; pulls in the editor crate
 ai = ["dep:ddc-app"]
+# `ddc ai-photo`: aligned passes for an image model; dry-run unless --send --yes
+ai-photo = ["ai", "ddc-ai/photo"]
 
 [dependencies]
 web-time.workspace = true
@@ -35,6 +37,7 @@ serde_json.workspace = true
 ddc-app = { path = "../app", default-features = false, optional = true }
 
 [dev-dependencies]
+png = "0.17"
 ddc-model = { path = "../model" }
 ddc-io = { path = "../io" }
 serde_json.workspace = true
