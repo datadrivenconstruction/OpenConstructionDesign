@@ -1263,7 +1263,8 @@ fn body(
         r.point_px = px as f32;
         let lbl = cat.t("pointcloud.offset");
         ui.label(&lbl);
-        ui.horizontal(|ui| {
+        // long survey offsets take the next line rather than run past the window
+        ui.horizontal_wrapped(|ui| {
             for (k, v) in r.offset.iter_mut().enumerate() {
                 num(ui, th, cat, (i, "offset", k), &lbl, v, 3, (-1e7, 1e7));
             }
@@ -1456,7 +1457,10 @@ fn work(
     }
 }
 
-/// A labelled number field; `salt` keeps fields of different clouds apart.
+/// Narrowest number field of the window, points.
+const FIELD_W: f32 = 80.0;
+
+/// A labelled number field, as wide as its value; `salt` keeps fields of different clouds apart.
 #[allow(clippy::too_many_arguments)]
 fn num(
     ui: &mut egui::Ui,
@@ -1468,17 +1472,23 @@ fn num(
     decimals: usize,
     (lo, hi): (f64, f64),
 ) {
-    use ddc_ui::widgets::{NumberField, NumberFormat};
+    use ddc_ui::widgets::{field::format_number, NumberField, NumberFormat};
+    let nf = NumberFormat::for_lang(cat.lang);
+    // as wide as the value it shows: a survey offset of -5,000,000 is never cut
+    let shown = format_number(*v, decimals, nf);
+    let font = th.font(ddc_ui::theme::Role::Body);
+    let tw = ui.painter().layout_no_wrap(shown, font, egui::Color32::PLACEHOLDER).size().x;
+    let w = (tw + 2.0 * th.d().pad_x + 4.0).max(FIELD_W);
     ui.horizontal(|ui| {
         let id = egui::Id::new(("pointcloud", salt));
         if salt.2 == 0 && salt.1 != "offset" {
             ui.label(label);
         }
-        NumberField::new(id, v, NumberFormat::for_lang(cat.lang))
+        NumberField::new(id, v, nf)
             .labelled_by(id.with("lbl"), label)
             .decimals(decimals)
             .range(lo, hi)
-            .width(80.0)
+            .width(w)
             .show(ui, th);
     });
 }
@@ -1756,6 +1766,43 @@ mod tests {
                 j.cancel();
             }
             set_floor_pick(false);
+        }
+        reset_clouds();
+    }
+
+    /// A survey offset of -5,000,000 m shows whole in its field in every script direction,
+    /// with the window at its own width.
+    #[test]
+    fn a_survey_offset_shows_whole_in_its_field() {
+        let _g = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        reset_clouds();
+        let mut e = entry(100, false);
+        e.r.offset = [-500_000.0, -5_000_000.0, 0.0];
+        add(e);
+        for lang in [ddc_ui::Lang::En, ddc_ui::Lang::De, ddc_ui::Lang::Ar] {
+            let mut app = crate::layout_contract::app_in(lang);
+            app.pointcloud.open = true;
+            let p = crate::layout_contract::probe("mgr.pointcloud", |ctx| window(&mut app, ctx));
+            let inner = p.inner.expect("the window is drawn");
+            let nf = ddc_ui::widgets::NumberFormat::for_lang(lang);
+            for v in [-500_000.0, -5_000_000.0] {
+                let want = ddc_ui::widgets::field::format_number(v, 3, nf);
+                let (_, t) = p
+                    .spans
+                    .iter()
+                    .find(|(s, _)| is(s, &want))
+                    .unwrap_or_else(|| panic!("{lang:?}: {want} not painted"));
+                let area = |c: &&crate::layout_contract::Control| c.rect.intersect(*t).area();
+                let f = p
+                    .controls
+                    .iter()
+                    .filter(|c| c.rect.intersects(*t) && c.rect.height() < 60.0)
+                    .max_by(|a, b| area(a).total_cmp(&area(b)))
+                    .unwrap_or_else(|| panic!("{lang:?}: no field under {want}"));
+                assert!(f.rect.contains_rect(*t), "{lang:?}: {want} {t:?} runs out of its field {:?}", f.rect);
+                let (l, r) = (f.rect.left() >= inner.left() - 0.5, f.rect.right() <= inner.right() + 0.5);
+                assert!(l && r, "{lang:?}: the field of {want} runs out of the window");
+            }
         }
         reset_clouds();
     }
