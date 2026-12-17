@@ -409,6 +409,11 @@ fn with_ctx_in<R>(
     f(&ctx)
 }
 
+/// Sheet `id` composed as the canvas draws it, in the project's document language.
+pub(crate) fn compose_doc(ed: &Editor, id: i64) -> Result<Composed, String> {
+    with_ctx_in(ed, doc_lang(&ed.model), None, None, None, |ctx| io::compose_sheet(&ed.model, id, ctx)).map_err(|e| e.0)
+}
+
 fn composed(st: &mut Sheets, ed: &Editor, id: i64) -> Result<Rc<Composed>, String> {
     let key = ed.cache_key();
     let lang = doc_lang(&ed.model);

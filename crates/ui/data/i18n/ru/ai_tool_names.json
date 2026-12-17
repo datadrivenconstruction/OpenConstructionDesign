@@ -73,6 +73,8 @@
  "ai.tool.place_footings": "Размещаю фундаменты",
  "ai.tool.set_material": "Готовлю смену материала",
  "ai.tool.add_revision_cloud": "Добавляю облако изменений",
+ "ai.tool.place_viewport": "Размещаю вид на листе",
+ "ai.tool.dimension_view": "Проставляю размеры на разрезе",
  "ai.tool.set_georef": "Задаю геопривязку",
  "ai.tool.set_project_units": "Задаю единицы проекта",
  "ai.tool.set_view_visibility": "Настраиваю видимость вида",

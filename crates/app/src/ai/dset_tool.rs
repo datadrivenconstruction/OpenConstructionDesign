@@ -13,6 +13,10 @@ use serde_json::{json, Value as J};
 
 /// Sheets listed in a reply; the count says how many there are in all.
 const LISTED: usize = 40;
+/// What the agent does before it says the set is done.
+pub const NEXT: &str = "Before you finish: render_sheet every sheet and look at it. A view cut by the frame, \
+    over the title block or crowded into a corner: place_viewport moves, rescales or centres it; height \
+    and width on a section or elevation: dimension_view (load_tools tools loads either).";
 
 /// The options and the language of the sheet words: `language`, else the interface language `ui`.
 fn options_of(a: &J, ui: &str, block: &str) -> Result<(DsetOptions, ddc_ui::Lang), String> {
@@ -172,6 +176,8 @@ pub fn create_drawing_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, 
         .take(LISTED)
         .map(|(n, t, _)| json!(format!("{} {}", fmt::text(n), fmt::text(t))))
         .collect();
+    // before the list: a long list is cut, the reminder is not
+    o.put("next", &json!(NEXT));
     o.put("list", &J::Array(list));
     Ok(o.finish().into())
 }

@@ -59,5 +59,7 @@
  "api.cmd.mate_connectors": "Spoji dvije komponente u njihovim spojnicama, pomičući drugu",
  "api.cmd.suggest_connections": "Tipizirani spojevi za elemente bilo kojeg materijala, s obitelji i razlogom",
  "api.cmd.check_connections": "Nalazi o razmacima, rubovima i sudarima spojeva, sa savjetima za popravak",
- "api.cmd.add_revision_cloud": "Oblak revizije"
+ "api.cmd.add_revision_cloud": "Oblak revizije",
+ "api.cmd.place_viewport": "Pomakni, promijeni mjerilo ili centriraj pogled na listu",
+ "api.cmd.dimension_view": "Visinske i širinske kote na presjeku ili pročelju"
 }

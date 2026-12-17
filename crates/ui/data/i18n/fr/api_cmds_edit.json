@@ -59,5 +59,7 @@
  "api.cmd.mate_connectors": "Assembler deux composants par leurs connecteurs, en déplaçant le second",
  "api.cmd.suggest_connections": "Liaisons typées pour des éléments de tout matériau, avec la famille et la raison",
  "api.cmd.check_connections": "Résultats d'espacement, de bord et de conflit des liaisons, avec des pistes de correction",
- "api.cmd.add_revision_cloud": "Nuage de révision"
+ "api.cmd.add_revision_cloud": "Nuage de révision",
+ "api.cmd.place_viewport": "Déplacer, mettre à l'échelle ou centrer une vue sur une feuille",
+ "api.cmd.dimension_view": "Cotes de hauteur et de largeur sur une coupe ou une façade"
 }

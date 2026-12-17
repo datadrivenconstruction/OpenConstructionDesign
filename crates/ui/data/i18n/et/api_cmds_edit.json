@@ -59,5 +59,7 @@
  "api.cmd.mate_connectors": "Ühenda kaks komponenti nende liitmikel, liigutades teist",
  "api.cmd.suggest_connections": "Materjalitüübiga liitmikud mis tahes materjali elementidele koos perekonna ja põhjusega",
  "api.cmd.check_connections": "Ühenduste vahe-, serva- ja kokkupõrkeleiud koos parandusvihjetega",
- "api.cmd.add_revision_cloud": "Revisjonipilv"
+ "api.cmd.add_revision_cloud": "Revisjonipilv",
+ "api.cmd.place_viewport": "Vaate liigutamine, mõõtkava muutmine või tsentreerimine lehel",
+ "api.cmd.dimension_view": "Kõrgus- ja laiusmõõdud lõikel või vaatel"
 }

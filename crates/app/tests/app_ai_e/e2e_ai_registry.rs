@@ -186,6 +186,8 @@ const APPLY_ELSEWHERE: &[(&str, &str)] = &[
     ("underlay_detail", "e2e_ai_attach: a_drawing_becomes_detail_lines_and_applies"),
     ("plan_from_image", "e2e_ai_scenarios: house_from_plan_image"),
     ("create_drawing_set", "e2e_ai_drawing_set: drawing_set_is_previewed_applied_and_regenerated_in_place"),
+    ("place_viewport", "e2e_ai_sheet_tools: a_view_is_centred_and_rescaled_inside_the_drawing_area_on_apply"),
+    ("dimension_view", "e2e_ai_sheet_tools: height_and_width_chains_of_an_elevation_print_on_its_sheet"),
     ("deliver_project", "e2e_ai_deliver: one_call_drafts_the_building_and_its_sheets_then_writes_the_files"),
     ("set_rule", "e2e_ai_rules: rules_are_set_locked_explained_and_applied_in_one_step"),
     ("lock", "e2e_ai_rules: rules_are_set_locked_explained_and_applied_in_one_step"),
