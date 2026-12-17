@@ -24,6 +24,7 @@
  "erp.step.tip": "Leser siste revisjon",
  "erp.step.build": "Bygger revisjonspakken",
  "erp.step.upload": "Sender revisjonen",
+ "erp.step.download": "Laster ned revisjonen",
  "erp.err.unsupported": "ERP bruker lenkeversjon {list}: oppdater editoren",
  "erp.err.code_gone": "Denne lenken er allerede brukt eller har utløpt. Åpne den på nytt fra ERP",
  "erp.err.unauthorized": "ERP godtar ikke lenger denne tilkoblingen. Åpne prosjektet på nytt fra ERP",

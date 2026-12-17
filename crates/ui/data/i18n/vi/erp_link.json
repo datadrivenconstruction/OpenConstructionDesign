@@ -24,6 +24,7 @@
  "erp.step.tip": "Đang đọc bản sửa đổi mới nhất",
  "erp.step.build": "Đang tạo gói bản sửa đổi",
  "erp.step.upload": "Đang gửi bản sửa đổi",
+ "erp.step.download": "Đang tải bản sửa đổi",
  "erp.err.unsupported": "ERP dùng phiên bản liên kết {list}: hãy cập nhật trình soạn thảo",
  "erp.err.code_gone": "Liên kết này đã được dùng hoặc đã hết hạn. Hãy mở lại từ ERP",
  "erp.err.unauthorized": "ERP không còn chấp nhận kết nối này. Hãy mở lại dự án từ ERP",

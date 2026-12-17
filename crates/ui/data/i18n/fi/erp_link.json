@@ -24,6 +24,7 @@
  "erp.step.tip": "Luetaan viimeisintä revisiota",
  "erp.step.build": "Rakennetaan revisiopakettia",
  "erp.step.upload": "Lähetetään revisiota",
+ "erp.step.download": "Ladataan revisiota",
  "erp.err.unsupported": "ERP puhuu linkin versiota {list}: päivitä editori",
  "erp.err.code_gone": "Tämä linkki on jo käytetty tai vanhentunut. Avaa se uudelleen ERP:stä",
  "erp.err.unauthorized": "ERP ei enää hyväksy tätä yhteyttä. Avaa projekti uudelleen ERP:stä",

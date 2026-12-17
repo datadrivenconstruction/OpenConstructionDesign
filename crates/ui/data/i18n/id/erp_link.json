@@ -24,6 +24,7 @@
  "erp.step.tip": "Membaca revisi terbaru",
  "erp.step.build": "Membuat paket revisi",
  "erp.step.upload": "Mengirim revisi",
+ "erp.step.download": "Mengunduh revisi",
  "erp.err.unsupported": "ERP menggunakan versi tautan {list}: perbarui editor",
  "erp.err.code_gone": "Tautan ini sudah digunakan atau kedaluwarsa. Buka lagi dari ERP",
  "erp.err.unauthorized": "ERP tidak lagi menerima koneksi ini. Buka lagi proyek dari ERP",

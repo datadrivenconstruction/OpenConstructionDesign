@@ -24,6 +24,7 @@
  "erp.step.tip": "Lendo a última revisão",
  "erp.step.build": "Montando o pacote da revisão",
  "erp.step.upload": "Enviando a revisão",
+ "erp.step.download": "A transferir a revisão",
  "erp.err.unsupported": "O ERP usa a versão de link {list}: atualize o editor",
  "erp.err.code_gone": "Este link já foi usado ou expirou. Abra-o novamente pelo ERP",
  "erp.err.unauthorized": "O ERP não aceita mais esta conexão. Abra o projeto novamente pelo ERP",

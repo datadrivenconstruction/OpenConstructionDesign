@@ -24,6 +24,7 @@
  "erp.step.tip": "Se citește ultima revizie",
  "erp.step.build": "Se creează pachetul reviziei",
  "erp.step.upload": "Se trimite revizia",
+ "erp.step.download": "Se descarcă revizia",
  "erp.err.unsupported": "ERP folosește versiunea de link {list}: actualizați editorul",
  "erp.err.code_gone": "Acest link a fost deja folosit sau a expirat. Deschideți-l din nou din ERP",
  "erp.err.unauthorized": "ERP nu mai acceptă această conexiune. Deschideți din nou proiectul din ERP",
