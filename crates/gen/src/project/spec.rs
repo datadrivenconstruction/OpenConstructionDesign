@@ -764,7 +764,12 @@ pub fn parse_spec_with(v: &J, pg: Option<&Programme>) -> Result<ProjectSpec, Spe
             design.massing = super::Massing::Bar;
         }
         if design.massing != super::Massing::Bar || design.step_at(floors).is_some() {
-            rd.bad("design.massing", "a footprint polygon or shape is the massing: drop design.massing, upper_from, setback and cantilever, use design.levels");
+            let why = if design.atrium {
+                "a footprint polygon or shape is the massing, and the atrium needs the courtyard massing: drop design.atrium, or drop the footprint"
+            } else {
+                "a footprint polygon or shape is the massing: drop design.massing, upper_from, setback and cantilever, use design.levels"
+            };
+            rd.bad("design.massing", why);
         }
         p
     } else {
