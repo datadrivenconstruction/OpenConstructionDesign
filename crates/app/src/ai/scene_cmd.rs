@@ -66,10 +66,35 @@ pub fn level_is_empty(m: &Model, level: i64) -> bool {
     })
 }
 
-/// The roof offset a roof without one gets: on a level with walls the roof bears on their
-/// highest top (plus the roof's own plumb depth, as its plane is its top), else 0.
+/// The roof offset a roof without one gets: on a level with walls or columns the roof bears on
+/// their highest top (plus the roof's own plumb depth, as its plane is its top), else 0.
 pub fn roof_offset_default(m: &Model, level: i64, stype: &Option<ElRef>, slope: Option<f64>) -> f64 {
-    walls_top(m, level).map_or(0.0, |top| top + roof_depth(m, stype, slope))
+    supports_top(m, level).map_or(0.0, |top| top + roof_depth(m, stype, slope))
+}
+
+/// The highest top of the walls and columns standing on a level, above its elevation; `None`
+/// when it holds neither. A frame without walls carries its roof on the column heads.
+pub fn supports_top(m: &Model, level: i64) -> Option<f64> {
+    let cols = "SELECT max(c.top_offset + COALESCE((SELECT t.elevation - l.elevation FROM level t, level l \
+                WHERE t.id=c.top_level AND l.id=c.level), 0.0)) FROM col c WHERE c.level=?1";
+    let cols = m.sql().query_row(cols, [level], |r| r.get::<_, Option<f64>>(0)).ok().flatten();
+    match (walls_top(m, level), cols) {
+        (Some(a), Some(b)) => Some(a.max(b)),
+        (a, b) => a.or(b),
+    }
+}
+
+/// Depth of the floor slab and the beam a scene item gets when it names no type: the first
+/// slab type and member type of the model, else the standard ones the create step makes.
+fn floor_and_beam_depth(m: &Model) -> (f64, f64) {
+    let q = |sql: &str| m.sql().query_row(sql, [], |r| r.get::<_, Option<f64>>(0)).ok().flatten();
+    let floor = q("SELECT sum(thickness) FROM slab_type_layer WHERE stype=(SELECT min(id) FROM slab_type)")
+        .unwrap_or_else(|| ddc_model::standard_slab_type().1.iter().map(|l| l.thickness).sum::<f64>());
+    let beam = match m.member_types().ok().and_then(|t| t.into_iter().min_by_key(|t| t.0)) {
+        Some(t) => t.2.size().1,
+        None => ddc_model::standard_member_type().1.size().1,
+    };
+    (floor, beam)
 }
 
 /// The highest wall top of a level above its elevation; `None` without walls.
@@ -316,6 +341,162 @@ fn seg_dist(q: P2, a: P2, b: P2) -> f64 {
     let l2 = dot(ab, ab);
     let t = if l2 > 0.0 { (dot(sub(q, a), ab) / l2).clamp(0.0, 1.0) } else { 0.0 };
     dist(q, (a.0 + ab.0 * t, a.1 + ab.1 * t))
+}
+
+/// Inside the outline or on its edge.
+fn covers(p: &[P2], q: P2) -> bool {
+    let n = p.len();
+    (0..n).any(|i| seg_dist(q, p[i], p[(i + 1) % n]) < 0.05) || strictly_inside(p, q)
+}
+
+/// Roofs of the model: id, level, the height of their plane, outline.
+fn old_roofs(m: &Model) -> Vec<(i64, i64, f64, Vec<P2>)> {
+    let q = "SELECT r.id, r.level, l.elevation + r.offset FROM roof r JOIN level l ON l.id=r.level ORDER BY r.id";
+    let Ok(mut st) = m.sql().prepare(q) else { return vec![] };
+    let rows: Vec<(i64, i64, f64)> = match st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))) {
+        Ok(rows) => rows.flatten().collect(),
+        Err(_) => return vec![],
+    };
+    let ring = |id: i64| -> Vec<P2> {
+        let Ok(mut st) = m.sql().prepare("SELECT x, y FROM roof_vertex WHERE roof=?1 ORDER BY idx") else { return vec![] };
+        let pts: Vec<P2> = match st.query_map([id], |r| Ok((r.get(0)?, r.get(1)?))) {
+            Ok(rows) => rows.flatten().collect(),
+            Err(_) => vec![],
+        };
+        pts
+    };
+    rows.into_iter().map(|(id, lv, z)| (id, lv, z, ring(id))).filter(|r| r.3.len() >= 3).collect()
+}
+
+/// Roofs of the model that new walls rise through (base under the roof plane, top above it, axis
+/// under it): id, level, plane height, and whether one of `tops` (plane height, outline) covers
+/// it from above, so it takes its place.
+pub fn buried_roofs(m: &Model, walls: &[(f64, f64, P2)], tops: &[(f64, Vec<P2>)]) -> Vec<(i64, i64, f64, bool)> {
+    let mut out = vec![];
+    for (id, lv, z, ring) in old_roofs(m) {
+        let through = walls.iter().any(|w| w.0 < z - 0.05 && w.1 > z + 0.05 && covers(&ring, w.2));
+        if !through {
+            continue;
+        }
+        // the new roof may overhang: a corner of the old one within 0.6 m of its outline counts
+        let over = tops.iter().any(|(tz, top)| {
+            *tz > z + 0.05 && ring.iter().all(|q| covers(top, *q) || (0..top.len()).any(|i| seg_dist(*q, top[i], top[(i + 1) % top.len()]) < 0.6))
+        });
+        out.push((id, lv, z, over));
+    }
+    out
+}
+
+/// Whether the ray from `p` along `d` crosses the segment `a`-`b`.
+fn ray_hits(p: P2, d: P2, a: P2, b: P2) -> bool {
+    let e = sub(b, a);
+    let den = cross(d, e);
+    if den.abs() < 1e-12 {
+        return false;
+    }
+    let ap = sub(a, p);
+    let (t, u) = (cross(ap, e) / den, cross(ap, d) / den);
+    t > 1e-6 && (-1e-9..=1.0 + 1e-9).contains(&u)
+}
+
+/// What a copy up leaves wrong, for its reply: doors of copied outer walls above the lowest
+/// storey that open into the air (an entrance copied up), and roofs the copied walls rise
+/// through or stand on. `wall_from`, `opening_from`: the highest ids before the copy.
+pub fn copy_up_notes(m: &Model, wall_from: i64, opening_from: i64) -> Vec<String> {
+    type W = (i64, i64, P2, P2, f64, f64);
+    let q = "SELECT w.id, w.level, w.ax, w.ay, w.bx, w.by, l.elevation + w.base_offset, l.elevation + w.base_offset + w.height \
+             FROM wall w JOIN level l ON l.id=w.level WHERE COALESCE(w.bulge, 0)=0";
+    let walls: Vec<W> = match m.sql().prepare(q) {
+        Ok(mut st) => {
+            let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, (r.get(2)?, r.get(3)?), (r.get(4)?, r.get(5)?), r.get(6)?, r.get(7)?)));
+            let all: Vec<W> = rows.map(|r| r.flatten().collect()).unwrap_or_default();
+            all
+        }
+        Err(_) => return vec![],
+    };
+    let Some(lowest) = walls.iter().map(|w| w.4).min_by(f64::total_cmp) else { return vec![] };
+    let slabs = |level: i64| -> Vec<Vec<P2>> {
+        let ids: Vec<i64> = match m.sql().prepare("SELECT id FROM slab WHERE level=?1") {
+            Ok(mut st) => {
+                let v: Vec<i64> = st.query_map([level], |r| r.get(0)).map(|r| r.flatten().collect()).unwrap_or_default();
+                v
+            }
+            Err(_) => vec![],
+        };
+        let ring = |id: i64| -> Vec<P2> {
+            match m.sql().prepare("SELECT x, y FROM slab_vertex WHERE slab=?1 AND ring=0 ORDER BY idx") {
+                Ok(mut st) => {
+                    let v: Vec<P2> = st.query_map([id], |r| Ok((r.get(0)?, r.get(1)?))).map(|r| r.flatten().collect()).unwrap_or_default();
+                    v
+                }
+                Err(_) => vec![],
+            }
+        };
+        ids.into_iter().map(ring).filter(|r| r.len() >= 3).collect()
+    };
+    let mut out = vec![];
+    let doors: Vec<(i64, i64)> = match m.sql().prepare("SELECT id, wall FROM opening WHERE id>?1 AND lower(kind) LIKE '%door%' ORDER BY id") {
+        Ok(mut st) => {
+            let v: Vec<(i64, i64)> = st.query_map([opening_from], |r| Ok((r.get(0)?, r.get(1)?))).map(|r| r.flatten().collect()).unwrap_or_default();
+            v
+        }
+        Err(_) => vec![],
+    };
+    let names = levels(m).unwrap_or_default();
+    let name = |lv: i64| names.iter().find(|l| l.0 == lv).map_or(format!("level:{lv}"), |l| l.1.clone());
+    for (door, wall) in doors {
+        let Some(w) = walls.iter().find(|w| w.0 == wall) else { continue };
+        if w.4 < lowest + 0.5 {
+            continue;
+        }
+        let l = dist(w.2, w.3).max(EPS);
+        let n = (-(w.3 .1 - w.2 .1) / l, (w.3 .0 - w.2 .0) / l);
+        let mid = ((w.2 .0 + w.3 .0) / 2.0, (w.2 .1 + w.3 .1) / 2.0);
+        let floors = slabs(w.1);
+        let into_air = [n, (-n.0, -n.1)].into_iter().any(|d| {
+            let p = (mid.0 + d.0 * 0.3, mid.1 + d.1 * 0.3);
+            let outside = !walls.iter().any(|o| o.0 != w.0 && o.1 == w.1 && ray_hits(p, d, o.2, o.3));
+            outside && !floors.iter().any(|f| covers(f, p))
+        });
+        if into_air {
+            out.push(format!(
+                "door:{door} on {:?} opens into the air from an outer wall above the ground floor: delete it or make it a window",
+                name(w.1)
+            ));
+        }
+    }
+    for (id, lv, z, ring) in old_roofs(m) {
+        let hit = walls.iter().filter(|w| w.0 > wall_from).find(|w| {
+            let mid = ((w.2 .0 + w.3 .0) / 2.0, (w.2 .1 + w.3 .1) / 2.0);
+            w.4 - 0.05 <= z && z < w.5 - 0.05 && covers(&ring, mid)
+        });
+        if let Some(w) = hit {
+            out.push(format!(
+                "roof:{id} on {:?} stands at {z:.2} m inside the copied walls (up to {:.2} m): raise its offset onto them or delete it",
+                name(lv),
+                w.5
+            ));
+        }
+    }
+    out
+}
+
+/// The scene's walls (base, top, middle of the axis) and roofs (plane height, outline), once
+/// every level has its elevation.
+pub fn walls_and_roofs(items: &[NewElem], elevation: impl Fn(i64) -> f64) -> (Vec<(f64, f64, P2)>, Vec<(f64, Vec<P2>)>) {
+    let mut walls = vec![];
+    let mut roofs = vec![];
+    for e in items {
+        match e {
+            NewElem::Wall { level, a, b, base_offset, height, .. } => {
+                let z = elevation(*level) + base_offset;
+                walls.push((z, z + height, ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0)));
+            }
+            NewElem::Roof { level, offset, ring, .. } => roofs.push((elevation(*level) + offset, ring.clone())),
+            _ => {}
+        }
+    }
+    (walls, roofs)
 }
 
 /// Inside the outline and more than `ON_LINE` away from its edges.
@@ -935,6 +1116,12 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
         });
     }
     // roofs
+    let elevation_of = |id: i64| -> f64 {
+        match infos.iter().find(|l| l.lv.id() == id) {
+            Some(l) => l.elevation,
+            None => all.iter().find(|l| l.0 == id).map_or(0.0, |l| l.2),
+        }
+    };
     for (i, r) in list(&a["roofs"], "roofs", &mut p).iter().enumerate() {
         let path = format!("roofs[{i}]");
         let lv = level_of(r, "level", &path, &mut p);
@@ -954,11 +1141,15 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
             .iter()
             .filter_map(|e| match e {
                 NewElem::Wall { level, base_offset, height, .. } if *level == lv.id() => Some(base_offset + height),
+                // a frame without walls: the roof bears on the column heads
+                NewElem::Column { level, top_level, top_offset, .. } if *level == lv.id() => {
+                    Some(top_offset + top_level.map_or(0.0, |t| elevation_of(t) - elevation_of(*level)))
+                }
                 _ => None,
             })
             .fold(None, |acc: Option<f64>, z| Some(acc.map_or(z, |acc| acc.max(z))));
         let built = match lv {
-            Lv::Old(id) if !replaced.contains(&id) => walls_top(m, id),
+            Lv::Old(id) if !replaced.contains(&id) => supports_top(m, id),
             _ => None,
         };
         let top = match (planned, built) {
@@ -1011,6 +1202,7 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
             });
         }
     }
+    let (floor_depth, beam_depth) = floor_and_beam_depth(m);
     for (i, b) in list(&st["beams"], "structure.beams", &mut p).iter().enumerate() {
         let path = format!("structure.beams[{i}]");
         let lv = level_of(b, "level", &path, &mut p);
@@ -1023,7 +1215,8 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
             }
         };
         if let (Some((lv, storey)), Some((a, b))) = (lv, ends) {
-            let z = z.unwrap_or(storey);
+            // no height: the beam carries the floor at the storey's top, so it hangs under it
+            let z = z.unwrap_or(storey - floor_depth - beam_depth / 2.0);
             items.push(NewElem::Beam { level: lv.id(), mtype: None, a: (a.0, a.1, z), b: (b.0, b.1, z) });
         }
     }
@@ -1060,7 +1253,23 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
     if !p.0.is_empty() {
         return Err(p.0);
     }
-    let notes = lacks(m, &all, &new_levels, &rooms, &doors, &floored, &replaced, &joined);
+    // a roof of the model the new storeys rise through: the scene's roof over it takes its place
+    // (compile deletes it), else the reply says it is left inside the building
+    let (planned, tops) = walls_and_roofs(&items, elevation_of);
+    let name = |lv: i64| all.iter().find(|l| l.0 == lv).map_or(format!("level:{lv}"), |l| l.1.clone());
+    let mut notes: Vec<String> = vec![];
+    for (id, lv, z, over) in buried_roofs(m, &planned, &tops) {
+        if replaced.contains(&lv) {
+            continue;
+        }
+        if !over {
+            notes.push(format!(
+                "roof:{id} on {:?} stays at {z:.2} m inside the new storeys: give roofs [{{level, polygon}}] over the new top (it replaces that one) or delete it",
+                name(lv)
+            ));
+        }
+    }
+    notes.extend(lacks(m, &all, &new_levels, &rooms, &doors, &floored, &replaced, &joined));
     let mut replace: Vec<i64> = replaced.into_iter().collect();
     replace.sort_unstable();
     Ok((Scene { new_levels, replace, slot0, items }, notes))
@@ -1176,7 +1385,7 @@ fn with_lacks(reply: &str, notes: &[String]) -> String {
     with_list(reply, "lacks", notes)
 }
 
-fn with_list(reply: &str, key: &str, notes: &[String]) -> String {
+pub(super) fn with_list(reply: &str, key: &str, notes: &[String]) -> String {
     if notes.is_empty() {
         return reply.to_string();
     }
@@ -1449,6 +1658,21 @@ pub fn author_scene(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
     let item = c.next_item_id();
     let slot0 = c.plan.reserve_slots(probe.items.len() as u32, item);
     let (scene, mut notes) = read_scene(c, a, slot0).map_err(|p| refusal::wire(&refusal_of(&p)))?;
+    // the model's roofs the scene's storeys rise through and its own roof covers: compile deletes them
+    let replaced_roofs: Vec<String> = {
+        let m = &c.ed.model;
+        let all = levels(m).unwrap_or_default();
+        let elevation = |id: i64| match id {
+            id if id < 0 => scene.new_levels.get((-1 - id) as usize).map_or(0.0, |l| l.1),
+            id => all.iter().find(|l| l.0 == id).map_or(0.0, |l| l.2),
+        };
+        let (walls, tops) = walls_and_roofs(&scene.items, elevation);
+        buried_roofs(m, &walls, &tops)
+            .into_iter()
+            .filter(|r| r.3 && !scene.replace.contains(&r.1))
+            .map(|r| format!("roof:{} (deleted: the new storeys rise through it at {:.2} m, the scene's roof takes its place)", r.0, r.2))
+            .collect()
+    };
     let mut created: Vec<String> = (0..scene.new_levels.len()).map(|k| format!("level:new{}", k + 1)).collect();
     created.extend(scene.items.iter().enumerate().map(|(i, e)| format!("{}:n{}", e.cat(), slot0 + i as u32)));
     let r = c.add_item(title_of(a), why_of(a), PlanOp::Tool(ToolAct::AuthorScene(Box::new(scene.clone()))), cx.actor)?;
@@ -1456,6 +1680,7 @@ pub fn author_scene(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
     let mut done = reply(c, &added_of(r, created));
     done.reply.text = with_list(&done.reply.text, "warnings", warnings);
     done.reply.text = with_list(&done.reply.text, "variants", variants);
+    done.reply.text = with_list(&done.reply.text, "replaced", &replaced_roofs);
     let diffs = differences(&c.ed.model, &scene, &c.plan.slots);
     if let Some((field, _)) = diffs.first() {
         let text: Vec<String> = diffs.iter().take(PROBLEMS_MOST).map(|(f, w)| format!("{f}: {w}")).collect();
