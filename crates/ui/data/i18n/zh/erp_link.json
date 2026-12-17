@@ -24,6 +24,7 @@
  "erp.step.tip": "正在读取最新修订",
  "erp.step.build": "正在生成修订包",
  "erp.step.upload": "正在发送修订",
+ "erp.step.download": "正在下载修订版",
  "erp.err.unsupported": "ERP 使用的链接版本为 {list}：请更新编辑器",
  "erp.err.code_gone": "此链接已被使用或已过期，请从 ERP 重新打开",
  "erp.err.unauthorized": "ERP 不再接受此连接，请从 ERP 重新打开项目",

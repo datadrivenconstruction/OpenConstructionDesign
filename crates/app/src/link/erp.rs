@@ -8,11 +8,13 @@
 //! token is only in the OS key store; the context's AI block is only in memory.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use ddc_link::{Action, Context, ErpUrl, Keeper, LinkError, Linked, LockState, RevisionView, TokenStore};
 use serde_json::{json, Value};
 
 use super::publish::{self, PublishArgs};
+use crate::jobs::Progress;
 use super::{gen, package};
 
 /// Why a step failed; `Link` keeps the variant so the window can say what to do.
@@ -24,6 +26,8 @@ pub enum Fail {
     Io(String),
     /// The revision (its number) is a converter model wrapped by the ERP: nothing to open or diff against.
     Imported(u32),
+    /// The user pressed Cancel: nothing was kept (no half-written revision or model).
+    Cancelled,
     /// The file is not the project this link was made for.
     WrongProject,
 }
@@ -33,6 +37,7 @@ impl std::fmt::Display for Fail {
         match self {
             Fail::Link(e) => e.fmt(f),
             Fail::Generate(m) | Fail::Publish(m) | Fail::Io(m) => f.write_str(m),
+            Fail::Cancelled => f.write_str("cancelled"),
             Fail::WrongProject => f.write_str("not the project this link was made for"),
             Fail::Imported(n) => write!(f, "revision {n} is an imported model: the editor cannot build on it"),
         }
@@ -226,17 +231,46 @@ pub fn open_link(path: &Path, store: &dyn TokenStore, base: &Path) -> Result<Ope
 
 /// [`open_link`] with the link as it was shown to the user: the file is not read again.
 pub fn open_read(path: &Path, link: &ddc_link::LinkFile, store: &dyn TokenStore, base: &Path) -> Result<Opened, Fail> {
+    open_read_with(path, link, store, base, &Progress::new())
+}
+
+/// Phases of an open: connect, then the model's download.
+const OPEN_CONNECT: f32 = 0.25;
+
+fn stopped(c: &Progress) -> Result<(), Fail> {
+    if c.is_cancelled() {
+        Err(Fail::Cancelled)
+    } else {
+        Ok(())
+    }
+}
+
+/// [`open_read`] that reports to `c` and stops at Cancel: the session made so far is closed (lock
+/// released), no model file is left in the work folder.
+pub fn open_read_with(path: &Path, link: &ddc_link::LinkFile, store: &dyn TokenStore, base: &Path, c: &Arc<Progress>) -> Result<Opened, Fail> {
+    c.phase("erp.step.connect", 0.0, OPEN_CONNECT);
     let info = ddc_link::ClientInfo::editor(env!("CARGO_PKG_VERSION"));
     let linked = ddc_link::connect_read(path, link, store, &info)?;
+    stopped(c)?;
     let mut session = Session::start(linked, base)?;
+    stopped(c)?;
     let model = match link.action {
         Action::New => None,
         Action::Open => {
             let id = link.revision_id.as_deref().unwrap_or_default();
-            Some(fetch_model(&mut session, id)?)
+            Some(fetch_model(&mut session, id, c)?)
         }
-        Action::Generate => Some(generate(&mut session)?),
+        Action::Generate => {
+            c.phase("erp.step.build", OPEN_CONNECT, 1.0);
+            let out = generate(&mut session)?;
+            if c.is_cancelled() {
+                let _ = std::fs::remove_file(&out);
+                return Err(Fail::Cancelled);
+            }
+            Some(out)
+        }
     };
+    c.finish();
     Ok(Opened { session, model, action: link.action })
 }
 
@@ -248,8 +282,18 @@ pub fn resume(work: &Path, store: &dyn TokenStore, base: &Path) -> Result<Sessio
 
 /// [`resume`] at the address shown to the user: `link.json` is not read again.
 pub fn resume_at(erp: &ErpUrl, project_id: &str, store: &dyn TokenStore, base: &Path) -> Result<Session, Fail> {
+    resume_at_with(erp, project_id, store, base, &Progress::new())
+}
+
+/// [`resume_at`] that reports to `c` and stops at Cancel (the lock taken so far is released).
+pub fn resume_at_with(erp: &ErpUrl, project_id: &str, store: &dyn TokenStore, base: &Path, c: &Arc<Progress>) -> Result<Session, Fail> {
+    c.phase("erp.step.connect", 0.0, 1.0);
     let linked = ddc_link::resume(erp, project_id, store)?.ok_or(Fail::Link(LinkError::NoToken))?;
-    Session::start(linked, base)
+    stopped(c)?;
+    let s = Session::start(linked, base)?;
+    stopped(c)?;
+    c.finish();
+    Ok(s)
 }
 
 /// Where a work folder was linked to: the ERP and the project of its `link.json`.
@@ -283,12 +327,23 @@ pub fn work_of(file: &Path) -> Option<PathBuf> {
 }
 
 /// Downloads `model.ddc` of a revision into the work folder.
-fn fetch_model(s: &mut Session, revision_id: &str) -> Result<PathBuf, Fail> {
+fn fetch_model(s: &mut Session, revision_id: &str, c: &Arc<Progress>) -> Result<PathBuf, Fail> {
     let rev = s.linked.client.revision(revision_id)?;
     if rev.imported() {
         return Err(Fail::Imported(rev.number));
     }
-    let bytes = s.linked.client.download(revision_id, "model.ddc")?;
+    c.phase("erp.step.download", OPEN_CONNECT, 1.0);
+    c.set_bytes(true);
+    let bytes = s.linked.client.download_with(revision_id, "model.ddc", &|d, t| {
+        c.set_total(t);
+        c.set(d);
+        !c.is_cancelled()
+    });
+    let bytes = match bytes {
+        Err(_) if c.is_cancelled() => return Err(Fail::Cancelled),
+        r => r?,
+    };
+    stopped(c)?;
     let listed = rev.manifest["files"].as_array().and_then(|f| f.iter().find(|x| x["path"] == "model.ddc")).and_then(|x| x["sha256"].as_str());
     if listed != Some(package::sha256(&bytes).as_str()) {
         return Err(Fail::Link(LinkError::Protocol("model.ddc does not match its manifest hash".into())));
@@ -313,6 +368,12 @@ fn generate(s: &mut Session) -> Result<PathBuf, Fail> {
     s.generated_from = Some(bp);
     Ok(out)
 }
+
+/// Share of a publish where the package build starts and where the upload starts.
+const BUILD_FROM: f32 = 0.05;
+const UPLOAD_FROM: f32 = 0.6;
+/// Steps `publish::publish` reports for a package without sheets and IFC.
+const BUILD_STEPS: u64 = 10;
 
 /// One publish, ready to run off the window thread.
 pub struct PublishJob {
@@ -352,9 +413,19 @@ impl PublishJob {
 
     /// Builds the package against the chain tip, uploads it, keeps it as the next parent.
     pub fn run(self, progress: &mut dyn FnMut(&str)) -> Result<RevisionView, Fail> {
+        self.run_with(&Progress::new(), progress)
+    }
+
+    /// [`PublishJob::run`] that reports phases, step counts and uploaded bytes to `c` and stops
+    /// at Cancel: the package built so far is deleted and the ERP gets no revision (an upload
+    /// broken off midway is refused by the ERP as incomplete). A revision the ERP already
+    /// accepted is returned as sent even when Cancel came late.
+    pub fn run_with(self, c: &Arc<Progress>, progress: &mut dyn FnMut(&str)) -> Result<RevisionView, Fail> {
         self.check()?;
+        c.phase("erp.step.tip", 0.0, BUILD_FROM);
         progress("tip");
         let tip = self.client.chain_tip(&self.project_id)?;
+        stopped(c)?;
         let parent = match &tip {
             Some(t) => Some(self.parent_package(t)?),
             None => None,
@@ -380,14 +451,44 @@ impl PublishJob {
             revision_id: Some(rid.clone()),
             ..PublishArgs::default()
         };
-        publish::publish(&args, progress).map_err(|e| Fail::Publish(format!("{}: {}", e.kind, e.msg)))?;
+        c.phase("erp.step.build", BUILD_FROM, UPLOAD_FROM);
+        c.set_total(BUILD_STEPS);
+        let built = {
+            let mut on = |s: &str| {
+                c.add(1);
+                progress(s);
+            };
+            super::parts::with_stop(c.cancel_flag(), || publish::publish(&args, &mut on))
+        };
+        if let Err(e) = built {
+            let _ = std::fs::remove_file(&out);
+            return Err(if e.kind == super::parts::CANCELLED_KIND || c.is_cancelled() {
+                Fail::Cancelled
+            } else {
+                Fail::Publish(format!("{}: {}", e.kind, e.msg))
+            });
+        }
         if let Err(e) = self.check() {
             let _ = std::fs::remove_file(&out);
             return Err(e);
         }
+        if c.is_cancelled() {
+            let _ = std::fs::remove_file(&out);
+            return Err(Fail::Cancelled);
+        }
+        c.phase("erp.step.upload", UPLOAD_FROM, 1.0);
+        c.set_bytes(true);
         progress("upload");
-        let up = self.client.upload(&self.project_id, &out);
+        let up = self.client.upload_with(&self.project_id, &out, &|d, t| {
+            c.set_total(t);
+            c.set(d);
+            !c.is_cancelled()
+        });
         let v = match up {
+            Err(_) if c.is_cancelled() => {
+                let _ = std::fs::remove_file(&out);
+                return Err(Fail::Cancelled);
+            }
             Ok(v) => v,
             Err(e) => {
                 // an ERP this editor cannot talk to: the package stays for a manual hand-over
@@ -397,6 +498,9 @@ impl PublishJob {
                 return Err(e.into());
             }
         };
+        // the reader may not have asked for the last bytes: the sent package is complete
+        c.set(c.counts().1);
+        c.finish();
         let keep = self.work.join("revs").join(format!("{}.ddcrev", v.revision_id));
         if std::fs::rename(&out, &keep).is_err() {
             let _ = std::fs::remove_file(&out);
