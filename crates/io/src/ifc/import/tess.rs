@@ -216,6 +216,9 @@ impl Tri {
         if !self.p.iter().all(|p| finite(*p)) {
             return Err("bad geometry");
         }
+        if self.p.iter().any(|p| p.iter().any(|c| c.abs() > super::MAX_ABS)) {
+            return Err("coordinate out of range");
+        }
         Ok(())
     }
 
