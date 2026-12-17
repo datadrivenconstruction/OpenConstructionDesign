@@ -806,6 +806,8 @@ struct Item {
     /// Without the site elements when `crop` is `Building`.
     draw: PlanView,
     crop: Option<Crop>,
+    /// Footprints and crops measured so far, by scale: each one composes the view once.
+    seen: std::cell::RefCell<Vec<(f64, Foot, Option<[f64; 4]>)>>,
     /// Sections and elevations a plan marks.
     shows: Vec<SectionSpec>,
     /// Floor levels a plan marks (one, or every level of a typical floor) and its note.
@@ -813,14 +815,29 @@ struct Item {
 }
 
 fn foot(i: &Item, scale: f64, std: &str, pens: Option<&super::PenSet>, ctx: &Ctx) -> Result<Foot, SheetError> {
-    let crop = crop_at(i, scale, std, pens, ctx)?;
-    footprint(&i.draw, scale, std, pens, ctx, &i.title, &i.shows, &i.marks, crop)
+    Ok(measured(i, scale, std, pens, ctx)?.0)
+}
+
+/// Footprint and crop of item `i` at 1:`scale`, measured once per scale (one set uses the same
+/// pen set and standard throughout).
+fn measured(i: &Item, scale: f64, std: &str, pens: Option<&super::PenSet>, ctx: &Ctx) -> Result<(Foot, Option<[f64; 4]>), SheetError> {
+    if let Some(&(_, f, c)) = i.seen.borrow().iter().find(|x| x.0 == scale) {
+        return Ok((f, c));
+    }
+    let crop = crop_box(i, scale, std, pens, ctx)?;
+    let f = footprint(&i.draw, scale, std, pens, ctx, &i.title, &i.shows, &i.marks, crop)?;
+    i.seen.borrow_mut().push((scale, f, crop));
+    Ok((f, crop))
+}
+
+fn crop_at(i: &Item, scale: f64, std: &str, pens: Option<&super::PenSet>, ctx: &Ctx) -> Result<Option<[f64; 4]>, SheetError> {
+    Ok(measured(i, scale, std, pens, ctx)?.1)
 }
 
 /// The model box the viewport of item `i` is cut to at 1:`scale`. The building's box takes in
 /// every mark of the view but its title and notes under it (axis bubbles, dimension chains,
 /// section heads), as a cut viewport drops whatever crosses its edge.
-fn crop_at(i: &Item, scale: f64, std: &str, pens: Option<&super::PenSet>, ctx: &Ctx) -> Result<Option<[f64; 4]>, SheetError> {
+fn crop_box(i: &Item, scale: f64, std: &str, pens: Option<&super::PenSet>, ctx: &Ctx) -> Result<Option<[f64; 4]>, SheetError> {
     match i.crop {
         None => Ok(None),
         Some(Crop::View(c)) => Ok(Some(c)),
@@ -1000,6 +1017,19 @@ fn with_pens(mut fields: BTreeMap<String, String>, pens: &str) -> BTreeMap<Strin
 /// Plans of the levels that draw any model element (walls, forms, components, slabs...), in
 /// level order; the extent of the drawings, and of the elements alone, both with every
 /// element of the building: the `site` elements are left out of both.
+/// Levels a drawing set leaves without a plan unless `empty_levels` is on (no element of the
+/// building of their own: nothing, only the site, or what other levels show), in level order.
+pub fn levels_without_plan(m: &Model) -> Result<Vec<String>, SheetError> {
+    let site = m.site_elements().map_err(me)?;
+    let (plans, ..) = level_plans(m, &site, false)?;
+    Ok(m.level_list()
+        .map_err(me)?
+        .into_iter()
+        .filter(|l| !plans.iter().any(|p| p.0 == l.0))
+        .map(|l| l.1)
+        .collect())
+}
+
 /// A level that shows no element of its own (`shows_building`) is left out, unless `keep_empty`.
 fn level_plans(m: &Model, site: &Site, keep_empty: bool) -> Result<(Vec<LevelPlan>, [f64; 4], [f64; 4]), SheetError> {
     let mut plans = vec![];
@@ -1120,6 +1150,7 @@ fn plan_items(
             title,
             draw,
             crop,
+            seen: Default::default(),
             shows: ends.to_vec(),
             marks: PlanMarks {
                 levels: group.iter().map(|&k| plans[k].2).collect(),
@@ -1154,6 +1185,7 @@ fn view_items(
             },
             draw,
             crop,
+            seen: Default::default(),
             shows: vec![],
             marks: PlanMarks::default(),
         };
@@ -1296,7 +1328,18 @@ fn own_scales(
     let mut out = vec![];
     for i in items {
         let mut got = cap;
+        // the drawing alone, without its marks, bounds the footprint from below: a scale it
+        // does not fit at is not composed
+        let b = match i.crop {
+            Some(Crop::View(c)) => c,
+            _ => extent(&i.draw),
+        };
+        let room = (reg.right() - reg.left(), reg.top() - reg.bottom());
         for s in SCALES.iter().copied().filter(|&s| s >= finest - 1e-9 && s < cap - 1e-9) {
+            let k = 1000.0 / s;
+            if (b[2] - b[0]) * k > room.0 || (b[3] - b[1]) * k > room.1 {
+                continue;
+            }
             if reg.fits(&foot(i, s, std, pens, ctx)?) {
                 got = s;
                 break;

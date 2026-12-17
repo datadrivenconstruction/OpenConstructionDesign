@@ -1370,3 +1370,51 @@ fn curtain_walls_are_scheduled_with_the_windows() {
     let at = |k: &str| keys.iter().position(|x| *x == k).unwrap_or_else(|| panic!("no {k} in {keys:?}"));
     assert!(at("windows") < at("curtains"), "{keys:?}");
 }
+
+/// Planting within the building is the building's (review of #70): an atrium tree and a green
+/// roof stay in the plans and the extent; a lawn and a tree far off are the site.
+#[test]
+fn planting_within_the_building_stays_on_its_plans() {
+    let (mut m, made) = building(2).unwrap();
+    let levels = m.level_list().unwrap();
+    let (lv, top) = (levels[0].0, levels[levels.len() - 1].0);
+    let h = m.building_bbox().unwrap().unwrap();
+    let mid = ((h[0] + h[2]) / 2.0, (h[1] + h[3]) / 2.0);
+    let f = m.load_library_family("Tree").unwrap();
+    let t = m.comp_type_id(f, "Oak A Autumn").unwrap().unwrap();
+    let trees = m
+        .add_components(&[
+            ddc_model::CompSpec::at(lv, t, mid.0, mid.1),
+            ddc_model::CompSpec::at(lv, t, h[2] + 200.0, mid.1),
+        ])
+        .unwrap();
+    ground(&mut m, top, [h[0] + 0.5, h[1] + 0.5, h[2] - 0.5, h[3] - 0.5], "Grass");
+    ground(&mut m, lv, [-300.0, -300.0, 300.0, 300.0], "Lawn");
+    let solids: Vec<i64> = m.sql().prepare("SELECT id FROM solid ORDER BY id").unwrap().query_map([], |r| r.get(0)).unwrap().map(|r| r.unwrap()).collect();
+    let (roof, lawn) = (solids[solids.len() - 2], solids[solids.len() - 1]);
+    let site = m.site_elements().unwrap();
+    assert!(site.contains(&("comp", trees[1])) && site.contains(&("solid", lawn)), "{site:?}");
+    assert!(!site.contains(&("comp", trees[0])), "the atrium tree is the building's: {site:?}");
+    assert!(!site.contains(&("solid", roof)), "the green roof is the building's: {site:?}");
+    let b = m.building_bbox().unwrap().unwrap();
+    assert!(b[2] < h[2] + 1.0 && b[0] > h[0] - 1.0, "extent {b:?} against {h:?}");
+    let cat = catalog("en");
+    let text = |k: &str| cat.get(k).cloned().unwrap_or_else(|| k.to_string());
+    let sched = tables(&made);
+    let p = plan_drawing_set(&m, &DsetOptions::default(), &ctx_for(&text, &sched)).unwrap();
+    let top_plan = p.plan.sheets.iter().flat_map(|s| &s.viewports).find(|v| matches!(v.view, DsetRef::Plan { level, .. } if level == top));
+    let top_plan = top_plan.unwrap_or_else(|| panic!("no plan of the roof level"));
+    assert!(top_plan.crop.is_none(), "the green roof is drawn whole: {:?}", top_plan.crop);
+}
+
+/// The levels a set leaves without a plan are named, so a reply can say why (#75).
+#[test]
+fn the_levels_left_without_a_plan_are_named() {
+    let mut m = Model::open(":memory:").unwrap();
+    let bank = m.add_level("River Bank", -3.0).unwrap();
+    let lv = m.add_level("Level 1", 0.0).unwrap();
+    m.add_level("Top of Cornice", 30.0).unwrap();
+    form(&mut m, lv, [0.0, 0.0, 20.0, 12.0], (0.0, 6.0));
+    ground(&mut m, bank, [-40.0, -40.0, 60.0, 50.0], "Lawn");
+    assert_eq!(super::levels_without_plan(&m).unwrap(), vec!["River Bank".to_string(), "Top of Cornice".to_string()]);
+}
