@@ -6,8 +6,8 @@
 @group(1) @binding(0) var depth_tex: texture_2d<f32>;
 @group(1) @binding(1) var frame_tex: texture_2d<f32>;
 @group(1) @binding(2) var frame_smp: sampler;
-// the bloom of the accumulation path (frame output only)
-@group(1) @binding(3) var bloom_tex: texture_2d<f32>;
+// accumulation path: the mean so far (resolve) or the bloom (frame output)
+@group(1) @binding(3) var aux_tex: texture_2d<f32>;
 
 struct FOut {
     @builtin(position) clip: vec4<f32>,
@@ -123,6 +123,19 @@ fn smooth_edges(c: vec4<f32>, ip: vec2<i32>) -> vec4<f32> {
 // leaves the tangent plane of the pixel). The width follows the frame height (`look.x`).
 @fragment
 fn fs_composite(i: FOut) -> @location(0) vec4<f32> {
+    return composite(i);
+}
+
+// The sample mixed into the mean of the samples before it (32-bit buffers, weight in the shader).
+@fragment
+fn fs_resolve(i: FOut) -> @location(0) vec4<f32> {
+    let c = composite(i);
+    if (u.post.z < 0.5) { return c; }
+    let prev = textureLoad(aux_tex, vec2<i32>(i.clip.xy), 0);
+    return mix(prev, c, 1.0 / (u.post.z + 1.0));
+}
+
+fn composite(i: FOut) -> vec4<f32> {
     let c0 = textureSampleLevel(frame_tex, frame_smp, i.uv, 0.0);
     let ip = vec2<i32>(i.uv * u.view.xy);
     var c = c0;
@@ -172,30 +185,32 @@ fn bloom_at(uv: vec2<f32>) -> vec4<f32> {
     return textureSampleLevel(frame_tex, frame_smp, uv, 0.0);
 }
 
-fn bloom_down(uv: vec2<f32>, karis: bool) -> vec4<f32> {
-    let t = 1.0 / vec2<f32>(textureDimensions(frame_tex));
-    var taps = array<vec2<f32>, 5>(vec2<f32>(0.0), -t, t, vec2<f32>(t.x, -t.y), vec2<f32>(-t.x, t.y));
+// First step from the 32-bit mean (not filterable): a 4 x 4 tent of texel loads. No Karis
+// weights: the samples of a still view already steady a glint, and they would swallow its glow.
+@fragment
+fn fs_bloom_down0(i: FOut) -> @location(0) vec4<f32> {
+    let last = vec2<i32>(textureDimensions(frame_tex)) - vec2<i32>(1);
+    let o = vec2<i32>(i.clip.xy) * 2;
+    var tent = array<f32, 4>(1.0, 3.0, 3.0, 1.0);
     var sum = vec4<f32>(0.0);
     var wsum = 0.0;
-    for (var k = 0; k < 5; k = k + 1) {
-        let c = bloom_at(uv + taps[k]);
-        var w = select(1.0, 4.0, k == 0);
-        // first step: a single glint must not flicker as a block (Karis average by brightness)
-        if (karis) { w = w / (1.0 + dot(c.rgb, vec3<f32>(0.2126, 0.7152, 0.0722))); }
-        sum = sum + c * w;
-        wsum = wsum + w;
+    for (var y = 0; y < 4; y = y + 1) {
+        for (var x = 0; x < 4; x = x + 1) {
+            let c = textureLoad(frame_tex, clamp(o + vec2<i32>(x - 1, y - 1), vec2<i32>(0), last), 0);
+            let w = tent[x] * tent[y];
+            sum = sum + c * w;
+            wsum = wsum + w;
+        }
     }
     return sum / wsum;
 }
 
 @fragment
-fn fs_bloom_down0(i: FOut) -> @location(0) vec4<f32> {
-    return bloom_down(i.uv, true);
-}
-
-@fragment
 fn fs_bloom_down(i: FOut) -> @location(0) vec4<f32> {
-    return bloom_down(i.uv, false);
+    let t = 1.0 / vec2<f32>(textureDimensions(frame_tex));
+    let uv = i.uv;
+    return (4.0 * bloom_at(uv) + bloom_at(uv - t) + bloom_at(uv + t)
+          + bloom_at(uv + vec2<f32>(t.x, -t.y)) + bloom_at(uv + vec2<f32>(-t.x, t.y))) / 8.0;
 }
 
 @fragment
@@ -233,7 +248,7 @@ fn fs_present(i: FOut) -> @location(0) vec4<f32> {
     var c = textureLoad(frame_tex, ip, 0);
     if (u.post.y > 0.0) {
         // the levels add up to their count: tone.z normalises
-        let b = textureSampleLevel(bloom_tex, frame_smp, i.uv, 0.0) * u.tone.z;
+        let b = textureSampleLevel(aux_tex, frame_smp, i.uv, 0.0) * u.tone.z;
         c = mix(c, b, u.post.y);
     }
     let flags = u32(u.post.x + 0.5);
