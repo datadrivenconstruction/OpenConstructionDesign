@@ -200,7 +200,9 @@ pub fn run_target(
 ) {
     assert!(!seeds.is_empty(), "{name}: no seeds");
     let secs = env_u64("DDC_FUZZ_SECS", 3);
-    let mut r = Rng::new(env_u64("DDC_FUZZ_SEED", 1));
+    let seed = env_u64("DDC_FUZZ_SEED", 1);
+    eprintln!("{name}: DDC_FUZZ_SEED={seed} (rerun with it to reproduce)");
+    let mut r = Rng::new(seed);
     let end = Instant::now() + Duration::from_secs(secs);
     let (mut n, mut slowest, mut peak) = (0u64, Duration::ZERO, 0usize);
     while Instant::now() < end || n < seeds.len() as u64 {
