@@ -68,6 +68,24 @@ pub fn valid_view(v: &str) -> bool {
     VIEWS.contains(&v) || named_view(v).is_some_and(|(_, key)| !key.is_empty())
 }
 
+/// The saved 3D view a `--view` value names: `3d:NAME` (any name) or a bare name that is no
+/// keyword and has no colon. The project is asked at render time; none by that name is an error
+/// that lists the ones it has.
+pub fn saved_view_name(v: &str) -> Option<&str> {
+    let name = match v.strip_prefix("3d:") {
+        Some(n) => n,
+        None if VIEWS.contains(&v) || v.contains(':') => return None,
+        None => v,
+    };
+    let name = name.trim();
+    (!name.is_empty()).then_some(name)
+}
+
+/// What `--file` accepts after `--view`: [`valid_view`] or a saved 3D view name.
+pub fn accepts_view(v: &str) -> bool {
+    valid_view(v) || saved_view_name(v).is_some()
+}
+
 /// The view `key` names among `list` (id, name): its number from 1, a compass side letter
 /// (N, S, E, W) or its name.
 pub fn pick_view(list: &[(i64, String)], key: &str) -> Option<i64> {
@@ -120,6 +138,7 @@ pub fn shots(view: &str) -> &'static [Shot] {
     match view {
         v if named_view(v).is_some() => &[Shot::Named],
         "3d" => &[Shot::View3d],
+        v if saved_view_name(v).is_some() => &[Shot::View3d],
         "section" => &[Shot::Section],
         "both" => &[Shot::Plan, Shot::View3d],
         "all" => &[Shot::Plan, Shot::View3d, Shot::Section],
@@ -198,6 +217,41 @@ pub struct Look {
     pub supersample: u32,
     /// `--sun LAT,DAY,HOUR`: the sun of that place and moment instead of the studio light.
     pub sun: Option<ddc_render::sun::SunAt>,
+    /// `--hide-cat LIST`: 3D categories ([`crate::view3d::CATS`]) left out of the image.
+    pub hide: Vec<String>,
+}
+
+/// `--hide-cat` names to the categories of the 3D view (`wall door window curtain floor mep
+/// other`). The networks `pipe duct tray conduit` all fall in `mep`; `col beam roof comp room`
+/// in `other`, which holds everything the view has no finer category for.
+pub fn hide_cats(list: &str) -> Result<Vec<String>, String> {
+    let mut out: Vec<String> = vec![];
+    for raw in list.split(',') {
+        let c = raw.trim().to_ascii_lowercase();
+        if c.is_empty() {
+            continue;
+        }
+        let c = c.strip_suffix('s').unwrap_or(&c).to_string();
+        let cat = match c.as_str() {
+            "wall" | "door" | "window" | "curtain" | "mep" | "other" => c.as_str(),
+            "curtain_wall" => "curtain",
+            "floor" | "slab" => "floor",
+            "pipe" | "duct" | "tray" | "conduit" | "mep_run" => "mep",
+            "col" | "column" | "beam" | "roof" | "comp" | "component" | "room" => "other",
+            _ => {
+                return Err(format!(
+                    "--hide-cat {raw}: expected wall, door, window, curtain, slab, pipe, duct, tray, conduit, mep, col, beam, roof, comp or other"
+                ))
+            }
+        };
+        if !out.iter().any(|o| o == cat) {
+            out.push(cat.to_string());
+        }
+    }
+    if out.is_empty() {
+        return Err("--hide-cat: expected a comma list of categories, for example pipe,duct".into());
+    }
+    Ok(out)
 }
 
 fn xyz(t: &str) -> Option<[f64; 3]> {
@@ -249,7 +303,8 @@ impl Look {
                 format!("--sun {t}: expected LAT,DAY,HOUR (latitude -90 to 90, day of the year 1 to 366, solar hour 0 to 24)")
             })?),
         };
-        Ok(Look { style, bg, camera, turntable, supersample, sun })
+        let hide = get("--hide-cat")?.map(|l| hide_cats(&l)).transpose()?.unwrap_or_default();
+        Ok(Look { style, bg, camera, turntable, supersample, sun, hide })
     }
 
     /// The flags that only the 3D view takes must not be dropped quietly by another `--view`.
@@ -263,6 +318,7 @@ impl Look {
             (self.camera.is_some(), "--camera"),
             (self.turntable.is_some(), "--turntable"),
             (self.sun.is_some(), "--sun"),
+            (!self.hide.is_empty(), "--hide-cat"),
         ] {
             if set {
                 return Err(format!("{flag} applies to the 3D view; --view {view} does not show it"));
@@ -547,6 +603,31 @@ fn ms(v: f64) -> f64 {
 }
 
 /// One image of `s` from the loaded app at `size`; `info` gets what the image shows.
+/// Opens the saved 3D view `name` (case-insensitive) as the window does and returns its camera;
+/// none by that name lists the ones the project has.
+pub fn restore_saved(app: &mut EditorApp, name: &str) -> Result<OrbitCamera, String> {
+    let views = app.ed.model.view3ds().map_err(|e| e.to_string())?;
+    let Some((id, _)) = views.iter().find(|(_, s)| s.name.eq_ignore_ascii_case(name)) else {
+        let have = if views.is_empty() {
+            "none".to_string()
+        } else {
+            views.iter().map(|(_, s)| s.name.as_str()).collect::<Vec<_>>().join(", ")
+        };
+        return Err(format!("--view {name}: no such saved 3D view; the project has: {have}"));
+    };
+    crate::view3d::saved::apply(app, crate::view3d::Action::Restore(*id));
+    app.ed.status = None;
+    Ok(app.view.camera.clone())
+}
+
+/// `--hide-cat`: the categories are hidden in the 3D view the way "hide category" does it,
+/// after a saved view has been opened (which clears any temporary hiding).
+fn hide_in_view(app: &mut EditorApp, look: &Look) {
+    if !look.hide.is_empty() {
+        app.view.nav.temp = Some(crate::view3d::TempCats::Hide(look.hide.iter().cloned().collect()));
+    }
+}
+
 fn paint_one(
     rs: &RenderState,
     app: &mut EditorApp,
@@ -579,17 +660,23 @@ fn paint_one(
         Shot::View3d => {
             app.section = None;
             app.view3d = true;
+            let saved = saved_view_name(&fa.view).map(|n| restore_saved(app, n)).transpose()?;
             if let Some(st) = fa.look.style {
                 crate::gfx_ui::pin_style(app, st);
             }
             let look = &fa.look;
+            hide_in_view(app, look);
             app.view.sun = look.sun;
             let elevation = app.ed.elevation;
             let mut go = |paper: Color32| {
                 PAPER.with(|p| p.set(Some(paper)));
                 let r = capture(rs, app, big, &mut |app, r| {
                     let aspect = r.width() / r.height().max(1.0);
-                    if let Some(b) = app.scene.bounds {
+                    // the saved eye turns about its own target; `--camera` still overrides it
+                    if let (Some(cam), None) = (&saved, look.camera) {
+                        app.view.camera = cam.clone();
+                        app.view.camera.yaw += turn;
+                    } else if let Some(b) = app.scene.bounds {
                         app.view.camera = camera_for(look, &b, aspect, elevation, turn);
                     }
                 });
@@ -773,6 +860,110 @@ mod tests {
         let cam = args(&[("--camera", "1,2,3")]).unwrap();
         assert!(cam.check("plan").unwrap_err().contains("--camera"));
         assert!(cam.check("both").is_ok() && Look::default().check("plan").is_ok());
+    }
+
+    fn flags(v: &[&str]) -> Vec<String> {
+        std::iter::once("ddc-app").chain(["--file", "m.ddc"]).chain(v.iter().copied()).map(String::from).collect()
+    }
+
+    #[test]
+    fn view_names_hide_cat_and_turntable_parse_and_refuse() {
+        assert_eq!(saved_view_name("Front"), Some("Front"));
+        assert_eq!(saved_view_name("3d:Sun: east"), Some("Sun: east"));
+        assert_eq!(saved_view_name("3d: A "), Some("A"));
+        for none in ["plan", "3d", "both", "all", "section", "section:1", "plan:1", "3d:", "3d:  ", ""] {
+            assert_eq!(saved_view_name(none), None, "{none}");
+        }
+        assert!(accepts_view("Front") && accepts_view("3d:Front") && accepts_view("elevation:S"));
+        assert!(!accepts_view("plan:1") && !accepts_view("section:"));
+        assert_eq!(shots("Front"), &[Shot::View3d]);
+        assert_eq!(shots("3d:Front"), &[Shot::View3d]);
+        assert_eq!(hide_cats("pipe, Duct,ducts,walls").unwrap(), ["mep", "wall"]);
+        assert_eq!(hide_cats("slab,roof,column").unwrap(), ["floor", "other"]);
+        assert!(hide_cats("pipe,teapot").unwrap_err().contains("--hide-cat teapot"));
+        assert!(hide_cats(" , ").unwrap_err().contains("comma list"));
+
+        let fa = crate::headless_file::parse(&flags(&[
+            "--screenshot", "o.png", "--view", "Front", "--hide-cat", "pipe,duct", "--turntable", "4", "--sun", "48,172,15",
+        ]))
+        .unwrap()
+        .unwrap();
+        assert_eq!((fa.view.as_str(), fa.look.turntable, fa.look.hide.as_slice()), ("Front", Some(4), ["mep".to_string()].as_slice()));
+        assert!(fa.look.sun.is_some());
+        let e = crate::headless_file::parse(&flags(&["--view", "plan:1"])).unwrap_err();
+        assert!(e.contains("saved 3D view"), "{e}");
+        let e = crate::headless_file::parse(&flags(&["--hide-cat", "teapot"])).unwrap_err();
+        assert!(e.contains("--hide-cat"), "{e}");
+        let e = crate::headless_file::parse(&flags(&["--hide-cat"])).unwrap_err();
+        assert!(e.contains("--hide-cat"), "{e}");
+        // 3D-only flags are not dropped quietly on a plan
+        let e = crate::headless_file::parse(&flags(&["--view", "plan", "--hide-cat", "pipe"])).unwrap_err();
+        assert!(e.contains("--hide-cat") && e.contains("3D"), "{e}");
+    }
+
+    #[test]
+    fn a_saved_view_is_restored_by_name_and_hide_cat_hides_in_3d() {
+        let mut ed = small_project();
+        let mut spec = ddc_model::View3dSpec { name: "Front Day".into(), style: "shaded".into(), ..Default::default() };
+        spec.camera.target = [12.0, 7.0, 3.0];
+        spec.camera.yaw = 0.5;
+        spec.camera.distance = 40.0;
+        ed.model.add_view3d(&spec).unwrap();
+        let mut app = EditorApp::new(ed, None, String::new());
+        let cam = restore_saved(&mut app, "front day").unwrap();
+        assert!((cam.yaw - 0.5).abs() < 1e-6 && (cam.distance - 40.0).abs() < 1e-4, "{cam:?}");
+        assert!(app.view3d, "the 3D view is open");
+        let e = restore_saved(&mut app, "Back").unwrap_err();
+        assert!(e.contains("--view Back") && e.contains("Front Day"), "{e}");
+        // hiding: the coverage of the category goes to nothing, the others stay
+        assert!(app.view.nav.cat_visible("mep") && app.view.nav.cat_visible("wall"));
+        let look = Look { hide: hide_cats("pipe,duct").unwrap(), ..Look::default() };
+        hide_in_view(&mut app, &look);
+        assert!(!app.view.nav.cat_visible("mep") && app.view.nav.cat_visible("wall"));
+        // opening a saved view clears temporary hiding; the order in `paint_one` re-applies it
+        restore_saved(&mut app, "Front Day").unwrap();
+        assert!(app.view.nav.cat_visible("mep"));
+        // a project without saved views says so
+        let mut none = EditorApp::new(small_project(), None, String::new());
+        assert!(restore_saved(&mut none, "x").unwrap_err().contains("the project has: none"));
+    }
+
+    #[test]
+    fn a_saved_view_with_hidden_categories_and_a_turntable_render_to_numbered_images() {
+        let Ok(rs) = crate::ai::render_off::gpu() else { return };
+        let dir = std::env::temp_dir().join(format!("ddc_cli206_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let shoot = |extra: &[&str], name: &str| -> Vec<Vec<u8>> {
+            let mut ed = small_project();
+            let spec = ddc_model::View3dSpec { name: "Front Day".into(), style: "shaded".into(), ..Default::default() };
+            ed.model.add_view3d(&spec).unwrap();
+            let out = dir.join(name);
+            let mut v = vec!["--screenshot", out.to_str().unwrap(), "--size", "200x120", "--view", "Front Day"];
+            v.extend_from_slice(extra);
+            let fa = crate::headless_file::parse(&flags(&v)).unwrap().unwrap();
+            let l = Loaded { ed, drawings: crate::drawing::Drawings::new() };
+            let r = render(l, &fa, &rs, "test".into()).unwrap();
+            r["png"].as_array().unwrap().iter().map(|p| std::fs::read(p.as_str().unwrap()).unwrap()).collect()
+        };
+        let plain = shoot(&[], "a.png");
+        assert_eq!(plain.len(), 1);
+        let hidden = shoot(&["--hide-cat", "wall,slab,col,beam,roof,comp,door,window,curtain,mep,other"], "b.png");
+        assert_ne!(plain[0], hidden[0], "hiding every category changed nothing");
+        let turn = shoot(&["--turntable", "3", "--sun", "48,172,15"], "c.png");
+        assert_eq!(turn.len(), 3);
+        for i in 0..3 {
+            assert!(dir.join(format!("c_{i:03}.png")).exists());
+        }
+        assert_ne!(turn[0], turn[1], "the camera did not turn");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_help_names_the_view_name_hide_cat_turntable_and_generate() {
+        let h = crate::headless_file::HELP;
+        for w in ["<name>", "saved 3D view", "--hide-cat LIST", "--turntable <n>", "stays fixed", "--generate <spec.json>", "stderr"] {
+            assert!(h.contains(w), "{w}");
+        }
     }
 
     #[test]

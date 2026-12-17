@@ -567,6 +567,7 @@ pub fn build_spec(spec: &Value) -> Result<(Editor, Value, Value, Option<Value>),
 
 /// `ddc-app --generate spec.json --out x.ddc [--force]`: a generator spec built and saved with
 /// no window; `None` without `--generate`, else the exit code (0 saved, 2 nothing saved).
+/// Each phase is announced on stderr with its time; stdout carries the one result line.
 pub fn handle_cli(argv: &[String]) -> Option<i32> {
     let i = argv.iter().position(|s| s == "--generate")?;
     let arg = |j: usize| argv.get(j).filter(|s| !s.starts_with("--"));
@@ -575,7 +576,9 @@ pub fn handle_cli(argv: &[String]) -> Option<i32> {
         eprintln!("error: --generate <spec.json> --out <model.ddc> [--force]");
         return Some(2);
     };
-    match generate_spec_file(Path::new(spec), Path::new(out), argv.iter().any(|s| s == "--force")) {
+    let started = web_time::Instant::now();
+    let mut say = |phase: &str| eprintln!("[{:5.1}s] {phase}", started.elapsed().as_secs_f64());
+    match generate_spec_file_with(Path::new(spec), Path::new(out), argv.iter().any(|s| s == "--force"), &mut say) {
         Ok(counts) => {
             println!("generated {spec} -> {out}: {}", serde_json::to_string(&counts).unwrap_or_default());
             Some(0)
@@ -589,17 +592,47 @@ pub fn handle_cli(argv: &[String]) -> Option<i32> {
 
 /// Builds the generator spec in `spec` and saves it as `out`; an existing `out` stays unless `force`.
 pub fn generate_spec_file(spec: &Path, out: &Path, force: bool) -> Result<BTreeMap<String, i64>, String> {
+    generate_spec_file_with(spec, out, force, &mut |_| {})
+}
+
+/// [`generate_spec_file`] announcing each phase (reading, building, saving) to `say`.
+/// Every error names the file and the step it came from, and nothing is written before the
+/// build succeeded.
+pub fn generate_spec_file_with(
+    spec: &Path,
+    out: &Path,
+    force: bool,
+    say: &mut dyn FnMut(&str),
+) -> Result<BTreeMap<String, i64>, String> {
     if out.exists() && !force {
         return Err(format!("{} exists: pass --force to replace it", out.display()));
     }
-    let text = std::fs::read_to_string(spec).map_err(|e| format!("{}: {e}", spec.display()))?;
-    let v: Value = serde_json::from_str(&text).map_err(|e| format!("{}: {e}", spec.display()))?;
-    let (mut ed, ..) = build_spec(&v).map_err(|e| e.to_string())?;
-    if force && out.exists() {
-        std::fs::remove_file(out).map_err(|e| format!("{}: {e}", out.display()))?;
+    if std::fs::canonicalize(spec).ok().zip(std::fs::canonicalize(out).ok()).is_some_and(|(a, b)| a == b) {
+        return Err(format!("--out {} is the spec itself; give another file", out.display()));
     }
-    ed.save_project_as(out).map_err(|e| format!("{}: {e}", out.display()))?;
-    Ok(crate::headless_file::counts(&ed.model).into_iter().map(|(k, n)| (k.to_string(), n)).collect())
+    say(&format!("reading {}", spec.display()));
+    let bytes = std::fs::read(spec).map_err(|e| format!("cannot read the spec {}: {e}", spec.display()))?;
+    let text = String::from_utf8_lossy(&bytes);
+    let v: Value = serde_json::from_str(text.trim_start_matches('\u{feff}'))
+        .map_err(|e| format!("the spec {} is not valid JSON: {e}", spec.display()))?;
+    if !v.is_object() {
+        return Err(format!("the spec {} must be a JSON object ({{\"typology\": ..., \"floors\": ...}})", spec.display()));
+    }
+    say("building the model (levels, walls, rooms, networks, foundation)");
+    let (mut ed, ..) = build_spec(&v).map_err(|e| format!("the spec {} is refused: {e}", spec.display()))?;
+    let counts: BTreeMap<String, i64> =
+        crate::headless_file::counts(&ed.model).into_iter().map(|(k, n)| (k.to_string(), n)).collect();
+    let total: i64 = counts.values().sum();
+    say(&format!("built {total} elements; saving {}", out.display()));
+    if let Some(dir) = out.parent().filter(|d| !d.as_os_str().is_empty() && !d.exists()) {
+        std::fs::create_dir_all(dir).map_err(|e| format!("cannot create the folder {}: {e}", dir.display()))?;
+    }
+    if force && out.exists() {
+        std::fs::remove_file(out).map_err(|e| format!("cannot replace {}: {e}", out.display()))?;
+    }
+    ed.save_project_as(out).map_err(|e| format!("cannot save {}: {e}", out.display()))?;
+    say("saved");
+    Ok(counts)
 }
 
 #[cfg(test)]
@@ -619,6 +652,39 @@ mod tests {
         assert!(out.exists() && n.get("wall").copied().unwrap_or(0) > 0, "{n:?}");
         assert!(generate_spec_file(&spec, &out, false).unwrap_err().contains("--force"));
         assert!(generate_spec_file(&spec, &out, true).is_ok());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn generate_flag_reports_phases_and_names_every_failure() {
+        let dir = std::env::temp_dir().join(format!("ddc_gen_err_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (spec, out) = (dir.join("spec.json"), dir.join("sub").join("x.ddc"));
+        // no spec file
+        let e = generate_spec_file(&spec, &out, false).unwrap_err();
+        assert!(e.contains("cannot read the spec") && e.contains("spec.json"), "{e}");
+        assert!(!out.exists());
+        // not JSON, with a byte-order mark in front of valid JSON being fine
+        std::fs::write(&spec, "{ typology: house").unwrap();
+        let e = generate_spec_file(&spec, &out, false).unwrap_err();
+        assert!(e.contains("not valid JSON") && e.contains("line 1"), "{e}");
+        std::fs::write(&spec, "[1, 2]").unwrap();
+        assert!(generate_spec_file(&spec, &out, false).unwrap_err().contains("must be a JSON object"));
+        // the generator refuses the content: named, and nothing written (not even the folder)
+        std::fs::write(&spec, r#"{"typology": "no_such_typology", "floors": 1}"#).unwrap();
+        let e = generate_spec_file(&spec, &out, false).unwrap_err();
+        assert!(e.contains("is refused"), "{e}");
+        assert!(!out.exists() && !dir.join("sub").exists());
+        // out is the spec
+        assert!(generate_spec_file(&spec, &spec, true).unwrap_err().contains("the spec itself"));
+        // BOM, phases in order, a missing output folder is made
+        std::fs::write(&spec, "\u{feff}{\"typology\": \"house\", \"floors\": 1}").unwrap();
+        let mut seen = vec![];
+        let n = generate_spec_file_with(&spec, &out, false, &mut |p| seen.push(p.to_string())).unwrap();
+        assert!(out.exists() && n["wall"] > 0);
+        let order: Vec<&str> = seen.iter().map(|s| s.split_whitespace().next().unwrap()).collect();
+        assert_eq!(order, ["reading", "building", "built", "saved"], "{seen:?}");
+        assert!(seen[2].contains("elements"), "{seen:?}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
