@@ -1401,6 +1401,73 @@ fn copies_are_private_to_their_owner_and_abandoned_ones_are_swept() {
     drop(held);
 }
 
+/// A session that aborts (a failed allocation, a killed process) leaves its work copy with
+/// the log not folded in; the next start gives it back to the project as a file that opens.
+#[test]
+fn a_crashed_session_s_draft_is_given_back_to_its_project_and_opens() {
+    let c = copies("crash");
+    let (home, project) = project_home("crash");
+    let mut live = Model::open(project.to_str().unwrap()).unwrap();
+    let r = rich(&mut live);
+    drop(live);
+    c.prepare(&project, &mut keep_going).unwrap();
+    let mut work = open_work(&c);
+    let added = work.add_wall(&wall_at(r.lv, r.wt, (0.0, -9.0), (12.0, -9.0))).unwrap();
+    // the abort: no close, so the copy's log stays beside it and the owner's lock is gone
+    std::mem::forget(work);
+    *c.lock.lock().unwrap() = None;
+    let (dir, into) = (c.dir.clone(), home.join("project.options"));
+    let root = dir.parent().unwrap().to_path_buf();
+
+    sweep_abandoned(&root, Duration::ZERO);
+    assert!(dir.join("work.db").is_file(), "the sweep keeps a draft its project can still take");
+    let other = rescue_drafts(&root, &home.join("other.ddc"), &into);
+    assert!(other.is_empty(), "another project does not take it: {other:?}");
+
+    let got = rescue_drafts(&root, &project, &into);
+    assert_eq!(got.len(), 1, "{got:?}");
+    assert!(got[0].elements >= 1, "the added wall is counted: {got:?}");
+    assert!(got[0].file.file_name().unwrap().to_string_lossy().starts_with(RESCUED_PREFIX));
+    let back = Model::open(got[0].file.to_str().unwrap()).expect("the rescued draft opens as a project");
+    let walls: i64 = back.db.query_row("SELECT count(*) FROM wall WHERE id=?1", [added], |x| x.get(0)).unwrap();
+    assert_eq!(walls, 1, "the draft's wall is in the file");
+    drop(back);
+    assert!(rescue_drafts(&root, &project, &into).is_empty(), "given back once");
+    std::mem::forget(c);
+    let _ = fs::remove_dir_all(&dir);
+    let _ = fs::remove_dir_all(&home);
+}
+
+/// A project file in a folder of its own, outside the copies folder that a rescue removes.
+fn project_home(tag: &str) -> (PathBuf, PathBuf) {
+    let home = crate::temp_dir().join(format!("ddc-rescue-test-{}-{tag}", crate::process_id()));
+    let _ = fs::remove_dir_all(&home);
+    fs::create_dir_all(&home).unwrap();
+    let project = home.join("project.ddc");
+    (home, project)
+}
+
+#[test]
+fn an_unchanged_copy_of_a_crashed_session_is_dropped_without_a_file() {
+    let c = copies("crash0");
+    let (home, project) = project_home("crash0");
+    let mut live = Model::open(project.to_str().unwrap()).unwrap();
+    rich(&mut live);
+    drop(live);
+    c.prepare(&project, &mut keep_going).unwrap();
+    *c.lock.lock().unwrap() = None;
+    let dir = c.dir.clone();
+    let into = home.join("project.options");
+    let root = dir.parent().unwrap().to_path_buf();
+    std::mem::forget(c);
+    let got = rescue_drafts(&root, &project, &into);
+    assert!(got.is_empty(), "{got:?}");
+    assert!(!dir.join("work.db").exists(), "nothing to give back: the folder goes");
+    assert!(!into.exists(), "no file written");
+    let _ = fs::remove_dir_all(&dir);
+    let _ = fs::remove_dir_all(&home);
+}
+
 #[test]
 fn clash_comment_shows_in_the_diff_and_comes_back_on_undo() {
     let c = copies("clash");

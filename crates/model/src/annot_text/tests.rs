@@ -902,6 +902,17 @@ fn dash_pattern_splits_and_stops_at_the_end() {
 }
 
 #[test]
+fn a_dash_pattern_too_fine_for_its_run_draws_solid_and_stays_bounded() {
+    // 5 million dashes on a 10 km run of 1 m dashes: drawn solid, not listed one by one
+    let v = dash_segments((0.0, 0.0), (1e7, 0.0), &[1.0, 1.0]);
+    assert!(v.len() as f64 <= MAX_DASHES, "{} segments", v.len());
+    assert_eq!(v, vec![((0.0, 0.0), (1e7, 0.0))]);
+    // just under the bound the pattern is kept
+    let n = dash_segments((0.0, 0.0), (1000.0, 0.0), &[0.01, 0.01]).len();
+    assert!((49_990..=50_010).contains(&n), "{n}");
+}
+
+#[test]
 fn legend_rows_view_places_and_cascade() {
     let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
     let line = m.line_styles().unwrap()[0].id;

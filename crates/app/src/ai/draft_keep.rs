@@ -102,6 +102,28 @@ pub fn write(project: &Path, base: &Path, plan: &CompiledPlan, meta: &Meta) -> R
     Ok(file)
 }
 
+/// The drafts of sessions of `project` that ended without closing (a crash, an abort on a
+/// failed allocation, a killed process): the newest becomes the kept draft, offered back like
+/// any other; an older kept one and the rest go to `_archive`. Reads whole copies, so it runs
+/// off the UI thread. `true` when a draft was given back.
+pub fn rescue(project: &Path) -> Result<bool, String> {
+    let mut got = ddc_model::rescue_drafts(&ddc_model::temp_dir(), project, &options_dir(project));
+    let Some(last) = got.pop() else {
+        return Ok(false);
+    };
+    for older in &got {
+        archive_copy(&older.file)?;
+    }
+    archive_copy(&file_of(project))?;
+    archive_copy(&meta_of(project))?;
+    let file = file_of(project);
+    fs::rename(&last.file, &file).map_err(|e| format!("cannot keep the draft: {e}"))?;
+    // the plan's items lived in the lost session: the changed elements stand for them
+    let meta = Meta { items: last.elements, elements: last.elements, stopped: None, request: String::new(), saved_ms: now_ms() };
+    fs::write(meta_of(project), meta.to_json().to_string()).map_err(|e| format!("cannot keep the draft: {e}"))?;
+    Ok(true)
+}
+
 /// The draft was applied: nothing is left to keep.
 pub fn drop_applied(project: &Path) {
     let _ = fs::remove_file(file_of(project));
@@ -184,6 +206,42 @@ mod tests {
         assert_eq!(find(&file), Some((kept.clone(), meta)), "reopened, the draft and its description are found");
         let moved = discard(&file).unwrap().expect("the copy is archived");
         assert!(moved.is_file() && !kept.exists() && find(&file).is_none(), "discard archives, never deletes");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// A turn that aborts (16 GiB allocation, #65) never reaches `write`: its work copy is all
+    /// that is left. The next open of the project offers it back as the kept draft.
+    #[test]
+    fn the_work_copy_of_a_crashed_turn_comes_back_as_the_kept_draft() {
+        let (dir, file, _) = project("crash");
+        let old = Meta { items: 1, elements: 1, stopped: None, request: "older".into(), saved_ms: 1 };
+        fs::create_dir_all(options_dir(&file)).unwrap();
+        fs::copy(&file, file_of(&file)).unwrap();
+        fs::write(meta_of(&file), old.to_json().to_string()).unwrap();
+        // the folder a crashed session leaves: copies, its project noted, the lock free
+        let copies = ddc_model::temp_dir().join(format!("ddc-ai-{}-keeptest-crash", std::process::id()));
+        let _ = fs::remove_dir_all(&copies);
+        fs::create_dir_all(&copies).unwrap();
+        drop(rusqlite::Connection::open(copies.join("lock.db")).unwrap());
+        fs::copy(&file, copies.join("base.db")).unwrap();
+        fs::copy(&file, copies.join("work.db")).unwrap();
+        fs::write(copies.join("source.txt"), file.to_string_lossy().as_bytes()).unwrap();
+        let mut work = ddc_model::Model::open(&copies.join("work.db").to_string_lossy()).unwrap();
+        let ed = Editor::new_in_memory().unwrap();
+        work.add_walls(&[spec(&ed, 20.0), spec(&ed, 30.0)]).unwrap();
+        drop(work);
+
+        assert_eq!(rescue(&file), Ok(true));
+        let (kept, meta) = find(&file).expect("the crashed turn's draft is offered");
+        assert_eq!(meta.elements, 2, "two walls: {meta:?}");
+        assert_eq!(meta.stopped, None);
+        let copy = ddc_model::Model::open(&kept.to_string_lossy()).expect("it opens as a project");
+        assert_eq!(walls(&copy), 3, "the project's wall and the turn's two");
+        drop(copy);
+        let archived = fs::read_dir(crate::ai::options_keep::archive_dir(&options_dir(&file))).unwrap().count();
+        assert!(archived >= 2, "the older kept draft and its description are archived, not lost");
+        assert!(!copies.exists(), "the crashed session's folder is gone once given back");
+        assert_eq!(rescue(&file), Ok(false), "given back once");
         let _ = fs::remove_dir_all(&dir);
     }
 
