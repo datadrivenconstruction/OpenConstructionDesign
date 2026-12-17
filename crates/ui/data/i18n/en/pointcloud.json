@@ -54,6 +54,7 @@
  "pointcloud.dev_clear": "Clear deviation colors",
  "pointcloud.dev_clear_tip": "Brings back each cloud's own colors",
  "pointcloud.dev_cancel_tip": "Stop measuring; the colors stay as they were",
+ "pointcloud.dev_cancelled": "Measuring was cancelled; the colors stay as they were.",
  "api.cmd.pointcloud_list": "List point clouds, their placement and the floor heights found in them",
  "api.cmd.pointcloud_place": "Move, rotate or recolor a point cloud",
  "api.cmd.pointcloud_toggle": "Show or hide point clouds",

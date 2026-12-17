@@ -54,6 +54,7 @@
  "pointcloud.dev_clear": "Quitar los colores de desviación",
  "pointcloud.dev_clear_tip": "Recupera los colores propios de cada nube",
  "pointcloud.dev_cancel_tip": "Detener la medición; los colores quedan como estaban",
+ "pointcloud.dev_cancelled": "Medición cancelada; los colores siguen como estaban.",
  "api.cmd.pointcloud_list": "Listar las nubes de puntos, su colocación y las alturas de suelo encontradas",
  "api.cmd.pointcloud_place": "Mover, girar o cambiar el color de una nube de puntos",
  "api.cmd.pointcloud_toggle": "Mostrar u ocultar nubes de puntos",
