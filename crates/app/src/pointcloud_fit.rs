@@ -104,6 +104,10 @@ impl<K: PartialEq + Clone, T: Send + 'static> Bg<K, T> {
         None
     }
 
+    fn job_view(&self) -> Option<crate::jobs::JobView> {
+        self.run.as_ref().map(|(_, j)| j.view(&[], None))
+    }
+
     fn view(&self) -> Option<Busy> {
         self.run.as_ref().map(|(_, j)| {
             let (done, total) = j.ctl.counts();
@@ -167,6 +171,12 @@ pub fn slice(z0: f64, z1: f64) -> Option<Arc<Slice>> {
 pub fn busy() -> Option<Busy> {
     let s = SLICE.lock().unwrap_or_else(|e| e.into_inner()).view();
     s.or_else(|| FLOORS.lock().unwrap_or_else(|e| e.into_inner()).view())
+}
+
+/// The slice or floor job under way with its stage, time and counts, as [`busy`] picks it.
+pub fn busy_view() -> Option<crate::jobs::JobView> {
+    let s = SLICE.lock().unwrap_or_else(|e| e.into_inner()).job_view();
+    s.or_else(|| FLOORS.lock().unwrap_or_else(|e| e.into_inner()).job_view())
 }
 
 /// Stops the slice and floor jobs; they stay stopped until the clouds change or `retry`.
