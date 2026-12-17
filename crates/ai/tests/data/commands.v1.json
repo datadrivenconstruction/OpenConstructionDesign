@@ -24037,6 +24037,10 @@
             "description": "Four elevations with level marks; default true",
             "type": "boolean"
           },
+          "empty_levels": {
+            "description": "Also plans of levels with only site or nothing of their own; default false",
+            "type": "boolean"
+          },
           "language": {
             "description": "Locale of the words on the sheets; default the person's interface language",
             "enum": [
@@ -24100,7 +24104,7 @@
           },
           "pen_set": {
             "additionalProperties": false,
-            "description": "An own pen set (line-weight table), saved in the project before drawing and replacing the set of the same name",
+            "description": "An own pen set (line-weight table), saved before drawing; replaces the set of its name",
             "properties": {
               "base": {
                 "description": "Built-in profile the set starts from",
@@ -24186,7 +24190,7 @@
             "type": "string"
           },
           "plans": {
-            "description": "A floor plan sheet per level with any model elements; default true",
+            "description": "A floor plan sheet per level with elements of its own; default true",
             "type": "boolean"
           },
           "scale": {
@@ -24211,7 +24215,7 @@
           },
           "stamp": {
             "additionalProperties": false,
-            "description": "Title block texts (project name, number, author...) written on every sheet; fields left out come from the project information. The reply lists what is stamped and what stays empty",
+            "description": "Title block texts (project name, number, author...) on every sheet; fields left out come from the project information",
             "properties": {
               "address": {
                 "maxLength": 120,
@@ -24262,7 +24266,7 @@
             "type": "object"
           },
           "standard": {
-            "description": "Title block: iso, or gost (GOST R 21.101 form 3); default that of the project's sheets, iso without sheets",
+            "description": "Title block: iso, or gost (GOST R 21.101 form 3); default the project's",
             "enum": [
               "gost",
               "iso"
@@ -24344,7 +24348,7 @@
       "summary": "Plan: a printable drawing set of the whole model on numbered sheets: floor plans with axes, dimension chains and room, door and window tags (alike floors share one typical floor plan); two sections; four elevations; room, door and window schedules split over sheets; title blocks filled from the project information; the sheet list on the first sheet. Running it again updates the same sheets. After Apply, open each sheet with render_sheet and fix what is cut, overlapping or empty.",
       "surface": "all",
       "text": "api.cmd.create_drawing_set",
-      "version": 4
+      "version": 5
     },
     {
       "destructive": true,
@@ -24554,6 +24558,10 @@
                     "description": "Four elevations with level marks; default true",
                     "type": "boolean"
                   },
+                  "empty_levels": {
+                    "description": "Also plans of levels with only site or nothing of their own; default false",
+                    "type": "boolean"
+                  },
                   "language": {
                     "description": "Locale of the words on the sheets; default the person's interface language",
                     "enum": [
@@ -24617,7 +24625,7 @@
                   },
                   "pen_set": {
                     "additionalProperties": false,
-                    "description": "An own pen set (line-weight table), saved in the project before drawing and replacing the set of the same name",
+                    "description": "An own pen set (line-weight table), saved before drawing; replaces the set of its name",
                     "properties": {
                       "base": {
                         "description": "Built-in profile the set starts from",
@@ -24703,7 +24711,7 @@
                     "type": "string"
                   },
                   "plans": {
-                    "description": "A floor plan sheet per level with any model elements; default true",
+                    "description": "A floor plan sheet per level with elements of its own; default true",
                     "type": "boolean"
                   },
                   "scale": {
@@ -24728,7 +24736,7 @@
                   },
                   "stamp": {
                     "additionalProperties": false,
-                    "description": "Title block texts (project name, number, author...) written on every sheet; fields left out come from the project information. The reply lists what is stamped and what stays empty",
+                    "description": "Title block texts (project name, number, author...) on every sheet; fields left out come from the project information",
                     "properties": {
                       "address": {
                         "maxLength": 120,
@@ -24779,7 +24787,7 @@
                     "type": "object"
                   },
                   "standard": {
-                    "description": "Title block: iso, or gost (GOST R 21.101 form 3); default that of the project's sheets, iso without sheets",
+                    "description": "Title block: iso, or gost (GOST R 21.101 form 3); default the project's",
                     "enum": [
                       "gost",
                       "iso"
@@ -25658,7 +25666,7 @@
       "summary": "Plan: a building from a brief through to files, in one call. Drafts the project as generate_project does and its drawing set as create_drawing_set does, as two items on one card; after the person's Apply the chosen outputs (PDF, IFC) are written in the background to the project's folder. Use it when the person wants drawings or files of a new building.",
       "surface": "all",
       "text": "api.cmd.deliver_project",
-      "version": 7
+      "version": 8
     },
     {
       "destructive": false,
