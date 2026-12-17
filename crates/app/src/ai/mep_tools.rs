@@ -181,10 +181,10 @@ fn route_targets(
     // several rooms come comma-separated; a name that itself holds a comma is tried whole first
     let fit = match (one(room), room) {
         (Ok(fit), _) => fit,
-        (Err(e), Some(r)) if r.contains([',', ';']) => {
+        (Err(_), Some(r)) if r.contains([',', ';']) => {
             let mut all: Vec<(i64, String)> = vec![];
             for part in r.split([',', ';']).map(str::trim).filter(|p| !p.is_empty()) {
-                for t in one(Some(part)).map_err(|_| e.clone())? {
+                for t in one(Some(part))? {
                     if !all.contains(&t) {
                         all.push(t);
                     }

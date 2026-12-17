@@ -1609,9 +1609,14 @@ impl Model {
                         |x| x.get(0),
                     )
                     .map_err(|_| Error::Invalid(format!("no room {r} on level {level}")))?;
-                let o = self
-                    .room_outline(id)?
-                    .ok_or_else(|| Error::Invalid(format!("room {r} is not closed")))?;
+                // a sketched boundary, else the walls' inner faces that close the room
+                let o = match self.room_outline(id)? {
+                    Some(o) => o,
+                    None => self
+                        .room_quantities(id)?
+                        .and_then(|q| q.rings.into_iter().next())
+                        .ok_or_else(|| Error::Invalid(format!("room {r} is not closed")))?,
+                };
                 Some(o.into_iter().map(|p| v2(p.0, p.1)).collect::<Vec<_>>())
             }
         };
