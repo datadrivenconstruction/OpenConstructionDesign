@@ -37,6 +37,13 @@ const COPY_CHUNK: usize = 4 << 20;
 const LOCK_FILE: &str = "lock.db";
 /// Abandoned folders younger than this are left alone: the owner may not have taken the lock yet.
 const ABANDONED_AGE: Duration = Duration::from_secs(3600);
+/// The project file the copies were made from (`prepare`): the draft of a session that never
+/// closed (crash, killed process) goes back to it with [`rescue_drafts`].
+const SOURCE_NOTE: &str = "source.txt";
+/// A crashed session's folder waits this long for its project to be opened again.
+const RESCUE_WAIT: Duration = Duration::from_secs(14 * 24 * 3600);
+/// Name start of a draft given back to its project by [`rescue_drafts`].
+pub const RESCUED_PREFIX: &str = "ai-draft.rescued-";
 const ALIAS: &str = "ai_base";
 
 /// How a row changed relative to the base.
@@ -135,6 +142,7 @@ impl PlanCopies {
             &self.dir,
             2 * (size(source) + size(&sidecar(source, "-wal"))),
         )?;
+        let _ = fs::write(self.dir.join(SOURCE_NOTE), source.to_string_lossy().as_bytes());
         let mut pages = 0u64;
         Model::backup_file(source, &self.base, &mut |d: u64, t: u64| {
             pages = t;
@@ -410,10 +418,97 @@ fn sweep_abandoned(root: &Path, min_age: Duration) {
             .is_ok_and(|t| t.elapsed().unwrap_or_default() >= min_age);
         let dir = e.path();
         let lock = dir.join(LOCK_FILE);
-        if old && lock.is_file() && owner_gone(&lock) {
+        if old && lock.is_file() && !awaits_rescue(&dir) && owner_gone(&lock) {
             let _ = fs::remove_dir_all(&dir);
         }
     }
+}
+
+/// The project a copies folder was made from, when it noted one.
+fn source_of(dir: &Path) -> Option<PathBuf> {
+    let s = fs::read_to_string(dir.join(SOURCE_NOTE)).ok()?;
+    (!s.is_empty()).then(|| PathBuf::from(s))
+}
+
+/// A crashed session's draft is kept until its project opens again ([`rescue_drafts`]),
+/// for at most `RESCUE_WAIT`, and only while that project still exists.
+fn awaits_rescue(dir: &Path) -> bool {
+    let young = fs::metadata(dir.join("work.db"))
+        .and_then(|m| m.modified())
+        .is_ok_and(|t| t.elapsed().unwrap_or_default() < RESCUE_WAIT);
+    young && source_of(dir).is_some_and(|p| p.is_file())
+}
+
+fn same_file(a: &Path, b: &Path) -> bool {
+    match (fs::canonicalize(a), fs::canonicalize(b)) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => a == b,
+    }
+}
+
+/// A draft given back to its project: the copy written beside it and the elements it changes.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Rescued {
+    pub file: PathBuf,
+    pub elements: usize,
+}
+
+/// The work copies of sessions of `project` that ended without closing (a crash, an abort on
+/// a failed allocation, a killed process), each written as a whole model file into `into`
+/// (`ai-draft.rescued-<folder>.ddc`: the copy's log folded in, so it opens as a project);
+/// newest last. A copy holding no change is dropped; one that cannot be read stays for the sweep.
+pub fn rescue_drafts(root: &Path, project: &Path, into: &Path) -> Vec<Rescued> {
+    let Ok(dirs) = fs::read_dir(root) else {
+        return vec![];
+    };
+    let mut out: Vec<(std::time::SystemTime, Rescued)> = vec![];
+    for e in dirs.flatten() {
+        let name = e.file_name().to_string_lossy().into_owned();
+        let dir = e.path();
+        let (lock, work, base) = (dir.join(LOCK_FILE), dir.join("work.db"), dir.join("base.db"));
+        if !name.starts_with("ddc-ai-") || !lock.is_file() || !work.is_file() || !base.is_file() {
+            continue;
+        }
+        if !source_of(&dir).is_some_and(|p| same_file(&p, project)) || !owner_gone(&lock) {
+            continue;
+        }
+        let when = fs::metadata(&work).and_then(|m| m.modified()).unwrap_or(std::time::UNIX_EPOCH);
+        let Ok(changed) = changed_elements(&work, &base) else {
+            continue;
+        };
+        if changed > 0 {
+            let file = into.join(format!("{RESCUED_PREFIX}{name}.ddc"));
+            if Model::backup_file(&work, &file, &mut keep_going).is_err() {
+                continue;
+            }
+            out.push((when, Rescued { file, elements: changed }));
+        }
+        // a file still held open (another process) keeps the folder: never give it back twice
+        if fs::remove_dir_all(&dir).is_err() {
+            let _ = fs::remove_file(dir.join(SOURCE_NOTE));
+        }
+    }
+    out.sort_by(|a, b| a.0.cmp(&b.0));
+    out.into_iter().map(|x| x.1).collect()
+}
+
+/// Elements the work copy changes relative to its base, read a page at a time.
+fn changed_elements(work: &Path, base: &Path) -> Result<usize, Error> {
+    let m = Model::open_copy(&work.to_string_lossy())?;
+    let all = Changes { all: true, ..Changes::default() };
+    let mut owners: HashSet<ElKey> = HashSet::new();
+    let mut other = false;
+    m.diff_pages(base, &all, 512, &mut |d: ModelDiff| {
+        for r in d.rows {
+            match r.owner {
+                Some(k) => {
+                    owners.insert(k);
+                }
+                None => other = true,
+            }
+        }
+    })?;
+    Ok(owners.len().max(usize::from(other)))
 }
 
 /// A full disk gives a clear error before copying: NTFS allocates space immediately (where the file is sparse,

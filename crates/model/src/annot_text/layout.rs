@@ -49,6 +49,9 @@ const HATCH_WEIGHT_MM: f64 = 0.13;
 const CLOUD_ARC_MM: f64 = 10.0;
 /// Limit on hatch lines per direction: a large region with a fine step does not hang the output.
 const MAX_HATCH: f64 = 4000.0;
+/// More dashes than this on one run draw it solid: a pattern that fine is a solid line on
+/// paper, and the list must stay bounded however long the run is.
+pub const MAX_DASHES: f64 = 100_000.0;
 
 fn add(a: P, b: P) -> P {
     (a.0 + b.0, a.1 + b.1)
@@ -114,7 +117,10 @@ fn hatch_segments(rings: &[Vec<P>], deg: f64, step: f64) -> Vec<(P, P)> {
     let step = step.max((hi - lo) / MAX_HATCH);
     let mut out = vec![];
     let mut k = (lo / step).ceil();
-    while k * step < hi {
+    // counted, not only summed: far from the origin `k += 1.0` may stop growing
+    let mut rows = 0usize;
+    while k * step < hi && rows <= MAX_HATCH as usize {
+        rows += 1;
         let y = k * step;
         let mut xs = vec![];
         for r in &local {
@@ -137,13 +143,15 @@ fn hatch_segments(rings: &[Vec<P>], deg: f64, step: f64) -> Vec<(P, P)> {
 /// A dashed-line run a→b following the pattern (dash, gap, ...) in coordinate units.
 pub fn dash_segments(a: P, b: P, dash: &[f64]) -> Vec<(P, P)> {
     let l = len(sub(b, a));
-    if l <= 0.0 || dash.iter().map(|d| d.max(0.0)).sum::<f64>() <= 0.0 {
+    let period: f64 = dash.iter().map(|d| d.max(0.0)).sum();
+    if !(l > 0.0) || !(period > 0.0) || l / period > MAX_DASHES {
         return vec![(a, b)];
     }
     let at = |t: f64| add(a, mul(sub(b, a), t / l));
     let mut out = vec![];
     let (mut t, mut k) = (0.0, 0usize);
-    while t < l {
+    let most = (MAX_DASHES as usize + 1) * dash.len();
+    while t < l && k < most {
         let e = (t + dash[k % dash.len()].max(0.0)).min(l);
         if k % 2 == 0 {
             out.push((at(t), at(e)));

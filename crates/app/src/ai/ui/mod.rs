@@ -574,6 +574,8 @@ pub struct PanelUi {
     kept_rev: u64,
     kept_job: Option<std::sync::mpsc::Receiver<Result<std::path::PathBuf, String>>>,
     kept_end: Option<bool>,
+    /// Drafts of a crashed session of this project being given back (`draft_keep::rescue`).
+    rescue_job: Option<std::sync::mpsc::Receiver<Result<bool, String>>>,
     /// The person's own ask level (`Prefs::ai_ask_level`), and the card revision a sent turn
     /// started from: a new plan it leaves may apply by itself (`ask_level::auto_apply_ok`).
     pub ask_user: crate::ai::ask_level::AskLevel,
@@ -896,6 +898,23 @@ impl PanelUi {
         self.plan_cut = false;
         self.kept = app.ed.model.db_path().and_then(|p| crate::ai::draft_keep::find(std::path::Path::new(&p)));
         self.kept_end = None;
+        self.rescue_job = None;
+        if let Some(p) = app.ed.model.db_path().filter(|_| !cfg!(target_arch = "wasm32")) {
+            let (tx, rx) = std::sync::mpsc::channel();
+            let failed = tx.clone();
+            let started = crate::jobs::spawn_guarded(
+                "ai-rescue-draft",
+                move || {
+                    let _ = tx.send(crate::ai::draft_keep::rescue(std::path::Path::new(&p)));
+                },
+                move |e| {
+                    let _ = failed.send(Err(e));
+                },
+            );
+            if started.is_ok() {
+                self.rescue_job = Some(rx);
+            }
+        }
         self.snapshots.store(
             connect::snapshots_for(&app.ed.model, self.active()),
             Ordering::Relaxed,
@@ -1435,6 +1454,20 @@ impl PanelUi {
         let Some(project) = app.ed.model.db_path().map(std::path::PathBuf::from) else {
             return;
         };
+        if let Some(rx) = &self.rescue_job {
+            match rx.try_recv() {
+                Err(TryRecvError::Empty) => {}
+                Ok(Ok(true)) => {
+                    self.kept = dk::find(&project);
+                    self.rescue_job = None;
+                }
+                Ok(Err(e)) => {
+                    eprintln!("assistant draft of a crashed session not given back: {}", ddc_ai::secret::scrub_known(&e));
+                    self.rescue_job = None;
+                }
+                _ => self.rescue_job = None,
+            }
+        }
         match self.kept_end.take() {
             Some(true) => dk::drop_applied(&project),
             Some(false) => {

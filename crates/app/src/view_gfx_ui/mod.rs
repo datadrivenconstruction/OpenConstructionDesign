@@ -434,8 +434,7 @@ fn scan(rings: &[Vec<Pos2>], step: f32, angle: f32) -> Vec<(Pos2, Pos2)> {
         return vec![];
     }
     let mut out = vec![];
-    let mut y = (y0 / step).ceil() * step;
-    while y < y1 {
+    for y in scan_rows(y0, y1, step, MAX_LINES as usize + 1) {
         let mut xs: Vec<f32> = vec![];
         for r in &rot {
             for i in 0..r.len() {
@@ -449,9 +448,18 @@ fn scan(rings: &[Vec<Pos2>], step: f32, angle: f32) -> Vec<(Pos2, Pos2)> {
         for w in xs.chunks_exact(2) {
             out.push((back(w[0], y), back(w[1], y)));
         }
-        y += step;
     }
     out
+}
+
+/// The rows `k * step` in `y0..y1`, at most `most`: counted, not summed, because far from the
+/// origin an f32 `y += step` stops growing and the scan would never end.
+fn scan_rows(y0: f32, y1: f32, step: f32, most: usize) -> impl Iterator<Item = f32> {
+    let (step, first) = (f64::from(step), (f64::from(y0) / f64::from(step)).ceil());
+    (0..most)
+        .map(move |k| (first + k as f64) * step)
+        .take_while(move |y| *y < f64::from(y1))
+        .map(|y| y as f32)
 }
 
 /// Plan hatch pattern by key from `MATERIAL_HATCHES` (drawn by `overlay::hatch`).
@@ -1110,6 +1118,22 @@ mod tests {
         ];
         assert_eq!(scan(&[square.clone(), hole], 2.0, 0.0).len(), 6);
         assert!(scan(&[square], 0.0, 0.0).is_empty());
+    }
+
+    /// An outline 1e9 px off-screen (deep zoom into a large site): f32 steps of 2 px vanish
+    /// there, so a summed scan never ends and its list grows until the allocation fails.
+    #[test]
+    fn a_far_outline_scans_a_bounded_number_of_rows() {
+        let (y0, y1) = (1.0e9_f32, 1.0e9_f32 + 3000.0);
+        let n = scan_rows(y0, y1, 2.0, 4001).take(10_000).count();
+        assert!((1400..=1600).contains(&n), "{n} rows for a 3000 px tall outline at 2 px");
+        let far = vec![
+            Pos2::new(0.0, y0),
+            Pos2::new(100.0, y0),
+            Pos2::new(100.0, y1),
+            Pos2::new(0.0, y1),
+        ];
+        assert!(scan(&[far], 2.0, 0.0).len() <= 4001);
     }
 
     #[test]
