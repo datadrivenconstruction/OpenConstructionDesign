@@ -20,6 +20,9 @@ pub struct Viewport {
     pub highlight: Option<(u32, u32)>,
     /// Sun of a place and a moment; `None` keeps the studio light.
     pub sun: Option<ddc_render::sun::SunAt>,
+    /// Daylight preset of the realistic style (sky painted behind the model); `None`: the
+    /// window's background, with the analytic sky of `sun` when one is set.
+    pub sky: Option<ddc_render::SkyPreset>,
     /// The whole selection as merged ranges (`sel3d`); `highlight` is its first item.
     pub sel_set: std::sync::Arc<[(u32, u32)]>,
     /// Show-as-built frame (`reveal::Player::current`): change counter and per-element state.
@@ -105,6 +108,7 @@ impl Viewport {
             click_ray: None,
             highlight: None,
             sun: None,
+            sky: None,
             sel_set: std::sync::Arc::from(Vec::new()),
             reveal: None,
             follow: None,
@@ -345,6 +349,14 @@ impl Viewport {
         let u = match self.sun {
             Some(at) => u.with_sun(at),
             None => u,
+        };
+        // the realistic style takes its light from the sky of the sun's height
+        let u = match (self.nav.style == ddc_render::VisualStyle::Realistic, self.sky, self.sun) {
+            (false, ..) => u,
+            (true, Some(p), Some(_)) => u.with_atmosphere(p.atmosphere()).with_painted_sky(true),
+            (true, Some(p), None) => u.with_sky_preset(p).with_painted_sky(true),
+            (true, None, Some(_)) => u.with_atmosphere(ddc_render::sky::Atmosphere::default()),
+            (true, None, None) => u,
         };
         // one-off camera jump (saved view): without a follow-up frame the motion budgets would linger
         let jumped = self.nav.perf.camera_jumped(u.view_proj);

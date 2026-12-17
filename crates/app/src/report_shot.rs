@@ -198,6 +198,9 @@ pub struct Look {
     pub supersample: u32,
     /// `--sun LAT,DAY,HOUR`: the sun of that place and moment instead of the studio light.
     pub sun: Option<ddc_render::sun::SunAt>,
+    /// `--sky morning|noon|evening|overcast`: daylight of a preset in the realistic style, the
+    /// sky painted behind the model; with `--sun` it keeps that sun.
+    pub sky: Option<ddc_render::SkyPreset>,
 }
 
 fn xyz(t: &str) -> Option<[f64; 3]> {
@@ -249,7 +252,14 @@ impl Look {
                 format!("--sun {t}: expected LAT,DAY,HOUR (latitude -90 to 90, day of the year 1 to 366, solar hour 0 to 24)")
             })?),
         };
-        Ok(Look { style, bg, camera, turntable, supersample, sun })
+        let sky = match get("--sky")? {
+            None => None,
+            Some(k) => Some(ddc_render::SkyPreset::parse(&k).ok_or_else(|| {
+                let all: Vec<&str> = ddc_render::SkyPreset::ALL.iter().map(|p| p.key()).collect();
+                format!("--sky {k}: expected one of {}", all.join(", "))
+            })?),
+        };
+        Ok(Look { style, bg, camera, turntable, supersample, sun, sky })
     }
 
     /// The flags that only the 3D view takes must not be dropped quietly by another `--view`.
@@ -263,6 +273,7 @@ impl Look {
             (self.camera.is_some(), "--camera"),
             (self.turntable.is_some(), "--turntable"),
             (self.sun.is_some(), "--sun"),
+            (self.sky.is_some(), "--sky"),
         ] {
             if set {
                 return Err(format!("{flag} applies to the 3D view; --view {view} does not show it"));
@@ -584,6 +595,7 @@ fn paint_one(
             }
             let look = &fa.look;
             app.view.sun = look.sun;
+            app.view.sky = look.sky;
             let elevation = app.ed.elevation;
             let mut go = |paper: Color32| {
                 PAPER.with(|p| p.set(Some(paper)));
@@ -766,7 +778,8 @@ mod tests {
         assert_eq!(l.style, Some(VisualStyle::XRay));
         assert_eq!(args(&[]).unwrap(), Look { supersample: 1, ..Look::default() });
         assert_eq!(args(&[("--sun", "48,172,15")]).unwrap().sun, ddc_render::sun::SunAt::parse("48,172,15"));
-        for bad in [("--camera", "1,2"), ("--turntable", "1"), ("--supersample", "9"), ("--bg", "red"), ("--style", "nope"), ("--sun", "48,400,15")] {
+        assert_eq!(args(&[("--sky", "evening")]).unwrap().sky, Some(ddc_render::SkyPreset::Evening));
+        for bad in [("--camera", "1,2"), ("--turntable", "1"), ("--supersample", "9"), ("--bg", "red"), ("--style", "nope"), ("--sun", "48,400,15"), ("--sky", "dusk")] {
             assert!(args(&[bad]).unwrap_err().contains(bad.0), "{bad:?}");
         }
         assert_eq!(Bg::parse("Transparent"), Ok(Bg::Transparent));
