@@ -128,6 +128,7 @@ impl Op {
                 | GeoOp::Thicken { target, .. }
                 | GeoOp::Trim { target, .. }
                 | GeoOp::Rebuild { target, .. }
+                | GeoOp::MemberEnds { target, .. }
                 | GeoOp::Panelize { host: target, .. }
                 | GeoOp::SurfaceShell { host: target, .. } => f(target),
             },

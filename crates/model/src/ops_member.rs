@@ -6,13 +6,14 @@
 //! void opening row per opening when upright. Walls are centred on the outline, slabs hang
 //! from it (top on the outline).
 
-use ddc_ops::{plate_kind, Cat, GeoOp, MemberRole, PlateKind, Ref, P3};
+use ddc_geom::v3;
+use ddc_ops::{plate_kind, Cat, ConvertTo, GeoOp, MemberRole, PlateKind, Ref, P3};
 use rusqlite::OptionalExtension;
 
-use super::{bad_value, level_row, resolve_as, unsupported, Fail, Run};
+use super::{bad_ref, bad_value, level_row, resolve, resolve_as, unsupported, Fail, Run};
 use crate::{
-    BeamJoin, BeamSpec, BraceSpec, Just, LayerSpec, Model, OpeningSpec, SlabSpec, Swing,
-    WallSpec,
+    BeamJoin, BeamSpec, BraceSpec, Just, LayerSpec, MemberKind, Model, OpeningSpec, SlabSpec,
+    Swing, WallSpec,
 };
 
 /// Shortest member built, m (as script parts).
@@ -101,8 +102,54 @@ pub(super) fn lower(m: &mut Model, run: &mut Run, g: &GeoOp) -> Result<(), Fail>
                 PlateKind::Wall => wall(m, run, *slot, level, elev, outline, openings, t, mat, &tname),
             }
         }
+        GeoOp::MemberEnds { target, start, end } => {
+            let (cat, id) = resolve(m, run, target)?;
+            let table = match cat {
+                Cat::Solid => "solid",
+                Cat::Beam => "beam",
+                Cat::Brace => "brace",
+                Cat::Column => "col",
+                _ => return Err(bad_ref(format!("{} is not a solid, beam, brace or column", target.label()))),
+            };
+            if start.is_none() && end.is_none() {
+                return Err(bad_value("give `start`, `end` or both").at("/start"));
+            }
+            let p = |q: &P3| {
+                let [x, y, z] = q.to_m();
+                v3(x, y, z)
+            };
+            m.move_member_ends(table, id, start.as_ref().map(p), end.as_ref().map(p))?;
+            run.receipt.changed.push(Ref::id(cat, id));
+            Ok(())
+        }
         _ => Err(unsupported("not a member or plate op")),
     }
+}
+
+/// `geometry.convert` of a straight extrusion solid to a typed beam, brace or column; what
+/// differs from the solid goes to the receipt's loss lines.
+pub(super) fn from_solid(m: &mut Model, run: &mut Run, cat: Cat, id: i64, to: ConvertTo) -> Result<(), Fail> {
+    if cat != Cat::Solid {
+        return Err(unsupported("only a solid converts to a beam, brace or column"));
+    }
+    let kind = match to {
+        ConvertTo::Beam => MemberKind::Beam,
+        ConvertTo::Brace => MemberKind::Brace,
+        _ => MemberKind::Column,
+    };
+    let done = m.solid_to_member(id, kind)?;
+    let c = match kind {
+        MemberKind::Beam => Cat::Beam,
+        MemberKind::Brace => Cat::Brace,
+        MemberKind::Column => Cat::Column,
+    };
+    run.receipt.changed.push(Ref::id(c, done.id));
+    if done.type_new {
+        run.receipt.changed.push(Ref::id(Cat::MemberType, done.member_type));
+    }
+    run.receipt.deleted.push(Ref::id(Cat::Solid, id));
+    run.receipt.loss.extend(done.notes);
+    Ok(())
 }
 
 fn need_level(m: &Model, run: &Run, r: Option<&Ref>, what: &str) -> Result<i64, Fail> {

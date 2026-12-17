@@ -264,6 +264,27 @@
             "parametric"
           ],
           "type": "string"
+        },
+        {
+          "description": "Straight extrusion solid to a typed beam of a matched or new member type.",
+          "enum": [
+            "beam"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Straight extrusion solid to a typed brace.",
+          "enum": [
+            "brace"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Straight extrusion solid to a typed column, from its lower end up.",
+          "enum": [
+            "column"
+          ],
+          "type": "string"
         }
       ]
     },
@@ -2851,6 +2872,46 @@
                 "outline",
                 "slot",
                 "thickness"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "description": "Move the ends of a member (a straight extrusion solid, beam, brace or column) to absolute points; a missing end stays. A solid turns about its section centroid line.",
+              "properties": {
+                "action": {
+                  "enum": [
+                    "member_ends"
+                  ],
+                  "type": "string"
+                },
+                "end": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/P3"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "start": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/P3"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "target": {
+                  "$ref": "#/definitions/Ref"
+                }
+              },
+              "required": [
+                "action",
+                "target"
               ],
               "type": "object"
             }
@@ -6722,6 +6783,21 @@
           "x": 70.0,
           "y": 0.0,
           "z": 3.0
+        }
+      },
+      "geometry.member_ends": {
+        "action": "member_ends",
+        "end": null,
+        "op": "geometry",
+        "start": {
+          "unit": "m",
+          "x": 70.0,
+          "y": 0.0,
+          "z": 3.2
+        },
+        "target": {
+          "by": "new",
+          "slot": 39
         }
       },
       "geometry.paint": {

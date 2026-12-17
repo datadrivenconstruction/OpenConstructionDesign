@@ -17,6 +17,25 @@ pub(super) fn bbox(m: &Model, cat: &str, id: i64) -> Option<J> {
     Some(json!({"min": p(b.min), "max": p(b.max)}))
 }
 
+/// `{"start": [x, y, z], "end": [x, y, z], "length"}` of a member's line: a beam, brace,
+/// column or straight extrusion solid (its section centroid line); a solid that has none says
+/// why under `none`. `None` for every other kind.
+pub(super) fn axis(m: &Model, cat: &str, id: i64) -> Option<J> {
+    let table = match cat {
+        "solid" => "solid",
+        "beam" => "beam",
+        "brace" => "brace",
+        "column" => "col",
+        _ => return None,
+    };
+    let p = |v: ddc_geom::V3| json!([fmt::num(v.x), fmt::num(v.y), fmt::num(v.z)]);
+    Some(match m.member_axis(table, id) {
+        Ok(a) => json!({"start": p(a.start), "end": p(a.end), "length": fmt::num(a.length())}),
+        Err(ddc_model::Error::Invalid(why)) => json!({ "none": why }),
+        Err(_) => return None,
+    })
+}
+
 /// The outer outline `[[x, y], ...]` of a floor, ceiling or room, counter-clockwise, with the
 /// number of holes; `None` for every other kind.
 pub(super) fn outline(m: &Model, cat: &str, id: i64) -> Option<J> {

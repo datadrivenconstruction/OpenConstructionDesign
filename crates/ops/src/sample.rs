@@ -615,6 +615,11 @@ fn elements() -> Group {
             openings: vec![vec![P3::m(71.0, 5.0, 1.0), P3::m(72.0, 5.0, 1.0), P3::m(72.0, 5.0, 2.0)]],
             material: Some("S355".into()),
         }),
+        Op::Geometry(GeoOp::MemberEnds {
+            target: Ref::slot(39),
+            start: Some(P3::m(70.0, 0.0, 3.2)),
+            end: None,
+        }),
         Op::Constrain {
             rule: Rule {
                 kind: RuleKind::Distance,

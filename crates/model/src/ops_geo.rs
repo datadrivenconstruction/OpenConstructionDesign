@@ -84,7 +84,9 @@ pub(super) fn lower(m: &mut Model, run: &mut Run, g: &GeoOp) -> Result<(), Fail>
         | GeoOp::Panelize { .. }
         | GeoOp::SurfaceShell { .. } => super::ops_freeform::lower(m, run, g),
         GeoOp::Gridshell { .. } => super::ops_lattice::lower(m, run, g),
-        GeoOp::Member { .. } | GeoOp::Plate { .. } => super::ops_member::lower(m, run, g),
+        GeoOp::Member { .. } | GeoOp::Plate { .. } | GeoOp::MemberEnds { .. } => {
+            super::ops_member::lower(m, run, g)
+        }
     }
 }
 
@@ -536,6 +538,9 @@ fn convert(m: &mut Model, run: &mut Run, target: &Ref, to: OpConvertTo) -> Resul
     if cat == Cat::Freeform {
         return super::ops_freeform::to_mesh(m, run, id, to);
     }
+    if matches!(to, OpConvertTo::Beam | OpConvertTo::Brace | OpConvertTo::Column) {
+        return super::ops_member::from_solid(m, run, cat, id, to);
+    }
     let t = match cat {
         Cat::Mesh => "mesh",
         Cat::Solid => "solid",
@@ -547,6 +552,7 @@ fn convert(m: &mut Model, run: &mut Run, target: &Ref, to: OpConvertTo) -> Resul
         OpConvertTo::Parametric => ConvertTo::Parametric,
         OpConvertTo::Copies => ConvertTo::Copies,
         OpConvertTo::Path => ConvertTo::Path,
+        OpConvertTo::Beam | OpConvertTo::Brace | OpConvertTo::Column => unreachable!("typed members return above"),
     };
     let (rep, new_id) = m.convert_kind(&ConvertRequest::new(t, id, to))?;
     if let Some(c) = cat_of_table(&rep.result_table) {
