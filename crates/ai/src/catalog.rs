@@ -2710,8 +2710,8 @@ fn isolate_elements() -> Schema {
 fn pointcloud_place() -> Schema {
     obj(vec![
         ("cloud", desc("Index from pointcloud_list", int_range(0, 999))),
-        ("offset", opt(desc("Shift X, Y, Z in metres added to the file coordinates", arr_max(num(), 3)))),
-        ("rotation_deg", opt(desc("Rotation about Z in degrees, applied before the offset", num()))),
+        ("offset", opt(desc("Shift X, Y, Z (m) added to file coordinates", arr_max(num(), 3)))),
+        ("rotation_deg", opt(desc("Degrees about Z around the pivot from pointcloud_list, before the offset", num()))),
         ("color", opt(desc("rgb: scan colors; intensity; elevation: by height; single: one color", enum_(&["rgb", "intensity", "elevation", "single"])))),
     ])
 }
@@ -2719,7 +2719,7 @@ fn pointcloud_place() -> Schema {
 fn pointcloud_toggle() -> Schema {
     obj(vec![
         ("visible", desc("true shows, false hides", bool_())),
-        ("cloud", opt(desc("Index from pointcloud_list; default every cloud", int_range(0, 999)))),
+        ("cloud", opt(desc("Index from pointcloud_list; default all", int_range(0, 999)))),
     ])
 }
 
@@ -3110,7 +3110,7 @@ static CATALOG: &[ToolSpec] = &[
     read("set_3d_view", "Open the 3D view and zoom it to fit the model, or turn its section box on or off. The model is not changed.", set_3d_view).as_kind(Kind::View),
     read("open_sample", "Open the built-in sample house as a new untitled project: two storeys, sheets with plans, elevations, a section and schedules, three issues, rated materials. Unsaved edits are asked about first; files on disk are not changed.", no_args).as_kind(Kind::View),
     // point clouds: references beside the model; the model is not changed
-    read("pointcloud_list", "Point clouds (laser scans): index, file, points, visibility, placement, color; floor and ceiling heights found in them; plan slice state. RCP/RCS: export E57.", no_args).as_kind(Kind::View),
+    read("pointcloud_list", "Point clouds (scans): index, file, points, visibility, placement with pivot, color; floor and ceiling heights found; plan slice state. RCP/RCS: export E57.", no_args).as_kind(Kind::View),
     read("pointcloud_place", "Move, rotate or recolor one point cloud. The model is not changed.", pointcloud_place).as_kind(Kind::View),
     read("pointcloud_toggle", "Show or hide one point cloud, or every cloud when none is named. The model is not changed.", pointcloud_toggle).as_kind(Kind::View),
     read("pointcloud_deviation", "How far the visible scan is from model elements (the target, else every element): points measured, share within tolerance, mean, median, p95, max in mm; colors the cloud by distance in 3D unless color is false. The model is not changed.", pointcloud_deviation).as_kind(Kind::View),
