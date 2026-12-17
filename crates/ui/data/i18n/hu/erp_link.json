@@ -24,6 +24,7 @@
  "erp.step.tip": "Legutóbbi revízió olvasása",
  "erp.step.build": "Revízió-csomag készítése",
  "erp.step.upload": "Revízió küldése",
+ "erp.step.download": "A revízió letöltése",
  "erp.err.unsupported": "Az ERP a(z) {list} linkverziót használja: frissítse a szerkesztőt",
  "erp.err.code_gone": "Ez a link már fel lett használva, vagy lejárt. Nyissa meg újra az ERP-ből",
  "erp.err.unauthorized": "Az ERP már nem fogadja el ezt a kapcsolatot. Nyissa meg újra a projektet az ERP-ből",

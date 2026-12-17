@@ -162,6 +162,10 @@ pub const SOURCES: &[Source] = &[
         cancel: crate::ai::tool_progress::cancel,
     },
     Source {
+        view: crate::link::panel::view,
+        cancel: crate::link::panel::cancel,
+    },
+    Source {
         view: crate::erp_panel::view,
         cancel: crate::erp_panel::cancel,
     },

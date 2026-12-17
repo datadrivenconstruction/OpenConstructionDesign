@@ -24,6 +24,7 @@
  "erp.step.tip": "Čitanje najnovije revizije",
  "erp.step.build": "Izrada paketa revizije",
  "erp.step.upload": "Slanje revizije",
+ "erp.step.download": "Preuzimanje revizije",
  "erp.err.unsupported": "ERP podržava verziju veze {list}: ažurirajte uređivač",
  "erp.err.code_gone": "Ova je poveznica već iskorištena ili je istekla. Ponovno je otvorite iz ERP-a",
  "erp.err.unauthorized": "ERP više ne prihvaća ovu vezu. Ponovno otvorite projekt iz ERP-a",
