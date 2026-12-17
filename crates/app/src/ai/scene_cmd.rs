@@ -414,7 +414,8 @@ pub fn copy_up_notes(m: &Model, wall_from: i64, opening_from: i64) -> Vec<String
         }
         Err(_) => return vec![],
     };
-    let Some(lowest) = walls.iter().map(|w| w.4).min_by(f64::total_cmp) else { return vec![] };
+    // the ground: the lowest wall base, a basement below 0 aside
+    let Some(lowest) = walls.iter().map(|w| w.4).min_by(f64::total_cmp).map(|z| z.max(0.0)) else { return vec![] };
     let slabs = |level: i64| -> Vec<Vec<P2>> {
         let ids: Vec<i64> = match m.sql().prepare("SELECT id FROM slab WHERE level=?1") {
             Ok(mut st) => {
@@ -1122,6 +1123,21 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
             None => all.iter().find(|l| l.0 == id).map_or(0.0, |l| l.2),
         }
     };
+    // the frame's column heads, read ahead of the structure below: a roof without walls bears on them
+    let mut heads: Vec<(Lv, f64)> = vec![];
+    let mut ahead = Problems(vec![]);
+    for col in a["structure"]["columns"].as_array().into_iter().flatten() {
+        let Some((lv, storey)) = level_of(col, "level", "", &mut ahead) else { continue };
+        let top = if col["top_level"].is_null() {
+            storey
+        } else {
+            match level_of(col, "top_level", "", &mut ahead) {
+                Some((t, _)) => elevation_of(t.id()) - elevation_of(lv.id()),
+                None => continue,
+            }
+        };
+        heads.push((lv, top));
+    }
     for (i, r) in list(&a["roofs"], "roofs", &mut p).iter().enumerate() {
         let path = format!("roofs[{i}]");
         let lv = level_of(r, "level", &path, &mut p);
@@ -1141,12 +1157,9 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
             .iter()
             .filter_map(|e| match e {
                 NewElem::Wall { level, base_offset, height, .. } if *level == lv.id() => Some(base_offset + height),
-                // a frame without walls: the roof bears on the column heads
-                NewElem::Column { level, top_level, top_offset, .. } if *level == lv.id() => {
-                    Some(top_offset + top_level.map_or(0.0, |t| elevation_of(t) - elevation_of(*level)))
-                }
                 _ => None,
             })
+            .chain(heads.iter().filter(|h| h.0 == lv).map(|h| h.1))
             .fold(None, |acc: Option<f64>, z| Some(acc.map_or(z, |acc| acc.max(z))));
         let built = match lv {
             Lv::Old(id) if !replaced.contains(&id) => supports_top(m, id),
