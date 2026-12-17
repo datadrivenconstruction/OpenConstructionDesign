@@ -1523,6 +1523,9 @@ fn log(
             Entry::Redraft(n) => {
                 kit::caption(ui, th, &n.history(cat));
             }
+            Entry::Stopped(why) => {
+                kit::warn_note(ui, th, &cat.tf("ai.status.stopped_error", &[("text", why.as_str())]));
+            }
             Entry::Export {
                 cat: what,
                 columns,

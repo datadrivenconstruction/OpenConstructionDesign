@@ -55,5 +55,6 @@
   "other": "# Änderungen"
  },
  "plan.hint.describe": "Projekt beschreiben",
- "plan.hint.describe.tip": "Die KI öffnen und beschreiben, was gebaut werden soll"
+ "plan.hint.describe.tip": "Die KI öffnen und beschreiben, was gebaut werden soll",
+ "ai.status.stopped_error": "Der Durchlauf wurde durch einen Fehler beendet: {text}"
 }

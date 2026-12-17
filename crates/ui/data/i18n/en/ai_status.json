@@ -55,5 +55,6 @@
   "other": "# changes"
  },
  "plan.hint.describe": "Describe the project",
- "plan.hint.describe.tip": "Open the AI and describe what to build"
+ "plan.hint.describe.tip": "Open the AI and describe what to build",
+ "ai.status.stopped_error": "The turn stopped on an error: {text}"
 }

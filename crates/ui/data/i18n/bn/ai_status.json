@@ -55,5 +55,6 @@
  "ai.status.working": "AI কাজ করছে · {secs} সে",
  "ai.status.working_step": "AI কাজ করছে · ধাপ {k} / {n} · {secs} সে",
  "plan.hint.describe": "প্রকল্পটি বর্ণনা করুন",
- "plan.hint.describe.tip": "AI খুলে বানাতে চান তা বর্ণনা করুন"
+ "plan.hint.describe.tip": "AI খুলে বানাতে চান তা বর্ণনা করুন",
+ "ai.status.stopped_error": "একটি ত্রুটির কারণে ধাপটি থেমে গেছে: {text}"
 }

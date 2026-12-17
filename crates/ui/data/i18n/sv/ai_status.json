@@ -55,5 +55,6 @@
  "ai.status.working": "AI arbetar · {secs} s",
  "ai.status.working_step": "AI arbetar · steg {k} av {n} · {secs} s",
  "plan.hint.describe": "Beskriv projektet",
- "plan.hint.describe.tip": "Öppna AI:n och beskriv vad som ska byggas"
+ "plan.hint.describe.tip": "Öppna AI:n och beskriv vad som ska byggas",
+ "ai.status.stopped_error": "Turen stoppades av ett fel: {text}"
 }

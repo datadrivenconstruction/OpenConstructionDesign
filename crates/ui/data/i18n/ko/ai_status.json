@@ -55,5 +55,6 @@
  "ai.status.working": "AI 작업 중 · {secs}초",
  "ai.status.working_step": "AI 작업 중 · 단계 {k}/{n} · {secs}초",
  "plan.hint.describe": "프로젝트 설명",
- "plan.hint.describe.tip": "AI를 열고 무엇을 만들지 설명하세요"
+ "plan.hint.describe.tip": "AI를 열고 무엇을 만들지 설명하세요",
+ "ai.status.stopped_error": "오류로 턴이 중단되었습니다: {text}"
 }

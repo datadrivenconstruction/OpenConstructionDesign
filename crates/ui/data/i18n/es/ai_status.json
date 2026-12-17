@@ -55,5 +55,6 @@
   "other": "# cambios"
  },
  "plan.hint.describe": "Describir el proyecto",
- "plan.hint.describe.tip": "Abrir la IA y describir lo que hay que construir"
+ "plan.hint.describe.tip": "Abrir la IA y describir lo que hay que construir",
+ "ai.status.stopped_error": "El turno se detuvo por un error: {text}"
 }

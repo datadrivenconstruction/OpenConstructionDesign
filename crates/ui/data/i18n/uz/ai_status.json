@@ -55,5 +55,6 @@
  "ai.status.working": "AI ishlamoqda: {secs} s",
  "ai.status.working_step": "AI ishlamoqda: qadam {k}/{n}, {secs} s",
  "plan.hint.describe": "Loyihani tasvirlang",
- "plan.hint.describe.tip": "AI ni oching va nima qurish kerakligini tasvirlang"
+ "plan.hint.describe.tip": "AI ni oching va nima qurish kerakligini tasvirlang",
+ "ai.status.stopped_error": "Navbat xato tufayli to‘xtadi: {text}"
 }

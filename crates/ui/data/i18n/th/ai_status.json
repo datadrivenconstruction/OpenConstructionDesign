@@ -55,5 +55,6 @@
  "ai.status.working": "AI กำลังทำงาน · {secs} วินาที",
  "ai.status.working_step": "AI กำลังทำงาน · ขั้นตอน {k} จาก {n} · {secs} วินาที",
  "plan.hint.describe": "อธิบายโปรเจกต์",
- "plan.hint.describe.tip": "เปิด AI และอธิบายสิ่งที่ต้องการสร้าง"
+ "plan.hint.describe.tip": "เปิด AI และอธิบายสิ่งที่ต้องการสร้าง",
+ "ai.status.stopped_error": "รอบนี้หยุดลงเพราะข้อผิดพลาด: {text}"
 }

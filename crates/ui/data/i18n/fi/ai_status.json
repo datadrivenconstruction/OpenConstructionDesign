@@ -55,5 +55,6 @@
  "ai.status.working": "Tekoäly työskentelee · {secs} s",
  "ai.status.working_step": "Tekoäly työskentelee · vaihe {k} / {n} · {secs} s",
  "plan.hint.describe": "Kuvaile projekti",
- "plan.hint.describe.tip": "Avaa tekoäly ja kuvaile, mitä rakennetaan"
+ "plan.hint.describe.tip": "Avaa tekoäly ja kuvaile, mitä rakennetaan",
+ "ai.status.stopped_error": "Vuoro pysähtyi virheeseen: {text}"
 }

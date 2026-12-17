@@ -55,5 +55,6 @@
  "ai.status.working": "Gumagana ang AI · {secs} s",
  "ai.status.working_step": "Gumagana ang AI · hakbang {k} ng {n} · {secs} s",
  "plan.hint.describe": "Ilarawan ang proyekto",
- "plan.hint.describe.tip": "Buksan ang AI at ilarawan kung ano ang itatayo"
+ "plan.hint.describe.tip": "Buksan ang AI at ilarawan kung ano ang itatayo",
+ "ai.status.stopped_error": "Huminto ang turn dahil sa error: {text}"
 }

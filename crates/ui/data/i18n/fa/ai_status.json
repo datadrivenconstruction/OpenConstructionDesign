@@ -55,5 +55,6 @@
  "ai.status.working": "هوش مصنوعی کار می‌کند · {secs} ثانیه",
  "ai.status.working_step": "هوش مصنوعی کار می‌کند · مرحله {k} از {n} · {secs} ثانیه",
  "plan.hint.describe": "پروژه را توصیف کنید",
- "plan.hint.describe.tip": "هوش مصنوعی را باز کنید و توصیف کنید که چه ساخته شود"
+ "plan.hint.describe.tip": "هوش مصنوعی را باز کنید و توصیف کنید که چه ساخته شود",
+ "ai.status.stopped_error": "این نوبت به دلیل خطا متوقف شد: {text}"
 }

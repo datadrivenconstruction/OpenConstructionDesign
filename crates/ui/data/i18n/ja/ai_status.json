@@ -50,5 +50,6 @@
   "other": "変更 #件"
  },
  "plan.hint.describe": "プロジェクトを説明",
- "plan.hint.describe.tip": "AI を開いて、作りたいものを説明します"
+ "plan.hint.describe.tip": "AI を開いて、作りたいものを説明します",
+ "ai.status.stopped_error": "エラーでターンが停止しました: {text}"
 }

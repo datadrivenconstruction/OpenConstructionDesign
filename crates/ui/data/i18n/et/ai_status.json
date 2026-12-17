@@ -55,5 +55,6 @@
  "ai.status.working": "AI töötab · {secs} s",
  "ai.status.working_step": "AI töötab · samm {k} / {n} · {secs} s",
  "plan.hint.describe": "Kirjelda projekti",
- "plan.hint.describe.tip": "Ava AI ja kirjelda, mida ehitada"
+ "plan.hint.describe.tip": "Ava AI ja kirjelda, mida ehitada",
+ "ai.status.stopped_error": "Käik peatus vea tõttu: {text}"
 }

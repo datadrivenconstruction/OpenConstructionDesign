@@ -55,5 +55,6 @@
  "ai.status.working": "AI ажиллаж байна · {secs} с",
  "ai.status.working_step": "AI ажиллаж байна · алхам {k} / {n} · {secs} с",
  "plan.hint.describe": "Төслөө тодорхойлох",
- "plan.hint.describe.tip": "AI-г нээж юу барихыг тодорхойлно уу"
+ "plan.hint.describe.tip": "AI-г нээж юу барихыг тодорхойлно уу",
+ "ai.status.stopped_error": "Алдааны улмаас алхам зогслоо: {text}"
 }

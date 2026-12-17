@@ -55,5 +55,6 @@
  "ai.status.working": "AI работи · {secs} s",
  "ai.status.working_step": "AI работи · стъпка {k} от {n} · {secs} s",
  "plan.hint.describe": "Опишете проекта",
- "plan.hint.describe.tip": "Отворете AI и опишете какво да се построи"
+ "plan.hint.describe.tip": "Отворете AI и опишете какво да се построи",
+ "ai.status.stopped_error": "Ходът спря поради грешка: {text}"
 }

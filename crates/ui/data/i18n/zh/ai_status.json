@@ -55,5 +55,6 @@
  "ai.status.working": "AI 工作中 · {secs} 秒",
  "ai.status.working_step": "AI 工作中 · 第 {k} 步，共 {n} 步 · {secs} 秒",
  "plan.hint.describe": "描述项目",
- "plan.hint.describe.tip": "打开 AI 并描述要建造的内容"
+ "plan.hint.describe.tip": "打开 AI 并描述要建造的内容",
+ "ai.status.stopped_error": "本轮因错误而停止：{text}"
 }

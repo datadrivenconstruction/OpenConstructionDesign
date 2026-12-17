@@ -1967,6 +1967,11 @@ impl Core {
         if matches!(res, Ok(TurnEnd::Cancelled)) {
             self.audit_as("user", "cancel", None, None, "ok");
         }
+        // a provider error mid-turn keeps its reason in the log, not only "failed"
+        if let Err(e) = &res {
+            let why: String = provider_text(e).chars().take(AUDIT_ERR_CHARS).collect();
+            self.audit("turn_error", None, Some(why), "failed");
+        }
         self.publish_shown();
         self.partial_end();
         if !self.plan.items.is_empty() {
