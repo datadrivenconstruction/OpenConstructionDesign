@@ -43,7 +43,12 @@ fn cross(a: (f64, f64, f64), b: (f64, f64, f64), c: (f64, f64), d: (f64, f64)) -
 /// within its height, outside a door's clear opening. `tops` gives each wall's top; `sleeved`
 /// leaves out the crossings a sleeve of the project opens.
 fn clashes(p: &GProject, tops: &[Vec<f64>], sleeved: bool) -> usize {
-    let mut n = 0;
+    clash_list(p, tops, sleeved).len()
+}
+
+/// The clashes [`clashes`] counts, each named: storey, wall, role, wall top and pipe height.
+fn clash_list(p: &GProject, tops: &[Vec<f64>], sleeved: bool) -> Vec<String> {
+    let mut n = vec![];
     for r in &p.fire.runs {
         let k = r.run.storey;
         let st = &p.storeys[k];
@@ -67,7 +72,8 @@ fn clashes(p: &GProject, tops: &[Vec<f64>], sleeved: bool) -> usize {
                     v.storey == k && v.wall == i && s >= v.along - 1e-6 && s <= v.along + v.width + 1e-6 && z >= v.sill - 1e-6 && z <= v.sill + v.height + 1e-6
                 });
                 if !(sleeved && open) {
-                    n += 1;
+                    let lined = p.services.ceilings.iter().filter(|c| c.storey == k).count();
+                    n.push(format!("storey {k} ({lined} ceilings) wall {i} {:?} top {:.2} pipe {:?} at {:.2}", wl.role, tops[k][i], r.kind, z));
                 }
             }
         }
@@ -122,7 +128,7 @@ fn sprinkler_branches_pass_over_partitions_stopped_at_the_ceiling() {
     let after = clashes(&p, &tops, false);
     eprintln!("pipe x partition clashes: {before} at full height, {after} with the stopped partitions, {} sleeves, {} stopped walls", p.fire.sleeves.len(), p.services.wall_tops.len());
     assert!(before >= 50, "{before} clashes at full height: the floor is not a test of it");
-    assert!(after * 10 < before, "{after} of {before} pipe x partition clashes left");
+    assert!(after * 10 < before, "{after} of {before} pipe x partition clashes left: {:#?}", clash_list(&p, &tops, false));
     assert_eq!(clashes(&p, &tops, true), 0, "a crossing below a wall top without a sleeve");
     for t in &p.services.wall_tops {
         let w = &p.storeys[t.storey].layout.walls[t.wall];

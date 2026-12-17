@@ -13,9 +13,12 @@ fn open_soffit(k: RoomKind) -> bool {
     matches!(k, RoomKind::Stair | RoomKind::Lift | RoomKind::Technical | RoomKind::Parking)
 }
 
-/// A storey with offices and a service run of its own in the void.
+/// A storey of a building with offices, holding no dwelling, with a service run of its own in
+/// the void: the lobby floor of an office tower takes ceilings as its office floors do.
 fn takes_ceilings(p: &GProject, k: usize) -> bool {
-    let office = p.storeys[k].rooms.iter().any(|r| matches!(r.kind, RoomKind::Office | RoomKind::Meeting));
+    let offices = p.storeys.iter().flat_map(|s| &s.rooms).any(|r| matches!(r.kind, RoomKind::Office | RoomKind::Meeting));
+    let dwelling = p.storeys[k].rooms.iter().any(|r| matches!(r.kind, RoomKind::Living | RoomKind::Bedroom | RoomKind::Kitchen));
+    let office = offices && !dwelling;
     let fire = p.fire.runs.iter().any(|r| r.run.storey == k && r.kind != FireRun::Riser);
     let air = p.hvac.ducts.iter().any(|d| d.storey == k);
     let svc = p.services.elec.iter().chain(&p.services.water).any(|r| r.storey == k);
