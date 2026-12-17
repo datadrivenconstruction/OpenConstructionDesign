@@ -29,6 +29,7 @@ pub mod dset_fixture;
 mod dset_tests;
 mod output;
 mod pens;
+mod place;
 #[cfg(test)]
 mod pens_tests;
 mod set;
@@ -77,6 +78,7 @@ pub use stamp_tpl::{
     StampChange, StampEdit, StampFail, StampIssue, StampTemplate, TplCell, MAX_CELLS, MAX_ROWS, MAX_SIDE,
     SHEET_FIELDS, STAMP_TEMPLATE_FIELD,
 };
+pub use place::{viewport_reach, CentreRange, Reach, SheetArea};
 pub use table::{plan_columns, split_rows, Plan, Room, Swatch, Table};
 pub use view_style::ViewStyle;
 

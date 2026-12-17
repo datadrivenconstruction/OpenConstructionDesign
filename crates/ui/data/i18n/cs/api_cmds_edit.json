@@ -59,5 +59,7 @@
  "api.cmd.mate_connectors": "Spojit dvě komponenty v jejich konektorech a přesunout druhou",
  "api.cmd.suggest_connections": "Typizovaná spojení prvků z libovolného materiálu s rodinou a důvodem",
  "api.cmd.check_connections": "Kontrola rozteče, okrajů a kolizí spojů s tipy na opravu",
- "api.cmd.add_revision_cloud": "Oblak revize"
+ "api.cmd.add_revision_cloud": "Oblak revize",
+ "api.cmd.place_viewport": "Přesunout, změnit měřítko nebo vystředit pohled na výkresu",
+ "api.cmd.dimension_view": "Výškové a šířkové kóty v řezu nebo pohledu"
 }

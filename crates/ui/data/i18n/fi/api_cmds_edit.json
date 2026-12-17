@@ -59,5 +59,7 @@
  "api.cmd.mate_connectors": "Liitä kaksi komponenttia niiden liittimistä; toinen siirretään",
  "api.cmd.suggest_connections": "Tyypitellyt liitokset mille tahansa materiaalille sekä perhe ja syy",
  "api.cmd.check_connections": "Liitosten välys-, reuna- ja törmäyslöydökset korjausvihjeineen",
- "api.cmd.add_revision_cloud": "Revisiopilvi"
+ "api.cmd.add_revision_cloud": "Revisiopilvi",
+ "api.cmd.place_viewport": "Siirrä, skaalaa tai keskitä näkymä arkilla",
+ "api.cmd.dimension_view": "Korkeus- ja leveysmitat leikkaukseen tai julkisivuun"
 }

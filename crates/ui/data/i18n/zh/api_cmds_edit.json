@@ -59,5 +59,7 @@
  "api.cmd.mate_connectors": "在连接件处连接两个构件，并移动第二个",
  "api.cmd.suggest_connections": "为任意材料的构件提供带类型的连接，并附族和原因",
  "api.cmd.check_connections": "检查连接的间距、边距和冲突结果，并附修复提示",
- "api.cmd.add_revision_cloud": "修订云线"
+ "api.cmd.add_revision_cloud": "修订云线",
+ "api.cmd.place_viewport": "在图纸上移动、缩放或居中视图",
+ "api.cmd.dimension_view": "在剖面图或立面图上标注高度和宽度尺寸"
 }

@@ -59,5 +59,7 @@
  "api.cmd.mate_connectors": "Unește două componente la conectorii lor, mutându-o pe a doua",
  "api.cmd.suggest_connections": "Conexiuni tipizate pentru elemente din orice material, cu familia și motivul",
  "api.cmd.check_connections": "Constatări de distanță, margine și intersecție ale conexiunilor, cu indicii de corectare",
- "api.cmd.add_revision_cloud": "Nor de revizie"
+ "api.cmd.add_revision_cloud": "Nor de revizie",
+ "api.cmd.place_viewport": "Mută, rescalează sau centrează o vedere pe o planșă",
+ "api.cmd.dimension_view": "Cote de înălțime și lățime pe o secțiune sau fațadă"
 }

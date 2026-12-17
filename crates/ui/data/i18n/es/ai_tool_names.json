@@ -73,6 +73,8 @@
  "ai.tool.place_footings": "Colocando zapatas",
  "ai.tool.set_material": "Preparando un cambio de material",
  "ai.tool.add_revision_cloud": "Añadiendo una nube de revisión",
+ "ai.tool.place_viewport": "Colocando una vista en la hoja",
+ "ai.tool.dimension_view": "Acotando una sección",
  "ai.tool.set_georef": "Fijando la georreferencia",
  "ai.tool.set_project_units": "Fijando unidades del proyecto",
  "ai.tool.set_view_visibility": "Ajustando la visibilidad de la vista",
