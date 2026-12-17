@@ -465,16 +465,14 @@ impl Live {
             let n: Vec<f64> = v.split(',').map(|x| x.trim().parse().expect("UQ_PRICES")).collect();
             [n[0], n[1], n[2]]
         });
-        assert!(prices.is_some() || var("UQ_CAP").is_none(), "UQ_CAP needs UQ_PRICES");
+        assert!(cap_has_prices(prices, var("UQ_CAP").is_some()), "UQ_CAP needs UQ_PRICES with a price above zero");
         Some(Live { profile: p, key, prices })
     }
 
     /// Dollars: cache writes at 1.25 times the input price, reads at their own share of it.
     fn cost(&self, input: u64, cache_read: u64, cache_write: u64, output: u64) -> Option<f64> {
-        let [pi, po, read] = self.prices?;
-        let plain = input.saturating_sub(cache_read + cache_write) as f64;
-        let inp = plain + cache_read as f64 * read + cache_write as f64 * 1.25;
-        Some((inp * pi + output as f64 * po) / 1e6)
+        self.prices?;
+        Some(call_cost(self.prices, [input, cache_read, cache_write, output]))
     }
 
     fn provider(&self) -> Arc<Recorder> {
@@ -513,9 +511,17 @@ fn cap_dollars() -> f64 {
     std::env::var("UQ_CAP").ok().and_then(|v| v.parse().ok()).unwrap_or(f64::INFINITY)
 }
 
+/// A cap on money only works when the prices are there and not all zero (cost would stay 0).
+fn cap_has_prices(prices: Option<[f64; 3]>, cap_set: bool) -> bool {
+    !cap_set || prices.is_some_and(|p| p[0] > 0.0 || p[1] > 0.0)
+}
+
+/// `u` is input, cache read, cache write, output. The providers here count cached tokens inside
+/// the input; one that reports them apart (cached more than the input) is billed as it is.
 fn call_cost(prices: Option<[f64; 3]>, u: [u64; 4]) -> f64 {
     let Some([pi, po, read]) = prices else { return 0.0 };
-    let plain = u[0].saturating_sub(u[1] + u[2]) as f64;
+    let cached = u[1] + u[2];
+    let plain = (if cached > u[0] { u[0] } else { u[0] - cached }) as f64;
     ((plain + u[1] as f64 * read + u[2] as f64 * 1.25) * pi + u[3] as f64 * po) / 1e6
 }
 
@@ -1473,4 +1479,23 @@ fn conn_task_replays_leave_no_blocking_findings() {
     // a failure lists them all, so the CI log names every finding without --nocapture
     assert!(bad.is_empty(), "{}", bad.join("
 "));
+}
+
+#[test]
+fn call_cost_counts_cached_tokens_whether_or_not_the_input_includes_them() {
+    let p = Some([3.0, 15.0, 0.1]);
+    // input 1000 holds 800 read and 100 written: 100 plain
+    let inside = call_cost(p, [1000, 800, 100, 0]);
+    assert!((inside - (100.0 + 80.0 + 125.0) * 3.0 / 1e6).abs() < 1e-12, "{inside}");
+    // reported apart: input 10 plain, 800 read, 100 written
+    let apart = call_cost(p, [10, 800, 100, 0]);
+    assert!((apart - (10.0 + 80.0 + 125.0) * 3.0 / 1e6).abs() < 1e-12, "{apart}");
+    assert_eq!(call_cost(None, [1, 2, 3, 4]), 0.0);
+}
+
+#[test]
+fn a_cap_needs_prices_above_zero() {
+    assert!(cap_has_prices(None, false) && cap_has_prices(Some([0.0; 3]), false), "no cap, no check");
+    assert!(!cap_has_prices(None, true) && !cap_has_prices(Some([0.0, 0.0, 0.1]), true));
+    assert!(cap_has_prices(Some([3.0, 15.0, 0.1]), true));
 }
