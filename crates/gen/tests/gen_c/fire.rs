@@ -164,6 +164,7 @@ fn probe_twisted_tower_numbers() {
         "footprint": {"shape": "rectangle", "width": 44, "depth": 32},
         "design": {"twist": 4}
     }));
-    let faults = fire_check(&p).into_iter().filter(|i| i.contains("sprinkler") || i.contains("head") || i.contains("covered")).count();
-    panic!("PROBE heads {} faults {}", heads(&p), faults);
+    let faults: Vec<String> = fire_check(&p).into_iter().filter(|i| i.contains("sprinkler") || i.contains("head") || i.contains("covered")).collect();
+    let bare: Vec<&String> = faults.iter().filter(|f| f.ends_with("no sprinkler head")).collect();
+    panic!("PROBE heads {} faults {} bare {:?}", heads(&p), faults.len(), bare);
 }
