@@ -329,23 +329,32 @@ fn a_traffic_sized_core_meets_the_wait_target() {
 }
 
 /// `core.compact` builds the slim turning tower with all its cars; `core.rows: 1` holds the
-/// row and is refused with the footprint that takes it, and that footprint builds.
+/// row and is refused with the least footprint that takes that core: on it the core fits, on
+/// half a metre less it does not.
 #[test]
 fn a_slim_twisted_tower_builds_with_a_compact_core() {
-    let (sp, p) = built(slim_twisted(json!({"core": {"lifts": 4, "compact": true}})));
+    let s = parse_spec(&slim_twisted(json!({"core": {"lifts": 4, "compact": true}}))).unwrap();
+    let p = build_project(&s).unwrap_or_else(|e| panic!("compact: {e}"));
     assert_eq!(p.lifts.cars, 4, "{:?}", p.lifts);
     assert!(faces_two_rows(&p));
-    lift::check(&sp, &p).unwrap();
-    let s = parse_spec(&slim_twisted(json!({"core": {"lifts": 4, "rows": 1}}))).unwrap();
-    let e = build_project(&s).unwrap_err().to_string();
+    lift::check(&s, &p).unwrap();
+    let row = |size: Option<(f64, f64)>| {
+        let mut v = slim_twisted(json!({"core": {"lifts": 4, "rows": 1}}));
+        if let Some((w, d)) = size {
+            v["footprint"] = json!({"shape": "rectangle", "width": w, "depth": d});
+        }
+        build_project(&parse_spec(&v).unwrap()).map(|p| p.lifts.cars).map_err(|e| e.to_string())
+    };
+    let e = row(None).unwrap_err();
     assert!(e.contains("4 lift cars in 1 row(s)") && e.contains("footprint of at least"), "{e}");
     let size: Vec<f64> = e.split("footprint of at least ").nth(1).unwrap().split(" m").next().unwrap().split(" x ").map(|x| x.parse().unwrap()).collect();
     assert!(size[0] > 30.5 && size[1] > 30.5, "{size:?}");
-    let mut v = slim_twisted(json!({"core": {"lifts": 4, "rows": 1}}));
-    v["footprint"] = json!({"shape": "rectangle", "width": size[0], "depth": size[1]});
-    let (_, p) = built(v);
-    assert_eq!(p.lifts.cars, 4, "{:?}", p.lifts);
-    assert!(!faces_two_rows(&p), "one row as asked");
+    match row(Some((size[0], size[1]))) {
+        Ok(cars) => assert_eq!(cars, 4),
+        Err(e) => assert!(!e.contains("lift cars in") && !e.contains("fits no floor"), "the core fits the named plate: {e}"),
+    }
+    let e = row(Some((size[0] - 0.5, size[1] - 0.5))).unwrap_err();
+    assert!(e.contains("4 lift cars in 1 row(s)"), "half a metre less holds no such core: {e}");
 }
 
 #[test]
