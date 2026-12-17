@@ -2817,9 +2817,10 @@ fn compile_type(
             let text = t
                 .shape
                 .as_deref()
-                .ok_or("a member type needs a shape such as rect 0.3 0.3")?;
-            let shape = MemberShape::parse(text)
-                .ok_or_else(|| PlanError(format!("bad shape: {}", super::fmt::text(text))))?;
+                .ok_or_else(|| format!("a member type needs a shape: {}", super::section_text::FORMS))?;
+            let text = super::section_text::of(&t.name, &serde_json::json!({ "shape": text }))?;
+            let shape = MemberShape::parse(&text)
+                .ok_or_else(|| PlanError(format!("bad shape: {}", super::fmt::text(&text))))?;
             (
                 NewResolved::MemberType {
                     name: t.name.clone(),
