@@ -514,6 +514,21 @@ fn bare_of(l: &GLayout, sd: &Side) -> Vec<(f64, f64)> {
     out
 }
 
+/// The side's axis line carries an edge of the room outline that overlaps the side.
+fn on_outline(poly: &[(f64, f64)], sd: &Side) -> bool {
+    let n = poly.len();
+    (0..n).any(|i| {
+        let (p, q) = (poly[i], poly[(i + 1) % n]);
+        let on = if sd.horiz {
+            (p.1 - sd.line).abs() < EPS && (q.1 - sd.line).abs() < EPS
+        } else {
+            (p.0 - sd.line).abs() < EPS && (q.0 - sd.line).abs() < EPS
+        };
+        let (a, b) = (sd.s_of(p), sd.s_of(q));
+        on && a.min(b) < sd.len - EPS && a.max(b) > EPS
+    })
+}
+
 /// A room with its clear rectangle and sides.
 #[derive(Clone, Debug)]
 pub(crate) struct Room {
@@ -591,7 +606,10 @@ pub(crate) fn rooms(st: &super::PStorey) -> Vec<Room> {
             side((c[0], c[3]), (0.0, -1.0), d, false, r[0], tw, ew),
         ];
         for sd in sides.iter_mut() {
-            sd.bare = bare_of(l, sd);
+            // A side of an inscribed rectangle inside a bent outline lies on no wall: nothing is bare there.
+            if on_outline(&gr.polygon, sd) {
+                sd.bare = bare_of(l, sd);
+            }
         }
         for o in &l.openings {
             let wall = &l.walls[o.wall];
