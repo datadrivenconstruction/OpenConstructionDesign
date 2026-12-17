@@ -180,11 +180,17 @@ fn sprinklers_of_a_twisted_tower_stay_inside_their_slabs() {
     // the plates really are turned, or the test proves nothing
     let top = &p.storeys[9].layout.slab;
     assert!(top.windows(2).any(|w| (w[1].0 - w[0].0).abs() > 1.0 && (w[1].1 - w[0].1).abs() > 1.0), "{top:?}");
-    // origin/main 650712f53 on this spec: 1248 heads, 170 faults (probe run 50123135077)
-    assert!(heads(&p) >= 1248, "{} heads", heads(&p));
+    // origin/main 650712f53 on this spec: 170 faults (probe run 50123135077); heads in plate axes may be fewer
     let faults: Vec<String> =
         fire_check(&p).into_iter().filter(|i| i.contains("sprinkler") || i.contains("head") || i.contains("covered")).collect();
     assert!(faults.len() <= 170, "{} faults: {:?}", faults.len(), first(&faults));
+    // every room has a head; on the turned storeys every room is covered within its class's
+    // area per head and spacing (storey 0 is unturned, laid as on main)
+    let bare: Vec<&String> = faults.iter().filter(|f| f.ends_with("no sprinkler head")).collect();
+    assert!(bare.is_empty(), "{bare:?}");
+    let room = |f: &&String| f.contains("% covered") || f.contains("m2 per head over") || f.contains("from the next, over");
+    let turned: Vec<&String> = faults.iter().filter(room).filter(|f| !f.starts_with("storey 0 ")).collect();
+    assert!(turned.is_empty(), "{} room faults on turned storeys: {:?}", turned.len(), &turned[..turned.len().min(6)]);
 }
 
 /// The metrics that say why HVAC, power or appliances came out missing reach the brief check
