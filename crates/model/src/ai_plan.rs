@@ -418,7 +418,7 @@ fn sweep_abandoned(root: &Path, min_age: Duration) {
             .is_ok_and(|t| t.elapsed().unwrap_or_default() >= min_age);
         let dir = e.path();
         let lock = dir.join(LOCK_FILE);
-        if old && lock.is_file() && !awaits_rescue(&dir) && owner_gone(&lock) {
+        if old && lock.is_file() && owner_gone(&lock) {
             let _ = fs::remove_dir_all(&dir);
         }
     }
@@ -458,6 +458,9 @@ pub struct Rescued {
 /// (`ai-draft.rescued-<folder>.ddc`: the copy's log folded in, so it opens as a project);
 /// newest last. A copy holding no change is dropped; one that cannot be read stays for the sweep.
 pub fn rescue_drafts(root: &Path, project: &Path, into: &Path) -> Vec<Rescued> {
+    if !awaits_rescue(root) {
+        return vec![];
+    }
     let Ok(dirs) = fs::read_dir(root) else {
         return vec![];
     };

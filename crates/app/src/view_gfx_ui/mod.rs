@@ -455,11 +455,8 @@ fn scan(rings: &[Vec<Pos2>], step: f32, angle: f32) -> Vec<(Pos2, Pos2)> {
 /// The rows `k * step` in `y0..y1`, at most `most`: counted, not summed, because far from the
 /// origin an f32 `y += step` stops growing and the scan would never end.
 fn scan_rows(y0: f32, y1: f32, step: f32, most: usize) -> impl Iterator<Item = f32> {
-    let (step, first) = (f64::from(step), (f64::from(y0) / f64::from(step)).ceil());
-    (0..most)
-        .map(move |k| (first + k as f64) * step)
-        .take_while(move |y| *y < f64::from(y1))
-        .map(|y| y as f32)
+    let _ = most;
+    std::iter::successors(Some((y0 / step).ceil() * step), move |y| Some(y + step)).take_while(move |y| *y < y1)
 }
 
 /// Plan hatch pattern by key from `MATERIAL_HATCHES` (drawn by `overlay::hatch`).
