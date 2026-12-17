@@ -6,7 +6,7 @@
  "pointcloud.phase.index": "Building the level-of-detail index",
  "pointcloud.title": "Point clouds",
  "pointcloud.add": "Add point cloud…",
- "pointcloud.add_tip": "E57, LAS, LAZ, PLY, PTS, XYZ, TXT, CSV. The points stay in their file; the project only refers to it.",
+ "pointcloud.add_tip": "E57, LAS, LAZ, PLY, PTS, XYZ, TXT, CSV. The points stay in their file; the project saves its path and placement and reads the file again when it opens.",
  "pointcloud.busy": "Wait until the current point cloud has loaded",
  "pointcloud.empty": "No point cloud yet. Add a scan to see it with the model and cut it with the section box.",
  "pointcloud.loading": "Reading {file}: {done} of {total}",
@@ -26,7 +26,7 @@
  "pointcloud.offset": "Offset X, Y, Z, m",
  "pointcloud.rotation": "Rotation, °",
  "pointcloud.remove": "Remove",
- "pointcloud.remove_tip": "Takes the cloud out of the view; the file stays as it is",
+ "pointcloud.remove_tip": "Takes the cloud out of the view and the project; the file stays as it is",
  "pointcloud.budget": "Points drawn at most, millions",
  "pointcloud.moved": "Survey coordinates: shifted by {dx}, {dy} m so the cloud sits at the project origin.",
  "pointcloud.loaded": "{name}: {n} points",
@@ -80,5 +80,10 @@
  "pointcloud.ai_undo_tip": "Brings back the placement, visibility, colors and deviation from before the AI assistant's last change to the point clouds.",
  "pointcloud.ai_undone": "The AI assistant's last change to the point clouds is taken back.",
  "pointcloud.plan_busy": "{what}: {pct} % (Point clouds window: Cancel)",
- "pointcloud.thinned": "The file holds {total} points, more than one cloud keeps ({max}): an evenly spread part of them is kept."
+ "pointcloud.thinned": "The file holds {total} points, more than one cloud keeps ({max}): an evenly spread part of them is kept.",
+ "pointcloud.restore_started": "Reading the project's point clouds; progress and Cancel are in the Point clouds window.",
+ "pointcloud.restoring": "Reading the project's point clouds: {done} of {total} points",
+ "pointcloud.restore_cancel_tip": "Stop reading. Clouds not read yet stay in the project and are read again the next time it opens.",
+ "pointcloud.missing": "File not found or not readable; the project keeps the reference until you remove it",
+ "pointcloud.not_read": "{name} not read: {why}"
 }

@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Placed drawings (underlays) kept in the project file. The app owns their live state and
 //! writes a snapshot here before every save; the geometry is an opaque compressed record.
+//! Point cloud references are kept here too, as a JSON list in `meta`.
 //! Outside the undo journal: underlay undo lives in the app session.
 
 use rusqlite::{params, Connection, OptionalExtension};
@@ -172,7 +173,34 @@ impl Model {
         tx.commit()?;
         Ok(())
     }
+
+    /// Point cloud references (a JSON list the app writes and reads; the points stay in their
+    /// files). `None` in a project that never had one. Stored in `meta`: no schema step, and an
+    /// older reader keeps the key untouched.
+    pub fn pointclouds_json(&self) -> Result<Option<String>, Error> {
+        Ok(self
+            .db
+            .prepare_cached("SELECT value FROM meta WHERE key=?1")?
+            .query_row([POINTCLOUDS], |r| r.get(0))
+            .optional()?)
+    }
+
+    /// Replaces the stored references; `None` removes them.
+    pub fn set_pointclouds_json(&self, json: Option<&str>) -> Result<(), Error> {
+        match json {
+            Some(j) => self.db.execute(
+                "INSERT OR REPLACE INTO meta(key, value) VALUES (?1, ?2)",
+                params![POINTCLOUDS, j],
+            )?,
+            None => self
+                .db
+                .execute("DELETE FROM meta WHERE key=?1", [POINTCLOUDS])?,
+        };
+        Ok(())
+    }
 }
+
+const POINTCLOUDS: &str = "pointclouds";
 
 #[cfg(test)]
 mod tests {
@@ -217,6 +245,17 @@ mod tests {
         assert_eq!(m.underlays().unwrap().len(), 1);
         ensure(&m.db).unwrap();
         assert_eq!(m.underlays().unwrap().len(), 1, "ensure keeps rows");
+    }
+
+    #[test]
+    fn point_cloud_references_round_trip_and_clear() {
+        let m = Model::open(":memory:").unwrap();
+        assert_eq!(m.pointclouds_json().unwrap(), None);
+        m.set_pointclouds_json(Some("[{\"path\":\"a.las\"}]")).unwrap();
+        m.set_pointclouds_json(Some("[]")).unwrap();
+        assert_eq!(m.pointclouds_json().unwrap().as_deref(), Some("[]"));
+        m.set_pointclouds_json(None).unwrap();
+        assert_eq!(m.pointclouds_json().unwrap(), None);
     }
 
     #[test]
