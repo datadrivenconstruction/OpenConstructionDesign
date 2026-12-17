@@ -1243,3 +1243,70 @@ fn a_lone_view_is_centred_beside_the_title_block() {
     assert!((c.0 - (left + beside) / 2.0).abs() < 1e-6, "{c:?} in {reg:?}");
     assert!((c.1 - (reg.frame[1] + reg.frame[3]) / 2.0).abs() < 1e-6, "{c:?} in {reg:?}");
 }
+
+/// A 100 m by 10 m block on A3 (#75): the long views need 1:400, the short ones fit 1:100,
+/// and each view takes the finest scale it fits, inside the frame.
+#[test]
+fn each_view_takes_the_finest_scale_it_fits() {
+    let mut m = Model::open(":memory:").unwrap();
+    let lv = m.add_level("Level 1", 0.0).unwrap();
+    form(&mut m, lv, [0.0, 0.0, 100.0, 10.0], (0.0, 9.0));
+    let cat = catalog("en");
+    let text = |k: &str| cat.get(k).cloned().unwrap_or_else(|| k.to_string());
+    let sched = |_: &str| None;
+    let ctx = ctx_for(&text, &sched);
+    let opt = DsetOptions { paper: Some("A3".into()), standard: "iso".into(), ..Default::default() };
+    let p = plan_drawing_set(&m, &opt, &ctx).unwrap();
+    let elev: Vec<(f64, f64)> = p
+        .plan
+        .sheets
+        .iter()
+        .flat_map(|s| &s.viewports)
+        .filter_map(|v| match v.view {
+            DsetRef::Def(k) if p.plan.views[k].kind == ddc_model::ViewKind::Elevation => {
+                let s = &p.plan.views[k];
+                Some((((s.b.0 - s.a.0).powi(2) + (s.b.1 - s.a.1).powi(2)).sqrt(), v.scale))
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(elev.len(), 4, "{elev:?}");
+    let long = elev.iter().filter(|e| e.0 > 50.0).map(|e| e.1).fold(0.0, f64::max);
+    let short = elev.iter().filter(|e| e.0 < 50.0).map(|e| e.1).fold(f64::INFINITY, f64::min);
+    assert!(short < long, "short elevations 1:{short}, long ones 1:{long}");
+    assert!((p.view_scale - long).abs() < 1e-9, "set 1:{}", p.view_scale);
+    let a = m.apply_drawing_set(&p.plan).unwrap();
+    let rep = check_set(&m, &a.sheets, &ctx).unwrap();
+    assert!(rep.outside.is_empty(), "outside: {:?}", rep.outside);
+    assert!(rep.overlaps.is_empty(), "overlaps: {:?}", rep.overlaps);
+}
+
+/// A level with only the lawn on it and one with nothing get no plan (#75), unless asked.
+#[test]
+fn levels_of_the_site_alone_get_no_plan_unless_asked() {
+    let mut m = Model::open(":memory:").unwrap();
+    let bank = m.add_level("River Bank", -3.0).unwrap();
+    let lv = m.add_level("Level 1", 0.0).unwrap();
+    m.add_level("Top of Cornice", 30.0).unwrap();
+    form(&mut m, lv, [0.0, 0.0, 20.0, 12.0], (0.0, 6.0));
+    ground(&mut m, bank, [-40.0, -40.0, 60.0, 50.0], "Lawn");
+    let cat = catalog("en");
+    let text = |k: &str| cat.get(k).cloned().unwrap_or_else(|| k.to_string());
+    let sched = |_: &str| None;
+    let ctx = ctx_for(&text, &sched);
+    let plans = |empty_levels: bool| -> Vec<i64> {
+        let opt = DsetOptions { sections: false, elevations: false, empty_levels, ..Default::default() };
+        let p = plan_drawing_set(&m, &opt, &ctx).unwrap();
+        p.plan
+            .sheets
+            .iter()
+            .flat_map(|s| &s.viewports)
+            .filter_map(|v| match v.view {
+                DsetRef::Plan { level, .. } => Some(level),
+                _ => None,
+            })
+            .collect()
+    };
+    assert_eq!(plans(false), vec![lv]);
+    assert_eq!(plans(true), vec![bank, lv]);
+}
