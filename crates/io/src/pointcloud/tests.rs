@@ -242,6 +242,49 @@ fn laz_decodes_like_las() {
     assert_eq!(rd(Format::Laz, &laz_bytes), rd(Format::Las, &plain));
 }
 
+fn laz_bytes(minor: u8) -> Vec<u8> {
+    let vlr = laz::LazVlrBuilder::default()
+        .with_point_format(2, 0)
+        .unwrap()
+        .build();
+    let (h, recs) = las_file(minor, &las_pts(), Some(&vlr));
+    let mut cur = std::io::Cursor::new(h);
+    cur.set_position(cur.get_ref().len() as u64);
+    laz::compress_buffer(&mut cur, &recs, vlr).unwrap();
+    cur.into_inner()
+}
+
+#[test]
+fn laz_with_a_damaged_point_count_is_an_error_not_a_huge_allocation() {
+    let mut d = laz_bytes(4);
+    // 2^40 points: the old reader asked for 26 TB before decoding and the process aborted
+    d[247..255].copy_from_slice(&(1u64 << 40).to_le_bytes());
+    let e = read_bytes(Format::Laz, &d, &mut ()).unwrap_err();
+    assert!(e.contains("damaged"), "{e}");
+}
+
+#[test]
+fn a_file_over_the_point_cap_keeps_every_kth_point() {
+    let (mut plain, r) = las_file(2, &las_pts(), None);
+    plain.extend(r);
+    let full = rd(Format::Las, &plain);
+    assert_eq!(full.file_points, 0);
+    for d in [plain, laz_bytes(2)] {
+        let mut ticks = 0;
+        let mut prog = |_: u64, _: u64| {
+            ticks += 1;
+            true
+        };
+        let c = las::read_capped(&d, &mut prog, 300).unwrap();
+        assert!(ticks >= 2);
+        // 1000 points, at most 300: every 4th, evenly over the file
+        assert_eq!((c.len(), c.file_points), (250, 1000));
+        assert!(near(c.world(1), full.world(4)), "{:?}", c.world(1));
+        assert!(near(c.world(249), full.world(996)));
+        assert_eq!(c.intensity[249], 996);
+    }
+}
+
 #[test]
 fn e57_reads_every_scan() {
     use e57::{E57Writer, Record, RecordValue as V};

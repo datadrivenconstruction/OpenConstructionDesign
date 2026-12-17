@@ -79,5 +79,6 @@
  "pointcloud.ai_undo": "Änderung des Assistenten rückgängig",
  "pointcloud.ai_undo_tip": "Stellt Lage, Sichtbarkeit, Farben und Abweichung von vor der letzten Änderung des Assistenten an den Punktwolken wieder her.",
  "pointcloud.ai_undone": "Die letzte Änderung des Assistenten an den Punktwolken ist rückgängig gemacht.",
- "pointcloud.plan_busy": "{what}: {pct} % (Fenster Punktwolken: Abbrechen)"
+ "pointcloud.plan_busy": "{what}: {pct} % (Fenster Punktwolken: Abbrechen)",
+ "pointcloud.thinned": "Die Datei enthält {total} Punkte, mehr als eine Punktwolke aufnimmt ({max}): gleichmäßig über den Scan verteilt wird nur ein Teil der Punkte behalten."
 }
