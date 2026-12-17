@@ -112,11 +112,11 @@ const WORKER_STOPPED: &str = "assistant worker stop";
 /// error bar goes with the next message, the talk keeps them.
 fn stopped_reason(e: &AiError) -> Option<String> {
     match e {
-        AiError::Provider(t) if !t.trim().is_empty() => Some(t.chars().take(STOPPED_CHARS).collect()),
+        AiError::Provider(t) if !t.trim().is_empty() => Some(ddc_ai::secret::redact_error_text(t, STOPPED_CHARS)),
         _ => None,
     }
 }
-const STOPPED_CHARS: usize = 600;
+const STOPPED_CHARS: usize = 300;
 /// Entries of the visible chat kept in memory and in the project file.
 const LOG_KEPT: usize = ddc_model::CHAT_ROWS;
 /// Notes that survive a reopen (the transient "applied" note does not); a stored key outside this list is dropped on load.

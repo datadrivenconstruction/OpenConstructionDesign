@@ -76,7 +76,7 @@ pub fn provider_text(e: &ddc_ai::ProviderError) -> String {
         ddc_ai::ProviderError::RateLimited {
             retry_after_s: Some(n),
         } => format!("rate limited (retry after {n} s)"),
-        other => other.to_string(),
+        other => ddc_ai::secret::redact_error_text(&other.to_string(), usize::MAX),
     }
 }
 
@@ -1969,7 +1969,7 @@ impl Core {
         }
         // a provider error mid-turn keeps its reason in the log, not only "failed"
         if let Err(e) = &res {
-            let why: String = provider_text(e).chars().take(AUDIT_ERR_CHARS).collect();
+            let why: String = provider_text(e).chars().take(TURN_ERR_CHARS).collect();
             self.audit("turn_error", None, Some(why), "failed");
         }
         self.publish_shown();
@@ -4279,6 +4279,7 @@ pub fn audit_write(m: &Model, e: &AuditEntry) -> bool {
 
 /// Longest tool error text kept in the log.
 const AUDIT_ERR_CHARS: usize = 2000;
+const TURN_ERR_CHARS: usize = 300;
 
 /// A failed tool call as a log entry: the tool and the full reason, not only that it failed.
 fn tool_error_entry(session: &str, endpoint: &str, model: &str, name: &str, err: Option<&str>) -> AuditEntry {

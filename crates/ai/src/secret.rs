@@ -473,9 +473,124 @@ pub fn scrub_key_like(text: &str) -> String {
     mask_key_words(&mask_named_strings(&scrub_known(text)))
 }
 
+/// Characters of a word in an error body: ids, keys, addresses and paths (masked keys keep `*`).
+fn error_word_char(c: char) -> bool {
+    c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '@' | '+' | '/' | '=' | '*')
+}
+
+/// A provider-side identifier or credential: key prefixes (also masked, `sk-proj-****abcd`),
+/// organisation and account ids, e-mail addresses and long opaque runs (base64, hex).
+fn error_word_is_private(w: &str) -> bool {
+    let l = w.to_ascii_lowercase();
+    let tail = |p: &str| l.strip_prefix(p).is_some_and(|r| r.len() >= 4);
+    if ["sk-", "sk_", "org-", "org_", "acct_", "proj_", "user-", "key_"].iter().any(|p| tail(p)) {
+        return true;
+    }
+    if let Some((local, host)) = w.split_once('@') {
+        return !local.is_empty() && host.contains('.') && !host.ends_with('.');
+    }
+    let (digit, upper, lower) = (
+        w.chars().any(|c| c.is_ascii_digit()),
+        w.chars().any(|c| c.is_ascii_uppercase()),
+        w.chars().any(|c| c.is_ascii_lowercase()),
+    );
+    w.len() >= 24 && !w.contains('.') && (digit || (upper && lower))
+}
+
+/// A provider's error text safe to store in a shared file: keys, `Bearer` tokens, key-shaped
+/// words, org and account ids, e-mail addresses and long opaque runs become `***`; the
+/// reason (status, "usage limit") stays. Cut at `max` characters.
+pub fn redact_error_text(text: &str, max: usize) -> String {
+    let text = scrub_key_like(text);
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text.as_str();
+    while let Some(c) = rest.chars().next() {
+        let n: usize = rest
+            .chars()
+            .take_while(|c| error_word_char(*c))
+            .map(char::len_utf8)
+            .sum();
+        if n == 0 {
+            out.push(c);
+            rest = &rest[c.len_utf8()..];
+            continue;
+        }
+        let (w, tail) = rest.split_at(n);
+        let core = w.trim_end_matches('.');
+        if error_word_is_private(core) {
+            out.push_str("***");
+            out.push_str(&w[core.len()..]);
+        } else {
+            out.push_str(w);
+        }
+        rest = tail;
+    }
+    if out.chars().count() > max {
+        let cut: String = out.chars().take(max.saturating_sub(1)).collect();
+        return format!("{cut}\u{2026}");
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn provider_error_bodies_lose_keys_ids_and_addresses_but_keep_the_reason() {
+        let cases: [(&str, &[&str], &str); 6] = [
+            (
+                "HTTP 401: Incorrect API key provided: sk-proj-********************abcd. You can find your API key at https://example.com/account/api-keys.",
+                &["sk-proj", "abcd"],
+                "Incorrect API key provided",
+            ),
+            (
+                r#"HTTP 401: {"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"},"request_id":"req_011CSHoEeqs5C35K2UUqR7Fy"}"#,
+                &["req_011CSH"],
+                "invalid x-api-key",
+            ),
+            (
+                "HTTP 400: Your credit balance is too low. Org org-Ab12Cd34Ef56 (owner jane.doe@example.com) hit the usage limit.",
+                &["org-Ab12", "jane.doe", "example.com"],
+                "usage limit",
+            ),
+            (
+                concat!(
+                    r#"HTTP 401: {"error":{"message":"No auth credentials found. Authorization: Bearer sk-or-"#,
+                    r#"v1-0123456789abcdef0123456789abcdef","code":401}}"#
+                ),
+                &["v1-0123456789abcdef"],
+                "No auth credentials found",
+            ),
+            (
+                "HTTP 403: account acct_1NxYz2AbCdEf is suspended; session 5f0a9c3e7b1d4a6e8c2f4b6d8a0c1e3f",
+                &["acct_1Nx", "5f0a9c3e7b1d"],
+                "is suspended",
+            ),
+            (
+                "HTTP 429: Rate limit reached for model-x in organization org-9xQ7LmN2pRsT on tokens per min. Limit 30000, retry in 20s.",
+                &["org-9xQ7"],
+                "Rate limit reached for model-x",
+            ),
+        ];
+        for (raw, gone, kept) in cases {
+            let out = redact_error_text(raw, 300);
+            for g in gone {
+                assert!(!out.contains(g), "{g} leaked in {out}");
+            }
+            assert!(out.contains(kept), "{kept} lost in {out}");
+            assert!(out.contains("***"), "{out}");
+        }
+    }
+
+    #[test]
+    fn redacted_error_text_is_cut_and_plain_text_is_untouched() {
+        let plain = "HTTP 429: usage limits reached, try again in 20 s (request 7)";
+        assert_eq!(redact_error_text(plain, 300), plain);
+        let out = redact_error_text(&"limit ".repeat(200), 300);
+        assert_eq!(out.chars().count(), 300);
+        assert!(out.ends_with('\u{2026}'));
+    }
+
 
     #[test]
     fn a_secret_stays_scrubbed_on_its_thread_whatever_other_threads_register() {
