@@ -7,6 +7,8 @@
 
 #[cfg(feature = "ai")]
 pub mod ai;
+#[cfg(feature = "ai")]
+pub mod ai_photo;
 pub mod ai_profile;
 pub mod args;
 pub mod cmd;

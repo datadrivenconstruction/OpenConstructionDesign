@@ -19,6 +19,7 @@ pub mod journal;
 pub mod limits;
 pub mod mcp;
 pub mod names;
+pub mod photo;
 pub mod profile;
 mod proto_blocks;
 mod proto_chat;
