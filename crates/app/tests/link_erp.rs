@@ -355,7 +355,7 @@ fn opening_a_revision_reports_bytes_and_a_cancel_leaves_no_model() {
     let base = tmp("open-progress");
     let erp = MockErp::start();
     let store = MemoryTokens::new();
-    let (mut s, model) = generated(&base, &erp, &store);
+    let (s, model) = generated(&base, &erp, &store);
     let r1 = s.publish_job(&model, None).unwrap().run(&mut |_| {}).expect("publish");
     let work = s.work.clone();
     drop(s);
