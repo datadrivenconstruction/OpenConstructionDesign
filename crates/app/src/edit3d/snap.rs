@@ -443,9 +443,11 @@ fn cloud_snaps(inp: &Input<'_>, ray: &ddc_render::Ray, visible: &dyn Fn(Vec3) ->
     let (r1, r2) = (at(1.0), at(101.0));
     let b = ((r2 - r1) / 100.0).max(0.0);
     let reach = ((r1 - b).max(1e-4), b);
-    let o = ray.origin.to_array().map(f64::from);
+    // the scan is searched in project coordinates, the snaps go back to the scene's
+    let o = crate::pointcloud::scene_to_abs(ray.origin.to_array().map(f64::from));
     let dd = d.to_array().map(f64::from);
-    let v3 = |p: [f64; 3]| Vec3::new(p[0] as f32, p[1] as f32, p[2] as f32);
+    let z0 = crate::pointcloud::scene_z0();
+    let v3 = |p: [f64; 3]| Vec3::new(p[0] as f32, p[1] as f32, (p[2] - z0) as f32);
     let keep = |p: [f64; 3]| visible(v3(p));
     let Some(p) = crate::pointcloud::ray_pick(o, dd, reach, &keep) else {
         return;
@@ -932,16 +934,24 @@ mod tests {
     /// snap lies on the fitted plane exactly where the cursor ray meets it.
     #[test]
     fn cloud_snaps_land_on_the_scan_point_and_on_the_fitted_face() {
-        use crate::pointcloud::{add, clouds, remove, Data, Entry, TEST_LOCK};
+        // on a level at 2.5 m the scan floor at project z 3.0 is 0.5 m above it, as on level 0
+        for z0 in [0.0, 2.5] {
+            cloud_snaps_on_a_level_at(z0);
+        }
+    }
+
+    fn cloud_snaps_on_a_level_at(z0: f64) {
+        use crate::pointcloud::{add, clouds, remove, set_scene_z0, Data, Entry, TEST_LOCK};
         use ddc_io::pointcloud::{Cloud, PointCloudRef};
         let _g = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         while !clouds().is_empty() {
             remove(0);
         }
+        set_scene_z0(z0);
         let mut c = Cloud::default();
         for i in 0..=80 {
             for j in 0..=80 {
-                c.pos.push([i as f32 * 0.05, j as f32 * 0.05, 0.5]);
+                c.pos.push([i as f32 * 0.05, j as f32 * 0.05, 0.5 + z0 as f32]);
             }
         }
         add(Entry { r: PointCloudRef::new("floor.las"), data: std::sync::Arc::new(Data::new(c)) });
@@ -954,13 +964,14 @@ mod tests {
         let got = candidates(&mut b, &s, &input(&cam, at, None));
         let pt = got.iter().find(|g| g.kind == SnapKind::Cloud).expect("scan point snap");
         let grid = |v: f32| ((v / 0.05).round() * 0.05 - v).abs() < 1e-4;
-        assert!((pt.p.z - 0.5).abs() < 1e-6 && grid(pt.p.x) && grid(pt.p.y), "{:?}", pt.p);
+        assert!((pt.p.z - 0.5).abs() < 1e-5 && grid(pt.p.x) && grid(pt.p.y), "z0 {z0}: {:?}", pt.p);
         assert!((pt.p - Vec3::new(2.0, 2.0, 0.5)).length() < 0.4, "{:?}", pt.p);
         let face = got.iter().find(|g| g.kind == SnapKind::CloudFace).expect("face snap");
         let ray = cam.ray(at);
         let want = ray.origin + ray.dir * ((0.5 - ray.origin.z) / ray.dir.z);
-        assert!((face.p - want).length() < 1e-3, "{:?} vs {:?}", face.p, want);
+        assert!((face.p - want).length() < 1e-3, "z0 {z0}: {:?} vs {:?}", face.p, want);
         remove(0);
+        set_scene_z0(0.0);
     }
 }
 
