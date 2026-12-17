@@ -235,6 +235,12 @@ pub enum AnnoShape {
         ring: Vec<P>,
         mark: String,
     },
+    /// A chain of linear dimensions: `pts` measured along the line from the first to the last,
+    /// the dimension line through `at` parallel to it; the values print in millimetres.
+    Dims {
+        pts: Vec<P>,
+        at: P,
+    },
 }
 
 fn pj(p: P) -> Value {
@@ -349,6 +355,7 @@ impl AnnoShape {
             AnnoShape::Detail { .. } => "detail",
             AnnoShape::Spot { .. } => "spot",
             AnnoShape::Cloud { .. } => "cloud",
+            AnnoShape::Dims { .. } => "dims",
         }
     }
 
@@ -357,7 +364,7 @@ impl AnnoShape {
         match self {
             AnnoShape::Region { .. } => 0,
             AnnoShape::Detail { .. } => 1,
-            AnnoShape::Line { .. } => 2,
+            AnnoShape::Line { .. } | AnnoShape::Dims { .. } => 2,
             AnnoShape::Cloud { .. } => 3,
             AnnoShape::Spot { .. } => 4,
             AnnoShape::Text(_) => 5,
@@ -410,6 +417,7 @@ impl AnnoShape {
                 "head": pj(*head),
             }),
             AnnoShape::Cloud { ring, mark } => json!({"ring": psj(ring), "mark": mark}),
+            AnnoShape::Dims { pts, at } => json!({"pts": psj(pts), "at": pj(*at)}),
         }
     }
 
@@ -475,6 +483,10 @@ impl AnnoShape {
                 ring: jps(&v["ring"])?,
                 mark: v["mark"].as_str()?.to_string(),
             },
+            "dims" => AnnoShape::Dims {
+                pts: jps(&v["pts"])?,
+                at: jp(&v["at"])?,
+            },
             _ => return None,
         })
     }
@@ -496,6 +508,18 @@ impl AnnoShape {
             AnnoShape::Detail { at, .. } => vec![at],
             AnnoShape::Spot { at, head, .. } => vec![at, head],
             AnnoShape::Cloud { ring, .. } => ring.iter_mut().collect(),
+            AnnoShape::Dims { pts, at } => pts.iter_mut().chain(std::iter::once(at)).collect(),
+        }
+    }
+
+    /// A dimension chain measuring up a view (true) or across it (false); None for other shapes.
+    pub fn dims_vertical(&self) -> Option<bool> {
+        match self {
+            AnnoShape::Dims { pts, .. } => {
+                let (a, b) = (pts.first()?, pts.last()?);
+                Some((b.1 - a.1).abs() > (b.0 - a.0).abs())
+            }
+            _ => None,
         }
     }
 
@@ -602,6 +626,10 @@ impl AnnoShape {
                 }
             }
             AnnoShape::Cloud { ring, .. } if ring.len() < 3 => bad("cloud needs a closed contour"),
+            AnnoShape::Dims { pts, .. } => match (pts.first(), pts.last()) {
+                (Some(a), Some(b)) if pts.len() >= 2 && (b.0 - a.0).hypot(b.1 - a.1) >= 1e-6 => Ok(()),
+                _ => bad("a dimension chain needs two points apart"),
+            },
             _ => Ok(()),
         }
     }

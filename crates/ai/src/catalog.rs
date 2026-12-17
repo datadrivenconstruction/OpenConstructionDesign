@@ -1431,6 +1431,26 @@ fn set_view_crop() -> Schema {
     ])
 }
 
+fn place_viewport() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("sheet", desc("Sheet id, number such as A-101, or name", one_of(vec![int(), str_()]))),
+        ("view", desc("The view on that sheet: view:ID, level:ID or its name", str_max(120))),
+        ("at", opt(desc("Viewport centre [x, y], mm from the sheet's lower-left corner, or center: the middle of the free area", one_of(vec![pair(num()), enum_(&["center"])])))),
+        ("scale", opt(desc("Scale denominator N of 1:N", int_range(1, 5000)))),
+    ])
+}
+
+fn dimension_view() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("view", desc("A section or elevation: view:ID or its name", str_max(120))),
+        ("axis", opt(desc("height: levels, top and bottom, overall; width: grids, overall; default both", enum_(&["height", "width", "both"])))),
+    ])
+}
+
 fn set_georef() -> Schema {
     obj(vec![
         ("title", title()),
@@ -3183,6 +3203,8 @@ static CATALOG: &[ToolSpec] = &[
     propose("place_foundation", "Plan: strip footings under the walls of a level (all, exterior or listed; each with width and depth in metres) or a raft over an outline, as the foundation tools make them. Walls that have a strip footing are left out; none left: no_effect. Read the concrete volume with quantities.", place_foundation).plan_item(),
     propose("set_material", "Plan: set how a material looks in 3D: a library class (look), a colour #RRGGBB, a built-in texture with its tile in metres, and surface values roughness, metallic, opacity and ior. A new name becomes a project material. Assign it by name in layers, create_geometry parts and fields. Already so: no_effect.", set_material).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("add_revision_cloud", "Plan: a revision cloud around a change in a plan, section or drafting view, marked with a revision of the project's list. It prints on every sheet showing the view, and that sheet's revision table lists it. An unknown revision is refused, naming the known ones.", add_revision_cloud).plan_item().at_version(2),
+    propose("place_viewport", "Plan: move, rescale or centre one view on a drawing sheet. A place where the view, its title or its marks would leave the frame or cover the title block is refused with the centres it may take. One undo step.", place_viewport).plan_item().with_effect(Effect::Overwrites),
+    propose("dimension_view", "Plan: height and width dimension chains on a section or elevation: every level with the drawing's bottom and top, the grids, then the overall height and width. They print on every sheet showing the view; a crop that would cut them grows. A rerun replaces the chains of that direction.", dimension_view).plan_item().with_effect(Effect::Overwrites),
     propose("set_georef", "Plan: set the georeference of the project: base point (eastings, northings, height) in a coordinate system, true north rotation and scale. Only the values given change. It is written to IFC as IfcMapConversion and IfcProjectedCRS; without a crs nothing is written.", set_georef).plan_item().with_effect(Effect::Overwrites),
     propose("set_project_units", "Plan: set the length unit of the project: the unit its IFC files are written in (m, mm, cm, ft, in). Lengths in the model stay in metres. Already so: no_effect.", set_project_units).plan_item().with_effect(Effect::Overwrites),
     propose("set_view_visibility", "Plan: show or hide a category in one view; the view keeps it and its sheets and prints follow. One undo step.", set_view_visibility).plan_item().with_effect(Effect::Overwrites),
@@ -4009,6 +4031,8 @@ mod tests {
         "power_devices",
         "mate_connectors",
         "add_revision_cloud",
+        "place_viewport",
+        "dimension_view",
         "set_view_crop",
         "set_view_visibility",
         "save_view3d",
@@ -4157,6 +4181,12 @@ mod tests {
         ok("list_types", json!({ "cat": "door" }));
         ok("add_revision_cloud", json!({ "title": "Stair moved", "revision": "B", "ring": [[1.0, 1.0], [3.0, 1.0], [3.0, 3.0]], "level": "level:1" }));
         bad("add_revision_cloud", json!({ "title": "t", "ring": [[1.0, 1.0], [3.0, 1.0], [3.0, 3.0]] }));
+        ok("place_viewport", json!({ "title": "Centre", "sheet": "A-201", "view": "view:4", "at": "center", "scale": 200 }));
+        ok("place_viewport", json!({ "title": "Move", "sheet": 3, "view": "North", "at": [300.0, 200.0] }));
+        bad("place_viewport", json!({ "title": "Move", "sheet": 3, "view": "North", "at": "middle" }));
+        bad("place_viewport", json!({ "title": "Move", "sheet": 3, "view": "North", "scale": 0 }));
+        ok("dimension_view", json!({ "title": "Heights", "view": "view:4", "axis": "height" }));
+        bad("dimension_view", json!({ "title": "Heights", "view": "view:4", "axis": "depth" }));
         ok("set_georef", json!({ "title": "Site", "eastings": 691000.0, "northings": 5335000.0, "height": 520.0, "rotation": 20.0, "scale": 1.0, "crs": "EPSG:32632" }));
         bad("set_georef", json!({ "title": "Site", "eastings": "east" }));
         ok("set_project_units", json!({ "title": "Millimetres", "length_unit": "mm" }));

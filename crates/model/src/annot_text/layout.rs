@@ -47,6 +47,13 @@ const SHOULDER_MM: f64 = 2.0;
 const ARROW_MM: f64 = 2.5;
 const HATCH_WEIGHT_MM: f64 = 0.13;
 const CLOUD_ARC_MM: f64 = 10.0;
+/// Dimension chain, sheet mm: the gap from the measured point, the overshoot past the dimension
+/// line, the line run past the end ticks, the half length of a tick and the text's lift.
+const DIM_GAP_MM: f64 = 1.5;
+const DIM_OVER_MM: f64 = 2.0;
+const DIM_RUN_MM: f64 = 2.0;
+const DIM_TICK_MM: f64 = 1.4;
+const DIM_LIFT_MM: f64 = 0.8;
 /// Limit on hatch lines per direction: a large region with a fine step does not hang the output.
 const MAX_HATCH: f64 = 4000.0;
 /// More dashes than this on one run draw it solid: a pattern that fine is a solid line on
@@ -436,6 +443,60 @@ fn spot(o: &mut Out, a: &Anno, kind: SpotKind, at: P, head: P) {
     }
 }
 
+/// A chain of linear dimensions: extension lines from the points to the line through `at`, ticks,
+/// and each span in millimetres, read from below or from the right as drawings are.
+fn dims(o: &mut Out, a: &Anno, pts: &[P], at: P) {
+    let (k, h, wt) = (o.k, a.text.height_mm, a.line.weight_mm);
+    let (Some(&p0), Some(&p1)) = (pts.first(), pts.last()) else {
+        return;
+    };
+    let l = len(sub(p1, p0));
+    if l < 1e-9 {
+        return;
+    }
+    let u = mul(sub(p1, p0), 1.0 / l);
+    let n = (-u.1, u.0);
+    let dot = |p: P, q: P| p.0 * q.0 + p.1 * q.1;
+    // the line's distance from the base along n, and the side it lies on
+    let off = dot(sub(at, p0), n);
+    let side = if off < 0.0 { -1.0 } else { 1.0 };
+    let mut ts: Vec<(f64, P)> = pts.iter().map(|&p| (dot(sub(p, p0), u), p)).collect();
+    ts.sort_by(|x, y| x.0.total_cmp(&y.0));
+    let foot = |t: f64| add(p0, add(mul(u, t), mul(n, off)));
+    for &(t, p) in &ts {
+        let q = foot(t);
+        let gap = (DIM_GAP_MM * k).min(off.abs());
+        o.line(vec![add(p, mul(n, side * gap)), add(q, mul(n, side * DIM_OVER_MM * k))], false, wt, &[]);
+        let tick = mul(add(u, n), DIM_TICK_MM * k / std::f64::consts::SQRT_2);
+        o.line(vec![sub(q, tick), add(q, tick)], false, wt * 2.0, &[]);
+    }
+    let (t0, t1) = (ts[0].0, ts[ts.len() - 1].0);
+    o.line(vec![foot(t0 - DIM_RUN_MM * k), foot(t1 + DIM_RUN_MM * k)], false, wt, &[]);
+    // the reading direction: left to right, or bottom to top
+    let mut deg = u.1.atan2(u.0).to_degrees();
+    let mut r = u;
+    if deg > 90.0 + 1e-9 || deg <= -90.0 + 1e-9 {
+        deg = norm(deg + 180.0);
+        r = mul(u, -1.0);
+    }
+    let up = (-r.1, r.0);
+    for w in ts.windows(2) {
+        let v = w[1].0 - w[0].0;
+        if v < 5e-4 {
+            continue;
+        }
+        let label = format!("{:.0}", v * 1000.0);
+        let tw = (o.c.measure)(&label, h) * k;
+        let mid = foot((w[0].0 + w[1].0) / 2.0);
+        let pos = add(sub(mid, mul(r, tw / 2.0)), mul(up, DIM_LIFT_MM * k));
+        o.text(pos, h, deg, &label, a.text.bold);
+    }
+}
+
+fn norm(deg: f64) -> f64 {
+    (deg + 180.0).rem_euclid(360.0) - 180.0
+}
+
 /// Extent of strokes [x0, y0, x1, y1] in view coordinates; a label counts with its width and rotation.
 pub fn strokes_bbox(strokes: &[AnnoStroke], c: &AnnoCtx) -> Option<[f64; 4]> {
     let k = c.scale / 1000.0;
@@ -519,6 +580,7 @@ impl Anno {
                 ..
             } => detail(&mut o, self, *at, *rot_deg, *length, *flip),
             AnnoShape::Spot { kind, at, head } => spot(&mut o, self, *kind, *at, *head),
+            AnnoShape::Dims { pts, at } => dims(&mut o, self, pts, *at),
             AnnoShape::Cloud { ring, mark } => {
                 let chord = (CLOUD_ARC_MM * k).max(1e-6);
                 o.line(

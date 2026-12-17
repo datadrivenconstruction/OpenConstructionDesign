@@ -73,6 +73,8 @@
  "ai.tool.place_footings": "Placing footings",
  "ai.tool.set_material": "Preparing a material change",
  "ai.tool.add_revision_cloud": "Adding a revision cloud",
+ "ai.tool.place_viewport": "Placing a view on a sheet",
+ "ai.tool.dimension_view": "Dimensioning a section",
  "ai.tool.set_georef": "Setting the georeference",
  "ai.tool.set_project_units": "Setting project units",
  "ai.tool.set_view_visibility": "Setting view visibility",

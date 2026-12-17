@@ -59,5 +59,7 @@
  "api.cmd.mate_connectors": "Nối hai cấu kiện tại các điểm nối của chúng, di chuyển cấu kiện thứ hai",
  "api.cmd.suggest_connections": "Các liên kết có kiểu cho cấu kiện bằng mọi vật liệu, kèm họ và lý do",
  "api.cmd.check_connections": "Các phát hiện về khoảng cách, mép và va chạm của liên kết, kèm gợi ý sửa",
- "api.cmd.add_revision_cloud": "Đám mây hiệu chỉnh"
+ "api.cmd.add_revision_cloud": "Đám mây hiệu chỉnh",
+ "api.cmd.place_viewport": "Di chuyển, đổi tỷ lệ hoặc căn giữa một hình chiếu trên bản vẽ",
+ "api.cmd.dimension_view": "Kích thước chiều cao và chiều rộng trên mặt cắt hoặc mặt đứng"
 }

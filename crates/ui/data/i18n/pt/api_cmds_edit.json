@@ -59,5 +59,7 @@
  "api.cmd.mate_connectors": "Unir dois componentes pelos seus conectores, movendo o segundo",
  "api.cmd.suggest_connections": "Ligações tipificadas para elementos de qualquer material, com a família e o motivo",
  "api.cmd.check_connections": "Resultados de espaçamento, extremidade e colisão das ligações, com sugestões de correção",
- "api.cmd.add_revision_cloud": "Nuvem de revisão"
+ "api.cmd.add_revision_cloud": "Nuvem de revisão",
+ "api.cmd.place_viewport": "Mover, reescalar ou centrar uma vista numa folha",
+ "api.cmd.dimension_view": "Cotas de altura e largura num corte ou alçado"
 }

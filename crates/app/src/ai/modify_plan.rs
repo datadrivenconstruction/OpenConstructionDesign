@@ -180,6 +180,10 @@ pub enum ToolAct {
     TopoEdit { topo: i64, edit: super::terrain_cmds::TopoEdit },
     /// Compass elevations or a sheet copy, as the view commands make them.
     Views(super::views_cmds::ViewsStep),
+    /// A viewport moved or rescaled on its sheet (`place_viewport`), checked against its drawing area.
+    Viewport { id: i64, def: ddc_model::ViewportDef },
+    /// Dimension chains on a section or elevation (`dimension_view`).
+    ViewDims(Box<super::sheet_tools::DimsStep>),
     /// Zones and keynotes (`cover_cmds`).
     Cover(super::cover_cmds::CoverOp),
     /// A strip footing or raft command (`build_tools`).
@@ -301,6 +305,8 @@ pub enum ToolStep {
     AddTerrain(TopoSpec),
     TopoEdit { topo: i64, step: super::terrain_cmds::TopoStep },
     Views(super::views_cmds::ViewsStep),
+    Viewport { id: i64, def: ddc_model::ViewportDef },
+    ViewDims(Box<super::sheet_tools::DimsStep>),
     Cover(super::cover_cmds::CoverOp),
     Build(super::build_tools::BuildStep),
     AddMeasure(MeasureSpec),
@@ -842,6 +848,11 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             Ok(vec![])
         }
         ToolStep::Views(step) => step.run(m),
+        ToolStep::Viewport { id, def } => {
+            m.update_viewport(*id, def)?;
+            Ok(vec![])
+        }
+        ToolStep::ViewDims(step) => step.run(m),
         ToolStep::Build(b) => super::build_tools::run(m, b),
         ToolStep::AddMeasure(spec) => {
             Ok(m.add_measures(std::slice::from_ref(spec))?.into_iter().map(|id| ("measure", id)).collect())
@@ -1538,6 +1549,8 @@ pub fn compile_tool(
             ToolStep::TopoEdit { topo: *topo, step }
         }
         ToolAct::Views(step) => ToolStep::Views(step.clone()),
+        ToolAct::Viewport { id, def } => ToolStep::Viewport { id: *id, def: def.clone() },
+        ToolAct::ViewDims(step) => ToolStep::ViewDims(step.clone()),
         ToolAct::Build(b) => ToolStep::Build(b.clone()),
         ToolAct::Measure { kind, view, anchors, label } => {
             let pins = cx.ed.model.measure_pins(anchors)?;

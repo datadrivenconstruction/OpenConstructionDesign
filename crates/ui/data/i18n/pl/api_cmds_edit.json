@@ -59,5 +59,7 @@
  "api.cmd.mate_connectors": "Połącz dwa komponenty w ich łącznikach, przesuwając drugi",
  "api.cmd.suggest_connections": "Typowane połączenia dla elementów z dowolnego materiału, z rodziną i powodem",
  "api.cmd.check_connections": "Odstępy, krawędzie i kolizje połączeń z podpowiedziami napraw",
- "api.cmd.add_revision_cloud": "Chmura rewizji"
+ "api.cmd.add_revision_cloud": "Chmura rewizji",
+ "api.cmd.place_viewport": "Przesuń, przeskaluj lub wyśrodkuj widok na arkuszu",
+ "api.cmd.dimension_view": "Wymiary wysokości i szerokości na przekroju lub elewacji"
 }
