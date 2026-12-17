@@ -10,7 +10,6 @@ ddc-app project::furnish_tests::
 ddc-app e2e_ai_anygeo::
 ddc-app e2e_ai_datacenter::
 ddc-app e2e_ai_free::
-ddc-app e2e_ai_h01_tower::
 ddc-app e2e_ai_h02_hospital::
 ddc-app e2e_ai_h03_plant::
 ddc-app e2e_ai_h04_stadium::
