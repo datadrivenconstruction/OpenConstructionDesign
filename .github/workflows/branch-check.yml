@@ -55,7 +55,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: branch-check-${{ inputs.branch || github.ref }}
+  # a re-dispatch of the same check replaces the old one; another os, gate or without ref runs beside it
+  group: branch-check-${{ inputs.branch || github.ref }}-${{ inputs.os }}-${{ inputs.gate }}-${{ inputs.without }}
   cancel-in-progress: true
 env:
   # the same values as in ci.yml: rust-cache hashes them, other values never find the cache of main
@@ -144,8 +145,6 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.sides) }}
     env:
-      SCCACHE_GHA_ENABLED: "true"
-      RUSTC_WRAPPER: sccache
       main_sha: ${{ needs.plan.outputs.main_sha }}
       pkgs: ${{ matrix.pkgs }}
       SIDE: ${{ matrix.side }}
@@ -175,13 +174,21 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      # restore the dependency cache that ci writes on main (ubuntu: the 3-hourly full run); branches never write it
+      # restore the dependency cache that ci writes on main. Its key hashes the CARGO*/RUST* variables,
+      # so RUSTC_WRAPPER is set only after this step, as in ci.yml. ci builds no ubuntu app: ubuntu saves its own
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: test-${{ matrix.os }}-ddc-app
-          save-if: false
+          save-if: ${{ matrix.os == 'ubuntu-latest' && matrix.side == 'with' }}
+          # most checks end red (a test of the branch); the dependencies are still good
+          cache-on-failure: true
       # workspace crates compiled by any earlier check or main build are fetched, not compiled again
       - uses: mozilla-actions/sccache-action@v0.0.9
+      - name: compile cache
+        shell: bash
+        run: |
+          echo "SCCACHE_GHA_ENABLED=true" >> "$GITHUB_ENV"
+          echo "RUSTC_WRAPPER=sccache" >> "$GITHUB_ENV"
       - name: app filter
         shell: bash
         env:
@@ -286,6 +293,10 @@ jobs:
           if [ "$rc" != 0 ]; then
             { grep -E '^error(\[E[0-9]+\])?:' check_app.log | head -20 || true; echo "[check app] exit $rc"; } >> build_errors.txt
           fi
+      - name: compile cache stats
+        if: always()
+        shell: bash
+        run: sccache --show-stats | grep -E "Compile requests|Cache hits|Cache misses|Cache location" | tee -a check.log || true
       # the .dwg files of our writer read by an independent open-source reader (dwgread, dwg2dxf),
       # built from a pinned release and only run here as a test tool (nothing of it is linked or shipped)
       - name: independent DWG reader
