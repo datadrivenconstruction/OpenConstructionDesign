@@ -2961,6 +2961,11 @@ pub fn card_on_screen() -> bool {
     with(|st| st.card_shown(rev))
 }
 
+/// Applies the plan a limit cut short, as the "Apply the plan as it is" button does (ui-shot).
+pub fn apply_as_is(a: &mut EditorApp) {
+    act(a, Action::ApplyAsIs);
+}
+
 /// Apply from a command, a key or the palette. A card that is not on screen is opened and nothing
 /// is written: the person applies what they see, with the next call.
 pub(super) fn apply_command(a: &mut EditorApp) {
