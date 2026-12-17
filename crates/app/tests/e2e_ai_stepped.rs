@@ -95,3 +95,28 @@ fn a_stepped_session_with_a_host_three_frames_late_reaches_the_end_of_the_plan()
     apply_and_check(&mut s, &mut ed);
     drop(s);
 }
+
+/// The worker takes an Apply into its copy without listing every element of the copy: with
+/// no frozen set nothing reads that list, and on a 300 m tower (500 000 elements) building it
+/// kept the worker from the next turn.
+#[test]
+fn the_worker_takes_an_apply_without_listing_every_element() {
+    let mut ed = fresh();
+    let p = ScriptedProvider::new(script(vec![tool("create_elements", posts())]));
+    let view = view_of(&ed);
+    let mut s = UiSession::start_stepped(&ed, cfg(p), view.clone()).unwrap();
+    assert!(s.wait_idle(&mut ed, WAIT), "the session did not open");
+    s.send_turn(&ed, "two posts".to_string(), view, Mode::Propose).unwrap();
+    assert!(s.wait_idle(&mut ed, WAIT), "the turn did not end");
+    assert!(s.can_apply(), "{:?}", plan_of(&s).issues);
+    s.apply(&mut ed).unwrap();
+    // the stepped worker shares this thread's list cache: filled from the live model, a list
+    // of the copy after this point is built anew and shows as a phase
+    ddc_app::ai::rows::listed(&ed);
+    let (took, phases) = ddc_model::perf::scoped(|| s.wait_idle(&mut ed, WAIT));
+    assert!(took, "the worker did not take the Apply: {}", s.idle_report());
+    let names: Vec<&str> = phases.iter().map(|p| p.name).collect();
+    assert!(names.contains(&"worker.applied"), "{names:?}");
+    assert!(!names.contains(&"ai.rows.listed"), "{names:?}");
+    assert_copy_is_live(&s, &ed);
+}
