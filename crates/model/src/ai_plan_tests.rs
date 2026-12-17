@@ -1846,3 +1846,53 @@ fn same_content_reads_every_table_but_the_logs() {
     assert!(!m.same_content(&c.base).unwrap());
     assert!(seen.len() >= 3 && seen.contains(&"value_src".to_string()), "{seen:?}");
 }
+
+/// A folder a second instance has only just made is not judged abandoned by a rescue.
+#[test]
+fn a_young_copies_folder_is_not_rescued() {
+    let c = copies("crash-young");
+    let (home, project) = project_home("crash-young");
+    let mut live = Model::open(project.to_str().unwrap()).unwrap();
+    let r = rich(&mut live);
+    drop(live);
+    c.prepare(&project, &mut keep_going).unwrap();
+    let mut work = open_work(&c);
+    work.add_wall(&wall_at(r.lv, r.wt, (0.0, -9.0), (12.0, -9.0))).unwrap();
+    std::mem::forget(work);
+    *c.lock.lock().unwrap() = None;
+    let (dir, into) = (c.dir.clone(), home.join("project.options"));
+    let root = dir.parent().unwrap().to_path_buf();
+    std::mem::forget(c);
+    let young = rescue_drafts_aged(&root, &project, &into, Duration::from_secs(3600));
+    assert!(young.is_empty() && dir.join("work.db").is_file(), "too young: {young:?}");
+    let got = rescue_drafts_aged(&root, &project, &into, Duration::ZERO);
+    assert_eq!(got.len(), 1, "{got:?}");
+    assert_eq!(rescued_leftovers(&into), got, "a file nobody took over is found again, with its count");
+    forget_rescued(&got[0].file);
+    let _ = fs::remove_dir_all(&dir);
+    let _ = fs::remove_dir_all(&home);
+}
+
+/// Repeated crashes of one project keep only the newest copies in temp.
+#[test]
+fn crashed_copies_of_one_project_are_capped() {
+    let (home, project) = project_home("crash-cap");
+    fs::write(&project, b"x").unwrap();
+    let root = home.join("root");
+    let mut dirs = vec![];
+    for i in 0..(RESCUE_KEEP + 2) {
+        let d = root.join(format!("ddc-ai-9-cap-{i}"));
+        fs::create_dir_all(&d).unwrap();
+        drop(hold_lock(&d).unwrap());
+        fs::write(d.join("work.db"), b"x").unwrap();
+        fs::write(d.join("base.db"), b"x").unwrap();
+        fs::write(d.join(SOURCE_NOTE), project.to_string_lossy().as_bytes()).unwrap();
+        dirs.push(d);
+        std::thread::sleep(Duration::from_millis(30));
+    }
+    sweep_abandoned(&root, Duration::ZERO);
+    let left = dirs.iter().filter(|d| d.exists()).count();
+    assert_eq!(left, RESCUE_KEEP, "the newest stay");
+    assert!(!dirs[0].exists() && dirs[RESCUE_KEEP + 1].exists(), "the oldest go first");
+    let _ = fs::remove_dir_all(&home);
+}

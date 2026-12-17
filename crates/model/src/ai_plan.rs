@@ -42,6 +42,11 @@ const ABANDONED_AGE: Duration = Duration::from_secs(3600);
 const SOURCE_NOTE: &str = "source.txt";
 /// A crashed session's folder waits this long for its project to be opened again.
 const RESCUE_WAIT: Duration = Duration::from_secs(14 * 24 * 3600);
+/// Crashed copies of one project kept in temp (the newest ones); older ones go with the sweep.
+const RESCUE_KEEP: usize = 3;
+/// A copies folder touched more recently than this is never judged abandoned by a rescue: its
+/// owner may not hold the lock yet.
+pub const RESCUE_MIN_AGE: Duration = Duration::from_secs(60);
 /// Name start of a draft given back to its project by [`rescue_drafts`].
 pub const RESCUED_PREFIX: &str = "ai-draft.rescued-";
 const ALIAS: &str = "ai_base";
@@ -422,6 +427,34 @@ fn sweep_abandoned(root: &Path, min_age: Duration) {
             let _ = fs::remove_dir_all(&dir);
         }
     }
+    trim_rescue_copies(root);
+}
+
+/// Each crash keeps two whole project copies for `RESCUE_WAIT`: of one project only the newest
+/// `RESCUE_KEEP` stay, so repeated crashes do not pile up in temp.
+fn trim_rescue_copies(root: &Path) {
+    let Ok(dirs) = fs::read_dir(root) else {
+        return;
+    };
+    let mut by_source: HashMap<PathBuf, Vec<(web_time::SystemTime, PathBuf)>> = HashMap::new();
+    for e in dirs.flatten() {
+        let dir = e.path();
+        if !e.file_name().to_string_lossy().starts_with("ddc-ai-") || !dir.join(LOCK_FILE).is_file() || !awaits_rescue(&dir) {
+            continue;
+        }
+        let when = fs::metadata(dir.join("work.db")).and_then(|m| crate::wtime::modified(&m)).unwrap_or(web_time::UNIX_EPOCH);
+        if let Some(src) = source_of(&dir) {
+            by_source.entry(src).or_default().push((when, dir));
+        }
+    }
+    for mut list in by_source.into_values() {
+        list.sort_by(|a, b| b.0.cmp(&a.0));
+        for (_, dir) in list.into_iter().skip(RESCUE_KEEP) {
+            if owner_gone(&dir.join(LOCK_FILE)) {
+                let _ = fs::remove_dir_all(&dir);
+            }
+        }
+    }
 }
 
 /// The project a copies folder was made from, when it noted one.
@@ -458,6 +491,12 @@ pub struct Rescued {
 /// (`ai-draft.rescued-<folder>.ddc`: the copy's log folded in, so it opens as a project);
 /// newest last. A copy holding no change is dropped; one that cannot be read stays for the sweep.
 pub fn rescue_drafts(root: &Path, project: &Path, into: &Path) -> Vec<Rescued> {
+    rescue_drafts_aged(root, project, into, Duration::ZERO)
+}
+
+/// [`rescue_drafts`], leaving folders touched within `min_age` alone (a session that is only
+/// starting, its lock not yet held).
+pub fn rescue_drafts_aged(root: &Path, project: &Path, into: &Path, min_age: Duration) -> Vec<Rescued> {
     let Ok(dirs) = fs::read_dir(root) else {
         return vec![];
     };
@@ -472,6 +511,10 @@ pub fn rescue_drafts(root: &Path, project: &Path, into: &Path) -> Vec<Rescued> {
         if !source_of(&dir).is_some_and(|p| same_file(&p, project)) || !owner_gone(&lock) {
             continue;
         }
+        let touched = [&dir, &work].iter().filter_map(|p| fs::metadata(p).ok()).filter_map(|m| m.modified().ok()).max();
+        if touched.is_some_and(|t| t.elapsed().unwrap_or_default() < min_age) {
+            continue;
+        }
         let when = fs::metadata(&work).and_then(|m| crate::wtime::modified(&m)).unwrap_or(web_time::UNIX_EPOCH);
         let Ok(changed) = changed_elements(&work, &base) else {
             continue;
@@ -481,6 +524,7 @@ pub fn rescue_drafts(root: &Path, project: &Path, into: &Path) -> Vec<Rescued> {
             if Model::backup_file(&work, &file, &mut keep_going).is_err() {
                 continue;
             }
+            let _ = fs::write(count_note(&file), changed.to_string());
             out.push((when, Rescued { file, elements: changed }));
         }
         // a file still held open (another process) keeps the folder: never give it back twice
@@ -490,6 +534,39 @@ pub fn rescue_drafts(root: &Path, project: &Path, into: &Path) -> Vec<Rescued> {
     }
     out.sort_by_key(|x| x.0);
     out.into_iter().map(|x| x.1).collect()
+}
+
+/// Beside a rescued file: how many elements it changes, for the draft that is found again.
+fn count_note(file: &Path) -> PathBuf {
+    let mut n = file.as_os_str().to_owned();
+    n.push(".n");
+    PathBuf::from(n)
+}
+
+/// Rescued files an earlier call wrote into `into` that were never taken over (a step after
+/// `rescue_drafts` failed), oldest first.
+pub fn rescued_leftovers(into: &Path) -> Vec<Rescued> {
+    let Ok(dirs) = fs::read_dir(into) else {
+        return vec![];
+    };
+    let mut out: Vec<(web_time::SystemTime, Rescued)> = vec![];
+    for e in dirs.flatten() {
+        let name = e.file_name().to_string_lossy().into_owned();
+        if !name.starts_with(RESCUED_PREFIX) || !name.ends_with(".ddc") {
+            continue;
+        }
+        let file = e.path();
+        let elements = fs::read_to_string(count_note(&file)).ok().and_then(|t| t.trim().parse().ok()).unwrap_or(1);
+        let when = e.metadata().and_then(|m| crate::wtime::modified(&m)).unwrap_or(web_time::UNIX_EPOCH);
+        out.push((when, Rescued { file, elements }));
+    }
+    out.sort_by_key(|x| x.0);
+    out.into_iter().map(|x| x.1).collect()
+}
+
+/// A rescued file was taken over or archived: its count note goes too.
+pub fn forget_rescued(file: &Path) {
+    let _ = fs::remove_file(count_note(file));
 }
 
 /// Elements the work copy changes relative to its base, read a page at a time.
