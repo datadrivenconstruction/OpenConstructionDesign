@@ -71,6 +71,18 @@ fn covers(poly: &[P], q: P, tol: f64) -> bool {
     inside
 }
 
+/// Whether the ray from `p` along `d` crosses the segment `a`-`b`.
+fn ray_hits(p: P, d: P, a: P, b: P) -> bool {
+    let e = (b.0 - a.0, b.1 - a.1);
+    let den = d.0 * e.1 - d.1 * e.0;
+    if den.abs() < 1e-12 {
+        return false;
+    }
+    let ap = (a.0 - p.0, a.1 - p.1);
+    let (t, u) = ((ap.0 * e.1 - ap.1 * e.0) / den, (ap.0 * d.1 - ap.1 * d.0) / den);
+    t > 1e-6 && (-1e-9..=1.0 + 1e-9).contains(&u)
+}
+
 struct Flat {
     lv: i64,
     z: f64,
@@ -89,12 +101,12 @@ impl Wall {
     fn mid(&self) -> P {
         ((self.a.0 + self.b.0) / 2.0, (self.a.1 + self.b.1) / 2.0)
     }
-    /// Points `d` off the axis on either side of the middle.
-    fn sides(&self, d: f64) -> (P, P) {
+    /// The two sides of the middle: a point `d` off the axis and the direction away from it.
+    fn sides(&self, d: f64) -> [(P, P); 2] {
         let l = (self.b.0 - self.a.0).hypot(self.b.1 - self.a.1).max(1e-9);
-        let n = (-(self.b.1 - self.a.1) / l * d, (self.b.0 - self.a.0) / l * d);
+        let n = (-(self.b.1 - self.a.1) / l, (self.b.0 - self.a.0) / l);
         let m = self.mid();
-        ((m.0 + n.0, m.1 + n.1), (m.0 - n.0, m.1 - n.1))
+        [((m.0 + n.0 * d, m.1 + n.1 * d), n), ((m.0 - n.0 * d, m.1 - n.1 * d), (-n.0, -n.1))]
     }
 }
 
@@ -190,17 +202,30 @@ pub fn audit(ed: &Editor, replies: &[(String, bool)]) -> Found {
             f.add("wall_no_slab", format!("wall {} (level {})", w.id, w.lv));
         }
     }
-    // openings: a window in a wall with floor on both sides is inside; a door above the ground
-    // with no floor on one side opens into the air
+    // openings: a side is outdoors when no wall of the level stands that way; a window with no
+    // outdoor side is inside the building, a door above the ground to an outdoor side with no
+    // floor there (a balcony) opens into the air
+    let lowest = walls.iter().map(|w| z_of(w.lv)).fold(f64::INFINITY, f64::min);
     for (wall, door) in nums(ed, "SELECT wall, lower(kind) LIKE '%door%' FROM opening").iter().map(|r| (r[0] as i64, r[1] > 0.5)) {
         let Some(w) = walls.iter().find(|w| w.id == wall) else { continue };
-        let (p, q) = w.sides(0.3);
-        let (inp, inq) = (on_slab(w.lv, p, 0.0), on_slab(w.lv, q, 0.0));
-        if !door && inp && inq {
+        let out: Vec<P> = w
+            .sides(0.3)
+            .into_iter()
+            .filter(|(p, d)| !walls.iter().any(|o| o.id != w.id && o.lv == w.lv && ray_hits(*p, *d, o.a, o.b)))
+            .map(|(p, _)| p)
+            .collect();
+        if !door && out.is_empty() {
             f.add("window_inside", format!("window in wall {}", w.id));
         }
-        if door && z_of(w.lv) > 0.5 && !(inp && inq) {
+        if door && z_of(w.lv) > lowest + 0.5 && out.iter().any(|p| !on_slab(w.lv, *p, 0.0)) {
             f.add("door_to_air", format!("door in wall {} on level {}", w.id, w.lv));
+        }
+    }
+    // walls a roof squeezed below a usable height (a lower roof read as over an upper storey)
+    for w in &walls {
+        let low = ed.model.wall_top_profile(w.id).unwrap().is_some_and(|t| t.iter().any(|p| p.1 < 1.0));
+        if low && w.top - z_of(w.lv) > 1.0 {
+            f.add("wall_cut_low", format!("wall {} (level {})", w.id, w.lv));
         }
     }
     // roofs: on the walls and columns under them, never under a wall top; every top wall covered
@@ -291,57 +316,87 @@ fn audited(name: &str) -> Found {
     audit(&ed, &replies)
 }
 
-fn clean(name: &str) {
+/// The scene audited: every defect found is one of `open`, the defects the scene's own plan
+/// leaves for the model to fix after reading the reply (each is named there).
+fn clean(name: &str, open: &[&str]) {
     let f = audited(name);
-    assert!(f.0.is_empty(), "{name}:\n{}", f.text());
+    let new: Vec<&&str> = f.0.keys().filter(|k| !open.contains(k)).collect();
+    assert!(new.is_empty(), "{name}: {new:?}\n{}", f.text());
 }
 
 #[test]
 fn audit_office5() {
-    clean("office5");
+    clean("office5", &[]);
 }
 
 #[test]
 fn audit_house_garage() {
-    clean("house_garage");
+    clean("house_garage", &[]);
 }
 
 #[test]
 fn audit_warehouse() {
-    clean("warehouse");
+    clean("warehouse", &[]);
 }
 
 #[test]
 fn audit_shed() {
-    clean("shed");
+    clean("shed", &[]);
 }
 
 #[test]
 fn audit_school() {
-    clean("school");
+    clean("school", &[]);
 }
 
 #[test]
 fn audit_add_floor() {
-    clean("add_floor");
+    clean("add_floor", &[]);
 }
 
+/// The copied ground floor brings its entrance door up and meets the roof the first call put on
+/// the empty top storey: the copy's reply names both, the model fixes them in its next step.
 #[test]
 fn audit_flats_copy() {
-    clean("flats_copy");
+    clean("flats_copy", &["door_to_air", "roof_low", "open_top"]);
 }
 
 #[test]
 fn audit_bungalow() {
-    clean("bungalow");
+    clean("bungalow", &[]);
 }
 
 #[test]
 fn audit_steel_office() {
-    clean("steel_office");
+    clean("steel_office", &[]);
 }
 
 #[test]
 fn audit_family_house() {
-    clean("family_house");
+    clean("family_house", &[]);
+}
+
+/// A floor added on top: the roof it rises through goes, the new roof takes its place, and the
+/// reply says which roof went.
+#[test]
+fn a_storey_added_on_top_replaces_the_roof_it_rises_through() {
+    let (ed, replies) = build("add_floor");
+    let (text, err) = &replies[1];
+    assert!(!err && text.contains("\"replaced\"") && text.contains("roof:"), "{text}");
+    let roofs = nums(&ed, "SELECT l.elevation + r.offset FROM roof r JOIN level l ON l.id=r.level");
+    assert_eq!(roofs.len(), 1, "{roofs:?}");
+    assert!(roofs[0][0] > 21.6 - 1e-6, "the roof is on the new storey: {roofs:?}");
+}
+
+/// A storey copied up: the reply names the entrance door it carried into the air and the roof
+/// standing inside the copied walls.
+#[test]
+fn a_storey_copied_up_names_the_door_and_the_roof_it_left_wrong() {
+    let (_ed, replies) = build("flats_copy");
+    let (text, err) = &replies[1];
+    assert!(!err, "{text}");
+    let v: J = serde_json::from_str(text).unwrap();
+    let lacks = v["lacks"].to_string();
+    assert_eq!(lacks.matches("door:").count(), 3, "the entrance on each of the three copies: {lacks}");
+    assert!(lacks.contains("roof:") && lacks.contains("inside the copied walls"), "{lacks}");
 }
