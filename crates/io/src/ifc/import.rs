@@ -689,6 +689,21 @@ impl Frame {
 
 type Why = &'static str;
 
+/// Largest coordinate or length (metres) the importer accepts: anything beyond is a corrupt
+/// file, and sums or products of such values overflow to inf inside the exact predicates.
+const MAX_ABS: f64 = 1e9;
+
+/// A finite value within [`MAX_ABS`]; otherwise the entity is skipped with a warning.
+fn bounded(x: f64) -> Result<f64, Why> {
+    if !x.is_finite() {
+        Err("non-finite coordinate")
+    } else if x.abs() > MAX_ABS {
+        Err("coordinate out of range")
+    } else {
+        Ok(x)
+    }
+}
+
 struct Rd<'a> {
     f: &'a StepFile,
     scale: f64,
@@ -740,12 +755,16 @@ impl<'a> Rd<'a> {
         }
         let mut v = [0.0; 3];
         for (k, c) in l.iter().enumerate() {
-            v[k] = c.as_f64().ok_or("bad coordinates")?;
+            v[k] = bounded(c.as_f64().ok_or("bad coordinates")?)?;
         }
         Ok(v)
     }
     fn point(&self, id: u32) -> Result<V3, Why> {
-        Ok(mul(self.coords(id, "IFCCARTESIANPOINT")?, self.scale))
+        let p = mul(self.coords(id, "IFCCARTESIANPOINT")?, self.scale);
+        bounded(p[0])?;
+        bounded(p[1])?;
+        bounded(p[2])?;
+        Ok(p)
     }
     fn direction(&self, v: &Value) -> Result<Option<V3>, Why> {
         match v {
@@ -859,6 +878,7 @@ impl<'a> Rd<'a> {
                         if let Value::Typed(t, a) = s {
                             if t == "IFCPARAMETERVALUE" && a.len() == 1 {
                                 let t = a[0].as_f64().ok_or("bad trim")?;
+                                bounded(t * mag * self.scale)?;
                                 return Ok(add(p, mul(d, t * mag * self.scale)));
                             }
                         }
@@ -890,8 +910,8 @@ impl<'a> Rd<'a> {
                 match self.f.type_of(prof).unwrap_or("") {
                     "IFCRECTANGLEPROFILEDEF" => {
                         let pos = self.axis_placement(Self::arg(pe, 2))?;
-                        let xd = Self::arg(pe, 3).as_f64().ok_or("bad profile")? * self.scale;
-                        let yd = Self::arg(pe, 4).as_f64().ok_or("bad profile")? * self.scale;
+                        let xd = bounded(Self::arg(pe, 3).as_f64().ok_or("bad profile")? * self.scale)?;
+                        let yd = bounded(Self::arg(pe, 4).as_f64().ok_or("bad profile")? * self.scale)?;
                         for (sx, sy) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
                             pts2.push(pos.apply([sx * xd / 2.0, sy * yd / 2.0, 0.0]));
                         }
@@ -903,7 +923,7 @@ impl<'a> Rd<'a> {
                 }
                 let pos = self.axis_placement(Self::arg(e, 1))?;
                 let d = self.direction(Self::arg(e, 2))?.ok_or("bad extrusion")?;
-                let depth = Self::arg(e, 3).as_f64().ok_or("bad extrusion")? * self.scale;
+                let depth = bounded(Self::arg(e, 3).as_f64().ok_or("bad extrusion")? * self.scale)?;
                 for p in pts2 {
                     out.push(pos.apply(p));
                     out.push(pos.apply(add(p, mul(d, depth))));
@@ -930,7 +950,7 @@ impl<'a> Rd<'a> {
                         let v = row.as_list().ok_or("bad point list")?;
                         let x = v.first().and_then(|x| x.as_f64()).ok_or("bad point list")?;
                         let y = v.get(1).and_then(|x| x.as_f64()).ok_or("bad point list")?;
-                        Ok([x * self.scale, y * self.scale, 0.0])
+                        Ok([bounded(x * self.scale)?, bounded(y * self.scale)?, 0.0])
                     })
                     .collect()
             }
@@ -984,8 +1004,8 @@ impl<'a> Rd<'a> {
         match self.f.type_of(prof).unwrap_or("") {
             "IFCRECTANGLEPROFILEDEF" => {
                 let pos = self.axis_placement(Self::arg(pe, 2))?;
-                let xd = Self::arg(pe, 3).as_f64().ok_or("bad profile")? * self.scale;
-                let yd = Self::arg(pe, 4).as_f64().ok_or("bad profile")? * self.scale;
+                let xd = bounded(Self::arg(pe, 3).as_f64().ok_or("bad profile")? * self.scale)?;
+                let yd = bounded(Self::arg(pe, 4).as_f64().ok_or("bad profile")? * self.scale)?;
                 Ok(vec![[(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)]
                     .iter()
                     .map(|(sx, sy)| pos.apply([sx * xd / 2.0, sy * yd / 2.0, 0.0]))
@@ -1052,7 +1072,7 @@ impl<'a> Rd<'a> {
             .map_err(|_| "unsupported body")?;
         let pos = fr.then(&self.axis_placement(Self::arg(e, 1))?);
         let d = pos.dir(self.direction(Self::arg(e, 2))?.ok_or("bad extrusion")?);
-        let depth = Self::arg(e, 3).as_f64().ok_or("bad extrusion")? * self.scale;
+        let depth = bounded(Self::arg(e, 3).as_f64().ok_or("bad extrusion")? * self.scale)?;
         if d[2].abs() < 1.0 - 1e-9 || pos.z[2].abs() < 0.1 {
             return Err("non-vertical extrusion");
         }
@@ -2616,7 +2636,7 @@ fn layer_set(
         Some("IFCMATERIALLAYERSETUSAGE") => {
             let set = Rd::reference(me, 0)?;
             let neg = Rd::arg(me, 2).as_enum() == Some("NEGATIVE");
-            let off = Rd::arg(me, 3).as_f64().ok_or("bad layer usage")? * rd.scale;
+            let off = bounded(Rd::arg(me, 3).as_f64().ok_or("bad layer usage")? * rd.scale)?;
             (set, neg, Some(off))
         }
         Some("IFCMATERIALLAYERSET") => (mat, false, None),
@@ -2627,7 +2647,7 @@ fn layer_set(
     let mut roles = vec![];
     for l in Rd::refs(se, 0) {
         let le = rd.ent(l, &["IFCMATERIALLAYER"])?;
-        let t = Rd::arg(le, 1).as_f64().ok_or("bad layer")? * rd.scale;
+        let t = bounded(Rd::arg(le, 1).as_f64().ok_or("bad layer")? * rd.scale)?;
         let t = snap(t);
         if !t.is_finite() || t < 0.0 {
             return Err("bad layer");
@@ -3599,7 +3619,7 @@ impl Rd<'_> {
             .map_err(|_| "unsupported body")?;
         let pos = fr.then(&self.axis_placement(Self::arg(x, 1))?);
         let d = pos.dir(self.direction(Self::arg(x, 2))?.ok_or("bad extrusion")?);
-        let depth = Self::arg(x, 3).as_f64().ok_or("bad extrusion")? * self.scale;
+        let depth = bounded(Self::arg(x, 3).as_f64().ok_or("bad extrusion")? * self.scale)?;
         let c = cross(d, pos.z);
         if dot(c, c).sqrt() > 1e-6 {
             return Err("oblique extrusion");
@@ -4021,7 +4041,7 @@ fn member_extrusion(rd: &mut Rd, e: &Entity) -> Result<MemberBody, Why> {
         .map_err(|_| "unsupported body")?;
     let pos = mfr.then(&rd.axis_placement(Rd::arg(x, 1))?);
     let dir = rd.direction(Rd::arg(x, 2))?.ok_or("bad extrusion")?;
-    let depth = Rd::arg(x, 3).as_f64().ok_or("bad extrusion")? * rd.scale;
+    let depth = bounded(Rd::arg(x, 3).as_f64().ok_or("bad extrusion")? * rd.scale)?;
     let v = pos.dir(mul(dir, depth));
     let prof = Rd::reference(x, 0)?;
     let pe = rd.ent(prof, &[])?;

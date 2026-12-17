@@ -3010,3 +3010,51 @@ fn classes_without_a_native_category_are_counted_per_class() {
     }
     assert_eq!(p.report.not_native().len(), 3);
 }
+
+/// Huge but finite values (1e300, 1e200 scaled) used to overflow to inf inside the exact
+/// predicates (fuzz corpus #172). The bad entity is skipped with a warning, the rest imports.
+#[test]
+fn absurd_coordinates_skip_the_entity_and_import_the_rest() {
+    for bad in [1e300, 1e12, -1e300] {
+        let mut b = B::new();
+        let pr = b.rect([2.5, 0.0], 5.0, 0.3);
+        let pos = b.axis3([0.0; 3], None, None);
+        let x = b.extrude(pr, pos, 3.0);
+        b.body("IFCWALL", "good", [0.0; 3], &[x], ",$,$");
+        let pl = b.polyline(&[&[0.0, 10.0], &[bad, 10.0], &[bad, 10.3], &[0.0, 10.3], &[0.0, 10.0]]);
+        let ap = b.add(&format!("IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,#{pl})"));
+        let pos = b.axis3([0.0; 3], None, None);
+        let x = b.extrude(ap, pos, 3.0);
+        b.body("IFCWALL", "bad_profile", [0.0; 3], &[x], ",$,$");
+        let pr = b.rect([0.0, 0.0], bad, 0.3);
+        let pos = b.axis3([0.0, 20.0, 0.0], None, None);
+        let x = b.extrude(pr, pos, 3.0);
+        b.body("IFCWALL", "bad_rect", [0.0; 3], &[x], ",$,$");
+        let pos = b.axis3([0.0; 3], None, None);
+        let pr = b.rect([2.5, 0.0], 5.0, 0.3);
+        let x = b.extrude(pr, pos, bad);
+        b.body("IFCWALL", "bad_depth", [0.0; 3], &[x], ",$,$");
+        let src = b.finish("IFC4");
+        let p = plan_of(&src);
+        assert_eq!(p.walls.len(), 1, "bad={bad}: {:?}", p.report);
+        assert_eq!(p.walls[0].a, (0.0, 0.0));
+        let rep = format!("{:?}", p.report);
+        assert!(
+            rep.contains("out of range") || rep.contains("non-finite"),
+            "bad={bad}: no per-entity warning: {rep}"
+        );
+        let mut m = Model::open(":memory:").unwrap();
+        import_ifc(&mut m, src.as_bytes()).unwrap();
+    }
+}
+
+#[test]
+fn bounded_accepts_ordinary_values_and_rejects_the_rest() {
+    assert_eq!(bounded(0.0), Ok(0.0));
+    assert_eq!(bounded(-123456.5), Ok(-123456.5));
+    assert_eq!(bounded(1e9), Ok(1e9));
+    assert_eq!(bounded(f64::INFINITY), Err("non-finite coordinate"));
+    assert_eq!(bounded(f64::NAN), Err("non-finite coordinate"));
+    assert_eq!(bounded(1e9 + 1.0), Err("coordinate out of range"));
+    assert_eq!(bounded(-1e300), Err("coordinate out of range"));
+}
