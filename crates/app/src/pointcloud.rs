@@ -850,8 +850,15 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
         )
         .open(&mut open)
         .show(ctx, |ui| {
-            body(ui, cat, &th, st, &mut pick);
-            work(ui, cat, &th, st, floors.as_deref(), has_sel, &mut act);
+            // a cloud's settings and the work below are taller than the dialog: it scrolls
+            use crate::ui_kit::KitScroll;
+            egui::ScrollArea::vertical()
+                .id_salt("pointcloud.scroll")
+                .auto_shrink([false, true])
+                .kit_show(ui, |ui| {
+                    body(ui, cat, &th, st, &mut pick);
+                    work(ui, cat, &th, st, floors.as_deref(), has_sel, &mut act);
+                });
         });
     }
     app.pointcloud.open = open;

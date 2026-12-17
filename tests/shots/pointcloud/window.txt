@@ -4,3 +4,6 @@ pc-demo window
 view 4,3,70
 frames 40
 shot window.png
+scroll 680,500 0,-600
+frames 10
+shot window_bottom.png

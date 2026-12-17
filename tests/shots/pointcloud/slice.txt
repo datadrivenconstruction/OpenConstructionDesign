@@ -1,6 +1,7 @@
 size 1366x900
 scale 1
 pc-demo plan
+key escape
 view 4,3,70
 frames 40
 shot slice.png

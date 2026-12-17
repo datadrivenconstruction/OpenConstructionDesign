@@ -967,11 +967,12 @@ impl PlanView {
         if let Some(sl) = crate::pointcloud_fit::slice_for(ed) {
             let (a, b) = (to_w(rect.left_top()), to_w(rect.right_bottom()));
             let (lo, hi) = (v2(a.x.min(b.x), a.y.min(b.y)), v2(a.x.max(b.x), a.y.max(b.y)));
-            let col = t.text_dim.gamma_multiply(0.7);
+            // the scan's cut reads as a dotted outline under the drawn walls
+            let col = t.text_dim;
             let mut mesh = egui::Mesh::default();
             for p in crate::pointcloud_fit::slice_in_view(&sl, lo, hi, 60_000) {
                 let c = to_s(p);
-                mesh.add_colored_rect(egui::Rect::from_center_size(c, egui::vec2(1.6, 1.6)), col);
+                mesh.add_colored_rect(egui::Rect::from_center_size(c, egui::vec2(2.2, 2.2)), col);
             }
             painter.add(egui::Shape::mesh(mesh));
         } else if let Some(b) = crate::pointcloud_fit::busy() {
