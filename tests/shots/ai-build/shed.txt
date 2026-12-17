@@ -1,0 +1,9 @@
+# AI build audit: open steel shed with a gable roof, applied, 3D view.
+size 1600x1000
+ai-demo scene:shed
+ai-apply
+run view.3d
+wait 2
+cam -14,-22,14 15,6,2.5
+frames 30
+shot shed.png

@@ -1,0 +1,9 @@
+# AI build audit: 5-storey office with a core and a flat roof, applied, 3D view.
+size 1600x1000
+ai-demo scene:office5
+ai-apply
+run view.3d
+wait 2
+cam -22,-30,34 15,10,8
+frames 30
+shot office5.png

@@ -1,0 +1,9 @@
+# AI build audit: two-storey house with a garage, applied, 3D view.
+size 1600x1000
+ai-demo scene:house_garage
+ai-apply
+run view.3d
+wait 2
+cam -10,-14,13 8,4,3
+frames 30
+shot house_garage.png
