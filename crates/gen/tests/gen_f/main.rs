@@ -5,6 +5,7 @@
 mod bridge_approach;
 mod dc;
 mod foundation;
+mod hosp_probe;
 mod keys;
 mod landscape;
 mod plant_outdoor;
