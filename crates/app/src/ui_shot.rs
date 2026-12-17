@@ -54,8 +54,8 @@
 //!   key delete        any egui key name in any case: delete, F5, arrowleft, a
 //!   seq DIR           numbered frames f00000.png... go to DIR (ai-wait, shots, drag ... 1)
 //!   shots N [EXTRA]   N frames into the sequence      ai-wait [MAXSEC [EVERYSEC]]  until the assistant settles
-//!   ai-apply [optional]  review and apply the plan of the assistant; `optional`: nothing to apply
-//!                     or a blocked plan is a note, not a failure     save FILE.ddc   write the project
+//!   ai-apply [optional] [as-is]  review and apply the plan of the assistant; `optional`: nothing to apply
+//!                     or a blocked plan is a note, not a failure; `as-is`: also apply a plan a limit cut short     save FILE.ddc   write the project
 //!   assert KIND [>=|<=]N   selected, walls, doors, windows, slabs, rooms, curtains; a miss exits non-zero
 //!   mark NAME  /  assert same|changed NAME  the model content against the mark  ·  assert no-dangling
 use crate::shell::EditorApp;
@@ -160,7 +160,7 @@ pub fn parse(text: &str) -> Result<Vec<Step>, String> {
             area_cat(&s.arg).map_err(|e| format!("line {}: {e}", s.line))?;
         }
         if verb == "ai-apply" {
-            apply_optional(&s.arg).map_err(|e| format!("line {}: {e}", s.line))?;
+            apply_args(&s.arg).map_err(|e| format!("line {}: {e}", s.line))?;
         }
         out.push(s);
     }
@@ -652,7 +652,7 @@ pub fn run(
                 }
             }
             "ai-apply" => {
-                let optional = apply_optional(&s.arg).map_err(|e| err(&e))?;
+                let (optional, as_is) = apply_args(&s.arg).map_err(|e| err(&e))?;
                 let skip = |why: &str| not_applied(optional, why).map_err(|e| err(&e));
                 let planned = crate::ai::session::with_session(|x| {
                     x.as_mut().map(|u| {
@@ -696,7 +696,11 @@ pub fn run(
                     app.run("ai.apply");
                     r.pass(&mut app, vec![], 20);
                 }
-                app.run("ai.apply");
+                if as_is {
+                    crate::ai::ui::apply_as_is(&mut app);
+                } else {
+                    app.run("ai.apply");
+                }
                 r.pass(&mut app, vec![], 20);
                 if app.ed.model.op_top().unwrap_or(0) == before {
                     return Err(err("the plan was not applied"));
@@ -824,13 +828,17 @@ pub fn run(
     Ok(out)
 }
 
-/// `ai-apply` takes no argument or `optional`.
-fn apply_optional(arg: &str) -> Result<bool, String> {
-    match arg {
-        "" => Ok(false),
-        "optional" => Ok(true),
-        _ => Err(format!("ai-apply [optional], not '{arg}'")),
+/// `ai-apply` takes `optional` and `as-is` in any order: (optional, as_is).
+fn apply_args(arg: &str) -> Result<(bool, bool), String> {
+    let mut r = (false, false);
+    for w in arg.split_whitespace() {
+        match w {
+            "optional" => r.0 = true,
+            "as-is" => r.1 = true,
+            _ => return Err(format!("ai-apply [optional] [as-is], not '{arg}'")),
+        }
     }
+    Ok(r)
 }
 
 /// Why the plan on the card cannot be applied however long the step waits.
@@ -1037,6 +1045,9 @@ shot a.png").unwrap_err().contains("line 1"));
 shot a.png").unwrap()[0].arg, "optional");
         assert!(parse("ai-apply maybe
 shot a.png").unwrap_err().contains("line 1"));
+        assert_eq!(apply_args("").unwrap(), (false, false));
+        assert_eq!(apply_args("as-is optional").unwrap(), (true, true));
+        assert!(apply_args("cut").is_err());
         assert!(not_applied(true, "the plan is blocked").is_ok());
         assert_eq!(not_applied(false, "the plan is blocked").unwrap_err(), "the plan is blocked");
         assert_eq!(nothing_to_apply(None), Some("the assistant has no plan to apply"));
