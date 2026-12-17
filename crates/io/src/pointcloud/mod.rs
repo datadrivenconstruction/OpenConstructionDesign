@@ -14,6 +14,7 @@ mod tests;
 mod tests_analysis;
 mod text;
 
+pub use las::MAX_POINTS;
 pub use octree::{Aabb, Octree, Selection};
 
 /// Points in local single precision around `origin` (scan coordinates can be 1e6 m large).
@@ -25,6 +26,8 @@ pub struct Cloud {
     pub rgb: Vec<[u8; 3]>,
     /// Intensity 0..=65535; empty when the file has none.
     pub intensity: Vec<u16>,
+    /// Points in the file when it held more than one cloud keeps (evenly thinned); 0: all read.
+    pub file_points: u64,
 }
 
 impl Cloud {

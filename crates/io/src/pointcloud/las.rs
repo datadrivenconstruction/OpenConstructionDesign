@@ -31,7 +31,22 @@ fn rgb_offset(fmt: u8) -> Option<usize> {
 
 const BASE_LEN: [usize; 11] = [20, 28, 26, 34, 57, 63, 30, 36, 38, 59, 67];
 
+/// Points kept from one file at most (about 1.4 GB in memory); a bigger file keeps every k-th point.
+pub const MAX_POINTS: u64 = 80_000_000;
+/// Real LASzip data packs 5-20 record bytes into one byte; a header claiming far more is damaged.
+const LAZ_MAX_RATIO: u64 = 4096;
+/// Records decoded per step: progress and cancel stay live, and memory stays small.
+const STEP: u64 = 65_536;
+
 pub(super) fn read(d: &[u8], prog: &mut dyn Progress) -> Result<Cloud, String> {
+    read_capped(d, prog, MAX_POINTS)
+}
+
+pub(super) fn read_capped(
+    d: &[u8],
+    prog: &mut dyn Progress,
+    max_points: u64,
+) -> Result<Cloud, String> {
     if d.len() < 227 || &d[..4] != b"LASF" {
         return Err("LAS: missing 'LASF' signature".into());
     }
@@ -54,76 +69,114 @@ pub(super) fn read(d: &[u8], prog: &mut dyn Progress) -> Result<Cloud, String> {
     if minor >= 4 && d.len() >= 255 && count == 0 {
         count = u64_at(d, 247);
     }
-    let scale = [f64_at(d, 131), f64_at(d, 139), f64_at(d, 147)];
-    let off = [f64_at(d, 155), f64_at(d, 163), f64_at(d, 171)];
     if data_at > d.len() || header_size > data_at {
         return Err("LAS: bad point data offset".into());
     }
-    let owned;
-    let pts: &[u8] = if compressed {
+    let stored = (d.len() - data_at) as u64;
+    if compressed {
+        if count > stored.saturating_mul(LAZ_MAX_RATIO) / rec_len as u64 {
+            return Err(format!(
+                "LAZ: the header claims {count} points, more than {stored} bytes of compressed data can hold; the file is damaged"
+            ));
+        }
+    } else {
+        count = count.min(stored / rec_len as u64);
+    }
+    let every = count.div_ceil(max_points.max(1)).max(1);
+    let mut b = Builder::with_capacity(count.div_ceil(every) as usize);
+    let mut recs = Records {
+        rec_len,
+        scale: [f64_at(d, 131), f64_at(d, 139), f64_at(d, 147)],
+        off: [f64_at(d, 155), f64_at(d, 163), f64_at(d, 171)],
+        rgb_at: rgb_offset(fmt),
+        every,
+        wide: None,
+    };
+    if compressed {
         let vlr = laz_vlr(d, header_size, n_vlr, data_at)?;
-        let mut out = vec![
-            0u8;
-            (count as usize)
-                .checked_mul(rec_len)
-                .ok_or("LAS: too many points")?
-        ];
         let mut src = std::io::Cursor::new(d);
         src.set_position(data_at as u64);
         let mut dec = laz::LasZipDecompressor::new(src, vlr).map_err(|e| format!("LAZ: {e}"))?;
-        // decode in slices so progress and cancel stay live on big files
-        let step = rec_len * 65536;
-        let mut at = 0;
-        while at < out.len() {
-            let end = (at + step).min(out.len());
-            dec.decompress_many(&mut out[at..end])
-                .map_err(|e| format!("LAZ: {e}"))?;
-            at = end;
-            if !prog.tick((at / rec_len) as u64 / 2, count) {
+        // decoded step by step into a small buffer, never the whole file at once
+        let mut buf = Vec::new();
+        let mut at = 0u64;
+        while at < count {
+            if !prog.tick(at, count) {
                 return Err(CANCELLED.into());
             }
+            let n = (count - at).min(STEP) as usize;
+            buf.resize(n * rec_len, 0);
+            dec.decompress_many(&mut buf)
+                .map_err(|e| format!("LAZ: point {at} of {count}: {e}"))?;
+            recs.add(&mut b, &buf, at);
+            at += n as u64;
         }
-        owned = out;
-        &owned
     } else {
-        let avail = (d.len() - data_at) / rec_len;
-        count = count.min(avail as u64);
-        &d[data_at..data_at + count as usize * rec_len]
-    };
-    let rgb_at = rgb_offset(fmt);
-    // 16-bit colors; files that only use 0..255 are kept as they are
-    let wide = rgb_at.is_some_and(|o| {
-        pts.chunks_exact(rec_len)
-            .take(4096)
-            .any(|r| u16_at(r, o) > 255 || u16_at(r, o + 2) > 255 || u16_at(r, o + 4) > 255)
-    });
-    let mut b = Builder::with_capacity(count as usize);
-    let base = if compressed { count / 2 } else { 0 };
-    let span = if compressed { count - base } else { count };
-    for (k, r) in pts.chunks_exact(rec_len).enumerate() {
-        if k % 65536 == 0 && !prog.tick(base + k as u64 * span / count.max(1), count) {
-            return Err(CANCELLED.into());
+        let pts = &d[data_at..data_at + count as usize * rec_len];
+        for (j, chunk) in pts.chunks(STEP as usize * rec_len).enumerate() {
+            let at = j as u64 * STEP;
+            if !prog.tick(at, count) {
+                return Err(CANCELLED.into());
+            }
+            recs.add(&mut b, chunk, at);
         }
-        let p = [
-            i32_at(r, 0) as f64 * scale[0] + off[0],
-            i32_at(r, 4) as f64 * scale[1] + off[1],
-            i32_at(r, 8) as f64 * scale[2] + off[2],
-        ];
-        let rgb = rgb_at.map(|o| {
-            let c = |j: usize| {
-                let v = u16_at(r, o + 2 * j);
-                if wide {
-                    (v >> 8) as u8
-                } else {
-                    v as u8
-                }
-            };
-            [c(0), c(1), c(2)]
-        });
-        b.push(p, rgb, Some(u16_at(r, 12)));
     }
     prog.tick(count, count);
-    Ok(b.finish())
+    let mut c = b.finish();
+    if every > 1 {
+        c.file_points = count;
+    }
+    Ok(c)
+}
+
+/// How the point records of one file turn into points.
+struct Records {
+    rec_len: usize,
+    scale: [f64; 3],
+    off: [f64; 3],
+    rgb_at: Option<usize>,
+    /// Every k-th record is kept.
+    every: u64,
+    /// 16-bit colors; files that only use 0..255 are kept as they are. Decided on the first records.
+    wide: Option<bool>,
+}
+
+impl Records {
+    /// Adds the kept records of `recs`, whose first record is number `first` in the file.
+    fn add(&mut self, b: &mut Builder, recs: &[u8], first: u64) {
+        let (rec_len, rgb_at) = (self.rec_len, self.rgb_at);
+        let wide = *self.wide.get_or_insert_with(|| {
+            rgb_at.is_some_and(|o| {
+                recs.chunks_exact(rec_len).take(4096).any(|r| {
+                    u16_at(r, o) > 255 || u16_at(r, o + 2) > 255 || u16_at(r, o + 4) > 255
+                })
+            })
+        });
+        let skip = (self.every - first % self.every) % self.every;
+        for r in recs
+            .chunks_exact(rec_len)
+            .skip(skip as usize)
+            .step_by(self.every as usize)
+        {
+            let p = [
+                i32_at(r, 0) as f64 * self.scale[0] + self.off[0],
+                i32_at(r, 4) as f64 * self.scale[1] + self.off[1],
+                i32_at(r, 8) as f64 * self.scale[2] + self.off[2],
+            ];
+            let rgb = rgb_at.map(|o| {
+                let c = |j: usize| {
+                    let v = u16_at(r, o + 2 * j);
+                    if wide {
+                        (v >> 8) as u8
+                    } else {
+                        v as u8
+                    }
+                };
+                [c(0), c(1), c(2)]
+            });
+            b.push(p, rgb, Some(u16_at(r, 12)));
+        }
+    }
 }
 
 /// The LASzip VLR (user "laszip encoded", record 22204).

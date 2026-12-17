@@ -827,6 +827,17 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
                             .tf("pointcloud.moved", &[("dx", &dx), ("dy", &dy)]),
                     );
                 }
+                if e.data.cloud.file_points > 0 {
+                    let lang = app.sh.cat.lang;
+                    let total = crate::jobs::count_text(lang, e.data.cloud.file_points);
+                    let max = crate::jobs::count_text(lang, ddc_io::pointcloud::MAX_POINTS);
+                    msg.push(' ');
+                    msg.push_str(
+                        &app.sh
+                            .cat
+                            .tf("pointcloud.thinned", &[("total", &total), ("max", &max)]),
+                    );
+                }
                 app.ed.status = Some(msg);
                 add(e);
                 app.pointcloud.job = None;
