@@ -50,12 +50,11 @@ pub(super) fn read(data: &[u8], pts: bool, prog: &mut dyn Progress) -> Result<Cl
             return Err(format!("line {}: expected x y z", n + 1));
         }
         let p = [vals[0], vals[1], vals[2]];
-        // 5 columns (x y z i class) keep the intensity; columns past the 7th are ignored
         let (inten, rgb) = match vals.len() {
             3 => (None, None),
-            4 | 5 => (Some(vals[3]), None),
-            6 => (None, vals.get(3..6)),
-            _ => (Some(vals[3]), vals.get(4..7)),
+            4 => (Some(vals[3]), None),
+            6 => (None, Some(&vals[3..6])),
+            _ => (Some(vals[3]), Some(&vals[4..7])),
         };
         let rgb = rgb.map(|c| [c8(c[0]), c8(c[1]), c8(c[2])]);
         b.push(p, rgb, inten.map(|i| intensity16(i, pts)));
