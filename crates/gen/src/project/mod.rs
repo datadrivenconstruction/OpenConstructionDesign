@@ -921,8 +921,6 @@ pub struct GFire {
     pub stair_heads: Vec<GStairHead>,
     /// Why a stair that runs on to the roof got no head, or its roof no opening.
     pub head_issues: Vec<String>,
-    /// Rooms whose heads are laid in their own axes, not the plate's: storey, room, turn.
-    pub room_turns: Vec<(usize, usize, f64)>,
 }
 
 /// The head of a stair that runs on to the roof: a rated enclosure on the roof round the top

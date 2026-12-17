@@ -195,8 +195,6 @@ struct Cell {
     hz: Hazard,
     /// The heads as placed: grid points in the room, moved clear of the columns.
     heads: Vec<P2>,
-    /// Turn of the axes the cell is laid in: the plate's, or the room's own.
-    turn: f64,
 }
 
 #[derive(Clone, Copy)]
@@ -348,6 +346,8 @@ fn sprinklers(p: &mut GProject) {
             turn,
         };
         z_rows[k] = pl.z_row;
+        let cols_l = local_columns(&st.layout.columns, turn);
+        let cols = &cols_l[..];
         let cells: Vec<Cell> = st
             .layout
             .rooms
@@ -358,23 +358,15 @@ fn sprinklers(p: &mut GProject) {
             })
             .map(|(i, r)| {
                 let hz = st.rooms.get(i).map_or(Hazard::class(super::fire_check::ORDINARY), |x| hazard_of(x.kind));
-                let lay = |t: f64| {
-                    let poly: Vec<P2> = r.polygon.iter().map(|q| spun(*q, -t)).collect();
-                    let cols = local_columns(&st.layout.columns, t);
-                    let (xs, ys) = grid_clear(&poly, &hz, &cols);
-                    let heads = ys
-                        .iter()
-                        .flat_map(|y| xs.iter().map(move |x| (*x, *y)))
-                        .filter(|q| placeable(&poly, *q))
-                        .filter_map(|q| clear_of_columns(&cols, q))
-                        .collect();
-                    Cell { room: i, poly, xs, ys, hz, heads, turn: t }
-                };
-                let c = lay(turn);
-                // a room the plate's axes leave bare, as a corridor round a core that does not
-                // turn, is laid in its own axes, or the world's
-                let own = plate_turn(&r.polygon);
-                if c.heads.is_empty() && (own - turn).abs() > 1e-6 { lay(own) } else { c }
+                let poly: Vec<P2> = r.polygon.iter().map(|q| local(*q)).collect();
+                let (xs, ys) = grid_clear(&poly, &hz, cols);
+                let heads = ys
+                    .iter()
+                    .flat_map(|y| xs.iter().map(move |x| (*x, *y)))
+                    .filter(|q| placeable(&poly, *q))
+                    .filter_map(|q| clear_of_columns(cols, q))
+                    .collect();
+                Cell { room: i, poly, xs, ys, hz, heads }
             })
             .collect();
         let need: usize = cells.iter().map(|c| c.heads.len()).sum();
@@ -384,7 +376,7 @@ fn sprinklers(p: &mut GProject) {
             for c in &cells {
                 p.fire.area += super::massing::ring_area(&c.poly);
                 let b = bbox(&c.poly);
-                let at = spun(((b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0), c.turn);
+                let at = spun(((b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0), turn);
                 p.fire.gaps.push(GFireGap { storey: k, room: c.room, at });
             }
             continue;
@@ -412,63 +404,13 @@ fn sprinklers(p: &mut GProject) {
         };
         // per riser: the x extent its main must reach
         let mut span: Vec<(f64, f64)> = lxs.iter().map(|x| (*x, *x)).collect();
-        let mut fixtures: Vec<(GFixture, usize, f64, f64)> = vec![];
+        let mut fixtures: Vec<(GFixture, usize, f64)> = vec![];
         let mut runs: Vec<(usize, GFireRun)> = vec![];
         // points where something joins the main: the riser feeds and the heads on it; a room
         // trunk keeps JOIN_GAP from them, so the main between two joints takes its fittings
         let mut joints: Vec<f64> = lxs.clone();
         joints.extend(cells.iter().flat_map(|c| c.heads.iter().filter(|q| (q.1 - main_y).abs() < 1e-6).map(|q| q.0)));
-        for c in cells.iter().filter(|c| (c.turn - turn).abs() > 1e-6) {
-            // a room in its own axes: its rows and trunk in them, a tee to the main in the plate's
-            let rp = Plan { q_head: c.hz.flow(), turn: c.turn, ..pl };
-            p.fire.room_turns.push((k, c.room, c.turn));
-            let ys: Vec<f64> = c.ys.iter().copied().filter(|y| c.heads.iter().any(|q| (q.1 - y).abs() < 1e-6)).collect();
-            let Some(x0) = c.heads.iter().map(|q| q.0).reduce(f64::min) else { continue };
-            let (lo, hi) = (ys.iter().copied().fold(f64::MAX, f64::min), ys.iter().copied().fold(f64::MIN, f64::max));
-            let world = [lo, hi].map(|y| spun((x0, y), c.turn));
-            let ends = world.map(local);
-            let e = usize::from((ends[1].1 - main_y).abs() < (ends[0].1 - main_y).abs());
-            let tee = ends[e];
-            let g = near(tee.0);
-            q_of[k][g] = q_of[k][g].max(c.hz.flow());
-            let room_heads = c.heads.len() as u32;
-            for y in &ys {
-                let mut pts: Vec<P2> = c.heads.iter().filter(|q| (q.1 - y).abs() < 1e-6).copied().collect();
-                pts.sort_by(|a, b| a.0.total_cmp(&b.0));
-                for q in &pts {
-                    fixtures.push((fixture(HEAD, "Pendent", *q), g, c.hz.flow(), c.turn));
-                }
-                let start = usize::from(pts[0].0 - x0 > 1e-6);
-                if start == 1 {
-                    pts.insert(0, (x0, *y));
-                }
-                let per = rule("fire.branch_heads") as usize;
-                let (mut a, m) = (0, pts.len());
-                while a + 1 < m {
-                    let b = (a + per).min(m - 1);
-                    let seg = (a..=b).map(|i| v3(pts[i].0, pts[i].1, rp.z_row)).collect();
-                    runs.push((g, rp.run(FireRun::Branch, k, seg, (m - a.max(start)) as u32)));
-                    a = b;
-                }
-            }
-            if hi - lo > 1e-6 {
-                runs.push((g, rp.run(FireRun::Branch, k, vec![v3(x0, lo, rp.z_row), v3(x0, hi, rp.z_row)], room_heads)));
-            }
-            if (tee.1 - main_y).abs() > 1e-6 {
-                let pts = vec![v3(tee.0, tee.1, pl.z_row), v3(tee.0, main_y, pl.z_row)];
-                let mut run = Plan { q_head: c.hz.flow(), ..pl }.run(FireRun::Branch, k, pts, room_heads);
-                // the tee starts exactly at the room's trunk end
-                if let Some(q) = run.run.points.first_mut() {
-                    *q = (world[e].0, world[e].1, q.2);
-                }
-                runs.push((g, run));
-            }
-            span[g].0 = span[g].0.min(tee.0);
-            span[g].1 = span[g].1.max(tee.0);
-            joints.push(tee.0);
-            heads_of[k][g] += room_heads;
-        }
-        for c in cells.iter().filter(|c| (c.turn - turn).abs() <= 1e-6) {
+        for c in &cells {
             let g = near(c.xs[0]);
             let pl = Plan { q_head: c.hz.flow(), ..pl };
             let on_main = |y: f64| (y - main_y).abs() < 1e-6;
@@ -499,7 +441,7 @@ fn sprinklers(p: &mut GProject) {
             let hi = rows.iter().map(|r| r.0).fold(main_y, f64::max);
             for (y, row) in &rows {
                 for q in row {
-                    fixtures.push((fixture(HEAD, "Pendent", *q), g, c.hz.flow(), turn));
+                    fixtures.push((fixture(HEAD, "Pendent", *q), g, c.hz.flow()));
                     if on_main(*y) {
                         span[g].0 = span[g].0.min(q.0);
                         span[g].1 = span[g].1.max(q.0);
@@ -556,24 +498,24 @@ fn sprinklers(p: &mut GProject) {
         }
         let first = p.storeys[k].layout.fixtures.len();
         let e = p.storeys[k].elevation;
-        for (i, (f, g, q, t)) in fixtures.iter().enumerate() {
+        for (i, (f, g, q)) in fixtures.iter().enumerate() {
             let fx = first + i;
             let mut f = f.clone();
             f.z = deflector;
             let at = v3(f.at.0, f.at.1, pl.z_row);
             let port = v3(f.at.0, f.at.1, e + f.z + inlet);
-            f.at = spun(f.at, *t);
-            f.rotation += *t;
+            f.at = spun(f.at, turn);
+            f.rotation += turn;
             p.storeys[k].layout.fixtures.push(f);
             p.fire.links.push(GFireLink { storey: k, fixture: fx, connector: "Inlet" });
             p.fire.heads += 1;
-            let pl = Plan { q_head: *q, turn: *t, ..pl };
+            let pl = Plan { q_head: *q, ..pl };
             built[k * xs.len() + *g].push(pl.run(FireRun::Drop, k, vec![at, port], 1));
         }
         for (g, r) in runs {
             built[k * xs.len() + g].push(r);
         }
-        measure(p, k, &cells);
+        measure(p, k, &cells, turn);
     }
     // risers and pumps per zone
     let mut holes = vec![];
@@ -698,14 +640,14 @@ pub(super) fn coverage_by(poly: &[P2], step: f64, hit_at: impl Fn(P2) -> bool) -
 
 /// Floor area of a storey's rooms and the part a placed head protects: a head protects the
 /// points within its class's wall distance along both plan axes.
-fn measure(p: &mut GProject, k: usize, cells: &[Cell]) {
+fn measure(p: &mut GProject, k: usize, cells: &[Cell], turn: f64) {
     for c in cells {
         let area = super::massing::ring_area(&c.poly);
         let (share, gap) = coverage_sq(&c.poly, &c.heads, &c.hz);
         p.fire.area += area;
         p.fire.covered += area * share;
         if let Some(at) = gap {
-            p.fire.gaps.push(GFireGap { storey: k, room: c.room, at: spun(at, c.turn) });
+            p.fire.gaps.push(GFireGap { storey: k, room: c.room, at: spun(at, turn) });
         }
     }
 }
