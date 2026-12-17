@@ -808,7 +808,16 @@ pub fn copy_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
         }
         by.push(p);
     }
-    add(c, a, cx, ModifyAct::Copy { by })
+    let up = by.iter().any(|v| v.2.abs() > 1e-9);
+    let top = |t: &str| c.ed.model.sql().query_row(&format!("SELECT COALESCE(max(id), 0) FROM {t}"), [], |r| r.get::<_, i64>(0)).unwrap_or(0);
+    let (walls, openings) = (top("wall"), top("opening"));
+    let mut done = add(c, a, cx, ModifyAct::Copy { by })?;
+    if up {
+        // a whole storey copied up brings its entrance and meets the roof: say so, do not guess
+        let notes = super::scene_cmd::copy_up_notes(&c.ed.model, walls, openings);
+        done.reply.text = super::scene_cmd::with_list(&done.reply.text, "lacks", &notes);
+    }
+    Ok(done)
 }
 
 pub fn rotate_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
