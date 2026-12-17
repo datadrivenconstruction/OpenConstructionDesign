@@ -1,0 +1,11 @@
+size 1366x900
+scale 1
+pc-demo levels dev
+run view.3d
+wait 3
+cam 5,-6,3.5 5,0,1.2
+frames 20
+shot dev_south.png
+cam -5,3,3.5 0,3,1.2
+frames 20
+shot dev_west.png
