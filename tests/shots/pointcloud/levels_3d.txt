@@ -1,13 +1,13 @@
 size 1366x900
 scale 1
-pc-demo levels
+pc-demo levels bare
 run view.3d
 wait 3
-cam 4,-9,7 4,3,2.9
+cam 4,-4,13 4,3,3
 frames 20
 shot level0.png
 pc-demo go1
 wait 3
-cam 4,-9,7 4,3,2.9
+cam 4,-4,13 4,3,3
 frames 20
 shot level1.png
