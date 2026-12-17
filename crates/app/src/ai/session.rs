@@ -1495,8 +1495,10 @@ impl Core {
         copied?;
         self.live_head = head;
         self.baseline = None;
-        let now = rows::marks(&self.ed);
-        self.sets.revalidate(&now);
+        if self.sets.wants_marks() {
+            let now = rows::marks(&self.ed);
+            self.sets.revalidate(&now);
+        }
         if !self.plan.items.is_empty() {
             self.ensure_baseline()?;
             match changes {
@@ -1592,10 +1594,11 @@ impl Core {
         self.baseline = None;
         self.clear_plan();
         self.published = false;
-        let marks = ddc_model::perf::span("worker.applied.marks");
-        let now = rows::marks(&self.ed);
-        self.sets.remark(&now);
-        drop(marks);
+        if self.sets.wants_marks() {
+            let _s = ddc_model::perf::span("worker.applied.marks");
+            let now = rows::marks(&self.ed);
+            self.sets.remark(&now);
+        }
     }
 
     fn next_msg(&mut self) -> Option<ToWorker> {
