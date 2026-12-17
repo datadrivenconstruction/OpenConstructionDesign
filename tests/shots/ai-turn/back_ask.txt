@@ -1,0 +1,10 @@
+# Back to before this step asks first: the question with the change count, Take back and Keep
+size 1400x900
+ai-demo build
+ai-apply optional
+frames 30
+ai-state tab-changed
+frames 30
+ai-state back-ask
+frames 30
+shot back_ask.png

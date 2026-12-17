@@ -1,0 +1,5 @@
+# a provider error in the middle of a turn: the chat keeps a Stopped line with the provider's reason
+size 1400x900
+ai-demo stopped
+frames 30
+shot stopped.png

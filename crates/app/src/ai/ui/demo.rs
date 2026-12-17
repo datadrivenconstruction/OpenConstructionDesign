@@ -234,9 +234,15 @@ fn seed_in(app: &mut EditorApp, which: &str) -> Result<(), String> {
             let e = ddc_ai::ProviderError::Auth;
             (p, vec![vec![Script::Err(e)]], ddc_ai::Mode::Propose)
         }
+        "stopped" => {
+            // the provider breaks the turn off with its own words: the talk keeps a Stopped line
+            let (p, _) = asking(app.sh.cat.lang.code(), true);
+            let e = ddc_ai::ProviderError::Blocked("http status 400: You have reached your specified API usage limits".into());
+            (p, vec![vec![Script::Err(e)]], ddc_ai::Mode::Propose)
+        }
         _ => {
             let (p, s, m) = turns(which)
-                .ok_or("ai-demo chat|read|build|steps|grow|ask|ask-long|stream|error|empty|view-crop|section-crop|restored")?;
+                .ok_or("ai-demo chat|read|build|steps|grow|ask|ask-long|stream|error|stopped|empty|view-crop|section-crop|restored")?;
             (p.to_string(), s, m)
         }
     };
@@ -398,6 +404,14 @@ pub fn state(app: &mut EditorApp, which: &str) -> Result<(), String> {
             });
         }
         "cost-edit" => {}
+        "tab-changed" => with(|st| {
+            if st.result.open() != Some(super::result_tabs::TabId::Changed) {
+                super::result_tabs::act(&mut st.result, app, super::result_tabs::Do::Toggle(super::result_tabs::TabId::Changed));
+            }
+        }),
+        "back-ask" => with(|st| {
+            super::result_tabs::act(&mut st.result, app, super::result_tabs::Do::Changed(super::result_changed::Do::AskBack));
+        }),
         "settings-simple" | "settings-local" => with(|st| {
             let mut p = super::connect::blank_profile("shot-simple".into(), "Shot".into());
             if which == "settings-simple" {
@@ -430,7 +444,7 @@ pub fn state(app: &mut EditorApp, which: &str) -> Result<(), String> {
                 st.chat_dirty = true;
             });
         }
-        _ => return Err("ai-state after-clean|after-error|after-remarks|meter|details|cost-settings|cost-edit|settings-simple|settings-local|settings-advanced".into()),
+        _ => return Err("ai-state after-clean|after-error|after-remarks|tab-changed|back-ask|meter|details|cost-settings|cost-edit|settings-simple|settings-local|settings-advanced".into()),
     }
     Ok(())
 }
