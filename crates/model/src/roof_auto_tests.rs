@@ -836,6 +836,23 @@ fn gable_end_of_the_upper_storey_fills_to_the_ridge_and_the_ground_floor_stays_f
     assert_eq!(f.m.wall_top_profile(ground_inner).unwrap(), None);
 }
 
+/// A garage roof against the upper storey of a house: its underside is at that storey's floor,
+/// so the upper wall along its edge stands beside it and keeps its full height.
+#[test]
+fn a_lower_roof_against_an_upper_storey_leaves_its_walls_whole() {
+    let mut f = fix();
+    let l1 = f.m.add_level("L1", 3.0).unwrap();
+    for (a, b) in [((10.0, 0.0), (16.0, 0.0)), ((16.0, 0.0), (16.0, 6.0)), ((16.0, 6.0), (10.0, 6.0))] {
+        f.wall(a, b, 3.0);
+    }
+    let upper = wall_on(&mut f, l1, (10.0, 0.0), (10.0, 8.0), 3.0);
+    // a flat roof as the assistant writes one: a level plane over the outline
+    let ring = vec![(10.0, 0.0), (16.0, 0.0), (16.0, 6.0), (10.0, 6.0)];
+    let kind = RoofKind::Arrow { ring, tail: (10.0, 0.0), head: (11.0, 0.0), rise: 0.0 };
+    f.m.add_roof(&RoofSpec { level: f.level, slab_type: f.stype, offset: 3.0 + T, overhang: 0.0, fascia: 0.0, kind }).unwrap();
+    assert_eq!(f.m.wall_top_profile(upper).unwrap(), None, "the upper wall is not under the garage roof");
+}
+
 #[test]
 fn wall_capped_down_to_its_base_keeps_the_least_height_and_the_trim() {
     let mut f = fix();
