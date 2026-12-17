@@ -15,7 +15,7 @@ use super::{
     slots, FireRun, GFire, GFireGap, GFireLink, GFireRun, GFireZone, GProject, ProjectSpec, RoomKind,
     SvcSys,
 };
-use crate::{GColumn, GFixture};
+use crate::{GColumn, GFixture, GLayout, WallRole};
 
 pub(super) type P2 = (f64, f64);
 
@@ -242,22 +242,37 @@ pub(super) fn plate_turn(slab: &[P2]) -> f64 {
     if n < 3 {
         return 0.0;
     }
+    edges_turn((0..n).map(|i| (slab[i], slab[(i + 1) % n], true)))
+}
+
+/// The turn of a storey's own plate, read from its outer walls: the slab of a storey whose
+/// plate turns against the one below is the union of both, square to neither.
+pub(super) fn storey_turn(l: &GLayout) -> f64 {
+    let ext: Vec<(P2, P2, bool)> =
+        l.walls.iter().filter(|w| w.role == WallRole::Exterior).map(|w| (w.a, w.b, w.bulge == 0.0)).collect();
+    if ext.is_empty() {
+        plate_turn(&l.slab)
+    } else {
+        edges_turn(ext.into_iter())
+    }
+}
+
+/// `plate_turn` over edges `(a, b, straight)`; an arc counts in the outline, never as square.
+fn edges_turn(edges: impl Iterator<Item = (P2, P2, bool)>) -> f64 {
     let q = std::f64::consts::FRAC_PI_2;
     let tol = rule("grid.ortho_tolerance").to_radians();
-    let edges: Vec<(f64, f64)> = (0..n)
-        .map(|i| {
-            let (a, b) = (slab[i], slab[(i + 1) % n]);
-            ((b.1 - a.1).atan2(b.0 - a.0).rem_euclid(q), (b.0 - a.0).hypot(b.1 - a.1))
-        })
+    let edges: Vec<(f64, f64, bool)> = edges
+        .map(|(a, b, straight)| ((b.1 - a.1).atan2(b.0 - a.0).rem_euclid(q), (b.0 - a.0).hypot(b.1 - a.1), straight))
         .collect();
     let total: f64 = edges.iter().map(|e| e.1).sum();
-    let Some(long) = edges.iter().max_by(|a, b| a.1.total_cmp(&b.1)) else { return 0.0 };
+    let Some(long) = edges.iter().filter(|e| e.2).max_by(|a, b| a.1.total_cmp(&b.1)) else { return 0.0 };
     let mut t = long.0;
     if t > q / 2.0 {
         t -= q;
     }
     let square: f64 = edges
         .iter()
+        .filter(|e| e.2)
         .filter(|e| {
             let d = (e.0 - t).rem_euclid(q);
             d.min(q - d) < tol
@@ -312,7 +327,7 @@ fn sprinklers(p: &mut GProject) {
         let ceiling = svc::ceiling(p, k);
         let st = &p.storeys[k];
         // a plate turned on its plot is laid in its own axes and spun back after
-        let turn = plate_turn(&st.layout.slab);
+        let turn = storey_turn(&st.layout);
         let local = |q: P2| spun(q, -turn);
         let lr: Vec<P2> = xs.iter().map(|x| local((*x, anchor.1))).collect();
         let lxs: Vec<f64> = lr.iter().map(|r| r.0).collect();

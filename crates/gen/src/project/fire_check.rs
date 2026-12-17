@@ -7,7 +7,7 @@
 //! standpipe with a landing valve on every storey within hose reach. Every number is a rule.
 
 use super::rules::{self, rule};
-use super::sprinkler::{bbox, coverage_by, grid_for, inside, local_columns, plate_turn, spun, P2, SAMPLES};
+use super::sprinkler::{bbox, coverage_by, grid_for, inside, local_columns, spun, storey_turn, P2, SAMPLES};
 use super::{svc, GProject, RoomKind};
 use crate::GColumn;
 
@@ -160,7 +160,7 @@ pub fn fire_check(p: &GProject) -> Vec<String> {
         for (k, st) in p.storeys.iter().enumerate() {
             heads_of_storey(p, k, &mut out);
             // a turned plate is checked in its own axes, where its grid is square
-            let turn = plate_turn(&st.layout.slab);
+            let turn = storey_turn(&st.layout);
             let boxes: Vec<[f64; 4]> = local_columns(&st.layout.columns, turn).iter().map(|c| column_box(c, svc::gap())).collect();
             for r in f.runs.iter().filter(|r| r.run.storey == k) {
                 for w in r.run.points.windows(2) {
@@ -210,7 +210,7 @@ fn heads_of_storey(p: &GProject, k: usize, out: &mut Vec<String>) {
     let st = &p.storeys[k];
     let ceiling = svc::ceiling(p, k);
     let heads: Vec<&crate::GFixture> = st.layout.fixtures.iter().filter(|x| x.family == HEAD).collect();
-    let turn = plate_turn(&st.layout.slab);
+    let turn = storey_turn(&st.layout);
     let cols = local_columns(&st.layout.columns, turn);
     for h in &heads {
         if h.z > ceiling + 1e-6 {

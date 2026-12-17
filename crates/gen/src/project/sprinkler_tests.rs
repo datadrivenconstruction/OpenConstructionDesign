@@ -44,3 +44,22 @@ fn a_plate_turn_is_read_from_its_edges() {
     assert_eq!(plate_turn(&oct), 0.0);
     assert_eq!(plate_turn(&[]), 0.0);
 }
+
+/// A storey whose plate turns against the one below takes its turn from its own outer walls,
+/// not from the slab that also covers the plate below; a storey without walls reads its slab.
+#[test]
+fn a_storey_turn_follows_its_own_walls() {
+    let rect = |a: f64| -> Vec<P2> { [(0.0, 0.0), (44.0, 0.0), (44.0, 32.0), (0.0, 32.0)].iter().map(|p| spun(*p, a)).collect() };
+    let mut l = crate::GLayout { slab: rect(0.07), ..Default::default() };
+    assert!((storey_turn(&l) - 0.07).abs() < 1e-9);
+    let own = rect(0.14);
+    for i in 0..4 {
+        let w = crate::GWall { a: own[i], b: own[(i + 1) % 4], role: crate::WallRole::Exterior, bulge: 0.0, fire: None };
+        l.walls.push(w);
+    }
+    l.walls.push(crate::GWall { a: (1.0, 1.0), b: (5.0, 3.0), role: crate::WallRole::Partition, bulge: 0.0, fire: None });
+    assert!((storey_turn(&l) - 0.14).abs() < 1e-9, "{}", storey_turn(&l));
+    // an arc wall counts in the outline but is never square
+    l.walls[0].bulge = 0.2;
+    assert_eq!(storey_turn(&l), 0.0);
+}
