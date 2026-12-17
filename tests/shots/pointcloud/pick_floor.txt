@@ -1,0 +1,11 @@
+size 1366x900
+scale 1
+pc-demo window pick
+run view.3d
+wait 3
+cam 4,3,2.4 4,3,0
+frames 20
+shot pick_armed.png
+tap 1000,450
+frames 20
+shot pick_done.png

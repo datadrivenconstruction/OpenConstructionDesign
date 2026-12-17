@@ -1,0 +1,6 @@
+size 1366x900
+scale 1
+pc-demo levels dev window
+view 4,3,70
+frames 40
+shot dev_plan.png

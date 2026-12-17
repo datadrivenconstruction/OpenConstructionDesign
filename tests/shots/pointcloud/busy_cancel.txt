@@ -1,0 +1,8 @@
+size 1366x900
+scale 1
+pc-demo window busy
+frames 3
+shot busy.png
+key escape
+frames 10
+shot cancelled.png
