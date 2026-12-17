@@ -44,9 +44,6 @@ const SOURCE_NOTE: &str = "source.txt";
 const RESCUE_WAIT: Duration = Duration::from_secs(14 * 24 * 3600);
 /// Crashed copies of one project kept in temp (the newest ones); older ones go with the sweep.
 const RESCUE_KEEP: usize = 3;
-/// A copies folder touched more recently than this is never judged abandoned by a rescue: its
-/// owner may not hold the lock yet.
-pub const RESCUE_MIN_AGE: Duration = Duration::from_secs(60);
 /// Name start of a draft given back to its project by [`rescue_drafts`].
 pub const RESCUED_PREFIX: &str = "ai-draft.rescued-";
 const ALIAS: &str = "ai_base";
@@ -484,19 +481,18 @@ fn same_file(a: &Path, b: &Path) -> bool {
 pub struct Rescued {
     pub file: PathBuf,
     pub elements: usize,
+    /// When the copy was last written (ms since the epoch): which of two drafts is the newer.
+    pub modified_ms: u64,
 }
 
 /// The work copies of sessions of `project` that ended without closing (a crash, an abort on
 /// a failed allocation, a killed process), each written as a whole model file into `into`
 /// (`ai-draft.rescued-<folder>.ddc`: the copy's log folded in, so it opens as a project);
 /// newest last. A copy holding no change is dropped; one that cannot be read stays for the sweep.
+///
+/// No age guard: the lock is taken right after the folder is made, before `work.db` and
+/// `base.db` exist, so a folder with both and a free lock is never one that is still starting.
 pub fn rescue_drafts(root: &Path, project: &Path, into: &Path) -> Vec<Rescued> {
-    rescue_drafts_aged(root, project, into, Duration::ZERO)
-}
-
-/// [`rescue_drafts`], leaving folders touched within `min_age` alone (a session that is only
-/// starting, its lock not yet held).
-pub fn rescue_drafts_aged(root: &Path, project: &Path, into: &Path, min_age: Duration) -> Vec<Rescued> {
     let Ok(dirs) = fs::read_dir(root) else {
         return vec![];
     };
@@ -511,10 +507,6 @@ pub fn rescue_drafts_aged(root: &Path, project: &Path, into: &Path, min_age: Dur
         if !source_of(&dir).is_some_and(|p| same_file(&p, project)) || !owner_gone(&lock) {
             continue;
         }
-        let touched = [&dir, &work].iter().filter_map(|p| fs::metadata(p).ok()).filter_map(|m| m.modified().ok()).max();
-        if touched.is_some_and(|t| t.elapsed().unwrap_or_default() < min_age) {
-            continue;
-        }
         let when = fs::metadata(&work).and_then(|m| crate::wtime::modified(&m)).unwrap_or(web_time::UNIX_EPOCH);
         let Ok(changed) = changed_elements(&work, &base) else {
             continue;
@@ -524,8 +516,9 @@ pub fn rescue_drafts_aged(root: &Path, project: &Path, into: &Path, min_age: Dur
             if Model::backup_file(&work, &file, &mut keep_going).is_err() {
                 continue;
             }
-            let _ = fs::write(count_note(&file), changed.to_string());
-            out.push((when, Rescued { file, elements: changed }));
+            let ms = ms_of(when);
+            let _ = fs::write(count_note(&file), format!("{changed} {ms}"));
+            out.push((when, Rescued { file, elements: changed, modified_ms: ms }));
         }
         // a file still held open (another process) keeps the folder: never give it back twice
         if fs::remove_dir_all(&dir).is_err() {
@@ -536,7 +529,11 @@ pub fn rescue_drafts_aged(root: &Path, project: &Path, into: &Path, min_age: Dur
     out.into_iter().map(|x| x.1).collect()
 }
 
-/// Beside a rescued file: how many elements it changes, for the draft that is found again.
+fn ms_of(t: web_time::SystemTime) -> u64 {
+    t.duration_since(web_time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64)
+}
+
+/// Beside a rescued file: "<elements> <work copy's last write, ms>"; how many elements it changes, for the draft that is found again.
 fn count_note(file: &Path) -> PathBuf {
     let mut n = file.as_os_str().to_owned();
     n.push(".n");
@@ -556,9 +553,12 @@ pub fn rescued_leftovers(into: &Path) -> Vec<Rescued> {
             continue;
         }
         let file = e.path();
-        let elements = fs::read_to_string(count_note(&file)).ok().and_then(|t| t.trim().parse().ok()).unwrap_or(1);
+        let note = fs::read_to_string(count_note(&file)).unwrap_or_default();
+        let mut parts = note.split_whitespace();
+        let elements = parts.next().and_then(|t| t.parse().ok()).unwrap_or(1);
         let when = e.metadata().and_then(|m| crate::wtime::modified(&m)).unwrap_or(web_time::UNIX_EPOCH);
-        out.push((when, Rescued { file, elements }));
+        let modified_ms = parts.next().and_then(|t| t.parse().ok()).unwrap_or_else(|| ms_of(when));
+        out.push((web_time::UNIX_EPOCH + Duration::from_millis(modified_ms), Rescued { file, elements, modified_ms }));
     }
     out.sort_by_key(|x| x.0);
     out.into_iter().map(|x| x.1).collect()
