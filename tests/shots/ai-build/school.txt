@@ -1,0 +1,9 @@
+# AI build audit: two-storey school with 12 classrooms, applied, 3D view.
+size 1600x1000
+ai-demo scene:school
+ai-apply
+run view.3d
+wait 2
+cam -20,-30,30 21,9,3.6
+frames 30
+shot school.png

@@ -234,6 +234,7 @@ fn seed_in(app: &mut EditorApp, which: &str) -> Result<(), String> {
             let e = ddc_ai::ProviderError::Auth;
             (p, vec![vec![Script::Err(e)]], ddc_ai::Mode::Propose)
         }
+        n if n.starts_with("scene:") => scene(&n["scene:".len()..])?,
         _ => {
             let (p, s, m) = turns(which)
                 .ok_or("ai-demo chat|read|build|steps|grow|ask|ask-long|stream|error|empty|view-crop|section-crop|restored")?;
@@ -250,6 +251,19 @@ fn seed_in(app: &mut EditorApp, which: &str) -> Result<(), String> {
     };
     // `grow` runs on while the script takes frames (`ai-wait` with a `seq`)
     start(app, which, prompt, provider, mode, grow)
+}
+
+/// `scene:NAME`: a building of `demo_buildings.json` as a model writes it, every call in one turn.
+fn scene(name: &str) -> Result<(String, Vec<Vec<Script>>, ddc_ai::Mode), String> {
+    let all: serde_json::Value = serde_json::from_str(include_str!("demo_buildings.json")).map_err(|e| e.to_string())?;
+    let s = all.get(name).ok_or_else(|| format!("ai-demo scene:NAME: no scene {name:?}"))?;
+    let mut script: Vec<Vec<Script>> = vec![];
+    for c in s["turns"].as_array().into_iter().flatten().filter_map(|t| t.as_array()).flatten() {
+        let name = c[0].as_str().unwrap_or_default().to_string();
+        script.push(vec![Script::Tool { name, args: c[1].clone() }]);
+    }
+    script.push(vec![Script::Text("Drafted the building as asked. Check it in the preview, then **Apply**.".into())]);
+    Ok((s["prompt"].as_str().unwrap_or_default().to_string(), script, ddc_ai::Mode::Propose))
 }
 
 /// A project near its money limit (`cost-warn`: the meter turns to a warning), or at it
