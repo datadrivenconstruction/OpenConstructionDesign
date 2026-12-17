@@ -29,8 +29,9 @@ use super::{
     Viewport,
 };
 
-/// Model schedules a set carries, in sheet order.
-pub const SCHEDULES: [&str; 5] = ["rooms", "doors", "windows", "areas", "finishes"];
+/// Model schedules a set carries, in sheet order; curtain walls are the glazing that has no
+/// window row.
+pub const SCHEDULES: [&str; 6] = ["rooms", "doors", "windows", "curtains", "areas", "finishes"];
 /// Paper sizes tried when none is given, smallest first (all landscape).
 const PAPERS: [&str; 4] = ["A3", "A2", "A1", "A0"];
 /// Scales tried when none is given, finest first.

@@ -346,12 +346,23 @@ pub fn schedule_table(ed: &Editor, key: &str) -> Option<io::Table> {
                 r.vals
                     .iter()
                     .zip(&tb.cols)
-                    .map(|(v, k)| schedule::fmt(v, k.kind, u))
+                    .map(|(v, k)| printed_cell(v, k.kind, u))
                     .collect()
             })
             .collect(),
         swatches: vec![],
     })
+}
+
+/// A cell as a printed schedule shows it: metric lengths to the whole millimetre, as walls and
+/// openings come, so a computed perimeter does not print as 42,087.478.
+pub fn printed_cell(v: &schedule::Val, k: schedule::Kind, u: Units) -> String {
+    match v {
+        schedule::Val::N(x) if k == schedule::Kind::Len && u == Units::Metric && x.is_finite() => {
+            schedule::fmt(&schedule::Val::N((x * 1000.0).round() / 1000.0), k, u)
+        }
+        _ => schedule::fmt(v, k, u),
+    }
 }
 
 fn with_ctx<R>(
@@ -3087,6 +3098,18 @@ pub(crate) fn build_demo(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// #74: a computed room perimeter prints to the millimetre, like the wall lengths beside it.
+    #[test]
+    fn printed_lengths_are_whole_millimetres() {
+        use schedule::{Kind, Val};
+        let p = printed_cell(&Val::N(42.087478), Kind::Len, Units::Metric);
+        assert_eq!(p, schedule::fmt(&Val::N(42.087), Kind::Len, Units::Metric));
+        assert!(!p.contains("478"), "{p}");
+        assert_eq!(printed_cell(&Val::N(21.14), Kind::Len, Units::Metric), schedule::fmt(&Val::N(21.14), Kind::Len, Units::Metric));
+        let area = Val::N(12.3456);
+        assert_eq!(printed_cell(&area, Kind::Area, Units::Metric), schedule::fmt(&area, Kind::Area, Units::Metric));
+    }
 
     fn placed(kind: PlacedKind, rect: [f64; 4]) -> io::Placed {
         io::Placed {
