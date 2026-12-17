@@ -1847,9 +1847,9 @@ fn same_content_reads_every_table_but_the_logs() {
     assert!(seen.len() >= 3 && seen.contains(&"value_src".to_string()), "{seen:?}");
 }
 
-/// A folder a second instance has only just made is not judged abandoned by a rescue.
+/// A crash followed by an immediate reopen offers the draft: no age guard holds it back.
 #[test]
-fn a_young_copies_folder_is_not_rescued() {
+fn a_just_crashed_copies_folder_is_rescued_at_once() {
     let c = copies("crash-young");
     let (home, project) = project_home("crash-young");
     let mut live = Model::open(project.to_str().unwrap()).unwrap();
@@ -1863,9 +1863,7 @@ fn a_young_copies_folder_is_not_rescued() {
     let (dir, into) = (c.dir.clone(), home.join("project.options"));
     let root = dir.parent().unwrap().to_path_buf();
     std::mem::forget(c);
-    let young = rescue_drafts_aged(&root, &project, &into, Duration::from_secs(3600));
-    assert!(young.is_empty() && dir.join("work.db").is_file(), "too young: {young:?}");
-    let got = rescue_drafts_aged(&root, &project, &into, Duration::ZERO);
+    let got = rescue_drafts(&root, &project, &into);
     assert_eq!(got.len(), 1, "{got:?}");
     assert_eq!(rescued_leftovers(&into), got, "a file nobody took over is found again, with its count");
     forget_rescued(&got[0].file);
