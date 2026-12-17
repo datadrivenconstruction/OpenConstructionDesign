@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! The dark interior behind the corridor. The programme that found no facade takes deep rooms
-//! there, each cut by its asked area off the end of a slab that touches the corridor; the
-//! rest becomes rooms of the asked programme in sensible sizes, and stays storage only up to
-//! the leftover share.
+//! The dark interior behind the corridor. The rooms that need no window and found no facade
+//! (a lobby, a hall) take deep rooms there, each cut by its asked area off the end of a slab
+//! that touches the corridor; the rest of the interior stays storage.
 
 use super::{footprint, public, rings, rule, to_p, to_v, Frame, Region, RoomKind, RoomReq, Unit, P};
 
@@ -14,28 +13,6 @@ pub(super) struct Hold {
     pub area: f64,
     pub fit: usize,
     pub fit_area: f64,
-}
-
-pub(super) struct Plan<'a> {
-    pub dirs: &'a [P],
-    /// The kind the leftover becomes: the programme's largest, or none (storage stays).
-    pub lead: Option<RoomKind>,
-    /// Storage the floor may keep, m2.
-    pub budget: f64,
-    pub name: &'a dyn Fn(RoomKind) -> String,
-}
-
-/// The kind of the largest work or sales room the programme asks for.
-pub(super) fn lead_kind(rooms: &[RoomReq]) -> Option<RoomKind> {
-    use RoomKind::{Gym, Meeting, Office, Retail, Staff, Workshop};
-    let mut best: Option<(RoomKind, f64)> = None;
-    for r in rooms.iter().filter(|r| matches!(r.kind, Office | Retail | Workshop | Meeting | Staff | Gym)) {
-        let total: f64 = rooms.iter().filter(|x| x.kind == r.kind).map(|x| x.area * f64::from(x.count.max(1))).sum();
-        if !best.is_some_and(|b| total <= b.1) {
-            best = Some((r.kind, total));
-        }
-    }
-    best.map(|b| b.0)
 }
 
 fn area_of(rs: &[Region]) -> f64 {
@@ -127,35 +104,9 @@ fn take(pieces: &mut Vec<Region>, area: f64, dirs: &[P], w: f64) -> Option<Vec<R
     Some(room)
 }
 
-/// `r` cut into rooms of about `per` m2, deep enough that none is narrower than `w`.
-fn carve(r: Region, dirs: &[P], per: f64, w: f64) -> Vec<Region> {
-    let min = w * w;
-    let (_, x0, x1) = axis(&r, dirs, false);
-    let per = per.max(w * footprint::region_area(&r) / (x1 - x0).max(1e-6));
-    let mut out = vec![];
-    let mut rest = vec![r];
-    while let Some(r) = rest.pop() {
-        let a = footprint::region_area(&r);
-        if a < per * 1.5 {
-            out.push(r);
-            continue;
-        }
-        let (f, x0, x1) = axis(&r, dirs, false);
-        let (lo, hi) = cut(&r, &f, x0, x1, per);
-        let lo_a = area_of(&lo);
-        if lo.is_empty() || hi.is_empty() || lo_a < min || a - lo_a < min {
-            out.push(r);
-            continue;
-        }
-        out.extend(lo);
-        rest.extend(hi);
-    }
-    out
-}
-
-/// The rooms of the interior pieces: the spilled programme first, largest first, then the
-/// leftover. Err when a spilled room finds no piece.
-pub(super) fn rooms(mut pieces: Vec<Region>, spill: &[RoomReq], p: &Plan) -> Result<Vec<(Region, Unit)>, Hold> {
+/// The rooms of the interior pieces: the spilled rooms first, largest first, the rest storage.
+/// Err when a spilled room finds no piece.
+pub(super) fn rooms(mut pieces: Vec<Region>, spill: &[RoomReq], dirs: &[P], name: &dyn Fn(RoomKind) -> String) -> Result<Vec<(Region, Unit)>, Hold> {
     let w = rule("room.interior_width");
     let total = area_of(&pieces);
     let mut out = vec![];
@@ -163,7 +114,7 @@ pub(super) fn rooms(mut pieces: Vec<Region>, spill: &[RoomReq], p: &Plan) -> Res
     order.sort_by(|a, b| b.area.total_cmp(&a.area));
     let (mut fit, mut fit_area, mut failed) = (0usize, 0.0, false);
     for r in order {
-        match take(&mut pieces, r.area, p.dirs, w) {
+        match take(&mut pieces, r.area, dirs, w) {
             Some(rs) => {
                 out.extend(rs.into_iter().map(|x| (x, public(r.kind, r.name.clone(), Some(r.area)))));
                 fit += 1;
@@ -175,27 +126,6 @@ pub(super) fn rooms(mut pieces: Vec<Region>, spill: &[RoomReq], p: &Plan) -> Res
     if failed {
         return Err(Hold { area: total, fit, fit_area });
     }
-    // the smallest pieces stay storage while the share lasts; the others become the programme
-    let areas: Vec<f64> = pieces.iter().map(footprint::region_area).collect();
-    let mut by_size: Vec<usize> = (0..pieces.len()).collect();
-    by_size.sort_by(|&a, &b| areas[a].total_cmp(&areas[b]));
-    let mut left = p.budget;
-    let mut store = vec![false; pieces.len()];
-    for i in by_size {
-        if p.lead.is_none() || areas[i] <= left || areas[i] < w * w {
-            store[i] = true;
-            left = (left - areas[i]).max(0.0);
-        }
-    }
-    for (i, r) in pieces.into_iter().enumerate() {
-        match p.lead {
-            Some(kind) if !store[i] => {
-                for x in carve(r, p.dirs, rule("room.interior_area"), w) {
-                    out.push((x, public(kind, (p.name)(kind), None)));
-                }
-            }
-            _ => out.push((r, public(RoomKind::Storage, (p.name)(RoomKind::Storage), None))),
-        }
-    }
+    out.extend(pieces.into_iter().map(|r| (r, public(RoomKind::Storage, name(RoomKind::Storage), None))));
     Ok(out)
 }

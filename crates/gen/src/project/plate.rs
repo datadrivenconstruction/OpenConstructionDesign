@@ -754,9 +754,10 @@ impl Left {
             return infeasible(format!(
                 "floor {}: {} rooms or apartments of the program do not fit along {:.1} m of \
                  facade (first left: {}; the room bands hold {:.0} m2, {:.0} m2 laid out): \
-                 this floor holds {} of the {} asked, so keep at most {} on it, or give about \
-                 {:.0} m of facade (enlarge the footprint), or add floors",
-                self.floor, self.left, self.facade, self.first, self.bands, self.used, fit, self.asked, fit, need
+                 this floor holds {} of the {} asked ({:.0} m2 of {:.0} m2), so keep at most {} on it, \
+                 or give about {:.0} m of facade (enlarge the footprint), or add floors",
+                self.floor, self.left, self.facade, self.first, self.bands, self.used, fit, self.asked,
+                (self.asked_area - self.left_area).max(0.0), self.asked_area, fit, need
             ));
         };
         let held = fit + h.fit;
@@ -1291,8 +1292,8 @@ fn plan_floor_with(
         let facade: f64 = rbs.iter().map(|r| r.perimeter).sum();
         let rooms: Vec<RoomReq> = queue.iter().filter_map(|i| if let Item::Room(r) = i { Some(r.clone()) } else { None }).collect();
         let left = Left { floor: k + 1, left, asked, asked_area, facade, bands, used, left_area, first, rooms };
-        // rooms only: the interior behind the corridor may take them
-        if !spill || left.rooms.len() != queue.len() {
+        // rooms that need no window: the interior behind the corridor may take them
+        if !spill || left.rooms.len() != queue.len() || left.rooms.iter().any(|r| r.kind.habitable()) {
             return Err(left.refusal(None));
         }
         return Ok((pl.plan, Some(left)));
@@ -1944,17 +1945,77 @@ fn storey(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &mut u
             r = storey_with(sh, k, region, slab.clone(), next_apt, tight, turn, false).map_err(|_| e);
         }
     }
-    // last resort: what the facade cannot take goes to deep rooms in the interior
-    if let Err(e) = r {
-        if sh.spec.traits.flats || !e.to_string().contains("do not fit along") {
-            return Err(e);
-        }
+    // a core seated in a band, or an apartment plan, keeps its band depth
+    let spec = sh.spec;
+    let free = !spec.traits.flats && !sh.core.filter(|_| spec.has_stair()).is_some_and(|c| c.band.is_some() || c.end.is_some());
+    let deeper: Vec<f64> = if free {
+        let max = rule("room.deep_max");
+        let core = sh.core.filter(|_| spec.has_stair());
+        (1..=4)
+            .map(|i| sh.d + 1.5 * f64::from(i))
+            .take_while(|&d2| {
+                d2 <= max + 1e-9 && !core.is_some_and(|c| !fits(&c.f, c.w, c.d, &offset::inset(region, d2 + spec.corridor)))
+            })
+            .collect()
+    } else {
+        vec![]
+    };
+    let at = |d2: f64, spill: bool, next_apt: &mut u32| {
         *next_apt = first;
-        return storey_with(sh, k, region, slab, next_apt, 0, 0, true).map_err(|e2| {
-            if e2.to_string().contains("do not fit along") { e2 } else { e }
-        });
+        let sh2 = Shared { spec, core: sh.core, d: d2, df: sh.df.min(d2), win: sh.win, dirs: sh.dirs.clone() };
+        storey_with(&sh2, k, region, slab.clone(), next_apt, 0, 0, spill)
+    };
+    match r {
+        // what the facade cannot take: the rooms that need no window go inside, the rest
+        // gets deeper room bands
+        Err(e) if !spec.traits.flats && e.to_string().contains("do not fit along") => {
+            let spilled = at(sh.d, true, next_apt);
+            let spilled = match spilled {
+                Ok(s) => return Ok(s),
+                Err(e2) => e2,
+            };
+            for d2 in deeper {
+                for spill in [false, true] {
+                    if let Ok(s) = at(d2, spill, next_apt) {
+                        return Ok(s);
+                    }
+                }
+            }
+            Err(if spilled.to_string().contains("do not fit along") { spilled } else { e })
+        }
+        // storage beyond the leftover share: deeper room bands take the plate instead
+        Ok(s) => {
+            let (store, share) = (storage_area(&s), rule("goal.leftover") * footprint::region_area(region));
+            if store <= share {
+                return Ok(s);
+            }
+            let mut best: Option<(PStorey, f64)> = None;
+            for d2 in deeper {
+                if let Ok(t) = at(d2, false, next_apt) {
+                    let a = storage_area(&t);
+                    if a <= share {
+                        return Ok(t);
+                    }
+                    if !best.as_ref().is_some_and(|b| b.1 <= a) {
+                        best = Some((t, a));
+                    }
+                }
+            }
+            Ok(best.filter(|b| b.1 < store - 1.0).map_or(s, |b| b.0))
+        }
+        r => r,
     }
-    r
+}
+
+/// Area of the storage the builder made of leftover plate, m2.
+fn storage_area(s: &PStorey) -> f64 {
+    s.layout
+        .rooms
+        .iter()
+        .zip(&s.rooms)
+        .filter(|(_, pr)| pr.kind == RoomKind::Storage && pr.asked.is_none())
+        .map(|(r, _)| footprint::signed_area(&r.polygon).abs())
+        .sum()
 }
 
 thread_local! {
@@ -2030,18 +2091,10 @@ fn storey_with(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &
             }
         }
     }
-    // the program the facade could not take, then the leftover as the asked programme; storage
-    // stays up to the leftover share of the floor
+    // the rooms the facade could not take and that need no window go inside; the rest is storage
     let name = |kind: RoomKind| names::kind_name(kind, spec.lang).to_string();
-    let lead = if spec.traits.flats { None } else { interior::lead_kind(&spec.storey_rooms(k)) };
-    let ip = interior::Plan {
-        dirs: &sh.dirs,
-        lead,
-        budget: rule("goal.leftover") * footprint::region_area(region),
-        name: &name,
-    };
     let spilled = left.as_ref().map(|l| l.rooms.as_slice()).unwrap_or_default();
-    match interior::rooms(pieces, spilled, &ip) {
+    match interior::rooms(pieces, spilled, &sh.dirs, &name) {
         Ok(cells) => {
             for (r, unit) in cells {
                 let u = plan.add(unit);
