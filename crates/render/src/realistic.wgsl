@@ -276,8 +276,8 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
 }
 
 // Glass of the realistic style on the accumulation path: the shared pane in linear light plus the
-// sun's mirror image as a tight microfacet lobe, which may rise far above white and so feeds the
-// bloom. The glint is divided by the pane's coverage: blending scales it back.
+// sun's mirror image, a GGX lobe as wide as the sun's disc and not capped like `ggx_sun`, so it
+// rises far above white and feeds the bloom. Divided by the pane's coverage: blending scales it back.
 @fragment
 fn fs_glass_real(i: VOut) -> @location(0) vec4<f32> {
     let g = glass_pane(i, true);
@@ -285,7 +285,15 @@ fn fs_glass_real(i: VOut) -> @location(0) vec4<f32> {
     let v = normalize(u.eye.xyz - i.world);
     if (dot(n, v) < 0.0) { n = -n; }
     let l = normalize(-u.light_dir.xyz);
-    let lit = max(dot(n, l), 0.0) * sun_light(i.world, n);
-    let glint = u.sun.xyz * ggx_sun(n, v, l, normalize(l + v), 0.05, vec3<f32>(0.04)) * lit * u.tone.x;
+    let h = normalize(l + v);
+    let a = clamp(u.post.w * 4.0 + 0.004, 0.012, 0.35);
+    let a2 = a * a;
+    let nh = clamp(dot(n, h), 0.0, 1.0);
+    let dd = nh * nh * (a2 - 1.0) + 1.0;
+    let f = 0.04 + 0.96 * pow(1.0 - clamp(dot(v, h), 0.0, 1.0), 5.0);
+    // D F / (4 n.v): the n.l of the irradiance cancels the visibility's
+    let spec = a2 / (3.14159265 * dd * dd) * f / (4.0 * max(dot(n, v), 0.05));
+    let lit = sun_light(i.world, n) * smoothstep(0.0, 0.08, dot(n, l));
+    let glint = u.sun.xyz * min(spec, 4000.0) * lit * u.tone.x;
     return vec4<f32>(g.rgb + glint / max(g.a, 0.05), g.a);
 }
