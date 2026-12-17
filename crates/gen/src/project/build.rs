@@ -1655,7 +1655,16 @@ pub fn build_project(spec: &ProjectSpec) -> Result<GProject, GenError> {
         shed += 1;
         r = run(&s);
     }
-    let mut p = r?;
+    // a plate refused for any reason names the footprint its core needs when it is the core's
+    let mut p = match r {
+        Err(GenError::Infeasible(m)) if spec.plate.is_some() => {
+            return Err(match super::rules::scoped(&spec.rules, || super::plate::core_need(spec)).filter(|n| n.scale > 1.0) {
+                Some(n) => infeasible(format!("{m}; the {:.1} x {:.1} m core needs a footprint of at least {:.1} x {:.1} m", n.w, n.d, n.plate.0, n.plate.1)),
+                None => GenError::Infeasible(m),
+            })
+        }
+        r => r?,
+    };
     if shed > 0 {
         p.metrics.push(("apartments_shed", f64::from(shed)));
     }

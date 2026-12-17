@@ -257,8 +257,10 @@ pub(super) struct CoreNeed {
 
 /// Most growth of the footprint the core need is searched to.
 const NEED_GROW_MAX: f64 = 4.0;
+/// Growth step of the footprint before the core need is narrowed down.
+const NEED_GROW_STEP: f64 = 1.15;
 /// The plate size of the core need is found to this length, m.
-const NEED_TOL: f64 = 0.05;
+const NEED_TOL: f64 = 0.1;
 
 /// The core of `spec`'s whole bank and the plate it needs; `None` without a plate or a stair,
 /// or when no growth up to `NEED_GROW_MAX` holds it.
@@ -285,10 +287,13 @@ pub(super) fn core_need(spec: &ProjectSpec) -> Option<CoreNeed> {
     let scale = if holds(1.0) {
         1.0
     } else {
-        if !holds(NEED_GROW_MAX) {
-            return None;
+        let (mut lo, mut hi) = (1.0, NEED_GROW_STEP);
+        while !holds(hi) {
+            if hi >= NEED_GROW_MAX {
+                return None;
+            }
+            (lo, hi) = (hi, (hi * NEED_GROW_STEP).min(NEED_GROW_MAX));
         }
-        let (mut lo, mut hi) = (1.0, NEED_GROW_MAX);
         while (hi - lo) * bw.max(bd) > NEED_TOL {
             let mid = (lo + hi) / 2.0;
             if holds(mid) {
@@ -2623,13 +2628,9 @@ pub(super) fn build(spec: &ProjectSpec) -> Result<GProject, GenError> {
                 } else {
                     ""
                 };
-                let grown = match core_need(spec) {
-                    Some(n) if n.scale > 1.0 => format!(" (a footprint of at least {:.1} x {:.1} m)", n.plate.0, n.plate.1),
-                    _ => String::new(),
-                };
                 return Err(infeasible(format!(
                     "the core ({:.1} x {:.1} m) fits no floor's interior: with per-floor turns, set-backs or \
-                     offsets the plate needs at least {:.1} m across inside its room bands on every floor{grown}{compact}",
+                     offsets the plate needs at least {:.1} m across inside its room bands on every floor{compact}",
                     probe.w,
                     probe.d,
                     probe.w.max(probe.d) + 2.0 * (d + c)
