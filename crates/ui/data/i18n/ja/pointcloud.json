@@ -79,5 +79,6 @@
  "pointcloud.ai_undo": "アシスタントの変更を元に戻す",
  "pointcloud.ai_undo_tip": "アシスタントによる点群の最後の変更の前の配置、表示、色、偏差に戻します。",
  "pointcloud.ai_undone": "アシスタントによる点群の最後の変更を元に戻しました。",
- "pointcloud.plan_busy": "{what}: {pct} %（点群ウィンドウでキャンセル）"
+ "pointcloud.plan_busy": "{what}: {pct} %（点群ウィンドウでキャンセル）",
+ "pointcloud.thinned": "このファイルには {total} 点あり、1 つの点群が保持できる上限（{max}）を超えています。スキャン全体から均等に間引いた点を保持します。"
 }
