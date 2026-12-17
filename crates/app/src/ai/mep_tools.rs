@@ -177,9 +177,23 @@ fn route_targets(
         return listed(list.unwrap_or(&vec![]), &[]);
     }
     let room = a["room"].as_str();
-    let fit = m
-        .mep_route_targets(level, req.kind, room, &req.from, &req.name)
-        .map_err(|e| e.to_string())?;
+    let one = |room: Option<&str>| m.mep_route_targets(level, req.kind, room, &req.from, &req.name).map_err(|e| e.to_string());
+    // several rooms come comma-separated; a name that itself holds a comma is tried whole first
+    let fit = match (one(room), room) {
+        (Ok(fit), _) => fit,
+        (Err(e), Some(r)) if r.contains([',', ';']) => {
+            let mut all: Vec<(i64, String)> = vec![];
+            for part in r.split([',', ';']).map(str::trim).filter(|p| !p.is_empty()) {
+                for t in one(Some(part)).map_err(|_| e.clone())? {
+                    if !all.contains(&t) {
+                        all.push(t);
+                    }
+                }
+            }
+            all
+        }
+        (Err(e), _) => return Err(e),
+    };
     match list {
         None => Ok(fit),
         Some(l) => listed(l, &fit),
@@ -249,15 +263,38 @@ fn added(c: &mut Core, a: &J, title: String, op: MepOp, cx: &CallCx<'_>) -> Resu
     Ok(json!({"item": r.0, "changes": {"created": r.1 .0, "changed": r.1 .1, "deleted": r.1 .2}}))
 }
 
+const PLACE_FORM: &str = "give one of items (points), fill (an even grid in rooms: sprinklers, lights, diffusers) or furnish (furniture by room use)";
+
 fn place_fixtures(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
-    let items = a["items"].as_array().ok_or("items must be a list")?;
-    if items.is_empty() || items.len() > MAX_FIXTURES {
-        return Err(format!("items: 1 to {MAX_FIXTURES}"));
-    }
     let dl = level_of(c, a)?;
+    let known = super::fam_find::known(&c.ed.model, crate::complib::user_dir().as_deref());
+    let given = ["items", "fill", "furnish"].into_iter().filter(|k| !a[*k].is_null()).collect::<Vec<_>>();
+    let (generated, rooms) = match given.as_slice() {
+        ["items"] => (None, vec![]),
+        ["fill"] => {
+            let (v, n) = super::furnish_tool::fill(&c.ed.model, &known, dl, &a["fill"])?;
+            (Some(v), n)
+        }
+        ["furnish"] => {
+            let (v, n) = super::furnish_tool::furnish(&c.ed.model, &known, dl, &a["furnish"])?;
+            (Some(v), n)
+        }
+        _ => return Err(CmdError::wire(ErrorCode::InvalidArgs, PLACE_FORM)),
+    };
+    let rooms_json: Vec<J> = rooms.iter().map(super::furnish_tool::RoomNote::json).collect();
+    let items: &[J] = match &generated {
+        Some(v) if v.is_empty() => {
+            return Err(CmdError::wire(ErrorCode::NoEffect, format!("nothing fits: {}", J::from(rooms_json))));
+        }
+        Some(v) => v,
+        None => a["items"].as_array().ok_or("items must be a list")?,
+    };
+    if items.is_empty() || items.len() > MAX_FIXTURES {
+        let more = if generated.is_some() { "; name fewer rooms per call" } else { "" };
+        return Err(format!("items: 1 to {MAX_FIXTURES}, here {}{more}", items.len()));
+    }
     let mut specs = vec![];
     let mut unhosted: Vec<String> = vec![];
-    let known = super::fam_find::known(&c.ed.model, crate::complib::user_dir().as_deref());
     for o in items {
         let (family, ty) = fixture_type(&known, o)?;
         let at = o["at"].as_array().ok_or("at must be [x, y] or [x, y, z]")?;
@@ -271,6 +308,7 @@ fn place_fixtures(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
         let mut place = CompSpec::at(level, 0, x, y);
         // z is above the level: the level's elevation is added when the fixture is placed
         place.at.2 = n(2).unwrap_or(0.0);
+        let ceiling_free = known.iter().find(|k| k.fam.name == family).is_some_and(|k| matches!(k.fam.hosting, ddc_geom::component::Hosting::Ceiling));
         place.rotation = o["rotation_deg"].as_f64().unwrap_or(0.0).to_radians();
         let on_wall = known
             .iter()
@@ -292,8 +330,15 @@ fn place_fixtures(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
             Some(ddc_geom::component::Hosting::Ceiling) => {
                 match host_under(&c.ed.model, "ceiling", level, (x, y)) {
                     Some(id) => place.host = ddc_model::CompHost::Ceiling(id),
-                    None if level_has(&c.ed.model, "ceiling", level) => unhosted.push(no_host(&family, "ceiling", level, (x, y))),
-                    None => {}
+                    None => {
+                        if level_has(&c.ed.model, "ceiling", level) {
+                            unhosted.push(no_host(&family, "ceiling", level, (x, y)));
+                        }
+                        // a ceiling family with no ceiling and no z hangs at the room's ceiling height, not on the floor
+                        if ceiling_free && n(2).is_none() {
+                            place.at.2 = super::furnish_tool::ceiling_z(&c.ed.model, level, (x, y));
+                        }
+                    }
                 }
             }
             _ => {}
@@ -323,6 +368,9 @@ fn place_fixtures(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     let mut out = Out::new(c.max_chars);
     for (k, v) in o.as_object().into_iter().flatten() {
         out.put(k, v);
+    }
+    if !rooms_json.is_empty() {
+        out.list("rooms", &rooms_json);
     }
     Ok(super::tools_write::with_warnings(out.finish().into(), &warn))
 }
@@ -461,8 +509,25 @@ const RISER_FORM: &str = "args.from.riser must be [x, y] in metres, such as {\"r
 const MAX_SIZE_MM: f64 = 5000.0;
 const MAX_SLOPE_PCT: f64 = 50.0;
 
-fn from_of(a: &J) -> Result<RouteFrom, String> {
+fn from_of(m: &Model, a: &J) -> Result<RouteFrom, String> {
     let f = &a["from"];
+    if let Some(r) = f["shaft"].as_str() {
+        // a riser up the middle of the shaft: the services climb inside it
+        let e = ElRef::parse(r).map_err(|e| e.0)?;
+        let id = match (e.cat.as_str(), e.id) {
+            ("shaft", IdOrNew::Id(id)) => id,
+            _ => return Err("from.shaft: a placed shaft such as shaft:3".into()),
+        };
+        let ring = m.shaft(id).map_err(|e| e.to_string())?.ring;
+        if ring.is_empty() {
+            return Err(format!("shaft {id} has no outline"));
+        }
+        let n = ring.len() as f64;
+        return Ok(RouteFrom::Riser {
+            x: ring.iter().map(|p| p.0).sum::<f64>() / n,
+            y: ring.iter().map(|p| p.1).sum::<f64>() / n,
+        });
+    }
     if let Some(p) = f["port"].as_str() {
         let (comp, conn) = port_ref(p)?;
         let connector = conn.ok_or("from.port needs a connector: comp:12/Main")?;
@@ -481,7 +546,7 @@ fn from_of(a: &J) -> Result<RouteFrom, String> {
             return Ok(RouteFrom::Run(id));
         }
     }
-    Err("from needs one of port, riser, run".into())
+    Err("from needs one of port, riser, run, shaft".into())
 }
 
 /// A route of `level` that climbs to the level above or higher: the words that say so.
@@ -500,7 +565,7 @@ fn past_storey(m: &Model, level: i64, z_max: Option<f64>) -> Result<Option<Strin
 fn route_mep(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let kind = kind_of(a["kind"].as_str().ok_or("kind must be text")?)?;
     let level = level_of(c, a)?;
-    let from = from_of(a)?;
+    let from = from_of(&c.ed.model, a)?;
     let name = match a["system"].as_str() {
         Some(n) => n.to_string(),
         None => route_name(&c.ed.model, a, kind, &from)?,
