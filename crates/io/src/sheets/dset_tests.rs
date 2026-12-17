@@ -1353,3 +1353,20 @@ fn a_solid_rising_through_levels_is_cut_on_their_plans() {
         assert_eq!(cuts, n, "level {lv}");
     }
 }
+
+/// Glazing drawn as curtain walls gets its schedule in the set beside the windows (#74).
+#[test]
+fn curtain_walls_are_scheduled_with_the_windows() {
+    let (m, made) = building(1).unwrap();
+    let cat = catalog("en");
+    let text = |k: &str| cat.get(k).cloned().unwrap_or_else(|| k.to_string());
+    let base = tables(&made);
+    let sched = |k: &str| match k {
+        "curtains" => Some(schedule("CW", 3)),
+        _ => base(k),
+    };
+    let p = plan_drawing_set(&m, &DsetOptions::default(), &ctx_for(&text, &sched)).unwrap();
+    let keys: Vec<&str> = p.plan.sheets.iter().flat_map(|s| &s.schedules).map(|s| page_key(&s.key).0).collect();
+    let at = |k: &str| keys.iter().position(|x| *x == k).unwrap_or_else(|| panic!("no {k} in {keys:?}"));
+    assert!(at("windows") < at("curtains"), "{keys:?}");
+}
