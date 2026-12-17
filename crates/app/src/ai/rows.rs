@@ -62,6 +62,7 @@ pub fn listed(ed: &Editor) -> Rc<Vec<Row>> {
     if let Some(r) = LISTED.with(|c| c.borrow().as_ref().filter(|x| x.0 == key).map(|x| x.1.clone())) {
         return r;
     }
+    let _s = ddc_model::perf::span("ai.rows.listed");
     let mut more = vec![];
     for (table, sql) in MORE_SQL {
         let Some(f) = crate::elem::by_table(table) else { continue };

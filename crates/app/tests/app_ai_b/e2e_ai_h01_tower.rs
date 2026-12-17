@@ -127,7 +127,11 @@ fn tower(file: &str, connect_title: &str, reply: fn(&Said) -> String) {
 
     let plan = plan_of(&s);
     let issues: Vec<_> = plan.issues.iter().chain(&plan.main_issues).cloned().collect();
+    // the phases of the Apply go out with its times (process-wide: H01 and H11 add up)
+    ddc_model::perf::enable(true);
     let seq = apply_and_check(&mut s, &mut ed);
+    let line = format!("{file} apply phases: {}\n", phases());
+    let _ = std::io::Write::write_all(&mut std::io::stderr(), line.as_bytes());
     let receipts = vec![WriteReceipt::build(&plan.diff, &plan.qty, &issues, seq as u64, true, &case.id)];
     drop(s);
 

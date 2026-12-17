@@ -1574,23 +1574,28 @@ impl Core {
         self.before = None;
         let mut res = Ok(());
         if let Some((cells, src)) = &stamped {
+            let _s = ddc_model::perf::span("worker.applied.stamp");
             let refs: Vec<(&str, i64, &str)> =
                 cells.iter().map(|(t, id, n)| (t.as_str(), *id, n.as_str())).collect();
             res = self.ed.model.record_value_src(&refs, src).map(|_| ());
         }
         // a copy without the Apply's records is not the live model: never promote it
+        let promote = ddc_model::perf::span("worker.applied.promote");
         if let Err(e) = res.and_then(|()| self.copies.promote_work(&self.ed.model)) {
             self.send(FromWorker::Failed(e.into()));
             self.send(FromWorker::NeedSync);
         }
+        drop(promote);
         self.live_head = head;
         self.copy_head = self.ed.model.change_head();
         self.base_seq = self.ed.model.op_top().unwrap_or(self.base_seq);
         self.baseline = None;
         self.clear_plan();
         self.published = false;
+        let marks = ddc_model::perf::span("worker.applied.marks");
         let now = rows::marks(&self.ed);
         self.sets.remark(&now);
+        drop(marks);
     }
 
     fn next_msg(&mut self) -> Option<ToWorker> {
