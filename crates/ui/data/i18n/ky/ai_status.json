@@ -55,5 +55,6 @@
  "ai.status.working": "AI иштеп жатат · {secs} сек",
  "ai.status.working_step": "AI иштеп жатат · кадам {k}, {n}ден · {secs} сек",
  "plan.hint.describe": "Долбоорду сүрөттөп берүү",
- "plan.hint.describe.tip": "AIни ачып, эмнени түзүү керектигин сүрөттөңүз"
+ "plan.hint.describe.tip": "AIни ачып, эмнени түзүү керектигин сүрөттөңүз",
+ "ai.status.stopped_error": "Кадам ката себептүү токтоду: {text}"
 }

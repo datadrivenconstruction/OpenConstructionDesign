@@ -55,5 +55,6 @@
  "ai.status.working": "Az AI dolgozik · {secs} s",
  "ai.status.working_step": "Az AI dolgozik · {k}. lépés, összesen {n} · {secs} s",
  "plan.hint.describe": "Projekt leírása",
- "plan.hint.describe.tip": "Nyissa meg az AI-t, és írja le, mit építsen"
+ "plan.hint.describe.tip": "Nyissa meg az AI-t, és írja le, mit építsen",
+ "ai.status.stopped_error": "A kör hiba miatt leállt: {text}"
 }

@@ -55,5 +55,6 @@
  "ai.status.working": "YZ çalışıyor · {secs} sn",
  "ai.status.working_step": "YZ çalışıyor · adım {k} / {n} · {secs} sn",
  "plan.hint.describe": "Projeyi tanımlayın",
- "plan.hint.describe.tip": "YZ'yi açıp ne inşa edileceğini anlatın"
+ "plan.hint.describe.tip": "YZ'yi açıp ne inşa edileceğini anlatın",
+ "ai.status.stopped_error": "Tur bir hata nedeniyle durdu: {text}"
 }

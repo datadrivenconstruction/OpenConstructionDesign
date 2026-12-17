@@ -55,5 +55,6 @@
  "ai.status.working": "ШІ працює · {secs} с",
  "ai.status.working_step": "ШІ працює · крок {k} із {n} · {secs} с",
  "plan.hint.describe": "Опишіть проєкт",
- "plan.hint.describe.tip": "Відкрийте ШІ та опишіть, що побудувати"
+ "plan.hint.describe.tip": "Відкрийте ШІ та опишіть, що побудувати",
+ "ai.status.stopped_error": "Хід зупинився через помилку: {text}"
 }

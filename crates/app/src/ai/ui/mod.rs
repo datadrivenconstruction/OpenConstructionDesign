@@ -107,6 +107,16 @@ fn panel_frame(th: &Theme) -> egui::Frame {
 }
 
 const WORKER_STOPPED: &str = "assistant worker stop";
+
+/// The provider's own words when it broke a turn off (HTTP 400 "usage limits", network): the
+/// error bar goes with the next message, the talk keeps them.
+fn stopped_reason(e: &AiError) -> Option<String> {
+    match e {
+        AiError::Provider(t) if !t.trim().is_empty() => Some(t.chars().take(STOPPED_CHARS).collect()),
+        _ => None,
+    }
+}
+const STOPPED_CHARS: usize = 600;
 /// Entries of the visible chat kept in memory and in the project file.
 const LOG_KEPT: usize = ddc_model::CHAT_ROWS;
 /// Notes that survive a reopen (the transient "applied" note does not); a stored key outside this list is dropped on load.
@@ -153,6 +163,7 @@ fn chat_rows(log: &[Entry]) -> Vec<(String, String)> {
             Entry::Note(k) => NOTE_KEYS.contains(k).then(|| ("note".to_string(), (*k).to_string())),
             Entry::Applied(r) => Some(("applied".to_string(), r.to_row())),
             Entry::Redraft(n) => Some(("redraft".to_string(), n.to_row())),
+            Entry::Stopped(t) => Some(("stopped".to_string(), t.clone())),
             _ => None,
         };
         out.extend(row);
@@ -195,6 +206,7 @@ fn chat_entries(rows: Vec<(String, String)>) -> Vec<Entry> {
             "applied" => receipt::Receipt::from_row(&text).map(Entry::Applied),
             "tool" => steps::Step::from_row(&text).map(Entry::Tool),
             "redraft" => plan_delta::Note::from_row(&text).map(Entry::Redraft),
+            "stopped" => Some(Entry::Stopped(text)),
             _ => None,
         })
         .collect()
@@ -212,6 +224,8 @@ pub enum Entry {
     Applied(receipt::Receipt),
     /// The person acknowledged a revised draft: its counts.
     Redraft(plan_delta::Note),
+    /// A turn the provider broke off: its reason stays in the talk, also after a reopen.
+    Stopped(String),
     Export {
         cat: String,
         filter: Option<String>,
@@ -904,6 +918,28 @@ impl PanelUi {
         self.checks = checks::Checks::default();
     }
 
+    /// A failed request or turn; true when the worker itself stopped.
+    fn on_failed(&mut self, e: AiError) -> bool {
+        if let Some(m) = self.mark_open.take() {
+            let (code, text) = (point_marks::code_of(&e), e.to_string());
+            point_marks::with(|k| k.failed(m, code, &text));
+        }
+        let stopped = matches!(&e, AiError::Internal(t) if t.starts_with(WORKER_STOPPED));
+        self.auto_from = None;
+        self.tool_running = false;
+        self.again = false;
+        self.pending = None;
+        self.close_steps(Some(logic::err_detail(&e).unwrap_or_default().as_str()));
+        self.journal.end = Some("failed".to_string());
+        self.journal.error = logic::err_detail(&e);
+        if let Some(why) = stopped_reason(&e) {
+            self.log.push(Entry::Stopped(why));
+        }
+        self.error = Some(e);
+        self.chat_dirty = true;
+        stopped
+    }
+
     fn drain(&mut self) {
         if let Some(b) = self.balance_rx.as_ref().and_then(|rx| rx.try_recv().ok()) {
             self.estimate = b;
@@ -1000,22 +1036,7 @@ impl PanelUi {
                 }
                 UiEvent::Step(r) => self.journal.steps.push(r),
                 UiEvent::Sent(e) => self.sent.push(e),
-                UiEvent::Failed(e) => {
-                    if let Some(m) = self.mark_open.take() {
-                        let (code, text) = (point_marks::code_of(&e), e.to_string());
-                        point_marks::with(|k| k.failed(m, code, &text));
-                    }
-                    stopped |= matches!(&e, AiError::Internal(t) if t.starts_with(WORKER_STOPPED));
-                    self.auto_from = None;
-                    self.tool_running = false;
-                    self.again = false;
-                    self.pending = None;
-                    self.close_steps(Some(logic::err_detail(&e).unwrap_or_default().as_str()));
-                    self.journal.end = Some("failed".to_string());
-                    self.journal.error = logic::err_detail(&e);
-                    self.error = Some(e);
-                    self.chat_dirty = true;
-                }
+                UiEvent::Failed(e) => stopped |= self.on_failed(e),
                 UiEvent::TurnDone(end) => {
                     self.chat_dirty = true;
                     if let Some(m) = self.mark_open.take() {
@@ -3386,6 +3407,31 @@ mod tests {
         again.watch_project(&a);
         assert_eq!(chat_rows(&again.log), chat_rows(&st.log));
         assert!(matches!(again.log.last(), Some(Entry::Redraft(b)) if *b == n));
+    }
+
+    /// #64: a provider error in the middle of a turn (HTTP 400 "usage limits") leaves its reason
+    /// in the talk, in every language and after a reopen; a refusal of ours adds no line.
+    #[test]
+    fn a_provider_error_mid_turn_stays_in_the_talk_with_its_reason() {
+        let a = app();
+        let mut st = PanelUi::default();
+        st.watch_project(&a);
+        st.log.push(Entry::User("connect the beams".into()));
+        let why = "http status 400: You have reached your specified API usage limits";
+        assert!(!st.on_failed(AiError::Provider(why.into())));
+        assert!(matches!(st.log.last(), Some(Entry::Stopped(t)) if t == why), "the reason is in the talk");
+        assert_eq!(st.journal.end.as_deref(), Some("failed"));
+        let n = st.log.len();
+        st.on_failed(AiError::Busy);
+        assert_eq!(st.log.len(), n, "not a provider stop: the error bar is enough");
+        st.save_chat(&a);
+        let mut again = PanelUi::default();
+        again.watch_project(&a);
+        assert!(matches!(again.log.last(), Some(Entry::Stopped(t)) if t == why), "kept after a reopen");
+        for lang in ddc_ui::Lang::ALL {
+            let t = ddc_ui::Catalog::new(*lang).tf("ai.status.stopped_error", &[("text", why)]);
+            assert!(t.contains(why) && !t.contains("ai.status"), "{lang:?}: {t}");
+        }
     }
 
     #[test]

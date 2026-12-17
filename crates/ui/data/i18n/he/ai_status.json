@@ -55,5 +55,6 @@
  "ai.status.working": "עובד AI · {secs} ש׳",
  "ai.status.working_step": "עובד AI · שלב {k} מתוך {n} · {secs} ש׳",
  "plan.hint.describe": "תאר את הפרויקט",
- "plan.hint.describe.tip": "פתח את ה-AI ותאר מה לבנות"
+ "plan.hint.describe.tip": "פתח את ה-AI ותאר מה לבנות",
+ "ai.status.stopped_error": "הסבב נעצר בגלל שגיאה: {text}"
 }

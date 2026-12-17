@@ -55,5 +55,6 @@
  "ai.status.working": "AI bekerja · {secs} dtk",
  "ai.status.working_step": "AI bekerja · langkah {k} dari {n} · {secs} dtk",
  "plan.hint.describe": "Jelaskan proyek",
- "plan.hint.describe.tip": "Buka AI dan jelaskan apa yang akan dibangun"
+ "plan.hint.describe.tip": "Buka AI dan jelaskan apa yang akan dibangun",
+ "ai.status.stopped_error": "Giliran berhenti karena kesalahan: {text}"
 }

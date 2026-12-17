@@ -55,5 +55,6 @@
  "ai.status.working": "Το AI εργάζεται · {secs} δευτ.",
  "ai.status.working_step": "Το AI εργάζεται · βήμα {k} από {n} · {secs} δευτ.",
  "plan.hint.describe": "Περιγράψτε το έργο",
- "plan.hint.describe.tip": "Ανοίξτε το AI και περιγράψτε τι να κατασκευαστεί"
+ "plan.hint.describe.tip": "Ανοίξτε το AI και περιγράψτε τι να κατασκευαστεί",
+ "ai.status.stopped_error": "Ο γύρος σταμάτησε λόγω σφάλματος: {text}"
 }

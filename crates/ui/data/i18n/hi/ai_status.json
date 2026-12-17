@@ -55,5 +55,6 @@
  "ai.status.working": "AI काम कर रहा है · {secs} s",
  "ai.status.working_step": "AI काम कर रहा है · चरण {k} / {n} · {secs} s",
  "plan.hint.describe": "प्रोजेक्ट का वर्णन करें",
- "plan.hint.describe.tip": "AI खोलें और बताएँ कि क्या बनाना है"
+ "plan.hint.describe.tip": "AI खोलें और बताएँ कि क्या बनाना है",
+ "ai.status.stopped_error": "एक त्रुटि के कारण यह चरण रुक गया: {text}"
 }

@@ -65,5 +65,6 @@
   "other": "# изменения"
  },
  "plan.hint.describe": "Описать проект",
- "plan.hint.describe.tip": "Открыть ИИ и описать, что построить"
+ "plan.hint.describe.tip": "Открыть ИИ и описать, что построить",
+ "ai.status.stopped_error": "Ход остановлен из-за ошибки: {text}"
 }

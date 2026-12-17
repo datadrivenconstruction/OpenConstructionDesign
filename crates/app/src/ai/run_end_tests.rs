@@ -527,3 +527,21 @@ fn write_replays_of_a_house_an_office_a_tower_and_an_extension_apply_in_one_step
         assert_eq!(walls_in(&ed), before, "{task}: one undo takes it all back");
     }
 }
+
+/// #64: the provider breaks a turn off after a tool step (HTTP 400 "usage limits"): the turn
+/// fails with that reason, and the log keeps it beside the failed turn.
+#[test]
+fn a_provider_error_mid_turn_keeps_its_reason_in_the_log() {
+    let mut ed = editor();
+    let why = "You have reached your specified API usage limits";
+    let stop = vec![Script::Err(ddc_ai::ProviderError::Http { status: 400, body: why.into() })];
+    let r = go(&mut ed, "connect the beams", vec![call("get_context", json!({})), stop]);
+    assert!(r.failed.as_deref().is_some_and(|f| f.contains(why)), "{r:?}");
+    let log = ed.model.audit_list(0, 1000).unwrap();
+    let turn = log.iter().rposition(|(_, _, e)| e.event == "turn").expect("the turn is logged");
+    assert_eq!(log[turn].2.status, "failed");
+    let reason = log.iter().find(|(_, _, e)| e.event == "turn_error").map(|(_, _, e)| e);
+    let reason = reason.unwrap_or_else(|| panic!("no reason in the log: {log:?}"));
+    assert_eq!(reason.status, "failed");
+    assert!(reason.text.as_deref().is_some_and(|t| t.contains("400") && t.contains(why)), "{reason:?}");
+}

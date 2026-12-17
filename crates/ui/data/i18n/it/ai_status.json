@@ -55,5 +55,6 @@
  "ai.status.working": "AI al lavoro · {secs} s",
  "ai.status.working_step": "AI al lavoro · passo {k} di {n} · {secs} s",
  "plan.hint.describe": "Descrivi il progetto",
- "plan.hint.describe.tip": "Apri l'AI e descrivi cosa costruire"
+ "plan.hint.describe.tip": "Apri l'AI e descrivi cosa costruire",
+ "ai.status.stopped_error": "Il turno si è interrotto per un errore: {text}"
 }

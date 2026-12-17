@@ -55,5 +55,6 @@
  "ai.status.working": "IA en cours · {secs} s",
  "ai.status.working_step": "IA en cours · étape {k} sur {n} · {secs} s",
  "plan.hint.describe": "Décrire le projet",
- "plan.hint.describe.tip": "Ouvrez l'IA et décrivez ce qu'il faut construire"
+ "plan.hint.describe.tip": "Ouvrez l'IA et décrivez ce qu'il faut construire",
+ "ai.status.stopped_error": "Le tour s'est arrêté sur une erreur : {text}"
 }

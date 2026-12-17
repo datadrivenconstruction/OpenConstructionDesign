@@ -55,5 +55,6 @@
  "ai.status.working": "AI жұмыс істеуде · {secs} с",
  "ai.status.working_step": "AI жұмыс істеуде · {k}-қадам / {n} · {secs} с",
  "plan.hint.describe": "Жобаны сипаттау",
- "plan.hint.describe.tip": "AI-ді ашып, нені салу керектігін сипаттаңыз"
+ "plan.hint.describe.tip": "AI-ді ашып, нені салу керектігін сипаттаңыз",
+ "ai.status.stopped_error": "Қадам қатеге байланысты тоқтады: {text}"
 }

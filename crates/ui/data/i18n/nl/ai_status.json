@@ -55,5 +55,6 @@
  "ai.status.working": "AI werkt · {secs} s",
  "ai.status.working_step": "AI werkt · stap {k} van {n} · {secs} s",
  "plan.hint.describe": "Beschrijf het project",
- "plan.hint.describe.tip": "Open de AI en beschrijf wat je wilt bouwen"
+ "plan.hint.describe.tip": "Open de AI en beschrijf wat je wilt bouwen",
+ "ai.status.stopped_error": "De beurt is gestopt door een fout: {text}"
 }

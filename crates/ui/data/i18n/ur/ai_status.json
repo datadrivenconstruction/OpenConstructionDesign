@@ -55,5 +55,6 @@
  "ai.status.working": "AI کام کر رہا ہے · {secs} s",
  "ai.status.working_step": "AI کام کر رہا ہے · مرحلہ {k} از {n} · {secs} s",
  "plan.hint.describe": "پروجیکٹ کی وضاحت کریں",
- "plan.hint.describe.tip": "AI کھولیں اور بتائیں کیا بنانا ہے"
+ "plan.hint.describe.tip": "AI کھولیں اور بتائیں کیا بنانا ہے",
+ "ai.status.stopped_error": "ایک خرابی کی وجہ سے باری رک گئی: {text}"
 }

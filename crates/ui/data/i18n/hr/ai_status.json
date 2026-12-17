@@ -55,5 +55,6 @@
  "ai.status.working": "AI radi · {secs} s",
  "ai.status.working_step": "AI radi · korak {k} od {n} · {secs} s",
  "plan.hint.describe": "Opišite projekt",
- "plan.hint.describe.tip": "Otvorite AI i opišite što treba izgraditi"
+ "plan.hint.describe.tip": "Otvorite AI i opišite što treba izgraditi",
+ "ai.status.stopped_error": "Krug se zaustavio zbog pogreške: {text}"
 }

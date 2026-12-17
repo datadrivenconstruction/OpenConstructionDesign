@@ -55,5 +55,6 @@
  "ai.status.working": "AI lucrează · {secs} s",
  "ai.status.working_step": "AI lucrează · pasul {k} din {n} · {secs} s",
  "plan.hint.describe": "Descrieți proiectul",
- "plan.hint.describe.tip": "Deschideți AI și descrieți ce să construiți"
+ "plan.hint.describe.tip": "Deschideți AI și descrieți ce să construiți",
+ "ai.status.stopped_error": "Runda s-a oprit din cauza unei erori: {text}"
 }

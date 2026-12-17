@@ -55,5 +55,6 @@
  "ai.status.working": "AI đang làm việc · {secs} s",
  "ai.status.working_step": "AI đang làm việc · bước {k} / {n} · {secs} s",
  "plan.hint.describe": "Mô tả dự án",
- "plan.hint.describe.tip": "Mở AI và mô tả những gì cần xây dựng"
+ "plan.hint.describe.tip": "Mở AI và mô tả những gì cần xây dựng",
+ "ai.status.stopped_error": "Lượt đã dừng do lỗi: {text}"
 }

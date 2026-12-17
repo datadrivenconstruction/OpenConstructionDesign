@@ -55,5 +55,6 @@
  "ai.status.working": "AI pracuje · {secs} s",
  "ai.status.working_step": "AI pracuje · krok {k} z {n} · {secs} s",
  "plan.hint.describe": "Popsat projekt",
- "plan.hint.describe.tip": "Otevřete AI a popište, co stavět"
+ "plan.hint.describe.tip": "Otevřete AI a popište, co stavět",
+ "ai.status.stopped_error": "Tah se zastavil kvůli chybě: {text}"
 }

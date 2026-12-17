@@ -75,5 +75,6 @@
   "other": "# تغييرات"
  },
  "plan.hint.describe": "صف المشروع",
- "plan.hint.describe.tip": "افتح الذكاء الاصطناعي وصف ما يجب بناؤه"
+ "plan.hint.describe.tip": "افتح الذكاء الاصطناعي وصف ما يجب بناؤه",
+ "ai.status.stopped_error": "توقفت الجولة بسبب خطأ: {text}"
 }
