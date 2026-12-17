@@ -213,8 +213,8 @@ impl Plan {
         let pts = pts
             .into_iter()
             .map(|v| {
-                let q = spun((v.0, v.1), self.turn);
-                v3(q.0, q.1, v.2)
+                let q = spun((v.x, v.y), self.turn);
+                v3(q.0, q.1, v.z)
             })
             .collect();
         let run = pipe_run(SvcSys::Fire, k, PipeMaterial::Steel, steel(flow), pts);
@@ -474,7 +474,7 @@ fn sprinklers(p: &mut GProject) {
                 let mut feed = pl.run(FireRun::Main, k, pts, heads_of[k][g]);
                 // the feed starts exactly at the riser, whatever the turn
                 if let Some(q) = feed.run.points.first_mut() {
-                    *q = v3(xs[g], anchor.1, q.2);
+                    *q = (xs[g], anchor.1, q.2);
                 }
                 // with no main on the line the feed ends at the room trunk or at nothing
                 let end = spun((lxs[g], main_y), turn);

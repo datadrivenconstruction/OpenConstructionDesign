@@ -164,7 +164,7 @@ pub fn fire_check(p: &GProject) -> Vec<String> {
             let boxes: Vec<[f64; 4]> = local_columns(&st.layout.columns, turn).iter().map(|c| column_box(c, svc::gap())).collect();
             for r in f.runs.iter().filter(|r| r.run.storey == k) {
                 for w in r.run.points.windows(2) {
-                    let spin = |v: ddc_geom::math::V3| {
+                    let spin = |v: (f64, f64, f64)| {
                         let q = spun((v.0, v.1), -turn);
                         (q.0, q.1, v.2)
                     };

@@ -172,7 +172,7 @@ fn sprinklers_of_a_twisted_tower_stay_inside_their_slabs() {
         let slab = &p.storeys[r.run.storey].layout.slab;
         for q in &r.run.points {
             if !inside(slab, (q.0, q.1)) {
-                out.push(format!("storey {} {:?} {:?}", r.run.storey, r.kind, (q.0, q.1)));
+                out.push(format!("storey {} {:?}", r.run.storey, (q.0, q.1)));
             }
         }
     }
