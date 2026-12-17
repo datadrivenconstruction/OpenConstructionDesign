@@ -223,6 +223,9 @@ pub struct Redraft {
     delta: PlanDelta,
     /// Bumped on every card that arrives (never reset): Apply and "Got it" name the one shown.
     rev: u64,
+    /// The turn running is the agent's own continuation of a plan the person already let run:
+    /// its cards count as seen until the person writes again or a replan turn starts.
+    own: bool,
 }
 
 /// Items with the elements each one touches folded into what decides "changed": the same title
@@ -251,9 +254,22 @@ impl Redraft {
     /// A message goes out: the card on show is what the person looked at, unless a revision they
     /// have not acknowledged is still pending; then the strip keeps counting from the older look.
     pub fn on_send(&mut self) {
+        self.own = false;
         if self.delta.is_empty() {
             self.seen = self.last.clone();
         }
+    }
+
+    /// "Continue from here": the agent finishes its own plan, so what it adds needs no "Got it".
+    /// A revision the person has not acknowledged yet still waits for them.
+    pub fn on_continue(&mut self) {
+        self.on_send();
+        self.own = self.delta.is_empty();
+    }
+
+    /// A turn the person did not ask for (a replan after their live edit) is reviewed as usual.
+    pub fn end_own(&mut self) {
+        self.own = false;
     }
 
     /// A new card arrived; returns the ticks to send back.
@@ -263,6 +279,7 @@ impl Redraft {
             // no card: the next draft is a first draft again
             *self = Redraft {
                 rev,
+                own: self.own,
                 ..Redraft::default()
             };
             return vec![];
@@ -273,6 +290,10 @@ impl Redraft {
         self.delta = d;
         self.last = items.to_vec();
         self.rev = rev;
+        if self.own {
+            self.seen = self.last.clone();
+            self.delta = PlanDelta::default();
+        }
         fixes
     }
 
@@ -582,6 +603,44 @@ mod tests {
         assert!(r.on_plan(&draft1()).is_empty());
         assert!(!r.pending());
         assert!(r.apply_armed());
+    }
+
+    /// #66: "Continue from here" finishes the agent's own plan: what it adds arms Apply with no
+    /// "review the changes first", so Just do it applies it; the person's own message, a replan
+    /// after their live edit and a revision they have not acknowledged keep the review.
+    #[test]
+    fn a_continued_turn_needs_no_review_of_its_own_additions() {
+        let mut more = draft1();
+        more.push(item(9, "Roof", "r", true));
+        let mut r = Redraft::default();
+        r.on_send();
+        r.on_plan(&draft1());
+        r.on_continue();
+        r.on_plan(&more);
+        assert!(!r.pending() && r.apply_armed(), "the continuation's own card is armed");
+
+        let mut r = Redraft::default();
+        r.on_plan(&draft1());
+        r.on_send();
+        r.on_plan(&more);
+        assert!(r.pending() && !r.apply_armed(), "a message of the person's: review first");
+        r.on_continue();
+        let mut most = more.clone();
+        most.push(item(10, "Stairs", "s", true));
+        r.on_plan(&most);
+        assert!(r.pending(), "a revision not acknowledged before Continue still waits");
+
+        let mut r = Redraft::default();
+        r.on_plan(&draft1());
+        r.on_continue();
+        r.end_own();
+        r.on_plan(&more);
+        assert!(r.pending(), "a replan after a live edit is reviewed");
+        r.acknowledge(None);
+        r.on_continue();
+        r.on_send();
+        r.on_plan(&draft1());
+        assert!(r.pending(), "the next message of the person's is reviewed again");
     }
 
     #[test]
