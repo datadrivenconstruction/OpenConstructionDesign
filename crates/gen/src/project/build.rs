@@ -2257,3 +2257,59 @@ mod end_stair_tests {
         assert!(stairs == 3 && said.is_empty(), "{stairs} {said:?}");
     }
 }
+
+#[cfg(test)]
+mod hvac_probe {
+    use super::super::{parse_spec, svc, GProject, RoomKind};
+    use super::{finished, sited};
+
+    fn line(tag: &str, p: &GProject) -> String {
+        let mut o = format!("\n== {tag}: ducts {} plant {} water {} elec {} issues {}\n", p.hvac.ducts.len(), p.hvac.plant.len(), p.services.water.len(), p.services.elec.len(), p.services.issues.len());
+        o += &format!("metrics {:?}\n", p.metrics.iter().map(|m| format!("{}={}", m.0, m.1)).collect::<Vec<_>>().join(" "));
+        let mut kinds = std::collections::BTreeMap::new();
+        for i in &p.services.issues {
+            let w: String = i.split_whitespace().skip(4).take(5).collect::<Vec<_>>().join(" ");
+            *kinds.entry(w).or_insert(0) += 1;
+        }
+        o += &format!("issue kinds {kinds:?}\n");
+        let n = p.storeys.len();
+        for k in [0, n / 2, n - 1] {
+            let st = &p.storeys[k];
+            let sr = svc::rooms(st);
+            let skipped: Vec<String> = st.rooms.iter().enumerate().filter(|(i, _)| !sr.iter().any(|r| r.idx == *i)).map(|(i, r)| format!("{i}:{:?}/{}", r.kind, st.layout.rooms[i].polygon.len())).collect();
+            let corr: Vec<String> = st.rooms.iter().enumerate().filter(|(_, r)| r.kind == RoomKind::Corridor).map(|(i, _)| {
+                let g = &st.layout.rooms[i].polygon;
+                format!("{}pts {:?}", g.len(), g.iter().map(|q| (q.0.round(), q.1.round())).collect::<Vec<_>>())
+            }).collect();
+            let wet = st.layout.fixtures.iter().filter(|f| svc::svc_ports(f).iter().any(|c| c.sys != super::super::SvcSys::Power)).count();
+            o += &format!("storey {k}: rooms {} svc {} skipped {skipped:?}\n  corridors {corr:?}\n  shafts {:?}\n  fixtures {} water-port fixtures {wet} families {:?}\n", st.rooms.len(), sr.len(),
+                st.layout.shafts.iter().map(|s| (s.kind, s.ring.iter().map(|q| (q.0.round(), q.1.round())).collect::<Vec<_>>())).collect::<Vec<_>>(),
+                st.layout.fixtures.len(), {
+                    let mut f = std::collections::BTreeMap::new();
+                    for x in &st.layout.fixtures { *f.entry(x.family).or_insert(0) += 1; }
+                    f
+                });
+        }
+        o
+    }
+
+    #[test]
+    fn probe_plate_services() {
+        let mut out = String::new();
+        let sv = serde_json::json!({"hvac": true, "water": true, "electrical": true});
+        let specs = [
+            ("square", serde_json::json!({"typology": "office", "floors": 8, "footprint": {"shape": "rectangle", "width": 48, "depth": 48}, "services": sv})),
+            ("twist", serde_json::json!({"typology": "office", "floors": 10, "footprint": {"shape": "rectangle", "width": 44, "depth": 32}, "design": {"twist": 4}, "services": sv})),
+        ];
+        for (name, v) in specs {
+            let s = match parse_spec(&v) { Ok(s) => s, Err(e) => { out += &format!("\n{name}: spec {e}"); continue } };
+            let base = match sited(&s) { Ok(b) => b, Err(e) => { out += &format!("\n{name}: sited {e}"); continue } };
+            match finished(&s, base.clone()) { Ok(p) => out += &line(&format!("{name} main"), &p), Err(e) => out += &format!("\n{name} main: {e}") }
+            let mut q = base.clone();
+            let r = super::super::hvac::ventilate(&s, &mut q);
+            out += &format!("\n{name} ventilate: {:?} ducts {} metrics {:?}", r.as_ref().err().map(|e| e.to_string()), q.hvac.ducts.len(), q.metrics.iter().filter(|m| m.0.starts_with("hvac")).collect::<Vec<_>>());
+            match finished(&s, q) { Ok(p) => out += &line(&format!("{name} vent"), &p), Err(e) => out += &format!("\n{name} vent: {e}") }
+        }
+        panic!("PROBE{out}");
+    }
+}
