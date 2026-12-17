@@ -6,6 +6,8 @@
 @group(1) @binding(0) var depth_tex: texture_2d<f32>;
 @group(1) @binding(1) var frame_tex: texture_2d<f32>;
 @group(1) @binding(2) var frame_smp: sampler;
+// the bloom of the accumulation path (frame output only)
+@group(1) @binding(3) var bloom_tex: texture_2d<f32>;
 
 struct FOut {
     @builtin(position) clip: vec4<f32>,
@@ -54,7 +56,7 @@ fn fs_ssao(i: FOut) -> @location(0) vec4<f32> {
     let b1 = normalize(cross(n, t));
     let b2 = cross(n, b1);
     // interleaved gradient noise (published, Jimenez 2014); golden-angle spiral of samples below
-    let noise = fract(52.9829189 * fract(dot(i.clip.xy, vec2<f32>(0.06711056, 0.00583715))));
+    let noise = sample_turn(fract(52.9829189 * fract(dot(i.clip.xy, vec2<f32>(0.06711056, 0.00583715)))));
     let count = select(6, 10, u.params.z > 1.5);
     var occ = 0.0;
     for (var j = 0; j < count; j = j + 1) {
@@ -160,4 +162,95 @@ fn fs_composite(i: FOut) -> @location(0) vec4<f32> {
     }
     let ink = mix(vec3<f32>(0.16, 0.17, 0.20), vec3<f32>(0.03, 0.035, 0.045), u.params.x);
     return vec4<f32>(mix(c.rgb, ink, e), c.a);
+}
+
+// Bloom chain of the accumulation path (dual filter, Bjorge 2015): each step halves the size
+// with five bilinear taps over 4 x 4 source texels, then the levels are added back up with a
+// tent of eight taps. No threshold: every pixel spreads a little, so only light far above white
+// shows a glow. Premultiplied colour, so the glow also reaches past the model's silhouette.
+fn bloom_at(uv: vec2<f32>) -> vec4<f32> {
+    return textureSampleLevel(frame_tex, frame_smp, uv, 0.0);
+}
+
+fn bloom_down(uv: vec2<f32>, karis: bool) -> vec4<f32> {
+    let t = 1.0 / vec2<f32>(textureDimensions(frame_tex));
+    var taps = array<vec2<f32>, 5>(vec2<f32>(0.0), -t, t, vec2<f32>(t.x, -t.y), vec2<f32>(-t.x, t.y));
+    var sum = vec4<f32>(0.0);
+    var wsum = 0.0;
+    for (var k = 0; k < 5; k = k + 1) {
+        let c = bloom_at(uv + taps[k]);
+        var w = select(1.0, 4.0, k == 0);
+        // first step: a single glint must not flicker as a block (Karis average by brightness)
+        if (karis) { w = w / (1.0 + dot(c.rgb, vec3<f32>(0.2126, 0.7152, 0.0722))); }
+        sum = sum + c * w;
+        wsum = wsum + w;
+    }
+    return sum / wsum;
+}
+
+@fragment
+fn fs_bloom_down0(i: FOut) -> @location(0) vec4<f32> {
+    return bloom_down(i.uv, true);
+}
+
+@fragment
+fn fs_bloom_down(i: FOut) -> @location(0) vec4<f32> {
+    return bloom_down(i.uv, false);
+}
+
+@fragment
+fn fs_bloom_up(i: FOut) -> @location(0) vec4<f32> {
+    let h = 0.5 / vec2<f32>(textureDimensions(frame_tex));
+    var s = bloom_at(i.uv + vec2<f32>(-2.0 * h.x, 0.0)) + bloom_at(i.uv + vec2<f32>(2.0 * h.x, 0.0))
+          + bloom_at(i.uv + vec2<f32>(0.0, -2.0 * h.y)) + bloom_at(i.uv + vec2<f32>(0.0, 2.0 * h.y));
+    s = s + 2.0 * (bloom_at(i.uv + h) + bloom_at(i.uv - h)
+          + bloom_at(i.uv + vec2<f32>(h.x, -h.y)) + bloom_at(i.uv + vec2<f32>(-h.x, h.y)));
+    return s / 12.0;
+}
+
+// The sky behind the model: the bands of the frame's sky, the ground below the horizon, the sun's
+// disc with a faint aureole (radiance, before exposure).
+fn sky_back(d: vec3<f32>) -> vec3<f32> {
+    let up = clamp(d.z, -1.0, 1.0);
+    var c = mix(u.sky[1].xyz, u.sky[0].xyz, pow(max(up, 0.0), 0.55));
+    if (up < 0.0) { c = mix(u.sky[1].xyz, u.sky[2].xyz, smoothstep(0.0, 0.08, -up)); }
+    if (u.tone.y < 0.5) {
+        let s = normalize(-u.light_dir.xyz);
+        let cg = dot(d, s);
+        let r = max(u.post.w, 0.004);
+        let disc = smoothstep(cos(r * 1.15), cos(r * 0.85), cg) * step(0.0, up);
+        c = c + u.sun.xyz * (disc * 40.0 + 0.6 * pow(max(cg, 0.0), 400.0));
+    }
+    return c;
+}
+
+// Frame output of the accumulation path: the mean of the samples with a share of its bloom,
+// the tone curve (realistic faces wrote linear light), the sky behind the model when painted.
+@fragment
+fn fs_present(i: FOut) -> @location(0) vec4<f32> {
+    let dim = vec2<i32>(textureDimensions(frame_tex));
+    let ip = clamp(vec2<i32>(i.uv * vec2<f32>(dim)), vec2<i32>(0), dim - vec2<i32>(1));
+    var c = textureLoad(frame_tex, ip, 0);
+    if (u.post.y > 0.0) {
+        // the levels add up to their count: tone.z normalises
+        let b = textureSampleLevel(bloom_tex, frame_smp, i.uv, 0.0) * u.tone.z;
+        c = mix(c, b, u.post.y);
+    }
+    let flags = u32(u.post.x + 0.5);
+    if ((flags & 1u) != 0u) {
+        // covered pixels take the curve on their own colour (the hue of a half-covered edge
+        // stays); glow over the background is light added, curved as it is
+        let a = clamp(c.a, 0.0, 1.0);
+        let own = tone_neutral(c.rgb / max(a, 1e-3)) * a;
+        c = vec4<f32>(mix(tone_neutral(c.rgb), own, a), c.a);
+    }
+    if ((flags & 2u) != 0u && c.a < 1.0) {
+        let ndc = vec2<f32>(i.uv.x * 2.0 - 1.0, 1.0 - i.uv.y * 2.0);
+        let p0 = u.inv_view_proj * vec4<f32>(ndc, 1.0, 1.0);
+        let p1 = u.inv_view_proj * vec4<f32>(ndc, 0.5, 1.0);
+        let d = normalize(p1.xyz / p1.w - p0.xyz / p0.w);
+        let sky = tone_neutral(sky_back(d) * u.tone.x);
+        return vec4<f32>(c.rgb + sky * (1.0 - clamp(c.a, 0.0, 1.0)), 1.0);
+    }
+    return c;
 }

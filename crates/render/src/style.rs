@@ -75,6 +75,65 @@ impl VisualStyle {
     }
 }
 
+/// Daylight of the realistic style: where the sun stands and what the air is like
+/// (`sky::sky_light` turns it into the colours of the sun, the sky and the ground).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum SkyPreset {
+    /// Low sun in the east-south-east, golden light, long soft shadows.
+    Morning,
+    /// High sun in the south, white light, a blue sky.
+    Noon,
+    /// Sun just above the horizon in the west-south-west, warm and dim.
+    Evening,
+    /// Closed cloud: no direct sun, grey sky light from above, very soft shadows.
+    Overcast,
+}
+
+impl SkyPreset {
+    pub const ALL: [SkyPreset; 4] = [SkyPreset::Morning, SkyPreset::Noon, SkyPreset::Evening, SkyPreset::Overcast];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            SkyPreset::Morning => "morning",
+            SkyPreset::Noon => "noon",
+            SkyPreset::Evening => "evening",
+            SkyPreset::Overcast => "overcast",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|p| p.key() == s)
+    }
+
+    /// Azimuth (degrees from north towards east) and height of the sun, degrees.
+    pub fn sun_angles(self) -> (f32, f32) {
+        match self {
+            SkyPreset::Morning => (105.0, 14.0),
+            SkyPreset::Noon => (180.0, 58.0),
+            SkyPreset::Evening => (255.0, 7.0),
+            SkyPreset::Overcast => (160.0, 40.0),
+        }
+    }
+
+    /// Unit vector towards the sun in model axes (x east, y north, z up).
+    pub fn to_sun(self) -> glam::Vec3 {
+        let (az, el) = self.sun_angles();
+        let (az, el) = (az.to_radians(), el.to_radians());
+        glam::Vec3::new(az.sin() * el.cos(), az.cos() * el.cos(), el.sin())
+    }
+
+    pub fn atmosphere(self) -> crate::sky::Atmosphere {
+        let sun = crate::accum::SUN_RADIUS;
+        match self {
+            SkyPreset::Morning => crate::sky::Atmosphere { turbidity: 2.8, cloud: 0.0, sun_radius: sun },
+            SkyPreset::Noon => crate::sky::Atmosphere { turbidity: 2.5, cloud: 0.0, sun_radius: sun },
+            SkyPreset::Evening => crate::sky::Atmosphere { turbidity: 3.5, cloud: 0.0, sun_radius: sun },
+            // the sun is a bright patch some ten degrees across behind the cloud
+            SkyPreset::Overcast => crate::sky::Atmosphere { turbidity: 6.0, cloud: 0.9, sun_radius: 0.09 },
+        }
+    }
+}
+
 /// Section fill: `TAG_CAP | 0xRRGGBB` (sRGB), drawn unlit.
 pub const TAG_CAP: u32 = 0x1000_0000;
 const ALPHA_MASK: u32 = crate::renderer::CAT_MASK;
@@ -146,6 +205,22 @@ mod tests {
             with_cat(crate::scene::TAG_EDGE, 2) & 0xF0FF_FFFF,
             crate::scene::TAG_EDGE
         );
+    }
+
+    #[test]
+    fn sky_presets_roundtrip_and_stand_where_named() {
+        for p in SkyPreset::ALL {
+            assert_eq!(SkyPreset::parse(p.key()), Some(p));
+            assert!((p.to_sun().length() - 1.0).abs() < 1e-5 && p.to_sun().z > 0.0, "{p:?} above the horizon");
+        }
+        assert_eq!(SkyPreset::parse("dusk"), None);
+        assert!(SkyPreset::Morning.to_sun().x > 0.5, "morning sun in the east");
+        assert!(SkyPreset::Evening.to_sun().x < -0.5, "evening sun in the west");
+        assert!(SkyPreset::Noon.to_sun().y < -0.4, "noon sun in the south");
+        let h = |p: SkyPreset| p.to_sun().z;
+        assert!(h(SkyPreset::Noon) > h(SkyPreset::Morning) && h(SkyPreset::Morning) > h(SkyPreset::Evening));
+        let o = SkyPreset::Overcast.atmosphere();
+        assert!(o.cloud > 0.5 && o.sun_radius > 10.0 * SkyPreset::Noon.atmosphere().sun_radius, "soft light under cloud");
     }
 
     #[test]
