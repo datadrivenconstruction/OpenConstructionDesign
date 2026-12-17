@@ -703,12 +703,12 @@ pub fn load(path: &std::path::Path, ctl: &crate::jobs::Progress) -> Result<Entry
 /// `levels` puts walls on two levels (0 and 3 m) under the scan of both storeys; `dev` adds
 /// 6 cm bumps and the deviation colors; `rot` stores the scan in rotated survey coordinates;
 /// `pick` arms the floor pick; `busy` shows a measuring job under way; `go0` / `go1` switch
-/// the level of a `levels` scene.
+/// the level of a `levels` scene; `bare` leaves out floors and ceilings (walls show in 3D).
 pub fn demo(app: &mut EditorApp, what: &str) -> Result<(), String> {
-    const WORDS: [&str; 9] = ["window", "plan", "levels", "dev", "rot", "pick", "busy", "go0", "go1"];
+    const WORDS: [&str; 10] = ["window", "plan", "levels", "dev", "rot", "pick", "busy", "go0", "go1", "bare"];
     let w: Vec<&str> = what.split_whitespace().collect();
     if w.iter().any(|x| !WORDS.contains(x)) {
-        return Err("pc-demo window|plan|levels|dev|rot|pick|busy|go0|go1".into());
+        return Err("pc-demo window|plan|levels|dev|rot|pick|busy|go0|go1|bare".into());
     }
     let has = |k: &str| w.contains(&k);
     if has("go0") || has("go1") {
@@ -740,8 +740,10 @@ pub fn demo(app: &mut EditorApp, what: &str) -> Result<(), String> {
         for i in 0..=n(x1 - h) {
             for j in 0..=n(y1 - h) {
                 let (x, y) = (h + i as f32 * step, h + j as f32 * step);
-                pts.push([x, y, z0]);
-                pts.push([x, y, z0 + 2.8]);
+                if !has("bare") {
+                    pts.push([x, y, z0]);
+                    pts.push([x, y, z0 + 2.8]);
+                }
             }
         }
         for k in 0..=n(2.8) {

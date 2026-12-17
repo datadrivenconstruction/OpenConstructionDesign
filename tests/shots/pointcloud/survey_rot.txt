@@ -1,11 +1,11 @@
 size 1366x900
 scale 1
-pc-demo rot window
+pc-demo rot window bare
 view 4,3,70
 frames 40
 shot rot_plan.png
 run view.3d
 wait 3
-cam 4,-9,7 4,3,2.9
+cam 4,-4,13 4,3,3
 frames 20
 shot rot_3d.png
