@@ -93,6 +93,7 @@ impl EditorApp {
 #[cfg(test)]
 mod tests {
     use crate::editor::Sel;
+    use crate::status::Severity;
     use ddc_ui::i18n::Lang;
 
     fn app() -> crate::shell::EditorApp {
