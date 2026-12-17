@@ -26,7 +26,22 @@ jobs:
           save-if: false
       - name: build
         shell: bash
-        run: cargo test -p ddc-app --test app_ai_c --locked --no-run 2>&1 | tail -n 5
+        run: |
+          cargo test -p ddc-app --test app_ai_c --locked --no-run 2>&1 | tail -n 5
+          mkdir -p uq_bin; 7z a -tzip -mx=9 uq_bin/app_ai_c.zip ./target/debug/deps/app_ai_c-*.exe > /dev/null; ls -la uq_bin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: uq-bin
+          path: uq_bin/
+          retention-days: 2
+      - name: key check
+        shell: bash
+        env:
+          UQ_KEY: ${{ secrets.DDC_ANTHROPIC_KEY }}
+        run: |
+          grep -v "^#" bench/uq_run.env | base64 -d > "$RUNNER_TEMP/uq.env"; set -a; . "$RUNNER_TEMP/uq.env"; set +a
+          echo "key length ${#UQ_KEY}"
+          curl -s -o /dev/null -w "models http %{http_code}\n" "$UQ_URL/models" -H "$UQ_HEADER: $UQ_KEY" -H "$UQ_HEADERS"
       - name: bench
         shell: bash
         env:

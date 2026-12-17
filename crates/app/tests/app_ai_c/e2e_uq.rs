@@ -502,7 +502,7 @@ impl Provider for Recorder {
         self.seen.lock().unwrap().push(req.messages.to_vec());
         self.tokens.lock().unwrap().requests += 1;
         *self.last.lock().unwrap() = Default::default();
-        self.inner.stream(req, &mut |e| {
+        let r = self.inner.stream(req, &mut |e| {
             match &e {
                 StreamEvent::TextDelta(t) => self.last.lock().unwrap().0.push_str(t),
                 StreamEvent::Finish(f) => self.last.lock().unwrap().1 = format!("{f:?}"),
@@ -517,7 +517,12 @@ impl Provider for Recorder {
                 self.calls.lock().unwrap().push([u.input_tokens, u.cache_read_tokens, u.cache_write_tokens, u.output_tokens]);
             }
             sink(e)
-        })
+        });
+        // a failed request ends the turn without a reply: the trace names why
+        if let Err(e) = &r {
+            self.last.lock().unwrap().1 = format!("provider error: {e:?}").chars().take(400).collect();
+        }
+        r
     }
 
     fn list_models(&self) -> Result<Vec<String>, ProviderError> {
