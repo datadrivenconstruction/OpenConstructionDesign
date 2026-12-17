@@ -1772,6 +1772,8 @@ fn finished(spec: &ProjectSpec, mut p: GProject) -> Result<GProject, GenError> {
     super::railings::apply(spec, &mut p)?;
     // after the guards, which follow the whole roof edge
     super::fire::open_roof(&mut p);
+    // after every run and door: the ceilings, the partitions stopped at them, the sleeves
+    super::ceiling::apply(&mut p);
     fit_slab_holes(&mut p);
     Ok(p)
 }

@@ -11,6 +11,7 @@ mod basement;
 pub mod block;
 pub mod brief;
 mod build;
+pub mod ceiling;
 pub mod care;
 pub mod conflict;
 mod coord;
@@ -921,6 +922,38 @@ pub struct GFire {
     pub stair_heads: Vec<GStairHead>,
     /// Why a stair that runs on to the roof got no head, or its roof no opening.
     pub head_issues: Vec<String>,
+    /// Voids cut in the walls the sprinkler pipes pass below their top.
+    pub sleeves: Vec<GSleeve>,
+}
+
+/// A void cut in a wall where a sprinkler pipe passes it: `along` the wall axis from its start,
+/// `sill` above the storey level.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GSleeve {
+    pub storey: usize,
+    pub wall: usize,
+    pub along: f64,
+    pub sill: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+/// A suspended ceiling of one room: the underside of its board `height` above the storey level.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GCeiling {
+    pub storey: usize,
+    pub room: usize,
+    pub outer: Vec<(f64, f64)>,
+    pub height: f64,
+    pub thickness: f64,
+}
+
+/// A wall that stops at the ceiling: its top above the storey level.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GWallTop {
+    pub storey: usize,
+    pub wall: usize,
+    pub top: f64,
 }
 
 /// The head of a stair that runs on to the roof: a rated enclosure on the roof round the top
@@ -1148,6 +1181,10 @@ pub struct GServices {
     pub names: Vec<String>,
     /// Use class the supply pipes are sized for at peak flow; empty sizes them for the sum.
     pub water_use: String,
+    /// Suspended ceilings of the office storeys with services, by storey and room.
+    pub ceilings: Vec<GCeiling>,
+    /// Partitions that stop at the ceiling; every other wall stands to the storey height.
+    pub wall_tops: Vec<GWallTop>,
 }
 
 /// The two air systems of a project.
@@ -1333,9 +1370,17 @@ pub mod slots {
     /// CLT floor panels: the first of a storey is its slab slot, the others take these.
     pub const TIMBER_PANELS: u32 = TIMBER + TIMBER_MAX;
     pub const TIMBER_PANELS_MAX: u32 = 4096;
+    /// Suspended ceilings: a run of `CEILINGS_MAX` slots per storey block, one per room.
+    pub const CEILINGS: u32 = TIMBER_PANELS + TIMBER_PANELS_MAX;
+    pub const CEILINGS_MAX: u32 = 256;
+    pub const CEILINGS_ALL: u32 = MAX_STOREYS * CEILINGS_MAX;
+    /// Sleeves the sprinkler pipes cut in the walls: a run of `SLEEVES_MAX` per storey block.
+    pub const SLEEVES: u32 = CEILINGS + CEILINGS_ALL;
+    pub const SLEEVES_MAX: u32 = 512;
+    pub const SLEEVES_ALL: u32 = MAX_STOREYS * SLEEVES_MAX;
     /// Storeys, the roof block, the fixture blocks, the plant, the ducts, the services, the
-    /// mechanical design, the data centre, the shell, the columns past a storey's block, the guard rails, then the timber frame.
-    pub const TOTAL: u32 = TIMBER_PANELS + TIMBER_PANELS_MAX;
+    /// mechanical design, the data centre, the shell, the columns past a storey's block, the guard rails, the timber frame, then the ceilings and the sleeves.
+    pub const TOTAL: u32 = SLEEVES + SLEEVES_ALL;
 
     /// Slot of column `i` of storey block `k`.
     pub fn column(k: u32, i: u32) -> u32 {
@@ -1373,6 +1418,16 @@ pub mod slots {
     /// First curtain wall slot of storey block `k`.
     pub fn curtain_base(k: u32) -> u32 {
         CURTAINS + k * CURTAINS_MAX
+    }
+
+    /// Slot of the ceiling of room `room` of storey block `k`.
+    pub fn ceiling(k: u32, room: usize) -> u32 {
+        CEILINGS + k * CEILINGS_MAX + room as u32
+    }
+
+    /// Slot of sleeve `i` of storey block `k`.
+    pub fn sleeve(k: u32, i: usize) -> u32 {
+        SLEEVES + k * SLEEVES_MAX + i as u32
     }
 
     /// First guard rail slot of storey block `k`.

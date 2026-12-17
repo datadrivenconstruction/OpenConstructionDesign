@@ -521,6 +521,7 @@ fn run(m: &mut Model, s: &ModelStep) -> Result<Vec<i64>, Error> {
                 NewResolved::Railing(s) => m.update_railing(*id, s)?,
                 NewResolved::StripFooting(s) => m.update_strip_footing(*id, s)?,
                 NewResolved::Roof(s) => m.update_roof(*id, s)?,
+                NewResolved::Ceiling(s) => m.update_ceiling(*id, s)?,
                 NewResolved::Curtain(s, spandrel) => {
                     m.set_curtain_wall(*id, s)?;
                     solid_row(m, *id, *spandrel, true)?;

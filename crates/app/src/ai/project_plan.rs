@@ -47,8 +47,8 @@ const SLAB_FIRE: &str = "Pset_SlabCommon.FireRating";
 const DOOR_PSET: &str = "Pset_DoorCommon";
 const WINDOW_PSET: &str = "Pset_WindowCommon";
 /// Deleted first: hosted and bounded elements before their hosts.
-const DELETE_ORDER: [&str; 15] = [
-    "railing", "elec_circuit", "mep_run", "comp", "curtain_wall", "beam", "col", "opening", "room", "stair", "shaft", "roof", "grid", "slab", "wall",
+const DELETE_ORDER: [&str; 16] = [
+    "railing", "elec_circuit", "mep_run", "comp", "curtain_wall", "beam", "col", "opening", "room", "ceiling", "stair", "shaft", "roof", "grid", "slab", "wall",
 ];
 
 #[derive(Clone, Debug)]
@@ -440,6 +440,10 @@ fn row_sql(table: &str) -> Option<(&'static str, Option<&'static str>)> {
             "SELECT * FROM roof WHERE id=?1",
             Some("SELECT * FROM roof_vertex WHERE roof=?1 ORDER BY idx"),
         ),
+        "ceiling" => (
+            "SELECT * FROM ceiling WHERE id=?1",
+            Some("SELECT * FROM ceiling_vertex WHERE ceiling=?1 ORDER BY ring, idx"),
+        ),
         _ => return None,
     })
 }
@@ -696,6 +700,7 @@ fn delete(cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>, r: &Rec) -> Result<(
         "stair" => ModelStep::Delete { table: "stair", id },
         "shaft" => ModelStep::Delete { table: "shaft", id },
         "roof" => ModelStep::Delete { table: "roof", id },
+        "ceiling" => ModelStep::Delete { table: "ceiling", id },
         "grid" => ModelStep::Delete { table: "grid", id },
         "col" => ModelStep::Edits(vec![Edit::DeleteColumn(id)]),
         "beam" => ModelStep::Edits(vec![Edit::DeleteBeam(id)]),
@@ -1652,7 +1657,31 @@ fn asked_slots(p: &GProject, mech: Option<&project::mech::model::Content>) -> BT
     asked.extend((0..p.fire.runs.len() as u32).map(|i| slots::SPRINKLER + i));
     asked.extend((0..standpipe_runs as u32).map(|i| slots::STANDPIPE + i));
     asked.extend((0..sv.circuits.len() as u32).map(|i| slots::CIRCUITS + i));
+    let nb = p.basements.len();
+    asked.extend(sv.ceilings.iter().map(|c| slots::ceiling(slots::storey_block(c.storey, nb), c.room)));
+    for k in 0..p.storeys.len() {
+        let n = p.fire.sleeves.iter().filter(|v| v.storey == k).count();
+        asked.extend((0..n).map(|j| slots::sleeve(slots::storey_block(k, nb), j)));
+    }
     asked
+}
+
+/// The slab type of the suspended ceilings: one board layer, found by its name or made.
+fn ceiling_type(cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>, board: f64) -> Result<i64, PlanError> {
+    const BOARD: &str = "Gypsum Board";
+    let name = format!("Gen Suspended Ceiling {:.1} mm", board * 1000.0);
+    let found = cx.ed.model.sql().query_row("SELECT id FROM slab_type WHERE name=?1", [&name], |r| r.get::<_, i64>(0));
+    match found {
+        Ok(id) => return Ok(id),
+        Err(rusqlite::Error::QueryReturnedNoRows) => {}
+        Err(e) => return Err(e.into()),
+    }
+    if cx.ed.model.material(BOARD)?.id == 0 {
+        let spec = ddc_model::material_defaults(BOARD);
+        push(cx, out, ModelStep::Edits(vec![Edit::Material { name: BOARD.to_string(), spec }]))?;
+    }
+    let layers = vec![LayerSpec { material: BOARD.to_string(), thickness: board }];
+    new_type(cx, out, "slab_type", NewResolved::SlabType { name, layers })
 }
 
 /// Air handling units on the roof level, kept slot by slot like the storeys' fixtures.
@@ -2353,6 +2382,10 @@ pub fn compile(
     let mut fam_types = BTreeMap::new();
     // flat roof: the deck sits on the walls, the exterior walls rise past it as a parapet
     let flat = !assembly::pitched(p.roof.slope);
+    let suspended = match p.services.ceilings.first() {
+        Some(c) => Some(ceiling_type(cx, out, c.thickness)?),
+        None => None,
+    };
     // (block, storey, level, level above): the storeys up, then each basement under the one
     // above it
     let mut stack: Vec<(u32, &PStorey, i64, i64, Option<i64>)> = p
@@ -2422,7 +2455,16 @@ pub fn compile(
                 sy.door_fires.insert(first + slots::OPENINGS + i as u32, f.minutes);
             }
         }
+        let si = p.storeys.iter().position(|x| std::ptr::eq(x, s));
         for mut g in storey_wants(s, arcs, op.slot0, k, level, top, parapet, &types, lower, &mut grid_name)? {
+            // partitions that stop at the suspended ceiling
+            for w in g.iter_mut().filter(|w| w.table == "wall") {
+                let i = w.rel.checked_sub(first + slots::WALLS).map(|i| i as usize);
+                let stop = p.services.wall_tops.iter().find(|t| Some(t.storey) == si && Some(t.wall) == i);
+                if let (NewElem::Wall { height, .. }, Some(t)) = (&mut w.elem, stop) {
+                    *height = t.top;
+                }
+            }
             // the walls of a kept spline wall are its pieces: carried over as they are, never
             // edited one by one; a chord it absorbed is not made again
             for w in g.iter().filter(|w| absorbed.contains(&w.rel)) {
@@ -2438,6 +2480,54 @@ pub fn compile(
                 timber_plan::cut_slab(&timber, i, &mut g);
             }
             sync_group(cx, out, &mut sy, g)?;
+        }
+        if let Some(si) = si {
+            // the suspended ceilings by room, then the sleeves the sprinkler pipes cut in walls
+            let ceilings: Vec<Want> = p
+                .services
+                .ceilings
+                .iter()
+                .filter(|c| c.storey == si)
+                .map(|c| Want {
+                    rel: slots::ceiling(k, c.room),
+                    table: "ceiling",
+                    elem: NewElem::Ceiling {
+                        level,
+                        stype: suspended.map(|t| type_ref("slab_type", t)),
+                        height: c.height,
+                        outer: c.outer.clone(),
+                        holes: vec![],
+                    },
+                    role: None,
+                    wall_rel: None,
+                })
+                .collect();
+            sync_group(cx, out, &mut sy, ceilings)?;
+            let sleeves: Vec<Want> = p
+                .fire
+                .sleeves
+                .iter()
+                .filter(|v| v.storey == si)
+                .enumerate()
+                .map(|(j, v)| {
+                    let wall = first + slots::WALLS + v.wall as u32;
+                    Want {
+                        rel: slots::sleeve(k, j),
+                        table: "opening",
+                        elem: NewElem::Opening {
+                            wall: ElRef::new("wall", op.slot0 + wall),
+                            along: v.along,
+                            width: v.width,
+                            height: v.height,
+                            sill: v.sill,
+                            kind: "void".to_string(),
+                        },
+                        role: None,
+                        wall_rel: Some(wall),
+                    }
+                })
+                .collect();
+            sync_group(cx, out, &mut sy, sleeves)?;
         }
     }
     // wings and corner halls each carry their own roof after the main one

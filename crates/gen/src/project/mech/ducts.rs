@@ -842,7 +842,7 @@ fn in_wall_height(z: f64, floor: f64, top: f64) -> bool {
 
 /// Where the run segment `a`-`b` crosses a wall in plan: its chord `c`-`d`, or the arc over the
 /// chord when `bulge` (tan of a quarter of the sweep, positive counter-clockwise) is not zero.
-fn wall_cross(a: P3, b: P3, c: (f64, f64), d: (f64, f64), bulge: f64) -> Vec<P3> {
+pub(crate) fn wall_cross(a: P3, b: P3, c: (f64, f64), d: (f64, f64), bulge: f64) -> Vec<P3> {
     if bulge.abs() < 1e-9 {
         return seg_cross(a, b, c, d).into_iter().collect();
     }

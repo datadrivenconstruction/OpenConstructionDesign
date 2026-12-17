@@ -326,7 +326,7 @@ fn literals(src: &str) -> Vec<(usize, String)> {
     out
 }
 
-const SOURCES: [(&str, &str); 25] = [
+const SOURCES: [(&str, &str); 26] = [
     ("build.rs", include_str!("../../src/project/build.rs")),
     ("block.rs", include_str!("../../src/project/block.rs")),
     ("tile.rs", include_str!("../../src/project/tile.rs")),
@@ -352,6 +352,7 @@ const SOURCES: [(&str, &str); 25] = [
     ("fire_check.rs", include_str!("../../src/project/fire_check.rs")),
     ("lift.rs", include_str!("../../src/project/lift.rs")),
     ("assembly.rs", include_str!("../../src/project/assembly.rs")),
+    ("ceiling.rs", include_str!("../../src/project/ceiling.rs")),
 ];
 
 /// The services' rules default to the numbers they replaced in code, so moving them changed

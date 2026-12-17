@@ -4,6 +4,7 @@
 
 mod add_storey;
 mod assembly;
+mod ceilings;
 mod checks;
 mod circuits;
 mod fire;
