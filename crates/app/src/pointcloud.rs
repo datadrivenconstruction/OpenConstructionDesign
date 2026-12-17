@@ -996,7 +996,7 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
                 app.pointcloud.measure = None;
             }
             Poll::Cancelled => {
-                app.pointcloud.msg = Some(app.sh.cat.t("pointcloud.cancelled"));
+                app.pointcloud.msg = Some(app.sh.cat.t("pointcloud.dev_cancelled"));
                 app.pointcloud.measure = None;
             }
         }
@@ -1112,6 +1112,22 @@ fn runs(cat: &ddc_ui::Catalog, st: &PcUi) -> Vec<Run> {
         push(Kind::Fit, v, "pointcloud.working", &[("what", &what)], "pointcloud.work_cancel_tip");
     }
     out
+}
+
+/// The cloud job under way for the status bar, its task card and Esc, while the window is
+/// closed. Open, the window shows the job with its Cancel and Esc only closes the window.
+pub fn task_view(app: &EditorApp) -> Option<crate::jobs::JobView> {
+    if app.pointcloud.open {
+        return None;
+    }
+    runs(&app.sh.cat, &app.pointcloud).into_iter().next().map(|r| r.view)
+}
+
+/// Stops the job [`task_view`] shows.
+pub fn task_cancel(app: &mut EditorApp) {
+    if let Some(r) = runs(&app.sh.cat, &app.pointcloud).first() {
+        cancel_run(&app.pointcloud, r.kind);
+    }
 }
 
 fn cancel_run(st: &PcUi, k: Kind) {
@@ -1806,4 +1822,54 @@ mod tests {
         }
         reset_clouds();
     }
+
+    /// Esc closes the window and leaves the run going, now in the status bar; Esc there stops
+    /// it, and the window says so.
+    #[test]
+    fn esc_closes_the_window_and_the_run_goes_on_in_the_status_bar() {
+        use crate::layout_contract::{driven_ctx, pass};
+        let _g = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        reset_clouds();
+        add(entry(100, false));
+        let mut app = crate::layout_contract::app_in(ddc_ui::Lang::En);
+        app.pointcloud.open = true;
+        app.pointcloud.measure = Some(endless());
+        let (ctx, mut th) = driven_ctx();
+        let id = egui::Id::new(("ddc.dialog", "mgr.pointcloud"));
+        let esc = || egui::Event::Key {
+            key: egui::Key::Escape,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        };
+        // the app's frame: the status bar's Esc first, then the window
+        let frame = |a: &mut EditorApp, c: &egui::Context| {
+            let _ = crate::shell::tasks_ui::frame(a, c, false);
+            window(a, c);
+        };
+        for _ in 0..3 {
+            pass(&ctx, &mut th, id, vec![], &mut |c: &egui::Context| frame(&mut app, c));
+        }
+        assert!(crate::shell::tasks_ui::current(&app).is_none(), "the open window shows the run");
+        pass(&ctx, &mut th, id, vec![esc()], &mut |c: &egui::Context| frame(&mut app, c));
+        assert!(!app.pointcloud.open, "Esc closes the window");
+        let run = app.pointcloud.measure.as_ref().expect("the run goes on");
+        assert!(!run.ctl.is_cancelled(), "Esc that closes the window does not stop the run");
+        let v = crate::shell::tasks_ui::current(&app).expect("the status bar shows the run");
+        assert_eq!((v.title, v.stage), ("job.title.pointcloud_dev", "pointcloud.phase.measure"));
+        pass(&ctx, &mut th, id, vec![esc()], &mut |c: &egui::Context| frame(&mut app, c));
+        for _ in 0..500 {
+            if app.pointcloud.measure.is_none() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            pass(&ctx, &mut th, id, vec![], &mut |c: &egui::Context| frame(&mut app, c));
+        }
+        assert!(app.pointcloud.measure.is_none(), "the second Esc stops the run");
+        assert_eq!(app.pointcloud.msg, Some(app.sh.cat.t("pointcloud.dev_cancelled")));
+        assert_eq!(crate::jobs::take_end().map(|e| e.ended), Some(crate::jobs::Ended::Cancelled));
+        reset_clouds();
+    }
+
 }
