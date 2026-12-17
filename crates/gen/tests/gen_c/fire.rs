@@ -155,3 +155,15 @@ fn the_hazard_classes_explain_themselves() {
     let w = explain_project(&s, &p);
     assert!(w.iter().any(|w| w.key == "sprinkler_hazard"), "{:?}", w.iter().map(|w| w.key).collect::<Vec<_>>());
 }
+
+/// Probe only, never landed: heads and fire-check faults of the twisted tower on main.
+#[test]
+fn probe_twisted_tower_numbers() {
+    let (_, p) = built(json!({
+        "typology": "office", "floors": 10,
+        "footprint": {"shape": "rectangle", "width": 44, "depth": 32},
+        "design": {"twist": 4}
+    }));
+    let faults = fire_check(&p).into_iter().filter(|i| i.contains("sprinkler") || i.contains("head") || i.contains("covered")).count();
+    panic!("PROBE heads {} faults {}", heads(&p), faults);
+}
