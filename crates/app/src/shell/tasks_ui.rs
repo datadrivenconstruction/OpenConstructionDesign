@@ -17,7 +17,7 @@ use web_time::{Duration, Instant};
 pub const PILL_AFTER: f64 = CALM_SHOW_AFTER;
 pub const WINDOW_AFTER: f64 = 10.0;
 const FOLD_W: f32 = 36.0;
-pub(crate) const CANCEL_W: f32 = 96.0;
+pub(super) const CANCEL_W: f32 = 96.0;
 
 #[derive(Default)]
 pub struct TasksUi {
@@ -172,10 +172,6 @@ pub const SOURCES: &[Source] = &[
     Source {
         view: crate::web_files::save_view,
         cancel: crate::web_files::save_cancel,
-    },
-    Source {
-        view: crate::pointcloud::task_view,
-        cancel: crate::pointcloud::task_cancel,
     },
 ];
 
@@ -614,7 +610,7 @@ pub(crate) fn run_info(c: &Catalog, v: &JobView) -> String {
 }
 
 /// Time left rounded the way people say it: under a minute, or whole minutes up.
-pub(crate) fn time_left(c: &Catalog, secs: f64) -> String {
+fn time_left(c: &Catalog, secs: f64) -> String {
     if secs < 60.0 {
         return c.t("job.left.under_minute");
     }
