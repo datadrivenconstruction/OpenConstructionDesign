@@ -154,7 +154,7 @@ fn foliage(base0: vec3<f32>, n: vec3<f32>, v: vec3<f32>, l: vec3<f32>, world: ve
     let sky = vec3<f32>(0.80, 0.88, 1.0);
     let bounce = vec3<f32>(0.42, 0.39, 0.35);
     let hemi = mix(bounce, sky, n.z * 0.5 + 0.5);
-    let sun_c = vec3<f32>(1.0, 0.95, 0.86) * 1.15;
+    let sun_c = u.sun.xyz;
     var c = base * (hemi * 0.62 * ao + sun_c * wrap * shadow * 0.85);
     // translucency: the side away from the sun glows when the eye looks towards the sun
     let against = pow(clamp(dot(v, -l), 0.0, 1.0), 3.0);
@@ -163,7 +163,7 @@ fn foliage(base0: vec3<f32>, n: vec3<f32>, v: vec3<f32>, l: vec3<f32>, world: ve
     // only a faint sky sheen at grazing angles (rough)
     let fres = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0);
     c = mix(c, mix(bounce, sky, 0.7) * ao, fres * 0.1 * 0.5);
-    return tone_neutral(c * u.tone.x);
+    return select(tone_neutral(c * u.tone.x), c * u.tone.x, hdr_out());
 }
 
 @fragment
@@ -253,7 +253,7 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
     if (u.params.z < 0.5) { ao = mix(0.8, 1.0, smoothstep(0.0, 0.9, i.world.z - u.view.w)); }
     let aoc = ao_bounce(ao, clamp(base, vec3<f32>(0.0), vec3<f32>(1.0)));
     let hemi = sky_ambient(n);
-    let sun_c = vec3<f32>(1.0, 0.95, 0.86) * 1.15;
+    let sun_c = u.sun.xyz;
     // a metal has little diffuse light; its highlight and reflection take its own colour
     var c = base * (hemi * 0.62 * aoc + sun_c * sun) * (1.0 - 0.6 * metal);
 
@@ -269,7 +269,23 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
     let refl = sky_dir(r) * spec_c;
     let f0 = mix(0.04, 0.6, metal);
     c = mix(c, refl * ao, (f0 + (1.0 - f0) * fres) * (1.0 - rough) * 0.6);
-    // filmic curve keeps highlights from clipping, then distance haze
-    c = haze(tone_neutral(c * u.tone.x), dist);
+    // filmic curve keeps highlights from clipping, then distance haze; on the accumulation path
+    // the curve comes after the samples are averaged and the bloom is added
+    c = haze(select(tone_neutral(c * u.tone.x), c * u.tone.x, hdr_out()), dist);
     return vec4<f32>(mark(c, n, to_eye, selected, hovered, i.elem), 1.0);
+}
+
+// Glass of the realistic style on the accumulation path: the shared pane in linear light plus the
+// sun's mirror image as a tight microfacet lobe, which may rise far above white and so feeds the
+// bloom. The glint is divided by the pane's coverage: blending scales it back.
+@fragment
+fn fs_glass_real(i: VOut) -> @location(0) vec4<f32> {
+    let g = glass_pane(i, true);
+    var n = normalize(i.nrm);
+    let v = normalize(u.eye.xyz - i.world);
+    if (dot(n, v) < 0.0) { n = -n; }
+    let l = normalize(-u.light_dir.xyz);
+    let lit = max(dot(n, l), 0.0) * sun_light(i.world, n);
+    let glint = u.sun.xyz * ggx_sun(n, v, l, normalize(l + v), 0.05, vec3<f32>(0.04)) * lit * u.tone.x;
+    return vec4<f32>(g.rgb + glint / max(g.a, 0.05), g.a);
 }

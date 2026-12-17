@@ -15,12 +15,14 @@ struct U {
     view: vec4<f32>,        // xy: frame size in pixels, z: shading-frame divisor, w: ground level
     style: vec4<f32>,       // x: style 0 shaded/1 colours/2 hidden lines/3 wireframe/4 x-ray, y: x-ray coverage, z: no fills, w: ortho eye offset
     cats: array<vec4<f32>, 4>, // coverage of categories 0..15 (tag bits 24-27)
+    sun: vec4<f32>,         // xyz: sunlight of the realistic style (linear), w: exposure factor (CPU side)
+    post: vec4<f32>,        // x: flags 1 HDR faces, 2 painted sky; y: bloom share, z: accumulation sample, w: sun radius
     fx: vec4<f32>,          // x: edges of unselected chunks, y: silhouette, w: surface detail
     sel_n: vec4<u32>,       // x: ranges in sel_tex (0: sel.xy alone), y: texels per row, z: generation
     wind: vec4<f32>,        // x: foliage sway, m at 10 m (0: still), y: time, s, z: 1 no image relief (lite level)
     sky: array<vec4<f32>, 3>, // linear colours: zenith, horizon (w: haze density), ground
     look: vec4<f32>,        // x: edge width in pixels, y: normal-edge weight, z: penumbra, w: edge smoothing on
-    tone: vec4<f32>,        // x: exposure before the tone curve (realistic), yzw: reserved
+    tone: vec4<f32>,        // x: exposure before the tone curve (realistic), y: sun below the horizon, z: 1 / bloom levels
 };
 @group(0) @binding(0) var<uniform> u: U;
 // whole selection: sorted merged [start, end) element ranges, one per texel, rows of sel_n.y
@@ -180,6 +182,18 @@ fn tone_neutral(c0: vec3<f32>) -> vec3<f32> {
     c = c * (np / peak);
     let g = 1.0 - 1.0 / (0.15 * (peak - np) + 1.0);
     return mix(c, vec3<f32>(np), g);
+}
+
+// The realistic faces write linear HDR for the accumulation buffer: the tone curve comes at the
+// frame output (`fs_present`).
+fn hdr_out() -> bool {
+    return (u32(u.post.x + 0.5) & 1u) != 0u;
+}
+
+// Rotation of a per-pixel noise by the accumulation sample (golden ratio steps): sample 0 is the
+// noise as it was, later samples spread it evenly.
+fn sample_turn(noise: f32) -> f32 {
+    return fract(noise + u.post.z * 0.618034);
 }
 
 // Distance haze towards the horizon colour; density 0 (plan, ortho) leaves `c` untouched.

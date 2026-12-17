@@ -206,7 +206,7 @@ fn vs_ground(@builtin(vertex_index) k: u32) -> VOut {
 fn sun_soft(uv: vec2<f32>, z: f32, tm: f32, zscale: f32) -> f32 {
     let dims = vec2<f32>(textureDimensions(shadow_tex));
     let texel = 1.0 / dims;
-    let ang = 6.2831853 * fract(52.9829189 * fract(dot(vec2<f32>(uv * dims), vec2<f32>(0.06711056, 0.00583715))));
+    let ang = 6.2831853 * sample_turn(fract(52.9829189 * fract(dot(vec2<f32>(uv * dims), vec2<f32>(0.06711056, 0.00583715)))));
     let rot = vec2<f32>(cos(ang), sin(ang));
     var radius = 1.5;
     if (u.look.z > 0.5) {
@@ -517,6 +517,11 @@ fn shade(i: VOut) -> vec4<f32> {
 // Glass: tinted, Fresnel sky reflection and sun glint; order - far to near.
 @fragment
 fn fs_glass(i: VOut) -> @location(0) vec4<f32> {
+    return glass_pane(i, false);
+}
+
+// The pane; `hdr`: linear light for the accumulation buffer, the tone curve comes later.
+fn glass_pane(i: VOut, hdr: bool) -> vec4<f32> {
     if (clipped(i.world) || (u.style.x > 2.5 && u.style.x < 3.5)) { discard; }
     let selected = is_selected(i.elem);
     let hovered = is_hovered(i.elem);
@@ -536,7 +541,7 @@ fn fs_glass(i: VOut) -> @location(0) vec4<f32> {
     var tint = palette(8u) * (0.55 + 0.45 * max(dot(n, l), 0.0));
     if (shell) { tint = palette(i.tag & 0x5FFFFFFFu) * (0.7 + 0.3 * max(dot(n, l), 0.0)); }
     var c = mix(tint, skyc, select(0.25 + fres * 0.6, 0.1 + fres * 0.3, shell)) + vec3<f32>(spec * 0.9);
-    c = tone_neutral(c);
+    if (!hdr) { c = tone_neutral(c); }
     c = mark(c, n, to_eye, selected, hovered, i.elem);
     // the pane darkens what is behind it a little, more where it reflects
     var a = clamp(0.30 + fres * 0.6 + spec, 0.0, 0.9);
