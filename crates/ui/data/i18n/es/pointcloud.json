@@ -79,5 +79,6 @@
  "pointcloud.ai_undo": "Deshacer el cambio del asistente",
  "pointcloud.ai_undo_tip": "Restaura la posición, visibilidad, colores y desviación anteriores al último cambio del asistente en las nubes de puntos.",
  "pointcloud.ai_undone": "Se ha deshecho el último cambio del asistente en las nubes de puntos.",
- "pointcloud.plan_busy": "{what}: {pct} % (ventana Nubes de puntos: Cancelar)"
+ "pointcloud.plan_busy": "{what}: {pct} % (ventana Nubes de puntos: Cancelar)",
+ "pointcloud.thinned": "El archivo contiene {total} puntos, más de los que admite una nube ({max}): se conserva una parte repartida uniformemente por el escaneo."
 }
