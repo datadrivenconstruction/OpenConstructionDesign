@@ -61,11 +61,11 @@ impl RoomNote {
 /// Furniture sets by room use and the words of room names that pick them.
 pub const SETS: &[&str] = &["office", "meeting", "kitchen", "bedroom", "living"];
 const SET_WORDS: &[(&str, &[&str])] = &[
-    ("meeting", &["meeting", "conference", "board", "besprech", "konferenz", "réunion", "reunion", "reunión", "sala de juntas", "переговор", "конференц"]),
-    ("kitchen", &["kitchen", "pantry", "küche", "kueche", "cuisine", "cocina", "cucina", "keuken", "кухн"]),
-    ("bedroom", &["bedroom", "bed room", "schlafzimmer", "chambre", "dormitorio", "camera da letto", "slaapkamer", "спальн"]),
-    ("living", &["living", "lounge", "wohnzimmer", "salon", "séjour", "sejour", "sala de estar", "soggiorno", "woonkamer", "гостин"]),
-    ("office", &["office", "workroom", "study", "büro", "buero", "bureau", "oficina", "ufficio", "kantoor", "офис", "кабинет"]),
+    ("meeting", &["meeting", "conference", "board", "besprech", "konferenz", "réunion", "reunion", "reunión", "sala de juntas"]),
+    ("kitchen", &["kitchen", "pantry", "küche", "kueche", "cuisine", "cocina", "cucina", "keuken"]),
+    ("bedroom", &["bedroom", "bed room", "schlafzimmer", "chambre", "dormitorio", "camera da letto", "slaapkamer"]),
+    ("living", &["living", "lounge", "wohnzimmer", "salon", "séjour", "sejour", "sala de estar", "soggiorno", "woonkamer"]),
+    ("office", &["office", "workroom", "study", "büro", "buero", "bureau", "oficina", "ufficio", "kantoor"]),
 ];
 
 /// The set a room name asks for, if any word of it is known.
