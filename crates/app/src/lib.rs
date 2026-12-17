@@ -151,6 +151,8 @@ pub mod country_values;
 pub mod hvac_values;
 pub mod pointcloud;
 pub mod pointcloud_fit;
+#[cfg(test)]
+mod pointcloud_accept;
 pub mod room_loads;
 pub mod mep_follow;
 pub mod mesh_tools;
