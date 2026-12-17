@@ -452,6 +452,10 @@ pub struct FrameFx {
     pub draw_distance: f32,
     /// Sway of foliage, m at 10 m above the base; 0 keeps it still (headless and report shots).
     pub wind: f32,
+    /// Samples a still realistic frame gathers (`accum`); 1 draws it once, as the other styles.
+    pub accum: u32,
+    /// Glow around HDR highlights of the realistic style.
+    pub bloom: bool,
 }
 
 impl FrameFx {
@@ -485,6 +489,8 @@ impl FrameFx {
             moving_scale: d.moving_scale,
             draw_distance: 0.0,
             wind: 0.0,
+            accum: 1,
+            bloom: false,
         }
     }
 
@@ -530,6 +536,8 @@ pub fn frame_fx(style: VisualStyle, b: &Budgets, r: &Rung, lim: &Limits, moving:
         moving_scale: b.moving_scale,
         draw_distance: b.draw_distance,
         wind: 0.0,
+        accum: if style == VisualStyle::Realistic { crate::accum::ACCUM_FRAMES } else { 1 },
+        bloom: style == VisualStyle::Realistic,
     }
 }
 
