@@ -36,6 +36,9 @@ fn massing(want: Massing, s: &ProjectSpec) -> Need {
     if want.wings() > 0 && (s.design.setback > 0.0 || s.design.cantilever > 0.0) {
         return Need::Conflict("wings exclude setback and cantilever: drop those or use tower_podium");
     }
+    if s.notes.iter().any(|n| n.starts_with("design.massing is ignored")) {
+        return Need::Conflict("the footprint polygon or shape is the massing (see the note on design.massing): edit the footprint, a repair cannot add a wing shape");
+    }
     Need::Missing(json!({"design": {"massing": want.name()}}))
 }
 
