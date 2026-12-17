@@ -103,6 +103,12 @@ pub struct Sets {
 }
 
 impl Sets {
+    /// Whether [`Self::revalidate`] or [`Self::remark`] would read marks: building them lists
+    /// every element of the copy, slow on a model of hundreds of thousands of elements.
+    pub fn wants_marks(&self) -> bool {
+        self.map.values().any(|s| s.replaced.is_none() || !s.marks.is_empty())
+    }
+
     pub fn add(&mut self, keys: Vec<Key>, fields: Vec<String>) -> u32 {
         self.add_marked(keys, fields, vec![])
     }
