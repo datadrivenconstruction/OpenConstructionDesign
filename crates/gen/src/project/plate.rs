@@ -21,6 +21,8 @@ use crate::{GLayout, GOpening, GRoom, GShaft, GStair, GWall, GenError, WallRole}
 use ddc_geom::{v2, V2};
 use std::cell::Cell;
 
+mod interior;
+
 /// Whether most of `r` lies in stores already placed: such a piece would come out empty.
 fn held(r: &[P], stores: &[(Vec<P>, usize)]) -> bool {
     let ((x0, y0), (x1, y1)) = footprint::bbox(r);
@@ -727,6 +729,50 @@ impl FloorPlan {
     }
 }
 
+/// The program a floor's facade could not take, and the numbers of its refusal.
+struct Left {
+    floor: usize,
+    left: usize,
+    asked: usize,
+    asked_area: f64,
+    facade: f64,
+    bands: f64,
+    used: f64,
+    left_area: f64,
+    first: String,
+    rooms: Vec<RoomReq>,
+}
+
+impl Left {
+    /// The refusal with what the floor holds, so the caller retries with numbers; `inner` is
+    /// what the interior behind the corridor took when it was tried.
+    fn refusal(&self, inner: Option<&interior::Hold>) -> GenError {
+        let fit = self.asked.saturating_sub(self.left);
+        // the facade the rest would need at the density of the part already laid out
+        let need = if self.used > 0.0 { self.facade * (self.used + self.left_area) / self.used } else { 0.0 };
+        let Some(h) = inner else {
+            return infeasible(format!(
+                "floor {}: {} rooms or apartments of the program do not fit along {:.1} m of \
+                 facade (first left: {}; the room bands hold {:.0} m2, {:.0} m2 laid out): \
+                 this floor holds {} of the {} asked, so keep at most {} on it, or give about \
+                 {:.0} m of facade (enlarge the footprint), or add floors",
+                self.floor, self.left, self.facade, self.first, self.bands, self.used, fit, self.asked, fit, need
+            ));
+        };
+        let held = fit + h.fit;
+        let area = (self.asked_area - self.left_area + h.fit_area).max(0.0);
+        infeasible(format!(
+            "floor {}: {} rooms or apartments of the program do not fit along {:.1} m of facade \
+             nor in the {:.0} m2 interior behind the corridor (first left: {}; the room bands hold \
+             {:.0} m2, {:.0} m2 laid out): this floor holds {} of the {} asked ({:.0} m2 of {:.0} m2), \
+             so keep at most {} rooms or {:.0} m2 on it, or give about {:.0} m of facade (enlarge \
+             the footprint), or add floors",
+            self.floor, self.left, self.facade, h.area, self.first, self.bands, self.used, held, self.asked,
+            area, self.asked_area, held, area, need
+        ))
+    }
+}
+
 enum Item {
     Entrance,
     Room(RoomReq),
@@ -1088,7 +1134,8 @@ fn plan_floor_with(
     next_apt: &mut u32,
     tight: u8,
     turn: usize,
-) -> Result<FloorPlan, GenError> {
+    spill: bool,
+) -> Result<(FloorPlan, Option<Left>), GenError> {
     let lang = spec.lang;
     let mut items: Vec<Item> = vec![];
     if k == 0 {
@@ -1113,6 +1160,7 @@ fn plan_floor_with(
     if !rooms.is_empty() {
         rooms.rotate_left(turn % rooms.len());
     }
+    let asked_area: f64 = items.iter().map(|i| if let Item::Room(r) = i { r.area } else { 0.0 }).sum();
     let mut pl = Planner { spec, plan: FloorPlan::default(), next_apt };
     let mut lps: Vec<Lp> = rbs.iter().map(|rb| Lp::with_runs(rb, d, df, tight)).collect();
     let asked = items.iter().filter(|i| !matches!(i, Item::Entrance)).count();
@@ -1240,19 +1288,16 @@ fn plan_floor_with(
         let bands: f64 = lps.iter().map(|lp| lp.area(Strip::Full, 0.0, lp.p())).sum();
         let left = queue.iter().filter(|i| !matches!(i, Item::Entrance)).count();
         let left_area: f64 = queue.iter().map(|i| if let Item::Room(r) = i { r.area * r.count.max(1) as f64 } else { 0.0 }).sum();
-        let fit = asked.saturating_sub(left);
         let facade: f64 = rbs.iter().map(|r| r.perimeter).sum();
-        // numbers the caller can retry with: what this floor holds, and the facade the rest would need
-        let need = if used > 0.0 { facade * (used + left_area) / used } else { 0.0 };
-        return Err(infeasible(format!(
-            "floor {}: {left} rooms or apartments of the program do not fit along {facade:.1} m of \
-             facade (first left: {first}; the room bands hold {bands:.0} m2, {used:.0} m2 laid out): \
-             this floor holds {fit} of the {asked} asked, so keep at most {fit} on it, or give about \
-             {need:.0} m of facade (enlarge the footprint), or add floors",
-            k + 1
-        )));
+        let rooms: Vec<RoomReq> = queue.iter().filter_map(|i| if let Item::Room(r) = i { Some(r.clone()) } else { None }).collect();
+        let left = Left { floor: k + 1, left, asked, asked_area, facade, bands, used, left_area, first, rooms };
+        // rooms only: the interior behind the corridor may take them
+        if !spill || left.rooms.len() != queue.len() {
+            return Err(left.refusal(None));
+        }
+        return Ok((pl.plan, Some(left)));
     }
-    Ok(pl.plan)
+    Ok((pl.plan, None))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1885,20 +1930,29 @@ fn plate_band(spec: &ProjectSpec, regions: &[Region]) -> Result<f64, GenError> {
 /// takes the cuts at the bare margin before the storey is refused.
 fn storey(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &mut u32) -> Result<PStorey, GenError> {
     let first = *next_apt;
-    let mut r = storey_with(sh, k, region, slab.clone(), next_apt, 0, 0);
+    let mut r = storey_with(sh, k, region, slab.clone(), next_apt, 0, 0, false);
     for tight in 1..=2 {
         let Err(e) = r else { break };
         *next_apt = first;
-        r = storey_with(sh, k, region, slab.clone(), next_apt, tight, 0).map_err(|_| e);
+        r = storey_with(sh, k, region, slab.clone(), next_apt, tight, 0, false).map_err(|_| e);
     }
-    if !TURNS.with(Cell::get) || sh.spec.traits.flats {
-        return r;
+    if TURNS.with(Cell::get) && !sh.spec.traits.flats {
+        let n = sh.spec.storey_rooms(k).iter().map(|r| r.count as usize).sum::<usize>();
+        for (turn, tight) in (1..n).flat_map(|turn| (0..=2).map(move |tight| (turn, tight))) {
+            let Err(e) = r else { break };
+            *next_apt = first;
+            r = storey_with(sh, k, region, slab.clone(), next_apt, tight, turn, false).map_err(|_| e);
+        }
     }
-    let n = sh.spec.storey_rooms(k).iter().map(|r| r.count as usize).sum::<usize>();
-    for (turn, tight) in (1..n).flat_map(|turn| (0..=2).map(move |tight| (turn, tight))) {
-        let Err(e) = r else { break };
+    // last resort: what the facade cannot take goes to deep rooms in the interior
+    if let Err(e) = r {
+        if sh.spec.traits.flats || !e.to_string().contains("do not fit along") {
+            return Err(e);
+        }
         *next_apt = first;
-        r = storey_with(sh, k, region, slab.clone(), next_apt, tight, turn).map_err(|_| e);
+        return storey_with(sh, k, region, slab, next_apt, 0, 0, true).map_err(|e2| {
+            if e2.to_string().contains("do not fit along") { e2 } else { e }
+        });
     }
     r
 }
@@ -1920,7 +1974,7 @@ pub(super) fn turning<T>(f: impl FnOnce() -> T) -> T {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn storey_with(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &mut u32, tight: u8, turn: usize) -> Result<PStorey, GenError> {
+fn storey_with(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &mut u32, tight: u8, turn: usize, spill: bool) -> Result<PStorey, GenError> {
     let spec = sh.spec;
     let (d, df, c) = (sh.d, sh.df, spec.corridor);
     let fl = k + 1;
@@ -1934,7 +1988,7 @@ fn storey_with(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &
     }
     let rbs = offset::bands(region, d).map_err(|e| infeasible(format!("floor {fl}: {e}")))?;
     let core = sh.core.filter(|_| spec.has_stair());
-    let mut plan = plan_floor_with(spec, k, &rbs, d, df, core, next_apt, tight, turn)?;
+    let (mut plan, left) = plan_floor_with(spec, k, &rbs, d, df, core, next_apt, tight, turn, spill)?;
     // the central core's cells
     let central = core.filter(|c| c.band.is_none());
     let core_first = plan.units.len();
@@ -1945,6 +1999,8 @@ fn storey_with(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &
     }
     // store rooms in the dark interior, reached from the corridor round them
     let mut stores = vec![];
+    let mut pieces: Vec<Region> = vec![];
+    let mut seen: Vec<(Vec<P>, usize)> = vec![];
     for z in offset::inset(region, d + c) {
         let mut cuts = vec![];
         if let Some(c) = central {
@@ -1966,13 +2022,33 @@ fn storey_with(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &
             // stay corridor instead of making walls a few centimetres long
             for r in opened(&Region { outer, holes: vec![] }, STORE_W / 2.0) {
                 // a piece another store already holds would come out empty
-                if footprint::region_area(&r) < STORE_AREA || held(&r.outer, &stores) {
+                if footprint::region_area(&r) < STORE_AREA || held(&r.outer, &seen) {
                     continue;
                 }
-                let u = plan.add(public(RoomKind::Storage, names::kind_name(RoomKind::Storage, spec.lang).to_string(), None));
+                seen.push((chord_ring(&r.outer, &[]), 0));
+                pieces.push(r);
+            }
+        }
+    }
+    // the program the facade could not take, then the leftover as the asked programme; storage
+    // stays up to the leftover share of the floor
+    let name = |kind: RoomKind| names::kind_name(kind, spec.lang).to_string();
+    let lead = if spec.traits.flats { None } else { interior::lead_kind(&spec.storey_rooms(k)) };
+    let ip = interior::Plan {
+        dirs: &sh.dirs,
+        lead,
+        budget: rule("goal.leftover") * footprint::region_area(region),
+        name: &name,
+    };
+    let spilled = left.as_ref().map(|l| l.rooms.as_slice()).unwrap_or_default();
+    match interior::rooms(pieces, spilled, &ip) {
+        Ok(cells) => {
+            for (r, unit) in cells {
+                let u = plan.add(unit);
                 stores.push((chord_ring(&r.outer, &[]), u));
             }
         }
+        Err(h) => return Err(left.map_or_else(|| infeasible("no room for the interior"), |l| l.refusal(Some(&h)))),
     }
     let mut cuts: Vec<(usize, f64, f64, f64)> = vec![];
     for z in &plan.zones {
