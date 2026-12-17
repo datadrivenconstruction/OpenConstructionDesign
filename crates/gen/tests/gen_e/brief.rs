@@ -300,3 +300,34 @@ fn built_twist_canopy_paving_trees_and_core_are_met() {
         assert!(f["met"].as_array().unwrap().contains(&json!(k)), "{k}: {f}");
     }
 }
+
+/// A twisted polygon plate with a curtain facade still gets its canopy, paving and trees,
+/// and the twist is judged as built.
+#[test]
+fn polygon_plate_with_twist_and_curtain_builds_canopy_paving_trees() {
+    let (s, p) = build(&json!({
+        "typology": "office", "floors": 6, "lift": true,
+        "footprint": {"polygon": [[0, 0], [40, 0], [40, 30], [0, 30]]},
+        "design": {"twist": 3, "facade": "curtain", "canopy": true, "paving": 3, "trees": 6},
+        "features": ["twist", "canopy", "paving", "trees"]
+    }))
+    .unwrap();
+    let fam = |f: &str| p.storeys[0].layout.fixtures.iter().filter(|x| x.family == f).count();
+    assert!(fam("Entrance Canopy") > 0 && fam("Paving Slab") > 0 && fam("Tree") > 0, "{} {} {}", fam("Entrance Canopy"), fam("Paving Slab"), fam("Tree"));
+    let f = &check(&s, &p).report["features"];
+    for k in ["twist", "canopy", "paving", "trees"] {
+        assert!(f["met"].as_array().unwrap().contains(&json!(k)), "{k}: {f}");
+    }
+}
+
+/// design.massing beside a footprint is ignored with a note, not refused.
+#[test]
+fn massing_beside_a_footprint_is_ignored_with_a_note() {
+    let (s, _) = build(&json!({
+        "typology": "office", "floors": 3,
+        "footprint": {"polygon": [[0, 0], [40, 0], [40, 30], [0, 30]]},
+        "design": {"massing": "l"}
+    }))
+    .unwrap();
+    assert!(s.notes.iter().any(|n| n.contains("design.massing is ignored")), "{:?}", s.notes);
+}
