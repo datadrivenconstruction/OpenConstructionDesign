@@ -389,6 +389,36 @@ fn all_crossings_like_one_finding_are_previewed_then_one_plan_item() {
 }
 
 #[test]
+fn a_system_through_a_wall_type_by_names_is_one_plan_item_with_sleeves_by_rule() {
+    let mut ed = cold_water_through_a_wall();
+    let wt: String = ed
+        .model
+        .sql()
+        .query_row("SELECT t.name FROM wall w JOIN wall_type t ON t.id=w.wtype", [], |r| r.get(0))
+        .unwrap();
+    let provider = ScriptedProvider::new(script(vec![
+        tool("apply_fix", json!({"system": "XX", "through": wt})),
+        tool("apply_fix", json!({"system": "CW", "through": wt, "preview": true})),
+        tool("apply_fix", json!({"system": "CW", "through": wt})),
+    ]));
+    let mut s = start(&mut ed, cfg(provider.clone()));
+    turn(&mut s, &mut ed, "open all cold water crossings through the partitions", Mode::Propose);
+    let results = tool_results(&provider);
+    assert!(results[0].1 && results[0].0.contains("no system named XX") && results[0].0.contains("CW"), "{results:?}");
+    assert!(!results[1].1 && !results[2].1, "{results:?}");
+    let pre = parsed(&results[1].0);
+    assert_eq!((pre["found"].clone(), pre["fixable"].clone()), (json!(3), json!(3)), "{pre}");
+    assert!(pre["rule"].as_str().unwrap().contains("25 mm"), "{pre}");
+    assert_eq!(plan_of(&s).items.len(), 1, "one item for the whole group");
+    apply_and_check(&mut s, &mut ed);
+    assert_eq!(count(&ed.model, "opening"), 3);
+    let w: f64 = ed.model.sql().query_row("SELECT MAX(width) FROM opening", [], |r| r.get(0)).unwrap();
+    assert!((w - 0.15).abs() < 1e-6, "sleeve width {w}");
+    let left = ddc_model::checks::run_all(&ed.model, Some(&["clashes"]), &CheckScope::All, 50).unwrap();
+    assert!(left.is_empty(), "{left:?}");
+}
+
+#[test]
 fn all_like_refuses_a_finding_that_is_not_a_clash() {
     let (mut ed, _) = model();
     let provider = ScriptedProvider::new(script(vec![

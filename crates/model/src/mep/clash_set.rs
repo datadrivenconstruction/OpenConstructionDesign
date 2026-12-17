@@ -1110,6 +1110,11 @@ impl Model {
 
     /// Sleeve: a "void" opening in a wall or a hole in a slab around the intersection, with clearance.
     pub fn clash_fix_sleeve(&self, item: &ClashItem, gap: f64) -> Result<ClashFix, Error> {
+        self.sleeve_fix(item, gap, 0.0)
+    }
+
+    /// Sleeve with clearance `gap`, its sizes rounded up to whole `step`s (0: not rounded).
+    pub(crate) fn sleeve_fix(&self, item: &ClashItem, gap: f64, step: f64) -> Result<ClashFix, Error> {
         let host = [&item.a, &item.b]
             .into_iter()
             .find(|k| k.0 == "wall" || k.0 == "slab")
@@ -1169,16 +1174,17 @@ impl Model {
                 u(hi[0], lo[1]),
                 u(hi[0], hi[1]),
             ];
-            let (u0, u1) = (
+            let (u0, u1) = round_span(
                 us.iter().cloned().fold(f64::INFINITY, f64::min) - gap,
                 us.iter().cloned().fold(f64::NEG_INFINITY, f64::max) + gap,
+                step,
             );
             let (u0, u1) = (u0.max(0.0), u1.min(l));
             if u1 - u0 < 1e-3 {
                 return invalid("sleeve: outside the wall");
             }
-            let sill = (lo[2] - gap - z0).max(0.0);
-            let top = (hi[2] + gap - z0).min(wh);
+            let (sill, top) = round_span(lo[2] - gap - z0, hi[2] + gap - z0, step);
+            let (sill, top) = (sill.max(0.0), top.min(wh));
             if top - sill < 1e-3 {
                 return invalid("sleeve: outside the wall height");
             }
@@ -1207,7 +1213,8 @@ impl Model {
             let Some((outer, holes)) = rings.split_first() else {
                 return invalid("sleeve: slab has no outline");
             };
-            let (x0, y0, x1, y1) = (lo[0] - gap, lo[1] - gap, hi[0] + gap, hi[1] + gap);
+            let (x0, x1) = round_span(lo[0] - gap, hi[0] + gap, step);
+            let (y0, y1) = round_span(lo[1] - gap, hi[1] + gap, step);
             let mut holes = holes.to_vec();
             holes.push(vec![(x0, y0), (x0, y1), (x1, y1), (x1, y0)]);
             Ok(ClashFix::SlabHole {
@@ -1230,6 +1237,16 @@ impl Model {
             ClashFix::Bulk { key, mode, gap } => self.clash_bulk_run(key, *mode, *gap).map(|_| ()),
         }
     }
+}
+
+/// `a`..`b` grown evenly on both sides to a whole number of `step`s; `step` 0 keeps it.
+fn round_span(a: f64, b: f64, step: f64) -> (f64, f64) {
+    if step <= 0.0 {
+        return (a, b);
+    }
+    let w = b - a;
+    let d = ((w / step - 1e-9).ceil().max(1.0) * step - w) / 2.0;
+    (a - d, b + d)
 }
 
 /// Segment p + t·d, t ∈ [0,1], inside a rectangle: the interval (t0, t1) or None.

@@ -11,6 +11,19 @@ use rusqlite::OptionalExtension;
 use super::clash_set::{is_mep, ClashFix, ClashHit, ClashItem, ClashParams, ClashSide, ClashStatus, ElKey};
 use crate::{Error, Model};
 
+/// Sleeve clearance around a pipe of this outer size or less; bigger runs get `SLEEVE_CLEAR`.
+const SMALL_PIPE: f64 = 0.065;
+const SMALL_PIPE_CLEAR: f64 = 0.025;
+const SLEEVE_CLEAR: f64 = 0.05;
+/// Bulk sleeves are cut in whole steps of this size.
+pub const SLEEVE_STEP: f64 = 0.05;
+/// A run sloping more than this is a riser, not a run to jog past.
+const JOG_MAX_SLOPE: f64 = 0.1;
+/// With no ceiling under a run, a jog down keeps this clear height above the floor.
+pub const CLEAR_HEIGHT: f64 = 2.1;
+/// Who gives way at a run x run crossing, the first never moves.
+pub const GIVE_WAY: &str = "gravity drainage > ducts > pipes > trays and conduits";
+
 /// What a bulk fix does to every crossing of a group.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BulkMode {
@@ -20,6 +33,9 @@ pub enum BulkMode {
     JogUp,
     /// The run jogs under the obstacle.
     JogDown,
+    /// Run x run: the run with the lower priority jogs over, else under, the other inside the
+    /// ceiling void; run x structure: as `JogUp`.
+    Jog,
 }
 
 impl BulkMode {
@@ -28,6 +44,7 @@ impl BulkMode {
             "sleeve" | "opening" => Some(BulkMode::Sleeve),
             "jog_up" | "up" => Some(BulkMode::JogUp),
             "jog_down" | "down" => Some(BulkMode::JogDown),
+            "jog" | "auto" => Some(BulkMode::Jog),
             _ => None,
         }
     }
@@ -219,10 +236,167 @@ impl Model {
 
     fn bulk_one(&self, it: &ClashItem, mode: BulkMode, gap: f64) -> Result<ClashFix, Error> {
         match mode {
-            BulkMode::Sleeve => self.clash_fix_sleeve(it, gap),
+            BulkMode::Sleeve => self.clash_fix_sleeve_sized(it, gap),
             BulkMode::JogUp => self.clash_fix_reroute(it, true, gap),
             BulkMode::JogDown => self.clash_fix_reroute(it, false, gap),
+            BulkMode::Jog if is_mep(&it.a.0) && is_mep(&it.b.0) => self.clash_fix_give_way(it, None, gap),
+            BulkMode::Jog => self.clash_fix_reroute(it, true, gap),
         }
+    }
+
+    /// Clearance of a sleeve by rule: 25 mm around pipes up to DN50, 50 mm around bigger pipes,
+    /// ducts, trays and conduits.
+    pub fn sleeve_clearance(&self, item: &ClashItem) -> Result<f64, Error> {
+        let run = [&item.a, &item.b]
+            .into_iter()
+            .find(|k| is_mep(&k.0))
+            .ok_or_else(|| Error::Invalid("sleeve: no network run in the pair".into()))?;
+        let (w, h) = self.mep_run(run.1)?.section.envelope().wh();
+        let c = if run.0 == "pipe" && w.max(h) <= SMALL_PIPE { SMALL_PIPE_CLEAR } else { SLEEVE_CLEAR };
+        Ok(c)
+    }
+
+    /// A bulk sleeve: clearance by rule, sizes rounded up to whole `SLEEVE_STEP`s.
+    pub fn clash_fix_sleeve_sized(&self, item: &ClashItem, gap: f64) -> Result<ClashFix, Error> {
+        let c = self.sleeve_clearance(item)?.max(gap);
+        self.sleeve_fix(item, c, SLEEVE_STEP)
+    }
+
+    /// Rank of a run at a run x run crossing: 0 gravity drainage (never moves) .. 3 trays.
+    pub fn give_way_rank(&self, k: &ElKey) -> Result<u8, Error> {
+        let (kind, slope): (String, f64) = self.db.query_row(
+            "SELECT s.kind, r.slope FROM mep_run r JOIN mep_system s ON s.id=r.system WHERE r.id=?1",
+            [k.1],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?;
+        Ok(match k.0.as_str() {
+            "pipe" if slope != 0.0 || kind == ddc_geom::mep::SystemKind::Sanitary.name() => 0,
+            "duct" => 1,
+            "pipe" => 2,
+            _ => 3,
+        })
+    }
+
+    /// Free height for services at point `xy` around height `z`: the top of the ceiling under it
+    /// (else `CLEAR_HEIGHT` above the floor), with what bounds it, and the underside of the slab
+    /// above. `None`: nothing modelled on that side.
+    pub fn service_void(&self, xy: (f64, f64), z: f64) -> Result<(Option<(f64, &'static str)>, Option<f64>), Error> {
+        let inside = |b: [f64; 4]| xy.0 >= b[0] && xy.0 <= b[2] && xy.1 >= b[1] && xy.1 <= b[3];
+        let (mut above, mut floor): (Option<f64>, Option<f64>) = (None, None);
+        let mut st = self.db.prepare(
+            "SELECT l.elevation+s.offset, \
+             COALESCE((SELECT SUM(thickness) FROM slab_type_layer WHERE stype=s.stype),0), \
+             MIN(v.x),MIN(v.y),MAX(v.x),MAX(v.y) FROM slab s JOIN level l ON l.id=s.level \
+             JOIN slab_vertex v ON v.slab=s.id AND v.ring=0 GROUP BY s.id",
+        )?;
+        let rows = st.query_map([], |r| {
+            Ok((r.get::<_, f64>(0)?, r.get::<_, f64>(1)?, [r.get::<_, f64>(2)?, r.get(3)?, r.get(4)?, r.get(5)?]))
+        })?;
+        for row in rows {
+            let (top, t, b) = row?;
+            if !inside(b) {
+                continue;
+            }
+            if top - t >= z - 1e-9 {
+                above = Some(above.map_or(top - t, |a: f64| a.min(top - t)));
+            } else if top <= z {
+                floor = Some(floor.map_or(top, |f: f64| f.max(top)));
+            }
+        }
+        let mut ceil: Option<f64> = None;
+        let mut sc = self.db.prepare(
+            "SELECT c.id,MIN(v.x),MIN(v.y),MAX(v.x),MAX(v.y) FROM ceiling c \
+             JOIN ceiling_vertex v ON v.ceiling=c.id AND v.ring=0 GROUP BY c.id",
+        )?;
+        let ids = sc.query_map([], |r| Ok((r.get::<_, i64>(0)?, [r.get::<_, f64>(1)?, r.get(2)?, r.get(3)?, r.get(4)?])))?;
+        for row in ids {
+            let (id, b) = row?;
+            if !inside(b) {
+                continue;
+            }
+            let (_, z1) = crate::shafts::ceiling_z(&self.db, id)?;
+            if z1 <= z + 1e-9 {
+                ceil = Some(ceil.map_or(z1, |c: f64| c.max(z1)));
+            }
+        }
+        let below = match (ceil, floor) {
+            (Some(c), _) => Some((c, "the ceiling top")),
+            (None, Some(f)) => Some((f + CLEAR_HEIGHT, "the clear height above the floor")),
+            _ => None,
+        };
+        Ok((below, above))
+    }
+
+    /// Finds the group "system `system` through type `through`" (a wall or slab type) or
+    /// "system `system` x system `with`" by names. `cat` picks the runs of a system that holds
+    /// several kinds.
+    pub fn clash_group_named(
+        &self,
+        system: &str,
+        cat: Option<&str>,
+        through: Option<&str>,
+        with: Option<&str>,
+    ) -> Result<ClashGroupKey, Error> {
+        let a = self.run_side(system, cat)?;
+        let b = match (through, with) {
+            (Some(t), None) => {
+                let wall: Option<i64> =
+                    self.db.query_row("SELECT id FROM wall_type WHERE name=?1", [t], |r| r.get(0)).optional()?;
+                let slab: Option<i64> =
+                    self.db.query_row("SELECT id FROM slab_type WHERE name=?1", [t], |r| r.get(0)).optional()?;
+                match (wall, slab) {
+                    (Some(id), _) => GroupSide { cat: "wall".into(), of: Some(id) },
+                    (None, Some(id)) => GroupSide { cat: "slab".into(), of: Some(id) },
+                    _ => {
+                        let names = self.names_like("SELECT name FROM wall_type UNION SELECT name FROM slab_type")?;
+                        return Err(Error::Invalid(format!("no wall or slab type named {t}; types: {names}")));
+                    }
+                }
+            }
+            (None, Some(w)) => self.run_side(w, None)?,
+            _ => return Err(Error::Invalid("give through (a wall or slab type) or with (another system), one of them".into())),
+        };
+        let swap = b.cat != "wall" && b.cat != "slab" && b < a;
+        Ok(if swap { ClashGroupKey { a: b, b: a } } else { ClashGroupKey { a, b } })
+    }
+
+    fn names_like(&self, sql: &str) -> Result<String, Error> {
+        let mut st = self.db.prepare(&format!("{sql} ORDER BY 1 LIMIT 11"))?;
+        let mut v: Vec<String> = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+        if v.len() > 10 {
+            v[10] = "...".into();
+        }
+        Ok(if v.is_empty() { "none".into() } else { v.join(", ") })
+    }
+
+    /// The runs of one system as a group side.
+    fn run_side(&self, system: &str, cat: Option<&str>) -> Result<GroupSide, Error> {
+        let id: Option<i64> =
+            self.db.query_row("SELECT id FROM mep_system WHERE name=?1", [system], |r| r.get(0)).optional()?;
+        let Some(id) = id else {
+            let names = self.names_like("SELECT name FROM mep_system")?;
+            return Err(Error::Invalid(format!("no system named {system}; systems: {names}")));
+        };
+        let mut st = self.db.prepare("SELECT DISTINCT domain FROM mep_run WHERE system=?1 ORDER BY 1")?;
+        let mut cats: Vec<&'static str> = vec![];
+        for d in st.query_map([id], |r| r.get::<_, String>(0))? {
+            if let Some(d) = ddc_geom::mep::Domain::parse(&d?) {
+                cats.push(super::clash_set::cat_of(d));
+            }
+        }
+        let pick = match (cat, cats.as_slice()) {
+            (_, []) => return Err(Error::Invalid(format!("system {system} has no runs"))),
+            (Some(c), _) if cats.iter().any(|x| *x == c) => c,
+            (Some(c), _) => return Err(Error::Invalid(format!("system {system} has no {c} runs; it has {}", cats.join(", ")))),
+            (None, [one]) => *one,
+            (None, _) => {
+                return Err(Error::Invalid(format!(
+                    "system {system} holds {} runs: give category",
+                    cats.join(" and ")
+                )))
+            }
+        };
+        Ok(GroupSide { cat: pick.to_string(), of: Some(id) })
     }
 
     /// What `clash_bulk_apply` would do, without changing the model. Each crossing is planned
@@ -283,40 +457,103 @@ impl Model {
         }
     }
 
-    /// Two runs crossing: the one with the smaller section jogs past the other with a short
-    /// hump just at the crossing; if it cannot, the other one tries.
+    /// Two runs crossing, `up` given: as `clash_fix_give_way` in that direction only.
     pub(crate) fn clash_fix_jog(&self, item: &ClashItem, up: bool, gap: f64) -> Result<ClashFix, Error> {
+        self.clash_fix_give_way(item, Some(up), gap)
+    }
+
+    /// Two runs crossing: the run of lower priority (`GIVE_WAY`; same priority: the smaller
+    /// section) jogs past the other with a short hump at the crossing, over it (`up`), under it,
+    /// or over then under (`None`), inside the ceiling void. Same priority: if it cannot, the
+    /// other one tries. The run of higher priority never moves; no room is an error with the reason.
+    pub fn clash_fix_give_way(&self, item: &ClashItem, up: Option<bool>, gap: f64) -> Result<ClashFix, Error> {
         let area = |k: &ElKey| -> Result<f64, Error> {
             let (w, h) = self.mep_run(k.1)?.section.envelope().wh();
             Ok(w * h)
         };
-        let (first, second) = if area(&item.b)? < area(&item.a)? {
-            (&item.b, &item.a)
-        } else {
-            (&item.a, &item.b)
-        };
-        let try_one = |mover: &ElKey, other: &ElKey| -> Result<ClashFix, Error> {
+        let (ra, rb) = (self.give_way_rank(&item.a)?, self.give_way_rank(&item.b)?);
+        let a_moves = if ra != rb { ra > rb } else { area(&item.b)? >= area(&item.a)? };
+        let (first, second) = if a_moves { (&item.a, &item.b) } else { (&item.b, &item.a) };
+        let c = ((item.lo[0] + item.hi[0]) / 2.0, (item.lo[1] + item.hi[1]) / 2.0);
+        let corners = [(item.lo[0], item.lo[1]), (item.lo[0], item.hi[1]), (item.hi[0], item.lo[1]), (item.hi[0], item.hi[1])];
+        let try_one = |mover: &ElKey, other: &ElKey, up: bool| -> Result<ClashFix, Error> {
             let o = self.mep_run(other.1)?;
             let (_, oh) = o.section.envelope().wh();
-            let c = ((item.lo[0] + item.hi[0]) / 2.0, (item.lo[1] + item.hi[1]) / 2.0);
             let seg = o
                 .points
                 .windows(2)
                 .min_by(|x, y| seg_dist(c, x[0], x[1]).total_cmp(&seg_dist(c, y[0], y[1])))
                 .ok_or_else(|| Error::Invalid("jog: the other run has no segment".into()))?;
-            if (seg[1].2 - seg[0].2).abs() > 1e-6 {
+            let (p0, p1) = (seg[0], seg[1]);
+            let lxy = ((p1.0 - p0.0).powi(2) + (p1.1 - p0.1).powi(2)).sqrt();
+            // a drain falls a little along its run; a riser is no obstacle to hump over
+            if lxy < 1e-6 || (p1.2 - p0.2).abs() > JOG_MAX_SLOPE * lxy {
                 return Err(Error::Invalid("jog: the other run is not horizontal at the crossing".into()));
             }
-            let z = seg[0].2;
-            let ob = Aabb::of([
-                v3(item.lo[0], item.lo[1], z - oh / 2.0),
-                v3(item.hi[0], item.hi[1], z + oh / 2.0),
-            ]);
-            self.reroute_around(mover.1, &ob, up, gap)
+            let z_at = |q: (f64, f64)| {
+                let t = (((q.0 - p0.0) * (p1.0 - p0.0) + (q.1 - p0.1) * (p1.1 - p0.1)) / (lxy * lxy)).clamp(0.0, 1.0);
+                p0.2 + (p1.2 - p0.2) * t
+            };
+            let zs = corners.map(z_at);
+            let (z0, z1) = (zs.iter().cloned().fold(f64::INFINITY, f64::min), zs.iter().cloned().fold(f64::NEG_INFINITY, f64::max));
+            let ob = Aabb::of([v3(item.lo[0], item.lo[1], z0 - oh / 2.0), v3(item.hi[0], item.hi[1], z1 + oh / 2.0)]);
+            let fix = self.reroute_around(mover.1, &ob, up, gap)?;
+            let m = self.mep_run(mover.1)?;
+            let (_, mh) = m.section.envelope().wh();
+            let zm = m
+                .points
+                .windows(2)
+                .min_by(|x, y| seg_dist(c, x[0], x[1]).total_cmp(&seg_dist(c, y[0], y[1])))
+                .map_or(z0, |s| s[0].2);
+            let (below, above) = self.service_void(c, zm)?;
+            if up {
+                let top = ob.max.z + gap + mh;
+                if let Some(a) = above.filter(|a| top > a + 1e-9) {
+                    return Err(Error::Invalid(format!(
+                        "jog up: no room in the ceiling void: the {} would reach {top:.3} m, the slab above starts at {a:.3} m",
+                        mover.0
+                    )));
+                }
+            } else {
+                let bottom = ob.min.z - gap - mh;
+                if let Some((b, what)) = below.filter(|b| bottom < b.0 - 1e-9) {
+                    return Err(Error::Invalid(format!(
+                        "jog down: no room in the ceiling void: the {} would drop to {bottom:.3} m, below {what} at {b:.3} m",
+                        mover.0
+                    )));
+                }
+            }
+            Ok(fix)
         };
-        try_one(first, second).or_else(|e| {
-            try_one(second, first).map_err(|_| Error::Invalid(format!("neither run can jog: {e}")))
-        })
+        let dirs: &[bool] = match up {
+            Some(true) => &[true],
+            Some(false) => &[false],
+            None => &[true, false],
+        };
+        let mut why: Vec<String> = vec![];
+        let mut movers = vec![(first, second)];
+        if ra == rb {
+            movers.push((second, first));
+        }
+        for (mover, other) in movers {
+            for &d in dirs {
+                match try_one(mover, other, d) {
+                    Ok(f) => return Ok(f),
+                    Err(Error::Invalid(m)) => why.push(m),
+                    Err(e) => why.push(e.to_string()),
+                }
+            }
+        }
+        why.dedup();
+        if ra == rb {
+            return Err(Error::Invalid(format!("neither run can jog: {}", why.join("; "))));
+        }
+        Err(Error::Invalid(format!(
+            "the {} {} gives way ({GIVE_WAY}) but cannot: {}",
+            first.0,
+            first.1,
+            why.join("; ")
+        )))
     }
 }
 
