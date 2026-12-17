@@ -183,3 +183,20 @@ fn service_gaps_reach_the_brief_check() {
     assert!(g.contains("appliances: none placed"), "{g}");
     assert!(c.report["next"].as_str().unwrap().contains("service_gaps"), "{}", c.report["next"]);
 }
+
+/// Dedicated rooms without a system are not reported as the main HVAC missing, and the hint about
+/// approximated features stays beside the service gaps.
+#[test]
+fn dedicated_hvac_gap_is_worded_apart_and_next_keeps_the_feature_hint() {
+    let (s, mut p) = built(office(3, json!({})));
+    p.metrics.retain(|m| !m.0.starts_with("hvac_") && m.0 != "power_unserved_rooms");
+    p.metrics.extend([("hvac_dedicated_unserved", 2.0), ("hvac_refused_shaft", 2.0)]);
+    let c = ddc_gen::project::brief::check(&s, &p);
+    let g = c.report["service_gaps"][0].as_str().unwrap().to_string();
+    assert!(g.starts_with("hvac: the main system is built, 2 dedicated room(s)") && !g.contains("not built"), "{g}");
+    let mut s = s;
+    s.features = vec!["a_feature_nobody_builds".into()];
+    let c = ddc_gen::project::brief::check(&s, &p);
+    let n = c.report["next"].as_str().unwrap();
+    assert!(n.contains("service_gaps") && n.contains("approximated or not built"), "{n}");
+}
