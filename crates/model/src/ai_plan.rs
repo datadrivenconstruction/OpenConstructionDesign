@@ -461,7 +461,7 @@ pub fn rescue_drafts(root: &Path, project: &Path, into: &Path) -> Vec<Rescued> {
     let Ok(dirs) = fs::read_dir(root) else {
         return vec![];
     };
-    let mut out: Vec<(std::time::SystemTime, Rescued)> = vec![];
+    let mut out: Vec<(web_time::SystemTime, Rescued)> = vec![];
     for e in dirs.flatten() {
         let name = e.file_name().to_string_lossy().into_owned();
         let dir = e.path();
@@ -472,7 +472,7 @@ pub fn rescue_drafts(root: &Path, project: &Path, into: &Path) -> Vec<Rescued> {
         if !source_of(&dir).is_some_and(|p| same_file(&p, project)) || !owner_gone(&lock) {
             continue;
         }
-        let when = fs::metadata(&work).and_then(|m| m.modified()).unwrap_or(std::time::UNIX_EPOCH);
+        let when = fs::metadata(&work).and_then(|m| crate::wtime::modified(&m)).unwrap_or(web_time::UNIX_EPOCH);
         let Ok(changed) = changed_elements(&work, &base) else {
             continue;
         };
@@ -488,7 +488,7 @@ pub fn rescue_drafts(root: &Path, project: &Path, into: &Path) -> Vec<Rescued> {
             let _ = fs::remove_file(dir.join(SOURCE_NOTE));
         }
     }
-    out.sort_by(|a, b| a.0.cmp(&b.0));
+    out.sort_by_key(|x| x.0);
     out.into_iter().map(|x| x.1).collect()
 }
 
