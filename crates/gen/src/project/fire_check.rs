@@ -216,7 +216,11 @@ fn heads_of_storey(p: &GProject, k: usize, out: &mut Vec<String>) {
         if h.z > ceiling + 1e-6 {
             out.push(format!("storey {k}: the head at {:?} hangs above the ceiling", h.at));
         }
-        if clear_of_columns(&cols, spun(h.at, -turn)).is_none() {
+        let own = p.fire.room_turns.iter().filter(|r| r.0 == k).any(|r| {
+            let poly: Vec<P2> = st.layout.rooms.get(r.1).map_or(vec![], |g| g.polygon.clone());
+            inside(&poly, h.at) && clear_of_columns(&local_columns(&st.layout.columns, r.2), spun(h.at, -r.2)).is_some()
+        });
+        if clear_of_columns(&cols, spun(h.at, -turn)).is_none() && !own {
             out.push(format!("storey {k}: the head at {:?} stands against a column", h.at));
         }
     }
@@ -225,6 +229,8 @@ fn heads_of_storey(p: &GProject, k: usize, out: &mut Vec<String>) {
             continue;
         }
         let hz = hazard_of(pr.kind);
+        // a room laid in its own axes is measured in them
+        let turn = p.fire.room_turns.iter().find(|r| r.0 == k && r.1 == i).map_or(turn, |r| r.2);
         let poly: Vec<P2> = gr.polygon.iter().map(|q| spun(*q, -turn)).collect();
         let hs: Vec<P2> = heads.iter().map(|h| spun(h.at, -turn)).filter(|q| inside(&poly, *q)).collect();
         let what = format!("storey {k} room {i} ({}, {} hazard)", svc::kind_name(pr.kind), hz.name());
