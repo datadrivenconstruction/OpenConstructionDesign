@@ -535,6 +535,31 @@ fn trees(ed: &mut Editor) -> Result<(), String> {
 
 /// The area plan scene: a 12 x 8 m storey of four closed rooms, one DIN 277 category each,
 /// named by their category in the UI language; the level shown as an area plan. Returns the rooms.
+/// The two-storey office of the drawing-set tests on a 600 m lawn with a bed of planting soil
+/// 380 m off, and its drawing set: what a site far larger than the building does to the sheets.
+pub fn dset_site(ed: &mut Editor) -> Result<Vec<i64>, String> {
+    use ddc_model::{SolidForm, SolidFrame, SolidSection, SolidSpec};
+    let e = |x: ddc_model::Error| x.to_string();
+    ddc_io::sheets::dset_fixture::build_into(&mut ed.model, 2).map_err(e)?;
+    let lv = ed.model.level_list().map_err(e)?.first().map(|l| l.0).ok_or("no level")?;
+    for (r, material) in [([-300.0, -300.0, 300.0, 300.0], "Grass"), ([380.0, 0.0, 400.0, 20.0], "Planting soil")] {
+        let ring = vec![v2(r[0], r[1]), v2(r[2], r[1]), v2(r[2], r[3]), v2(r[0], r[3])];
+        ed.model
+            .add_solid(&SolidSpec {
+                level: lv,
+                name: "site".into(),
+                void: false,
+                material: material.into(),
+                ifc: None,
+                frame: SolidFrame::default(),
+                form: SolidForm::Extrusion { profile: SolidSection::polygon(ring), start: -0.3, end: 0.0 },
+            })
+            .map_err(e)?;
+    }
+    ed.reload().map_err(e)?;
+    crate::sheet_view::build_drawing_set(ed, ddc_io::sheets::DsetOptions::default(), ddc_ui::Lang::En)
+}
+
 pub fn area_floor(ed: &mut Editor) -> Result<Vec<i64>, String> {
     use ddc_model::{Din277, RoomSpec};
     let e = |x: ddc_model::Error| x.to_string();
