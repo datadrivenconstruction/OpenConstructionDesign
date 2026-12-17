@@ -512,13 +512,17 @@ pub fn check(s: &ProjectSpec, p: &GProject) -> BriefCheck {
     let settled = missing.is_empty();
     let gaps = service_gaps(s, p);
     let next = if !settled {
-        "call revise_project with `repair` (or your own patch), then check again; at most 3 rounds"
+        "call revise_project with `repair` (or your own patch), then check again; at most 3 rounds".to_string()
     } else if !gaps.is_empty() {
-        "the brief is met, but services were left out: change the brief by `service_gaps`, in one line each to the person if it stays"
+        let mut t = "the brief is met, but services were left out: change the brief by `service_gaps`, in one line each to the person if it stays".to_string();
+        if !(unsupported.is_empty() && approx.is_empty() && conflict.is_empty()) {
+            t.push_str("; also tell which features are approximated or not built, in one line each");
+        }
+        t
     } else if unsupported.is_empty() && approx.is_empty() && conflict.is_empty() {
-        "the brief is met as far as its features go"
+        "the brief is met as far as its features go".to_string()
     } else {
-        "tell the person which features are approximated or not built, in one line each"
+        "tell the person which features are approximated or not built, in one line each".to_string()
     };
     let mut report = json!({
         "typology": {"asked": s.typology_name(), "built_as": s.typology.name()},
@@ -564,7 +568,8 @@ pub fn check(s: &ProjectSpec, p: &GProject) -> BriefCheck {
 pub fn service_gaps(s: &ProjectSpec, p: &GProject) -> Vec<String> {
     let m = |id: &str| p.metrics.iter().filter(|x| x.0 == id).map(|x| x.1).sum::<f64>();
     let mut out = vec![];
-    if m("hvac_unserved") + m("hvac_dedicated_unserved") > 0.0 {
+    let (main_off, rooms_off) = (m("hvac_unserved"), m("hvac_dedicated_unserved"));
+    if main_off + rooms_off > 0.0 {
         const CAUSES: [(&str, &str); 8] = [
             ("hvac_refused_no_service_room", "no technical or storage room wide enough for the shaft: add one to the program or widen the plate"),
             ("hvac_refused_no_corridor", "no corridor to run the ducts along: give the plate a corridor"),
@@ -578,7 +583,11 @@ pub fn service_gaps(s: &ProjectSpec, p: &GProject) -> Vec<String> {
         let why: Vec<String> =
             CAUSES.iter().filter(|c| m(c.0) > 0.0).map(|c| format!("{} ({}x)", c.1, m(c.0) as u32)).collect();
         let why = if why.is_empty() { "no shaft position fitted".to_string() } else { why.join("; ") };
-        out.push(format!("hvac not built: {why}"));
+        if main_off > 0.0 {
+            out.push(format!("hvac not built: {why}"));
+        } else {
+            out.push(format!("hvac: the main system is built, {} dedicated room(s) got no system of their own: {why}", rooms_off as u32));
+        }
     }
     let dark = m("power_unserved_rooms");
     if dark > 0.0 {
