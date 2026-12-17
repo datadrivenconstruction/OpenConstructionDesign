@@ -3746,6 +3746,8 @@ mod tests {
             "set_value_source",
             // a material change replaces the look of what is there
             "set_material",
+            "place_viewport",
+            "dimension_view",
             "set_georef",
             "set_project_units",
             "set_view_visibility",
