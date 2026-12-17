@@ -34,6 +34,7 @@
 //!   issues-demo list|detail|form|bad   issues with assignees and due dates in the issues window
 //!   open-sheet N      the project's N-th sheet (1-based) in the view area
 //!   area-demo         four rooms with DIN 277 categories, the level shown as an area plan
+//!   dset-demo         a two-storey office on a 600 m lawn and its drawing set (open-sheet N shows it)
 //!   pc-demo window|plan  a scanned 8 x 6 m room as a point cloud; `window`: the Point clouds window open
 //!   area-plan         the active level's area plan on/off, as the level's menu in the browser
 //!   area-cat KEY|none the DIN 277 category (NUF2, TF, VF...) of the selected rooms
@@ -118,6 +119,7 @@ const ACTIONS: &[&str] = &[
     "select-room",
     "click-demo",
     "area-demo",
+    "dset-demo",
     "pc-demo",
     "area-plan",
     "area-cat",
@@ -778,6 +780,9 @@ pub fn run(
             "click-demo" => {
                 crate::click_edit::demo(&mut app.ed, &s.arg).map_err(|e| err(&e.to_string()))?;
                 app.plan.fit(&app.ed);
+            }
+            "dset-demo" => {
+                crate::shot_scenes::dset_site(&mut app.ed).map_err(|e| err(&e))?;
             }
             "area-demo" => {
                 crate::shot_scenes::area_floor(&mut app.ed).map_err(|e| err(&e))?;

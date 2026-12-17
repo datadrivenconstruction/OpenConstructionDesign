@@ -1,0 +1,15 @@
+size 1600x1000
+scale 1
+dset-demo
+open-sheet 2
+frames 6
+wait 2
+shot plan.png
+open-sheet 4
+frames 6
+wait 2
+shot sections.png
+open-sheet 5
+frames 6
+wait 2
+shot elevations.png
