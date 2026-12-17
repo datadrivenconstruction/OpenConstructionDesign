@@ -279,6 +279,8 @@ pub fn new_floors(ed: &Editor) -> Option<Vec<f64>> {
 /// many elements gave some.
 pub fn triangles(ed: &mut Editor, sels: &[Sel]) -> (Vec<[[f64; 3]; 3]>, usize) {
     let scene = ed.scene_all();
+    // the scene is built from the current level; clouds are measured in project z
+    let z0 = ed.elevation;
     let mut tris = vec![];
     let mut els = std::collections::HashSet::new();
     for m in &scene.meshes {
@@ -309,6 +311,9 @@ pub fn triangles(ed: &mut Editor, sels: &[Sel]) -> (Vec<[[f64; 3]; 3]>, usize) {
                 els.insert(i.element);
             }
         }
+    }
+    for p in tris.iter_mut().flatten() {
+        p[2] += z0;
     }
     (tris, els.len())
 }

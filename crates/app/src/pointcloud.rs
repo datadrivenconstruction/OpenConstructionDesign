@@ -55,6 +55,8 @@ struct Shared {
     slice_off: bool,
     /// The clouds before each change the assistant made, oldest first (`ai_undo`, `ai_reset`).
     ai_before: Vec<Before>,
+    /// Project z of the 3D scene's zero: the current level's elevation.
+    z0: f64,
 }
 
 /// What an assistant's cloud tool may change: placement, colors, visibility, deviation, slice.
@@ -174,6 +176,7 @@ struct Key {
     rev: u64,
     eye: [f32; 3],
     clip: Option<([f32; 3], [f32; 3])>,
+    z0: u64,
 }
 
 #[cfg(not(test))]
@@ -212,6 +215,26 @@ fn with<R>(f: impl FnOnce(&mut Shared) -> R) -> R {
 #[cfg(test)]
 fn with<R>(f: impl FnOnce(&mut Shared) -> R) -> R {
     SHARED.with(|c| f(c.borrow_mut().get_or_insert_with(init)))
+}
+
+/// Clouds keep project z; the 3D scene is built from the current level (z 0 at its elevation).
+/// The 3D view sets this every frame from the editor's elevation.
+pub fn set_scene_z0(z: f64) {
+    with(|s| s.z0 = z);
+}
+
+pub fn scene_z0() -> f64 {
+    with(|s| s.z0)
+}
+
+/// A point of the 3D scene in project coordinates.
+pub fn scene_to_abs(p: [f64; 3]) -> [f64; 3] {
+    [p[0], p[1], p[2] + scene_z0()]
+}
+
+/// A project point in the 3D scene's coordinates.
+pub fn abs_to_scene(p: [f64; 3]) -> [f64; 3] {
+    [p[0], p[1], p[2] - scene_z0()]
 }
 
 /// The referenced clouds.
@@ -311,7 +334,7 @@ fn ray_box(o: [f64; 3], d: [f64; 3], b: &Aabb, pad: f64) -> Option<(f64, f64)> {
 const PICK_MAX: usize = 4_000_000;
 
 /// The scan point nearest the eye among those within `a + b·t` of the ray `o + t·d` (project
-/// metres, `d` of unit length; the reach grows with depth like a pixel does). `keep` drops
+/// coordinates, not the 3D scene's; metres, `d` of unit length; the reach grows with depth like a pixel does). `keep` drops
 /// points (outside the section box, behind the model). Nodes are visited nearest first.
 pub fn ray_pick(
     o: [f64; 3],
@@ -463,7 +486,7 @@ pub fn after_show_3d(
         return clicked;
     };
     set_floor_pick(false);
-    let o = o.map(f64::from);
+    let o = scene_to_abs(o.map(f64::from));
     let d = d.map(f64::from);
     let l = dot3(d, d).sqrt().max(1e-12);
     let d = d.map(|v| v / l);
@@ -599,17 +622,25 @@ pub fn frame_for(eye: [f32; 3], clip: Option<([f32; 3], [f32; 3])>) -> Option<Po
             .filter_map(|e| e.data.tree.nodes.first())
             .map(|n| n.bounds.max[0] - n.bounds.min[0])
             .fold(1.0f32, f32::max);
+        // eye and box come in scene coordinates; points are selected in project ones
+        let dz = s.z0 as f32;
+        let up = |p: [f32; 3]| [p[0], p[1], p[2] + dz];
+        let (eye, clip) = (up(eye), clip.map(|(a, b)| (up(a), up(b))));
+        let z0 = s.z0.to_bits();
         if let Some((k, f)) = &s.cache {
             let moved = (0..3)
                 .map(|a| (k.eye[a] - eye[a]).powi(2))
                 .sum::<f32>()
                 .sqrt();
-            if k.rev == s.rev && k.clip == clip && moved < reach * 0.02 {
+            if k.rev == s.rev && k.clip == clip && k.z0 == z0 && moved < reach * 0.02 {
                 return Some(f.clone());
             }
         }
         s.frames += 1;
-        let pts = select_colored(&s.clouds, eye, clip, s.budget, s.heat.as_deref());
+        let mut pts = select_colored(&s.clouds, eye, clip, s.budget, s.heat.as_deref());
+        for p in &mut pts {
+            p.pos[2] -= dz;
+        }
         let f = PointFrame {
             rev: s.frames,
             points: pts.into(),
@@ -619,6 +650,7 @@ pub fn frame_for(eye: [f32; 3], clip: Option<([f32; 3], [f32; 3])>) -> Option<Po
                 rev: s.rev,
                 eye,
                 clip,
+                z0,
             },
             f.clone(),
         ));

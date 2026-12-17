@@ -699,6 +699,7 @@ pub fn sync(app: &mut EditorApp, rs: Option<&RenderState>, t: &crate::ui_kit::To
         }
     }
     app.view.nav.elevation = Some(e);
+    crate::pointcloud::set_scene_z0(e);
     for a in std::mem::take(&mut app.view.nav.pending) {
         saved::apply(app, a);
     }

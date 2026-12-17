@@ -20,6 +20,7 @@ fn clear() {
     }
     pc::set_heat(None);
     pc::set_floor_pick(false);
+    pc::set_scene_z0(0.0);
 }
 
 fn near(a: [f64; 3], b: [f64; 3], tol: f64) -> bool {
@@ -223,6 +224,22 @@ fn pick_a_floor_in_3d_makes_a_level_at_the_scan_floor() {
     let up: Vec<Tri> = tris.into_iter().filter(|t| t.iter().all(|p| p[0] > 29.0)).collect();
     let (lo, hi) = bounds(&up);
     assert!((lo[2] - 2.5).abs() < 1e-6 && (hi[2] - 5.5).abs() < 1e-6, "{lo:?} {hi:?}");
+    // the 3D view now stands on the new level: its click rays start 2.5 m lower in the scene,
+    // and a floor scanned at project z 5.5 still makes a level at 5.5
+    pc::set_scene_z0(ed.elevation);
+    let mut upper = vec![];
+    for i in 0..=100 {
+        for j in 0..=100 {
+            upper.push([20.0 + i as f32 * 0.05, j as f32 * 0.05, 5.5]);
+        }
+    }
+    pc::add(scan_of(upper));
+    pc::set_floor_pick(true);
+    view.click_ray = Some(([22.0, 2.0, 4.0], [0.0, 0.0, -1.0]));
+    pc::after_show_3d(&mut ed, &view, Some(None));
+    let lv = ed.levels();
+    assert!(lv.iter().any(|l| (l.2 - 5.5).abs() < 1e-3), "no level at 5.5: {lv:?}");
+    pc::set_scene_z0(ed.elevation);
     // a click on a wall of the scan or on nothing makes no level
     pc::set_floor_pick(true);
     view.click_ray = Some(([50.0, 50.0, 6.0], [0.0, 0.0, -1.0]));
@@ -297,5 +314,66 @@ fn signed_deviation_faces_outward_on_walls_slabs_and_columns() {
             assert!(s * sign > 0.0, "{name}: first probe {s}");
         }
     }
+    clear();
+}
+
+/// On a level at 2.5 m a scan of that level's wall is drawn, picked and measured exactly as a
+/// scan of a level-0 wall is on level 0: the 3D scene starts at the level, the scan keeps
+/// project z.
+#[test]
+fn on_a_level_at_2_5_m_the_scan_sits_where_the_model_is() {
+    let _g = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    clear();
+    let mut ed = model();
+    let l1 = ed.try_add_level("L1", 2.5).unwrap();
+    let layer = LayerSpec { material: "masonry".into(), thickness: 0.2 };
+    let wt = ed.model.add_wall_type("W2", &[layer]).unwrap();
+    ed.model
+        .add_wall(&WallSpec {
+            a: (0.0, 0.0),
+            b: (8.0, 0.0),
+            level: l1,
+            base_offset: 0.0,
+            height: 3.0,
+            wall_type: wt,
+            offset0: None,
+        })
+        .unwrap();
+    ed.reload().unwrap();
+    assert!((ed.elevation - 2.5).abs() < 1e-9, "current level {}", ed.elevation);
+    pc::set_scene_z0(ed.elevation);
+    // the south face of the upper wall, scanned at project z 3..5
+    let mut face = vec![];
+    for i in 0..=14 {
+        for k in 0..=4 {
+            face.push([0.5 + i as f32 * 0.5, -0.1, 3.0 + k as f32 * 0.5]);
+        }
+    }
+    pc::add(scan_of(face.clone()));
+
+    // drawn 0.5..2.5 above the current level, as a level-0 scan of a level-0 wall
+    let f = pc::frame_for([4.0, -10.0, 2.0], None).expect("a frame");
+    assert_eq!(f.points.len(), face.len());
+    let lo = f.points.iter().map(|p| p.pos[2]).fold(f32::INFINITY, f32::min);
+    let hi = f.points.iter().map(|p| p.pos[2]).fold(f32::NEG_INFINITY, f32::max);
+    assert!((lo - 0.5).abs() < 1e-4 && (hi - 2.5).abs() < 1e-4, "drawn at {lo}..{hi}");
+
+    // picked by a scene ray at 1.5 m above the level: the scan point at project z 4.0
+    let got = pc::ray_pick(pc::scene_to_abs([4.0, -5.0, 1.5]), [0.0, 1.0, 0.0], (0.03, 0.0), &|_| true)
+        .expect("a scan point");
+    assert!(near(got, [4.0, -0.1, 4.0], 1e-4), "{got:?}");
+    assert!(near(pc::abs_to_scene(got), [4.0, -0.1, 1.5], 1e-4), "{got:?}");
+
+    // measured: both walls in project z, the scan on the upper one's face, deviation zero
+    let (tris, n) = fit::triangles(&mut ed, &[]);
+    let walls: Vec<Tri> = tris.iter().filter(|t| t.iter().all(|p| p[0] < 9.0)).copied().collect();
+    let up: Vec<Tri> = walls.iter().filter(|t| t.iter().all(|p| p[2] > 2.5 - 1e-6)).copied().collect();
+    let down: Vec<Tri> = walls.iter().filter(|t| t.iter().all(|p| p[2] < 3.0 + 1e-6)).copied().collect();
+    let ((ulo, uhi), (dlo, dhi)) = (bounds(&up), bounds(&down));
+    assert!(near(ulo, [0.0, -0.1, 2.5], 1e-5) && near(uhi, [8.0, 0.1, 5.5], 1e-5), "{ulo:?} {uhi:?}");
+    assert!(near(dlo, [0.0, -0.1, 0.0], 1e-5) && near(dhi, [8.0, 0.1, 3.0], 1e-5), "{dlo:?} {dhi:?}");
+    let h = fit::measure(tris, n, &[scan_of(face.clone())], 0.005, 0.05, &mut |_, _| true).unwrap();
+    assert_eq!(h.stats.n, face.len());
+    assert!(h.stats.max < 1e-3, "{:?}", h.stats);
     clear();
 }
