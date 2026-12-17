@@ -1717,14 +1717,19 @@ impl Renderer {
                     entries,
                 })
             };
-            let view = |binding, v| wgpu::BindGroupEntry {
-                binding,
-                resource: wgpu::BindingResource::TextureView(v),
-            };
-            let smp = |binding, s| wgpu::BindGroupEntry {
-                binding,
-                resource: wgpu::BindingResource::Sampler(s),
-            };
+            // fns, not closures: each entry borrows its own view (the HDR targets are local)
+            fn view(binding: u32, v: &wgpu::TextureView) -> wgpu::BindGroupEntry<'_> {
+                wgpu::BindGroupEntry {
+                    binding,
+                    resource: wgpu::BindingResource::TextureView(v),
+                }
+            }
+            fn smp(binding: u32, s: &wgpu::Sampler) -> wgpu::BindGroupEntry<'_> {
+                wgpu::BindGroupEntry {
+                    binding,
+                    resource: wgpu::BindingResource::Sampler(s),
+                }
+            }
             let main_bg = bg(
                 &l.main,
                 &[
@@ -1745,7 +1750,7 @@ impl Renderer {
                     .into_iter()
                     .map(|s| target(device, "ddc-bloom", s, HDR, 1, sampled))
                     .collect();
-                let src = |v| bg(&l.bloom, &[view(1, v), smp(2, &l.lin)]);
+                let src = |v: &wgpu::TextureView| bg(&l.bloom, &[view(1, v), smp(2, &l.lin)]);
                 let down_bg = (0..bloom.len()).map(|k| src(if k == 0 { &accum } else { &bloom[k - 1] })).collect();
                 let up_bg = (1..bloom.len()).map(|k| src(&bloom[k])).collect();
                 let present_bg = bg(&l.present, &[view(1, &accum), smp(2, &l.lin), view(3, &bloom[0])]);
