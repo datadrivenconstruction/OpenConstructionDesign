@@ -52,6 +52,7 @@
 //!   box X1,Y1 X2,Y2   drag a selection box on the plan, model metres
 //!   `shift+`, `ctrl+`, `alt+` before the first argument of at, tap, drag, box, scroll hold the key
 //!   key delete        any egui key name in any case: delete, F5, arrowleft, a
+//!   sky PRESET|off    daylight of the realistic 3D style: morning, noon, evening, overcast
 //!   seq DIR           numbered frames f00000.png... go to DIR (ai-wait, shots, drag ... 1)
 //!   shots N [EXTRA]   N frames into the sequence      ai-wait [MAXSEC [EVERYSEC]]  until the assistant settles
 //!   ai-apply [optional]  review and apply the plan of the assistant; `optional`: nothing to apply
@@ -73,6 +74,7 @@ pub struct Step {
 const SETUP: [&str; 5] = ["size", "scale", "lang", "theme", "open"];
 const ACTIONS: &[&str] = &[
     "cam",
+    "sky",
     "error",
     "scroll",
     "drag",
@@ -618,6 +620,12 @@ pub fn run(
                 let at = |a: &str| point3(&Step { arg: a.trim().to_string(), ..s.clone() }, app.ed.elevation);
                 let (eye, tgt) = (at(e)?, at(t)?);
                 look(&mut app.view.camera, eye, tgt);
+            }
+            "sky" => {
+                app.view.sky = match s.arg.as_str() {
+                    "off" => None,
+                    k => Some(ddc_render::SkyPreset::parse(k).ok_or_else(|| err("sky morning|noon|evening|overcast|off"))?),
+                };
             }
             "seq" => {
                 let d = path(&s.arg);
