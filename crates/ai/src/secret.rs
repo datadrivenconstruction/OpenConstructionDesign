@@ -494,7 +494,10 @@ fn error_word_is_private(w: &str) -> bool {
         w.chars().any(|c| c.is_ascii_uppercase()),
         w.chars().any(|c| c.is_ascii_lowercase()),
     );
-    w.len() >= 24 && !w.contains('.') && (digit || (upper && lower))
+    // a dated model id (lowercase words, digits, hyphens) is readable, not a secret
+    let model_id = w.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+        && w.split(|c: char| !c.is_ascii_lowercase()).any(|r| r.len() >= 3);
+    w.len() >= 24 && !w.contains('.') && !model_id && (digit || (upper && lower))
 }
 
 /// A provider's error text safe to store in a shared file: keys, `Bearer` tokens, key-shaped
@@ -537,7 +540,7 @@ mod tests {
     use super::*;
     #[test]
     fn provider_error_bodies_lose_keys_ids_and_addresses_but_keep_the_reason() {
-        let cases: [(&str, &[&str], &str); 6] = [
+        let cases: [(&str, &[&str], &str); 7] = [
             (
                 "HTTP 401: Incorrect API key provided: sk-proj-********************abcd. You can find your API key at https://example.com/account/api-keys.",
                 &["sk-proj", "abcd"],
@@ -565,6 +568,11 @@ mod tests {
                 "HTTP 403: account acct_1NxYz2AbCdEf is suspended; session 5f0a9c3e7b1d4a6e8c2f4b6d8a0c1e3f",
                 &["acct_1Nx", "5f0a9c3e7b1d"],
                 "is suspended",
+            ),
+            (
+                "HTTP 404: The model acme-large-v4-5-20250929 or acme-4o-2024-08-06 is not available, key sk-test-0123456789abcdef.",
+                &["sk-test"],
+                "acme-large-v4-5-20250929 or acme-4o-2024-08-06 is not available",
             ),
             (
                 "HTTP 429: Rate limit reached for model-x in organization org-9xQ7LmN2pRsT on tokens per min. Limit 30000, retry in 20s.",
