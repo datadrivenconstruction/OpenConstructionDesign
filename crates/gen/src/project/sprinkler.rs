@@ -233,18 +233,17 @@ pub(super) fn local_columns(cols: &[GColumn], turn: f64) -> Vec<GColumn> {
     cols.iter().map(|c| GColumn { at: spun(c.at, -turn), rotation: c.rotation - turn, section: c.section }).collect()
 }
 
-/// Edges closer than this to the plate's direction (mod a quarter turn) count as square to it.
-const SQUARE_TOL: f64 = 0.01;
-
 /// The turn of a plate off the world axes in (-45, 45] degrees, as radians: the direction of its
 /// longest edge, when the edges square to it make up at least `fire.grid_square_share` of the
-/// outline (chamfered corners stay square); 0 for any other plate.
+/// outline (chamfered corners stay square), an edge counting as square within `grid.ortho_tolerance`;
+/// 0 for any other plate.
 pub(super) fn plate_turn(slab: &[P2]) -> f64 {
     let n = slab.len();
     if n < 3 {
         return 0.0;
     }
     let q = std::f64::consts::FRAC_PI_2;
+    let tol = rule("grid.ortho_tolerance").to_radians();
     let edges: Vec<(f64, f64)> = (0..n)
         .map(|i| {
             let (a, b) = (slab[i], slab[(i + 1) % n]);
@@ -261,7 +260,7 @@ pub(super) fn plate_turn(slab: &[P2]) -> f64 {
         .iter()
         .filter(|e| {
             let d = (e.0 - t).rem_euclid(q);
-            d.min(q - d) < SQUARE_TOL
+            d.min(q - d) < tol
         })
         .map(|e| e.1)
         .sum();
