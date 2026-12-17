@@ -65,7 +65,8 @@ fn plate_area(spec: &ProjectSpec) -> f64 {
 /// zones of `core.lift_zone_height`; a zone's cars make one round trip of the travel to its
 /// top at the rated speed and the stops they take (the probable-stops count for a full car),
 /// and carry the peak share of the zone's population in the peak window. The bank holds at
-/// most `core.lift_bank_max` shafts; what the traffic wanted beyond it is reported.
+/// most `core.lift_bank_max` shafts, or with the brief's `core.lifts` as many banks of them as
+/// `core.lift_banks_max` allows; what the traffic wanted beyond it is reported.
 pub(super) fn lift_plan(spec: &ProjectSpec) -> super::GLifts {
     let none = super::GLifts { cars: 1, wanted: 1, ..Default::default() };
     if !spec.lift {
@@ -73,7 +74,7 @@ pub(super) fn lift_plan(spec: &ProjectSpec) -> super::GLifts {
     }
     // a plate core stands the bank in two facing rows past `core.lift_row_max`; a plate too
     // small for it lowers this bank in `build_project`, one car at a time
-    let bank = rule("core.lift_bank_max") as u32;
+    let bank = lift_cap(spec);
     if let Some(n) = spec.lifts {
         // the brief reader refuses a count above the bank; only a plate's lowered bank cuts it
         let issues = (n > bank).then(|| format!("the plate's core holds {bank} of the {n} cars asked")).into_iter().collect();
@@ -125,6 +126,16 @@ pub(super) fn lift_plan(spec: &ProjectSpec) -> super::GLifts {
     }
 }
 
+/// Most cars of the core: one bank, or the banks the brief's `core.lifts` may fill.
+fn lift_cap(spec: &ProjectSpec) -> u32 {
+    let bank = rule("core.lift_bank_max") as u32;
+    if spec.lift_banks {
+        bank * rule("core.lift_banks_max") as u32
+    } else {
+        bank
+    }
+}
+
 /// The room of the lift bank in a band `ds` deep: one car's room, then a shaft and a wall for
 /// each further car of the longer row and for each service bay.
 pub(super) fn lift_room_for(spec: &ProjectSpec, ds: Mm) -> Mm {
@@ -146,9 +157,16 @@ pub(super) fn bank_rows(spec: &ProjectSpec, ds: Mm) -> (u32, Vec<(u32, bool)>) {
     (row, (0..cars).map(|i| if i < row { (i, false) } else { (i - row, true) }).collect())
 }
 
-/// Whether the bank has more cars than one row takes (`core.lift_row_max`).
+/// Whether the bank asks for two facing rows: more cars than one row takes (`core.lift_row_max`),
+/// or two cars and more in the compact core the brief asks for (`core.rows` 2).
 pub(super) fn lift_row_full(spec: &ProjectSpec) -> bool {
-    spec.lift && lift_plan(spec).cars.max(1) > rule("core.lift_row_max") as u32
+    spec.lift && {
+        let cars = lift_plan(spec).cars.max(1);
+        match spec.core_rows {
+            Some(rows) => rows >= 2 && cars >= 2,
+            None => cars > rule("core.lift_row_max") as u32,
+        }
+    }
 }
 
 /// Band depth two facing rows need: each row's shaft off its wall, and the lobby between them
@@ -1574,8 +1592,24 @@ fn shared_parts(spec: &ProjectSpec, f: &Frame, fit: Option<&StairFit>, ds: Mm, p
 pub fn build_project(spec: &ProjectSpec) -> Result<GProject, GenError> {
     let run = |s: &ProjectSpec| super::assembly::with_structure(s.design.structure, super::assembly::project_rating(s), || super::rules::scoped(&s.rules, || build_ruled(s)));
     let mut r = run(spec);
+    let bank_of = || super::rules::scoped(&spec.rules, || lift_plan(spec).cars);
+    let asked = if spec.plate.is_some() && r.is_err() { bank_of() } else { 0 };
+    // a bank the brief names that one row cannot stand in on the plate takes two facing rows,
+    // the compact core, before it is cut or refused
+    if asked >= 2 && spec.core_rows.is_none() && (spec.lifts.is_some() || spec.lift_banks) {
+        if let Ok(p) = run(&ProjectSpec { core_rows: Some(2), ..spec.clone() }) {
+            r = Ok(p);
+        }
+    }
+    // the brief's `core.lifts` holds: a plate too small for that core is refused with the plate it needs
+    if r.is_err() && asked > 1 && spec.lift_banks {
+        if let Some(e) = super::rules::scoped(&spec.rules, || core_refusal(spec, asked)) {
+            return Err(e);
+        }
+    }
     // a plate too small for the whole bank round its core takes one car fewer at a time
-    let mut cars = if spec.plate.is_some() && r.is_err() { super::rules::scoped(&spec.rules, || lift_plan(spec).cars) } else { 0 };
+    let mut cars = if r.is_ok() || spec.lift_banks { 0 } else { asked };
+    let mut cut = false;
     while cars > 1 {
         cars -= 1;
         let mut s = spec.clone();
@@ -1584,21 +1618,33 @@ pub fn build_project(spec: &ProjectSpec) -> Result<GProject, GenError> {
         }
         if let Ok(p) = run(&s) {
             r = Ok(p);
+            cut = true;
             break;
         }
     }
     // a plate no bank fits in the given order may start each floor at another room
     if spec.plate.is_some() && !spec.traits.flats && matches!(r, Err(GenError::Infeasible(_))) {
-        let bank = super::rules::scoped(&spec.rules, || lift_plan(spec).cars);
-        for cars in (1..=bank.max(1)).rev() {
+        let bank = bank_of().max(1);
+        let least = if spec.lift_banks { bank } else { 1 };
+        for cars in (least..=bank).rev() {
             let mut s = spec.clone();
             if cars < bank && s.rules.set(super::rules::Layer::Brief, "core.lift_bank_max", f64::from(cars)).is_err() {
                 break;
             }
             if let Ok(p) = super::plate::turning(|| run(&s)) {
                 r = Ok(p);
+                cut = cars < bank;
                 break;
             }
+        }
+    }
+    if cut {
+        let need = super::rules::scoped(&spec.rules, || super::plate::core_need(spec)).filter(|n| n.scale > 1.0);
+        if let (Ok(p), Some(need)) = (&mut r, need) {
+            p.lifts.issues.push(format!(
+                "all {asked} cars stand in a core of {:.1} x {:.1} m, which a plate of at least {:.1} x {:.1} m holds",
+                need.w, need.d, need.plate.0, need.plate.1
+            ));
         }
     }
     // a default flat mix the facade cannot hold sheds its largest flat at a time
@@ -1615,6 +1661,25 @@ pub fn build_project(spec: &ProjectSpec) -> Result<GProject, GenError> {
     }
     names::default_rooms(&mut p, spec.lang);
     Ok(p)
+}
+
+/// The refusal of a plate too small for the core of the brief's `core.lifts`: the core in one
+/// row and in two facing rows, and the least plate that holds the smaller. `None` when either
+/// core fits the plate, so the plate fails for another reason.
+fn core_refusal(spec: &ProjectSpec, cars: u32) -> Option<GenError> {
+    let mut needs = vec![super::plate::core_need(spec)?];
+    if spec.core_rows.is_none() {
+        needs.extend(super::plate::core_need(&ProjectSpec { core_rows: Some(2), ..spec.clone() }));
+    }
+    if needs.iter().any(|n| n.scale <= 1.0) {
+        return None;
+    }
+    let n = needs.iter().min_by(|a, b| (a.plate.0 * a.plate.1).total_cmp(&(b.plate.0 * b.plate.1)))?;
+    Some(infeasible(format!(
+        "the core of {cars} lift cars in {} row(s), {:.1} x {:.1} m, fits no floor of this plate inside its room bands: \
+         give a footprint of at least {:.1} x {:.1} m, or fewer cars in core.lifts",
+        n.rows, n.w, n.d, n.plate.0, n.plate.1
+    )))
 }
 
 /// One flat fewer of the largest type of a mix (by asked area).

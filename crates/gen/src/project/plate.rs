@@ -243,6 +243,66 @@ fn core_pair(spec: &ProjectSpec, plate_area: f64) -> bool {
     mode == 2 || super::fire::high_rise(spec) || (f64::from(spec.floors) >= rule("fire.tall_storeys") && plate_area / per_person > rule("egress.single_exit_people"))
 }
 
+/// The core a plate brief asks for and the least plate that holds it inside the room bands of
+/// every floor, found by growing the footprint about its centre.
+pub(super) struct CoreNeed {
+    pub w: f64,
+    pub d: f64,
+    pub rows: u32,
+    /// How many times the footprint grows: 1 when the core fits it as it is.
+    pub scale: f64,
+    /// Width and depth of the grown footprint, m.
+    pub plate: (f64, f64),
+}
+
+/// Most growth of the footprint the core need is searched to.
+const NEED_GROW_MAX: f64 = 4.0;
+/// The plate size of the core need is found to this length, m.
+const NEED_TOL: f64 = 0.05;
+
+/// The core of `spec`'s whole bank and the plate it needs; `None` without a plate or a stair,
+/// or when no growth up to `NEED_GROW_MAX` holds it.
+pub(super) fn core_need(spec: &ProjectSpec) -> Option<CoreNeed> {
+    let plate = spec.plate.as_ref().filter(|_| spec.has_stair())?;
+    let regions: Vec<Region> = (0..spec.floors as usize).map(|k| plate.at(k)).collect::<Result<_, _>>().ok()?;
+    // a plate grown to hold the core keeps the brief's band
+    let (d, c) = (spec.band_depth, spec.corridor);
+    let base = &plate.base;
+    let pair = core_pair(spec, area(&base.outer)) && !plate.uniform();
+    let two = lift_row_full(spec);
+    let dc = if two { (facing_depth(spec) as f64 / 1000.0).max(d) } else { d };
+    let core = core_at(spec, Frame { o: (0.0, 0.0), u: (1.0, 0.0) }, dc, pair).ok()?;
+    let rows = if spec.lift { u32::from(bank_rows(spec, mm(dc)).1.iter().any(|p| p.1)) + 1 } else { 0 };
+    let o = footprint::centroid(&base.outer);
+    let grow = |k: f64, ring: &[P]| ring.iter().map(|p| (o.0 + (p.0 - o.0) * k, o.1 + (p.1 - o.1) * k)).collect::<Vec<P>>();
+    let region = |k: f64, r: &Region| Region { outer: grow(k, &r.outer), holes: r.holes.iter().map(|h| grow(k, h)).collect() };
+    let holds = |k: f64| {
+        let zs: Vec<Vec<Region>> = regions.iter().map(|r| offset::inset(&region(k, r), d + c)).collect();
+        central(&region(k, base), &zs, core.w, core.d, o).is_some()
+    };
+    let ((x0, y0), (x1, y1)) = footprint::bbox(&base.outer);
+    let (bw, bd) = (x1 - x0, y1 - y0);
+    let scale = if holds(1.0) {
+        1.0
+    } else {
+        if !holds(NEED_GROW_MAX) {
+            return None;
+        }
+        let (mut lo, mut hi) = (1.0, NEED_GROW_MAX);
+        while (hi - lo) * bw.max(bd) > NEED_TOL {
+            let mid = (lo + hi) / 2.0;
+            if holds(mid) {
+                hi = mid;
+            } else {
+                lo = mid;
+            }
+        }
+        hi
+    };
+    let up = |x: f64| (x * 10.0).ceil() / 10.0;
+    Some(CoreNeed { w: core.w, d: core.d, rows, scale, plate: (up(bw * scale), up(bd * scale)) })
+}
+
 fn in_any(rs: &[Region], p: P) -> bool {
     rs.iter().any(|r| offset::contains(r, p))
 }
@@ -2557,9 +2617,19 @@ pub(super) fn build(spec: &ProjectSpec) -> Result<GProject, GenError> {
             }
             None => {
                 let probe = core_at(spec, f0, d, pair_in)?;
+                // a bank of two cars and more in one row may still fit as the compact core
+                let compact = if spec.core_rows.is_none() && probe.shafts.len() >= 2 {
+                    "; or ask the compact core, core.compact: true, its lifts in two facing rows"
+                } else {
+                    ""
+                };
+                let grown = match core_need(spec) {
+                    Some(n) if n.scale > 1.0 => format!(" (a footprint of at least {:.1} x {:.1} m)", n.plate.0, n.plate.1),
+                    _ => String::new(),
+                };
                 return Err(infeasible(format!(
                     "the core ({:.1} x {:.1} m) fits no floor's interior: with per-floor turns, set-backs or \
-                     offsets the plate needs at least {:.1} m across inside its room bands on every floor",
+                     offsets the plate needs at least {:.1} m across inside its room bands on every floor{grown}{compact}",
                     probe.w,
                     probe.d,
                     probe.w.max(probe.d) + 2.0 * (d + c)

@@ -265,3 +265,99 @@ fn a_hospital_with_services_passes_its_lift_and_slab_gates() {
     let g = ddc_gen::project::check_project(&sp, &p);
     assert!(g.failures.is_empty(), "{:?}", g.failures);
 }
+
+fn lift_shafts(p: &GProject, k: usize) -> usize {
+    p.storeys[k].layout.shafts.iter().filter(|s| s.kind == ddc_gen::ShaftKind::Lift).count()
+}
+
+/// Landing doors of the ground storey turned two ways half a turn apart: two facing rows.
+fn faces_two_rows(p: &GProject) -> bool {
+    let turns: Vec<f64> = p.storeys[0].layout.fixtures.iter().filter(|f| f.family == "Lift Landing Door").map(|f| f.rotation).collect();
+    let (lo, hi) = turns.iter().fold((f64::MAX, f64::MIN), |a, t| (a.0.min(*t), a.1.max(*t)));
+    (hi - lo - std::f64::consts::PI).abs() < 1e-6
+}
+
+/// A slim tower whose floors turn 45 degrees: the 4-car core in one row fits no floor, in two
+/// facing rows it does.
+fn slim_twisted(core: J) -> J {
+    let mut v = json!({"typology": "office", "floors": 16, "footprint": {"shape": "rectangle", "width": 30.5, "depth": 30.5},
+        "design": {"twist": 3, "facade": "curtain"}});
+    for (k, x) in core.as_object().unwrap() {
+        v[k] = x.clone();
+    }
+    v
+}
+
+/// The lifts a 16-storey office asks for are built: the core stands them in two facing rows
+/// where one row does not fit the turning plate, rather than cutting the bank.
+#[test]
+fn a_16_storey_office_with_4_lifts_gets_4_cars() {
+    let (sp, p) = built(slim_twisted(json!({"lifts": 4})));
+    assert_eq!(p.lifts.cars, 4, "{:?}", p.lifts);
+    assert!((0..p.storeys.len()).all(|k| lift_shafts(&p, k) == 4));
+    assert!(faces_two_rows(&p), "the compact core");
+    lift::check(&sp, &p).unwrap();
+    let (sp, p) = built(json!({"typology": "office", "floors": 16, "lifts": 4,
+        "footprint": {"shape": "rectangle", "width": 48, "depth": 48}, "design": {"twist": 2.5, "facade": "curtain"}}));
+    assert_eq!(p.lifts.cars, 4, "{:?}", p.lifts);
+    assert!((0..p.storeys.len()).all(|k| lift_shafts(&p, k) == 4));
+    lift::check(&sp, &p).unwrap();
+}
+
+/// `core.lifts: "traffic"` sizes the bank by the traffic rule past one bank, so the wait and
+/// the peak are met; without it the bank stops at `core.lift_bank_max` and says so.
+#[test]
+fn a_traffic_sized_core_meets_the_wait_target() {
+    let v = |k: &str, x: J| {
+        let mut v = office(16, json!({"floor_height": 3.5, "footprint": {"width": 60, "depth": 28}}));
+        v[k] = x;
+        v
+    };
+    let (sp, p) = built(v("core", json!({"lifts": "traffic"})));
+    let bank = sp.rules.get("core.lift_bank_max") as u32;
+    assert!(p.lifts.wanted > bank, "the traffic asks past one bank: {:?}", p.lifts);
+    assert_eq!(p.lifts.cars, p.lifts.wanted, "{:?}", p.lifts);
+    assert!(p.lifts.interval <= sp.rules.get("core.lift_interval") + 1e-9, "{:?}", p.lifts);
+    assert!(p.lifts.carried + 1e-9 >= p.lifts.demand, "{:?}", p.lifts);
+    assert!(p.lifts.issues.is_empty(), "{:?}", p.lifts.issues);
+    assert!((0..p.storeys.len()).all(|k| lift_shafts(&p, k) == p.lifts.cars as usize));
+    assert!(faces_two_rows(&p));
+    lift::check(&sp, &p).unwrap();
+    let (_, one) = built(v("lift", json!(true)));
+    assert_eq!(one.lifts.cars, bank);
+    assert!(one.lifts.issues.iter().any(|i| i.contains("cut to")), "{:?}", one.lifts.issues);
+}
+
+/// `core.compact` builds the slim turning tower with all its cars; `core.rows: 1` holds the
+/// row and is refused with the footprint that takes it, and that footprint builds.
+#[test]
+fn a_slim_twisted_tower_builds_with_a_compact_core() {
+    let (sp, p) = built(slim_twisted(json!({"core": {"lifts": 4, "compact": true}})));
+    assert_eq!(p.lifts.cars, 4, "{:?}", p.lifts);
+    assert!(faces_two_rows(&p));
+    lift::check(&sp, &p).unwrap();
+    let s = parse_spec(&slim_twisted(json!({"core": {"lifts": 4, "rows": 1}}))).unwrap();
+    let e = build_project(&s).unwrap_err().to_string();
+    assert!(e.contains("4 lift cars in 1 row(s)") && e.contains("footprint of at least"), "{e}");
+    let size: Vec<f64> = e.split("footprint of at least ").nth(1).unwrap().split(" m").next().unwrap().split(" x ").map(|x| x.parse().unwrap()).collect();
+    assert!(size[0] > 30.5 && size[1] > 30.5, "{size:?}");
+    let mut v = slim_twisted(json!({"core": {"lifts": 4, "rows": 1}}));
+    v["footprint"] = json!({"shape": "rectangle", "width": size[0], "depth": size[1]});
+    let (_, p) = built(v);
+    assert_eq!(p.lifts.cars, 4, "{:?}", p.lifts);
+    assert!(!faces_two_rows(&p), "one row as asked");
+}
+
+#[test]
+fn the_core_field_is_read_and_checked() {
+    let s = parse_spec(&office(16, json!({"core": {"lifts": 12, "rows": 2}}))).unwrap();
+    assert_eq!((s.lifts, s.lift_banks, s.core_rows, s.lift), (Some(12), true, Some(2), true));
+    let s = parse_spec(&office(16, json!({"core": {"compact": true}}))).unwrap();
+    assert_eq!((s.lifts, s.lift_banks, s.core_rows), (None, false, Some(2)));
+    let e = parse_spec(&office(16, json!({"core": {"lifts": 99}}))).unwrap_err().to_string();
+    assert!(e.contains("core.lifts"), "{e}");
+    let e = parse_spec(&office(16, json!({"lifts": 2, "core": {"lifts": 2}}))).unwrap_err().to_string();
+    assert!(e.contains("twice"), "{e}");
+    let e = parse_spec(&office(16, json!({"core": {"size": 9}}))).unwrap_err().to_string();
+    assert!(e.contains("core.size"), "{e}");
+}

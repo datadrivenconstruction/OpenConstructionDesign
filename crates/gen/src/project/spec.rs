@@ -51,10 +51,10 @@ const TOP: [&str; 16] = [
     "apartments",
     "roof",
 ];
-const TOP_MORE: [&str; 20] = [
+const TOP_MORE: [&str; 21] = [
     "storey_heights", "params", "origin", "design", "services", "furnish", "features", "basements", "rules", "preset", "program",
     "traits",
-    "norms", "site", "sprinklers", "lifts", "storey_rooms", "mep_auto",
+    "norms", "site", "sprinklers", "lifts", "core", "storey_rooms", "mep_auto",
     // read by locks::regenerate; the build itself ignores them
     "locks",
     // rooms a regeneration kept in place; the free layout builds round them
@@ -653,7 +653,44 @@ pub fn parse_spec_with(v: &J, pg: Option<&Programme>) -> Result<ProjectSpec, Spe
             Some(rd.int("lifts", &v["lifts"], 1, 1, max))
         }
     };
-    let lift = lift || lifts.is_some();
+    // the core the brief sizes: its cars (a count, or "traffic" for the traffic rule) may fill
+    // several banks, and its rows (two facing rows: the compact core)
+    let core = &v["core"];
+    if let Some(o) = core.as_object() {
+        for k in o.keys().filter(|k| !["lifts", "rows", "compact"].contains(&k.as_str())) {
+            rd.bad(&format!("core.{k}"), "unknown key: lifts, rows or compact");
+        }
+    } else if !core.is_null() {
+        rd.bad("core", "an object: {\"lifts\": a count or \"traffic\", \"rows\": 1 or 2, \"compact\": true}");
+    }
+    let lift_banks = !core["lifts"].is_null();
+    if lift_banks && lifts.is_some() {
+        rd.bad("core.lifts", "the brief names the lifts twice: keep core.lifts or lifts");
+    }
+    let lifts = match &core["lifts"] {
+        J::Null => lifts,
+        J::String(s) if s == "traffic" => None,
+        x => {
+            let most = (rules.get("core.lift_bank_max") * rules.get("core.lift_banks_max")) as u32;
+            match x.as_u64() {
+                Some(n) if (1..=u64::from(most)).contains(&n) => Some(n as u32),
+                _ => {
+                    rd.bad("core.lifts", format!("a whole number in 1..{most} or \"traffic\""));
+                    None
+                }
+            }
+        }
+    };
+    let core_rows = match (&core["rows"], &core["compact"]) {
+        (J::Null, c) => flag(&mut rd, "core.compact", c, false).then_some(2),
+        (r, c) => {
+            if !c.is_null() {
+                rd.bad("core.compact", "give core.rows or core.compact, not both");
+            }
+            Some(rd.int("core.rows", r, 1, 1, 2))
+        }
+    };
+    let lift = lift || lifts.is_some() || lift_banks;
     let mut sprinklers = match &v["sprinklers"] {
         J::Null => None,
         J::Bool(b) => Some(*b),
@@ -833,6 +870,8 @@ pub fn parse_spec_with(v: &J, pg: Option<&Programme>) -> Result<ProjectSpec, Spe
         max_riser,
         lift,
         lifts,
+        lift_banks,
+        core_rows,
         sprinklers,
         mep_auto,
         rooms,

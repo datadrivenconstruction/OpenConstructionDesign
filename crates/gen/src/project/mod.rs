@@ -414,6 +414,12 @@ pub struct ProjectSpec {
     pub lift: bool,
     /// Lift cars the brief names; `None` lets the traffic rule size them.
     pub lifts: Option<u32>,
+    /// The brief's `core.lifts`: the bank may grow past `core.lift_bank_max` by banks of it,
+    /// up to `core.lift_banks_max`, and a plate that cannot hold it is refused, not cut.
+    pub lift_banks: bool,
+    /// The brief's `core.rows` (or `core.compact`, 2): rows of the lift bank; two face each
+    /// other from two cars, the compact core of a slim or turning plate. `None`: by the bank.
+    pub core_rows: Option<u32>,
     /// Sprinklers: the brief's yes or no, `None` for the height rule.
     pub sprinklers: Option<bool>,
     /// Automatic services, fire protection and ventilation; off leaves them to the person.
