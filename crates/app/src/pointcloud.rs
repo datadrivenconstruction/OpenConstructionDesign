@@ -712,7 +712,7 @@ pub fn demo(app: &mut EditorApp, what: &str) -> Result<(), String> {
     }
     let has = |k: &str| w.contains(&k);
     if has("go0") || has("go1") {
-        let id = app.ed.model.level_list().map_err(|e| e.to_string())?[usize::from(has("go1"))].0;
+        let id = app.ed.levels().get(usize::from(has("go1"))).ok_or("pc-demo go: no such level")?.0;
         app.ed.set_level(id);
         return Ok(());
     }
