@@ -268,10 +268,10 @@ fn to_local(r: &PointCloudRef, origin: [f64; 3], p: [f64; 3]) -> [f32; 3] {
 
 fn to_local64(r: &PointCloudRef, origin: [f64; 3], p: [f64; 3]) -> [f64; 3] {
     let (s, c) = r.rotation_deg.to_radians().sin_cos();
-    let (x, y) = (p[0] - r.offset[0], p[1] - r.offset[1]);
+    let (x, y) = (p[0] - r.offset[0] - r.pivot[0], p[1] - r.offset[1] - r.pivot[1]);
     [
-        x * c + y * s - origin[0],
-        -x * s + y * c - origin[1],
+        x * c + y * s + r.pivot[0] - origin[0],
+        -x * s + y * c + r.pivot[1] - origin[1],
         p[2] - r.offset[2] - origin[2],
     ]
 }
@@ -658,6 +658,7 @@ pub fn load(path: &std::path::Path, ctl: &crate::jobs::Progress) -> Result<Entry
     let mut r = PointCloudRef::new(&path.to_string_lossy());
     if let Some(o) = auto_offset(&cloud) {
         r.offset = o;
+        r.pivot = [-o[0], -o[1], 0.0];
     }
     Ok(Entry {
         r,

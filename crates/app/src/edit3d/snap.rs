@@ -927,6 +927,41 @@ mod tests {
         assert_eq!(v.len(), 2);
         assert_eq!(v[0].kind, SnapKind::Vertex);
     }
+
+    /// A scanned floor at z = 0.5: the cursor on a scan point snaps to a scan point, and the face
+    /// snap lies on the fitted plane exactly where the cursor ray meets it.
+    #[test]
+    fn cloud_snaps_land_on_the_scan_point_and_on_the_fitted_face() {
+        use crate::pointcloud::{add, clouds, remove, Data, Entry, TEST_LOCK};
+        use ddc_io::pointcloud::{Cloud, PointCloudRef};
+        let _g = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        while !clouds().is_empty() {
+            remove(0);
+        }
+        let mut c = Cloud::default();
+        for i in 0..=80 {
+            for j in 0..=80 {
+                c.pos.push([i as f32 * 0.05, j as f32 * 0.05, 0.5]);
+            }
+        }
+        add(Entry { r: PointCloudRef::new("floor.las"), data: std::sync::Arc::new(Data::new(c)) });
+        let mut oc = ddc_render::OrbitCamera::default();
+        oc.target = Vec3::new(2.0, 2.0, 0.5);
+        let cam = Cam::new(&oc, Rect::from_min_size(pos2(0.0, 0.0), vec2(800.0, 600.0)));
+        let mut b = Bodies::from_list(vec![]);
+        let s = Scene::default();
+        let at = cam.to_screen(Vec3::new(2.0, 2.0, 0.5)).unwrap();
+        let got = candidates(&mut b, &s, &input(&cam, at, None));
+        let pt = got.iter().find(|g| g.kind == SnapKind::Cloud).expect("scan point snap");
+        let grid = |v: f32| ((v / 0.05).round() * 0.05 - v).abs() < 1e-4;
+        assert!((pt.p.z - 0.5).abs() < 1e-6 && grid(pt.p.x) && grid(pt.p.y), "{:?}", pt.p);
+        assert!((pt.p - Vec3::new(2.0, 2.0, 0.5)).length() < 0.4, "{:?}", pt.p);
+        let face = got.iter().find(|g| g.kind == SnapKind::CloudFace).expect("face snap");
+        let ray = cam.ray(at);
+        let want = ray.origin + ray.dir * ((0.5 - ray.origin.z) / ray.dir.z);
+        assert!((face.p - want).length() < 1e-3, "{:?} vs {:?}", face.p, want);
+        remove(0);
+    }
 }
 
 #[cfg(test)]
