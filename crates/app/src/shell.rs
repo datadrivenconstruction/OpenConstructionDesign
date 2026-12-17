@@ -29,6 +29,7 @@ pub mod dock_ui;
 pub mod fold;
 pub mod panel_fold;
 pub mod qat;
+mod cmd_effect;
 pub mod pane_focus;
 pub mod drawing_kit;
 pub mod drawing_win;
@@ -790,6 +791,8 @@ impl EditorApp {
             return false;
         }
         let pushes = self.ed.pushes;
+        let before = self.watched(id).then(|| cmd_effect::probe(self));
+        let was_active = self.active_command() == Some(self.sh.reg.resolve(id));
         let ok = act(self);
         if ok && matches!(self.sh.reg.resolve(id), "arch.wall" | "str.wall") {
             self.ed.tool.picked = true;
@@ -797,6 +800,9 @@ impl EditorApp {
         // the command may have armed a tool: the scope (and the lit command) follows now
         crate::interact::Interaction::refresh(&mut self.ed);
         self.reveal_tool_tab(id);
+        if ok {
+            self.explain_no_effect(id, before.as_ref(), was_active);
+        }
         // the entry this command wrote while running; its toast may offer Undo for it alone
         if let Some(e) = self.ed.entry_since(pushes) {
             self.quick.ran = Some((self.sh.reg.resolve(id).to_string(), e));
