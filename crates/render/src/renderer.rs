@@ -89,8 +89,9 @@ pub struct FrameUniforms {
 }
 
 /// Exposure of the realistic style before its tone curve: its sun and sky add up brighter than
-/// the shaded style's, so this puts a lit wall where the shaded style draws it.
-pub const REALISTIC_EXPOSURE: f32 = 0.72;
+/// the shaded style's, so this puts a lit wall where the shaded style draws it (matched on the
+/// converged frame, where the surface grain averages out).
+pub const REALISTIC_EXPOSURE: f32 = 0.74;
 
 /// Flags in `FrameUniforms::post[0]`: realistic faces write linear HDR (the tone curve comes at
 /// the frame output), and the output paints the sky behind the model.
