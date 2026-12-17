@@ -1,6 +1,7 @@
 # the same parts in plan: the handle sweep zones show as quarter circles
 size 1600x1000
 family-demo
-view 0.75,0.9,420
+key escape
+fit
 frames 10
 shot param_family_plan.png
