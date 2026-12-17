@@ -286,6 +286,19 @@ fn a_file_over_the_point_cap_keeps_every_kth_point() {
 }
 
 #[test]
+fn an_e57_header_claiming_too_many_points_is_an_error_not_a_huge_allocation() {
+    // 2^40 points in a 10 kB file: the old reader reserved for the claim before reading
+    let e = e57_budget(1 << 40, 10_000, MAX_POINTS).unwrap_err();
+    assert!(e.contains("damaged"), "{e}");
+    let (every, reserve) = e57_budget(200, 10_000, 50).unwrap();
+    assert_eq!((every, reserve), (4, 50));
+    // a claim the file can hold but memory cannot: thinned, the reserve stays small
+    let (every, reserve) = e57_budget(600_000_000, 1 << 30, MAX_POINTS).unwrap();
+    assert_eq!(every, 8);
+    assert!(reserve <= MAX_POINTS as usize);
+}
+
+#[test]
 fn e57_reads_every_scan() {
     use e57::{E57Writer, Record, RecordValue as V};
     let path = std::env::temp_dir().join(format!("ddc-pc-{}.e57", std::process::id()));
@@ -317,7 +330,12 @@ fn e57_reads_every_scan() {
     w.finalize().unwrap();
     drop(w);
     let c = read_path(&path, &mut ()).unwrap();
+    let bytes = std::fs::read(&path).unwrap();
     let _ = std::fs::remove_file(&path);
+    // over the cap: every k-th point, evenly over both scans
+    let thin = read_e57_capped(std::io::Cursor::new(&bytes), &mut (), 50).unwrap();
+    assert_eq!((thin.len(), thin.file_points), (50, 200));
+    assert!(near(thin.world(30), c.world(120)), "{:?}", thin.world(30));
     assert_eq!(c.len(), 200);
     assert!(
         near(c.world(150), [1050.0, -1050.0, 2.0]),
