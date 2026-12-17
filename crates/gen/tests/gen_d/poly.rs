@@ -264,14 +264,14 @@ fn bad_plates_name_the_fix() {
     let s = spec(office(json!({"shape": "crescent", "width": 60, "depth": 30, "thickness": 9}), 3));
     let e = build_project(&s).unwrap_err().to_string();
     assert!(e.contains("too thin") || e.contains("across"), "{e}");
-    let e = parse_spec(&json!({
+    // design.massing beside a footprint is ignored with a note, not refused
+    let s = parse_spec(&json!({
         "typology": "office",
         "footprint": {"shape": "circle"},
         "design": {"massing": "l"}
     }))
-    .unwrap_err()
-    .to_string();
-    assert!(e.contains("design.massing"), "{e}");
+    .unwrap();
+    assert!(s.notes.iter().any(|n| n.contains("design.massing")), "{:?}", s.notes);
     let e = parse_spec(&json!({"typology": "office", "design": {"twist": 2}})).unwrap_err().to_string();
     assert!(e.contains("design.twist"), "{e}");
 }
