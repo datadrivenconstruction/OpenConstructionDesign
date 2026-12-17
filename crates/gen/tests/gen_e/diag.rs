@@ -33,7 +33,7 @@ fn diag_hvac3_low() {
         let p = build_project(&s).unwrap();
         let m: Vec<_> = p.metrics.iter().filter(|m| m.0.contains("hvac")).collect();
         eprintln!("DIAG h={h} rules={v:?} plant={} nets={} metrics={m:?}", p.hvac.plant.len(), p.hvac.nets.len());
-        eprintln!("DIAG issues {:?}", p.issues.iter().filter(|i| i.to_lowercase().contains("air") || i.contains("hvac") || i.contains("vent")).collect::<Vec<_>>());
+        eprintln!("DIAG issues {:?}", p.services.issues.iter().filter(|i| i.to_lowercase().contains("air") || i.contains("hvac") || i.contains("vent")).collect::<Vec<_>>());
     }
     panic!("DIAG done");
 }
