@@ -1461,9 +1461,9 @@ fn insert_mep_fitting() -> Schema {
         ("run", desc("The duct, pipe, tray or conduit run, mep:5", str_max(40))),
         ("kind", desc("transition: cut the run and give the rest another size; cap: close an open end", enum_(&["transition", "cap"]))),
         ("at", opt(desc("Transition: distance from the run start, m, clear of both ends", num()))),
-        ("dn", opt(desc("Transition on a pipe: catalog DN of the part after the cut, another size of the same material", int()))),
-        ("width", opt(desc("Transition on a duct, tray or conduit: new diameter of a round section, else new width, m", num()))),
-        ("height", opt(desc("Transition on a rectangular or oval section: new height, m", num()))),
+        ("dn", opt(desc("Pipe transition: catalog DN after the cut", int()))),
+        ("width", opt(desc("Duct, tray or conduit transition: new diameter (round) or width, m", num()))),
+        ("height", opt(desc("Rect or oval transition: new height, m", num()))),
         ("end", opt(desc("Cap: which end; default end", enum_(&["start", "end"])))),
         ("capped", opt(desc("Cap: true closes, false opens; default toggles", bool_()))),
     ])
@@ -1477,7 +1477,7 @@ fn edit_circuit() -> Schema {
         ("number", desc("Circuit number as panel_schedule shows it", int())),
         ("name", opt(desc("New circuit name", str_max(80)))),
         ("poles", opt(desc("1 (230 V) or 3 (400 V); the voltage follows", int_range(1, 3)))),
-        ("load_type", opt(desc("Load type of the cable table; its power factor is taken", str_max(40)))),
+        ("load_type", opt(desc("Cable table load type; sets the power factor", str_max(40)))),
         ("cos_phi", opt(desc("Power factor, above 0 and at most 1", num()))),
         ("breaker_a", opt(desc("Breaker rating, A", num()))),
         ("cable_mm2", opt(desc("Conductor cross-section, mm2", num()))),
@@ -2822,10 +2822,24 @@ fn place_fixtures() -> Schema {
         ("level", level_opt()),
         (
             "items",
-            desc(
+            opt(desc(
                 "Library family and type, at [x, y] or [x, y, z] in metres (z above the level, default 0), rotation_deg, optional system ref mep_system:3 to connect to, optional flow",
                 arr_max(map(), 200),
-            ),
+            )),
+        ),
+        (
+            "fill",
+            opt(desc(
+                "Instead of items, an even grid per room: {family, rooms?, max_area_m2? per item, spacing_m?, wall_clear_m?}",
+                map(),
+            )),
+        ),
+        (
+            "furnish",
+            opt(desc(
+                "Instead of items, furniture by room use: {rooms?, set? office|meeting|kitchen|bedroom|living, seats?, wall? north|south|east|west|wall:ID, families? a row along it}",
+                map(),
+            )),
         ),
     ])
 }
@@ -2840,7 +2854,7 @@ fn route_mep() -> Schema {
         (
             "from",
             desc(
-                "Source: exactly one of port comp:5/Main, riser [x, y] (a new riser through the level), run mep:7",
+                "Source: exactly one of port comp:5/Main, riser [x, y] (a new riser through the level), shaft shaft:4 (a riser in it), run mep:7",
                 map(),
             ),
         ),
@@ -2852,7 +2866,7 @@ fn route_mep() -> Schema {
         ("variant", opt(desc("0 shortest, 1 fewest fittings, 2 along grid axes; default the best", int_range(0, 2)))),
         ("friction_pa_m", opt(desc("Air ducts: size by equal friction at this rate, Pa/m (typ. 0.8-1.2); default by velocity", num()))),
         ("insulation_mm", opt(desc("Air ducts: insulation thickness, mm; widens the clearance", num()))),
-        ("plenum", opt(desc("Air ducts: [ceiling_z, top_z] absolute m; mains stay in the ceiling void, drops reach the terminals", pair(num())))),
+        ("plenum", opt(desc("Air ducts: [ceiling_z, top_z] absolute m; mains stay in the ceiling void", pair(num())))),
     ])
 }
 
@@ -3223,15 +3237,15 @@ static CATALOG: &[ToolSpec] = &[
         deliver_project,
     )
     .at_version(8),
-    propose("place_fixtures", "Plan: place fixtures and devices from the library (WC, Washbasin, Bathtub, Sink, Radiator, Supply Diffuser, Exhaust Grille, Ceiling Light, Socket Outlet, Light Switch, Distribution Board, Air Handling Unit) with their connectors. Replies with the new comp refs.", place_fixtures).at_version(2),
+    propose("place_fixtures", "Plan: place library families with their connectors: fixtures, devices, furniture (WC, Washbasin, Sink, Cooker, Refrigerator, Desk, Chair, Table, Bed, Sofa, Radiator, Supply Diffuser, Exhaust Grille, Ceiling Light, Sprinkler Head, Socket Outlet, Distribution Board; family_find has more). By points (items), as a grid in rooms (fill) or by room use (furnish). Replies with the new comp refs and what each room got.", place_fixtures).at_version(3),
     propose("route_mep", "Plan: route a whole network from a source to target connectors. The router keeps clear of structure and other runs, cuts sleeves and slab holes, gives drains their fall, sizes every piece by flow and adds the fittings. Replies with metrics of three variants. State the intent: never hand-place points. Air ducts: friction_pa_m sizes by equal friction and the metrics carry the critical path loss.", route_mep).at_version(4),
     propose("supply_fixtures", "Plan: cold water, hot water and waste from a riser group to every plumbing fixture of a level or room, as one item.", supply_fixtures).at_version(2),
     propose("power_devices", "Plan: feed devices (sockets, lights, switches) from a panel: conduits routed, devices grouped into circuits within the breaker, voltage drop checked. Replies with the circuits.", power_devices).at_version(2),
     read("suggest_connections", "Typed connections for members (any material: steel, timber, concrete, mixed), the selection or a level: topology (base, embedded, bearing, end_to_face, hanger, end_to_end, crossing, bracing), the family and params connect_members takes, and the reason. Monolithic concrete nodes come with type null and say why.", suggest_connections),
     read("check_connections", "Rule findings of placed connections (ids, a level or all) or of one proposed connection (type, members, params): fastener spacing, end and edge distances (EN 1993-1-8, EN 1995-1-1, concrete minimums), plate thickness against fastener size, and clashes, each with rule, severity, part and a fix hint. Geometry only, no force check.", check_connections),
     propose("mate_connectors", MATE_CONNECTORS_HELP, mate_connectors).plan_item().with_effect(Effect::Overwrites),
-    propose("insert_mep_fitting", "Plan: a fitting on one duct, pipe, tray or conduit run as the Insert fitting window makes it: a transition cuts the run and gives the rest another size (a catalog DN for a pipe), a cap closes or opens an end. The network refuses a fitting that does not fit.", insert_mep_fitting).plan_item().with_effect(Effect::Overwrites),
-    propose("edit_circuit", "Plan: edit a circuit of a panel: name, poles (the voltage follows), load type (its power factor follows), cos phi, breaker, cable section, voltage drop limit, ambient temperature, grouping, RCD, device loads. Only the values given change.", edit_circuit).plan_item().with_effect(Effect::Overwrites),
+    propose("insert_mep_fitting", "Plan: a transition or end cap on one duct, pipe, tray or conduit run, as the Insert fitting window makes it; the network refuses one that does not fit.", insert_mep_fitting).plan_item().with_effect(Effect::Overwrites),
+    propose("edit_circuit", "Plan: edit a circuit of a panel; the voltage and power factor follow poles and load type. Only the values given change.", edit_circuit).plan_item().with_effect(Effect::Overwrites),
     propose("add_room_separator", "Plan: a room separator, a line that closes a room where there is no wall; coordinates in metres on a level. The answer lists the level's separators.", add_room_separator).plan_item(),
     propose("verify_values", "Plan: mark the values the assistant wrote as checked by a person, on given elements (and their types) or all with all: true. None unverified: no_effect.", verify_values).plan_item().with_effect(Effect::Overwrites),
     propose("add_railing", "Plan: a railing along a path of points in metres (z above the level), or on a stair's edge (stair, side left, right or both); height in metres, default 0.9.", add_railing).plan_item(),

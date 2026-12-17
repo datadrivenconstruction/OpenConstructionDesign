@@ -25674,6 +25674,14 @@
       "input": {
         "additionalProperties": false,
         "properties": {
+          "fill": {
+            "description": "Instead of items, an even grid per room: {family, rooms?, max_area_m2? per item, spacing_m?, wall_clear_m?}",
+            "type": "object"
+          },
+          "furnish": {
+            "description": "Instead of items, furniture by room use: {rooms?, set? office|meeting|kitchen|bedroom|living, seats?, wall? north|south|east|west|wall:ID, families? a row along it}",
+            "type": "object"
+          },
           "items": {
             "description": "Library family and type, at [x, y] or [x, y, z] in metres (z above the level, default 0), rotation_deg, optional system ref mep_system:3 to connect to, optional flow",
             "items": {
@@ -25705,8 +25713,7 @@
           }
         },
         "required": [
-          "title",
-          "items"
+          "title"
         ],
         "type": "object"
       },
@@ -25766,10 +25773,10 @@
           }
         ]
       },
-      "summary": "Plan: place fixtures and devices from the library (WC, Washbasin, Bathtub, Sink, Radiator, Supply Diffuser, Exhaust Grille, Ceiling Light, Socket Outlet, Light Switch, Distribution Board, Air Handling Unit) with their connectors. Replies with the new comp refs.",
+      "summary": "Plan: place library families with their connectors: fixtures, devices, furniture (WC, Washbasin, Sink, Cooker, Refrigerator, Desk, Chair, Table, Bed, Sofa, Radiator, Supply Diffuser, Exhaust Grille, Ceiling Light, Sprinkler Head, Socket Outlet, Distribution Board; family_find has more). By points (items), as a grid in rooms (fill) or by room use (furnish). Replies with the new comp refs and what each room got.",
       "surface": "all",
       "text": "api.cmd.place_fixtures",
-      "version": 2
+      "version": 3
     },
     {
       "destructive": false,
@@ -25782,7 +25789,7 @@
             "type": "number"
           },
           "from": {
-            "description": "Source: exactly one of port comp:5/Main, riser [x, y] (a new riser through the level), run mep:7",
+            "description": "Source: exactly one of port comp:5/Main, riser [x, y] (a new riser through the level), shaft shaft:4 (a riser in it), run mep:7",
             "type": "object"
           },
           "insulation_mm": {
@@ -25817,7 +25824,7 @@
             ]
           },
           "plenum": {
-            "description": "Air ducts: [ceiling_z, top_z] absolute m; mains stay in the ceiling void, drops reach the terminals",
+            "description": "Air ducts: [ceiling_z, top_z] absolute m; mains stay in the ceiling void",
             "items": {
               "type": "number"
             },
@@ -26574,7 +26581,7 @@
             "type": "boolean"
           },
           "dn": {
-            "description": "Transition on a pipe: catalog DN of the part after the cut, another size of the same material",
+            "description": "Pipe transition: catalog DN after the cut",
             "type": "integer"
           },
           "end": {
@@ -26586,7 +26593,7 @@
             "type": "string"
           },
           "height": {
-            "description": "Transition on a rectangular or oval section: new height, m",
+            "description": "Rect or oval transition: new height, m",
             "type": "number"
           },
           "kind": {
@@ -26613,7 +26620,7 @@
             "type": "string"
           },
           "width": {
-            "description": "Transition on a duct, tray or conduit: new diameter of a round section, else new width, m",
+            "description": "Duct, tray or conduit transition: new diameter (round) or width, m",
             "type": "number"
           }
         },
@@ -26720,7 +26727,7 @@
           }
         ]
       },
-      "summary": "Plan: a fitting on one duct, pipe, tray or conduit run as the Insert fitting window makes it: a transition cuts the run and gives the rest another size (a catalog DN for a pipe), a cap closes or opens an end. The network refuses a fitting that does not fit.",
+      "summary": "Plan: a transition or end cap on one duct, pipe, tray or conduit run, as the Insert fitting window makes it; the network refuses one that does not fit.",
       "surface": "all",
       "text": "api.cmd.insert_mep_fitting",
       "version": 1
@@ -26754,7 +26761,7 @@
             "type": "integer"
           },
           "load_type": {
-            "description": "Load type of the cable table; its power factor is taken",
+            "description": "Cable table load type; sets the power factor",
             "maxLength": 40,
             "type": "string"
           },
@@ -26922,7 +26929,7 @@
           }
         ]
       },
-      "summary": "Plan: edit a circuit of a panel: name, poles (the voltage follows), load type (its power factor follows), cos phi, breaker, cable section, voltage drop limit, ambient temperature, grouping, RCD, device loads. Only the values given change.",
+      "summary": "Plan: edit a circuit of a panel; the voltage and power factor follow poles and load type. Only the values given change.",
       "surface": "all",
       "text": "api.cmd.edit_circuit",
       "version": 1
