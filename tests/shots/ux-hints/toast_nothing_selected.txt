@@ -1,0 +1,10 @@
+# A selection command that does nothing says why in a toast.
+size 1600x1000
+click-demo walls
+run edit.flip_hand
+frames 20
+shot ux_toast_wrong_type.png
+reset
+run mod.join
+frames 20
+shot ux_toast_nothing_selected.png
