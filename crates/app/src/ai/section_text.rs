@@ -82,8 +82,61 @@ fn h_text(s: &str) -> Option<Result<String, String>> {
     )))
 }
 
-/// Canonical section text of `fields`, or why it cannot be read.
+const EXAMPLES: &str = "give e.g. HEA 200 | rect 0.3 0.3 | i 0.3 0.3 0.01 0.015 | circ 0.4";
+
+/// (shape word, sizes needed, example) for every shape the text form knows.
+const KINDS: &[(&[&str], usize, &str)] = &[
+    (&["rect", "rectangle", "rectangular"], 2, "rect 0.3 0.3"),
+    (&["circ", "circle", "round"], 1, "circ 0.4"),
+    (&["i", "h"], 4, "i 0.3 0.3 0.01 0.015"),
+    (&["c", "u", "channel"], 4, "c 0.2 0.075 0.006 0.0115"),
+    (&["l", "angle"], 3, "l 0.1 0.1 0.01"),
+    (&["t", "tee"], 4, "t 0.1 0.1 0.006 0.01"),
+    (&["pipe"], 2, "pipe 0.1 0.005"),
+    (&["tube"], 3, "tube 0.1 0.1 0.005"),
+];
+
+/// The nearest valid text for a close-but-wrong section: catalogue names of the same family
+/// (`HEA` gives `HEA 100`), or the shape word with its sizes (`H 300x300x10x15` gives
+/// `i 0.3 0.3 0.01 0.015`; a number above the metre limit is read as millimetres).
+fn nearest(s: &str) -> Option<String> {
+    let mut it = s.split(|c: char| c.is_whitespace() || c == 'x' || c == 'X' || c == '\u{d7}').filter(|w| !w.is_empty());
+    let first = it.next()?.to_lowercase();
+    let nums: Vec<f64> = it.map_while(|w| w.parse::<f64>().ok()).filter(|v| v.is_finite() && *v > 0.0).collect();
+    if let Some(&(_, n, ex)) = KINDS.iter().find(|k| k.0.contains(&first.as_str())) {
+        if nums.len() != n {
+            return Some(ex.to_string());
+        }
+        let k = if nums.iter().any(|v| *v > MAX_SIZE) { 1000.0 } else { 1.0 };
+        let sizes: Vec<String> = nums.iter().map(|v| (v / k).to_string()).collect();
+        return Some(format!("{} {}", ex.split(' ').next().unwrap_or("rect"), sizes.join(" ")));
+    }
+    let same: Vec<&str> = ddc_geom::member::catalog()
+        .into_iter()
+        .map(|c| c.0)
+        .filter(|n| n.split_whitespace().next().is_some_and(|w| w.eq_ignore_ascii_case(&first)))
+        .take(3)
+        .collect();
+    (!same.is_empty()).then(|| same.join(", "))
+}
+
+/// Canonical section text of `fields`, or why it cannot be read: every refusal says the allowed
+/// forms and examples, and the nearest valid text when the input is close to one.
 pub(super) fn of(name: &str, f: &J) -> Result<String, String> {
+    read(name, f).map_err(|e| {
+        let s = f["shape"].as_str().or(f["section"].as_str()).map(str::trim).unwrap_or("");
+        let mut e = if e.contains("rect b h") { e } else { format!("{e}; allowed: {FORMS}") };
+        if !e.contains("e.g. ") {
+            e = format!("{e} ({EXAMPLES})");
+        }
+        if let Some(n) = nearest(s) {
+            e.push_str(&format!("; did you mean: {n}"));
+        }
+        e
+    })
+}
+
+fn read(name: &str, f: &J) -> Result<String, String> {
     let Some(s) = f["shape"].as_str().or(f["section"].as_str()).map(str::trim) else {
         // a type named after a standard section needs no shape besides it
         return named(name)
@@ -162,5 +215,29 @@ mod tests {
         }
         let f = json!({"shape": "rect", "b": 100, "h": 200});
         assert!(of("P", &f).unwrap_err().contains("metres, above"));
+    }
+
+    #[test]
+    fn every_shape_refusal_is_invalid_args_with_forms_examples_and_the_nearest_text() {
+        use ddc_ai::registry::{CmdError, ErrorCode};
+        let cases = [
+            ("H", "i 0.3 0.3 0.01 0.015"),
+            ("H 300x300x10x15", "i 0.3 0.3 0.01 0.015"),
+            ("H 300 300 10 15", "i 0.3 0.3 0.01 0.015"),
+            ("rect", "rect 0.3 0.3"),
+            ("rect 300x500", "rect 0.3 0.5"),
+            ("HEA", "HEA 200"),
+            ("blob", ""),
+        ];
+        for (shape, near) in cases {
+            let e = of("Column", &json!({ "shape": shape })).unwrap_err();
+            assert!(e.contains("rect b h") && e.contains("give e.g. HEA 200"), "{shape}: {e}");
+            if !near.is_empty() {
+                assert!(e.contains(&format!("did you mean: {near}")), "{shape}: {e}");
+            } else {
+                assert!(!e.contains("did you mean"), "{shape}: {e}");
+            }
+            assert_eq!(CmdError::from_text(&e).code, ErrorCode::InvalidArgs, "{shape}: {e}");
+        }
     }
 }
