@@ -79,5 +79,6 @@
  "pointcloud.ai_undo": "Undo the AI assistant's change",
  "pointcloud.ai_undo_tip": "Brings back the placement, visibility, colors and deviation from before the AI assistant's last change to the point clouds.",
  "pointcloud.ai_undone": "The AI assistant's last change to the point clouds is taken back.",
- "pointcloud.plan_busy": "{what}: {pct} % (Point clouds window: Cancel)"
+ "pointcloud.plan_busy": "{what}: {pct} % (Point clouds window: Cancel)",
+ "pointcloud.thinned": "The file holds {total} points, more than one cloud keeps ({max}): an evenly spread part of them is kept."
 }
