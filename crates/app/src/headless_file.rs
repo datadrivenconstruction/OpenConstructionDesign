@@ -38,19 +38,28 @@ ddc-app --file <path> [options]     run on a real file without a window
   --ifc-schema <s>      IFC2X3, IFC4 or IFC4X3 for .ifc exports; default: the schema of an
                         IFC input, IFC4X3 for any other input
   --export-sheets <dir> one PDF per sheet into <dir>
-  --screenshot <out.png> render the view canvas; --view plan|3d|section|both|all (default
+  --screenshot <out.png> render the view canvas; --view plan|3d|section|both|all|<name> (default
                         plan; both also writes <out>_3d.png, all also <out>_3d.png and
                         <out>_section.png), --size WxH (default 1600x1000).
                         plan: the ground floor fitted; 3d: perspective from the south-west
                         on white; section: vertical cut along the long axis at mid-depth;
                         section:N or elevation:S (N, S, E, W or a number): that view of the
-                        project (the four elevations are made when it has none)
+                        project (the four elevations are made when it has none); a saved 3D
+                        view by its name (--view "Front day", or --view "3d:Front day"):
+                        its camera, section box, rules and hidden elements, as the window
+                        restores it; a name the project lacks lists the saved views
   --style <key>         3D look: shaded, shaded_plain, realistic, consistent, hidden_line,
                         wireframe or xray (default: the style saved in the project)
   --bg white|transparent|#rrggbb   3D background (default white)
   --camera EX,EY,EZ[:TX,TY,TZ]   3D eye and target in model metres (default: the whole
                         model from the south-west)
-  --turntable <n>       n frames of one turn around the model, <out>_000.png ... (3D)
+  --turntable <n>       n frames (2..720) of one turn around the model (around the target
+                        of a saved --view), <out>_000.png ... (3D); with --sun the sun
+                        stays fixed in the world while the camera turns
+  --hide-cat LIST       3D: categories left out of the image, comma list: wall, door, window,
+                        curtain, slab, pipe, duct, tray, conduit, mep, col, beam, roof, comp,
+                        other. The networks share one 3D category (mep), and col, beam, roof,
+                        comp share other, so hiding one hides its group
   --supersample <1-4>   paint that many times larger each way and average down
   --sun LAT,DAY,HOUR    3D sun of that latitude, day of the year and solar hour (12 is
                         noon) instead of the studio light; below the horizon only sky light
@@ -79,7 +88,7 @@ Video and frames (rendered offscreen with --screenshot; --ui-shot needs no other
                         a folder, or encode a .mp4, .webm, .mov or .gif (needs ffmpeg on
                         the PATH; without it the frames stay and the command is printed).
                         Renders without a window
-  --hide-cat LIST       with --reveal-out: categories left out, comma list of table names
+  --hide-cat LIST       (also with --file --screenshot, see above) with --reveal-out: categories left out, comma list of table names
                         (wall, slab, col, beam, roof, curtain_wall, comp, mep_run) or the
                         networks pipe, duct, tray, conduit, mep; e.g. --hide-cat pipe,duct
   --reveal-fps N        frames per second of the build-up, 1..=120 (default 30)
@@ -98,7 +107,10 @@ Video and frames (rendered offscreen with --screenshot; --ui-shot needs no other
   --reveal-aa N          renders averaged per frame (1..64, default 8; 1 is off): smooth edges and
                         steady shadows in video
   --generate <spec.json> --out <x.ddc> [--force]   build a generator spec into a project file
-                        with no window (as `ddc gen`, but from a spec, not a brief)
+                        with no window (as `ddc gen`, but from a spec, not a brief). Phases
+                        and their times go to stderr, the result line to stdout; exit 0 saved,
+                        2 nothing written (unreadable or invalid spec, spec refused by the
+                        generator with its reason, output exists without --force)
   --ui-shot <script.txt> the whole editor interface offscreen, driven by a script of taps,
                         keys and commands; every shot line writes a PNG
   Put the frames in a video with any encoder, for example
@@ -221,9 +233,9 @@ pub fn parse(argv: &[String]) -> Result<Option<FileArgs>, String> {
         ),
     };
     let view = get("--view")?.unwrap_or_else(|| "plan".into());
-    if !crate::report_shot::valid_view(&view) {
+    if !crate::report_shot::accepts_view(&view) {
         return Err(format!(
-            "--view {view}: expected plan, 3d, section, both, all, section:N or elevation:S"
+            "--view {view}: expected plan, 3d, section, both, all, section:N, elevation:S or the name of a saved 3D view"
         ));
     }
     let look = crate::report_shot::Look::from_args(&get)?;
