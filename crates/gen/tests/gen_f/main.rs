@@ -5,6 +5,7 @@
 mod bridge_approach;
 mod dc;
 mod foundation;
+mod hosp_probe;
 mod hospital;
 mod keys;
 mod landscape;
