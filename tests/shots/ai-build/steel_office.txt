@@ -1,0 +1,9 @@
+# AI build audit: 3-storey steel frame office, applied, 3D view.
+size 1600x1000
+ai-demo scene:steel_office
+ai-apply
+run view.3d
+wait 2
+cam -18,-26,24 15,9,5
+frames 30
+shot steel_office.png
