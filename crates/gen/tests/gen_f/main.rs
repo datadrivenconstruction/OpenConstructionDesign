@@ -5,6 +5,7 @@
 mod bridge_approach;
 mod dc;
 mod foundation;
+mod hospital;
 mod keys;
 mod landscape;
 mod plant_outdoor;
