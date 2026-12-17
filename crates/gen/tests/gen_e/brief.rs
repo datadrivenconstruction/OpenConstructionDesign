@@ -331,3 +331,30 @@ fn massing_beside_a_footprint_is_ignored_with_a_note() {
     .unwrap();
     assert!(s.notes.iter().any(|n| n.contains("design.massing is ignored")), "{:?}", s.notes);
 }
+
+/// A massing feature the footprint overrode is a conflict that names the note, not a repair.
+#[test]
+fn ignored_massing_feature_points_at_the_note() {
+    let (s, p) = build(&json!({
+        "typology": "office", "floors": 3,
+        "footprint": {"polygon": [[0, 0], [40, 0], [40, 30], [0, 30]]},
+        "design": {"massing": "l"}, "features": ["l_shape"]
+    }))
+    .unwrap();
+    let f = &check(&s, &p).report["features"];
+    assert!(f["missing"].as_array().unwrap().is_empty(), "{f}");
+    let why = f["conflict"][0]["why"].as_str().unwrap_or_default();
+    assert!(why.contains("see the note on design.massing"), "{f}");
+}
+
+/// The atrium beside a footprint polygon is refused with a text that names the atrium.
+#[test]
+fn atrium_beside_a_footprint_names_the_atrium() {
+    let e = build(&json!({
+        "typology": "office", "floors": 3,
+        "footprint": {"polygon": [[0, 0], [40, 0], [40, 30], [0, 30]]},
+        "design": {"atrium": true}
+    }))
+    .unwrap_err();
+    assert!(e.contains("atrium"), "{e}");
+}
