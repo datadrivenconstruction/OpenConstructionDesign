@@ -1715,6 +1715,49 @@ impl Model {
         Ok(out)
     }
 
+    /// Site elements, by the (table, id) the views name them: plants, toposolids, and solids
+    /// classed as site or geographic element or made of grass or soil. A drawing of the
+    /// building frames them out (a tree line or a lawn far off would shrink every view).
+    pub fn site_elements(&self) -> Result<std::collections::HashSet<(&'static str, i64)>, Error> {
+        let mut out = std::collections::HashSet::new();
+        let rows: Vec<(i64, i64)> = {
+            let mut st = self.db.prepare_cached("SELECT id, ctype FROM comp")?;
+            let v = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+            v
+        };
+        let mut cache = Cache::default();
+        let mut plant: HashMap<i64, bool> = HashMap::new();
+        for (id, ctype) in rows {
+            let p = *plant
+                .entry(ctype)
+                .or_insert_with(|| cache.ctype(&self.db, ctype).is_ok_and(|(f, _)| is_plant(&f)));
+            if p {
+                out.insert(("comp", id));
+            }
+        }
+        let topo: Vec<i64> = {
+            let mut st = self.db.prepare_cached("SELECT id FROM toposolid")?;
+            let v = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+            v
+        };
+        out.extend(topo.into_iter().map(|id| ("toposolid", id)));
+        let solids: Vec<(i64, String, String)> = {
+            let mut st = self
+                .db
+                .prepare_cached("SELECT id, material, COALESCE(ifc_class, '') FROM solid WHERE void = 0")?;
+            let v = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect::<Result<_, _>>()?;
+            v
+        };
+        for (id, material, class) in solids {
+            let class = class.to_ascii_lowercase();
+            let ground = crate::material_look::look_of(&material).is_some_and(|l| matches!(l.key, "grass" | "soil"));
+            if ground || class == "ifcsite" || class == "ifcgeographicelement" {
+                out.insert(("solid", id));
+            }
+        }
+        Ok(out)
+    }
+
     fn comp_ctypes(&self) -> Result<Vec<i64>, Error> {
         let mut st = self.db.prepare_cached("SELECT ctype FROM comp")?;
         let v = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
