@@ -597,7 +597,8 @@
   "structure": {
    "live_load_kpa": {
     "rule": "typology.live_load_kpa"
-   }
+   },
+   "frame": true
   },
   "below": {
    "levels": [

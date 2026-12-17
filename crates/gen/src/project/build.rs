@@ -1231,11 +1231,12 @@ fn bay_columns(f: &Frame, grid: f64, h: f64, l: &GLayout) -> Vec<crate::GColumn>
     out
 }
 
-/// Columns of a storey. A frame structure (`design.structure` frame or timber_frame) stands a
-/// column on every axis crossing, walls fill between; stair holes, shafts and door openings
-/// stay clear. Bearing-wall systems get columns only in a deep bay.
+/// Columns of a storey. A frame structure (`design.structure` frame or timber_frame, or concrete
+/// in a typology built as a frame) stands a column on every axis crossing, walls fill between;
+/// stair holes, shafts and door openings stay clear. Bearing-wall systems get columns only in a
+/// deep bay.
 fn storey_columns(f: &Frame, spec: &ProjectSpec, l: &GLayout, stair: Option<&[(f64, f64)]>) -> Vec<crate::GColumn> {
-    if !spec.design.structure.is_frame() {
+    if !spec.frames() {
         return bay_columns(f, spec.grid, l.height, l);
     }
     let (xs, ys) = grid_lines(f, spec.grid);

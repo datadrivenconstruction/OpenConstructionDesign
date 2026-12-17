@@ -345,6 +345,8 @@ pub struct Egress {
 pub struct Structure {
     /// Imposed load of a storey no space names its own for, kPa.
     pub live_load_kpa: Option<Num>,
+    /// A concrete structure stands as a frame: columns on the grid, the walls between them.
+    pub frame: bool,
 }
 
 /// One storey below ground.
@@ -651,7 +653,15 @@ impl Model {
             }
             Egress { exits_min: exits_min.unwrap_or(1) }
         };
-        let structure = Structure { live_load_kpa: Num::opt(&v["structure"]["live_load_kpa"], "structure.live_load_kpa", &mut errs) };
+        let frame = match &v["structure"]["frame"] {
+            J::Null => false,
+            J::Bool(b) => *b,
+            _ => {
+                errs.push("structure.frame: true or false".into());
+                false
+            }
+        };
+        let structure = Structure { live_load_kpa: Num::opt(&v["structure"]["live_load_kpa"], "structure.live_load_kpa", &mut errs), frame };
         let below = match &v["below"] {
             J::Null => None,
             b => {
@@ -906,8 +916,15 @@ impl Model {
             "egress".into(),
             json!({"exits_min": self.egress.exits_min}),
         );
+        let mut st = Map::new();
         if let Some(n) = &self.structure.live_load_kpa {
-            o.insert("structure".into(), json!({ "live_load_kpa": n.to_json() }));
+            st.insert("live_load_kpa".into(), n.to_json());
+        }
+        if self.structure.frame {
+            st.insert("frame".into(), J::Bool(true));
+        }
+        if !st.is_empty() {
+            o.insert("structure".into(), J::Object(st));
         }
         if let Some(b) = &self.below {
             let levels: Vec<J> = b

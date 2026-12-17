@@ -279,7 +279,7 @@ fn judge(f: &str, s: &ProjectSpec, p: &GProject) -> Need {
             Need::Approx("CLT floors and roof and timber walls, the corridor spine in concrete")
         }
         "timber" | "clt" | "mass_timber" | "wood" => Need::Missing(json!({"design": {"structure": "timber"}})),
-        "frame" | "column_frame" | "skeleton" if d.structure.is_frame() => Need::Met,
+        "frame" | "column_frame" | "skeleton" if s.frames() => Need::Met,
         "frame" | "column_frame" | "skeleton" => Need::Missing(json!({"design": {"structure": "frame"}})),
         "masonry" | "brick" if d.structure == Structure::Masonry => Need::Met,
         "masonry" | "brick" => Need::Missing(json!({"design": {"structure": "masonry"}})),
@@ -518,7 +518,7 @@ pub fn check(s: &ProjectSpec, p: &GProject) -> BriefCheck {
         "tell the person which features are approximated or not built, in one line each"
     };
     let mut report = json!({
-        "typology": {"asked": s.typology_name(), "built_as": s.typology.name()},
+        "typology": typology_json(s),
         "storeys": {"asked": s.floors, "built": p.storeys.len()},
         "gross_floor_area_m2": gfa,
         "areas": areas_json(p, gfa),
@@ -551,6 +551,14 @@ pub fn check(s: &ProjectSpec, p: &GProject) -> BriefCheck {
         settled,
         rules: if settled { vec![] } else { fixes },
     }
+}
+
+/// The typology asked and the one built: a typology with its own model (hospital wing, data
+/// centre) is built as itself on its base's plan, a template without one as its base.
+fn typology_json(s: &ProjectSpec) -> J {
+    let own = s.model.is_some() && s.template.is_some();
+    let built = if own { s.typology_name() } else { s.typology.name() };
+    json!({"asked": s.typology_name(), "built_as": built, "base": s.typology.name()})
 }
 
 /// One round of the loop: the spec built and what the check said.

@@ -611,6 +611,13 @@ impl ProjectSpec {
         self.template.as_deref().unwrap_or(self.typology.name())
     }
 
+    /// Whether columns on every axis crossing carry the floors: a frame structure, or concrete
+    /// in a typology built as a concrete frame (`model.structure.frame`).
+    pub fn frames(&self) -> bool {
+        let st = self.design.structure;
+        st.is_frame() || (st == Structure::Concrete && self.model.as_ref().is_some_and(|m| m.structure.frame))
+    }
+
     /// The rooms of storey `k` when the typology makes it a periodic storey (a refuge floor):
     /// such a storey holds these rooms and no apartments.
     pub fn periodic_at(&self, k: usize) -> Option<Vec<RoomReq>> {

@@ -197,6 +197,11 @@ impl Preset {
         if self.note.is_empty() {
             return String::new();
         }
+        if self.model.is_some() {
+            // a typology of its own: its rooms, loads and checks are built, only the plan is drawn
+            // by the base's layout
+            return format!("{}: {} (plan drawn by the {} layout)", self.name, self.note, self.base.name());
+        }
         format!("approximated: {} (base typology {})", self.note, self.base.name())
     }
 

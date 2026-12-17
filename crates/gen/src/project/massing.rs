@@ -397,29 +397,37 @@ fn merge(into: &mut PStorey, part: PStorey, stairs: bool, grids: bool) {
 }
 
 fn wings(spec: &ProjectSpec, base: &ProjectSpec) -> Result<GProject, GenError> {
-    let mut bar = build_bar(base)?;
-    let mut cur = base.clone();
-    let (mut w, mut d) = bar.footprint;
-    let (mut parts, mut corners, mut outline, mut court) = layout_of(spec.design.massing, w, d);
-    // every wing repeats the bar's floor: a programme the wings together cannot hold in a
-    // storey's slots is shared out between them instead
-    let fx = |b: &GProject| b.storeys.iter().map(|s| s.layout.fixtures.len()).max().unwrap_or(0);
-    let most = |b: &GProject| b.storeys.iter().map(|s| s.layout.shafts.len()).max().unwrap_or(0);
-    let over = |b: &GProject, n: usize| fx(b) * n > slots::FIXTURES_MAX as usize || most(b) * n > MAX_SHAFTS;
-    if parts.len() > 1 && over(&bar, parts.len()) {
-        let n = parts.len() as u32;
-        let mut b = base.clone();
+    let n = layout_of(spec.design.massing, 1.0, 1.0).0.len() as u32;
+    let shared = |b: &ProjectSpec| {
+        let mut b = b.clone();
         for r in b.rooms.iter_mut().chain(b.ground_rooms.iter_mut()).chain(b.storey_rooms.values_mut().flatten()) {
             r.count = r.count.div_ceil(n);
         }
+        b
+    };
+    // every wing repeats the bar's floor: a programme one bar cannot hold, or the wings together
+    // cannot hold in a storey's slots, is shared out between them instead
+    let fx = |b: &GProject| b.storeys.iter().map(|s| s.layout.fixtures.len()).max().unwrap_or(0);
+    let most = |b: &GProject| b.storeys.iter().map(|s| s.layout.shafts.len()).max().unwrap_or(0);
+    let over = |b: &GProject, n: usize| fx(b) * n > slots::FIXTURES_MAX as usize || most(b) * n > MAX_SHAFTS;
+    let (mut bar, mut cur, mut is_shared) = match build_bar(base) {
+        Ok(b) => (b, base.clone(), false),
+        Err(e) if n > 1 => {
+            let b = shared(base);
+            (build_bar(&b).map_err(|_| e)?, b, true)
+        }
+        Err(e) => return Err(e),
+    };
+    if n > 1 && !is_shared && over(&bar, n as usize) {
+        let b = shared(base);
         if let Ok(q) = build_bar(&b) {
             bar = q;
-            bar.metrics.push(("program_shared", f64::from(n)));
             cur = b;
-            (w, d) = bar.footprint;
-            (parts, corners, outline, court) = layout_of(spec.design.massing, w, d);
+            is_shared = true;
         }
     }
+    let (mut w, mut d) = bar.footprint;
+    let (mut parts, mut corners, mut outline, mut court) = layout_of(spec.design.massing, w, d);
     // every wing repeats the bar's shafts: fewer service bays per wing keep the floor in its slots
     let mut bays = super::build::service_bays(base);
     while most(&bar) * parts.len() > MAX_SHAFTS && bays > 0 {
@@ -432,6 +440,10 @@ fn wings(spec: &ProjectSpec, base: &ProjectSpec) -> Result<GProject, GenError> {
         bar = build_bar(&b)?;
         (w, d) = bar.footprint;
         (parts, corners, outline, court) = layout_of(spec.design.massing, w, d);
+    }
+    // the gates ask each wing for its share: said after the last rebuild of the bar
+    if is_shared {
+        bar.metrics.push(("program_shared", f64::from(n)));
     }
     let letters = ["", "B", "C", "D"];
     let n = bar.storeys.len();

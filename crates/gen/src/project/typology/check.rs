@@ -30,6 +30,17 @@ pub(crate) fn run(spec: &ProjectSpec, p: &GProject) -> (Vec<String>, Vec<String>
             ));
         }
     }
+    // a brief that lists its own rooms for a storey replaces the typology's there: a space it
+    // leaves out is its choice, stood for by the rooms of the same kind it asked
+    let brief: Vec<String> = (0..spec.floors as usize).flat_map(|k| spec.floor_rooms(k)).map(|r| r.name).collect();
+    let typology: Vec<String> = m.spaces.iter().map(|s| s.display(lang)).collect();
+    let own_kinds: Vec<super::super::RoomKind> = p
+        .storeys
+        .iter()
+        .flat_map(|st| st.rooms.iter().zip(&st.layout.rooms))
+        .filter(|(_, gr)| brief.contains(&gr.name) && !typology.contains(&gr.name))
+        .map(|(pr, _)| pr.kind)
+        .collect();
     for s in m.spaces.iter().filter(|s| s.count_in(Some(&spec.rules)) > 0) {
         let st = m.storeys_of(s, spec.floors, spec.basements, &spec.rules);
         if st == 0 {
@@ -37,7 +48,16 @@ pub(crate) fn run(spec: &ProjectSpec, p: &GProject) -> (Vec<String>, Vec<String>
         }
         let asked = s.count_in(Some(&spec.rules));
         let built: u32 = built_rooms(p, s, lang);
-        if built == 0 {
+        let left_out = matches!(s.level, Level::Up(_)) && s.periodic.is_none() && !brief.contains(&s.display(lang));
+        if built == 0 && left_out {
+            if !own_kinds.contains(&s.kind) {
+                warn.push(format!(
+                    "the brief's own rooms hold no '{}' of the typology and no {} room for it; add one to the rooms to have it",
+                    s.name.en,
+                    s.kind.key()
+                ));
+            }
+        } else if built == 0 {
             fail.push(format!("no '{}' built, the typology asks for {asked} on {st} storey(s)", s.name.en));
         } else if built < asked * st {
             warn.push(format!("{built} of {} '{}' built", asked * st, s.name.en));
