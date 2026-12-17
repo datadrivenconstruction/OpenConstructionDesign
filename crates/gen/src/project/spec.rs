@@ -759,6 +759,10 @@ pub fn parse_spec_with(v: &J, pg: Option<&Programme>) -> Result<ProjectSpec, Spe
         if design.curve > 0.0 || design.curve_north > 0.0 {
             rd.bad("design.curve", "a footprint polygon carries its own curves: use bulges or footprint.shape");
         }
+        if design.massing != super::Massing::Bar && !design.atrium && design.step_at(floors).is_none() {
+            rd.notes.push("design.massing is ignored: the footprint polygon or shape is the massing".into());
+            design.massing = super::Massing::Bar;
+        }
         if design.massing != super::Massing::Bar || design.step_at(floors).is_some() {
             rd.bad("design.massing", "a footprint polygon or shape is the massing: drop design.massing, upper_from, setback and cantilever, use design.levels");
         }
