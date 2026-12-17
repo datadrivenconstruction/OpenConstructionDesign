@@ -395,6 +395,8 @@
  "gen.rule.fire.zone_height.desc": "Höhe einer Druckzone der Sprinklersteigleitung; ein Pumpensatz speist jede darüberliegende Zone.",
  "gen.rule.fire.riser_clear.title": "Steigleitungsabstand",
  "gen.rule.fire.riser_clear.desc": "Geringster Abstand einer Sprinklersteigleitung zu einer Deckenöffnung oder einem Schacht, neben dem sie verläuft.",
+ "gen.rule.fire.grid_square_share.title": "Rechtwinkliger Anteil der Platte",
+ "gen.rule.fire.grid_square_share.desc": "Kleinster Anteil des Plattenumrisses, der rechtwinklig zur Hauptrichtung verläuft, damit das Sprinklerraster dieser Richtung folgt; gilt für auf dem Grundstück gedrehte Platten, auch mit abgeschrägten Ecken.",
  "gen.rule.fire.riser_search_step.title": "Suchschritt Steigleitung",
  "gen.rule.fire.riser_search_step.desc": "Schritt der Suche nach einem Steigleitungsplatz frei von Öffnungen und Schächten.",
  "gen.rule.fire.riser_search_reach.title": "Suchreichweite Steigleitung",

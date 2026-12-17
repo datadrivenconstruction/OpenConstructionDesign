@@ -395,6 +395,8 @@
  "gen.rule.fire.zone_height.desc": "Altura de una zona de presión del montante de rociadores; un grupo de bombeo alimenta cada zona superior.",
  "gen.rule.fire.riser_clear.title": "Distancia de montante",
  "gen.rule.fire.riser_clear.desc": "Distancia mínima de un montante de rociadores a un hueco de forjado o patinillo junto al que pasa.",
+ "gen.rule.fire.grid_square_share.title": "Proporción ortogonal de la planta",
+ "gen.rule.fire.grid_square_share.desc": "Proporción mínima del contorno de la planta que va en ángulo recto con su dirección principal para que la malla de rociadores siga esa dirección; planta girada en la parcela, con esquinas achaflanadas incluidas.",
  "gen.rule.fire.riser_search_step.title": "Paso de búsqueda de montante",
  "gen.rule.fire.riser_search_step.desc": "Paso de la búsqueda de un lugar para el montante libre de huecos y patinillos.",
  "gen.rule.fire.riser_search_reach.title": "Alcance de búsqueda de montante",

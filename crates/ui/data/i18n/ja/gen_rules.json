@@ -395,6 +395,8 @@
  "gen.rule.fire.zone_height.desc": "スプリンクラー立て管の1圧力ゾーンの高さ。ポンプセットが上の各ゾーンに給水します。",
  "gen.rule.fire.riser_clear.title": "立て管クリアランス",
  "gen.rule.fire.riser_clear.desc": "スプリンクラー立て管が近くを通るスラブ開口またはシャフトからの最小クリアランス。",
+ "gen.rule.fire.grid_square_share.title": "スラブの直交比率",
+ "gen.rule.fire.grid_square_share.desc": "スプリンクラー格子がその向きに従うために、スラブ外形のうち主方向に直角な辺が占める最小の割合。敷地上で回転したスラブ(面取りされた角を含む)に適用。",
  "gen.rule.fire.riser_search_step.title": "立て管探索刻み",
  "gen.rule.fire.riser_search_step.desc": "開口とシャフトを避けた立て管位置を探す刻み幅。",
  "gen.rule.fire.riser_search_reach.title": "立て管探索範囲",

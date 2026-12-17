@@ -395,6 +395,8 @@
  "gen.rule.fire.zone_height.desc": "ارتفاع منطقة ضغط واحدة من عمود الرشاشات الصاعد؛ وتغذي مجموعة مضخات كل منطقة فوقها.",
  "gen.rule.fire.riser_clear.title": "خلوص العمود الصاعد",
  "gen.rule.fire.riser_clear.desc": "أقل خلوص لعمود رشاشات صاعد عن ثقب بلاطة أو بئر يمر بجانبه.",
+ "gen.rule.fire.grid_square_share.title": "نسبة الأضلاع القائمة للبلاطة",
+ "gen.rule.fire.grid_square_share.desc": "أقل نسبة من محيط البلاطة تكون متعامدة مع اتجاهها الرئيسي كي تتبع شبكة الرشاشات هذا الاتجاه؛ بلاطة مدارة في الموقع، بما فيها الزوايا المشطوفة.",
  "gen.rule.fire.riser_search_step.title": "خطوة البحث عن العمود الصاعد",
  "gen.rule.fire.riser_search_step.desc": "خطوة البحث عن موضع للعمود الصاعد خالٍ من الثقوب والأبار.",
  "gen.rule.fire.riser_search_reach.title": "مدى البحث عن العمود الصاعد",

@@ -7,7 +7,7 @@
 //! standpipe with a landing valve on every storey within hose reach. Every number is a rule.
 
 use super::rules::{self, rule};
-use super::sprinkler::{bbox, coverage_by, grid_for, inside, P2, SAMPLES};
+use super::sprinkler::{bbox, coverage_by, grid_for, inside, local_columns, plate_turn, spun, P2, SAMPLES};
 use super::{svc, GProject, RoomKind};
 use crate::GColumn;
 
@@ -159,10 +159,16 @@ pub fn fire_check(p: &GProject) -> Vec<String> {
     if f.heads > 0 {
         for (k, st) in p.storeys.iter().enumerate() {
             heads_of_storey(p, k, &mut out);
-            let boxes: Vec<[f64; 4]> = st.layout.columns.iter().map(|c| column_box(c, svc::gap())).collect();
+            // a turned plate is checked in its own axes, where its grid is square
+            let turn = plate_turn(&st.layout.slab);
+            let boxes: Vec<[f64; 4]> = local_columns(&st.layout.columns, turn).iter().map(|c| column_box(c, svc::gap())).collect();
             for r in f.runs.iter().filter(|r| r.run.storey == k) {
                 for w in r.run.points.windows(2) {
-                    let (a, b) = (w[0], w[1]);
+                    let spin = |v: ddc_geom::math::V3| {
+                        let q = spun((v.0, v.1), -turn);
+                        (q.0, q.1, v.2)
+                    };
+                    let (a, b) = (spin(w[0]), spin(w[1]));
                     let crosses = |c: &[f64; 4]| {
                         a.0.min(b.0) < c[2] && a.0.max(b.0) > c[0] && a.1.min(b.1) < c[3] && a.1.max(b.1) > c[1]
                     };
@@ -204,11 +210,13 @@ fn heads_of_storey(p: &GProject, k: usize, out: &mut Vec<String>) {
     let st = &p.storeys[k];
     let ceiling = svc::ceiling(p, k);
     let heads: Vec<&crate::GFixture> = st.layout.fixtures.iter().filter(|x| x.family == HEAD).collect();
+    let turn = plate_turn(&st.layout.slab);
+    let cols = local_columns(&st.layout.columns, turn);
     for h in &heads {
         if h.z > ceiling + 1e-6 {
             out.push(format!("storey {k}: the head at {:?} hangs above the ceiling", h.at));
         }
-        if clear_of_columns(&st.layout.columns, h.at).is_none() {
+        if clear_of_columns(&cols, spun(h.at, -turn)).is_none() {
             out.push(format!("storey {k}: the head at {:?} stands against a column", h.at));
         }
     }
@@ -217,14 +225,16 @@ fn heads_of_storey(p: &GProject, k: usize, out: &mut Vec<String>) {
             continue;
         }
         let hz = hazard_of(pr.kind);
-        let hs: Vec<P2> = heads.iter().map(|h| h.at).filter(|q| inside(&gr.polygon, *q)).collect();
+        let poly: Vec<P2> = gr.polygon.iter().map(|q| spun(*q, -turn)).collect();
+        let hs: Vec<P2> = heads.iter().map(|h| spun(h.at, -turn)).filter(|q| inside(&poly, *q)).collect();
         let what = format!("storey {k} room {i} ({}, {} hazard)", svc::kind_name(pr.kind), hz.name());
         if hs.is_empty() {
             out.push(format!("{what}: no sprinkler head"));
             continue;
         }
-        let (share, gap) = coverage_sq(&gr.polygon, &hs, &hz);
+        let (share, gap) = coverage_sq(&poly, &hs, &hz);
         if let Some(at) = gap {
+            let at = spun(at, turn);
             out.push(format!("{what}: {:.1} % covered, {at:?} out of reach", share * 100.0));
         }
         let per = super::massing::ring_area(&gr.polygon) / hs.len() as f64;

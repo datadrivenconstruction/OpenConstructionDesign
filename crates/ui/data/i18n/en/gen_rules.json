@@ -395,6 +395,8 @@
  "gen.rule.fire.zone_height.desc": "Height of one pressure zone of the sprinkler riser; a pump set feeds each zone above.",
  "gen.rule.fire.riser_clear.title": "Riser clearance",
  "gen.rule.fire.riser_clear.desc": "Least clearance of a sprinkler riser from a slab hole or shaft it passes beside.",
+ "gen.rule.fire.grid_square_share.title": "Square share of a plate",
+ "gen.rule.fire.grid_square_share.desc": "Least share of a plate's outline that runs square to its main direction for the sprinkler grid to follow that direction; a plate turned on its plot, chamfered corners included.",
  "gen.rule.fire.riser_search_step.title": "Riser search step",
  "gen.rule.fire.riser_search_step.desc": "Step of the search for a riser spot clear of holes and shafts.",
  "gen.rule.fire.riser_search_reach.title": "Riser search reach",
