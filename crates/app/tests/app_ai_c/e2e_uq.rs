@@ -1370,6 +1370,28 @@ fn edit_tasks_have_reference_solutions_that_pass() {
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
+/// Reference solutions of the furnishing and building services tasks the live bench scored 0:
+/// one call each, the way the chat now offers it.
+const SERVICE_SOLUTIONS: &[(&str, &str)] = &[
+    ("sprinklers", r#"[["place_fixtures",{"title":"Sprinklers","fill":{"family":"Sprinkler Head","max_area_m2":12,"wall_clear_m":1.0}}]]"#),
+    ("kitchen", r#"[["place_fixtures",{"title":"Kitchen","furnish":{"wall":"north","families":["Sink","Refrigerator","Cooker"]}}]]"#),
+];
+
+#[test]
+fn furnish_and_mep_tasks_have_reference_solutions_that_pass() {
+    let mut bad = vec![];
+    for (id, calls) in SERVICE_SOLUTIONS {
+        let c = REAL_CASES.iter().find(|c| c.id == *id).unwrap_or_else(|| panic!("{id}: no such task"));
+        assert!(matches!(c.area, "mep" | "furnish"), "{id}");
+        match catch_unwind(AssertUnwindSafe(|| solve(c, calls))) {
+            Ok(Ok(())) => {}
+            Ok(Err(e)) => bad.push(format!("{id}: {e}")),
+            Err(e) => bad.push(format!("{id}: {}", panic_text(&e))),
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
 #[test]
 fn doors_fixture_survives_apply_undo_redo() {
     let (mut ed, _) = real_base("flat");
