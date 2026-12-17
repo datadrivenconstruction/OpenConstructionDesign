@@ -59,5 +59,7 @@
  "api.cmd.mate_connectors": "Ikki komponentni ulanish nuqtalarida birlashtirish, ikkinchisini siljitish",
  "api.cmd.suggest_connections": "Har qanday materialdagi elementlar uchun turlangan ulanishlar, oila va sabab bilan",
  "api.cmd.check_connections": "Ulanishlarning oraliq, chekka va to'qnashuv topilmalari, tuzatish maslahatlari bilan",
- "api.cmd.add_revision_cloud": "Qayta ko'rib chiqish buluti"
+ "api.cmd.add_revision_cloud": "Qayta ko'rib chiqish buluti",
+ "api.cmd.place_viewport": "Varaqdagi ko'rinishni ko'chirish, masshtabini o'zgartirish yoki markazlash",
+ "api.cmd.dimension_view": "Qirqim yoki fasadda balandlik va kenglik o'lchamlari"
 }

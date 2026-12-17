@@ -530,10 +530,13 @@ impl Model {
     /// The view of a saved section/elevation.
     pub fn draw_view_def(&self, id: i64, grids: &[GridAxis]) -> Result<PlanView, Error> {
         let mut v = self.section_view(&self.view_def(id)?, grids)?;
-        v.prims.extend(crate::annot_text::view_prims(
-            self,
-            crate::AnnoView::Section(id),
-        )?);
+        let annos = crate::annot_text::view_prims(self, crate::AnnoView::Section(id))?;
+        // a height chain drawn on the view replaces the storey chain the section makes itself
+        let own = |p: &ViewPrim| matches!(p, ViewPrim::Anno { item } if item.shape.dims_vertical() == Some(true));
+        if annos.iter().any(own) {
+            v.prims.retain(|p| !matches!(p, ViewPrim::Dim { side: Side::West, .. }));
+        }
+        v.prims.extend(annos);
         self.hide_in_drawing(crate::phases::ViewKey::Section(id), &mut v.prims)?;
         Ok(v)
     }

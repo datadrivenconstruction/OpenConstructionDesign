@@ -38,6 +38,8 @@
  "api.cmd.edit_mass": "Einer Masse einen Verlaufsschritt hinzufügen: Ziehen, Entwurf, Schale, Verrundung, Fase, Versatz oder Teilen",
  "api.cmd.mass_to_family": "Bauteilfamilie aus dem Verlauf einer Masse erstellen",
  "api.cmd.add_revision_cloud": "Revisionswolke",
+ "api.cmd.place_viewport": "Ansicht auf einem Plan verschieben, skalieren oder zentrieren",
+ "api.cmd.dimension_view": "Höhen- und Breitenmaße in Schnitt oder Ansicht",
  "api.cmd.set_view_props": "Maßstab, Detailgrad, Ansichtsbereich, ferne Begrenzung oder Vorlage einer Ansicht ändern",
  "api.cmd.join_geometry": "Die Geometrie zweier Elemente verbinden, trennen oder ausschneiden, auch mit einem Hohlkörper",
  "api.cmd.clean_outline": "Spitzen aus dem Umriss einer Decke, Unterdecke oder eines Schachts entfernen",

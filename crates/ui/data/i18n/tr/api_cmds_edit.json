@@ -59,5 +59,7 @@
  "api.cmd.mate_connectors": "İki bileşeni bağlantı noktalarından birleştir; ikincisini taşı",
  "api.cmd.suggest_connections": "Her malzemeden elemanlar için tipli bağlantılar; aile ve gerekçesiyle",
  "api.cmd.check_connections": "Bağlantıların aralık, kenar ve çakışma bulguları; düzeltme ipuçlarıyla",
- "api.cmd.add_revision_cloud": "Revizyon bulutu"
+ "api.cmd.add_revision_cloud": "Revizyon bulutu",
+ "api.cmd.place_viewport": "Paftadaki bir görünüşü taşı, ölçeklendir veya ortala",
+ "api.cmd.dimension_view": "Kesit veya görünüşte yükseklik ve genişlik ölçüleri"
 }

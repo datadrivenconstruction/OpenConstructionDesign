@@ -59,5 +59,7 @@
  "api.cmd.mate_connectors": "Pagdugtungin ang dalawang component sa kanilang connector, ililipat ang pangalawa",
  "api.cmd.suggest_connections": "Mga typed na koneksyon para sa miyembro ng anumang materyal, kasama ang family at dahilan",
  "api.cmd.check_connections": "Mga resulta ng spacing, gilid at banggaan ng mga koneksyon, kasama ang mga mungkahing ayos",
- "api.cmd.add_revision_cloud": "Revision cloud"
+ "api.cmd.add_revision_cloud": "Revision cloud",
+ "api.cmd.place_viewport": "Ilipat, baguhin ang iskala o igitna ang isang view sa sheet",
+ "api.cmd.dimension_view": "Mga sukat ng taas at lapad sa seksiyon o elebasyon"
 }

@@ -59,5 +59,7 @@
  "api.cmd.mate_connectors": "اتصال دو جزء در اتصال‌دهنده‌هایشان و جابه‌جایی جزء دوم",
  "api.cmd.suggest_connections": "اتصال‌های تایپ‌شده برای اعضای هر مصالحی، با خانواده و دلیل",
  "api.cmd.check_connections": "یافته‌های فاصله، لبه و برخورد اتصال‌ها، با راهنمای اصلاح",
- "api.cmd.add_revision_cloud": "ابر بازبینی"
+ "api.cmd.add_revision_cloud": "ابر بازبینی",
+ "api.cmd.place_viewport": "جابجایی، تغییر مقیاس یا وسط‌چین کردن یک نما روی شیت",
+ "api.cmd.dimension_view": "اندازه‌های ارتفاع و عرض در برش یا نما"
 }

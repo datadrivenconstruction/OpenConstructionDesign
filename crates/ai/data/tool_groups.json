@@ -59,6 +59,8 @@
      "tools": ["save_view3d"]},
     {"name": "detail", "on_demand": true, "about": "an attached drawing's lines drawn as detail lines in a plan",
      "tools": ["underlay_detail"]},
+    {"name": "sheet_layout", "on_demand": true, "about": "move, rescale or centre a view on a sheet; height and width dimensions of sections",
+     "tools": ["place_viewport", "dimension_view"]},
     {"name": "groups", "on_demand": true, "about": "element groups: create, place, ungroup, members, delete",
      "tools": ["list_groups", "edit_groups"]},
     {"name": "links", "on_demand": true, "about": "outline edges of floors, roofs, ceilings, shafts that follow walls",

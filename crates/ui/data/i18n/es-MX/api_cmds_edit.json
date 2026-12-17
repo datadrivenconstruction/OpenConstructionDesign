@@ -41,5 +41,7 @@
  "api.cmd.edit_groups": "Crear, colocar, desagrupar, cambiar o eliminar grupos de elementos",
  "api.cmd.edit_boundary_links": "Hacer que los bordes del contorno de losas, cubiertas, techos o patinillos sigan muros, o liberarlos",
  "api.cmd.tag_elements": "Etiquetar elementos o numerar en orden marcas de puertas, ventanas y locales",
- "api.cmd.replace_text": "Buscar y reemplazar texto en el modelo"
+ "api.cmd.replace_text": "Buscar y reemplazar texto en el modelo",
+ "api.cmd.place_viewport": "Mover, reescalar o centrar una vista en una lámina",
+ "api.cmd.dimension_view": "Cotas de altura y ancho en un corte o fachada"
 }

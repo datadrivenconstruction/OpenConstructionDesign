@@ -59,5 +59,7 @@
  "api.cmd.mate_connectors": "Koble to komponenter i tilkoblingspunktene deres, og flytt den andre",
  "api.cmd.suggest_connections": "Typede forbindelser for elementer av alle materialer, med familie og begrunnelse",
  "api.cmd.check_connections": "Avstand-, kant- og kollisjonsfunn for forbindelser, med løsningsforslag",
- "api.cmd.add_revision_cloud": "Revisjonssky"
+ "api.cmd.add_revision_cloud": "Revisjonssky",
+ "api.cmd.place_viewport": "Flytt, skaler eller sentrer en visning på et ark",
+ "api.cmd.dimension_view": "Høyde- og breddemål på et snitt eller en fasade"
 }

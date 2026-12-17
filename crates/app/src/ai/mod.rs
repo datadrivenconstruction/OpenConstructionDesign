@@ -15,6 +15,7 @@ pub mod attach;
 pub mod build_tools;
 pub mod deliver_tool;
 pub mod dset_tool;
+pub mod sheet_tools;
 pub mod eval;
 pub mod exec;
 pub mod fam_find;

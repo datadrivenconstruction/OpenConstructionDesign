@@ -59,5 +59,7 @@
  "api.cmd.mate_connectors": "Twee componenten aan hun connectoren verbinden, de tweede verplaatsen",
  "api.cmd.suggest_connections": "Getypte verbindingen voor onderdelen van elk materiaal, met de familie en de reden",
  "api.cmd.check_connections": "Afstand-, rand- en botsingsbevindingen van verbindingen, met oplossingstips",
- "api.cmd.add_revision_cloud": "Revisiewolk"
+ "api.cmd.add_revision_cloud": "Revisiewolk",
+ "api.cmd.place_viewport": "Een aanzicht op een blad verplaatsen, herschalen of centreren",
+ "api.cmd.dimension_view": "Hoogte- en breedtematen op een doorsnede of gevelaanzicht"
 }

@@ -1252,3 +1252,66 @@ fn an_old_file_is_seeded_once() {
     drop(m);
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn a_dimension_chain_prints_each_span_in_millimetres_and_survives_a_reload() {
+    let (mut m, _) = room_6x4(&[("Brick", 0.2)]);
+    let sec = m
+        .add_view_def(&SectionSpec {
+            kind: ViewKind::Section,
+            name: "1-1".into(),
+            a: (3.0, -1.0),
+            b: (3.0, 5.0),
+            depth: 10.0,
+            far_clip: false,
+        })
+        .unwrap();
+    let up = AnnoShape::Dims { pts: vec![(0.0, 0.0), (0.0, 3.0), (0.0, 6.3)], at: (-1.0, 0.0) };
+    let across = AnnoShape::Dims { pts: vec![(0.0, 0.0), (7.2, 0.0)], at: (0.0, -1.0) };
+    assert_eq!((up.dims_vertical(), across.dims_vertical()), (Some(true), Some(false)));
+    let a = m.add_anno(AnnoView::Section(sec), &up, None, None).unwrap();
+    m.add_anno(AnnoView::Section(sec), &across, None, None).unwrap();
+    let got = m.anno(a).unwrap();
+    assert_eq!(got.shape, up, "read back as written");
+    let s = strokes(&got, 100.0);
+    assert_eq!(texts(&s), vec!["3000", "3300"]);
+    // three extension lines, three ticks, the dimension line
+    assert_eq!(lines(&s), 7);
+    // vertical labels read from the right, left of the line
+    assert!(s.iter().all(|x| !matches!(x, AnnoStroke::Text { rot_deg, pos, .. } if (*rot_deg - 90.0).abs() > 1e-9 || pos.0 > -1.0)));
+    let s = strokes(&m.annos(AnnoView::Section(sec)).unwrap().into_iter().find(|x| x.id != a).unwrap(), 100.0);
+    assert_eq!(texts(&s), vec!["7200"]);
+    for bad in [
+        AnnoShape::Dims { pts: vec![(0.0, 0.0)], at: (1.0, 1.0) },
+        AnnoShape::Dims { pts: vec![(1.0, 1.0), (1.0, 1.0)], at: (0.0, 0.0) },
+        AnnoShape::Dims { pts: vec![], at: (0.0, 0.0) },
+    ] {
+        assert!(m.add_anno(AnnoView::Section(sec), &bad, None, None).is_err(), "{bad:?}");
+    }
+}
+
+#[test]
+fn a_height_chain_on_a_section_replaces_its_own_storey_chain() {
+    let (mut m, _) = room_6x4(&[("Brick", 0.2)]);
+    m.add_level("Roof", 3.0).unwrap();
+    let sec = m
+        .add_view_def(&SectionSpec {
+            kind: ViewKind::Section,
+            name: "1-1".into(),
+            a: (3.0, -1.0),
+            b: (3.0, 5.0),
+            depth: 10.0,
+            far_clip: false,
+        })
+        .unwrap();
+    let west = |m: &Model| {
+        m.draw_view_def(sec, &[]).unwrap().count(|p| matches!(p, crate::ViewPrim::Dim { side: crate::Side::West, .. }))
+    };
+    assert!(west(&m) >= 1, "the section's own storey chain");
+    let across = AnnoShape::Dims { pts: vec![(0.0, 0.0), (6.0, 0.0)], at: (0.0, -1.0) };
+    m.add_anno(AnnoView::Section(sec), &across, None, None).unwrap();
+    assert!(west(&m) >= 1, "a width chain keeps it");
+    let up = AnnoShape::Dims { pts: vec![(0.0, 0.0), (0.0, 3.0)], at: (-1.0, 0.0) };
+    m.add_anno(AnnoView::Section(sec), &up, None, None).unwrap();
+    assert_eq!(west(&m), 0, "a height chain takes its place");
+}

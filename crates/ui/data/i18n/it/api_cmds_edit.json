@@ -59,5 +59,7 @@
  "api.cmd.mate_connectors": "Unisci due componenti nei loro connettori, spostando il secondo",
  "api.cmd.suggest_connections": "Collegamenti tipizzati per membri di qualsiasi materiale, con famiglia e motivo",
  "api.cmd.check_connections": "Risultati di spaziatura, bordo e interferenza dei collegamenti, con suggerimenti di correzione",
- "api.cmd.add_revision_cloud": "Nuvola di revisione"
+ "api.cmd.add_revision_cloud": "Nuvola di revisione",
+ "api.cmd.place_viewport": "Sposta, riscala o centra una vista su una tavola",
+ "api.cmd.dimension_view": "Quote di altezza e larghezza su una sezione o un prospetto"
 }

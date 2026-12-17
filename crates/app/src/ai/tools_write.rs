@@ -116,6 +116,8 @@ pub const HANDLERS: [(&str, Handler); 97] = [
     ("source_reimport", super::merge_tool::source_reimport),
     ("load_requirements", load_requirements),
     ("create_drawing_set", super::dset_tool::create_drawing_set),
+    ("place_viewport", super::sheet_tools::place_viewport),
+    ("dimension_view", super::sheet_tools::dimension_view),
     ("stamp_template", super::dset_tool::stamp_template),
     ("deliver_project", super::deliver_tool::deliver_project),
 ];
