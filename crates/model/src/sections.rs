@@ -337,6 +337,15 @@ impl Model {
 
     /// Full plan extent: the outlines of all scene solids (wall thickness, arcs, slabs, mullions).
     pub fn plan_bbox(&self) -> Result<Option<[f64; 4]>, Error> {
+        self.plan_bbox_but(&std::collections::HashSet::new())
+    }
+
+    /// [`Model::plan_bbox`] of the building: without its site elements ([`Model::site_elements`]).
+    pub fn building_bbox(&self) -> Result<Option<[f64; 4]>, Error> {
+        self.plan_bbox_but(&self.site_elements()?)
+    }
+
+    fn plan_bbox_but(&self, site: &std::collections::HashSet<(&'static str, i64)>) -> Result<Option<[f64; 4]>, Error> {
         let sc = self.scene()?;
         let mut bb = [
             f64::INFINITY,
@@ -362,8 +371,19 @@ impl Model {
                 _ => None,
             })
         })?;
-        if let Some(e) = ext {
+        if let Some(e) = ext.filter(|_| !site.iter().any(|k| k.0 == "solid")) {
             bb = [bb[0].min(e[0]), bb[1].min(e[1]), bb[2].max(e[2]), bb[3].max(e[3])];
+        } else if ext.is_some() {
+            let mut st = self.db.prepare(
+                "SELECT q.solid, q.x0, q.y0, q.x1, q.y1 FROM solid_qty q JOIN solid s ON s.id = q.solid WHERE s.void = 0",
+            )?;
+            let rows = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, [r.get::<_, f64>(1)?, r.get::<_, f64>(2)?, r.get::<_, f64>(3)?, r.get::<_, f64>(4)?])))?;
+            for row in rows {
+                let (id, e): (i64, [f64; 4]) = row?;
+                if !site.contains(&("solid", id)) {
+                    bb = [bb[0].min(e[0]), bb[1].min(e[1]), bb[2].max(e[2]), bb[3].max(e[3])];
+                }
+            }
         }
         Ok(bb[0].is_finite().then_some(bb))
     }
@@ -681,6 +701,12 @@ impl Model {
                 bbox: [0.0; 4],
             });
         }
+        // the level lines and the storey chain span the building, not the site about it
+        let site = self.site_elements()?;
+        let bb = match site.is_empty() {
+            true => bb,
+            false => building_extent(&prims, &site).unwrap_or(bb),
+        };
         // Levels: a line across the full view width with a 1 m extension; the storey-height chain on the left.
         let ext = 1.0;
         for (name, z) in &sc.levels {
@@ -740,6 +766,39 @@ impl Model {
         }
         Ok(PlanView { prims, bbox: bb })
     }
+}
+
+/// Extent of the element lines and cuts of a view but those of `site` elements (and toposolids);
+/// None when the view shows no site element, so its extent stays as it was.
+fn building_extent(prims: &[ViewPrim], site: &std::collections::HashSet<(&'static str, i64)>) -> Option<[f64; 4]> {
+    let is_site = |p: &ViewPrim| match p {
+        ViewPrim::Edge { table, element, .. } | ViewPrim::SectionCut { table, element, .. } => {
+            *table == "toposolid" || site.contains(&(*table, *element))
+        }
+        _ => false,
+    };
+    if !prims.iter().any(is_site) {
+        return None;
+    }
+    let mut bb = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
+    let mut add = |p: (f64, f64)| bb = [bb[0].min(p.0), bb[1].min(p.1), bb[2].max(p.0), bb[3].max(p.1)];
+    for p in prims {
+        match p {
+            ViewPrim::Edge { table, element, .. } | ViewPrim::SectionCut { table, element, .. }
+                if *table == "toposolid" || site.contains(&(*table, *element)) => {}
+            ViewPrim::SectionCut { rings, .. } => rings.iter().for_each(|&q| add(q)),
+            ViewPrim::Cut { ring, .. } => ring.iter().for_each(|&q| add(q)),
+            ViewPrim::Edge { a, b, .. }
+            | ViewPrim::WindowLine { a, b, .. }
+            | ViewPrim::CurtainLine { a, b, .. }
+            | ViewPrim::DoorLeaf { a, b, .. } => {
+                add(*a);
+                add(*b);
+            }
+            _ => {}
+        }
+    }
+    (bb[0].is_finite() && bb[2] > bb[0] && bb[3] > bb[1]).then_some(bb)
 }
 
 /// Section outlines: outer ones (counter-clockwise) with their holes.
