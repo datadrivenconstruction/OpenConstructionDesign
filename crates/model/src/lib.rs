@@ -352,7 +352,7 @@ pub use ai_plan::{
     fnv1a, fnv1a_more, is_memory_copy, unname_cell, CellDiff, CopyStore, DiffScan, MaterialQty, MemCopies, ModelDiff,
     PlanCopies, Rescued, RowDiff, RowKind, FNV1A_SEED, PLAN_IGNORED, RESCUED_PREFIX,
 };
-pub use ai_plan::rescue_drafts;
+pub use ai_plan::{forget_rescued, rescue_drafts, rescue_drafts_aged, rescued_leftovers, RESCUE_MIN_AGE};
 pub use analytical::{
     AnIssue, AnMember, AnPanel, AnSection, AnSupport, Analytical, AnalyticalAdj, ADJ_KINDS,
 };

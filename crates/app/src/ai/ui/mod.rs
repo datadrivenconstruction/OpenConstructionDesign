@@ -905,7 +905,7 @@ impl PanelUi {
             let started = crate::jobs::spawn_guarded(
                 "ai-rescue-draft",
                 move || {
-                    let _ = tx.send(crate::ai::draft_keep::rescue(std::path::Path::new(&p)));
+                    let _ = tx.send(crate::ai::draft_keep::rescue_aged(std::path::Path::new(&p), ddc_model::RESCUE_MIN_AGE));
                 },
                 move |e| {
                     let _ = failed.send(Err(e));
