@@ -118,6 +118,7 @@ impl DsetDialog {
             stamp: self.stamp_choice(),
             pens: self.pens.clone(),
             pen_set: None,
+            empty_levels: false,
         }
     }
 
