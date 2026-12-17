@@ -482,7 +482,14 @@ impl Live {
         let guard = ddc_ai::EgressGuard { local_only: false, consented_host: host };
         let inner = ddc_ai::build_provider(&self.profile, Some(ddc_ai::Secret::new(self.key.clone())), guard)
             .unwrap_or_else(|e| panic!("the live provider: {e:?}"));
-        Arc::new(Recorder { inner, seen: Mutex::new(vec![]), tokens: Mutex::new(Tokens::default()), calls: Mutex::new(vec![]), last: Mutex::new(Default::default()) })
+        Arc::new(Recorder {
+            inner,
+            seen: Mutex::new(vec![]),
+            tokens: Mutex::new(Tokens::default()),
+            calls: Mutex::new(vec![]),
+            last: Mutex::new(Default::default()),
+            prices: self.prices,
+        })
     }
 }
 
@@ -495,14 +502,36 @@ struct Recorder {
     calls: Mutex<Vec<[u64; 4]>>,
     /// Text and finish reason of the last reply, for UQ_TRACE.
     last: Mutex<(String, String)>,
+    prices: Option<[f64; 3]>,
+}
+
+/// Dollars spent by every live call so far, in millionths: `UQ_CAP` is checked against it after
+/// each call, so one long turn cannot run past the cap.
+static SPENT_MICRO: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+fn cap_dollars() -> f64 {
+    std::env::var("UQ_CAP").ok().and_then(|v| v.parse().ok()).unwrap_or(f64::INFINITY)
+}
+
+fn call_cost(prices: Option<[f64; 3]>, u: [u64; 4]) -> f64 {
+    let Some([pi, po, read]) = prices else { return 0.0 };
+    let plain = u[0].saturating_sub(u[1] + u[2]) as f64;
+    ((plain + u[1] as f64 * read + u[2] as f64 * 1.25) * pi + u[3] as f64 * po) / 1e6
+}
+
+fn spent_dollars() -> f64 {
+    SPENT_MICRO.load(std::sync::atomic::Ordering::Relaxed) as f64 / 1e6
 }
 
 impl Provider for Recorder {
     fn stream(&self, req: &ChatRequest<'_>, sink: &mut dyn FnMut(StreamEvent) -> Flow) -> Result<(), ProviderError> {
+        if spent_dollars() >= cap_dollars() {
+            return Err(ProviderError::Blocked(format!("UQ_CAP ${:.2} reached", cap_dollars())));
+        }
         self.seen.lock().unwrap().push(req.messages.to_vec());
         self.tokens.lock().unwrap().requests += 1;
         *self.last.lock().unwrap() = Default::default();
-        self.inner.stream(req, &mut |e| {
+        let r = self.inner.stream(req, &mut |e| {
             match &e {
                 StreamEvent::TextDelta(t) => self.last.lock().unwrap().0.push_str(t),
                 StreamEvent::Finish(f) => self.last.lock().unwrap().1 = format!("{f:?}"),
@@ -514,10 +543,17 @@ impl Provider for Recorder {
                 t.cache_read += u.cache_read_tokens;
                 t.cache_write += u.cache_write_tokens;
                 t.output += u.output_tokens;
-                self.calls.lock().unwrap().push([u.input_tokens, u.cache_read_tokens, u.cache_write_tokens, u.output_tokens]);
+                let one = [u.input_tokens, u.cache_read_tokens, u.cache_write_tokens, u.output_tokens];
+                self.calls.lock().unwrap().push(one);
+                let micro = (call_cost(self.prices, one) * 1e6) as u64;
+                SPENT_MICRO.fetch_add(micro, std::sync::atomic::Ordering::Relaxed);
             }
             sink(e)
-        })
+        });
+        if let Err(e) = &r {
+            eprintln!("UQ provider error: {e}");
+        }
+        r
     }
 
     fn list_models(&self) -> Result<Vec<String>, ProviderError> {
@@ -604,7 +640,10 @@ fn save_trace(case: &str, reqs: &[Vec<Message>]) {
     }
 }
 
-const LIVE_WAIT: Duration = Duration::from_secs(600);
+/// How long a live turn may run: `UQ_WAIT` seconds, else ten minutes.
+fn live_wait() -> Duration {
+    Duration::from_secs(std::env::var("UQ_WAIT").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(600))
+}
 
 /// One live turn on `c.prompt`; the tool results and the tokens it took.
 fn run_live(ed: &mut Editor, c: &Case, live: &Live) -> (UiSession, Vec<(String, bool)>, Tokens) {
@@ -618,7 +657,7 @@ fn run_live(ed: &mut Editor, c: &Case, live: &Live) -> (UiSession, Vec<(String, 
     assert!(s.wait_idle(ed, WAIT), "the session did not open");
     let view = view_of(ed);
     s.send_turn(ed, c.prompt.to_string(), view, Mode::Propose).unwrap();
-    let idle = s.wait_idle(ed, LIVE_WAIT);
+    let idle = s.wait_idle(ed, live_wait());
     let results = results_in(&rec.seen.lock().unwrap());
     let mut tokens = *rec.tokens.lock().unwrap();
     tokens.args = Some(Box::leak(args_by_tool(&rec.seen.lock().unwrap()).into_boxed_slice()));
@@ -1203,7 +1242,7 @@ fn real_bench(live: &Live, at: u64, rev: &str) {
     // tasks with every check passed, per area: the success rate the bench publishes
     let mut solved: BTreeMap<&str, (usize, usize)> = BTreeMap::new();
     let mut runs = vec![];
-    let cap: f64 = std::env::var("UQ_CAP").ok().and_then(|v| v.parse().ok()).unwrap_or(f64::INFINITY);
+    let cap = cap_dollars();
     let mut dropped = vec![];
     for c in REAL_CASES.iter().filter(|c| only.is_empty() || only.iter().any(|o| o == c.id)) {
         let spent = live.cost(sum.input, sum.cache_read, sum.cache_write, sum.output);
