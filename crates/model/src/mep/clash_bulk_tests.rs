@@ -216,19 +216,17 @@ fn a_tower_slice_opens_two_thousand_crossings_as_one_step_and_clears_pipes_off_d
 }
 
 #[test]
-fn names_that_do_not_exist_or_mix_kinds_are_refused_with_the_choices() {
-    let (mut m, _) = tower_slice();
+fn names_that_do_not_exist_or_do_not_fit_are_refused_with_the_choices() {
+    let (m, _) = tower_slice();
     let e = m.clash_group_named("XX", None, Some("W100"), None).unwrap_err().to_string();
     assert!(e.contains("no system named XX") && e.contains("CW") && e.contains("SA"), "{e}");
     let e = m.clash_group_named("CW", None, Some("W999"), None).unwrap_err().to_string();
     assert!(e.contains("W100") && e.contains("S300"), "{e}");
     assert!(m.clash_group_named("CW", None, None, None).is_err());
     assert!(m.clash_group_named("CW", None, Some("W100"), Some("SA")).is_err());
-    let cw: i64 = m.sql().query_row("SELECT id FROM mep_system WHERE name='CW'", [], |r| r.get(0)).unwrap();
-    let l: i64 = m.sql().query_row("SELECT MIN(id) FROM level", [], |r| r.get(0)).unwrap();
-    run(&mut m, cw, l, rect(Domain::Duct, 0.2, 0.2), vec![(0.0, 0.0, 1.0), (1.0, 0.0, 1.0)]);
-    let e = m.clash_group_named("CW", None, Some("W100"), None).unwrap_err().to_string();
-    assert!(e.contains("give category"), "{e}");
+    // a system carries one kind of run; a wrong category is named with the right one
+    let e = m.clash_group_named("CW", Some("duct"), Some("W100"), None).unwrap_err().to_string();
+    assert!(e.contains("no duct runs") && e.contains("pipe"), "{e}");
     let k = m.clash_group_named("CW", Some("pipe"), Some("S300"), None).unwrap();
     assert_eq!(k.b.cat, "slab");
 }
