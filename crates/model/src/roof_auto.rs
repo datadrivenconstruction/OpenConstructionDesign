@@ -514,9 +514,14 @@ fn profile(c: &Cand, roofs: &[&Ctx], core: bool, rl: &Rules, caps: &[(f64, f64, 
     if len < EPS {
         return None;
     }
+    // a roof whose underside stays at or below the wall's base all along it (a lower annex roof
+    // against an upper storey) stands beside the wall, not over it
+    let over = |s: &[[f64; 4]]| s.iter().any(|s| s[1].max(s[3]) > c.base + rl.min_height.max(EPS) + EPS);
     let segs: Vec<(i64, [f64; 4])> = roofs
         .iter()
-        .flat_map(|r| segments(r, c, core).into_iter().map(|s| (r.id, s)))
+        .map(|r| (r.id, segments(r, c, core)))
+        .filter(|(_, s)| over(s))
+        .flat_map(|(id, s)| s.into_iter().map(move |s| (id, s)))
         .collect();
     if segs.is_empty() {
         return None;
