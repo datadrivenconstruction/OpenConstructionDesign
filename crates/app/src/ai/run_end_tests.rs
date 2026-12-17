@@ -545,3 +545,26 @@ fn a_provider_error_mid_turn_keeps_its_reason_in_the_log() {
     assert_eq!(reason.status, "failed");
     assert!(reason.text.as_deref().is_some_and(|t| t.contains("400") && t.contains(why)), "{reason:?}");
 }
+
+/// #73: a read call with a wrong argument (run_checks rule "room") is refused as invalid_args;
+/// the model reads why, goes on with other calls and answers; the turn neither fails nor stops.
+#[test]
+fn a_wrong_rule_in_run_checks_is_answered_and_the_turn_goes_on() {
+    let mut ed = editor();
+    let (q, p) = req(
+        "check the rooms, then draw the sheets",
+        vec![
+            call("run_checks", json!({"rules": ["room"]})),
+            call("get_context", json!({})),
+            say("Checked; the rule is called otherwise."),
+        ],
+    );
+    let r = run_with(&mut ed, &q, Extras::default());
+    assert_eq!((r.failed.as_deref(), r.limit), (None, None), "{r:?}");
+    assert_eq!(p.remaining(), 0, "every scripted step was asked for");
+    let sent = format!("{:?}", p.requests()[1].messages);
+    assert!(sent.contains("invalid_args") && sent.contains("room"), "{sent}");
+    assert!(r.answer.contains("Checked"), "{}", r.answer);
+    let log = ed.model.audit_list(0, 1000).unwrap();
+    assert!(log.iter().any(|(_, _, e)| e.event == "turn" && e.status == "ok"), "{log:?}");
+}
