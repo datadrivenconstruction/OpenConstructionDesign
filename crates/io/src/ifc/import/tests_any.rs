@@ -3058,3 +3058,20 @@ fn bounded_accepts_ordinary_values_and_rejects_the_rest() {
     assert_eq!(bounded(1e9 + 1.0), Err("coordinate out of range"));
     assert_eq!(bounded(-1e300), Err("coordinate out of range"));
 }
+
+/// A millimetre file with a site at northing 5.5e6 m = 5.5e9 mm is valid: the limit is in metres.
+#[test]
+fn millimetre_file_with_a_far_site_imports_fully() {
+    let mut b = B::new();
+    let pr = b.rect([2500.0, 0.0], 5000.0, 300.0);
+    let pos = b.axis3([0.0; 3], None, None);
+    let x = b.extrude(pr, pos, 3000.0);
+    b.body("IFCWALL", "far", [5.5e9, 5.5e9, 0.0], &[x], ",$,$");
+    let src = b
+        .finish("IFC4")
+        .replace("IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.)", "IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.)");
+    let p = plan_of(&src);
+    assert_eq!(p.walls.len(), 1, "{:?}", p.report);
+    assert!((p.walls[0].a.0 - 5.5e6).abs() < 1.0 && (p.walls[0].a.1 - 5.5e6).abs() < 1.0);
+    assert!((p.walls[0].height - 3.0).abs() < 1e-9);
+}
