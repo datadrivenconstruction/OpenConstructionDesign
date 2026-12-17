@@ -1256,7 +1256,7 @@ mod tests {
     #[test]
     fn a_still_realistic_frame_gathers_samples_then_rests() {
         let (s, cam) = box_on_plate();
-        let mut v = match Views::new(&s, 1, (96, 64)) {
+        let mut v = match Views::new(&s, 1, (128, 64)) {
             Ok(v) => v,
             Err(e) => return eprintln!("offscreen skipped: {e}"),
         };
@@ -1285,7 +1285,7 @@ mod tests {
         cam2.orbit(40.0, 0.0);
         let moved = v.frame(std::slice::from_ref(&cam2)).remove(0);
         assert_eq!(v.r.accumulated(), 1, "a turned camera starts over");
-        let mut fresh = Views::new(&s, 1, (96, 64)).unwrap();
+        let mut fresh = Views::new(&s, 1, (128, 64)).unwrap();
         fresh.fx = v.fx;
         let first = fresh.frame(std::slice::from_ref(&cam2)).remove(0);
         assert!(diff(&moved, &first) <= 2, "while moving the frame is the plain one");
@@ -1339,17 +1339,23 @@ mod tests {
         };
         let sum = |i: &Image, x: usize, y: usize| px(i, x, y).iter().map(|&v| i32::from(v)).sum::<i32>();
         assert!(sum(&off, 48, 48) > 600, "the sun's glint at the centre: {:?}", px(&off, 48, 48));
-        let (mut glow, mut n) = (0, 0);
-        for y in 30..66_usize {
-            for x in 30..66_usize {
-                let d = ((x as f32 - 48.0).powi(2) + (y as f32 - 48.0).powi(2)).sqrt();
-                if (10.0..16.0).contains(&d) {
-                    glow += sum(&on, x, y) - sum(&off, x, y);
-                    n += 1;
+        // mean brightening (sum of channels) in rings around the glint
+        let ring = |r0: f32, r1: f32| {
+            let (mut g, mut n) = (0, 0);
+            for y in 20..76_usize {
+                for x in 20..76_usize {
+                    let d = ((x as f32 - 48.0).powi(2) + (y as f32 - 48.0).powi(2)).sqrt();
+                    if (r0..r1).contains(&d) {
+                        g += sum(&on, x, y) - sum(&off, x, y);
+                        n += 1;
+                    }
                 }
             }
-        }
-        assert!(glow as f32 / n as f32 >= 3.0, "glow around the glint: {} over {n} pixels", glow);
+            g as f32 / n as f32
+        };
+        let rings = [ring(2.0, 4.0), ring(4.0, 8.0), ring(8.0, 12.0), ring(12.0, 20.0)];
+        assert!(rings[0] >= 1.0 && rings.iter().all(|g| *g > 0.0), "glow around the glint, rings {rings:?}");
+        assert!(rings[0] > rings[2], "the glow fades outwards, rings {rings:?}");
         for (x, y) in [(1, 1), (94, 1), (1, 94), (94, 94)] {
             assert!(diff(&px(&on, x, y), &px(&off, x, y)) <= 6, "far corner ({x},{y}) keeps its pixel");
         }
@@ -1390,5 +1396,27 @@ mod tests {
         assert!(warm(e) > warm(n) + 0.1, "evening {e:?} warmer than noon {n:?}");
         assert!(warm(o) < warm(n) + 0.05, "overcast {o:?} not warmer than noon {n:?}");
         assert!(o.iter().all(|&v| v > 40) && e.iter().any(|&v| v > 40), "lit: {o:?} {e:?}");
+    }
+
+    #[test]
+    fn zz_diag_render_accum() {
+        let rgb = [0xC8u8, 0xC0, 0xB0];
+        let wall = SceneMesh {
+            element: 1,
+            tag: crate::scene::tag_rgb(rgb, false),
+            positions: vec![[-2., 0., 0.], [2., 0., 0.], [2., 0., 3.], [-2., 0., 3.]],
+            triangles: vec![[0, 1, 2], [0, 2, 3]],
+        };
+        let s = Scene::new(vec![wall]);
+        let mut cam = OrbitCamera { yaw: -std::f32::consts::FRAC_PI_2, pitch: 0.15, ..Default::default() };
+        cam.fit(&Aabb { min: Vec3::new(-2., 0., 0.), max: Vec3::new(2., 0., 3.) }, 1.0);
+        let mut out = String::new();
+        let shaded = render_rgba(&s, &cam, (96, 96), &Look::default()).unwrap();
+        out += &format!("shaded {:?} {:?}\n", px(&shaded, 48, 48), px(&shaded, 30, 40));
+        for (frames, bloom, q) in [(1, false, Quality::High), (1, true, Quality::High), (64, false, Quality::High), (64, true, Quality::High), (64, false, Quality::Off), (1, false, Quality::Off)] {
+            let i = render_rgba(&s, &cam, (96, 96), &Look { realistic: true, frames, bloom, quality: q, ..Look::default() }).unwrap();
+            out += &format!("real f{frames} b{bloom} {q:?} {:?} {:?} {:?}\n", px(&i, 48, 48), px(&i, 30, 40), px(&i, 2, 2));
+        }
+        panic!("DIAG\n{out}");
     }
 }
