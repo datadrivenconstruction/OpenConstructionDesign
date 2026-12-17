@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, HashSet};
 use std::ops::Range;
 
 use ddc_model::{
-    DsetPlan, DsetRef, DsetSchedule, DsetSheet, DsetViewport, GridAxis, Model, PlanView,
+    DsetPlan, DsetRef, DsetSchedule, DsetSheet, DsetViewport, GridAxis, LineClass, Model, PlanView,
     SectionSpec, SheetDef, ViewKey, ViewKind, ViewPrim, ViewRef, ViewportDef, COMPASS, DEFAULT_CUT,
     DSET_LEVELS, DSET_SET, MarkPrefix,
 };
@@ -66,6 +66,9 @@ pub struct DsetOptions {
     pub pens: String,
     /// A pen set saved before the sheets are drawn, replacing one of its name; `pens` names it.
     pub pen_set: Option<super::PenSet>,
+    /// Also plans of levels with no building element of their own: only the site, or what
+    /// other levels show through.
+    pub empty_levels: bool,
 }
 
 impl Default for DsetOptions {
@@ -81,6 +84,7 @@ impl Default for DsetOptions {
             stamp: BTreeMap::new(),
             pens: String::new(),
             pen_set: None,
+            empty_levels: false,
         }
     }
 }
@@ -89,10 +93,10 @@ impl Default for DsetOptions {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Planned {
     pub plan: DsetPlan,
-    /// Scale denominator of the floor plans.
+    /// Scale denominator of the floor plans: the coarsest; a plan that fits finer has its own.
     pub plan_scale: f64,
     /// Scale denominator of sections and elevations: the plans' or coarser, so a tall
-    /// building does not push its plans to a coarse scale.
+    /// building does not push its plans to a coarse scale; the coarsest of them, as above.
     pub view_scale: f64,
     pub paper: String,
     pub warnings: Vec<String>,
@@ -678,7 +682,7 @@ fn view_bounds(m: &Model) -> Result<Option<([f64; 4], [f64; 4])>, SheetError> {
             return Ok(Some((all, all)));
         }
     }
-    let (plans, bb, body) = level_plans(m, &site)?;
+    let (plans, bb, body) = level_plans(m, &site, false)?;
     Ok((!plans.is_empty()).then_some((bb, body)))
 }
 
@@ -873,7 +877,7 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
     let pens = layout_pens(m, opt)?;
     let grids = m.grid_axes(None).map_err(me)?;
     let site = m.site_elements().map_err(me)?;
-    let (plans, bb, body) = level_plans(m, &site)?;
+    let (plans, bb, body) = level_plans(m, &site, opt.empty_levels)?;
     if plans.is_empty() {
         return Err(SheetError(text("dset.err.empty")));
     }
@@ -915,17 +919,23 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
         }
     };
     let reg = Region::of(&opt.standard, &fit.paper)?;
-    let mut view_sheets = plan_sheets(&plan_items, fit.plan_scale, &reg, opt, pens.as_ref(), ctx)?;
+    // each view at the finest scale it fits the paper at alone, never coarser than the set's
+    let finest = opt.scale.unwrap_or(SCALES[0]);
+    let own = |items: &[&Item], cap: f64| own_scales(items, finest, cap, &reg, &opt.standard, pens.as_ref(), ctx);
+    let plan_scales = own(&plan_refs[..], fit.plan_scale)?;
+    let sec_scales = own(&sec_items.iter().collect::<Vec<_>>()[..], fit.view_scale)?;
+    let elev_scales = own(&elev_items.iter().collect::<Vec<_>>()[..], fit.view_scale)?;
+    let mut view_sheets = plan_sheets(&plan_items, &plan_scales, &reg, opt, pens.as_ref(), ctx)?;
     let names: Vec<&str> = secs.iter().map(|s| s.name.as_str()).collect();
-    let (vs, std) = (fit.view_scale, &opt.standard);
+    let std = &opt.standard;
     view_sheets.extend(packed_sheets(
-        &sec_items, "sections", &names, vs, &reg, std, pens.as_ref(), ctx,
+        &sec_items, "sections", &names, &sec_scales, &reg, std, pens.as_ref(), ctx,
     )?);
     view_sheets.extend(packed_sheets(
         &elev_items,
         "elevations",
         &[],
-        vs,
+        &elev_scales,
         &reg,
         std,
         pens.as_ref(),
@@ -944,8 +954,8 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
     };
     let sheets = number_sheets(view_sheets, &schedule_tables(opt, m, ctx)?, &reg, text, &def);
     let mut tags = vec![];
-    for (i, _) in &plan_items {
-        let (sc, std) = (fit.plan_scale, &opt.standard);
+    for ((i, _), &sc) in plan_items.iter().zip(&plan_scales) {
+        let std = &opt.standard;
         tags.extend(settle_tags(&i.draw, sc, std, pens.as_ref(), ctx, &i.title, &i.shows, &i.marks)?);
     }
     Ok(Planned {
@@ -989,7 +999,8 @@ fn with_pens(mut fields: BTreeMap<String, String>, pens: &str) -> BTreeMap<Strin
 /// Plans of the levels that draw any model element (walls, forms, components, slabs...), in
 /// level order; the extent of the drawings, and of the elements alone, both with every
 /// element of the building: the `site` elements are left out of both.
-fn level_plans(m: &Model, site: &Site) -> Result<(Vec<LevelPlan>, [f64; 4], [f64; 4]), SheetError> {
+/// A level that shows no element of its own (`shows_building`) is left out, unless `keep_empty`.
+fn level_plans(m: &Model, site: &Site, keep_empty: bool) -> Result<(Vec<LevelPlan>, [f64; 4], [f64; 4]), SheetError> {
     let mut plans = vec![];
     let empty = [
         f64::INFINITY,
@@ -1011,7 +1022,8 @@ fn level_plans(m: &Model, site: &Site) -> Result<(Vec<LevelPlan>, [f64; 4], [f64
             title: String::new(),
         };
         let d = view_drawing(m, &vp)?;
-        if !d.prims.iter().any(draws_element) {
+        let own = d.prims.iter().any(|p| shows_building(p, site));
+        if !own && !(keep_empty && d.prims.iter().any(draws_element)) {
             continue;
         }
         let (b, _) = building_only(&d, site);
@@ -1047,6 +1059,12 @@ fn element_points(p: &ViewPrim, f: &mut dyn FnMut((f64, f64))) {
         }
         _ => {}
     }
+}
+
+/// An element of the building at a plan's own level: not of the site, nor seen beyond the
+/// plan's depth on a level below.
+fn shows_building(p: &ViewPrim, site: &Site) -> bool {
+    draws_element(p) && !is_site(p, site) && !matches!(p, ViewPrim::Edge { class: LineClass::Beyond, .. })
 }
 
 /// A primitive of a model element, not an axis, level line, dimension or note.
@@ -1263,6 +1281,31 @@ fn country_warning(
     Some(text("dset.warn.country_scale").replace("{scale}", &format!("1:{limit}")))
 }
 
+/// Per item the finest scale from `finest` up, finer than `cap`, at which it fits the paper
+/// alone; `cap` (the set's, at which all of them fit) when none does.
+fn own_scales(
+    items: &[&Item],
+    finest: f64,
+    cap: f64,
+    reg: &Region,
+    std: &str,
+    pens: Option<&super::PenSet>,
+    ctx: &Ctx,
+) -> Result<Vec<f64>, SheetError> {
+    let mut out = vec![];
+    for i in items {
+        let mut got = cap;
+        for s in SCALES.iter().copied().filter(|&s| s >= finest - 1e-9 && s < cap - 1e-9) {
+            if reg.fits(&foot(i, s, std, pens, ctx)?) {
+                got = s;
+                break;
+            }
+        }
+        out.push(got);
+    }
+    Ok(out)
+}
+
 /// The viewport of item `i` at 1:`scale`, its centre on the sheet at `center` (as
 /// [`pack_views`] gives it); one of the building alone is cut to it, so the site around draws
 /// nothing. A view crop region is not repeated: the model applies it.
@@ -1290,14 +1333,14 @@ fn viewport(
 /// One sheet per plan item, keyed by its first level; a typical floor lists its levels.
 fn plan_sheets(
     items: &[(Item, Vec<i64>)],
-    scale: f64,
+    scales: &[f64],
     reg: &Region,
     opt: &DsetOptions,
     pens: Option<&super::PenSet>,
     ctx: &Ctx,
 ) -> Result<Vec<ViewSheet>, SheetError> {
     let mut out = vec![];
-    for (i, lvs) in items {
+    for ((i, lvs), &scale) in items.iter().zip(scales) {
         let f = feet(&[i], scale, &opt.standard, pens, ctx)?;
         let c = pack_views(&f, reg)[0][0].1;
         let typical = (lvs.len() > 1).then(|| {
@@ -1310,25 +1353,28 @@ fn plan_sheets(
     Ok(out)
 }
 
-/// Views packed onto as few sheets as they fit, keyed `<key>:<page>`; section sheets name
-/// the sections they hold (`names`, by item index).
+/// Views packed onto as few sheets as they fit, each at its own scale (`scales`, by item
+/// index), keyed `<key>:<page>`; section sheets name the sections they hold (`names`, likewise).
 fn packed_sheets(
     items: &[Item],
     key: &str,
     names: &[&str],
-    scale: f64,
+    scales: &[f64],
     reg: &Region,
     standard: &str,
     pens: Option<&super::PenSet>,
     ctx: &Ctx,
 ) -> Result<Vec<ViewSheet>, SheetError> {
-    let refs: Vec<&Item> = items.iter().collect();
-    let f = feet(&refs, scale, standard, pens, ctx)?;
+    let f: Vec<Foot> = items
+        .iter()
+        .zip(scales)
+        .map(|(i, &s)| foot(i, s, standard, pens, ctx))
+        .collect::<Result<_, _>>()?;
     let mut out = vec![];
     for (k, page) in pack_views(&f, reg).into_iter().enumerate() {
         let vps: Vec<DsetViewport> = page
             .iter()
-            .map(|&(i, c)| viewport(&items[i], c, scale, standard, pens, ctx))
+            .map(|&(i, c)| viewport(&items[i], c, scales[i], standard, pens, ctx))
             .collect::<Result<_, _>>()?;
         let mut nm = (ctx.text)(&format!("dset.sheet.{key}"));
         if !names.is_empty() {
@@ -1622,7 +1668,7 @@ mod bounds_tests {
 
     /// The bounds of `add_default_views` are the ones the per-level plans gave.
     fn assert_as_plans(m: &Model, name: &str) {
-        let (plans, bb, body) = level_plans(m, &m.site_elements().unwrap()).unwrap();
+        let (plans, bb, body) = level_plans(m, &m.site_elements().unwrap(), false).unwrap();
         let got = view_bounds(m).unwrap();
         if plans.is_empty() {
             assert!(got.is_none(), "{name}: nothing drawn, yet bounds {got:?}");

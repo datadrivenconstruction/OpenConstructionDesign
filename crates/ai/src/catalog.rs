@@ -583,7 +583,8 @@ fn deliver_project() -> Schema {
 fn dset_fields() -> Vec<(&'static str, Schema)> {
     let on = |d: &'static str| opt(desc(d, bool_()));
     vec![
-        ("plans", on("A floor plan sheet per level with any model elements; default true")),
+        ("plans", on("A floor plan sheet per level with elements of its own; default true")),
+        ("empty_levels", on("Also plans of levels with only site or nothing of their own; default false")),
         ("sections", on("Two sections, through the stair and across the main span; default true")),
         ("elevations", on("Four elevations with level marks; default true")),
         ("schedules", on("Room, door and window schedules; default true")),
@@ -604,7 +605,7 @@ fn dset_fields() -> Vec<(&'static str, Schema)> {
         (
             "standard",
             opt(desc(
-                "Title block: iso, or gost (GOST R 21.101 form 3); default that of the project's sheets, iso without sheets",
+                "Title block: iso, or gost (GOST R 21.101 form 3); default the project's",
                 enum_(&["gost", "iso"]),
             )),
         ),
@@ -618,7 +619,7 @@ fn dset_fields() -> Vec<(&'static str, Schema)> {
         (
             "pen_set",
             opt(desc(
-                "An own pen set (line-weight table), saved in the project before drawing and replacing the set of the same name",
+                "An own pen set (line-weight table), saved before drawing; replaces the set of its name",
                 pen_set_schema(),
             )),
         ),
@@ -629,7 +630,7 @@ fn dset_fields() -> Vec<(&'static str, Schema)> {
         (
             "stamp",
             opt(desc(
-                "Title block texts (project name, number, author...) written on every sheet; fields left out come from the project information. The reply lists what is stamped and what stays empty",
+                "Title block texts (project name, number, author...) on every sheet; fields left out come from the project information",
                 obj(
                     ["name", "number", "address", "client", "organization", "author", "checker", "approver", "stage", "status", "issue_date"]
                         .map(|k| (k, opt(str_max(120))))
@@ -3205,7 +3206,7 @@ static CATALOG: &[ToolSpec] = &[
          first sheet. Running it again updates the same sheets. After Apply, open each sheet with render_sheet and fix what is cut, overlapping or empty.",
         create_drawing_set,
     )
-    .at_version(4),
+    .at_version(5),
     propose(
         "stamp_template",
         "Plan: an own title block (stamp template): save it with cells of a project or sheet field, fixed text, the logo or revision rows; delete it; select it on all sheets, the drawing set or a sheet set instead of the profile's stamp. Refusals name the cell, what came and what is allowed.",
@@ -3221,7 +3222,7 @@ static CATALOG: &[ToolSpec] = &[
          drawings or files of a new building.",
         deliver_project,
     )
-    .at_version(7),
+    .at_version(8),
     propose("place_fixtures", "Plan: place fixtures and devices from the library (WC, Washbasin, Bathtub, Sink, Radiator, Supply Diffuser, Exhaust Grille, Ceiling Light, Socket Outlet, Light Switch, Distribution Board, Air Handling Unit) with their connectors. Replies with the new comp refs.", place_fixtures).at_version(2),
     propose("route_mep", "Plan: route a whole network from a source to target connectors. The router keeps clear of structure and other runs, cuts sleeves and slab holes, gives drains their fall, sizes every piece by flow and adds the fittings. Replies with metrics of three variants. State the intent: never hand-place points. Air ducts: friction_pa_m sizes by equal friction and the metrics carry the critical path loss.", route_mep).at_version(4),
     propose("supply_fixtures", "Plan: cold water, hot water and waste from a riser group to every plumbing fixture of a level or room, as one item.", supply_fixtures).at_version(2),

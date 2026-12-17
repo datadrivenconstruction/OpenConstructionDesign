@@ -69,6 +69,7 @@ fn options_of(a: &J, ui: &str, block: &str) -> Result<(DsetOptions, ddc_ui::Lang
             stamp,
             pens,
             pen_set,
+            empty_levels: a["empty_levels"].as_bool().unwrap_or(false),
         },
         lang,
     ))
