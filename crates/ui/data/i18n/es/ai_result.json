@@ -50,5 +50,9 @@
  "ai_result.changed.tick_all.tip": "Conservar todos los elementos creados",
  "ai_result.changed.back": "Volver a antes de este paso",
  "ai_result.changed.back.tip": "Deshace este resultado y todo lo hecho después",
- "ai_result.changed.back_off.tip": "Este paso ya no se puede deshacer desde aquí"
+ "ai_result.changed.back_off.tip": "Este paso ya no se puede deshacer desde aquí",
+ "ai_result.changed.back.ask": "¿Deshacer los {n} cambios de este paso y todo lo hecho después?",
+ "ai_result.changed.back.yes": "Deshacer",
+ "ai_result.changed.back.no": "Conservar",
+ "ai_result.changed.back.no.tip": "Deja este resultado como está"
 }

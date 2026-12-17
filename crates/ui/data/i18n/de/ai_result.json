@@ -50,5 +50,9 @@
  "ai_result.changed.tick_all.tip": "Alle erstellten Elemente behalten",
  "ai_result.changed.back": "Vor diesen Schritt zurück",
  "ai_result.changed.back.tip": "Nimmt dieses Ergebnis und alles danach zurück",
- "ai_result.changed.back_off.tip": "Dieser Schritt lässt sich von hier nicht mehr zurücknehmen"
+ "ai_result.changed.back_off.tip": "Dieser Schritt lässt sich von hier nicht mehr zurücknehmen",
+ "ai_result.changed.back.ask": "Alle {n} Änderungen dieses Schritts und alles, was danach kam, zurücknehmen?",
+ "ai_result.changed.back.yes": "Zurücknehmen",
+ "ai_result.changed.back.no": "Behalten",
+ "ai_result.changed.back.no.tip": "Lässt dieses Ergebnis, wie es ist"
 }

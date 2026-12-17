@@ -50,5 +50,9 @@
  "ai_result.tip.changed": "Yang dibuat, diubah, dan dihapus oleh hasil ini",
  "ai_result.tip.checks": "Masalah yang ditambahkan atau diperparah oleh hasil ini",
  "ai_result.tip.params": "Nilai hasil ini yang dapat Anda ubah",
- "ai_result.tip.totals": "Kuantitas sebelum dan sesudah hasil ini"
+ "ai_result.tip.totals": "Kuantitas sebelum dan sesudah hasil ini",
+ "ai_result.changed.back.ask": "Batalkan semua {n} perubahan langkah ini dan semua yang dilakukan setelahnya?",
+ "ai_result.changed.back.yes": "Batalkan",
+ "ai_result.changed.back.no": "Simpan",
+ "ai_result.changed.back.no.tip": "Membiarkan hasil ini apa adanya"
 }

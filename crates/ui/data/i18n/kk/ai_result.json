@@ -50,5 +50,9 @@
  "ai_result.tip.changed": "Бұл нәтиже не жасады, не өзгертті және не жойды",
  "ai_result.tip.checks": "Осы нәтиже қосқан немесе нашарлатқан мәселелер",
  "ai_result.tip.params": "Осы нәтиженің өзгертуге болатын мәндері",
- "ai_result.tip.totals": "Осы нәтиженің алдындағы және кейінгі саны"
+ "ai_result.tip.totals": "Осы нәтиженің алдындағы және кейінгі саны",
+ "ai_result.changed.back.ask": "Осы қадамның барлық {n} өзгерісін және одан кейін жасалғанның бәрін қайтару керек пе?",
+ "ai_result.changed.back.yes": "Қайтару",
+ "ai_result.changed.back.no": "Қалдыру",
+ "ai_result.changed.back.no.tip": "Бұл нәтижені өзгеріссіз қалдырады"
 }

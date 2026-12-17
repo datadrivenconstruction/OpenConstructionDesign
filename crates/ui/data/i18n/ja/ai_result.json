@@ -47,5 +47,9 @@
  "ai_result.changed.tick_all.tip": "作成した要素をすべて残します",
  "ai_result.changed.back": "このステップの前に戻る",
  "ai_result.changed.back.tip": "この結果とその後の操作をすべて元に戻します",
- "ai_result.changed.back_off.tip": "このステップはここからは元に戻せません"
+ "ai_result.changed.back_off.tip": "このステップはここからは元に戻せません",
+ "ai_result.changed.back.ask": "このステップの {n} 件の変更と、その後に行ったすべてを取り消しますか?",
+ "ai_result.changed.back.yes": "取り消す",
+ "ai_result.changed.back.no": "残す",
+ "ai_result.changed.back.no.tip": "この結果をそのまま残します"
 }

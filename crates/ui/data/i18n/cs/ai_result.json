@@ -50,5 +50,9 @@
  "ai_result.tip.changed": "Co tento výsledek vytvořil, změnil a smazal",
  "ai_result.tip.checks": "Problémy, které tento výsledek přidal nebo zhoršil",
  "ai_result.tip.params": "Hodnoty tohoto výsledku, které můžete měnit",
- "ai_result.tip.totals": "Množství před a po tomto výsledku"
+ "ai_result.tip.totals": "Množství před a po tomto výsledku",
+ "ai_result.changed.back.ask": "Vrátit všech {n} změn tohoto kroku a vše, co bylo provedeno po něm?",
+ "ai_result.changed.back.yes": "Vrátit",
+ "ai_result.changed.back.no": "Ponechat",
+ "ai_result.changed.back.no.tip": "Ponechá tento výsledek beze změny"
 }

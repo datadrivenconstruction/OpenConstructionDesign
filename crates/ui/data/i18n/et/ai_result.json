@@ -50,5 +50,9 @@
  "ai_result.tip.changed": "Mida see tulemus lõi, muutis ja kustutas",
  "ai_result.tip.checks": "Probleemid, mida see tulemus lisas või halvendas",
  "ai_result.tip.params": "Selle tulemuse väärtused, mida saad muuta",
- "ai_result.tip.totals": "Kogused enne ja pärast seda tulemust"
+ "ai_result.tip.totals": "Kogused enne ja pärast seda tulemust",
+ "ai_result.changed.back.ask": "Kas võtta tagasi selle sammu kõik {n} muudatust ja kõik, mis tehti pärast seda?",
+ "ai_result.changed.back.yes": "Võta tagasi",
+ "ai_result.changed.back.no": "Jäta alles",
+ "ai_result.changed.back.no.tip": "Jätab selle tulemuse nii, nagu see on"
 }

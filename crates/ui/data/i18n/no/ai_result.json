@@ -50,5 +50,9 @@
  "ai_result.tip.changed": "Hva dette resultatet opprettet, endret og slettet",
  "ai_result.tip.checks": "Problemer dette resultatet la til eller gjorde verre",
  "ai_result.tip.params": "Verdier i dette resultatet du kan endre",
- "ai_result.tip.totals": "Mengder før og etter dette resultatet"
+ "ai_result.tip.totals": "Mengder før og etter dette resultatet",
+ "ai_result.changed.back.ask": "Vil du angre alle {n} endringene i dette trinnet og alt som er gjort etter det?",
+ "ai_result.changed.back.yes": "Angre",
+ "ai_result.changed.back.no": "Behold",
+ "ai_result.changed.back.no.tip": "Lar dette resultatet være som det er"
 }

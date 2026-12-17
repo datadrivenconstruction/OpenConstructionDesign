@@ -50,5 +50,9 @@
  "ai_result.tip.changed": "Bu sonucun oluşturduğu, değiştirdiği ve sildiği öğeler",
  "ai_result.tip.checks": "Bu sonucun eklediği veya kötüleştirdiği sorunlar",
  "ai_result.tip.params": "Bu sonucun değiştirebileceğiniz değerleri",
- "ai_result.tip.totals": "Bu sonuçtan önce ve sonra miktarlar"
+ "ai_result.tip.totals": "Bu sonuçtan önce ve sonra miktarlar",
+ "ai_result.changed.back.ask": "Bu adımın {n} değişikliğinin tümü ve sonrasında yapılan her şey geri alınsın mı?",
+ "ai_result.changed.back.yes": "Geri al",
+ "ai_result.changed.back.no": "Koru",
+ "ai_result.changed.back.no.tip": "Bu sonucu olduğu gibi bırakır"
 }

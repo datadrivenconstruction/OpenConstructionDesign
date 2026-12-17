@@ -50,5 +50,9 @@
  "ai_result.tip.changed": "Bu natija yaratgan, o'zgartirgan va o'chirgan narsalar",
  "ai_result.tip.checks": "Bu natija qo'shgan yoki yomonlashtirgan muammolar",
  "ai_result.tip.params": "Bu natijaning o'zgartirilishi mumkin bo'lgan qiymatlari",
- "ai_result.tip.totals": "Bu natijadan oldin va keyingi miqdorlar"
+ "ai_result.tip.totals": "Bu natijadan oldin va keyingi miqdorlar",
+ "ai_result.changed.back.ask": "Ushbu qadamning barcha {n} ta o‘zgarishi va undan keyin qilingan hamma narsa bekor qilinsinmi?",
+ "ai_result.changed.back.yes": "Bekor qilish",
+ "ai_result.changed.back.no": "Qoldirish",
+ "ai_result.changed.back.no.tip": "Bu natijani o‘zgarishsiz qoldiradi"
 }

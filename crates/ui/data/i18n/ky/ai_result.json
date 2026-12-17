@@ -50,5 +50,9 @@
  "ai_result.tip.changed": "Бул натыйжа эмнени түзгөнүн, өзгөрткөнүн жана очүргөнүн",
  "ai_result.tip.checks": "Бул натыйжа кошкон же начарлаткан көйгөйлөр",
  "ai_result.tip.params": "Бул натыйжада өзгөртө турган маанилер",
- "ai_result.tip.totals": "Бул натыйжадан мурун жана кийин саны"
+ "ai_result.tip.totals": "Бул натыйжадан мурун жана кийин саны",
+ "ai_result.changed.back.ask": "Бул кадамдын бардык {n} өзгөрүүсүн жана андан кийин жасалгандын баарын кайтарасызбы?",
+ "ai_result.changed.back.yes": "Кайтаруу",
+ "ai_result.changed.back.no": "Калтыруу",
+ "ai_result.changed.back.no.tip": "Бул натыйжаны өзгөрүүсүз калтырат"
 }

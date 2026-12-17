@@ -50,5 +50,9 @@
  "ai_result.tip.changed": "Mitä tämä tulos loi, muutti ja poisti",
  "ai_result.tip.checks": "Ongelmat, jotka tämä tulos lisäsi tai pahensi",
  "ai_result.tip.params": "Tämän tuloksen arvot, joita voit muuttaa",
- "ai_result.tip.totals": "Määrät ennen ja jälkeen tämän tuloksen"
+ "ai_result.tip.totals": "Määrät ennen ja jälkeen tämän tuloksen",
+ "ai_result.changed.back.ask": "Perutaanko tämän vaiheen kaikki {n} muutosta ja kaikki sen jälkeen tehty?",
+ "ai_result.changed.back.yes": "Peru",
+ "ai_result.changed.back.no": "Säilytä",
+ "ai_result.changed.back.no.tip": "Jättää tämän tuloksen ennalleen"
 }

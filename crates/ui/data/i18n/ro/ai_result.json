@@ -50,5 +50,9 @@
  "ai_result.tip.changed": "Ce a creat, modificat și șters acest rezultat",
  "ai_result.tip.checks": "Probleme pe care acest rezultat le-a adăugat sau le-a agravat",
  "ai_result.tip.params": "Valorile acestui rezultat pe care le puteți modifica",
- "ai_result.tip.totals": "Cantități înainte și după acest rezultat"
+ "ai_result.tip.totals": "Cantități înainte și după acest rezultat",
+ "ai_result.changed.back.ask": "Anulați toate cele {n} modificări ale acestui pas și tot ce s-a făcut după el?",
+ "ai_result.changed.back.yes": "Anulează",
+ "ai_result.changed.back.no": "Păstrează",
+ "ai_result.changed.back.no.tip": "Lasă acest rezultat așa cum este"
 }

@@ -50,5 +50,9 @@
  "ai_result.tip.changed": "اس نتیجے نے کیا بنایا، بدلا اور حذف کیا",
  "ai_result.tip.checks": "اس نتیجے نے جو مسائل شامل یا بدتر کیے",
  "ai_result.tip.params": "اس نتیجے کی وہ قدریں جو آپ بدل سکتے ہیں",
- "ai_result.tip.totals": "اس نتیجے سے پہلے اور بعد کی مقداریں"
+ "ai_result.tip.totals": "اس نتیجے سے پہلے اور بعد کی مقداریں",
+ "ai_result.changed.back.ask": "اس مرحلے کی تمام {n} تبدیلیاں اور اس کے بعد کیا گیا سب کچھ واپس لیں؟",
+ "ai_result.changed.back.yes": "واپس لیں",
+ "ai_result.changed.back.no": "رکھیں",
+ "ai_result.changed.back.no.tip": "اس نتیجے کو جیسا ہے ویسا ہی چھوڑ دیتا ہے"
 }

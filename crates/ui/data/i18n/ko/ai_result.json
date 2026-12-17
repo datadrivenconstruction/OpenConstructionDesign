@@ -50,5 +50,9 @@
  "ai_result.tip.changed": "이 결과로 생성, 변경, 삭제된 항목",
  "ai_result.tip.checks": "이 결과가 새로 만들었거나 악화시킨 문제",
  "ai_result.tip.params": "이 결과에서 바꿀 수 있는 값",
- "ai_result.tip.totals": "이 결과의 전후 수량"
+ "ai_result.tip.totals": "이 결과의 전후 수량",
+ "ai_result.changed.back.ask": "이 단계의 변경 {n}개와 그 이후에 한 모든 작업을 되돌릴까요?",
+ "ai_result.changed.back.yes": "되돌리기",
+ "ai_result.changed.back.no": "유지",
+ "ai_result.changed.back.no.tip": "이 결과를 그대로 둡니다"
 }

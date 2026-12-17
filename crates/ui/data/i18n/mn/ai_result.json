@@ -50,5 +50,9 @@
  "ai_result.tip.changed": "Энэ үр дүнгээс үүссэн, өөрчлөгдсөн, устгасан зүйлс",
  "ai_result.tip.checks": "Энэ үр дүнгээс нэмэгдсэн буюу дордуулсан асуудлууд",
  "ai_result.tip.params": "Энэ үр дүнгийн өөрчилж болох утгууд",
- "ai_result.tip.totals": "Энэ үр дүнгийн өмнөх ба дараах тоо хэмжээ"
+ "ai_result.tip.totals": "Энэ үр дүнгийн өмнөх ба дараах тоо хэмжээ",
+ "ai_result.changed.back.ask": "Энэ алхмын бүх {n} өөрчлөлт болон түүнээс хойш хийсэн бүхнийг буцаах уу?",
+ "ai_result.changed.back.yes": "Буцаах",
+ "ai_result.changed.back.no": "Үлдээх",
+ "ai_result.changed.back.no.tip": "Энэ үр дүнг байгаагаар нь үлдээнэ"
 }

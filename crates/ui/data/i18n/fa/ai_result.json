@@ -50,5 +50,9 @@
  "ai_result.tip.changed": "آنچه این نتیجه ساخت، تغییر داد و حذف کرد",
  "ai_result.tip.checks": "مشکل‌هایی که این نتیجه افزود یا بدتر کرد",
  "ai_result.tip.params": "مقادیر این نتیجه که می‌توانید تغییر دهید",
- "ai_result.tip.totals": "مقادیر پیش و پس از این نتیجه"
+ "ai_result.tip.totals": "مقادیر پیش و پس از این نتیجه",
+ "ai_result.changed.back.ask": "همه {n} تغییر این مرحله و هر آنچه پس از آن انجام شده برگردانده شود؟",
+ "ai_result.changed.back.yes": "برگرداندن",
+ "ai_result.changed.back.no": "نگه داشتن",
+ "ai_result.changed.back.no.tip": "این نتیجه را همان‌طور که هست نگه می‌دارد"
 }

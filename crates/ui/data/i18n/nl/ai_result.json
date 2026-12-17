@@ -50,5 +50,9 @@
  "ai_result.tip.changed": "Wat dit resultaat heeft aangemaakt, gewijzigd en verwijderd",
  "ai_result.tip.checks": "Problemen die dit resultaat heeft toegevoegd of verergerd",
  "ai_result.tip.params": "Waarden van dit resultaat die je kunt wijzigen",
- "ai_result.tip.totals": "Hoeveelheden voor en na dit resultaat"
+ "ai_result.tip.totals": "Hoeveelheden voor en na dit resultaat",
+ "ai_result.changed.back.ask": "Alle {n} wijzigingen van deze stap en alles wat daarna is gedaan terugdraaien?",
+ "ai_result.changed.back.yes": "Terugdraaien",
+ "ai_result.changed.back.no": "Behouden",
+ "ai_result.changed.back.no.tip": "Laat dit resultaat zoals het is"
 }

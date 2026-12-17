@@ -50,5 +50,9 @@
  "ai_result.tip.changed": "Mit hozott létre, módosított és törölt ez az eredmény",
  "ai_result.tip.checks": "Ez az eredmény által hozzáadott vagy súlyosbított problémák",
  "ai_result.tip.params": "Az eredmény módosítható értékei",
- "ai_result.tip.totals": "Mennyiségek az eredmény előtt és után"
+ "ai_result.tip.totals": "Mennyiségek az eredmény előtt és után",
+ "ai_result.changed.back.ask": "Visszavonja a lépés mind a(z) {n} változását és mindent, ami utána történt?",
+ "ai_result.changed.back.yes": "Visszavonás",
+ "ai_result.changed.back.no": "Megtartás",
+ "ai_result.changed.back.no.tip": "Ezt az eredményt változatlanul hagyja"
 }

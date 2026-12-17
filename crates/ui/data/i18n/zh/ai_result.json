@@ -50,5 +50,9 @@
  "ai_result.tip.changed": "此结果创建、更改和删除的内容",
  "ai_result.tip.checks": "此结果新增或加重的问题",
  "ai_result.tip.params": "此结果中可更改的参数值",
- "ai_result.tip.totals": "此结果前后的数量"
+ "ai_result.tip.totals": "此结果前后的数量",
+ "ai_result.changed.back.ask": "撤回此步骤的全部 {n} 项更改以及之后所做的一切吗？",
+ "ai_result.changed.back.yes": "撤回",
+ "ai_result.changed.back.no": "保留",
+ "ai_result.changed.back.no.tip": "保持此结果不变"
 }

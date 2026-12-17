@@ -50,5 +50,9 @@
  "ai_result.tip.changed": "O que este resultado criou, alterou e eliminou",
  "ai_result.tip.checks": "Problemas que este resultado acrescentou ou agravou",
  "ai_result.tip.params": "Valores deste resultado que pode alterar",
- "ai_result.tip.totals": "Quantidades antes e depois deste resultado"
+ "ai_result.tip.totals": "Quantidades antes e depois deste resultado",
+ "ai_result.changed.back.ask": "Desfazer as {n} alterações deste passo e tudo o que foi feito depois?",
+ "ai_result.changed.back.yes": "Desfazer",
+ "ai_result.changed.back.no": "Manter",
+ "ai_result.changed.back.no.tip": "Deixa este resultado como está"
 }

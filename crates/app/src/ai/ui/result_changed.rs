@@ -29,6 +29,8 @@ pub struct State {
     /// What deleting the unticked ones takes along.
     along: Option<delete_deps::Deps>,
     dirty: bool,
+    /// "Back to before this step" was pressed: the whole turn goes back only after a yes.
+    asking_back: bool,
 }
 
 /// What a button of the tab asks for; runs after the draw.
@@ -36,6 +38,9 @@ pub enum Do {
     Tick(ElKey, bool),
     TickAll,
     RemoveUnticked,
+    /// Ask before the whole result goes back; a stray click undoes nothing.
+    AskBack,
+    CancelBack,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -220,6 +225,9 @@ fn foot(
             }
         }
     });
+    if st.asking_back && r.on_stack {
+        return ask_back(ui, cx, r, acts);
+    }
     // on a row of its own: beside the others its label is broken into two lines
     kit::row_wrapped(ui, |ui| {
         let tip = cat.t(if r.on_stack {
@@ -234,7 +242,32 @@ fn foot(
             .show(ui, th)
             .clicked()
         {
+            acts.push(back_pressed());
+        }
+    });
+}
+
+/// The Back button only asks; the rollback waits for the yes of [`ask_back`].
+fn back_pressed() -> Action {
+    result(Do::AskBack)
+}
+
+/// The in-place question before the whole turn goes back: the yes is the danger button, Keep is
+/// quiet, and neither is a key default.
+fn ask_back(ui: &mut Ui, cx: &Cx<'_>, r: &ResultInfo, acts: &mut Vec<Action>) {
+    let (th, cat) = (cx.th, cx.cat);
+    kit::warn_note(ui, th, &cat.tf("ai_result.changed.back.ask", &[("n", &r.len().to_string())]));
+    kit::row_wrapped(ui, |ui| {
+        let yes = cat.t("ai_result.changed.back.yes");
+        let tip = cat.t("ai_result.changed.back.tip");
+        if Button::danger(&yes).small().tooltip(&tip, "").show(ui, th).clicked() {
+            acts.push(result(Do::CancelBack));
             acts.push(Action::RollbackApplied(r.receipt));
+        }
+        let keep = cat.t("ai_result.changed.back.no");
+        let tip = cat.t("ai_result.changed.back.no.tip");
+        if Button::quiet(&keep).small().tooltip(&tip, "").show(ui, th).clicked() {
+            acts.push(result(Do::CancelBack));
         }
     });
 }
@@ -253,6 +286,8 @@ pub fn act(st: &mut State, app: &mut EditorApp, r: &ResultInfo, d: Do) {
             st.off.clear();
             st.dirty = true;
         }
+        Do::AskBack => st.asking_back = r.on_stack,
+        Do::CancelBack => st.asking_back = false,
         Do::RemoveUnticked => {
             let items = unticked(st, r);
             if items.is_empty() {
@@ -434,6 +469,49 @@ mod tests {
         a.ed.undo();
         t::look(&mut st, &log, &mut a);
         assert!(t::wall_ids(&a).iter().all(|i| !ids.contains(i)) && st.info().is_none());
+    }
+
+    /// #67: one stray click on Back never rolls the turn back: it asks in place, Keep leaves
+    /// everything as it was, and the question fits the narrowest card in every language.
+    #[test]
+    fn back_asks_before_the_whole_turn_goes_back() {
+        let (mut a, mut st, log, ids) = t::applied();
+        open(&mut a, &mut st, &log);
+        assert!(matches!(back_pressed(), Action::Result(Tab::Changed(Do::AskBack))), "Back only asks");
+        let labels = |st: &Tabs, a: &EditorApp, lang: ddc_ui::Lang, w: f32| {
+            let r = st.info().unwrap().clone();
+            let (seen, texts) = t::drawn(a, lang, w, |ui, cx, acts, hot| {
+                show(ui, cx, &st.changed, &r, acts, hot);
+            });
+            assert!(seen.iter().all(|s| s.right <= w + 0.5), "{lang:?} {w}: {seen:?}");
+            (seen.into_iter().map(|s| s.label).collect::<Vec<_>>(), texts)
+        };
+        let en = ddc_ui::Lang::En;
+        assert!(labels(&st, &a, en, 320.0).0.contains(&"Back to before this step".to_string()));
+        press(&mut st, &mut a, Tab::Changed(Do::AskBack));
+        assert!(st.changed.asking_back);
+        let walls = t::wall_ids(&a);
+        assert!(ids.iter().all(|i| walls.contains(i)), "asking changes nothing");
+        for lang in t::LANGS {
+            let cat = ddc_ui::Catalog::new(lang);
+            let (yes, no) = (cat.t("ai_result.changed.back.yes"), cat.t("ai_result.changed.back.no"));
+            let (seen, texts) = labels(&st, &a, lang, 320.0);
+            assert!(seen.contains(&yes) && seen.contains(&no), "{lang:?}: {seen:?}");
+            assert!(!seen.contains(&cat.t("ai_result.changed.back")), "{lang:?}: the question replaces Back");
+            let n = st.info().unwrap().len().to_string();
+            let ask = cat.tf("ai_result.changed.back.ask", &[("n", &n)]);
+            assert!(!ask.contains("ai_result") && ask.contains(&n), "{lang:?}: {ask}");
+            assert!(texts.iter().any(|x| x.contains(&n)), "{lang:?}: {texts:?}");
+        }
+        press(&mut st, &mut a, Tab::Changed(Do::CancelBack));
+        assert!(!st.changed.asking_back);
+        assert!(labels(&st, &a, en, 320.0).0.contains(&"Back to before this step".to_string()));
+        assert_eq!(t::wall_ids(&a), walls, "Keep leaves the result");
+        // a result that can no longer go back from here never asks
+        let mut off = Tabs::default();
+        let r = ResultInfo { on_stack: false, ..st.info().unwrap().clone() };
+        act(&mut off.changed, &mut a, &r, Do::AskBack);
+        assert!(!off.changed.asking_back);
     }
 
     #[test]

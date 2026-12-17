@@ -50,5 +50,9 @@
  "ai_result.tip.changed": "Kết quả này đã tạo, thay đổi và xóa những gì",
  "ai_result.tip.checks": "Các vấn đề mà kết quả này thêm hoặc làm xấu đi",
  "ai_result.tip.params": "Các giá trị của kết quả này mà bạn có thể đổi",
- "ai_result.tip.totals": "Khối lượng trước và sau kết quả này"
+ "ai_result.tip.totals": "Khối lượng trước và sau kết quả này",
+ "ai_result.changed.back.ask": "Hoàn tác cả {n} thay đổi của bước này và mọi thứ đã làm sau đó?",
+ "ai_result.changed.back.yes": "Hoàn tác",
+ "ai_result.changed.back.no": "Giữ lại",
+ "ai_result.changed.back.no.tip": "Giữ nguyên kết quả này"
 }
