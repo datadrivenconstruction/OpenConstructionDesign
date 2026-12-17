@@ -1,0 +1,10 @@
+size 1366x900
+scale 1
+pc-demo levels window
+view 4,3,70
+frames 40
+shot plan_level0.png
+pc-demo go1
+view 4,3,70
+frames 40
+shot plan_level1_slice.png
