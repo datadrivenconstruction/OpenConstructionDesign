@@ -1735,7 +1735,7 @@ pub use circuit::{
 
 mod clash_bulk;
 mod clash_set;
-pub use clash_bulk::{clash_model_key, BulkMode, BulkReport, ClashGroup, ClashGroupKey, GroupSide};
+pub use clash_bulk::{clash_model_key, BulkMode, BulkReport, ClashGroup, ClashGroupKey, GroupSide, GIVE_WAY, SLEEVE_STEP};
 pub(crate) use clash_set::{clash_begin, clash_gone, clash_track};
 pub use clash_set::{
     is_mep, ClashFix, ClashHit, ClashInput, ClashItem, ClashMerge, ClashParams, ClashSide,

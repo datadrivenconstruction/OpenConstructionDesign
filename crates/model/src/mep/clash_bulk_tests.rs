@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 use super::super::*;
-use crate::{LayerSpec, Model, WallSpec};
+use crate::{CeilingSpec, LayerSpec, Model, SlabSpec, WallSpec};
 
 fn openings(m: &Model) -> i64 {
     m.sql().query_row("SELECT count(*) FROM opening", [], |r| r.get(0)).unwrap()
@@ -133,4 +133,164 @@ fn a_riser_through_a_pipe_reports_why_it_cannot_jog() {
     assert!(!hits.is_empty());
     let e = m.clash_fix_reroute(&super::item_of(&hits[0]), true, 0.05).unwrap_err().to_string();
     assert!(e.contains("not horizontal") || e.contains("neither run"), "{e}");
+}
+
+fn run(m: &mut Model, s: i64, l: i64, sec: Section, pts: Vec<(f64, f64, f64)>) -> i64 {
+    m.add_mep_run(&RunSpec::new(s, l, sec, pts)).unwrap()
+}
+
+fn rect(d: Domain, w: f64, h: f64) -> Section {
+    Section::new(d, Shape::Rect { w, h })
+}
+
+fn hits(m: &Model, a: &str, b: &str) -> usize {
+    let p = ClashParams { a: ClashSide::cats(&[a]), b: ClashSide::cats(&[b]), ..Default::default() };
+    m.clash_find(&p).unwrap().len()
+}
+
+/// A tower slice: 8 storeys of 4 m under 0.3 m slabs; per storey ten W100 partitions,
+/// 25 cold-water pipes through all of them and three supply ducts across the pipes.
+fn tower_slice() -> (Model, Vec<i64>) {
+    let mut m = Model::open(":memory:").unwrap();
+    let wt = m.add_wall_type("W100", &[LayerSpec { material: "Gypsum".into(), thickness: 0.1 }]).unwrap();
+    let st = m.add_slab_type("S300", &[LayerSpec { material: "Concrete".into(), thickness: 0.3 }]).unwrap();
+    let cw = m.add_mep_system("CW", SystemKind::ColdWater).unwrap();
+    let sa = m.add_mep_system("SA", SystemKind::SupplyAir).unwrap();
+    let mut ducts = vec![];
+    for f in 0..8 {
+        let e = 4.0 * f as f64;
+        let l = m.add_level(&format!("L{f}"), e).unwrap();
+        let outer = vec![(-1.0, -1.0), (23.0, -1.0), (23.0, 14.0), (-1.0, 14.0)];
+        m.add_slab(&SlabSpec { level: l, slab_type: st, offset: 0.0, outer, holes: vec![] }).unwrap();
+        for k in 1..=10 {
+            let x = 2.0 * k as f64;
+            m.add_wall(&WallSpec {
+                a: (x, 0.0),
+                b: (x, 12.0),
+                level: l,
+                base_offset: 0.0,
+                height: 3.7,
+                wall_type: wt,
+                offset0: None,
+            })
+            .unwrap();
+        }
+        for k in 0..25 {
+            let y = 0.5 + 0.45 * k as f64;
+            pipe(&mut m, cw, l, vec![(1.0, y, e + 2.9), (21.0, y, e + 2.9)]);
+        }
+        for x in [3.0, 7.0, 11.0] {
+            ducts.push(run(&mut m, sa, l, rect(Domain::Duct, 0.4, 0.25), vec![(x, -0.5, e + 2.9), (x, 12.5, e + 2.9)]));
+        }
+    }
+    (m, ducts)
+}
+
+#[test]
+fn a_tower_slice_opens_two_thousand_crossings_as_one_step_and_clears_pipes_off_ducts() {
+    let (mut m, ducts) = tower_slice();
+    assert_eq!(hits(&m, "pipe", "wall"), 2000);
+    assert_eq!(hits(&m, "duct", "pipe"), 600);
+    // "open all CW through W100": the group by names, sleeves sized by rule
+    let key = m.clash_group_named("CW", None, Some("W100"), None).unwrap();
+    assert_eq!((key.a.cat.as_str(), key.b.cat.as_str()), ("pipe", "wall"));
+    let r = m.clash_bulk_apply(&key, BulkMode::Sleeve, 0.01).unwrap();
+    assert_eq!((r.found, r.fixed, r.skipped.len()), (2000, 2000, 0), "{:?}", r.skipped.first());
+    assert_eq!(hits(&m, "pipe", "wall"), 0);
+    // DN50 steel (60 mm) + 2 x 25 mm = 110 mm, cut as 150 mm
+    let (w, h): (f64, f64) =
+        m.sql().query_row("SELECT MAX(width), MAX(height) FROM opening", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+    assert!((w - 0.15).abs() < 1e-6 && (h - 0.15).abs() < 1e-6, "{w} x {h}");
+    m.undo().unwrap();
+    assert_eq!((openings(&m), hits(&m, "pipe", "wall")), (0, 2000), "one undo step");
+    assert_eq!(m.clash_bulk_apply(&key, BulkMode::Sleeve, 0.01).unwrap().fixed, 2000);
+    // CW x SA: the pipes give way to the ducts inside the void under the slab above
+    let key = m.clash_group_named("CW", None, None, Some("SA")).unwrap();
+    let before: Vec<_> = ducts.iter().map(|d| m.mep_run(*d).unwrap().points).collect();
+    let r = m.clash_bulk_apply(&key, BulkMode::Jog, 0.05).unwrap();
+    assert_eq!((r.found, r.fixed, r.skipped.len()), (600, 600, 0), "{:?}", r.skipped.first());
+    assert_eq!(hits(&m, "duct", "pipe"), 0);
+    assert_eq!(hits(&m, "pipe", "wall"), 0, "humps stay clear of the sleeves");
+    let after: Vec<_> = ducts.iter().map(|d| m.mep_run(*d).unwrap().points).collect();
+    assert_eq!(before, after, "ducts have priority and stay");
+}
+
+#[test]
+fn names_that_do_not_exist_or_mix_kinds_are_refused_with_the_choices() {
+    let (mut m, _) = tower_slice();
+    let e = m.clash_group_named("XX", None, Some("W100"), None).unwrap_err().to_string();
+    assert!(e.contains("no system named XX") && e.contains("CW") && e.contains("SA"), "{e}");
+    let e = m.clash_group_named("CW", None, Some("W999"), None).unwrap_err().to_string();
+    assert!(e.contains("W100") && e.contains("S300"), "{e}");
+    assert!(m.clash_group_named("CW", None, None, None).is_err());
+    assert!(m.clash_group_named("CW", None, Some("W100"), Some("SA")).is_err());
+    let cw: i64 = m.sql().query_row("SELECT id FROM mep_system WHERE name='CW'", [], |r| r.get(0)).unwrap();
+    let l: i64 = m.sql().query_row("SELECT MIN(id) FROM level", [], |r| r.get(0)).unwrap();
+    run(&mut m, cw, l, rect(Domain::Duct, 0.2, 0.2), vec![(0.0, 0.0, 1.0), (1.0, 0.0, 1.0)]);
+    let e = m.clash_group_named("CW", None, Some("W100"), None).unwrap_err().to_string();
+    assert!(e.contains("give category"), "{e}");
+    let k = m.clash_group_named("CW", Some("pipe"), Some("S300"), None).unwrap();
+    assert_eq!(k.b.cat, "slab");
+}
+
+fn one_crossing(m: &Model, a: &str, b: &str) -> ClashItem {
+    let p = ClashParams { a: ClashSide::cats(&[a]), b: ClashSide::cats(&[b]), ..Default::default() };
+    let h = m.clash_find(&p).unwrap();
+    assert_eq!(h.len(), 1, "{h:?}");
+    super::item_of(&h[0])
+}
+
+#[test]
+fn the_lower_priority_run_gives_way_whatever_its_size() {
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    let cw = m.add_mep_system("CW", SystemKind::ColdWater).unwrap();
+    let pw = m.add_mep_system("PW", SystemKind::Power).unwrap();
+    let sw = m.add_mep_system("SW", SystemKind::Sanitary).unwrap();
+    let sa = m.add_mep_system("SA", SystemKind::SupplyAir).unwrap();
+    // a big tray against a small pipe: the tray moves
+    pipe(&mut m, cw, l, vec![(0.0, 0.0, 2.5), (10.0, 0.0, 2.5)]);
+    let tray = run(&mut m, pw, l, rect(Domain::CableTray, 0.6, 0.1), vec![(5.0, -3.0, 2.5), (5.0, 3.0, 2.5)]);
+    let f = m.clash_fix_give_way(&one_crossing(&m, "pipe", "tray"), None, 0.05).unwrap();
+    assert!(matches!(f, ClashFix::Reroute { run, .. } if run == tray), "{f:?}");
+    // a falling drain against a duct: the duct moves, the drain keeps its fall
+    let mut d = RunSpec::pipe(sw, l, PipeMaterial::Steel, 50, vec![(20.0, 0.0, 2.5), (30.0, 0.0, 2.5)]).unwrap();
+    d.slope = 1.0;
+    m.add_mep_run(&d).unwrap();
+    let duct = run(&mut m, sa, l, rect(Domain::Duct, 0.2, 0.2), vec![(25.0, -3.0, 2.45), (25.0, 3.0, 2.45)]);
+    let it = one_crossing(&m, "duct", "pipe");
+    assert_eq!(m.give_way_rank(&it.b).unwrap(), 0);
+    let f = m.clash_fix_give_way(&it, None, 0.05).unwrap();
+    assert!(matches!(f, ClashFix::Reroute { run, .. } if run == duct), "{f:?}");
+}
+
+#[test]
+fn no_room_in_the_ceiling_void_is_refused_with_the_reason() {
+    let mut m = Model::open(":memory:").unwrap();
+    let l0 = m.add_level("L0", 0.0).unwrap();
+    let l1 = m.add_level("L1", 3.0).unwrap();
+    let st = m.add_slab_type("S200", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
+    let ct = m.add_slab_type("C20", &[LayerSpec { material: "Gypsum".into(), thickness: 0.02 }]).unwrap();
+    let outer = vec![(-5.0, -5.0), (5.0, -5.0), (5.0, 5.0), (-5.0, 5.0)];
+    for l in [l0, l1] {
+        m.add_slab(&SlabSpec { level: l, slab_type: st, offset: 0.0, outer: outer.clone(), holes: vec![] }).unwrap();
+    }
+    let cw = m.add_mep_system("CW", SystemKind::ColdWater).unwrap();
+    let sa = m.add_mep_system("SA", SystemKind::SupplyAir).unwrap();
+    // slab underside at 2.8 m; the duct fills 2.55..2.75
+    pipe(&mut m, cw, l0, vec![(-4.0, 0.0, 2.65), (4.0, 0.0, 2.65)]);
+    run(&mut m, sa, l0, rect(Domain::Duct, 0.3, 0.2), vec![(0.0, -4.0, 2.65), (0.0, 4.0, 2.65)]);
+    let it = one_crossing(&m, "duct", "pipe");
+    let up = m.clash_fix_give_way(&it, Some(true), 0.05).unwrap_err().to_string();
+    assert!(up.contains("no room in the ceiling void") && up.contains("2.800"), "{up}");
+    // no ceiling: the pipe may drop as long as 2.1 m stay clear above the floor
+    assert!(m.clash_fix_give_way(&it, None, 0.05).is_ok());
+    let ceiling = CeilingSpec { level: l0, slab_type: ct, height: 2.5, outer, holes: vec![] };
+    m.add_ceiling(&ceiling).unwrap();
+    let e = m.clash_fix_give_way(&it, None, 0.05).unwrap_err().to_string();
+    assert!(e.contains("gives way") && e.contains("ceiling top at 2.520"), "{e}");
+    let key = m.clash_group_named("CW", None, None, Some("SA")).unwrap();
+    let r = m.clash_bulk_preview(&key, BulkMode::Jog, 0.05).unwrap();
+    assert_eq!((r.found, r.fixed, r.skipped.len()), (1, 0, 1));
+    assert!(m.clash_bulk_apply(&key, BulkMode::Jog, 0.05).unwrap_err().to_string().contains("no room"));
 }

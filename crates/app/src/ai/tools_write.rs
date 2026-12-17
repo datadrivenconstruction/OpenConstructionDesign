@@ -1871,7 +1871,10 @@ fn discard_option(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
 }
 
 fn apply_fix(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
-    let ids = a["findings"].as_array().ok_or("findings must be a list")?;
+    if a["system"].is_string() {
+        return apply_fix_group(c, a, cx);
+    }
+    let ids = a["findings"].as_array().ok_or("findings must be a list, or give system")?;
     if a["all_like"].as_bool() == Some(true) {
         return apply_fix_like(c, a, ids, cx);
     }
@@ -1913,7 +1916,7 @@ fn apply_fix(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     Ok(o.finish().into())
 }
 
-/// Gap around runs of a bulk clash fix, as the `clashes` rule's own fixes.
+/// Gap between runs of a bulk jog, as the `clashes` rule's own fixes.
 const BULK_GAP: f64 = 0.05;
 /// Reasons listed per skipped crossing; the rest are counted.
 const BULK_REASONS: usize = 10;
@@ -1934,12 +1937,35 @@ fn apply_fix_like(c: &mut Core, a: &J, ids: &[J], cx: &CallCx<'_>) -> Result<Don
     let m = &c.ed.model;
     let (ka, kb) = (m.clash_key_of(ea).map_err(|e| e.to_string())?, m.clash_key_of(eb).map_err(|e| e.to_string())?);
     let key = m.clash_group_key(&ka, &kb).map_err(|e| e.to_string())?;
+    plan_group(c, a, key, id, cx)
+}
+
+/// "Every crossing of system X through type Y" (or "x system Z") by names, as one plan item.
+fn apply_fix_group(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    let named = a["findings"].as_array().is_some_and(|f| !f.is_empty()) || a["all_like"].as_bool() == Some(true);
+    if named {
+        return Err(CmdError::wire(ErrorCode::InvalidArgs, "give findings or system, not both"));
+    }
+    let system = a["system"].as_str().unwrap_or_default();
+    let key = c
+        .ed
+        .model
+        .clash_group_named(system, a["category"].as_str(), a["through"].as_str(), a["with"].as_str())
+        .map_err(|e| CmdError::wire(ErrorCode::InvalidArgs, fmt::text(&e.to_string())))?;
+    plan_group(c, a, key, "", cx)
+}
+
+/// Preview or plan one bulk fix of a clash group; `id` is the finding it came from, if any.
+fn plan_group(c: &mut Core, a: &J, key: ddc_model::ClashGroupKey, id: &str, cx: &CallCx<'_>) -> Result<Done, String> {
+    let m = &c.ed.model;
     let host = [&key.a.cat, &key.b.cat].iter().any(|c| *c == "wall" || *c == "slab");
     let mode = match a["mode"].as_str() {
-        Some(t) => ddc_model::BulkMode::parse(t).ok_or("mode must be sleeve, jog_up or jog_down")?,
+        Some(t) => ddc_model::BulkMode::parse(t).ok_or("mode must be sleeve, jog, jog_up or jog_down")?,
         None if host => ddc_model::BulkMode::Sleeve,
-        None => ddc_model::BulkMode::JogUp,
+        None => ddc_model::BulkMode::Jog,
     };
+    // a sleeve takes its clearance from the rule alone
+    let gap = if mode == ddc_model::BulkMode::Sleeve { 0.0 } else { BULK_GAP };
     let side = |s: &ddc_model::GroupSide| -> String {
         match m.clash_side_name(s).ok().flatten() {
             Some(n) => format!("{} {}", s.cat, fmt::text(&n)),
@@ -1947,7 +1973,7 @@ fn apply_fix_like(c: &mut Core, a: &J, ids: &[J], cx: &CallCx<'_>) -> Result<Don
         }
     };
     let group = format!("{} x {}", side(&key.a), side(&key.b));
-    let r = m.clash_bulk_preview(&key, mode, BULK_GAP).map_err(|e| e.to_string())?;
+    let r = m.clash_bulk_preview(&key, mode, gap).map_err(|e| e.to_string())?;
     let skipped: Vec<J> = r
         .skipped
         .iter()
@@ -1956,6 +1982,17 @@ fn apply_fix_like(c: &mut Core, a: &J, ids: &[J], cx: &CallCx<'_>) -> Result<Don
         .collect();
     let mut o = Out::new(c.max_chars);
     o.put("group", &json!(group));
+    let rule = match mode {
+        ddc_model::BulkMode::Sleeve => Some(format!(
+            "sleeve clearance 25 mm around pipes up to DN50, else 50 mm; sizes rounded up to {} mm",
+            (ddc_model::SLEEVE_STEP * 1000.0).round()
+        )),
+        ddc_model::BulkMode::Jog => Some(format!("gives way: {}; inside the ceiling void", ddc_model::GIVE_WAY)),
+        _ => None,
+    };
+    if let Some(rule) = rule {
+        o.put("rule", &json!(rule));
+    }
     o.put("found", &json!(r.found));
     o.put("fixable", &json!(r.fixed));
     o.put("skipped", &json!(r.skipped.len()));
@@ -1977,8 +2014,9 @@ fn apply_fix_like(c: &mut Core, a: &J, ids: &[J], cx: &CallCx<'_>) -> Result<Don
             }
         }
     }
-    let fix = ddc_model::checks::Fix::Clash(ddc_model::ClashFix::Bulk { key, mode, gap: BULK_GAP });
-    let op = PlanOp::Fix(FindingRef { id: id.to_string(), rule: "clash_bulk".into(), key: group.clone(), elements, fix });
+    let fix = ddc_model::checks::Fix::Clash(ddc_model::ClashFix::Bulk { key, mode, gap });
+    let id = if id.is_empty() { group.clone() } else { id.to_string() };
+    let op = PlanOp::Fix(FindingRef { id, rule: "clash_bulk".into(), key: group.clone(), elements, fix });
     let title = fmt::text(&format!("{group}: {} of {}", r.fixed, r.found));
     let (item, counts) = c.add_item(title, why_of(a), op, cx.actor).map_err(|e| e.to_string())?;
     o.put("item", &json!(item));

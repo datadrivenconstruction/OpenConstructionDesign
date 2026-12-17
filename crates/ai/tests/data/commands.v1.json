@@ -8741,7 +8741,7 @@
           }
         ]
       },
-      "summary": "What generator stages read of the open model, however it was made: storeys and roof, spaces with kind and unit, walls by role, openings, shafts by kind, stairs, fixtures. Kinds come from the RoomKind property, else the room name in any listed language; unresolved lists rooms of unknown kind, unmatched the components outside the built-in library.",
+      "summary": "What generator stages read of the open model: storeys and roof, spaces with kind and unit, walls by role, openings, shafts by kind, stairs, fixtures. Kinds: RoomKind property, else the room name; unresolved lists rooms of unknown kind, unmatched the components outside the built-in library.",
       "surface": "all",
       "text": "api.cmd.plan_semantics",
       "version": 1
@@ -9318,33 +9318,59 @@
         "additionalProperties": false,
         "properties": {
           "all_like": {
-            "description": "true: the one clash finding given stands for its group, the same system crossing the same element type (all CW pipes through W200 walls), and every crossing of that group is fixed by one plan item, one undo step; call with preview first",
+            "description": "true: one clash finding stands for its group (same system x type); one plan item fixes all",
             "type": "boolean"
           },
+          "category": {
+            "description": "Runs of a mixed system",
+            "enum": [
+              "pipe",
+              "duct",
+              "tray",
+              "conduit"
+            ],
+            "type": "string"
+          },
           "findings": {
-            "description": "Finding references returned by run_checks",
+            "description": "From run_checks",
             "items": {
+              "maxLength": 120,
               "type": "string"
             },
+            "maxItems": 200,
             "type": "array"
           },
           "mode": {
-            "description": "With all_like: sleeve (opening in a wall or slab; the default when one side is a wall or slab), jog_up or jog_down (the run with the smaller section jogs past the other at each crossing; the default for two runs is jog_up)",
+            "description": "sleeve (walls, slabs): opening, 25/50 mm clearance, 50 mm steps. jog (runs): the lower priority run (drain > duct > pipe > tray) humps over or under in the ceiling void, refused if no room. jog_up, jog_down",
             "enum": [
               "sleeve",
+              "jog",
               "jog_up",
               "jog_down"
             ],
             "type": "string"
           },
           "preview": {
-            "description": "With all_like: only count found, fixable and skipped crossings with reasons; nothing is planned",
+            "description": "Group: only count, with reasons",
             "type": "boolean"
+          },
+          "system": {
+            "description": "Instead of findings: a system name; its crossings through a type or with a system as one plan item",
+            "maxLength": 120,
+            "type": "string"
+          },
+          "through": {
+            "description": "Wall or slab type",
+            "maxLength": 120,
+            "type": "string"
+          },
+          "with": {
+            "description": "Other system",
+            "maxLength": 120,
+            "type": "string"
           }
         },
-        "required": [
-          "findings"
-        ],
+        "required": [],
         "type": "object"
       },
       "kind": "edit",
@@ -9403,10 +9429,10 @@
           }
         ]
       },
-      "summary": "Plan: apply the fixes of check findings; all_like fixes a whole group of repeated clashes at once.",
+      "summary": "Plan: apply the fixes of check findings or of a clash group.",
       "surface": "all",
       "text": "api.cmd.apply_fix",
-      "version": 2
+      "version": 3
     },
     {
       "destructive": true,
@@ -23937,7 +23963,7 @@
           }
         ]
       },
-      "summary": "Check the model against a buildingSMART IDS 1.0 file (entity, attribute, property, classification, material and partOf facets with enumeration, pattern, bounds and length restrictions): per specification how many applicable elements pass, and per failing element which requirement is missing, wrong or prohibited. Elements are seen as the IFC export names them. Passing is not proof of code compliance.",
+      "summary": "Check the model against a buildingSMART IDS 1.0 file (all facets and restrictions): per specification how many applicable elements pass, and per failing element which requirement is missing, wrong or prohibited. Elements are seen as the IFC export names them. Passing is not proof of code compliance.",
       "surface": "all",
       "text": "api.cmd.check_ids",
       "version": 1

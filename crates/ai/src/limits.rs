@@ -266,6 +266,8 @@ limits! {
         tools: ["define_family"], doc: "a definition holds at most {n} characters", src: ["ai/src/catalog.rs::MAX_FAMILY_TEXT"];
     FAMILY_NAME = "family_name", 80, Chars, G, "a family name is a label",
         tools: ["define_family"], doc: "a family name holds at most {n} characters", src: ["ai/src/catalog.rs::MAX_FAMILY_NAME"];
+    FIX_NAME = "fix_name", 120, Chars, G, "a finding reference, system or type name is a label",
+        tools: [], doc: "", src: ["ai/src/catalog.rs::MAX_FIX_NAME"];
     RETRIES = "retries", 2, Count, G, "a failing provider is not called forever",
         tools: [], doc: "", src: ["ai/src/convo.rs::MAX_RETRIES"];
     RETRY_WAIT = "retry_wait", 60, Seconds, G, "a retry never waits longer than this",
@@ -415,7 +417,7 @@ limits! {
     SNAPSHOT_PNG = "snapshot_png", 1_500_000, Bytes, G, "a picture rides in the prompt",
         tools: [], doc: "", src: ["app/src/ai/snapshot.rs::MAX_PNG"];
     FINDINGS = "findings", 200, Count, G, "findings listed per reply; the rest are counted",
-        tools: ["run_checks"], doc: "lists at most {n} findings; the rest are counted", src: ["app/src/ai/tools_read.rs::MAX_FINDINGS"];
+        tools: ["run_checks"], doc: "lists at most {n} findings; the rest are counted", src: ["app/src/ai/tools_read.rs::MAX_FINDINGS", "ai/src/catalog.rs::MAX_FIX_FINDINGS"];
     REQ_LIST = "req_list", 20, Count, G, "requirements listed per reply",
         tools: [], doc: "", src: ["app/src/ai/tools_read.rs::REQ_LIMIT"];
     MCP_OPS = "mcp_ops", 5000, Count, G, "agent operations kept per session",
