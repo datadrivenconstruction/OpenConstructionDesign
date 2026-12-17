@@ -1310,3 +1310,38 @@ fn levels_of_the_site_alone_get_no_plan_unless_asked() {
     assert_eq!(plans(false), vec![lv]);
     assert_eq!(plans(true), vec![bank, lv]);
 }
+
+/// A tower of solids made on the ground level (#71): each platform level above it gets a plan
+/// that cuts the body rising through it.
+#[test]
+fn a_solid_rising_through_levels_is_cut_on_their_plans() {
+    let mut m = Model::open(":memory:").unwrap();
+    let ground_lv = m.add_level("Ground", 0.0).unwrap();
+    let first = m.add_level("First Platform", 57.6).unwrap();
+    let second = m.add_level("Second Platform", 115.7).unwrap();
+    // legs to the top, one to the first platform, one stub: no two plans alike
+    for (x, top) in [(0.0, 120.0), (30.0, 120.0), (60.0, 60.0), (90.0, 10.0)] {
+        form(&mut m, ground_lv, [x, 0.0, x + 4.0, 4.0], (0.0, top));
+    }
+    let cat = catalog("en");
+    let text = |k: &str| cat.get(k).cloned().unwrap_or_else(|| k.to_string());
+    let sched = |_: &str| None;
+    let opt = DsetOptions { sections: false, elevations: false, ..Default::default() };
+    let p = plan_drawing_set(&m, &opt, &ctx_for(&text, &sched)).unwrap();
+    let levels: Vec<i64> = p
+        .plan
+        .sheets
+        .iter()
+        .flat_map(|s| &s.viewports)
+        .filter_map(|v| match v.view {
+            DsetRef::Plan { level, .. } => Some(level),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(levels, vec![ground_lv, first, second]);
+    for (lv, n) in [(first, 3), (second, 2)] {
+        let d = m.solids_plan(lv, ddc_model::DEFAULT_CUT).unwrap();
+        let cuts = d.iter().filter(|p| matches!(p, ddc_model::ViewPrim::SectionCut { .. })).count();
+        assert_eq!(cuts, n, "level {lv}");
+    }
+}
