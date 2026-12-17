@@ -492,6 +492,29 @@ pub fn face_at(p: [f64; 3], rad: f64) -> Option<ddc_io::pointcloud::analysis::Pl
     ddc_io::pointcloud::analysis::fit_plane(&pts).filter(|f| f.count >= 12 && f.rms <= FACE_FLAT)
 }
 
+/// Height gap that parts two scanned layers, metres: the two faces of a slab are further apart,
+/// the rows of a wall scanned every 5 cm and a sloped floor are closer.
+const LAYER_GAP: f64 = 0.1;
+
+/// The points of `pts` in the layer through height `z`: the run of heights around `z` with no
+/// gap over [`LAYER_GAP`].
+fn layer_of(mut pts: Vec<[f64; 3]>, z: f64) -> Vec<[f64; 3]> {
+    pts.sort_by(|a, b| a[2].total_cmp(&b[2]));
+    let Some(at) = pts.iter().position(|q| q[2] >= z - 1e-9) else {
+        return pts;
+    };
+    let (mut lo, mut hi) = (at, at);
+    while lo > 0 && pts[lo][2] - pts[lo - 1][2] <= LAYER_GAP {
+        lo -= 1;
+    }
+    while hi + 1 < pts.len() && pts[hi + 1][2] - pts[hi][2] <= LAYER_GAP {
+        hi += 1;
+    }
+    pts.truncate(hi + 1);
+    pts.drain(..lo);
+    pts
+}
+
 static FLOOR_PICK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// A click in 3D makes a level at the scan floor under it (armed from the window).
@@ -507,8 +530,16 @@ pub fn set_floor_pick(on: bool) {
 /// The error is a catalog key.
 pub fn floor_at(o: [f64; 3], d: [f64; 3], reach: (f64, f64)) -> Result<f64, &'static str> {
     let p = ray_pick(o, d, reach, &|_| true).ok_or("pointcloud.pick_none")?;
-    let f = face_at(p, 0.3)
-        .filter(|f| f.is_horizontal(10.0))
+    // a slab scanned from both sides (ceiling 2.8, floor above 3.0): fit the clicked layer only
+    let pts = layer_of(around(p, 0.3, FACE_PTS), p[2]);
+    // one row of points (the top of a wall) fits a level plane too: a floor spreads both ways
+    let span = |k: usize| {
+        let v = pts.iter().map(|q| q[k]);
+        v.clone().fold(f64::NEG_INFINITY, f64::max) - v.fold(f64::INFINITY, f64::min)
+    };
+    let f = ddc_io::pointcloud::analysis::fit_plane(&pts)
+        .filter(|f| f.count >= 12 && f.rms <= FACE_FLAT && f.is_horizontal(10.0))
+        .filter(|_| span(0) >= 0.1 && span(1) >= 0.1)
         .ok_or("pointcloud.pick_not_floor")?;
     Ok((f.project(p)[2] * 1000.0).round() / 1000.0)
 }
@@ -1097,7 +1128,7 @@ fn runs(cat: &ddc_ui::Catalog, st: &PcUi) -> Vec<Run> {
     };
     if let Some((file, job)) = st.job.as_ref() {
         let v = job.view(&[], Some(file.clone()));
-        push(Kind::Load, v, "pointcloud.loading", &[("file", file)], "pointcloud.cancel_tip");
+        push(Kind::Load, v, "pointcloud.loading", &[("file", file.as_str())], "pointcloud.cancel_tip");
     }
     if let Some(job) = st.restore.as_ref() {
         let v = job.view(&[], None);
@@ -1109,7 +1140,7 @@ fn runs(cat: &ddc_ui::Catalog, st: &PcUi) -> Vec<Run> {
     }
     if let Some(v) = crate::pointcloud_fit::busy_view() {
         let what = cat.t(v.title);
-        push(Kind::Fit, v, "pointcloud.working", &[("what", &what)], "pointcloud.work_cancel_tip");
+        push(Kind::Fit, v, "pointcloud.working", &[("what", what.as_str())], "pointcloud.work_cancel_tip");
     }
     out
 }
@@ -1872,4 +1903,34 @@ mod tests {
         reset_clouds();
     }
 
+    /// A slab scanned from both sides: the ceiling below at 2.8 m, the floor above at 3.0 m.
+    /// A click from above makes the floor's level, a click from below the ceiling's.
+    #[test]
+    fn a_floor_pick_on_a_slab_scanned_from_both_sides_takes_the_clicked_face() {
+        let _g = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        reset_clouds();
+        let mut c = Cloud::default();
+        for i in 0..=120 {
+            for j in 0..=120 {
+                let (x, y) = (i as f32 * 0.05, j as f32 * 0.05);
+                c.pos.push([x, y, 2.8]);
+                c.pos.push([x, y, 3.0]);
+            }
+        }
+        add(Entry {
+            r: PointCloudRef::new("slab.e57"),
+            data: Arc::new(Data::new(c)),
+        });
+        let (down, up) = ([0.0, 0.0, -1.0], [0.0, 0.0, 1.0]);
+        assert_eq!(floor_at([3.02, 3.02, 10.0], down, (0.03, 0.0)), Ok(3.0));
+        assert_eq!(floor_at([3.02, 3.02, 1.0], up, (0.03, 0.0)), Ok(2.8));
+        // a slant click from the room under it, as the 3D camera looks at the ceiling
+        assert_eq!(floor_at([1.0, 1.0, 1.5], [0.6, 0.0, 0.8], (0.03, 0.0)), Ok(2.8));
+        // a wall scanned every 5 cm is one layer, still no floor
+        let wall: Vec<[f64; 3]> = (0..=60).map(|k| [0.0, 0.0, f64::from(k) * 0.05]).collect();
+        assert_eq!(layer_of(wall.clone(), 1.0).len(), wall.len());
+        let two = vec![[0.0, 0.0, 2.8], [0.1, 0.0, 2.8], [0.0, 0.0, 3.0], [0.1, 0.1, 3.0]];
+        assert_eq!(layer_of(two, 3.0), vec![[0.0, 0.0, 3.0], [0.1, 0.1, 3.0]]);
+        reset_clouds();
+    }
 }
