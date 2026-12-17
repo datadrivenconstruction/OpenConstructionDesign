@@ -1355,8 +1355,11 @@ mod tests {
         };
         let rings = [ring(2.0, 4.0), ring(4.0, 8.0), ring(8.0, 12.0), ring(12.0, 20.0)];
         let seen = format!("rings {rings:?}, centre {:?} / {:?}, aside {:?} / {:?}", px(&on, 48, 48), px(&off, 48, 48), px(&on, 48, 20), px(&off, 48, 20));
-        assert!(rings[1] >= 1.0, "glow around the glint: {seen}");
-        assert!(rings[1] > rings[3], "the glow fades outwards: {seen}");
+        // the glint saturates a core of some 8 pixels, where the bloom only spreads light out;
+        // just outside it the frame brightens, less further out (subtle: 4% of the light)
+        assert!(sum(&off, 48, 48) > sum(&off, 48, 20) + 150, "a glint at the centre: {seen}");
+        assert!(rings[2] > 0.1, "glow around the glint: {seen}");
+        assert!(rings[2] > rings[3], "the glow fades outwards: {seen}");
         for (x, y) in [(1, 1), (94, 1), (1, 94), (94, 94)] {
             assert!(diff(&px(&on, x, y), &px(&off, x, y)) <= 6, "far corner ({x},{y}) keeps its pixel");
         }
