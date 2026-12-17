@@ -156,6 +156,8 @@ struct Core {
     stair2: Option<(GStair, Vec<P>)>,
     /// The lift shafts of the bank, in one row or two facing rows.
     shafts: Vec<Vec<P>>,
+    /// Local `x` range of the service shaft cell, when the core has one.
+    svc: Option<(f64, f64)>,
     /// Loop positions on the outer ring when the core stands in the band.
     band: Option<(f64, f64)>,
     /// In the band: the loop positions where each cell starts, then where the last ends.
@@ -177,6 +179,12 @@ struct End {
 }
 
 fn core_at(spec: &ProjectSpec, f: Frame, d: f64, pair: bool) -> Result<Core, GenError> {
+    core_with(spec, f, d, pair, 0.0)
+}
+
+/// The core with a service shaft cell `shaft` wide after the lift room (none at 0): the risers
+/// of the air and the cable riser stand in it, at one place on every storey.
+fn core_with(spec: &ProjectSpec, f: Frame, d: f64, pair: bool, shaft: f64) -> Result<Core, GenError> {
     let (fit, wmm) = fit_stair(spec, mm(d))?;
     let sw = (wmm as f64 / 1000.0).max(2.0);
     let mut cells = vec![(0.0, sw, RoomKind::Stair)];
@@ -186,6 +194,11 @@ fn core_at(spec: &ProjectSpec, f: Frame, d: f64, pair: bool) -> Result<Core, Gen
     if spec.lift {
         cells.push((sw, sw + lw, RoomKind::Lift));
     }
+    let svc = (shaft > 0.0).then(|| {
+        let x0 = cells.last().map_or(sw, |c| c.1);
+        cells.push((x0, x0 + shaft, RoomKind::Technical));
+        (x0, x0 + shaft)
+    });
     let (bw, bd) = (fit.hi.0 - fit.lo.0, fit.hi.1 - fit.lo.1);
     let first_w = cells.last().map_or(sw, |c| c.1);
     let target = ((sw - bw) / 2.0, 0.1);
@@ -221,7 +234,32 @@ fn core_at(spec: &ProjectSpec, f: Frame, d: f64, pair: bool) -> Result<Core, Gen
         (s2, h2)
     });
     let w = cells.last().map_or(sw, |c| c.1);
-    Ok(Core { f, w, d, cells, stair, hole, stair2, shafts, band: None, seat: vec![], sag: 0.0, end: None })
+    Ok(Core { f, w, d, cells, stair, hole, stair2, shafts, svc, band: None, seat: vec![], sag: 0.0, end: None })
+}
+
+/// The shafts of the core's service cell `x0..x1`: a strip for the cables and the water risers
+/// beside the lift room when those services run, the air risers' shaft in the rest.
+fn svc_rings(spec: &ProjectSpec, c: &Core, x0: f64, x1: f64) -> Vec<(Vec<P>, Vec<crate::ShaftKind>)> {
+    let ins = lift_inset();
+    let mut out = vec![];
+    let mut x = x0 + ins;
+    let sv = spec.services;
+    if sv.electrical || sv.water {
+        let w = super::hvac::cable_strip();
+        let mut kinds = vec![];
+        if sv.electrical {
+            kinds.push(crate::ShaftKind::Electrical);
+        }
+        if sv.water {
+            kinds.push(crate::ShaftKind::Riser);
+        }
+        out.push((c.f.rect(x, x + w, ins, c.d - ins), kinds));
+        x += w + rule("core.lift_wall");
+    }
+    if x1 - ins > x {
+        out.push((c.f.rect(x, x1 - ins, ins, c.d - ins), vec![crate::ShaftKind::Duct]));
+    }
+    out
 }
 
 /// Whether the core of a plate of `plate_area` m2 takes a separated pair of stairs, by
@@ -1858,7 +1896,7 @@ fn two_bands(region: &Region, d: f64, c: f64) -> bool {
 /// The band depth of a plate: the brief's, or for a plate too thin for two such bands and the
 /// corridor on some floor, bands narrowed step by step down to the rule's least depth. A ring
 /// of bands lines every facade, so a thinner plate has no single-loaded form here: it is refused.
-fn plate_band(spec: &ProjectSpec, regions: &[Region]) -> Result<f64, GenError> {
+pub(super) fn plate_band(spec: &ProjectSpec, regions: &[Region]) -> Result<f64, GenError> {
     let (d0, c) = (spec.band_depth, spec.corridor);
     let lo = super::rules::def("depth.band").map_or(3.0, |r| r.min);
     let holds = |d: f64| regions.iter().all(|r| two_bands(r, d, c));
@@ -2384,6 +2422,13 @@ fn finish(
         for s in &c.shafts {
             l.shafts.push(GShaft::new(s.clone(), crate::ShaftKind::Lift));
         }
+        if let Some((x0, x1)) = c.svc {
+            for (ring, kinds) in svc_rings(spec, c, x0, x1) {
+                for kind in kinds {
+                    l.shafts.push(GShaft::new(ring.clone(), kind));
+                }
+            }
+        }
     }
     let caps = [
         (l.walls.len(), slots::OPENINGS - slots::WALLS, "walls"),
@@ -2527,16 +2572,21 @@ pub(super) fn build(spec: &ProjectSpec) -> Result<GProject, GenError> {
         // and their lobby; one deep row where the interior has no room for it
         let facing = if lift_row_full(spec) { facing_depth(spec) as f64 / 1000.0 } else { 0.0 };
         let mut placed = None;
-        for dc in [facing, d].into_iter().filter(|&x| x >= d) {
-            let probe = core_at(spec, f0, dc, pair_in)?;
-            if let Some(f) = central(base, &zs, probe.w, probe.d, target) {
-                placed = Some((f, dc));
-                break;
+        // the widest service shaft the interior of every floor still holds, else none
+        let mut widths = if spec.lift { super::hvac::shaft_widths(spec, &regions, d, d) } else { vec![] };
+        widths.push(0.0);
+        'fit: for &sw in &widths {
+            for dc in [facing, d].into_iter().filter(|&x| x >= d) {
+                let probe = core_with(spec, f0, dc, pair_in, sw)?;
+                if let Some(f) = central(base, &zs, probe.w, probe.d, target) {
+                    placed = Some((f, dc, sw));
+                    break 'fit;
+                }
             }
         }
         match placed {
-            Some((f, dc)) => {
-                let mut core = core_at(spec, f, dc, pair_in)?;
+            Some((f, dc, sw)) => {
+                let mut core = core_with(spec, f, dc, pair_in, sw)?;
                 core.end = end;
                 Some(core)
             }

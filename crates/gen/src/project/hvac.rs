@@ -19,6 +19,9 @@ use ddc_geom::mep::duct_sizing::{
 use std::f64::consts::PI;
 
 mod flat;
+mod plate;
+
+pub(crate) use plate::{cable_strip, shaft_widths};
 
 /// The design numbers the layout reads on its hot paths, read once per design from the rules.
 #[derive(Clone, Copy, Debug)]
@@ -1734,6 +1737,15 @@ pub(crate) fn ventilate(spec: &ProjectSpec, p: &mut GProject) -> Result<(), GenE
     }
     if residential(spec) && rule("services.hvac.housing_units") >= 1.0 && flat::per_flat(spec, p)? {
         return finish(p);
+    }
+    if spec.plate.is_some() {
+        if plate::ring(spec, p)? {
+            return finish(p);
+        }
+        // the corridor plan of the bands does not fit a plate: without a shaft in its core it
+        // takes no air, and says so
+        p.metrics.extend([("hvac_unserved", 1.0), ("hvac_refused_shaft", 1.0)]);
+        return Ok(());
     }
     let tags = dedicated_tags();
     let mut why = vec![];

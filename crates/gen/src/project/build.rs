@@ -1705,6 +1705,21 @@ fn build_ruled(spec: &ProjectSpec) -> Result<GProject, GenError> {
     finished(spec, p)
 }
 
+/// A plan drawn on a footprint or from pins, ventilated; a design the air does not fit keeps
+/// the plan without it and says why.
+fn aired(spec: &ProjectSpec, p: GProject) -> GProject {
+    let mut q = p.clone();
+    match super::hvac::ventilate(spec, &mut q) {
+        Ok(()) => q,
+        Err(e) => {
+            let mut p = p;
+            p.metrics.extend([("hvac_unserved", 1.0), ("hvac_refused_main", 1.0)]);
+            p.services.issues.push(format!("info: no air: {e}"));
+            p
+        }
+    }
+}
+
 /// The project drawn and placed on its site, at the brief's origin.
 fn sited(spec: &ProjectSpec) -> Result<GProject, GenError> {
     let mut base = spec.clone();
@@ -1714,9 +1729,9 @@ fn sited(spec: &ProjectSpec) -> Result<GProject, GenError> {
     base.design = super::Design { structure: spec.design.structure, ..super::Design::default() };
     let d = &spec.design;
     let mut p = if spec.pins.is_some() {
-        super::plate::build_free(&base)?
+        aired(&base, super::plate::build_free(&base)?)
     } else if spec.plate.is_some() {
-        super::plate::build(&base)?
+        aired(&base, super::plate::build(&base)?)
     } else if d.massing == super::Massing::Bar && d.step_at(spec.floors).is_none() {
         // the free plan leaves no room for the flights
         if spec.site.split_plan { build_bar(&base)? } else { bar_or_free(&base)? }
