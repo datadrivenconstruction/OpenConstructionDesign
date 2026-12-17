@@ -1,5 +1,11 @@
 # Neuigkeiten
 
+## 2.0.5
+- Punktwolken: E57-, LAS-, LAZ-, PLY-, PTS- und XYZ-Scans in der 3D-Ansicht und im Fenster Punktwolken; sie bleiben in ihren Dateien und werden innerhalb eines Punktbudgets gezeichnet.
+- Wände an Scanpunkten und angepassten Wandflächen fangen, Grundriss-Schnitt des Scans anzeigen und Ebenen aus erkannten Geschossen anlegen; Schnitte und Geschosshöhen laufen im Hintergrund mit Fortschritt und Abbruch.
+- Vorzeichenbehaftete Abweichung des Modells vom Scan, von Grün bis Rot gefärbt; vier KI-Werkzeuge für Punktwolken, mit Rückgängig.
+- KI-Chat: ältere Bilder entfallen und die ältesten Beiträge schrumpfen, wenn der Kontext lang wird; load_tools nennt bei unbekanntem Namen die nächste Gruppe.
+
 ## 2.0.4
 - Kollisionen: Wiederholungen werden nach System und Typ gruppiert und mit einem Klick behoben; Berührungen sind Warnungen, Durchdringungen werden gemessen; Rohre weichen einander aus.
 - KI: 12 weitere Handwerkzeug-Bearbeitungen, Entwürfe überstehen das Beenden, ein Bildausschnitt oder PDF-Bereich in voller Auflösung, 3D-Ansichten des ganzen Gebäudes, ein Name für jeden Schritt.

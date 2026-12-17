@@ -1,5 +1,11 @@
 # What's new
 
+## 2.0.5
+- Point clouds: open E57, LAS, LAZ, PLY, PTS and XYZ scans in the 3D view and the Point clouds window; they stay in their files and draw within a point budget.
+- Snap walls to scan points and fitted wall faces, see a plan slice of the scan, and create levels from floors found in the scan; slices and floor heights run in the background with progress and cancel.
+- Signed deviation of the model from the scan, coloured green to red; four AI tools for point clouds, with undo.
+- AI chat: older images are dropped and the oldest turns shrink when the context gets long; load_tools names the nearest group for an unknown name.
+
 ## 2.0.4
 - Clashes: repeated clashes are grouped by system and type and fixed with one click; touches are warnings, penetrations are measured; pipes jog around each other.
 - AI: 12 more hand-tool edits, drafts that survive exit, a region of a picture or PDF at full resolution, whole-building 3D renders, a name for every step.

@@ -1,5 +1,11 @@
 # Novedades
 
+## 2.0.5
+- Nubes de puntos: abre escaneos E57, LAS, LAZ, PLY, PTS y XYZ en la vista 3D y en la ventana Nubes de puntos; se quedan en sus archivos y se dibujan dentro de un presupuesto de puntos.
+- Ajusta muros a puntos del escaneo y a caras de muro ajustadas, ve un corte en planta del escaneo y crea niveles desde los suelos hallados; los cortes y alturas de planta se calculan en segundo plano con progreso y cancelación.
+- Desviación con signo del modelo respecto al escaneo, coloreada de verde a rojo; cuatro herramientas de IA para nubes de puntos, con deshacer.
+- Chat de IA: se descartan las imágenes antiguas y los turnos más viejos se reducen cuando el contexto crece; load_tools indica el grupo más cercano si el nombre no existe.
+
 ## 2.0.4
 - Colisiones: las repetidas se agrupan por sistema y tipo y se corrigen con un clic; los roces son avisos, las penetraciones se miden; las tuberías se desvían entre sí.
 - IA: 12 ediciones más con herramientas manuales, borradores que sobreviven al cierre, una región de imagen o PDF a plena resolución, vistas 3D de todo el edificio, un nombre para cada paso.

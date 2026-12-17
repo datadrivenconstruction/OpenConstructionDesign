@@ -3,6 +3,23 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.0.5 (2026-12-17)
+
+### Point clouds
+- Scans open in the 3D view from E57, LAS, LAZ, PLY, PTS and XYZ/TXT/CSV files. They stay in their files; an octree draws an even sample near the eye within a point budget, on the GPU, depth-tested with the model and cut by the section box.
+- A Point clouds window adds a file with progress and cancel, and sets placement, colour mode, point size and budget. Survey coordinates shift to the project origin. RCP and RCS files explain how to export E57.
+- The plan shows a slice of the scan 1.0-1.4 m above the level. The wall tool snaps to scan points and to wall faces fitted through the scan.
+- Floors and ceilings found in the scan become levels with one click, or pick a floor in 3D. Slices and floor heights run in the background with progress and cancel.
+- Deviation of the selection from the scan is signed (in front of or behind the face), covers instanced meshes, and colours points from green to red.
+- AI tools pointcloud_list, pointcloud_place, pointcloud_toggle and pointcloud_deviation; their changes can be undone.
+
+### AI
+- The chat trims its context by budget: images of turns older than the last two are dropped, and the oldest turns shrink to a stub when over budget.
+- An unknown group name in load_tools names the nearest groups or the group that owns the tool.
+
+### Tests
+- The read-only folder test of the versions window skips itself when the process can still write to the folder.
+
 ## 2.0.4 (2026-12-16)
 
 ### Clashes
