@@ -2509,25 +2509,29 @@ fn generate_options() -> Schema {
     ])
 }
 
+/// Findings one apply_fix call takes: as many as run_checks lists.
+const MAX_FIX_FINDINGS: usize = crate::limits::FINDINGS.us();
+const MAX_FIX_NAME: usize = crate::limits::FIX_NAME.us();
+
 fn apply_fix() -> Schema {
+    let name = || str_max(MAX_FIX_NAME);
     obj(vec![
-        ("findings", desc("Finding references returned by run_checks", arr(str_()))),
-        (
-            "all_like",
-            opt(desc(ALL_LIKE_HELP, bool_())),
-        ),
-        (
-            "mode",
-            opt(desc("With all_like: sleeve (opening in a wall or slab; the default when one side is a wall or slab), jog_up or jog_down (the run with the smaller section jogs past the other at each crossing; the default for two runs is jog_up)", enum_(&["sleeve", "jog_up", "jog_down"]))),
-        ),
-        (
-            "preview",
-            opt(desc("With all_like: only count found, fixable and skipped crossings with reasons; nothing is planned", bool_())),
-        ),
+        ("findings", opt(desc("From run_checks", arr_max(name(), MAX_FIX_FINDINGS)))),
+        ("all_like", opt(desc(ALL_LIKE_HELP, bool_()))),
+        ("system", opt(desc(SYSTEM_HELP, name()))),
+        ("through", opt(desc("Wall or slab type", name()))),
+        ("with", opt(desc("Other system", name()))),
+        ("category", opt(desc("Runs of a mixed system", enum_(&["pipe", "duct", "tray", "conduit"])))),
+        ("mode", opt(desc(MODE_HELP, enum_(&["sleeve", "jog", "jog_up", "jog_down"])))),
+        ("preview", opt(desc("Group: only count, with reasons", bool_()))),
     ])
 }
 
-const ALL_LIKE_HELP: &str = "true: the one clash finding given stands for its group, the same system crossing the same element type (all CW pipes through W200 walls), and every crossing of that group is fixed by one plan item, one undo step; call with preview first";
+const ALL_LIKE_HELP: &str = "true: one clash finding stands for its group (same system x type); one plan item fixes all";
+
+const SYSTEM_HELP: &str = "Instead of findings: a system name; its crossings through a type or with a system as one plan item";
+
+const MODE_HELP: &str = "sleeve (walls, slabs): opening, 25/50 mm clearance, 50 mm steps. jog (runs): the lower priority run (drain > duct > pipe > tray) humps over or under in the ceiling void, refused if no room. jog_up, jog_down";
 
 fn define_rule() -> Schema {
     obj(vec![
@@ -3119,14 +3123,14 @@ static CATALOG: &[ToolSpec] = &[
     propose("set_rule", "Plan: change generation rules, range-checked, all or none; the project is rebuilt around its locks. A brief that cannot build is refused with its conflict.", set_rule).with_effect(Effect::Overwrites),
     propose("lock", "Plan: lock rules, storeys, rooms or zones of a project as built now; later changes keep them.", lock).with_effect(Effect::Overwrites),
     propose("unlock", "Plan: release locks of a project.", unlock).with_effect(Effect::Overwrites),
-    read("plan_semantics", "What generator stages read of the open model, however it was made: storeys and roof, spaces with kind and unit, walls by role, openings, shafts by kind, stairs, fixtures. Kinds come from the RoomKind property, else the room name in any listed language; unresolved lists rooms of unknown kind, unmatched the components outside the built-in library.", plan_semantics),
+    read("plan_semantics", "What generator stages read of the open model: storeys and roof, spaces with kind and unit, walls by role, openings, shafts by kind, stairs, fixtures. Kinds: RoomKind property, else the room name; unresolved lists rooms of unknown kind, unmatched the components outside the built-in library.", plan_semantics),
     read("explain", "Why a part, rule, score or element came out so: rule, value, source layer, effect.", explain),
     read("conflicts", "Why a project or a change cannot build: the smallest conflicting set of rules, rows and locks, and in-range relaxations as set_rule patches.", conflicts),
     read("compare_variants", "Up to four deliberately different variants: rules, penalty per tier, differences from the best and why each ranks lower. Changes nothing.", compare_variants).at_version(2),
     propose("regenerate", "Plan: rebuild a project around its locks from a spec patch or a compare_variants variant; lists what a lock refused.", regenerate).with_effect(Effect::Overwrites).at_version(2),
     propose("generate_options", "Draft up to eight design options of one generator, varying parameters by grid, Latin hypercube or random sampling. Each option is stored as a draft recipe on its own copy; nothing reaches the model until the person applies one. Refused with the reason when free disk or memory is low.", generate_options),
     propose("discard_option", "Drop a draft design option: its recipe stays marked rejected and its copy is moved to an archive folder, never deleted. Refused for an option the person already accepted.", discard_option).with_effect(Effect::Overwrites),
-    propose("apply_fix", "Plan: apply the fixes of check findings; all_like fixes a whole group of repeated clashes at once.", apply_fix).with_effect(Effect::Overwrites).at_version(2),
+    propose("apply_fix", "Plan: apply the fixes of check findings or of a clash group.", apply_fix).with_effect(Effect::Overwrites).at_version(3),
     propose("define_rule", "Plan: save a company rule as parameters of the rule engine.", define_rule).with_effect(Effect::Overwrites).at_version(2),
     propose("create_issue", "Draft an issue (BCF topic) about elements: title, description, priority, assignee, linked elements. Nothing is saved until the person confirms the card.", create_issue).at_version(2),
     propose("edit_wall_type", "Plan: add, remove or resize one layer of a wall type. Placed walls of the type keep their core centre or exterior face; the reply counts them.", edit_wall_type),
@@ -3231,7 +3235,7 @@ static CATALOG: &[ToolSpec] = &[
     propose(MASS_TO_FAMILY, MASS_TO_FAMILY_HELP, mass_to_family).plan_item(),
     propose(MAKE_FAMILY, MAKE_FAMILY_HELP, make_family).plan_item().with_effect(Effect::Overwrites).at_version(2),
     read("check_requirements", "Check the loaded information requirements: per category how many elements comply (198 of 202) and what is missing or invalid, with finding references for apply_fix. Only presence and form of values are checked: passing is not proof of code compliance.", check_requirements),
-    read("check_ids", "Check the model against a buildingSMART IDS 1.0 file (entity, attribute, property, classification, material and partOf facets with enumeration, pattern, bounds and length restrictions): per specification how many applicable elements pass, and per failing element which requirement is missing, wrong or prohibited. Elements are seen as the IFC export names them. Passing is not proof of code compliance.", check_ids),
+    read("check_ids", "Check the model against a buildingSMART IDS 1.0 file (all facets and restrictions): per specification how many applicable elements pass, and per failing element which requirement is missing, wrong or prohibited. Elements are seen as the IFC export names them. Passing is not proof of code compliance.", check_ids),
     read("requirements_report", "The loaded information requirements and the failing elements per category and parameter; `export` offers the report as a workbook the person saves. Passing is not proof of code compliance.", requirements_report),
     propose(
         "create_drawing_set",
