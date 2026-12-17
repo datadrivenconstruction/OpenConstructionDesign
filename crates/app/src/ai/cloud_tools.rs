@@ -71,6 +71,7 @@ fn pointcloud_list(c: &mut Core, _a: &J, _cx: &CallCx<'_>) -> Result<Done, Strin
                 "visible": e.r.visible,
                 "offset": e.r.offset.map(r3),
                 "rotation_deg": r3(e.r.rotation_deg),
+                "pivot": e.r.pivot.map(r3),
                 "color": color_name(e.r.color),
             })
         })
@@ -122,11 +123,14 @@ fn pointcloud_place(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, Strin
             .ok_or("color: rgb, intensity, elevation or single")?;
     }
     pc::ai_mark();
-    pc::set_ref(i, r.clone());
+    pc::set_ref(i, r);
+    // the pivot may be set by the move itself (a far survey cloud moved for the first time)
+    let r = pc::clouds()[i].r.clone();
     let mut o = Out::new(c.max_chars);
     o.put("cloud", &json!(i));
     o.put("offset", &json!(r.offset.map(r3)));
     o.put("rotation_deg", &json!(r3(r.rotation_deg)));
+    o.put("pivot", &json!(r.pivot.map(r3)));
     o.put("color", &json!(color_name(r.color)));
     Ok(o.finish().into())
 }
@@ -299,7 +303,8 @@ mod tests {
         add(scan(0.0));
         let (t, err) = call(&mut r, "pointcloud_list", json!({}));
         assert!(
-            !err && t.contains("site.e57") && t.contains("1281") && t.contains("floor_heights"),
+            !err && t.contains("site.e57") && t.contains("1281") && t.contains("floor_heights")
+                && t.contains("pivot"),
             "{t}"
         );
         let args = json!({"cloud": 0, "offset": [1.5, -2, 0.25], "rotation_deg": 90, "color": "elevation"});

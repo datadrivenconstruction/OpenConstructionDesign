@@ -11185,7 +11185,7 @@
           }
         ]
       },
-      "summary": "Point clouds (laser scans): index, file, points, visibility, placement, color; floor and ceiling heights found in them; plan slice state. RCP/RCS: export E57.",
+      "summary": "Point clouds (scans): index, file, points, visibility, placement with pivot, color; floor and ceiling heights found; plan slice state. RCP/RCS: export E57.",
       "surface": "all",
       "text": "api.cmd.pointcloud_list",
       "version": 1
@@ -11213,7 +11213,7 @@
             "type": "string"
           },
           "offset": {
-            "description": "Shift X, Y, Z in metres added to the file coordinates",
+            "description": "Shift X, Y, Z (m) added to file coordinates",
             "items": {
               "type": "number"
             },
@@ -11221,7 +11221,7 @@
             "type": "array"
           },
           "rotation_deg": {
-            "description": "Rotation about Z in degrees, applied before the offset",
+            "description": "Degrees about Z around the pivot from pointcloud_list, before the offset",
             "type": "number"
           }
         },
@@ -11298,7 +11298,7 @@
         "additionalProperties": false,
         "properties": {
           "cloud": {
-            "description": "Index from pointcloud_list; default every cloud",
+            "description": "Index from pointcloud_list; default all",
             "maximum": 999,
             "minimum": 0,
             "type": "integer"
