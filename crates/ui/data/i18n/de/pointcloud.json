@@ -54,6 +54,7 @@
  "pointcloud.dev_clear": "Abweichungsfarben entfernen",
  "pointcloud.dev_clear_tip": "Stellt die eigenen Farben jeder Punktwolke wieder her",
  "pointcloud.dev_cancel_tip": "Messung abbrechen; die Farben bleiben, wie sie waren",
+ "pointcloud.dev_cancelled": "Messung abgebrochen; die Farben bleiben, wie sie waren.",
  "api.cmd.pointcloud_list": "Punktwolken, ihre Platzierung und die darin gefundenen Bodenhöhen auflisten",
  "api.cmd.pointcloud_place": "Punktwolke verschieben, drehen oder umfärben",
  "api.cmd.pointcloud_toggle": "Punktwolken ein- oder ausblenden",

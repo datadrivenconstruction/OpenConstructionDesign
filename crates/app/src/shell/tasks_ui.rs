@@ -173,6 +173,10 @@ pub const SOURCES: &[Source] = &[
         view: crate::web_files::save_view,
         cancel: crate::web_files::save_cancel,
     },
+    Source {
+        view: crate::pointcloud::task_view,
+        cancel: crate::pointcloud::task_cancel,
+    },
 ];
 
 /// The running task, if any, in the order of [`SOURCES`].

@@ -54,6 +54,7 @@
  "pointcloud.dev_clear": "مسح ألوان الانحراف",
  "pointcloud.dev_clear_tip": "يعيد ألوان كل سحابة الأصلية",
  "pointcloud.dev_cancel_tip": "إيقاف القياس؛ تبقى الألوان كما كانت",
+ "pointcloud.dev_cancelled": "أُلغي القياس؛ تبقى الألوان كما كانت.",
  "api.cmd.pointcloud_list": "عرض سحب النقاط وموضعها وارتفاعات الأرضيات الموجودة فيها",
  "api.cmd.pointcloud_place": "تحريك سحابة نقاط أو تدويرها أو تغيير لونها",
  "api.cmd.pointcloud_toggle": "إظهار سحب النقاط أو إخفاؤها",

@@ -54,6 +54,7 @@
  "pointcloud.dev_clear": "ずれの色を消去",
  "pointcloud.dev_clear_tip": "各点群の元の色に戻します",
  "pointcloud.dev_cancel_tip": "測定を中止します。色は元のままです",
+ "pointcloud.dev_cancelled": "測定を取り消しました。色は元のままです。",
  "api.cmd.pointcloud_list": "点群、その配置、検出された床の高さを一覧表示",
  "api.cmd.pointcloud_place": "点群を移動、回転、色変更",
  "api.cmd.pointcloud_toggle": "点群の表示・非表示",
