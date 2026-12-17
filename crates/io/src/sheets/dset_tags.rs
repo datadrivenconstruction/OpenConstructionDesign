@@ -215,7 +215,7 @@ pub(super) fn settle_tags(
     }
     // rooms first: their tags hold the middle of the room, doors and windows fit about them
     tags.sort_by_key(|t| (t.cat != TagCat::Room, t.id));
-    let (dr, _) = super::dset::lone_view(&bare, scale, standard, pens, ctx, title, views, marks)?;
+    let (dr, _) = super::dset::lone_view(&bare, scale, standard, pens, ctx, title, views, marks, false, true)?;
     let sh = sheet_of(&dr.marks);
     let (sc, mc, s) = dr.transforms[0];
     let tf = |p: (f64, f64)| [sc[0] + (p.0 - mc[0]) / s, sc[1] + (p.1 - mc[1]) / s];

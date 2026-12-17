@@ -6,12 +6,12 @@
 //! parts are packed on sheets without overlaps and clear of the title block. Same model and
 //! options, same plan; the stable sheet keys let a second run update the same sheets.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::ops::Range;
 
 use ddc_model::{
     DsetPlan, DsetRef, DsetSchedule, DsetSheet, DsetViewport, GridAxis, Model, PlanView,
-    SectionSpec, SheetDef, ViewKind, ViewPrim, ViewRef, ViewportDef, COMPASS, DEFAULT_CUT,
+    SectionSpec, SheetDef, ViewKey, ViewKind, ViewPrim, ViewRef, ViewportDef, COMPASS, DEFAULT_CUT,
     DSET_LEVELS, DSET_SET, MarkPrefix,
 };
 
@@ -20,7 +20,7 @@ use super::dset_country::{within, Limits};
 use super::dset_rooms::{room_note, room_numbers, show_rooms, typical_rooms, Numbers};
 use super::dset_tags::settle_tags;
 use super::set::{
-    area_unit, extent_with_pens, plan_annotations, title_rect, view_drawing, view_title, Ctx, PlanMarks,
+    area_unit, extent, extent_with_pens, plan_annotations, title_rect, view_drawing, view_title, Ctx, PlanMarks,
     PAD,
 };
 use super::table::{continued_title, Layout, Table};
@@ -267,6 +267,8 @@ pub(super) fn lone_view(
     title: &str,
     views: &[SectionSpec],
     marks: &PlanMarks,
+    clip: bool,
+    titles: bool,
 ) -> Result<(SheetDrawing, [f64; 4]), SheetError> {
     let mut shown = d.clone();
     super::dset_area::localize_finish(&mut shown, ctx.text);
@@ -296,6 +298,12 @@ pub(super) fn lone_view(
     };
     let mut dr = compose_styled(&spec, &[])?;
     super::output::plan_view_marks(&mut dr, 0, standard, pens, scale, views)?;
+    if clip {
+        dr.clip(0, rect);
+    }
+    if !titles {
+        return Ok((dr, rect));
+    }
     let below = title_rect(&dr.marks, 0, rect);
     let mut pen = Pen {
         out: &mut dr.marks,
@@ -308,7 +316,7 @@ pub(super) fn lone_view(
 
 /// Paper extent of view `d` at 1:`scale` with its title, measured by drawing it once; `views`
 /// are the sections and elevations a plan marks, `marks` the floor levels and the room
-/// number note a plan shows beside its title.
+/// number note a plan shows beside its title; `crop` the model box the viewport is cut to.
 #[allow(clippy::too_many_arguments)]
 pub fn footprint(
     d: &PlanView,
@@ -319,10 +327,18 @@ pub fn footprint(
     title: &str,
     views: &[SectionSpec],
     marks: &PlanMarks,
+    crop: Option<[f64; 4]>,
 ) -> Result<Foot, SheetError> {
     let mut d = d.clone();
-    d.bbox = extent_with_pens(&d, scale, standard, pens);
-    let (dr, rect) = lone_view(&d, scale, standard, pens, ctx, title, views, marks)?;
+    d.bbox = match crop {
+        // the lone view pads its box, a cropped viewport has no pad
+        Some(c) => {
+            let p = (PAD * scale / 1000.0).min((c[2] - c[0]) / 2.0).min((c[3] - c[1]) / 2.0).max(0.0);
+            [c[0] + p, c[1] + p, c[2] - p, c[3] - p]
+        }
+        None => extent_with_pens(&d, scale, standard, pens),
+    };
+    let (dr, rect) = lone_view(&d, scale, standard, pens, ctx, title, views, marks, crop.is_some(), true)?;
     let c = [rect[0] + rect[2] / 2.0, rect[1] + rect[3] / 2.0];
     let mut bb = [rect[0], rect[1], rect[0] + rect[2], rect[1] + rect[3]];
     for (vp, m) in &dr.marks {
@@ -393,8 +409,8 @@ pub fn pack_views(feet: &[Foot], reg: &Region) -> Vec<Vec<(usize, (f64, f64))>> 
         .collect()
 }
 
-/// Shift that centres a sheet's group: on the whole sheet, above the title block, or beside it,
-/// whichever first keeps every box clear; none if none does.
+/// Shift that centres a sheet's group: in the free room beside the title block (full height),
+/// above it, or on the whole sheet, whichever first keeps every box clear; none if none does.
 fn centre(p: &[(usize, [f64; 4])], reg: &Region) -> (f64, f64) {
     let mut bb = [
         f64::INFINITY,
@@ -416,9 +432,9 @@ fn centre(p: &[(usize, [f64; 4])], reg: &Region) -> (f64, f64) {
             .all(|(_, b)| reg.holds([b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy], GAP))
     };
     let tries = [
-        (full_x, full_y),
-        (full_x, above_y),
         (beside_x, full_y),
+        (full_x, above_y),
+        (full_x, full_y),
         (beside_x, 0.0),
         (full_x, 0.0),
         (0.0, full_y),
@@ -653,14 +669,16 @@ pub fn add_default_views(m: &mut Model) -> Result<usize, SheetError> {
 
 /// The extents `level_plans` gives (whole plan, model body) without drawing a plan per level:
 /// the cuts and edges of a plan lie within the outlines of the scene solids, which
-/// `plan_bbox` already covers. A model with no solid outline, or no level, takes the plans.
+/// `building_bbox` already covers. A model with no solid outline, or no level, takes the plans;
+/// so does one with site elements, which only a drawing frames out.
 fn view_bounds(m: &Model) -> Result<Option<([f64; 4], [f64; 4])>, SheetError> {
-    if let Some(all) = m.plan_bbox().map_err(me)? {
+    let site = m.site_elements().map_err(me)?;
+    if let Some(all) = m.building_bbox().map_err(me)?.filter(|_| site.is_empty()) {
         if !m.level_list().map_err(me)?.is_empty() {
             return Ok(Some((all, all)));
         }
     }
-    let (plans, bb, body) = level_plans(m)?;
+    let (plans, bb, body) = level_plans(m, &site)?;
     Ok((!plans.is_empty()).then_some((bb, body)))
 }
 
@@ -715,10 +733,74 @@ fn elevation_title(s: &SectionSpec, grids: &[GridAxis], text: &dyn Fn(&str) -> S
 }
 
 /// A view to place: what it shows, its title, the drawing.
+/// What a viewport is cut to: the building alone (its drawing holds no site element), or
+/// the crop region its view was given, model box.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Crop {
+    Building,
+    View([f64; 4]),
+}
+
+/// Site elements a drawing frames out, by (table, id).
+type Site = HashSet<(&'static str, i64)>;
+
+fn is_site(p: &ViewPrim, site: &Site) -> bool {
+    match p {
+        ViewPrim::Edge { table, element, .. } | ViewPrim::SectionCut { table, element, .. } => {
+            *table == "toposolid" || site.contains(&(*table, *element))
+        }
+        _ => false,
+    }
+}
+
+/// View drawing `d` of the building alone, and whether a site element went; a drawing of
+/// nothing but the site stays whole.
+fn building_only(d: &PlanView, site: &Site) -> (PlanView, bool) {
+    if !d.prims.iter().any(|p| is_site(p, site)) {
+        return (d.clone(), false);
+    }
+    let mut b = d.clone();
+    b.prims.retain(|p| !is_site(p, site));
+    if !b.prims.iter().any(draws_element) {
+        return (d.clone(), false);
+    }
+    b.bbox = extent(&b);
+    (b, true)
+}
+
+/// The crop region of a view: of a plan by its level, of a section or elevation by the view of
+/// the model it updates (same kind and name).
+fn view_crop(m: &Model, view: &DsetRef, spec: Option<&SectionSpec>) -> Result<Option<[f64; 4]>, SheetError> {
+    let key = match (view, spec) {
+        (DsetRef::Plan { level, .. }, _) => ViewKey::Plan(*level),
+        (DsetRef::Def(_), Some(s)) => {
+            let have = m.view_defs().map_err(me)?;
+            match have.iter().find(|(_, d)| d.kind == s.kind && d.name == s.name) {
+                Some((id, _)) => ViewKey::Section(*id),
+                None => return Ok(None),
+            }
+        }
+        (DsetRef::Def(_), None) => return Ok(None),
+    };
+    m.view_crop(key).map_err(me)
+}
+
+/// The drawing an item shows and its crop: the view's own crop region if it has one, else the
+/// building without the site elements around it.
+fn framed(m: &Model, view: &DsetRef, spec: Option<&SectionSpec>, d: &PlanView, site: &Site) -> Result<(PlanView, Option<Crop>), SheetError> {
+    if let Some(c) = view_crop(m, view, spec)? {
+        return Ok((d.clone(), Some(Crop::View(c))));
+    }
+    let (b, cut) = building_only(d, site);
+    Ok((b, cut.then_some(Crop::Building)))
+}
+
 struct Item {
     view: DsetRef,
     title: String,
+    /// Without the site elements when `crop` is `Building`.
     draw: PlanView,
+    crop: Option<Crop>,
     /// Sections and elevations a plan marks.
     shows: Vec<SectionSpec>,
     /// Floor levels a plan marks (one, or every level of a typical floor) and its note.
@@ -726,7 +808,43 @@ struct Item {
 }
 
 fn foot(i: &Item, scale: f64, std: &str, pens: Option<&super::PenSet>, ctx: &Ctx) -> Result<Foot, SheetError> {
-    footprint(&i.draw, scale, std, pens, ctx, &i.title, &i.shows, &i.marks)
+    let crop = crop_at(i, scale, std, pens, ctx)?;
+    footprint(&i.draw, scale, std, pens, ctx, &i.title, &i.shows, &i.marks, crop)
+}
+
+/// The model box the viewport of item `i` is cut to at 1:`scale`. The building's box takes in
+/// every mark of the view but its title and notes under it (axis bubbles, dimension chains,
+/// section heads), as a cut viewport drops whatever crosses its edge.
+fn crop_at(i: &Item, scale: f64, std: &str, pens: Option<&super::PenSet>, ctx: &Ctx) -> Result<Option<[f64; 4]>, SheetError> {
+    match i.crop {
+        None => Ok(None),
+        Some(Crop::View(c)) => Ok(Some(c)),
+        Some(Crop::Building) => {
+            let mut d = i.draw.clone();
+            d.bbox = extent_with_pens(&d, scale, std, pens);
+            let (dr, rect) = lone_view(&d, scale, std, pens, ctx, &i.title, &i.shows, &i.marks, false, false)?;
+            let mut bb = [rect[0], rect[1], rect[0] + rect[2], rect[1] + rect[3]];
+            for (vp, mk) in &dr.marks {
+                if *vp == Some(0) {
+                    let b = mark_box(mk);
+                    grow(&mut bb, [b[0], b[1]]);
+                    grow(&mut bb, [b[2], b[3]]);
+                }
+            }
+            // paper mm about the viewport centre to model metres about the view's centre
+            let c = [rect[0] + rect[2] / 2.0, rect[1] + rect[3] / 2.0];
+            let mc = [(d.bbox[0] + d.bbox[2]) / 2.0, (d.bbox[1] + d.bbox[3]) / 2.0];
+            let k = scale / 1000.0;
+            // a hair more, so a text on the edge is not dropped by rounding
+            let e = 0.5;
+            Ok(Some([
+                mc[0] + (bb[0] - e - c[0]) * k,
+                mc[1] + (bb[1] - e - c[1]) * k,
+                mc[0] + (bb[2] + e - c[0]) * k,
+                mc[1] + (bb[3] + e - c[1]) * k,
+            ]))
+        }
+    }
 }
 
 fn feet(items: &[&Item], scale: f64, std: &str, pens: Option<&super::PenSet>, ctx: &Ctx) -> Result<Vec<Foot>, SheetError> {
@@ -754,7 +872,8 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
     super::check_pens_name(m, &opt.pens, opt.pen_set.as_ref())?;
     let pens = layout_pens(m, opt)?;
     let grids = m.grid_axes(None).map_err(me)?;
-    let (plans, bb, body) = level_plans(m)?;
+    let site = m.site_elements().map_err(me)?;
+    let (plans, bb, body) = level_plans(m, &site)?;
     if plans.is_empty() {
         return Err(SheetError(text("dset.err.empty")));
     }
@@ -770,12 +889,12 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
     };
     let ends: Vec<SectionSpec> = secs.iter().chain(&elevs).cloned().collect();
     let plan_items = if opt.plans {
-        plan_items(&plans, &ends, text, super::North::of(m, &opt.standard, ctx)?)
+        plan_items(m, &plans, &ends, text, super::North::of(m, &opt.standard, ctx)?, &site)?
     } else {
         vec![]
     };
     let views: Vec<SectionSpec> = secs.iter().chain(&elevs).cloned().collect();
-    let (sec_items, elev_items) = view_items(m, &views, &grids, text)?;
+    let (sec_items, elev_items) = view_items(m, &views, &grids, text, &site)?;
     let plan_refs: Vec<&Item> = plan_items.iter().map(|(i, _)| i).collect();
     let view_refs: Vec<&Item> = sec_items.iter().chain(&elev_items).collect();
     let limits = match opt.scale {
@@ -869,8 +988,8 @@ fn with_pens(mut fields: BTreeMap<String, String>, pens: &str) -> BTreeMap<Strin
 
 /// Plans of the levels that draw any model element (walls, forms, components, slabs...), in
 /// level order; the extent of the drawings, and of the elements alone, both with every
-/// element of the model.
-fn level_plans(m: &Model) -> Result<(Vec<LevelPlan>, [f64; 4], [f64; 4]), SheetError> {
+/// element of the building: the `site` elements are left out of both.
+fn level_plans(m: &Model, site: &Site) -> Result<(Vec<LevelPlan>, [f64; 4], [f64; 4]), SheetError> {
     let mut plans = vec![];
     let empty = [
         f64::INFINITY,
@@ -895,14 +1014,15 @@ fn level_plans(m: &Model) -> Result<(Vec<LevelPlan>, [f64; 4], [f64; 4]), SheetE
         if !d.prims.iter().any(draws_element) {
             continue;
         }
-        grow(&mut bb, [d.bbox[0], d.bbox[1]]);
-        grow(&mut bb, [d.bbox[2], d.bbox[3]]);
-        for p in &d.prims {
+        let (b, _) = building_only(&d, site);
+        grow(&mut bb, [b.bbox[0], b.bbox[1]]);
+        grow(&mut bb, [b.bbox[2], b.bbox[3]]);
+        for p in b.prims.iter().filter(|p| !is_site(p, site)) {
             element_points(p, &mut |q| grow(&mut body, [q.0, q.1]));
         }
         plans.push((lv, name, z, d));
     }
-    if let Some(all) = m.plan_bbox().map_err(me)? {
+    if let Some(all) = m.building_bbox().map_err(me)? {
         for b in [&mut bb, &mut body] {
             grow(b, [all[0], all[1]]);
             grow(b, [all[2], all[3]]);
@@ -945,11 +1065,13 @@ fn draws_element(p: &ViewPrim) -> bool {
 /// Plan items with the levels each stands for: alike neighbours make one typical floor.
 /// `ends` are the sections and elevations the plans mark.
 fn plan_items(
+    m: &Model,
     plans: &[LevelPlan],
     ends: &[SectionSpec],
     text: &dyn Fn(&str) -> String,
     north: Option<super::North>,
-) -> Vec<(Item, Vec<i64>)> {
+    site: &Site,
+) -> Result<Vec<(Item, Vec<i64>)>, SheetError> {
     let rooms: Vec<Numbers> = plans.iter().map(|p| room_numbers(&p.3)).collect();
     let mut out = vec![];
     for group in typical_floors(plans, &rooms) {
@@ -969,13 +1091,16 @@ fn plan_items(
             }
             [] => continue,
         };
+        let view = DsetRef::Plan {
+            level: *lv,
+            cut: DEFAULT_CUT,
+        };
+        let (draw, crop) = framed(m, &view, None, &draw, site)?;
         let item = Item {
-            view: DsetRef::Plan {
-                level: *lv,
-                cut: DEFAULT_CUT,
-            },
+            view,
             title,
             draw,
+            crop,
             shows: ends.to_vec(),
             marks: PlanMarks {
                 levels: group.iter().map(|&k| plans[k].2).collect(),
@@ -985,7 +1110,7 @@ fn plan_items(
         };
         out.push((item, group.iter().map(|&k| plans[k].0).collect()));
     }
-    out
+    Ok(out)
 }
 
 /// Section and elevation items of `views` (indices are `DsetRef::Def`), sections first.
@@ -994,18 +1119,22 @@ fn view_items(
     views: &[SectionSpec],
     grids: &[GridAxis],
     text: &dyn Fn(&str) -> String,
+    site: &Site,
 ) -> Result<(Vec<Item>, Vec<Item>), SheetError> {
     let (mut secs, mut elevs) = (vec![], vec![]);
     for (k, s) in views.iter().enumerate() {
         let section = s.kind == ViewKind::Section;
+        let view = DsetRef::Def(k);
+        let (draw, crop) = framed(m, &view, Some(s), &m.section_view(s, grids).map_err(me)?, site)?;
         let item = Item {
-            view: DsetRef::Def(k),
+            view,
             title: if section {
                 text("dset.title.section").replace("{name}", &s.name)
             } else {
                 elevation_title(s, grids, text)
             },
-            draw: m.section_view(s, grids).map_err(me)?,
+            draw,
+            crop,
             shows: vec![],
             marks: PlanMarks::default(),
         };
@@ -1134,13 +1263,28 @@ fn country_warning(
     Some(text("dset.warn.country_scale").replace("{scale}", &format!("1:{limit}")))
 }
 
-fn viewport(i: &Item, center: (f64, f64), scale: f64) -> DsetViewport {
-    DsetViewport {
+/// The viewport of item `i` at 1:`scale`, its centre on the sheet at `center` (as
+/// [`pack_views`] gives it); one of the building alone is cut to it, so the site around draws
+/// nothing. A view crop region is not repeated: the model applies it.
+fn viewport(
+    i: &Item,
+    center: (f64, f64),
+    scale: f64,
+    std: &str,
+    pens: Option<&super::PenSet>,
+    ctx: &Ctx,
+) -> Result<DsetViewport, SheetError> {
+    let crop = match i.crop {
+        Some(Crop::Building) => crop_at(i, scale, std, pens, ctx)?,
+        _ => None,
+    };
+    Ok(DsetViewport {
         view: i.view,
         scale,
         center,
+        crop,
         title: i.title.clone(),
-    }
+    })
 }
 
 /// One sheet per plan item, keyed by its first level; a typical floor lists its levels.
@@ -1161,7 +1305,7 @@ fn plan_sheets(
             ids.join(",")
         });
         let key = format!("plan:{}", lvs[0]);
-        out.push((key, i.title.clone(), vec![viewport(i, c, scale)], typical));
+        out.push((key, i.title.clone(), vec![viewport(i, c, scale, &opt.standard, pens, ctx)?], typical));
     }
     Ok(out)
 }
@@ -1184,8 +1328,8 @@ fn packed_sheets(
     for (k, page) in pack_views(&f, reg).into_iter().enumerate() {
         let vps: Vec<DsetViewport> = page
             .iter()
-            .map(|&(i, c)| viewport(&items[i], c, scale))
-            .collect();
+            .map(|&(i, c)| viewport(&items[i], c, scale, standard, pens, ctx))
+            .collect::<Result<_, _>>()?;
         let mut nm = (ctx.text)(&format!("dset.sheet.{key}"));
         if !names.is_empty() {
             let on: Vec<&str> = page.iter().map(|&(i, _)| names[i]).collect();
@@ -1478,7 +1622,7 @@ mod bounds_tests {
 
     /// The bounds of `add_default_views` are the ones the per-level plans gave.
     fn assert_as_plans(m: &Model, name: &str) {
-        let (plans, bb, body) = level_plans(m).unwrap();
+        let (plans, bb, body) = level_plans(m, &m.site_elements().unwrap()).unwrap();
         let got = view_bounds(m).unwrap();
         if plans.is_empty() {
             assert!(got.is_none(), "{name}: nothing drawn, yet bounds {got:?}");
