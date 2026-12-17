@@ -6,7 +6,7 @@
  "pointcloud.phase.index": "Detailstufen-Index aufbauen",
  "pointcloud.title": "Punktwolken",
  "pointcloud.add": "Punktwolke hinzufügen…",
- "pointcloud.add_tip": "E57, LAS, LAZ, PLY, PTS, XYZ, TXT, CSV. Die Punkte bleiben in ihrer Datei; das Projekt verweist nur darauf.",
+ "pointcloud.add_tip": "E57, LAS, LAZ, PLY, PTS, XYZ, TXT, CSV. Die Punkte bleiben in ihrer Datei; das Projekt speichert Pfad und Platzierung und liest die Datei beim Öffnen erneut.",
  "pointcloud.busy": "Warten Sie, bis die aktuelle Punktwolke geladen ist",
  "pointcloud.empty": "Noch keine Punktwolke. Fügen Sie einen Scan hinzu, um ihn mit dem Modell zu sehen und mit dem Schnittquader zu schneiden.",
  "pointcloud.loading": "{file} wird gelesen: {done} von {total}",
@@ -26,7 +26,7 @@
  "pointcloud.offset": "Versatz X, Y, Z, m",
  "pointcloud.rotation": "Drehung, °",
  "pointcloud.remove": "Entfernen",
- "pointcloud.remove_tip": "Nimmt die Wolke aus der Ansicht; die Datei bleibt unverändert",
+ "pointcloud.remove_tip": "Nimmt die Punktwolke aus der Ansicht und dem Projekt; die Datei bleibt unverändert",
  "pointcloud.budget": "Höchstens gezeichnete Punkte, Millionen",
  "pointcloud.moved": "Vermessungskoordinaten: um {dx}, {dy} m verschoben, damit die Wolke am Projektursprung liegt.",
  "pointcloud.loaded": "{name}: {n} Punkte",
@@ -80,5 +80,10 @@
  "pointcloud.ai_undo_tip": "Stellt Lage, Sichtbarkeit, Farben und Abweichung von vor der letzten Änderung des Assistenten an den Punktwolken wieder her.",
  "pointcloud.ai_undone": "Die letzte Änderung des Assistenten an den Punktwolken ist rückgängig gemacht.",
  "pointcloud.plan_busy": "{what}: {pct} % (Fenster Punktwolken: Abbrechen)",
- "pointcloud.thinned": "Die Datei enthält {total} Punkte, mehr als eine Punktwolke aufnimmt ({max}): gleichmäßig über den Scan verteilt wird nur ein Teil der Punkte behalten."
+ "pointcloud.thinned": "Die Datei enthält {total} Punkte, mehr als eine Punktwolke aufnimmt ({max}): gleichmäßig über den Scan verteilt wird nur ein Teil der Punkte behalten.",
+ "pointcloud.restore_started": "Die Punktwolken des Projekts werden gelesen; Fortschritt und Abbrechen im Fenster Punktwolken.",
+ "pointcloud.restoring": "Punktwolken des Projekts werden gelesen: {done} von {total} Punkten",
+ "pointcloud.restore_cancel_tip": "Lesen beenden. Noch nicht gelesene Punktwolken bleiben im Projekt und werden beim nächsten Öffnen erneut gelesen.",
+ "pointcloud.missing": "Datei nicht gefunden oder nicht lesbar; das Projekt behält den Verweis, bis Sie ihn entfernen",
+ "pointcloud.not_read": "{name} nicht gelesen: {why}"
 }

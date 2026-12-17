@@ -6,7 +6,7 @@
  "pointcloud.phase.index": "詳細度インデックスを作成中",
  "pointcloud.title": "点群",
  "pointcloud.add": "点群を追加…",
- "pointcloud.add_tip": "E57, LAS, LAZ, PLY, PTS, XYZ, TXT, CSV。点はファイルに残り、プロジェクトは参照のみを保持します。",
+ "pointcloud.add_tip": "E57、LAS、LAZ、PLY、PTS、XYZ、TXT、CSV。点はファイルに残ります。プロジェクトはパスと配置を保存し、開くときにファイルを読み直します。",
  "pointcloud.busy": "現在の点群の読み込みが終わるまでお待ちください",
  "pointcloud.empty": "点群はまだありません。スキャンを追加すると、モデルと一緒に表示し、断面ボックスで切断できます。",
  "pointcloud.loading": "{file} を読み込み中: {done} / {total}",
@@ -26,7 +26,7 @@
  "pointcloud.offset": "オフセット X, Y, Z, m",
  "pointcloud.rotation": "回転, °",
  "pointcloud.remove": "削除",
- "pointcloud.remove_tip": "点群をビューから外します。ファイルはそのままです",
+ "pointcloud.remove_tip": "点群をビューとプロジェクトから外します。ファイルはそのまま残ります",
  "pointcloud.budget": "描画する最大点数 (百万)",
  "pointcloud.moved": "測量座標: 点群がプロジェクト原点に来るよう {dx}, {dy} m 移動しました。",
  "pointcloud.loaded": "{name}: {n} 点",
@@ -80,5 +80,10 @@
  "pointcloud.ai_undo_tip": "アシスタントによる点群の最後の変更の前の配置、表示、色、偏差に戻します。",
  "pointcloud.ai_undone": "アシスタントによる点群の最後の変更を元に戻しました。",
  "pointcloud.plan_busy": "{what}: {pct} %（点群ウィンドウでキャンセル）",
- "pointcloud.thinned": "このファイルには {total} 点あり、1 つの点群が保持できる上限（{max}）を超えています。スキャン全体から均等に間引いた点を保持します。"
+ "pointcloud.thinned": "このファイルには {total} 点あり、1 つの点群が保持できる上限（{max}）を超えています。スキャン全体から均等に間引いた点を保持します。",
+ "pointcloud.restore_started": "プロジェクトの点群を読み込んでいます。進行状況とキャンセルは［点群］ウィンドウにあります。",
+ "pointcloud.restoring": "プロジェクトの点群を読み込み中: {total} 点中 {done} 点",
+ "pointcloud.restore_cancel_tip": "読み込みを止めます。まだ読み込んでいない点群はプロジェクトに残り、次に開くときに読み直されます。",
+ "pointcloud.missing": "ファイルが見つからないか読み込めません。削除するまでプロジェクトは参照を保持します",
+ "pointcloud.not_read": "{name} を読み込めませんでした: {why}"
 }
