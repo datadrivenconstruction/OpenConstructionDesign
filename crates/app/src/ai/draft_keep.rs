@@ -107,13 +107,8 @@ pub fn write(project: &Path, base: &Path, plan: &CompiledPlan, meta: &Meta) -> R
 /// any other; an older kept one and the rest go to `_archive`. Reads whole copies, so it runs
 /// off the UI thread. `true` when a draft was given back.
 pub fn rescue(project: &Path) -> Result<bool, String> {
-    rescue_aged(project, web_time::Duration::ZERO)
-}
-
-/// [`rescue`], leaving the folders of sessions that only just started alone.
-pub fn rescue_aged(project: &Path, min_age: web_time::Duration) -> Result<bool, String> {
     let into = options_dir(project);
-    let found = ddc_model::rescue_drafts_aged(&ddc_model::temp_dir(), project, &into, min_age);
+    let found = ddc_model::rescue_drafts(&ddc_model::temp_dir(), project, &into);
     // files an earlier call wrote but could not finish with are offered again, not left behind
     let mut got = ddc_model::rescued_leftovers(&into);
     got.retain(|g| !found.iter().any(|f| f.file == g.file));
@@ -124,6 +119,12 @@ pub fn rescue_aged(project: &Path, min_age: web_time::Duration) -> Result<bool, 
     for older in &got {
         archive_copy(&older.file)?;
         ddc_model::forget_rescued(&older.file);
+    }
+    // a draft kept after the crashed copy was last written is the newer one: it stays
+    if find(project).is_some_and(|(_, kept)| kept.saved_ms >= last.modified_ms) {
+        archive_copy(&last.file)?;
+        ddc_model::forget_rescued(&last.file);
+        return Ok(false);
     }
     archive_copy(&file_of(project))?;
     archive_copy(&meta_of(project))?;
@@ -257,6 +258,36 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
+    /// An older crashed copy never takes the place of a draft kept after it.
+    #[test]
+    fn an_older_crashed_copy_never_replaces_a_newer_kept_draft() {
+        let (dir, file, _) = project("newer");
+        let newer = Meta { items: 3, elements: 3, stopped: None, request: "newer".into(), saved_ms: now_ms() + 60_000 };
+        fs::create_dir_all(options_dir(&file)).unwrap();
+        fs::copy(&file, file_of(&file)).unwrap();
+        fs::write(meta_of(&file), newer.to_json().to_string()).unwrap();
+        let copies = ddc_model::temp_dir().join(format!("ddc-ai-{}-keeptest-newer", std::process::id()));
+        let _ = fs::remove_dir_all(&copies);
+        fs::create_dir_all(&copies).unwrap();
+        drop(rusqlite::Connection::open(copies.join("lock.db")).unwrap());
+        fs::copy(&file, copies.join("base.db")).unwrap();
+        fs::copy(&file, copies.join("work.db")).unwrap();
+        fs::write(copies.join("source.txt"), file.to_string_lossy().as_bytes()).unwrap();
+        let mut work = ddc_model::Model::open(&copies.join("work.db").to_string_lossy()).unwrap();
+        let ed = Editor::new_in_memory().unwrap();
+        work.add_walls(&[spec(&ed, 20.0)]).unwrap();
+        drop(work);
+
+        assert_eq!(rescue(&file), Ok(false), "nothing newer to offer");
+        let (_, meta) = find(&file).expect("the kept draft stays");
+        assert_eq!(meta, newer, "the newer kept draft is untouched");
+        assert!(!copies.exists(), "the crashed folder is consumed");
+        let archived = fs::read_dir(crate::ai::options_keep::archive_dir(&options_dir(&file))).unwrap().count();
+        assert_eq!(archived, 1, "the older crashed copy is what goes to _archive");
+        assert_eq!(rescue(&file), Ok(false));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn no_kept_draft_is_none_and_an_applied_one_is_gone() {
         let (dir, file, _) = project("none");
@@ -279,7 +310,7 @@ mod tests {
         let left = options_dir(&file).join(format!("{}x.ddc", ddc_model::RESCUED_PREFIX));
         fs::copy(&file, &left).unwrap();
         fs::write(options_dir(&file).join(format!("{}x.ddc.n", ddc_model::RESCUED_PREFIX)), "4").unwrap();
-        assert_eq!(rescue_aged(&file, ddc_model::RESCUE_MIN_AGE), Ok(true));
+        assert_eq!(rescue(&file), Ok(true));
         let (kept, meta) = find(&file).expect("offered");
         assert!(kept.is_file() && !left.exists(), "taken over");
         assert_eq!(meta.elements, 4, "{meta:?}");
