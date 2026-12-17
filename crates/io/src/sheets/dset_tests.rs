@@ -1187,3 +1187,67 @@ fn drawing_set_code_prints_no_debug_lines() {
     }
     assert!(hits.is_empty(), "debug output in the drawing-set code:\n{}", hits.join("\n"));
 }
+
+/// A flat solid of `material` over `r` (x0, y0, x1, y1), 0.3 m deep under the level.
+fn ground(m: &mut Model, lv: i64, r: [f64; 4], material: &str) {
+    use ddc_geom::v2;
+    use ddc_model::{SolidForm, SolidFrame, SolidSection, SolidSpec};
+    let ring = vec![v2(r[0], r[1]), v2(r[2], r[1]), v2(r[2], r[3]), v2(r[0], r[3])];
+    m.add_solid(&SolidSpec {
+        level: lv,
+        name: "site".into(),
+        void: false,
+        material: material.into(),
+        ifc: None,
+        frame: SolidFrame::default(),
+        form: SolidForm::Extrusion { profile: SolidSection::polygon(ring), start: -0.3, end: 0.0 },
+    })
+    .unwrap();
+}
+
+/// The office on a 600 m lawn with a bed of planting soil 380 m off (#70): every view frames
+/// the building, so the plans stay at 1:100 and no view leaves the frame.
+#[test]
+fn a_building_on_a_large_site_is_drawn_without_the_site() {
+    let (mut m, made) = building(2).unwrap();
+    let lv = m.level_list().unwrap()[0].0;
+    ground(&mut m, lv, [-300.0, -300.0, 300.0, 300.0], "Grass");
+    ground(&mut m, lv, [380.0, 0.0, 400.0, 20.0], "Planting soil");
+    let cat = catalog("en");
+    let text = |k: &str| cat.get(k).cloned().unwrap_or_else(|| k.to_string());
+    let sched = tables(&made);
+    let ctx = ctx_for(&text, &sched);
+    let p = plan_drawing_set(&m, &DsetOptions::default(), &ctx).unwrap();
+    assert!(p.warnings.is_empty(), "{:?}", p.warnings);
+    assert!((p.plan_scale - 100.0).abs() < 1e-9, "plans 1:{}", p.plan_scale);
+    assert!(p.view_scale <= 200.0, "sections and elevations 1:{}", p.view_scale);
+    // the ground floor plan, sections and elevations show the site and are cut to the building;
+    // the upper plans show none of it
+    let mut cut = 0;
+    for v in p.plan.sheets.iter().flat_map(|s| &s.viewports) {
+        if let Some(c) = v.crop {
+            assert!(c[2] - c[0] < 100.0 && c[3] - c[1] < 100.0, "{}: crop {c:?}", v.title);
+            cut += 1;
+        }
+        let first = matches!(v.view, DsetRef::Plan { level, .. } if level == lv);
+        assert!(v.crop.is_some() || !(first || matches!(v.view, DsetRef::Def(_))), "{}: not cut to the building", v.title);
+    }
+    assert!(cut >= 7, "{cut} views cut");
+    let a = m.apply_drawing_set(&p.plan).unwrap();
+    let rep = check_set(&m, &a.sheets, &ctx).unwrap();
+    assert!(rep.outside.is_empty(), "outside: {:?}", rep.outside);
+    assert!(rep.overlaps.is_empty(), "overlaps: {:?}", rep.overlaps);
+}
+
+/// A view alone on a sheet stands in the middle of the room beside the title block, full
+/// height, not in the middle of the whole sheet (#72).
+#[test]
+fn a_lone_view_is_centred_beside_the_title_block() {
+    let reg = Region::of("iso", "A1").unwrap();
+    let f = super::dset::Foot { l: 100.0, r: 100.0, b: 80.0, t: 80.0 };
+    let c = super::dset::pack_views(&[f], &reg)[0][0].1;
+    // frame margin 5 mm, gap to the title block 12 mm
+    let (left, beside) = (reg.frame[0] + 5.0, reg.stamp[0] - 12.0);
+    assert!((c.0 - (left + beside) / 2.0).abs() < 1e-6, "{c:?} in {reg:?}");
+    assert!((c.1 - (reg.frame[1] + reg.frame[3]) / 2.0).abs() < 1e-6, "{c:?} in {reg:?}");
+}

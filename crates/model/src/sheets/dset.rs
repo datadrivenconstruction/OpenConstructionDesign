@@ -33,6 +33,8 @@ pub struct DsetViewport {
     pub scale: f64,
     /// Centre on the sheet, mm from the lower left corner.
     pub center: (f64, f64),
+    /// Model box the viewport shows (as `ViewportDef::crop`); None: the whole view.
+    pub crop: Option<[f64; 4]>,
     pub title: String,
 }
 
@@ -350,7 +352,7 @@ fn place_views(m: &mut Model, id: i64, sh: &DsetSheet, views: &[i64]) -> Result<
             view,
             scale: v.scale,
             center: v.center,
-            crop: None,
+            crop: v.crop,
             title: v.title.clone(),
         };
         match old.get(k) {
