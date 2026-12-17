@@ -66,6 +66,7 @@ pub struct DsetOptions {
     pub pens: String,
     /// A pen set saved before the sheets are drawn, replacing one of its name; `pens` names it.
     pub pen_set: Option<super::PenSet>,
+    pub empty_levels: bool,
 }
 
 impl Default for DsetOptions {
@@ -81,6 +82,7 @@ impl Default for DsetOptions {
             stamp: BTreeMap::new(),
             pens: String::new(),
             pen_set: None,
+            empty_levels: false,
         }
     }
 }
@@ -1139,6 +1141,7 @@ fn viewport(i: &Item, center: (f64, f64), scale: f64) -> DsetViewport {
         view: i.view,
         scale,
         center,
+        crop: None,
         title: i.title.clone(),
     }
 }

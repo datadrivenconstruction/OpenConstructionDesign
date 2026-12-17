@@ -33,6 +33,7 @@ pub struct DsetViewport {
     pub scale: f64,
     /// Centre on the sheet, mm from the lower left corner.
     pub center: (f64, f64),
+    pub crop: Option<[f64; 4]>,
     pub title: String,
 }
 

@@ -1187,3 +1187,178 @@ fn drawing_set_code_prints_no_debug_lines() {
     }
     assert!(hits.is_empty(), "debug output in the drawing-set code:\n{}", hits.join("\n"));
 }
+
+/// A flat solid of `material` over `r` (x0, y0, x1, y1), 0.3 m deep under the level.
+fn ground(m: &mut Model, lv: i64, r: [f64; 4], material: &str) {
+    use ddc_geom::v2;
+    use ddc_model::{SolidForm, SolidFrame, SolidSection, SolidSpec};
+    let ring = vec![v2(r[0], r[1]), v2(r[2], r[1]), v2(r[2], r[3]), v2(r[0], r[3])];
+    m.add_solid(&SolidSpec {
+        level: lv,
+        name: "site".into(),
+        void: false,
+        material: material.into(),
+        ifc: None,
+        frame: SolidFrame::default(),
+        form: SolidForm::Extrusion { profile: SolidSection::polygon(ring), start: -0.3, end: 0.0 },
+    })
+    .unwrap();
+}
+
+/// The office on a 600 m lawn with a bed of planting soil 380 m off (#70): every view frames
+/// the building, so the plans stay at 1:100 and no view leaves the frame.
+#[test]
+fn a_building_on_a_large_site_is_drawn_without_the_site() {
+    let (mut m, made) = building(2).unwrap();
+    let lv = m.level_list().unwrap()[0].0;
+    ground(&mut m, lv, [-300.0, -300.0, 300.0, 300.0], "Grass");
+    ground(&mut m, lv, [380.0, 0.0, 400.0, 20.0], "Planting soil");
+    let cat = catalog("en");
+    let text = |k: &str| cat.get(k).cloned().unwrap_or_else(|| k.to_string());
+    let sched = tables(&made);
+    let ctx = ctx_for(&text, &sched);
+    let p = plan_drawing_set(&m, &DsetOptions::default(), &ctx).unwrap();
+    assert!(p.warnings.is_empty(), "{:?}", p.warnings);
+    assert!((p.plan_scale - 100.0).abs() < 1e-9, "plans 1:{}", p.plan_scale);
+    assert!(p.view_scale <= 200.0, "sections and elevations 1:{}", p.view_scale);
+    for v in p.plan.sheets.iter().flat_map(|s| &s.viewports) {
+        let c = v.crop.unwrap_or_else(|| panic!("{}: not cut to the building", v.title));
+        assert!(c[2] - c[0] < 100.0 && c[3] - c[1] < 100.0, "{}: crop {c:?}", v.title);
+    }
+    let a = m.apply_drawing_set(&p.plan).unwrap();
+    let rep = check_set(&m, &a.sheets, &ctx).unwrap();
+    assert!(rep.outside.is_empty(), "outside: {:?}", rep.outside);
+    assert!(rep.overlaps.is_empty(), "overlaps: {:?}", rep.overlaps);
+}
+
+/// A view alone on a sheet stands in the middle of the room beside the title block, full
+/// height, not in the middle of the whole sheet (#72).
+#[test]
+fn a_lone_view_is_centred_beside_the_title_block() {
+    let reg = Region::of("iso", "A1").unwrap();
+    let f = super::dset::Foot { l: 100.0, r: 100.0, b: 80.0, t: 80.0 };
+    let c = super::dset::pack_views(&[f], &reg)[0][0].1;
+    // frame margin 5 mm, gap to the title block 12 mm
+    let (left, beside) = (reg.frame[0] + 5.0, reg.stamp[0] - 12.0);
+    assert!((c.0 - (left + beside) / 2.0).abs() < 1e-6, "{c:?} in {reg:?}");
+    assert!((c.1 - (reg.frame[1] + reg.frame[3]) / 2.0).abs() < 1e-6, "{c:?} in {reg:?}");
+}
+
+/// A 100 m by 10 m block on A3 (#75): the long views need 1:400, the short ones fit 1:100,
+/// and each view takes the finest scale it fits, inside the frame.
+#[test]
+fn each_view_takes_the_finest_scale_it_fits() {
+    let mut m = Model::open(":memory:").unwrap();
+    let lv = m.add_level("Level 1", 0.0).unwrap();
+    form(&mut m, lv, [0.0, 0.0, 100.0, 10.0], (0.0, 9.0));
+    let cat = catalog("en");
+    let text = |k: &str| cat.get(k).cloned().unwrap_or_else(|| k.to_string());
+    let sched = |_: &str| None;
+    let ctx = ctx_for(&text, &sched);
+    let opt = DsetOptions { paper: Some("A3".into()), standard: "iso".into(), ..Default::default() };
+    let p = plan_drawing_set(&m, &opt, &ctx).unwrap();
+    let elev: Vec<(f64, f64)> = p
+        .plan
+        .sheets
+        .iter()
+        .flat_map(|s| &s.viewports)
+        .filter_map(|v| match v.view {
+            DsetRef::Def(k) if p.plan.views[k].kind == ddc_model::ViewKind::Elevation => {
+                let s = &p.plan.views[k];
+                Some((((s.b.0 - s.a.0).powi(2) + (s.b.1 - s.a.1).powi(2)).sqrt(), v.scale))
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(elev.len(), 4, "{elev:?}");
+    let long = elev.iter().filter(|e| e.0 > 50.0).map(|e| e.1).fold(0.0, f64::max);
+    let short = elev.iter().filter(|e| e.0 < 50.0).map(|e| e.1).fold(f64::INFINITY, f64::min);
+    assert!(short < long, "short elevations 1:{short}, long ones 1:{long}");
+    assert!((p.view_scale - long).abs() < 1e-9, "set 1:{}", p.view_scale);
+    let a = m.apply_drawing_set(&p.plan).unwrap();
+    let rep = check_set(&m, &a.sheets, &ctx).unwrap();
+    assert!(rep.outside.is_empty(), "outside: {:?}", rep.outside);
+    assert!(rep.overlaps.is_empty(), "overlaps: {:?}", rep.overlaps);
+}
+
+/// A level with only the lawn on it and one with nothing get no plan (#75), unless asked.
+#[test]
+fn levels_of_the_site_alone_get_no_plan_unless_asked() {
+    let mut m = Model::open(":memory:").unwrap();
+    let bank = m.add_level("River Bank", -3.0).unwrap();
+    let lv = m.add_level("Level 1", 0.0).unwrap();
+    m.add_level("Top of Cornice", 30.0).unwrap();
+    form(&mut m, lv, [0.0, 0.0, 20.0, 12.0], (0.0, 6.0));
+    ground(&mut m, bank, [-40.0, -40.0, 60.0, 50.0], "Lawn");
+    let cat = catalog("en");
+    let text = |k: &str| cat.get(k).cloned().unwrap_or_else(|| k.to_string());
+    let sched = |_: &str| None;
+    let ctx = ctx_for(&text, &sched);
+    let plans = |empty_levels: bool| -> Vec<i64> {
+        let opt = DsetOptions { sections: false, elevations: false, empty_levels, ..Default::default() };
+        let p = plan_drawing_set(&m, &opt, &ctx).unwrap();
+        p.plan
+            .sheets
+            .iter()
+            .flat_map(|s| &s.viewports)
+            .filter_map(|v| match v.view {
+                DsetRef::Plan { level, .. } => Some(level),
+                _ => None,
+            })
+            .collect()
+    };
+    assert_eq!(plans(false), vec![lv]);
+    assert_eq!(plans(true), vec![bank, lv]);
+}
+
+/// A tower of solids made on the ground level (#71): each platform level above it gets a plan
+/// that cuts the body rising through it.
+#[test]
+fn a_solid_rising_through_levels_is_cut_on_their_plans() {
+    let mut m = Model::open(":memory:").unwrap();
+    let ground_lv = m.add_level("Ground", 0.0).unwrap();
+    let first = m.add_level("First Platform", 57.6).unwrap();
+    let second = m.add_level("Second Platform", 115.7).unwrap();
+    // legs to the top, one to the first platform, one stub: no two plans alike
+    for (x, top) in [(0.0, 120.0), (30.0, 120.0), (60.0, 60.0), (90.0, 10.0)] {
+        form(&mut m, ground_lv, [x, 0.0, x + 4.0, 4.0], (0.0, top));
+    }
+    let cat = catalog("en");
+    let text = |k: &str| cat.get(k).cloned().unwrap_or_else(|| k.to_string());
+    let sched = |_: &str| None;
+    let opt = DsetOptions { sections: false, elevations: false, ..Default::default() };
+    let p = plan_drawing_set(&m, &opt, &ctx_for(&text, &sched)).unwrap();
+    let levels: Vec<i64> = p
+        .plan
+        .sheets
+        .iter()
+        .flat_map(|s| &s.viewports)
+        .filter_map(|v| match v.view {
+            DsetRef::Plan { level, .. } => Some(level),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(levels, vec![ground_lv, first, second]);
+    for (lv, n) in [(first, 3), (second, 2)] {
+        let d = m.solids_plan(lv, ddc_model::DEFAULT_CUT).unwrap();
+        let cuts = d.iter().filter(|p| matches!(p, ddc_model::ViewPrim::SectionCut { .. })).count();
+        assert_eq!(cuts, n, "level {lv}");
+    }
+}
+
+/// Glazing drawn as curtain walls gets its schedule in the set beside the windows (#74).
+#[test]
+fn curtain_walls_are_scheduled_with_the_windows() {
+    let (m, made) = building(1).unwrap();
+    let cat = catalog("en");
+    let text = |k: &str| cat.get(k).cloned().unwrap_or_else(|| k.to_string());
+    let base = tables(&made);
+    let sched = |k: &str| match k {
+        "curtains" => Some(schedule("CW", 3)),
+        _ => base(k),
+    };
+    let p = plan_drawing_set(&m, &DsetOptions::default(), &ctx_for(&text, &sched)).unwrap();
+    let keys: Vec<&str> = p.plan.sheets.iter().flat_map(|s| &s.schedules).map(|s| page_key(&s.key).0).collect();
+    let at = |k: &str| keys.iter().position(|x| *x == k).unwrap_or_else(|| panic!("no {k} in {keys:?}"));
+    assert!(at("windows") < at("curtains"), "{keys:?}");
+}
