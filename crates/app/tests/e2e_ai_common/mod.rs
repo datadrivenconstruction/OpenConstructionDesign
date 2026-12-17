@@ -148,6 +148,7 @@ pub fn tool_results(p: &ScriptedProvider) -> Vec<(String, bool)> {
 }
 
 /// The core of every scenario: the preview is what Apply did, in one undo step, undone exactly.
+/// An Apply over a second reports its times on stderr, past the test's output capture.
 pub fn apply_and_check(s: &mut UiSession, ed: &mut Editor) -> i64 {
     // the person looks at an agent's items, and at a revised draft ("Got it"), before Apply
     if !plan_of(s).unreviewed.is_empty() || s.redraft().is_some() {
@@ -178,7 +179,9 @@ pub fn apply_and_check(s: &mut UiSession, ed: &mut Editor) -> i64 {
     let snap = temp_file("ai_before.db");
     ed.model.snapshot_to(&snap).unwrap();
 
+    let t = Instant::now();
     let seq = s.apply(ed).unwrap();
+    let write_ms = t.elapsed().as_millis();
     assert_eq!(seq, ed.model.op_top().unwrap());
     assert_eq!(
         count(&ed.model, "op"),
@@ -195,7 +198,15 @@ pub fn apply_and_check(s: &mut UiSession, ed: &mut Editor) -> i64 {
     );
 
     // the worker promotes its copy after Apply; reading the file earlier would race it
-    assert!(s.wait_idle(ed, WAIT), "the worker did not take the Apply");
+    let t = Instant::now();
+    let took = s.wait_idle(ed, WAIT);
+    let take_ms = t.elapsed().as_millis();
+    if take_ms + write_ms > 1000 {
+        let line = format!("apply timing: write {write_ms} ms, the worker took it in {take_ms} ms\n");
+        let _ = std::io::Write::write_all(&mut std::io::stderr(), line.as_bytes());
+    }
+    // the phases are there only when the test turned perf on
+    assert!(took, "the worker did not take the Apply in {take_ms} ms: {}; {}", s.idle_report(), phases());
     assert_copy_is_live(s, ed);
 
     let applied = live_hash(&ed.model);
@@ -260,6 +271,17 @@ pub fn apply_agent_and_check(s: &mut UiSession, ed: &mut Editor, actor: &str) ->
     ed.redo();
     assert_eq!(live_hash(&ed.model), applied, "redo must bring the same state back");
     seq
+}
+
+/// The recorded phases of an Apply and of the worker taking it; reading them clears them.
+pub fn phases() -> String {
+    let mut out: Vec<String> = ddc_model::perf::take()
+        .iter()
+        .filter(|p| p.name.starts_with("worker.") || p.name.starts_with("apply.") || p.name == "ai.rows.listed")
+        .map(|p| format!("{} {:.0} ms x{}", p.name, p.ms, p.calls))
+        .collect();
+    out.sort();
+    out.join(", ")
 }
 
 pub fn assert_copy_is_live(s: &UiSession, ed: &Editor) {
