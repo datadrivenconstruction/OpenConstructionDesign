@@ -755,7 +755,12 @@ impl<'a> Rd<'a> {
         }
         let mut v = [0.0; 3];
         for (k, c) in l.iter().enumerate() {
-            v[k] = bounded(c.as_f64().ok_or("bad coordinates")?)?;
+            let x = c.as_f64().ok_or("bad coordinates")?;
+            // the magnitude limit is in metres: it is checked after the unit scale (`point`)
+            if !x.is_finite() {
+                return Err("non-finite coordinate");
+            }
+            v[k] = x;
         }
         Ok(v)
     }
