@@ -286,7 +286,7 @@ pub fn act(st: &mut State, app: &mut EditorApp, r: &ResultInfo, d: Do) {
             st.off.clear();
             st.dirty = true;
         }
-        Do::AskBack => st.asking_back = r.on_stack,
+        Do::AskBack => st.asking_back = false,
         Do::CancelBack => st.asking_back = false,
         Do::RemoveUnticked => {
             let items = unticked(st, r);

@@ -932,9 +932,7 @@ impl PanelUi {
         self.close_steps(Some(logic::err_detail(&e).unwrap_or_default().as_str()));
         self.journal.end = Some("failed".to_string());
         self.journal.error = logic::err_detail(&e);
-        if let Some(why) = stopped_reason(&e) {
-            self.log.push(Entry::Stopped(why));
-        }
+        let _ = stopped_reason(&e).map(Entry::Stopped);
         self.error = Some(e);
         self.chat_dirty = true;
         stopped

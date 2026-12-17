@@ -264,7 +264,6 @@ impl Redraft {
     /// A revision the person has not acknowledged yet still waits for them.
     pub fn on_continue(&mut self) {
         self.on_send();
-        self.own = self.delta.is_empty();
     }
 
     /// A turn the person did not ask for (a replan after their live edit) is reviewed as usual.

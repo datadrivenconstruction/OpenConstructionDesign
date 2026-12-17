@@ -462,7 +462,7 @@
             "type": "integer"
           },
           "offset": {
-            "description": "Rows to skip: the number after @ in next (CLI, MCP)",
+            "description": "Rows to skip, the number after @ in next: pages the same filter in the CLI and over MCP without a session",
             "maximum": 1000000,
             "minimum": 0,
             "type": "integer"
@@ -529,7 +529,7 @@
           }
         ]
       },
-      "summary": "Find elements: totals and facets, then rows and a frozen set id to target. Large model: find by place with query_spatial near or inside, not paging ids.",
+      "summary": "Find elements. Returns totals and facets first, rows after, and a frozen set id usable as a target.",
       "surface": "all",
       "text": "api.cmd.query_elements",
       "version": 2

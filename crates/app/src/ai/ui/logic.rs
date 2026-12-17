@@ -384,7 +384,7 @@ pub fn can_raise(what: &str) -> bool {
 /// A stop the next turn can pick up from: its limit is raisable, only the model's own length, or
 /// a refused call it repeated (the next turn gets a fresh count and another approach).
 pub fn can_continue(what: &str) -> bool {
-    can_raise(what) || matches!(what, "output" | "empty" | "repeat")
+    can_raise(what) || matches!(what, "output" | "empty")
 }
 
 /// The value of the limit that stopped a turn, as the message shows it.
