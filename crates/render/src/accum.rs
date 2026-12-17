@@ -77,9 +77,10 @@ pub fn pixel_jitter(i: u32) -> (f32, f32) {
 /// Direction towards the sun for sample `i`: evenly over a disc of angular `radius` around
 /// `to_sun` (bases 5 and 7, apart from the pixel shift); sample 0 is the centre.
 pub fn sun_jitter(to_sun: Vec3, radius: f32, i: u32) -> Vec3 {
+    // the plain sample keeps the sun exactly as given
     let s = to_sun.normalize_or_zero();
     if i == 0 || radius <= 0.0 || s == Vec3::ZERO {
-        return s;
+        return to_sun;
     }
     let r = radius * halton(i, 5).sqrt();
     let a = std::f32::consts::TAU * halton(i, 7);
