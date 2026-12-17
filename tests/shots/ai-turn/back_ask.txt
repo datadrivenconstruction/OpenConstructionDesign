@@ -6,10 +6,12 @@ frames 30
 ai-state tab-changed
 frames 30
 scroll 890,520 0,-30000
+scroll 230,520 0,-30000
 frames 10
 shot back_before.png
 ai-state back-ask
 frames 10
 scroll 890,520 0,-30000
+scroll 230,520 0,-30000
 frames 20
 shot back_ask.png
