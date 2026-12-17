@@ -174,12 +174,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      # restore the dependency cache that ci writes on main. Its key hashes the CARGO*/RUST* variables,
-      # so RUSTC_WRAPPER is set only after this step, as in ci.yml. ci builds no ubuntu app: ubuntu saves its own
+      # the dependency cache of the app. Its key hashes the CARGO*/RUST* variables, so RUSTC_WRAPPER is set only
+      # after this step. The with-side saves its own key: ci builds no ubuntu app, and its windows key is evicted
+      # within the hour by the sccache entries; a key every check restores stays
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: test-${{ matrix.os }}-ddc-app
-          save-if: ${{ matrix.os == 'ubuntu-latest' && matrix.side == 'with' }}
+          save-if: ${{ matrix.side == 'with' }}
           # most checks end red (a test of the branch); the dependencies are still good
           cache-on-failure: true
       # workspace crates compiled by any earlier check or main build are fetched, not compiled again
