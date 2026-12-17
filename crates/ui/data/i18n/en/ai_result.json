@@ -50,5 +50,9 @@
  "ai_result.changed.tick_all.tip": "Keep every created element",
  "ai_result.changed.back": "Back to before this step",
  "ai_result.changed.back.tip": "Takes back this result and everything done after it",
- "ai_result.changed.back_off.tip": "This step can no longer be taken back from here"
+ "ai_result.changed.back_off.tip": "This step can no longer be taken back from here",
+ "ai_result.changed.back.ask": "Take back all {n} changes of this step and everything done after it?",
+ "ai_result.changed.back.yes": "Take back",
+ "ai_result.changed.back.no": "Keep",
+ "ai_result.changed.back.no.tip": "Leaves this result as it is"
 }

@@ -50,5 +50,9 @@
  "ai_result.tip.changed": "Vad det här resultatet skapade, ändrade och tog bort",
  "ai_result.tip.checks": "Problem som resultatet lade till eller förvärrade",
  "ai_result.tip.params": "Värden i resultatet som du kan ändra",
- "ai_result.tip.totals": "Mängder före och efter det här resultatet"
+ "ai_result.tip.totals": "Mängder före och efter det här resultatet",
+ "ai_result.changed.back.ask": "Ångra alla {n} ändringar i det här steget och allt som gjorts efter det?",
+ "ai_result.changed.back.yes": "Ångra",
+ "ai_result.changed.back.no": "Behåll",
+ "ai_result.changed.back.no.tip": "Låter resultatet vara som det är"
 }

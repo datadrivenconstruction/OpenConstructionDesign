@@ -56,5 +56,9 @@
  "ai_result.changed.tick_all.tip": "Оставить все созданные элементы",
  "ai_result.changed.back": "Вернуться до этого шага",
  "ai_result.changed.back.tip": "Отменяет этот результат и всё, что сделано после",
- "ai_result.changed.back_off.tip": "Отсюда этот шаг уже не отменить"
+ "ai_result.changed.back_off.tip": "Отсюда этот шаг уже не отменить",
+ "ai_result.changed.back.ask": "Отменить все изменения этого шага ({n}) и всё, что сделано после него?",
+ "ai_result.changed.back.yes": "Отменить",
+ "ai_result.changed.back.no": "Оставить",
+ "ai_result.changed.back.no.tip": "Оставляет этот результат как есть"
 }

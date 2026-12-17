@@ -50,5 +50,9 @@
  "ai_result.tip.changed": "Що створив, змінив і видалив цей результат",
  "ai_result.tip.checks": "Проблеми, які додав або погіршив цей результат",
  "ai_result.tip.params": "Значення цього результату, які можна змінити",
- "ai_result.tip.totals": "Кількості до і після цього результату"
+ "ai_result.tip.totals": "Кількості до і після цього результату",
+ "ai_result.changed.back.ask": "Скасувати всі зміни цього кроку ({n}) і все, що зроблено після нього?",
+ "ai_result.changed.back.yes": "Скасувати",
+ "ai_result.changed.back.no": "Залишити",
+ "ai_result.changed.back.no.tip": "Залишає цей результат як є"
 }

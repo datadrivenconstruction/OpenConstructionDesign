@@ -50,5 +50,9 @@
  "ai_result.tip.changed": "Co ten wynik utworzył, zmienił i usunął",
  "ai_result.tip.checks": "Problemy dodane lub pogłębione przez ten wynik",
  "ai_result.tip.params": "Wartości tego wyniku, które możesz zmienić",
- "ai_result.tip.totals": "Ilości przed i po tym wyniku"
+ "ai_result.tip.totals": "Ilości przed i po tym wyniku",
+ "ai_result.changed.back.ask": "Cofnąć wszystkie zmiany tego kroku ({n}) i wszystko, co zrobiono po nim?",
+ "ai_result.changed.back.yes": "Cofnij",
+ "ai_result.changed.back.no": "Zachowaj",
+ "ai_result.changed.back.no.tip": "Zostawia ten wynik bez zmian"
 }

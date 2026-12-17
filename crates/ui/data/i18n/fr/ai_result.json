@@ -50,5 +50,9 @@
  "ai_result.tip.changed": "Ce que ce résultat a créé, modifié et supprimé",
  "ai_result.tip.checks": "Problèmes que ce résultat a ajoutés ou aggravés",
  "ai_result.tip.params": "Valeurs de ce résultat que vous pouvez modifier",
- "ai_result.tip.totals": "Quantités avant et après ce résultat"
+ "ai_result.tip.totals": "Quantités avant et après ce résultat",
+ "ai_result.changed.back.ask": "Annuler les {n} modifications de cette étape et tout ce qui a été fait ensuite ?",
+ "ai_result.changed.back.yes": "Annuler l'étape",
+ "ai_result.changed.back.no": "Garder",
+ "ai_result.changed.back.no.tip": "Laisse ce résultat tel quel"
 }

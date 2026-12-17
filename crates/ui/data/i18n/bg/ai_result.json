@@ -50,5 +50,9 @@
  "ai_result.tip.changed": "Какво създаде, промени и изтри този резултат",
  "ai_result.tip.checks": "Проблеми, които този резултат добави или влоши",
  "ai_result.tip.params": "Стойности от този резултат, които можете да промените",
- "ai_result.tip.totals": "Количества преди и след този резултат"
+ "ai_result.tip.totals": "Количества преди и след този резултат",
+ "ai_result.changed.back.ask": "Да се отменят ли всички {n} промени от тази стъпка и всичко направено след нея?",
+ "ai_result.changed.back.yes": "Отмени",
+ "ai_result.changed.back.no": "Запази",
+ "ai_result.changed.back.no.tip": "Оставя този резултат както е"
 }

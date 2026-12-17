@@ -50,5 +50,9 @@
  "ai_result.tip.changed": "מה שהתוצאה הזו יצרה, שינתה ומחקה",
  "ai_result.tip.checks": "בעיות שהתוצאה הזו הוסיפה או החמירה",
  "ai_result.tip.params": "ערכי התוצאה הזו שניתן לשנות",
- "ai_result.tip.totals": "כמויות לפני ואחרי התוצאה הזו"
+ "ai_result.tip.totals": "כמויות לפני ואחרי התוצאה הזו",
+ "ai_result.changed.back.ask": "לבטל את כל {n} השינויים של שלב זה ואת כל מה שנעשה אחריו?",
+ "ai_result.changed.back.yes": "ביטול",
+ "ai_result.changed.back.no": "השארה",
+ "ai_result.changed.back.no.tip": "משאיר את התוצאה הזו כפי שהיא"
 }

@@ -50,5 +50,9 @@
  "ai_result.tip.changed": "Hvad dette resultat oprettede, ændrede og slettede",
  "ai_result.tip.checks": "Problemer, dette resultat tilføjede eller forværrede",
  "ai_result.tip.params": "Resultatets værdier, du kan ændre",
- "ai_result.tip.totals": "Mængder før og efter dette resultat"
+ "ai_result.tip.totals": "Mængder før og efter dette resultat",
+ "ai_result.changed.back.ask": "Vil du fortryde alle {n} ændringer i dette trin og alt, hvad der er gjort efter det?",
+ "ai_result.changed.back.yes": "Fortryd",
+ "ai_result.changed.back.no": "Behold",
+ "ai_result.changed.back.no.tip": "Lader dette resultat være som det er"
 }

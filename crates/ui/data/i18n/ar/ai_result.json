@@ -62,5 +62,9 @@
  "ai_result.changed.tick_all.tip": "الاحتفاظ بكل العناصر المنشأة",
  "ai_result.changed.back": "العودة إلى ما قبل هذه الخطوة",
  "ai_result.changed.back.tip": "يتراجع عن هذه النتيجة وكل ما تلاها",
- "ai_result.changed.back_off.tip": "لم يعد ممكنًا التراجع عن هذه الخطوة من هنا"
+ "ai_result.changed.back_off.tip": "لم يعد ممكنًا التراجع عن هذه الخطوة من هنا",
+ "ai_result.changed.back.ask": "هل تريد التراجع عن كل التغييرات ({n}) في هذه الخطوة وعن كل ما تم بعدها؟",
+ "ai_result.changed.back.yes": "تراجع",
+ "ai_result.changed.back.no": "إبقاء",
+ "ai_result.changed.back.no.tip": "يترك هذه النتيجة كما هي"
 }

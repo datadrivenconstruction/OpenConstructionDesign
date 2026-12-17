@@ -50,5 +50,9 @@
  "ai_result.tip.changed": "Ano ang ginawa, binago at binura ng resultang ito",
  "ai_result.tip.checks": "Mga problemang idinagdag o pinalala ng resultang ito",
  "ai_result.tip.params": "Mga value ng resultang ito na maaari mong baguhin",
- "ai_result.tip.totals": "Dami bago at pagkatapos ng resultang ito"
+ "ai_result.tip.totals": "Dami bago at pagkatapos ng resultang ito",
+ "ai_result.changed.back.ask": "Bawiin ang lahat ng {n} pagbabago sa hakbang na ito at lahat ng ginawa pagkatapos nito?",
+ "ai_result.changed.back.yes": "Bawiin",
+ "ai_result.changed.back.no": "Panatilihin",
+ "ai_result.changed.back.no.tip": "Iniiwan ang resultang ito kung ano ito"
 }

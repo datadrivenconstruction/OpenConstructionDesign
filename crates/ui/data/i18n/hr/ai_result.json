@@ -50,5 +50,9 @@
  "ai_result.tip.changed": "Što je ovaj rezultat stvorio, promijenio i obrisao",
  "ai_result.tip.checks": "Problemi koje je ovaj rezultat dodao ili pogoršao",
  "ai_result.tip.params": "Vrijednosti ovog rezultata koje možete mijenjati",
- "ai_result.tip.totals": "Količine prije i poslije ovog rezultata"
+ "ai_result.tip.totals": "Količine prije i poslije ovog rezultata",
+ "ai_result.changed.back.ask": "Poništiti svih {n} promjena ovog koraka i sve što je učinjeno nakon njega?",
+ "ai_result.changed.back.yes": "Poništi",
+ "ai_result.changed.back.no": "Zadrži",
+ "ai_result.changed.back.no.tip": "Ostavlja ovaj rezultat kakav jest"
 }

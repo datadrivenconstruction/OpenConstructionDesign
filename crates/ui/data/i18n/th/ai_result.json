@@ -50,5 +50,9 @@
  "ai_result.tip.changed": "ผลลัพธ์นี้สร้าง เปลี่ยน และลบอะไรบ้าง",
  "ai_result.tip.checks": "ปัญหาที่ผลลัพธ์นี้เพิ่มหรือทำให้แย่ลง",
  "ai_result.tip.params": "ค่าของผลลัพธ์นี้ที่คุณเปลี่ยนได้",
- "ai_result.tip.totals": "ปริมาณก่อนและหลังผลลัพธ์นี้"
+ "ai_result.tip.totals": "ปริมาณก่อนและหลังผลลัพธ์นี้",
+ "ai_result.changed.back.ask": "ย้อนการเปลี่ยนแปลงทั้ง {n} รายการของขั้นตอนนี้และทุกอย่างที่ทำหลังจากนั้นหรือไม่?",
+ "ai_result.changed.back.yes": "ย้อนกลับ",
+ "ai_result.changed.back.no": "เก็บไว้",
+ "ai_result.changed.back.no.tip": "คงผลลัพธ์นี้ไว้ตามเดิม"
 }
