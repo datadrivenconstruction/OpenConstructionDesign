@@ -107,17 +107,29 @@ pub fn write(project: &Path, base: &Path, plan: &CompiledPlan, meta: &Meta) -> R
 /// any other; an older kept one and the rest go to `_archive`. Reads whole copies, so it runs
 /// off the UI thread. `true` when a draft was given back.
 pub fn rescue(project: &Path) -> Result<bool, String> {
-    let mut got = ddc_model::rescue_drafts(&ddc_model::temp_dir(), project, &options_dir(project));
+    rescue_aged(project, web_time::Duration::ZERO)
+}
+
+/// [`rescue`], leaving the folders of sessions that only just started alone.
+pub fn rescue_aged(project: &Path, min_age: web_time::Duration) -> Result<bool, String> {
+    let into = options_dir(project);
+    let found = ddc_model::rescue_drafts_aged(&ddc_model::temp_dir(), project, &into, min_age);
+    // files an earlier call wrote but could not finish with are offered again, not left behind
+    let mut got = ddc_model::rescued_leftovers(&into);
+    got.retain(|g| !found.iter().any(|f| f.file == g.file));
+    got.extend(found);
     let Some(last) = got.pop() else {
         return Ok(false);
     };
     for older in &got {
         archive_copy(&older.file)?;
+        ddc_model::forget_rescued(&older.file);
     }
     archive_copy(&file_of(project))?;
     archive_copy(&meta_of(project))?;
     let file = file_of(project);
     fs::rename(&last.file, &file).map_err(|e| format!("cannot keep the draft: {e}"))?;
+    ddc_model::forget_rescued(&last.file);
     // the plan's items lived in the lost session: the changed elements stand for them
     let meta = Meta { items: last.elements, elements: last.elements, stopped: None, request: String::new(), saved_ms: now_ms() };
     fs::write(meta_of(project), meta.to_json().to_string()).map_err(|e| format!("cannot keep the draft: {e}"))?;
@@ -256,6 +268,22 @@ mod tests {
         assert_eq!(find(&file).map(|f| f.1.items), Some(2));
         drop_applied(&file);
         assert!(find(&file).is_none());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// A rescued file whose hand-over failed halfway is offered on the next open, not left behind.
+    #[test]
+    fn a_rescued_file_left_by_a_failed_hand_over_is_offered_again() {
+        let (dir, file, _) = project("leftover");
+        fs::create_dir_all(options_dir(&file)).unwrap();
+        let left = options_dir(&file).join(format!("{}x.ddc", ddc_model::RESCUED_PREFIX));
+        fs::copy(&file, &left).unwrap();
+        fs::write(options_dir(&file).join(format!("{}x.ddc.n", ddc_model::RESCUED_PREFIX)), "4").unwrap();
+        assert_eq!(rescue_aged(&file, ddc_model::RESCUE_MIN_AGE), Ok(true));
+        let (kept, meta) = find(&file).expect("offered");
+        assert!(kept.is_file() && !left.exists(), "taken over");
+        assert_eq!(meta.elements, 4, "{meta:?}");
+        assert!(!options_dir(&file).join(format!("{}x.ddc.n", ddc_model::RESCUED_PREFIX)).exists());
         let _ = fs::remove_dir_all(&dir);
     }
 }
