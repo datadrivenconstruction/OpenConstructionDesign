@@ -203,7 +203,23 @@ pub(super) fn idle(ui: &mut egui::Ui, th: &Theme, c: &Catalog, ed: &mut Editor, 
     tool_opts::units(ui, th, c.lang == Lang::Ru, ed);
     widgets::vdivider(ui, th, th.d().control);
     let room = (avail - ui.min_rect().width()).max(control::DROPDOWN_W);
-    muted(ui, th, &c.t("sel_chip.opt.sel_hint"), room);
+    hint(ui, th, &c.t("sel_chip.opt.sel_hint"), room);
+}
+
+/// A one-line hint in the rest of the bar. Where it does not fit whole it is not cut: a quiet
+/// question mark stands in and the full text is its tooltip.
+fn hint(ui: &mut egui::Ui, th: &Theme, text: &str, max_w: f32) {
+    let col = th.sem().text_secondary;
+    let g = widgets::elide(ui, text, th.font(Role::Caption), col, max_w);
+    if !g.elided {
+        let (r, _) = ui.allocate_exact_size(g.size(), egui::Sense::hover());
+        ui.painter().galley(r.min, g, col);
+        return;
+    }
+    let mark = ui.painter().layout_no_wrap("?".into(), th.font(Role::Caption), col);
+    let (r, resp) = ui.allocate_exact_size(mark.size(), egui::Sense::hover());
+    ui.painter().galley(r.min, mark, col);
+    resp.on_hover_text(text);
 }
 
 /// Wall type of all selected walls; the type menu also opens the type editor.

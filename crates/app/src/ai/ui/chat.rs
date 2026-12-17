@@ -1524,7 +1524,7 @@ fn log(
                 kit::caption(ui, th, &n.history(cat));
             }
             Entry::Stopped(why) => {
-                kit::warn_note(ui, th, &cat.tf("ai.status.stopped_error", &[("text", why.as_str())]));
+                kit::warn_say(ui, th, cat, "ai.status.stopped_error", why);
             }
             Entry::Export {
                 cat: what,
