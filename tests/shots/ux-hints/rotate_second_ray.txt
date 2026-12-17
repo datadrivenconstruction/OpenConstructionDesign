@@ -1,9 +1,8 @@
-# Rotate mid-step: the center is picked, the status bar asks for the second ray.
+# Rotate mid-step: the center is picked, the status bar says what comes next.
 size 1600x1000
 click-demo walls
 run mod.rotate
 at 5,3
-at 8,3
-hover 8,5
+hover 8,3
 frames 20
-shot ux_hint_rotate_second.png
+shot ux_hint_rotate_step2.png
