@@ -740,43 +740,122 @@ pub fn load(path: &std::path::Path, ctl: &crate::jobs::Progress) -> Result<Entry
 }
 
 /// A scanned 8 x 6 m room (walls, floor at 0, ceiling at 2.8 m, every 5 cm) as a cloud for
-/// UI pictures (`ui-shot pc-demo`); `window` opens the Point clouds window too.
+/// UI pictures (`ui-shot pc-demo WORDS`). Words: `window` opens the Point clouds window;
+/// `levels` puts walls on two levels (0 and 3 m) under the scan of both storeys; `dev` adds
+/// 6 cm bumps and the deviation colors; `rot` stores the scan in rotated survey coordinates;
+/// `pick` arms the floor pick; `busy` shows a measuring job under way; `go0` / `go1` switch
+/// the level of a `levels` scene.
 pub fn demo(app: &mut EditorApp, what: &str) -> Result<(), String> {
-    let open = match what {
-        "window" => true,
-        "plan" | "" => false,
-        _ => return Err("pc-demo window|plan".into()),
-    };
-    let mut c = Cloud::default();
-    let step = 0.05f32;
-    let n = |len: f32| (len / step).round() as i32;
-    for i in 0..=n(8.0) {
-        for j in 0..=n(6.0) {
-            let (x, y) = (i as f32 * step, j as f32 * step);
-            c.pos.push([x, y, 0.0]);
-            c.pos.push([x, y, 2.8]);
-        }
+    const WORDS: [&str; 9] = ["window", "plan", "levels", "dev", "rot", "pick", "busy", "go0", "go1"];
+    let w: Vec<&str> = what.split_whitespace().collect();
+    if w.iter().any(|x| !WORDS.contains(x)) {
+        return Err("pc-demo window|plan|levels|dev|rot|pick|busy|go0|go1".into());
     }
-    for k in 0..=n(2.8) {
-        let z = k as f32 * step;
-        for i in 0..=n(8.0) {
-            c.pos.push([i as f32 * step, 0.0, z]);
-            c.pos.push([i as f32 * step, 6.0, z]);
+    let has = |k: &str| w.contains(&k);
+    if has("go0") || has("go1") {
+        let id = app.ed.model.level_list().map_err(|e| e.to_string())?[usize::from(has("go1"))].0;
+        app.ed.set_level(id);
+        return Ok(());
+    }
+    let two = has("levels") || has("dev") || has("rot");
+    let e = |e: ddc_model::Error| e.to_string();
+    let t: f64 = app.ed.types[0].layers.iter().sum();
+    if two {
+        let (lv, wt) = (app.ed.level, app.ed.types[0].id);
+        let top = app.ed.model.add_level(&crate::tr("sketch_edit.seed_level2", &[]), 3.0).map_err(e)?;
+        for level in [lv, top] {
+            for (a, b) in [((0.0, 0.0), (8.0, 0.0)), ((8.0, 0.0), (8.0, 6.0)), ((8.0, 6.0), (0.0, 6.0)), ((0.0, 6.0), (0.0, 0.0))] {
+                let s = ddc_model::WallSpec { a, b, level, base_offset: 0.0, height: 2.8, wall_type: wt, offset0: None };
+                app.ed.model.add_wall(&s).map_err(e)?;
+            }
         }
-        for j in 0..=n(6.0) {
-            c.pos.push([0.0, j as f32 * step, z]);
-            c.pos.push([8.0, j as f32 * step, z]);
+        app.ed.reload().map_err(e)?;
+    }
+    let dev = has("dev");
+    let (h, step) = (if two { t as f32 / 2.0 } else { 0.0 }, 0.05f32);
+    let (x1, y1) = (8.0 - h, 6.0 - h);
+    let n = |len: f32| (len / step).round() as i32;
+    let mut pts: Vec<[f32; 3]> = vec![];
+    let storeys: &[f32] = if two { &[0.0, 3.0] } else { &[0.0] };
+    for &z0 in storeys {
+        for i in 0..=n(x1 - h) {
+            for j in 0..=n(y1 - h) {
+                let (x, y) = (h + i as f32 * step, h + j as f32 * step);
+                pts.push([x, y, z0]);
+                pts.push([x, y, z0 + 2.8]);
+            }
+        }
+        for k in 0..=n(2.8) {
+            let z = z0 + k as f32 * step;
+            for i in 0..=n(x1 - h) {
+                let x = h + i as f32 * step;
+                // a bump out of the south wall into the room (in front of the face, red), and
+                // one into the west wall (behind it, blue)
+                let front = if dev && (5.0..7.0).contains(&x) { 0.06 } else { 0.0 };
+                pts.push([x, h + front, z]);
+                pts.push([x, y1, z]);
+            }
+            for j in 0..=n(y1 - h) {
+                let y = h + j as f32 * step;
+                let behind = if dev && (2.0..4.0).contains(&y) { -0.06 } else { 0.0 };
+                pts.push([h + behind, y, z]);
+                pts.push([x1, y, z]);
+            }
         }
     }
     let mut r = PointCloudRef::new("room_scan.e57");
     r.color = ColorMode::Elevation;
+    let mut c = Cloud::default();
+    if has("rot") {
+        let o = [500_000.0, 5_000_000.0];
+        r.offset = [-o[0], -o[1], 0.0];
+        r.pivot = [o[0], o[1], 0.0];
+        r.rotation_deg = 30.0;
+        c.origin = [o[0], o[1], 0.0];
+        for p in pts {
+            c.pos.push(to_local(&r, c.origin, [f64::from(p[0]), f64::from(p[1]), f64::from(p[2])]));
+        }
+    } else {
+        c.pos = pts;
+    }
     add(Entry {
         r,
         data: Arc::new(Data::new(c)),
     });
+    if dev {
+        let (tris, els) = crate::pointcloud_fit::triangles(&mut app.ed, &[]);
+        let vis = clouds();
+        let heat = crate::pointcloud_fit::measure(
+            tris,
+            els,
+            &vis,
+            crate::pointcloud_fit::TOL,
+            crate::pointcloud_fit::REACH,
+            &mut |_, _| true,
+        )
+        .ok_or("the deviation run was cancelled")?;
+        set_heat(Some(heat));
+    }
+    if has("busy") {
+        app.pointcloud.measure = Some(Job::spawn("job.title.pointcloud_dev", |ctl| {
+            ctl.phase("pointcloud.phase.measure", 0.0, 1.0);
+            ctl.set_total(4_000_000);
+            for i in 0..600u64 {
+                if ctl.is_cancelled() {
+                    break;
+                }
+                ctl.set(i * 5_000);
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+            Err(crate::jobs::CANCELLED.to_string())
+        }));
+    }
+    if has("pick") {
+        set_floor_pick(true);
+    }
     // a picture prop, not a project edit: nothing to save
     with(|s| s.written = Some(store::keys(s)));
-    app.pointcloud.open = open;
+    app.pointcloud.open = has("window");
     Ok(())
 }
 
