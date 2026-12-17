@@ -439,6 +439,10 @@ const AO: wgpu::TextureFormat = wgpu::TextureFormat::R8Unorm;
 /// Linear light above white: the realistic frame, its accumulation buffer and the bloom chain.
 const HDR: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 #[cfg(feature = "gpu")]
+/// The running mean of the samples: 32-bit floats, so 64 small steps add no rounding drift
+/// (16-bit blending rounds toward zero on some devices and darkens the mean).
+const ACCUM: wgpu::TextureFormat = wgpu::TextureFormat::Rgba32Float;
+#[cfg(feature = "gpu")]
 /// Most bloom levels below the accumulation buffer (half size each, the first at half size).
 const BLOOM_LEVELS: usize = 6;
 
@@ -473,20 +477,25 @@ impl FrameKey {
 /// Targets of the accumulation path: the running mean of the samples at window size and the
 /// bloom chain below it, with the bind groups of their passes.
 struct HdrFrame {
-    accum: wgpu::TextureView,
+    /// The mean in two buffers: sample i reads buffer (i + 1) % 2 and writes buffer i % 2.
+    accum: [wgpu::TextureView; 2],
     bloom: Vec<wgpu::TextureView>,
-    /// Source of level k: the accumulation buffer for level 0, else level k - 1.
+    /// Per written buffer: the composite with the other buffer as the mean so far.
+    resolve_bg: [wgpu::BindGroup; 2],
+    /// Per written buffer: its first bloom level.
+    down0_bg: [wgpu::BindGroup; 2],
+    /// Source of level k + 1: level k.
     down_bg: Vec<wgpu::BindGroup>,
     /// Source of level k: level k + 1 (the last level has none).
     up_bg: Vec<wgpu::BindGroup>,
-    present_bg: wgpu::BindGroup,
+    /// Per buffer holding the latest mean.
+    present_bg: [wgpu::BindGroup; 2],
 }
 
 #[cfg(feature = "gpu")]
 /// Pipelines of the accumulation path; `None` on devices that cannot render to `HDR`.
 struct HdrPipes {
-    /// The composite (outline, edge smoothing) into the accumulation buffer, blended by the
-    /// sample's weight.
+    /// The composite (outline, edge smoothing) of the sample mixed into the mean so far.
     resolve: wgpu::RenderPipeline,
     down0: wgpu::RenderPipeline,
     down: wgpu::RenderPipeline,
@@ -536,7 +545,11 @@ struct Layouts {
     comp: wgpu::BindGroupLayout,
     /// One filtered source (bloom steps).
     bloom: wgpu::BindGroupLayout,
-    /// The accumulation buffer, its sampler and the bloom.
+    /// The composite's sources and the mean so far (unfiltered).
+    resolve: wgpu::BindGroupLayout,
+    /// The mean (unfiltered) and a sampler: the first bloom step.
+    bloom0: wgpu::BindGroupLayout,
+    /// The mean (unfiltered), a sampler and the bloom.
     present: wgpu::BindGroupLayout,
     lin: wgpu::Sampler,
     near: wgpu::Sampler,
@@ -677,17 +690,19 @@ fn scoped<T>(device: &wgpu::Device, filter: wgpu::ErrorFilter, f: impl FnOnce() 
 }
 
 #[cfg(feature = "gpu")]
+/// Pipeline layouts of the accumulation path.
+struct HdrLayouts<'a> {
+    resolve: &'a wgpu::PipelineLayout,
+    bloom0: &'a wgpu::PipelineLayout,
+    bloom: &'a wgpu::PipelineLayout,
+    present: &'a wgpu::PipelineLayout,
+}
+
+#[cfg(feature = "gpu")]
 /// The accumulation path's pipelines, or `None` where the device refuses `HDR` targets: GL (float
 /// targets and their blending are extensions there) and any device that rejects a probe target.
 /// Without them frames go to the window as before, one sample, no bloom.
-fn hdr_pipelines(
-    device: &wgpu::Device,
-    post: &wgpu::ShaderModule,
-    comp: &wgpu::PipelineLayout,
-    bloom: &wgpu::PipelineLayout,
-    present: &wgpu::PipelineLayout,
-    t: Targets,
-) -> Option<HdrPipes> {
+fn hdr_pipelines(device: &wgpu::Device, post: &wgpu::ShaderModule, l: HdrLayouts<'_>, t: Targets) -> Option<HdrPipes> {
     if is_gl(device) {
         return None;
     }
@@ -695,17 +710,12 @@ fn hdr_pipelines(
         let usage = wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING;
         drop(target(device, "ddc-hdr-probe", (4, 4), HDR, 1, usage));
         drop(target(device, "ddc-hdr-probe-ms", (4, 4), HDR, 4, wgpu::TextureUsages::RENDER_ATTACHMENT));
+        drop(target(device, "ddc-accum-probe", (4, 4), ACCUM, 1, usage));
     });
     if !probe_ok {
         return None;
     }
     use wgpu::{BlendComponent, BlendFactor, BlendOperation, BlendState};
-    // running mean: new = sample * w + mean * (1 - w), w from the blend constant
-    let weighted = BlendComponent {
-        src_factor: BlendFactor::Constant,
-        dst_factor: BlendFactor::OneMinusConstant,
-        operation: BlendOperation::Add,
-    };
     let add = BlendComponent {
         src_factor: BlendFactor::One,
         dst_factor: BlendFactor::One,
@@ -723,14 +733,14 @@ fn hdr_pipelines(
         samples: 1,
     };
     let ps = [
-        full(comp, "fs_composite", (HDR, Some(BlendState { color: weighted, alpha: weighted }))),
-        full(bloom, "fs_bloom_down0", (HDR, None)),
-        full(bloom, "fs_bloom_down", (HDR, None)),
-        full(bloom, "fs_bloom_up", (HDR, Some(BlendState { color: add, alpha: add }))),
+        full(l.resolve, "fs_resolve", (ACCUM, None)),
+        full(l.bloom0, "fs_bloom_down0", (HDR, None)),
+        full(l.bloom, "fs_bloom_down", (HDR, None)),
+        full(l.bloom, "fs_bloom_up", (HDR, Some(BlendState { color: add, alpha: add }))),
         P {
             depth: t.depth.map(|f| (f, false, wgpu::CompareFunction::Always)),
             samples: t.samples.max(1),
-            ..full(present, "fs_present", (t.color, Some(BlendState::PREMULTIPLIED_ALPHA_BLENDING)))
+            ..full(l.present, "fs_present", (t.color, Some(BlendState::PREMULTIPLIED_ALPHA_BLENDING)))
         },
     ];
     let built = build_parallel(device, &ps).or_else(|| {
@@ -1059,7 +1069,12 @@ impl Renderer {
             &[entry(0, depth_load), entry(1, color_tex), entry(2, filt)],
         );
         let bloom_bgl = bgl("ddc-bloom", &[entry(1, color_tex), entry(2, filt)]);
-        let present_bgl = bgl("ddc-present", &[entry(1, color_tex), entry(2, filt), entry(3, color_tex)]);
+        let resolve_bgl = bgl(
+            "ddc-resolve",
+            &[entry(0, depth_load), entry(1, color_tex), entry(2, filt), entry(3, depth_load)],
+        );
+        let bloom0_bgl = bgl("ddc-bloom0", &[entry(1, depth_load), entry(2, filt)]);
+        let present_bgl = bgl("ddc-present", &[entry(1, depth_load), entry(2, filt), entry(3, color_tex)]);
         let sampler = |filter, compare| {
             device.create_sampler(&wgpu::SamplerDescriptor {
                 mag_filter: filter,
@@ -1081,6 +1096,8 @@ impl Renderer {
             ssao: ssao_bgl,
             comp: comp_bgl,
             bloom: bloom_bgl,
+            resolve: resolve_bgl,
+            bloom0: bloom0_bgl,
             present: present_bgl,
         };
         let uniforms = uniform_buffer(device);
@@ -1102,6 +1119,8 @@ impl Renderer {
         let ssao_layout = pl(&[&frame_bgl, &layouts.ssao]);
         let comp_layout = pl(&[&frame_bgl, &layouts.comp]);
         let bloom_layout = pl(&[&frame_bgl, &layouts.bloom]);
+        let resolve_layout = pl(&[&frame_bgl, &layouts.resolve]);
+        let bloom0_layout = pl(&[&frame_bgl, &layouts.bloom0]);
         let present_layout = pl(&[&frame_bgl, &layouts.present]);
         let tri = wgpu::PrimitiveTopology::TriangleList;
         // reversed depth: nearer is greater
@@ -1202,7 +1221,8 @@ impl Renderer {
         }
         let base_ok = pollster::block_on(device.pop_error_scope()).is_none();
         let hdr_pipes = if base_ok {
-            hdr_pipelines(device, &post, &comp_layout, &bloom_layout, &present_layout, t)
+            let l = HdrLayouts { resolve: &resolve_layout, bloom0: &bloom0_layout, bloom: &bloom_layout, present: &present_layout };
+            hdr_pipelines(device, &post, l, t)
         } else {
             None
         };
@@ -1418,7 +1438,7 @@ impl Renderer {
         let Some(f) = v.frame.as_ref() else {
             return;
         };
-        self.output(pass, f, &v.bind_group);
+        self.output(pass, f, &v.bind_group, v.accum);
     }
 
     /// Occlusion culling from the depth snapshot of earlier frames (needs non-blocking buffer
@@ -1745,16 +1765,21 @@ impl Renderer {
             let up = if key.filtered { &l.lin } else { &l.near };
             let comp_bg = bg(&l.comp, &[view(0, &depth1), view(1, &color), smp(2, up)]);
             let hdr = key.hdr.then(|| {
-                let accum = target(device, "ddc-accum", key.out, HDR, 1, sampled);
+                let accum = [0, 1].map(|_| target(device, "ddc-accum", key.out, ACCUM, 1, sampled));
                 let bloom: Vec<wgpu::TextureView> = bloom_sizes(key.out)
                     .into_iter()
                     .map(|s| target(device, "ddc-bloom", s, HDR, 1, sampled))
                     .collect();
+                let resolve_bg = [0, 1].map(|k| {
+                    bg(&l.resolve, &[view(0, &depth1), view(1, &color), smp(2, up), view(3, &accum[1 - k])])
+                });
+                let down0_bg = [0, 1].map(|k| bg(&l.bloom0, &[view(1, &accum[k]), smp(2, &l.lin)]));
                 let src = |v: &wgpu::TextureView| bg(&l.bloom, &[view(1, v), smp(2, &l.lin)]);
-                let down_bg = (0..bloom.len()).map(|k| src(if k == 0 { &accum } else { &bloom[k - 1] })).collect();
+                let down_bg = (1..bloom.len()).map(|k| src(&bloom[k - 1])).collect();
                 let up_bg = (1..bloom.len()).map(|k| src(&bloom[k])).collect();
-                let present_bg = bg(&l.present, &[view(1, &accum), smp(2, &l.lin), view(3, &bloom[0])]);
-                HdrFrame { accum, bloom, down_bg, up_bg, present_bg }
+                let present_bg =
+                    [0, 1].map(|k| bg(&l.present, &[view(1, &accum[k]), smp(2, &l.lin), view(3, &bloom[0])]));
+                HdrFrame { accum, bloom, resolve_bg, down0_bg, down_bg, up_bg, present_bg }
             });
             Frame {
                 key,
@@ -2130,7 +2155,7 @@ impl Renderer {
         }
         drop(pass);
         if let (Some(h), Some(p)) = (f.hdr.as_ref(), self.hdr_pipes.as_ref()) {
-            self.accumulate(enc, f, h, p, sample, u.post[1] > 0.0);
+            self.accumulate(enc, h, p, sample, u.post[1] > 0.0);
         }
         if self.accum.converging(self.accum_max) {
             // the window draws again although nothing moved, until the frame has converged
@@ -2141,27 +2166,32 @@ impl Renderer {
         crate::perf::publish(stats);
     }
 
-    /// The accumulation path after the main pass: the composite of this sample blended into the
-    /// running mean (weight 1 / (sample + 1); sample 0 clears), then the bloom chain of the mean.
-    fn accumulate(&self, enc: &mut wgpu::CommandEncoder, f: &Frame, h: &HdrFrame, p: &HdrPipes, sample: u32, bloom: bool) {
+    /// The accumulation path after the main pass: the composite of this sample mixed into the
+    /// mean so far (weight 1 / (sample + 1), in the shader; sample 0 replaces it), then the bloom
+    /// chain of the mean.
+    fn accumulate(&self, enc: &mut wgpu::CommandEncoder, h: &HdrFrame, p: &HdrPipes, sample: u32, bloom: bool) {
+        let k = (sample % 2) as usize;
+        let clear = wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT);
         {
-            let load = if sample == 0 { wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT) } else { wgpu::LoadOp::Load };
-            let mut pass = color_pass(enc, "ddc-accum", &h.accum, load);
+            let mut pass = color_pass(enc, "ddc-accum", &h.accum[k], clear);
             pass.set_bind_group(0, &self.bind_group, &[]);
-            let w = f64::from(crate::accum::Accum::weight(sample));
-            pass.set_blend_constant(wgpu::Color { r: w, g: w, b: w, a: w });
             pass.set_pipeline(&p.resolve);
-            pass.set_bind_group(1, &f.comp_bg, &[]);
+            pass.set_bind_group(1, &h.resolve_bg[k], &[]);
             pass.draw(0..3, 0..1);
         }
         if !bloom {
             return;
         }
-        for (k, view) in h.bloom.iter().enumerate() {
-            let mut pass = color_pass(enc, "ddc-bloom-down", view, wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT));
+        for (level, view) in h.bloom.iter().enumerate() {
+            let mut pass = color_pass(enc, "ddc-bloom-down", view, clear);
             pass.set_bind_group(0, &self.bind_group, &[]);
-            pass.set_pipeline(if k == 0 { &p.down0 } else { &p.down });
-            pass.set_bind_group(1, &h.down_bg[k], &[]);
+            if level == 0 {
+                pass.set_pipeline(&p.down0);
+                pass.set_bind_group(1, &h.down0_bg[k], &[]);
+            } else {
+                pass.set_pipeline(&p.down);
+                pass.set_bind_group(1, &h.down_bg[level - 1], &[]);
+            }
             pass.draw(0..3, 0..1);
         }
         for k in (0..h.up_bg.len()).rev() {
@@ -2190,12 +2220,14 @@ impl Renderer {
     }
 
     /// The frame output of `f`: the accumulation path's (bloom, tone curve, sky) or the composite.
-    fn output(&self, pass: &mut wgpu::RenderPass<'_>, f: &Frame, group0: &wgpu::BindGroup) {
+    fn output(&self, pass: &mut wgpu::RenderPass<'_>, f: &Frame, group0: &wgpu::BindGroup, acc: crate::accum::Accum) {
         match (f.hdr.as_ref(), self.hdr_pipes.as_ref()) {
             (Some(h), Some(p)) => {
+                // the buffer the last sample wrote
+                let k = (acc.samples().max(1) - 1) % 2;
                 pass.set_pipeline(&p.present);
                 pass.set_bind_group(0, group0, &[]);
-                pass.set_bind_group(1, &h.present_bg, &[]);
+                pass.set_bind_group(1, &h.present_bg[k as usize], &[]);
             }
             _ => {
                 pass.set_pipeline(&self.composite_pipeline);
@@ -2214,7 +2246,7 @@ impl Renderer {
         let Some(f) = self.frame.as_ref() else {
             return;
         };
-        self.output(pass, f, &self.bind_group);
+        self.output(pass, f, &self.bind_group, self.accum);
     }
 }
 

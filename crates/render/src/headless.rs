@@ -1398,25 +1398,4 @@ mod tests {
         assert!(o.iter().all(|&v| v > 40) && e.iter().any(|&v| v > 40), "lit: {o:?} {e:?}");
     }
 
-    #[test]
-    fn zz_diag_render_accum() {
-        let rgb = [0xC8u8, 0xC0, 0xB0];
-        let wall = SceneMesh {
-            element: 1,
-            tag: crate::scene::tag_rgb(rgb, false),
-            positions: vec![[-2., 0., 0.], [2., 0., 0.], [2., 0., 3.], [-2., 0., 3.]],
-            triangles: vec![[0, 1, 2], [0, 2, 3]],
-        };
-        let s = Scene::new(vec![wall]);
-        let mut cam = OrbitCamera { yaw: -std::f32::consts::FRAC_PI_2, pitch: 0.15, ..Default::default() };
-        cam.fit(&Aabb { min: Vec3::new(-2., 0., 0.), max: Vec3::new(2., 0., 3.) }, 1.0);
-        let mut out = String::new();
-        let shaded = render_rgba(&s, &cam, (96, 96), &Look::default()).unwrap();
-        out += &format!("shaded {:?} {:?}\n", px(&shaded, 48, 48), px(&shaded, 30, 40));
-        for (frames, bloom, q) in [(1, false, Quality::High), (1, true, Quality::High), (64, false, Quality::High), (64, true, Quality::High), (64, false, Quality::Off), (1, false, Quality::Off)] {
-            let i = render_rgba(&s, &cam, (96, 96), &Look { realistic: true, frames, bloom, quality: q, ..Look::default() }).unwrap();
-            out += &format!("real f{frames} b{bloom} {q:?} {:?} {:?} {:?}\n", px(&i, 48, 48), px(&i, 30, 40), px(&i, 2, 2));
-        }
-        panic!("DIAG\n{out}");
-    }
 }
