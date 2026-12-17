@@ -406,11 +406,10 @@ fn sprinklers(p: &mut GProject) {
         let mut span: Vec<(f64, f64)> = lxs.iter().map(|x| (*x, *x)).collect();
         let mut fixtures: Vec<(GFixture, usize, f64)> = vec![];
         let mut runs: Vec<(usize, GFireRun)> = vec![];
-        // points where something joins the main, with the branches each adds to it: the riser
-        // feeds and the heads on it; a room trunk keeps JOIN_GAP from them, so the main between
-        // two joints takes its fittings, and meets one only where the fitting has four branches
-        let mut joints: Vec<(f64, u32)> = lr.iter().map(|r| (r.0, u32::from((r.1 - main_y).abs() > 1e-6))).collect();
-        joints.extend(cells.iter().flat_map(|c| c.heads.iter().filter(|q| (q.1 - main_y).abs() < 1e-6).map(|q| (q.0, 1))));
+        // points where something joins the main: the riser feeds and the heads on it; a room
+        // trunk keeps JOIN_GAP from them, so the main between two joints takes its fittings
+        let mut joints: Vec<f64> = lxs.clone();
+        joints.extend(cells.iter().flat_map(|c| c.heads.iter().filter(|q| (q.1 - main_y).abs() < 1e-6).map(|q| q.0)));
         for c in &cells {
             let g = near(c.xs[0]);
             let pl = Plan { q_head: c.hz.flow(), ..pl };
@@ -427,26 +426,19 @@ fn sprinklers(p: &mut GProject) {
             let Some(mut x0) = rows.iter().flat_map(|r| r.1.iter().map(|q| q.0)).reduce(f64::min) else { continue };
             // a trunk moved off its first head keeps JOIN_GAP from it too, for the row's fittings
             let (left, first) = (bbox(&c.poly)[0] + JOIN_GAP / 2.0, x0);
-            let lo = rows.iter().map(|r| r.0).fold(main_y, f64::min);
-            let hi = rows.iter().map(|r| r.0).fold(main_y, f64::max);
-            let arms = if hi - lo > 1e-6 { u32::from(lo < main_y - 1e-6) + u32::from(hi > main_y + 1e-6) } else { 0 };
-            // the main's two ends, the trunk's arms and what else meets there
-            let crowded = |x: f64, j: &[(f64, u32)]| 2 + arms + j.iter().filter(|t| (t.0 - x).abs() <= 1e-6).map(|t| t.1).sum::<u32>() > 4;
             for _ in 0..joints.len() {
-                let near_joint = |t: &(f64, u32)| {
-                    let d = (t.0 - x0).abs();
-                    (d > 1e-6 && d < JOIN_GAP - 1e-6) || (d <= 1e-6 && arms > 0 && crowded(x0, &joints))
-                };
-                let Some(t) = joints.iter().copied().find(near_joint) else { break };
-                let to = x0.min(t.0 - JOIN_GAP).min(first - JOIN_GAP);
+                let Some(t) = joints.iter().copied().find(|t| (t - x0).abs() > 1e-6 && (t - x0).abs() < JOIN_GAP - 1e-6) else { break };
+                let to = x0.min(t - JOIN_GAP).min(first - JOIN_GAP);
                 if to < left {
                     x0 = first;
                     break;
                 }
                 x0 = to;
             }
-            joints.push((x0, arms));
+            joints.push(x0);
             let room_heads: u32 = rows.iter().map(|r| r.1.len() as u32).sum();
+            let lo = rows.iter().map(|r| r.0).fold(main_y, f64::min);
+            let hi = rows.iter().map(|r| r.0).fold(main_y, f64::max);
             for (y, row) in &rows {
                 for q in row {
                     fixtures.push((fixture(HEAD, "Pendent", *q), g, c.hz.flow()));
