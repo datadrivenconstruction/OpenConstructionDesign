@@ -271,7 +271,8 @@ fn duct_and_beam_clashes_are_found_on_the_asked_level_only() {
     assert_eq!(hits.len(), 1, "one crossing on L3: {hits:?}");
     let mut pair = [hits[0]["a"].as_str().unwrap(), hits[0]["b"].as_str().unwrap()];
     pair.sort();
-    assert_eq!(pair, [format!("beam:{b3}").as_str(), format!("mep_run:{d3}").as_str()]);
+    // the run is named by its kind; the pill maps it to the run (ui::md tests)
+    assert_eq!(pair, [format!("beam:{b3}").as_str(), format!("duct:{d3}").as_str()]);
     let at = hits[0]["at"].as_array().unwrap();
     let xyz: Vec<f64> = at.iter().map(|v| v.as_f64().unwrap()).collect();
     assert!((xyz[0] - 5.0).abs() < 0.3 && xyz[1].abs() < 0.3 && xyz[2] > 8.0 && xyz[2] < 9.5, "{xyz:?}");
