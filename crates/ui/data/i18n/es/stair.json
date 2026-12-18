@@ -12,5 +12,6 @@
  "railing.host_stair": "Alojada en la escalera #{id}",
  "railing.host_path": "Barandilla por boceto",
  "railing.length": "Longitud",
+ "stair.plan_up": "SUBE",
  "stair.deleted_with": "con {n} barandillas alojadas"
 }

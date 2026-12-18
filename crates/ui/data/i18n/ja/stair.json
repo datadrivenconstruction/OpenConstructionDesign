@@ -12,5 +12,6 @@
  "railing.host_stair": "階段 #{id} にホスト",
  "railing.host_path": "スケッチ手すり",
  "railing.length": "長さ",
+ "stair.plan_up": "上り",
  "stair.deleted_with": "ホストされている手すり {n} 件とともに"
 }

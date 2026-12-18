@@ -506,11 +506,11 @@ impl Model {
         let seen: Vec<Vec<(V2, V2)>> = ddc_geom::layered::par_map(&bodies, |(_, _, _, b)| {
             let mut out = vec![];
             for (p, q) in b.feature_edges(1e-7, 0.966) {
-                let (wp, wq) = (n.dot(v2(p.x, p.y)) - c, n.dot(v2(q.x, q.y)) - c);
-                if is_cut && (wp < -1e-9 || wq < -1e-9) || wp > depth || wq > depth {
-                    continue;
-                }
-                out.extend(occ.visible(to(p), to(q), wp, wq));
+                // an edge that runs through the plane or past the depth shows the part between
+                let w = |p: ddc_geom::V3| n.dot(v2(p.x, p.y)) - c;
+                let near = if is_cut { -1e-9 } else { f64::NEG_INFINITY };
+                let Some((p, q)) = crate::mesh_edit::clip(p, q, &w, near, depth) else { continue };
+                out.extend(occ.visible(to(p), to(q), w(p), w(q)));
             }
             out
         });
@@ -733,7 +733,7 @@ impl Model {
                 b: (l.b.x, l.b.y),
             });
         }
-        self.cut_section_prims(&mut prims, a, u, spec.depth, is_cut, &mut grow, vb, occ)?;
+        self.cut_section_prims(&mut prims, a, u, fr.far.unwrap_or(f64::INFINITY), is_cut, &mut grow, vb, occ)?;
         let depth = spec.far_clip.then_some(spec.depth);
         // a network with a graph error does not break the view: shown without it, but with a message
         let mep = self

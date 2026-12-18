@@ -12,5 +12,6 @@
  "railing.host_stair": "مستضاف على السلم رقم #{id}",
  "railing.host_path": "رسم درابزين",
  "railing.length": "الطول",
+ "stair.plan_up": "صعود",
  "stair.deleted_with": "مع {n} درابزينات مستضافة"
 }

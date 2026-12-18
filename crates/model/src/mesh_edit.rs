@@ -1336,7 +1336,7 @@ fn plan_hull(m: &Mesh) -> Vec<V2> {
 }
 
 /// Segment p→q clipped to the band lo ≤ d ≤ hi (d is linear).
-fn clip(p: V3, q: V3, d: &dyn Fn(V3) -> f64, lo: f64, hi: f64) -> Option<(V3, V3)> {
+pub(crate) fn clip(p: V3, q: V3, d: &dyn Fn(V3) -> f64, lo: f64, hi: f64) -> Option<(V3, V3)> {
     let (dp, dq) = (d(p), d(q));
     let (mut t0, mut t1) = (0.0f64, 1.0f64);
     for (bound, sign) in [(lo, 1.0), (hi, -1.0)] {
